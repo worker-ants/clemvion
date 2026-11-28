@@ -18,6 +18,7 @@ import { UpdateModelConfigDto } from './dto/update-model-config.dto';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { encrypt, decrypt } from '../../common/utils/crypto.util';
+import { pickSortColumn } from '../../common/utils/list-sort';
 import { isPrivateHost, resolvesToPrivate } from '../../common/utils/ssrf.util';
 
 /**
@@ -95,7 +96,7 @@ export class ModelConfigService {
     kind: ModelConfigKind,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<Record<string, unknown>>> {
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, sort, order = 'desc' } = query;
     const qb = this.repo
       .createQueryBuilder('mc')
       .where('mc.workspace_id = :workspaceId', { workspaceId })
@@ -104,7 +105,11 @@ export class ModelConfigService {
     if (search) {
       qb.andWhere('mc.name ILIKE :search', { search: `%${search}%` });
     }
-    qb.orderBy('mc.is_default', 'DESC').addOrderBy('mc.created_at', 'DESC');
+    // 기본 설정 카드는 정렬과 무관하게 맨 앞에 둔다.
+    qb.orderBy('mc.is_default', 'DESC').addOrderBy(
+      ModelConfigService.resolveOrderBy(sort),
+      order.toUpperCase() as 'ASC' | 'DESC',
+    );
 
     const [data, totalItems] = await qb
       .skip((page - 1) * limit)
@@ -113,6 +118,17 @@ export class ModelConfigService {
 
     const masked = data.map((item) => this.maskApiKey(item));
     return PaginatedResponseDto.create(masked, totalItems, page, limit);
+  }
+
+  /** 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2). */
+  private static resolveOrderBy(sort: string | undefined): string {
+    const allowed: Record<string, string> = {
+      name: 'mc.name',
+      provider: 'mc.provider',
+      created_at: 'mc.created_at',
+      updated_at: 'mc.updated_at',
+    };
+    return pickSortColumn(allowed, sort, 'mc.created_at');
   }
 
   async findById(

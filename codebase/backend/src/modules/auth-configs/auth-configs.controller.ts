@@ -19,6 +19,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiNoContentResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
@@ -55,6 +56,13 @@ export class AuthConfigsController {
     summary: '인증 설정 목록 조회',
     description:
       '하위 API(웹훅/트리거)에서 사용하는 커스텀 인증 설정 목록을 페이지네이션으로 반환합니다.',
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    description:
+      '정렬 컬럼. name · type · created_at · updated_at · last_used_at 중 하나다. 그 밖의 값은 created_at 으로 정렬하고 order 는 그대로 반영한다.',
+    example: 'created_at',
   })
   @ApiOkPaginatedResponse(AuthConfigDto, {
     description: '인증 설정 목록 및 페이지네이션 메타',

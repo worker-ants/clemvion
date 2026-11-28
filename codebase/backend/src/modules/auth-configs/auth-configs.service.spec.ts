@@ -1041,6 +1041,54 @@ describe('AuthConfigsService', () => {
     });
   });
 
+  // CONV-URL §4.1 규칙 2: 허용 목록의 sort 는 반영하고 밖의 값은 created_at 으로 폴백한다.
+  // order 는 어느 쪽이든 반영한다.
+  describe('findAll — 정렬 (CONV-URL §4.1 규칙 2)', () => {
+    function mockListQb() {
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getCount: jest.fn().mockResolvedValue(0),
+        getMany: jest.fn().mockResolvedValue([]),
+      };
+      Object.assign(repo, { createQueryBuilder: jest.fn(() => qb) });
+      return qb;
+    }
+
+    it('sort · order 가 없으면 created_at DESC 다', async () => {
+      const qb = mockListQb();
+      await service.findAll(WS, {});
+      expect(qb.orderBy).toHaveBeenCalledWith('ac.created_at', 'DESC');
+    });
+
+    it.each([
+      ['name', 'ac.name'],
+      ['type', 'ac.type'],
+      ['created_at', 'ac.created_at'],
+      ['updated_at', 'ac.updated_at'],
+      ['last_used_at', 'ac.last_used_at'],
+    ])(
+      '허용 sort=%s 는 %s 로 정렬하고 order 를 반영한다',
+      async (sort, col) => {
+        const qb = mockListQb();
+        await service.findAll(WS, { sort, order: 'asc' });
+        expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+      },
+    );
+
+    it.each(['config', 'workspace_id', 'createdAt', 'unknown'])(
+      '허용 밖 sort=%s 는 created_at 으로 폴백하고 order 는 반영한다',
+      async (sort) => {
+        const qb = mockListQb();
+        await service.findAll(WS, { sort, order: 'asc' });
+        expect(qb.orderBy).toHaveBeenCalledWith('ac.created_at', 'ASC');
+      },
+    );
+  });
+
   describe('verifyWebhookRequest', () => {
     async function seed(
       type: string,

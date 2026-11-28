@@ -76,6 +76,13 @@ export class ModelConfigController {
       'kind(chat/embedding/rerank) 별 모델 설정 목록을 페이지네이션으로 조회합니다. API Key 는 마스킹됩니다.',
   })
   @ApiQuery({ name: 'kind', enum: MODEL_CONFIG_KINDS, required: true })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    description:
+      '정렬 컬럼. name · provider · created_at · updated_at 중 하나다. 그 밖의 값은 created_at 으로 정렬하고 order 는 그대로 반영한다. 기본 설정은 늘 맨 앞이다.',
+    example: 'created_at',
+  })
   @ApiOkPaginatedResponse(ModelConfigDto, { description: '모델 설정 목록' })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })

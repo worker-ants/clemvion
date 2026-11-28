@@ -207,6 +207,94 @@ describe('KnowledgeBaseService', () => {
     });
   });
 
+  // CONV-URL §4.1 규칙 2: 허용 목록의 sort 는 반영하고 밖의 값은 created_at 으로 폴백한다.
+  // order 는 어느 쪽이든 반영한다.
+  describe('목록 정렬 (CONV-URL §4.1 규칙 2)', () => {
+    function mockListQb(repo: Record<string, jest.Mock>) {
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getCount: jest.fn().mockResolvedValue(0),
+        getMany: jest.fn().mockResolvedValue([]),
+      };
+      repo.createQueryBuilder.mockReturnValueOnce(qb);
+      return qb;
+    }
+
+    describe('findAll', () => {
+      it('sort · order 가 없으면 created_at DESC 다', async () => {
+        const qb = mockListQb(mockKbRepo);
+        await service.findAll('ws-1', {});
+        expect(qb.orderBy).toHaveBeenCalledWith('kb.created_at', 'DESC');
+      });
+
+      it.each([
+        ['name', 'kb.name'],
+        ['document_count', 'kb.document_count'],
+        ['created_at', 'kb.created_at'],
+        ['updated_at', 'kb.updated_at'],
+      ])(
+        '허용 sort=%s 는 %s 로 정렬하고 order 를 반영한다',
+        async (sort, col) => {
+          const qb = mockListQb(mockKbRepo);
+          await service.findAll('ws-1', { sort, order: 'asc' });
+          expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+        },
+      );
+
+      it.each(['workspace_id', 'createdAt', 'unknown'])(
+        '허용 밖 sort=%s 는 created_at 으로 폴백하고 order 는 반영한다',
+        async (sort) => {
+          const qb = mockListQb(mockKbRepo);
+          await service.findAll('ws-1', { sort, order: 'asc' });
+          expect(qb.orderBy).toHaveBeenCalledWith('kb.created_at', 'ASC');
+        },
+      );
+    });
+
+    describe('findDocuments', () => {
+      beforeEach(() => {
+        jest
+          .spyOn(service, 'findById')
+          .mockResolvedValue({ id: 'kb-1' } as never);
+      });
+
+      it('sort · order 가 없으면 created_at DESC 다', async () => {
+        const qb = mockListQb(mockDocRepo);
+        await service.findDocuments('kb-1', 'ws-1', {});
+        expect(qb.orderBy).toHaveBeenCalledWith('d.created_at', 'DESC');
+      });
+
+      it.each([
+        ['name', 'd.name'],
+        ['file_type', 'd.file_type'],
+        ['file_size', 'd.file_size'],
+        ['embedding_status', 'd.embedding_status'],
+        ['created_at', 'd.created_at'],
+        ['updated_at', 'd.updated_at'],
+      ])(
+        '허용 sort=%s 는 %s 로 정렬하고 order 를 반영한다',
+        async (sort, col) => {
+          const qb = mockListQb(mockDocRepo);
+          await service.findDocuments('kb-1', 'ws-1', { sort, order: 'asc' });
+          expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+        },
+      );
+
+      it.each(['s3_key', 'knowledge_base_id', 'createdAt', 'unknown'])(
+        '허용 밖 sort=%s 는 created_at 으로 폴백하고 order 는 반영한다',
+        async (sort) => {
+          const qb = mockListQb(mockDocRepo);
+          await service.findDocuments('kb-1', 'ws-1', { sort, order: 'asc' });
+          expect(qb.orderBy).toHaveBeenCalledWith('d.created_at', 'ASC');
+        },
+      );
+    });
+  });
+
   describe('findById', () => {
     it('should return the knowledge base when found', async () => {
       const kb = { id: 'kb-1', workspaceId: 'ws-1', name: 'Test KB' };
