@@ -729,7 +729,11 @@ export class MakeshopApiClient {
           `MakeShop token refresh ${response.status} (integrationId=${integration.id} shop_uid=${creds.shop_uid}): ${bodyForLog}`,
         );
         await this.markAuthFailed(integration);
-        throw new MakeshopAuthFailedError(response.status, creds.shop_uid, body);
+        throw new MakeshopAuthFailedError(
+          response.status,
+          creds.shop_uid,
+          body,
+        );
       }
       throw new MakeshopTokenRefreshFailedError(
         response.status,
