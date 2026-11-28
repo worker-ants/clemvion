@@ -1481,3 +1481,77 @@ describe('ChatChannelDispatcher.handle — 발송 뒤 healthy 승격', () => {
     expect(triggerRepository.update).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * listener 레지스트리에 없는 트리거의 이벤트(NERV Task `CLE-T-0VHD0T`).
+ *
+ * `WebsocketService.registerExecutionRouting` 은 채팅 채널이 아닌 트리거(일반 웹훅 · 스케줄)로 시작한
+ * 실행에도 `payload.triggerId` 를 붙인다. `routing.chatChannel` 은 채팅 채널로 시작한 실행에만 붙는다.
+ * 레지스트리에 없는 트리거의 이벤트 중 채팅 채널 실행만 경고한다. 그 경고는 CLE-CHAT-CORE R-CC-30
+ * 재검토 조건(전파 메시지 유실)을 관찰하는 수단이라 다른 실행의 소음이 섞이면 안 된다.
+ */
+describe('ChatChannelDispatcher.handle — listener 레지스트리에 없는 트리거', () => {
+  function buildMissDispatcher() {
+    const triggerRepository = { findOne: jest.fn() };
+    const dispatcher = new ChatChannelDispatcher(
+      { executionEvents$: { subscribe: jest.fn() } } as never,
+      { get: jest.fn() } as never,
+      { has: jest.fn(() => false) } as never,
+      {} as never,
+      triggerRepository as never,
+    );
+    return { dispatcher, triggerRepository };
+  }
+
+  function completedEvent(
+    routing?: ExecutionChannelEvent['routing'],
+  ): ExecutionChannelEvent {
+    return {
+      executionId: 'exec-1',
+      eventType: 'execution.completed',
+      seq: 1,
+      payload: { triggerId: 'trig-webhook', workflowId: 'wf-1' },
+      ...(routing ? { routing } : {}),
+    } as ExecutionChannelEvent;
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('채팅 채널 실행이 아니면(routing.chatChannel 없음) 경고 없이 debug 로 건너뛴다', async () => {
+    const { dispatcher, triggerRepository } = buildMissDispatcher();
+    const debug = jest
+      .spyOn(Logger.prototype, 'debug')
+      .mockImplementation(() => undefined);
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await callHandle(dispatcher, completedEvent());
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringContaining('채팅 채널 실행이 아니다'),
+    );
+    expect(triggerRepository.findOne).not.toHaveBeenCalled();
+  });
+
+  it('채팅 채널 실행이면 지금처럼 registry miss 를 warn 으로 남긴다', async () => {
+    const { dispatcher, triggerRepository } = buildMissDispatcher();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await callHandle(
+      dispatcher,
+      completedEvent({
+        chatChannel: { provider: 'slack', conversationKey: 'D1' },
+      } as ExecutionChannelEvent['routing']),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('listenerRegistry miss'),
+    );
+    expect(triggerRepository.findOne).not.toHaveBeenCalled();
+  });
+});

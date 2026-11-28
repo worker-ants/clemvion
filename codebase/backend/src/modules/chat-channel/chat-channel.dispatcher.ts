@@ -113,7 +113,8 @@ export class ChatChannelDispatcher implements OnModuleInit, OnModuleDestroy {
     }
     // [Spec R8 v1 적용 (2026-05-24)] per-trigger listener registry 사전 가드.
     // 미등록 trigger 의 event 는 DB 를 읽지 않고 건너뛴다(DB round-trip 절감 + trigger 삭제 후
-    // race event 의 비활성 trigger 메시지 발송 위험 사전 차단). 건너뛸 때는 아래처럼 warn 을 남긴다.
+    // race event 의 비활성 trigger 메시지 발송 위험 사전 차단). 채팅 채널 실행을 건너뛸 때는 아래처럼
+    // warn 을 남기고, 채팅 채널이 아닌 실행은 debug 로 건너뛴다.
     // registry 가 비어있는 race window (process restart 직후) 는 `ChannelListenerRestorer` 가
     // 부팅 때 일괄 복원하므로 의미 있는 갭이 거의 없음.
     //
@@ -124,6 +125,16 @@ export class ChatChannelDispatcher implements OnModuleInit, OnModuleDestroy {
     // logger.warn 으로 즉시 운영 가시화 (이전엔 silent skip 이라 PR #314 적용 후에도
     // outbound 안 가는 원인을 production log 로 식별 불가했던 회귀를 차단).
     if (!this.listenerRegistry.has(triggerId)) {
+      // 채팅 채널이 아닌 트리거(일반 웹훅 · 스케줄)로 시작한 실행도 `payload.triggerId` 를 갖는다.
+      // `routing.chatChannel` 은 채팅 채널로 시작한 실행에만 붙으므로 그것이 없으면 대상이 아니다.
+      // 아래 warn 은 R-CC-30 재검토 조건(전파 메시지 유실)의 관찰 수단이라 이런 실행으로 채우지
+      // 않는다(NERV Task `CLE-T-0VHD0T`).
+      if (!event.routing?.chatChannel) {
+        this.logger.debug(
+          `event ${event.eventType} (trigger=${triggerId}) skipped — 채팅 채널 실행이 아니다(routing.chatChannel 없음)`,
+        );
+        return;
+      }
       this.logger.warn(
         `event ${event.eventType} (trigger=${triggerId}) — listenerRegistry miss. ` +
           `등록 경로 누락 또는 다른 인스턴스의 등록 알림 미수신 가능. ` +
