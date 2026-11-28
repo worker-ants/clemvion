@@ -298,6 +298,73 @@ describe('ShutdownStateService', () => {
     expect(nodeExecutionUpdateMock).not.toHaveBeenCalled();
   });
 
+  // CLE-T-6WSCPE — 표시한 실행의 중단 콜백을 불러 엔진이 진행 중 노드의 실행 신호를 abort 한다.
+  describe('onInterrupted — 유예 만료 때 표시한 실행만 끊는다', () => {
+    it('표시 UPDATE 뒤에 남은 실행의 콜백을 부르고 drain 된 실행 · 해제한 콜백은 부르지 않는다', async () => {
+      service = buildService(50, 10);
+      service.registerInFlight('ne-1', 'exec-1');
+      const order: string[] = [];
+      executionUpdateMock.mockImplementation(() => {
+        order.push('update');
+        return Promise.resolve({ affected: 1 });
+      });
+      const interrupted = jest.fn(() => order.push('interrupt'));
+      const drained = jest.fn();
+      const released = jest.fn();
+      service.onInterrupted('exec-1', interrupted);
+      service.onInterrupted('exec-2', drained);
+      service.onInterrupted('exec-1', released)();
+
+      await settle(service.onApplicationShutdown('SIGTERM'));
+
+      expect(interrupted).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['update', 'interrupt']);
+      expect(drained).not.toHaveBeenCalled();
+      expect(released).not.toHaveBeenCalled();
+    });
+
+    it('grace 안에 drain 되면 콜백을 부르지 않는다', async () => {
+      service = buildService(500, 10);
+      service.registerInFlight('ne-1', 'exec-1');
+      const handler = jest.fn();
+      service.onInterrupted('exec-1', handler);
+      setTimeout(() => service.unregisterInFlight('ne-1'), 30);
+
+      await settle(service.onApplicationShutdown('SIGTERM'));
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('콜백이 던져도 종료를 막지 않고 다음 콜백을 부른다', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        service = buildService(30, 10);
+        service.registerInFlight('ne-1', 'exec-1');
+        service.registerInFlight('ne-2', 'exec-2');
+        service.onInterrupted('exec-1', () => {
+          throw new Error('boom');
+        });
+        const next = jest.fn();
+        service.onInterrupted('exec-2', next);
+
+        await expect(
+          settle(service.onApplicationShutdown('SIGTERM')),
+        ).resolves.toBeUndefined();
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(
+          warn.mock.calls.some((c) =>
+            String(c[0]).includes('interrupting execution exec-1 failed'),
+          ),
+        ).toBe(true);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
   // 정상 시나리오 sanity — ExecutionStatus.FAILED 값 검증 (lint-only)
   it('status enum 참조 sanity', () => {
     expect(ExecutionStatus.FAILED).toBe('failed');

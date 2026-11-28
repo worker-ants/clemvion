@@ -237,6 +237,7 @@ describe('ExecutionEngineService — registerInFlight / unregisterInFlight pairi
             retryAfterSec: 30,
             registerInFlight: mockRegister,
             unregisterInFlight: mockUnregister,
+            onInterrupted: jest.fn(() => () => undefined),
             onApplicationShutdown: jest.fn().mockResolvedValue(undefined),
           },
         },

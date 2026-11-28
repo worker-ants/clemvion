@@ -141,7 +141,8 @@ export class InvalidExecutionStateError extends ExecutionError {
  * W8: 문자열 이중 정의 제거 — `RetryLastTurnErrorCode` 를 `ErrorCode` 의 retry
  * 코드 3종에서 derive 해 단일 SoT 유지. 런타임 동작 변경 없음.
  */
-import { ErrorCode } from '../../nodes/core/error-codes';
+import { EngineErrorCode, ErrorCode } from '../../nodes/core/error-codes';
+import { SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE } from './shutdown/shutdown.constants';
 
 export type RetryLastTurnErrorCode =
   | typeof ErrorCode.RETRY_STATE_NOT_FOUND
@@ -191,6 +192,18 @@ export class RetryLastTurnError extends ExecutionError {
 }
 
 /**
+ * 노드를 돌리던 중에 서버가 실행을 끊었다는 sentinel 의 공통 부모다([노드 취소] 규칙 23).
+ * 워크플로우 시간 한도({@link ExecutionTimeLimitError})와 안전 종료({@link ServerShutdownInterruptedError})가 있다.
+ *
+ * 엔진은 이 계열을 노드 에러 처리 정책 · 컨테이너 항목 에러 정책보다 먼저 다시 던지고, 노드 실행과 실행을
+ * `cancelled` 가 아니라 `failed` 로 기록하며 `code` 를 `error.code` 에 남긴다. `message` 는 고정 문자열만 쓴다
+ * (REST · WS 로 나간다). `ExecutionError` 계층 밖에 두는 이유는 {@link ExecutionTimeLimitError} 의 설계 경계와 같다.
+ */
+export abstract class ExecutionInterruptedError extends Error {
+  abstract readonly code: string;
+}
+
+/**
  * PR2a — 엔진 레벨 active-running 누적 타임아웃 초과 (spec §8).
  *
  * 단일 Execution 의 누적 active 세그먼트 시간이 한도(기본 30분)를 초과하면 dispatch
@@ -212,7 +225,7 @@ export class RetryLastTurnError extends ExecutionError {
  * (누출 없음). `ExecutionError` 로 승격하면 code/message 가 continuation ack 에 직접
  * surface 되므로 현재 구조를 의도적으로 유지한다 (spec §7.5.2).
  */
-export class ExecutionTimeLimitError extends Error {
+export class ExecutionTimeLimitError extends ExecutionInterruptedError {
   readonly code = ErrorCode.EXECUTION_TIME_LIMIT_EXCEEDED;
   /** 서버 로그 전용. REST/WS 에 노출하지 않는다. */
   readonly activeRunningMs: number;
@@ -228,6 +241,20 @@ export class ExecutionTimeLimitError extends Error {
     this.name = 'ExecutionTimeLimitError';
     this.activeRunningMs = activeRunningMs;
     this.limitMs = limitMs;
+  }
+}
+
+/**
+ * 안전 종료가 유예 시간을 넘긴 실행을 끊었다([안전 종료와 영속 재개 큐] 「안전 종료」, [노드 취소] 규칙 23).
+ * 실행 신호를 `shutdown` 태그로 abort 했거나 노드 경계에서 `failed` + `SERVER_INTERRUPTED` 로 표시된 행을 보면
+ * 엔진이 던진다. 문구는 안전 종료의 일괄 UPDATE 가 실행 행에 쓰는 문구와 같다.
+ */
+export class ServerShutdownInterruptedError extends ExecutionInterruptedError {
+  readonly code = EngineErrorCode.SERVER_INTERRUPTED;
+
+  constructor() {
+    super(SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE);
+    this.name = 'ServerShutdownInterruptedError';
   }
 }
 
