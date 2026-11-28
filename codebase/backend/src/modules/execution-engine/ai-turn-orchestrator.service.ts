@@ -35,6 +35,7 @@ import {
 } from '../../shared/utils/sanitize-error-message';
 import {
   adaptHandlerReturn,
+  storedOutputAsStructured,
   toEngineFlatShape,
 } from './handler-output.adapter';
 import {
@@ -1343,6 +1344,54 @@ export class AiTurnOrchestrator {
   }
 
   /**
+   * AI 노드 종료 때 `NodeExecution.outputData` 에 저장할 노드 출력을 고른다. 구조화
+   * 캐시 항목이 정본이다. 항목이 없으면 평면 캐시 값을
+   * {@link storedOutputAsStructured} 로 다섯 필드 형태(`NodeHandlerOutput`)로 바꾼다.
+   * 평면 값은 엔진이 펼친 view 라 `outputData` 의 계약(노드 출력)이 아니다(NERV Task
+   * CLE-T-JJD7ZX).
+   *
+   * 지금 이 폴백에 닿는 경로는 없다. 종료로 오는 세 경로(`end_conversation` · 턴
+   * 에러 · 대화 종료)가 모두 먼저 `setNodeOutputs` 로 두 캐시를 함께 쓰고, 재개
+   * 진입은 `seedNodeOutput` 으로 두 캐시를 함께 채운다. 캐시를 서비스 밖에서 복사하는
+   * Background 작업과 Parallel 분기 되돌려 쓰기도 AI 노드 자신의 실행이 그 컨텍스트에
+   * 두 캐시를 쓴 뒤에 종료가 오므로 구조화 항목이 빠지지 않는다. 그래서 폴백에 닿으면
+   * 불변식이 깨진 것으로 보고 경고 로그를 남긴다.
+   *
+   * 감싼 값의 `output` 에 `_resumeState` 가 남지 않게 뗀다. 최상위 `_resumeState` 는
+   * 호출처가 지운다.
+   */
+  private finalStructuredOutput(
+    context: ExecutionContext,
+    node: Node,
+  ): NodeHandlerOutput {
+    const structured = context.structuredOutputCache[node.id];
+    if (structured) return structured;
+    this.logger.warn(
+      `finalizeAiNode: structured output cache entry is missing for ` +
+        `executionId=${context.executionId} nodeId=${node.id} — ` +
+        `storing the flat cache value converted to the node output shape`,
+    );
+    const converted = storedOutputAsStructured(
+      context.nodeOutputCache[node.id],
+    );
+    const inner = converted.output;
+    if (
+      inner &&
+      typeof inner === 'object' &&
+      !Array.isArray(inner) &&
+      '_resumeState' in inner
+    ) {
+      const { _resumeState: _dropped, ...rest } = inner as Record<
+        string,
+        unknown
+      >;
+      void _dropped;
+      return { ...converted, output: rest };
+    }
+    return converted;
+  }
+
+  /**
    * PR-H — conversation 종료 후 NodeExecution 을 COMPLETED 로 finalize
    * + Execution 을 RUNNING 으로 atomic 전이 (WARN #4) + 클라이언트 emit
    * (`NODE_COMPLETED` + `EXECUTION_RESUMED`).
@@ -1403,10 +1452,8 @@ export class AiTurnOrchestrator {
       // preservation exception — only `_resumeState` is deleted here so a
       // retryable error termination keeps `_retryState` in outputData for the
       // later `execution.retry_last_turn` consume path.
-      const finalAdapted = context.structuredOutputCache?.[node.id];
       const finalOutput = {
-        ...((finalAdapted ??
-          context.nodeOutputCache[node.id]) as unknown as Record<
+        ...(this.finalStructuredOutput(context, node) as unknown as Record<
           string,
           unknown
         >),

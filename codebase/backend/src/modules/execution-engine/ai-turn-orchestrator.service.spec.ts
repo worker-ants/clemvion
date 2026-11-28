@@ -728,6 +728,134 @@ describe('AiTurnOrchestrator', () => {
     });
   });
 
+  // NERV Task CLE-T-JJD7ZX — 구조화 캐시 항목이 없을 때 평면 캐시 값을 그대로
+  // `outputData` 에 쓰지 않고 노드 출력 형태(`config` · `output`)로 바꿔 쓴다.
+  // 지금은 닿지 않는 폴백이라 경고 로그를 남긴다.
+  describe('finalizeAiNode — 구조화 캐시가 빈 폴백 (CLE-T-JJD7ZX)', () => {
+    const fbNode: Partial<Node> = {
+      id: 'node-fallback',
+      workflowId,
+      type: 'ai_agent',
+      category: NodeCategory.AI,
+      label: 'Agent',
+      config: { mode: 'multi_turn' },
+    };
+
+    const flatOnlyContext = (flat: Record<string, unknown>) => {
+      const context = contextService.createContext(executionId, workflowId);
+      context.nodeOutputCache[fbNode.id as string] = flat;
+      expect(
+        context.structuredOutputCache[fbNode.id as string],
+      ).toBeUndefined();
+      return context;
+    };
+
+    it('COMPLETED: 평면 값을 노드 출력 형태로 바꿔 저장하고 _resumeState 를 남기지 않으며 경고를 남긴다', async () => {
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const context = flatOnlyContext({
+        parameters: {},
+        response: 'bye',
+        _resumeState: { turn: 3 },
+      });
+      const nodeExec: Record<string, unknown> = {
+        id: 'ne-fallback-ok',
+        nodeId: 'node-fallback',
+        startedAt: new Date(),
+      };
+
+      await (orchestrator as unknown as FinalizeSubject).finalizeAiNode(
+        { id: executionId, status: ExecutionStatus.RUNNING },
+        executionId,
+        fbNode as Node,
+        context,
+        nodeExec,
+        'COMPLETED',
+      );
+
+      expect(nodeExec.outputData).toStrictEqual({
+        config: {},
+        output: { parameters: {}, response: 'bye' },
+      });
+      expect(
+        warnSpy.mock.calls.some((c) =>
+          String(c[0]).includes('structured output cache entry is missing'),
+        ),
+      ).toBe(true);
+    });
+
+    it('FAILED: 바꾼 값의 output.error.message 가 NodeExecution.error 와 던지는 메시지로 남는다', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const context = flatOnlyContext({
+        error: { code: 'LLM_CALL_FAILED', message: 'upstream 429' },
+      });
+      const nodeExec: Record<string, unknown> = {
+        id: 'ne-fallback-failed',
+        nodeId: 'node-fallback',
+        startedAt: new Date(),
+      };
+
+      await expect(
+        (orchestrator as unknown as FinalizeSubject).finalizeAiNode(
+          { id: executionId, status: ExecutionStatus.RUNNING },
+          executionId,
+          fbNode as Node,
+          context,
+          nodeExec,
+          'FAILED',
+        ),
+      ).rejects.toThrow('upstream 429');
+
+      expect(nodeExec.outputData).toStrictEqual({
+        config: {},
+        output: { error: { code: 'LLM_CALL_FAILED', message: 'upstream 429' } },
+      });
+      expect(nodeExec.error).toEqual({ message: 'upstream 429' });
+    });
+
+    it('대조: 구조화 항목이 있으면 그 값을 저장하고 경고하지 않는다', async () => {
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const context = flatOnlyContext({ flat: true });
+      context.structuredOutputCache[fbNode.id as string] = {
+        config: { mode: 'multi_turn' },
+        output: { response: 'structured' },
+        meta: {},
+        port: 'ended',
+        status: 'ended',
+      } as never;
+      const nodeExec: Record<string, unknown> = {
+        id: 'ne-fallback-structured',
+        nodeId: 'node-fallback',
+        startedAt: new Date(),
+      };
+
+      await (orchestrator as unknown as FinalizeSubject).finalizeAiNode(
+        { id: executionId, status: ExecutionStatus.RUNNING },
+        executionId,
+        fbNode as Node,
+        context,
+        nodeExec,
+        'COMPLETED',
+      );
+
+      expect(nodeExec.outputData).toStrictEqual({
+        config: { mode: 'multi_turn' },
+        output: { response: 'structured' },
+        meta: {},
+        port: 'ended',
+        status: 'ended',
+      });
+      expect(
+        warnSpy.mock.calls.some((c) =>
+          String(c[0]).includes('structured output cache entry is missing'),
+        ),
+      ).toBe(false);
+    });
+  });
+
   // ai-review CRITICAL #2 (2026-07-27) — `finalizeAiNode` 의 `isFailed` 분기가
   // 형제(COMPLETED) 분기의 `tryLockActiveExecutionAndSaveNodeExec`/
   // `assertLinkedTransitionApplied` 원자 가드를 전혀 거치지 않아, 동시 Stop 으로
