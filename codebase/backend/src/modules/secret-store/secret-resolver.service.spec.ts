@@ -214,6 +214,34 @@ describe('SecretResolverService', () => {
       );
     });
 
+    // CLE-T-CQDP71 · INT-SECRET 규칙 18: ref 자리에 평문 시크릿을 잘못 넘기면 형식 오류 메시지가
+    // `chat_channel_last_error` 등에 저장될 수 있다. 메시지는 입력의 어떤 글자도 싣지 않고 길이와
+    // 접두 일치 여부만 싣는다.
+    it.each([
+      ['평문 토큰', 'xoxb-1234567890-abcdefghij', false],
+      ['접두는 맞고 형식이 틀린 ref', 'secret://BAD_SCOPE/x/y', true],
+    ])(
+      '형식 오류 메시지에 입력 앞부분을 싣지 않는다 — %s',
+      async (_label, input, hasPrefix) => {
+        const svc = new SecretResolverService(
+          createInMemoryRepository(),
+          createConfigService(validKey),
+        );
+        svc.onModuleInit();
+        const err = await svc.resolve(input).then(
+          () => null,
+          (e: unknown) => e as Error,
+        );
+        expect(err).toBeInstanceOf(Error);
+        const message = err!.message;
+        expect(message).toMatch(/invalid ref format/);
+        expect(message).toContain(`input length=${input.length}`);
+        expect(message).toContain(`has_scheme_prefix=${hasPrefix}`);
+        // 입력의 앞 4자도 메시지에 없다(종전에는 앞 8자를 실었다).
+        expect(message).not.toContain(input.slice(0, 4));
+      },
+    );
+
     it('실패 — store 시 중복 ref 면 throw', async () => {
       const svc = new SecretResolverService(
         createInMemoryRepository(),
