@@ -35,6 +35,56 @@ describe('withTimeout', () => {
     ).rejects.toBe(original);
   });
 
+  describe('타이머 정리', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('상한 안에 resolve 하면 타이머를 남기지 않는다', async () => {
+      const pending = withTimeout(Promise.resolve('ok'), 1000, 'op');
+      await expect(pending).resolves.toBe('ok');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('상한 안에 reject 해도 타이머를 남기지 않는다', async () => {
+      const pending = withTimeout(
+        Promise.reject(new Error('fail')),
+        1000,
+        'op',
+      );
+      await expect(pending).rejects.toThrow('fail');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('상한이 지나 거부한 뒤에도 타이머를 남기지 않는다', async () => {
+      const pending = withTimeout(new Promise<never>(() => {}), 50, 'op');
+      expect(jest.getTimerCount()).toBe(1);
+      jest.advanceTimersByTime(50);
+      await expect(pending).rejects.toBeInstanceOf(TimeoutError);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  it('상한 뒤에 원래 약속이 늦게 거부돼도 처리되지 않은 거부로 새지 않는다', async () => {
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      let rejectLate!: (err: Error) => void;
+      const late = new Promise<never>((_resolve, reject) => {
+        rejectLate = reject;
+      });
+      await expect(withTimeout(late, 5, 'op')).rejects.toBeInstanceOf(
+        TimeoutError,
+      );
+
+      rejectLate(new Error('late failure'));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('TimeoutError 는 Error 하위클래스이며 name=TimeoutError (하위호환)', () => {
     const err = new TimeoutError('connect', 100);
     expect(err).toBeInstanceOf(Error);

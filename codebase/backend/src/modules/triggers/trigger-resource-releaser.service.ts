@@ -192,19 +192,7 @@ export class TriggerResourceReleaserService implements TriggerResourceReleasePor
       for (const trigger of triggers) {
         await this.chatChannelBinder.teardownChatChannel(trigger);
         if (this.hadChatChannel(trigger)) {
-          // unregister 는 던지지 않는다. 그래도 거부되면 다음 트리거의 teardown 을 기다리는 동안
-          // 처리되지 않은 거부가 되므로 부른 자리에서 받는다.
-          unregistering.push(
-            this.channelListenerRegistry
-              .unregister(trigger.id)
-              .catch((err: unknown) => {
-                this.logger.warn(
-                  `listener unregister 실패 (trigger=${trigger.id}): ${
-                    err instanceof Error ? err.message : String(err)
-                  }`,
-                );
-              }),
-          );
+          unregistering.push(this.unregisterListenerQuietly(trigger.id));
         }
       }
     } finally {
@@ -212,6 +200,23 @@ export class TriggerResourceReleaserService implements TriggerResourceReleasePor
       // settled 로 모은다.
       await Promise.allSettled(unregistering);
     }
+  }
+
+  /**
+   * listener 레지스트리에서 트리거를 빼고, 거부되면 warn 만 남긴다. `unregister` 는 던지지 않는다.
+   * 그래도 거부되면 다음 트리거의 teardown 을 기다리는 동안 처리되지 않은 거부가 되므로 부른 자리에서
+   * 받는다. 돌려주는 Promise 는 거부되지 않는다.
+   */
+  private unregisterListenerQuietly(triggerId: string): Promise<void> {
+    return this.channelListenerRegistry
+      .unregister(triggerId)
+      .catch((err: unknown) => {
+        this.logger.warn(
+          `listener unregister 실패 (trigger=${triggerId}): ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      });
   }
 
   /**

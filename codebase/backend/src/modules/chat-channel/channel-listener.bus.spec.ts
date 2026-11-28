@@ -188,7 +188,7 @@ describe('ChannelListenerBus', () => {
       // Jest 는 처리되지 않은 거부를 `process` 의 'unhandledRejection' 리스너에 넘기지 않고 그
       // 거부가 난 테스트를 실패시킨다. 그래서 따로 단언하지 않고 늦은 거부를 테스트 안에서 일으킨다.
       it('상한을 넘긴 뒤 늦게 거부돼도 처리되지 않은 거부로 새지 않는다', async () => {
-        jest
+        const warn = jest
           .spyOn(Logger.prototype, 'warn')
           .mockImplementation(() => undefined);
         const client = makeFakeRedis();
@@ -206,6 +206,8 @@ describe('ChannelListenerBus', () => {
         jest.useRealTimers(); // 가짜 타이머는 setImmediate 도 막는다
         rejectLate(new Error('late redis down'));
         await new Promise<void>((resolve) => setImmediate(resolve));
+        // 상한 초과 warn 한 번뿐이다. 늦은 거부는 다시 남기지 않는다.
+        expect(warn).toHaveBeenCalledTimes(1);
       });
     });
   });
@@ -242,11 +244,13 @@ describe('ChannelListenerBus', () => {
       ]);
     });
 
-    it('provider 는 64자까지 받는다', () => {
+    // provider 는 소문자 kebab-case 이고 64자 이하다(`chat-channel-provider-id.ts`, CLE-CHAT-ADAPTER
+    // 「채널 어댑터 레지스트리」). 발행 쪽이 보내는 값은 지원 목록(telegram · slack · discord)뿐이다.
+    it('provider 는 kebab-case 64자까지 받는다', () => {
       const { bus, sub } = makeSubscribedBus();
       const handler = jest.fn();
       bus.onChange(handler);
-      const provider = `web_chat-${'a'.repeat(55)}`;
+      const provider = `kakao-talk-${'a'.repeat(53)}`;
 
       sub.emit(
         'message',
@@ -260,6 +264,25 @@ describe('ChannelListenerBus', () => {
         triggerId: T1,
         provider,
       });
+    });
+
+    // `triggerId` 는 Postgres `uuid` 컬럼 PK 라 `isUuidShaped` 로 본다(`common/utils/uuid.ts`). nil ·
+    // v7 처럼 `isValidUuid` 가 거부하는 값도 받는다. 이 테스트가 이 소비처의 캐너리다(`uuid.spec.ts`).
+    it.each([
+      ['nil UUID', '00000000-0000-0000-0000-000000000000'],
+      ['v7 UUID', '018f3c6b-1a0d-7e4a-9c1d-2f0e5a8b1234'],
+    ])('triggerId 는 UUID 모양이면 받는다 (%s)', (_label, triggerId) => {
+      const { bus, sub } = makeSubscribedBus();
+      const handler = jest.fn();
+      bus.onChange(handler);
+
+      sub.emit(
+        'message',
+        CHAT_CHANNEL_LISTENER_CHANNEL,
+        remote({ op: 'unregister', triggerId }),
+      );
+
+      expect(handler).toHaveBeenCalledWith({ op: 'unregister', triggerId });
     });
 
     it('자기가 보낸 메시지는 건너뛴다', async () => {
@@ -326,6 +349,18 @@ describe('ChannelListenerBus', () => {
         remote({ op: 'register', triggerId: T1, provider: 'a'.repeat(65) }),
       ],
       [
+        'provider 에 대문자가 섞였다',
+        remote({ op: 'register', triggerId: T1, provider: 'Slack' }),
+      ],
+      [
+        'provider 에 밑줄이 섞였다',
+        remote({ op: 'register', triggerId: T1, provider: 'web_chat' }),
+      ],
+      [
+        'provider 가 하이픈으로 끝난다',
+        remote({ op: 'register', triggerId: T1, provider: 'slack-' }),
+      ],
+      [
         'provider 가 문자열이 아니다',
         remote({ op: 'register', triggerId: T1, provider: 7 }),
       ],
@@ -347,6 +382,27 @@ describe('ChannelListenerBus', () => {
         sub.emit('message', CHAT_CHANNEL_LISTENER_CHANNEL, message),
       ).not.toThrow();
       expect(handler).not.toHaveBeenCalled();
+    });
+
+    // 형식에 걸려 버린 메시지는 사유만 debug 로 남긴다. 원문(위조된 줄 등)은 로그에 넣지 않는다.
+    it('형식에 걸려 버린 메시지는 원문 없이 사유만 debug 로 남긴다', () => {
+      const debug = jest
+        .spyOn(Logger.prototype, 'debug')
+        .mockImplementation(() => undefined);
+      const { bus, sub } = makeSubscribedBus();
+      bus.onChange(jest.fn());
+
+      sub.emit(
+        'message',
+        CHAT_CHANNEL_LISTENER_CHANNEL,
+        remote({ op: 'register', triggerId: T1, provider: 'slack\nforged' }),
+      );
+
+      expect(debug).toHaveBeenCalledTimes(1);
+      expect(debug).toHaveBeenCalledWith(
+        'listener 메시지를 버린다: provider 형식이 아니다',
+      );
+      debug.mockRestore();
     });
 
     it('handler 하나가 던져도 다른 handler 는 받는다', () => {

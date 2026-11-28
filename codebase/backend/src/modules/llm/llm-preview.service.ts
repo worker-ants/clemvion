@@ -7,7 +7,7 @@ import {
   type ModelInfo,
 } from './interfaces/llm-client.interface';
 import { sanitizeLlmErrorMessage } from './utils/sanitize-error.util';
-import { withTimeout } from './utils/with-timeout.util';
+import { withAbortTimeout } from './utils/with-timeout.util';
 import { capModelList } from './list-models-cap';
 
 const PREVIEW_TIMEOUT_MS = 30_000;
@@ -72,7 +72,7 @@ export class LlmPreviewService {
       });
     }
     try {
-      const models = await withTimeout(
+      const models = await withAbortTimeout(
         (signal) => client.listModels(signal),
         PREVIEW_TIMEOUT_MS,
       );
