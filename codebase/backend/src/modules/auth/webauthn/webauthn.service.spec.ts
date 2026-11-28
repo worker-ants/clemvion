@@ -110,8 +110,11 @@ describe('WebAuthnService', () => {
     managerQuery = jest.fn().mockResolvedValue(undefined);
 
     // 트랜잭션 콜백을 즉시 실행하고, manager.getRepository(Entity) 호출은
-    // beforeEach 에서 만든 동일 mock 으로 라우팅한다. 행 잠금과 챌린지 기록의 동시성은
-    // 실제 DB · Redis 로 도는 e2e(`test/webauthn-2fa.e2e-spec.ts`)가 검증한다.
+    // beforeEach 에서 만든 동일 mock 으로 라우팅한다. 이 mock 은 잠금을 흉내 내지 않는다.
+    // 단위 테스트는 잠금 옵션과 호출 순서만 단언한다(verifyAuthentication 의 「행 잠금 순서」).
+    // 같은 챌린지의 재전송이 한 번만 통과하는지는 e2e(`test/webauthn-2fa.e2e-spec.ts`)가
+    // 실제 Redis 로 본다. 서로 다른 챌린지의 동시 요청이 행 잠금으로 직렬화되는지는
+    // 어느 테스트도 실제 DB 로 보지 않는다.
     dataSource = {
       transaction: jest
         .fn()
@@ -588,6 +591,48 @@ describe('WebAuthnService', () => {
           lastUsedAt: expect.any(Date),
         }),
       );
+    });
+
+    // 행 잠금 순서(CLE-T-3QYDB2). 사용자 행(#1725)을 먼저 잠그고 그 credential 행을
+    // `pessimistic_write` 로 읽어야 같은 credential 의 counter 갱신이 서로 덮어쓰지 않는다.
+    describe('행 잠금 순서', () => {
+      it('트랜잭션 안에서 사용자 행을 잠근 뒤 credential 행을 pessimistic_write 로 읽는다', async () => {
+        await service.verifyAuthentication(
+          userId,
+          'opts.tok',
+          validResponse as never,
+        );
+
+        expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+        expect(userRepo.findOne).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: userId },
+            lock: { mode: 'for_no_key_update' },
+          }),
+        );
+        expect(credentialRepo.findOne).toHaveBeenCalledTimes(1);
+        expect(credentialRepo.findOne).toHaveBeenCalledWith({
+          where: { credentialId: validResponse.id, userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        expect(userRepo.findOne.mock.invocationCallOrder[0]).toBeLessThan(
+          credentialRepo.findOne.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('credential 이 없어도 같은 잠금으로 조회한다', async () => {
+        credentialRepo.findOne.mockResolvedValue(null);
+
+        await service
+          .verifyAuthentication(userId, 'opts.tok', validResponse as never)
+          .catch(() => undefined);
+
+        expect(credentialRepo.findOne).toHaveBeenCalledWith({
+          where: { credentialId: validResponse.id, userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        expect(credentialRepo.update).not.toHaveBeenCalled();
+      });
     });
 
     // 라이브러리는 counter 비교를 서명 검증보다 먼저 한다. 저장값을 넘기면 서명이 틀린
