@@ -4277,3 +4277,96 @@ describe("useWidget — wc:boot 의 apiBase 스킴 검증(호출부 배선)", ()
     }
   });
 });
+
+/**
+ * `applyConfig` 첫 분기(`apiBase` · `triggerEndpointPath` 가 비면 반환)의 관측 신호(CLE-T-6AFCCP).
+ *
+ * 닿는 경로는 `wc:boot` 병합 뒤 둘 중 하나가 빈 경우뿐이다. 쿼리 폴백은 두 값이 다 있을 때만
+ * `runApplyConfig` 를 부르므로 이 분기에 닿지 않는다. 닿는 경우: (a) host 가 `apiBase` 를 보내지 않고
+ * 쿼리에도 없다(경고 0개였다), (b) `apiBase` 가 스킴 검증에서 거절되고 쿼리에도 없다(필드 경고 하나뿐),
+ * (c) `triggerEndpointPath` 가 비었거나 빠졌다(경고 0개였다).
+ *
+ * 등급은 `console.warn` 이다. 자매 분기(origin 허용 목록 실패)의 `BLOCKED` 는 `show` 로도 풀리지 않는
+ * 차단(REQ-WCWIDGET-045)이라 여기에 쓰면 REQ-WCSEC-028(그 필드만 버리고 부팅은 계속한다)을 어기고
+ * 뒤이어 오는 올바른 `wc:boot` 재전송도 막는다. 상태 전이는 하지 않는다.
+ */
+describe("useWidget — applyConfig 필수 설정 부재 관측(CLE-T-6AFCCP)", () => {
+  function bootPayload(payload: Record<string, unknown>) {
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: "http://host.test",
+          data: { type: "wc:boot", payload },
+        }),
+      );
+    });
+  }
+  const applyWarns = (warn: ReturnType<typeof vi.spyOn>) =>
+    warn.mock.calls.filter((c) => String(c[0]).includes("applyConfig"));
+
+  it("(a) apiBase 를 보내지 않은 boot → applyConfig 가 빠진 필드를 경고하고 상태는 그대로다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = installFetch();
+    const { result } = renderHook(() => useWidget());
+    const phaseBefore = result.current.state.phase;
+
+    bootPayload({ triggerEndpointPath: "t1" });
+    await new Promise((r) => setTimeout(r, NO_EXTRA_CALL_WAIT_MS));
+
+    expect(applyWarns(warn)).toEqual([[expect.stringContaining("[widget] applyConfig"), "apiBase"]]);
+    expect(result.current.config).toBeNull();
+    expect(result.current.state.phase).toBe(phaseBefore);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("(b) 스킴이 거절된 apiBase → 필드 경고에 더해 applyConfig 경고가 난다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    installFetch();
+    renderHook(() => useWidget());
+
+    bootPayload({ apiBase: "javascript:alert(1)", triggerEndpointPath: "t1" });
+    await new Promise((r) => setTimeout(r, NO_EXTRA_CALL_WAIT_MS));
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("wc:boot"), "javascript:alert(1)");
+    expect(applyWarns(warn)).toEqual([[expect.stringContaining("[widget] applyConfig"), "apiBase"]]);
+  });
+
+  it("(c) triggerEndpointPath 가 빈 문자열 · 둘 다 없음 → 빠진 필드를 모두 적는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    installFetch();
+    renderHook(() => useWidget());
+
+    bootPayload({ apiBase: SESSION_API_BASE, triggerEndpointPath: "" });
+    bootPayload({});
+    await new Promise((r) => setTimeout(r, NO_EXTRA_CALL_WAIT_MS));
+
+    expect(applyWarns(warn)).toEqual([
+      [expect.stringContaining("[widget] applyConfig"), "triggerEndpointPath"],
+      [expect.stringContaining("[widget] applyConfig"), "apiBase, triggerEndpointPath"],
+    ]);
+  });
+
+  it("부팅은 막히지 않는다 — 뒤이어 온 올바른 wc:boot 재전송은 그대로 적용된다(REQ-WCSEC-028)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    installFetch();
+    const { result } = renderHook(() => useWidget());
+
+    bootPayload({ triggerEndpointPath: "t1" });
+    await new Promise((r) => setTimeout(r, NO_EXTRA_CALL_WAIT_MS));
+    expect(result.current.config).toBeNull();
+
+    boot();
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    expect(result.current.state.phase).not.toBe("blocked");
+  });
+
+  it("정상 boot 은 applyConfig 경고를 내지 않는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    installFetch();
+    const { result } = renderHook(() => useWidget());
+
+    boot();
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    expect(applyWarns(warn)).toEqual([]);
+  });
+});

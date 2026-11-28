@@ -207,10 +207,9 @@ type StreamClaim =
  *
  * 거절 시 **그 필드만 버린다**(부팅 자체를 막지 않는다) — 쿼리 경로의 기존 동작과 대칭이다.
  *
- * **진단은 여기(`console.warn`)에만 있다.** `apiBase` 가 결국 없으면 `applyConfig` 는
- * `warn` 도 `dispatch` 도 없이 **조용히 반환**한다(바로 아래 자매 분기인 origin allowlist
- * 실패가 `BLOCKED` 를 dispatch 하는 것과 비대칭). 선재 갭이며 이 하드닝은 그 분기의 도달
- * 빈도를 넓혔을 뿐이다 — `plan/in-progress/webchat-auth-session-status-reconcile.md` 에 등재.
+ * 거절한 필드는 여기서 `console.warn` 으로 남긴다. `apiBase` 가 결국 없으면 `applyConfig` 가
+ * 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다
+ * (부팅은 계속한다. 이유는 `applyConfig` 첫 분기 주석, CLE-T-6AFCCP).
  *
  * > 첫 판은 "`applyConfig` 가 자기 자리에서 실패한다" 고 적었다 — **거짓이다.**
  * > 정정 이력은 `4-security.md` **§R7** 참고(같은 서술을 여기 되풀이하지 않는다).
@@ -1321,7 +1320,19 @@ export function useWidget() {
     // (ai-review 2026-07-17 18_39_11 security WARNING — 내가 그 리셋을 빠뜨렸다)
     unmountedRef.current = false;
     const applyConfig = async (cfg: BootMessage) => {
-      if (!cfg.apiBase || !cfg.triggerEndpointPath) return;
+      // 필수 설정이 비면 적용하지 않는다. 닿는 경로는 `wc:boot` 병합 뒤 둘 중 하나가 빈 경우뿐이다
+      // (쿼리 폴백은 두 값이 다 있을 때만 여기로 온다). host 가 값을 보내지 않았거나 `apiBase` 가 스킴
+      // 검증에서 거절된 경우라 빠진 필드를 `console.warn` 으로 남긴다. 자매 분기의 `BLOCKED` 는 `show` 로도
+      // 풀리지 않는 차단(REQ-WCWIDGET-045)이라 여기서는 쓰지 않는다. 쓰면 REQ-WCSEC-028(그 필드만 버리고
+      // 부팅은 계속한다)을 어기고 뒤이어 오는 올바른 `wc:boot` 재전송까지 막는다(CLE-T-6AFCCP).
+      if (!cfg.apiBase || !cfg.triggerEndpointPath) {
+        const missing = [
+          ...(cfg.apiBase ? [] : ["apiBase"]),
+          ...(cfg.triggerEndpointPath ? [] : ["triggerEndpointPath"]),
+        ];
+        console.warn("[widget] applyConfig: 필수 설정이 없어 부팅 설정을 적용하지 않습니다:", missing.join(", "));
+        return;
+      }
       // 부팅 시도 개시 — 이 호출이 앞선 시도를 대체한다(§3(재전송) "마지막 wc:boot 적용"). 반환 토큰이
       // 세계 무효화·시도 대체 두 축을 함께 들고 있어, 아래 두 await 뒤 재검증이 한 번씩이면 된다.
       // `gen`(world 단독)을 일부러 스코프에 두지 않는다 — 여기서 `isStale(gen)` 은 컴파일되지 않는다
