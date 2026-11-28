@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { replaceKnownSecret } from '../../../../shared/utils/sanitize-error-message';
+import { describeClientFailure } from '../client-failure';
 
 /**
  * Telegram Bot API HTTP client.
@@ -13,6 +13,8 @@ import { replaceKnownSecret } from '../../../../shared/utils/sanitize-error-mess
  *   - parse_mode 는 호출자가 결정 (renderer 가 MarkdownV2 escape 후 set).
  */
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
+/** 재시도 끝의 실패가 `Error` 가 아닐 때 반환 `description` 에 쓰는 문장. */
+const UNKNOWN_ERROR = 'Unknown error in TelegramClient';
 
 export interface TelegramApiResponse<T> {
   ok: boolean;
@@ -247,9 +249,12 @@ export class TelegramClient {
         clearTimeout(timer);
         lastError = err;
         // 토큰이 URL 경로에 있다. 원문이나 cause 에 URL 이 실려도 로그에 닿지 않게 지운다.
-        const cause = replaceKnownSecret(describeFetchError(err), token);
+        const attempt = describeClientFailure(err, token, {
+          fallback: UNKNOWN_ERROR,
+          detail: describeFetchError,
+        });
         this.logger.warn(
-          `TelegramClient.${method} attempt ${i + 1}/${attempts} 실패: ${cause} (url host=${safeHost(url)})`,
+          `TelegramClient.${method} attempt ${i + 1}/${attempts} 실패: ${attempt.log} (url host=${safeHost(url)})`,
         );
       }
       if (i < attempts - 1) {
@@ -259,18 +264,13 @@ export class TelegramClient {
     }
     // 로그는 cause 까지 푼 문장을, 반환값은 message 를 쓴다. 반환값은 어댑터를 거쳐
     // `chat_channel_last_error` 에 저장된다. 둘 다 그 호출에 쓴 토큰을 지운다.
-    const cause = replaceKnownSecret(describeFetchError(lastError), token);
+    const failure = describeClientFailure(lastError, token, {
+      fallback: UNKNOWN_ERROR,
+      detail: describeFetchError,
+    });
     this.logger.warn(
-      `TelegramClient.${method} ${attempts}회 재시도 실패: ${cause}`,
+      `TelegramClient.${method} ${attempts}회 재시도 실패: ${failure.log}`,
     );
-    const reason = replaceKnownSecret(
-      lastError instanceof Error ? lastError.message : String(lastError),
-      token,
-    );
-    return {
-      ok: false,
-      description:
-        lastError instanceof Error ? reason : 'Unknown error in TelegramClient',
-    };
+    return { ok: false, description: failure.reason };
   }
 }

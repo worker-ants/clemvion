@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { replaceKnownSecret } from '../../../../shared/utils/sanitize-error-message';
+import { describeClientFailure } from '../client-failure';
 import type {
   SlackAuthTestResult,
   SlackChatPostMessageResult,
@@ -153,16 +153,13 @@ export class SlackClient {
     }
     // fetch 의 헤더 검증 오류는 헤더 값(`Bearer <토큰>`)을 원문에 싣는다. 이 원문은 로그와
     // `chat_channel_last_error` 로 가므로 그 호출에 쓴 토큰을 먼저 지운다(`call` 과 같다).
-    const reason = replaceKnownSecret(
-      lastError instanceof Error ? lastError.message : String(lastError),
-      botToken,
+    const failure = describeClientFailure(lastError, botToken, {
+      fallback: 'Unknown error in filesUploadV2',
+    });
+    this.logger.warn(
+      `SlackClient.filesUploadV2 3회 재시도 실패: ${failure.log}`,
     );
-    this.logger.warn(`SlackClient.filesUploadV2 3회 재시도 실패: ${reason}`);
-    return {
-      ok: false,
-      error:
-        lastError instanceof Error ? reason : 'Unknown error in filesUploadV2',
-    };
+    return { ok: false, error: failure.reason };
   }
 
   /**
@@ -240,15 +237,10 @@ export class SlackClient {
     // fetch 의 헤더 검증 오류는 헤더 값(`Bearer <토큰>`)을 원문에 싣는다. 이 원문은 로그와
     // `chat_channel_last_error` 로 가므로 그 호출에 쓴 토큰을 먼저 지운다. 4xx 본문(위에서 바로
     // 반환)의 `error` 코드는 자격 증명 거부 판별 입력이라 건드리지 않는다.
-    const reason = replaceKnownSecret(
-      lastError instanceof Error ? lastError.message : String(lastError),
-      botToken,
-    );
-    this.logger.warn(`SlackClient.${method} 3회 재시도 실패: ${reason}`);
-    return {
-      ok: false,
-      error:
-        lastError instanceof Error ? reason : 'Unknown error in SlackClient',
-    } as unknown as T;
+    const failure = describeClientFailure(lastError, botToken, {
+      fallback: 'Unknown error in SlackClient',
+    });
+    this.logger.warn(`SlackClient.${method} 3회 재시도 실패: ${failure.log}`);
+    return { ok: false, error: failure.reason } as unknown as T;
   }
 }

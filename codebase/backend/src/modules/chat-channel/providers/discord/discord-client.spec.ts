@@ -1,6 +1,10 @@
-import { Logger } from '@nestjs/common';
 import { VALUE_MASK_MARKER } from '../../../../shared/utils/sanitize-error-message';
 import { realFetchHeaderError } from '../../../../shared/testing/real-fetch-header-error';
+import {
+  expectNoSecretInCalls,
+  withMockedFetch,
+  withRejectingFetch,
+} from '../../../../shared/testing/client-fetch';
 import { DiscordClient } from './discord-client';
 import type { DiscordApiError } from './discord.types';
 
@@ -78,32 +82,14 @@ describe('DiscordClient — 실패 원문에서 봇 토큰을 지운다', () => 
     '반환 message 와 로그에 토큰이 없다 (%j)',
     async (token) => {
       const rejection = await realFetchHeaderError(`Bot ${token}`);
-      const original = global.fetch;
-      (global as unknown as { fetch: jest.Mock }).fetch = jest
-        .fn()
-        .mockRejectedValue(rejection);
-      jest.useFakeTimers();
-      const warn = jest
-        .spyOn(Logger.prototype, 'warn')
-        .mockImplementation(() => undefined);
-      try {
-        const pending = new DiscordClient().getApplicationMe(token);
-        await jest.advanceTimersByTimeAsync(10_000);
-        const res = (await pending) as DiscordApiError;
+      const { result, warnCalls } = await withRejectingFetch(rejection, () =>
+        new DiscordClient().getApplicationMe(token),
+      );
 
-        expect(res.message).toBe(
-          `Headers.append: "Bot ${VALUE_MASK_MARKER}" is an invalid header value.`,
-        );
-        expect(warn).toHaveBeenCalled();
-        for (const call of warn.mock.calls) {
-          const line = call.map(String).join(' ');
-          for (const part of parts) expect(line).not.toContain(part);
-        }
-      } finally {
-        warn.mockRestore();
-        jest.useRealTimers();
-        global.fetch = original;
-      }
+      expect((result as DiscordApiError).message).toBe(
+        `Headers.append: "Bot ${VALUE_MASK_MARKER}" is an invalid header value.`,
+      );
+      expectNoSecretInCalls(warnCalls, parts);
     },
   );
 });
@@ -113,23 +99,12 @@ describe('DiscordClient — 실패 원문에서 봇 토큰을 지운다', () => 
  * 실패에는 Discord 원본 숫자 `code` 가 없어서 예전 판정(`code` 가 있으면 실패)은 성공으로 봤다.
  */
 describe('DiscordClient.postChannelTyping — ok:false 로 판정한다', () => {
-  const typingWith = async (fetchMock: jest.Mock): Promise<{ ok: boolean }> => {
-    const original = global.fetch;
-    (global as unknown as { fetch: jest.Mock }).fetch = fetchMock;
-    jest.useFakeTimers();
-    const warn = jest
-      .spyOn(Logger.prototype, 'warn')
-      .mockImplementation(() => undefined);
-    try {
-      const pending = new DiscordClient().postChannelTyping('bot-token', 'C1');
-      await jest.advanceTimersByTimeAsync(10_000);
-      return await pending;
-    } finally {
-      warn.mockRestore();
-      jest.useRealTimers();
-      global.fetch = original;
-    }
-  };
+  const typingWith = async (fetchMock: jest.Mock): Promise<{ ok: boolean }> =>
+    (
+      await withMockedFetch(fetchMock, () =>
+        new DiscordClient().postChannelTyping('bot-token', 'C1'),
+      )
+    ).result;
 
   it('5xx 를 세 번 받은 합성 실패 → ok:false', async () => {
     const fetchMock = jest.fn().mockResolvedValue({

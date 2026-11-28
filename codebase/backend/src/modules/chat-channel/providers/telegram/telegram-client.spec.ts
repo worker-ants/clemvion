@@ -1,5 +1,8 @@
-import { Logger } from '@nestjs/common';
 import { VALUE_MASK_MARKER } from '../../../../shared/utils/sanitize-error-message';
+import {
+  expectNoSecretInCalls,
+  withRejectingFetch,
+} from '../../../../shared/testing/client-fetch';
 import {
   describeFetchError,
   safeHost,
@@ -75,32 +78,16 @@ describe('TelegramClient — 실패 원문과 로그에서 봇 토큰을 지운�
     );
     const err = new TypeError(`request to /bot${token}/getMe failed`);
     (err as { cause?: unknown }).cause = cause;
-    const original = global.fetch;
-    (global as unknown as { fetch: jest.Mock }).fetch = jest
-      .fn()
-      .mockRejectedValue(err);
-    jest.useFakeTimers();
-    const warn = jest
-      .spyOn(Logger.prototype, 'warn')
-      .mockImplementation(() => undefined);
-    try {
-      const pending = new TelegramClient().getMe(token);
-      await jest.advanceTimersByTimeAsync(10_000);
-      const res = await pending;
+    const { result, warnCalls } = await withRejectingFetch(err, () =>
+      new TelegramClient().getMe(token),
+    );
 
-      expect(res.ok).toBe(false);
-      expect(res.description).toBe(
-        `request to /bot${VALUE_MASK_MARKER}/getMe failed`,
-      );
-      // 시도 3번 + 최종 1번.
-      expect(warn).toHaveBeenCalledTimes(4);
-      for (const call of warn.mock.calls) {
-        expect(call.map(String).join(' ')).not.toContain(token);
-      }
-    } finally {
-      warn.mockRestore();
-      jest.useRealTimers();
-      global.fetch = original;
-    }
+    expect(result.ok).toBe(false);
+    expect(result.description).toBe(
+      `request to /bot${VALUE_MASK_MARKER}/getMe failed`,
+    );
+    // 시도 3번 + 최종 1번.
+    expect(warnCalls).toHaveLength(4);
+    expectNoSecretInCalls(warnCalls, [token]);
   });
 });
