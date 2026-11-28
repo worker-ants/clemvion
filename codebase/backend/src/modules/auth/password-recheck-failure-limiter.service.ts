@@ -34,8 +34,9 @@ return c
 `;
 
 /**
- * 비밀번호 재확인(`AuthService.verifyPasswordForUser`) 실패를 사용자 단위로 센다
- * ([HTTP API 규약 — 요청 빈도 제한](CLE-API-CONV-RATE), NERV Task `CLE-T-CJ7HB1`).
+ * 비밀번호 재확인(`AuthService.verifyPasswordForUser`)과 계정 재인증(`SessionsService.verifyReauth`, 세션 강제 종료 ·
+ * 이메일 변경)의 실패를 사용자 단위로 센다. 계정 재인증은 틀린 TOTP 코드도 센다
+ * ([HTTP API 규약 — 요청 빈도 제한](CLE-API-CONV-RATE), NERV Task `CLE-T-CJ7HB1` · `CLE-T-RDTBZC`).
  *
  * 탈취한 액세스 토큰만 가진 사람은 `PASSWORD_INVALID` 응답을 보고 비밀번호를 추측할 수 있다. 라우트별 `@Throttle` 은 라우트마다
  * 따로 세므로 재확인 라우트가 늘수록 추측 예산도 는다. 그래서 실패를 사용자 하나에 묶어 세고, 한도에 닿은 사용자는 창이 끝날 때까지

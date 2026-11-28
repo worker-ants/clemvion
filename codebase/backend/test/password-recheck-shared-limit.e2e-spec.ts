@@ -18,6 +18,20 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const WRONG_PASSWORD = 'Wrong!Passw0rd';
 const FAILURE_LIMIT = 10;
 
+function revokeOthers(token: string, password: string) {
+  return request(BASE_URL)
+    .post('/api/auth/sessions/revoke-others')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ password });
+}
+
+function requestEmailChange(token: string, password: string) {
+  return request(BASE_URL)
+    .post('/api/users/me/email-change/request')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ newEmail: uniqueEmail('pw-recheck-new'), password });
+}
+
 function disableTotp(token: string, password: string) {
   return request(BASE_URL)
     .post('/api/auth/2fa/disable')
@@ -64,7 +78,7 @@ describe('비밀번호 재확인 실패의 사용자 단위 한도 (e2e)', () =>
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
     expect(blocked.body.error.message).toContain(
-      'Too many incorrect password attempts',
+      'Too many incorrect confirmation attempts',
     );
     // 대조하지 않았으므로 secret 도 만들지 않았다.
     expect((await readTwoFactor(db, user.userId)).two_factor_secret).toBeNull();
@@ -77,5 +91,52 @@ describe('비밀번호 재확인 실패의 사용자 단위 한도 (e2e)', () =>
     );
     expect(otherWrong.status).toBe(401);
     expect(otherWrong.body.error.code).toBe('PASSWORD_INVALID');
+  }, 120_000);
+
+  // 세션 강제 종료 · 이메일 변경 재인증(`verifyReauth`)도 같은 사용자 카운터를 쓴다(NERV Task `CLE-T-RDTBZC`). 두 라우트의
+  // 라우트별 한도는 분당 5회라 라우트마다 네 번만 틀린다. 라우트별 한도의 429 는 메시지가 달라 메시지로 가른다.
+  it('세션 강제 종료 · 이메일 변경 재인증의 실패도 같은 한도에 들어 다른 재확인 라우트를 막는다', async () => {
+    const user = await registerAndLogin(
+      BASE_URL,
+      uniqueEmail('pw-reauth-shared'),
+      db,
+    );
+
+    for (let i = 0; i < 4; i += 1) {
+      const revoke = await revokeOthers(user.accessToken, WRONG_PASSWORD);
+      expect(revoke.status).toBe(401);
+      expect(revoke.body.error.code).toBe('PASSWORD_INVALID');
+
+      const emailChange = await requestEmailChange(
+        user.accessToken,
+        WRONG_PASSWORD,
+      );
+      expect(emailChange.status).toBe(401);
+      expect(emailChange.body.error.code).toBe('PASSWORD_INVALID');
+    }
+    for (let i = 0; i < FAILURE_LIMIT - 8; i += 1) {
+      const setup = await setupTotp(BASE_URL, user.accessToken, WRONG_PASSWORD);
+      expect(setup.status).toBe(401);
+      expect(setup.body.error.code).toBe('PASSWORD_INVALID');
+    }
+
+    // 2FA 설정 라우트는 세 번째 요청이고 세션 강제 종료 라우트는 다섯 번째 요청이라 라우트별 한도에 닿지 않는다.
+    const blockedSetup = await setupTotp(
+      BASE_URL,
+      user.accessToken,
+      TEST_PASSWORD,
+    );
+    expect(blockedSetup.status).toBe(429);
+    expect(blockedSetup.body.error.code).toBe('RATE_LIMITED');
+    expect(blockedSetup.body.error.message).toContain(
+      'Too many incorrect confirmation attempts',
+    );
+
+    const blockedRevoke = await revokeOthers(user.accessToken, TEST_PASSWORD);
+    expect(blockedRevoke.status).toBe(429);
+    expect(blockedRevoke.body.error.code).toBe('RATE_LIMITED');
+    expect(blockedRevoke.body.error.message).toContain(
+      'Too many incorrect confirmation attempts',
+    );
   }, 120_000);
 });

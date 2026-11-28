@@ -27,6 +27,7 @@ import {
   ApiConsumes,
   ApiForbiddenResponse,
   ApiPayloadTooLargeResponse,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
@@ -277,6 +278,10 @@ export class UsersController {
   @ApiBadRequestResponse({ description: '신규 이메일이 현재와 동일·형식 오류' })
   @ApiUnauthorizedResponse({
     description: '재인증 실패 (비밀번호/TOTP 불일치)',
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      '요청 빈도 초과(RATE_LIMITED). 라우트별 분당 5회 한도를 넘었거나, 이 사용자가 최근 1분 안에 재확인(비밀번호 · TOTP)을 10번 틀려 창이 끝날 때까지 대조하지 않는 경우',
   })
   @ApiForbiddenResponse({
     description: '재인증 수단 없음 — OAuth 전용 계정(REAUTH_NOT_AVAILABLE)',

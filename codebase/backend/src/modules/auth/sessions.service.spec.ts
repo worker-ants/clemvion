@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { SessionsService } from './sessions.service';
 import { UsersService } from '../users/users.service';
 import { TotpService } from './totp.service';
 import { LoginHistoryService } from './login-history.service';
+import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
 
 function hashRaw(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -47,8 +49,13 @@ describe('SessionsService', () => {
   let usersService: jest.Mocked<UsersService>;
   let totpService: jest.Mocked<TotpService>;
   let loginHistory: { record: jest.Mock };
+  let limiter: { isBlocked: jest.Mock; recordFailure: jest.Mock };
 
   beforeEach(async () => {
+    limiter = {
+      isBlocked: jest.fn().mockResolvedValue(false),
+      recordFailure: jest.fn().mockResolvedValue(undefined),
+    };
     repo = {
       find: jest.fn(),
       findOne: jest.fn(),
@@ -69,6 +76,7 @@ describe('SessionsService', () => {
           useValue: { verifyForLogin: jest.fn() },
         },
         { provide: LoginHistoryService, useValue: loginHistory },
+        { provide: PasswordRecheckFailureLimiterService, useValue: limiter },
       ],
     }).compile();
 
@@ -409,6 +417,152 @@ describe('SessionsService', () => {
       expect(body.message).toContain('password');
       expect(body.message).toContain('TOTP');
       expect(body.message).not.toMatch(/2FA|two-factor/i);
+    });
+  });
+
+  /**
+   * 세션 강제 종료 · 이메일 변경 재인증의 실패도 비밀번호 재확인 실패 한도에 센다(NERV CLE-API-CONV-RATE 「비밀번호 재확인 실패
+   * 한도」, CLE-T-RDTBZC). 두 경로가 한도 밖이면 탈취한 액세스 토큰으로 이 라우트에서 비밀번호를 계속 추측할 수 있다.
+   * 비밀번호 없이 TOTP 만 켠 계정도 재인증에서 대조한 TOTP 실패를 센다(25차 Q2 A).
+   */
+  describe('verifyReauth 의 재확인 실패 한도 (CLE-T-RDTBZC)', () => {
+    const pwUser = {
+      id: 'user-1',
+      passwordHash: 'will-set',
+      twoFactorEnabled: false,
+      email: 'a@b.c',
+    };
+    const totpOnlyUser = {
+      id: 'user-2',
+      passwordHash: null,
+      twoFactorEnabled: true,
+      twoFactorSecret: 'secret',
+      email: 't@b.c',
+    };
+
+    async function codeOf(p: Promise<unknown>): Promise<{
+      status: number;
+      code: string;
+    }> {
+      const err: unknown = await p.then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(HttpException);
+      const res = (err as HttpException).getResponse() as { code: string };
+      return { status: (err as HttpException).getStatus(), code: res.code };
+    }
+
+    beforeEach(async () => {
+      pwUser.passwordHash = await bcrypt.hash('correct-pw', 4);
+      repo.findOne.mockResolvedValue(makeToken({ familyId: 'fam-A' }));
+    });
+
+    it('틀린 비밀번호는 401 PASSWORD_INVALID 이고 사용자 카운터에 하나를 센다', async () => {
+      usersService.findById.mockResolvedValue(pwUser as never);
+      expect(
+        await codeOf(
+          service.revokeFamily(
+            'user-1',
+            'fam-A',
+            { password: 'wrong-pw' },
+            {},
+            null,
+          ),
+        ),
+      ).toEqual({ status: 401, code: 'PASSWORD_INVALID' });
+      expect(limiter.recordFailure).toHaveBeenCalledTimes(1);
+      expect(limiter.recordFailure).toHaveBeenCalledWith('user-1');
+    });
+
+    it('맞힌 비밀번호는 세지 않는다', async () => {
+      usersService.findById.mockResolvedValue(pwUser as never);
+      await service.revokeFamily(
+        'user-1',
+        'fam-A',
+        { password: 'correct-pw' },
+        {},
+        null,
+      );
+      expect(limiter.isBlocked).toHaveBeenCalledWith('user-1');
+      expect(limiter.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it('TOTP 만 켠 계정의 틀린 코드는 401 TOTP_INVALID 이고 카운터에 센다', async () => {
+      usersService.findById.mockResolvedValue(totpOnlyUser as never);
+      totpService.verifyForLogin.mockResolvedValue(false);
+      expect(
+        await codeOf(
+          service.revokeOtherFamilies(
+            'user-2',
+            'raw-refresh',
+            { totpCode: '000000' },
+            {},
+          ),
+        ),
+      ).toEqual({ status: 401, code: 'TOTP_INVALID' });
+      expect(limiter.recordFailure).toHaveBeenCalledWith('user-2');
+    });
+
+    it('이메일 변경 재인증(reauthenticate)의 틀린 비밀번호도 같은 카운터에 센다', async () => {
+      usersService.findById.mockResolvedValue(pwUser as never);
+      expect(
+        await codeOf(
+          service.reauthenticate('user-1', { password: 'wrong-pw' }),
+        ),
+      ).toEqual({ status: 401, code: 'PASSWORD_INVALID' });
+      expect(limiter.recordFailure).toHaveBeenCalledWith('user-1');
+    });
+
+    it('한도에 닿은 사용자는 맞는 비밀번호라도 대조 없이 429 RATE_LIMITED 이고 세션을 끝내지 않는다', async () => {
+      usersService.findById.mockResolvedValue(pwUser as never);
+      limiter.isBlocked.mockResolvedValue(true);
+      expect(
+        await codeOf(
+          service.revokeFamily(
+            'user-1',
+            'fam-A',
+            { password: 'correct-pw' },
+            {},
+            null,
+          ),
+        ),
+      ).toEqual({ status: 429, code: 'RATE_LIMITED' });
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(loginHistory.record).not.toHaveBeenCalled();
+      expect(limiter.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it('한도에 닿은 TOTP 만 켠 계정은 코드를 대조하지 않는다', async () => {
+      usersService.findById.mockResolvedValue(totpOnlyUser as never);
+      limiter.isBlocked.mockResolvedValue(true);
+      expect(
+        await codeOf(service.reauthenticate('user-2', { totpCode: '123456' })),
+      ).toEqual({ status: 429, code: 'RATE_LIMITED' });
+      expect(totpService.verifyForLogin).not.toHaveBeenCalled();
+      expect(usersService.findById).toHaveBeenCalledTimes(1);
+    });
+
+    it('재인증 수단이 없는 계정은 한도보다 먼저 403 REAUTH_NOT_AVAILABLE 이다', async () => {
+      usersService.findById.mockResolvedValue({
+        ...pwUser,
+        passwordHash: null,
+      } as never);
+      limiter.isBlocked.mockResolvedValue(true);
+      expect(await codeOf(service.reauthenticate('user-1', {}))).toEqual({
+        status: 403,
+        code: 'REAUTH_NOT_AVAILABLE',
+      });
+      expect(limiter.isBlocked).not.toHaveBeenCalled();
+    });
+
+    it('재인증 값을 보내지 않은 400 REAUTH_REQUIRED 는 세지 않는다', async () => {
+      usersService.findById.mockResolvedValue(pwUser as never);
+      expect(await codeOf(service.reauthenticate('user-1', {}))).toEqual({
+        status: 400,
+        code: 'REAUTH_REQUIRED',
+      });
+      expect(limiter.recordFailure).not.toHaveBeenCalled();
     });
   });
 

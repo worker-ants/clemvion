@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -18,6 +20,7 @@ import { SessionDto } from './dto/responses/session.dto';
 import { deriveDeviceLabel } from './utils/device-label';
 import type { AuthContext } from './types/auth-context';
 import { AUTH_ERROR_BODIES } from './auth-error-bodies';
+import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
 
 @Injectable()
 export class SessionsService {
@@ -27,6 +30,7 @@ export class SessionsService {
     private readonly usersService: UsersService,
     private readonly totpService: TotpService,
     private readonly loginHistory: LoginHistoryService,
+    private readonly recheckLimiter: PasswordRecheckFailureLimiterService,
   ) {}
 
   /**
@@ -244,7 +248,7 @@ export class SessionsService {
    * WebAuthn 은 challenge/response step-up 이 필요해 본 동기 경로에서 미지원(verifyReauth
    * 와 동일 한계) — WebAuthn-only 계정은 password/TOTP 설정 후 재시도.
    *
-   * @throws REAUTH_NOT_AVAILABLE / REAUTH_REQUIRED / PASSWORD_INVALID / TOTP_INVALID
+   * @throws REAUTH_NOT_AVAILABLE / RATE_LIMITED / REAUTH_REQUIRED / PASSWORD_INVALID / TOTP_INVALID
    */
   async reauthenticate(userId: string, auth: RevokeSessionDto): Promise<void> {
     const user = await this.usersService.findById(userId);
@@ -266,6 +270,12 @@ export class SessionsService {
    * `passwordHash` 도 TOTP 도 없는 OAuth-only 사용자는 `REAUTH_NOT_AVAILABLE`
    * 로 차단한다. Passkey 만 등록한 계정도 여기에 든다(Passkey 로 하는 계정 재인증은
    * 지원하지 않는다). 이 사용자는 먼저 비밀번호를 설정하거나 TOTP 를 켜야 한다.
+ 
+   *
+   * 틀린 비밀번호 · TOTP 코드는 비밀번호 재확인과 같은 사용자 카운터(`PasswordRecheckFailureLimiterService`)에 센다.
+   * 한도에 닿은 사용자는 창이 끝날 때까지 대조하지 않고 429 `RATE_LIMITED` 로 답한다. 맞힌 시도, 재인증 값을 보내지
+   * 않은 요청(`REAUTH_REQUIRED`), 재인증 수단이 없는 계정(`REAUTH_NOT_AVAILABLE`)은 세지 않는다
+   * (NERV CLE-API-CONV-RATE 「비밀번호 재확인 실패 한도」, CLE-T-RDTBZC).
    */
   private async verifyReauth(
     user: {
@@ -285,9 +295,17 @@ export class SessionsService {
       });
     }
 
+    if (await this.recheckLimiter.isBlocked(user.id)) {
+      throw new HttpException(
+        { ...AUTH_ERROR_BODIES.recheckRateLimited },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     if (hasPassword && auth.password) {
       const ok = await comparePassword(auth.password, user.passwordHash!);
       if (ok) return;
+      await this.recheckLimiter.recordFailure(user.id);
       throw new UnauthorizedException({ ...AUTH_ERROR_BODIES.passwordInvalid });
     }
 
@@ -298,6 +316,7 @@ export class SessionsService {
       }
       const ok = await this.totpService.verifyForLogin(userFull, auth.totpCode);
       if (ok) return;
+      await this.recheckLimiter.recordFailure(user.id);
       throw new UnauthorizedException({ ...AUTH_ERROR_BODIES.totpInvalid });
     }
 

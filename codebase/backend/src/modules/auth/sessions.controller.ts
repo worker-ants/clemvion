@@ -23,6 +23,7 @@ import {
   ApiForbiddenResponse,
   ApiQuery,
   ApiParam,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { ApiOkWrappedResponse } from '../../common/swagger';
 import { CurrentUser } from '../../common/decorators';
@@ -91,6 +92,10 @@ export class SessionsController {
     description: '본인 인증 누락 또는 현재 세션 self-revoke 시도',
   })
   @ApiUnauthorizedResponse({ description: '비밀번호/TOTP 불일치' })
+  @ApiTooManyRequestsResponse({
+    description:
+      '요청 빈도 초과(RATE_LIMITED). 라우트별 분당 10회 한도를 넘었거나, 이 사용자가 최근 1분 안에 재확인(비밀번호 · TOTP)을 10번 틀려 창이 끝날 때까지 대조하지 않는 경우',
+  })
   @ApiForbiddenResponse({
     description: '재인증 수단 부재 (OAuth-only + 2FA 미설정)',
   })
@@ -136,6 +141,10 @@ export class SessionsController {
     description: '현재 세션을 식별할 수 없음 또는 재인증 누락',
   })
   @ApiUnauthorizedResponse({ description: '비밀번호/TOTP 불일치' })
+  @ApiTooManyRequestsResponse({
+    description:
+      '요청 빈도 초과(RATE_LIMITED). 라우트별 분당 5회 한도를 넘었거나, 이 사용자가 최근 1분 안에 재확인(비밀번호 · TOTP)을 10번 틀려 창이 끝날 때까지 대조하지 않는 경우',
+  })
   @ApiForbiddenResponse({ description: '재인증 수단 부재' })
   async revokeOtherSessions(
     @CurrentUser() user: JwtPayload,

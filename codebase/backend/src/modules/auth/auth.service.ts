@@ -93,10 +93,7 @@ export class AuthService {
     }
     if (await this.passwordRecheckLimiter.isBlocked(user.id)) {
       throw new HttpException(
-        {
-          code: 'RATE_LIMITED',
-          message: 'Too many incorrect password attempts. Try again later.',
-        },
+        { ...AUTH_ERROR_BODIES.recheckRateLimited },
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
