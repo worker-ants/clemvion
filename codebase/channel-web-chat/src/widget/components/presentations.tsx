@@ -126,7 +126,15 @@ function CarouselView({ payload, onButton }: PresentationProps) {
   const t = useTranslation();
   const { layout, items, buttons, truncated, totalCount } = toCarousel(payload);
   const [idx, setIdx] = useState(0);
-  if (!items.length) return null;
+  // 항목이 없어도 버튼 바는 남긴다(CLE-T-670711). 버튼이 있으면 입력을 기다리므로 사라지면 대화가 막힌다.
+  if (!items.length) {
+    if (!buttons.length) return null;
+    return (
+      <div className="wc-carousel" data-layout={layout} data-testid="wc-carousel" data-empty>
+        <ButtonBar buttons={buttons} onButton={onButton} />
+      </div>
+    );
+  }
   const safe = Math.min(idx, items.length - 1);
   const item = items[safe];
   return (
@@ -182,7 +190,15 @@ function CarouselView({ payload, onButton }: PresentationProps) {
 function TableView({ payload, onButton }: PresentationProps) {
   const t = useTranslation();
   const { columns, rows, buttons, truncated, totalCount } = toTable(payload);
-  if (!columns.length && !rows.length) return null;
+  // 열 · 행이 모두 없어도 버튼 바는 남긴다(CLE-T-670711).
+  if (!columns.length && !rows.length) {
+    if (!buttons.length) return null;
+    return (
+      <div className="wc-table-wrap" data-testid="wc-table" data-empty>
+        <ButtonBar buttons={buttons} onButton={onButton} />
+      </div>
+    );
+  }
   const cols = columns.length
     ? columns
     : Object.keys(rows[0] ?? {}).map((f) => ({ field: f, label: f }));
@@ -229,7 +245,17 @@ function truncLabel(s: string, max = 7): string {
 function ChartView({ payload, onButton }: PresentationProps) {
   const chart = toChart(payload);
   const pts = numericPoints(chart.points);
-  if (!pts.length) return null;
+  // 그릴 포인트가 없으면 차트 블록만 그리지 않는다. 제목과 버튼 바는 남긴다
+  // (CLE-NODE-CHART-EXEC 빈 데이터 규칙, CLE-T-670711). 차트를 그리면 빈 카테고리로 나누게 된다.
+  if (!pts.length) {
+    if (!chart.title && !chart.buttons.length) return null;
+    return (
+      <div className="wc-chart" data-testid="wc-chart" data-chart-type={chart.chartType} data-empty>
+        {chart.title && <div className="wc-chart-title">{chart.title}</div>}
+        <ButtonBar buttons={chart.buttons} onButton={onButton} />
+      </div>
+    );
+  }
   const colors = chart.colors.length ? chart.colors : DEFAULT_CHART_COLORS;
   const isPie = chart.chartType === "pie" || chart.chartType === "donut";
   return (
@@ -542,7 +568,15 @@ function TemplateView({ payload, onButton }: PresentationProps) {
     () => (rendered ? renderTemplateHtml(rendered, outputFormat) : null),
     [rendered, outputFormat],
   );
-  if (!rendered) return null;
+  // 본문이 비어도 버튼 바는 남긴다(CLE-T-670711).
+  if (!rendered) {
+    if (!buttons.length) return null;
+    return (
+      <div className="wc-template" data-testid="wc-template" data-format={outputFormat} data-empty>
+        <ButtonBar buttons={buttons} onButton={onButton} />
+      </div>
+    );
+  }
   return (
     <div className="wc-template" data-testid="wc-template" data-format={outputFormat}>
       {safeHtml !== null && safeHtml.length > 0 ? (
