@@ -272,4 +272,22 @@ describe("validateAuthConfigForm", () => {
       validateAuthConfigForm(state({ type: "bearer_token", apiKeyHeader: "Bad Header" })),
     ).toBeNull();
   });
+  // 읽지 못한 설정은 config 를 보내지 않으므로(buildAuthConfigUpdatePayload) 헤더 이름을 보지 않는다. IP 는 본다.
+  it("unreadable: skips header names but still checks the IP whitelist", () => {
+    expect(
+      validateAuthConfigForm(state({ apiKeyHeader: "Bad Header" }), {
+        unreadable: true,
+      }),
+    ).toBeNull();
+    expect(
+      validateAuthConfigForm(state({ type: "hmac", hmacHeader: "Bad:Header" }), {
+        unreadable: true,
+      }),
+    ).toBeNull();
+    expect(
+      validateAuthConfigForm(state({ ipWhitelistRaw: "nope" }), {
+        unreadable: true,
+      }),
+    ).toEqual({ key: "invalidIpWhitelist", invalid: ["nope"] });
+  });
 });

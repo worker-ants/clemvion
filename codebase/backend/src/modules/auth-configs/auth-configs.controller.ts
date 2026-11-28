@@ -97,7 +97,7 @@ export class AuthConfigsController {
   @ApiCreatedWrappedResponse(AuthConfigDto, { description: '생성된 인증 설정' })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패 (basic_auth 의 config.username · config.password 가 없거나 빈 값인 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
+      '입력값 검증 실패 (basic_auth 의 config.username · config.password 가 없거나 빈 값이거나 문자열이 아닌 경우, config.username 에 `:` 가 있는 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('admin') })
@@ -123,7 +123,7 @@ export class AuthConfigsController {
   @ApiOkWrappedResponse(AuthConfigDto, { description: '수정된 인증 설정' })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패 (basic_auth 에 보낸 config.username 이 빈 값인 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
+      '입력값 검증 실패 (basic_auth 에 보낸 config.username 이 빈 값이거나 문자열이 아니거나 `:` 를 포함한 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('admin') })
