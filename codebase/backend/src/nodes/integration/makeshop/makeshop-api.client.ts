@@ -12,6 +12,10 @@ import {
   MAKESHOP_REFRESH_JOB_WAIT_TIMEOUT_MS,
 } from '../../../modules/integrations/makeshop-token-refresh.constants.js';
 import { sanitizeLastErrorMessage } from '../../../modules/integrations/integration-oauth.service.js';
+import {
+  TokenRefreshAuthFailureStatus,
+  isTokenRefreshAuthFailure,
+} from '../_base/token-refresh-failure.util';
 import { parseJwtExp } from '../../../modules/integrations/jwt-exp.js';
 import { IntegrationActionRequiredNotifier } from '../../../modules/integrations/integration-action-required-notifier.service.js';
 import {
@@ -95,7 +99,7 @@ export class MakeshopRateLimitedError extends Error {
 export class MakeshopAuthFailedError extends Error {
   readonly code = 'MAKESHOP_AUTH_FAILED';
   constructor(
-    readonly status: 401 | 403,
+    readonly status: TokenRefreshAuthFailureStatus,
     readonly shopUid: string,
     readonly responseBody: unknown,
   ) {
@@ -117,7 +121,8 @@ export class MakeshopTransportFailedError extends Error {
 }
 
 /**
- * 토큰 갱신 요청이 응답을 받고 401 · 403 밖 상태(5xx · 429 · 400 등)로 실패했다(CLE-T-DJGSBR).
+ * 토큰 갱신 요청이 응답을 받고 인증 실패(401 · 403 · 400 `invalid_grant`) 밖 상태(5xx · 429 · 다른 400 등)로
+ * 실패했다(CLE-T-DJGSBR · CLE-T-S0BJBV).
  * 연결 테스트(`mapPingError`)는 `MAKESHOP_API_ERROR` 로 답한다. 노드 · 도구 경로는 이 타입을 따로 거르지 않아
  * 지금처럼 분류되지 않은 예외(`MAKESHOP_TRANSPORT_FAILED`)로 나간다. 그래서 `code` 필드를 두지 않는다.
  */
@@ -710,21 +715,22 @@ export class MakeshopApiClient {
       throw new MakeshopTransportFailedError(err);
     }
 
-    if (response.status === 401 || response.status === 403) {
-      const body = await safeReadJson(response);
-      const bodyForLog = sanitizeLastErrorMessage(
-        typeof body === 'string'
-          ? body.slice(0, 500)
-          : JSON.stringify(body).slice(0, 500),
-      );
-      this.logger.warn(
-        `MakeShop token refresh ${response.status} (integrationId=${integration.id} shop_uid=${creds.shop_uid}): ${bodyForLog}`,
-      );
-      await this.markAuthFailed(integration);
-      throw new MakeshopAuthFailedError(response.status, creds.shop_uid, body);
-    }
     if (!response.ok) {
       const body = await safeReadJson(response);
+      // 401 · 403, 그리고 400 `invalid_grant`(refresh token 만료 · 폐기)는 인증 실패다.
+      // 다른 실패 상태는 통합 상태를 낮추지 않는다(CLE-T-S0BJBV).
+      if (isTokenRefreshAuthFailure(response.status, body)) {
+        const bodyForLog = sanitizeLastErrorMessage(
+          typeof body === 'string'
+            ? body.slice(0, 500)
+            : JSON.stringify(body).slice(0, 500),
+        );
+        this.logger.warn(
+          `MakeShop token refresh ${response.status} (integrationId=${integration.id} shop_uid=${creds.shop_uid}): ${bodyForLog}`,
+        );
+        await this.markAuthFailed(integration);
+        throw new MakeshopAuthFailedError(response.status, creds.shop_uid, body);
+      }
       throw new MakeshopTokenRefreshFailedError(
         response.status,
         sanitizeLastErrorMessage(JSON.stringify(body)),

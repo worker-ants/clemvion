@@ -2839,13 +2839,14 @@ describe('Cafe24ApiClient', () => {
       },
     );
 
-    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 401 · 403 밖 상태로 실패하면 전송 실패가 아니다.
+    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 인증 실패 밖 상태로 실패하면 전송 실패가 아니다.
     // 연결 테스트는 CAFE24_API_ERROR 로 답하고 통합 상태는 바꾸지 않는다.
-    // 400 invalid_grant 의 상태 전이는 후속 Task 몫이라 지금은 같은 경로를 탄다.
+    // 400 이라도 invalid_grant 가 아니면 refresh token 문제가 아니라서 여기에 든다(CLE-T-S0BJBV).
     it.each([
       [500, { error: 'server_error' }],
       [429, { error: 'too_many_requests' }],
-      [400, { error: 'invalid_grant', error_description: 'expired' }],
+      [400, { error: 'invalid_request', error_description: 'bad form' }],
+      [400, 'invalid_grant'],
     ])(
       '401 → refresh fails %i — returns CAFE24_API_ERROR WITHOUT markAuthFailed',
       async (refreshStatus, refreshBody) => {
@@ -2879,6 +2880,44 @@ describe('Cafe24ApiClient', () => {
         expect(integration.status).toBe('connected');
       },
     );
+
+    // CLE-T-S0BJBV — REQ-INTSTAT-007: refresh token 이 무효(400 invalid_grant)면
+    // 401 · 403 과 같이 통합을 error(auth_failed) 로 낮추고 CAFE24_AUTH_FAILED 로 답한다.
+    it('401 → refresh fails 400 invalid_grant — CAFE24_AUTH_FAILED and status demoted', async () => {
+      const integration = freshIntegration();
+      process.env.CAFE24_CLIENT_ID = 'env-id';
+      process.env.CAFE24_CLIENT_SECRET = 'env-secret';
+
+      fetchMock
+        .mockResolvedValueOnce(
+          makeJsonResponse(
+            { error: 'invalid_token', error_description: 'expired' },
+            { status: 401 },
+          ),
+        )
+        .mockResolvedValueOnce(
+          makeJsonResponse(
+            { error: 'invalid_grant', error_description: 'expired' },
+            { status: 400 },
+          ),
+        );
+
+      const result = await client.pingConnection(integration);
+
+      expect(result.success).toBe(false);
+      expect(result.code).toBe('CAFE24_AUTH_FAILED');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(repo.update).toHaveBeenCalledWith(
+        integration.id,
+        expect.objectContaining({
+          status: 'error',
+          statusReason: 'auth_failed',
+        }),
+      );
+
+      delete process.env.CAFE24_CLIENT_ID;
+      delete process.env.CAFE24_CLIENT_SECRET;
+    });
 
     it('incomplete credentials — never throws, returns INTEGRATION_INCOMPLETE result', async () => {
       const integration = makeIntegration({

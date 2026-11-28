@@ -1081,12 +1081,15 @@ describe('MakeshopApiClient', () => {
       },
     );
 
-    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 401 · 403 밖 상태로 실패하면 전송 실패가 아니다.
-    // 400 invalid_grant 의 상태 전이는 후속 Task 몫이라 지금은 같은 경로를 탄다.
+    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 인증 실패 밖 상태로 실패하면 전송 실패가 아니다.
+    // 400 이라도 본문 error 가 invalid_grant 가 아니거나 본문 형식이 다르면 여기에 든다(CLE-T-S0BJBV).
+    // MakeShop 토큰 오류 본문 형식은 공식 문서로 확인하지 못해 Cafe24 와 같은 RFC 6749 형식으로 본다.
     it.each([
       [500, { error: 'server_error' }],
       [429, { error: 'too_many_requests' }],
-      [400, { error: 'invalid_grant' }],
+      [400, { error: 'invalid_request' }],
+      [400, { message: 'invalid_grant' }],
+      [400, 'invalid_grant'],
     ])(
       '401 → 갱신 %i 실패 — MAKESHOP_API_ERROR, 상태 격하 없이',
       async (refreshStatus, refreshBody) => {
@@ -1114,6 +1117,31 @@ describe('MakeshopApiClient', () => {
         expect(integration.status).toBe('connected');
       },
     );
+
+    // CLE-T-S0BJBV — REQ-INTSTAT-007: refresh token 이 무효(400 invalid_grant)면 401 · 403 과 같이 격하한다.
+    it('401 → 갱신 400 invalid_grant — MAKESHOP_AUTH_FAILED 와 상태 격하', async () => {
+      const integration = makeIntegration();
+      fetchMock
+        .mockResolvedValueOnce(
+          makeJsonResponse({ message: 'unauthorized' }, { status: 401 }),
+        )
+        .mockResolvedValueOnce(
+          makeJsonResponse({ error: 'invalid_grant' }, { status: 400 }),
+        );
+
+      const result = await client.pingConnection(integration);
+
+      expect(result.success).toBe(false);
+      expect(result.code).toBe('MAKESHOP_AUTH_FAILED');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(repo.update).toHaveBeenCalledWith(
+        integration.id,
+        expect.objectContaining({
+          status: 'error',
+          statusReason: 'auth_failed',
+        }),
+      );
+    });
 
     it('네트워크 실패 — MAKESHOP_TRANSPORT_FAILED, 던지지 않는다', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));

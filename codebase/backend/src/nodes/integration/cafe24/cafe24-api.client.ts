@@ -12,6 +12,10 @@ import {
   REFRESH_JOB_WAIT_TIMEOUT_MS,
 } from '../../../modules/integrations/cafe24-token-refresh.constants.js';
 import { sanitizeLastErrorMessage } from '../../../modules/integrations/integration-oauth.service.js';
+import {
+  TokenRefreshAuthFailureStatus,
+  isTokenRefreshAuthFailure,
+} from '../_base/token-refresh-failure.util';
 import { parseJwtExp } from '../../../modules/integrations/jwt-exp.js';
 import { normalizeCafe24IsoTimezone } from '../../../modules/integrations/cafe24-token-utils.js';
 import { IntegrationActionRequiredNotifier } from '../../../modules/integrations/integration-action-required-notifier.service.js';
@@ -106,7 +110,7 @@ export class Cafe24RateLimitedError extends Error {
 export class Cafe24AuthFailedError extends Error {
   readonly code = 'CAFE24_AUTH_FAILED';
   constructor(
-    readonly status: 401 | 403,
+    readonly status: TokenRefreshAuthFailureStatus,
     readonly mallId: string,
     readonly responseBody: unknown,
   ) {
@@ -180,10 +184,10 @@ export type Cafe24PingCode =
  * try/catch ladder.
  *
  * 알려진 종류:
- * - `Cafe24AuthFailedError` (401/403 — refresh 단계 또는 자격증명 불완전 시)
+ * - `Cafe24AuthFailedError` (401/403, 갱신 단계의 400 `invalid_grant` 포함)
  * - `Cafe24TransportFailedError` (refresh fetch 실패)
  * - `Cafe24IncompleteCredentialsError` (assertCredentials)
- * - `Cafe24TokenRefreshFailedError` (갱신 요청이 401 · 403 밖 상태로 실패 → `CAFE24_API_ERROR`)
+ * - `Cafe24TokenRefreshFailedError` (갱신 요청이 인증 실패 밖 상태로 실패 → `CAFE24_API_ERROR`)
  * 그 외 unknown 은 transport 실패로 분류 (best-effort — pingConnection 의
  * "never throws" 계약을 위해 silently swallow 하지 않고 메시지를 surface).
  */
@@ -228,7 +232,8 @@ export class Cafe24TransportFailedError extends Error {
 }
 
 /**
- * 토큰 갱신 요청이 응답을 받고 401 · 403 밖 상태(5xx · 429 · 400 등)로 실패했다(CLE-T-DJGSBR).
+ * 토큰 갱신 요청이 응답을 받고 인증 실패(401 · 403 · 400 `invalid_grant`) 밖 상태(5xx · 429 · 다른 400 등)로
+ * 실패했다(CLE-T-DJGSBR · CLE-T-S0BJBV).
  * 연결 테스트(`mapPingError`)는 `CAFE24_API_ERROR` 로 답한다. 노드 · 도구 경로는 이 타입을 따로 거르지 않아
  * 지금처럼 분류되지 않은 예외(`CAFE24_TRANSPORT_FAILED`)로 나간다. 그래서 `code` 필드를 두지 않는다.
  */
@@ -826,7 +831,7 @@ export class Cafe24ApiClient {
    * .access_token` 은 새 토큰으로 갱신됨. caller 는 별도 DB round-trip 없이
    * `integration.credentials.access_token` 을 그대로 다음 호출에 사용 가능.
    *
-   * **에러 의미**: refresh 가 401/403 (`invalid_grant`) 으로 실패하면
+   * **에러 의미**: refresh 가 인증 실패(401 · 403 · 400 `invalid_grant`)로 끝나면
    * 두 경로 모두 자체적으로 `markAuthFailed` 발사 + `Cafe24AuthFailedError`
    * throw → caller 에게 자동 propagate. caller 는 별도 catch 없이 그대로
    * throw 를 통과시키면 됨. transport 실패는 `Cafe24TransportFailedError`.
@@ -914,26 +919,27 @@ export class Cafe24ApiClient {
       throw new Cafe24TransportFailedError(err);
     }
 
-    if (response.status === 401 || response.status === 403) {
-      const body = await safeReadJson(response);
-      // SEC-C2: Cafe24 가 응답에 client_secret 의 일부나 token 조각을
-      // echo 하는 비정상 케이스 (운영 보고 2026-05-16) 를 대비해 운영
-      // 로그에 그대로 평문 기록하지 않는다. `sanitizeLastErrorMessage`
-      // 의 패턴이 적용되어 `client_secret=...`, `Bearer ...`,
-      // `Authorization: ...` 등은 `***` 로 마스킹.
-      const bodyForLog = sanitizeLastErrorMessage(
-        typeof body === 'string'
-          ? body.slice(0, 500)
-          : JSON.stringify(body).slice(0, 500),
-      );
-      this.logger.warn(
-        `Cafe24 token refresh ${response.status} (integrationId=${integration.id} mall_id=${creds.mall_id}): ${bodyForLog}`,
-      );
-      await this.markAuthFailed(integration);
-      throw new Cafe24AuthFailedError(response.status, creds.mall_id, body);
-    }
     if (!response.ok) {
       const body = await safeReadJson(response);
+      // 401 · 403, 그리고 400 `invalid_grant`(refresh token 만료 · 폐기)는 인증 실패다.
+      // 다른 실패 상태는 통합 상태를 낮추지 않는다(CLE-T-S0BJBV).
+      if (isTokenRefreshAuthFailure(response.status, body)) {
+        // SEC-C2: Cafe24 가 응답에 client_secret 의 일부나 token 조각을
+        // echo 하는 비정상 케이스 (운영 보고 2026-05-16) 를 대비해 운영
+        // 로그에 그대로 평문 기록하지 않는다. `sanitizeLastErrorMessage`
+        // 의 패턴이 적용되어 `client_secret=...`, `Bearer ...`,
+        // `Authorization: ...` 등은 `***` 로 마스킹.
+        const bodyForLog = sanitizeLastErrorMessage(
+          typeof body === 'string'
+            ? body.slice(0, 500)
+            : JSON.stringify(body).slice(0, 500),
+        );
+        this.logger.warn(
+          `Cafe24 token refresh ${response.status} (integrationId=${integration.id} mall_id=${creds.mall_id}): ${bodyForLog}`,
+        );
+        await this.markAuthFailed(integration);
+        throw new Cafe24AuthFailedError(response.status, creds.mall_id, body);
+      }
       // SEC-C2: 옛 코드는 raw body 를 그대로 Error message 에 넣어 throw
       // 했고, 이 message 가 `markIntegrationCallbackError` 의 lastError 에
       // 잔류하는 경로가 있었다. 직접 sanitize 후 message 에 포함.
@@ -1395,7 +1401,7 @@ export class Cafe24ApiClient {
         // window (NULL legacy row, 다중 인스턴스 cache miss, DB-wall clock
         // skew) 로 빗나간 경우의 최후 안전망. pingConnection() (§5.8) 과
         // 정책 통일. 403 은 refresh 로 회복 불가 (스코프/앱 미설치) — 즉시
-        // 격하로 직진. refresh 자체가 401/403 이면 performAuthRefresh 내부
+        // 격하로 직진. refresh 자체가 인증 실패(401 · 403 · 400 `invalid_grant`)면 performAuthRefresh 내부
         // (refreshAccessToken / refreshViaQueue) 가 이미 markAuthFailed +
         // Cafe24AuthFailedError throw 하므로 자동 propagate.
         if (response.status === 401 && !triedAuthRetry) {
