@@ -1326,10 +1326,7 @@ export function useWidget() {
       // 풀리지 않는 차단(REQ-WCWIDGET-045)이라 여기서는 쓰지 않는다. 쓰면 REQ-WCSEC-028(그 필드만 버리고
       // 부팅은 계속한다)을 어기고 뒤이어 오는 올바른 `wc:boot` 재전송까지 막는다(CLE-T-6AFCCP).
       if (!cfg.apiBase || !cfg.triggerEndpointPath) {
-        const missing = [
-          ...(cfg.apiBase ? [] : ["apiBase"]),
-          ...(cfg.triggerEndpointPath ? [] : ["triggerEndpointPath"]),
-        ];
+        const missing = (["apiBase", "triggerEndpointPath"] as const).filter((k) => !cfg[k]);
         console.warn("[widget] applyConfig: 필수 설정이 없어 부팅 설정을 적용하지 않습니다:", missing.join(", "));
         return;
       }

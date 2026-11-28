@@ -747,7 +747,7 @@ describe("chart — 시리즈와 색 (CLE-NODE-CHART · REQ-CHART-020)", () => {
   });
 });
 
-// CLE-T-670711 — 내용이 비어도 버튼 바는 남긴다(CLE-NODE-CHART-EXEC 「빈 데이터」, WIDGET-SCREEN 「표시물 렌더」).
+// CLE-T-670711 — 내용이 비어도 버튼 바는 남긴다(CLE-NODE-CHART-EXEC 「시리즈와 색」, WIDGET-SCREEN 「표시물 렌더」).
 // 버튼이 있는 표시물은 입력을 기다리므로 버튼 바가 사라지면 대화가 막힌다.
 describe("내용이 빈 표시물 — 버튼 바 유지 (CLE-T-670711)", () => {
   const buttons = [{ id: "next", label: "다음 단계", type: "port" }];
@@ -779,7 +779,11 @@ describe("내용이 빈 표시물 — 버튼 바 유지 (CLE-T-670711)", () => {
         onButton={onButton}
       />,
     );
-    expect(screen.getByTestId("wc-chart").querySelector("svg")).toBeNull();
+    const chart = screen.getByTestId("wc-chart");
+    expect(chart.querySelector("svg")).toBeNull();
+    // 제목이 없으면 빈 제목 노드도 그리지 않는다. 빈 상태는 data-empty 로 가려낸다.
+    expect(chart.querySelector(".wc-chart-title")).toBeNull();
+    expect(chart).toHaveAttribute("data-empty");
     expectButtonDispatch(onButton);
   });
 

@@ -4301,7 +4301,7 @@ describe("useWidget — applyConfig 필수 설정 부재 관측(CLE-T-6AFCCP)", 
       );
     });
   }
-  const applyWarns = (warn: ReturnType<typeof vi.spyOn>) =>
+  const applyWarns = (warn: { mock: { calls: unknown[][] } }) =>
     warn.mock.calls.filter((c) => String(c[0]).includes("applyConfig"));
 
   it("(a) apiBase 를 보내지 않은 boot → applyConfig 가 빠진 필드를 경고하고 상태는 그대로다", async () => {
