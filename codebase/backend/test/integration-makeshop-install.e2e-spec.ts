@@ -169,6 +169,20 @@ describe('MakeShop install endpoint (e2e)', () => {
       expect(res.headers.location).toContain('code_challenge=');
       expect(res.headers.location).toContain('code_challenge_method=S256');
     });
+
+    it('query 값 안에 인코딩하지 않은 `?` 가 있어도 HMAC 원문을 자르지 않고 302 로 간다 (CLE-T-9J7NP8)', async () => {
+      const ts = Math.floor(Date.now() / 1000).toString();
+      // `?` 뒤에 timestamp 가 와야 옛 `split('?', 2)` 가 그 뒤를 버려 403 이 났다.
+      const base = `shop_uid=${shopUid}&note=a?b&timestamp=${ts}&action_type=install`;
+      const hmac = computeHmac(buildHmacMessage(base), clientSecret);
+      const rawQuery = `${base}&hmac=${encodeURIComponent(hmac)}`;
+
+      const res = await request(BASE_URL)
+        .get(`/api/3rd-party/makeshop/install/${installToken}`)
+        .query(rawQuery);
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toContain('auth.makeshop.com');
+    });
   });
 
   describe('rejection paths', () => {

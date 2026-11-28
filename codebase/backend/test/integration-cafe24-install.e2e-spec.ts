@@ -611,6 +611,20 @@ describe('Cafe24 install endpoint (e2e)', () => {
       expect(res.headers.location).toContain('oauth/authorize');
       expect(res.headers.location).toContain(`${mallId}.cafe24api.com`);
     });
+
+    it('query 값 안에 인코딩하지 않은 `?` 가 있어도 HMAC 원문을 자르지 않고 302 로 간다 (CLE-T-9J7NP8)', async () => {
+      const ts = Math.floor(Date.now() / 1000).toString();
+      // `?` 뒤에 timestamp · user_id 가 와야 옛 `split('?', 2)` 가 그 뒤를 버려 403 이 났다.
+      const base = `mall_id=${mallId}&user_name=Jo?hn&timestamp=${ts}&user_id=admin`;
+      const hmac = computeHmac(buildHmacMessage(base), clientSecret);
+      const rawQuery = `${base}&hmac=${encodeURIComponent(hmac)}`;
+
+      const res = await request(BASE_URL)
+        .get(`/api/3rd-party/cafe24/install/${installToken}`)
+        .query(rawQuery);
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toContain(`${mallId}.cafe24api.com`);
+    });
   });
 
   describe('rejection paths', () => {

@@ -136,6 +136,36 @@ describe('Cafe24InstallRateLimitService', () => {
     });
   });
 
+  describe('isEnumerationFailureCode', () => {
+    it.each([
+      ['cafe24', 'CAFE24_INSTALL_INVALID_TOKEN'],
+      ['cafe24', 'CAFE24_INSTALL_INVALID_HMAC'],
+      ['makeshop', 'MAKESHOP_INSTALL_INVALID_TOKEN'],
+      ['makeshop', 'MAKESHOP_INSTALL_INVALID_HMAC'],
+    ] as const)('%s: %s 는 열거 실패다', (provider, code) => {
+      expect(
+        Cafe24InstallRateLimitService.isEnumerationFailureCode(provider, code),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['cafe24', 'CAFE24_INSTALL_REPLAY'],
+      ['cafe24', 'CAFE24_INSTALL_MISSING_PARAMS'],
+      ['cafe24', 'CAFE24_INSTALL_FAILED'],
+      ['makeshop', 'MAKESHOP_INSTALL_REPLAY'],
+      ['makeshop', 'MAKESHOP_INVALID_SHOP_UID'],
+      ['makeshop', 'MAKESHOP_INSTALL_FAILED'],
+      // 다른 공급자의 코드는 세지 않는다.
+      ['cafe24', 'MAKESHOP_INSTALL_INVALID_TOKEN'],
+      ['makeshop', 'CAFE24_INSTALL_INVALID_HMAC'],
+      ['cafe24', undefined],
+    ] as const)('%s: %s 는 열거 실패가 아니다', (provider, code) => {
+      expect(
+        Cafe24InstallRateLimitService.isEnumerationFailureCode(provider, code),
+      ).toBe(false);
+    });
+  });
+
   describe('constants', () => {
     it('exposes INSTALL_FAIL_THRESHOLD and INSTALL_FAIL_WINDOW_SEC matching spec §9.8', () => {
       expect(Cafe24InstallRateLimitService.INSTALL_FAIL_THRESHOLD).toBe(10);

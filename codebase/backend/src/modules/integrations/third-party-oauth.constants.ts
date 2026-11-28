@@ -12,6 +12,27 @@ export const INSTALL_TOKEN_BYTES = 16;
 export const INSTALL_TOKEN_LENGTH = 22;
 export const INSTALL_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
+/**
+ * 요청 URL 에서 첫 `?` 뒤의 query 원문을 그대로 꺼낸다. 없으면 빈 문자열이다.
+ *
+ * 설치 HMAC 은 이 원문으로 메시지를 만든다. `url.split('?', 2)[1]` 은 값 안에 `?` 가
+ * 또 있으면 그 뒤를 버려 정상 설치를 서명 불일치로 거부했다(CLE-T-9J7NP8).
+ */
+export function extractRawQuery(url: string): string {
+  const index = url.indexOf('?');
+  return index === -1 ? '' : url.slice(index + 1);
+}
+
+/** 설치 엔드포인트(App URL)가 있는 공급자. */
+export type InstallProvider = 'cafe24' | 'makeshop';
+
+/** 설치 응답 코드의 공급자 접두사(`CAFE24_INSTALL_*` · `MAKESHOP_INSTALL_*`). */
+export function installCodePrefix(
+  provider: InstallProvider,
+): 'CAFE24' | 'MAKESHOP' {
+  return provider === 'cafe24' ? 'CAFE24' : 'MAKESHOP';
+}
+
 /** 3rd-party OAuth controller URL prefix. NestJS controller decorator 와
  *  URL 조립 함수가 동일 상수를 참조한다. */
 export const THIRD_PARTY_PREFIX = '3rd-party';
