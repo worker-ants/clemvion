@@ -246,7 +246,7 @@ With `groupBy`, each point carries a `series`. If the node is named `Chart`, `{{
   {name: "title", required: true, type: "string", description: "Form title.", default: "-"},
   {name: "description", required: false, type: "markdown", description: "Form description.", default: "-"},
   {name: "submitLabel", required: false, type: "string", description: "Submit button label.", default: "Submit"},
-  {name: "fields", required: true, type: "FormField[]", description: "Form fields. Each has `name`, `type`, `label`, `required`, `options`, `defaultValue`, `validation`.", default: "[]"}
+  {name: "fields", required: true, type: "FormField[]", description: "Form fields. Each has `name`, `type`, `label`, `required`, `options`, `defaultValue`, `validation`. If a `defaultValue` arrives hidden as a credential (for example `***`), the field is left empty instead of prefilled and shows a note asking you to enter the value yourself.", default: "[]"}
 ]} />
 
 Supported field types: `text`, `number`, `email`, `textarea`, `select`, `checkbox`, `radio`, `date`, `file`.

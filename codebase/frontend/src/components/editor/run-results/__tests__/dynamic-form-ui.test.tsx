@@ -22,6 +22,8 @@ beforeEach(() => {
  *  - defaultValue 초기화 매트릭스 (8개 필드 타입 전체)
  *  - rerender 시 key prop 에 의한 state 보존/리셋 동작
  *  - 다중 파일(maxFiles > 1) submit metadata 배열 수집
+ *  - 마스킹된 defaultValue 왕복 차단: 마커는 필드 타입과 무관하게(text · textarea · select)
+ *    프리필하지 않고 안내를 띄운다. 안내는 값을 채운 뒤에도 남는다(CLE-T-FERR6E)
  *
  * 사용자 보고 (2026-05-23): "select 항목을 선택할 수 없고, 선택 후에도 초기값으로
  * 적용돼." root cause 는 backend optionSchema.value 가 빈 문자열로 collision
@@ -394,11 +396,11 @@ describe("DynamicFormUI — file 클라이언트 검증 (spec §1.5 reject)", ()
     const input = screen.getByLabelText("Doc") as HTMLInputElement;
     // type "" — 브라우저가 MIME 미상. MIME 거부 없이 통과.
     selectFiles(input, [new File(["x"], "noext", { type: "" })]);
-    expect(
-      screen.queryByText("허용되지 않은 파일 형식입니다."),
-    ).toBeNull();
+    expect(screen.queryByText("허용되지 않은 파일 형식입니다.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    const submitted = onSubmit.mock.calls[0][0] as { doc: Array<{ name: string }> };
+    const submitted = onSubmit.mock.calls[0][0] as {
+      doc: Array<{ name: string }>;
+    };
     expect(submitted.doc).toHaveLength(1);
     expect(submitted.doc[0].name).toBe("noext");
   });
@@ -518,14 +520,12 @@ describe("DynamicFormUI — defaultValue / 전체 필드 매트릭스", () => {
       "opt-5-1",
     );
     expect(
-      (
-        screen.getByRole("radio", { name: "X" }) as HTMLInputElement
-      ).checked,
+      (screen.getByRole("radio", { name: "X" }) as HTMLInputElement).checked,
     ).toBe(true);
     // checkbox 는 label 안에 들어가 있어 getByRole 로 접근
-    expect(
-      (screen.getByRole("checkbox") as HTMLInputElement).checked,
-    ).toBe(true);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
+      true,
+    );
   });
 });
 
@@ -539,7 +539,11 @@ describe("DynamicFormUI — key prop state 보존/리셋 (W#5)", () => {
     const onSubmit = vi.fn();
 
     const { rerender } = render(
-      <DynamicFormUI key="node-1" formConfig={formConfig} onSubmit={onSubmit} />,
+      <DynamicFormUI
+        key="node-1"
+        formConfig={formConfig}
+        onSubmit={onSubmit}
+      />,
     );
 
     // 사용자 입력
@@ -549,11 +553,17 @@ describe("DynamicFormUI — key prop state 보존/리셋 (W#5)", () => {
 
     // 같은 key 로 rerender (resolvedFormConfig 참조 변경 시뮬레이션)
     rerender(
-      <DynamicFormUI key="node-1" formConfig={{ ...formConfig }} onSubmit={onSubmit} />,
+      <DynamicFormUI
+        key="node-1"
+        formConfig={{ ...formConfig }}
+        onSubmit={onSubmit}
+      />,
     );
 
     // 입력 보존 — mount 유지이므로 state 유지
-    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Alice");
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+      "Alice",
+    );
   });
 
   it("다른 key 로 rerender 시 state 리셋 (의도된 remount)", () => {
@@ -565,7 +575,11 @@ describe("DynamicFormUI — key prop state 보존/리셋 (W#5)", () => {
     const onSubmit = vi.fn();
 
     const { rerender } = render(
-      <DynamicFormUI key="node-1" formConfig={formConfig} onSubmit={onSubmit} />,
+      <DynamicFormUI
+        key="node-1"
+        formConfig={formConfig}
+        onSubmit={onSubmit}
+      />,
     );
 
     fireEvent.change(screen.getByLabelText("Comment"), {
@@ -574,11 +588,17 @@ describe("DynamicFormUI — key prop state 보존/리셋 (W#5)", () => {
 
     // 다른 key (다른 노드 전환 시뮬레이션)
     rerender(
-      <DynamicFormUI key="node-2" formConfig={formConfig} onSubmit={onSubmit} />,
+      <DynamicFormUI
+        key="node-2"
+        formConfig={formConfig}
+        onSubmit={onSubmit}
+      />,
     );
 
     // 리셋 — 새 mount 이므로 initialValueFor 결과 (빈 문자열)
-    expect((screen.getByLabelText("Comment") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Comment") as HTMLInputElement).value).toBe(
+      "",
+    );
   });
 });
 
@@ -621,14 +641,93 @@ describe("DynamicFormUI — 마스킹된 defaultValue 왕복 차단", () => {
     expect((screen.getByLabelText("Token") as HTMLInputElement).value).toBe("");
   });
 
+  /**
+   * 가드는 필드 타입을 보지 않는다. `initialValueFor` 가 `defaultValue` 만 본다. 위 테스트가
+   * 전부 `text` 라 타입별 분기가 생겨도 초록이던 자리를 `textarea` · `select` 로 막는다.
+   */
+  it("textarea · select 필드도 마커 기본값을 프리필하지 않고 안내를 띄운다", () => {
+    render(
+      <DynamicFormUI
+        formConfig={{
+          fields: [
+            {
+              name: "memo",
+              type: "textarea",
+              label: "Memo",
+              defaultValue: "***",
+            },
+            {
+              name: "env",
+              type: "select",
+              label: "Env",
+              defaultValue: "[REDACTED]",
+              options: [
+                { label: "Prod", value: "prod" },
+                { label: "Dev", value: "dev" },
+              ],
+            },
+          ],
+        }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText("Memo") as HTMLTextAreaElement).value).toBe(
+      "",
+    );
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("");
+    expect(
+      screen.getAllByText(/자격증명으로 판별되어 가려졌어요/),
+    ).toHaveLength(2);
+  });
+
+  /**
+   * 안내의 수명. 안내는 불변 prop 인 `field.defaultValue` 를 보므로 사용자가 값을 채운 뒤에도
+   * 남는다. 2026-11-28 25차 조율에서 이 동작을 유지하기로 정했다(Q10 A). 기본값이 가려졌다는
+   * 사실은 값을 채워도 그대로라서다. 안내가 입력값을 따라 사라지게 바꾸면 여기가 RED 가 된다.
+   */
+  it("값을 채운 뒤에도 안내가 남고 제출 값은 사용자가 입력한 값이다", () => {
+    const onSubmit = vi.fn();
+    render(
+      <DynamicFormUI
+        formConfig={{
+          fields: [
+            { name: "tok", type: "text", label: "Token", defaultValue: "***" },
+          ],
+        }}
+        onSubmit={onSubmit}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Token"), {
+      target: { value: "new-token" },
+    });
+    expect((screen.getByLabelText("Token") as HTMLInputElement).value).toBe(
+      "new-token",
+    );
+    expect(
+      screen.getByText(/자격증명으로 판별되어 가려졌어요/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /submit|제출/i }));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ tok: "new-token" });
+  });
+
   it("마커가 아닌 기본값은 그대로 프리필한다 (가드가 과하지 않음)", () => {
     render(
       <DynamicFormUI
         formConfig={{
           fields: [
-            { name: "n", type: "text", label: "Note", defaultValue: "평범한 값" },
+            {
+              name: "n",
+              type: "text",
+              label: "Note",
+              defaultValue: "평범한 값",
+            },
             // 마커를 *포함*할 뿐인 문자열은 마스킹 산물이 아니다 — 정확 일치만 건다.
-            { name: "p", type: "text", label: "Partial", defaultValue: "a***b" },
+            {
+              name: "p",
+              type: "text",
+              label: "Partial",
+              defaultValue: "a***b",
+            },
           ],
         }}
         onSubmit={vi.fn()}
@@ -652,6 +751,10 @@ describe("DynamicFormUI — 마스킹된 defaultValue 왕복 차단", () => {
    *
    * 캐너리로 둔다: 누군가 `has()` 를 `includes()` 로 넓히면 여기가 RED 로 바뀌어
    * 그 트레이드오프를 그 자리에서 마주하게 된다.
+   *
+   * 2026-11-28 재확인(CLE-T-MEA38B): 자격 증명 없는 DB 연결 문자열을 통째로 `***` 로 바꾸는
+   * 규칙은 오류 표면에만 걸린다. 폼 `defaultValue` 는 오류 표면이 아니라 공용 기준대로
+   * `scheme://***@host` 부분 치환을 받으므로 이 기대값은 그대로다.
    */
   it("[캐너리] 부분 치환된 값(`scheme://***@host`)은 프리필된다 — 의도된 경계", () => {
     render(
