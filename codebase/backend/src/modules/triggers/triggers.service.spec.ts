@@ -689,6 +689,35 @@ describe('TriggersService.findOneDetail', () => {
     expect(result.notificationLastError).toBeNull();
   });
 
+  /**
+   * 마지막 오류 칸은 오류 표면이라 자격 증명 없는 DB 연결 문자열도 `***` 로 가린다(NERV Task
+   * `CLE-T-MEA38B`, 2026-11-28 사용자 결정 Q9 B). 일반 URL 과 « at » 이 든 문장은 그대로다.
+   */
+  it('두 마지막 오류 칸에서 자격 증명 없는 DB 연결 문자열을 가린다', async () => {
+    const chatRaw = 'adapter failed: redis://cache.internal:6379/0 refused';
+    const notificationRaw =
+      'POST https://hooks.example.com/in failed at 12:00: mongodb://mongo.internal/app';
+    const entity = {
+      id: 't1',
+      workspaceId: 'ws',
+      type: 'webhook',
+      name: 'hook',
+      chatChannelLastError: chatRaw,
+      notificationLastError: notificationRaw,
+      config: {},
+    } as unknown as Trigger;
+    triggerRepo.findOne.mockResolvedValue(entity);
+    scheduleRepo.findOne.mockResolvedValue(null);
+
+    const result = await service.findOneDetail('t1', 'ws');
+
+    expect(result.chatChannelLastError).toBe('adapter failed: *** refused');
+    expect(result.notificationLastError).toBe(
+      'POST https://hooks.example.com/in failed at 12:00: ***',
+    );
+    expect(entity.chatChannelLastError).toBe(chatRaw);
+  });
+
   // CLE-T-M9QKKX — 정상 클라이언트가 GET 한 config 를 그대로 PATCH 로 보내도 원시 config 의 내부 필드
   // 거부에 걸리지 않아야 한다. 응답 정화가 지우는 키가 거부 대상을 모두 덮는다는 관계를 여기서 묶는다.
   it('내부 필드를 모두 담은 config 도 응답 정화를 거치면 원시 config 거부를 통과한다', async () => {

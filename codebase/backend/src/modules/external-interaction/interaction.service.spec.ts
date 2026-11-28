@@ -740,6 +740,49 @@ describe('InteractionService.getStatus', () => {
     expect(r.durationMs).toBeNull();
   });
 
+  /**
+   * 상태 조회의 `error` 는 오류 표면이라 자격 증명 없는 DB 연결 문자열도 `***` 로 가린다
+   * (NERV Task `CLE-T-MEA38B`, 2026-11-28 사용자 결정 Q9 B). 같은 문자열이 `result` 에 있으면
+   * 공용 기준이라 그대로다.
+   */
+  it('failed 의 error 는 자격증명 없는 연결 문자열을 가리고 completed 의 result 는 그대로 둔다', async () => {
+    const DSN = 'connect failed: postgres://db.internal:5432/prod';
+    const { service, repo } = makeMocks();
+    repo.findOne.mockResolvedValue(
+      makeExecution({
+        status: ExecutionStatus.FAILED,
+        outputData: { code: 'NODE_FAILED', message: DSN },
+      }),
+    );
+    const failed = await service.getStatus(IEXT_CTX);
+    expect(failed.error).toEqual({
+      code: 'NODE_FAILED',
+      message: 'connect failed: ***',
+    });
+
+    repo.findOne.mockResolvedValue(
+      makeExecution({
+        status: ExecutionStatus.COMPLETED,
+        outputData: { note: DSN },
+      }),
+    );
+    const completed = await service.getStatus(IEXT_CTX);
+    expect(completed.result).toEqual({ note: DSN });
+  });
+
+  it('[음의 테스트] failed 의 error 에 든 일반 URL · « at » 문장은 그대로다', async () => {
+    const message = 'GET https://api.example.com/v1 failed at noon (KST)';
+    const { service, repo } = makeMocks();
+    repo.findOne.mockResolvedValue(
+      makeExecution({
+        status: ExecutionStatus.FAILED,
+        outputData: { code: 'NODE_FAILED', message },
+      }),
+    );
+    const r = await service.getStatus(IEXT_CTX);
+    expect(r.error).toEqual({ code: 'NODE_FAILED', message });
+  });
+
   it('failed status 면 outputData 가 error 필드로', async () => {
     const { service, repo } = makeMocks();
     repo.findOne.mockResolvedValue(

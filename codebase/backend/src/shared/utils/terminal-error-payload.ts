@@ -1,6 +1,6 @@
 // 자매 leaf util — `sanitize-error-message.ts` 는 import 0줄이라 이 import 가 어떤 순환에도
 // 참여하지 않는다(#1175 가 해소한 ES-module 순환에 재유입하지 않는다 — 실측 확인).
-import { deepRedactSecrets } from './sanitize-error-message';
+import { deepRedactErrorSecrets } from './sanitize-error-message';
 
 /**
  * `execution.failed` 의 `error` 를 **EIA §6.4 wire 형태**로 정규화하고 **secret 을 마스킹**한다.
@@ -77,25 +77,25 @@ export interface TerminalErrorPayload {
  * 생겼을 때 한 갈래만 빠지는 걸 막는다. "전부 검증됐다" 로 읽히지 않게 여기 적어 둔다
  * (`10_19_30` testing W3).
  *
- * ## 무엇을 **못** 잡는지 (실측)
+ * ## 무엇을 잡고 무엇을 **못** 잡는지
  *
- * `deepRedactSecrets` 의 `SECRET_LEAK_PATTERNS` 는 **자격증명**을 겨냥한다. 무수정 프로브 결과:
+ * 오류 표면이라 공용 값 패턴(`SECRET_LEAK_PATTERNS`) 위에 자격 증명 **없는** DB 연결 문자열도
+ * 가린다(`deepRedactErrorSecrets`, NERV Task `CLE-T-MEA38B`, 2026-11-28 사용자 결정):
  *
  * | 입력 | 결과 |
  * |---|---|
- * | `postgres://user:pw@db.internal/prod` | `postgres://***@db.internal/prod` ✅ |
+ * | `postgres://user:pw@db.internal/prod` | `***` ✅ |
  * | `Bearer sk-live-…` | `***` ✅ |
- * | `postgres://db.internal:5432/prod` (자격증명 없음) | **무변화** |
- * | 내부 호스트명·사설 IP·스택 프래그먼트 | **무변화** |
+ * | `postgres://db.internal:5432/prod` (자격증명 없음) | `***` ✅ |
+ * | 스킴 없는 내부 호스트명 · 사설 IP · 스택 프래그먼트 | **무변화** |
  *
- * 자매 유틸 `execution-engine/sanitize-error-message.ts` 는 `CONNECTION_STRING_PATTERN` ·
- * `STACK_TRACE_PATTERN` · 500자 절단까지 걸지만 **알림 경로 전용**이다. 두 egress 의 방어
- * 강도가 다르다는 뜻이고, 그건 이 저장소가 반복해 겪은 "자매 중 하나만" 형태다.
+ * 자매 유틸 `execution-engine/sanitize-error-message.ts`(알림 경로)는 같은 연결 문자열 정의를
+ * `[REDACTED_URI]` 로 바꾸고 스택 패턴과 500자 절단을 더 건다. 이 함수가 스택 패턴과 절단을 걸지
+ * 않는 이유: 스택 패턴(`\s+at\s+.*\(.+\)`)은 « at noon (KST) » 같은 평범한 문장도 지우고, 절단은
+ * 오류 표면마다 길이 기준이 따로 있다. 대체 문자열이 `***` 인 이유는 `redactErrorText` 주석에 있다.
  *
- * **여기서 넓히지 않은 이유**: 그 패턴들을 shared SoT 로 올리면 `deepRedactSecrets` 의 다른
- * 소비자(conversation-thread `turns[].data` · `ai_message.messages[]` · EIA `nodeOutput`)까지
- * 전부 영향을 받는다 — blast radius 가 다른 결정이라 별도 PR 로 뗀다
- * (`spec-sync-external-interaction-api-gaps.md` 등재). 이 함수의 보장은 **자격증명 마스킹까지**다.
+ * 공용 기준(`deepRedactSecrets`)은 넓히지 않았다. 대화 스레드 `turns[].data` · `ai_message.messages[]`
+ * · EIA `nodeOutput` 같은 사용자 데이터 소비자는 연결 문자열을 그대로 둔다.
  *
  * **여기엔 copy-on-change 조기 반환을 두지 않는다.** 처음엔 "바뀐 게 없으면 같은 객체를
  * 돌려준다" 를 넣었는데, 호출부가 이미 매번 새 payload 를 만들어 넘기므로 그 분기가 아끼는
@@ -107,10 +107,10 @@ export interface TerminalErrorPayload {
 function redactTerminalError(p: TerminalErrorPayload): TerminalErrorPayload {
   return {
     ...p,
-    message: deepRedactSecrets(p.message) as string,
+    message: deepRedactErrorSecrets(p.message) as string,
     ...(p.details === undefined
       ? {}
-      : { details: deepRedactSecrets(p.details) }),
+      : { details: deepRedactErrorSecrets(p.details) }),
   };
 }
 
