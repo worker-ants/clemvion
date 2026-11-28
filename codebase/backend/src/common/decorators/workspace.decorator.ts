@@ -128,7 +128,7 @@ const workspaceParamDecorator = createParamDecorator(extractWorkspaceParam);
  * `RolesGuard` 는 이 팩토리를 `ROUTE_ARGS_METADATA` 에서 identity 로 찾아 **등록 이름의 경로 값**을
  * 인가 대상으로 쓴다(`workspaceParamNamesOf`). 경로 값은 토큰이 검증한 적이 없으므로 가드가 멤버십을
  * 매 요청 조회하고, `@Roles()` 요구도 그 워크스페이스에 대해 판정한다 — 헤더 · 토큰의 워크스페이스가
- * 아니다. 근거: `spec/data-flow/12-workspace.md` §Rationale "경로 파라미터 워크스페이스도 가드가 본다".
+ * 아니다. 근거: NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」.
  *
  * `ParseUUIDPipe` 를 **내장**한다. 가드는 파이프보다 먼저 돌아 원문을 보므로 형식이 아닌 값은 판정 없이
  * 넘기는데, 그 값을 400 으로 끊는 것이 이 파이프다 — 호출부가 따로 적게 두면 빠뜨린 자리에서 형식 파손

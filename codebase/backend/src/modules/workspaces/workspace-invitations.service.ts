@@ -33,7 +33,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import {
   assertMayChangeAdminRole,
-  isAdminRole,
+  isAdminOrAbove,
   type WorkspaceRoleName,
 } from '../../common/constants/workspace-roles';
 
@@ -48,7 +48,7 @@ export interface InvitationMeta {
 }
 
 function generateToken(): string {
-  // 48 random bytes → 64-char base64url string. Matches spec/5-system/1-auth.md §1.5.1.
+  // 48 random bytes → 64-char base64url string. NERV CLE-ACCT-WS-INVITE 「토큰 정책」.
   return randomBytes(48).toString('base64url');
 }
 
@@ -66,7 +66,7 @@ export function invitationNotFoundException(): NotFoundException {
 
 /**
  * Manages pending workspace invitations for users who may not yet have accounts.
- * Spec: spec/5-system/1-auth.md §1.5, spec/2-navigation/9-user-profile.md §4.1.1
+ * Spec: NERV CLE-ACCT-WS-INVITE 「초대」.
  *
  * Per-(workspace, email) pending row is **single** (enforced by partial UNIQUE
  * idx_workspace_invitation_pending_unique). Re-inviting the same email or
@@ -95,7 +95,7 @@ export class WorkspaceInvitationsService {
 
   /**
    * Admin+ invites an email address to a team workspace. 관리자 역할로 초대하거나 대기 중인 관리자
-   * 초대를 다른 역할로 덮어쓰는 것은 owner 만 한다(NERV CLE-ACCT-WS 「관리자 역할 규칙」).
+   * 초대를 다른 역할로 덮어쓰는 것은 owner 만 한다(NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」).
    */
   async invite(
     workspaceId: string,
@@ -105,7 +105,7 @@ export class WorkspaceInvitationsService {
   ): Promise<WorkspaceInvitation> {
     // 토큰 이메일로 저장하는 값이다. 기존 가입자 조회는 이 값이 아니라 입력을 쓴다(아래).
     const normalized = normalizeEmail(email);
-    const requesterRole = await this.requireAdminRole(workspaceId, requesterId);
+    const requesterRole = await this.requireAdminOrAbove(workspaceId, requesterId);
 
     const workspace = await this.workspaceRepository.findOne({
       where: { id: workspaceId },
@@ -200,7 +200,7 @@ export class WorkspaceInvitationsService {
     );
 
     // 초대 대상 이메일이 이미 가입자(비멤버)면 in-app 알림(벨) 발사
-    // (spec/data-flow/8-notifications.md §1.1 team_invite). existingUser 가 멤버였다면
+    // (NERV CLE-OBS-NOTIFY-SETTINGS 의 `team_invite`). existingUser 가 멤버였다면
     // 위에서 이미 ConflictException 이므로, 여기 도달한 existingUser 는 비멤버다.
     if (existingUser) {
       await this.dispatchTeamInviteNotification(
@@ -621,14 +621,14 @@ export class WorkspaceInvitationsService {
 
   /**
    * Admin 이상인지 검사만 한다(반환값 없음). 요청자 역할이 필요 없는 호출처(`resend` · `listPending` · `revoke`)가 쓰고,
-   * 필요한 호출처는 `requireAdminRole` 을 쓴다. 이 서비스의 거부 코드는 소문자 `admin_required` 라서 워크스페이스 서비스의
+   * 필요한 호출처는 `requireAdminOrAbove` 를 쓴다. 이 서비스의 거부 코드는 소문자 `admin_required` 라서 워크스페이스 서비스의
    * 같은 이름 검사와 합치지 않았다.
    */
   private async assertAdmin(
     workspaceId: string,
     userId: string,
   ): Promise<void> {
-    await this.requireAdminRole(workspaceId, userId);
+    await this.requireAdminOrAbove(workspaceId, userId);
   }
 
   /**
@@ -638,10 +638,9 @@ export class WorkspaceInvitationsService {
    * HTTP 경로에서 이 분기는 닿지 않는다 — 초대 라우트는 `@Roles('admin')` 라 `RolesGuard` 가 경로
    * 워크스페이스로 먼저 막는다(비멤버 `NOT_A_MEMBER` · 역할 미달 `ADMIN_REQUIRED`). 이 검사는 가드
    * 인식이 깨졌을 때의 **두 번째 선**이라 남긴다 — 소문자 `admin_required` 는 이 선에서만 나간다
-   * (`spec/conventions/error-codes.md` §3 註 · `spec/data-flow/12-workspace.md` §Rationale "경로
-   * 파라미터 워크스페이스도 가드가 본다").
+   * (NERV CLE-API-ERRCODES-EXCEPT 「3. 예외 등록 코드」 · NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
    */
-  private async requireAdminRole(
+  private async requireAdminOrAbove(
     workspaceId: string,
     userId: string,
   ): Promise<WorkspaceRoleName> {
@@ -649,7 +648,7 @@ export class WorkspaceInvitationsService {
       where: { workspaceId, userId },
     });
     const role = member?.role;
-    if (!role || !isAdminRole(role)) {
+    if (!role || !isAdminOrAbove(role)) {
       throw new ForbiddenException({
         code: 'admin_required',
         message: 'Admin role or higher is required.',

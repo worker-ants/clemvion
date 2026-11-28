@@ -3,7 +3,7 @@ import {
   ADMIN_ROLE_CHANGE_REQUIRES_OWNER,
   ADMIN_ROLES,
   assertMayChangeAdminRole,
-  isAdminRole,
+  isAdminOrAbove,
   lowestRequiredRole,
   NOT_A_MEMBER,
   ROLE_REQUIRED,
@@ -46,9 +46,9 @@ describe('workspace-roles — 가드와 서비스가 보는 단일 역할 서열
     expect([...ADMIN_ROLES].sort()).toEqual(['admin', 'owner']);
   });
 
-  it('isAdminRole 은 admin · owner 만 참이다(계층 밖 문자열 · 프로토타입 키는 거짓)', () => {
+  it('isAdminOrAbove 은 admin · owner 만 참이다(계층 밖 문자열 · 프로토타입 키는 거짓)', () => {
     expect(
-      ['owner', 'admin', 'editor', 'viewer', 'toString', ''].map(isAdminRole),
+      ['owner', 'admin', 'editor', 'viewer', 'toString', ''].map(isAdminOrAbove),
     ).toEqual([true, true, false, false, false, false]);
   });
 

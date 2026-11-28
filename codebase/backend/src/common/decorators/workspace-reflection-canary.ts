@@ -30,7 +30,7 @@ import {
  * — 캐너리 자신이 부팅 로그에 남긴 값이다) 0 은 "reflection 이 통째로 깨졌다" 는 뜻이다.
  *
  * > **다른 곳의 "73건" 과 혼동하지 말 것 — 그쪽이 이 수의 부분집합이다.**
- * > `roles.guard.ts` 와 `spec/data-flow/12-workspace.md` 의 73건은 HTTP 라우트 222건 중
+ * > `roles.guard.ts` 와 NERV CLE-ACCT-WS-AUTHZ 의 73건은 HTTP 라우트 222건 중
  * > `@WorkspaceId()` 를 소비하면서 **`@Roles()` 가 없는** 서브셋으로, `#1103` 이 닫은
  * > cross-tenant 결함 클래스의 크기다. 캐너리가 세는 것은 `@Roles()` 유무와 **무관한**
  * > `@WorkspaceId()` 소비 라우트 전체라 그 상위집합이다. 종전 이 주석은 상위집합 자리에
@@ -46,13 +46,13 @@ import {
  * 워크스페이스로 판정된다 — 같은 fail-open 이라 같은 캐너리가 센다. 두 개수는 **따로** 로그에 남기고
  * (한쪽만 급락해도 보이게), 단언은 합계가 0 인지다 — 두 판별은 같은 `ROUTE_ARGS_METADATA` 를 같은
  * `Function.name` 키로 읽어 함께 깨지고, 경로 라우트가 정당하게 모두 사라지는 날 부팅이 멈추면 안 된다.
- * 로그 앞 절반(`@WorkspaceId() 소비 라우트 N건 인식`)은 `spec/5-system/1-auth.md` 가 인용하는
- * 문구라 그대로 둔다.
+ * 로그 앞 절반(`@WorkspaceId() 소비 라우트 N건 인식`)은 NERV CLE-ACCT-WS-AUTHZ 「부팅 때 가드 인식 자가 검사」가
+ * 인용하는 문구라 그대로 둔다.
  *
  * ## `SetMetadata` + `Reflector` 로 옮기지 않은 이유
  *
  * 그쪽이 공식 확장점이지만, `@WorkspaceId()` 사용처마다 별도 마커를 달아야 한다 —
- * `spec/data-flow/12-workspace.md` §Rationale 이 **명시적으로 기각한** "라우트별 opt-in
+ * NERV CLE-ACCT-WS-AUTHZ Rationale 이 **명시적으로 기각한** "라우트별 opt-in
  * 마커" 패턴이고, 이 저장소는 그 누락을 이미 두 번 겪었다. 캐너리는 호출부에 아무것도
  * 요구하지 않으면서 같은 위험을 닫는다 (2026-08-09 `--impl-prep` rationale_continuity
  * WARNING #2).
