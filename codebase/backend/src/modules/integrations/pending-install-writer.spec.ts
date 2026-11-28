@@ -12,6 +12,7 @@ import {
 import {
   makeshopPendingLockKey,
   PENDING_INSTALL_CONFLICT,
+  PENDING_INSTALL_LOCK_TIMEOUT_MS,
 } from './pending-install-reuse';
 import {
   PendingInstallWriter,
@@ -32,6 +33,11 @@ const ISSUED_AT = new Date('2026-10-28T09:00:00.000Z');
 
 const uniqueViolation = (constraint: string) =>
   Object.assign(new Error('duplicate key'), { code: '23505', constraint });
+/** TypeORM 이 감싼 모양(`driverError`)으로 둔다. `pgErrorCode` 가 두 표면을 모두 본다. */
+const pgError = (code: string) =>
+  Object.assign(new Error(`pg ${code}`), { driverError: { code } });
+const deadlock = () => pgError('40P01');
+const lockTimeout = () => pgError('55P03');
 
 function cafe24Pending(overrides: Partial<Row> = {}): Row {
   return {
@@ -130,7 +136,14 @@ function makeHarness(options: { rows?: Row[]; member?: boolean } = {}) {
       return Promise.resolve(isWorkspace || member ? { id: 'x' } : null);
     }),
     query: jest.fn((sql: string, _params?: unknown[]) => {
-      order.push(sql.includes('pg_advisory_xact_lock') ? 'advisory' : 'query');
+      order.push(
+        sql.includes('pg_advisory_xact_lock')
+          ? 'advisory'
+          : sql ===
+              `SET LOCAL lock_timeout = '${PENDING_INSTALL_LOCK_TIMEOUT_MS}ms'`
+            ? 'timeout'
+            : 'query',
+      );
       return Promise.resolve([]);
     }),
     getRepository: jest.fn(() => txRepo),
@@ -210,6 +223,7 @@ describe('PendingInstallWriter — Cafe24 Private', () => {
     );
 
     expect(h.order).toEqual([
+      'timeout',
       'workspace',
       'member',
       'find',
@@ -260,7 +274,7 @@ describe('PendingInstallWriter — Cafe24 Private', () => {
       cafe24Request({ scope: 'organization', requesterRole: 'admin' }),
       cafe24Meta,
     );
-    expect(h.order.slice(0, 2)).toEqual(['workspace', 'find']);
+    expect(h.order.slice(0, 3)).toEqual(['timeout', 'workspace', 'find']);
     expect(h.order).not.toContain('member');
   });
 
@@ -271,7 +285,7 @@ describe('PendingInstallWriter — Cafe24 Private', () => {
       .catch((err: unknown) => err)) as ForbiddenException;
     expect(error).toBeInstanceOf(ForbiddenException);
     expect(error.getResponse()).toMatchObject({ code: 'NOT_A_MEMBER' });
-    expect(h.order).toEqual(['workspace', 'member']);
+    expect(h.order).toEqual(['timeout', 'workspace', 'member']);
     expect(h.dataSource.transaction).toHaveBeenCalledTimes(1);
   });
 
@@ -284,6 +298,7 @@ describe('PendingInstallWriter — Cafe24 Private', () => {
     );
 
     expect(h.order).toEqual([
+      'timeout',
       'workspace',
       'member',
       'find',
@@ -431,6 +446,43 @@ describe('PendingInstallWriter — Cafe24 Private', () => {
       expect(h.dataSource.transaction).toHaveBeenCalledTimes(1);
     });
   });
+
+  // 만료 스캐너의 벌크 UPDATE 와 행 잠금 순서가 엇갈리면 드물게 교착한다(NERV Task `CLE-T-TQ9Q0H`).
+  describe('교착(40P01)과 잠금 대기 초과(55P03)', () => {
+    it('첫 쓰기가 교착하면 새 트랜잭션에서 대기 상한부터 다시 건다', async () => {
+      h = makeHarness();
+      h.txRepo.save.mockRejectedValueOnce(deadlock());
+      const written = await h.writer.writeCafe24Private(
+        cafe24Request(),
+        cafe24Meta,
+      );
+      expect(written.saved.id).toBe('new-pending');
+      expect(h.dataSource.transaction).toHaveBeenCalledTimes(2);
+      expect(h.order.filter((step) => step === 'timeout')).toHaveLength(2);
+    });
+
+    it('다시 해도 교착하면 그 오류를 그대로 던진다', async () => {
+      h = makeHarness();
+      const second = deadlock();
+      h.txRepo.save
+        .mockRejectedValueOnce(deadlock())
+        .mockRejectedValueOnce(second);
+      await expect(
+        h.writer.writeCafe24Private(cafe24Request(), cafe24Meta),
+      ).rejects.toBe(second);
+      expect(h.dataSource.transaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('잠금 대기 초과는 다시 하지 않고 그대로 던진다. 전역 예외 필터가 503 으로 바꾼다', async () => {
+      h = makeHarness();
+      const timeout = lockTimeout();
+      h.txRepo.save.mockRejectedValueOnce(timeout);
+      await expect(
+        h.writer.writeCafe24Private(cafe24Request(), cafe24Meta),
+      ).rejects.toBe(timeout);
+      expect(h.dataSource.transaction).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('PendingInstallWriter — MakeShop', () => {
@@ -440,6 +492,7 @@ describe('PendingInstallWriter — MakeShop', () => {
     await h.writer.writeMakeshop(makeshopRequest(), makeshopMeta);
 
     expect(h.order).toEqual([
+      'timeout',
       'workspace',
       'member',
       'advisory',
@@ -470,6 +523,7 @@ describe('PendingInstallWriter — MakeShop', () => {
       makeshopMeta,
     );
     expect(h.order).toEqual([
+      'timeout',
       'workspace',
       'advisory',
       'find',
@@ -555,6 +609,42 @@ describe('PendingInstallWriter — MakeShop', () => {
     await expect(
       h.writer.writeMakeshop(makeshopRequest(), makeshopMeta),
     ).rejects.toBe(other);
+    expect(h.dataSource.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('첫 쓰기가 교착하면 새 트랜잭션에서 한 번 다시 한다', async () => {
+    const h = makeHarness();
+    h.txRepo.save.mockRejectedValueOnce(deadlock());
+    const written = await h.writer.writeMakeshop(
+      makeshopRequest(),
+      makeshopMeta,
+    );
+    expect(written.saved.id).toBe('new-pending');
+    expect(h.dataSource.transaction).toHaveBeenCalledTimes(2);
+    // 두 번째 트랜잭션도 대기 상한 → 잠금부터 다시 한다.
+    expect(h.order.filter((step) => step === 'timeout')).toHaveLength(2);
+    expect(h.order.filter((step) => step === 'advisory')).toHaveLength(2);
+  });
+
+  it('교착 뒤 다시 한 쓰기가 이름 UNIQUE 에 걸려도 409 INTEGRATION_NAME_TAKEN 이다', async () => {
+    const h = makeHarness();
+    h.txRepo.save
+      .mockRejectedValueOnce(deadlock())
+      .mockRejectedValueOnce(uniqueViolation(WORKSPACE_NAME_UNIQUE_CONSTRAINT));
+    const error = (await h.writer
+      .writeMakeshop(makeshopRequest(), makeshopMeta)
+      .catch((err: unknown) => err)) as ConflictException;
+    expect(error.getResponse()).toEqual({ ...INTEGRATION_NAME_TAKEN });
+    expect(h.dataSource.transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('잠금 대기 초과는 다시 하지 않고 그대로 던진다', async () => {
+    const h = makeHarness();
+    const timeout = lockTimeout();
+    h.txRepo.save.mockRejectedValueOnce(timeout);
+    await expect(
+      h.writer.writeMakeshop(makeshopRequest(), makeshopMeta),
+    ).rejects.toBe(timeout);
     expect(h.dataSource.transaction).toHaveBeenCalledTimes(1);
   });
 });

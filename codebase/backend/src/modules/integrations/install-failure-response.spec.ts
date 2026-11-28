@@ -1,10 +1,15 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import {
+  type ArgumentsHost,
   BadGatewayException,
   BadRequestException,
   HttpException,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+
+import { GlobalExceptionFilter } from '../../common/filters/http-exception.filter';
 import {
   classifyHttpFailure,
   INSTALL_UNEXPECTED_ERROR_MESSAGE,
@@ -103,6 +108,75 @@ describe('resolveInstallFailure', () => {
     'masks a non-HttpException (%s) as 500 with the fixed message',
     (_l, err) => {
       expect(resolveInstallFailure(err, 'CAFE24_INSTALL_FAILED')).toEqual({
+        status: 500,
+        code: 'CAFE24_INSTALL_FAILED',
+        message: INSTALL_UNEXPECTED_ERROR_MESSAGE,
+        unexpected: true,
+      });
+    },
+  );
+});
+
+// 설치 콜백은 `@Res` 라 전역 예외 필터를 거치지 않는다. 잠금 대기 초과는 여기서 같은 503 으로 낸다(CLE-T-TQ9Q0H).
+describe('resolveInstallFailure — 잠금 대기 초과(55P03)', () => {
+  const pgError = (fields: Record<string, unknown>) =>
+    Object.assign(new Error('canceling statement due to lock timeout'), fields);
+
+  it.each([
+    ['driverError 표면', pgError({ driverError: { code: '55P03' } })],
+    ['최상위 표면', pgError({ code: '55P03' })],
+  ])(
+    '%s 의 55P03 은 503 SERVICE_UNAVAILABLE 이고 원문을 싣지 않는다',
+    (_label, err) => {
+      const failure = resolveInstallFailure(err, 'MAKESHOP_INSTALL_FAILED');
+      expect(failure).toEqual({
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'The service is temporarily unavailable.',
+        unexpected: true,
+      });
+      expect(failure.message).not.toContain('lock timeout');
+    },
+  );
+
+  it('전역 예외 필터가 같은 55P03 에 내는 상태 · 코드 · 문구와 같다', () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    const json = jest.fn();
+    const status = jest.fn<(code: number) => { json: typeof json }>(() => ({
+      json,
+    }));
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status }),
+        getRequest: () => ({
+          url: '/api/integrations/makeshop/install',
+          method: 'GET',
+          headers: {},
+        }),
+      }),
+    } as unknown as ArgumentsHost;
+    const err = pgError({ code: '55P03' });
+
+    new GlobalExceptionFilter().catch(err, host);
+
+    const failure = resolveInstallFailure(err, 'MAKESHOP_INSTALL_FAILED');
+    expect(status).toHaveBeenCalledWith(failure.status);
+    const body = json.mock.calls[0][0] as {
+      error: { code: string; message: string };
+    };
+    expect(body.error.code).toBe(failure.code);
+    expect(body.error.message).toBe(failure.message);
+    warn.mockRestore();
+  });
+
+  it.each(['40P01', '23505'])(
+    '55P03 이 아닌 %s 는 지금처럼 500 fallbackCode 로 가린다',
+    (code) => {
+      expect(
+        resolveInstallFailure(pgError({ code }), 'CAFE24_INSTALL_FAILED'),
+      ).toEqual({
         status: 500,
         code: 'CAFE24_INSTALL_FAILED',
         message: INSTALL_UNEXPECTED_ERROR_MESSAGE,

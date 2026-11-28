@@ -39,6 +39,14 @@ export function isPostgresLockNotAvailable(err: unknown): boolean {
 }
 
 /**
+ * PostgreSQL `40P01 deadlock_detected` 여부. 두 트랜잭션이 서로의 잠금을 기다리면 Postgres 가 한쪽을 이 코드로 끝낸다.
+ * 끝난 쪽은 롤백되어 남는 쓰기가 없으므로 새 트랜잭션에서 다시 하면 대개 통과한다.
+ */
+export function isPostgresDeadlockDetected(err: unknown): boolean {
+  return pgErrorCode(err) === '40P01';
+}
+
+/**
  * 위반한 제약/인덱스 이름. `pgErrorCode` 와 **같은 두 표면**을 흡수한다.
  *
  * **왜 이름까지 봐야 하나**: `23505` 만 보면 한 테이블의 **모든** UNIQUE 위반이 같은

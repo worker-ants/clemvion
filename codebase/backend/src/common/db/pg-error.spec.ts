@@ -1,5 +1,6 @@
 import { makePgError } from '../../shared/testing/pg-error-fixtures';
 import {
+  isPostgresDeadlockDetected,
   isPostgresLockNotAvailable,
   isPostgresUniqueViolation,
   pgErrorCode,
@@ -58,6 +59,7 @@ describe('pg-error — 두 wrap 표면', () => {
     expect(pgErrorConstraint(err)).toBeUndefined();
     expect(isPostgresUniqueViolation(err)).toBe(false);
     expect(isPostgresLockNotAvailable(err)).toBe(false);
+    expect(isPostgresDeadlockDetected(err)).toBe(false);
   });
 
   it('23505 가 아닌 SQLSTATE 는 unique 위반이 아니다', () => {
@@ -78,5 +80,20 @@ describe('pg-error — 두 wrap 표면', () => {
     ['문장 시간 초과(57014)', '57014'],
   ])('%s 는 잠금 대기 상한 초과가 아니다', (_label, code) => {
     expect(isPostgresLockNotAvailable(wrapped({ code }))).toBe(false);
+  });
+
+  it.each([
+    ['driverError 표면', wrapped({ code: '40P01' })],
+    ['최상위 표면', flat({ code: '40P01' })],
+  ])('%s 의 40P01 은 교착이다', (_label, err) => {
+    expect(isPostgresDeadlockDetected(err)).toBe(true);
+    expect(isPostgresLockNotAvailable(err)).toBe(false);
+  });
+
+  it.each([
+    ['잠금 대기 초과', '55P03'],
+    ['직렬화 실패(40001)', '40001'],
+  ])('%s 는 교착이 아니다', (_label, code) => {
+    expect(isPostgresDeadlockDetected(wrapped({ code }))).toBe(false);
   });
 });

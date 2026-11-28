@@ -1,6 +1,8 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 
+import { isPostgresLockNotAvailable } from '../../common/db/pg-error';
+
 // 근거: [OAuth 연결과 토큰 갱신 「설치 엔드포인트 (App URL)」](CLE-INT-OAUTH#설치-엔드포인트-app-url)
 /**
  * 설치 엔드포인트(App URL)의 실패 응답 조립.
@@ -16,6 +18,16 @@ import { v4 as uuidv4 } from 'uuid';
  */
 export const INSTALL_UNEXPECTED_ERROR_MESSAGE =
   'Install failed due to an unexpected server error. Please try again later.';
+
+/**
+ * 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 설치 요청의 응답. 전역 예외 필터가 `55P03` 에 내는 503 과 코드 · 문구가
+ * 같다(NERV `CLE-ACCT-DATA` Rationale 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」, Task `CLE-T-TQ9Q0H`).
+ */
+const INSTALL_LOCK_WAIT_TIMEOUT = {
+  status: HttpStatus.SERVICE_UNAVAILABLE,
+  code: 'SERVICE_UNAVAILABLE',
+  message: 'The service is temporarily unavailable.',
+} as const;
 
 export interface InstallFailure {
   status: number;
@@ -88,12 +100,17 @@ export function classifyHttpFailure(err: unknown): HttpFailureShape {
  *   없으면 `fallbackCode` 와 예외 메시지를 쓴다. 작성자가 정한 문구라 그대로 싣는다.
  * - 5xx `HttpException`: 상태와 `code`(없으면 `fallbackCode`)는 두고 `message` 를 고정 문구로
  *   가린다. 작성자가 쓴 문구라도 환경 변수 이름 같은 구성 정보가 섞인다(`OAUTH_CONFIG_MISSING`).
+ * - `55P03`(잠금 대기 상한 초과): 503 `SERVICE_UNAVAILABLE`. 전역 예외 필터와 같은 응답이다. 트랜잭션이 롤백되어 남는
+ *   쓰기가 없고 다시 시도하면 대개 통과한다. 드라이버 원문은 싣지 않고 `unexpected` 로 서버 로그에만 남긴다.
  * - 그 밖의 예외(DB · 런타임 오류 등): 500 `fallbackCode` 와 고정 문구로 가린다.
  */
 export function resolveInstallFailure(
   err: unknown,
   fallbackCode: string,
 ): InstallFailure {
+  if (isPostgresLockNotAvailable(err)) {
+    return { ...INSTALL_LOCK_WAIT_TIMEOUT, unexpected: true };
+  }
   const shape = classifyHttpFailure(err);
   const code =
     typeof shape.fields.code === 'string' && shape.fields.code.length > 0

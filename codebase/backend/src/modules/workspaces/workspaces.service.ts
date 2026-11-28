@@ -20,10 +20,8 @@ import { UpdateWorkspaceSettingsDto } from './dto/update-workspace-settings.dto'
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import { resolveTriggerResourceReleaser } from '../triggers/trigger-resource-release';
-import {
-  runDeleteAfterExternalRelease,
-  setLocalLockTimeout,
-} from '../triggers/trigger-config-lock';
+import { runDeleteAfterExternalRelease } from '../triggers/trigger-config-lock';
+import { setLocalLockTimeout } from '../../common/db/lock-timeout';
 import { updateReturningRows } from '../../common/utils/update-returning-rows';
 import {
   type MemberDeparture,

@@ -8,7 +8,7 @@ import {
 } from '@jest/globals';
 import { Client } from 'pg';
 import request from 'supertest';
-import { createHmac, randomBytes } from 'crypto';
+import { createHash, createHmac, randomBytes } from 'crypto';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
@@ -480,5 +480,126 @@ describe('MakeShop install endpoint (e2e)', () => {
       );
       expect(pending.rows[0].mall_id).toBeNull();
     });
+  });
+
+  /**
+   * NERV Task `CLE-T-TQ9Q0H` — 설치 콜백은 begin 과 같은 `(workspace_id, client_id)` advisory lock 아래에서 행을 다시
+   * 읽고 쓴다. 잠금 대기에는 5초 상한이 있고 넘기면 503 `SERVICE_UNAVAILABLE` 이다. begin 대신 다른 연결이 같은 잠금을
+   * 쥐고 begin 이 하는 쓰기(자격 증명 덮어쓰기)를 흉내 낸다.
+   */
+  describe('begin 과 같은 잠금 (CLE-T-TQ9Q0H)', () => {
+    const lockKey = () =>
+      `makeshop-pending:${workspaceId}:${createHash('sha256')
+        .update('e2e-makeshop-client-id', 'utf8')
+        .digest('hex')}`;
+
+    function signedInstallQuery(shopUid: string): string {
+      const ts = Math.floor(Date.now() / 1000).toString();
+      const base = `shop_uid=${shopUid}&timestamp=${ts}&action_type=install`;
+      const hmac = computeHmac(buildHmacMessage(base), clientSecret);
+      return `${base}&hmac=${encodeURIComponent(hmac)}`;
+    }
+
+    /** 다른 연결이 advisory lock 을 기다리기 시작할 때까지 본다. 기다리기 전에 잠금을 풀면 경합을 재현하지 못한다. */
+    async function waitForAdvisoryWaiter(): Promise<void> {
+      const deadline = Date.now() + 4_000;
+      while (Date.now() < deadline) {
+        const r = await db.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`,
+        );
+        if (Number(r.rows[0].n) > 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('설치 콜백이 advisory lock 을 기다리지 않았다');
+    }
+
+    it('잠금을 쥔 begin 이 바꾼 scopes 를 설치 콜백이 옛 값으로 되돌리지 않는다', async () => {
+      const shopUid = newShopUid();
+      const installToken = makeInstallToken();
+      const id = await insertPendingInstall({ installToken });
+
+      const locker = createDbClient();
+      await locker.connect();
+      try {
+        await locker.query('BEGIN');
+        await locker.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [lockKey()],
+        );
+        await locker.query(
+          `UPDATE integration SET credentials = $2::jsonb WHERE id = $1`,
+          [
+            id,
+            JSON.stringify({
+              client_id: 'e2e-makeshop-client-id',
+              client_secret: clientSecret,
+              scopes: ['mall.read_product', 'mall.read_order'],
+            }),
+          ],
+        );
+
+        const pending = request(BASE_URL)
+          .get(`/api/3rd-party/makeshop/install/${installToken}`)
+          .query(signedInstallQuery(shopUid))
+          .then((r) => r);
+        await waitForAdvisoryWaiter();
+        await locker.query('COMMIT');
+
+        const res = await pending;
+        expect(res.status).toBe(302);
+        // state 에 실린 scope 도 begin 이 바꾼 값이다.
+        expect(decodeURIComponent(res.headers.location)).toContain(
+          'mall.read_order',
+        );
+      } finally {
+        await locker.query('ROLLBACK').catch(() => undefined);
+        await locker.end();
+      }
+
+      const row = await db.query<{
+        mall_id: string | null;
+        credentials: Record<string, unknown>;
+      }>(`SELECT mall_id, credentials FROM integration WHERE id = $1`, [id]);
+      expect(row.rows[0].mall_id).toBe(shopUid);
+      expect(row.rows[0].credentials).toMatchObject({
+        scopes: ['mall.read_product', 'mall.read_order'],
+        shop_uid: shopUid,
+      });
+    }, 30_000);
+
+    it('잠금 대기가 5초를 넘기면 503 SERVICE_UNAVAILABLE 이고 행을 바꾸지 않는다', async () => {
+      const shopUid = newShopUid();
+      const installToken = makeInstallToken();
+      const id = await insertPendingInstall({ installToken });
+
+      const locker = createDbClient();
+      await locker.connect();
+      try {
+        await locker.query('BEGIN');
+        await locker.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [lockKey()],
+        );
+
+        const res = await request(BASE_URL)
+          .get(`/api/3rd-party/makeshop/install/${installToken}`)
+          .query(signedInstallQuery(shopUid));
+        expect(res.status).toBe(503);
+        expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+        expect(res.body.error.message).toBe(
+          'The service is temporarily unavailable.',
+        );
+        expect(res.body.error.requestId).toMatch(UUID_V4);
+      } finally {
+        await locker.query('ROLLBACK').catch(() => undefined);
+        await locker.end();
+      }
+
+      const row = await db.query<{ mall_id: string | null; status: string }>(
+        `SELECT mall_id, status FROM integration WHERE id = $1`,
+        [id],
+      );
+      expect(row.rows[0]).toEqual({ mall_id: null, status: 'pending_install' });
+    }, 30_000);
   });
 });

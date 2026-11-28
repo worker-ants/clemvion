@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import { createHash, createHmac } from 'crypto';
 import { Workspace } from '../workspaces/entities/workspace.entity';
@@ -13,7 +14,10 @@ import {
 } from './integration-oauth.service';
 import { createIntegrationOAuthService } from './__test-utils__/integration-oauth-service.factory';
 import { makeOAuthConfigMock } from './__test-utils__/oauth-config-mock';
-import { makeshopPendingLockKey } from './pending-install-reuse';
+import {
+  makeshopPendingLockKey,
+  PENDING_INSTALL_LOCK_TIMEOUT_MS,
+} from './pending-install-reuse';
 
 type Mock = jest.Mock;
 
@@ -110,6 +114,15 @@ describe('IntegrationOAuthService — MakeShop', () => {
   let dataSource: { query: Mock; transaction: Mock };
   /** 트랜잭션 매니저의 `query` — begin 의 advisory lock 이 쓴다. */
   let managerQuery: Mock;
+  /** 트랜잭션의 advisory lock 호출 순번. 앞에 대기 상한(`SET LOCAL lock_timeout`)이 먼저 불린다. */
+  const advisoryCallOrder = (): number => {
+    const index = managerQuery.mock.calls.findIndex(
+      ([sql]) =>
+        typeof sql === 'string' && sql.includes('pg_advisory_xact_lock'),
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    return managerQuery.mock.invocationCallOrder[index];
+  };
   /** 트랜잭션 매니저의 `findOne` — 쓰기 잠금 도우미의 워크스페이스 · 멤버십 읽기(REQ-INTMGMT-066). */
   let managerFindOne: Mock;
   let oauthMock: ReturnType<typeof makeOAuthConfigMock>;
@@ -427,9 +440,7 @@ describe('IntegrationOAuthService — MakeShop', () => {
         }),
       );
       const memberOrder = managerFindOne.mock.invocationCallOrder[1];
-      expect(memberOrder).toBeLessThan(
-        managerQuery.mock.invocationCallOrder[0],
-      );
+      expect(memberOrder).toBeLessThan(advisoryCallOrder());
     });
 
     it('조직 범위면 워크스페이스만 잠그고 advisory lock 으로 넘어간다', async () => {
@@ -439,7 +450,7 @@ describe('IntegrationOAuthService — MakeShop', () => {
       expect(managerFindOne).toHaveBeenCalledTimes(1);
       expect(managerFindOne).toHaveBeenCalledWith(Workspace, expect.anything());
       expect(managerFindOne.mock.invocationCallOrder[0]).toBeLessThan(
-        managerQuery.mock.invocationCallOrder[0],
+        advisoryCallOrder(),
       );
     });
 
@@ -454,7 +465,10 @@ describe('IntegrationOAuthService — MakeShop', () => {
       )) as ForbiddenException;
       expect(error).toBeInstanceOf(ForbiddenException);
       expect(error.getResponse()).toMatchObject({ code: 'NOT_A_MEMBER' });
-      expect(managerQuery).not.toHaveBeenCalled();
+      // 대기 상한(`SET LOCAL lock_timeout`)만 걸고 advisory lock 으로 넘어가지 않는다.
+      expect(managerQuery.mock.calls).toEqual([
+        [`SET LOCAL lock_timeout = '${PENDING_INSTALL_LOCK_TIMEOUT_MS}ms'`],
+      ]);
       expect(integrationRepo.find).not.toHaveBeenCalled();
       expect(integrationRepo.save).not.toHaveBeenCalled();
     });
@@ -500,7 +514,7 @@ describe('IntegrationOAuthService — MakeShop', () => {
         'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
         [makeshopPendingLockKey('ws-1', 'mk-client-id')],
       );
-      expect(managerQuery.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(advisoryCallOrder()).toBeLessThan(
         integrationRepo.find.mock.invocationCallOrder[0],
       );
     });
@@ -516,7 +530,7 @@ describe('IntegrationOAuthService — MakeShop', () => {
       expect(lockIndex).toBe(1);
       const lockOrder =
         integrationRepo.find.mock.invocationCallOrder[lockIndex];
-      const advisoryOrder = managerQuery.mock.invocationCallOrder[0];
+      const advisoryOrder = advisoryCallOrder();
       const saveOrder = integrationRepo.save.mock.invocationCallOrder[0];
       expect(advisoryOrder).toBeLessThan(readOrder);
       expect(readOrder).toBeLessThan(lockOrder);
@@ -992,6 +1006,163 @@ describe('IntegrationOAuthService — MakeShop', () => {
       await expect(
         service.handleMakeshopInstall(INSTALL_TOKEN, query),
       ).rejects.toMatchObject({ message: 'connection reset' });
+    });
+  });
+
+  // NERV Task CLE-T-TQ9Q0H — 설치 콜백은 begin 과 같은 잠금 아래에서 행을 다시 읽고 쓴다. 잠금 없이 읽은 행을 저장하면
+  // begin 이 막 커밋한 client_secret · scopes 를 옛 값으로 되돌린다.
+  describe('handleMakeshopInstall — begin 과 같은 잠금', () => {
+    /** 첫 읽기(잠금 없음)는 `before`, 잠근 뒤 다시 읽기는 `locked` 를 돌려준다. */
+    function answerReads(
+      before: Record<string, unknown>,
+      locked: Record<string, unknown> | null,
+    ): void {
+      integrationRepo.findOne = jest
+        .fn()
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce(locked);
+      integrationRepo.find = jest.fn().mockResolvedValue([]);
+      integrationRepo.save = jest
+        .fn()
+        .mockImplementation((e: unknown) => Promise.resolve(e));
+    }
+
+    it('대기 상한 → advisory lock → FOR UPDATE 다시 읽기 → 저장 순으로 한 트랜잭션에서 한다', async () => {
+      const row = buildFakeMakeshopIntegration();
+      answerReads(row, { ...row });
+
+      await service.handleMakeshopInstall(
+        INSTALL_TOKEN,
+        makeInstallQuery('myshop', 'mk-client-secret'),
+      );
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(managerQuery.mock.calls).toEqual([
+        [`SET LOCAL lock_timeout = '${PENDING_INSTALL_LOCK_TIMEOUT_MS}ms'`],
+        [
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [makeshopPendingLockKey('ws-1', 'mk-client-id')],
+        ],
+      ]);
+      expect(integrationRepo.findOne).toHaveBeenNthCalledWith(2, {
+        where: { id: 'mk-integration-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(advisoryCallOrder()).toBeLessThan(
+        integrationRepo.findOne.mock.invocationCallOrder[1],
+      );
+      expect(integrationRepo.findOne.mock.invocationCallOrder[1]).toBeLessThan(
+        integrationRepo.save.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('기다리는 동안 begin 이 scopes 를 바꿨으면 새 값을 저장하고 state 에 싣는다', async () => {
+      const before = buildFakeMakeshopIntegration({ scopes: ['store.read'] });
+      const locked = buildFakeMakeshopIntegration({
+        scopes: ['store.read', 'order.read'],
+      });
+      answerReads(before, locked);
+
+      await service.handleMakeshopInstall(
+        INSTALL_TOKEN,
+        makeInstallQuery('myshop', 'mk-client-secret'),
+      );
+
+      const saved = integrationRepo.save.mock.calls[0][0] as {
+        mallId: string;
+        credentials: Record<string, unknown>;
+      };
+      expect(saved.mallId).toBe('myshop');
+      expect(saved.credentials).toEqual({
+        client_id: 'mk-client-id',
+        client_secret: 'mk-client-secret',
+        scopes: ['store.read', 'order.read'],
+        shop_uid: 'myshop',
+      });
+      const stateRow = stateRepo.create.mock.calls[0][0] as {
+        requestedScopes: string[];
+      };
+      expect(stateRow.requestedScopes).toEqual(['store.read', 'order.read']);
+    });
+
+    it('기다리는 동안 begin 이 client_secret 을 바꿔 HMAC 이 맞지 않으면 403 이고 쓰지 않는다', async () => {
+      const before = buildFakeMakeshopIntegration({
+        clientSecret: 'mk-client-secret',
+      });
+      const locked = buildFakeMakeshopIntegration({ clientSecret: 'rotated' });
+      answerReads(before, locked);
+
+      const error = (await service
+        .handleMakeshopInstall(
+          INSTALL_TOKEN,
+          makeInstallQuery('myshop', 'mk-client-secret'),
+        )
+        .catch((err: unknown) => err)) as ForbiddenException;
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect(error.getResponse()).toMatchObject({
+        code: 'MAKESHOP_INSTALL_INVALID_HMAC',
+      });
+      expect(integrationRepo.save).not.toHaveBeenCalled();
+      expect(stateRepo.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['행이 지워졌다', null],
+      [
+        '만료 스캐너가 설치 토큰을 비웠다',
+        buildFakeMakeshopIntegration({
+          status: 'expired',
+          installToken: null,
+        }),
+      ],
+    ])(
+      '기다리는 동안 %s — 404 MAKESHOP_INSTALL_INVALID_TOKEN 이고 쓰지 않는다',
+      async (_label, locked) => {
+        answerReads(buildFakeMakeshopIntegration(), locked);
+        const error = (await service
+          .handleMakeshopInstall(
+            INSTALL_TOKEN,
+            makeInstallQuery('myshop', 'mk-client-secret'),
+          )
+          .catch((err: unknown) => err)) as NotFoundException;
+        expect(error).toBeInstanceOf(NotFoundException);
+        expect(error.getResponse()).toMatchObject({
+          code: 'MAKESHOP_INSTALL_INVALID_TOKEN',
+        });
+        expect(integrationRepo.save).not.toHaveBeenCalled();
+      },
+    );
+
+    it('기다리는 동안 다른 shop_uid 에 묶였으면 403 이고 쓰지 않는다', async () => {
+      answerReads(
+        buildFakeMakeshopIntegration(),
+        buildFakeMakeshopIntegration({ mallId: 'othershop' }),
+      );
+      const error = (await service
+        .handleMakeshopInstall(
+          INSTALL_TOKEN,
+          makeInstallQuery('myshop', 'mk-client-secret'),
+        )
+        .catch((err: unknown) => err)) as ForbiddenException;
+      expect(error.getResponse()).toMatchObject({
+        code: 'MAKESHOP_INSTALL_INVALID_HMAC',
+      });
+      expect(integrationRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('기다리는 동안 설치 대기가 아니게 됐으면 쓰지 않고 상세 화면으로 보낸다', async () => {
+      oauthMock.env.frontendUrl = 'https://app.example.com';
+      answerReads(
+        buildFakeMakeshopIntegration(),
+        buildFakeMakeshopIntegration({ status: 'connected', mallId: 'myshop' }),
+      );
+      const url = await service.handleMakeshopInstall(
+        INSTALL_TOKEN,
+        makeInstallQuery('myshop', 'mk-client-secret'),
+      );
+      expect(url).toBe('https://app.example.com/integrations/mk-integration-1');
+      expect(integrationRepo.save).not.toHaveBeenCalled();
+      expect(stateRepo.create).not.toHaveBeenCalled();
     });
   });
 
