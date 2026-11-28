@@ -55,6 +55,7 @@ describe('AuthService', () => {
   let totpService: {
     setup: jest.Mock;
     verifyForDisable: jest.Mock;
+    verifyForLogin: jest.Mock;
     disableUnchecked: jest.Mock;
   };
   let webauthnService: {
@@ -216,6 +217,7 @@ describe('AuthService', () => {
           useValue: {
             setup: jest.fn(),
             verifyForDisable: jest.fn().mockResolvedValue(undefined),
+            verifyForLogin: jest.fn().mockResolvedValue(true),
             disableUnchecked: jest.fn().mockResolvedValue(undefined),
           },
         },
@@ -892,7 +894,6 @@ describe('AuthService', () => {
 
   // NERV CLE-ACCT-SIGNIN `WEBAUTHN_REQUIRED` 행: Passkey 기능이 꺼져 있으면 나지 않는다.
   describe('loginWithTotp — Passkey 백스탑', () => {
-    const verifier = jest.fn();
 
     function arrange(opts: { enabled: boolean; credentials: number }): void {
       (jwtService as unknown as { verify: jest.Mock }).verify = jest
@@ -910,30 +911,26 @@ describe('AuthService', () => {
       webauthnService.countStoredCredentials.mockResolvedValue(
         opts.credentials,
       );
-      verifier.mockReset().mockResolvedValue(true);
+      totpService.verifyForLogin.mockReset().mockResolvedValue(true);
     }
 
     it('기능이 켜져 있고 credential 이 있으면 WEBAUTHN_REQUIRED 다', async () => {
       arrange({ enabled: true, credentials: 1 });
 
       await expect(
-        service.loginWithTotp('challenge', '123456', verifier),
+        service.loginWithTotp('challenge', '123456'),
       ).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'WEBAUTHN_REQUIRED' }),
       });
-      expect(verifier).not.toHaveBeenCalled();
+      expect(totpService.verifyForLogin).not.toHaveBeenCalled();
     });
 
     it('기능이 꺼져 있으면 credential 이 있어도 TOTP 로 로그인한다', async () => {
       arrange({ enabled: false, credentials: 1 });
 
-      const result = await service.loginWithTotp(
-        'challenge',
-        '123456',
-        verifier,
-      );
+      const result = await service.loginWithTotp('challenge', '123456');
 
-      expect(verifier).toHaveBeenCalled();
+      expect(totpService.verifyForLogin).toHaveBeenCalled();
       expect(result).toMatchObject({ accessToken: 'mock-access-token' });
     });
 
@@ -950,11 +947,7 @@ describe('AuthService', () => {
             rememberMe,
           });
 
-        const result = await service.loginWithTotp(
-          'challenge',
-          '123456',
-          verifier,
-        );
+        const result = await service.loginWithTotp('challenge', '123456');
 
         expect(result.rememberMe).toBe(rememberMe);
         expect(refreshTokenRepo.create).toHaveBeenLastCalledWith(
@@ -1011,14 +1004,79 @@ describe('AuthService', () => {
     ])('%s → TOTP 로 로그인한다', async (_label, enabled) => {
       arrange({ enabled, credentials: 0 });
 
-      const result = await service.loginWithTotp(
-        'challenge',
-        '123456',
-        verifier,
-      );
+      const result = await service.loginWithTotp('challenge', '123456');
 
-      expect(verifier).toHaveBeenCalled();
+      expect(totpService.verifyForLogin).toHaveBeenCalled();
       expect(result).toMatchObject({ accessToken: 'mock-access-token' });
+    });
+  });
+
+  // 로그인 2단계는 주입받은 TotpService 로 코드를 확인한다. 2FA 해제(disableTwoFactor)와 같은 협력 방식이다(NERV Task
+  // CLE-T-4C2EKG). 실패는 `totp_failed` 이력과 401 TOTP_INVALID 이고 계정 잠금 카운터(로그인 시도 수)는 건드리지 않는다.
+  describe('loginWithTotp — TotpService 로 코드를 확인한다', () => {
+    const totpUser = {
+      ...mockUser,
+      twoFactorEnabled: true,
+      twoFactorSecret: 'secret',
+    } as User;
+
+    beforeEach(() => {
+      (jwtService as unknown as { verify: jest.Mock }).verify = jest
+        .fn()
+        .mockReturnValue({
+          sub: mockUser.id,
+          mfa_challenge: true,
+          method: 'totp',
+        });
+      usersService.findById.mockResolvedValue(totpUser);
+      webauthnService.isEnabled.mockReturnValue(false);
+      webauthnService.countStoredCredentials.mockResolvedValue(0);
+      loginHistoryService.record.mockClear();
+    });
+
+    it('찾은 사용자와 받은 코드를 TotpService.verifyForLogin 에 넘긴다', async () => {
+      totpService.verifyForLogin.mockReset().mockResolvedValue(true);
+
+      await service.loginWithTotp('challenge', 'ABCD-1234', {
+        ip: '203.0.113.9',
+      });
+
+      expect(totpService.verifyForLogin).toHaveBeenCalledTimes(1);
+      expect(totpService.verifyForLogin).toHaveBeenCalledWith(
+        totpUser,
+        'ABCD-1234',
+      );
+      expect(loginHistoryService.record).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'login_success', ip: '203.0.113.9' }),
+      );
+    });
+
+    it('코드가 틀리면 totp_failed 를 남기고 401 TOTP_INVALID 이며 로그인 시도 수는 세지 않는다', async () => {
+      totpService.verifyForLogin.mockReset().mockResolvedValue(false);
+      usersService.incrementLoginAttempts.mockClear();
+
+      const err: unknown = await service
+        .loginWithTotp('challenge', '000000', { ip: '203.0.113.9' })
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+
+      expect(err).toBeInstanceOf(UnauthorizedException);
+      expect((err as UnauthorizedException).getResponse()).toEqual({
+        code: 'TOTP_INVALID',
+        message: 'The verification code is incorrect.',
+      });
+      expect(loginHistoryService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: mockUser.id,
+          event: 'totp_failed',
+          failureReason: 'TOTP_INVALID',
+          ip: '203.0.113.9',
+        }),
+      );
+      expect(usersService.incrementLoginAttempts).not.toHaveBeenCalled();
+      expect(refreshTokenRepo.create).not.toHaveBeenCalled();
     });
   });
 
