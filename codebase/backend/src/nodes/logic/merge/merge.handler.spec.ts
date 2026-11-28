@@ -199,6 +199,43 @@ describe('MergeHandler', () => {
     });
   });
 
+  // D1 (2026-05-17) explicit enumeration — config echoes rawConfig, not the
+  // evaluated config, for every non-sensitive schema field.
+  describe('execute — config echoes rawConfig over evaluated config', () => {
+    it('echoes rawConfig values when they differ from the evaluated config', async () => {
+      const result = await handler.execute(
+        { nodeA: 1, nodeB: 2 },
+        {
+          strategy: 'first',
+          outputFormat: 'indexed',
+          timeout: 0,
+          partialOnTimeout: false,
+        },
+        {
+          ...context,
+          rawConfig: Object.freeze({
+            strategy: '{{ $var.strategy }}',
+            outputFormat: '{{ $var.format }}',
+            timeout: '{{ $var.timeout }}',
+            partialOnTimeout: '{{ $var.partial }}',
+          }),
+        },
+      );
+      expect(result.config).toStrictEqual({
+        strategy: '{{ $var.strategy }}',
+        outputFormat: '{{ $var.format }}',
+        timeout: '{{ $var.timeout }}',
+        partialOnTimeout: '{{ $var.partial }}',
+      });
+      // Runtime behaviour still follows the evaluated config.
+      expect(result.output).toEqual({ in_0: 1 });
+      expect(result.meta).toMatchObject({
+        strategy: 'first',
+        outputFormat: 'indexed',
+      });
+    });
+  });
+
   describe('execute', () => {
     const baseConfig = { strategy: 'wait_all', outputFormat: 'array' };
 

@@ -976,6 +976,29 @@ describe('TransformHandler', () => {
     });
   });
 
+  // CONVENTIONS Principle 7 — config echoes raw operations (templates kept);
+  // the runtime mutations use the evaluated `config.operations`.
+  describe('execute - config echoes rawConfig over evaluated config', () => {
+    it('echoes rawConfig.operations when it differs from the evaluated operations', async () => {
+      const rawOperations = [
+        { type: 'set_field', field: 'b', value: '{{ $var.answer }}' },
+      ];
+      const result = await handler.execute(
+        { a: 1 },
+        { operations: [{ type: 'set_field', field: 'b', value: 42 }] },
+        { ...context, rawConfig: Object.freeze({ operations: rawOperations }) },
+      );
+      expect(result.config).toStrictEqual({ operations: rawOperations });
+      expect(result.output).toEqual({ a: 1, b: 42 });
+    });
+
+    it('falls back to the evaluated operations when rawConfig is absent', async () => {
+      const operations = [{ type: 'set_field', field: 'b', value: 42 }];
+      const result = await handler.execute({ a: 1 }, { operations }, context);
+      expect(result.config).toStrictEqual({ operations });
+    });
+  });
+
   describe('execute - integration chain', () => {
     it('should filter → sort → pick', async () => {
       const result = (await handler.execute(
