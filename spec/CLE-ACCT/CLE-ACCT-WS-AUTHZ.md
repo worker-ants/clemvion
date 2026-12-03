@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-WS"]
 area: "CLE-ACCT"
 content_hash: "180766409ed9b886ffe51a6b5887a1bd2b070febe3f0b1daa572c1cc52e47a62"
 read_as: "approved_fallback"
-task: "CLE-T-ZF0VGG"
+task: "CLE-T-22Y9NQ"
 source_paths: []
-mirror_sha256: "06be63dc71985ccfb9b3cdc7ce31d54b6552e77dcee7cdd5eec57808c4f236f2"
-etag: "sha256-c5a4c39454324ea59be8be9d8ae87cb25ff9452827e8c34e348dbcfe8545d00b"
+mirror_sha256: "29ace65fe970a0a1550baae711a0c7be23bb7105af0d61e22f949119fbdcbf98"
+etag: "sha256-cfbe37ddab7108b8561ed1dff7e333c3b9e3b76b9b353c5fc93fd3c303466b2d"
 ---
 ## 개요
 

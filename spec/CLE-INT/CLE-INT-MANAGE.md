@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
 content_hash: "27ac952bc627997c7307795dd8376198b3c66daebd0afc5ce432c03d6a57b29f"
 read_as: "approved_fallback"
-task: "CLE-T-WG6EGS"
+task: "CLE-T-22Y9NQ"
 source_paths: ["spec/2-navigation/4-integration.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md"]
-mirror_sha256: "d51f14e91dbf638e3361b7924332ee55068d7d90225283644968b1b2869aa5a0"
-etag: "sha256-57c49ff1364d7ca633d2f981f72ba192b0c4d18253f435b382cf2b2b94ed8920"
+mirror_sha256: "8948ab3a5d686de4ef39406475eb1cbd158400e49bc95b88f02999cc62ea2acb"
+etag: "sha256-83132e610178687a696fde7381152bf720721123fa718a654d1f105158912c55"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/4-integration.md` (§1~§4, §7, §8, §9, §12, §14, 관련 Rationale), `spec/4-nodes/4-integration/_product-overview.md` (§1, §2 의 INT-MG·INT-AU·INT-US·INT-WH·INT-SV·INT-OG), `spec/2-navigation/_product-overview.md` (§3.4 NAV-IN) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

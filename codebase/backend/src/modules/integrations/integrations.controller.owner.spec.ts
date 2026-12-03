@@ -170,37 +170,39 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
     update: {
       fixture: httpPersonal,
       call: (c, sub) =>
-        c.update('int-1', 'ws-1', userOf(sub), { name: 'Renamed' }),
+        c.update('int-1', 'ws-1', userOf(sub), role, { name: 'Renamed' }),
       passed: () => expect(integrationRepo.update).toHaveBeenCalledTimes(1),
     },
     rotate: {
       fixture: httpPersonal,
       call: (c, sub) =>
-        c.rotate('int-1', 'ws-1', userOf(sub), {
+        c.rotate('int-1', 'ws-1', userOf(sub), role, {
           credentials: { value: 'new-secret' },
         }),
       passed: () => expect(integrationRepo.update).toHaveBeenCalledTimes(1),
     },
     reauthorize: {
       fixture: googlePersonal,
-      call: (c, sub) => c.reauthorize('int-1', 'ws-1', userOf(sub)),
+      call: (c, sub) => c.reauthorize('int-1', 'ws-1', userOf(sub), role),
       passed: () => expect(oauthBegin).toHaveBeenCalledTimes(1),
     },
     requestScopes: {
       fixture: googlePersonal,
       call: (c, sub) =>
-        c.requestScopes('int-1', 'ws-1', userOf(sub), { scopes: ['s1'] }),
+        c.requestScopes('int-1', 'ws-1', userOf(sub), role, { scopes: ['s1'] }),
       passed: () => expect(oauthBegin).toHaveBeenCalledTimes(1),
     },
     updateScope: {
       fixture: httpPersonal,
       call: (c, sub) =>
-        c.updateScope('int-1', 'ws-1', userOf(sub), { scope: 'organization' }),
+        c.updateScope('int-1', 'ws-1', userOf(sub), role, {
+          scope: 'organization',
+        }),
       passed: () => expect(integrationRepo.update).toHaveBeenCalledTimes(1),
     },
     remove: {
       fixture: httpPersonal,
-      call: (c, sub) => c.remove('int-1', 'ws-1', userOf(sub)),
+      call: (c, sub) => c.remove('int-1', 'ws-1', userOf(sub), role),
       passed: () => expect(integrationRepo.delete).toHaveBeenCalledTimes(1),
     },
   };
@@ -258,7 +260,7 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
 
   describe('oauth/begin — integrationId 를 지정한 재인증 · scope 추가는 `:id` 경로와 같은 판정', () => {
     const begin = (sub: string, mode: string, integrationId?: string) =>
-      controller.oauthBegin('ws-1', userOf(sub), {
+      controller.oauthBegin('ws-1', userOf(sub), role, {
         service: 'google',
         scopes: ['s1'],
         mode,
@@ -347,7 +349,7 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
       extra: Record<string, unknown>,
       scope?: string,
     ) =>
-      controller.oauthBegin('ws-1', userOf(CREATOR), {
+      controller.oauthBegin('ws-1', userOf(CREATOR), role, {
         service,
         scopes: [],
         mode: 'new',
