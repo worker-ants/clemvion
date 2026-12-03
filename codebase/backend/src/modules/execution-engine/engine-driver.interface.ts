@@ -253,13 +253,14 @@ export interface RetryEngineDriver
    * pointer 기반 node dispatch loop — `resumeFromCheckpoint` 와 retry 성공 후
    * downstream 진행(`resumeGraphAfterRetry`)이 공유한다. 호출자가 graph rebuild +
    * reachability seed 를 마친 뒤 본 loop 에 위임하고, 결과 `parked` 로 세그먼트
-   * 종료(WAITING) 여부를 받는다.
+   * 종료(WAITING) 여부를 받는다. `lastExecutedNodeId` 는 루프가 마지막으로 실행한 노드다
+   * (하나도 실행하지 않았으면 비어 있다).
    *
    * @internal — EngineDriver 계약(ENGINE_DRIVER)을 통해서만 호출. 모듈 외부 직접 참조 금지.
    */
   runNodeDispatchLoop(
     params: NodeDispatchLoopParams,
-  ): Promise<{ parked: boolean }>;
+  ): Promise<{ parked: boolean; lastExecutedNodeId?: string }>;
 
   /**
    * back-edge(loop) 후보 중 source 노드의 출력 포트가 통과시킨 첫 활성 back-edge

@@ -60,6 +60,12 @@ export interface InlineExecutionOptions {
    * 소속 전파로 Background 와 같은 컨테이너 소속이라 맨 바깥 그래프에 없다.
    */
   containerScopeId?: string;
+  /**
+   * 동기 호출의 시간 한도(ms, REQ-SUBWF-012). 넘기면 진행 중인 안쪽 노드를 노드 취소 신호로 끊고
+   * `SubWorkflowTimeoutError` 를 던진다. `0` 이거나 비우면 한도를 걸지 않는다. Workflow 노드의 sync
+   * 호출만 넘긴다(Background 본문은 넘기지 않는다).
+   */
+  timeoutMs?: number;
 }
 
 export interface WorkflowExecutor {

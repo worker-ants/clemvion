@@ -5,6 +5,7 @@ import {
   ExecutionCancelledError,
   ExecutionTimeLimitError,
 } from '../workflow-errors';
+import { SubWorkflowTimeoutAbortReason } from '../sub-workflow-timeout';
 
 describe('ForEachExecutor', () => {
   let executor: ForEachExecutor;
@@ -244,6 +245,54 @@ describe('ForEachExecutor', () => {
           ),
         ).rejects.toBeInstanceOf(ExecutionTimeLimitError);
         expect(seen).toEqual([1]);
+      });
+    },
+  );
+
+  // REQ-SUBWF-012 — 동기 서브 워크플로우 시간 한도로 끊긴 취소는 항목 에러 정책이 흡수하지 않는다. 흡수하면
+  // 한도를 넘긴 뒤에도 남은 아이템을 계속 돈다([노드 취소] 규칙 21).
+  describe.each(['skip', 'continue'] as const)(
+    'sub-workflow time limit abort bypasses errorPolicy = %s',
+    (policy) => {
+      it(`re-throws and does not run remaining items (${policy})`, async () => {
+        const controller = new AbortController();
+        context.abortSignal = controller.signal;
+        const seen: unknown[] = [];
+        await expect(
+          executor.execute(
+            { array: [1, 2, 3], errorPolicy: policy, collectResults: true },
+            context,
+            async (item) => {
+              seen.push(item);
+              if (item === 1) {
+                const reason = new SubWorkflowTimeoutAbortReason(1_000);
+                controller.abort(reason);
+                throw reason;
+              }
+              return item;
+            },
+          ),
+        ).rejects.toBeInstanceOf(SubWorkflowTimeoutAbortReason);
+        expect(seen).toEqual([1]);
+      });
+
+      it(`still absorbs an AbortError whose signal reason is not the time limit (${policy})`, async () => {
+        const controller = new AbortController();
+        context.abortSignal = controller.signal;
+        controller.abort();
+        const abort = Object.assign(new Error('aborted'), {
+          name: 'AbortError',
+        });
+        const result = await executor.execute(
+          { array: [1, 2], errorPolicy: policy, collectResults: true },
+          context,
+          async (item) => {
+            if (item === 1) throw abort;
+            return item;
+          },
+        );
+        expect(result.items).toEqual([null, 2]);
+        expect(result.skipped).toHaveLength(1);
       });
     },
   );

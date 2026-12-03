@@ -4,6 +4,9 @@ import {
   NodePorts,
 } from '../../core/node-component.interface';
 
+/** sync 호출 시간 한도 기본값(초, CLE-NODE-SUBWF 「설정」). 설정에 `timeout` 이 없을 때 핸들러도 이 값을 쓴다. */
+export const SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS = 300;
+
 export const mappingDefSchema = z
   .object({
     paramName: z
@@ -106,7 +109,7 @@ export const workflowNodeConfigSchema = z
     timeout: z
       .number()
       .int()
-      .default(300)
+      .default(SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS)
       .meta({
         ui: {
           label: 'Timeout (seconds)',

@@ -60,8 +60,9 @@ export class WorkflowNotFoundError extends Error {
 }
 
 /**
- * sync 모드 sub-workflow 의 wall-clock timeout 초과. `executeSync` 의
- * `Promise.race` 가 timeout branch 에서 reject 할 때 발생.
+ * sync 모드 sub-workflow 의 시간 한도 초과(REQ-SUBWF-012). Workflow 노드의 sync 호출은 `executeInline` 이
+ * 한도를 넘긴 것을 보고 던지고(`sub-workflow-timeout.ts`), `executeSync` 는 `Promise.race` 의 timeout
+ * branch 에서 던진다.
  */
 export class SubWorkflowTimeoutError extends Error {
   readonly timeoutMs: number;
@@ -194,6 +195,7 @@ export class InvalidExecutionStateError extends ExecutionError {
  * W8: 문자열 이중 정의 제거 — `RetryLastTurnErrorCode` 를 `ErrorCode` 의 retry
  * 코드 3종에서 derive 해 단일 SoT 유지. 런타임 동작 변경 없음.
  */
+import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
 import { EngineErrorCode, ErrorCode } from '../../nodes/core/error-codes';
 import { SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE } from './shutdown/shutdown.constants';
 
@@ -254,6 +256,23 @@ export class RetryLastTurnError extends ExecutionError {
  */
 export abstract class ExecutionInterruptedError extends Error {
   abstract readonly code: string;
+}
+
+/**
+ * 서브 워크플로우 호출을 지나가는 에러 중 **호출자가 자기 실패로 바꾸지 않고 그대로 두어야 하는 엔진 제어 신호**다.
+ * park({@link ParkReleaseSignal}) · 사용자 실행 중지({@link ExecutionCancelledError}) ·
+ * 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자 엔진이 따로 마감한다.
+ *
+ * `executeInline` 의 한도 초과 변환과 `WorkflowHandler` 의 에러 포트 흡수 판단이 이 공통 부분을 함께 쓴다.
+ * 두 곳의 나머지 조건은 목적이 달라 각자 둔다. `executeInline` 은 이미 던져진
+ * {@link SubWorkflowTimeoutError} 를 다시 감싸지 않고, 핸들러는 노드 취소(`AbortError`)를 더 다시 던진다.
+ */
+export function isEngineControlSignal(err: unknown): boolean {
+  return (
+    err instanceof ParkReleaseSignal ||
+    err instanceof ExecutionCancelledError ||
+    err instanceof ExecutionInterruptedError
+  );
 }
 
 /**

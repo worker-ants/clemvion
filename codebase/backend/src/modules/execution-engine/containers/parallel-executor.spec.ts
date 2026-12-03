@@ -10,6 +10,7 @@ import {
   ServerShutdownInterruptedError,
 } from '../workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from '../server-abort';
+import { SubWorkflowTimeoutAbortReason } from '../sub-workflow-timeout';
 
 // SUMMARY#4 (W-1): parentParallelConcurrency 는 required `number | undefined` —
 // 최외각 Parallel 테스트에서 `undefined` 를 명시 전달하는 이유:
@@ -405,6 +406,109 @@ describe('ParallelExecutor', () => {
       });
     },
   );
+
+  // REQ-SUBWF-012 — 동기 서브 워크플로우 시간 한도로 끊긴 분기 실패는 `continue` 가 흡수하지 않는다. 흡수하면
+  // Parallel 이 `done` 으로 끝나 한도를 넘긴 서브 워크플로우가 뒤 노드를 계속 돈다([노드 취소] 규칙 21).
+  describe('sub-workflow time limit abort (errorPolicy=continue)', () => {
+    const abortError = () =>
+      Object.assign(new Error('aborted'), { name: 'AbortError' });
+
+    it('re-throws the branch failure when the time limit aborts the signal while a branch runs', async () => {
+      const controller = new AbortController();
+      const reason = new SubWorkflowTimeoutAbortReason(1_000);
+      const result = await executor
+        .execute(
+          {
+            branchCount: 2,
+            maxConcurrency: 0,
+            waitAll: true,
+            errorPolicy: 'continue',
+          },
+          { ...baseContext, abortSignal: controller.signal },
+          async (branchIndex) => {
+            if (branchIndex === 0) {
+              controller.abort(reason);
+              throw reason;
+            }
+          },
+          undefined,
+        )
+        .catch((err: Error) => err);
+
+      expect(result).toBe(reason);
+    });
+
+    it('returns the normal result when the signal was aborted by the time limit but no branch failed', async () => {
+      const controller = new AbortController();
+      const reason = new SubWorkflowTimeoutAbortReason(1_000);
+      const result = await executor.execute(
+        {
+          branchCount: 2,
+          maxConcurrency: 0,
+          waitAll: true,
+          errorPolicy: 'continue',
+        },
+        { ...baseContext, abortSignal: controller.signal },
+        async (branchIndex) => {
+          if (branchIndex === 0) controller.abort(reason);
+        },
+        undefined,
+      );
+
+      expect(result.failures).toHaveLength(0);
+    });
+
+    // 분기는 한도 이유가 아닌 다른 에러를 던진다. 가드가 없으면 `stop` 은 그 에러를, `cancel-others-on-fail` 은
+    // 이름이 `AbortError` 가 아닌 첫 실패(그 에러)를 던지므로 이 단언이 깨진다.
+    it.each(['stop', 'cancel-others-on-fail'] as const)(
+      'throws the time limit reason before errorPolicy=%s picks a branch failure',
+      async (errorPolicy) => {
+        const controller = new AbortController();
+        const reason = new SubWorkflowTimeoutAbortReason(1_000);
+        const branchError = new Error('branch failed after the time limit');
+        const result = await executor
+          .execute(
+            {
+              branchCount: 2,
+              maxConcurrency: 0,
+              waitAll: true,
+              errorPolicy,
+            },
+            { ...baseContext, abortSignal: controller.signal },
+            async (branchIndex) => {
+              if (branchIndex === 0) {
+                controller.abort(reason);
+                throw branchError;
+              }
+            },
+            undefined,
+          )
+          .catch((err: Error) => err);
+
+        expect(result).toBe(reason);
+      },
+    );
+
+    it('still collects an AbortError failure when the upstream reason is not the time limit', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      const result = await executor.execute(
+        {
+          branchCount: 2,
+          maxConcurrency: 0,
+          waitAll: true,
+          errorPolicy: 'continue',
+        },
+        { ...baseContext, abortSignal: controller.signal },
+        async (branchIndex) => {
+          if (branchIndex === 0) throw abortError();
+        },
+        undefined,
+      );
+
+      expect(result.failures).toHaveLength(1);
+    });
+  });
 
   describe('server abort tag propagation (cancel-others-on-fail)', () => {
     it('passes the upstream tag to the branch signal', async () => {

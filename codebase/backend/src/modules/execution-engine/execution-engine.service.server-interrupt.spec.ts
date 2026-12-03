@@ -18,6 +18,7 @@ import {
   ServerShutdownInterruptedError,
 } from './workflow-errors';
 import { ServerAbortReason } from './server-abort';
+import { SubWorkflowTimeoutAbortReason } from './sub-workflow-timeout';
 import { mockOutput } from './__test__/mock-output';
 import {
   type EngineServiceHarness,
@@ -448,6 +449,28 @@ describe('ExecutionEngineService — 서버 쪽 중단', () => {
       await expect(
         boundary(executionId, controller.signal),
       ).rejects.toBeInstanceOf(ServerShutdownInterruptedError);
+      expect(mockExecutionRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    // REQ-SUBWF-012 — 컨테이너 본문의 아이템 경계도 노드 경계라서, 동기 서브 워크플로우 시간 한도가 지난 뒤에는
+    // 신호를 보지 않는 노드만 있는 본문이라도 다음 아이템으로 넘어가지 않는다.
+    it('실행 신호가 동기 서브 워크플로우 시간 한도로 abort 됐으면 DB 를 읽기 전에 그 이유를 던진다', async () => {
+      const controller = new AbortController();
+      const reason = new SubWorkflowTimeoutAbortReason(1_000);
+      controller.abort(reason);
+      mockExecutionRepo.findOne.mockClear();
+      const boundary = (
+        service as unknown as {
+          assertNodeBoundary: (
+            id: string,
+            signal: AbortSignal | undefined,
+          ) => Promise<void>;
+        }
+      ).assertNodeBoundary.bind(service);
+
+      await expect(boundary(executionId, controller.signal)).rejects.toBe(
+        reason,
+      );
       expect(mockExecutionRepo.findOne).not.toHaveBeenCalled();
     });
 
