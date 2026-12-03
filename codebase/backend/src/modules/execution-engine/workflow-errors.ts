@@ -1,6 +1,7 @@
 /**
  * Typed error 계층 — 서브 워크플로우 에러 코드 매핑(`mapSubWorkflowError`,
- * `nodes/flow/workflow/sub-workflow-error-output.ts`)이 분기에 사용한다. 본 클래스들이 도입되기 전에는 handler 가 executor 의 throw
+ * `nodes/flow/workflow/sub-workflow-error-output.ts`)이 분기에 사용한다.
+ * 본 클래스들이 도입되기 전에는 handler 가 executor 의 throw
  * 메시지를 부분문자열 매칭으로 분류했고, executor 메시지를 무심코 손대면
  * silent regression 으로 모든 NOT_FOUND/TIMEOUT 케이스가 fallback
  * `SUB_WORKFLOW_FAILED` 로 떨어지는 위험이 있었다 (W-17).
@@ -279,7 +280,7 @@ export function isEngineControlSignal(err: unknown): boolean {
 
 /**
  * 호출 중 난 에러가 이 노드의 런타임 실패가 아니라서 에러 포트로 보내지 않고 다시 던질 에러인지 본다.
- * 핸들러와 엔진의 재개 경로(`driveCallStackResume`)가 같은 기준을 쓴다.
+ * 핸들러와 엔진의 재개 경로(`captureCalledFrameFailure`)가 같은 기준을 쓴다.
  *
  * - park 신호(`ParkReleaseSignal`): 서브 워크플로우 안의 블로킹 노드가 park 했다. 엔진이 세그먼트를 끝내고
  *   rehydration 으로 재개한다.
