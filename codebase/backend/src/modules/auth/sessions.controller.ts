@@ -179,10 +179,13 @@ export class SessionsController {
     required: false,
     type: String,
     description:
-      '이전 페이지 마지막 항목의 ISO timestamp + id (예: 2026-05-12T03:14:00.000Z|uuid)',
+      '이전 응답의 `nextCursor` 를 그대로 넘긴다. 형식은 opaque 다. 해석할 수 없는 값이면 400 `INVALID_CURSOR` 다.',
   })
   @ApiOkWrappedResponse(LoginHistoryPageDto, {
     description: '로그인 이력 페이지',
+  })
+  @ApiBadRequestResponse({
+    description: '`cursor` 를 해석할 수 없다(`INVALID_CURSOR`)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패' })
   async getLoginHistory(
