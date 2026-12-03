@@ -144,6 +144,13 @@ model: opus
    Agent(subagent_type="resolution-applier", prompt="session_dir=<session_dir>")
    ```
 
+   부르기 전에 main 이 띄운 e2e 가 끝나 있어야 한다(TEST WORKFLOW 「e2e 는 리뷰와 함께 돈다」). 같은 워크트리의 e2e 는
+   같은 compose 프로젝트(Makefile `COMPOSE_PROJECT`)를 써서 applier 의 e2e 와 겹치면 둘 다 깨질 수 있다. applier 는
+   e2e 를 백그라운드로 띄우고 멈춰서 기다리므로 중간 알림(`waiting on its own background work`)이 먼저 올 수 있다.
+   처분은 STATUS line 이 든 마지막 보고를 받은 뒤에 한다. STATUS line 없이 「e2e 대기 중」으로 끝난 보고만 받았으면
+   applier 를 새로 부르지 않는다. 새 applier 는 돌고 있는 e2e 를 모르고 또 띄운다. 같은 applier 에 `SendMessage` 로
+   e2e 결과를 확인하고 이어 가라고 보낸다.
+
    applier 는 코드를 고쳐 발견마다 커밋하고, **처분 목록**(`<session_dir>/_dispositions.json`)을 돌려준다.
    NERV 에는 쓰지 않는다(결정 D9). main 은 `nerv_review_handoff.py check` 로 검사하고 `pending --out` 이
    쓴 처분 문서를 `nerv-recorder` 에 넘겨 기록하고 `nerv_record_verify.py resolve` 로 대조한다
