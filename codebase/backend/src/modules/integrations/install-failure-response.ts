@@ -2,7 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 
 import { isPostgresLockNotAvailable } from '../../common/db/pg-error';
-import { LOCK_WAIT_TIMEOUT_RESPONSE } from '../../common/filters/http-exception.filter';
+import { LOCK_WAIT_TIMEOUT_RESPONSE } from '../../common/db/lock-wait-timeout-response';
 
 // 근거: [OAuth 연결과 토큰 갱신 「설치 엔드포인트 (App URL)」](CLE-INT-OAUTH#설치-엔드포인트-app-url)
 /**
@@ -10,7 +10,7 @@ import { LOCK_WAIT_TIMEOUT_RESPONSE } from '../../common/filters/http-exception.
  *
  * 설치 엔드포인트는 `@Res` 로 응답을 직접 써서 `GlobalExceptionFilter` 를 거치지 않는다.
  * 그래서 에러 응답 봉투(`{ error: { code, message, requestId } }`)와 5xx 가림을
- * 여기서 따로 맞춘다. 판정 규칙은 필터와 같다. 55P03 응답은 필터의 `LOCK_WAIT_TIMEOUT_RESPONSE` 를 함께 쓴다(NERV `CLE-ACCT-DATA` Rationale 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」, Task `CLE-T-TQ9Q0H`).
+ * 여기서 따로 맞춘다. 판정 규칙은 필터와 같다. 55P03 응답은 `common/db/lock-wait-timeout-response` 의 `LOCK_WAIT_TIMEOUT_RESPONSE` 를 함께 쓴다(NERV `CLE-ACCT-DATA` Rationale 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」, Task `CLE-T-TQ9Q0H`).
  */
 
 /**
