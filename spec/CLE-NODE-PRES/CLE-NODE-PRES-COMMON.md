@@ -2,21 +2,21 @@
 id: "CLE-NODE-PRES-COMMON"
 title: "Presentation 노드 공통"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "f51553d2eb86f6e47944d96051e4a4e7c9c16e964ca5d2e9559ed2fc7df600d5"
+content_hash: "0912d46113a257c4a4ee1d9db1793f83114369c76d7010c42afe1d1adeeabcf6"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-ETS2WE"
 source_paths: ["spec/4-nodes/6-presentation/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "d52099ae15da305c6f2d160ae42d4750c6cb60d4de556f57d3eb671022e38ec3"
-etag: "sha256-e06722947d130191222d5a33e2ad07fcbbcdee4b05fa50878914f9913d5f1883"
+mirror_sha256: "6988d310bb4da38ccd131c21b69a93f4af720f2b8a31af83fc5f248840f3b5a1"
+etag: "sha256-8a10f9088fe9ec91f3ea1c14b836a297b3374f359af6e0718f66832f387219f2"
 ---
-> 구현 상태: 부분 구현 (미구현: 대화 스레드 opt-out 필드의 스키마 선언·설정 UI 노출, 드로어 Chart 축 라벨) · 원문: `spec/4-nodes/6-presentation/0-common.md`, `spec/4-nodes/_product-overview.md` (§9 머리글) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (미구현: 대화 스레드 opt-out 필드의 스키마 선언·설정 UI 노출) · 원문: `spec/4-nodes/6-presentation/0-common.md`, `spec/4-nodes/_product-overview.md` (§9 머리글) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
