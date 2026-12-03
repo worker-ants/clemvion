@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
 content_hash: "0476f9d0ae8b24fb28447d6467d625f6300878fd2bb5e927ef30a0349314fec5"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-ETS2WE"
 source_paths: ["spec/4-nodes/6-presentation/3-chart.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "84dd918f24fc432f406fc12d4a713250d8a7c7b0f15fd08fcfdd14ee3629d6b9"
-etag: "sha256-7ecb0eed95c1274b70da96714dafa71db04b4168f64bc9bbd948f8d78933d3e7"
+mirror_sha256: "1bf8cb63e55f88d5e2c475f237a701440cf0081eaf7996898c8b1dad9af66db0"
+etag: "sha256-89c00e333464a05c281b2a89599c6d6b8e52d3d7e329bf018115a98370e73c01"
 ---
 > 구현 상태: 부분 구현 (미구현: 설정 화면의 Colors 입력 · Preview, 설정 요약 `summaryTemplate`, 에디터 렌더러의 축 라벨은 CLE-T-ETS2WE, 포인트가 없을 때 웹채팅 위젯의 버튼 바는 CLE-T-670711) · 원문: `spec/4-nodes/6-presentation/3-chart.md`, `spec/4-nodes/_product-overview.md` (§9.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
