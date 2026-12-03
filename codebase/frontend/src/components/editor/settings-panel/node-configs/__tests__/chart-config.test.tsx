@@ -190,6 +190,51 @@ describe("ChartConfig Colors 입력 (CLE-NODE-CHART · REQ-CHART-004 · 020)", (
     expect(onChange).toHaveBeenCalledWith({ chartType: "bar", colors: ["#111111"] });
   });
 
+  it("문자열이 아닌 저장값도 지우지 않고 줄 그어 표시하며 견본을 칠하지 않는다", () => {
+    const onChange = vi.fn();
+    const colors = [5, { a: 1 }, null, "#111"];
+    render(<ChartConfig config={{ chartType: "bar", colors }} onChange={onChange} />);
+    expect(onChange).not.toHaveBeenCalled();
+    const chips = screen.getAllByTestId("chart-color-chip");
+    // 문자열이 아니면 JSON 으로 적는다.
+    expect(chips.map((c) => c.textContent)).toEqual(["5", '{"a":1}', "null", "#111"]);
+    expect(chips.map((c) => c.getAttribute("data-usable"))).toEqual(["false", "false", "false", "true"]);
+    // 견본은 허용 값 칩에만 있다.
+    expect(chips.map((c) => c.querySelector("[aria-hidden='true'][style]") !== null)).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(chips[0].querySelector(".line-through")).not.toBeNull();
+    expect(chips[3].querySelector(".line-through")).toBeNull();
+    expect(screen.getByText(/not used in the chart/)).toBeDefined();
+
+    // 새 색은 기존 값을 그대로 둔 채 끝에 더한다.
+    fireEvent.change(colorInput(), { target: { value: "#222" } });
+    fireEvent.click(addButton());
+    expect(onChange).toHaveBeenLastCalledWith({ chartType: "bar", colors: [...colors, "#222"] });
+
+    // 삭제는 그 자리의 값만 지운다.
+    fireEvent.click(screen.getByRole("button", { name: 'Remove color {"a":1}' }));
+    expect(onChange).toHaveBeenLastCalledWith({ chartType: "bar", colors: [5, null, "#111"] });
+  });
+
+  it.each([
+    ["문자열", "red"],
+    ["undefined", undefined],
+    ["객체", { 0: "#111" }],
+  ])("colors 가 배열이 아니면(%s) 빈 목록으로 보고 새 배열로 더한다", (_label, stored) => {
+    const onChange = vi.fn();
+    render(<ChartConfig config={{ chartType: "line", colors: stored }} onChange={onChange} />);
+    expect(screen.queryAllByTestId("chart-color-chip")).toEqual([]);
+    expect(screen.queryByText(/not used in the chart/)).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(colorInput(), { target: { value: "#abc" } });
+    fireEvent.click(addButton());
+    expect(onChange).toHaveBeenCalledWith({ chartType: "line", colors: ["#abc"] });
+  });
+
   it("허용 값만 있으면 쓰지 않는다는 안내를 보이지 않는다", () => {
     render(<ChartConfig config={{ chartType: "bar", colors: ["#111111"] }} onChange={vi.fn()} />);
     expect(screen.queryByText(/not used in the chart/)).toBeNull();
