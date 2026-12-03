@@ -138,11 +138,11 @@ Table has pagination on by default. With a hard cap of 200 rows/page, large data
 <FieldTable rows={[
   {name: "chartType", required: true, type: "`bar` / `line` / `pie` / `donut` / `area`", description: "Chart type.", default: "bar"},
   {name: "dataField", required: false, type: "string", description: "When the input is an object, the top-level key that holds the data array. Dot paths are not followed. If empty, the input itself is used as the array (a non-array input counts as a one-item array). If you set `dataField` but the value at that key is not an array, the chart is empty.", default: "Empty"},
-  {name: "xAxis", required: true, type: "AxisDef", description: "X-axis definition. `field` (required) and optional `label`.", default: "-"},
-  {name: "yAxis", required: true, type: "AxisDef", description: "Y-axis definition. `field`, `label`, `aggregation` (sum/count/avg/min/max). `aggregation` is optional.", default: "-"},
+  {name: "xAxis", required: true, type: "AxisDef", description: "X-axis definition. `field` (required) and optional `label`. If `label` is set, bar, line, and area charts show it below the X axis.", default: "-"},
+  {name: "yAxis", required: true, type: "AxisDef", description: "Y-axis definition. `field`, `label`, `aggregation` (sum/count/avg/min/max). `aggregation` is optional. If `label` is set, bar, line, and area charts show it beside the Y axis.", default: "-"},
   {name: "groupBy", required: false, type: "string", description: "Field that splits the data into series. Used only by bar, line, and area charts. Pie and donut charts do not use it.", default: "-"},
   {name: "title", required: false, type: "string", description: "Chart title.", default: "-"},
-  {name: "colors", required: false, type: "string[]", description: "Color list. If empty, the default palette is used. See \"Series and colors\" below for the rules. The settings screen has no color input yet.", default: "-"},
+  {name: "colors", required: false, type: "string[]", description: "Color list. If empty, the default palette is used. See \"Series and colors\" below for the rules. In the settings screen you add and remove colors one by one under **Colors**.", default: "-"},
   {name: "buttons", required: false, type: "ButtonDef[]", description: "Blocking buttons.", default: "[]"}
 ]} />
 
@@ -179,6 +179,17 @@ A Y value that cannot be converted to a number, and null or undefined, is not sk
 - Pie and donut charts cycle through `colors` slice by slice.
 - Colors must be a hex value such as `#3B82F6`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, or a color name such as `red`. Values in any other format are skipped.
 - If `colors` is empty or has no usable color, the default palette is used with the same rules.
+- The **Colors** input in the settings screen accepts only colors in a usable format. If you enter another format, a notice appears and the value is not added.
+- Values in another format that were saved earlier are not removed. They stay struck through and are not used in the chart, so remove them and add a valid color.
+
+### Preview
+
+The **Preview** at the bottom of the settings screen draws the chart from the last execution's input. Changes to the chart type, Data Field, axes, aggregation, Group By, and colors show up in the preview right away.
+
+- If the node has never run, only a notice is shown instead of a chart.
+- If there are no points to draw with the current settings, a notice is shown instead of a chart. Check Data Field and the axis fields.
+- A node that uses a **Data Source (legacy)** value saved by the earlier settings screen is not previewed, because that value is an expression evaluated at run time.
+- `{{ }}` expressions in the settings are not evaluated in the preview and are used as written.
 
 ### Example
 
