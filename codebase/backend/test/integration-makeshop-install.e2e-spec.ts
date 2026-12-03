@@ -7,6 +7,7 @@ import {
   beforeEach,
 } from '@jest/globals';
 import { Client } from 'pg';
+import { decryptJson } from '../src/modules/integrations/services/credentials-transformer';
 import request from 'supertest';
 import { createHash, createHmac, randomBytes } from 'crypto';
 
@@ -561,7 +562,10 @@ describe('MakeShop install endpoint (e2e)', () => {
         credentials: Record<string, unknown>;
       }>(`SELECT mall_id, credentials FROM integration WHERE id = $1`, [id]);
       expect(row.rows[0].mall_id).toBe(shopUid);
-      expect(row.rows[0].credentials).toMatchObject({
+      // 서버는 암호화 키가 있으면 credentials 를 `enc:v1:` 봉투로 저장한다. 러너에는 키를 넣지 않으므로 서버와 같은 값을 쓴다.
+      process.env.INTEGRATION_ENCRYPTION_KEY ??=
+        '0123456789abcdef0123456789abcdef';
+      expect(decryptJson(row.rows[0].credentials)).toMatchObject({
         scopes: ['mall.read_product', 'mall.read_order'],
         shop_uid: shopUid,
       });
