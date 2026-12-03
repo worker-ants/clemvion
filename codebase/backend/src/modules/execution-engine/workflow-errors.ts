@@ -1,11 +1,11 @@
 /**
- * Typed error 계층 — sub-workflow handler (`workflow.handler.ts`) 가 분기에
- * 사용한다. 본 클래스들이 도입되기 전에는 handler 가 executor 의 throw
+ * Typed error 계층 — 서브 워크플로우 에러 코드 매핑(`mapSubWorkflowError`,
+ * `nodes/flow/workflow/sub-workflow-error-output.ts`)이 분기에 사용한다. 본 클래스들이 도입되기 전에는 handler 가 executor 의 throw
  * 메시지를 부분문자열 매칭으로 분류했고, executor 메시지를 무심코 손대면
  * silent regression 으로 모든 NOT_FOUND/TIMEOUT 케이스가 fallback
  * `SUB_WORKFLOW_FAILED` 로 떨어지는 위험이 있었다 (W-17).
  *
- * 이제 핸들러는 `err instanceof WorkflowNotFoundError` 처럼 typed 분기를
+ * 이제 매핑은 `err instanceof WorkflowNotFoundError` 처럼 typed 분기를
  * 1차로 사용하고, 옛 메시지 매칭은 외부 throw 호환을 위한 defensive
  * backstop 으로 보조한다.
  *
@@ -267,7 +267,7 @@ export abstract class ExecutionInterruptedError extends Error {
  * `executeInline` 의 한도 초과 변환과 서브 워크플로우 실패의 에러 포트 흡수 판단이 이 공통 부분을 함께 쓴다.
  * 흡수 판단(`isSubWorkflowPassThroughError`)은 `WorkflowHandler` 의 실시간 호출과 park 뒤 재개하는 엔진 경로가 같이 쓴다.
  * 두 곳의 나머지 조건은 목적이 달라 각자 둔다. `executeInline` 은 이미 던져진
- * {@link SubWorkflowTimeoutError} 를 다시 감싸지 않고, 핸들러는 노드 취소(`AbortError`)를 더 다시 던진다.
+ * {@link SubWorkflowTimeoutError} 를 다시 감싸지 않고, 흡수 판단은 노드 취소(`AbortError`)도 다시 던진다.
  */
 export function isEngineControlSignal(err: unknown): boolean {
   return (

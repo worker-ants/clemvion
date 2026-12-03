@@ -1,7 +1,7 @@
 /**
  * Workflow 노드가 서브 워크플로우 호출 실패를 런타임 에러 출력(`port: 'error'`)으로 바꾸는 규칙(REQ-SUBWF-018).
  *
- * 대기 없이 끝난 호출은 `WorkflowHandler` 가, 대기 뒤 재개한 호출은 엔진의 재개 경로(`driveCallStackResume`)가 이
+ * 대기 없이 끝난 호출은 `WorkflowHandler` 가, 대기 뒤 재개한 호출은 엔진의 재개 경로(`routeCalledFrameFailure`)가 이
  * 규칙으로 출력을 만든다. 두 경로의 출력이 같아야 해서 핸들러 파일 밖의 이 모듈에 두고 둘 다 여기서 가져온다.
  * 엔진은 핸들러 파일을 import 하지 않는다.
  */
@@ -33,7 +33,7 @@ export interface SubWorkflowErrorOutput {
 /**
  * CONVENTIONS Principle 7 — 출력의 `config` 는 엔진이 평가하기 전 원문 설정을 그대로 돌려준다(`mapping.expression`
  * 이 `{{ ... }}` 템플릿일 수 있다). 핸들러와, 대기 뒤 재개한 호출의 실패를 이 노드 출력으로 바꾸는 엔진
- * (`driveCallStackResume`)이 같은 모양을 쓰도록 둘 다 이 함수로 만든다.
+ * (`routeCalledFrameFailure`)이 같은 모양을 쓰도록 둘 다 이 함수로 만든다.
  *
  * @internal
  */
@@ -60,7 +60,7 @@ export function buildWorkflowConfigEcho(
  * keep error envelopes within reasonable size and to limit accidental
  * leaks of long internal stack frames or PII.
  *
- * 대기 뒤 재개한 동기 호출이 실패할 때도 엔진(`driveCallStackResume`)이 이 함수로 같은 출력을 만든다.
+ * 대기 뒤 재개한 동기 호출이 실패할 때도 엔진(`routeCalledFrameFailure`)이 이 함수로 같은 출력을 만든다.
  *
  * @internal
  */

@@ -1,12 +1,20 @@
 import {
+  ExecutionCancelledError,
   ExecutionError,
+  ExecutionTimeLimitError,
   FormValidationError,
   InvalidExecutionStateError,
+  isSubWorkflowPassThroughError,
   MessageTooLongError,
   RetryLastTurnError,
+  ServerShutdownInterruptedError,
+  SubWorkflowTimeoutError,
   WorkflowForbiddenWorkspaceError,
+  WorkflowNotFoundError,
 } from './workflow-errors';
+import { RehydrationError } from './ai-conversation-helpers';
 import { ErrorCode } from '../../nodes/core/error-codes';
+import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
 
 /**
  * A-1 client-safe typed error 계약 (spec/5-system/4-execution-engine.md §7.5.2).
@@ -168,8 +176,8 @@ describe('ExecutionError typed error 계약 (§7.5.2)', () => {
 
 /**
  * W-6 workspace 격리 typed error (dev 1b). plain `Error` 계열(ExecutionError 가
- * 아님 — WorkflowNotFoundError / SubWorkflowTimeoutError 와 동일 계층). Sub-Workflow
- * 핸들러의 `mapSubWorkflowError` 가 `WORKFLOW_FORBIDDEN_WORKSPACE` 로 매핑한다
+ * 아님 — WorkflowNotFoundError / SubWorkflowTimeoutError 와 동일 계층). 서브 워크플로우
+ * 에러 출력의 `mapSubWorkflowError` 가 `WORKFLOW_FORBIDDEN_WORKSPACE` 로 매핑한다
  * (매핑 검증은 workflow.handler.spec.ts). 본 블록은 클래스 계약(메시지 prefix 보존·
  * 필드 캡처·name)을 검증한다.
  */
@@ -190,5 +198,47 @@ describe('WorkflowForbiddenWorkspaceError 클래스 계약 (W-6)', () => {
     expect(err.callerWorkspaceId).toBeUndefined();
     expect(err.message).toMatch(/^WORKFLOW_FORBIDDEN_WORKSPACE:/);
     expect(err.message).toContain('without caller workspace context');
+  });
+});
+
+/**
+ * 서브 워크플로우 호출 실패를 에러 포트로 보내지 않고 다시 던질 에러인지 가르는 기준(REQ-SUBWF-020 · 018).
+ * `WorkflowHandler` 와 엔진의 재개 경로(`captureCalledFrameFailure`)가 같은 판정을 쓰므로 표로 고정한다.
+ */
+describe('isSubWorkflowPassThroughError', () => {
+  it.each<[string, unknown]>([
+    ['park 신호', new ParkReleaseSignal()],
+    ['사용자 실행 중지', new ExecutionCancelledError()],
+    ['서버 쪽 중단(안전 종료)', new ServerShutdownInterruptedError()],
+    [
+      '서버 쪽 중단(워크플로우 시간 한도)',
+      new ExecutionTimeLimitError(2000, 1000),
+    ],
+    [
+      '노드 취소(AbortError)',
+      Object.assign(new Error('aborted'), { name: 'AbortError' }),
+    ],
+    [
+      '다른 realm 의 AbortError 모양 객체',
+      { name: 'AbortError', message: 'aborted' },
+    ],
+  ])('%s 은 다시 던진다', (_label, err) => {
+    expect(isSubWorkflowPassThroughError(err)).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ['일반 에러', new Error('boom')],
+    ['동기 호출 시간 한도 초과', new SubWorkflowTimeoutError(1000)],
+    ['대상 워크플로우 없음', new WorkflowNotFoundError('wf-x')],
+    [
+      '워크스페이스 격리 차단',
+      new WorkflowForbiddenWorkspaceError('ws-a', 'ws-b'),
+    ],
+    // 재개 절차 실패는 이 판정 밖이다. 엔진의 재개 경로가 따로 다시 던진다.
+    ['재개 절차 실패', new RehydrationError('RESUME_FAILED', 'resume failed')],
+    ['문자열', 'boom'],
+    ['null', null],
+  ])('%s 은 에러 포트로 보낸다', (_label, err) => {
+    expect(isSubWorkflowPassThroughError(err)).toBe(false);
   });
 });

@@ -702,6 +702,34 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       expect(wfTopFailed).toHaveLength(0);
     });
 
+    it('호출 노드 행을 찾지 못해도 에러 연결선이 있으면 바깥 그래프의 에러 분기를 이어 가 실행을 끝낸다', async () => {
+      armResumeGraphs({
+        [SUB_WF]: subGraph(),
+        [TOP_WF]: topGraph(SUB_WF, true),
+      });
+      // 데이터 손실: 부모 행 연결로도, 노드 ID 로도 행이 나오지 않는다.
+      h.mockNodeExecutionRepo.findOne.mockResolvedValue(null);
+
+      const { context, finalize, savedExecution } = await resume(ONE_FRAME, {
+        gateParent: 'ne-wf-top',
+      });
+
+      expect(context.structuredOutputCache['wf-top']).toMatchObject({
+        port: 'error',
+        output: { error: { code: 'SUB_WORKFLOW_FAILED', message: BOOM } },
+      });
+      expect(finalize).not.toHaveBeenCalled();
+      expect(ran).toEqual(['top-err']);
+      expect(savedExecution.resumeCallStack).toBeNull();
+      // 닫을 행이 없으니 행 마감과 노드 실패 이벤트는 생략한다.
+      const wfTopFailed =
+        h.mockWebsocketService.emitNodeEvent.mock.calls.filter(
+          (c: unknown[]) =>
+            c[1] === 'wf-top' && c[2] === 'execution.node.failed',
+        );
+      expect(wfTopFailed).toHaveLength(0);
+    });
+
     it('재개 턴이 일반 에러로 실패해도 Workflow 노드의 에러 포트로 보낸다', async () => {
       armResumeGraphs({
         [SUB_WF]: subGraph(),
