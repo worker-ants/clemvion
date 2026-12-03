@@ -1727,14 +1727,14 @@ describe('WorkflowsService', () => {
         variables: [{ name: '__x', type: 'string' }],
       });
 
-      let response: unknown = null;
-      try {
-        await service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto);
-      } catch (err) {
-        response = (err as BadRequestException).getResponse();
-      }
-      expect(response).toMatchObject({ code: 'RESERVED_VARIABLE_NAME' });
-      const details = (response as { details?: unknown }).details;
+      const thrown: unknown = await service
+        .saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto)
+        .catch((err: unknown) => err);
+      expect(thrown).toMatchObject({
+        response: { code: 'RESERVED_VARIABLE_NAME' },
+      });
+      const details = (thrown as { response?: { details?: unknown } }).response
+        ?.details;
       expect(details).toHaveProperty('offenders');
       expect(details).not.toHaveProperty('code');
     });
@@ -1877,9 +1877,10 @@ describe('WorkflowsService', () => {
           edges: [],
         };
 
-        await expect(
-          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto),
-        ).rejects.toMatchObject({
+        const thrown: unknown = await service
+          .saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto)
+          .catch((err: unknown) => err);
+        expect(thrown).toMatchObject({
           response: expect.objectContaining({
             code: 'GRAPH_VALIDATION_FAILED',
             message: expect.stringContaining('test error fires'),
@@ -1889,18 +1890,8 @@ describe('WorkflowsService', () => {
         // 회귀 캐너리: `details` 는 `{ errors }` 라 `field` 가 없고 사유는 top-level
         // `GRAPH_VALIDATION_FAILED` 가 싣는다. `details.code` 를 얹으면 같은 사유가 두 자리에
         // 실린다(위 RESERVED_VARIABLE_NAME 캐너리와 같은 경계, CLE-T-AJKC48 (g)).
-        let response: unknown = null;
-        try {
-          await service.saveCanvas(
-            'wf-uuid-1',
-            'ws-uuid-1',
-            'user-uuid-1',
-            dto,
-          );
-        } catch (err) {
-          response = (err as BadRequestException).getResponse();
-        }
-        const details = (response as { details?: unknown }).details;
+        const details = (thrown as { response?: { details?: unknown } })
+          .response?.details;
         expect(details).toHaveProperty('errors');
         expect(details).not.toHaveProperty('code');
       });
