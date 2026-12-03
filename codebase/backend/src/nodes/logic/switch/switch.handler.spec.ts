@@ -844,5 +844,46 @@ describe('SwitchHandler', () => {
       expect(result.port).toBe('asia');
       expect(result.config.switchValue).toBe('{{ $input.region }}');
     });
+
+    // D1 (2026-05-17) explicit enumeration — every non-sensitive schema field
+    // is echoed from rawConfig, including `hasDefault` / `strictComparison`.
+    it('echoes the full rawConfig key set (switchValue / cases / mode / hasDefault / strictComparison)', async () => {
+      const rawCases = [
+        { id: 'case-1', label: 'One', value: '{{ $var.one }}' },
+        { id: 'case-2', value: '2', valueType: 'number' },
+      ];
+      const result = await handler.execute(
+        { n: 2 },
+        {
+          mode: 'value',
+          switchValue: 2,
+          cases: [
+            { id: 'case-1', label: 'One', value: 1 },
+            { id: 'case-2', value: '2', valueType: 'number' },
+          ],
+          hasDefault: false,
+          strictComparison: true,
+        },
+        {
+          ...context,
+          rawConfig: Object.freeze({
+            mode: 'value',
+            switchValue: '{{ $input.n }}',
+            cases: rawCases,
+            hasDefault: false,
+            strictComparison: true,
+          }),
+        },
+      );
+
+      expect(result.port).toBe('case-2');
+      expect(result.config).toStrictEqual({
+        switchValue: '{{ $input.n }}',
+        cases: rawCases,
+        mode: 'value',
+        hasDefault: false,
+        strictComparison: true,
+      });
+    });
   });
 });

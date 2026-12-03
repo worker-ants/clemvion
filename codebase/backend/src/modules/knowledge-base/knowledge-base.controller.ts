@@ -22,6 +22,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiConsumes,
   ApiBody,
   ApiNoContentResponse,
@@ -79,6 +80,13 @@ export class KnowledgeBaseController {
     summary: '지식 베이스 목록 조회',
     description:
       '워크스페이스에 속한 지식 베이스 목록을 페이지네이션으로 조회합니다.',
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    description:
+      '정렬 컬럼. name · document_count · created_at · updated_at 중 하나다. 그 밖의 값은 created_at 으로 정렬하고 order 는 그대로 반영한다.',
+    example: 'created_at',
   })
   @ApiOkPaginatedResponse(KnowledgeBaseDto, {
     description: '지식 베이스 목록 및 페이지네이션 메타',
@@ -293,6 +301,13 @@ export class KnowledgeBaseController {
   @ApiOperation({
     summary: '문서 목록 조회',
     description: '지식 베이스에 속한 문서 목록을 페이지네이션으로 반환합니다.',
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    description:
+      '정렬 컬럼. name · file_type · file_size · embedding_status · created_at · updated_at 중 하나다. 그 밖의 값은 created_at 으로 정렬하고 order 는 그대로 반영한다.',
+    example: 'created_at',
   })
   @ApiParam({ name: 'id', description: '지식 베이스 UUID', format: 'uuid' })
   @ApiOkPaginatedResponse(DocumentDto, {

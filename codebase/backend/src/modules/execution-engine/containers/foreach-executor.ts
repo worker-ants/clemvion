@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ExecutionContext } from '../../../nodes/core/node-handler.interface';
-import { ExecutionCancelledError } from '../workflow-errors';
+import {
+  ExecutionCancelledError,
+  ExecutionInterruptedError,
+} from '../workflow-errors';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ForEachErrorPolicy = 'stop' | 'skip' | 'continue';
@@ -97,7 +100,11 @@ export class ForEachExecutor {
           // 취소가 "N건 실패"로 오분류되어 진짜 원인(외부 cancel)이 skipped[]
           // 에 묻힌다. `errorPolicy: 'stop'`(default)은 이미 아래 switch 로
           // 재throw 하지만, 다른 정책에서도 대칭적으로 즉시 전파한다.
-          if (err instanceof ExecutionCancelledError) {
+          // 서버 쪽 중단(안전 종료 · 시간 한도)도 같은 이유로 바로 다시 던진다([노드 취소] 규칙 23).
+          if (
+            err instanceof ExecutionCancelledError ||
+            err instanceof ExecutionInterruptedError
+          ) {
             throw err;
           }
           const errorMessage = err instanceof Error ? err.message : String(err);

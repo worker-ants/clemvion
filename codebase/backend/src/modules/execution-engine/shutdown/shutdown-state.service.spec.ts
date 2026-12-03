@@ -69,6 +69,15 @@ function warningsContaining(spy: jest.SpyInstance, text: string): unknown[][] {
   return spy.mock.calls.filter(([message]) => String(message).includes(text));
 }
 
+/**
+ * 가짜 시계에 걸린 타이머를 다 돌린 뒤 `promise` 를 기다린다. 종료 처리의 drain 대기(`setTimeout(pollMs)`)와
+ * 테스트가 건 drain 타이머가 같은 가짜 시계로 돌아서 러너가 붐벼도 순서와 경과 시간이 같다(CLE-T-JXVRYJ).
+ */
+async function settle<T>(promise: Promise<T>): Promise<T> {
+  await jest.runAllTimersAsync();
+  return promise;
+}
+
 describe('ShutdownStateService', () => {
   let executionRepo: Pick<Repository<Execution>, 'createQueryBuilder'>;
   let nodeExecutionRepo: Pick<Repository<NodeExecution>, 'createQueryBuilder'>;
@@ -77,6 +86,8 @@ describe('ShutdownStateService', () => {
   let service: ShutdownStateService;
 
   beforeEach(() => {
+    // 실제 타이머는 붐비는 CI 러너에서 drain 타이머가 grace 보다 늦게 돌아 흔들렸다(CLE-T-JXVRYJ).
+    jest.useFakeTimers();
     executionUpdateMock = jest.fn().mockResolvedValue({ affected: 0 });
     nodeExecutionUpdateMock = jest.fn().mockResolvedValue({ affected: 0 });
 
@@ -102,6 +113,10 @@ describe('ShutdownStateService', () => {
         .fn()
         .mockReturnValue(buildChain(nodeExecutionUpdateMock)),
     };
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   const buildService = (
@@ -149,7 +164,7 @@ describe('ShutdownStateService', () => {
   describe('onApplicationShutdown', () => {
     it('in-flight 가 없으면 즉시 종료하고 isShuttingDown true', async () => {
       service = buildService(1000);
-      await service.onApplicationShutdown('SIGTERM');
+      await settle(service.onApplicationShutdown('SIGTERM'));
       expect(service.isShuttingDown).toBe(true);
       // 마킹할 게 없으므로 UPDATE 호출 자체가 없어야 한다.
       expect(executionUpdateMock).not.toHaveBeenCalled();
@@ -161,7 +176,7 @@ describe('ShutdownStateService', () => {
       service.registerInFlight('ne-1', 'exec-1');
       // 50ms 후 drain
       setTimeout(() => service.unregisterInFlight('ne-1'), 50);
-      await service.onApplicationShutdown('SIGTERM');
+      await settle(service.onApplicationShutdown('SIGTERM'));
       expect(service.isShuttingDown).toBe(true);
       expect(service.inFlightCount).toBe(0);
       expect(executionUpdateMock).not.toHaveBeenCalled();
@@ -173,7 +188,7 @@ describe('ShutdownStateService', () => {
       service.registerInFlight('ne-1', 'exec-1');
       service.registerInFlight('ne-2', 'exec-2');
 
-      await service.onApplicationShutdown('SIGTERM');
+      await settle(service.onApplicationShutdown('SIGTERM'));
 
       expect(service.isShuttingDown).toBe(true);
       // 두 repo 모두 한 번씩 createQueryBuilder → update chain 호출
@@ -211,7 +226,7 @@ describe('ShutdownStateService', () => {
       service.registerInFlight('ne-late', 'exec-1');
       expect(service.inFlightCount).toBe(2);
 
-      await shutdownPromise;
+      await settle(shutdownPromise);
 
       // grace 만료 → 두 노드 모두 SERVER_INTERRUPTED 마킹 대상. WHERE 절에 둘 다 포함.
       // (mock chain 을 직접 순회하므로, 단계가 끊기면 undefined 오탐 대신 명시 실패하도록
@@ -243,7 +258,7 @@ describe('ShutdownStateService', () => {
         service.unregisterInFlight('ne-late');
       }, 30);
 
-      await shutdownPromise;
+      await settle(shutdownPromise);
 
       // drain 성공 → 정상 완료 노드를 spurious 마킹하지 않는다 (UPDATE 미호출).
       expect(service.inFlightCount).toBe(0);
@@ -259,7 +274,7 @@ describe('ShutdownStateService', () => {
     service.registerInFlight('ne-mine-1', 'exec-mine-1');
     service.registerInFlight('ne-mine-2', 'exec-mine-2');
 
-    await service.onApplicationShutdown('SIGTERM');
+    await settle(service.onApplicationShutdown('SIGTERM'));
 
     const neChain = (nodeExecutionRepo.createQueryBuilder as jest.Mock).mock
       .results[0].value as { update: jest.Mock };
@@ -275,12 +290,79 @@ describe('ShutdownStateService', () => {
   // 회귀 가드 — 두 번째 SIGTERM 이 와도 중복 마킹/double-shutdown 없음.
   it('shutdown 멱등성 — 두 번째 호출은 noop', async () => {
     service = buildService(30);
-    await service.onApplicationShutdown('SIGTERM');
+    await settle(service.onApplicationShutdown('SIGTERM'));
     executionUpdateMock.mockClear();
     nodeExecutionUpdateMock.mockClear();
-    await service.onApplicationShutdown('SIGTERM');
+    await settle(service.onApplicationShutdown('SIGTERM'));
     expect(executionUpdateMock).not.toHaveBeenCalled();
     expect(nodeExecutionUpdateMock).not.toHaveBeenCalled();
+  });
+
+  // CLE-T-6WSCPE — 표시한 실행의 중단 콜백을 불러 엔진이 진행 중 노드의 실행 신호를 abort 한다.
+  describe('onInterrupted — 유예 만료 때 표시한 실행만 끊는다', () => {
+    it('표시 UPDATE 뒤에 남은 실행의 콜백을 부르고 drain 된 실행 · 해제한 콜백은 부르지 않는다', async () => {
+      service = buildService(50, 10);
+      service.registerInFlight('ne-1', 'exec-1');
+      const order: string[] = [];
+      executionUpdateMock.mockImplementation(() => {
+        order.push('update');
+        return Promise.resolve({ affected: 1 });
+      });
+      const interrupted = jest.fn(() => order.push('interrupt'));
+      const drained = jest.fn();
+      const released = jest.fn();
+      service.onInterrupted('exec-1', interrupted);
+      service.onInterrupted('exec-2', drained);
+      service.onInterrupted('exec-1', released)();
+
+      await settle(service.onApplicationShutdown('SIGTERM'));
+
+      expect(interrupted).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['update', 'interrupt']);
+      expect(drained).not.toHaveBeenCalled();
+      expect(released).not.toHaveBeenCalled();
+    });
+
+    it('grace 안에 drain 되면 콜백을 부르지 않는다', async () => {
+      service = buildService(500, 10);
+      service.registerInFlight('ne-1', 'exec-1');
+      const handler = jest.fn();
+      service.onInterrupted('exec-1', handler);
+      setTimeout(() => service.unregisterInFlight('ne-1'), 30);
+
+      await settle(service.onApplicationShutdown('SIGTERM'));
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('콜백이 던져도 종료를 막지 않고 다음 콜백을 부른다', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        service = buildService(30, 10);
+        service.registerInFlight('ne-1', 'exec-1');
+        service.registerInFlight('ne-2', 'exec-2');
+        service.onInterrupted('exec-1', () => {
+          throw new Error('boom');
+        });
+        const next = jest.fn();
+        service.onInterrupted('exec-2', next);
+
+        await expect(
+          settle(service.onApplicationShutdown('SIGTERM')),
+        ).resolves.toBeUndefined();
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(
+          warn.mock.calls.some((c) =>
+            String(c[0]).includes('interrupting execution exec-1 failed'),
+          ),
+        ).toBe(true);
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 
   // 정상 시나리오 sanity — ExecutionStatus.FAILED 값 검증 (lint-only)
@@ -298,7 +380,7 @@ describe('ShutdownStateService', () => {
 
       // 외부로 throw 되면 안 됨 — graceful degradation.
       await expect(
-        service.onApplicationShutdown('SIGTERM'),
+        settle(service.onApplicationShutdown('SIGTERM')),
       ).resolves.not.toThrow();
     });
 
@@ -310,7 +392,7 @@ describe('ShutdownStateService', () => {
       service.registerInFlight('ne-exec-fail', 'exec-exec-fail');
 
       await expect(
-        service.onApplicationShutdown('SIGTERM'),
+        settle(service.onApplicationShutdown('SIGTERM')),
       ).resolves.not.toThrow();
     });
   });
@@ -342,11 +424,11 @@ describe('ShutdownStateService', () => {
       void destroying.then(() => {
         settled = true;
       });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await jest.advanceTimersByTimeAsync(50);
       expect(settled).toBe(false);
 
       run.finishJobs();
-      await destroying;
+      await settle(destroying);
 
       // 정상 close 는 BullExplorer 몫이다. 이 서비스는 grace 를 넘겼을 때만 강제 close 한다.
       expect(run.worker.close).not.toHaveBeenCalled();
@@ -361,7 +443,7 @@ describe('ShutdownStateService', () => {
       setTimeout(() => run.finishJobs(), 50);
 
       const startedAt = Date.now();
-      await service.onModuleDestroy();
+      await settle(service.onModuleDestroy());
 
       expect(Date.now() - startedAt).toBeLessThan(2_000);
       expect(run.worker.close).not.toHaveBeenCalled();
@@ -373,10 +455,10 @@ describe('ShutdownStateService', () => {
       service.registerInFlight('ne-1', 'exec-1');
 
       const startedAt = Date.now();
-      await service.onModuleDestroy();
+      await settle(service.onModuleDestroy());
       const elapsed = Date.now() - startedAt;
 
-      expect(elapsed).toBeGreaterThanOrEqual(140);
+      expect(elapsed).toBeGreaterThanOrEqual(150);
       expect(elapsed).toBeLessThan(2_000);
       expect(nodeExecutionUpdateMock).toHaveBeenCalledTimes(1);
       expect(executionUpdateMock).toHaveBeenCalledTimes(1);
@@ -394,9 +476,9 @@ describe('ShutdownStateService', () => {
       service = buildService(150, 10, discoveryOf([hostFor(run.worker)]));
 
       const startedAt = Date.now();
-      await service.onModuleDestroy();
+      await settle(service.onModuleDestroy());
 
-      expect(Date.now() - startedAt).toBeGreaterThanOrEqual(140);
+      expect(Date.now() - startedAt).toBeGreaterThanOrEqual(150);
       expect(run.worker.close).toHaveBeenCalledWith(true);
       // 표시할 노드 실행이 없으면 UPDATE 도 없다.
       expect(nodeExecutionUpdateMock).not.toHaveBeenCalled();
@@ -410,10 +492,10 @@ describe('ShutdownStateService', () => {
       setTimeout(() => service.unregisterInFlight('ne-1'), 50);
 
       const startedAt = Date.now();
-      await service.onModuleDestroy();
+      await settle(service.onModuleDestroy());
       const elapsed = Date.now() - startedAt;
 
-      expect(elapsed).toBeGreaterThanOrEqual(40);
+      expect(elapsed).toBeGreaterThanOrEqual(50);
       expect(elapsed).toBeLessThan(2_000);
       expect(idle.worker.close).not.toHaveBeenCalled();
       expect(nodeExecutionUpdateMock).not.toHaveBeenCalled();
@@ -423,15 +505,15 @@ describe('ShutdownStateService', () => {
       const run = makeWorker('execution-run', true);
       service = buildService(150, 10, discoveryOf([hostFor(run.worker)]));
       service.registerInFlight('ne-1', 'exec-1');
-      await service.onModuleDestroy();
+      await settle(service.onModuleDestroy());
       nodeExecutionUpdateMock.mockClear();
       executionUpdateMock.mockClear();
       const closeCalls = run.worker.close.mock.calls.length;
 
       const startedAt = Date.now();
-      await service.onApplicationShutdown('SIGTERM');
+      await settle(service.onApplicationShutdown('SIGTERM'));
 
-      expect(Date.now() - startedAt).toBeLessThan(100);
+      expect(Date.now() - startedAt).toBe(0);
       expect(nodeExecutionUpdateMock).not.toHaveBeenCalled();
       expect(executionUpdateMock).not.toHaveBeenCalled();
       expect(run.worker.close.mock.calls.length).toBe(closeCalls);
@@ -444,7 +526,7 @@ describe('ShutdownStateService', () => {
       const destroying = service.onModuleDestroy();
       const shuttingDown = service.onApplicationShutdown('SIGTERM');
       run.finishJobs();
-      await Promise.all([destroying, shuttingDown]);
+      await settle(Promise.all([destroying, shuttingDown]));
 
       expect(run.worker.pause).toHaveBeenCalledTimes(1);
     });
@@ -458,7 +540,7 @@ describe('ShutdownStateService', () => {
         discoveryOf([uninitialized, {}, null, undefined, hostFor(run.worker)]),
       );
 
-      await expect(service.onModuleDestroy()).resolves.toBeUndefined();
+      await expect(settle(service.onModuleDestroy())).resolves.toBeUndefined();
       expect(run.worker.pause).toHaveBeenCalledTimes(1);
     });
 
@@ -472,7 +554,9 @@ describe('ShutdownStateService', () => {
         service = buildService(5_000, 10, discoveryOf([hostFor(run.worker)]));
 
         const startedAt = Date.now();
-        await expect(service.onModuleDestroy()).resolves.toBeUndefined();
+        await expect(
+          settle(service.onModuleDestroy()),
+        ).resolves.toBeUndefined();
 
         expect(service.isShuttingDown).toBe(true);
         // 실패한 pause 도 끝난 것으로 세므로 유예 시간을 채우지 않는다.
@@ -496,7 +580,7 @@ describe('ShutdownStateService', () => {
       run.worker.close.mockRejectedValueOnce(new Error('Connection is closed'));
       service = buildService(100, 10, discoveryOf([hostFor(run.worker)]));
 
-      await expect(service.onModuleDestroy()).resolves.toBeUndefined();
+      await expect(settle(service.onModuleDestroy())).resolves.toBeUndefined();
       expect(run.worker.close).toHaveBeenCalledWith(true);
     });
 
@@ -507,7 +591,7 @@ describe('ShutdownStateService', () => {
         service.registerInFlight('ne-1', 'exec-1');
         setTimeout(() => service.unregisterInFlight('ne-1'), 30);
 
-        await service.onModuleDestroy();
+        await settle(service.onModuleDestroy());
 
         expect(service.isShuttingDown).toBe(true);
         expect(nodeExecutionUpdateMock).not.toHaveBeenCalled();
@@ -526,7 +610,7 @@ describe('ShutdownStateService', () => {
       try {
         service = buildService(5_000, 10, discoveryOf([]));
 
-        await service.onModuleDestroy();
+        await settle(service.onModuleDestroy());
 
         const wiringWarnings = warningsContaining(
           warnSpy,

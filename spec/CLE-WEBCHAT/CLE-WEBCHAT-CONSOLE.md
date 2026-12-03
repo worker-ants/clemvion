@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-CONSOLE"
 title: "웹채팅 운영 콘솔"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-WCCON-001", "REQ-WCCON-002", "REQ-WCCON-003", "REQ-WCCON-004", "REQ-WCCON-005", "REQ-WCCON-006", "REQ-WCCON-007", "REQ-WCCON-008", "REQ-WCCON-009", "REQ-WCCON-010", "REQ-WCCON-011", "REQ-WCCON-012", "REQ-WCCON-013", "REQ-WCCON-014", "REQ-WCCON-015", "REQ-WCCON-016", "REQ-WCCON-017", "REQ-WCCON-018", "REQ-WCCON-019", "REQ-WCCON-020", "REQ-WCCON-021", "REQ-WCCON-022", "REQ-WCCON-023", "REQ-WCCON-024", "REQ-WCCON-025", "REQ-WCCON-026", "REQ-WCCON-027", "REQ-WCCON-028", "REQ-WCCON-029", "REQ-WCCON-030", "REQ-WCCON-031", "REQ-WCCON-032", "REQ-WCCON-033", "REQ-WCCON-034", "REQ-WCCON-035", "REQ-WCCON-036", "REQ-WCCON-037"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "40d38235a51a712a62c9adfe06fad5ef9c6ba33a6c38c67ab322b515120abc50"
+content_hash: "71ee66961f0976e7596f7fa5597bee5b6011cfba6b6aba7c1c5ba3e3e8ca0ea3"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-9FTSZW"
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "dc86b2011a693f211c81f3b4008cea0e8bdd40e0a84d6731211d4f0e957bd12a"
-etag: "sha256-c18d934ac425e21869aea4474acd82b2724c0a63a1ef95249082ba3d4ff9a60c"
+mirror_sha256: "52702e33bd22f4671a9554f0e01f904b8224e3975646b016ad01f10080892a3f"
+etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/5-admin-console.md`, `spec/2-navigation/_product-overview.md` (§3.14 NAV-WC-01..06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -172,7 +172,7 @@ etag: "sha256-c18d934ac425e21869aea4474acd82b2724c0a63a1ef95249082ba3d4ff9a60c"
 4. **origin 검증**: 양방향 postMessage 모두 `event.origin` 을 검증한다. 동봉 배포면 위젯 iframe origin 과 콘솔 origin 이 같다(same-origin).
 5. 외형 폼만 바뀌면 다시 마운트하지 않고 `wc:boot` 를 다시 보내 미리보기를 갱신한다. 불필요한 iframe 리로드와 깜빡임을 피한다. `endpointPath` 나 `locale` 이 바뀔 때만 iframe key 를 바꿔 다시 마운트하고 1~4 를 다시 한다. `locale` 은 부팅 때 한 번 정해지므로 다시 마운트해야 새 UI 언어가 적용된다.
 
-> **임베드 검증과의 관계**: 위젯은 부팅 때 `GET /api/hooks/:path/embed-config` 로 호스트 origin 을 허용 목록과 비교한다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md), `use-widget.ts`). 동봉 same-origin 미리보기는 허용 목록이 없으면(`enforce=false`) 그대로 통과한다. 허용 목록을 설정한 웹채팅 인스턴스는 콘솔(배포) origin 도 목록에 있어야 미리보기가 그려진다.
+> **임베드 검증과의 관계**: 위젯은 부팅 때 `GET /api/hooks/:path/embed-config` 로 호스트 origin 을 허용 목록과 비교한다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md), `eia-session-helpers.ts` 의 `isEmbedAllowed`). 동봉 same-origin 미리보기는 허용 목록이 없으면(`enforce=false`) 그대로 통과한다. 허용 목록을 설정한 웹채팅 인스턴스는 콘솔(배포) origin 도 목록에 있어야 미리보기가 그려진다.
 
 > **구현 선택지(비규범)**: 콘솔은 위 프로토콜을 직접 구현(데모 호스트처럼 iframe + postMessage)하거나 npm `@workflow/web-chat` 의 `ClemvionChat.setWidgetBase(<widgetBase>)` + `boot()` 를 재사용할 수 있다. v1 은 미리보기를 패널 안에 가두려고 iframe + postMessage 직접 구현을 쓴다. SDK `boot()` 는 호스트 body 에 떠 있는 위젯을 넣어 패널 격리에 맞지 않는다.
 

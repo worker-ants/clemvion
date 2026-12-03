@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP-OUTPUT"
 title: "HTTP Request 노드 — 출력과 에러"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-HTTP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-HTTP"]
 area: "CLE-NODE-INT"
-content_hash: "cc6da8a8d221bdb5ea3b24dd935698227ea0e2a6c7452dba14b5006670acc947"
+content_hash: "fc658c7305cc930d8bdc1ee845afce03e0f5243a426e456c4a718f0f8afe229e"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-649NR2"
 source_paths: []
-mirror_sha256: "fffa84a9244f01450122e58733c185b2a7992449b522abebab2dd468483cce67"
-etag: "sha256-db24a09f138ac18c62dc55cc8c1c3cfc1700bd1bca7697fa86763656d2582bb5"
+mirror_sha256: "adb05194fba553bc3a7e33ded06e264f42d4769636a473decd8d38db486d45af"
+etag: "sha256-de1f563cfc0611f3c25b46f5610ff0f6e57c676694bf7f63a8f9c8a9bfb2d534"
 ---
 ## 개요
 
@@ -138,7 +138,7 @@ etag: "sha256-db24a09f138ac18c62dc55cc8c1c3cfc1700bd1bca7697fa86763656d2582bb5"
 
 ### 전송 실패 (`error`)
 
-요청이 reject 된 경우(DNS·연결 거부·소켓·노드 자체 타임아웃)다. 응답이 없으므로 `output.responseHeaders` 를 넣지 않고 `meta.statusCode = 0` 이다. 노드 취소 신호로 끊긴 요청은 이 케이스가 아니다([출력 구조](#출력-구조) 서두).
+요청이 reject 된 경우(DNS·연결 거부·소켓·노드 자체 타임아웃)다. 응답이 없으므로 `output.response` 와 `output.responseHeaders` 를 넣지 않고 `meta.statusCode = 0` 이다. 노드 취소 신호로 끊긴 요청은 이 케이스가 아니다([출력 구조](#출력-구조) 서두).
 
 ```json
 {
@@ -156,7 +156,6 @@ etag: "sha256-db24a09f138ac18c62dc55cc8c1c3cfc1700bd1bca7697fa86763656d2582bb5"
     "verifySsl": true
   },
   "output": {
-    "response": { "error": "ECONNREFUSED" },
     "requestBody": { "ping": 1 },
     "requestBodyType": "json",
     "error": {
@@ -175,11 +174,10 @@ etag: "sha256-db24a09f138ac18c62dc55cc8c1c3cfc1700bd1bca7697fa86763656d2582bb5"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `output.response.error` | string | 핸들러 반환 | `output.error.message` 와 같은 값. 옛 호환을 위해 남은 필드(Deprecated)다. 새 코드는 `output.error.{code, message}` 를 기준으로 쓰고 이 필드에 기대지 않는다 |
 | `output.error.code` | `'HTTP_TRANSPORT_FAILED'` | 핸들러 반환 | 네트워크 에러와 노드 자체 타임아웃을 묶은 코드. 노드 취소 신호로 끊긴 요청은 이 코드를 쓰지 않는다([출력 구조](#출력-구조) 서두) |
 | `output.error.message` | string | 핸들러 반환 | 원인 에러 메시지(`Error.message` 또는 문자열 변환). `toLogError` 가 비밀값처럼 보이는 조각(`token=…`·`Bearer …`·긴 opaque 문자열)을 `***` 로 가린다 |
 | `output.error.details.url` / `output.error.details.method` | string | 핸들러 반환 | 시도한 요청 정보. `url` 은 첫 요청 URL 이고 리다이렉트 홉에서 실패해도 같다. 가림은 4xx·5xx 의 `details.url` 과 같다 |
-| `output.responseHeaders` | — | — | 응답이 없어 생략 |
+| `output.response` / `output.responseHeaders` | — | — | 응답이 없어 생략. 실패 원인은 `output.error.message` 로 읽는다([Rationale](#전송-실패의-outputresponseerror-를-지운다)) |
 | `meta.statusCode` | `0` | 핸들러 반환 | 전송 실패 표시값. 판별은 `output.error.code === 'HTTP_TRANSPORT_FAILED'` 를 권장 |
 | `meta.durationMs` | number | 핸들러 반환 | 요청 시작부터 reject 까지 |
 | `port` | `'error'` | 핸들러 반환 | 에러 분기 |
@@ -188,7 +186,7 @@ etag: "sha256-db24a09f138ac18c62dc55cc8c1c3cfc1700bd1bca7697fa86763656d2582bb5"
 
 - `$node["X"].output.error.code` → `"HTTP_4XX"` / `"HTTP_5XX"` / `"HTTP_TRANSPORT_FAILED"`
 - `$node["X"].output.error.details.statusCode` → `404` (응답을 받지 못한 에러에는 없음)
-- `$node["X"].output.response` → 서버 본문(4xx·5xx) 또는 `{ error: "..." }`(전송 실패)
+- `$node["X"].output.response` → 서버 본문(4xx·5xx). 전송 실패에는 없다
 - `$node["X"].port === 'error'` → 분기 라우팅
 
 ## 에러 코드
@@ -205,7 +203,7 @@ etag: "sha256-db24a09f138ac18c62dc55cc8c1c3cfc1700bd1bca7697fa86763656d2582bb5"
 |------|------|------------------------|-------------------|--------------------------|-------------------|
 | `HTTP_4XX` | `300 ≤ statusCode < 500`. 3xx 는 `none`·`custom` 인증의 3xx 와 `integration` 인증에서 `Location` 이 없는 3xx 다 | `statusCode`·`statusText`·`url`·`method` | 서버 본문 보존 | 응답 헤더(가림 적용) | 응답 상태 |
 | `HTTP_5XX` | `500 ≤ statusCode < 600` | `statusCode`·`statusText`·`url`·`method` | 서버 본문 보존 | 응답 헤더(가림 적용) | 응답 상태 |
-| `HTTP_TRANSPORT_FAILED` | 요청 reject(DNS·연결 거부·소켓·노드 자체 타임아웃) | `url`·`method` | `{ error: <message> }` (옛 호환) | — | `0` |
+| `HTTP_TRANSPORT_FAILED` | 요청 reject(DNS·연결 거부·소켓·노드 자체 타임아웃) | `url`·`method` | — | — | `0` |
 | `HTTP_BLOCKED` | 사설망 차단 판정(`SsrfBlockedError`: 호스트 검사·DNS rebinding·연결 시점 주소 판정·리다이렉트 대상 재검사·http(s) 가 아닌 프로토콜), 또는 판정이 아닌 리다이렉트 한도 초과(5홉을 따라간 뒤에도 `Location` 이 있는 3xx). 두 경우 모두 `output.error.message` 는 `Request blocked by SSRF policy.` 다. 한도 초과는 받아들인 예외다([Rationale](#3xx-와-리다이렉트-한도-초과의-코드를-바꾸지-않는다)) | `url`·`method` | — | — | `0` |
 | `INTEGRATION_TYPE_MISMATCH` / `INTEGRATION_NOT_CONNECTED` / `INTEGRATION_INCOMPLETE` | 통합 해소·자격 증명 실패([통합 노드 공통](CLE-NODE-INT-COMMON.md)) | `url`·`method` | — | — | `0` |
 | `INTEGRATION_AUTH_UNSUPPORTED` | 지원하지 않는 `auth_type` | `url`·`method` | — | — | `0` |
@@ -272,3 +270,14 @@ NERV Task `CLE-T-43KCNP` 에서 사람이 정했다. 노드가 내는 코드는 
 이 문서와 [통합 노드 공통](CLE-NODE-INT-COMMON.md) 은 `__workspaceId` 누락을 `INTEGRATION_SERVICE_UNAVAILABLE` 로 낸다고 적었다. 구현은 공통 베이스 `acquireIntegration` 이 일반 `Error` 를 던져서 `INTEGRATION_CALL_FAILED` 가 나왔다. 사람이 구현을 규칙에 맞추기로 정했고(NERV Task `CLE-T-MYDNQN`), 공통 베이스가 서비스 미주입과 워크스페이스 누락을 모두 `IntegrationError('INTEGRATION_SERVICE_UNAVAILABLE')` 로 던지게 바꿨다. 두 경우 모두 통합을 조회하기 전의 배포 구성 문제라 같은 코드로 묶는다([핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md#서비스-미주입과-워크스페이스-누락)).
 
 - **기각한 안**: 규칙을 현재 동작에 맞춰 워크스페이스 누락을 `INTEGRATION_CALL_FAILED` 로 적는 안. 외부 호출 실패와 배포 구성 문제가 한 코드로 섞여 워크플로우가 둘을 가를 수 없다.
+
+### 전송 실패의 `output.response.error` 를 지운다
+
+결정일: 2026-11-28
+
+NERV Task `CLE-T-649NR2` 에서 전송 실패 출력의 `output.response.error` 를 지웠다. 이 필드는 `output.error.message` 와 같은 값을 담은 옛 호환 필드(Deprecated)였다. 이제 전송 실패에는 `output.response` 키가 없다. 핸들러 변경은 NERV Task `CLE-T-RR16EK` 가 한다.
+
+- **값이 두 곳에 있었다.** 같은 메시지가 `output.error.message` 와 `output.response.error` 에 함께 실렸다. 4xx·5xx 의 `output.response` 는 서버 본문이라 서버가 `{"error": "Not Found"}` 를 돌려주면 `output.response.error` 가 서버 값이 된다. 같은 경로가 케이스에 따라 서버 값과 노드 메시지를 오갔다.
+- **키를 빼고 `null` 을 두지 않는다.** 성공 케이스의 `output.response: null` 은 `json` 파싱 실패를 뜻한다. 전송 실패는 응답 자체가 없으므로 `output.responseHeaders` 처럼 키를 뺀다. [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 8.2 는 이름만 정하고 키가 늘 있어야 한다고 하지 않는다.
+- **옮기는 방법**: 표현식에서 `output.response.error` 로 실패 원인을 읽던 워크플로우는 `output.error.message` 를 쓴다. 전송 실패인지는 `output.error.code === 'HTTP_TRANSPORT_FAILED'` 로 가른다. 지울 때 저장소의 프론트엔드 · 백엔드 코드에는 이 필드를 읽는 곳이 없었다.
+- **기각한 안**: Deprecated 로 계속 두는 안. 위의 두 값 문제가 남고, 새 워크플로우가 이 필드에 기대는 일을 막지 못한다.

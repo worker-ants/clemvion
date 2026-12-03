@@ -415,6 +415,66 @@ describe('toChatChannelEvent — durationMs 전파', () => {
   });
 });
 
+// 종결 이벤트 세 가지는 `status` 를 싣는다(CLE-EIA-NOTIFY-EVENTS 「종결 이벤트 필드 집합」,
+// NERV Task CLE-T-EY292C). 값은 이벤트 종류에서 정한다. 페이로드에 `status` 가 없는 옛 이벤트도
+// 같은 값을 받는지 확인해서 페이로드를 그대로 옮기는 구현과 구분한다.
+describe('toChatChannelEvent — 종결 이벤트의 status', () => {
+  const mk = (eventType: string, extra: object) =>
+    toChatChannelEvent({
+      executionId: 'exec-status',
+      eventType,
+      seq: 5,
+      payload: {
+        triggerId: 'trig-1',
+        workflowId: 'wf-1',
+        timestamp: '2026-12-03T00:00:00.000Z',
+        durationMs: 12,
+        ...extra,
+      },
+    } as unknown as ExecutionChannelEvent);
+
+  const base = {
+    executionId: 'exec-status',
+    triggerId: 'trig-1',
+    workflowId: 'wf-1',
+    seq: 5,
+    timestamp: '2026-12-03T00:00:00.000Z',
+    durationMs: 12,
+  };
+
+  it('execution.completed — status: completed', () => {
+    expect(mk('execution.completed', {})).toEqual({
+      ...base,
+      type: 'execution.completed',
+      status: 'completed',
+    });
+  });
+
+  it('execution.failed — status: failed', () => {
+    expect(
+      mk('execution.failed', {
+        error: { code: 'X', message: 'boom', nodeId: 'n1' },
+      }),
+    ).toEqual({
+      ...base,
+      type: 'execution.failed',
+      status: 'failed',
+      error: { code: 'X', message: 'boom', nodeId: 'n1' },
+    });
+  });
+
+  it('execution.cancelled — status: cancelled', () => {
+    expect(
+      mk('execution.cancelled', { result: { cancelledBy: 'user' } }),
+    ).toEqual({
+      ...base,
+      type: 'execution.cancelled',
+      status: 'cancelled',
+      result: { cancelledBy: 'user' },
+    });
+  });
+});
+
 // `execution.completed` 는 `result` 를 싣지 않는다(NERV Task CLE-T-34CP7Q).
 // 실행 출력(`result.outputs`) 약속을 거둔 뒤로 완료 이벤트의 필드는 `status` · `durationMs`
 // 뿐이다([채팅 채널 어댑터 타입](CLE-CHAT-ADAPTER-TYPES#eiaevent)). 옛 이벤트가 `result` 를
@@ -1479,5 +1539,79 @@ describe('ChatChannelDispatcher.handle — 발송 뒤 healthy 승격', () => {
 
     expect(adapter.sendMessage).not.toHaveBeenCalled();
     expect(triggerRepository.update).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * listener 레지스트리에 없는 트리거의 이벤트(NERV Task `CLE-T-0VHD0T`).
+ *
+ * `WebsocketService.registerExecutionRouting` 은 채팅 채널이 아닌 트리거(일반 웹훅 · 스케줄)로 시작한
+ * 실행에도 `payload.triggerId` 를 붙인다. `routing.chatChannel` 은 채팅 채널로 시작한 실행에만 붙는다.
+ * 레지스트리에 없는 트리거의 이벤트 중 채팅 채널 실행만 경고한다. 그 경고는 CLE-CHAT-CORE R-CC-30
+ * 재검토 조건(전파 메시지 유실)을 관찰하는 수단이라 다른 실행의 소음이 섞이면 안 된다.
+ */
+describe('ChatChannelDispatcher.handle — listener 레지스트리에 없는 트리거', () => {
+  function buildMissDispatcher() {
+    const triggerRepository = { findOne: jest.fn() };
+    const dispatcher = new ChatChannelDispatcher(
+      { executionEvents$: { subscribe: jest.fn() } } as never,
+      { get: jest.fn() } as never,
+      { has: jest.fn(() => false) } as never,
+      {} as never,
+      triggerRepository as never,
+    );
+    return { dispatcher, triggerRepository };
+  }
+
+  function completedEvent(
+    routing?: ExecutionChannelEvent['routing'],
+  ): ExecutionChannelEvent {
+    return {
+      executionId: 'exec-1',
+      eventType: 'execution.completed',
+      seq: 1,
+      payload: { triggerId: 'trig-webhook', workflowId: 'wf-1' },
+      ...(routing ? { routing } : {}),
+    } as ExecutionChannelEvent;
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('채팅 채널 실행이 아니면(routing.chatChannel 없음) 경고 없이 debug 로 건너뛴다', async () => {
+    const { dispatcher, triggerRepository } = buildMissDispatcher();
+    const debug = jest
+      .spyOn(Logger.prototype, 'debug')
+      .mockImplementation(() => undefined);
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await callHandle(dispatcher, completedEvent());
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(debug).toHaveBeenCalledWith(
+      expect.stringContaining('채팅 채널 실행이 아니다'),
+    );
+    expect(triggerRepository.findOne).not.toHaveBeenCalled();
+  });
+
+  it('채팅 채널 실행이면 지금처럼 registry miss 를 warn 으로 남긴다', async () => {
+    const { dispatcher, triggerRepository } = buildMissDispatcher();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await callHandle(
+      dispatcher,
+      completedEvent({
+        chatChannel: { provider: 'slack', conversationKey: 'D1' },
+      } as ExecutionChannelEvent['routing']),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('listenerRegistry miss'),
+    );
+    expect(triggerRepository.findOne).not.toHaveBeenCalled();
   });
 });

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "8d742a31f9cc3787a24eeddd6baf884792c53ad48109bda0250da5f0c7f7471f"
+content_hash: "55646d5c161f1f406ee7c76971da63ea1adf561273a4a690ea8f062fe93ffe5f"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-4RG0YN"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "956225ee70452b3d5466cb989829f258dd79c04a52a5df053be46472fb34339d"
-etag: "sha256-96d51c50bef28e1976788797417033ad06a49882c3a15628dc16fef1b06ef522"
+mirror_sha256: "d75c6274395effa474e2c0af46ca1d050946a3b9c2d9ce3c46b9a46651b9aeac"
+etag: "sha256-429870c0c6f9fbe25c1bae1db831cc93e076e27979f1bca24c32b9ed229fb112"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -23,9 +23,9 @@ etag: "sha256-96d51c50bef28e1976788797417033ad06a49882c3a15628dc16fef1b06ef522"
 오래 걸리는 외부 I/O 를 하는 노드(HTTP, DB, AI, Email, 이커머스 통합 Cafe24·MakeShop)는 실행 도중 바깥에서 온 취소를 받을 수 있어야 한다. 그래야 다음 기능이 동작한다.
 
 - **Parallel `cancel-others-on-fail`**: 첫 분기가 실패하면 다른 분기의 외부 I/O 를 바로 멈춘다. Parallel 노드를 설계할 때 이 정책에 노드 취소가 필요하다고 정했다.
-- **워크플로우 시간 한도**: 실행 시간 한도([큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md))를 넘으면 진행 중인 노드의 외부 I/O 를 멈춘다. 신호 연동은 아직 없다(규칙 6).
+- **워크플로우 시간 한도**: 실행 시간 한도([큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md))를 넘으면 진행 중인 노드의 외부 I/O 를 멈춘다(규칙 6).
 - **사용자 실행 중지**: UI 에서 실행 중인 워크플로우를 멈춘다. 2026-05-31 에 구현됐다. 에디터 툴바의 Stop 버튼이 `running`·`waiting_for_input` 상태에서 보이고 `POST /api/executions/:id/stop` 을 부른다(규칙 7). 최종 `cancelled` 는 WebSocket `execution.cancelled` 이벤트로 확정된다.
-- **안전 종료**: 서버가 끝날 때 진행 중인 노드의 외부 I/O 를 멈춘다. 신호 연동은 아직 없다(규칙 8).
+- **안전 종료**: 서버가 끝날 때 진행 중인 노드의 외부 I/O 를 멈춘다(규칙 8).
 
 이 규약은 노드 취소(node cancellation)의 두 메커니즘을 정한다. 하나는 실행 컨텍스트의 노드 취소 신호(`ExecutionContext.abortSignal`)를 전파하는 것이고 다른 하나는 신호를 만들지 않는 취소(사용자 실행 중지)를 엔진이 DB 를 다시 읽어 알아채는 것이다.
 
@@ -67,10 +67,10 @@ etag: "sha256-96d51c50bef28e1976788797417033ad06a49882c3a15628dc16fef1b06ef522"
 ### 신호를 만드는 쪽
 
 5. **`ParallelExecutor`**(구현됨): `errorPolicy === 'cancel-others-on-fail'` 이면 내부 `AbortController` 를 만들고 첫 분기가 실패하면 `controller.abort()` 를 부르며 각 `branchContext.abortSignal` 에 넣는다. 위쪽 `context.abortSignal` 이 있으면 그 취소도 그룹 controller 로 이어 준다(`parallel-executor.ts`).
-6. **워크플로우 시간 한도**: **입력 대기 시간을 뺀 누적 실행 시간 한도**로 구현했다. 벽시계 타이머와 취소 신호는 쓰지 않는다. dispatch 루프가 노드 사이마다 `assertActiveTimeWithinLimit` 를 불러 한도를 넘으면 `EXECUTION_TIME_LIMIT_EXCEEDED` 로 끝낸다. 판정 규칙은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다. 진행 중 노드의 외부 I/O 를 바로 끊는 신호 연동은 미구현(Planned)이고 지금은 다음 노드 경계에서 판정한다. 신호를 이으면 끊긴 노드의 상태는 규칙 23 을 따른다.
+6. **워크플로우 시간 한도**(신호 연동 구현됨 2026-11-29): **입력 대기 시간을 뺀 누적 실행 시간 한도**다. 판정 규칙은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다. 선형 dispatch 루프(`runExecution`·`runNodeDispatchLoop`)는 세그먼트마다 `AbortController` 하나를 만들어 `context.abortSignal` 에 넣고 남은 한도만큼 타이머를 건다. 세그먼트 안에서는 누적 실행 시간이 벽시계와 같이 늘기 때문이다. 타이머가 울리면 시간 한도 태그로 abort 해 진행 중 노드의 외부 I/O 를 끊는다. 노드 사이에서도 `assertActiveTimeWithinLimit` 로 다시 판정한다. 어느 쪽이든 `EXECUTION_TIME_LIMIT_EXCEEDED` 로 끝나고 상태는 규칙 23 을 따른다.
 7. **사용자 실행 중지**(구현됨 2026-05-31): REST `POST /api/executions/:id/stop` 이 실행을 멈춘다. `running`·`pending` 은 `cancelled` 로, `waiting_for_input` 은 재개 취소로 처리한다. 에디터 툴바 Stop 버튼이 진입점이고 **편집자 이상**만 쓸 수 있다. 뷰어에게는 버튼이 보이지 않고(프론트엔드 `canEdit` 가드) 서버도 `@Roles('editor')` 로 403 을 낸다. **이 경로는 `AbortController` 를 만들지 않고 실행 행만 UPDATE 한다**. 진행 중 dispatch 를 실제로 멈추는 일은 [DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 가 맡는다.
-8. **안전 종료**: grace 시간을 넘긴 노드 실행과 실행을 `failed` 와 `SERVER_INTERRUPTED` 로 마감한다. 노드 에러 처리 정책은 보지 않는다([안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)). 안전 종료를 취소 신호 생산자로 통합하는 것은 예정 과제다. 통합해도 마감 상태는 그대로이고 규칙 23 의 생산자 태그로 사용자 취소와 가른다.
-9. `context.abortSignal` 을 채우는 생산자는 `ParallelExecutor` 하나뿐이다. HTTP 노드의 자체 타임아웃이나 AI 에이전트의 `withTimeout` 도 `AbortController` 를 만들지만 이들은 자기 호출 안에서만 쓰고 `context.abortSignal` 을 채우지 않는다. 그래서 선형 경로와 재개 경로에서 `context.abortSignal` 은 늘 `undefined` 다. HTTP 노드의 자체 타임아웃이 낸 `AbortError` 는 노드 취소로 분류되지 않는다. HTTP 노드는 이 에러를 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 보낸다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
+8. **안전 종료**: grace 시간을 넘긴 노드 실행과 실행을 `failed` 와 `SERVER_INTERRUPTED` 로 마감한다. 노드 에러 처리 정책은 보지 않는다([안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)). 표시한 실행은 그 세그먼트의 신호(규칙 6)를 안전 종료 태그로 abort 해 진행 중 노드의 외부 I/O 를 끊는다(구현됨 2026-11-29, `ShutdownStateService.onInterrupted`). 마감 상태는 규칙 23 의 생산자 태그로 사용자 취소와 가른다.
+9. `context.abortSignal` 을 채우는 생산자는 선형 dispatch 루프의 세그먼트 신호(규칙 6 · 8)와 `ParallelExecutor`(규칙 5) 둘이다. 세그먼트 신호는 서버 쪽 중단만 abort 하고 사용자 실행 중지는 신호를 만들지 않는다(규칙 7). HTTP 노드의 자체 타임아웃이나 AI 에이전트의 `withTimeout` 도 `AbortController` 를 만들지만 이들은 자기 호출 안에서만 쓰고 `context.abortSignal` 을 채우지 않는다. 멀티턴 AI 의 재개 턴처럼 dispatch 루프 밖에서 노드를 다시 돌리는 경로에서는 `context.abortSignal` 이 여전히 `undefined` 다. HTTP 노드의 자체 타임아웃이 낸 `AbortError` 는 노드 취소로 분류되지 않는다. HTTP 노드는 이 에러를 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 보낸다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
 
 ### 신호 전파 흐름
 
@@ -102,13 +102,11 @@ flowchart LR
     - 여기의 `continue` 는 Parallel 항목 에러 정책의 값이다. 노드 에러 처리 정책에는 `continue` 가 없다. 두 정책의 층 구분은 [Logic 노드 공통 §항목 에러 정책](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#항목-에러-정책) 이 정한다.
 21. **`ExecutionCancelledError` 는 에러 정책을 따르지 않는다**. 위 흐름 규칙은 핸들러가 던진 `AbortError` 에만 적용된다. 엔진이 던진 `ExecutionCancelledError` 는 정책과 상관없이 늘 다시 던진다. `ForEachExecutor`·`ParallelExecutor` 는 항목 에러 정책을 판정하기 **전에** 이 sentinel 을 다시 던지므로 항목 에러 정책이 `skip`·`continue` 여도 계속하지 않는다. 사용자 실행 중지가 `continue` 정책 때문에 조용히 무시되면 안 되기 때문이다.
 22. **rehydration 실패는 노드 취소 신호 경로가 아니다**. 재개 인프라 실패(`RESUME_*`)에서 노드 실행은 실패(`failed`)로 끝난다. 실행은 취소됨(`cancelled`)으로 끝난다([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md)).
-23. **노드를 돌리던 중에 서버가 끊으면 `failed` 로 기록한다**. 안전 종료와 워크플로우 시간 한도가 그 경우다. 둘 다 아직 신호를 만들지 않는다(규칙 6 · 8). 신호를 이으면 생산자는 `controller.abort(reason)` 의 `reason` 에 생산자 태그를 싣는다(미구현, Planned). 엔진은 취소 에러를 분류할 때 규칙 18 · 19 보다 먼저 이 태그를 본다. 태그가 있으면 노드 실행과 실행을 `cancelled` 가 아니라 `failed` 로 기록하고 에러 코드는 태그가 정한다(안전 종료 `SERVER_INTERRUPTED`, 시간 한도 `EXECUTION_TIME_LIMIT_EXCEEDED`). 노드 에러 처리 정책은 쓰지 않는다(규칙 20 과 같다). `ParallelExecutor` 가 위쪽 취소를 그룹 controller 로 이을 때(규칙 5)도 태그를 그대로 넘긴다. 안전 종료의 일괄 UPDATE 와 abort 경로가 같은 상태를 쓰므로 어느 쪽이 먼저 와도 결과가 같다. 노드를 시작하기 전에 회수하는 큐 대기 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)와 재개 인프라 실패(규칙 22)는 이 규칙에 들지 않고 실행을 `cancelled` 로 끝낸다. 태그의 값과 형식은 신호 연동 Task(`CLE-T-6WSCPE`)가 정한다.
+23. **노드를 돌리던 중에 서버가 끊으면 `failed` 로 기록한다**. 안전 종료와 워크플로우 시간 한도가 그 경우다(규칙 6 · 8). 생산자는 `controller.abort(reason)` 의 `reason` 에 생산자 태그 `ServerAbortReason`(`server-abort.ts`)을 싣는다. 태그는 이름이 `AbortError` 인 `Error` 이고 생산자 `producer`(`'shutdown'` · `'time_limit'`)와 마감에 쓸 중단 에러(`ServerShutdownInterruptedError` · `ExecutionTimeLimitError`)를 담는다. 이름이 `AbortError` 라서 `reason` 을 그대로 던지는 `fetch` · `throwIfAborted()` 도 규칙 3 대로 취소로 전파된다. 엔진은 던져진 에러가 아니라 `context.abortSignal.reason` 에서 태그를 읽는다. fetch 연쇄(`linkUpstreamAbort`)가 자기 controller 를 `reason` 없이 abort 해서 에러에는 태그가 남지 않기 때문이다. 엔진은 취소 에러를 분류할 때 규칙 18 · 19 보다 먼저 이 태그를 본다. 태그가 있으면 노드 실행과 실행을 `cancelled` 가 아니라 `failed` 로 기록하고 에러 코드는 태그가 정한다(안전 종료 `SERVER_INTERRUPTED`, 시간 한도 `EXECUTION_TIME_LIMIT_EXCEEDED`). 두 코드는 [엔진 수준 에러 코드](../CLE-API/CLE-API-ERRCODES-EXEC.md#65-워크플로우-실행-엔진-수준) 표의 `failed` 코드이고 사용자 취소의 `cancelledBy` 값과 다른 부류다. 노드 에러 처리 정책은 쓰지 않는다(규칙 20 과 같다). `ParallelExecutor` 가 위쪽 취소를 그룹 controller 로 이을 때(규칙 5)도 태그를 그대로 넘기고, 분기 하나가 서버 쪽 중단으로 끝나면 다른 분기도 같은 태그로 끊는다. `ForEachExecutor`·`ParallelExecutor` 는 중단 에러를 규칙 21 처럼 항목 에러 정책보다 먼저 다시 던지고 `ParallelExecutor` 는 사용자 취소보다도 먼저 던진다. 안전 종료의 일괄 UPDATE 와 abort 경로가 같은 상태를 쓰므로 어느 쪽이 먼저 와도 결과가 같다. 노드를 시작하기 전에 회수하는 큐 대기 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)와 재개 인프라 실패(규칙 22)는 이 규칙에 들지 않고 실행을 `cancelled` 로 끝낸다.
 
 ## 미결 사항
 
 - **에디터의 강제 중단(Force)**: [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 은 Stop 버튼을 3초 이상 누르면 진행 중인 노드를 바로 멈추는 Force 모드를 약속한다. 이 규약에서 사용자 실행 중지는 신호를 만들지 않고 실행 행만 UPDATE 하며 다음 노드·턴 경계에서만 관측된다. Force 에 대응하는 생산자가 없고 현재 코드(`editor-toolbar.tsx`·`executions.controller.ts`)에도 Force 경로가 없다. External Interaction API 도 force 옵션을 지원하지 않는다고 적는다. Force 를 만들지(그러면 이 규약에 생산자를 더해야 한다), 에디터 문서에서 지우거나 미구현으로 둘지 결정해야 한다.
-
-- **시간 한도·안전 종료의 노드 신호 연동**(미구현, Planned): 규칙 6 · 8 의 신호 연동은 NERV Task `CLE-T-6WSCPE` 가 맡는다. 시간 한도 자체는 노드 경계 판정으로 구현됐다([큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md)). 연동한 신호로 끊긴 노드의 상태는 규칙 23 이 정한다.
 
 ## 구현 위치
 
@@ -116,6 +114,9 @@ flowchart LR
 
 - `codebase/backend/src/nodes/core/node-handler.interface.ts` (`ExecutionContext.abortSignal`)
 - `codebase/backend/src/modules/execution-engine/containers/parallel-executor.ts`
+- `codebase/backend/src/modules/execution-engine/server-abort.ts` (생산자 태그, 규칙 23)
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`armSegmentAbort` 세그먼트 신호, 규칙 6 · 8 · 23)
+- `codebase/backend/src/modules/execution-engine/shutdown/shutdown-state.service.ts` (`onInterrupted`, 규칙 8)
 - `codebase/backend/src/modules/executions/executions.controller.ts`, `executions.service.ts` (`stop()`, 규칙 7)
 - `codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx`, `codebase/frontend/src/lib/api/executions.ts` (Stop 버튼, 규칙 7)
 
@@ -174,4 +175,4 @@ NERV Task `CLE-T-GQ7WHS` 에서 정했다. 안전 종료와 시간 한도를 취
 
 - **노드를 돌리던 중에 끊긴 서버 쪽 중단만 `failed` 다**: 사용자 실행 중지와 cancel-others-on-fail 은 그대로 `cancelled` 다. 서버 쪽 사유라도 노드를 시작하기 전에 회수하는 큐 대기 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)와 재개 인프라 실패(`RESUME_*`, 규칙 22)는 실행을 `cancelled` 로 끝낸다. 규칙 23 은 노드를 돌리는 도중에 서버가 끊어 외부 호출이나 부수효과가 반쯤 남았을 수 있는 경우만 다룬다. 이런 중단은 사용자가 원한 멈춤이 아니고 결과를 확인해야 하므로 실패로 기록한다. 상태를 고른 근거는 [안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md) Rationale 에 있다.
 - **두 경로가 같은 상태를 쓴다**: 일괄 UPDATE 와 abort 경로가 모두 `failed` 와 같은 에러 코드를 쓰므로 순서와 상관없이 결과가 같다.
-- **태그 형식은 여기서 정하지 않는다**: `reason` 에 무엇을 실을지는 신호를 실제로 잇는 Task(`CLE-T-6WSCPE`)가 코드와 함께 정한다.
+- **태그는 `reason` 에 싣고 신호에서 읽는다**(2026-11-29, `CLE-T-6WSCPE`): 노드가 던지는 에러에 태그를 붙이면 fetch 연쇄처럼 `reason` 없이 abort 하는 경로에서 태그가 사라진다. 실행 신호의 `reason` 은 생산자가 abort 한 값 그대로 남으므로 엔진이 거기서 읽는다. 태그 이름을 `AbortError` 로 둔 것은 핸들러가 이미 쓰는 취소 판정(규칙 3)을 바꾸지 않으려는 것이다.

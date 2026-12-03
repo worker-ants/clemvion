@@ -43,8 +43,9 @@ describe('validatePasswordStrength', () => {
    * 던졌는지도, 페이로드가 어떤 모양인지도 단언하지 않는다. 그래서 `code` 를 배선해도
    * 뮤테이션이 생존했다. 여기서 `toEqual` 로 원소 전체를 고정한다.
    *
-   * fixture 는 **두 분기를 가른다**: `'P@ss1'` 은 3종을 갖췄으나 8자 미만이라 길이 분기만,
-   * `'alllowercase'` 는 8자 이상이나 1종이라 종류 분기만 발동한다.
+   * fixture 는 **두 분기를 가른다**: `'P@ss1'` 은 네 종류(대문자 `P` · 특수문자 `@` · 소문자
+   * `ss` · 숫자 `1`)를 모두 갖췄으나 5자라 길이 분기만, `'alllowercase'` 는 12자이나 소문자
+   * 한 종류뿐이라 종류 분기만 발동한다.
    */
   it.each([
     ['길이 분기', 'P@ss1', 'Minimum 8 characters required'],

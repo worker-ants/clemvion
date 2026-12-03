@@ -1,6 +1,7 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
@@ -11,6 +12,9 @@ import {
   type LoginHistoryEvent,
   type LoginHistoryPageDto,
 } from "@/lib/api/sessions";
+import { extractApiCode } from "@/lib/api/errors";
+
+const LOGIN_HISTORY_KEY = ["auth", "login-history"] as const;
 
 const EVENT_LABEL_KEYS: Record<LoginHistoryEvent, TranslationKey> = {
   login_success: "profile.sessions.eventLoginSuccess",
@@ -29,8 +33,9 @@ const FAILURE_EVENTS = new Set<LoginHistoryEvent>([
 
 export function LoginHistoryList() {
   const t = useT();
+  const queryClient = useQueryClient();
   const query = useInfiniteQuery<LoginHistoryPageDto>({
-    queryKey: ["auth", "login-history"],
+    queryKey: LOGIN_HISTORY_KEY,
     queryFn: ({ pageParam }) =>
       sessionsApi.getLoginHistory({
         cursor: typeof pageParam === "string" ? pageParam : undefined,
@@ -39,6 +44,19 @@ export function LoginHistoryList() {
     initialPageParam: undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+
+  // 서버가 커서를 해석하지 못하면 400 `INVALID_CURSOR` 다. 커서 형식이 배포로 바뀐 경우 등이라
+  // 목록을 첫 페이지부터 다시 받는다.
+  const loadMore = async () => {
+    const result = await query.fetchNextPage();
+    if (
+      result.isError &&
+      axios.isAxiosError(result.error) &&
+      extractApiCode(result.error) === "INVALID_CURSOR"
+    ) {
+      await queryClient.resetQueries({ queryKey: LOGIN_HISTORY_KEY });
+    }
+  };
 
   if (query.isLoading) {
     return (
@@ -112,7 +130,7 @@ export function LoginHistoryList() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => query.fetchNextPage()}
+            onClick={() => void loadMore()}
             disabled={query.isFetchingNextPage}
           >
             {query.isFetchingNextPage && (

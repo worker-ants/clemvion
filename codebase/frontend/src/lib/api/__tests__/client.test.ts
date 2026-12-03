@@ -71,7 +71,7 @@ describe("401 응답의 refresh 재시도", () => {
   type Handler = (
     config: InternalAxiosRequestConfig,
     attempt: number,
-  ) => AxiosResponse | number;
+  ) => AxiosResponse | number | { status: number; data: unknown };
 
   async function setup(handlers: Record<string, Handler>) {
     vi.resetModules();
@@ -90,13 +90,15 @@ describe("401 응답의 refresh 재시도", () => {
       });
       const handler = handlers[key];
       const result = handler ? handler(config, attempt) : 404;
-      if (typeof result === "number") {
+      if (typeof result === "number" || !("config" in result)) {
+        const { status, data } =
+          typeof result === "number" ? { status: result, data: {} } : result;
         throw new AxiosError(
-          `status ${result}`,
+          `status ${status}`,
           AxiosError.ERR_BAD_REQUEST,
           config,
           null,
-          { data: {}, status: result, statusText: "", headers: {}, config },
+          { data, status, statusText: "", headers: {}, config },
         );
       }
       return result;
@@ -147,5 +149,68 @@ describe("401 응답의 refresh 재시도", () => {
       mod.apiClient.post("/auth/login", { email: "a@b.c", password: "x" }),
     ).rejects.toMatchObject({ response: { status: 401 } });
     expect(calls.map((c) => c.url)).toEqual(["/auth/login"]);
+  });
+
+  // 재확인 실패(비밀번호 · 인증 코드 불일치, 비밀번호 없음)는 토큰 만료가 아니다. refresh 뒤 다시 보내면 서버가 같은
+  // 실패를 두 번 세서 재확인 실패 한도와 라우트 스로틀이 절반만 남는다(NERV CLE-API-CONV-RATE, CLE-T-RDTBZC).
+  it.each([
+    ["/auth/sessions/abc/revoke", "PASSWORD_INVALID"],
+    ["/auth/sessions/revoke-others", "TOTP_INVALID"],
+    ["/users/me/email-change/request", "PASSWORD_INVALID"],
+    ["/auth-configs/abc/reveal", "PASSWORD_REQUIRED"],
+  ] as const)(
+    "%s 의 401 %s 는 refresh 없이 한 번만 보낸다",
+    async (url, code) => {
+      const { mod, calls } = await setup({
+        [url]: () => ({
+          status: 401,
+          data: { error: { code, message: "x" } },
+        }),
+        "/auth/refresh": (config) =>
+          ok(config, { data: { accessToken: "fresh-token" } }),
+      });
+
+      await expect(
+        mod.apiClient.post(url, { password: "wrong-password" }),
+      ).rejects.toMatchObject({ response: { status: 401 } });
+      expect(calls.map((c) => c.url)).toEqual([url]);
+      expect(mod.getAccessToken()).toBe("stale-token");
+    },
+  );
+
+  it("평탄한 본문의 재확인 실패 코드도 refresh 없이 실패한다", async () => {
+    const { mod, calls } = await setup({
+      "/users/me/email-change/request": () => ({
+        status: 401,
+        data: { code: "TOTP_INVALID", message: "x" },
+      }),
+      "/auth/refresh": (config) =>
+        ok(config, { data: { accessToken: "fresh-token" } }),
+    });
+
+    await expect(
+      mod.apiClient.post("/users/me/email-change/request", {}),
+    ).rejects.toMatchObject({ response: { status: 401 } });
+    expect(calls.map((c) => c.url)).toEqual(["/users/me/email-change/request"]);
+  });
+
+  it("재확인 실패가 아닌 코드의 401 은 /auth/sessions 에서 refresh 뒤 다시 보낸다", async () => {
+    const { mod, calls } = await setup({
+      "/auth/sessions/abc/revoke": (config, attempt) =>
+        attempt === 1
+          ? { status: 401, data: { error: { code: "AUTH_REQUIRED" } } }
+          : ok(config, { data: { revoked: true } }),
+      "/auth/refresh": (config) =>
+        ok(config, { data: { accessToken: "fresh-token" } }),
+    });
+
+    await mod.apiClient.post("/auth/sessions/abc/revoke", {
+      password: "pw-123456",
+    });
+    expect(calls.map((c) => c.url)).toEqual([
+      "/auth/sessions/abc/revoke",
+      "/auth/refresh",
+      "/auth/sessions/abc/revoke",
+    ]);
   });
 });

@@ -16,7 +16,8 @@ import { PasswordRecheckDto } from './dto/password-recheck.dto';
  * 민감 tier(분당 10회)를 건다. 탈취한 액세스 토큰만 가진 사람이 `PASSWORD_INVALID` 응답을 보고 비밀번호를 추측하는 속도를
  * 늦추기 위해서다. 근거: [HTTP API 규약 — 요청 빈도 제한](CLE-API-CONV-RATE), NERV Task `CLE-T-CJ7HB1`.
  *
- * 라우트 목록을 손으로 적지 않는다. 이 모듈의 컨트롤러 파일을 모두 읽어 두 방향에서 찾고 둘이 같은지 본다.
+ * 라우트 목록을 손으로 적지 않는다. `src/modules` 아래 컨트롤러 파일을 모두 읽어 두 방향에서 찾고 둘이 같은지 본다.
+ * auth 모듈 밖의 재확인 라우트(인증 설정 평문 보기 등)도 같은 규칙을 따라야 해서 모듈 전체를 본다(CLE-T-F7PY0T).
  * - 선언: `@RequirePasswordRecheck()` 메타데이터가 있는 핸들러
  * - 본문: 인자 타입이 `PasswordRecheckDto` 를 상속한 DTO 인 핸들러
  * 비밀번호를 본문으로 받는 재확인 라우트를 더하면서 선언을 빠뜨리면(또는 그 반대면) 여기서 걸린다.
@@ -24,7 +25,7 @@ import { PasswordRecheckDto } from './dto/password-recheck.dto';
 
 type Route = { name: string; handler: object; controller: object };
 
-function loadAuthControllers(): object[] {
+function loadControllers(): object[] {
   const files: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -33,7 +34,7 @@ function loadAuthControllers(): object[] {
       else if (entry.name.endsWith('.controller.ts')) files.push(full);
     }
   };
-  walk(__dirname);
+  walk(join(__dirname, '..'));
   return files.flatMap((file) =>
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     Object.values(require(file) as Record<string, unknown>).filter(
@@ -81,12 +82,15 @@ const isDeclared = (route: Route): boolean =>
   Reflect.getMetadata(PASSWORD_RECHECK_METADATA, route.handler) === true;
 
 describe('비밀번호 재확인 라우트의 요청 빈도 제한', () => {
-  const routes = routesOf(loadAuthControllers());
+  const routes = routesOf(loadControllers());
   const declared = routes.filter(isDeclared);
 
   it('재확인 라우트를 찾는다', () => {
-    // 열거가 깨져 빈 목록이면 아래 검사가 모두 헛돈다.
+    // 열거가 깨져 빈 목록이면 아래 검사가 모두 헛돈다. auth 모듈 밖의 라우트가 잡히는지도 본다.
     expect(declared.length).toBeGreaterThan(0);
+    expect(declared.map((r) => r.name)).toContain(
+      'AuthConfigsController.reveal',
+    );
   });
 
   it('선언한 라우트와 재확인 본문을 받는 라우트가 같다', () => {

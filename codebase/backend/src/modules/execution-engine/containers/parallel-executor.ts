@@ -4,7 +4,11 @@ import {
   ExecutionContext,
   ParallelBranchContext,
 } from '../../../nodes/core/node-handler.interface';
-import { ExecutionCancelledError } from '../workflow-errors';
+import { ServerAbortReason } from '../server-abort';
+import {
+  ExecutionCancelledError,
+  ExecutionInterruptedError,
+} from '../workflow-errors';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ParallelErrorPolicy = 'stop' | 'continue' | 'cancel-others-on-fail';
@@ -197,11 +201,14 @@ export class ParallelExecutor {
     const cancelController =
       errorPolicy === 'cancel-others-on-fail' ? new AbortController() : null;
     const upstreamSignal = context.abortSignal;
+    // 위쪽 신호의 `reason`(서버 쪽 생산자 태그)을 그대로 넘긴다. 그래야 분기 노드가 안전 종료 · 시간 한도로
+    // 끊긴 것을 엔진이 알아본다([노드 취소] 규칙 23).
     if (cancelController && upstreamSignal) {
       if (upstreamSignal.aborted) {
-        cancelController.abort();
+        cancelController.abort(upstreamSignal.reason);
       } else {
-        const onUpstreamAbort = () => cancelController.abort();
+        const onUpstreamAbort = () =>
+          cancelController.abort(upstreamSignal.reason);
         upstreamSignal.addEventListener('abort', onUpstreamAbort, {
           once: true,
         });
@@ -260,8 +267,13 @@ export class ParallelExecutor {
             await runBranch(i, branchContext);
           } catch (err) {
             if (cancelController && !cancelController.signal.aborted) {
-              // 첫 실패 시 즉시 다른 분기 abort. 한 번만 발화 (idempotent).
-              cancelController.abort();
+              // 첫 실패 시 즉시 다른 분기 abort. 한 번만 발화 (idempotent). 그 실패가 서버 쪽 중단이면
+              // 다른 분기도 같은 태그로 끊는다.
+              cancelController.abort(
+                err instanceof ExecutionInterruptedError
+                  ? new ServerAbortReason(err)
+                  : undefined,
+              );
             }
             throw err;
           }
@@ -282,6 +294,14 @@ export class ParallelExecutor {
       }
     }
 
+    // 서버 쪽 중단(안전 종료 · 시간 한도)도 같은 이유로 정책보다 먼저 다시 던진다([노드 취소] 규칙 23).
+    // 사용자 취소보다 먼저 본다. 실행이 이미 `failed` 로 표시됐을 수 있다.
+    const interruption = failures.find(
+      (f) => f.error instanceof ExecutionInterruptedError,
+    );
+    if (interruption) {
+      throw interruption.error;
+    }
     // ai-review C5 (2026-07-26) — errorPolicy 분기 (stop/continue/
     // cancel-others-on-fail) 이전에 외부 cancel sentinel 을 무조건 우회
     // 재throw 한다. foreach-executor.ts §ai-review C3 와 대칭: `'continue'`

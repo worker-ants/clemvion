@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,13 @@ import {
 import { useAuthConfigForm } from "./use-auth-config-form";
 import { AuthConfigCreateForm } from "./auth-config-create-form";
 import { AuthConfigEditDialog } from "./auth-config-edit-dialog";
+
+// 읽지 못한 설정을 재생성할 때의 안내. 유형마다 기본값으로 돌아가는 메타가 다르다(REQ-AUTHCFG-034). Basic Auth 는 재생성이 없다.
+const REGENERATE_UNREADABLE_NOTE_KEYS: Partial<Record<string, TranslationKey>> = {
+  api_key: "authentication.regenerateUnreadableNoteApiKey",
+  hmac: "authentication.regenerateUnreadableNoteHmac",
+  bearer_token: "authentication.regenerateUnreadableNoteBearer",
+};
 
 /** 1회 노출된 평문 비밀값을 자동으로 비우기까지의 시간(ms). reveal·create/regenerate 공통. */
 const SECRET_AUTOCLEAR_MS = 30_000;
@@ -235,8 +243,10 @@ export default function AuthenticationPage() {
       setRevealPassword("");
       // 30초 자동 hide 는 revealedSecret useEffect 가 처리 (언마운트 cleanup 포함).
     },
-    onError: () => {
-      toast.error(t("authentication.revealFailed"));
+    // 서버가 비밀번호 재확인 결과를 코드로 나눠 준다(틀림 PASSWORD_INVALID · 비밀번호 없는 계정 PASSWORD_REQUIRED ·
+    // 실패 한도 RATE_LIMITED). 코드별 문구를 보이고 모르는 코드만 일반 실패 문구로 둔다(CLE-T-GJ974X).
+    onError: (err) => {
+      toast.error(serverErrorMessage(err, t, t("authentication.revealFailed")));
     },
   });
 
@@ -261,6 +271,15 @@ export default function AuthenticationPage() {
   function handleRowClick(configId: string) {
     setSelectedConfigId(configId);
   }
+
+  const regenerateRow = regenerateTarget
+    ? configs.find((c) => c.id === regenerateTarget)
+    : undefined;
+  const regenerateNoteKey =
+    regenerateRow && isUnreadableConfig(regenerateRow.config)
+      ? REGENERATE_UNREADABLE_NOTE_KEYS[regenerateRow.type]
+      : undefined;
+  const regenerateUnreadableNote = regenerateNoteKey ? t(regenerateNoteKey) : null;
 
   return (
     <div className="space-y-6">
@@ -302,11 +321,9 @@ export default function AuthenticationPage() {
             <p className="mb-4 text-sm text-[hsl(var(--muted-foreground))]">
               {t("authentication.regenerateMessage")}
             </p>
-            {isUnreadableConfig(
-              configs.find((c) => c.id === regenerateTarget)?.config,
-            ) && (
+            {regenerateUnreadableNote && (
               <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">
-                {t("authentication.regenerateUnreadableNote")}
+                {regenerateUnreadableNote}
               </p>
             )}
             <div className="flex justify-end gap-2">

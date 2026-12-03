@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { LoginHistory } from './entities/login-history.entity';
 import { LoginHistoryService } from './login-history.service';
+import { encodeKeysetCursor } from '../../common/utils/keyset-cursor';
 
 interface SelectQB {
   where: jest.Mock;
@@ -140,39 +141,31 @@ describe('LoginHistoryService', () => {
       const page = await service.findForUser({ userId: 'u', limit: 2 });
       expect(page.items).toHaveLength(2);
       expect(page.nextCursor).toBe(
-        `${rows[1].createdAt.toISOString()}|${rows[1].id}`,
+        encodeKeysetCursor(rows[1].createdAt, rows[1].id),
       );
     });
 
     it('applies composite cursor filter when provided', async () => {
-      // **fixture 가 `'cursor-id'` 였다** — `lh.id` 가 `uuid` 컬럼인데 그 값이 그대로
-      // 바인딩되는 것을 이 테스트가 **정상으로 고정**하고 있었다(아래 새 케이스가 그 자리를
-      // RED 로 드러냈다). 실제 커서가 갖는 형태(UUID)로 바꾼다.
       await service.findForUser({
         userId: 'u',
-        cursor: `2026-05-01T00:00:00.000Z|${CURSOR_UUID}`,
+        cursor: encodeKeysetCursor('2026-05-01T00:00:00.000Z', CURSOR_UUID),
         limit: 5,
       });
       expect(selectQb.andWhere).toHaveBeenCalledWith(
         '(lh.created_at, lh.id) < (:cursorTs, :cursorId)',
-        expect.objectContaining({
-          cursorTs: expect.any(Date),
+        {
+          cursorTs: new Date('2026-05-01T00:00:00.000Z'),
           cursorId: CURSOR_UUID,
-        }),
+        },
       );
     });
 
     it('[대조군] nil UUID 처럼 느슨한 형태도 통과시킨다 (엄격한 술어를 쓰면 안 되는 이유)', async () => {
-      // `isValidUuid`(RFC v1–v5)로 조이면 Postgres 가 **정상 조회하는** 커서를 거부하게 된다.
-      // 이 케이스가 그 회귀를 고정한다 — 술어 교체 시 RED.
-      //
-      // `.then()` 체이닝이 아니라 `async/await` 를 쓴다 — 이 파일의 나머지 11개가 그 형태이고,
-      // 섞여 있으면 복사-붙여넣기로 `return` 이 빠져 **단언이 실행되기 전에 테스트가 끝나는**
-      // vacuous 형태가 나온다 (`review/code/2026/09/12/23_40_57` maintainability WARNING).
+      // `isValidUuid`(RFC v1–v5)로 조이면 Postgres 가 정상 조회하는 커서를 거부한다.
       const NIL_UUID = '00000000-0000-0000-0000-000000000000';
       await service.findForUser({
         userId: 'u',
-        cursor: `2026-05-01T00:00:00.000Z|${NIL_UUID}`,
+        cursor: encodeKeysetCursor('2026-05-01T00:00:00.000Z', NIL_UUID),
       });
       expect(selectQb.andWhere).toHaveBeenCalledWith(
         '(lh.created_at, lh.id) < (:cursorTs, :cursorId)',
@@ -185,22 +178,28 @@ describe('LoginHistoryService', () => {
       expect(selectQb.take).toHaveBeenCalledWith(101); // 100 + 1
     });
 
-    it('ignores malformed cursor and returns first page', async () => {
-      await service.findForUser({ userId: 'u', cursor: 'not-a-cursor' });
-      expect(selectQb.andWhere).not.toHaveBeenCalled();
-    });
-
-    it('id 성분이 UUID 가 아니면 커서를 무시한다 (22P02 → 500 마스킹 방지)', async () => {
-      // `lh.id` 는 `uuid` 컬럼이라, 파싱 불가 값이 바인딩되면 Postgres 가 SQLSTATE 22P02 로
-      // 거부한다. `GlobalExceptionFilter` 에는 그 분기가 없어 **500 INTERNAL_ERROR 로
-      // 마스킹**된다 — 인증된 사용자가 임의로 5xx 를 만들 수 있다는 뜻이다.
-      // 날짜·구분자가 잘못됐을 때와 **같은 처분**(무시하고 1페이지)으로 맞춘다.
-      await service.findForUser({
-        userId: 'u',
-        cursor: '2026-05-01T00:00:00.000Z|not-a-uuid',
-      });
-      expect(selectQb.andWhere).not.toHaveBeenCalled();
-    });
+    // 손상된 커서는 400 `INVALID_CURSOR` 다(CLE-T-DD7Y00 결정, Background Runs 와 같은 계약).
+    // 형식별 판정은 `common/utils/keyset-cursor.spec.ts` 가 본다. 여기서는 이 목록이 그 디코더를
+    // 쓰고 쿼리를 보내지 않는지만 본다.
+    it.each([
+      ['형식이 틀린 커서', 'not-a-cursor'],
+      ['옛 형식(평문 시각|id) 커서', `2026-05-01T00:00:00.000Z|${CURSOR_UUID}`],
+      [
+        'id 가 UUID 형태가 아닌 커서',
+        encodeKeysetCursor('2026-05-01T00:00:00.000Z', 'not-a-uuid'),
+      ],
+    ])(
+      '%s 는 400 INVALID_CURSOR 이고 조회하지 않는다',
+      async (_label, cursor) => {
+        await expect(
+          service.findForUser({ userId: 'u', cursor }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: { code: 'INVALID_CURSOR' },
+        });
+        expect(selectQb.getMany).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('pruneOlderThanRetention', () => {

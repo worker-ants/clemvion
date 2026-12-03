@@ -36,7 +36,7 @@ export function isTextInputSurface(pending: PendingInteraction | null): boolean 
  * `streaming`/`awaiting_user_message` 에서만 true. `booting`(webhook POST in-flight, 세션 미persist)은
  * **제외** — 이 구간에 컨트롤을 노출하면 (a) 대화 종료가 서버 취소 명령을 못 보낸다(sessionRef null).
  * ((b) 새 대화 재클릭이 in-flight `start()` 와 겹쳐 중복 webhook 을 쏘는 문제는 이제 UI 게이팅과 무관하게
- * `newChat` single-flight coalesce 가 원천 차단한다(§R9-A, `use-widget.ts` — booting 중 흡수). booting 제외는
+ * `newChat` single-flight coalesce 가 원천 차단한다(§R9-A, `use-eia-session.ts` — booting 중 흡수). booting 제외는
  * host `resetSession` 도 UI 게이트 밖이라 UI 게이팅만으론 불충분한 걸 coalesce 로 완결한 것.) 세션이 확립된
  * 뒤(streaming = webhook 202 수신·persist 완료)에만 노출해 (a)를 차단한다(직전 start 정착 보장).
  * 대화 시작 전(`collapsed`/`panel`)·종료(`ended`)·차단(`blocked`)에서도 미노출. phase 파생 로직은 본 모듈에
@@ -78,13 +78,6 @@ export interface WidgetState {
    * 마지막 메시지가 아직 그 말풍선이다.
    */
   unconfirmedSend?: { text: string; pending: PendingInteraction | null; localId?: string };
-}
-
-let localIdSeq = 0;
-/** 메시지 전송 하나를 가리키는 식별자. `USER_MESSAGE` 와 그 명령의 `COMMAND_FAILED` 를 묶는다. */
-export function newLocalId(): string {
-  localIdSeq += 1;
-  return `m${localIdSeq}`;
 }
 
 export const initialState: WidgetState = {

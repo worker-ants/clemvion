@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDIT-RECORD"
 title: "감사 로그 — 기록과 조회"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-AUDIT"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-AUDIT"]
 area: "CLE-OBS"
-content_hash: "a4c12d79f23b6799b0b7bc503e4c177e304813f2b6956d49ed72c7605147a285"
+content_hash: "36aae33d77a882ce55c354e308117e1ab90f385f933ade423a38c4e44b6b005b"
 read_as: "approved_fallback"
-task: "CLE-T-28MDF3"
+task: "CLE-T-MCYD46"
 source_paths: ["spec/1-data-model.md", "spec/5-system/1-auth.md", "spec/data-flow/1-audit.md"]
-mirror_sha256: "41fca91ceb5fdf1949b0f6a09a22d138f829d4c4c44c2d79b89bd04d77524605"
-etag: "sha256-e06bd65e1f566c26e76dbed494caf0b2ec18c8e9a1ab61d400873ad7c22e0837"
+mirror_sha256: "fc9f4126307ab76c71f4f144b1bc90ecb93c0c19377c137d36241add8919d19d"
+etag: "sha256-1a02fae0f43715f1e838f66186415acaf2969a9613e078835bccc58e3c5231ad"
 ---
 > 구현 상태: 구현됨 · 상위: [감사 로그](CLE-OBS-AUDIT.md) · 원문: `spec/data-flow/1-audit.md`, `spec/1-data-model.md` (§2.18), `spec/5-system/1-auth.md` (§4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -43,7 +43,7 @@ sequenceDiagram
 - 인자는 `{ workspaceId, userId, action, resourceType, resourceId, details?, ipAddress? }` 다.
 - `action` 은 `AuditAction` union(`audit-logs/audit-action.const.ts` 의 `AUDIT_ACTIONS`)으로 타입이 좁혀져 있다. union 에 없는 문자열은 컴파일되지 않는다.
 - 적재가 실패해도 예외를 흡수한다. 감사 기록이 실패했다고 리소스 변경이 실패하면 안 된다는 계약이다. 호출부가 `await` 해도 예외가 올라오지 않는다.
-- 트리거 생성은 감사 행을 생성 트랜잭션(트리거 INSERT 와 첫 알림 서명 시크릿 · 트리거 단위 토큰 발급, [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 의 R14)이 커밋된 직후 트랜잭션 밖에서 남긴다. 생성이 롤백되면 `trigger.created` 행도 남지 않는다. 커밋과 감사 기록 사이에 프로세스가 멈추면 감사 행이 없는 트리거가 남을 수 있다. 트리거 수정(PATCH)과 같은 받아들인 위험이다([Rationale](#트리거-생성의-감사-행은-커밋-직후-트랜잭션-밖에서-남긴다)).
+- 트리거 생성은 감사 행을 생성 트랜잭션(트리거 INSERT 와 첫 알림 서명 시크릿 · 트리거 단위 토큰 발급, [시크릿 저장소 — 사용 패턴과 시크릿 발급](../CLE-INT/CLE-INT-SECRET-USAGE.md#r14-생성의-첫-발급을-insert-와-한-트랜잭션에-묶는다) 의 「R14. 생성의 첫 발급을 INSERT 와 한 트랜잭션에 묶는다」)이 커밋된 직후 트랜잭션 밖에서 남긴다. 생성이 롤백되면 `trigger.created` 행도 남지 않는다. 커밋과 감사 기록 사이에 프로세스가 멈추면 감사 행이 없는 트리거가 남을 수 있다. 트리거 수정(PATCH)과 같은 받아들인 위험이다([Rationale](#트리거-생성의-감사-행은-커밋-직후-트랜잭션-밖에서-남긴다)).
 - 흡수한 실패는 경고 로그와 카운터 `clemvion.audit.write_failed{resource_type}` 로 드러난다. 로그만으로는 비율·추세로 경보를 걸 수 없어 카운터를 둔다. 로그 메시지에는 무엇이 유실됐는지(`action`·`resourceType`·`resourceId`·`workspaceId`)를 싣는다. 유실 사실만 알고 대상을 모르면 조사도 복구도 시작할 수 없다. 관측 호출 자체의 실패도 흡수한다. 메트릭 정의는 [로깅과 헬스 체크](CLE-OBS-LOGGING.md) 에 있다.
 - 기록 위치는 12곳이다. 9개 서비스 모듈과 3개 컨트롤러(`users`·`auth`·`webauthn`)다(2026-09-01 실측). 12는 파일 수다. `resource_type` 의 서로 다른 값은 10종(`user`·`trigger`·`workflow`·`schedule`·`member`·`workspace`·`integration`·`model_config`·`auth_config`·`execution`)이라 두 수치가 다르다.
 - 인증 설정 계열과 `user.*` 계열 감사 액션은 모두 `ipAddress` 를 함께 넘긴다. 포렌식과 사후 감사 목적이다. IP 는 `extractClientIp`(`auth/utils/client-ip.ts`)로 뽑는다. `CF-Connecting-IP` 신뢰 정책(`TRUST_CF_CONNECTING_IP`)은 [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) 이 정한다. 뽑을 수 없으면 `undefined` 로 빼고 남긴다.
@@ -53,7 +53,7 @@ sequenceDiagram
 `audit_log.workspace_id` 는 NULL 을 허용하지 않는다. 감사 로그에는 현재 워크스페이스가 정해진 동작만 남는다.
 
 - 워크스페이스 리소스(통합·워크플로우·트리거·스케줄·인증 설정·모델 설정·실행·워크스페이스·멤버)의 변경은 그 리소스가 속한 워크스페이스에 귀속한다.
-- 로그인한 세션에서 일어나는 사용자 보안 동작(`user.password_changed`, `user.2fa_enabled`, `user.2fa_disabled`, `user.email_changed`)은 **행위자의 현재 워크스페이스**(인증 요청 JWT 의 워크스페이스)에 귀속한다. 이 동작들은 모두 로그인한 세션에서만 일어난다(`POST /users/me/change-password`, TOTP `verifyAndEnable`·`disable`, WebAuthn 등록·삭제, 이메일 변경 확인). 그래서 항상 현재 워크스페이스가 있고 스키마를 바꾸지 않아도 NOT NULL 제약을 채운다. `resourceType` 은 `'user'`, `resourceId` 는 사용자 ID 다. 기록은 현재 워크스페이스를 알 수 있는 컨트롤러 경계(`users.controller`·`auth.controller`·`webauthn.controller`)에서 한다.
+- 로그인한 세션에서 일어나는 사용자 보안 동작(`user.password_changed`, `user.2fa_enabled`, `user.2fa_disabled`, `user.email_changed`)은 **행위자의 현재 워크스페이스**(인증 요청 JWT 의 워크스페이스)에 귀속한다. 이 동작들은 모두 로그인한 세션에서만 일어난다(`POST /users/me/change-password`, TOTP 켜기 · 끄기, WebAuthn 등록·삭제, 이메일 변경 확인). 그래서 항상 현재 워크스페이스가 있고 스키마를 바꾸지 않아도 NOT NULL 제약을 채운다. `resourceType` 은 `'user'`, `resourceId` 는 사용자 ID 다. 기록은 현재 워크스페이스를 알 수 있는 컨트롤러 경계(`users.controller`·`auth.controller`·`webauthn.controller`)에서 한다.
 - 워크스페이스 없이 일어나는 인증 이벤트(로그인, 로그아웃, 로그인 실패 등)는 감사 로그가 아니라 [로그인 이력](CLE-OBS-AUDIT-LOGIN.md) 에 남는다.
 - 로그인 없이 토큰으로 하는 비밀번호 재설정(`POST /auth/reset-password`)은 현재 워크스페이스가 없어 `user.password_changed` 감사 대상이 아니다. 재설정 완료를 따로 남길지는 로그인 이력 이벤트 신설과 `chk_login_history_event` CHECK 마이그레이션이 따르는 별개 결정이며 이 문서 범위 밖이다.
 - 비밀번호 변경은 모든 로그인 세션 무효화와 현재 기기 재발급을 함께 한다([세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md)). 그래서 감사 행 `user.password_changed` 가 남고 무효화한 리프레시 토큰 행이 있으면 로그인 이력 `session_revoked`(일괄, `familyId=null`) 한 행도 남는다([세션 정책](../CLE-ACCT/CLE-ACCT-SESSION-POLICY.md#세션-정책)). 이메일 변경 확인도 같다.
@@ -119,7 +119,7 @@ sequenceDiagram
 
 ### 트리거 생성의 감사 행은 커밋 직후 트랜잭션 밖에서 남긴다
 
-2026-10-17 에 정했다. 트리거 생성은 INSERT · 첫 발급 · 시크릿 저장소 쓰기 · `config` 쓰기를 트리거 설정 잠금을 쥔 한 트랜잭션으로 묶는다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 의 R14). `trigger.created` 감사 행은 그 트랜잭션이 커밋된 직후 트랜잭션 밖에서 남긴다. 그래서 생성이 롤백되면 `trigger.created` 행도 남지 않는다. 완료된 변경만 남긴다는 기록 요구와 맞는다. 감사 적재 실패를 흡수하는 계약도 그대로다.
+2026-10-17 에 정했다. 트리거 생성은 INSERT · 첫 발급 · 시크릿 저장소 쓰기 · `config` 쓰기를 트리거 설정 잠금을 쥔 한 트랜잭션으로 묶는다([시크릿 저장소 — 사용 패턴과 시크릿 발급](../CLE-INT/CLE-INT-SECRET-USAGE.md#r14-생성의-첫-발급을-insert-와-한-트랜잭션에-묶는다) 의 「R14. 생성의 첫 발급을 INSERT 와 한 트랜잭션에 묶는다」). `trigger.created` 감사 행은 그 트랜잭션이 커밋된 직후 트랜잭션 밖에서 남긴다. 그래서 생성이 롤백되면 `trigger.created` 행도 남지 않는다. 완료된 변경만 남긴다는 기록 요구와 맞는다. 감사 적재 실패를 흡수하는 계약도 그대로다.
 
 전의 동작과는 감사와 발급의 순서가 반대다. 이제는 첫 발급까지 커밋한 뒤에 감사 행을 남긴다. 그래서 발급이 실패한 반쪽 트리거의 생성 기록이 남지 않는다.
 

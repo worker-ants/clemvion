@@ -132,9 +132,6 @@ export class InvitationAcceptResultDto {
   @ApiProperty({ format: 'uuid' })
   workspaceId: string;
 
-  @ApiProperty()
-  workspaceName: string;
-
   @ApiProperty({ enum: ['admin', 'editor', 'viewer'] })
   role: string;
 }

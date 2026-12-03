@@ -746,3 +746,132 @@ describe("chart — 시리즈와 색 (CLE-NODE-CHART · REQ-CHART-020)", () => {
     });
   });
 });
+
+// CLE-T-670711 — 내용이 비어도 버튼 바는 남긴다(CLE-NODE-CHART-EXEC 「시리즈와 색」, WIDGET-SCREEN 「표시물 렌더」).
+// 버튼이 있는 표시물은 입력을 기다리므로 버튼 바가 사라지면 대화가 막힌다.
+describe("내용이 빈 표시물 — 버튼 바 유지 (CLE-T-670711)", () => {
+  const buttons = [{ id: "next", label: "다음 단계", type: "port" }];
+
+  function expectButtonDispatch(onButton: ReturnType<typeof vi.fn>) {
+    fireEvent.click(screen.getByText("다음 단계"));
+    expect(onButton).toHaveBeenCalledWith("next");
+  }
+
+  it("chart — 빈 data + 버튼: 차트 블록은 그리지 않고 제목과 버튼 바는 보인다", () => {
+    const onButton = vi.fn();
+    render(
+      <PresentationBlock
+        payload={{ config: { chartType: "bar", title: "매출", buttons }, output: { data: [] } }}
+        onButton={onButton}
+      />,
+    );
+    const chart = screen.getByTestId("wc-chart");
+    expect(chart.querySelector("svg")).toBeNull();
+    expect(screen.getByText("매출")).toBeInTheDocument();
+    expectButtonDispatch(onButton);
+  });
+
+  it("chart — 객체가 아닌 항목만 있는 data + 버튼: 버튼 바는 보인다", () => {
+    const onButton = vi.fn();
+    render(
+      <PresentationBlock
+        payload={{ config: { chartType: "line", buttons }, output: { data: [1, "a", null, [2]] } }}
+        onButton={onButton}
+      />,
+    );
+    const chart = screen.getByTestId("wc-chart");
+    expect(chart.querySelector("svg")).toBeNull();
+    // 제목이 없으면 빈 제목 노드도 그리지 않는다. 빈 상태는 data-empty 로 가려낸다.
+    expect(chart.querySelector(".wc-chart-title")).toBeNull();
+    expect(chart).toHaveAttribute("data-empty");
+    expectButtonDispatch(onButton);
+  });
+
+  it("chart — pie 빈 data + 버튼: 버튼 바는 보인다", () => {
+    const onButton = vi.fn();
+    render(
+      <PresentationBlock
+        payload={{ config: { chartType: "pie", buttons }, output: { data: [] } }}
+        onButton={onButton}
+      />,
+    );
+    expect(screen.getByTestId("wc-chart").querySelector("svg")).toBeNull();
+    expectButtonDispatch(onButton);
+  });
+
+  it("chart — 빈 data 에 제목만 있으면 제목만 보인다", () => {
+    render(
+      <PresentationBlock
+        payload={{ config: { chartType: "bar", title: "매출" }, output: { data: [] } }}
+        onButton={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("매출")).toBeInTheDocument();
+    expect(screen.getByTestId("wc-chart").querySelector("svg")).toBeNull();
+  });
+
+  it("chart — 빈 data 에 제목도 버튼도 없으면 아무것도 그리지 않는다", () => {
+    const { container } = render(
+      <PresentationBlock payload={{ config: { chartType: "bar" }, output: { data: [] } }} onButton={vi.fn()} />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("carousel — 동적 항목 0개 + 버튼: 버튼 바는 보이고 슬라이드 · 이동 버튼은 없다", () => {
+    const onButton = vi.fn();
+    render(
+      <PresentationBlock
+        payload={{ config: { layout: "card", buttons }, output: { items: [] } }}
+        onButton={onButton}
+      />,
+    );
+    const carousel = screen.getByTestId("wc-carousel");
+    expect(carousel.querySelector(".wc-carousel-slide")).toBeNull();
+    expect(carousel.querySelector(".wc-carousel-nav")).toBeNull();
+    expectButtonDispatch(onButton);
+  });
+
+  it("carousel — 항목 0개에 버튼도 없으면 아무것도 그리지 않는다", () => {
+    const { container } = render(
+      <PresentationBlock payload={{ config: { layout: "card" }, output: { items: [] } }} onButton={vi.fn()} />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("table — 열 · 행이 모두 없음 + 버튼: 표는 그리지 않고 버튼 바는 보인다", () => {
+    const onButton = vi.fn();
+    render(
+      <PresentationBlock payload={{ config: { columns: [], buttons }, output: { rows: [] } }} onButton={onButton} />,
+    );
+    const table = screen.getByTestId("wc-table");
+    expect(table.querySelector("table")).toBeNull();
+    expectButtonDispatch(onButton);
+  });
+
+  it("table — 열 · 행이 모두 없고 버튼도 없으면 아무것도 그리지 않는다", () => {
+    const { container } = render(
+      <PresentationBlock payload={{ config: { columns: [] }, output: { rows: [] } }} onButton={vi.fn()} />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("template — 빈 본문 + 버튼: 본문은 그리지 않고 버튼 바는 보인다", () => {
+    const onButton = vi.fn();
+    render(
+      <PresentationBlock
+        payload={{ config: { template: "", buttons }, output: { rendered: "" } }}
+        onButton={onButton}
+      />,
+    );
+    const tpl = screen.getByTestId("wc-template");
+    expect(tpl.querySelector(".wc-template-body")).toBeNull();
+    expectButtonDispatch(onButton);
+  });
+
+  it("template — 빈 본문에 버튼도 없으면 아무것도 그리지 않는다", () => {
+    const { container } = render(
+      <PresentationBlock payload={{ config: { template: "" }, output: { rendered: "" } }} onButton={vi.fn()} />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+});

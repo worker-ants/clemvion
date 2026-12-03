@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-URL"
 title: "HTTP API 규약 — URL 과 요청"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "e7e72356c9700a87ceb97454e87d2ba3752eb21951f8082d28e6c65944482cde"
+content_hash: "c711a78eaace43607441c5b5f8fea99927feaa1e54ec91fd9f82af862f4bd143"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-1G6VGJ"
 source_paths: []
-mirror_sha256: "243766c78b9a0811da5530e4ab6cc0915352606a3bc1dcf456ddbfde4f5117b5"
-etag: "sha256-b300f3b6b12371f1621fbd996235cb0ffcea0f6a4c2780696dee1dcf07c5e257"
+mirror_sha256: "d8779f153576ce0e1e32e56bb8c7de599f1dba63e97a9f676c2a2bdddbc04353"
+etag: "sha256-1653dbd11b07e09c2730ce026697d0b939eeab8aa08e4b0f842426b1c6199b08"
 ---
 ## 개요
 
@@ -105,8 +105,8 @@ Authorization: Bearer {access-token}   (payload.activeWorkspaceId)
 `sort` · `order` 는 아래 세 규칙으로 처리한다. 근거는 Rationale 「목록 정렬 값의 공통 처리를 §4.1 에 적었다」에 있다.
 
 1. **형식이 틀리면 400 이다**: `sort` 가 영문자로 시작하는 영문자 · 숫자 · `_` 64자 이하가 아니거나 `order` 가 `asc` · `desc` 가 아니면 공통 쿼리 DTO 가 400 `VALIDATION_ERROR` 로 막는다. 그래서 정렬 값이 SQL 식별자로 들어가는 길은 목록 구현과 관계없이 닫혀 있다.
-2. **허용 목록 밖의 값은 기본 정렬로 폴백한다**: 형식은 맞지만 그 목록이 정렬에 쓰지 않는 값은 거부하지 않고 그 목록의 기본 정렬 컬럼으로 정렬한다. `order` 는 그대로 반영한다. 허용 목록과 기본 컬럼은 목록마다 그 스펙이 정한다. 대부분 `created_at` 이고 실행 목록은 `started_at` 이다.
-3. **정렬을 반영하지 않는 목록이 있다**: 통합 · 모델 설정 · 지식 베이스(문서 · 그래프 목록 포함) · 인증 설정 목록은 `sort` · `order` 를 받기만 하고 각자 정한 고정 순서로 돌려준다. 이 목록들을 규칙 2 에 맞추는 일은 NERV Task `CLE-T-1G6VGJ` 가 맡는다.
+2. **허용 목록 밖의 값은 기본 정렬로 폴백한다**: 형식은 맞지만 그 목록이 정렬에 쓰지 않는 값은 거부하지 않고 그 목록의 기본 정렬 컬럼으로 정렬한다. `order` 는 그대로 반영한다. 허용 목록과 기본 컬럼은 목록마다 그 스펙이 정한다. 대부분 `created_at` 이고 실행 목록은 `started_at` 이다. 정렬과 무관하게 늘 앞에 두는 항목이 있으면 그것도 그 목록의 스펙이 정한다(예: [모델 설정](../CLE-AI/CLE-AI-MODELS.md) 목록의 기본 설정).
+3. **정렬을 반영하지 않는 목록이 있다**: 지식 저장소의 그래프 Entity · Relation 목록은 `sort` · `order` 를 받기만 하고 등장 횟수 · 가중치 내림차순으로 돌려준다. 두 목록을 규칙 2 에 맞추는 일은 NERV Task `CLE-T-M1FA32` 가 맡는다.
 
 ### 4.2 필터 파라미터
 
@@ -241,5 +241,6 @@ NERV Task `CLE-T-9YZ9BN` 의 정리다. 트리거 목록 정렬을 구현하면�
 
 - **폴백을 고른 이유**: 목록마다 거부 기준이 다르면 클라이언트가 화면마다 다른 에러를 다뤄야 한다. 형식 검사는 규칙 1 이 이미 400 으로 막으므로 폴백해도 주입 위험은 없다.
 - **고정 정렬 목록을 규칙 3 으로 남겼다**: 2026-11-19 측정에서 네 모듈이 `sort` 를 반영하지 않았다. 구현을 바꾸는 일은 문서 정리와 범위가 달라 `CLE-T-1G6VGJ` 로 떼었다. 그 Task 가 끝나면 규칙 3 을 고친다.
+- **규칙 3 을 그래프 목록 둘로 줄였다**(2026-11-28): `CLE-T-1G6VGJ` 가 통합 · 모델 설정 · 지식 저장소 · 문서 · 인증 설정 목록에 규칙 2 를 넣었다. 기본 요청(`created_at` `desc`)의 결과는 그대로다. 같은 문제가 있는 그래프 목록 둘은 그 Task 본문의 범위 밖이라 `CLE-T-M1FA32` 로 떼었다. 모델 설정 목록은 기본 설정을 정렬과 무관하게 맨 앞에 둔다. 화면이 기본 설정 카드를 늘 첫 자리에 그리기 때문이다.
 
-기각한 대안은 허용 밖 값을 400 으로 거부하는 안이다. 이미 폴백하는 여섯 목록(트리거 · 스케줄 · 워크플로우 · 실행 · 감사 로그 · 알림)의 동작을 바꿔야 하고, 클라이언트가 목록마다 새 에러를 다뤄야 한다.
+기각한 대안은 허용 밖 값을 400 으로 거부하는 안이다. 2026-11-19 에 이미 폴백하던 여섯 목록(트리거 · 스케줄 · 워크플로우 · 실행 · 감사 로그 · 알림)의 동작을 바꿔야 하고, 클라이언트가 목록마다 새 에러를 다뤄야 한다.

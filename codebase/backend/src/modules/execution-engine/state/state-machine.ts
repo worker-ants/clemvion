@@ -1,4 +1,5 @@
 import { ExecutionStatus } from '../../executions/entities/execution.entity';
+import { InvalidExecutionStateError } from '../workflow-errors';
 
 /**
  * Valid state transitions for Execution status.
@@ -93,6 +94,9 @@ export function canTransition(
 /**
  * Assert that a state transition is valid, throwing if not.
  *
+ * 거부하면 `InvalidExecutionStateError`(코드 `INVALID_EXECUTION_STATE`)를 던진다. client 에 나가는
+ * `message` 는 고정 문구이고 두 상태 값은 `serverDetail` 에만 있다(CLE-T-1RCCXE).
+ *
  * @param from - Current execution status string.
  * @param to   - Target execution status string.
  * @param opts - TransitionOptions forwarded to canTransition. Allows opt-in
@@ -106,9 +110,7 @@ export function assertTransition(
   opts?: TransitionOptions,
 ): void {
   if (!canTransition(from, to, opts)) {
-    throw new Error(
-      `Invalid state transition: cannot transition from "${from}" to "${to}"`,
-    );
+    throw InvalidExecutionStateError.invalidTransition(from, to);
   }
 }
 

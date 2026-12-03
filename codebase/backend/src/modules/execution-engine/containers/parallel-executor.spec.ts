@@ -4,7 +4,12 @@ import {
   ParallelBranchContext,
 } from '../../../nodes/core/node-handler.interface';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
-import { ExecutionCancelledError } from '../workflow-errors';
+import {
+  ExecutionCancelledError,
+  ExecutionTimeLimitError,
+  ServerShutdownInterruptedError,
+} from '../workflow-errors';
+import { ServerAbortReason, serverInterruptionOf } from '../server-abort';
 
 // SUMMARY#4 (W-1): parentParallelConcurrency 는 required `number | undefined` —
 // 최외각 Parallel 테스트에서 `undefined` 를 명시 전달하는 이유:
@@ -369,6 +374,104 @@ describe('ParallelExecutor', () => {
       });
     },
   );
+
+  // CLE-T-6WSCPE — 서버 쪽 중단은 정책보다 먼저, 사용자 취소보다도 먼저 다시 던진다([노드 취소] 규칙 23).
+  describe.each(['stop', 'continue', 'cancel-others-on-fail'] as const)(
+    'server interruption bypasses errorPolicy = %s',
+    (policy) => {
+      it(`re-throws the interruption ahead of a co-occurring cancellation (${policy})`, async () => {
+        const result = await executor
+          .execute(
+            {
+              branchCount: 3,
+              maxConcurrency: 0,
+              waitAll: true,
+              errorPolicy: policy,
+            },
+            baseContext,
+            async (branchIndex) => {
+              if (branchIndex === 0) {
+                throw new ExecutionCancelledError('cancelled');
+              }
+              if (branchIndex === 1) {
+                throw new ServerShutdownInterruptedError();
+              }
+            },
+            undefined,
+          )
+          .catch((err: Error) => err);
+
+        expect(result).toBeInstanceOf(ServerShutdownInterruptedError);
+      });
+    },
+  );
+
+  describe('server abort tag propagation (cancel-others-on-fail)', () => {
+    it('passes the upstream tag to the branch signal', async () => {
+      const upstream = new AbortController();
+      const seen: Array<AbortSignal | undefined> = [];
+      const run = executor.execute(
+        {
+          branchCount: 2,
+          maxConcurrency: 0,
+          waitAll: true,
+          errorPolicy: 'cancel-others-on-fail',
+        },
+        { ...baseContext, abortSignal: upstream.signal },
+        async (_i, branchCtx) => {
+          seen.push(branchCtx.abortSignal);
+          await new Promise<void>((resolve) =>
+            branchCtx.abortSignal?.addEventListener('abort', () => resolve(), {
+              once: true,
+            }),
+          );
+        },
+        undefined,
+      );
+      await Promise.resolve();
+      upstream.abort(new ServerAbortReason(new ExecutionTimeLimitError(10, 5)));
+      await run.catch(() => undefined);
+
+      expect(seen).toHaveLength(2);
+      expect(serverInterruptionOf(seen[0])).toBeInstanceOf(
+        ExecutionTimeLimitError,
+      );
+    });
+
+    it('aborts sibling branches with the same tag when a branch is interrupted', async () => {
+      let sibling: AbortSignal | undefined;
+      const result = await executor
+        .execute(
+          {
+            branchCount: 2,
+            maxConcurrency: 0,
+            waitAll: true,
+            errorPolicy: 'cancel-others-on-fail',
+          },
+          baseContext,
+          async (i, branchCtx) => {
+            if (i === 0) throw new ServerShutdownInterruptedError();
+            sibling = branchCtx.abortSignal;
+            await new Promise<void>((resolve) => {
+              if (branchCtx.abortSignal?.aborted) resolve();
+              else
+                branchCtx.abortSignal?.addEventListener(
+                  'abort',
+                  () => resolve(),
+                  { once: true },
+                );
+            });
+          },
+          undefined,
+        )
+        .catch((err: Error) => err);
+
+      expect(result).toBeInstanceOf(ServerShutdownInterruptedError);
+      expect(serverInterruptionOf(sibling)).toBeInstanceOf(
+        ServerShutdownInterruptedError,
+      );
+    });
+  });
 
   it('should clamp branchCount to 2..16 range', async () => {
     const calls: number[] = [];

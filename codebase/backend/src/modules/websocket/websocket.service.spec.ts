@@ -1228,17 +1228,16 @@ describe('WebsocketService', () => {
     });
 
     /**
-     * **flat 폴백의 현 동작을 고정한다.**
+     * **flat view 가 오면 목록 밖 키가 떨어지는 것을 고정한다.**
      *
-     * `ai-turn-orchestrator.service.ts` 의 `finalAdapted ?? context.nodeOutputCache[...]`
-     * 폴백은 `outputData` 에 **flat view**(`execution-context.service.ts` 주석이
-     * *"already-flattened … 의도적으로 bare (예: `{parameters: {}}`)"* 라 부르는 것)를
-     * 쓸 수 있다. e2e 285건 실 DB 조회에서는 **한 행도 안 나타났지만** 코드 경로로는
-     * 살아 있다.
+     * flat view 는 `execution-context.service.ts` 주석이 *"already-flattened …
+     * 의도적으로 bare (예: `{parameters: {}}`)"* 라 부르는 평면 캐시 값이다. 예전에는
+     * `ai-turn-orchestrator.service.ts` 의 AI 턴 종료 폴백이 구조화 캐시가 비었을 때 이
+     * 값을 그대로 `outputData` 에 썼다. 이제 그 폴백은 `storedOutputAsStructured` 로
+     * 노드 출력 형태(`config` · `output`)로 바꿔 쓴다(NERV Task CLE-T-JJD7ZX).
      *
-     * 그런 shape 이 오면 목록 밖 키는 떨어진다 — 이것이 fail-closed 의 정의다. 여기서
-     * 중요한 것은 **그 사실이 테스트에 적혀 있다**는 점이다. "flat view 가 `outputData`
-     * 로 영속되는 것이 옳은가" 는 영속 계약 문제라 **별건**으로 트래커에 있다.
+     * 이 테스트는 그 폴백이 아니라 egress 쪽 방어를 고정하므로 남긴다. 어떤 경로로든
+     * 그런 shape 이 오면 목록 밖 키는 떨어진다. 이것이 fail-closed 의 정의다.
      */
     it('[잔여 고정] flat 폴백 shape 이 오면 목록 밖 키는 떨어진다 (fail-closed 의 정의)', async () => {
       const eventP = nextFanoutEvent(service);

@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-STATE"
 title: "웹채팅 위젯 — 대화 상태"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "81897d15a5aff91405d87c09feb56d3ce411bc97b9b8b6298814754e46e2f484"
+content_hash: "3b64506ddd4f50b68426a0c51879d1c4fc3d49ed82f02ba5162e9e2a619f7de6"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-9FTSZW"
 source_paths: []
-mirror_sha256: "27e3c06bef0fd4a48d64dd46154145a43867620f716752ea652f48779c57c440"
-etag: "sha256-dc462aa1b07b771fcc7e4cf350b075edbd2b143e725bcdf1f705254699a4b719"
+mirror_sha256: "af4aa77cb57204be4ce1508542581a21b20d0d29c534859d54ce69e84cbd5f2f"
+etag: "sha256-c16e80ba26a61e874c046932438c4d247dba7fb62664f6ef269693830cc7528e"
 ---
 ## 개요
 
@@ -98,9 +98,9 @@ stateDiagram-v2
 
 iframe 이 일시 중지되거나 네트워크가 잠깐 끊겨 SSE 가 끊기면 위젯은 마지막으로 받은 이벤트의 `Last-Event-Id` 로 다시 연결한다. EIA 의 SSE 재전송 버퍼(5분)가 `seq > Last-Event-Id` 인 이벤트를 다시 보내므로 끊긴 동안 도착한 `ai_message` 도 되찾아 안 읽음 배지와 타임라인에 반영한다. 다만 버퍼는 서버 메모리에 있어 서버 프로세스가 다시 시작되면 사라지고 재시작 직후에는 만료 신호(`execution.replay_unavailable`)도 못 보낼 수 있다. 이 한계는 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)가 정한다.
 
-버퍼(5분)가 만료된 뒤에는 놓친 이벤트를 다시 받을 수 없다. 서버는 버퍼가 요청 범위를 채우지 못하면 `execution.replay_unavailable` 을 보내고 위젯은 이 이벤트를 받으면 상태 조회 `GET /api/external/executions/:id` 의 스냅샷(현재 `conversationThread`)으로 현재 표면을 다시 맞춘다(`use-widget.ts` `handleEiaEvent` → `seedWaitingFromStatus`). 이 신호는 종료를 뜻하지 않으므로 스트림과 위젯 세션을 유지하고 이후 이벤트를 그대로 처리한다.
+버퍼(5분)가 만료된 뒤에는 놓친 이벤트를 다시 받을 수 없다. 서버는 버퍼가 요청 범위를 채우지 못하면 `execution.replay_unavailable` 을 보내고 위젯은 이 이벤트를 받으면 상태 조회 `GET /api/external/executions/:id` 의 스냅샷(현재 `conversationThread`)으로 현재 표면을 다시 맞춘다(`use-eia-session.ts` `handleEiaEvent` → `seedWaitingFromStatus`). 이 신호는 종료를 뜻하지 않으므로 스트림과 위젯 세션을 유지하고 이후 이벤트를 그대로 처리한다.
 
-재동기화 상태 조회가 뜬 사이 사용자가 다음 명령을 보냈으면 그 스냅샷으로 표면을 다시 그리지 않는다. 늦게 온 스냅샷이 방금 보낸 입력과 말풍선을 덮지 않게 하려는 것이다. 스냅샷이 종료 상태면 그대로 종료로 확정한다. 명령을 보냈는지는 조회를 시작할 때와 응답을 받을 때의 명령 순번(`use-widget.ts` `commandSeqRef`)을 비교해 판정한다. 명령 `409` 뒤의 재동기화도 같다.
+재동기화 상태 조회가 뜬 사이 사용자가 다음 명령을 보냈으면 그 스냅샷으로 표면을 다시 그리지 않는다. 늦게 온 스냅샷이 방금 보낸 입력과 말풍선을 덮지 않게 하려는 것이다. 스냅샷이 종료 상태면 그대로 종료로 확정한다. 명령을 보냈는지는 조회를 시작할 때와 응답을 받을 때의 명령 순번(`use-eia-session.ts` `commandSeqRef`)을 비교해 판정한다. 명령 `409` 뒤의 재동기화도 같다.
 
 재동기화 상태 조회가 `401` 을 받으면 재로드와 같은 복구를 한다([웹채팅 인증과 세션 요구사항](CLE-WEBCHAT-SESSION.md#요구사항)의 재로드 `401` 규칙, 절차는 [재로드 복원](CLE-WEBCHAT-SESSION.md#재로드-복원)). 복구로 토큰이 바뀌었으면 새 토큰으로 상태를 한 번 더 조회한다. 그 왕복에서는 표면을 그리지 못했는데, 재로드 · 시작 경로와 달리 이 경로는 스트림이 이미 열려 있고 버퍼도 비어 있어 `waiting_for_input` 을 다시 받을 길이 없기 때문이다. 두 번째 조회도 `401` 이면 그 안의 복구가 새 토큰으로 refresh 를 보내고, 그것도 `401`·`410` 으로 거부되면 종료로 확정한다. 더 반복하지 않는다. 한 번 더 조회할지는 위젯 세션의 토큰이 바뀌었는지로만 판정한다. 첫 조회가 성공한 사이 주기 갱신이 회전을 마친 드문 경우에도 한 번 더 조회하지만 같은 스냅샷을 다시 그릴 뿐이다. 복구가 refresh 를 따로 보내지 않고 주기 갱신과 진입점 하나를 함께 쓰는 이유는 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) Rationale 「refresh 는 진입점 하나로 보낸다」에 있다.
 

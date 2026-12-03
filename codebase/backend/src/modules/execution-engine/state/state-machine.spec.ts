@@ -4,6 +4,7 @@ import {
   nonTerminalStatuses,
 } from './state-machine';
 import { ExecutionStatus } from '../../executions/entities/execution.entity';
+import { InvalidExecutionStateError } from '../workflow-errors';
 
 describe('StateMachine', () => {
   describe('canTransition', () => {
@@ -176,7 +177,27 @@ describe('StateMachine', () => {
     it('should throw for invalid transitions', () => {
       expect(() =>
         assertTransition(ExecutionStatus.COMPLETED, ExecutionStatus.RUNNING),
-      ).toThrow('Invalid state transition');
+      ).toThrow(InvalidExecutionStateError);
+    });
+
+    // CLE-T-1RCCXE — 거부는 client-safe 에러다. client 에 나가는 message 는 고정 문구이고 두
+    // 상태 값은 서버 로그용 serverDetail 에만 있다.
+    it('거부하면 고정 message 와 INVALID_EXECUTION_STATE 코드로 던지고 상태 값은 serverDetail 에만 둔다', () => {
+      let caught: unknown;
+      try {
+        assertTransition(ExecutionStatus.COMPLETED, ExecutionStatus.RUNNING);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(InvalidExecutionStateError);
+      const err = caught as InvalidExecutionStateError;
+      expect(err.code).toBe('INVALID_EXECUTION_STATE');
+      expect(err.message).toBe(
+        'This execution cannot change to the requested state.',
+      );
+      expect(err.serverDetail).toBe(
+        'Invalid state transition: cannot transition from "completed" to "running"',
+      );
     });
 
     // WARNING #3 / INFO #25 — `allowRetryReentry` opt-in 이 assertTransition 에도
@@ -192,7 +213,7 @@ describe('StateMachine', () => {
     it('should throw for failed -> running without retry opt-in', () => {
       expect(() =>
         assertTransition(ExecutionStatus.FAILED, ExecutionStatus.RUNNING),
-      ).toThrow('Invalid state transition');
+      ).toThrow(InvalidExecutionStateError);
     });
   });
 

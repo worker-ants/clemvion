@@ -149,11 +149,11 @@ Table은 기본적으로 페이지네이션이 켜져 있어요. 대량 데이�
 <FieldTable rows={[
   {name: "chartType", required: true, type: "`bar` / `line` / `pie` / `donut` / `area`", description: "차트 유형이에요.", default: "bar"},
   {name: "dataField", required: false, type: "string", description: "입력이 객체일 때 데이터 배열이 든 최상위 키예요. 점 경로는 따라가지 않아요. 비워 두면 입력 자체를 배열로 써요(입력이 배열이 아니면 한 항목짜리 배열로 봐요). `dataField`를 정했는데 그 키의 값이 배열이 아니면 빈 차트가 돼요.", default: "빈 값"},
-  {name: "xAxis", required: true, type: "AxisDef", description: "X축 정의예요. `field`(필수)와 `label`(선택)을 포함해요.", default: "-"},
-  {name: "yAxis", required: true, type: "AxisDef", description: "Y축 정의예요. `field`, `label`, `aggregation`(sum/count/avg/min/max)을 포함해요. `aggregation`은 정하지 않아도 돼요.", default: "-"},
+  {name: "xAxis", required: true, type: "AxisDef", description: "X축 정의예요. `field`(필수)와 `label`(선택)을 포함해요. `label`을 정하면 바·라인·면적 차트의 X축 아래에 라벨이 보여요.", default: "-"},
+  {name: "yAxis", required: true, type: "AxisDef", description: "Y축 정의예요. `field`, `label`, `aggregation`(sum/count/avg/min/max)을 포함해요. `aggregation`은 정하지 않아도 돼요. `label`을 정하면 바·라인·면적 차트의 Y축 옆에 라벨이 보여요.", default: "-"},
   {name: "groupBy", required: false, type: "string", description: "시리즈를 나눌 그룹 필드예요. 바·라인·면적 차트에서만 써요. 파이·도넛 차트에서는 쓰지 않아요.", default: "-"},
   {name: "title", required: false, type: "string", description: "차트 제목이에요.", default: "-"},
-  {name: "colors", required: false, type: "string[]", description: "색상 배열이에요. 비워 두면 기본 팔레트를 써요. 적용 규칙은 아래 「시리즈와 색」을 참고해요. 설정 화면에는 아직 색 입력이 없어요.", default: "-"},
+  {name: "colors", required: false, type: "string[]", description: "색상 배열이에요. 비워 두면 기본 팔레트를 써요. 적용 규칙은 아래 「시리즈와 색」을 참고해요. 설정 화면의 **색상**에서 색을 하나씩 넣고 지울 수 있어요.", default: "-"},
   {name: "buttons", required: false, type: "ButtonDef[]", description: "블로킹 버튼 목록이에요.", default: "[]"}
 ]} />
 
@@ -188,8 +188,33 @@ Table은 기본적으로 페이지네이션이 켜져 있어요. 대량 데이�
 
 - 바·라인·면적 차트는 i번째 시리즈에 `colors`의 `i % 색 개수` 번째 색을 써요. 시리즈가 하나면 모든 막대가 첫 번째 색이에요.
 - 파이·도넛 차트는 조각마다 `colors`를 차례로 돌려 써요.
-- 색은 `#3B82F6` 같은 16진수, `rgb()`·`rgba()`·`hsl()`·`hsla()`, `red` 같은 색 이름만 쓸 수 있어요. 다른 형식의 값은 건너뛰어요.
+- 색은 `#fff`·`#3B82F6` 같은 16진수(3·4·6·8자리), `rgb()`·`rgba()`·`hsl()`·`hsla()`, `red` 같은 영문 색 이름만 쓸 수 있어요. 다른 형식의 값은 건너뛰어요.
 - `colors`가 비어 있거나 쓸 수 있는 색이 하나도 없으면 기본 팔레트를 같은 규칙으로 써요.
+- 설정 화면의 **색상** 입력은 쓸 수 있는 형식의 색만 받아요. 다른 형식을 넣으면 안내가 보이고 목록에 추가되지 않아요.
+- 예전에 저장된 다른 형식의 값은 지워지지 않고 줄이 그어진 채로 남아요. 이 값은 차트에 쓰지 않으니 지우고 맞는 형식으로 다시 넣어요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/presentation-configs.tsx"
+  symbol="<ChartColorsInput"
+  describes="Chart 설정 화면 「그룹과 색상」의 색상 입력. 쓸 수 있는 형식만 추가하고 형식 밖 저장값은 줄을 그어 표시한다"
+/>
+
+### 미리보기
+
+설정 화면 아래쪽 **미리보기**에 마지막 실행 입력으로 그린 차트가 보여요. 차트 유형, 데이터 필드, 축, 집계, 그룹 기준, 색상을 바꾸면 미리보기에 바로 반영돼요.
+
+- 노드를 한 번도 실행하지 않았으면 차트 대신 안내만 보여요.
+- 지금 설정으로 그릴 포인트가 없으면 차트 대신 안내가 보여요. 데이터 필드와 축 필드를 확인해요.
+- 예전 설정 화면에서 저장한 **데이터 소스 (이전 설정)** 값을 쓰는 노드는 미리보기를 그리지 않아요. 그 값은 실행할 때 평가하는 표현식이기 때문이에요.
+- 설정 값의 `{{ }}` 표현식은 미리보기에서 평가하지 않고 적힌 그대로 써요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/presentation-configs.tsx"
+  symbol="<ChartPreview"
+  describes="Chart 설정 화면 아래쪽 미리보기. 마지막 실행 입력으로 차트를 그린다"
+/>
 
 ### 예시
 

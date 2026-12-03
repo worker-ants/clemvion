@@ -1,5 +1,5 @@
 {
-  "$comment": "Chart 다중 시리즈 묶음 규칙의 공유 사례(CLE-NODE-CHART 실행 로직 2 · 3단계, 「시리즈와 색」). points 는 렌더러 입력(output.data · render_chart data)이다. render 는 렌더러가 그리는 모양이다: x 는 X 카테고리 순서, series 는 시리즈 이름 순서(series 가 하나도 없으면 빈 배열 · 단일 시리즈), values[i][j] 는 i 번째 시리즈의 j 번째 X 값이고 포인트가 없으면 null 이다. sum 은 백엔드 핸들러가 같은 행을 groupBy · yAxis.aggregation=sum 으로 집계한 output.data 다(render.series 가 비면 groupBy 없이). 백엔드 ChartHandler, 에디터 toChartSeriesModel, 웹채팅 위젯 toCartesianModel 테스트가 이 파일에서 기대값을 읽는다.",
+  "$comment": "Chart 다중 시리즈 묶음 규칙의 공유 사례(CLE-NODE-CHART 실행 로직 2 · 3단계, 「시리즈와 색」). points 는 렌더러 입력(output.data · render_chart data)이다. render 는 렌더러가 그리는 모양이다: x 는 X 카테고리 순서, series 는 시리즈 이름 순서(series 가 하나도 없으면 빈 배열 · 단일 시리즈), values[i][j] 는 i 번째 시리즈의 j 번째 X 값이고 포인트가 없으면 null 이다. sum 은 백엔드 핸들러가 같은 행을 groupBy · yAxis.aggregation=sum 으로 집계한 output.data 다(render.series 가 비면 groupBy 없이). 백엔드 ChartHandler, 에디터 toChartSeriesModel, 에디터 설정 화면 Preview 의 toChartPreviewPoints(sum 만), 웹채팅 위젯 toCartesianModel 테스트가 이 파일에서 기대값을 읽는다.",
   "cases": [
     {
       "name": "두 시리즈 · 세 X (Jan/Feb/Mar · Seoul/Busan)",

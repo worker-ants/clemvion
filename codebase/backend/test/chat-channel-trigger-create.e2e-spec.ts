@@ -1,12 +1,14 @@
-// **`error.details.code` 단언이 이 파일에 다섯 번 나온다 — 그것이 규약의 유일한 wire 증거다.**
+// **`error.details.code` 단언은 이 파일에서 규약의 wire 증거다.**
 //
 // `2-api-convention.md` §5.3 이 *「`details` 항목이 `field` 를 실으면 `code` 도 싣는다 —
 // 형태 무관」* 을 규약화했고(2026-09-11), unit 테스트는 `getResponse()` 를 보지만 **여기만
 // 실제 HTTP round-trip 을 본다**. spec `15-chat-channel.md` §5.4.1 이 *"실제 HTTP round-trip
 // 은 아직 e2e 로 확인하지 않았다"* 고 적었던 축이 바로 이 자리다.
 //
-// 각 `it()` 의 `toEqual` 은 **정확 일치**라 `code` 가 빠지면 RED 가 된다 — 의도된 엄격함이다.
-// 커버리지는 **POST 생성 경로 전용**이고 PATCH 경로의 wire 증거는 아직 없다(후속 항목).
+// 서비스 가드의 단일 object 는 `toEqual` 로 **정확 일치**를 본다. `code` 가 빠지면 RED 가 된다.
+// 전역 파이프의 배열은 `message` 를 unit 테스트가 고정하므로 `field` · `code` 만 본다.
+// `inboundSigningPlaintext` 축으로 «배열/객체 × POST/PATCH» 네 칸을 모두 덮는다(CLE-T-AJKC48 (h)).
+// 참조 필드(`botTokenRef` · `inboundSigningRef`)의 같은 네 칸은 `chat-channel-blocked-ref-fields.e2e-spec.ts` 가 본다.
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { Client } from 'pg';
@@ -300,10 +302,74 @@ describe('POST /api/triggers — chat-channel multi-provider (e2e)', () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
       // DTO CustomValidationPipe 는 details 를 array 로 반환 (service 단 single object 와 다름).
+      // 배열 원소도 `field` 를 실으므로 `code` 를 싣는다 — 배열 × POST 칸의 wire 증거다.
       expect(Array.isArray(res.body.error.details)).toBe(true);
-      expect(res.body.error.details[0].field).toBe(
-        'chatChannel.inboundSigningPlaintext',
-      );
+      expect(res.body.error.details[0]).toMatchObject({
+        field: 'chatChannel.inboundSigningPlaintext',
+        code: 'INVALID_FIELD',
+      });
+    });
+  });
+
+  /**
+   * **PATCH 경로의 `details.code` wire 증거 — 배열 · 객체 두 갈래.**
+   *
+   * PATCH 는 `inboundSigningPlaintext` 를 받지 않는다(바꾸려면 트리거를 지우고 다시 만든다).
+   * 거부하는 층은 보낸 값으로 갈린다. 비어 있지 않은 값은 `@IsEmpty()` 에 걸려 전역 파이프가
+   * 중첩 경로의 배열로 막고, `''` 는 `@IsEmpty()` 를 통과해 서비스 가드가 평평한 경로의 단일
+   * object 로 막는다. 두 갈래 모두 `code: 'INVALID_FIELD'` 를 싣는지 HTTP 왕복으로 본다.
+   */
+  describe('slack — PATCH 의 inboundSigningPlaintext 거부', () => {
+    let slackTriggerId: string;
+
+    beforeAll(async () => {
+      const created = await postTrigger({
+        workflowId,
+        type: 'webhook',
+        name: uniqueName('hook-sl-patch'),
+        endpointPath: uniqueEndpoint('sl-patch'),
+        chatChannel: {
+          provider: 'slack',
+          botToken: 'xoxb-e2e-slack-token',
+          inboundSigningPlaintext: SLACK_SIGNING_SECRET_HEX32,
+        },
+      });
+      // 외부 API mock 이 없어 degraded 로 앉지만 생성은 201 이다(위 slack 생성 케이스와 같다).
+      expect(created.status).toBe(201);
+      slackTriggerId = created.body.data.id as string;
+      createdTriggerIds.push(slackTriggerId);
+    }, 60_000);
+
+    it.each([
+      {
+        label: '비어 있지 않은 값 → 전역 파이프의 배열',
+        value: SLACK_SIGNING_SECRET_HEX32,
+        expectedDetails: [
+          expect.objectContaining({
+            field: 'chatChannel.inboundSigningPlaintext',
+            code: 'INVALID_FIELD',
+          }),
+        ],
+      },
+      {
+        label: "'' → 서비스 가드의 단일 object",
+        value: '',
+        expectedDetails: {
+          field: 'inboundSigningPlaintext',
+          code: 'INVALID_FIELD',
+        },
+      },
+    ])('$label', async ({ value, expectedDetails }) => {
+      const res = await request(BASE_URL)
+        .patch(`/api/triggers/${slackTriggerId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Workspace-Id', workspaceId)
+        .send({
+          chatChannel: { provider: 'slack', inboundSigningPlaintext: value },
+        });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.body.error.details).toEqual(expectedDetails);
     });
   });
 

@@ -50,8 +50,10 @@ export class LoginHistoryPageDto {
 
   @ApiProperty({
     nullable: true,
-    description: '다음 페이지 커서. 없으면 마지막 페이지',
-    example: '2026-04-01T00:00:00.000Z',
+    description:
+      '다음 페이지 커서. 없으면 마지막 페이지다. opaque 문자열이라 그대로 다음 요청의 `cursor` 에 넘긴다',
+    example:
+      'eyJzIjoiMjAyNi0wNC0wMVQwMDowMDowMC4wMDBaIiwiaSI6IjNmMWMyYjRhLThkN2UtNGY2MC05YTFiLTJjM2Q0ZTVmNmE3YiJ9',
   })
   nextCursor: string | null;
 }
