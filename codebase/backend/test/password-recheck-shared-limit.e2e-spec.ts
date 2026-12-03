@@ -3,7 +3,13 @@ import { Client } from 'pg';
 import request from 'supertest';
 
 import { createDbClient, uniqueEmail } from './helpers/db';
-import { registerAndLogin, TEST_PASSWORD } from './helpers/auth';
+import {
+  browserCookieFor,
+  extractRefreshBrowserCookie,
+  registerAndLogin,
+  TEST_PASSWORD,
+  type BrowserCookie,
+} from './helpers/auth';
 import { readTwoFactor, setupTotp } from './helpers/totp';
 
 /**
@@ -18,11 +24,33 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const WRONG_PASSWORD = 'Wrong!Passw0rd';
 const FAILURE_LIMIT = 10;
 
-function revokeOthers(token: string, password: string) {
-  return request(BASE_URL)
-    .post('/api/auth/sessions/revoke-others')
-    .set('Authorization', `Bearer ${token}`)
-    .send({ password });
+const REVOKE_OTHERS_PATH = '/api/auth/sessions/revoke-others';
+
+interface BrowserSession {
+  accessToken: string;
+  cookie: BrowserCookie;
+}
+
+/** 다시 로그인해 access token 과 refresh 쿠키를 함께 받는다. 세션 강제 종료는 현재 세션을 쿠키로 찾는다. */
+async function loginWithCookie(email: string): Promise<BrowserSession> {
+  const res = await request(BASE_URL)
+    .post('/api/auth/login')
+    .send({ email, password: TEST_PASSWORD });
+  expect(res.status).toBe(200);
+  const setCookie = res.headers['set-cookie'] as unknown as
+    string[] | undefined;
+  return {
+    accessToken: res.body.data.accessToken as string,
+    cookie: extractRefreshBrowserCookie(setCookie),
+  };
+}
+
+function revokeOthers(session: BrowserSession, password: string) {
+  const req = request(BASE_URL)
+    .post(REVOKE_OTHERS_PATH)
+    .set('Authorization', `Bearer ${session.accessToken}`);
+  const header = browserCookieFor(session.cookie, REVOKE_OTHERS_PATH);
+  return (header ? req.set('Cookie', header) : req).send({ password });
 }
 
 function requestEmailChange(token: string, password: string) {
@@ -101,9 +129,10 @@ describe('비밀번호 재확인 실패의 사용자 단위 한도 (e2e)', () =>
       uniqueEmail('pw-reauth-shared'),
       db,
     );
+    const session = await loginWithCookie(user.email);
 
     for (let i = 0; i < 4; i += 1) {
-      const revoke = await revokeOthers(user.accessToken, WRONG_PASSWORD);
+      const revoke = await revokeOthers(session, WRONG_PASSWORD);
       expect(revoke.status).toBe(401);
       expect(revoke.body.error.code).toBe('PASSWORD_INVALID');
 
@@ -132,7 +161,7 @@ describe('비밀번호 재확인 실패의 사용자 단위 한도 (e2e)', () =>
       'Too many incorrect confirmation attempts',
     );
 
-    const blockedRevoke = await revokeOthers(user.accessToken, TEST_PASSWORD);
+    const blockedRevoke = await revokeOthers(session, TEST_PASSWORD);
     expect(blockedRevoke.status).toBe(429);
     expect(blockedRevoke.body.error.code).toBe('RATE_LIMITED');
     expect(blockedRevoke.body.error.message).toContain(
