@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-SHUTDOWN"
 title: "장애 복구와 안전 종료 — 안전 종료와 영속 재개 큐"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "f91a1c429bed1567e1251009da13d9a761e93ab74827c985a22d29ae4682108c"
+content_hash: "2bc2d159fb32ab5a1a30ca7263b8ae5997c4fd21680f6dd64f41116bc5e2750e"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-6WSCPE"
 source_paths: []
-mirror_sha256: "62f2e800fa6c8c8f5164d7981baa8b0e0167adf797c6a2f5ed2b8ec6f5378e95"
-etag: "sha256-b748f86780467a4dc2229dfc59d66edde01317fe46d72ae6628bb9ced949768a"
+mirror_sha256: "5faf077cc7724c28e122a34b152fb5babf3ffd4948bb2f494105adba5b719edc"
+etag: "sha256-31cca98258e67715ce2d42ab24b4e031657a9298221aa01c68826912a27b920d"
 ---
 ## 개요
 
@@ -42,10 +42,10 @@ SIGTERM 을 받았을 때의 절차다. k8s 재배포, Docker Compose `docker co
 - 멈출 워커는 `DiscoveryService` 로 찾는다. `@Processor` 로 등록된 이 인스턴스의 워커가 대상이다. `DiscoveryService` 가 배선되지 않으면 경고만 남기고 워커 pause 와 강제 close 를 건너뛴다. 그래서 운영 모듈 `ExecutionEngineModule` 은 `DiscoveryModule` 을 import 한다. pause 가 실패한 워커는 경고를 남기고 끝난 것으로 센다.
 - 노드 실행은 실행 시작 때 `ShutdownStateService.registerInFlight` 로 등록되고 끝날 때 해제된다(try 첫 줄과 finally).
 - 유예 시간이 지나면 **이 인스턴스가 추적 중인** 노드 실행과 실행만 대상으로(`WHERE id IN (...)`) 각각 원자 UPDATE 로 `failed` + `error.code='SERVER_INTERRUPTED'` 로 표시한다. 그다음 진행 중 작업이 하나라도 남았으면 이 인스턴스의 워커를 모두 강제 close 한다. 그래서 `@nestjs/bullmq` 의 워커 close 도 유예 시간 안에 끝난다. 강제 close 한 실행 큐 작업은 잠금이 만료되면 stalled 로 다른 워커에 재배달될 수 있고, 실행이 `failed` 라 버려진다.
-- 노드와 노드 사이(한 노드를 해제하고 다음 노드를 등록하기 전)에 유예 시간이 끝나면 표시할 노드 실행이 없다. 실행은 `running` 으로 남고 강제 close 한 작업은 워커 크래시처럼 [운영 중 stalled 재배달](CLE-EXEC-RECOVERY-REDRIVE.md#운영-중-stalled-재배달) 로 재구동한다.
-- 노드 경계의 취소 확인(`assertExecutionNotCancelled`)은 `cancelled` 만 본다. 그래서 유예 시간이 지나 실행을 `failed` 로 표시한 뒤에도 프로세스가 끝날 때까지 dispatch 반복문이 다음 노드를 돌릴 수 있다. 이 틈은 NERV Task `CLE-T-6WSCPE` 가 맡는다.
+- 노드와 노드 사이(한 노드를 해제하고 다음 노드를 등록하기 전)에 유예 시간이 끝나면 표시할 노드 실행이 없다. 실행은 `running` 으로 남고 강제 close 한 작업은 워커 크래시처럼 [운영 중 stalled 재배달](CLE-EXEC-RECOVERY-REDRIVE.md#운영-중-stalled-재배달) 로 재구동한다. 이때는 실행 신호도 끊지 않는다.
+- 표시한 실행은 `ShutdownStateService.onInterrupted` 로 그 세그먼트의 실행 신호를 abort 한다. 진행 중 노드는 외부 I/O 를 끊고 노드 실행과 실행을 표시와 같은 `failed` + `SERVER_INTERRUPTED` 로 마감한다([노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 8 · 23). 노드 경계 확인도 이 표시를 보고 dispatch 를 멈춘다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 10). 그래서 표시한 뒤 같은 프로세스가 다음 노드를 돌리지 않는다.
 
-끊긴 노드 실행과 실행은 `cancelled` 가 아니라 `failed` 다. 안전 종료를 노드 취소 신호로 이어도(NERV Task `CLE-T-6WSCPE`) 같은 상태로 기록한다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23 에 있고 결정 근거는 이 문서 Rationale 「끊긴 노드는 정책과 상관없이 `failed` 로 끝낸다」에 있다.
+끊긴 노드 실행과 실행은 `cancelled` 가 아니라 `failed` 다. 노드 취소 신호로 진행 중 노드를 끊어도 같은 상태로 기록한다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23 에 있고 결정 근거는 이 문서 Rationale 「끊긴 노드는 정책과 상관없이 `failed` 로 끝낸다」에 있다.
 
 | 환경 변수 | 기본값 | 설명 |
 | --- | --- | --- |
@@ -100,8 +100,8 @@ SIGTERM 을 받았을 때의 절차다. k8s 재배포, Docker Compose `docker co
 원래 4단계는 유예 시간을 넘긴 노드의 실행을 노드 에러 처리 정책대로 처리한다고 적었다. `stop` 이면 실행이 `failed` 로 끝나고 `continue` 면 다음 노드로 진행하며 다른 인스턴스가 미완료 세그먼트를 이어받을 수도 있다는 약속이었다. 노드 에러 처리 정책 enum 에는 `continue` 가 없고 구현은 늘 노드 실행과 실행을 `failed` 로 끝냈다. 사람 결정(2026-11-14, 질문 `01a1d831-1847-7708-9d89-32bc5322ea64` · `01a1d831-1cd9-77a3-bff3-024ba0abd51b`)으로 약속을 거두고 구현을 계약으로 삼았다.
 
 - **에러 처리 정책을 보지 않는다**: 끊긴 노드는 외부 호출이나 부수효과를 반쯤 끝낸 상태일 수 있다. 그 출력으로 다음 노드를 돌리면 결과를 예측할 수 없다. 실행 전체를 `failed` 로 끝내고 사용자가 재실행하는 쪽이 결과를 읽기 쉽다. 취소된 노드에 노드 에러 처리 정책을 쓰지 않는 것([노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 20)과 같은 이유다.
-- **상태는 `cancelled` 가 아니라 `failed` 다**: 노드를 돌리던 중에 서버가 끊은 중단은 사용자가 의도한 멈춤이 아니고 부수효과가 반쯤 남았을 수 있다. 노드를 시작하기 전에 회수하는 큐 대기 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)나 재개 인프라 실패(`RESUME_*`)가 실행을 `cancelled` 로 끝내는 것과는 경우가 다르다. 부팅 복구 스캔이 크래시로 남은 행을 닫을 때도 `failed` 를 쓴다([크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md)). 안전 종료를 노드 취소 신호로 이어도 상태가 바뀌지 않도록 [노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23 이 생산자 태그로 가른다.
-- **다른 인스턴스는 이어받지 않는다**: 실행을 `failed` 로 표시한 뒤 프로세스가 끝나면 그 실행의 `execution-run` 작업이 stalled 로 다른 워커에 재배달될 수 있다. 재배달을 받은 워커는 실행 상태가 `pending` 도 `running` 도 아니면 작업을 버린다. 그래서 같은 실행에 새 세그먼트가 시작되지 않고 [크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md#남은-zombie-race) 의 세그먼트 직렬화 불변식과 부딪치지 않는다. 표시한 뒤에도 같은 프로세스의 dispatch 반복문이 다음 노드를 돌릴 수 있는 틈(「안전 종료」 구현 항목, NERV Task `CLE-T-6WSCPE`)은 그 프로세스 안의 일이고 새 세그먼트를 만들지 않는다.
+- **상태는 `cancelled` 가 아니라 `failed` 다**: 노드를 돌리던 중에 서버가 끊은 중단은 사용자가 의도한 멈춤이 아니고 부수효과가 반쯤 남았을 수 있다. 노드를 시작하기 전에 회수하는 큐 대기 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)나 재개 인프라 실패(`RESUME_*`)가 실행을 `cancelled` 로 끝내는 것과는 경우가 다르다. 부팅 복구 스캔이 크래시로 남은 행을 닫을 때도 `failed` 를 쓴다([크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md)). 안전 종료가 노드 취소 신호로 노드를 끊어도 상태가 바뀌지 않도록 [노드 취소](CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23 이 생산자 태그로 가른다.
+- **다른 인스턴스는 이어받지 않는다**: 실행을 `failed` 로 표시한 뒤 프로세스가 끝나면 그 실행의 `execution-run` 작업이 stalled 로 다른 워커에 재배달될 수 있다. 재배달을 받은 워커는 실행 상태가 `pending` 도 `running` 도 아니면 작업을 버린다. 그래서 같은 실행에 새 세그먼트가 시작되지 않고 [크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md#남은-zombie-race) 의 세그먼트 직렬화 불변식과 부딪치지 않는다. 표시한 뒤 같은 프로세스의 dispatch 반복문은 노드 경계에서 표시를 보고 멈춘다(2026-11-29, `CLE-T-6WSCPE`. 그전에는 다음 노드를 돌릴 수 있었지만 새 세그먼트를 만들지는 않았다).
 - **기각: `continue` 를 노드 에러 처리 정책으로 정의하기**: 끊긴 노드 뒤를 이어 돌리려면 인스턴스 사이에서 세그먼트를 넘겨받는 재개 경로를 새로 만들어야 한다. 그렇게 해도 반쯤 끝난 부수효과 문제는 남는다. 이 방향을 맡던 NERV Task `CLE-T-FTBSKJ` 는 닫았다.
 - **기각: `cancelled` 로 바꾸기**: 이미 구현하고 테스트한 `failed` + `SERVER_INTERRUPTED` 계약을 바꿔야 한다. [실행 데이터와 흐름](CLE-EXEC-DATA.md) 의 상태별 에러 코드 표와 [에러 코드 카탈로그 — 워크플로우 실행](../CLE-API/CLE-API-ERRCODES-EXEC.md) 도 함께 바뀐다. 실패 목록에서 서버 중단이 빠지는 것에 비해 얻는 것이 없다.
 
@@ -142,7 +142,8 @@ pause 가 실패하거나 `DiscoveryService` 가 배선되지 않아도 경고�
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/execution-engine/shutdown/shutdown-state.service.ts` (안전 종료)
+- `codebase/backend/src/modules/execution-engine/shutdown/shutdown-state.service.ts` (안전 종료, 표시한 실행의 중단 콜백 `onInterrupted`)
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`armSegmentAbort` 세그먼트 신호, `assertNodeBoundary` 노드 경계 관측)
 - `codebase/backend/src/modules/workflows/workflows.controller.ts` (수동 실행 진입점 두 곳의 `SERVER_SHUTTING_DOWN` 503 거부)
 - `codebase/backend/src/modules/execution-engine/execution-engine.module.ts` (`DiscoveryModule` import. 종료 때 멈출 워커를 찾는 데 쓴다)
 - `codebase/backend/src/modules/execution-engine/shutdown/shutdown-state.service.spec.ts` (안전 종료 단위 테스트)
