@@ -2,19 +2,19 @@
 id: "CLE-CHAT-CORE-LISTENER"
 title: "채팅 채널 — 어댑터 라이프사이클과 listener 레지스트리"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-CORE"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-CORE"]
 area: "CLE-CHAT"
-content_hash: "aba32a9ca54c779e9c7015e411d2c75cc5c1df15103ce0ae77d0cb1b8123e920"
+content_hash: "6df5449b61b53beab1e052cbeb707457bb1d99b02717dcf4076e586f41ca6d52"
 read_as: "approved_fallback"
-task: "CLE-T-0H4C8C"
+task: "CLE-T-0VHD0T"
 source_paths: []
-mirror_sha256: "a934212cc8fd2bd2c3dd181cc99c057d2d65c895b4aa60226dfe0278caff2f95"
-etag: "sha256-819948c6ba99de45452574e5f0a249920109e96f7a88b217dd4f2cca3dd7a01b"
+mirror_sha256: "ca7b42bf6d26592361329d5286ee980714a08c67d30d608846b9276bd1f91c3b"
+etag: "sha256-4d7f4b74d7ad4bc78cfeee3b819d58f0f6403dd899e907e713fac5708c018561"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-819948c6ba99de45452574e5f0a249920109e96f7a88b217dd4f2cca3dd7a01b"
 - **해제**: 트리거 행을 없애는 네 경로(트리거 화면 삭제, 스케줄 화면 삭제, 워크플로우 삭제, 워크스페이스 삭제. [트리거 관리 「자원 정리」](../CLE-TRIG/CLE-TRIG-MANAGE.md#자원-정리))의 행 삭제 전 외부 해제 단계에서 항목을 반드시 해제한다. 해제하는 트리거의 범위와 순서는 [레지스트리 변경의 전파](#레지스트리-변경의-전파) 가 정한다.
 - **`teardownChannel()` 을 부르는 경로**: 위 네 경로와 [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md) 의 쓰기 보상뿐이다. 쓰기 보상은 행을 쓰지 못한 요청이 만든 프로바이더 등록을 되돌리는 것이다. 그 요청은 레지스트리에 등록하지 않았으므로 해제할 항목도 변경 메시지도 없다.
 - **스케줄 트리거**: 채팅 채널을 둘 수 없어 등록되지 않는다.
-- **거르기**: `handle()` 은 DB 조회 전에 `registry.has(triggerId)` 로 거르고 미등록 트리거는 경고 로그를 남기고 건너뛴다. 레지스트리에 항목이 있어도 DB 에 트리거가 없으면 경고 로그를 남기고 건너뛴다. 이 DB 조회는 `is_active` 로 거르지 않는다. 이유는 R8 에 있다.
+- **거르기**: `handle()` 은 DB 조회 전에 `registry.has(triggerId)` 로 거르고 미등록 트리거는 건너뛴다. 이벤트에 `routing.chatChannel` 이 있는 채팅 채널 실행이면 경고 로그를 남기고, 없으면 debug 로그만 남긴다. 레지스트리에 항목이 있어도 DB 에 트리거가 없으면 경고 로그를 남기고 건너뛴다. 이 DB 조회는 `is_active` 로 거르지 않는다. 이유는 R8 에 있다.
 - **일괄 등록**: 서버 인스턴스가 시작할 때와 `chat-channel:listener` 구독이 확립될 때마다 `isActive=true AND config.chatChannel IS NOT NULL` 트리거를 DB 에서 한 번에 등록한다.
 - **서버 인스턴스 사이**: 레지스트리는 서버 인스턴스마다 따로 있다. 등록 · 해제는 Redis pub/sub 채널 `chat-channel:listener` 로 다른 서버 인스턴스에 알린다. 알리는 규칙은 [레지스트리 변경의 전파](#레지스트리-변경의-전파) 에 있고 근거는 R-CC-30 이다.
 
@@ -158,7 +158,7 @@ dispatcher 의 DB 조회를 `is_active` 로 거르지 않는 이유는 끈 트�
 
 **알리는 범위.** 켜는 PATCH 의 등록만이 아니라 생성 · `chatChannel` 이 실린 PATCH 의 등록과 트리거 행을 없앨 때의 해제도 알린다. 프로세스 안에서만 바꾸면 생성 경로에 같은 빈틈이 남는다. 지운 트리거가 다른 서버 인스턴스의 레지스트리에 남으면 그 서버 인스턴스는 그 트리거의 이벤트마다 DB 를 읽는다. 삭제 뒤 이벤트 차단은 DB 조회로 유지된다. 잃는 것은 R8 의 DB 왕복 절감뿐이다. 스케줄 트리거와 채팅 채널이 없는 웹훅 트리거는 레지스트리에 든 적이 없으므로 그 삭제 요청에는 Redis 왕복을 더하지 않는다. 레지스트리도 함께 보는 것은 `config.chatChannel` 이 없는데 항목이 남은 트리거도 해제하기 위해서다.
 
-**선행 기준의 예외.** pub/sub 를 쓸 신호의 기준은 선행 결정 둘이 정했다. [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) Rationale 「풀 캐시 무효화에 Redis pub/sub 방송 채택」 은 «캐시 무효화는 유실돼도 해시 비교로 정합성이 보장되는 best-effort 라 가벼운 pub/sub 가 맞다» 고 적었다. [실행 복구](../CLE-EXEC/CLE-EXEC-RECOVERY.md) Rationale 「영속 재개 큐와 안전 종료」 는 재개 신호를 BullMQ 영속 큐로 옮겼다. pub/sub 를 유지하는 안을 기각한 이유는 «at-most-once 한계를 돌아갈 뿐 근본 해결이 아니다» 였다. 이 결정은 두 기준보다 느슨하다. 등록 메시지를 잃으면 그 서버 인스턴스의 dispatcher 가 그 트리거 실행의 이벤트를 건너뛰어 채팅 채널로 메시지가 나가지 않는다. 실행은 그대로 진행되고 결과도 저장된다. 다만 채팅 채널로 입력을 묻는 실행이면 사용자가 질문을 받지 못해 대기 상태가 이어질 수 있다. 유실을 메우는 장치는 구독이 다시 붙을 때의 일괄 등록(「놓친 메시지」)뿐이다. 해제 메시지를 잃으면 R8 의 DB 왕복 절감만 잃는다. 그래도 선행 기준의 예외를 받아들인다. 예외의 범위는 구독 연결이 이어진 동안의 발행 실패와 유실이다. 구독이 끊긴 사이의 변경은 일괄 등록이 메운다. 근거는 둘이다. 첫째, Redis 서버가 응답하지 않으면 같은 서버를 쓰는 실행 시작 큐(`execution-run`)에도 작업을 넣지 못해 새 실행이 시작되지 않는다. 그래서 그 장애 동안에는 빠진 항목 때문에 메시지를 놓칠 새 실행도 생기지 않는다. 둘째, 발행 실패는 warn 로그로 남아 운영에서 볼 수 있다. 실행 복구 Rationale 「영속 재개 큐와 안전 종료」 의 「best-effort 교환」 도 채팅 채널 안내 실패가 실행 재개를 막지 않게 했다. BullMQ 큐는 작업 하나를 워커 하나가 가져가므로 모든 서버 인스턴스에 같은 변경을 알리는 데 맞지 않는다. 연결이 이어진 동안의 유실이 실제로 관찰되면 다시 본다. 관찰 수단은 dispatcher 가 레지스트리에 없는 트리거를 건너뛸 때 남기는 `listenerRegistry miss` warn 로그다. 지금은 채팅 채널이 아닌 트리거 실행(일반 웹훅 · 스케줄)의 이벤트에도 같은 경고가 찍힌다. 둘을 가르는 일은 NERV Task `CLE-T-0VHD0T` 가 맡는다.
+**선행 기준의 예외.** pub/sub 를 쓸 신호의 기준은 선행 결정 둘이 정했다. [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) Rationale 「풀 캐시 무효화에 Redis pub/sub 방송 채택」 은 «캐시 무효화는 유실돼도 해시 비교로 정합성이 보장되는 best-effort 라 가벼운 pub/sub 가 맞다» 고 적었다. [실행 복구](../CLE-EXEC/CLE-EXEC-RECOVERY.md) Rationale 「영속 재개 큐와 안전 종료」 는 재개 신호를 BullMQ 영속 큐로 옮겼다. pub/sub 를 유지하는 안을 기각한 이유는 «at-most-once 한계를 돌아갈 뿐 근본 해결이 아니다» 였다. 이 결정은 두 기준보다 느슨하다. 등록 메시지를 잃으면 그 서버 인스턴스의 dispatcher 가 그 트리거 실행의 이벤트를 건너뛰어 채팅 채널로 메시지가 나가지 않는다. 실행은 그대로 진행되고 결과도 저장된다. 다만 채팅 채널로 입력을 묻는 실행이면 사용자가 질문을 받지 못해 대기 상태가 이어질 수 있다. 유실을 메우는 장치는 구독이 다시 붙을 때의 일괄 등록(「놓친 메시지」)뿐이다. 해제 메시지를 잃으면 R8 의 DB 왕복 절감만 잃는다. 그래도 선행 기준의 예외를 받아들인다. 예외의 범위는 구독 연결이 이어진 동안의 발행 실패와 유실이다. 구독이 끊긴 사이의 변경은 일괄 등록이 메운다. 근거는 둘이다. 첫째, Redis 서버가 응답하지 않으면 같은 서버를 쓰는 실행 시작 큐(`execution-run`)에도 작업을 넣지 못해 새 실행이 시작되지 않는다. 그래서 그 장애 동안에는 빠진 항목 때문에 메시지를 놓칠 새 실행도 생기지 않는다. 둘째, 발행 실패는 warn 로그로 남아 운영에서 볼 수 있다. 실행 복구 Rationale 「영속 재개 큐와 안전 종료」 의 「best-effort 교환」 도 채팅 채널 안내 실패가 실행 재개를 막지 않게 했다. BullMQ 큐는 작업 하나를 워커 하나가 가져가므로 모든 서버 인스턴스에 같은 변경을 알리는 데 맞지 않는다. 연결이 이어진 동안의 유실이 실제로 관찰되면 다시 본다. 관찰 수단은 dispatcher 가 레지스트리에 없는 트리거를 건너뛸 때 남기는 `listenerRegistry miss` warn 로그다. 이 경고는 이벤트에 `routing.chatChannel` 이 있는 채팅 채널 실행에만 남는다. 채팅 채널이 아닌 트리거 실행(일반 웹훅 · 스케줄)은 debug 로그로 건너뛰므로 이 관찰 수단에 섞이지 않는다(2026-12-03, NERV Task `CLE-T-0VHD0T`).
 
 **R4 와의 관계.** [R4](CLE-CHAT-CORE-FLOW.md#r4-단일-sink-를-직접-구독한다) 는 실행 이벤트를 Redis pub/sub 로 돌리지 않는다고 정했다. 이 결정도 실행 이벤트는 그대로 프로세스 안 `executionEvents$` 로 받는다. pub/sub 로 오가는 것은 레지스트리의 등록 · 해제뿐이고 트리거를 만들고 켜고 지울 때만 생긴다.
 
