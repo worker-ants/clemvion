@@ -185,10 +185,21 @@ export function sseErrorDetail(e: unknown): string {
 const GENERIC_ERROR_MESSAGE = WIDGET_STRINGS.ko["error.generic"];
 
 /**
+ * 예외를 console 에 찍을 문자열로 바꾼다. 토큰은 지운다.
+ *
+ * `useEiaSession` 과 이 모듈의 예외 경고 로그는 이 함수를 거친다. `openStream` 이 동기 throw 하면 그 예외 메시지에
+ * 토큰이 쿼리로 실린 SSE URL 이 들어 있다. 호출부마다 `redactToken(...)` 을 손으로 적으면 한 곳이 빠질 때 토큰이
+ * 새어 나간다.
+ */
+export function redactedMessage(e: unknown): string {
+  return redactToken(e instanceof Error ? e.message : String(e));
+}
+
+/**
  * 진단 원문은 console 에만 남기고(운영 추적) UI 에는 generic 문구를 돌려준다.
  * **redact 한다** — `openStream` 이 동기 throw 하면 그 예외 메시지에 토큰이 쿼리로 실린 SSE URL 이 들어 있다.
  */
 export function errMessage(e: unknown): string {
-  console.warn("[widget] conversation error:", redactToken(e instanceof Error ? e.message : String(e)));
+  console.warn("[widget] conversation error:", redactedMessage(e));
   return GENERIC_ERROR_MESSAGE;
 }

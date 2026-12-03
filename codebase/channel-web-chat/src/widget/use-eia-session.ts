@@ -6,7 +6,6 @@ import {
   EiaError,
   classifyCommandError,
   isTerminalAuthError,
-  redactToken,
   validationFieldErrors,
   type EventSourceLike,
 } from "@/lib/eia-client";
@@ -31,6 +30,7 @@ import {
   decideAfterSeed,
   errMessage,
   isEmbedAllowed,
+  redactedMessage,
   sseErrorDetail,
   type SeedOptions,
   type SeedOutcome,
@@ -482,10 +482,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // 술어는 `lib/eia-client` 와 공유한다. 같은 판정이 주기 갱신의 재시도 여부에도 쓰여서 한쪽만
         // 고치면 두 경로가 갈린다.
         if (!isTerminalAuthError(refreshErr)) {
-          console.warn(
-            "[widget] token refresh failed (non-terminal):",
-            redactToken(refreshErr instanceof Error ? refreshErr.message : String(refreshErr)),
-          );
+          console.warn("[widget] token refresh failed (non-terminal):", redactedMessage(refreshErr));
           // **`"continue"` 를 돌려주면 안 된다.** 그 값은 "호출부가 진행해도 된다" 는 뜻인데,
           // 여기서는 토큰이 **여전히 죽어 있다**(`getStatus` 가 `401` 을 줬고 refresh 는 못
           // 살렸다). 진행하면 거부된 토큰으로 **새 SSE 를 열어** `streaming` 에 고착된다.
@@ -670,10 +667,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         if (err instanceof EiaError && err.status === 401)
           return recoverFromExpiredToken(client, session, gen);
 
-        console.warn(
-          "[widget] getStatus seed failed:",
-          redactToken(err instanceof Error ? err.message : String(err)),
-        );
+        console.warn("[widget] getStatus seed failed:", redactedMessage(err));
         return "continue"; // soft-fail — 그 외 오류는 종료로 오판하지 않는다.
       }
     },
@@ -852,7 +846,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         return;
       }
       // 서버 원문은 콘솔에만 남긴다. 화면에는 catalog 문구만 보인다(REQ-WCSEC-026).
-      console.warn("[widget] command failed:", redactToken(err instanceof Error ? err.message : String(err)));
+      console.warn("[widget] command failed:", redactedMessage(err));
       if (kind === "unauthorized") {
         const outcome = await recoverFromExpiredToken(ctx.client, ctx.session, ctx.gen);
         // `ended` 는 갱신이 거부돼 그 안에서 종료로 확정했고 `stale` 은 그 사이 세계가 바뀌었다.
@@ -999,10 +993,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       void client
         .interact(prevSession.endpoints, prevSession.token, { command: "cancel", reason: "user_new_chat" })
         .catch((e) =>
-          console.warn(
-            "[widget] newChat cancel 명령 실패(로컬 재시작 진행):",
-            redactToken(e instanceof Error ? e.message : String(e)),
-          ),
+          console.warn("[widget] newChat cancel 명령 실패(로컬 재시작 진행):", redactedMessage(e)),
         );
     }
     void start();
@@ -1047,10 +1038,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       try {
         await client.interact(session.endpoints, session.token, command);
       } catch (e) {
-        console.warn(
-          "[widget] endConversation 명령 실패(로컬 종료 진행):",
-          redactToken(e instanceof Error ? e.message : String(e)),
-        );
+        console.warn("[widget] endConversation 명령 실패(로컬 종료 진행):", redactedMessage(e));
       }
     }
   }, [phase, pending, resetSessionRefs, finalizeEnded]);
