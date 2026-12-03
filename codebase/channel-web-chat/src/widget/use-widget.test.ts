@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { mergeBootConfig, refreshDelayMs, safeApiBase, shouldAbortAfterSeed, sseErrorDetail, TOKEN_REFRESH_MIN_DELAY_MS, type SeedOutcome } from "./use-widget";
+import { mergeBootConfig, refreshDelayMs, safeApiBase, TOKEN_REFRESH_MIN_DELAY_MS } from "./use-widget";
+import { shouldAbortAfterSeed, sseErrorDetail, type SeedOutcome } from "./use-eia-session";
 import type { BootMessage } from "./host-bridge";
 
 // refreshDelayMs 본 검증은 use-token-refresh.test.ts 로 이관(God hook 분리, §B). 여기서는 use-widget 의

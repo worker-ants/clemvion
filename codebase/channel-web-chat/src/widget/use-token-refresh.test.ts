@@ -95,11 +95,12 @@ describe("useTokenRefresh (fake timer)", () => {
     const clientRef: { current: EiaClient | null } = {
       current: { refreshToken } as Pick<EiaClient, "refreshToken"> as EiaClient,
     };
-    const refs: Parameters<typeof useTokenRefresh>[0] = {
+    // 훅은 세대를 읽기 전용으로 받는다. 테스트는 소유자 역할이라 쓸 수 있는 ref 로 둔다.
+    const refs: Omit<Parameters<typeof useTokenRefresh>[0], "worldGenRef"> & { worldGenRef: { current: number } } = {
       sessionRef: { current: session(over) },
       clientRef,
       configRef: { current: { triggerEndpointPath: "t1", apiBase: "http://api.test/api" } as BootMessage },
-      // 실제 소유자(useWidget)가 무효화 시 증가시키는 세대 — 테스트는 직접 조작해 "세계가 바뀜"을 흉내낸다.
+      // 실제 소유자(useEiaSession)가 무효화 시 증가시키는 세대 — 테스트는 직접 조작해 "세계가 바뀜"을 흉내낸다.
       worldGenRef: { current: 0 },
       onRefreshed,
     };
