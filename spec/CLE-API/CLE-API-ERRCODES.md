@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 46
+version: 47
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "7c4863b546681f21504d74736095f75f222280ad4159f555bf07f791ff108ff2"
+content_hash: "a1c2eee243cac0eef9cacd0ac5d0acaf43a5e77ae2210fdf6b6420198c09f127"
 read_as: "approved_fallback"
-task: "CLE-T-BN449Z"
+task: "CLE-T-GJ974X"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "9dedc0a893c483562e55ebe8bf78afd190bb3b0e5690c3c8387f776f9d0676b1"
-etag: "sha256-b1eab077dd50cd02dee4784f066508c016b2d31fdd401ed70d49b5e9e8189c52"
+mirror_sha256: "8be70c281781b805be99dbedd5aeb623ecaf70c515034c44ea6d175f2407cb4b"
+etag: "sha256-d8fa97d893d72b9498c826030badfcac3c5a5d1d008b31c0b7a9c6cc96e6a33c"
 ---
 > 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 는 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -150,7 +150,6 @@ etag: "sha256-b1eab077dd50cd02dee4784f066508c016b2d31fdd401ed70d49b5e9e8189c52"
 
 - **`ASSISTANT_STREAM_FAILED` 의 원인 묶음**: §6.25 의 `ASSISTANT_STREAM_FAILED` 한 코드에 클라이언트 생성 실패(모델 설정 값 오류 · 키 복호화 실패 등), 모델 설정 조회 실패(DB 장애 등), 서비스 내부 실패가 함께 담긴다. 설정 값 오류는 다시 보내도 같은 결과지만 나머지는 일시적일 수 있어 규칙 6 과 맞지 않을 수 있다. 코드를 나눌지 결정이 필요하다. 같은 429 · SDK 요청 타임아웃이 프로바이더에 따라 다른 코드로 나가던 규칙 4 의 어긋남은 2026-11-14 에 풀었다([LLM 클라이언트 · AI 어시스턴트 「어시스턴트 스트림 코드의 프로바이더 분기를 없앴다」](CLE-API-ERRCODES-LLM.md#어시스턴트-스트림-코드의-프로바이더-분기를-없앴다)).
 - **비밀번호 재설정 실패의 두 원인**: `POST /api/auth/reset-password` 는 토큰 무효 · 만료와 새 비밀번호 규칙 위반을 모두 400 `VALIDATION_ERROR` 로 돌려준다. 원인이 갈리면 코드로 가르는 규칙 4 · 6 과 맞지 않는다. 코드를 나눌지는 NERV Task `CLE-T-DTVTM9` 에서 정한다([가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) 「미결 사항」).
-- **평문 보기 재확인 실패의 `AUTH_FAILED`**: 인증 설정 평문 보기(`POST /api/auth-configs/:id/reveal`)는 계정에 비밀번호가 없거나(소셜 로그인 전용 계정) 재확인 비밀번호가 틀리면 401 `AUTH_FAILED` 로 거절한다. 웹훅 인증 실패 코드를 다른 조건에 함께 써서 규칙 6 과 맞지 않는다. 재확인을 공용 `verifyPasswordForUser` 로 옮기면 다른 재확인 경로와 같은 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 가 되어 규칙 6 에 맞는다. 옮기는 일은 NERV Task `CLE-T-GJ974X` 가 맡는다([에러 코드 카탈로그 — 웹훅 · 트리거 · 채팅 채널](CLE-API-ERRCODES-TRIGGER.md) 의 `AUTH_FAILED` 행).
 
 ## 구현 위치
 
@@ -167,7 +166,8 @@ etag: "sha256-b1eab077dd50cd02dee4784f066508c016b2d31fdd401ed70d49b5e9e8189c52"
 - `codebase/backend/src/modules/integrations/integration-oauth.service.ts` (통합 OAuth 흐름의 `OAUTH_*` 와 Cafe24 · MakeShop 설치 · 연결의 `CAFE24_*` · `MAKESHOP_*` 발행. §6.21)
 - `codebase/backend/src/modules/integrations/third-party-oauth.controller.ts` (설치 엔드포인트의 `CAFE24_INSTALL_*` · `MAKESHOP_INSTALL_*` 발행. §6.21)
 - `codebase/backend/src/modules/mcp/mcp-error-codes.ts` (`MCP_ERROR_CODES`. §6.23 의 MCP 코드 목록)
-- `codebase/backend/src/modules/executions/background-runs/background-runs.service.ts` (Background Runs 의 `INVALID_CURSOR` · `EXECUTION_NOT_FOUND` · `BACKGROUND_RUN_NOT_FOUND` 발행. §6.24)
+- `codebase/backend/src/modules/executions/background-runs/background-runs.service.ts` (Background Runs 의 `EXECUTION_NOT_FOUND` · `BACKGROUND_RUN_NOT_FOUND` 발행. §6.24)
+- `codebase/backend/src/common/utils/keyset-cursor.ts` (keyset 커서 디코더의 `INVALID_CURSOR` 발행. Background Runs 와 로그인 이력 `GET /api/users/me/login-history` 가 함께 쓴다. §6.24)
 
 ## Rationale
 
