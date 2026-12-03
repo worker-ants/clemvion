@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "36db992713a0a7acd4dca1390c873f3be36fed72e842924e25c44dfafa24929d"
+content_hash: "a29694d3cef6eac5b25084902aeb7df443263dd7c8b34608d26e9d6cacf3c5e4"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-PBBFHJ"
 source_paths: []
-mirror_sha256: "66cab68783d0c640c66cf246a58965696d16773541a016f63d3cf17c707c84ee"
-etag: "sha256-a47a2b20a65bd4c90da840b49e3d072fffef7719f8b1e31a134acfa64b08ccac"
+mirror_sha256: "6b189b6db7274a1734ee6a18efa3e512b8d7a3c3990ff328b9e7d7b6a3ceff14"
+etag: "sha256-195d992d1311204fd5172fa66b37e966a8a7af5e4aeef1a11579bfb9c6d69bee"
 ---
 ## 개요
 
@@ -63,9 +63,11 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 
 두 클라이언트는 노드 취소 신호로 생긴 `AbortError` 를 통합의 연속 전송 실패 카운터(`consecutive_network_failures`)에 넣지 않는다. 자체 타임아웃은 실제 전송 실패라서 센다. 429 재시도 대기와 401 토큰 갱신 전에는 이전 시도의 타이머와 리스너를 먼저 정리한다. 재시도 호출이 자기 controller 를 새로 걸기 때문이다. 정리하지 않으면 이전 타이머가 이미 끝난 요청을 취소하고 재시도마다 리스너가 쌓인다.
 
+두 클라이언트의 429 재시도 대기와 BullMQ 토큰 갱신 작업 대기(선제 갱신 · 401 반응 갱신)는 노드 취소 신호가 오면 바로 끝난다. 공용 헬퍼 `waitUnlessAborted` 가 기다림을 그만두고 fetch 와 같은 `AbortError` 를 던진다. 429 대기 중에 취소되면 재시도하지 않는다. 기다리던 갱신 작업은 큐에서 지우지 않는다. 큐가 묶이지 않은 in-process 갱신은 노드가 취소돼도 끝까지 기다린다. 두 결정의 이유는 아래 Rationale 에 있다.
+
 ## 구현 현황
 
-2026-07-28 코드 대조 기준이다. 노드별 취소 에러 분류와 공용 연쇄 헬퍼에 관한 행은 2026-10-10, AI 노드 취소 에러 분류 행은 2026-10-31, AI 노드 신호 전파 행은 2026-11-14, Cafe24 · MakeShop · DB 노드 행과 HTTP 노드 신호 전파 행은 2026-11-19 코드 대조 기준이다.
+2026-07-28 코드 대조 기준이다. 노드별 취소 에러 분류와 공용 연쇄 헬퍼에 관한 행은 2026-10-10, AI 노드 취소 에러 분류 행은 2026-10-31, AI 노드 신호 전파 행은 2026-11-14, DB 노드 행과 HTTP 노드 신호 전파 행은 2026-11-19, Cafe24 · MakeShop 노드 행은 2026-12-03 코드 대조 기준이다.
 
 | 항목 | 상태 | 비고 |
 | --- | --- | --- |
@@ -78,8 +80,8 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 | Parallel `cancel-others-on-fail` 통합 | ✅ | `parallel-executor.ts` |
 | DB 노드 신호 전파·취소 에러 분류 | ✅ | 사전 확인과 진행 중 쿼리 취소(`database-query.handler.ts`). 취소로 생긴 `AbortError` 는 catch 첫 줄에서 `isAbortErrorLike` 로 판정해 활동 로그 없이 다시 던진다(규칙 3). 취소가 아닌 실패는 `failed` 활동 로그 1건을 남기고 에러 포트로 간다. 단위 테스트 `database-query.handler.spec.ts` |
 | Email 노드 신호 전파 | 🚧 | 사전 확인만(`send-email.handler.ts`). 진행 중 SMTP 중단은 일부러 택하지 않았다 |
-| MakeShop 노드 신호 전파·취소 에러 분류 | ✅ | `makeshop-api.client.ts` 가 공용 헬퍼로 연쇄하고(이미 취소된 경우 포함) 노드 취소 신호로 생긴 `AbortError` 를 다시 던진다. 타이머와 리스너는 응답 본문까지 유지하고 본문을 읽다 취소된 것도 다시 던진다. 노드 취소는 연속 전송 실패 카운터에 넣지 않는다. `makeshop.handler.ts` 도 그 `AbortError` 를 활동 로그 없이 다시 던진다. 둘 다 있어야 엔진이 `cancelled` 로 분류한다 |
-| Cafe24 노드 신호 전파·취소 에러 분류 | ✅ | MakeShop 과 같은 구조(`cafe24-api.client.ts`·`cafe24.handler.ts`) |
+| MakeShop 노드 신호 전파·취소 에러 분류 | ✅ | `makeshop-api.client.ts` 가 공용 헬퍼로 연쇄하고(이미 취소된 경우 포함) 노드 취소 신호로 생긴 `AbortError` 를 다시 던진다. 타이머와 리스너는 응답 본문까지 유지하고 본문을 읽다 취소된 것도 다시 던진다. 노드 취소는 연속 전송 실패 카운터에 넣지 않는다. `makeshop.handler.ts` 도 그 `AbortError` 를 활동 로그 없이 다시 던진다. 둘 다 있어야 엔진이 `cancelled` 로 분류한다. 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
+| Cafe24 노드 신호 전파·취소 에러 분류 | ✅ | MakeShop 과 같은 구조(`cafe24-api.client.ts`·`cafe24.handler.ts`). 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
 | 노드 실행 `cancelled` 상태, `AbortError` 분류, dispatch 사전 확인, `execution.node.cancelled` 이벤트 | ✅ | `NodeExecutionStatus.CANCELLED` enum 과 V069 마이그레이션. `markNodeCancelled` 가 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남기고 같은 값을 이벤트 `error` 로 보낸다. 신호 경로 한정이고 실행 중지는 [DB 관측 취소 가드 구현 현황](CLE-EXEC-CANCEL-DBGUARD.md#구현-현황) 이 맡는다 |
 
 dry-run 에서 모의 응답으로 대신한 호출은 외부 I/O 가 없어 진행 중에 끊을 대상이 없다. 이미 취소된 신호는 엔진의 dispatch 직전 확인(규칙 19)이 걸러 낸다.
@@ -91,7 +93,7 @@ chat-channel 은 노드가 아니다. `webhook` 트리거의 `config.chatChannel
 ## 구현 위치
 
 - `codebase/backend/src/nodes/core/abort-error.util.ts` (`isAbortErrorLike`, 이름으로 `AbortError` 를 가리는 노드 공용 판정. 통합 노드와 AI 노드가 함께 쓴다. 엔진 `isAbortError` 와 같은 판정인지는 `modules/execution-engine/abort-error-parity.spec.ts` 가 고정한다)
-- `codebase/backend/src/nodes/integration/_base/abort-cascade.util.ts` (`linkUpstreamAbort`·`isUpstreamAbort`, HTTP Request·Cafe24·MakeShop 공용)
+- `codebase/backend/src/nodes/integration/_base/abort-cascade.util.ts` (`linkUpstreamAbort`·`isUpstreamAbort`, HTTP Request·Cafe24·MakeShop 공용. `waitUnlessAborted` 는 Cafe24·MakeShop 의 429 대기와 큐 토큰 갱신 대기가 쓴다)
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts`
 - `codebase/backend/src/nodes/integration/cafe24/cafe24-api.client.ts`, `cafe24.handler.ts`
 - `codebase/backend/src/nodes/integration/makeshop/makeshop-api.client.ts`, `makeshop.handler.ts`
@@ -146,6 +148,22 @@ chat-channel 은 노드가 아니다. `webhook` 트리거의 `config.chatChannel
 HTTP Request 노드는 리스너만 본문까지 유지하고 자체 타임아웃 타이머는 본문을 읽기 전에 지우고 있었다. 같은 날 NERV Task `CLE-T-EFE3BW` 에서 타이머도 본문까지 유지하게 고쳐 세 노드가 같은 형태가 됐다([HTTP Request 노드 — 실행 로직](../CLE-NODE-INT/CLE-NODE-HTTP-EXEC.md#노드-자체-타임아웃이-응답-본문-읽기까지-덮는다)).
 
 노드 취소를 연속 전송 실패 카운터에 넣지 않는 것도 같은 작업에서 정했다. 취소된 형제 분기 셋이 건강한 통합을 `error(network)` 로 떨어뜨리면 안 되기 때문이다.
+
+### 취소된 노드는 429 대기와 큐 토큰 갱신을 기다리지 않는다
+
+결정일: 2026-11-28
+
+Cafe24 · MakeShop 클라이언트는 429 재시도 대기와 BullMQ 토큰 갱신 작업 대기에서 노드 취소 신호를 보지 않았다. 그래서 노드가 취소돼도 `Retry-After` 만큼 자거나 갱신 작업이 끝날 때까지 기다렸다. 2026-11-28 25차 조율 세션에서 권장안대로 진행하기로 했고 NERV Task `CLE-T-PBBFHJ` 에서 고쳤다. 두 대기는 이제 `waitUnlessAborted` 로 노드 취소 신호와 함께 기다린다.
+
+큐 갱신 작업은 취소하지 않는다.
+
+- 채택: 노드는 기다림만 그만두고 갱신 작업은 큐에 남긴다. 갱신 작업의 jobId 는 통합 id 라서 같은 통합의 다른 호출도 같은 작업을 기다린다. 취소는 갱신 실패가 아니므로 대기가 실패했을 때 하던 DB 재조회 판정도 하지 않고 `AbortError` 를 그대로 던진다.
+- 기각(작업 제거): 취소된 노드가 갱신 작업을 큐에서 지운다. 같은 작업을 기다리던 다른 호출의 갱신까지 끊기므로 기각했다.
+
+in-process 갱신은 노드 취소 신호와 함께 기다리지 않는다.
+
+- 채택: 큐가 묶이지 않은 경로(테스트 · 설정 누락)의 갱신은 끝까지 기다린다. 이 갱신은 호출부가 잡은 `withIntegrationLock` 안에서 돈다.
+- 기각(in-process 갱신도 겨루기): 노드가 중간에 손을 떼면 잠금은 풀리는데 갱신은 계속 돈다. 그 사이 다음 호출이 같은 리프레시 토큰으로 겹쳐 갱신할 수 있어 기각했다.
 
 ### 이웃 문서의 정합은 따로 맡긴다
 
