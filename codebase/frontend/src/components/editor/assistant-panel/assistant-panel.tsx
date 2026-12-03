@@ -35,6 +35,8 @@ export function AssistantPanel() {
   const setWorkflow = useAssistantStore((s) => s.setWorkflow);
   const approveActivePlan = useAssistantStore((s) => s.approveActivePlan);
   const continueAfterBudget = useAssistantStore((s) => s.continueAfterBudget);
+  const draftToRestore = useAssistantStore((s) => s.draftToRestore);
+  const clearDraftToRestore = useAssistantStore((s) => s.clearDraftToRestore);
 
   // Editor store (for snapshot)
   const workflowId = useEditorStore((s) => s.workflowId);
@@ -209,6 +211,8 @@ export function AssistantPanel() {
         streaming={isStreaming}
         onSend={(content) => void sendMessage(content, snapshot)}
         onStop={stop}
+        restoreDraft={draftToRestore}
+        onDraftRestored={clearDraftToRestore}
       />
     </aside>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Send, Square } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
@@ -9,6 +9,12 @@ interface MessageInputProps {
   streaming: boolean;
   onSend: (content: string) => void;
   onStop: () => void;
+  /**
+   * 세션이 만료돼 보내지 못한 글. 값이 오면 입력창에 다시 넣고
+   * `onDraftRestored` 를 부른다([어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR)).
+   */
+  restoreDraft?: string | null;
+  onDraftRestored?: () => void;
 }
 
 export function MessageInput({
@@ -16,10 +22,24 @@ export function MessageInput({
   streaming,
   onSend,
   onStop,
+  restoreDraft = null,
+  onDraftRestored,
 }: MessageInputProps) {
   const t = useT();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(restoreDraft ?? "");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // 렌더 중에 prop 변화를 반영한다(React 「prop 이 바뀔 때 state 조정」 패턴).
+  // null 로 돌아올 때도 기억을 비워서 같은 글이 다시 만료돼도 되돌린다.
+  const [lastRestored, setLastRestored] = useState(restoreDraft);
+  if (restoreDraft !== lastRestored) {
+    setLastRestored(restoreDraft);
+    if (restoreDraft != null) setValue(restoreDraft);
+  }
+
+  useEffect(() => {
+    if (restoreDraft != null) onDraftRestored?.();
+  }, [restoreDraft, onDraftRestored]);
 
   const handleSend = () => {
     const trimmed = value.trim();

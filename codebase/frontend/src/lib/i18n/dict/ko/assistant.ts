@@ -61,6 +61,7 @@ export const assistant = {
   executionNotInScope: "이 실행은 현재 워크플로우의 것이 아니에요.",
   sessionCreateFailedToast:
     "새 대화를 시작하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  sessionExpiredToast: "세션이 만료되었어요. 새 대화를 시작할게요.",
   responseFailedToast: "응답을 받지 못했어요. 같은 메시지를 다시 보내 주세요.",
   toolBadgeNode: "노드",
   toolBadgeRemoveNode: "− 노드",
