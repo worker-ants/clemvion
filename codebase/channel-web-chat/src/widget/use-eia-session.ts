@@ -145,8 +145,11 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *
    * **폐기 로직을 다시 넣지 말 것.** "실패한 부팅은 자기 리셋도 폐기한다" 는 직관적이지만 원리적으로
    * 구현할 수 없다. 지금 지워도 되는지는 다른 겹친 시도가 나중에 성공할지에 달렸고 그건 그 시점에 알 수
-   * 없다. 진입 시 일괄 폐기 · BLOCKED 한정 폐기 · 부팅 세대 소유권 어느 형태든 겹친 순서 하나에서 리셋을
-   * 잃는다. 폐기가 없으면 그 실패 유형이 존재할 수 없다(설계 결정은 사람). 회귀:
+   * 없다. 어느 형태든 겹친 순서 하나에서 리셋을 잃는다.
+   * - 진입 시 일괄 폐기: 앞서 접수된 리셋을 뒤에 들어온 시도가 지운다.
+   * - BLOCKED 한정 폐기: 차단된 시도와 성공하는 시도가 섞인 순서에서 지운다.
+   * - 부팅 세대 소유권: 먼저 진입했지만 아직 살아 있는 시도의 리셋을 지운다.
+   * 폐기가 없으면 그 실패 유형이 존재할 수 없다(설계 결정은 사람). 회귀:
    * `use-widget-eager-start.test.ts` 「겹친 부팅의 결과가 갈릴 때, 차단된 쪽이 살아있는 쪽의 리셋을 지우지 않는다」.
    *
    * **불변식 의존 주의**: 이 플래그는 `triggerEndpointPath` 를 **구분하지 않는다** — 리셋이 접수됐던
@@ -259,8 +262,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
     clearRefreshTimer();
     // 미뤄 둔 스트림 의사도 이 세계와 함께 폐기한다.
     //
-    // **이 줄을 지우는 뮤턴트는 생존한다.** 등가에 가까운 방어선이라
-    // 그렇다: 바로 위 `clearRefreshTimer()` 가 타이머를 끊어 teardown 이후 `onRefreshed` 자체가
+    // **이 줄을 지우는 뮤턴트는 생존한다(지워도 위젯 스위트가 전부 초록이다. 실측).** 등가에 가까운
+    // 방어선이라 그렇다: 바로 위 `clearRefreshTimer()` 가 타이머를 끊어 teardown 이후 `onRefreshed` 자체가
     // 발화하지 않고, 새 세계가 정상 경로로 스트림을 열면 `openStream` 내부 게이트가 다시 막는다.
     // 즉 **지금의 호출 순서와 자매 가드 두 개에 의존해서만** 무해하다 — 그 중 하나라도 바뀌면
     // 옛 세계의 의사가 새 세계의 갱신으로 이행된다. 관측 가능한 회귀로 고정하지 못했으므로
@@ -556,7 +559,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *   여기 포함되고 그때 세션 토큰이 교체돼 있다. 그래서 호출부는 캡처해 둔 지역 변수가 아니라
    *   `sessionRef.current` 를 읽어야 한다 — 지역 변수를 쓰면 **서버가 이미 거부한 토큰으로 SSE 를
    *   연다**. 이 문단이 그 근거의 단일 소재지다 — 호출부 주석들은 여기를 가리킨다.
-   *   세 호출부 모두 이 값으로 게이팅한다.
+   *   세 호출부 모두 이 값으로 게이팅한다. 게이팅하지 않으면 `applyConfig` 복원 경로가 seed 의 종료 확정
+   *   (teardown) 직후에도 `openStream` 한다.
    *
    * **이 함수 안에는 staleness 정책이 두 개 공존한다 — 합치지 말 것.**
    *
@@ -609,8 +613,9 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // 옛 응답으로 유령 WAITING 을 그리거나 살아있는 새 대화를 종료 통지해선 안 된다.
         //
         // `sessionRef.current !== session` 동일성 검사로는 부족하다. `teardownSession()` 이 `sessionRef` 를
-        // null 로 만들지 않아 SSE terminal 종료 뒤에도 그 검사를 통과한다. 세대 검사는 종료 · 교체를
-        // 구분 없이 전부 잡는다(`worldGenRef` JSDoc 참조).
+        // null 로 만들지 않아 SSE terminal 종료 뒤에도 그 검사를 통과한다. 그러면 종료된 위젯이 지연 응답으로
+        // `awaiting_user_message` 로 되살아난다. 세대 검사는 종료 · 교체를 구분 없이 전부 잡는다
+        // (`worldGenRef` JSDoc 참조).
         if (isStale(gen)) return "stale";
         // 이미 종료된 execution — 정리 후 ENDED 로 전이한다. **버퍼 만료(§replay_unavailable) 경로에서
         // 특히 중요**: 5분 gap 안에 execution 이 종료됐다면 그 terminal SSE 이벤트도 버퍼에서 함께
@@ -691,8 +696,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
   useEffect(() => {
     resumeDeferredStreamRef.current = (session) => {
       // 정상 경로의 갱신 — 열 스트림이 없다.
-      // **이 줄을 지우는 뮤턴트도 생존한다.** `false` 인 시점은 항상 정상 경로가 이미
-      // 스트림을 연 뒤라 `openStream` 내부의 `"already_owned"` 게이트가 재호출을 흡수하기
+      // **이 줄을 지우는 뮤턴트도 생존한다(지워도 위젯 스위트가 전부 초록이다. 실측).** `false` 인 시점은
+      // 항상 정상 경로가 이미 스트림을 연 뒤라 `openStream` 내부의 `"already_owned"` 게이트가 재호출을 흡수하기
       // 때문이다. `teardownSession` 의 플래그 해제와 같은 뿌리다.
       if (!deferredStreamRef.current) return;
       // 그 사이 다른 시도가 스트림을 열었으면 `openStream` **내부 게이트**가 `"already_owned"` 로
@@ -1064,7 +1069,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 테스트로는 고정할 수 없다.
    *
    * **비-async 함수 안에는 `await` 을 쓸 수 없다** — 그래서 이 추출 자체가 불변식의 강제다. 테스트로
-   * 고정할 수 없는 종류를 타입 검사가 대신 막는다.
+   * 고정할 수 없는 종류를 타입 검사가 대신 막는다. 주석으로만 적은 규율은 어겨도 테스트가 모르므로 가드는
+   * 구조로 둔다.
    *
    * **`async` 를 붙이지 말 것.** 여기 비동기 작업이 필요해지면 그건 이 함수에 넣을 일이 아니라
    * 호출부(`applyConfig`)에서 **시도 토큰 재검증과 함께** 다뤄야 한다(`beginBootAttempt` JSDoc).

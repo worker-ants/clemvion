@@ -125,6 +125,8 @@ export type SeedTailDecision = "abort" | "defer" | "open";
  * - `openStream` · `scheduleRefresh`: 부작용이고 checkpoint 바로 뒤 동기 구간에 있어야 한다.
  *   `applyBootConfig` 의 catch 가드가 그 순서에 기댄다.
  *
+ * 하나로 합치면 이 차이가 매개변수 뒤로 숨어 놓치기 쉽다.
+ *
  * @internal — unit-test seam only. 통합 테스트만으로는 `"stale"` 과 `"continue"` 의 오판정을 가르지 못한다.
  *   `start()` 는 후행 `isStale(gen)` 재검사가 덮어 주지만 `applyConfig` 는 다른 축(`isAttemptStale`)이다.
  */
