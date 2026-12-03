@@ -9161,8 +9161,12 @@ export class ExecutionEngineService
       if (timer) clearTimeout(timer);
       unsubscribe();
       previousSignal?.removeEventListener('abort', onPreviousAbort);
+      // 같은 컨텍스트를 다른 세그먼트가 이미 덮어썼다면(백그라운드 본문이 부모와 컨텍스트를 나눌 때)
+      // 그 신호를 지우지 않는다. 내 신호가 아직 걸려 있을 때만 이전 신호로 되돌린다.
+      if (context.abortSignal === controller.signal) {
+        context.abortSignal = previousSignal;
+      }
       this.segmentAbortControllers.delete(executionId);
-      context.abortSignal = previousSignal;
     };
   }
 
@@ -9222,6 +9226,12 @@ export class ExecutionEngineService
    * 실행 행을 다시 읽어 외부 cancel 을 관측한다. `observeShutdown` 이면 안전 종료가 `failed` +
    * `SERVER_INTERRUPTED` 로 표시한 행도 관측해 `ServerShutdownInterruptedError` 를 던진다.
    * `failed` 일 때만 `error` 컬럼을 한 번 더 읽는다(JSONB 를 노드 경계마다 읽지 않으려고).
+   *
+   * `observeShutdown` 이 `false` 인 호출(턴 경계)은 `failed` 행을 만나도 아무것도 던지지 않고 돌아간다.
+   * 백그라운드 서브그래프는 부모와 executionId 를 함께 쓰므로 평범한 부모 실패에 본문이 끊기면 안 된다.
+   * 취소 관측과 안전 종료 관측은 호출 경로가 갈려 있고(`assertExecutionNotCancelled` 는 앞쪽만,
+   * `assertNodeBoundary` 는 둘 다), 안전 종료는 실행 신호(`onInterrupted`)와 이 행 재조회가 함께 감지한다.
+   * 신호는 이 인스턴스의 세그먼트를, 행 재조회는 다른 인스턴스가 표시한 실행을 잡는다.
    */
   private async observeExecutionRow(
     executionId: string,

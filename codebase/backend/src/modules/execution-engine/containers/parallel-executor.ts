@@ -294,12 +294,6 @@ export class ParallelExecutor {
       }
     }
 
-    // ai-review C5 (2026-07-26) — errorPolicy 분기 (stop/continue/
-    // cancel-others-on-fail) 이전에 외부 cancel sentinel 을 무조건 우회
-    // 재throw 한다. foreach-executor.ts §ai-review C3 와 대칭: `'continue'`
-    // 는 브랜치 실패를 흡수하고 `{settled, failures}` 로 정상 반환하므로,
-    // 이 가드가 없으면 `ExecutionCancelledError` 도 함께 흡수돼 Parallel
-    // 노드가 거짓 `done` 포트로 종결된다 (§2.3 컨테이너 클래스와 동일 결함).
     // 서버 쪽 중단(안전 종료 · 시간 한도)도 같은 이유로 정책보다 먼저 다시 던진다([노드 취소] 규칙 23).
     // 사용자 취소보다 먼저 본다. 실행이 이미 `failed` 로 표시됐을 수 있다.
     const interruption = failures.find(
@@ -308,6 +302,12 @@ export class ParallelExecutor {
     if (interruption) {
       throw interruption.error;
     }
+    // ai-review C5 (2026-07-26) — errorPolicy 분기 (stop/continue/
+    // cancel-others-on-fail) 이전에 외부 cancel sentinel 을 무조건 우회
+    // 재throw 한다. foreach-executor.ts §ai-review C3 와 대칭: `'continue'`
+    // 는 브랜치 실패를 흡수하고 `{settled, failures}` 로 정상 반환하므로,
+    // 이 가드가 없으면 `ExecutionCancelledError` 도 함께 흡수돼 Parallel
+    // 노드가 거짓 `done` 포트로 종결된다 (§2.3 컨테이너 클래스와 동일 결함).
     const cancellation = failures.find(
       (f) => f.error instanceof ExecutionCancelledError,
     );

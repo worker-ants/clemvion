@@ -46,14 +46,44 @@ describe('ExecutionEngineService — 서버 쪽 중단', () => {
     segmentAbortControllers: Map<string, AbortController>;
     shutdownState: { onInterrupted: jest.Mock };
     finalizeFailedExecution: (e: Execution, err: unknown) => Promise<void>;
+    armSegmentAbort: (
+      execution: Pick<Execution, 'id' | 'activeRunningMs'>,
+      context: ExecutionContext,
+    ) => () => void;
+    executeWithRetry: (
+      handler: NodeHandler,
+      input: unknown,
+      config: Record<string, unknown>,
+      context: ExecutionContext,
+      node: unknown,
+      nodeExecution: unknown,
+    ) => Promise<unknown>;
+    runNodeDispatchLoop: (params: unknown) => Promise<{ parked: boolean }>;
   };
   const priv = () => service as unknown as EnginePrivate;
 
+  const CLOCK_START = Date.UTC(2026, 11, 3, 0, 0, 0);
+
+  // setImmediate 는 flushPromises 가 쓰므로 가짜로 만들지 않는다.
   beforeEach(async () => {
+    jest.useFakeTimers({
+      now: CLOCK_START,
+      doNotFake: [
+        'setImmediate',
+        'nextTick',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    });
     h = await createEngineServiceHarness();
     ({ service, handlerRegistry, mockExecutionRepo, mockNodeExecutionRepo } =
       h);
     (mockHandler.execute as jest.Mock).mockClear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   const lastNodeExecSave = (nodeId: string) =>
@@ -98,7 +128,9 @@ describe('ExecutionEngineService — 서버 쪽 중단', () => {
       'finalizeFailedExecution',
     );
     await service.execute(workflowId, {}, { workspaceId: 'ws-1' });
-    if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+    await flushPromises();
+    // 가짜 시계를 밀어 시간 한도 타이머를 발화시킨다(`Date.now()` 도 함께 간다).
+    if (waitMs > 0) await jest.advanceTimersByTimeAsync(waitMs);
     await flushPromises();
     await flushPromises();
     return finalize;
@@ -109,7 +141,7 @@ describe('ExecutionEngineService — 서버 쪽 중단', () => {
     const execute = waitForAbort();
     useHandler(execute);
 
-    const finalize = await runAndSettle(120);
+    const finalize = await runAndSettle(40);
 
     expect(execute).toHaveBeenCalledTimes(1);
     const ne = lastNodeExecSave('node-1');
@@ -180,6 +212,174 @@ describe('ExecutionEngineService — 서버 쪽 중단', () => {
       expect.anything(),
       expect.any(ServerShutdownInterruptedError),
     );
+  });
+
+  const ctx = (abortSignal?: AbortSignal) =>
+    ({ abortSignal }) as unknown as ExecutionContext;
+
+  describe('armSegmentAbort', () => {
+    const exec = (activeRunningMs = 0) =>
+      ({ id: executionId, activeRunningMs }) as Pick<
+        Execution,
+        'id' | 'activeRunningMs'
+      >;
+
+    it('이미 컨트롤러가 있으면(재진입) 신호를 바꾸지 않고, 돌려준 해제 함수도 바깥 세그먼트를 건드리지 않는다', () => {
+      priv().maxActiveRunningMs = 0;
+      const context = ctx();
+      const outer = priv().armSegmentAbort(exec(), context);
+      const outerSignal = context.abortSignal;
+      const inner = priv().armSegmentAbort(exec(), context);
+      expect(context.abortSignal).toBe(outerSignal);
+      inner();
+      expect(context.abortSignal).toBe(outerSignal);
+      expect(priv().segmentAbortControllers.size).toBe(1);
+      outer();
+      expect(priv().segmentAbortControllers.size).toBe(0);
+    });
+
+    it('이전 신호가 이미 abort 됐으면 reason 을 이어 받아 즉시 abort 한다', () => {
+      priv().maxActiveRunningMs = 0;
+      const previous = new AbortController();
+      const reason = new ServerAbortReason(
+        new ServerShutdownInterruptedError(),
+      );
+      previous.abort(reason);
+      const context = ctx(previous.signal);
+      const disarm = priv().armSegmentAbort(exec(), context);
+      expect(context.abortSignal?.aborted).toBe(true);
+      expect(context.abortSignal?.reason).toBe(reason);
+      disarm();
+    });
+
+    it('이전 신호가 나중에 abort 되면 reason 을 이어 받고, 해제하면 이전 신호를 되돌린다', () => {
+      priv().maxActiveRunningMs = 0;
+      const previous = new AbortController();
+      const context = ctx(previous.signal);
+      const disarm = priv().armSegmentAbort(exec(), context);
+      expect(context.abortSignal).not.toBe(previous.signal);
+      previous.abort('later');
+      expect(context.abortSignal?.reason).toBe('later');
+      disarm();
+      expect(context.abortSignal).toBe(previous.signal);
+    });
+
+    it('다른 세그먼트가 컨텍스트 신호를 이미 덮어썼으면 해제해도 그 신호를 지우지 않는다', () => {
+      priv().maxActiveRunningMs = 0;
+      const context = ctx();
+      const disarm = priv().armSegmentAbort(exec(), context);
+      const other = new AbortController().signal;
+      context.abortSignal = other;
+      disarm();
+      expect(context.abortSignal).toBe(other);
+      expect(priv().segmentAbortControllers.size).toBe(0);
+    });
+
+    it('남은 시간이 타이머 상한(2^31-1ms)을 넘으면 타이머를 걸지 않는다', async () => {
+      priv().maxActiveRunningMs = 2 ** 31 + 1000;
+      const context = ctx();
+      const disarm = priv().armSegmentAbort(exec(), context);
+      expect(jest.getTimerCount()).toBe(0);
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(context.abortSignal?.aborted).toBe(false);
+      disarm();
+    });
+
+    it('누적 시간이 이미 한도를 넘었으면 남은 시간을 0 으로 보고 바로 시간 한도 태그로 abort 한다', async () => {
+      priv().maxActiveRunningMs = 40;
+      const context = ctx();
+      const disarm = priv().armSegmentAbort(exec(100), context);
+      expect(context.abortSignal?.aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(context.abortSignal?.aborted).toBe(true);
+      expect(context.abortSignal?.reason).toBeInstanceOf(ServerAbortReason);
+      expect(
+        (context.abortSignal?.reason as ServerAbortReason).interruption,
+      ).toBeInstanceOf(ExecutionTimeLimitError);
+      disarm();
+    });
+
+    it('해제하면 타이머를 지운다', () => {
+      priv().maxActiveRunningMs = 40;
+      const disarm = priv().armSegmentAbort(exec(), ctx());
+      expect(jest.getTimerCount()).toBe(1);
+      disarm();
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('재시도 루프 · 재개 경로', () => {
+    it('재시도 정책이 있는 노드도 서버 쪽 중단은 재시도하지 않고 바로 다시 던진다', async () => {
+      const execute = jest.fn(() =>
+        Promise.reject(new ServerShutdownInterruptedError()),
+      );
+      const node = {
+        id: 'node-1',
+        type: 'test_node',
+        config: {
+          errorPolicy: {
+            policy: 'retry',
+            retryConfig: {
+              maxRetries: 3,
+              retryInterval: 1000,
+              backoffMultiplier: 2,
+            },
+          },
+        },
+      };
+      const nodeExecution = { retryCount: 0 };
+      await expect(
+        priv().executeWithRetry(
+          { validate: () => ({ valid: true, errors: [] }), execute },
+          {},
+          {},
+          { abortSignal: undefined } as unknown as ExecutionContext,
+          node,
+          nodeExecution,
+        ),
+      ).rejects.toBeInstanceOf(ServerShutdownInterruptedError);
+      expect(execute).toHaveBeenCalledTimes(1);
+    });
+
+    it('재개 경로(runNodeDispatchLoop)는 끝나면 세그먼트 신호를 해제한다', async () => {
+      priv().maxActiveRunningMs = 0;
+      const context = ctx();
+      await priv().runNodeDispatchLoop({
+        executionId,
+        savedExecution: { id: executionId, activeRunningMs: 0 },
+        context,
+        graphState: { sortedNodeIds: [], nodeMap: new Map() },
+        executedNodes: new Set(),
+        reachable: new Set(),
+        nodeExecutionCount: new Map(),
+        input: {},
+        pointer: 0,
+      });
+      expect(priv().segmentAbortControllers.size).toBe(0);
+      expect(context.abortSignal).toBeUndefined();
+    });
+
+    it('재개 경로가 던져도 세그먼트 신호를 해제한다', async () => {
+      priv().maxActiveRunningMs = 0;
+      const context = ctx();
+      await expect(
+        priv().runNodeDispatchLoop({
+          executionId,
+          savedExecution: { id: executionId, activeRunningMs: 0 },
+          context: Object.assign(context, {
+            abortSignal: undefined,
+          }),
+          // sortedNodeIds 가 없어서 루프 진입 즉시 던진다.
+          graphState: {},
+          executedNodes: new Set(),
+          reachable: new Set(),
+          nodeExecutionCount: new Map(),
+          input: {},
+          pointer: 0,
+        }),
+      ).rejects.toBeDefined();
+      expect(priv().segmentAbortControllers.size).toBe(0);
+    });
   });
 
   describe('노드 경계 가드', () => {

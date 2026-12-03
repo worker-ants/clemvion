@@ -3,6 +3,9 @@
  * 양쪽에서 중복 선언하던 것을 단일 파일로 통일.
  *
  * 스펙: CLE-EXEC-RECOVERY-SHUTDOWN 「안전 종료」.
+ *
+ * 이 파일은 import 가 없어야 한다. `workflow-errors.ts` 가 이 상수를 가져다 쓰므로 여기에 import 를 더하면
+ * 에러 모듈과 순환할 수 있다.
  */
 export const DEFAULT_GRACE_MS = 30_000;
 
