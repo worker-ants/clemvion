@@ -20,7 +20,7 @@ import type {
   AssistantMessageData,
   AssistantSseEvent,
 } from "@/lib/api/assistant";
-import { assistantApi } from "@/lib/api/assistant";
+import { AssistantStreamError, assistantApi } from "@/lib/api/assistant";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 
@@ -327,6 +327,145 @@ describe("assistant-store", () => {
         expect(toastError.mock.calls[0][0]).toBe(expected);
       },
     );
+  });
+
+  // [어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR) `ASSISTANT_SESSION_NOT_FOUND` —
+  // 세션 만료 안내를 띄우고 새 세션을 만든다. 보낸 글은 입력창에 되돌리고
+  // 자동으로 다시 보내지 않는다.
+  describe("session expired (ASSISTANT_SESSION_NOT_FOUND)", () => {
+    beforeEach(() => {
+      toastInfo.mockClear();
+      toastError.mockClear();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      useAssistantStore.setState({
+        currentWorkflowId: "wf-1",
+        sessionId: "sess-gone",
+        sessionTitle: "옛 대화",
+        llmConfigId: "cfg-1",
+        draftToRestore: null,
+        messages: [
+          {
+            id: "m-old",
+            role: "assistant",
+            content: "이전 답변",
+            toolCalls: [],
+            plan: null,
+            streaming: false,
+            createdAt: "2026-12-01T00:00:00.000Z",
+          },
+        ],
+      });
+      vi.spyOn(assistantApi, "listSessions").mockResolvedValue([]);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+      ["ko", "세션이 만료되었어요. 새 대화를 시작할게요."],
+      ["en", "Your session has expired. Starting a new conversation."],
+    ] as const)(
+      "shows the %s expiry notice, starts a new session and restores the draft",
+      async (locale, expected) => {
+        useLocaleStore.setState({ locale });
+        const stream = vi
+          .spyOn(assistantApi, "streamMessage")
+          .mockRejectedValue(
+            new AssistantStreamError(404, "ASSISTANT_SESSION_NOT_FOUND"),
+          );
+        const create = vi
+          .spyOn(assistantApi, "createSession")
+          .mockResolvedValue({ id: "sess-new", title: "새 대화" } as never);
+
+        await useAssistantStore.getState().sendMessage("hello", {
+          nodes: [],
+          edges: [],
+        } as never);
+
+        const state = useAssistantStore.getState();
+        expect(toastInfo).toHaveBeenCalledTimes(1);
+        expect(toastInfo.mock.calls[0][0]).toBe(expected);
+        expect(toastError).not.toHaveBeenCalled();
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(create).toHaveBeenCalledWith({
+          workflowId: "wf-1",
+          llmConfigId: "cfg-1",
+        });
+        expect(state.sessionId).toBe("sess-new");
+        expect(state.messages).toEqual([]);
+        expect(state.error).toBeNull();
+        expect(state.isStreaming).toBe(false);
+        expect(state.draftToRestore).toBe("hello");
+        // 자동으로 다시 보내지 않는다.
+        expect(stream).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("다른 404 나 코드 없는 실패는 기존 응답 실패 안내를 쓴다", async () => {
+      vi.spyOn(assistantApi, "streamMessage").mockRejectedValue(
+        new AssistantStreamError(404, "WORKFLOW_NOT_FOUND"),
+      );
+      const create = vi.spyOn(assistantApi, "createSession");
+
+      await useAssistantStore.getState().sendMessage("hello", {
+        nodes: [],
+        edges: [],
+      } as never);
+
+      expect(create).not.toHaveBeenCalled();
+      expect(useAssistantStore.getState().error).toBe("ASSISTANT_STREAM_FAILED");
+      expect(useAssistantStore.getState().sessionId).toBe("sess-gone");
+      expect(useAssistantStore.getState().draftToRestore).toBeNull();
+      expect(toastError).toHaveBeenCalledTimes(1);
+    });
+
+    it("새 세션을 만들지 못하면 세션을 비우고 생성 실패 안내를 띄운다", async () => {
+      vi.spyOn(assistantApi, "streamMessage").mockRejectedValue(
+        new AssistantStreamError(404, "ASSISTANT_SESSION_NOT_FOUND"),
+      );
+      vi.spyOn(assistantApi, "createSession").mockRejectedValue(
+        new Error("boom"),
+      );
+
+      await useAssistantStore.getState().sendMessage("hello", {
+        nodes: [],
+        edges: [],
+      } as never);
+
+      const state = useAssistantStore.getState();
+      expect(toastInfo).toHaveBeenCalledTimes(1);
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(toastError.mock.calls[0][0]).toBe(
+        "새 대화를 시작하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+      // 다음 전송이 새 세션을 만들도록 삭제된 세션 id 를 남기지 않는다.
+      expect(state.sessionId).toBeNull();
+      expect(state.draftToRestore).toBe("hello");
+      expect(state.isStreaming).toBe(false);
+    });
+
+    it("clearDraftToRestore 가 되돌릴 글을 지운다", () => {
+      useAssistantStore.setState({ draftToRestore: "hello" });
+      useAssistantStore.getState().clearDraftToRestore();
+      expect(useAssistantStore.getState().draftToRestore).toBeNull();
+    });
+
+    it("워크플로를 바꾸면 되돌릴 글을 비운다", async () => {
+      vi.spyOn(assistantApi, "getLatestSession").mockResolvedValue(null);
+      vi.spyOn(assistantApi, "listSessions").mockResolvedValue([]);
+      useAssistantStore.setState({
+        currentWorkflowId: "wf-a",
+        draftToRestore: "A 에서 못 보낸 글",
+      });
+      await useAssistantStore.getState().setWorkflow("wf-b");
+      expect(useAssistantStore.getState().draftToRestore).toBeNull();
+    });
+
+    it("reset 이 되돌릴 글을 비운다", () => {
+      useAssistantStore.setState({ draftToRestore: "hello" });
+      useAssistantStore.getState().reset();
+      expect(useAssistantStore.getState().draftToRestore).toBeNull();
+    });
   });
 
   describe("applyAutoResumeEvent", () => {

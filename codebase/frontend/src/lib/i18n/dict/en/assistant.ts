@@ -64,6 +64,7 @@ export const assistant: Dict["assistant"] = {
     "This execution does not belong to the current workflow.",
   sessionCreateFailedToast:
     "Couldn't start a new conversation. Try again in a moment.",
+  sessionExpiredToast: "Your session has expired. Starting a new conversation.",
   responseFailedToast: "Couldn't get a response. Send your message again.",
   toolBadgeNode: "node",
   toolBadgeRemoveNode: "− node",

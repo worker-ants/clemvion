@@ -391,6 +391,12 @@ function ragChunk(name: string) {
   };
 }
 
+/**
+ * CT-S18 의 지식 저장소 도구 이름. 엔진은 KB 마다 `kb_<KB id>` 도구를 만들고
+ * id 의 영숫자 · `_` 밖 글자를 `_` 로 바꾼다(백엔드 `kbToolName`).
+ */
+export const CT_S18_KB_TOOL = "kb_0b6c2e1a_6d1f_4c1e_9a63_2f3d4e5f6a7b";
+
 /** CT-S18 — 한 턴의 KB 도구 호출이 청크를 가져와 🔎 행과 🔧 도구 행이 함께 보인다. */
 export const ctS18RagAndToolSameTurn = {
   /** 노드 output — References 탭·🔎 행이 공유하는 meta.turnDebug */
@@ -403,7 +409,7 @@ export const ctS18RagAndToolSameTurn = {
           {
             role: "assistant",
             content: "",
-            toolCalls: [{ id: "call_1", name: "kb_search", arguments: "{}" }],
+            toolCalls: [{ id: "call_1", name: CT_S18_KB_TOOL, arguments: "{}" }],
           },
           { role: "tool", content: '["chunk"]', toolCallId: "call_1" },
           { role: "assistant", content: "환불은 7일 이내입니다" },

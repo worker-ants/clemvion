@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import {
   assistantApi,
+  AssistantStreamError,
   type AssistantMessageData,
   type AssistantPlanStep,
   type AssistantSessionData,
@@ -95,6 +96,11 @@ interface AssistantState {
   streamingMessageId: string | null;
   error: string | null;
   abortController: AbortController | null;
+  /**
+   * 세션이 만료돼 보내지 못한 글. 입력창이 이 값을 되돌려 넣은 뒤
+   * `clearDraftToRestore` 로 지운다([어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR)).
+   */
+  draftToRestore: string | null;
 
   toggle: () => void;
   open: () => void;
@@ -106,6 +112,7 @@ interface AssistantState {
   newSession: () => Promise<void>;
   deleteSession: (sessionId: string) => Promise<void>;
   setLlmConfigId: (id: string | null) => void;
+  clearDraftToRestore: () => void;
 
   sendMessage: (
     content: string,
@@ -121,6 +128,43 @@ interface AssistantState {
   continueAfterBudget: (snapshot: AssistantWorkflowSnapshot) => Promise<void>;
   stop: () => void;
   reset: () => void;
+}
+
+/** 메시지 요청이 `ASSISTANT_SESSION_NOT_FOUND`(세션 삭제)로 거절됐는가. */
+function isSessionNotFound(error: unknown): boolean {
+  return (
+    error instanceof AssistantStreamError &&
+    error.code === "ASSISTANT_SESSION_NOT_FOUND"
+  );
+}
+
+/**
+ * [어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR) — 세션이 삭제돼 보내지 못했다.
+ * 만료 안내를 띄우고 새 대화를 시작한다. 보낸 글은 입력창에 되돌리고
+ * 자동으로 다시 보내지 않는다. 삭제된 세션 id 는 남기지 않아서 새 세션을
+ * 만들지 못해도 다음 전송이 세션을 새로 만든다.
+ */
+async function handleSessionExpired(
+  set: (partial: Partial<AssistantState>) => void,
+  get: () => AssistantState,
+  content: string,
+  error: unknown,
+): Promise<void> {
+  console.warn("Assistant session not found; starting a new one", error);
+  set({
+    sessionId: null,
+    sessionTitle: null,
+    messages: [],
+    error: null,
+    draftToRestore: content,
+  });
+  toast.info(
+    translate(
+      useLocaleStore.getState().locale,
+      "assistant.sessionExpiredToast",
+    ),
+  );
+  await get().newSession();
 }
 
 /**
@@ -198,6 +242,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
   streamingMessageId: null,
   error: null,
   abortController: null,
+  draftToRestore: null,
 
   toggle: () => set((s) => ({ isOpen: !s.isOpen })),
   open: () => set({ isOpen: true }),
@@ -212,6 +257,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       sessionTitle: null,
       messages: [],
       error: null,
+      draftToRestore: null,
     });
     try {
       const latest = await assistantApi.getLatestSession(workflowId);
@@ -291,6 +337,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
   },
 
   setLlmConfigId: (id) => set({ llmConfigId: id }),
+  clearDraftToRestore: () => set({ draftToRestore: null }),
 
   sendMessage: async (content, snapshot) => {
     const state = get();
@@ -390,7 +437,9 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
         abort.signal,
       );
     } catch (error) {
-      if (!abort.signal.aborted) {
+      if (!abort.signal.aborted && isSessionNotFound(error)) {
+        await handleSessionExpired(set, get, content, error);
+      } else if (!abort.signal.aborted) {
         console.error("Assistant stream failed", error);
         set((s) => ({
           messages: s.messages.map((m) =>
@@ -478,6 +527,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       streamingMessageId: null,
       error: null,
       abortController: null,
+      draftToRestore: null,
     }),
 }));
 

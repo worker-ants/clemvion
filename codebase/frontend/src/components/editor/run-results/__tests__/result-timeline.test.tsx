@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { ResultTimeline } from "../result-timeline";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import {
+  CT_S18_KB_TOOL,
   ctS18RagAndToolSameTurn,
   ctS19NoTurnDebug,
 } from "./fixtures/conversation-scenarios";
@@ -239,12 +240,20 @@ describe("ResultTimeline", () => {
     // 노드 행 클릭으로 대화 항목 expand.
     fireEvent.click(screen.getByText("AI Agent"));
 
-    // 🔎 행의 chip — 도구 행(🔧 kb_search) 과 별개로 존재해야 한다.
+    // 🔎 행의 chip — 같은 호출의 🔧 도구 행과 별개로 존재해야 한다.
     expect(screen.getByText(/KB · 2개 청크/)).toBeDefined();
     // 문서명이 dedup 되어 노출 (📚 chip·References 탭과 동일 sources).
     expect(screen.getByText(/환불\.md · 약관\.md/)).toBeDefined();
     // 도구 행은 그대로 — rag 가 도구를 대체하지 않는다.
-    expect(screen.getByText("kb_search")).toBeDefined();
+    expect(screen.getByText(CT_S18_KB_TOOL)).toBeDefined();
+    // AI 응답 행의 📚 수는 🔎 행과 같은 ragSources 로 센다(Inv-9).
+    // AI 응답 행 범위로 좁혀 `ragChunks` 배선을 본다. 응답 본문에서 위로 올라가며
+    // 처음 만나는 "📚" 를 가진 조상이 그 행이다(🔎 행·다른 칩과 섞이지 않는다).
+    let row: HTMLElement | null = screen.getByText("환불은 7일 이내입니다");
+    while (row && !within(row).queryByText(/^📚/)) row = row.parentElement;
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText("📚 2")).toBeDefined();
+    expect(within(row as HTMLElement).queryByText(/KB · 2개 청크/)).toBeNull();
   });
 
   it("CT-S19: turnDebug 가 없으면 실행 트리 timeline 에 🔎 행이 없다", () => {

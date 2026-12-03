@@ -729,7 +729,7 @@ function RagRetrievalRow({
       onClick={onClick}
       onKeyDown={onKeyDown}
       className={cn(
-        // 점선 = 자동 주입 (실선 카드인 도구 호출과 컨테이너로 구분 — §9.2)
+        // 점선 = 그 턴 `kb_*` 호출이 가져온 청크 모음 (실선인 🔧 도구 줄과 컨테이너로 구분 — REQ-CONVPV-009)
         "mx-3 flex items-center gap-1.5 rounded border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.4)] px-2 py-1 text-[10px] text-[hsl(var(--muted-foreground))]",
         isClickable &&
           "cursor-pointer transition-shadow hover:ring-1 hover:ring-[hsl(var(--primary))/0.3] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]",
@@ -1192,7 +1192,9 @@ function SummaryView({
                   onClick={handleClick}
                   onKeyDown={handleKeyDown}
                   className={cn(
-                    "mx-3 flex items-center gap-2 border-l-2 border-dashed border-[hsl(var(--border))] py-1 pl-3 pr-2 text-[11px] text-[hsl(var(--muted-foreground))]",
+                    // 실선 왼쪽 선 — 점선 컨테이너인 🔎 `rag` 줄과 구분한다
+                    // ([대화 미리보기](CLE-EXEC-PREVIEW) REQ-CONVPV-009 「세 가지 구분 신호」).
+                    "mx-3 flex items-center gap-2 border-l-2 border-[hsl(var(--border))] py-1 pl-3 pr-2 text-[11px] text-[hsl(var(--muted-foreground))]",
                     isClickable &&
                       "cursor-pointer rounded-sm transition-colors hover:bg-[hsl(var(--accent))] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]",
                   )}

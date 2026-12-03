@@ -2,6 +2,33 @@ import { apiClient, getAccessToken, refreshAccessToken } from "./client";
 import { API_BASE_URL } from "./constants";
 import { getCurrentWorkspaceId } from "@/lib/stores/workspace-store";
 
+/**
+ * 메시지 스트림을 열기 전에 서버가 거절했을 때의 오류. 응답 본문
+ * `{ error: { code } }` 의 `code` 를 싣는다. 스토어는 이 코드로 세션 만료
+ * (`ASSISTANT_SESSION_NOT_FOUND`)를 가린다([어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR)).
+ */
+export class AssistantStreamError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+    statusText = "",
+  ) {
+    super(`Assistant stream failed: ${status} ${statusText}`.trim());
+    this.name = "AssistantStreamError";
+  }
+}
+
+/** 오류 응답 본문에서 `error.code` 를 읽는다. JSON 이 아니거나 코드가 없으면 undefined. */
+async function readErrorCode(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { error?: { code?: unknown } };
+    const code = body?.error?.code;
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface AssistantSessionData {
   id: string;
   workflowId: string;
@@ -366,8 +393,10 @@ export const assistantApi = {
     }
 
     if (!response.ok || !response.body) {
-      throw new Error(
-        `Assistant stream failed: ${response.status} ${response.statusText}`,
+      throw new AssistantStreamError(
+        response.status,
+        response.ok ? undefined : await readErrorCode(response),
+        response.statusText,
       );
     }
 
