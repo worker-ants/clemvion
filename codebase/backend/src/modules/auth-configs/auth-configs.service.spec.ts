@@ -69,7 +69,9 @@ describe('AuthConfigsService', () => {
 
   beforeEach(async () => {
     repo = makeAuthConfigRepo();
-    authService = { verifyPasswordForUser: jest.fn().mockResolvedValue(undefined) };
+    authService = {
+      verifyPasswordForUser: jest.fn().mockResolvedValue(undefined),
+    };
     audit = { record: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
