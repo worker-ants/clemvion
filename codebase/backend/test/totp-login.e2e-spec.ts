@@ -90,7 +90,8 @@ describe('TOTP 로그인 2단계 (e2e)', () => {
     const res = await totpStep(challengeToken, wrongCode(secret));
 
     expect(res.status).toBe(401);
-    expect(res.body.error).toEqual({
+    // 에러 본문에는 요청마다 다른 requestId 가 함께 실린다.
+    expect(res.body.error).toMatchObject({
       code: 'TOTP_INVALID',
       message: 'The verification code is incorrect.',
     });
