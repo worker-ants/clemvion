@@ -34,7 +34,6 @@ import {
   sseErrorDetail,
   type SeedOptions,
   type SeedOutcome,
-  type SeedTailDecision,
   type SessionRef,
   type StreamClaim,
 } from "./eia-session-helpers";
@@ -1133,23 +1132,28 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // **복원 대상이 이미 종료된 세션이면 seed 가 대화를 종료시킨다.** 그 경우 SSE 재오픈 · 토큰 갱신
         // 예약을 하면 (a) 무효화된 토큰으로 스트림을 열고 (b) refresh 성공 시 방금 `clearSession()` 한
         // storage 를 종료된 세션으로 되살린다. 그래서 seed 결과로 꼬리 블록을 정한다.
-        // client 가 없으면 seed 를 건너뛰고 `"open"` 으로 진행한다(`openStream` 이 `"no_client"` 를 준다).
-        let decision: SeedTailDecision = "open";
-        if (clientRef.current) {
-          // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) → 경합하는
-          // 다른 시도가 먼저 스트림을 열었으면 `"stale"` 로 되감기를 막는다.
-          decision = decideAfterSeed(await seedWaitingFromStatus(clientRef.current, saved));
-          if (decision === "abort") return;
-          // checkpoint 2 — `openStream` 직전 boot+world 재검증. seed 의 `sessionEstablished()` 가드는
-          // "다른 시도가 **이미 스트림을 열었나**" 만 보므로, 더 최신 재전송이 세대만 올리고 **아직
-          // 스트림을 안 연** 좁은 창에선 이 attempt 가 openStream 으로 진입할 수 있다. 그걸 여기서
-          // 막아 마지막 부팅이 스트림을 소유하게 한다(같은 세션이라 기능은 동일하나 소유권 정합).
-          //
-          // **이 checkpoint 뒤에는 동기 구간만 온다.** `applyBootConfig` 의 catch 가드가 같은 술어라서
-          // 오늘은 그 가드가 아무것도 바꾸지 않는다. 이 뒤에 `await` 를 넣으면 그 가드가 처음으로
-          // 일을 하게 되니 그 동작이 맞는지 함께 본다.
-          if (isAttemptStale(attempt)) return;
+        const client = clientRef.current;
+        if (!client) {
+          // client 가 없으면 seed 도 스트림도 할 수 없다. `openStream` 이 `"no_client"` 를 돌려주는 갈래와 같게
+          // 미룬 스트림 의사를 비우고 갱신 예약만 건다. seed 결과가 없으니 꼬리 판정(`SeedTailDecision`)을
+          // 지어내지 않는다. 바로 위 `establishConfig` 가 client 를 세우므로 오늘은 닿지 않는 방어 갈래다.
+          deferredStreamRef.current = false;
+          scheduleRefresh();
+          return;
         }
+        // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) → 경합하는
+        // 다른 시도가 먼저 스트림을 열었으면 `"stale"` 로 되감기를 막는다.
+        const decision = decideAfterSeed(await seedWaitingFromStatus(client, saved));
+        if (decision === "abort") return;
+        // checkpoint 2 — `openStream` 직전 boot+world 재검증. seed 의 `sessionEstablished()` 가드는
+        // "다른 시도가 **이미 스트림을 열었나**" 만 보므로, 더 최신 재전송이 세대만 올리고 **아직
+        // 스트림을 안 연** 좁은 창에선 이 attempt 가 openStream 으로 진입할 수 있다. 그걸 여기서
+        // 막아 마지막 부팅이 스트림을 소유하게 한다(같은 세션이라 기능은 동일하나 소유권 정합).
+        //
+        // **이 checkpoint 뒤에는 동기 구간만 온다.** `applyBootConfig` 의 catch 가드가 같은 술어라서
+        // 오늘은 그 가드가 아무것도 바꾸지 않는다. 이 뒤에 `await` 를 넣으면 그 가드가 처음으로
+        // 일을 하게 되니 그 동작이 맞는지 함께 본다.
+        if (isAttemptStale(attempt)) return;
         // **스트림 게이트는 `openStream` 안**이다(`start()` 와 같은 경로). checkpoint 2 는 boot 축이라
         // applyConfig 끼리의 겹침만 잡고 `start()` 와의 겹침은 못 잡는다. 두 seed 가 같은 flush 에서 통과한
         // 뒤 각자 openStream 을 부르는 이중 EventSource 생성은 그쪽이 막는다.
