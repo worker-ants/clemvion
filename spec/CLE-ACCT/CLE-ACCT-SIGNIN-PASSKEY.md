@@ -2,19 +2,19 @@
 id: "CLE-ACCT-SIGNIN-PASSKEY"
 title: "가입과 로그인 — Passkey 기능과 등록"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-SIGNIN"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-SIGNIN"]
 area: "CLE-ACCT"
-content_hash: "85edf0709b587f683757d954aa24b44b5babedf01e73eaa5a6980b8acc05f3c9"
+content_hash: "d7317e26d083f4ba473b0ccbf2667d93622ae105e7f7d98dd586baedec707586"
 read_as: "approved_fallback"
-task: "CLE-T-1C2JE0"
+task: "CLE-T-3QYDB2"
 source_paths: []
-mirror_sha256: "bb7762670c9da7861fbca62b568d097d34ac0225650b5e6dede05c584edced4c"
-etag: "sha256-2d9e86673989f8cc2eed0fafb0b5918c0e4fdb39a621280665187f49c78005f1"
+mirror_sha256: "05485b517fe05bbf135d4b3e2c4c8fc75c58d8a3bbab318e7e0de2bc03ac6793"
+etag: "sha256-84e10a2543aa3d117c1332e1132db5be8b8bfc62d7d983ea74008ff9d8d259df"
 ---
 ## 개요
 
@@ -44,7 +44,7 @@ Passkey 는 운영자가 환경 변수를 설정해야 켜지는 선택 기능�
 
 등록은 `/profile/security` 의 "Passkey 등록" 에서 시작한다.
 
-1. `POST /api/auth/2fa/webauthn/register/options { password }` (JWT 필수). 서버는 먼저 본문을 검증한다. `password` 는 8자 이상 문자열이고 빠지거나 형식이 틀리면 400 `VALIDATION_ERROR` 다. Passkey 기능이 꺼져 있으면 비밀번호를 확인하기 전에 503 `WEBAUTHN_DISABLED` 로 거부한다. 이어서 비밀번호를 확인한다(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정(OAuth 전용)은 401 `PASSWORD_REQUIRED`, 틀리면 401 `PASSWORD_INVALID` 이고 이때 등록 옵션과 `optionsToken` 을 만들지 않는다. 확인을 통과하면 서버가 `generateRegistrationOptions` 를 만들고 `optionsToken` JWT(`kind=webauthn_register`, 5분)를 함께 준다.
+1. `POST /api/auth/2fa/webauthn/register/options { password }` (JWT 필수). 서버는 먼저 본문을 검증한다. `password` 는 8~128자 문자열이고 빠지거나 형식이 틀리면 400 `VALIDATION_ERROR` 다. Passkey 기능이 꺼져 있으면 비밀번호를 확인하기 전에 503 `WEBAUTHN_DISABLED` 로 거부한다. 이어서 비밀번호를 확인한다(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정(OAuth 전용)은 401 `PASSWORD_REQUIRED`, 재확인 [실패 한도](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한)에 닿았으면 대조 전에 429 `RATE_LIMITED`, 틀리면 401 `PASSWORD_INVALID` 이고 이때 등록 옵션과 `optionsToken` 을 만들지 않는다. 확인을 통과하면 서버가 `generateRegistrationOptions` 를 만들고 `optionsToken` JWT(`kind=webauthn_register`, 5분)를 함께 준다.
 2. 클라이언트가 `navigator.credentials.create(options)` 를 호출한다.
 3. `POST /api/auth/2fa/webauthn/register/verify { optionsToken, response, deviceName? }`. 서버가 `verifyRegistrationResponse` 로 검증하고 `webauthn_credential` 행을 만든다. 첫 등록이면 복구 코드 10개를 발급해 평문으로 한 번 돌려준다.
 
@@ -52,7 +52,7 @@ Passkey 는 운영자가 환경 변수를 설정해야 켜지는 선택 기능�
 
 등록 검증의 저장은 한 트랜잭션이다. 사용자 행을 잠그고([사용자 행 잠금](#사용자-행-잠금)) credential 수를 센 뒤 credential 을, 첫 등록이면 복구 코드도 저장한다. 같은 사용자의 첫 등록이 동시에 오면 먼저 잠근 요청만 복구 코드를 받고 나머지는 복구 코드 없이 저장한다. 복구 코드를 저장하지 못하면 credential 도 저장하지 않는다. 같은 credential ID 가 이미 있으면(동시 등록 포함) 아무것도 저장하지 않고 409 `WEBAUTHN_CREDENTIAL_EXISTS` 로 거부한다.
 
-Passkey 복구 코드 재발급(`POST /api/auth/2fa/webauthn/recovery-codes/regenerate`)도 등록 옵션과 같은 순서다. Passkey 기능이 꺼져 있으면 비밀번호를 확인하기 전에 503 `WEBAUTHN_DISABLED` 로 거부한다.
+Passkey 복구 코드 재발급(`POST /api/auth/2fa/webauthn/recovery-codes/regenerate`)도 등록 옵션과 같은 순서다.
 
 ### 공개 키 알고리즘
 
@@ -81,9 +81,9 @@ Passkey 복구 코드 재발급(`POST /api/auth/2fa/webauthn/recovery-codes/rege
 
 `POST /api/auth/2fa/webauthn/credentials/:id/delete { password }` (JWT 필수, `:id` 는 UUID)는 등록 옵션과 같은 순서로 확인한다.
 
-1. 본문과 `:id` 형식 검증. `password` 가 빠지거나 8자 미만이거나 `:id` 가 UUID 가 아니면 400 `VALIDATION_ERROR`.
+1. 본문과 `:id` 형식 검증. `password` 가 빠지거나 8~128자를 벗어나거나 `:id` 가 UUID 가 아니면 400 `VALIDATION_ERROR`.
 2. 기능이 꺼져 있으면 비밀번호를 확인하기 전에 503 `WEBAUTHN_DISABLED`.
-3. 비밀번호 확인(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정은 401 `PASSWORD_REQUIRED`, 틀리면 401 `PASSWORD_INVALID` 이고 지우지 않는다. `PASSWORD_REQUIRED` 면 화면에 비밀번호 재설정 안내가 나온다.
+3. 비밀번호 확인(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정은 401 `PASSWORD_REQUIRED`, 재확인 실패 한도에 닿았으면 429 `RATE_LIMITED`(대조 전), 틀리면 401 `PASSWORD_INVALID` 이고 지우지 않는다.
 4. 대상이 없거나 호출자의 것이 아니면 404 `WEBAUTHN_CREDENTIAL_NOT_FOUND`(존재 노출 방지).
 5. 지우고 204. 마지막 credential 이었으면 `WebAuthnService.deleteCredential` 이 같은 트랜잭션에서 Passkey 복구 코드를 NULL 로 비운다(DB 트리거가 아니다).
 

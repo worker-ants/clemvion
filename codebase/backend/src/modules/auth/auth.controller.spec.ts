@@ -160,6 +160,29 @@ describe('AuthController', () => {
   });
 
   describe('loginTotp', () => {
+    // 코드 확인은 AuthService 가 주입받은 TotpService 로 한다. 컨트롤러는 콜백을 넘기지 않는다(NERV Task CLE-T-4C2EKG).
+    it('challengeToken · 코드 · 요청 맥락만 AuthService 에 넘긴다', async () => {
+      authService.loginWithTotp.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+        rememberMe: false,
+      });
+
+      await controller.loginTotp(
+        { challengeToken: 'c', code: '123456' } as never,
+        { ip: '203.0.113.9', headers: {} } as never,
+        mockRes as never,
+      );
+
+      expect(authService.loginWithTotp).toHaveBeenCalledTimes(1);
+      const args = authService.loginWithTotp.mock.calls[0];
+      expect(args).toHaveLength(3);
+      expect(args[0]).toBe('c');
+      expect(args[1]).toBe('123456');
+      expect(typeof args[2]).toBe('object');
+      expect(totpService.verifyForLogin).not.toHaveBeenCalled();
+    });
+
     it.each([
       [true, 30],
       [false, 7],

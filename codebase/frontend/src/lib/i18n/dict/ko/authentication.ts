@@ -40,8 +40,12 @@ export const authentication = {
   regenerateTitle: "키 재생성",
   regenerateMessage: "현재 키가 즉시 무효화돼요. 계속할까요?",
   regenerateButton: "재생성",
-  regenerateUnreadableNote:
-    "이 설정은 저장된 값을 읽을 수 없어요. 새 값으로 다시 만들고, 헤더 이름과 알고리즘은 기본값으로 돌아가요.",
+  regenerateUnreadableNoteApiKey:
+    "이 설정은 저장된 값을 읽을 수 없어요. 새 키로 다시 만들고, 헤더 이름은 기본값으로 돌아가요.",
+  regenerateUnreadableNoteHmac:
+    "이 설정은 저장된 값을 읽을 수 없어요. 새 시크릿으로 다시 만들고, 헤더 이름과 알고리즘은 기본값으로 돌아가요.",
+  regenerateUnreadableNoteBearer:
+    "이 설정은 저장된 값을 읽을 수 없어요. 새 토큰으로 다시 만들어요.",
   unreadableBadge: "읽을 수 없음",
   unreadableHint:
     "암호화 키가 바뀌어 저장된 값을 읽을 수 없어요. 키를 되돌리거나 재생성하세요. Basic Auth 는 지우고 다시 만드세요.",
@@ -88,6 +92,7 @@ export const authentication = {
   revealAutoHide: "30초 후 자동으로 숨겨져요. 필요하면 지금 복사하세요.",
   revealFailed: "평문 노출에 실패했어요. 비밀번호를 확인해 주세요.",
   fillRequired: "필수 항목을 모두 입력해 주세요",
+  usernameColon: "사용자 이름에는 쌍점(:)을 쓸 수 없어요",
   copiedClipboard: "클립보드에 복사했어요",
   copyFailed: "복사에 실패했어요",
 } as const;
