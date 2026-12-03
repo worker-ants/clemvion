@@ -838,8 +838,13 @@ describe('ExecutionEngineService', () => {
       // 맨 바깥 frame 이 실패하게 한다.
       jest
         .spyOn(svcAny, 'driveResumeFrame')
-        .mockResolvedValueOnce({ parked: false, output: { inner: 'ok' } })
-        .mockRejectedValueOnce(new Error('generic-engine-error'));
+        .mockImplementation(async (...args: unknown[]) => {
+          const { workflowId } = args[2] as { workflowId: string };
+          if (workflowId === 'wf-err2') {
+            return { parked: false, output: { inner: 'ok' } };
+          }
+          throw new Error('generic-engine-error');
+        });
       jest
         .spyOn(
           service as unknown as { injectInvokerOutput: () => void },

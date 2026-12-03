@@ -2699,6 +2699,12 @@ export class ExecutionEngineService
    * `{parked}`) 세그먼트를 종료(Execution WAITING 유지, 새 call-stack 재영속)하고
    * 다음 continuation 으로 재개한다. `driveResumeAwaited`(top-level 단일 frame)의
    * 중첩 일반화 — detach 호출이라 에러는 in-band 단말 처리(worker 전파 없음).
+   *
+   * 안쪽(서브 워크플로우) frame 이 실패하면 호출 노드(Workflow 노드)의 에러 포트로
+   * 보낸다(REQ-SUBWF-018). 에러 연결선이 없으면 `ErrorPortFallbackError` 로 실행을
+   * 마감한다. 예외는 `RehydrationError` 와 pass-through 에러
+   * (`isSubWorkflowPassThroughError`: park · 사용자 중지 · 서버 쪽 중단 · AbortError)로,
+   * 에러 포트로 보내지 않고 그대로 던진다. 맨 바깥 frame 의 실패도 종전대로 그대로 던진다.
    */
   private async driveCallStackResume(
     savedExecution: Execution,

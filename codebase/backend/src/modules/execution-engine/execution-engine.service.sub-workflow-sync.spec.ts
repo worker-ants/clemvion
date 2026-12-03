@@ -855,6 +855,152 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       expect(ran).toEqual(['top-err']);
       expect(finalize).not.toHaveBeenCalled();
     });
+
+    describe('호출 노드 행 연결이 맞지 않을 때 노드 ID 로 찾는다', () => {
+      const setupSingle = () =>
+        armResumeGraphs({
+          [SUB_WF]: subGraph(),
+          [TOP_WF]: topGraph(SUB_WF, true),
+        });
+
+      it('부모 행 연결이 가리키는 행이 다른 노드의 행이면 그 노드의 RUNNING 행에 에러를 남기고 연결된 행은 건드리지 않는다', async () => {
+        setupSingle();
+        const topRow = addRow('ne-wf-top', 'wf-top', null);
+        const other = addRow('ne-other', 'some-other-node', null);
+
+        const { context, finalize } = await resume(ONE_FRAME, {
+          gateParent: 'ne-other',
+        });
+
+        expect(context.structuredOutputCache['wf-top']).toMatchObject({
+          port: 'error',
+        });
+        expect(topRow.status).toBe(NodeExecutionStatus.FAILED);
+        expect(other.status).toBe(NodeExecutionStatus.RUNNING);
+        expect(ran).toEqual(['top-err']);
+        expect(finalize).not.toHaveBeenCalled();
+      });
+
+      it('부모 행 연결이 가리키는 행이 이미 FAILED 면 그 노드의 RUNNING 행에 에러를 남긴다', async () => {
+        setupSingle();
+        const closed = addRow('ne-wf-top', 'wf-top', null);
+        closed.status = NodeExecutionStatus.FAILED;
+        const running = addRow('ne-wf-top-2', 'wf-top', null, new Date(2_000));
+
+        const { finalize } = await resume(ONE_FRAME, {
+          gateParent: 'ne-wf-top',
+        });
+
+        expect(running.status).toBe(NodeExecutionStatus.FAILED);
+        expect(ran).toEqual(['top-err']);
+        expect(finalize).not.toHaveBeenCalled();
+      });
+    });
+
+    it('호출 스택이 세 단이어도 각 호출 노드 행을 부모 행 연결로 찾아 실패를 바깥으로 넘긴다', async () => {
+      const MID2_WF = 'mid2-wf';
+      const FRAMES3 = [
+        { workflowId: MID_WF, invokerNodeId: 'wf-top', recursionDepth: 1 },
+        { workflowId: MID2_WF, invokerNodeId: 'wf-mid', recursionDepth: 2 },
+        { workflowId: SUB_WF, invokerNodeId: 'wf-mid2', recursionDepth: 3 },
+      ];
+      armResumeGraphs({
+        [SUB_WF]: subGraph(),
+        [MID2_WF]: inWorkflow(
+          MID2_WF,
+          [
+            trigger('mid2-trig'),
+            workflowCall('wf-mid2', SUB_WF, MID2_WF),
+            graphNode('mid2-after', 'f_leaf'),
+          ],
+          [
+            graphEdge('mid2-trig', 'out', 'wf-mid2'),
+            graphEdge('wf-mid2', 'out', 'mid2-after'),
+          ],
+        ),
+        [MID_WF]: inWorkflow(
+          MID_WF,
+          [
+            trigger('mid-trig'),
+            workflowCall('wf-mid', MID2_WF, MID_WF),
+            graphNode('mid-after', 'f_leaf'),
+          ],
+          [
+            graphEdge('mid-trig', 'out', 'wf-mid'),
+            graphEdge('wf-mid', 'out', 'mid-after'),
+          ],
+        ),
+        [TOP_WF]: topGraph(MID_WF, true),
+      });
+      const topRow = addRow('ne-wf-top', 'wf-top', null);
+      const midRow = addRow('ne-wf-mid', 'wf-mid', 'ne-wf-top');
+      const mid2Row = addRow('ne-wf-mid2', 'wf-mid2', 'ne-wf-mid');
+      // 노드 ID 로 최신 행을 찾으면 걸리는 행. 연결을 따라 올라가는 횟수가 틀리면 이 행이 바뀐다.
+      const decoys = [
+        addRow('d-top', 'wf-top', null, new Date(2_000)),
+        addRow('d-mid', 'wf-mid', null, new Date(2_000)),
+        addRow('d-mid2', 'wf-mid2', null, new Date(2_000)),
+      ];
+
+      const { context, finalize } = await resume(FRAMES3 as never, {
+        gateParent: 'ne-wf-mid2',
+      });
+
+      expect(context.structuredOutputCache['wf-top']).toMatchObject({
+        port: 'error',
+        output: { error: { code: 'SUB_WORKFLOW_FAILED', message: BOOM } },
+      });
+      for (const row of [topRow, midRow, mid2Row]) {
+        expect(row.status).toBe(NodeExecutionStatus.FAILED);
+      }
+      for (const d of decoys) {
+        expect(d.status).toBe(NodeExecutionStatus.RUNNING);
+      }
+      expect(ran).toEqual(['top-err']);
+      expect(finalize).not.toHaveBeenCalled();
+    });
+
+    it('재개 중 ParkReleaseSignal 은 에러 포트로 보내지 않고 그대로 넘긴다', async () => {
+      armResumeGraphs({
+        [SUB_WF]: subGraph(),
+        [TOP_WF]: topGraph(SUB_WF, true),
+      });
+      const row = addRow('ne-wf-top', 'wf-top', null);
+      const err = new ParkReleaseSignal();
+
+      const { context, finalize, cancel } = await resume(ONE_FRAME, {
+        gateParent: 'ne-wf-top',
+        turnError: err,
+      });
+
+      // park 신호는 바깥 catch 가 정상 park 로 받는다(실행 마감도 취소도 아님).
+      expect(finalize).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
+      expect(context.structuredOutputCache['wf-top']).toBeUndefined();
+      expect(row.status).toBe(NodeExecutionStatus.RUNNING);
+      expect(ran).toEqual([]);
+    });
+
+    it('재개 중 호출 시간 한도 초과(SubWorkflowTimeoutError)는 에러 포트로 보내 대기 없이 실패한 호출과 같은 코드를 쓴다', async () => {
+      armResumeGraphs({
+        [SUB_WF]: subGraph(),
+        [TOP_WF]: topGraph(SUB_WF, true),
+      });
+      const row = addRow('ne-wf-top', 'wf-top', null);
+
+      const { context, finalize } = await resume(ONE_FRAME, {
+        gateParent: 'ne-wf-top',
+        turnError: new SubWorkflowTimeoutError(5_000),
+      });
+
+      expect(context.structuredOutputCache['wf-top']).toMatchObject({
+        port: 'error',
+        output: { error: { code: 'SUB_WORKFLOW_TIMEOUT' } },
+      });
+      expect(row.status).toBe(NodeExecutionStatus.FAILED);
+      expect(ran).toEqual(['top-err']);
+      expect(finalize).not.toHaveBeenCalled();
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────
