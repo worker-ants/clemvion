@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -235,8 +236,10 @@ export default function AuthenticationPage() {
       setRevealPassword("");
       // 30초 자동 hide 는 revealedSecret useEffect 가 처리 (언마운트 cleanup 포함).
     },
-    onError: () => {
-      toast.error(t("authentication.revealFailed"));
+    // 서버가 비밀번호 재확인 결과를 코드로 나눠 준다(틀림 PASSWORD_INVALID · 비밀번호 없는 계정 PASSWORD_REQUIRED ·
+    // 실패 한도 RATE_LIMITED). 코드별 문구를 보이고 모르는 코드만 일반 실패 문구로 둔다(CLE-T-GJ974X).
+    onError: (err) => {
+      toast.error(serverErrorMessage(err, t, t("authentication.revealFailed")));
     },
   });
 

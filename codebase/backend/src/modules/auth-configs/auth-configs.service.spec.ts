@@ -1,15 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DeleteResult } from 'typeorm';
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  UnauthorizedException,
+} from '@nestjs/common';
 import * as crypto from 'crypto';
-import * as bcrypt from 'bcrypt';
 import { AuthConfigsService } from './auth-configs.service';
 import { AuthConfig } from './entities/auth-config.entity';
 import { UpdateAuthConfigDto } from './dto/update-auth-config.dto';
 import { Execution } from '../executions/entities/execution.entity';
 import { Trigger } from '../triggers/entities/trigger.entity';
-import { User } from '../users/entities/user.entity';
+import { AuthService } from '../auth/auth.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import { encryptedJsonTransformer } from '../integrations/services/credentials-transformer';
@@ -60,12 +64,12 @@ const USER = 'user-1';
 describe('AuthConfigsService', () => {
   let service: AuthConfigsService;
   let repo: ReturnType<typeof makeAuthConfigRepo>;
-  let userRepo: { findOne: jest.Mock };
+  let authService: { verifyPasswordForUser: jest.Mock };
   let audit: { record: jest.Mock };
 
   beforeEach(async () => {
     repo = makeAuthConfigRepo();
-    userRepo = { findOne: jest.fn() };
+    authService = { verifyPasswordForUser: jest.fn().mockResolvedValue(undefined) };
     audit = { record: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -74,7 +78,7 @@ describe('AuthConfigsService', () => {
         { provide: getRepositoryToken(AuthConfig), useValue: repo },
         { provide: getRepositoryToken(Execution), useValue: {} },
         { provide: getRepositoryToken(Trigger), useValue: { find: jest.fn() } },
-        { provide: getRepositoryToken(User), useValue: userRepo },
+        { provide: AuthService, useValue: authService },
         { provide: AuditLogsService, useValue: audit },
       ],
     }).compile();
@@ -1029,10 +1033,6 @@ describe('AuthConfigsService', () => {
 
     it('평문 보기 응답: 원래 암호문을 싣지 않는다', async () => {
       const ac = await seedUnreadable('bearer_token');
-      userRepo.findOne.mockResolvedValue({
-        id: USER,
-        passwordHash: await bcrypt.hash('pw', 4),
-      });
       const res = await service.reveal(ac.id, WS, USER, 'pw');
       expect(res.config).toEqual({ __unreadable: true });
       expect(repo.store.get(ac.id)!.config.__original_ciphertext).toBe(
@@ -1600,23 +1600,30 @@ describe('AuthConfigsService', () => {
     });
   });
 
+  // 재확인은 `AuthService.verifyPasswordForUser` 가 하고 인증 설정을 읽기 전에 끝난다(REQ-AUTHCFG-015, CLE-T-GJ974X · F7PY0T).
   describe('reveal', () => {
-    it('올바른 비밀번호 → 평문 config 반환 + audit 기록', async () => {
+    async function seedBearer(): Promise<{ id: string; token: string }> {
       const ac = await service.create(
         WS,
-        {
-          type: 'bearer_token',
-        } as Partial<AuthConfig>,
+        { type: 'bearer_token' } as Partial<AuthConfig>,
         USER,
       );
-      const plainToken = ac.config.token as string;
-      userRepo.findOne.mockResolvedValue({
-        id: USER,
-        passwordHash: await bcrypt.hash('pw', 4),
-      });
+      // create 단계의 auth_config.create 기록을 지운다. 아래 테스트는 reveal 의 기록만 본다.
+      audit.record.mockClear();
+      repo.findOne.mockClear();
+      return { id: ac.id, token: ac.config.token as string };
+    }
+
+    it('재확인을 통과하면 평문 config 를 돌려주고 audit 을 남긴다', async () => {
+      const ac = await seedBearer();
 
       const result = await service.reveal(ac.id, WS, USER, 'pw', '1.2.3.4');
-      expect(result.config.token).toBe(plainToken); // 마스킹 없음
+
+      expect(authService.verifyPasswordForUser).toHaveBeenCalledWith(
+        USER,
+        'pw',
+      );
+      expect(result.config.token).toBe(ac.token); // 마스킹 없음
       expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({
           action: AUDIT_ACTIONS.AUTH_CONFIG_REVEAL,
@@ -1629,42 +1636,51 @@ describe('AuthConfigsService', () => {
       );
     });
 
-    it('잘못된 비밀번호 → 401, audit 미기록', async () => {
-      const ac = await service.create(
-        WS,
-        {
-          type: 'bearer_token',
-        } as Partial<AuthConfig>,
-        USER,
-      );
-      // create 단계의 auth_config.create 기록을 제거 — 이 테스트는 reveal 실패가
-      // auth_config.reveal 을 기록하지 않음만 검증한다.
-      audit.record.mockClear();
-      userRepo.findOne.mockResolvedValue({
-        id: USER,
-        passwordHash: await bcrypt.hash('pw', 4),
-      });
-      await expect(
-        service.reveal(ac.id, WS, USER, 'wrong', '1.2.3.4'),
-      ).rejects.toThrow(UnauthorizedException);
-      expect(audit.record).not.toHaveBeenCalled();
-    });
+    it.each([
+      [
+        '비밀번호가 틀림',
+        new UnauthorizedException({ code: 'PASSWORD_INVALID' }),
+        'PASSWORD_INVALID',
+      ],
+      [
+        '계정에 비밀번호가 없음(OAuth 전용)',
+        new UnauthorizedException({ code: 'PASSWORD_REQUIRED' }),
+        'PASSWORD_REQUIRED',
+      ],
+      [
+        '재확인 실패 한도 초과',
+        new HttpException(
+          { code: 'RATE_LIMITED' },
+          HttpStatus.TOO_MANY_REQUESTS,
+        ),
+        'RATE_LIMITED',
+      ],
+    ])(
+      '%s → 재확인 오류를 그대로 내고 설정을 읽지도 기록하지도 않는다',
+      async (_label, error, code) => {
+        const ac = await seedBearer();
+        authService.verifyPasswordForUser.mockRejectedValueOnce(error);
 
-    it('passwordHash 없음(OAuth-only) → 401', async () => {
-      const ac = await service.create(
-        WS,
-        {
-          type: 'bearer_token',
-        } as Partial<AuthConfig>,
-        USER,
+        await expect(
+          service.reveal(ac.id, WS, USER, 'wrong-password', '1.2.3.4'),
+        ).rejects.toMatchObject({ response: { code } });
+        expect(repo.findOne).not.toHaveBeenCalled();
+        expect(audit.record).not.toHaveBeenCalled();
+      },
+    );
+
+    it('없는 설정이라도 재확인이 먼저다 — 틀린 비밀번호면 404 가 아니고 재확인 오류다', async () => {
+      authService.verifyPasswordForUser.mockRejectedValueOnce(
+        new UnauthorizedException({ code: 'PASSWORD_INVALID' }),
       );
-      // create 단계 기록을 제거 — reveal 실패가 auth_config.reveal 을 기록하지 않음 검증.
-      audit.record.mockClear();
-      userRepo.findOne.mockResolvedValue({ id: USER, passwordHash: null });
       await expect(
-        service.reveal(ac.id, WS, USER, 'pw', '1.2.3.4'),
-      ).rejects.toThrow(UnauthorizedException);
-      expect(audit.record).not.toHaveBeenCalled();
+        service.reveal(
+          '00000000-0000-0000-0000-000000000000',
+          WS,
+          USER,
+          'wrong-password',
+        ),
+      ).rejects.toMatchObject({ response: { code: 'PASSWORD_INVALID' } });
     });
   });
 
@@ -1739,8 +1755,8 @@ describe('AuthConfigsService', () => {
             useValue: { find: triggerFind },
           },
           {
-            provide: getRepositoryToken(User),
-            useValue: { findOne: jest.fn() },
+            provide: AuthService,
+            useValue: { verifyPasswordForUser: jest.fn() },
           },
           { provide: AuditLogsService, useValue: { record: jest.fn() } },
         ],
