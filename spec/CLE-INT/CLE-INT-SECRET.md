@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
 content_hash: "b5260a8fdff36a6e07a96a095210092641c2f592f2b67fc66a0269c7fa8efbfb"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-CQDP71"
 source_paths: ["spec/conventions/secret-store.md"]
-mirror_sha256: "6650893a538124836b40e37ba240f80aae6ec4782bb07c055136f347f0632e33"
-etag: "sha256-30828dbd6d1c7b3ed88fe925383bcc28bcb477780346f4677ee183593543800a"
+mirror_sha256: "d9d8707009a9a87a33cfedc040e517bcaf27fbcec1b8e6850bff65f768564133"
+etag: "sha256-22ebfaaa6521afa1e5dbf353a1b1c61588da8be4ed9ba63d9b8bd8afb98ad552"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/secret-store.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

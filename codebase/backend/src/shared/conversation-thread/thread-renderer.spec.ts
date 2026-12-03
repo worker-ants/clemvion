@@ -290,6 +290,21 @@ describe('redactThreadForPublic (EIA egress secret masking §R17)', () => {
     expect(parsed.headers.Authorization).toContain('***');
   });
 
+  /**
+   * 대화 스레드는 사용자 데이터라 공용 기준만 건다. 자격 증명 없는 DB 연결 문자열과 « at » 이 든
+   * 문장은 그대로다. 오류 표면(종결 `error` 등)만 연결 문자열을 가린다(NERV Task `CLE-T-MEA38B`,
+   * 2026-11-28 사용자 결정 Q9 B). 이 테스트가 RED 면 공용 기준이 넓어진 것이다.
+   */
+  it('[음의 테스트] 자격 증명 없는 연결 문자열 · « at » 문장은 text · data 에서 그대로다', () => {
+    const text =
+      'DB 는 postgres://db.internal:5432/prod 이고 at noon (KST) 에 점검해요';
+    const data = { dsn: 'redis://cache.internal:6379/0' };
+    const thread = makeThread([makeTurn({ text, data })]);
+    const out = redactThreadForPublic(thread);
+    expect(out.turns[0].text).toBe(text);
+    expect(out.turns[0].data).toEqual(data);
+  });
+
   it('deep-masks secrets in structured turn.data (string leaves)', () => {
     const data = { nested: { note: 'key is api_key=AKIAIOSFODNN7EXAMPLE' } };
     const thread = makeThread([makeTurn({ text: 'hi', data })]);

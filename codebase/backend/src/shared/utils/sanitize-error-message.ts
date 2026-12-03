@@ -165,6 +165,46 @@ export function redactSecrets(raw: string): string {
 }
 
 /**
+ * 자격 증명 **없는** DB 연결 문자열(`postgres://db.internal:5432/prod`)까지 덮는 패턴. 공용
+ * {@link SECRET_LEAK_PATTERNS} 에는 넣지 않고 **오류 표면에만** 건다({@link redactErrorText} ·
+ * {@link deepRedactErrorSecrets}). 알림 경로(`execution-engine/sanitize-error-message.ts`)도 이
+ * 정의를 쓰고 그쪽 대체 문자열은 `[REDACTED_URI]` 다.
+ *
+ * 범위는 DB 스킴 다섯(postgres · postgresql · redis · mongodb · mysql)이다. 스킴 없는 내부
+ * 호스트명 · 사설 IP 는 정의할 기준이 없어 넣지 않았다(NERV Task `CLE-T-MEA38B`). 스킴 바로 뒤가
+ * `://` 여야 해서 `mongodb+srv://` 는 걸리지 않는다. 공백 전까지 통째로 가리므로 뒤에 붙은
+ * 구두점도 함께 가린다.
+ *
+ * `g` 플래그가 있는 공유 정규식이다. `.replace` 로만 쓴다. `.test` · `.exec` 는 `lastIndex` 를
+ * 남겨 다음 호출의 결과가 바뀐다.
+ */
+export const CONNECTION_STRING_PATTERN =
+  /(postgres|postgresql|redis|mongodb|mysql):\/\/[^\s]+/gi;
+
+/**
+ * **오류 표면 전용** 값 패턴 마스킹. {@link redactSecrets} 를 건 뒤 {@link CONNECTION_STRING_PATTERN}
+ * 을 {@link VALUE_MASK_MARKER} 로 바꾼다. 자르지 않는다.
+ *
+ * 오류 표면은 종결 `error`(`toTerminalErrorPayload`) · 저장 오류 응답(`redactStoredErrorForResponse`)
+ * · EIA 상태 조회 `error` · 트리거 응답의 마지막 오류 두 칸이다. 공용 기준을 넓히지 않은 이유는
+ * 대화 스레드 · AI 메시지 · `nodeOutput` 같은 다른 소비자가 사용자 데이터라서다. 연결 문자열이 새는
+ * 실제 경로는 드라이버 오류 메시지다(NERV Task `CLE-T-MEA38B`, 2026-11-28 사용자 결정).
+ *
+ * 대체 문자열이 알림 경로의 `[REDACTED_URI]` 가 아니라 `***` 인 이유: 응답 표면의 값은 폼 프리필
+ * · 재실행 입력으로 다시 쓰일 수 있다. `***` 는 `@workflow/masked-markers` 의 마커라 프런트 마커
+ * 가드와 서버 재제출 거부가 알아본다. `[REDACTED_URI]` 는 마커가 아니라 실제 입력으로 다시 제출된다.
+ *
+ * 마커에 멱등이다. 값 전체가 마커인 문자열은 어느 패턴에도 걸리지 않는다.
+ */
+export function redactErrorText(raw: string): string {
+  if (typeof raw !== 'string' || raw.length === 0) return raw;
+  return redactSecrets(raw).replace(
+    CONNECTION_STRING_PATTERN,
+    VALUE_MASK_MARKER,
+  );
+}
+
+/**
  * **`redactSecrets` 의 대용이 아니다.** 호출한 쪽이 이미 들고 있는 비밀(시크릿 저장소에서 푼
  * 평문)과 글자 그대로 같은 부분을 모두 {@link VALUE_MASK_MARKER} 로 바꾼다. 값 패턴을 추측하지
  * 않으므로 접두 없는 토큰도 가리고 오탐이 없다.
@@ -319,9 +359,15 @@ interface DeepRedactOptions {
    * `stripExternalOnlyFields` 가 통째로 제거하므로 외부로는 애초에 나가지 않는다.
    */
   readonly preserveKeys?: ReadonlySet<string>;
+  /**
+   * 문자열 leaf 에 {@link redactSecrets} 대신 {@link redactErrorText} 를 건다. 오류 표면 전용
+   * ({@link deepRedactErrorSecrets}).
+   */
+  readonly errorSurface?: boolean;
 }
 
 const NO_OPTS: DeepRedactOptions = {};
+const ERROR_SURFACE_OPTS: DeepRedactOptions = { errorSurface: true };
 
 /** A string that is itself a JSON object/array (e.g. tool-call `arguments`). */
 function looksLikeJson(s: string): boolean {
@@ -389,6 +435,21 @@ export function deepRedactSecretsPreserving(
 }
 
 /**
+ * {@link deepRedactSecrets} 와 같은 walk 이되 문자열 leaf 에 **오류 표면 패턴**
+ * ({@link redactErrorText})을 건다. 키 이름 축 · 깊이 상한 · 마커 멱등 · copy-on-change 는 같다.
+ *
+ * 쓰는 곳은 오류 표면 셋이다. `toTerminalErrorPayload` 의 `message` · `details`,
+ * `redactStoredErrorForResponse`(실행 · 노드 실행 · Background 본문의 `error` 컬럼), EIA 상태
+ * 조회의 `error`. 트리거 마지막 오류는 문자열이라 {@link redactErrorText} 를 쓴다.
+ *
+ * **캐시를 쓰지 않는다.** 캐시 키가 객체 identity 뿐이라 기본 경로와 같은 객체에 다른 결과를
+ * 돌려준다({@link deepRedactSecrets} 주석). 오류 payload 는 작아서 캐시가 아낄 것도 적다.
+ */
+export function deepRedactErrorSecrets(value: unknown): unknown {
+  return deepRedactCore(value, 0, ERROR_SURFACE_OPTS);
+}
+
+/**
  * 두 공개 진입점이 공유하는 walk. 마스킹 규칙을 한 곳에 두어 변형이 늘어도 규칙이
  * 갈리지 않게 한다 (이 저장소가 반복해 겪은 *"자매 중 하나만"* 방지).
  */
@@ -398,9 +459,8 @@ function deepRedactCore(
   opts: DeepRedactOptions,
 ): unknown {
   if (typeof value === 'string') {
-    return looksLikeJson(value)
-      ? redactSecretsInJsonString(value, depth)
-      : redactSecrets(value);
+    if (looksLikeJson(value)) return redactJsonStringCore(value, depth, opts);
+    return opts.errorSurface ? redactErrorText(value) : redactSecrets(value);
   }
   if (value === null || typeof value !== 'object') return value;
   if (depth >= MAX_REDACT_DEPTH) return VALUE_MASK_MARKER;
@@ -458,15 +518,30 @@ function deepRedactObject(
  * was masked.
  */
 export function redactSecretsInJsonString(raw: string, depth = 0): string {
+  return redactJsonStringCore(raw, depth, NO_OPTS);
+}
+
+/**
+ * {@link redactSecretsInJsonString} 의 본체. 오류 표면 여부만 파싱한 구조의 walk 와 파싱 실패 시의
+ * 평문 마스킹에 넘긴다. `preserveKeys` 는 넘기지 않는다. 종전에도 JSON 문자열 안은 기본 walk 였다.
+ * 깊이 1 이상의 walk 라 캐시를 거치지 않는다.
+ */
+function redactJsonStringCore(
+  raw: string,
+  depth: number,
+  opts: DeepRedactOptions,
+): string {
   if (typeof raw !== 'string' || raw.length === 0) return raw;
-  if (!looksLikeJson(raw)) return redactSecrets(raw);
+  const flat = opts.errorSurface ? redactErrorText : redactSecrets;
+  if (!looksLikeJson(raw)) return flat(raw);
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return redactSecrets(raw);
+    return flat(raw);
   }
-  const red = deepRedactSecrets(parsed, depth + 1);
+  const walkOpts = opts.errorSurface ? ERROR_SURFACE_OPTS : NO_OPTS;
+  const red = deepRedactCore(parsed, depth + 1, walkOpts);
   return red === parsed ? raw : JSON.stringify(red);
 }
 

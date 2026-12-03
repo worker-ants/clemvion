@@ -70,8 +70,10 @@ export class SecretResolverService implements OnModuleInit {
 
   private assertRefFormat(ref: string): void {
     if (!isSecretRef(ref)) {
-      // SS-SE-05: plaintext 를 에러 메시지·로그에 포함 금지.
-      // ref 길이와 앞 8자(prefix) 만 포함 — 실제 값 미노출.
+      // 평문을 에러 메시지 · 로그에 싣지 않는다(CLE-INT-SECRET 「규칙」 18). 이 예외는
+      // `chat_channel_last_error` 에 저장될 수 있고, 호출자가 ref 자리에 평문 시크릿을 잘못
+      // 넘기면 입력의 어느 글자든 그 필드로 간다. 그래서 입력 글자는 싣지 않고 길이와
+      // `secret://` 접두 일치 여부만 싣는다(NERV Task `CLE-T-CQDP71`. 종전에는 앞 8자를 실었다).
       // `isSecretRef` 가 `value is string` 타입가드라 이 false branch 에서 `ref` 는
       // `never` 로 좁혀진다. `never` 는 bottom type 이라 `string` 에 그대로 대입되므로
       // 캐스트가 필요 없다 — 종전의 `as unknown as string` 은
@@ -79,7 +81,7 @@ export class SecretResolverService implements OnModuleInit {
       // `nest build` 가 통과한다(2026-08-09 lint 정리에서 실측 확인).
       const refStr: string = ref;
       throw new Error(
-        `SecretResolverService: invalid ref format — CLE-INT-SECRET 「규칙」 형식 위반 (input length=${refStr.length}, starts_with=${JSON.stringify(refStr.slice(0, 8))}).`,
+        `SecretResolverService: invalid ref format — CLE-INT-SECRET 「규칙」 형식 위반 (input length=${refStr.length}, has_scheme_prefix=${refStr.startsWith('secret://')}).`,
       );
     }
   }

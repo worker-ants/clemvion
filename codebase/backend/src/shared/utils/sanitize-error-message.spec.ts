@@ -1,10 +1,13 @@
 import {
+  CONNECTION_STRING_PATTERN,
+  deepRedactErrorSecrets,
   deepRedactSecrets,
   deepRedactSecretsPreserving,
   isMaskedMarker,
   LAST_ERROR_MESSAGE_MAX_LEN,
   MASKED_MARKERS,
   MAX_REDACT_DEPTH,
+  redactErrorText,
   redactSecrets,
   redactSecretsInJsonString,
   replaceKnownSecret,
@@ -780,5 +783,126 @@ describe('token 계열 — 값 축과 키 축을 같은 표로 고정', () => {
     expect(deepRedactSecrets({ nextPageToken: 'CURSOR-123' })).toEqual({
       nextPageToken: '***',
     });
+  });
+});
+
+/**
+ * 오류 표면 전용 값 패턴(NERV Task `CLE-T-MEA38B`, 2026-11-28 사용자 결정 Q9 B).
+ *
+ * 공용 `SECRET_LEAK_PATTERNS` 는 그대로 두고 자격 증명 **없는** DB 연결 문자열만 오류 표면
+ * (종결 `error` · 저장 오류 응답 · EIA 상태 조회 `error` · 트리거 마지막 오류)에서 더 가린다.
+ * 대체 문자열은 마커 `***` 다. 알림 경로의 `[REDACTED_URI]` 는 프런트 마커 가드가 알아보지
+ * 못해 응답 표면에 쓰지 않는다.
+ */
+describe('오류 표면 값 패턴 (redactErrorText · deepRedactErrorSecrets)', () => {
+  const PROBE = 'connect failed: postgres://db.internal:5432/prod';
+
+  it('무수정 프로브 — 자격 증명 없는 연결 문자열을 `***` 로 가린다', () => {
+    expect(redactErrorText(PROBE)).toBe(`connect failed: ${VALUE_MASK_MARKER}`);
+  });
+
+  it.each([
+    ['postgres', 'postgres://db.internal:5432/prod'],
+    ['postgresql', 'postgresql://db.internal/prod'],
+    ['redis', 'redis://cache.internal:6379/0'],
+    ['mongodb', 'mongodb://mongo.internal:27017/app'],
+    ['mysql', 'MYSQL://mysql.internal/app'],
+  ])('%s 스킴을 가린다(대소문자 무관)', (_label, uri) => {
+    expect(redactErrorText(`dial ${uri} failed`)).toBe(
+      `dial ${VALUE_MASK_MARKER} failed`,
+    );
+  });
+
+  it('자격 증명을 담은 연결 문자열은 호스트까지 통째로 가린다', () => {
+    expect(
+      redactErrorText('connect failed: postgres://u:pw@db.internal/prod'),
+    ).toBe(`connect failed: ${VALUE_MASK_MARKER}`);
+  });
+
+  it('공용 값 패턴(Bearer 등)도 함께 건다', () => {
+    expect(redactErrorText('auth failed: Bearer sk-live-abc123def456')).toBe(
+      `auth failed: ${VALUE_MASK_MARKER}`,
+    );
+  });
+
+  // 과잉 마스킹 음의 테스트 — 오류 표면이라도 이 입력은 그대로다.
+  it.each([
+    ['일반 https URL', 'GET https://api.example.com/v1/orders returned 503'],
+    ['http URL 의 포트 · 경로', 'fetch http://localhost:3000/health failed'],
+    ['« at » 이 든 문장', 'Retry scheduled at noon (KST) for job 42'],
+    ['스택 프레임 모양', 'boom\n    at foo (/app/src/x.ts:1:1)'],
+    [
+      '스킴 없는 호스트명',
+      'ECONNREFUSED 10.0.3.17:6379 (redis-primary.internal)',
+    ],
+  ])('[음의 테스트] %s 는 바꾸지 않는다', (_label, text) => {
+    expect(redactErrorText(text)).toBe(text);
+  });
+
+  it('마커에 멱등이다', () => {
+    for (const marker of MASKED_MARKERS) {
+      expect(redactErrorText(marker)).toBe(marker);
+      expect(deepRedactErrorSecrets({ message: marker })).toEqual({
+        message: marker,
+      });
+    }
+    const once = redactErrorText(PROBE);
+    expect(redactErrorText(once)).toBe(once);
+  });
+
+  it('문자열이 아니거나 빈 값이면 그대로 돌려준다', () => {
+    expect(redactErrorText('')).toBe('');
+    expect(redactErrorText(undefined as unknown as string)).toBeUndefined();
+  });
+
+  it('구조화 값의 중첩 문자열 leaf 와 JSON 문자열 leaf 까지 가린다', () => {
+    expect(
+      deepRedactErrorSecrets({
+        message: PROBE,
+        details: [{ cause: 'redis://cache.internal:6379' }],
+        raw: '{"dsn":"mongodb://mongo.internal/app"}',
+      }),
+    ).toEqual({
+      message: `connect failed: ${VALUE_MASK_MARKER}`,
+      details: [{ cause: VALUE_MASK_MARKER }],
+      raw: `{"dsn":"${VALUE_MASK_MARKER}"}`,
+    });
+  });
+
+  it('바뀐 것이 없으면 같은 참조를 돌려준다(copy-on-change)', () => {
+    const plain = { code: 'NODE_FAILED', message: 'Node "Send Email" failed' };
+    expect(deepRedactErrorSecrets(plain)).toBe(plain);
+  });
+
+  it('자격 증명 키 이름 축은 공용과 같다', () => {
+    expect(deepRedactErrorSecrets({ api_key: 'k-1', note: 'ok' })).toEqual({
+      api_key: VALUE_MASK_MARKER,
+      note: 'ok',
+    });
+  });
+
+  /**
+   * **공용 기준은 넓히지 않는다(결정 B).** 대화 스레드 · AI 메시지 · `nodeOutput` 등
+   * `deepRedactSecrets` 소비자는 자격 증명 없는 연결 문자열을 그대로 둔다. 이 캐너리가 RED 가
+   * 되면 공용 기준을 넓힌 것이니 그 소비자 전부의 영향과 스펙(응답 자격 증명 마스킹 §1.3)을
+   * 함께 본다.
+   */
+  it('[캐너리] 공용 redactSecrets · deepRedactSecrets 는 연결 문자열을 가리지 않는다', () => {
+    expect(redactSecrets(PROBE)).toBe(PROBE);
+    expect(deepRedactSecrets({ text: PROBE })).toEqual({ text: PROBE });
+    expect(
+      deepRedactSecretsPreserving({ text: PROBE }, new Set(['llmCalls'])),
+    ).toEqual({ text: PROBE });
+    expect(redactSecretsInJsonString(`{"text":"${PROBE}"}`)).toBe(
+      `{"text":"${PROBE}"}`,
+    );
+  });
+
+  it('CONNECTION_STRING_PATTERN 은 알림 경로와 같은 정의다(g 플래그 · 다섯 스킴)', () => {
+    expect(CONNECTION_STRING_PATTERN.flags).toContain('g');
+    expect(CONNECTION_STRING_PATTERN.flags).toContain('i');
+    expect(CONNECTION_STRING_PATTERN.source).toBe(
+      '(postgres|postgresql|redis|mongodb|mysql):\\/\\/[^\\s]+',
+    );
   });
 });

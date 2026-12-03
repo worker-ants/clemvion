@@ -12,11 +12,18 @@ import {
  */
 describe('redactStoredErrorForResponse', () => {
   it('message 안에 박힌 자격증명 URI 를 마스킹한다', () => {
+    // 오류 표면이라 DB 스킴 연결 문자열은 호스트까지 통째로 가린다(CLE-T-MEA38B).
     expect(
       redactStoredErrorForResponse({
         message: 'connect failed: postgres://u:pw@db.internal/prod',
       }),
-    ).toEqual({ message: 'connect failed: postgres://***@db.internal/prod' });
+    ).toEqual({ message: 'connect failed: ***' });
+    // DB 스킴이 아니면 공용 userinfo 패턴만 걸린다.
+    expect(
+      redactStoredErrorForResponse({
+        message: 'GET https://u:pw@api.example.com failed',
+      }),
+    ).toEqual({ message: 'GET https://***@api.example.com failed' });
   });
 
   it('message 안의 Bearer 토큰을 마스킹한다', () => {
@@ -78,19 +85,25 @@ describe('redactStoredErrorForResponse', () => {
   });
 
   /**
-   * **보장의 경계를 테스트로 고정한다.** 이 함수는 `deepRedactSecrets` 위임이고 그
-   * `SECRET_LEAK_PATTERNS` 는 **자격증명**을 겨냥한다 — 아래 두 입력은 통과가 **정답**이다.
-   *
-   * 캐너리로 두는 이유: 누군가 패턴을 넓히면 여기가 RED 로 바뀌어 *"blast radius 가
-   * `deepRedactSecrets` 의 다른 소비자 전부"* 라는 사실을 그 시점에 강제로 마주하게 된다
-   * (트래커에 별건으로 등재된 결정이다). 조용히 넓어지는 것을 막는 것이 목적이다.
+   * **보장의 경계를 테스트로 고정한다.** 오류 컬럼은 오류 표면이라 공용 값 패턴 위에 자격 증명
+   * 없는 DB 연결 문자열을 더 가린다(NERV Task `CLE-T-MEA38B`, 2026-11-28 사용자 결정 Q9 B).
+   * 종전에는 이 입력이 통과하는 잔여 갭 캐너리였다. 같은 입력이 `inputData` · `outputData` 에서는
+   * 통과한다(아래 `redactStoredDataForResponse` 캐너리). 공용 기준을 넓히지 않았다는 뜻이다.
    */
-  it('[캐너리] 자격증명 없는 연결 문자열은 통과한다 — 의도된 잔여 갭', () => {
+  it('자격증명 없는 연결 문자열을 가린다 — 오류 표면', () => {
     expect(
       redactStoredErrorForResponse({
         message: 'postgres://db.internal:5432/prod',
       }),
-    ).toEqual({ message: 'postgres://db.internal:5432/prod' });
+    ).toEqual({ message: '***' });
+  });
+
+  it('[음의 테스트] 일반 URL · « at » 문장 · 스킴 없는 호스트명은 그대로다', () => {
+    const plain = {
+      message: 'GET https://api.example.com/v1 returned 503 at 12:00',
+      host: 'ECONNREFUSED redis-primary.internal:6379',
+    };
+    expect(redactStoredErrorForResponse(plain)).toEqual(plain);
   });
 
   it('[캐너리] 평범한 에러 메시지는 손상하지 않는다 — 진단 정밀도의 비용 상한', () => {
@@ -158,7 +171,7 @@ describe('redactStoredDataForResponse', () => {
     expect(redactStoredDataForResponse(stored)).toEqual(stored);
   });
 
-  it('[캐너리] 자격증명 없는 연결 문자열은 통과한다 — `error` 와 같은 잔여 갭', () => {
+  it('[캐너리] 자격증명 없는 연결 문자열은 통과한다 — `error` 와 달리 공용 기준이다', () => {
     expect(
       redactStoredDataForResponse({ dsn: 'postgres://db.internal:5432/prod' }),
     ).toEqual({ dsn: 'postgres://db.internal:5432/prod' });
@@ -184,13 +197,31 @@ describe('redactStoredFieldsForResponse', () => {
   const MASKED = 'connect failed: postgres://***@db.internal/prod';
 
   // 세 컬럼을 **각각** 단언한다 — 한 컬럼만 보면 나머지 둘의 마스킹이 빠져도 통과한다.
+  // `error` 는 오류 표면이라 DB 스킴 연결 문자열을 통째로 가린다(CLE-T-MEA38B).
+  const ERROR_MASKED = 'connect failed: ***';
+
   it.each([
-    ['inputData' as const],
-    ['outputData' as const],
-    ['error' as const],
-  ])('%s 컬럼의 자격증명을 마스킹한다', (column) => {
+    ['inputData' as const, MASKED],
+    ['outputData' as const, MASKED],
+    ['error' as const, ERROR_MASKED],
+  ])('%s 컬럼의 자격증명을 마스킹한다', (column, want) => {
     const out = redactStoredFieldsForResponse({ [column]: { note: CRED } });
-    expect(out[column]).toEqual({ note: MASKED });
+    expect(out[column]).toEqual({ note: want });
+  });
+
+  it('자격증명 없는 연결 문자열은 `error` 컬럼에서만 가린다', () => {
+    const DSN = 'postgres://db.internal:5432/prod';
+    expect(
+      redactStoredFieldsForResponse({
+        inputData: { dsn: DSN },
+        outputData: { dsn: DSN },
+        error: { message: DSN },
+      }),
+    ).toEqual({
+      inputData: { dsn: DSN },
+      outputData: { dsn: DSN },
+      error: { message: '***' },
+    });
   });
 
   it('세 컬럼을 **동시에** 건다 — 한 컬럼이 있다고 다른 컬럼을 건너뛰지 않는다', () => {
@@ -203,7 +234,7 @@ describe('redactStoredFieldsForResponse', () => {
     ).toEqual({
       inputData: { a: MASKED },
       outputData: { b: MASKED },
-      error: { message: MASKED },
+      error: { message: ERROR_MASKED },
     });
   });
 
