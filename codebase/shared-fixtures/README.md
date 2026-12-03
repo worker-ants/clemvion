@@ -11,14 +11,14 @@
 | 파일 | 규칙 | 읽는 테스트 |
 | --- | --- | --- |
 | `chart/colors.json` | 차트 `colors` 허용 형식(CLE-NODE-CHART REQ-CHART-020). `accepted` 는 그대로 남고, `trimmed` 는 앞뒤 공백을 지운 값이 남고, `rejected` 는 버려지는 값이다 | `codebase/frontend/src/components/editor/run-results/__tests__/chart-series.test.ts`, `codebase/channel-web-chat/src/lib/presentation.test.ts` |
-| `chart/series.json` | 다중 시리즈 묶음(CLE-NODE-CHART 「시리즈와 색」 · 실행 로직 2 · 3단계). `render` 는 렌더러가 그리는 모양, `sum` 은 백엔드가 `groupBy` · `sum` 으로 집계한 결과다 | 위 에디터 테스트, `codebase/channel-web-chat/src/lib/chart-model.test.ts`, `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts` |
+| `chart/series.json` | 다중 시리즈 묶음(CLE-NODE-CHART 「시리즈와 색」 · 실행 로직 2 · 3단계). `render` 는 렌더러가 그리는 모양, `sum` 은 백엔드가 `groupBy` · `sum` 으로 집계한 결과다 | 위 에디터 테스트, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts`(`sum` 만 읽는다), `codebase/channel-web-chat/src/lib/chart-model.test.ts`, `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts` |
 
 웹채팅 위젯 테스트는 `codebase/channel-web-chat/src/test-support/chart-fixtures.ts` 를 거쳐 읽는다.
 
 ## 형식
 
 세 스택은 런타임이 달라 로더와 타입을 따로 둔다. 아래 형식을 바꾸면 그 타입 선언(에디터 `chart-series.test.ts`,
-위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase`)을 함께 고친다.
+위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase`, 에디터 `chart-preview-data.test.ts`)을 함께 고친다.
 
 `chart/colors.json`
 
