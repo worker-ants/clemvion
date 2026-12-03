@@ -38,6 +38,7 @@ import {
   MessageTooLongError,
   FormValidationError,
   isEngineControlSignal,
+  isSubWorkflowPassThroughError,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import {
@@ -144,6 +145,10 @@ import {
 } from '../../nodes/core/node-types.constants';
 import { isDryRun } from '../../nodes/core/dry-run.util';
 import { RESERVED_ERROR_PORT_ID } from '../../nodes/core/button-slug.util';
+import {
+  buildSubWorkflowErrorOutput,
+  buildWorkflowConfigEcho,
+} from '../../nodes/flow/workflow/sub-workflow-error-output';
 import {
   type ChatChannelRoutingInfo,
   ExecutionEventType,
@@ -463,6 +468,16 @@ class ErrorPortFallbackError extends Error {
   }
 }
 
+/**
+ * 재개한 서브 워크플로우 frame 하나의 결과(`driveCallStackResume`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
+ * 호출 노드(Workflow 노드)로 넘긴다. 대기 없이 끝난 호출에서 `executeInline` 이 던진 에러를 `WorkflowHandler` 가
+ * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018).
+ */
+type ResumedFrameOutcome =
+  | { parked: true }
+  | { parked: false; output: unknown }
+  | { parked: false; failure: unknown };
+
 /** 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE) 내부 sentinel — Execution 짝 전이를 먼저 한 뒤
  *  NodeExecution claim 이 affected=0(다른 worker 가 이미 claim 했거나 terminal)일 때,
  *  트랜잭션을 롤백해 앞선 Execution 전이를 취소하기 위해 throw 한다. 롤백하지 않으면
@@ -556,6 +571,28 @@ function clampNodeErrorMessage(raw: string): string {
   return raw.length > NODE_ERROR_MESSAGE_MAX_LEN
     ? raw.slice(0, NODE_ERROR_MESSAGE_MAX_LEN) + '…'
     : raw;
+}
+
+/**
+ * error 포트로 라우팅된 flat 출력의 `error.{code, message}` 를 노드 실행 행에 남길 값으로 읽는다. 외부 서버가
+ * 돌려준 메시지가 DB(JSONB) · WS payload 를 키우지 않도록 길이를 제한한다(ai-review security WARNING).
+ */
+function readRoutedError(finalOutput: unknown): {
+  code?: string;
+  message: string;
+} {
+  const errorEnvelope = (finalOutput as Record<string, unknown>).error as
+    { code?: unknown; message?: unknown } | undefined;
+  return {
+    ...(typeof errorEnvelope?.code === 'string'
+      ? { code: errorEnvelope.code }
+      : {}),
+    message: clampNodeErrorMessage(
+      typeof errorEnvelope?.message === 'string'
+        ? errorEnvelope.message
+        : 'Node routed to error port',
+    ),
+  };
 }
 
 /**
@@ -2662,6 +2699,12 @@ export class ExecutionEngineService
    * `{parked}`) 세그먼트를 종료(Execution WAITING 유지, 새 call-stack 재영속)하고
    * 다음 continuation 으로 재개한다. `driveResumeAwaited`(top-level 단일 frame)의
    * 중첩 일반화 — detach 호출이라 에러는 in-band 단말 처리(worker 전파 없음).
+   *
+   * 안쪽(서브 워크플로우) frame 이 실패하면 호출 노드(Workflow 노드)의 에러 포트로
+   * 보낸다(REQ-SUBWF-018). 에러 연결선이 없으면 `ErrorPortFallbackError` 로 실행을
+   * 마감한다. 예외는 `RehydrationError` 와 pass-through 에러
+   * (`isSubWorkflowPassThroughError`: park · 사용자 중지 · 서버 쪽 중단 · AbortError)로,
+   * 에러 포트로 보내지 않고 그대로 던진다. 맨 바깥 frame 의 실패도 종전대로 그대로 던진다.
    */
   private async driveCallStackResume(
     savedExecution: Execution,
@@ -2721,19 +2764,23 @@ export class ExecutionEngineService
       context.parentNodeExecutionId =
         opts.nodeExec.parentNodeExecutionId ?? undefined;
 
-      let frameResult = await this.driveResumeFrame(savedExecution, context, {
-        workflowId: innermost.workflowId,
-        startNode: opts.node,
-        isInnermost: true,
-        resultBasis: 'last-executed',
-        nodeExec: opts.nodeExec,
-        persistedInteractionType: opts.persistedInteractionType,
-        isAiConversation: opts.isAiConversation,
-        resumeCheckpoint: opts.resumeCheckpoint,
-        cachedOutput: opts.cachedOutput,
-        payload: opts.payload,
-        executedNodes,
-      });
+      // 서브 워크플로우 frame 의 실패는 던지지 않고 결과로 받아 바깥 frame 의 호출 노드 에러 포트로 보낸다
+      // (`resumeFrameFromInvoker`, REQ-SUBWF-018).
+      let frameResult = await this.captureCalledFrameFailure(() =>
+        this.driveResumeFrame(savedExecution, context, {
+          workflowId: innermost.workflowId,
+          startNode: opts.node,
+          isInnermost: true,
+          resultBasis: 'last-executed',
+          nodeExec: opts.nodeExec,
+          persistedInteractionType: opts.persistedInteractionType,
+          isAiConversation: opts.isAiConversation,
+          resumeCheckpoint: opts.resumeCheckpoint,
+          cachedOutput: opts.cachedOutput,
+          payload: opts.payload,
+          executedNodes,
+        }),
+      );
       if (frameResult.parked) return;
 
       // ── bubble up: 외곽 frame f(k-2)..f0 ──
@@ -2750,15 +2797,18 @@ export class ExecutionEngineService
             `중첩 재개 invoker 노드 ${invokerNodeId} 정의 부재 (execution=${executionId})`,
           );
         }
-        this.injectInvokerOutput(context, invokerNode, frameResult.output);
-        executedNodes.add(invokerNodeId);
-        frameResult = await this.driveResumeFrame(savedExecution, context, {
-          workflowId: frames[i].workflowId,
-          startNode: invokerNode,
-          isInnermost: false,
-          resultBasis: 'last-executed',
-          executedNodes,
-        });
+        const inner = frameResult;
+        frameResult = await this.captureCalledFrameFailure(() =>
+          this.resumeFrameFromInvoker(savedExecution, context, {
+            workflowId: frames[i].workflowId,
+            invokerNode,
+            inner,
+            waitingNodeExec: opts.nodeExec,
+            invokerRowHops: frames.length - 2 - i,
+            resultBasis: 'last-executed',
+            executedNodes,
+          }),
+        );
         if (frameResult.parked) return;
       }
 
@@ -2775,15 +2825,20 @@ export class ExecutionEngineService
           `중첩 재개 top-level invoker 노드 ${frames[0].invokerNodeId} 부재 (execution=${executionId})`,
         );
       }
-      this.injectInvokerOutput(context, topInvokerNode, frameResult.output);
-      executedNodes.add(topInvokerNode.id);
-      const topResult = await this.driveResumeFrame(savedExecution, context, {
-        workflowId: savedExecution.workflowId,
-        startNode: topInvokerNode,
-        isInnermost: false,
-        resultBasis: 'sorted-last',
-        executedNodes,
-      });
+      // 맨 바깥 frame 의 실패는 바깥으로 넘길 호출 노드가 없어 그대로 던진다(아래 catch 가 실행을 마감한다).
+      const topResult = await this.resumeFrameFromInvoker(
+        savedExecution,
+        context,
+        {
+          workflowId: savedExecution.workflowId,
+          invokerNode: topInvokerNode,
+          inner: frameResult,
+          waitingNodeExec: opts.nodeExec,
+          invokerRowHops: frames.length - 1,
+          resultBasis: 'sorted-last',
+          executedNodes,
+        },
+      );
       if (topResult.parked) return;
 
       // COMPLETED 마감 (runExecution / driveResumeAwaited 와 동일 형식). 마감 필드를
@@ -2985,6 +3040,189 @@ export class ExecutionEngineService
       structured,
       toEngineFlatShape(structured),
     );
+  }
+
+  /**
+   * 재개한 서브 워크플로우 frame 하나를 구동하고 결과를 {@link ResumedFrameOutcome} 으로 돌려준다. frame 안의 실패는
+   * 던지지 않고 `failure` 로 담는다. 대기 없이 끝난 호출에서 `WorkflowHandler` 가 `executeInline` 의 에러를 받는
+   * 자리라, 그 핸들러가 다시 던지는 에러(`isSubWorkflowPassThroughError`: park 신호 · 사용자 실행 중지 · 서버 쪽
+   * 중단 · 노드 취소)와 재개 절차의 실패(`RehydrationError`)는 그대로 던진다.
+   */
+  private async captureCalledFrameFailure(
+    drive: () => Promise<{ parked: boolean; output: unknown }>,
+  ): Promise<ResumedFrameOutcome> {
+    try {
+      const result = await drive();
+      return result.parked
+        ? { parked: true }
+        : { parked: false, output: result.output };
+    } catch (err: unknown) {
+      if (
+        err instanceof RehydrationError ||
+        isSubWorkflowPassThroughError(err)
+      ) {
+        throw err;
+      }
+      return { parked: false, failure: err };
+    }
+  }
+
+  /**
+   * 안쪽 frame 의 결과를 호출 노드(Workflow 노드)에 넣고, 그 호출 노드가 있는 frame 을 호출 노드 다음부터 진행한다.
+   * 안쪽 frame 이 끝났으면 결과를 `output.result` 로 넣는다(`injectInvokerOutput`). 실패했으면 대기 없이 끝난 호출이
+   * 실패할 때와 같은 런타임 에러 출력으로 바꾸고 에러 포트로 진행한다(`routeCalledFrameFailure`). 호출 노드의
+   * 에러 포트에 연결선이 없으면 이 frame 도 `ErrorPortFallbackError` 로 실패한다.
+   *
+   * `invokerRowHops` 는 대기 노드 행에서 이 호출 노드 행까지 부모 행을 따라 올라가는 횟수다
+   * (`findResumedInvokerRow`). 행은 실패를 넘길 때만 찾는다.
+   */
+  private async resumeFrameFromInvoker(
+    savedExecution: Execution,
+    context: ExecutionContext,
+    opts: {
+      workflowId: string;
+      invokerNode: Node;
+      inner: Exclude<ResumedFrameOutcome, { parked: true }>;
+      waitingNodeExec: NodeExecution;
+      invokerRowHops: number;
+      resultBasis: 'last-executed' | 'sorted-last';
+      executedNodes: Set<string>;
+    },
+  ): Promise<{ parked: boolean; output: unknown }> {
+    if ('failure' in opts.inner) {
+      const invokerRow = await this.findResumedInvokerRow(
+        savedExecution.id,
+        opts.waitingNodeExec,
+        opts.invokerRowHops,
+        opts.invokerNode.id,
+      );
+      await this.routeCalledFrameFailure({
+        executionId: savedExecution.id,
+        context,
+        workflowId: opts.workflowId,
+        invokerNode: opts.invokerNode,
+        invokerRow,
+        failure: opts.inner.failure,
+        executedNodes: opts.executedNodes,
+      });
+    } else {
+      this.injectInvokerOutput(context, opts.invokerNode, opts.inner.output);
+      opts.executedNodes.add(opts.invokerNode.id);
+    }
+    return this.driveResumeFrame(savedExecution, context, {
+      workflowId: opts.workflowId,
+      startNode: opts.invokerNode,
+      isInnermost: false,
+      resultBasis: opts.resultBasis,
+      executedNodes: opts.executedNodes,
+    });
+  }
+
+  /**
+   * REQ-SUBWF-018 — 대기 뒤 재개한 서브 워크플로우의 실패를 그 호출 노드(Workflow 노드)의 런타임 에러 출력으로
+   * 바꾼다. 대기 없이 끝난 호출이 실패할 때(`WorkflowHandler` → `executeNode`)와 같은 출력 · 노드 실행 행 · 노드
+   * 이벤트를 남긴다. 출력은 핸들러와 같은 `buildSubWorkflowErrorOutput` 으로 만들고, `executeNode` 와 같은
+   * `commitAdaptedHandlerOutput` 으로 캐시에 넣은 뒤 `finalizeErrorPortNode` 로 호출 노드 행을 `failed` 로 닫는다.
+   *
+   * 호출 노드 행이 없으면(데이터 손실) 행 마감과 노드 이벤트만 건너뛴다. 출력과 에러 포트 진행은 같다.
+   *
+   * @throws ErrorPortFallbackError 호출 노드의 에러 포트에 연결선이 없을 때(Stop Workflow 폴백). `executeNode` 가
+   *   같은 경우에 던지는 에러와 같다.
+   */
+  private async routeCalledFrameFailure(opts: {
+    executionId: string;
+    context: ExecutionContext;
+    workflowId: string;
+    invokerNode: Node;
+    invokerRow: NodeExecution | null;
+    failure: unknown;
+    executedNodes: Set<string>;
+  }): Promise<void> {
+    const { executionId, invokerNode, invokerRow } = opts;
+    const handlerOutput = buildSubWorkflowErrorOutput(
+      buildWorkflowConfigEcho(invokerNode.config ?? {}),
+      opts.failure,
+    );
+    const finalOutput = this.commitAdaptedHandlerOutput(
+      opts.context,
+      invokerNode.id,
+      adaptHandlerReturn(handlerOutput),
+      opts.executedNodes,
+    );
+
+    const { outgoingEdgeMap } = await this.loadAndBuildGraph(opts.workflowId);
+    let fallbackMessage: string | null;
+    if (invokerRow) {
+      fallbackMessage = await this.finalizeErrorPortNode(
+        executionId,
+        invokerNode,
+        invokerRow,
+        invokerRow.parentNodeExecutionId ?? undefined,
+        handlerOutput,
+        finalOutput,
+        outgoingEdgeMap,
+      );
+    } else {
+      this.logger.warn(
+        `Execution ${executionId}: 재개한 서브 워크플로우 실패를 넘길 호출 노드 ${invokerNode.id} 의 RUNNING 행이 없다 — ` +
+          `행 마감과 NODE_FAILED 이벤트를 건너뛰고 에러 포트로 진행한다`,
+      );
+      fallbackMessage = this.hasConnectedErrorEdge(
+        invokerNode.id,
+        outgoingEdgeMap,
+      )
+        ? null
+        : readRoutedError(finalOutput).message;
+    }
+    if (fallbackMessage !== null) {
+      this.logger.warn(
+        `Execution ${executionId} node ${invokerNode.id} (${invokerNode.type}) routed a resumed ` +
+          `sub-workflow failure to error port with no connected edge — ERROR_PORT_FALLBACK, stopping workflow`,
+      );
+      throw new ErrorPortFallbackError(fallbackMessage);
+    }
+  }
+
+  /**
+   * 재개한 호출 스택에서 호출 노드의 실행 행(park 때 RUNNING 으로 남은 행)을 찾는다. 대기 노드 행부터 부모 행
+   * (`parentNodeExecutionId`)을 따라 `hops + 1` 번 올라간 행이다. `hops` 0 은 대기 노드 행의 부모, 곧 가장 안쪽 호출
+   * 노드 행이다. 재귀 호출이면 같은 노드의 RUNNING 행이 여럿 남을 수 있어서 노드 ID 만으로 찾지 않는다.
+   *
+   * 연결이 끊겼거나(부모 행을 남기기 전의 옛 행) 찾은 행이 그 노드의 RUNNING 행이 아니면, 그 노드의 RUNNING 행 중
+   * 가장 늦게 시작한 행을 쓴다.
+   */
+  private async findResumedInvokerRow(
+    executionId: string,
+    waitingNodeExec: NodeExecution,
+    hops: number,
+    invokerNodeId: string,
+  ): Promise<NodeExecution | null> {
+    let row: NodeExecution | null = null;
+    let nextId = waitingNodeExec.parentNodeExecutionId ?? null;
+    for (let step = 0; step <= hops; step++) {
+      if (!nextId) {
+        row = null;
+        break;
+      }
+      row = await this.nodeExecutionRepository.findOne({
+        where: { id: nextId, executionId },
+      });
+      nextId = row?.parentNodeExecutionId ?? null;
+    }
+    if (
+      row?.nodeId === invokerNodeId &&
+      row.status === NodeExecutionStatus.RUNNING
+    ) {
+      return row;
+    }
+    return this.nodeExecutionRepository.findOne({
+      where: {
+        executionId,
+        nodeId: invokerNodeId,
+        status: NodeExecutionStatus.RUNNING,
+      },
+      order: { startedAt: 'DESC' },
+    });
   }
 
   /**
@@ -6372,16 +6610,13 @@ export class ExecutionEngineService
         node.id,
         resolvedConfig,
       );
-      const flatForCache = toEngineFlatShape(adapted);
-
-      // If handler returned port-based output ({ port, data }), set _selectedPort
-      // so that downstream routing filters edges correctly.
-      const finalOutput = this.applyPortSelection(flatForCache);
-      this.commitNodeOutput(context, node.id, {
-        flat: finalOutput,
-        structured: adapted,
-      });
-      executedNodes.add(node.id);
+      // 재개한 서브 워크플로우 실패도 같은 메서드로 넣는다(`routeCalledFrameFailure`).
+      const finalOutput = this.commitAdaptedHandlerOutput(
+        context,
+        node.id,
+        adapted,
+        executedNodes,
+      );
 
       // Check if this is a blocking node (waiting_for_input).
       // If so, defer NODE_COMPLETED — it will be emitted after user interaction.
@@ -6402,7 +6637,7 @@ export class ExecutionEngineService
           executionId,
           node,
           nodeExecution,
-          context,
+          context.parentNodeExecutionId,
           output,
           finalOutput,
           outgoingEdgeMap,
@@ -6605,7 +6840,7 @@ export class ExecutionEngineService
             executionId,
             node,
             nodeExecution,
-            context,
+            context.parentNodeExecutionId,
             result.output,
             routedOutput,
             outgoingEdgeMap,
@@ -6839,8 +7074,11 @@ export class ExecutionEngineService
   /**
    * spec/5-system/3-error-handling.md §3.2 — 핸들러가 `port: 'error'` 로 라우팅한
    * 노드와, 핸들러가 throw 한 실패를 `route_to_error_port` 정책으로 라우팅한 노드
-   * (`case 'route_error'`)를 FAILED 로 finalize 하고 NODE_FAILED 를 emit 한다.
+   * (`case 'route_error'`)를 FAILED 로 finalize 하고 NODE_FAILED 를 emit 한다. 대기 뒤 재개한 서브 워크플로우가
+   * 실패해 그 호출 노드를 에러 포트로 보낼 때(`routeCalledFrameFailure`)도 쓴다.
    *
+   * @param parentNodeExecutionId NODE_FAILED 이벤트를 묶을 부모 행. `executeNode` 는 `context.parentNodeExecutionId`,
+   *   재개 경로는 그 호출 노드 행에 남은 부모 행을 넘긴다.
    * @returns error 포트에 연결된 엣지가 없으면 Stop Workflow 폴백을 트리거할
    *   메시지(호출부가 finally 이후 ErrorPortFallbackError 로 throw), 연결돼 있으면
    *   `null` (Execution 계속 진행).
@@ -6849,22 +7087,13 @@ export class ExecutionEngineService
     executionId: string,
     node: Node,
     nodeExecution: NodeExecution,
-    context: ExecutionContext,
+    parentNodeExecutionId: string | undefined,
     rawOutput: unknown,
     finalOutput: unknown,
     outgoingEdgeMap: Map<string, GraphEdge[]>,
   ): Promise<string | null> {
-    const errorEnvelope = (finalOutput as Record<string, unknown>).error as
-      { code?: unknown; message?: unknown } | undefined;
-    const errorCode =
-      typeof errorEnvelope?.code === 'string' ? errorEnvelope.code : undefined;
-    // 외부 서버가 반환한 메시지가 DB(JSONB) 비대화·WS payload 비대화를 일으키지
-    // 않도록 길이를 제한한다 (ai-review security WARNING).
-    const errorMessage = clampNodeErrorMessage(
-      typeof errorEnvelope?.message === 'string'
-        ? errorEnvelope.message
-        : 'Node routed to error port',
-    );
+    const { code: errorCode, message: errorMessage } =
+      readRoutedError(finalOutput);
     nodeExecution.status = NodeExecutionStatus.FAILED;
     nodeExecution.outputData = (rawOutput as Record<string, unknown>) ?? {};
     nodeExecution.error = {
@@ -6881,7 +7110,7 @@ export class ExecutionEngineService
       NodeEventType.NODE_FAILED,
       {
         nodeExecutionId: nodeExecution.id,
-        parentNodeExecutionId: context.parentNodeExecutionId,
+        parentNodeExecutionId,
         status: NodeExecutionStatus.FAILED,
         duration: nodeExecution.durationMs,
         error: errorMessage,
@@ -8276,6 +8505,30 @@ export class ExecutionEngineService
       );
     }
     return resultNodeId;
+  }
+
+  /**
+   * 핸들러 반환값을 정규화한 출력(`adaptHandlerReturn` 결과)을 캐시에 넣고 실행한 노드로 표시한다. 포트 출력
+   * (`{ port, data }`)이면 평면 출력에 `_selectedPort` 를 붙여 하류 연결선을 고르게 한다(`applyPortSelection`).
+   *
+   * `executeNode` 와, 대기 뒤 재개한 서브 워크플로우의 실패를 호출 노드 출력으로 넣는 `routeCalledFrameFailure`
+   * 가 함께 쓴다. 대기 없이 끝난 호출과 재개한 호출의 출력이 같아야 해서다(REQ-SUBWF-018).
+   *
+   * @returns 평면 캐시에 넣은 출력(포트 표지 포함). 에러 포트 판정(`isErrorPortRouted`)과 행 마감이 읽는다.
+   */
+  private commitAdaptedHandlerOutput(
+    context: ExecutionContext,
+    nodeId: string,
+    adapted: NodeHandlerOutput,
+    executedNodes: Set<string>,
+  ): unknown {
+    const finalOutput = this.applyPortSelection(toEngineFlatShape(adapted));
+    this.commitNodeOutput(context, nodeId, {
+      flat: finalOutput,
+      structured: adapted,
+    });
+    executedNodes.add(nodeId);
+    return finalOutput;
   }
 
   /**

@@ -1,8 +1,5 @@
-import {
-  WorkflowHandler,
-  mapSubWorkflowError,
-  syncTimeoutMs,
-} from './workflow.handler.js';
+import { WorkflowHandler, syncTimeoutMs } from './workflow.handler.js';
+import { mapSubWorkflowError } from './sub-workflow-error-output.js';
 import {
   WorkflowNotFoundError,
   SubWorkflowTimeoutError,
@@ -529,7 +526,7 @@ describe('WorkflowHandler', () => {
     });
 
     it('maps "timed out" → SUB_WORKFLOW_TIMEOUT (async path symmetry)', async () => {
-      // Async path also routes through buildSubWorkflowError, so a "timed
+      // Async path also routes through buildSubWorkflowErrorOutput, so a "timed
       // out" message there should produce the same code as in sync.
       mockExecutor.executeAsync.mockRejectedValue(
         new Error('Sub-workflow execution timed out after 300000ms'),
@@ -563,7 +560,7 @@ describe('WorkflowHandler', () => {
 
     it('maps queue enqueue failures → SUB_WORKFLOW_QUEUE_FAILED (sync path symmetry)', async () => {
       // QUEUE_FAILED is semantically tied to async dispatch but the sync
-      // path's buildSubWorkflowError shares the same mapper, so symmetric
+      // path's buildSubWorkflowErrorOutput shares the same mapper, so symmetric
       // coverage protects against accidental code-path divergence.
       mockExecutor.executeInline.mockRejectedValue(
         new Error('Queue enqueue failed: redis offline'),
@@ -748,7 +745,7 @@ describe('WorkflowHandler', () => {
   });
 
   // WARNING #7 (ai-review) — WorkflowHandler 가 ParkReleaseSignal 을 re-throw 하는지
-  // 검증. 분기 누락 시 buildSubWorkflowError 로 흡수되어 잘못된 error 포트 라우팅 발생.
+  // 검증. 분기 누락 시 buildSubWorkflowErrorOutput 로 흡수되어 잘못된 error 포트 라우팅 발생.
   describe('execute - ParkReleaseSignal re-throw (exec-park D6)', () => {
     const syncConfig = {
       workflowId: 'sub-wf-park',
@@ -758,7 +755,7 @@ describe('WorkflowHandler', () => {
     it('ParkReleaseSignal 은 error 포트로 라우팅되지 않고 re-throw 된다', async () => {
       mockExecutor.executeInline.mockRejectedValue(new ParkReleaseSignal());
 
-      // handler 는 ParkReleaseSignal 을 buildSubWorkflowError 로 변환하지 않고
+      // handler 는 ParkReleaseSignal 을 buildSubWorkflowErrorOutput 로 변환하지 않고
       // 그대로 re-throw 해야 한다. executor(executeNode → runExecution)가
       // 이 신호를 받아 세그먼트를 종료한다.
       await expect(handler.execute({}, syncConfig, context)).rejects.toThrow(
@@ -776,7 +773,7 @@ describe('WorkflowHandler', () => {
         // 정상 경로 — ParkReleaseSignal re-throw 로 인해 catch 에 도달한다.
         result = 'caught-park-signal';
       }
-      // buildSubWorkflowError 에 의해 error 포트 객체가 반환되지 않았다.
+      // buildSubWorkflowErrorOutput 에 의해 error 포트 객체가 반환되지 않았다.
       expect(result).toBe('caught-park-signal');
       expect((result as { port?: string } | undefined)?.port).toBeUndefined();
     });
@@ -800,7 +797,7 @@ describe('WorkflowHandler', () => {
         ),
       );
 
-      // handler 는 ExecutionCancelledError 를 buildSubWorkflowError 로 변환하지
+      // handler 는 ExecutionCancelledError 를 buildSubWorkflowErrorOutput 로 변환하지
       // 않고 그대로 re-throw 해야 한다. 엔진(executeNode → runExecution /
       // runNodeDispatchLoop)이 이 신호를 받아 Execution 을 cancelled 로 마감한다.
       await expect(handler.execute({}, syncConfig, context)).rejects.toThrow(
@@ -822,7 +819,7 @@ describe('WorkflowHandler', () => {
         // 정상 경로 — re-throw 로 인해 catch 에 도달한다.
         result = 'caught-cancelled-signal';
       }
-      // buildSubWorkflowError 에 의해 error 포트 객체(= SUB_WORKFLOW_FAILED 오분류)가
+      // buildSubWorkflowErrorOutput 에 의해 error 포트 객체(= SUB_WORKFLOW_FAILED 오분류)가
       // 반환되지 않았다.
       expect(result).toBe('caught-cancelled-signal');
       expect((result as { port?: string } | undefined)?.port).toBeUndefined();
