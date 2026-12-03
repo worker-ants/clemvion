@@ -415,6 +415,66 @@ describe('toChatChannelEvent — durationMs 전파', () => {
   });
 });
 
+// 종결 이벤트 세 가지는 `status` 를 싣는다(CLE-EIA-NOTIFY-EVENTS 「종결 이벤트 필드 집합」,
+// NERV Task CLE-T-EY292C). 값은 이벤트 종류에서 정한다. 페이로드에 `status` 가 없는 옛 이벤트도
+// 같은 값을 받는지 확인해서 페이로드를 그대로 옮기는 구현과 구분한다.
+describe('toChatChannelEvent — 종결 이벤트의 status', () => {
+  const mk = (eventType: string, extra: object) =>
+    toChatChannelEvent({
+      executionId: 'exec-status',
+      eventType,
+      seq: 5,
+      payload: {
+        triggerId: 'trig-1',
+        workflowId: 'wf-1',
+        timestamp: '2026-12-03T00:00:00.000Z',
+        durationMs: 12,
+        ...extra,
+      },
+    } as unknown as ExecutionChannelEvent);
+
+  const base = {
+    executionId: 'exec-status',
+    triggerId: 'trig-1',
+    workflowId: 'wf-1',
+    seq: 5,
+    timestamp: '2026-12-03T00:00:00.000Z',
+    durationMs: 12,
+  };
+
+  it('execution.completed — status: completed', () => {
+    expect(mk('execution.completed', {})).toEqual({
+      ...base,
+      type: 'execution.completed',
+      status: 'completed',
+    });
+  });
+
+  it('execution.failed — status: failed', () => {
+    expect(
+      mk('execution.failed', {
+        error: { code: 'X', message: 'boom', nodeId: 'n1' },
+      }),
+    ).toEqual({
+      ...base,
+      type: 'execution.failed',
+      status: 'failed',
+      error: { code: 'X', message: 'boom', nodeId: 'n1' },
+    });
+  });
+
+  it('execution.cancelled — status: cancelled', () => {
+    expect(
+      mk('execution.cancelled', { result: { cancelledBy: 'user' } }),
+    ).toEqual({
+      ...base,
+      type: 'execution.cancelled',
+      status: 'cancelled',
+      result: { cancelledBy: 'user' },
+    });
+  });
+});
+
 // `execution.completed` 는 `result` 를 싣지 않는다(NERV Task CLE-T-34CP7Q).
 // 실행 출력(`result.outputs`) 약속을 거둔 뒤로 완료 이벤트의 필드는 `status` · `durationMs`
 // 뿐이다([채팅 채널 어댑터 타입](CLE-CHAT-ADAPTER-TYPES#eiaevent)). 옛 이벤트가 `result` 를

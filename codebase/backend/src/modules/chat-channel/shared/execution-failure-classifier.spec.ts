@@ -8,6 +8,7 @@ import type { EiaFailedEvent } from '../types';
 function makeEvent(code: string, details?: unknown): EiaFailedEvent {
   return {
     type: 'execution.failed',
+    status: 'failed',
     executionId: 'exec-1',
     triggerId: 'trig-1',
     workflowId: 'wf-1',

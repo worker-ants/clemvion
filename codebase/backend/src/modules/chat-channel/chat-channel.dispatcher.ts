@@ -556,6 +556,7 @@ export function toChatChannelEvent(
       return {
         ...base,
         type: 'execution.completed',
+        status: 'completed',
         durationMs: (event.payload as { durationMs?: number | null })
           .durationMs,
       };
@@ -593,6 +594,7 @@ export function toChatChannelEvent(
       return {
         ...base,
         type: 'execution.failed',
+        status: 'failed',
         error,
         durationMs: (event.payload as { durationMs?: number | null })
           .durationMs,
@@ -624,6 +626,7 @@ export function toChatChannelEvent(
       return {
         ...base,
         type: 'execution.cancelled',
+        status: 'cancelled',
         result: (event.payload as { result?: unknown }).result ?? {},
         ...(error ? { error } : {}),
         durationMs: (event.payload as { durationMs?: number | null })
