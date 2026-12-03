@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RATE"
 title: "HTTP API 규약 — 요청 빈도 제한"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "f6561e72700228aee30ff8f5a9c459fc9a08b795763973861ea7f3ae04d09e4f"
+content_hash: "2ef1bfff9a6f08f4d6b271cf8e777901505ea7a77bdc14fe016a10e320ea4ba1"
 read_as: "approved_fallback"
-task: "CLE-T-CY2HTJ"
+task: "CLE-T-F7PY0T"
 source_paths: []
-mirror_sha256: "39f271d9d156f30779bee06342be822111dc6a6edb924bebae14ac1722eddb79"
-etag: "sha256-70e31e0c850a1747672ea729bfbcec9154d682b96f70e944e61c60e2dfa982bd"
+mirror_sha256: "43213980dbe9b62a4c5bea4888c6e9f474f446d6e0c9f55d4109760bb1e0b81f"
+etag: "sha256-785a724084bdc5e1c77878263b3adbb525c65a968fb87a2a66c2ceb532d6ce9e"
 ---
 ## 개요
 
@@ -33,15 +33,16 @@ etag: "sha256-70e31e0c850a1747672ea729bfbcec9154d682b96f70e944e61c60e2dfa982bd"
 | 인증 API (`POST /api/auth/register`, `POST /api/auth/login`) | 10 req/min (IP 기준). 라우트별 `@Throttle` 이다 | 같음 |
 | 계정 확인·복구 (`POST /api/auth/forgot-password`, `POST /api/auth/resend-verification`, `POST /api/auth/check-email`) | 5 req/min (IP 기준). 라우트별 `@Throttle` 이다. 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
 | 초대 토큰 메타 조회 (`GET /api/invitations/:token`) | 30 req/min (공개 라우트라 IP 기준). 토큰 추측을 막는다. 동작 정의는 [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) | 같음 |
-| 로그인 세션 강제 종료 (`POST /api/auth/sessions/:familyId/revoke`, `POST /api/auth/sessions/revoke-others`) | 10 req/min, 5 req/min (순서대로, 사용자 기준). 라우트별 `@Throttle` 이다. 두 라우트는 계정 재인증을 하지만 재확인 라우트가 아니라서 재확인 실패 한도에 들지 않는다(NERV Task `CLE-T-RDTBZC`). 동작 정의는 [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) | 같음 |
-| 2단계 인증 설정 시작 (`POST /api/auth/2fa/setup`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(`@RequirePasswordRecheck()`, 표 아래). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
-| 2단계 인증 활성화 검증 (`POST /api/auth/2fa/verify`) | 10 req/min (사용자 기준). 인증 코드 추측을 막는 `@Throttle` 이다. 공통 등급 상수 `SENSITIVE_ACTION_THROTTLE` 을 쓴다(표 아래). 동작 정의는 [가입과 로그인 「TOTP 켜기」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#totp-켜기) | 같음 |
-| 2단계 인증 끄기 (`POST /api/auth/2fa/disable`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(`@RequirePasswordRecheck()`, 표 아래). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
-| Passkey 등록 옵션 (`POST /api/auth/2fa/webauthn/register/options`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(`@RequirePasswordRecheck()`, 표 아래). 등록 검증(`POST /api/auth/2fa/webauthn/register/verify`)에는 라우트별 `@Throttle` 이 없다. 동작 정의는 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) | 같음 |
-| Passkey 복구 코드 재발급 (`POST /api/auth/2fa/webauthn/recovery-codes/regenerate`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(`@RequirePasswordRecheck()`, 표 아래). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
-| Passkey 삭제 (`POST /api/auth/2fa/webauthn/credentials/:id/delete`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(`@RequirePasswordRecheck()`, 표 아래). 동작 정의는 [Passkey 삭제](../CLE-ACCT/CLE-ACCT-SIGNIN-PASSKEY.md#passkey-삭제) | 같음 |
-| 비밀번호 재확인 실패 (재확인 라우트에서 틀린 계정 비밀번호) | 사용자당 60초 고정 창에 10회. 모든 재확인 라우트의 실패를 합쳐 센다. 넘으면 창이 끝날 때까지 비밀번호를 대조하지 않고 `429 RATE_LIMITED`. Redis 를 쓸 수 없으면 fail-open. 상세는 표 아래 「비밀번호 재확인 실패 한도」 | 없음 |
-| 이메일 변경 요청·재발송 (`POST /api/users/me/email-change/request`, `.../email-change/resend`) | 5 req/min (사용자 기준). 라우트별 `@Throttle` 이다. 계정 재인증은 요청만 하고 재발송은 하지 않는다. 둘 다 재확인 실패 한도 밖이다(NERV Task `CLE-T-RDTBZC`). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#이메일-변경) | 같음 |
+| 로그인 세션 강제 종료 (`POST /api/auth/sessions/:familyId/revoke`, `POST /api/auth/sessions/revoke-others`) | 10 req/min, 5 req/min (순서대로, 사용자 기준). 라우트별 `@Throttle` 이다. 두 라우트의 계정 재인증 실패는 재확인 실패 한도로 센다(표 아래). 동작 정의는 [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) | 같음 |
+| 2단계 인증 설정 시작 (`POST /api/auth/2fa/setup`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(표 아래). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
+| 2단계 인증 활성화 검증 (`POST /api/auth/2fa/verify`) | 10 req/min (사용자 기준). 인증 코드 추측을 막는 `@Throttle` 이다. 동작 정의는 [가입과 로그인 「TOTP 켜기」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#totp-켜기) | 같음 |
+| 2단계 인증 끄기 (`POST /api/auth/2fa/disable`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(표 아래). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
+| Passkey 등록 옵션 (`POST /api/auth/2fa/webauthn/register/options`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(표 아래). 등록 검증(`POST /api/auth/2fa/webauthn/register/verify`)에는 라우트별 `@Throttle` 이 없다. 동작 정의는 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) | 같음 |
+| Passkey 복구 코드 재발급 (`POST /api/auth/2fa/webauthn/recovery-codes/regenerate`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(표 아래). 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | 같음 |
+| Passkey 삭제 (`POST /api/auth/2fa/webauthn/credentials/:id/delete`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(표 아래). 동작 정의는 [Passkey 삭제](../CLE-ACCT/CLE-ACCT-SIGNIN-PASSKEY.md#passkey-삭제) | 같음 |
+| 인증 설정 평문 보기 (`POST /api/auth-configs/:id/reveal`) | 10 req/min (사용자 기준). 비밀번호 재확인 라우트다(표 아래). 동작 정의는 [마스킹과 평문 보기](../CLE-TRIG/CLE-TRIG-AUTHCFG-REVEAL.md#평문-보기-흐름) | 같음 |
+| 비밀번호 재확인 실패 (재확인 라우트의 틀린 계정 비밀번호, 계정 재인증의 틀린 비밀번호 · TOTP 코드) | 사용자당 60초 고정 창에 10회. 이 실패를 모두 합쳐 센다. 넘으면 창이 끝날 때까지 비밀번호 · 코드를 대조하지 않고 `429 RATE_LIMITED`. 상세는 표 아래 「비밀번호 재확인 실패 한도」 | 없음 |
+| 이메일 변경 요청·재발송 (`POST /api/users/me/email-change/request`, `.../email-change/resend`) | 5 req/min (사용자 기준). 라우트별 `@Throttle` 이다. 계정 재인증은 요청만 하고 재발송은 하지 않는다. 요청의 재인증 실패는 재확인 실패 한도로 센다. 동작 정의는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#이메일-변경) | 같음 |
 | 웹훅 수신 | 100 req/min (전역 기본값. `ThrottlerModule` 의 `default` 등급). 전역 가드 대신 트리거를 조회한 뒤 라우트 가드가 센다(표 아래 키 결정 규칙). 서명 참조가 있는 채팅 채널 트리거는 이 한도를 받지 않는다([위 콜아웃](#7-요청-빈도-제한)) | 같음 |
 | 공개 웹훅 추가 한도 (`auth_config_id IS NULL` 이고 채팅 채널 트리거가 아닌 트리거. 채팅 채널 트리거는 [위 콜아웃](#7-요청-빈도-제한)) | IP 단위 분당 10건, 시간당 누적 신규 20건(기본값). 전역 100 req/min 위에 얹히는 층이다. `PublicWebhookThrottleGuard` 가 걸고 넘으면 `429 PUBLIC_WEBHOOK_RATE_LIMIT`·`PUBLIC_WEBHOOK_HOURLY_LIMIT` 이다. 상세는 [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) | 웹훅 문서 참조 |
 | 파일 업로드 (지식 저장소 문서, 아바타) | 전역 100 req/min 을 그대로 따른다. `POST /api/knowledge-bases/:id/documents` 와 `POST /api/users/me/avatar` 에는 별도 `@Throttle` 이 없다 | 같음 |
@@ -50,7 +51,7 @@ etag: "sha256-70e31e0c850a1747672ea729bfbcec9154d682b96f70e944e61c60e2dfa982bd"
 | 지식 저장소 실패 문서 재시도 (`POST /api/knowledge-bases/:id/retry-failed`) | 3 req/min. `@Throttle`, 편집자 이상. 동작 정의는 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) | 같음 |
 | 임베딩 테스트 (`POST /api/knowledge-bases/embedding-probe`) | 30 req/min. `@Throttle`, 편집자 이상. 동작 정의는 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) | 같음 |
 | 지식 저장소 그래프 재추출 (`POST /api/knowledge-bases/:id/re-extract`, `POST /api/knowledge-bases/:id/documents/:docId/re-extract`) | 3 req/min, 10 req/min (순서대로, 사용자 기준). `@Throttle`, 편집자 이상. 동작 정의는 [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) | 같음 |
-| 재실행 (`POST /api/executions/:id/re-run`) | 10 req/min (사용자 기준). `@Throttle`(60초에 10회). 동작 정의는 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) | 같음 |
+| 재실행 (`POST /api/executions/:id/re-run`) | 10 req/min (사용자 기준). `@Throttle` 이다. 동작 정의는 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) | 같음 |
 | 초대 발송·재발송 (`POST /api/workspaces/:id/invitations`, `.../invitations/:invitationId/resend`) | 10 req/min (사용자 기준). 메일 폭탄을 막는 `@Throttle` 이다. 공통 등급 상수 `SENSITIVE_ACTION_THROTTLE`(별칭 `INVITATION_THROTTLE`)을 쓴다(표 아래) | 같음 |
 | 연결 테스트 (`POST /api/integrations/preview-test`, `POST /api/integrations/:id/test`) | 20 req/min (사용자 기준, 라우트마다 센다). 외부 연결을 거듭 여는 것을 막는 `@Throttle` 이다. 동작 정의와 근거는 [통합 관리 — 연결 테스트](../CLE-INT/CLE-INT-MANAGE-RUN.md#연결-테스트) | 같음 |
 | 쇼핑몰 중복 사전 감지 (`GET /api/integrations/cafe24/precheck`, `GET /api/integrations/makeshop/precheck`) | 60 req/min (사용자 기준). 이 엔드포인트 전용 `@Throttle` 이고 일반 API 한도 대신 적용한다. 동작 정의는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) | 같음 |
@@ -59,16 +60,18 @@ etag: "sha256-70e31e0c850a1747672ea729bfbcec9154d682b96f70e944e61c60e2dfa982bd"
 | External Interaction 인바운드 (`POST /api/external/executions/:id/interact`, `POST /api/external/executions/:id/cancel`, `GET /api/external/executions/:id`) | interact 60 req/min, 상태 조회 120 req/min. `/cancel` 은 `/interact` 와 같은 카운터를 센다. **실행 단위**다(IP 아님). 전역 100/min 위에 얹히는 층이다. `InteractionRateLimiterService`(Redis fixed-window)와 `InteractionRateLimitGuard` 가 건다. 상세는 [External Interaction API](../CLE-IX/CLE-EIA.md) 의 rate limit 절. 토큰 갱신(`POST /api/external/executions/:id/refresh-token`)은 이 층 밖이다. 전역 기본값 100 req/min 만 받고 `@Public()` 라우트라 IP 로 센다(아래 키 결정 규칙) | `Retry-After` |
 | External Interaction SSE 동시 연결 (`GET /api/external/executions/:id/stream`) | 실행당 동시 연결 3개. 상한은 모든 서버 인스턴스의 연결을 합쳐 센다. Redis 를 쓸 수 없으면 서버 인스턴스마다 따로 센다(fail-open). 넘으면 `429 TOO_MANY_CONNECTIONS`(EIA 전용). 상세는 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) | 없음 |
 | 채팅 채널 인바운드 (대화 단위) | 대화당 분당 60건(기본값. `config.chatChannel.rateLimitPerMinute` 로 1~600 사이에서 바꾼다). 넘은 메시지는 버퍼링·재전송 없이 처리를 건너뛰고 `chat_channel_health=degraded` 로 표시한다. `ChatChannelRateLimiterService`(Redis fixed-window)이고 Redis 를 쓸 수 없으면 fail-open 이다. 상세는 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 이 정한다 | 없음 (위 콜아웃) |
-| 채팅 채널 서명 검증 실패 (채팅 채널 트리거의 인바운드 웹훅) | (트리거 id, 클라이언트 IP) 쌍마다 60초 고정 창에 서명 검증 실패 20회. 실패가 20회에 이르면 그 창이 끝날 때까지 시크릿 조회와 서명 계산 없이 `401 AUTH_FAILED` 로 거절한다. `429` 는 쓰지 않는다. `ChatChannelSignatureFailureLimiterService`(Redis `cc:sigfail:` 키)이고 Redis 를 쓸 수 없거나 오류가 나면 막지 않는다(fail-open). 동작은 [채팅 채널 인바운드 관문 「서명 검증 실패 한도」](../CLE-CHAT/CLE-CHAT-CORE-GATE.md#서명-검증-실패-한도) 가 정한다. 클라이언트 IP 출처도 같은 절이 정한다(`CF-Connecting-IP`(신뢰 설정 `TRUST_CF_CONNECTING_IP` 가 켜진 배포만) → `req.ip`. `X-Forwarded-For` 첫 값은 쓰지 않는다) | 없음 (`401`, 위 콜아웃) |
-| WebSocket 명령 (`/ws` namespace 의 `@SubscribeMessage`) | **소켓당** 60 msg/min (in-memory fixed-window, HTTP 아님). 전역 요청 빈도 제한(일반 API 100 req/min)은 이 경로를 세지 않는다. 한도를 넘으면 `WsRateLimitGuard` 가 `WsException(RATE_LIMITED)` 을 던지고 클라이언트는 `exception` 이벤트로 받는다(HTTP status 없음). `ping` 을 포함한 모든 `@SubscribeMessage` 핸들러에 적용한다. 등록되지 않은 이벤트(`onAny`)도 같은 소켓 예산을 쓴다. 넘었을 때의 응답은 [WebSocket 연결과 채널 구독 「에러 코드」](CLE-API-WS.md#71-에러-코드) 가 정한다 | 없음 (전송: 소켓 `exception` 이벤트) |
+| 채팅 채널 서명 검증 실패 (채팅 채널 트리거의 인바운드 웹훅) | (트리거 id, 클라이언트 IP) 쌍마다 60초 고정 창에 서명 검증 실패 20회. 실패가 20회에 이르면 그 창이 끝날 때까지 시크릿 조회와 서명 계산 없이 `401 AUTH_FAILED` 로 거절한다. `429` 는 쓰지 않는다. `ChatChannelSignatureFailureLimiterService`(Redis `cc:sigfail:` 키)이고 Redis 를 쓸 수 없거나 오류가 나면 막지 않는다(fail-open). 동작과 클라이언트 IP 출처는 [채팅 채널 인바운드 관문 「서명 검증 실패 한도」](../CLE-CHAT/CLE-CHAT-CORE-GATE.md#서명-검증-실패-한도) 가 정한다 | 없음 (`401`, 위 콜아웃) |
+| WebSocket 명령 (`/ws` namespace 의 `@SubscribeMessage`) | **소켓당** 60 msg/min (in-memory fixed-window, HTTP 아님). 한도를 넘으면 `WsRateLimitGuard` 가 `WsException(RATE_LIMITED)` 을 던지고 클라이언트는 `exception` 이벤트로 받는다(HTTP status 없음). `ping` 을 포함한 모든 `@SubscribeMessage` 핸들러에 적용한다. 등록되지 않은 이벤트(`onAny`)도 같은 소켓 예산을 쓴다 | 없음 (전송: 소켓 `exception` 이벤트) |
 
-- HTTP 요청이 한도를 넘으면 `429` 를 받는다. 에러 코드는 행에 다른 코드를 적지 않았으면 기본 코드 `RATE_LIMITED` 다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)). 전역 기본값과 라우트별 `@Throttle` 로 거는 행, External Interaction 인바운드 행은 `Retry-After` 헤더를 함께 싣는다. 공개 웹훅 추가 한도, 비밀번호 재확인 실패, External Interaction SSE 동시 연결, 쇼핑몰 앱 설치 진입점의 실패 잠금은 `Retry-After` 없이 `429` 만 돌려준다. 초과 응답이 `429` 가 아닌 행(채팅 채널 인바운드, 채팅 채널 서명 검증 실패, WebSocket 명령)은 위 콜아웃에 있다.
-- **표의 범위**: 위 표는 전역 기본값(일반 API, 웹훅 수신, 파일 업로드 행)과, 그 위에 라우트별 `@Throttle` 이나 도메인 전용 제한 서비스로 덮어쓴 엔드포인트별 한도를 한 곳에 모은 것이다. HTTP 라우트에 건 `@Throttle` 은 모두 이 표에 행이 있다. 개별 엔드포인트의 권한·부수 효과는 각 도메인 문서가 정한다. 라우트에 `@Throttle` 을 새로 걸거나 수치를 바꾸면 이 표도 함께 고친다.
-- **공통 등급 상수 `SENSITIVE_ACTION_THROTTLE`**(분당 10회, `throttle.ts`)는 2단계 인증 설정 시작 · 활성화 검증 · 끄기, Passkey 등록 옵션 · 복구 코드 재발급 · 삭제, provider probe, 초대 발송·재발송 행이 함께 쓴다. 상수가 같아도 라우트마다 따로 센다.
-- **비밀번호 재확인 라우트**: `verifyPasswordForUser` 로 계정 비밀번호를 다시 확인하는 라우트는 `@RequirePasswordRecheck()` 를 선언한다. 이 데코레이터로 `SENSITIVE_ACTION_THROTTLE` 과 재확인 표시 메타데이터가 함께 걸린다. 본문 DTO 는 `PasswordRecheckDto`(8자 이상 128자 이하)를 상속한다. 단위 테스트는 auth 모듈의 컨트롤러를 모두 읽어 재확인 표시가 있는 핸들러와 `PasswordRecheckDto` 하위 본문을 받는 핸들러가 같은지, 표시한 핸들러마다 이 상수가 걸렸는지 본다. 활성화 검증은 비밀번호를 받지 않아 재확인 라우트가 아니다.
-- **비밀번호 재확인 실패 한도**: `verifyPasswordForUser` 는 틀린 비밀번호를 사용자 단위로 센다(`PasswordRecheckFailureLimiterService`). 순서는 사용자 · 비밀번호 해시 확인(없으면 `401 PASSWORD_REQUIRED`) → 한도 확인 → 대조 → 틀리면 실패를 세고 `401 PASSWORD_INVALID` 다. 한도에 닿은 사용자는 대조 없이 `429 RATE_LIMITED` 를 받는다. 맞힌 시도와 비밀번호가 없는 계정은 세지 않고, 맞혀도 카운터를 지우지 않는다. 한도에 닿는 순간 경고 로그를 한 번 남긴다. Redis 가 없거나 오류가 나면 세지도 막지도 않는다(fail-open). 이 문서가 정하는 Redis 키는 아래와 같다.
-  - `auth:password-recheck-failures:<userId>`: 사용자의 재확인 실패 수. TTL 60초 고정 창이고 첫 실패에 걸고 늘리지 않는다. INCR 과 TTL 보정을 Lua 스크립트 하나로 실행해 TTL 없는 키를 남기지 않는다.
-- **전역 요청 빈도 제한은 HTTP 요청만 센다.** 전역 `UserThrottlerGuard` 는 `shouldSkip` 에서 HTTP 요청이 아닌 호출(NestJS `ExecutionContext.getType()` 이 `'http'` 가 아닌 호출. 판정은 `isHttpContext`)을 건너뛴다. WebSocket 게이트웨이 핸들러 호출이 여기에 든다. 이 건너뛰기는 환경과 무관하고 아래 `NODE_ENV=test` 건너뛰기와 별개로 함께 적용된다. HTTP 요청이어도 `@DeferGlobalThrottle()` 이 붙은 라우트는 전역 가드가 건너뛴다. 그 라우트는 라우트 가드가 같은 한도로 센다(아래 키 결정 규칙).
+- HTTP 요청이 한도를 넘으면 `429` 를 받는다. 에러 코드는 행에 다른 코드를 적지 않았으면 기본 코드 `RATE_LIMITED` 다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)). 공개 웹훅 추가 한도, 비밀번호 재확인 실패, External Interaction SSE 동시 연결, 쇼핑몰 앱 설치 진입점의 실패 잠금은 `Retry-After` 없이 `429` 만 돌려준다.
+- **표의 범위**: 위 표는 전역 기본값(일반 API, 웹훅 수신, 파일 업로드 행)과, 그 위에 라우트별 `@Throttle` 이나 도메인 전용 제한 서비스로 덮어쓴 엔드포인트별 한도를 한 곳에 모은 것이다. HTTP 라우트에 건 `@Throttle` 은 모두 이 표에 행이 있다. 라우트에 `@Throttle` 을 새로 걸거나 수치를 바꾸면 이 표도 함께 고친다.
+- **공통 등급 상수 `SENSITIVE_ACTION_THROTTLE`**(분당 10회, `throttle.ts`)는 2단계 인증 설정 시작 · 활성화 검증 · 끄기, Passkey 등록 옵션 · 복구 코드 재발급 · 삭제, 인증 설정 평문 보기, provider probe, 초대 발송·재발송 행이 함께 쓴다. 상수가 같아도 라우트마다 따로 센다.
+- **비밀번호 재확인 라우트**: `verifyPasswordForUser` 로 계정 비밀번호를 다시 확인하는 라우트는 `@RequirePasswordRecheck()` 를 선언한다. 이 데코레이터로 `SENSITIVE_ACTION_THROTTLE` 과 재확인 표시 메타데이터가 함께 걸린다. 본문 DTO 는 `PasswordRecheckDto`(8자 이상 128자 이하)를 상속한다. 단위 테스트는 `src/modules` 아래 컨트롤러를 모두 읽어 재확인 표시가 있는 핸들러와 `PasswordRecheckDto` 하위 본문을 받는 핸들러가 같은지, 표시한 핸들러마다 이 상수가 걸렸는지 본다. 활성화 검증은 비밀번호를 받지 않아 재확인 라우트가 아니다.
+- **비밀번호 재확인 실패 한도**: 재확인 라우트와 계정 재인증의 틀린 시도를 사용자 단위로 센다(`PasswordRecheckFailureLimiterService`). 한도에 닿은 사용자는 대조 없이 `429 RATE_LIMITED` 를 받는다. 맞힌 시도는 세지 않고 카운터도 지우지 않는다. 한도에 닿는 순간 경고 로그를 한 번 남긴다. Redis 가 없거나 오류가 나면 세지도 막지도 않는다(fail-open).
+  - 재확인 라우트(`verifyPasswordForUser`): 사용자 · 비밀번호 해시 확인(없으면 `401 PASSWORD_REQUIRED`, 세지 않음) → 한도 확인 → 대조 → 틀리면 세고 `401 PASSWORD_INVALID` 다.
+  - 계정 재인증(`verifyReauth`): 수단 확인(없으면 `403 REAUTH_NOT_AVAILABLE`) → 한도 확인 → 대조 → 틀린 비밀번호(`401 PASSWORD_INVALID`) · TOTP 코드(`401 TOTP_INVALID`)를 센다. TOTP 만 켠 계정의 틀린 코드도 센다. 수단을 보내지 않은 `400 REAUTH_REQUIRED` 는 세지 않는다.
+  - Redis 키 `auth:password-recheck-failures:<userId>`: 사용자의 실패 수. TTL 60초 고정 창이고 첫 실패에 걸고 늘리지 않는다. INCR 과 TTL 보정을 Lua 스크립트 하나로 실행해 TTL 없는 키를 남기지 않는다.
+- **전역 요청 빈도 제한은 HTTP 요청만 센다.** 전역 `UserThrottlerGuard` 는 `shouldSkip` 에서 HTTP 요청이 아닌 호출(NestJS `ExecutionContext.getType()` 이 `'http'` 가 아닌 호출. 판정은 `isHttpContext`)을 건너뛴다. WebSocket 게이트웨이 핸들러 호출이 여기에 든다. 이 건너뛰기는 환경과 무관하고 아래 `NODE_ENV=test` 건너뛰기와 별개로 함께 적용된다. HTTP 요청이어도 `@DeferGlobalThrottle()` 이 붙은 라우트는 전역 가드가 건너뛰고 라우트 가드가 같은 한도로 센다(아래 키 결정 규칙).
 - **키 결정 규칙(현재 구현, HTTP 기준)**: 전역 가드는 `JwtAuthGuard` → `UserThrottlerGuard` → `RolesGuard` 순서로 돈다. 추적 키는 `req.user` 의 `sub`(없으면 `userId`)가 있으면 `user:<id>`, 없으면 `req.ip` 다. `@Public()` 라우트는 `JwtAuthGuard` 가 사용자를 채우지 않아 IP 로 센다. 로그인 전 인증 라우트, 웹훅 수신, 인터랙션 토큰으로 인증하는 EIA 경로가 여기 든다. EIA 의 `InteractionGuard` 는 라우트 가드라 전역 가드보다 뒤에 돈다. 웹훅 수신(`POST /api/hooks/:endpointPath`)은 `@DeferGlobalThrottle()` 라우트라서 전역 한도를 라우트 가드가 센다. 라우트 가드는 `PublicWebhookThrottleGuard` → `HookTriggerThrottlerGuard` 순서로 돈다. `HookTriggerThrottlerGuard` 는 앞 가드가 조회한 트리거로 판정한다. 서명 참조가 있는 채팅 채널 트리거면 세지 않는다([위 콜아웃](#7-요청-빈도-제한)). 그 밖의 요청은 전역 가드와 같은 한도 · 같은 저장소 · 같은 키로 센다. 서명 참조가 없는 채팅 채널 트리거와 트리거가 없거나 조회에 실패한 요청도 센다.
 - **저장소**: `ThrottlerModule` 의 저장소는 `RedisThrottlerStorage` 다. 전역 기본값, 라우트별 `@Throttle`, `UserThrottlerGuard`, `HookTriggerThrottlerGuard` 가 모두 여기에 센다. 공유 command Redis 연결(`RedisConnectionProvider`)에서 Lua 스크립트 하나로 세므로 여러 서버 인스턴스가 한 카운터를 나눠 쓴다.
   - 고정 창이다. 창은 그 키의 첫 요청부터 ttl 동안이다. 한도를 넘으면 blockDuration(기본은 ttl) 동안 차단하고 그 창의 요청 수를 지운다. 차단이 끝나면 새 창에서 1부터 센다. blockDuration 이 0 이하이면 차단 상태 없이 창이 끝날 때까지 거절한다.
@@ -77,7 +80,7 @@ etag: "sha256-70e31e0c850a1747672ea729bfbcec9154d682b96f70e944e61c60e2dfa982bd"
     - `throttle:block:<key>`: 차단 중 표시. 값은 차단할 때의 요청 수이고 TTL 은 blockDuration 이다.
   - Redis 를 쓸 수 없으면 메모리 저장소(`ThrottlerStorageService`)로 센다. 제한은 꺼지지 않고 서버 인스턴스마다 따로 센다. Redis 가 설정되지 않았으면 메모리로 세고 지표는 세지 않는다. Redis 명령이 실패하거나 250ms 안에 응답이 없으면 그 요청을 메모리로 세고 `clemvion.redis.fail_open{component=throttler, reason=incr_failed}` 를 한 번 센다([Redis fail-open 라벨](../CLE-OBS/CLE-OBS-LOGGING-METRICS.md#redis-fail-open-라벨)). 그 뒤 5초 동안은 Redis 를 부르지 않고 메모리로만 센다. 이때는 지표를 세지 않는다. 5초가 지나면 다음 요청이 Redis 를 다시 부른다.
   - 메모리 저장소는 요청마다 ttl 뒤에 빠지는 미끄럼 창이라 창 경계 근처의 허용 수가 Redis 고정 창과 조금 다르다.
-- **환경으로 건너뛰는 경우는 `NODE_ENV=test` 하나다.** e2e 가 한 IP 에서 인증 호출을 연달아 보내 스스로 한도(100/60s)에 걸리지 않게 test 환경에서는 `ThrottlerModule` 의 `skipIf` 가 전역 기본값과 라우트별 `@Throttle` 한도를 건너뛴다. production·development 동작은 바뀌지 않는다. 헬퍼는 `throttler-skip.ts` 의 `shouldSkipThrottle` 이다. 비밀번호 재확인 실패 한도는 `ThrottlerModule` 밖이라 test 환경에서도 센다.
+- **환경으로 건너뛰는 경우는 `NODE_ENV=test` 하나다.** e2e 가 한 IP 에서 인증 호출을 연달아 보내 스스로 한도(100/60s)에 걸리지 않게 test 환경에서는 `ThrottlerModule` 의 `skipIf` 가 전역 기본값과 라우트별 `@Throttle` 한도를 건너뛴다. 헬퍼는 `throttler-skip.ts` 의 `shouldSkipThrottle` 이다. 비밀번호 재확인 실패 한도는 `ThrottlerModule` 밖이라 test 환경에서도 센다.
 
 ## 구현 위치
 
@@ -91,9 +94,10 @@ etag: "sha256-70e31e0c850a1747672ea729bfbcec9154d682b96f70e944e61c60e2dfa982bd"
 - `codebase/backend/src/modules/auth/dto/password-recheck.dto.ts` (`PasswordRecheckDto`)
 - `codebase/backend/src/modules/auth/password-recheck-throttle.spec.ts` (재확인 라우트 열거 테스트)
 - `codebase/backend/src/modules/auth/auth.service.ts` (`verifyPasswordForUser`)
+- `codebase/backend/src/modules/auth/sessions.service.ts` (`verifyReauth`)
 - `codebase/backend/src/modules/auth/password-recheck-failure-limiter.service.ts` (비밀번호 재확인 실패 한도)
 - `codebase/backend/src/modules/auth/password-recheck-failure-limiter.service.spec.ts`
-- `codebase/backend/test/password-recheck-shared-limit.e2e-spec.ts` (두 재확인 라우트의 실패를 합쳐 세는지 본다)
+- `codebase/backend/test/password-recheck-shared-limit.e2e-spec.ts` (재확인 라우트와 계정 재인증의 실패를 합쳐 세는지 본다)
 - `codebase/backend/src/common/utils/throttler-skip.ts` (`NODE_ENV=test` skip)
 - `codebase/backend/src/modules/websocket/ws-rate-limit.guard.ts` (WebSocket 명령 빈도 제한)
 - `codebase/backend/src/modules/hooks/hook-trigger-throttler.guard.ts` (웹훅 수신의 전역 요청 빈도 제한. 서명 참조가 있는 채팅 채널 트리거는 세지 않는다)
@@ -152,7 +156,7 @@ NERV Task `CLE-T-FRCRF7` 의 사람 결정이다. 정본은 [Passkey 기능과 �
 
 - Passkey 등록 옵션과 복구 코드 재발급에는 계정 비밀번호 추측을, 활성화 검증에는 인증 코드 추측을 막는 한도를 걸었다. 셋 다 `SENSITIVE_ACTION_THROTTLE` 이고 사용자 기준이다. 활성화 검증은 설정 시작과 막는 대상이 달라 행을 따로 둔다.
 - 등록 검증(`POST /api/auth/2fa/webauthn/register/verify`)에는 한도를 걸지 않았다. 비밀번호를 받지 않고, 발급받은 사용자에 묶여 5분 동안 유효한 `optionsToken` 이 앞선 비밀번호 확인을 대신한다.
-- 비밀번호 변경(`POST /api/users/me/change-password`), 설정 비밀 평문 노출(`POST /api/auth-configs/:id/reveal`), 계정 재인증 라우트는 범위 밖이다. 세 곳도 계정 비밀번호를 확인하지만 `verifyPasswordForUser` 를 부르지 않는다.
+- 비밀번호 변경(`POST /api/users/me/change-password`)과 계정 재인증 라우트는 범위 밖이다. 두 곳도 계정 비밀번호를 확인하지만 `verifyPasswordForUser` 를 부르지 않는다. 평문 보기는 2026-11-28 CLE-T-GJ974X 로 재확인 라우트에 들어왔다.
 - **기각: e2e 로 고정한다.** test 환경에서는 `ThrottlerModule` 의 `skipIf` 가 라우트별 `@Throttle` 한도를 건너뛰어 e2e 로는 한도가 걸렸는지 볼 수 없다.
 
 ### 「일반 API」 행의 집계 키와 헤더 칸을 고쳤다
@@ -193,3 +197,11 @@ NERV Task `CLE-T-JK1JFZ`. 메모리 저장소는 인스턴스마다 따로 세�
 - **Lua 스크립트 하나로 센다.** 세기와 차단이 원자적이어야 여러 인스턴스가 동시에 세도 한도를 넘겨 통과시키지 않는다.
 - **기각: 외부 패키지(`@nest-lab/throttler-storage-redis` 등)를 쓴다.** 새 의존성을 심사해야 한다. 사용자 결정(2026-11-20 「권장안으로 진행」)에 따라 기존 ioredis 로 직접 만들었다.
 - **기각: 장애 때 제한을 끈다(fail-open).** 첫 항목의 이유로 고르지 않았다. 비밀번호 재확인 실패 한도와 공개 웹훅 추가 한도는 fail-open 이어도 그 밑에 이 한도가 남는다. 이 한도가 꺼지면 남는 한도가 없다.
+
+### 계정 재인증 실패도 재확인 실패 한도로 센다
+
+결정일: 2026-11-28
+
+NERV Task `CLE-T-RDTBZC`, 사용자 결정(2026-11-28 「권장안으로 진행」)이다. 재인증 세 라우트는 `verifyPasswordForUser` 를 타지 않아 라우트별 한도(분당 10 · 5 · 5회)만 걸렸다. 세 라우트를 번갈아 쓰면 한 사용자의 추측 예산이 분당 10회를 넘었다. TOTP 만 켠 계정은 TOTP 코드가 재인증 수단이라 틀린 코드도 센다.
+
+- **기각: 재인증 라우트에 `@RequirePasswordRecheck()` 를 건다.** 재인증은 비밀번호 대신 TOTP 코드를 받을 수 있어 `PasswordRecheckDto` 계약과 맞지 않는다.
