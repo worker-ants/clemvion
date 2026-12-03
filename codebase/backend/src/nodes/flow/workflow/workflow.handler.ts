@@ -24,8 +24,6 @@ import {
   workflowNodeMetadata,
 } from './workflow.schema.js';
 import { SUB_WORKFLOW_MAX_RECURSION_DEPTH } from '../../core/node-types.constants.js';
-import { ParkReleaseSignal } from '../../../shared/execution-resume/park-release-signal.js';
-import { ExecutionCancelledError } from '../../../modules/execution-engine/workflow-errors.js';
 
 interface MappingDef {
   paramName: string;
@@ -95,15 +93,7 @@ export class WorkflowHandler implements NodeHandler {
     // inputMapping (`mapping.expression` may be a `{{ ... }}` template that
     // the engine resolved before dispatch). The runtime sub-input above
     // uses the evaluated values from the resolved `config`.
-    const rawConfig = (context.rawConfig ??
-      config) as unknown as WorkflowConfig;
-    const configEcho = {
-      workflowId: rawConfig.workflowId,
-      workflowName: rawConfig.workflowName,
-      mode: rawConfig.mode ?? 'sync',
-      inputMapping: rawConfig.inputMapping,
-      timeout: rawConfig.timeout,
-    };
+    const configEcho = buildWorkflowConfigEcho(context.rawConfig ?? config);
 
     // 부모 workspace 컨텍스트 — 엔진의 workspace 격리 검증에 사용 (W-6).
     const parentWorkspaceId =
@@ -134,7 +124,7 @@ export class WorkflowHandler implements NodeHandler {
           status: 'started',
         };
       } catch (err) {
-        return this.buildSubWorkflowError(configEcho, err);
+        return buildSubWorkflowErrorOutput(configEcho, err);
       }
     }
 
@@ -187,78 +177,102 @@ export class WorkflowHandler implements NodeHandler {
         meta: { durationMs },
       };
     } catch (err) {
-      // exec-park D6 — sub-workflow 안의 blocking 노드가 durable release park 하면
-      // executeInline 이 `ParkReleaseSignal` 을 throw 한다. 이는 런타임 실패가
-      // 아니라 **park 신호**이므로 error 포트로 라우팅하면 안 된다 — 그대로 re-throw
-      // 해 엔진(executeNode→runExecution/runNodeDispatchLoop)이 세그먼트를 종료하고
-      // §7.5 rehydration 으로 재개하게 한다.
-      if (err instanceof ParkReleaseSignal) {
+      // park 신호 · 사용자 실행 중지 · 서버 쪽 중단 · 노드 취소는 이 노드의 런타임 실패가 아니다. 에러 포트로
+      // 흡수하지 않고 다시 던져 엔진이 처리하게 한다(이유는 `isSubWorkflowPassThroughError`). 이 호출 자신의
+      // 한도 초과는 `executeInline` 이 `SubWorkflowTimeoutError` 로 바꿔 던지므로 여기에 걸리지 않고 아래에서
+      // `SUB_WORKFLOW_TIMEOUT` 이 된다.
+      if (isSubWorkflowPassThroughError(err)) {
         throw err;
       }
-      // ai-review C1 (2026-07-26) — §2.3 노드 경계 cancel 가드(`assertExecutionNotCancelled`)
-      // 가 executeInline 순회 루프 안에서 `ExecutionCancelledError` 를 던진다. 이 노드는
-      // 부모 executionId 를 공유하는 sync sub-workflow 라 그 예외가 바로 여기로
-      // 도달하는데, 삼켜서 error 포트로 변환하면 (a) 하류가 1홉 계속 dispatch 되어
-      // 이 PR 이 막으려던 부수효과가 재현되고, (b) 취소가 `SUB_WORKFLOW_FAILED` 로
-      // 오분류되며, (c) error 엣지가 없으면 Execution 이 §5.1 을 어기고 `cancelled`
-      // 대신 `failed` 로 마감된다. `ParkReleaseSignal` 과 대칭으로 재throw 해 엔진
-      // catch(`runExecution`/`runNodeDispatchLoop`)가 `cancelled` 로 마감하게 한다.
-      if (err instanceof ExecutionCancelledError) {
-        throw err;
-      }
-      // 노드 취소(`AbortError`)와 서버 쪽 중단(안전 종료 · 워크플로우 시간 한도)도 이 노드의 실패가 아니다.
-      // 에러 포트로 흡수하지 않고 다시 던져 엔진이 이 노드 실행을 `cancelled` · `failed` 로 마감하게 한다
-      // ([노드 취소] 규칙 20 · 23). 이 호출 자신의 한도 초과는 `executeInline` 이 `SubWorkflowTimeoutError` 로
-      // 바꿔 던지므로 여기에 걸리지 않고 아래에서 `SUB_WORKFLOW_TIMEOUT` 이 된다.
-      if (isEngineControlSignal(err) || isAbortErrorLike(err)) {
-        throw err;
-      }
-      return this.buildSubWorkflowError(configEcho, err);
+      return buildSubWorkflowErrorOutput(configEcho, err);
     }
   }
+}
 
-  /**
-   * CONVENTIONS §3.2 — a sub-workflow runtime failure is a runtime error,
-   * not a pre-flight one, so it routes to the `error` port with a
-   * standardized envelope rather than propagating the exception.
-   *
-   * Error code is mapped from the executor's thrown message; see
-   * {@link mapSubWorkflowError}. The user-visible message is truncated to
-   * keep error envelopes within reasonable size and to limit accidental
-   * leaks of long internal stack frames or PII.
-   */
-  private buildSubWorkflowError(
-    configEcho: Record<string, unknown>,
-    err: unknown,
-  ): {
-    config: Record<string, unknown>;
+/** 동기 · 비동기 호출이 실행 중에 실패했을 때 이 노드의 출력(REQ-SUBWF-018). */
+export interface SubWorkflowErrorOutput {
+  config: Record<string, unknown>;
+  output: {
+    error: {
+      code: ErrorCodeValue;
+      message: string;
+      details?: Record<string, unknown>;
+    };
+  };
+  port: 'error';
+}
+
+/**
+ * CONVENTIONS Principle 7 — 출력의 `config` 는 엔진이 평가하기 전 원문 설정을 그대로 돌려준다(`mapping.expression`
+ * 이 `{{ ... }}` 템플릿일 수 있다). 핸들러와, 대기 뒤 재개한 호출의 실패를 이 노드 출력으로 바꾸는 엔진
+ * (`driveCallStackResume`)이 같은 모양을 쓰도록 둘 다 이 함수로 만든다.
+ *
+ * @internal
+ */
+export function buildWorkflowConfigEcho(
+  rawConfig: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const c = rawConfig as unknown as Partial<WorkflowConfig>;
+  return {
+    workflowId: c.workflowId,
+    workflowName: c.workflowName,
+    mode: c.mode ?? 'sync',
+    inputMapping: c.inputMapping,
+    timeout: c.timeout,
+  };
+}
+
+/**
+ * 호출 중 난 에러가 이 노드의 런타임 실패가 아니라서 에러 포트로 보내지 않고 다시 던질 에러인지 본다.
+ * 핸들러와 엔진의 재개 경로(`driveCallStackResume`)가 같은 기준을 쓴다.
+ *
+ * - park 신호(`ParkReleaseSignal`): 서브 워크플로우 안의 블로킹 노드가 park 했다. 엔진이 세그먼트를 끝내고
+ *   rehydration 으로 재개한다.
+ * - 사용자 실행 중지(`ExecutionCancelledError`): 노드 경계 취소 가드가 던진다. 에러 포트로 흡수하면 하류가 한 번 더
+ *   돌고, 취소가 `SUB_WORKFLOW_FAILED` 로 잘못 분류되고, 에러 연결선이 없으면 실행이 `cancelled` 대신 `failed`
+ *   로 끝난다.
+ * - 서버 쪽 중단(`ExecutionInterruptedError`: 안전 종료 · 워크플로우 시간 한도)과 노드 취소(`AbortError`): 엔진이
+ *   이 노드 실행을 `failed` · `cancelled` 로 마감한다([노드 취소] 규칙 20 · 23).
+ *
+ * @internal
+ */
+export function isSubWorkflowPassThroughError(err: unknown): boolean {
+  return isEngineControlSignal(err) || isAbortErrorLike(err);
+}
+
+/**
+ * CONVENTIONS §3.2 — a sub-workflow runtime failure is a runtime error,
+ * not a pre-flight one, so it routes to the `error` port with a
+ * standardized envelope rather than propagating the exception.
+ *
+ * Error code is mapped from the executor's thrown message; see
+ * {@link mapSubWorkflowError}. The user-visible message is truncated to
+ * keep error envelopes within reasonable size and to limit accidental
+ * leaks of long internal stack frames or PII.
+ *
+ * 대기 뒤 재개한 동기 호출이 실패할 때도 엔진(`driveCallStackResume`)이 이 함수로 같은 출력을 만든다.
+ *
+ * @internal
+ */
+export function buildSubWorkflowErrorOutput(
+  configEcho: Record<string, unknown>,
+  err: unknown,
+): SubWorkflowErrorOutput {
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  return {
+    config: configEcho,
     output: {
       error: {
-        code: ErrorCodeValue;
-        message: string;
-        details?: Record<string, unknown>;
-      };
-    };
-    port: 'error';
-  } {
-    const rawMessage = err instanceof Error ? err.message : String(err);
-    const code = mapSubWorkflowError(err);
-    const safeMessage = truncateForErrorDetails(rawMessage) ?? '';
-    return {
-      config: configEcho,
-      output: {
-        error: {
-          code,
-          message: safeMessage,
-          details: {
-            workflowId: configEcho.workflowId,
-            mode: configEcho.mode,
-          },
+        code: mapSubWorkflowError(err),
+        message: truncateForErrorDetails(rawMessage) ?? '',
+        details: {
+          workflowId: configEcho.workflowId,
+          mode: configEcho.mode,
         },
       },
-      port: 'error',
-    };
-  }
+    },
+    port: 'error',
+  };
 }
 
 /**

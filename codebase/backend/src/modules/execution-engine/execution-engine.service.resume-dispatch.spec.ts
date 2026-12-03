@@ -816,7 +816,7 @@ describe('ExecutionEngineService', () => {
       expect(statusUpdates).not.toContain(ExecutionStatus.COMPLETED);
     });
 
-    // ── CASE 4: RehydrationError → markExecutionCancelled ───────────
+    // ── CASE 4: 일반 Error → finalizeResumedExecutionOutcome ───────────
     it('Case4: 일반 Error 발생 시 finalizeResumedExecutionOutcome 경로 진입 (detach 에러 처리)', async () => {
       const svcAny = service as unknown as {
         driveResumeFrame: (
@@ -833,10 +833,22 @@ describe('ExecutionEngineService', () => {
         .spyOn(svcAny, 'finalizeRehydrationCleanup')
         .mockImplementation(() => undefined);
 
-      // 일반 Error(RehydrationError 아님) → finalizeResumedExecutionOutcome 경로.
+      // 맨 바깥 frame 의 일반 Error(RehydrationError 아님) → finalizeResumedExecutionOutcome 경로. 서브 워크플로우
+      // frame 의 실패는 호출 노드의 에러 포트로 가므로(REQ-SUBWF-018, sub-workflow-sync spec) 안쪽 frame 은 끝내고
+      // 맨 바깥 frame 이 실패하게 한다.
       jest
         .spyOn(svcAny, 'driveResumeFrame')
-        .mockRejectedValue(new Error('generic-engine-error'));
+        .mockResolvedValueOnce({ parked: false, output: { inner: 'ok' } })
+        .mockRejectedValueOnce(new Error('generic-engine-error'));
+      jest
+        .spyOn(
+          service as unknown as { injectInvokerOutput: () => void },
+          'injectInvokerOutput',
+        )
+        .mockImplementation(() => undefined);
+      mockNodeRepo.findOneBy = jest
+        .fn()
+        .mockResolvedValue({ id: 'node-inv-err2', type: 'workflow' });
 
       const finalizeOutcomeSpy = jest.fn().mockResolvedValue(undefined);
       (
@@ -870,7 +882,10 @@ describe('ExecutionEngineService', () => {
       );
 
       // 일반 Error → finalizeResumedExecutionOutcome 호출.
-      expect(finalizeOutcomeSpy).toHaveBeenCalled();
+      expect(finalizeOutcomeSpy).toHaveBeenCalledWith(
+        mockSavedExecution,
+        expect.objectContaining({ message: 'generic-engine-error' }),
+      );
       // markExecutionCancelled 는 일반 Error 경로에서는 미호출.
       expect(cancelSpy).not.toHaveBeenCalled();
     });

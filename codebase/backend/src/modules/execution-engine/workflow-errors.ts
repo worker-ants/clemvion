@@ -263,7 +263,8 @@ export abstract class ExecutionInterruptedError extends Error {
  * park({@link ParkReleaseSignal}) · 사용자 실행 중지({@link ExecutionCancelledError}) ·
  * 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자 엔진이 따로 마감한다.
  *
- * `executeInline` 의 한도 초과 변환과 `WorkflowHandler` 의 에러 포트 흡수 판단이 이 공통 부분을 함께 쓴다.
+ * `executeInline` 의 한도 초과 변환과 서브 워크플로우 실패의 에러 포트 흡수 판단이 이 공통 부분을 함께 쓴다.
+ * 흡수 판단(`isSubWorkflowPassThroughError`)은 `WorkflowHandler` 의 실시간 호출과 park 뒤 재개하는 엔진 경로가 같이 쓴다.
  * 두 곳의 나머지 조건은 목적이 달라 각자 둔다. `executeInline` 은 이미 던져진
  * {@link SubWorkflowTimeoutError} 를 다시 감싸지 않고, 핸들러는 노드 취소(`AbortError`)를 더 다시 던진다.
  */
