@@ -413,10 +413,9 @@ describe('ParallelExecutor', () => {
     const abortError = () =>
       Object.assign(new Error('aborted'), { name: 'AbortError' });
 
-    it('re-throws the branch failure when the upstream signal was aborted by the time limit', async () => {
+    it('re-throws the branch failure when the time limit aborts the signal while a branch runs', async () => {
       const controller = new AbortController();
       const reason = new SubWorkflowTimeoutAbortReason(1_000);
-      controller.abort(reason);
       const result = await executor
         .execute(
           {
@@ -427,7 +426,10 @@ describe('ParallelExecutor', () => {
           },
           { ...baseContext, abortSignal: controller.signal },
           async (branchIndex) => {
-            if (branchIndex === 0) throw reason;
+            if (branchIndex === 0) {
+              controller.abort(reason);
+              throw reason;
+            }
           },
           undefined,
         )
@@ -435,6 +437,54 @@ describe('ParallelExecutor', () => {
 
       expect(result).toBe(reason);
     });
+
+    it('returns the normal result when the signal was aborted by the time limit but no branch failed', async () => {
+      const controller = new AbortController();
+      const reason = new SubWorkflowTimeoutAbortReason(1_000);
+      const result = await executor.execute(
+        {
+          branchCount: 2,
+          maxConcurrency: 0,
+          waitAll: true,
+          errorPolicy: 'continue',
+        },
+        { ...baseContext, abortSignal: controller.signal },
+        async (branchIndex) => {
+          if (branchIndex === 0) controller.abort(reason);
+        },
+        undefined,
+      );
+
+      expect(result.failures).toHaveLength(0);
+    });
+
+    it.each(['stop', 'cancel-others-on-fail'] as const)(
+      'propagates the time limit reason under errorPolicy=%s',
+      async (errorPolicy) => {
+        const controller = new AbortController();
+        const reason = new SubWorkflowTimeoutAbortReason(1_000);
+        const result = await executor
+          .execute(
+            {
+              branchCount: 2,
+              maxConcurrency: 0,
+              waitAll: true,
+              errorPolicy,
+            },
+            { ...baseContext, abortSignal: controller.signal },
+            async (branchIndex) => {
+              if (branchIndex === 0) {
+                controller.abort(reason);
+                throw reason;
+              }
+            },
+            undefined,
+          )
+          .catch((err: Error) => err);
+
+        expect(result).toBe(reason);
+      },
+    );
 
     it('still collects an AbortError failure when the upstream reason is not the time limit', async () => {
       const controller = new AbortController();

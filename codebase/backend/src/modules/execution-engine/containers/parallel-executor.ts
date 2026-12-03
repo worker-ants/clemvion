@@ -9,7 +9,7 @@ import {
   ExecutionCancelledError,
   ExecutionInterruptedError,
 } from '../workflow-errors';
-import { subWorkflowTimeoutOf } from '../sub-workflow-timeout';
+import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ParallelErrorPolicy = 'stop' | 'continue' | 'cancel-others-on-fail';
@@ -317,11 +317,8 @@ export class ParallelExecutor {
     }
     // 동기 서브 워크플로우 시간 한도로 끊긴 분기 실패도 정책보다 먼저 다시 던진다. `continue` 가 흡수하면
     // Parallel 이 `done` 으로 끝나 한도를 넘긴 서브 워크플로우가 뒤 노드를 돈다(REQ-SUBWF-012).
-    const subWorkflowTimedOut =
-      failures.length > 0 ? subWorkflowTimeoutOf(upstreamSignal) : undefined;
-    if (subWorkflowTimedOut) {
-      throw subWorkflowTimedOut;
-    }
+    // 실패가 하나도 없으면 한도 abort 가 났어도 모든 분기가 정상으로 끝난 것이라 결과를 그대로 낸다.
+    if (failures.length > 0) rethrowSubWorkflowTimeout(upstreamSignal);
 
     // errorPolicy=stop: surface the first failure so the Parallel node
     // transitions to FAILED via executeNode's catch + errorPolicyHandler.

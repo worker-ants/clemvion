@@ -1,8 +1,10 @@
 import {
   SubWorkflowTimeoutAbortReason,
   armSubWorkflowTimeout,
+  rethrowSubWorkflowTimeout,
   subWorkflowTimeoutOf,
 } from './sub-workflow-timeout';
+import { SubWorkflowTimeoutError } from './workflow-errors';
 import { isAbortErrorLike } from '../../nodes/core/abort-error.util';
 
 describe('armSubWorkflowTimeout (REQ-SUBWF-012)', () => {
@@ -156,5 +158,37 @@ describe('subWorkflowTimeoutOf', () => {
     const reason = new SubWorkflowTimeoutAbortReason(1_000);
     limited.abort(reason);
     expect(subWorkflowTimeoutOf(limited.signal)).toBe(reason);
+  });
+});
+
+describe('rethrowSubWorkflowTimeout', () => {
+  it('시간 한도로 abort 된 신호만 그 이유를 던진다', () => {
+    expect(() => rethrowSubWorkflowTimeout(undefined)).not.toThrow();
+    const other = new AbortController();
+    other.abort(new Error('shutdown'));
+    expect(() => rethrowSubWorkflowTimeout(other.signal)).not.toThrow();
+
+    const limited = new AbortController();
+    const reason = new SubWorkflowTimeoutAbortReason(1_000);
+    limited.abort(reason);
+    expect(() => rethrowSubWorkflowTimeout(limited.signal)).toThrow(reason);
+  });
+});
+
+describe('SubWorkflowTimeoutGuard.throwIfExpired', () => {
+  it('한도를 넘겼을 때만 SubWorkflowTimeoutError 를 던진다', () => {
+    let now = 0;
+    const guard = armSubWorkflowTimeout(
+      { abortSignal: undefined },
+      1_000,
+      () => now,
+    );
+    expect(() => guard.throwIfExpired()).not.toThrow();
+    now = 1_000;
+    expect(() => guard.throwIfExpired()).toThrow(SubWorkflowTimeoutError);
+    guard.disarm();
+    expect(() =>
+      armSubWorkflowTimeout({ abortSignal: undefined }, 0).throwIfExpired(),
+    ).not.toThrow();
   });
 });

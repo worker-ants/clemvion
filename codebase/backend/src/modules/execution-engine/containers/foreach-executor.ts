@@ -4,7 +4,7 @@ import {
   ExecutionCancelledError,
   ExecutionInterruptedError,
 } from '../workflow-errors';
-import { subWorkflowTimeoutOf } from '../sub-workflow-timeout';
+import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ForEachErrorPolicy = 'stop' | 'skip' | 'continue';
@@ -110,10 +110,8 @@ export class ForEachExecutor {
           }
           // 동기 서브 워크플로우 시간 한도로 끊긴 아이템도 흡수하지 않는다. 흡수하면 한도를 넘긴 뒤에도 남은
           // 아이템을 돈다. 호출 노드가 한도 이유를 `SUB_WORKFLOW_TIMEOUT` 으로 바꾼다(REQ-SUBWF-012).
-          const subWorkflowTimedOut = subWorkflowTimeoutOf(context.abortSignal);
-          if (subWorkflowTimedOut) {
-            throw subWorkflowTimedOut;
-          }
+          // Parallel 은 분기가 모두 끝난 뒤 실패가 있을 때만 던지고, 여기는 아이템마다 즉시 던진다.
+          rethrowSubWorkflowTimeout(context.abortSignal);
           const errorMessage = err instanceof Error ? err.message : String(err);
           // Map 과 Parallel 이 같은 규칙을 쓴다(NERV Task `CLE-T-REC4X3`).
           const errorCode = resolveIterationErrorCode(err);

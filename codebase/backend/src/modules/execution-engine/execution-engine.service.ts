@@ -42,7 +42,7 @@ import {
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import {
   armSubWorkflowTimeout,
-  subWorkflowTimeoutOf,
+  rethrowSubWorkflowTimeout,
 } from './sub-workflow-timeout';
 import {
   extractFormFields,
@@ -4253,9 +4253,7 @@ export class ExecutionEngineService
         // "within execution"), 부모가 외부 cancel 되면 여기서도 dispatch 를 멈춘다.
         // 워크플로우 시간 한도는 부모의 선형 루프가 본다. 서브 워크플로우 호출의 한도는 여기서 본다.
         await this.assertNodeBoundary(executionId, context.abortSignal);
-        if (subWorkflowTimeout.expired()) {
-          throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);
-        }
+        subWorkflowTimeout.throwIfExpired();
         const nodeId = sortedNodeIds[pointer];
         const node = subNodeMap.get(nodeId);
         if (!node) {
@@ -4451,9 +4449,7 @@ export class ExecutionEngineService
         pointer++;
       }
       // 마지막 노드가 신호를 보지 않고 한도를 넘겨 끝났어도 한도를 넘긴 호출이다.
-      if (subWorkflowTimeout.expired()) {
-        throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);
-      }
+      subWorkflowTimeout.throwIfExpired();
     } catch (err) {
       // 한도를 넘긴 뒤에 난 에러(한도 신호로 끊긴 안쪽 노드의 `AbortError` 포함)는 한도 초과로 바꾼다.
       // park · 사용자 실행 중지 · 서버 쪽 중단은 그대로 던진다. 각자 엔진이 따로 마감한다.
@@ -9138,8 +9134,7 @@ export class ExecutionEngineService
   ): Promise<void> {
     const interruption = serverInterruptionOf(signal);
     if (interruption) throw interruption;
-    const subWorkflowTimedOut = subWorkflowTimeoutOf(signal);
-    if (subWorkflowTimedOut) throw subWorkflowTimedOut;
+    rethrowSubWorkflowTimeout(signal);
     if (opts.timeLimitOf) this.assertActiveTimeWithinLimit(opts.timeLimitOf);
     await this.observeExecutionRow(executionId, {
       throttle: opts.throttle ?? false,
