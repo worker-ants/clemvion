@@ -37,6 +37,7 @@ import {
   ServerShutdownInterruptedError,
   MessageTooLongError,
   FormValidationError,
+  isEngineControlSignal,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import { armSubWorkflowTimeout } from './sub-workflow-timeout';
@@ -2721,6 +2722,7 @@ export class ExecutionEngineService
         workflowId: innermost.workflowId,
         startNode: opts.node,
         isInnermost: true,
+        resultBasis: 'last-executed',
         nodeExec: opts.nodeExec,
         persistedInteractionType: opts.persistedInteractionType,
         isAiConversation: opts.isAiConversation,
@@ -2751,6 +2753,7 @@ export class ExecutionEngineService
           workflowId: frames[i].workflowId,
           startNode: invokerNode,
           isInnermost: false,
+          resultBasis: 'last-executed',
           executedNodes,
         });
         if (frameResult.parked) return;
@@ -2775,7 +2778,7 @@ export class ExecutionEngineService
         workflowId: savedExecution.workflowId,
         startNode: topInvokerNode,
         isInnermost: false,
-        isTopLevel: true,
+        resultBasis: 'sorted-last',
         executedNodes,
       });
       if (topResult.parked) return;
@@ -2829,7 +2832,7 @@ export class ExecutionEngineService
    * - 서브 워크플로우 frame: 마지막으로 실행한 노드의 출력(CLE-NODE-SUBWF 「최종 노드 출력」). 대기 없이
    *   끝나는 `executeInline` 과 같은 기준이다. forward 가 노드를 하나도 실행하지 않았으면 `startNode`
    *   (재개한 대기 노드 또는 출력을 주입한 Workflow 노드)가 마지막 실행 노드다.
-   * - 맨 바깥 frame(`isTopLevel`): 정렬상 마지막 노드의 출력. 이 값은 `Execution.outputData` 가 되고
+   * - 맨 바깥 frame(`resultBasis: 'sorted-last'`): 정렬상 마지막 노드의 출력. 이 값은 `Execution.outputData` 가 되고
    *   `runExecution` · `driveResumeAwaited` 의 실행 결과 규칙과 같다.
    */
   private async driveResumeFrame(
@@ -2846,8 +2849,12 @@ export class ExecutionEngineService
       resumeCheckpoint?: Record<string, unknown> | undefined;
       cachedOutput?: Record<string, unknown> | undefined;
       payload?: unknown;
-      /** 맨 바깥 워크플로우 frame 이면 `true`. 결과 기준이 실행 결과 규칙으로 바뀐다(위 JSDoc). */
-      isTopLevel?: boolean;
+      /**
+       * 이 frame 의 결과를 어느 노드에서 읽는지(위 JSDoc). 빠뜨리면 컴파일이 막도록 필수로 둔다.
+       * - `'last-executed'`: 서브 워크플로우 frame. 마지막으로 실행한 노드의 출력.
+       * - `'sorted-last'`: 맨 바깥 frame. 정렬상 마지막 노드의 출력(`Execution.outputData` 기준).
+       */
+      resultBasis: 'last-executed' | 'sorted-last';
     },
   ): Promise<{ parked: boolean; output: unknown }> {
     const executionId = savedExecution.id;
@@ -2942,9 +2949,10 @@ export class ExecutionEngineService
     if (dispatchResult.parked) {
       return { parked: true, output: undefined };
     }
-    const resultNodeId = opts.isTopLevel
-      ? sortedNodeIds[sortedNodeIds.length - 1]
-      : (dispatchResult.lastExecutedNodeId ?? opts.startNode.id);
+    const resultNodeId =
+      opts.resultBasis === 'sorted-last'
+        ? sortedNodeIds[sortedNodeIds.length - 1]
+        : (dispatchResult.lastExecutedNodeId ?? opts.startNode.id);
     const output = resultNodeId
       ? resolveNodeResultValue(context, resultNodeId)
       : undefined;
@@ -4448,9 +4456,7 @@ export class ExecutionEngineService
       // park · 사용자 실행 중지 · 서버 쪽 중단은 그대로 던진다. 각자 엔진이 따로 마감한다.
       if (
         subWorkflowTimeout.expired() &&
-        !(err instanceof ParkReleaseSignal) &&
-        !(err instanceof ExecutionCancelledError) &&
-        !(err instanceof ExecutionInterruptedError) &&
+        !isEngineControlSignal(err) &&
         !(err instanceof SubWorkflowTimeoutError)
       ) {
         throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);

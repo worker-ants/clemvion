@@ -17,7 +17,7 @@ import {
   WorkflowNotFoundError,
   SubWorkflowTimeoutError,
   WorkflowForbiddenWorkspaceError,
-  ExecutionInterruptedError,
+  isEngineControlSignal,
 } from '../../../modules/execution-engine/workflow-errors.js';
 import {
   SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS,
@@ -210,7 +210,7 @@ export class WorkflowHandler implements NodeHandler {
       // 에러 포트로 흡수하지 않고 다시 던져 엔진이 이 노드 실행을 `cancelled` · `failed` 로 마감하게 한다
       // ([노드 취소] 규칙 20 · 23). 이 호출 자신의 한도 초과는 `executeInline` 이 `SubWorkflowTimeoutError` 로
       // 바꿔 던지므로 여기에 걸리지 않고 아래에서 `SUB_WORKFLOW_TIMEOUT` 이 된다.
-      if (err instanceof ExecutionInterruptedError || isAbortErrorLike(err)) {
+      if (isEngineControlSignal(err) || isAbortErrorLike(err)) {
         throw err;
       }
       return this.buildSubWorkflowError(configEcho, err);
