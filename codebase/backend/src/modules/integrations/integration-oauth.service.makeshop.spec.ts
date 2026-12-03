@@ -1115,6 +1115,10 @@ describe('IntegrationOAuthService — MakeShop', () => {
           installToken: null,
         }),
       ],
+      [
+        '설치 토큰이 다른 값으로 재발급됐다',
+        buildFakeMakeshopIntegration({ installToken: 'rotated-token' }),
+      ],
     ])(
       '기다리는 동안 %s — 404 MAKESHOP_INSTALL_INVALID_TOKEN 이고 쓰지 않는다',
       async (_label, locked) => {
@@ -1132,6 +1136,55 @@ describe('IntegrationOAuthService — MakeShop', () => {
         expect(integrationRepo.save).not.toHaveBeenCalled();
       },
     );
+
+    it('잠금 대기 상한을 넘기면(55P03) 오류를 그대로 던지고 쓰지 않으며 소비한 nonce 를 푼다', async () => {
+      const isReplay = jest.fn().mockResolvedValue(false);
+      const release = jest.fn().mockResolvedValue(undefined);
+      const svc = createIntegrationOAuthService({
+        ...serviceDeps(),
+        installNonceCache: { isReplay, release },
+      });
+      answerReads(
+        buildFakeMakeshopIntegration(),
+        buildFakeMakeshopIntegration(),
+      );
+      const lockErr = Object.assign(new Error('lock timeout'), {
+        code: '55P03',
+      });
+      managerQuery.mockRejectedValueOnce(lockErr);
+
+      const query = makeInstallQuery('myshop', 'mk-client-secret');
+      await expect(
+        svc.handleMakeshopInstall(INSTALL_TOKEN, query),
+      ).rejects.toBe(lockErr);
+      expect(integrationRepo.save).not.toHaveBeenCalled();
+      expect(stateRepo.create).not.toHaveBeenCalled();
+      expect(release).toHaveBeenCalledWith({
+        mallId: 'myshop',
+        timestamp: query.timestamp,
+        hmac: query.hmac,
+      });
+    });
+
+    it('55P03 이 아닌 오류에는 nonce 를 풀지 않는다', async () => {
+      const isReplay = jest.fn().mockResolvedValue(false);
+      const release = jest.fn().mockResolvedValue(undefined);
+      const svc = createIntegrationOAuthService({
+        ...serviceDeps(),
+        installNonceCache: { isReplay, release },
+      });
+      answerReads(buildFakeMakeshopIntegration(), null);
+
+      await expect(
+        svc.handleMakeshopInstall(
+          INSTALL_TOKEN,
+          makeInstallQuery('myshop', 'mk-client-secret'),
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'MAKESHOP_INSTALL_INVALID_TOKEN' },
+      });
+      expect(release).not.toHaveBeenCalled();
+    });
 
     it('기다리는 동안 다른 shop_uid 에 묶였으면 403 이고 쓰지 않는다', async () => {
       answerReads(

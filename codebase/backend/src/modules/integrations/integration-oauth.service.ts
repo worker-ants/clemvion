@@ -50,6 +50,7 @@ import {
   PENDING_INSTALL_LOCK_TIMEOUT_MS,
 } from './pending-install-reuse';
 import { setLocalLockTimeout } from '../../common/db/lock-timeout';
+import { isPostgresLockNotAvailable } from '../../common/db/pg-error';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import {
   IntegrationOAuthState,
@@ -82,6 +83,8 @@ import {
 export { ALLOWED_OAUTH_PROVIDERS };
 export type { OAuthProvider, Cafe24BeginMeta, MakeshopBeginMeta };
 
+const MAKESHOP_INSTALL_INVALID_TOKEN_MESSAGE =
+  'install_token is not associated with any integration (deleted, TTL-expired, or stale URL). Reinstall from MakeShop ShopStore or update the App URL to match your integration detail page.';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 
@@ -2010,8 +2013,7 @@ export class IntegrationOAuthService {
     if (!target) {
       throw new NotFoundException({
         code: 'MAKESHOP_INSTALL_INVALID_TOKEN',
-        message:
-          'install_token is not associated with any integration (deleted, TTL-expired, or stale URL). Reinstall from MakeShop ShopStore or update the App URL to match your integration detail page.',
+        message: MAKESHOP_INSTALL_INVALID_TOKEN_MESSAGE,
       });
     }
 
@@ -2088,14 +2090,27 @@ export class IntegrationOAuthService {
       });
     }
 
-    const projected = await this.projectMakeshopShopUid({
-      targetId: target.id,
-      workspaceId: target.workspaceId,
-      clientId: creds.client_id as string,
-      installToken,
-      query,
-      verifiedSecret: secret,
-    });
+    let projected: Integration;
+    try {
+      projected = await this.projectMakeshopShopUid({
+        targetId: target.id,
+        workspaceId: target.workspaceId,
+        clientId: creds.client_id as string,
+        installToken,
+        query,
+        verifiedSecret: secret,
+      });
+    } catch (err) {
+      // 잠금 대기 초과(503)는 다시 시도하면 통과하는 일시 실패다. 위에서 소비한 nonce 를 풀어 같은 서명 URL 을 다시 열 수 있게 한다.
+      if (isPostgresLockNotAvailable(err)) {
+        await this.installNonceCache?.release({
+          mallId: query.shop_uid,
+          timestamp: query.timestamp,
+          hmac: query.hmac,
+        });
+      }
+      throw err;
+    }
     if (projected.status !== 'pending_install') {
       const redirectUrl = this.buildIntegrationDetailRedirectUrl(projected.id);
       this.logger.log(
@@ -2164,7 +2179,14 @@ export class IntegrationOAuthService {
     query: MakeshopInstallQuery;
     verifiedSecret: string;
   }): Promise<Integration> {
-    const { targetId, workspaceId, clientId, installToken, query } = args;
+    const {
+      targetId,
+      workspaceId,
+      clientId,
+      installToken,
+      query,
+      verifiedSecret,
+    } = args;
     return this.dataSource.transaction(async (manager) => {
       await setLocalLockTimeout(manager, PENDING_INSTALL_LOCK_TIMEOUT_MS);
       await manager.query(
@@ -2179,14 +2201,13 @@ export class IntegrationOAuthService {
       if (!fresh || fresh.installToken !== installToken) {
         throw new NotFoundException({
           code: 'MAKESHOP_INSTALL_INVALID_TOKEN',
-          message:
-            'install_token is not associated with any integration (deleted, TTL-expired, or stale URL). Reinstall from MakeShop ShopStore or update the App URL to match your integration detail page.',
+          message: MAKESHOP_INSTALL_INVALID_TOKEN_MESSAGE,
         });
       }
       // 검증에 쓴 값과 다르면 begin 이 비밀을 바꾼 것이다. 한 HMAC 이 두 비밀에 함께 맞을 수는 없으니 다시 검증하지 않고
       // 새 비밀로 검증했을 때와 같은 403 으로 답한다.
       const secretStillValid =
-        fresh.credentials?.client_secret === args.verifiedSecret;
+        fresh.credentials?.client_secret === verifiedSecret;
       const boundElsewhere =
         typeof fresh.mallId === 'string' && fresh.mallId !== query.shop_uid;
       if (!secretStillValid || boundElsewhere) {
