@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type Dispatch } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch } from "react";
 import {
   EiaClient,
   EiaError,
@@ -94,10 +94,11 @@ export function useEiaSession(deps: EiaSessionDeps) {
   const { phase, pending } = deps;
   // 소유자가 넘긴 콜백은 마지막 렌더의 것을 ref 로 읽는다. 아래 세 래퍼는 참조가 바뀌지 않는다. 그래서 이 훅의
   // 콜백 사슬(`applyBootConfig` → `applyConfig` → `establishConfig` …)도 콜백 참조가 바뀌어도 그대로다.
-  // 이 effect 는 이 훅의 다른 effect 보다 먼저 선언해야 한다. 같은 커밋의 effect 가 최신 콜백을 보게 하려는 것이다.
+  // `useLayoutEffect` 로 갱신한다. layout effect 는 같은 커밋의 passive effect 보다 먼저 돌아서, 소유자가 이 훅보다
+  // 먼저 선언한 `useEffect` 도 최신 콜백을 본다. 렌더 중 대입은 `react-hooks/refs` 가 막는다.
   // 회귀: `use-eia-session.test.ts` 「의존성 콜백이 바뀌어도 최신 것을 쓴다」.
   const depsRef = useRef(deps);
-  useEffect(() => {
+  useLayoutEffect(() => {
     depsRef.current = deps;
   });
   const dispatch = useCallback<Dispatch<WidgetAction>>((action) => depsRef.current.dispatch(action), []);
