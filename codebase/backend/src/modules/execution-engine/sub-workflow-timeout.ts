@@ -18,6 +18,22 @@ export class SubWorkflowTimeoutAbortReason extends Error {
   }
 }
 
+/**
+ * 신호가 동기 서브 워크플로우 시간 한도로 abort 됐으면 그 이유를 돌려준다. 아니면 `undefined` 다.
+ *
+ * 한도 abort 는 서버 쪽 중단 태그가 없는 노드 취소라서 컨테이너의 항목 에러 정책(ForEach · Map 의 `skip` ·
+ * `continue`, Parallel 의 `continue`)이 그대로 두면 흡수한다. 흡수하면 한도를 넘긴 뒤에도 남은 아이템 · 분기를
+ * 계속 돈다. 노드 경계 가드와 두 executor 가 이 함수로 한도 abort 를 가려 정책보다 먼저 다시 던진다.
+ */
+export function subWorkflowTimeoutOf(
+  signal: AbortSignal | undefined,
+): SubWorkflowTimeoutAbortReason | undefined {
+  return signal?.aborted &&
+    signal.reason instanceof SubWorkflowTimeoutAbortReason
+    ? signal.reason
+    : undefined;
+}
+
 /** {@link armSubWorkflowTimeout} 가 돌려주는 한도 하나. */
 export interface SubWorkflowTimeoutGuard {
   /** 걸어 둔 한도(ms). 한도를 걸지 않았으면 `0` 이다. */

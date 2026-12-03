@@ -1,6 +1,7 @@
 import {
   SubWorkflowTimeoutAbortReason,
   armSubWorkflowTimeout,
+  subWorkflowTimeoutOf,
 } from './sub-workflow-timeout';
 import { isAbortErrorLike } from '../../nodes/core/abort-error.util';
 
@@ -139,5 +140,21 @@ describe('armSubWorkflowTimeout (REQ-SUBWF-012)', () => {
     now = longMs;
     expect(guard.expired()).toBe(true);
     guard.disarm();
+  });
+});
+
+describe('subWorkflowTimeoutOf', () => {
+  it('신호가 시간 한도로 abort 됐을 때만 그 이유를 돌려준다', () => {
+    expect(subWorkflowTimeoutOf(undefined)).toBeUndefined();
+    expect(subWorkflowTimeoutOf(new AbortController().signal)).toBeUndefined();
+
+    const other = new AbortController();
+    other.abort(new Error('shutdown'));
+    expect(subWorkflowTimeoutOf(other.signal)).toBeUndefined();
+
+    const limited = new AbortController();
+    const reason = new SubWorkflowTimeoutAbortReason(1_000);
+    limited.abort(reason);
+    expect(subWorkflowTimeoutOf(limited.signal)).toBe(reason);
   });
 });

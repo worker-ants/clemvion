@@ -40,7 +40,10 @@ import {
   isEngineControlSignal,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
-import { armSubWorkflowTimeout } from './sub-workflow-timeout';
+import {
+  armSubWorkflowTimeout,
+  subWorkflowTimeoutOf,
+} from './sub-workflow-timeout';
 import {
   extractFormFields,
   validateAllFields,
@@ -9113,6 +9116,8 @@ export class ExecutionEngineService
    * 인라인 Sub-Workflow, 컨테이너 반복, Parallel 분기 본문이 다음 노드를 dispatch 하기 전에 부른다.
    *
    * 1. 실행 신호가 서버 쪽 생산자 태그로 abort 됐으면 그 중단 에러를 던진다([노드 취소] 규칙 23).
+   *    동기 서브 워크플로우 시간 한도로 abort 됐으면 그 이유(`SubWorkflowTimeoutAbortReason`)를 던진다. 컨테이너
+   *    아이템 경계에서도 한도를 넘긴 뒤 다음 아이템으로 넘어가지 않는다(REQ-SUBWF-012).
    * 2. `timeLimitOf` 를 넘긴 호출부(선형 루프 두 곳)만 시간 한도를 본다. 인라인 · 분기 · 컨테이너는 바깥
    *    선형 루프가 시간 한도를 보므로 여기서 따로 계산하지 않는다.
    * 3. 실행 행을 다시 읽는다. `cancelled` 면 `ExecutionCancelledError`, 안전 종료가 `failed` +
@@ -9133,6 +9138,8 @@ export class ExecutionEngineService
   ): Promise<void> {
     const interruption = serverInterruptionOf(signal);
     if (interruption) throw interruption;
+    const subWorkflowTimedOut = subWorkflowTimeoutOf(signal);
+    if (subWorkflowTimedOut) throw subWorkflowTimedOut;
     if (opts.timeLimitOf) this.assertActiveTimeWithinLimit(opts.timeLimitOf);
     await this.observeExecutionRow(executionId, {
       throttle: opts.throttle ?? false,
