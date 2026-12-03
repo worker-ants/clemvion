@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { ResultTimeline } from "../result-timeline";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import {
+  CT_S18_KB_TOOL,
   ctS18RagAndToolSameTurn,
   ctS19NoTurnDebug,
 } from "./fixtures/conversation-scenarios";
@@ -239,12 +240,14 @@ describe("ResultTimeline", () => {
     // 노드 행 클릭으로 대화 항목 expand.
     fireEvent.click(screen.getByText("AI Agent"));
 
-    // 🔎 행의 chip — 도구 행(🔧 kb_search) 과 별개로 존재해야 한다.
+    // 🔎 행의 chip — 같은 호출의 🔧 도구 행과 별개로 존재해야 한다.
     expect(screen.getByText(/KB · 2개 청크/)).toBeDefined();
     // 문서명이 dedup 되어 노출 (📚 chip·References 탭과 동일 sources).
     expect(screen.getByText(/환불\.md · 약관\.md/)).toBeDefined();
     // 도구 행은 그대로 — rag 가 도구를 대체하지 않는다.
-    expect(screen.getByText("kb_search")).toBeDefined();
+    expect(screen.getByText(CT_S18_KB_TOOL)).toBeDefined();
+    // AI 응답 행의 📚 수는 🔎 행과 같은 ragSources 로 센다(Inv-9).
+    expect(screen.getAllByText("📚 2").length).toBeGreaterThan(0);
   });
 
   it("CT-S19: turnDebug 가 없으면 실행 트리 timeline 에 🔎 행이 없다", () => {

@@ -1406,6 +1406,8 @@ describe("system_error source — threadTurnsToConversationItems + parseHistoryM
 // — 그 턴에 KB 도구(`kb_*`) 호출이 가져온 청크를 턴 단위로 모아 🔎 `rag` 행으로 표시.
 // 같은 호출의 🔧 `tool` 행과 보여 주는 단위가 달라 별도 행으로 구분한다 (「세 가지 구분 신호」).
 describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
+  // 실제 지식 저장소 도구 이름 형식 `kb_<KB id>` (백엔드 `kbToolName`).
+  const KB_TOOL = "kb_0b6c2e1a_6d1f_4c1e_9a63_2f3d4e5f6a7b";
   const src = (name: string) => ({
     chunkId: `c-${name}`,
     documentId: `d-${name}`,
@@ -1421,9 +1423,9 @@ describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
         type: "assistant",
         content: "",
         turnIndex: 1,
-        assistantToolCalls: [{ name: "kb_search", arguments: "{}" }],
+        assistantToolCalls: [{ name: KB_TOOL, arguments: "{}" }],
       },
-      { type: "tool", content: "[]", turnIndex: 1, toolName: "kb_search" },
+      { type: "tool", content: "[]", turnIndex: 1, toolName: KB_TOOL },
       { type: "assistant", content: "환불은 7일 이내입니다", turnIndex: 1 },
     ];
     const out = mergeRagRetrievalItems(items, [
@@ -1489,5 +1491,36 @@ describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
     ]);
     expect(out.filter((i) => i.type === "rag")).toHaveLength(1);
     expect(out.map((i) => i.type)).toEqual(["user", "rag", "assistant", "assistant"]);
+  });
+
+  // [실행 결과 드로어](CLE-EXEC-RUN-DRAWER) 「AI 응답」 행의 `📚 N`. 🔎 행 · 📚 칩과
+  // 같은 `ragSources` 로 센다(Inv-9).
+  it("그 턴 assistant 항목의 metadata.ragChunks 를 그 턴 청크 수로 채운다", () => {
+    const items: ConversationItem[] = [
+      { type: "user", content: "q", turnIndex: 1 },
+      {
+        type: "assistant",
+        content: "",
+        turnIndex: 1,
+        assistantToolCalls: [{ name: KB_TOOL }],
+        metadata: { model: "m", inputTokens: 10 },
+      },
+      { type: "tool", content: "[]", turnIndex: 1, toolName: KB_TOOL },
+      { type: "assistant", content: "final", turnIndex: 1 },
+      { type: "user", content: "q2", turnIndex: 2 },
+      { type: "assistant", content: "a2", turnIndex: 2, metadata: { model: "m" } },
+    ];
+    const out = mergeRagRetrievalItems(items, [
+      { turnIndex: 1, ragSources: [src("a.md"), src("b.md"), src("c.md")], ragDiagnostics: null },
+    ]);
+    const assistants = out.filter((i) => i.type === "assistant");
+    expect(assistants.map((i) => i.metadata?.ragChunks)).toEqual([3, 3, undefined]);
+    // 기존 metadata 는 보존한다.
+    expect(assistants[0].metadata).toEqual({ model: "m", inputTokens: 10, ragChunks: 3 });
+    // 도구 · 사용자 항목에는 붙이지 않는다.
+    expect(out.find((i) => i.type === "tool")!.metadata).toBeUndefined();
+    // 입력 배열의 항목은 바꾸지 않는다.
+    expect(items[1].metadata).toEqual({ model: "m", inputTokens: 10 });
+    expect(items[3].metadata).toBeUndefined();
   });
 });

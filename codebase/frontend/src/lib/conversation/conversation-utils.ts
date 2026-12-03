@@ -951,6 +951,11 @@ export function groupToolCallItems(items: ConversationItem[]): {
  *
  * `ragSources` 가 비어있으면(검색했으나 결과 0건) 행을 만들지 않는다 — 표시할
  * 청크가 없어 chip·행 모두 무의미하고, 결측 허용 규칙과도 정합 (CT-S19).
+ *
+ * 같은 턴의 assistant 항목에는 `metadata.ragChunks` 에 그 턴의 청크 수를 채운다.
+ * 실행 결과 드로어의 AI 응답 행이 이 값으로 `📚 N` 을 그린다
+ * ([실행 결과 드로어](CLE-EXEC-RUN-DRAWER) 「AI 응답」). 🔎 행 · 📚 칩과 같은
+ * `ragSources` 를 세므로 Inv-9 가 그대로 지켜진다. 입력 항목은 바꾸지 않고 새 객체를 만든다.
  */
 export function mergeRagRetrievalItems(
   items: ConversationItem[],
@@ -979,7 +984,16 @@ export function mergeRagRetrievalItems(
         timestamp: item.timestamp,
       });
     }
-    out.push(item);
+    const turnSources =
+      item.type === "assistant" ? byTurn.get(item.turnIndex) : undefined;
+    out.push(
+      turnSources
+        ? {
+            ...item,
+            metadata: { ...item.metadata, ragChunks: turnSources.length },
+          }
+        : item,
+    );
   }
   return out;
 }

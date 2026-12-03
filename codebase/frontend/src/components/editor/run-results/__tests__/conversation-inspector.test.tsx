@@ -53,6 +53,47 @@ describe("ConversationInspector SummaryView — tool 메시지 렌더링", () =>
     baseProps = makeBaseProps();
   });
 
+  // [대화 미리보기](CLE-EXEC-PREVIEW) REQ-CONVPV-009 「세 가지 구분 신호」(CT-S18 b) —
+  // 🔎 `rag` 줄은 점선 컨테이너, 단독 🔧 도구 줄은 실선이라 컨테이너 신호가 다르다.
+  it("CT-S18(b): 단독 도구 줄은 실선, 같은 턴 🔎 rag 줄은 점선 컨테이너다", () => {
+    const kbTool = "kb_0b6c2e1a_6d1f_4c1e_9a63_2f3d4e5f6a7b";
+    const items: ConversationItem[] = [
+      makeItem({
+        type: "rag",
+        content: "",
+        turnIndex: 1,
+        rag: {
+          sources: [
+            {
+              chunkId: "c-1",
+              documentId: "d-1",
+              documentName: "환불.md",
+              content: "…",
+              score: 0.9,
+            },
+          ],
+        },
+      }),
+      makeItem({
+        type: "tool",
+        content: kbTool,
+        turnIndex: 1,
+        toolCallId: "call_1",
+        toolStatus: "success",
+      }),
+    ];
+
+    render(
+      <ConversationInspector {...baseProps} conversationMessages={items} />,
+    );
+
+    const toolRow = screen.getByText(kbTool).closest("div")!;
+    const ragRow = screen.getByText(/KB ·/).closest("div")!;
+    expect(ragRow.className).toContain("border-dashed");
+    expect(toolRow.className).not.toContain("border-dashed");
+    expect(toolRow.className).toContain("border-l-2");
+  });
+
   it("tool 아이템은 '🤖 AI' 라벨로 표시되지 않는다", () => {
     const items: ConversationItem[] = [
       makeItem({
