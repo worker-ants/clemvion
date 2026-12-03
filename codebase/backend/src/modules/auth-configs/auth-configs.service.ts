@@ -491,7 +491,7 @@ export class AuthConfigsService {
 
   /**
    * 평문 config 1회 노출. 현재 로그인 사용자의 비밀번호를 재확인하고 audit_log 에 기록한다
-   * ([외부 호출 인증 설정 「평문 보기 흐름」](CLE-TRIG-AUTHCFG-REVEAL)). 권한 게이트(Admin+)는 controller.
+   * ([외부 호출 인증 설정 — 마스킹과 평문 보기 「평문 보기 흐름」](CLE-TRIG-AUTHCFG-REVEAL#평문-보기-흐름)). 권한 게이트(Admin+)는 controller.
    *
    * 재확인은 다른 민감 동작과 같은 `AuthService.verifyPasswordForUser` 가 하고 인증 설정을 읽기 전에 끝난다. 실패는 그 헬퍼의
    * 401 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 와 사용자 단위 실패 한도의 429 `RATE_LIMITED` 그대로다(REQ-AUTHCFG-015).
