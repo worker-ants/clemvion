@@ -5,7 +5,7 @@ import {
 } from '../constants/workspace-roles';
 
 /**
- * `@ApiForbiddenResponse` 설명 문장 — `RolesGuard` 가 내는 거부 코드를 싣는다(`spec/conventions/swagger.md` §5-4).
+ * `@ApiForbiddenResponse` 설명 문장 — `RolesGuard` 가 내는 거부 코드를 싣는다(NERV CLE-API-SWAGGER-ROUTE 「5-4. 새 엔드포인트 체크리스트」).
  *
  * 코드 이름은 `NOT_A_MEMBER` · `ROLE_REQUIRED` 상수에서 보간한다 — 문장을 손으로 쓰던 시절 형식이 컨트롤러마다 갈렸고
  * («Admin 미만 권한» · «관리자 권한 필요» · «권한 부족 (Admin 미만) 또는 비멤버») 코드가 빠졌다. 저장소 가드
@@ -14,11 +14,11 @@ import {
 
 /**
  * 비멤버 거부 — `@Roles()` 없이 워크스페이스를 소비(`@WorkspaceId()` · `@WorkspaceParam()`)하는 라우트의 403 설명.
- * 비멤버는 요구 역할과 무관하게 이 코드다(`spec/data-flow/12-workspace.md` §Rationale «가드 거부의 오류 코드»).
+ * 비멤버는 요구 역할과 무관하게 이 코드다(NERV CLE-ACCT-WS-AUTHZ Rationale 「가드 거부에 에러 코드를 붙인다」).
  */
 export const FORBIDDEN_NOT_A_MEMBER = `워크스페이스 멤버가 아님(${NOT_A_MEMBER.code})`;
 
-/** 역할 미달 문구 — `ROLE_REQUIRED` 메시지(«Editor 이상의 권한이 필요합니다.»)와 같은 표기. */
+/** 역할 미달 문구 — `ROLE_REQUIRED` 메시지(«Editor role or higher is required.»)와 같은 역할을 적는다. */
 const ROLE_SHORTFALL: Readonly<
   Record<Exclude<WorkspaceRoleName, 'viewer'>, string>
 > = {
