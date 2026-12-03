@@ -101,7 +101,7 @@ export interface TerminalErrorPayload {
  * 돌려준다" 를 넣었는데, 호출부가 이미 매번 새 payload 를 만들어 넘기므로 그 분기가 아끼는
  * 것은 spread 한 번뿐이고 **바깥에서 관측할 방법이 없다** — 실제로 그 분기를 무력화한
  * 뮤턴트가 23/23 GREEN 으로 살아남았다. 관측 불가능한 분기는 영원히 검증되지 않으므로
- * 지웠다. (`details` 의 참조 보존은 {@link deepRedactSecrets} 자신의 copy-on-change 가
+ * 지웠다. (`details` 의 참조 보존은 {@link deepRedactErrorSecrets} 가 쓰는 copy-on-change 가
  * 담당하고, 그건 관측 가능해서 테스트가 있다.)
  */
 function redactTerminalError(p: TerminalErrorPayload): TerminalErrorPayload {
