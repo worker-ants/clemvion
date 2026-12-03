@@ -130,6 +130,9 @@ function ButtonBar({
  *
  * 래퍼는 내용이 있을 때와 같은 class · testid · data 속성을 쓴다. `data-empty` 는 빈 상태를 테스트와
  * 스타일에서 가려내는 표지다.
+ *
+ * @param title chart 전용이다. 제목이 있는 표시물은 chart 뿐이라 `wc-chart-title` class 로 그린다.
+ *   다른 종류에 제목이 생기면 class 를 prop 으로 받게 바꾼다.
  */
 function EmptyPresentation({
   wrapper,
