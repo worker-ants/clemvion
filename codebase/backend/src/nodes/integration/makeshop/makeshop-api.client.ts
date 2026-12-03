@@ -21,6 +21,7 @@ import { IntegrationActionRequiredNotifier } from '../../../modules/integrations
 import {
   isUpstreamAbort,
   linkUpstreamAbort,
+  waitUnlessAborted,
 } from '../_base/abort-cascade.util.js';
 
 /**
@@ -317,7 +318,7 @@ export class MakeshopApiClient {
       const creds = (integration.credentials ?? {}) as MakeshopCredentials;
       this.assertCredentials(creds);
 
-      await this.ensureFreshToken(integration);
+      await this.ensureFreshToken(integration, opts.signal);
 
       const accessToken =
         ((integration.credentials ?? {}) as MakeshopCredentials).access_token ??
@@ -527,7 +528,10 @@ export class MakeshopApiClient {
    * JWT `exp` claim — a JWT fallback is only consulted if the token happens to
    * parse as one (guarded). Refresh window 60s like cafe24.
    */
-  private async ensureFreshToken(integration: Integration): Promise<void> {
+  private async ensureFreshToken(
+    integration: Integration,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const expiresAtMs = resolveMakeshopTokenExpiry(integration);
     const shopUid =
       (integration.credentials as MakeshopCredentials | null | undefined)
@@ -551,7 +555,7 @@ export class MakeshopApiClient {
     );
 
     if (this.refreshQueue && this.refreshQueueEvents) {
-      await this.refreshViaQueue(integration, 'proactive');
+      await this.refreshViaQueue(integration, 'proactive', signal);
       return;
     }
     await this.refreshAccessToken(integration);
@@ -568,6 +572,7 @@ export class MakeshopApiClient {
   private async refreshViaQueue(
     integration: Integration,
     source: MakeshopRefreshJobData['source'],
+    signal?: AbortSignal,
   ): Promise<void> {
     const queue = this.refreshQueue!;
     const events = this.refreshQueueEvents!;
@@ -587,8 +592,14 @@ export class MakeshopApiClient {
     );
 
     try {
-      await job.waitUntilFinished(events, MAKESHOP_REFRESH_JOB_WAIT_TIMEOUT_MS);
+      await waitUnlessAborted(
+        job.waitUntilFinished(events, MAKESHOP_REFRESH_JOB_WAIT_TIMEOUT_MS),
+        signal,
+      );
     } catch (err) {
+      // 노드 취소로 기다림을 그만둔 경우다. 갱신 실패가 아니므로 DB 를 다시 읽어 판정하지 않고 그대로
+      // 던진다(NERV Task `CLE-T-PBBFHJ`).
+      if (isUpstreamAbort(err, signal)) throw err;
       // waitUntilFinished can time out spuriously in a multi-pod cluster even
       // though the worker succeeded (QueueEvents missed the `completed`
       // event). Re-read the row and decide directly (mirror of cafe24).
@@ -634,10 +645,19 @@ export class MakeshopApiClient {
    * 401 자가 회복 공통 helper — `executeWithRetry` 와 `pingConnection` 이 같은
    * refresh+1회 retry 정책을 공유. 큐 바인딩 시 reactive_401, 미바인딩 시
    * in-process refresh.
+   *
+   * `signal` 은 노드 취소 신호다. 큐 경로는 갱신 작업을 기다리는 동안 취소되면 기다림을 그만두고
+   * `AbortError` 로 끝난다. 갱신 작업 자체는 취소하지 않는다(같은 갱신을 기다리는 다른 호출이 있다).
+   * 큐가 없을 때의 in-process 갱신은 그대로 끝까지 기다린다. 중간에 손을 떼면 호출부의
+   * `withIntegrationLock` 이 풀린 채 갱신이 계속 돌아 다음 호출이 같은 리프레시 토큰으로 겹쳐 갱신할 수 있다
+   * (NERV Task `CLE-T-PBBFHJ`).
    */
-  private async performAuthRefresh(integration: Integration): Promise<void> {
+  private async performAuthRefresh(
+    integration: Integration,
+    signal?: AbortSignal,
+  ): Promise<void> {
     if (this.refreshQueue && this.refreshQueueEvents) {
-      await this.refreshViaQueue(integration, 'reactive_401');
+      await this.refreshViaQueue(integration, 'reactive_401', signal);
       return;
     }
     await this.refreshAccessToken(integration);
@@ -986,7 +1006,9 @@ export class MakeshopApiClient {
           `MakeShop 429 (attempt ${attempt + 1}) — sleeping ${baseMs}ms (+${jitterMs}ms jitter) for shop=${shopUid}`,
         );
         release();
-        await this.sleepImpl(sleepMs);
+        // 기다리는 동안 노드가 취소되면 `Retry-After` 를 다 채우지 않고 바로 `AbortError` 로 끝난다
+        // (NERV Task `CLE-T-PBBFHJ`).
+        await waitUnlessAborted(this.sleepImpl(sleepMs), upstream);
         return this.executeWithRetry(
           integration,
           shopUid,
@@ -1028,7 +1050,7 @@ export class MakeshopApiClient {
             `MakeShop 401 detected — performAuthRefresh + retry (integrationId=${integration.id} shop_uid=${shopUid} ${opts.method} ${opts.path} source=reactive_401)`,
           );
           release();
-          await this.performAuthRefresh(integration);
+          await this.performAuthRefresh(integration, upstream);
           const refreshedToken =
             (integration.credentials as MakeshopCredentials | null)
               ?.access_token ?? accessToken;

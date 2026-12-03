@@ -22,6 +22,7 @@ import { IntegrationActionRequiredNotifier } from '../../../modules/integrations
 import {
   isUpstreamAbort,
   linkUpstreamAbort,
+  waitUnlessAborted,
 } from '../_base/abort-cascade.util.js';
 import {
   extractCafe24ScopeTokens,
@@ -362,7 +363,7 @@ export class Cafe24ApiClient {
       this.assertCredentials(creds);
 
       // Refresh proactively if the token expires within the window.
-      await this.ensureFreshToken(integration);
+      await this.ensureFreshToken(integration, opts.signal);
 
       // Re-read credentials after potential refresh.
       const accessToken =
@@ -622,7 +623,10 @@ export class Cafe24ApiClient {
    * Returns silently on success; throws Cafe24AuthFailedError on refresh
    * failure (caller treats as `error(auth_failed)` state transition).
    */
-  private async ensureFreshToken(integration: Integration): Promise<void> {
+  private async ensureFreshToken(
+    integration: Integration,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const expiresAtMs = resolveTokenExpiry(integration);
     const mallId =
       (integration.credentials as Cafe24Credentials | null | undefined)
@@ -656,7 +660,7 @@ export class Cafe24ApiClient {
     );
 
     if (this.refreshQueue && this.refreshQueueEvents) {
-      await this.refreshViaQueue(integration, 'proactive');
+      await this.refreshViaQueue(integration, 'proactive', signal);
       return;
     }
     await this.refreshAccessToken(integration);
@@ -694,6 +698,7 @@ export class Cafe24ApiClient {
   private async refreshViaQueue(
     integration: Integration,
     source: Cafe24RefreshJobData['source'],
+    signal?: AbortSignal,
   ): Promise<void> {
     const queue = this.refreshQueue!;
     const events = this.refreshQueueEvents!;
@@ -743,8 +748,14 @@ export class Cafe24ApiClient {
     );
 
     try {
-      await job.waitUntilFinished(events, REFRESH_JOB_WAIT_TIMEOUT_MS);
+      await waitUnlessAborted(
+        job.waitUntilFinished(events, REFRESH_JOB_WAIT_TIMEOUT_MS),
+        signal,
+      );
     } catch (err) {
+      // 노드 취소로 기다림을 그만둔 경우다. 갱신 실패가 아니므로 DB 를 다시 읽어 판정하지 않고 그대로
+      // 던진다(NERV Task `CLE-T-PBBFHJ`).
+      if (isUpstreamAbort(err, signal)) throw err;
       // waitUntilFinished resolves on completion and rejects on failure or
       // timeout. **Critical race**: in a multi-pod cluster the worker can
       // complete the refresh on Pod B while Pod A's `waitUntilFinished` is
@@ -835,10 +846,19 @@ export class Cafe24ApiClient {
    * 두 경로 모두 자체적으로 `markAuthFailed` 발사 + `Cafe24AuthFailedError`
    * throw → caller 에게 자동 propagate. caller 는 별도 catch 없이 그대로
    * throw 를 통과시키면 됨. transport 실패는 `Cafe24TransportFailedError`.
+   *
+   * `signal` 은 노드 취소 신호다. 큐 경로는 갱신 작업을 기다리는 동안 취소되면 기다림을 그만두고
+   * `AbortError` 로 끝난다. 갱신 작업 자체는 취소하지 않는다(같은 갱신을 기다리는 다른 호출이 있다).
+   * 큐가 없을 때의 in-process 갱신은 그대로 끝까지 기다린다. 중간에 손을 떼면 호출부의
+   * `withIntegrationLock` 이 풀린 채 갱신이 계속 돌아 다음 호출이 같은 리프레시 토큰으로 겹쳐 갱신할 수 있다
+   * (NERV Task `CLE-T-PBBFHJ`).
    */
-  private async performAuthRefresh(integration: Integration): Promise<void> {
+  private async performAuthRefresh(
+    integration: Integration,
+    signal?: AbortSignal,
+  ): Promise<void> {
     if (this.refreshQueue && this.refreshQueueEvents) {
-      await this.refreshViaQueue(integration, 'reactive_401');
+      await this.refreshViaQueue(integration, 'reactive_401', signal);
       return;
     }
     await this.refreshAccessToken(integration);
@@ -1354,7 +1374,9 @@ export class Cafe24ApiClient {
           `Cafe24 429 (attempt ${attempt + 1}) — sleeping ${baseSec}s (+${jitterMs}ms jitter) for mall=${mallId}`,
         );
         release();
-        await this.sleepImpl(sleepMs);
+        // 기다리는 동안 노드가 취소되면 `Retry-After` 를 다 채우지 않고 바로 `AbortError` 로 끝난다
+        // (NERV Task `CLE-T-PBBFHJ`).
+        await waitUnlessAborted(this.sleepImpl(sleepMs), upstream);
         return this.executeWithRateLimit(
           integration,
           mallId,
@@ -1412,7 +1434,7 @@ export class Cafe24ApiClient {
             `Cafe24 401 detected — performAuthRefresh + retry (integrationId=${integration.id} mall_id=${mallId} ${opts.method} ${opts.path} source=reactive_401)`,
           );
           release();
-          await this.performAuthRefresh(integration);
+          await this.performAuthRefresh(integration, upstream);
           // performAuthRefresh contract 상 새 토큰이 integration.credentials
           // 에 mutate 되어 있음 (refreshAccessToken / refreshViaQueue 둘 다).
           // performAuthRefresh 의 side-effect contract 상 integration.credentials

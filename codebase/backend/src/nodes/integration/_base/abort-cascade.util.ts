@@ -53,3 +53,54 @@ export function isUpstreamAbort(
 ): boolean {
   return isAbortErrorLike(err) && upstream?.aborted === true;
 }
+
+/**
+ * Waits for `work` but gives up as soon as `upstream` aborts, rejecting with an
+ * `AbortError` that `isUpstreamAbort` classifies as a cancellation.
+ *
+ * Cafe24 · MakeShop use it for the two waits that sit between requests and
+ * have no `fetch` to cancel: the 429 back-off sleep and the token refresh wait
+ * ([노드 취소 「fetch 자체 타임아웃과의 연쇄」](CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄), NERV Task `CLE-T-PBBFHJ`).
+ * Without it a cancellation that lands during the wait takes effect only when
+ * the wait runs out, up to `Retry-After` seconds later.
+ *
+ * `work` itself is NOT cancelled. It keeps running and its later outcome is
+ * dropped (a rejection is swallowed so it cannot become an unhandled
+ * rejection). That is the point for the refresh wait: other callers may be
+ * waiting on the same refresh job. An injected sleep therefore needs no signal
+ * of its own; the race happens here.
+ */
+export function waitUnlessAborted<T>(
+  work: Promise<T>,
+  upstream: AbortSignal | undefined,
+): Promise<T> {
+  if (!upstream) return work;
+  if (upstream.aborted) {
+    work.catch(noop);
+    return Promise.reject(newAbortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => {
+      work.catch(noop);
+      reject(newAbortError());
+    };
+    upstream.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        upstream.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err: unknown) => {
+        upstream.removeEventListener('abort', onAbort);
+        // Pass the work's own rejection through unchanged, whatever it is.
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        reject(err);
+      },
+    );
+  });
+}
+
+/** The same error `fetch` throws when its signal aborts. */
+function newAbortError(): Error {
+  return new DOMException('This operation was aborted', 'AbortError');
+}
