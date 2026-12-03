@@ -4308,7 +4308,7 @@ describe("useWidget — wc:boot 의 apiBase 스킴 검증(호출부 배선)", ()
    *
    * **쿼리에 `trigger` 를 일부러 안 넣는다.** 첫 판은 `?apiBase=…&trigger=t1` 로 썼는데 그
    * 테스트는 **판별력이 없었다** — 같은 파일의 "host 없이 직접 로드" 폴백
-   * (`if (fallback.apiBase && fallback.triggerEndpointPath) runApplyConfig(fallback)`)이
+   * (`if (fallback.apiBase && fallback.triggerEndpointPath) applyBootConfig(fallback)`)이
    * boot 과 **무관하게** 쿼리만으로 부팅해 버려, `mergeBootConfig` 의 `??` 폴백을 지우는
    * 뮤턴트에도 그대로 통과했다(실측). 두 경로가 같은 결과를 내면 관측이 갈리지 않는다.
    *
@@ -4338,10 +4338,10 @@ describe("useWidget — wc:boot 의 apiBase 스킴 검증(호출부 배선)", ()
 });
 
 /**
- * `applyConfig` 첫 분기(`apiBase` · `triggerEndpointPath` 가 비면 반환)의 관측 신호(CLE-T-6AFCCP).
+ * `applyBootConfig` 첫 분기(`apiBase` · `triggerEndpointPath` 가 비면 반환)의 관측 신호(CLE-T-6AFCCP).
  *
  * 닿는 경로는 `wc:boot` 병합 뒤 둘 중 하나가 빈 경우뿐이다. 쿼리 폴백은 두 값이 다 있을 때만
- * `runApplyConfig` 를 부르므로 이 분기에 닿지 않는다. 닿는 경우: (a) host 가 `apiBase` 를 보내지 않고
+ * `applyBootConfig` 를 부르므로 이 분기에 닿지 않는다. 닿는 경우: (a) host 가 `apiBase` 를 보내지 않고
  * 쿼리에도 없다(경고 0개였다), (b) `apiBase` 가 스킴 검증에서 거절되고 쿼리에도 없다(필드 경고 하나뿐),
  * (c) `triggerEndpointPath` 가 비었거나 빠졌다(경고 0개였다).
  *

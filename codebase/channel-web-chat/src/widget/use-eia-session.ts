@@ -80,7 +80,7 @@ export interface EiaSessionDeps {
  * 실패 catch 의 stale 가드까지 같은 스코프에서 쓴다. 소유자(브리지 층)는 토큰으로 할 일이 없다. 토큰을
  * 내면 호출부가 축을 골라 재검증하게 되는데, 축을 잘못 고른 재검증이 이 파일군의 반복 결함이었다
  * (`cannotApplyConfig` 는 world 를 보지 않고 `isAttemptStale` 은 본다. `useSessionGenerations` JSDoc).
- * 토큰을 경계 안에 두니 `runApplyConfig` catch 에도 같은 토큰으로 가드를 걸 수 있게 됐다.
+ * 토큰을 경계 안에 두니 `applyBootConfig` 의 catch 에도 같은 토큰으로 가드를 걸 수 있게 됐다.
  *
  * ## 합치지 않는 축
  *

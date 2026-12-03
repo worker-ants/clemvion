@@ -1,14 +1,14 @@
+/**
+ * `useEiaSession` 이 쓰는 함수와 타입(CLE-T-9FTSZW).
+ *
+ * 여기 있는 것은 React 상태 · ref 에 기대지 않는다. 모두 순수 함수는 아니다. `isEmbedAllowed` 는 네트워크로
+ * 설정을 조회하고 `errMessage` 는 `console.warn` 을 남긴다. 세션 상태를 바꾸는 부작용은 훅의 호출부에 둔다.
+ */
 import { redactToken } from "@/lib/eia-client";
 import { stripTrailingSlash } from "@/lib/api-base";
 import type { PersistedSession } from "@/lib/session-store";
 import { WIDGET_STRINGS } from "@/lib/i18n";
 import { detectHostOrigin } from "./host-bridge";
-
-/**
- * `useEiaSession` 이 쓰는 상태 없는 함수와 타입(CLE-T-9FTSZW).
- *
- * 여기 있는 것은 React 상태 · ref 에 기대지 않는다. 판정은 순수 함수로 두고 부작용은 훅의 호출부에 둔다.
- */
 
 interface EmbedConfig {
   allowlist: string[];
@@ -95,8 +95,11 @@ export type SeedOutcome =
 
 /** `seedWaitingFromStatus` 의 옵션. 필드마다의 뜻은 그 함수 JSDoc 의 `@param` 이 정본이다. */
 export type SeedOptions = {
+  /** 스트림이 열려 있어도 `WAITING` 을 그린다. 자기 스트림을 재동기화하는 `resyncSurfaceFromStatus` 만 넘긴다. */
   allowWhileStreaming?: boolean;
+  /** `WAITING` 이 방금 띄운 명령 실패 안내와 필드 문구를 지우지 않는다. 명령 `409` 재동기화만 넘긴다. */
   keepCommandFeedback?: boolean;
+  /** 조회를 시작할 때의 명령 순번. 응답이 왔을 때 순번이 바뀌었으면 `"stale"` 을 돌려준다. */
   commandSeq?: number;
 };
 
@@ -155,7 +158,7 @@ export type StreamClaim =
   | "opened"
   /** 다른 시도가 이미 소유 중 → **호출부는 중단**한다(후속 배선도 그쪽 몫). */
   | "already_owned"
-  /** `client` 미확립(부팅 전) → 열지 못했으나 **넘겨받힌 것도 아니다**. 호출부는 진행한다. */
+  /** `client` 미확립(부팅 전) → 열지 못했으나 다른 시도가 소유 중인 것도 아니다. 호출부는 진행한다. */
   | "no_client";
 
 /**
