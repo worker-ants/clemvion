@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-SCREEN"
 title: "웹채팅 위젯 — 화면과 문구 다국어"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "dd8e8d36ffcfe98a3f9e4f82a657024fa3591eac87aaf43340451f13b35628af"
+content_hash: "ee93ca5117974ad5001b44bfe01a966c331252635c873e2604ca91dea22c3644"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-670711"
 source_paths: []
-mirror_sha256: "0dd9d803b701b4acef5d6fb4be4eee90fed950634027977b3120efae0c5f9941"
-etag: "sha256-26bb8fd8fddbe4697d0fff2dcf8dc25e927484dc537e2b4e7147c7bfab58b6cc"
+mirror_sha256: "0c321a7c4f157ac109b7a44f4ace995f6959b52ce759a47418ebdb85b9b30e9f"
+etag: "sha256-d9a3bbf6817fd46141c819f5f10b9dc66b660c61136dd192fdeafde9a7d36aca"
 ---
 ## 개요
 
@@ -55,6 +55,7 @@ etag: "sha256-26bb8fd8fddbe4697d0fff2dcf8dc25e927484dc537e2b4e7147c7bfab58b6cc"
 - `PresentationPayload.truncation`(출력 크기 한도 1MB 잘림 정보, [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md))은 `output.{rowsTruncated|itemsTruncated}` 와 같게 다룬다. 잘리면 잘리기 전 총 개수(`{itemsTotalCount|rowsTotalCount}`)와 함께 "총 N개 중 일부만 표시돼요." 를 표시한다. 메인 에디터 실행 결과([에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md))와 같은 동작이다.
 - table 과 carousel 은 대칭이다. table 은 `rows*`, carousel 은 `items*` 키를 읽어 각자 잘림 배너를 그린다. 총 개수가 없으면 table 은 "일부 행만 표시돼요.", carousel 은 "일부 항목만 표시돼요." 를 쓴다.
 - 총 개수는 유한한 비음수 정수만 받는다. 믿을 수 없는 값으로 "총 NaN개…" 가 새지 않게 한다.
+- **내용이 빈 표시물**: carousel 항목이 0개이거나, table 에 열과 행이 모두 없거나, chart 에 그릴 포인트가 없거나([Chart 노드 — 실행 로직과 렌더링](../CLE-NODE-PRES/CLE-NODE-CHART-EXEC.md#시리즈와-색)), template 본문이 비어도 버튼 바는 보여 준다. 버튼이 있는 표시물은 입력을 기다리므로 버튼 바가 사라지면 대화가 막힌다. chart 는 제목이 있으면 제목도 보여 준다. 버튼도 제목도 없으면 그 표시물은 그리지 않는다. 빈 상태 문구는 따로 두지 않는다.
 - **복원 범위 제약**: 영속 대화 스레드의 `turn.presentations[]` 는 `source: 'ai_assistant'` 에만 있어 AI 표시 도구의 표시물만 저장된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 표시 전용 Presentation 노드의 표시물은 라이브 표시 메시지 이벤트로만 오므로 새로고침 복원 대상이 아니다.
 - **Template 본문 정화**: Template 본문(`output.rendered`, 표시 도구 `render_template` 의 `content`)은 서버에서 정화하지 않은 채로 온다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#template-본문-정화-책임)). 포맷이 `html` · `markdown` 이면 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md#마크다운html-sanitize) 의 허용 목록으로 정화한 뒤 그리고 `markdown` 은 HTML 로 바꾼 뒤 정화한다. 포맷 값이 없거나 모르는 값이면 `html` 로 다룬다. `text` 포맷이거나 정화 결과가 비었거나 브라우저 밖(정적 빌드 단계)이면 태그를 해석하지 않고 글자로 보여 준다.
 
@@ -94,6 +95,7 @@ etag: "sha256-26bb8fd8fddbe4697d0fff2dcf8dc25e927484dc537e2b4e7147c7bfab58b6cc"
 ## 구현 위치
 
 - `codebase/channel-web-chat/src/lib/i18n/` (위젯 로컬 catalog · `resolveLocale` · parity 테스트)
+- `codebase/channel-web-chat/src/widget/components/presentations.tsx` (표시물 렌더. 내용이 빈 표시물의 버튼 바 유지 포함)
 
 ## Rationale
 
@@ -102,6 +104,14 @@ etag: "sha256-26bb8fd8fddbe4697d0fff2dcf8dc25e927484dc537e2b4e7147c7bfab58b6cc"
 렌더러는 표시 전용 Presentation 노드의 `{config, output}` 과 AI 표시 도구의 `PresentationPayload{type, toolCallId, renderedAt, payload, truncation?}` 을 모두 받는다. 후자는 명시된 `type` 으로 분류하고 `payload` 를 정규화하므로 새로고침 복원 대화 스레드의 `turn.presentations[]` 도 라이브와 같게 다시 그린다. `truncation` 은 `payload` 밖 최상위에 있어서 흡수하지 않으면 1MB 잘림 표시가 사라진다. [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)이 이 값을 `output.{rowsTruncated|itemsTruncated}` 와 같은 정보로 정하므로 `output` 으로 흡수해 똑같이 다룬다. 잘리기 전 총 개수(`{itemsTotalCount|rowsTotalCount}`)도 같은 경로로 흡수해 잘림 배너에 함께 보인다(메인 에디터 실행 결과와 같은 동작). 흡수만 하고 쓰지 않으면 죽은 필드가 된다. table 은 `output.{rowsTruncated|rowsTotalCount}`, carousel 은 `output.{itemsTruncated|itemsTotalCount}` 를 각각 `truncated`·`totalCount` 로 옮긴다. 총 개수는 유한한 비음수 정수만 받는다.
 
 렌더러가 복원 표시물을 무시한다는 제약은 없다(2026-07-10 실측). 없는 제약을 적어 두면 이미 있는 변환기를 다시 만들게 되고 진짜 제약이 가려진다. 진짜 복원 제약은 표시 전용 Presentation 노드의 표시물이 대화 스레드에 저장되지 않기 때문이다([표시물 렌더](#표시물-렌더)의 복원 범위 제약). 이것을 대화 스레드에 실으려면 백엔드 항목 출처 enum 이나 대화 기록 항목 필드를 넓혀야 해서 v2 검토 사안이며 [웹채팅](CLE-WEBCHAT.md)의 비목표에 올렸다.
+
+### 내용이 빈 표시물도 버튼 바는 남기고 빈 상태 문구는 두지 않는다
+
+결정일: 2026-11-28
+
+버튼이 있는 표시물은 입력을 기다리고 그 대기에는 마감이 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)). 렌더러가 내용이 비었다고 표시물 전체를 버리면 버튼 바도 함께 사라져 방문자가 다음 단계로 갈 수 없었다(CLE-T-670711). chart 는 [Chart 노드 — 실행 로직과 렌더링](../CLE-NODE-PRES/CLE-NODE-CHART-EXEC.md#시리즈와-색) 본문이 그릴 포인트가 없을 때도 버튼 바를 보여 준다고 먼저 정했고 carousel · table · template 도 같은 모양의 유실이 있어 한 번에 맞췄다. 같은 빈 데이터를 에디터 실행 결과 드로어는 받은 출력 값 JSON 으로 보여 준다. 드로어는 끝난 실행을 살펴보는 디버깅 화면이라 출력 값 자체가 쓸모 있다. 위젯은 방문자가 보는 화면이라 다음 단계로 가는 버튼 바만 남긴다.
+
+- **빈 상태 문구 기각**: "표시할 데이터가 없어요" 같은 문구를 보이는 안도 있었다. 위젯 catalog 에 ko · en 키를 새로 두고 chart 규칙도 고쳐야 한다. 위젯의 다른 표시물에도 빈 상태 문구가 없어서 버튼 바만 남기는 쪽을 골랐다(2026-11-28 25차 조율 세션, 사용자가 권장안으로 받음).
 
 ### `locale` 을 켜서 위젯 고유 문구만 다국어로 낸다
 

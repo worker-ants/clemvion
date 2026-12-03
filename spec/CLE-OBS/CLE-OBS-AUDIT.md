@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDIT"
 title: "감사 로그"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-AUDIT-001", "REQ-AUDIT-002", "REQ-AUDIT-003", "REQ-AUDIT-004", "REQ-AUDIT-005", "REQ-AUDIT-006", "REQ-AUDIT-007", "REQ-AUDIT-008", "REQ-AUDIT-009", "REQ-AUDIT-010", "REQ-AUDIT-011", "REQ-AUDIT-012", "REQ-AUDIT-013", "REQ-AUDIT-014", "REQ-AUDIT-015", "REQ-AUDIT-016", "REQ-AUDIT-017", "REQ-AUDIT-019", "REQ-AUDIT-020", "REQ-AUDIT-021", "REQ-AUDIT-022", "REQ-AUDIT-023", "REQ-AUDIT-024", "REQ-AUDIT-025", "REQ-AUDIT-026", "REQ-AUDIT-027", "REQ-AUDIT-028", "REQ-AUDIT-029", "REQ-AUDIT-030", "REQ-AUDIT-031", "REQ-AUDIT-032"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "72c27ab1123b98f09c38d04f163ef084d2ea072d7611eca71f0877aee93062b9"
-read_as: "approved"
-task: null
+content_hash: "8e92697992529e0450daaadd37bd8a8f58a444130283d83d0a7b08ae817b233c"
+read_as: "approved_fallback"
+task: "CLE-T-DD7Y00"
 source_paths: ["spec/1-data-model.md", "spec/5-system/1-auth.md", "spec/conventions/audit-actions.md", "spec/data-flow/1-audit.md"]
-mirror_sha256: "e43a4311fb96fa684d56690196f2686f7115150f79fbd823ee393a7fa1d6aac1"
-etag: "sha256-80903d341eb1843bab8322ab1d35d6254af3a423c53cca141ad50609f2252fc6"
+mirror_sha256: "ec6360282a14c78e3b6248d4da9cc3b1c13d02ad30dbd6f61a99bb5007064789"
+etag: "sha256-345ceee989c3945e682318dd45459f79bfb2a9835a958143abb5ade9ca9ab712"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/1-auth.md` (§4, Rationale 4.1.B), `spec/data-flow/1-audit.md`, `spec/1-data-model.md` (§2.18), `spec/conventions/audit-actions.md` (§3 레지스트리의 구현 상태와 기록 규칙) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -69,7 +69,7 @@ etag: "sha256-80903d341eb1843bab8322ab1d35d6254af3a423c53cca141ad50609f2252fc6"
 - REQ-AUDIT-024 IF 로그인 이력 적재가 실패하면 THE SYSTEM SHALL 예외를 흡수하고 에러 로그를 남긴다. (원본: data-flow/1-audit Overview)
 - REQ-AUDIT-025 WHEN 사용자가 로그인 이력을 조회하면 THE SYSTEM SHALL 본인 이력만 커서 페이지네이션으로 돌려준다. (원본: 1-auth §4.3)
 - REQ-AUDIT-026 WHEN 로그인 이력을 조회하면 THE SYSTEM SHALL 워크스페이스 관리자를 포함해 본인이 아닌 사용자에게 그 이력을 보여 주지 않는다. (원본: 1-auth §4.3)
-- REQ-AUDIT-027 IF 로그인 이력 조회 커서가 손상돼 있으면 THE SYSTEM SHALL 커서를 무시하고 첫 페이지를 돌려준다. (원본: data-flow/1-audit §2.2)
+- REQ-AUDIT-027 IF 로그인 이력 조회 커서를 해석할 수 없으면 THE SYSTEM SHALL 400 `INVALID_CURSOR` 로 답한다. 근거는 [손상된 커서는 400 `INVALID_CURSOR` 하나로 답한다](CLE-OBS-AUDIT-LOGIN.md#손상된-커서는-400-invalid_cursor-하나로-답한다) 에 있다.
 - REQ-AUDIT-028 WHEN 매일 03:00(Asia/Seoul)이 되면 THE SYSTEM SHALL 180일이 지난 로그인 이력 행을 지운다. (원본: 1-auth §4.3)
 - REQ-AUDIT-029 WHEN 로그인 이력 보존 배치가 한 번 돌면 THE SYSTEM SHALL 1000행씩 최대 50번까지만 지우고 나머지는 다음 실행에 넘긴다. (원본: data-flow/1-audit §3)
 - REQ-AUDIT-030 WHILE 서버 인스턴스가 여럿인 동안 THE SYSTEM SHALL 로그인 이력 보존 배치를 전역에서 한 번만 실행한다. (원본: data-flow/1-audit §3)

@@ -324,6 +324,38 @@ describe("useWidget — 종료로 확정되지 않는 명령 실패는 대화를
   });
 });
 
+describe("useWidget — 큐에서 보낸 메시지의 실패(CLE-T-9FTSZW)", () => {
+  // 큐 flush 도 `sendUserMessage` 로 보낸다. 거기서 만든 `localId` 가 `USER_MESSAGE` 와 `COMMAND_FAILED` 에
+  // 같이 실려야 리듀서가 그 말풍선을 거둔다(`applyCommandFailure` 는 `localId` 가 같을 때만 되돌린다).
+  // 두 값이 갈리면 말풍선이 남고 입력창도 비어 있다.
+  it("응답 대기 중 보낸 글이 큐에서 나가 실패하면 그 말풍선을 거두고 글을 입력창에 되돌린다", async () => {
+    recordEndedReasons();
+    const server = installServer();
+    const { getEs } = installEventSource();
+    const { result } = renderHook(() => useWidget());
+    boot();
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    act(() => result.current.actions.open());
+    await waitFor(() => expect(getEs()).not.toBeNull());
+    await waitFor(() => expect(server.statusTokensSent).toEqual(["iext_1"]));
+    await flushAsync();
+    expect(result.current.state.phase).toBe("streaming"); // 전제 — 아직 대기 표면이 없다.
+
+    act(() => result.current.actions.submitMessage("큐에 둔 글"));
+    expect(server.commands).toHaveLength(0); // 큐에 보관만 했다.
+
+    server.interactReply = { status: 500 };
+    act(() => getEs()?.emit("execution.waiting_for_input", TEXT_SURFACE));
+    await waitFor(() => expect(result.current.state.commandFailed).toBe(true));
+
+    expect(server.commands.map((c) => c.body)).toEqual([
+      { command: "submit_message", nodeId: "n1", message: "큐에 둔 글" },
+    ]);
+    expect(result.current.state.messages.some((m) => m.role === "user")).toBe(false);
+    expect(result.current.state.composerDraft).toEqual({ text: "큐에 둔 글" });
+  });
+});
+
 describe("useWidget — Form 검증 실패(REQ-WCWIDGET-041)", () => {
   it("400 VALIDATION_ERROR + details → 필드 문구를 두고 Form 표면을 유지한다", async () => {
     const { server, result } = await startAt(FORM_SURFACE);
@@ -344,6 +376,25 @@ describe("useWidget — Form 검증 실패(REQ-WCWIDGET-041)", () => {
     expect(result.current.state.commandFailed).toBeUndefined();
     expect(result.current.state.phase).toBe("awaiting_user_message");
     expect(result.current.state.pending).toMatchObject({ type: "form", nodeId: "n3" });
+  });
+
+  it("메시지 전송의 400 VALIDATION_ERROR + details → 필드 문구를 붙이지 않는다(Form 제출만 붙인다)", async () => {
+    const { server, result } = await startAt(TEXT_SURFACE);
+    server.interactReply = {
+      status: 400,
+      body: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "검증 실패",
+          details: [{ field: "message", message: "너무 길어요", code: "INVALID_FIELD" }],
+        },
+      },
+    };
+
+    act(() => result.current.actions.submitMessage("안녕하세요"));
+    await waitFor(() => expect(result.current.state.commandFailed).toBe(true));
+    expect(result.current.state.fieldErrors).toBeUndefined();
+    expect(result.current.state.composerDraft).toEqual({ text: "안녕하세요" });
   });
 
   it("details 가 없는 400 → 일반 명령 실패 안내", async () => {

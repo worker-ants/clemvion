@@ -31,6 +31,7 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import * as path from 'path';
 import { updateReturningRows } from '../../common/utils/update-returning-rows';
+import { pickSortColumn } from '../../common/utils/list-sort';
 
 const ALLOWED_FILE_TYPES = ['txt', 'md', 'pdf', 'csv'];
 const CONTENT_TYPE_MAP: Record<string, string> = {
@@ -38,6 +39,22 @@ const CONTENT_TYPE_MAP: Record<string, string> = {
   md: 'text/markdown',
   pdf: 'application/pdf',
   csv: 'text/csv',
+};
+
+// 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2).
+const KB_SORT_COLUMNS: Record<string, string> = {
+  name: 'kb.name',
+  document_count: 'kb.document_count',
+  created_at: 'kb.created_at',
+  updated_at: 'kb.updated_at',
+};
+const DOCUMENT_SORT_COLUMNS: Record<string, string> = {
+  name: 'd.name',
+  file_type: 'd.file_type',
+  file_size: 'd.file_size',
+  embedding_status: 'd.embedding_status',
+  created_at: 'd.created_at',
+  updated_at: 'd.updated_at',
 };
 
 /**
@@ -78,7 +95,7 @@ export class KnowledgeBaseService {
     workspaceId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<KnowledgeBase>> {
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, sort, order = 'desc' } = query;
     const qb = this.kbRepository
       .createQueryBuilder('kb')
       .where('kb.workspace_id = :workspaceId', { workspaceId });
@@ -86,7 +103,12 @@ export class KnowledgeBaseService {
     if (search) {
       qb.andWhere('kb.name ILIKE :search', { search: `%${search}%` });
     }
-    qb.orderBy('kb.created_at', 'DESC');
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가린다.
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    qb.orderBy(
+      pickSortColumn(KB_SORT_COLUMNS, sort, 'kb.created_at'),
+      direction,
+    ).addOrderBy('kb.id', direction);
 
     const totalItems = await qb.getCount();
     const data = await qb
@@ -916,7 +938,7 @@ export class KnowledgeBaseService {
     query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<Document>> {
     await this.findById(kbId, workspaceId);
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, sort, order = 'desc' } = query;
     const qb = this.documentRepository
       .createQueryBuilder('d')
       .where('d.knowledge_base_id = :kbId', { kbId });
@@ -924,7 +946,12 @@ export class KnowledgeBaseService {
     if (search) {
       qb.andWhere('d.name ILIKE :search', { search: `%${search}%` });
     }
-    qb.orderBy('d.created_at', 'DESC');
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가린다.
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    qb.orderBy(
+      pickSortColumn(DOCUMENT_SORT_COLUMNS, sort, 'd.created_at'),
+      direction,
+    ).addOrderBy('d.id', direction);
 
     const totalItems = await qb.getCount();
     const data = await qb

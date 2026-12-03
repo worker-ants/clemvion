@@ -1,4 +1,5 @@
-// 세션 staleness 세대 축 — `useWidget()` 에서 분리(webchat-usewidget-extraction 1차 slice).
+// 세션 staleness 세대 축 — `useWidget()` 에서 분리한 1차 slice. 나머지 세션 로직은 `useEiaSession` 으로
+// 옮겼다(CLE-T-9FTSZW). 쓰는 쪽은 그 훅 하나다.
 //
 // **왜 이 묶음인가**: 이 파일군의 반복 결함은 규모가 아니라 **boot/world/unmount staleness 축의
 // 응집도 부족**에서 났다(그 축에서만 9회, 매번 서로 반대편 구멍). 세 ref 와 네 판정자는 서로만
@@ -20,10 +21,25 @@ export interface BootAttempt {
   boot: number;
 }
 
+/**
+ * 세대 축의 공개 면. **ref 는 읽기 전용 view 하나만 낸다.** 쓰기는 이름 붙은 함수로만 한다
+ * (`invalidateWorld` · `beginWorld` · `markUnmounted` · `markMounted` · `beginBootAttempt`).
+ * raw ref 를 내면 호출부가 `++` 를 손으로 복제하고, 어디서 세계를 바꾸는지 grep 으로 셀 수 없다(CLE-T-9FTSZW).
+ */
 export interface SessionGenerations {
-  worldGenRef: React.MutableRefObject<number>;
-  bootGenRef: React.MutableRefObject<number>;
-  unmountedRef: React.MutableRefObject<boolean>;
+  /**
+   * world 세대의 읽기 전용 view. 캡처(`const gen = worldGen.current`)와 `useTokenRefresh` 주입에 쓴다.
+   * `readonly` 라 `worldGen.current++` 는 컴파일되지 않는다.
+   */
+  worldGen: { readonly current: number };
+  /** 세계를 무효화한다. 그 전에 캡처한 `gen` 은 모두 stale 이 된다. */
+  invalidateWorld: () => void;
+  /** 세계를 무효화하고 새 세대를 돌려준다. 새 세계를 직접 여는 `start()` 가 쓴다. */
+  beginWorld: () => number;
+  /** 마운트 시작. StrictMode 재마운트에서 언마운트 래치를 푼다. world 는 건드리지 않는다. */
+  markMounted: () => void;
+  /** 언마운트. 래치를 세우고 세계도 무효화한다(언마운트도 세계 교체다). */
+  markUnmounted: () => void;
   isStale: (gen: number) => boolean;
   beginBootAttempt: () => BootAttempt;
   cannotApplyConfig: (attempt: { boot: number }) => boolean;
@@ -38,17 +54,17 @@ export function useSessionGenerations(): SessionGenerations {
    * 바뀌어 있을 수 있다 — 종료 이벤트·410·새 대화·대화 종료·언마운트. 그때 지연 응답으로 최신
    * 상태를 덮으면 유령 표면·오종료·스트림 탈취가 난다.
    *
-   * **계약**: 세계를 무효화하는 모든 지점이 `++worldGenRef.current` 하고, 모든 `await` 뒤에는
-   * `if (isStale(gen)) return;` 로 재검증한다. 무효화 지점은 셋이다 —
+   * **계약**: 세계를 무효화하는 모든 지점이 `invalidateWorld()`(또는 `beginWorld()` · `markUnmounted()`)를
+   * 부르고, 모든 `await` 뒤에는 `if (isStale(gen)) return;` 로 재검증한다. 무효화 지점은 셋이다 —
    * (1) `teardownSession()` — 종료·410·새 대화·대화 종료가 전부 경유하는 choke point.
    *     단 config 확립 전에는 무효화할 세계가 없어 no-op (그 조기 return 주석 참조).
-   * (2) `start()` — 새 execution 이 곧 직전 세계를 대체하므로 시작 자체가 무효화다.
-   * (3) 언마운트 cleanup — `teardownSession` 을 거치지 않고 직접 bump 한다.
+   * (2) `start()` — 새 execution 이 곧 직전 세계를 대체하므로 시작 자체가 무효화다(`beginWorld()`).
+   * (3) 언마운트 cleanup — `teardownSession` 을 거치지 않고 `markUnmounted()` 가 올린다.
    *
    * **왜 하나로 합쳤나**: 종전에는 세대 카운터(`startGenRef`, `start()` 전용) · `sessionRef` 동일성
    * (`seed`/`sendCommand`) · `cancelled` 지역 플래그(`applyConfig` 초기 부팅) · `cancelledRef`
    * (`useTokenRefresh`, 아래 주입 지점 참조) **4종이 각기 다른 무효화 트리거**를 갖고 공존했다
-   * (앞의 3종이 `use-widget.ts` 안, 4번째는 이미 분리된 훅 안에 있어 더 눈에 안 띄었다). 특히
+   * (앞의 3종이 당시 `use-widget.ts` 안, 4번째는 이미 분리된 훅 안에 있어 더 눈에 안 띄었다). 특히
    * `teardownSession()` 은 `sessionRef` 를 null 하지 않아
    * **`sessionRef` 동일성으로 지킨 경로는 SSE terminal 종료를 감지하지 못했다** — 그 결과 종료된
    * 위젯이 stale seed 응답으로 `awaiting_user_message` 로 되살아나는 버그가 있었다(재현 확인).
@@ -96,6 +112,30 @@ export function useSessionGenerations(): SessionGenerations {
    */
   const isStale = useCallback((gen: number) => worldGenRef.current !== gen, []);
 
+  const invalidateWorld = useCallback(() => {
+    worldGenRef.current++;
+  }, []);
+  const beginWorld = useCallback(() => ++worldGenRef.current, []);
+  /**
+   * **래치 해제** — `unmountedRef` 는 "이 마운트가 끝났나" 이지 "한 번이라도 끝났나" 가 아니다.
+   * React StrictMode(dev, 이 앱은 `next.config.ts` 에서 켜 둔다)는 mount→unmount→mount 로 effect 를
+   * 이중 호출하므로, 마운트에서 되돌리지 않으면 두 번째 마운트가 **영구히 stale** 로 판정돼 위젯이
+   * 어떤 `wc:boot` 도 적용하지 못한다(재현 확인 — dev 에서 위젯이 아예 뜨지 않는다).
+   * (ai-review 2026-07-17 18_39_11 security WARNING)
+   */
+  const markMounted = useCallback(() => {
+    unmountedRef.current = false;
+  }, []);
+  /**
+   * 언마운트 — 래치를 세우고 세계를 무효화한다. 무효화가 없으면 in-flight `getStatus`/`interact` 가
+   * 언마운트 뒤 resolve 해 `openStream` 으로 **새 EventSource 를 열고**, 그 뒤엔 어떤 cleanup 도
+   * 다시 돌지 않아 SSE 가 leak 된다(ai-review 2026-07-17 06_53_03 W6).
+   */
+  const markUnmounted = useCallback(() => {
+    unmountedRef.current = true;
+    worldGenRef.current++;
+  }, []);
+
   /**
    * 새 부팅 시도를 개시하고 그 **시도 토큰**을 반환한다 — 앞선 시도는 이 호출로 대체된다.
    *
@@ -110,9 +150,9 @@ export function useSessionGenerations(): SessionGenerations {
    * 라는 **세 호출부 공통의 무조건 기본 가드**로 옮겨가 비대칭 자체를 구조적으로 없앴다 — 그 함수 JSDoc 참조.)
    *
    * 곁들여 `applyConfig` 는 `gen`(world 단독)을 **스코프에 두지 않는다** — 그래서 거기서
-   * `isStale(gen)` 은 컴파일되지 않는다. **단 이건 좁은 보호다**: `use-widget.ts` 의 다른 함수에서 관용구를
+   * `isStale(gen)` 은 컴파일되지 않는다. **단 이건 좁은 보호다**: `use-eia-session.ts` 의 다른 함수에서 관용구를
    * 복사해 오는 가장 흔한 실수만 막을 뿐, `isStale(attempt.world)` 처럼 **일부러 축을 빼면 통과한다**
-   * (실측 확인 — `isStale(worldGenRef.current)` 는 자기 자신과 비교해 **항상 false 인 무력 가드**가
+   * (실측 확인 — `isStale(worldGen.current)` 는 자기 자신과 비교해 **항상 false 인 무력 가드**가
    * 되는데도 컴파일된다). 타입 검사가 축 누락 일반을 막아주지는 **않는다**
    * (ai-review 2026-07-17 17_36_57 maintainability — 내 초기 주장이 과했다).
    *
@@ -153,9 +193,11 @@ export function useSessionGenerations(): SessionGenerations {
   );
 
   return {
-    worldGenRef,
-    bootGenRef,
-    unmountedRef,
+    worldGen: worldGenRef,
+    invalidateWorld,
+    beginWorld,
+    markMounted,
+    markUnmounted,
     isStale,
     beginBootAttempt,
     cannotApplyConfig,

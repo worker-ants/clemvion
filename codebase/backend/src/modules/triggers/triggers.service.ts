@@ -1221,19 +1221,17 @@ export class TriggersService {
       where: { id: authConfigId, workspaceId },
     });
     if (!found) {
-      // **이 자리만 top-level 이 도메인 특화 코드다 — §5.3 판정 미해결.**
+      // **이 자리만 top-level 이 도메인 특화 코드다.** `details.code` 를 함께 실어도 «둘을 겹쳐
+      // 쓰지 않는다» 규칙에 걸리지 않는다(2026-09-11 판정).
       //
-      // `details[].code` 를 실은 13자리 중 12곳은 top-level 이 400 상태 기본값
-      // `VALIDATION_ERROR` 인데 여기만 `AUTH_CONFIG_NOT_FOUND` 다. `2-api-convention.md` §5.3
-      // 은 *"둘을 겹쳐 쓰지 않는다"* 고 적지만 그 문면은 **「같은 사유」** 를 양쪽에 넣는 것을
-      // 금지한다 — `INVALID_FIELD` 는 *"이 필드가 잘못됐다"* 는 generic 표지라 도메인 사유와
-      // 같지 않다. 즉 **이 자리가 그 금지에 걸리는지 자체가 판정 사안**이고 그것은 §5.3 을
-      // 고치는 planner 결정이다(`review/code/2026/09/11/12_00_40` W1 ·
-      // `review/consistency/2026/09/11/12_18_21` W2).
+      // 그 규칙이 막는 것은 같은 사유를 두 자리에 싣는 일이다. 그러면 소비자가 어느 값으로
+      // 분기할지 갈린다. `INVALID_FIELD` 는 «필드 수준 문제다» 만 알리는 일반 표지라 사유를
+      // 싣지 않는다. 소비자는 top-level `AUTH_CONFIG_NOT_FOUND` 로 분기하고 `details` 는 어느
+      // 필드인지를 덧붙일 뿐이라 경쟁하는 사유가 없다.
       //
-      // 그때까지 `code` 를 **유지**한다 — 벗기면 `authConfigId` 만 `details.field` 에 generic
-      // 표지가 없는 특례가 되어 소비자가 이 필드를 따로 처리해야 한다. 추적:
-      // `plan/in-progress/spec-draft-nullable-notation-followups.md`.
+      // `code` 를 벗기지 않는 이유도 있다. 벗기면 `authConfigId` 만 `details.field` 에 일반 표지가
+      // 없는 특례가 되어 소비자가 이 필드를 따로 처리해야 한다. 판별 기준과 이 자리를 든 실례:
+      // [에러 응답과 클라이언트 처리 「2.6 top-level 이 이미 특화 코드일 때」](CLE-API-ERROR#26-top-level-이-이미-특화-코드일-때).
       throw new BadRequestException({
         code: 'AUTH_CONFIG_NOT_FOUND',
         message: 'Auth config not found in this workspace',

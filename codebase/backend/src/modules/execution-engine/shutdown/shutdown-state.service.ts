@@ -23,6 +23,7 @@ import {
 import {
   DEFAULT_GRACE_MS,
   DISCOVERY_NOT_WIRED_WARNING,
+  SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE,
 } from './shutdown.constants';
 
 /** 종료 처리가 부르는 BullMQ `Worker` 메서드. 테스트가 가짜 워커를 넣을 수 있게 좁혀 둔다. */
@@ -48,7 +49,8 @@ type DrainableWorker = Pick<WorkerHost['worker'], 'name' | 'pause' | 'close'>;
  *    DiscoveryService 가 배선되지 않으면 워커 pause 와 강제 close 를 건너뛰고 경고만 남긴다.
  * 3. 둘 다 끝나면 반환한다. 워커의 정상 close 는 BullExplorer 가 이어서 한다.
  * 4. `SIGTERM_GRACE_MS` 가 지나면 남은 노드 실행과 실행을 원자 UPDATE 로 `FAILED` +
- *    `error.code='SERVER_INTERRUPTED'` 로 표시하고 워커를 `close(true)` 로 강제 close 한다. BullMQ 는 첫 close
+ *    `error.code='SERVER_INTERRUPTED'` 로 표시하고, 표시한 실행의 중단 콜백({@link onInterrupted})을 부른 뒤
+ *    워커를 `close(true)` 로 강제 close 한다. BullMQ 는 첫 close
  *    호출의 promise 를 재사용하므로 BullExplorer 의 close 도 기다리지 않고 끝난다. **입력 대기 실행은 건드리지
  *    않는다.**
  *
@@ -63,6 +65,12 @@ export class ShutdownStateService
 
   /** nodeExecutionId → executionId */
   private readonly inFlightNodeExecutions = new Map<string, string>();
+
+  /**
+   * executionId → 유예 시간이 지나 그 실행을 표시한 뒤 부를 콜백. 엔진의 선형 세그먼트가 등록해 실행 신호를
+   * `shutdown` 태그로 abort 한다(CLE-T-6WSCPE).
+   */
+  private readonly interruptHandlers = new Map<string, Set<() => void>>();
 
   private shuttingDown = false;
 
@@ -139,6 +147,26 @@ export class ShutdownStateService
     this.inFlightNodeExecutions.set(nodeExecutionId, executionId);
   }
 
+  /**
+   * 유예 시간이 지나 이 실행을 `failed` + `SERVER_INTERRUPTED` 로 표시한 직후 부를 콜백을 등록한다. 돌려받은
+   * 함수로 해제한다. 엔진은 콜백에서 실행 신호를 abort 해 진행 중 노드의 외부 I/O 를 끊는다([노드 취소] 규칙 8 · 23).
+   * 표시 대상은 추적 중인 노드 실행이 남은 실행뿐이므로 노드와 노드 사이에 있던 실행의 콜백은 부르지 않는다.
+   */
+  onInterrupted(executionId: string, handler: () => void): () => void {
+    let handlers = this.interruptHandlers.get(executionId);
+    if (!handlers) {
+      handlers = new Set();
+      this.interruptHandlers.set(executionId, handlers);
+    }
+    handlers.add(handler);
+    return () => {
+      const current = this.interruptHandlers.get(executionId);
+      if (!current) return;
+      current.delete(handler);
+      if (current.size === 0) this.interruptHandlers.delete(executionId);
+    };
+  }
+
   /** NodeExecution 종료 (성공/실패/skip) 시 호출. */
   unregisterInFlight(nodeExecutionId: string): void {
     this.inFlightNodeExecutions.delete(nodeExecutionId);
@@ -203,6 +231,8 @@ export class ShutdownStateService
       remainingNodeExecutionIds,
       remainingExecutionIds,
     );
+    // 표시한 뒤에 끊는다. 끊긴 노드가 먼저 마감돼도 같은 `failed` + 코드를 쓰므로 순서와 상관없이 결과가 같다.
+    this.interruptExecutions(remainingExecutionIds);
     if (!pause.isSettled()) {
       await this.forceCloseWorkers(workers);
     }
@@ -253,6 +283,23 @@ export class ShutdownStateService
       }
     }
     return workers;
+  }
+
+  /** 표시한 실행마다 등록된 중단 콜백을 부른다. 콜백 하나가 던져도 나머지와 종료를 막지 않는다. */
+  private interruptExecutions(executionIds: string[]): void {
+    for (const executionId of executionIds) {
+      const handlers = this.interruptHandlers.get(executionId);
+      if (!handlers) continue;
+      for (const handler of [...handlers]) {
+        try {
+          handler();
+        } catch (err) {
+          this.logger.warn(
+            `Graceful shutdown: interrupting execution ${executionId} failed — ${errorMessage(err)}`,
+          );
+        }
+      }
+    }
   }
 
   private async forceCloseWorkers(workers: DrainableWorker[]): Promise<void> {
@@ -319,8 +366,7 @@ export class ShutdownStateService
             status: ExecutionStatus.FAILED,
             error: {
               code: EngineErrorCode.SERVER_INTERRUPTED,
-              message:
-                'Execution interrupted by server shutdown (SIGTERM grace period elapsed)',
+              message: SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE,
             },
             finishedAt,
           })

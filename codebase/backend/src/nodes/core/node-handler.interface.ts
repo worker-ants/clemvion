@@ -217,11 +217,14 @@ export interface ExecutionContext {
    * 노드 (HTTP / DB / AI / Email / Cafe24 / MakeShop) 는 본 signal 을 fetch /
    * cancel / timeout 등에 전파한다. signal 이 abort 된 경우 노드는 즉시
    * cleanup 후 `AbortError` 류를 throw — 엔진의 errorPolicyHandler 가
-   * 그 에러를 cancelled 의미로 분류.
+   * 그 에러를 cancelled 의미로 분류. 단 `reason` 이 `ServerAbortReason` 이면 서버 쪽 중단
+   * (시간 한도 · 안전 종료)이라 `cancelled` 가 아니라 `failed` + 코드로 마감한다.
    *
    * **생산자** (signal 을 만들고 set 하는 caller):
    *  - `ParallelExecutor` 의 cancel-others-on-fail errorPolicy (parallel-p2 §5)
-   *  - 향후 Workflow 단위 timeout / 사용자 cancel 버튼 / graceful shutdown
+   *  - 엔진의 선형 세그먼트(`armSegmentAbort`) — 시간 한도 · 안전 종료가 `ServerAbortReason` 태그를 실어
+   *    abort 한다 (`server-abort.ts`, [노드 취소] 규칙 23)
+   *  - 향후 사용자 cancel 버튼 (외부 cancel 은 아직 신호를 보내지 않는다)
    *
    * **소비자** (signal 을 fetch / SDK 인자로 전파하는 handler):
    *  - HTTP — `fetch(url, { signal })`

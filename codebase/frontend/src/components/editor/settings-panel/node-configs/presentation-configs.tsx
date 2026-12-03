@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, X, ChevronDown, ChevronRight } from "lucide-react";
 import { ButtonListEditor, type ButtonDef } from "./shared/button-list-editor";
+import { ChartColorsInput } from "./chart-colors-input";
+import { ChartPreview } from "./chart-preview";
+import { SERIES_CHART_TYPES } from "./chart-preview-data";
 import { useT } from "@/lib/i18n";
 
 type Config = Record<string, unknown>;
@@ -231,8 +234,6 @@ export function TableConfig({ config, onChange }: { config: Config; onChange: On
 }
 
 // ===== Chart =====
-/** `groupBy` 로 시리즈를 나누는 차트 유형. pie · donut 은 Group By 입력을 감추고 저장된 값은 둔다. */
-const SERIES_CHART_TYPES = new Set(["bar", "line", "area"]);
 
 function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== "";
@@ -355,17 +356,21 @@ export function ChartConfig({ config, onChange }: { config: Config; onChange: On
           { value: "max", label: t("nodeConfigs.presentation.aggMax") },
         ]}
       />
+      <SectionTitle>{t("nodeConfigs.presentation.chartGroupSection")}</SectionTitle>
+      {/* pie · donut 은 Group By 입력을 감추고 저장된 값은 둔다. 유형 목록은 Preview 집계 사본과 같은 상수다. */}
       {SERIES_CHART_TYPES.has(chartType) && (
-        <>
-          <SectionTitle>{t("nodeConfigs.presentation.chartGroupSection")}</SectionTitle>
-          <ExpressionInput
-            label={t("nodeConfigs.presentation.groupBy")}
-            value={(config.groupBy as string) ?? ""}
-            onChange={(v) => onChange({ ...config, groupBy: v })}
-            placeholder={t("nodeConfigs.presentation.groupByHint")}
-          />
-        </>
+        <ExpressionInput
+          label={t("nodeConfigs.presentation.groupBy")}
+          value={(config.groupBy as string) ?? ""}
+          onChange={(v) => onChange({ ...config, groupBy: v })}
+          placeholder={t("nodeConfigs.presentation.groupByHint")}
+        />
       )}
+      <ChartColorsInput
+        value={config.colors}
+        onChange={(colors) => onChange({ ...config, colors })}
+      />
+      <ChartPreview config={config} />
 
       <ButtonsConfig config={config} onChange={onChange} />
     </div>

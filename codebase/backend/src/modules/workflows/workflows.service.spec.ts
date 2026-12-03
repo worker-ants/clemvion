@@ -1711,6 +1711,34 @@ describe('WorkflowsService', () => {
       });
     });
 
+    /**
+     * **`field` 가 없는 진단 payload 는 `details.code` 를 싣지 않는다 — 회귀 캐너리.**
+     *
+     * 에러 응답 규약은 «`details` 가 `field` 를 실으면 `code` 도 싣는다» 고 정한다. 이 payload 의
+     * `details` 는 `{ offenders }` 라 `field` 가 없다(`field` 는 `offenders[]` 원소 안에 있다).
+     * 사유는 이미 top-level `RESERVED_VARIABLE_NAME` 이 싣는다. 여기에 `details.code` 를 얹으면
+     * 같은 사유가 두 자리에 실려 «둘을 겹쳐 쓰지 않는다» 를 어긴다. 위 테스트도 `details` 전체를
+     * 같음으로 비교해서 `code` 가 붙으면 RED 가 된다. 다만 그 테스트의 목적은 offender 내용이라
+     * fixture 를 고치는 사람이 이 경계를 모르고 풀 수 있다. 그래서 경계만 보는 단언을 따로 둔다
+     * (CLE-T-AJKC48 (g)).
+     */
+    it('RESERVED_VARIABLE_NAME 의 details 는 code 를 싣지 않는다', async () => {
+      const dto = varNodeDto('variable_declaration', {
+        variables: [{ name: '__x', type: 'string' }],
+      });
+
+      const thrown: unknown = await service
+        .saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto)
+        .catch((err: unknown) => err);
+      expect(thrown).toMatchObject({
+        response: { code: 'RESERVED_VARIABLE_NAME' },
+      });
+      const details = (thrown as { response?: { details?: unknown } }).response
+        ?.details;
+      expect(details).toHaveProperty('offenders');
+      expect(details).not.toHaveProperty('code');
+    });
+
     it('should accept a single-underscore variable name', async () => {
       const dto = varNodeDto('variable_declaration', {
         variables: [{ name: '_private', type: 'string' }],
@@ -1849,14 +1877,23 @@ describe('WorkflowsService', () => {
           edges: [],
         };
 
-        await expect(
-          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto),
-        ).rejects.toMatchObject({
+        const thrown: unknown = await service
+          .saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto)
+          .catch((err: unknown) => err);
+        expect(thrown).toMatchObject({
           response: expect.objectContaining({
             code: 'GRAPH_VALIDATION_FAILED',
             message: expect.stringContaining('test error fires'),
           }),
         });
+
+        // 회귀 캐너리: `details` 는 `{ errors }` 라 `field` 가 없고 사유는 top-level
+        // `GRAPH_VALIDATION_FAILED` 가 싣는다. `details.code` 를 얹으면 같은 사유가 두 자리에
+        // 실린다(위 RESERVED_VARIABLE_NAME 캐너리와 같은 경계, CLE-T-AJKC48 (g)).
+        const details = (thrown as { response?: { details?: unknown } })
+          .response?.details;
+        expect(details).toHaveProperty('errors');
+        expect(details).not.toHaveProperty('code');
       });
 
       it('passes when only severity=warning rules fire (저장 통과)', async () => {

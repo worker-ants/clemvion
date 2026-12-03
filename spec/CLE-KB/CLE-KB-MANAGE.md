@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE"
 title: "지식 저장소 관리"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-KBUI-001", "REQ-KBUI-002", "REQ-KBUI-003", "REQ-KBUI-004", "REQ-KBUI-005", "REQ-KBUI-006", "REQ-KBUI-007", "REQ-KBUI-008", "REQ-KBUI-009", "REQ-KBUI-010", "REQ-KBUI-011", "REQ-KBUI-012", "REQ-KBUI-013", "REQ-KBUI-014", "REQ-KBUI-015", "REQ-KBUI-016", "REQ-KBUI-017", "REQ-KBUI-018", "REQ-KBUI-019", "REQ-KBUI-020", "REQ-KBUI-021", "REQ-KBUI-022", "REQ-KBUI-023", "REQ-KBUI-024", "REQ-KBUI-025", "REQ-KBUI-026", "REQ-KBUI-027", "REQ-KBUI-028", "REQ-KBUI-029", "REQ-KBUI-030", "REQ-KBUI-031", "REQ-KBUI-032", "REQ-KBUI-033", "REQ-KBUI-034", "REQ-KBUI-035", "REQ-KBUI-036", "REQ-KBUI-037", "REQ-KBUI-038", "REQ-KBUI-039", "REQ-KBUI-040", "REQ-KBUI-041", "REQ-KBUI-042", "REQ-KBUI-043", "REQ-KBUI-044", "REQ-KBUI-045", "REQ-KBUI-046", "REQ-KBUI-047", "REQ-KBUI-048", "REQ-KBUI-049", "REQ-KBUI-050", "REQ-KBUI-051", "REQ-KBUI-052", "REQ-KBUI-053", "REQ-KBUI-054", "REQ-KBUI-055", "REQ-KBUI-056", "REQ-KBUI-057", "REQ-KBUI-058"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "96ce104ff6be1d03b013efe782877b0a89a35bcd7f43ce1983e646327968b84a"
+content_hash: "56b262d7c00fd109cba922d9abaaca9131ae8c23a23aa051746df34e3002fdd0"
 read_as: "approved_fallback"
-task: "CLE-T-SRXR5W"
+task: "CLE-T-1G6VGJ"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "d4bd149ad5fb33dce32e02dfb764cd59bf52a6cded691e748a58f957bff10de0"
-etag: "sha256-7fa219be1a94b405c4e13d64c7cd7ceafda8ea263576010f278e2e212421f43f"
+mirror_sha256: "413280a5b6a865b3169616a905c197e143fb525c6de9369ab1cb0f0676903032"
+etag: "sha256-b38d3eff1aed156bca4ef0b16fc3031fc0c7170c69d0b9017d8bc8fdbdcb93b4"
 ---
 > 구현 상태: 부분 구현 (화면과 API 는 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5, §5 NF-AI-05), `spec/data-flow/6-knowledge-base.md` (§1.6 임베딩 테스트) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -132,13 +132,13 @@ API 와 권한 · 속도 제한(REQ-KBUI-054~057), 임베딩 테스트 API(REQ-K
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/knowledge-bases` | 지식 저장소 목록. 쿼리 `page`, `limit`, `sort`, `order`, `search`. 목록 응답 형식은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 을 따른다 |
+| GET | `/api/knowledge-bases` | 지식 저장소 목록. 쿼리 `page`, `limit`, `sort`, `order`, `search`. 목록 응답 형식은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 을 따른다. `sort` 는 `name` · `document_count` · `created_at` · `updated_at` 이고 기본은 `created_at` `desc` 다. 그 밖의 값은 [§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 규칙 2 대로 `created_at` 으로 폴백한다 |
 | POST | `/api/knowledge-bases` | 지식 저장소 생성. 201 |
 | POST | `/api/knowledge-bases/embedding-probe` | 임베딩 테스트. 편집자 이상, 분당 30번. 실패하면 400 `EMBEDDING_PROBE_FAILED`([임베딩 테스트](#임베딩-테스트)) |
 | GET | `/api/knowledge-bases/:id` | 지식 저장소 상세 |
 | PATCH | `/api/knowledge-bases/:id` | 설정 수정. 임베딩 모델 설정이 실제로 바뀌면 저장 청크 차원을 NULL 로 되돌린다([지식 저장소 데이터와 흐름](CLE-KB-DATA.md)) |
 | DELETE | `/api/knowledge-bases/:id` | 지식 저장소 삭제 |
-| GET | `/api/knowledge-bases/:id/documents` | 문서 목록 |
+| GET | `/api/knowledge-bases/:id/documents` | 문서 목록. 쿼리 `page`, `limit`, `sort`, `order`, `search`. `sort` 는 `name` · `file_type` · `file_size` · `embedding_status` · `created_at` · `updated_at` 이고 기본은 `created_at` `desc` 다. 그 밖의 값은 [§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 규칙 2 대로 `created_at` 으로 폴백한다 |
 | POST | `/api/knowledge-bases/:id/documents` | 문서 업로드(multipart). 업로드한 파일 메타데이터(id, 상태 등)로 응답한다. 따로 속도 제한이 없어 전역 한도(분당 100번)를 따른다 |
 | GET | `/api/knowledge-bases/:id/documents/:docId` | 문서 상세와 미리보기 |
 | DELETE | `/api/knowledge-bases/:id/documents/:docId` | 문서 삭제 |
@@ -151,10 +151,10 @@ API 와 권한 · 속도 제한(REQ-KBUI-054~057), 임베딩 테스트 API(REQ-K
 | POST | `/api/knowledge-bases/:id/re-extract` | (Graph) 지식 저장소 전체 그래프 재추출. 재처리 잠금(`reextract_status`), 진행 중이면 409 `KB_REEXTRACT_IN_PROGRESS`. 편집자 이상, 분당 3번. 202 `{ documentCount }` |
 | GET | `/api/knowledge-bases/:id/graph/stats` | (Graph) Entity·Relation 수와 추출 진행 요약 |
 | GET | `/api/knowledge-bases/:id/graph/visualization` | (Graph, P2) 등장 횟수 상위 Entity 와 Relation. 시각화 페이로드 |
-| GET | `/api/knowledge-bases/:id/entities` | (Graph, P1) Entity 목록(페이지네이션, 검색, 타입 필터) |
+| GET | `/api/knowledge-bases/:id/entities` | (Graph, P1) Entity 목록(페이지네이션, 검색, 타입 필터). 정렬은 등장 횟수 내림차순 고정이다([§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 규칙 3, `CLE-T-M1FA32`) |
 | GET | `/api/knowledge-bases/:id/entities/:entityId` | (Graph, P1) Entity 상세와 등장 청크 목록 |
 | DELETE | `/api/knowledge-bases/:id/entities/:entityId` | (Graph, P1) Entity 삭제. 관련 Relation 과 청크-Entity 매핑이 함께 지워진다 |
-| GET | `/api/knowledge-bases/:id/relations` | (Graph, P1) Relation 목록 |
+| GET | `/api/knowledge-bases/:id/relations` | (Graph, P1) Relation 목록. 정렬은 가중치 내림차순 고정이다([§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 규칙 3, `CLE-T-M1FA32`) |
 | DELETE | `/api/knowledge-bases/:id/relations/:relationId` | (Graph, P1) Relation 삭제 |
 
 - 응답 필드는 camelCase 다. 저장 청크 차원은 `embeddingDimension`, 재처리 잠금은 `reembedStatus`(DB `reembed_status`), 유효 임베딩 모델은 읽기 전용 파생 값 `embeddingModel`(모델 설정의 `defaultModel`)이다.

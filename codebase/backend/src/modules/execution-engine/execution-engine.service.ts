@@ -32,10 +32,13 @@ import {
   SubWorkflowTimeoutError,
   WorkflowForbiddenWorkspaceError,
   InvalidExecutionStateError,
+  ExecutionInterruptedError,
   ExecutionTimeLimitError,
+  ServerShutdownInterruptedError,
   MessageTooLongError,
   FormValidationError,
 } from './workflow-errors';
+import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import {
   extractFormFields,
   validateAllFields,
@@ -241,10 +244,11 @@ import { assertRowArray } from '../../common/utils/assert-row-array';
 import { updateReturningRows } from '../../common/utils/update-returning-rows';
 import { toTerminalErrorPayload } from '../../shared/utils/terminal-error-payload';
 import {
+  applyResolvedDuration,
+  extractReturnedDurationMs,
   resolveTerminalDurationMs,
   TERMINAL_DURATION_MS_SQL,
   TERMINAL_FINISHED_AT_PARAM,
-  toFiniteNumber,
 } from '../../shared/utils/terminal-duration';
 import { buildExecutionStatusUpdateSql } from './execution-status-update-sql';
 
@@ -783,6 +787,12 @@ export class ExecutionEngineService
   private readonly segmentStartMs = new Map<string, number>();
 
   /**
+   * executionId → 이 인스턴스가 돌리는 선형 세그먼트의 실행 신호 controller(CLE-T-6WSCPE).
+   * {@link armSegmentAbort} 가 넣고 그 반환 함수가 뺀다. 세그먼트 하나에 하나만 둔다.
+   */
+  private readonly segmentAbortControllers = new Map<string, AbortController>();
+
+  /**
    * ai-review W10 (2026-07-26) — `assertExecutionNotCancelled` 의 컨테이너
    * 아이템-경계 호출부({@link executeContainerBody})용 시간 기반 스로틀 상태.
    * `executionId` → 마지막으로 실제 DB 조회를 수행한 시각(ms, `Date.now()`).
@@ -816,6 +826,9 @@ export class ExecutionEngineService
    */
   private static readonly CONTAINER_CANCEL_CHECK_THROTTLE_MS = 250;
 
+  /** `setTimeout` 이 받는 최대 지연(2^31-1 ms). 넘기면 Node 가 1ms 로 바꿔 바로 실행한다. */
+  private static readonly MAX_TIMER_DELAY_MS = 2_147_483_647;
+
   // exec-park D6 full B3 (2026-06-06) — in-memory continuation/barrier 머신 제거.
   // 옛 `pendingContinuations` Map(park coroutine resolver) + `firstSegmentBarriers`
   // (worker 슬롯 해제 배리어) + `armFirstSegmentBarrier`/`settleFirstSegment` 는
@@ -847,7 +860,7 @@ export class ExecutionEngineService
       row.error = { message: errMessage };
       row.finishedAt = new Date();
       if (row.startedAt) {
-        row.durationMs = resolveTerminalDurationMs(row) ?? row.durationMs;
+        applyResolvedDuration(row);
       }
       // ai-review WARNING #1 (2026-07-27, 7차 라운드) — 무가드 full-entity `save()`
       // 는 형제 종결 헬퍼(`finalizeFailedExecution`/`finalizeCancelledExecution`)가
@@ -1260,11 +1273,7 @@ export class ExecutionEngineService
           })
           .returning(['id', 'durationMs'])
           .execute();
-        cancelledDurationMs =
-          toFiniteNumber(
-            (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-              ?.duration_ms,
-          ) ?? null;
+        cancelledDurationMs = extractReturnedDurationMs(result);
         if ((result.affected ?? 0) === 0) {
           // 이미 terminal / 재개로 RUNNING — 멱등 no-op(cancelled=false 유지).
           return;
@@ -1397,11 +1406,7 @@ export class ExecutionEngineService
           })
           .returning(['id', 'durationMs'])
           .execute();
-        cancelledDurationMs =
-          toFiniteNumber(
-            (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-              ?.duration_ms,
-          ) ?? null;
+        cancelledDurationMs = extractReturnedDurationMs(result);
         if ((result.affected ?? 0) === 0) {
           // 이미 terminal / 재개로 RUNNING — 멱등 no-op(cancelled=false 유지).
           return;
@@ -2013,12 +2018,13 @@ export class ExecutionEngineService
     } = graphState;
     let pointer = params.pointer;
 
+    const disarmSegmentAbort = this.armSegmentAbort(savedExecution, context);
     try {
       while (pointer < sortedNodeIds.length) {
-        // PR2a — §8 노드 사이마다 active-running 누적 타임아웃 검사 (초과 시 throw).
-        this.assertActiveTimeWithinLimit(savedExecution);
-        // §2.3 — 노드 사이마다 외부 cancel 검사 (Stop 버튼이 부수효과까지 멈추게 한다).
-        await this.assertExecutionNotCancelled(executionId);
+        // 노드 사이마다 서버 쪽 중단 · 시간 한도 · 외부 cancel 을 본다(CLE-T-ST51H4).
+        await this.assertNodeBoundary(executionId, context.abortSignal, {
+          timeLimitOf: savedExecution,
+        });
         const nodeId = sortedNodeIds[pointer];
         const node = nodeMap.get(nodeId);
         if (!node) {
@@ -2144,6 +2150,8 @@ export class ExecutionEngineService
         return { parked: true };
       }
       throw err;
+    } finally {
+      disarmSegmentAbort();
     }
     // 자연 종결 — 그래프를 끝까지 순회(park 없이). caller 가 completion 진행.
     return { parked: false };
@@ -2601,8 +2609,7 @@ export class ExecutionEngineService
       // 있어서, 노드가 없는 그래프면 `finishedAt`/`durationMs` 가 비어 있는 채로 emit 됐다
       // (`durationMs` 를 payload 에 실으면 `undefined` 가 wire 로 나가는 자리였다).
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -2770,8 +2777,7 @@ export class ExecutionEngineService
       // 먼저 세팅한 뒤 guarded updateExecutionStatus 가 원자적으로 영속한다 (M-3).
       savedExecution.outputData = topResult.output ?? {};
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       // terminal 도달 — 중첩 호출 체인은 더 이상 재개 대상이 아니므로
       // resume_call_stack 을 비운다(park 시점 stale 값이 COMPLETED 행에 잔류하지
       // 않도록). guarded UPDATE 가 resume_call_stack 컬럼도 함께 쓴다. 다음 park 가
@@ -3051,11 +3057,7 @@ export class ExecutionEngineService
         // 않도록 헬퍼가 별도 try/catch 로 격리해 오해 소지 있는 "markExecutionCancelled
         // 실패" 로그를 방지한다 (cancel 은 이미 commit 됨).
         await this.emitCancellationEvent(executionId, {
-          durationMs:
-            toFiniteNumber(
-              (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-                ?.duration_ms,
-            ) ?? null,
+          durationMs: extractReturnedDurationMs(result),
           cancelledBy: 'system',
           error: { code, message },
           logContext: `markExecutionCancelled(${code})`,
@@ -3100,11 +3102,7 @@ export class ExecutionEngineService
         .execute();
       if ((result.affected ?? 0) > 0) {
         await this.emitCancellationEvent(executionId, {
-          durationMs:
-            toFiniteNumber(
-              (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-                ?.duration_ms,
-            ) ?? null,
+          durationMs: extractReturnedDurationMs(result),
           cancelledBy: 'timeout',
           error: { code, message },
           logContext: 'markQueueWaitTimeout',
@@ -3578,11 +3576,7 @@ export class ExecutionEngineService
       // 반대로 `.returning([...])` 배열은 **엔티티 속성 경로**(`durationMs`)를 받는다. 컬럼 이름을
       // 넘기면 TypeORM 이 그 항목을 조용히 빼서 이 값이 늘 `null` 이었다(CLE-T-0WDZ5G). 정적 가드:
       // `repo-guards/__tests__/returning-property-path.spec.ts`.
-      stalledDurationMs =
-        toFiniteNumber(
-          (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-            ?.duration_ms,
-        ) ?? null;
+      stalledDurationMs = extractReturnedDurationMs(result);
 
       // 자식 RUNNING NodeExecution cascade 마감 (유령 running 제거 — 옛 recoverStuck
       // Executions cascade 와 동일). Execution UPDATE 가 affected:1 이었으므로 여기까지
@@ -3787,8 +3781,7 @@ export class ExecutionEngineService
       // 있어서, 노드가 없는 그래프면 `finishedAt`/`durationMs` 가 비어 있는 채로 emit 됐다
       // (`durationMs` 를 payload 에 실으면 `undefined` 가 wire 로 나가는 자리였다).
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -4220,7 +4213,8 @@ export class ExecutionEngineService
       while (pointer < sortedNodeIds.length) {
         // §2.3 — 인라인 Sub-Workflow 도 부모의 executionId 를 그대로 쓰므로(위 로그
         // "within execution"), 부모가 외부 cancel 되면 여기서도 dispatch 를 멈춘다.
-        await this.assertExecutionNotCancelled(executionId);
+        // 시간 한도는 부모의 선형 루프가 본다.
+        await this.assertNodeBoundary(executionId, context.abortSignal);
         const nodeId = sortedNodeIds[pointer];
         const node = subNodeMap.get(nodeId);
         if (!node) {
@@ -4521,8 +4515,7 @@ export class ExecutionEngineService
         };
         reloaded.finishedAt = new Date();
         if (reloaded.startedAt) {
-          reloaded.durationMs =
-            resolveTerminalDurationMs(reloaded) ?? reloaded.durationMs;
+          applyResolvedDuration(reloaded);
         }
         // ai-review WARNING #1 (2026-07-27, 7차 라운드) — 무가드 full-entity
         // `save()` 대신 형제 종결 헬퍼와 동일한 guarded `updateExecutionStatus`
@@ -4672,6 +4665,7 @@ export class ExecutionEngineService
   ): Promise<void> {
     const executionId = savedExecution.id;
     const workflowId = savedExecution.workflowId;
+    let disarmSegmentAbort: (() => void) | undefined;
 
     try {
       // 3. Transition to RUNNING — PR2b: 큐 경로의 admission gate 가 이미 pending→
@@ -4780,11 +4774,12 @@ export class ExecutionEngineService
       }
 
       let pointer = 0;
+      disarmSegmentAbort = this.armSegmentAbort(savedExecution, context);
       while (pointer < sortedNodeIds.length) {
-        // PR2a — §8 노드 사이마다 active-running 누적 타임아웃 검사 (초과 시 throw).
-        this.assertActiveTimeWithinLimit(savedExecution);
-        // §2.3 — 노드 사이마다 외부 cancel 검사 (Stop 버튼이 부수효과까지 멈추게 한다).
-        await this.assertExecutionNotCancelled(executionId);
+        // 노드 사이마다 서버 쪽 중단 · 시간 한도 · 외부 cancel 을 본다(CLE-T-ST51H4).
+        await this.assertNodeBoundary(executionId, context.abortSignal, {
+          timeLimitOf: savedExecution,
+        });
         const nodeId = sortedNodeIds[pointer];
         const node = nodeMap.get(nodeId);
         if (!node) {
@@ -4961,8 +4956,7 @@ export class ExecutionEngineService
       }
       // 위와 같은 이유로 조건 밖 (`outputData` 만 결과 노드에 의존한다).
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -5001,6 +4995,7 @@ export class ExecutionEngineService
       // pendingContinuations 정리가 불필요하다. in-memory context / llm 캐시만 정리.
       // ai-review W10 (2026-07-26) — containerCancelCheckedAtMs(컨테이너 아이템
       // 경계 cancel 스로틀 상태) 도 함께 정리해 executionId 별 누수를 막는다.
+      disarmSegmentAbort?.();
       this.contextService.deleteContext(executionId);
       this.clearLlmDefaultConfigCache(executionId);
       this.containerCancelCheckedAtMs.delete(executionId);
@@ -5113,8 +5108,7 @@ export class ExecutionEngineService
     savedExecution.finishedAt = savedExecution.finishedAt ?? new Date();
     // 헬퍼 경유 — `startedAt` 이 없는 행에서 `.getTime()` 이 throw 해 종결 흐름을 깨뜨리던
     // 형태를 이 PR 이 completed 경로에서 실제로 겪었다.
-    savedExecution.durationMs =
-      resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+    applyResolvedDuration(savedExecution);
     // 자매 `finalizeFailedExecution` 과 **실제로** 동형으로 만든다. 둘 다 guarded UPDATE
     // (`status IN (non-terminal)`)를 타지만 종전에는 **반환을 읽는 쪽이 하나뿐**이었다 —
     // 자매의 주석이 "형제와 동일한 guarded 경로" 라고 대칭을 주장하는데 절반만 참이었다.
@@ -5229,15 +5223,14 @@ export class ExecutionEngineService
       message: errMessage,
       // §1.4 — ErrorPortFallbackError 의 엔진 레벨 code 만 보존. 임의 Error 의 우발적 `.code`
       // 가 Execution.error 로 누수되지 않도록 sentinel 타입으로 좁힌다 (ai-review side-effect WARNING).
-      // ExecutionTimeLimitError(§8 active-running 타임아웃)도 동일 sentinel 경로.
+      // 서버 쪽 중단(시간 한도 · 안전 종료, ExecutionInterruptedError)도 동일 sentinel 경로.
       ...(error instanceof ErrorPortFallbackError ||
-      error instanceof ExecutionTimeLimitError
+      error instanceof ExecutionInterruptedError
         ? { code: error.code }
         : {}),
     };
     savedExecution.finishedAt = new Date();
-    savedExecution.durationMs =
-      resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+    applyResolvedDuration(savedExecution);
     // CRITICAL #1 — 형제 finalizeCancelledExecution 과 동일한 guarded 경로. DB 가
     // 이미 terminal(동시 Stop 이 CANCELLED 로 선점)이면 0행 매칭 → false 반환,
     // FAILED 로 재마킹하지 않는다.
@@ -6412,6 +6405,21 @@ export class ExecutionEngineService
     } catch (err: unknown) {
       // 아래 에러 정책 분기가 행을 직접 마감하므로 열어 둔 행을 넘기지 않는다.
       pendingCompletion = undefined;
+      // [노드 취소] 규칙 23 — 서버 쪽 중단(안전 종료 · 시간 한도)은 아래 취소 분류(규칙 18 · 19)보다 먼저
+      // 본다. 노드 실행을 `cancelled` 가 아니라 `failed` + 코드로 마감하고 에러 처리 정책은 쓰지 않는다.
+      const interruption = this.resolveServerInterruption(
+        err,
+        context.abortSignal,
+      );
+      if (interruption) {
+        await this.markNodeRowFailed(
+          executionId,
+          node,
+          nodeExecution,
+          interruption,
+        );
+        throw interruption;
+      }
       // spec/conventions/node-cancellation.md §5.1 — abortSignal 로 노드 외부 I/O
       // 가 중단된 경우(AbortError)는 실패가 아니라 취소다. errorPolicy 와 무관하게
       // NodeExecution.status=cancelled 로 기록하고 NODE_CANCELLED 이벤트를 발행한 뒤
@@ -6691,7 +6699,11 @@ export class ExecutionEngineService
     const message = err instanceof Error ? err.message : String(err);
     if (nodeExec) {
       nodeExec.status = NodeExecutionStatus.FAILED;
-      nodeExec.error = { message };
+      // 서버 쪽 중단은 안전 종료의 일괄 UPDATE 와 같은 코드를 남긴다([노드 취소] 규칙 23).
+      nodeExec.error =
+        err instanceof ExecutionInterruptedError
+          ? { code: err.code, message }
+          : { message };
       nodeExec.finishedAt = new Date();
       if (nodeExec.startedAt) {
         nodeExec.durationMs =
@@ -6991,7 +7003,11 @@ export class ExecutionEngineService
         // (최대 3회 재호출 + 최대 7초 백오프 뒤에야 cancelled 로 수렴).
         // `err`(unknown) 로 판정한다 — `lastError` 는 선언 타입이 `Error | undefined`
         // 라 instanceof 좌변으로 쓰면 TS2358 이 난다.
-        if (isAbortError(lastError) || err instanceof ExecutionCancelledError) {
+        if (
+          isAbortError(lastError) ||
+          err instanceof ExecutionCancelledError ||
+          err instanceof ExecutionInterruptedError
+        ) {
           throw lastError;
         }
 
@@ -7354,7 +7370,9 @@ export class ExecutionEngineService
     // 곱셈적이라 이 호출이 그대로면 대량 아이템에서 순차 DB 라운드트립이 누적된다.
     // `{ throttle: true }` 로 시간 기반 스로틀을 적용 — 상세 트레이드오프는
     // `assertExecutionNotCancelled` JSDoc 참조.
-    await this.assertExecutionNotCancelled(executionId, { throttle: true });
+    await this.assertNodeBoundary(executionId, context.abortSignal, {
+      throttle: true,
+    });
 
     // Seed reachability: body entry nodes OR (if none via port) children
     // with no incoming internal edge.
@@ -8118,7 +8136,8 @@ export class ExecutionEngineService
       // ai-review C3 (2026-07-26) — §2.3 컨테이너/Parallel 범위 확장. 브랜치는
       // ForEach/Loop 처럼 대량 아이템 반복이 아니라 정적 노드 그래프이므로, 메인
       // 루프(runExecution/runNodeDispatchLoop)와 동일하게 **노드 경계마다** 체크한다.
-      await this.assertExecutionNotCancelled(executionId);
+      // 시간 한도는 바깥 선형 루프가 본다.
+      await this.assertNodeBoundary(executionId, context.abortSignal);
 
       if (node.isDisabled) {
         const skipped = await this.createNodeExecution(
@@ -9014,9 +9033,7 @@ export class ExecutionEngineService
     execution: Pick<Execution, 'id' | 'activeRunningMs'>,
   ): void {
     if (this.maxActiveRunningMs <= 0) return;
-    const segStart = this.segmentStartMs.get(execution.id);
-    const inProgress = segStart !== undefined ? Date.now() - segStart : 0;
-    const activeNow = (execution.activeRunningMs ?? 0) + inProgress;
+    const activeNow = this.activeRunningNow(execution);
     if (activeNow >= this.maxActiveRunningMs) {
       // W3(ai-review SECURITY) — 수치(누적 ms / 한도 ms)는 서버 로그에만 기록.
       // ExecutionTimeLimitError.message 는 고정 문자열이므로 REST/WS 에 수치가 노출되지 않는다.
@@ -9028,8 +9045,134 @@ export class ExecutionEngineService
     }
   }
 
+  /** 영속 누적 실행 시간에 지금 돌고 있는 세그먼트의 경과분을 더한 값(ms). */
+  private activeRunningNow(
+    execution: Pick<Execution, 'id' | 'activeRunningMs'>,
+  ): number {
+    const segStart = this.segmentStartMs.get(execution.id);
+    const inProgress = segStart !== undefined ? Date.now() - segStart : 0;
+    return (execution.activeRunningMs ?? 0) + inProgress;
+  }
+
   /**
-   * §2.3 / §5.1 — dispatch 사전 cancel 체크. dispatch loop 가 노드 사이마다 호출한다.
+   * 노드 경계 가드(CLE-T-ST51H4). 선형 dispatch 루프 두 곳(`runExecution` · `runNodeDispatchLoop`),
+   * 인라인 Sub-Workflow, 컨테이너 반복, Parallel 분기 본문이 다음 노드를 dispatch 하기 전에 부른다.
+   *
+   * 1. 실행 신호가 서버 쪽 생산자 태그로 abort 됐으면 그 중단 에러를 던진다([노드 취소] 규칙 23).
+   * 2. `timeLimitOf` 를 넘긴 호출부(선형 루프 두 곳)만 시간 한도를 본다. 인라인 · 분기 · 컨테이너는 바깥
+   *    선형 루프가 시간 한도를 보므로 여기서 따로 계산하지 않는다.
+   * 3. 실행 행을 다시 읽는다. `cancelled` 면 `ExecutionCancelledError`, 안전 종료가 `failed` +
+   *    `SERVER_INTERRUPTED` 로 표시했으면 `ServerShutdownInterruptedError` 다. 다른 사유의 `failed` 는
+   *    멈추지 않는다. 백그라운드 서브그래프는 부모와 executionId 를 함께 쓰므로 평범한 부모 실패에
+   *    본문이 끊기면 안 된다.
+   *
+   * 기록되는 상태는 늘 `failed` 다. 이미 `failed` 인 행을 다시 마감하지 않는 것은 각 마감 경로의
+   * 상태 가드가 맡는다.
+   */
+  private async assertNodeBoundary(
+    executionId: string,
+    signal: AbortSignal | undefined,
+    opts: {
+      timeLimitOf?: Pick<Execution, 'id' | 'activeRunningMs'>;
+      throttle?: boolean;
+    } = {},
+  ): Promise<void> {
+    const interruption = serverInterruptionOf(signal);
+    if (interruption) throw interruption;
+    if (opts.timeLimitOf) this.assertActiveTimeWithinLimit(opts.timeLimitOf);
+    await this.observeExecutionRow(executionId, {
+      throttle: opts.throttle ?? false,
+      observeShutdown: true,
+    });
+  }
+
+  /**
+   * 노드 실행이 던진 에러가 서버 쪽 중단이면 마감에 쓸 에러를 돌려준다([노드 취소] 규칙 23).
+   * 엔진 자신이 던진 중단 에러는 그대로, 핸들러가 던진 `AbortError` 는 실행 신호의 생산자 태그로 판정한다.
+   * fetch 연쇄는 자기 controller 를 `reason` 없이 abort 해서 에러에는 태그가 남지 않기 때문이다.
+   */
+  private resolveServerInterruption(
+    err: unknown,
+    signal: AbortSignal | undefined,
+  ): ExecutionInterruptedError | undefined {
+    if (err instanceof ExecutionInterruptedError) return err;
+    return isAbortError(err) ? serverInterruptionOf(signal) : undefined;
+  }
+
+  /**
+   * 선형 세그먼트 하나의 실행 신호를 만든다(CLE-T-6WSCPE). `context.abortSignal` 에 controller 의 신호를
+   * 걸고, 시간 한도에 닿거나 안전 종료가 이 실행을 끊으면 생산자 태그를 실어 abort 한다. 돌고 있는 노드는
+   * 이 신호로 멈추고 엔진은 노드 실행 · 실행을 `failed` + 코드로 마감한다([노드 취소] 규칙 23).
+   *
+   * 같은 실행의 신호가 이미 있으면(재진입) 아무것도 하지 않는다. 컨텍스트에 이전 신호가 있으면 그 취소도
+   * 이어 받는다. 반환한 함수는 타이머 · 구독을 풀고 이전 신호를 되돌린다. 호출부는 세그먼트가 끝날 때(`finally`) 꼭 부른다.
+   */
+  private armSegmentAbort(
+    execution: Pick<Execution, 'id' | 'activeRunningMs'>,
+    context: ExecutionContext,
+  ): () => void {
+    const executionId = execution.id;
+    if (this.segmentAbortControllers.has(executionId)) return () => {};
+    const controller = new AbortController();
+    this.segmentAbortControllers.set(executionId, controller);
+    const previousSignal = context.abortSignal;
+    // 컨텍스트에 이미 신호가 있으면 그 취소도 이어 받는다(`reason` 은 그대로 넘긴다).
+    const onPreviousAbort = () => controller.abort(previousSignal?.reason);
+    if (previousSignal?.aborted) {
+      onPreviousAbort();
+    } else {
+      previousSignal?.addEventListener('abort', onPreviousAbort, {
+        once: true,
+      });
+    }
+    context.abortSignal = controller.signal;
+
+    let timer: NodeJS.Timeout | undefined;
+    if (this.maxActiveRunningMs > 0) {
+      const remainingMs =
+        this.maxActiveRunningMs - this.activeRunningNow(execution);
+      // setTimeout 은 2^31-1 ms 를 넘기면 바로 실행된다. 그보다 긴 한도는 노드 경계 검사만 쓴다.
+      if (remainingMs <= ExecutionEngineService.MAX_TIMER_DELAY_MS) {
+        timer = setTimeout(
+          () => {
+            const activeNow = this.activeRunningNow(execution);
+            this.logger.warn(
+              `Execution ${executionId} active-running limit reached during a node: ` +
+                `${activeNow}ms accumulated, limit ${this.maxActiveRunningMs}ms — aborting the running node`,
+            );
+            controller.abort(
+              new ServerAbortReason(
+                new ExecutionTimeLimitError(activeNow, this.maxActiveRunningMs),
+              ),
+            );
+          },
+          Math.max(remainingMs, 0),
+        );
+        timer.unref();
+      }
+    }
+    const unsubscribe = this.shutdownState.onInterrupted(executionId, () => {
+      controller.abort(
+        new ServerAbortReason(new ServerShutdownInterruptedError()),
+      );
+    });
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+      previousSignal?.removeEventListener('abort', onPreviousAbort);
+      // 같은 컨텍스트를 다른 세그먼트가 이미 덮어썼다면(백그라운드 본문이 부모와 컨텍스트를 나눌 때)
+      // 그 신호를 지우지 않는다. 내 신호가 아직 걸려 있을 때만 이전 신호로 되돌린다.
+      if (context.abortSignal === controller.signal) {
+        context.abortSignal = previousSignal;
+      }
+      this.segmentAbortControllers.delete(executionId);
+    };
+  }
+
+  /**
+   * §2.3 / §5.1 — dispatch 사전 cancel 체크. AI 멀티턴 오케스트레이터가 턴 경계에서 부른다.
+   * 노드 경계는 {@link assertNodeBoundary} 가 같은 행 조회에 서버 쪽 중단 관측을 더해 쓴다.
    *
    * **왜 DB 를 다시 읽나.** 외부 cancel(`POST /executions/:id/stop`)은 RUNNING 실행에
    * 대해 Execution 행을 CANCELLED 로 UPDATE 할 뿐, 돌고 있는 순회 루프에 아무 신호도
@@ -9051,8 +9194,8 @@ export class ExecutionEngineService
    * 컬럼" 이라 서술했으나 `select` 는 `id`/`status` 2개를 명시한다). 같은 경계에서
    * 이미 NodeExecution INSERT +
    * Execution UPDATE + 이벤트 emit 이 일어나므로 상대 비용은 무시할 만하다.
-   * `context.abortSignal` 로 대체할 수 없다 — 그 필드는 `parallel-executor.ts` 가
-   * parallel 분기에만 주입해 선형 경로에선 항상 undefined 다.
+   * `context.abortSignal` 로 대체할 수 없다. 그 신호는 서버 쪽 생산자(시간 한도 · 안전 종료)와
+   * Parallel 분기만 abort 하고, 외부 cancel 은 신호를 보내지 않는다.
    *
    * CANCELLED 를 관측하면 `ExecutionCancelledError` 를 throw 해 기존 취소 전파 경로
    * (loop catch → 상위 catch 의 cancelled 마감)에 합류한다. 이미 terminal 인 행을
@@ -9073,7 +9216,28 @@ export class ExecutionEngineService
     executionId: string,
     opts?: { throttle: boolean },
   ): Promise<void> {
-    if (opts?.throttle) {
+    await this.observeExecutionRow(executionId, {
+      throttle: opts?.throttle ?? false,
+      observeShutdown: false,
+    });
+  }
+
+  /**
+   * 실행 행을 다시 읽어 외부 cancel 을 관측한다. `observeShutdown` 이면 안전 종료가 `failed` +
+   * `SERVER_INTERRUPTED` 로 표시한 행도 관측해 `ServerShutdownInterruptedError` 를 던진다.
+   * `failed` 일 때만 `error` 컬럼을 한 번 더 읽는다(JSONB 를 노드 경계마다 읽지 않으려고).
+   *
+   * `observeShutdown` 이 `false` 인 호출(턴 경계)은 `failed` 행을 만나도 아무것도 던지지 않고 돌아간다.
+   * 백그라운드 서브그래프는 부모와 executionId 를 함께 쓰므로 평범한 부모 실패에 본문이 끊기면 안 된다.
+   * 취소 관측과 안전 종료 관측은 호출 경로가 갈려 있고(`assertExecutionNotCancelled` 는 앞쪽만,
+   * `assertNodeBoundary` 는 둘 다), 안전 종료는 실행 신호(`onInterrupted`)와 이 행 재조회가 함께 감지한다.
+   * 신호는 이 인스턴스의 세그먼트를, 행 재조회는 다른 인스턴스가 표시한 실행을 잡는다.
+   */
+  private async observeExecutionRow(
+    executionId: string,
+    opts: { throttle: boolean; observeShutdown: boolean },
+  ): Promise<void> {
+    if (opts.throttle) {
       const lastCheckedAt = this.containerCancelCheckedAtMs.get(executionId);
       if (
         lastCheckedAt !== undefined &&
@@ -9087,8 +9251,21 @@ export class ExecutionEngineService
       where: { id: executionId },
       select: { id: true, status: true },
     });
-    if (opts?.throttle) {
+    if (opts.throttle) {
       this.containerCancelCheckedAtMs.set(executionId, Date.now());
+    }
+    if (opts.observeShutdown && row?.status === ExecutionStatus.FAILED) {
+      const failed = await this.executionRepository.findOne({
+        where: { id: executionId },
+        select: { id: true, error: true },
+      });
+      if (failed?.error?.code === EngineErrorCode.SERVER_INTERRUPTED) {
+        this.logger.log(
+          `Execution ${executionId} interrupted by server shutdown — halting dispatch at node boundary`,
+        );
+        throw new ServerShutdownInterruptedError();
+      }
+      return;
     }
     if (row?.status !== ExecutionStatus.CANCELLED) return;
     this.logger.log(
@@ -9570,6 +9747,9 @@ export class ExecutionEngineService
    * `clemvion.execution.total{status}` + 실패 시 `clemvion.execution.errors{error_code}`,
    * 그리고 노드 지연 histogram(fire-and-forget)을 기록한다. 메트릭 실패가 실행
    * 경로에 영향을 주지 않도록 전부 무동작-안전하다.
+   *
+   * 이름이 비슷한 `ExecutionEventEmitter.emitTerminalExecution` 과 헷갈리지 않는다. 그쪽은 종결
+   * WebSocket 이벤트를 내고 이 함수는 OTel 메트릭만 기록한다(CLE-T-4RG0YN).
    */
   private emitTerminalExecutionMetrics(
     execution: Execution,

@@ -56,6 +56,20 @@ export function resolveTerminalDurationMs(row: {
   return Math.min(span, PG_INT4_MAX);
 }
 
+/**
+ * 종결 직전 행에 `durationMs` 를 얹는다. 계산할 수 없으면(`null`) 지금 값을 그대로 둔다.
+ *
+ * 종결 경로마다 쓰던 `row.durationMs = resolveTerminalDurationMs(row) ?? row.durationMs` 를 한 줄로 줄인
+ * 것이다(CLE-T-4RG0YN). 값을 정하는 규칙은 {@link resolveTerminalDurationMs} 에 있다.
+ */
+export function applyResolvedDuration(row: {
+  durationMs?: number | null;
+  startedAt?: Date | null;
+  finishedAt?: Date | null;
+}): void {
+  row.durationMs = resolveTerminalDurationMs(row) ?? row.durationMs;
+}
+
 function toMillis(v: Date | null | undefined): number | null {
   if (!(v instanceof Date)) return null;
   const t = v.getTime();
@@ -124,3 +138,15 @@ export const TERMINAL_DURATION_MS_SQL =
 
 /** {@link TERMINAL_DURATION_MS_SQL} 이 기대하는 파라미터 이름. */
 export const TERMINAL_FINISHED_AT_PARAM = 'terminalFinishedAt';
+
+/**
+ * `.returning(['id', 'durationMs'])` 로 받은 UPDATE 결과의 첫 행에서 `duration_ms` 를 꺼낸다(CLE-T-4RG0YN).
+ *
+ * `raw` 는 드라이버 원본이라 컬럼 이름이 snake_case 다. 행이 없거나 숫자로 좁힐 수 없으면 `null` 이다.
+ */
+export function extractReturnedDurationMs(result: {
+  raw?: unknown;
+}): number | null {
+  const rows = result.raw as Array<Record<string, unknown>> | undefined;
+  return toFiniteNumber(rows?.[0]?.duration_ms);
+}

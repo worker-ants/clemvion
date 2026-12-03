@@ -51,6 +51,7 @@ describe('renderSlackEvent — basic event types', () => {
     const msgs = renderSlackEvent(
       {
         type: 'execution.completed',
+        status: 'completed',
         executionId: 'e',
         triggerId: 't',
         workflowId: 'w',
@@ -66,6 +67,7 @@ describe('renderSlackEvent — basic event types', () => {
     const msgs = renderSlackEvent(
       {
         type: 'execution.failed',
+        status: 'failed',
         executionId: 'exec-secret',
         triggerId: 'trig-1',
         workflowId: 'wf-secret',
@@ -96,6 +98,7 @@ describe('renderSlackEvent — basic event types', () => {
     const msgs = renderSlackEvent(
       {
         type: 'execution.failed',
+        status: 'failed',
         executionId: 'e',
         triggerId: 't',
         workflowId: 'w',
@@ -119,6 +122,7 @@ describe('renderSlackEvent — basic event types', () => {
     const msgs = renderSlackEvent(
       {
         type: 'execution.failed',
+        status: 'failed',
         executionId: 'e',
         triggerId: 't',
         workflowId: 'w',
@@ -141,6 +145,7 @@ describe('renderSlackEvent — basic event types', () => {
     const msgs = renderSlackEvent(
       {
         type: 'execution.failed',
+        status: 'failed',
         executionId: 'e',
         triggerId: 't',
         workflowId: 'w',
@@ -163,6 +168,7 @@ describe('renderSlackEvent — basic event types', () => {
     const msgs = renderSlackEvent(
       {
         type: 'execution.cancelled',
+        status: 'cancelled',
         executionId: 'e',
         triggerId: 't',
         workflowId: 'w',
@@ -811,7 +817,7 @@ describe('renderSlackEvent — languageHints 빈 문자열 덮어쓰기 → 기�
 
   it('executionCompleted 가 빈 문자열이면 완료 기본 문구를 보낸다', () => {
     const msgs = renderSlackEvent(
-      { ...EVENT_FIELDS, type: 'execution.completed' },
+      { ...EVENT_FIELDS, type: 'execution.completed', status: 'completed' },
       { ...CONFIG, languageHints: { executionCompleted: '' } },
     );
     expect(msgs[0].body).toEqual({
@@ -822,7 +828,11 @@ describe('renderSlackEvent — languageHints 빈 문자열 덮어쓰기 → 기�
 
   it('executionCancelled 가 빈 문자열이면 취소 기본 문구를 보낸다', () => {
     const msgs = renderSlackEvent(
-      { ...EVENT_FIELDS, type: 'execution.cancelled' } as EiaEvent,
+      {
+        ...EVENT_FIELDS,
+        type: 'execution.cancelled',
+        status: 'cancelled',
+      } as EiaEvent,
       { ...CONFIG, languageHints: { executionCancelled: '' } },
     );
     expect(msgs[0].body).toEqual({

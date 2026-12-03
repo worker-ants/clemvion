@@ -648,14 +648,15 @@ export class HttpRequestHandler
           api: { method, path: extractApiPath(url) },
         });
       }
-      // Transport failures don't carry a Response, so `responseHeaders` is
-      // omitted. Downstream nodes can detect this via `port === 'error'`
-      // + `error.code === 'HTTP_TRANSPORT_FAILED'`.
+      // Transport failures don't carry a Response, so `response` and
+      // `responseHeaders` are omitted. Downstream nodes can detect this via
+      // `port === 'error'` + `error.code === 'HTTP_TRANSPORT_FAILED'`. 옛 호환
+      // 필드 `output.response.error` 는 2026-11-28 에 걷었다(NERV Task
+      // CLE-T-RR16EK, 스펙 CLE-NODE-HTTP-OUTPUT).
       const bodyFields = buildBodyOutputFields(cappedRequestBody, bodyType);
       return {
         config: configEcho,
         output: {
-          response: { error: message },
           ...bodyFields,
           error: {
             code: 'HTTP_TRANSPORT_FAILED',

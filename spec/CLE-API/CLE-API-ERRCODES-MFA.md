@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-MFA"
 title: "에러 코드 카탈로그 — 2FA · Passkey · 재인증"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "dbc7b550a967c4b29cf8a9739d3cc09fe90addad6ff600e9db708e60d960e278"
+content_hash: "e510e75320a80fa583fe0b6f04b0bdf7f0d24fb78032eeefe3802d5ec1a25fc1"
 read_as: "approved_fallback"
-task: "CLE-T-ZF0VGG"
+task: "CLE-T-GJ974X"
 source_paths: []
-mirror_sha256: "e7698db81c4479dd346c50c2f40db20af1445c551653904df33a60ee89c06a96"
-etag: "sha256-a14cf82a0eadbb50f9e62a8de2b2922a584a627ab0c301c963b79e45c7e0d4ea"
+mirror_sha256: "4a57936a572a82d6090566ce2570cf9a13f6fd7c11ee2fb694efd567b6e1e6f0"
+etag: "sha256-25810812c799c34d9a887ac7f4b7e1d58966f6c64e21fffc4fa1eac512ed83a5"
 ---
 ## 개요
 
@@ -40,8 +40,8 @@ etag: "sha256-a14cf82a0eadbb50f9e62a8de2b2922a584a627ab0c301c963b79e45c7e0d4ea"
 | `RECOVERY_CODE_INVALID` | 401 | Passkey 복구 코드로 2단계 인증 통과 실패 | [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) |
 | `REAUTH_NOT_AVAILABLE` | 403 | 비밀번호 해시도 TOTP 도 없는 OAuth 전용 계정이라 계정 재인증 수단이 없음. Passkey 만 등록한 계정도 여기에 든다. 이메일 변경과 로그인 세션 강제 종료의 계정 재인증이 함께 쓴다 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) |
 | `REAUTH_REQUIRED` | 400 | 계정 재인증 자격 증명이 없거나 부족함(비밀번호와 TOTP 어느 것도 검증할 수 없음. 비밀번호가 없는 계정에 비밀번호만 보낸 경우 포함) | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) |
-| `PASSWORD_INVALID` | 401 | 비밀번호 재확인 **불일치**. 계정 재인증(`verifyReauth`), TOTP 설정 시작·2단계 인증 비활성화·Passkey 등록 옵션(`POST /api/auth/2fa/webauthn/register/options`)·Passkey 복구 코드 재발급·Passkey 삭제(`POST /api/auth/2fa/webauthn/credentials/:id/delete`)의 재확인(`verifyPasswordForUser`), 비밀번호 변경이 함께 쓴다 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) |
-| `PASSWORD_REQUIRED` | 401 | 비밀번호가 **설정되지 않았거나(OAuth 전용) 입력되지 않음**. TOTP 설정 시작·2단계 인증 비활성화·Passkey 등록 옵션(`POST /api/auth/2fa/webauthn/register/options`)·Passkey 복구 코드 재발급·Passkey 삭제 같은 민감 동작의 `verifyPasswordForUser` 재확인과 비밀번호 변경이 함께 쓴다. 이 다섯 민감 동작의 라우트에서는 본문 검증이 미입력을 먼저 400 `VALIDATION_ERROR` 로 거른다. 그래서 그 라우트가 내는 `PASSWORD_REQUIRED` 는 계정에 비밀번호가 없다는 뜻이다. 불일치는 형제 코드 `PASSWORD_INVALID` 다. 계정 재인증의 입력 누락 `REAUTH_REQUIRED`(400, `verifyReauth`)와는 발행 헬퍼도 상태 코드도 다른 별개 코드다 | [세션과 토큰 「본인 확인 에러 코드」](../CLE-ACCT/CLE-ACCT-SESSION.md#본인-확인-에러-코드) |
+| `PASSWORD_INVALID` | 401 | 비밀번호 재확인 **불일치**. 계정 재인증(`verifyReauth`), TOTP 설정 시작·2단계 인증 비활성화·Passkey 등록 옵션(`POST /api/auth/2fa/webauthn/register/options`)·Passkey 복구 코드 재발급·Passkey 삭제(`POST /api/auth/2fa/webauthn/credentials/:id/delete`)·인증 설정 평문 보기(`POST /api/auth-configs/:id/reveal`)의 재확인(`verifyPasswordForUser`), 비밀번호 변경이 함께 쓴다 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) |
+| `PASSWORD_REQUIRED` | 401 | 비밀번호가 **설정되지 않았거나(OAuth 전용) 입력되지 않음**. TOTP 설정 시작·2단계 인증 비활성화·Passkey 등록 옵션(`POST /api/auth/2fa/webauthn/register/options`)·Passkey 복구 코드 재발급·Passkey 삭제·인증 설정 평문 보기(`POST /api/auth-configs/:id/reveal`) 같은 민감 동작의 `verifyPasswordForUser` 재확인과 비밀번호 변경이 함께 쓴다. 이 여섯 민감 동작의 라우트에서는 본문 검증이 미입력을 먼저 400 `VALIDATION_ERROR` 로 거른다. 그래서 그 라우트가 내는 `PASSWORD_REQUIRED` 는 계정에 비밀번호가 없다는 뜻이다. 불일치는 형제 코드 `PASSWORD_INVALID` 다. 계정 재인증의 입력 누락 `REAUTH_REQUIRED`(400, `verifyReauth`)와는 발행 헬퍼도 상태 코드도 다른 별개 코드다 | [세션과 토큰 「본인 확인 에러 코드」](../CLE-ACCT/CLE-ACCT-SESSION.md#본인-확인-에러-코드) |
 | `TOTP_INVALID` | 401 | TOTP 코드 불일치. 계정 재인증, 로그인 2단계 인증, TOTP 활성화 검증(`POST /api/auth/2fa/verify`), 2단계 인증 비활성화(`POST /api/auth/2fa/disable`)가 함께 쓴다. 로그인 2단계 인증과 2단계 인증 비활성화는 6자리 TOTP 코드나 TOTP 복구 코드를 받고 둘 다 맞지 않으면 이 코드다. 2단계 인증 비활성화는 2단계 인증이 켜져 있지 않을 때도 이 코드를 낸다. TOTP 활성화 검증은 코드를 확인한 뒤 저장하기 전에 다른 TOTP 설정 시작 요청이 secret 을 바꾼 경우에도 이 코드를 내고 TOTP 를 켜지 않는다 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md), [가입과 로그인 「에러 코드」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#에러-코드) |
 | `TOTP_NOT_ENABLED` | 401 | 로그인 2단계 인증 챌린지(`AuthService.loginWithTotp`)에서 계정의 TOTP 가 꺼져 있거나 사용자가 없음. Passkey 만 등록하고 TOTP 를 켜지 않은 계정도 이 코드다. 로그인 2단계 인증 챌린지 전용이고 클라이언트는 다시 로그인하게 안내한다. 2단계 인증 비활성화에서 2단계 인증이 꺼져 있을 때는 이 코드가 아니라 `TOTP_INVALID` 다 | [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) |
 | `TOTP_NOT_INITIALIZED` | 400 | TOTP 활성화 검증(`POST /api/auth/2fa/verify`, `TotpService.verifyAndEnable`)에서 사용자가 없거나 TOTP secret 이 없음. TOTP 설정 시작(`POST /api/auth/2fa/setup`)을 거치지 않고 활성화 검증을 부른 경우다. 설정 시작 뒤 10분이 지나 [대기 중인 TOTP secret](../CLE-ACCT/CLE-ACCT-SIGNIN.md#totp-켜기) 이 만료된 경우도 이 코드다. 이때 서버는 그 secret 과 설정 시작 시각을 비우고 인증 코드를 확인하지 않는다. 설정 시작 시각이 없는 대기 secret 도 만료로 본다. 클라이언트는 만료 안내를 보이고 설정 시작 단계로 돌아간다 | [가입과 로그인 「TOTP 켜기」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#totp-켜기) |
@@ -50,7 +50,7 @@ etag: "sha256-a14cf82a0eadbb50f9e62a8de2b2922a584a627ab0c301c963b79e45c7e0d4ea"
 - 이 표는 도메인 문서 본문에 문서화된 코드만 등재한다.
 - 로그인 실패 자체는 `LOGIN_FAILED`(§6.2)로 돌려준다(`PASSWORD_INVALID` 아님). 감사 기록은 `login_history` 의 `event`(`totp_failed` 등 소문자 값)와 `failure_reason`(`TOTP_INVALID`, `INVALID_PASSWORD` 등 대문자 사유값)에 남는다([계정과 워크스페이스 데이터 흐름 — 사용자 · 인증 엔티티](../CLE-ACCT/CLE-ACCT-DATA-MODEL.md#loginhistory)). 사유값과 응답 에러 코드는 별개 층이다. `TOTP_INVALID` · `WEBAUTHN_COUNTER_REGRESSION` 처럼 이름이 같은 값도 있고 `INVALID_PASSWORD` 처럼 응답에서는 다른 코드(`LOGIN_FAILED`)로 나가는 값도 있다. 알 수 없는 이메일로 로그인하면 `failure_reason` 은 `USER_NOT_FOUND` 이고 응답은 `LOGIN_FAILED`(401)다(`auth.service.ts`).
 - **비슷한 이름 주의**: 비밀번호 재확인 계열 에러 코드는 셋이다(`PASSWORD_INVALID`, `PASSWORD_REQUIRED`, `REAUTH_REQUIRED`). 옛 `INVALID_PASSWORD` 는 2026-09-02 에 은퇴해 응답에 나가지 않는다(§5). 접미사가 같은 `WEBAUTHN_REQUIRED`(§6.3)는 이 계열이 아니다. 입력이 빠진 것이 아니라 TOTP 와 Passkey 가 모두 있는 계정의 TOTP 로그인을 막는 코드다. 로그인의 `EMAIL_VERIFICATION_REQUIRED`(§6.2)는 응답 에러 코드다. `EMAIL_NOT_VERIFIED` 는 같은 경우에 로그인 이력 `failure_reason` 에 남는 사유값이고 응답에는 나가지 않는다.
-- **비밀번호 재확인 실패 한도**: 비밀번호 재확인 실패가 사용자 단위 한도를 넘으면 창이 끝날 때까지 비밀번호를 대조하지 않고 `PASSWORD_INVALID` · `PASSWORD_REQUIRED` 대신 `RATE_LIMITED`(429)로 거부한다. 한도와 창은 [HTTP API 규약 「요청 빈도 제한」](CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「비밀번호 재확인 실패 한도」 가 정한다.
+- **비밀번호 재확인 실패 한도**: 재확인 라우트의 틀린 비밀번호와 계정 재인증의 틀린 비밀번호 · TOTP 코드를 합쳐 사용자 단위로 센다. 한도를 넘으면 창이 끝날 때까지 대조하지 않고 `PASSWORD_INVALID` · `TOTP_INVALID` 대신 `RATE_LIMITED`(429)로 거부한다. 한도와 창은 [HTTP API 규약 「요청 빈도 제한」](CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「비밀번호 재확인 실패 한도」 가 정한다.
 - **비슷한 이름 주의(TOTP 상태 코드)**: TOTP 상태 때문에 거부하는 코드는 셋이고 클라이언트가 할 일이 서로 다르다. `TOTP_ALREADY_ENABLED`(409)는 TOTP 가 이미 켜진 계정의 TOTP 설정 시작 · 활성화 검증이다. 클라이언트는 입력을 고치지 않고 켜진 상태를 다시 읽는다. `TOTP_NOT_ENABLED`(401)는 로그인 2단계 TOTP 검증 전용이고 클라이언트는 다시 로그인하게 안내한다. `TOTP_NOT_INITIALIZED`(400)는 대기 secret 없이(설정 시작 전이거나 10분이 지나 버림) 활성화 검증을 부른 경우이고 클라이언트는 설정 시작 단계로 돌아간다. 코드 불일치는 셋 가운데 어느 것도 아니고 `TOTP_INVALID`(401)다.
 - **2단계 인증 비활성화**: `POST /api/auth/2fa/disable` 의 인증 코드 실패는 새 코드 없이 `TOTP_INVALID`(401)를 쓴다. 확인 순서, 복구 코드 소비, 로그인 이력에 남기지 않는 규칙은 [가입과 로그인 「TOTP 끄기」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#totp-끄기) 가 정한다.
 
@@ -135,3 +135,10 @@ NERV Task `CLE-T-GWC9M3` 에서 사람이 정했다(NERV 질문 `01a1d933-b270-7
 - **규칙 6 과의 관계**: 두 발행처의 뜻이 같아 코드를 나누지 않는다는 2026-11-14 판단(위 「Passkey 코드를 구현에 맞춰 고쳤다」)은 그대로다. 상태 코드가 다르다고 새 조건이 생기지는 않는다.
 - **다른 안**: 이 Task 본문은 [응답 형식과 상태 코드 §6](CLE-API-CONV-RESP.md#6-http-상태-코드) 에 이 403 을 예외로 적는 안도 올렸다. 사람이 미결로 보류하는 안을 골랐다.
 - **한국어 문구를 알려진 예외에 올리지 않았다.** 인증 모듈 서버 문구를 영문으로 바꾸는 NERV Task `CLE-T-MNX9KP` 가 이미 있다. 그 Task 는 인증 모듈을 「알려진 예외」 에 올리지 않는 것을 목표로 둔다. 그 Task 로 인증 모듈 서버 문구가 영문 고정 문구가 됐고 서버 message 언어 가드가 `modules/auth` 를 검사한다.
+
+### 인증 설정 평문 보기를 재확인 코드에 더하고 재확인 실패 한도의 대상 코드를 고쳤다
+
+결정일: 2026-11-28
+
+- 인증 설정 평문 보기(`POST /api/auth-configs/:id/reveal`)가 다른 민감 동작과 같은 `verifyPasswordForUser` 로 재확인하게 되어 `PASSWORD_INVALID` · `PASSWORD_REQUIRED` 발행처에 더했다. 전에는 401 `AUTH_FAILED` 였다. 새 코드는 만들지 않았다(뜻과 클라이언트가 할 일이 같다). 근거는 [외부 호출 인증 설정 — 마스킹과 평문 보기](../CLE-TRIG/CLE-TRIG-AUTHCFG-REVEAL.md) 의 Rationale 에 있다(NERV Task `CLE-T-GJ974X` · `CLE-T-F7PY0T`).
+- 재확인 실패 한도가 계정 재인증의 틀린 비밀번호 · TOTP 코드도 함께 세게 되어 대신하는 코드를 `PASSWORD_INVALID` · `TOTP_INVALID` 로 고쳤다. `PASSWORD_REQUIRED` 는 한도를 보기 전에 나가서 뺐다(NERV Task `CLE-T-RDTBZC`).

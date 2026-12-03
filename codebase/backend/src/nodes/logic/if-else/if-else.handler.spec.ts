@@ -414,6 +414,35 @@ describe('IfElseHandler', () => {
       });
     });
 
+    it('keeps every condition result in matchedConditions when the first "and" condition fails', async () => {
+      // `and` mode must not short-circuit: matchedConditions lists all
+      // per-condition results even after the first false (CONVENTIONS
+      // Principle 2; spec §5.1).
+      const result = await handler.execute(
+        { age: 15, status: 'active' },
+        {
+          conditions: [
+            { field: 'age', operator: 'gt', value: 18 },
+            { field: 'status', operator: 'eq', value: 'active' },
+          ],
+          combineMode: 'and',
+        },
+        context,
+      );
+      expect(result.port).toBe('false');
+      expect(result.meta?.conditionResult).toBe(false);
+      expect(result.meta?.matchedConditions).toEqual([
+        { index: 0, field: 'age', operator: 'gt', value: 18, result: false },
+        {
+          index: 1,
+          field: 'status',
+          operator: 'eq',
+          value: 'active',
+          result: true,
+        },
+      ]);
+    });
+
     it('should pass "or" mode when one condition passes', async () => {
       const result = await handler.execute(
         { age: 15, status: 'active' },

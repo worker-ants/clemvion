@@ -21,6 +21,15 @@ export const AUTH_ERROR_BODIES = {
     code: PASSWORD_VERIFY_CODES.INVALID,
     message: 'The password is incorrect.',
   },
+  /**
+   * 비밀번호 재확인 실패 한도에 닿았다. 비밀번호 재확인(`AuthService.verifyPasswordForUser`)과 계정 재인증
+   * (`SessionsService.verifyReauth`)이 같은 사용자 카운터를 보고 HTTP 429 로 낸다. 계정 재인증은 TOTP 실패도 세서 문구가
+   * 비밀번호만 말하지 않는다(NERV CLE-API-CONV-RATE 「비밀번호 재확인 실패 한도」, CLE-T-RDTBZC).
+   */
+  recheckRateLimited: {
+    code: 'RATE_LIMITED',
+    message: 'Too many incorrect confirmation attempts. Try again later.',
+  },
   /** 가입 · 이메일 변경에서 이미 쓰는 이메일이다. */
   emailTaken: {
     code: 'RESOURCE_CONFLICT',

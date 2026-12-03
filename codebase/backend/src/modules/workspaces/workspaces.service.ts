@@ -32,7 +32,7 @@ import {
 import {
   ADMIN_ROLES,
   assertMayChangeAdminRole,
-  isAdminRole,
+  isAdminOrAbove,
   NOT_A_MEMBER,
   ROLE_REQUIRED,
   type WorkspaceRoleName,
@@ -277,7 +277,7 @@ export class WorkspacesService {
 
   /**
    * 이메일로 기존 가입 사용자 멤버 추가(Admin+). 미가입자는 별도 초대 흐름(2nd 컷).
-   * 관리자 역할로 추가하는 것은 owner 만 한다(NERV CLE-ACCT-WS 「관리자 역할 규칙」).
+   * 관리자 역할로 추가하는 것은 owner 만 한다(NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」).
    */
   async addMemberByEmail(
     workspaceId: string,
@@ -286,8 +286,11 @@ export class WorkspacesService {
     requesterId: string,
   ): Promise<WorkspaceMember> {
     // 인가가 조회보다 먼저다 — 거꾸로면 비관리자가 워크스페이스의 존재 · 유형을 구분한다
-    // (`spec/data-flow/12-workspace.md` §Rationale "경로 파라미터 워크스페이스도 가드가 본다").
-    const requesterRole = await this.requireAdminRole(workspaceId, requesterId);
+    // (NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
+    const requesterRole = await this.requireAdminOrAbove(
+      workspaceId,
+      requesterId,
+    );
     await this.assertWorkspaceType(workspaceId, 'team');
     if (role === 'owner') {
       throw new ForbiddenException({
@@ -338,7 +341,7 @@ export class WorkspacesService {
   /**
    * 멤버 역할 변경(Admin+). owner 부여/박탈은 차단.
    * 관리자 역할을 주거나 빼는 변경(대상의 지금 역할이나 새 역할이 admin)은 owner 만 한다
-   * (NERV CLE-ACCT-WS 「관리자 역할 규칙」). 관리자가 자기 역할을 바꾸는 것도 여기에 걸린다.
+   * (NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」). 관리자가 자기 역할을 바꾸는 것도 여기에 걸린다.
    */
   async updateMemberRole(
     workspaceId: string,
@@ -346,10 +349,15 @@ export class WorkspacesService {
     role: WorkspaceRole,
     requesterId: string,
   ): Promise<WorkspaceMember> {
-    const requesterRole = await this.requireAdminRole(workspaceId, requesterId);
+    const requesterRole = await this.requireAdminOrAbove(
+      workspaceId,
+      requesterId,
+    );
     // 대상 행을 잠그고 그 안에서 판정 · 저장한다. 잠그지 않으면 «지금 역할» 을 읽은 뒤 동시에 바뀐 값을 `save` 가 덮어쓴다
-    // (관리자의 editor → viewer 가 그 사이 소유자가 올린 admin 을 되돌리는 식). `leaveWorkspace` · `transferOwnership`
-    // 과 같은 모양이다. 요청자 역할은 위에서 무락으로 읽는다(인가가 조회보다 먼저다).
+    // (관리자의 editor → viewer 가 그 사이 소유자가 올린 admin 을 되돌리는 식). 잠그는 행은 대상 멤버 행 하나다.
+    // 요청자 역할은 위에서 잠그지 않고 한 번 읽는다(인가가 조회보다 먼저다). 요청자 행까지 잠그면 두 멤버가 서로의 역할을
+    // 동시에 바꿀 때 요청자 → 대상 순으로 잠그다 교착이 생긴다. 판정 뒤 요청자 역할이 바뀌어도 관리자 역할을 주고 뺄 수
+    // 있는 사람은 늘지 않는다(NERV CLE-ACCT-WS-MEMBER Rationale 「관리자 역할 판정의 요청자 역할은 잠그지 않고 읽는다」).
     const { saved, previousRole } =
       await this.memberRepository.manager.transaction(async (manager) => {
         const memRepo = manager.getRepository(WorkspaceMember);
@@ -443,7 +451,7 @@ export class WorkspacesService {
   }
 
   /**
-   * 워크스페이스 설정 변경 (Admin+). 현재는 `interactionAllowedOrigins` 와 `timezone` 을 갱신한다.
+   * 워크스페이스 설정 변경 (Admin+). `interactionAllowedOrigins` · `timezone` · `maxConcurrentExecutions` 중 보낸 키만 갱신한다.
    * 형식 검증(scheme 필수·path/query 불가)은 DTO가 선행 수행한다. 여기서는 각 origin 의
    * 단일 trailing slash 만 제거해 정규화하고, 기존 settings 의 다른 키(timezone 등)는 보존한다.
    */
@@ -519,7 +527,7 @@ export class WorkspacesService {
   }
 
   /**
-   * 워크스페이스 설정 조회 — `interactionAllowedOrigins` 와 `timezone`(설정된 경우)을 반환.
+   * 워크스페이스 설정 조회 — `interactionAllowedOrigins` 와 `timezone` · `maxConcurrentExecutions`(설정된 경우)를 반환.
    * **멤버 read**(viewer 포함): 설정 화면에서 현재 값을 표시(편집은 Admin+, 조회는 모든 멤버).
    */
   async getWorkspaceSettings(
@@ -585,7 +593,7 @@ export class WorkspacesService {
       requesterId,
     );
     // 트리거는 FK CASCADE 로 함께 지워진다 — 외부 자원은 트랜잭션 **밖에서 먼저**, 비밀은
-    // **커밋 뒤** 정리한다(spec 트리거 목록 §4.3 · data-flow 12-workspace §1.10).
+    // **커밋 뒤** 정리한다(NERV CLE-TRIG-MANAGE · CLE-ACCT-WS-MEMBER 「나가기와 삭제」).
     const releaser = resolveTriggerResourceReleaser(this.moduleRef);
     await releaser.releaseExternalForParent({ workspaceId });
     // 상한 · 404 통과 · 반쯤 삭제 로그는 `runDeleteAfterExternalRelease` 가 네 삭제 경로에 같게 건다.
@@ -923,8 +931,7 @@ export class WorkspacesService {
     // (`@WorkspaceId()` 가 아니라 `@Param('id')`)라 `RolesGuard` 가 단축 통과시킨다.~~
     // (2026-09-25 정정) 이제 `@WorkspaceParam('id')` 라 `RolesGuard` 가 경로 워크스페이스의
     // 멤버십을 먼저 본다 — 비멤버는 여기 닿기 전에 `NOT_A_MEMBER` 다. 이 순서는 가드 인식이
-    // 깨졌을 때의 두 번째 선으로 남는다(`spec/data-flow/12-workspace.md` §Rationale "경로 파라미터
-    // 워크스페이스도 가드가 본다").
+    // 깨졌을 때의 두 번째 선으로 남는다(NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
     //
     // 형제(`addMemberByEmail` · `updateMemberRole`)처럼 `assertAdmin` 을 첫 줄에 둘 수는 없다 —
     // **자가 탈퇴는 비-admin 도 해야 하고**, 자기 자신인지는 대상을 읽어야 안다. 그래서 인가를
@@ -948,7 +955,7 @@ export class WorkspacesService {
     // `CANNOT_REMOVE_OWNER` 를 받는데, 그것은 «대상이 owner 만 아니면 가능하다» 는 거짓 함의를
     // 준다 — editor 는 누구도 제거할 수 없다. 인가를 끝내고 대상 조건을 보는 것이 형제 둘의
     // 순서와도 같다.
-    if (!isAdminRole(requesterRole)) this.throwAdminRequired();
+    if (!isAdminOrAbove(requesterRole)) this.throwAdminRequired();
     // 무락 읽기 위의 **이른** 가드라 이것만으로는 부족하고, 아래 DELETE 의 `role <> 'owner'`
     // 술어가 뒤를 받는다(동시 `transferOwnership`).
     if (member.role === 'owner') this.throwCannotRemoveOwner();
@@ -1065,8 +1072,7 @@ export class WorkspacesService {
    * 아래 두 검사(`assertMembership` · `assertAdmin`)는 경로 워크스페이스 라우트에서 `RolesGuard` 가
    * **같은 조회를 먼저 한다** — 요청당 멤버십 쿼리가 한 번 더 도는 것은 의도된 중복이다. 이 검사는
    * 가드 인식이 깨져 단축 통과가 일어날 때의 두 번째 선이고, 가드가 읽은 role 을 넘겨받으면 그 선이
-   * 가드에 기대게 돼 독립성을 잃는다(`spec/data-flow/12-workspace.md` §Rationale "경로 파라미터
-   * 워크스페이스도 가드가 본다" — «서비스 계층 검사는 남는다»).
+   * 가드에 기대게 돼 독립성을 잃는다(NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
    */
   private async assertMembership(
     workspaceId: string,
@@ -1078,28 +1084,31 @@ export class WorkspacesService {
 
   /**
    * Admin 이상인지 검사만 한다(반환값 없음). `assertMembership` 과 짝을 이루는 이름이라 남겼고, 이 파일의 주석과 테스트가
-   * «assertAdmin 을 어디에 두는가» 를 이 이름으로 가리킨다. 요청자 역할이 필요한 호출처는 `requireAdminRole` 을 쓴다.
+   * «assertAdmin 을 어디에 두는가» 를 이 이름으로 가리킨다. 요청자 역할이 필요한 호출처는 `requireAdminOrAbove` 를 쓴다.
+   *
+   * 경로 라우트에서는 가드가 같은 판정을 먼저 하지만 이 검사는 가드 인식이 깨졌을 때의 두 번째 선이다. 호출처가 줄어도
+   * 가드와 겹친다는 이유로 지우지 않는다. 이유는 위 두 검사 공용 주석에 있다.
    */
   private async assertAdmin(
     workspaceId: string,
     userId: string,
   ): Promise<void> {
-    await this.requireAdminRole(workspaceId, userId);
+    await this.requireAdminOrAbove(workspaceId, userId);
   }
 
   /**
    * Admin 이상인지 검사하고 요청자의 역할을 돌려준다. 관리자 역할을 건드리는 변경은 이 역할로
    * `assertMayChangeAdminRole`(소유자 전용)을 이어서 판정한다.
    */
-  private async requireAdminRole(
+  private async requireAdminOrAbove(
     workspaceId: string,
     userId: string,
   ): Promise<WorkspaceRoleName> {
     const role = await this.getMemberRole(workspaceId, userId);
-    // 비멤버는 요구 역할과 무관하게 NOT_A_MEMBER — `RolesGuard` 와 같은 규칙(`12-workspace.md`
-    // §Rationale "가드 거부의 오류 코드" 규칙 (나)). 두 선이 같은 실패에 같은 답을 낸다.
+    // 비멤버는 요구 역할과 무관하게 NOT_A_MEMBER — `RolesGuard` 와 같은 규칙(NERV CLE-ACCT-WS-AUTHZ Rationale 「가드 거부에 에러 코드를 붙인다」 의
+    // 규칙 (나)). 두 선이 같은 실패에 같은 답을 낸다.
     if (!role) this.throwNotAMember();
-    if (!isAdminRole(role)) this.throwAdminRequired();
+    if (!isAdminOrAbove(role)) this.throwAdminRequired();
     return role;
   }
 

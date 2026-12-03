@@ -8,12 +8,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import { randomBytes } from 'crypto';
-import * as bcrypt from 'bcrypt';
 import { Address4, Address6 } from 'ip-address';
 import { AuthConfig } from './entities/auth-config.entity';
 import { Execution } from '../executions/entities/execution.entity';
 import { Trigger } from '../triggers/entities/trigger.entity';
-import { User } from '../users/entities/user.entity';
+import { AuthService } from '../auth/auth.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import {
   AUDIT_ACTIONS,
@@ -22,6 +21,7 @@ import {
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { omitUndefined } from '../../common/utils/omit-undefined';
+import { pickSortColumn } from '../../common/utils/list-sort';
 import {
   InvalidReference,
   throwInvalidReferences,
@@ -91,6 +91,24 @@ function emptyBasicAuthFields(
       field: `config.${k}`,
       message: `config.${k} must be a non-empty string`,
     }));
+}
+
+/**
+ * Basic Auth `config.username` 에 쌍점이 있으면 오류 하나를 돌려준다(REQ-AUTHCFG-035). RFC 7617 의 user-id 에는 쌍점을
+ * 쓸 수 없고, 웹훅 인증(`verifyBasicAuth`)은 디코딩한 값을 첫 `:` 에서 잘라 비교하므로 그런 이름으로는 인증되지 않는다.
+ * 문자열이 아닌 값은 {@link emptyBasicAuthFields} 가 거부하므로 여기서는 보지 않는다.
+ */
+function colonBasicAuthUsernameFields(
+  config: Record<string, unknown>,
+): InvalidReference[] {
+  const username = config.username;
+  if (typeof username !== 'string' || !username.includes(':')) return [];
+  return [
+    {
+      field: 'config.username',
+      message: 'config.username must not contain ":"',
+    },
+  ];
 }
 
 /**
@@ -169,9 +187,8 @@ export class AuthConfigsService {
     private readonly executionRepository: Repository<Execution>,
     @InjectRepository(Trigger)
     private readonly triggerRepository: Repository<Trigger>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     private readonly auditLogsService: AuditLogsService,
+    private readonly authService: AuthService,
   ) {}
 
   /**
@@ -206,7 +223,7 @@ export class AuthConfigsService {
     workspaceId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<AuthConfig>> {
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, sort, order = 'desc' } = query;
     const qb = this.authConfigRepository
       .createQueryBuilder('ac')
       .where('ac.workspace_id = :workspaceId', { workspaceId });
@@ -214,7 +231,13 @@ export class AuthConfigsService {
     if (search) {
       qb.andWhere('ac.name ILIKE :search', { search: `%${search}%` });
     }
-    qb.orderBy('ac.created_at', 'DESC');
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가려 offset 페이지가 흔들리지 않게 한다.
+    // NULL 위치는 PostgreSQL 기본(ASC 는 NULLS LAST, DESC 는 NULLS FIRST)을 따른다.
+    qb.orderBy(AuthConfigsService.resolveOrderBy(sort), direction).addOrderBy(
+      'ac.id',
+      direction,
+    );
 
     const totalItems = await qb.getCount();
     const data = await qb
@@ -225,6 +248,18 @@ export class AuthConfigsService {
     // 목록 응답은 secret 류 필드를 마스킹 (평문 노출은 create/regenerate/reveal 만).
     const masked = data.map((ac) => this.toMasked(ac));
     return PaginatedResponseDto.create(masked, totalItems, page, limit);
+  }
+
+  /** 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2). */
+  private static resolveOrderBy(sort: string | undefined): string {
+    const allowed: Record<string, string> = {
+      name: 'ac.name',
+      type: 'ac.type',
+      created_at: 'ac.created_at',
+      updated_at: 'ac.updated_at',
+      last_used_at: 'ac.last_used_at',
+    };
+    return pickSortColumn(allowed, sort, 'ac.created_at');
   }
 
   /**
@@ -284,7 +319,10 @@ export class AuthConfigsService {
       (data.config as Record<string, unknown>) || {};
     assertConfigInput([
       ...(data.type === 'basic_auth'
-        ? emptyBasicAuthFields(config, ['username', 'password'])
+        ? [
+            ...emptyBasicAuthFields(config, ['username', 'password']),
+            ...colonBasicAuthUsernameFields(config),
+          ]
         : []),
       ...reservedConfigKeyFields(config),
     ]);
@@ -341,14 +379,17 @@ export class AuthConfigsService {
       ...rest
     } = data;
     // Basic Auth 편집에서 바뀌는 값은 username 뿐이다(password 는 아래 비밀값 규칙대로 무시). 싣지 않은 PATCH 는 저장된 값을
-    // 보지 않는다 — 빈 값으로 저장된 옛 설정도 이름 · 활성 상태는 고칠 수 있어야 한다. `__` 로 시작하는 키도 함께 모아
+    // 보지 않는다 — 빈 값이나 쌍점으로 저장된 옛 설정도 이름 · 활성 상태는 고칠 수 있어야 한다. `__` 로 시작하는 키도 함께 모아
     // 한 응답으로 거부한다. 읽지 못한 설정이어도 이 검사가 먼저다. 아래 대입보다 먼저 거부해야 `findById` 가 돌려준
     // 엔티티가 반쯤 바뀐 채로 남지 않는다.
     if (configPatch && typeof configPatch === 'object') {
       assertConfigInput([
         ...(config.type === 'basic_auth' &&
         Object.hasOwn(configPatch, 'username')
-          ? emptyBasicAuthFields(configPatch, ['username'])
+          ? [
+              ...emptyBasicAuthFields(configPatch, ['username']),
+              ...colonBasicAuthUsernameFields(configPatch),
+            ]
           : []),
         ...reservedConfigKeyFields(configPatch),
       ]);
@@ -468,8 +509,11 @@ export class AuthConfigsService {
   }
 
   /**
-   * 평문 config 1회 노출. 현재 로그인 사용자의 비밀번호를 재확인하고 audit_log 에
-   * 기록한다 (spec/2-navigation/6-config.md §A.4). 권한 게이트(Admin+)는 controller.
+   * 평문 config 1회 노출. 현재 로그인 사용자의 비밀번호를 재확인하고 audit_log 에 기록한다
+   * ([외부 호출 인증 설정 — 마스킹과 평문 보기 「평문 보기 흐름」](CLE-TRIG-AUTHCFG-REVEAL#평문-보기-흐름)). 권한 게이트(Admin+)는 controller.
+   *
+   * 재확인은 다른 민감 동작과 같은 `AuthService.verifyPasswordForUser` 가 하고 인증 설정을 읽기 전에 끝난다. 실패는 그 헬퍼의
+   * 401 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 와 사용자 단위 실패 한도의 429 `RATE_LIMITED` 그대로다(REQ-AUTHCFG-015).
    */
   async reveal(
     id: string,
@@ -478,21 +522,7 @@ export class AuthConfigsService {
     password: string,
     ipAddress?: string,
   ): Promise<{ config: Record<string, unknown> }> {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    // OAuth 단독 가입 사용자는 passwordHash 가 NULL — 비밀번호 재확인 불가.
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException({
-        code: 'AUTH_FAILED',
-        message: 'Password confirmation required',
-      });
-    }
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) {
-      throw new UnauthorizedException({
-        code: 'AUTH_FAILED',
-        message: 'Password confirmation failed',
-      });
-    }
+    await this.authService.verifyPasswordForUser(userId, password);
     const config = await this.findById(id, workspaceId);
     await this.recordAudit({
       action: AUDIT_ACTIONS.AUTH_CONFIG_REVEAL,

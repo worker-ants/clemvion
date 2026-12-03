@@ -96,6 +96,9 @@ export class WorkflowForbiddenWorkspaceError extends Error {
   }
 }
 
+/** 입력 대기 경로에서 실행이 대기 중이 아닐 때의 고정 문구. */
+const NOT_WAITING_MESSAGE = 'Execution is not waiting for input.';
+
 /**
  * Phase 2.3 (변경 2.3) — publisher 측 사전 검증 실패 에러.
  *
@@ -113,13 +116,63 @@ export class WorkflowForbiddenWorkspaceError extends Error {
  * **보안 (review W-5)**: `message` 는 client 에 그대로 노출되므로 내부 식별자
  * (executionId, row 수) 를 담지 않는 고정 문자열이다. 진단용 상세는 `detail`
  * 필드에 담아 throw 측에서 서버 로그로만 기록한다.
+ *
+ * 생성자의 문구는 입력 대기 경로의 것이다. 다른 상황(마지막 턴 재시도의 사전 검사, 상태 머신의
+ * 전이 거부)은 상황별 정적 팩토리로 만든다. `RetryLastTurnError` 와 같은 방식이다. 팩토리 문구도
+ * 고정 문자열이고 코드는 모두 `INVALID_EXECUTION_STATE` 다(CLE-T-1RCCXE).
  */
 export class InvalidExecutionStateError extends ExecutionError {
   readonly code = 'INVALID_EXECUTION_STATE' as const;
 
-  constructor(detail?: string) {
-    super('Execution is not waiting for input.', detail);
+  constructor(detail?: string, message: string = NOT_WAITING_MESSAGE) {
+    super(message, detail);
     this.name = 'InvalidExecutionStateError';
+  }
+
+  /** `retry_last_turn`: 대상 노드 실행이 없거나 다른 실행의 것이다. */
+  static retryTargetNotFound(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'The node execution to retry was not found.',
+    );
+  }
+
+  /** `retry_last_turn`: 대상 노드 실행이 `failed` 가 아니다. */
+  static retryNodeNotFailed(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'Only a failed node execution can be retried.',
+    );
+  }
+
+  /** `retry_last_turn`: 실행이 아직 `failed` 로 끝나지 않았거나 행이 없다. */
+  static retryExecutionNotFailed(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'The last turn can be retried only after the execution has failed.',
+    );
+  }
+
+  /** `retry_last_turn`: 같은 실행의 다른 재시도 턴이 아직 돈다. */
+  static retryInProgress(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'Another retry of this execution is in progress.',
+    );
+  }
+
+  /**
+   * 상태 머신이 허용하지 않는 전이(`assertTransition`). 두 상태 값은 서버 로그용 `serverDetail` 에만
+   * 담는다.
+   */
+  static invalidTransition(
+    from: string,
+    to: string,
+  ): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      `Invalid state transition: cannot transition from "${from}" to "${to}"`,
+      'This execution cannot change to the requested state.',
+    );
   }
 
   /** @deprecated use {@link serverDetail} (CLE-EXEC-WORKER-ACK); remove after callers migrated (spec §7.5.1). */
@@ -141,7 +194,8 @@ export class InvalidExecutionStateError extends ExecutionError {
  * W8: 문자열 이중 정의 제거 — `RetryLastTurnErrorCode` 를 `ErrorCode` 의 retry
  * 코드 3종에서 derive 해 단일 SoT 유지. 런타임 동작 변경 없음.
  */
-import { ErrorCode } from '../../nodes/core/error-codes';
+import { EngineErrorCode, ErrorCode } from '../../nodes/core/error-codes';
+import { SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE } from './shutdown/shutdown.constants';
 
 export type RetryLastTurnErrorCode =
   | typeof ErrorCode.RETRY_STATE_NOT_FOUND
@@ -191,6 +245,18 @@ export class RetryLastTurnError extends ExecutionError {
 }
 
 /**
+ * 노드를 돌리던 중에 서버가 실행을 끊었다는 sentinel 의 공통 부모다([노드 취소] 규칙 23).
+ * 워크플로우 시간 한도({@link ExecutionTimeLimitError})와 안전 종료({@link ServerShutdownInterruptedError})가 있다.
+ *
+ * 엔진은 이 계열을 노드 에러 처리 정책 · 컨테이너 항목 에러 정책보다 먼저 다시 던지고, 노드 실행과 실행을
+ * `cancelled` 가 아니라 `failed` 로 기록하며 `code` 를 `error.code` 에 남긴다. `message` 는 고정 문자열만 쓴다
+ * (REST · WS 로 나간다). `ExecutionError` 계층 밖에 두는 이유는 {@link ExecutionTimeLimitError} 의 설계 경계와 같다.
+ */
+export abstract class ExecutionInterruptedError extends Error {
+  abstract readonly code: string;
+}
+
+/**
  * PR2a — 엔진 레벨 active-running 누적 타임아웃 초과 (spec §8).
  *
  * 단일 Execution 의 누적 active 세그먼트 시간이 한도(기본 30분)를 초과하면 dispatch
@@ -212,7 +278,7 @@ export class RetryLastTurnError extends ExecutionError {
  * (누출 없음). `ExecutionError` 로 승격하면 code/message 가 continuation ack 에 직접
  * surface 되므로 현재 구조를 의도적으로 유지한다 (spec §7.5.2).
  */
-export class ExecutionTimeLimitError extends Error {
+export class ExecutionTimeLimitError extends ExecutionInterruptedError {
   readonly code = ErrorCode.EXECUTION_TIME_LIMIT_EXCEEDED;
   /** 서버 로그 전용. REST/WS 에 노출하지 않는다. */
   readonly activeRunningMs: number;
@@ -228,6 +294,20 @@ export class ExecutionTimeLimitError extends Error {
     this.name = 'ExecutionTimeLimitError';
     this.activeRunningMs = activeRunningMs;
     this.limitMs = limitMs;
+  }
+}
+
+/**
+ * 안전 종료가 유예 시간을 넘긴 실행을 끊었다([안전 종료와 영속 재개 큐] 「안전 종료」, [노드 취소] 규칙 23).
+ * 실행 신호를 `shutdown` 태그로 abort 했거나 노드 경계에서 `failed` + `SERVER_INTERRUPTED` 로 표시된 행을 보면
+ * 엔진이 던진다. 문구는 안전 종료의 일괄 UPDATE 가 실행 행에 쓰는 문구와 같다.
+ */
+export class ServerShutdownInterruptedError extends ExecutionInterruptedError {
+  readonly code = EngineErrorCode.SERVER_INTERRUPTED;
+
+  constructor() {
+    super(SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE);
+    this.name = 'ServerShutdownInterruptedError';
   }
 }
 

@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "82c3ccc0a5409f03f1aeb27658d1978313dfbb1eef6cf3f54436cb14029b735b"
+content_hash: "8dff90ad9e72f41004650bd58b76d6ccfde4e726f59136b9eded4962d9417b2c"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-DD7Y00"
 source_paths: []
-mirror_sha256: "bf26792cf1f642e258abe54edd1b14ded62edf9d745ecdfd24e893b409c78be7"
-etag: "sha256-edd84702c8cd0b6f5df18295365124196d82313fd67f7a5b1eba891ec2118e7e"
+mirror_sha256: "f6318ca134bc77b9f45eac80a977cbc0b81511cb7ccd54f747bd270d3ebc1cc7"
+etag: "sha256-69544a5df7c7b3087784e74eb11b158055a487051cb7d7fe8f5bbbe9211d06ca"
 ---
 ## 개요
 
@@ -171,6 +171,8 @@ GET /api/executions/{executionId}/background-runs/{backgroundRunId}?cursor=eyJ..
 }
 ```
 
+서버가 해석하지 못하는 커서에는 400 `INVALID_CURSOR` 로 답한다. Background Runs 와 [로그인 이력](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) 두 커서 목록이 같은 계약을 따른다. 코드 정의는 [에러 코드 카탈로그 §6.24](CLE-API-ERRCODES-WSEIA.md#624-background-runs-rest-도메인-문서-참조) 에 있다.
+
 워크플로우별 실행 목록(`GET /api/executions/workflow/:workflowId`)은 cursor 방식이 아니라 §8.1 offset 방식(`{ page, limit, totalItems, totalPages }`)이다. Background 본문 조회 API 의 전체 계약은 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 에 있다.
 
 ## 9. 파일 업로드
@@ -276,3 +278,9 @@ NERV Task `CLE-T-VJQZSW` 다. [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.
 결정일: 2026-11-20
 
 §5.5 는 요청 PATCH 삼중 상태만 적었다. 저장소는 `null` 을 400 으로 거부하는 필드(`@IsOptionalNonNull`)도 쓴다. 리뷰어가 그 근거를 규약에서 찾지 못해 CLE-T-9Q304H 의 정합 검토에서 경고가 났다(CLE-T-WT4MBY). 기준은 [워크스페이스 공간 「설정 키의 null 은 지울 다른 방법이 없을 때만 받는다」](../CLE-ACCT/CLE-ACCT-WS-SPACE.md#설정-키의-null-은-지울-다른-방법이-없을-때만-받는다) 의 결정을 옮겼다. 트리거 타입 필드는 [트리거 관리 API](../CLE-TRIG/CLE-TRIG-MANAGE-API.md#타입-필드-notification--interaction-의-null-은-해제다) 에서 해제로 정했다.
+
+### 두 커서 목록의 실패 계약을 400 하나로 맞췄다
+
+결정일: 2026-11-28
+
+§8.2 의 `INVALID_CURSOR` 계약은 NERV Task `CLE-T-DD7Y00` 의 사람 결정(Q7 B)이다. 근거는 [로그인 이력 「손상된 커서는 400 `INVALID_CURSOR` 하나로 답한다」](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#손상된-커서는-400-invalid_cursor-하나로-답한다) 에 있다.
