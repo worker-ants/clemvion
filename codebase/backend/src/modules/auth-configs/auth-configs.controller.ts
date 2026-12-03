@@ -39,6 +39,7 @@ import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { CreateAuthConfigDto } from './dto/create-auth-config.dto';
 import { UpdateAuthConfigDto } from './dto/update-auth-config.dto';
 import { RevealAuthConfigDto } from './dto/reveal-auth-config.dto';
+import { RequirePasswordRecheck } from '../auth/decorators/require-password-recheck.decorator';
 import {
   AuthConfigDto,
   AuthConfigUsageDto,
@@ -203,13 +204,15 @@ export class AuthConfigsController {
   }
 
   @Post(':id/reveal')
-  // 평문 자격증명 노출은 민감 동작 — Admin+ 로 제한 + 비밀번호 재확인 + audit 기록.
+  // 평문 자격증명 노출은 민감 동작이다. Admin+ 로 제한하고 계정 비밀번호를 대조하고 audit 을 남긴다.
+  // 민감 tier(분당 10회, 사용자 기준)와 사용자 단위 실패 한도가 걸린다(CLE-T-F7PY0T).
   @Roles('admin')
   @HttpCode(HttpStatus.OK)
+  @RequirePasswordRecheck()
   @ApiOperation({
     summary: '인증 설정 평문 노출 (Reveal)',
     description:
-      '마스킹된 config 의 평문 값을 1회 반환합니다. 현재 로그인 비밀번호 재확인이 필요하며, audit_log 에 auth_config.reveal 로 기록됩니다. ' +
+      '마스킹된 config 의 평문 값을 1회 반환합니다. 인증 설정을 읽기 전에 현재 로그인 사용자의 계정 비밀번호를 다시 확인하며, audit_log 에 auth_config.reveal 로 기록됩니다. ' +
       '복호화하지 못한 설정은 평문 대신 { "__unreadable": true } 만 반환합니다.',
   })
   @ApiParam({ name: 'id', description: '인증 설정 UUID', format: 'uuid' })
@@ -217,9 +220,13 @@ export class AuthConfigsController {
     description:
       '평문 config (1회 노출). 복호화하지 못한 설정은 { "__unreadable": true }',
   })
-  @ApiBadRequestResponse({ description: '입력값 검증 실패 (password 누락)' })
+  @ApiBadRequestResponse({
+    description:
+      '입력값 검증 실패 (password 가 없거나 문자열이 아니거나 8자 미만 · 128자 초과인 경우, 대조하기 전에 거부)',
+  })
   @ApiUnauthorizedResponse({
-    description: '비밀번호 재확인 실패 또는 토큰 만료',
+    description:
+      '토큰 만료, 계정에 비밀번호가 없음(PASSWORD_REQUIRED, OAuth 전용 계정), 비밀번호가 틀림(PASSWORD_INVALID)',
   })
   @ApiForbiddenResponse({ description: forbiddenForRole('admin') })
   @ApiNotFoundResponse({ description: '해당 인증 설정을 찾을 수 없음' })

@@ -45,6 +45,7 @@ import {
 } from './interaction.guard';
 import { redactThreadForPublic } from '../../shared/conversation-thread/thread-renderer';
 import {
+  deepRedactErrorSecrets,
   deepRedactSecrets,
   MAX_REDACT_DEPTH,
 } from '../../shared/utils/sanitize-error-message';
@@ -116,6 +117,19 @@ function stripAndRedact<T>(value: T | null | undefined): T | null {
   // 결과는 순서 무관하다 — strip 은 값이 아니라 **키**로 판정하고, redact 는 키를
   // 만들거나 없애지 않는다. 그 동일성은 아래 spec 의 대조 테스트가 고정한다.
   return deepRedactSecrets(
+    stripExternalOnlyFields(value, MAX_REDACT_DEPTH),
+  ) as T;
+}
+
+/**
+ * {@link stripAndRedact} 의 **오류 표면** 판. 실패한 실행의 `error` 출구 전용이다. 순서와 strip 은
+ * 같고 값 마스킹만 `deepRedactErrorSecrets` 라 자격 증명 없는 DB 연결 문자열도 가린다(NERV Task
+ * `CLE-T-MEA38B`). `result` · waiting `nodeOutput` 은 사용자 데이터라 공용 기준({@link stripAndRedact})
+ * 그대로다.
+ */
+function stripAndRedactError<T>(value: T | null | undefined): T | null {
+  if (value === null || value === undefined) return null;
+  return deepRedactErrorSecrets(
     stripExternalOnlyFields(value, MAX_REDACT_DEPTH),
   ) as T;
 }
@@ -483,9 +497,10 @@ export class InteractionService {
           ? (stripAndRedact(execution.outputData) as ExecutionResultValue)
           : null,
       // 엔진은 `outputData` 를 완료 때만 쓴다. 실패한 실행에서는 객체이거나 비어 있다.
+      // 오류 표면이라 자격 증명 없는 DB 연결 문자열도 가린다(`stripAndRedactError`).
       error:
         execution.status === ExecutionStatus.FAILED
-          ? stripAndRedact(
+          ? stripAndRedactError(
               execution.outputData as Record<string, unknown> | null,
             )
           : null,

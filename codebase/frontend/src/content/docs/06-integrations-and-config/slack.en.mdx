@@ -140,13 +140,13 @@ Slack supports all field types (`text`, `email`, `textarea`, `select`, etc.) in 
 
 **Bot token** changes go through the rotate API only —
 `POST /api/triggers/:id/chat-channel/rotate-bot-token`. Sending `chatChannel.botToken`
-in a trigger PATCH returns 400 `VALIDATION_ERROR` (`details.field='chatChannel.botToken'`).
+in a trigger PATCH returns 400 `VALIDATION_ERROR` (`details[].field='chatChannel.botToken'`, `details[].code='INVALID_FIELD'`).
 
 - Errors: credential rejection (invalid bot token) → 400 `BOT_TOKEN_INVALID`; anything else
   (Slack response failure, network error, etc.) → 502 `CHAT_CHANNEL_SETUP_FAILED`
 
 **The signing secret cannot be changed yet.** Sending `chatChannel.inboundSigningPlaintext` in a
-PATCH also returns 400 (`details.field='chatChannel.inboundSigningPlaintext'`). If you
+PATCH also returns 400 (`details[].field='chatChannel.inboundSigningPlaintext'`, `details[].code='INVALID_FIELD'`). If you
 regenerated it in Slack, delete the trigger and create it again.
 
 <Callout type="info">

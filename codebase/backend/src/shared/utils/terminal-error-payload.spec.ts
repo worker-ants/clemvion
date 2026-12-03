@@ -204,17 +204,31 @@ describe('toTerminalErrorPayload — secret 마스킹 (egress 초크포인트)',
   });
 
   /**
-   * **잔여 갭 캐너리** — JSDoc 이 실측표로 "이건 못 잡는다" 고 선언한 것을 테스트로 고정한다.
-   * 나중에 `SECRET_LEAK_PATTERNS` 가 넓어지면 이 테스트가 깨지고, 그때 JSDoc 의 실측표
-   * (「무엇을 **못** 잡는지」)도 같이 고쳐야 한다는 신호가 된다 (`10_19_30` testing INFO7).
-   * 잔여 갭은 마스킹을 들인 PR #1177 이 처음 밝혔다.
+   * 오류 표면은 자격 증명 **없는** DB 연결 문자열도 `***` 로 가린다(NERV Task `CLE-T-MEA38B`,
+   * 2026-11-28 사용자 결정 Q9 B). 종전에는 이 입력이 그대로 나가는 잔여 갭 캐너리였다.
+   * 스킴 없는 호스트명 · 사설 IP 는 범위 밖이라 그대로다(«내부 호스트명» 은 정의가 없어 DB
+   * 스킴 연결 문자열로 좁혔다).
    */
-  it('자격증명 **없는** 연결 문자열·호스트명은 통과한다 (선언한 잔여 갭)', () => {
-    const plain = 'connect failed: postgres://db.internal:5432/prod';
-    expect(toTerminalErrorPayload({ message: plain })?.message).toBe(plain);
+  it('자격증명 없는 연결 문자열을 message · details 에서 가린다', () => {
+    const out = toTerminalErrorPayload({
+      message: 'connect failed: postgres://db.internal:5432/prod',
+      details: { cause: 'redis://cache.internal:6379/0' },
+    });
+    expect(out?.message).toBe('connect failed: ***');
+    expect(out?.details).toEqual({ cause: '***' });
+    // 레거시 문자열 분기도 같은 문을 지난다.
+    expect(
+      toTerminalErrorPayload('mysql://mysql.internal/app refused')?.message,
+    ).toBe('*** refused');
+  });
 
+  it('[음의 테스트] 스킴 없는 호스트명 · 일반 URL · « at » 문장은 그대로다', () => {
     const host = 'ECONNREFUSED 10.0.3.17:6379 (redis-primary.internal)';
     expect(toTerminalErrorPayload({ message: host })?.message).toBe(host);
+    const url = 'GET https://api.example.com/v1/orders returned 503';
+    expect(toTerminalErrorPayload({ message: url })?.message).toBe(url);
+    const at = 'Retry scheduled at noon (KST)';
+    expect(toTerminalErrorPayload({ message: at })?.message).toBe(at);
   });
 
   // 위 null 단언과 같은 취지 — 상단 스위트에도 있지만, **마스킹 도입 후에도**

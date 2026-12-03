@@ -689,6 +689,35 @@ describe('TriggersService.findOneDetail', () => {
     expect(result.notificationLastError).toBeNull();
   });
 
+  /**
+   * 마지막 오류 칸은 오류 표면이라 자격 증명 없는 DB 연결 문자열도 `***` 로 가린다(NERV Task
+   * `CLE-T-MEA38B`, 2026-11-28 사용자 결정 Q9 B). 일반 URL 과 « at » 이 든 문장은 그대로다.
+   */
+  it('두 마지막 오류 칸에서 자격 증명 없는 DB 연결 문자열을 가린다', async () => {
+    const chatRaw = 'adapter failed: redis://cache.internal:6379/0 refused';
+    const notificationRaw =
+      'POST https://hooks.example.com/in failed at 12:00: mongodb://mongo.internal/app';
+    const entity = {
+      id: 't1',
+      workspaceId: 'ws',
+      type: 'webhook',
+      name: 'hook',
+      chatChannelLastError: chatRaw,
+      notificationLastError: notificationRaw,
+      config: {},
+    } as unknown as Trigger;
+    triggerRepo.findOne.mockResolvedValue(entity);
+    scheduleRepo.findOne.mockResolvedValue(null);
+
+    const result = await service.findOneDetail('t1', 'ws');
+
+    expect(result.chatChannelLastError).toBe('adapter failed: *** refused');
+    expect(result.notificationLastError).toBe(
+      'POST https://hooks.example.com/in failed at 12:00: ***',
+    );
+    expect(entity.chatChannelLastError).toBe(chatRaw);
+  });
+
   // CLE-T-M9QKKX — 정상 클라이언트가 GET 한 config 를 그대로 PATCH 로 보내도 원시 config 의 내부 필드
   // 거부에 걸리지 않아야 한다. 응답 정화가 지우는 키가 거부 대상을 모두 덮는다는 관계를 여기서 묶는다.
   it('내부 필드를 모두 담은 config 도 응답 정화를 거치면 원시 config 거부를 통과한다', async () => {
@@ -4769,13 +4798,9 @@ describe('TriggersService — chatChannel PATCH 는 사용자 비밀을 쓰지 �
   });
 
   /**
-   * 차단 5필드 × (payload, provider) — **아래 두 `it.each` 가 공유한다.**
+   * 차단 5필드 × (payload, provider) 목록이다. 아래 `[A]` fixture 단언과 `[A][등가성]` `it.each` 가 함께 쓴다.
    *
-   * 종전에는 이 배열이 두 블록에 바이트 그대로 복제돼 있었다. 6번째 차단 필드가 생겼을 때
-   * **한쪽만 갱신해도 컴파일되고 기존 케이스는 전부 통과**하므로 커버리지 drift 가 조용히
-   * 난다(`/ai-review` `review/code/2026/09/11/11_05_27` maintainability WARNING). 한 번만 선언해 그 갈래를 없앤다.
-   *
-   * 필드 집합의 SoT 는 `CHAT_CHANNEL_BLOCKED_FIELDS` 다 — 아래 `toEqual` 단언이 그 배열과
+   * 필드 집합의 기준은 `CHAT_CHANNEL_BLOCKED_FIELDS` 다. 아래 `toEqual` 단언이 그 배열과
    * 이 fixture 가 같은 집합인지 고정한다.
    */
   const BLOCKED_FIELD_CASES = [
@@ -4806,19 +4831,22 @@ describe('TriggersService — chatChannel PATCH 는 사용자 비밀을 쓰지 �
   /**
    * **[A] 서비스 가드의 `details` 는 `field` 와 `code` 를 함께 싣는다.**
    *
-   * `2-api-convention.md` §5.3 이 *「`details` 항목이 `field` 를 실으면 `code` 도 싣는다 —
-   * 형태 무관」* 을 규약화했다(`94e19be8d`). 종전 이 가드들은 `{ field }` 만 던져 **사유가
-   * 기계가 읽을 수 있는 자리에 전혀 없었다** — `message` 뿐이고, 그 `message` 는 규약이
-   * *"사람이 읽을 짧은 설명"* 으로 규정한 자리다.
+   * 에러 응답 규약(CLE-API-ERROR §2.5)은 «`details` 항목이 `field` 를 실으면 `code` 도 싣는다» 고
+   * 정한다. `message` 는 사람이 읽을 짧은 설명이라 사유를 기계가 읽을 자리는 `code` 다.
+   * `toEqual` 로 `details` 객체 전체를 고정한다. `toMatchObject` 는 `code` 가 빠져도 통과한다.
    *
-   * `toEqual` 로 **객체 전체**를 고정한다 — `toMatchObject` 는 `code` 가 빠져도 통과한다.
+   * 세 거부 사유(내부 필드 금지 / PATCH 불변 / 최초 설정 한정)는 모두 `INVALID_FIELD` 라
+   * 소비자가 이 코드만으로는 사유를 가르지 못한다. 사유별 세부 코드는 이 테스트가 정하지 않는다.
    *
-   * **이것이 사유를 구분해 주지는 않는다.** 세 거부 사유(내부 필드 금지 / PATCH 불변 /
-   * 최초 설정 한정)는 전부 generic `INVALID_FIELD` 라 소비자가 여전히 못 가른다 — 도메인
-   * 특화 세부 코드 신설은 `spec-draft-nullable-notation-followups.md` 의 별개 미결정 항목이다.
+   * **[등가성] 서비스 층의 `message` 는 공유 상수와 같다.** 파이프 층은
+   * `trigger-dto-validation.spec.ts` 의 «차단 5필드의 message 는 공유 상수에서 온다» 가 본다.
+   * 두 층이 같은 상수를 보므로 한쪽만 고치면 그쪽 단언이 RED 가 된다.
+   *
+   * `details` 와 `message` 는 같은 거부 응답에서 나오므로 한 `it.each` 에서 함께 본다. 따로 두면
+   * 같은 `update()` 를 필드마다 두 번 부른다(CLE-T-AJKC48 (d)).
    */
   it.each(BLOCKED_FIELD_CASES)(
-    '[A] %s — 서비스 가드가 details 를 { field, code } 로 낸다',
+    '[A][등가성] %s — 서비스 가드가 details 를 { field, code } 로, message 를 공유 상수로 낸다',
     async (field, payload, provider) => {
       await setup('x');
       triggerRepo.findOne.mockResolvedValue(existing(provider));
@@ -4839,33 +4867,6 @@ describe('TriggersService — chatChannel PATCH 는 사용자 비밀을 쓰지 �
         field,
         code: 'INVALID_FIELD',
       });
-    },
-  );
-
-  /**
-   * **[등가성] 서비스 층의 `message` 는 공유 상수와 바이트 동일하다 (D) — 자매 단언.**
-   *
-   * 파이프 쪽 절반은 `trigger-dto-validation.spec.ts` 의 *"차단 5필드의 message 는 공유
-   * 상수에서 온다"* 다. 두 단언이 같은 상수를 가리키므로 **두 층의 등가성이 전이적으로**
-   * 고정된다 — 한쪽만 고치면 그쪽 단언이 RED 가 된다.
-   */
-  it.each(BLOCKED_FIELD_CASES)(
-    '[등가성] %s — 서비스 message 는 공유 상수에서 온다',
-    async (field, payload, provider) => {
-      await setup('x');
-      triggerRepo.findOne.mockResolvedValue(existing(provider));
-
-      let thrown: unknown = null;
-      try {
-        await service.update(
-          'trig-p',
-          'ws-1',
-          { chatChannel: { ...cardBody(provider), ...payload } } as never,
-          'u-1',
-        );
-      } catch (err) {
-        thrown = (err as BadRequestException).getResponse();
-      }
       expect((thrown as { message?: string }).message).toBe(
         CHAT_CHANNEL_BLOCKED_FIELD_MESSAGES[field],
       );

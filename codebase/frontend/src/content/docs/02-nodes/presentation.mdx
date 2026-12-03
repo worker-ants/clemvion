@@ -282,7 +282,7 @@ Table은 기본적으로 페이지네이션이 켜져 있어요. 대량 데이�
   {name: "title", required: true, type: "string", description: "폼 제목이에요.", default: "-"},
   {name: "description", required: false, type: "markdown", description: "폼 설명이에요.", default: "-"},
   {name: "submitLabel", required: false, type: "string", description: "제출 버튼 텍스트예요.", default: "Submit"},
-  {name: "fields", required: true, type: "FormField[]", description: "폼 필드 목록이에요. 각 필드는 `name`, `type`, `label`, `required`, `options`, `defaultValue`, `validation`을 포함해요.", default: "[]"}
+  {name: "fields", required: true, type: "FormField[]", description: "폼 필드 목록이에요. 각 필드는 `name`, `type`, `label`, `required`, `options`, `defaultValue`, `validation`을 포함해요. `defaultValue`가 자격증명으로 판별돼 가려진 값(`***` 등)으로 오면 그 필드는 미리 채우지 않고 비워 둔 채 직접 입력하라는 안내를 띄워요.", default: "[]"}
 ]} />
 
 지원 필드 타입: `text`, `number`, `email`, `textarea`, `select`, `checkbox`, `radio`, `date`, `file`.

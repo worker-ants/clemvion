@@ -8,12 +8,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import { randomBytes } from 'crypto';
-import * as bcrypt from 'bcrypt';
 import { Address4, Address6 } from 'ip-address';
 import { AuthConfig } from './entities/auth-config.entity';
 import { Execution } from '../executions/entities/execution.entity';
 import { Trigger } from '../triggers/entities/trigger.entity';
-import { User } from '../users/entities/user.entity';
+import { AuthService } from '../auth/auth.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import {
   AUDIT_ACTIONS,
@@ -188,9 +187,8 @@ export class AuthConfigsService {
     private readonly executionRepository: Repository<Execution>,
     @InjectRepository(Trigger)
     private readonly triggerRepository: Repository<Trigger>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     private readonly auditLogsService: AuditLogsService,
+    private readonly authService: AuthService,
   ) {}
 
   /**
@@ -511,8 +509,11 @@ export class AuthConfigsService {
   }
 
   /**
-   * 평문 config 1회 노출. 현재 로그인 사용자의 비밀번호를 재확인하고 audit_log 에
-   * 기록한다 (spec/2-navigation/6-config.md §A.4). 권한 게이트(Admin+)는 controller.
+   * 평문 config 1회 노출. 현재 로그인 사용자의 비밀번호를 재확인하고 audit_log 에 기록한다
+   * ([외부 호출 인증 설정 — 마스킹과 평문 보기 「평문 보기 흐름」](CLE-TRIG-AUTHCFG-REVEAL#평문-보기-흐름)). 권한 게이트(Admin+)는 controller.
+   *
+   * 재확인은 다른 민감 동작과 같은 `AuthService.verifyPasswordForUser` 가 하고 인증 설정을 읽기 전에 끝난다. 실패는 그 헬퍼의
+   * 401 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 와 사용자 단위 실패 한도의 429 `RATE_LIMITED` 그대로다(REQ-AUTHCFG-015).
    */
   async reveal(
     id: string,
@@ -521,21 +522,7 @@ export class AuthConfigsService {
     password: string,
     ipAddress?: string,
   ): Promise<{ config: Record<string, unknown> }> {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    // OAuth 단독 가입 사용자는 passwordHash 가 NULL — 비밀번호 재확인 불가.
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException({
-        code: 'AUTH_FAILED',
-        message: 'Password confirmation required',
-      });
-    }
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) {
-      throw new UnauthorizedException({
-        code: 'AUTH_FAILED',
-        message: 'Password confirmation failed',
-      });
-    }
+    await this.authService.verifyPasswordForUser(userId, password);
     const config = await this.findById(id, workspaceId);
     await this.recordAudit({
       action: AUDIT_ACTIONS.AUTH_CONFIG_REVEAL,

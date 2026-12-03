@@ -1,7 +1,10 @@
 // 자매 leaf util — `terminal-error-payload.ts` 와 같은 층이다. 둘 다
 // `sanitize-error-message` 하나만 import 하므로 #1175 가 해소한 ES-module 순환
 // (ws.service↔gateway↔event-emitter)에 재유입하지 않는다.
-import { deepRedactSecrets } from './sanitize-error-message';
+import {
+  deepRedactErrorSecrets,
+  deepRedactSecrets,
+} from './sanitize-error-message';
 
 /**
  * DB `Execution.error`/`NodeExecution.error` **컬럼 값**을 응답으로 내보내기 직전에
@@ -15,23 +18,24 @@ import { deepRedactSecrets } from './sanitize-error-message';
  *   내부 응답에 쓰면 값 마스킹이 아니라 **응답 계약 변경**이 된다.
  * - **DB 는 원문을 보존한다**(§R17 egress-only). 서버 로그·사후 디버깅의 진실은 그대로다.
  *
- * **보장의 경계**: `deepRedactSecrets` 의 `SECRET_LEAK_PATTERNS` 는 **자격증명**을 겨냥한다.
- * 자격증명 **없는** 연결 문자열·내부 호스트명·스택 프래그먼트는 **통과**하고(별건: shared SoT
- * 승격), 평범한 에러 메시지는 손상되지 않는다. 두 경계 모두 `.spec.ts` 의 캐너리가 고정한다 —
- * 패턴을 넓히면 그 자리가 RED 로 바뀌어 blast radius 를 마주하게 된다.
+ * **보장의 경계**: 오류 컬럼이라 공용 값 패턴 위에 자격 증명 **없는** DB 연결 문자열도 가린다
+ * (`deepRedactErrorSecrets`, NERV Task `CLE-T-MEA38B`). 스킴 없는 내부 호스트명 · 스택 프래그먼트는
+ * **통과**하고 평범한 에러 메시지 · 일반 URL 은 손상되지 않는다. 같은 연결 문자열이 `inputData` ·
+ * `outputData`({@link redactStoredDataForResponse})에서는 통과한다. 공용 기준을 넓히지 않았다는
+ * 뜻이다. 세 경계 모두 `.spec.ts` 가 고정한다.
  *
- * @param err DB 의 `error` 컬럼 값. jsonb 라 레거시 문자열·숫자가 들어와도 `deepRedactSecrets`
+ * @param err DB 의 `error` 컬럼 값. jsonb 라 레거시 문자열·숫자가 들어와도 `deepRedactErrorSecrets`
  *   가 타입을 보존하며 통과시킨다(`.spec.ts` 로 고정).
- * @returns 마스킹된 **복사본**. 바뀐 것이 없으면 `deepRedactSecrets` 의 copy-on-change 가
+ * @returns 마스킹된 **복사본**. 바뀐 것이 없으면 `deepRedactErrorSecrets` 의 copy-on-change 가
  *   같은 참조를 돌려주므로 입력은 변이되지 않는다. 입력이 없으면 `null`.
  */
 export function redactStoredErrorForResponse(
   err: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> | null {
   if (err === null || err === undefined) return null;
-  // `deepRedactSecrets` 는 `unknown` 을 돌려주지만 형태를 보존하므로 입력 타입 그대로다.
+  // `deepRedactErrorSecrets` 는 `unknown` 을 돌려주지만 형태를 보존하므로 입력 타입 그대로다.
   // 단언을 **이 한 자리**에 모은다 — 호출부 4곳에 흩으면 한 곳이 다른 캐스트를 쓴다.
-  return deepRedactSecrets(err) as Record<string, unknown>;
+  return deepRedactErrorSecrets(err) as Record<string, unknown>;
 }
 
 /**

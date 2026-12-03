@@ -19,7 +19,10 @@
  * 채널은 `background:run:<id>` 로 **격리된 내부 채널**이고 SSE/webhook 으로 나가지 않는다 —
  * 종결 3종의 외부 노출과는 다른 표면이다.
  *
- * 두 경로가 쓰는 마스킹 SoT 는 `shared/utils/sanitize-error-message.ts` 로 같다.
+ * 두 경로가 쓰는 마스킹 SoT 는 `shared/utils/sanitize-error-message.ts` 로 같다. 연결 문자열
+ * 정의(`CONNECTION_STRING_PATTERN`)도 그 파일에서 가져온다. 응답 오류 표면은 같은 정의를 마커
+ * `***` 로 바꾸고 여기서는 `[REDACTED_URI]` 로 바꾼다. 알림 문구는 폼 프리필 · 재실행 입력으로
+ * 다시 쓰이지 않아 마커일 필요가 없고 수신자에게 무엇을 가렸는지 보여 준다(NERV Task `CLE-T-MEA38B`).
  *
  * 길이 제한 + stack trace · connection string 패턴 제거 + **secret 토큰 마스킹**.
  * Error.message 안에 평문으로 들어온 내부 호스트명·연결 문자열·파일 경로, 그리고
@@ -38,12 +41,17 @@
  * (`ExecutionEngineService.dispatchExecutionFailedNotification`) 양 경로가 공유한다
  * — 한쪽만 적용돼 방어 심도가 갈리는 일을 막기 위해 단일 util 로 둔다.
  */
-import { redactSecrets } from '../../shared/utils/sanitize-error-message';
+import {
+  CONNECTION_STRING_PATTERN,
+  redactSecrets,
+} from '../../shared/utils/sanitize-error-message';
 
 const ERROR_MESSAGE_MAX_LENGTH = 500;
+/**
+ * 알림 경로 전용이다. 응답 오류 표면에는 넣지 않았다. « at noon (KST) » 같은 평범한 문장도
+ * 지우기 때문이다(NERV Task `CLE-T-MEA38B`).
+ */
 const STACK_TRACE_PATTERN = /\s+at\s+.*\(.+\)/g;
-const CONNECTION_STRING_PATTERN =
-  /(postgres|postgresql|redis|mongodb|mysql):\/\/[^\s]+/gi;
 
 export function sanitizeErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);

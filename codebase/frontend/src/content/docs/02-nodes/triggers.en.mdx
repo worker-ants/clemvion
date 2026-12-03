@@ -123,7 +123,7 @@ Go to the [Authentication menu](/authentication) to create a config with one of 
 ]} />
 
 <Callout type="tip">
-Auth credentials (secret, token, password) are issued, regenerated, and revealed (admin or above, requires password confirmation) only in the [Authentication menu](/authentication). Regenerate issues a new key, token, or secret for API Key, Bearer Token, and HMAC configs. Basic Auth has no Regenerate button; to change the password, delete the config and create it again. The trigger panel only lets you select which auth config to link.
+Auth credentials (secret, token, password) are issued, regenerated, and revealed (admin or above, requires password confirmation) only in the [Authentication menu](/authentication). Regenerate issues a new key, token, or secret for API Key, Bearer Token, and HMAC configs. Basic Auth has no Regenerate button; to change the password, delete the config and create it again. The trigger panel only lets you select which auth config to link. Reveal checks your account password. An account created only through social login has no password, so Reveal shows "This account has no password. Set one first with password reset." and does not proceed. Create a password in [Forgot password](/forgot-password) and try again. After several wrong passwords, you have to wait a moment before trying again.
 </Callout>
 
 <Callout type="warn">
@@ -456,7 +456,7 @@ Check `chatChannelHealth` on the trigger detail view:
 
 A chat channel can only be configured **when the trigger is created**. PATCHing a `chatChannel` onto a trigger that does not have one returns 400 `VALIDATION_ERROR` (`details.field='chatChannel'`, `details.code='INVALID_FIELD'`), and changing `provider` returns 400 (`details.field='provider'`, `details.code='INVALID_FIELD'`) — to switch providers, delete the trigger and create it again.
 
-Token changes go through the rotate API only. Sending `chatChannel.botToken` in a PATCH body returns 400 `VALIDATION_ERROR` (`details.field='chatChannel.botToken'`). The internal identifier `botTokenRef` is rejected too — it was never an input field.
+Token changes go through the rotate API only. Sending `chatChannel.botToken` in a PATCH body returns 400 `VALIDATION_ERROR` (`details[].field='chatChannel.botToken'`, `details[].code='INVALID_FIELD'`). The internal identifier `botTokenRef` is rejected too — it was never an input field.
 
 ```bash
 curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-bot-token \
@@ -467,7 +467,7 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 
 The old token is honored for a **24-hour grace window** alongside the new one, so in-flight updates are not lost. Full response / error format — see [Telegram integration guide §6](/docs/06-integrations-and-config/telegram).
 
-A bot token must be 1–256 visible ASCII characters (letters, digits, symbols). If it contains whitespace, a control character such as a line break, or a non-ASCII character, rotate returns 400 `INVALID_BOT_TOKEN` and trigger creation returns 400 `VALIDATION_ERROR` (`details.field='chatChannel.botToken'`). When you copy a token, check that no spaces came along at either end.
+A bot token must be 1–256 visible ASCII characters (letters, digits, symbols). If it contains whitespace, a control character such as a line break, or a non-ASCII character, rotate returns 400 `INVALID_BOT_TOKEN` and trigger creation returns 400 `VALIDATION_ERROR` (`details[].field='chatChannel.botToken'`, `details[].code='INVALID_FIELD'`). When you copy a token, check that no spaces came along at either end.
 
 ### Supported interaction nodes
 

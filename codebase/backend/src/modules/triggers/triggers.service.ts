@@ -53,7 +53,7 @@ import { NotificationSigningSecretService } from './notification-signing-secret.
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { omitUndefined } from '../../common/utils/omit-undefined';
-import { redactSecrets } from '../../shared/utils/sanitize-error-message';
+import { redactErrorText } from '../../shared/utils/sanitize-error-message';
 import { assertReferenceInScope } from '../../common/utils/reference-in-scope';
 import { ErrorCode } from '../../nodes/core/error-codes';
 import {
@@ -206,7 +206,7 @@ function deleteSecretColumns(target: Record<string, unknown>): void {
 
 /**
  * 진단 원문의 응답 마스킹. 대상은 분류 표에서 `redact` 인 컬럼(`TRIGGER_RESPONSE_REDACT_COLUMNS`)이다.
- * 비밀 필드가 아니라 어댑터 · 알림 발송 실패 원문(프로바이더 응답 포함)을 담은 텍스트라 지우지 않는다. `redactSecrets`(값 패턴)를 걸어 자격 증명 모양만 `***` 로 바꾼다.
+ * 비밀 필드가 아니라 어댑터 · 알림 발송 실패 원문(프로바이더 응답 포함)을 담은 텍스트라 지우지 않는다. 오류 표면 값 패턴 `redactErrorText` 를 걸어 자격 증명 모양과 자격 증명 없는 DB 연결 문자열만 `***` 로 바꾼다(NERV Task `CLE-T-MEA38B`).
  * `notificationLastError` 에는 userinfo 국소 패턴을 더 건다.
  * 자르지 않는다. **제자리 변형**이라 정화 *사본*에만 부른다. 저장값은 원문으로 남는다.
  */
@@ -214,7 +214,7 @@ function redactDiagnosticColumns(target: Record<string, unknown>): void {
   for (const column of TRIGGER_RESPONSE_REDACT_COLUMNS) {
     const value = target[column];
     if (typeof value !== 'string') continue;
-    const redacted = redactSecrets(value);
+    const redacted = redactErrorText(value);
     target[column] =
       column === 'notificationLastError'
         ? maskNotificationLastErrorUserinfo(redacted)
@@ -1109,7 +1109,7 @@ export class TriggersService {
    * ## 진단 원문의 응답 마스킹
    *
    * 표의 축은 비밀 필드를 **지운다**. 마지막 오류 두 필드(`TRIGGER_RESPONSE_REDACT_COLUMNS`)는
-   * 지우지 않고 값 안의 자격 증명 모양만 `redactSecrets` 로 가린다. 비밀 필드가 아니라 실패
+   * 지우지 않고 값 안의 자격 증명 모양과 자격 증명 없는 DB 연결 문자열만 `redactErrorText` 로 가린다. 비밀 필드가 아니라 실패
    * 원인을 보여 주는 진단 텍스트라 분류 표에서 `redact` 로 둔다. 이 조회는 역할 게이트가 없어 뷰어도
    * 받는다. 저장값은 원문이다. 시크릿 저장소 평문(봇 토큰)은 채팅 채널 클라이언트가 원문을 만들 때
    * 이미 지운다(`replaceKnownSecret`). 이 마스킹은 미리 알 수 없는 모양을 막는 두 번째 층이다.
@@ -1221,19 +1221,17 @@ export class TriggersService {
       where: { id: authConfigId, workspaceId },
     });
     if (!found) {
-      // **이 자리만 top-level 이 도메인 특화 코드다 — §5.3 판정 미해결.**
+      // **이 자리만 top-level 이 도메인 특화 코드다.** `details.code` 를 함께 실어도 «둘을 겹쳐
+      // 쓰지 않는다» 규칙에 걸리지 않는다(2026-09-11 판정).
       //
-      // `details[].code` 를 실은 13자리 중 12곳은 top-level 이 400 상태 기본값
-      // `VALIDATION_ERROR` 인데 여기만 `AUTH_CONFIG_NOT_FOUND` 다. `2-api-convention.md` §5.3
-      // 은 *"둘을 겹쳐 쓰지 않는다"* 고 적지만 그 문면은 **「같은 사유」** 를 양쪽에 넣는 것을
-      // 금지한다 — `INVALID_FIELD` 는 *"이 필드가 잘못됐다"* 는 generic 표지라 도메인 사유와
-      // 같지 않다. 즉 **이 자리가 그 금지에 걸리는지 자체가 판정 사안**이고 그것은 §5.3 을
-      // 고치는 planner 결정이다(`review/code/2026/09/11/12_00_40` W1 ·
-      // `review/consistency/2026/09/11/12_18_21` W2).
+      // 그 규칙이 막는 것은 같은 사유를 두 자리에 싣는 일이다. 그러면 소비자가 어느 값으로
+      // 분기할지 갈린다. `INVALID_FIELD` 는 «필드 수준 문제다» 만 알리는 일반 표지라 사유를
+      // 싣지 않는다. 소비자는 top-level `AUTH_CONFIG_NOT_FOUND` 로 분기하고 `details` 는 어느
+      // 필드인지를 덧붙일 뿐이라 경쟁하는 사유가 없다.
       //
-      // 그때까지 `code` 를 **유지**한다 — 벗기면 `authConfigId` 만 `details.field` 에 generic
-      // 표지가 없는 특례가 되어 소비자가 이 필드를 따로 처리해야 한다. 추적:
-      // `plan/in-progress/spec-draft-nullable-notation-followups.md`.
+      // `code` 를 벗기지 않는 이유도 있다. 벗기면 `authConfigId` 만 `details.field` 에 일반 표지가
+      // 없는 특례가 되어 소비자가 이 필드를 따로 처리해야 한다. 판별 기준과 이 자리를 든 실례:
+      // [에러 응답과 클라이언트 처리 「2.6 top-level 이 이미 특화 코드일 때」](CLE-API-ERROR#26-top-level-이-이미-특화-코드일-때).
       throw new BadRequestException({
         code: 'AUTH_CONFIG_NOT_FOUND',
         message: 'Auth config not found in this workspace',
