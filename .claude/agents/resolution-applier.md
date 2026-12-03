@@ -133,11 +133,16 @@ spec 항목이 있으면:
 
 ### 4. e2e 실행 (코드 변경이 있을 때만)
 
-코드 fix commit 이 1건 이상 생성됐으면 e2e 실행:
+코드 fix commit 이 1건 이상 생성됐으면 e2e 를 **`run_in_background: true` 로 한 번** 띄운다:
 
 ```bash
 .claude/tools/run-test.sh e2e
 ```
+
+e2e 는 8~9분 걸린다. 포그라운드로 띄우면 하네스가 180초 뒤 백그라운드로 넘긴다(2026-12-03 에 본 동작). 그래서 처음부터 백그라운드로 띄우고 완료 알림을 기다린다. 다른 할 일이 없으면 「e2e 대기 중」 한 줄만 남기고 턴을 끝낸다. 알림이 오면 출력 파일의 `stage=e2e` 줄로 결과를 보고 이어 간다. STATUS line 은 e2e 결과를 받은 뒤에 한 번만 낸다.
+
+- **대기 명령을 따로 만들지 않는다.** `sleep` · `until` · `pgrep` 루프로 e2e 나 다른 프로세스가 끝나기를 기다리지 않는다. 돌고 있는 명령을 다시 띄우지도 않는다. 이 규칙이 없을 때 applier 가 `until ! pgrep -f "run-test.sh e2e"; do sleep 10; done` 을 두 번 띄운 일이 있다. macOS `pgrep` 은 자기 자신과 조상 프로세스만 빼고 찾아서 두 루프가 서로를 찾았다. 그래서 e2e 가 끝난 뒤에도 1시간 30분 넘게 돌았다(NERV Task `CLE-T-V27TDF`).
+- **다른 e2e 를 기다리지 않는다.** main 은 자기가 띄운 e2e 가 끝난 뒤에 이 sub-agent 를 부른다(developer SKILL REVIEW WORKFLOW 4).
 
 **e2e 로그는 run-test.sh wrapper 가 디스크에 저장하고 stdout 은 통과/실패 한 줄(+실패 시 30줄) 만 sub-agent ctx 로 들어옴**. 절대 raw 명령으로 e2e 를 호출하지 말 것 — sub-agent ctx 도 폭주한다.
 
