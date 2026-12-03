@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER"
 title: "채팅 채널 어댑터 규약"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "f277c2d8aa80e99957204dd5b662d2cb77cc4ecafd86e66bc2569f5467ccd19d"
+content_hash: "7337c377ae37ed3c7e0b395422049d13252532c63e41b0a4730b4f859260a183"
 read_as: "approved_fallback"
-task: "CLE-T-B9CRCF"
+task: "CLE-T-7SV4PQ"
 source_paths: ["spec/conventions/chat-channel-adapter.md"]
-mirror_sha256: "99f5015cac2e3b0216a223f9211aeb4425855d8e8dc71f93c6013b1b68f7fcc2"
-etag: "sha256-6bbef36bcf65678717aa882aaeb2120c1a30198b6182816965b2accbbfd8bd88"
+mirror_sha256: "828beb4e6e6af141e1e07b5a1ebfddc3767d67abe082c6f41a614dbf2e712f08"
+etag: "sha256-f68032d7493448fa0d389d7c05078b8c8e2972df7db27a20c9b93e6b256087ae"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/chat-channel-adapter.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -122,7 +122,7 @@ interface ChannelAdapterRegistry {
 - `codebase/backend/src/modules/hooks/hooks.service.ts`: 인터랙션 기본 응답 적용(`withDefaultInteractionResponse`), 버린 update 의 수신 확인(`ackDroppedUpdateAndIgnore`), 처리한 인터랙션의 `ackInteraction` 호출
 - `codebase/backend/src/modules/hooks/hooks.controller.ts`: 인터랙션 응답 본문과 빈 본문의 `200` 전송
 
-관련 후속 계획(미구현): 401/403 message fallback 제거 판정(NERV Task `CLE-T-PDWFV8`), Discord Gateway, Slack Socket Mode, 시각형 SSR PNG.
+관련 후속 계획(미구현): Discord Gateway, Slack Socket Mode, 시각형 SSR PNG.
 
 ## Rationale
 
