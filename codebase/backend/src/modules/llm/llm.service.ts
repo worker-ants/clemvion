@@ -22,7 +22,7 @@ import { extractRetryAfterMs } from '../../shared/utils/retry-after';
 import { LlmUsageLogService } from './llm-usage-log.service';
 import { StubLlmClient } from './clients/stub.client';
 import { sanitizeLlmErrorMessage } from './utils/sanitize-error.util';
-import { withTimeout } from './utils/with-timeout.util';
+import { withAbortTimeout } from './utils/with-timeout.util';
 import { capModelList } from './list-models-cap';
 import { applyModelDefaultParams } from './model-default-params';
 import type { ModelTypeFilter } from '../model-config/dto/model-type';
@@ -206,14 +206,14 @@ export class LlmService implements OnModuleInit {
     const timeoutMs = opts?.timeoutMs ?? LLM_CHAT_DEFAULT_TIMEOUT_MS;
     const run = () =>
       timeoutMs > 0
-        ? // timeoutMs 와 abortSignal 모두 클라이언트 호출에 전달. `withTimeout` 이
+        ? // timeoutMs 와 abortSignal 모두 클라이언트 호출에 전달. `withAbortTimeout` 이
           // 콜백에 넘기는 내부 timeout signal 을 호출자 `opts.signal`(execution
           // abort) 과 **병합**해 SDK 로 전달해야, 타임아웃 발화 시 `controller.abort()`
           // 가 실제 provider HTTP 요청을 취소한다 — 병합을 빠뜨리면(0-arity 콜백)
           // timeout signal 이 버려져 요청이 백그라운드에 leak 된다(listModels 는
           // 콜백 인자를 올바르게 forward). abort 가 먼저면 SDK 즉시 throw, timeout
-          // 이 먼저면 withTimeout race 가 throw.
-          withTimeout(
+          // 이 먼저면 withAbortTimeout race 가 throw.
+          withAbortTimeout(
             (timeoutSignal) =>
               client.chat(
                 sanitized,
@@ -320,7 +320,7 @@ export class LlmService implements OnModuleInit {
       // batch 단위로 timeout 적용 — 한 batch 가 hang 되면 race 로 즉시 reject.
       const run = () =>
         opts?.timeoutMs && opts.timeoutMs > 0
-          ? withTimeout(
+          ? withAbortTimeout(
               () => client.embed(batch, model, inputType),
               opts.timeoutMs,
             )
@@ -415,7 +415,7 @@ export class LlmService implements OnModuleInit {
       );
       const client = this.createClient(config);
       try {
-        models = await withTimeout(
+        models = await withAbortTimeout(
           (signal) => client.listModels(signal),
           LIST_MODELS_TIMEOUT_MS,
         );

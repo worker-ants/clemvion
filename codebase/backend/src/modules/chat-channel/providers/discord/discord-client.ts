@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { replaceKnownSecret } from '../../../../shared/utils/sanitize-error-message';
+import { describeClientFailure } from '../client-failure';
 import {
   isDiscordApiError,
   withDiscordMentionsDisabled,
@@ -120,13 +120,14 @@ export class DiscordClient {
             continue;
           }
         } else if (!res.ok) {
+          // 본문이 JSON 이 아니면 `message` 만 만든다. `code` 는 Discord 원본 필드라 합성 body 에
+          // 넣지 않는다([DiscordApiError.code]).
           const errBody = (await res.json().catch(() => ({
-            code: res.status,
             message: `HTTP ${res.status}`,
           }))) as DiscordApiError;
           if (res.status >= 400 && res.status < 500) {
-            // status 를 함께 싣는다 — body 의 `code` 는 인증 실패에 `0` 이 오므로 자격 증명
-            // 거부 판별에 못 쓴다 (어댑터가 `§1.1.2` 의 `code` 부착에 사용).
+            // status 를 함께 싣는다. body 의 `code` 는 인증 실패에 `0` 이 오므로 자격 증명 거부
+            // 판별에 못 쓴다. 어댑터는 status 로 `BOT_TOKEN_INVALID` 부착을 정한다(CLE-CHAT-ADAPTER-SETUP).
             return { ...errBody, ok: false, status: res.status };
           }
           lastError = new Error(`Discord ${method} ${path} HTTP ${res.status}`);
@@ -147,17 +148,12 @@ export class DiscordClient {
     }
     // fetch 의 헤더 검증 오류는 헤더 값(`Bot <토큰>`)을 원문에 싣는다. 로그와 반환값에 쓰기
     // 전에 그 호출에 쓴 토큰을 지운다. 4xx 본문(위에서 바로 반환)은 건드리지 않는다.
-    const reason = replaceKnownSecret(
-      lastError instanceof Error ? lastError.message : String(lastError),
-      botToken,
-    );
+    const failure = describeClientFailure(lastError, botToken, {
+      fallback: 'Unknown error in DiscordClient',
+    });
     this.logger.warn(
-      `DiscordClient.${method} ${path} 3회 재시도 실패: ${reason}`,
+      `DiscordClient.${method} ${path} 3회 재시도 실패: ${failure.log}`,
     );
-    return {
-      ok: false,
-      message:
-        lastError instanceof Error ? reason : 'Unknown error in DiscordClient',
-    };
+    return { ok: false, message: failure.reason };
   }
 }

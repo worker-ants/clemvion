@@ -84,7 +84,7 @@ describe('ChannelListenerRegistry', () => {
     });
   });
 
-  describe('bulkRegister (bootstrap 복원)', () => {
+  describe('bulkRegister (DB 복원 전용, 알리지 않음)', () => {
     it('빈 registry 에 일괄 등록', () => {
       registry.bulkRegister([
         { triggerId: 't-1', provider: 'telegram' },

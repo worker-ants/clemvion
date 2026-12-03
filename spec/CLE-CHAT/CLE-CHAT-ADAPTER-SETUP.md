@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-SETUP"
 title: "채팅 채널 어댑터 규약 — 채널 등록 실패와 토큰 폐기"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "bcc171eba12c289ec5f202f7d00ba71c5edb428a74a94271ff8758c771642b68"
+content_hash: "c1b39579868627de3fec46e7970209738b91da3114b753420f406b791c87f33e"
 read_as: "approved_fallback"
-task: "CLE-T-B9CRCF"
+task: "CLE-T-PDWFV8"
 source_paths: []
-mirror_sha256: "d3338144eba961b7649ce9991ee507816d04a5201121736d2109f8ed3c1a0ad1"
-etag: "sha256-82780123412f66cd3d8267eff2614650a2fd07f47c226189cb4de89a59e5200c"
+mirror_sha256: "7cb439100c809681472210468c124a4f6d7e61ac59a6f0c1838de62b947d0ec1"
+etag: "sha256-1e4de28f81df506655a20eb974f619dff7fd5d3fa8b9f7587cb042910036306e"
 ---
 ## 개요
 
@@ -43,11 +43,15 @@ etag: "sha256-82780123412f66cd3d8267eff2614650a2fd07f47c226189cb4de89a59e5200c"
 
 호출자가 프로바이더 신호 방식을 추측하지 않는 이유는 방식이 서로 다르기 때문이다. Slack 은 HTTP 200 과 `{ok:false, error:'invalid_auth'}`, Discord 는 `verify_key` 불일치(상태 코드 자체가 없다), Telegram 은 `HTTP 401` 로 알린다. 문자열에서 상태 숫자를 찾는 방식은 세 프로바이더 중 두 곳에서 원리적으로 실패한다(2026-09-12 실측).
 
-**한시 예외: 호출자의 401/403 fallback.** `code` 가 없는 에러에 대해 호출자는 message 의 401/403 을 보고 `BOT_TOKEN_INVALID` 로 분류한다. "message 원문으로 분기하지 않는다"([R-CCA-5](CLE-CHAT-ADAPTER-RENDER.md#r-cca-5-실행-실패-분류-함수를-규약에-둔다), [채팅 채널 「R-CC-15 실행 실패 안내의 입력과 자리표시자를 허용 목록으로 제한한다」](CLE-CHAT-CORE.md#r-cc-15-실행-실패-안내의-입력과-자리표시자를-허용-목록으로-제한한다), 실행 엔진 보안 게이트, 에러 코드 카탈로그의 `FILE_REQUIRED` 주석)에 대한 의도적 예외다. `code` 를 아직 붙이지 않은 경로가 조용히 502 로 빠지는 것보다 400 이 사용자에게 낫다.
+호출자(`translateSetupChannelError`)는 `code` 만 본다. `message` 에 401 이나 403 이 있어도 `code` 가 없으면 502 다.
 
-1차 범위의 세 채널 프로바이더(Telegram·Slack·Discord)는 2026-09-12 에 모두 `code` 부착을 마쳤지만 실측 판정은 "아직 지우지 말 것" 이다. 부착은 주 경로에 한정되고 fallback 이 유일한 방어인 경로가 남아 있다. 대표적으로 Slack 4xx 응답이 JSON 이 아닐 때 클라이언트가 만드는 `error: 'HTTP 401'` 은 자격 증명 값 허용 목록에 없다. `code` 부착은 제거의 충분조건이 아니고, 그 조건만 보고 지우면 그 경로들이 조용히 502 로 바뀐다. 제거할 수 있는 때는 fallback 이 유일한 방어인 경로가 하나도 남지 않았을 때다.
+본문이 JSON 이 아닌 4xx 도 같은 규칙을 따른다. 클라이언트는 4xx 결과에 HTTP `status` 를 싣는다. 채널 어댑터는 그 `status` 가 401·403 이면 `code: 'BOT_TOKEN_INVALID'` 를 선언한다. 프로바이더별 판정은 다음과 같다.
 
-조건만 적고 추적하지 않으면 한시 예외가 영구 예외가 된다. 남은 경로에 `code` 를 붙이고 제거를 다시 판정하는 일은 NERV Task `CLE-T-PDWFV8` 이 맡는다.
+- Slack: `auth.test` 의 `error` 가 자격 증명 거부 값(`invalid_auth` 등)이거나 `status` 가 401·403 이면 선언한다. 본문이 JSON 이 아니면 클라이언트가 `error` 를 `HTTP <status>` 로 만든다. 이 값은 자격 증명 거부 값에 없으므로 `status` 로 가린다.
+- Telegram: 본문의 `error_code` 가 401·403 이면 선언한다. 본문에 `error_code` 가 없으면 클라이언트가 실은 `status` 로 가린다.
+- Discord: 클라이언트가 실은 `status` 가 401·403 이면 선언한다([클라이언트 실패 판정](#클라이언트-실패-판정)).
+
+새 프로바이더의 채널 어댑터는 비 JSON 4xx 계약 테스트를 둔다. 본문이 JSON 이 아닌 401 응답에서 `setupChannel` 이 `code: 'BOT_TOKEN_INVALID'` 를 던지는지 확인한다. 같은 조건의 404 응답에는 `code` 가 없어야 한다. 테스트는 실제 클라이언트를 쓰고 fetch 만 바꿔 넣는다.
 
 ### 클라이언트 실패 판정
 
@@ -57,7 +61,7 @@ etag: "sha256-82780123412f66cd3d8267eff2614650a2fd07f47c226189cb4de89a59e5200c"
 - 채널 어댑터는 이 `ok: false` 로 실패를 판정한다. 프로바이더 원본 응답 필드(Discord 숫자 `code`)가 있는지로 판정하지 않는다. 합성 실패에는 그 필드가 없어 실패가 성공으로 처리된다.
 - 실패한 `sendMessage` 는 throw 한다. 호출자는 그 실패를 받아 채널 건강도를 `degraded` 로 둔다([채팅 채널 「채널 건강도」](CLE-CHAT-CORE.md#채널-건강도)).
 - `setupChannel` 이 안에서 부르는 하위 호출이 실패해도 `setupChannel` 실패다. [Discord 어댑터](CLE-CHAT-DISCORD.md) 의 slash command 일괄 등록(`PUT /applications/{app_id}/commands`)이 그 예다. 결과를 보지 않으면 등록 실패가 정상 설정으로 보인다.
-- 자격 증명 거부 판정 방식은 바꾸지 않는다. Discord 는 클라이언트가 실어 준 HTTP `status`(401/403)로 가린다. slash command 일괄 등록이 401/403 으로 실패해도 `code: 'BOT_TOKEN_INVALID'` 를 싣는다(규칙 5).
+- 자격 증명 거부는 `ok` 와 별도로 가린다. 세 클라이언트는 4xx 결과에 HTTP `status` 를 싣는다. 채널 어댑터의 판정은 [setupChannel 실패 판별](#setupchannel-실패-판별) 이 정한다. Discord 는 slash command 일괄 등록이 401/403 으로 실패해도 `code: 'BOT_TOKEN_INVALID'` 를 싣는다(규칙 5).
 
 Slack·Telegram 클라이언트와 채널 어댑터는 이미 `ok` 로 판정한다. 근거는 R-CCA-11 이다.
 
@@ -82,6 +86,8 @@ Slack·Telegram 클라이언트와 채널 어댑터는 이미 `ok` 로 판정한
 | 채널 어댑터가 `message` 를 `'BOT_TOKEN_INVALID:'` 접두로 시작한다 | Discord 어댑터가 실제로 쓰던 방식이라 관례를 승격하자는 제안이었다. 여전히 문자열 해석으로 제어 흐름을 가르고, 이 저장소는 같은 문제에서 이미 세 번 반대로 결정했다([R-CCA-5](CLE-CHAT-ADAPTER-RENDER.md#r-cca-5-실행-실패-분류-함수를-규약에-둔다) 와 [채팅 채널 「R-CC-15 실행 실패 안내의 입력과 자리표시자를 허용 목록으로 제한한다」](CLE-CHAT-CORE.md#r-cc-15-실행-실패-안내의-입력과-자리표시자를-허용-목록으로-제한한다), 실행 엔진 보안 게이트, 에러 코드 카탈로그의 `FILE_REQUIRED` 주석). 그 접두는 관례가 아니라 규칙이 없던 흔적이었다 |
 
 `code` 가 나은 이유는 컴파일러와 리팩터링 도구가 볼 수 있어서다. 문자열 접두는 오타, 번역, 문구 정리에 조용히 깨지고 깨졌다는 신호도 없다.
+
+호출자에는 한때 401/403 message fallback 이 있었다. `code` 가 없는 에러라도 message 에 401 이나 403 이 있으면 `BOT_TOKEN_INVALID` 로 분류하는 한시 예외였다. `code` 를 아직 붙이지 않은 경로가 502 로 빠지지 않게 하려고 두었다. 마지막까지 fallback 에 기대던 경로는 둘이었다. 하나는 Slack 의 비 JSON 4xx 다. 클라이언트가 만든 `error: 'HTTP 401'` 이 자격 증명 거부 값에 없었다. 다른 하나는 Telegram 의 비 JSON 4xx 다. 본문에 `error_code` 가 없었고 fallback 에도 걸리지 않아 502 가 됐다. 두 클라이언트가 4xx 에 HTTP `status` 를 싣고 두 어댑터가 그 `status` 로 판정하면서 fallback 이 유일한 방어인 경로가 없어졌다. 그래서 2026-11-28 에 fallback 을 지웠다. 기각한 대안은 fallback 을 영구 규칙으로 두는 것이다. 그러면 호출자가 message 원문으로 분기하는 길이 계속 남는다. 이것은 이 결정의 원칙(호출자는 `message` 를 해석하지 않는다)과 충돌하고 위 표 첫째 행이 기각한 방식을 남긴다. 출처는 NERV Task `CLE-T-PDWFV8` 이다.
 
 변경 관리의 옛 문구 "모든 구체 어댑터 문서를 함께 고친다" 는 "영향받는 모든" 으로 읽는다. 지금 문구가 그 해석이다. 이 결정은 프로바이더 문서 가운데 Slack 만 고쳤다. Slack 의 실패 응답 모양(HTTP 200 과 `{ok:false}`)이 이 결정의 실질 동기인데 문서에 없었기 때문이다. [setupChannel 멱등의 뜻](#setupchannel-멱등의-뜻) 도 Telegram 문서 하나만 고친 선례가 있다. 채널 프로바이더 카탈로그는 프로바이더 목록이나 지원 상태가 바뀔 때만 고친다. [R-CCA-12](CLE-CHAT-ADAPTER-RENDER.md#r-cca-12-uimappingvisualnode-를-세-값으로-바꾼다) 는 enum 필드 하나의 변경이라 카탈로그를 고치지 않았다.
 

@@ -284,7 +284,7 @@ describe('LlmService', () => {
       });
     });
 
-    // 회귀: withTimeout 콜백이 넘기는 timeout signal 이 실제로 client.chat 에
+    // 회귀: withAbortTimeout 콜백이 넘기는 timeout signal 이 실제로 client.chat 에
     // 전달돼, 타임아웃 발화 시 그 signal 이 abort 상태가 되는지 고정. (과거 0-arity
     // 콜백은 이 signal 을 버려 타임아웃이 provider 요청을 취소하지 못하고 leak.)
     it('aborts the signal passed to client.chat when the app-level timeoutMs fires', async () => {
@@ -323,7 +323,7 @@ describe('LlmService', () => {
         apiKey: 'encrypted',
       } as never;
       let captured: AbortSignal | undefined;
-      // 실 provider client 처럼 abort 에 반응해 reject → withTimeout race 가 settle
+      // 실 provider client 처럼 abort 에 반응해 reject → withAbortTimeout race 가 settle
       // 되어 내부 setTimeout 이 clearTimeout 된다 (open handle 누수 방지 — 프로젝트
       // "zero open handle" 불변식, jest.config.ts).
       mockClient.chat.mockImplementation(
@@ -772,7 +772,7 @@ describe('LlmService', () => {
       );
     });
 
-    it('timeout 설정 시에도 inputType 이 client.embed 로 전달된다(withTimeout 경유)', async () => {
+    it('timeout 설정 시에도 inputType 이 client.embed 로 전달된다(withAbortTimeout 경유)', async () => {
       // 최소 픽스처 (위 케이스와 동일 이유) — `as any` 로 타입만 충족.
       const config = {
         provider: 'openai',
@@ -782,7 +782,7 @@ describe('LlmService', () => {
 
       mockClient.embed.mockResolvedValue([[0.1, 0.2]]);
 
-      // timeoutMs 가 양수면 withTimeout(() => client.embed(...)) 경로를 탄다.
+      // timeoutMs 가 양수면 withAbortTimeout(() => client.embed(...)) 경로를 탄다.
       // 그래도 위치 인자 (batch, model, inputType) 는 보존되어야 한다.
       await service.embed(
         config,

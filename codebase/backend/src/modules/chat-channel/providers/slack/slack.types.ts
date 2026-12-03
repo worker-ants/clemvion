@@ -117,6 +117,11 @@ export interface SlackAuthTestResult {
   bot_id?: string;
   /** ok=false 시 Slack 이 채움. */
   error?: string;
+  /**
+   * HTTP status. 클라이언트가 4xx 응답을 반환할 때 채운다. 본문이 JSON 이 아니면 `error` 가 합성
+   * 문장이라 어댑터는 이 값으로 자격 증명 거부(401 · 403)를 판정한다(NERV Task `CLE-T-PDWFV8`).
+   */
+  status?: number;
 }
 
 /** chat.postMessage 응답 (성공 시 ts + channel). */

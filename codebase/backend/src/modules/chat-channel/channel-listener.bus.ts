@@ -7,10 +7,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { validate as isUuid } from 'uuid';
 import { RedisConnectionProvider } from '../../common/redis/redis-connection.provider';
+import { isUuidShaped } from '../../common/utils/uuid';
 import { withTimeout } from '../../common/utils/with-timeout';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
+import { isChatChannelProviderId } from './chat-channel-provider-id';
 
 /**
  * 트리거 단위 listener 레지스트리의 등록 · 해제를 모든 인스턴스에 알리는 Redis pub/sub 채널.
@@ -29,12 +30,6 @@ const MESSAGE_VERSION = 1;
  * 순서는 그대로다.
  */
 const PUBLISH_WAIT_TIMEOUT_MS = 2000;
-
-/**
- * 받은 메시지의 `provider` 형식. 이 서버가 아는 provider 이름(telegram · slack · discord)을 모두
- * 담고, 로그에 그대로 넣어도 줄바꿈 같은 제어 문자가 들어가지 않는 범위다.
- */
-const PROVIDER_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** 레지스트리에 반영할 변경 하나. */
 export type ChannelListenerChange =
@@ -208,8 +203,12 @@ export class ChannelListenerBus implements OnModuleInit, OnModuleDestroy {
 
   /**
    * 다른 인스턴스가 보낸 올바른 메시지만 변경으로 바꾼다. 나머지는 `null`. `triggerId` 는 트리거
-   * PK 라 UUID 만 받고 `provider` 는 {@link PROVIDER_PATTERN} 만 받는다. 둘은 경고 로그에 그대로
-   * 들어간다. Redis 는 믿는 저장소지만 형식까지 믿지는 않는다.
+   * PK 라 UUID 모양(`isUuidShaped`, Postgres `uuid` 컬럼이 받는 값)만 받고 `provider` 는 채널
+   * 프로바이더 식별자 형식(`isChatChannelProviderId`)만 받는다. 둘은 경고 로그에 그대로 들어간다.
+   * Redis 는 믿는 저장소지만 형식까지 믿지는 않는다.
+   *
+   * 형식에 걸려 버리는 메시지는 사유만 debug 로 남긴다. 원문은 남기지 않는다. 자기가 보낸 메시지는
+   * 정상 경로라 남기지 않는다.
    */
   private parse(message: string): ChannelListenerChange | null {
     let raw: unknown;
@@ -220,23 +219,30 @@ export class ChannelListenerBus implements OnModuleInit, OnModuleDestroy {
       return null;
     }
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return null;
+      return this.drop('객체가 아니다');
     }
     const m = raw as Record<string, unknown>;
-    if (m.v !== MESSAGE_VERSION) return null;
-    if (typeof m.origin !== 'string' || m.origin.length === 0) return null;
+    if (m.v !== MESSAGE_VERSION) return this.drop('모르는 형식 버전');
+    if (typeof m.origin !== 'string' || m.origin.length === 0) {
+      return this.drop('origin 이 없다');
+    }
     if (m.origin === this.origin) return null;
-    if (typeof m.triggerId !== 'string' || !isUuid(m.triggerId)) return null;
+    if (typeof m.triggerId !== 'string' || !isUuidShaped(m.triggerId)) {
+      return this.drop('triggerId 가 UUID 모양이 아니다');
+    }
     if (m.op === 'unregister') {
       return { op: 'unregister', triggerId: m.triggerId };
     }
-    if (
-      m.op === 'register' &&
-      typeof m.provider === 'string' &&
-      PROVIDER_PATTERN.test(m.provider)
-    ) {
-      return { op: 'register', triggerId: m.triggerId, provider: m.provider };
+    if (m.op !== 'register') return this.drop('모르는 op');
+    if (!isChatChannelProviderId(m.provider)) {
+      return this.drop('provider 형식이 아니다');
     }
+    return { op: 'register', triggerId: m.triggerId, provider: m.provider };
+  }
+
+  /** 형식에 걸린 메시지를 버리며 사유만 debug 로 남긴다. */
+  private drop(reason: string): null {
+    this.logger.debug(`listener 메시지를 버린다: ${reason}`);
     return null;
   }
 
