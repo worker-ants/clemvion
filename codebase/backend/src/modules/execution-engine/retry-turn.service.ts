@@ -165,13 +165,13 @@ export class RetryTurnService {
     });
     // 1. lookup + executionId 소속 검증.
     if (!nodeExec || nodeExec.executionId !== executionId) {
-      throw new InvalidExecutionStateError(
+      throw InvalidExecutionStateError.retryTargetNotFound(
         `retry_last_turn: NodeExecution ${nodeExecutionId} not found for execution ${executionId}`,
       );
     }
     // 2. FAILED 상태 기대.
     if (nodeExec.status !== NodeExecutionStatus.FAILED) {
-      throw new InvalidExecutionStateError(
+      throw InvalidExecutionStateError.retryNodeNotFailed(
         `retry_last_turn: NodeExecution ${nodeExecutionId} is ${nodeExec.status}, expected FAILED`,
       );
     }
@@ -185,7 +185,7 @@ export class RetryTurnService {
       id: executionId,
     });
     if (!execution || execution.status !== ExecutionStatus.FAILED) {
-      throw new InvalidExecutionStateError(
+      throw InvalidExecutionStateError.retryExecutionNotFailed(
         `retry_last_turn: execution ${executionId} is ${execution?.status ?? 'missing'}, expected failed`,
       );
     }
@@ -195,7 +195,7 @@ export class RetryTurnService {
     //      끝난 뒤 다시 시도할 수 있다. 판정은 워커의 조건부 UPDATE 가 하고 이
     //      확인은 앞단 거름망이다.
     if (execution.finishedAt == null) {
-      throw new InvalidExecutionStateError(
+      throw InvalidExecutionStateError.retryInProgress(
         `retry_last_turn: another retry of execution ${executionId} is running`,
       );
     }

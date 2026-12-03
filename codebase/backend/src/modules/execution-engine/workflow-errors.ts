@@ -96,6 +96,9 @@ export class WorkflowForbiddenWorkspaceError extends Error {
   }
 }
 
+/** 입력 대기 경로에서 실행이 대기 중이 아닐 때의 고정 문구. */
+const NOT_WAITING_MESSAGE = 'Execution is not waiting for input.';
+
 /**
  * Phase 2.3 (변경 2.3) — publisher 측 사전 검증 실패 에러.
  *
@@ -113,13 +116,63 @@ export class WorkflowForbiddenWorkspaceError extends Error {
  * **보안 (review W-5)**: `message` 는 client 에 그대로 노출되므로 내부 식별자
  * (executionId, row 수) 를 담지 않는 고정 문자열이다. 진단용 상세는 `detail`
  * 필드에 담아 throw 측에서 서버 로그로만 기록한다.
+ *
+ * 생성자의 문구는 입력 대기 경로의 것이다. 다른 상황(마지막 턴 재시도의 사전 검사, 상태 머신의
+ * 전이 거부)은 상황별 정적 팩토리로 만든다. `RetryLastTurnError` 와 같은 방식이다. 팩토리 문구도
+ * 고정 문자열이고 코드는 모두 `INVALID_EXECUTION_STATE` 다(CLE-T-1RCCXE).
  */
 export class InvalidExecutionStateError extends ExecutionError {
   readonly code = 'INVALID_EXECUTION_STATE' as const;
 
-  constructor(detail?: string) {
-    super('Execution is not waiting for input.', detail);
+  constructor(detail?: string, message: string = NOT_WAITING_MESSAGE) {
+    super(message, detail);
     this.name = 'InvalidExecutionStateError';
+  }
+
+  /** `retry_last_turn`: 대상 노드 실행이 없거나 다른 실행의 것이다. */
+  static retryTargetNotFound(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'The node execution to retry was not found.',
+    );
+  }
+
+  /** `retry_last_turn`: 대상 노드 실행이 `failed` 가 아니다. */
+  static retryNodeNotFailed(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'Only a failed node execution can be retried.',
+    );
+  }
+
+  /** `retry_last_turn`: 실행이 아직 `failed` 로 끝나지 않았거나 행이 없다. */
+  static retryExecutionNotFailed(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'The last turn can be retried only after the execution has failed.',
+    );
+  }
+
+  /** `retry_last_turn`: 같은 실행의 다른 재시도 턴이 아직 돈다. */
+  static retryInProgress(detail?: string): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      detail,
+      'Another retry of this execution is in progress.',
+    );
+  }
+
+  /**
+   * 상태 머신이 허용하지 않는 전이(`assertTransition`). 두 상태 값은 서버 로그용 `serverDetail` 에만
+   * 담는다.
+   */
+  static invalidTransition(
+    from: string,
+    to: string,
+  ): InvalidExecutionStateError {
+    return new InvalidExecutionStateError(
+      `Invalid state transition: cannot transition from "${from}" to "${to}"`,
+      'This execution cannot change to the requested state.',
+    );
   }
 
   /** @deprecated use {@link serverDetail} (CLE-EXEC-WORKER-ACK); remove after callers migrated (spec §7.5.1). */
