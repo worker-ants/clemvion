@@ -105,6 +105,9 @@ const workspaceRoleDecorator = createParamDecorator(extractWorkspaceRoleLookup);
  * 같은 요청에서 `workspace_member` 를 두 번 읽던 통합 컨트롤러.
  *
  * 잠금 안에서 다시 읽어야 하는 판정(통합 `rotate` 의 조직 범위 판정)은 이 값을 쓰지 않는다.
+ *
+ * `common/decorators/index.ts` 에서 다시 내보내지 않는다. 이 파일은 파이프가 `WorkspacesService` 를 가져오므로,
+ * 배럴에 넣으면 `@CurrentUser()` 같은 데코레이터만 쓰는 모듈도 워크스페이스 모듈을 끌어온다. 이 파일 경로로 직접 가져온다.
  */
 export const CurrentWorkspaceRole = (): ParameterDecorator =>
   workspaceRoleDecorator(undefined, WorkspaceRoleFallbackPipe);

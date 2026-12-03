@@ -1,6 +1,14 @@
 import 'reflect-metadata';
-import { ExecutionContext } from '@nestjs/common';
+import {
+  Controller,
+  ExecutionContext,
+  Get,
+  type INestApplication,
+} from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
+import { APP_GUARD } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import {
   CurrentWorkspaceRole,
   recordVerifiedWorkspaceRole,
@@ -10,10 +18,12 @@ import {
 } from './workspace-role.decorator';
 import { WorkspacesService } from '../../modules/workspaces/workspaces.service';
 import { HEADER_WS, TOKEN_WS } from '../__test-utils__/workspace-id-fixtures';
+import { Roles, RolesGuard } from '../guards/roles.guard';
+import { WorkspaceId, WorkspaceParam } from './workspace.decorator';
 
 class Target {
-  handler(@CurrentWorkspaceRole() _role: string | null) {
-    return _role;
+  handler(@CurrentWorkspaceRole() role: string | null) {
+    return role;
   }
 }
 
@@ -48,8 +58,8 @@ describe('CurrentWorkspaceRole', () => {
     });
 
     it('요청마다 따로다', () => {
-      const a = {};
-      recordVerifiedWorkspaceRole(a, TOKEN_WS, 'admin');
+      const recorded = {};
+      recordVerifiedWorkspaceRole(recorded, TOKEN_WS, 'admin');
       expect(verifiedWorkspaceRoleOf({}, TOKEN_WS)).toBeUndefined();
     });
   });
@@ -147,6 +157,99 @@ describe('CurrentWorkspaceRole', () => {
         pipe.transform({ ...lookup, verifiedRole: undefined }),
       ).resolves.toBeNull();
       expect(getMemberRole).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * 가드가 역할을 남기지 않은 라우트에서 파이프가 다시 읽는지 실제 Nest 파이프라인으로 본다. 파이프는 Nest 가 DI 로 만들고
+   * `await` 해서 넘기므로 위의 단위 테스트만으로는 그 두 가지를 확인하지 못한다.
+   */
+  describe('가드가 남기지 않은 워크스페이스는 다시 읽는다 (HTTP)', () => {
+    @Controller('probe')
+    class ProbeController {
+      // `@Roles()` 가 없고 토큰 워크스페이스를 쓴다. 가드는 멤버십을 읽지 않고 통과시킨다.
+      @Get('plain')
+      plain(
+        @WorkspaceId() workspaceId: string,
+        @CurrentWorkspaceRole() role: string | null,
+      ) {
+        return { workspaceId, role };
+      }
+
+      // 가드는 경로 워크스페이스를 판정해 남긴다. 핸들러의 워크스페이스는 토큰 값이라 그 기록을 쓰지 않는다.
+      @Get('ws/:wsId')
+      @Roles('viewer')
+      byPath(
+        @WorkspaceParam('wsId') _pathWorkspaceId: string,
+        @CurrentWorkspaceRole() role: string | null,
+      ) {
+        return { role };
+      }
+    }
+
+    let app: INestApplication;
+    const getMemberRole = jest.fn();
+
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        controllers: [ProbeController],
+        providers: [
+          { provide: WorkspacesService, useValue: { getMemberRole } },
+          { provide: APP_GUARD, useClass: RolesGuard },
+        ],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      app.use((req: { user?: unknown }, _res: unknown, next: () => void) => {
+        req.user = { sub: 'user-1', workspaceId: TOKEN_WS };
+        next();
+      });
+      await app.init();
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    beforeEach(() => {
+      getMemberRole.mockReset();
+    });
+
+    it('`@Roles()` 없는 라우트 — 파이프가 한 번 읽은 역할을 핸들러가 받는다', async () => {
+      getMemberRole.mockResolvedValue('editor');
+
+      const res = await request(app.getHttpServer()).get('/probe/plain');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ workspaceId: TOKEN_WS, role: 'editor' });
+      expect(getMemberRole).toHaveBeenCalledTimes(1);
+      expect(getMemberRole).toHaveBeenCalledWith(TOKEN_WS, 'user-1');
+    });
+
+    it('비멤버면 핸들러는 null 을 받는다', async () => {
+      getMemberRole.mockResolvedValue(null);
+
+      const res = await request(app.getHttpServer()).get('/probe/plain');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ workspaceId: TOKEN_WS, role: null });
+    });
+
+    it('경로 워크스페이스 라우트 — 가드는 경로 값을, 파이프는 토큰 워크스페이스를 따로 읽는다', async () => {
+      getMemberRole.mockImplementation((ws: string) =>
+        Promise.resolve(ws === HEADER_WS ? 'owner' : 'viewer'),
+      );
+
+      const res = await request(app.getHttpServer()).get(
+        `/probe/ws/${HEADER_WS}`,
+      );
+
+      expect(res.status).toBe(200);
+      // 경로 워크스페이스의 역할(owner)이 아니라 토큰 워크스페이스의 역할(viewer)을 받는다.
+      expect(res.body).toEqual({ role: 'viewer' });
+      expect(getMemberRole.mock.calls).toEqual([
+        [HEADER_WS, 'user-1'],
+        [TOKEN_WS, 'user-1'],
+      ]);
     });
   });
 });

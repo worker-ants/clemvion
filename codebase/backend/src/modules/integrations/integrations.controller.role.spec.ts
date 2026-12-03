@@ -21,7 +21,15 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이다 (HTTP)', () => {
   let app: INestApplication;
   let getMemberRole: jest.Mock;
-  let service: { remove: jest.Mock; create: jest.Mock; update: jest.Mock };
+  let service: {
+    remove: jest.Mock;
+    create: jest.Mock;
+    update: jest.Mock;
+    rotate: jest.Mock;
+    requireModifiable: jest.Mock;
+    assertCanCreate: jest.Mock;
+  };
+  let oauth: { begin: jest.Mock };
 
   const TOKEN_WS = '66666666-7777-4888-8999-aaaaaaaaaaaa';
   const HEADER_WS = '77777777-8888-4999-8aaa-bbbbbbbbbbbb';
@@ -34,12 +42,16 @@ describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이
       remove: jest.fn().mockResolvedValue(undefined),
       create: jest.fn().mockResolvedValue({ id: INTEGRATION_ID }),
       update: jest.fn().mockResolvedValue({ id: INTEGRATION_ID }),
+      rotate: jest.fn().mockResolvedValue({ id: INTEGRATION_ID }),
+      requireModifiable: jest.fn().mockResolvedValue(undefined),
+      assertCanCreate: jest.fn(),
     };
+    oauth = { begin: jest.fn().mockResolvedValue({ state: 's' }) };
     const moduleRef = await Test.createTestingModule({
       controllers: [IntegrationsController],
       providers: [
         { provide: IntegrationsService, useValue: service },
-        { provide: IntegrationOAuthService, useValue: {} },
+        { provide: IntegrationOAuthService, useValue: oauth },
         { provide: WorkspacesService, useValue: { getMemberRole } },
         { provide: APP_GUARD, useClass: RolesGuard },
       ],
@@ -60,7 +72,7 @@ describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이
 
   beforeEach(() => {
     getMemberRole.mockReset();
-    for (const fn of Object.values(service)) fn.mockClear();
+    for (const fn of [...Object.values(service), oauth.begin]) fn.mockClear();
   });
 
   it('DELETE /:id — 역할을 한 번만 읽고 그 값을 서비스에 넘긴다', async () => {
@@ -113,5 +125,62 @@ describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이
     expect(res.status).toBe(403);
     expect(service.create).not.toHaveBeenCalled();
     expect(getMemberRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('POST /:id/rotate — 역할을 한 번 읽어 넘긴다(잠금 안 재조회는 서비스 몫이다)', async () => {
+    getMemberRole.mockResolvedValue('admin');
+
+    const res = await request(app.getHttpServer())
+      .post(`/integrations/${INTEGRATION_ID}/rotate`)
+      .send({ credentials: { token: 't' } });
+
+    expect(res.status).toBe(200);
+    expect(getMemberRole).toHaveBeenCalledTimes(1);
+    expect(service.rotate).toHaveBeenCalledWith(
+      INTEGRATION_ID,
+      TOKEN_WS,
+      USER,
+      'admin',
+      { credentials: { token: 't' } },
+    );
+  });
+
+  it('POST /oauth/begin (new) — 생성 판정과 begin 에 같은 역할을 넘긴다', async () => {
+    getMemberRole.mockResolvedValue('editor');
+
+    const res = await request(app.getHttpServer())
+      .post('/integrations/oauth/begin')
+      .send({ service: 'google', mode: 'new', scope: 'personal' });
+
+    expect(res.status).toBe(200);
+    expect(getMemberRole).toHaveBeenCalledTimes(1);
+    expect(service.assertCanCreate).toHaveBeenCalledWith('personal', 'editor');
+    expect(service.requireModifiable).not.toHaveBeenCalled();
+    expect(oauth.begin).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'new', requesterRole: 'editor' }),
+    );
+  });
+
+  it('POST /oauth/begin (reauthorize) — 대상 통합의 변경 판정에 역할을 넘긴다', async () => {
+    getMemberRole.mockResolvedValue('admin');
+
+    const res = await request(app.getHttpServer())
+      .post('/integrations/oauth/begin')
+      .send({
+        service: 'google',
+        mode: 'reauthorize',
+        integrationId: INTEGRATION_ID,
+      });
+
+    expect(res.status).toBe(200);
+    expect(getMemberRole).toHaveBeenCalledTimes(1);
+    expect(service.requireModifiable).toHaveBeenCalledWith(
+      INTEGRATION_ID,
+      TOKEN_WS,
+      USER,
+      'admin',
+      'reauthorize',
+    );
+    expect(service.assertCanCreate).not.toHaveBeenCalled();
   });
 });
