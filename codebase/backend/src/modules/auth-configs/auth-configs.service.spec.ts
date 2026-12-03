@@ -386,6 +386,34 @@ describe('AuthConfigsService', () => {
       expect(stored.config).toEqual({ username: 'u', password: 'p' });
     });
 
+    it('편집: 읽지 못한(unreadable) 행에 쌍점 username 을 보내도 400 · 행은 그대로다', async () => {
+      const id = await seedBasic({
+        __unreadable: true,
+        __original_ciphertext: 'enc:v1:xx',
+      });
+      await expect(
+        rejectedFields(
+          service.update(
+            id,
+            WS,
+            {
+              name: 'renamed',
+              config: { username: 'a:b' },
+            } as Partial<AuthConfig>,
+            USER,
+          ),
+        ),
+      ).resolves.toEqual(['config.username']);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+      const stored = repo.store.get(id)!;
+      expect(stored.name).toBe('b');
+      expect(stored.config).toEqual({
+        __unreadable: true,
+        __original_ciphertext: 'enc:v1:xx',
+      });
+    });
+
     it('편집: config.username 을 싣지 않으면 쌍점이 든 채 저장된 옛 설정도 이름을 고칠 수 있다', async () => {
       const id = await seedBasic({ username: 'a:b', password: 'p' });
       await service.update(
