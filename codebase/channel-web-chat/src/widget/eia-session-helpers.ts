@@ -165,7 +165,7 @@ export type StreamClaim =
  * `readyState` 는 `0`(CONNECTING, 재연결 중) / `1`(OPEN) / `2`(CLOSED, 재연결 포기)로 "일시적 끊김인가
  * 확정 실패인가" 를 가른다. CORS 미허용 · 네트워크 차단을 진단하는 데 쓴다. URL 도 토큰도 담지 않는다.
  *
- * @internal — unit-test seam only. 회귀는 `use-widget.test.ts` 「sseErrorDetail」이 직접 겨냥한다. 통합 회귀는
+ * @internal — unit-test seam only. 회귀는 `eia-session-helpers.test.ts` 「sseErrorDetail」이 직접 겨냥한다. 통합 회귀는
  *   토큰 미노출만 보므로 이 추출을 뭉개도 초록이다.
  */
 export function sseErrorDetail(e: unknown): string {

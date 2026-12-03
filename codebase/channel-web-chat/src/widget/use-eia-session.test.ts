@@ -1,25 +1,8 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { decideAfterSeed, type SeedOutcome, type SeedTailDecision } from "./eia-session-helpers";
 import type { BootMessage } from "./host-bridge";
 import { useEiaSession, type EiaSessionDeps } from "./use-eia-session";
-
-/**
- * seed 뒤 꼬리 블록의 판정(CLE-T-9FTSZW). 두 호출부(`start()` · `applyConfig`)가 이 함수 하나로 정한다.
- * 네 갈래를 모두 겨눈다. 통합 테스트로는 `"refresh_deferred"` 와 `"continue"` 의 차이(스트림만 건너뛰고
- * 갱신 예약은 건다)를 따로 가르기 어렵다.
- */
-describe("decideAfterSeed — 꼬리 블록 결정", () => {
-  it.each<[SeedOutcome, SeedTailDecision]>([
-    ["ended", "abort"],
-    ["stale", "abort"],
-    ["refresh_deferred", "defer"],
-    ["continue", "open"],
-  ])("%s → %s", (outcome, expected) => {
-    expect(decideAfterSeed(outcome)).toBe(expected);
-  });
-});
 
 /**
  * `useWidget` 의 마운트 effect 는 한 번만 돌고(deps `[]`) 첫 렌더의 `applyBootConfig` · `markMounted` ·
