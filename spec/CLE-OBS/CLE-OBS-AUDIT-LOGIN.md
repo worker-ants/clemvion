@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDIT-LOGIN"
 title: "감사 로그 — 로그인 이력"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-AUDIT"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-AUDIT"]
 area: "CLE-OBS"
-content_hash: "ccf5ccbc3a793b9c5c0559e3fe3ef98b8f95e5ec49f2737275543774d0208b13"
+content_hash: "95fc0b49f312d059df72cbd2b06a14d09293fccdc65371bdc95fd921d954d399"
 read_as: "approved_fallback"
-task: "CLE-T-YAHNQ6"
+task: "CLE-T-DD7Y00"
 source_paths: ["spec/5-system/1-auth.md", "spec/data-flow/1-audit.md"]
-mirror_sha256: "f10cc0a22a4efcf4731b3d32d96a6ed21a2038eee1fd9c3eb64e84510de930b5"
-etag: "sha256-563e51c97918ffd067a500a2d24832ba659c2caff14a7d0bc0ec219a4d8b8c76"
+mirror_sha256: "492c0fcd12ab3a037495068428baf2c0e172020cc82356c51a15eafbc9417042"
+etag: "sha256-0915bc4b9f94fe829ca556a9d3ffeca4eedea1557670be981bff5ae152589813"
 ---
 > 구현 상태: 구현됨 · 상위: [감사 로그](CLE-OBS-AUDIT.md) · 원문: `spec/5-system/1-auth.md` (§4), `spec/data-flow/1-audit.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -62,9 +62,9 @@ sequenceDiagram
 | 항목 | 규칙 |
 | --- | --- |
 | 범위 | JWT 의 본인 `userId` 행만. 워크스페이스 관리자에게도 다른 사용자의 이력은 보이지 않는다 |
-| 페이지네이션 | 커서 방식. 커서는 `<iso>\|<id>` 로 인코딩한다. `created_at` 이 같은 밀리초인 행을 가르려고 `id` 를 함께 묶는다 |
-| 손상된 커서 | 무시하고 첫 페이지부터 돌려준다 |
-| 페이지 크기 | `limit` 기본 50, 상한 100. `limit + 1` 행을 읽어 `hasMore` 를 판정하고 `nextCursor` 를 돌려준다 |
+| 페이지네이션 | 커서 방식. 커서는 opaque 문자열이고 클라이언트는 서버가 준 `nextCursor` 를 그대로 넘긴다. 서버는 `created_at` 과 `id` 를 함께 묶어 커서를 만든다. `created_at` 이 같은 밀리초인 행을 가르려는 것이다 |
+| 손상된 커서 | 서버가 해석하지 못하는 커서는 400 `INVALID_CURSOR` 다. Background Runs 목록과 같은 계약이다([HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)) |
+| 페이지 크기 | `limit` 기본 50, 상한 100. 서버는 `limit + 1` 행을 읽어 다음 페이지가 있는지 내부에서 판정한다. 다음 페이지가 있으면 `nextCursor` 에 커서를 싣고 없으면 `null` 을 싣는다. 응답은 `items` 와 `nextCursor` 이고 `hasMore` 필드는 없다 |
 
 ## 보존 배치
 
@@ -81,3 +81,13 @@ sequenceDiagram
 - `codebase/backend/src/modules/auth/login-history.service.ts` (`record`, `findForUser`, `pruneOlderThanRetention`)
 - `codebase/backend/src/modules/auth/jobs/login-history-pruner.service.ts`
 - `codebase/backend/src/modules/auth/sessions.controller.ts` (로그인 이력 조회)
+
+## Rationale
+
+### 손상된 커서는 400 `INVALID_CURSOR` 하나로 답한다
+
+결정일: 2026-11-28
+
+전에는 해석하지 못한 커서를 무시하고 첫 페이지를 돌려줬다. 클라이언트는 그 응답을 다음 페이지로 알고 목록 뒤에 이어 붙이므로 같은 행이 두 번 보인다. Background Runs 목록은 같은 경우에 400 `INVALID_CURSOR` 를 돌려줘서 두 목록의 실패 계약이 달랐다. 계약이 다르면 클라이언트가 목록마다 분기해야 한다. 그래서 두 목록 모두 400 `INVALID_CURSOR` 로 맞췄다(2026-11-28 사람 결정, NERV Task `CLE-T-DD7Y00` 의 질문 Q7 B안). 커서 내부 형식도 Background Runs 와 같게 바꿨으므로 옛 형식의 커서도 이제 400 이다.
+
+- 응답 모양(`hasMore` 필드가 있는지)은 이 결정의 범위 밖이다. 두 목록 모두 `nextCursor` 가 `null` 이면 마지막 페이지라서 클라이언트가 얻는 정보는 같다. 모양을 바꾸면 지금 클라이언트가 깨진다.

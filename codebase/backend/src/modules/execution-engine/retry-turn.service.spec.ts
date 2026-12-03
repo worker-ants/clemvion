@@ -275,6 +275,8 @@ describe('RetryTurnService', () => {
 
         await expect(service.retryLastTurn(EXEC, NE_ID)).rejects.toMatchObject({
           code: 'INVALID_EXECUTION_STATE',
+          message:
+            'The last turn can be retried only after the execution has failed.',
         });
 
         expect(mockExecutionRepo.findOneBy).toHaveBeenCalledWith({ id: EXEC });
@@ -301,6 +303,7 @@ describe('RetryTurnService', () => {
 
       await expect(service.retryLastTurn(EXEC, NE_ID)).rejects.toMatchObject({
         code: 'INVALID_EXECUTION_STATE',
+        message: 'Another retry of this execution is in progress.',
       });
       expect(consumeSetArgs).toHaveLength(0);
       expect(createdEntities).toHaveLength(0);
@@ -312,6 +315,8 @@ describe('RetryTurnService', () => {
 
       await expect(service.retryLastTurn(EXEC, NE_ID)).rejects.toMatchObject({
         code: 'INVALID_EXECUTION_STATE',
+        message:
+          'The last turn can be retried only after the execution has failed.',
       });
       expect(consumeSetArgs).toHaveLength(0);
       expect(createdEntities).toHaveLength(0);
@@ -406,6 +411,7 @@ describe('RetryTurnService', () => {
       );
       await expect(service.retryLastTurn(EXEC, NE_ID)).rejects.toMatchObject({
         code: 'INVALID_EXECUTION_STATE',
+        message: 'Only a failed node execution can be retried.',
       });
     });
 
@@ -413,6 +419,7 @@ describe('RetryTurnService', () => {
       installRetryMocks(makeFailedNodeExec({ executionId: 'other-exec' }));
       await expect(service.retryLastTurn(EXEC, NE_ID)).rejects.toMatchObject({
         code: 'INVALID_EXECUTION_STATE',
+        message: 'The node execution to retry was not found.',
       });
     });
 
@@ -446,6 +453,7 @@ describe('RetryTurnService', () => {
       installRetryMocks(null);
       await expect(service.retryLastTurn(EXEC, NE_ID)).rejects.toMatchObject({
         code: 'INVALID_EXECUTION_STATE',
+        message: 'The node execution to retry was not found.',
       });
     });
 

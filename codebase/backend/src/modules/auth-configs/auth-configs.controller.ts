@@ -19,6 +19,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiNoContentResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
@@ -55,6 +56,13 @@ export class AuthConfigsController {
     summary: '인증 설정 목록 조회',
     description:
       '하위 API(웹훅/트리거)에서 사용하는 커스텀 인증 설정 목록을 페이지네이션으로 반환합니다.',
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    description:
+      '정렬 컬럼. name · type · created_at · updated_at · last_used_at 중 하나다. 그 밖의 값은 created_at 으로 정렬하고 order 는 그대로 반영한다.',
+    example: 'created_at',
   })
   @ApiOkPaginatedResponse(AuthConfigDto, {
     description: '인증 설정 목록 및 페이지네이션 메타',
@@ -97,7 +105,7 @@ export class AuthConfigsController {
   @ApiCreatedWrappedResponse(AuthConfigDto, { description: '생성된 인증 설정' })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패 (basic_auth 의 config.username · config.password 가 없거나 빈 값인 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
+      '입력값 검증 실패 (basic_auth 의 config.username · config.password 가 없거나 빈 값이거나 문자열이 아닌 경우, config.username 에 `:` 가 있는 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('admin') })
@@ -123,7 +131,7 @@ export class AuthConfigsController {
   @ApiOkWrappedResponse(AuthConfigDto, { description: '수정된 인증 설정' })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패 (basic_auth 에 보낸 config.username 이 빈 값인 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
+      '입력값 검증 실패 (basic_auth 에 보낸 config.username 이 빈 값이거나 문자열이 아니거나 `:` 를 포함한 경우, config 에 `__` 로 시작하는 키가 있는 경우 포함)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('admin') })

@@ -1,7 +1,10 @@
 import { ForEachExecutor } from './foreach-executor';
 import { ExecutionContext } from '../../../nodes/core/node-handler.interface';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
-import { ExecutionCancelledError } from '../workflow-errors';
+import {
+  ExecutionCancelledError,
+  ExecutionTimeLimitError,
+} from '../workflow-errors';
 
 describe('ForEachExecutor', () => {
   let executor: ForEachExecutor;
@@ -223,6 +226,23 @@ describe('ForEachExecutor', () => {
         // 아이템 1(첫 아이템)만 시도되고, 남은 아이템(2, 3)은 절대 dispatch 되지
         // 않는다 — errorPolicy 가 'skip'/'continue' 여도 흡수해 다음으로 넘어가지
         // 않는다.
+        expect(seen).toEqual([1]);
+      });
+
+      // CLE-T-6WSCPE — 서버 쪽 중단(시간 한도 · 안전 종료)도 정책과 무관하게 바로 다시 던진다([노드 취소] 규칙 23).
+      it(`re-throws a server interruption immediately (${policy})`, async () => {
+        const seen: unknown[] = [];
+        await expect(
+          executor.execute(
+            { array: [1, 2, 3], errorPolicy: policy, collectResults: true },
+            context,
+            async (item) => {
+              seen.push(item);
+              if (item === 1) throw new ExecutionTimeLimitError(10, 5);
+              return item;
+            },
+          ),
+        ).rejects.toBeInstanceOf(ExecutionTimeLimitError);
         expect(seen).toEqual([1]);
       });
     },

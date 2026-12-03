@@ -344,6 +344,29 @@ describe('VariableDeclarationHandler', () => {
       expect(result.meta?.coercionWarnings).toEqual([]);
       expect(context.variables['x']).toBeNull();
     });
+
+    // REQ-VARDECL-009 — array/object 파싱 실패는 null 로 떨어지지 않고 원래
+    // 문자열을 그대로 저장한다(coerce-type.ts "return as-is"). 그래서 null
+    // 폴백 경고 대상이 아니다.
+    it.each([
+      ['array', 'not-json'],
+      ['array', '[not valid json'],
+      ['object', '{not valid json'],
+      ['object', 'plain text'],
+    ])(
+      'keeps the original string and does NOT warn when %s parsing fails (%p)',
+      async (type, defaultValue) => {
+        const result = await handler.execute(
+          {},
+          { variables: [{ name: 'raw', type, defaultValue }] },
+          context,
+        );
+
+        expect(context.variables['raw']).toBe(defaultValue);
+        expect(result.meta?.declared).toEqual(['raw']);
+        expect(result.meta?.coercionWarnings).toEqual([]);
+      },
+    );
   });
 
   // L2 — 예약 prefix 강제의 **실질 지점**. `execute` 는 표현식이 이미 해석된

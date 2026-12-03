@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION"
 title: "웹채팅 인증과 세션"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-WCSESS-001", "REQ-WCSESS-002", "REQ-WCSESS-003", "REQ-WCSESS-004", "REQ-WCSESS-005", "REQ-WCSESS-006", "REQ-WCSESS-007", "REQ-WCSESS-008", "REQ-WCSESS-009", "REQ-WCSESS-010", "REQ-WCSESS-011", "REQ-WCSESS-012", "REQ-WCSESS-013", "REQ-WCSESS-014", "REQ-WCSESS-015", "REQ-WCSESS-016", "REQ-WCSESS-017", "REQ-WCSESS-018", "REQ-WCSESS-019", "REQ-WCSESS-020", "REQ-WCSESS-021", "REQ-WCSESS-022", "REQ-WCSESS-023", "REQ-WCSESS-024", "REQ-WCSESS-025", "REQ-WCSESS-026", "REQ-WCSESS-027", "REQ-WCSESS-028", "REQ-WCSESS-029", "REQ-WCSESS-030", "REQ-WCSESS-031", "REQ-WCSESS-032", "REQ-WCSESS-033", "REQ-WCSESS-034", "REQ-WCSESS-035", "REQ-WCSESS-036", "REQ-WCSESS-037", "REQ-WCSESS-038", "REQ-WCSESS-039", "REQ-WCSESS-040"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "2261f59cf2beb4ffc36619acbc23c0956f3d4e2a47fcfbec9730edf6aa44ef6b"
+content_hash: "f296f045d45c10f9e0f004a662440b2ac8388db90ebbecb023d4c59fe6d9c6ff"
 read_as: "approved_fallback"
-task: "CLE-T-JNXZWY"
+task: "CLE-T-6AFCCP"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "a7a24a46bb1fefc52e110deeb451950d86dd9ff4edf9bf1c85146a282920f8c1"
-etag: "sha256-25ea17a1003af59fe526bed6398a67b9e28b27a79a33e3d2b8ab32cc1aef456d"
+mirror_sha256: "916ac833d725619035be5651528c2d52019f5ff9433e5eee50710a34122b6717"
+etag: "sha256-3fd22f31712f83751224636b42dc10067095a00bbe0e29c05a33bbbb3bb5fe05"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md`, `spec/7-channel-web-chat/5-admin-console.md` (§6 첫 노드 race 보정) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -153,7 +153,8 @@ sequenceDiagram
 ## 구현 위치
 
 - `codebase/channel-web-chat/src/lib/eia-client.ts` (EIA 호출, 응답 봉투 벗기기)
-- `codebase/channel-web-chat/src/widget/use-widget.ts` (시퀀스·재로드 복원·명령 실패 처리 소비처)
+- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (시퀀스·재로드 복원·명령 실패 처리. 세션 훅 `useEiaSession`)
+- `codebase/channel-web-chat/src/widget/use-widget.ts` (위젯 훅 `useWidget`. 리듀서·호스트 브리지·패널 열기와 닫기를 맡고 세션은 `useEiaSession` 을 부른다)
 - 위젯 세션 저장 · `apiBase` 정규화 · 부팅 시도 판정 · refresh 진입점은 [하위 문서](CLE-WEBCHAT-SESSION-RESTORE.md#구현-위치)에 있다.
 
 ## Rationale
@@ -171,4 +172,3 @@ sequenceDiagram
 벗기는 헬퍼는 `data` 키가 없으면 본문을 그대로 돌려준다. (a) 단위 테스트가 봉투 없는 fixture 로 메서드 로직을 따로 검증할 수 있고 (b) 인터셉터를 거치지 않는 경로(향후 감싸지 않는 응답)를 막아 준다. 운영 서버는 늘 `{ data }` 를 돌려주므로 정상 흐름에서는 이 분기가 쓰이지 않는다. 모든 표면에서 봉투가 보장되면 지워도 된다.
 
 `interact` 는 EIA 에서 `InteractAckDto`(`{ executionId, accepted, currentStatus }`)를 `{ data }` 봉투에 담아 `202` 로 돌려준다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 하지만 위젯 `eia-client` 는 그 ack 본문을 쓰지 않고 뒤 상태를 SSE 로 받으므로 벗길 대상이 아니다. 봉투를 벗기지 않아 `interaction` 을 못 읽고 SSE 가 열리지 않던 회귀를 고친 것이 이 규칙의 배경이다.
-

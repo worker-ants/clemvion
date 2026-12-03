@@ -2,6 +2,11 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { Client } from 'pg';
 import request from 'supertest';
 
+import {
+  assertMatchesContract,
+  contractForDto,
+} from '../src/shared/testing/response-contract';
+import { InvitationAcceptResultDto } from '../src/modules/workspaces/dto/responses/workspace-response.dto';
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import {
   registerAndLogin,
@@ -122,6 +127,11 @@ describe('Invitations — 초대 id 로 본인 초대 조회 · 수락 e2e', () 
       workspaceId: teamWorkspaceId,
       role: 'editor',
     });
+    // 응답 DTO 가 서비스가 내지 않는 필드를 선언하면 OpenAPI 를 보고 짠 클라이언트가 틀린다(CLE-T-DTKF10).
+    assertMatchesContract(
+      res.body.data,
+      await contractForDto(InvitationAcceptResultDto),
+    );
     const member = await db.query<{ role: string }>(
       `SELECT role FROM workspace_member WHERE workspace_id = $1 AND user_id = $2`,
       [teamWorkspaceId, invitee.userId],

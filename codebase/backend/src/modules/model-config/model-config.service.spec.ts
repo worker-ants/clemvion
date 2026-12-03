@@ -210,6 +210,57 @@ describe('ModelConfigService', () => {
       expect(result.data).toHaveLength(1);
       expect(result.data[0].apiKey).toMatch(/^\*{4}/);
     });
+
+    // CONV-URL §4.1 규칙 2: 기본 설정 카드를 늘 맨 앞에 두고 그 안에서 고른 컬럼으로 정렬한다.
+    // 허용 밖 sort 는 created_at 으로 폴백하고 order 는 반영한다.
+    describe('정렬 (CONV-URL §4.1 규칙 2)', () => {
+      function mockListQb() {
+        const qb = {
+          where: jest.fn().mockReturnThis(),
+          andWhere: jest.fn().mockReturnThis(),
+          orderBy: jest.fn().mockReturnThis(),
+          addOrderBy: jest.fn().mockReturnThis(),
+          skip: jest.fn().mockReturnThis(),
+          take: jest.fn().mockReturnThis(),
+          getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+        };
+        mockRepo.createQueryBuilder.mockReturnValue(qb);
+        return qb;
+      }
+
+      it('sort · order 가 없으면 is_default DESC, created_at DESC 다', async () => {
+        const qb = mockListQb();
+        await service.findAll('ws-1', 'chat', {});
+        expect(qb.orderBy).toHaveBeenCalledWith('mc.is_default', 'DESC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('mc.created_at', 'DESC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('mc.id', 'DESC');
+      });
+
+      it.each([
+        ['name', 'mc.name'],
+        ['provider', 'mc.provider'],
+        ['created_at', 'mc.created_at'],
+        ['updated_at', 'mc.updated_at'],
+      ])(
+        '허용 sort=%s 는 기본 설정 다음 %s 로 정렬하고 order 를 반영한다',
+        async (sort, col) => {
+          const qb = mockListQb();
+          await service.findAll('ws-1', 'chat', { sort, order: 'asc' });
+          expect(qb.orderBy).toHaveBeenCalledWith('mc.is_default', 'DESC');
+          expect(qb.addOrderBy).toHaveBeenCalledWith(col, 'ASC');
+        },
+      );
+
+      it.each(['api_key', 'is_default', 'createdAt', 'unknown'])(
+        '허용 밖 sort=%s 는 created_at 으로 폴백하고 order 는 반영한다',
+        async (sort) => {
+          const qb = mockListQb();
+          await service.findAll('ws-1', 'chat', { sort, order: 'asc' });
+          expect(qb.orderBy).toHaveBeenCalledWith('mc.is_default', 'DESC');
+          expect(qb.addOrderBy).toHaveBeenCalledWith('mc.created_at', 'ASC');
+        },
+      );
+    });
   });
 
   // ── update ──────────────────────────────────────────────────────────────────

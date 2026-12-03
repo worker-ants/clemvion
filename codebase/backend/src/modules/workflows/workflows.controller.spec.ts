@@ -35,6 +35,7 @@ function mockShutdownState(overrides?: Partial<ShutdownStateService>) {
     retryAfterSec: 30,
     registerInFlight: jest.fn(),
     unregisterInFlight: jest.fn(),
+    onInterrupted: jest.fn(() => () => undefined),
     onApplicationShutdown: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as ShutdownStateService;

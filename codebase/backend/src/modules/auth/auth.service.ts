@@ -5,8 +5,6 @@ import {
   UnauthorizedException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -35,7 +33,10 @@ import { deriveDeviceLabel } from './utils/device-label';
 import type { AuthContext } from './types/auth-context';
 import { SessionsService } from './sessions.service';
 import { TotpService } from './totp.service';
-import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
+import {
+  PasswordRecheckFailureLimiterService,
+  assertRecheckNotBlocked,
+} from './password-recheck-failure-limiter.service';
 import { AUTH_ERROR_BODIES } from './auth-error-bodies';
 
 export type { AuthContext };
@@ -91,15 +92,7 @@ export class AuthService {
         message: 'Password confirmation is required.',
       });
     }
-    if (await this.passwordRecheckLimiter.isBlocked(user.id)) {
-      throw new HttpException(
-        {
-          code: 'RATE_LIMITED',
-          message: 'Too many incorrect password attempts. Try again later.',
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    await assertRecheckNotBlocked(this.passwordRecheckLimiter, user.id);
     const ok = await comparePassword(plainPassword, user.passwordHash);
     if (!ok) {
       await this.passwordRecheckLimiter.recordFailure(user.id);
@@ -473,12 +466,13 @@ export class AuthService {
 
   /**
    * 2FA 활성 사용자의 로그인 2단계.
-   * `/auth/login`에서 받은 challengeToken과 6자리 TOTP 코드(또는 복구 코드)를 검증한다.
+   * `/auth/login`에서 받은 challengeToken과 6자리 TOTP 코드(또는 복구 코드)를 주입받은 `TotpService` 로 검증한다.
+   * 2FA 해제(`disableTwoFactor`)와 같은 협력 방식이다(NERV Task `CLE-T-4C2EKG`). 틀린 코드는 `totp_failed` 이력과
+   * 401 `TOTP_INVALID` 로 끝나고 비밀번호 로그인의 잠금 카운터는 건드리지 않는다.
    */
   async loginWithTotp(
     challengeToken: string,
     code: string,
-    verifier: (user: User, code: string) => Promise<boolean>,
     ctx: AuthContext = {},
   ): Promise<{
     accessToken: string;
@@ -518,7 +512,7 @@ export class AuthService {
           'Sign in with your passkey. Accounts with a registered passkey cannot use TOTP instead.',
       });
     }
-    const ok = await verifier(user, code);
+    const ok = await this.totpService.verifyForLogin(user, code);
     if (!ok) {
       await this.loginHistory.record({
         userId: user.id,

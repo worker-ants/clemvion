@@ -33,6 +33,54 @@ describe('ExecutionError typed error 계약 (§7.5.2)', () => {
       // 하위 호환 별칭
       expect(err.detail).toBe('rows=2 exec=abc-123');
     });
+
+    // CLE-T-1RCCXE — 상황별 정적 팩토리. 코드는 같고 client 문구만 상황에 맞춘다.
+    it.each([
+      [
+        'retryTargetNotFound',
+        InvalidExecutionStateError.retryTargetNotFound('ne=abc-123'),
+        'The node execution to retry was not found.',
+      ],
+      [
+        'retryNodeNotFailed',
+        InvalidExecutionStateError.retryNodeNotFailed('ne=abc-123'),
+        'Only a failed node execution can be retried.',
+      ],
+      [
+        'retryExecutionNotFailed',
+        InvalidExecutionStateError.retryExecutionNotFailed('exec=abc-123'),
+        'The last turn can be retried only after the execution has failed.',
+      ],
+      [
+        'retryInProgress',
+        InvalidExecutionStateError.retryInProgress('exec=abc-123'),
+        'Another retry of this execution is in progress.',
+      ],
+    ])(
+      '%s 는 고정 문구와 같은 코드를 쓰고 detail 을 서버 전용으로 둔다',
+      (_n, err, message) => {
+        expect(err).toBeInstanceOf(InvalidExecutionStateError);
+        expect(err.code).toBe('INVALID_EXECUTION_STATE');
+        expect(err.message).toBe(message);
+        expect(err.message).not.toContain('abc-123');
+        expect(err.serverDetail).toContain('abc-123');
+      },
+    );
+
+    it('invalidTransition 은 두 상태 값을 serverDetail 에만 담는다', () => {
+      const err = InvalidExecutionStateError.invalidTransition(
+        'completed',
+        'running',
+      );
+      expect(err.code).toBe('INVALID_EXECUTION_STATE');
+      expect(err.message).toBe(
+        'This execution cannot change to the requested state.',
+      );
+      expect(err.message).not.toContain('completed');
+      expect(err.serverDetail).toBe(
+        'Invalid state transition: cannot transition from "completed" to "running"',
+      );
+    });
   });
 
   describe('RetryLastTurnError', () => {

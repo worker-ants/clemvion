@@ -50,16 +50,17 @@ interface TokenRefreshDeps {
   /** boot config(`triggerEndpointPath` 로 저장 세션 키 결정). 미설정 시 null — 콜백에서 가드. */
   configRef: MutableRefObject<BootMessage | null>;
   /**
-   * world 세대 토큰 — **소유자(useWidget)가 세계를 무효화할 때마다 증가시킨다**(종료·410·새 대화·
+   * world 세대 토큰(읽기 전용 view) — **소유자(`useEiaSession` 의 `useSessionGenerations`)가 세계를 무효화할 때마다 증가시킨다**(종료·410·새 대화·
    * 대화 종료·언마운트). 이 훅은 `refreshToken` in-flight 중 세대가 바뀌면 응답을 폐기한다.
    *
    * **왜 이 훅이 자체 `cancelled` 플래그를 갖지 않는가**: 그 플래그는 언마운트에서만 set 됐고
    * `teardownSession()`(새 대화·대화 종료·SSE terminal 공유 choke point) 은 잡지 못했다. 그 결과
    * 갱신 요청이 떠 있는 동안 "새 대화"가 시작되면 뒤늦은 응답이 `sessionRef` 를 **옛 세션으로
    * 덮고 방금 지운 storage 를 되살렸다**(재현 확인). 세대는 언마운트를 포함한 모든 무효화를
-   * 구분 없이 잡으므로 축이 하나면 충분하다 (`useWidget` 의 `worldGenRef` JSDoc §계약과 동일).
+   * 구분 없이 잡으므로 축이 하나면 충분하다 (`useSessionGenerations` 의 `worldGenRef` JSDoc §계약과 동일).
+   * 이 훅은 읽기만 한다.
    */
-  worldGenRef: MutableRefObject<number>;
+  worldGenRef: { readonly current: number };
   /**
    * 토큰 갱신이 **성공할 때마다** 새 세션으로 호출된다(세대 검사를 통과한 응답만).
    *
@@ -96,10 +97,10 @@ interface InflightRefresh {
  * - 그 외(네트워크·5xx): **지수 백오프로 재예약**한다(`retryDelayMs`, 상한 `TOKEN_REFRESH_RETRY_MAX_DELAY_MS`).
  *   재로드 복구가 `"refresh_deferred"` 로 이 훅에 복구를 맡기므로, 여기서 포기하면 위젯이 스피너에 고착된다.
  *
- * 세션/클라이언트/설정은 useWidget 의 ref 를 그대로 받아 공유한다(refresh 콜백은 sessionRef.current 를 갱신).
+ * 세션/클라이언트/설정은 useEiaSession 의 ref 를 그대로 받아 공유한다(refresh 콜백은 sessionRef.current 를 갱신).
  *
  * **refresh 는 이 훅의 `refreshSessionToken` 한 곳에서만 보낸다**(CLE-T-76775M). 주기 타이머와
- * `useWidget` 의 `401` 복구(`recoverFromExpiredToken`)가 둘 다 이 진입점을 쓴다. 근거는
+ * `useEiaSession` 의 `401` 복구(`recoverFromExpiredToken`)가 둘 다 이 진입점을 쓴다. 근거는
  * `refreshSessionToken` JSDoc 에 있다.
  *
  * @returns scheduleRefresh — 시작/세션복원 직후 1회 호출해 예약 개시(stable). clearRefreshTimer — 종료·새 대화
@@ -140,7 +141,7 @@ export function useTokenRefresh({
   }, []);
 
   /**
-   * `from` 의 토큰을 지금 회전시킨다. 주기 타이머와 `useWidget` 의 `401` 복구가 함께 쓰는 진입점이다.
+   * `from` 의 토큰을 지금 회전시킨다. 주기 타이머와 `useEiaSession` 의 `401` 복구가 함께 쓰는 진입점이다.
    *
    * **왜 한 곳으로 모으는가**(CLE-T-76775M): 서버는 refresh 를 받으면 옛 jti 를 먼저 blacklist 하고
    * 새 토큰을 발급한다. 그래서 같은 토큰으로 refresh 를 두 번 보내면 두 번째는 반드시 `401` 이다.

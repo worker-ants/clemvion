@@ -719,6 +719,7 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
           retryAfterSec: 30,
           registerInFlight: jest.fn(),
           unregisterInFlight: jest.fn(),
+          onInterrupted: jest.fn(() => () => undefined),
           onApplicationShutdown: jest.fn().mockResolvedValue(undefined),
         },
       },

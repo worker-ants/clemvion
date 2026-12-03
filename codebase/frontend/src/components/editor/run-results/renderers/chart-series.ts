@@ -31,7 +31,10 @@ const CHART_COLOR_PATTERNS = [
 ];
 const CHART_COLOR_MAX_LENGTH = 64;
 
-function isChartColor(value: unknown): value is string {
+/**
+ * 렌더러가 쓰는 색인지 본다. 설정 화면의 Colors 입력도 이 함수로 허용 밖 값을 막는다.
+ */
+export function isChartColor(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const color = value.trim();
   return (

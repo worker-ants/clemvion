@@ -320,6 +320,133 @@ describe('AuthConfigsService', () => {
     });
   });
 
+  // RFC 7617 의 user-id 에는 쌍점을 쓸 수 없다. 웹훅 인증(`verifyBasicAuth`)은 디코딩한 값을 첫 `:` 에서 자르므로
+  // 쌍점이 든 사용자 이름은 어떤 요청으로도 인증되지 않는다. 저장 때 400 으로 거부한다(REQ-AUTHCFG-035).
+  describe('Basic Auth 사용자 이름의 쌍점 — 생성 · 편집 PATCH 를 400 으로 거부 (REQ-AUTHCFG-035)', () => {
+    function createBasic(config: unknown) {
+      return service.create(
+        WS,
+        { type: 'basic_auth', name: 'b', config } as Partial<AuthConfig>,
+        USER,
+      );
+    }
+
+    async function seedBasic(config: Record<string, unknown>) {
+      const ac = await createBasic({ username: 'u', password: 'p' });
+      repo.store.get(ac.id)!.config = config;
+      repo.save.mockClear();
+      audit.record.mockClear();
+      return ac.id;
+    }
+
+    it.each(['a:b', ':lead', 'trail:'])(
+      '생성: username %p → 400 config.username, 저장 · 감사 기록 없음',
+      async (username) => {
+        await expect(
+          rejectedFields(createBasic({ username, password: 'p' })),
+        ).resolves.toEqual(['config.username']);
+        expect(repo.save).not.toHaveBeenCalled();
+        expect(audit.record).not.toHaveBeenCalled();
+      },
+    );
+
+    it('생성: 비밀번호의 쌍점은 받는다 (첫 `:` 뒤는 모두 비밀번호다)', async () => {
+      const ac = await createBasic({ username: 'u', password: 'p:w' });
+      expect(repo.store.get(ac.id)?.config).toEqual({
+        username: 'u',
+        password: 'p:w',
+      });
+    });
+
+    it('생성: 쌍점과 빈 비밀번호가 함께 틀리면 한 응답에 둘 다 싣는다', async () => {
+      await expect(
+        rejectedFields(createBasic({ username: 'a:b', password: '' })),
+      ).resolves.toEqual(['config.password', 'config.username']);
+    });
+
+    it('편집: config.username 에 쌍점 → 400 · 아무것도 바꾸지 않는다', async () => {
+      const id = await seedBasic({ username: 'u', password: 'p' });
+      await expect(
+        rejectedFields(
+          service.update(
+            id,
+            WS,
+            {
+              name: 'renamed',
+              config: { username: 'a:b' },
+            } as Partial<AuthConfig>,
+            USER,
+          ),
+        ),
+      ).resolves.toEqual(['config.username']);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+      const stored = repo.store.get(id)!;
+      expect(stored.name).toBe('b');
+      expect(stored.config).toEqual({ username: 'u', password: 'p' });
+    });
+
+    it('편집: 읽지 못한(unreadable) 행에 쌍점 username 을 보내도 400 · 행은 그대로다', async () => {
+      const id = await seedBasic({
+        __unreadable: true,
+        __original_ciphertext: 'enc:v1:xx',
+      });
+      await expect(
+        rejectedFields(
+          service.update(
+            id,
+            WS,
+            {
+              name: 'renamed',
+              config: { username: 'a:b' },
+            } as Partial<AuthConfig>,
+            USER,
+          ),
+        ),
+      ).resolves.toEqual(['config.username']);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+      const stored = repo.store.get(id)!;
+      expect(stored.name).toBe('b');
+      expect(stored.config).toEqual({
+        __unreadable: true,
+        __original_ciphertext: 'enc:v1:xx',
+      });
+    });
+
+    it('편집: config.username 을 싣지 않으면 쌍점이 든 채 저장된 옛 설정도 이름을 고칠 수 있다', async () => {
+      const id = await seedBasic({ username: 'a:b', password: 'p' });
+      await service.update(
+        id,
+        WS,
+        { name: 'renamed', config: {} } as Partial<AuthConfig>,
+        USER,
+      );
+      const stored = repo.store.get(id)!;
+      expect(stored.name).toBe('renamed');
+      expect(stored.config).toEqual({ username: 'a:b', password: 'p' });
+    });
+
+    it.each(['api_key', 'bearer_token', 'hmac'] as const)(
+      '편집: %s 설정은 config.username 의 쌍점을 검사하지 않는다',
+      async (type) => {
+        const ac = await service.create(
+          WS,
+          { type, name: 'n' } as Partial<AuthConfig>,
+          USER,
+        );
+        await expect(
+          service.update(
+            ac.id,
+            WS,
+            { config: { username: 'a:b' } } as Partial<AuthConfig>,
+            USER,
+          ),
+        ).resolves.toBeDefined();
+      },
+    );
+  });
+
   // `__` 로 시작하는 키는 복호화하지 못한 설정의 표식(`__unreadable` · `__original_ciphertext`)이 쓰는
   // 이름이다. 사용자가 이 키를 넣으면 저장할 때 표식으로 읽혀 입력이 버려지거나(원래 암호문 재사용),
   // 읽을 때 표식으로 오인된다. 생성 · 편집 모두 400 으로 거부한다.
@@ -911,6 +1038,7 @@ describe('AuthConfigsService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(1),
@@ -1039,6 +1167,58 @@ describe('AuthConfigsService', () => {
         CIPHERTEXT,
       );
     });
+  });
+
+  // CONV-URL §4.1 규칙 2: 허용 목록의 sort 는 반영하고 밖의 값은 created_at 으로 폴백한다.
+  // order 는 어느 쪽이든 반영한다.
+  describe('findAll — 정렬 (CONV-URL §4.1 규칙 2)', () => {
+    function mockListQb() {
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getCount: jest.fn().mockResolvedValue(0),
+        getMany: jest.fn().mockResolvedValue([]),
+      };
+      Object.assign(repo, { createQueryBuilder: jest.fn(() => qb) });
+      return qb;
+    }
+
+    it('sort · order 가 없으면 created_at DESC 다', async () => {
+      const qb = mockListQb();
+      await service.findAll(WS, {});
+      expect(qb.orderBy).toHaveBeenCalledWith('ac.created_at', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('ac.id', 'DESC');
+    });
+
+    it.each([
+      ['name', 'ac.name'],
+      ['type', 'ac.type'],
+      ['created_at', 'ac.created_at'],
+      ['updated_at', 'ac.updated_at'],
+      ['last_used_at', 'ac.last_used_at'],
+    ])(
+      '허용 sort=%s 는 %s 로 정렬하고 order 를 반영한다',
+      async (sort, col) => {
+        const qb = mockListQb();
+        await service.findAll(WS, { sort, order: 'asc' });
+        expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+        // 비고유 컬럼이어도 id 로 동순위를 가려 offset 페이지가 안정된다.
+        expect(qb.addOrderBy).toHaveBeenCalledWith('ac.id', 'ASC');
+      },
+    );
+
+    it.each(['config', 'workspace_id', 'createdAt', 'unknown'])(
+      '허용 밖 sort=%s 는 created_at 으로 폴백하고 order 는 반영한다',
+      async (sort) => {
+        const qb = mockListQb();
+        await service.findAll(WS, { sort, order: 'asc' });
+        expect(qb.orderBy).toHaveBeenCalledWith('ac.created_at', 'ASC');
+      },
+    );
   });
 
   describe('verifyWebhookRequest', () => {
@@ -1689,6 +1869,7 @@ describe('AuthConfigsService', () => {
         addSelect: jest.fn().mockReturnThis(),
         innerJoinAndSelect: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
         setParameters: jest.fn().mockReturnThis(),
       });

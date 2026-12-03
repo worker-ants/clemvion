@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-WSEIA"
 title: "에러 코드 카탈로그 — WebSocket · EIA · Background Runs"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "690a59e4e61d56359579573f49dd832e16caff631ec715b071d176e54e2e1a2d"
+content_hash: "b23e39ebefec8b63f353433c4ee542a72326ee0b8803ce658b02cd549d837e7d"
 read_as: "approved_fallback"
-task: "CLE-T-12YQBA"
+task: "CLE-T-DD7Y00"
 source_paths: []
-mirror_sha256: "9d3d31bb49b5ef9f6984a6d297f152eb2f20f19ecb803713527e806ffb131f27"
-etag: "sha256-7414c94d5402e6bde2f8818297f3537df358863245f7d31ece4896ed656bf9da"
+mirror_sha256: "de60f42024a3e5e9f31ca2609bc247f5db282e8d6393c1691fed7d2da8aa0aa9"
+etag: "sha256-05c9d1b5d55ba5102eebe34231bc1e81799d02db06bdf8f2b6e42a0eaf6266cf"
 ---
 ## 개요
 
@@ -77,12 +77,12 @@ External Interaction API(`/api/external/*`) 전용 코드다. 외부 호출자 �
 
 ## 6.24 Background Runs REST (도메인 문서 참조)
 
-`GET /api/executions/:executionId/background-runs/:backgroundRunId`(`cursor` · `limit` query)가 내는 코드다.
+`GET /api/executions/:executionId/background-runs/:backgroundRunId`(`cursor` · `limit` query)가 내는 코드다. 이 가운데 `INVALID_CURSOR` 는 로그인 이력 조회(`GET /api/users/me/login-history`)도 낸다([Rationale](#invalid_cursor-를-로그인-이력-조회에도-쓴다)).
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 |------|--------|------|-----------|
 | `INVALID_LIMIT` | 400 | `limit` 이 1~200 밖임. 이 코드를 내는 곳은 지식 저장소 그래프 시각화(`GET /api/knowledge-bases/:id/graph/visualization`)뿐이다. Background Runs 는 이 코드를 내지 않는다. Background Runs 의 `limit` 이 범위 밖이면 요청 DTO 검증이 먼저 `VALIDATION_ERROR` 로 답한다([Rationale](#invalid_limit-의-발행처를-그래프-시각화로-좁혔다)) | [Graph RAG 「API」](../CLE-KB/CLE-KB-GRAPH.md#api) |
-| `INVALID_CURSOR` | 400 | `cursor` 를 해석하지 못함. 실행 소유권 검사보다 먼저 판정한다 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드) |
+| `INVALID_CURSOR` | 400 | `cursor` 를 해석하지 못함. 실행 소유권 검사보다 먼저 판정한다. 로그인 이력 조회(`GET /api/users/me/login-history`)도 해석하지 못한 `cursor` 에 이 코드를 낸다 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드), [감사 로그 — 로그인 이력 「조회 API」](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) |
 | `EXECUTION_NOT_FOUND` | 404 | 실행이 없거나 그 워크플로우가 요청자의 워크스페이스에 없음. EIA REST 도 같은 404 를 쓴다(§6.9 표 아래). 트리거 단위 토큰 경로의 401 은 §6.9 행이다 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드) |
 | `BACKGROUND_RUN_NOT_FOUND` | 404 | `backgroundRunId` 가 그 실행에 없음 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드) |
 
@@ -128,3 +128,13 @@ Background Runs 의 `limit` 은 요청 DTO(`@Min(1)` · `@Max(200)`)가 서비�
 - 기각한 대안: 코드를 고쳐 Background Runs 도 `INVALID_LIMIT` 을 내게 하는 안. 이 라우트만 전역 검증 파이프의 응답을 바꿔야 하고 클라이언트가 지금 받는 응답이 바뀐다.
 - 같은 초안에서 §6.7 의 `INTERACTION_TIMEOUT` 행과 «발행하지 않는다» 불릿을 걷었다. 발행처가 없던 이 이름을 enum 에서 지웠기 때문이다(NERV Task `CLE-T-P0W82J`).
 - 행은 §6.24 에 남겼다(2026-11-27 사람 결정, NERV Task `CLE-T-12YQBA`). Background Runs 의 `limit` 응답을 찾는 사람이 이 절에서 `VALIDATION_ERROR` 를 확인하게 하려는 것이다. 절 머리말은 이 경로가 내는 코드라고 적으므로 행 문장에 Background Runs 는 이 코드를 내지 않는다고 적어 어긋남을 풀었다. 기각한 대안은 행을 지식 저장소 코드가 있는 [§6.4](CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증) 로 옮기는 안이다. 이 정리는 표기와 링크만 바로잡는 일이라 행의 자리는 바꾸지 않았다.
+
+### `INVALID_CURSOR` 를 로그인 이력 조회에도 쓴다
+
+결정일: 2026-11-28
+
+로그인 이력 조회는 해석하지 못한 커서를 무시하고 첫 페이지를 돌려줬다. 사람이 두 keyset 커서 목록의 실패 계약을 400 `INVALID_CURSOR` 하나로 맞추기로 정했다(NERV Task `CLE-T-DD7Y00`, 질문 Q7 B안). 그래서 §6.24 의 `INVALID_CURSOR` 행과 절 머리말에 로그인 이력 조회를 더했다.
+
+- **새 코드를 만들지 않았다.** 두 목록에서 뜻이 같다. 서버가 그 커서를 해석하지 못했다는 것이다. 클라이언트는 한 코드로 두 목록을 함께 처리한다.
+- **절 제목은 바꾸지 않았다.** 여러 문서가 이 절의 제목 앵커를 가리키므로 머리말에 한 줄만 더했다.
+- 무시하던 동작을 버린 이유는 [감사 로그 — 로그인 이력 「손상된 커서는 400 `INVALID_CURSOR` 하나로 답한다」](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#손상된-커서는-400-invalid_cursor-하나로-답한다) 에 있다.

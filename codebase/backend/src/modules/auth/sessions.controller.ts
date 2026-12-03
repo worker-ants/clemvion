@@ -23,6 +23,7 @@ import {
   ApiForbiddenResponse,
   ApiQuery,
   ApiParam,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { ApiOkWrappedResponse } from '../../common/swagger';
 import { CurrentUser } from '../../common/decorators';
@@ -44,6 +45,17 @@ import Express from 'express';
 //   현재 세션 종료 차단은 동작하지 않았다(CLE-T-ERAJ7P). 쿠키 Path 를 넓히는 대신 경로를 옮겼다.
 //   로그인 이력은 쿠키가 필요 없어 `/api/users/me/login-history` 에 그대로 둔다.
 //   이 메모는 `//` 로 둔다. JSDoc 은 Swagger 플러그인이 공개 OpenAPI 문장으로 싣는다.
+import { recheckTooManyRequestsDescription } from './password-recheck-failure-limiter.service';
+
+/** 단일 세션 종료 라우트 한도. `@Throttle` 과 429 Swagger 설명이 같은 값을 본다. */
+const REVOKE_SESSION_THROTTLE = {
+  default: { ttl: 60_000, limit: 10 },
+} as const;
+/** 다른 세션 모두 종료 라우트 한도. */
+const REVOKE_OTHER_SESSIONS_THROTTLE = {
+  default: { ttl: 60_000, limit: 5 },
+} as const;
+
 @ApiTags('Sessions')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
@@ -77,7 +89,7 @@ export class SessionsController {
 
   @Post('auth/sessions/:familyId/revoke')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Throttle(REVOKE_SESSION_THROTTLE)
   @ApiOperation({
     summary: '단일 세션 강제 종료',
     description:
@@ -91,6 +103,11 @@ export class SessionsController {
     description: '본인 인증 누락 또는 현재 세션 self-revoke 시도',
   })
   @ApiUnauthorizedResponse({ description: '비밀번호/TOTP 불일치' })
+  @ApiTooManyRequestsResponse({
+    description: recheckTooManyRequestsDescription(
+      REVOKE_SESSION_THROTTLE.default.limit,
+    ),
+  })
   @ApiForbiddenResponse({
     description: '재인증 수단 부재 (OAuth-only + 2FA 미설정)',
   })
@@ -123,7 +140,7 @@ export class SessionsController {
 
   @Post('auth/sessions/revoke-others')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @Throttle(REVOKE_OTHER_SESSIONS_THROTTLE)
   @ApiOperation({
     summary: '다른 모든 세션 종료',
     description:
@@ -136,6 +153,11 @@ export class SessionsController {
     description: '현재 세션을 식별할 수 없음 또는 재인증 누락',
   })
   @ApiUnauthorizedResponse({ description: '비밀번호/TOTP 불일치' })
+  @ApiTooManyRequestsResponse({
+    description: recheckTooManyRequestsDescription(
+      REVOKE_OTHER_SESSIONS_THROTTLE.default.limit,
+    ),
+  })
   @ApiForbiddenResponse({ description: '재인증 수단 부재' })
   async revokeOtherSessions(
     @CurrentUser() user: JwtPayload,
@@ -179,10 +201,13 @@ export class SessionsController {
     required: false,
     type: String,
     description:
-      '이전 페이지 마지막 항목의 ISO timestamp + id (예: 2026-05-12T03:14:00.000Z|uuid)',
+      '이전 응답의 `nextCursor` 를 그대로 넘긴다. 형식은 opaque 다. 해석할 수 없는 값이면 400 `INVALID_CURSOR` 다.',
   })
   @ApiOkWrappedResponse(LoginHistoryPageDto, {
     description: '로그인 이력 페이지',
+  })
+  @ApiBadRequestResponse({
+    description: '`cursor` 를 해석할 수 없다(`INVALID_CURSOR`)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패' })
   async getLoginHistory(

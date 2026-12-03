@@ -157,6 +157,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.completed',
+      status: 'completed',
     };
     const messages = renderTelegramMessages(event, {
       ...BASE_CONFIG,
@@ -173,6 +174,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.completed',
+      status: 'completed',
     };
     const m = renderTelegramMessages(event, BASE_CONFIG);
     expect(m[0].body.kind).toBe('text');
@@ -182,6 +184,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.failed',
+      status: 'failed',
       error: {
         code: 'HTTP_TRANSPORT_FAILED',
         message: 'ENOTFOUND api.internal',
@@ -201,6 +204,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.failed',
+      status: 'failed',
       error: {
         code: 'HTTP_4XX',
         message: 'x',
@@ -218,6 +222,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.failed',
+      status: 'failed',
       error: { code: 'LLM_RATE_LIMIT', message: 'x' },
     };
     const m = renderTelegramMessages(event, {
@@ -232,6 +237,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.cancelled',
+      status: 'cancelled',
       result: { cancelledBy: 'user' },
     };
     const m = renderTelegramMessages(event, BASE_CONFIG);
@@ -244,6 +250,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.cancelled',
+      status: 'cancelled',
       result: { cancelledBy: 'system' },
       error: {
         code: 'RESUME_INCOMPATIBLE_STATE',
@@ -264,6 +271,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.cancelled',
+      status: 'cancelled',
       result: { cancelledBy: 'system' },
       error: {
         code: 'RESUME_CHECKPOINT_MISSING',
@@ -282,6 +290,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.cancelled',
+      status: 'cancelled',
       result: { cancelledBy: 'system' },
       error: {
         code: 'RESUME_INCOMPATIBLE_STATE',
@@ -300,6 +309,7 @@ describe('renderTelegramMessages', () => {
     const event: EiaEvent = {
       ...BASE_EVENT_FIELDS,
       type: 'execution.cancelled',
+      status: 'cancelled',
       result: { cancelledBy: 'system' },
       error: { code: 'SOME_OTHER_CODE', message: 'cancelled by system' },
     };
@@ -1286,7 +1296,11 @@ describe('languageHints 빈 문자열 덮어쓰기 → 기본 문구', () => {
 
   it('executionCompleted 가 빈 문자열이면 완료 기본 문구를 보낸다', () => {
     const m = renderTelegramMessages(
-      { ...BASE_EVENT_FIELDS, type: 'execution.completed' },
+      {
+        ...BASE_EVENT_FIELDS,
+        type: 'execution.completed',
+        status: 'completed',
+      },
       { ...BASE_CONFIG, languageHints: { executionCompleted: '' } },
     );
     expect(textOf(m)).toBe('워크플로우가 완료되었습니다\\.');
@@ -1294,7 +1308,11 @@ describe('languageHints 빈 문자열 덮어쓰기 → 기본 문구', () => {
 
   it('executionCancelled 가 빈 문자열이면 취소 기본 문구를 보낸다', () => {
     const m = renderTelegramMessages(
-      { ...BASE_EVENT_FIELDS, type: 'execution.cancelled' } as EiaEvent,
+      {
+        ...BASE_EVENT_FIELDS,
+        type: 'execution.cancelled',
+        status: 'cancelled',
+      } as EiaEvent,
       { ...BASE_CONFIG, languageHints: { executionCancelled: '' } },
     );
     expect(textOf(m)).toBe('워크플로우가 취소되었습니다\\.');

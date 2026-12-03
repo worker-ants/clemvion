@@ -259,12 +259,19 @@ describe('HttpRequestHandler', () => {
         context,
       )) as unknown as {
         port: string;
-        output: { response: { error: string } };
+        output: Record<string, unknown> & {
+          error: { code: string; message: string };
+        };
         meta: { statusCode: number };
       };
 
       expect(result.port).toBe('error');
-      expect(result.output.response.error).toBe('Network error');
+      expect(result.output.error.code).toBe('HTTP_TRANSPORT_FAILED');
+      expect(result.output.error.message).toBe('Network error');
+      // 옛 호환 필드 `output.response: { error }` 는 걷었다(CLE-T-RR16EK). 응답이
+      // 없으니 `response` · `responseHeaders` 둘 다 키가 없다.
+      expect(result.output).not.toHaveProperty('response');
+      expect(result.output).not.toHaveProperty('responseHeaders');
       expect(result.meta.statusCode).toBe(0);
     });
 
@@ -1668,6 +1675,69 @@ describe('HttpRequestHandler', () => {
         expect(
           new URL(result.output.error.details.url).searchParams.get('page'),
         ).toBe('2');
+      });
+    });
+
+    describe('userinfo masking in error details (CLE-T-RR16EK)', () => {
+      const USERINFO_URL = 'https://alice:pa55w0rd@api.example.com/x';
+      type ErrorResult = {
+        port: string;
+        output: {
+          error: { code: string; details: { url: string } };
+        };
+      };
+
+      async function run(url = USERINFO_URL): Promise<ErrorResult> {
+        return (await handler.execute(
+          null,
+          { method: 'GET', url },
+          context,
+        )) as unknown as ErrorResult;
+      }
+
+      function expectNoUserinfo(result: ErrorResult, code: string) {
+        expect(result.port).toBe('error');
+        expect(result.output.error.code).toBe(code);
+        const detailsUrl = result.output.error.details.url;
+        expect(detailsUrl).not.toContain('alice');
+        expect(detailsUrl).not.toContain('pa55w0rd');
+        expect(detailsUrl).not.toContain('@');
+        const parsed = new URL(detailsUrl);
+        expect(parsed.username).toBe('');
+        expect(parsed.password).toBe('');
+      }
+
+      it.each([
+        [404, 'HTTP_4XX'],
+        [502, 'HTTP_5XX'],
+      ])(
+        'strips user:pass@ from details.url on HTTP %d',
+        async (status, code) => {
+          global.fetch = jest.fn().mockResolvedValue({
+            ok: false,
+            status,
+            statusText: 'Failed',
+            headers: new Headers(),
+            json: jest.fn().mockResolvedValue({}),
+          });
+
+          expectNoUserinfo(await run(), code);
+        },
+      );
+
+      it('strips user:pass@ from details.url on transport failure', async () => {
+        global.fetch = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+
+        expectNoUserinfo(await run(), 'HTTP_TRANSPORT_FAILED');
+      });
+
+      it('strips user:pass@ from details.url when the preflight guard blocks', async () => {
+        global.fetch = jest.fn();
+
+        const result = await run('https://alice:pa55w0rd@10.0.0.5/x');
+
+        expect(global.fetch).not.toHaveBeenCalled();
+        expectNoUserinfo(result, 'HTTP_BLOCKED');
       });
     });
 

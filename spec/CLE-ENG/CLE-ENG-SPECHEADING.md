@@ -2,27 +2,27 @@
 id: "CLE-ENG-SPECHEADING"
 title: "스펙 문서 제목과 앵커 규약"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "f6d437a4370edca605b0b3cc23828c1f14f89ce70e64e0cef392ab9eae0da375"
+content_hash: "578b9596b72da808e30fc9103ed21c860c27f04f63dae73739e0bee884acd677"
 read_as: "approved_fallback"
-task: "CLE-T-6YGW3B"
+task: "CLE-T-2HNDYJ"
 source_paths: []
-mirror_sha256: "0235113887750177ff9a3b83b76b9a60ab2689e2ac46627031f54f077cbac217"
-etag: "sha256-3495972f68c76549894eda125c7def4d6a50612aa28762a3228ab4875c410a55"
+mirror_sha256: "2eadf44b29c39dd88509e42f328cf7f7b7bcb5ebcb7b634be9330fa747d0dc9a"
+etag: "sha256-80e454a30b35095bd0b2b64bd7b74c7773d580c53dbb24587cb5d6097be693c3"
 ---
-> 구현 상태: 일부 적용(계정 문서 · 초안 저장 가드) · 원문: 없음 · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 일부 적용(계정 문서 · 초안 저장 가드 · 미러 앵커 래칫) · 원문: 없음 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
 스펙 문서의 제목은 링크 앵커가 된다. 제목 문구가 바뀌면 앵커가 바뀌고, 그 앵커를 가리키던 링크가 끊긴다. 이 규약은 제목에 무엇을 넣지 않는지와 제목을 고칠 때 링크를 어떻게 다루는지를 정한다. 대상은 NERV 에 올라가는 모든 스펙 문서(`CLE-*`)다.
 
-이 문서는 [개발 규약](CLE-ENG.md) 영역의 문서다. 코드 주석과 거버넌스 문서의 링크 앵커가 실제로 이어지는지는 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) 의 스펙 문서 저장소 무결성 가드가 검사한다. 스펙 문서끼리 가리키는 앵커는 그 가드가 보지 않는다.
+이 문서는 [개발 규약](CLE-ENG.md) 영역의 문서다. 코드 주석과 거버넌스 문서의 링크 앵커가 실제로 이어지는지는 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) 의 스펙 문서 저장소 무결성 가드가 검사한다. 스펙 문서끼리 가리키는 앵커는 그 가드가 보지 않는다. 그 앵커는 미러를 받는 PR 에서 CI 의 미러 앵커 래칫이 검사한다.
 
 ## 규칙
 
@@ -39,7 +39,7 @@ etag: "sha256-3495972f68c76549894eda125c7def4d6a50612aa28762a3228ab4875c410a55"
 
 ## 기계 검사와 사람 검토
 
-- 코드 주석과 거버넌스 문서에서 끊긴 앵커는 스펙 문서 저장소 무결성 가드가 잡는다. 스펙 문서끼리 가리키는 앵커는 기계 검사가 없다. 제목을 고치는 초안 작성자가 들어오는 링크를 찾아 고치고 초안 검토가 본다(규칙 3).
+- 코드 주석과 거버넌스 문서에서 끊긴 앵커는 스펙 문서 저장소 무결성 가드가 잡는다. 스펙 문서끼리 가리키는 앵커는 미러를 받는 PR 에서 CI `spec-mirror-integrity` 잡의 앵커 래칫(`anchor_check.py`)이 본다. 기준선은 0 이고 새로 끊긴 링크는 CI 가 막는다. 초안을 저장할 때는 검사하지 않으므로 제목을 고치는 초안 작성자가 들어오는 링크를 찾아 고치고 초안 검토가 본다(규칙 3).
 - 에이전트가 초안을 저장할 때 날짜가 붙은 제목이 늘면 초안 저장 가드가 막는다(규칙 1). 기준은 같은 문서 미러의 날짜 제목 수이고 새 문서는 0 이다. 이미 있는 날짜 제목은 옮겨 가는 동안 막지 않는다. 코드 블록 안의 `#` 줄과 `결정일:` 줄은 제목으로 세지 않는다.
 - 사람이 웹에서 쓴 초안과 `결정일:` 줄의 자리(규칙 2)는 초안 검토와 일관성 검토가 본다.
 
@@ -51,6 +51,15 @@ etag: "sha256-3495972f68c76549894eda125c7def4d6a50612aa28762a3228ab4875c410a55"
 - `.claude/hooks/_lib/spec_heading.py`
 - `.claude/hooks/_lib/spec_draft.py`
 - `.claude/tests/test_spec_heading_date.py`
+
+미러 앵커 래칫(규칙 3):
+
+- `.claude/tools/nerv-mirror/anchor_check.py`
+- `.claude/tools/nerv-mirror/slug_ranges.py`
+- `.claude/tools/nerv-mirror/anchor_baseline.json`
+- `.claude/hooks/_lib/md_lines.py` (코드 블록 울타리와 ATX 제목 판정. 초안 저장 가드의 날짜 제목 판정도 쓴다)
+- `.claude/tests/test_spec_anchor_check.py`
+- `.github/workflows/spec-link-checks.yml` (`spec-mirror-integrity` 잡의 앵커 래칫 단계, `spec-link-integrity` 잡의 slug 대조 단계)
 
 ## Rationale
 
@@ -80,3 +89,18 @@ etag: "sha256-3495972f68c76549894eda125c7def4d6a50612aa28762a3228ab4875c410a55"
 
 - 날짜 제목이 하나라도 있으면 막는다: 옮겨 가기 전인 201편을 고치는 모든 초안이 날짜 제목과 무관한 수정에서도 막힌다.
 - 미러 CI 검사로만 잡는다: 승인된 뒤 미러를 받을 때에야 드러나 초안을 다시 열어야 한다. 웹에서 쓴 초안까지 잡는 CI 검사는 필요하면 따로 더한다.
+
+### 앵커 검사는 미러 CI 래칫으로 둔다
+
+결정일: 2026-11-28
+
+제목을 고쳐 앵커가 바뀌면 끊기는 쪽은 다른 문서의 링크다. 초안 하나를 저장하는 시점에는 그 링크를 같은 초안에서 고칠 수 없다. 다른 문서에 열린 초안의 제목은 미러에 없어서 링크가 가리킬 앵커도 확정할 수 없다. 그래서 승인본을 미러로 받는 PR 에서 CI 가 미러 전체의 링크를 검사한다(CLE-T-9X3K5D). 기준선 파일에 있는 끊긴 링크만 허용하고 기준선은 줄어들기만 한다.
+
+도입 시점(main `ab1328eea`)에는 날짜가 붙은 Rationale 제목을 가리키는 링크 40개가 끊겨 있었다. 이 링크를 기준선에 넣고 시작했고, 24차 미러 PR 들이 모두 고쳐 지금 기준선은 0 이다.
+
+앵커 slug 규칙은 프런트 `spec-links.ts`(mdast 와 github-slugger 2.0.0)와 같게 맞췄다. 두 구현이 어긋나면 `test_spec_anchor_check.py` 의 대조 테스트가 잡는다. 이 테스트는 CLE-T-NN0DVE 부터 CI `spec-link-integrity` 잡에서 건너뛰지 않고 돈다.
+
+기각한 대안:
+
+- 초안 저장 훅에서 검사한다: 끊기는 링크가 다른 문서에 있어 같은 초안에서 고칠 수 없고, 다른 문서에 열린 초안의 제목도 알 수 없다. 초안을 저장할 때마다 미러 전체를 읽는 비용도 든다.
+- 처음부터 끊긴 링크 0 을 요구한다: 도입 시점에 끊긴 링크가 40개 있어서 모두 고치기 전까지 모든 미러 PR 이 막힌다.

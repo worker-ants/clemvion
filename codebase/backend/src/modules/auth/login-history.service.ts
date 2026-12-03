@@ -5,7 +5,10 @@ import {
   LoginHistory,
   LoginHistoryEvent,
 } from './entities/login-history.entity';
-import { isUuidShaped } from '../../common/utils/uuid';
+import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+} from '../../common/utils/keyset-cursor';
 import { deriveDeviceLabel } from './utils/device-label';
 import {
   LoginHistoryItemDto,
@@ -34,33 +37,6 @@ const RETENTION_DAYS = 180;
 /** prune 호출 1회당 최대 삭제 row 수. 잠금 경합 + WAL 팽창 완화. */
 const PRUNE_BATCH = 1000;
 const PRUNE_MAX_BATCHES = 50;
-
-/**
- * cursor 인코딩: `<iso>|<id>` — `created_at` 단독 사용 시 동일 밀리초 충돌 가능성을 막기 위해
- * id 까지 묶어 secondary tiebreaker 로 사용한다. 손상된 cursor 는 무시하고 첫 페이지부터.
- */
-function encodeCursor(row: LoginHistory): string {
-  return `${row.createdAt.toISOString()}|${row.id}`;
-}
-function decodeCursor(
-  raw: string | undefined,
-): { ts: Date; id: string } | null {
-  if (!raw) return null;
-  const [iso, id] = raw.split('|');
-  if (!iso || !id) return null;
-  const ts = new Date(iso);
-  if (Number.isNaN(ts.getTime())) return null;
-  // **id 도 검증한다** — `lh.id` 는 `uuid` 컬럼이라 파싱 불가 값이 바인딩되면 22P02 → 500
-  // 마스킹이 된다. 왜 `isUuidShaped` 이고 `isValidUuid` 가 아닌지, 왜 필터 대신 입구에서
-  // 막는지는 **`isUuidShaped` 의 JSDoc 이 SoT** 다 (같은 근거를 세 곳에 복제해 세 라운드
-  // 연속 지적받았다 — `review/code/2026/09/13/00_13_51` maintainability W2).
-  //
-  // 처분은 이 디코더의 **다른 실패 모드와 같다** — 무시하고 1페이지. 형제
-  // `background-runs.service.ts` 의 `decodeCursor` 는 같은 상황에서 400 `INVALID_CURSOR` 를
-  // 던진다(계약이 다르다). 통일은 관측 가능한 동작 변경이라 제품 결정이고, 별 건으로 등재했다.
-  if (!isUuidShaped(id)) return null;
-  return { ts, id };
-}
 
 @Injectable()
 export class LoginHistoryService {
@@ -106,6 +82,8 @@ export class LoginHistoryService {
   }
 
   async findForUser(query: LoginHistoryQuery): Promise<LoginHistoryPageDto> {
+    // 손상된 커서는 400 `INVALID_CURSOR` 다. 쿼리를 만들기 전에 푼다.
+    const cursor = decodeKeysetCursor(query.cursor);
     const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const qb = this.repository
       .createQueryBuilder('lh')
@@ -114,7 +92,6 @@ export class LoginHistoryService {
       .addOrderBy('lh.id', 'DESC')
       .take(limit + 1);
 
-    const cursor = decodeCursor(query.cursor);
     if (cursor) {
       qb.andWhere('(lh.created_at, lh.id) < (:cursorTs, :cursorId)', {
         cursorTs: cursor.ts,
@@ -127,8 +104,15 @@ export class LoginHistoryService {
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
     return {
       items: pageRows.map((row) => this.toDto(row)),
-      nextCursor: hasMore ? encodeCursor(pageRows[pageRows.length - 1]) : null,
+      nextCursor: hasMore ? this.cursorOf(pageRows[pageRows.length - 1]) : null,
     };
+  }
+
+  /**
+   * 다음 페이지 커서. `created_at` 이 같은 행을 가르려고 id 를 함께 싣는다.
+   */
+  private cursorOf(row: LoginHistory): string {
+    return encodeKeysetCursor(row.createdAt, row.id);
   }
 
   /**

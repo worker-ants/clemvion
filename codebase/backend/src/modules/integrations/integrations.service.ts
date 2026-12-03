@@ -55,6 +55,7 @@ import {
   buildOauthCallbackUrl,
 } from './third-party-oauth.constants';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
+import { pickSortColumn } from '../../common/utils/list-sort';
 import {
   ListIntegrationsQueryDto,
   CreateIntegrationDto,
@@ -154,6 +155,17 @@ export type EntityAwareTester = (
 
 /** email(SMTP) 연결 테스트의 connection/greeting/socket 공통 타임아웃 (ms). */
 const SMTP_TEST_TIMEOUT_MS = 10_000;
+
+/** 통합 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2). */
+const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
+  name: 'i.name',
+  service_type: 'i.service_type',
+  status: 'i.status',
+  created_at: 'i.created_at',
+  updated_at: 'i.updated_at',
+  last_used_at: 'i.last_used_at',
+  token_expires_at: 'i.token_expires_at',
+};
 
 /**
  * 프로세스 안에서 동시에 도는 연결 테스트의 상한 — transport 테스터(mcp · email · database · http)와 entity tester
@@ -614,7 +626,16 @@ export class IntegrationsService {
     userId: string,
     query: ListIntegrationsQueryDto,
   ): Promise<PaginatedResponseDto<PublicIntegration>> {
-    const { page = 1, limit = 20, q, scope, serviceType, status } = query;
+    const {
+      page = 1,
+      limit = 20,
+      q,
+      scope,
+      serviceType,
+      status,
+      sort,
+      order = 'desc',
+    } = query;
 
     // 남의 personal 은 SQL 에서 거른다 — 메모리에서 거르면 페이지네이션 total 이 그것까지 센다(spec §8).
     const qb = this.integrationRepository
@@ -708,7 +729,13 @@ export class IntegrationsService {
       );
     }
 
-    qb.orderBy('i.created_at', 'DESC');
+    // 허용 밖 sort 는 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2).
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가린다. NULL 위치는 PostgreSQL 기본을 따른다.
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    qb.orderBy(
+      pickSortColumn(INTEGRATION_SORT_COLUMNS, sort, 'i.created_at'),
+      direction,
+    ).addOrderBy('i.id', direction);
 
     const totalItems = await qb.getCount();
     const rows = await qb

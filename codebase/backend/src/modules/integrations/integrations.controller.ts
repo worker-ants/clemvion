@@ -18,6 +18,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiNoContentResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
@@ -156,6 +157,13 @@ export class IntegrationsController {
     summary: '통합 목록 조회',
     description:
       '현재 워크스페이스에 등록된 통합 목록을 페이지네이션으로 조회합니다. 서비스 타입, 상태, 범위(개인/조직)로 필터링할 수 있습니다. 다른 멤버의 개인(personal) 통합은 목록에 나오지 않습니다.',
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    description:
+      '정렬 컬럼. name · service_type · status · created_at · updated_at · last_used_at · token_expires_at 중 하나다. 그 밖의 값은 created_at 으로 정렬하고 order 는 그대로 반영한다.',
+    example: 'created_at',
   })
   @ApiOkPaginatedResponse(IntegrationDto, {
     description: '통합 목록 및 페이지네이션 메타',

@@ -312,6 +312,20 @@ export function CarouselContent({ data, config, selectedButtonId, onPortButtonCl
   );
 }
 
+/** 축 눈금과 축 라벨 글자 크기(px). */
+const AXIS_FONT_SIZE = 11;
+/** X축 라벨이 있을 때의 X축 높이(px). recharts 기본 30 으로는 눈금 줄 아래에 라벨 한 줄이 들어가지 않는다. */
+const X_AXIS_HEIGHT_WITH_LABEL = 40;
+/** Y축 라벨을 세로로 세우는 각도. `insideLeft` 에 두어 기본 Y축 너비 안에 들어가게 한다. */
+const Y_AXIS_LABEL_ANGLE = -90;
+
+/** 축 정의의 `label` 이 공백이 아닌 문자열일 때만 돌려준다(REQ-CHART-006). */
+function axisLabelOf(axis: unknown): string | undefined {
+  if (typeof axis !== "object" || axis === null) return undefined;
+  const label = (axis as { label?: unknown }).label;
+  return typeof label === "string" && label.trim() !== "" ? label : undefined;
+}
+
 export function ChartContent({
   data,
   config,
@@ -341,6 +355,28 @@ export function ChartContent({
         }))
       : [{ key: "y", name: undefined, color: colors[0] }];
   const showLegend = series.length > 0;
+  // 축 라벨은 bar · line · area 에만 그린다. pie · donut 에는 축이 없다.
+  const xLabel = axisLabelOf(config?.xAxis);
+  const yLabel = axisLabelOf(config?.yAxis);
+  const xAxisProps = {
+    dataKey: "x",
+    tick: { fontSize: AXIS_FONT_SIZE },
+    ...(xLabel !== undefined && {
+      height: X_AXIS_HEIGHT_WITH_LABEL,
+      label: { value: xLabel, position: "insideBottom" as const, fontSize: AXIS_FONT_SIZE },
+    }),
+  };
+  const yAxisProps = {
+    tick: { fontSize: AXIS_FONT_SIZE },
+    ...(yLabel !== undefined && {
+      label: {
+        value: yLabel,
+        angle: Y_AXIS_LABEL_ANGLE,
+        position: "insideLeft" as const,
+        fontSize: AXIS_FONT_SIZE,
+      },
+    }),
+  };
 
   const renderChart = () => {
     switch (chartType) {
@@ -348,8 +384,8 @@ export function ChartContent({
         return (
           <LineChart data={rows}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey="x" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis {...xAxisProps} />
+            <YAxis {...yAxisProps} />
             <Tooltip />
             {showLegend && <Legend />}
             {marks.map((m) => (
@@ -361,8 +397,8 @@ export function ChartContent({
         return (
           <AreaChart data={rows}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey="x" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis {...xAxisProps} />
+            <YAxis {...yAxisProps} />
             <Tooltip />
             {showLegend && <Legend />}
             {marks.map((m) => (
@@ -397,8 +433,8 @@ export function ChartContent({
         return (
           <BarChart data={rows}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey="x" tick={{ fontSize: 11 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis {...xAxisProps} />
+            <YAxis {...yAxisProps} />
             <Tooltip />
             {showLegend && <Legend />}
             {marks.map((m) => (

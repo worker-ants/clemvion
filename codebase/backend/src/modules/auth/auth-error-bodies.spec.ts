@@ -19,6 +19,10 @@ describe('AUTH_ERROR_BODIES', () => {
         code: 'PASSWORD_INVALID',
         message: 'The password is incorrect.',
       },
+      recheckRateLimited: {
+        code: 'RATE_LIMITED',
+        message: 'Too many incorrect confirmation attempts. Try again later.',
+      },
       emailTaken: {
         code: 'RESOURCE_CONFLICT',
         message: 'Email already registered',

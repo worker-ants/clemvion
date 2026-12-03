@@ -175,8 +175,9 @@ describe('ExecutionEngineService', () => {
     // e2e `node-cancellation-propagation.e2e-spec.ts` 가 "stop 후 하류 노드 미도달" 을
     // 관측했으나 **어느 코드가 그것을 보장하는지 특정되지 않았다**(2026-07-24 ai-review 2R,
     // 독립 reviewer 3명 수렴). 후보 2개는 이미 반증됐다:
-    //   · `context.abortSignal?.throwIfAborted()` — `abortSignal:` 대입이
-    //     `parallel-executor.ts:245` 한 곳뿐이라 선형 경로에서 항상 undefined.
+    //   · `context.abortSignal?.throwIfAborted()` — 당시(2026-07-24)에는 선형 경로에 신호가 없었다.
+    //     지금은 서버 쪽 중단용 신호가 있지만 외부 cancel 은 여전히 신호를 보내지 않으므로
+    //     행 재조회가 보장한다.
     //   · "guarded UPDATE" — §7.5 resume-claim 전용 sentinel.
     // 본 테스트는 그 계약을 **엔진 레벨에서 직접** 고정한다(ms 단위 mock, 실 인프라 무관).
     it('노드 1 실행 중 Execution 이 외부에서 cancelled 로 바뀌면 하류 노드는 dispatch 되지 않는다', async () => {

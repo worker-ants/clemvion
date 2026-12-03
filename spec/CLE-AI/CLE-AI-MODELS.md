@@ -2,19 +2,19 @@
 id: "CLE-AI-MODELS"
 title: "모델 설정"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "d5a349dc343959621d205a8242b4d2ccb09e9fdf7362aa447e88d23c0a3a79f4"
+content_hash: "99cd6cdbb836a1f5cd9ea8e017accb8082200e9af3b1348df145af1a56b48580"
 read_as: "approved_fallback"
-task: "CLE-T-N0K4SE"
+task: "CLE-T-1G6VGJ"
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "7169044404e88763bbb3f63c2f582ff2c7312a6fd8b4baa05a8cef83c88db960"
-etag: "sha256-af985ad041d7201886816b3ae36b0eb1e0d0c6b5e4c07aa494d73becfdf2f1cc"
+mirror_sha256: "6e84b2d50e196daa19b01c7aed95b20851c5ea6237cfa50e715e76c8c6c0f52f"
+etag: "sha256-2397da97b3b656cc0132e6fcf8c9e248830151267e7c9d3077225d677da70c58"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -190,7 +190,7 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 
 | 메서드 | 경로 | 설명 | 최소 역할 |
 |--------|------|------|-----------|
-| GET | `/api/model-configs?kind=chat\|embedding\|rerank` | 모델 설정 목록. 쿼리: `kind`, `page`, `limit`, `sort`, `order`, `search`. 목록 응답 형식은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 을 따른다 | 뷰어 |
+| GET | `/api/model-configs?kind=chat\|embedding\|rerank` | 모델 설정 목록. 쿼리: `kind`, `page`, `limit`, `sort`, `order`, `search`. 목록 응답 형식은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 을 따른다. `sort` 는 `name` · `provider` · `created_at` · `updated_at` 이고 기본은 `created_at` `desc` 다. 기본 설정은 정렬과 무관하게 맨 앞에 온다. 그 밖의 값은 [§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 규칙 2 대로 `created_at` 으로 폴백한다 | 뷰어 |
 | POST | `/api/model-configs` | 모델 설정 추가. 본문에 `kind` 를 싣는다 | 편집자 |
 | GET | `/api/model-configs/:id` | 상세 조회 | 뷰어 |
 | PATCH | `/api/model-configs/:id` | 수정 | 편집자 |
