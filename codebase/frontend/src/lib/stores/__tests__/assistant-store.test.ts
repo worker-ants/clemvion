@@ -449,6 +449,23 @@ describe("assistant-store", () => {
       useAssistantStore.getState().clearDraftToRestore();
       expect(useAssistantStore.getState().draftToRestore).toBeNull();
     });
+
+    it("워크플로를 바꾸면 되돌릴 글을 비운다", async () => {
+      vi.spyOn(assistantApi, "getLatestSession").mockResolvedValue(null);
+      vi.spyOn(assistantApi, "listSessions").mockResolvedValue([]);
+      useAssistantStore.setState({
+        currentWorkflowId: "wf-a",
+        draftToRestore: "A 에서 못 보낸 글",
+      });
+      await useAssistantStore.getState().setWorkflow("wf-b");
+      expect(useAssistantStore.getState().draftToRestore).toBeNull();
+    });
+
+    it("reset 이 되돌릴 글을 비운다", () => {
+      useAssistantStore.setState({ draftToRestore: "hello" });
+      useAssistantStore.getState().reset();
+      expect(useAssistantStore.getState().draftToRestore).toBeNull();
+    });
   });
 
   describe("applyAutoResumeEvent", () => {

@@ -10,6 +10,7 @@ import {
   isAssistantContentBlank,
   parseHistoryMessages,
 } from "@/lib/conversation/conversation-utils";
+import { CT_S18_KB_TOOL } from "./fixtures/conversation-scenarios";
 import type {
   ConversationItem,
   NodeResult,
@@ -56,7 +57,7 @@ describe("ConversationInspector SummaryView — tool 메시지 렌더링", () =>
   // [대화 미리보기](CLE-EXEC-PREVIEW) REQ-CONVPV-009 「세 가지 구분 신호」(CT-S18 b) —
   // 🔎 `rag` 줄은 점선 컨테이너, 단독 🔧 도구 줄은 실선이라 컨테이너 신호가 다르다.
   it("CT-S18(b): 단독 도구 줄은 실선, 같은 턴 🔎 rag 줄은 점선 컨테이너다", () => {
-    const kbTool = "kb_0b6c2e1a_6d1f_4c1e_9a63_2f3d4e5f6a7b";
+    const kbTool = CT_S18_KB_TOOL;
     const items: ConversationItem[] = [
       makeItem({
         type: "rag",

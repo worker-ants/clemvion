@@ -1407,6 +1407,7 @@ describe("system_error source — threadTurnsToConversationItems + parseHistoryM
 // 같은 호출의 🔧 `tool` 행과 보여 주는 단위가 달라 별도 행으로 구분한다 (「세 가지 구분 신호」).
 describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
   // 실제 지식 저장소 도구 이름 형식 `kb_<KB id>` (백엔드 `kbToolName`).
+  // src/lib 는 @/components 를 import 할 수 없어(레이어 가드) fixture 의 CT_S18_KB_TOOL 과 같은 값을 따로 둔다.
   const KB_TOOL = "kb_0b6c2e1a_6d1f_4c1e_9a63_2f3d4e5f6a7b";
   const src = (name: string) => ({
     chunkId: `c-${name}`,

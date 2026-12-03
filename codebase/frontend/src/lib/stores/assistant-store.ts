@@ -139,6 +139,35 @@ function isSessionNotFound(error: unknown): boolean {
 }
 
 /**
+ * [어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR) — 세션이 삭제돼 보내지 못했다.
+ * 만료 안내를 띄우고 새 대화를 시작한다. 보낸 글은 입력창에 되돌리고
+ * 자동으로 다시 보내지 않는다. 삭제된 세션 id 는 남기지 않아서 새 세션을
+ * 만들지 못해도 다음 전송이 세션을 새로 만든다.
+ */
+async function handleSessionExpired(
+  set: (partial: Partial<AssistantState>) => void,
+  get: () => AssistantState,
+  content: string,
+  error: unknown,
+): Promise<void> {
+  console.warn("Assistant session not found; starting a new one", error);
+  set({
+    sessionId: null,
+    sessionTitle: null,
+    messages: [],
+    error: null,
+    draftToRestore: content,
+  });
+  toast.info(
+    translate(
+      useLocaleStore.getState().locale,
+      "assistant.sessionExpiredToast",
+    ),
+  );
+  await get().newSession();
+}
+
+/**
  * Convert a persisted message from the server into the in-memory shape the
  * panel renders. Plan cards are reconstructed from the `plan` JSON snapshot,
  * and step statuses are re-derived from tool_calls that reference the plan
@@ -228,6 +257,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       sessionTitle: null,
       messages: [],
       error: null,
+      draftToRestore: null,
     });
     try {
       const latest = await assistantApi.getLatestSession(workflowId);
@@ -408,25 +438,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       );
     } catch (error) {
       if (!abort.signal.aborted && isSessionNotFound(error)) {
-        // [어시스턴트 에러 처리](CLE-WF-ASSIST-ERROR) — 세션이 삭제돼 보내지 못했다.
-        // 만료 안내를 띄우고 새 대화를 시작한다. 보낸 글은 입력창에 되돌리고
-        // 자동으로 다시 보내지 않는다. 삭제된 세션 id 는 남기지 않아서 새 세션을
-        // 만들지 못해도 다음 전송이 세션을 새로 만든다.
-        console.warn("Assistant session not found; starting a new one", error);
-        set({
-          sessionId: null,
-          sessionTitle: null,
-          messages: [],
-          error: null,
-          draftToRestore: content,
-        });
-        toast.info(
-          translate(
-            useLocaleStore.getState().locale,
-            "assistant.sessionExpiredToast",
-          ),
-        );
-        await get().newSession();
+        await handleSessionExpired(set, get, content, error);
       } else if (!abort.signal.aborted) {
         console.error("Assistant stream failed", error);
         set((s) => ({
@@ -515,6 +527,7 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       streamingMessageId: null,
       error: null,
       abortController: null,
+      draftToRestore: null,
     }),
 }));
 
