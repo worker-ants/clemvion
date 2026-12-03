@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Plus, X, ChevronDown, ChevronRight } from "lucide-react";
 import { ButtonListEditor, type ButtonDef } from "./shared/button-list-editor";
 import { ChartColorsInput } from "./chart-colors-input";
+import { ChartPreview } from "./chart-preview";
 import { useT } from "@/lib/i18n";
 
 type Config = Record<string, unknown>;
@@ -369,6 +370,7 @@ export function ChartConfig({ config, onChange }: { config: Config; onChange: On
         value={config.colors}
         onChange={(colors) => onChange({ ...config, colors })}
       />
+      <ChartPreview config={config} />
 
       <ButtonsConfig config={config} onChange={onChange} />
     </div>
