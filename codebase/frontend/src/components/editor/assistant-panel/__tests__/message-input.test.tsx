@@ -44,4 +44,32 @@ describe("MessageInput — 보내지 못한 글 되돌리기", () => {
     );
     expect(textarea.value).toBe("hello");
   });
+
+  it("입력창이 공백뿐이면 보낸 글로 채운다", () => {
+    const onDraftRestored = vi.fn();
+    const { rerender } = render(
+      <MessageInput {...baseProps} restoreDraft={null} onDraftRestored={onDraftRestored} />,
+    );
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "   " } });
+    rerender(
+      <MessageInput {...baseProps} restoreDraft="보낸 글" onDraftRestored={onDraftRestored} />,
+    );
+    expect(textarea.value).toBe("보낸 글");
+    expect(onDraftRestored).toHaveBeenCalledTimes(1);
+  });
+
+  it("입력창에 글이 있으면 보낸 글을 앞에 붙이고 지금 글은 지우지 않는다", () => {
+    const onDraftRestored = vi.fn();
+    const { rerender } = render(
+      <MessageInput {...baseProps} restoreDraft={null} onDraftRestored={onDraftRestored} />,
+    );
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "새로 쓰는 글" } });
+    rerender(
+      <MessageInput {...baseProps} restoreDraft="보낸 글" onDraftRestored={onDraftRestored} />,
+    );
+    expect(textarea.value).toBe("보낸 글\n새로 쓰는 글");
+    expect(onDraftRestored).toHaveBeenCalledTimes(1);
+  });
 });
