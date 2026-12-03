@@ -618,14 +618,25 @@ describe('WebAuthnService', () => {
         expect(userRepo.findOne.mock.invocationCallOrder[0]).toBeLessThan(
           credentialRepo.findOne.mock.invocationCallOrder[0],
         );
+        // 잠금 대기 상한(5초)은 사용자 행 잠금보다 먼저 걸려야 그 대기에도 적용된다.
+        expect(managerQuery).toHaveBeenCalledWith(
+          "SET LOCAL lock_timeout = '5000ms'",
+        );
+        expect(managerQuery.mock.invocationCallOrder[0]).toBeLessThan(
+          userRepo.findOne.mock.invocationCallOrder[0],
+        );
       });
 
       it('credential 이 없어도 같은 잠금으로 조회한다', async () => {
         credentialRepo.findOne.mockResolvedValue(null);
 
-        await service
-          .verifyAuthentication(userId, 'opts.tok', validResponse as never)
-          .catch(() => undefined);
+        await expect(
+          service.verifyAuthentication(
+            userId,
+            'opts.tok',
+            validResponse as never,
+          ),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
 
         expect(credentialRepo.findOne).toHaveBeenCalledWith({
           where: { credentialId: validResponse.id, userId },
