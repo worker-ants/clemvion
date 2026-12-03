@@ -1248,8 +1248,12 @@ export function useEiaSession(deps: EiaSessionDeps) {
     endConversation,
     updateProfile,
     closeStream,
-    // `useWidget` 은 쓰지 않는다. 큐 flush effect 의 deps 로 들어가는 함수라 참조 안정성 테스트가 키로 본다.
+    /**
+     * @internal 테스트 전용. `useWidget` 은 쓰지 않는다. 큐 flush effect 의 deps 로 들어가는 함수라 참조 안정성
+     * 테스트(`use-eia-session.test.ts`)가 반환 키로 본다. 빼면 그 테스트가 이 함수를 볼 수 없다.
+     */
     sendUserMessage,
+    /** @internal 테스트 전용. `sendUserMessage` 와 같은 이유로 반환에 둔다. */
     sendCommand,
   };
 }
