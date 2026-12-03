@@ -68,7 +68,7 @@ import { Roles } from '../../common/guards/roles.guard';
 const INVITATION_THROTTLE = SENSITIVE_ACTION_THROTTLE;
 
 // 멤버 직접 추가 · 역할 변경 · 초대의 403 — Admin 요구(가드)와 관리자 역할을 주고 빼는 요청의 Owner 요구(서비스).
-// NERV CLE-ACCT-WS 「관리자 역할 규칙」. 세 라우트가 같은 문장을 쓴다.
+// NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」. 세 라우트가 같은 문장을 쓴다.
 const FORBIDDEN_ADMIN_OR_ADMIN_ROLE_OWNER_ONLY = forbiddenWithService(
   forbiddenForRole('admin'),
   `관리자 역할을 주거나 빼는 요청은 Owner 만 가능(${ADMIN_ROLE_CHANGE_REQUIRES_OWNER.code} — 서비스 판정)`,
@@ -169,7 +169,7 @@ export class WorkspacesController {
   @ApiOperation({
     summary: '워크스페이스 설정 변경(Admin+)',
     description:
-      '워크스페이스 설정을 변경합니다. 현재는 외부 상호작용 허용 origin 목록(interactionAllowedOrigins)을 갱신합니다. 기존 설정의 다른 키는 보존됩니다.',
+      '워크스페이스 설정을 변경합니다. 외부 상호작용 허용 origin 목록(interactionAllowedOrigins), 기본 타임존(timezone), 동시 실행 상한(maxConcurrentExecutions)을 바꿀 수 있습니다. 보낸 키만 바꾸고 보내지 않은 키는 그대로 둡니다. timezone 에 빈 문자열을 보내면 타임존 설정을 지웁니다. maxConcurrentExecutions 에 null 을 보내면 설정을 지워 기본값 10 으로 돌아갑니다.',
   })
   @ApiParam({ name: 'id', description: '워크스페이스 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(WorkspaceDto, { description: '변경된 워크스페이스' })

@@ -270,7 +270,7 @@ describe('RolesGuard', () => {
 
   /**
    * 비멤버는 요구 역할과 무관하게 `NOT_A_MEMBER` 다 — 비멤버에게 «editor 권한이 필요하다» 는
-   * 틀린 진술이다(`spec/data-flow/12-workspace.md` §Rationale "가드 거부의 오류 코드" 규칙 (나)).
+   * 틀린 진술이다(NERV CLE-ACCT-WS-AUTHZ Rationale 「가드 거부에 에러 코드를 붙인다」 의 규칙 (나)).
    */
   it.each([
     ['editor', RolesTarget.prototype.editorOnly],
@@ -392,7 +392,7 @@ describe('RolesGuard', () => {
 
     // 아래 두 거부는 **코드가 없다**(`false` → 필터 기본값 FORBIDDEN). 도달 경로가 없어 코드 부여
     // 결정의 범위 밖이다 — `JwtAuthGuard` 가 먼저 401 을 내고, 토큰은 가입 직후에도 personal
-    // 워크스페이스를 갖는다(`12-workspace.md` §Rationale "가드 거부의 오류 코드" 마지막 문단).
+    // 워크스페이스를 갖는다(NERV CLE-ACCT-WS-AUTHZ 「가드 거부 에러 코드」).
     it('미인증 + @Roles() → 거부 (코드 없음)', async () => {
       const { guard } = buildGuard('owner');
       const ctx = makeContext({
@@ -592,8 +592,7 @@ describe('RolesGuard', () => {
   /**
    * 경로로 워크스페이스를 받는 라우트(`@WorkspaceParam`) — 2026-09-25 전에는 가드가 이 값을 보지 않아
    * 서비스 계층 검사에만 기댔고, `@Roles('owner')` 가 붙은 `transferOwnership` 조차 **헤더 · 토큰의
-   * 워크스페이스**를 검사했다(`spec/data-flow/12-workspace.md` §Rationale "경로 파라미터 워크스페이스도
-   * 가드가 본다").
+   * 워크스페이스**를 검사했다(NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
    */
   describe('경로 워크스페이스(@WorkspaceParam)가 인가 대상이다', () => {
     function pathContext(

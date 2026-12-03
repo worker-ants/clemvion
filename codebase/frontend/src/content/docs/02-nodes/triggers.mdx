@@ -130,7 +130,7 @@ POST {base_url}/api/hooks/{endpoint_path}
   { name: "API Key", required: false, type: "키 비교", description: "요청 헤더에 발급된 API 키를 동봉해요. 키 값은 생성 시 단 한 번 평문으로 표시돼요.", default: "-" },
   { name: "Bearer Token", required: false, type: "토큰 비교", description: "요청 헤더에 `Authorization: Bearer <token>`을 동봉해요. 토큰 값은 생성 시 단 한 번 평문으로 표시돼요.", default: "-" },
   { name: "HMAC", required: false, type: "서명 검증", description: "요청 헤더에 `X-Hub-Signature-256: sha256=<hex>` 같은 서명을 동봉해요. 알고리즘은 `sha256` 또는 `sha512`만 허용해요. GitHub Webhook과 동일한 방식이에요. 시크릿 값은 생성 시 단 한 번 평문으로 표시돼요.", default: "-" },
-  { name: "Basic Auth", required: false, type: "사용자명/비밀번호", description: "요청 헤더에 `Authorization: Basic <base64>`를 동봉해요. username 과 password 는 생성 시 직접 입력해요. 새로 발급할 값이 없어서 재생성할 수 없어요.", default: "-" }
+  { name: "Basic Auth", required: false, type: "사용자명/비밀번호", description: "요청 헤더에 `Authorization: Basic <base64>`를 동봉해요. username 과 password 는 생성 시 직접 입력해요. username 에는 쌍점(`:`)을 쓸 수 없어요. 새로 발급할 값이 없어서 재생성할 수 없어요.", default: "-" }
 ]} />
 
 <Callout type="tip">

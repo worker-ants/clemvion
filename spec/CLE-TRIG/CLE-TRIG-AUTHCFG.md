@@ -2,19 +2,19 @@
 id: "CLE-TRIG-AUTHCFG"
 title: "외부 호출 인증 설정"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
-requirements: ["REQ-AUTHCFG-001", "REQ-AUTHCFG-002", "REQ-AUTHCFG-003", "REQ-AUTHCFG-004", "REQ-AUTHCFG-005", "REQ-AUTHCFG-006", "REQ-AUTHCFG-007", "REQ-AUTHCFG-008", "REQ-AUTHCFG-009", "REQ-AUTHCFG-010", "REQ-AUTHCFG-011", "REQ-AUTHCFG-012", "REQ-AUTHCFG-013", "REQ-AUTHCFG-014", "REQ-AUTHCFG-015", "REQ-AUTHCFG-016", "REQ-AUTHCFG-017", "REQ-AUTHCFG-018", "REQ-AUTHCFG-019", "REQ-AUTHCFG-020", "REQ-AUTHCFG-021", "REQ-AUTHCFG-022", "REQ-AUTHCFG-023", "REQ-AUTHCFG-024", "REQ-AUTHCFG-025", "REQ-AUTHCFG-026", "REQ-AUTHCFG-027", "REQ-AUTHCFG-028", "REQ-AUTHCFG-029", "REQ-AUTHCFG-030", "REQ-AUTHCFG-031", "REQ-AUTHCFG-032", "REQ-AUTHCFG-033", "REQ-AUTHCFG-034"]
+requirements: ["REQ-AUTHCFG-001", "REQ-AUTHCFG-002", "REQ-AUTHCFG-003", "REQ-AUTHCFG-004", "REQ-AUTHCFG-005", "REQ-AUTHCFG-006", "REQ-AUTHCFG-007", "REQ-AUTHCFG-008", "REQ-AUTHCFG-009", "REQ-AUTHCFG-010", "REQ-AUTHCFG-011", "REQ-AUTHCFG-012", "REQ-AUTHCFG-013", "REQ-AUTHCFG-014", "REQ-AUTHCFG-015", "REQ-AUTHCFG-016", "REQ-AUTHCFG-017", "REQ-AUTHCFG-018", "REQ-AUTHCFG-019", "REQ-AUTHCFG-020", "REQ-AUTHCFG-021", "REQ-AUTHCFG-022", "REQ-AUTHCFG-023", "REQ-AUTHCFG-024", "REQ-AUTHCFG-025", "REQ-AUTHCFG-026", "REQ-AUTHCFG-027", "REQ-AUTHCFG-028", "REQ-AUTHCFG-029", "REQ-AUTHCFG-030", "REQ-AUTHCFG-031", "REQ-AUTHCFG-032", "REQ-AUTHCFG-033", "REQ-AUTHCFG-034", "REQ-AUTHCFG-035"]
 basis_superseded: false
 parent: "CLE-TRIG"
 ancestors: ["CLE-VISION", "CLE-TRIG"]
 area: "CLE-TRIG"
-content_hash: "808b7fdda381106a7c66f47aa8188acb63ea63f1e506da68582d7bbe70e8252f"
+content_hash: "62865a7232c68acf078d04cf62466dc6fcccccf5c52aabe2dffbf65a62e9fd40"
 read_as: "approved_fallback"
-task: "CLE-T-N0K4SE"
+task: "CLE-T-PDWPAH"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "de0be6b8cb53450a68f50d39a7597a151c19bffe46b4d83960ab8c7597417a4a"
-etag: "sha256-be9f4ac252856c050ced7b3c39744f1ccba2b8a81b09e669684f82980ba3b463"
+mirror_sha256: "015ec0132f8b59d5004ae344a425349da923a70cfc778345e1273842e25cdae5"
+etag: "sha256-0c556079fc21b15a5be8bc05b6c608a4b61df5529eff35a593273c29276c2e4f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Overview, Part A, §3 Authentication API, Rationale R-2·R-6), `spec/2-navigation/_product-overview.md` (§3.6 Authentication), `spec/1-data-model.md` (§2.17.2 마스킹·노출 정책) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -50,7 +50,7 @@ etag: "sha256-be9f4ac252856c050ced7b3c39744f1ccba2b8a81b09e669684f82980ba3b463"
 - REQ-AUTHCFG-012 IF 가릴 값이 네 글자보다 짧으면 THE SYSTEM SHALL `***` 만 싣는다.
 - REQ-AUTHCFG-013 WHEN 인증 설정을 만들거나 재생성하면 THE SYSTEM SHALL 발급한 평문을 그 응답에 한 번만 싣는다.
 - REQ-AUTHCFG-014 WHEN 관리자 이상이 평문 보기를 요청하면 THE SYSTEM SHALL 현재 로그인 비밀번호를 다시 확인한 뒤 평문 config 전체를 한 번 응답하고 감사 로그에 `auth_config.reveal` 을 남긴다.
-- REQ-AUTHCFG-015 IF 평문 보기 요청의 비밀번호가 틀리면 THE SYSTEM SHALL 401 로 거부한다.
+- REQ-AUTHCFG-015 IF 평문 보기 요청의 비밀번호 재확인이 실패하면 THE SYSTEM SHALL 계정에 비밀번호가 없을 때 401 `PASSWORD_REQUIRED`, 비밀번호가 틀릴 때 401 `PASSWORD_INVALID` 로 거부하고, 사용자 단위 재확인 실패 한도를 넘으면 비밀번호를 대조하지 않고 429 `RATE_LIMITED` 로 거부한다.
 - REQ-AUTHCFG-016 WHEN 화면이 생성·재생성·평문 보기로 받은 평문을 표시하면 THE SYSTEM SHALL 30초 뒤 자동으로 지우고 컴포넌트가 사라질 때 타이머를 정리한다.
 - REQ-AUTHCFG-017 WHEN 사용자가 키·토큰 복사 버튼을 누르면 THE SYSTEM SHALL 마스킹된 문자열을 복사한다.
 - REQ-AUTHCFG-018 WHEN 관리자 이상이 편집 폼을 저장하면 THE SYSTEM SHALL 이름·IP Whitelist·비밀이 아닌 config(`headerName`·`header`·`algorithm`·`username`)만 바꾼다.
@@ -68,12 +68,13 @@ etag: "sha256-be9f4ac252856c050ced7b3c39744f1ccba2b8a81b09e669684f82980ba3b463"
 - REQ-AUTHCFG-030 WHEN 복호화 불가 표식으로 읽히는 API Key·Bearer Token·HMAC 인증 설정에 재생성을 요청하면 THE SYSTEM SHALL 표식을 버리고 생성 때와 같은 기본값으로 새 config 를 만들어 저장한 뒤 새 값을 한 번 평문으로 응답한다.
 - REQ-AUTHCFG-031 WHILE 인증 설정이 복호화 불가 표식으로 읽히는 동안 THE SYSTEM SHALL 편집 PATCH 의 `config` 를 병합하지 않고 이름·IP Whitelist·활성 상태만 바꾼다.
 - REQ-AUTHCFG-032 IF 생성 요청이나 편집 PATCH 의 `config` 최상위 키 중 `__` 로 시작하는 키가 있으면 THE SYSTEM SHALL 요청을 400 `VALIDATION_ERROR` 로 거부한다.
-- REQ-AUTHCFG-033 WHILE 인증 설정의 유형이 Basic Auth 인 동안 THE SYSTEM SHALL 그 행의 ⋮ 메뉴에 Regenerate 를 노출하지 않는다.
-- REQ-AUTHCFG-034 WHEN 화면이 복호화 불가 표식으로 읽히는 인증 설정 행을 그리면 THE SYSTEM SHALL 행에 «읽을 수 없음» 표시를 붙이고 재생성 확인 대화상자에 새 값과 기본 헤더·알고리즘으로 다시 만든다는 안내를 싣는다.
+- REQ-AUTHCFG-033 WHILE 인증 설정의 유형이 Basic Auth 인 동안 THE SYSTEM SHALL 그 행의 동작 버튼에 Regenerate 를 노출하지 않는다.
+- REQ-AUTHCFG-034 WHEN 화면이 복호화 불가 표식으로 읽히는 인증 설정 행을 그리면 THE SYSTEM SHALL 행에 «읽을 수 없음» 표시를 붙이고 재생성 확인 대화상자에 유형에 맞춰 새 값으로 다시 만든다는 안내와 기본값으로 돌아가는 메타(API Key 는 헤더 이름, HMAC 은 헤더 이름·알고리즘)를 싣는다.
+- REQ-AUTHCFG-035 IF Basic Auth 인증 설정 생성 요청이나 편집 PATCH 의 `config.username` 이 쌍점(`:`)을 포함하면 THE SYSTEM SHALL 요청을 400 `VALIDATION_ERROR`(field `config.username`)로 거부한다.
 
 ## 하위 문서
 
-- [외부 호출 인증 설정 — 입력 항목 · 편집 · 재생성](CLE-TRIG-AUTHCFG-EDIT.md): 인증 방식별 입력 항목과 IP Whitelist, 편집 PATCH 의 범위 · 검증, 재생성과 복호화 불가 설정의 편집 · 재생성. 요구사항 REQ-AUTHCFG-002 · 003 · 004 · 005 · 006 · 007 · 018 · 019 · 020 · 021 · 027 · 028 · 029 · 030 · 031 · 032 · 033 · 034(재생성 확인 대화상자 안내 부분)
+- [외부 호출 인증 설정 — 입력 항목 · 편집 · 재생성](CLE-TRIG-AUTHCFG-EDIT.md): 인증 방식별 입력 항목과 IP Whitelist, 편집 PATCH 의 범위 · 검증, 재생성과 복호화 불가 설정의 편집 · 재생성. 요구사항 REQ-AUTHCFG-002 · 003 · 004 · 005 · 006 · 007 · 018 · 019 · 020 · 021 · 027 · 028 · 029 · 030 · 031 · 032 · 033 · 034(재생성 확인 대화상자 안내 부분) · 035
 - [외부 호출 인증 설정 — 마스킹과 평문 보기](CLE-TRIG-AUTHCFG-REVEAL.md): 필드 마스킹 규칙, 평문이 나가는 세 경로, 평문 보기 흐름과 30초 자동 숨김, 복호화 불가 표식의 응답과 «읽을 수 없음» 행 표시. 요구사항 REQ-AUTHCFG-011 · 012 · 013 · 014 · 015 · 016 · 017 · 026 · 034(행 표시 부분. 재생성 확인 대화상자 안내는 입력 항목 · 편집 · 재생성 문서)
 
 ## 화면 구조
@@ -83,7 +84,7 @@ etag: "sha256-be9f4ac252856c050ced7b3c39744f1ccba2b8a81b09e669684f82980ba3b463"
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 |------|------|---------------|------|
 | 헤더 | 맨 위 | 제목 "인증", "+ Add Auth Method" 버튼 | 버튼은 관리자 이상에게만 보인다. 누르면 생성 폼이 열린다 |
-| 인증 설정 목록 | 본문 | 행마다 이름, 유형, 활성 상태, 최근 사용 시각, 더보기(⋮). 복호화 불가 표식으로 읽히는 행에는 «읽을 수 없음» 표시 | 행을 누르면 [사용 내역](#사용-내역) 드로어가 열린다(모든 역할). ⋮ 메뉴의 변경 액션은 관리자 이상에게만 보인다. Basic Auth 행에는 Regenerate 가 없다 |
+| 인증 설정 목록 | 본문 | 행마다 이름, 유형, 활성 상태, 최근 사용 시각, 동작 버튼(Reveal · Edit · Regenerate · Delete). 복호화 불가 표식으로 읽히는 행에는 «읽을 수 없음» 표시 | 행을 누르면 [사용 내역](#사용-내역) 드로어가 열린다(모든 역할). 변경 동작 버튼은 관리자 이상에게만 보인다. Basic Auth 행에는 Regenerate 가 없다 |
 
 목록 행 예시는 다음과 같다.
 
@@ -146,12 +147,12 @@ etag: "sha256-be9f4ac252856c050ced7b3c39744f1ccba2b8a81b09e669684f82980ba3b463"
 
 | 메서드 | 경로 | 설명 |
 |--------|------|------|
-| GET | `/api/auth-configs` | 인증 설정 목록. 쿼리: `page`, `limit`, `sort`, `order`, `search` |
+| GET | `/api/auth-configs` | 인증 설정 목록. 쿼리: `page`, `limit`, `sort`, `order`, `search`. `sort` 는 `name` · `type` · `created_at` · `updated_at` · `last_used_at` 중 하나이고 기본은 `created_at` `desc` 다. 그 밖의 값은 [HTTP API 규약 §4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 규칙 2 대로 `created_at` 으로 폴백한다 |
 | POST | `/api/auth-configs` | 인증 설정 생성(관리자 이상). 자동 발급한 값을 한 번 평문으로 응답한다 |
 | GET | `/api/auth-configs/:id` | 상세 |
 | PATCH | `/api/auth-configs/:id` | 수정: 이름·IP Whitelist·비밀이 아닌 config·활성 토글(관리자 이상) |
 | POST | `/api/auth-configs/:id/regenerate` | 키·토큰·시크릿 재생성. 새 값을 한 번 평문으로 응답한다(관리자 이상). Basic Auth 는 400 `AUTH_CONFIG_REGENERATE_UNSUPPORTED` 다 |
-| POST | `/api/auth-configs/:id/reveal` | 평문 config 한 번 노출. `:id` 는 UUID, 본문 `{ password }`. 관리자 이상. 감사 로그 기록 |
+| POST | `/api/auth-configs/:id/reveal` | 평문 config 한 번 노출. `:id` 는 UUID, 본문 `{ password }`. 관리자 이상. 감사 로그 기록. 비밀번호 재확인 라우트다([마스킹과 평문 보기](CLE-TRIG-AUTHCFG-REVEAL.md#평문-보기-흐름)) |
 | DELETE | `/api/auth-configs/:id` | 삭제(관리자 이상) |
 | GET | `/api/auth-configs/:id/usage` | 사용 내역. 응답 `data`: `{ totalCalls, lastUsedAt, periodCounts: { last24h, last7d, last30d }, recentCalls: [{ id, triggerName, status, sourceIp, responseCode, startedAt }] }`(최근 20건) |
 

@@ -768,7 +768,7 @@ describe('WorkspacesService', () => {
 
     /**
      * 워크스페이스의 트리거는 FK CASCADE 로 함께 지워진다 — 외부 해제는 트랜잭션 **밖에서 먼저**,
-     * 비밀은 **커밋 뒤** (spec 트리거 목록 §4.3 · data-flow 12-workspace §1.10). 트리거 열거는
+     * 비밀은 **커밋 뒤** (NERV CLE-TRIG-MANAGE · CLE-ACCT-WS-MEMBER 「나가기와 삭제」). 트리거 열거는
      * 워크스페이스 행을 잠근 **뒤** 같은 트랜잭션에서 한다.
      */
     it('owner — 외부 해제 → (열거·잠금 → 잠금 재검사 → 삭제) → 커밋 뒤 비밀 순서다', async () => {
@@ -1214,7 +1214,7 @@ describe('WorkspacesService', () => {
    * 인가가 조회보다 먼저다 — 종전 두 메서드는 워크스페이스를 먼저 조회해 비멤버가 «없음(404) ·
    * 개인 · 팀» 을 구분할 수 있었다(존재 · 유형 오라클). HTTP 경로에서는 이제 `RolesGuard` 가 먼저
    * 막지만, 서비스 검사는 가드의 인식이 깨졌을 때의 두 번째 선이라 같은 오라클을 남기지 않는다
-   * (`spec/data-flow/12-workspace.md` §Rationale "경로 파라미터 워크스페이스도 가드가 본다").
+   * (NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
    */
   describe('비멤버에게 워크스페이스 존재 · 유형을 드러내지 않는다', () => {
     const workspaces = [
@@ -1316,7 +1316,7 @@ describe('WorkspacesService', () => {
   });
 
   /**
-   * NERV CLE-ACCT-WS 「관리자 역할 규칙」 — 관리자 역할을 주고 빼는 일(역할 변경 · 직접 추가)은 owner 만 한다.
+   * NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」 — 관리자 역할을 주고 빼는 일(역할 변경 · 직접 추가)은 owner 만 한다.
    * 에디터 · 뷰어 사이의 변경은 그대로 관리자 이상이다(CLE-T-0W7CA7, finding 01a0e542-19b6-755c-ad55-49c907b87cd1).
    */
   describe('관리자 역할을 주고 빼는 일은 owner 만 한다', () => {

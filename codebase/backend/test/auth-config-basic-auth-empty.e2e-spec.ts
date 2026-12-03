@@ -6,8 +6,8 @@ import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 /**
- * e2e: Basic Auth 인증 설정의 빈 사용자 이름 · 비밀번호를 생성 · 편집 PATCH 에서 400 으로 거부한다
- * (spec CLE-TRIG-AUTHCFG REQ-AUTHCFG-027 · 028).
+ * e2e: Basic Auth 인증 설정의 빈 사용자 이름 · 비밀번호와 쌍점이 든 사용자 이름을 생성 · 편집 PATCH 에서 400 으로 거부한다
+ * (spec CLE-TRIG-AUTHCFG REQ-AUTHCFG-027 · 028 · 035).
  *
  * 종전엔 빈 값을 그대로 저장했고 그 설정에 묶인 웹훅은 어떤 요청도 401 로 거부했다(REQ-WEBHOOK-053). 저장은 성공하고
  * 호출 때 가서야 실패해 잘못된 자격 증명과 구분되지 않았다.
@@ -18,7 +18,7 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 
-describe('Basic Auth 빈 값 거부 (e2e)', () => {
+describe('Basic Auth 빈 값 · 쌍점 거부 (e2e)', () => {
   let db: Client;
   let token: string;
   let workspaceId: string;
@@ -77,6 +77,16 @@ describe('Basic Auth 빈 값 거부 (e2e)', () => {
       { username: 'u', password: '' },
       ['config.password'],
     ],
+    [
+      'username 이 문자열이 아님',
+      { username: 123, password: 'p' },
+      ['config.username'],
+    ],
+    [
+      'username 에 쌍점(RFC 7617 user-id 에 쓸 수 없다)',
+      { username: 'a:b', password: 'p' },
+      ['config.username'],
+    ],
   ])('생성: %s → 400 이고 저장하지 않는다', async (_label, config, fields) => {
     const name = uniqueName('acbae-create');
     const res = await asOwner(request(BASE_URL).post('/api/auth-configs')).send(
@@ -120,6 +130,14 @@ describe('Basic Auth 빈 값 거부 (e2e)', () => {
         request(BASE_URL).get(`/api/auth-configs/${id}`),
       );
       expect((get.body.data as { name: string }).name).not.toBe('renamed');
+    });
+
+    it('config.username 에 쌍점이 있으면 400 이고 값을 바꾸지 않는다', async () => {
+      const res = await asOwner(
+        request(BASE_URL).patch(`/api/auth-configs/${id}`),
+      ).send({ config: { username: 'a:b' } });
+      expect(rejectedFields(res)).toEqual(['config.username']);
+      expect(await storedUsername()).toBe('u');
     });
 
     it('빈 password 는 무시하고 200 이다 (편집은 비밀 값을 바꾸지 않는다)', async () => {

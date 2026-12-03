@@ -48,6 +48,13 @@ import { useAuthConfigForm } from "./use-auth-config-form";
 import { AuthConfigCreateForm } from "./auth-config-create-form";
 import { AuthConfigEditDialog } from "./auth-config-edit-dialog";
 
+// 읽지 못한 설정을 재생성할 때의 안내. 유형마다 기본값으로 돌아가는 메타가 다르다(REQ-AUTHCFG-034). Basic Auth 는 재생성이 없다.
+const REGENERATE_UNREADABLE_NOTE_KEYS: Partial<Record<string, TranslationKey>> = {
+  api_key: "authentication.regenerateUnreadableNoteApiKey",
+  hmac: "authentication.regenerateUnreadableNoteHmac",
+  bearer_token: "authentication.regenerateUnreadableNoteBearer",
+};
+
 /** 1회 노출된 평문 비밀값을 자동으로 비우기까지의 시간(ms). reveal·create/regenerate 공통. */
 const SECRET_AUTOCLEAR_MS = 30_000;
 
@@ -262,6 +269,15 @@ export default function AuthenticationPage() {
     setSelectedConfigId(configId);
   }
 
+  const regenerateRow = regenerateTarget
+    ? configs.find((c) => c.id === regenerateTarget)
+    : undefined;
+  const regenerateNoteKey =
+    regenerateRow && isUnreadableConfig(regenerateRow.config)
+      ? REGENERATE_UNREADABLE_NOTE_KEYS[regenerateRow.type]
+      : undefined;
+  const regenerateUnreadableNote = regenerateNoteKey ? t(regenerateNoteKey) : null;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -302,11 +318,9 @@ export default function AuthenticationPage() {
             <p className="mb-4 text-sm text-[hsl(var(--muted-foreground))]">
               {t("authentication.regenerateMessage")}
             </p>
-            {isUnreadableConfig(
-              configs.find((c) => c.id === regenerateTarget)?.config,
-            ) && (
+            {regenerateUnreadableNote && (
               <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">
-                {t("authentication.regenerateUnreadableNote")}
+                {regenerateUnreadableNote}
               </p>
             )}
             <div className="flex justify-end gap-2">
