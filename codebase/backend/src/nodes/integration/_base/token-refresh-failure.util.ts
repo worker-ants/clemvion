@@ -1,4 +1,7 @@
 // 근거: [인증 방식 「Cafe24」](CLE-INT-AUTH-COMMERCE#cafe24) · [통합 상태 REQ-INTSTAT-007](CLE-INT-STATUS)
+/** 토큰 갱신이 인증 실패로 끝난 응답 상태. */
+export type TokenRefreshAuthFailureStatus = 400 | 401 | 403;
+
 /**
  * Cafe24 · MakeShop 토큰 갱신 응답이 인증 실패인지 판정한다. 인증 실패면 호출부가 통합을
  * `error(auth_failed)` 로 낮추고 `*AuthFailedError` 를 던진다.
@@ -12,9 +15,6 @@
  * (`{ "error": "invalid_grant" }`)으로 보고 같은 규칙을 쓴다. 형식이 다르면 판정이 걸리지
  * 않고 지금처럼 `*_API_ERROR` 로 남는다.
  */
-/** 토큰 갱신이 인증 실패로 끝난 응답 상태. */
-export type TokenRefreshAuthFailureStatus = 400 | 401 | 403;
-
 export function isTokenRefreshAuthFailure(
   status: number,
   body: unknown,
