@@ -6,8 +6,11 @@
  * 설정 값의 `{{ }}` 표현식은 평가하지 않고 적힌 문자열 그대로 키로 쓴다.
  */
 
-/** `groupBy` 로 시리즈를 나누는 차트 유형. 백엔드 `SERIES_CHART_TYPES` 와 같다. */
-const SERIES_CHART_TYPES: ReadonlySet<string> = new Set(["bar", "line", "area"]);
+/**
+ * `groupBy` 로 시리즈를 나누는 차트 유형. 백엔드 `SERIES_CHART_TYPES` 와 같다.
+ * 설정 화면(`presentation-configs.tsx` 의 `ChartConfig`)도 이 값으로 Group By 입력을 보일지 정한다.
+ */
+export const SERIES_CHART_TYPES: ReadonlySet<string> = new Set(["bar", "line", "area"]);
 
 export interface ChartPreviewPoint {
   x: unknown;
