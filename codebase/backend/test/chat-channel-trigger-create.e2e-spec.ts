@@ -8,9 +8,6 @@
 // 서비스 가드의 단일 object 는 `toEqual` 로 **정확 일치**를 본다. `code` 가 빠지면 RED 가 된다.
 // 전역 파이프의 배열은 `message` 를 unit 테스트가 고정하므로 `field` · `code` 만 본다.
 // `inboundSigningPlaintext` 축으로 «배열/객체 × POST/PATCH» 네 칸을 모두 덮는다(CLE-T-AJKC48 (h)).
-//   - 객체 × POST: slack 「plaintext 누락」 · 「잘못된 hex32」, discord 두 케이스
-//   - 배열 × POST: slack 「너무 짧은 plaintext」
-//   - 배열 · 객체 × PATCH: 「slack — PATCH 의 inboundSigningPlaintext 거부」
 // 참조 필드(`botTokenRef` · `inboundSigningRef`)의 같은 네 칸은 `chat-channel-blocked-ref-fields.e2e-spec.ts` 가 본다.
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
