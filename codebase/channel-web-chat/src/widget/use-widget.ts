@@ -111,7 +111,7 @@ export function useWidget() {
 
   const bridgeRef = useRef<ReturnType<typeof createIframeBridge> | null>(null);
 
-  /** host 로 `wc:event` 를 보낸다. 브리지가 아직 없으면 아무것도 하지 않는다. 세션 훅이 deps 에 넣으므로 stable 이어야 한다. */
+  /** host 로 `wc:event` 를 보낸다. 브리지가 아직 없으면 아무것도 하지 않는다. */
   const sendHostEvent = useCallback((name: string, data?: unknown) => {
     bridgeRef.current?.sendEvent(name, data);
   }, []);

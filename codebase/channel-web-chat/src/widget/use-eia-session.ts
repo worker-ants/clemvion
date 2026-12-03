@@ -43,7 +43,12 @@ import { usePendingMessageQueue } from "./use-pending-message-queue";
 import { useSessionGenerations, type BootAttempt } from "./use-session-generations";
 import { useTokenRefresh } from "./use-token-refresh";
 
-/** `useEiaSession` 이 소유자(`useWidget`)에게서 받는 것. 함수는 모두 **stable identity 전제**다. */
+/**
+ * `useEiaSession` 이 소유자(`useWidget`)에게서 받는 것.
+ *
+ * 함수(`dispatch` · `sendHostEvent` · `onConfigChange`)는 참조가 렌더마다 바뀌어도 된다. 세션 훅은 마지막 렌더에
+ * 받은 것을 ref 로 읽어 부른다. 소유자의 마운트 effect 가 첫 렌더의 부팅 진입점을 붙잡아도 최신 콜백이 불린다.
+ */
 export interface EiaSessionDeps {
   /** 지금 phase. 큐 flush · 즉시 전송 판정 · 대화 종료 명령 선택에 쓴다. */
   phase: WidgetPhase;
@@ -85,7 +90,22 @@ export interface EiaSessionDeps {
  * 세대와 다른 축이다. 스트림만 떼는 `useEiaStream` 은 기각했다. 스트림 소유권 · seed 게이트 · 꼬리 블록이
  * 서로의 순서에 기대서 떼면 그 순서가 훅 경계 너머로 흩어진다.
  */
-export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfigChange }: EiaSessionDeps) {
+export function useEiaSession(deps: EiaSessionDeps) {
+  const { phase, pending } = deps;
+  // 소유자가 넘긴 콜백은 마지막 렌더의 것을 ref 로 읽는다. 아래 세 래퍼는 참조가 바뀌지 않는다. 그래서 이 훅의
+  // 콜백 사슬(`applyBootConfig` → `applyConfig` → `establishConfig` …)도 콜백 참조가 바뀌어도 그대로다.
+  // 이 effect 는 이 훅의 다른 effect 보다 먼저 선언해야 한다. 같은 커밋의 effect 가 최신 콜백을 보게 하려는 것이다.
+  // 회귀: `use-eia-session.test.ts` 「의존성 콜백이 바뀌어도 최신 것을 쓴다」.
+  const depsRef = useRef(deps);
+  useEffect(() => {
+    depsRef.current = deps;
+  });
+  const dispatch = useCallback<Dispatch<WidgetAction>>((action) => depsRef.current.dispatch(action), []);
+  const sendHostEvent = useCallback(
+    (name: string, data?: unknown) => depsRef.current.sendHostEvent(name, data),
+    [],
+  );
+  const onConfigChange = useCallback((cfg: BootMessage) => depsRef.current.onConfigChange(cfg), []);
   const clientRef = useRef<EiaClient | null>(null);
   const sessionRef = useRef<SessionRef | null>(null);
   const streamRef = useRef<EventSourceLike | null>(null);
@@ -1278,5 +1298,8 @@ export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfi
     endConversation,
     updateProfile,
     closeStream,
+    // `useWidget` 은 쓰지 않는다. 큐 flush effect 의 deps 로 들어가는 함수라 참조 안정성 테스트가 키로 본다.
+    sendUserMessage,
+    sendCommand,
   };
 }

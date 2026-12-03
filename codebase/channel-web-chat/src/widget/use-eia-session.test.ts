@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { decideAfterSeed, type SeedOutcome, type SeedTailDecision } from "./eia-session-helpers";
+import type { BootMessage } from "./host-bridge";
 import { useEiaSession, type EiaSessionDeps } from "./use-eia-session";
 
 /**
@@ -49,11 +50,118 @@ describe("useEiaSession — 부팅 진입점 참조 안정성", () => {
       "newChat",
       "updateProfile",
       "closeStream",
+      "sendUserMessage",
+      "sendCommand",
     ] as const) {
       expect(result.current[key], key).toBe(before[key]);
     }
     // phase · pending 을 읽는 함수는 바뀌는 것이 맞다. `useWidget` 은 이것들을 `apiRef` 로 최신값을 부른다.
     expect(result.current.submitMessage).not.toBe(before.submitMessage);
     expect(result.current.endConversation).not.toBe(before.endConversation);
+  });
+});
+
+const ENDPOINTS = {
+  stream: "/api/external/executions/e1/stream",
+  submit: "/api/external/executions/e1/interact",
+  status: "/api/external/executions/e1",
+  cancel: "/api/external/executions/e1/cancel",
+  refresh: "/api/external/executions/e1/refresh-token",
+};
+const BOOT: BootMessage = { apiBase: "http://api.test/api", triggerEndpointPath: "t1", profile: {} };
+const TEXT_PENDING = { type: "ai_conversation", nodeId: "n1" } as const;
+
+/**
+ * 시작 · 상태 조회 · 명령만 받는 가짜 서버. 상태 조회는 늘 `running` 이라 표면을 시드하지 않는다.
+ * `failMessages` 에 든 글을 담은 `submit_message` 만 `500` 으로 거절한다.
+ */
+function installServer(failMessages: string[] = []) {
+  const respond = (status: number, body: unknown = {}) =>
+    ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
+  const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
+    const u = String(url);
+    if (u.includes("/embed-config")) return Promise.reject(new Error("no embed-config"));
+    if (u.includes("/api/hooks/") && init?.method === "POST") {
+      const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+      return Promise.resolve(
+        respond(202, {
+          data: { executionId: "e1", status: "pending", interaction: { token: "iext_1", expiresAt, endpoints: ENDPOINTS } },
+        }),
+      );
+    }
+    if (u.endsWith("/api/external/executions/e1") && (init?.method ?? "GET") === "GET") {
+      return Promise.resolve(respond(200, { data: { executionId: "e1", status: "running" } }));
+    }
+    if (u.includes("/interact")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { message?: string };
+      return Promise.resolve(respond(body.message && failMessages.includes(body.message) ? 500 : 202));
+    }
+    return Promise.reject(new Error(`unexpected fetch ${u}`));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("EventSource", class {
+    addEventListener() {}
+    close() {}
+  } as unknown as typeof EventSource);
+  return fetchMock;
+}
+
+function makeDeps(): Omit<EiaSessionDeps, "phase" | "pending"> {
+  return { dispatch: vi.fn(), sendHostEvent: vi.fn(), onConfigChange: vi.fn() };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.sessionStorage.clear();
+});
+
+/**
+ * 소유자가 넘기는 콜백(`dispatch` · `sendHostEvent` · `onConfigChange`)의 참조가 바뀌어도 세션 훅은 최신 것을 쓴다.
+ *
+ * `useWidget` 의 마운트 effect 는 첫 렌더의 `applyBootConfig` · `markMounted` 를 붙잡는다. 세션 훅이 콜백을
+ * 클로저로 잡으면 그 뒤 렌더에서 넘긴 콜백은 부팅 경로에 닿지 않는다. 오늘 `useWidget` 이 넘기는 셋은
+ * 모두 stable 이라 드러나지 않지만, 그 전제를 타입이 강제하지 않는다.
+ */
+describe("useEiaSession — 의존성 콜백이 바뀌어도 최신 것을 쓴다", () => {
+  it("dispatch · sendHostEvent · onConfigChange 참조가 바뀌어도 함수 참조가 유지된다", () => {
+    const { result, rerender } = renderHook(
+      (deps: Omit<EiaSessionDeps, "phase" | "pending">) =>
+        useEiaSession({ phase: "awaiting_user_message", pending: TEXT_PENDING, ...deps }),
+      { initialProps: makeDeps() },
+    );
+    const before = { ...result.current };
+
+    rerender(makeDeps());
+
+    for (const key of Object.keys(before) as Array<keyof typeof before>) {
+      expect(result.current[key], key).toBe(before[key]);
+    }
+  });
+
+  it("첫 렌더의 applyBootConfig · start 가 마지막 렌더의 콜백을 부른다", async () => {
+    installServer();
+    const first = makeDeps();
+    const { result, rerender, unmount } = renderHook(
+      (deps: Omit<EiaSessionDeps, "phase" | "pending">) =>
+        useEiaSession({ phase: "collapsed", pending: null, ...deps }),
+      { initialProps: first },
+    );
+    const firstRender = result.current;
+    const latest = makeDeps();
+    rerender(latest);
+
+    firstRender.markMounted();
+    act(() => firstRender.applyBootConfig(BOOT));
+    await waitFor(() => expect(latest.onConfigChange).toHaveBeenCalledWith(BOOT));
+    await act(() => firstRender.start());
+
+    expect(latest.dispatch).toHaveBeenCalledWith({ type: "START" });
+    expect(latest.dispatch).toHaveBeenCalledWith({ type: "BOOTED", executionId: "e1" });
+    expect(latest.sendHostEvent).toHaveBeenCalledWith("conversationStarted", { executionId: "e1" });
+    expect(first.onConfigChange).not.toHaveBeenCalled();
+    expect(first.dispatch).not.toHaveBeenCalled();
+    expect(first.sendHostEvent).not.toHaveBeenCalled();
+    unmount();
   });
 });
