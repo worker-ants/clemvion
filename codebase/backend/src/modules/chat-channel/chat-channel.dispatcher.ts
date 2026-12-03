@@ -118,8 +118,8 @@ export class ChatChannelDispatcher implements OnModuleInit, OnModuleDestroy {
     // registry 가 비어있는 race window (process restart 직후) 는 `ChannelListenerRestorer` 가
     // 부팅 때 일괄 복원하므로 의미 있는 갭이 거의 없음.
     //
-    // **회귀 신호** (2026-05-25): triggerId 가 있는 webhook 발화 execution 인데 registry
-    // 에 미등록 ⇒ 등록 경로(생성 · `chatChannel` PATCH 의 잠금 안 재기록 커밋 뒤, 켠 PATCH, 부팅과
+    // **회귀 신호** (2026-05-25): `routing.chatChannel` 이 있는 채팅 채널 실행인데 registry 에
+    // 미등록 ⇒ 등록 경로(생성 · `chatChannel` PATCH 의 잠금 안 재기록 커밋 뒤, 켠 PATCH, 부팅과
     // listener 재구독 때의 일괄 복원) 중 하나가 빠졌거나, 다른 인스턴스의 알림을 아직 받지 못했다.
     // 켠 PATCH 의 등록은 NERV Task `CLE-T-PXTGVQ` 가 더했다([채팅 채널 「어댑터 라이프사이클」](CLE-CHAT-CORE#어댑터-라이프사이클) REQ-CHAT-070).
     // logger.warn 으로 즉시 운영 가시화 (이전엔 silent skip 이라 PR #314 적용 후에도
