@@ -112,7 +112,6 @@ export function toChartPreviewPoints(
     if (yAxis) point.y = fieldOf(item, yAxis.field);
     if (groupBy !== undefined) {
       // 백엔드와 같이 String(item[groupBy] ?? '') 로 시리즈 이름을 만든다.
-      // eslint-disable-next-line @typescript-eslint/no-base-to-string
       point.series = String(fieldOf(item, groupBy) ?? "");
     }
     return point;
