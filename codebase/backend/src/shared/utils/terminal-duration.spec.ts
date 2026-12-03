@@ -1,4 +1,6 @@
 import {
+  applyResolvedDuration,
+  extractReturnedDurationMs,
   PG_INT4_MAX,
   resolveTerminalDurationMs,
   TERMINAL_DURATION_MS_SQL,
@@ -177,5 +179,60 @@ describe('TERMINAL_DURATION_MS_SQL', () => {
   it('음수(시계 역행)는 NULL 로 낸다 — 0 이 아니다', () => {
     expect(TERMINAL_DURATION_MS_SQL).toContain('THEN NULL');
     expect(TERMINAL_DURATION_MS_SQL).not.toContain('GREATEST(0');
+  });
+});
+
+describe('applyResolvedDuration', () => {
+  const started = new Date('2026-08-15T00:00:00.000Z');
+  const finished = new Date('2026-08-15T00:00:04.242Z');
+
+  it('계산한 값을 행에 얹는다', () => {
+    const row: {
+      durationMs?: number | null;
+      startedAt: Date;
+      finishedAt: Date;
+    } = { startedAt: started, finishedAt: finished };
+    applyResolvedDuration(row);
+    expect(row.durationMs).toBe(4242);
+  });
+
+  it('이미 있는 값은 그대로 둔다', () => {
+    const row = { durationMs: 999, startedAt: started, finishedAt: finished };
+    applyResolvedDuration(row);
+    expect(row.durationMs).toBe(999);
+  });
+
+  it('계산할 수 없으면(null) 지금 값을 지우지 않는다', () => {
+    // 시계 역행은 null 이다. null 로 덮으면 앞서 정한 값이 사라진다.
+    const row = {
+      durationMs: undefined,
+      startedAt: finished,
+      finishedAt: started,
+    };
+    applyResolvedDuration(row);
+    expect(row.durationMs).toBeUndefined();
+  });
+});
+
+describe('extractReturnedDurationMs', () => {
+  it('RETURNING 첫 행의 duration_ms 를 숫자로 꺼낸다', () => {
+    expect(
+      extractReturnedDurationMs({ raw: [{ id: 'e', duration_ms: 1500 }] }),
+    ).toBe(1500);
+  });
+
+  it('드라이버가 문자열로 준 값도 숫자로 좁힌다', () => {
+    expect(extractReturnedDurationMs({ raw: [{ duration_ms: '42' }] })).toBe(
+      42,
+    );
+  });
+
+  it.each([
+    ['raw 없음', {}],
+    ['빈 배열(0행)', { raw: [] }],
+    ['컬럼 null', { raw: [{ duration_ms: null }] }],
+    ['camelCase 컬럼만 있음', { raw: [{ durationMs: 7 }] }],
+  ])('%s 이면 null', (_label, result) => {
+    expect(extractReturnedDurationMs(result)).toBeNull();
   });
 });

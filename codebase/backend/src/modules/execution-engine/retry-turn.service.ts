@@ -3,6 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { toTerminalErrorPayload } from '../../shared/utils/terminal-error-payload';
 import {
+  applyResolvedDuration,
   resolveTerminalDurationMs,
   toFiniteNumber,
   toPersistedDate,
@@ -982,8 +983,7 @@ export class RetryTurnService {
   private prepareSuccessTermination(execution: Execution): void {
     execution.error = null;
     execution.finishedAt = new Date();
-    execution.durationMs =
-      resolveTerminalDurationMs(execution) ?? execution.durationMs;
+    applyResolvedDuration(execution);
   }
 
   /**
@@ -1244,8 +1244,7 @@ export class RetryTurnService {
       execution.error = { message: errMessage };
     }
     execution.finishedAt = new Date();
-    execution.durationMs =
-      resolveTerminalDurationMs(execution) ?? execution.durationMs;
+    applyResolvedDuration(execution);
     // 2026-07-27 — `completeRetryExecution` 과 동일 이유의 guarded 전환. 특히 FAILED
     // 분기가 위험하다: 턴 진행 중 도착한 Stop 이 DB 를 `cancelled` 로 마감했는데 그
     // 턴이 (429/timeout 등으로) 자연 실패하면, 무가드 save 가 취소를 **FAILED 로

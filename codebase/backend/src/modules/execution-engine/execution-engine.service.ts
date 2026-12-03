@@ -244,10 +244,11 @@ import { assertRowArray } from '../../common/utils/assert-row-array';
 import { updateReturningRows } from '../../common/utils/update-returning-rows';
 import { toTerminalErrorPayload } from '../../shared/utils/terminal-error-payload';
 import {
+  applyResolvedDuration,
+  extractReturnedDurationMs,
   resolveTerminalDurationMs,
   TERMINAL_DURATION_MS_SQL,
   TERMINAL_FINISHED_AT_PARAM,
-  toFiniteNumber,
 } from '../../shared/utils/terminal-duration';
 import { buildExecutionStatusUpdateSql } from './execution-status-update-sql';
 
@@ -859,7 +860,7 @@ export class ExecutionEngineService
       row.error = { message: errMessage };
       row.finishedAt = new Date();
       if (row.startedAt) {
-        row.durationMs = resolveTerminalDurationMs(row) ?? row.durationMs;
+        applyResolvedDuration(row);
       }
       // ai-review WARNING #1 (2026-07-27, 7차 라운드) — 무가드 full-entity `save()`
       // 는 형제 종결 헬퍼(`finalizeFailedExecution`/`finalizeCancelledExecution`)가
@@ -1272,11 +1273,7 @@ export class ExecutionEngineService
           })
           .returning(['id', 'durationMs'])
           .execute();
-        cancelledDurationMs =
-          toFiniteNumber(
-            (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-              ?.duration_ms,
-          ) ?? null;
+        cancelledDurationMs = extractReturnedDurationMs(result);
         if ((result.affected ?? 0) === 0) {
           // 이미 terminal / 재개로 RUNNING — 멱등 no-op(cancelled=false 유지).
           return;
@@ -1409,11 +1406,7 @@ export class ExecutionEngineService
           })
           .returning(['id', 'durationMs'])
           .execute();
-        cancelledDurationMs =
-          toFiniteNumber(
-            (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-              ?.duration_ms,
-          ) ?? null;
+        cancelledDurationMs = extractReturnedDurationMs(result);
         if ((result.affected ?? 0) === 0) {
           // 이미 terminal / 재개로 RUNNING — 멱등 no-op(cancelled=false 유지).
           return;
@@ -2616,8 +2609,7 @@ export class ExecutionEngineService
       // 있어서, 노드가 없는 그래프면 `finishedAt`/`durationMs` 가 비어 있는 채로 emit 됐다
       // (`durationMs` 를 payload 에 실으면 `undefined` 가 wire 로 나가는 자리였다).
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -2785,8 +2777,7 @@ export class ExecutionEngineService
       // 먼저 세팅한 뒤 guarded updateExecutionStatus 가 원자적으로 영속한다 (M-3).
       savedExecution.outputData = topResult.output ?? {};
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       // terminal 도달 — 중첩 호출 체인은 더 이상 재개 대상이 아니므로
       // resume_call_stack 을 비운다(park 시점 stale 값이 COMPLETED 행에 잔류하지
       // 않도록). guarded UPDATE 가 resume_call_stack 컬럼도 함께 쓴다. 다음 park 가
@@ -3066,11 +3057,7 @@ export class ExecutionEngineService
         // 않도록 헬퍼가 별도 try/catch 로 격리해 오해 소지 있는 "markExecutionCancelled
         // 실패" 로그를 방지한다 (cancel 은 이미 commit 됨).
         await this.emitCancellationEvent(executionId, {
-          durationMs:
-            toFiniteNumber(
-              (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-                ?.duration_ms,
-            ) ?? null,
+          durationMs: extractReturnedDurationMs(result),
           cancelledBy: 'system',
           error: { code, message },
           logContext: `markExecutionCancelled(${code})`,
@@ -3115,11 +3102,7 @@ export class ExecutionEngineService
         .execute();
       if ((result.affected ?? 0) > 0) {
         await this.emitCancellationEvent(executionId, {
-          durationMs:
-            toFiniteNumber(
-              (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-                ?.duration_ms,
-            ) ?? null,
+          durationMs: extractReturnedDurationMs(result),
           cancelledBy: 'timeout',
           error: { code, message },
           logContext: 'markQueueWaitTimeout',
@@ -3593,11 +3576,7 @@ export class ExecutionEngineService
       // 반대로 `.returning([...])` 배열은 **엔티티 속성 경로**(`durationMs`)를 받는다. 컬럼 이름을
       // 넘기면 TypeORM 이 그 항목을 조용히 빼서 이 값이 늘 `null` 이었다(CLE-T-0WDZ5G). 정적 가드:
       // `repo-guards/__tests__/returning-property-path.spec.ts`.
-      stalledDurationMs =
-        toFiniteNumber(
-          (result.raw as Array<Record<string, unknown>> | undefined)?.[0]
-            ?.duration_ms,
-        ) ?? null;
+      stalledDurationMs = extractReturnedDurationMs(result);
 
       // 자식 RUNNING NodeExecution cascade 마감 (유령 running 제거 — 옛 recoverStuck
       // Executions cascade 와 동일). Execution UPDATE 가 affected:1 이었으므로 여기까지
@@ -3802,8 +3781,7 @@ export class ExecutionEngineService
       // 있어서, 노드가 없는 그래프면 `finishedAt`/`durationMs` 가 비어 있는 채로 emit 됐다
       // (`durationMs` 를 payload 에 실으면 `undefined` 가 wire 로 나가는 자리였다).
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -4537,8 +4515,7 @@ export class ExecutionEngineService
         };
         reloaded.finishedAt = new Date();
         if (reloaded.startedAt) {
-          reloaded.durationMs =
-            resolveTerminalDurationMs(reloaded) ?? reloaded.durationMs;
+          applyResolvedDuration(reloaded);
         }
         // ai-review WARNING #1 (2026-07-27, 7차 라운드) — 무가드 full-entity
         // `save()` 대신 형제 종결 헬퍼와 동일한 guarded `updateExecutionStatus`
@@ -4979,8 +4956,7 @@ export class ExecutionEngineService
       }
       // 위와 같은 이유로 조건 밖 (`outputData` 만 결과 노드에 의존한다).
       savedExecution.finishedAt = new Date();
-      savedExecution.durationMs =
-        resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+      applyResolvedDuration(savedExecution);
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -5132,8 +5108,7 @@ export class ExecutionEngineService
     savedExecution.finishedAt = savedExecution.finishedAt ?? new Date();
     // 헬퍼 경유 — `startedAt` 이 없는 행에서 `.getTime()` 이 throw 해 종결 흐름을 깨뜨리던
     // 형태를 이 PR 이 completed 경로에서 실제로 겪었다.
-    savedExecution.durationMs =
-      resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+    applyResolvedDuration(savedExecution);
     // 자매 `finalizeFailedExecution` 과 **실제로** 동형으로 만든다. 둘 다 guarded UPDATE
     // (`status IN (non-terminal)`)를 타지만 종전에는 **반환을 읽는 쪽이 하나뿐**이었다 —
     // 자매의 주석이 "형제와 동일한 guarded 경로" 라고 대칭을 주장하는데 절반만 참이었다.
@@ -5255,8 +5230,7 @@ export class ExecutionEngineService
         : {}),
     };
     savedExecution.finishedAt = new Date();
-    savedExecution.durationMs =
-      resolveTerminalDurationMs(savedExecution) ?? savedExecution.durationMs;
+    applyResolvedDuration(savedExecution);
     // CRITICAL #1 — 형제 finalizeCancelledExecution 과 동일한 guarded 경로. DB 가
     // 이미 terminal(동시 Stop 이 CANCELLED 로 선점)이면 0행 매칭 → false 반환,
     // FAILED 로 재마킹하지 않는다.
@@ -9763,6 +9737,9 @@ export class ExecutionEngineService
    * `clemvion.execution.total{status}` + 실패 시 `clemvion.execution.errors{error_code}`,
    * 그리고 노드 지연 histogram(fire-and-forget)을 기록한다. 메트릭 실패가 실행
    * 경로에 영향을 주지 않도록 전부 무동작-안전하다.
+   *
+   * 이름이 비슷한 `ExecutionEventEmitter.emitTerminalExecution` 과 헷갈리지 않는다. 그쪽은 종결
+   * WebSocket 이벤트를 내고 이 함수는 OTel 메트릭만 기록한다(CLE-T-4RG0YN).
    */
   private emitTerminalExecutionMetrics(
     execution: Execution,
