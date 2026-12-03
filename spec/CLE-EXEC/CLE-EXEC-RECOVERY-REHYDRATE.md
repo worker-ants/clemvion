@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REHYDRATE"
 title: "장애 복구와 안전 종료 — 체크포인트와 rehydration"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "c2b1ffe248dcc4f7bb91dc0000121e915d413ff1f41daab6fa3cc7e3a139e525"
+content_hash: "de7a472420e67e8b3e748f0d0ade6dacd5b85b8790be068c5974e35889ef5555"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-H9GDDD"
 source_paths: []
-mirror_sha256: "dc3fc5bf84064efde130bd428c82e20fd4eae27e07efd9d905fe982a9eabd367"
-etag: "sha256-4515d78be0263bcece959427c25c803991c238ec3de7323917b4507b5753d7c4"
+mirror_sha256: "f84b06bda5174df25ad1c50d5abca1c472e539de4c10f49e968237603f793df7"
+etag: "sha256-0692b7d02b9b1c6a6b97f175055e8d09e1142f6b468e333266ed94c5936a59d3"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ etag: "sha256-4515d78be0263bcece959427c25c803991c238ec3de7323917b4507b5753d7c4"
 재개(case A)와 재구동(case B)에서 "같은 턴·세그먼트 이중 실행 0" 을 지키는 계약은 넷이다.
 
 - **jobId 멱등**: 세그먼트·재개 작업의 jobId 는 `executionId`(시작 큐) 또는 `executionId:nodeExecutionId:seq`(재개 큐)다. BullMQ 가 중복 작업을 거른다.
-- **재개 진입 원자 claim(affected=1)**: 입력 대기 재개는 `waiting_for_input → running`(`claimResumeEntry`)으로, 크래시 재구동은 `running → running` `started_at` 조건부 re-claim 으로 소유권을 얻는다. 둘 다 affected=1 인 워커나 인스턴스만 진행한다. `_retryState` 의 "affected=1 인 쪽만 진행" 방식을 일반화한 것이다. 마지막 턴 재시도는 새 행 단위 배달 claim 과 실행 단위 claim(같은 실행의 재시도 턴은 하나만) 두 겹을 쓴다([재시도 전제와 재시도 턴 시작](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)).
+- **재개 진입 원자 claim(affected=1)**: 입력 대기 재개는 `waiting_for_input → running`(`claimResumeEntry`)으로, 크래시 재구동은 `running → running` `started_at` 조건부 re-claim 으로 소유권을 얻는다. 둘 다 affected=1 인 워커나 인스턴스만 진행한다. 마지막 턴 재시도는 새 행 단위 배달 claim 과 실행 단위 claim(같은 실행의 재시도 턴은 하나만) 두 겹을 쓴다([재시도 전제와 재시도 턴 시작](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)).
 - **완료 노드 미재실행(엔진 보장, exactly-once)**: 재개나 재구동 때 노드 실행 순서 로그와 완료 노드 출력으로 되살린 `_executedNodes` 로 완료 노드를 건너뛴다. 추가로 dispatch 직전 대상 노드 실행이 이미 `completed` 면 건너뛴다(메모리 Set 과 겹치는 DB 재확인 방어).
 - **크래시 시점 미완료 노드는 at-least-once**: 크래시 때 아직 `completed` 가 아니던 노드는 재구동 때 **다시 실행된다.** 그 노드의 외부 부수효과(`send_email`, HTTP POST 같은 통합 쓰기)가 이미 일어났는지 엔진은 알 수 없다. 그래서 exactly-once 를 보장하지 않는다. 외부 API 를 부르는 통합 노드의 멱등성은 노드 설정에서 관리한다(idempotency key 등). 엔진 보장은 "완료 노드 미재실행" 까지다. 분산 트랜잭션 없이 무손실로 이어 가려면 피할 수 없는 대가다.
   - **남은 행 마감**: 다시 실행은 **새 노드 실행 행**으로 한다. 크래시 때의 옛 `running` 노드 실행 행은 case B 재구동에 들어갈 때 `failed` 로 마감한다(`failOrphanRunningNodeExecutions`). 완료 노드는 `completed` 라 대상이 아니다. 이 마감은 부모 실행이 끝난 뒤에도 `running` 노드가 타임라인과 진행률 집계에 남지 않게 한다.
@@ -66,7 +66,7 @@ rehydration 은 두 트리거로 들어온다. 둘 다 `rehydrateContext` 로 DB
 - **case A, 입력 대기 노드 재개**: 입력 대기 상태에서 인스턴스가 내려간 뒤 **사용자 입력이 도착**한다. BullMQ 가 임의 인스턴스에 재개 큐 작업을 배달한다. `waiting_for_input → running` 원자 claim(`claimResumeEntry`) 뒤 rehydrate 한다. 도착 입력을 `dispatchResumeTurn`(form·button·ai turn 핸들러)으로 처리한 다음 진행한다.
 - **case B, 크래시·재시작 `running` 세그먼트 재구동**: 도착 입력도 입력 대기 노드도 **없다.** 부팅 복구 스캔은 `running → running` `started_at` 조건부 re-claim 으로, 운영 중 stalled 재배달은 `runExecutionFromQueue` 가 `status==='running'` 을 보고 `recordRunningSegmentStart` + `redriveStuckExecution` 으로 들어온다. 이후는 [재구동 절차](#재구동-절차) 와 같다. 재개 턴 중 크래시한 멀티턴 AI 노드는 도착 입력 대신 옛 행에 남은 재개 입력으로 그 턴을 다시 돈다(재구동 절차 3단계의 예외).
 
-모든 재개는 rehydration 한 경로로 간다. 같은 인스턴스가 우연히 작업을 가져가도 마찬가지다. park 에서 코루틴을 바로 풀어 주므로 in-process resolver 가 없기 때문이다.
+모든 재개는 rehydration 한 경로로 간다. 같은 인스턴스가 우연히 작업을 가져가도 마찬가지다.
 
 ### 재개 절차
 
@@ -92,27 +92,27 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
    - **가장 안쪽 frame**: 입력 대기 노드의 턴을 처리한다. 최상위와 같이 `dispatchResumeTurn` 으로 보낸다. 이어서 `driveResumeFrame` 이 그 frame 의 나머지 그래프를 `runNodeDispatchLoop` 로 진행한다.
    - **바깥 frame**: 안쪽 frame 이 끝나면 그 서브 워크플로우 출력을 부모 frame 의 호출 노드(Workflow 노드) 출력으로 넣고(`injectInvokerOutput`) `driveResumeFrame` 으로 부모 frame 의 나머지를 진행한다. `i = frames.length-2` 부터 `i=0` 까지 되풀이한다.
    - **최상위 진행**: 모든 frame 이 끝나면 `frames[0].invokerNodeId` 노드 출력을 넣고 최상위 그래프의 나머지를 진행한 뒤 실행을 `completed` 로 마감한다.
+   - **frame 실패**: 서브 워크플로우 frame 이 실패하면 호출 노드에 런타임 에러 출력을 넣고 에러 포트로 진행한다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#요구사항)). 연결선이 없으면 호출 노드가 있는 frame 도 `ERROR_PORT_FALLBACK`([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)) 으로 실패한다. 최상위 그래프의 실패는 실행을 마감한다. park 신호 · 실행 중지 · 서버 쪽 중단 · 노드 취소와 rehydration 실패(`RehydrationError`)는 그대로 던진다.
    - 진행 중에 새 블로킹 노드가 park 하면 `executeInline` 이 `ParkReleaseSignal` 을 던지고 `runNodeDispatchLoop` 가 `{parked:true}` 로 받아 세그먼트를 끝낸다. 실행은 입력 대기로 남고 새 호출 스택을 다시 영속한다. 다음 재개가 같은 절차로 이어 간다.
-   - **완료 노드 목록**: 각 frame 의 완료 노드 집합(`executedNodes`)은 따로 노드 실행 순서 로그에서 읽지 않는다. `rehydrateContext` 가 되살린 `context._executedNodes` 를 다시 쓴다. 그 Set 도 같은 executionId 의 노드 실행 순서 로그에서 왔으므로 결과는 같다. 완료 노드는 다시 실행하지 않는다.
+   - **완료 노드 목록**: 각 frame 의 완료 노드 집합(`executedNodes`)은 따로 노드 실행 순서 로그에서 읽지 않는다. `rehydrateContext` 가 되살린 `context._executedNodes` 를 다시 쓴다. 그 Set 도 같은 executionId 의 노드 실행 순서 로그에서 왔으므로 결과는 같다.
 
 **선형 스택 불변식**: 컨테이너(Loop/ForEach/Map/Parallel) 본문에 블로킹 노드를 둘 수 없으므로 `frames` 는 항상 **선형**이다(분기나 반복 회차 상태가 없다). 금지 규칙은 [컨테이너 실행](CLE-EXEC-CONTAINER.md) 에 있다. 깊이는 `recursionDepth` 한도 안이다. `resume_call_stack IS NULL`(최상위 park, park 한 적 없는 실행, 배포 이전 행)이면 단일 수준 절차로 재개한다.
 
 ### 재개 진입 원자 claim
 
-- BullMQ jobId 가 멱등 키다. 같은 jobId 의 중복 처리는 BullMQ 가 막는다.
 - 워커는 처리 전에 재개 진입을 **DB 원자 claim** 으로 얻는다. 대상 행을 `waiting_for_input` 조건으로 `running` 으로 바꾸는 단일 UPDATE(`… WHERE status='waiting_for_input' RETURNING`)를 실행한다. **affected=1** 인 워커만 재개한다. **affected=0**(다른 워커가 이미 얻었거나 끝남)이면 바로 ack 하고 버린다.
-- 이 claim 은 BullMQ 멱등성을 보완해 **정상 경로의 race 까지 기계적으로 막는다.** 비원자 SELECT 재확인과 달리 확인과 실행 사이 틈이 없다. 그래서 여러 인스턴스(인스턴스마다 동시성 1이어도 인스턴스끼리는 병렬)와 재개 큐 동시성 상향 양쪽에서 "같은 턴 이중 실행 0" 불변식이 유지된다.
+- 이 claim 은 BullMQ 멱등성을 보완해 **정상 경로의 race 까지 기계적으로 막는다.** 확인과 실행 사이 틈이 없다. 그래서 여러 인스턴스(인스턴스마다 동시성 1이어도 인스턴스끼리는 병렬)와 재개 큐 동시성 상향 양쪽에서 "같은 턴 이중 실행 0" 불변식이 유지된다.
 - `waiting_for_input → running` 전이는 실행과 짝 노드 실행을 **단일 트랜잭션**으로 바꾼다. 원자성 규칙은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
 - claim 을 얻은 **뒤**의 실패는 두 가지로 나뉜다.
   - **rehydration 과정 실패**(체크포인트 없음·손상, 시도 소진 등): [rehydration 실패](#rehydration-실패) 의 `RESUME_*` 종결(실행 `cancelled` + 노드 실행 `failed`)로 원자 마감한다.
-  - **턴 처리 실패**(재개한 턴의 LLM throw: 429, timeout, connection): 노드 실행을 `running → failed` 로 끝낸다. claim 으로 이미 `running` 이므로 직접 `waiting_for_input → failed` 가 아니다.
+  - **턴 처리 실패**(재개한 턴의 LLM throw: 429, timeout, connection): 노드 실행을 `running → failed` 로 끝낸다. claim 으로 이미 `running` 이므로 직접 `waiting_for_input → failed` 가 아니다. 서브 워크플로우 frame 안에서 난 실패는 호출 노드의 에러 포트로 간다([중첩 재개](#중첩-서브-워크플로우-재개) 3단계).
 - 두 경우 모두 `running` 을 남기지 않는다. claim 뒤 워커 크래시로 예외적으로 남은 `running` 은 부팅 복구 스캔이 회수한다. 실행이 아직 `running` 이면 (a) 단계가 re-claim 해 case B 로 재구동하고 옛 노드 실행 행을 마감한다. 실행이 이미 종결됐으면 (d) 단계가 노드 실행 행을 `failed` 로 닫는다. 정상 흐름에서는 claim 바로 뒤에 rehydration 이 이어지므로 30분 stale 창에 노출되는 것은 비정상 경우뿐이다.
-- **case B 원자 re-claim**: 크래시 재구동은 대상이 이미 `running` 이므로 부팅 복구 스캔이 **`running → running` `started_at` 조건부 re-claim**([부팅 복구 스캔으로 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#부팅-복구-스캔으로-재구동) 의 UPDATE)으로 소유권을 얻는다. 두 인스턴스(예: 늦은 부팅 스캔이 전역 lock 만료와 겹침)가 같은 stale 행을 동시에 잡아도 affected=1 인 쪽만 재구동한다. 상태 값이 아니라 소유권(`started_at`)이 옮겨 가는 것이라 상태 전이표는 바뀌지 않는다. claim 뒤 재구동 실패는 case A 와 같이 `RESUME_*` 종결로 원자 마감한다(**claim 뒤 `running` 잔류 금지**). 남은 한계는 [남은 zombie race](CLE-EXEC-RECOVERY-REDRIVE.md#남은-zombie-race) 에 있다.
+- **case B 원자 re-claim**: 크래시 재구동은 대상이 이미 `running` 이므로 부팅 복구 스캔이 **`running → running` `started_at` 조건부 re-claim**([부팅 복구 스캔으로 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#부팅-복구-스캔으로-재구동) 의 UPDATE)으로 소유권을 얻는다. 두 인스턴스(예: 늦은 부팅 스캔이 전역 lock 만료와 겹침)가 같은 stale 행을 동시에 잡아도 affected=1 인 쪽만 재구동한다. 상태 값이 아니라 소유권(`started_at`)이 옮겨 가는 것이라 상태 전이표는 바뀌지 않는다. claim 뒤 재구동 실패는 case A 와 같이 `RESUME_*` 종결로 원자 마감한다. 남은 한계는 [남은 zombie race](CLE-EXEC-RECOVERY-REDRIVE.md#남은-zombie-race) 에 있다.
 - 재개 큐 작업 옵션(`removeOnComplete: true`, `removeOnFail: false`, `attempts: RESUME_BULLMQ_ATTEMPTS`)과 DLQ 처리는 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다. 모든 시도가 실패하면 실행을 `cancelled` + `error.code='RESUME_FAILED'` 로 표시한다. 실패 작업을 남기므로 DLQ 적재량을 관측할 수 있다.
 
 ### rehydration 실패
 
-재개 진입 claim 을 얻은 **뒤** 아래 실패가 나면 `running` 으로 둔 상태를 그대로 두지 않는다. 반드시 `RESUME_*` 종결(실행 `cancelled` + 노드 실행 `failed`)로 원자 마감한다. 빠뜨리면 실행이 `running` 에 묶인다. 턴 처리 자체의 LLM throw 는 따로 `running → failed` 로 끝낸다.
+재개 진입 claim 을 얻은 **뒤** 아래 실패가 나면 `running` 으로 둔 상태를 그대로 두지 않는다. 반드시 `RESUME_*` 종결(실행 `cancelled` + 노드 실행 `failed`)로 원자 마감한다. 빠뜨리면 실행이 `running` 에 묶인다.
 
 | 경우 | 처리 |
 | --- | --- |
@@ -153,7 +153,7 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
 
 결정일: 2026-07-28
 
-재개 claim 은 `waiting_for_input → running` 조건부 전이로 race 를 판정하지만 마지막 턴 재시도(`retry_last_turn`)는 대상이 이미 `running` 인 새 행이라 그 전이가 성립하지 않는다. 그래서 `applyRetryLastTurn` 이 새 행의 `inputData._retryState` 키를 조건부 UPDATE 로 원자 소비하는 배달 단위 claim 을 따로 둔다. 남는 `running` 행은 부팅 복구 스캔의 (d) 단계가 닫는다. 2026-11-19 에 같은 실행의 형제 재시도를 가르는 실행 단위 claim(`finished_at` 표지)을 더했다. 결정 경위와 대가는 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md) 의 Rationale 에 있다.
+재개 claim 은 `waiting_for_input → running` 조건부 전이로 race 를 판정하지만 마지막 턴 재시도(`retry_last_turn`)는 대상이 이미 `running` 인 새 행이라 그 전이가 성립하지 않는다. 그래서 `applyRetryLastTurn` 이 새 행의 `inputData._retryState` 키를 조건부 UPDATE 로 원자 소비하는 배달 단위 claim 을 따로 둔다. 2026-11-19 에 같은 실행의 형제 재시도를 가르는 실행 단위 claim(`finished_at` 표지)을 더했다. 결정 경위와 대가는 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md) 의 Rationale 에 있다.
 
 ### park 즉시 해제와 rehydration 단일 경로
 
@@ -171,7 +171,6 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
 - **재개 turn 분기와 park 진입 분기의 registry 추출**: form·buttons·ai 분기를 순서 있는 registry 와 단일 진입점(`dispatchResumeTurn`·`dispatchParkEntry`)으로 뽑은 동작 보존 리팩터링이다. 결정은 [실행 엔진 개요와 그래프 순회](CLE-EXEC-ENGINE.md) Rationale 의 "입력 대기 분기를 registry 로 모은다 (#507, M-4)" 에 있다.
 - **`runNodeDispatchLoop` 반환 계약**: park 로 끝났는지를 `{ parked: boolean }` 으로 돌려준다. 계약과 경위는 [실행 엔진 개요와 그래프 순회](CLE-EXEC-ENGINE.md) 에 있다.
 - **중첩 서브 워크플로우 블로킹 영속(2026-06-06, 사용자 결정 "호출 스택 영속 정공법")**: 중첩 서브 워크플로우(`executeInline`) 안의 블로킹 노드도 park 해제 + rehydration 으로 모아 **메모리 의존을 완전히 없앴다.** 빠진 조각은 **호출 체인 구조뿐**이었다. 노드 출력은 같은 executionId 타임라인으로, 대화 스레드·변수는 V084/V085 로 DB 에 남는다. 그래서 새 `Execution.resume_call_stack jsonb`(V087)로 호출 체인을 영속하고 frame 단위로 재진입한다.
-  - **선형 스택으로 충분한 이유**: 본문 「선형 스택 불변식」과 같다.
   - **`_continuationCheckpoint` 컬럼 기각과 다른 범주**: 저장 전략이 기각한 `_continuationCheckpoint` 는 재개 명령을 *운반*하는 컬럼이었다(운반은 영속 재개 큐가 맡는다). `resume_call_stack` 은 **park 시점의 중첩 실행 위치**(호출 체인)를 남긴다. 목적이 달라 그 기각을 뒤집은 것이 아니다.
   - **노드 단위 큐 기각과 다른 범주**: 기각된 것은 *모든 노드*를 워커로 나누는(노드마다 컨텍스트 전체를 직렬화하는) 노드 단위 큐다. 이 결정은 **park 지점에서만** 직렬화하는 "입력 대기 뒤 재개" 의 중첩 확장이다. 한 세그먼트 = 한 프로세스가 호출 스택을 **재귀 in-process** 로 구동하는 전제를 유지한다.
   - **함께 고친 틈**: 예전 `driveResumeAwaited` 는 `executeInline` 스택에 다시 들어가지 않아 중첩 블로킹은 재시작 뒤 재개할 수 없었다(같은 인스턴스 메모리 한정). 이 결정이 이 틈도 닫았다.
@@ -188,6 +187,12 @@ rehydration 실패 3종(`RESUME_CHECKPOINT_MISSING` / `RESUME_FAILED` / `RESUME_
 엔진은 빈 frame 목록, 호출 노드 부재, frame 에서 재개를 시작할 노드의 부재에 이미 이 코드를 냈다. frame 의 `workflowId` · `invokerNodeId` 결손은 확인하지 않았다. TypeORM 1 이 where 의 undefined 를 예외로 막은 뒤로 그 경우는 일반 실패 경로(실행 `failed`)로 끝났다. 그래서 재개 진입 claim 뒤, 조회 전에 확인해 [rehydration 실패](#rehydration-실패) 로 옮겼다.
 
 - **새 코드를 만들지 않았다**: 네 경우 모두 park 때 커밋한 영속 컨텍스트([체크포인트](#체크포인트))가 깨져 재구동할 수 없다는 같은 뜻이다. 종결과 채팅 채널 처리도 같다. [에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md) 규칙 6 과의 관계는 그 문서 Rationale 에 적었다.
+
+### 재개 중 frame 실패는 호출 노드 에러 포트로 보낸다
+
+결정일: 2026-12-03
+
+근거와 기각한 대안은 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#재개한-호출의-실패도-같은-에러-출력으로-보낸다) 의 Rationale 에 있다. rehydration 실패(`RESUME_*`)는 인프라 실패라 이 규칙 밖이다.
 
 ## 구현 위치
 
