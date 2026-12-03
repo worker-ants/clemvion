@@ -61,6 +61,13 @@ import { setRefreshTokenCookie } from '../auth/utils/refresh-cookie';
 // 승격하려면 `spec/conventions/` 문서화가 선행돼야 한다.
 import ExpressNS from 'express';
 
+import { recheckTooManyRequestsDescription } from '../auth/password-recheck-failure-limiter.service';
+
+/** 이메일 변경 시작 라우트 한도. `@Throttle` 과 429 Swagger 설명이 같은 값을 본다. */
+const EMAIL_CHANGE_REQUEST_THROTTLE = {
+  default: { ttl: 60_000, limit: 5 },
+} as const;
+
 @ApiTags('Users')
 @ApiBearerAuth('access-token')
 @Controller('users')
@@ -266,7 +273,7 @@ export class UsersController {
 
   @Post('me/email-change/request')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @Throttle(EMAIL_CHANGE_REQUEST_THROTTLE)
   @ApiOperation({
     summary: '이메일 변경 시작',
     description:
@@ -280,8 +287,9 @@ export class UsersController {
     description: '재인증 실패 (비밀번호/TOTP 불일치)',
   })
   @ApiTooManyRequestsResponse({
-    description:
-      '요청 빈도 초과(RATE_LIMITED). 라우트별 분당 5회 한도를 넘었거나, 이 사용자가 최근 1분 안에 재확인(비밀번호 · TOTP)을 10번 틀려 창이 끝날 때까지 대조하지 않는 경우',
+    description: recheckTooManyRequestsDescription(
+      EMAIL_CHANGE_REQUEST_THROTTLE.default.limit,
+    ),
   })
   @ApiForbiddenResponse({
     description: '재인증 수단 없음 — OAuth 전용 계정(REAUTH_NOT_AVAILABLE)',

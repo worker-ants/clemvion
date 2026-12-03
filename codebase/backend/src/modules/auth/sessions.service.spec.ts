@@ -446,7 +446,7 @@ describe('SessionsService', () => {
     }> {
       const err: unknown = await p.then(
         () => undefined,
-        (e: unknown) => e,
+        (err_: unknown) => err_,
       );
       expect(err).toBeInstanceOf(HttpException);
       const res = (err as HttpException).getResponse() as { code: string };
@@ -502,6 +502,17 @@ describe('SessionsService', () => {
         ),
       ).toEqual({ status: 401, code: 'TOTP_INVALID' });
       expect(limiter.recordFailure).toHaveBeenCalledWith('user-2');
+    });
+
+    it('TOTP 만 켠 계정이 맞힌 코드는 세지 않는다', async () => {
+      usersService.findById.mockResolvedValue(totpOnlyUser as never);
+      totpService.verifyForLogin.mockResolvedValue(true);
+      await expect(
+        service.reauthenticate('user-2', { totpCode: '123456' }),
+      ).resolves.toBeUndefined();
+      expect(limiter.isBlocked).toHaveBeenCalledWith('user-2');
+      expect(totpService.verifyForLogin).toHaveBeenCalledTimes(1);
+      expect(limiter.recordFailure).not.toHaveBeenCalled();
     });
 
     it('이메일 변경 재인증(reauthenticate)의 틀린 비밀번호도 같은 카운터에 센다', async () => {

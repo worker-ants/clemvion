@@ -1,8 +1,6 @@
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -20,7 +18,10 @@ import { SessionDto } from './dto/responses/session.dto';
 import { deriveDeviceLabel } from './utils/device-label';
 import type { AuthContext } from './types/auth-context';
 import { AUTH_ERROR_BODIES } from './auth-error-bodies';
-import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
+import {
+  PasswordRecheckFailureLimiterService,
+  assertRecheckNotBlocked,
+} from './password-recheck-failure-limiter.service';
 
 @Injectable()
 export class SessionsService {
@@ -270,7 +271,6 @@ export class SessionsService {
    * `passwordHash` 도 TOTP 도 없는 OAuth-only 사용자는 `REAUTH_NOT_AVAILABLE`
    * 로 차단한다. Passkey 만 등록한 계정도 여기에 든다(Passkey 로 하는 계정 재인증은
    * 지원하지 않는다). 이 사용자는 먼저 비밀번호를 설정하거나 TOTP 를 켜야 한다.
- 
    *
    * 틀린 비밀번호 · TOTP 코드는 비밀번호 재확인과 같은 사용자 카운터(`PasswordRecheckFailureLimiterService`)에 센다.
    * 한도에 닿은 사용자는 창이 끝날 때까지 대조하지 않고 429 `RATE_LIMITED` 로 답한다. 맞힌 시도, 재인증 값을 보내지
@@ -295,12 +295,7 @@ export class SessionsService {
       });
     }
 
-    if (await this.recheckLimiter.isBlocked(user.id)) {
-      throw new HttpException(
-        { ...AUTH_ERROR_BODIES.recheckRateLimited },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    await assertRecheckNotBlocked(this.recheckLimiter, user.id);
 
     if (hasPassword && auth.password) {
       const ok = await comparePassword(auth.password, user.passwordHash!);

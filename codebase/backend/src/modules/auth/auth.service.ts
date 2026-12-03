@@ -5,8 +5,6 @@ import {
   UnauthorizedException,
   ConflictException,
   ForbiddenException,
-  HttpException,
-  HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -35,7 +33,10 @@ import { deriveDeviceLabel } from './utils/device-label';
 import type { AuthContext } from './types/auth-context';
 import { SessionsService } from './sessions.service';
 import { TotpService } from './totp.service';
-import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
+import {
+  PasswordRecheckFailureLimiterService,
+  assertRecheckNotBlocked,
+} from './password-recheck-failure-limiter.service';
 import { AUTH_ERROR_BODIES } from './auth-error-bodies';
 
 export type { AuthContext };
@@ -91,12 +92,7 @@ export class AuthService {
         message: 'Password confirmation is required.',
       });
     }
-    if (await this.passwordRecheckLimiter.isBlocked(user.id)) {
-      throw new HttpException(
-        { ...AUTH_ERROR_BODIES.recheckRateLimited },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    await assertRecheckNotBlocked(this.passwordRecheckLimiter, user.id);
     const ok = await comparePassword(plainPassword, user.passwordHash);
     if (!ok) {
       await this.passwordRecheckLimiter.recordFailure(user.id);
