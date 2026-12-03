@@ -69,3 +69,126 @@ describe("ChartConfig 설정 화면 (CLE-NODE-CHART)", () => {
     expect(screen.getByDisplayValue("None (raw values)")).toBeDefined();
   });
 });
+
+// CLE-NODE-CHART 「설정 화면」 그룹과 색상 행의 Colors 입력. 허용 형식(REQ-CHART-020) 밖의 값은 넣을 때 막는다.
+describe("ChartConfig Colors 입력 (CLE-NODE-CHART · REQ-CHART-004 · 020)", () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: "en" });
+    cleanup();
+  });
+
+  const colorInput = () => screen.getByLabelText("New color") as HTMLInputElement;
+  const addButton = () => screen.getByRole("button", { name: "Add color" });
+
+  it.each(["bar", "line", "area", "pie", "donut"])("%s 는 Colors 입력을 보여 준다", (chartType) => {
+    render(<ChartConfig config={{ chartType }} onChange={vi.fn()} />);
+    expect(screen.getByText("Colors")).toBeDefined();
+    expect(colorInput()).toBeDefined();
+  });
+
+  it("저장된 색을 칩으로 보여 준다", () => {
+    render(
+      <ChartConfig config={{ chartType: "bar", colors: ["#3b82f6", "red"] }} onChange={vi.fn()} />,
+    );
+    const chips = screen.getAllByTestId("chart-color-chip");
+    expect(chips.map((c) => c.textContent)).toEqual(["#3b82f6", "red"]);
+  });
+
+  it.each([
+    ["#ff0000", "#ff0000"],
+    ["rgb(1, 2, 3)", "rgb(1, 2, 3)"],
+    ["hsla(10, 50%, 50%, 0.5)", "hsla(10, 50%, 50%, 0.5)"],
+    ["  red  ", "red"],
+  ])("허용 형식 %j 는 [+] 로 colors 끝에 더한다", (typed, saved) => {
+    const onChange = vi.fn();
+    render(<ChartConfig config={{ chartType: "bar", colors: ["#111111"] }} onChange={onChange} />);
+    fireEvent.change(colorInput(), { target: { value: typed } });
+    fireEvent.click(addButton());
+    expect(onChange).toHaveBeenCalledWith({ chartType: "bar", colors: ["#111111", saved] });
+  });
+
+  it("colors 가 없으면 새 배열을 만들고 Enter 로도 더한다", () => {
+    const onChange = vi.fn();
+    render(<ChartConfig config={{ chartType: "pie" }} onChange={onChange} />);
+    fireEvent.change(colorInput(), { target: { value: "#abc" } });
+    fireEvent.keyDown(colorInput(), { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith({ chartType: "pie", colors: ["#abc"] });
+    expect(colorInput().value).toBe("");
+  });
+
+  it.each(["var(--brand)", "url(https://x.test/a.png)", "#12345", "rgb(1,2,3);", "light-blue"])(
+    "허용 밖 값 %j 는 더하지 않고 안내를 보여 준다",
+    (typed) => {
+      const onChange = vi.fn();
+      render(<ChartConfig config={{ chartType: "bar" }} onChange={onChange} />);
+      fireEvent.change(colorInput(), { target: { value: typed } });
+      fireEvent.click(addButton());
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert").textContent).toContain("Only hex colors");
+      // 입력한 값은 고칠 수 있게 남겨 둔다.
+      expect(colorInput().value).toBe(typed);
+    },
+  );
+
+  it("65자 이상이면 형식이 맞아도 더하지 않는다", () => {
+    const onChange = vi.fn();
+    render(<ChartConfig config={{ chartType: "bar" }} onChange={onChange} />);
+    fireEvent.change(colorInput(), { target: { value: "a".repeat(65) } });
+    fireEvent.click(addButton());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toBeDefined();
+  });
+
+  it("빈 입력은 아무것도 하지 않고 안내도 띄우지 않는다", () => {
+    const onChange = vi.fn();
+    render(<ChartConfig config={{ chartType: "bar" }} onChange={onChange} />);
+    fireEvent.change(colorInput(), { target: { value: "   " } });
+    fireEvent.click(addButton());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("안내는 입력을 고치면 사라진다", () => {
+    render(<ChartConfig config={{ chartType: "bar" }} onChange={vi.fn()} />);
+    fireEvent.change(colorInput(), { target: { value: "var(--x)" } });
+    fireEvent.click(addButton());
+    expect(screen.getByRole("alert")).toBeDefined();
+    fireEvent.change(colorInput(), { target: { value: "#fff" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("칩의 삭제 버튼은 그 색만 지운다", () => {
+    const onChange = vi.fn();
+    render(
+      <ChartConfig
+        config={{ chartType: "bar", colors: ["#111111", "#222222", "#333333"] }}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove color #222222" }));
+    expect(onChange).toHaveBeenCalledWith({ chartType: "bar", colors: ["#111111", "#333333"] });
+  });
+
+  it("저장된 허용 밖 값은 지우지 않고 차트에 쓰지 않는다고 표시한다", () => {
+    const onChange = vi.fn();
+    render(
+      <ChartConfig
+        config={{ chartType: "bar", colors: ["#111111", "var(--brand)"] }}
+        onChange={onChange}
+      />,
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    const chips = screen.getAllByTestId("chart-color-chip");
+    expect(chips.map((c) => c.getAttribute("data-usable"))).toEqual(["true", "false"]);
+    expect(screen.getByText(/not used in the chart/)).toBeDefined();
+    // 허용 밖 값도 삭제 버튼으로 지울 수 있고 나머지는 그대로 둔다.
+    fireEvent.click(screen.getByRole("button", { name: "Remove color var(--brand)" }));
+    expect(onChange).toHaveBeenCalledWith({ chartType: "bar", colors: ["#111111"] });
+  });
+
+  it("허용 값만 있으면 쓰지 않는다는 안내를 보이지 않는다", () => {
+    render(<ChartConfig config={{ chartType: "bar", colors: ["#111111"] }} onChange={vi.fn()} />);
+    expect(screen.queryByText(/not used in the chart/)).toBeNull();
+  });
+});
+

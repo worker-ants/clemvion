@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Plus, X, ChevronDown, ChevronRight } from "lucide-react";
 import { ButtonListEditor, type ButtonDef } from "./shared/button-list-editor";
+import { ChartColorsInput } from "./chart-colors-input";
 import { useT } from "@/lib/i18n";
 
 type Config = Record<string, unknown>;
@@ -355,17 +356,19 @@ export function ChartConfig({ config, onChange }: { config: Config; onChange: On
           { value: "max", label: t("nodeConfigs.presentation.aggMax") },
         ]}
       />
+      <SectionTitle>{t("nodeConfigs.presentation.chartGroupSection")}</SectionTitle>
       {SERIES_CHART_TYPES.has(chartType) && (
-        <>
-          <SectionTitle>{t("nodeConfigs.presentation.chartGroupSection")}</SectionTitle>
-          <ExpressionInput
-            label={t("nodeConfigs.presentation.groupBy")}
-            value={(config.groupBy as string) ?? ""}
-            onChange={(v) => onChange({ ...config, groupBy: v })}
-            placeholder={t("nodeConfigs.presentation.groupByHint")}
-          />
-        </>
+        <ExpressionInput
+          label={t("nodeConfigs.presentation.groupBy")}
+          value={(config.groupBy as string) ?? ""}
+          onChange={(v) => onChange({ ...config, groupBy: v })}
+          placeholder={t("nodeConfigs.presentation.groupByHint")}
+        />
       )}
+      <ChartColorsInput
+        value={config.colors}
+        onChange={(colors) => onChange({ ...config, colors })}
+      />
 
       <ButtonsConfig config={config} onChange={onChange} />
     </div>
