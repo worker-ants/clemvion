@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-CONFIG"
 title: "Cafe24 노드 — 설정과 출력"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "93dc041c637dd53a640a940eba89dd9da3de4a311fb895ec21ab190a0380d206"
+content_hash: "4e6ecdeb4dcdf1bff620992a13c6e12fc3d57363356b2efdaef1168b5292eca2"
 read_as: "approved_fallback"
-task: "CLE-T-ABHBSV"
+task: "CLE-T-S0BJBV"
 source_paths: []
-mirror_sha256: "642e23082c865a0dd0458aee2f335d7e89dc6870094e526e4c3b0a7524d9157d"
-etag: "sha256-563a93dbbaaedede73bebeb6243d3153ad2a510146729a0913e6c7d673f3148f"
+mirror_sha256: "064e9e79e74d5f41599666824c52e57c1f76d3c7b3abe044d4c4a9fecb044a86"
+etag: "sha256-adaed07ca25241579d9c65aa9926646ed58971d72775279b080fa6ea1321556c"
 ---
 ## 개요
 
@@ -231,10 +231,10 @@ Cafe24 API 3xx·4xx·5xx 응답(예: 404):
 | `CAFE24_4XX` | `400 ≤ statusCode < 500` 중 404·422 가 아닌 경우. 리다이렉트를 자동으로 따라간 뒤에도 남은 3xx 도 이 코드다([리다이렉트 뒤에도 남은 3xx 는 `CAFE24_4XX` 다](#리다이렉트-뒤에도-남은-3xx-는-cafe24_4xx-다)) | 서버 본문 보존 | 응답 상태 |
 | `CAFE24_404` | Cafe24 응답 404(자주 분기하는 경우) | 서버 본문 보존 | 404 |
 | `CAFE24_422` | Cafe24 응답 422(검증 실패) | 서버 본문 보존 | 422 |
-| `CAFE24_AUTH_FAILED` | 401: 토큰 갱신 후 1회 재시도에도 401. 403: 즉시. 토큰 갱신 요청이 401·403 으로 거절된 경우도 이 코드다. 통합 상태 사유는 403 에 권한 범위 부족 신호가 있으면 `insufficient_scope`, 그 밖은 `auth_failed` 이고 코드는 둘 다 이 값이다([인증 실패 처리](#인증-실패-처리)) | 서버 본문 보존 | 401 / 403 |
+| `CAFE24_AUTH_FAILED` | 401: 토큰 갱신 후 1회 재시도에도 401. 403: 즉시. 토큰 갱신 요청이 401·403 으로 거절되거나 400 `invalid_grant` 로 실패한 경우도 이 코드다. 통합 상태 사유는 403 에 권한 범위 부족 신호가 있으면 `insufficient_scope`, 그 밖은 `auth_failed` 이고 코드는 둘 다 이 값이다([인증 실패 처리](#인증-실패-처리)) | 서버 본문 보존 | 401 / 403. 토큰 갱신이 400 `invalid_grant` 로 실패하면 400 일 수 있다 |
 | `CAFE24_RATE_LIMITED` | 429 와 재시도 소진 | 서버 본문 보존(있으면) | 429 |
 | `CAFE24_5XX` | `500 ≤ statusCode < 600` | 서버 본문 보존 | 응답 상태 |
-| `CAFE24_TRANSPORT_FAILED` | 요청 reject(DNS·연결 거부·소켓·타임아웃). API 호출 중 분류되지 않은 예외도 이 코드로 대체한다(경고 로그를 남긴다). 토큰 갱신 요청이 401·403 밖의 상태로 실패한 경우도 이 코드다([토큰 갱신 실패](#토큰-갱신-실패)) | 없음 | `0` |
+| `CAFE24_TRANSPORT_FAILED` | 요청 reject(DNS·연결 거부·소켓·타임아웃). API 호출 중 분류되지 않은 예외도 이 코드로 대체한다(경고 로그를 남긴다). 토큰 갱신 요청이 인증 실패 밖의 상태로 실패한 경우도 이 코드다([토큰 갱신 실패](#토큰-갱신-실패)) | 없음 | `0` |
 | `CAFE24_UNKNOWN_OPERATION` | `operation` 이 메타데이터에 없음 | — | `0` |
 | `CAFE24_MISSING_FIELDS` | `requiredFields` 누락 또는 조건부 필수 제약 위반. 두 사유 모두 같은 코드를 쓴다 | — | `0` |
 | `CAFE24_INVALID_MALL_ID` | `mall_id` 형식 위반(소문자 영숫자·하이픈, 3~50자 밖) | — | `0` |
@@ -270,11 +270,11 @@ Cafe24 API 3xx·4xx·5xx 응답(예: 404):
 
 | 갱신 요청의 결과 | 노드 출력 코드 | 통합 상태 | 연속 전송 실패 카운터 |
 |------------------|----------------|-----------|-----------------------|
-| 401·403 으로 거절 | `CAFE24_AUTH_FAILED` | 갱신 단계가 `error(auth_failed)` 로 바꾼다 | 바꾸지 않는다 |
-| 401·403 밖의 상태(5xx·429·400 등)로 실패 | `CAFE24_TRANSPORT_FAILED`(`meta.statusCode = 0`) | 바꾸지 않는다 | 더하지 않는다 |
+| 401·403 으로 거절, 또는 400 `invalid_grant` | `CAFE24_AUTH_FAILED` | 갱신 단계가 `error(auth_failed)` 로 바꾼다 | 바꾸지 않는다 |
+| 그 밖의 상태(5xx·429·다른 400 등)로 실패 | `CAFE24_TRANSPORT_FAILED`(`meta.statusCode = 0`) | 바꾸지 않는다 | 더하지 않는다 |
 | 응답을 받지 못함(DNS·연결·타임아웃) | `CAFE24_TRANSPORT_FAILED`(`meta.statusCode = 0`) | 3회 연속이면 `error(network)` | 더한다 |
 
-401·403 밖 상태의 갱신 실패는 노드가 따로 분류하지 않아 전송 실패와 같은 코드로 나간다. 그래도 토큰 엔드포인트가 응답한 실패라서 연속 전송 실패 카운터([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) REQ-INTSTAT-008)에는 더하지 않는다. 연결 테스트(`pingConnection`)는 같은 실패를 `CAFE24_API_ERROR` 로 돌려준다([서비스별 인증 방식과 자격 증명](../CLE-INT/CLE-INT-AUTH.md#cafe24)). 리프레시 토큰이 무효(`invalid_grant`)라는 응답이 401·403 이 아닌 상태로 올 때의 처리는 후속 Task `CLE-T-S0BJBV` 에서 정한다.
+400 `invalid_grant` 는 응답 상태가 400 이고 본문 JSON 의 `error` 값이 `invalid_grant` 인 경우다. 리프레시 토큰이 무효라는 뜻이라 401·403 과 같은 인증 실패로 본다(NERV Task `CLE-T-S0BJBV`). `error` 가 다른 값이거나 없는 400, 본문이 JSON 객체가 아닌 400 은 둘째 행이다. 둘째 행의 실패는 노드가 따로 분류하지 않아 전송 실패와 같은 코드로 나간다. 그래도 토큰 엔드포인트가 응답한 실패라서 연속 전송 실패 카운터([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) REQ-INTSTAT-008)에는 더하지 않는다. 연결 테스트(`pingConnection`)는 같은 실패를 `CAFE24_API_ERROR` 로 돌려준다([서비스별 인증 방식과 자격 증명](../CLE-INT/CLE-INT-AUTH.md#cafe24)).
 
 ## Rationale
 
@@ -303,4 +303,4 @@ API 클라이언트의 `fetch` 는 리다이렉트를 자동으로 따라간다.
 연결 테스트는 갱신 요청이 401·403 밖의 상태로 실패하면 `CAFE24_API_ERROR` 로 돌려준다. 사용자가 직접 누른 진단이라 받은 상태를 메시지에 실어 원인을 보여 준다. 노드 출력은 지금처럼 `CAFE24_TRANSPORT_FAILED` 다(NERV Task `CLE-T-DJGSBR`). 노드 출력 코드를 바꾸면 이 코드로 분기하던 워크플로우가 깨진다. `CAFE24_API_ERROR` 는 연결 테스트 결과 코드이고 노드 출력에는 나오지 않는다. 이 실패는 연속 전송 실패 카운터에 더하지 않는다. 토큰 엔드포인트가 응답했으므로 연결이 끊겼다는 신호로 보지 않는다.
 
 - 기각한 안: 노드도 `CAFE24_API_ERROR` 를 내는 안은 노드 출력 코드 집합이 바뀌어 택하지 않았다.
-- `invalid_grant` 처리는 이 결정에서 떼어 후속 Task `CLE-T-S0BJBV` 로 넘겼다.
+- 400 `invalid_grant` 한 경우만 사람이 정한 대로(질문 30 의 답 A) 노드도 `CAFE24_AUTH_FAILED` 를 낸다(NERV Task `CLE-T-S0BJBV`). 재인증해야 하는 실패이기 때문이다. 노드 출력 코드를 바꾼 것은 이 한 경우뿐이다. 근거와 기각한 대안은 [인증 방식 Rationale 「토큰 갱신의 400 `invalid_grant` 는 인증 실패로 본다」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#토큰-갱신의-400-invalid_grant-는-인증-실패로-본다)에 있다.

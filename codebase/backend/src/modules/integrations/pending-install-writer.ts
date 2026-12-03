@@ -1,7 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { setLocalLockTimeout } from '../../common/db/lock-timeout';
 import {
+  isPostgresDeadlockDetected,
   isPostgresUniqueViolation,
   pgErrorConstraint,
 } from '../../common/db/pg-error';
@@ -23,6 +25,7 @@ import {
 import {
   makeshopPendingLockKey,
   PENDING_INSTALL_CONFLICT,
+  PENDING_INSTALL_LOCK_TIMEOUT_MS,
   pickPendingToReuse,
   resolvePendingReuse,
 } from './pending-install-reuse';
@@ -78,6 +81,23 @@ function isPendingInsertRace(err: unknown): boolean {
   return isStoreIdentifierConflict(err) || isNameConflict(err);
 }
 
+/**
+ * 설치 대기 행 만료 스캐너의 벌크 UPDATE 는 물리 스캔 순서로 행을 잠그고 begin 은 `created_at` · `id` 순으로 잠근다. 두 순서가
+ * 엇갈리면 드물게 `40P01` 이 난다. 진 쪽 트랜잭션은 롤백되어 남는 쓰기가 없으니 begin 이 새 트랜잭션에서 한 번 다시 판정한다.
+ * 스캐너가 지면 다음 주기에 다시 돈다.
+ */
+function isPendingLockDeadlock(err: unknown): boolean {
+  return isPostgresDeadlockDetected(err);
+}
+
+/**
+ * 설치 대기 행 쓰기 트랜잭션의 첫 문장. 이 트랜잭션의 모든 잠금 대기(워크스페이스 · 멤버십 · advisory lock · 후보 행)에
+ * {@link PENDING_INSTALL_LOCK_TIMEOUT_MS} 상한을 건다. 기다리는 begin 이 풀 커넥션을 무한정 쥐지 않게 하려는 것이다.
+ */
+function boundPendingLockWait(manager: EntityManager): Promise<void> {
+  return setLocalLockTimeout(manager, PENDING_INSTALL_LOCK_TIMEOUT_MS);
+}
+
 /** 이름 UNIQUE 위반의 응답. 통합 생성 · 별칭 수정과 같은 409 `INTEGRATION_NAME_TAKEN` 이다(REQ-INTMGMT-005). */
 function toNameTakenConflict(): ConflictException {
   return new ConflictException({ ...INTEGRATION_NAME_TAKEN });
@@ -117,7 +137,7 @@ async function writeWithOneRetry<T>(
 }
 
 /**
- * 설치 대기 행 쓰기의 잠금(REQ-INTMGMT-066). 트랜잭션의 첫 문장이다. 워크스페이스는 공개 범위와 관계없이 잡고 멤버십은
+ * 설치 대기 행 쓰기의 잠금(REQ-INTMGMT-066). 대기 상한 다음에 오는 첫 잠금이다. 워크스페이스는 공개 범위와 관계없이 잡고 멤버십은
  * 요청 공개 범위가 개인일 때만 잡는다. 다시 쓰는 행의 공개 범위는 아직 모르지만, 개인 행을 다시 쓰는 사람은 그 행의 통합
  * 소유자라 요청 범위가 조직이어도 새 개인 행은 생기지 않는다. 기존 행은 나가기 · 제거의 통합 DELETE 가 행 잠금을 기다린 뒤
  * 지운다.
@@ -283,21 +303,26 @@ export class PendingInstallWriter {
   ): Promise<PendingInstallWrite> {
     return writeWithOneRetry(
       () => this.writeCafe24PrivateTx(request, meta),
-      isPendingInsertRace,
+      (err) => isPendingInsertRace(err) || isPendingLockDeadlock(err),
       toCafe24RetryConflict,
     );
   }
 
   /**
    * MakeShop 설치 대기 행을 쓴다(REQ-INTOAUTH-059 · 060 · 062 · 066). 같은 `client_id` 의 begin 은 advisory lock 으로 줄
-   * 세우므로 Cafe24 Private 처럼 다시 판정할 경쟁이 없다. 이름 UNIQUE 에 걸리면 생성과 같은 409 다.
+   * 세우므로 Cafe24 Private 처럼 다시 판정할 INSERT 경쟁이 없다. 만료 스캐너와 교착(`40P01`)하면 한 번 다시 한다. 이름
+   * UNIQUE 에 걸리면 생성과 같은 409 다.
    */
   async writeMakeshop(
     request: PendingInstallRequest,
     meta: Required<MakeshopBeginMeta>,
   ): Promise<PendingInstallWrite> {
     try {
-      return await this.writeMakeshopTx(request, meta);
+      return await writeWithOneRetry(
+        () => this.writeMakeshopTx(request, meta),
+        isPendingLockDeadlock,
+        () => null,
+      );
     } catch (err) {
       if (isNameConflict(err)) throw toNameTakenConflict();
       throw err;
@@ -310,6 +335,7 @@ export class PendingInstallWriter {
     meta: Cafe24PrivateBeginMeta,
   ): Promise<PendingInstallWrite> {
     return this.dataSource.transaction(async (manager) => {
+      await boundPendingLockWait(manager);
       // 통합 행을 읽거나 잠그기 전에 워크스페이스 → 멤버십 순으로 잠근다(REQ-INTMGMT-066).
       await lockForPendingWrite(manager, request);
       const repo = manager.getRepository(Integration);
@@ -378,6 +404,7 @@ export class PendingInstallWriter {
     meta: Required<MakeshopBeginMeta>,
   ): Promise<PendingInstallWrite> {
     return this.dataSource.transaction(async (manager) => {
+      await boundPendingLockWait(manager);
       // advisory lock 보다 먼저 워크스페이스 → 멤버십 순으로 잠근다(REQ-INTMGMT-066).
       await lockForPendingWrite(manager, request);
       // 같은 `(workspace_id, client_id)` 의 begin 을 줄 세운다. MakeShop 설치 대기 행은 `mall_id` 가 비어 있어

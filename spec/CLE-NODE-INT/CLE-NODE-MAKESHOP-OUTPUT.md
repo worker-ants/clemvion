@@ -2,19 +2,19 @@
 id: "CLE-NODE-MAKESHOP-OUTPUT"
 title: "MakeShop 노드 — 출력 구조와 에러"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-MAKESHOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-MAKESHOP"]
 area: "CLE-NODE-INT"
-content_hash: "2bb1de298d4f59ba8bbc4d2e69f0432273ba7280db46b2bba6dded10c3c269ff"
+content_hash: "1f6e45ef2ae58b462269e809c67a29eec15534657eca036f65535a06e1181bcb"
 read_as: "approved_fallback"
-task: "CLE-T-ABHBSV"
+task: "CLE-T-S0BJBV"
 source_paths: []
-mirror_sha256: "208aba1930edcd2fbb8794ff7cc570bcab92f5af44173f6b3776cab7b234e820"
-etag: "sha256-759c4771e6b20995dde7278d8293b3ef9b3d809e8b07d6f9d051cc5809451034"
+mirror_sha256: "701e652e959cc9fecdaee82e78aa1ff7d1aded0124764e2a00b86660db57085a"
+etag: "sha256-27d8bdbfcd06cf1a990b57a5c9b0e667ceec460aed885d12060ebf59abcaefc2"
 ---
 ## 개요
 
@@ -84,7 +84,7 @@ Cafe24 의 `meta.callUsage`·`meta.callRemain`(leaky bucket 메트릭)은 MakeSh
 
 | 필드 | 출처 | 설명 |
 |------|------|------|
-| `output.response?` | 런타임 | `MAKESHOP_4XX` · `MAKESHOP_404` · `MAKESHOP_422` · `MAKESHOP_5XX` 면 MakeShop 응답 본문을 그대로 둔다. `MAKESHOP_AUTH_FAILED` 에도 늘 있다. 401·403 을 받은 요청의 응답 본문이고 본문이 비었거나 읽지 못했으면 `null` 이다. 갱신 작업 큐로 토큰을 갱신하다 실패해 통합 행을 다시 읽고 인증 실패를 확인한 경우에는 응답 본문 대신 그 행의 `last_error` 를 담는다. 전송 실패 · `MAKESHOP_RATE_LIMITED` · 외부 호출 전에 거른 에러에는 없다 |
+| `output.response?` | 런타임 | `MAKESHOP_4XX` · `MAKESHOP_404` · `MAKESHOP_422` · `MAKESHOP_5XX` 면 MakeShop 응답 본문을 그대로 둔다. `MAKESHOP_AUTH_FAILED` 에도 늘 있다. 인증 실패 응답(401·403, 토큰 갱신의 400 `invalid_grant`)을 받은 요청의 응답 본문이고 본문이 비었거나 읽지 못했으면 `null` 이다. 갱신 작업 큐로 토큰을 갱신하다 실패해 통합 행을 다시 읽고 인증 실패를 확인한 경우에는 응답 본문 대신 그 행의 `last_error` 를 담는다. 전송 실패 · `MAKESHOP_RATE_LIMITED` · 외부 호출 전에 거른 에러에는 없다 |
 | `output.error.code` | 핸들러 반환 | 아래 에러 코드 표의 값(`MAKESHOP_*`·`INTEGRATION_*`) |
 | `output.error.message` | 핸들러 반환 | `MAKESHOP_4XX` · `MAKESHOP_404` · `MAKESHOP_422` · `MAKESHOP_5XX` 면 `MakeShop API returned <status>` 다. statusText 는 넣지 않는다. 서버 쪽 사유는 `details` 의 MakeShop 응답 필드로 일부 보존한다. 그 밖의 에러는 원인을 적은 영문 메시지다 |
 | `output.error.details.{resource, operation}` | 핸들러 반환 | 늘 있다 |
@@ -92,7 +92,7 @@ Cafe24 의 `meta.callUsage`·`meta.callRemain`(leaky bucket 메트릭)은 MakeSh
 | `output.error.details.statusCode?` | 핸들러 반환 | HTTP 상태. `MAKESHOP_4XX` · `MAKESHOP_404` · `MAKESHOP_422` · `MAKESHOP_5XX` · `MAKESHOP_AUTH_FAILED` 에만 있고 `meta.statusCode` 와 같은 값이다. `MAKESHOP_AUTH_FAILED` 의 값은 아래 에러 코드 표에 있다. `MAKESHOP_RATE_LIMITED` 에는 없다 |
 | `output.error.details.{makeshopErrorCode?, makeshopMessage?}` | 핸들러 반환 | `MAKESHOP_4XX` · `MAKESHOP_404` · `MAKESHOP_422` · `MAKESHOP_5XX` 응답 본문에서 읽은 MakeShop 에러 코드와 메시지. 본문에 그 값이 있을 때만 싣는다 |
 | `output.error.details.{retries?, lastRetryAfterSec?}` | 핸들러 반환 | `MAKESHOP_RATE_LIMITED` 에만 있다. 재시도 횟수와 마지막 `Retry-After` 값이다 |
-| `meta.statusCode` | 핸들러 반환 | HTTP 상태(`MAKESHOP_RATE_LIMITED` 는 429, `MAKESHOP_AUTH_FAILED` 는 401 또는 403). 전송 실패와 외부 호출 전에 거른 에러는 `0` |
+| `meta.statusCode` | 핸들러 반환 | HTTP 상태(`MAKESHOP_RATE_LIMITED` 는 429, `MAKESHOP_AUTH_FAILED` 는 400 · 401 · 403 가운데 하나). 전송 실패와 외부 호출 전에 거른 에러는 `0` |
 | `port` | 핸들러 반환 | `'error'` |
 
 ## 에러 코드
@@ -102,10 +102,10 @@ Cafe24 의 `meta.callUsage`·`meta.callRemain`(leaky bucket 메트릭)은 MakeSh
 | 코드 | 조건 |
 |------|------|
 | `MAKESHOP_4XX` / `MAKESHOP_404` / `MAKESHOP_422` | 4xx. 404·422 는 자주 분기해 따로 두고 그 밖은 `MAKESHOP_4XX`. 리다이렉트 자동 추종 뒤에도 남은 3xx 도 `MAKESHOP_4XX` 다. `MAKESHOP_3XX` 는 두지 않는다([Rationale](#3xx-와-토큰-갱신-실패의-코드)) |
-| `MAKESHOP_AUTH_FAILED` | 세 경우다. (1) 토큰을 갱신하고 한 번 재시도한 요청도 401 이다. (2) API 가 403 을 돌려줬다(즉시). (3) 토큰 갱신 요청이 401·403 으로 거절됐다. `meta.statusCode` · `details.statusCode` 는 (1) 이 401, (2) 가 403, (3) 이 갱신 응답의 상태다. 다만 (3) 을 갱신 작업 큐로 처리했으면 401 이다. 통합 상태를 `error(auth_failed)` 로 한 번에 바꾼다. 복구는 통합 삭제 후 재등록이다([인증 실패 처리](#인증-실패-처리)) |
+| `MAKESHOP_AUTH_FAILED` | 세 경우다. (1) 토큰을 갱신하고 한 번 재시도한 요청도 401 이다. (2) API 가 403 을 돌려줬다(즉시). (3) 토큰 갱신 요청이 401·403 으로 거절되거나 400 `invalid_grant` 로 실패했다. 400 `invalid_grant` 는 갱신 응답이 400 이고 본문 JSON 의 `error` 값이 `invalid_grant` 인 경우다. `meta.statusCode` · `details.statusCode` 는 (1) 이 401, (2) 가 403, (3) 이 갱신 응답의 상태(400 · 401 · 403)다. 다만 (3) 을 갱신 작업 큐로 처리했으면 401 이다. 통합 상태를 `error(auth_failed)` 로 한 번에 바꾼다. 복구는 통합 삭제 후 재등록이다([인증 실패 처리](#인증-실패-처리)) |
 | `MAKESHOP_RATE_LIMITED` | 429 와 재시도 소진 |
 | `MAKESHOP_5XX` | 5xx |
-| `MAKESHOP_TRANSPORT_FAILED` | 요청 reject(DNS·연결·타임아웃). `meta.statusCode=0`. API 호출 중 분류되지 않은 예외도 이 코드로 대체한다(경고 로그를 남긴다). 토큰 갱신 요청이 응답을 받고 401·403 밖 상태(3xx 포함)로 실패해도 노드에서는 이 코드다. 갱신 작업 큐를 거치면 호출 쪽이 실패 상태를 알 수 없어 이 코드가 되고, 큐 없이 갱신하면 분류되지 않은 예외로 이 코드가 된다. 응답을 받은 갱신 실패는 연속 네트워크 실패(`consecutive_network_failures`) 카운터를 늘리지 않는다. 연결 테스트는 갱신 응답의 상태를 알면 같은 실패를 `MAKESHOP_API_ERROR` 로 답한다([인증 방식 「MakeShop」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#makeshop)). 400 `invalid_grant` 도 지금은 이 행에 든다. 이를 인증 실패로 보는 일은 NERV Task `CLE-T-S0BJBV` 가 정한다 |
+| `MAKESHOP_TRANSPORT_FAILED` | 요청 reject(DNS·연결·타임아웃). `meta.statusCode=0`. API 호출 중 분류되지 않은 예외도 이 코드로 대체한다(경고 로그를 남긴다). 토큰 갱신 요청이 응답을 받고 인증 실패(401·403·400 `invalid_grant`) 밖 상태(3xx · 다른 400 포함)로 실패해도 노드에서는 이 코드다. 갱신 작업 큐를 거치면 호출 쪽이 실패 상태를 알 수 없어 이 코드가 되고, 큐 없이 갱신하면 분류되지 않은 예외로 이 코드가 된다. 응답을 받은 갱신 실패는 연속 네트워크 실패(`consecutive_network_failures`) 카운터를 늘리지 않는다. 연결 테스트는 갱신 응답의 상태를 알면 같은 실패를 `MAKESHOP_API_ERROR` 로 답한다([인증 방식 「MakeShop」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#makeshop)). 갱신의 400 `invalid_grant` 는 이 행이 아니라 `MAKESHOP_AUTH_FAILED` 다([Rationale](#3xx-와-토큰-갱신-실패의-코드)) |
 | `MAKESHOP_UNKNOWN_OPERATION` | `operation` 이 메타데이터에 없음 |
 | `MAKESHOP_MISSING_FIELDS` | `requiredFields` 누락 또는 조건부 필수 제약 위반 |
 | `MAKESHOP_INVALID_PAGINATION` | 외부 호출 전에 거르는 런타임 에러. paginated operation 의 `pagination` 이 [페이지네이션 변환](CLE-NODE-MAKESHOP-EXEC.md#페이지네이션-변환) 규칙을 어김(`limit` 이 양의 정수가 아님, `offset` 이 0 이상의 정수가 아님, `limit` 없이 0 보다 큰 `offset`, `limit` 의 배수가 아닌 `offset`). 숫자로 적은 값과 표현식 값 모두 실행할 때 판정하고 통합을 읽거나 API 를 부르기 전에 거른다 |
@@ -117,7 +117,7 @@ Cafe24 의 `meta.callUsage`·`meta.callRemain`(leaky bucket 메트릭)은 MakeSh
 
 ## 인증 실패 처리
 
-[Cafe24 노드](CLE-NODE-CAFE24.md) 인증 실패 처리 정책을 그대로 쓴다. 401 은 토큰을 갱신하고 한 번 재시도하며 재시도도 401 이면 격하한다. 403 은 즉시 격하한다. 토큰 갱신 요청이 401·403 으로 거절돼도 격하한다.
+[Cafe24 노드](CLE-NODE-CAFE24.md) 인증 실패 처리 정책을 그대로 쓴다. 401 은 토큰을 갱신하고 한 번 재시도하며 재시도도 401 이면 격하한다. 403 은 즉시 격하한다. 토큰 갱신 요청이 401·403 으로 거절되거나 400 `invalid_grant` 로 실패해도 격하한다.
 
 현재 구현은 401·403 모두 `error(auth_failed)` 로 격하한다. Cafe24 의 `insufficient_scope` 세분 전이는 MakeShop 에 없다. MakeShop 은 권한 범위별 별도 승인 단계가 없어 403 을 권한 범위 부족으로 나눌 근거가 없고, `insufficient_scope` 감지는 Cafe24 에만 있다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)의 `insufficient_scope` 감지 요구사항. 번호는 [상위 문서의 하위 문서 절](CLE-NODE-MAKESHOP.md#하위-문서)). 격하 조건과 사유 값은 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)이 정한다. 격하한 뒤 `error → connected` 로 자동으로 돌아가지 않는다.
 
@@ -131,7 +131,8 @@ Cafe24 의 `meta.callUsage`·`meta.callRemain`(leaky bucket 메트릭)은 MakeSh
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/makeshop/makeshop.handler.ts` (출력 · 에러 코드 분류 `codeForStatus` · `mapClientErrorToOutput`)
-- `codebase/backend/src/nodes/integration/makeshop/makeshop-api.client.ts` (401 재시도와 갱신 실패 분류 `MakeshopAuthFailedError` · `MakeshopTokenRefreshFailedError`)
+- `codebase/backend/src/nodes/integration/makeshop/makeshop-api.client.ts` (401 재시도와 갱신 실패 분류 `refreshAccessToken` · `MakeshopAuthFailedError` · `MakeshopTokenRefreshFailedError`)
+- `codebase/backend/src/nodes/integration/_base/token-refresh-failure.util.ts` (갱신 응답이 인증 실패인지 판정하는 `isTokenRefreshAuthFailure`. Cafe24 와 같이 쓴다)
 - `codebase/backend/src/modules/integrations/integration-oauth.service.ts` (OAuth auth-code + PKCE, 통합 재인증 · 추가 권한 요청 거절, ShopStore 설치 처리 `handleMakeshopInstall`)
 - `codebase/backend/src/modules/integrations/integrations.service.ts`
 - `codebase/backend/src/modules/integrations/third-party-oauth.controller.ts` (ShopStore 설치 HMAC)
@@ -158,8 +159,9 @@ Cafe24 의 `meta.callUsage`·`meta.callRemain`(leaky bucket 메트릭)은 MakeSh
 - 기각한 대안(`MAKESHOP_3XX` 신설): 상태 번호를 적은 이름은 [예외 등록 코드](../CLE-API/CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드)에 오른 예외라 새 코드의 선례로 삼지 않는다(규칙 7). `MAKESHOP_4XX` 는 이미 «2xx 도 아니고 따로 가르지 않는 상태» 를 맡는다. HTTP Request 노드의 `HTTP_4XX` 도 따라가지 않은 3xx 를 담는다.
 - 택한 안의 비용: 이름이 4xx 만 말하는데 3xx 도 담는다. 3xx 와 4xx 는 `details.statusCode` 로 가른다.
 
-**토큰 갱신 요청의 실패는 401·403 을 경계로 나눈다.** 401·403 은 토큰이나 클라이언트를 거절한 응답이라 재인증이 필요하고 `MAKESHOP_AUTH_FAILED` 와 `error(auth_failed)` 로 끝낸다. 그 밖의 상태(5xx · 429 등)를 인증 실패로 보면 MakeShop 서버 장애만으로 통합이 격하되고 사용자는 하지 않아도 되는 삭제 · 재등록을 하게 된다. 연결 테스트의 같은 판단은 [인증 방식 Rationale 「연결 테스트는 401 만 토큰 문제로 본다」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#연결-테스트는-401-만-토큰-문제로-본다)에 있다.
+**토큰 갱신 요청의 실패는 인증 실패(401·403·400 `invalid_grant`)인지로 나눈다.** 401·403 과 400 `invalid_grant` 는 토큰이나 클라이언트를 거절한 응답이라 재인증이 필요하고 `MAKESHOP_AUTH_FAILED` 와 `error(auth_failed)` 로 끝낸다. 그 밖의 상태(5xx · 429 · 다른 400 등)를 인증 실패로 보면 MakeShop 서버 장애만으로 통합이 격하되고 사용자는 하지 않아도 되는 삭제 · 재등록을 하게 된다. 연결 테스트의 같은 판단은 [인증 방식 Rationale 「연결 테스트는 401 만 토큰 문제로 본다」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#연결-테스트는-401-만-토큰-문제로-본다)에 있다.
 
 - NERV Task `CLE-T-DJGSBR` 은 연결 테스트의 답만 `MAKESHOP_API_ERROR` 로 옮겼다. 노드는 갱신 실패 전용 타입을 따로 거르지 않아 지금처럼 `MAKESHOP_TRANSPORT_FAILED` 를 낸다. 응답을 받은 실패라 이 코드의 뜻(응답을 받지 못한 실패)과 어긋난다. 노드 출력 코드는 워크플로우가 분기하는 값이라 이 문서는 지금 동작을 적는다.
 - 응답을 받은 갱신 실패를 연속 네트워크 실패 카운터에 넣지 않는다. 이 카운터는 응답을 받지 못한 실패가 쌓일 때 `error(network)` 로 바꾸는 신호다.
-- `invalid_grant` 를 인증 실패로 보는 일은 이 결정에서 떼어 NERV Task `CLE-T-S0BJBV` 로 넘겼다.
+- 갱신의 400 `invalid_grant` 는 사람이 정한 대로(질문 30 의 답 A) 노드도 `MAKESHOP_TRANSPORT_FAILED` 대신 `MAKESHOP_AUTH_FAILED` 를 낸다(NERV Task `CLE-T-S0BJBV`). [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) 의 REQ-INTSTAT-007 이 이미 `error(auth_failed)` 를 요구했는데 코드가 400 을 인증 실패로 보지 않았다. 리프레시 토큰이 무효라 재인증해야 하는 실패이므로 인증 실패 코드가 맞다. 위 항목의 «노드 출력 코드는 지금 동작을 적는다» 에서 빠지는 것은 이 한 경우뿐이다. 기각한 대안은 [인증 방식 Rationale 「토큰 갱신의 400 `invalid_grant` 는 인증 실패로 본다」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#토큰-갱신의-400-invalid_grant-는-인증-실패로-본다)에 있다.
+- MakeShop 토큰 오류 본문 형식은 공식 문서로 확인하지 못했다. 저장소의 테스트 fixture 와 API 카탈로그에도 예시가 없다. 그래서 Cafe24 와 같은 RFC 6749 §5.2 형식(`{"error":"invalid_grant"}`)으로 보고 같은 판정 함수를 쓴다. 형식이 다르면 판정이 걸리지 않는다. 그때는 지금처럼 연결 테스트가 `MAKESHOP_API_ERROR`, 노드가 `MAKESHOP_TRANSPORT_FAILED` 를 낸다. 실제 형식을 확인하면 이 가정을 고친다.

@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24"
 title: "Cafe24 노드"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-CAFENODE-001", "REQ-CAFENODE-002", "REQ-CAFENODE-003", "REQ-CAFENODE-004", "REQ-CAFENODE-005", "REQ-CAFENODE-006", "REQ-CAFENODE-007", "REQ-CAFENODE-008", "REQ-CAFENODE-009", "REQ-CAFENODE-010", "REQ-CAFENODE-011", "REQ-CAFENODE-012", "REQ-CAFENODE-013", "REQ-CAFENODE-014", "REQ-CAFENODE-015", "REQ-CAFENODE-016", "REQ-CAFENODE-017", "REQ-CAFENODE-018", "REQ-CAFENODE-019", "REQ-CAFENODE-020", "REQ-CAFENODE-021", "REQ-CAFENODE-022", "REQ-CAFENODE-023", "REQ-CAFENODE-024", "REQ-CAFENODE-025", "REQ-CAFENODE-026", "REQ-CAFENODE-027", "REQ-CAFENODE-028", "REQ-CAFENODE-029", "REQ-CAFENODE-030", "REQ-CAFENODE-031", "REQ-CAFENODE-032", "REQ-CAFENODE-033", "REQ-CAFENODE-034", "REQ-CAFENODE-035", "REQ-CAFENODE-036", "REQ-CAFENODE-037", "REQ-CAFENODE-038", "REQ-CAFENODE-039", "REQ-CAFENODE-040", "REQ-CAFENODE-041", "REQ-CAFENODE-042", "REQ-CAFENODE-043", "REQ-CAFENODE-044", "REQ-CAFENODE-045", "REQ-CAFENODE-046", "REQ-CAFENODE-047", "REQ-CAFENODE-048", "REQ-CAFENODE-049"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "a6a9a9b5cc5e4ee9768cce61c5b1498b16e29305befa5a1f0683723950feec94"
+content_hash: "4e64e9d2d903e5ca68475f2ee1ffdf5d002a14ec5e739c171227c0e4e1c127ff"
 read_as: "approved_fallback"
-task: "CLE-T-WG6EGS"
+task: "CLE-T-S0BJBV"
 source_paths: ["spec/4-nodes/4-integration/4-cafe24.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "03422539dabb4eeafe295e5f29dfc68d587f0b36a98d2fc8780b67f59fe37f93"
-etag: "sha256-713ca1d330d0fb230ddd0c505944f78e28dee584542e63f66d796553dca91a87"
+mirror_sha256: "dab0153537119b775b729164eefd274c8dcd1d0a62267f9b42d33735f264090b"
+etag: "sha256-70cf3e0bf8c280d71267cef05d22c5c53513a445b1b2fb147e8b3d935a775ca4"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/4-cafe24.md`, `spec/4-nodes/_product-overview.md` (§7.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -65,7 +65,7 @@ Cafe24 노드(`cafe24`)는 한국 이커머스 SaaS [Cafe24](https://developers.
 - REQ-CAFENODE-026 WHEN 403 응답을 받으면 THE SYSTEM SHALL 토큰 갱신 없이 즉시 통합 상태를 격하하고 `CAFE24_AUTH_FAILED` 로 에러 포트에 보낸다. 통합 상태 사유는 403 응답에 권한 범위 부족 신호가 있으면 `insufficient_scope`, 그 밖은 `auth_failed` 다. 401 로 격하할 때(REQ-CAFENODE-025)의 사유는 언제나 `auth_failed` 다.
 - REQ-CAFENODE-027 WHEN 응답을 받으면 THE SYSTEM SHALL 본문을 `output.response` 에 그대로 두고 호출 제한 헤더 값을 `meta` 에 담는다.
 - REQ-CAFENODE-028 WHEN 응답이 3xx·4xx·5xx 면 THE SYSTEM SHALL 상태별 코드(`CAFE24_404`·`CAFE24_422`·`CAFE24_4XX`·`CAFE24_5XX`)로 에러 포트에 보낸다. 리다이렉트를 따라간 뒤에도 남은 3xx 는 `CAFE24_4XX` 다.
-- REQ-CAFENODE-029 IF 요청이 reject 되면 THE SYSTEM SHALL `CAFE24_TRANSPORT_FAILED` 와 `meta.statusCode = 0` 으로 에러 포트에 보낸다. 토큰 갱신이 401·403 밖의 상태로 실패해도 같은 코드로 보낸다. 분류되지 않은 예외를 대체할 때와 같은 코드다. 이 갱신 실패는 [연속 전송 실패 카운터](../CLE-INT/CLE-INT-STATUS.md)에 세지 않는다. 토큰 갱신 경로에서는 갱신 요청 자체가 reject 될 때만 센다.
+- REQ-CAFENODE-029 IF 요청이 reject 되면 THE SYSTEM SHALL `CAFE24_TRANSPORT_FAILED` 와 `meta.statusCode = 0` 으로 에러 포트에 보낸다. 토큰 갱신이 401·403 · 400 `invalid_grant` 밖의 상태로 실패해도 같은 코드로 보낸다. 분류되지 않은 예외를 대체할 때와 같은 코드다. 이 갱신 실패는 [연속 전송 실패 카운터](../CLE-INT/CLE-INT-STATUS.md)에 세지 않는다. 토큰 갱신 경로에서는 갱신 요청 자체가 reject 될 때만 센다.
 - REQ-CAFENODE-030 WHEN 설정을 에코하면 THE SYSTEM SHALL `integrationId`·`resource`·`operation`·`fields`·`pagination` 을 명시적으로 열거하고 자격 증명은 싣지 않는다.
 - REQ-CAFENODE-031 WHEN 통합을 얻은 뒤 외부 호출이 끝나면 THE SYSTEM SHALL 성공·실패와 관계없이 활동 로그를 1건 남긴다. 실행 취소로 끝난 호출은 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)).
 - REQ-CAFENODE-032 WHEN 활동 로그를 남기면 THE SYSTEM SHALL `api_label` 을 `cafe24.<resource>.<operation>`, `api_method` 를 operation method, `api_path` 를 치환 전 path 템플릿으로 채운다.
@@ -202,6 +202,6 @@ operation 규모는 초기 추정치("총 약 180개")와 달리 2026-07-17 실�
 
 노드는 2xx 만 성공으로 본다. API 클라이언트의 `fetch` 는 리다이렉트를 따라가므로 그 뒤에도 남은 3xx 는 요청한 자원의 응답이 아니다. 그래서 남은 3xx 는 `CAFE24_4XX` 로 에러 포트에 보낸다(NERV Task `CLE-T-8SCV17`, 질문 29 의 답 A). `CAFE24_4XX` 는 따로 이름이 없는 2xx 밖 응답을 받는 코드라 3xx 를 넣어도 워크플로우 분기는 바뀌지 않는다. 노드 핸들러와 내부 MCP 브리지는 같은 판정 함수 `isHttpFailureStatus` 를 쓴다. 3xx 를 성공으로 보는 안은 요청하지 않은 본문이 `success` 포트로 가서 기각했다. `CAFE24_3XX` 를 새로 두는 안은 출력 코드와 분기가 늘어 기각했다.
 
-토큰 갱신이 401·403 밖의 상태로 실패하면 노드 출력은 지금처럼 `CAFE24_TRANSPORT_FAILED` 다(NERV Task `CLE-T-DJGSBR`). 분류되지 않은 예외를 대체하는 코드와 같다. 출력 코드를 바꾸면 이 코드로 분기하던 워크플로우가 깨진다. 갱신 실패 코드는 경로마다 다르다. 연결 테스트(`mapPingError`)는 받은 상태를 보여 주려고 `CAFE24_API_ERROR` 를 돌려준다. AI 에이전트 도구(`classifyError`)는 `CAFE24_CALL_FAILED` 를 돌려주고 큐를 거친 갱신(`refreshViaQueue`)이면 `CAFE24_TRANSPORT_FAILED` 를 돌려준다. 노드도 `CAFE24_API_ERROR` 를 내는 안은 노드 출력 코드 집합이 바뀌어 기각했다.
+토큰 갱신이 401·403 · 400 `invalid_grant` 밖의 상태로 실패하면 노드 출력은 지금처럼 `CAFE24_TRANSPORT_FAILED` 다(NERV Task `CLE-T-DJGSBR`). 분류되지 않은 예외를 대체하는 코드와 같다. 출력 코드를 바꾸면 이 코드로 분기하던 워크플로우가 깨진다. 갱신 실패 코드는 경로마다 다르다. 연결 테스트(`mapPingError`)는 받은 상태를 보여 주려고 `CAFE24_API_ERROR` 를 돌려준다. AI 에이전트 도구(`classifyError`)는 `CAFE24_CALL_FAILED` 를 돌려주고 큐를 거친 갱신(`refreshViaQueue`)이면 `CAFE24_TRANSPORT_FAILED` 를 돌려준다. 노드도 `CAFE24_API_ERROR` 를 내는 안은 노드 출력 코드 집합이 바뀌어 기각했다.
 
-이 갱신 실패는 연속 전송 실패 카운터에 세지 않는다. 토큰 엔드포인트가 응답했으므로 연결이 끊긴 신호가 아니다. 갱신 요청 자체가 reject 될 때만 센다. 경로별 표는 [설정과 출력 「토큰 갱신 실패」](CLE-NODE-CAFE24-CONFIG.md#토큰-갱신-실패)에 있다. `invalid_grant` 처리는 후속 Task `CLE-T-S0BJBV` 에서 정한다.
+이 갱신 실패는 연속 전송 실패 카운터에 세지 않는다. 토큰 엔드포인트가 응답했으므로 연결이 끊긴 신호가 아니다. 갱신 요청 자체가 reject 될 때만 센다. 경로별 표는 [설정과 출력 「토큰 갱신 실패」](CLE-NODE-CAFE24-CONFIG.md#토큰-갱신-실패)에 있다. 400 `invalid_grant` 는 인증 실패로 보고 노드도 `CAFE24_AUTH_FAILED` 를 낸다(NERV Task `CLE-T-S0BJBV`, 질문 30 의 답 A). 근거는 [인증 방식 Rationale](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#토큰-갱신의-400-invalid_grant-는-인증-실패로-본다)에 있다.

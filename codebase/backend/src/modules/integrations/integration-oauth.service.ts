@@ -45,6 +45,12 @@ import {
   PendingInstallWriter,
   type Cafe24PrivateBeginMeta,
 } from './pending-install-writer';
+import {
+  makeshopPendingLockKey,
+  PENDING_INSTALL_LOCK_TIMEOUT_MS,
+} from './pending-install-reuse';
+import { setLocalLockTimeout } from '../../common/db/lock-timeout';
+import { isPostgresLockNotAvailable } from '../../common/db/pg-error';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import {
   IntegrationOAuthState,
@@ -77,6 +83,8 @@ import {
 export { ALLOWED_OAUTH_PROVIDERS };
 export type { OAuthProvider, Cafe24BeginMeta, MakeshopBeginMeta };
 
+const MAKESHOP_INSTALL_INVALID_TOKEN_MESSAGE =
+  'install_token is not associated with any integration (deleted, TTL-expired, or stale URL). Reinstall from MakeShop ShopStore or update the App URL to match your integration detail page.';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 
@@ -2005,8 +2013,7 @@ export class IntegrationOAuthService {
     if (!target) {
       throw new NotFoundException({
         code: 'MAKESHOP_INSTALL_INVALID_TOKEN',
-        message:
-          'install_token is not associated with any integration (deleted, TTL-expired, or stale URL). Reinstall from MakeShop ShopStore or update the App URL to match your integration detail page.',
+        message: MAKESHOP_INSTALL_INVALID_TOKEN_MESSAGE,
       });
     }
 
@@ -2083,24 +2090,40 @@ export class IntegrationOAuthService {
       });
     }
 
-    target.mallId = query.shop_uid;
-    target.credentials = { ...target.credentials, shop_uid: query.shop_uid };
+    let projected: Integration;
     try {
-      await this.integrationRepository.save(target);
+      projected = await this.projectMakeshopShopUid({
+        targetId: target.id,
+        workspaceId: target.workspaceId,
+        clientId: creds.client_id as string,
+        installToken,
+        query,
+        verifiedSecret: secret,
+      });
     } catch (err) {
-      // 통일 store-identifier UNIQUE race (V072 — STORE_IDENTIFIER_UNIQUE_CONSTRAINT)
-      // — another install for the same shop_uid won.
-      // Uses the shared ALREADY_CONNECTED_BY_SERVICE registry so the error
-      // code/message stays in sync with throwIfUniqueViolation.
-      if (isStoreIdentifierConflict(err)) {
-        throw toAlreadyConnectedConflict('makeshop');
+      // 잠금 대기 초과(503)는 다시 시도하면 통과하는 일시 실패다. 위에서 소비한 nonce 를 풀어 같은 서명 URL 을 다시 열 수 있게 한다.
+      if (isPostgresLockNotAvailable(err)) {
+        await this.installNonceCache?.release({
+          mallId: query.shop_uid,
+          timestamp: query.timestamp,
+          hmac: query.hmac,
+        });
       }
       throw err;
     }
+    if (projected.status !== 'pending_install') {
+      const redirectUrl = this.buildIntegrationDetailRedirectUrl(projected.id);
+      this.logger.log(
+        `MakeShop post-install navigation: shop_uid=${query.shop_uid} integration=${projected.id} status=${projected.status} → ${redirectUrl}`,
+      );
+      return redirectUrl;
+    }
+    // 아래는 잠금 안에서 다시 읽은 행의 자격 증명을 쓴다. begin 이 그 사이 바꾼 `client_secret` · `scopes` 가 state 에 실린다.
+    const lockedCreds = projected.credentials ?? {};
 
-    const clientId = creds.client_id as string;
-    const scopes = Array.isArray(creds.scopes)
-      ? (creds.scopes as string[])
+    const clientId = lockedCreds.client_id as string;
+    const scopes = Array.isArray(lockedCreds.scopes)
+      ? (lockedCreds.scopes as string[])
       : [];
     const appUrl = getAppBaseUrl();
     const redirectUri = buildOauthCallbackUrl(appUrl, 'makeshop');
@@ -2113,11 +2136,11 @@ export class IntegrationOAuthService {
     const providerMeta = {
       shop_uid: query.shop_uid,
       client_id: clientId,
-      client_secret: creds.client_secret,
+      client_secret: lockedCreds.client_secret,
       code_verifier: verifier,
     };
     const state = await this.persistReauthorizeState({
-      target,
+      target: projected,
       provider: 'makeshop',
       serviceType: 'makeshop',
       scopes,
@@ -2133,6 +2156,85 @@ export class IntegrationOAuthService {
       scopes,
       state,
       codeChallenge: challenge,
+    });
+  }
+
+  /**
+   * MakeShop 설치 대기 행에 `shop_uid` 를 기록한다(`mall_id` 투영과 `credentials.shop_uid`). begin
+   * (`PendingInstallWriter.writeMakeshop`)과 같은 `(workspace_id, client_id)` advisory lock 을 잡고 행을 `FOR UPDATE` 로 다시
+   * 읽은 뒤 쓴다. 잠금 없이 읽은 행을 `save` 하면 begin 이 막 커밋한 `client_secret` · `scopes` 를 옛 값으로 되돌린다
+   * (NERV Task `CLE-T-TQ9Q0H`). 잠금 대기에는 begin 과 같은 상한을 건다. 넘기면 `55P03` 이고 설치 엔드포인트가 503 으로 낸다.
+   *
+   * 잠금을 기다리는 동안 행이 바뀌었으면 begin 이 먼저 커밋한 뒤 설치 URL 을 연 것과 같게 답한다.
+   * - 행이 지워졌거나 설치 토큰이 비거나 바뀌었으면(만료 스캐너 · 삭제) 404 `MAKESHOP_INSTALL_INVALID_TOKEN`.
+   * - begin 이 `client_secret` 을 바꿨으면 이 요청의 HMAC 은 새 값에 맞지 않는다. 403 `MAKESHOP_INSTALL_INVALID_HMAC`.
+   * - 이미 다른 `shop_uid` 에 묶였으면 403 `MAKESHOP_INSTALL_INVALID_HMAC`.
+   * - 설치 대기가 아니게 됐으면 쓰지 않고 그 행을 돌려준다. 호출자가 상세 화면으로 보낸다.
+   */
+  private projectMakeshopShopUid(args: {
+    targetId: string;
+    workspaceId: string;
+    clientId: string;
+    installToken: string;
+    query: MakeshopInstallQuery;
+    verifiedSecret: string;
+  }): Promise<Integration> {
+    const {
+      targetId,
+      workspaceId,
+      clientId,
+      installToken,
+      query,
+      verifiedSecret,
+    } = args;
+    return this.dataSource.transaction(async (manager) => {
+      await setLocalLockTimeout(manager, PENDING_INSTALL_LOCK_TIMEOUT_MS);
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [makeshopPendingLockKey(workspaceId, clientId)],
+      );
+      const repo = manager.getRepository(Integration);
+      const fresh = await repo.findOne({
+        where: { id: targetId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!fresh || fresh.installToken !== installToken) {
+        throw new NotFoundException({
+          code: 'MAKESHOP_INSTALL_INVALID_TOKEN',
+          message: MAKESHOP_INSTALL_INVALID_TOKEN_MESSAGE,
+        });
+      }
+      // 검증에 쓴 값과 다르면 begin 이 비밀을 바꾼 것이다. 한 HMAC 이 두 비밀에 함께 맞을 수는 없으니 다시 검증하지 않고
+      // 새 비밀로 검증했을 때와 같은 403 으로 답한다.
+      const secretStillValid =
+        fresh.credentials?.client_secret === verifiedSecret;
+      const boundElsewhere =
+        typeof fresh.mallId === 'string' && fresh.mallId !== query.shop_uid;
+      if (!secretStillValid || boundElsewhere) {
+        this.logger.warn(
+          `[makeshop-install-hmac-fail] reason=${boundElsewhere ? 'shop_uid_mismatch' : 'secret_rotated'} integration=${fresh.id} status=${fresh.status}`,
+        );
+        throw new ForbiddenException({
+          code: 'MAKESHOP_INSTALL_INVALID_HMAC',
+          message: 'HMAC verification failed',
+        });
+      }
+      if (fresh.status !== 'pending_install') return fresh;
+
+      fresh.mallId = query.shop_uid;
+      fresh.credentials = { ...fresh.credentials, shop_uid: query.shop_uid };
+      try {
+        return await repo.save(fresh);
+      } catch (err) {
+        // 통일 store-identifier UNIQUE race (V072 — STORE_IDENTIFIER_UNIQUE_CONSTRAINT)
+        // — another install for the same shop_uid won.
+        // Uses the shared ALREADY_CONNECTED_BY_SERVICE registry so the error
+        // code/message stays in sync with throwIfUniqueViolation.
+        if (isStoreIdentifierConflict(err)) {
+          throw toAlreadyConnectedConflict('makeshop');
+        }
+        throw err;
+      }
     });
   }
 

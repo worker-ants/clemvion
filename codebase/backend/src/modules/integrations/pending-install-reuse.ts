@@ -127,6 +127,13 @@ export function resolvePendingReuse<
 }
 
 /**
+ * 설치 대기 행을 다시 쓰는 트랜잭션의 잠금 대기 상한. `oauth/begin` 의 설치 대기 행 쓰기(Cafe24 Private · MakeShop)와 MakeShop
+ * 설치 콜백의 `shop_uid` 기록이 트랜잭션 첫 문장으로 건다. 잠금을 쥔 쪽은 외부 호출 없이 몇 문장만 돌아 짧다. 넘기면 `55P03`
+ * 으로 아무것도 바꾸지 않고 실패하고 503 `SERVICE_UNAVAILABLE` 이 된다(NERV Task `CLE-T-TQ9Q0H`).
+ */
+export const PENDING_INSTALL_LOCK_TIMEOUT_MS = 5_000;
+
+/**
  * MakeShop begin 을 `(workspace_id, client_id)` 마다 줄 세우는 트랜잭션 advisory lock 키의 접두어.
  *
  * Redis 키가 아니다. `pg_advisory_xact_lock(hashtextextended(<키>, 0))` 의 입력 문자열이다. 계열 목록의 정본은

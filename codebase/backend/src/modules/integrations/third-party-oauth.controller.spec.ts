@@ -595,6 +595,58 @@ describe('ThirdPartyOAuthController — cafe24 install routes', () => {
     );
   });
 
+  it('passes the whole raw query to the service when a value contains another `?` (HMAC 원문 잘림 회귀)', async () => {
+    const res = makeRes();
+    await controller.cafe24Install(
+      validToken,
+      'shop',
+      '1700000000',
+      'sig',
+      undefined,
+      undefined,
+      'a?b',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        url: '/api/3rd-party/cafe24/install/X?mall_id=shop&user_name=a?b&timestamp=1700000000&hmac=sig',
+      } as never,
+      res as never,
+    );
+    expect(oauthService.handleInstall).toHaveBeenCalledWith(
+      validToken,
+      expect.objectContaining({
+        rawQuery: 'mall_id=shop&user_name=a?b&timestamp=1700000000&hmac=sig',
+      }),
+    );
+  });
+
+  it('passes an empty raw query when the URL has no `?`', async () => {
+    const res = makeRes();
+    await controller.cafe24Install(
+      validToken,
+      'shop',
+      '1700000000',
+      'sig',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { url: '/api/3rd-party/cafe24/install/X' } as never,
+      res as never,
+    );
+    expect(oauthService.handleInstall).toHaveBeenCalledWith(
+      validToken,
+      expect.objectContaining({ rawQuery: '' }),
+    );
+  });
+
   // A-3 Layer 2: token oracle enumeration 방어 — 실패 페널티 lockout.
   // spec/4-nodes/4-integration/4-cafe24.md §9.8 Rate limiting note.
   describe('rate limiting (A-3 Layer 2 — fail penalty)', () => {
@@ -801,6 +853,29 @@ describe('ThirdPartyOAuthController — makeshop install routes', () => {
     );
     // success → no failure penalty.
     expect(rateLimit.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it('passes the whole raw query to the service when a value contains another `?` (HMAC 원문 잘림 회귀)', async () => {
+    const res = makeRes();
+    await controller.makeshopInstall(
+      validToken,
+      'myshop',
+      '1700000000',
+      'sig',
+      'install?x',
+      {
+        ...req,
+        url: '/api/3rd-party/makeshop/install/X?shop_uid=myshop&action_type=install?x&timestamp=1700000000&hmac=sig',
+      } as never,
+      res as never,
+    );
+    expect(oauthService.handleMakeshopInstall).toHaveBeenCalledWith(
+      validToken,
+      expect.objectContaining({
+        rawQuery:
+          'shop_uid=myshop&action_type=install?x&timestamp=1700000000&hmac=sig',
+      }),
+    );
   });
 
   it('locked-out IP → 429 before processing', async () => {

@@ -841,6 +841,32 @@ describe('MakeshopApiClient', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(sleepMock).toHaveBeenCalledTimes(2);
     });
+
+    // CLE-T-PBBFHJ — `Retry-After` 대기 중에 노드가 취소되면 대기를 다 채우지 않고 바로 `AbortError` 로 끝난다.
+    // 엔진은 `AbortError` 를 받아야 노드를 cancelled 로 분류한다.
+    it('ends the Retry-After wait with an AbortError when the node is cancelled mid-wait', async () => {
+      const upstream = new AbortController();
+      let sleepStarted!: () => void;
+      const started = new Promise<void>((r) => (sleepStarted = r));
+      sleepMock.mockImplementation(() => {
+        sleepStarted();
+        return new Promise<void>(() => {}); // a Retry-After that never elapses
+      });
+      fetchMock.mockResolvedValueOnce(
+        makeJsonResponse({}, { status: 429, headers: { 'retry-after': '60' } }),
+      );
+
+      const pending = client.call(makeIntegration(), {
+        method: 'GET',
+        path: 'product',
+        signal: upstream.signal,
+      });
+      await started;
+      upstream.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetchMock).toHaveBeenCalledTimes(1); // no retry after the cancel
+    });
   });
 
   describe('transport failure', () => {
@@ -907,6 +933,137 @@ describe('MakeshopApiClient', () => {
         (fetchMock.mock.calls[0][1].headers as Record<string, string>)
           .Authorization,
       ).toBe('Bearer queued-fresh');
+    });
+
+    // CLE-T-PBBFHJ — 큐 갱신 작업을 기다리는 동안 노드가 취소되면 기다림을 그만두고 `AbortError` 로 끝난다.
+    // 갱신 작업은 그대로 둔다(같은 jobId 를 기다리는 다른 호출이 있다). 갱신 실패가 아니므로 DB 를 다시 읽지 않는다.
+    it('stops waiting for the refresh job with an AbortError when the node is cancelled, leaving the job alone', async () => {
+      const upstream = new AbortController();
+      let waitStarted!: () => void;
+      const started = new Promise<void>((r) => (waitStarted = r));
+      const job = {
+        waitUntilFinished: jest.fn(() => {
+          waitStarted();
+          return new Promise<void>(() => {}); // the worker is still running
+        }),
+        remove: jest.fn(),
+      };
+      const queue = { add: jest.fn().mockResolvedValue(job) };
+      const queuedClient = new MakeshopApiClient(
+        repo as never,
+        dataSource as never,
+        fetchMock as unknown as typeof fetch,
+        sleepMock as unknown as (ms: number) => Promise<void>,
+        queue as never,
+        {} as never,
+      );
+      const integration = makeIntegration({
+        tokenExpiresAt: new Date(Date.now() - 1000),
+        credentials: {
+          shop_uid: 'myshop',
+          client_id: 'cid',
+          client_secret: 'csecret',
+          access_token: 'old',
+          refresh_token: 'old-r',
+          expires_at: new Date(Date.now() - 1000).toISOString(),
+        },
+      });
+
+      const pending = queuedClient.call(integration, {
+        method: 'GET',
+        path: 'product',
+        signal: upstream.signal,
+      });
+      await started;
+      upstream.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(job.remove).not.toHaveBeenCalled();
+      expect(repo.findOne).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('stops the reactive 401 refresh wait with an AbortError when the node is cancelled', async () => {
+      const upstream = new AbortController();
+      let waitStarted!: () => void;
+      const started = new Promise<void>((r) => (waitStarted = r));
+      const job = {
+        waitUntilFinished: jest.fn(() => {
+          waitStarted();
+          return new Promise<void>(() => {});
+        }),
+        remove: jest.fn(),
+      };
+      const queue = { add: jest.fn().mockResolvedValue(job) };
+      const queuedClient = new MakeshopApiClient(
+        repo as never,
+        dataSource as never,
+        fetchMock as unknown as typeof fetch,
+        sleepMock as unknown as (ms: number) => Promise<void>,
+        queue as never,
+        {} as never,
+      );
+      fetchMock.mockResolvedValueOnce(makeJsonResponse({}, { status: 401 }));
+
+      const pending = queuedClient.call(makeIntegration(), {
+        method: 'GET',
+        path: 'product',
+        signal: upstream.signal,
+      });
+      await started;
+      upstream.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(queue.add.mock.calls[0][1]).toMatchObject({
+        source: 'reactive_401',
+      });
+      expect(job.remove).not.toHaveBeenCalled();
+      expect(repo.findOne).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the timeout fallback (DB re-read) when the wait fails without a cancellation', async () => {
+      const upstream = new AbortController(); // never fires
+      const job = {
+        waitUntilFinished: jest
+          .fn()
+          .mockRejectedValue(new Error('timed out before finishing')),
+      };
+      const queue = { add: jest.fn().mockResolvedValue(job) };
+      const queuedClient = new MakeshopApiClient(
+        repo as never,
+        dataSource as never,
+        fetchMock as unknown as typeof fetch,
+        sleepMock as unknown as (ms: number) => Promise<void>,
+        queue as never,
+        {} as never,
+      );
+      const integration = makeIntegration({
+        tokenExpiresAt: new Date(Date.now() - 1000),
+        credentials: {
+          shop_uid: 'myshop',
+          client_id: 'cid',
+          client_secret: 'csecret',
+          access_token: 'old',
+          refresh_token: 'old-r',
+          expires_at: new Date(Date.now() - 1000).toISOString(),
+        },
+      });
+      repo.findOne.mockResolvedValue({
+        ...integration,
+        status: 'connected',
+        tokenExpiresAt: new Date(Date.now() + 3600_000),
+        credentials: { ...integration.credentials, access_token: 'fresh' },
+      });
+      fetchMock.mockResolvedValueOnce(makeJsonResponse({ list: [] }));
+
+      const res = await queuedClient.call(integration, {
+        method: 'GET',
+        path: 'product',
+        signal: upstream.signal,
+      });
+      expect(res.status).toBe(200);
+      expect(repo.findOne).toHaveBeenCalled();
     });
   });
 
@@ -1081,12 +1238,15 @@ describe('MakeshopApiClient', () => {
       },
     );
 
-    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 401 · 403 밖 상태로 실패하면 전송 실패가 아니다.
-    // 400 invalid_grant 의 상태 전이는 후속 Task 몫이라 지금은 같은 경로를 탄다.
+    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 인증 실패 밖 상태로 실패하면 전송 실패가 아니다.
+    // 400 이라도 본문 error 가 invalid_grant 가 아니거나 본문 형식이 다르면 여기에 든다(CLE-T-S0BJBV).
+    // MakeShop 토큰 오류 본문 형식은 공식 문서로 확인하지 못해 Cafe24 와 같은 RFC 6749 형식으로 본다.
     it.each([
       [500, { error: 'server_error' }],
       [429, { error: 'too_many_requests' }],
-      [400, { error: 'invalid_grant' }],
+      [400, { error: 'invalid_request' }],
+      [400, { message: 'invalid_grant' }],
+      [400, 'invalid_grant'],
     ])(
       '401 → 갱신 %i 실패 — MAKESHOP_API_ERROR, 상태 격하 없이',
       async (refreshStatus, refreshBody) => {
@@ -1114,6 +1274,31 @@ describe('MakeshopApiClient', () => {
         expect(integration.status).toBe('connected');
       },
     );
+
+    // CLE-T-S0BJBV — REQ-INTSTAT-007: refresh token 이 무효(400 invalid_grant)면 401 · 403 과 같이 격하한다.
+    it('401 → 갱신 400 invalid_grant — MAKESHOP_AUTH_FAILED 와 상태 격하', async () => {
+      const integration = makeIntegration();
+      fetchMock
+        .mockResolvedValueOnce(
+          makeJsonResponse({ message: 'unauthorized' }, { status: 401 }),
+        )
+        .mockResolvedValueOnce(
+          makeJsonResponse({ error: 'invalid_grant' }, { status: 400 }),
+        );
+
+      const result = await client.pingConnection(integration);
+
+      expect(result.success).toBe(false);
+      expect(result.code).toBe('MAKESHOP_AUTH_FAILED');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(repo.update).toHaveBeenCalledWith(
+        integration.id,
+        expect.objectContaining({
+          status: 'error',
+          statusReason: 'auth_failed',
+        }),
+      );
+    });
 
     it('네트워크 실패 — MAKESHOP_TRANSPORT_FAILED, 던지지 않는다', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));

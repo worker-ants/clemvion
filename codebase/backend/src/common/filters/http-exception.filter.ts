@@ -9,6 +9,7 @@ import {
 import { Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 
+import { LOCK_WAIT_TIMEOUT_RESPONSE } from '../db/lock-wait-timeout-response';
 import {
   isPostgresLockNotAvailable,
   isPostgresUniqueViolation,
@@ -183,9 +184,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         `lock wait timeout (55P03) requestId=${requestId}: ${detail}`,
       );
       return {
-        status: HttpStatus.SERVICE_UNAVAILABLE,
-        code: 'SERVICE_UNAVAILABLE',
-        message: 'The service is temporarily unavailable.',
+        ...LOCK_WAIT_TIMEOUT_RESPONSE,
         details: undefined,
       };
     }

@@ -2,19 +2,19 @@
 id: "CLE-INT-OAUTH-PENDING"
 title: "OAuth 연결과 토큰 갱신 — 설치 대기 행 재사용"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-OAUTH"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-OAUTH"]
 area: "CLE-INT"
-content_hash: "6f4999a98e43a2e0171135e60f57b4ab1d156761046657c126f0638a2130b0a9"
+content_hash: "94a681106ed2822b084c57023ec743676242b2b3777855f43cf90f7a7e285fb5"
 read_as: "approved_fallback"
-task: "CLE-T-FH3246"
+task: "CLE-T-TQ9Q0H"
 source_paths: []
-mirror_sha256: "463ae08fb4a388c1c8922f275afb59dae498f40ed6dc2917f4e65a10f8699593"
-etag: "sha256-994641c316c93ef05a663867425757421e64daa8c1199455f8e99047de95522d"
+mirror_sha256: "800531b4d7f6ebcb1b7d2a4e2b19b91a07c8b2ed07aa128b007a54a2419c1de9"
+etag: "sha256-09f700cc7d545f5bf6da255e572b05c376f61343d231167db72c8a64eb180cba"
 ---
 ## 개요
 
@@ -37,6 +37,13 @@ etag: "sha256-994641c316c93ef05a663867425757421e64daa8c1199455f8e99047de95522d"
 - 이 표는 요청 본문의 공개 범위를 보지 않는다. 다시 쓸 행의 공개 범위와 통합 소유자만 본다. 재사용해도 그 행의 공개 범위와 통합 소유자(`created_by`)는 바뀌지 않는다. 그래서 관리자가 개인 공개 범위로 요청해도 다시 쓸 행이 조직 행이면 결과는 조직 통합이다. 응답의 `scope` 는 만들거나 다시 쓴 행의 공개 범위라서 요청과 다른지 클라이언트가 알 수 있다. 이때 개인으로 쓰려던 `client_secret` 이 조직 통합에 들어가지만 재사용은 그대로 한다(2026-10-29 사용자 결정). 화면은 응답 `scope` 가 요청과 다르면 설치를 기다리던 기존 통합을 이어 쓰고 공개 범위는 그 통합의 값 그대로라는 안내를 info 토스트로 띄운다.
 - MakeShop 은 같은 `(workspace_id, client_id)` 의 설치 대기 행이 여럿일 수 있다. 여럿이면 요청자가 바꿀 수 있는 행을 먼저 고르고, 같은 조건 안에서는 `created_at`·`id` 가 앞선 행을 고른다. 바꿀 수 있는 행이 없으면 같은 순서의 첫 행으로 위 표의 거절을 정한다. Cafe24 Private 은 상점 식별자 UNIQUE(V072) 때문에 다시 쓸 행이 하나뿐이다.
 - 설치 대기 행을 만들거나 다시 쓰는 begin 의 트랜잭션은 워크스페이스, 멤버십, 통합 순으로 잠근다. 멤버십은 요청 공개 범위가 개인일 때만 잠근다. 다시 쓸 후보 행의 `FOR UPDATE` 는 그 뒤이고 MakeShop 은 그 사이에 advisory lock 을 잡는다. 후보 행을 먼저 잠그면 멤버십을 지운 뒤 통합을 지우는 나가기·제거와 교착한다. 잠금 범위는 2026-10-30 에 사용자가 정했고 잠금 방식과 근거는 [통합 관리](CLE-INT-MANAGE.md#나간-멤버의-개인-통합은-나갈-때-지운다) 가 정한다.
+- 이 트랜잭션은 첫 문장으로 잠금 대기 상한 5초(`SET LOCAL lock_timeout`)를 건다. 워크스페이스 · 멤버십 · advisory lock · 후보 행의 잠금 대기가 모두 이 상한 안에 든다. 넘기면 PostgreSQL `55P03` 이 나고 응답은 503 `SERVICE_UNAVAILABLE` 이다. 응답 규칙은 [계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다) 를 따른다. 전역 예외 필터를 거치지 않는 설치 엔드포인트(App URL)도 같은 503 으로 답한다.
+- 만료 스캐너의 일괄 UPDATE 와 begin 은 행을 잠그는 순서가 달라 드물게 교착(`40P01`)이 난다. 그러면 begin 은 쓰기 트랜잭션을 한 번 다시 연다. Cafe24 Private 은 아래 `23505` 경합의 재시도와 합쳐 한 번이다. 다시 해도 교착이면 그 에러를 그대로 던져 500 이 된다. `55P03` 은 다시 하지 않는다.
+- MakeShop 설치 콜백(App URL)이 HMAC 검증 뒤 상점 식별자(`shop_uid`)를 쓸 때도 begin 과 같은 잠금을 쓴다. 한 트랜잭션에서 5초 상한, 같은 advisory lock, 행 `FOR UPDATE` 순으로 잠그고 행을 다시 읽는다. 판정은 다시 읽은 행으로 한다.
+  - 행이 없거나 설치 토큰이 다르면 404 `MAKESHOP_INSTALL_INVALID_TOKEN` 이다.
+  - `client_secret` 이 HMAC 검증에 쓴 값과 다르거나 행이 다른 `shop_uid` 에 묶였으면 403 `MAKESHOP_INSTALL_INVALID_HMAC` 이다.
+  - 행이 이미 설치 대기가 아니면 쓰지 않고 상세 화면으로 보낸다.
+  - 그 밖에는 `mall_id` 와 `credentials.shop_uid` 만 바꾼다. 이어지는 OAuth 시작은 다시 읽은 행의 `client_id` · 권한 범위 · `client_secret` 을 state 에 싣는다.
 - 판정과 덮어쓰기는 한 트랜잭션에서 한다. 다시 쓸 후보 행들의 ID 를 `status='pending_install'` 조건과 함께 `FOR UPDATE` 로 한 번에 잠근다. 잠금을 기다리는 사이 설치를 마쳤거나 만료된 행은 PostgreSQL 이 WHERE 를 다시 평가해 결과에서 빠진다(READ COMMITTED). 남은 행 안에서 위 표로 다시 골라 판정하고 그 행을 덮는다. 남은 행이 없으면 새 행을 만든다. 잠금을 기다린 뒤 다시 고르는 일은 한 트랜잭션에서 한 번이고 되풀이하지 않는다. Cafe24 Private 의 INSERT 가 동시 begin 과 부딪혀 트랜잭션을 한 번 더 여는 경우는 아래 항목이 정한다. MakeShop 은 행을 고르기 전에 같은 `(workspace_id, client_id)` 의 begin 을 트랜잭션 advisory lock 으로 줄 세운다. 잠금 키의 모양과 해시 함수는 [Redis 키 명명 규약 「Redis 키가 아닌 인접 이름」](../CLE-ENG/CLE-ENG-REDIS.md#redis-키가-아닌-인접-이름) 표가 정본이다. 이 잠금이 없으면 동시에 들어온 두 begin 이 모두 다시 쓸 행이 없다고 보고 설치 대기 행을 둘 만든다.
 - Cafe24 Private 은 같은 상점의 설치 대기 행을 두 begin 이 동시에 만들면 늦은 쪽 INSERT 가 `23505` 로 막힌다. 걸리는 제약은 상점 식별자 UNIQUE(V072)다. 같은 화면에서 온 두 begin 은 이름도 같아서 이름 UNIQUE(`integration_workspace_name_unique`)가 먼저 걸리기도 한다. 늦은 쪽은 어느 제약에 걸렸든 트랜잭션을 한 번만 더 열어 행 선택과 판정을 다시 한다. 그때는 앞선 begin 이 만든 행이 보여서 위 표대로 재사용하거나 409 `CAFE24_PRIVATE_APP_INSTALL_PENDING` 등으로 거절한다.
   - 다시 해도 상점 식별자 UNIQUE 에 걸리면 begin 이 다시 쓰지 않는 같은 상점의 행(만료됨·오류)이 있는 것이다. 이때는 409 `CAFE24_PRIVATE_APP_ALREADY_CONNECTED` 로 바꾼다. 코드와 문구는 `throwIfUniqueViolation` 과 같다.
@@ -53,13 +60,16 @@ etag: "sha256-994641c316c93ef05a663867425757421e64daa8c1199455f8e99047de95522d"
 ## 구현 위치
 
 - `codebase/backend/migrations/V154__integration_install_timeout_release_mall_id.sql` (이미 만료된 설치 대기 행의 상점 식별자를 비운다)
-- `codebase/backend/src/modules/integrations/pending-install-writer.ts` (설치 대기 행 쓰기 `PendingInstallWriter` 의 `writeCafe24Private`·`writeMakeshop`. 후보 조회, 잠금, 재사용 판정, 쓰기, 경합 때 한 번 다시 하기를 맡는다)
+- `codebase/backend/src/modules/integrations/pending-install-writer.ts` (설치 대기 행 쓰기 `PendingInstallWriter` 의 `writeCafe24Private`·`writeMakeshop`. 후보 조회, 잠금과 잠금 대기 상한, 재사용 판정, 쓰기, 경합 · 교착 때 한 번 다시 하기를 맡는다)
 - `codebase/backend/src/modules/integrations/cafe24-store-rows.ts` (같은 상점의 Cafe24 행 조회 `findAllCafe24RowsForMall`, 같은 상점 판정의 만료 행 제외 `hasReleasedStoreSlot`)
 - `codebase/backend/src/modules/integrations/integration-owner-write-lock.ts` (통합 쓰기 잠금 도우미 `lockForIntegrationWrite`·`throwUnlessIntegrationCreateLocked`. 설치 대기 행을 만드는 begin 이 트랜잭션 첫 문장으로 부른다)
-- `codebase/backend/src/modules/integrations/pending-install-reuse.ts` (설치 대기 행 재사용 판정 `pickPendingToReuse`·`resolvePendingReuse`, 설치 기한 `pendingInstallExpiresAt`, MakeShop 잠금 키 `makeshopPendingLockKey`)
+- `codebase/backend/src/modules/integrations/pending-install-reuse.ts` (설치 대기 행 재사용 판정 `pickPendingToReuse`·`resolvePendingReuse`, 설치 기한 `pendingInstallExpiresAt`, MakeShop 잠금 키 `makeshopPendingLockKey`, 잠금 대기 상한 `PENDING_INSTALL_LOCK_TIMEOUT_MS`)
+- `codebase/backend/src/common/db/lock-timeout.ts` (트랜잭션에 `SET LOCAL lock_timeout` 을 거는 `setLocalLockTimeout`)
+- `codebase/backend/src/modules/integrations/integration-oauth.service.ts` (MakeShop 설치 콜백의 `shop_uid` 쓰기 `projectMakeshopShopUid`)
+- `codebase/backend/src/modules/integrations/install-failure-response.ts` (설치 엔드포인트의 실패 응답 `resolveInstallFailure`. `55P03` 을 전역 예외 필터와 같은 503 으로 바꾼다)
 - `codebase/frontend/src/app/(main)/w/[slug]/integrations/new/_components/auth-step.tsx` (이름 칸과 이름 칸 에러 표시)
 - `codebase/frontend/src/lib/api/integration-error-codes.ts` (통합 에러 코드의 사전 문구 매핑, `isIntegrationNameTaken`·`formatIntegrationErrorToast`)
-- e2e: `codebase/backend/test/integration-pending-install-reuse.e2e-spec.ts` (설치 대기 행 재사용의 권한과 잠금)
+- e2e: `codebase/backend/test/integration-pending-install-reuse.e2e-spec.ts` (설치 대기 행 재사용의 권한과 잠금), `codebase/backend/test/integration-makeshop-install.e2e-spec.ts` (설치 콜백이 begin 과 같은 잠금을 쓰는지와 잠금 대기 초과의 503)
 
 ## Rationale
 
@@ -157,3 +167,21 @@ Cafe24 Private·MakeShop 의 `oauth/begin`(`new`)은 같은 상점(MakeShop 은 
 - 유저 가이드(Cafe24 · MakeShop · 통합 관리)는 이미 «만료된 통합은 지우지 않아도 같은 상점을 새로 등록할 수 있다» 고 안내했다. 화면과 가이드가 서로 다른 복구 방법을 알렸다.
 
 만료 행이 남는 것은 위 결정의 결과다. 이 번복이 새로 만든 비용은 이것이다. 안내가 삭제를 시키지 않으므로 같은 상점을 새로 등록해 연결한 뒤에도 만료 행이 지울 때까지 주의 필요(배너 · 사이드바 배지 · 목록 카운트)에 남는다([통합 상태와 만료 알림](CLE-INT-STATUS.md#주의-필요-판정)). 해결된 문제가 주의 필요에 남는 것은 주의 필요가 거짓 양성을 줄이려는 원칙([통합 상태와 만료 알림 「자동 갱신 통합을 주의 필요에서 뺀다」](CLE-INT-STATUS.md#자동-갱신-통합을-주의-필요에서-뺀다))과 거리가 있다. 그래도 받아들인다. 사용자가 지우면 바로 빠지고 유저 가이드는 필요 없으면 직접 지우라고 안내한다. 새로 등록한 뒤 만료 행을 주의 필요에서 빼는 방법은 [통합 상태와 만료 알림](CLE-INT-STATUS.md#미결-사항) 의 미결 사항에 올렸다. 그 밖의 비용도 있다. Cafe24 Private 의 기본 이름은 상점 식별자라서 지우지 않은 만료 행과 이름이 겹쳐 409 `INTEGRATION_NAME_TAKEN` 을 만나기 쉽다. 안내가 다른 이름을 쓰라고 덧붙이는 이유다. 만료 행을 쓰던 노드와 AI 에이전트는 새로 등록한 통합을 다시 골라야 한다. 삭제 후 재등록과 같은 일이고 삭제 전에 참조를 비우는 단계만 없다. 같은 Task 에서 권한 탭의 추가 권한 요청 비활성 이유에 설치 기한 만료(`install_timeout`)를 더했다. 그 전에는 이 행에 App URL 이 없다는 이유(`no_app_url`)로 «삭제한 뒤 다시 등록» 을 보였다(권한 탭의 `[Request scopes]` 버튼 행).
+
+### 설치 대기 행 잠금에 대기 상한을 걸고 설치 콜백도 같은 잠금을 쓴다
+
+결정일: 2026-11-28
+
+begin 의 설치 대기 행 쓰기 트랜잭션에는 잠금 대기 상한이 없었다. 잠금을 쥔 쪽이 늦으면 기다리는 begin 이 풀 커넥션을 쥔 채 끝없이 기다렸다. MakeShop 설치 콜백은 잠금 없이 읽은 행 전체를 저장했다. 그 사이 begin 이 권한 범위나 `client_secret` 을 바꾸면 콜백이 옛 값으로 되돌렸다(lost update). 2026-11-28 25차 조율 세션에서 사용자가 권장안으로 정했다(NERV Task `CLE-T-TQ9Q0H`). 잠금 대기 상한을 넘긴 요청의 응답은 같은 세션의 질문 Q1 에 사용자가 고른 답 A(503 `SERVICE_UNAVAILABLE`)다.
+
+결정:
+
+- begin 쓰기 트랜잭션과 설치 콜백의 `shop_uid` 쓰기에 잠금 대기 상한 5초를 건다. 잠금을 쥔 쪽은 외부 호출 없이 몇 문장만 실행해서 잠금을 쥐는 시간이 짧다. 상한을 넘긴 요청은 끝없이 기다리지 않고 다시 시도할 수 있는 503 으로 끝난다.
+- 만료 스캐너와의 교착은 begin 쪽에서 한 번 다시 한다. 진 쪽 트랜잭션은 롤백되어 남는 쓰기가 없다. 스캐너가 지면 다음 주기에 다시 돈다.
+- 설치 콜백은 begin 과 같은 advisory lock 과 행 잠금 아래에서 행을 다시 읽고 `shop_uid` 만 쓴다.
+
+기각한 안:
+
+- 409 `MAKESHOP_INSTALL_PENDING`: 요청 내용과 무관한 잠금 경합이라 409 에 맞지 않는다. 남의 개인 설치 대기 행을 알리는 기존 409 와 뜻도 섞인다.
+- 만료 스캐너의 잠금 순서를 begin 에 맞추는 안: 스캐너는 조건 UPDATE 한 문장이다. 순서를 강제하려면 `SELECT … FOR UPDATE` 로 나눠야 하고 그래도 다른 쓰기 경로와의 순서는 맞출 수 없다. begin 쪽 한 번 재시도가 바꾸는 범위가 좁다.
+- 설치 콜백에 잠금을 걸지 않는 안: begin 이 바꾼 권한 범위와 `client_secret` 을 콜백이 덮어쓴다.

@@ -1,7 +1,7 @@
 import { EntityManager } from 'typeorm';
 
 import { User } from './entities/user.entity';
-import { setLocalLockTimeout } from '../triggers/trigger-config-lock';
+import { setLocalLockTimeout } from '../../common/db/lock-timeout';
 
 /**
  * 사용자 행 잠금의 대기 상한. 같은 사용자의 Passkey 등록 저장 · 삭제 · 복구 코드 재발급 · 복구 코드 사용 ·

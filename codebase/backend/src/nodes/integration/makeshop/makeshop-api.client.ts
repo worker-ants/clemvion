@@ -12,11 +12,16 @@ import {
   MAKESHOP_REFRESH_JOB_WAIT_TIMEOUT_MS,
 } from '../../../modules/integrations/makeshop-token-refresh.constants.js';
 import { sanitizeLastErrorMessage } from '../../../modules/integrations/integration-oauth.service.js';
+import {
+  TokenRefreshAuthFailureStatus,
+  isTokenRefreshAuthFailure,
+} from '../_base/token-refresh-failure.util';
 import { parseJwtExp } from '../../../modules/integrations/jwt-exp.js';
 import { IntegrationActionRequiredNotifier } from '../../../modules/integrations/integration-action-required-notifier.service.js';
 import {
   isUpstreamAbort,
   linkUpstreamAbort,
+  waitUnlessAborted,
 } from '../_base/abort-cascade.util.js';
 
 /**
@@ -95,7 +100,7 @@ export class MakeshopRateLimitedError extends Error {
 export class MakeshopAuthFailedError extends Error {
   readonly code = 'MAKESHOP_AUTH_FAILED';
   constructor(
-    readonly status: 401 | 403,
+    readonly status: TokenRefreshAuthFailureStatus,
     readonly shopUid: string,
     readonly responseBody: unknown,
   ) {
@@ -117,7 +122,8 @@ export class MakeshopTransportFailedError extends Error {
 }
 
 /**
- * 토큰 갱신 요청이 응답을 받고 401 · 403 밖 상태(5xx · 429 · 400 등)로 실패했다(CLE-T-DJGSBR).
+ * 토큰 갱신 요청이 응답을 받고 인증 실패(401 · 403 · 400 `invalid_grant`) 밖 상태(5xx · 429 · 다른 400 등)로
+ * 실패했다(CLE-T-DJGSBR · CLE-T-S0BJBV).
  * 연결 테스트(`mapPingError`)는 `MAKESHOP_API_ERROR` 로 답한다. 노드 · 도구 경로는 이 타입을 따로 거르지 않아
  * 지금처럼 분류되지 않은 예외(`MAKESHOP_TRANSPORT_FAILED`)로 나간다. 그래서 `code` 필드를 두지 않는다.
  */
@@ -312,7 +318,7 @@ export class MakeshopApiClient {
       const creds = (integration.credentials ?? {}) as MakeshopCredentials;
       this.assertCredentials(creds);
 
-      await this.ensureFreshToken(integration);
+      await this.ensureFreshToken(integration, opts.signal);
 
       const accessToken =
         ((integration.credentials ?? {}) as MakeshopCredentials).access_token ??
@@ -522,7 +528,10 @@ export class MakeshopApiClient {
    * JWT `exp` claim — a JWT fallback is only consulted if the token happens to
    * parse as one (guarded). Refresh window 60s like cafe24.
    */
-  private async ensureFreshToken(integration: Integration): Promise<void> {
+  private async ensureFreshToken(
+    integration: Integration,
+    signal?: AbortSignal,
+  ): Promise<void> {
     const expiresAtMs = resolveMakeshopTokenExpiry(integration);
     const shopUid =
       (integration.credentials as MakeshopCredentials | null | undefined)
@@ -546,7 +555,7 @@ export class MakeshopApiClient {
     );
 
     if (this.refreshQueue && this.refreshQueueEvents) {
-      await this.refreshViaQueue(integration, 'proactive');
+      await this.refreshViaQueue(integration, 'proactive', signal);
       return;
     }
     await this.refreshAccessToken(integration);
@@ -563,6 +572,7 @@ export class MakeshopApiClient {
   private async refreshViaQueue(
     integration: Integration,
     source: MakeshopRefreshJobData['source'],
+    signal?: AbortSignal,
   ): Promise<void> {
     const queue = this.refreshQueue!;
     const events = this.refreshQueueEvents!;
@@ -582,8 +592,14 @@ export class MakeshopApiClient {
     );
 
     try {
-      await job.waitUntilFinished(events, MAKESHOP_REFRESH_JOB_WAIT_TIMEOUT_MS);
+      await waitUnlessAborted(
+        job.waitUntilFinished(events, MAKESHOP_REFRESH_JOB_WAIT_TIMEOUT_MS),
+        signal,
+      );
     } catch (err) {
+      // 노드 취소로 기다림을 그만둔 경우다. 갱신 실패가 아니므로 DB 를 다시 읽어 판정하지 않고 그대로
+      // 던진다(NERV Task `CLE-T-PBBFHJ`).
+      if (isUpstreamAbort(err, signal)) throw err;
       // waitUntilFinished can time out spuriously in a multi-pod cluster even
       // though the worker succeeded (QueueEvents missed the `completed`
       // event). Re-read the row and decide directly (mirror of cafe24).
@@ -629,10 +645,19 @@ export class MakeshopApiClient {
    * 401 자가 회복 공통 helper — `executeWithRetry` 와 `pingConnection` 이 같은
    * refresh+1회 retry 정책을 공유. 큐 바인딩 시 reactive_401, 미바인딩 시
    * in-process refresh.
+   *
+   * `signal` 은 노드 취소 신호다. 큐 경로는 갱신 작업을 기다리는 동안 취소되면 기다림을 그만두고
+   * `AbortError` 로 끝난다. 갱신 작업 자체는 취소하지 않는다(같은 갱신을 기다리는 다른 호출이 있다).
+   * 큐가 없을 때의 in-process 갱신은 그대로 끝까지 기다린다. 중간에 손을 떼면 호출부의
+   * `withIntegrationLock` 이 풀린 채 갱신이 계속 돌아 다음 호출이 같은 리프레시 토큰으로 겹쳐 갱신할 수 있다
+   * (NERV Task `CLE-T-PBBFHJ`).
    */
-  private async performAuthRefresh(integration: Integration): Promise<void> {
+  private async performAuthRefresh(
+    integration: Integration,
+    signal?: AbortSignal,
+  ): Promise<void> {
     if (this.refreshQueue && this.refreshQueueEvents) {
-      await this.refreshViaQueue(integration, 'reactive_401');
+      await this.refreshViaQueue(integration, 'reactive_401', signal);
       return;
     }
     await this.refreshAccessToken(integration);
@@ -710,21 +735,26 @@ export class MakeshopApiClient {
       throw new MakeshopTransportFailedError(err);
     }
 
-    if (response.status === 401 || response.status === 403) {
-      const body = await safeReadJson(response);
-      const bodyForLog = sanitizeLastErrorMessage(
-        typeof body === 'string'
-          ? body.slice(0, 500)
-          : JSON.stringify(body).slice(0, 500),
-      );
-      this.logger.warn(
-        `MakeShop token refresh ${response.status} (integrationId=${integration.id} shop_uid=${creds.shop_uid}): ${bodyForLog}`,
-      );
-      await this.markAuthFailed(integration);
-      throw new MakeshopAuthFailedError(response.status, creds.shop_uid, body);
-    }
     if (!response.ok) {
       const body = await safeReadJson(response);
+      // 401 · 403, 그리고 400 `invalid_grant`(refresh token 만료 · 폐기)는 인증 실패다.
+      // 다른 실패 상태는 통합 상태를 낮추지 않는다(CLE-T-S0BJBV).
+      if (isTokenRefreshAuthFailure(response.status, body)) {
+        const bodyForLog = sanitizeLastErrorMessage(
+          typeof body === 'string'
+            ? body.slice(0, 500)
+            : JSON.stringify(body).slice(0, 500),
+        );
+        this.logger.warn(
+          `MakeShop token refresh ${response.status} (integrationId=${integration.id} shop_uid=${creds.shop_uid}): ${bodyForLog}`,
+        );
+        await this.markAuthFailed(integration);
+        throw new MakeshopAuthFailedError(
+          response.status,
+          creds.shop_uid,
+          body,
+        );
+      }
       throw new MakeshopTokenRefreshFailedError(
         response.status,
         sanitizeLastErrorMessage(JSON.stringify(body)),
@@ -976,7 +1006,9 @@ export class MakeshopApiClient {
           `MakeShop 429 (attempt ${attempt + 1}) — sleeping ${baseMs}ms (+${jitterMs}ms jitter) for shop=${shopUid}`,
         );
         release();
-        await this.sleepImpl(sleepMs);
+        // 기다리는 동안 노드가 취소되면 `Retry-After` 를 다 채우지 않고 바로 `AbortError` 로 끝난다
+        // (NERV Task `CLE-T-PBBFHJ`).
+        await waitUnlessAborted(this.sleepImpl(sleepMs), upstream);
         return this.executeWithRetry(
           integration,
           shopUid,
@@ -1018,7 +1050,7 @@ export class MakeshopApiClient {
             `MakeShop 401 detected — performAuthRefresh + retry (integrationId=${integration.id} shop_uid=${shopUid} ${opts.method} ${opts.path} source=reactive_401)`,
           );
           release();
-          await this.performAuthRefresh(integration);
+          await this.performAuthRefresh(integration, upstream);
           const refreshedToken =
             (integration.credentials as MakeshopCredentials | null)
               ?.access_token ?? accessToken;

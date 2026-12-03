@@ -887,6 +887,35 @@ describe('Cafe24ApiClient', () => {
       expect(res.status).toBe(200);
       expect(res.retries).toBe(2);
     });
+
+    // CLE-T-PBBFHJ — 429 대기 중에 노드가 취소되면 대기를 다 채우지 않고 바로 `AbortError` 로 끝난다.
+    // 엔진은 `AbortError` 를 받아야 노드를 cancelled 로 분류한다.
+    it('ends the 429 wait with an AbortError when the node is cancelled mid-wait', async () => {
+      const upstream = new AbortController();
+      let sleepStarted!: () => void;
+      const started = new Promise<void>((r) => (sleepStarted = r));
+      sleepMock.mockImplementation(() => {
+        sleepStarted();
+        return new Promise<void>(() => {}); // a wait that never elapses
+      });
+      fetchMock.mockResolvedValueOnce(
+        makeJsonResponse(null, {
+          status: 429,
+          headers: { 'x-cafe24-time-remain': '60' },
+        }),
+      );
+
+      const pending = client.call(makeIntegration(), {
+        method: 'GET',
+        path: 'orders',
+        signal: upstream.signal,
+      });
+      await started;
+      upstream.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetchMock).toHaveBeenCalledTimes(1); // no retry after the cancel
+    });
   });
 
   describe('auth failure', () => {
@@ -1959,6 +1988,75 @@ describe('Cafe24ApiClient', () => {
       );
     });
 
+    // CLE-T-PBBFHJ — 큐 갱신 작업을 기다리는 동안 노드가 취소되면 기다림을 그만두고 `AbortError` 로 끝난다.
+    // 갱신 작업은 그대로 둔다(같은 jobId 를 기다리는 다른 호출이 있다). 갱신 실패가 아니므로 DB 를 다시 읽지 않는다.
+    function hangingJob() {
+      let waitStarted!: () => void;
+      const started = new Promise<void>((r) => (waitStarted = r));
+      const job = {
+        id: 'job-1',
+        waitUntilFinished: jest.fn(() => {
+          waitStarted();
+          return new Promise<void>(() => {}); // the worker is still running
+        }),
+        remove: jest.fn(),
+      };
+      return { job, started };
+    }
+
+    it('stops the proactive refresh wait with an AbortError when the node is cancelled, leaving the job alone', async () => {
+      const upstream = new AbortController();
+      const { job, started } = hangingJob();
+      queue.add.mockResolvedValue(job);
+      const integration = makeIntegration({
+        credentials: {
+          mall_id: 'myshop',
+          app_type: 'public',
+          access_token: 'old',
+          refresh_token: 'old-refresh',
+        },
+        tokenExpiresAt: expiredAt,
+      });
+
+      const pending = queuedClient.call(integration, {
+        method: 'GET',
+        path: 'products',
+        signal: upstream.signal,
+      });
+      await started;
+      upstream.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(job.remove).not.toHaveBeenCalled();
+      expect(integrationRepo.findOne).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('stops the reactive 401 refresh wait with an AbortError when the node is cancelled', async () => {
+      const upstream = new AbortController();
+      const { job, started } = hangingJob();
+      queue.add.mockResolvedValue(job);
+      fetchMock.mockResolvedValueOnce(
+        makeJsonResponse({ error: 'invalid_token' }, { status: 401 }),
+      );
+
+      const pending = queuedClient.call(makeIntegration(), {
+        method: 'GET',
+        path: 'products',
+        signal: upstream.signal,
+      });
+      await started;
+      upstream.abort();
+
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(queue.add.mock.calls[0][1]).toMatchObject({
+        source: 'reactive_401',
+      });
+      expect(job.remove).not.toHaveBeenCalled();
+      expect(integrationRepo.findOne).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1); // no retry after the cancel
+    });
+
     it('routes refresh through BullMQ when queue is bound: jobId dedup + re-fetch', async () => {
       const integration = makeIntegration({
         credentials: {
@@ -2839,13 +2937,14 @@ describe('Cafe24ApiClient', () => {
       },
     );
 
-    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 401 · 403 밖 상태로 실패하면 전송 실패가 아니다.
+    // CLE-T-DJGSBR — 갱신 요청이 응답을 받고 인증 실패 밖 상태로 실패하면 전송 실패가 아니다.
     // 연결 테스트는 CAFE24_API_ERROR 로 답하고 통합 상태는 바꾸지 않는다.
-    // 400 invalid_grant 의 상태 전이는 후속 Task 몫이라 지금은 같은 경로를 탄다.
+    // 400 이라도 invalid_grant 가 아니면 refresh token 문제가 아니라서 여기에 든다(CLE-T-S0BJBV).
     it.each([
       [500, { error: 'server_error' }],
       [429, { error: 'too_many_requests' }],
-      [400, { error: 'invalid_grant', error_description: 'expired' }],
+      [400, { error: 'invalid_request', error_description: 'bad form' }],
+      [400, 'invalid_grant'],
     ])(
       '401 → refresh fails %i — returns CAFE24_API_ERROR WITHOUT markAuthFailed',
       async (refreshStatus, refreshBody) => {
@@ -2879,6 +2978,44 @@ describe('Cafe24ApiClient', () => {
         expect(integration.status).toBe('connected');
       },
     );
+
+    // CLE-T-S0BJBV — REQ-INTSTAT-007: refresh token 이 무효(400 invalid_grant)면
+    // 401 · 403 과 같이 통합을 error(auth_failed) 로 낮추고 CAFE24_AUTH_FAILED 로 답한다.
+    it('401 → refresh fails 400 invalid_grant — CAFE24_AUTH_FAILED and status demoted', async () => {
+      const integration = freshIntegration();
+      process.env.CAFE24_CLIENT_ID = 'env-id';
+      process.env.CAFE24_CLIENT_SECRET = 'env-secret';
+
+      fetchMock
+        .mockResolvedValueOnce(
+          makeJsonResponse(
+            { error: 'invalid_token', error_description: 'expired' },
+            { status: 401 },
+          ),
+        )
+        .mockResolvedValueOnce(
+          makeJsonResponse(
+            { error: 'invalid_grant', error_description: 'expired' },
+            { status: 400 },
+          ),
+        );
+
+      const result = await client.pingConnection(integration);
+
+      expect(result.success).toBe(false);
+      expect(result.code).toBe('CAFE24_AUTH_FAILED');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(repo.update).toHaveBeenCalledWith(
+        integration.id,
+        expect.objectContaining({
+          status: 'error',
+          statusReason: 'auth_failed',
+        }),
+      );
+
+      delete process.env.CAFE24_CLIENT_ID;
+      delete process.env.CAFE24_CLIENT_SECRET;
+    });
 
     it('incomplete credentials — never throws, returns INTEGRATION_INCOMPLETE result', async () => {
       const integration = makeIntegration({

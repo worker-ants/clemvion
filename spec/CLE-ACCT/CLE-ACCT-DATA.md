@@ -2,19 +2,19 @@
 id: "CLE-ACCT-DATA"
 title: "계정과 워크스페이스 데이터 흐름"
 type: "design"
-version: 27
+version: 28
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT"
 ancestors: ["CLE-VISION", "CLE-ACCT"]
 area: "CLE-ACCT"
-content_hash: "07ce4f6121d9fda1c59dda98c5c7d8117e6f409f1bd5507afbbfe84eee061fd4"
+content_hash: "4dc6a89039f09bb17033c99c46fe067c56c1c6eebff3c9a9c529b0c8e0eb6748"
 read_as: "approved_fallback"
-task: "CLE-T-1C2JE0"
+task: "CLE-T-TQ9Q0H"
 source_paths: ["spec/1-data-model.md", "spec/5-system/1-auth.md", "spec/data-flow/12-workspace.md", "spec/data-flow/2-auth.md"]
-mirror_sha256: "a236501a9fdffe6ae21dc8186901eaf270be8561b45dd04066e5c26f126ba3b5"
-etag: "sha256-cbdbda886811a2e86650dcf90bfd4dddcc6d8313429204b8aa3cdecf4ea8634e"
+mirror_sha256: "254f0106a60f14d6bb0f4240cd994208015b1130029d4213741dfa33b40c4e16"
+etag: "sha256-9b699220934d6e083810844e88d9f583e844da6a3ca54dcbe02706e2a397024c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/2-auth.md`, `spec/data-flow/12-workspace.md` (흐름·Schema 매핑·상태 전이·Rationale 중 데이터 부분), `spec/1-data-model.md` (§2.1~§2.3, §2.18.1, §2.18.2, §2.21, Rationale «User 민감 컬럼 방어»), `spec/5-system/1-auth.md` (Rationale 1.4.G) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -161,7 +161,8 @@ erDiagram
 
 NERV Task `CLE-T-1C2JE0` 에서 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청의 응답을 정했다. 사용자 결정이다. 전역 예외 필터가 PostgreSQL `55P03`(lock_not_available)을 503 `SERVICE_UNAVAILABLE` 로 바꾼다. 경로마다 따로 매핑하지 않는다.
 
-- 대상은 잠금 대기 상한을 거는 경로 전부다. 나가기 · 멤버 제거 · 워크스페이스 삭제 · 워크플로우 삭제 · 트리거와 스케줄 화면 삭제([트리거 관리 — 삭제 「결과와 에러」](../CLE-TRIG/CLE-TRIG-MANAGE-DELETE.md#결과와-에러)), Passkey 의 사용자 행 잠금 경로 다섯([Passkey 기능과 등록 「사용자 행 잠금」](CLE-ACCT-SIGNIN-PASSKEY.md#사용자-행-잠금))이다.
+- 대상은 잠금 대기 상한을 거는 경로 전부다. 나가기 · 멤버 제거 · 워크스페이스 삭제 · 워크플로우 삭제 · 트리거와 스케줄 화면 삭제([트리거 관리 — 삭제 「결과와 에러」](../CLE-TRIG/CLE-TRIG-MANAGE-DELETE.md#결과와-에러)), Passkey 의 사용자 행 잠금 경로 다섯([Passkey 기능과 등록 「사용자 행 잠금」](CLE-ACCT-SIGNIN-PASSKEY.md#사용자-행-잠금)), Cafe24 Private · MakeShop begin 의 설치 대기 행 쓰기와 MakeShop 설치 콜백([OAuth 연결과 토큰 갱신 — 설치 대기 행 재사용 「설치 대기 행 재사용의 권한」](../CLE-INT/CLE-INT-OAUTH-PENDING.md#설치-대기-행-재사용의-권한))이다.
+- «경로마다 따로 매핑하지 않는다» 의 예외는 설치 엔드포인트(App URL)다. 이 엔드포인트는 `@Res` 로 직접 응답해서 전역 예외 필터를 거치지 않는다. 그래서 `install-failure-response.ts` 가 `55P03` 을 같은 503 · 같은 코드 · 같은 문구로 바꾼다. 응답은 같고 매핑하는 자리만 다르다(NERV Task `CLE-T-TQ9Q0H`).
 - 잠금을 기다리다 끝난 요청은 트랜잭션이 롤백되어 남는 쓰기가 없다. 다시 시도하면 대개 통과하는 일시적 실패라 [HTTP API 규약 §6](../CLE-API/CLE-API-CONV.md#6-http-상태-코드) 의 500 · 503 구분에서 503 에 맞는다.
 - 삭제 경로는 잠금 전에 외부 자원 해제를 끝낸다. 다시 시도하면 외부 해제부터 다시 한다.
 - 이전에는 따로 매핑하지 않아 일반 500 이었다([워크스페이스 데이터와 흐름 「나가기와 멤버 제거의 잠금 대기 초과는 따로 매핑하지 않는다」](CLE-ACCT-DATA-WS.md#나가기와-멤버-제거의-잠금-대기-초과는-따로-매핑하지-않는다)). 이 결정이 그 결정을 바꾼다.

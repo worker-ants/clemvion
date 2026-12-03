@@ -33,7 +33,10 @@ import {
 import { renderCallbackHtml } from './services/oauth-callback.template';
 import {
   INSTALL_TOKEN_PATTERN,
+  InstallProvider,
   THIRD_PARTY_PREFIX,
+  extractRawQuery,
+  installCodePrefix,
 } from './third-party-oauth.constants';
 import { Cafe24InstallRateLimitService } from './cafe24-install-rate-limit.service';
 import { redactSecrets } from '../../shared/utils/sanitize-error-message';
@@ -135,43 +138,16 @@ export class ThirdPartyOAuthController {
     // A-3 Layer 2: token oracle enumeration 방어. 같은 IP 의 조회/HMAC 실패가
     // 임계치를 넘으면 HMAC 검증·row 조회 이전에 즉시 거절한다. 성공 install 은
     // 카운트하지 않으므로 정상 사용자는 트리거되지 않는다.
-    // spec/4-nodes/4-integration/4-cafe24.md §9.8 Rate limiting note.
-    if (await this.installRateLimit.isLockedOut(clientIp)) {
-      this.sendInstallGuardError(
-        res,
-        429,
-        'CAFE24_INSTALL_RATE_LIMITED',
-        'Too many failed install attempts. Please retry later.',
-      );
-      return;
-    }
-    // 실패 본문은 에러 응답 봉투 `{ error: { code, message, requestId } }` 다
-    // (`sendInstallGuardError` · `sendInstallServiceError`).
-    if (!INSTALL_TOKEN_PATTERN.test(installToken)) {
-      // install_token 형식 불일치 = enumeration 신호 → 실패 카운트.
-      await this.installRateLimit.recordFailure(clientIp);
-      this.sendInstallGuardError(
-        res,
-        404,
-        'CAFE24_INSTALL_INVALID_TOKEN',
-        'install_token format invalid',
-      );
-      return;
-    }
-    if (!mallId || !timestamp || !hmac) {
-      this.sendInstallGuardError(
-        res,
-        400,
-        'CAFE24_INSTALL_MISSING_PARAMS',
-        'mall_id, timestamp, hmac are required',
-      );
-      return;
-    }
-    const rawQuery = req.url.includes('?') ? req.url.split('?', 2)[1] : '';
+    const params = await this.passInstallGuards({
+      provider: 'cafe24',
+      installToken,
+      required: { mall_id: mallId, timestamp, hmac },
+      clientIp,
+      res,
+    });
+    if (!params) return;
     const query: Cafe24InstallQuery = {
-      mall_id: mallId,
-      timestamp,
-      hmac,
+      ...params,
       shop_no: shopNo,
       user_id: userId,
       user_name: userName,
@@ -180,29 +156,15 @@ export class ThirdPartyOAuthController {
       nation,
       is_multi_shop: isMultiShop,
       auth_config: authConfig,
-      rawQuery,
+      rawQuery: extractRawQuery(req.url),
     };
-    try {
-      const redirectUrl = await this.oauthService.handleInstall(
-        installToken,
-        query,
-      );
-      res.redirect(302, redirectUrl);
-    } catch (err) {
-      await this.sendInstallServiceError({
-        err,
-        provider: 'cafe24',
-        fallbackCode: 'CAFE24_INSTALL_FAILED',
-        // A-3 Layer 2: install_token 조회/HMAC 검증 실패만 enumeration 신호로 카운트.
-        // REPLAY(400) / MISSING_PARAMS(400) / 서버측 FAILED 는 카운트 제외. 분류 규칙은
-        // Cafe24InstallRateLimitService.isEnumerationFailureCode 가 단일 진실.
-        isEnumerationFailure: (code) =>
-          Cafe24InstallRateLimitService.isEnumerationFailureCode(code),
-        clientIp,
-        req,
-        res,
-      });
-    }
+    await this.redirectOrFail({
+      provider: 'cafe24',
+      authorizeUrl: () => this.oauthService.handleInstall(installToken, query),
+      clientIp,
+      req,
+      res,
+    });
   }
 
   // 근거:
@@ -264,57 +226,97 @@ export class ThirdPartyOAuthController {
     @Res() res: Response,
   ) {
     const clientIp = req.ip;
+    const params = await this.passInstallGuards({
+      provider: 'makeshop',
+      installToken,
+      required: { shop_uid: shopUid, timestamp, hmac },
+      clientIp,
+      res,
+    });
+    if (!params) return;
+    const query: MakeshopInstallQuery = {
+      ...params,
+      action_type: actionType,
+      rawQuery: extractRawQuery(req.url),
+    };
+    await this.redirectOrFail({
+      provider: 'makeshop',
+      authorizeUrl: () =>
+        this.oauthService.handleMakeshopInstall(installToken, query),
+      clientIp,
+      req,
+      res,
+    });
+  }
+
+  /**
+   * 설치 엔드포인트 앞단 가드. 통과하면 필수 query 값을 돌려주고, 막으면 응답을 쓰고 `null` 이다.
+   *
+   * 순서는 두 공급자가 같다: 실패 누적 lockout(429) → install_token 형식(404, 실패로 센다)
+   * → 필수 query(400, 세지 않는다). 응답 코드는 공급자 접두사만 다르다.
+   */
+  private async passInstallGuards<K extends string>(args: {
+    provider: InstallProvider;
+    installToken: string;
+    required: Record<K, string | undefined>;
+    clientIp: string | undefined;
+    res: Response;
+  }): Promise<Record<K, string> | null> {
+    const { provider, installToken, required, clientIp, res } = args;
+    const prefix = installCodePrefix(provider);
     if (await this.installRateLimit.isLockedOut(clientIp)) {
       this.sendInstallGuardError(
         res,
         429,
-        'MAKESHOP_INSTALL_RATE_LIMITED',
+        `${prefix}_INSTALL_RATE_LIMITED`,
         'Too many failed install attempts. Please retry later.',
       );
-      return;
+      return null;
     }
     if (!INSTALL_TOKEN_PATTERN.test(installToken)) {
+      // install_token 형식 불일치 = enumeration 신호 → 실패 카운트.
       await this.installRateLimit.recordFailure(clientIp);
       this.sendInstallGuardError(
         res,
         404,
-        'MAKESHOP_INSTALL_INVALID_TOKEN',
+        `${prefix}_INSTALL_INVALID_TOKEN`,
         'install_token format invalid',
       );
-      return;
+      return null;
     }
-    if (!shopUid || !timestamp || !hmac) {
+    const names = Object.keys(required) as K[];
+    if (names.some((name) => !required[name])) {
       this.sendInstallGuardError(
         res,
         400,
-        'MAKESHOP_INSTALL_MISSING_PARAMS',
-        'shop_uid, timestamp, hmac are required',
+        `${prefix}_INSTALL_MISSING_PARAMS`,
+        `${names.join(', ')} are required`,
       );
-      return;
+      return null;
     }
-    const rawQuery = req.url.includes('?') ? req.url.split('?', 2)[1] : '';
-    const query: MakeshopInstallQuery = {
-      shop_uid: shopUid,
-      timestamp,
-      hmac,
-      action_type: actionType,
-      rawQuery,
-    };
+    return required as Record<K, string>;
+  }
+
+  /**
+   * 설치 서비스가 돌려준 authorize URL 로 302 redirect 한다. 서비스가 거절하거나 예외가 나면
+   * `sendInstallServiceError` 로 답한다. enumeration 신호(INVALID_TOKEN · INVALID_HMAC)만
+   * 실패로 세고 분류는 `Cafe24InstallRateLimitService.isEnumerationFailureCode` 가 맡는다.
+   */
+  private async redirectOrFail(args: {
+    provider: InstallProvider;
+    authorizeUrl: () => Promise<string>;
+    clientIp: string | undefined;
+    req: Request;
+    res: Response;
+  }): Promise<void> {
+    const { provider, clientIp, req, res } = args;
     try {
-      const redirectUrl = await this.oauthService.handleMakeshopInstall(
-        installToken,
-        query,
-      );
-      res.redirect(302, redirectUrl);
+      res.redirect(302, await args.authorizeUrl());
     } catch (err) {
       await this.sendInstallServiceError({
         err,
-        provider: 'makeshop',
-        fallbackCode: 'MAKESHOP_INSTALL_FAILED',
-        // enumeration 신호(INVALID_TOKEN / INVALID_HMAC)만 실패 카운트.
-        isEnumerationFailure: (code) =>
-          code === 'MAKESHOP_INSTALL_INVALID_TOKEN' ||
-          code === 'MAKESHOP_INSTALL_INVALID_HMAC',
+        provider,
+        fallbackCode: `${installCodePrefix(provider)}_INSTALL_FAILED`,
         clientIp,
         req,
         res,
@@ -346,9 +348,8 @@ export class ThirdPartyOAuthController {
    */
   private async sendInstallServiceError(args: {
     err: unknown;
-    provider: 'cafe24' | 'makeshop';
+    provider: InstallProvider;
     fallbackCode: string;
-    isEnumerationFailure: (code: string) => boolean;
     clientIp: string | undefined;
     req: Request;
     res: Response;
@@ -370,7 +371,12 @@ export class ThirdPartyOAuthController {
         stack,
       );
     }
-    if (args.isEnumerationFailure(failure.code)) {
+    if (
+      Cafe24InstallRateLimitService.isEnumerationFailureCode(
+        provider,
+        failure.code,
+      )
+    ) {
       await this.installRateLimit.recordFailure(clientIp);
     }
     const acceptHeader = req.headers?.['accept'] ?? '';

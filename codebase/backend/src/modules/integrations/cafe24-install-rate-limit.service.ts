@@ -8,6 +8,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
+import {
+  InstallProvider,
+  installCodePrefix,
+} from './third-party-oauth.constants';
 
 /**
  * Cafe24 install endpoint 의 token oracle enumeration 방어 — 실패 시도 페널티
@@ -54,12 +58,17 @@ export class Cafe24InstallRateLimitService implements OnModuleDestroy {
   /**
    * install_token 조회/HMAC 검증 실패 = token oracle enumeration 신호 (실패 카운트 대상).
    * REPLAY / MISSING_PARAMS / 서버측 FAILED 는 정상 운영 신호라 카운트하지 않는다.
-   * enumeration 분류 규칙의 단일 진실 지점 — 컨트롤러가 본 메서드로 위임한다.
+   * enumeration 분류 규칙의 단일 진실 지점이다. Cafe24 · MakeShop 설치 컨트롤러가 모두
+   * 이 메서드로 판정하고, 코드 접두사만 공급자마다 다르다.
    */
-  static isEnumerationFailureCode(code: string | undefined): boolean {
+  static isEnumerationFailureCode(
+    provider: InstallProvider,
+    code: string | undefined,
+  ): boolean {
+    const prefix = installCodePrefix(provider);
     return (
-      code === 'CAFE24_INSTALL_INVALID_TOKEN' ||
-      code === 'CAFE24_INSTALL_INVALID_HMAC'
+      code === `${prefix}_INSTALL_INVALID_TOKEN` ||
+      code === `${prefix}_INSTALL_INVALID_HMAC`
     );
   }
 

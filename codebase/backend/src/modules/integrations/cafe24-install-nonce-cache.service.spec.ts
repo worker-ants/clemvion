@@ -6,6 +6,7 @@ type Mock = jest.Mock;
 function makeRedisMock(): Record<string, Mock> {
   return {
     set: jest.fn(),
+    del: jest.fn().mockResolvedValue(1),
     quit: jest.fn().mockResolvedValue(undefined),
   };
 }
@@ -36,6 +37,38 @@ describe('Cafe24InstallNonceCache', () => {
       Cafe24InstallNonceCache.TTL_SEC,
       'NX',
     );
+  });
+
+  it('release: 기록한 nonce 키를 지운다', async () => {
+    redis.set.mockResolvedValue('OK');
+    const params = {
+      mallId: 'myshop',
+      timestamp: '1700000000',
+      hmac: 'abcd1234abcd1234abcd1234abcd1234abcd1234abcd',
+    };
+    await cache.isReplay(params);
+    await cache.release(params);
+    expect(redis.del).toHaveBeenCalledWith(redis.set.mock.calls[0][0]);
+  });
+
+  it('release: Redis 오류여도 던지지 않고 경고를 남긴다', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {});
+    redis.del.mockRejectedValue(new Error('ECONNREFUSED'));
+    await expect(
+      cache.release({ mallId: 'myshop', timestamp: '1', hmac: 'abcd' }),
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ECONNREFUSED'));
+    warn.mockRestore();
+  });
+
+  it('release: Redis 미설정이면 아무 일도 하지 않는다', async () => {
+    const noRedis = new Cafe24InstallNonceCache();
+    await expect(
+      noRedis.release({ mallId: 'myshop', timestamp: '1', hmac: 'abcd' }),
+    ).resolves.toBeUndefined();
+    expect(redis.del).not.toHaveBeenCalled();
   });
 
   it('replay: SETNX returns null (key exists) → isReplay=true', async () => {

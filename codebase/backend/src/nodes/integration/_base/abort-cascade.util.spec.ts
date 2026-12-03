@@ -1,4 +1,8 @@
-import { isUpstreamAbort, linkUpstreamAbort } from './abort-cascade.util.js';
+import {
+  isUpstreamAbort,
+  linkUpstreamAbort,
+  waitUnlessAborted,
+} from './abort-cascade.util.js';
 
 // [노드 취소 「fetch 자체 타임아웃과의 연쇄」](CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄) — the helper HTTP Request ·
 // Cafe24 · MakeShop share to wire the execution's `context.abortSignal` into the
@@ -124,5 +128,89 @@ describe('isUpstreamAbort', () => {
       thrown = err;
     }
     expect(isUpstreamAbort(thrown, upstream.signal)).toBe(true);
+  });
+});
+
+// NERV Task CLE-T-PBBFHJ — the two waits between fetches (the 429 back-off sleep
+// and the token refresh wait) used to ignore the signal, so a cancellation that
+// landed during them only took effect after the wait ran out.
+describe('waitUnlessAborted', () => {
+  it('passes the work through unchanged when there is no upstream', async () => {
+    await expect(
+      waitUnlessAborted(Promise.resolve(7), undefined),
+    ).resolves.toBe(7);
+    await expect(
+      waitUnlessAborted(Promise.reject(new Error('boom')), undefined),
+    ).rejects.toThrow('boom');
+  });
+
+  it('resolves with the work when upstream stays open, and removes its listener', async () => {
+    const upstream = new AbortController();
+    const remove = jest.spyOn(upstream.signal, 'removeEventListener');
+    await expect(
+      waitUnlessAborted(Promise.resolve('done'), upstream.signal),
+    ).resolves.toBe('done');
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+    // A later abort must not reach a wait that already finished.
+    upstream.abort();
+  });
+
+  it('passes the work rejection through when upstream stays open', async () => {
+    const upstream = new AbortController();
+    await expect(
+      waitUnlessAborted(
+        Promise.reject(new Error('refresh failed')),
+        upstream.signal,
+      ),
+    ).rejects.toThrow('refresh failed');
+  });
+
+  it('rejects with an upstream AbortError as soon as upstream aborts, without waiting for the work', async () => {
+    const upstream = new AbortController();
+    let settleWork!: () => void;
+    const work = new Promise<void>((resolve) => {
+      settleWork = resolve;
+    });
+    const waiting = waitUnlessAborted(work, upstream.signal);
+    upstream.abort();
+    const err = await waiting.then(
+      () => null,
+      (err_: unknown) => err_,
+    );
+    expect(isUpstreamAbort(err, upstream.signal)).toBe(true);
+    settleWork();
+  });
+
+  it('rejects at once when upstream is ALREADY aborted', async () => {
+    const upstream = new AbortController();
+    upstream.abort();
+    const err = await waitUnlessAborted(
+      new Promise(() => {}),
+      upstream.signal,
+    ).then(
+      () => null,
+      (err_: unknown) => err_,
+    );
+    expect(isUpstreamAbort(err, upstream.signal)).toBe(true);
+  });
+
+  it('does not leave an unhandled rejection when the abandoned work fails later', async () => {
+    const upstream = new AbortController();
+    let failWork!: (e: Error) => void;
+    const work = new Promise<void>((_, reject) => {
+      failWork = reject;
+    });
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const waiting = waitUnlessAborted(work, upstream.signal);
+      upstream.abort();
+      await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+      failWork(new Error('late failure'));
+      await new Promise((r) => setImmediate(r));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
   });
 });

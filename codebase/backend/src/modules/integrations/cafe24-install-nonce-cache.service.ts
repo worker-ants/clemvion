@@ -78,6 +78,25 @@ export class Cafe24InstallNonceCache {
     }
   }
 
+  /**
+   * `isReplay` 가 기록한 nonce 를 지운다. 기록한 뒤 서버 쪽 일시 실패(잠금 대기 초과 503)로 끝난 요청을 같은 서명 URL 로
+   * 다시 열 수 있게 한다. Redis 미설정 · 통신 실패면 아무것도 하지 않는다(다시 열면 REPLAY 로 막힐 수 있다).
+   */
+  async release(params: {
+    mallId: string;
+    timestamp: string;
+    hmac: string;
+  }): Promise<void> {
+    if (!this.redis) return;
+    try {
+      await this.redis.del(this.buildKey(params));
+    } catch (err) {
+      this.logger.warn(
+        `Cafe24InstallNonceCache: nonce 해제 실패 — 같은 URL 재시도는 REPLAY 로 막힐 수 있다: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
   private buildKey(params: {
     mallId: string;
     timestamp: string;
