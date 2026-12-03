@@ -16,6 +16,7 @@ import { CALL_STACK_SCHEMA_VERSION } from '../../shared/execution-resume/resume-
 import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
 import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';
 import {
+  ExecutionCancelledError,
   ExecutionInterruptedError,
   ServerShutdownInterruptedError,
   SubWorkflowTimeoutError,
@@ -302,6 +303,133 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
 
       expect(injected).toEqual({ gate: 'passed' });
     });
+
+    // 맨 바깥 frame 은 정렬상 마지막 노드, 서브 워크플로우 frame 은 마지막으로 실행한 노드가 결과다.
+    // 바깥 그래프에 Workflow 노드 뒤 분기를 둬서 두 기준이 다른 값을 내게 한다.
+    //   wf-node → top-router ─a→ top-a
+    //                         └b→ top-b      (정렬상 마지막 top-b 는 router 가 a 를 골라 실행되지 않는다)
+    it('맨 바깥 frame 은 정렬상 마지막 노드를 결과 기준으로 쓰고 서브 워크플로우 frame 은 마지막 실행 노드를 쓴다', async () => {
+      register('top_router', async () =>
+        mockOutput({ routed: 'a' }, { port: 'a' }),
+      );
+      register('top_leaf_a', async () => mockOutput({ from: 'TOP-A' }));
+      register('top_leaf_b', async () => mockOutput({ from: 'TOP-B' }));
+      armGraphs({
+        [SUB_WF]: subGraph(),
+        [TOP_WF]: inWorkflow(
+          TOP_WF,
+          [
+            invokerNode,
+            graphNode('top-router', 'top_router'),
+            graphNode('top-a', 'top_leaf_a'),
+            graphNode('top-b', 'top_leaf_b'),
+          ],
+          [
+            graphEdge('wf-node', 'out', 'top-router'),
+            graphEdge('top-router', 'a', 'top-a'),
+            graphEdge('top-router', 'b', 'top-b'),
+          ],
+        ),
+      });
+
+      const { injected, savedExecution } = await resumeAtGate();
+
+      // 서브 워크플로우 frame: 마지막 실행 노드(n-a).
+      expect(injected).toEqual({ from: 'A' });
+      // 맨 바깥 frame: 정렬상 마지막 노드(top-b)의 출력. 실행되지 않았으므로 결과가 비어 `{}` 가 된다.
+      // 마지막 실행 노드(top-a)를 쓰면 `{ from: 'TOP-A' }` 가 되어 이 단언이 깨진다.
+      expect(savedExecution.outputData).toEqual({});
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────
+  // runNodeDispatchLoop — lastExecutedNodeId
+  // ──────────────────────────────────────────────────────────────────────
+  describe('runNodeDispatchLoop lastExecutedNodeId', () => {
+    type LoopSubject = {
+      loadAndBuildGraph: (wf: string) => Promise<{
+        sortedNodeIds: string[];
+        nodeMap: Map<string, Node>;
+        forwardEdges: unknown;
+      }>;
+      graphTraversal: {
+        seedInitialReachability: (
+          ids: string[],
+          nodeMap: Map<string, Node>,
+          forwardEdges: unknown,
+        ) => Set<string>;
+      };
+      runNodeDispatchLoop: (
+        params: Record<string, unknown>,
+      ) => Promise<{ parked: boolean; lastExecutedNodeId?: string }>;
+    };
+
+    const runLoop = async (pointerOf: (ids: string[]) => number) => {
+      const svc = service as unknown as LoopSubject;
+      const graphState = await svc.loadAndBuildGraph(SUB_WF);
+      const reachable = svc.graphTraversal.seedInitialReachability(
+        graphState.sortedNodeIds,
+        graphState.nodeMap,
+        graphState.forwardEdges,
+      );
+      return svc.runNodeDispatchLoop({
+        executionId,
+        savedExecution: {
+          id: executionId,
+          workflowId: SUB_WF,
+          status: ExecutionStatus.RUNNING,
+          startedAt: new Date(),
+        },
+        context: newContext(),
+        graphState,
+        executedNodes: new Set<string>(),
+        reachable,
+        nodeExecutionCount: new Map<string, number>(),
+        pointer: pointerOf(graphState.sortedNodeIds),
+        input: {},
+        dispatchMeta: { startedAt: new Date().toISOString(), mode: 'manual' },
+      });
+    };
+
+    beforeEach(() => {
+      register('manual_trigger', async () => mockOutput({}));
+      register('r_gate', async () => mockOutput({ gate: 'passed' }));
+      register('r_router', async () =>
+        mockOutput({ routed: 'a' }, { port: 'a' }),
+      );
+      register('r_leaf_a', async () => mockOutput({ from: 'A' }));
+      register('r_leaf_b', async () => mockOutput({ from: 'B' }));
+      armGraphs({
+        [SUB_WF]: inWorkflow(
+          SUB_WF,
+          [
+            trigger(),
+            graphNode('gate', 'r_gate'),
+            graphNode('router', 'r_router'),
+            graphNode('n-a', 'r_leaf_a'),
+            graphNode('n-b', 'r_leaf_b'),
+            graphNode('n-b2', 'r_leaf_b'),
+          ],
+          [
+            graphEdge('trig', 'out', 'gate'),
+            graphEdge('gate', 'out', 'router'),
+            graphEdge('router', 'a', 'n-a'),
+            graphEdge('router', 'b', 'n-b'),
+            graphEdge('n-b', 'out', 'n-b2'),
+          ],
+        ),
+      });
+    });
+
+    it('꺼진 분기 노드는 세지 않고 마지막으로 실행한 노드(n-a)를 돌려준다', async () => {
+      const result = await runLoop(() => 0);
+      expect(result).toEqual({ parked: false, lastExecutedNodeId: 'n-a' });
+    });
+
+    it('노드를 하나도 실행하지 않았으면 lastExecutedNodeId 가 비어 있다', async () => {
+      const result = await runLoop((ids) => ids.length);
+      expect(result).toEqual({ parked: false, lastExecutedNodeId: undefined });
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────
@@ -469,6 +597,77 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       expect(err).toBeInstanceOf(ExecutionInterruptedError);
       expect(err).not.toBeInstanceOf(SubWorkflowTimeoutError);
       expect(context.abortSignal).toBe(parent.signal);
+    });
+
+    /** slow 노드가 abort 되면 `rejectWith` 가 만든 에러로 끝나는 노드를 건다. */
+    const registerSlowRejecting = (rejectWith: () => Error) => {
+      let markStarted!: () => void;
+      slowStarted = new Promise((resolve) => {
+        markStarted = () => resolve(undefined);
+      });
+      register('t_slow', (_input, _config, context) => {
+        markStarted();
+        return new Promise((_resolve, reject) => {
+          finishSlow = () => reject(rejectWith());
+          context.abortSignal?.addEventListener(
+            'abort',
+            () => reject(rejectWith()),
+            { once: true },
+          );
+        });
+      });
+      afterHandler = register('t_after', async () =>
+        mockOutput({ after: 'ran' }),
+      );
+      armGraphs({ [SUB_WF]: slowGraph() });
+    };
+
+    it('한도를 넘긴 뒤 난 일반 에러는 한도 초과(SubWorkflowTimeoutError)로 바뀐다', async () => {
+      registerSlowRejecting(() => new Error('inner node blew up'));
+      const run = runInline(newContext(), 5_000);
+      const outcome = run.then(
+        () => 'resolved',
+        (err: unknown) => err,
+      );
+
+      await slowStarted;
+      await jest.advanceTimersByTimeAsync(5_000);
+
+      expect(await outcome).toBeInstanceOf(SubWorkflowTimeoutError);
+    });
+
+    it('한도를 넘긴 뒤 난 ExecutionCancelledError 는 한도 초과로 바꾸지 않고 그대로 던진다', async () => {
+      registerSlowRejecting(() => new ExecutionCancelledError('user stop'));
+      const run = runInline(newContext(), 5_000);
+      const outcome = run.then(
+        () => 'resolved',
+        (err: unknown) => err,
+      );
+
+      await slowStarted;
+      await jest.advanceTimersByTimeAsync(5_000);
+
+      const err = await outcome;
+      expect(err).toBeInstanceOf(ExecutionCancelledError);
+      expect(err).not.toBeInstanceOf(SubWorkflowTimeoutError);
+    });
+
+    it('한도 전에 난 일반 에러는 한도 초과로 바꾸지 않고 그대로 던진다', async () => {
+      const boom = new Error('inner node blew up');
+      registerSlowRejecting(() => boom);
+      const run = runInline(newContext(), 5_000);
+      const outcome = run.then(
+        () => 'resolved',
+        (err: unknown) => err,
+      );
+
+      await slowStarted;
+      await jest.advanceTimersByTimeAsync(1_000);
+      finishSlow();
+
+      const err = await outcome;
+      expect(err).not.toBeInstanceOf(SubWorkflowTimeoutError);
+      expect((err as Error).message).toContain('inner node blew up');
     });
 
     it('안쪽 노드가 대기로 park 하면 ParkReleaseSignal 을 그대로 던지고 타이머 · 신호를 풀어 둔다', async () => {

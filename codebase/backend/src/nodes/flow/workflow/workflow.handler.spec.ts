@@ -856,6 +856,35 @@ describe('WorkflowHandler', () => {
       );
     });
 
+    // 규칙 19 · 20 은 `AbortError` 만 노드 취소로 본다. 안쪽 노드가 자기 `AbortSignal.timeout` 으로 낸
+    // `TimeoutError`(DOMException)는 취소가 아니라 그 노드의 실패라서 에러 포트로 간다.
+    it('DOMException AbortError(다른 realm 포함)는 이름으로 판정해 다시 던진다', async () => {
+      const abort = new DOMException('aborted', 'AbortError');
+      mockExecutor.executeInline.mockRejectedValue(abort);
+
+      await expect(handler.execute({}, syncConfig, context)).rejects.toBe(
+        abort,
+      );
+    });
+
+    it('안쪽 노드 자신의 AbortSignal.timeout 이 낸 TimeoutError 는 취소가 아니라 에러 포트로 간다', async () => {
+      mockExecutor.executeInline.mockRejectedValue(
+        new DOMException(
+          'The operation was aborted due to timeout',
+          'TimeoutError',
+        ),
+      );
+
+      const result = (await handler.execute(
+        {},
+        syncConfig,
+        context,
+      )) as unknown as { port: string; output: { error: { code: string } } };
+
+      expect(result.port).toBe('error');
+      expect(result.output.error.code).toBe(ErrorCode.SUB_WORKFLOW_FAILED);
+    });
+
     it('이 호출 자신의 한도 초과(SubWorkflowTimeoutError)는 에러 포트의 SUB_WORKFLOW_TIMEOUT 이 된다', async () => {
       mockExecutor.executeInline.mockRejectedValue(
         new SubWorkflowTimeoutError(5_000),
