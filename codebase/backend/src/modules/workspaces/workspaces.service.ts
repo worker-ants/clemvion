@@ -289,7 +289,10 @@ export class WorkspacesService {
   ): Promise<WorkspaceMember> {
     // 인가가 조회보다 먼저다 — 거꾸로면 비관리자가 워크스페이스의 존재 · 유형을 구분한다
     // (NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
-    const requesterRole = await this.requireAdminOrAbove(workspaceId, requesterId);
+    const requesterRole = await this.requireAdminOrAbove(
+      workspaceId,
+      requesterId,
+    );
     await this.assertWorkspaceType(workspaceId, 'team');
     if (role === 'owner') {
       throw new ForbiddenException({
@@ -348,7 +351,10 @@ export class WorkspacesService {
     role: WorkspaceRole,
     requesterId: string,
   ): Promise<WorkspaceMember> {
-    const requesterRole = await this.requireAdminOrAbove(workspaceId, requesterId);
+    const requesterRole = await this.requireAdminOrAbove(
+      workspaceId,
+      requesterId,
+    );
     // 대상 행을 잠그고 그 안에서 판정 · 저장한다. 잠그지 않으면 «지금 역할» 을 읽은 뒤 동시에 바뀐 값을 `save` 가 덮어쓴다
     // (관리자의 editor → viewer 가 그 사이 소유자가 올린 admin 을 되돌리는 식). 잠그는 행은 대상 멤버 행 하나다.
     // 요청자 역할은 위에서 잠그지 않고 한 번 읽는다(인가가 조회보다 먼저다). 요청자 행까지 잠그면 두 멤버가 서로의 역할을

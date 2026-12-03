@@ -105,7 +105,10 @@ export class WorkspaceInvitationsService {
   ): Promise<WorkspaceInvitation> {
     // 토큰 이메일로 저장하는 값이다. 기존 가입자 조회는 이 값이 아니라 입력을 쓴다(아래).
     const normalized = normalizeEmail(email);
-    const requesterRole = await this.requireAdminOrAbove(workspaceId, requesterId);
+    const requesterRole = await this.requireAdminOrAbove(
+      workspaceId,
+      requesterId,
+    );
 
     const workspace = await this.workspaceRepository.findOne({
       where: { id: workspaceId },
