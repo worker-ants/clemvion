@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "55992880f95934ef8901c5e9aa0da46b753e4028f000b7c93d7b7952918fc989"
+content_hash: "49e67c3d064d72cbecfa3af032e412e35ae03c8ab5ec41e2e62a3b6d859a026b"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-GC9EZS"
 source_paths: []
-mirror_sha256: "33f92d94b188dc1d66281d40b4d79fb24aa8f41ed6004571fbf94aab58391799"
-etag: "sha256-49f890474fb432a2c8a7bfca9c6a0b684c0538a0003f6c51dbf235fdc8c96fc6"
+mirror_sha256: "effecd383592c4b1b554e90f3853d8723a75d2ea0175d6e74ebad2acfe8abfa1"
+etag: "sha256-7f92f3ed325af915644283ca7d2694a1c1b4d75078152a584723a29c3e8326bf"
 ---
 ## 개요
 
@@ -51,7 +51,7 @@ etag: "sha256-49f890474fb432a2c8a7bfca9c6a0b684c0538a0003f6c51dbf235fdc8c96fc6"
 | 시작 | 노드 우클릭 메뉴의 "이 노드 실행" (`workflow-canvas.tsx` 컨텍스트 메뉴) |
 | 엔드포인트 | `POST /api/workflows/:id/nodes/:nodeId/execute` ([API](#api)) |
 | 범위 | 그 노드만 실행한다. 하류로 진행하지 않는다. 선택 노드부터 실행과 다르다 |
-| 입력 데이터 | 직전 실행(`previousExecutionId`)의 직속 상류(predecessor) 노드 출력을 자동으로 넣는다. 엔진이 노드 출력 캐시(`nodeOutputCache`)에 미리 채워 두므로 정상 실행과 같은 방식으로 입력이 재구성된다. `previousExecutionId` 가 없으면 요청 본문 `input` 을 수동 입력으로 쓴다 |
+| 입력 데이터 | 직전 실행(`previousExecutionId`)의 직속 상류(predecessor) 노드 출력을 자동으로 넣는다. 엔진이 노드 출력 캐시(`nodeOutputCache`)에 미리 채워 두므로 정상 실행과 같은 방식으로 입력이 재구성된다. `previousExecutionId` 가 없으면 요청 본문 `input` 을 수동 입력으로 쓴다. 2026-08-24 이전에 기록된 실행을 고르면 상류 출력의 `config` 에 저장 당시의 마스킹 값(`****abcd` 형태)이 그대로 들어온다([Rationale](#저장-형식-전환-전-실행의-상류-출력은-마스킹-값-그대로-복원한다)) |
 | 출력 | 새 실행으로 기록한다. 설정 패널 Info 탭에 결과(출력·오류·소요 시간)가 표시되고 드로어 실행 트리에는 대상 노드만 나온다. `GET /api/executions/:id` 로도 조회할 수 있다 |
 
 **동작 방식**: 엔진(`runExecution`)은 `single_node_id` 가 채워진 실행에서 대상 노드만 도달 가능 노드로 등록하고 하류 전파(`propagateReachability`)·컨테이너 본문·Parallel 분기·되돌아가는 연결선 재진입을 하지 않는다. `previous_execution_id` 의 직속 상류 출력은 `nodeOutputCache`·`structuredOutputCache` 에 복원되므로 `$node['predecessor']` 표현식과 입력 게이트가 정상 실행과 똑같이 동작한다.
@@ -210,6 +210,15 @@ Presentation 노드 결과는 실행 결과 드로어와 설정 패널 Info 탭 
 - **하류로 진행하지 않는다**: 대상 노드 실행 직후 루프를 끝내 선택 노드부터 실행과의 구분을 엔진 수준에서 보장한다.
 - **호출 기록 엔티티를 따로 두지 않는다**: 단일 노드 실행도 일반 실행으로 기록해 기존 실행 이벤트·드로어·`GET /api/executions/:id` 를 그대로 쓴다. nullable 컬럼 `single_node_id`·`previous_execution_id` 두 개만 더했다(`dry_run`·`re_run_of` 처럼 실행 방식을 컬럼에 담은 선례).
 - **범위 한계**: 블로킹 대화형 노드의 park, 컨테이너 안 노드, 인접하지 않은 컨텍스트는 디버그 도구 v1 범위 밖으로 두었다. [재실행](CLE-EXEC-RERUN.md) 향후 확장의 C3(single-node debug) 중 "표현식 컨텍스트 mock" 을 직속 상류 출력 복원으로만 채운다. 전체 mock 은 아니다.
+
+### 저장 형식 전환 전 실행의 상류 출력은 마스킹 값 그대로 복원한다
+
+결정일: 2026-11-28
+
+2026-08-24 에 설정 에코를 원문으로 저장하도록 바꿨다([설정을 원문으로 저장하고 나가는 곳에서만 가린다](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#설정을-원문으로-저장하고-나가는-곳에서만-가린다)). 이 전환은 이미 저장된 노드 실행 행에 소급되지 않는다. 그 전의 행은 민감 키(`apiKey`·`password`·`token` 등) 값이 `****abcd` 형태로 가려진 `config` 를 담고 있다. 단일 노드 실행은 상류의 저장된 출력을 그대로 캐시에 복원하므로 대상 노드의 표현식이 그 필드를 읽으면 마스킹 문자열을 받는다. NERV Task `CLE-T-GC9EZS` 에서 사람이 이 한계를 문서로만 남기기로 정했다. 운영 측정 없이 정했고 감지 경고나 구현 Task 는 만들지 않는다.
+
+- **영향받는 경우가 좁다.** 2026-08-24 이전 실행을 직전 실행으로 고르고, 그 상류의 설정 에코에 민감 키가 있고, 대상 노드 표현식이 그 값을 읽을 때만 생긴다. 워크플로우를 한 번 다시 실행하고 그 실행을 직전 실행으로 고르면 원문으로 복원된다.
+- **기각한 안**: 복원할 때 마스킹 값을 감지해 경고하는 안. 감지 규칙과 경고 표시를 새로 만들어야 하는데 위처럼 영향받는 경우가 좁다.
 
 ### 테스트 데이터셋은 사용자 소유, 워크스페이스 읽기 전용 공유, 복제 모델로 둔다
 
