@@ -55,6 +55,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         executionId: 'exec-leak',
         workflowId: 'wf-leak',
         error: {
@@ -81,6 +82,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: {
           code: 'HTTP_4XX',
           message: 'x',
@@ -98,6 +100,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: { code: 'HTTP_5XX', message: 'x' },
       },
       CONFIG,
@@ -114,6 +117,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: { code: 'LLM_RATE_LIMIT', message: 'x' },
       },
       CONFIG,
@@ -127,6 +131,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: { code: 'CODE_TIMEOUT', message: 'x' },
       },
       CONFIG,
@@ -140,6 +145,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: {
           code: 'DB_QUERY_FAILED',
           message: 'SELECT * FROM users WHERE password = ...',
@@ -162,6 +168,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: { code: 'BRAND_NEW_CODE', message: 'x' },
       },
       CONFIG,
@@ -177,6 +184,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: { code: 'HTTP_4XX', message: 'x', details: { statusCode: 400 } },
       },
       {
@@ -195,6 +203,7 @@ describe('renderDiscordEvent — execution.failed (CCH-ERR-*)', () => {
       {
         ...BASE,
         type: 'execution.failed',
+        status: 'failed',
         error: { code: 'HTTP_5XX', message: 'x', details: { statusCode: 503 } },
       },
       { ...CONFIG, languageLocale: 'en' },
@@ -585,7 +594,7 @@ describe('renderDiscordEvent — 코드 블록을 지나는 분할', () => {
 describe('renderDiscordEvent — languageHints 빈 문자열 덮어쓰기 → 기본 문구', () => {
   it('executionCompleted 가 빈 문자열이면 완료 기본 문구를 보낸다', () => {
     const msgs = renderDiscordEvent(
-      { ...BASE, type: 'execution.completed' },
+      { ...BASE, type: 'execution.completed', status: 'completed' },
       { ...CONFIG, languageHints: { executionCompleted: '' } },
     );
     expect(msgs[0].body).toEqual({
@@ -596,7 +605,7 @@ describe('renderDiscordEvent — languageHints 빈 문자열 덮어쓰기 → �
 
   it('executionCancelled 가 빈 문자열이면 취소 기본 문구를 보낸다', () => {
     const msgs = renderDiscordEvent(
-      { ...BASE, type: 'execution.cancelled' } as EiaEvent,
+      { ...BASE, type: 'execution.cancelled', status: 'cancelled' } as EiaEvent,
       { ...CONFIG, languageHints: { executionCancelled: '' } },
     );
     expect(msgs[0].body).toEqual({
