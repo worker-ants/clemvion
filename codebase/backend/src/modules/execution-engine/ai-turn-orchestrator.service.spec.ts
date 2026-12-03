@@ -814,6 +814,53 @@ describe('AiTurnOrchestrator', () => {
       expect(nodeExec.error).toEqual({ message: 'upstream 429' });
     });
 
+    it.each([
+      ['undefined', undefined, { config: {}, output: undefined }],
+      ['원시값', 'done', { config: {}, output: 'done' }],
+      ['배열', [1, 2], { config: {}, output: [1, 2] }],
+      [
+        'status · port 가 든 평면 값',
+        {
+          status: 'ended',
+          port: 'ended',
+          response: 'bye',
+          _resumeState: { t: 1 },
+        },
+        {
+          config: {},
+          status: 'ended',
+          port: 'ended',
+          output: { status: 'ended', port: 'ended', response: 'bye' },
+        },
+      ],
+    ])(
+      'COMPLETED: 평면 값이 %s 이면 노드 출력 형태로 바꿔 저장하고 _resumeState 를 남기지 않는다',
+      async (_name, flat, expected) => {
+        jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        const context = contextService.createContext(executionId, workflowId);
+        context.nodeOutputCache[fbNode.id as string] = flat;
+        const nodeExec: Record<string, unknown> = {
+          id: 'ne-fallback-shape',
+          nodeId: 'node-fallback',
+          startedAt: new Date(),
+        };
+
+        await (orchestrator as unknown as FinalizeSubject).finalizeAiNode(
+          { id: executionId, status: ExecutionStatus.RUNNING },
+          executionId,
+          fbNode as Node,
+          context,
+          nodeExec,
+          'COMPLETED',
+        );
+
+        expect(nodeExec.outputData).toStrictEqual(expected);
+        expect(nodeExec.outputData).not.toHaveProperty('_resumeState');
+      },
+    );
+
     it('대조: 구조화 항목이 있으면 그 값을 저장하고 경고하지 않는다', async () => {
       const warnSpy = jest
         .spyOn(Logger.prototype, 'warn')
