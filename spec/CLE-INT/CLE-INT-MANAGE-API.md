@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-API"
 title: "통합 관리 — API 와 에러 코드"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "736d3c7c8e820bf7f987623532e4e7804b44592f65188f55915d758086763912"
+content_hash: "4cd8f313002ec09503de8f0117ae0e174f466fe5294e49e40916d92d68bfbf00"
 read_as: "approved_fallback"
-task: "CLE-T-M2FG35"
+task: "CLE-T-1G6VGJ"
 source_paths: []
-mirror_sha256: "10b22eaf820dde88dd65d538ce5cae694b20adf770fa9b70151b82b887d5301f"
-etag: "sha256-7c0386eaaeb630456a9337a135657e498ef9965e9295a34d347d8004f76437fb"
+mirror_sha256: "589fb085cddeb2c18c8e2097d8bdbdeabff87bd9b27f6583d06a8fcbdb6c03fe"
+etag: "sha256-536fb9172de7c7118b3e11e10bcc49e84e97b836e57fa6d7ae13d0e09efb969a"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-7c0386eaaeb630456a9337a135657e498ef9965e9295a34d347d8004f76437fb"
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/integrations` | 목록. 쿼리 `q`, `scope`, `serviceType`, `status`, `page`, `limit`. 검색어는 [§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 의 `search` 대신 `q` 로 받는다([§2.2](../CLE-API/CLE-API-CONV-URL.md#22-명명-규칙) 「통합 관리의 기존 이름」 예외). 정렬은 §4.1 규칙 3 을 따른다. `status` 허용값은 `connected`·`expiring`·`expired`·`error`·`attention` 이고 `expiring`·`attention` 은 가상 필터 값이다([통합 상태와 만료 알림](CLE-INT-STATUS.md)). 각 행은 상세와 같은 `IntegrationDto` 라 파생 값 두 개가 모두 들어 있다. 페이지네이션은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 의 목록 응답을 따른다 |
+| GET | `/api/integrations` | 목록. 쿼리 `q`, `scope`, `serviceType`, `status`, `page`, `limit`, `sort`, `order`. 검색어는 [§4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 의 `search` 대신 `q` 로 받는다([§2.2](../CLE-API/CLE-API-CONV-URL.md#22-명명-규칙) 「통합 관리의 기존 이름」 예외). `sort` 는 `name`·`service_type`·`status`·`created_at`·`updated_at`·`last_used_at`·`token_expires_at` 이고 기본은 `created_at` `desc` 다. 그 밖의 값은 §4.1 규칙 2 대로 `created_at` 으로 폴백한다. `status` 허용값은 `connected`·`expiring`·`expired`·`error`·`attention` 이고 `expiring`·`attention` 은 가상 필터 값이다([통합 상태와 만료 알림](CLE-INT-STATUS.md)). 각 행은 상세와 같은 `IntegrationDto` 라 파생 값 두 개가 모두 들어 있다. 페이지네이션은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 의 목록 응답을 따른다 |
 | POST | `/api/integrations` | 생성. OAuth 는 `previewToken` 으로 서버 임시 저장 토큰을 참조한다. 소비 규칙은 [통합 데이터와 흐름](CLE-INT-DATA.md) |
 | GET | `/api/integrations/:id` | 상세. `{ data: IntegrationDto }`. 자격 증명은 가린다 |
 | PATCH | `/api/integrations/:id` | 별칭 등 메타 수정 |

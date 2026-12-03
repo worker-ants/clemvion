@@ -3375,6 +3375,44 @@ describe('IntegrationsService', () => {
       expect(sql).toContain('status');
     });
 
+    // CONV-URL §4.1 규칙 2: 허용 목록의 sort 는 반영하고 밖의 값은 created_at 으로 폴백한다.
+    it('sort · order 가 없으면 created_at DESC 다', async () => {
+      const qb = makeQueryBuilder({ count: 0, many: [] });
+      integrationRepo.createQueryBuilder.mockReturnValue(qb);
+      await service.findAll('ws-1', 'user-1', {});
+      expect(qb.orderBy).toHaveBeenCalledWith('i.created_at', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('i.id', 'DESC');
+    });
+
+    it.each([
+      ['name', 'i.name'],
+      ['service_type', 'i.service_type'],
+      ['status', 'i.status'],
+      ['created_at', 'i.created_at'],
+      ['updated_at', 'i.updated_at'],
+      ['last_used_at', 'i.last_used_at'],
+      ['token_expires_at', 'i.token_expires_at'],
+    ])(
+      '허용 sort=%s 는 %s 로 정렬하고 order 를 반영한다',
+      async (sort, col) => {
+        const qb = makeQueryBuilder({ count: 0, many: [] });
+        integrationRepo.createQueryBuilder.mockReturnValue(qb);
+        await service.findAll('ws-1', 'user-1', { sort, order: 'asc' });
+        expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('i.id', 'ASC');
+      },
+    );
+
+    it.each(['credentials', 'workspace_id', 'createdAt', 'unknown'])(
+      '허용 밖 sort=%s 는 created_at 으로 폴백하고 order 는 반영한다',
+      async (sort) => {
+        const qb = makeQueryBuilder({ count: 0, many: [] });
+        integrationRepo.createQueryBuilder.mockReturnValue(qb);
+        await service.findAll('ws-1', 'user-1', { sort, order: 'asc' });
+        expect(qb.orderBy).toHaveBeenCalledWith('i.created_at', 'ASC');
+      },
+    );
+
     it('ignores empty serviceType array', async () => {
       const qb = makeQueryBuilder({ count: 0, many: [] });
       integrationRepo.createQueryBuilder.mockReturnValue(qb);

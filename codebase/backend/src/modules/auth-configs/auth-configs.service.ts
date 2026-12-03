@@ -22,6 +22,7 @@ import {
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { omitUndefined } from '../../common/utils/omit-undefined';
+import { pickSortColumn } from '../../common/utils/list-sort';
 import {
   InvalidReference,
   throwInvalidReferences,
@@ -224,7 +225,7 @@ export class AuthConfigsService {
     workspaceId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<AuthConfig>> {
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, sort, order = 'desc' } = query;
     const qb = this.authConfigRepository
       .createQueryBuilder('ac')
       .where('ac.workspace_id = :workspaceId', { workspaceId });
@@ -232,7 +233,13 @@ export class AuthConfigsService {
     if (search) {
       qb.andWhere('ac.name ILIKE :search', { search: `%${search}%` });
     }
-    qb.orderBy('ac.created_at', 'DESC');
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가려 offset 페이지가 흔들리지 않게 한다.
+    // NULL 위치는 PostgreSQL 기본(ASC 는 NULLS LAST, DESC 는 NULLS FIRST)을 따른다.
+    qb.orderBy(AuthConfigsService.resolveOrderBy(sort), direction).addOrderBy(
+      'ac.id',
+      direction,
+    );
 
     const totalItems = await qb.getCount();
     const data = await qb
@@ -243,6 +250,18 @@ export class AuthConfigsService {
     // 목록 응답은 secret 류 필드를 마스킹 (평문 노출은 create/regenerate/reveal 만).
     const masked = data.map((ac) => this.toMasked(ac));
     return PaginatedResponseDto.create(masked, totalItems, page, limit);
+  }
+
+  /** 목록 정렬 컬럼. 허용 밖 값은 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2). */
+  private static resolveOrderBy(sort: string | undefined): string {
+    const allowed: Record<string, string> = {
+      name: 'ac.name',
+      type: 'ac.type',
+      created_at: 'ac.created_at',
+      updated_at: 'ac.updated_at',
+      last_used_at: 'ac.last_used_at',
+    };
+    return pickSortColumn(allowed, sort, 'ac.created_at');
   }
 
   /**
