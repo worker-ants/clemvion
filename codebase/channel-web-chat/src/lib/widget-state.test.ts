@@ -313,7 +313,7 @@ describe("widgetReducer — WAITING threadMessages 병합(mergeMessages, 복원 
   });
 
   it("threadMessages 부재(undefined) WAITING → 기존 messages 불변(타입 레벨 방어 분기)", () => {
-    // WAITING.threadMessages 는 optional 이지만 두 프로덕션 dispatch 호출부(use-widget.ts handleEiaEvent·
+    // WAITING.threadMessages 는 optional 이지만 두 프로덕션 dispatch 호출부(use-eia-session.ts handleEiaEvent·
     // seedWaitingFromStatus)는 항상 threadToMessages(...) 배열을 전달한다(undefined 미도달). 따라서 이 분기는
     // 리듀서 타입 계약상의 방어 코드로, 도달 시 표면(pending)만 갱신하고 messages 참조를 재할당하지 않음을 고정한다.
     const local = [user("q1"), bot("a1")];

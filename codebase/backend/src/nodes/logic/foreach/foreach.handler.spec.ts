@@ -171,6 +171,34 @@ describe('ForEachHandler', () => {
       expect(result.config.arrayField).toBe('{{ $input.items }}');
       expect(result.output).toEqual([1, 2]);
     });
+
+    // D1 (2026-05-17) — errorPolicy joins the explicit echo set.
+    it('echoes errorPolicy in config when set', async () => {
+      const result = await handler.execute(
+        { items: [1] },
+        { arrayField: 'items', errorPolicy: 'skip' },
+        context,
+      );
+      expect(result.config).toStrictEqual({
+        arrayField: 'items',
+        errorPolicy: 'skip',
+      });
+    });
+
+    it('echoes rawConfig.errorPolicy when it differs from the evaluated config', async () => {
+      const result = await handler.execute(
+        { items: [1] },
+        { arrayField: 'items', errorPolicy: 'continue' },
+        {
+          ...context,
+          rawConfig: Object.freeze({
+            arrayField: 'items',
+            errorPolicy: '{{ $var.policy }}',
+          }),
+        },
+      );
+      expect(result.config).toHaveProperty('errorPolicy', '{{ $var.policy }}');
+    });
   });
 
   // [Logic 노드 공통 「배열이 아닌 입력 처리」](CLE-NODE-LOGIC-COMMON#배열이-아닌-입력-처리) — 배열이 아닌 입력은 [] 로 대체하고 meta 로 알린다.

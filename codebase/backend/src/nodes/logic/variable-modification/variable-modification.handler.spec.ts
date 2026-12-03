@@ -596,6 +596,36 @@ describe('VariableModificationHandler', () => {
         expect(entry).not.toHaveProperty('after');
       });
 
+      // D1 (2026-05-17) — recordValues is echoed unconditionally from
+      // rawConfig (previously only when true). Omitted → key present with
+      // `undefined`; false → `false`.
+      it('echoes recordValues key as undefined when omitted', async () => {
+        const modifications = [
+          { variable: 'counter', operation: 'increment', value: 1 },
+        ];
+        const result = await handler.execute(null, { modifications }, context);
+        expect(result.config).toHaveProperty('recordValues', undefined);
+        expect(result.config).toStrictEqual({
+          modifications,
+          recordValues: undefined,
+        });
+      });
+
+      it('echoes recordValues=false as false', async () => {
+        const modifications = [
+          { variable: 'counter', operation: 'increment', value: 1 },
+        ];
+        const result = await handler.execute(
+          null,
+          { modifications, recordValues: false },
+          context,
+        );
+        expect(result.config).toStrictEqual({
+          modifications,
+          recordValues: false,
+        });
+      });
+
       it('records masked before/after when recordValues=true', async () => {
         context.variables.counter = 5;
         const result = (await handler.execute(

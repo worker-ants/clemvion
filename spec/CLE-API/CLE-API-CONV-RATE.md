@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
 content_hash: "2ef1bfff9a6f08f4d6b271cf8e777901505ea7a77bdc14fe016a10e320ea4ba1"
 read_as: "approved_fallback"
-task: "CLE-T-F7PY0T"
+task: "CLE-T-RDTBZC"
 source_paths: []
-mirror_sha256: "43213980dbe9b62a4c5bea4888c6e9f474f446d6e0c9f55d4109760bb1e0b81f"
-etag: "sha256-785a724084bdc5e1c77878263b3adbb525c65a968fb87a2a66c2ceb532d6ce9e"
+mirror_sha256: "f9a8f77893bc69ca137b814701cf8e362cafe4269d405eb322c235d350681a4a"
+etag: "sha256-3a9c1c4abb2abef9eded6baad5464ea58ae502bacd4e49324150344177a24ddd"
 ---
 ## 개요
 

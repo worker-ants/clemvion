@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { EiaClient, EiaError, isTerminalAuthError, redactToken, unwrapEnvelope, validationFieldErrors, type EventSourceLike } from "./eia-client";
+import { classifyCommandError, EiaClient, EiaError, isTerminalAuthError, redactToken, unwrapEnvelope, validationFieldErrors, type CommandErrorKind, type EventSourceLike } from "./eia-client";
 import type { InteractionEndpoints } from "./eia-types";
 
 const endpoints: InteractionEndpoints = {
@@ -344,5 +344,27 @@ describe("validationFieldErrors — Form 검증 실패의 필드 문구(REQ-WCWI
     expect(validationFieldErrors(validation(details, 409))).toBeUndefined();
     expect(validationFieldErrors(new EiaError("명령 실패(400)", 400, undefined))).toBeUndefined();
     expect(validationFieldErrors(new TypeError("Failed to fetch"))).toBeUndefined();
+  });
+});
+
+describe("classifyCommandError — 명령 실패의 처리 갈래(REQ-WCSESS-037~040)", () => {
+  // `sendCommand` 의 실패 처리가 이 값 하나로 갈린다. 통합 테스트는 갈래마다 한두 상태코드만 지나가서
+  // 경계(예: 400 · 403 · 404 가 `other` 인지)를 직접 겨누는 자리가 없었다(CLE-T-9FTSZW).
+  it.each<[string, CommandErrorKind, unknown]>([
+    ["410", "gone", new EiaError("gone", 410, undefined)],
+    ["401", "unauthorized", new EiaError("unauthorized", 401, undefined)],
+    ["409", "conflict", new EiaError("conflict", 409, undefined)],
+    ["400", "other", new EiaError("bad request", 400, undefined)],
+    ["403", "other", new EiaError("forbidden", 403, undefined)],
+    ["404", "other", new EiaError("not found", 404, undefined)],
+    ["429", "other", new EiaError("rate limited", 429, undefined)],
+    ["500", "other", new EiaError("server", 500, undefined)],
+    ["503", "other", new EiaError("unavailable", 503, undefined)],
+    ["네트워크(TypeError)", "other", new TypeError("Failed to fetch")],
+    ["상태코드 없는 Error", "other", new Error("boom")],
+    ["문자열", "other", "boom"],
+    ["null", "other", null],
+  ])("%s → %s", (_, kind, err) => {
+    expect(classifyCommandError(err)).toBe(kind);
   });
 });

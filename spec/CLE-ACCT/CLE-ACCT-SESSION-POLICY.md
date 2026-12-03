@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-SESSION"]
 area: "CLE-ACCT"
 content_hash: "45b4b4da4a776ddc87f4e0c72bfb1521abe672fb71485d5062cd45c837d8b387"
 read_as: "approved_fallback"
-task: "CLE-T-F7PY0T"
+task: "CLE-T-RDTBZC"
 source_paths: []
-mirror_sha256: "e6d14929e0330f5327c5f66c1dcef8771613a79c5e268d4046abffc920de1a7e"
-etag: "sha256-2d747a0f061c464672fe8425236f66501346c70eaeb65bf13ff55988d7cddfee"
+mirror_sha256: "539f2d021f8b5c092c3a63f4aa99bb98a01b1d7740dca738306f7213ba078a60"
+etag: "sha256-7e2f5619ec29e9f29c628ba9bbd629670da88674d8dfc7752ab16021cf7e083d"
 ---
 > 구현 상태: 부분 구현 (동시 로그인 세션 한도와 초과 시 가장 오래된 로그인 세션 종료는 미구현) · 상위: [세션과 토큰](CLE-ACCT-SESSION.md)
 

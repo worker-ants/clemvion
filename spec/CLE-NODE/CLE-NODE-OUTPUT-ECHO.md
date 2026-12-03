@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "f88d80c2b6117149f68ec2bda8d44e8456efa781c0d62c971d61702afdeed594"
+content_hash: "4d24e190f3e4d40d607a7de7b39f31463a314aa355cea84cb00d0db57f332fb6"
 read_as: "approved_fallback"
-task: "CLE-T-1639BP"
+task: "CLE-T-GC9EZS"
 source_paths: []
-mirror_sha256: "07d6f2b64448282f77fd63c9b2c2e7b55eeaa5bce0d2239ec5a781823461564a"
-etag: "sha256-2aeaef45e7ed5b806a0661f64cb3c712cf1010b7aa23687ed36bcff5d2e18907"
+mirror_sha256: "30b2e4e9b2fcaba35604eb5052c6ad8d5e8856ab21003cc75fe05d82d03e5da7"
+etag: "sha256-dd33ab549e0c6609ecca5afab0dd967b1720c62c9f2452ebdcd61f60d58f6bd5"
 ---
 ## 개요
 
@@ -72,6 +72,8 @@ egress 값 마스킹이 이 금지를 한 번 더 막는다. 위 금지는 핸�
 
 1. 엔진은 `Object.freeze` 를 적용한 얕은 스냅샷을 넘긴다. 최상위 필드를 바꾸면 strict 모드에서 TypeError 가 난다.
 2. 얕은 동결이다. `rawConfig.headers.foo = '...'` 같은 중첩 객체 변경은 막지 못한다. 핸들러는 rawConfig 를 읽기 전용으로 다루고, 바꿔야 하면 `structuredClone` 으로 복제한다.
+
+반대 방향의 규칙도 있다. 핸들러는 반환한 `config` 객체를 반환한 뒤 바꾸지 않는다. 엔진은 핸들러가 반환한 `config` 를 복사하지 않고 노드 출력 캐시(`structuredOutputCache`)에 참조 그대로 저장한다. 반환한 뒤 그 객체나 안의 중첩 객체를 바꾸면 캐시의 설정 에코도 함께 바뀌어 뒤 노드의 표현식이 바뀐 값을 읽는다. 이 계약은 `execution-context.service.ts` 의 `setStructuredOutput` 주석과 캐너리 테스트 두 건(어댑터가 `config` 를 그대로 넘기는지, 캐시가 반환값을 그대로 담는지)이 고정한다([Rationale](#설정을-원문으로-저장하고-나가는-곳에서만-가린다)).
 
 ### 명시 나열
 
@@ -132,6 +134,8 @@ async execute(input, config /* 평가된 설정 */, context /* { rawConfig, ... 
 결정일: 2026-08-24
 
 예전에는 `config` 를 "해석된 설정값(자격 증명 제거)" 으로 정의했다. 이 서술은 엔진 경계(`handler-output.adapter.ts`)가 저장 전에 마스킹한다는 전제에 기대고 있었다. 그 경계는 제거됐다. 저장 전에 가리면 `$node["X"].config.<field>` 가 리터럴 `****abcd` 를 읽는다. 이는 보이는 정보가 줄어드는 정도가 아니라 기능이 오염되는 문제였다. 그래서 `config` 는 원문으로 저장하고 REST·WebSocket 으로 나갈 때만 가리기로 했다. [응답 자격 증명 마스킹 §1.1](../CLE-API/CLE-API-EGRESS.md#11-egress-only)의 egress 전용 원칙과 같은 방향이다. 근거와 경위는 [실행 내역](../CLE-EXEC/CLE-EXEC-HISTORY.md)의 R-5 에 있다. 같은 날 정리한 `_resumeState`·`_retryState` 의 자격 증명 제외 방식은 [포트 · 흐름 상태 · 에러](CLE-NODE-OUTPUT-FLOW.md#_resumestate--_retrystate-의-자격-증명-제외-방식)에 있다.
+
+이 결정 전에는 마스킹이 `config` 의 새 사본을 만들었으므로 핸들러가 반환한 객체가 캐시에 남지 않았다. 이 결정 뒤로는 핸들러의 객체가 그대로 캐시에 남는다. 그래서 반환한 `config` 를 바꾸지 않는다는 규칙을 2026-11-28 에 [원본 설정과 평가 결과](#원본-설정과-평가-결과)에 적었다(NERV Task `CLE-T-GC9EZS`). 규칙을 적기 전부터 코드 주석과 캐너리 테스트가 이 계약을 고정하고 있었다.
 
 ### egress 값 마스킹을 방어층으로 둔 이유
 

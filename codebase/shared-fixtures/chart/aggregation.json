@@ -1,0 +1,1426 @@
+{
+  "$comment": "Chart 데이터 고르기 · 집계 규칙의 공유 사례(CLE-NODE-CHART 실행 로직 1~3단계). input 은 노드 입력, config 는 Chart 설정(chartType · dataField · xAxis · yAxis · groupBy)이다. data 는 백엔드 ChartHandler 가 같은 input · config 로 낸 output.data 를 그대로 옮긴 값이다(백엔드 규칙이 정본이다). 숫자가 아닌 y 는 Number() 로 바꾸고 NaN 이면 0 으로 집계한다. 저장된 호환 키 dataSource 사례는 넣지 않는다(설정 화면 Preview 는 그때 미리 그리지 않는다). 백엔드 ChartHandler 와 에디터 설정 화면 Preview 의 toChartPreviewPoints 테스트가 이 파일에서 기대값을 읽는다.",
+  "cases": [
+    {
+      "name": "bar · groupBy · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 1300,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1500,
+          "series": "Seoul"
+        },
+        {
+          "x": "Feb",
+          "y": 1200,
+          "series": "Busan"
+        }
+      ]
+    },
+    {
+      "name": "bar · groupBy · count",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "count"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 2,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 1,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1,
+          "series": "Seoul"
+        },
+        {
+          "x": "Feb",
+          "y": 2,
+          "series": "Busan"
+        }
+      ]
+    },
+    {
+      "name": "bar · groupBy · avg",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "avg"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 650,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1500,
+          "series": "Seoul"
+        },
+        {
+          "x": "Feb",
+          "y": 600,
+          "series": "Busan"
+        }
+      ]
+    },
+    {
+      "name": "bar · groupBy · min",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "min"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 600,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1500,
+          "series": "Seoul"
+        },
+        {
+          "x": "Feb",
+          "y": 300,
+          "series": "Busan"
+        }
+      ]
+    },
+    {
+      "name": "bar · groupBy · max",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "max"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 700,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1500,
+          "series": "Seoul"
+        },
+        {
+          "x": "Feb",
+          "y": 900,
+          "series": "Busan"
+        }
+      ]
+    },
+    {
+      "name": "line · groupBy 없음 · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "line",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 2100
+        },
+        {
+          "x": "Feb",
+          "y": 2700
+        }
+      ]
+    },
+    {
+      "name": "line · groupBy 없음 · count",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "line",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "count"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 3
+        },
+        {
+          "x": "Feb",
+          "y": 3
+        }
+      ]
+    },
+    {
+      "name": "line · groupBy 없음 · avg",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "line",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "avg"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 700
+        },
+        {
+          "x": "Feb",
+          "y": 900
+        }
+      ]
+    },
+    {
+      "name": "line · groupBy 없음 · min",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "line",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "min"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 600
+        },
+        {
+          "x": "Feb",
+          "y": 300
+        }
+      ]
+    },
+    {
+      "name": "line · groupBy 없음 · max",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "line",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "max"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 800
+        },
+        {
+          "x": "Feb",
+          "y": 1500
+        }
+      ]
+    },
+    {
+      "name": "area · groupBy · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "area",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 1300,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1500,
+          "series": "Seoul"
+        },
+        {
+          "x": "Feb",
+          "y": 1200,
+          "series": "Busan"
+        }
+      ]
+    },
+    {
+      "name": "pie 는 groupBy 를 무시한다 · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "pie",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 2100
+        },
+        {
+          "x": "Feb",
+          "y": 2700
+        }
+      ]
+    },
+    {
+      "name": "donut 은 groupBy 를 무시한다 · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "donut",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 2100
+        },
+        {
+          "x": "Feb",
+          "y": 2700
+        }
+      ]
+    },
+    {
+      "name": "알 수 없는 집계는 합계다",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        },
+        {
+          "month": "Feb",
+          "region": "Seoul",
+          "revenue": 1500
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 900
+        },
+        {
+          "month": "Feb",
+          "region": "Busan",
+          "revenue": 300
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "median"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 2100
+        },
+        {
+          "x": "Feb",
+          "y": 2700
+        }
+      ]
+    },
+    {
+      "name": "집계 없음 · groupBy",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        },
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 600
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 700,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Jan",
+          "y": 600,
+          "series": "Seoul"
+        }
+      ]
+    },
+    {
+      "name": "groupBy 값이 없거나 문자열이 아닌 행 · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 1
+        },
+        {
+          "month": "Jan",
+          "revenue": 2
+        },
+        {
+          "month": "Jan",
+          "region": null,
+          "revenue": 4
+        },
+        {
+          "month": "Jan",
+          "region": 7,
+          "revenue": 8
+        },
+        {
+          "month": "Feb",
+          "region": "",
+          "revenue": 16
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 1,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 6,
+          "series": ""
+        },
+        {
+          "x": "Jan",
+          "y": 8,
+          "series": "7"
+        },
+        {
+          "x": "Feb",
+          "y": 16,
+          "series": ""
+        }
+      ]
+    },
+    {
+      "name": "dataField 로 입력 객체의 배열을 고른다 · groupBy · sum",
+      "input": {
+        "title": "매출",
+        "rows": [
+          {
+            "month": "Jan",
+            "region": "Seoul",
+            "revenue": 700
+          },
+          {
+            "month": "Jan",
+            "region": "Busan",
+            "revenue": 800
+          },
+          {
+            "month": "Jan",
+            "region": "Seoul",
+            "revenue": 600
+          },
+          {
+            "month": "Feb",
+            "region": "Seoul",
+            "revenue": 1500
+          }
+        ]
+      },
+      "config": {
+        "chartType": "bar",
+        "dataField": "rows",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        },
+        "groupBy": "region"
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 1300,
+          "series": "Seoul"
+        },
+        {
+          "x": "Jan",
+          "y": 800,
+          "series": "Busan"
+        },
+        {
+          "x": "Feb",
+          "y": 1500,
+          "series": "Seoul"
+        }
+      ]
+    },
+    {
+      "name": "dataField 의 값이 배열이 아니면 빈 배열이다",
+      "input": {
+        "rows": {
+          "month": "Jan",
+          "revenue": 1
+        }
+      },
+      "config": {
+        "chartType": "bar",
+        "dataField": "rows",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        }
+      },
+      "data": []
+    },
+    {
+      "name": "dataField 의 키가 없으면 빈 배열이다",
+      "input": {
+        "items": [
+          {
+            "month": "Jan",
+            "region": "Seoul",
+            "revenue": 700
+          },
+          {
+            "month": "Jan",
+            "region": "Busan",
+            "revenue": 800
+          },
+          {
+            "month": "Jan",
+            "region": "Seoul",
+            "revenue": 600
+          },
+          {
+            "month": "Feb",
+            "region": "Seoul",
+            "revenue": 1500
+          },
+          {
+            "month": "Feb",
+            "region": "Busan",
+            "revenue": 900
+          },
+          {
+            "month": "Feb",
+            "region": "Busan",
+            "revenue": 300
+          }
+        ]
+      },
+      "config": {
+        "chartType": "bar",
+        "dataField": "rows",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        }
+      },
+      "data": []
+    },
+    {
+      "name": "dataField 가 비어 있으면 입력 배열을 쓴다 · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "region": "Seoul",
+          "revenue": 700
+        },
+        {
+          "month": "Jan",
+          "region": "Busan",
+          "revenue": 800
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "dataField": "",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 1500
+        }
+      ]
+    },
+    {
+      "name": "입력이 배열이 아닌 객체 하나면 한 행으로 쓴다 · sum",
+      "input": {
+        "month": "Jan",
+        "revenue": 5
+      },
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 5
+        }
+      ]
+    },
+    {
+      "name": "숫자가 아닌 y 가 섞인 행 · sum",
+      "input": [
+        {
+          "month": "Jan",
+          "revenue": 10
+        },
+        {
+          "month": "Jan",
+          "revenue": "abc"
+        },
+        {
+          "month": "Jan",
+          "revenue": "14"
+        },
+        {
+          "month": "Jan",
+          "revenue": null
+        },
+        {
+          "month": "Feb",
+          "revenue": true
+        },
+        {
+          "month": "Feb"
+        },
+        {
+          "month": "Feb",
+          "revenue": ""
+        },
+        {
+          "month": "Feb",
+          "revenue": -3
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "sum"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 24
+        },
+        {
+          "x": "Feb",
+          "y": -2
+        }
+      ]
+    },
+    {
+      "name": "숫자가 아닌 y 가 섞인 행 · count",
+      "input": [
+        {
+          "month": "Jan",
+          "revenue": 10
+        },
+        {
+          "month": "Jan",
+          "revenue": "abc"
+        },
+        {
+          "month": "Jan",
+          "revenue": "14"
+        },
+        {
+          "month": "Jan",
+          "revenue": null
+        },
+        {
+          "month": "Feb",
+          "revenue": true
+        },
+        {
+          "month": "Feb"
+        },
+        {
+          "month": "Feb",
+          "revenue": ""
+        },
+        {
+          "month": "Feb",
+          "revenue": -3
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "count"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 4
+        },
+        {
+          "x": "Feb",
+          "y": 4
+        }
+      ]
+    },
+    {
+      "name": "숫자가 아닌 y 가 섞인 행 · avg",
+      "input": [
+        {
+          "month": "Jan",
+          "revenue": 10
+        },
+        {
+          "month": "Jan",
+          "revenue": "abc"
+        },
+        {
+          "month": "Jan",
+          "revenue": "14"
+        },
+        {
+          "month": "Jan",
+          "revenue": null
+        },
+        {
+          "month": "Feb",
+          "revenue": true
+        },
+        {
+          "month": "Feb"
+        },
+        {
+          "month": "Feb",
+          "revenue": ""
+        },
+        {
+          "month": "Feb",
+          "revenue": -3
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "avg"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 6
+        },
+        {
+          "x": "Feb",
+          "y": -0.5
+        }
+      ]
+    },
+    {
+      "name": "숫자가 아닌 y 가 섞인 행 · min",
+      "input": [
+        {
+          "month": "Jan",
+          "revenue": 10
+        },
+        {
+          "month": "Jan",
+          "revenue": "abc"
+        },
+        {
+          "month": "Jan",
+          "revenue": "14"
+        },
+        {
+          "month": "Jan",
+          "revenue": null
+        },
+        {
+          "month": "Feb",
+          "revenue": true
+        },
+        {
+          "month": "Feb"
+        },
+        {
+          "month": "Feb",
+          "revenue": ""
+        },
+        {
+          "month": "Feb",
+          "revenue": -3
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "min"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 0
+        },
+        {
+          "x": "Feb",
+          "y": -3
+        }
+      ]
+    },
+    {
+      "name": "숫자가 아닌 y 가 섞인 행 · max",
+      "input": [
+        {
+          "month": "Jan",
+          "revenue": 10
+        },
+        {
+          "month": "Jan",
+          "revenue": "abc"
+        },
+        {
+          "month": "Jan",
+          "revenue": "14"
+        },
+        {
+          "month": "Jan",
+          "revenue": null
+        },
+        {
+          "month": "Feb",
+          "revenue": true
+        },
+        {
+          "month": "Feb"
+        },
+        {
+          "month": "Feb",
+          "revenue": ""
+        },
+        {
+          "month": "Feb",
+          "revenue": -3
+        }
+      ],
+      "config": {
+        "chartType": "bar",
+        "xAxis": {
+          "field": "month"
+        },
+        "yAxis": {
+          "field": "revenue",
+          "aggregation": "max"
+        }
+      },
+      "data": [
+        {
+          "x": "Jan",
+          "y": 14
+        },
+        {
+          "x": "Feb",
+          "y": 1
+        }
+      ]
+    }
+  ]
+}
