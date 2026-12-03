@@ -447,10 +447,15 @@ describe('ExecutionEngineService', () => {
   // 극성이 반대다.
   describe('finalizeCancelledExecution — 0행 매칭의 두 의미', () => {
     const LIVE_FINISHED_AT = new Date('2026-08-15T02:03:04.000Z');
-    const arrange = (
-      liveStatus: ExecutionStatus | null,
-      liveError: Record<string, unknown> | null = null,
-    ) => {
+    // 다시 읽기의 결과를 정한다. `liveStatus` 는 읽은 행(null 이면 행 없음), `rejects` 는
+    // 다시 읽기 자체의 실패다(CLE-T-4RG0YN).
+    type LiveRow =
+      | {
+          liveStatus: ExecutionStatus | null;
+          liveError?: Record<string, unknown> | null;
+        }
+      | { rejects: Error };
+    const arrange = (live: LiveRow) => {
       const eventEmitter = (
         service as unknown as { eventEmitter: { emitExecution: jest.Mock } }
       ).eventEmitter;
@@ -461,15 +466,19 @@ describe('ExecutionEngineService', () => {
       mockExecutionRepo.query.mockResolvedValueOnce([]);
       // **DB 가 실제로 뭐라고 하는지**를 명시한다 — 기본 mock 에 기대면 통과 이유가
       // 우연이 된다.
+      if ('rejects' in live) {
+        mockExecutionRepo.findOneBy.mockRejectedValueOnce(live.rejects);
+        return emitSpy;
+      }
       mockExecutionRepo.findOneBy.mockResolvedValueOnce(
-        liveStatus === null
+        live.liveStatus === null
           ? null
           : {
               id: 'ex-cancel-preempted',
-              status: liveStatus,
+              status: live.liveStatus,
               durationMs: 777,
               finishedAt: LIVE_FINISHED_AT,
-              error: liveError,
+              error: live.liveError ?? null,
             },
       );
       return emitSpy;
@@ -501,7 +510,7 @@ describe('ExecutionEngineService', () => {
       ).finalizeCancelledExecution(e, 'test');
 
     it('(a) DB 가 이미 cancelled — stop() 이 마감한 정상 경로라 **emit 한다**', async () => {
-      const emitSpy = arrange(ExecutionStatus.CANCELLED);
+      const emitSpy = arrange({ liveStatus: ExecutionStatus.CANCELLED });
       const exec = saved();
       await run(exec);
       expect(emitSpy).toHaveBeenCalled();
@@ -531,7 +540,10 @@ describe('ExecutionEngineService', () => {
     ])(
       '(a) 먼저 쓴 취소의 error.code=%s 로 사유를 정한다',
       async (_label, liveError, expected) => {
-        const emitSpy = arrange(ExecutionStatus.CANCELLED, liveError);
+        const emitSpy = arrange({
+          liveStatus: ExecutionStatus.CANCELLED,
+          liveError,
+        });
         await run(saved());
         const payload = emitSpy.mock.calls[0][2] as Record<string, unknown>;
         expect(payload.result).toEqual(expected);
@@ -582,20 +594,13 @@ describe('ExecutionEngineService', () => {
     });
 
     it('(b) DB 가 failed — 다른 종결자가 이겼으므로 cancelled 를 쏘지 않는다', async () => {
-      const emitSpy = arrange(ExecutionStatus.FAILED);
+      const emitSpy = arrange({ liveStatus: ExecutionStatus.FAILED });
       await run(saved());
       expect(emitSpy).not.toHaveBeenCalled();
     });
 
     it('(d) 재조회가 throw 해도 호출자로 전파하지 않는다 — 호출부가 catch 안이다', async () => {
-      const eventEmitter = (
-        service as unknown as { eventEmitter: { emitExecution: jest.Mock } }
-      ).eventEmitter;
-      const emitSpy = jest
-        .spyOn(eventEmitter, 'emitExecution')
-        .mockResolvedValue(undefined);
-      mockExecutionRepo.query.mockResolvedValueOnce([]);
-      mockExecutionRepo.findOneBy.mockRejectedValueOnce(new Error('db down'));
+      const emitSpy = arrange({ rejects: new Error('db down') });
 
       // throw 가 새어 나가면 워커의 에러 핸들러 자체가 터진다.
       await expect(run(saved())).resolves.toBeUndefined();
@@ -603,7 +608,7 @@ describe('ExecutionEngineService', () => {
     });
 
     it('(c) 행을 못 읽으면 쏘지 않는다 (fail-closed)', async () => {
-      const emitSpy = arrange(null);
+      const emitSpy = arrange({ liveStatus: null });
       await run(saved());
       expect(emitSpy).not.toHaveBeenCalled();
     });

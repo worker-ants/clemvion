@@ -293,6 +293,7 @@ describe('Filter 다음 노드가 받는 입력: 현재 동작 실측 (CLE-T-4EV
             retryAfterSec: 30,
             registerInFlight: jest.fn(),
             unregisterInFlight: jest.fn(),
+            onInterrupted: jest.fn(() => () => undefined),
           },
         },
       ],

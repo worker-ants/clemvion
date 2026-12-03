@@ -135,6 +135,9 @@ export class ExecutionEventEmitter {
    * 어긋날 수 없다. 종전엔 두 값을 손으로 맞췄고 그게 어긋나도 아무도 안 잡았다.
    *
    * @see TerminalEventPayload — 각 형태의 필수 필드와 그 근거(§6/§6.5).
+   *
+   * 이름이 비슷한 `ExecutionEngineService.emitTerminalExecutionMetrics` 와 헷갈리지 않는다. 그쪽은
+   * 종결 전이의 OTel 메트릭만 기록하고 이 함수는 WebSocket 종결 이벤트를 낸다(CLE-T-4RG0YN).
    */
   async emitTerminalExecution(
     executionId: string,
