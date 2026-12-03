@@ -560,6 +560,21 @@ describe('WebAuthn 2FA (e2e)', () => {
     ['공백 문자로만 된 이름', BLANK_DEVICE_NAME],
   ];
 
+  /**
+   * 표시 이름 형식 에러의 `details[]` 계약(CLE-API-ERROR §2.3 · §2.5). 틀린 필드는 표시 이름
+   * 하나라서 모든 항목이 `deviceName` 의 `INVALID_FIELD` 다.
+   */
+  function expectDeviceNameDetails(details: unknown): void {
+    expect(Array.isArray(details)).toBe(true);
+    const items = details as { field: string; code: string }[];
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item).toEqual(
+        expect.objectContaining({ field: 'deviceName', code: 'INVALID_FIELD' }),
+      );
+    }
+  }
+
   it.each(INVALID_DEVICE_NAMES)(
     'K. 등록 검증이 %s을 400 으로 거부하고 저장하지 않는다',
     async (_label, deviceName) => {
@@ -582,6 +597,7 @@ describe('WebAuthn 2FA (e2e)', () => {
       );
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expectDeviceNameDetails(res.body.error.details);
       expect(await credentialRows(userId)).toHaveLength(0);
 
       // 대조군: 같은 인증기 · 같은 옵션에서 이름만 바로잡으면 등록된다.
@@ -593,6 +609,45 @@ describe('WebAuthn 2FA (e2e)', () => {
       );
       expect(ok.status).toBe(200);
       expect(await storedDeviceNames(userId)).toEqual([LONGEST_DEVICE_NAME]);
+    },
+  );
+
+  // 요청 DTO 검증이 서비스의 옵션 토큰 검증보다 먼저 돈다(CLE-T-RYKT1J). 표시 이름과 옵션
+  // 토큰이 함께 틀리면 표시 이름 쪽 400 `VALIDATION_ERROR` 를 받는다.
+  it.each(INVALID_DEVICE_NAMES)(
+    'K2. 깨진 옵션 토큰과 %s을 함께 보내면 400 VALIDATION_ERROR 다',
+    async (_label, deviceName) => {
+      const { userId, accessToken } = await registerAndLogin(
+        BASE_URL,
+        uniqueEmail('webauthn-k2'),
+        db,
+      );
+      const { challenge } = await fetchRegistrationOptions(
+        BASE_URL,
+        accessToken,
+      );
+      const response = new SoftWebAuthnDevice().registrationResponse(challenge);
+
+      const res = await postRegisterVerify(
+        accessToken,
+        'not-a-jwt',
+        response,
+        deviceName,
+      );
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expectDeviceNameDetails(res.body.error.details);
+
+      // 대조군: 이름만 바로잡으면 옵션 토큰 검증까지 가서 400 INVALID_OPTIONS_TOKEN 이다.
+      const control = await postRegisterVerify(
+        accessToken,
+        'not-a-jwt',
+        response,
+        LONGEST_DEVICE_NAME,
+      );
+      expect(control.status).toBe(400);
+      expect(control.body.error.code).toBe('INVALID_OPTIONS_TOKEN');
+      expect(await credentialRows(userId)).toHaveLength(0);
     },
   );
 
@@ -619,6 +674,7 @@ describe('WebAuthn 2FA (e2e)', () => {
       const res = await rename(deviceName);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expectDeviceNameDetails(res.body.error.details);
       expect(await storedDeviceNames(userId)).toEqual(['before-rename']);
 
       // 대조군: 같은 credential 에 경계값 이름을 주면 바뀐다.

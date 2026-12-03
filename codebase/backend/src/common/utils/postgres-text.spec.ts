@@ -66,6 +66,14 @@ describe('codePointLength', () => {
     ['a surrogate pair as one code point', '😀', 1],
     ['a variation selector as its own code point', `\u2764${VS16}`, 2],
     ['Hangul syllables', '보안 키', 4],
+    // ZWJ(U+200D)로 이은 가족 이모지는 화면에 한 글자로 보여도 코드 포인트 5개다.
+    [
+      'a ZWJ family emoji as five code points',
+      '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}',
+      5,
+    ],
+    // 피부색 수정자(U+1F3FD)는 앞 이모지와 별개의 코드 포인트다.
+    ['a skin tone modifier as its own code point', '\u{1F44D}\u{1F3FD}', 2],
   ])('counts %s', (_label, value, expected) => {
     expect(codePointLength(value)).toBe(expected);
   });

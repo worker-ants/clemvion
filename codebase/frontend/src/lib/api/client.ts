@@ -1,6 +1,7 @@
 import axios from "axios";
 import { getCurrentWorkspaceId } from "@/lib/stores/workspace-store";
 import { API_BASE_URL } from "./constants";
+import { extractApiCode } from "./errors";
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -119,9 +120,8 @@ export async function ensureFreshAccessToken(): Promise<string | null> {
  * `/auth/` 아래의 401 은 대개 자격 증명 실패(비밀번호 · 인증 코드 불일치, refresh 실패)라서
  * refresh 를 시도하면 안 된다. 세션 관리 API 는 refresh 쿠키의 Path(`/api/auth`) 안에 있으려고
  * `/auth` 아래로 옮겼을 뿐 일반 JWT API 다. 그래서 여기서 받은 401 은 대개 access token 만료이고
- * refresh 로 복구한다. 세션 폐기의 재인증 실패(비밀번호 · TOTP 불일치)도 401 이라 refresh 뒤 한 번 더
- * 보내고 같은 401 로 끝난다. `/users/me/sessions` 에 있던 때와 같은 동작이다
- * (NERV CLE-ACCT-SESSION, CLE-T-ERAJ7P).
+ * refresh 로 복구한다. 세션 폐기의 재인증 실패(비밀번호 · TOTP 불일치)는 응답 코드로 따로 거른다
+ * (`RECHECK_FAILURE_CODES`). NERV CLE-ACCT-SESSION, CLE-T-ERAJ7P.
  */
 const REFRESH_RETRY_AUTH_PREFIXES = ["/auth/sessions"] as const;
 
@@ -139,6 +139,24 @@ export function skipsRefreshRetry(url: string | undefined): boolean {
   );
 }
 
+/**
+ * 비밀번호 · 인증 코드 재확인이 실패해 받은 401 의 응답 코드. 토큰 만료가 아니라서 refresh 로 복구되지 않는다.
+ * refresh 뒤 다시 보내면 서버가 같은 실패를 두 번 센다. 사용자별 재확인 실패 한도와 라우트 스로틀이 절반만 남는다
+ * (NERV CLE-API-CONV-RATE 「비밀번호 재확인 실패 한도」, CLE-T-RDTBZC). URL 과 상관없이 이 코드면 재시도하지 않는다.
+ */
+const RECHECK_FAILURE_CODES: ReadonlySet<string> = new Set([
+  "PASSWORD_INVALID",
+  "PASSWORD_REQUIRED",
+  "TOTP_INVALID",
+]);
+
+/** 401 응답이 재확인 실패라서 refresh 재시도를 하지 않을 응답인지 판정한다. */
+function isRecheckFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const code = extractApiCode(error);
+  return code !== undefined && RECHECK_FAILURE_CODES.has(code);
+}
+
 // Response interceptor: handle 401 and auto-refresh
 apiClient.interceptors.response.use(
   (response) => response,
@@ -149,6 +167,7 @@ apiClient.interceptors.response.use(
       error.response?.status === 401 &&
       !originalRequest._retry &&
       !skipsRefreshRetry(originalRequest.url) &&
+      !isRecheckFailure(error) &&
       !sessionRestoreInProgress
     ) {
       originalRequest._retry = true;

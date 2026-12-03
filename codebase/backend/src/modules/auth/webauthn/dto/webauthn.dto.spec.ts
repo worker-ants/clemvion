@@ -19,6 +19,8 @@ const VS16 = '\uFE0F';
 const LONGEST_DEVICE_NAME = `${'a'.repeat(99)}${VS16}`;
 // 코드 포인트 101개: 글자 100개 + 변형 선택자. MaxLength 는 100으로 세서 통과시킨다.
 const TOO_LONG_DEVICE_NAME = `${'a'.repeat(100)}${VS16}`;
+// ZWJ(U+200D)로 이은 가족 이모지. 화면에는 한 글자지만 코드 포인트는 5개다.
+const ZWJ_FAMILY = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
 
 // 전역 CustomValidationPipe 와 같은 옵션이다.
 const VALIDATE_OPTIONS = { whitelist: true, forbidNonWhitelisted: true };
@@ -52,6 +54,7 @@ describe.each([
     ['a plain name', 'YubiKey 5C'],
     ['100 code points with a variation selector', LONGEST_DEVICE_NAME],
     ['100 emoji as surrogate pairs', '😀'.repeat(100)],
+    ['20 ZWJ family emoji as 100 code points', ZWJ_FAMILY.repeat(20)],
   ])('accepts %s', async (_label, deviceName) => {
     expect(await deviceNameConstraints(dto, deviceName)).toEqual([]);
   });
@@ -66,6 +69,11 @@ describe.each([
       ['maxCodePoints'],
     ],
     ['101 plain characters', 'a'.repeat(101), ['maxCodePoints', 'maxLength']],
+    [
+      '21 ZWJ family emoji as 105 code points',
+      ZWJ_FAMILY.repeat(21),
+      ['maxCodePoints', 'maxLength'],
+    ],
     // 길이는 앞뒤 공백을 지우기 전의 값으로 센다. 서비스는 지운 값(100개)을 저장하지만 DTO 가 먼저 거부한다.
     [
       '100 characters and a trailing space',

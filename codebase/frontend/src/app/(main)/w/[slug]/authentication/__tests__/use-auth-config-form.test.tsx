@@ -164,4 +164,108 @@ describe("useAuthConfigForm", () => {
     expect(onValid).toHaveBeenCalledTimes(1);
     expect(toastError).not.toHaveBeenCalled();
   });
+
+  // REQ-AUTHCFG-035: RFC 7617 의 user-id 에는 쌍점을 쓸 수 없다. 서버는 400 으로 거부하므로 화면이 먼저 막는다.
+  it.each([
+    ["create", { requireType: true, requirePassword: true }],
+    ["edit", {}],
+  ] as const)(
+    "validateAndProceed blocks a basic_auth username with a colon (%s)",
+    (_label, options) => {
+      const { result } = renderHook(() => useAuthConfigForm());
+      act(() => {
+        result.current.setName("Basic");
+        result.current.setType("basic_auth");
+        result.current.setUsername("a:b");
+        result.current.setPassword("p");
+      });
+      const onValid = vi.fn();
+      act(() => result.current.validateAndProceed(onValid, options));
+      expect(onValid).not.toHaveBeenCalled();
+      expect(toastError).toHaveBeenCalledWith("Usernames can't contain a colon (:)");
+    },
+  );
+
+  it("validateAndProceed accepts a colon in the basic_auth password", () => {
+    const { result } = renderHook(() => useAuthConfigForm());
+    act(() => {
+      result.current.setName("Basic");
+      result.current.setType("basic_auth");
+      result.current.setUsername("admin");
+      result.current.setPassword("p:w");
+    });
+    const onValid = vi.fn();
+    act(() =>
+      result.current.validateAndProceed(onValid, {
+        requireType: true,
+        requirePassword: true,
+      }),
+    );
+    expect(onValid).toHaveBeenCalledTimes(1);
+  });
+
+  // 읽지 못한 설정은 서버가 config 를 병합하지 않으므로(REQ-AUTHCFG-031) 화면도 config 필드를 검증하지 않는다.
+  // 검증하면 폼이 채운 빈 사용자 이름에 걸려 이름 · IP 편집을 저장할 수 없다.
+  it("validateAndProceed skips config checks when editing an unreadable basic_auth row", () => {
+    const { result } = renderHook(() => useAuthConfigForm());
+    act(() =>
+      result.current.openEdit({
+        id: "lost",
+        name: "Lost Basic",
+        type: "basic_auth",
+        isActive: true,
+        config: { __unreadable: true },
+      }),
+    );
+    expect(result.current.username).toBe("");
+    const onValid = vi.fn();
+    act(() => result.current.validateAndProceed(onValid));
+    expect(onValid).toHaveBeenCalledTimes(1);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("validateAndProceed still checks the IP whitelist of an unreadable row", () => {
+    const { result } = renderHook(() => useAuthConfigForm());
+    act(() =>
+      result.current.openEdit({
+        id: "lost",
+        name: "Lost Basic",
+        type: "basic_auth",
+        isActive: true,
+        config: { __unreadable: true },
+      }),
+    );
+    act(() => result.current.setIpWhitelist("not-an-ip"));
+    const onValid = vi.fn();
+    act(() => result.current.validateAndProceed(onValid));
+    expect(onValid).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining("not-an-ip"));
+  });
+
+  it("forgets the unreadable state on close, so the next create is validated", () => {
+    const { result } = renderHook(() => useAuthConfigForm());
+    act(() =>
+      result.current.openEdit({
+        id: "lost",
+        name: "Lost Basic",
+        type: "basic_auth",
+        isActive: true,
+        config: { __unreadable: true },
+      }),
+    );
+    act(() => result.current.close());
+    act(() => {
+      result.current.openCreate();
+      result.current.setName("Basic");
+      result.current.setType("basic_auth");
+    });
+    const onValid = vi.fn();
+    act(() =>
+      result.current.validateAndProceed(onValid, {
+        requireType: true,
+        requirePassword: true,
+      }),
+    );
+    expect(onValid).not.toHaveBeenCalled();
+  });
 });
