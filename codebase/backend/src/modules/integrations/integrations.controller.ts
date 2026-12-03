@@ -55,6 +55,7 @@ import { ROLE_REQUIRED } from '../../common/constants/workspace-roles';
 import { IntegrationOAuthService } from './integration-oauth.service';
 import { CurrentUser, WorkspaceId } from '../../common/decorators';
 import type { JwtPayload } from '../../common/decorators';
+import { CurrentWorkspaceRole } from '../../common/decorators/workspace-role.decorator';
 import {
   ActivityQueryDto,
   Cafe24PrecheckQueryDto,
@@ -143,14 +144,6 @@ export class IntegrationsController {
     private readonly integrationsService: IntegrationsService,
     private readonly oauthService: IntegrationOAuthService,
   ) {}
-
-  /** 요청자의 워크스페이스 역할 — Organization 통합의 변경 판정(Admin 이상, spec §8)에 넘긴다. */
-  private roleOf(
-    workspaceId: string,
-    user: JwtPayload,
-  ): Promise<string | null> {
-    return this.integrationsService.resolveRole(workspaceId, user.sub);
-  }
 
   @Get()
   @ApiOperation({
@@ -292,6 +285,7 @@ export class IntegrationsController {
   async oauthBegin(
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    @CurrentWorkspaceRole() requesterRole: string | null,
     @Body() body: OAuthBeginDto,
   ) {
     // `request_scopes` 와 `request-scopes` 표기: state · DB 의 모드 값과 서비스 인자는 밑줄(`request_scopes`)이고, URL 경로
@@ -301,9 +295,7 @@ export class IntegrationsController {
     // `integrationId` 를 지정한 재인증 · scope 추가는 그 통합의 자격 증명을 덮어쓴다 — `:id/reauthorize` ·
     // `:id/request-scopes` 와 같은 판정을 받아야 한다(없으면 그 두 경로를 우회하는 입구가 된다, spec §8).
     const action = modifyActionOfBeginMode(mode);
-    let requesterRole: string | null = null;
     if (action && body.integrationId) {
-      requesterRole = await this.roleOf(workspaceId, user);
       await this.integrationsService.requireModifiable(
         body.integrationId,
         workspaceId,
@@ -314,7 +306,6 @@ export class IntegrationsController {
     } else if (mode === 'new') {
       // `new` 는 통합 생성과 같은 판정이다 — 관리자 미만의 Organization 공개 범위는 다시 쓸 설치 대기 행을 찾거나
       // 만들기 전에 요청 본문만 보고 거절한다(REQ-INTOAUTH-064). 같은 역할로 서비스가 설치 대기 행 재사용을 판정한다.
-      requesterRole = await this.roleOf(workspaceId, user);
       this.integrationsService.assertCanCreate(body.scope, requesterRole);
     }
     let providerMeta: Record<string, unknown> | undefined;
@@ -522,9 +513,10 @@ export class IntegrationsController {
   async create(
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
     @Body() body: CreateIntegrationDto,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     return this.integrationsService.create(workspaceId, user.sub, role, body);
   }
 
@@ -544,9 +536,10 @@ export class IntegrationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
     @Body() body: UpdateIntegrationDto,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     return this.integrationsService.update(
       id,
       workspaceId,
@@ -611,9 +604,10 @@ export class IntegrationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
     @Body() body: RotateCredentialsDto,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     return this.integrationsService.rotate(
       id,
       workspaceId,
@@ -646,8 +640,9 @@ export class IntegrationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     return this.integrationsService.reauthorize(
       id,
       workspaceId,
@@ -679,9 +674,10 @@ export class IntegrationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
     @Body() body: RequestScopesDto,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     return this.integrationsService.requestScopes(
       id,
       workspaceId,
@@ -716,9 +712,10 @@ export class IntegrationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
     @Body() body: UpdateScopeDto,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     return this.integrationsService.updateScope(
       id,
       workspaceId,
@@ -747,8 +744,9 @@ export class IntegrationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
     @CurrentUser() user: JwtPayload,
+    // 요청자의 워크스페이스 역할. Organization 통합의 변경 판정(관리자 이상)에 넘긴다.
+    @CurrentWorkspaceRole() role: string | null,
   ) {
-    const role = await this.roleOf(workspaceId, user);
     await this.integrationsService.remove(id, workspaceId, user.sub, role);
   }
 }

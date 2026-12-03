@@ -6,6 +6,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Roles, RolesGuard, ROLES_KEY } from './roles.guard';
 import { WorkspaceId, WorkspaceParam } from '../decorators/workspace.decorator';
+import { verifiedWorkspaceRoleOf } from '../decorators/workspace-role.decorator';
 import { WorkspacesService } from '../../modules/workspaces/workspaces.service';
 import {
   DECOY_WS,
@@ -904,6 +905,78 @@ describe('RolesGuard', () => {
         expect(getMemberRole).toHaveBeenCalledTimes(1);
         expect(getMemberRole).toHaveBeenCalledWith(OTHER_WS, 'u1');
       });
+    });
+  });
+
+  /**
+   * 가드가 읽은 역할을 요청에 남기는지 본다(CLE-T-22Y9NQ). 남기지 않아도 `@CurrentWorkspaceRole()` 은 다시 읽어
+   * 인가 결과는 같다. 그래서 기록이 끊기면 조회가 두 번으로 돌아가도 다른 테스트로는 드러나지 않는다.
+   * 아래 단언이 그 자리를 지킨다.
+   */
+  describe('읽은 역할을 워크스페이스 id 와 함께 요청에 남긴다', () => {
+    /** `makeContext` 는 부를 때마다 새 요청을 만든다. 기록을 보려면 같은 요청을 돌려줘야 한다. */
+    function stableContext(
+      request: object,
+      handler: (...args: unknown[]) => unknown,
+      controllerClass: object,
+    ): ExecutionContext {
+      return {
+        switchToHttp: () => ({ getRequest: () => request }),
+        getHandler: () => handler,
+        getClass: () => controllerClass,
+      } as unknown as ExecutionContext;
+    }
+
+    it('@Roles() 라우트 — 헤더 · 토큰 워크스페이스의 역할을 남긴다', async () => {
+      const { guard, getMemberRole } = buildGuard('admin');
+      const request = {
+        user: { sub: 'u1', workspaceId: TOKEN_WS },
+        headers: {},
+        params: {},
+      };
+      await expect(
+        guard.canActivate(
+          stableContext(request, RolesTarget.prototype.editorOnly, RolesTarget),
+        ),
+      ).resolves.toBe(true);
+      expect(getMemberRole).toHaveBeenCalledTimes(1);
+      expect(verifiedWorkspaceRoleOf(request, TOKEN_WS)).toBe('admin');
+    });
+
+    it('경로 워크스페이스 라우트 — 경로 워크스페이스에만 남기고 헤더 · 토큰 워크스페이스에는 남기지 않는다', async () => {
+      const { guard } = buildGuard({
+        [OTHER_WS]: 'admin',
+        [TOKEN_WS]: 'owner',
+      });
+      const request = {
+        user: { sub: 'u1', workspaceId: TOKEN_WS },
+        headers: {},
+        params: { id: OTHER_WS },
+      };
+      await expect(
+        guard.canActivate(
+          stableContext(request, PathTarget.prototype.adminPath, PathTarget),
+        ),
+      ).resolves.toBe(true);
+      expect(verifiedWorkspaceRoleOf(request, OTHER_WS)).toBe('admin');
+      // 핸들러가 헤더 · 토큰 워크스페이스의 역할을 받으면 데코레이터는 기록을 찾지 못해 다시 읽는다.
+      expect(verifiedWorkspaceRoleOf(request, TOKEN_WS)).toBeUndefined();
+    });
+
+    it('비멤버로 거부하면 남기지 않는다', async () => {
+      const { guard } = buildGuard(null);
+      const request = {
+        user: { sub: 'u1', workspaceId: TOKEN_WS },
+        headers: {},
+        params: {},
+      };
+      await expectForbidden(
+        guard.canActivate(
+          stableContext(request, RolesTarget.prototype.editorOnly, RolesTarget),
+        ),
+        'NOT_A_MEMBER',
+      );
+      expect(verifiedWorkspaceRoleOf(request, TOKEN_WS)).toBeUndefined();
     });
   });
 

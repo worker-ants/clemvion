@@ -2257,11 +2257,4 @@ export class IntegrationsService {
     }
     return { authType: 'none', url, defaultHeaders };
   }
-
-  async resolveRole(
-    workspaceId: string,
-    userId: string,
-  ): Promise<string | null> {
-    return this.workspacesService.getMemberRole(workspaceId, userId);
-  }
 }
