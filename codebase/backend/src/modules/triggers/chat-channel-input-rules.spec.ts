@@ -353,17 +353,22 @@ describe('translateSetupChannelError — §5.4 응답 계약', () => {
       expect(status).toBe(400);
       expect(body.code).toBe('BOT_TOKEN_INVALID');
     });
+  });
 
-    /** **한시적 fallback** — 아직 `code` 를 안 붙인 경로 (§1.1.2 의 의도적 예외). */
-    it('message 의 401/403 fallback — code 가 없어도 400', () => {
-      expect(fromMessage('Slack auth.test failed: HTTP 401').body.code).toBe(
-        'BOT_TOKEN_INVALID',
-      );
-      expect(
-        fromMessage('Discord getApplicationMe failed: 403: Forbidden').body
-          .code,
-      ).toBe('BOT_TOKEN_INVALID');
-    });
+  /**
+   * message 의 숫자만으로는 400 이 되지 않는다. 옛 한시 fallback(`/\b(401|403)\b/`)을 지웠다
+   * (NERV Task `CLE-T-PDWFV8`). 본문이 JSON 이 아닌 4xx 는 클라이언트가 status 를 싣고 어댑터가
+   * `code` 로 선언한다. 그 배선은 어댑터 spec 이 지킨다.
+   */
+  it('message 만으로는 400 이 되지 않는다 — code 가 없으면 502', () => {
+    for (const message of [
+      'Slack auth.test failed: HTTP 401',
+      'Discord getApplicationMe failed: 403: Forbidden',
+    ]) {
+      const { status, body } = fromMessage(message);
+      expect(status).toBe(502);
+      expect(body.code).toBe('CHAT_CHANNEL_SETUP_FAILED');
+    }
   });
 
   describe('그 밖 → 502 CHAT_CHANNEL_SETUP_FAILED', () => {

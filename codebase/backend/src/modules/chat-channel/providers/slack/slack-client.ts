@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { replaceKnownSecret } from '../../../../shared/utils/sanitize-error-message';
+import { describeClientFailure } from '../client-failure';
 import type {
   SlackAuthTestResult,
   SlackChatPostMessageResult,
@@ -93,7 +93,7 @@ export class SlackClient {
       file: Buffer;
       initial_comment?: string;
     },
-  ): Promise<{ ok: boolean; error?: string }> {
+  ): Promise<{ ok: boolean; error?: string; status?: number }> {
     const url = `${this.baseUrl}/files.uploadV2`;
     const attempts = 3;
     let lastError: unknown = null;
@@ -132,12 +132,14 @@ export class SlackClient {
           }
         } else if (res.status >= 400 && res.status < 500) {
           // 프로바이더 본문은 실패 판별 입력이라 토큰 치환을 걸지 않는다(아래 실패 원문만 치환한다).
-          return (await res
+          // 본문이 JSON 이 아니어도 판정할 수 있게 HTTP status 를 싣는다(`call` 과 같다).
+          const body = (await res
             .json()
             .catch(() => ({ ok: false, error: `HTTP ${res.status}` }))) as {
             ok: boolean;
             error?: string;
           };
+          return { ...body, status: res.status };
         } else if (!res.ok) {
           lastError = new Error(`Slack files.uploadV2 HTTP ${res.status}`);
         } else {
@@ -153,16 +155,13 @@ export class SlackClient {
     }
     // fetch 의 헤더 검증 오류는 헤더 값(`Bearer <토큰>`)을 원문에 싣는다. 이 원문은 로그와
     // `chat_channel_last_error` 로 가므로 그 호출에 쓴 토큰을 먼저 지운다(`call` 과 같다).
-    const reason = replaceKnownSecret(
-      lastError instanceof Error ? lastError.message : String(lastError),
-      botToken,
+    const failure = describeClientFailure(lastError, botToken, {
+      fallback: 'Unknown error in filesUploadV2',
+    });
+    this.logger.warn(
+      `SlackClient.filesUploadV2 3회 재시도 실패: ${failure.log}`,
     );
-    this.logger.warn(`SlackClient.filesUploadV2 3회 재시도 실패: ${reason}`);
-    return {
-      ok: false,
-      error:
-        lastError instanceof Error ? reason : 'Unknown error in filesUploadV2',
-    };
+    return { ok: false, error: failure.reason };
   }
 
   /**
@@ -219,8 +218,9 @@ export class SlackClient {
             .json()
             .catch(() => ({ ok: false, error: `HTTP ${res.status}` }))) as T;
           if (res.status >= 400 && res.status < 500) {
-            // 4xx 는 재시도 무의미.
-            return body;
+            // 4xx 는 재시도 무의미. 본문이 JSON 이 아니면 `error` 가 합성 문장(`HTTP 401`)이라
+            // 어댑터가 판정할 수 없다. 그래서 HTTP status 를 싣는다(NERV Task `CLE-T-PDWFV8`).
+            return { ...body, status: res.status };
           }
           lastError = new Error(`Slack ${method} HTTP ${res.status}`);
         } else {
@@ -240,15 +240,10 @@ export class SlackClient {
     // fetch 의 헤더 검증 오류는 헤더 값(`Bearer <토큰>`)을 원문에 싣는다. 이 원문은 로그와
     // `chat_channel_last_error` 로 가므로 그 호출에 쓴 토큰을 먼저 지운다. 4xx 본문(위에서 바로
     // 반환)의 `error` 코드는 자격 증명 거부 판별 입력이라 건드리지 않는다.
-    const reason = replaceKnownSecret(
-      lastError instanceof Error ? lastError.message : String(lastError),
-      botToken,
-    );
-    this.logger.warn(`SlackClient.${method} 3회 재시도 실패: ${reason}`);
-    return {
-      ok: false,
-      error:
-        lastError instanceof Error ? reason : 'Unknown error in SlackClient',
-    } as unknown as T;
+    const failure = describeClientFailure(lastError, botToken, {
+      fallback: 'Unknown error in SlackClient',
+    });
+    this.logger.warn(`SlackClient.${method} 3회 재시도 실패: ${failure.log}`);
+    return { ok: false, error: failure.reason } as unknown as T;
   }
 }

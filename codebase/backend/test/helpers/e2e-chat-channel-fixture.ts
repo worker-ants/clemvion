@@ -106,7 +106,7 @@ export async function insertWorkflowRow(
  * webhook 트리거 행 하나를 넣는다. `chat_channel_health` 는 `'unknown'` 이다.
  * `provider` 가 `null` 이면 채팅 채널 설정 없이 넣는다. 서버를 거치지 않으므로 외부 채널 등록도,
  * listener 레지스트리 등록도 일어나지 않는다. Provider 별 `inboundSigningRef` 는
- * `setupChatChannelTrigger` 머리 주석과 같다.
+ * `setupChatChannelTrigger` 머리 주석과 같다. `isActive` 를 빼면 켜진 트리거(`true`)로 넣는다.
  */
 export async function insertChatChannelTriggerRow(
   db: Client,

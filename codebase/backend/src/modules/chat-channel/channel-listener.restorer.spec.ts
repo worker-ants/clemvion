@@ -265,7 +265,9 @@ describe('ChannelListenerRestorer 복원 읽기 합치기', () => {
     expect(registry.has('t-1')).toBe(true);
   });
 
-  it('복원 로그에는 그 읽기가 채운 요청의 출처가 남는다', async () => {
+  // 부팅 읽기는 handler 등록 직후 바로 시작하므로 한 읽기에 서로 다른 출처가 쌓이는 경로는 없다.
+  // 그래서 여기서는 같은 출처의 요청이 한 줄로 합쳐지는 것만 본다.
+  it('같은 출처의 요청을 합친 읽기는 복원 로그를 한 줄만 남긴다', async () => {
     const log = jest
       .spyOn(Logger.prototype, 'log')
       .mockImplementation(() => undefined);

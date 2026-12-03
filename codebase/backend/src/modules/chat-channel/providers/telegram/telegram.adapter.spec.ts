@@ -17,6 +17,7 @@ import {
   TelegramGetMeResult,
 } from './telegram-client';
 import { SecretResolverService } from '../../../secret-store/secret-resolver.service';
+import { withMockedFetch } from '../../../../shared/testing/client-fetch';
 import { ChatChannelConfig, ChannelUpdate, ChannelMessage } from '../../types';
 
 const makeMockClient = (): jest.Mocked<TelegramClient> =>
@@ -192,6 +193,44 @@ describe('TelegramAdapter', () => {
         expect(err).toBeInstanceOf(Error);
         expect((err as { code?: unknown }).code).toBeUndefined();
       }
+    });
+
+    /**
+     * 본문이 JSON 이 아닌 4xx 에는 `error_code` 가 없다. 클라이언트가 함께 싣는 HTTP status 로
+     * 판정한다(NERV Task `CLE-T-PDWFV8`). 호출자는 message 를 보지 않으므로 이 배선이 끊기면
+     * 401 이 502 가 된다. 그래서 실제 클라이언트에 fetch 만 바꿔 넣는다.
+     */
+    const thrownForPlainText = async (status: number): Promise<unknown> => {
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: false,
+        status,
+        headers: { get: () => null },
+        json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+      });
+      const realAdapter = new TelegramAdapter(new TelegramClient(), secrets);
+      const { result } = await withMockedFetch(fetchMock, () =>
+        realAdapter
+          .setupChannel(baseConfig, callbackUrl)
+          .then(() => null)
+          .catch((err: unknown) => err),
+      );
+      return result;
+    };
+
+    it.each([401, 403])(
+      '비 JSON 4xx %i → code BOT_TOKEN_INVALID 부착',
+      async (status) => {
+        expect(await thrownForPlainText(status)).toMatchObject({
+          code: 'BOT_TOKEN_INVALID',
+          message: 'Telegram setWebhook failed: unknown',
+        });
+      },
+    );
+
+    it('비 JSON 4xx 404 → code 미부착 (호출자가 502)', async () => {
+      const err = await thrownForPlainText(404);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as { code?: unknown }).code).toBeUndefined();
     });
 
     it('setupChannel 반환값의 configUpdates 에 botIdentity 가 포함된다 (inboundSigning 은 issuedInboundSigning 으로 분리)', async () => {

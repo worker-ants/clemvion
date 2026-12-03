@@ -11,6 +11,9 @@ import type { ChatChannelConfig } from '../chat-channel/types';
  * 순서·실패 정책 자체는 `trigger-resource-release.spec.ts` 가 문다 — 여기는 **배선**이다.
  */
 describe('TriggerResourceReleaserService', () => {
+  // 단언이 실패해도 spy 가 다음 테스트로 새지 않게 테스트마다 되돌린다.
+  afterEach(() => jest.restoreAllMocks());
+
   const trigger = (id: string, type: string) =>
     ({ id, type, config: {} }) as unknown as Trigger;
   const chatChannelTrigger = (id: string) =>
@@ -95,6 +98,7 @@ describe('TriggerResourceReleaserService', () => {
     );
     return {
       service,
+      binder,
       closer,
       moduleRef,
       events,
@@ -213,7 +217,7 @@ describe('TriggerResourceReleaserService', () => {
     });
 
     it('teardown 이 던져도 이미 시작한 unregister 를 기다린 뒤 원래 오류를 던진다', async () => {
-      const { service, events, listenerRegistry } = make({
+      const { service, binder, events, listenerRegistry } = make({
         triggers: [chatChannelTrigger('c1'), chatChannelTrigger('c2')],
       });
       let answerFirst: () => void = () => undefined;
@@ -223,11 +227,6 @@ describe('TriggerResourceReleaserService', () => {
           answerFirst = resolve;
         });
       });
-      const binder = (
-        service as unknown as {
-          chatChannelBinder: { teardownChatChannel: jest.Mock };
-        }
-      ).chatChannelBinder;
       binder.teardownChatChannel
         .mockImplementationOnce(() => Promise.resolve())
         .mockImplementationOnce(() => Promise.reject(new Error('boom')));
@@ -252,18 +251,13 @@ describe('TriggerResourceReleaserService', () => {
     // 거부를 루프 뒤 allSettled 에서야 받으면 c2 의 teardown 을 기다리는 동안 처리되지 않은 거부가 된다.
     // Jest 는 처리되지 않은 거부가 난 테스트를 실패로 본다.
     it('unregister 가 거부돼도 다음 트리거의 teardown 을 기다리는 동안 처리되지 않은 거부로 새지 않는다', async () => {
-      const { service, events, listenerRegistry } = make({
+      const { service, binder, events, listenerRegistry } = make({
         triggers: [chatChannelTrigger('c1'), chatChannelTrigger('c2')],
       });
       listenerRegistry.unregister.mockImplementationOnce((id: string) => {
         events.push(`unregister:${id}`);
         return Promise.reject(new Error('publish broke'));
       });
-      const binder = (
-        service as unknown as {
-          chatChannelBinder: { teardownChatChannel: jest.Mock };
-        }
-      ).chatChannelBinder;
       binder.teardownChatChannel
         .mockImplementationOnce((t: Trigger) => {
           events.push(`teardown:${t.id}`);
@@ -292,10 +286,10 @@ describe('TriggerResourceReleaserService', () => {
         'teardown:c2',
         'unregister:c2',
       ]);
+      expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(
         'listener unregister 실패 (trigger=c1): publish broke',
       );
-      warn.mockRestore();
     });
 
     // 스케줄 · 일반 웹훅은 레지스트리에 든 적이 없어서 부르면 PUBLISH 왕복만 늘린다.

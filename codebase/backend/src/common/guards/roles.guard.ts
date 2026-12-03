@@ -20,6 +20,7 @@ import {
   handlerConsumesWorkspaceId,
   workspaceParamNamesOf,
 } from '../decorators/workspace.decorator';
+import { recordVerifiedWorkspaceRole } from '../decorators/workspace-role.decorator';
 
 export const ROLES_KEY = 'roles';
 
@@ -159,7 +160,7 @@ export class RolesGuard implements CanActivate {
         // 가드는 파이프보다 먼저 돈다 — 형식이 아니면 판정하지 않고 넘긴다. `@WorkspaceParam` 에
         // 내장된 `ParseUUIDPipe` 가 400 을 내고 핸들러는 돌지 않는다. 조회하면 22P02 → 500 이다.
         if (typeof raw !== 'string' || !isUuidShaped(raw)) continue;
-        await this.assertMember(raw, userId, requiredRoles);
+        await this.assertMember(request, raw, userId, requiredRoles);
       }
       // `@Roles()` 요구는 경로 워크스페이스에 대해 판정했다. 헤더 컨텍스트까지 소비하는 핸들러면
       // 그쪽은 `@Roles()` 없는 `@WorkspaceId()` 라우트와 같게 멤버십만 본다.
@@ -197,7 +198,7 @@ export class RolesGuard implements CanActivate {
 
     if (!needsRoleCheck && !membershipUnverified) return true;
 
-    await this.assertMember(workspaceId, userId, requiredRoles);
+    await this.assertMember(request, workspaceId, userId, requiredRoles);
     return true;
   }
 
@@ -205,8 +206,12 @@ export class RolesGuard implements CanActivate {
    * 멤버십과 역할 계층을 판정하고, 거부면 코드를 실어 던진다 — 비멤버는 요구 역할과 무관하게
    * `NOT_A_MEMBER`, 멤버의 역할 미달은 요구 중 **가장 낮은** 역할의 코드다(여럿 중 하나라도 충족하면
    * 통과하므로 가장 낮은 것이 실제 문턱이다).
+   *
+   * 읽은 역할은 워크스페이스 id 와 함께 요청에 남긴다. 핸들러가 `@CurrentWorkspaceRole()` 로 같은 워크스페이스의
+   * 역할을 받으면 다시 읽지 않는다(`workspace-role.decorator.ts`).
    */
   private async assertMember(
+    request: RequestWithUser,
     workspaceId: string,
     userId: string,
     requiredRoles: readonly string[],
@@ -216,6 +221,7 @@ export class RolesGuard implements CanActivate {
       userId,
     );
     if (!role) throw new ForbiddenException({ ...NOT_A_MEMBER });
+    recordVerifiedWorkspaceRole(request, workspaceId, role);
     if (requiredRoles.length === 0) return;
 
     const threshold = lowestRequiredRole(requiredRoles);

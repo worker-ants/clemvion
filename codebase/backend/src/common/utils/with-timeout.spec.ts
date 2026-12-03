@@ -35,6 +35,51 @@ describe('withTimeout', () => {
     ).rejects.toBe(original);
   });
 
+  describe('타이머 정리', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('상한 안에 resolve 하면 타이머를 남기지 않는다', async () => {
+      const pending = withTimeout(Promise.resolve('ok'), 1000, 'op');
+      await expect(pending).resolves.toBe('ok');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('상한 안에 reject 해도 타이머를 남기지 않는다', async () => {
+      const pending = withTimeout(
+        Promise.reject(new Error('fail')),
+        1000,
+        'op',
+      );
+      await expect(pending).rejects.toThrow('fail');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('상한이 지나 거부한 뒤에도 타이머를 남기지 않는다', async () => {
+      const pending = withTimeout(new Promise<never>(() => {}), 50, 'op');
+      expect(jest.getTimerCount()).toBe(1);
+      jest.advanceTimersByTime(50);
+      await expect(pending).rejects.toBeInstanceOf(TimeoutError);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+
+  // Jest 는 처리되지 않은 거부를 `process` 의 'unhandledRejection' 리스너에 넘기지 않고 그 거부가 난
+  // 테스트를 실패시킨다. 그래서 따로 단언하지 않고 늦은 거부를 테스트 안에서 일으킨다. 거부 핸들러를
+  // 지운 구현에서는 이 테스트가 'late failure' 로 실패한다.
+  it('상한 뒤에 원래 약속이 늦게 거부돼도 처리되지 않은 거부로 새지 않는다', async () => {
+    let rejectLate!: (err: Error) => void;
+    const late = new Promise<never>((_resolve, reject) => {
+      rejectLate = reject;
+    });
+    await expect(withTimeout(late, 5, 'op')).rejects.toBeInstanceOf(
+      TimeoutError,
+    );
+
+    rejectLate(new Error('late failure'));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  });
+
   it('TimeoutError 는 Error 하위클래스이며 name=TimeoutError (하위호환)', () => {
     const err = new TimeoutError('connect', 100);
     expect(err).toBeInstanceOf(Error);

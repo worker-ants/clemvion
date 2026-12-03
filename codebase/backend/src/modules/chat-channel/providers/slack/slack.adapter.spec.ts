@@ -5,6 +5,7 @@
  */
 import { SlackAdapter } from './slack.adapter';
 import { SlackClient } from './slack-client';
+import { withMockedFetch } from '../../../../shared/testing/client-fetch';
 import type { SecretResolverService } from '../../../secret-store/secret-resolver.service';
 import type { ChatChannelConfig } from '../../types';
 
@@ -373,8 +374,8 @@ describe('SlackAdapter', () => {
     /**
      * §1.1.2 — 자격 증명 거부만 `code` 를 부착한다.
      *
-     * Slack 은 이 거부를 **HTTP 200 + `{ok:false, error}`** 로 알리므로 호출자의 401/403
-     * message fallback 이 **원리적으로** 못 잡던 자리다 — 이 PR 의 실질 동기.
+     * Slack 은 이 거부를 대개 **HTTP 200 + `{ok:false, error}`** 로 알린다. status 로는 가를 수
+     * 없어서 `error` 값을 본다.
      */
     const thrownFor = async (error: string): Promise<unknown> => {
       const client = makeClient();
@@ -401,6 +402,44 @@ describe('SlackAdapter', () => {
 
     it('ratelimited 처럼 자격 증명과 무관한 실패는 code 미부착 (호출자가 502)', async () => {
       const err = await thrownFor('ratelimited');
+      expect(err).toBeInstanceOf(Error);
+      expect((err as { code?: unknown }).code).toBeUndefined();
+    });
+
+    /**
+     * 본문이 JSON 이 아닌 4xx. 클라이언트는 `error` 를 `HTTP <status>` 로 합성하고 status 를 함께
+     * 싣는다. 어댑터는 그 status 로 판정한다(NERV Task `CLE-T-PDWFV8`). 호출자는 message 를 보지
+     * 않으므로 이 배선이 끊기면 401 이 502 가 된다. 그래서 실제 클라이언트에 fetch 만 바꿔 넣는다.
+     */
+    const thrownForPlainText = async (status: number): Promise<unknown> => {
+      const fetchMock = jest.fn().mockResolvedValue({
+        ok: false,
+        status,
+        headers: { get: () => null },
+        json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+      });
+      const adapter = new SlackAdapter(makeClient(), makeSecretsMock());
+      const { result } = await withMockedFetch(fetchMock, () =>
+        adapter
+          .setupChannel(SLACK_CONFIG, 'https://x/hook')
+          .then(() => null)
+          .catch((err: unknown) => err),
+      );
+      return result;
+    };
+
+    it.each([401, 403])(
+      '비 JSON 4xx %i → code BOT_TOKEN_INVALID 부착',
+      async (status) => {
+        expect(await thrownForPlainText(status)).toMatchObject({
+          code: 'BOT_TOKEN_INVALID',
+          message: `Slack auth.test failed: HTTP ${status}`,
+        });
+      },
+    );
+
+    it('비 JSON 4xx 404 → code 미부착 (호출자가 502)', async () => {
+      const err = await thrownForPlainText(404);
       expect(err).toBeInstanceOf(Error);
       expect((err as { code?: unknown }).code).toBeUndefined();
     });
