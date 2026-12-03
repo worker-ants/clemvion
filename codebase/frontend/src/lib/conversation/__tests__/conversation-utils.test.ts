@@ -1425,7 +1425,7 @@ describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
         turnIndex: 1,
         assistantToolCalls: [{ name: KB_TOOL, arguments: "{}" }],
       },
-      { type: "tool", content: "[]", turnIndex: 1, toolName: KB_TOOL },
+      { type: "tool", content: "[]", turnIndex: 1 },
       { type: "assistant", content: "환불은 7일 이내입니다", turnIndex: 1 },
     ];
     const out = mergeRagRetrievalItems(items, [
@@ -1505,7 +1505,7 @@ describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
         assistantToolCalls: [{ name: KB_TOOL }],
         metadata: { model: "m", inputTokens: 10 },
       },
-      { type: "tool", content: "[]", turnIndex: 1, toolName: KB_TOOL },
+      { type: "tool", content: "[]", turnIndex: 1 },
       { type: "assistant", content: "final", turnIndex: 1 },
       { type: "user", content: "q2", turnIndex: 2 },
       { type: "assistant", content: "a2", turnIndex: 2, metadata: { model: "m" } },
