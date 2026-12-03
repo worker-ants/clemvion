@@ -165,3 +165,42 @@ describe("useEiaSession — 의존성 콜백이 바뀌어도 최신 것을 쓴�
     unmount();
   });
 });
+
+/**
+ * 즉시 전송 경로의 `localId`(CLE-T-9FTSZW). 같은 훅 인스턴스에서 보낸 두 메시지는 서로 다른 `localId` 를 받고,
+ * 실패한 전송의 `COMMAND_FAILED` 는 그 전송의 `USER_MESSAGE` 와 같은 값을 싣는다. 값이 겹치면 리듀서가 다른
+ * 전송의 말풍선을 거둔다(`applyCommandFailure` 는 `localId` 가 같을 때만 되돌린다).
+ */
+describe("useEiaSession — 즉시 전송의 localId", () => {
+  it("두 번 보내면 localId 가 다르고 실패한 전송의 localId 만 COMMAND_FAILED 에 실린다", async () => {
+    installServer(["둘째"]);
+    const deps = makeDeps();
+    const { result, rerender, unmount } = renderHook(
+      (props: Pick<EiaSessionDeps, "phase" | "pending">) => useEiaSession({ ...deps, ...props }),
+      { initialProps: { phase: "collapsed", pending: null } as Pick<EiaSessionDeps, "phase" | "pending"> },
+    );
+    result.current.markMounted();
+    act(() => result.current.applyBootConfig(BOOT));
+    await waitFor(() => expect(deps.onConfigChange).toHaveBeenCalled());
+    await act(() => result.current.start());
+    rerender({ phase: "awaiting_user_message", pending: TEXT_PENDING });
+
+    act(() => result.current.submitMessage("첫째"));
+    act(() => result.current.submitMessage("둘째"));
+
+    const dispatch = deps.dispatch as ReturnType<typeof vi.fn>;
+    await waitFor(() =>
+      expect(dispatch.mock.calls.some(([a]) => (a as { type: string }).type === "COMMAND_FAILED")).toBe(true),
+    );
+    const actions = dispatch.mock.calls.map(([a]) => a as { type: string; text?: string; localId?: string });
+    const sent = actions.filter((a) => a.type === "USER_MESSAGE");
+    expect(sent.map((a) => a.text)).toEqual(["첫째", "둘째"]);
+    const [firstId, secondId] = sent.map((a) => a.localId);
+    expect(firstId).toBeTruthy();
+    expect(secondId).toBeTruthy();
+    expect(firstId).not.toBe(secondId);
+    const failed = actions.filter((a) => a.type === "COMMAND_FAILED");
+    expect(failed.map((a) => a.localId)).toEqual([secondId]);
+    unmount();
+  });
+});
