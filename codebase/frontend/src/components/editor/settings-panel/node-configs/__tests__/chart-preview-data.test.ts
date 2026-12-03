@@ -5,12 +5,18 @@ import { toChartPreviewPoints } from "../chart-preview-data";
 
 /**
  * 설정 화면 Preview 는 마지막 실행 입력을 백엔드 ChartHandler 와 같은 규칙으로 `output.data` 로 바꾼다.
- * 집계 기대값은 백엔드 테스트가 읽는 공유 픽스처 `codebase/shared-fixtures/chart/series.json` 의 `sum` 이다.
+ * 기대값은 백엔드 테스트도 읽는 공유 픽스처 두 개에서 온다.
+ * `codebase/shared-fixtures/chart/aggregation.json` 은 데이터 고르기와 집계 다섯 종류 · groupBy 사례이고
+ * `codebase/shared-fixtures/chart/series.json` 은 다중 시리즈 사례의 `sum` 이다.
  */
 // 이 파일(codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/)에서 일곱 단계 위가 codebase/ 다.
 const SERIES_FIXTURE = path.resolve(
   __dirname,
   "../../../../../../../shared-fixtures/chart/series.json",
+);
+const AGGREGATION_FIXTURE = path.resolve(
+  __dirname,
+  "../../../../../../../shared-fixtures/chart/aggregation.json",
 );
 
 interface SeriesCase {
@@ -23,6 +29,28 @@ interface SeriesCase {
 const seriesCases = (
   JSON.parse(readFileSync(SERIES_FIXTURE, "utf8")) as { cases: SeriesCase[] }
 ).cases;
+
+interface AggregationCase {
+  name: string;
+  input: unknown;
+  config: Record<string, unknown>;
+  data: unknown[];
+}
+
+const aggregationCases = (
+  JSON.parse(readFileSync(AGGREGATION_FIXTURE, "utf8")) as { cases: AggregationCase[] }
+).cases;
+
+describe("toChartPreviewPoints 공유 집계 사례 (codebase/shared-fixtures/chart/aggregation.json)", () => {
+  it("사례를 읽었다 (vacuous 방지)", () => {
+    expect(aggregationCases.length).toBeGreaterThanOrEqual(20);
+  });
+
+  // `data` 는 백엔드 ChartHandler 가 같은 input · config 로 낸 output.data 다.
+  it.each(aggregationCases.map((c) => [c.name, c] as const))("%s", (_name, c) => {
+    expect(toChartPreviewPoints(c.input, c.config)).toEqual(c.data);
+  });
+});
 
 describe("toChartPreviewPoints 공유 시리즈 사례 (codebase/shared-fixtures/chart/series.json)", () => {
   it("사례를 읽었다 (vacuous 방지)", () => {

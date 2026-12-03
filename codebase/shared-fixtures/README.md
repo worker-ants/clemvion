@@ -12,13 +12,14 @@
 | --- | --- | --- |
 | `chart/colors.json` | 차트 `colors` 허용 형식(CLE-NODE-CHART REQ-CHART-020). `accepted` 는 그대로 남고, `trimmed` 는 앞뒤 공백을 지운 값이 남고, `rejected` 는 버려지는 값이다 | `codebase/frontend/src/components/editor/run-results/__tests__/chart-series.test.ts`, `codebase/channel-web-chat/src/lib/presentation.test.ts` |
 | `chart/series.json` | 다중 시리즈 묶음(CLE-NODE-CHART 「시리즈와 색」 · 실행 로직 2 · 3단계). `render` 는 렌더러가 그리는 모양, `sum` 은 백엔드가 `groupBy` · `sum` 으로 집계한 결과다 | 위 에디터 테스트, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts`(`sum` 만 읽는다), `codebase/channel-web-chat/src/lib/chart-model.test.ts`, `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts` |
+| `chart/aggregation.json` | 데이터 고르기 · 집계(CLE-NODE-CHART 실행 로직 1~3단계). `data` 는 백엔드 `ChartHandler` 가 같은 `input` · `config` 로 낸 `output.data` 다 | `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts`, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts` |
 
 웹채팅 위젯 테스트는 `codebase/channel-web-chat/src/test-support/chart-fixtures.ts` 를 거쳐 읽는다.
 
 ## 형식
 
 세 스택은 런타임이 달라 로더와 타입을 따로 둔다. 아래 형식을 바꾸면 그 타입 선언(에디터 `chart-series.test.ts`,
-위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase`, 에디터 `chart-preview-data.test.ts`)을 함께 고친다.
+위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase` · `SharedAggregationCase`, 에디터 `chart-preview-data.test.ts`)을 함께 고친다.
 
 `chart/colors.json`
 
@@ -39,6 +40,15 @@
 | `render.series` | string[] | 시리즈 이름 순서. 시리즈가 없으면 빈 배열(단일 시리즈)이고 백엔드는 이때 `groupBy` 를 두지 않는다 |
 | `render.values` | (number \| null)[][] | `values[i][j]` 는 i 번째 시리즈의 j 번째 X 값. 포인트가 없으면 null |
 | `sum` | `{ x, y, series? }[]` | 백엔드가 `groupBy` · `yAxis.aggregation=sum` 으로 집계한 `output.data` |
+
+`chart/aggregation.json` 의 `cases[]`
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `name` | string | 사례 이름. 테스트 제목에 쓴다 |
+| `input` | unknown | Chart 노드 입력 |
+| `config` | object | Chart 설정(`chartType` · `dataField` · `xAxis` · `yAxis` · `groupBy`). 저장된 호환 키 `dataSource` 는 넣지 않는다. 설정 화면 Preview 는 그 값이 있으면 미리 그리지 않는다 |
+| `data` | `{ x, y?, series? }[]` | 백엔드 `ChartHandler` 의 `output.data`. 기대값은 백엔드에서 실측해 적고 프런트 결과에 맞추지 않는다 |
 
 백엔드 테스트는 `colors.json` 을 읽지 않는다. 색은 렌더러가 거르고 백엔드는 `colors` 를 그대로 넘긴다.
 

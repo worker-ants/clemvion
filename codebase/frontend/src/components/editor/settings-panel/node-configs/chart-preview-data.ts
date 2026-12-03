@@ -1,7 +1,11 @@
 /**
  * Chart 설정 화면 Preview 가 마지막 실행 입력으로 `output.data` 를 만든다.
  * 규칙은 백엔드 `chart.handler.ts` 의 데이터 고르기 · 집계(CLE-NODE-CHART 실행 로직)와 같다.
- * 집계 결과가 같은지는 공유 픽스처 `codebase/shared-fixtures/chart/series.json` 의 `sum` 으로 확인한다.
+ * 두 구현이 같은 결과를 내는지는 백엔드 테스트도 읽는 공유 픽스처로 확인한다.
+ * `codebase/shared-fixtures/chart/aggregation.json` 은 `dataField` 로 배열 고르기, 집계 다섯 종류,
+ * groupBy 있음 · 없음, pie · donut 의 groupBy 무시, 숫자가 아닌 y 사례를 대조한다.
+ * `codebase/shared-fixtures/chart/series.json` 은 다중 시리즈 사례를 `sum` 으로 대조한다.
+ * 저장된 호환 키 `dataSource` 경로는 두 픽스처에 없다. 그때는 미리 그리지 않는다(`toChartPreviewPoints` 참고).
  *
  * 설정 값의 `{{ }}` 표현식은 평가하지 않고 적힌 문자열 그대로 키로 쓴다.
  */
