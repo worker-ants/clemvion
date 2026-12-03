@@ -712,7 +712,7 @@
     "codebase/backend/src/modules/triggers/chat-channel-binder.service.ts": 1,
     "codebase/backend/src/modules/triggers/notification-secret-rotator.service.ts": 1,
     "codebase/backend/src/modules/triggers/trigger-config-lock.ts": 1,
-    "codebase/backend/src/modules/triggers/triggers.service.ts": 2,
+    "codebase/backend/src/modules/triggers/triggers.service.ts": 1,
     "codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts": 1,
     "codebase/backend/src/nodes/integration/_base/sanitize-response-headers.util.ts": 1,
     "codebase/backend/src/nodes/integration/cafe24/cafe24.handler.ts": 1,

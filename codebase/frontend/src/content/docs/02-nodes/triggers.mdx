@@ -467,7 +467,7 @@ Discord v1 한계: 일반 DM 자유 텍스트는 수신할 수 없어요. AI 대
 
 Chat Channel 은 **트리거를 만들 때만** 설정할 수 있어요. 이미 만든 트리거에 PATCH 로 `chatChannel` 을 새로 붙이면 400 `VALIDATION_ERROR` (`details.field='chatChannel'`, `details.code='INVALID_FIELD'`), `provider` 를 다른 값으로 바꾸면 400 (`details.field='provider'`, `details.code='INVALID_FIELD'`) 이에요 — provider 를 바꾸려면 트리거를 삭제하고 다시 만들어 주세요.
 
-토큰 변경은 **항상 rotate API 만** 사용해요. PATCH 본문에 `chatChannel.botToken` 을 실으면 400 `VALIDATION_ERROR` 가 돌아와요 (`details.field='chatChannel.botToken'`). 내부 식별자인 `botTokenRef` 도 마찬가지로 받지 않아요 — 그건 애초에 입력 필드가 아니에요.
+토큰 변경은 **항상 rotate API 만** 사용해요. PATCH 본문에 `chatChannel.botToken` 을 실으면 400 `VALIDATION_ERROR` 가 돌아와요 (`details[].field='chatChannel.botToken'`, `details[].code='INVALID_FIELD'`). 내부 식별자인 `botTokenRef` 도 마찬가지로 받지 않아요 — 그건 애초에 입력 필드가 아니에요.
 
 ```bash
 curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-bot-token \
@@ -478,7 +478,7 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 
 기존 token 은 **24시간 grace** 동안 같이 받아요 — 진행 중인 update 가 유실되지 않아요. 자세한 응답·에러 형식은 [Telegram 통합 가이드 §6](/docs/06-integrations-and-config/telegram).
 
-봇 토큰은 1~256자의 보이는 ASCII 문자(영문 · 숫자 · 기호)만 받아요. 공백 · 줄바꿈 같은 제어 문자나 한글처럼 ASCII 밖 문자가 섞이면 rotate 는 400 `INVALID_BOT_TOKEN`, 트리거 생성은 400 `VALIDATION_ERROR` (`details.field='chatChannel.botToken'`) 가 돌아와요. 토큰을 복사할 때 앞뒤에 공백이 붙지 않았는지 확인해 주세요.
+봇 토큰은 1~256자의 보이는 ASCII 문자(영문 · 숫자 · 기호)만 받아요. 공백 · 줄바꿈 같은 제어 문자나 한글처럼 ASCII 밖 문자가 섞이면 rotate 는 400 `INVALID_BOT_TOKEN`, 트리거 생성은 400 `VALIDATION_ERROR` (`details[].field='chatChannel.botToken'`, `details[].code='INVALID_FIELD'`) 가 돌아와요. 토큰을 복사할 때 앞뒤에 공백이 붙지 않았는지 확인해 주세요.
 
 ### 지원하는 인터랙션 노드
 
