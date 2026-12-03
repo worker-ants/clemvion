@@ -230,7 +230,7 @@ describe('SecretResolverService', () => {
         svc.onModuleInit();
         const err = await svc.resolve(input).then(
           () => null,
-          (e: unknown) => e as Error,
+          (err_: unknown) => err_ as Error,
         );
         expect(err).toBeInstanceOf(Error);
         const message = err!.message;
