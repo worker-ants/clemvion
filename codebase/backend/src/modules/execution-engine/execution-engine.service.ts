@@ -38,6 +38,7 @@ import {
   MessageTooLongError,
   FormValidationError,
   isEngineControlSignal,
+  isSubWorkflowPassThroughError,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import {
@@ -147,8 +148,7 @@ import { RESERVED_ERROR_PORT_ID } from '../../nodes/core/button-slug.util';
 import {
   buildSubWorkflowErrorOutput,
   buildWorkflowConfigEcho,
-  isSubWorkflowPassThroughError,
-} from '../../nodes/flow/workflow/workflow.handler';
+} from '../../nodes/flow/workflow/sub-workflow-error-output';
 import {
   type ChatChannelRoutingInfo,
   ExecutionEventType,
@@ -3090,27 +3090,21 @@ export class ExecutionEngineService
     },
   ): Promise<{ parked: boolean; output: unknown }> {
     if ('failure' in opts.inner) {
-      const fallbackMessage = await this.routeCalledFrameFailure(
+      const invokerRow = await this.findResumedInvokerRow(
         savedExecution.id,
-        context,
-        opts.workflowId,
-        opts.invokerNode,
-        await this.findResumedInvokerRow(
-          savedExecution.id,
-          opts.waitingNodeExec,
-          opts.invokerRowHops,
-          opts.invokerNode.id,
-        ),
-        opts.inner.failure,
-        opts.executedNodes,
+        opts.waitingNodeExec,
+        opts.invokerRowHops,
+        opts.invokerNode.id,
       );
-      if (fallbackMessage !== null) {
-        this.logger.warn(
-          `Execution ${savedExecution.id} node ${opts.invokerNode.id} (${opts.invokerNode.type}) routed a resumed ` +
-            `sub-workflow failure to error port with no connected edge — ERROR_PORT_FALLBACK, stopping workflow`,
-        );
-        throw new ErrorPortFallbackError(fallbackMessage);
-      }
+      await this.routeCalledFrameFailure({
+        executionId: savedExecution.id,
+        context,
+        workflowId: opts.workflowId,
+        invokerNode: opts.invokerNode,
+        invokerRow,
+        failure: opts.inner.failure,
+        executedNodes: opts.executedNodes,
+      });
     } else {
       this.injectInvokerOutput(context, opts.invokerNode, opts.inner.output);
       opts.executedNodes.add(opts.invokerNode.id);
@@ -3127,38 +3121,39 @@ export class ExecutionEngineService
   /**
    * REQ-SUBWF-018 — 대기 뒤 재개한 서브 워크플로우의 실패를 그 호출 노드(Workflow 노드)의 런타임 에러 출력으로
    * 바꾼다. 대기 없이 끝난 호출이 실패할 때(`WorkflowHandler` → `executeNode`)와 같은 출력 · 노드 실행 행 · 노드
-   * 이벤트를 남긴다. 출력은 핸들러와 같은 `buildSubWorkflowErrorOutput` 으로 만들고, `executeNode` 처럼 캐시에
-   * 넣은 뒤 `finalizeErrorPortNode` 로 호출 노드 행을 `failed` 로 닫는다.
+   * 이벤트를 남긴다. 출력은 핸들러와 같은 `buildSubWorkflowErrorOutput` 으로 만들고, `executeNode` 와 같은
+   * `commitAdaptedHandlerOutput` 으로 캐시에 넣은 뒤 `finalizeErrorPortNode` 로 호출 노드 행을 `failed` 로 닫는다.
    *
    * 호출 노드 행이 없으면(데이터 손실) 행 마감과 노드 이벤트만 건너뛴다. 출력과 에러 포트 진행은 같다.
    *
-   * @returns 에러 포트에 연결선이 없으면 Stop Workflow 폴백 메시지(호출 측이 `ErrorPortFallbackError` 로 던진다),
-   *   있으면 `null`.
+   * @throws ErrorPortFallbackError 호출 노드의 에러 포트에 연결선이 없을 때(Stop Workflow 폴백). `executeNode` 가
+   *   같은 경우에 던지는 에러와 같다.
    */
-  private async routeCalledFrameFailure(
-    executionId: string,
-    context: ExecutionContext,
-    workflowId: string,
-    invokerNode: Node,
-    invokerRow: NodeExecution | null,
-    failure: unknown,
-    executedNodes: Set<string>,
-  ): Promise<string | null> {
+  private async routeCalledFrameFailure(opts: {
+    executionId: string;
+    context: ExecutionContext;
+    workflowId: string;
+    invokerNode: Node;
+    invokerRow: NodeExecution | null;
+    failure: unknown;
+    executedNodes: Set<string>;
+  }): Promise<void> {
+    const { executionId, invokerNode, invokerRow } = opts;
     const handlerOutput = buildSubWorkflowErrorOutput(
       buildWorkflowConfigEcho(invokerNode.config ?? {}),
-      failure,
+      opts.failure,
     );
-    const adapted = adaptHandlerReturn(handlerOutput);
-    const finalOutput = this.applyPortSelection(toEngineFlatShape(adapted));
-    this.commitNodeOutput(context, invokerNode.id, {
-      flat: finalOutput,
-      structured: adapted,
-    });
-    executedNodes.add(invokerNode.id);
+    const finalOutput = this.commitAdaptedHandlerOutput(
+      opts.context,
+      invokerNode.id,
+      adaptHandlerReturn(handlerOutput),
+      opts.executedNodes,
+    );
 
-    const { outgoingEdgeMap } = await this.loadAndBuildGraph(workflowId);
+    const { outgoingEdgeMap } = await this.loadAndBuildGraph(opts.workflowId);
+    let fallbackMessage: string | null;
     if (invokerRow) {
-      return this.finalizeErrorPortNode(
+      fallbackMessage = await this.finalizeErrorPortNode(
         executionId,
         invokerNode,
         invokerRow,
@@ -3167,14 +3162,25 @@ export class ExecutionEngineService
         finalOutput,
         outgoingEdgeMap,
       );
+    } else {
+      this.logger.warn(
+        `Execution ${executionId}: 재개한 서브 워크플로우 실패를 넘길 호출 노드 ${invokerNode.id} 의 RUNNING 행이 없다 — ` +
+          `행 마감과 NODE_FAILED 이벤트를 건너뛰고 에러 포트로 진행한다`,
+      );
+      fallbackMessage = this.hasConnectedErrorEdge(
+        invokerNode.id,
+        outgoingEdgeMap,
+      )
+        ? null
+        : readRoutedError(finalOutput).message;
     }
-    this.logger.warn(
-      `Execution ${executionId}: 재개한 서브 워크플로우 실패를 넘길 호출 노드 ${invokerNode.id} 의 RUNNING 행이 없다 — ` +
-        `행 마감과 NODE_FAILED 이벤트를 건너뛰고 에러 포트로 진행한다`,
-    );
-    return this.hasConnectedErrorEdge(invokerNode.id, outgoingEdgeMap)
-      ? null
-      : readRoutedError(finalOutput).message;
+    if (fallbackMessage !== null) {
+      this.logger.warn(
+        `Execution ${executionId} node ${invokerNode.id} (${invokerNode.type}) routed a resumed ` +
+          `sub-workflow failure to error port with no connected edge — ERROR_PORT_FALLBACK, stopping workflow`,
+      );
+      throw new ErrorPortFallbackError(fallbackMessage);
+    }
   }
 
   /**
@@ -6604,16 +6610,13 @@ export class ExecutionEngineService
         node.id,
         resolvedConfig,
       );
-      const flatForCache = toEngineFlatShape(adapted);
-
-      // If handler returned port-based output ({ port, data }), set _selectedPort
-      // so that downstream routing filters edges correctly.
-      const finalOutput = this.applyPortSelection(flatForCache);
-      this.commitNodeOutput(context, node.id, {
-        flat: finalOutput,
-        structured: adapted,
-      });
-      executedNodes.add(node.id);
+      // 재개한 서브 워크플로우 실패도 같은 메서드로 넣는다(`routeCalledFrameFailure`).
+      const finalOutput = this.commitAdaptedHandlerOutput(
+        context,
+        node.id,
+        adapted,
+        executedNodes,
+      );
 
       // Check if this is a blocking node (waiting_for_input).
       // If so, defer NODE_COMPLETED — it will be emitted after user interaction.
@@ -8502,6 +8505,30 @@ export class ExecutionEngineService
       );
     }
     return resultNodeId;
+  }
+
+  /**
+   * 핸들러 반환값을 정규화한 출력(`adaptHandlerReturn` 결과)을 캐시에 넣고 실행한 노드로 표시한다. 포트 출력
+   * (`{ port, data }`)이면 평면 출력에 `_selectedPort` 를 붙여 하류 연결선을 고르게 한다(`applyPortSelection`).
+   *
+   * `executeNode` 와, 대기 뒤 재개한 서브 워크플로우의 실패를 호출 노드 출력으로 넣는 `routeCalledFrameFailure`
+   * 가 함께 쓴다. 대기 없이 끝난 호출과 재개한 호출의 출력이 같아야 해서다(REQ-SUBWF-018).
+   *
+   * @returns 평면 캐시에 넣은 출력(포트 표지 포함). 에러 포트 판정(`isErrorPortRouted`)과 행 마감이 읽는다.
+   */
+  private commitAdaptedHandlerOutput(
+    context: ExecutionContext,
+    nodeId: string,
+    adapted: NodeHandlerOutput,
+    executedNodes: Set<string>,
+  ): unknown {
+    const finalOutput = this.applyPortSelection(toEngineFlatShape(adapted));
+    this.commitNodeOutput(context, nodeId, {
+      flat: finalOutput,
+      structured: adapted,
+    });
+    executedNodes.add(nodeId);
+    return finalOutput;
   }
 
   /**

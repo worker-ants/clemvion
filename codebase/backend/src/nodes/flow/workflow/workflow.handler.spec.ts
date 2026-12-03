@@ -1,8 +1,5 @@
-import {
-  WorkflowHandler,
-  mapSubWorkflowError,
-  syncTimeoutMs,
-} from './workflow.handler.js';
+import { WorkflowHandler, syncTimeoutMs } from './workflow.handler.js';
+import { mapSubWorkflowError } from './sub-workflow-error-output.js';
 import {
   WorkflowNotFoundError,
   SubWorkflowTimeoutError,

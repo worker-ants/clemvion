@@ -197,6 +197,7 @@ export class InvalidExecutionStateError extends ExecutionError {
  */
 import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
 import { EngineErrorCode, ErrorCode } from '../../nodes/core/error-codes';
+import { isAbortErrorLike } from '../../nodes/core/abort-error.util';
 import { SHUTDOWN_INTERRUPTED_EXECUTION_MESSAGE } from './shutdown/shutdown.constants';
 
 export type RetryLastTurnErrorCode =
@@ -274,6 +275,24 @@ export function isEngineControlSignal(err: unknown): boolean {
     err instanceof ExecutionCancelledError ||
     err instanceof ExecutionInterruptedError
   );
+}
+
+/**
+ * 호출 중 난 에러가 이 노드의 런타임 실패가 아니라서 에러 포트로 보내지 않고 다시 던질 에러인지 본다.
+ * 핸들러와 엔진의 재개 경로(`driveCallStackResume`)가 같은 기준을 쓴다.
+ *
+ * - park 신호(`ParkReleaseSignal`): 서브 워크플로우 안의 블로킹 노드가 park 했다. 엔진이 세그먼트를 끝내고
+ *   rehydration 으로 재개한다.
+ * - 사용자 실행 중지(`ExecutionCancelledError`): 노드 경계 취소 가드가 던진다. 에러 포트로 흡수하면 하류가 한 번 더
+ *   돌고, 취소가 `SUB_WORKFLOW_FAILED` 로 잘못 분류되고, 에러 연결선이 없으면 실행이 `cancelled` 대신 `failed`
+ *   로 끝난다.
+ * - 서버 쪽 중단(`ExecutionInterruptedError`: 안전 종료 · 워크플로우 시간 한도)과 노드 취소(`AbortError`): 엔진이
+ *   이 노드 실행을 `failed` · `cancelled` 로 마감한다([노드 취소] 규칙 20 · 23).
+ *
+ * @internal
+ */
+export function isSubWorkflowPassThroughError(err: unknown): boolean {
+  return isEngineControlSignal(err) || isAbortErrorLike(err);
 }
 
 /**

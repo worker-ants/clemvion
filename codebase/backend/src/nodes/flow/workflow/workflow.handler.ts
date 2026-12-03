@@ -5,20 +5,13 @@ import {
   ExecutionContext,
 } from '../../core/node-handler.interface.js';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation.js';
-import {
-  ErrorCode,
-  ErrorCodeValue,
-  truncateForErrorDetails,
-} from '../../core/error-codes.js';
 import { WorkflowExecutor } from '../../core/workflow-executor.interface.js';
 import { isDryRun } from '../../core/dry-run.util.js';
-import { isAbortErrorLike } from '../../core/abort-error.util.js';
+import { isSubWorkflowPassThroughError } from '../../../modules/execution-engine/workflow-errors.js';
 import {
-  WorkflowNotFoundError,
-  SubWorkflowTimeoutError,
-  WorkflowForbiddenWorkspaceError,
-  isEngineControlSignal,
-} from '../../../modules/execution-engine/workflow-errors.js';
+  buildSubWorkflowErrorOutput,
+  buildWorkflowConfigEcho,
+} from './sub-workflow-error-output.js';
 import {
   SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS,
   workflowNodeMetadata,
@@ -189,92 +182,6 @@ export class WorkflowHandler implements NodeHandler {
   }
 }
 
-/** 동기 · 비동기 호출이 실행 중에 실패했을 때 이 노드의 출력(REQ-SUBWF-018). */
-export interface SubWorkflowErrorOutput {
-  config: Record<string, unknown>;
-  output: {
-    error: {
-      code: ErrorCodeValue;
-      message: string;
-      details?: Record<string, unknown>;
-    };
-  };
-  port: 'error';
-}
-
-/**
- * CONVENTIONS Principle 7 — 출력의 `config` 는 엔진이 평가하기 전 원문 설정을 그대로 돌려준다(`mapping.expression`
- * 이 `{{ ... }}` 템플릿일 수 있다). 핸들러와, 대기 뒤 재개한 호출의 실패를 이 노드 출력으로 바꾸는 엔진
- * (`driveCallStackResume`)이 같은 모양을 쓰도록 둘 다 이 함수로 만든다.
- *
- * @internal
- */
-export function buildWorkflowConfigEcho(
-  rawConfig: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  const c = rawConfig as unknown as Partial<WorkflowConfig>;
-  return {
-    workflowId: c.workflowId,
-    workflowName: c.workflowName,
-    mode: c.mode ?? 'sync',
-    inputMapping: c.inputMapping,
-    timeout: c.timeout,
-  };
-}
-
-/**
- * 호출 중 난 에러가 이 노드의 런타임 실패가 아니라서 에러 포트로 보내지 않고 다시 던질 에러인지 본다.
- * 핸들러와 엔진의 재개 경로(`driveCallStackResume`)가 같은 기준을 쓴다.
- *
- * - park 신호(`ParkReleaseSignal`): 서브 워크플로우 안의 블로킹 노드가 park 했다. 엔진이 세그먼트를 끝내고
- *   rehydration 으로 재개한다.
- * - 사용자 실행 중지(`ExecutionCancelledError`): 노드 경계 취소 가드가 던진다. 에러 포트로 흡수하면 하류가 한 번 더
- *   돌고, 취소가 `SUB_WORKFLOW_FAILED` 로 잘못 분류되고, 에러 연결선이 없으면 실행이 `cancelled` 대신 `failed`
- *   로 끝난다.
- * - 서버 쪽 중단(`ExecutionInterruptedError`: 안전 종료 · 워크플로우 시간 한도)과 노드 취소(`AbortError`): 엔진이
- *   이 노드 실행을 `failed` · `cancelled` 로 마감한다([노드 취소] 규칙 20 · 23).
- *
- * @internal
- */
-export function isSubWorkflowPassThroughError(err: unknown): boolean {
-  return isEngineControlSignal(err) || isAbortErrorLike(err);
-}
-
-/**
- * CONVENTIONS §3.2 — a sub-workflow runtime failure is a runtime error,
- * not a pre-flight one, so it routes to the `error` port with a
- * standardized envelope rather than propagating the exception.
- *
- * Error code is mapped from the executor's thrown message; see
- * {@link mapSubWorkflowError}. The user-visible message is truncated to
- * keep error envelopes within reasonable size and to limit accidental
- * leaks of long internal stack frames or PII.
- *
- * 대기 뒤 재개한 동기 호출이 실패할 때도 엔진(`driveCallStackResume`)이 이 함수로 같은 출력을 만든다.
- *
- * @internal
- */
-export function buildSubWorkflowErrorOutput(
-  configEcho: Record<string, unknown>,
-  err: unknown,
-): SubWorkflowErrorOutput {
-  const rawMessage = err instanceof Error ? err.message : String(err);
-  return {
-    config: configEcho,
-    output: {
-      error: {
-        code: mapSubWorkflowError(err),
-        message: truncateForErrorDetails(rawMessage) ?? '',
-        details: {
-          workflowId: configEcho.workflowId,
-          mode: configEcho.mode,
-        },
-      },
-    },
-    port: 'error',
-  };
-}
-
 /**
  * sync 호출 시간 한도(초)를 `executeInline` 의 `timeoutMs` 로 바꾼다. 설정이 없거나 숫자가 아니면 기본값
  * ({@link SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS})을 쓰고 `0` 이하는 `0`(무제한)이다.
@@ -287,64 +194,4 @@ export function syncTimeoutMs(timeout: unknown): number {
       ? timeout
       : SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS;
   return seconds > 0 ? seconds * 1000 : 0;
-}
-
-/**
- * Map a sub-workflow executor error to a CONVENTIONS §3.2 error code.
- * Exported for unit testing.
- *
- * **Primary**: `instanceof` 분기. `WorkflowExecutor` 구현이 typed error
- * (`WorkflowNotFoundError` / `SubWorkflowTimeoutError`) 를 throw 하면 본
- * 분기가 우선 매칭된다 — executor 메시지를 손대도 silent regression 이
- * 발생하지 않는다.
- *
- * **Fallback**: 메시지 부분문자열 매칭. 외부 throw (third-party executor
- * 어댑터 / queue layer / 옛 호출자) 가 plain `Error` 를 던질 때를 위한
- * defensive backstop. Queue 실패는 현재 typed error 가 없어 메시지 매칭만
- * 으로 매핑된다 (`SUB_WORKFLOW_QUEUE_FAILED`).
- *
- * 어느 분기도 매칭 안 되면 generic `SUB_WORKFLOW_FAILED`.
- *
- * @internal
- */
-export function mapSubWorkflowError(err: unknown): ErrorCodeValue {
-  if (err instanceof WorkflowNotFoundError) {
-    return ErrorCode.SUB_WORKFLOW_NOT_FOUND;
-  }
-  if (err instanceof SubWorkflowTimeoutError) {
-    return ErrorCode.SUB_WORKFLOW_TIMEOUT;
-  }
-  if (err instanceof WorkflowForbiddenWorkspaceError) {
-    return ErrorCode.WORKFLOW_FORBIDDEN_WORKSPACE;
-  }
-  // Defensive backstop — 외부 executor / queue layer 가 plain Error 로 던진
-  // 경우 메시지 토큰으로 분류. typed error 가 도입된 in-process executor
-  // 에서는 도달하지 않는다.
-  const message = err instanceof Error ? err.message : String(err);
-  const lower = message.toLowerCase();
-  if (lower.includes('workflow not found')) {
-    return ErrorCode.SUB_WORKFLOW_NOT_FOUND;
-  }
-  // Match only the executor's actual phrasing
-  // (`Sub-workflow execution timed out after Nms`). The bare token
-  // "timeout" is intentionally rejected so unrelated inner-node errors
-  // (e.g. "PostgreSQL connection timeout") do not get reclassified as
-  // sub-workflow timeouts.
-  if (lower.includes('timed out')) {
-    return ErrorCode.SUB_WORKFLOW_TIMEOUT;
-  }
-  if (
-    lower.includes('queue') &&
-    (lower.includes('failed') ||
-      lower.includes('enqueue') ||
-      lower.includes('reject'))
-  ) {
-    return ErrorCode.SUB_WORKFLOW_QUEUE_FAILED;
-  }
-  // W-6 workspace 격리 차단 — typed WorkflowForbiddenWorkspaceError 가 위에서
-  // 잡히지만, 외부가 plain Error(prefix 보존)로 던진 경우의 defensive backstop.
-  if (lower.includes('workflow_forbidden_workspace')) {
-    return ErrorCode.WORKFLOW_FORBIDDEN_WORKSPACE;
-  }
-  return ErrorCode.SUB_WORKFLOW_FAILED;
 }
