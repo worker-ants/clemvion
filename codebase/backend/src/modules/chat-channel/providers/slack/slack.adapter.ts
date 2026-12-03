@@ -52,12 +52,11 @@ import type { ChannelButton } from '../../types';
  * Phase 4: bot token rotation 의 Slack 분기 + auth.revoke.
  */
 /**
- * Slack 이 **자격 증명 거부**로 채우는 `auth.test` 의 `error` 값 — 이 값들에만 `code` 를
- * 부착한다 ([spec/conventions/chat-channel-adapter.md §1.1.2]).
+ * Slack 이 **자격 증명 거부**로 채우는 `auth.test` 의 `error` 값 — 이 값들과 아래 HTTP status 에만
+ * `code` 를 부착한다 ([spec/conventions/chat-channel-adapter.md §1.1.2]).
  *
- * Slack 은 자격 증명 거부를 **`HTTP 200` + `{ok:false, error}`** 로 알린다 — status 로는
- * 원리적으로 판별할 수 없어서 호출자의 401/403 fallback 이 Slack 에서는 한 번도 걸리지
- * 않았다(2026-09-12 실측). 그것이 이 부착의 동기다.
+ * Slack 은 자격 증명 거부를 대개 **`HTTP 200` + `{ok:false, error}`** 로 알린다. status 로는
+ * 판별할 수 없어서 `error` 값을 본다.
  *
  * **열거에 없는 값은 지금 동작 그대로 502 로 둔다.** *"당신 토큰이 잘못됐다"* 를 잘못 말하는
  * 것이 502 보다 나쁘다 — `ratelimited` 처럼 자격 증명 문제가 아닌 값이 여기 없는 이유다. 이
@@ -71,6 +70,13 @@ const SLACK_CREDENTIAL_REJECTED_ERRORS: ReadonlySet<string> = new Set([
   'token_revoked',
   'token_expired',
 ]);
+
+/**
+ * `auth.test` 가 4xx 로 끝났을 때 **자격 증명 거부**로 판정하는 HTTP status. 본문이 JSON 이 아니면
+ * client 가 `error` 를 `HTTP <status>` 로 합성하므로 위 집합으로는 가를 수 없다. 그래서 client 가
+ * 함께 싣는 `status` 를 본다(Discord `DISCORD_CREDENTIAL_REJECTED_STATUSES` 와 같은 규칙).
+ */
+const SLACK_CREDENTIAL_REJECTED_STATUSES: readonly number[] = [401, 403];
 
 @Injectable()
 export class SlackAdapter implements NativeFormAdapter {
@@ -112,9 +118,11 @@ export class SlackAdapter implements NativeFormAdapter {
       const reason = result.error ?? 'unknown';
       const message = `Slack auth.test failed: ${reason}`;
       // 자격 증명 축만 `code` 로 선언 — 그 밖은 generic(호출자가 502).
-      throw SLACK_CREDENTIAL_REJECTED_ERRORS.has(reason)
-        ? credentialRejectedError(message)
-        : new Error(message);
+      const rejected =
+        SLACK_CREDENTIAL_REJECTED_ERRORS.has(reason) ||
+        (result.status !== undefined &&
+          SLACK_CREDENTIAL_REJECTED_STATUSES.includes(result.status));
+      throw rejected ? credentialRejectedError(message) : new Error(message);
     }
     const botId = result.user_id ?? result.bot_id;
     const username = result.user ?? result.bot_id ?? 'slack-bot';

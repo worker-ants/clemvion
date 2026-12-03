@@ -1,6 +1,7 @@
 import { VALUE_MASK_MARKER } from '../../../../shared/utils/sanitize-error-message';
 import {
   expectNoSecretInCalls,
+  withMockedFetch,
   withRejectingFetch,
 } from '../../../../shared/testing/client-fetch';
 import {
@@ -89,5 +90,49 @@ describe('TelegramClient — 실패 원문과 로그에서 봇 토큰을 지운�
     // 시도 3번 + 최종 1번.
     expect(warnCalls).toHaveLength(4);
     expectNoSecretInCalls(warnCalls, [token]);
+  });
+});
+
+/**
+ * 4xx 응답에는 HTTP status 를 싣는다. 본문이 JSON 이 아니면 `error_code` 가 없으므로 어댑터가
+ * 이 status 로 자격 증명 거부를 판정한다(NERV Task `CLE-T-PDWFV8`).
+ */
+describe('TelegramClient — 4xx 에 HTTP status 를 싣는다', () => {
+  const respond = (json: () => Promise<unknown>) =>
+    jest.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      headers: { get: () => null },
+      json,
+    });
+
+  it('비 JSON 본문 — 재시도하지 않고 status 만 싣는다', async () => {
+    const fetchMock = respond(() =>
+      Promise.reject(new SyntaxError('Unexpected token <')),
+    );
+    const { result } = await withMockedFetch(fetchMock, () =>
+      new TelegramClient().getMe('123:abc'),
+    );
+    expect(result).toEqual({ ok: false, status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('JSON 본문 — 원본 필드를 그대로 두고 status 를 더한다', async () => {
+    const fetchMock = respond(() =>
+      Promise.resolve({
+        ok: false,
+        error_code: 401,
+        description: 'Unauthorized',
+      }),
+    );
+    const { result } = await withMockedFetch(fetchMock, () =>
+      new TelegramClient().getMe('123:abc'),
+    );
+    expect(result).toEqual({
+      ok: false,
+      error_code: 401,
+      description: 'Unauthorized',
+      status: 401,
+    });
   });
 });

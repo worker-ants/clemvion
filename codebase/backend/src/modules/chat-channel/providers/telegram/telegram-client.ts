@@ -21,6 +21,12 @@ export interface TelegramApiResponse<T> {
   result?: T;
   description?: string;
   error_code?: number;
+  /**
+   * HTTP status. 클라이언트가 4xx 응답을 반환할 때 채운다. 본문이 JSON 이 아니면 `error_code` 가
+   * 없으므로 어댑터는 이 값으로 자격 증명 거부(401 · 403)를 판정한다(NERV Task `CLE-T-PDWFV8`).
+   * 재시도를 다 쓴 합성 실패에는 없다.
+   */
+  status?: number;
 }
 
 /** sendMessage 등의 공통 옵션. */
@@ -235,8 +241,9 @@ export class TelegramClient {
             .catch(() => ({}))) as TelegramApiResponse<T>;
           if (res.status >= 400 && res.status < 500) {
             // 4xx 는 재시도 무의미 — 즉시 반환. 프로바이더 본문은 실패 판별 입력이라 토큰 치환을
-            // 걸지 않는다(아래 실패 원문만 치환한다).
-            return body;
+            // 걸지 않는다(아래 실패 원문만 치환한다). 본문이 JSON 이 아니어도 판정할 수 있게
+            // HTTP status 를 싣는다.
+            return { ...body, ok: false, status: res.status };
           }
           lastError = new Error(
             `Telegram ${method} HTTP ${res.status} ${body.description ?? ''}`,

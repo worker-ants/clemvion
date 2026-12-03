@@ -2,6 +2,7 @@ import { VALUE_MASK_MARKER } from '../../../../shared/utils/sanitize-error-messa
 import { realFetchHeaderError } from '../../../../shared/testing/real-fetch-header-error';
 import {
   expectNoSecretInCalls,
+  withMockedFetch,
   withRejectingFetch,
 } from '../../../../shared/testing/client-fetch';
 import { SlackClient } from './slack-client';
@@ -86,9 +87,45 @@ describe('SlackClient — 프로바이더 4xx 본문은 바꾸지 않는다', ()
       });
     try {
       const res = await new SlackClient().authTest('a');
-      expect(res).toEqual({ ok: false, error: 'invalid_auth' });
+      expect(res).toEqual({ ok: false, error: 'invalid_auth', status: 401 });
     } finally {
       global.fetch = original;
     }
+  });
+});
+
+/**
+ * 본문이 JSON 이 아닌 4xx 는 `error` 를 `HTTP <status>` 로 합성하고 HTTP status 를 함께 싣는다.
+ * 어댑터가 이 status 로 자격 증명 거부를 판정한다(NERV Task `CLE-T-PDWFV8`).
+ */
+describe('SlackClient — 비 JSON 4xx 에 HTTP status 를 싣는다', () => {
+  const plainText401 = () =>
+    jest.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      headers: { get: () => null },
+      json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+    });
+
+  it('call(auth.test) — 재시도하지 않고 status 를 싣는다', async () => {
+    const fetchMock = plainText401();
+    const { result } = await withMockedFetch(fetchMock, () =>
+      new SlackClient().authTest('xoxb-token'),
+    );
+    expect(result).toEqual({ ok: false, error: 'HTTP 401', status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('filesUploadV2 — 재시도하지 않고 status 를 싣는다', async () => {
+    const fetchMock = plainText401();
+    const { result } = await withMockedFetch(fetchMock, () =>
+      new SlackClient().filesUploadV2('xoxb-token', {
+        channel_id: 'C1',
+        filename: 'a.png',
+        file: Buffer.from('x'),
+      }),
+    );
+    expect(result).toEqual({ ok: false, error: 'HTTP 401', status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

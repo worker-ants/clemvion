@@ -342,11 +342,9 @@ export function assertInboundSigningPlaintextByProvider(
  * 판별 기준은 transport 가 아니라 **누가 고칠 수 있는가**다. provider 들이 자격 증명 거부를
  * 알리는 방식은 서로 다르므로(Slack 은 `HTTP 200` + `{ok:false,error:'invalid_auth'}`, Discord 는
  * `verify_key` 불일치로 **status 자체가 없다**) 어댑터가 `code` 로 **선언**하고 이 함수는 그
- * `code` 만 본다 — [spec/conventions/chat-channel-adapter.md §1.1.2].
- *
- * **한시적 예외 — message 의 401/403 fallback.** `code` 를 아직 안 붙인 경로(예: discord 의
- * `getApplicationMe` 이외 실패, telegram 의 body 파싱 실패)가 **조용히 502 로 빠지는 것보다**
- * 400 을 주는 편이 낫다는 §1.1.2 의 의도적 예외다. 제거 조건도 그 절에 있다.
+ * `code` 만 본다 — [spec/conventions/chat-channel-adapter.md §1.1.2]. message 의 숫자(`401` ·
+ * `403`)는 보지 않는다. 본문이 JSON 이 아닌 4xx 도 클라이언트가 HTTP status 를 싣고 어댑터가
+ * `code` 로 선언한다(NERV Task `CLE-T-PDWFV8`).
  *
  * **응답 본문에 provider 원문을 싣지 않는다** (~~`details.reason`~~ 제거). `message` 는 고정
  * client-safe 문자열이고 원문은 **호출자가 서버 로그에** 남긴다 — 이 함수가 순수하게 남아야
@@ -357,13 +355,8 @@ export function assertInboundSigningPlaintextByProvider(
 export function translateSetupChannelError(
   err: unknown,
 ): BadRequestException | BadGatewayException {
-  const message = err instanceof Error ? err.message : String(err);
-  const credentialRejected =
-    // 어댑터의 선언 — 정확 일치. `code` 는 Node 시스템 에러도 갖는 이름이다 (헬퍼 주석).
-    isCredentialRejectedError(err) ||
-    // 한시적 fallback — 아직 `code` 를 안 붙인 경로.
-    /\b(401|403)\b/.test(message);
-  if (credentialRejected) {
+  // 어댑터의 선언 — 정확 일치. `code` 는 Node 시스템 에러도 갖는 이름이다 (헬퍼 주석).
+  if (isCredentialRejectedError(err)) {
     return new BadRequestException({
       code: CREDENTIAL_REJECTED_CODE,
       message: 'Bot token was rejected by the provider.',
