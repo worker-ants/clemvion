@@ -5,6 +5,21 @@ import { EDITOR_DEFAULT_CHART_COLORS } from "../renderers/chart-series";
 
 // recharts 는 jsdom 에서 크기를 재지 못해 아무것도 그리지 않는다. 차트 요소를 props 를
 // 드러내는 div 로 바꿔 ChartContent 가 넘기는 dataKey · 이름 · 색을 확인한다.
+type AxisProps = {
+  height?: number;
+  label?: { value?: unknown; position?: string; angle?: number };
+};
+
+// 축 props 를 data 속성으로 옮긴다. 값이 없는 props 는 속성을 만들지 않는다.
+function axisAttrs({ height, label }: AxisProps) {
+  return {
+    "data-label": label === undefined ? "" : String(label.value),
+    "data-height": height,
+    "data-label-position": label?.position,
+    "data-label-angle": label?.angle,
+  };
+}
+
 vi.mock("recharts", () => {
   const Container = ({
     children,
@@ -46,12 +61,8 @@ vi.mock("recharts", () => {
     Cell: ({ fill }: { fill?: string }) => <div data-testid="cell" data-color={fill} />,
     Legend: () => <div data-testid="legend" />,
     CartesianGrid: () => null,
-    XAxis: ({ label }: { label?: { value?: unknown } }) => (
-      <div data-testid="x-axis" data-label={label === undefined ? "" : String(label.value)} />
-    ),
-    YAxis: ({ label }: { label?: { value?: unknown } }) => (
-      <div data-testid="y-axis" data-label={label === undefined ? "" : String(label.value)} />
-    ),
+    XAxis: (props: AxisProps) => <div data-testid="x-axis" {...axisAttrs(props)} />,
+    YAxis: (props: AxisProps) => <div data-testid="y-axis" {...axisAttrs(props)} />,
     Tooltip: () => null,
   };
 });
@@ -175,6 +186,16 @@ describe("ChartContent 축 라벨 (CLE-NODE-CHART · REQ-CHART-006)", () => {
     x: screen.getByTestId("x-axis").getAttribute("data-label"),
     y: screen.getByTestId("y-axis").getAttribute("data-label"),
   });
+  // 렌더러 상수를 가져오지 않고 값으로 적는다. 상수가 바뀌면 이 단언이 깨져야 한다.
+  const layoutOf = (testId: string) => {
+    const el = screen.getByTestId(testId);
+    return {
+      height: el.getAttribute("data-height"),
+      position: el.getAttribute("data-label-position"),
+      angle: el.getAttribute("data-label-angle"),
+    };
+  };
+  const axisLayout = () => ({ x: layoutOf("x-axis"), y: layoutOf("y-axis") });
 
   it.each(["bar", "line", "area"])("%s 는 축 라벨이 있으면 X · Y 축에 그린다", (chartType) => {
     render(
@@ -184,6 +205,10 @@ describe("ChartContent 축 라벨 (CLE-NODE-CHART · REQ-CHART-006)", () => {
       />,
     );
     expect(axisLabels()).toEqual({ x: "월", y: "매출" });
+    expect(axisLayout()).toEqual({
+      x: { height: "40", position: "insideBottom", angle: null },
+      y: { height: null, position: "insideLeft", angle: "-90" },
+    });
   });
 
   it("라벨이 없거나 공백뿐이면 축 라벨을 그리지 않는다", () => {
@@ -194,6 +219,11 @@ describe("ChartContent 축 라벨 (CLE-NODE-CHART · REQ-CHART-006)", () => {
       />,
     );
     expect(axisLabels()).toEqual({ x: "", y: "" });
+    // 라벨이 없으면 X축 높이를 넓히지 않고 recharts 기본값에 맡긴다.
+    expect(axisLayout()).toEqual({
+      x: { height: null, position: null, angle: null },
+      y: { height: null, position: null, angle: null },
+    });
   });
 
   it("한쪽 라벨만 있으면 그쪽만 그린다", () => {
@@ -204,6 +234,10 @@ describe("ChartContent 축 라벨 (CLE-NODE-CHART · REQ-CHART-006)", () => {
       />,
     );
     expect(axisLabels()).toEqual({ x: "", y: "매출" });
+    expect(axisLayout()).toEqual({
+      x: { height: null, position: null, angle: null },
+      y: { height: null, position: "insideLeft", angle: "-90" },
+    });
   });
 
   it.each(["pie", "donut"])("%s 는 축이 없어 라벨이 있어도 그리지 않는다", (chartType) => {
