@@ -273,7 +273,6 @@ export class AuthController {
     const result = await this.authService.loginWithTotp(
       dto.challengeToken,
       dto.code,
-      (user, code) => this.totpService.verifyForLogin(user, code),
       authContextFromRequest(req),
     );
     // challenge 에 실린 로그인 유지 여부로 발급한 토큰 행과 같은 수명을 쓴다(CLE-T-BYCGF1).

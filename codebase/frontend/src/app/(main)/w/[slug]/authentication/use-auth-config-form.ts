@@ -16,7 +16,7 @@ import {
   formStateFromAuthConfig,
   validateAuthConfigForm,
 } from "./auth-config-form";
-import type { AuthConfig } from "./auth-config-types";
+import { type AuthConfig, isUnreadableConfig } from "./auth-config-types";
 
 /** create: 신규 발급 / edit: 기존 config 의 non-secret 필드(name·headerName·IP 등) 수정. */
 export type AuthDialogMode = "create" | "edit";
@@ -79,6 +79,9 @@ export function useAuthConfigForm(): UseAuthConfigForm {
   );
   const [ipWhitelist, setIpWhitelist] = useState("");
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
+  // 편집 대상이 복호화 불가 표식으로 읽히는지. 이런 설정은 서버가 config 를 병합하지 않으므로(REQ-AUTHCFG-031)
+  // config 필드를 검증하지 않는다. 폼이 채운 빈 사용자 이름에 걸리면 이름 · IP 편집을 저장할 수 없다.
+  const [editUnreadable, setEditUnreadable] = useState(false);
 
   function close() {
     setName("");
@@ -91,6 +94,7 @@ export function useAuthConfigForm(): UseAuthConfigForm {
     setPassword("");
     setGeneratedKey(null);
     setEditTargetId(null);
+    setEditUnreadable(false);
     setMode(null);
   }
 
@@ -110,6 +114,7 @@ export function useAuthConfigForm(): UseAuthConfigForm {
     setIpWhitelist(s.ipWhitelistRaw);
     setGeneratedKey(null);
     setEditTargetId(config.id);
+    setEditUnreadable(isUnreadableConfig(config.config));
     setMode("edit");
   }
 
@@ -133,6 +138,7 @@ export function useAuthConfigForm(): UseAuthConfigForm {
    * name 공백·basic_auth username·validateAuthConfigForm·toast 처리를 공유.
    * 검증 통과 시 `onValid()` 를 호출한다.
    * `requirePassword` — create 모드에서만 true (edit 에서는 password 입력란 없음).
+   * 읽지 못한 설정을 편집할 때는 config 필드(사용자 이름 · 헤더 이름)를 검증하지 않고 이름과 IP 만 본다.
    */
   function validateAndProceed(
     onValid: () => void,
@@ -143,7 +149,7 @@ export function useAuthConfigForm(): UseAuthConfigForm {
       toast.error(t("authentication.fillRequired"));
       return;
     }
-    if (type === "basic_auth") {
+    if (type === "basic_auth" && !editUnreadable) {
       if (!username.trim()) {
         toast.error(t("authentication.fillRequired"));
         return;
@@ -154,7 +160,9 @@ export function useAuthConfigForm(): UseAuthConfigForm {
       }
     }
     // §A.2 입력 형식 검증 — 잘못된 헤더명/IP·CIDR 는 제출 차단(백엔드 도달 전).
-    const validationError = validateAuthConfigForm(collectFormState());
+    const validationError = validateAuthConfigForm(collectFormState(), {
+      unreadable: editUnreadable,
+    });
     if (validationError) {
       if (validationError.key === "invalidIpWhitelist") {
         toast.error(
@@ -162,6 +170,8 @@ export function useAuthConfigForm(): UseAuthConfigForm {
             entries: validationError.invalid.join(", "),
           }),
         );
+      } else if (validationError.key === "usernameColon") {
+        toast.error(t("authentication.usernameColon"));
       } else {
         toast.error(t("authentication.invalidHeaderName"));
       }

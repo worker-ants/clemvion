@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SECURITY"
 title: "웹채팅 보안"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-WCSEC-001", "REQ-WCSEC-002", "REQ-WCSEC-003", "REQ-WCSEC-004", "REQ-WCSEC-005", "REQ-WCSEC-006", "REQ-WCSEC-007", "REQ-WCSEC-008", "REQ-WCSEC-009", "REQ-WCSEC-010", "REQ-WCSEC-011", "REQ-WCSEC-012", "REQ-WCSEC-013", "REQ-WCSEC-014", "REQ-WCSEC-015", "REQ-WCSEC-016", "REQ-WCSEC-017", "REQ-WCSEC-018", "REQ-WCSEC-019", "REQ-WCSEC-020", "REQ-WCSEC-021", "REQ-WCSEC-022", "REQ-WCSEC-023", "REQ-WCSEC-024", "REQ-WCSEC-025", "REQ-WCSEC-026", "REQ-WCSEC-027", "REQ-WCSEC-028", "REQ-WCSEC-029", "REQ-WCSEC-030", "REQ-WCSEC-031"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "0e9bf4b5bfbb6470f540c8117cccdd5d87123af5eb9bbc9d27cd234a3dd3fcfb"
+content_hash: "51592ff7dcff3bca9c93a51bfdb8e79501568781488e44f5d6cbb9a81a84993c"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-HJVW4A"
 source_paths: ["spec/7-channel-web-chat/4-security.md"]
-mirror_sha256: "7425226eea2686a55a33c5631caec165d768d8680d0a2076b114b4f40dd208bb"
-etag: "sha256-a2b661196dab1e6ce6de4669a1af902964cfda409d43ef9c15bf87f39b8a9371"
+mirror_sha256: "83914b204af539782aed013156f21f1d460475651349adca48f92251507cf5a1"
+etag: "sha256-e01af4136637bc9a712c08f953c92ef476343050fcb43ab2f7a48fb7297a84d5"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/4-security.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -208,6 +208,6 @@ WCAG AA(키보드 내비게이션·ARIA·스크린리더)를 지향한다. 지�
 
 **거절하면 그 필드만 버린다.** 부팅을 막지 않으며 쿼리 경로의 기존 동작과 대칭이다. 부재는 조용히 쿼리 값으로 폴백하고 거절만 `console.warn` 을 낸다.
 
-> **진단은 거절 지점에만 있다.** `applyConfig` 의 `if (!cfg.apiBase || !cfg.triggerEndpointPath) return;` 은 `warn` 도 `dispatch` 도 없이 조용히 빠진다(형제 분기인 origin 허용 목록 실패는 `BLOCKED` 를 dispatch 한다). 그래서 유일한 신호는 `safeApiBase` 의 `console.warn` 이다. 이 강화는 그 조용한 분기에 닿는 빈도를 넓혔을 뿐 새 침묵을 만들지 않았고, 원래 있던 공백은 따로 등록했다.
+> **진단은 두 곳에 남는다.** 거절한 필드는 `safeApiBase` 가 `console.warn` 으로 남긴다. 그 결과 `apiBase` 나 `triggerEndpointPath` 가 비면 `applyConfig` 가 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다. 형제 분기인 origin 허용 목록 실패는 `BLOCKED` 로 가지만 `blocked` 는 풀리지 않는 차단이라([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md) REQ-WCWIDGET-045) 부팅을 계속한다는 REQ-WCSEC-028 과 맞지 않는다. 그래서 이 분기는 경고만 남긴다(CLE-T-6AFCCP). 처음에는 이 분기가 `warn` 도 `dispatch` 도 없이 조용히 빠졌고, 스킴 강화는 그 분기에 닿는 빈도를 넓혔다.
 
 이 축이 중요해진 계기는 위젯 세션의 발급 주소 바인딩([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))이다. `apiBase` 가 위젯 세션 토큰이 가는 곳을 정하게 된 이상 두 입력 경로 중 하나만 검증할 이유가 없다.

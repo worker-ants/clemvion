@@ -122,11 +122,51 @@ function ButtonBar({
   );
 }
 
+/**
+ * 내용이 빈 표시물(carousel 항목 0개 · table 열과 행 없음 · chart 포인트 없음 · template 본문 없음)을 그린다.
+ * 버튼이 있는 표시물은 입력을 기다리므로 버튼 바가 사라지면 대화가 막힌다. 그래서 버튼 바와 chart 제목만
+ * 남기고, 둘 다 없으면 아무것도 그리지 않는다. 빈 상태 문구는 두지 않는다
+ * (WIDGET-SCREEN 「표시물 렌더」, CLE-T-670711).
+ *
+ * 래퍼는 내용이 있을 때와 같은 class · testid · data 속성을 쓴다. `data-empty` 는 빈 상태를 테스트와
+ * 스타일에서 가려내는 표지다.
+ *
+ * @param title chart 전용이다. 제목이 있는 표시물은 chart 뿐이라 `wc-chart-title` class 로 그린다.
+ *   다른 종류에 제목이 생기면 class 를 prop 으로 받게 바꾼다.
+ */
+function EmptyPresentation({
+  wrapper,
+  title,
+  buttons,
+  onButton,
+}: {
+  wrapper: { className: string; "data-testid": string } & Record<`data-${string}`, string | undefined>;
+  title?: string;
+  buttons: PresentationButton[];
+  onButton: (id: string) => void;
+}) {
+  if (!title && !buttons.length) return null;
+  return (
+    <div {...wrapper} data-empty="">
+      {title && <div className="wc-chart-title">{title}</div>}
+      <ButtonBar buttons={buttons} onButton={onButton} />
+    </div>
+  );
+}
+
 function CarouselView({ payload, onButton }: PresentationProps) {
   const t = useTranslation();
   const { layout, items, buttons, truncated, totalCount } = toCarousel(payload);
   const [idx, setIdx] = useState(0);
-  if (!items.length) return null;
+  if (!items.length) {
+    return (
+      <EmptyPresentation
+        wrapper={{ className: "wc-carousel", "data-testid": "wc-carousel", "data-layout": layout }}
+        buttons={buttons}
+        onButton={onButton}
+      />
+    );
+  }
   const safe = Math.min(idx, items.length - 1);
   const item = items[safe];
   return (
@@ -182,7 +222,15 @@ function CarouselView({ payload, onButton }: PresentationProps) {
 function TableView({ payload, onButton }: PresentationProps) {
   const t = useTranslation();
   const { columns, rows, buttons, truncated, totalCount } = toTable(payload);
-  if (!columns.length && !rows.length) return null;
+  if (!columns.length && !rows.length) {
+    return (
+      <EmptyPresentation
+        wrapper={{ className: "wc-table-wrap", "data-testid": "wc-table" }}
+        buttons={buttons}
+        onButton={onButton}
+      />
+    );
+  }
   const cols = columns.length
     ? columns
     : Object.keys(rows[0] ?? {}).map((f) => ({ field: f, label: f }));
@@ -229,7 +277,18 @@ function truncLabel(s: string, max = 7): string {
 function ChartView({ payload, onButton }: PresentationProps) {
   const chart = toChart(payload);
   const pts = numericPoints(chart.points);
-  if (!pts.length) return null;
+  // 그릴 포인트가 없으면 축 범위를 정할 값이 없으므로 차트 블록은 그리지 않는다. 제목과 버튼 바는 남긴다
+  // (CLE-NODE-CHART-EXEC 「시리즈와 색」).
+  if (!pts.length) {
+    return (
+      <EmptyPresentation
+        wrapper={{ className: "wc-chart", "data-testid": "wc-chart", "data-chart-type": chart.chartType }}
+        title={chart.title}
+        buttons={chart.buttons}
+        onButton={onButton}
+      />
+    );
+  }
   const colors = chart.colors.length ? chart.colors : DEFAULT_CHART_COLORS;
   const isPie = chart.chartType === "pie" || chart.chartType === "donut";
   return (
@@ -542,7 +601,15 @@ function TemplateView({ payload, onButton }: PresentationProps) {
     () => (rendered ? renderTemplateHtml(rendered, outputFormat) : null),
     [rendered, outputFormat],
   );
-  if (!rendered) return null;
+  if (!rendered) {
+    return (
+      <EmptyPresentation
+        wrapper={{ className: "wc-template", "data-testid": "wc-template", "data-format": outputFormat }}
+        buttons={buttons}
+        onButton={onButton}
+      />
+    );
+  }
   return (
     <div className="wc-template" data-testid="wc-template" data-format={outputFormat}>
       {safeHtml !== null && safeHtml.length > 0 ? (
