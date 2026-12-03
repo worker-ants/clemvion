@@ -143,13 +143,11 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 채 끝난다. 그래서 겹친 부팅에서는 리셋이 **그 라운드가 아니라 다음 성공 부팅에서** 이행될 수
    * 있다 — 소실이 아니라 이월이다(`bootGenRef` JSDoc, spec 2-sdk §3(재전송)).
    *
-   * **폐기 로직을 다시 넣지 말 것** — "실패한 부팅은 자기 리셋도 폐기한다"는 직관적이지만 **원리적
-   * 으로 구현 불가능**하다: 지금 지워도 되는지는 *다른 겹친 시도가 나중에 성공할지*에 달렸는데 그건
-   * 그 시점에 알 수 없다. 실제로 네 번 시도해 네 번 다 반대편 구멍이 났고(유령 리셋 → 진입-시 일괄
-   * 폐기로 막자 리셋 소실 → BLOCKED 한정 폐기로 막자 혼합 순서에서 소실 → 부팅 세대 소유권으로
-   * 막자 "먼저 진입했지만 아직 살아있는 시도" 에서 소실), 매번 실측 재현됐다. 폐기가 없으면 그
-   * 실패 유형이 **존재할 수 없다**.
-   * (ai-review 2026-07-17 11_38_14 · 12_04_49 · 12_34_03 · 13_03_59, 설계 결정은 사용자.)
+   * **폐기 로직을 다시 넣지 말 것.** "실패한 부팅은 자기 리셋도 폐기한다" 는 직관적이지만 원리적으로
+   * 구현할 수 없다. 지금 지워도 되는지는 다른 겹친 시도가 나중에 성공할지에 달렸고 그건 그 시점에 알 수
+   * 없다. 진입 시 일괄 폐기 · BLOCKED 한정 폐기 · 부팅 세대 소유권 어느 형태든 겹친 순서 하나에서 리셋을
+   * 잃는다. 폐기가 없으면 그 실패 유형이 존재할 수 없다(설계 결정은 사람). 회귀:
+   * `use-widget-eager-start.test.ts` 「겹친 부팅의 결과가 갈릴 때, 차단된 쪽이 살아있는 쪽의 리셋을 지우지 않는다」.
    *
    * **불변식 의존 주의**: 이 플래그는 `triggerEndpointPath` 를 **구분하지 않는다** — 리셋이 접수됐던
    * endpoint 와 나중에 이를 소비하는 부팅의 endpoint 가 같은지 검사하지 않는다. 지금 안전한 이유는
@@ -157,8 +155,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 관리자 미리보기(`frontend/.../web-chat/live-preview.tsx`)는 endpoint 가 바뀌면 `iframe` 을
    * **리마운트**해 이 ref 를 포함한 훅 상태를 통째로 초기화한다(공개 SDK 의 `boot()` 재호출도 기존
    * 인스턴스를 `shutdown()` 후 새 iframe 을 만든다). 그 전제가 깨지면(리마운트 없는 endpoint 전환을
-   * 지원하게 되면) **X 시절 요청이 Y 의 세션을 초기화**할 수 있으니 이 조건도 함께 재검토할 것
-   * (ai-review 2026-07-17 14_30_15 side_effect Q2 — 오늘 기준 도달 불가로 확인).
+   * 지원하게 되면) **X 시절 요청이 Y 의 세션을 초기화**할 수 있으니 이 조건도 함께 재검토할 것.
    */
   const pendingResetRef = useRef(false);
   // 종료 1회 가드 — SSE terminal 이벤트와 REST 폴백 terminal 이 같은 종료에 대해 각각 발화해도
@@ -186,7 +183,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *
    * 토큰이 죽어 있어 SSE 를 열 수 없었지만 세션은 살아 있다 — 주기 갱신이 토큰을 되살리면
    * (`useTokenRefresh` 의 `onRefreshed`) 그때 열어야 한다. 이 플래그가 없으면 갱신이 성공해도
-   * 스트림은 영영 닫힌 채로 남는다(ai-review `17_15_33_2` requirement CRITICAL).
+   * 스트림은 영영 닫힌 채로 남는다.
    */
   const deferredStreamRef = useRef(false);
   /**
@@ -210,8 +207,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *
    * **`streamRef`(연결이 살아있나)이지 `startedRef`(시작했나)가 아니다.** `startedRef` 는 복원
    * **시작** 시점에 서므로, 대체된 시도가 seed 도중 물러나면(스트림을 못 연 채) 그 플래그만 남아
-   * **살아있는 시도까지 복원을 건너뛰게** 만든다 → `streaming` 인데 연결이 0개로 고착된다
-   * (재현 확인 — 이 fix 를 `startedRef` 로 처음 썼다가 낸 결함).
+   * **살아있는 시도까지 복원을 건너뛰게** 만든다 → `streaming` 인데 연결이 0개로 고착된다.
    *
    * ⚠ **{@link pendingResetRef} 의 "불변식 의존 주의" 와 같은 전제에 기댄다** — "재전송 호출부는
    * 마운트를 유지한 채 `triggerEndpointPath`/`apiBase` 를 바꾸지 않는다". 살아있는 `streamRef` 가
@@ -219,7 +215,6 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 재전송 경로인 관리자 미리보기가 endpoint 를 안 바꿔서 안전할 뿐). 전제가 깨지면 새 endpoint 의
    * 정당한 세션 복원이 **조용히 스킵**된다(옛 스트림이 살아있다는 이유로). 그쪽을 재검토할 땐
    * 반드시 여기도 같이 볼 것 — 한쪽만 고치면 다른 쪽이 남는다.
-   * (ai-review 2026-07-17 18_39_11 concurrency WARNING)
    */
   const sessionEstablished = useCallback(() => streamRef.current !== null, []);
 
@@ -229,7 +224,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
   }, []);
 
   /**
-   * 세션 리소스 정리 — SSE 닫기 → 갱신 타이머 정리 → 저장 세션 삭제. 순서 의존(W9):
+   * 세션 리소스 정리 — SSE 닫기 → 갱신 타이머 정리 → 저장 세션 삭제. 순서 의존:
    * closeStream 먼저(sessionRef 무효화 전 SSE 닫기) → 타이머 정리(null 된 sessionRef 쓰기 방지) → clearSession.
    * 종료 이벤트(handleEiaEvent)·newChat 공통 경로. dispatch/ref 초기화는 호출부가 맥락에 맞게 수행.
    */
@@ -240,22 +235,18 @@ export function useEiaSession(deps: EiaSessionDeps) {
     // `clientRef`/`setConfig` 가 영영 세팅되지 않고 `expanded` 가 `config===null` 로 고정돼
     // **런처만 뜨고 패널이 영원히 안 열린다**(콘솔 경고도 없는 silent hang). `newChat` 이 뒤이어
     // 부르는 `start()` 도 `if (!cfg || !client) return` 로 no-op 이라 자가 회복 경로가 없다.
-    //
-    // 종전 `cancelled` 지역 플래그는 언마운트에서만 set 이라 이 경로가 우연히 안전했다 — 세대
-    // 단일화가 그 우연을 깨뜨렸다. 세계가 아직 시작도 안 했으면 무효화할 것도 없으므로 조기 return
-    // 한다 (ai-review 2026-07-17 08_29_33 CRITICAL#1, A/B 재현 확인).
+    // 세계가 아직 시작도 안 했으면 무효화할 것도 없으므로 조기 return 한다.
     //
     // **단, 메모리와 저장소는 다르다.** in-memory 세션·스트림·타이머는 확실히 비어 있지만
     // `sessionStorage` 에는 **이전 마운트/페이지 로드의 세션이 남아있을 수 있다**. 그냥 return 하면
     // 그 값이 아래 `applyConfig` 의 `loadSession` 으로 복원돼 **host 가 요청한 "새 대화"가 조용히
-    // 무시되고 옛 대화가 부활한다**(재현 확인). 여기선 `cfg` 를 몰라 저장소 키를 지울 수 없으므로
-    // 의도만 기록하고, config 가 확립되는 `applyConfig` 가 이행한다
-    // (ai-review 2026-07-17 09_36_01 — side_effect·security 독립 지적).
+    // 무시되고 옛 대화가 부활한다**. 여기선 `cfg` 를 몰라 저장소 키를 지울 수 없으므로
+    // 의도만 기록하고, config 가 확립되는 `applyConfig` 가 이행한다.
     //
     // **불변식 의존 주의**: 이 분기가 "부팅 전"을 뜻하는 근거는 `configRef.current` 가 확립 후
     // 다시 null 이 되지 않는다는 것뿐이다(현재 대입 2곳·해제 0곳). 향후 "config 재설정" 류 기능이
     // `configRef.current = null` 을 도입하면 **정상 세션의 teardown 이 조용히 no-op 이 된다** —
-    // 그때는 이 조건도 함께 재검토할 것 (`09_36_01` side_effect INFO).
+    // 그때는 이 조건도 함께 재검토할 것.
     if (!configRef.current) {
       pendingResetRef.current = true;
       return;
@@ -268,7 +259,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
     clearRefreshTimer();
     // 미뤄 둔 스트림 의사도 이 세계와 함께 폐기한다.
     //
-    // **이 줄을 지우는 뮤턴트는 생존한다(실측 — 전 테스트 초록).** 등가에 가까운 방어선이라
+    // **이 줄을 지우는 뮤턴트는 생존한다.** 등가에 가까운 방어선이라
     // 그렇다: 바로 위 `clearRefreshTimer()` 가 타이머를 끊어 teardown 이후 `onRefreshed` 자체가
     // 발화하지 않고, 새 세계가 정상 경로로 스트림을 열면 `openStream` 내부 게이트가 다시 막는다.
     // 즉 **지금의 호출 순서와 자매 가드 두 개에 의존해서만** 무해하다 — 그 중 하나라도 바뀌면
@@ -285,11 +276,11 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 이미 terminal 인 경우(`seedWaitingFromStatus` — 버퍼 만료 gap 중 종료돼 terminal 이벤트가
    * 유실된 경로) (3) 명령의 `410 Gone`(`sendCommand`) (4) 사용자 종료(`endConversation`).
    * 각 곳에 3줄을 복제해 두면 호출부별 처리 불일치가 컴파일·테스트로 드러나지 않으므로 헬퍼로
-   * 강제한다 (ai-review `02_04_13` W1 → 2026-07-17 06_53_03 W1 로 진입점 4곳 확정).
+   * 강제한다.
    *
    * **중복 발사 방지**: `endedRef` 로 최초 1회만 수행한다 — SSE terminal 과 REST 폴백 terminal 이
    * 버퍼 gap 타이밍에 따라 같은 종료에 대해 각각 발화할 수 있어, host `conversationEnded` 가
-   * 두 번 나가는 것을 막는다 (동 리뷰 W3).
+   * 두 번 나가는 것을 막는다.
    *
    * @returns 이번 호출이 실제로 종료를 수행했으면 `true`, 이미 종료된 상태라 skip 했으면 `false`.
    */
@@ -403,19 +394,16 @@ export function useEiaSession(deps: EiaSessionDeps) {
   /**
    * SSE 를 연다. **이미 열려 있으면 아무것도 하지 않고 `"already_owned"`** 를 돌려준다.
    *
-   * 게이트가 여기 **안**에 있는 것이 요점이다. 종전에는 두 호출부(`start()`·`applyConfig` 복원)가
-   * 각자 `if (sessionEstablished()) return;` 를 손으로 복제했고, 그건 이 파일이 반복해 낸
-   * **"가드를 한쪽에만 적용" 결함**의 다음 재발 자리였다 — 3번째 seed→openStream 경로가 생기면
-   * 아무도 그 3줄을 상기시켜 주지 않는다(ai-review `02_25_54` maintainability).
+   * 게이트가 여기 **안**에 있는 것이 요점이다. 호출부마다 `if (sessionEstablished()) return;` 를 두면
+   * 세 번째 seed→openStream 경로가 생길 때 그 가드를 빠뜨리기 쉽다. 게이트를 여기 두면 모든 경로가 지난다.
    *
    * 왜 게이트가 필요한가: `await seedWaitingFromStatus` 와 이 호출 사이에 microtask 경계가 있어,
    * 겹친 두 seed 가 같은 flush 에서 resolve 하면 **둘 다 seed 시점엔 스트림 미열림을 보고 통과**한
    * 뒤 각자 여기로 온다. 아래 `closeStream()` 이 앞의 EventSource 를 끊고 새로 열므로, 막지 않으면
-   * 먼저 연 쪽의 스트림이 조용히 교체된다(ai-review `01_44_21`). **SSE 는 하나만 소유한다.**
+   * 먼저 연 쪽의 스트림이 조용히 교체된다. **SSE 는 하나만 소유한다.**
    *
-   * `"no_client"` 가 중단이 아닌 것은 의도이고 **동작 보존**이다 — 종전 호출부는
-   * `openStream(...)`(client 없으면 내부 no-op) 후 `scheduleRefresh()` 를 그대로 실행했다.
-   * 의미로도 맞다: 아무도 스트림을 안 가져갔으므로 이 호출부가 계속 진행하는 것이 옳다.
+   * `"no_client"` 가 중단이 아닌 것은 의도다. 아무도 스트림을 가져가지 않았으므로 호출부는
+   * `scheduleRefresh()` 까지 계속 진행한다.
    *
    * @param session - 스트림을 열 대상 세션(endpoint·token 보유).
    * @param lastEventId - SSE `Last-Event-Id`. 복원·재연결은 `"0"` 을 넘겨 버퍼 replay 를 받는다.
@@ -438,7 +426,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
           // 조용히 삼키지 않도록 console.warn 으로 진단 신호를 남긴다(특히 /api/external/* CORS 미허용 시).
           // **원본 이벤트를 넘기지 않는다.** `EventSource` 의 error 이벤트는 `e.target.url` 로
           // **토큰이 실린 스트림 URL** 을 들고 있어, 객체째 찍으면 문자열 redaction 이 닿지 않는
-          // 경로로 토큰이 콘솔에 남는다(ai-review `18_51_07` security).
+          // 경로로 토큰이 콘솔에 남는다.
           onError: (e) =>
             console.warn(
               "[widget] SSE stream error — /api/external/* CORS(WEB_CHAT_WIDGET_ORIGINS)·네트워크 확인:",
@@ -463,11 +451,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 명령 `401`(`sendCommand`)도 같은 규칙으로 이 함수를 쓴다(REQ-WCSESS-038~040).
    *
    * **분리한 이유**: `seedWaitingFromStatus` 의 catch 안에 두면 중첩이 3단계(catch→if→try/catch)
-   * 가 되고 그 함수가 "getStatus 실패 분류" 와 "401 복구 시퀀스" 두 책임을 진다
-   * (ai-review `16_09_40` maintainability). 처음엔 "의존 넷을 주입해야 해 시그니처가 본문보다
-   * 길어진다" 를 근거로 보류했는데 **반증됐다** — 형제 `use-token-refresh` 의 `scheduleRefresh`
-   * 처럼 `useCallback` 클로저로 refs 를 직접 캡처하면 인자는 셋뿐이다. 내가 검토한 설계 대안
-   * 하나(파라미터 주입)에만 근거한 보류였다(`16_26_09` 재판정).
+   * 가 되고 그 함수가 "getStatus 실패 분류" 와 "401 복구 시퀀스" 두 책임을 진다. `useCallback`
+   * 클로저로 refs 를 직접 캡처하므로 인자는 셋이면 된다.
    *
    * @param gen 호출 시점의 world 세대. **`await` 뒤 재검사에 쓴다** — 그 사이 새 대화·종료가
    *   오면 늦게 도착한 토큰이 새 세션을 옛 것으로 덮거나 방금 지운 storage 를 되살린다.
@@ -492,22 +477,18 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // (`resyncSurfaceFromStatus`).
         return "continue";
       } catch (refreshErr) {
-        // **`401`/`410` 일 때만 종료로 확정한다** — §R4 문언이 그렇고, 그보다 넓게 잡으면
-        // **일시적 네트워크 오류가 살아있는 대화를 끝낸다**(이 변경 자신이 "그 외는 soft-fail"
-        // 이라 적어 둔 원칙과 충돌). `webchat-boot-single-flight` 이 정확히 그 형태로 살아있는
-        // 대화를 영구 유실시킨 사고가 있다.
-        // (ai-review `16_09_40`→`16_26_09` requirement — 두 라운드 연속 지적, 첫 번째는 내가 흘렸다.)
-        // 술어는 `lib/eia-client` 와 공유한다 — 같은 판정이 주기 갱신의 재시도 여부에도 쓰이고,
-        // 한쪽만 고치는 것이 이 브랜치의 반복 결함이었다.
+        // **`401`/`410` 일 때만 종료로 확정한다.** §R4 문언이 그렇다. 그보다 넓게 잡으면 일시적
+        // 네트워크 오류가 살아있는 대화를 끝낸다("그 외는 soft-fail" 원칙과 충돌).
+        // 술어는 `lib/eia-client` 와 공유한다. 같은 판정이 주기 갱신의 재시도 여부에도 쓰여서 한쪽만
+        // 고치면 두 경로가 갈린다.
         if (!isTerminalAuthError(refreshErr)) {
           console.warn(
             "[widget] token refresh failed (non-terminal):",
-            refreshErr instanceof Error ? refreshErr.message : String(refreshErr),
+            redactToken(refreshErr instanceof Error ? refreshErr.message : String(refreshErr)),
           );
           // **`"continue"` 를 돌려주면 안 된다.** 그 값은 "호출부가 진행해도 된다" 는 뜻인데,
           // 여기서는 토큰이 **여전히 죽어 있다**(`getStatus` 가 `401` 을 줬고 refresh 는 못
-          // 살렸다). 진행하면 거부된 토큰으로 **새 SSE 를 열어** 이 변경이 고치려던
-          // "streaming 고착" 을 그대로 재현한다(ai-review `16_42_07` side_effect CRITICAL).
+          // 살렸다). 진행하면 거부된 토큰으로 **새 SSE 를 열어** `streaming` 에 고착된다.
           //
           // `"ended"` 도 `"stale"` 도 아니다 — 두 부작용이 **반대 방향**이라 기존 갈래로
           // 뭉갤 수 없다(`SeedOutcome` 독스트링 참조). 스트림은 안 열되 `scheduleRefresh` 는
@@ -554,7 +535,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * **종료 상태 처리**: `status` 가 terminal(`completed`/`failed`/`cancelled`)이면 표면 시드 대신
    * {@link finalizeEnded} 으로 세션 정리 + `ENDED` 전이 + host 통지를 수행한다.
    *
-   * **REST 오류 분기 (2026-08-10, [3-auth-session §3.1-2·§R4])** — 실패가 전부 soft-fail 은
+   * **REST 오류 분기 ([3-auth-session §3.1-2·§R4])** — 실패가 전부 soft-fail 은
    * 아니다. 아래와 같이 가른다:
    * - `404` → `"ended"`. 없는 execution 에 SSE 를 열면 아무것도 안 와 `streaming` 에 고착된다.
    * - `401` → **낙관적 `refreshToken` 1회**. 만료인지 blacklist 인지 클라이언트는 사전 판별할
@@ -573,15 +554,12 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *   `401`/`410`)는 무효 토큰 SSE 재오픈·종료 세션 storage 부활을 막고, `"stale"`(await 사이
    *   세션 교체)은 지연 응답이 새 대화의 스트림을 옛 토큰으로 탈취하는 것을 막는다.
    *   **`"refresh_deferred"` 는 그 둘과 다르다** — 스트림만 건너뛰고 `scheduleRefresh` 는 건다.
-   *   "`continue` 가 아니면 전부 건너뛴다" 로 적어 두면 그 갈래가 잘못 읽힌다(실제로 이 문장이
-   *   그렇게 낡아 있었다 — ai-review `18_23_54` documentation CRITICAL).
+   *   "`continue` 가 아니면 전부 건너뛴다" 로 읽으면 이 갈래를 놓친다.
    *   **`"continue"` 는 "아무것도 안 바뀌었다" 를 뜻하지 않는다** — `401` 복구가 성공한 경우도
    *   여기 포함되고 그때 세션 토큰이 교체돼 있다. 그래서 호출부는 캡처해 둔 지역 변수가 아니라
    *   `sessionRef.current` 를 읽어야 한다 — 지역 변수를 쓰면 **서버가 이미 거부한 토큰으로 SSE 를
-   *   연다**(ai-review `16_09_40` CRITICAL, security·side_effect·requirement·testing **4명**
-   *   독립 수렴). 이 문단이 그 근거의 단일 소재지다 — 호출부 주석들은 여기를 가리킨다.
-   *   이 반환 계약이 없던 시절 `applyConfig` 복원 경로가 teardown 직후 그대로 `openStream` 하는
-   *   회귀가 있었다 (ai-review `02_04_13` CRITICAL#1) — 세 호출부 모두 이 값으로 게이팅한다.
+   *   연다**. 이 문단이 그 근거의 단일 소재지다 — 호출부 주석들은 여기를 가리킨다.
+   *   세 호출부 모두 이 값으로 게이팅한다.
    *
    * **이 함수 안에는 staleness 정책이 두 개 공존한다 — 합치지 말 것.**
    *
@@ -590,27 +568,20 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * | 종료 확정(`finalizeEnded`) | world **만** | **종료는 세계의 사실이지 시도의 소유물이 아니다.** 대체된 시도가 발견한 진짜 종료를 버리면 아무도 확정하지 않을 수 있다 — 살아있는 시도는 스트림 열림 스킵으로 자기 `getStatus` 를 아예 안 낼 수 있고, 버퍼 만료(§replay_unavailable) 구간에선 terminal SSE 도 다시 오지 않는다. |
    * | 표면 갱신(`WAITING` dispatch) | **`sessionEstablished()`** — 스트림이 이미 열렸으면 스킵 | **스트림이 열린 순간부터 SSE 가 표면의 단일 진실이다.** 지연 도착한 `getStatus` 스냅샷이 SSE 가 이미 전진시킨 화면을 옛 노드로 되돌리면 안 된다. |
    *
-   * **왜 boot 축이 아니라 `sessionEstablished()` 인가** (되감기 fix 의 3차 반복 끝에 도달한 불변식):
-   * 우리가 진짜 막으려는 것은 "**다른(더 최신) 시도가 이미 스트림을 연 뒤** 내 지연 seed 가 화면을
-   * 덮는 것" 이다. boot 세대 비교는 그 proxy 였고 두 번 구멍이 났다 — (1) 호출부 checkpoint 2 는
-   * 함수 **반환 뒤** 만 보는데 `WAITING` dispatch 는 함수 **안쪽**이라 안 닿았고(18_39_11), (2)
-   * `start()` 가 진입 시점 boot 을 캡처하면 **아무것도 복원 못 하는 no-op 재전송**이 `bootGenRef` 만
-   * 올려 start() 자신을 거짓 stale 처리해 **스피너에 고착**시켰다(00_51_53, 3인 재현). 두 구멍 다
-   * "스트림이 실제로 열렸는가" 라는 직접 신호로 사라진다 — 열렸으면(누가 열었든) SSE 가 소유하니
-   * 스킵, 안 열렸으면 이 seed 가 그린다.
+   * **왜 boot 축이 아니라 `sessionEstablished()` 인가**: 막으려는 것은 "**다른(더 최신) 시도가 이미
+   * 스트림을 연 뒤** 내 지연 seed 가 화면을 덮는 것" 이다. boot 세대 비교는 그 대리 신호라 두 곳에서
+   * 어긋난다. (1) 호출부 checkpoint 2 는 함수 **반환 뒤**만 보는데 `WAITING` dispatch 는 함수 **안쪽**이다.
+   * (2) `start()` 가 진입 시점 boot 을 캡처하면 아무것도 복원하지 못하는 no-op 재전송이 `bootGenRef` 만
+   * 올려 `start()` 자신을 stale 로 판정하고 스피너에 고착시킨다. "스트림이 실제로 열렸는가" 는 직접
+   * 신호라 둘 다 생기지 않는다. 열렸으면(누가 열었든) SSE 가 소유하니 스킵하고, 안 열렸으면 이 seed 가 그린다.
    *
    * **이 seed 가드는 "표면 되감기" 만 막는다. "이중 스트림" 은 `openStream` 진입 가드가 막는다.** `await
    * seedWaitingFromStatus` 와 호출부의 `openStream` 사이엔 microtask 경계가 있어, 겹친 두 seed 가 같은
    * flush 에서 resolve 하면 **둘 다 seed 시점엔 스트림 미열림**을 보고 통과한 뒤 각자 continuation 에서
-   * `openStream` 을 부를 수 있다(초기 JSDoc 이 "seed 반환 직후 동기 실행" 이라 원천 차단된다고 적었으나
-   * 그 microtask 경계를 간과한 오판 — 01_44_21 3인 재현). 그래서 **`openStream` 자신이** 진입에서
+   * `openStream` 을 부를 수 있다. 그래서 **`openStream` 자신이** 진입에서
    * 소유권을 재확인하고 이미 열려 있으면 `"already_owned"` 를 돌려준다. `openStream` 이 closeStream→set 이라
    * 최종 상태는 어차피 단일 스트림으로 수렴하지만, 그 진입 가드로 낭비성 두 번째 EventSource 생성 자체를
-   * 없앤다.
-   *
-   * 종전에는 그 재확인이 두 호출부에 **손으로 복제된 3줄**이었다. 3번째 seed→openStream 경로가
-   * 생기면 아무도 상기시켜 주지 않아, 이 파일이 반복해 낸 "가드를 한쪽에만 적용" 결함의 다음
-   * 재발 자리였다 — 그래서 게이트를 `openStream` 안으로 옮겨 **구조적으로 강제**한다.
+   * 없앤다. 게이트가 호출부가 아니라 `openStream` 안에 있어 새 seed→openStream 경로도 같은 가드를 지난다.
    *
    * @param opts.allowWhileStreaming 스트림이 열려 있어도 WAITING 을 그린다. **`resyncSurfaceFromStatus`
    *   만** 넘긴다. 그 호출부는 `replay_unavailable` 폴백(REQ-WCWIDGET-029)과 명령 `409`(REQ-WCWIDGET-055)
@@ -624,9 +595,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *   명령을 보냈으면) `WAITING` 을 보내지 않고 `"stale"` 을 돌려준다. 종료 확정은 이 검사를 타지 않는다.
    *   `resyncSurfaceFromStatus` 만 넘긴다(CLE-T-GYRSVK).
    *
-   * **의존성 배열**: `dispatch` 는 `useReducer` 반환값으로 stable, `parseWaitingForInput` /
-   * `threadToMessages` 는 pure import — 실 의존은 `finalizeEnded`·`sessionEstablished` 뿐
-   * (둘 다 stable 콜백).
+   * **의존성 배열**: `dispatch` 는 이 훅의 stable 래퍼이고 `parseWaitingForInput` / `threadToMessages` 는
+   * pure import 다. 나머지 의존도 모두 stable 콜백이다.
    */
   const seedWaitingFromStatus = useCallback(
     async (
@@ -641,10 +611,9 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // await 사이에 세계가 바뀌었으면(종료 이벤트·410·새 대화·대화 종료·언마운트) 지연 도착한
         // 옛 응답으로 유령 WAITING 을 그리거나 살아있는 새 대화를 종료 통지해선 안 된다.
         //
-        // 종전 `sessionRef.current !== session` 동일성 검사는 **불충분했다** — `teardownSession()` 이
-        // `sessionRef` 를 null 하지 않으므로 SSE terminal 종료 후에도 이 검사를 통과해, 종료된 위젯이
-        // stale 응답으로 `awaiting_user_message` 로 부활했다(재현 확인). 세대 검사는 종료·교체를
-        // 구분 없이 전부 잡는다 (`worldGenRef` JSDoc 참조).
+        // `sessionRef.current !== session` 동일성 검사로는 부족하다. `teardownSession()` 이 `sessionRef` 를
+        // null 로 만들지 않아 SSE terminal 종료 뒤에도 그 검사를 통과한다. 세대 검사는 종료 · 교체를
+        // 구분 없이 전부 잡는다(`worldGenRef` JSDoc 참조).
         if (isStale(gen)) return "stale";
         // 이미 종료된 execution — 정리 후 ENDED 로 전이한다. **버퍼 만료(§replay_unavailable) 경로에서
         // 특히 중요**: 5분 gap 안에 execution 이 종료됐다면 그 terminal SSE 이벤트도 버퍼에서 함께
@@ -682,8 +651,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // "세계가 그대로다"는 뜻이 아니다. 이 검사가 없으면 getStatus 가 네트워크 오류로 reject 한
         // 사이 새 대화가 시작된 경우 `"continue"` 가 반환돼, `outcome` 만 보는 `applyConfig` 가
         // 옛 세션으로 `openStream`+`scheduleRefresh` 를 해 **스트림을 탈취하고 방금 지운 storage 를
-        // 되살린다**(재현 확인). `start()` 는 뒤에 명시적 세대 재검사가 있어 우연히 무사했다 —
-        // 그 비대칭이 곧 이 버그였다 (ai-review 2026-07-17 08_29_33 W2).
+        // 되살린다**. `start()` 는 뒤에 세대 재검사가 따로 있지만 `applyConfig` 는 그렇지 않다.
         if (isStale(gen)) return "stale";
 
         // **`404` — execution 이 사라졌다.** [3-auth-session §3.1-2] 가 정한 동작:
@@ -704,7 +672,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
 
         console.warn(
           "[widget] getStatus seed failed:",
-          err instanceof Error ? err.message : String(err),
+          redactToken(err instanceof Error ? err.message : String(err)),
         );
         return "continue"; // soft-fail — 그 외 오류는 종료로 오판하지 않는다.
       }
@@ -729,20 +697,17 @@ export function useEiaSession(deps: EiaSessionDeps) {
   useEffect(() => {
     resumeDeferredStreamRef.current = (session) => {
       // 정상 경로의 갱신 — 열 스트림이 없다.
-      // **이 줄을 지우는 뮤턴트도 생존한다(실측).** `false` 인 시점은 항상 정상 경로가 이미
+      // **이 줄을 지우는 뮤턴트도 생존한다.** `false` 인 시점은 항상 정상 경로가 이미
       // 스트림을 연 뒤라 `openStream` 내부의 `"already_owned"` 게이트가 재호출을 흡수하기
-      // 때문이다 — `teardownSession` 의 플래그 해제와 **같은 뿌리의 두 번째 사례**이고, 그쪽만
-      // 적어 둔 것이 이 브랜치가 반복해 낸 "한쪽만" 패턴이라 여기에도 남긴다
-      // (ai-review `17_55_57` testing).
+      // 때문이다. `teardownSession` 의 플래그 해제와 같은 뿌리다.
       if (!deferredStreamRef.current) return;
       // 그 사이 다른 시도가 스트림을 열었으면 `openStream` **내부 게이트**가 `"already_owned"` 로
-      // 막는다 — 여기서 `sessionEstablished()` 를 또 묻는 것은 그 게이트를 호출부로 되복제하는
-      // 짓이고, 이 파일이 방금 없앤 결함 형태다.
+      // 막는다. 여기서 `sessionEstablished()` 를 또 물으면 그 게이트를 호출부로 다시 복제하게 된다.
       //
       // **의사를 지우는 것은 스트림을 실제로 연 뒤다.** 낙관적으로 먼저 지우면 `openStream` 이
       // 동기 throw 할 때(손상된 `endpoints.stream`/`apiBase` 조합에 `new URL` 이 던진다) 그
       // 의사가 **영구히 사라져**, 이후 갱신이 아무리 성공해도 스트림을 다시 열지 않는다 —
-      // 토큰만 최신이고 화면은 영영 스피너인 조용한 실패다(ai-review `17_55_57` side_effect).
+      // 토큰만 최신이고 화면은 영영 스피너인 조용한 실패다.
       openStream(session, "0");
       deferredStreamRef.current = false;
     };
@@ -770,7 +735,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 1회만 실행(startedRef 가드) — 재open·중복 호출 시 no-op. 첫 노드가 AI/캐러셀/폼 무엇이든
    * 첫 `waiting_for_input` 으로 표면을 렌더한다. 첫 사용자 텍스트는 일반 submit_message 로 보낸다.
    *
-   * W10 구조 주의: `startedRef.current = true` 는 첫 await 이전에 세팅된다. 향후 start() 내부에
+   * 구조 주의: `startedRef.current = true` 는 첫 await 이전에 세팅된다. 향후 start() 내부에
    * 추가 async 코드를 삽입할 때도 이 플래그를 첫 await 이전에 유지해야 중복 실행 경쟁 조건이 방지된다.
    */
   const start = useCallback(async () => {
@@ -871,7 +836,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 명령 실패를 갈래(`classifyCommandError`)별로 처리한다. 갈래별 동작은 {@link sendCommand} JSDoc 표가 정본이다.
    *
    * **staleness 가드가 먼저다.** 명령이 뜬 사이 세계가 바뀌었으면(종료·새 대화·대화 종료·언마운트) 옛 세션의
-   * 지연 실패로 살아 있는 새 세션을 종료시키거나 안내를 띄우면 안 된다(ai-review 2026-07-17 06_53_03 CRITICAL#1).
+   * 지연 실패로 살아 있는 새 세션을 종료시키거나 안내를 띄우면 안 된다.
    */
   const handleCommandError = useCallback(
     async (
@@ -989,7 +954,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
 
   /**
    * 세션 ref·큐·타이머·SSE·저장세션 공통 정리 — newChat·endConversation 공용.
-   * 순서 의존(W9)은 teardownSession 내부: closeStream → 타이머 정리 → clearSession(+ world 무효화).
+   * 순서 의존은 teardownSession 내부: closeStream → 타이머 정리 → clearSession(+ world 무효화).
    * 이후 sessionRef null → startedRef false(start 재진입 허용) → 큐 비움(이전 대화 텍스트 누수 차단, I1).
    * dispatch/start 등 맥락별 후속은 호출부가 수행한다.
    */
@@ -1020,7 +985,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    */
   const newChat = useCallback(() => {
     // A. booting 중 = coalesce(in-flight start 에 흡수). resetSessionRefs 는 건너뛰되(start 가드 재개방·
-    //    in-flight 세션 파괴 방지), 이전 대기 큐는 비워 흡수 세션 텍스트 누수를 차단(I1, side_effect W1).
+    //    in-flight 세션 파괴 방지), 이전 대기 큐는 비워 흡수 세션 텍스트 누수를 차단(I1).
     if (startedRef.current && !sessionRef.current) {
       clearQueue();
       return;
@@ -1036,7 +1001,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         .catch((e) =>
           console.warn(
             "[widget] newChat cancel 명령 실패(로컬 재시작 진행):",
-            e instanceof Error ? e.message : String(e),
+            redactToken(e instanceof Error ? e.message : String(e)),
           ),
         );
     }
@@ -1060,7 +1025,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
     // 이미 종료됨 → 중복 dispatch/sendEvent 방지. **`endedRef` 를 먼저 본다** — 아래
     // `resetSessionRefs()` 가 `endedRef` 를 false 로 되돌리므로, 그 뒤의 `finalizeEnded` 1회 가드는
     // 이 경로에서 무력하다. `phase` 는 React 배치로 커밋이 지연될 수 있어(SSE terminal 직후
-    // stale 클로저 클릭) ref 가 더 즉각적인 진실이다 (ai-review 2026-07-17 06_53_03 W2).
+    // stale 클로저 클릭) ref 가 더 즉각적인 진실이다.
     if (endedRef.current || phase === "ended") return;
     const reason = "user_ended";
     // 명령 라우팅·대상 정보는 정리 이전 상태/세션으로 확정.
@@ -1074,7 +1039,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
     // `finalizeEnded` 경유 — 종료 시퀀스(dispatch+host 통지)와 `endedRef` 1회 가드를 SSE terminal·
     // REST 폴백 terminal·410 경로와 공유한다. 직접 dispatch 하면 `resetSessionRefs()` 가 방금
     // `endedRef` 를 false 로 되돌린 상태로 남아, `phase==="ended"` 인데 `endedRef===false` 인
-    // 불변식 불일치가 생긴다 (ai-review 2026-07-17 02_31_18 W4).
+    // 불변식 불일치가 생긴다.
     resetSessionRefs();
     finalizeEnded(reason);
     // best-effort 백엔드 종료 — 실패해도 로컬은 이미 종료.
@@ -1084,7 +1049,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       } catch (e) {
         console.warn(
           "[widget] endConversation 명령 실패(로컬 종료 진행):",
-          e instanceof Error ? e.message : String(e),
+          redactToken(e instanceof Error ? e.message : String(e)),
         );
       }
     }
@@ -1106,14 +1071,12 @@ export function useEiaSession(deps: EiaSessionDeps) {
   /**
    * config 확립 + 대기 중 리셋 소비 — **의도적으로 `async` 가 아니다.**
    *
-   * `13_03_59` concurrency 리뷰는 "이 구간에 await 이 하나도 없다"는 사실을 리셋 이행의 **안전성
-   * 근거**로 삼았다: config 를 세우고 플래그를 소비하기까지 다른 콜백이 끼어들 수 없다는 것.
-   * 그런데 그 전제는 **주석으로만** 존재했다 — 실측하면 이 구간에 `await` 을 하나 넣어도 전체
-   * 스위트가 통과한다(A 도입 후에도 마찬가지). 즉 규율일 뿐 강제가 아니었다.
+   * 리셋 이행이 안전한 근거는 "이 구간에 await 이 하나도 없다" 는 것이다. config 를 세우고 플래그를
+   * 소비하기까지 다른 콜백이 끼어들 수 없다. 이 구간에 `await` 을 하나 넣어도 전체 스위트는 통과하므로
+   * 테스트로는 고정할 수 없다.
    *
    * **비-async 함수 안에는 `await` 을 쓸 수 없다** — 그래서 이 추출 자체가 불변식의 강제다. 테스트로
-   * 고정할 수 없는 종류("이 구간에 await 이 없다")를 타입 검사가 대신 막는다. 이 파일의 교훈대로
-   * **가드는 규율이 아니라 구조**여야 한다.
+   * 고정할 수 없는 종류를 타입 검사가 대신 막는다.
    *
    * **`async` 를 붙이지 말 것.** 여기 비동기 작업이 필요해지면 그건 이 함수에 넣을 일이 아니라
    * 호출부(`applyConfig`)에서 **시도 토큰 재검증과 함께** 다뤄야 한다(`beginBootAttempt` JSDoc).
@@ -1129,9 +1092,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
       // 부팅 중 host 가 요청한 리셋을 이제서야 **재생**한다 — 그때는 `cfg` 가 없어 `teardownSession`
       // 이 no-op 이었고 후행 `start()` 도 `!cfg` 로 no-op 이었다. 이 재생이 없으면 (a) 아래
       // `loadSession` 이 옛 세션을 복원해 **"새 대화" 요청이 조용히 무시**되거나, (b) 저장 세션이
-      // 없을 땐 패널만 열린 채 **대화가 시작되지 않는다**(둘 다 재현 확인). 이제 config 가 있으므로
+      // 없을 땐 패널만 열린 채 **대화가 시작되지 않는다**. 이제 config 가 있으므로
       // `newChat()` 이 정상 경로(정리 → 저장소 삭제 → 세대 증가 → NEW_CHAT → start)를 전부 수행한다.
-      // (ai-review 2026-07-17 09_36_01 — side_effect·security·requirement·concurrency 4인 독립 지적)
       if (pendingResetRef.current) {
         pendingResetRef.current = false;
         newChat();
@@ -1162,11 +1124,11 @@ export function useEiaSession(deps: EiaSessionDeps) {
       if (establishConfig(cfg) === "reset") return;
       // **재전송은 config 만 갱신한다 — 세션은 건드리지 않는다.**
       //
-      // spec §3(재전송) 은 재전송을 "boot config(외형·콘텐츠) 갱신" 이라 정한다. 그런데 종전엔 재전송마다
-      // 복원 분기를 다시 타서, **대화가 살아있는 중에도** `RESTORED` 로 `phase` 를 `streaming` 으로
-      // 되돌리고 `getStatus`·`openStream`·`scheduleRefresh` 를 재실행했다 → 입력 대기 중이던 사용자의
-      // **입력창이 사라졌다가 seed 응답 후 돌아온다**(재현 확인). 관리자 라이브 미리보기는 외형 폼
-      // 변경마다 **디바운스 없이** 재전송하므로 키 입력마다 이 flicker 가 난다.
+      // spec §3(재전송) 은 재전송을 "boot config(외형·콘텐츠) 갱신" 이라 정한다. 재전송마다 복원 분기를
+      // 다시 타면 **대화가 살아있는 중에도** `RESTORED` 로 `phase` 가 `streaming` 으로 돌아가고
+      // `getStatus`·`openStream`·`scheduleRefresh` 가 다시 돈다. 그러면 입력창이 사라졌다가 seed 응답 뒤
+      // 돌아온다. 관리자 라이브 미리보기는 외형 폼 변경마다 **디바운스 없이** 재전송하므로 키 입력마다
+      // 이 flicker 가 난다.
       //
       // `cfg.apiBase` 를 넘겨 **발급 origin 이 현재와 같은 세션만** 복원한다. 재전송이
       // apiBase 를 바꿨다면 저장 세션은 옛 origin 의 것이므로 `loadSession` 이 폐기하고
@@ -1241,7 +1203,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *
    * **실패를 반드시 받는다.** 그냥 띄우면 본문의 throw(예: `openStream` 의 동기 실패)가 **unhandled
    * rejection** 이 되고 브라우저 기본 로거가 메시지를 그대로 찍는다. 그 메시지엔 **토큰이 실린 SSE URL** 이
-   * 들어 있어 애플리케이션 레벨 redaction 이 개입할 자리가 없었다(ai-review `18_51_07` security).
+   * 들어 있어 애플리케이션 레벨 redaction 이 개입할 자리가 없다.
    * 호출부가 둘(bridge boot · 직접 로드 폴백)이라 이 함수 하나로 묶었다.
    */
   const applyBootConfig = useCallback(
@@ -1268,8 +1230,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         //
         // **그리고 상태 전이를 반드시 한다.** 복원 분기는 `RESTORED`(phase→`streaming`)를 먼저
         // dispatch한 뒤 `openStream` 을 부르므로, 여기서 삼키기만 하면 **스피너에 영구 고착**된다.
-        // `start()` 는 같은 자리에서 `ERROR` 를 내는데 이쪽만 안 하고 있었다(ai-review `10_02_22`
-        // requirement CRITICAL · side_effect).
+        // `start()` 도 같은 자리에서 `ERROR` 를 낸다.
         dispatch({ type: "ERROR", message: errMessage(e) });
       });
     },

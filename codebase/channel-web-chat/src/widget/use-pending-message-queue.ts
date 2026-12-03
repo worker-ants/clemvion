@@ -20,12 +20,12 @@ interface PendingMessageQueueDeps {
 }
 
 /**
- * C1(§R6) 보류 메시지 큐를 캡슐화한 훅 — useWidget God hook 분리(§B).
+ * C1(§R6) 보류 메시지 큐를 캡슐화한 훅. `useEiaSession` 이 쓴다.
  *
  * open() 직후 booting/streaming 중 들어온 자유 텍스트(런처 버블·추천질문 탭 race)를 1건 보관했다가,
  * `awaiting_user_message` + 텍스트 표면(`ai_conversation`) 진입 시 `submit_message` 로 **flush** 한다.
  * 첫 표면이 `buttons`/`form` 이면 자유 텍스트가 제출 비대상이라 큐를 **폐기**(잘못된 표면 오제출 방지).
- * 동작은 분리 전과 동일하다.
+ * 전송은 주입받은 `sendUserMessage` 가 한다. 이 훅은 무엇을 언제 보낼지만 정한다.
  *
  * @returns enqueue — 즉시 전송 불가 시 호출(최신 1건만 보관). clearQueue — 새 대화(newChat) 시 이전 대화의
  *   큐 누수 차단용 폐기(I1).

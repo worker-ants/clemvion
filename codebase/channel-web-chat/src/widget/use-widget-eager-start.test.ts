@@ -102,7 +102,7 @@ function installControllableEventSource(): {
    * 종전엔 생성자 인자를 통째로 버렸다. 그래서 "SSE 가 열렸다" 는 단언은 가능해도
    * "**옳은 토큰으로** 열렸다" 는 물을 수 없었고, §R4 의 401 refresh 성공 경로가 갱신 전
    * 토큰으로 스트림을 여는 CRITICAL 을 신규 테스트가 그대로 통과시켰다
-   * (ai-review 16_09_40 CRITICAL. 지적한 리뷰어와 근거는 `use-widget.ts` `seedWaitingFromStatus` 의 `@returns` 에 있다.)
+   * (근거는 `use-eia-session.ts` `seedWaitingFromStatus` 의 `@returns` 에 있다.)
    */
   getUrl: () => string | null;
 } {
@@ -373,7 +373,7 @@ describe("useWidget — eager 시작(§R6)", () => {
     expect(getUrl()).not.toContain("iext_stale");
     // **덮는 범위는 복원 경로(`applyConfig`)뿐이다.** `start()` 판은 두지 않는다(CLE-T-HJVW4A).
     // 실제 백엔드에서는 방금 발급한 토큰의 refresh 가 갱신 창 밖이라 성공하지 않는다.
-    // 근거는 `use-widget.ts` `start()` 의 `openStream(live, "0")` 위 주석에 있다.
+    // 근거는 `use-eia-session.ts` `start()` 의 `openStream(live, "0")` 위 주석에 있다.
     // 예전에 `start()` 판에서 SSE 가 안 열린 것은 config 가 서기 전에 `open()` 을 불러서였다.
     // 그때 `start()` 는 `!cfg` 로 바로 돌아간다.
     expect(refreshCalls).toBe(1); // **1회** — 낙관적 시도는 한 번뿐이다(§R4).
@@ -2992,7 +2992,7 @@ describe("useWidget — 종료/staleness 가드 (ai-review 2026-07-17 02_31_18 W
   //
   // 이 테스트가 지키는 것은 어떤 가드 조건이 아니라 **폐기 로직의 완전한 부재**다 — 폐기가 없으므로
   // 이 실패 유형이 존재할 수 없다. 폐기를 어떤 형태로든 재도입하면(BLOCKED 한정이든 세대 소유권이든)
-  // 이 테스트가 깨진다. 그게 의도다 — `use-widget.ts` 의 `pendingResetRef` JSDoc §계약 참조.
+  // 이 테스트가 깨진다. 그게 의도다 — `use-eia-session.ts` 의 `pendingResetRef` JSDoc §계약 참조.
   // (ai-review 2026-07-17 12_34_03 발견 · 13_03_59 에서 설계 자체를 폐기 · 14_30_15 주석 정정)
   it("겹친 부팅의 결과가 갈릴 때, 차단된 쪽이 살아있는 쪽의 리셋을 지우지 않는다", async () => {
     Object.defineProperty(window.document, "referrer", {

@@ -329,7 +329,7 @@ describe("useTokenRefresh (fake timer)", () => {
   });
 
   /**
-   * `refreshSessionToken` — 주기 타이머와 `useWidget` 의 `401` 복구가 refresh 한 건을 나눠 쓴다
+   * `refreshSessionToken` — 주기 타이머와 `useEiaSession` 의 `401` 복구가 refresh 한 건을 나눠 쓴다
    * (CLE-T-76775M). 서버는 refresh 를 받으면 옛 토큰을 먼저 폐기하므로 같은 토큰으로 두 번 보내면
    * 두 번째는 `401` 이고, 위젯은 그것을 복구 불가로 읽어 살아 있는 대화를 끝냈다. 위젯 단위의
    * 재현은 `use-widget-refresh-race.test.ts` 에 있다.
