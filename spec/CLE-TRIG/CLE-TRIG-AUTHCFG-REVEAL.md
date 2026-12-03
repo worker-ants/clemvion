@@ -2,19 +2,19 @@
 id: "CLE-TRIG-AUTHCFG-REVEAL"
 title: "외부 호출 인증 설정 — 마스킹과 평문 보기"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-AUTHCFG"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-AUTHCFG"]
 area: "CLE-TRIG"
-content_hash: "f291d10abfce9c6de2cbaeee9085f165c74b6a94ea87db0759ded2263c2d57fc"
+content_hash: "fc20feaec75b769d48468c547ac2939e8f9e01a01e830b3a60f5d3bc841aa177"
 read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+task: "CLE-T-GJ974X"
 source_paths: []
-mirror_sha256: "0707b6d8c3903b04ab82cf769f94242d8719c6f2180f7ec50cfc6377b1bea5e8"
-etag: "sha256-f49617123a44ca86aade9aa3210cb80ebb2c5446a8af5586e28554602709cb9f"
+mirror_sha256: "496cd946f339180a023fb1c21ddd76233eca45663d98ad207b7a79d9ad6b648f"
+etag: "sha256-4ebd80e3576e00da5bcca286ff264329370ca7ef43dcad85804283df32fb69e6"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ sequenceDiagram
     participant U as 관리자
     participant FE as 인증 설정 화면
     participant BE as API 서버
-    U->>FE: 행 ⋮ 메뉴에서 "Reveal" 클릭
+    U->>FE: 행의 "Reveal" 버튼 클릭
     FE->>U: 현재 로그인 비밀번호 재확인 대화상자
     U->>FE: 비밀번호 입력
     FE->>BE: POST /api/auth-configs/:id/reveal { password }
@@ -51,16 +51,20 @@ sequenceDiagram
         BE-->>FE: 200 + config 평문 전체(한 번)
         BE->>BE: 감사 로그 auth_config.reveal 기록
         FE->>U: 평문과 Copy 버튼 표시, 30초 뒤 자동으로 지움
+    else 계정에 비밀번호 없음(OAuth 전용)
+        BE-->>FE: 401 PASSWORD_REQUIRED
     else 비밀번호 틀림
-        BE-->>FE: 401
+        BE-->>FE: 401 PASSWORD_INVALID
+    else 재확인 실패 한도 초과
+        BE-->>FE: 429 RATE_LIMITED
     else 편집자·뷰어
         BE-->>FE: 403
     end
 ```
 
-1. 행의 ⋮ 메뉴에서 "Reveal" 을 누른다. 이 항목은 관리자 이상에게만 보인다.
+1. 행의 "Reveal" 버튼을 누른다. 이 항목은 관리자 이상에게만 보인다.
 2. 현재 로그인 비밀번호를 다시 확인하는 대화상자가 뜬다.
-3. `POST /api/auth-configs/:id/reveal { password }` 를 보낸다. 통과하면 200 과 config 평문 전체를 한 번 받는다. 계정에 비밀번호가 없거나(OAuth 전용) 비밀번호가 틀리면 401 `AUTH_FAILED` 다. `AuthConfigsService.reveal` 이 `bcrypt.compare` 로 직접 비교하고 계정 본인 확인 헬퍼(`verifyPasswordForUser`)를 쓰지 않아 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 를 내지 않는다. 편집자·뷰어는 403 이다.
+3. `POST /api/auth-configs/:id/reveal { password }` 를 보낸다. 통과하면 200 과 config 평문 전체를 한 번 받는다. 재확인은 계정 본인 확인 헬퍼(`AuthService.verifyPasswordForUser`)가 하고 인증 설정을 읽기 전에 끝난다. 계정에 비밀번호가 없으면(OAuth 전용) 401 `PASSWORD_REQUIRED`, 틀리면 401 `PASSWORD_INVALID` 다. 이 라우트는 비밀번호 재확인 라우트(`@RequirePasswordRecheck()`)라 요청 빈도 한도와 사용자 단위 재확인 실패 한도가 붙고, 넘으면 429 `RATE_LIMITED` 다([HTTP API 규약 「요청 빈도 제한」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한)). 본문 `password` 는 8~128자 문자열이고 벗어나면 대조 전에 400 `VALIDATION_ERROR` 다. 화면은 `PASSWORD_REQUIRED` 면 비밀번호를 먼저 설정하라고, `PASSWORD_INVALID` 면 비밀번호가 틀렸다고, `RATE_LIMITED` 면 잠시 뒤 다시 하라고 안내한다. 편집자·뷰어는 403 이다.
 4. 화면은 평문과 "Copy" 버튼을 보이고 30초 뒤 자동으로 숨긴다.
 5. 감사 로그에 `action='auth_config.reveal'` 을 남긴다.
 
@@ -104,8 +108,16 @@ sequenceDiagram
 
 표식은 응답 `config` 에 남긴다. 인증 설정 응답에는 통합의 `credentialsStatus` 같은 상태 표시가 없다. 그래서 표식이 «읽지 못한 설정» 을 알리는 유일한 신호다. 표식을 상태 표시로 바꾸지 않기로 한 결정은 [복호화 불가 표식을 응답에 그대로 둔다](#복호화-불가-표식을-응답에-그대로-둔다) 에 있다.
 
-### 평문 보기의 비밀번호 확인 실패는 401 `AUTH_FAILED` 하나다
+### 평문 보기의 비밀번호 재확인은 계정 본인 확인 헬퍼로 한다
 
-결정일: 2026-11-27
+결정일: 2026-11-28
 
-동작은 그대로이고 「평문 보기 흐름」 3번 문장만 코드에 맞췄다. 전에는 "비밀번호가 틀리면 401" 만 적어서 계정 본인 확인 규약의 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 를 내는 것처럼 읽혔다(9번 묶음 CLE-T-WYJEAQ 발견 I2). 코드에서는 `AuthConfigsService.reveal` 이 계정의 비밀번호 해시를 `bcrypt.compare` 로 직접 비교한다. 해시가 없는 OAuth 전용 계정과 틀린 비밀번호는 둘 다 401 `AUTH_FAILED` 다. 평문 보기를 본인 확인 헬퍼(`verifyPasswordForUser`)로 옮겨 두 코드로 나눌지는 여기서 정하지 않는다. 옮기면 응답 코드가 바뀌므로 따로 초안을 쓴다.
+평문 보기 재확인을 `AuthService.verifyPasswordForUser` 로 옮겼다(CLE-T-GJ974X · CLE-T-F7PY0T). 전에는 `AuthConfigsService.reveal` 이 비밀번호 해시를 `bcrypt.compare` 로 직접 비교했다. 그래서 OAuth 전용 계정과 틀린 비밀번호가 둘 다 401 `AUTH_FAILED` 였다. 이 코드는 웹훅 인증 실패 코드라 원인이 다르면 코드도 다르다는 에러 코드 규칙 6 과 맞지 않았다. 재확인 실패 한도도 붙지 않아 비밀번호를 거듭 대입하는 요청을 막지 못했다. 이제 다른 민감 동작(TOTP 설정 · Passkey 등록 등)과 같은 코드 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 와 같은 한도를 쓴다.
+
+한도는 `@RequirePasswordRecheck()` 의 기존 값을 그대로 쓴다. 평문 보기 전용 한도나 성공 횟수 제한은 두지 않았다. 다른 재확인 라우트와 위험이 같아서 따로 둘 근거가 없다.
+
+재확인은 비밀번호만 받는다. OAuth 전용 계정은 `PASSWORD_REQUIRED` 를 받고 화면은 비밀번호를 먼저 설정하라고 안내한다. TOTP 로 대신 확인하는 안은 접었다. 다른 재확인 라우트가 비밀번호만 받으므로 평문 보기만 다른 수단을 받으면 규약이 갈린다.
+
+본문 검증을 재확인 라우트 공용 DTO 에 맞추면서 8자 미만이나 128자 초과 비밀번호는 대조 전에 400 `VALIDATION_ERROR` 가 된다. 전에는 빈 값만 400 이었다.
+
+2026-11-27 결정(평문 보기의 비밀번호 확인 실패는 401 `AUTH_FAILED` 하나다)은 그때 코드에 문서를 맞춘 것이고 이 결정으로 대체했다.
