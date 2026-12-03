@@ -2,19 +2,19 @@
 id: "CLE-NODE-CHART-EXEC"
 title: "Chart 노드 — 실행 로직과 렌더링"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CHART"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-CHART"]
 area: "CLE-NODE-PRES"
-content_hash: "1f2bffce065220701126151c45d9a47f8afe2b4363048f165baaad5492684d47"
+content_hash: "f34190bc4c6c2c2d696c518dc4723f5ec5c88bf3593b9fea7c50dd9b7766f889"
 read_as: "approved_fallback"
-task: "CLE-T-670711"
+task: "CLE-T-ETS2WE"
 source_paths: []
-mirror_sha256: "8e7bcc6d353d662cec555c184117b32f198dcc5385dfc8de64c6884e88d8c442"
-etag: "sha256-e7d055b9732d6cb511258daf92246d79d165e8a9708b1ece4328cb57a06facd0"
+mirror_sha256: "2b28ced6a54f74f2b30625607db785443fe7bdf7fd7971f0dec31bd0a8aa5e76"
+etag: "sha256-0011258bfb6a6dfe7fea3fc67e863d643a6c42c801f8cbbfcd3b120f590a821b"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-e7d055b9732d6cb511258daf92246d79d165e8a9708b1ece4328cb57a06facd0"
 2. 각 항목에서 `{ x: item[xAxis.field], y: item[yAxis.field] }` 포인트를 만든다. `yAxis` 가 없으면 `y` 를 생략한다. 항목이 객체가 아니면(숫자 · 문자열 · `null` 등) x · y 를 읽지 못한 것으로 보고 예외를 던지지 않는다. 그런 항목도 포인트 하나가 된다. 차트 유형이 bar·line·area 이고 `groupBy` 가 비어 있지 않으면 `series: String(item[groupBy] ?? '')` 를 더한다. 그룹 값이 `undefined`·`null` 인 항목은 빈 문자열 시리즈로 묶는다.
 3. `yAxis.aggregation` 이 있으면 아래 [집계 규칙](#집계-규칙)대로 같은 X 키 묶음 안에서 집계해 `data: { x, y }[]` 를 만든다. 포인트에 `series` 가 있으면 묶음 키는 (series, X) 이고 결과는 `{ x, y, series }[]` 다. 결과 순서는 묶음이 입력에서 처음 나온 순서다. `aggregation` 이 없으면 집계하지 않는다.
 4. 다중 시리즈는 시리즈마다 배열을 따로 만들지 않고 한 배열 안에서 `series` 로 구분한다(긴 형식). 화면이 그리는 규칙은 [시리즈와 색](#시리즈와-색)에 있다.
-5. 차트 그리기는 **프런트엔드가 `output.data` 와 `config.{chartType, title, xAxis, yAxis, colors}` 를 받아 직접 한다**. 에디터 실행 결과 렌더러는 recharts 로, 웹채팅 위젯은 자체 SVG 렌더러로 그린다. 백엔드는 SVG 스냅샷을 채우지 않는다. 축 라벨(`xAxis.label` · `yAxis.label`)은 웹채팅 위젯만 그리고 에디터 렌더러는 아직 그리지 않는다(미구현, CLE-T-ETS2WE).
+5. 차트 그리기는 **프런트엔드가 `output.data` 와 `config.{chartType, title, xAxis, yAxis, colors}` 를 받아 직접 한다**. 에디터 실행 결과 렌더러는 recharts 로, 웹채팅 위젯은 자체 SVG 렌더러로 그린다. 백엔드는 SVG 스냅샷을 채우지 않는다. 축 라벨(`xAxis.label` · `yAxis.label`)은 두 렌더러가 모두 그린다.
 6. **블로킹 모드**(`config.buttons.length > 0`): [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#블로킹-모드-실행-흐름) 흐름으로 입력 대기 출력을 낸다.
 7. **표시 전용**(`buttons` 가 빈 배열, 없음, 배열 아님): `out` 포트로 출력한다.
 
@@ -68,7 +68,7 @@ X 값이 겹치면(예: 같은 월이 여러 행) `yAxis.aggregation` 에 따라
 
 빈 문자열, 문자열이 아닌 값, 허용 밖의 값은 버린다. 남은 목록의 길이가 n 이면 i 번째 시리즈나 조각에 `i % n` 번째 색을 쓴다. 남은 색이 없으면 렌더러의 기본 팔레트에 같은 규칙을 쓴다. 기본 팔레트는 렌더러마다 따로 있다. 에디터는 10색(`chart-series.ts` 의 `EDITOR_DEFAULT_CHART_COLORS`), 웹채팅 위젯은 5색(`presentations.tsx` 의 `DEFAULT_CHART_COLORS`)이다.
 
-두 렌더러의 색 규칙이 같은지는 공유 픽스처 `codebase/shared-fixtures/chart/colors.json` 을 두 렌더러의 테스트가 함께 읽어 확인한다. 시리즈 묶음 규칙은 `codebase/shared-fixtures/chart/series.json` 을 에디터 · 위젯 · 백엔드 테스트가 함께 읽어 확인한다.
+두 렌더러의 색 규칙이 같은지는 공유 픽스처 `codebase/shared-fixtures/chart/colors.json` 을 두 렌더러의 테스트가 함께 읽어 확인한다. 시리즈 묶음 규칙은 `codebase/shared-fixtures/chart/series.json` 을 에디터 · 위젯 · 백엔드 테스트와 설정 화면 Preview 테스트(`chart-preview-data.test.ts`, `sum` 만)가 함께 읽어 확인한다. 데이터 고르기 · 집계 규칙(실행 로직 1~3단계)은 `codebase/shared-fixtures/chart/aggregation.json` 을 백엔드 테스트와 Preview 테스트가 함께 읽어 확인한다.
 
 ## Rationale
 
@@ -126,11 +126,12 @@ pie · donut 은 원 하나에 시리즈 하나만 보여 줄 수 있어 `groupB
 
 결정일: 2026-11-05
 
-색 허용 규칙과 시리즈 묶음 규칙은 스택마다 따로 구현한다. 사본 위치는 다음과 같다.
+색 허용 규칙과 시리즈 묶음 규칙은 스택마다 따로 구현한다. 데이터 고르기 · 집계 규칙도 설정 화면 Preview 가 프런트엔드 사본을 따로 둔다(CLE-T-ETS2WE). 사본 위치는 다음과 같다.
 
 - 색 허용 형식 `CHART_COLOR_PATTERNS` · `CHART_COLOR_MAX_LENGTH`: 에디터 `codebase/frontend/src/components/editor/run-results/renderers/chart-series.ts`, 웹채팅 위젯 `codebase/channel-web-chat/src/lib/presentation.ts`
 - 시리즈 묶음: 에디터 `chart-series.ts` 의 `toChartSeriesModel`, 위젯 `codebase/channel-web-chat/src/lib/chart-model.ts` 의 `toCartesianModel`, 백엔드 `chart.handler.ts` 의 집계
+- 데이터 고르기 · 집계: 백엔드 `chart.handler.ts` 가 정본이고, 설정 화면 Preview 의 사본은 `codebase/frontend/src/components/editor/settings-panel/node-configs/chart-preview-data.ts` 의 `toChartPreviewPoints` 다
 
-두 규칙의 기대값은 공유 픽스처 `codebase/shared-fixtures/chart/` 에 둔다. `colors.json` 은 에디터와 위젯 테스트가, `series.json` 은 에디터 · 위젯 · 백엔드 테스트가 함께 읽는다. 한쪽 구현만 바꾸면 다른 쪽 테스트가 실패한다(CLE-T-NRN1RR).
+규칙마다 기대값을 공유 픽스처 `codebase/shared-fixtures/chart/` 에 둔다. `colors.json` 은 에디터와 위젯 테스트가 읽는다. `series.json` 은 에디터 · 위젯 · 백엔드 테스트와 Preview 테스트(`codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts`, `sum` 만)가 읽는다. `aggregation.json` 은 백엔드 `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts` 와 Preview 테스트 `chart-preview-data.test.ts` 가 읽고, 데이터 고르기 · 집계 26사례의 기대값은 백엔드에서 실측해 적는다. 한쪽 구현만 바꾸면 다른 쪽 테스트가 실패한다(CLE-T-NRN1RR, `aggregation.json` 은 CLE-T-ETS2WE). 저장된 `dataSource` 경로는 Preview 가 미리 그리지 않으므로 `aggregation.json` 에 넣지 않았다([Chart 노드](CLE-NODE-CHART.md#rationale)).
 
 공유 패키지로 코드를 합치지 않았다. 새 워크스페이스 패키지를 만들면 `pnpm-workspace.yaml` 과 각 스택의 Dockerfile 에 등록해야 한다. 또 렌더러는 같은 (series, X) 의 마지막 값을 그리고 백엔드는 집계하므로 규칙이 완전히 같지 않다. 코드를 합쳐도 세 스택을 대조할 공통 기대값은 따로 있어야 한다.

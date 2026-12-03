@@ -26,6 +26,26 @@ const sharedSeriesCases = (
   }
 ).cases;
 
+/**
+ * 데이터 고르기 · 집계 규칙의 공유 사례. 에디터 설정 화면 Preview 의 집계 사본 테스트도 같은 파일을 읽는다
+ * (codebase/shared-fixtures/chart/aggregation.json). `data` 는 이 핸들러의 `output.data` 다.
+ */
+interface SharedAggregationCase {
+  name: string;
+  input: unknown;
+  config: Record<string, unknown>;
+  data: unknown[];
+}
+const SHARED_AGGREGATION_FIXTURE = resolve(
+  __dirname,
+  '../../../../../shared-fixtures/chart/aggregation.json',
+);
+const sharedAggregationCases = (
+  JSON.parse(readFileSync(SHARED_AGGREGATION_FIXTURE, 'utf8')) as {
+    cases: SharedAggregationCase[];
+  }
+).cases;
+
 describe('ChartHandler', () => {
   let handler: ChartHandler;
   let context: ExecutionContext;
@@ -392,6 +412,24 @@ describe('ChartHandler', () => {
             context,
           )) as unknown as { output: { data: unknown[] } };
           expect(result.output.data).toEqual(c.sum);
+        },
+      );
+    });
+
+    describe('공유 집계 사례 (codebase/shared-fixtures/chart/aggregation.json)', () => {
+      it('사례를 읽었다 (vacuous 방지)', () => {
+        expect(sharedAggregationCases.length).toBeGreaterThanOrEqual(20);
+      });
+
+      it.each(sharedAggregationCases.map((c) => [c.name, c] as const))(
+        '%s',
+        async (_name, c) => {
+          const result = (await handler.execute(
+            c.input,
+            c.config,
+            context,
+          )) as unknown as { output: { data: unknown[] } };
+          expect(result.output.data).toEqual(c.data);
         },
       );
     });

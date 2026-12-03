@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON-DISPLAY"
 title: "Presentation 노드 공통 — 표시 표면"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-PRES-COMMON"]
 area: "CLE-NODE-PRES"
-content_hash: "d1e0c520e46690a5e2ad06543ef3313722b39f2e8e6b0b6dcc09218eafef9703"
+content_hash: "5b8063ccb656a7a17a364b5756570f94568b9f17a8d1c8b2348354cfed591ad9"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-ETS2WE"
 source_paths: []
-mirror_sha256: "2f288de9525ecbc116b35f6430aa14b48688af928291c5f882e0e72b3a69bf66"
-etag: "sha256-0a5ea72e96f6ea45937291afd927a9ccf0e5ca0b1540fff64b16de5d748f434a"
+mirror_sha256: "8386506cdbc7857f2c49104c3d3b06e1661d1103125871e70f4d31d71d7055ea"
+etag: "sha256-f304a8ce2f9d571f8d3e2eb39e2c313d8a382b434cc7ccb808189f58be3fbdad"
 ---
 ## 개요
 
@@ -51,7 +51,7 @@ etag: "sha256-0a5ea72e96f6ea45937291afd927a9ccf0e5ca0b1540fff64b16de5d748f434a"
 | 항목 | 설명 |
 |------|------|
 | 렌더링 | 에디터는 recharts 로 `output.data` 와 `config.{chartType, title, xAxis, yAxis, colors}` 를 받아 차트를 직접 그린다. 웹채팅 위젯은 자체 SVG 렌더러로 그린다. 백엔드는 SVG 를 만들지 않는다([Chart 노드](CLE-NODE-CHART.md)) |
-| 인터랙션 | 데이터 포인트에 마우스를 올리면 값 툴팁. 축 라벨(`config.xAxis.label`·`config.yAxis.label`)은 에디터가 아직 그리지 않는다(미구현, CLE-T-ETS2WE) |
+| 인터랙션 | 데이터 포인트에 마우스를 올리면 값 툴팁. 축 라벨(`config.xAxis.label`·`config.yAxis.label`)이 공백이 아닌 문자열이면 에디터도 축 옆에 그린다 |
 | 차트 유형 | bar·line·area 는 X-Y 축 차트, pie·donut 은 라벨-값 차트 |
 | 시리즈와 색 | bar·line·area 는 포인트의 `series` 이름별로 시리즈를 나눠 그리고 범례를 보여 준다. 시리즈 묶음과 색 순서는 [Chart 노드](CLE-NODE-CHART.md#시리즈와-색) 가 정한다 |
 | 빈 데이터 | 그릴 포인트가 없으면 차트 대신 받은 출력 값을 JSON 으로 보여 준다. `output.data` 가 배열이 아니거나 빈 배열이거나 객체인 항목이 하나도 없는 경우다. 객체가 아닌 항목은 건너뛰고 나머지로 그린다. 빈 차트 대신 JSON 을 보여 주는 이유는 [Chart 노드](CLE-NODE-CHART.md#그릴-포인트가-없으면-에디터는-출력-값을-json-으로-보여-준다) 에 있다 |
