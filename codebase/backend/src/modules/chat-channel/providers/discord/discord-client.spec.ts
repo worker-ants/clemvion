@@ -64,6 +64,8 @@ describe('DiscordClient — 4xx 응답에 HTTP status 를 싣는다', () => {
       },
     });
     expect(body).toMatchObject({ ok: false, status: 403 });
+    // `code` 는 Discord 원본 필드다. 합성 body 는 HTTP status 를 `code` 로 지어내지 않는다.
+    expect((body as DiscordApiError).code).toBeUndefined();
   });
 });
 
