@@ -36,6 +36,8 @@ interface ListCase {
   name: string;
   path: () => string;
   pair: () => Pair;
+  /** 서비스의 허용 맵과 같은 허용 sort 컬럼 전부. */
+  columns: string[];
 }
 
 describe('설정 목록의 sort · order 반영 (e2e)', () => {
@@ -54,27 +56,47 @@ describe('설정 목록의 sort · order 반영 (e2e)', () => {
     {
       name: 'GET /api/auth-configs',
       path: () => '/api/auth-configs',
+      columns: ['name', 'type', 'created_at', 'updated_at', 'last_used_at'],
       pair: () => pairs.authConfig,
     },
     {
       name: 'GET /api/integrations',
       path: () => '/api/integrations',
+      columns: [
+        'name',
+        'service_type',
+        'status',
+        'created_at',
+        'updated_at',
+        'last_used_at',
+        'token_expires_at',
+      ],
       pair: () => pairs.integration,
     },
     {
       name: 'GET /api/model-configs',
       path: () => '/api/model-configs?kind=chat',
+      columns: ['name', 'provider', 'created_at', 'updated_at'],
       pair: () => pairs.modelConfig,
     },
     {
       name: 'GET /api/knowledge-bases',
       path: () => '/api/knowledge-bases',
+      columns: ['name', 'document_count', 'created_at', 'updated_at'],
       pair: () => pairs.knowledgeBase,
     },
     {
       name: 'GET /api/knowledge-bases/:id/documents',
       path: () => `/api/knowledge-bases/${pairs.knowledgeBase.oldId}/documents`,
       pair: () => pairs.document,
+      columns: [
+        'name',
+        'file_type',
+        'file_size',
+        'embedding_status',
+        'created_at',
+        'updated_at',
+      ],
     },
   ];
 
@@ -242,6 +264,15 @@ describe('설정 목록의 sort · order 반영 (e2e)', () => {
         oldId,
         newId,
       ]);
+    });
+
+    it('허용 sort 컬럼 전부가 200 으로 정렬된다', async () => {
+      for (const col of list.columns) {
+        for (const order of ['asc', 'desc']) {
+          // 컬럼명이 틀리면 SQL 오류(500)가 나므로 listIds 의 200 단언이 잡는다.
+          await listIds(list, `sort=${col}&order=${order}&limit=100`);
+        }
+      }
     });
 
     it('허용 밖 sort 는 created_at 으로 폴백하고 order 는 반영한다', async () => {

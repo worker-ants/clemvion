@@ -103,10 +103,12 @@ export class KnowledgeBaseService {
     if (search) {
       qb.andWhere('kb.name ILIKE :search', { search: `%${search}%` });
     }
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가린다.
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
     qb.orderBy(
       pickSortColumn(KB_SORT_COLUMNS, sort, 'kb.created_at'),
-      order.toUpperCase() as 'ASC' | 'DESC',
-    );
+      direction,
+    ).addOrderBy('kb.id', direction);
 
     const totalItems = await qb.getCount();
     const data = await qb
@@ -944,10 +946,12 @@ export class KnowledgeBaseService {
     if (search) {
       qb.andWhere('d.name ILIKE :search', { search: `%${search}%` });
     }
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가린다.
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
     qb.orderBy(
       pickSortColumn(DOCUMENT_SORT_COLUMNS, sort, 'd.created_at'),
-      order.toUpperCase() as 'ASC' | 'DESC',
-    );
+      direction,
+    ).addOrderBy('d.id', direction);
 
     const totalItems = await qb.getCount();
     const data = await qb

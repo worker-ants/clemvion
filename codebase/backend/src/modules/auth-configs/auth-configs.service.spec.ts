@@ -911,6 +911,7 @@ describe('AuthConfigsService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(1),
@@ -1049,6 +1050,7 @@ describe('AuthConfigsService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(0),
@@ -1062,6 +1064,7 @@ describe('AuthConfigsService', () => {
       const qb = mockListQb();
       await service.findAll(WS, {});
       expect(qb.orderBy).toHaveBeenCalledWith('ac.created_at', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('ac.id', 'DESC');
     });
 
     it.each([
@@ -1076,6 +1079,8 @@ describe('AuthConfigsService', () => {
         const qb = mockListQb();
         await service.findAll(WS, { sort, order: 'asc' });
         expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+        // 비고유 컬럼이어도 id 로 동순위를 가려 offset 페이지가 안정된다.
+        expect(qb.addOrderBy).toHaveBeenCalledWith('ac.id', 'ASC');
       },
     );
 
@@ -1737,6 +1742,7 @@ describe('AuthConfigsService', () => {
         addSelect: jest.fn().mockReturnThis(),
         innerJoinAndSelect: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
         setParameters: jest.fn().mockReturnThis(),
       });

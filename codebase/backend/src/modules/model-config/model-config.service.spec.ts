@@ -233,6 +233,7 @@ describe('ModelConfigService', () => {
         await service.findAll('ws-1', 'chat', {});
         expect(qb.orderBy).toHaveBeenCalledWith('mc.is_default', 'DESC');
         expect(qb.addOrderBy).toHaveBeenCalledWith('mc.created_at', 'DESC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('mc.id', 'DESC');
       });
 
       it.each([

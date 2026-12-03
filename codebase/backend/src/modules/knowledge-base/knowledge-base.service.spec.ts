@@ -29,6 +29,7 @@ describe('KnowledgeBaseService', () => {
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
       skip: jest.fn().mockReturnThis(),
       take: jest.fn().mockReturnThis(),
       getCount: jest.fn().mockResolvedValue(2),
@@ -52,6 +53,7 @@ describe('KnowledgeBaseService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(0),
@@ -163,6 +165,7 @@ describe('KnowledgeBaseService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(2),
@@ -192,6 +195,7 @@ describe('KnowledgeBaseService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(0),
@@ -215,6 +219,7 @@ describe('KnowledgeBaseService', () => {
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
         skip: jest.fn().mockReturnThis(),
         take: jest.fn().mockReturnThis(),
         getCount: jest.fn().mockResolvedValue(0),
@@ -229,6 +234,7 @@ describe('KnowledgeBaseService', () => {
         const qb = mockListQb(mockKbRepo);
         await service.findAll('ws-1', {});
         expect(qb.orderBy).toHaveBeenCalledWith('kb.created_at', 'DESC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('kb.id', 'DESC');
       });
 
       it.each([
@@ -242,6 +248,7 @@ describe('KnowledgeBaseService', () => {
           const qb = mockListQb(mockKbRepo);
           await service.findAll('ws-1', { sort, order: 'asc' });
           expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+          expect(qb.addOrderBy).toHaveBeenCalledWith('kb.id', 'ASC');
         },
       );
 
@@ -266,6 +273,7 @@ describe('KnowledgeBaseService', () => {
         const qb = mockListQb(mockDocRepo);
         await service.findDocuments('kb-1', 'ws-1', {});
         expect(qb.orderBy).toHaveBeenCalledWith('d.created_at', 'DESC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('d.id', 'DESC');
       });
 
       it.each([
@@ -281,6 +289,7 @@ describe('KnowledgeBaseService', () => {
           const qb = mockListQb(mockDocRepo);
           await service.findDocuments('kb-1', 'ws-1', { sort, order: 'asc' });
           expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+          expect(qb.addOrderBy).toHaveBeenCalledWith('d.id', 'ASC');
         },
       );
 

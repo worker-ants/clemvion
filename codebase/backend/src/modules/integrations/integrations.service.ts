@@ -730,10 +730,12 @@ export class IntegrationsService {
     }
 
     // 허용 밖 sort 는 created_at 으로 폴백한다(CONV-URL §4.1 규칙 2).
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가린다. NULL 위치는 PostgreSQL 기본을 따른다.
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
     qb.orderBy(
       pickSortColumn(INTEGRATION_SORT_COLUMNS, sort, 'i.created_at'),
-      order.toUpperCase() as 'ASC' | 'DESC',
-    );
+      direction,
+    ).addOrderBy('i.id', direction);
 
     const totalItems = await qb.getCount();
     const rows = await qb

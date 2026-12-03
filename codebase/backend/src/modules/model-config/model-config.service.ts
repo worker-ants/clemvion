@@ -106,10 +106,10 @@ export class ModelConfigService {
       qb.andWhere('mc.name ILIKE :search', { search: `%${search}%` });
     }
     // 기본 설정 카드는 정렬과 무관하게 맨 앞에 둔다.
-    qb.orderBy('mc.is_default', 'DESC').addOrderBy(
-      ModelConfigService.resolveOrderBy(sort),
-      order.toUpperCase() as 'ASC' | 'DESC',
-    );
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    qb.orderBy('mc.is_default', 'DESC')
+      .addOrderBy(ModelConfigService.resolveOrderBy(sort), direction)
+      .addOrderBy('mc.id', direction);
 
     const [data, totalItems] = await qb
       .skip((page - 1) * limit)

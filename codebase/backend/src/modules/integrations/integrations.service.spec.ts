@@ -3381,6 +3381,7 @@ describe('IntegrationsService', () => {
       integrationRepo.createQueryBuilder.mockReturnValue(qb);
       await service.findAll('ws-1', 'user-1', {});
       expect(qb.orderBy).toHaveBeenCalledWith('i.created_at', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('i.id', 'DESC');
     });
 
     it.each([
@@ -3398,6 +3399,7 @@ describe('IntegrationsService', () => {
         integrationRepo.createQueryBuilder.mockReturnValue(qb);
         await service.findAll('ws-1', 'user-1', { sort, order: 'asc' });
         expect(qb.orderBy).toHaveBeenCalledWith(col, 'ASC');
+        expect(qb.addOrderBy).toHaveBeenCalledWith('i.id', 'ASC');
       },
     );
 

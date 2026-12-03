@@ -215,9 +215,12 @@ export class AuthConfigsService {
     if (search) {
       qb.andWhere('ac.name ILIKE :search', { search: `%${search}%` });
     }
-    qb.orderBy(
-      AuthConfigsService.resolveOrderBy(sort),
-      order.toUpperCase() as 'ASC' | 'DESC',
+    const direction = order.toUpperCase() as 'ASC' | 'DESC';
+    // 정렬 컬럼이 유일하지 않으므로 id 로 동순위를 가려 offset 페이지가 흔들리지 않게 한다.
+    // NULL 위치는 PostgreSQL 기본(ASC 는 NULLS LAST, DESC 는 NULLS FIRST)을 따른다.
+    qb.orderBy(AuthConfigsService.resolveOrderBy(sort), direction).addOrderBy(
+      'ac.id',
+      direction,
     );
 
     const totalItems = await qb.getCount();
