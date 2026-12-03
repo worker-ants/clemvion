@@ -212,7 +212,8 @@ type StreamClaim =
  * (부팅은 계속한다. 이유는 `applyConfig` 첫 분기 주석, CLE-T-6AFCCP).
  *
  * > 첫 판은 "`applyConfig` 가 자기 자리에서 실패한다" 고 적었다 — **거짓이다.**
- * > 정정 이력은 `4-security.md` **§R7** 참고(같은 서술을 여기 되풀이하지 않는다).
+ * > 정정 이력은 CLE-WEBCHAT-SECURITY Rationale 「`apiBase` 스킴 검증은 두 입력 경로 모두에 건다」
+ * > 참고(같은 서술을 여기 되풀이하지 않는다).
  *
  * @param raw - `apiBase` 원본(null/undefined 가능).
  * @param source - 경고 문구용 입력 경로 이름.
