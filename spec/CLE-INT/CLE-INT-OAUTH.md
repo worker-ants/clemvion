@@ -2,19 +2,19 @@
 id: "CLE-INT-OAUTH"
 title: "OAuth 연결과 토큰 갱신"
 type: "feature"
-version: 19
+version: 20
 status: "approved"
 requirements: ["REQ-INTOAUTH-001", "REQ-INTOAUTH-002", "REQ-INTOAUTH-003", "REQ-INTOAUTH-004", "REQ-INTOAUTH-005", "REQ-INTOAUTH-006", "REQ-INTOAUTH-007", "REQ-INTOAUTH-008", "REQ-INTOAUTH-009", "REQ-INTOAUTH-010", "REQ-INTOAUTH-011", "REQ-INTOAUTH-012", "REQ-INTOAUTH-013", "REQ-INTOAUTH-014", "REQ-INTOAUTH-015", "REQ-INTOAUTH-016", "REQ-INTOAUTH-017", "REQ-INTOAUTH-018", "REQ-INTOAUTH-019", "REQ-INTOAUTH-020", "REQ-INTOAUTH-021", "REQ-INTOAUTH-022", "REQ-INTOAUTH-023", "REQ-INTOAUTH-024", "REQ-INTOAUTH-025", "REQ-INTOAUTH-026", "REQ-INTOAUTH-027", "REQ-INTOAUTH-028", "REQ-INTOAUTH-029", "REQ-INTOAUTH-030", "REQ-INTOAUTH-031", "REQ-INTOAUTH-032", "REQ-INTOAUTH-033", "REQ-INTOAUTH-034", "REQ-INTOAUTH-035", "REQ-INTOAUTH-036", "REQ-INTOAUTH-037", "REQ-INTOAUTH-038", "REQ-INTOAUTH-039", "REQ-INTOAUTH-040", "REQ-INTOAUTH-041", "REQ-INTOAUTH-042", "REQ-INTOAUTH-043", "REQ-INTOAUTH-044", "REQ-INTOAUTH-045", "REQ-INTOAUTH-046", "REQ-INTOAUTH-047", "REQ-INTOAUTH-048", "REQ-INTOAUTH-049", "REQ-INTOAUTH-050", "REQ-INTOAUTH-051", "REQ-INTOAUTH-052", "REQ-INTOAUTH-053", "REQ-INTOAUTH-054", "REQ-INTOAUTH-055", "REQ-INTOAUTH-056", "REQ-INTOAUTH-057", "REQ-INTOAUTH-058", "REQ-INTOAUTH-059", "REQ-INTOAUTH-060", "REQ-INTOAUTH-061", "REQ-INTOAUTH-062", "REQ-INTOAUTH-063", "REQ-INTOAUTH-064", "REQ-INTOAUTH-065", "REQ-INTOAUTH-066", "REQ-INTOAUTH-067", "REQ-INTOAUTH-068", "REQ-INTOAUTH-069", "REQ-INTOAUTH-070", "REQ-INTOAUTH-071", "REQ-INTOAUTH-072"]
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "791d1bde4b41598590b2d1c3e0fa6ac817963392d827199a41529067712458d9"
+content_hash: "b508620aa7ce5aa65b6a42c64ee5f82080f86f1b7a8f8841298f84eb00f7d61c"
 read_as: "approved_fallback"
-task: "CLE-T-24PRNR"
+task: "CLE-T-TQ9Q0H"
 source_paths: ["spec/2-navigation/4-integration.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/5-integration.md"]
-mirror_sha256: "53017991fc3757dbeccaa5ae64000e54bf676deba83d8be10ed828bd55d3231e"
-etag: "sha256-49c50ef86dc7f8d39865cd8c8bda804fd44766e641f8e9926a2812687838145f"
+mirror_sha256: "84ee831a86db78a9d6a48590ebc6d0846b415251d433671a68c275c8383564c8"
+etag: "sha256-f3e51b31cfc11daea5657ea6bd0228250f21ff2f81a4a6fe2f56e678e99f9883"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/4-integration.md` (§3.2 OAuth 흐름, §3.5, §4.4, §9.2 OAuth·설치 행, §10, 관련 Rationale), `spec/data-flow/5-integration.md` (§1.2 진입점 표, §1.2.1 보안 계층, §2.2), `spec/4-nodes/4-integration/_product-overview.md` (INT-AU-01·04·06), `spec/2-navigation/_product-overview.md` (NAV-IN-03) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -103,7 +103,7 @@ etag: "sha256-49c50ef86dc7f8d39865cd8c8bda804fd44766e641f8e9926a2812687838145f"
 - REQ-INTOAUTH-066 WHEN `oauth/begin` 이 설치 대기 행을 다시 쓰면 THE SYSTEM SHALL 그 행을 잠근 뒤 재사용 권한을 판정하고 같은 트랜잭션에서 덮어쓴다. MakeShop 은 같은 `(workspace_id, client_id)` 의 begin 을 트랜잭션 잠금으로 줄 세운다.
 - REQ-INTOAUTH-067 WHEN Cafe24 Private·MakeShop `oauth/begin` 이 설치 대기 행을 만들거나 다시 쓰면 THE SYSTEM SHALL 응답에 그 행의 공개 범위 `scope` 를 싣는다.
 - REQ-INTOAUTH-068 WHEN 중복 사전 감지, `oauth/begin`, 설치 엔드포인트, 설치 토큰 불일치 회복이 같은 상점의 Cafe24·MakeShop 통합을 찾으면 THE SYSTEM SHALL 설치 기한이 지나 만료된 행(`status='expired'`, `status_reason='install_timeout'`)을 빼고 찾는다. `mall_id` 컬럼이 비어 `credentials.mall_id` 로 상점을 맞추는 행도 같다.
-- REQ-INTOAUTH-069 IF 설치 엔드포인트 처리 중 에러 코드가 없고 `HttpException` 도 아닌 예외가 나면 THE SYSTEM SHALL 500 `CAFE24_INSTALL_FAILED`·`MAKESHOP_INSTALL_FAILED` 와 고정 문구로 답하고 예외 원문은 `requestId` 와 함께 서버 로그에만 남긴다.
+- REQ-INTOAUTH-069 IF 설치 엔드포인트 처리 중 에러 코드가 없고 `HttpException` 도 아닌 예외가 나면 THE SYSTEM SHALL 500 `CAFE24_INSTALL_FAILED`·`MAKESHOP_INSTALL_FAILED` 와 고정 문구로 답하고 예외 원문은 `requestId` 와 함께 서버 로그에만 남긴다. 잠금 대기 상한 초과(`55P03`)는 503 이다([예외](CLE-INT-OAUTH-PENDING.md#설치-대기-행-잠금에-대기-상한을-걸고-설치-콜백도-같은-잠금을-쓴다)).
 - REQ-INTOAUTH-070 WHEN 설치 엔드포인트가 실패로 답하면 THE SYSTEM SHALL JSON 본문과 HTML 페이지 모두에 응답마다 새로 발급한 `requestId` 를 싣는다.
 - REQ-INTOAUTH-071 IF `oauth/begin` 이 `new` 가 아닌 모드로 받은 본문의 `service` 가 대상 통합(`integrationId`)의 서비스 유형과 다르거나 Cafe24 본문의 상점 식별자·앱 유형이 대상 통합의 `credentials.mall_id`·`credentials.app_type` 과 다르면 THE SYSTEM SHALL state 를 만들지 않고 400 `OAUTH_TARGET_MISMATCH` 로 거절한다.
 - REQ-INTOAUTH-072 IF MakeShop 통합에 통합 재인증이나 추가 권한 요청을 하면 THE SYSTEM SHALL 400 `MAKESHOP_CREDENTIALS_REQUIRED` 로 거절한다.

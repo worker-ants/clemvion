@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTMGMT"
 title: "에러 코드 카탈로그 — 통합 관리 · OAuth"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "fe7765007ecf7f5b3565601aa46d977881898e589724c10d456c9316e067105e"
+content_hash: "984becc17295f1b396fc837fe09c912996c5d7306b7414746151be554e8242d9"
 read_as: "approved_fallback"
-task: "CLE-T-GR5DFJ"
+task: "CLE-T-TQ9Q0H"
 source_paths: []
-mirror_sha256: "f69215bb502ed2fd9179f4a2ed075a2765b91a8f0615623ca739f650a6d36843"
-etag: "sha256-91ac29c4d81a9ff32a2290edc80959d5bd3d6f21aba50ce1aea78e28f76e6380"
+mirror_sha256: "42b33cfe7e735b9cf7b8df787e29929d243726f25591b13a2461f214859587a2"
+etag: "sha256-328207f837b1a867d9b7854eac8c900bfcfff5fe27919c3da9d3d297fa906897"
 ---
 ## 개요
 
@@ -58,7 +58,7 @@ etag: "sha256-91ac29c4d81a9ff32a2290edc80959d5bd3d6f21aba50ce1aea78e28f76e6380"
 | `CAFE24_INSTALL_REPLAY` · `MAKESHOP_INSTALL_REPLAY` | 400 | 설치 요청의 `timestamp` 가 ±5분 밖이거나 해석되지 않음, 또는 같은 요청을 다시 보냄(nonce 재사용) | [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url) |
 | `CAFE24_INSTALL_INVALID_HMAC` | 403 | HMAC 검증 실패, 통합에 `client_secret` 이 없음, 또는 요청의 `mall_id` · 앱 유형이 토큰의 통합과 다름. IP 실패로 센다 | [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url) |
 | `MAKESHOP_INSTALL_INVALID_HMAC` | 403 | HMAC 검증 실패, 통합에 시크릿이 없음, 또는 요청의 `shop_uid` 가 토큰의 통합과 다름. IP 실패로 센다 | [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url) |
-| `CAFE24_INSTALL_FAILED` · `MAKESHOP_INSTALL_FAILED` | 예외의 상태 · 500 | 설치 처리 중 코드가 없는 실패가 남. 코드가 없는 4xx `HttpException` 이면 그 상태와 메시지를 싣는다. 5xx `HttpException` 이면 그 상태로 답하고 메시지는 고정 문구로 가린다. 그 밖의 예외(DB · 런타임 오류 등)는 500 과 고정 문구로 답하고 예외 원문은 `requestId` 와 함께 서버 로그에만 남긴다. IP 실패로 세지 않는다 | [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url) |
+| `CAFE24_INSTALL_FAILED` · `MAKESHOP_INSTALL_FAILED` | 예외의 상태 · 500 | 설치 처리 중 코드가 없는 실패가 남. 코드가 없는 4xx `HttpException` 이면 그 상태와 메시지를 싣는다. 5xx `HttpException` 이면 그 상태로 답하고 메시지는 고정 문구로 가린다. 그 밖의 예외(DB · 런타임 오류 등)는 500 과 고정 문구로 답하고([`55P03` 은 503](../CLE-INT/CLE-INT-OAUTH-PENDING.md#설치-대기-행-잠금에-대기-상한을-걸고-설치-콜백도-같은-잠금을-쓴다)) 예외 원문은 `requestId` 와 함께 서버 로그에만 남긴다. IP 실패로 세지 않는다 | [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url) |
 | `MAKESHOP_ALREADY_CONNECTED` | 409 | MakeShop 설치에서 같은 워크스페이스에 같은 `shop_uid` 의 연결된 MakeShop 통합이 이미 있음. 사전 검사와 상점 식별자 UNIQUE 경합에서 난다. 응답에 기존 통합의 ID 를 싣지 않는다 | [통합 관리 — API 와 에러 코드 「에러 코드」](../CLE-INT/CLE-INT-MANAGE-API.md#에러-코드), [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url) |
 | `MAKESHOP_INVALID_SHOP_UID` | 400 · 없음 (노드 `output.error.code`) | `shop_uid` 형식 위반. 설치 엔드포인트는 400 으로 답하고 MakeShop 노드는 에러 포트로 낸다 | [설치 우선 흐름과 App URL 「설치 엔드포인트 (App URL)」](../CLE-INT/CLE-INT-OAUTH-INSTALL.md#설치-엔드포인트-app-url), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | `OAUTH_STATE_EXPIRED` | 없음 (통합 `last_error.code`, 콜백 팝업 payload `code`) | 콜백의 state 가 만료됨. `new` 모드 state 는 통합이 없어 HTML 로만 끝난다 | [팝업 연결과 콜백 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH-CALLBACK.md#에러-매핑) |
