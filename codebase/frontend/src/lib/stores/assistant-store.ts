@@ -130,12 +130,6 @@ interface AssistantState {
   reset: () => void;
 }
 
-/**
- * Convert a persisted message from the server into the in-memory shape the
- * panel renders. Plan cards are reconstructed from the `plan` JSON snapshot,
- * and step statuses are re-derived from tool_calls that reference the plan
- * step ids.
- */
 /** 메시지 요청이 `ASSISTANT_SESSION_NOT_FOUND`(세션 삭제)로 거절됐는가. */
 function isSessionNotFound(error: unknown): boolean {
   return (
@@ -144,6 +138,12 @@ function isSessionNotFound(error: unknown): boolean {
   );
 }
 
+/**
+ * Convert a persisted message from the server into the in-memory shape the
+ * panel renders. Plan cards are reconstructed from the `plan` JSON snapshot,
+ * and step statuses are re-derived from tool_calls that reference the plan
+ * step ids.
+ */
 export function hydrateMessage(
   msg: AssistantMessageData,
 ): AssistantDisplayMessage {
