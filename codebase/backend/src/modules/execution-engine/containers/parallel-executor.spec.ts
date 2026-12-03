@@ -458,11 +458,14 @@ describe('ParallelExecutor', () => {
       expect(result.failures).toHaveLength(0);
     });
 
+    // 분기는 한도 이유가 아닌 다른 에러를 던진다. 가드가 없으면 `stop` 은 그 에러를, `cancel-others-on-fail` 은
+    // 이름이 `AbortError` 가 아닌 첫 실패(그 에러)를 던지므로 이 단언이 깨진다.
     it.each(['stop', 'cancel-others-on-fail'] as const)(
-      'propagates the time limit reason under errorPolicy=%s',
+      'throws the time limit reason before errorPolicy=%s picks a branch failure',
       async (errorPolicy) => {
         const controller = new AbortController();
         const reason = new SubWorkflowTimeoutAbortReason(1_000);
+        const branchError = new Error('branch failed after the time limit');
         const result = await executor
           .execute(
             {
@@ -475,7 +478,7 @@ describe('ParallelExecutor', () => {
             async (branchIndex) => {
               if (branchIndex === 0) {
                 controller.abort(reason);
-                throw reason;
+                throw branchError;
               }
             },
             undefined,
