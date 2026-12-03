@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, type Dispatch } from "react";
 import {
   EiaClient,
   EiaError,
+  classifyCommandError,
   isTerminalAuthError,
   redactToken,
-  classifyCommandError,
   validationFieldErrors,
   type EventSourceLike,
 } from "@/lib/eia-client";
@@ -19,224 +19,29 @@ import type {
 } from "@/lib/eia-types";
 import { parseAiMessage, parseMessage, parseWaitingForInput } from "@/lib/eia-events";
 import { threadToMessages } from "@/lib/conversation";
-import { stripTrailingSlash } from "@/lib/api-base";
-import { clearSession, loadSession, saveSession, type PersistedSession } from "@/lib/session-store";
+import { clearSession, loadSession, saveSession } from "@/lib/session-store";
 import {
   isTextInputSurface,
   type PendingInteraction,
   type WidgetAction,
   type WidgetPhase,
 } from "@/lib/widget-state";
-import { WIDGET_STRINGS } from "@/lib/i18n";
-import { detectHostOrigin, type BootMessage } from "./host-bridge";
-import { useTokenRefresh } from "./use-token-refresh";
-import { useSessionGenerations, type BootAttempt } from "./use-session-generations";
+import {
+  TERMINAL_EVENTS,
+  decideAfterSeed,
+  errMessage,
+  isEmbedAllowed,
+  sseErrorDetail,
+  type SeedOptions,
+  type SeedOutcome,
+  type SeedTailDecision,
+  type SessionRef,
+  type StreamClaim,
+} from "./eia-session-helpers";
+import type { BootMessage } from "./host-bridge";
 import { usePendingMessageQueue } from "./use-pending-message-queue";
-
-interface EmbedConfig {
-  allowlist: string[];
-  enforce: boolean;
-}
-
-/** 임베드 설정 조회 — 공개 GET, TransformInterceptor `{ data }` 래핑 해제. 실패 시 null(=제한 없음 취급). */
-async function fetchEmbedConfig(
-  apiBase: string,
-  triggerEndpointPath: string,
-): Promise<EmbedConfig | null> {
-  try {
-    const base = stripTrailingSlash(apiBase);
-    const res = await fetch(
-      `${base}/api/hooks/${encodeURIComponent(triggerEndpointPath)}/embed-config`,
-    );
-    if (!res.ok) return null;
-    const json = (await res.json()) as { data?: EmbedConfig } & Partial<EmbedConfig>;
-    return (json.data ?? (json as EmbedConfig)) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 임베드 soft 검증(4-security §3-①) — 호스트 origin 이 워크스페이스 allowlist 에 있는지.
- * soft 컨트롤이므로 **fail-open**: 설정 조회 실패·enforce 꺼짐·호스트 origin 미탐지 시 허용한다
- * (정당한 임베드를 네트워크/환경 이유로 깨지 않는다). enforce=true 이고 호스트가 불일치할 때만 차단.
- */
-async function isEmbedAllowed(
-  apiBase: string,
-  triggerEndpointPath: string,
-  win: Window = window,
-): Promise<boolean> {
-  const cfg = await fetchEmbedConfig(apiBase, triggerEndpointPath);
-  if (!cfg || !cfg.enforce || cfg.allowlist.length === 0) return true;
-  const host = detectHostOrigin(win);
-  if (!host) return true; // 호스트 origin 미탐지(직접 로드 등) → soft 허용.
-  return cfg.allowlist.includes(host);
-}
-
-/** execution 종료를 알리는 SSE 이벤트명 — 도착 시 스트림·타이머·세션을 정리하고 ENDED 로 전이. */
-const TERMINAL_EVENTS = [
-  "execution.completed",
-  "execution.failed",
-  "execution.cancelled",
-] as const;
-
-/** 위젯 내부 세션 핸들 — 저장 세션(session-store)과 동일 shape 라 PersistedSession 을 재사용. */
-type SessionRef = PersistedSession;
-
-/**
- * `seedWaitingFromStatus` 의 결과 — 호출부가 후속 `openStream`/`scheduleRefresh` 를 진행할지 판정한다.
- * `"continue"` 외에는 **반드시 중단**해야 한다(무효 토큰 SSE 재오픈·종료 세션 storage 부활·새 대화
- * 스트림 탈취 방지). boolean 이었을 때는 "정상 시드"와 "stale 폐기"가 같은 `false` 로 뭉개져
- * 호출부가 구분할 수 없었다 (ai-review 2026-07-17 02_31_18 W2).
- */
-export type SeedOutcome =
-  /**
-   * 종료 확정됨(`finalizeEnded` 수행) — 스냅샷이 terminal 이거나, REST 오류가 **복구 불가**
-   * 로 판명된 경우(`404`, 그리고 refresh 재시도까지 실패한 `401`·`410` — §3.1-2·§R4).
-   */
-  | "ended"
-  /**
-   * await 사이 세션이 교체·초기화됐거나, 재동기화 조회가 뜬 사이 명령을 보냈다(`opts.commandSeq`) →
-   * 응답을 폐기함(아무 상태도 안 건드림).
-   */
-  | "stale"
-  /** 정상(표면 시드 완료 또는 시드할 표면 없음, soft-fail 포함) → 호출부 진행 가능. */
-  | "continue"
-  /**
-   * `401` 복구가 **일시적 이유로** 실패함(네트워크·5xx — `401`/`410` 이 아님).
-   *
-   * 호출부는 **스트림만 건너뛰고 `scheduleRefresh` 는 건다.** 두 부작용이 반대 방향이라
-   * 기존 갈래로 뭉갤 수 없다:
-   * - `"continue"` 로 두면 **거부된 토큰으로 SSE 를 연다**(`16_42_07` side_effect CRITICAL).
-   * - `"stale"` 로 두면 호출부가 `scheduleRefresh` 까지 건너뛰는데, 그건 이 세션의 **유일한**
-   *   주기 갱신 예약 지점이라 복구 사이클이 아예 없어져 스피너에 영구 고착된다
-   *   (`16_56_39` security·side_effect CRITICAL — 내가 `"stale"` 로 고치며 만든 결함).
-   *
-   * 즉 "스트림은 **지금은** 안 되지만 세션은 살아 있다" 를 뜻한다. **미뤄 둔 스트림은
-   * `deferredStreamRef` 에 기록되고, `useTokenRefresh` 의 `onRefreshed` 가 토큰을 되살리면
-   * 그때 열린다** — 이 배선이 없을 때 이 문장은 "갱신은 기대할 수 있다" 로 적혀 있었고,
-   * 실제로는 (a) 갱신이 성공해도 `openStream` 을 부르는 자리가 없었고 (b) 갱신이 한 번 더
-   * 실패하면 재예약조차 없어 사이클이 죽었다 — **문서한 보장이 구현보다 넓었다**
-   * (ai-review `17_15_33_2` requirement CRITICAL. 둘 다 닫았다).
-   */
-  | "refresh_deferred";
-
-/** `seedWaitingFromStatus` 의 옵션. 필드마다의 뜻은 그 함수 JSDoc 의 `@param` 이 정본이다. */
-type SeedOptions = {
-  allowWhileStreaming?: boolean;
-  keepCommandFeedback?: boolean;
-  commandSeq?: number;
-};
-
-/**
- * seed 결과를 받은 호출부가 **후속 배선을 중단해야 하는가**.
- *
- * 화이트리스트(허용값만 열거)라 **fail-closed** 다 — `SeedOutcome` 에 갈래가 늘어도 이 함수를
- * 고치지 않으면 그 값은 자동으로 "중단" 이 된다. 타입 JSDoc 이 명문화한 불변식과 같은 방향이다.
- *
- * **헬퍼로 뽑은 이유**: 같은 조건식이 호출부 2곳(`start()`·`applyConfig`)에 리터럴로 복제돼
- * 있었다. 5번째 갈래가 "continue 처럼 진행해야 하는" 의미로 추가되면 두 곳을 함께 고쳐야
- * 하는데 컴파일러가 그걸 알려주지 않는다. **"가드를 한쪽에만 적용" 은 이 파일이 반복해 낸
- * 결함이고 이번 티켓에서만 두 번 밟았다**(ai-review `16_09_40`·`16_56_39` CRITICAL 둘 다
- * 호출부 비대칭이 원인이었다). 조건을 한 곳에 두면 그 자리가 사라진다.
- *
- * **뮤테이션 메모**: 화이트리스트를 블랙리스트(`o === "ended" || o === "stale"`)로 바꾸는
- * 뮤턴트는 **생존이 정상**이다 — 현재 union 이 네 리터럴로 닫혀 있어 두 식이 동치다. 이 함수의
- * 값은 지금의 동치성이 아니라 **다섯 번째 갈래가 생겼을 때 어느 쪽으로 기우는가**에 있다
- * (ai-review `17_15_33_2` → `17_25_34_2` maintainability).
- *
- * @internal — unit-test seam only. **통합 테스트만으로는 이 함수의 오판정을 못 가른다** —
- *   `"stale"` 을 `"continue"` 로 바꾸는 뮤턴트가 위젯 스위트 418건을 전부 통과했다(실측,
- *   ai-review `10_41_08` testing). `start()` 호출부는 후행 `isStale(gen)` 재검사로 구조적으로
- *   방어되지만 `applyConfig` 는 다른 축(`isAttemptStale`)이라 같은 동치가 서지 않는다.
- *
- * **다섯 번째 갈래를 추가하려는 사람에게**: 이 헬퍼만 고치면 끝이 아니다. 바로 아래
- * {@link shouldDeferStreamAfterSeed} 는 `switch` 로 네 갈래를 모두 나열하므로 새 갈래를 넣으면
- * 컴파일이 깨진다. 그 자리에서 스트림을 미룰지 정한다. 두 호출부(`start()`·`applyConfig`)의
- * 꼬리 블록(`live` 재확인 → `deferredStreamRef` 세팅 → 조건부 `openStream` → `scheduleRefresh`)은
- * 통째로 합치지 않았다. 이유는 그 함수 JSDoc 에 있다(CLE-T-9FTSZW).
- */
-export function shouldAbortAfterSeed(outcome: SeedOutcome): boolean {
-  return outcome !== "continue" && outcome !== "refresh_deferred";
-}
-
-/**
- * seed 뒤 꼬리 블록이 **스트림을 미뤄야 하는가**(`"refresh_deferred"` 면 참). 호출부는
- * {@link shouldAbortAfterSeed} 로 먼저 멈출지 판정하고, 멈추지 않을 때만 이 값을 본다.
- *
- * **꼬리 블록에서 이것만 뽑았다(CLE-T-9FTSZW 부분 추출 검토).** 두 호출부는 `SeedOutcome` 을
- * 리터럴로 비교하던 자리가 둘이었고, 그 자리가 다섯 번째 갈래를 놓칠 수 있는 곳이었다. 여기서는
- * 네 갈래를 `switch` 로 모두 나열해 새 갈래가 생기면 컴파일이 깨진다.
- *
- * 나머지는 호출부에 남겼다. 두 호출부가 실제로 다르기 때문이다.
- * - `live`: `start()` 는 `sessionRef.current` 가 비면 멈추고 `applyConfig` 는 복원한 `saved` 로 폴백한다.
- * - checkpoint: `applyConfig` 만 `clientRef` null 가드 안에서 `isAttemptStale(attempt)` 를 한 번 더 본다.
- *   `start()` 는 world 축(`isStale(gen)`)만 본다.
- * - `openStream` · `scheduleRefresh`: 부작용이고 checkpoint 바로 뒤 동기 구간에 있어야 한다.
- *   `runApplyConfig` 의 catch 가드가 그 순서에 기댄다.
- * 하나로 합치면 이 차이가 매개변수 뒤로 숨는다. 그 차이를 놓친 것이 이 파일군이 반복해 낸 결함이다.
- *
- * @internal — unit-test seam only.
- */
-export function shouldDeferStreamAfterSeed(outcome: SeedOutcome): boolean {
-  switch (outcome) {
-    case "refresh_deferred":
-      return true;
-    case "continue":
-      return false;
-    case "ended":
-    case "stale":
-      // 호출부는 `shouldAbortAfterSeed` 로 이미 멈췄다. 미룰 스트림이 없다.
-      return false;
-    default: {
-      const unhandled: never = outcome;
-      return unhandled;
-    }
-  }
-}
-
-/**
- * `openStream` 의 결과 — 호출부가 `scheduleRefresh()` 같은 후속 배선을 진행할지 판정한다.
- * **`"already_owned"` 만 중단**이고 나머지는 진행이다.
- *
- * `SeedOutcome` 과 **같은 이유로** union 이다. 첫 판은 `boolean` 이었는데, 그러면 "실제로 열었다"
- * 와 "열 게 없어 그냥 통과시켰다(client 미확립)" 가 같은 `true` 로 뭉개진다 — 이 파일이
- * `SeedOutcome` 도입 때 이미 명문화한 그 안티패턴이다(위 주석: "정상 시드"와 "stale 폐기"가
- * 같은 `false` 로 뭉개져 호출부가 구분할 수 없었다). 시그니처만 보고 호출부를 쓰는 다음 사람이
- * `if (!openStream(...)) return;` 를 "열기 실패 시 중단" 으로 오독하기 쉽고, 세 번째 요구
- * (텔레메트리·테스트 단언)가 생기면 그 boolean 을 다시 쪼개야 한다 — 같은 리팩터의 반복이다.
- * (ai-review 12_39_25 maintainability.)
- */
-type StreamClaim =
-  /** 이 호출이 SSE 를 열었다. */
-  | "opened"
-  /** 다른 시도가 이미 소유 중 → **호출부는 중단**한다(후속 배선도 그쪽 몫). */
-  | "already_owned"
-  /** `client` 미확립(부팅 전) → 열지 못했으나 **넘겨받힌 것도 아니다**. 호출부는 진행한다. */
-  | "no_client";
-
-/**
- * SSE `error` 이벤트에서 **토큰 없이 진단 가치가 있는 부분만** 뽑는다.
- *
- * 첫 판은 `e.type` 만 남겼는데 그건 **죽은 필드**다 — `EventSource` 의 error 이벤트는 스펙상
- * 항상 `"error"` 라 정보량이 0 이고, "토큰을 안 찍는다" 는 목적은 달성해도 원래 이 로그가
- * 존재하던 이유(CORS 미허용·네트워크 차단 진단)를 없앤다
- * (ai-review `10_02_22` side_effect·requirement).
- *
- * `readyState` 는 그 자리를 대신한다 — `0`(CONNECTING, 재연결 중) / `1`(OPEN) / `2`(CLOSED,
- * 재연결 포기)로 "일시적 끊김인가 확정 실패인가" 가 갈린다. URL 도 토큰도 담지 않는다.
- *
- * @internal — unit-test seam only. 회귀는 `use-widget.test.ts` 가 직접 겨냥한다(통합 회귀는
- *   토큰 미노출만 보므로 이 추출 로직을 뭉개도 초록이었다 — ai-review `10_24_54` testing).
- */
-export function sseErrorDetail(e: unknown): string {
-  const target = e && typeof e === "object" ? (e as { target?: unknown }).target : null;
-  const readyState =
-    target && typeof target === "object" && "readyState" in target
-      ? (target as { readyState: unknown }).readyState
-      : null;
-  return readyState === null ? "error" : `error (readyState=${String(readyState)})`;
-}
+import { useSessionGenerations, type BootAttempt } from "./use-session-generations";
+import { useTokenRefresh } from "./use-token-refresh";
 
 /** `useEiaSession` 이 소유자(`useWidget`)에게서 받는 것. 함수는 모두 **stable identity 전제**다. */
 export interface EiaSessionDeps {
@@ -742,7 +547,7 @@ export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfi
    *   끝내지 않게 하는 경계이고,
    *   회귀 테스트가 그 경계를 고정한다.
    *
-   * @returns {@link SeedOutcome} — 중단 판정은 {@link shouldAbortAfterSeed} 가 소유한다.
+   * @returns {@link SeedOutcome} — 꼬리 블록 판정은 `decideAfterSeed` 가 소유한다.
    *   **`"ended"`·`"stale"` 이면 호출부는 후속 `openStream`/`scheduleRefresh` 를 둘 다
    *   건너뛴다.** `"ended"`(스냅샷 terminal **또는 복구 불가 REST 오류** — `404`·재시도 실패한
    *   `401`/`410`)는 무효 토큰 SSE 재오픈·종료 세션 storage 부활을 막고, `"stale"`(await 사이
@@ -973,34 +778,22 @@ export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfi
         // race(§R6) 보정 — 첫 waiting 이벤트가 SSE 구독 전 emit 되어도:
         // (1) getStatus 로 현재 표면을 시드하고, (2) openStream 을 lastEventId="0" 으로 열어
         // buffer 의 누락 이벤트(seq≥1)를 replay 받는다.
-        // 스냅샷이 이미 terminal 이면 seed 가 대화를 종료시킨다 — SSE 를 열지 않는다.
-        // `"ended"`(종료 확정)·`"stale"`(세계 교체) 둘 다 중단.
-        //
-        // **아래 gen 검사와 중복이 아니다**: 대개는 `"ended"` 도 `teardownSession()` 이 gen 을 올려
-        // 아래 검사가 잡지만, **이미 종료된 상태**(`endedRef=true`)에서는 `finalizeEnded` 가 dedup 으로
-        // 조기 return 해 teardown·gen 증가를 **건너뛴다** → 그 경우 gen 검사만으로는 못 잡는다.
-        // 두 검사는 축이 다르다 — outcome=`무엇이 일어났나`, gen=`세계가 바뀌었나`.
-        // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) — 그 사이
-        // 재전송이 이 세션을 넘겨받아 스트림을 열었으면 `"stale"` 로 여기서 멈춰 되감기·이중 스트림을
-        // 막고, 아무도 안 열었으면(no-op 재전송 포함) 정상적으로 그린다(ai-review 00_51_53 CRITICAL).
+        // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드). 그 사이 재전송이
+        // 이 세션을 넘겨받아 스트림을 열었으면 `"stale"` 로 멈춰 되감기 · 이중 스트림을 막는다.
         const outcome = await seedWaitingFromStatus(client, session);
-        // `"refresh_deferred"` 는 **스트림만** 건너뛴다 — `scheduleRefresh` 는 세션의 유일한
-        // 갱신 예약 지점이라 빠뜨리면 복구 사이클이 없어 고착된다.
-        if (shouldAbortAfterSeed(outcome)) return;
-        // seed await 사이 세계가 바뀌었으면 SSE 를 열지 않는다(streaming-초기 종료 race).
+        const decision = decideAfterSeed(outcome);
+        if (decision === "abort") return;
+        // **위 판정과 중복이 아니다.** 대개는 `"ended"` 도 `teardownSession()` 이 gen 을 올려 이 검사가
+        // 잡는다. 그런데 이미 종료된 상태(`endedRef=true`)에서는 `finalizeEnded` 가 1회 가드로 조기 return 해
+        // gen 을 올리지 않는다. 두 검사는 축이 다르다. outcome 은 "무엇이 일어났나", gen 은 "세계가 바뀌었나".
         if (isStale(gen)) return;
-        // **seed 게이트와 짝을 이루는 스트림 게이트**는 `openStream` **안**에 있다 — 겹친 두
-        // seed 가 같은 flush 에서 resolve 하면 둘 다 seed 시점엔 스트림 미열림을 보고 통과한 뒤 각자
-        // 여기로 오는데, 먼저 온 쪽만 소유한다(ai-review 01_44_21). 못 열었으면 갱신 예약도 건너뛴다.
-        // **`sessionRef.current` 를 쓴다 — 캡처해 둔 `session` 이 아니다**(근거는
-        // `seedWaitingFromStatus` 의 `@returns`).
+        // **`sessionRef.current` 를 쓴다. 캡처해 둔 `session` 이 아니다**(근거는 `seedWaitingFromStatus` 의 `@returns`).
         const live = sessionRef.current;
         if (!live) return;
-        // 토큰이 아직 죽어 있으면 스트림은 열지 않는다 — 갱신 예약만 걸고, **갱신이 성공하면
-        // 그때 연다**(`resumeDeferredStreamRef`). 플래그를 안 세우면 토큰이 살아나도 스트림이
-        // 영영 안 열려 스피너에 고착된다.
-        deferredStreamRef.current = shouldDeferStreamAfterSeed(outcome);
-        if (!deferredStreamRef.current) {
+        // `"defer"` 면 스트림은 열지 않고 갱신 예약만 건다. 갱신이 성공하면 `resumeDeferredStreamRef` 가 연다.
+        // 플래그를 세우지 않으면 토큰이 살아나도 스트림이 열리지 않아 스피너에 고착된다.
+        deferredStreamRef.current = decision === "defer";
+        if (decision === "open") {
           // **이 호출부에서는 `live` 와 `session` 이 갈리지 않는다(백엔드 계약 기준, CLE-T-HJVW4A).**
           // 둘이 갈리려면 seed 의 `401` 복구가 refresh 에 성공해야 한다.
           // `session` 은 방금 발급된 토큰이고 수명은 1시간이다(backend `IEXT_DEFAULT_TTL_SEC`).
@@ -1011,9 +804,10 @@ export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfi
           // 그래서 아래 인자를 `session` 으로 되돌린 뮤턴트가 스위트에서 살아남는 것은 정상이다.
           // 서버를 모킹해 refresh 를 성공시키면 그 뮤턴트는 RED 다(실측).
           // 그래도 `live` 를 쓰는 것은 토큰 수명이나 갱신 창이 바뀌면 이 경로가 열리기 때문이다.
-          // **부정 비교**다 — 형제 `SeedOutcome` 의 `!== "continue"` 와 같은 방향(fail-closed).
-          // `=== "already_owned"` 로 쓰면 향후 "중단이어야 하는" variant 가 늘 때 그 값이
-          // 자동으로 "진행" 으로 취급된다(fail-open, ai-review 12_48_08 maintainability).
+          //
+          // 스트림 게이트는 `openStream` 안에 있다. 겹친 두 seed 가 같은 flush 에서 resolve 하면 먼저 온 쪽만
+          // 소유하고, 못 연 쪽은 갱신 예약도 건너뛴다. **부정 비교**라 fail-closed 다. `=== "already_owned"` 로
+          // 쓰면 "중단이어야 하는" 갈래가 늘 때 그 값이 "진행" 으로 취급된다.
           const claim = openStream(live, "0");
           if (claim !== "opened" && claim !== "no_client") return;
         }
@@ -1365,43 +1159,34 @@ export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfi
         startedRef.current = true; // 복원된 세션 — open 시 새 execution 시작 금지(§R6 재open 복원).
         dispatch({ type: "RESTORED", executionId: saved.executionId });
         // 복원 시에도 현재 표면을 getStatus 로 시드 + SSE replay(lastEventId="0")로 누락분 보정.
-        // **복원 대상이 이미 종료된 세션이면 seed 가 대화를 종료시킨다** — 그 경우 SSE 재오픈·토큰
-        // 갱신 예약을 하면 (a) 무효화된 토큰으로 스트림을 열고 (b) refreshToken 성공 시 방금
-        // clearSession() 한 storage 를 종료된 세션으로 되살린다. 반환값으로 게이팅한다
-        // (ai-review `02_04_13` CRITICAL#1 — `start()` 는 세대 가드로 우연히 보호됐으나 이 경로는 무방비였다.)
-        // seed 가 `"refresh_deferred"` 를 주면 스트림만 건너뛴다 — `if` 블록 밖에서 읽어야
-        // 하므로 플래그로 올린다(`outcome` 은 블록 스코프다).
-        let deferStream = false;
+        // **복원 대상이 이미 종료된 세션이면 seed 가 대화를 종료시킨다.** 그 경우 SSE 재오픈 · 토큰 갱신
+        // 예약을 하면 (a) 무효화된 토큰으로 스트림을 열고 (b) refresh 성공 시 방금 `clearSession()` 한
+        // storage 를 종료된 세션으로 되살린다. 그래서 seed 결과로 꼬리 블록을 정한다.
+        // client 가 없으면 seed 를 건너뛰고 `"open"` 으로 진행한다(`openStream` 이 `"no_client"` 를 준다).
+        let decision: SeedTailDecision = "open";
         if (clientRef.current) {
           // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) → 경합하는
           // 다른 시도가 먼저 스트림을 열었으면 `"stale"` 로 되감기를 막는다.
-          const outcome = await seedWaitingFromStatus(clientRef.current, saved);
-          // "stale"/"ended" = 지연 응답이 새 대화의 스트림을 옛 토큰으로 덮어쓰거나 종료 세션을
-          // 되살리지 않도록 중단.
-          // `start()` 와 같은 이유 — 스트림만 건너뛰고 갱신은 예약한다.
-          if (shouldAbortAfterSeed(outcome)) return;
-          deferStream = shouldDeferStreamAfterSeed(outcome);
+          decision = decideAfterSeed(await seedWaitingFromStatus(clientRef.current, saved));
+          if (decision === "abort") return;
           // checkpoint 2 — `openStream` 직전 boot+world 재검증. seed 의 `sessionEstablished()` 가드는
           // "다른 시도가 **이미 스트림을 열었나**" 만 보므로, 더 최신 재전송이 세대만 올리고 **아직
           // 스트림을 안 연** 좁은 창에선 이 attempt 가 openStream 으로 진입할 수 있다. 그걸 여기서
           // 막아 마지막 부팅이 스트림을 소유하게 한다(같은 세션이라 기능은 동일하나 소유권 정합).
-          // (ai-review 2026-07-17 08_29_33 W2 · 00_51_53)
           //
           // **이 checkpoint 뒤에는 동기 구간만 온다.** `applyBootConfig` 의 catch 가드가 같은 술어라서
           // 오늘은 그 가드가 아무것도 바꾸지 않는다. 이 뒤에 `await` 를 넣으면 그 가드가 처음으로
           // 일을 하게 되니 그 동작이 맞는지 함께 본다.
           if (isAttemptStale(attempt)) return;
         }
-        // **스트림 게이트는 `openStream` 안**이다(start() 와 같은 경로) — checkpoint 2 는 boot 축이라
-        // applyConfig-vs-applyConfig 만 잡고, boot 시도가 아닌 start() 와의 겹침은 못 잡는다. 두 seed 가
-        // 같은 flush 에서 통과한 뒤 각자 openStream 을 부르는 이중 EventSource 생성을 그쪽이 막는다
-        // (ai-review 01_44_21 — start-vs-재전송 동시 resolve).
-        // `start()` 와 같은 이유로 ref 를 읽는다 — 위 주석 참조(401 refresh 가 토큰을 교체한다).
+        // **스트림 게이트는 `openStream` 안**이다(`start()` 와 같은 경로). checkpoint 2 는 boot 축이라
+        // applyConfig 끼리의 겹침만 잡고 `start()` 와의 겹침은 못 잡는다. 두 seed 가 같은 flush 에서 통과한
+        // 뒤 각자 openStream 을 부르는 이중 EventSource 생성은 그쪽이 막는다.
+        // `start()` 와 같은 이유로 ref 를 읽는다(401 refresh 가 토큰을 교체한다).
         const live = sessionRef.current ?? saved;
-        // `start()` 와 같은 이유로 플래그를 세운다 — 갱신 성공 시 여기 못 돌아오므로
-        // `resumeDeferredStreamRef` 가 대신 연다.
-        deferredStreamRef.current = deferStream;
-        if (!deferStream) {
+        // `start()` 와 같은 이유로 플래그를 세운다. 갱신 성공 시 여기 못 돌아오므로 `resumeDeferredStreamRef` 가 대신 연다.
+        deferredStreamRef.current = decision === "defer";
+        if (decision === "open") {
           // 위 `start()` 와 같은 부정 비교(fail-closed) — 근거는 그쪽 주석.
           const claim = openStream(live, "0");
           if (claim !== "opened" && claim !== "no_client") return;
@@ -1494,19 +1279,4 @@ export function useEiaSession({ phase, pending, dispatch, sendHostEvent, onConfi
     updateProfile,
     closeStream,
   };
-}
-
-/** 에러 발생 시 `state.error` 에 저장하는 **내부 ko 기준 신호**(진단·테스트 기준값). 실제 사용자 표시 문구는 이 상수가
- * 아니라 `panel` 이 catalog `error.generic` 을 `t()` 로 **로케일 렌더**한다(§4) — 렌더되는 에러는 항상 이 generic 이다
- * (ERROR→[ended]; BLOCKED 코드는 blocked phase 라 미렌더). 임베드 위젯은 타 사이트에서 동작하므로 서버/예외 원문을 UI 에
- * 흘리지 않고(4-security §1 표 "에러 메시지 노출") 진단 원문은 console 로만 남긴다. 에러 → [ended] + "새 대화 시작" 안내(1-widget-app §3.1) 동작은
- * 유지한다. 값은 catalog 를 SoT 로 삼아 문구 중복/드리프트를 막는다. */
-const GENERIC_ERROR_MESSAGE = WIDGET_STRINGS.ko["error.generic"];
-
-function errMessage(e: unknown): string {
-  // 진단 원문은 console 에만(운영 추적) — UI 비노출.
-  // **redact 한다** — `start()` 의 `openStream` 이 동기 throw 하면 그 예외 메시지에
-  // **토큰이 쿼리로 실린 SSE URL** 이 들어온 채 여기로 온다(ai-review `18_51_07` security).
-  console.warn("[widget] conversation error:", redactToken(e instanceof Error ? e.message : String(e)));
-  return GENERIC_ERROR_MESSAGE;
 }

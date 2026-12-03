@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { mergeBootConfig, refreshDelayMs, safeApiBase, TOKEN_REFRESH_MIN_DELAY_MS } from "./use-widget";
-import { shouldAbortAfterSeed, sseErrorDetail, type SeedOutcome } from "./use-eia-session";
+import { decideAfterSeed, sseErrorDetail, type SeedOutcome } from "./eia-session-helpers";
 import type { BootMessage } from "./host-bridge";
 
 // refreshDelayMs 본 검증은 use-token-refresh.test.ts 로 이관(God hook 분리, §B). 여기서는 use-widget 의
@@ -157,27 +157,25 @@ describe("sseErrorDetail — 토큰 없이 진단 정보만", () => {
 });
 
 /**
- * `SeedOutcome` 네 갈래의 **진리표를 직접** 단언한다.
+ * `SeedOutcome` 네 갈래의 **중단 판정을 직접** 단언한다.
  *
- * 통합 테스트만으로는 이 함수의 오판정을 못 가른다 — `"stale"` 을 `"continue"` 로 바꾸는
- * 뮤턴트가 위젯 스위트 **418건을 전부 통과**했다(실측, ai-review `10_41_08` testing).
- * `start()` 호출부는 후행 `isStale(gen)` 재검사가 우연히 덮어 주지만 `applyConfig` 는 다른
- * 축(`isAttemptStale`)이라 같은 동치가 서지 않는다. `sseErrorDetail` 이 겪은 것과 같은 형태다.
+ * 통합 테스트만으로는 이 함수의 오판정을 못 가른다. `"stale"` 을 `"continue"` 로 바꾸는 뮤턴트가 위젯
+ * 스위트를 전부 통과했다(실측). `start()` 호출부는 후행 `isStale(gen)` 재검사가 우연히 덮어 주지만
+ * `applyConfig` 는 다른 축(`isAttemptStale`)이라 같은 동치가 서지 않는다. `sseErrorDetail` 이 겪은 것과 같은 형태다.
  */
-describe("shouldAbortAfterSeed — 중단 판정 진리표", () => {
+describe("decideAfterSeed — 중단 판정 진리표", () => {
   it("`ended`·`stale` 은 중단, `continue`·`refresh_deferred` 는 진행", () => {
-    expect(shouldAbortAfterSeed("ended")).toBe(true);
-    expect(shouldAbortAfterSeed("stale")).toBe(true);
-    expect(shouldAbortAfterSeed("continue")).toBe(false);
-    expect(shouldAbortAfterSeed("refresh_deferred")).toBe(false);
+    expect(decideAfterSeed("ended")).toBe("abort");
+    expect(decideAfterSeed("stale")).toBe("abort");
+    expect(decideAfterSeed("continue")).not.toBe("abort");
+    expect(decideAfterSeed("refresh_deferred")).not.toBe("abort");
   });
 
   /**
-   * **fail-closed 축** — 화이트리스트라 갈래가 늘면 자동으로 "중단" 이 된다. 이 단언은 타입을
-   * 우회해야만 쓸 수 있는데(그게 요점이다) 다섯 번째 갈래가 생겼을 때 기본값이 어느 쪽인지를
-   * 고정한다.
+   * **fail-closed 축** — 갈래가 늘면 컴파일이 먼저 깨지지만, 타입을 우회한 값은 런타임에 "중단" 으로
+   * 떨어져야 한다. 이 단언은 타입을 우회해야만 쓸 수 있다(그게 요점이다).
    */
   it("모르는 갈래는 중단으로 떨어진다(fail-closed)", () => {
-    expect(shouldAbortAfterSeed("something_new" as SeedOutcome)).toBe(true);
+    expect(decideAfterSeed("something_new" as SeedOutcome)).toBe("abort");
   });
 });
