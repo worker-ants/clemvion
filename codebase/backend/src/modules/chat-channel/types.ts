@@ -400,6 +400,10 @@ export interface EiaAiMessageEvent extends EiaEventBase {
 
 export interface EiaCompletedEvent extends EiaEventBase {
   type: 'execution.completed';
+  // `status` 는 필수다(CLE-EIA-NOTIFY-EVENTS 「종결 이벤트 필드 집합」). 아래 optional 필드와 달리
+  // dispatcher(`toChatChannelEvent`)가 페이로드를 읽지 않고 이벤트 종류에서 값을 정해 싣는다.
+  // 그래서 필수로 적어도 확인하지 않은 보장을 주장하지 않는다. failed · cancelled 도 같다.
+  status: 'completed';
   // `finalNodeId`/`finalPort` 는 **설계된 적이 없는 필드**라 제거했다 — 미구현이 아니라
   // 엔진에 개념 자체가 없고(emit 0건) 소비처도 없었다. EIA §6 "삭제된 약속" 이 되살리지
   // 않기로 명시한다. 타입에만 남아 있으면 다음 사람이 "구현하면 되는 것" 으로 읽는다.
@@ -416,6 +420,7 @@ export interface EiaCompletedEvent extends EiaEventBase {
 
 export interface EiaFailedEvent extends EiaEventBase {
   type: 'execution.failed';
+  status: 'failed';
   // EIA §6.4 — `code`·`nodeId` 는 **명시적 `null`** 이 올 수 있다(키 생략이 아니다).
   // `code: string` 이던 것을 #1169 의 계약에 맞춘다.
   error: {
@@ -439,6 +444,7 @@ export interface EiaFailedEvent extends EiaEventBase {
 
 export interface EiaCancelledEvent extends EiaEventBase {
   type: 'execution.cancelled';
+  status: 'cancelled';
   // 발행 타입은 `cancelledBy` 를 필수로 싣는다(CLE-EIA-NOTIFY-EVENTS 「종결 이벤트 필드 집합」).
   // 그래도 여기서는 `?` 를 유지한다. dispatcher 가 타입 없는 WS 페이로드에서 `result ?? {}` 로
   // 이 이벤트를 만들고 값을 검증하지 않으므로, 필수로 두면 확인하지 않은 보장을 타입이 주장한다.
