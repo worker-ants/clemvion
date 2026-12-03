@@ -1164,6 +1164,8 @@ describe('IntegrationOAuthService — MakeShop', () => {
         timestamp: query.timestamp,
         hmac: query.hmac,
       });
+      // 해제는 기록(isReplay)과 같은 키로 불려야 다른 키를 지우지 않는다.
+      expect(release).toHaveBeenCalledWith(isReplay.mock.calls[0][0]);
     });
 
     it('55P03 이 아닌 오류에는 nonce 를 풀지 않는다', async () => {
