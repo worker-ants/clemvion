@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import { SENSITIVE_ACTION_THROTTLE } from '../../common/constants/throttle';
 import { RECORD_SIGNATURE_FAILURE_LUA } from '../chat-channel/chat-channel-signature-failure-limiter.service';
 import {
@@ -6,7 +6,9 @@ import {
   PASSWORD_RECHECK_FAILURE_WINDOW_SEC,
   PasswordRecheckFailureLimiterService,
   RECORD_PASSWORD_RECHECK_FAILURE_LUA,
+  assertRecheckNotBlocked,
   makePasswordRecheckFailureKey,
+  recheckTooManyRequestsDescription,
 } from './password-recheck-failure-limiter.service';
 
 /**
@@ -249,5 +251,38 @@ describe('PasswordRecheckFailureLimiterService', () => {
     expect(RECORD_PASSWORD_RECHECK_FAILURE_LUA).toBe(
       RECORD_SIGNATURE_FAILURE_LUA,
     );
+  });
+});
+
+describe('assertRecheckNotBlocked', () => {
+  it('한도에 닿은 사용자는 429 RATE_LIMITED 본문으로 막는다', async () => {
+    const limiter = { isBlocked: jest.fn().mockResolvedValue(true) };
+    const err: unknown = await assertRecheckNotBlocked(limiter, 'user-1').catch(
+      (err_: unknown) => err_,
+    );
+    expect(err).toBeInstanceOf(HttpException);
+    expect((err as HttpException).getStatus()).toBe(429);
+    expect((err as HttpException).getResponse()).toMatchObject({
+      code: 'RATE_LIMITED',
+    });
+    expect(limiter.isBlocked).toHaveBeenCalledWith('user-1');
+  });
+
+  it('한도 아래면 그냥 지나간다', async () => {
+    const limiter = { isBlocked: jest.fn().mockResolvedValue(false) };
+    await expect(
+      assertRecheckNotBlocked(limiter, 'user-1'),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('recheckTooManyRequestsDescription', () => {
+  it('라우트 한도와 사용자 한도 · 창 길이를 상수에서 채운다', () => {
+    const text = recheckTooManyRequestsDescription(5);
+    expect(text).toContain('라우트별 분당 5회');
+    expect(text).toContain(
+      `최근 ${PASSWORD_RECHECK_FAILURE_WINDOW_SEC / 60}분 안에`,
+    );
+    expect(text).toContain(`${PASSWORD_RECHECK_FAILURE_LIMIT_PER_MIN}번 틀려`);
   });
 });

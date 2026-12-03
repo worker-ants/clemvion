@@ -2,19 +2,19 @@
 id: "CLE-ACCT-SIGNIN-TOTP"
 title: "가입과 로그인 — 2단계 인증 설정과 TOTP"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-SIGNIN"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-SIGNIN"]
 area: "CLE-ACCT"
-content_hash: "daa29e368c20234c53dc4191d686c90db415cc44de489ea8606414e2e5311529"
+content_hash: "ffdb20e0eca37fb3627d26c9391d8c0ab3a0105b60ff927648336de520d47259"
 read_as: "approved_fallback"
-task: "CLE-T-WYJEAQ"
+task: "CLE-T-A4V3TT"
 source_paths: []
-mirror_sha256: "47dabd070b6159805d303f292233b9a6a91fe284b6a5ae93e56ad7d167c1dd01"
-etag: "sha256-cb41d2b42e0a1f8a34a66eb6936397ec915bfff822d9192dc61c09ef386bc35b"
+mirror_sha256: "6b3c14469e5dc00980defbbef97f3b81c351a839e0e05ba8ebed8cda5cfdd8a2"
+etag: "sha256-40e1f3938599a86dc5f3a37e94e65f1cf5645a0a21c4779990036abe36bf14fa"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ etag: "sha256-cb41d2b42e0a1f8a34a66eb6936397ec915bfff822d9192dc61c09ef386bc35b"
 - TOTP 카드는 `GET /api/users/me` 응답의 `twoFactorEnabled` 로 TOTP 켜짐 여부를 읽어 설정 카드와 켜짐 카드 가운데 하나를 그린다. 이 필드는 [내 프로필](CLE-ACCT-PROFILE.md#api) 의 API 표가 정한다.
 - Passkey 등록 폼은 기기 이름과 함께 계정 비밀번호를 받는다. 비밀번호가 8자보다 짧으면 화면은 등록 옵션 요청을 보내지 않고 안내를 띄운다(TOTP 설정 시작 폼도 같다).
 - Passkey 등록 옵션 · Passkey 복구 코드 재발급 · Passkey 삭제 · TOTP 설정 시작이 `PASSWORD_INVALID` 면 비밀번호가 맞지 않는다는 안내를, `PASSWORD_REQUIRED` 면 "비밀번호가 설정되지 않은 계정이에요. 비밀번호 재설정으로 먼저 설정해 주세요." 를 보여 준다. Passkey 등록의 그 밖의 실패는 등록 실패 안내(`registerFailed`) 하나로 보여 준다.
-- Passkey 등록 · Passkey 복구 코드 재발급 · Passkey 삭제 · TOTP 설정 시작 · TOTP 활성화 검증 · TOTP 끄기 폼에서 요청 빈도 제한에 걸린 응답(429)을 받으면 [에러 응답과 클라이언트 처리 「API 에러 처리 흐름」](../CLE-API/CLE-API-ERROR.md#41-api-에러-처리-흐름) 의 공통 처리대로 토스트를 띄운다. 다만 비밀번호가 담긴 요청은 자동으로 다시 보내지 않는다.
+- Passkey 등록 · Passkey 복구 코드 재발급 · Passkey 삭제 · TOTP 설정 시작 · TOTP 활성화 검증 · TOTP 끄기 폼이 요청 빈도 제한에 걸린 응답(429)을 받으면 잠시 뒤 다시 시도하라는 토스트를 띄운다. 요청은 자동으로 다시 보내지 않는다. 이 폼들의 요청에는 비밀번호나 인증 코드가 담겨 있기 때문이다. 비밀번호를 받지 않는 TOTP 활성화 검증도 인증 앱의 코드를 담고 있어 같다. 그래서 `Retry-After` 뒤에 자동으로 다시 보내는 [에러 응답과 클라이언트 처리 「API 에러 처리 흐름」](../CLE-API/CLE-API-ERROR.md#41-api-에러-처리-흐름) 의 공통 처리를 따르지 않는다. 비밀번호 재확인 라우트(TOTP 설정 시작 · TOTP 끄기 · Passkey 등록 옵션 · Passkey 복구 코드 재발급 · Passkey 삭제)가 재확인 실패 한도로 내는 429 에는 `Retry-After` 도 없다([HTTP API 규약 「요청 빈도 제한」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한)).
 - 비밀번호 재확인(password re-check, `verifyPasswordForUser`)의 에러 코드는 [세션과 토큰](CLE-ACCT-SESSION.md) 이 정한다.
 - OAuth 전용 계정이 유일한 2단계 인증 수단을 끌 때 대안 로그인 경로를 어떻게 보장할지는 아직 정하지 않았다. TOTP 끄기는 비밀번호를 먼저 확인하므로 OAuth 전용 계정은 비밀번호를 추가하기 전에는 TOTP 를 끌 수 없다. Passkey 삭제도 2026-11-14 부터 비밀번호를 먼저 확인하므로 OAuth 전용 계정은 Passkey 도 지울 수 없다([Passkey 기능과 등록 「Passkey 삭제」](CLE-ACCT-SIGNIN-PASSKEY.md#passkey-삭제)). 강제 2단계 인증 정책·계정 복구 흐름과 함께 정할 별개 사안이다.
 
@@ -52,8 +52,8 @@ TOTP 를 켜려면 계정 비밀번호를 넣어 설정을 시작한다. 이어�
 
 서버는 설정 시작 `POST /api/auth/2fa/setup { password }` 를 다음 순서로 처리한다.
 
-1. 본문을 검증한다. `password` 는 8자 이상 문자열이다. 빠지거나 짧으면 400 `VALIDATION_ERROR` 다.
-2. 비밀번호를 확인한다(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정(OAuth 전용)은 401 `PASSWORD_REQUIRED`, 틀리면 401 `PASSWORD_INVALID` 다. 여기서 실패하면 secret 을 만들지 않는다. 비밀번호 확인이 켜짐 여부 확인보다 먼저라서 TOTP 가 켜진 계정도 비밀번호가 틀리면 401 이다.
+1. 본문을 검증한다. `password` 는 8자 이상 128자 이하 문자열이다. 빠지거나 길이가 맞지 않으면 400 `VALIDATION_ERROR` 다.
+2. 비밀번호를 확인한다(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정(OAuth 전용)은 401 `PASSWORD_REQUIRED` 다. 비밀번호 재확인 실패가 한도([HTTP API 규약 「요청 빈도 제한」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「비밀번호 재확인 실패 한도」)에 닿았으면 비밀번호를 대조하지 않고 429 `RATE_LIMITED` 다. 틀리면 실패를 하나 세고 401 `PASSWORD_INVALID` 다. 여기서 실패하면 secret 을 만들지 않는다. 비밀번호 확인이 켜짐 여부 확인보다 먼저라서 TOTP 가 켜진 계정도 비밀번호가 틀리면 401 이다.
 3. TOTP 가 켜져 있는지 본다(`TotpService.setup`). 켜져 있으면 409 `TOTP_ALREADY_ENABLED` 이고 secret 을 바꾸지 않는다.
 4. 새 secret 을 만들어 `two_factor_enabled = false` 조건부 갱신으로 저장하고 `{ otpauthUrl, qrCodeDataUrl }` 를 돌려준다. 같은 갱신으로 설정 시작 시각(`user.two_factor_setup_started_at`)을 지금 시각으로 쓴다. `two_factor_enabled` 는 false 그대로다. 이렇게 설정 시작이 저장했지만 아직 켜지 않은 secret 을 이 문서에서 대기 secret(pending secret)이라고 한다. 3번에서 읽은 뒤 다른 요청이 TOTP 를 켜서 갱신된 행이 없으면 409 `TOTP_ALREADY_ENABLED` 다.
 
@@ -81,8 +81,8 @@ TOTP 를 끄려면 비밀번호와 인증 코드를 함께 넣는다. 인증 코
 
 서버는 `POST /api/auth/2fa/disable { password, code }` 를 다음 순서로 처리한다.
 
-1. 본문을 검증한다. `password` 는 8자 이상, `code` 는 6~32자 문자열이다. 빠지거나 형식이 틀리면 400 `VALIDATION_ERROR` 다.
-2. 비밀번호를 확인한다(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정은 401 `PASSWORD_REQUIRED`, 틀리면 401 `PASSWORD_INVALID` 다. 여기서 실패하면 코드는 확인하지 않는다.
+1. 본문을 검증한다. `password` 는 8~128자, `code` 는 6~32자 문자열이다. 빠지거나 형식이 틀리면 400 `VALIDATION_ERROR` 다.
+2. 비밀번호를 확인한다(`AuthService.verifyPasswordForUser`). 비밀번호가 없는 계정은 401 `PASSWORD_REQUIRED` 다. 비밀번호 재확인 실패가 한도([HTTP API 규약 「요청 빈도 제한」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한))에 닿았으면 비밀번호를 대조하지 않고 429 `RATE_LIMITED` 다. 틀리면 실패를 하나 세고 401 `PASSWORD_INVALID` 다. 여기서 실패하면 코드는 확인하지 않는다.
 3. 코드를 확인한다(`TotpService.verifyForDisable`). 로그인 2단계와 같은 `verifyForLogin` 을 쓴다. 복구 코드로 통과하면 로그인 때처럼 그 코드를 소비한다. 맞지 않으면 401 `TOTP_INVALID` 다. TOTP 가 켜져 있지 않을 때도 401 `TOTP_INVALID` 다.
 4. TOTP 를 끈다. `two_factor_enabled` 를 false 로 바꾸고 TOTP secret, 남은 TOTP 복구 코드, 설정 시작 시각을 NULL 로 비운다. 감사 로그 `user.2fa_disabled` 를 남기고 200 `{ ok: true }` 를 돌려준다.
 
