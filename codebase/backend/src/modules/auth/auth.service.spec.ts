@@ -894,7 +894,6 @@ describe('AuthService', () => {
 
   // NERV CLE-ACCT-SIGNIN `WEBAUTHN_REQUIRED` 행: Passkey 기능이 꺼져 있으면 나지 않는다.
   describe('loginWithTotp — Passkey 백스탑', () => {
-
     function arrange(opts: { enabled: boolean; credentials: number }): void {
       (jwtService as unknown as { verify: jest.Mock }).verify = jest
         .fn()
@@ -1059,7 +1058,7 @@ describe('AuthService', () => {
         .loginWithTotp('challenge', '000000', { ip: '203.0.113.9' })
         .then(
           () => undefined,
-          (e: unknown) => e,
+          (err_: unknown) => err_,
         );
 
       expect(err).toBeInstanceOf(UnauthorizedException);
