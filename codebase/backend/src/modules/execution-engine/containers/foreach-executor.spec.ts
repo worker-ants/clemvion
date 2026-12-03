@@ -250,7 +250,7 @@ describe('ForEachExecutor', () => {
   );
 
   // REQ-SUBWF-012 — 동기 서브 워크플로우 시간 한도로 끊긴 취소는 항목 에러 정책이 흡수하지 않는다. 흡수하면
-  // 한도를 넘긴 뒤에도 남은 아이템을 계속 돈다([노드 취소] 규칙 9).
+  // 한도를 넘긴 뒤에도 남은 아이템을 계속 돈다([노드 취소] 규칙 21).
   describe.each(['skip', 'continue'] as const)(
     'sub-workflow time limit abort bypasses errorPolicy = %s',
     (policy) => {

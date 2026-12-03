@@ -408,7 +408,7 @@ describe('ParallelExecutor', () => {
   );
 
   // REQ-SUBWF-012 — 동기 서브 워크플로우 시간 한도로 끊긴 분기 실패는 `continue` 가 흡수하지 않는다. 흡수하면
-  // Parallel 이 `done` 으로 끝나 한도를 넘긴 서브 워크플로우가 뒤 노드를 계속 돈다([노드 취소] 규칙 9).
+  // Parallel 이 `done` 으로 끝나 한도를 넘긴 서브 워크플로우가 뒤 노드를 계속 돈다([노드 취소] 규칙 21).
   describe('sub-workflow time limit abort (errorPolicy=continue)', () => {
     const abortError = () =>
       Object.assign(new Error('aborted'), { name: 'AbortError' });
