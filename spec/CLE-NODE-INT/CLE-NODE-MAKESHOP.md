@@ -2,19 +2,19 @@
 id: "CLE-NODE-MAKESHOP"
 title: "MakeShop 노드"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-MKSNODE-001", "REQ-MKSNODE-002", "REQ-MKSNODE-003", "REQ-MKSNODE-004", "REQ-MKSNODE-005", "REQ-MKSNODE-006", "REQ-MKSNODE-007", "REQ-MKSNODE-008", "REQ-MKSNODE-009", "REQ-MKSNODE-010", "REQ-MKSNODE-011", "REQ-MKSNODE-012", "REQ-MKSNODE-013", "REQ-MKSNODE-014", "REQ-MKSNODE-015", "REQ-MKSNODE-016", "REQ-MKSNODE-017", "REQ-MKSNODE-018", "REQ-MKSNODE-019", "REQ-MKSNODE-020", "REQ-MKSNODE-021", "REQ-MKSNODE-022", "REQ-MKSNODE-023", "REQ-MKSNODE-024", "REQ-MKSNODE-025", "REQ-MKSNODE-026", "REQ-MKSNODE-027", "REQ-MKSNODE-028", "REQ-MKSNODE-029", "REQ-MKSNODE-030", "REQ-MKSNODE-031", "REQ-MKSNODE-032", "REQ-MKSNODE-033", "REQ-MKSNODE-034", "REQ-MKSNODE-035", "REQ-MKSNODE-036", "REQ-MKSNODE-037", "REQ-MKSNODE-038", "REQ-MKSNODE-039", "REQ-MKSNODE-040", "REQ-MKSNODE-041", "REQ-MKSNODE-042", "REQ-MKSNODE-043", "REQ-MKSNODE-044", "REQ-MKSNODE-045", "REQ-MKSNODE-046", "REQ-MKSNODE-047"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "0ce6f8e8b74950357113e87fbf2aec424d6ad4c99939e678887ac02bcf2de766"
+content_hash: "023fe44f6d4f6bc581693c8b1e9066057608de39595cb2b9a4930a70b44ac061"
 read_as: "approved_fallback"
-task: "CLE-T-GZRYQ3"
+task: "CLE-T-S0BJBV"
 source_paths: ["spec/4-nodes/4-integration/5-makeshop.md"]
-mirror_sha256: "2e35f983cfa025a63d377b64363bc19427457191c95e308978c39b786b38255d"
-etag: "sha256-4520c762ecbc4bc69543b24fb261f426c3931a53a32470d605d33c7e354bbedb"
+mirror_sha256: "9e9d50dbe0d27b5f628609c13110d7336441f786d2d188336910ea14ceb450e0"
+etag: "sha256-de0ca01880337057129e2d21cd300f55b566e52d6cdab093839337ab49980ed0"
 ---
 > 구현 상태: 부분 구현 (일부 외부 규약은 공식 문서로 재확인 필요) · 원문: `spec/4-nodes/4-integration/5-makeshop.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -56,7 +56,7 @@ MakeShop 노드(`makeshop`)는 한국 이커머스 SaaS [MakeShop](https://devel
 - REQ-MKSNODE-017 WHEN 요청을 만들면 THE SYSTEM SHALL 필드를 메타데이터의 `location`(path·query·body)대로 나눈다.
 - REQ-MKSNODE-018 WHEN POST 본문을 보내면 THE SYSTEM SHALL 평평한 JSON 그대로 보내고 Cafe24 요청 봉투를 쓰지 않는다.
 - REQ-MKSNODE-019 WHEN 401 응답을 받으면 THE SYSTEM SHALL 토큰을 한 번 갱신하고 같은 요청을 한 번 재시도한다.
-- REQ-MKSNODE-020 IF 재시도 응답도 401 이면 THE SYSTEM SHALL `MAKESHOP_AUTH_FAILED` 로 에러 포트에 보내고 통합 상태를 `error(auth_failed)` 로 격하한다.
+- REQ-MKSNODE-020 IF 재시도 응답도 401 이거나 토큰 갱신 요청이 401·403 으로 거절되거나 400 `invalid_grant` 로 실패하면 THE SYSTEM SHALL `MAKESHOP_AUTH_FAILED` 로 에러 포트에 보내고 통합 상태를 `error(auth_failed)` 로 격하한다.
 - REQ-MKSNODE-021 WHEN 403 응답을 받으면 THE SYSTEM SHALL 토큰 갱신 없이 즉시 `MAKESHOP_AUTH_FAILED` 로 에러 포트에 보내고 통합 상태를 `error(auth_failed)` 로 격하한다.
 - REQ-MKSNODE-022 WHEN 429 응답을 받으면 THE SYSTEM SHALL `Retry-After` 헤더가 있으면 그 값만큼, 없으면 고정 간격만큼 기다린 뒤 최대 2회 재시도한다.
 - REQ-MKSNODE-023 IF 429 재시도를 다 쓰면 THE SYSTEM SHALL `MAKESHOP_RATE_LIMITED` 로 에러 포트에 보낸다.
