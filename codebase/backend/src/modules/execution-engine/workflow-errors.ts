@@ -60,8 +60,9 @@ export class WorkflowNotFoundError extends Error {
 }
 
 /**
- * sync 모드 sub-workflow 의 wall-clock timeout 초과. `executeSync` 의
- * `Promise.race` 가 timeout branch 에서 reject 할 때 발생.
+ * sync 모드 sub-workflow 의 시간 한도 초과(REQ-SUBWF-012). Workflow 노드의 sync 호출은 `executeInline` 이
+ * 한도를 넘긴 것을 보고 던지고(`sub-workflow-timeout.ts`), `executeSync` 는 `Promise.race` 의 timeout
+ * branch 에서 던진다.
  */
 export class SubWorkflowTimeoutError extends Error {
   readonly timeoutMs: number;

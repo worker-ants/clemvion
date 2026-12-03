@@ -39,6 +39,7 @@ import {
   FormValidationError,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
+import { armSubWorkflowTimeout } from './sub-workflow-timeout';
 import {
   extractFormFields,
   validateAllFields,
@@ -1975,10 +1976,13 @@ export class ExecutionEngineService
    *   5. blocking node (form / button / AI multi-turn) → waitForX
    *   6. propagateReachability + back-edge 처리 → pointer 갱신
    *
-   * @returns `{ parked: boolean }` — `parked: true` 이면 루프가 blocking node
+   * @returns `{ parked: boolean; lastExecutedNodeId?: string }` — `parked: true` 이면 루프가 blocking node
    *   (`waitForX`)에서 PARK_RELEASED 를 수신해 park 로 종료(top-level fresh park,
    *   caller 가 세그먼트 종료 처리). `parked: false` 이면 루프가 정상 완료(다음
    *   노드 없음 또는 완료 경로). 양 경우 모두 caller 가 후속 cleanup 을 수행한다.
+   *   `lastExecutedNodeId` 는 이 루프가 마지막으로 실행한 노드다. 꺼진 노드 · 닿지 않은 노드는 세지 않고,
+   *   루프가 노드를 하나도 실행하지 않았으면 비어 있다. 중첩 재개 frame 의 결과(`driveResumeFrame`)가
+   *   `executeInline` 과 같은 기준(CLE-NODE-SUBWF 「최종 노드 출력」)을 쓰도록 돌려준다.
    *   spec §4.x `runNodeDispatchLoop` 반환 계약 (SPEC-DRIFT W3 — 코드 동작이 옳고
    *   spec 이 따라온다; spec 갱신은 spec-update-execution-engine.md 참조).
    * @throws {Error} `MAX_NODE_ITERATIONS` 초과 — 노드 순환 한도 초과 메시지 포함.
@@ -1991,7 +1995,7 @@ export class ExecutionEngineService
   // C-1 step4 — EngineDriver member (RetryTurnService.resumeGraphAfterRetry 가 driver 경유).
   public async runNodeDispatchLoop(
     params: NodeDispatchLoopParams,
-  ): Promise<{ parked: boolean }> {
+  ): Promise<{ parked: boolean; lastExecutedNodeId?: string }> {
     const {
       executionId,
       savedExecution,
@@ -2017,6 +2021,7 @@ export class ExecutionEngineService
       maxNodeIterations,
     } = graphState;
     let pointer = params.pointer;
+    let lastExecutedNodeId: string | undefined;
 
     const disarmSegmentAbort = this.armSegmentAbort(savedExecution, context);
     try {
@@ -2089,6 +2094,7 @@ export class ExecutionEngineService
               ? { forwardEdges, backEdges, outgoingEdgeMap, reachable }
               : undefined,
         });
+        lastExecutedNodeId = nodeId;
         if (ranParallel) {
           pointer++;
           continue;
@@ -2154,7 +2160,7 @@ export class ExecutionEngineService
       disarmSegmentAbort();
     }
     // 자연 종결 — 그래프를 끝까지 순회(park 없이). caller 가 completion 진행.
-    return { parked: false };
+    return { parked: false, lastExecutedNodeId };
   }
 
   /**
@@ -2769,6 +2775,7 @@ export class ExecutionEngineService
         workflowId: savedExecution.workflowId,
         startNode: topInvokerNode,
         isInnermost: false,
+        isTopLevel: true,
         executedNodes,
       });
       if (topResult.parked) return;
@@ -2816,7 +2823,14 @@ export class ExecutionEngineService
    * frame 이면 startNode = invoker(Workflow) 노드(출력 이미 주입됨). 공통 후처리:
    * startNode 를 executedNodes 에 등록 + reachability 전파 + back-edge 처리 후
    * `runNodeDispatchLoop` 로 그 frame 의 남은 그래프를 forward. 반환: `{parked}`
-   * (forward 중 새 fresh park) 또는 `{output}` (마지막 노드 출력 = 이 frame 결과).
+   * (forward 중 새 fresh park) 또는 `{output}` (이 frame 결과).
+   *
+   * 결과 기준은 frame 종류마다 다르다.
+   * - 서브 워크플로우 frame: 마지막으로 실행한 노드의 출력(CLE-NODE-SUBWF 「최종 노드 출력」). 대기 없이
+   *   끝나는 `executeInline` 과 같은 기준이다. forward 가 노드를 하나도 실행하지 않았으면 `startNode`
+   *   (재개한 대기 노드 또는 출력을 주입한 Workflow 노드)가 마지막 실행 노드다.
+   * - 맨 바깥 frame(`isTopLevel`): 정렬상 마지막 노드의 출력. 이 값은 `Execution.outputData` 가 되고
+   *   `runExecution` · `driveResumeAwaited` 의 실행 결과 규칙과 같다.
    */
   private async driveResumeFrame(
     savedExecution: Execution,
@@ -2832,6 +2846,8 @@ export class ExecutionEngineService
       resumeCheckpoint?: Record<string, unknown> | undefined;
       cachedOutput?: Record<string, unknown> | undefined;
       payload?: unknown;
+      /** 맨 바깥 워크플로우 frame 이면 `true`. 결과 기준이 실행 결과 규칙으로 바뀐다(위 JSDoc). */
+      isTopLevel?: boolean;
     },
   ): Promise<{ parked: boolean; output: unknown }> {
     const executionId = savedExecution.id;
@@ -2926,9 +2942,11 @@ export class ExecutionEngineService
     if (dispatchResult.parked) {
       return { parked: true, output: undefined };
     }
-    const lastNodeId = sortedNodeIds[sortedNodeIds.length - 1];
-    const output = lastNodeId
-      ? resolveNodeResultValue(context, lastNodeId)
+    const resultNodeId = opts.isTopLevel
+      ? sortedNodeIds[sortedNodeIds.length - 1]
+      : (dispatchResult.lastExecutedNodeId ?? opts.startNode.id);
+    const output = resultNodeId
+      ? resolveNodeResultValue(context, resultNodeId)
       : undefined;
     return { parked: false, output };
   }
@@ -4209,12 +4227,24 @@ export class ExecutionEngineService
       callerBranchContext.parentParallelConcurrency;
     delete callerBranchContext.parentParallelConcurrency;
 
+    // REQ-SUBWF-012 — Workflow 노드의 sync 호출 시간 한도. 넘기면 진행 중인 안쪽 노드를 노드 취소 신호로
+    // 끊고(`cancelled`) 이 호출을 `SubWorkflowTimeoutError` 로 끝낸다. 핸들러가 그 에러를
+    // `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트에 보낸다. park(`ParkReleaseSignal`)로 코루틴을 놓으면
+    // `finally` 가 타이머를 푼다. 재개한 뒤의 한도는 세지 않는다(재개 경로는 이 함수를 거치지 않는다).
+    const subWorkflowTimeout = armSubWorkflowTimeout(
+      context,
+      options.timeoutMs,
+    );
+
     try {
       while (pointer < sortedNodeIds.length) {
         // §2.3 — 인라인 Sub-Workflow 도 부모의 executionId 를 그대로 쓰므로(위 로그
         // "within execution"), 부모가 외부 cancel 되면 여기서도 dispatch 를 멈춘다.
-        // 시간 한도는 부모의 선형 루프가 본다.
+        // 워크플로우 시간 한도는 부모의 선형 루프가 본다. 서브 워크플로우 호출의 한도는 여기서 본다.
         await this.assertNodeBoundary(executionId, context.abortSignal);
+        if (subWorkflowTimeout.expired()) {
+          throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);
+        }
         const nodeId = sortedNodeIds[pointer];
         const node = subNodeMap.get(nodeId);
         if (!node) {
@@ -4409,7 +4439,25 @@ export class ExecutionEngineService
 
         pointer++;
       }
+      // 마지막 노드가 신호를 보지 않고 한도를 넘겨 끝났어도 한도를 넘긴 호출이다.
+      if (subWorkflowTimeout.expired()) {
+        throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);
+      }
+    } catch (err) {
+      // 한도를 넘긴 뒤에 난 에러(한도 신호로 끊긴 안쪽 노드의 `AbortError` 포함)는 한도 초과로 바꾼다.
+      // park · 사용자 실행 중지 · 서버 쪽 중단은 그대로 던진다. 각자 엔진이 따로 마감한다.
+      if (
+        subWorkflowTimeout.expired() &&
+        !(err instanceof ParkReleaseSignal) &&
+        !(err instanceof ExecutionCancelledError) &&
+        !(err instanceof ExecutionInterruptedError) &&
+        !(err instanceof SubWorkflowTimeoutError)
+      ) {
+        throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);
+      }
+      throw err;
     } finally {
+      subWorkflowTimeout.disarm();
       // Restore parent's recursion depth
       context.recursionDepth = prevDepth;
       context.parentNodeExecutionId = prevParentNodeExecutionId;

@@ -12,12 +12,17 @@ import {
 } from '../../core/error-codes.js';
 import { WorkflowExecutor } from '../../core/workflow-executor.interface.js';
 import { isDryRun } from '../../core/dry-run.util.js';
+import { isAbortErrorLike } from '../../core/abort-error.util.js';
 import {
   WorkflowNotFoundError,
   SubWorkflowTimeoutError,
   WorkflowForbiddenWorkspaceError,
+  ExecutionInterruptedError,
 } from '../../../modules/execution-engine/workflow-errors.js';
-import { workflowNodeMetadata } from './workflow.schema.js';
+import {
+  SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS,
+  workflowNodeMetadata,
+} from './workflow.schema.js';
 import { SUB_WORKFLOW_MAX_RECURSION_DEPTH } from '../../core/node-types.constants.js';
 import { ParkReleaseSignal } from '../../../shared/execution-resume/park-release-signal.js';
 import { ExecutionCancelledError } from '../../../modules/execution-engine/workflow-errors.js';
@@ -64,6 +69,7 @@ export class WorkflowHandler implements NodeHandler {
       workflowId,
       mode = 'sync',
       inputMapping = [],
+      timeout,
     } = config as unknown as WorkflowConfig;
 
     // Recursion depth check
@@ -164,6 +170,8 @@ export class WorkflowHandler implements NodeHandler {
           // park 하면 `resume_call_stack` 에 영속되고 §7.5 rehydration 이 부모
           // 그래프에서 이 노드까지 전진 후 재진입하는 데 쓴다.
           invokerNodeId: context.nodeId,
+          // REQ-SUBWF-012 — 한도는 초 단위 설정이고 `0` 은 무제한이다.
+          timeoutMs: syncTimeoutMs(timeout),
         },
       );
       const durationMs = Date.now() - startedAt;
@@ -196,6 +204,13 @@ export class WorkflowHandler implements NodeHandler {
       // 대신 `failed` 로 마감된다. `ParkReleaseSignal` 과 대칭으로 재throw 해 엔진
       // catch(`runExecution`/`runNodeDispatchLoop`)가 `cancelled` 로 마감하게 한다.
       if (err instanceof ExecutionCancelledError) {
+        throw err;
+      }
+      // 노드 취소(`AbortError`)와 서버 쪽 중단(안전 종료 · 워크플로우 시간 한도)도 이 노드의 실패가 아니다.
+      // 에러 포트로 흡수하지 않고 다시 던져 엔진이 이 노드 실행을 `cancelled` · `failed` 로 마감하게 한다
+      // ([노드 취소] 규칙 20 · 23). 이 호출 자신의 한도 초과는 `executeInline` 이 `SubWorkflowTimeoutError` 로
+      // 바꿔 던지므로 여기에 걸리지 않고 아래에서 `SUB_WORKFLOW_TIMEOUT` 이 된다.
+      if (err instanceof ExecutionInterruptedError || isAbortErrorLike(err)) {
         throw err;
       }
       return this.buildSubWorkflowError(configEcho, err);
@@ -244,6 +259,20 @@ export class WorkflowHandler implements NodeHandler {
       port: 'error',
     };
   }
+}
+
+/**
+ * sync 호출 시간 한도(초)를 `executeInline` 의 `timeoutMs` 로 바꾼다. 설정이 없거나 숫자가 아니면 기본값
+ * ({@link SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS})을 쓰고 `0` 이하는 `0`(무제한)이다.
+ *
+ * @internal
+ */
+export function syncTimeoutMs(timeout: unknown): number {
+  const seconds =
+    typeof timeout === 'number' && Number.isFinite(timeout)
+      ? timeout
+      : SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS;
+  return seconds > 0 ? seconds * 1000 : 0;
 }
 
 /**

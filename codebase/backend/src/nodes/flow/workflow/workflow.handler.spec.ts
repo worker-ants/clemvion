@@ -1,4 +1,8 @@
-import { WorkflowHandler, mapSubWorkflowError } from './workflow.handler.js';
+import {
+  WorkflowHandler,
+  mapSubWorkflowError,
+  syncTimeoutMs,
+} from './workflow.handler.js';
 import {
   WorkflowNotFoundError,
   SubWorkflowTimeoutError,
@@ -9,7 +13,10 @@ import { WorkflowExecutor } from '../../core/workflow-executor.interface.js';
 import { ErrorCode } from '../../core/error-codes.js';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 import { ParkReleaseSignal } from '../../../shared/execution-resume/park-release-signal.js';
-import { ExecutionCancelledError } from '../../../modules/execution-engine/workflow-errors.js';
+import {
+  ExecutionCancelledError,
+  ServerShutdownInterruptedError,
+} from '../../../modules/execution-engine/workflow-errors.js';
 
 describe('WorkflowHandler', () => {
   let handler: WorkflowHandler;
@@ -159,9 +166,31 @@ describe('WorkflowHandler', () => {
           executedNodes: context._executedNodes,
           recursionDepth: 1,
           parentNodeExecutionId: context.nodeExecutionId,
+          // 설정에 timeout 이 없으면 기본 300초(REQ-SUBWF-012)를 ms 로 넘긴다.
+          timeoutMs: 300_000,
         },
       );
     });
+
+    it.each([
+      [{ timeout: 5 }, 5_000],
+      [{ timeout: 0 }, 0],
+      [{ timeout: -3 }, 0],
+      [{}, 300_000],
+    ])(
+      '설정 %j 의 시간 한도를 timeoutMs %d 로 executeInline 에 넘긴다 (REQ-SUBWF-012)',
+      async (extra, expectedMs) => {
+        mockExecutor.executeInline.mockResolvedValue({});
+
+        await handler.execute({}, { ...syncConfig, ...extra }, context);
+
+        expect(mockExecutor.executeInline).toHaveBeenCalledWith(
+          'sub-wf-1',
+          {},
+          expect.objectContaining({ timeoutMs: expectedMs }),
+        );
+      },
+    );
 
     it('wraps even primitive / null sub-workflow outputs under output.result', async () => {
       mockExecutor.executeInline.mockResolvedValue(null);
@@ -797,6 +826,64 @@ describe('WorkflowHandler', () => {
       // 반환되지 않았다.
       expect(result).toBe('caught-cancelled-signal');
       expect((result as { port?: string } | undefined)?.port).toBeUndefined();
+    });
+  });
+
+  // 안쪽 노드 취소(AbortError)와 서버 쪽 중단은 이 Workflow 노드의 실패가 아니다([노드 취소] 규칙 20 · 23).
+  // 에러 포트로 흡수하면 바깥 호출의 한도 초과 · 안전 종료가 SUB_WORKFLOW_FAILED 로 바뀌고 하류가 계속 돈다.
+  describe('execute - 노드 취소 · 서버 쪽 중단 re-throw', () => {
+    const syncConfig = {
+      workflowId: 'sub-wf-aborted',
+      mode: 'sync' as const,
+    };
+
+    it('AbortError 는 에러 포트로 보내지 않고 다시 던진다', async () => {
+      const abort = new Error('This operation was aborted');
+      abort.name = 'AbortError';
+      mockExecutor.executeInline.mockRejectedValue(abort);
+
+      await expect(handler.execute({}, syncConfig, context)).rejects.toBe(
+        abort,
+      );
+    });
+
+    it('서버 쪽 중단(ExecutionInterruptedError)은 에러 포트로 보내지 않고 다시 던진다', async () => {
+      const interrupted = new ServerShutdownInterruptedError();
+      mockExecutor.executeInline.mockRejectedValue(interrupted);
+
+      await expect(handler.execute({}, syncConfig, context)).rejects.toBe(
+        interrupted,
+      );
+    });
+
+    it('이 호출 자신의 한도 초과(SubWorkflowTimeoutError)는 에러 포트의 SUB_WORKFLOW_TIMEOUT 이 된다', async () => {
+      mockExecutor.executeInline.mockRejectedValue(
+        new SubWorkflowTimeoutError(5_000),
+      );
+
+      const result = (await handler.execute(
+        {},
+        syncConfig,
+        context,
+      )) as unknown as { port: string; output: { error: { code: string } } };
+
+      expect(result.port).toBe('error');
+      expect(result.output.error.code).toBe(ErrorCode.SUB_WORKFLOW_TIMEOUT);
+    });
+  });
+
+  describe('syncTimeoutMs (unit)', () => {
+    it.each([
+      [5, 5_000],
+      [0, 0],
+      [-1, 0],
+      [undefined, 300_000],
+      [null, 300_000],
+      ['30', 300_000],
+      [Number.NaN, 300_000],
+      [Number.POSITIVE_INFINITY, 300_000],
+    ])('%p 초 → %d ms', (seconds, expected) => {
+      expect(syncTimeoutMs(seconds)).toBe(expected);
     });
   });
 });

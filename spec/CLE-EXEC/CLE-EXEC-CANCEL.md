@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
 content_hash: "55646d5c161f1f406ee7c76971da63ea1adf561273a4a690ea8f062fe93ffe5f"
 read_as: "approved_fallback"
-task: "CLE-T-4RG0YN"
+task: "CLE-T-WZ77R2"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "d75c6274395effa474e2c0af46ca1d050946a3b9c2d9ce3c46b9a46651b9aeac"
-etag: "sha256-429870c0c6f9fbe25c1bae1db831cc93e076e27979f1bca24c32b9ed229fb112"
+mirror_sha256: "725d99d0baad7f8470bb20e8dba96f1fb4b23d5d246dfb05edb2c27762a421fa"
+etag: "sha256-d14bf76760bb06eb99d9c3ae83b0f15535943eb034b5c0b47da618ab2ddadb84"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
