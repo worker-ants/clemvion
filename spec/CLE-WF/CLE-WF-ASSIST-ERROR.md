@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-ERROR"
 title: "워크플로우 AI 어시스턴트 — 에러 처리와 모델 설정"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST"]
 area: "CLE-WF"
-content_hash: "13b7b8829bd01c5fbdfea053e4941e0d4e201a5d4cf9814fba2dafc08ec6aa9a"
+content_hash: "bed2df5159affcb8a2787037b520fcdaf42693cfc83ae15dbd4f3fdee3be52be"
 read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+task: "CLE-T-ZWQ4K2"
 source_paths: []
-mirror_sha256: "c495e7a8ff1ea621c2455e2da3916ddba47aee0d248f9eaf945632394cc1dcda"
-etag: "sha256-223d61fcb56bf036e02cffdcecb105775fca342553ccd62edc2b537b94ec3c38"
+mirror_sha256: "6c39f518422028ec7f49b701aae4ec9be5c5893fa56595c489396e18572b2f68"
+etag: "sha256-97daafd5f0498c5975effd3c37ff708d8336a9791744a288d461479b87c8332c"
 ---
 ## 개요
 
@@ -31,14 +31,14 @@ etag: "sha256-223d61fcb56bf036e02cffdcecb105775fca342553ccd62edc2b537b94ec3c38"
 | `LLM_CONNECTION_ERROR` | 스트림을 열 때나 연 뒤에 429 가 아닌 이유로 실패했다(모든 모델 프로바이더. OpenAI 계열의 harmony 토큰 오류는 아래 행). OpenAI 계열과 Anthropic 의 SDK 요청 타임아웃(응답 헤더가 오기 전)도 여기에 든다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)) | `assistant.errorConnection` 문구로 재시도 안내(네트워크 오류) |
 | `LLM_OUTPUT_MALFORMED` | OpenAI 계열 스트림에 gpt-oss 계열 모델의 harmony 제어 토큰이 드러났다([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) 의 harmony 제어 토큰 거르기) | `assistant.errorOutputMalformed` 문구 |
 | `LLM_STREAMING_UNSUPPORTED` | 선택한 모델 설정의 프로바이더가 스트리밍을 지원하지 않는다. `LlmService.chatStream` 이 스트림을 열기 전에 던진 예외의 코드를 그대로 보낸다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)). 지금의 다섯 프로바이더는 모두 스트리밍을 지원해 운영 환경의 발동 경로가 없다 | `assistant.errorStreamingUnsupported` 문구로 다른 모델 설정을 고르라고 안내한다. 재시도 안내와 "이어서 진행" 버튼은 없다 |
-| `ASSISTANT_SESSION_NOT_FOUND` | 세션이 삭제됐다 | "세션이 만료되었어요. 새 대화를 시작할게요." 와 새 세션 자동 생성 (미구현, NERV Task `CLE-T-ZWQ4K2`) |
+| `ASSISTANT_SESSION_NOT_FOUND` | 세션이 삭제됐거나 요청한 워크스페이스의 세션이 아니다. 두 경우 모두 같은 안내를 쓴다. 메시지 요청이 스트림을 열기 전에 HTTP 404 로 거절되고 응답 본문 `error.code` 에 이 코드가 온다(SSE `error` 이벤트가 아니다) | `assistant.sessionExpiredToast` 토스트(예: "세션이 만료되었어요. 새 대화를 시작할게요.")를 띄우고 새 세션을 자동으로 만든다. 패널의 이전 메시지는 비우고, 보낸 글은 입력창에 되돌린다. 자동으로 다시 보내지 않는다. 새 세션을 만들지 못하면 `assistant.sessionCreateFailedToast` 토스트를 띄우고 세션을 비워 다음 전송이 세션을 새로 만든다([세션이 없으면 새 대화를 시작하고 보낸 글은 되돌린다](#세션이-없으면-새-대화를-시작하고-보낸-글은-되돌린다)) |
 | `ASSISTANT_SESSION_NOT_YOURS` | 같은 워크스페이스의 다른 사용자 세션이다. 다른 워크스페이스의 세션은 `ASSISTANT_SESSION_NOT_FOUND` 로 온다([AI 어시스턴트 스트리밍과 세션 API](CLE-WF-ASSIST-PROTO.md#세션-rest-api)) | 접근 거부 |
 
 편집 도구 실패에는 에러 코드가 없다. 편집 도구가 Shadow 검증에 실패해도 SSE `error` 이벤트는 나가지 않는다. 실패는 `tool_call` 이벤트의 `result.ok: false` 와 `result.error` 로 오고, 배지에 구체 사유([AI 어시스턴트 도구](CLE-WF-ASSIST-TOOLS.md#shadow-검증-규칙))가 보인다. 턴은 이어지고 LLM 이 다음 라운드에 복구를 시도한다.
 
 실행 중 편집 거부도 SSE `error` 이벤트가 아니라 편집 도구 결과 `ASSISTANT_WORKFLOW_RUNNING` 으로 온다. 에러 버블은 뜨지 않고 턴은 이어진다. 실행 중 판정과 사용자 안내는 [워크플로우 AI 어시스턴트 「실행과 디버깅」](CLE-WF-ASSIST.md#실행과-디버깅)이 정한다.
 
-에러 버블 동작과 코드별 사전 키는 이 표가 기준이다. 에러 버블에는 제목(`assistant.errorBubbleTitle`), 에러 코드, 안내 문구가 보인다(`assistant-message.tsx`). 안내 문구는 `ERROR_MESSAGE_KEYS` 가 에러 코드로 고른 `assistant.*` 사전 문구다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 규칙 1). 이 표에서 사전 키를 적은 일곱 코드가 `ERROR_MESSAGE_KEYS` 에 있다. 사전 문구가 없는 코드는 서버가 보낸 영문 `message` 로 폴백한다. 그 `message` 는 아래 문단대로 코드별 고정 영문이거나 공통 폴백 문구다.
+에러 버블 동작과 코드별 사전 키는 이 표가 기준이다. 에러 버블에는 제목(`assistant.errorBubbleTitle`), 에러 코드, 안내 문구가 보인다(`assistant-message.tsx`). 안내 문구는 `ERROR_MESSAGE_KEYS` 가 에러 코드로 고른 `assistant.*` 사전 문구다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 규칙 1). 이 표에서 사전 키를 적은 일곱 코드가 `ERROR_MESSAGE_KEYS` 에 있다. `ASSISTANT_SESSION_NOT_FOUND` 의 `assistant.sessionExpiredToast` 는 에러 버블이 아니라 토스트 문구라 이 일곱에 들지 않는다. 사전 문구가 없는 코드는 서버가 보낸 영문 `message` 로 폴백한다. 그 `message` 는 아래 문단대로 코드별 고정 영문이거나 공통 폴백 문구다.
 
 서버는 SSE `error` 이벤트의 `message` 에 코드별 고정 영문만 싣는다. 어시스턴트 모듈(스트림 서비스와 컨트롤러)이 SSE `error` 이벤트로 보내는 모든 `message` 는 `workflow-assistant-stream-errors.ts` 한 곳에서 정한다. 세션 REST API 오류 응답의 `message` 는 HTTP 에러 응답이라 [에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) 가 정한다. 문구는 이 파일의 표에서 고르고 한도 숫자가 문구에 들어가는 `ASSISTANT_TOO_MANY_TOOL_CALLS` 만 이 파일의 함수가 만든다. `ASSISTANT_TOO_MANY_TOOL_CALLS` 의 두 갈래(라운드 상한, 도구 호출 한도)도 이 파일의 문구를 쓴다. 스트림 서비스 밖에서 컨트롤러가 잡은 예외는 `ASSISTANT_STREAM_FAILED` 의 고정 문구로 보낸다. 이 파일의 표에 없는 LLM 클라이언트 코드는 공통 폴백 문구(`The LLM stream failed. Please try again.`)를 쓴다. 모델 프로바이더 · 라이브러리 예외 원문과 LLM 클라이언트 스트림 `error` 의 `message`(진단 문구)는 서버 로그에만 남는다. [에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) 규칙 2 와 같은 동기다(CWE-209). 서버 문구를 영문으로 두는 근거는 [다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 규칙 3 이다.
 
@@ -68,6 +68,9 @@ etag: "sha256-223d61fcb56bf036e02cffdcecb105775fca342553ccd62edc2b537b94ec3c38"
 - `codebase/backend/src/modules/llm/interfaces/llm-client.interface.ts` (`LLM_STREAMING_UNSUPPORTED` 상수와 `LlmStreamingUnsupportedCode` 타입, 스트리밍 미지원 예외를 가려내는 `isLlmStreamingUnsupported`)
 - `codebase/backend/src/modules/llm/llm.service.ts` (`chatStream` 이 던지는 스트리밍 미지원 예외)
 - `codebase/frontend/src/components/editor/assistant-panel/assistant-message.tsx` (에러 버블, `ERROR_MESSAGE_KEYS` · `RESUMABLE_ERROR_CODES`)
+- `codebase/frontend/src/lib/api/assistant.ts` (스트림을 열기 전 실패의 `error.code` 를 싣는 `AssistantStreamError`)
+- `codebase/frontend/src/lib/stores/assistant-store.ts` (세션 만료 안내 · 새 세션 생성 · 되돌릴 글 `draftToRestore`. 404 응답의 `ASSISTANT_SESSION_NOT_FOUND` 는 `ERROR_MESSAGE_KEYS` 를 거치지 않고 이 스토어의 분기가 토스트 문구로 바꾼다)
+- `codebase/frontend/src/components/editor/assistant-panel/message-input.tsx` (되돌린 글을 입력창에 넣는다)
 
 ## Rationale
 
@@ -93,7 +96,7 @@ NERV Task `CLE-T-MX8PSE` 가 위 결정을 구현하면서 에러 버블 문구�
 - **서버가 `message` 를 빼지 않은 이유.** [AI 어시스턴트 스트리밍과 세션 API](CLE-WF-ASSIST-PROTO.md) 의 `error` 이벤트 데이터는 `{code, message}` 다. 이 필드를 유지하고 원문 대신 코드별 고정 영문을 싣는다. 이 영문은 사전 문구가 없는 코드의 폴백이 된다.
 - **[에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) 개요의 에러 층 표에 SSE 행을 더하지 않은 이유.** SSE 이벤트 계약의 정본은 [AI 어시스턴트 스트리밍과 세션 API](CLE-WF-ASSIST-PROTO.md) 다. `message` 의 뜻도 그 문서가 정한다. 세션 REST API 의 오류 응답은 HTTP 에러 응답이라 그 표의 층을 그대로 따른다. 다만 `LLM_RATE_LIMIT` 은 노드 `output.error.code` 층과 SSE 층에 같은 문자열로 나간다. 문자열이 같아도 표시 면이 달라 문구는 면마다 따로 고른다. `LLM_CONNECTION_ERROR` · `LLM_OUTPUT_MALFORMED` 는 LLM 클라이언트 층 코드다([에러 코드 규약과 카탈로그 §6.17](../CLE-API/CLE-API-ERRCODES.md#617-llm-클라이언트-도메인-문서-참조)). 노드에서는 이 둘이 `LLM_CALL_FAILED` 로 바뀌어 나온다.
 - **LLM 클라이언트 쪽 정정은 따로 했다.** LLM 클라이언트의 `LLM_OUTPUT_MALFORMED` 한국어 안내문은 NERV Task `CLE-T-V73FFA` 가 2026-11-13 에 고정 영문 진단 문장으로 바꿨다([LLM 클라이언트 「스트림 오류 `message` 는 진단용으로 둔다」](../CLE-AI/CLE-AI-LLM.md#스트림-오류-message-는-진단용으로-둔다)). 어시스턴트 SSE 는 그 문장도 서버 로그에만 남긴다.
-- **구현하지 않은 안내는 `(미구현)` 으로 남겼다.** `ASSISTANT_SESSION_NOT_FOUND` 의 세션 만료 안내와 새 세션 자동 생성은 NERV Task `CLE-T-ZWQ4K2` 가 맡는다. 모델 설정 대체와 토스트는 [아래 결정](#모델-설정을-찾지-못하면-기본-설정으로-대신한다)으로 구현했다.
+- **세션 만료 안내는 이 결정 때 구현하지 않았다.** `ASSISTANT_SESSION_NOT_FOUND` 의 세션 만료 안내와 새 세션 자동 생성은 당시 표에 구현하지 않았다고 표시해 두었고 NERV Task `CLE-T-ZWQ4K2` 가 2026-12-03 에 구현했다([아래 결정](#세션이-없으면-새-대화를-시작하고-보낸-글은-되돌린다)). 모델 설정 대체와 토스트는 [아래 결정](#모델-설정을-찾지-못하면-기본-설정으로-대신한다)으로 구현했다.
 
 ### 모델 설정을 찾지 못하면 기본 설정으로 대신한다
 
@@ -115,3 +118,13 @@ NERV Task `CLE-T-EK4DMX` 가 `LLM_STREAMING_UNSUPPORTED` 전달을 구현했다.
 - **예외는 응답 본문의 `code` 로 구분한다.** 전에는 스트림 서비스가 잡은 예외를 원인과 관계없이 `ASSISTANT_STREAM_FAILED` 로 보냈다. 지금은 `fromStreamException` 이 `HttpException` 응답 본문의 `code` 를 보고 이 코드만 그대로 넘긴다. 판별은 `isLlmStreamingUnsupported` 한 곳이 맡는다. 이 함수는 처음에 `llm.service.ts` 에 있었고 NERV Task `CLE-T-AM7JS0` 이 `llm-client.interface.ts` 로 옮겼다. 던지는 쪽(`chatStream`)과 읽는 쪽(어시스턴트)이 코드 문자열 비교를 따로 들지 않게 했다. 나머지 예외는 여전히 `ASSISTANT_STREAM_FAILED` 다. 예외의 `message` 는 다른 코드처럼 서버 로그에만 남긴다.
 - **"이어서 진행" 버튼은 붙이지 않았다.** 같은 모델 설정으로 이어서 보내도 같은 코드로 끝난다. 사용자가 할 일은 다른 모델 설정을 고르는 것이라 안내 문구(`assistant.errorStreamingUnsupported`)만 둔다.
 - **위 「범위를 여섯 코드로 넓혔다」 는 2026-10-24 당시의 이력이다.** 지금 두 표가 다루는 코드는 이 코드를 더해 일곱이다.
+
+### 세션이 없으면 새 대화를 시작하고 보낸 글은 되돌린다
+
+결정일: 2026-12-03
+
+에러 처리 표는 `ASSISTANT_SESSION_NOT_FOUND` 에 세션 만료 안내와 새 세션 자동 생성을 적었지만 처음 구현은 하지 않았다. 메시지 요청이 404 로 거절되면 코드와 상관없이 응답 실패 토스트만 띄웠고 사용자는 `+` 버튼으로 새 대화를 직접 시작해야 했다. NERV Task `CLE-T-ZWQ4K2` 가 표대로 구현하면서 세 가지를 정했다(25차 조율 결정 Q21, 2026-11-28 사람 승인).
+
+- **새 세션을 자동으로 만든다.** 삭제된 세션으로는 대화를 이어 갈 수 없고 사용자가 할 일은 새 대화를 여는 것뿐이다. 그래서 안내와 함께 새 세션을 만든다. 이전 메시지는 삭제된 세션의 것이라 패널에서 비운다.
+- **보낸 글은 입력창에 되돌리고 자동으로 다시 보내지 않는다.** 기각한 대안은 새 세션에 같은 글을 자동으로 다시 보내는 것이다. 새 세션에는 이전 대화 맥락이 없어 같은 글이 다른 뜻으로 읽힐 수 있다. 사용자가 글을 확인하고 보낼지 정하게 한다.
+- **코드는 응답 본문에서 읽는다.** 세션 REST API 의 404 는 HTTP 에러 응답이라 SSE `error` 이벤트가 아니다. 프론트엔드는 스트림을 열기 전 실패의 응답 본문 `error.code` 를 오류에 실어 이 코드만 가린다. 다른 실패는 지금처럼 응답 실패 토스트(`assistant.responseFailedToast`)다.
