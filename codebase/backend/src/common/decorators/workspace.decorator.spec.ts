@@ -197,8 +197,7 @@ describe('handlerConsumesWorkspaceId', () => {
 
 /**
  * 경로로 워크스페이스를 받는 파라미터의 바인딩 — `RolesGuard` 가 이 팩토리를 identity 로 인식해
- * 등록 이름의 경로 값을 인가 대상으로 쓴다(`spec/data-flow/12-workspace.md` §Rationale
- * "경로 파라미터 워크스페이스도 가드가 본다").
+ * 등록 이름의 경로 값을 인가 대상으로 쓴다(NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」).
  */
 describe('WorkspaceParam decorator', () => {
   class PathController {

@@ -291,6 +291,27 @@ describe("AuthenticationPage — regenerate by type · unreadable rows", () => {
       isActive: true,
       config: { headerName: "X-API-Key", key: "***1234" },
     },
+    {
+      id: "lost-basic",
+      name: "Lost Basic",
+      type: "basic_auth",
+      isActive: true,
+      config: { __unreadable: true },
+    },
+    {
+      id: "lost-key",
+      name: "Lost Key",
+      type: "api_key",
+      isActive: true,
+      config: { __unreadable: true },
+    },
+    {
+      id: "lost-token",
+      name: "Lost Token",
+      type: "bearer_token",
+      isActive: true,
+      config: { __unreadable: true },
+    },
   ];
 
   beforeEach(() => {
@@ -392,5 +413,85 @@ describe("AuthenticationPage — regenerate by type · unreadable rows", () => {
       name: "Lost Row",
       ipWhitelist: ["10.0.0.1"],
     });
+  });
+
+  // 읽지 못한 Basic Auth 행은 편집 폼의 사용자 이름이 비어 있다. 화면이 그 값을 검증하면 이름 · IP 를 저장할 수 없다.
+  it("saves name and IP of an unreadable basic_auth row", async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText("Lost Basic")).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      within(rowOf("Lost Basic")).getByRole("button", { name: /^Edit$/ }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("Edit Auth Config")).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Renamed Basic" },
+    });
+    fireEvent.change(screen.getByLabelText(/IP whitelist/i), {
+      target: { value: "10.0.0.2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalled());
+    expect(toastError).not.toHaveBeenCalled();
+    expect(patchMock).toHaveBeenCalledWith("/auth-configs/lost-basic", {
+      name: "Renamed Basic",
+      ipWhitelist: ["10.0.0.2"],
+    });
+  });
+
+  // REQ-AUTHCFG-035: 쌍점이 든 사용자 이름은 서버가 400 으로 거부한다. 화면이 먼저 막는다.
+  it("blocks saving a basic_auth username with a colon", async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText("Basic Row")).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      within(rowOf("Basic Row")).getByRole("button", { name: /^Edit$/ }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("Edit Auth Config")).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "a:b" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Usernames can't contain a colon (:)",
+      ),
+    );
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  // 재생성은 유형마다 기본값으로 돌아가는 메타가 다르다(API Key 는 헤더 이름, HMAC 은 헤더 이름 · 알고리즘,
+  // Bearer Token 은 없음). 안내도 유형에 맞춘다.
+  it.each([
+    ["Lost Row", /header name and algorithm return to their defaults/i],
+    ["Lost Key", /new key, and the header name returns to its default/i],
+    ["Lost Token", /rebuilt with a new token\.$/i],
+  ])("explains the rebuild of %s for its type", async (row, text) => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText(row)).toBeInTheDocument());
+    fireEvent.click(
+      within(rowOf(row)).getByRole("button", { name: /^Regenerate$/ }),
+    );
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it("does not mention a header or algorithm when rebuilding a bearer token", async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText("Lost Token")).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      within(rowOf("Lost Token")).getByRole("button", { name: /^Regenerate$/ }),
+    );
+    await screen.findByText(/stored values can't be read/i);
+    expect(screen.queryByText(/header name|algorithm/i)).not.toBeInTheDocument();
   });
 });

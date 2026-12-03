@@ -60,8 +60,8 @@ interface RequestWithUser {
  * 인증된 사용자가 `X-Workspace-Id` 헤더만 위조해 타 워크스페이스 리소스에 접근할 수
  * 있었다(cross-tenant). 멤버십을 데코레이터에서 분리해 이 클래스를 구조적으로 닫는다 —
  * 라우트마다 사람이 데코레이터를 기억하는 opt-in 모델은 이미 최소 2회 누락됐다.
- * 근거·전수 목록: `spec/data-flow/12-workspace.md` §Rationale "멤버십 검증은 가드
- * 1곳에서 — `@Roles()` 와 무관".
+ * 근거·전수 목록: NERV CLE-ACCT-WS-AUTHZ Rationale 「멤버십 검증은 가드 한 곳에서 `@Roles()` 와
+ * 상관없이 한다」.
  *
  * ## DB 왕복은 두 이유 중 하나로 발생한다 (OR 조건)
  *
@@ -80,7 +80,7 @@ interface RequestWithUser {
  * — `@Roles()` 라우트는 헤더 부재에도 이유 2 로 매 요청 조회한다.
  *
  * 이는 header-first 를 유지한다 — 기각된 token-first(헤더 완전 무시)로의 회귀가
- * 아니다 (`12-workspace.md` §Rationale "URL slug = FE 라우팅 SoT").
+ * 아니다 (NERV CLE-ACCT-WS-AUTHZ Rationale 「멤버십 검증은 가드 한 곳에서 `@Roles()` 와 상관없이 한다」).
  *
  * ## 경로 워크스페이스 — `@WorkspaceParam(...)` 라우트 (2026-09-25~)
  *
@@ -96,8 +96,7 @@ interface RequestWithUser {
  * - 헤더 컨텍스트(`@WorkspaceId()`)까지 소비하는 핸들러면 그쪽은 멤버십만 본다.
  *
  * 평범한 `@Param` 으로 워크스페이스 ID 를 받으면 이 가드가 알아보지 못한다 — 저장소 가드
- * `workspace-param-binding` 이 그 바인딩을 CI 에서 막는다. 근거: `spec/data-flow/12-workspace.md`
- * §Rationale "경로 파라미터 워크스페이스도 가드가 본다".
+ * `workspace-param-binding` 이 그 바인딩을 CI 에서 막는다. 근거: NERV CLE-ACCT-WS-AUTHZ Rationale 「경로 파라미터 워크스페이스도 가드가 본다」.
  *
  * ## 대상 제외 (전역 가드라 반드시 보존)
  *
@@ -122,7 +121,7 @@ interface RequestWithUser {
  * `false`(코드 없음)로 남는 자리는 둘이다 — 미인증 요청이 `@Roles()` 라우트에 닿는 경우와
  * `@Roles()` 라우트에 워크스페이스 컨텍스트가 없는 경우. 앞은 `JwtAuthGuard` 가 먼저 401 을 내고
  * 뒤는 토큰이 가입 직후에도 personal 워크스페이스를 가져, 도달 경로가 없다. 근거:
- * `spec/data-flow/12-workspace.md` §Rationale "가드 거부의 오류 코드".
+ * NERV CLE-ACCT-WS-AUTHZ Rationale 「가드 거부에 에러 코드를 붙인다」.
  */
 @Injectable()
 export class RolesGuard implements CanActivate {

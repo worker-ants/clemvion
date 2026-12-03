@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-AUTH"
 title: "에러 코드 카탈로그 — 인증 · 인가 · 워크스페이스"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "4a0d0940cc3ac3db019907ec1849054f3162aa88bc12405dc4d16f1e0535adee"
+content_hash: "b649b9acfb900b8575705bd3c01a5bbe0280ee7c6df1045367729d9fbdd21d27"
 read_as: "approved_fallback"
-task: "CLE-T-BN449Z"
+task: "CLE-T-MCYD46"
 source_paths: []
-mirror_sha256: "db4ff1703f8a6e5eb99c974fd56a5b50d710babc72bb0c8573b2d2672d76219e"
-etag: "sha256-b4db7f0350df961d20cb830f632c253bcbf0fef7fa9e184f147a0d602dbf1612"
+mirror_sha256: "a0fae471be20506013e790b2b1c3b9a27666daf7b472581a911f27b7d7104351"
+etag: "sha256-0c64ba91782343ffd8baa081377335b76feb289ee021ee002af8f4a52b6c88d1"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-b4db7f0350df961d20cb830f632c253bcbf0fef7fa9e184f147a0d602dbf1612"
 | `TOKEN_EXPIRED` | 토큰 만료 | 리프레시 토큰 단순 만료. 재사용 감지와 달리 세션 무효화·이력 기록 없이 거부한다(Rationale "`TOKEN_EXPIRED` 설명") | 401 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) |
 | `TOKEN_INVALID` | 토큰 무효 | 변조·형식 에러, refresh 토큰이 없거나 소유자가 없음, 또는 refresh 회전 때 조건부 폐기가 0건과 맞음(같은 토큰을 동시에 회전하는 경합) | 401 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md), [계정과 워크스페이스 데이터 흐름 — 인증 흐름](../CLE-ACCT/CLE-ACCT-DATA-AUTH.md#토큰-회전) |
 | `FORBIDDEN` | 권한 없음 | 역할 권한 부족(일반). 403 기본 코드 | 403 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
-| `ADMIN_REQUIRED` | 관리자 권한 필요 | 워크스페이스 소유자·관리자 역할이 필요할 때 쓰는 `FORBIDDEN` 의 맥락 특화 코드. `RolesGuard` 의 `@Roles('admin')` 미달, `WorkspacesService` 의 관리자 판정(`assertAdmin()` · `requireAdminRole()`, 멤버 제거 `removeMember()` 의 `throwAdminRequired()`), `IntegrationsService` 의 조직 통합 변경 판정이 발행한다. 통합 OAuth 에서도 세 곳이 낸다. 관리자 미만 요청자가 조직 공개 범위로 `oauth/begin`(`new`)을 부를 때(다시 쓸 설치 대기 행을 찾기 전), `oauth/begin`(`new`)으로 조직 통합의 설치 대기 행을 다시 쓰려 할 때, 콜백의 커밋 직전 재판정(`assertOrgScopeModifiable`)이다. 콜백은 HTML 로 답하고 코드는 통합의 `last_error.code` 에 남긴다(§6.21) | 403 | [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md), [통합 관리](../CLE-INT/CLE-INT-MANAGE.md), [OAuth 연결과 토큰 갱신 「설치 대기 행 재사용의 권한」](../CLE-INT/CLE-INT-OAUTH.md#설치-대기-행-재사용의-권한), [OAuth 연결과 토큰 갱신 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH.md#에러-매핑) |
+| `ADMIN_REQUIRED` | 관리자 권한 필요 | 워크스페이스 소유자·관리자 역할이 필요할 때 쓰는 `FORBIDDEN` 의 맥락 특화 코드. `RolesGuard` 의 `@Roles('admin')` 미달, `WorkspacesService` 의 관리자 판정(`assertAdmin()` · `requireAdminOrAbove()`, 멤버 제거 `removeMember()` 의 `throwAdminRequired()`), `IntegrationsService` 의 조직 통합 변경 판정이 발행한다. 통합 OAuth 에서도 세 곳이 낸다. 관리자 미만 요청자가 조직 공개 범위로 `oauth/begin`(`new`)을 부를 때(다시 쓸 설치 대기 행을 찾기 전), `oauth/begin`(`new`)으로 조직 통합의 설치 대기 행을 다시 쓰려 할 때, 콜백의 커밋 직전 재판정(`assertOrgScopeModifiable`)이다. 콜백은 HTML 로 답하고 코드는 통합의 `last_error.code` 에 남긴다(§6.21) | 403 | [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md), [통합 관리](../CLE-INT/CLE-INT-MANAGE.md), [OAuth 연결과 토큰 갱신 「설치 대기 행 재사용의 권한」](../CLE-INT/CLE-INT-OAUTH.md#설치-대기-행-재사용의-권한), [OAuth 연결과 토큰 갱신 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH.md#에러-매핑) |
 | `EDITOR_REQUIRED` | 편집자 권한 필요 | 편집자 이상 역할이 필요할 때 쓰는 `FORBIDDEN` 의 맥락 특화 코드(`RolesGuard` 의 `@Roles('editor')` 미달). 통합 관리에서는 뷰어가 쓰기 라우트(생성 · 별칭 수정 · 자격 증명 교체 · 통합 재인증 · 추가 권한 요청 · 저장 전 연결 테스트)나 `oauth/begin`을 부르면 라우트 가드가 대상의 공개 범위와 상관없이 이 코드를 낸다. 통합 OAuth 콜백의 커밋 직전 재판정(`assertPersonalWriteRole`)도 낸다. 개인 통합을 재인증하는 요청자의 역할이 편집자 미만이거나 역할을 모를 때(멤버가 아니게 됐거나 조회하지 못함)다. 콜백은 HTML 로 답하고 코드는 통합의 `last_error.code` 에 남긴다(§6.21) | 403 | [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md), [통합 관리 「권한」](../CLE-INT/CLE-INT-MANAGE.md#권한), [OAuth 연결과 토큰 갱신 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH.md#에러-매핑) |
 | `OWNER_REQUIRED` | 소유자 권한 필요 | 소유자만 하는 동작을 소유자가 아닌 멤버가 요청함. 가드(`@Roles('owner')` 미달)와 서비스 계층(소유자 이양 재검증, 관리자 역할 규칙)이 함께 내고 메시지는 발행처마다 다르다 | 403 | [워크스페이스와 멤버 「가드 거부 에러 코드」](../CLE-ACCT/CLE-ACCT-WS.md#가드-거부-에러-코드), [워크스페이스와 멤버 「관리자 역할 규칙」](../CLE-ACCT/CLE-ACCT-WS.md#관리자-역할-규칙) |
 | `LOGIN_FAILED` | 로그인 실패 | 잘못된 자격 증명 | 401 | [가입과 로그인 「에러 코드」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#에러-코드) |
@@ -96,7 +96,7 @@ etag: "sha256-b4db7f0350df961d20cb830f632c253bcbf0fef7fa9e184f147a0d602dbf1612"
 
 - **규칙 6 의 새 조건으로 보지 않았다.** 뜻이 "이 동작은 소유자만 한다" 로 가드의 소유자 미달과 같다. 클라이언트가 할 일도 소유자에게 맡기는 것 하나다. 서비스 계층이 가드 코드를 다시 쓰는 선례도 있다. 소유자 이양의 서비스 재검증이 같은 코드를 낸다.
 - **초대 모듈의 소문자 관례를 따르지 않았다.** 「예외 등록 근거에 "모듈 안 일관성 보존" 도 들어가는 이유」 는 이미 소문자로 굳은 코드를 지키는 근거다. 새 코드를 소문자로 만들라는 규칙이 아니다(규칙 7). 초대 라우트는 2026-09-25 부터 가드의 대문자 코드(`NOT_A_MEMBER`, `ADMIN_REQUIRED`)를 이미 낸다. 그래서 대문자 `OWNER_REQUIRED` 가 더해져도 그 엔드포인트 응답에 새로운 대소문자 혼재는 생기지 않는다.
-- **같은 코드의 메시지는 발행처마다 다르다.** 규칙 4 대로 클라이언트는 메시지가 아니라 코드와 요청한 동작으로 안내를 고른다. 프론트엔드는 소유자 이양 대화 상자에서만 이 코드로 토스트를 가르고 초대와 역할 변경은 서버 메시지를 그대로 보여 준다. 그래서 코드를 다시 써도 안내가 섞이지 않는다.
+- **같은 코드의 메시지는 발행처마다 다르다.** 규칙 4 대로 클라이언트는 메시지가 아니라 코드와 요청한 동작으로 안내를 고른다. 프론트엔드가 이 코드로 토스트를 따로 고르는 곳은 소유자 이양 대화 상자와 멤버 탭의 역할 변경이다. 초대는 공용 코드 매핑의 문구를 보인다([워크스페이스와 멤버 — 멤버 관리와 역할 「관리자 역할을 주고 빼는 일은 소유자만 한다」](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#관리자-역할을-주고-빼는-일은-소유자만-한다)). 그래서 코드를 다시 써도 안내가 섞이지 않는다.
 
 기각한 대안은 다음과 같다.
 

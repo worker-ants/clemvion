@@ -42,8 +42,12 @@ export const authentication: Dict["authentication"] = {
   regenerateTitle: "Regenerate Key",
   regenerateMessage: "This will invalidate the current key. Are you sure?",
   regenerateButton: "Regenerate",
-  regenerateUnreadableNote:
-    "This config's stored values can't be read. It will be rebuilt with new values, and the header name and algorithm return to their defaults.",
+  regenerateUnreadableNoteApiKey:
+    "This config's stored values can't be read. It will be rebuilt with a new key, and the header name returns to its default.",
+  regenerateUnreadableNoteHmac:
+    "This config's stored values can't be read. It will be rebuilt with a new secret, and the header name and algorithm return to their defaults.",
+  regenerateUnreadableNoteBearer:
+    "This config's stored values can't be read. It will be rebuilt with a new token.",
   unreadableBadge: "Unreadable",
   unreadableHint:
     "The encryption key changed, so the stored values can't be read. Restore the key or regenerate. For Basic Auth, delete and recreate it.",
@@ -90,6 +94,7 @@ export const authentication: Dict["authentication"] = {
   revealAutoHide: "This is hidden automatically after 30 seconds. Copy it now if needed.",
   revealFailed: "Failed to reveal. Check your password.",
   fillRequired: "Please fill in all required fields",
+  usernameColon: "Usernames can't contain a colon (:)",
   copiedClipboard: "Copied to clipboard",
   copyFailed: "Failed to copy",
 };

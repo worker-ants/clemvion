@@ -2,19 +2,19 @@
 id: "CLE-ENG-SPECEVIDENCE"
 title: "스펙과 구현 근거 규약"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "98d1076ef72a18263e6c285c2aec10ee793682faded9d65cbc8406939ae14c77"
+content_hash: "a005cfa9f1f6f9b5fcb8da30d1f6ee732be1040f31d50759b1ac82f03d323cbf"
 read_as: "approved_fallback"
-task: "CLE-T-15DBHE"
+task: "CLE-T-2HNDYJ"
 source_paths: ["spec/conventions/spec-impl-evidence.md"]
-mirror_sha256: "136f7fbb5febab98df7ad6cd807c71438c17d8efbf088c327ae197cb16608fa9"
-etag: "sha256-3b76c221277e99a4556abd29eee0aac9c1a380fea746b9429dfbb3a08ae4dfc0"
+mirror_sha256: "20ad2bccd886d5d2cd1bbe9398832a1cd59e21dc99362114422fc4f180e05f8f"
+etag: "sha256-fb5e20b284385341f9b11f5b0d293ef207a2f7a2583a253d6b12a4e301ac2cf9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/spec-impl-evidence.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -113,6 +113,8 @@ etag: "sha256-3b76c221277e99a4556abd29eee0aac9c1a380fea746b9429dfbb3a08ae4dfc0"
 
 구현 위치 근거 가드와 다른 가족이다. 스펙 문서 저장소(링크 · 도구 태그 잔재)와 코드 주석 · 텍스트 속 스펙 언급(옛 경로 · 키)을 지키는 빌드 차단 4건(`spec-link-integrity` · `stray-tool-tags` · `legacy-path-ratchet` · `spec-key-mentions`)과 권고 1건(Gate D)이다(Rationale R-9).
 
+미러 문서끼리 가리키는 `#앵커` 링크는 이 가족과 따로 CI `spec-mirror-integrity` 잡의 앵커 래칫(`anchor_check.py`)이 본다. 기준선은 0 이고 새로 끊긴 링크는 CI 가 막는다. 규칙은 [스펙 문서 제목과 앵커 규약](CLE-ENG-SPECHEADING.md) 규칙 3 이다. 앵커 slug 규칙이 프런트 `spec-links.ts` 와 같은지는 `spec-link-integrity` 잡의 대조 테스트(`test_spec_anchor_check.py`)가 본다. 래칫으로 둔 이유와 기각한 대안은 그 규약의 Rationale 에 있다.
+
 → [스펙과 구현 근거 규약 — 스펙 문서 저장소 무결성 가드](CLE-ENG-SPECEVIDENCE-INTEGRITY.md#빌드-가드-목록)
 
 ## 하위 문서
@@ -139,8 +141,9 @@ Rationale 번호(R-n)는 다른 문서와 코드 주석이 인용하므로 하�
 - `codebase/frontend/src/lib/docs/__tests__/tree-walk.ts` (디렉터리 순회기. `codebase-mentions.ts` · `spec-keys.ts` 도 이 순회기를 쓴다)
 - `codebase/frontend/src/lib/docs/__tests__/tree-walk.test.ts`
 - `.claude/tools/nerv-mirror/pull.py` (`--check`, CI `spec-mirror-integrity`)
+- `.claude/tools/nerv-mirror/anchor_check.py` · `.claude/tools/nerv-mirror/slug_ranges.py` · `.claude/tools/nerv-mirror/anchor_baseline.json` (미러 문서 사이 앵커 래칫, CI `spec-mirror-integrity`) · `.claude/tests/test_spec_anchor_check.py`
 - `.claude/skills/spec-coverage/scripts/spec_coverage_orchestrator.py` (감사 대상 선택) · `.claude/tests/test_spec_coverage_prompt.py` (「적용 대상」 과 대조)
-- `.github/workflows/spec-link-checks.yml` (빌드 가드 워크플로의 변경 경로 판정) · `.claude/tests/test_spec_link_checks_scope.py` (네 루트를 모두 덮는지 대조)
+- `.github/workflows/spec-link-checks.yml` (빌드 가드 워크플로의 변경 경로 판정, `spec-mirror-integrity` 잡의 앵커 래칫 단계, `spec-link-integrity` 잡의 slug 대조 단계) · `.claude/tests/test_spec_link_checks_scope.py` (네 루트를 모두 덮는지 대조)
 - `.claude/skills/code-review-agents/lib/role_instructions.py` · `.claude/agents/requirement-reviewer.md` · `.claude/config/doc-sync-matrix.json` (교차 참조. 「적용 대상」 에서 판정 없이 이 절을 따르는 곳이다. 대조 테스트는 없다)
 - `.claude/skills/consistency-checker/scripts/consistency_orchestrator.py` (교차 참조. `--impl-done` 의 구현 위치 대조. 「적용 대상」 셋째 항목)
 - `codebase/backend/src/repo-guards/__tests__/openapi-internal-ref-guard.ts` · `codebase/backend/src/repo-guards/__tests__/openapi-internal-ref.spec.ts` 와 대조군 `codebase/backend/src/repo-guards/__tests__/fixtures/openapi-internal-ref/**` (교차 참조. 범위 2 의 공개 OpenAPI 예외를 지키는 백엔드 가드다. 기준은 [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 규칙 17. 키 패턴은 `SPEC_KEY_RE` 와 같은 모양의 사본이라 함께 고친다. 옛 `plan/` 경로는 `plan/in-progress/` · `plan/complete/` · `plan/research/` 셋을 센다. `public-surface-internal-refs` · `legacy-path-ratchet` 도 같다. `plan/research/` 는 2026-11-07 에 더했고 경위는 [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) Rationale 에 있다)
