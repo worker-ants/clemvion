@@ -102,7 +102,7 @@ function installControllableEventSource(): {
    * 종전엔 생성자 인자를 통째로 버렸다. 그래서 "SSE 가 열렸다" 는 단언은 가능해도
    * "**옳은 토큰으로** 열렸다" 는 물을 수 없었고, §R4 의 401 refresh 성공 경로가 갱신 전
    * 토큰으로 스트림을 여는 CRITICAL 을 신규 테스트가 그대로 통과시켰다
-   * (ai-review 16_09_40 — security·side_effect 가 독립 수렴, 테스트는 false confidence).
+   * (ai-review 16_09_40 CRITICAL. 지적한 리뷰어와 근거는 `use-widget.ts` `seedWaitingFromStatus` 의 `@returns` 에 있다.)
    */
   getUrl: () => string | null;
 } {
@@ -371,12 +371,11 @@ describe("useWidget — eager 시작(§R6)", () => {
     // 것이라 성격이 다르다 — 지우면 다음 사람이 `getUrl()` 단언을 장식으로 읽는다.
     expect(getUrl()).toContain("iext_fresh");
     expect(getUrl()).not.toContain("iext_stale");
-    // **덮는 범위: 복원 경로(`applyConfig`)뿐이다.** `start()` 도 같은 형태로
-    // `openStream` 을 부르므로 같은 실수를 각자 할 수 있고, 실제로 `applyConfig` 만
-    // 고친 뮤턴트가 이 테스트를 통과했다. `start()` 판을 쓰려다 SSE 가 아예 안 열려
-    // 실패했는데 — 신규 대화에서 `getStatus` 가 401 을 주는 경로가 실제로 도달
-    // 가능한지부터 확인이 필요하다. **미확인이므로 통과할 때까지 구부리지 않고**
-    // 갭으로 남긴다: `plan/in-progress/webchat-auth-session-status-reconcile.md`.
+    // **덮는 범위는 복원 경로(`applyConfig`)뿐이다.** `start()` 판은 두지 않는다(CLE-T-HJVW4A).
+    // 실제 백엔드에서는 방금 발급한 토큰의 refresh 가 갱신 창 밖이라 성공하지 않는다.
+    // 근거는 `use-widget.ts` `start()` 의 `openStream(live, "0")` 위 주석에 있다.
+    // 예전에 `start()` 판에서 SSE 가 안 열린 것은 config 가 서기 전에 `open()` 을 불러서였다.
+    // 그때 `start()` 는 `!cfg` 로 바로 돌아간다.
     expect(refreshCalls).toBe(1); // **1회** — 낙관적 시도는 한 번뿐이다(§R4).
     // 새 토큰이 저장 세션에 반영된다 — 안 하면 다음 재로드가 같은 401 을 되풀이한다.
     expect(window.sessionStorage.getItem("clemvion-web-chat:session:t1")).toContain("iext_fresh");
@@ -424,6 +423,66 @@ describe("useWidget — eager 시작(§R6)", () => {
     expect(window.sessionStorage.getItem("clemvion-web-chat:session:t1")).toBeNull();
     // 옛 세션으로 스트림을 열지도 않는다.
     expect(getEs()).toBeNull();
+  });
+
+  it("§R4: 새 대화 뒤 늦게 401 로 실패한 옛 refresh 가 새 대화를 끝내지 않는다", async () => {
+    // `recoverFromExpiredToken` 실패 분기의 세대 재검사를 고정한다(CLE-T-HJVW4A).
+    // 새 대화는 옛 대화와 다른 토큰을 받고 상태 조회도 성공해야 한다.
+    // 같은 토큰을 쓰면 새 대화의 복구가 붙잡아 둔 refresh 에 합류해 같은 실패를 받는다.
+    // 그러면 가드가 있든 없든 종료로 가서 가드를 가르지 못한다.
+    window.sessionStorage.setItem(
+      "clemvion-web-chat:session:t1",
+      JSON.stringify({ executionId: "prev", token: "iext_old", expiresAt: new Date(Date.now() + NINETY_MIN_MS).toISOString(), apiBase: SESSION_API_BASE, endpoints: ENDPOINTS }),
+    );
+    let failRefresh: (() => void) | null = null;
+    const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("/embed-config")) return Promise.reject(new Error("no embed-config"));
+      if (u.includes("/refresh-token")) {
+        // 옛 토큰의 refresh 응답을 붙잡아 둔다. 새 대화가 선 뒤에 401 로 착지시킨다.
+        return new Promise<Response>((resolve) => {
+          failRefresh = () => resolve({ ok: false, status: 401, json: async () => ({}) } as Response);
+        });
+      }
+      if (u.includes("/api/hooks/") && init?.method === "POST") {
+        return Promise.resolve({
+          ok: true,
+          status: 202,
+          json: async () => ({ data: { executionId: "e1", status: "pending", interaction: { token: "iext_new", expiresAt: new Date(Date.now() + NINETY_MIN_MS).toISOString(), endpoints: ENDPOINTS } } }),
+        } as Response);
+      }
+      if (u.endsWith("/api/external/executions/e1") && (init?.method ?? "GET") === "GET") {
+        // 옛 토큰만 거부한다. 새 대화의 조회는 성공한다.
+        const auth = String((init?.headers as Record<string, string> | undefined)?.authorization ?? "");
+        if (auth.includes("iext_old")) {
+          return Promise.resolve({ ok: false, status: 401, json: async () => ({}) } as Response);
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: { status: "running" } }) } as Response);
+      }
+      if (u.includes("/interact")) {
+        return Promise.resolve({ ok: true, status: 202, json: async () => ({}) } as Response);
+      }
+      return Promise.reject(new Error(`unexpected fetch ${u}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { getUrl } = installControllableEventSource();
+
+    const { result } = renderHook(() => useWidget());
+    boot();
+    await waitFor(() => expect(failRefresh).not.toBeNull()); // 복원 seed 의 refresh 가 떠 있다.
+
+    act(() => result.current.actions.newChat());
+    // 새 대화가 자기 토큰으로 스트림을 열 때까지 기다린다.
+    await waitFor(() => expect(getUrl()).toContain("iext_new"));
+
+    await act(async () => {
+      failRefresh!();
+      await flushAsync();
+    });
+
+    // 옛 세계의 실패는 버린다. 새 대화는 살아 있고 저장 세션도 그대로다.
+    expect(result.current.state.phase).not.toBe("ended");
+    expect(window.sessionStorage.getItem("clemvion-web-chat:session:t1")).toContain("iext_new");
   });
 
   it("§R4: 401 → refresh 도 실패하면 복구 불가로 확정(ENDED + storage 정리)", async () => {

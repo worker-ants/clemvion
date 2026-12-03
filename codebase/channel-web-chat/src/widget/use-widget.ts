@@ -697,11 +697,14 @@ export function useWidget() {
           // 걸어야 한다.
           return "refresh_deferred";
         }
-        // **이 재검사는 회귀로 고정돼 있지 않다.** 성공 분기(위)의 같은 검사는 뮤테이션 RED 지만
-        // 이쪽은 제거해도 초록이다(실측, ai-review `16_26_09` testing 이 반증). 재현을 시도했으나
-        // `newChat()` 으로 세대를 올린 뒤 늦은 실패를 착지시켜도 `ended` 로 갔다 — **재현 실패는
-        // 부재의 증거가 아니므로**(인터리빙 지점이 가설의 일부다) 가드는 남기고 미검증으로 기록한다.
-        // 추적: `plan/in-progress/webchat-auth-session-status-reconcile.md`.
+        // **세계가 바뀌었으면 이 실패로 종료를 확정하지 않는다.** 거부된 것은 옛 세계의 토큰이다.
+        // 새 대화의 실행이 끝났다는 근거는 아니다.
+        // 이 검사를 지우면 `newChat()` 뒤에 늦게 착지한 실패가 새 대화를 끝내고 저장 세션을 지운다.
+        // `newChat()` 이 `endedRef` 를 풀어 두어서 `finalizeEnded` 의 1회 가드가 이를 막지 못한다.
+        // 회귀: `use-widget-eager-start.test.ts` 「새 대화 뒤 늦게 401 로 실패한 옛 refresh」(CLE-T-HJVW4A).
+        // 그 회귀는 새 대화에 다른 토큰을 준다.
+        // 같은 토큰이면 새 대화의 복구가 붙잡힌 refresh 에 합류해 같은 실패를 받는다(`refreshSessionToken`).
+        // 그 경우는 가드가 있어도 종료로 가는 것이 맞아서 가드를 가르지 못한다.
         if (isStale(gen)) return "stale";
         // 재차 실패 → **복구 불가로 확정**한다(§R4: "재차 실패면 종료로 간주").
         finalizeEnded("execution.token_revoked");
@@ -1006,6 +1009,16 @@ export function useWidget() {
         // 영영 안 열려 스피너에 고착된다.
         deferredStreamRef.current = outcome === "refresh_deferred";
         if (!deferredStreamRef.current) {
+          // **이 호출부에서는 `live` 와 `session` 이 갈리지 않는다(백엔드 계약 기준, CLE-T-HJVW4A).**
+          // 둘이 갈리려면 seed 의 `401` 복구가 refresh 에 성공해야 한다.
+          // `session` 은 방금 발급된 토큰이고 수명은 1시간이다(backend `IEXT_DEFAULT_TTL_SEC`).
+          // 서버는 만료까지 30분 넘게 남은 토큰의 refresh 를 `400 TOKEN_REFRESH_NOT_IN_WINDOW` 로 거절한다
+          // (backend `interaction-token.service.ts` `refreshPerExecution`).
+          // 클라이언트는 그 `400` 을 비종료 실패로 보고 `"refresh_deferred"` 로 가서 이 줄에 오지 않는다.
+          // 상태 조회와 refresh 는 같은 `InteractionGuard` 를 지나서 첫 `401` 의 원인이 refresh 도 막는다.
+          // 그래서 아래 인자를 `session` 으로 되돌린 뮤턴트가 스위트에서 살아남는 것은 정상이다.
+          // 서버를 모킹해 refresh 를 성공시키면 그 뮤턴트는 RED 다(실측).
+          // 그래도 `live` 를 쓰는 것은 토큰 수명이나 갱신 창이 바뀌면 이 경로가 열리기 때문이다.
           // **부정 비교**다 — 형제 `SeedOutcome` 의 `!== "continue"` 와 같은 방향(fail-closed).
           // `=== "already_owned"` 로 쓰면 향후 "중단이어야 하는" variant 가 늘 때 그 값이
           // 자동으로 "진행" 으로 취급된다(fail-open, ai-review 12_48_08 maintainability).
