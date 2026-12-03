@@ -185,6 +185,7 @@ export function formStateFromAuthConfig(c: {
 
 export type AuthConfigFormError =
   | { key: "invalidHeaderName" }
+  | { key: "usernameColon" }
   | { key: "invalidIpWhitelist"; invalid: string[] };
 
 /**
@@ -195,6 +196,15 @@ export function validateAuthConfigForm(
   state: AuthConfigFormState,
   options: { unreadable?: boolean } = {},
 ): AuthConfigFormError | null {
+  // REQ-AUTHCFG-035: RFC 7617 의 user-id 에는 쌍점을 쓸 수 없다. 서버도 400 으로 거부한다.
+  // 읽지 못한 설정은 config 를 보내지 않으므로 보지 않는다.
+  if (
+    !options.unreadable &&
+    state.type === "basic_auth" &&
+    state.username.includes(":")
+  ) {
+    return { key: "usernameColon" };
+  }
   // api_key 헤더명·hmac 서명 헤더명 모두 RFC 7230 token 검증(빈 값은 기본값 적용이라 통과).
   if (!options.unreadable) {
     const header =

@@ -267,6 +267,27 @@ describe("validateAuthConfigForm", () => {
       ),
     ).toEqual({ key: "invalidIpWhitelist", invalid: ["nope", "999.1.1.1"] });
   });
+  // REQ-AUTHCFG-035
+  it("flags a colon in the basic_auth username (RFC 7617)", () => {
+    for (const username of ["a:b", ":lead", "trail:"]) {
+      expect(
+        validateAuthConfigForm(state({ type: "basic_auth", username })),
+      ).toEqual({ key: "usernameColon" });
+    }
+    expect(
+      validateAuthConfigForm(state({ type: "basic_auth", username: "user" })),
+    ).toBeNull();
+  });
+  it("ignores a colon in the username for other types and for unreadable rows", () => {
+    expect(
+      validateAuthConfigForm(state({ type: "bearer_token", username: "a:b" })),
+    ).toBeNull();
+    expect(
+      validateAuthConfigForm(state({ type: "basic_auth", username: "a:b" }), {
+        unreadable: true,
+      }),
+    ).toBeNull();
+  });
   it("does not flag the header for non-api_key types", () => {
     expect(
       validateAuthConfigForm(state({ type: "bearer_token", apiKeyHeader: "Bad Header" })),

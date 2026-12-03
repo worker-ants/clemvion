@@ -158,11 +158,6 @@ export function useAuthConfigForm(): UseAuthConfigForm {
         toast.error(t("authentication.fillRequired"));
         return;
       }
-      // REQ-AUTHCFG-035: RFC 7617 의 user-id 에는 쌍점을 쓸 수 없다. 서버도 400 으로 거부한다.
-      if (username.includes(":")) {
-        toast.error(t("authentication.usernameColon"));
-        return;
-      }
     }
     // §A.2 입력 형식 검증 — 잘못된 헤더명/IP·CIDR 는 제출 차단(백엔드 도달 전).
     const validationError = validateAuthConfigForm(collectFormState(), {
@@ -175,6 +170,8 @@ export function useAuthConfigForm(): UseAuthConfigForm {
             entries: validationError.invalid.join(", "),
           }),
         );
+      } else if (validationError.key === "usernameColon") {
+        toast.error(t("authentication.usernameColon"));
       } else {
         toast.error(t("authentication.invalidHeaderName"));
       }
