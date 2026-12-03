@@ -385,7 +385,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
     chartColorPlaceholder: "#3b82f6, rgb(59, 130, 246), red",
     chartColorAdd: "Add color",
     chartColorRemoveAria: "Remove color {{value}}",
-    chartColorInvalid: "Only hex colors (#3b82f6), rgb() · rgba() · hsl() · hsla(), or English color names can be added.",
+    chartColorInvalid: "Only 3-, 4-, 6-, or 8-digit hex colors such as #fff or #3b82f6, rgb() · rgba() · hsl() · hsla(), or English color names such as red can be added.",
     chartColorUnusable: "This format is not used in the chart.",
     chartColorUnusableNotice: "Struck-through values have an unsupported format and are not used in the chart. Remove them and add a valid color.",
     chartColorsHint: "Colors are used in order for each series or slice. Leave empty to use the default palette.",

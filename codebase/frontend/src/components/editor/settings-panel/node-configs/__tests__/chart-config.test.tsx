@@ -124,7 +124,11 @@ describe("ChartConfig Colors 입력 (CLE-NODE-CHART · REQ-CHART-004 · 020)", (
       fireEvent.change(colorInput(), { target: { value: typed } });
       fireEvent.click(addButton());
       expect(onChange).not.toHaveBeenCalled();
-      expect(screen.getByRole("alert").textContent).toContain("Only hex colors");
+      const alert = screen.getByRole("alert").textContent;
+      // 렌더러가 받는 형식을 모두 알린다(hex 3 · 4 · 6 · 8자리, rgb · hsl 함수, 색 이름).
+      expect(alert).toContain("3-, 4-, 6-, or 8-digit hex colors");
+      expect(alert).toContain("rgb() · rgba() · hsl() · hsla()");
+      expect(alert).toContain("color names such as red");
       // 입력한 값은 고칠 수 있게 남겨 둔다.
       expect(colorInput().value).toBe(typed);
     },

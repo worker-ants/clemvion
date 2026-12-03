@@ -177,10 +177,17 @@ A Y value that cannot be converted to a number, and null or undefined, is not sk
 
 - Bar, line, and area charts give the i-th series the color at position `i % number of colors` in `colors`. With a single series, every bar uses the first color.
 - Pie and donut charts cycle through `colors` slice by slice.
-- Colors must be a hex value such as `#3B82F6`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, or a color name such as `red`. Values in any other format are skipped.
+- Colors must be a 3-, 4-, 6-, or 8-digit hex value such as `#fff` or `#3B82F6`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, or an English color name such as `red`. Values in any other format are skipped.
 - If `colors` is empty or has no usable color, the default palette is used with the same rules.
 - The **Colors** input in the settings screen accepts only colors in a usable format. If you enter another format, a notice appears and the value is not added.
 - Values in another format that were saved earlier are not removed. They stay struck through and are not used in the chart, so remove them and add a valid color.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/presentation-configs.tsx"
+  symbol="<ChartColorsInput"
+  describes="Colors input in the Chart settings screen. Adds only usable formats and shows saved values in other formats struck through"
+/>
 
 ### Preview
 
@@ -190,6 +197,13 @@ The **Preview** at the bottom of the settings screen draws the chart from the la
 - If there are no points to draw with the current settings, a notice is shown instead of a chart. Check Data Field and the axis fields.
 - A node that uses a **Data Source (legacy)** value saved by the earlier settings screen is not previewed, because that value is an expression evaluated at run time.
 - `{{ }}` expressions in the settings are not evaluated in the preview and are used as written.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/presentation-configs.tsx"
+  symbol="<ChartPreview"
+  describes="Preview at the bottom of the Chart settings screen. Draws the chart from the last execution input"
+/>
 
 ### Example
 

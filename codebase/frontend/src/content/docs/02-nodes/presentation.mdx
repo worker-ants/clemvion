@@ -188,10 +188,17 @@ Table은 기본적으로 페이지네이션이 켜져 있어요. 대량 데이�
 
 - 바·라인·면적 차트는 i번째 시리즈에 `colors`의 `i % 색 개수` 번째 색을 써요. 시리즈가 하나면 모든 막대가 첫 번째 색이에요.
 - 파이·도넛 차트는 조각마다 `colors`를 차례로 돌려 써요.
-- 색은 `#3B82F6` 같은 16진수, `rgb()`·`rgba()`·`hsl()`·`hsla()`, `red` 같은 색 이름만 쓸 수 있어요. 다른 형식의 값은 건너뛰어요.
+- 색은 `#fff`·`#3B82F6` 같은 16진수(3·4·6·8자리), `rgb()`·`rgba()`·`hsl()`·`hsla()`, `red` 같은 영문 색 이름만 쓸 수 있어요. 다른 형식의 값은 건너뛰어요.
 - `colors`가 비어 있거나 쓸 수 있는 색이 하나도 없으면 기본 팔레트를 같은 규칙으로 써요.
 - 설정 화면의 **색상** 입력은 쓸 수 있는 형식의 색만 받아요. 다른 형식을 넣으면 안내가 보이고 목록에 추가되지 않아요.
 - 예전에 저장된 다른 형식의 값은 지워지지 않고 줄이 그어진 채로 남아요. 이 값은 차트에 쓰지 않으니 지우고 맞는 형식으로 다시 넣어요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/presentation-configs.tsx"
+  symbol="<ChartColorsInput"
+  describes="Chart 설정 화면 「그룹과 색상」의 색상 입력. 쓸 수 있는 형식만 추가하고 형식 밖 저장값은 줄을 그어 표시한다"
+/>
 
 ### 미리보기
 
@@ -201,6 +208,13 @@ Table은 기본적으로 페이지네이션이 켜져 있어요. 대량 데이�
 - 지금 설정으로 그릴 포인트가 없으면 차트 대신 안내가 보여요. 데이터 필드와 축 필드를 확인해요.
 - 예전 설정 화면에서 저장한 **데이터 소스 (이전 설정)** 값을 쓰는 노드는 미리보기를 그리지 않아요. 그 값은 실행할 때 평가하는 표현식이기 때문이에요.
 - 설정 값의 `{{ }}` 표현식은 미리보기에서 평가하지 않고 적힌 그대로 써요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/presentation-configs.tsx"
+  symbol="<ChartPreview"
+  describes="Chart 설정 화면 아래쪽 미리보기. 마지막 실행 입력으로 차트를 그린다"
+/>
 
 ### 예시
 

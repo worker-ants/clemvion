@@ -383,7 +383,7 @@ export const nodeConfigs = {
     chartColorPlaceholder: "#3b82f6, rgb(59, 130, 246), red",
     chartColorAdd: "색 추가",
     chartColorRemoveAria: "{{value}} 색 삭제",
-    chartColorInvalid: "16진수 색(#3b82f6), rgb()·rgba()·hsl()·hsla(), 영문 색 이름만 넣을 수 있어요.",
+    chartColorInvalid: "#fff·#3b82f6 같은 16진수 색(3·4·6·8자리), rgb()·rgba()·hsl()·hsla(), red 같은 영문 색 이름만 넣을 수 있어요.",
     chartColorUnusable: "차트에 쓰지 않는 형식이에요.",
     chartColorUnusableNotice: "줄이 그어진 값은 형식이 맞지 않아 차트에 쓰지 않아요. 지우고 맞는 형식으로 다시 넣어 주세요.",
     chartColorsHint: "시리즈나 조각 순서대로 색을 돌려 써요. 비워 두면 기본 팔레트를 써요.",
