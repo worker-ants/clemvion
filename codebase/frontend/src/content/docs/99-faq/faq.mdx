@@ -57,7 +57,7 @@ SaaS에서는 요금제에 따라 **동시 실행 한도**와 분당 실행 수�
 
 ## Q11. 외부에서 호출할 API Key는 어디서 만들어요?
 
-사이드바의 `Authentication` 메뉴에서 만들어요. API Key, Bearer Token, Basic Auth 같은 방식을 발급할 수 있고, 특정 워크플로우의 Webhook 트리거에 연결해 접근을 제한할 수 있어요. 자세한 내용은 [통합 관리](/docs/06-integrations-and-config/integration-management)를 참고해요.
+사이드바의 `인증` 메뉴에서 만들어요. API Key, Bearer Token, Basic Auth 같은 방식을 발급할 수 있고, 특정 워크플로우의 Webhook 트리거에 연결해 접근을 제한할 수 있어요. 자세한 내용은 [통합 관리](/docs/06-integrations-and-config/integration-management)를 참고해요.
 
 ## Q12. 워크플로우를 다른 계정으로 옮기고 싶어요.
 
@@ -75,9 +75,9 @@ SaaS에서는 요금제에 따라 **동시 실행 한도**와 분당 실행 수�
 
 각 워크플로우는 **워크스페이스** 단위로 격리돼요. 가입 시 자동 생성되는 개인 워크스페이스가 기본이고, 팀 워크스페이스로 확장해 역할 기반 권한(RBAC)으로 공유할 수 있어요. 어떤 워크스페이스에서 작업 중인지는 사이드바 하단 사용자 영역에서 확인할 수 있어요.
 
-## Q16. Authentication 메뉴와 모델 설정 메뉴는 뭐가 달라요?
+## Q16. 인증 메뉴와 모델 설정 메뉴는 뭐가 달라요?
 
-방향이 정반대예요. **Authentication**은 외부 시스템이 내 워크플로우의 트리거나 API를 **호출할 때 쓰는 인증 방식**(API Key·Bearer Token·Basic Auth)을 발급·관리해요. **모델 설정**은 내 AI 노드가 **호출할 LLM 프로바이더**(OpenAI·Anthropic·Local 등)와 기본 모델·파라미터를 보관해요. "들어오는 요청"과 "나가는 호출"이라는 다른 흐름을 다루기 때문에 메뉴가 분리돼 있어요. 자세한 흐름은 각각 [통합 관리](/docs/06-integrations-and-config/integration-management)와 [모델 설정](/docs/06-integrations-and-config/models)에 있어요.
+방향이 정반대예요. **인증**은 외부 시스템이 내 워크플로우의 트리거나 API를 **호출할 때 쓰는 인증 방식**(API Key·Bearer Token·Basic Auth)을 발급·관리해요. **모델 설정**은 내 AI 노드가 **호출할 LLM 프로바이더**(OpenAI·Anthropic·Local 등)와 기본 모델·파라미터를 보관해요. "들어오는 요청"과 "나가는 호출"이라는 다른 흐름을 다루기 때문에 메뉴가 분리돼 있어요. 자세한 흐름은 각각 [통합 관리](/docs/06-integrations-and-config/integration-management)와 [모델 설정](/docs/06-integrations-and-config/models)에 있어요.
 
 ## Q17. Knowledge Base의 Vector 모드와 Graph 모드는 어떻게 골라요?
 

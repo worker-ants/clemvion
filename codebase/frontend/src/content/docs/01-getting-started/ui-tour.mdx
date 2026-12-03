@@ -18,16 +18,16 @@ code: []
     <div className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">Sidebar (240px)</div>
     <div className="font-medium">로고</div>
     <ul className="space-y-0.5 text-xs text-[hsl(var(--muted-foreground))]">
-      <li>Dashboard</li>
-      <li>Workflows</li>
-      <li>Triggers</li>
-      <li>Schedule</li>
-      <li>Integration</li>
-      <li>Knowledge Base</li>
-      <li>Models</li>
-      <li>Authentication</li>
-      <li>Statistics</li>
-      <li>User Guide</li>
+      <li>대시보드</li>
+      <li>워크플로우</li>
+      <li>트리거</li>
+      <li>스케줄</li>
+      <li>통합</li>
+      <li>지식 저장소</li>
+      <li>모델 설정</li>
+      <li>인증</li>
+      <li>통계</li>
+      <li>사용자 가이드</li>
     </ul>
     <div className="mt-auto text-xs text-[hsl(var(--muted-foreground))]">아바타 · 사용자</div>
   </div>
@@ -50,16 +50,16 @@ code: []
 사이드바에는 제품의 **큰 메뉴**가 순서대로 나열돼요. 현재 위치한 페이지는 하이라이트로 표시해 줘요.
 
 <FieldTable rows={[
-  {name: "Dashboard", required: false, type: "홈", description: "최근 활동 요약과 바로가기를 모아 둔 첫 화면이에요.", default: "-"},
-  {name: "Workflows", required: false, type: "목록", description: "내가 만든 워크플로우를 관리해요. 생성·복제·삭제가 가능해요.", default: "-"},
-  {name: "Triggers", required: false, type: "목록", description: "워크플로우를 시작시키는 트리거(수동·웹훅·스케줄) 목록이에요.", default: "-"},
-  {name: "Schedule", required: false, type: "스케줄", description: "Cron 기반으로 워크플로우를 주기 실행하도록 등록해요.", default: "-"},
-  {name: "Integration", required: false, type: "연동", description: "HTTP·DB·메일·MCP 서버 같은 외부 서비스 인증을 보관하는 곳이에요.", default: "-"},
-  {name: "Knowledge Base", required: false, type: "지식 저장소", description: "AI Agent의 RAG에 쓸 문서 컬렉션을 관리해요. Vector·Graph 두 모드를 지원해요.", default: "-"},
-  {name: "Models", required: false, type: "모델 설정", description: "AI 노드들이 호출할 LLM 프로바이더(OpenAI · Anthropic · Local 등)와 기본 모델·파라미터를 설정해요.", default: "-"},
-  {name: "Authentication", required: false, type: "인증", description: "외부에서 내 워크플로우를 호출할 때 쓸 API Key·토큰을 발급해요.", default: "-"},
-  {name: "Statistics", required: false, type: "통계", description: "실행 횟수, 성공/실패 비율, 평균 전체 경과를 볼 수 있어요.", default: "-"},
-  {name: "User Guide", required: false, type: "매뉴얼", description: "지금 보고 있는 사용자 매뉴얼이에요.", default: "-"}
+  {name: "대시보드", required: false, type: "홈", description: "최근 활동 요약과 바로가기를 모아 둔 첫 화면이에요.", default: "-"},
+  {name: "워크플로우", required: false, type: "목록", description: "내가 만든 워크플로우를 관리해요. 생성·복제·삭제가 가능해요.", default: "-"},
+  {name: "트리거", required: false, type: "목록", description: "워크플로우를 시작시키는 트리거(수동·웹훅·스케줄) 목록이에요.", default: "-"},
+  {name: "스케줄", required: false, type: "스케줄", description: "Cron 기반으로 워크플로우를 주기 실행하도록 등록해요.", default: "-"},
+  {name: "통합", required: false, type: "연동", description: "HTTP·DB·메일·MCP 서버 같은 외부 서비스 인증을 보관하는 곳이에요.", default: "-"},
+  {name: "지식 저장소", required: false, type: "지식 저장소", description: "AI Agent의 RAG에 쓸 문서 컬렉션을 관리해요. Vector·Graph 두 모드를 지원해요.", default: "-"},
+  {name: "모델 설정", required: false, type: "모델 설정", description: "AI 노드들이 호출할 LLM 프로바이더(OpenAI · Anthropic · Local 등)와 기본 모델·파라미터를 설정해요.", default: "-"},
+  {name: "인증", required: false, type: "인증", description: "외부에서 내 워크플로우를 호출할 때 쓸 API Key·토큰을 발급해요.", default: "-"},
+  {name: "통계", required: false, type: "통계", description: "실행 횟수, 성공/실패 비율, 평균 전체 경과를 볼 수 있어요.", default: "-"},
+  {name: "사용자 가이드", required: false, type: "매뉴얼", description: "지금 보고 있는 사용자 매뉴얼이에요.", default: "-"}
 ]} />
 
 사이드바 하단에는 **아바타와 사용자 이름**이 있어요. 아바타 이미지를 올리지 않았거나 불러오지 못하면 이름의 이니셜이 보여요. 클릭하면 이름과 이메일 아래에 프로필과 로그아웃 메뉴가 펼쳐져요. 화면 테마(라이트·다크·시스템)는 [프로필](/profile)의 환경설정에서 바꿔요. 저장하면 앱 전체에 적용되고, 시스템을 고르면 OS 색상 모드를 따라 OS 설정을 바꿀 때 바로 바뀌어요.
