@@ -87,7 +87,7 @@ describe("mergeBootConfig — boot 의 apiBase 도 스킴 검증을 거친다", 
 
   it("쿼리도 없고 boot 도 거절되면 undefined — 부팅을 막지 않고 그 필드만 버린다", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    // 여기서 throw 하지 않는다 — `applyConfig` 가 조용히 반환한다(진단은 `safeApiBase` 의 warn 뿐).
+    // 여기서 throw 하지 않는다. `applyConfig` 가 빠진 필드를 `console.warn` 으로 남기고 반환한다(CLE-T-6AFCCP).
     expect(mergeBootConfig(q(undefined), b("data:text/html,<script>")).apiBase).toBeUndefined();
   });
 

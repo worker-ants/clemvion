@@ -207,13 +207,13 @@ type StreamClaim =
  *
  * 거절 시 **그 필드만 버린다**(부팅 자체를 막지 않는다) — 쿼리 경로의 기존 동작과 대칭이다.
  *
- * **진단은 여기(`console.warn`)에만 있다.** `apiBase` 가 결국 없으면 `applyConfig` 는
- * `warn` 도 `dispatch` 도 없이 **조용히 반환**한다(바로 아래 자매 분기인 origin allowlist
- * 실패가 `BLOCKED` 를 dispatch 하는 것과 비대칭). 선재 갭이며 이 하드닝은 그 분기의 도달
- * 빈도를 넓혔을 뿐이다 — `plan/in-progress/webchat-auth-session-status-reconcile.md` 에 등재.
+ * 거절한 필드는 여기서 `console.warn` 으로 남긴다. `apiBase` 가 결국 없으면 `applyConfig` 가
+ * 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다
+ * (부팅은 계속한다. 이유는 `applyConfig` 첫 분기 주석, CLE-T-6AFCCP).
  *
  * > 첫 판은 "`applyConfig` 가 자기 자리에서 실패한다" 고 적었다 — **거짓이다.**
- * > 정정 이력은 `4-security.md` **§R7** 참고(같은 서술을 여기 되풀이하지 않는다).
+ * > 정정 이력은 CLE-WEBCHAT-SECURITY Rationale 「`apiBase` 스킴 검증은 두 입력 경로 모두에 건다」
+ * > 참고(같은 서술을 여기 되풀이하지 않는다).
  *
  * @param raw - `apiBase` 원본(null/undefined 가능).
  * @param source - 경고 문구용 입력 경로 이름.
@@ -697,11 +697,14 @@ export function useWidget() {
           // 걸어야 한다.
           return "refresh_deferred";
         }
-        // **이 재검사는 회귀로 고정돼 있지 않다.** 성공 분기(위)의 같은 검사는 뮤테이션 RED 지만
-        // 이쪽은 제거해도 초록이다(실측, ai-review `16_26_09` testing 이 반증). 재현을 시도했으나
-        // `newChat()` 으로 세대를 올린 뒤 늦은 실패를 착지시켜도 `ended` 로 갔다 — **재현 실패는
-        // 부재의 증거가 아니므로**(인터리빙 지점이 가설의 일부다) 가드는 남기고 미검증으로 기록한다.
-        // 추적: `plan/in-progress/webchat-auth-session-status-reconcile.md`.
+        // **세계가 바뀌었으면 이 실패로 종료를 확정하지 않는다.** 거부된 것은 옛 세계의 토큰이다.
+        // 새 대화의 실행이 끝났다는 근거는 아니다.
+        // 이 검사를 지우면 `newChat()` 뒤에 늦게 착지한 실패가 새 대화를 끝내고 저장 세션을 지운다.
+        // `newChat()` 이 `endedRef` 를 풀어 두어서 `finalizeEnded` 의 1회 가드가 이를 막지 못한다.
+        // 회귀: `use-widget-eager-start.test.ts` 「새 대화 뒤 늦게 401 로 실패한 옛 refresh」(CLE-T-HJVW4A).
+        // 그 회귀는 새 대화에 다른 토큰을 준다.
+        // 같은 토큰이면 새 대화의 복구가 붙잡힌 refresh 에 합류해 같은 실패를 받는다(`refreshSessionToken`).
+        // 그 경우는 가드가 있어도 종료로 가는 것이 맞아서 가드를 가르지 못한다.
         if (isStale(gen)) return "stale";
         // 재차 실패 → **복구 불가로 확정**한다(§R4: "재차 실패면 종료로 간주").
         finalizeEnded("execution.token_revoked");
@@ -1006,6 +1009,16 @@ export function useWidget() {
         // 영영 안 열려 스피너에 고착된다.
         deferredStreamRef.current = outcome === "refresh_deferred";
         if (!deferredStreamRef.current) {
+          // **이 호출부에서는 `live` 와 `session` 이 갈리지 않는다(백엔드 계약 기준, CLE-T-HJVW4A).**
+          // 둘이 갈리려면 seed 의 `401` 복구가 refresh 에 성공해야 한다.
+          // `session` 은 방금 발급된 토큰이고 수명은 1시간이다(backend `IEXT_DEFAULT_TTL_SEC`).
+          // 서버는 만료까지 30분 넘게 남은 토큰의 refresh 를 `400 TOKEN_REFRESH_NOT_IN_WINDOW` 로 거절한다
+          // (backend `interaction-token.service.ts` `refreshPerExecution`).
+          // 클라이언트는 그 `400` 을 비종료 실패로 보고 `"refresh_deferred"` 로 가서 이 줄에 오지 않는다.
+          // 상태 조회와 refresh 는 같은 `InteractionGuard` 를 지나서 첫 `401` 의 원인이 refresh 도 막는다.
+          // 그래서 아래 인자를 `session` 으로 되돌린 뮤턴트가 스위트에서 살아남는 것은 정상이다.
+          // 서버를 모킹해 refresh 를 성공시키면 그 뮤턴트는 RED 다(실측).
+          // 그래도 `live` 를 쓰는 것은 토큰 수명이나 갱신 창이 바뀌면 이 경로가 열리기 때문이다.
           // **부정 비교**다 — 형제 `SeedOutcome` 의 `!== "continue"` 와 같은 방향(fail-closed).
           // `=== "already_owned"` 로 쓰면 향후 "중단이어야 하는" variant 가 늘 때 그 값이
           // 자동으로 "진행" 으로 취급된다(fail-open, ai-review 12_48_08 maintainability).
@@ -1321,7 +1334,16 @@ export function useWidget() {
     // (ai-review 2026-07-17 18_39_11 security WARNING — 내가 그 리셋을 빠뜨렸다)
     unmountedRef.current = false;
     const applyConfig = async (cfg: BootMessage) => {
-      if (!cfg.apiBase || !cfg.triggerEndpointPath) return;
+      // 필수 설정이 비면 적용하지 않는다. 닿는 경로는 `wc:boot` 병합 뒤 둘 중 하나가 빈 경우뿐이다
+      // (쿼리 폴백은 두 값이 다 있을 때만 여기로 온다). host 가 값을 보내지 않았거나 `apiBase` 가 스킴
+      // 검증에서 거절된 경우라 빠진 필드를 `console.warn` 으로 남긴다. 자매 분기의 `BLOCKED` 는 `show` 로도
+      // 풀리지 않는 차단(REQ-WCWIDGET-045)이라 여기서는 쓰지 않는다. 쓰면 REQ-WCSEC-028(그 필드만 버리고
+      // 부팅은 계속한다)을 어기고 뒤이어 오는 올바른 `wc:boot` 재전송까지 막는다(CLE-T-6AFCCP).
+      if (!cfg.apiBase || !cfg.triggerEndpointPath) {
+        const missing = (["apiBase", "triggerEndpointPath"] as const).filter((k) => !cfg[k]);
+        console.warn("[widget] applyConfig: 필수 설정이 없어 부팅 설정을 적용하지 않습니다:", missing.join(", "));
+        return;
+      }
       // 부팅 시도 개시 — 이 호출이 앞선 시도를 대체한다(§3(재전송) "마지막 wc:boot 적용"). 반환 토큰이
       // 세계 무효화·시도 대체 두 축을 함께 들고 있어, 아래 두 await 뒤 재검증이 한 번씩이면 된다.
       // `gen`(world 단독)을 일부러 스코프에 두지 않는다 — 여기서 `isStale(gen)` 은 컴파일되지 않는다

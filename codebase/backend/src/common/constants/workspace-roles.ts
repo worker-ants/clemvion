@@ -52,8 +52,13 @@ export const ADMIN_ROLES: ReadonlySet<string> = new Set(
   ),
 );
 
-/** Admin 이상(admin · owner)인지. 참이면 `role` 을 `WorkspaceRoleName` 으로 좁힌다. */
-export function isAdminRole(role: string): role is WorkspaceRoleName {
+/**
+ * Admin 이상(admin · owner)인지. 참이면 `role` 을 `WorkspaceRoleName` 으로 좁힌다.
+ *
+ * 이름에 «OrAbove» 를 붙여 아래 `assertMayChangeAdminRole` 의 «admin role»(정확히 `'admin'` 한 역할)과 구분한다.
+ * 서비스의 `requireAdminOrAbove` 가 이 판정으로 요청자를 거른 뒤 돌려준 역할을 `assertMayChangeAdminRole` 에 넘긴다.
+ */
+export function isAdminOrAbove(role: string): role is WorkspaceRoleName {
   return ADMIN_ROLES.has(role);
 }
 
@@ -94,7 +99,7 @@ export const ROLE_REQUIRED: Readonly<
 };
 
 /**
- * 소유자가 아닌 멤버가 관리자 역할을 주거나 빼려 할 때의 거부(NERV CLE-ACCT-WS 「관리자 역할 규칙」).
+ * 소유자가 아닌 멤버가 관리자 역할을 주거나 빼려 할 때의 거부(NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」).
  * 역할 변경 · 직접 추가 · 초대가 같은 본문을 낸다. 코드는 가드의 owner 미달과 같은 `OWNER_REQUIRED` 이고
  * 문장은 이 동작에 맞춘 고유 문구다. 예외에 넘길 때는 `NOT_A_MEMBER` 처럼 펼쳐서 넘긴다.
  */
@@ -104,7 +109,8 @@ export const ADMIN_ROLE_CHANGE_REQUIRES_OWNER: WorkspaceRoleRejection = {
 };
 
 /**
- * 관리자 역할을 주거나 빼는 변경은 소유자만 한다(NERV CLE-ACCT-WS 「관리자 역할 규칙」). `touchedRoles` 는 그 변경이 건드리는
+ * 관리자 역할을 주거나 빼는 변경은 소유자만 한다(NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」). 여기서 관리자 역할은 정확히
+ * `'admin'` 한 역할이다(`isAdminOrAbove` 의 «admin 이상» 과 다르다). `touchedRoles` 는 그 변경이 건드리는
  * 역할이다 — 역할 변경이면 대상의 지금 역할과 새 역할, 직접 추가 · 초대면 새 역할, 대기 중인 초대를 덮어쓰면 그 초대의 지금
  * 역할이다. 하나라도 admin 이고 요청자가 owner 가 아니면 `ADMIN_ROLE_CHANGE_REQUIRES_OWNER` 로 거부한다.
  * 규칙과 거부 본문을 서비스마다 다시 쓰지 않게 이 함수 하나가 가진다. 역할 값이 없는 칸(`null` · `undefined`)은 건드리지 않은
