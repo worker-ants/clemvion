@@ -514,7 +514,7 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
       const isHttpFailure = isHttpFailureStatus(result.status);
 
       // 활동 로그: 성공과 실패 모두 기록을 기다린 뒤 도구 결과를 돌려준다. 실패 경로의
-      // `.catch` 는 기록 실패를 삼킬 뿐 기다리지 않는 것이 아니다(CLE-INT-MCP-ERROR 「활동 로그」).
+      // `.catch` 는 기록 실패만 삼킨다(CLE-INT-MCP-ERROR 「활동 로그」).
       if (ctx.nodeExecutionId && ctx.workflowId) {
         await this.integrationsService.logUsage(integration, {
           nodeExecutionId: ctx.nodeExecutionId,
