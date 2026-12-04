@@ -175,6 +175,132 @@ Click **More → Delete** to open the delete confirmation dialog. You must type 
 Deleted web chats cannot be recovered. The widget stops responding on any site where the install script is embedded.
 </Callout>
 
+## 7. Customer identity verification
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/web-chat/identity-verification-card.tsx"
+  symbol="IdentityVerificationCard"
+  describes="Customer identity verification card on the web chat instance screen - mode, member ID source, secret issue and rotate, setup guide"
+/>
+
+**Customer identity verification** lets the widget server confirm which member is signed in on your site. Your host server signs the member ID and passes it to the widget. The server checks the signature and hands the verified member ID to the workflow as customer info.
+
+When you select an instance, the **Customer identity verification** card appears in the left column, below the **Install script** card.
+
+### Configure in the console
+
+| Item | Description | Required role |
+|---|---|---|
+| **Mode** | Choose **Off**, **Optional**, or **Required** | Editor or higher |
+| **Member ID source** | Choose which Cafe24 store the signed member ID belongs to | Editor or higher |
+| **Issue secret** / **Rotate secret** | Create or replace the secret used for signing | Admin or higher |
+| **Show setup guide** | Expand the setup steps and example code | Viewer or higher |
+
+- **Off**: Start anonymously without checking signatures. This is the default.
+- **Optional**: Start anonymously when the signature is missing or wrong, and record why verification failed in the run history.
+- **Required**: Don't start the conversation unless the signature is verified.
+- Without a secret, **Optional** and **Required** can't be selected and **Issue a secret first** is shown.
+- The **Member ID source** list shows only Cafe24 integrations with organization visibility. Personal integrations are not listed. You can also choose **None**.
+- Changes to the mode and member ID source apply after you click **Save identity settings**. A notice appears while there are unsaved changes.
+- The **Secret** row shows the last 4 characters (like `***abcd`) and the issue time. While a rotated-out secret is still accepted, **The previous secret is also accepted until ...** is shown too.
+
+#### Issue and rotate the secret
+
+<Steps>
+<li>An admin clicks **Issue secret**.</li>
+<li>The **New secret** dialog shows the secret once. Click **Copy** and store it in an environment variable on your host server (or app server).</li>
+<li>The dialog hides the secret after 30 seconds. You can't see it again after closing. If you lose it, rotate the secret.</li>
+</Steps>
+
+Click **Rotate secret** to open a confirmation dialog. After rotation, the previous secret is still accepted for 24 hours, so update the value on your server within that time. If the secret leaked, choose **Revoke the previous secret now**. Signatures then fail until your server uses the new value. Rotating again while a previous secret is still accepted deletes the older one right away.
+
+#### Show setup guide
+
+Click **Show setup guide** to expand the following. The guide never contains the secret.
+
+- 6 setup steps
+- Host server examples in Node.js, Python, and PHP
+- An install script with `identity`
+- Cafe24 store guidance
+
+<Callout type="tip">
+Turn the mode on as **Optional** first. After chatting as a real member, check that `identity.verified` is `true` in the run history, then switch to **Required** if the service is for members only.
+</Callout>
+
+<Callout type="note">
+In **Required** mode the console can't create signatures, so the **Live preview** on the right doesn't start. The preview area shows **Live preview can't start in Required mode. Test with Optional mode instead**.
+</Callout>
+
+### Signature format
+
+Signatures are created on your host server. Sending the secret to the browser would let anyone forge signatures, so keep the secret on the server only.
+
+| Item | Value |
+|---|---|
+| String to sign | `v1.{userId}.{issuedAt}` |
+| Algorithm | HMAC-SHA256. The key is the entire secret string |
+| `signature` | 64 hex characters |
+| `userId` | String of 1 to 128 characters. Send numeric member numbers as strings |
+| `issuedAt` | Signing time as unix seconds (integer). Do not use milliseconds |
+
+The server rejects signatures older than 24 hours (86,400 seconds) and signatures more than 300 seconds ahead of the server time (future). Do not put personal data such as email addresses or phone numbers in `userId`. The verified value is kept in the run history.
+
+```js
+// Node.js
+const crypto = require('node:crypto');
+const issuedAt = Math.floor(Date.now() / 1000);
+const signature = crypto
+  .createHmac('sha256', process.env.CLEMVION_WEBCHAT_SECRET)
+  .update(`v1.${userId}.${issuedAt}`)
+  .digest('hex');
+```
+
+```python
+# Python
+import hashlib, hmac, os, time
+issued_at = int(time.time())
+signature = hmac.new(os.environ["CLEMVION_WEBCHAT_SECRET"].encode(),
+                     f"v1.{user_id}.{issued_at}".encode(), hashlib.sha256).hexdigest()
+```
+
+```php
+// PHP
+$issuedAt = time();
+$signature = hash_hmac('sha256', "v1.{$userId}.{$issuedAt}", getenv('CLEMVION_WEBCHAT_SECRET'));
+```
+
+The host page puts the three values in `identity` of the `boot` config. Leave `identity` out for visitors who are not signed in.
+
+```js
+ClemvionChat('boot', {
+  apiBase: 'https://<API domain>',
+  triggerEndpointPath: '...',
+  identity: { userId: '10293', issuedAt: 1764720000, signature: '<value created by the server>' },
+  profile: { name: 'Jane Doe' }  // display-only value, not signed
+});
+```
+
+- A SPA that stays on one page for a long time gets a new signature from your server and sends `boot` again before 24 hours pass.
+- When the member signs out or changes, send `boot` again with the new `identity`. On sign-out, leave `identity` out. The widget discards the previous member's conversation.
+- Values in `profile` are not signed, so use them for display only.
+
+### Use with a Cafe24 store
+
+Cafe24 store owners can't run server code. A third-party Cafe24 app installed on the store signs on its server in place of your host server. clemvion does not build Cafe24 apps.
+
+**What the operator does**
+
+1. Create a secret with **Issue secret** and pass it securely to the app developer.
+2. In **Member ID source**, choose the store's organization Cafe24 integration and click **Save identity settings**. Personal integrations are not listed. Without it, the SOP agent can't handle this widget's customers' Cafe24 orders.
+
+**What the app developer does**
+
+- Keep the secret on the app server only. Never put it in browser code or the store theme.
+- Sign the signed-in member's Cafe24 `member_id` as `userId`. The signature format and example code are the same as above.
+- Pass the signed `identity` to `boot` on the store page. Sign again and send `boot` again before 24 hours pass.
+- Send `boot` again on sign-out or when the member changes.
+
 ---
 
 ## Tips & reference

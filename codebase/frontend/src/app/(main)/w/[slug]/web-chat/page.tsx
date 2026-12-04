@@ -39,6 +39,7 @@ import { useAppearanceDraft } from "@/components/web-chat/use-appearance-draft";
 import { AppearanceBuilder } from "@/components/web-chat/appearance-builder";
 import { InstallSnippetBox } from "@/components/web-chat/install-snippet-box";
 import { LivePreview } from "@/components/web-chat/live-preview";
+import { IdentityVerificationCard } from "@/components/web-chat/identity-verification-card";
 import { CreateWebChatDialog } from "@/components/web-chat/create-web-chat-dialog";
 import { WebChatRenameDialog } from "@/components/web-chat/web-chat-rename-dialog";
 import {
@@ -326,9 +327,17 @@ function WebChatDetail({
           <Card className="p-6">
             <InstallSnippetBox endpointPath={instance.endpointPath} draft={draft} />
           </Card>
+          <Card className="p-6">
+            <IdentityVerificationCard instance={instance} draft={draft} />
+          </Card>
         </div>
         <Card className="p-6 xl:sticky xl:top-6">
-          <LivePreview endpointPath={instance.endpointPath} draft={draft} />
+          {/* 필수 모드 판정은 저장된 값으로 한다. 저장하지 않은 모드 선택은 미리보기에 반영하지 않는다. */}
+          <LivePreview
+            endpointPath={instance.endpointPath}
+            draft={draft}
+            identityRequired={instance.identity?.mode === "required"}
+          />
         </Card>
       </div>
 

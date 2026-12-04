@@ -26,12 +26,38 @@ export interface WebChatAppearanceConfig {
   disclaimer?: string;
 }
 
+/** 웹채팅 고객 식별 검증 모드(CLE-WEBCHAT-IDENTITY). 저장하지 않았으면 서버는 `off` 로 본다. */
+export type WebChatIdentityMode = "off" | "optional" | "required";
+
+/** 서명한 회원 ID 가 어느 쇼핑몰의 것인지 가리키는 조직 Cafe24 통합. */
+export interface WebChatIdentityMemberSource {
+  service: "cafe24";
+  integrationId: string;
+}
+
+/**
+ * `config.interaction.identity` — 운영자가 고르는 `mode` · `memberSource` 와 서버가 채우는 시크릿 상태.
+ * 시크릿 평문과 참조 키는 이 객체에 없다(CLE-WEBCHAT-IDENTITY-SECRET).
+ */
+export interface WebChatIdentityConfig {
+  mode?: WebChatIdentityMode;
+  memberSource?: WebChatIdentityMemberSource;
+  /** `***<끝 4자>`. 발급한 적이 없으면 없다. */
+  maskedSecret?: string;
+  /** 현재 시크릿의 발급 시각(ISO 8601). 이 값이 문자열이면 시크릿이 있다. */
+  issuedAt?: string;
+  /** 이전 시크릿을 받는 마지막 시각(ISO 8601). 유예가 없으면 없거나 null. */
+  previousExpiresAt?: string | null;
+}
+
 /** 트리거 inbound interaction(REST+SSE) 설정 — `config.interaction`. */
 export interface TriggerInteractionConfig {
   enabled?: boolean;
   tokenStrategy?: InteractionTokenStrategy;
   /** 웹채팅 콘솔 외형 설정(서버 영속화). */
   appearance?: WebChatAppearanceConfig;
+  /** 웹채팅 고객 식별 검증 설정. PATCH 에서 생략하면 서버가 저장된 값을 그대로 둔다. */
+  identity?: WebChatIdentityConfig;
 }
 
 /** 트리거 `config` JSONB — interaction 외 키는 화면별로 별도 typing. */

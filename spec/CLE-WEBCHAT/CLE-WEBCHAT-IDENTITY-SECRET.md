@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-IDENTITY-SECRET"
 title: "웹채팅 고객 식별 — secret 발급과 설치"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-IDENTITY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-IDENTITY"]
 area: "CLE-WEBCHAT"
-content_hash: "b9cb1879dfb025b6c1293decb7fcd0ec80bf557c6598ac0f52ed91b825f457d8"
-read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+content_hash: "5a5d251fd42127b57267cd7824579d6f1f5af2b3ba4f71840e2ce66339f78955"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "148729a6cda8f4f654aa65c74e38669fd664e355c622a289c9a8cec114b5e10b"
-etag: "sha256-767c5478c8336acf30bcbf40cdb6a8100c523bc67c58445170efca770c7c5f3c"
+mirror_sha256: "06f10bbaa78ab87167043a1d608bf57eede1319c8a24ec09bc144904c70955bf"
+etag: "sha256-bfe83ade6f423d087dab811c49ac1a8e5e572200c37786f516d0c50b0646b25c"
 ---
-> 구현 상태: 미구현 · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
+> 구현 상태: 구현됨 · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
 
 ## 개요
 
@@ -53,10 +53,10 @@ etag: "sha256-767c5478c8336acf30bcbf40cdb6a8100c523bc67c58445170efca770c7c5f3c"
 | 항목 | 값 |
 |---|---|
 | 본문 | `{ revokePrevious?: boolean }`. 발급일 때는 무시한다 |
-| 응답 | `{ data: { secret, maskedSecret, issuedAt, previousExpiresAt } }`. `secret` 은 새 평문이다. 나머지 셋은 교체 뒤 `config.interaction.identity` 의 같은 이름 키와 값이 같다 |
+| 응답 | `{ data: { secret, maskedSecret, issuedAt, previousExpiresAt } }`. 성공 상태는 첫 발급과 교체 모두 `200` 이다. `secret` 은 새 평문이다. 나머지 셋은 교체 뒤 `config.interaction.identity` 의 같은 이름 키와 값이 같다 |
 | 권한 | 워크스페이스 관리자 |
 | 감사 | `trigger.identity_secret_rotated`. `details.firstIssue` 는 첫 발급이면 `true` 다. `details.revokePrevious` 는 직전 시크릿을 바로 지웠는지다 |
-| 거부 | 웹채팅 인스턴스가 아닌 트리거면 `400 VALIDATION_ERROR` |
+| 거부 | 웹채팅 인스턴스가 아닌 트리거면 `400 VALIDATION_ERROR`. 없는 트리거면 `404 RESOURCE_NOT_FOUND` |
 
 ### 시크릿 교체와 유예
 
@@ -154,10 +154,23 @@ Cafe24 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없다. 그래서 �
 - 앱 서버는 로그인한 회원의 Cafe24 `member_id` 를 `userId` 로 서명한다. 서명 규격과 예시 코드는 위와 같다.
 - 콘솔의 「회원 ID 출처」에서 그 쇼핑몰의 조직 Cafe24 통합을 고른다. 개인 통합은 고를 수 없다. 고르지 않으면 SOP 에이전트가 이 위젯 고객의 Cafe24 주문을 다루지 못한다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
 
-## 구현 위치(예정)
+## 구현 위치
 
-- `codebase/backend/src/modules/triggers/` 발급 · 교체 엔드포인트와 서비스. 저장 · 잠금 방식은 `notification-signing-secret.service.ts` 를 따른다
-- `codebase/frontend/` 웹채팅 인스턴스 편집 화면의 「고객 식별 검증」 영역(회원 ID 출처 고르기 포함)
+- `codebase/backend/src/modules/triggers/webchat-identity-secret.ts` (시크릿 생성 · 마스킹 · 참조 · 교체 판정 · PATCH 병합 순수 함수)
+- `codebase/backend/src/modules/triggers/webchat-identity-secret.service.ts` (`WebChatIdentitySecretService`. 잠금 안 발급 · 교체 `rotate`, `interaction: null` 해제 뒤 정리 `deleteAfterUnset`)
+- `codebase/backend/src/modules/triggers/triggers.service.ts` (`rotateIdentitySecret` 감사 기록 · 오류 변환)
+- `codebase/backend/src/modules/triggers/triggers.controller.ts` (`POST /api/triggers/:id/identity/rotate-secret`)
+- `codebase/backend/src/modules/triggers/dto/web-chat-identity.dto.ts` (요청 DTO `WebChatIdentityRotateSecretRequestDto`)
+- `codebase/backend/src/modules/triggers/dto/responses/trigger-secret-issue-response.dto.ts` (응답 DTO `WebChatIdentityRotateSecretDto`)
+- `codebase/backend/src/modules/audit-logs/audit-action.const.ts` (`trigger.identity_secret_rotated`)
+- `codebase/backend/test/webchat-identity-secret.e2e-spec.ts` (발급 · 교체 · 유예 · 권한 · 해제 뒤 정리 · 트리거 삭제. 상세 · 목록 · PATCH 응답에 평문과 시크릿 참조가 없음)
+- `codebase/frontend/src/components/web-chat/identity-verification-card.tsx` (「고객 식별 검증」 영역. 모드 · 회원 ID 출처 저장, 시크릿 상태, 발급 · 교체 버튼, 평문 30초 가림)
+- `codebase/frontend/src/components/web-chat/identity-secret-rotate-dialog.tsx` (교체 확인 창. 「이전 시크릿을 바로 폐기」 선택지)
+- `codebase/frontend/src/components/web-chat/identity-secret-plaintext-dialog.tsx` (평문 창)
+- `codebase/frontend/src/components/web-chat/identity-install-guide.tsx` · `identity-examples.ts` (설치 안내, 호스트 서버 예시, `identity` 를 넣은 설치 스크립트)
+- `codebase/frontend/src/components/web-chat/use-web-chat-identity.ts` (식별 PATCH 본문, 발급 · 교체 호출, 조직 Cafe24 통합 목록)
+- `codebase/frontend/src/components/web-chat/live-preview.tsx` (필수 모드면 미리보기 대신 안내)
+- `codebase/frontend/e2e/web-chat/console.spec.ts` (발급 → 평문 → 30초 뒤 가림, 모드 · 출처 저장 본문)
 
 ## Rationale
 

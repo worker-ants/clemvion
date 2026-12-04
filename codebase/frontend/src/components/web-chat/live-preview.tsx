@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MessageCircle, RotateCcw } from "lucide-react";
+import { MessageCircle, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { getWebhookBaseUrl } from "@/lib/utils/webhook-url";
@@ -10,9 +10,17 @@ import { getWidgetAppUrl, getWidgetOrigin } from "@/lib/web-chat/widget-base";
 import { draftToBootInput } from "./snippet-input";
 import type { WebChatDraft } from "./use-appearance-draft";
 
-interface Props {
+interface FrameProps {
   endpointPath: string;
   draft: WebChatDraft;
+}
+
+interface Props extends FrameProps {
+  /**
+   * 서버에 저장된 고객 식별 모드가 「필수」인가. 콘솔은 서명을 만들지 않아 필수 모드의 위젯은 대화를
+   * 시작하지 못하므로 iframe 을 띄우지 않고 안내를 보인다(CLE-WEBCHAT-CONSOLE REQ-WCCON-039).
+   */
+  identityRequired?: boolean;
 }
 
 /** 위젯이 `wc:ready` 를 보내지 않으면(번들 미동봉·로드 실패) 안내로 전환하는 시간. */
@@ -35,7 +43,31 @@ function clamp(n: number, min: number, max: number): number {
  * - 외형 폼만 바뀌면 boot 재전송(재마운트 없음); 인스턴스/locale 변경 시 iframe key 재마운트
  * - 번들 미동봉이면 `wc:ready` 가 안 와 타임아웃 → 안내(증분 1 placeholder 와 동일 메시지)
  */
-export function LivePreview({ endpointPath, draft }: Props) {
+export function LivePreview({ identityRequired = false, ...frameProps }: Props) {
+  if (identityRequired) return <IdentityRequiredNotice />;
+  return <LivePreviewFrame {...frameProps} />;
+}
+
+/** 필수 모드 안내 — 미리보기 자리와 같은 제목 · 높이를 둔다. */
+function IdentityRequiredNotice() {
+  const t = useT();
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold">{t("webChat.preview.title")}</h3>
+      <div
+        className="flex flex-col items-center justify-center rounded-md border border-dashed border-[hsl(var(--border))] p-6 text-center"
+        style={{ minHeight: PREVIEW_HEIGHT }}
+      >
+        <ShieldCheck className="mb-3 h-8 w-8 text-[hsl(var(--muted-foreground))]" />
+        <p className="max-w-sm text-sm text-[hsl(var(--muted-foreground))]">
+          {t("webChat.preview.identityRequired")}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function LivePreviewFrame({ endpointPath, draft }: FrameProps) {
   const t = useT();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");

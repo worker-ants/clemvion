@@ -83,8 +83,9 @@ export function buildBootConfig(input: WebChatBootInput): Record<string, unknown
 /**
  * boot 설정을 `<script>` 안에 안전하게 박기 위해 `</script>` 시퀀스를 이스케이프.
  * (값에 `</script>` 가 들어가면 HTML 파서가 스크립트를 조기 종료해 XSS 가 된다.)
+ * 고객 식별 설치 안내의 boot 예시(`components/web-chat/identity-examples.ts`)도 이 함수를 쓴다.
  */
-function escapeForScript(json: string): string {
+export function escapeForScript(json: string): string {
   // `</script>` 조기 종료 방지 + U+2028/U+2029(JS 줄바꿈으로 해석되는 라인 구분자) 이스케이프.
   return json
     .replace(/<\/(script)/gi, "<\\/$1")
