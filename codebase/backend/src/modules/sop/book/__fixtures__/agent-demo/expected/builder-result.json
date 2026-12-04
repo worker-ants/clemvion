@@ -1,0 +1,4005 @@
+{
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "anchor-to-non-entry",
+      "target": "inq.refund-answered-by->model.refund.info",
+      "message": "시작할 수 없는 절차(entry: false)로 가는 관계입니다. 이 개념으로 시작한 대화에서는 후보가 되지 않습니다. 절차를 시작 가능하게 바꾸거나 관계를 끊으세요"
+    },
+    {
+      "severity": "warning",
+      "code": "terminal-before-next",
+      "target": "model.return.partial",
+      "message": "다음 단계(next)가 있지만 종료 조건이 실행에 성공하면 늘 참이라 다음 단계로 넘어가지 않습니다. 종료 조건을 지우거나 다음 단계를 빼세요",
+      "path": "terminal"
+    }
+  ],
+  "models": [
+    {
+      "id": "model.base.order",
+      "version": 1,
+      "label": "주문 확인",
+      "entry": false,
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "outputs": {},
+      "failure": {
+        "retries": 0
+      },
+      "next": [],
+      "knowledge": {
+        "inject": []
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.order.list",
+      "version": 1,
+      "label": "주문 목록 조회",
+      "entry": true,
+      "semanticCondition": "주문번호를 모르거나 구매 내역을 확인하려는 요청",
+      "needs": {},
+      "automation": "auto",
+      "action": {
+        "toolId": "orders.listByCustomer",
+        "type": "read",
+        "params": {},
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "주문목록": ""
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.주문목록"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": []
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.guide",
+      "version": 1,
+      "label": "사용법 안내",
+      "entry": true,
+      "semanticCondition": "제품 사용 방법이나 기능을 문의",
+      "needs": {},
+      "automation": "auto",
+      "outputs": {},
+      "failure": {
+        "retries": 0
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.howto"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.as.create",
+      "version": 1,
+      "label": "A/S 접수",
+      "entry": true,
+      "extends": "model.base.order",
+      "semanticCondition": "제품 하자로 수리를 요청",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "증상설명": {
+          "type": {
+            "kind": "text"
+          },
+          "required": true,
+          "grounding": "loose",
+          "description": "고객이 말한 증상을 정리한 설명",
+          "acquire": [
+            "compose"
+          ],
+          "compose": {
+            "from": [
+              "conversation"
+            ],
+            "maxLength": 120
+          }
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "service.createRepair",
+        "type": "create",
+        "params": {
+          "orderId": "주문번호",
+          "symptom": "증상설명",
+          "memo": "증상설명"
+        },
+        "idempotencyKey": [
+          "주문번호",
+          "증상설명"
+        ]
+      },
+      "outputs": {
+        "접수번호": "id"
+      },
+      "failure": {
+        "retries": 2
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.접수번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": []
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.exchange.create",
+      "version": 1,
+      "label": "교환 처리",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        "<=": [
+          {
+            "daysSince": {
+              "var": "collected.보증만료일"
+            }
+          },
+          0
+        ]
+      },
+      "semanticCondition": "보증기간 내 하자로 교환 요청",
+      "unavailable": "보증기간 안에 있는 제품만 교환할 수 있습니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "교환사유": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "하자"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "default": "하자",
+          "acquire": [
+            "classify",
+            "default"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "orders.createExchange",
+        "type": "create",
+        "params": {
+          "orderId": "주문번호",
+          "reason": "교환사유"
+        },
+        "idempotencyKey": [
+          "주문번호"
+        ]
+      },
+      "outputs": {
+        "교환접수번호": "id"
+      },
+      "failure": {
+        "retries": 2,
+        "onBusiness": "model.as.create"
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.교환접수번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": []
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.return.create",
+      "version": 1,
+      "label": "반품 접수",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        "<=": [
+          {
+            "daysSince": {
+              "var": "collected.구매일"
+            }
+          },
+          14
+        ]
+      },
+      "semanticCondition": "하자나 단순 변심으로 주문을 반품해 달라는 요청. 「2개만」처럼 일부 수량을 말하지 않았으면 이것",
+      "unavailable": "구매 후 14일 안에만 반품할 수 있습니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "반품사유": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "하자",
+              "단순변심"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "default": "하자",
+          "acquire": [
+            "classify",
+            "default"
+          ]
+        },
+        "환불수단": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "CARD",
+              "POINT",
+              "BANK"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "acquire": [
+            "classify",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            },
+            "ask"
+          ]
+        },
+        "반품메모": {
+          "type": {
+            "kind": "text"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "compose"
+          ],
+          "compose": {
+            "from": [
+              "conversation",
+              "collected.반품사유"
+            ],
+            "maxLength": 200
+          }
+        },
+        "결제금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "confirm",
+      "escalateTo": {
+        "level": "approve",
+        "when": {
+          ">": [
+            {
+              "var": "collected.결제금액"
+            },
+            2000000
+          ]
+        },
+        "reason": "환불 금액이 200만원을 넘어 담당자 승인이 필요합니다"
+      },
+      "action": {
+        "toolId": "orders.createReturn",
+        "type": "create",
+        "params": {
+          "orderId": "주문번호",
+          "reason": "반품사유",
+          "refund": "환불수단",
+          "memo": "반품메모"
+        },
+        "idempotencyKey": [
+          "주문번호",
+          "반품사유"
+        ]
+      },
+      "outputs": {
+        "반품접수번호": "id"
+      },
+      "failure": {
+        "retries": 2
+      },
+      "next": [
+        "model.refund.info",
+        "model.pickup.schedule"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.return-policy"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.refund.info",
+      "version": 1,
+      "label": "환불 안내",
+      "entry": false,
+      "semanticCondition": "환불 시점과 방법을 안내",
+      "needs": {},
+      "automation": "auto",
+      "outputs": {},
+      "failure": {
+        "retries": 0
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.return-policy"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.pickup.schedule",
+      "version": 1,
+      "label": "수거 예약",
+      "entry": false,
+      "extends": "model.base.order",
+      "semanticCondition": "반품 상품의 수거 일정을 예약",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수거일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "loose",
+          "description": "수거 희망일 (YYYY-MM-DD)",
+          "acquire": [
+            "extract",
+            "ask"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "logistics.schedulePickup",
+        "type": "create",
+        "params": {
+          "orderId": "주문번호",
+          "date": "수거일"
+        },
+        "idempotencyKey": [
+          "주문번호",
+          "수거일"
+        ]
+      },
+      "outputs": {
+        "수거예약번호": "id"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.수거예약번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": []
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.order.track",
+      "version": 1,
+      "label": "배송 조회",
+      "entry": true,
+      "extends": "model.base.order",
+      "semanticCondition": "주문이 지금 어디쯤 있는지 · 언제 도착하는지 묻기만 하는 문의. 「아직 안 왔다」는 불만은 배송 지연 안내",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "action": {
+        "toolId": "orders.track",
+        "type": "read",
+        "params": {
+          "주문번호": "주문번호"
+        },
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "배송상태": "상태",
+        "운송장번호": "운송장"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.배송상태"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.delivery"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.order.address.change",
+      "version": 1,
+      "label": "배송지 변경",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "collected.상태"
+              },
+              "결제완료"
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "collected.상태"
+              },
+              "배송준비"
+            ]
+          }
+        ]
+      },
+      "semanticCondition": "배송지를 바꾸고 싶다는 요청",
+      "unavailable": "배송이 시작되기 전(결제완료 · 배송준비)에만 배송지를 바꿀 수 있습니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "새배송지": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "바꿀 배송지 주소",
+          "acquire": [
+            "extract",
+            "ask"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "orders.changeAddress",
+        "type": "update",
+        "params": {
+          "orderId": "주문번호",
+          "address": "새배송지"
+        },
+        "idempotencyKey": [
+          "주문번호",
+          "새배송지"
+        ]
+      },
+      "outputs": {
+        "변경접수번호": "id"
+      },
+      "failure": {
+        "retries": 1,
+        "onBusiness": "model.order.track"
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.변경접수번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.delivery"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.order.cancel",
+      "version": 1,
+      "label": "주문 취소",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "collected.상태"
+              },
+              "결제완료"
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "collected.상태"
+              },
+              "배송준비"
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "collected.상태"
+              },
+              "결제실패"
+            ]
+          }
+        ]
+      },
+      "semanticCondition": "아직 받지 않은 주문을 취소해 달라는 요청",
+      "unavailable": "배송이 시작되기 전(결제완료 · 배송준비 · 결제실패)에만 주문을 취소할 수 있습니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "취소사유": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "단순변심",
+              "배송지연",
+              "오주문"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "default": "단순변심",
+          "acquire": [
+            "classify",
+            "default"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "orders.cancel",
+        "type": "update",
+        "params": {
+          "orderId": "주문번호",
+          "reason": "취소사유"
+        },
+        "idempotencyKey": [
+          "주문번호"
+        ]
+      },
+      "outputs": {
+        "취소접수번호": "id",
+        "환불예정액": "환불예정액"
+      },
+      "failure": {
+        "retries": 1,
+        "onBusiness": "model.return.create"
+      },
+      "next": [
+        "model.refund.status"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.cancel"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.delivery.delay",
+      "version": 1,
+      "label": "배송 지연 안내",
+      "entry": true,
+      "extends": "model.base.order",
+      "semanticCondition": "「아직도 안 왔다」 · 「늦는다」처럼 배송이 예정보다 늦어졌다는 불만",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "outputs": {},
+      "failure": {
+        "retries": 0
+      },
+      "next": [
+        "model.order.track"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.delivery"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.return.partial",
+      "version": 1,
+      "label": "부분 반품 접수",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        "and": [
+          {
+            "<=": [
+              {
+                "daysSince": {
+                  "var": "collected.구매일"
+                }
+              },
+              14
+            ]
+          },
+          {
+            ">": [
+              {
+                "var": "collected.수량"
+              },
+              1
+            ]
+          }
+        ]
+      },
+      "semanticCondition": "「2개만」 · 「하나만」처럼 반품할 수량을 말해, 여러 개 산 것 중 일부만 반품하려는 요청",
+      "unavailable": "구매 후 14일 안이면서 두 개 이상 산 주문만 일부를 반품할 수 있습니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "반품수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "반품할 개수",
+          "acquire": [
+            "extract",
+            "ask"
+          ]
+        },
+        "부분반품사유": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "하자",
+              "단순변심"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "default": "하자",
+          "acquire": [
+            "classify",
+            "default"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "orders.createPartialReturn",
+        "type": "create",
+        "params": {
+          "orderId": "주문번호",
+          "quantity": "반품수량",
+          "reason": "부분반품사유"
+        },
+        "idempotencyKey": [
+          "주문번호",
+          "반품수량"
+        ]
+      },
+      "outputs": {
+        "부분반품접수번호": "id"
+      },
+      "failure": {
+        "retries": 2,
+        "onBusiness": "model.return.create"
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.부분반품접수번호"
+        }
+      },
+      "next": [
+        "model.refund.status"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.return-policy"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.refund.status",
+      "version": 1,
+      "label": "환불 진행 조회",
+      "entry": true,
+      "extends": "model.base.order",
+      "semanticCondition": "환불이 언제 되는지, 어디까지 진행됐는지 묻는 문의",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "action": {
+        "toolId": "refunds.status",
+        "type": "read",
+        "params": {
+          "주문번호": "주문번호"
+        },
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "환불단계": "단계",
+        "환불예상일": "예상완료일"
+      },
+      "failure": {
+        "retries": 1,
+        "onBusiness": "model.refund.info"
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.환불단계"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.return-policy"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.as.track",
+      "version": 1,
+      "label": "수리 진행 조회",
+      "entry": true,
+      "extends": "model.base.order",
+      "semanticCondition": "접수한 수리가 어디까지 진행됐는지 묻는 문의",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "action": {
+        "toolId": "service.trackRepair",
+        "type": "read",
+        "params": {
+          "주문번호": "주문번호"
+        },
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "수리단계": "단계",
+        "수리예상일": "예상완료일"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.수리단계"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.warranty"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.as.quote",
+      "version": 1,
+      "label": "유상 수리 안내",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        ">": [
+          {
+            "daysSince": {
+              "var": "collected.보증만료일"
+            }
+          },
+          0
+        ]
+      },
+      "semanticCondition": "보증이 지난 제품의 수리 비용 안내",
+      "unavailable": "보증기간이 지난 제품만 유상 수리 안내 대상입니다 — 보증기간 안이면 무상 수리로 접수합니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "outputs": {},
+      "failure": {
+        "retries": 0
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.warranty"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.product.ask",
+      "version": 1,
+      "label": "상품 문의",
+      "entry": true,
+      "semanticCondition": "판매 중인 상품의 사양·호환·차이를 설명해야 하는 문의",
+      "needs": {
+        "검색질의": {
+          "type": {
+            "kind": "text"
+          },
+          "required": true,
+          "grounding": "loose",
+          "description": "문의 내용을 문서 검색에 쓸 질의로 옮긴 것",
+          "acquire": [
+            "compose"
+          ],
+          "compose": {
+            "from": [
+              "conversation"
+            ],
+            "maxLength": 120
+          }
+        }
+      },
+      "automation": "auto",
+      "action": {
+        "toolId": "knowledge.search",
+        "type": "read",
+        "params": {
+          "query": "검색질의"
+        },
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "검색결과": ""
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.검색결과"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [],
+        "search": {
+          "topK": 3
+        }
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.stock.check",
+      "version": 1,
+      "label": "재고 확인",
+      "entry": true,
+      "semanticCondition": "품절인지, 언제 들어오는지 묻는 문의",
+      "needs": {
+        "상품명": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "재고를 확인할 상품 이름 (예: 노트북 15인치)",
+          "acquire": [
+            "extract",
+            "ask"
+          ]
+        }
+      },
+      "automation": "auto",
+      "action": {
+        "toolId": "products.get",
+        "type": "read",
+        "params": {
+          "상품": "상품명"
+        },
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "재고수량": "재고",
+        "상품가격": "가격"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "next": [
+        "model.stock.notify"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.product-faq"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.stock.notify",
+      "version": 1,
+      "label": "재입고 알림 신청",
+      "entry": false,
+      "condition": {
+        "==": [
+          {
+            "var": "collected.재고수량"
+          },
+          0
+        ]
+      },
+      "semanticCondition": "품절된 상품이 들어오면 알려 달라는 요청",
+      "unavailable": "품절된 상품만 재입고 알림을 신청할 수 있습니다",
+      "needs": {
+        "상품명": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "acquire": [
+            "previous-output",
+            "extract",
+            "ask"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "stock.notify",
+        "type": "create",
+        "params": {
+          "product": "상품명"
+        },
+        "idempotencyKey": [
+          "상품명"
+        ]
+      },
+      "outputs": {
+        "알림신청번호": "id"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.알림신청번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.product-faq"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.payment.failed",
+      "version": 1,
+      "label": "결제 실패 안내",
+      "entry": true,
+      "extends": "model.base.order",
+      "condition": {
+        "==": [
+          {
+            "var": "collected.상태"
+          },
+          "결제실패"
+        ]
+      },
+      "semanticCondition": "결제가 되지 않았다는 문의",
+      "unavailable": "결제가 실패한 주문에만 해당합니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        }
+      },
+      "automation": "auto",
+      "outputs": {},
+      "failure": {
+        "retries": 0
+      },
+      "next": [
+        "model.payment.retry"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.payment"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.payment.retry",
+      "version": 1,
+      "label": "결제 재시도",
+      "entry": false,
+      "extends": "model.base.order",
+      "condition": {
+        "hasSource": [
+          "주문번호",
+          "api"
+        ]
+      },
+      "semanticCondition": "결제수단을 바꿔 다시 결제하려는 요청",
+      "unavailable": "주문번호가 확인된 주문만 다시 결제할 수 있습니다",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "새결제수단": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "CARD",
+              "POINT",
+              "BANK"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "acquire": [
+            "classify",
+            "ask"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "payments.retry",
+        "type": "update",
+        "params": {
+          "orderId": "주문번호",
+          "method": "새결제수단"
+        },
+        "idempotencyKey": [
+          "주문번호"
+        ]
+      },
+      "outputs": {
+        "결제상태": "상태"
+      },
+      "failure": {
+        "retries": 2
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.결제상태"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.payment"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.receipt.issue",
+      "version": 1,
+      "label": "영수증 발급",
+      "entry": true,
+      "extends": "model.base.order",
+      "semanticCondition": "영수증이나 증빙 서류를 달라는 요청",
+      "needs": {
+        "주문번호": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "주문번호 (예: A1001)",
+          "acquire": [
+            "previous-output",
+            "extract",
+            {
+              "api": "orders.listByCustomer",
+              "select": true,
+              "pick": "주문번호",
+              "params": {}
+            },
+            "ask"
+          ]
+        },
+        "구매일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "구매일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "보증만료일": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "보증만료일",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "결제수단": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "결제수단",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상품": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상품",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "상태": {
+          "type": {
+            "kind": "string"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "상태",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "수량": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "수량",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "금액": {
+          "type": {
+            "kind": "number"
+          },
+          "required": false,
+          "grounding": "loose",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "orders.get",
+              "path": "금액",
+              "select": false,
+              "params": {
+                "주문번호": "주문번호"
+              }
+            }
+          ]
+        },
+        "영수증종류": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "소득공제",
+              "지출증빙"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "default": "소득공제",
+          "acquire": [
+            "classify",
+            "default"
+          ]
+        }
+      },
+      "automation": "confirm",
+      "action": {
+        "toolId": "receipts.issue",
+        "type": "create",
+        "params": {
+          "orderId": "주문번호",
+          "form": "영수증종류"
+        },
+        "idempotencyKey": [
+          "주문번호",
+          "영수증종류"
+        ]
+      },
+      "outputs": {
+        "영수증번호": "id"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.영수증번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.payment"
+        ]
+      },
+      "inheritedFrom": [
+        "model.base.order"
+      ]
+    },
+    {
+      "id": "model.account.status",
+      "version": 1,
+      "label": "계정 상태 조회",
+      "entry": true,
+      "semanticCondition": "로그인이 되지 않거나 계정에 문제가 있는지 확인하려는 문의",
+      "needs": {},
+      "automation": "auto",
+      "action": {
+        "toolId": "accounts.get",
+        "type": "read",
+        "params": {},
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "계정상태": "계정상태",
+        "회원등급": "등급",
+        "대상회원": "id"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "next": [
+        "model.account.unlock"
+      ],
+      "knowledge": {
+        "inject": [
+          "kb.account"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.account.unlock",
+      "version": 1,
+      "label": "계정 잠금 해제",
+      "entry": false,
+      "condition": {
+        "==": [
+          {
+            "var": "collected.계정상태"
+          },
+          "잠김"
+        ]
+      },
+      "semanticCondition": "잠긴 계정을 풀어 달라는 요청",
+      "unavailable": "계정이 잠겨 있을 때만 잠금을 풀 수 있습니다",
+      "needs": {
+        "대상회원": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "잠금을 풀 회원 id",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "accounts.get",
+              "path": "id",
+              "select": false,
+              "params": {}
+            }
+          ]
+        }
+      },
+      "automation": "approve",
+      "action": {
+        "toolId": "accounts.unlock",
+        "type": "update",
+        "params": {
+          "customerId": "대상회원"
+        },
+        "idempotencyKey": [
+          "대상회원"
+        ]
+      },
+      "outputs": {
+        "해제접수번호": "id"
+      },
+      "failure": {
+        "retries": 0
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.해제접수번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.account",
+          "kb.internal-escalation"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.account.info.change",
+      "version": 1,
+      "label": "회원 정보 변경",
+      "entry": true,
+      "semanticCondition": "연락처·이메일·주소 등 회원 정보를 바꿔 달라는 요청",
+      "needs": {
+        "대상회원": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "description": "정보를 바꿀 회원 id — 요청 주체의 범위 조회로 채운다 (불변식 14)",
+          "acquire": [
+            "previous-output",
+            {
+              "api": "accounts.get",
+              "path": "id",
+              "select": false,
+              "params": {}
+            }
+          ]
+        },
+        "변경항목": {
+          "type": {
+            "kind": "enum",
+            "values": [
+              "연락처",
+              "이메일",
+              "주소"
+            ]
+          },
+          "required": true,
+          "grounding": "loose",
+          "acquire": [
+            "classify",
+            "ask"
+          ]
+        },
+        "변경값": {
+          "type": {
+            "kind": "string"
+          },
+          "required": true,
+          "grounding": "strict",
+          "acquire": [
+            "extract",
+            "ask"
+          ]
+        }
+      },
+      "automation": "approve",
+      "action": {
+        "toolId": "accounts.updateInfo",
+        "type": "update",
+        "params": {
+          "customerId": "대상회원",
+          "field": "변경항목",
+          "value": "변경값"
+        },
+        "idempotencyKey": [
+          "대상회원",
+          "변경항목"
+        ]
+      },
+      "outputs": {
+        "변경번호": "id"
+      },
+      "failure": {
+        "retries": 0
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.변경번호"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.account"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.coupon.list",
+      "version": 1,
+      "label": "쿠폰 조회",
+      "entry": true,
+      "semanticCondition": "내가 가진 쿠폰이나 쓸 수 있는 할인을 묻는 문의",
+      "needs": {},
+      "automation": "auto",
+      "action": {
+        "toolId": "coupons.listByCustomer",
+        "type": "read",
+        "params": {},
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "쿠폰목록": ""
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.쿠폰목록"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.coupon"
+        ]
+      },
+      "inheritedFrom": []
+    },
+    {
+      "id": "model.point.check",
+      "version": 1,
+      "label": "적립금 조회",
+      "entry": true,
+      "semanticCondition": "적립금 잔액이나 회원 등급을 묻는 문의",
+      "needs": {},
+      "automation": "auto",
+      "action": {
+        "toolId": "points.get",
+        "type": "read",
+        "params": {},
+        "idempotencyKey": []
+      },
+      "outputs": {
+        "적립금잔액": "적립금",
+        "회원등급": "등급"
+      },
+      "failure": {
+        "retries": 1
+      },
+      "terminal": {
+        "!!": {
+          "var": "collected.적립금잔액"
+        }
+      },
+      "next": [],
+      "knowledge": {
+        "inject": [
+          "kb.coupon"
+        ]
+      },
+      "inheritedFrom": []
+    }
+  ],
+  "entryModelIds": [
+    "model.order.list",
+    "model.guide",
+    "model.as.create",
+    "model.exchange.create",
+    "model.return.create",
+    "model.order.track",
+    "model.order.address.change",
+    "model.order.cancel",
+    "model.delivery.delay",
+    "model.return.partial",
+    "model.refund.status",
+    "model.as.track",
+    "model.as.quote",
+    "model.product.ask",
+    "model.stock.check",
+    "model.payment.failed",
+    "model.receipt.issue",
+    "model.account.status",
+    "model.account.info.change",
+    "model.coupon.list",
+    "model.point.check"
+  ],
+  "adjacency": {
+    "전자제품": [
+      {
+        "name": "has-symptom",
+        "to": "sym.power"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.display"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.noise"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.overheat"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.battery"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.network"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.sound"
+      },
+      {
+        "name": "has-symptom",
+        "to": "sym.crack"
+      }
+    ],
+    "sym.power": [
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.exchange.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.return.create"
+      }
+    ],
+    "sym.display": [
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.exchange.create"
+      }
+    ],
+    "sym.noise": [
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      }
+    ],
+    "sym.overheat": [
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.exchange.create"
+      }
+    ],
+    "sym.battery": [
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.exchange.create"
+      }
+    ],
+    "sym.network": [
+      {
+        "name": "resolved-by",
+        "to": "model.guide"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      }
+    ],
+    "sym.sound": [
+      {
+        "name": "resolved-by",
+        "to": "model.as.create"
+      }
+    ],
+    "sym.crack": [
+      {
+        "name": "resolved-by",
+        "to": "model.return.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.exchange.create"
+      },
+      {
+        "name": "resolved-by",
+        "to": "model.return.partial"
+      }
+    ],
+    "inq.howto": [
+      {
+        "name": "answered-by",
+        "to": "model.guide"
+      }
+    ],
+    "inq.orders": [
+      {
+        "name": "answered-by",
+        "to": "model.order.list"
+      }
+    ],
+    "inq.return": [
+      {
+        "name": "answered-by",
+        "to": "model.return.create"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.return.partial"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.exchange.create"
+      }
+    ],
+    "inq.delivery": [
+      {
+        "name": "answered-by",
+        "to": "model.order.track"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.order.address.change"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.delivery.delay"
+      }
+    ],
+    "inq.cancel": [
+      {
+        "name": "answered-by",
+        "to": "model.order.cancel"
+      }
+    ],
+    "inq.refund": [
+      {
+        "name": "answered-by",
+        "to": "model.refund.status"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.refund.info"
+      }
+    ],
+    "inq.repair": [
+      {
+        "name": "answered-by",
+        "to": "model.as.track"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.as.quote"
+      }
+    ],
+    "inq.product": [
+      {
+        "name": "answered-by",
+        "to": "model.product.ask"
+      }
+    ],
+    "inq.stock": [
+      {
+        "name": "answered-by",
+        "to": "model.stock.check"
+      }
+    ],
+    "inq.payment": [
+      {
+        "name": "answered-by",
+        "to": "model.payment.failed"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.receipt.issue"
+      }
+    ],
+    "inq.account": [
+      {
+        "name": "answered-by",
+        "to": "model.account.status"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.account.info.change"
+      }
+    ],
+    "inq.benefit": [
+      {
+        "name": "answered-by",
+        "to": "model.coupon.list"
+      },
+      {
+        "name": "answered-by",
+        "to": "model.point.check"
+      }
+    ]
+  }
+}
