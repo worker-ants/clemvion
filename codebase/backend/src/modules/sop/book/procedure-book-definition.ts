@@ -42,15 +42,18 @@ function precheck(input: unknown): DefinitionIssue[] {
   const ancestors = new Set<object>();
   let valueCount = 0;
   let tooMany = false;
+  // 경로 배열은 값마다 새로 만들지 않고 하나를 공유한다. 이슈를 낼 때만 복사한다.
+  const stack: (string | number)[] = [];
+  const here = (): DefinitionPath => [...stack];
 
-  const walk = (value: unknown, path: DefinitionPath, depth: number): void => {
+  const walk = (value: unknown, depth: number): void => {
     if (tooMany) return;
     valueCount += 1;
     if (valueCount > MAX_VALUE_COUNT) {
       // 한도를 넘긴 자리를 알린다. YAML 이면 그 자리를 따라가 펼침이 시작된 별칭 근처를 짚는다.
       tooMany = true;
       issues.push({
-        path,
+        path: here(),
         message: `정의의 값이 ${MAX_VALUE_COUNT.toLocaleString('en-US')}개를 넘습니다`,
       });
       return;
@@ -58,38 +61,44 @@ function precheck(input: unknown): DefinitionIssue[] {
     if (value === null || typeof value !== 'object') return;
     if (ancestors.has(value)) {
       issues.push({
-        path,
+        path: here(),
         message: '자기 자신을 가리키는 값은 쓸 수 없습니다',
       });
       return;
     }
     if (depth > MAX_NESTING_DEPTH) {
       issues.push({
-        path,
+        path: here(),
         message: `${MAX_NESTING_DEPTH}단계보다 깊게 중첩할 수 없습니다`,
       });
       return;
     }
     ancestors.add(value);
     if (Array.isArray(value)) {
-      value.forEach((item, index) => walk(item, [...path, index], depth + 1));
+      value.forEach((item, index) => {
+        stack.push(index);
+        walk(item, depth + 1);
+        stack.pop();
+      });
     } else {
       for (const [key, child] of Object.entries(value)) {
         if (key === FORBIDDEN_KEY) {
           issues.push({
-            path: [...path, key],
+            path: [...here(), key],
             message: `'${FORBIDDEN_KEY}' 는 키로 쓸 수 없습니다`,
             atKey: true,
           });
           continue;
         }
-        walk(child, [...path, key], depth + 1);
+        stack.push(key);
+        walk(child, depth + 1);
+        stack.pop();
       }
     }
     ancestors.delete(value);
   };
 
-  walk(input, [], 0);
+  walk(input, 0);
   return issues;
 }
 

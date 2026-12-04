@@ -667,9 +667,35 @@ describe('exportProcedureBookYaml', () => {
   });
 
   it('구조가 틀린 정의는 내보내지 않는다', () => {
-    expect(() =>
-      exportProcedureBookYaml({ formatVersion: 1, extra: true }),
-    ).toThrow(ProcedureBookDefinitionInvalidError);
+    let thrown: unknown;
+    try {
+      exportProcedureBookYaml({ formatVersion: 1, extra: true });
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(ProcedureBookDefinitionInvalidError);
+    const invalid = thrown as ProcedureBookDefinitionInvalidError;
+    expect(invalid.code).toBe('PROCEDURE_BOOK_DEFINITION_INVALID');
+    expect(invalid.errors.length).toBeGreaterThan(0);
+    for (const item of invalid.errors) {
+      expect(typeof item.path).toBe('string');
+      expect(typeof item.message).toBe('string');
+      expect(invalid.message).toContain(item.message);
+    }
+    expect(invalid.message).toMatch(/^procedure book definition is invalid: /);
+  });
+
+  it('에러 메시지는 앞 3건만 싣고 빈 경로는 (root) 로 적는다', () => {
+    const error = new ProcedureBookDefinitionInvalidError([
+      { path: '', message: 'm0' },
+      { path: 'a', message: 'm1' },
+      { path: 'b', message: 'm2' },
+      { path: 'c', message: 'm3' },
+    ]);
+    expect(error.message).toBe(
+      'procedure book definition is invalid: (root) m0; a m1; b m2',
+    );
+    expect(error.errors).toHaveLength(4);
   });
 });
 

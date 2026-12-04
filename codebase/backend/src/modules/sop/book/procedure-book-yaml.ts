@@ -26,6 +26,7 @@ import {
 } from './procedure-book-definition';
 import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
 import {
+  type DefinitionIssue,
   type DefinitionPath,
   formatDefinitionPath,
   PROCEDURE_BOOK_DEFINITION_INVALID,
@@ -302,6 +303,67 @@ function mixedFormatErrors(
   return errors;
 }
 
+/** 파일들의 최상위 키를 합친다. 같은 키가 두 파일에 있으면 뒤 파일의 자리를 에러로 모은다. */
+function mergeTopLevelKeys(parsedFiles: readonly ParsedYamlFile[]): {
+  merged: Record<string, unknown>;
+  origin: Map<string, ParsedYamlFile>;
+  errors: ProcedureBookDefinitionErrorItem[];
+} {
+  const errors: ProcedureBookDefinitionErrorItem[] = [];
+  const mergedEntries: [string, unknown][] = [];
+  const origin = new Map<string, ParsedYamlFile>();
+  for (const file of parsedFiles) {
+    for (const [key, value] of Object.entries(file.value)) {
+      const first = origin.get(key);
+      if (first !== undefined) {
+        errors.push(
+          errorAt(
+            file,
+            findOffset(file.doc, [key], true),
+            key,
+            `최상위 키 '${key}' 가 '${first.name}' 에도 있습니다`,
+          ),
+        );
+        continue;
+      }
+      origin.set(key, file);
+      mergedEntries.push([key, value]);
+    }
+  }
+  // fromEntries 는 '__proto__' 도 일반 키로 만든다. 그 키는 구조 검사가 막는다.
+  return { merged: Object.fromEntries(mergedEntries), origin, errors };
+}
+
+/** `formatVersion` 이 있으면 clemvion 형식, 없으면 agent-demo 형식이다. */
+function detectFormat(
+  merged: Record<string, unknown>,
+): ProcedureBookSourceFormat {
+  return Object.hasOwn(merged, 'formatVersion') ? 'clemvion' : 'agent-demo';
+}
+
+/** 구조 검사 이슈를 파일 이름 · 줄 · 열이 붙은 가져오기 에러로 바꾼다. */
+function toImportError(
+  issue: DefinitionIssue,
+  toSourcePath: (path: DefinitionPath) => DefinitionPath | undefined,
+  origin: ReadonlyMap<string, ParsedYamlFile>,
+): ProcedureBookDefinitionErrorItem {
+  const sourcePath = toSourcePath(issue.path);
+  const path = formatDefinitionPath(sourcePath ?? issue.path);
+  const file =
+    sourcePath !== undefined && sourcePath.length > 0
+      ? origin.get(String(sourcePath[0]))
+      : undefined;
+  if (sourcePath === undefined || file === undefined) {
+    return { path, message: issue.message };
+  }
+  return errorAt(
+    file,
+    findOffset(file.doc, sourcePath, issue.atKey === true),
+    path,
+    issue.message,
+  );
+}
+
 /**
  * YAML 파일들을 가져와 정규형 정의를 만든다.
  *
@@ -325,43 +387,18 @@ export function importProcedureBookYaml(
     return { ok: false, errors };
   }
 
-  const mergedEntries: [string, unknown][] = [];
-  const origin = new Map<string, ParsedYamlFile>();
-  for (const file of parsedFiles) {
-    for (const [key, value] of Object.entries(file.value)) {
-      const first = origin.get(key);
-      if (first !== undefined) {
-        errors.push(
-          errorAt(
-            file,
-            findOffset(file.doc, [key], true),
-            key,
-            `최상위 키 '${key}' 가 '${first.name}' 에도 있습니다`,
-          ),
-        );
-        continue;
-      }
-      origin.set(key, file);
-      mergedEntries.push([key, value]);
-    }
+  const mergedResult = mergeTopLevelKeys(parsedFiles);
+  if (mergedResult.errors.length > 0) {
+    return { ok: false, errors: mergedResult.errors };
   }
-  if (errors.length > 0) {
-    return { ok: false, errors };
-  }
-  // fromEntries 는 '__proto__' 도 일반 키로 만든다. 그 키는 구조 검사가 막는다.
-  const merged = Object.fromEntries(mergedEntries);
+  const { merged, origin } = mergedResult;
 
   const mixed = mixedFormatErrors(merged, origin);
   if (mixed.length > 0) {
     return { ok: false, errors: mixed };
   }
 
-  const format: ProcedureBookSourceFormat = Object.hasOwn(
-    merged,
-    'formatVersion',
-  )
-    ? 'clemvion'
-    : 'agent-demo';
+  const format = detectFormat(merged);
   let candidate: Record<string, unknown> = merged;
   let toSourcePath = (path: DefinitionPath): DefinitionPath | undefined => path;
   if (format === 'agent-demo') {
@@ -374,23 +411,9 @@ export function importProcedureBookYaml(
   if (!result.ok) {
     return {
       ok: false,
-      errors: result.issues.map((issue) => {
-        const sourcePath = toSourcePath(issue.path);
-        const path = formatDefinitionPath(sourcePath ?? issue.path);
-        const file =
-          sourcePath !== undefined && sourcePath.length > 0
-            ? origin.get(String(sourcePath[0]))
-            : undefined;
-        if (sourcePath === undefined || file === undefined) {
-          return { path, message: issue.message };
-        }
-        return errorAt(
-          file,
-          findOffset(file.doc, sourcePath, issue.atKey === true),
-          path,
-          issue.message,
-        );
-      }),
+      errors: result.issues.map((issue) =>
+        toImportError(issue, toSourcePath, origin),
+      ),
     };
   }
   return { ok: true, definition: result.definition, format };

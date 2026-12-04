@@ -221,12 +221,13 @@ export function convertAgentDemoBundle(
       if (typeof index !== 'number' || field !== 'guides') {
         return ['models', ...rest];
       }
+      const [guidesKey, guidesField, ...guidesRest] = tail;
       if (
         movedSearch.has(index) &&
-        tail[0] === 'search' &&
-        tail[1] === 'toolId'
+        guidesKey === 'search' &&
+        guidesField === 'toolId'
       ) {
-        return ['models', index, 'action', 'toolId', ...tail.slice(2)];
+        return ['models', index, 'action', 'toolId', ...guidesRest];
       }
       return [
         'models',
@@ -235,14 +236,22 @@ export function convertAgentDemoBundle(
         ...tail,
       ];
     }
-    if (
-      top === 'ontology' &&
-      rest[0] === 'instances' &&
-      typeof rest[1] === 'number' &&
-      rest[2] === 'guides' &&
-      renamedInstances.has(rest[1])
-    ) {
-      return ['ontology', 'instances', rest[1], 'knowledge', ...rest.slice(3)];
+    if (top === 'ontology') {
+      const [listKey, instanceIndex, instanceField, ...instanceRest] = rest;
+      if (
+        listKey === 'instances' &&
+        typeof instanceIndex === 'number' &&
+        instanceField === 'guides' &&
+        renamedInstances.has(instanceIndex)
+      ) {
+        return [
+          'ontology',
+          'instances',
+          instanceIndex,
+          'knowledge',
+          ...instanceRest,
+        ];
+      }
     }
     return path;
   };
