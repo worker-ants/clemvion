@@ -457,6 +457,20 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     ]);
   });
 
+  it("형제 항목 여러 곳의 '__proto__' 키는 각자 자기 경로로 알린다", () => {
+    const input = JSON.parse(
+      '{"formatVersion":1,"procedures":[' +
+        '{"id":"a","label":"A","needs":{"__proto__":{}}},' +
+        '{"id":"b","label":"B","outputs":{"x":"y","__proto__":"z"}}],' +
+        '"guides":[{"id":"g","title":"t","body":"b","acl":{"__proto__":[]}}]}',
+    ) as unknown;
+    expect(errorsOf(input).map((error) => error.path)).toEqual([
+      'procedures[0].needs.__proto__',
+      'procedures[1].outputs.__proto__',
+      'guides[0].acl.__proto__',
+    ]);
+  });
+
   it('자기 자신을 가리키는 값은 에러다', () => {
     const condition: Record<string, unknown> = {};
     condition.and = [condition];
@@ -476,6 +490,8 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     const errors = errorsOf(withProcedure({ id: 'p', label: 'P', condition }));
     expect(errors).toHaveLength(1);
     expect(errors[0].message).toBe('100단계보다 깊게 중첩할 수 없습니다');
+    // 최상위가 0단계, procedures · [0] · condition 이 1~3단계라 condition 아래 98번째 배열이 101단계다.
+    expect(errors[0].path).toBe(`procedures[0].condition${'[0]'.repeat(98)}`);
   });
 
   describe('값 개수 한도(1,000,000)', () => {

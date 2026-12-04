@@ -1,0 +1,175 @@
+/**
+ * 절차집 조건식(JSONLogic 부분집합)의 문법 검사와 변수 이름 모으기. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「조건식」,
+ * `CLE-SOP-TURN-CASE` 「조건식 변수」. 원형은 agent-demo `packages/core/src/condition/validate.ts` 다.
+ *
+ * `condition` · `terminal` · `escalateTo.when` · `outcomeCheck.succeeded` 가 이 문법을 쓴다. 문법이 틀리면
+ * 승인 검증 오류다(`bad-condition` · `bad-terminal` · `bad-escalate-condition` · `bad-outcome-condition`).
+ */
+
+/** 쓸 수 있는 연산자. 뒤의 셋은 절차집이 더한 연산자다. */
+export const PROCEDURE_BOOK_CONDITION_OPERATORS = [
+  'var',
+  'missing',
+  'and',
+  'or',
+  '!',
+  '!!',
+  'if',
+  '==',
+  '===',
+  '!=',
+  '!==',
+  '>',
+  '>=',
+  '<',
+  '<=',
+  '+',
+  '-',
+  '*',
+  '/',
+  '%',
+  'in',
+  'cat',
+  'length',
+  'daysSince',
+  'hasSource',
+  'has',
+] as const;
+
+/**
+ * `hasSource` 의 둘째 인자로 쓰는 값 출처 태그. 정본은 NERV `CLE-SOP-TURN-VALID` 「값 출처 태그」다.
+ */
+export const VALUE_SOURCE_TAGS = [
+  'user',
+  'user-classified',
+  'llm-composed',
+  'api',
+  'previous-output',
+  'default',
+] as const;
+
+/** 요청 건이 수집한 필요 값을 읽는 변수의 접두어 */
+export const COLLECTED_VARIABLE_PREFIX = 'collected.';
+/** principal 을 읽는 변수. 필요 값 이름으로 세지 않는다. */
+export const PRINCIPAL_VARIABLE = 'principal';
+
+/** `principal` 이나 `principal.<필드>` 변수인가 */
+export function isPrincipalVariable(name: string): boolean {
+  return (
+    name === PRINCIPAL_VARIABLE || name.startsWith(`${PRINCIPAL_VARIABLE}.`)
+  );
+}
+
+const OPERATORS: ReadonlySet<string> = new Set(
+  PROCEDURE_BOOK_CONDITION_OPERATORS,
+);
+const SOURCE_TAGS: ReadonlySet<string> = new Set(VALUE_SOURCE_TAGS);
+
+/** 연산자별 인자 수 [최소, 최대]. 표에 없는 연산자는 인자 수를 보지 않는다. */
+const ARITY: Readonly<Record<string, readonly [number, number]>> = {
+  var: [1, 2],
+  has: [1, 1],
+  hasSource: [2, 2],
+  daysSince: [1, 1],
+  '!': [1, 1],
+  '!!': [1, 1],
+  length: [1, 1],
+};
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** 연산자 객체를 연산자와 인자 목록으로 푼다. 인자가 배열이 아니면 인자 하나로 본다. */
+function operands(args: unknown): unknown[] {
+  return Array.isArray(args) ? args : [args];
+}
+
+/**
+ * 조건식의 문법 문제를 찾는다. 빈 배열이면 문법이 맞다. 없는 조건식(`undefined` · `null`)은 문제가 없다.
+ *
+ * - 연산자 객체에는 키가 하나만 있어야 한다.
+ * - 연산자는 {@link PROCEDURE_BOOK_CONDITION_OPERATORS} 가운데 하나다.
+ * - `var` · `has` · `hasSource` · `daysSince` · `!` · `!!` · `length` 는 인자 수를 본다.
+ * - `hasSource` 의 둘째 인자가 문자열이면 값 출처 태그여야 한다.
+ *
+ * @param location 메시지 앞에 붙일 조건식 안 위치. 문제마다 `<location>.<연산자>[<n>]` 처럼 내려간다.
+ */
+export function validateProcedureBookCondition(
+  rule: unknown,
+  location = '$',
+): string[] {
+  if (rule === null || rule === undefined) return [];
+  if (Array.isArray(rule)) {
+    return rule.flatMap((item, index) =>
+      validateProcedureBookCondition(item, `${location}[${index}]`),
+    );
+  }
+  if (!isPlainObject(rule)) return [];
+
+  const keys = Object.keys(rule);
+  if (keys.length !== 1) {
+    return [
+      `${location}: 연산자 객체에는 키가 하나만 있어야 합니다 (받은 키: ${keys.join(', ') || '없음'})`,
+    ];
+  }
+  const [operator] = keys;
+  if (!OPERATORS.has(operator)) {
+    return [`${location}: 알 수 없는 연산자입니다 ('${operator}')`];
+  }
+
+  const args = operands(rule[operator]);
+  const problems: string[] = [];
+  const arity = ARITY[operator];
+  if (arity && (args.length < arity[0] || args.length > arity[1])) {
+    problems.push(
+      `${location}: '${operator}' 연산자의 인자는 ${arity[0]}~${arity[1]}개여야 합니다 (받은 개수: ${args.length})`,
+    );
+  }
+  if (operator === 'hasSource') {
+    const tag = args[1];
+    if (typeof tag === 'string' && !SOURCE_TAGS.has(tag)) {
+      problems.push(
+        `${location}: hasSource 의 두 번째 인자는 값 출처 태그여야 합니다 (받은 값: ${tag})`,
+      );
+    }
+  }
+  return problems.concat(
+    args.flatMap((arg, index) =>
+      validateProcedureBookCondition(arg, `${location}.${operator}[${index}]`),
+    ),
+  );
+}
+
+/**
+ * 조건식이 읽는 필요 값 이름을 모은다. `var` · `has` · `hasSource` 의 첫 인자가 문자열일 때 그 이름을 쓴다.
+ * `collected.` 접두어는 떼고, `principal` · `principal.<필드>` 변수는 필요 값이 아니라서 뺀다.
+ */
+export function procedureBookConditionFields(
+  rule: unknown,
+  fields: Set<string> = new Set(),
+): Set<string> {
+  if (Array.isArray(rule)) {
+    for (const item of rule) procedureBookConditionFields(item, fields);
+    return fields;
+  }
+  if (!isPlainObject(rule)) return fields;
+  const keys = Object.keys(rule);
+  if (keys.length !== 1) return fields;
+  const [operator] = keys;
+  const args = operands(rule[operator]);
+  const [first] = args;
+  if (
+    (operator === 'var' || operator === 'has' || operator === 'hasSource') &&
+    typeof first === 'string' &&
+    !isPrincipalVariable(first)
+  ) {
+    fields.add(
+      first.startsWith(COLLECTED_VARIABLE_PREFIX)
+        ? first.slice(COLLECTED_VARIABLE_PREFIX.length)
+        : first,
+    );
+  }
+  for (const arg of args) procedureBookConditionFields(arg, fields);
+  return fields;
+}
