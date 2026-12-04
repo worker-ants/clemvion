@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-CONSOLE"
 title: "웹채팅 운영 콘솔"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
-requirements: ["REQ-WCCON-001", "REQ-WCCON-002", "REQ-WCCON-003", "REQ-WCCON-004", "REQ-WCCON-005", "REQ-WCCON-006", "REQ-WCCON-007", "REQ-WCCON-008", "REQ-WCCON-009", "REQ-WCCON-010", "REQ-WCCON-011", "REQ-WCCON-012", "REQ-WCCON-013", "REQ-WCCON-014", "REQ-WCCON-015", "REQ-WCCON-016", "REQ-WCCON-017", "REQ-WCCON-018", "REQ-WCCON-019", "REQ-WCCON-020", "REQ-WCCON-021", "REQ-WCCON-022", "REQ-WCCON-023", "REQ-WCCON-024", "REQ-WCCON-025", "REQ-WCCON-026", "REQ-WCCON-027", "REQ-WCCON-028", "REQ-WCCON-029", "REQ-WCCON-030", "REQ-WCCON-031", "REQ-WCCON-032", "REQ-WCCON-033", "REQ-WCCON-034", "REQ-WCCON-035", "REQ-WCCON-036", "REQ-WCCON-037"]
+requirements: ["REQ-WCCON-001", "REQ-WCCON-002", "REQ-WCCON-003", "REQ-WCCON-004", "REQ-WCCON-005", "REQ-WCCON-006", "REQ-WCCON-007", "REQ-WCCON-008", "REQ-WCCON-009", "REQ-WCCON-010", "REQ-WCCON-011", "REQ-WCCON-012", "REQ-WCCON-013", "REQ-WCCON-014", "REQ-WCCON-015", "REQ-WCCON-016", "REQ-WCCON-017", "REQ-WCCON-018", "REQ-WCCON-019", "REQ-WCCON-020", "REQ-WCCON-021", "REQ-WCCON-022", "REQ-WCCON-023", "REQ-WCCON-024", "REQ-WCCON-025", "REQ-WCCON-026", "REQ-WCCON-027", "REQ-WCCON-028", "REQ-WCCON-029", "REQ-WCCON-030", "REQ-WCCON-031", "REQ-WCCON-032", "REQ-WCCON-033", "REQ-WCCON-034", "REQ-WCCON-035", "REQ-WCCON-036", "REQ-WCCON-037", "REQ-WCCON-038", "REQ-WCCON-039"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "71ee66961f0976e7596f7fa5597bee5b6011cfba6b6aba7c1c5ba3e3e8ca0ea3"
+content_hash: "1e4b96975d7796a749af5e88b7c6ab2a4e2d7fbe45baf7b639e9fa169ac21f43"
 read_as: "approved_fallback"
-task: "CLE-T-9FTSZW"
+task: "CLE-T-BRY86F"
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "52702e33bd22f4671a9554f0e01f904b8224e3975646b016ad01f10080892a3f"
-etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
+mirror_sha256: "acbc083a7166acfdaad59ec8b1bbe3268b1d189161fc286a5c1872d36b48b958"
+etag: "sha256-dec2902584e1bc82eabaee6faaa65db3388792803428f9eba41748f8d82f2046"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/5-admin-console.md`, `spec/2-navigation/_product-overview.md` (§3.14 NAV-WC-01..06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(「고객 식별 검증」 영역은 예정) · 원문: `spec/7-channel-web-chat/5-admin-console.md`, `spec/2-navigation/_product-overview.md` (§3.14 NAV-WC-01..06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -67,6 +67,8 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 - REQ-WCCON-035 WHILE 외형이 한 번도 서버에 저장되지 않은 동안 THE SYSTEM SHALL 상세 위쪽에 다음 단계 안내를 표시한다.
 - REQ-WCCON-036 IF 사용자가 편집자 미만이면 THE SYSTEM SHALL 웹채팅 인스턴스 생성·삭제·이름·활성·외형 편집을 허용하지 않는다.
 - REQ-WCCON-037 WHEN 새 메뉴와 화면 문자열을 추가하면 THE SYSTEM SHALL ko 와 en dict 양쪽에 키를 추가한다.
+- REQ-WCCON-038 WHEN 편집자 이상이 고객 식별 모드를 저장하면 THE SYSTEM SHALL `interaction` 에 `enabled` · `tokenStrategy` · 현재 `appearance` 와 `identity.mode` 를 함께 보내 외형을 지우지 않는다.
+- REQ-WCCON-039 WHILE 고른 웹채팅 인스턴스의 고객 식별 모드가 `required` 인 동안 THE SYSTEM SHALL 라이브 미리보기를 시작하지 않고 선택 모드로 시험하라는 안내를 표시한다.
 
 ## 화면 구조
 
@@ -78,11 +80,12 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 | 온보딩 안내 | 상세 위(외형 저장 전만) | 다음 단계(외형 설정 → 저장 → 설치 스크립트 복사 → 설치) | 외형을 저장하면 사라진다 |
 | 외형·콘텐츠 | 상세 왼쪽 열(`xl` 이상), 한 열에서는 위 | `primaryColor`, `position`, `headerTitle`, `welcome.text`, 추천 질문, `disclaimer`, `locale` | 편집하면 미리보기에 바로 반영되고 저장하면 서버에 남는다 |
 | 설치 스크립트 | 왼쪽 열 외형 아래 | 로더 스크립트 + `ClemvionChat('boot', { … })` 스크립트, [복사] | 클립보드로 복사한다 |
+| 고객 식별 검증 | 왼쪽 열 설치 스크립트 아래 | 모드, 마스킹한 시크릿, 발급 · 교체 버튼, 설치 안내 | [고객 식별 검증](#고객-식별-검증) |
 | 라이브 미리보기 | 상세 오른쪽 열(`xl` 이상, sticky), 한 열에서는 아래 | 위젯 런처·패널(실제 부팅과 대화), "새 세션" 버튼 | 선택한 웹채팅 인스턴스로 대화까지 시연한다 |
 
 ## 웹채팅 인스턴스 모델
 
-웹채팅 인스턴스(web chat instance) 하나는 `type=webhook` 이고 `config.interaction.enabled=true` 인 기존 트리거와 그 연결 워크플로우다. 새 백엔드 트리거 유형·테이블·엔드포인트·중간 계층을 추가하지 않는다. [웹채팅 구조](CLE-WEBCHAT-ARCH.md)의 클라이언트 소비자 원칙을 지킨다.
+웹채팅 인스턴스(web chat instance) 하나는 `type=webhook` 이고 `config.interaction.enabled=true` 인 기존 트리거와 그 연결 워크플로우다. 새 백엔드 트리거 유형·테이블·중간 계층을 추가하지 않는다. 새 엔드포인트는 고객 식별 시크릿 교체 하나다. [웹채팅 구조](CLE-WEBCHAT-ARCH.md)의 클라이언트 소비자 원칙을 지킨다.
 
 | 콘솔 동작 | 매핑(기존 API) | 비고 |
 |---|---|---|
@@ -96,21 +99,20 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 
 ### 웹채팅 인스턴스 관리
 
-생성과 외형 편집 외에, 고른 웹채팅 인스턴스의 생애주기 관리(이름·활성 상태·삭제)와 호출 이력 조회를 콘솔 상세에서 바로 한다. 트리거 화면을 오가지 않고 콘솔 한 곳에서 끝낸다. 모두 기존 트리거 API 한 경로를 재사용한다(새 엔티티·엔드포인트 없음).
+생성과 외형 편집 외에, 고른 웹채팅 인스턴스의 생애주기 관리(이름·활성 상태·삭제)와 호출 이력 조회를 콘솔 상세에서 바로 한다. 모두 기존 트리거 API 한 경로를 재사용한다(새 엔티티·엔드포인트 없음).
 
 | 콘솔 동작 | 매핑(기존 API) | 권한 | 비고 |
 |---|---|---|---|
 | 이름 변경 | `PATCH /api/triggers/:id { name }`(트리거 단일 PATCH 경로) | 편집자 이상 | 부분 본문. 외형(`interaction`)과 `isActive` 를 싣지 않아 조용히 바뀌는 값이 없다 |
 | 활성·비활성 토글 | `PATCH /api/triggers/:id { isActive }` | 편집자 이상 | 비활성 트리거는 웹훅 호출이 거부된다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)). 목록과 상세에 비활성 배지 |
-| 삭제 | `DELETE /api/triggers/:id` | 편집자 이상 | 이름 입력 확인 다이얼로그. 삭제하면 설치된 위젯이 동작을 멈춘다. 경로가 사라지지는 않는다. 삭제된 경로는 그 워크스페이스 소유로 영구 예약돼 다른 워크스페이스는 쓸 수 없고, 같은 워크스페이스가 같은 경로로 트리거를 다시 만들면 이미 설치된 위젯이 다시 동작할 수 있다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)) |
+| 삭제 | `DELETE /api/triggers/:id` | 편집자 이상 | 이름 입력 확인 다이얼로그. 삭제하면 설치된 위젯이 동작을 멈춘다. 경로는 그 워크스페이스에 영구 예약돼 다른 워크스페이스는 쓸 수 없다. 같은 워크스페이스가 같은 경로로 다시 만들면 설치된 위젯이 다시 동작할 수 있다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)) |
 | 호출 이력 | `GET /api/triggers/:id/history` | 뷰어 이상 | 최근 호출과 실행으로 이동. 조회 전용 |
 
-- **UI 배치**: 상세 머리글 = 활성 상태 배지 + `[호출 이력]` 버튼(뷰어 이상) + 관리 `⋮` 메뉴(편집자 이상: 이름 변경·활성 토글·삭제).
 - **목록 행 정보**: 행마다 비활성 배지와 마지막 호출 시각(`lastTriggeredAt` → `timeAgo`)을 보여 "지금 켜져 있는지, 최근에 불렸는지" 를 한눈에 알게 한다. `lastTriggeredAt` 은 `GET /api/triggers` 응답에 들어 있다.
-- **컴포넌트 재사용**: 삭제와 호출 이력은 트리거 화면의 `TriggerDeleteDialog`·`TriggerHistoryDialog` 를 그대로 쓴다(같은 자원의 두 표현). 삭제 다이얼로그는 `onDeleted` 콜백으로 콘솔 전용 캐시(`["web-chat-instances"]`)와 선택 상태를 더 정리한다. 다이얼로그 자체는 `["triggers"]` 만 무효화한다. 부모는 선택을 첫 웹채팅 인스턴스로 되돌린다.
+- **컴포넌트 재사용**: 삭제와 호출 이력은 트리거 화면의 `TriggerDeleteDialog`·`TriggerHistoryDialog` 를 그대로 쓴다(같은 자원의 두 표현). 삭제 다이얼로그는 `onDeleted` 콜백으로 콘솔 전용 캐시(`["web-chat-instances"]`)와 선택 상태를 더 정리한다. 다이얼로그 자체는 `["triggers"]` 만 무효화한다.
 - **저장하지 않은 편집 보호**: 외형이 저장되지 않은(`isDirty`) 상태에서 페이지를 떠나거나 새로고침하면 `beforeunload` 경고로 한 번 막는다. localStorage 캐시와 함께 쓰는 다층 보호다.
 - **온보딩**: 외형이 서버에 한 번도 저장되지 않은(갓 만든) 웹채팅 인스턴스는 상세 위에 다음 단계(외형 설정 → 저장 → 설치 스크립트 복사 → 설치) 안내를 보인다. 저장하면 `appearance` 가 채워져 저절로 사라진다. 따로 플래그를 두지 않고 상태에서 계산한다.
-- **부분 PATCH**: 이름·활성 수정(`useUpdateWebChatMeta`)은 `name`·`isActive` 가운데 지정한 필드만 본문에 담는다(둘 다 보내도 된다). `interaction` 객체를 보내지 않으므로 `enabled`·`tokenStrategy`·`appearance` 는 바뀌지 않는다. PATCH 가 실패하면 서버는 그대로이므로 목록이 낡지 않아 `onError` 무효화가 필요 없다. `onSuccess` 에서만 캐시를 무효화하며 외형 저장도 같다.
+- **부분 PATCH**: 이름·활성 수정(`useUpdateWebChatMeta`)은 지정한 필드만 본문에 담는다. PATCH 가 실패하면 서버가 그대로라 `onError` 무효화가 필요 없다. 외형 저장과 같이 `onSuccess` 에서만 캐시를 무효화한다.
 
 ## 웹채팅 인스턴스 만들기
 
@@ -120,19 +122,18 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 2. **이름** 입력.
 3. 콘솔이 `endpointPath` 를 `crypto.randomUUID()` 로 만들고 `POST /api/triggers` 로 웹훅 + 인터랙션 트리거를 만든다.
 
-- **`endpointPath` 검증**: 콘솔은 새 검증을 두지 않고 기존 웹훅 트리거 생성 규칙([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md))의 형식·유일성 제약을 그대로 따른다. 공개 웹훅 경로이므로 경로 주입과 중복 가로채기 방지는 그 규칙과 DB unique 가 맡는다. 콘솔은 클라이언트 UUID 를 낼 뿐이다. 경로는 전역에서 유일하다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)). 콘솔의 트리거 생성도 같은 `TriggersService` 경로라 함께 보호된다.
-- 권한: 만들기는 편집자 이상이다(`RoleGate minRole="editor"`, 트리거 생성 규칙과 같다).
+- **`endpointPath` 검증**: 콘솔은 클라이언트 UUID 를 낼 뿐 새 검증을 두지 않는다. 형식·유일성 제약과 경로 가로채기 방지는 같은 `TriggersService` 경로의 웹훅 트리거 생성 규칙([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md))과 DB unique 가 맡는다. 경로는 전역에서 유일하다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)).
 
 ## 외형 빌더
 
 [웹채팅 SDK](CLE-WEBCHAT-SDK.md)의 부팅 설정 필드를 폼으로 편집한다. `appearance{primaryColor, position}`, `headerTitle`, `welcome{text, suggestions}`, `launcher{suggestions}`, `disclaimer`, `locale` 이다.
 
-`locale` 은 위젯 UI 언어다. 저장·설치 스크립트·미리보기로 전달되며 운영자가 `en` 을 고르면 위젯 고유 문구가 영어로 나온다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). 위젯이 부팅 때 한 번 정하므로 `locale` 을 바꾸면 미리보기 iframe 을 다시 마운트해 반영한다. 번역 범위는 위젯 고유 문구뿐이며 운영자 콘텐츠(`headerTitle`·`welcome`·`disclaimer`)는 입력 언어 그대로다. 콘텐츠 현지화는 [웹채팅](CLE-WEBCHAT.md)의 비목표다.
+`locale` 은 위젯 UI 언어다. 저장·설치 스크립트·미리보기로 전달되며 운영자가 `en` 을 고르면 위젯 고유 문구가 영어로 나온다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). 번역 범위는 위젯 고유 문구뿐이며 운영자 콘텐츠(`headerTitle`·`welcome`·`disclaimer`)는 입력 언어 그대로다. 콘텐츠 현지화는 [웹채팅](CLE-WEBCHAT.md)의 비목표다.
 
-- **서버에 저장한다.** "저장" 하면 트리거의 `config.interaction.appearance` 에 남긴다(`PATCH /api/triggers/:id`, `interaction-config.dto.ts` 의 `WebChatAppearanceDto`). 새 엔티티 없이 기존 트리거 설정을 재사용한다. `mergeExternalConfig` 가 `interaction` 키를 통째로 바꾸므로 PATCH 에 `enabled`·`tokenStrategy` 를 함께 보내 보존한다. 저장된 값은 웹채팅 인스턴스를 불러올 때 폼·미리보기·설치 스크립트에 채워진다. 브라우저나 운영자가 바뀌어도 같게 나온다.
+- **서버에 저장한다.** "저장" 하면 트리거의 `config.interaction.appearance` 에 남긴다(`PATCH /api/triggers/:id`, `interaction-config.dto.ts` 의 `WebChatAppearanceDto`). 새 엔티티 없이 기존 트리거 설정을 재사용한다. `mergeExternalConfig` 가 `interaction` 키를 통째로 바꾸므로 PATCH 에 `enabled`·`tokenStrategy` 를 함께 보내 보존한다. `identity` 는 싣지 않는다([고객 식별 검증](#고객-식별-검증)). 저장된 값은 웹채팅 인스턴스를 불러올 때 폼·미리보기·설치 스크립트에 채워진다. 브라우저나 운영자가 바뀌어도 같게 나온다.
 - 저장하지 않은 편집은 운영자 편의를 위해 브라우저 localStorage 에 캐시한다. 저장 전 새로고침이나 이탈로 잃지 않게 한다. 불러올 때 우선순위는 서버 `appearance` → localStorage → 기본값이다.
 - 서버에 저장한 값도 결국 공개 설치 스크립트 JSON 으로 나가므로 프런트(`sanitizeDraft`)와 서버(`WebChatAppearanceDto` 의 enum·hex·길이 검증) 양쪽에서 허용 목록으로 거른다(다층 방어, [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)).
-- **저장 형식(평면)과 부팅 설정(중첩)의 변환**: 콘솔 폼과 서버는 평면 모양(`welcomeText`, 추천 질문 textarea 문자열 하나)으로 저장하고 클라이언트 `draftToBootInput` 이 부팅 설정(`welcome.text`, `welcome.suggestions: string[]`)으로 옮긴다. 추천 질문은 `welcome.suggestions` 와 `launcher.suggestions` 양쪽에 똑같이 넣는다. 콘솔은 공용 필드 하나로 관리한다. `appearance.zIndex` 는 콘솔이 저장하지 않으며 설치 스크립트를 직접 고칠 때만 쓴다.
+- **저장 형식(평면)과 부팅 설정(중첩)의 변환**: 콘솔 폼과 서버는 평면 모양(`welcomeText`, 추천 질문 textarea 문자열 하나)으로 저장하고 클라이언트 `draftToBootInput` 이 부팅 설정(`welcome.text`, `welcome.suggestions: string[]`)으로 옮긴다. `appearance.zIndex` 는 콘솔이 저장하지 않으며 설치 스크립트를 직접 고칠 때만 쓴다.
 
 ## 설치 스크립트
 
@@ -141,38 +142,44 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 | 자리 | 출처 |
 |---|---|
 | `<widget-cdn-base>` | 기본값은 배포 origin 이다(위젯 동봉 배포, [웹채팅 구조](CLE-WEBCHAT-ARCH.md)). SaaS 나 별도 엣지 CDN 을 쓸 때만 `NEXT_PUBLIC_WIDGET_CDN_BASE`(프론트엔드, 선택)로 바꾼다. 코드 기준은 `codebase/frontend/src/lib/web-chat/widget-base.ts` 의 `getWidgetLoaderUrl()`·`getWidgetAppUrl()`·`getWidgetOrigin()` |
-| `<api-base>` | 기존 웹훅 URL 로직과 같다. 기준 주소 규칙은 [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)(원본: WH-EP-02), 구현 기준은 `codebase/frontend/src/lib/utils/webhook-url.ts` 의 `getWebhookBaseUrl()` 이다. `NEXT_PUBLIC_WEBHOOK_BASE_URL` → `NEXT_PUBLIC_API_URL` 에서 `/api` 를 뗀 값 → `window.location.origin` 순서로 정한다. `apiBase` 정의는 [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조 |
+| `<api-base>` | 기존 웹훅 URL 로직과 같다. 기준 주소 규칙은 [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)(원본: WH-EP-02), 구현 기준은 `codebase/frontend/src/lib/utils/webhook-url.ts` 의 `getWebhookBaseUrl()` 이다. `apiBase` 정의는 [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조 |
 | `triggerEndpointPath` | 고른 웹채팅 인스턴스의 공개 웹훅 경로 |
 | 외형·콘텐츠 | [외형 빌더](#외형-빌더)의 폼 값 |
 
 - 복사는 기존 `useCopyToClipboard()` 훅을 재사용한다. 웹훅 URL 복사와 같은 방식이다.
-- **대체 동작**: `NEXT_PUBLIC_WIDGET_CDN_BASE` 가 없으면 배포 자신의 origin 기본값(동봉 경로 `/_widget/web-chat/v1/`)을 쓴다. 그래서 셀프호스트도 따로 설정하지 않아도 동작한다. 동봉 번들 자체가 없을 때만 설치 스크립트와 미리보기 UI 를 끄고 경고를 보인다. 없는 `src` 를 가리키지 않게 하려는 것이다. 웹채팅 인스턴스 관리와 외형 폼은 계속 동작한다. 현재 구현의 미리보기는 `wc:ready` 가 제한 시간 안에 오지 않으면 번들이 없는 것으로 보고 안내를 표시한다(`live-preview.tsx`).
+- **대체 동작**: 동봉 번들 자체가 없을 때만 설치 스크립트와 미리보기 UI 를 끄고 경고를 보인다. 없는 `src` 를 가리키지 않게 하려는 것이다. 웹채팅 인스턴스 관리와 외형 폼은 계속 동작한다. 현재 구현의 미리보기는 `wc:ready` 가 제한 시간 안에 오지 않으면 번들이 없는 것으로 보고 안내를 표시한다(`live-preview.tsx`).
+
+## 고객 식별 검증
+
+회원 확인 서명([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md))을 켜는 영역이다. 화면 요소와 문구는 [고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md#콘솔-화면)가 정한다.
+
+- 모드(끔 · 선택 · 필수)는 편집자 이상이 바꾸고 외형과 같은 `PATCH /api/triggers/:id` 로 `interaction.identity.mode` 에 저장한다. 서버는 `interaction` 을 통째로 바꾸지만 `identity` 는 행의 값을 이어받는다([PATCH 본문 계약](../CLE-TRIG/CLE-TRIG-MANAGE-API.md#patch-본문-계약)). 그래서 외형 저장은 `identity` 를 싣지 않고 모드 저장은 외형이 지워지지 않게 현재 `appearance` 를 함께 싣는다. 시크릿 필드는 서버만 쓴다.
+- 고객 식별 시크릿 발급 · 교체(`POST /api/triggers/:id/identity/rotate-secret`)는 워크스페이스 관리자만 한다. 뷰어 이상은 `***<끝 4자>` 와 설치 안내를 본다.
+- 콘솔은 서명을 만들지 않는다. 미리보기는 `identity` 없이 부팅하므로 필수 모드면 미리보기 대신 안내를 보인다.
 
 ## 라이브 미리보기
 
 콘솔 화면 안에서 위젯을 부팅해 런처와 패널을 그리고 고른 웹채팅 인스턴스의 `endpointPath` 로 대화까지 시연한다. 외형은 [외형 빌더](#외형-빌더) 폼 값을 그대로 반영한다.
 
-- **동봉 배포한 웹채팅 위젯을 same-origin iframe 으로 불러온다.** 외부 CDN 에서 받아 오지 않고 제품과 함께 동봉 배포된 위젯(`<배포 origin>/_widget/web-chat/v1/`)을 실제 `src` iframe 으로 띄운다([웹채팅 구조](CLE-WEBCHAT-ARCH.md)). 그래서 미리보기 버전이 그 배포의 백엔드·EIA 버전과 항상 같고(셀프호스트와 여러 버전 대응) 외부 의존이 없다. 위젯 CSS·JS 격리는 iframe 으로 유지한다(`srcdoc` 로 만들지 않는다). 고객 임베드(로더 + cross-origin iframe)는 다른 경로이며 바뀌지 않는다.
-- **미리보기 iframe 높이 제한**: 위젯 `wc:resize` 페이로드의 `height` 는 콘솔 패널 안에 들어가도록 320~640px 로 제한한다. 최소 320 은 접힌 런처 높이를 보장하고 최대 640 은 콘솔 영역을 넘지 않게 한다. `width` 는 미리보기 컨테이너 너비 100% 로 고정하고 따로 제한하지 않는다.
-- 미리보기는 위젯 동봉 배포를 전제로 한다. 외부 위젯 CDN 은 전제가 아니다(SaaS 엣지 CDN 은 선택).
-- **EIA 대화 배선은 이미 되어 있다.** 위젯은 자체 `eia-client.ts` 로 `POST /api/hooks/:path`(즉시 시작), SSE `/api/external/*`, `submit_message` 를 직접 부른다([웹채팅 구조](CLE-WEBCHAT-ARCH.md)). 추가 배선이 필요 없다. 웹채팅 SDK 와 `@workflow/sdk` 의 관계는 [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조.
+- **동봉 배포한 웹채팅 위젯을 same-origin iframe 으로 불러온다.** 제품과 함께 배포된 위젯(`<배포 origin>/_widget/web-chat/v1/`)을 실제 `src` iframe 으로 띄운다(`srcdoc` 아님). 그래서 미리보기 버전이 그 배포의 백엔드·EIA 버전과 늘 같고 외부 의존이 없다. 고객 임베드(로더 + cross-origin iframe)는 바뀌지 않는다. 배포 방식은 [웹채팅 구조](CLE-WEBCHAT-ARCH.md)가 정한다.
+- **미리보기 iframe 높이 제한**: 위젯 `wc:resize` 의 `height` 는 320~640px 로 제한한다. 320 은 접힌 런처 높이를 보장하고 640 은 콘솔 영역을 넘지 않게 한다. `width` 는 미리보기 컨테이너 너비 100% 로 고정한다.
+- **EIA 대화 배선은 이미 되어 있다.** 위젯은 자체 `eia-client.ts` 로 `POST /api/hooks/:path`(즉시 시작), SSE `/api/external/*`, `submit_message` 를 직접 부른다([웹채팅 구조](CLE-WEBCHAT-ARCH.md)). 웹채팅 SDK 와 `@workflow/sdk` 의 관계는 [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조.
 - **첫 노드 보정**: 시작 직후 빠른 첫 노드의 `waiting_for_input` 을 놓치지 않게 하는 보정은 모든 임베드에 적용되는 위젯 동작이다. [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)의 첫 노드 보정을 따른다.
-- **CORS**: 동봉 배포라 위젯 origin 이 배포 origin 과 같으면 CORS 설정이 필요 없다. 프론트엔드(위젯 동봉 origin)와 API 를 다른 도메인으로 나눠 배포하거나 엣지 CDN 을 쓰면 그 origin 을 백엔드 `WEB_CHAT_WIDGET_ORIGINS` 에 넣어야 한다. 빠지면 SSE 가 막혀 미리보기에 환영 메시지만 뜨고 대화가 진행되지 않는다. 규칙은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)에 있다.
-- **표시 전용 Presentation 노드**: 버튼 없이 넘어가는 Presentation 노드(template·carousel·table·chart)의 결과는 위젯이 표시 메시지 이벤트(`execution.message`)로 받아 말풍선으로 그린다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). 그래서 캐러셀 버튼 클릭 → 다음 템플릿 노드 메시지 → AI 노드처럼 노드 사이의 표시 메시지가 미리보기에 빠짐없이 나온다.
-- **배치(두 열)**: 넓은 화면(`xl` 이상)에서는 외형·콘텐츠 설정(왼쪽)과 라이브 미리보기(오른쪽, sticky)를 두 열로 놓는다. 외형 변경(`wc:boot` 재전송)이 바로 반영되는 미리보기를 한 화면에서 본다. 설치 스크립트는 왼쪽 열 외형 아래에 둔다. `xl` 미만에서는 한 열로 세로로 쌓는다.
+- **CORS**: 위젯 origin 이 API origin 과 다르면(프론트엔드와 API 를 나눠 배포하거나 엣지 CDN 을 쓸 때) 그 origin 을 백엔드 `WEB_CHAT_WIDGET_ORIGINS` 에 넣어야 한다. 빠지면 SSE 가 막혀 미리보기에 환영 메시지만 뜨고 대화가 진행되지 않는다. 규칙은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)에 있다.
+- **표시 전용 Presentation 노드**: 버튼 없이 넘어가는 Presentation 노드(template·carousel·table·chart)의 결과는 위젯이 표시 메시지 이벤트(`execution.message`)로 받아 말풍선으로 그린다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). 그래서 노드 사이의 표시 메시지가 미리보기에 빠짐없이 나온다.
 - **"새 세션" 버튼**: 미리보기 머리글의 "새 세션" 버튼은 위젯에 `wc:command resetSession`([웹채팅 SDK](CLE-WEBCHAT-SDK.md))을 보내 대화를 처음부터 다시 시작한다. 시나리오를 반복해서 시험할 수 있다. 위젯이 ready 상태일 때만 켠다.
 
 ### 부팅 설정 전달
 
 콘솔은 위젯 iframe 을 직접 마운트하고 [웹채팅 SDK](CLE-WEBCHAT-SDK.md)의 `wc:*` postMessage 프로토콜로 부팅한다. 위젯 개발용 데모 호스트(`channel-web-chat/src/app/demo/demo-host.tsx`)와 같은 경로다.
 
-1. iframe `src` = `<widgetBase>/web-chat/v1/app/?apiBase=<api-base>&trigger=<endpointPath>&locale=<locale>`. `<widgetBase>` 는 [설치 스크립트](#설치-스크립트)의 동봉 기준 주소(배포 자신의 origin `/_widget`, 또는 `NEXT_PUBLIC_WIDGET_CDN_BASE`)다. `apiBase`·`trigger`·`locale` 은 쿼리 파라미터로 먼저 전달하고 위젯은 `configFromQuery()` 로 부트스트랩한다.
+1. iframe `src` = `<widgetBase>/web-chat/v1/app/?apiBase=<api-base>&trigger=<endpointPath>&locale=<locale>`. `<widgetBase>` 는 [설치 스크립트](#설치-스크립트)의 위젯 배포 주소다. `apiBase`·`trigger`·`locale` 은 쿼리 파라미터로 먼저 전달하고 위젯은 `configFromQuery()` 로 부트스트랩한다.
 2. iframe 이 로드되면 위젯이 호스트로 `wc:ready` 를 보낸다.
-3. 콘솔은 `wc:ready` 를 받은 뒤 `wc:boot` 로 부팅 설정 전체(외형 `appearance`·`headerTitle`·`welcome`·`launcher`·`disclaimer` 등 폼 값)를 보낸다. 위젯은 `configFromQuery()` 결과와 `wc:boot` 페이로드를 합쳐 적용한다.
+3. 콘솔은 `wc:ready` 를 받은 뒤 `wc:boot` 로 외형 폼 값 전체를 보낸다. 위젯은 `configFromQuery()` 결과와 `wc:boot` 페이로드를 합쳐 적용한다.
 4. **origin 검증**: 양방향 postMessage 모두 `event.origin` 을 검증한다. 동봉 배포면 위젯 iframe origin 과 콘솔 origin 이 같다(same-origin).
 5. 외형 폼만 바뀌면 다시 마운트하지 않고 `wc:boot` 를 다시 보내 미리보기를 갱신한다. 불필요한 iframe 리로드와 깜빡임을 피한다. `endpointPath` 나 `locale` 이 바뀔 때만 iframe key 를 바꿔 다시 마운트하고 1~4 를 다시 한다. `locale` 은 부팅 때 한 번 정해지므로 다시 마운트해야 새 UI 언어가 적용된다.
 
-> **임베드 검증과의 관계**: 위젯은 부팅 때 `GET /api/hooks/:path/embed-config` 로 호스트 origin 을 허용 목록과 비교한다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md), `eia-session-helpers.ts` 의 `isEmbedAllowed`). 동봉 same-origin 미리보기는 허용 목록이 없으면(`enforce=false`) 그대로 통과한다. 허용 목록을 설정한 웹채팅 인스턴스는 콘솔(배포) origin 도 목록에 있어야 미리보기가 그려진다.
+> **임베드 검증과의 관계**: 위젯은 부팅 때 `GET /api/hooks/:path/embed-config` 로 호스트 origin 을 허용 목록과 비교한다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md), `eia-session-helpers.ts` 의 `isEmbedAllowed`). 허용 목록을 설정한 웹채팅 인스턴스는 콘솔(배포) origin 도 목록에 있어야 미리보기가 그려진다.
 
 > **구현 선택지(비규범)**: 콘솔은 위 프로토콜을 직접 구현(데모 호스트처럼 iframe + postMessage)하거나 npm `@workflow/web-chat` 의 `ClemvionChat.setWidgetBase(<widgetBase>)` + `boot()` 를 재사용할 수 있다. v1 은 미리보기를 패널 안에 가두려고 iframe + postMessage 직접 구현을 쓴다. SDK `boot()` 는 호스트 body 에 떠 있는 위젯을 넣어 패널 격리에 맞지 않는다.
 
@@ -183,7 +190,8 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 | 동작 | 최소 역할 | 근거 |
 |---|---|---|
 | 목록·상세·설치 스크립트 복사·미리보기·호출 이력 조회 | 뷰어 이상 | `endpointPath` 는 외부 사이트에 그대로 들어가는 공개 값이라 웹채팅 트리거에서는 경로의 비밀성이 성립하지 않는다([웹훅 §비밀성](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#비밀성)). 그래서 설치 스크립트 전체를 뷰어에게 보여도 비밀이 새지 않는다고 본다. 일반 웹훅 규칙과의 관계는 [웹채팅 인증과 세션 미결 사항](CLE-WEBCHAT-SESSION.md#미결-사항) 참조. 호출 이력도 조회 전용이라 뷰어 이상이다 |
-| 생성·삭제·이름·활성·외형 편집 | 편집자 이상 | 트리거 생성·삭제 규칙([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md))과 같다(`RoleGate`). 이름·활성·삭제는 `PATCH`·`DELETE /api/triggers/:id` 한 경로를 쓴다 |
+| 생성·삭제·이름·활성·외형 편집·고객 식별 모드 | 편집자 이상 | 트리거 생성·삭제 규칙([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md))과 같다(`RoleGate`). 이름·활성·삭제는 `PATCH`·`DELETE /api/triggers/:id` 한 경로를 쓴다 |
+| 고객 식별 시크릿 발급 · 교체 | 워크스페이스 관리자 | [고객 식별 시크릿은 관리자만 다룬다](#고객-식별-시크릿은-관리자만-다룬다) |
 
 ## 다국어
 
@@ -202,7 +210,7 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 
 ### 트리거를 재사용한다 (새 web-chat 엔티티 기각)
 
-웹채팅은 본질적으로 웹훅 트리거 + EIA 인터랙션이다. 새 엔티티·테이블·엔드포인트를 만들면 같은 개념이 두 곳에 있게 되고 동기화 부담이 생긴다. 콘솔은 표현 층에서만 추상화해 백엔드 변경을 줄이고(env 와 선택적 목록 필터), EIA 클라이언트 소비자 원칙([웹채팅 구조](CLE-WEBCHAT-ARCH.md))과 단일 이벤트 출구 정책을 지킨다.
+웹채팅은 본질적으로 웹훅 트리거 + EIA 인터랙션이다. 새 엔티티·테이블·엔드포인트를 만들면 같은 개념이 두 곳에 있게 되고 동기화 부담이 생긴다. 콘솔은 표현 층에서만 추상화해 백엔드 변경을 줄이고(env 와 선택적 목록 필터), EIA 클라이언트 소비자 원칙([웹채팅 구조](CLE-WEBCHAT-ARCH.md))과 단일 이벤트 출구 정책을 지킨다. 고객 식별 시크릿 교체 엔드포인트 하나는 예외다(아래 「고객 식별 시크릿 교체만 새 엔드포인트로 둔다」).
 
 ### 외형을 웹채팅 인스턴스 단위로 서버에 저장한다 (예전 "저장하지 않음" 결정의 부분 번복)
 
@@ -235,3 +243,15 @@ etag: "sha256-e45f903664d35ad5c663d5b3fba7b6fc91cdd3f433f99658cb7058eb99798c8b"
 미리보기가 상세 패널 세로 쌓기의 맨 아래에 있으면 외형을 바꾼 효과를 보려고 페이지 끝까지 스크롤해야 한다. "라이브" 미리보기의 즉시성이 사라진다. 외형 변경이 `wc:boot` 재전송으로 미리보기에 바로 반영되므로 변경과 결과를 한 화면에 두려고 외형(왼쪽)과 미리보기(오른쪽, sticky)를 두 열로 놓는다. [화면 구조](#화면-구조)의 본래 의도와 같다.
 
 `xl` 이상에서만 두 열로 나누고 그 미만은 세로로 쌓는다. 왼쪽에 이미 280px 웹채팅 인스턴스 목록이 있어 상세 패널 안을 다시 둘로 나누면 좁은 노트북(약 1280px)에서 외형 폼과 미리보기가 빽빽해진다. `xl`(≥1280px) 이상에서만 나누고 그 미만은 한 열로 접어 읽기 쉽게 한다. 미리보기는 오른쪽 열에서 `sticky` 로 고정해 왼쪽 폼을 스크롤하는 동안에도 보인다.
+
+### 고객 식별 시크릿은 관리자만 다룬다
+
+결정일: 2026-12-03
+
+고객 식별 시크릿이 있으면 어떤 회원 ID 로든 검증을 통과하는 서명을 만들 수 있다. 그래서 발급 · 교체는 워크스페이스 관리자만 한다. 모드는 시크릿을 드러내지 않고 외형처럼 인스턴스 동작을 정하는 설정이라 편집자 이상에 둔다. 모드까지 관리자로 올리는 안은 기각했다. 편집자가 모드를 꺼도 검증된 고객이 없는 실행이 될 뿐 다른 회원 행세는 생기지 않는다.
+
+### 고객 식별 시크릿 교체만 새 엔드포인트로 둔다
+
+결정일: 2026-12-04
+
+콘솔의 다른 동작은 트리거 API 를 그대로 쓰고 고객 식별 시크릿 교체(`POST /api/triggers/:id/identity/rotate-secret`)만 새로 둔다. 교체는 워크스페이스 관리자만 하고 직전 시크릿을 바로 지울지도 이 요청에서 고른다. 편집자 이상이 쓰는 트리거 PATCH 에 실으면 한 요청에 두 권한이 섞인다. 그래서 알림 서명 시크릿처럼 PATCH 응답의 `data.secrets` 로 평문을 주는 안은 기각했다. 경로는 트리거 아래 다른 비밀 경로(`notification/rotate-secret`)와 같은 하위 채널 + 동사 모양이다. 발급과 교체를 한 엔드포인트로 둔 근거는 [고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md)에 있다.

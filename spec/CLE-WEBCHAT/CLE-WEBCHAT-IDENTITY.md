@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "cd9bd88a85570d231280ad87626645401379eb8cb81d80fb1f4c369df169c15a"
+content_hash: "377fcffafe4a1672cc049a8bca04663c403872e7b15be7e51d8f1ad67f6bdd56"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-BRY86F"
 source_paths: []
-mirror_sha256: "50a6927c20a5b570405be9d028753cb3f727cd7515faf57dd8abfb7e56ad5372"
-etag: "sha256-3a8b8bbc7839a2f5352f1147a350792742bec5c257b73df0d7d1e326dca107ee"
+mirror_sha256: "c8a79fe8a26874512db2a9f7ba8a30ed4dfc5af8139bb17fe19730f8fcb96e92"
+etag: "sha256-b357f89805a0b65a24ce40444245e742b8ae79b24267fd649e51f580adc17076"
 ---
-> 구현 상태: 미구현 · 상위: [웹채팅](CLE-WEBCHAT.md)
+> 구현 상태: 부분 구현(설정 저장 구현, 시작 요청 검증 · 위젯은 NERV Task `CLE-T-CXB6KY`) · 상위: [웹채팅](CLE-WEBCHAT.md)
 
 ## 개요
 
@@ -62,7 +62,7 @@ sequenceDiagram
 
 호스트 서버는 로그인한 회원이 보는 페이지를 그릴 때 서명을 만든다. 호스트 페이지는 그 값을 부팅 설정 `identity` 로 위젯에 넘긴다([웹채팅 SDK](CLE-WEBCHAT-SDK.md#부팅-설정-스키마)). 위젯은 대화를 시작할 때 `profile` 과 함께 `identity` 를 보낸다. 서버는 인스턴스 모드에 따라 검증하고 결과를 실행 입력에 묶는다.
 
-Cafe24 쇼핑몰에서는 그 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 호스트 서버 자리에서 로그인한 회원의 `member_id` 로 서명한다. clemvion 은 Cafe24 앱을 만들지 않는다.
+Cafe24 쇼핑몰에서는 설치된 서드파티 Cafe24 앱의 서버가 호스트 서버 자리에서 서명한다([플랫폼 회원 확인](#플랫폼-회원-확인)).
 
 ## 서명 규격
 
@@ -204,16 +204,12 @@ interface TriggerIdentity {
 - **서브 워크플로우**: 서브 워크플로우 실행이 바깥 실행의 `identity` 를 이어받을지 정하지 않았다. 정하기 전까지 서브 워크플로우 실행에는 `identity` 가 없다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#미결-사항)의 같은 항목과 함께 정한다.
 - **편집기 시험 실행의 고객**: 검증된 고객이 있어야 하는 흐름을 편집기에서 시험하는 방법은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#미결-사항) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 
-## 구현 위치(예정)
+## 구현 위치
 
-- `codebase/backend/src/modules/hooks/hooks.service.ts` 검증 호출, `body.identity` 제거, 입력 `identity` 구성
-- `codebase/backend/src/modules/hooks/webchat-identity.service.ts`(새 파일) 서명 계산 · 비교 · 사유 판정
-- `codebase/backend/src/modules/hooks/embed-config.service.ts` `identityRequired`
-- `codebase/backend/src/modules/triggers/triggers.service.ts` `memberSource` 저장 검증
-- `codebase/channel-web-chat/src/lib/eia-client.ts` 시작 본문의 `identity`
-- `codebase/channel-web-chat/src/lib/session-store.ts` 위젯 세션의 `userId`
-- `codebase/channel-web-chat/src/widget/use-widget.ts` 회원 비교와 `blocked`
-- `codebase/packages/web-chat-sdk/src/types.ts` `BootConfig.identity`
+- `codebase/backend/src/modules/triggers/triggers.service.ts` (`assertMemberSourceInWorkspace`, `settleWebChatIdentity`)
+- `codebase/backend/src/modules/triggers/dto/web-chat-identity.dto.ts`
+- `codebase/backend/src/modules/triggers/webchat-identity-secret.ts`
+- 시작 요청 검증과 위젯은 NERV Task `CLE-T-CXB6KY` 가 만든다: `hooks/hooks.service.ts`(검증 호출 · `body.identity` 제거 · 입력 `identity` 구성), `hooks/webchat-identity.service.ts`(새 파일, 서명 · 사유 판정), `hooks/embed-config.service.ts`(`identityRequired`), 위젯 `eia-client.ts` · `session-store.ts` · `use-widget.ts`, SDK `types.ts`(`BootConfig.identity`)
 
 ## 요구사항
 
