@@ -1,7 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Trigger } from './entities/trigger.entity';
 import { acquireTriggerConfigLock } from './trigger-config-lock';
 import { SecretResolverService } from '../secret-store/secret-resolver.service';
@@ -133,8 +132,6 @@ export class WebChatIdentitySecretService {
           }
           await this.secrets.rotate(baseRef, workspaceId, secret, m);
 
-          // JSONB 라 `QueryDeepPartialEntity` 가 `unknown` 값을 받지 못한다. 캐스트의 근거는 `rewriteTriggerConfigLocked`
-          // 의 같은 자리 주석에 있다.
           const { affected } = await m.update(
             Trigger,
             { id: triggerId, workspaceId },
@@ -143,7 +140,7 @@ export class WebChatIdentitySecretService {
                 ...config,
                 interaction: { ...interaction, identity: plan.identity },
               },
-            } as QueryDeepPartialEntity<Trigger>,
+            },
           );
           // 워크플로 · 워크스페이스 삭제의 FK CASCADE 는 이 잠금을 잡지 않아 다시 읽은 뒤에도 행이 사라질 수 있다. 그때 던져서
           // 방금 쓴 시크릿까지 롤백한다. 드라이버가 `affected` 를 보고하지 않으면 판정하지 않는다(`rewriteTriggerConfigLocked`).

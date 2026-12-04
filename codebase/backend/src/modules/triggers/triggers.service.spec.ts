@@ -8276,7 +8276,7 @@ describe('TriggersService — 웹채팅 고객 식별 설정과 시크릿 (CLE-T
       triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
       const err: unknown = await service
         .rotateIdentitySecret('t1', 'ws', 'u', false)
-        .catch((e: unknown) => e);
+        .catch((err_: unknown) => err_);
       expect(err).toMatchObject({
         status: 404,
         response: { code: 'RESOURCE_NOT_FOUND' },
