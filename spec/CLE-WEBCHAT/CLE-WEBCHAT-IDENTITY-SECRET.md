@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-IDENTITY-SECRET"
 title: "웹채팅 고객 식별 — secret 발급과 설치"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-IDENTITY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-IDENTITY"]
 area: "CLE-WEBCHAT"
-content_hash: "f97e13683e909ebcabdd81b9c62f1c937f720d33f9f5eed2c75219ab23b1fac5"
-read_as: "task_basis"
-task: "CLE-T-BRY86F"
+content_hash: "5a5d251fd42127b57267cd7824579d6f1f5af2b3ba4f71840e2ce66339f78955"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "e9df28e711cace725201421402c688e6773d89af0c0de0f125aba956a240f5d6"
-etag: "sha256-829ad92965d3dea07b1df89f568dd2069c8378ecdcfa55042cc09ce0f153361a"
+mirror_sha256: "06f10bbaa78ab87167043a1d608bf57eede1319c8a24ec09bc144904c70955bf"
+etag: "sha256-bfe83ade6f423d087dab811c49ac1a8e5e572200c37786f516d0c50b0646b25c"
 ---
-> 구현 상태: 부분 구현(백엔드 API 구현, 콘솔 화면은 NERV Task `CLE-T-BRY86F`) · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
+> 구현 상태: 구현됨 · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
 
 ## 개요
 
@@ -163,8 +163,14 @@ Cafe24 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없다. 그래서 �
 - `codebase/backend/src/modules/triggers/dto/web-chat-identity.dto.ts` (요청 DTO `WebChatIdentityRotateSecretRequestDto`)
 - `codebase/backend/src/modules/triggers/dto/responses/trigger-secret-issue-response.dto.ts` (응답 DTO `WebChatIdentityRotateSecretDto`)
 - `codebase/backend/src/modules/audit-logs/audit-action.const.ts` (`trigger.identity_secret_rotated`)
-- `codebase/backend/test/webchat-identity-secret.e2e-spec.ts` (발급 · 교체 · 유예 · 권한 · 해제 뒤 정리 · 트리거 삭제)
-- 콘솔 화면의 「고객 식별 검증」 영역(회원 ID 출처 고르기 포함)은 아직 없다. NERV Task `CLE-T-BRY86F` 가 만든다.
+- `codebase/backend/test/webchat-identity-secret.e2e-spec.ts` (발급 · 교체 · 유예 · 권한 · 해제 뒤 정리 · 트리거 삭제. 상세 · 목록 · PATCH 응답에 평문과 시크릿 참조가 없음)
+- `codebase/frontend/src/components/web-chat/identity-verification-card.tsx` (「고객 식별 검증」 영역. 모드 · 회원 ID 출처 저장, 시크릿 상태, 발급 · 교체 버튼, 평문 30초 가림)
+- `codebase/frontend/src/components/web-chat/identity-secret-rotate-dialog.tsx` (교체 확인 창. 「이전 시크릿을 바로 폐기」 선택지)
+- `codebase/frontend/src/components/web-chat/identity-secret-plaintext-dialog.tsx` (평문 창)
+- `codebase/frontend/src/components/web-chat/identity-install-guide.tsx` · `identity-examples.ts` (설치 안내, 호스트 서버 예시, `identity` 를 넣은 설치 스크립트)
+- `codebase/frontend/src/components/web-chat/use-web-chat-identity.ts` (식별 PATCH 본문, 발급 · 교체 호출, 조직 Cafe24 통합 목록)
+- `codebase/frontend/src/components/web-chat/live-preview.tsx` (필수 모드면 미리보기 대신 안내)
+- `codebase/frontend/e2e/web-chat/console.spec.ts` (발급 → 평문 → 30초 뒤 가림, 모드 · 출처 저장 본문)
 
 ## Rationale
 
