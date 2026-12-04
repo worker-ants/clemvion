@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-SECURITY"
 title: "웹채팅 보안"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-WCSEC-001", "REQ-WCSEC-002", "REQ-WCSEC-003", "REQ-WCSEC-004", "REQ-WCSEC-005", "REQ-WCSEC-006", "REQ-WCSEC-007", "REQ-WCSEC-008", "REQ-WCSEC-009", "REQ-WCSEC-010", "REQ-WCSEC-011", "REQ-WCSEC-012", "REQ-WCSEC-013", "REQ-WCSEC-014", "REQ-WCSEC-015", "REQ-WCSEC-016", "REQ-WCSEC-017", "REQ-WCSEC-018", "REQ-WCSEC-019", "REQ-WCSEC-020", "REQ-WCSEC-021", "REQ-WCSEC-022", "REQ-WCSEC-023", "REQ-WCSEC-024", "REQ-WCSEC-025", "REQ-WCSEC-026", "REQ-WCSEC-027", "REQ-WCSEC-028", "REQ-WCSEC-029", "REQ-WCSEC-030", "REQ-WCSEC-031"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "629a511962bd84872d552e1c71069e45f1f092cb4e40682499f11d4bf66a2b92"
+content_hash: "ab6d301ae37cec4a3431e2ff29b4486fb72a407b1debcf36dfac41730b136881"
 read_as: "approved_fallback"
-task: "CLE-T-9FTSZW"
+task: "CLE-T-CXB6KY"
 source_paths: ["spec/7-channel-web-chat/4-security.md"]
-mirror_sha256: "4aeb8db4d90f52d1ea5de01a28d01d3cef15209fab6b4e75b9b602852a8341f4"
-etag: "sha256-db6170b34185dabb3981c6cca9601eb5f1ae79b6dd1a9c5a9b5262cca6d1066a"
+mirror_sha256: "b57a9ecca9bb3cf593dd6a10b208cd314122405797beb9afe3a7878a71f53faa"
+etag: "sha256-abcbe4335c54fc8b69536a265b39b30daa55c0661c1677b0d33d375b67745ba4"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/4-security.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(embed-config 의 `identityRequired` 는 미구현) · 원문: `spec/7-channel-web-chat/4-security.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-db6170b34185dabb3981c6cca9601eb5f1ae79b6dd1a9c5a9b5262cca6d1066a"
 - REQ-WCSEC-009 IF 호스트 origin 이 허용 목록에 없고 `enforce=true` 면 THE SYSTEM SHALL 위젯을 그리지 않고 시작을 막는 `blocked` 상태로 둔다.
 - REQ-WCSEC-010 IF 허용 목록이 비었거나 `enforce=false` 면 THE SYSTEM SHALL 임베드 검증을 통과시킨다.
 - REQ-WCSEC-011 IF 호스트 origin 을 알아낼 수 없으면 THE SYSTEM SHALL 임베드 검증을 통과시킨다.
-- REQ-WCSEC-012 WHEN 존재하지 않는 경로·DB 에러·인증 웹훅에 대한 embed-config 조회가 오면 THE SYSTEM SHALL 모두 `200` 과 `{ data: { allowlist: [], enforce: false } }` 로 똑같이 응답한다.
+- REQ-WCSEC-012 WHEN 존재하지 않는 경로·DB 에러·인증 웹훅에 대한 embed-config 조회가 오면 THE SYSTEM SHALL 모두 `200` 과 `{ data: { allowlist: [], enforce: false, identityRequired: false } }` 로 똑같이 응답한다.
 - REQ-WCSEC-013 WHEN embed-config 에 응답하면 THE SYSTEM SHALL `Cache-Control: public, max-age=300` 을 붙인다.
 - REQ-WCSEC-014 WHEN 채팅 채널 트리거가 아닌 공개 웹훅에 대화 시작 요청이 오면 THE SYSTEM SHALL IP 마다 분당 10건의 시작 한도를 적용하고 넘으면 `429 PUBLIC_WEBHOOK_RATE_LIMIT` 로 거부한다.
 - REQ-WCSEC-015 WHEN 채팅 채널 트리거가 아닌 공개 웹훅에 대화 시작 요청이 오면 THE SYSTEM SHALL IP 마다 시간당 신규 20건의 누적 상한을 적용하고 넘으면 `429 PUBLIC_WEBHOOK_HOURLY_LIMIT` 로 거부한다.
@@ -71,6 +71,7 @@ etag: "sha256-db6170b34185dabb3981c6cca9601eb5f1ae79b6dd1a9c5a9b5262cca6d1066a"
 | 항목 | 정책 |
 |---|---|
 | 웹훅 호출 | 트리거는 `auth_config_id IS NULL`(인증 없는 공개 웹훅, [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)) |
+| 고객 식별 | 웹훅 인증이 아니다. 인스턴스가 검증을 켜면 시작 요청의 `identity` 를 호스트 서버 서명으로 검증해 회원을 확인하고 결과를 실행 입력에 묶는다. 권한 판단에는 검증된 `userId` 만 쓴다. 필수 모드에서 검증에 실패하면 `401 WEBCHAT_IDENTITY_INVALID` 이고 위젯은 `blocked` 가 된다. [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md) |
 | CORS `/api/hooks/*` | 제한 없음(`origin: true`). 위젯은 credential 없이 POST 하므로 이것으로 충분하다 |
 | CORS `/api/external/*` | 워크스페이스 단위 동적 허용 목록(`interactionAllowedOrigins`). Hosted iframe 모드는 위젯 배포 주소(항상 허용), BYO-UI 모드는 고객 도메인(워크스페이스 설정). [CORS](CLE-WEBCHAT-SECURITY-ORIGIN.md#cors) |
 | 임베드 허용 도메인 | CORS 와 같은 키 `interactionAllowedOrigins`. v1 은 부팅 때 호스트 origin 을 비교하는 임베드 검증이고 맞지 않으면 위젯이 `blocked` 가 된다. hard `frame-ancestors` 는 opt-in. [임베드 검증](CLE-WEBCHAT-SECURITY-ORIGIN.md#임베드-검증) |
@@ -100,14 +101,14 @@ AI 메시지와 표시물을 마크다운·HTML 로 그리는 표면은 위젯�
 
 ## 공개 웹훅 남용 방어
 
-공개 AI 챗봇의 실제 위험은 인프라 부하와 LLM 토큰 비용이라 인증 대신 여러 층으로 막는다. 이 방어는 채팅 채널 트리거를 뺀 인증 없는 모든 공개 웹훅에 걸린다. 정책·수치·응답 코드·설정 키·Redis 키·구현 구조의 기준은 [웹훅 「요청 제한과 남용 방어」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#요청-제한과-남용-방어)(REQ-WEBHOOK-019·041, [오류 표](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api))이고, 채팅 채널 트리거의 본문 한도와 방어도 그 절이 정한다. 이 절은 웹채팅 위협 모델에서 본 같은 방어를 적는다. REQ-WCSEC-014·015·018·021 의 수치와 코드는 웹훅 문서와 같아야 하고 다르면 웹훅 문서를 따른다.
+공개 AI 챗봇의 실제 위험은 인프라 부하와 LLM 토큰 비용이라 인증 대신 여러 층으로 막는다. 이 방어는 채팅 채널 트리거를 뺀 인증 없는 모든 공개 웹훅에 걸린다. 정책·수치·응답 코드·설정 키·Redis 키·구현 구조의 기준은 [웹훅 「요청 제한과 남용 방어」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#요청-제한과-남용-방어)([에러 표](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api))이고, 채팅 채널 트리거의 본문 한도와 방어도 그 절이 정한다. 이 절은 웹채팅 위협 모델에서 본 같은 방어를 적는다. REQ-WCSEC-014·015·018·021 의 수치와 코드는 웹훅 문서와 같아야 하고 다르면 웹훅 문서를 따른다.
 
 **v1 기본 적용**
 
 - IP 단위 대화 시작 한도(분당 10/IP). `PublicWebhookThrottleGuard` + `PublicWebhookQuotaService`. 헤더(`X-Forwarded-For`, 신뢰할 때 `CF-Connecting-IP`)로 IP 를 알 수 없으면 식별하지 못한 요청 전체를 공유 버킷 하나에 묶어 같은 fixed-window 한도를 건다(근거는 [Rationale](#공개-웹훅에서-ip-를-알-수-없으면-공유-버킷-하나로-완화-한도를-건다)). `req.ip`·`req.socket.remoteAddress` 로 대신하지 않는다([가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md)의 클라이언트 IP 추출 규칙).
 - 익명 세션과 IP 조합의 대화 상한(동시 ≤3, 시간당 신규 ≤20).
   - 누적 신규(시간당 ≤20/IP)는 v1 에 구현됐다.
-  - 동시 ≤3 은 현 시점 비목표다. 대화 종료 신호(`conversationEnded`)를 백엔드와 연동해야 하는데 구현되지 않았고 누적 신규 상한만으로 best-effort 방어가 충분해 뺐다. 필요해지면 별도 계획으로 시작한다.
+  - 동시 ≤3 은 현 시점 비목표다. 대화 종료 신호(`conversationEnded`)를 백엔드에 전달해야 하는데 구현되지 않았고 누적 신규 상한만으로 best-effort 방어가 충분해 뺐다. 필요해지면 별도 계획으로 시작한다.
 - 요청 본문 32KB 제한. 웹훅 게이트(`PublicWebhookThrottleGuard`)에 v1 구현.
 - 대화 중 메시지 길이 한도는 EIA 명령 층이 정한다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). EIA 자체 호출 수 제한도 [External Interaction API](../CLE-IX/CLE-EIA.md)가 단일 기준이다. 이 문서는 값과 구현 상태를 옮겨 적지 않는다.
 - **워크플로우 쪽 비용 가드**: AI 노드의 대화당 최대 턴, 워크스페이스 일일 토큰·비용 예산을 두고 넘으면 우아하게 끝낸다. 실행 엔진·AI 노드 쪽 설계가 먼저 있어야 해서 현 시점 비목표다. 필요해지면 해당 영역 계획으로 시작한다.
@@ -152,7 +153,7 @@ WCAG AA(키보드 내비게이션·ARIA·스크린리더)를 지향한다. 지�
 
 - 이 방어는 웹채팅만이 아니라 채팅 채널 트리거를 뺀 모든 공개 웹훅에 걸린다.
 - 가드 구현·설정 키·에러 코드·Redis 키가 모두 웹훅 쪽에 있다.
-- 웹훅 문서에 이미 수치 요구사항(REQ-WEBHOOK-019·041)이 있다. 서로를 기준으로 가리키면 한쪽만 고쳤을 때 값이 어긋난다.
+- 웹훅 문서에 이미 같은 수치를 정한 요구사항이 있다. 서로를 기준으로 가리키면 한쪽만 고쳤을 때 값이 어긋난다.
 
 기각한 대안: 이 문서를 수치의 기준으로 두는 안. 웹훅 요구사항도 같은 수치를 정하므로 기준이 둘이 된다.
 
@@ -209,6 +210,6 @@ WCAG AA(키보드 내비게이션·ARIA·스크린리더)를 지향한다. 지�
 
 **거절하면 그 필드만 버린다.** 부팅을 막지 않으며 쿼리 경로의 기존 동작과 대칭이다. 부재는 조용히 쿼리 값으로 폴백하고 거절만 `console.warn` 을 낸다.
 
-> **진단은 두 곳에 남는다.** 거절한 필드는 `safeApiBase` 가 `console.warn` 으로 남긴다. 그 결과 `apiBase` 나 `triggerEndpointPath` 가 비면 `applyBootConfig` 가 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다. 형제 분기인 origin 허용 목록 실패는 `BLOCKED` 로 가지만 `blocked` 는 풀리지 않는 차단이라([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md) REQ-WCWIDGET-045) 부팅을 계속한다는 REQ-WCSEC-028 과 맞지 않는다. 그래서 이 분기는 경고만 남긴다(CLE-T-6AFCCP). 처음에는 이 분기가 `warn` 도 `dispatch` 도 없이 조용히 빠졌고, 스킴 강화는 그 분기에 닿는 빈도를 넓혔다.
+> **진단은 두 곳에 남는다.** 거절한 필드는 `safeApiBase` 가 `console.warn` 으로 남긴다. 그 결과 `apiBase` 나 `triggerEndpointPath` 가 비면 `applyBootConfig` 가 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다. 형제 분기인 origin 허용 목록 실패는 `BLOCKED` 로 가지만 `blocked` 는 풀리지 않는 차단이라([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)) 부팅을 계속한다는 REQ-WCSEC-028 과 맞지 않는다. 그래서 이 분기는 경고만 남긴다(CLE-T-6AFCCP). 처음에는 이 분기가 `warn` 도 `dispatch` 도 없이 조용히 빠졌고, 스킴 강화는 그 분기에 닿는 빈도를 넓혔다.
 
 이 축이 중요해진 계기는 위젯 세션의 발급 주소 바인딩([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))이다. `apiBase` 가 위젯 세션 토큰이 가는 곳을 정하게 된 이상 두 입력 경로 중 하나만 검증할 이유가 없다.

@@ -2,19 +2,19 @@
 id: "CLE-TRIG-WEBHOOK-FLOW"
 title: "웹훅 — 처리 흐름"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-WEBHOOK"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-WEBHOOK"]
 area: "CLE-TRIG"
-content_hash: "8030be425ce8500bad45785152d9c7488092b802394d06db7a770cc056f214f8"
+content_hash: "08a245304066fcdaf61173fcd3e1817af237582c278dc79a4645cf10ea7d53ad"
 read_as: "approved_fallback"
-task: "CLE-T-ZVYG4H"
+task: "CLE-T-CXB6KY"
 source_paths: []
-mirror_sha256: "54a6d4c5cbf267533ce8416dd96af49644060b13b18d717fbe3e24f6ef8602e4"
-etag: "sha256-65b6a360c825450ac5cdde7561c12937c6477a88924a9096b3e171154cff2602"
+mirror_sha256: "194fdbc5dc9a9a4fb25bc14c5cad208744e44887321bcf844ee067f2aaa8eaa7"
+etag: "sha256-6aca52e75564ed58fe1c35d06b220d9c3cb1e5b9804fc97e1c0e4cd7c812591e"
 ---
 ## 개요
 
@@ -38,9 +38,12 @@ etag: "sha256-65b6a360c825450ac5cdde7561c12937c6477a88924a9096b3e171154cff2602"
    5. 유형별(`bearer_token` / `api_key` / `basic_auth` / `hmac`)로 상수 시간 비교를 한다. 기대값이 비었거나 문자열이 아니거나, 헤더 이름이 있는데 문자열이 아니거나, 복호화 불가 표식으로 읽히면 요청 값과 상관없이 `401 AUTH_FAILED` 다.
    6. 성공하면 `last_used_at` 을 fire-and-forget 으로 갱신한다.
    7. 실패하면 `401 AUTH_FAILED` 이고 갱신하지 않는다.
+
+   웹채팅 인스턴스([웹채팅 운영 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md#웹채팅-인스턴스-모델))는 7 을 통과한 뒤 8 전에 고객 식별을 검증한다(미구현). 순서와 사유 판정은 [웹채팅 고객 식별 「검증 순서」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#검증-순서) 가 정한다. 필수 모드에서 실패하면 `401 WEBCHAT_IDENTITY_INVALID` 로 답하고 실행을 만들지 않는다. 그 밖에는 검증 결과로 입력 `identity` 를 만들고 `body.identity` 를 지운 뒤 8 로 간다. 웹채팅 인스턴스가 아니면 이 단계가 없다.
 8. `resolveTriggerParameters(workflow, body)` 로 파라미터를 추출·검증한다([파라미터 추출 규칙](CLE-TRIG-WEBHOOK-AUTH.md#파라미터-추출-규칙)). 파라미터 스키마는 트리거의 워크스페이스 안에서만 읽는다. 워크플로우가 그 워크스페이스에 없으면 스키마가 없는 것으로 보고 10 에서 404 가 된다. required 누락이나 변환 실패면 `400 INVALID_WEBHOOK_PAYLOAD` 이고 실행을 만들지 않는다.
 9. 민감 헤더를 `[REDACTED]` 로 가린다([수신 헤더 마스킹](CLE-TRIG-WEBHOOK-AUTH.md#수신-헤더-마스킹)).
 10. `ExecutionEngineService.execute(trigger.workflowId, { __triggerSource:'webhook', parameters, body, headers, query, method }, { triggerId: trigger.id, workspaceId: trigger.workspaceId, sourceIp, responseCode: '202' })` 를 부른다.
+    - 웹채팅 인스턴스면 입력 최상위에 7 과 8 사이에서 만든 `identity` 를 더한다([웹채팅 고객 식별 「트리거 출력 `identity`」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)). 다른 웹훅의 입력에는 `identity` 가 없다.
     - 엔진은 워크플로우가 트리거의 워크스페이스에 없으면 거부한다. 이때 4 와 같은 `404 TRIGGER_NOT_FOUND`(같은 본문)로 응답하고 실행 행과 `last_triggered_at` 을 남기지 않는다. 저장 경계 이전에 남은 교차 행을 위한 동작이다([데이터 모델 개요 「저장된 교차 행 점검」](../CLE-PLAT/CLE-PLAT-DATA.md#저장된-교차-행-점검)).
     - 세 번째 인자로 `triggerId` 를 넘겨야 실행 행의 `trigger_id` 가 채워지고 실행 내역 화면에서 출처가 `webhook` 으로 분류된다.
     - `sourceIp`(`extractClientIpFromHeaders` 결과, 인증 IP whitelist 검증과 같은 값)와 `responseCode`(성공 경로의 실제 HTTP 코드 `202`. 채팅 채널 인터랙션 요청의 값은 [채팅 채널 분기](#채팅-채널-분기) 에 있다)도 넘긴다. 둘은 실행 행의 `source_ip`/`response_code` 컬럼에 저장돼 인증 설정 사용 내역의 소스 IP·응답 코드를 채운다([외부 호출 인증 설정](CLE-TRIG-AUTHCFG.md)).
@@ -74,6 +77,7 @@ etag: "sha256-65b6a360c825450ac5cdde7561c12937c6477a88924a9096b3e171154cff2602"
 | 워크플로우가 지워짐 | 트리거의 `workflow_id` FK CASCADE 로 트리거도 지워져 404 가 된다 |
 | 워크플로우가 비활성 | 트리거 활성 확인 바로 뒤, 인증 전에 `410 Gone`(`WORKFLOW_INACTIVE`)으로 답하고 실행을 만들지 않는다. 채팅 채널 트리거는 [채팅 채널 분기](#채팅-채널-분기) 를 따른다 |
 | 트리거의 워크플로우가 다른 워크스페이스에 있음 | 저장 경계 이전에 남은 행이다. 엔드포인트가 없을 때와 같은 `404 TRIGGER_NOT_FOUND` 이고 실행을 만들지 않는다. 활성 확인과 인증을 통과한 뒤의 응답이다. 채팅 채널 트리거는 `202` ignored(인터랙션 요청이면 `200 OK` 와 기본 인터랙션 응답)다([채팅 채널 분기](#채팅-채널-분기)) |
+| 웹채팅 고객 식별 실패 | 필수 모드면 `401 WEBCHAT_IDENTITY_INVALID` 와 `details.reason` 으로 답하고 실행을 만들지 않는다. 선택 모드면 실행을 시작하고 입력 `identity` 에 사유를 남긴다([실패 처리](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#실패-처리)) |
 | 실행 엔진 에러 | 500 Internal Server Error 를 응답하고 에러를 로그에 남긴다 |
 | 동시 다발 요청 | 요청마다 독립된 실행을 만들어 병렬로 실행한다 |
 

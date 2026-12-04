@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "1efcda29a0bfec0f4dc03e41ae208d9a49f19901be67428d8046d3ae56677e4d"
+content_hash: "c060fd839b1d374aa4d98d4939847c130c6e576bf3e66ce842de54b7d34047a0"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-CXB6KY"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "420eae725dada2f112179994c85f429de1de3d5ead6a4a6e9a22f5507d2158e7"
-etag: "sha256-2da03eafb850ddf5d451d51f2f87f045519f67a366320304bdea85a2f9c17435"
+mirror_sha256: "250a963279c13d986b1ec6cac755c77f6f8e4b344211c6eed2c3a54ca99df11c"
+etag: "sha256-bb8218e7e6a53692e147e4f6ef6a86bf0854e723b5cddb1f93c8ef12658933d9"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(SOP 확인 카드 · 선택지 표시와 고객 식별은 예정) · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -69,12 +69,13 @@ flowchart TB
 
 | 위젯 동작 | EIA 표면 | 계약 문서 |
 |---|---|---|
-| 대화 시작 | `POST /api/hooks/:endpointPath` → `202`. 응답은 응답 봉투로 감싸져 `{ data: { executionId, message, status, interaction: { token, expiresAt, endpoints } } }` 로 온다. 위젯은 `data` 를 벗겨 읽는다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)). `message` 는 웹훅 202 본문에 늘 들어가는 안내 문장이고 위젯은 이 키를 쓰지 않는다. 202 본문 모양은 [웹훅 「수신 API」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api) 가 기준이다 | [웹훅 「수신 API」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api) (202 본문 모양), [External Interaction API](../CLE-IX/CLE-EIA.md) (웹훅 호출 응답 확장) |
+| 대화 시작 | `POST /api/hooks/:endpointPath` → `202`. 본문은 `{ profile?, identity? }` 다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#검증-순서)). 응답은 응답 봉투로 감싸져 `{ data: { executionId, message, status, interaction: { token, expiresAt, endpoints } } }` 로 온다. 위젯은 `data` 를 벗겨 읽는다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)). `message` 는 웹훅 202 본문에 늘 들어가는 안내 문장이고 위젯은 이 키를 쓰지 않는다. 202 본문 모양은 [웹훅 「수신 API」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api) 가 기준이다 | [웹훅 「수신 API」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api) (202 본문 모양), [External Interaction API](../CLE-IX/CLE-EIA.md) (웹훅 호출 응답 확장) |
 | 실시간 이벤트 | `GET /api/external/executions/:id/stream` (SSE, `?token=`) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | AI 메시지 | SSE `execution.ai_message` (+ `presentations[]`) | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드) |
 | 표시 메시지(버튼 없이 넘어가는 Presentation 노드) | SSE 표시 메시지 이벤트(`execution.message`, + `presentations[]`). 표시 전용 Presentation 노드가 버튼 없이 자동으로 완료할 때 나온다. AI 가 만든 텍스트가 아니라 노드가 그린 정적 표시물이며 노드 출력 형태(`{config, output}`)로 온다. 렌더 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md), [External Interaction API](../CLE-IX/CLE-EIA.md) (도입 결정) |
-| 입력 대기 진입 | SSE `execution.waiting_for_input`. EIA 밖으로 나가는 `interactionType` 은 `form`·`buttons`·`ai_conversation` 세 값이다. `render_form` 블로킹은 `ai_conversation` 으로 합쳐 나간다 | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드), [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
+| 입력 대기 진입 | SSE `execution.waiting_for_input`. EIA 밖으로 나가는 `interactionType` 은 `form`·`buttons`·`ai_conversation` 세 값이다. `render_form` 블로킹과 SOP 노드의 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합쳐 나간다 | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드), [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
 | AI 폼 렌더(`render_form` 블로킹) | `ai_conversation` 페이로드의 `conversationConfig.pendingFormToolCall.formConfig` 를 그리고 `submit_form` 으로 제출한다. 위젯은 `ai_conversation` 과 같은 경로로 처리한다. 내부 대기 표면 `ai_form_render` 와의 매핑은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
+| SOP 확인 카드 · 선택지 | `ai_conversation` 페이로드의 `conversationConfig.pendingConfirmations` 를 카드로 그리고 `submit_form` 으로 응답한다. `conversationConfig.pendingChoices` 는 문구 버튼으로 그리고 누르면 그 문구를 `submit_message` 로 보낸다. 아래 [SOP 확인 카드와 선택지](#sop-확인-카드와-선택지) | [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) |
 | 사용자 메시지 | `POST .../interact { command: "submit_message" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | 버튼 탭 | `POST .../interact { command: "click_button" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | Form 제출 | `POST .../interact { command: "submit_form" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
@@ -93,15 +94,27 @@ flowchart TB
   - `ai_message` 의 어시스턴트 텍스트 필드는 `text` 가 아니라 `message` 다.
   - 위젯 파서의 단일 기준은 `codebase/channel-web-chat/src/lib/eia-events.ts` 다. EIA 알림 웹훅 문서는 추상 표기를, [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)은 논리 구조 표기를 쓰며 두 문서 모두 실제 wire 필드와 다르다는 점을 적어 둔다.
 
+### SOP 확인 카드와 선택지
+
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)가 정한다.
+
+- **확인 카드**(`pendingConfirmations`): 마지막 응답 아래에 카드마다 절차 이름, 요약, 값 표를 그린다. AI 가 만든 값(`aiGenerated`)과 확인이 필요한 값(`needsCheck`)에 표시를 붙인다. 카드가 여럿이면 받은 순서대로 그린다.
+- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 응답은 `submit_form` 이고 `formData` 는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)이 정한다. 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다.
+- **선택지**(`pendingChoices`): 마지막 응답 아래에 문구 버튼으로 그린다. 누르면 그 문구를 보통 메시지(`submit_message`)로 보낸다.
+- 카드나 선택지가 떠 있어도 메시지 입력은 열어 둔다. 고객이 쓴 메시지는 보통 턴으로 처리된다.
+- 카드 문구는 노드가 만든 합쇼체 문장을 그대로 쓴다. 버튼 이름은 위젯이 그리는 문구라 다른 위젯 문구처럼 `locale` 을 따른다.
+
 ## 서버 쪽 구성 요소
 
 위젯은 새 백엔드 트리거 유형이나 중간 계층을 추가하지 않는다. 다만 웹채팅을 위해 백엔드에 다음 구성 요소가 있다. 각 규칙은 링크한 문서가 정한다. 웹채팅 서버 쪽 구성 요소의 목록은 이 표가 기준이고, [채팅 채널 데이터와 흐름](../CLE-CHAT/CLE-CHAT-DATA.md) 같은 다른 문서는 이 표를 가리킨다. 웹채팅은 채팅 채널 모듈을 거치지 않는다.
 
 | 구성 요소 | 하는 일 | 규칙 |
 |---|---|---|
-| 임베드 설정 조회(`GET /api/hooks/:endpointPath/embed-config`, `EmbedConfigService`) | 임베드 허용 도메인과 강제 여부를 공개로 돌려준다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md) |
+| 임베드 설정 조회(`GET /api/hooks/:endpointPath/embed-config`, `EmbedConfigService`) | 임베드 허용 도메인, 강제 여부, 고객 식별 필수 여부(`identityRequired`)를 공개로 돌려준다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md) |
 | 경로별 CORS 처리(`webChatCorsDelegate`, `web-chat-cors.ts`) | `/api/hooks/*` 와 `/api/external/*` 에 다른 CORS 정책을 적용한다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md) |
 | 공개 웹훅 가드(`PublicWebhookThrottleGuard`) | 공개 웹훅의 IP 호출 수와 본문 크기를 제한한다. 웹채팅만이 아니라 채팅 채널 트리거를 뺀 모든 공개 웹훅에 걸린다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md), [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
+| 고객 식별 검증(`webchat-identity.service.ts`, 예정) | 웹채팅 시작 요청의 회원 서명을 검증해 실행 입력의 최상위 `identity` 를 채운다 | [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md) |
+| 고객 식별 시크릿 교체(`POST /api/triggers/:id/identity/rotate-secret`, 예정) | 워크스페이스 관리자가 인스턴스의 고객 식별 시크릿을 처음 발급하거나 교체한다 | [고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md) |
 | 유휴 실행 회수(`WebChatIdleReaperService`) | 버려진 웹채팅 위젯 실행을 토큰이 모두 만료된 뒤 취소한다. 이 경로만 실행 상태를 바꾼다 | [External Interaction API](../CLE-IX/CLE-EIA.md), [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
 
 ## 배포와 도메인 설정
@@ -174,6 +187,8 @@ iframe 은 CSS·JS·전역 변수·storage·쿠키를 완전히 나누고 토큰
 ### 클라이언트 소비자로만 둔다 (EIA 변경·새 트리거 유형·중간 계층 없음)
 
 위젯은 외부 브라우저에서 순수 HTTP 로만 EIA 를 부르는 클라이언트다. EIA 사용 시나리오 가운데 "외부 SaaS 가 내장 채팅 위젯 호스팅(인바운드 전용)" 이 이 경우다. 서버 쪽 어댑터로 내부 호출을 쓰는 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)과 대칭이다. 백엔드 변경은 CORS 와 남용 방어([웹채팅 보안](CLE-WEBCHAT-SECURITY.md))로 줄이고 EIA 핵심 표면(웹훅·REST·SSE·토큰)은 바꾸지 않는다. EIA 의 단일 이벤트 출구와 중간 계층에 새 listener 를 붙이지 않는다.
+
+고객 식별과 SOP 확인 카드도 이 원칙 안에 둔다. 고객 식별은 웹훅 수신 단계의 서명 검증과 트리거 API 의 시크릿 교체 엔드포인트만 더한다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)). SOP 확인 카드 · 선택지는 기존 `ai_conversation` 대기 페이로드의 `conversationConfig` 에 필드를 더할 뿐 외부 표면 값을 늘리지 않는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
 
 ### 런처와 패널을 한 iframe 에 둔다 (v1)
 
