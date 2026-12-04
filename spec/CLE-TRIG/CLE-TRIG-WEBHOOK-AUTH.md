@@ -2,19 +2,19 @@
 id: "CLE-TRIG-WEBHOOK-AUTH"
 title: "웹훅 — 인증과 워크플로우 입력"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-WEBHOOK"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-WEBHOOK"]
 area: "CLE-TRIG"
-content_hash: "8a3e22e09bf798c3fce2adefaa93b21d47f0915954bb49ba1405e467ef97d72b"
+content_hash: "049940116d65efbbb80384bae0ff0fce054fcfcc7ad42be5b71ff783116b59b5"
 read_as: "approved_fallback"
 task: "CLE-T-CXB6KY"
 source_paths: []
-mirror_sha256: "bd41c05a32b525438d6c5b5af971b6eb0a67b6306026c9d8b33c3c845b49e44d"
-etag: "sha256-0c028a99f7b17df7f9a9b074d0c9c9d1478fbe5b61e288075c48aadec1f06b70"
+mirror_sha256: "e68d0eb3f0f19ea186265340fa85d8c1bb7cabc7c543b342b801aad5f874ede6"
+etag: "sha256-cdedcbb51ff5d37d8207207896e07c850e0234b196e5bace1ce8d217c1711cc2"
 ---
 ## 개요
 
@@ -72,7 +72,7 @@ etag: "sha256-0c028a99f7b17df7f9a9b074d0c9c9d1478fbe5b61e288075c48aadec1f06b70"
 
 웹채팅 인스턴스(인증 설정이 없는 공개 웹훅)의 시작 요청에는 호스트 서버가 서명한 `identity` 가 실려 올 수 있다. 검증 순서, 모드별 실패 처리, `401 WEBCHAT_IDENTITY_INVALID` 응답은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#검증)이 정한다. 이 문서는 입력에 놓이는 자리만 정한다.
 
-- 최상위 `identity` 는 서버가 검증 결과로만 채운다. 요청 본문의 `body.identity` 는 검증에 쓴 뒤 `Execution.inputData` 로 저장하기 전에 지운다. 그래서 서명 값은 `body` 에 남지 않고 페이로드로 최상위 `identity` 를 덮을 수 없다.
+- 최상위 `identity` 는 서버가 검증 결과로만 채운다. 요청 본문의 `body.identity` 는 검증에 쓴 뒤 `Execution.inputData` 로 저장하기 전에 지운다. 그래서 서명 값은 `body` 에 남지 않고 페이로드로 최상위 `identity` 를 덮을 수 없다. 파라미터 추출([파라미터 추출 규칙](#파라미터-추출-규칙))은 지운 뒤의 본문에서 한다. 그래서 웹채팅 인스턴스에서 `identity` 라는 이름의 파라미터는 값을 받지 못한다.
 - 웹채팅 인스턴스면 모드가 `off` 여도 `identity` 가 있다(`verified: false`, 사유 `disabled`). 인증 웹훅과 채팅 채널 경로의 입력에는 `identity` 가 없다.
 - 표현식에서는 `$trigger.identity` 로 읽는다([표현식 언어 — 내장 참조 변수](../CLE-WF/CLE-WF-EXPR-VARS.md)). 권한 판단에는 `verified` 가 `true` 인 `userId` 만 쓴다.
 
@@ -141,7 +141,7 @@ required 파라미터 누락이나 타입 강제 변환 실패가 나면 `hooks.
 
 - `codebase/backend/src/modules/auth-configs/auth-configs.service.ts` (`verifyWebhookRequest`: 인증 검증, `ip_whitelist`, `last_used_at`)
 - 파라미터 추출 · 헤더 마스킹을 부르는 `hooks.service.ts` 는 [웹훅 — 처리 흐름](CLE-TRIG-WEBHOOK-FLOW.md#구현-위치) 에 적는다
-- 웹채팅 고객 식별 검증과 입력 `identity` 구성은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#구현-위치예정)에 적는다
+- 웹채팅 고객 식별 검증과 입력 `identity` 구성은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#구현-위치)에 적는다
 
 ## Rationale
 
@@ -189,3 +189,14 @@ required 파라미터 누락이나 타입 강제 변환 실패가 나면 `hooks.
 - 생성 API 는 Basic Auth 의 문자열이 아닌 사용자 이름·비밀번호를 400 으로 막는다([외부 호출 인증 설정 「Basic Auth」](CLE-TRIG-AUTHCFG.md#basic-auth)). 그래도 그 검증 전에 저장된 행이 남아 있을 수 있다. 다른 유형의 기대값은 제품이 발급하는 문자열이지만 비밀이 아닌 config 의 형식은 저장 때 검사하지 않는다. 그래서 인증 단계가 마지막 방어선이다.
 - 500 대신 401 로 거부하는 이유는 두 가지다. 문자열이 아닌 기대값으로는 어떤 요청도 인증될 수 없으므로 빈 기대값과 결과가 같다. 그리고 인증 실패를 유형·원인과 상관없이 401 하나로 응답하는 규칙([인증](#인증))을 지킨다. 500 은 설정이 잘못됐다는 것을 외부 호출자에게 드러낸다.
 - 헤더 이름이 없을 때 기본 헤더를 쓰는 동작은 그대로다. 문자열이 아닌 헤더 이름을 기본 헤더로 바꿔 비교하지 않는다. 관리자가 정한 헤더와 다른 헤더로 인증이 통과하면 안 되기 때문이다.
+
+### 웹채팅 인스턴스는 `body.identity` 를 지운 뒤 파라미터를 추출한다
+
+결정일: 2026-12-04
+
+웹채팅 인스턴스는 고객 식별을 검증하고 `body.identity` 를 지운 다음 [파라미터 추출 규칙](#파라미터-추출-규칙)을 적용한다. 그래서 이름이 `identity` 인 트리거 파라미터는 값을 받지 못한다. 필수 파라미터면 400 으로 거부하고 필수가 아니면 `defaultValue` 를 쓴다. 검증하지 않은 고객 식별 값이 파라미터로 워크플로우에 들어가지 않게 하려는 것이다. 검증한 값은 입력 최상위 `identity`(`$trigger.identity`)로만 읽는다.
+
+기각한 대안은 두 가지다.
+
+- 파라미터를 먼저 추출하고 `body.identity` 를 나중에 지우는 순서. 위조할 수 있는 `userId` 와 서명 값이 파라미터로 실행 입력에 남는다.
+- 웹채팅 인스턴스에서 `identity` 이름의 파라미터를 저장할 때 거부하는 방법. 파라미터 스키마는 워크플로우의 수동 트리거 노드에 있고 웹채팅 여부는 트리거 설정에 있다. 한쪽을 저장할 때 막아도 다른 쪽을 나중에 바꾸면 같은 상황이 생긴다.

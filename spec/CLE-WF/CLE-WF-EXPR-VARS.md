@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "e9bcf294decb934a95ec9cfa8f45b7b9d41cabeca7376d6a31d5e62b8bbc83c6"
+content_hash: "e08efdcff74aa20a8bacd6383d4cedfc54e55d67105fc54ddf55ed5b4277f2cd"
 read_as: "approved_fallback"
 task: "CLE-T-CXB6KY"
 source_paths: []
-mirror_sha256: "2d0267ac5f04f63fb4ad4f048434160d54258dd33c8f21d979afe37cb178eb2a"
-etag: "sha256-2f7da939eeb15d066ea3b5e3485c753a4a7771d488ff3bd6abadcc7ccfd209c7"
+mirror_sha256: "5f98b849234434e959ce24ffbe2fe6a7d6905636eca0d7f922a37b4e48d9edb5"
+etag: "sha256-630c0d1ca4f0963de03c986757b8b151bc0fc94319fa0c1b07244a53e9e91f84"
 ---
 ## 개요
 
@@ -118,9 +118,10 @@ etag: "sha256-2f7da939eeb15d066ea3b5e3485c753a4a7771d488ff3bd6abadcc7ccfd209c7"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`$trigger` 뷰 구성 · 헤더 가림 · `identity` 복사)
+- `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`extractTriggerData`: 실행 입력에서 트리거 데이터와 `identity` 를 꺼낸다)
+- `codebase/backend/src/modules/execution-engine/expression/expression-resolver.service.ts` (`buildTriggerView`: `$trigger` 뷰 구성 · 헤더 가림 · `identity` 노출)
 - `$trigger`·`$env` 를 넣는 컨텍스트 빌더(`expression-resolver.service.ts`)는 [에디터와 실행 엔진 통합](CLE-WF-EXPR-ENGINE.md#구현-위치) 에 있다.
-- 에디터 자동완성의 `$trigger` 하위 키 목록에 `identity` 를 더한다.
+- `codebase/frontend/src/components/editor/expression/expression-constants.ts` (`TRIGGER_VIEW_SCHEMA`: 에디터 자동완성의 `$trigger` 하위 키) · `use-expression-suggestions.ts`
 
 ## Rationale
 
