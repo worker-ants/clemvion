@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
 content_hash: "4e64e9d2d903e5ca68475f2ee1ffdf5d002a14ec5e739c171227c0e4e1c127ff"
 read_as: "approved_fallback"
-task: "CLE-T-S0BJBV"
+task: "CLE-T-XA1MZ5"
 source_paths: ["spec/4-nodes/4-integration/4-cafe24.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "dab0153537119b775b729164eefd274c8dcd1d0a62267f9b42d33735f264090b"
-etag: "sha256-70cf3e0bf8c280d71267cef05d22c5c53513a445b1b2fb147e8b3d935a775ca4"
+mirror_sha256: "c6303b818dab65d52caa85dd0ce502d981b9e24aa8315166dfda25e21de78ec0"
+etag: "sha256-729737f07bd71886878ab03e256a18d53d03f3bb0de7123de62343baa7d9cd66"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/4-cafe24.md`, `spec/4-nodes/_product-overview.md` (§7.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
