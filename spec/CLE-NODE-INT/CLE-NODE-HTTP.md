@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
 content_hash: "a45fd1ad07c676a30c29cd58fd9f3318a007facc71ca074e860fd67a12f4c541"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-CPZBER"
 source_paths: ["spec/4-nodes/4-integration/1-http-request.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "39050244040ee60e17f54234937d6ca06321c35993511e3353e10f3e05edf77d"
-etag: "sha256-b4170ed386cbab4abb1b81687902098a5da7da3448207a0f38c446323a7763fb"
+mirror_sha256: "3946e5e091a024647d2b89053535c778defcdcff38d757519f543ffe3c3c0f25"
+etag: "sha256-296791e872a900b467e443175353cf4719e6bf80084b8f4a2dc4131ee0395e26"
 ---
 > 구현 상태: 부분 구현 (바이너리 처리·리다이렉트 토글·SSL 검증 토글은 미구현) · 원문: `spec/4-nodes/4-integration/1-http-request.md`, `spec/4-nodes/_product-overview.md` (§7.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
