@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "76d9d5e2817953bd886407474b9a323f53d42e8d5e3330c5e35f611bc9c544bc"
+content_hash: "7ac9d1f024bc93e60f7e31a7e9fb0d3efc1a7f9f070d087e1ca1c5f4b7d056c8"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-XA1MZ5"
 source_paths: []
-mirror_sha256: "485be9a66a457e975accc09dca00de5414f03c67d70dfa01bb1ac62f9714498f"
-etag: "sha256-03ee3d0a545cb007a32edfa841271c63521e9da22417efb00ac0e24d2a4ad20d"
+mirror_sha256: "58b6b34bcba67937374b7126b3db6fefc2436ef2bee22917cc474bfa7d6644d0"
+etag: "sha256-46a62c88037d8b45bb15d5596bfb821d456fbeb764b6754b95f82a16e05fbc39"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ HTTP 바인딩은 연결 `base_url` 아래의 경로 하나를 부른다. 형식
 ### 연결
 
 - 연결은 `http` 서비스 유형의 통합이다. 연결 맵의 `connections.http` 로 고른다.
-- 연결에 `base_url` 이 있어야 한다. 없으면 실행 층이 `HTTP_BLOCKED` 로 막는다.
+- 연결에 `base_url` 이 있어야 한다. 없으면 실행 층이 `HTTP_ORIGIN_MISMATCH` 로 막는다.
 - 인증 방식은 통합이 정한 `api_key` · `bearer_token` · `basic` 가운데 하나다. 실행기는 인증 값을 읽지 않고 실행 층이 붙인다.
 - 한 노드에 HTTP 연결은 하나다. 서로 다른 서버 두 곳을 부르는 절차집은 0 · 1단계에서 쓸 수 없다.
 
@@ -63,7 +63,7 @@ HTTP 바인딩은 연결 `base_url` 아래의 경로 하나를 부른다. 형식
 - 본문 잎 값은 종류를 그대로 둔다. 값이 없는 선택 입력은 그 키를 뺀다. 빼서 빈 객체가 된 상위 키는 남긴다.
 - GET · HEAD 에는 본문을 싣지 않는다. 승인 검사가 먼저 거른다.
 
-URL 은 실행 층이 연결 `base_url` 과 경로 · 질의를 이어 만든다. 실행기는 `baseUrlOnly` 를 켜서 넘긴다. 이은 URL 이 `base_url` 의 origin 을 벗어나거나 연결에 `base_url` 이 없으면 실행 층이 `HTTP_BLOCKED` 로 막는다. 사설망 차단과 리다이렉트(최대 5번, origin 이 바뀌면 자격 증명을 떼고 따라감)도 실행 층이 한다([사설망 차단](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단)).
+URL 은 실행 층이 연결 `base_url` 과 경로 · 질의를 이어 만든다. 실행기는 `baseUrlOnly` 를 켜서 넘긴다. 이은 URL 이 `base_url` 의 origin 을 벗어나거나 연결에 `base_url` 이 없으면 실행 층이 보내기 전에 `HTTP_ORIGIN_MISMATCH` 로 막는다. 사설망 차단과 리다이렉트(최대 5번, origin 이 바뀌면 자격 증명을 떼고 따라감)도 실행 층이 한다([사설망 차단](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단)).
 
 ### 소유자 확인
 
