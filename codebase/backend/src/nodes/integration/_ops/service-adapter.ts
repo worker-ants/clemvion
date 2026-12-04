@@ -60,6 +60,12 @@ export interface ServiceAdapter<TOp extends OperationShape> {
   readonly unknownOperationCode: string;
   readonly transportFailedCode: string;
   readonly hasClient: boolean;
+  /**
+   * 조립한 경로에 자리표시자가 남았을 때의 메시지. 코드는 `INTEGRATION_CALL_FAILED` 이고 접두
+   * `<SERVICE>_UNRESOLVED_PATH_PARAM:` 은 메시지일 뿐이다. 유저 가이드가 이 문구를 옮겨 적고 프런트엔드 가드
+   * (`guide-error-code-parity.test.ts` · `guide-identifier-scan.ts`)가 대조하므로 서비스마다 템플릿 리터럴로 둔다.
+   */
+  unresolvedPathMessage(operationId: string, unresolved: string[]): string;
 
   find(operationId: string, resource?: string): FoundOperation<TOp> | undefined;
   /** 메타데이터 판정(dry-run 판정 규칙 1). 메서드가 `GET` 이 아니거나 상태를 바꾸는 `GET` 예외 목록에 있으면 쓰기다. */

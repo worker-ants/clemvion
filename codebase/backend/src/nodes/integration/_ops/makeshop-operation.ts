@@ -142,6 +142,8 @@ export function createMakeshopAdapter(
     unknownOperationCode: 'MAKESHOP_UNKNOWN_OPERATION',
     transportFailedCode: 'MAKESHOP_TRANSPORT_FAILED',
     hasClient: client !== undefined,
+    unresolvedPathMessage: (operationId, unresolved) =>
+      `MAKESHOP_UNRESOLVED_PATH_PARAM: operation '${operationId}' has unresolved path placeholder(s): ${unresolved.join(', ')}. Check that required fields are provided and field metadata location='path' is correct.`,
 
     find(operationId, resource) {
       if (resource === undefined) return findById(operationId);

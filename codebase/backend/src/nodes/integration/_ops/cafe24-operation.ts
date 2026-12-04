@@ -80,6 +80,8 @@ export function createCafe24Adapter(
     unknownOperationCode: 'CAFE24_UNKNOWN_OPERATION',
     transportFailedCode: 'CAFE24_TRANSPORT_FAILED',
     hasClient: client !== undefined,
+    unresolvedPathMessage: (operationId, unresolved) =>
+      `CAFE24_UNRESOLVED_PATH_PARAM: operation '${operationId}' has unresolved path placeholder(s): ${unresolved.join(', ')}. Check that required fields are provided and field metadata location='path' is correct.`,
 
     find(operationId, resource) {
       if (resource === undefined) return findById(operationId);

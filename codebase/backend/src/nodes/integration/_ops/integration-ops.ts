@@ -307,7 +307,10 @@ class ServiceOpCall implements OpCall {
           integration,
           failure(
             'INTEGRATION_CALL_FAILED',
-            `${this.adapter.service.toUpperCase()}_UNRESOLVED_PATH_PARAM: operation '${this.found.operation.id}' has unresolved path placeholder(s): ${assembled.unresolved.join(', ')}. Check that required fields are provided and field metadata location='path' is correct.`,
+            this.adapter.unresolvedPathMessage(
+              this.found.operation.id,
+              assembled.unresolved,
+            ),
             false,
             { details: identity },
           ),
