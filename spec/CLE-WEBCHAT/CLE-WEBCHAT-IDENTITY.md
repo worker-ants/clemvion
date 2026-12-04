@@ -3,9 +3,9 @@ id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
 version: 3
-status: "approved"
+status: "superseded"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
-basis_superseded: false
+basis_superseded: true
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
@@ -13,8 +13,8 @@ content_hash: "377fcffafe4a1672cc049a8bca04663c403872e7b15be7e51d8f1ad67f6bdd56"
 read_as: "task_basis"
 task: "CLE-T-CXB6KY"
 source_paths: []
-mirror_sha256: "5d5a57724b4381685d59ecbd36e9c754ad77f5d8c5d4fc8dd18d3d181a64353a"
-etag: "sha256-e14bfc0f49418174e6ef9dd1f1b5765c8461870d796a4a5a3f87a31c1694a86b"
+mirror_sha256: "4cdd3d8295eaefcf24d2f88540bddbf438de39411f8c7996087260a1ae8c5229"
+etag: "sha256-7573c45f0e5a72cfcb7057131c7208caad8763e74e0cd9f841c13516bcc0a7f0"
 ---
 > 구현 상태: 부분 구현(설정 저장 구현, 시작 요청 검증 · 위젯은 NERV Task `CLE-T-CXB6KY`) · 상위: [웹채팅](CLE-WEBCHAT.md)
 

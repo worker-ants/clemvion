@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "c060fd839b1d374aa4d98d4939847c130c6e576bf3e66ce842de54b7d34047a0"
+content_hash: "c1ca7a8d3c6e89d54e1741e7d07a02556b6fa31473c7fc661756b598aebcade9"
 read_as: "approved_fallback"
 task: "CLE-T-CXB6KY"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "250a963279c13d986b1ec6cac755c77f6f8e4b344211c6eed2c3a54ca99df11c"
-etag: "sha256-bb8218e7e6a53692e147e4f6ef6a86bf0854e723b5cddb1f93c8ef12658933d9"
+mirror_sha256: "73c5bd0bba36c9f46eaaba09932c8b6d25b5ae693ef9b7eac2fc1fef2082140d"
+etag: "sha256-8a1ee9bf37fc432c5d4d8d39b1c19d3784549866dcccdbf2e6d4aa2d179c5d80"
 ---
-> 구현 상태: 구현됨(SOP 확인 카드 · 선택지 표시와 고객 식별은 예정) · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(SOP 확인 카드 · 선택지 표시와 위젯의 고객 식별 전달은 예정) · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -113,8 +113,8 @@ flowchart TB
 | 임베드 설정 조회(`GET /api/hooks/:endpointPath/embed-config`, `EmbedConfigService`) | 임베드 허용 도메인, 강제 여부, 고객 식별 필수 여부(`identityRequired`)를 공개로 돌려준다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md) |
 | 경로별 CORS 처리(`webChatCorsDelegate`, `web-chat-cors.ts`) | `/api/hooks/*` 와 `/api/external/*` 에 다른 CORS 정책을 적용한다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md) |
 | 공개 웹훅 가드(`PublicWebhookThrottleGuard`) | 공개 웹훅의 IP 호출 수와 본문 크기를 제한한다. 웹채팅만이 아니라 채팅 채널 트리거를 뺀 모든 공개 웹훅에 걸린다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md), [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
-| 고객 식별 검증(`webchat-identity.service.ts`, 예정) | 웹채팅 시작 요청의 회원 서명을 검증해 실행 입력의 최상위 `identity` 를 채운다 | [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md) |
-| 고객 식별 시크릿 교체(`POST /api/triggers/:id/identity/rotate-secret`, 예정) | 워크스페이스 관리자가 인스턴스의 고객 식별 시크릿을 처음 발급하거나 교체한다 | [고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md) |
+| 고객 식별 검증(`webchat-identity.service.ts`) | 웹채팅 시작 요청의 회원 서명을 검증해 실행 입력의 최상위 `identity` 를 채운다 | [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md) |
+| 고객 식별 시크릿 교체(`POST /api/triggers/:id/identity/rotate-secret`) | 워크스페이스 관리자가 인스턴스의 고객 식별 시크릿을 처음 발급하거나 교체한다 | [고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md) |
 | 유휴 실행 회수(`WebChatIdleReaperService`) | 버려진 웹채팅 위젯 실행을 토큰이 모두 만료된 뒤 취소한다. 이 경로만 실행 상태를 바꾼다 | [External Interaction API](../CLE-IX/CLE-EIA.md), [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
 
 ## 배포와 도메인 설정

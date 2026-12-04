@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-SECURITY"
 title: "웹채팅 보안"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-WCSEC-001", "REQ-WCSEC-002", "REQ-WCSEC-003", "REQ-WCSEC-004", "REQ-WCSEC-005", "REQ-WCSEC-006", "REQ-WCSEC-007", "REQ-WCSEC-008", "REQ-WCSEC-009", "REQ-WCSEC-010", "REQ-WCSEC-011", "REQ-WCSEC-012", "REQ-WCSEC-013", "REQ-WCSEC-014", "REQ-WCSEC-015", "REQ-WCSEC-016", "REQ-WCSEC-017", "REQ-WCSEC-018", "REQ-WCSEC-019", "REQ-WCSEC-020", "REQ-WCSEC-021", "REQ-WCSEC-022", "REQ-WCSEC-023", "REQ-WCSEC-024", "REQ-WCSEC-025", "REQ-WCSEC-026", "REQ-WCSEC-027", "REQ-WCSEC-028", "REQ-WCSEC-029", "REQ-WCSEC-030", "REQ-WCSEC-031"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "ab6d301ae37cec4a3431e2ff29b4486fb72a407b1debcf36dfac41730b136881"
+content_hash: "b57c9c0661cf55f8d8f33e534c6335738c49f13e21e128ca0b71045a06042d98"
 read_as: "approved_fallback"
 task: "CLE-T-CXB6KY"
 source_paths: ["spec/7-channel-web-chat/4-security.md"]
-mirror_sha256: "b57a9ecca9bb3cf593dd6a10b208cd314122405797beb9afe3a7878a71f53faa"
-etag: "sha256-abcbe4335c54fc8b69536a265b39b30daa55c0661c1677b0d33d375b67745ba4"
+mirror_sha256: "ebdc994abb71fe1f3e4e2b0af069d843118d7eda05de19c3dff1d14bfb72ce20"
+etag: "sha256-c05443bba513e5ea14a399d5c6eec586dec0e5f915aa383a0eef24b600db4f3d"
 ---
-> 구현 상태: 구현됨(embed-config 의 `identityRequired` 는 미구현) · 원문: `spec/7-channel-web-chat/4-security.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/4-security.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -213,3 +213,16 @@ WCAG AA(키보드 내비게이션·ARIA·스크린리더)를 지향한다. 지�
 > **진단은 두 곳에 남는다.** 거절한 필드는 `safeApiBase` 가 `console.warn` 으로 남긴다. 그 결과 `apiBase` 나 `triggerEndpointPath` 가 비면 `applyBootConfig` 가 빠진 필드 이름으로 한 번 더 `console.warn` 을 남기고 반환한다. 상태 전이는 하지 않는다. 형제 분기인 origin 허용 목록 실패는 `BLOCKED` 로 가지만 `blocked` 는 풀리지 않는 차단이라([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)) 부팅을 계속한다는 REQ-WCSEC-028 과 맞지 않는다. 그래서 이 분기는 경고만 남긴다(CLE-T-6AFCCP). 처음에는 이 분기가 `warn` 도 `dispatch` 도 없이 조용히 빠졌고, 스킴 강화는 그 분기에 닿는 빈도를 넓혔다.
 
 이 축이 중요해진 계기는 위젯 세션의 발급 주소 바인딩([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))이다. `apiBase` 가 위젯 세션 토큰이 가는 곳을 정하게 된 이상 두 입력 경로 중 하나만 검증할 이유가 없다.
+
+### 임베드 설정의 `identityRequired` 는 회원 전용 경로만 드러낸다
+
+결정일: 2026-12-04
+
+embed-config 에 고객 식별 필수 여부 `identityRequired` 를 더하면서 응답으로 드러나는 범위를 다시 따졌다(NERV Task `CLE-T-CXB6KY`).
+
+- embed-config 는 없는 경로 · DB 오류 · 인증 웹훅에 같은 응답 `{ allowlist: [], enforce: false, identityRequired: false }` 를 준다(REQ-WCSEC-012). `false` 는 없는 경로에도 오므로 `false` 만으로는 경로가 있는지 알 수 없다.
+- `identityRequired: true` 는 고객 식별 모드가 `required` 인 웹채팅 인스턴스만 받는다. 그래서 `true` 를 받으면 그 경로가 있고 회원 전용이라는 것을 알 수 있다.
+- 이 노출은 받아들인다. 위젯이 부팅 때 필수 여부를 알아야 비회원에게 런처를 그리지 않기 때문이다. 결정의 배경은 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#임베드-설정에-필수-여부를-싣는다)에 있다.
+- 드러나는 것은 그 경로가 회원 전용 웹채팅이라는 사실 하나다. 허용 목록 · 시크릿 · 회원 정보는 드러나지 않는다.
+- 이 값을 속여도 회원 전용 흐름은 열리지 않는다. 필수 모드의 실제 차단은 서버의 시작 요청 검증(`401 WEBCHAT_IDENTITY_INVALID`)이 한다.
+- 응답에는 `Cache-Control: public, max-age=300` 이 붙는다(REQ-WCSEC-013). 그래서 모드를 바꾸거나 DB 오류로 `false` 를 준 직후 최대 5분 동안 위젯이 옛 값을 볼 수 있다. 그 사이 필수 모드 위젯이 런처를 그려도 시작 요청은 서버에서 거부된다. 보안 결함이 아니라 화면 지연으로 본다.
