@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { IntegrationsService } from '../../../modules/integrations/integrations.service.js';
 import { Integration } from '../../../modules/integrations/entities/integration.entity.js';
 import {
@@ -6,9 +5,15 @@ import {
   type IntegrationUse,
 } from '../../../modules/integrations/personal-integration-use.js';
 import { ExecutionContext } from '../../core/node-handler.interface.js';
+import {
+  type IntegrationUsageParams,
+  checkIntegrationUsable,
+  recordIntegrationUsage,
+} from '../_ops/integration-usage.js';
+import { IntegrationError } from './integration-error.js';
 
-const logger = new Logger('IntegrationHandlerBase');
-let warnedMissingNodeExecutionId = false;
+export { IntegrationError } from './integration-error.js';
+export type { IntegrationUsageParams } from '../_ops/integration-usage.js';
 
 /**
  * Shared helpers for node handlers that read Integration credentials and
@@ -23,26 +28,6 @@ let warnedMissingNodeExecutionId = false;
  * 통합을 받으므로 통합을 얻기 전에 끝난 실행(워크스페이스 확인 실패, 조회 거절, 조회 중 일시 오류, 자격 증명 읽기 실패)은
  * 넘길 통합이 없어 기록되지 않는다. 핸들러는 얻은 통합을 들고 있다가 3단계 이후의 실패도 그 통합으로 기록한다.
  */
-export interface IntegrationUsageParams {
-  status: 'success' | 'failed';
-  durationMs: number;
-  error?: { code?: string; message?: string } | null;
-  /**
-   * API 식별 정보. SoT: `spec/4-nodes/4-integration/_product-overview.md` INT-US-05.
-   *  - `label`: catalog key (e.g., `cafe24.<resource>.<operation>`). 통합별로 NULL 가능.
-   *  - `method`: HTTP method / SQL 동사 / `SEND` 등 (의미 통합별 상이).
-   *  - `path`: host+path / driver / SMTP host 등 (의미 통합별 상이).
-   * 길이 한도 (label 128, method 8, path 256) 초과 시 서비스 레이어가
-   * 끝에 `…` 를 붙여 자른다.
-   * 빈 문자열·`undefined` 는 서비스 레이어에서 `null` 로 coerce 된다.
-   */
-  api?: {
-    label?: string | null;
-    method?: string | null;
-    path?: string | null;
-  };
-}
-
 export class IntegrationHandlerBase {
   constructor(protected readonly integrationsService?: IntegrationsService) {}
 
@@ -90,73 +75,33 @@ export class IntegrationHandlerBase {
     );
   }
 
-  /** 얻은 통합이 노드가 기대한 유형이고 연결된 상태인지 본다(3단계). */
+  /**
+   * 얻은 통합이 노드가 기대한 유형이고 연결된 상태인지 본다(3단계). 규칙은 실행 층과 한 벌이다
+   * (`_ops/integration-usage.ts` 의 `checkIntegrationUsable`).
+   */
   protected assertUsable(
     integration: Integration,
     expectedServiceType: string,
   ): void {
-    if (integration.serviceType !== expectedServiceType) {
-      throw new IntegrationError(
-        'INTEGRATION_TYPE_MISMATCH',
-        `Integration ${integration.id} is type "${integration.serviceType}", not "${expectedServiceType}"`,
-      );
-    }
-    if (integration.status !== 'connected') {
-      throw new IntegrationError(
-        'INTEGRATION_NOT_CONNECTED',
-        `Integration "${integration.name}" is ${integration.status}${
-          integration.statusReason ? ` (${integration.statusReason})` : ''
-        }`,
-      );
-    }
+    const problem = checkIntegrationUsable(integration, expectedServiceType);
+    if (problem) throw new IntegrationError(problem.code, problem.message);
   }
 
-  /** `integration` 은 `acquireIntegration` 이 돌려준 통합이다(6단계). */
-  protected async logUsage(
+  /**
+   * `integration` 은 `acquireIntegration` 이 돌려준 통합이다(6단계). 기록 조건 · 실패 삼키기는 실행 층과 한 벌이다
+   * (`_ops/integration-usage.ts` 의 `recordIntegrationUsage`).
+   */
+  protected logUsage(
     integration: Integration,
     context: ExecutionContext,
     params: IntegrationUsageParams,
   ): Promise<void> {
-    if (!this.integrationsService) return;
-    if (!context.nodeExecutionId) {
-      // Engine must populate nodeExecutionId before dispatching a handler.
-      // If this fires in production it means IntegrationUsageLog rows are
-      // being dropped silently — surface it once so the gap is caught.
-      if (!warnedMissingNodeExecutionId) {
-        warnedMissingNodeExecutionId = true;
-        logger.warn(
-          'ExecutionContext.nodeExecutionId missing — IntegrationUsageLog rows will be skipped for this call.',
-        );
-      }
-      return;
-    }
-    // B-5-6: logUsage 실패 (예: db down) 가 노드 실행 자체를 깨면 안 된다.
-    // logUsage 는 진단/관측 용도이며, 우선 사용자 노드 실행 성공/실패는
-    // 보존하고 logUsage 실패는 warn 로그로만 surface.
-    try {
-      await this.integrationsService.logUsage(integration, {
-        nodeExecutionId: context.nodeExecutionId,
-        workflowId: context.workflowId,
-        status: params.status,
-        durationMs: params.durationMs,
-        error: params.error ?? null,
-        api: params.api,
-      });
-    } catch (err) {
-      logger.warn(
-        `logUsage failed for integration ${integration.id} (status=${params.status}) — swallowing to avoid crashing node execution: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }
-}
-
-export class IntegrationError extends Error {
-  constructor(
-    public readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'IntegrationError';
+    return recordIntegrationUsage(
+      this.integrationsService,
+      integration,
+      context,
+      params,
+    );
   }
 }
 

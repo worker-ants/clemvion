@@ -106,8 +106,8 @@ function writeScopeGets(
  * 가드가 모두 이 표를 읽는다.
  *
  * - `predicate`: 벤더 메타데이터 모듈이 예외 목록을 묶어 내보내는 판정 함수 이름.
- * - `callSites`: 그 판정 함수를 부르는 파일(`nodes/` 기준). 노드 핸들러와 AI 에이전트의
- *   내부 MCP 브리지다. 판정 함수를 부르는 파일이 늘면 아래 「판정 배선」 이 막는다.
+ * - `callSites`: 그 판정 함수를 부르는 파일(`nodes/` 기준). 통합 operation 실행 층(`_ops/`, 노드가 쓴다)과
+ *   AI 에이전트의 내부 MCP 브리지다. 판정 함수를 부르는 파일이 늘면 아래 「판정 배선」 이 막는다.
  */
 const DRY_RUN_VENDORS = [
   {
@@ -119,7 +119,7 @@ const DRY_RUN_VENDORS = [
       (entry): GuardedOperation => entry.operation,
     ),
     callSites: [
-      'integration/cafe24/cafe24.handler.ts',
+      'integration/_ops/cafe24-operation.ts',
       'ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts',
     ],
   },
@@ -132,7 +132,7 @@ const DRY_RUN_VENDORS = [
       (entry): GuardedOperation => entry.operation,
     ),
     callSites: [
-      'integration/makeshop/makeshop.handler.ts',
+      'integration/_ops/makeshop-operation.ts',
       'ai/ai-agent/tool-providers/makeshop-mcp-tool-provider.ts',
     ],
   },
