@@ -84,7 +84,7 @@ export class IntegrationHandlerBase {
     expectedServiceType: string,
   ): void {
     const problem = checkIntegrationUsable(integration, expectedServiceType);
-    if (problem) throw new IntegrationError(problem.code, problem.message);
+    if (problem) throw problem;
   }
 
   /**

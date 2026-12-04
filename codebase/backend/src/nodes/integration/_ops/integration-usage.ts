@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { IntegrationsService } from '../../../modules/integrations/integrations.service.js';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
+import { IntegrationError } from '../_base/integration-error.js';
 
 /**
  * 6단계 계약의 3단계(쓸 수 있는 통합인지)와 6단계(활동 로그) 규칙. 통합 operation 실행 층
@@ -39,25 +40,27 @@ export interface UsageRecordContext {
 
 /**
  * 얻은 통합이 기대한 유형이고 연결된 상태인지 본다(3단계). 쓸 수 있으면 `null` 이다.
- * 코드는 `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` 다.
+ * 코드는 `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` 다. 다른 통합 노드는 돌려받은 에러를 그대로
+ * 던지므로(`assertUsable`) 코드를 `new IntegrationError('…')` 리터럴로 둔다. 반복 실패 코드 허용 목록의 소스 스캔
+ * (`iteration-error-code.spec.ts`)이 이 형태로 코드를 찾는다.
  */
 export function checkIntegrationUsable(
   integration: Integration,
   expectedServiceType: string,
-): { code: string; message: string } | null {
+): IntegrationError | null {
   if (integration.serviceType !== expectedServiceType) {
-    return {
-      code: 'INTEGRATION_TYPE_MISMATCH',
-      message: `Integration ${integration.id} is type "${integration.serviceType}", not "${expectedServiceType}"`,
-    };
+    return new IntegrationError(
+      'INTEGRATION_TYPE_MISMATCH',
+      `Integration ${integration.id} is type "${integration.serviceType}", not "${expectedServiceType}"`,
+    );
   }
   if (integration.status !== 'connected') {
-    return {
-      code: 'INTEGRATION_NOT_CONNECTED',
-      message: `Integration "${integration.name}" is ${integration.status}${
+    return new IntegrationError(
+      'INTEGRATION_NOT_CONNECTED',
+      `Integration "${integration.name}" is ${integration.status}${
         integration.statusReason ? ` (${integration.statusReason})` : ''
       }`,
-    };
+    );
   }
   return null;
 }

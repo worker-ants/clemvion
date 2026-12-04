@@ -59,8 +59,8 @@ export class Cafe24Handler
     } else if (resourceValid) {
       // B-3-3: 캔버스 배지가 잘못된 operation 선택을 즉시 경고할 수 있도록
       // resource + operation 조합이 메타데이터에 존재하는지 검증한다. 잘못된
-      // 조합은 실행 직전에 IntegrationError(CAFE24_UNKNOWN_OPERATION) 로
-      // 터질텐데, validate() 가 같은 검사를 미리 수행해 캔버스에서 차단.
+      // 조합은 실행 층(`_ops/`)이 CAFE24_UNKNOWN_OPERATION 실패로 돌려줄텐데,
+      // validate() 가 같은 검사를 미리 수행해 캔버스에서 차단.
       // planned 작업은 아직 메타데이터에 없으므로 INFO 분류로 메시지에 명시.
       const op = findCafe24Operation(
         config.resource as Cafe24Resource,
