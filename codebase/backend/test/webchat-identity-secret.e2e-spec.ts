@@ -262,6 +262,28 @@ describe('웹채팅 고객 식별 시크릿 (e2e)', () => {
         issuedAt: data.issuedAt,
         previousExpiresAt: null,
       });
+      // 시크릿 참조 문자열도 조회 응답에 싣지 않는다(CLE-INT-SECRET 규칙 5).
+      expect(JSON.stringify(detail.body)).not.toContain(
+        identitySigningSecretRef(triggerId),
+      );
+
+      // 목록 응답에도 식별 설정이 실리되 평문과 참조는 없다. 부재 단언이 공허하지 않도록 먼저 식별 설정이 있음을 본다.
+      const list = await api().get('/api/triggers?limit=100');
+      expect(list.status).toBe(200);
+      const listed = (
+        list.body.data as Array<{
+          id: string;
+          config: { interaction?: { identity?: unknown } };
+        }>
+      ).find((row) => row.id === triggerId);
+      expect(listed?.config.interaction?.identity).toEqual({
+        maskedSecret: data.maskedSecret,
+        issuedAt: data.issuedAt,
+        previousExpiresAt: null,
+      });
+      const listText = JSON.stringify(list.body);
+      expect(listText).not.toContain(secret);
+      expect(listText).not.toContain(identitySigningSecretRef(triggerId));
 
       const audits = await rotationAudits(triggerId);
       expect(audits).toEqual([
@@ -410,6 +432,10 @@ describe('웹채팅 고객 식별 시크릿 (e2e)', () => {
       };
       expect(await storedIdentity(triggerId)).toEqual(expected);
       expect(res.body.data.config.interaction.identity).toEqual(expected);
+      // PATCH 응답에도 발급 평문과 참조가 없다.
+      const patchText = JSON.stringify(res.body);
+      expect(patchText).not.toContain(issued.secret as string);
+      expect(patchText).not.toContain(identitySigningSecretRef(triggerId));
 
       // identity 를 생략하면 그대로 둔다.
       expect((await patchInteraction(triggerId, WEBCHAT_ON)).status).toBe(200);
