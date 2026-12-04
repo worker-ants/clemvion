@@ -149,6 +149,11 @@ export class IntegrationOps {
   /**
    * 표준 순서 하나로 부른다. `begin` → `validate` → 모의 판정 → `acquire` · `attach` → `send`.
    *
+   * 노드(`runOperationNode`)는 `begin` → 모의 판정 → `validate` 순서라 이 순서와 다르다. 의도된 차이다.
+   * [CLE-NODE-INT-COMMON-OPS] 「호출자별 순서」가 호출자마다 정한다. 노드는 필수 필드가 빠진 쓰기도 dry-run 에서
+   * 모의 출력을 내야 하고(추출 전 핸들러와 같은 동작), 이 메서드의 호출자는 모의 판정 전에 입력 오류를 알려야 한다.
+   * 두 순서는 `integration-ops.spec.ts` 와 `operation-node.spec.ts` 가 각각 고정한다.
+   *
    * `acquire` 가 돌려준 `OpFailure` 는 그대로 낸다. `acquire` 가 `IntegrationError` 를 던지면 그 코드를, 그 밖의 예외면
    * `INTEGRATION_CALL_FAILED` 를 싣는다. 모두 `requestSent: false` 이고 활동 로그는 남기지 않는다.
    */
@@ -286,15 +291,55 @@ class ServiceOpCall implements OpCall {
 
     const credentialProblem = this.adapter.checkCredentials(integration);
     if (credentialProblem) {
-      return this.fail(
+      return this.failWith(
         integration,
-        failure(credentialProblem.code, credentialProblem.message, false, {
-          details: identity,
-        }),
+        identity,
+        credentialProblem.code,
+        credentialProblem.message,
+        false,
       );
     }
 
-    let request: AssembledRequest;
+    const built = this.buildRequest(identity);
+    if (isOpFailure(built)) return this.fail(integration, built);
+
+    // 보내기 전에 시한이 지났으면 보내지 않고 활동 로그도 남기지 않는다.
+    if (isDeadlineSignal(this.ctx.signal)) {
+      return deadlineFailure(this.adapter, false, identity);
+    }
+
+    const response = await this.dispatch(integration, built, identity);
+    if (isOpFailure(response)) return response;
+
+    // 자동 추종 뒤에도 남은 3xx 도 실패다(CLE-T-8SCV17).
+    if (isHttpFailureStatus(response.status)) {
+      return this.fail(integration, this.httpFailure(response, identity));
+    }
+
+    const durationMs = this.elapsed();
+    await recordIntegrationUsage(
+      this.integrationsService,
+      integration,
+      this.ctx,
+      {
+        status: 'success',
+        durationMs,
+        api: this.api,
+      },
+    );
+    return {
+      kind: 'response',
+      status: response.status,
+      body: response.body,
+      meta: response.meta,
+      durationMs,
+    };
+  }
+
+  /** 요청을 조립한다. 조립하지 못하면 보내지 않은 실패(`requestSent: false`)를 돌려준다. 기록은 호출자가 한다. */
+  private buildRequest(
+    identity: Record<string, unknown>,
+  ): AssembledRequest | OpFailure {
     try {
       const assembled = assembleRequest(
         this.found.operation,
@@ -303,38 +348,36 @@ class ServiceOpCall implements OpCall {
       );
       if (assembled.unresolved.length > 0) {
         // 접두 `*_UNRESOLVED_PATH_PARAM:` 은 메시지일 뿐 코드가 아니다. 코드는 INTEGRATION_CALL_FAILED 다.
-        return this.fail(
-          integration,
-          failure(
-            'INTEGRATION_CALL_FAILED',
-            this.adapter.unresolvedPathMessage(
-              this.found.operation.id,
-              assembled.unresolved,
-            ),
-            false,
-            { details: identity },
+        return failure(
+          'INTEGRATION_CALL_FAILED',
+          this.adapter.unresolvedPathMessage(
+            this.found.operation.id,
+            assembled.unresolved,
           ),
+          false,
+          { details: identity },
         );
       }
-      request = assembled.request;
+      return assembled.request;
     } catch (err) {
       // 경로 값 인코딩 실패(짝 없는 서로게이트 등). 요청은 나가지 않았다.
-      return this.fail(
-        integration,
-        failure('INTEGRATION_CALL_FAILED', errorMessage(err), false, {
-          details: identity,
-        }),
-      );
+      return failure('INTEGRATION_CALL_FAILED', errorMessage(err), false, {
+        details: identity,
+      });
     }
+  }
 
-    // 보내기 전에 시한이 지났으면 보내지 않고 활동 로그도 남기지 않는다.
-    if (isDeadlineSignal(this.ctx.signal)) {
-      return deadlineFailure(this.adapter, false, identity);
-    }
-
-    let response: ServiceResponse;
+  /**
+   * 클라이언트로 보낸다. 예외는 여기서 분류하고 활동 로그에 한 줄 남긴 실패로 돌려준다. 취소(`AbortError`)는 그대로
+   * 던진다.
+   */
+  private async dispatch(
+    integration: Integration,
+    request: AssembledRequest,
+    identity: Record<string, unknown>,
+  ): Promise<ServiceResponse | OpFailure> {
     try {
-      response = await this.adapter.call(
+      return await this.adapter.call(
         integration,
         request,
         this.ctx.signal,
@@ -369,47 +412,42 @@ class ServiceOpCall implements OpCall {
         }),
       );
     }
+  }
 
-    // 자동 추종 뒤에도 남은 3xx 도 실패다(CLE-T-8SCV17).
-    if (isHttpFailureStatus(response.status)) {
-      return this.fail(
-        integration,
-        failure(
-          this.adapter.codeForStatus(response.status),
-          `${this.adapter.label} API returned ${response.status}`,
-          true,
-          {
-            status: response.status,
-            response: response.body,
-            details: {
-              statusCode: response.status,
-              ...identity,
-              ...this.adapter.errorBodyDetails(response.body),
-            },
-            meta: response.meta,
-          },
-        ),
-      );
-    }
-
-    const durationMs = this.elapsed();
-    await recordIntegrationUsage(
-      this.integrationsService,
-      integration,
-      this.ctx,
+  /** 2xx 밖 응답을 실패로 바꾼다. 상태 · 본문 · 호출 한도 값 · 상대 에러를 싣는다. */
+  private httpFailure(
+    response: ServiceResponse,
+    identity: Record<string, unknown>,
+  ): OpFailure {
+    return failure(
+      this.adapter.codeForStatus(response.status),
+      `${this.adapter.label} API returned ${response.status}`,
+      true,
       {
-        status: 'success',
-        durationMs,
-        api: this.api,
+        status: response.status,
+        response: response.body,
+        details: {
+          statusCode: response.status,
+          ...identity,
+          ...this.adapter.errorBodyDetails(response.body),
+        },
+        meta: response.meta,
       },
     );
-    return {
-      kind: 'response',
-      status: response.status,
-      body: response.body,
-      meta: response.meta,
-      durationMs,
-    };
+  }
+
+  /** 서비스 식별 정보를 `details` 로 싣는 실패를 만들어 기록하고 돌려준다. */
+  private failWith(
+    integration: Integration,
+    identity: Record<string, unknown>,
+    code: string,
+    message: string,
+    requestSent: boolean,
+  ): Promise<OpFailure> {
+    return this.fail(
+      integration,
+      failure(code, message, requestSent, { details: identity }),
+    );
   }
 
   private elapsed(): number {
