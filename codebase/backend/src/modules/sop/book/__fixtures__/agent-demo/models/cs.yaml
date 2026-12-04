@@ -1,0 +1,663 @@
+# DAG model — 실행에 필요한 정보의 덩어리 (ADR-009)
+# 온톨로지 유래 부분(조건 · 필요한 데이터 · next)과 실행 정보(action · 결과 · 자동화 수준 · 실패 처리)를 함께 담는다.
+models:
+  # ── 추상 베이스 — 주문에 매인 절차가 공유하는 것 (extends, ADR-009 D4) ──
+  - id: model.base.order
+    version: 1
+    label: 주문 확인
+    entry: false
+    needs:
+      주문번호:
+        type: { kind: string }
+        required: true
+        grounding: strict          # llm 이 지어낼 수 없다 (불변식 7)
+        description: "주문번호 (예: A1001)"
+        acquire:
+          - previous-output
+          - extract
+          - { api: orders.listByCustomer, select: true, pick: 주문번호 }
+          - ask
+      구매일:
+        type: { kind: string }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 구매일 }]
+      보증만료일:
+        type: { kind: string }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 보증만료일 }]
+      결제수단:
+        type: { kind: string }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 결제수단 }]
+      상품:
+        type: { kind: string }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 상품 }]
+      상태:
+        type: { kind: string }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 상태 }]
+      수량:
+        type: { kind: number }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 수량 }]
+      금액:
+        type: { kind: number }
+        required: false
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 금액 }]
+
+  # ── 0. 주문 목록 조회 — 주문번호를 모를 때 여기서 시작한다 ──
+  # 조회(read)라 확인 없이 자동 실행된다. 상태를 바꾸지 않으므로 잠금도 걸지 않는다.
+  - id: model.order.list
+    version: 1
+    label: 주문 목록 조회
+    entry: true
+    semanticCondition: 주문번호를 모르거나 구매 내역을 확인하려는 요청
+    needs: {}
+    automation: auto
+    action:
+      toolId: orders.listByCustomer
+      type: read
+      params: {}
+    outputs: { 주문목록: '' }
+    failure: { retries: 1 }
+    terminal: { '!!': { var: collected.주문목록 } }
+    next: []
+
+  # ── 1. 사용법 안내 — 조회 중심. action 이 없다 ──
+  - id: model.guide
+    version: 1
+    label: 사용법 안내
+    entry: true
+    semanticCondition: 제품 사용 방법이나 기능을 문의
+    knowledge:
+      inject: [kb.howto]
+    next: []
+
+  # ── 2. A/S 접수 ──
+  - id: model.as.create
+    version: 1
+    label: A/S 접수
+    entry: true
+    extends: model.base.order
+    semanticCondition: 제품 하자로 수리를 요청
+    needs:
+      증상설명:
+        type: { kind: text }
+        required: true
+        description: 고객이 말한 증상을 정리한 설명
+        acquire: [compose]
+        compose: { from: [conversation], maxLength: 120 }
+    automation: confirm            # CUD 이므로 최소 사용자 확인 (불변식 8)
+    action:
+      toolId: service.createRepair
+      type: create
+      params: { orderId: 주문번호, symptom: 증상설명, memo: 증상설명 }
+      idempotencyKey: [주문번호, 증상설명]
+    outputs: { 접수번호: id }
+    failure: { retries: 2 }
+    terminal: { '!!': { var: collected.접수번호 } }
+    next: []
+
+  # ── 3. 교환 처리 — 보증기간 이내 ──
+  - id: model.exchange.create
+    version: 1
+    label: 교환 처리
+    entry: true
+    extends: model.base.order
+    semanticCondition: 보증기간 내 하자로 교환 요청
+    unavailable: 보증기간 안에 있는 제품만 교환할 수 있습니다
+    condition:
+      '<=': [{ daysSince: { var: collected.보증만료일 } }, 0]
+    needs:
+      교환사유:
+        type: { kind: enum, values: [하자] }
+        required: true
+        acquire: [classify, default]
+        default: 하자
+    automation: confirm
+    action:
+      toolId: orders.createExchange
+      type: create
+      params: { orderId: 주문번호, reason: 교환사유 }
+      idempotencyKey: [주문번호]
+    outputs: { 교환접수번호: id }
+    failure: { retries: 2, onBusiness: model.as.create }
+    terminal: { '!!': { var: collected.교환접수번호 } }
+    next: []
+
+  # ── 4. 반품 접수 — 구매 14일 이내 ──
+  - id: model.return.create
+    version: 1
+    label: 반품 접수
+    entry: true
+    extends: model.base.order
+    semanticCondition: 하자나 단순 변심으로 주문을 반품해 달라는 요청. 「2개만」처럼 일부 수량을 말하지 않았으면 이것
+    unavailable: 구매 후 14일 안에만 반품할 수 있습니다
+    condition:
+      '<=': [{ daysSince: { var: collected.구매일 } }, 14]
+    needs:
+      반품사유:
+        type: { kind: enum, values: [하자, 단순변심] }
+        required: true
+        acquire: [classify, default]
+        default: 하자
+      환불수단:
+        type: { kind: enum, values: [CARD, POINT, BANK] }
+        required: true
+        acquire:
+          - classify
+          - { api: orders.get, params: { 주문번호: 주문번호 }, path: 결제수단 }
+          - ask
+      반품메모:
+        type: { kind: text }
+        required: false
+        acquire: [compose]
+        compose: { from: [conversation, collected.반품사유], maxLength: 200 }
+      결제금액:
+        type: { kind: number }
+        required: false
+        acquire: [{ api: orders.get, params: { 주문번호: 주문번호 }, path: 금액 }]
+    automation: confirm
+    # 내부 이관 기준(kb.internal-escalation) — 환불이 200만원을 넘으면 담당자 승인 (ADR-004 보강)
+    escalateTo:
+      level: approve
+      when: { '>': [{ var: collected.결제금액 }, 2000000] }
+      reason: 환불 금액이 200만원을 넘어 담당자 승인이 필요합니다
+    action:
+      toolId: orders.createReturn
+      type: create
+      params: { orderId: 주문번호, reason: 반품사유, refund: 환불수단, memo: 반품메모 }
+      idempotencyKey: [주문번호, 반품사유]
+    outputs: { 반품접수번호: id }
+    failure: { retries: 2 }
+    knowledge:
+      inject: [kb.return-policy]
+    next: [model.refund.info, model.pickup.schedule]
+
+  # ── 5. 환불 안내 — 조회. 반품 다음 ──
+  - id: model.refund.info
+    version: 1
+    label: 환불 안내
+    entry: false
+    semanticCondition: 환불 시점과 방법을 안내
+    knowledge:
+      inject: [kb.return-policy]
+    next: []
+
+  # ── 6. 수거 예약 — 반품 다음 ──
+  - id: model.pickup.schedule
+    version: 1
+    label: 수거 예약
+    entry: false
+    extends: model.base.order
+    semanticCondition: 반품 상품의 수거 일정을 예약
+    needs:
+      수거일:
+        type: { kind: string }
+        required: true
+        description: "수거 희망일 (YYYY-MM-DD)"
+        acquire: [extract, ask]
+    automation: confirm
+    action:
+      toolId: logistics.schedulePickup
+      type: create
+      params: { orderId: 주문번호, date: 수거일 }
+      idempotencyKey: [주문번호, 수거일]
+    outputs: { 수거예약번호: id }
+    failure: { retries: 1 }
+    terminal: { '!!': { var: collected.수거예약번호 } }
+    next: []
+
+  # ══════════════════════════════════════════════════════════════════
+  # 주문 · 배송 — 주문 상태가 절차를 가른다 (ADR-024)
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.order.track
+    version: 1
+    label: 배송 조회
+    entry: true
+    extends: model.base.order
+    semanticCondition: 주문이 지금 어디쯤 있는지 · 언제 도착하는지 묻기만 하는 문의. 「아직 안 왔다」는 불만은 배송 지연 안내
+    automation: auto
+    action:
+      toolId: orders.track
+      type: read
+      params: { 주문번호: 주문번호 }
+    outputs: { 배송상태: 상태, 운송장번호: 운송장 }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.delivery] }
+    terminal: { '!!': { var: collected.배송상태 } }
+    next: []
+
+  - id: model.order.address.change
+    version: 1
+    label: 배송지 변경
+    entry: true
+    extends: model.base.order
+    semanticCondition: 배송지를 바꾸고 싶다는 요청
+    unavailable: 배송이 시작되기 전(결제완료 · 배송준비)에만 배송지를 바꿀 수 있습니다
+    # 배송이 시작되기 전에만 가능하다 — 데이터로 걸러 후보에서 떨어뜨린다
+    condition:
+      or:
+        - { '==': [{ var: collected.상태 }, 결제완료] }
+        - { '==': [{ var: collected.상태 }, 배송준비] }
+    needs:
+      새배송지:
+        type: { kind: string }
+        required: true
+        grounding: strict
+        description: "바꿀 배송지 주소"
+        acquire: [extract, ask]
+    automation: confirm
+    action:
+      toolId: orders.changeAddress
+      type: update
+      params: { orderId: 주문번호, address: 새배송지 }
+      idempotencyKey: [주문번호, 새배송지]
+    outputs: { 변경접수번호: id }
+    failure: { retries: 1, onBusiness: model.order.track }
+    knowledge: { inject: [kb.delivery] }
+    terminal: { '!!': { var: collected.변경접수번호 } }
+    next: []
+
+  - id: model.order.cancel
+    version: 1
+    label: 주문 취소
+    entry: true
+    extends: model.base.order
+    semanticCondition: 아직 받지 않은 주문을 취소해 달라는 요청
+    unavailable: 배송이 시작되기 전(결제완료 · 배송준비 · 결제실패)에만 주문을 취소할 수 있습니다
+    condition:
+      or:
+        - { '==': [{ var: collected.상태 }, 결제완료] }
+        - { '==': [{ var: collected.상태 }, 배송준비] }
+        - { '==': [{ var: collected.상태 }, 결제실패] }
+    needs:
+      취소사유:
+        type: { kind: enum, values: [단순변심, 배송지연, 오주문] }
+        required: true
+        acquire: [classify, default]
+        default: 단순변심
+    automation: confirm
+    action:
+      toolId: orders.cancel
+      type: update
+      params: { orderId: 주문번호, reason: 취소사유 }
+      idempotencyKey: [주문번호]
+    outputs: { 취소접수번호: id, 환불예정액: 환불예정액 }
+    failure: { retries: 1, onBusiness: model.return.create }
+    knowledge: { inject: [kb.cancel] }
+    next: [model.refund.status]
+
+  - id: model.delivery.delay
+    version: 1
+    label: 배송 지연 안내
+    entry: true
+    extends: model.base.order
+    semanticCondition: 「아직도 안 왔다」 · 「늦는다」처럼 배송이 예정보다 늦어졌다는 불만
+    automation: auto
+    outputs: {}
+    failure: { retries: 0 }
+    knowledge: { inject: [kb.delivery] }
+    next: [model.order.track]
+
+  # ══════════════════════════════════════════════════════════════════
+  # 반품 · 환불 — 이미 있는 절차에 부분 반품과 진행 조회를 더한다
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.return.partial
+    version: 1
+    label: 부분 반품 접수
+    entry: true
+    extends: model.base.order
+    semanticCondition: 「2개만」 · 「하나만」처럼 반품할 수량을 말해, 여러 개 산 것 중 일부만 반품하려는 요청
+    unavailable: 구매 후 14일 안이면서 두 개 이상 산 주문만 일부를 반품할 수 있습니다
+    # 14일 이내이면서 수량이 둘 이상일 때만 의미가 있다
+    condition:
+      and:
+        - { '<=': [{ daysSince: { var: collected.구매일 } }, 14] }
+        - { '>': [{ var: collected.수량 }, 1] }
+    needs:
+      반품수량:
+        type: { kind: number }
+        required: true
+        grounding: strict
+        description: "반품할 개수"
+        acquire: [extract, ask]
+      부분반품사유:
+        type: { kind: enum, values: [하자, 단순변심] }
+        required: true
+        acquire: [classify, default]
+        default: 하자
+    automation: confirm
+    action:
+      toolId: orders.createPartialReturn
+      type: create
+      params: { orderId: 주문번호, quantity: 반품수량, reason: 부분반품사유 }
+      idempotencyKey: [주문번호, 반품수량]
+    outputs: { 부분반품접수번호: id }
+    failure: { retries: 2, onBusiness: model.return.create }
+    knowledge: { inject: [kb.return-policy] }
+    terminal: { '!!': { var: collected.부분반품접수번호 } }
+    next: [model.refund.status]
+
+  - id: model.refund.status
+    version: 1
+    label: 환불 진행 조회
+    entry: true
+    extends: model.base.order
+    semanticCondition: 환불이 언제 되는지, 어디까지 진행됐는지 묻는 문의
+    automation: auto
+    action:
+      toolId: refunds.status
+      type: read
+      params: { 주문번호: 주문번호 }
+    outputs: { 환불단계: 단계, 환불예상일: 예상완료일 }
+    failure: { retries: 1, onBusiness: model.refund.info }
+    knowledge: { inject: [kb.return-policy] }
+    terminal: { '!!': { var: collected.환불단계 } }
+    next: []
+
+  # ══════════════════════════════════════════════════════════════════
+  # A/S — 보증 여부가 유상·무상을 가른다
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.as.track
+    version: 1
+    label: 수리 진행 조회
+    entry: true
+    extends: model.base.order
+    semanticCondition: 접수한 수리가 어디까지 진행됐는지 묻는 문의
+    automation: auto
+    action:
+      toolId: service.trackRepair
+      type: read
+      params: { 주문번호: 주문번호 }
+    outputs: { 수리단계: 단계, 수리예상일: 예상완료일 }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.warranty] }
+    terminal: { '!!': { var: collected.수리단계 } }
+    next: []
+
+  - id: model.as.quote
+    version: 1
+    label: 유상 수리 안내
+    # 수리 문의(inq.repair)에서 곧장 들어온다. 진입 불가였을 때는 어느 next 에도 없어 들어갈 길이 없었다
+    entry: true
+    extends: model.base.order
+    semanticCondition: 보증이 지난 제품의 수리 비용 안내
+    unavailable: 보증기간이 지난 제품만 유상 수리 안내 대상입니다 — 보증기간 안이면 무상 수리로 접수합니다
+    # 보증만료일이 지났다 — 경과일이 0보다 크면 만료다
+    condition:
+      '>': [{ daysSince: { var: collected.보증만료일 } }, 0]
+    automation: auto
+    outputs: {}
+    failure: { retries: 0 }
+    knowledge: { inject: [kb.warranty] }
+    next: []
+
+  # ══════════════════════════════════════════════════════════════════
+  # 상품 · 재고 — 정해진 절차가 없는 문의는 문서 검색으로 답한다 (불변식 11)
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.product.ask
+    version: 1
+    label: 상품 문의
+    entry: true
+    semanticCondition: 판매 중인 상품의 사양·호환·차이를 설명해야 하는 문의
+    needs:
+      검색질의:
+        type: { kind: text }
+        required: true
+        description: "문의 내용을 문서 검색에 쓸 질의로 옮긴 것"
+        acquire: [compose]
+        compose: { from: [conversation], maxLength: 120 }
+    automation: auto
+    action:
+      toolId: knowledge.search
+      type: read
+      params: { query: 검색질의 }
+    outputs: { 검색결과: '' }
+    failure: { retries: 1 }
+    knowledge: { inject: [], search: { topK: 3 } }
+    terminal: { '!!': { var: collected.검색결과 } }
+    next: []
+
+  - id: model.stock.check
+    version: 1
+    label: 재고 확인
+    entry: true
+    semanticCondition: 품절인지, 언제 들어오는지 묻는 문의
+    needs:
+      상품명:
+        type: { kind: string }
+        required: true
+        grounding: strict
+        description: "재고를 확인할 상품 이름 (예: 노트북 15인치)"
+        acquire: [extract, ask]
+    automation: auto
+    action:
+      toolId: products.get
+      type: read
+      params: { 상품: 상품명 }
+    outputs: { 재고수량: 재고, 상품가격: 가격 }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.product-faq] }
+    next: [model.stock.notify]
+
+  - id: model.stock.notify
+    version: 1
+    label: 재입고 알림 신청
+    entry: false
+    semanticCondition: 품절된 상품이 들어오면 알려 달라는 요청
+    unavailable: 품절된 상품만 재입고 알림을 신청할 수 있습니다
+    # 재고가 0일 때만 의미가 있다
+    condition:
+      '==': [{ var: collected.재고수량 }, 0]
+    needs:
+      상품명:
+        type: { kind: string }
+        required: true
+        grounding: strict
+        acquire: [previous-output, extract, ask]
+    automation: confirm
+    action:
+      toolId: stock.notify
+      type: create
+      params: { product: 상품명 }
+      idempotencyKey: [상품명]
+    outputs: { 알림신청번호: id }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.product-faq] }
+    terminal: { '!!': { var: collected.알림신청번호 } }
+    next: []
+
+  # ══════════════════════════════════════════════════════════════════
+  # 결제 — 금액·주문번호는 참조값이다. 출처를 조건으로 본다 (불변식 7)
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.payment.failed
+    version: 1
+    label: 결제 실패 안내
+    entry: true
+    extends: model.base.order
+    semanticCondition: 결제가 되지 않았다는 문의
+    unavailable: 결제가 실패한 주문에만 해당합니다
+    condition:
+      '==': [{ var: collected.상태 }, 결제실패]
+    automation: auto
+    outputs: {}
+    failure: { retries: 0 }
+    knowledge: { inject: [kb.payment] }
+    next: [model.payment.retry]
+
+  - id: model.payment.retry
+    version: 1
+    label: 결제 재시도
+    entry: false
+    extends: model.base.order
+    semanticCondition: 결제수단을 바꿔 다시 결제하려는 요청
+    unavailable: 주문번호가 확인된 주문만 다시 결제할 수 있습니다
+    # 주문번호가 api 로 확인된 값일 때만 결제를 건드린다 (ADR-008 3번 겹)
+    condition:
+      hasSource: [주문번호, api]
+    needs:
+      새결제수단:
+        type: { kind: enum, values: [CARD, POINT, BANK] }
+        required: true
+        acquire: [classify, ask]
+    automation: confirm
+    action:
+      toolId: payments.retry
+      type: update
+      params: { orderId: 주문번호, method: 새결제수단 }
+      idempotencyKey: [주문번호]
+    outputs: { 결제상태: 상태 }
+    failure: { retries: 2 }
+    knowledge: { inject: [kb.payment] }
+    terminal: { '!!': { var: collected.결제상태 } }
+    next: []
+
+  - id: model.receipt.issue
+    version: 1
+    label: 영수증 발급
+    entry: true
+    extends: model.base.order
+    semanticCondition: 영수증이나 증빙 서류를 달라는 요청
+    needs:
+      영수증종류:
+        type: { kind: enum, values: [소득공제, 지출증빙] }
+        required: true
+        acquire: [classify, default]
+        default: 소득공제
+    automation: confirm
+    action:
+      toolId: receipts.issue
+      type: create
+      params: { orderId: 주문번호, form: 영수증종류 }
+      idempotencyKey: [주문번호, 영수증종류]
+    outputs: { 영수증번호: id }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.payment] }
+    terminal: { '!!': { var: collected.영수증번호 } }
+    next: []
+
+  # ══════════════════════════════════════════════════════════════════
+  # 회원 · 계정 — 담당자 승인을 거치는 유일한 갈래 (불변식 8 · 14)
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.account.status
+    version: 1
+    label: 계정 상태 조회
+    entry: true
+    semanticCondition: 로그인이 되지 않거나 계정에 문제가 있는지 확인하려는 문의
+    automation: auto
+    action:
+      toolId: accounts.get
+      type: read
+      params: {}
+    # 잠금 해제 대상은 방금 조회한 계정이다 — 사용자가 적어 넣을 값이 아니다
+    outputs: { 계정상태: 계정상태, 회원등급: 등급, 대상회원: id }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.account] }
+    next: [model.account.unlock]
+
+  - id: model.account.unlock
+    version: 1
+    label: 계정 잠금 해제
+    entry: false
+    semanticCondition: 잠긴 계정을 풀어 달라는 요청
+    unavailable: 계정이 잠겨 있을 때만 잠금을 풀 수 있습니다
+    condition:
+      '==': [{ var: collected.계정상태 }, 잠김]
+    needs:
+      대상회원:
+        type: { kind: string }
+        required: true
+        grounding: strict
+        description: "잠금을 풀 회원 id"
+        # 시스템 식별자다 — 고객에게 묻지 않고 주체 범위 조회로 채운다 (ADR-034 보강)
+        acquire: [previous-output, { api: accounts.get, path: id }]
+    # 담당자 승인 — runner 가 승인 뒤에 실행한다. 담당자가 직접 처리하지 않는다 (불변식 8)
+    automation: approve
+    action:
+      toolId: accounts.unlock
+      type: update
+      params: { customerId: 대상회원 }
+      idempotencyKey: [대상회원]
+    outputs: { 해제접수번호: id }
+    failure: { retries: 0 }
+    knowledge: { inject: [kb.account, kb.internal-escalation] }
+    terminal: { '!!': { var: collected.해제접수번호 } }
+    next: []
+
+  - id: model.account.info.change
+    version: 1
+    label: 회원 정보 변경
+    entry: true
+    semanticCondition: 연락처·이메일·주소 등 회원 정보를 바꿔 달라는 요청
+    needs:
+      대상회원:
+        type: { kind: string }
+        required: true
+        grounding: strict
+        description: 정보를 바꿀 회원 id — 요청 주체의 범위 조회로 채운다 (불변식 14)
+        # ask 만 있으면 답을 받아 적는 단계가 없어 채워지지 않는다. 주체가 응대 중인 회원을 조회로 가져온다
+        acquire: [previous-output, { api: accounts.get, path: id }]
+      변경항목:
+        type: { kind: enum, values: [연락처, 이메일, 주소] }
+        required: true
+        acquire: [classify, ask]
+      변경값:
+        type: { kind: string }
+        required: true
+        grounding: strict
+        acquire: [extract, ask]
+    automation: approve
+    action:
+      toolId: accounts.updateInfo
+      type: update
+      params: { customerId: 대상회원, field: 변경항목, value: 변경값 }
+      idempotencyKey: [대상회원, 변경항목]
+    outputs: { 변경번호: id }
+    failure: { retries: 0 }
+    knowledge: { inject: [kb.account] }
+    terminal: { '!!': { var: collected.변경번호 } }
+    next: []
+
+  # ══════════════════════════════════════════════════════════════════
+  # 혜택 — 한 발화에 의도가 둘일 때의 상대편이 된다
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: model.coupon.list
+    version: 1
+    label: 쿠폰 조회
+    entry: true
+    semanticCondition: 내가 가진 쿠폰이나 쓸 수 있는 할인을 묻는 문의
+    automation: auto
+    action:
+      toolId: coupons.listByCustomer
+      type: read
+      params: {}
+    outputs: { 쿠폰목록: '' }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.coupon] }
+    terminal: { '!!': { var: collected.쿠폰목록 } }
+    next: []
+
+  - id: model.point.check
+    version: 1
+    label: 적립금 조회
+    entry: true
+    semanticCondition: 적립금 잔액이나 회원 등급을 묻는 문의
+    automation: auto
+    action:
+      toolId: points.get
+      type: read
+      params: {}
+    outputs: { 적립금잔액: 적립금, 회원등급: 등급 }
+    failure: { retries: 1 }
+    knowledge: { inject: [kb.coupon] }
+    terminal: { '!!': { var: collected.적립금잔액 } }
+    next: []
