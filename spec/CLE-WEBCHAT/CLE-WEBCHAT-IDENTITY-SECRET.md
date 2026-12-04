@@ -10,11 +10,11 @@ parent: "CLE-WEBCHAT-IDENTITY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-IDENTITY"]
 area: "CLE-WEBCHAT"
 content_hash: "b9cb1879dfb025b6c1293decb7fcd0ec80bf557c6598ac0f52ed91b825f457d8"
-read_as: "approved_fallback"
-task: "CLE-T-H9GDDD"
+read_as: "task_basis"
+task: "CLE-T-95Q05C"
 source_paths: []
-mirror_sha256: "cf2190a79e7936d5b2a4ab410a1aaa530be39241dcc6d0e1586e3cb07aa11214"
-etag: "sha256-a30162bd241bfaec1417f485cc838534aaec1b483b689ae9b27c888678103565"
+mirror_sha256: "ff8d9ae7c6df486dbab0b279295c36d38092d40e9c18fefcbb8917f12825838a"
+etag: "sha256-d6e20b6240b85e6b5a07beaa894768f0f2fc82bcc7f581551b05237e70121951"
 ---
 > 구현 상태: 미구현 · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
 
