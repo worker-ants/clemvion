@@ -1,3 +1,4 @@
+import type { TriggerIdentity } from './trigger-identity';
 import type { ConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
 import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
 
@@ -16,6 +17,11 @@ export interface TriggerExpressionData {
   headers?: Record<string, string>;
   query?: Record<string, string>;
   method?: string;
+  /**
+   * 웹채팅 시작 검증 결과(`$trigger.identity`). 웹채팅 인스턴스로 시작한 실행에만 있다. 요청 필드가 아니라 서버가 채운
+   * 값이라 {@link TRIGGER_TRANSPORT_KEYS} 에 넣지 않는다([표현식 변수](CLE-WF-EXPR-VARS#웹훅-요청-뷰와-환경-변수-주입)).
+   */
+  identity?: TriggerIdentity;
 }
 
 /**

@@ -62,7 +62,7 @@ export class HooksController {
   @ApiOperation({
     summary: '위젯 임베드 설정(공개)',
     description:
-      '공개 웹챗 위젯이 부팅 시 조회하는 임베드 allowlist(캐시 가능). 워크스페이스 `interactionAllowedOrigins` 를 반환하며, 비어 있으면 제한 없음(allow-all). 위젯은 enforce=true 이고 호스트 origin 이 allowlist 에 없으면 렌더/시작을 거부한다.\n\n**fail-open 정책**: DB 조회 실패·trigger 미존재 시 `{ allowlist: [], enforce: false }` (HTTP 200) 를 반환 — 위젯을 깨지 않는 soft 검증. 인증 webhook(authConfigId NOT NULL)도 동일하게 allow-all 반환(allowlist 노출 방지).\n\n**캐싱**: 응답에 `Cache-Control: ' +
+      '공개 웹챗 위젯이 부팅 시 조회하는 임베드 allowlist(캐시 가능). 워크스페이스 `interactionAllowedOrigins` 를 반환하며, 비어 있으면 제한 없음(allow-all). 위젯은 enforce=true 이고 호스트 origin 이 allowlist 에 없으면 렌더/시작을 거부한다. `identityRequired` 는 고객 식별 모드가 `required` 인 웹채팅 인스턴스만 true 이고, 위젯은 이 값이 true 인데 부팅 설정에 `identity` 가 없으면 런처를 그리지 않는다.\n\n**fail-open 정책**: DB 조회 실패·trigger 미존재 시 `{ allowlist: [], enforce: false, identityRequired: false }` (HTTP 200) 를 반환 — 위젯을 깨지 않는 soft 검증. 인증 webhook(authConfigId NOT NULL)도 동일하게 allow-all 반환(allowlist 노출 방지).\n\n**캐싱**: 응답에 `Cache-Control: ' +
       EMBED_CONFIG_CACHE_CONTROL +
       '` 헤더가 포함된다. 워크스페이스 allowlist 변경 후 최대 ' +
       EMBED_CONFIG_CACHE_MAX_MINUTES +
@@ -164,16 +164,43 @@ export class HooksController {
   @ApiBody({
     required: false,
     description:
-      '외부 서비스가 보내는 본문 — 형태는 발신자가 정한다(JSON 또는 form-urlencoded). 전체가 실행 입력 `body` 로 실리고, Manual Trigger 파라미터는 최상위 키에서 추출한다.',
+      '외부 서비스가 보내는 본문 — 형태는 발신자가 정한다(JSON 또는 form-urlencoded). 전체가 실행 입력 `body` 로 실리고, Manual Trigger 파라미터는 최상위 키에서 추출한다. 웹채팅 인스턴스(인터랙션을 켠 공개 웹훅)는 최상위 `identity`(`{ userId, issuedAt, signature }`, 호스트 서버가 HMAC-SHA256 으로 서명)를 고객 식별로 검증한 뒤 본문에서 지우고, 검증 결과를 실행 입력 `identity` 로 싣는다. 그래서 파라미터 추출과 `body` 에는 `identity` 가 없다.',
     schema: {},
   })
   @ApiAcceptedWrappedResponse(WebhookAcceptedDto, {
     description:
       '웹훅 접수 및 워크플로우 실행 시작. 전역 TransformInterceptor 에 의해 `{ data: ... }` 로 래핑되어 반환됩니다.',
   })
+  // 웹채팅 고객 식별 필수 모드의 거부는 전용 코드와 사유로 답한다
+  // ([웹채팅 고객 식별 「실패 처리」](CLE-WEBCHAT-IDENTITY#실패-처리), NERV Task `CLE-T-CXB6KY`).
   @ApiUnauthorizedResponse({
     description:
-      '웹훅 서명/시크릿 검증 실패. 서명 참조가 있는 채팅 채널 트리거는 같은 IP 에서 서명 검증에 분당 20회를 넘게 실패하면 한동안 서명이 맞아도 검증 없이 같은 401(`AUTH_FAILED`)로 답한다(429 가 아니다).',
+      '웹훅 서명/시크릿 검증 실패. 서명 참조가 있는 채팅 채널 트리거는 같은 IP 에서 서명 검증에 분당 20회를 넘게 실패하면 한동안 서명이 맞아도 검증 없이 같은 401(`AUTH_FAILED`)로 답한다(429 가 아니다). 고객 식별 모드가 `required` 인 웹채팅 인스턴스는 `body.identity` 검증에 실패하면 `WEBCHAT_IDENTITY_INVALID` 와 `details.reason`(`missing` · `malformed` · `bad_signature` · `expired` · `future` · `secret_unavailable`)으로 답하고 실행을 만들지 않는다.',
+    content: {
+      'application/json': {
+        examples: {
+          AUTH_FAILED: {
+            summary: '웹훅 인증 실패',
+            value: {
+              error: {
+                code: 'AUTH_FAILED',
+                message: 'Authentication failed',
+              },
+            },
+          },
+          WEBCHAT_IDENTITY_INVALID: {
+            summary: '웹채팅 고객 식별 실패(필수 모드)',
+            value: {
+              error: {
+                code: 'WEBCHAT_IDENTITY_INVALID',
+                message: 'Web chat customer identity could not be verified',
+                details: { reason: 'expired' },
+              },
+            },
+          },
+        },
+      },
+    },
   })
   @ApiNotFoundResponse({
     description: '등록된 트리거(endpointPath)를 찾을 수 없음',

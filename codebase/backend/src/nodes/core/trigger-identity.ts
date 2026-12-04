@@ -1,0 +1,59 @@
+// 근거: [웹채팅 고객 식별 「트리거 출력 identity」](CLE-WEBCHAT-IDENTITY#트리거-출력-identity)
+//
+// 웹채팅 인스턴스로 시작한 실행의 입력 최상위 `identity` 모양이다. 웹훅 어댑터(`HooksService`)가 시작 요청 검증
+// 결과로만 채우고 `$trigger.identity` 가 이 값을 그대로 보인다. 채팅 채널 어댑터의 `SetupResult.identity`(봇 계정
+// 정보)와는 다른 값이라 타입 이름을 따로 둔다.
+
+/** 검증에 실패한 사유. 성공한 `identity` 에는 `reason` 키가 없다. */
+export const TRIGGER_IDENTITY_FAILURE_REASONS = [
+  'disabled',
+  'missing',
+  'malformed',
+  'bad_signature',
+  'expired',
+  'future',
+  'secret_unavailable',
+] as const;
+export type TriggerIdentityFailureReason =
+  (typeof TRIGGER_IDENTITY_FAILURE_REASONS)[number];
+
+/** 회원 ID 출처. 검증에 성공했고 인스턴스에 출처가 있을 때만 값이 있다. */
+export interface TriggerIdentitySource {
+  service: 'cafe24';
+  mallId: string;
+}
+
+export interface TriggerIdentity {
+  /** `verified` 가 `true` 일 때만 값이 있다. 받은 문자열 그대로다. */
+  userId: string | null;
+  verified: boolean;
+  /** 검증 방식. 같은 입력의 최상위 `method`(HTTP 메서드)와 이름만 같다. */
+  method: 'hmac' | null;
+  source: TriggerIdentitySource | null;
+  /** `verified` 가 `false` 일 때만 있다. */
+  reason?: TriggerIdentityFailureReason;
+}
+
+/**
+ * 최상위 `identity` 키를 뺀 얕은 사본. 객체가 아니거나 그 키가 없으면 받은 값을 그대로 돌려주고, 받은 값은 바꾸지 않는다.
+ *
+ * `identity` 는 웹훅 어댑터가 웹채팅 시작 검증 결과로만 채우는 칸이다. 호출자가 보낸 같은 이름의 값을 실행 입력에 남기지
+ * 않을 때 쓴다. 웹채팅 시작 요청의 `body.identity`(서명 값이 실행 기록에 남지 않게, REQ-WCIDENT-023)와 수동 실행
+ * 입력의 `identity`(수동 실행에는 `identity` 가 없다)가 그 경우다.
+ */
+export function withoutIdentityKey(
+  value: Record<string, unknown>,
+): Record<string, unknown>;
+export function withoutIdentityKey(value: unknown): unknown;
+export function withoutIdentityKey(value: unknown): unknown {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value) ||
+    !Object.prototype.hasOwnProperty.call(value, 'identity')
+  ) {
+    return value;
+  }
+  const { identity: _removed, ...rest } = value as Record<string, unknown>;
+  return rest;
+}

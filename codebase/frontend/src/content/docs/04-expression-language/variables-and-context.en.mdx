@@ -134,6 +134,14 @@ Access the raw data provided by Webhook, Schedule, or Manual triggers.
 ```
 </Example>
 
+Executions started from the web chat widget also carry `$trigger.identity`, the customer identity the server verified. Its shape is `{ userId, verified, method, source, reason }`. Use `userId` for permission checks only when `verified` is `true`. `identity.method` is the verification method (`hmac`), not the HTTP method. Executions that did not start from web chat have no `identity`, so read it with `?.`.
+
+<Example title="Check whether the customer identity was verified">
+```ts
+{{ $trigger.identity?.verified }}
+```
+</Example>
+
 ## `$thread`: Conversation Thread
 
 A readonly view over **user inputs and AI Agent responses** accumulated during this workflow execution. Independent of an AI Agent node's `contextScope` auto-injection — you can read it from any expression in the workflow.

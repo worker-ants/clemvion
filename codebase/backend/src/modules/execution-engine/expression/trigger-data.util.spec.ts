@@ -55,4 +55,54 @@ describe('extractTriggerData', () => {
     });
     expect(data).toEqual({ body: null });
   });
+
+  // 근거: [표현식 변수 「웹훅 요청 뷰와 환경 변수 주입」](CLE-WF-EXPR-VARS#웹훅-요청-뷰와-환경-변수-주입)
+  describe('identity', () => {
+    const identity = {
+      userId: null,
+      verified: false,
+      method: null,
+      source: null,
+      reason: 'missing',
+    };
+
+    it('웹훅 실행 입력의 최상위 identity 를 옮긴다', () => {
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: { message: 'hi' },
+        method: 'POST',
+        identity,
+      });
+      expect(data).toEqual({
+        body: { message: 'hi' },
+        method: 'POST',
+        identity,
+      });
+    });
+
+    it('identity 가 객체가 아니면 옮기지 않는다', () => {
+      for (const value of [null, 'member.01', ['x'], 1]) {
+        const data = extractTriggerData({
+          __triggerSource: 'webhook',
+          body: {},
+          identity: value,
+        });
+        expect(data).not.toHaveProperty('identity');
+      }
+    });
+
+    it('수동 실행 입력의 identity 는 $trigger 에 오지 않는다', () => {
+      expect(
+        extractTriggerData({
+          __triggerSource: 'manual',
+          parameters: {},
+          identity,
+        }),
+      ).toBeUndefined();
+    });
+
+    it('identity 는 웹훅 판정 키가 아니다(마커 없이 identity 만 있으면 웹훅이 아니다)', () => {
+      expect(extractTriggerData({ identity })).toBeUndefined();
+    });
+  });
 });

@@ -222,6 +222,28 @@ describe('WorkflowsController (execute endpoint)', () => {
     expect(engine.execute).toHaveBeenCalled();
   });
 
+  // 근거: [웹채팅 고객 식별 「트리거 출력 identity」](CLE-WEBCHAT-IDENTITY#트리거-출력-identity) — 수동 실행에는 identity 가 없다.
+  it('수동 실행 입력의 최상위 identity 는 실행 입력에 싣지 않는다', async () => {
+    nodeRepo.findOne.mockResolvedValue({
+      id: 'n',
+      workflowId: 'wf1',
+      category: NodeCategory.TRIGGER,
+      config: { parameters: [] },
+    } as unknown as Node);
+    const input = {
+      memo: 'keep',
+      identity: { userId: 'spoofed', verified: true, method: 'hmac' },
+    };
+
+    await controller.execute('wf1', 'ws', user, mockResponse(), { input });
+
+    const executed = engine.execute.mock.calls[0][1] as Record<string, unknown>;
+    expect(executed).not.toHaveProperty('identity');
+    expect(executed).toMatchObject({ memo: 'keep', __triggerSource: 'manual' });
+    // 받은 본문 객체는 바꾸지 않는다.
+    expect(input).toHaveProperty('identity');
+  });
+
   it('returns 400 when required parameter is missing', async () => {
     nodeRepo.findOne.mockResolvedValue({
       id: 'n',
@@ -367,6 +389,21 @@ describe('WorkflowsController (executeNode endpoint, §1.3)', () => {
         previousExecutionId: 'prev-1',
       },
     );
+  });
+
+  it('단일 노드 실행 입력의 최상위 identity 는 실행 입력에 싣지 않는다', async () => {
+    nodeRepo.findOneBy.mockResolvedValue({
+      id: 'n1',
+      workflowId: 'wf1',
+    } as unknown as Node);
+
+    await controller.executeNode('wf1', 'n1', 'ws', user, mockResponse(), {
+      input: { foo: 1, identity: { userId: 'spoofed', verified: true } },
+    });
+
+    const executed = engine.execute.mock.calls[0][1] as Record<string, unknown>;
+    expect(executed).not.toHaveProperty('identity');
+    expect(executed).toMatchObject({ foo: 1, __triggerSource: 'manual' });
   });
 
   it('passes previousExecutionId undefined when omitted (manual input only)', async () => {

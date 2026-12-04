@@ -70,6 +70,7 @@ import {
 } from './dto/responses/workflow-response.dto';
 import { CurrentUser, WorkspaceId } from '../../common/decorators';
 import type { JwtPayload } from '../../common/decorators';
+import { withoutIdentityKey } from '../../nodes/core/trigger-identity';
 
 @ApiTags('Workflows')
 @ApiBearerAuth('access-token')
@@ -341,8 +342,10 @@ export class WorkflowsController {
     // record `meta.source: 'manual'` deterministically (CONVENTIONS
     // Principle 2). The marker is stripped by the handler before the
     // structured output is exposed to expression resolvers.
+    // 최상위 `identity` 는 웹채팅 시작 검증만 채운다. 수동 실행 입력으로는 넣을 수 없다
+    // ([웹채팅 고객 식별 「트리거 출력 identity」](CLE-WEBCHAT-IDENTITY#트리거-출력-identity)).
     const executionInput = {
-      ...(body?.input ?? {}),
+      ...withoutIdentityKey(body?.input ?? {}),
       __triggerSource: 'manual' as const,
       parameters,
     };
@@ -434,8 +437,9 @@ export class WorkflowsController {
       }
     }
 
+    // 최상위 `identity` 는 웹채팅 시작 검증만 채운다(워크플로우 실행과 같다).
     const executionInput = {
-      ...(body?.input ?? {}),
+      ...withoutIdentityKey(body?.input ?? {}),
       __triggerSource: 'manual' as const,
     };
     const executionId = await this.executionEngineService.execute(
