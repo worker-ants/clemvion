@@ -8,6 +8,8 @@ import { TriggersService } from './triggers.service';
 import { ChatChannelBinderService } from './chat-channel-binder.service';
 import { TriggerResourceReleaserService } from './trigger-resource-releaser.service';
 import { NotificationSigningSecretService } from './notification-signing-secret.service';
+import { WebChatIdentitySecretService } from './webchat-identity-secret.service';
+import { Integration } from '../integrations/entities/integration.entity';
 import { Trigger } from './entities/trigger.entity';
 import { withTransactionMock } from './__test-utils__/trigger-transaction-mock';
 import { Execution } from '../executions/entities/execution.entity';
@@ -70,6 +72,7 @@ describe('TriggersService.rotateBotToken — 감사 기록 위치', () => {
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({
@@ -92,6 +95,11 @@ describe('TriggersService.rotateBotToken — 감사 기록 위치', () => {
         },
         {
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {

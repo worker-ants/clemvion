@@ -51,3 +51,30 @@ export class TriggerIssuedSecretsDto {
   @ApiPropertyOptional({ example: 'itk_...', readOnly: true })
   interactionToken?: string;
 }
+
+// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api)
+/** 웹채팅 고객 식별 시크릿 발급 · 교체 결과. */
+export class WebChatIdentityRotateSecretDto {
+  /** 새 고객 식별 시크릿(`wci_*`) 평문 — 이 응답에서만 보인다. 호스트 서버에만 두고 브라우저 코드에는 넣지 않는다. */
+  @ApiProperty({ example: 'wci_...', readOnly: true })
+  secret: string;
+
+  /** 새 시크릿의 마스킹 값(`***<끝 4자>`). 트리거 조회 응답의 `config.interaction.identity.maskedSecret` 과 같다. */
+  @ApiProperty({ example: '***1a2b' })
+  maskedSecret: string;
+
+  /** 발급 · 교체 시각. 트리거 조회 응답의 `config.interaction.identity.issuedAt` 과 같다. */
+  @ApiProperty({ format: 'date-time', example: '2026-12-04T03:14:00.000Z' })
+  issuedAt: string;
+
+  /**
+   * 직전 시크릿의 유예 끝 시각(발급 · 교체 시각 + 24시간). 첫 발급이거나 `revokePrevious: true` 로 바로 지웠으면 `null` 이다.
+   */
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2026-12-05T03:14:00.000Z',
+  })
+  previousExpiresAt: string | null;
+}

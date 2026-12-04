@@ -8,6 +8,7 @@ import { Execution } from '../executions/entities/execution.entity';
 import { Schedule } from '../schedules/entities/schedule.entity';
 import { AuthConfig } from '../auth-configs/entities/auth-config.entity';
 import { Workflow } from '../workflows/entities/workflow.entity';
+import { Integration } from '../integrations/entities/integration.entity';
 import { TriggersController } from './triggers.controller';
 import { TriggersService } from './triggers.service';
 import {
@@ -21,6 +22,7 @@ import {
 import { ChatChannelBinderService } from './chat-channel-binder.service';
 import { TriggerResourceReleaserService } from './trigger-resource-releaser.service';
 import { NotificationSigningSecretService } from './notification-signing-secret.service';
+import { WebChatIdentitySecretService } from './webchat-identity-secret.service';
 import { TRIGGER_RESOURCE_RELEASER } from './trigger-resource-release';
 import { ChatChannelModule } from '../chat-channel/chat-channel.module';
 import { SecretStoreModule } from '../secret-store/secret-store.module';
@@ -34,6 +36,9 @@ import { SchedulesModule } from '../schedules/schedules.module';
       Schedule,
       AuthConfig,
       Workflow,
+      // 웹채팅 고객 식별의 회원 id 출처(`interaction.identity.memberSource`)가 같은 워크스페이스의 조직 Cafe24 연동인지
+      // 확인하는 읽기 전용 조회(REQ-WCIDENT-035).
+      Integration,
     ]),
     // AuditLogsModule: trigger.* CRUD 감사 기록 (1-auth §4.1).
     AuditLogsModule,
@@ -69,6 +74,8 @@ import { SchedulesModule } from '../schedules/schedules.module';
     },
     // 알림 서명 시크릿의 판정 · 쓰기 · 보상. `TriggersService` 에서 떼어낸 것이라 export 하지 않는다(NERV Task `CLE-T-EQDYC1`).
     NotificationSigningSecretService,
+    // 웹채팅 고객 식별 시크릿의 발급 · 교체와 해제 뒤 정리. 같은 이유로 export 하지 않는다(NERV Task `CLE-T-95Q05C`).
+    WebChatIdentitySecretService,
     NotificationSecretRotatorService,
     ChatChannelTokenRotatorService,
   ],

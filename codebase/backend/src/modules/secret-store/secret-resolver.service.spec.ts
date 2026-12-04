@@ -590,6 +590,48 @@ describe('SecretResolverService', () => {
     });
   });
 
+  // 웹채팅 고객 식별 시크릿 교체(`WebChatIdentitySecretService.rotate`)가 트리거 설정 잠금을 쥔 트랜잭션 안에서 현재
+  // 값을 읽어 직전 참조로 옮긴다(NERV Task `CLE-T-95Q05C`). 넘기지 않으면 풀에서 연결을 하나 더 빌린다.
+  describe('resolve — manager', () => {
+    it('manager 를 넘기면 주입된 저장소를 건드리지 않고 매니저의 저장소에서 읽는다', async () => {
+      const injected = createInMemoryRepository();
+      const inTx = createInMemoryRepository();
+      const injectedFindOne = jest.spyOn(injected, 'findOne');
+      const getRepository = jest.fn(() => inTx);
+      const manager = { getRepository } as unknown as EntityManager;
+      const svc = new SecretResolverService(
+        injected,
+        createConfigService(validKey),
+      );
+      svc.onModuleInit();
+      const ref = 'secret://triggers/abc/identity-signing';
+      await svc.rotate(ref, 'ws-1', 'in-tx', manager);
+
+      await expect(svc.resolve(ref, manager)).resolves.toBe('in-tx');
+      expect(getRepository).toHaveBeenCalledWith(SecretStore);
+      expect(injectedFindOne).not.toHaveBeenCalled();
+    });
+
+    it('manager 의 저장소에 행이 없으면 NotFoundException 이다', async () => {
+      const injected = createInMemoryRepository();
+      const inTx = createInMemoryRepository();
+      const manager = {
+        getRepository: jest.fn(() => inTx),
+      } as unknown as EntityManager;
+      const svc = new SecretResolverService(
+        injected,
+        createConfigService(validKey),
+      );
+      svc.onModuleInit();
+      const ref = 'secret://triggers/abc/identity-signing';
+      await svc.store(ref, 'ws-1', 'only-injected');
+
+      await expect(svc.resolve(ref, manager)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
   // 알림 해제 뒤 정리(`NotificationSigningSecretService.deleteAfterUnset`)가 트리거 설정 잠금을 쥔 트랜잭션의 매니저를
   // 넘긴다(NERV Task `CLE-T-919WVA`). 넘기지 않으면 풀에서 연결을 하나 더 빌린다.
   describe('delete', () => {

@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-REFSCOPE"
 title: "데이터 모델 개요 — 참조의 소속"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "da9fc49de12d4a0277ac6cd87a02beb1b2829acd1347270a58403ed5f382addf"
+content_hash: "f285fd93357e9f3d719c719f89152a48367560ef9b1f4c85edbcd47d3a3d8c4c"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-95Q05C"
 source_paths: []
-mirror_sha256: "c3c8fdeb9a1a7546ff0fb3e478ecd31890e8e107dde05b56da67232676a08f6c"
-etag: "sha256-62e77fc15c4d807c8f3ae5af3d68bd0c03a973a34846cd525a93df5ad30b7eb5"
+mirror_sha256: "185021c53817d40902205d9e92b3ab398a7a0d3d261dc9d5d39c7e3d1a1f0a62"
+etag: "sha256-b9f6c0be5ba123644589b3feffd0def16fdb1cc6eebb4ec0390923adaaf15139"
 ---
 ## 개요
 
@@ -22,9 +22,9 @@ etag: "sha256-62e77fc15c4d807c8f3ae5af3d68bd0c03a973a34846cd525a93df5ad30b7eb5"
 
 ## 참조의 소속
 
-참조의 소속(reference ownership)은 요청 본문이 가리키는 행의 범위를 정하는 공통 규칙이다. 클라이언트가 요청 본문으로 보내 컬럼에 저장되는 참조 id 는 요청자의 워크스페이스에 있는 행만 가리킨다. 노드 `config` 안에 저장되는 통합 참조 id 도 같다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)). 워크플로우 안의 구조 참조는 같은 워크플로우의 행만 가리킨다. 구조 참조는 노드의 `container_id`·`tool_owner_id`, 연결선 끝점, 캔버스 저장이 새 노드로 싣는 노드 `id` 다.
+참조의 소속(reference ownership)은 요청 본문이 가리키는 행의 범위를 정하는 공통 규칙이다. 클라이언트가 요청 본문으로 보내 컬럼에 저장되는 참조 id 는 요청자의 워크스페이스에 있는 행만 가리킨다. 노드 `config` 안에 저장되는 통합 참조 id 와 절차집 참조 id 도 같다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)). 워크플로우 안의 구조 참조는 같은 워크플로우의 행만 가리킨다. 구조 참조는 노드의 `container_id`·`tool_owner_id`, 연결선 끝점, 캔버스 저장이 새 노드로 싣는 노드 `id` 다.
 
-서버는 이 규칙을 어긴 요청을 저장 전에 거부한다. 실행 경로나 조회 경로가 워크스페이스로 거르는지에 기대지 않는다. 저장이 첫 방어선이다. 노드 `config` 안의 통합 참조만은 복제·가져오기·버전 복원에서 거부하지 않고 비운다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)).
+서버는 이 규칙을 어긴 요청을 저장 전에 거부한다. 실행 경로나 조회 경로가 워크스페이스로 거르는지에 기대지 않는다. 저장이 첫 방어선이다. 노드 `config` 안의 통합 참조와 절차집 참조만은 복제·가져오기·버전 복원에서 거부하지 않고 비운다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)).
 
 저장 뒤에는 DB 의 복합 FK 가 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열일곱 참조를 한 번 더 막는다. 실행 엔진은 진입(`execute()`) 한 곳에서 워크플로우가 실행을 시작하는 워크스페이스에 있는지 대조한다. 저장 경계 이전에 남은 트리거 · 스케줄 행을 위해 둔 방어선이고 DB 제약 뒤에도 남긴다. 엔진 안의 다른 읽기(재개, 실행 구동 등)는 여전히 워크플로우를 id 로 읽는다([저장된 교차 행 점검](#저장된-교차-행-점검)).
 
@@ -39,6 +39,8 @@ etag: "sha256-62e77fc15c4d807c8f3ae5af3d68bd0c03a973a34846cd525a93df5ad30b7eb5"
 | 캔버스 저장 `nodes[].containerId`·`nodes[].toolOwnerId`·`edges[].sourceNodeId`·`edges[].targetNodeId` | Node | **이번 페이로드의 노드**. 저장 뒤 워크플로우의 노드가 정확히 그 집합이다 |
 | 캔버스 저장 `nodes[].id` 가운데 이 워크플로우에 없는 것 | — | 어느 행도 쓰지 않는 id(새 노드)여야 한다. 다른 행이 쓰는 id 면 거부하고 그 행을 덮어쓰지 않는다 |
 | 노드 `config` 안의 통합 참조([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 목록의 자리). 노드 생성·수정과 캔버스 저장은 거부하고 가져오기·복제·버전 복원은 비운다 | Integration | 워크스페이스. 개인 통합이면 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과해야 한다. 새로 넣거나 바꾼 참조만 보고 표현식 참조는 판정하지 않는다 |
+| SOP 에이전트 노드 `config.procedureBookId`([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 목록의 자리). 거부와 비우기는 위 행과 같다 | ProcedureBook | 워크스페이스. 개인 통합 판정은 없다 |
+| 트리거 생성·수정 `interaction.identity.memberSource.integrationId`([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)) | Integration(Cafe24) | 워크스페이스. 조직 통합(공개 범위 `organization`)만 받는다. 없는 통합 · 다른 워크스페이스 통합 · 개인 통합을 구분하지 않는다. 트리거 `config` JSONB 안의 값이라 DB 제약은 없다 |
 
 거부 응답은 다음과 같다.
 
@@ -48,6 +50,8 @@ etag: "sha256-62e77fc15c4d807c8f3ae5af3d68bd0c03a973a34846cd525a93df5ad30b7eb5"
 - 예외 2: 트리거 `authConfigId` 는 400 `AUTH_CONFIG_NOT_FOUND` 다([에러 코드 규약과 카탈로그 §트리거 인증 설정 연결](../CLE-API/CLE-API-ERRCODES.md#614-트리거-인증-설정-연결-도메인-문서-참조)).
 - 예외 3: 어시스턴트 세션 생성 `workflowId` 는 404 `WORKFLOW_NOT_FOUND` 다([에러 코드 규약과 카탈로그 §AI 어시스턴트 세션 API](../CLE-API/CLE-API-ERRCODES.md#619-ai-어시스턴트-세션-api-도메인-문서-참조)). 이 코드는 어시스턴트 세션 API 에서만 쓴다. 같은 API 의 조회 파라미터 검사는 [AI 어시스턴트 스트리밍과 세션 API 「세션 REST API」](../CLE-WF/CLE-WF-ASSIST-PROTO.md#세션-rest-api) 가 정한다.
 - 없는 id 와 다른 워크스페이스의 id 를 구분하지 않는다.
+
+절차집 API 의 요청 본문에는 다른 행을 가리키는 id 가 없다. 절차집과 버전은 경로 파라미터로 정하고 템플릿은 고정 키(`templateKey`)로 고른다([절차집 — 화면과 API 「요청」](../CLE-SOP/CLE-SOP-BOOK-UI.md#요청)).
 
 현재 구현은 버전 복원 경로(`skipLegacyDataGates`)에서도 캔버스 저장의 참조 검사를 건너뛰지 않는다. 이 검사는 옛 데이터 호환 게이트가 아니라 워크스페이스 경계이기 때문이다(`workflows.service.ts`). 통합 참조도 복원에서 검사하지만 거절하지 않고 [노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 대로 비운다. 결정의 근거와 이 규칙 밖에 남긴 것은 [Rationale](#본문-참조-id-도-저장-전에-소속을-본다) 에 있다.
 

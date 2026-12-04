@@ -123,12 +123,15 @@ export class UpdateTriggerDto {
    *
    * `triggerToken` 은 요청으로 받지 않고 서버가 정한다. `tokenStrategy` 가 `per_trigger` 가 아니게 되면 저장된 토큰을 지우고
    * 그 토큰으로 연 SSE 스트림을 닫는다. `enabled=false` 면 토큰은 남기고 스트림만 닫는다.
+   *
+   * `identity` 만 통째 교체의 예외다. 저장된 값 위에 합치고 서버 상태 키는 행의 값을 쓴다. `null` 해제면 고객 식별 시크릿도
+   * 커밋 뒤 지운다.
    */
   @ApiPropertyOptional({
     type: () => InteractionConfigDto,
     nullable: true,
     description:
-      'EIA 인터랙션 설정. 보내면 객체를 통째로 교체한다. null 을 보내면 인터랙션 설정을 해제하고 저장된 `config.interaction` 키(트리거 단위 토큰 포함)를 지운다. 생략하면 그대로 둔다.',
+      'EIA 인터랙션 설정. 보내면 객체를 통째로 교체한다. 단 `identity` 는 저장된 값 위에 합친다(생략하면 유지). null 을 보내면 인터랙션 설정을 해제하고 저장된 `config.interaction` 키(트리거 단위 토큰 · 고객 식별 설정과 시크릿 포함)를 지운다. 생략하면 그대로 둔다.',
   })
   @IsOptional()
   @IsObject()

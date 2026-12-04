@@ -184,6 +184,13 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   'UpdateWorkflowDto.folderId': {
     checkedAt: ['modules/workflows/workflows.service.ts#update'],
   },
+  // 생성 · 수정 공용 중첩 DTO 라 두 자리에서 검사한다(REQ-WCIDENT-035).
+  'WebChatMemberSourceDto.integrationId': {
+    checkedAt: [
+      'modules/triggers/triggers.service.ts#create',
+      'modules/triggers/triggers.service.ts#update',
+    ],
+  },
 
   // ── 범위 밖 ──
   'AssistantMessageRequestDto.llmConfigId': {

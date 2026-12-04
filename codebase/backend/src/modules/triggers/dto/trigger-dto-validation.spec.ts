@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { CreateTriggerDto } from './create-trigger.dto';
 import { UpdateTriggerDto } from './update-trigger.dto';
 import { WebChatAppearanceDto } from './web-chat-appearance.dto';
+import { WebChatIdentityRotateSecretRequestDto } from './web-chat-identity.dto';
 import { QueryTriggerDto } from './query-trigger.dto';
 import { CustomValidationPipe } from '../../../common/pipes/validation.pipe';
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
@@ -1179,5 +1180,140 @@ describe('[9Q304H] JSONB 하위 필드의 null 거부', () => {
     expect(
       await chatChannelErrorFor(UpdateTriggerDto, { provider: 'telegram' }),
     ).toBeUndefined();
+  });
+});
+
+// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
+//       [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064
+describe('InteractionConfigDto.identity — 요청은 mode · memberSource 만 받는다', () => {
+  const interactionErrorFor = async (
+    Dto: typeof CreateTriggerDto | typeof UpdateTriggerDto,
+    interaction: unknown,
+  ) => {
+    const errors = await validate(
+      plainToInstance(Dto, { ...baseCreate, interaction }),
+      VALIDATE_OPTIONS,
+    );
+    return errors.find((e) => e.property === 'interaction');
+  };
+  const identityError = async (
+    Dto: typeof CreateTriggerDto | typeof UpdateTriggerDto,
+    identity: unknown,
+  ) =>
+    (
+      await interactionErrorFor(Dto, { enabled: true, identity })
+    )?.children?.find((c) => c.property === 'identity');
+
+  it.each([CreateTriggerDto, UpdateTriggerDto])(
+    '%p — mode 와 memberSource 를 받는다',
+    async (Dto) => {
+      expect(
+        await interactionErrorFor(Dto, {
+          enabled: true,
+          identity: {
+            mode: 'required',
+            memberSource: { service: 'cafe24', integrationId: VALID_UUID },
+          },
+        }),
+      ).toBeUndefined();
+    },
+  );
+
+  it('identity 를 빼도 통과한다', async () => {
+    expect(
+      await interactionErrorFor(UpdateTriggerDto, { enabled: true }),
+    ).toBeUndefined();
+  });
+
+  it('identity: null 이면 isDefined 위반이다', async () => {
+    const err = await identityError(UpdateTriggerDto, null);
+    expect(Object.keys(err?.constraints ?? {})).toContain('isDefined');
+  });
+
+  it('mode: null 이면 isDefined 위반이다', async () => {
+    const err = await identityError(UpdateTriggerDto, { mode: null });
+    expect(
+      Object.keys(
+        err?.children?.find((c) => c.property === 'mode')?.constraints ?? {},
+      ),
+    ).toContain('isDefined');
+  });
+
+  it('mode 가 off · optional · required 밖이면 거부한다', async () => {
+    const err = await identityError(UpdateTriggerDto, { mode: 'strict' });
+    expect(
+      Object.keys(
+        err?.children?.find((c) => c.property === 'mode')?.constraints ?? {},
+      ),
+    ).toContain('isIn');
+  });
+
+  it('memberSource: null 은 받는다(출처를 지운다)', async () => {
+    expect(
+      await identityError(UpdateTriggerDto, { memberSource: null }),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'service 가 cafe24 가 아님',
+      { service: 'makeshop', integrationId: VALID_UUID },
+    ],
+    [
+      'integrationId 가 UUID 가 아님',
+      { service: 'cafe24', integrationId: 'x' },
+    ],
+    ['integrationId 없음', { service: 'cafe24' }],
+  ])('memberSource — %s 이면 거부한다', async (_label, memberSource) => {
+    expect(
+      await identityError(UpdateTriggerDto, { memberSource }),
+    ).toBeDefined();
+  });
+
+  it.each(['maskedSecret', 'issuedAt', 'previousExpiresAt', 'secret'])(
+    '서버 키 · 그 밖의 키(%s)는 whitelist 가 거부한다',
+    async (key) => {
+      const err = await identityError(UpdateTriggerDto, {
+        mode: 'off',
+        [key]: 'x',
+      });
+      expect(
+        Object.keys(
+          err?.children?.find((c) => c.property === key)?.constraints ?? {},
+        ),
+      ).toContain('whitelistValidation');
+    },
+  );
+});
+
+describe('WebChatIdentityRotateSecretRequestDto', () => {
+  it.each([{}, { revokePrevious: true }, { revokePrevious: false }])(
+    '통과 — %p',
+    async (body) => {
+      expect(
+        await validate(
+          plainToInstance(WebChatIdentityRotateSecretRequestDto, body),
+          VALIDATE_OPTIONS,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('revokePrevious 가 boolean 이 아니면 거부한다', async () => {
+    const errors = await validate(
+      plainToInstance(WebChatIdentityRotateSecretRequestDto, {
+        revokePrevious: 'yes',
+      }),
+      VALIDATE_OPTIONS,
+    );
+    expect(errors.find((e) => e.property === 'revokePrevious')).toBeDefined();
+  });
+
+  it('그 밖의 키는 거부한다', async () => {
+    const errors = await validate(
+      plainToInstance(WebChatIdentityRotateSecretRequestDto, { secret: 'x' }),
+      VALIDATE_OPTIONS,
+    );
+    expect(errors.find((e) => e.property === 'secret')).toBeDefined();
   });
 });

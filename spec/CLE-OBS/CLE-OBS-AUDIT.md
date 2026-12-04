@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDIT"
 title: "감사 로그"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
-requirements: ["REQ-AUDIT-001", "REQ-AUDIT-002", "REQ-AUDIT-003", "REQ-AUDIT-004", "REQ-AUDIT-005", "REQ-AUDIT-006", "REQ-AUDIT-007", "REQ-AUDIT-008", "REQ-AUDIT-009", "REQ-AUDIT-010", "REQ-AUDIT-011", "REQ-AUDIT-012", "REQ-AUDIT-013", "REQ-AUDIT-014", "REQ-AUDIT-015", "REQ-AUDIT-016", "REQ-AUDIT-017", "REQ-AUDIT-019", "REQ-AUDIT-020", "REQ-AUDIT-021", "REQ-AUDIT-022", "REQ-AUDIT-023", "REQ-AUDIT-024", "REQ-AUDIT-025", "REQ-AUDIT-026", "REQ-AUDIT-027", "REQ-AUDIT-028", "REQ-AUDIT-029", "REQ-AUDIT-030", "REQ-AUDIT-031", "REQ-AUDIT-032"]
+requirements: ["REQ-AUDIT-001", "REQ-AUDIT-002", "REQ-AUDIT-003", "REQ-AUDIT-004", "REQ-AUDIT-005", "REQ-AUDIT-006", "REQ-AUDIT-007", "REQ-AUDIT-008", "REQ-AUDIT-009", "REQ-AUDIT-010", "REQ-AUDIT-011", "REQ-AUDIT-012", "REQ-AUDIT-013", "REQ-AUDIT-014", "REQ-AUDIT-015", "REQ-AUDIT-016", "REQ-AUDIT-017", "REQ-AUDIT-019", "REQ-AUDIT-020", "REQ-AUDIT-021", "REQ-AUDIT-022", "REQ-AUDIT-023", "REQ-AUDIT-024", "REQ-AUDIT-025", "REQ-AUDIT-026", "REQ-AUDIT-027", "REQ-AUDIT-028", "REQ-AUDIT-029", "REQ-AUDIT-030", "REQ-AUDIT-031", "REQ-AUDIT-032", "REQ-AUDIT-033"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "8e92697992529e0450daaadd37bd8a8f58a444130283d83d0a7b08ae817b233c"
+content_hash: "4cbc9e130823a01773dbe922dcab8af9aed3cd7e7ea2202739d9e6314f9714e7"
 read_as: "approved_fallback"
-task: "CLE-T-DD7Y00"
+task: "CLE-T-95Q05C"
 source_paths: ["spec/1-data-model.md", "spec/5-system/1-auth.md", "spec/conventions/audit-actions.md", "spec/data-flow/1-audit.md"]
-mirror_sha256: "ec6360282a14c78e3b6248d4da9cc3b1c13d02ad30dbd6f61a99bb5007064789"
-etag: "sha256-345ceee989c3945e682318dd45459f79bfb2a9835a958143abb5ade9ca9ab712"
+mirror_sha256: "f19286c256ecf43b4a29ab2ed47f2e3acbc8efedb790a5dc9118d08212ce0549"
+etag: "sha256-aec682ee4f4fdaddffbe23d42d0bc341ae136276992eb6a987307672b502e344"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/1-auth.md` (§4, Rationale 4.1.B), `spec/data-flow/1-audit.md`, `spec/1-data-model.md` (§2.18), `spec/conventions/audit-actions.md` (§3 레지스트리의 구현 상태와 기록 규칙) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -75,13 +75,14 @@ etag: "sha256-345ceee989c3945e682318dd45459f79bfb2a9835a958143abb5ade9ca9ab712"
 - REQ-AUDIT-030 WHILE 서버 인스턴스가 여럿인 동안 THE SYSTEM SHALL 로그인 이력 보존 배치를 전역에서 한 번만 실행한다. (원본: data-flow/1-audit §3)
 - REQ-AUDIT-031 IF 로그인 이력 보존 배치의 삭제가 실패하면 THE SYSTEM SHALL 예외를 흡수하고 로그만 남긴다. (원본: data-flow/1-audit §3)
 - REQ-AUDIT-032 WHEN 트리거 생성이나 수정(PATCH)이 일회성 평문(첫 알림 서명 시크릿, 트리거 단위 토큰)을 발급하면 THE SYSTEM SHALL 그 요청의 `trigger.created` · `trigger.updated` 행 `details.issuedSecrets` 에 발급한 비밀의 종류 이름만 싣고 평문은 싣지 않는다.
+- REQ-AUDIT-033 WHEN 웹채팅 고객 식별 시크릿을 발급하거나 교체하면 THE SYSTEM SHALL `trigger.identity_secret_rotated` 로 남기고 `details.firstIssue` 로 첫 발급인지, `details.revokePrevious` 로 직전 시크릿을 바로 지웠는지 구분하며 평문은 싣지 않는다.
 
 ## 하위 문서
 
 | 문서 | 내용 | 맡는 요구사항 |
 | --- | --- | --- |
 | [감사 로그 — 기록과 조회](CLE-OBS-AUDIT-RECORD.md) | `AuditLogsService.record` 기록 계약, 워크스페이스 귀속, 조회 API 와 읽는 쪽 계약, `AuditLog` 데이터 | REQ-AUDIT-001 ~ 008, REQ-AUDIT-014 ~ 017 |
-| [감사 로그 — 감사 액션 카탈로그](CLE-OBS-AUDIT-CATALOG.md) | 감사 액션 단일 목록(기록 위치 · `details` · 상태)과 카탈로그 규칙(워크스페이스 삭제, 짝 리소스, 트리거 시크릿 교체, 레거시 행, 기록하지 않는 워크플로우 동작, 커버리지 갭) | REQ-AUDIT-009 ~ 013, REQ-AUDIT-032 |
+| [감사 로그 — 감사 액션 카탈로그](CLE-OBS-AUDIT-CATALOG.md) | 감사 액션 단일 목록(기록 위치 · `details` · 상태)과 카탈로그 규칙(워크스페이스 삭제, 짝 리소스, 트리거 시크릿 교체, 레거시 행, 기록하지 않는 워크플로우 동작, 커버리지 갭) | REQ-AUDIT-009 ~ 013, REQ-AUDIT-032 · 033 |
 | [감사 로그 — 로그인 이력](CLE-OBS-AUDIT-LOGIN.md) | 로그인 이력 이벤트, 기록 계약, 조회 API, 보존 배치 | REQ-AUDIT-020 ~ 031 |
 
 이 문서의 보존 절이 REQ-AUDIT-019 를 맡는다. 하위 문서의 코드 경로는 따로 적지 않으면 `codebase/backend/src/modules/` 아래 경로다.
@@ -186,3 +187,11 @@ NERV Task `CLE-T-N93N9K` 에서 사람이 정했다. 그전에는 보존 정책�
 - **워크스페이스별 보존 설정**: 지금은 워크스페이스마다 기간을 달리 둘 기준이 없다. 요금제처럼 워크스페이스를 가르는 구분이 생기면 다시 본다.
 - **계속 무제한으로 둔다**: 테이블이 끝없이 커진다. 지우지 않는다는 규칙은 정책이 정해질 때까지 둔 임시 규칙이었다.
 - **잘못된 환경 변수 값이면 부팅을 실패시킨다**: 위 근거로 택하지 않았다. 부가 작업의 설정 실수가 서비스 전체를 멈춘다.
+
+### 고객 식별 시크릿의 발급과 교체를 한 action 으로 남긴다
+
+결정일: 2026-12-04
+
+웹채팅 고객 식별 시크릿은 엔드포인트 하나(`POST /api/triggers/:id/identity/rotate-secret`)가 없으면 발급하고 있으면 교체한다([시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#발급과-교체를-한-엔드포인트로-둔다)). 그래서 감사 action 도 `trigger.identity_secret_rotated` 하나로 두고 첫 발급은 `details.firstIssue` 로 가른다. 이름은 같은 트리거의 `trigger.notification_secret_rotated` 와 같은 꼴이다. 첫 발급을 `details` 로 가르는 방식은 WebAuthn 첫 등록을 `details.firstCredential` 로 가르는 REQ-AUDIT-007 과 같다. 유예 없이 직전 시크릿을 지운 교체는 유출 대응일 수 있어 `details.revokePrevious` 로 따로 남긴다.
+
+기각한 대안은 첫 발급용 `trigger.identity_secret_issued` 를 따로 두는 안이다. 엔드포인트 하나가 결과에 따라 두 action 가운데 하나를 고르게 되고 감사 로그를 거르는 사람도 두 action 을 함께 걸어야 한다.

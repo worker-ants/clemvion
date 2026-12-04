@@ -54,7 +54,9 @@ import {
 import {
   NotificationRotateSecretDto,
   InteractionRevokeTokenDto,
+  WebChatIdentityRotateSecretDto,
 } from './dto/responses/trigger-secret-issue-response.dto';
+import { WebChatIdentityRotateSecretRequestDto } from './dto/web-chat-identity.dto';
 
 /**
  * Swagger description SoT — `create` · `update` 두 엔드포인트의 409 설명을 한 곳에서 관리한다
@@ -245,6 +247,43 @@ export class TriggersController {
       id,
       workspaceId,
       userId,
+    );
+  }
+
+  // 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api) REQ-WCIDENT-003 · REQ-WCIDENT-004
+  @Post(':id/identity/rotate-secret')
+  @Roles('admin')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '웹채팅 고객 식별 시크릿 발급 · 교체',
+    description:
+      '웹채팅 인스턴스(인터랙션을 켠 웹훅 트리거)의 고객 식별 시크릿(`wci_*`)을 발급하거나 교체합니다. 시크릿이 없으면 처음 발급하고, 있으면 새 값으로 교체하면서 직전 시크릿을 24시간 동안 함께 받습니다. `revokePrevious: true` 면 직전 시크릿을 바로 지웁니다. 유예 중 다시 교체하면 유예를 새로 시작하고 그 전의 직전 시크릿은 지웁니다. 응답의 `secret` 평문은 이 응답에서만 보이므로 호스트 서버에 바로 배포해야 합니다.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkWrappedResponse(WebChatIdentityRotateSecretDto, {
+    description:
+      '새 시크릿(평문 1회) · 마스킹 값 · 발급 시각 · 직전 시크릿 유예 끝 시각',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'VALIDATION_ERROR — 웹채팅 인스턴스(인터랙션을 켠 웹훅 트리거)가 아님, :id 가 UUID 형식이 아님, 본문 검증 실패(`revokePrevious` 가 boolean 이 아님 · 알 수 없는 키)',
+  })
+  @ApiUnauthorizedResponse({ description: '인증 실패' })
+  @ApiForbiddenResponse({ description: forbiddenForRole('admin') })
+  @ApiNotFoundResponse({
+    description: 'RESOURCE_NOT_FOUND — Trigger 없음(처리 중 삭제된 경우 포함)',
+  })
+  async rotateIdentitySecret(
+    @Param('id', ParseUUIDPipe) id: string,
+    @WorkspaceId() workspaceId: string,
+    @CurrentUser('sub') userId: string,
+    @Body() body: WebChatIdentityRotateSecretRequestDto,
+  ): Promise<WebChatIdentityRotateSecretDto> {
+    return this.triggersService.rotateIdentitySecret(
+      id,
+      workspaceId,
+      userId,
+      body?.revokePrevious === true,
     );
   }
 

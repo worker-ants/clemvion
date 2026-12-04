@@ -48,13 +48,19 @@ import {
 import { SecretResolverService } from '../secret-store/secret-resolver.service';
 import { buildSecretRef } from '../secret-store/secret-ref';
 import { newPerTriggerToken } from '../external-interaction/per-trigger-token';
-import type { TriggerIssuedSecretsDto } from './dto/responses/trigger-secret-issue-response.dto';
+import type {
+  TriggerIssuedSecretsDto,
+  WebChatIdentityRotateSecretDto,
+} from './dto/responses/trigger-secret-issue-response.dto';
 import { NotificationSigningSecretService } from './notification-signing-secret.service';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { omitUndefined } from '../../common/utils/omit-undefined';
 import { redactErrorText } from '../../shared/utils/sanitize-error-message';
-import { assertReferenceInScope } from '../../common/utils/reference-in-scope';
+import {
+  assertReferenceInScope,
+  throwInvalidReferences,
+} from '../../common/utils/reference-in-scope';
 import { ErrorCode } from '../../nodes/core/error-codes';
 import {
   assertChatChannelAlreadySetUp,
@@ -76,6 +82,15 @@ import { ChatChannelBinderService } from './chat-channel-binder.service';
 import { TriggerResourceReleaserService } from './trigger-resource-releaser.service';
 import { SecretWriteJournal, type PriorSecret } from './secret-write-journal';
 import { buildTriggerListOrderBy } from './triggers-list-sort';
+import {
+  hasWebChatIdentitySecret,
+  isWebChatInstance,
+  mergeWebChatIdentity,
+  pickStoredWebChatIdentity,
+  requestedModeNeedsSecret,
+} from './webchat-identity-secret';
+import { WebChatIdentitySecretService } from './webchat-identity-secret.service';
+import { Integration } from '../integrations/entities/integration.entity';
 
 export type TriggerDetail = Trigger & {
   cronExpression?: string;
@@ -173,7 +188,13 @@ function stripChatChannelSecrets(
 function stripInteractionSecrets(
   interaction: Record<string, unknown>,
 ): Record<string, unknown> {
-  return omitKeys(interaction, CONFIG_KEY_AXES.interaction.stripKeys);
+  const stripped = omitKeys(interaction, CONFIG_KEY_AXES.interaction.stripKeys);
+  // `identity` 객체는 저장 다섯 키만 싣는다. 평문 · 참조는 저장하지 않지만 어느 경로로 들어와도 응답에는 내보내지 않는다
+  // ([웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)).
+  // 객체가 아닌 값은 저장 경로가 만들지 않으므로 표의 `expose` 대로 그대로 둔다.
+  const identity = pickStoredWebChatIdentity(stripped.identity);
+  if (identity) stripped.identity = identity;
+  return stripped;
 }
 
 /**
@@ -301,6 +322,8 @@ export class TriggersService {
     private readonly authConfigRepository: Repository<AuthConfig>,
     @InjectRepository(Workflow)
     private readonly workflowRepository: Repository<Workflow>,
+    @InjectRepository(Integration)
+    private readonly integrationRepository: Repository<Integration>,
     private readonly channelAdapterRegistry: ChannelAdapterRegistry,
     private readonly configService: ConfigService,
     private readonly secrets: SecretResolverService,
@@ -309,6 +332,7 @@ export class TriggersService {
     private readonly chatChannelBinder: ChatChannelBinderService,
     private readonly resourceReleaser: TriggerResourceReleaserService,
     private readonly notificationSigning: NotificationSigningSecretService,
+    private readonly identitySecret: WebChatIdentitySecretService,
   ) {}
 
   async findAll(
@@ -483,6 +507,8 @@ export class TriggersService {
     resourceId: string;
     type: string;
     issuedSecrets?: readonly IssuedSecretKind[];
+    /** 액션마다 더 남기는 값(`trigger.identity_secret_rotated` 의 `firstIssue` · `revokePrevious`). 평문은 싣지 않는다. */
+    extraDetails?: Readonly<Record<string, boolean>>;
   }): Promise<void> {
     const issuedSecrets = params.issuedSecrets ?? [];
     return this.auditLogsService.record({
@@ -496,6 +522,7 @@ export class TriggersService {
         ...(issuedSecrets.length > 0
           ? { issuedSecrets: [...issuedSecrets] }
           : {}),
+        ...params.extraDetails,
       },
     });
   }
@@ -525,6 +552,7 @@ export class TriggersService {
     if (rest.authConfigId) {
       await this.assertAuthConfigInWorkspace(rest.authConfigId, workspaceId);
     }
+    await this.assertMemberSourceInWorkspace(interaction, workspaceId);
     // [SS-SE-01] mergeExternalConfig 호출 전 plaintext (botToken / inboundSigningPlaintext)
     // 를 strip — 첫 triggerRepository.save 시 plaintext 가 DB JSONB 에 일시 기록되지 않도록.
     // setupChatChannel 은 원본 dto.chatChannel (plaintext 포함) 을 별도 전달 받아 secret store
@@ -713,6 +741,60 @@ export class TriggersService {
   }
 
   /**
+   * `config.interaction.identity`(웹채팅 고객 식별 설정)를 잠금 안에서 정한다. {@link settleTriggerToken} 뒤에 부른다.
+   *
+   * 근거: [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064,
+   * [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿) REQ-WCIDENT-002.
+   *
+   * `interaction` 의 다른 키는 통째로 바뀌지만 `identity` 는 판정의 기준 행(`fresh`) 값 위에 합친다.
+   *
+   * | 요청의 `identity` | 결과 |
+   * |---|---|
+   * | 생략 | 저장된 값을 그대로 둔다 |
+   * | 객체 | `mode` · `memberSource` 를 바꾼다(`memberSource: null` 은 지운다). 서버 상태 키는 행의 값이다 |
+   *
+   * 요청이 시크릿 없이 `optional` · `required` 를 정하면 400 이다(던져서 트랜잭션을 롤백한다).
+   * 요청 본문의 `interaction: null` 로 인터랙션 설정을 지웠으면(결과가 객체가 아니면) `identity` 도 함께 사라진다. 저장된
+   * 시크릿이 있었으면 `unsetIdentity` 로 알려 커밋 뒤 두 참조의 값을 지우게 한다.
+   *
+   * @param fresh 판정의 기준이 되는 행. PATCH 는 잠금 안 재읽기이고 생성은 같은 트랜잭션에서 INSERT 한 행이다.
+   */
+  private settleWebChatIdentity(
+    fresh: Trigger,
+    nextConfig: Record<string, unknown>,
+  ): { config: Record<string, unknown>; unsetIdentity: boolean } {
+    const stored = (
+      (fresh.config as { interaction?: { identity?: unknown } } | null)
+        ?.interaction ?? {}
+    ).identity;
+    const interaction = nextConfig.interaction;
+    if (!isPlainRecord(interaction)) {
+      return {
+        config: nextConfig,
+        unsetIdentity: hasWebChatIdentitySecret(stored),
+      };
+    }
+    const requested = interaction.identity;
+    const merged = mergeWebChatIdentity(stored, requested);
+    if (requestedModeNeedsSecret(requested, merged)) {
+      throwInvalidReferences([
+        {
+          field: 'interaction.identity.mode',
+          message:
+            'Issue a customer identity secret before setting the identity mode to optional or required',
+        },
+      ]);
+    }
+    const nextInteraction: Record<string, unknown> = { ...interaction };
+    if (merged) nextInteraction.identity = merged;
+    else delete nextInteraction.identity;
+    return {
+      config: { ...nextConfig, interaction: nextInteraction },
+      unsetIdentity: false,
+    };
+  }
+
+  /**
    * 생성 · PATCH 의 **서버가 만드는 두 값**(트리거 단위 토큰 · 알림 서명 시크릿)을 잠금 안에서 정한다.
    *
    * 두 값은 요청이 입력으로 보낼 수 없다. top-level `interaction` · `notification` 은 그 키를 받지 않고(받으면 전역
@@ -750,9 +832,11 @@ export class TriggersService {
     closeTokenStreams: boolean;
     clearRotation: boolean;
     unsetNotification: boolean;
+    unsetIdentity: boolean;
   }> {
     let config = input.config;
     let closeTokenStreams = false;
+    let unsetIdentity = false;
     let interactionToken: string | undefined;
     let notificationSigningSecret: string | undefined;
     let clearRotation = false;
@@ -762,6 +846,9 @@ export class TriggersService {
       config = settled.config;
       closeTokenStreams = settled.closeStreams;
       interactionToken = settled.issuedToken;
+      const identity = this.settleWebChatIdentity(target, config);
+      config = identity.config;
+      unsetIdentity = identity.unsetIdentity;
     }
     if (input.settleNotification && isPlainRecord(config.notification)) {
       const settled = await this.notificationSigning.settle(m, target, config);
@@ -787,6 +874,7 @@ export class TriggersService {
       closeTokenStreams,
       clearRotation,
       unsetNotification,
+      unsetIdentity,
     };
   }
 
@@ -871,6 +959,7 @@ export class TriggersService {
     if (rest.authConfigId) {
       await this.assertAuthConfigInWorkspace(rest.authConfigId, workspaceId);
     }
+    await this.assertMemberSourceInWorkspace(interaction, workspaceId);
     // [SS-SE-01] mergeExternalConfig 호출 전 plaintext strip (create() 와 동일 정책).
     const safeChatChannel = chatChannel
       ? stripChatChannelPlaintext(chatChannel)
@@ -898,117 +987,122 @@ export class TriggersService {
     // 예외로 알림 서명 시크릿의 첫 발급 · 옛 평문 이전은 이 잠금 안에서 시크릿 저장소에 쓴다. 지금 백엔드는
     // 같은 DB 의 `secret_store` 테이블이라 HTTP 호출이 아니다([트리거 관리 「동시 쓰기 직렬화」](CLE-TRIG-MANAGE#동시-쓰기-직렬화)).
     // 이 트랜잭션의 매니저로 써서 풀 연결을 더 빌리지 않고, 저장이 실패하면 시크릿 쓰기도 함께 롤백된다.
-    const { saved, issued, closeTokenStreams, unsetNotification } =
-      await this.triggerRepository.manager
-        .transaction(async (m) => {
-          await acquireTriggerConfigLock(m, trigger.id);
-          // 락을 잡은 뒤의 행이 «커밋된 최신 상태» 다. 원시 `config` 는 **재읽은 행** 위에 최상위 키 단위로 병합한다
-          // (`mergeRawConfig`).
-          //
-          // **`findById` 와 같은 관계를 싣는다.** 아래에서 이 엔티티가 저장 대상이자 응답의
-          // 원본이 되므로, 관계를 빼고 읽으면 `chatChannel` 없는 PATCH 응답에서만 `workflow`
-          // 가 사라진다 — `TriggerDto.workflow` 가 *"생성 응답에만 없다"* 고 보장하는 자리다.
-          const fresh = await m.findOne(Trigger, {
-            where: { id: trigger.id, workspaceId },
-            relations: { workflow: true },
-          });
-          // 보존 게이트의 **첫 항**도 재읽은 행에서 온다 — 위 선언의 註 참조.
-          previousInboundSigningRef =
-            extractInboundSigningRef(fresh?.config) ??
-            previousInboundSigningRef;
-          // notification/interaction/chatChannel 이 명시된 경우만 config 안의 해당 키를 교체.
-          const baseConfig = this.stripInlineAuthKeys(
-            this.mergeRawConfig(fresh?.config ?? trigger.config ?? {}, config),
-          );
-          let mergedConfig = this.mergeExternalConfig(
-            baseConfig,
-            notification,
-            interaction,
-            safeChatChannel,
-          );
-          // **재읽은 행이 저장의 기준이다 — 저장 대상 자체는 아래에서 부분 객체로 좁힌다.**
-          // 요청 시작 시점의 `trigger` 를 기준으로 삼으면 `config` 밖의 컬럼
-          // (`chatChannelHealth`·`chatChannelLastError`·`chatChannelSetupAt`·
-          // `chatChannelRotatedAt`·`chatChannelTokenV2`)이 **pre-lock 스냅샷 값으로 되돌아갔다**.
-          // 같은 락을 공유하는 형제 창(`rotateBotToken`·binder)이 방금 커밋한 부분 UPDATE 를
-          // 이 저장이 조용히 덮는 것이었다
-          // (`/ai-review` `review/code/2026/09/14/19_07_43` database WARNING#2). 그 뒤 «재읽은
-          // 엔티티를 통째로 저장» 으로 막았는데 락 **밖** 쓰기에는 뚫려 있었고, 지금은 아래
-          // «저장 대상은 이 요청이 바꾸는 필드뿐» 이 두 경로를 함께 막는다.
-          //
-          // **행이 사라졌으면 저장하지 않는다.** `save(entity)` 는 PK 로 재조회해 행이 없으면
-          // **INSERT** 한다 — 그 사이 삭제된 트리거를 같은 id 로 되살리는 것이다. 삭제 경로는 외부 해제
-          // (BullMQ job · provider teardown · listener)를 행 삭제 **전에** 끝내고 비밀은 커밋 **뒤에**
-          // 지우므로(spec 트리거 목록 §4.3), 되살아난 행은 그 어느 것도 되돌리지 못한 **고아**가 된다.
-          //
-          // 이 경로는 이 PR 이 만든 것이 아니다 — `origin/main` 의 `save(trigger)` 도 같은 호출
-          // 형태다. 다만 이 PR 이 형제 세 창을 «행이 없으면 쓰지 않고 `false`» 로 만들어 **비대칭**
-          // 이 생겼고, 여기는 이미 재읽기를 하고 있으니 같은 규율로 닫는 것이 자연스럽다
-          // (`/ai-review` `review/code/2026/09/14/19_44_08` side_effect·concurrency CRITICAL#1).
-          // **반환값을 받는다** — 메서드 호출은 타입을 좁혀 주지 않는다(assertion 함수가
-          // 아니므로). 헬퍼가 값을 돌려주는 형태인 이유가 이것이다.
-          const target = this.assertTriggerFound(fresh);
-          // **서버가 만든 EIA 값은 재읽은 행을 보고 정한다**(NERV Task `CLE-T-M6PERB`).
-          //
-          // 두 값은 top-level `interaction` · `notification` 이 실렸을 때만 정한다. 원시 `config` 는 두 키를 받지 않으므로
-          // (NERV Task `CLE-T-EA7B5M`) 저장된 값이 병합에서 그대로 남는다.
-          const eia = await this.applyServerManagedEiaValues(m, target, {
-            config: mergedConfig,
-            settleInteraction: interaction !== undefined,
-            settleNotification: notification !== undefined,
-          });
-          mergedConfig = eia.config;
-          // **저장 대상은 이 요청이 바꾸는 필드뿐이다 — 재읽은 엔티티를 통째로 넘기지 않는다.**
-          //
-          // `save` 는 저장 시점에 DB 행을 다시 읽고 **엔티티와 다른 컬럼만** UPDATE 한다. 재읽은
-          // 엔티티를 통째로 넘기면, 재읽기 **뒤에** 락 밖에서 커밋된 컬럼
-          // (`rotateNotificationSecret` 의 `notificationSecretV2`, 웹훅 인입의 `lastTriggeredAt`,
-          // cron 의 `chatChannelTokenV2` null-write, 스케줄 편집의 `name`·`isActive`)이 «엔티티와
-          // 다르다» 로 잡혀 **옛 값으로 되써진다.** `#1334` 가 «이론적 TOCTOU» 로 유예한 자리였는데,
-          // 실제 Postgres 에 TypeORM 을 붙여 재현하니 두 컬럼이 그대로 `null` 로 되돌아갔다
-          // (`test/trigger-update-save-window.e2e-spec.ts` ②).
-          //
-          // 부분 객체면 넘기지 않은 컬럼이 `undefined` 라 비교에서 빠진다(같은 파일 ②b 실측). 락을
-          // 공유하는 형제 창이 커밋한 컬럼도 마찬가지로 보호된다 — 종전엔 «재읽은 값을 그대로
-          // 다시 싣는다» 로 막았는데, 싣지 않는 편이 타이밍과 무관하게 막는다.
-          //
-          // **동사는 `save` 그대로다.** `update` + 재조회로 바꿨다가 반환 엔티티·subscriber·
-          // `endpointPath` UNIQUE 충돌 경로가 함께 달라져 되돌린 이력이 위 주석에 있다.
-          //
-          // **응답은 재읽은 엔티티에 이 요청의 변경을 얹은 것이다 — `save` 반환값을 덮지 않는다.**
-          //
-          // 부분 객체 `save` 의 반환값은 DB 를 다시 읽은 값이 **아니다**. 넘기지 않은 nullable
-          // 컬럼을 전부 `null` 로 채워 돌려주고 실값은 `updatedAt` 뿐이다 — DB 에 `v2-B` 가 있는데
-          // 반환값의 `notificationSecretV2` 는 `null` 이었다(실측). 한때 그 반환값을 통째로
-          // `Object.assign` 했더니 `endpointPath` 가 `null` 로 덮여 `chatChannel` PATCH 가 전부
-          // `CHAT_CHANNEL_ENDPOINT_REQUIRED` 400 이 됐다(e2e 가 잡았고 단위는 mock 이라 못 봤다).
-          // 위 `defined` 가 막으려던 «로드된 값을 덮는다» 와 같은 함정이다.
-          //
-          // 그래서 반환값에서는 `updatedAt` 하나만 취한다. 재읽기 **뒤** 락 밖에서 커밋된 컬럼은
-          // 이 응답에 보이지 않는다 — DB 는 보존되고(위) 응답만 한 박자 늦은 읽기다.
-          // **저장과 응답이 같은 객체를 쓴다** — 둘을 따로 적으면 필드를 더할 때 한쪽만 고쳐
-          // «DB 에 쓴 값» 과 «응답에 얹은 값» 이 조용히 갈린다.
-          // 교체 대기 값을 비울 때만 두 컬럼을 싣는다 — 그 밖에는 위 «바꾸는 필드뿐» 대로 싣지 않는다.
-          const patch = {
-            ...defined,
-            ...(eia.clearRotation ? CLEARED_ROTATION_COLUMNS : {}),
-            config: mergedConfig,
-          };
-          const written = await m.save(Trigger, { id: target.id, ...patch });
-          Object.assign(target, patch);
-          // 실제 TypeORM 은 `@UpdateDateColumn` 이라 늘 채워 돌려준다. 가드는 **단위 대역**이
-          // 넘긴 객체를 그대로 돌려줄 때(`updatedAt` 없음) 재읽은 값을 `undefined` 로 지우지
-          // 않으려는 것이다 — 위 `defined` 와 같은 이유다.
-          if (written.updatedAt) target.updatedAt = written.updatedAt;
-          return {
-            saved: target,
-            issued: eia.issued,
-            closeTokenStreams: eia.closeTokenStreams,
-            unsetNotification: eia.unsetNotification,
-          };
-        })
-        // 시크릿 저장소 쓰기가 이 트랜잭션 안이라 저장이 실패하면 함께 롤백된다 — 따로 되돌릴 것이 없다.
-        .catch((err: unknown) => this.rethrowEndpointPathConflict(err));
+    const {
+      saved,
+      issued,
+      closeTokenStreams,
+      unsetNotification,
+      unsetIdentity,
+    } = await this.triggerRepository.manager
+      .transaction(async (m) => {
+        await acquireTriggerConfigLock(m, trigger.id);
+        // 락을 잡은 뒤의 행이 «커밋된 최신 상태» 다. 원시 `config` 는 **재읽은 행** 위에 최상위 키 단위로 병합한다
+        // (`mergeRawConfig`).
+        //
+        // **`findById` 와 같은 관계를 싣는다.** 아래에서 이 엔티티가 저장 대상이자 응답의
+        // 원본이 되므로, 관계를 빼고 읽으면 `chatChannel` 없는 PATCH 응답에서만 `workflow`
+        // 가 사라진다 — `TriggerDto.workflow` 가 *"생성 응답에만 없다"* 고 보장하는 자리다.
+        const fresh = await m.findOne(Trigger, {
+          where: { id: trigger.id, workspaceId },
+          relations: { workflow: true },
+        });
+        // 보존 게이트의 **첫 항**도 재읽은 행에서 온다 — 위 선언의 註 참조.
+        previousInboundSigningRef =
+          extractInboundSigningRef(fresh?.config) ?? previousInboundSigningRef;
+        // notification/interaction/chatChannel 이 명시된 경우만 config 안의 해당 키를 교체.
+        const baseConfig = this.stripInlineAuthKeys(
+          this.mergeRawConfig(fresh?.config ?? trigger.config ?? {}, config),
+        );
+        let mergedConfig = this.mergeExternalConfig(
+          baseConfig,
+          notification,
+          interaction,
+          safeChatChannel,
+        );
+        // **재읽은 행이 저장의 기준이다 — 저장 대상 자체는 아래에서 부분 객체로 좁힌다.**
+        // 요청 시작 시점의 `trigger` 를 기준으로 삼으면 `config` 밖의 컬럼
+        // (`chatChannelHealth`·`chatChannelLastError`·`chatChannelSetupAt`·
+        // `chatChannelRotatedAt`·`chatChannelTokenV2`)이 **pre-lock 스냅샷 값으로 되돌아갔다**.
+        // 같은 락을 공유하는 형제 창(`rotateBotToken`·binder)이 방금 커밋한 부분 UPDATE 를
+        // 이 저장이 조용히 덮는 것이었다
+        // (`/ai-review` `review/code/2026/09/14/19_07_43` database WARNING#2). 그 뒤 «재읽은
+        // 엔티티를 통째로 저장» 으로 막았는데 락 **밖** 쓰기에는 뚫려 있었고, 지금은 아래
+        // «저장 대상은 이 요청이 바꾸는 필드뿐» 이 두 경로를 함께 막는다.
+        //
+        // **행이 사라졌으면 저장하지 않는다.** `save(entity)` 는 PK 로 재조회해 행이 없으면
+        // **INSERT** 한다 — 그 사이 삭제된 트리거를 같은 id 로 되살리는 것이다. 삭제 경로는 외부 해제
+        // (BullMQ job · provider teardown · listener)를 행 삭제 **전에** 끝내고 비밀은 커밋 **뒤에**
+        // 지우므로(spec 트리거 목록 §4.3), 되살아난 행은 그 어느 것도 되돌리지 못한 **고아**가 된다.
+        //
+        // 이 경로는 이 PR 이 만든 것이 아니다 — `origin/main` 의 `save(trigger)` 도 같은 호출
+        // 형태다. 다만 이 PR 이 형제 세 창을 «행이 없으면 쓰지 않고 `false`» 로 만들어 **비대칭**
+        // 이 생겼고, 여기는 이미 재읽기를 하고 있으니 같은 규율로 닫는 것이 자연스럽다
+        // (`/ai-review` `review/code/2026/09/14/19_44_08` side_effect·concurrency CRITICAL#1).
+        // **반환값을 받는다** — 메서드 호출은 타입을 좁혀 주지 않는다(assertion 함수가
+        // 아니므로). 헬퍼가 값을 돌려주는 형태인 이유가 이것이다.
+        const target = this.assertTriggerFound(fresh);
+        // **서버가 만든 EIA 값은 재읽은 행을 보고 정한다**(NERV Task `CLE-T-M6PERB`).
+        //
+        // 두 값은 top-level `interaction` · `notification` 이 실렸을 때만 정한다. 원시 `config` 는 두 키를 받지 않으므로
+        // (NERV Task `CLE-T-EA7B5M`) 저장된 값이 병합에서 그대로 남는다.
+        const eia = await this.applyServerManagedEiaValues(m, target, {
+          config: mergedConfig,
+          settleInteraction: interaction !== undefined,
+          settleNotification: notification !== undefined,
+        });
+        mergedConfig = eia.config;
+        // **저장 대상은 이 요청이 바꾸는 필드뿐이다 — 재읽은 엔티티를 통째로 넘기지 않는다.**
+        //
+        // `save` 는 저장 시점에 DB 행을 다시 읽고 **엔티티와 다른 컬럼만** UPDATE 한다. 재읽은
+        // 엔티티를 통째로 넘기면, 재읽기 **뒤에** 락 밖에서 커밋된 컬럼
+        // (`rotateNotificationSecret` 의 `notificationSecretV2`, 웹훅 인입의 `lastTriggeredAt`,
+        // cron 의 `chatChannelTokenV2` null-write, 스케줄 편집의 `name`·`isActive`)이 «엔티티와
+        // 다르다» 로 잡혀 **옛 값으로 되써진다.** `#1334` 가 «이론적 TOCTOU» 로 유예한 자리였는데,
+        // 실제 Postgres 에 TypeORM 을 붙여 재현하니 두 컬럼이 그대로 `null` 로 되돌아갔다
+        // (`test/trigger-update-save-window.e2e-spec.ts` ②).
+        //
+        // 부분 객체면 넘기지 않은 컬럼이 `undefined` 라 비교에서 빠진다(같은 파일 ②b 실측). 락을
+        // 공유하는 형제 창이 커밋한 컬럼도 마찬가지로 보호된다 — 종전엔 «재읽은 값을 그대로
+        // 다시 싣는다» 로 막았는데, 싣지 않는 편이 타이밍과 무관하게 막는다.
+        //
+        // **동사는 `save` 그대로다.** `update` + 재조회로 바꿨다가 반환 엔티티·subscriber·
+        // `endpointPath` UNIQUE 충돌 경로가 함께 달라져 되돌린 이력이 위 주석에 있다.
+        //
+        // **응답은 재읽은 엔티티에 이 요청의 변경을 얹은 것이다 — `save` 반환값을 덮지 않는다.**
+        //
+        // 부분 객체 `save` 의 반환값은 DB 를 다시 읽은 값이 **아니다**. 넘기지 않은 nullable
+        // 컬럼을 전부 `null` 로 채워 돌려주고 실값은 `updatedAt` 뿐이다 — DB 에 `v2-B` 가 있는데
+        // 반환값의 `notificationSecretV2` 는 `null` 이었다(실측). 한때 그 반환값을 통째로
+        // `Object.assign` 했더니 `endpointPath` 가 `null` 로 덮여 `chatChannel` PATCH 가 전부
+        // `CHAT_CHANNEL_ENDPOINT_REQUIRED` 400 이 됐다(e2e 가 잡았고 단위는 mock 이라 못 봤다).
+        // 위 `defined` 가 막으려던 «로드된 값을 덮는다» 와 같은 함정이다.
+        //
+        // 그래서 반환값에서는 `updatedAt` 하나만 취한다. 재읽기 **뒤** 락 밖에서 커밋된 컬럼은
+        // 이 응답에 보이지 않는다 — DB 는 보존되고(위) 응답만 한 박자 늦은 읽기다.
+        // **저장과 응답이 같은 객체를 쓴다** — 둘을 따로 적으면 필드를 더할 때 한쪽만 고쳐
+        // «DB 에 쓴 값» 과 «응답에 얹은 값» 이 조용히 갈린다.
+        // 교체 대기 값을 비울 때만 두 컬럼을 싣는다 — 그 밖에는 위 «바꾸는 필드뿐» 대로 싣지 않는다.
+        const patch = {
+          ...defined,
+          ...(eia.clearRotation ? CLEARED_ROTATION_COLUMNS : {}),
+          config: mergedConfig,
+        };
+        const written = await m.save(Trigger, { id: target.id, ...patch });
+        Object.assign(target, patch);
+        // 실제 TypeORM 은 `@UpdateDateColumn` 이라 늘 채워 돌려준다. 가드는 **단위 대역**이
+        // 넘긴 객체를 그대로 돌려줄 때(`updatedAt` 없음) 재읽은 값을 `undefined` 로 지우지
+        // 않으려는 것이다 — 위 `defined` 와 같은 이유다.
+        if (written.updatedAt) target.updatedAt = written.updatedAt;
+        return {
+          saved: target,
+          issued: eia.issued,
+          closeTokenStreams: eia.closeTokenStreams,
+          unsetNotification: eia.unsetNotification,
+          unsetIdentity: eia.unsetIdentity,
+        };
+      })
+      // 시크릿 저장소 쓰기가 이 트랜잭션 안이라 저장이 실패하면 함께 롤백된다 — 따로 되돌릴 것이 없다.
+      .catch((err: unknown) => this.rethrowEndpointPathConflict(err));
     // 토큰을 지웠거나 인터랙션을 껐으면 커밋 뒤 그 토큰으로 연 SSE 스트림을 닫는다(best-effort).
     if (closeTokenStreams) {
       this.resourceReleaser.closeTriggerTokenStreams(
@@ -1036,6 +1130,10 @@ export class TriggersService {
     // (NERV Task `CLE-T-919WVA`).
     if (unsetNotification) {
       await this.notificationSigning.deleteAfterUnset(saved.id);
+    }
+    // `interaction: null` 로 고객 식별 시크릿이 있던 인터랙션 설정을 지웠으면 두 참조의 값을 지운다(REQ-TRIG-064). 같은 규칙이다.
+    if (unsetIdentity) {
+      await this.identitySecret.deleteAfterUnset(saved.id);
     }
     // [Spec 1-data-model §2.9.1 / data-flow 10-triggers §1.4] 역방향(Trigger→Schedule) is_active
     // 동기화. ScheduleProcessor 는 schedule.is_active 만 보므로, schedule row + BullMQ job
@@ -1213,6 +1311,35 @@ export class TriggersService {
    * authConfigId 가 호출자의 워크스페이스에 속한 AuthConfig 인지 검증.
    * cross-workspace 참조(다른 워크스페이스 자격증명에 트리거 binding) 를 차단한다.
    */
+  /**
+   * `interaction.identity.memberSource` 가 이 워크스페이스의 조직 Cafe24 연동을 가리키는지 확인한다(REQ-WCIDENT-035).
+   *
+   * 근거: [웹채팅 고객 식별 「회원 id 출처」](CLE-WEBCHAT-IDENTITY#회원-id-출처),
+   * [참조 범위 검사](CLE-PLAT-DATA-REFSCOPE).
+   *
+   * 생성 · 수정 모두 검사하고 `mode` 가 `off` 여도 검사한다. 출처를 보내지 않았거나 `null` 이면 검사하지 않는다.
+   * 연동이 다른 워크스페이스 것이거나 개인 연동이거나 Cafe24 가 아니면 400 VALIDATION_ERROR 다. 셋을 가르지 않는다
+   * (다른 워크스페이스 연동이 있다는 사실을 드러내지 않는다).
+   */
+  private async assertMemberSourceInWorkspace(
+    interaction: { identity?: { memberSource?: unknown } } | null | undefined,
+    workspaceId: string,
+  ): Promise<void> {
+    const memberSource = interaction?.identity?.memberSource;
+    if (!isPlainRecord(memberSource)) return;
+    await assertReferenceInScope(
+      this.integrationRepository,
+      {
+        id: memberSource.integrationId as string,
+        workspaceId,
+        serviceType: 'cafe24',
+        scope: 'organization',
+      },
+      'interaction.identity.memberSource.integrationId',
+      'Member source must be an organization Cafe24 integration in this workspace',
+    );
+  }
+
   private async assertAuthConfigInWorkspace(
     authConfigId: string,
     workspaceId: string,
@@ -1461,6 +1588,62 @@ export class TriggersService {
       secret: rotation.secret,
       rotatedAt: rotation.rotatedAt.toISOString(),
     };
+  }
+
+  /**
+   * 웹채팅 고객 식별 시크릿을 발급하거나 교체한다(`POST /api/triggers/:id/identity/rotate-secret`, REQ-WCIDENT-003).
+   *
+   * 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api),
+   * [「시크릿 교체와 유예」](CLE-WEBCHAT-IDENTITY-SECRET#시크릿-교체와-유예).
+   *
+   * 웹채팅 인스턴스(인터랙션을 켠 웹훅 트리거)가 아니면 400 이다. 잠금 · 재읽기 · 저장소 쓰기는
+   * `WebChatIdentitySecretService.rotate` 가 한다. 잠금 안에서 다시 읽은 행이 없거나 쓰기가 0행이면 404 이고 그때 만든
+   * 평문은 응답에 싣지 않는다(저장소 쓰기도 롤백된다). 감사에는 `firstIssue` · `revokePrevious` 만 남기고 평문은 남기지 않는다.
+   *
+   * 요구 권한: trigger 소유 workspace 의 Admin+.
+   */
+  async rotateIdentitySecret(
+    id: string,
+    workspaceId: string,
+    userId: string,
+    revokePrevious: boolean,
+  ): Promise<WebChatIdentityRotateSecretDto> {
+    const trigger = await this.findById(id, workspaceId);
+    if (!isWebChatInstance(trigger)) this.throwNotWebChatInstance();
+    const rotation = await this.identitySecret.rotate(
+      trigger.id,
+      workspaceId,
+      revokePrevious,
+    );
+    // 동기 요청이다 — 그 사이 삭제됐으면 404, 그 사이 인터랙션을 껐으면 400 으로 드러낸다.
+    if (rotation.kind === 'absent') this.throwTriggerNotFound();
+    if (rotation.kind === 'not_instance') this.throwNotWebChatInstance();
+    await this.recordAudit({
+      workspaceId,
+      userId,
+      action: AUDIT_ACTIONS.TRIGGER_IDENTITY_SECRET_ROTATED,
+      resourceId: trigger.id,
+      type: trigger.type,
+      extraDetails: {
+        firstIssue: rotation.firstIssue,
+        revokePrevious: rotation.revokePrevious,
+      },
+    });
+    return {
+      secret: rotation.secret,
+      maskedSecret: rotation.maskedSecret,
+      issuedAt: rotation.issuedAt,
+      previousExpiresAt: rotation.previousExpiresAt,
+    };
+  }
+
+  /** 고객 식별 시크릿은 웹채팅 인스턴스에만 발급한다. 아니면 400 VALIDATION_ERROR 다. */
+  private throwNotWebChatInstance(): never {
+    throw new BadRequestException({
+      code: ErrorCode.VALIDATION_ERROR,
+      message:
+        'Customer identity secrets can only be issued for a web chat trigger (a webhook trigger with interaction enabled)',
+    });
   }
 
   /**
