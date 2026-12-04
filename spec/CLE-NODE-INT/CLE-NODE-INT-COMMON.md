@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "937d32c30b7f1eba5a94b971df400bf722131a6705f2ea6cd94083c68e8e2f88"
+content_hash: "a00f57f437fc1936455db020b28cc9d5f68d3e0c4bb493808055bbb743ac95ba"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-CPZBER"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "4e0fb090eb70ac448cafba17d9d0766af9ea81017a6a33f36876a5bc0fdfa1ec"
-etag: "sha256-9255f74638c9b609a6af47a9126a9b24c7b419d699d71d3d5f50d458b1b18b6e"
+mirror_sha256: "ef7b268c7f32789452914c03f3e6ade418dbf0440cf89fcd168b47ccb099aa81"
+etag: "sha256-dc745f0f53049ec366e8ce710fc841e7c18aa7eb63f00cbed5167feab22dd0c0"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(연동 operation 실행 층은 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -39,9 +39,9 @@ etag: "sha256-9255f74638c9b609a6af47a9126a9b24c7b419d699d71d3d5f50d458b1b18b6e"
 3. 시간 메트릭은 모든 통합 노드에서 `meta.durationMs`(단위 ms) 하나로 쓴다.
 4. 통합 노드는 블로킹 노드가 아니다. 흐름 지시 상태(`status`)는 비워 둔다. 예외는 [Send Email 노드](CLE-NODE-EMAIL.md)가 통합 서비스를 주입받지 못했을 때(의존성 주입 누락) 돌려주는 `requires_integration` 하나다([핸들러 실행 계약 「서비스 미주입과 워크스페이스 누락」](CLE-NODE-INT-COMMON-HANDLER.md#서비스-미주입과-워크스페이스-누락)).
 5. 모든 통합 핸들러는 [핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md#6단계-계약) 의 6단계를 따른다.
-6. 사전 검증 에러(`handler.validate()` 실패)만 throw 로 실행을 실패시킨다. `execute()` 안에서 난 실패는 모두 에러 포트(`port: 'error'`)와 `output.error.{code, message, details?}` 로 내보낸다. 근거는 [Rationale 「핸들러 실패를 에러 포트로 통일」](#핸들러-실패를-에러-포트로-통일) 에 있다. 예외는 상위 취소 신호(`context.abortSignal`) 때문에 생긴 `AbortError` 하나다. 다섯 노드 모두 이 예외를 에러 포트로 바꾸지 않고 다시 던지므로 노드 실행이 `cancelled` 로 분류된다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)). Send Email 노드는 실행을 시작할 때 신호가 이미 켜져 있는 경우에만 이 예외를 던진다.
+6. 사전 검증 에러(`handler.validate()` 실패)만 throw 로 실행을 실패시킨다. `execute()` 안에서 난 실패는 모두 에러 포트(`port: 'error'`)와 `output.error.{code, message, details?}` 로 내보낸다. 근거는 [Rationale 「핸들러 실패를 에러 포트로 통일」](#핸들러-실패를-에러-포트로-통일) 에 있다. 예외는 상위 취소 신호(`context.abortSignal`) 때문에 생긴 `AbortError` 하나다. 다섯 노드 모두 이 예외를 에러 포트로 바꾸지 않고 다시 던진다. 엔진은 중단 이유에 따라 노드 실행을 `cancelled` 나 `failed` 로 기록한다. 시간 한도 · 안전 종료 같은 서버 쪽 중단은 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 · 23). Send Email 노드는 실행을 시작할 때 신호가 이미 켜져 있는 경우에만 이 예외를 던진다.
 7. 통합을 얻은 뒤의 외부 호출마다 성공·실패와 관계없이 활동 로그를 1건 남긴다. 이때 API 식별 정보(`api`)를 함께 넘긴다. HTTP Request 노드는 통합 인증일 때만 활동 로그를 남긴다. 통합을 얻기 전에 끝난 실행은 활동 로그를 남기지 않는다. 조회 거절과 조회 앞 단계의 실패가 모두 해당한다. `logUsage` 는 얻은 통합만 받으므로 얻지 못한 통합에는 기록할 수 없다. 통합을 얻기 전에 끝나는 실패의 목록은 [공통 에러 코드](CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) 에 있다. dry-run 재실행의 모의 출력도 외부로 나가지 않아 활동 로그를 남기지 않는다([재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
-   - 노드 취소로 끝난 호출도 활동 로그를 남기지 않는다. 그 호출은 끝나지 않아서 성공도 실패도 아니다. 활동 로그 `status` 에 `cancelled` 값은 두지 않는다. 그래서 이 호출은 통합 관리 화면의 호출 수 차트에도 잡히지 않는다. 취소 사실은 엔진이 노드 실행을 `cancelled` 로 기록해 남긴다. HTTP Request·Cafe24·MakeShop·Database Query 노드가 같다([노드 취소 「노드 핸들러 의무」](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3, [「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19). 근거는 [Rationale 「노드 취소로 끝난 호출은 활동 로그를 남기지 않는다」](#노드-취소로-끝난-호출은-활동-로그를-남기지-않는다) 에 있다.
+   - 노드 취소로 끝난 호출도 활동 로그를 남기지 않는다. 그 호출은 끝나지 않아서 성공도 실패도 아니다. 활동 로그 `status` 에 `cancelled` 값은 두지 않는다. 그래서 이 호출은 통합 관리 화면의 호출 수 차트에도 잡히지 않는다. 취소 사실은 엔진이 노드 실행 상태(`cancelled`, 서버 쪽 중단이면 `failed`)로 남긴다(규칙 6). HTTP Request·Cafe24·MakeShop·Database Query 노드가 같다([노드 취소 「노드 핸들러 의무」](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3, [「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19). 근거는 [Rationale 「노드 취소로 끝난 호출은 활동 로그를 남기지 않는다」](#노드-취소로-끝난-호출은-활동-로그를-남기지-않는다) 에 있다.
 8. HTTP Request·Database Query·Send Email 노드는 사설망 차단을 기본으로 켠다. 끄는 방법은 `ALLOW_PRIVATE_HOST_TARGETS=true` 하나뿐이다. 막는 대역과 판정 시점은 [사설망 차단](CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 이 정한다.
 9. 차단 코드(`HTTP_BLOCKED`·`DB_HOST_BLOCKED`·`EMAIL_HOST_BLOCKED`)는 차단 판정에만 쓴다. 예외는 HTTP Request 노드가 리다이렉트 한도를 넘겼을 때 내는 `HTTP_BLOCKED` 하나다([사설망 차단](CLE-NODE-INT-COMMON-ERROR.md#사설망-차단)). 클라이언트에 나가는 차단 메시지에는 차단된 호스트나 IP 를 넣지 않는다.
 10. 캔버스 요약은 노드 스키마의 `summaryTemplate` 으로 렌더하고, 렌더된 한 줄을 40자에서 자른다.
@@ -140,7 +140,7 @@ etag: "sha256-9255f74638c9b609a6af47a9126a9b24c7b419d699d71d3d5f50d458b1b18b6e"
 
 ## 출력 구조 색인
 
-다섯 노드 모두 에러 경로는 하나(`port: 'error'` + `output.error.*`)다. 노드 취소는 에러 경로가 아니다. 노드 출력 없이 `AbortError` 로 끝나고 노드 실행이 `cancelled` 가 된다(규칙 6).
+다섯 노드 모두 에러 경로는 하나(`port: 'error'` + `output.error.*`)다. 노드 취소는 에러 경로가 아니다. 노드 출력 없이 `AbortError` 로 끝나고 엔진이 중단 이유에 따라 노드 실행을 `cancelled` 나 `failed` 로 기록한다(규칙 6).
 
 | 노드 | 정상 케이스 | 에러 케이스 |
 |------|-------------|-------------|
@@ -162,6 +162,7 @@ etag: "sha256-9255f74638c9b609a6af47a9126a9b24c7b419d699d71d3d5f50d458b1b18b6e"
 |-----------|-----------|----------|
 | [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) | 6단계 계약, `IntegrationsService` API(`getForExecution` 의 `use` 인자, `logUsage`), `IntegrationHandlerBase`, 호출 순서, 서비스 미주입과 워크스페이스 누락 | 없음(따르는 외부 요구사항: REQ-INTMGMT-053 · REQ-INTMGMT-055 · REQ-INTMGMT-059, REQ-EXPR-008, «매 호출 활동 로그» 범위의 REQ-CAFENODE-031 · REQ-DBQ-027 · REQ-EMAIL-024 · REQ-HTTP-029 · REQ-MKSNODE-029) |
 | [통합 노드 공통 — 에러 코드와 사설망 차단](CLE-NODE-INT-COMMON-ERROR.md) | 공통 에러 코드, 통합을 얻기 전 실패의 기록 규칙, 노드별 코드 색인, 사설망 차단 | 없음(따르는 외부 요구사항: REQ-INTMGMT-052 · REQ-INTMGMT-053 · REQ-INTMGMT-062) |
+| [통합 노드 공통 — 연동 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · dry-run 판정 · 옮기는 순서(미구현) | 없음 |
 
 ## 구현 위치
 
@@ -180,7 +181,7 @@ etag: "sha256-9255f74638c9b609a6af47a9126a9b24c7b419d699d71d3d5f50d458b1b18b6e"
 
 이 결정 전에는 `resolveIntegration` 의 `IntegrationError` 와 환경 에러가 throw 돼 노드 실행 자체가 실패했다. 서비스 미주입도 throw 였다. 이 결정으로 그 경로를 폐기하고, `execute()` 안의 모든 실패를 Send Email 노드가 먼저 쓰던 catch 패턴(에러 포트 + `output.error`)으로 모았다. 설정 형식 자체가 잘못된 경우(`handler.validate()` 실패)만 throw 로 남는다. 실행 엔진 문서의 "workspace 누락 시 `Missing workspace context` throw", "모든 핸들러가 미주입 시 `requires_integration` stub 반환" 서술은 이 결정 전 상태라 이 문서의 현행 규칙으로 대체했다.
 
-그 뒤 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙이 상위 취소 신호로 생긴 `AbortError` 를 이 통일의 예외로 두었다. 이 문서는 2026-11-13 에 그 예외를 규칙 6 에 적었다.
+그 뒤 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙이 상위 취소 신호로 생긴 `AbortError` 를 이 통일의 예외로 두었다. 이 문서는 2026-11-13 에 그 예외를 규칙 6 에 적었다. 2026-12-04 에는 시간 한도 · 안전 종료 같은 서버 쪽 중단이 `failed` 로 끝난다는 같은 절의 규칙 19 · 23 을 규칙 6 · 7 에 맞췄다. 예외로 다시 던지는 동작은 바뀌지 않고 노드 실행 상태를 정하는 주체가 엔진이라는 점만 적었다.
 
 ### 노드 취소로 끝난 호출은 활동 로그를 남기지 않는다
 
