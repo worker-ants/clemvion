@@ -22,6 +22,15 @@ afterEach(() => {
 });
 
 describe("LivePreview", () => {
+  it("필수 모드면 iframe 을 띄우지 않고 선택 모드로 시험하라고 안내한다 (REQ-WCCON-039)", () => {
+    render(<LivePreview endpointPath="ep-1" draft={DEFAULT_DRAFT} identityRequired />);
+    expect(
+      screen.getByText("Live preview can't start in Required mode. Test with Optional mode instead"),
+    ).toBeInTheDocument();
+    expect(screen.queryByTitle("Live preview")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Live preview" })).toBeInTheDocument();
+  });
+
   it("iframe src 가 동봉 위젯 app 경로 + apiBase/trigger/locale query 를 포함", () => {
     render(<LivePreview endpointPath="ep-123" draft={{ ...DEFAULT_DRAFT, locale: "ko" }} />);
     const iframe = screen.getByTitle("Live preview") as HTMLIFrameElement;

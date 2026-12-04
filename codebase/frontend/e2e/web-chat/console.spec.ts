@@ -74,6 +74,64 @@ async function mockConsole(page: Page, initial: Record<string, unknown>[]) {
   );
 }
 
+/** 시크릿 평문 — e2e 응답 mock 값이다. 실제 시크릿이 아니다. */
+const E2E_PLAINTEXT = "wci_e2e_plaintext_0001";
+/** 평문을 보이는 시간(identity-verification-card IDENTITY_SECRET_REVEAL_MS 와 같은 값). */
+const REVEAL_MS = 30_000;
+
+/**
+ * 고객 식별 검증 영역 mock — 트리거 목록 · 시크릿 발급 · 조직 Cafe24 통합 목록 · PATCH.
+ * 발급하면 목록 응답의 `identity` 에 마스킹 값과 발급 시각을 채워 재조회에 반영한다.
+ * 보낸 PATCH 본문은 반환하는 배열에 쌓는다.
+ */
+async function mockIdentityConsole(page: Page, identity?: Record<string, unknown>) {
+  const instance = {
+    ...WEBCHAT_INSTANCE,
+    config: {
+      interaction: {
+        enabled: true,
+        tokenStrategy: "per_execution",
+        appearance: { headerTitle: "저장된 제목" },
+        ...(identity ? { identity } : {}),
+      },
+    },
+  };
+  const patches: unknown[] = [];
+  await page.route(/\/api\/triggers(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(triggersBody([instance])) }),
+  );
+  await page.route(/\/api\/triggers\/t-1$/, async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    patches.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { id: "t-1" } }) });
+  });
+  await page.route(/\/api\/triggers\/t-1\/identity\/rotate-secret$/, async (route) => {
+    const issuedAt = "2026-12-04T00:00:00.000Z";
+    instance.config.interaction = {
+      ...instance.config.interaction,
+      identity: { mode: "off", maskedSecret: "***0001", issuedAt, previousExpiresAt: null },
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: { secret: E2E_PLAINTEXT, maskedSecret: "***0001", issuedAt, previousExpiresAt: null },
+      }),
+    });
+  });
+  await page.route(/\/api\/integrations(\?|$)/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [{ id: "int-1", name: "본점 쇼핑몰", serviceType: "cafe24", scope: "organization" }],
+        pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 },
+      }),
+    }),
+  );
+  return patches;
+}
+
 test.describe("Web Chat console", () => {
   test("interaction 켜진 webhook 만 인스턴스로 노출 + 설치 스니펫 렌더", async ({ page }) => {
     await mockAuth(page);
@@ -130,5 +188,58 @@ test.describe("Web Chat console", () => {
     await expect(page.getByRole("button", { name: /고객지원 봇/ })).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
     // 생성 버튼은 editor+ 전용 → viewer 에게 비노출
     await expect(page.getByRole("button", { name: /웹채팅 만들기|New web chat/i })).toHaveCount(0);
+  });
+
+  test("관리자가 시크릿을 발급하면 평문이 한 번 보이고 30초 뒤 가려진다", async ({ page }) => {
+    await page.clock.install();
+    await mockAuth(page, { role: "admin" });
+    await mockIdentityConsole(page);
+
+    await page.goto("/web-chat");
+    await expect(page.getByRole("button", { name: /고객지원 봇/ })).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
+
+    await page.getByRole("button", { name: /^시크릿 발급$|^Issue secret$/ }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible({ timeout: DIALOG_TIMEOUT });
+    await expect(dialog.getByTestId("identity-secret-plaintext")).toHaveText(E2E_PLAINTEXT);
+    await expect(dialog.getByRole("button", { name: /^복사$|^Copy$/ })).toBeVisible();
+    // 발급 뒤 재조회한 상태(마스킹 값)가 영역에 반영된다.
+    await expect(page.getByTestId("identity-secret-status")).toContainText("***0001");
+
+    await page.clock.fastForward(REVEAL_MS);
+
+    await expect(dialog.getByTestId("identity-secret-plaintext")).toHaveCount(0);
+    await expect(dialog.getByText(/다시 볼 수 없으니|can't be shown again/)).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(E2E_PLAINTEXT);
+  });
+
+  test("편집자가 모드와 회원 ID 출처를 저장하면 한 PATCH 에 외형과 함께 실린다", async ({ page }) => {
+    await mockAuth(page, { role: "editor" });
+    const patches = await mockIdentityConsole(page, {
+      mode: "off",
+      maskedSecret: "***0001",
+      issuedAt: "2026-12-01T00:00:00.000Z",
+      previousExpiresAt: null,
+    });
+
+    await page.goto("/web-chat");
+    await expect(page.getByRole("button", { name: /고객지원 봇/ })).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
+    // 편집자에게는 발급 · 교체 버튼이 없다.
+    await expect(page.getByRole("button", { name: /^시크릿 교체$|^Rotate secret$/ })).toHaveCount(0);
+
+    await page.getByRole("radio", { name: /^선택|^Optional/ }).check();
+    await page.getByLabel(/^회원 ID 출처$|^Member ID source$/).selectOption("int-1");
+    await page.getByRole("button", { name: /^식별 설정 저장$|^Save identity settings$/ }).click();
+
+    await expect.poll(() => patches.length, { timeout: DIALOG_TIMEOUT }).toBe(1);
+    expect(patches[0]).toEqual({
+      interaction: {
+        enabled: true,
+        tokenStrategy: "per_execution",
+        appearance: { headerTitle: "저장된 제목" },
+        identity: { mode: "optional", memberSource: { service: "cafe24", integrationId: "int-1" } },
+      },
+    });
   });
 });

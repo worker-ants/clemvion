@@ -230,6 +230,42 @@ describe("WebChatPage", () => {
     });
   });
 
+  it("상세 화면에 고객 식별 검증 영역을 두고, 필수 모드면 미리보기 대신 안내를 보인다", async () => {
+    mockApi([
+      {
+        ...WEBHOOK_INSTANCE,
+        config: {
+          interaction: {
+            enabled: true,
+            tokenStrategy: "per_execution",
+            identity: {
+              mode: "required",
+              maskedSecret: "***abcd",
+              issuedAt: "2026-12-01T00:00:00.000Z",
+            },
+          },
+        },
+      },
+    ]);
+    await renderPage();
+    await screen.findAllByText("Support bot");
+
+    expect(screen.getByText("Customer identity verification")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Required/ })).toBeChecked();
+    expect(
+      screen.getByText("Live preview can't start in Required mode. Test with Optional mode instead"),
+    ).toBeInTheDocument();
+    expect(screen.queryByTitle("Live preview")).not.toBeInTheDocument();
+  });
+
+  it("고객 식별을 저장하지 않은 인스턴스는 미리보기 iframe 을 띄운다", async () => {
+    mockApi([WEBHOOK_INSTANCE]);
+    await renderPage();
+    await screen.findAllByText("Support bot");
+    expect(screen.getByTitle("Live preview")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Off/ })).toBeChecked();
+  });
+
   // SUMMARY#7 — 저장 버튼 흐름: isDirty=false→disabled, 저장 성공 toast.success, 실패 toast.error
   describe("저장 버튼 흐름 (SUMMARY#7)", () => {
     it("초기 로드 시 isDirty=false → 저장 버튼이 disabled", async () => {

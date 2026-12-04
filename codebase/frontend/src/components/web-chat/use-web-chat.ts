@@ -8,6 +8,7 @@ import type {
   InteractionTokenStrategy,
   TriggerListItem,
   WebChatAppearanceConfig,
+  WebChatIdentityConfig,
 } from "@/lib/types/trigger";
 
 /**
@@ -27,6 +28,8 @@ export interface WebChatInstance {
   tokenStrategy?: InteractionTokenStrategy;
   /** 서버에 저장된 외형/콘텐츠(`config.interaction.appearance`). 미저장이면 undefined. */
   appearance?: WebChatAppearanceConfig;
+  /** 고객 식별 검증 설정과 시크릿 상태(`config.interaction.identity`). 미저장이면 undefined. */
+  identity?: WebChatIdentityConfig;
 }
 
 export interface WorkflowOption {
@@ -41,7 +44,7 @@ export interface CreateWebChatInput {
 
 export const WEB_CHAT_INSTANCES_KEY = ["web-chat-instances"] as const;
 /** 트리거 화면과 공유하는 캐시 키 prefix — 웹채팅 생성/수정 시 함께 무효화한다. */
-const TRIGGERS_KEY = ["triggers"] as const;
+export const TRIGGERS_KEY = ["triggers"] as const;
 const MAX_LIST_LIMIT = 100;
 
 /** interaction 이 켜진 webhook 트리거만 추려 웹채팅 인스턴스로 노출. */
@@ -77,6 +80,7 @@ export function useWebChatInstances() {
           lastTriggeredAt: t.lastTriggeredAt,
           tokenStrategy: t.config?.interaction?.tokenStrategy,
           appearance: t.config?.interaction?.appearance,
+          identity: t.config?.interaction?.identity,
         })),
     [query.data],
   );
