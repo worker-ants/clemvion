@@ -1,8 +1,8 @@
 import {
   type CompiledProcedure,
-  compileProcedureFromChain,
+  type CompiledProcedureEntry,
+  compileProcedureEntries,
   procedureIndex,
-  resolveInheritanceChain,
 } from './procedure-book-compile';
 import type {
   CheckTarget,
@@ -37,12 +37,7 @@ type OntologyInstance = ProcedureBookOntology['instances'][number];
 type OntologyRelation = ProcedureBookOntology['relations'][number];
 
 /** 상속을 푼 절차와 그 원본 */
-export interface CompiledEntry {
-  compiled: CompiledProcedure;
-  source: ProcedureBookProcedure;
-  /** 원본이 `procedures` 에 놓인 순번 */
-  index: number;
-}
+export type CompiledEntry = CompiledProcedureEntry;
 
 export interface DefinitionCheckContext {
   definition: ProcedureBookDefinition;
@@ -87,16 +82,7 @@ export function buildDefinitionCheckContext(
 ): DefinitionCheckContext {
   const { ontology, procedures } = definition;
   const procedureById = procedureIndex(procedures);
-  const compiled: CompiledEntry[] = [];
-  procedures.forEach((source, index) => {
-    const { chain, problem } = resolveInheritanceChain(source, procedureById);
-    if (problem?.kind === 'cycle') return;
-    compiled.push({
-      compiled: compileProcedureFromChain(source, chain),
-      source,
-      index,
-    });
-  });
+  const compiled = compileProcedureEntries(procedures, procedureById);
   return {
     definition,
     issues,

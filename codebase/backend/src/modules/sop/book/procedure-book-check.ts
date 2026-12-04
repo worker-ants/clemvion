@@ -14,10 +14,8 @@ import {
   type ProcedureBookCheckResult,
   summarizeProcedureBookCheck,
 } from './procedure-book-check-issues';
-import {
-  checkCompiledProcedures,
-  checkProcedureDefinitions,
-} from './procedure-book-check-procedures';
+import { checkCompiledProcedures } from './procedure-book-check-compiled';
+import { checkProcedureDefinitions } from './procedure-book-check-procedures';
 import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
 
 /**

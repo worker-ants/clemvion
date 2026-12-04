@@ -142,8 +142,46 @@ export function checkIdentifiers(ctx: DefinitionCheckContext): void {
   });
 }
 
-/** 클래스 · 인스턴스 · 간선 */
-export function checkOntology(ctx: DefinitionCheckContext): void {
+type OntologyClass =
+  DefinitionCheckContext['definition']['ontology']['classes'][number];
+
+/** 클래스의 확인 계약(`verifyTool`) */
+function checkVerifyTool(
+  ctx: DefinitionCheckContext,
+  item: OntologyClass,
+  at: CheckTarget,
+): void {
+  if (item.verifyTool === undefined) return;
+  const tool = ctx.toolById.get(item.verifyTool);
+  if (tool === undefined) {
+    ctx.issues.error(
+      'dangling-tool',
+      at,
+      `확인 계약을 찾을 수 없습니다 (verifyTool: '${item.verifyTool}')`,
+      'verifyTool',
+    );
+    return;
+  }
+  if (tool.type !== 'read') {
+    ctx.issues.error(
+      'verify-not-read',
+      at,
+      `확인 계약은 읽기(read) 계약이어야 합니다 ('${tool.id}': '${tool.type}')`,
+      'verifyTool',
+    );
+  }
+  if (tool.returns === 'guides') {
+    ctx.issues.error(
+      'search-tool-misplaced',
+      at,
+      `안내 문서 검색 계약은 확인 계약으로 쓸 수 없습니다. 검색은 절차의 guides.search 로만 합니다 ('${tool.id}')`,
+      'verifyTool',
+    );
+  }
+}
+
+/** 클래스: 상위 · 식별자 · 소유자 · 확인 계약 · 상위 순환 */
+function checkClasses(ctx: DefinitionCheckContext): void {
   const { ontology } = ctx.definition;
   const identifierOwner = new Map<string, string>();
 
@@ -195,34 +233,7 @@ export function checkOntology(ctx: DefinitionCheckContext): void {
         'owner',
       );
     }
-    if (item.verifyTool !== undefined) {
-      const tool = ctx.toolById.get(item.verifyTool);
-      if (tool === undefined) {
-        ctx.issues.error(
-          'dangling-tool',
-          at,
-          `확인 계약을 찾을 수 없습니다 (verifyTool: '${item.verifyTool}')`,
-          'verifyTool',
-        );
-      } else {
-        if (tool.type !== 'read') {
-          ctx.issues.error(
-            'verify-not-read',
-            at,
-            `확인 계약은 읽기(read) 계약이어야 합니다 ('${tool.id}': '${tool.type}')`,
-            'verifyTool',
-          );
-        }
-        if (tool.returns === 'guides') {
-          ctx.issues.error(
-            'search-tool-misplaced',
-            at,
-            `안내 문서 검색 계약은 확인 계약으로 쓸 수 없습니다. 검색은 절차의 guides.search 로만 합니다 ('${tool.id}')`,
-            'verifyTool',
-          );
-        }
-      }
-    }
+    checkVerifyTool(ctx, item, at);
   });
 
   const classOrder = firstOrder(ontology.classes.map((item) => item.id));
@@ -237,7 +248,11 @@ export function checkOntology(ctx: DefinitionCheckContext): void {
       `상위 클래스(parent) 관계가 순환합니다`,
     );
   }
+}
 
+/** 인스턴스: 클래스 · 안내 문서 */
+function checkInstances(ctx: DefinitionCheckContext): void {
+  const { ontology } = ctx.definition;
   ontology.instances.forEach((item, index) => {
     const at = instanceTarget(index, item.id);
     if (!ctx.classById.has(item.classId)) {
@@ -259,7 +274,11 @@ export function checkOntology(ctx: DefinitionCheckContext): void {
       }
     }
   });
+}
 
+/** 간선: 관계 · 양 끝 ID */
+function checkEdges(ctx: DefinitionCheckContext): void {
+  const { ontology } = ctx.definition;
   const known = (id: string): boolean =>
     ctx.classById.has(id) ||
     ctx.instanceById.has(id) ||
@@ -291,6 +310,13 @@ export function checkOntology(ctx: DefinitionCheckContext): void {
       );
     }
   });
+}
+
+/** 클래스 · 인스턴스 · 간선 */
+export function checkOntology(ctx: DefinitionCheckContext): void {
+  checkClasses(ctx);
+  checkInstances(ctx);
+  checkEdges(ctx);
 }
 
 function unknownRoles(roles: readonly string[]): string[] {

@@ -27,7 +27,18 @@ ontology:
       identifier: 주문번호
       owner: customerId
       verifyTool: orders.get
-      properties: [주문번호, customerId, 구매일, 상품, 결제수단, 보증만료일, 상태, 수량, 금액]
+      properties:
+        [
+          주문번호,
+          customerId,
+          구매일,
+          상품,
+          결제수단,
+          보증만료일,
+          상태,
+          수량,
+          금액,
+        ]
 
     - id: 모니터
       label: 모니터

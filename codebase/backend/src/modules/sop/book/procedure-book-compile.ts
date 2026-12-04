@@ -156,18 +156,42 @@ export function compileProcedureFromChain(
   };
 }
 
+/** 상속을 푼 절차와 그 원본 */
+export interface CompiledProcedureEntry {
+  compiled: CompiledProcedure;
+  source: ProcedureBookProcedure;
+  /** 원본이 `procedures` 에 놓인 순번 */
+  index: number;
+}
+
+/**
+ * 절차마다 상속을 푼다. 정의 순서를 지키고 상속이 순환하는 절차는 뺀다.
+ * 승인 컴파일과 정의 검사가 같은 규칙으로 풀도록 한 곳에 둔다.
+ */
+export function compileProcedureEntries(
+  procedures: readonly ProcedureBookProcedure[],
+  byId: ReadonlyMap<string, ProcedureBookProcedure> = procedureIndex(
+    procedures,
+  ),
+): CompiledProcedureEntry[] {
+  const entries: CompiledProcedureEntry[] = [];
+  procedures.forEach((source, index) => {
+    const { chain, problem } = resolveInheritanceChain(source, byId);
+    if (problem?.kind === 'cycle') return;
+    entries.push({
+      compiled: compileProcedureFromChain(source, chain),
+      source,
+      index,
+    });
+  });
+  return entries;
+}
+
 /** 절차마다 상속을 푼다. 정의 순서를 지키고 상속이 순환하는 절차는 뺀다. */
 export function compileProcedures(
   procedures: readonly ProcedureBookProcedure[],
 ): CompiledProcedure[] {
-  const byId = procedureIndex(procedures);
-  const compiled: CompiledProcedure[] = [];
-  for (const procedure of procedures) {
-    const { chain, problem } = resolveInheritanceChain(procedure, byId);
-    if (problem?.kind === 'cycle') continue;
-    compiled.push(compileProcedureFromChain(procedure, chain));
-  }
-  return compiled;
+  return compileProcedureEntries(procedures).map((entry) => entry.compiled);
 }
 
 /** 개념이 되는 인스턴스. `anchorable: true` 클래스의 인스턴스이고 정의 순서다. */

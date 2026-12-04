@@ -223,9 +223,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.howto"
-        ]
+        "inject": ["kb.howto"]
       },
       "inheritedFrom": []
     },
@@ -389,13 +387,9 @@
           "required": true,
           "grounding": "loose",
           "description": "고객이 말한 증상을 정리한 설명",
-          "acquire": [
-            "compose"
-          ],
+          "acquire": ["compose"],
           "compose": {
-            "from": [
-              "conversation"
-            ],
+            "from": ["conversation"],
             "maxLength": 120
           }
         }
@@ -409,10 +403,7 @@
           "symptom": "증상설명",
           "memo": "증상설명"
         },
-        "idempotencyKey": [
-          "주문번호",
-          "증상설명"
-        ]
+        "idempotencyKey": ["주문번호", "증상설명"]
       },
       "outputs": {
         "접수번호": "id"
@@ -429,9 +420,7 @@
       "knowledge": {
         "inject": []
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.exchange.create",
@@ -600,17 +589,12 @@
         "교환사유": {
           "type": {
             "kind": "enum",
-            "values": [
-              "하자"
-            ]
+            "values": ["하자"]
           },
           "required": true,
           "grounding": "loose",
           "default": "하자",
-          "acquire": [
-            "classify",
-            "default"
-          ]
+          "acquire": ["classify", "default"]
         }
       },
       "automation": "confirm",
@@ -621,9 +605,7 @@
           "orderId": "주문번호",
           "reason": "교환사유"
         },
-        "idempotencyKey": [
-          "주문번호"
-        ]
+        "idempotencyKey": ["주문번호"]
       },
       "outputs": {
         "교환접수번호": "id"
@@ -641,9 +623,7 @@
       "knowledge": {
         "inject": []
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.return.create",
@@ -812,27 +792,17 @@
         "반품사유": {
           "type": {
             "kind": "enum",
-            "values": [
-              "하자",
-              "단순변심"
-            ]
+            "values": ["하자", "단순변심"]
           },
           "required": true,
           "grounding": "loose",
           "default": "하자",
-          "acquire": [
-            "classify",
-            "default"
-          ]
+          "acquire": ["classify", "default"]
         },
         "환불수단": {
           "type": {
             "kind": "enum",
-            "values": [
-              "CARD",
-              "POINT",
-              "BANK"
-            ]
+            "values": ["CARD", "POINT", "BANK"]
           },
           "required": true,
           "grounding": "loose",
@@ -855,14 +825,9 @@
           },
           "required": false,
           "grounding": "loose",
-          "acquire": [
-            "compose"
-          ],
+          "acquire": ["compose"],
           "compose": {
-            "from": [
-              "conversation",
-              "collected.반품사유"
-            ],
+            "from": ["conversation", "collected.반품사유"],
             "maxLength": 200
           }
         },
@@ -906,10 +871,7 @@
           "refund": "환불수단",
           "memo": "반품메모"
         },
-        "idempotencyKey": [
-          "주문번호",
-          "반품사유"
-        ]
+        "idempotencyKey": ["주문번호", "반품사유"]
       },
       "outputs": {
         "반품접수번호": "id"
@@ -917,18 +879,11 @@
       "failure": {
         "retries": 2
       },
-      "next": [
-        "model.refund.info",
-        "model.pickup.schedule"
-      ],
+      "next": ["model.refund.info", "model.pickup.schedule"],
       "knowledge": {
-        "inject": [
-          "kb.return-policy"
-        ]
+        "inject": ["kb.return-policy"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.refund.info",
@@ -944,9 +899,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.return-policy"
-        ]
+        "inject": ["kb.return-policy"]
       },
       "inheritedFrom": []
     },
@@ -1110,10 +1063,7 @@
           "required": true,
           "grounding": "loose",
           "description": "수거 희망일 (YYYY-MM-DD)",
-          "acquire": [
-            "extract",
-            "ask"
-          ]
+          "acquire": ["extract", "ask"]
         }
       },
       "automation": "confirm",
@@ -1124,10 +1074,7 @@
           "orderId": "주문번호",
           "date": "수거일"
         },
-        "idempotencyKey": [
-          "주문번호",
-          "수거일"
-        ]
+        "idempotencyKey": ["주문번호", "수거일"]
       },
       "outputs": {
         "수거예약번호": "id"
@@ -1144,9 +1091,7 @@
       "knowledge": {
         "inject": []
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.order.track",
@@ -1325,13 +1270,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.delivery"
-        ]
+        "inject": ["kb.delivery"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.order.address.change",
@@ -1514,10 +1455,7 @@
           "required": true,
           "grounding": "strict",
           "description": "바꿀 배송지 주소",
-          "acquire": [
-            "extract",
-            "ask"
-          ]
+          "acquire": ["extract", "ask"]
         }
       },
       "automation": "confirm",
@@ -1528,10 +1466,7 @@
           "orderId": "주문번호",
           "address": "새배송지"
         },
-        "idempotencyKey": [
-          "주문번호",
-          "새배송지"
-        ]
+        "idempotencyKey": ["주문번호", "새배송지"]
       },
       "outputs": {
         "변경접수번호": "id"
@@ -1547,13 +1482,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.delivery"
-        ]
+        "inject": ["kb.delivery"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.order.cancel",
@@ -1740,19 +1671,12 @@
         "취소사유": {
           "type": {
             "kind": "enum",
-            "values": [
-              "단순변심",
-              "배송지연",
-              "오주문"
-            ]
+            "values": ["단순변심", "배송지연", "오주문"]
           },
           "required": true,
           "grounding": "loose",
           "default": "단순변심",
-          "acquire": [
-            "classify",
-            "default"
-          ]
+          "acquire": ["classify", "default"]
         }
       },
       "automation": "confirm",
@@ -1763,9 +1687,7 @@
           "orderId": "주문번호",
           "reason": "취소사유"
         },
-        "idempotencyKey": [
-          "주문번호"
-        ]
+        "idempotencyKey": ["주문번호"]
       },
       "outputs": {
         "취소접수번호": "id",
@@ -1775,17 +1697,11 @@
         "retries": 1,
         "onBusiness": "model.return.create"
       },
-      "next": [
-        "model.refund.status"
-      ],
+      "next": ["model.refund.status"],
       "knowledge": {
-        "inject": [
-          "kb.cancel"
-        ]
+        "inject": ["kb.cancel"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.delivery.delay",
@@ -1946,17 +1862,11 @@
       "failure": {
         "retries": 0
       },
-      "next": [
-        "model.order.track"
-      ],
+      "next": ["model.order.track"],
       "knowledge": {
-        "inject": [
-          "kb.delivery"
-        ]
+        "inject": ["kb.delivery"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.return.partial",
@@ -2141,26 +2051,17 @@
           "required": true,
           "grounding": "strict",
           "description": "반품할 개수",
-          "acquire": [
-            "extract",
-            "ask"
-          ]
+          "acquire": ["extract", "ask"]
         },
         "부분반품사유": {
           "type": {
             "kind": "enum",
-            "values": [
-              "하자",
-              "단순변심"
-            ]
+            "values": ["하자", "단순변심"]
           },
           "required": true,
           "grounding": "loose",
           "default": "하자",
-          "acquire": [
-            "classify",
-            "default"
-          ]
+          "acquire": ["classify", "default"]
         }
       },
       "automation": "confirm",
@@ -2172,10 +2073,7 @@
           "quantity": "반품수량",
           "reason": "부분반품사유"
         },
-        "idempotencyKey": [
-          "주문번호",
-          "반품수량"
-        ]
+        "idempotencyKey": ["주문번호", "반품수량"]
       },
       "outputs": {
         "부분반품접수번호": "id"
@@ -2189,17 +2087,11 @@
           "var": "collected.부분반품접수번호"
         }
       },
-      "next": [
-        "model.refund.status"
-      ],
+      "next": ["model.refund.status"],
       "knowledge": {
-        "inject": [
-          "kb.return-policy"
-        ]
+        "inject": ["kb.return-policy"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.refund.status",
@@ -2379,13 +2271,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.return-policy"
-        ]
+        "inject": ["kb.return-policy"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.as.track",
@@ -2564,13 +2452,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.warranty"
-        ]
+        "inject": ["kb.warranty"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.as.quote",
@@ -2744,13 +2628,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.warranty"
-        ]
+        "inject": ["kb.warranty"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.product.ask",
@@ -2766,13 +2646,9 @@
           "required": true,
           "grounding": "loose",
           "description": "문의 내용을 문서 검색에 쓸 질의로 옮긴 것",
-          "acquire": [
-            "compose"
-          ],
+          "acquire": ["compose"],
           "compose": {
-            "from": [
-              "conversation"
-            ],
+            "from": ["conversation"],
             "maxLength": 120
           }
         }
@@ -2820,10 +2696,7 @@
           "required": true,
           "grounding": "strict",
           "description": "재고를 확인할 상품 이름 (예: 노트북 15인치)",
-          "acquire": [
-            "extract",
-            "ask"
-          ]
+          "acquire": ["extract", "ask"]
         }
       },
       "automation": "auto",
@@ -2842,13 +2715,9 @@
       "failure": {
         "retries": 1
       },
-      "next": [
-        "model.stock.notify"
-      ],
+      "next": ["model.stock.notify"],
       "knowledge": {
-        "inject": [
-          "kb.product-faq"
-        ]
+        "inject": ["kb.product-faq"]
       },
       "inheritedFrom": []
     },
@@ -2874,11 +2743,7 @@
           },
           "required": true,
           "grounding": "strict",
-          "acquire": [
-            "previous-output",
-            "extract",
-            "ask"
-          ]
+          "acquire": ["previous-output", "extract", "ask"]
         }
       },
       "automation": "confirm",
@@ -2888,9 +2753,7 @@
         "params": {
           "product": "상품명"
         },
-        "idempotencyKey": [
-          "상품명"
-        ]
+        "idempotencyKey": ["상품명"]
       },
       "outputs": {
         "알림신청번호": "id"
@@ -2905,9 +2768,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.product-faq"
-        ]
+        "inject": ["kb.product-faq"]
       },
       "inheritedFrom": []
     },
@@ -3079,17 +2940,11 @@
       "failure": {
         "retries": 0
       },
-      "next": [
-        "model.payment.retry"
-      ],
+      "next": ["model.payment.retry"],
       "knowledge": {
-        "inject": [
-          "kb.payment"
-        ]
+        "inject": ["kb.payment"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.payment.retry",
@@ -3098,10 +2953,7 @@
       "entry": false,
       "extends": "model.base.order",
       "condition": {
-        "hasSource": [
-          "주문번호",
-          "api"
-        ]
+        "hasSource": ["주문번호", "api"]
       },
       "semanticCondition": "결제수단을 바꿔 다시 결제하려는 요청",
       "unavailable": "주문번호가 확인된 주문만 다시 결제할 수 있습니다",
@@ -3254,18 +3106,11 @@
         "새결제수단": {
           "type": {
             "kind": "enum",
-            "values": [
-              "CARD",
-              "POINT",
-              "BANK"
-            ]
+            "values": ["CARD", "POINT", "BANK"]
           },
           "required": true,
           "grounding": "loose",
-          "acquire": [
-            "classify",
-            "ask"
-          ]
+          "acquire": ["classify", "ask"]
         }
       },
       "automation": "confirm",
@@ -3276,9 +3121,7 @@
           "orderId": "주문번호",
           "method": "새결제수단"
         },
-        "idempotencyKey": [
-          "주문번호"
-        ]
+        "idempotencyKey": ["주문번호"]
       },
       "outputs": {
         "결제상태": "상태"
@@ -3293,13 +3136,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.payment"
-        ]
+        "inject": ["kb.payment"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.receipt.issue",
@@ -3457,18 +3296,12 @@
         "영수증종류": {
           "type": {
             "kind": "enum",
-            "values": [
-              "소득공제",
-              "지출증빙"
-            ]
+            "values": ["소득공제", "지출증빙"]
           },
           "required": true,
           "grounding": "loose",
           "default": "소득공제",
-          "acquire": [
-            "classify",
-            "default"
-          ]
+          "acquire": ["classify", "default"]
         }
       },
       "automation": "confirm",
@@ -3479,10 +3312,7 @@
           "orderId": "주문번호",
           "form": "영수증종류"
         },
-        "idempotencyKey": [
-          "주문번호",
-          "영수증종류"
-        ]
+        "idempotencyKey": ["주문번호", "영수증종류"]
       },
       "outputs": {
         "영수증번호": "id"
@@ -3497,13 +3327,9 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.payment"
-        ]
+        "inject": ["kb.payment"]
       },
-      "inheritedFrom": [
-        "model.base.order"
-      ]
+      "inheritedFrom": ["model.base.order"]
     },
     {
       "id": "model.account.status",
@@ -3527,13 +3353,9 @@
       "failure": {
         "retries": 1
       },
-      "next": [
-        "model.account.unlock"
-      ],
+      "next": ["model.account.unlock"],
       "knowledge": {
-        "inject": [
-          "kb.account"
-        ]
+        "inject": ["kb.account"]
       },
       "inheritedFrom": []
     },
@@ -3578,9 +3400,7 @@
         "params": {
           "customerId": "대상회원"
         },
-        "idempotencyKey": [
-          "대상회원"
-        ]
+        "idempotencyKey": ["대상회원"]
       },
       "outputs": {
         "해제접수번호": "id"
@@ -3595,10 +3415,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.account",
-          "kb.internal-escalation"
-        ]
+        "inject": ["kb.account", "kb.internal-escalation"]
       },
       "inheritedFrom": []
     },
@@ -3629,18 +3446,11 @@
         "변경항목": {
           "type": {
             "kind": "enum",
-            "values": [
-              "연락처",
-              "이메일",
-              "주소"
-            ]
+            "values": ["연락처", "이메일", "주소"]
           },
           "required": true,
           "grounding": "loose",
-          "acquire": [
-            "classify",
-            "ask"
-          ]
+          "acquire": ["classify", "ask"]
         },
         "변경값": {
           "type": {
@@ -3648,10 +3458,7 @@
           },
           "required": true,
           "grounding": "strict",
-          "acquire": [
-            "extract",
-            "ask"
-          ]
+          "acquire": ["extract", "ask"]
         }
       },
       "automation": "approve",
@@ -3663,10 +3470,7 @@
           "field": "변경항목",
           "value": "변경값"
         },
-        "idempotencyKey": [
-          "대상회원",
-          "변경항목"
-        ]
+        "idempotencyKey": ["대상회원", "변경항목"]
       },
       "outputs": {
         "변경번호": "id"
@@ -3681,9 +3485,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.account"
-        ]
+        "inject": ["kb.account"]
       },
       "inheritedFrom": []
     },
@@ -3714,9 +3516,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.coupon"
-        ]
+        "inject": ["kb.coupon"]
       },
       "inheritedFrom": []
     },
@@ -3748,9 +3548,7 @@
       },
       "next": [],
       "knowledge": {
-        "inject": [
-          "kb.coupon"
-        ]
+        "inject": ["kb.coupon"]
       },
       "inheritedFrom": []
     }
