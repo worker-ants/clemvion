@@ -55,6 +55,8 @@ import {
   flushMicrotasks,
   makeCafe24Integration,
   makeMakeshopIntegration,
+  failedRow as pinFailedRow,
+  rows,
 } from './__test-utils__/ops-pin-fixtures';
 
 interface Subject {
@@ -216,10 +218,6 @@ function toolCall(name: string, args: Record<string, unknown> | string) {
   };
 }
 
-function rows(service: IntegrationsServiceMock): unknown[] {
-  return service.logUsage.mock.calls.map((call) => call[1]);
-}
-
 beforeEach(() => {
   jest.spyOn(Date, 'now').mockReturnValue(PINNED_NOW);
   jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -234,14 +232,7 @@ describe.each(VENDORS)('동작 고정: $name 브리지', (vendor) => {
   const P = vendor.prefix;
 
   function failedRow(code: string, message: string) {
-    return {
-      nodeExecutionId: PIN_NODE_EXECUTION_ID,
-      workflowId: PIN_WORKFLOW_ID,
-      status: 'failed',
-      durationMs: 0,
-      error: { code, message },
-      api: vendor.readApi,
-    };
+    return pinFailedRow(code, message, vendor.readApi);
   }
 
   describe('통합 얻기', () => {
@@ -322,6 +313,23 @@ describe.each(VENDORS)('동작 고정: $name 브리지', (vendor) => {
   });
 
   describe('활동 로그 행', () => {
+    it('호출에 걸린 시간(Date.now 차)을 durationMs 로 기록한다', async () => {
+      const subject = await ready(vendor);
+      let now = PINNED_NOW;
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+      subject.client.call.mockImplementation(async () => {
+        now += 250;
+        return { status: 200, body: { ok: true }, headers: {}, retries: 0 };
+      });
+      await subject.provider.execute(
+        toolCall(vendor.readTool, vendor.readArgs),
+        EXEC_CTX,
+      );
+      expect(
+        (rows(subject.service)[0] as { durationMs: number }).durationMs,
+      ).toBe(250);
+    });
+
     it('성공은 success 행 한 줄이고 api 의 path 는 템플릿 그대로다', async () => {
       const subject = await ready(vendor);
       await subject.provider.execute(

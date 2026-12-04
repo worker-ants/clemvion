@@ -6,6 +6,9 @@
  * 기대값은 판정 함수(`is*DryRunMocked`)를 부르지 않고 스펙 「dry-run 판정」 규칙 1 · 2 를 그대로 적은 것이다.
  *
  * 실행 층 추출(CLE-T-XA1MZ5) 뒤에도 기대값을 바꾸지 않는다. 생성자가 바뀌면 `make*` 공장 함수만 고친다.
+ *
+ * 카탈로그 개정 주의: 아래에 쓴 operation id(`post-cpik_member-check`, `post-brand-create` 등)는 Cafe24 · MakeShop
+ * 카탈로그에서 가져온 실제 id 다. 카탈로그가 id 를 바꾸거나 지우면 이 파일의 해당 기대값을 함께 확인한다.
  */
 import { lookup } from 'node:dns/promises';
 import { Cafe24Handler } from '../cafe24/cafe24.handler';

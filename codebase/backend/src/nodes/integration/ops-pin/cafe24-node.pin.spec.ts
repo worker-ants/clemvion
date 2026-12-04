@@ -39,6 +39,9 @@ import {
   makeCafe24Integration,
   makeDryRunContext,
   makeNodeContext,
+  errorOf,
+  failedRow as pinFailedRow,
+  rows,
 } from './__test-utils__/ops-pin-fixtures';
 
 interface Subject {
@@ -91,35 +94,8 @@ const PRODUCT_GET_API = {
   path: 'products/{product_no}',
 };
 
-function rows(service: IntegrationsServiceMock): unknown[] {
-  return service.logUsage.mock.calls.map((call) => call[1]);
-}
-
 function failedRow(code: string, message: string) {
-  return {
-    nodeExecutionId: PIN_NODE_EXECUTION_ID,
-    workflowId: PIN_WORKFLOW_ID,
-    status: 'failed',
-    durationMs: 0,
-    error: { code, message },
-    api: PRODUCT_GET_API,
-  };
-}
-
-function errorOf(out: NodeHandlerOutput): {
-  code: string;
-  message: string;
-  details: Record<string, unknown>;
-} {
-  return (
-    out.output as {
-      error: {
-        code: string;
-        message: string;
-        details: Record<string, unknown>;
-      };
-    }
-  ).error;
+  return pinFailedRow(code, message, PRODUCT_GET_API);
 }
 
 beforeEach(() => {

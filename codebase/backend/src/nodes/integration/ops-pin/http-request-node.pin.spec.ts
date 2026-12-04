@@ -44,6 +44,9 @@ import {
   makeDryRunContext,
   makeHttpIntegration,
   makeNodeContext,
+  errorOf,
+  failedRow as pinFailedRow,
+  rows,
 } from './__test-utils__/ops-pin-fixtures';
 
 jest.mock('../../../common/utils/ssrf/outbound-guard', () => {
@@ -122,39 +125,12 @@ function fetchInit(index = 0): RequestInit {
   return fetchMock.mock.calls[index][1] as RequestInit;
 }
 
-function rows(service: IntegrationsServiceMock): unknown[] {
-  return service.logUsage.mock.calls.map((call) => call[1]);
-}
-
 function failedRow(
   code: string,
   message: string,
   api: { method: string; path: string } = ITEMS_API,
 ) {
-  return {
-    nodeExecutionId: PIN_NODE_EXECUTION_ID,
-    workflowId: PIN_WORKFLOW_ID,
-    status: 'failed',
-    durationMs: 0,
-    error: { code, message },
-    api,
-  };
-}
-
-function errorOf(out: NodeHandlerOutput): {
-  code: string;
-  message: string;
-  details: Record<string, unknown>;
-} {
-  return (
-    out.output as {
-      error: {
-        code: string;
-        message: string;
-        details: Record<string, unknown>;
-      };
-    }
-  ).error;
+  return pinFailedRow(code, message, api);
 }
 
 beforeEach(() => {
@@ -505,6 +481,110 @@ describe('동작 고정: HTTP Request 노드 활동 로그 행', () => {
     expect(rows(subject.service)).toEqual([
       failedRow('HTTP_BLOCKED', SSRF_BLOCKED_CLIENT_MESSAGE),
     ]);
+  });
+
+  it('공개 주소로 가는 리다이렉트는 따라가 두 번째 fetch 를 하고 최종 응답을 낸다', async () => {
+    const subject = makeSubject();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          statusText: 'Found',
+          headers: { location: '/moved?x=1' },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, 'OK', { moved: true }));
+    const out = await run(subject, GET_ITEMS);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://api.example.com/moved?x=1',
+    );
+    expect(fetchInit(1).redirect).toBe('manual');
+    expect(out.port).toBe('success');
+    expect((out.output as { response: unknown }).response).toEqual({
+      moved: true,
+    });
+  });
+
+  it('리다이렉트가 5홉을 넘으면 따라가기를 멈추고 HTTP_BLOCKED 행을 남긴다', async () => {
+    const subject = makeSubject();
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(null, {
+          status: 302,
+          statusText: 'Found',
+          headers: { location: '/again' },
+        }),
+    );
+    const out = await run(subject, GET_ITEMS);
+
+    // 첫 요청 1회 + 따라간 5홉. 여섯 번째 3xx 에서 멈춘다.
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(errorOf(out).code).toBe('HTTP_BLOCKED');
+    expect(rows(subject.service)).toEqual([
+      failedRow('HTTP_BLOCKED', SSRF_BLOCKED_CLIENT_MESSAGE),
+    ]);
+  });
+
+  it('출처가 다른 곳으로 리다이렉트하면 자격 증명 헤더를 빼고 따라간다', async () => {
+    const subject = makeSubject();
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          statusText: 'Found',
+          headers: { location: 'https://other.example.org/landing' },
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, 'OK'));
+    await run(subject, {
+      ...GET_ITEMS,
+      headers: [{ key: 'X-Trace', value: 't1' }],
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchInit(0).headers).toMatchObject({
+      'X-Pin-Key': 'pin-secret-value',
+      'X-Trace': 't1',
+    });
+    const second = fetchInit(1).headers as Record<string, string>;
+    expect(second['X-Pin-Key']).toBeUndefined();
+    expect(second['X-Trace']).toBe('t1');
+  });
+
+  it('호출에 걸린 시간(Date.now 차)을 durationMs 로 기록한다', async () => {
+    const subject = makeSubject();
+    let now = PINNED_NOW;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    fetchMock.mockImplementation(async () => {
+      now += 250;
+      return jsonResponse(200, 'OK');
+    });
+    const out = await run(subject, GET_ITEMS);
+
+    expect(out.meta).toEqual({ statusCode: 200, durationMs: 250 });
+  });
+
+  it('노드 timeout 이 지나면 요청을 끊고 걸린 시간을 durationMs 로 기록한다', async () => {
+    const subject = makeSubject();
+    let now = PINNED_NOW;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          (init as RequestInit).signal?.addEventListener('abort', () => {
+            now += 80;
+            reject(makeAbortError());
+          });
+        }),
+    );
+    const out = await run(subject, { ...GET_ITEMS, timeout: 50 });
+
+    expect(errorOf(out).code).toBe('HTTP_TRANSPORT_FAILED');
+    expect(
+      (rows(subject.service)[0] as { durationMs: number }).durationMs,
+    ).toBe(80);
   });
 
   it('연결할 때 막힌 요청(cause 에 SSRF 판정)도 HTTP_BLOCKED 행을 남긴다', async () => {

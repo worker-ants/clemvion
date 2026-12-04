@@ -8,7 +8,11 @@
  * 벤더 dry-run 판정 함수(`is*DryRunMocked` · `isDryRunMockedOperation`)를 여기서 부르지 않는다.
  */
 import type { Integration } from '../../../../modules/integrations/entities/integration.entity';
-import type { ExecutionContext } from '../../../core/node-handler.interface';
+import type {
+  ExecutionContext,
+  NodeHandlerOutput,
+} from '../../../core/node-handler.interface';
+import type { IntegrationsServiceMock } from '../../../../modules/integrations/__test-utils__/integrations-service.mock';
 import { createEmptyConversationThread } from '../../../../shared/conversation-thread/conversation-thread.types';
 import {
   listAllCafe24Operations,
@@ -216,4 +220,40 @@ export function makeServerAbortReason(
       ? new ExecutionTimeLimitError(61_000, 60_000)
       : new ServerShutdownInterruptedError(),
   );
+}
+
+/** 활동 로그(`logUsage`)에 남은 행 목록. 호출 인자의 둘째 값이 행이다. */
+export function rows(service: IntegrationsServiceMock): unknown[] {
+  return service.logUsage.mock.calls.map((call) => call[1]);
+}
+
+/** 노드 `error` 포트 출력의 `error` 모양. */
+export interface PinErrorOutput {
+  code: string;
+  message: string;
+  details: Record<string, unknown>;
+}
+
+/** 노드 출력에서 `error` 를 꺼낸다. */
+export function errorOf(out: NodeHandlerOutput): PinErrorOutput {
+  return (out.output as { error: PinErrorOutput }).error;
+}
+
+/**
+ * 실패 활동 로그 행. `Date.now` 를 {@link PINNED_NOW} 로 묶었으므로 `durationMs` 는 0 이다.
+ * `api` 는 호출이 어느 엔드포인트였는지라 파일마다 넘긴다.
+ */
+export function failedRow(
+  code: string,
+  message: string,
+  api: { method: string; path: string },
+) {
+  return {
+    nodeExecutionId: PIN_NODE_EXECUTION_ID,
+    workflowId: PIN_WORKFLOW_ID,
+    status: 'failed',
+    durationMs: 0,
+    error: { code, message },
+    api,
+  };
 }
