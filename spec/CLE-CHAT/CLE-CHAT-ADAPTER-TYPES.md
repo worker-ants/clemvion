@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-TYPES"
 title: "채팅 채널 어댑터 규약 — 이벤트와 데이터 타입"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "d9e6bbf1b1878f597926406c0b788004ec6a4a75945ff3d2d60b1bb7514123b0"
+content_hash: "ebc04f53dea64a070e62dc2c4f201b509d2a068a9743db1c6f47943a5adb02ee"
 read_as: "approved_fallback"
-task: "CLE-T-B4VSS9"
+task: "CLE-T-E4BB5R"
 source_paths: []
-mirror_sha256: "831d64f5e1f27eae484d1e3f2e307d35e2bb7049d3629d5e0951808c312298c0"
-etag: "sha256-a31d18c09a0a809336fc11b7fd35f6d35e258fec5b2daf8b5defdfdebed6073b"
+mirror_sha256: "f85aeb9d9a30e4a96112c499aa25dbd585adad1467e550828748a71a4e5892a5"
+etag: "sha256-4d1109b897171c5e198cc8c0ed884171d266ca38b700960921e9ea18427d60d8"
 ---
 ## 개요
 
@@ -29,7 +29,9 @@ etag: "sha256-a31d18c09a0a809336fc11b7fd35f6d35e258fec5b2daf8b5defdfdebed6073b"
 ```typescript
 type EiaEvent =
   | { type: "execution.waiting_for_input"; executionId: string; triggerId: string; workflowId: string;
-      node: { id: string; type: string; interactionType: "form" | "buttons" | "ai_conversation" | "ai_form_render" };
+      node: { id: string; type: string;
+        // 엔진 값 다섯 개. 서버 안 소비자라 합치기 전 값을 받는다(아래 입력 대기 표면 설명, R3)
+        interactionType: "form" | "buttons" | "ai_conversation" | "ai_form_render" | "sop_confirmation" };
       interaction: { /* ... */ };
       context: { formConfig?: unknown; buttonConfig?: unknown; conversationConfig?: unknown; conversationThread?: unknown };
       timestamp: string; seq: number }
@@ -50,7 +52,8 @@ type EiaEvent =
 
 - 필드의 기준은 EIA 페이로드다. 종결 세 가지(`completed`·`failed`·`cancelled`)의 필드 집합과 행동 계약도 EIA 가 기준이다. 위 variant 는 그것을 TypeScript 로 옮긴 것이고, 어긋나면 EIA 가 맞다. 필드 집합 표와 행동 계약은 두 곳에 적었다가 실제로 어긋난 적이 있어 여기서 다시 나열하지 않는다. 이벤트 봉투는 평평한 WebSocket 계열이고 `result` 중첩은 유지된다.
 - `waiting_for_input` 의 `node`·`interaction`·`context` 는 EIA 의 논리 표기다. 실제 wire 는 `waitingNodeId`·`waitingNodeType`·`interactionType`·`nodeOutput` 같은 평평한 필드이고, dispatcher 가 `toChatChannelEvent` 로 바꿔 채널 어댑터에 넘긴다. `node.type` 은 `waitingNodeType` 에서 온다. `interactionType` 이 `buttons` 인 노드는 Template·Carousel·Table·Chart 가운데 하나라 시각형 메시지를 붙일지는 `interactionType` 만으로 정할 수 없고 `node.type` 을 본다. `interaction` 블록은 EIA 에서 아직 보내지 않는다(미구현).
-- 입력 대기 표면(`interactionType`)은 네 값이다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `ai_form_render` 는 AI 에이전트 `render_form` 의 블로킹 하위 상태이고 채팅 채널에서는 `ai_conversation` 과 같은 경로다. 채널 어댑터는 서버 안 소비자라 네 값을 받는다. 현재 구현(dispatcher)도 그대로 넘기고, 레지스트리가 이 위치들을 값별 분기 위치로 등록한다([인터랙션 타입 레지스트리 §서버 안 소비자: 채팅 채널](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). EIA 외부 경로에서 `ai_form_render` 가 어떻게 보이는지는 [인터랙션 타입 레지스트리 §미결 사항](../CLE-IX/CLE-IX-TYPES.md#미결-사항) 에서 다룬다.
+- 입력 대기 표면(`interactionType`)은 다섯 값이다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `ai_form_render` 는 AI 에이전트 `render_form` 의 블로킹 하위 상태이고 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 확인 카드 대기다. 둘 다 `ai_conversation` 의 하위 상태다. 채널 어댑터는 서버 안 소비자라 합치지 않고 다섯 값을 받는다. 레지스트리가 이 위치들을 값별 분기 위치로 등록한다([인터랙션 타입 레지스트리 §서버 안 소비자: 채팅 채널](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). 현재 구현(dispatcher)은 `sop_confirmation` 을 뺀 네 값만 넘기고 그 밖의 값은 버린다. `sop_confirmation` 은 SOP 에이전트 노드와 함께 더한다. EIA 외부 경로에서 `ai_form_render` 가 어떻게 보이는지는 [인터랙션 타입 레지스트리 §미결 사항](../CLE-IX/CLE-IX-TYPES.md#미결-사항) 에서 다룬다.
+- SOP 에이전트 노드는 `context.conversationConfig` 에 확인 카드(`pendingConfirmations`, `sop_confirmation` 대기)와 선택지(`pendingChoices`, `ai_conversation` 대기)를 싣는다. 모양의 기준은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 이고 여기서는 `unknown` 으로 둔다(R3). 렌더 규칙은 [SOP 확인 카드와 선택지](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 가 정한다.
 - 디버그 전용 `llmCalls` 는 fanout 단계에서 지워져 채널 어댑터에 오지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
 - `presentations` 의 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 다.
 - `completed` 에는 `result` 가 없다. EIA 는 종결 이벤트에 실행 출력(`result.outputs`)을 싣지 않는다([EIA 알림 웹훅 — 이벤트와 payload 「종결 이벤트 필드를 약속한 만큼만 둔다」](../CLE-IX/CLE-EIA-NOTIFY-EVENTS.md#종결-이벤트-필드를-약속한-만큼만-둔다)). `cancelled` 의 `result.cancelledBy` 는 발행 타입이 필수로 강제한다([EIA 알림 웹훅 「종결 이벤트 필드 집합」](../CLE-IX/CLE-EIA-NOTIFY.md#종결-이벤트-필드-집합)). `durationMs` 는 2026-08-15 에 종결 세 가지 모두 구현됐고, 모르면 `null` 이다.
@@ -115,10 +118,14 @@ interface ChannelUpdate {
   idempotencyKey: string;         // 중복 제거 키. 프로바이더 update id 등에서 만든다(Telegram: update_id)
   receivedAt: string;             // ISO8601
   responseUrl?: string;           // 선택. Slack 인터랙션 payload 의 response_url. ackInteraction 이 원본 메시지 갱신에 쓴다
+  messageBlocks?: unknown[];      // 선택. Slack block_actions payload 의 message.blocks(원본 메시지 블록)
+  clickedLabel?: string;          // 선택. Slack block_actions 에서 누른 버튼의 글자
 }
 ```
 
 `form_submission` 평탄화는 `parseUpdate` 안에서 한다. 프로바이더별 모달 제출 payload(Slack `view.state.values`, Discord `data.components[].components[]`)를 `{ [fieldName]: rawValue }` 로 편다. 순수 계약은 지키고 payload 변환만 한다. 선택 필드가 비어 있으면 그 키를 뺀다(다단계 질문에서 선택 필드를 답하지 않은 경우와 같이 `submit_form(data)` 에 넣지 않는다). 서버 쪽 필수·형식 검증은 EIA `submit_form` 계약이 기준이다.
+
+`messageBlocks` · `clickedLabel` 은 Slack 의 `button_callback` 에서만 채운다. SOP 확인 카드 · 선택지 버튼을 누른 뒤 `ackInteraction` 이 카드 문구를 남기고 `actions` 블록만 `<접두> <라벨>` 한 줄로 바꾸는 데 쓴다([Slack 어댑터 — Web API 와 노드 UI 매핑 「SOP 확인 카드와 선택지」](CLE-CHAT-SLACK-OUTBOUND.md#sop-확인-카드와-선택지)). `parseUpdate` 는 payload 의 값을 옮기기만 하므로 순수 계약은 그대로다. 다른 프로바이더는 두 필드를 채우지 않는다.
 
 ### ChannelMessage
 
@@ -138,9 +145,9 @@ interface ChannelMessage {
 }
 
 interface ChannelButton {
-  id: string;                            // EIA click_button 의 buttonId
+  id: string;                            // 콜백 데이터. Presentation 버튼은 EIA click_button 의 buttonId, SOP 카드 · 선택지는 sc: · sp: 콜백 데이터(아래 「버튼 콜백 데이터」)
   label: string;
-  type: "callback" | "link";             // callback → click_button, link → 외부 URL
+  type: "callback" | "link";             // callback → 콜백 데이터 종류에 따른 EIA 명령, link → 외부 URL
   url?: string;                          // type=link
   style?: "primary" | "danger" | "none"; // 선택. 시각 강조. 프로바이더별 매핑(Discord PRIMARY·DANGER, Telegram ✅·⚠️ 라벨 접두). 없으면 프로바이더 기본
 }
@@ -159,6 +166,20 @@ type KeyboardHint =
 
 - `openLabel`: 버튼 라벨. `languageHints.formOpenLabel` 덮어쓰기 → `languageLocale` 기본값(KO "양식 작성하기", EN "Open form") → `ko` 순서로 찾는다.
 - `formConfig`: `execution.waiting_for_input.context.formConfig` 원본(`fields[]` 포함). 타입은 EIA 가 기준이라 `unknown` 으로 둔다(R3). 채널 어댑터가 클릭 때 [Form 노드](../CLE-NODE-PRES/CLE-NODE-FORM.md) 의 fields 모양으로 읽어 프로바이더 모달 view(Slack input block, Discord `TEXT_INPUT`)로 바꾼다.
+
+#### 버튼 콜백 데이터
+
+`type: "callback"` 버튼의 `id` 는 프로바이더의 콜백 자리(Telegram `callback_data`, Slack 버튼 `value`, Discord `custom_id`)에 그대로 실리고 클릭 때 `button_callback.callbackData` 로 돌아온다. `HooksService` 는 그 값으로 종류를 가른다.
+
+| 콜백 데이터 | 만드는 곳 | `HooksService` 가 부르는 EIA 명령 |
+|---|---|---|
+| `buttonId`(UUID) | Presentation 노드 버튼(`buttons` 대기) | `click_button` |
+| `sc:<c\|x>:<version>:<caseId>:<actionId>` | SOP 확인 카드(`sop_confirmation` 대기) | `submit_form`. `formData` 는 콜백 데이터에서 옮긴다 |
+| `sp:<caseId>:<procedureId>` | SOP 선택지(`ai_conversation` 대기의 `pendingChoices`) | `submit_message`. 문구는 지금 대기의 `pendingChoices` 에서 찾는다 |
+
+- UUID 는 16진수와 `-` 만 쓰므로 `sc:` · `sp:` 접두와 겹치지 않는다.
+- 두 SOP 형식의 해석, 길이 한도, 해석하지 못하거나 문구를 찾지 못했을 때의 처리는 [SOP 확인 카드와 선택지](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 가 정한다.
+- 콜백 데이터 접두 목록과 형식의 정본은 [채팅 채널 어댑터 규약 「카드 응답」](CLE-CHAT-ADAPTER.md#카드-응답)이다. 새 접두는 거기서 정하고 이 표는 옮겨 적는다.
 
 ### ChatChannelConfig
 
@@ -262,4 +283,6 @@ interface SendResult {
 
 ### R3 EiaEvent 를 별도 타입으로 정의하지 않고 EIA 에 맡긴다
 
-EIA 페이로드가 기준이다. 이 규약의 `EiaEvent` 는 union 모양을 정하고 필드는 EIA 를 TypeScript 로 옮겨 적은 사본이다. 어긋나면 EIA 가 맞다. 새 타입을 따로 정의하지 않는 것은 두 문서 사이의 타입 어긋남을 피하려는 것이다. 필드를 바꿀 때는 늘 EIA 가 먼저다.
+EIA 페이로드가 기준이다. 이 규약의 `EiaEvent` 는 union 모양을 정하고 필드는 EIA 를 TypeScript 로 옮겨 적은 사본이다. 어긋나면 EIA 가 맞다. 새 타입을 따로 정의하지 않는 것은 두 문서 사이의 타입 어긋남을 피하려는 것이다. 필드를 바꿀 때는 늘 EIA 가 먼저다. `interactionType` 의 값 집합만 예외이고 이유는 다음 문단에 있다.
+
+채팅 채널이 받는 `interactionType` 은 EIA 외부 계약의 세 값보다 많다. 채널 어댑터는 서버 안 소비자라 엔진 값을 합치기 전에 받는다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](../CLE-IX/CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). 이 차이는 EIA 와 어긋난 것이 아니라 받는 지점이 다른 것이다.

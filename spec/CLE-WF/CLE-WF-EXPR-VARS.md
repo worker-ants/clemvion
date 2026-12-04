@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "69e295be9693f572dd5f408bd012f97cae0750653c84d665cec21ffdc084d96e"
+content_hash: "e9bcf294decb934a95ec9cfa8f45b7b9d41cabeca7376d6a31d5e62b8bbc83c6"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-E4BB5R"
 source_paths: []
-mirror_sha256: "3efefe1a2462cf6cd9d26a46bf6d649279ad7e20bd82ac36c247f69957536038"
-etag: "sha256-ac2934002937e84b5ad6377812ec85d584f4dfc8527ebf4ce7fd4dbdd8c7ce69"
+mirror_sha256: "ce3afd434455260b7132720dde80767091712e2dc4cc2dfbd06ac092798629ca"
+etag: "sha256-45b53f70a00085fc6af6ffc2bb3150038944837d0403e683cd3a3638de9c5478"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ etag: "sha256-ac2934002937e84b5ad6377812ec85d584f4dfc8527ebf4ce7fd4dbdd8c7ce69"
 | `$itemIndex` | Number | ForEach 의 현재 인덱스 | `{{ $itemIndex }}` |
 | `$itemIsFirst` | Boolean | ForEach 첫 항목 여부 | `{{ $itemIsFirst }}` |
 | `$itemIsLast` | Boolean | ForEach 마지막 항목 여부 | `{{ $itemIsLast }}` |
-| `$trigger` | Object | 웹훅 요청 뷰. 웹훅 요청의 `{ body, headers, query, method }` 평평한 형태이고 민감 헤더 값은 가린다. 수동·스케줄 실행은 `{}` 다. [웹훅 요청 뷰와 환경 변수 주입](#웹훅-요청-뷰와-환경-변수-주입) 참조 | `{{ $trigger.body.event }}` |
+| `$trigger` | Object | 웹훅 요청 뷰. 웹훅 요청의 `{ body, headers, query, method }` 평평한 형태이고 민감 헤더 값은 가린다. 웹채팅 인스턴스로 시작한 실행이면 서버가 검증한 고객 식별 `identity` 가 더해진다. 수동·스케줄 실행은 `{}` 다. [웹훅 요청 뷰와 환경 변수 주입](#웹훅-요청-뷰와-환경-변수-주입) 참조 | `{{ $trigger.body.event }}` |
 | `$thread` | Object | 대화 스레드 변수. 사용자 인터랙션과 AI 대화 턴을 쌓는다. [`$thread` 속성](#thread-속성) 참조 | `{{ $thread.length }}` |
 
 **Table 노드 한정 컨텍스트**: Table 노드 열 셀(`field`) 표현식을 평가할 때 `$sourceItem`(현재 행 항목), `$sourceItemIndex`(행 인덱스), `$dataSource`(원본 데이터 배열)를 넣는다. 라벨(`label`) 표현식(dynamic 모드에서 한 번 평가)에는 행 단위가 아니므로 `$dataSource` 만 넣는다. 자세한 내용은 [Table 노드](../CLE-NODE-PRES/CLE-NODE-TABLE.md) 에 있다.
@@ -90,7 +90,7 @@ etag: "sha256-ac2934002937e84b5ad6377812ec85d584f4dfc8527ebf4ce7fd4dbdd8c7ce69"
 
 #### `$trigger`: 웹훅 요청 뷰
 
-웹훅 트리거로 시작한 실행에서 HTTP 요청 구성 요소를 **평평한 형태**로 보여 준다. 데이터 출처는 `Execution.inputData` 에 저장한 `TriggerExecutionInput`([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md))의 **웹훅 전용 요청 필드**다.
+웹훅 트리거로 시작한 실행에서 HTTP 요청 구성 요소를 **평평한 형태**로 보여 준다. 데이터 출처는 `Execution.inputData` 에 저장한 `TriggerExecutionInput`([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md))의 **웹훅 전용 요청 필드**와 웹채팅 시작 검증 결과 `identity` 다.
 
 | 속성 | 타입 | 설명 |
 | --- | --- | --- |
@@ -98,12 +98,14 @@ etag: "sha256-ac2934002937e84b5ad6377812ec85d584f4dfc8527ebf4ce7fd4dbdd8c7ce69"
 | `$trigger.headers` | Object | 요청 헤더(소문자 키). **민감 헤더 값은 가린다**(아래). |
 | `$trigger.query` | Object | 쿼리스트링 파라미터 |
 | `$trigger.method` | String | HTTP 메서드(`POST` 등) |
+| `$trigger.identity` | Object | 웹채팅 시작 검증 결과 `{ userId, verified, method, source, reason? }`. 웹채팅 인스턴스로 시작한 실행에만 있다. `identity.method` 는 검증 방식(`hmac` 등)이고 HTTP 메서드가 아니다. 회원 ID 출처(`source`)는 `userId` 가 속한 쇼핑몰이다. 모양과 채우는 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)이 정한다. |
 
-- **`parameters` 는 `$trigger` 에 없다**: 트리거 스키마로 정규화한 `TriggerExecutionInput.parameters` 는 `$input.parameters`·`$params` 로 노출한다. `$trigger` 는 원본 HTTP 요청(`body`·`headers`·`query`·`method`)만 담는다. [수동 트리거 노드](../CLE-NODE-TRIG/CLE-NODE-MANUAL.md) 의 `output.request.{method,headers,query,body}` 와 **필드 이름 집합**이 같고, **헤더 가림도 양쪽에 똑같이 적용**한다. 가림 시점은 아래 민감 헤더 가림 항목과 [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) 이 정한다.
-- **데이터 출처와 재구동**: 웹훅 어댑터(`HooksService`)가 `execute()` 에 `{ parameters, body, headers, query, method }` 와 `{ __triggerSource: 'webhook' }` 을 넘겨 `Execution.inputData` 에 저장한다. 컨텍스트를 만들 때 이 payload 의 요청 필드로 `$trigger` 를 구성한다. 대기 뒤 재개나 장애 뒤 재구동([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) 때도 durable 한 `Execution.inputData` 에서 똑같이 복원한다. `$trigger` 는 메모리 컨텍스트가 아니라 `inputData` 에서 파생한 값이라 복원 뒤에도 `{}` 로 비지 않는다.
+- **`parameters` 는 `$trigger` 에 없다**: 트리거 스키마로 정규화한 `TriggerExecutionInput.parameters` 는 `$input.parameters`·`$params` 로 노출한다. `$trigger` 는 원본 HTTP 요청(`body`·`headers`·`query`·`method`)과 서버가 채운 `identity` 만 담는다. 요청 필드 넷은 [수동 트리거 노드](../CLE-NODE-TRIG/CLE-NODE-MANUAL.md) 의 `output.request.{method,headers,query,body}` 와 **필드 이름 집합**이 같고, **헤더 가림도 양쪽에 똑같이 적용**한다. `$trigger.identity` 는 수동 트리거 노드의 `output.identity` 와 같은 값이다. 가림 시점은 아래 민감 헤더 가림 항목과 [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) 이 정한다.
+- **`identity` 는 서버가 채운다**: `$trigger.identity` 는 `TriggerExecutionInput.identity` 에서 읽는다. 웹훅 어댑터가 웹채팅 시작 검증 결과로만 채우고 시작 요청 본문의 `body.identity` 는 저장 전에 지운다. 그래서 `$trigger.body.identity` 로는 서명 값을 읽을 수 없고 요청 페이로드로 `$trigger.identity` 를 덮을 수 없다. 웹채팅이 아닌 웹훅 · 수동 · 스케줄 실행에는 `identity` 가 없으므로 `{{ $trigger.identity?.verified }}` 처럼 읽는다. 권한 판단에는 `verified` 가 `true` 인 `userId` 만 쓴다.
+- **데이터 출처와 재구동**: 웹훅 어댑터(`HooksService`)가 `execute()` 에 `{ parameters, body, headers, query, method }` 와 `{ __triggerSource: 'webhook' }` 을 넘겨 `Execution.inputData` 에 저장한다. 웹채팅 인스턴스면 최상위 `identity` 도 함께 넘긴다. 컨텍스트를 만들 때 이 payload 의 요청 필드와 `identity` 로 `$trigger` 를 구성한다. 대기 뒤 재개나 장애 뒤 재구동([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) 때도 durable 한 `Execution.inputData` 에서 똑같이 복원한다. `$trigger` 는 메모리 컨텍스트가 아니라 `inputData` 에서 파생한 값이라 복원 뒤에도 `{}` 로 비지 않는다.
 - **민감 헤더 가림**: `$trigger.headers` 는 `Authorization`·`Cookie`·`X-Api-Key`·`X-Auth-Token` 같은 인증·비밀 헤더의 **값을 `[REDACTED]` 로 가려** 보여 준다. 키는 남긴다. 통합 노드의 `sanitizeResponseHeaders` 차단 목록을 다시 쓴다(정확히 일치하는 이름과 `auth`·`token`·`secret`·`cookie`·`credential`·`password`·`api-key`·`signature` 부분 일치). **첫 가림은 웹훅을 받는 시점**(`Execution.inputData` 저장 전)이라 `Execution.inputData`, `output.request.headers`, `$trigger.headers` 가 모두 가려져 있다. 그 뒤 `buildTriggerView` 가 다시 가리는 것은 여러 번 해도 같은 결과인 이중 방어다. 웹훅이 아닌 경로가 원본 헤더를 넣더라도 표현식으로 새지 않게 한다.
 - **빈 payload 대체**: 수동 실행, 스케줄 실행, 웹훅이 아닌 진입 경로에는 요청 payload 가 없으므로 **`$trigger = {}`** 를 넣는다. 그러면 `{{ $trigger.body.event }}` 는 `EXPR_REFERENCE_ERROR` 대신 `undefined` 로 조용히 떨어진다(optional chaining 과 잘 맞는다).
-- **1차 범위**: Background 본문(별도 작업 컨텍스트)은 부모 실행의 payload 를 물려받지 않고 `$trigger = {}` 로 둔다. 물려받는 것은 후속 과제다.
+- **1차 범위**: Background 본문(별도 작업 컨텍스트)은 부모 실행의 payload 를 물려받지 않고 `$trigger = {}` 로 둔다. 물려받는 것은 후속 과제다. 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#미결-사항)의 미결 사항이다.
 
 #### `$env`: 환경 변수(셀프 호스팅 전용, 허용 목록)
 
@@ -116,8 +118,9 @@ etag: "sha256-ac2934002937e84b5ad6377812ec85d584f4dfc8527ebf4ce7fd4dbdd8c7ce69"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`$trigger` 뷰 구성 · 헤더 가림)
+- `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`$trigger` 뷰 구성 · 헤더 가림 · `identity` 복사)
 - `$trigger`·`$env` 를 넣는 컨텍스트 빌더(`expression-resolver.service.ts`)는 [에디터와 실행 엔진 통합](CLE-WF-EXPR-ENGINE.md#구현-위치) 에 있다.
+- 에디터 자동완성의 `$trigger` 하위 키 목록에 `identity` 를 더한다.
 
 ## Rationale
 
@@ -127,7 +130,30 @@ etag: "sha256-ac2934002937e84b5ad6377812ec85d584f4dfc8527ebf4ce7fd4dbdd8c7ce69"
 
 평가기, 에디터 자동완성, 변수 목록은 이미 `$trigger`·`$env` 를 노출했는데 실행 엔진 컨텍스트 빌더(`ExpressionResolverService.buildExpressionContext`)가 넣지 않았다. 사용자가 입력하면 실행 때 `EXPR_REFERENCE_ERROR` 로 깨지는, "광고했지만 실패하는" 함정이었다. 두 변수를 넣는 계층을 구현해 없앴다.
 
-- **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 어떤 노드 핸들러도 직접 읽지 않고 **`execution-context.service`(넣기)와 `expression-resolver.service`(쓰기)만 접근하는 resolver 전용 파생 출처**이기 때문이다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
+- **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 어떤 노드 핸들러도 직접 읽지 않고 **`execution-context.service`(넣기)와 `expression-resolver.service`(쓰기)만 접근하는 resolver 전용 파생 출처**이기 때문이다. 핸들러 맥락에 따로 넘기는 한 필드 예외는 [SOP 노드의 principal 은 엔진이 넘긴다](#sop-노드의-principal-은-엔진이-넘긴다) 에 적었다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
 - **헤더 가림은 기존 목록을 다시 쓴다**: `$trigger.headers` 의 민감 헤더 가림은 통합 노드가 이미 쓰는 `sanitizeResponseHeaders`(정확 일치와 부분 일치 차단 목록)를 다시 쓴다. 새 가림 목록을 만들지 않아 목록이 서로 어긋나는 것을 막는다.
 - **빈 payload 는 `{}` 로 대신한다**: 수동·스케줄·Background 는 웹훅 요청이 없으므로 `$trigger = {}` 다. `undefined` 자체를 넣으면 평가기가 `EXPR_REFERENCE_ERROR` 를 던지므로 빈 객체를 넣어 `$trigger.body` 가 `undefined` 로 조용히 떨어지게 한다(optional chaining 과 잘 맞는다).
 - **`$env` 는 허용 목록으로 연다(별도 모드 축을 만들지 않음)**: 결정 4A 는 "셀프 호스팅에서만 열기" 를 요구했다. 전역 `DEPLOYMENT_MODE` 축을 새로 만드는 대신 `EXPRESSION_ENV_ALLOWLIST`(배포 운영자만 설정하는 환경 변수)로 이룬다. SaaS 멀티테넌트는 이 값을 비워 `$env={}` 를 유지하고(비밀 노출 없음), 셀프 호스팅 운영자는 비밀이 아닌 키만 적는다. 운영자 단계의 허용이 곧 셀프 호스팅 게이트다(테넌트나 작성자는 환경 변수를 설정할 수 없다. 동작은 [`$env` 절](#env-환경-변수셀프-호스팅-전용-허용-목록)). "설정만으로 배포 방식 전환" 을 가장 작은 표면으로 만족한다. 허용 목록이라 비밀이 자동으로 노출될 위험이 없어 모드 축을 새로 만들어 얻을 이득이 적다.
+
+### 고객 식별은 `$trigger.identity` 로 읽는다
+
+결정일: 2026-12-03
+
+웹채팅 고객 식별 결과는 트리거가 만든 값이라 `$trigger` 아래에 둔다. 모든 노드는 트리거 노드 이름 없이 같은 경로로 읽는다.
+
+- `identity` 는 요청 필드가 아니라 서버가 서명 검증 결과와 트리거 설정으로 만든 값이다. 그래서 `$trigger.body` 아래가 아니라 요청 필드와 나란히 둔다. `body.identity` 는 저장 전에 지워지므로 두 경로가 섞이지 않는다.
+- 기각: `$identity` 같은 최상위 변수. 평가기 · 자동완성 · 변수 목록을 모두 고쳐야 하고 값이 트리거에서 왔다는 출처가 이름에서 사라진다.
+- 기각: `$params.identity`. 사용자가 정의한 파라미터 이름과 겹칠 수 있고 스키마로 해석한 값처럼 보인다.
+- 2026-12-04: `identity` 에 트리거 설정에서 읽는 회원 ID 출처(`source`)가 더해져 첫 항목의 설명을 고쳤다.
+
+### SOP 노드의 principal 은 엔진이 넘긴다
+
+결정일: 2026-12-04
+
+노드 핸들러가 `triggerData` 를 읽지 않는다는 원칙에 예외가 한 필드 있다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 검증된 고객 ID(principal)로 쓸 수 있는 도구를 정한다. 필드의 정본 문장은 [SOP 에이전트 노드 — 턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다.
+
+- 엔진이 `Execution.inputData` 최상위 `identity` 로 principal 을 만들어 노드 핸들러 맥락의 좁은 필드 하나(`principal`)로 넘긴다. SOP 노드 핸들러는 이 필드를 턴 맥락에 넣고 `$trigger` · `triggerData` 는 읽지 않는다.
+- 이 필드는 SOP 에이전트 노드 전용 확장 인터페이스에 둔다(예정). 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)가 정한다.
+- 예외로 둔 이유: 이 필드에는 서버가 서명을 검증한 결과와 트리거 설정에서 읽은 회원 ID 출처만 담긴다. 고객이 보낸 요청 원문은 담기지 않으므로 핸들러가 읽는 표면을 최소로 둔다는 경계가 넓어지지 않는다.
+- 기각: 핸들러가 `triggerData` 를 직접 읽는다. 요청 본문과 헤더까지 핸들러에 열리고 `triggerData` 가 resolver 전용 출처라는 경계가 무너진다.
+- 2026-12-04: principal 에 트리거 설정에서 읽은 회원 ID 출처가 더해져 예외로 둔 이유의 문장을 고쳤다.

@@ -10,11 +10,11 @@ parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
 content_hash: "351d790ccf26e8455d5ef887ed0373afcac6fc8281deb04122710f0757076120"
-read_as: "task_basis"
-task: "CLE-T-CPZBER"
+read_as: "approved_fallback"
+task: "CLE-T-E4BB5R"
 source_paths: []
-mirror_sha256: "f172e4a9e015a7bb1dafb2f9a2ee519ca7d54a49bdc0ca102fff74b0942433bf"
-etag: "sha256-baf51af80d1dae2afa794ea80d0cb842daa77c93691205cb6f69d301dc1e9157"
+mirror_sha256: "a7b6d5a3e6c702352479b050b70575135bad86a61941f4ba1f9569db8fa77a9c"
+etag: "sha256-aac2ada0340f94ff58d0acdc349f0883dba3bbdec9977fc9201985dc8a9c3bc3"
 ---
 > 구현 상태: 미구현
 

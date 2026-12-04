@@ -62,7 +62,8 @@ EXPECTED_OVERRIDES = {
     "brace-expansion@<2.0.0": "^1.1.21",
     "brace-expansion@>=2.0.0 <3.0.0": "^5.0.12",
     "brace-expansion@>=3.0.0 <5.0.12": "^5.0.12",
-    "engine.io": "~6.6.10",
+    "engine.io": "~6.6.12",
+    "cross-spawn": "^7.1.0",
     "proxy-addr": "^2.0.8",
     "source-map-js": "^1.2.2",
     "js-yaml@3>argparse": "^2.0.1",
@@ -78,7 +79,13 @@ EXPECTED_ONLY_BUILT = {
 }
 # 검토 후 수용(accept)한 CVE. 사유 · 근거 · 해소 조건의 정본은 pnpm-workspace.yaml 의 auditConfig
 # 주석이다. 항목을 더하거나 뺄 때는 그 주석과 **함께** 고친다.
-EXPECTED_IGNORED_CVES: set[str] = {"CVE-2026-93687", "CVE-2026-118773", "CVE-2026-118764"}
+EXPECTED_IGNORED_CVES: set[str] = {
+    "CVE-2026-93687",
+    "CVE-2026-118773",
+    "CVE-2026-118764",
+    "CVE-2026-137196",
+    "CVE-2026-140006",
+}
 
 
 def _check_set(label, expected, actual, errors):
