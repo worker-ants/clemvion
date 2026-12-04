@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE-API"
 title: "트리거 관리 — API 와 PATCH 계약"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-MANAGE"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-MANAGE"]
 area: "CLE-TRIG"
-content_hash: "0ec45f862e72339ff1abe463e37546635e566fe54fdc027bfc0831c6f7919afc"
+content_hash: "f8c3a56ea8314bf10a2a75517276b9e814d343e079a72b7fdc7d1e8693aee6d9"
 read_as: "approved_fallback"
 task: "CLE-T-95Q05C"
 source_paths: []
-mirror_sha256: "04d67cd62d4a2d50fe47a93911024733e5236eb699094309c00ffde78367b9dd"
-etag: "sha256-cabd1f61d948739e0c67489cd0bd9b56802eeb8538252b4e4621baf9ac14bf55"
+mirror_sha256: "253f6a31fc2e1cd0bea96ab0f42cf73fb6c5baf32e4dc43ad9f0cc0e59cd5d3a"
+etag: "sha256-885eaa5a8621de0c0f96eb2d9ac147ec5680812f93aa6f2b07dd42c18041df88"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-cabd1f61d948739e0c67489cd0bd9b56802eeb8538252b4e4621baf9ac14bf55"
 | DELETE | `/api/triggers/:id` | 삭제. 권한·연쇄 삭제·확인 절차는 [트리거 관리 — 삭제](CLE-TRIG-MANAGE-DELETE.md) |
 | POST | `/api/triggers/:id/chat-channel/rotate-bot-token` | 채팅 채널 봇 토큰 재발급(24시간 유예). 이 경로가 봇 토큰을 바꾸는 유일한 경로다. 응답 계약은 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md). 감사: `trigger.chat_channel_bot_token_rotated` |
 | POST | `/api/triggers/:id/notification/rotate-secret` | EIA 알림 웹훅 HMAC 시크릿 교체. 응답 `{ data: { secret, rotatedAt } }`. 트리거 설정 잠금 안에서 쓴다([동시 쓰기 직렬화](CLE-TRIG-MANAGE-WRITE.md#동시-쓰기-직렬화)). 기준은 [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md). 감사: `trigger.notification_secret_rotated` |
-| POST | `/api/triggers/:id/identity/rotate-secret` | 웹채팅 고객 식별 시크릿 발급 · 교체(관리자). 없으면 발급하고 있으면 교체한다. 응답 `{ data: { secret, maskedSecret, issuedAt, previousExpiresAt } }`. 트리거 설정 잠금 안에서 쓴다. 유예와 거부는 [웹채팅 고객 식별 — 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#api). 감사: `trigger.identity_secret_rotated` |
+| POST | `/api/triggers/:id/identity/rotate-secret` | 웹채팅 고객 식별 시크릿 발급 · 교체(관리자 이상). 없으면 발급하고 있으면 교체한다. 첫 발급과 교체 모두 200 이다. 응답 `{ data: { secret, maskedSecret, issuedAt, previousExpiresAt } }`. 트리거 설정 잠금 안에서 쓴다. 유예와 거부는 [웹채팅 고객 식별 — 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#api). 감사: `trigger.identity_secret_rotated` |
 | POST | `/api/triggers/:id/interaction/revoke-token` | 트리거 단위 토큰(`itk_*`) 재발급. 응답 `{ data: { token } }`. 기존 토큰을 곧바로 무효로 하고 새 토큰을 평문으로 한 번 응답한다. 옛 토큰으로 연 SSE 스트림은 모든 서버 인스턴스에서 닫힌다([EIA 데이터와 흐름 「트리거 단위 토큰」](../CLE-IX/CLE-EIA-DATA.md#트리거-단위-토큰)). 엔드포인트 이름과 달리 폐기만 하지 않는다. 감사: `trigger.interaction_token_revoked` |
 
 감사 action 의 정의는 [감사 로그](../CLE-OBS/CLE-OBS-AUDIT.md) 가 정한다. 생성 · PATCH 가 첫 비밀을 발급하면 새 action 없이 그 요청의 `trigger.created` · `trigger.updated` 기록 `details.issuedSecrets` 에 발급한 종류 이름을 남긴다.
@@ -165,5 +165,7 @@ etag: "sha256-cabd1f61d948739e0c67489cd0bd9b56802eeb8538252b4e4621baf9ac14bf55"
 두 필드는 보내면 통째로 바꾸고 보내지 않으면 그대로 둔다. 그래서 설정 블록을 지울 방법이 `null` 뿐이다. [HTTP API 규약 §5.5](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 기준대로 `null` 을 거부하지 않고 해제로 받는다. 전에는 `null` 을 그대로 저장해서 키는 있는데 값이 없는 행이 생겼다. 이제는 키를 지운다.
 
 `interaction: null` 은 저장된 트리거 단위 토큰도 함께 지운다. 그래서 커밋 뒤 그 토큰으로 연 SSE 스트림을 닫는 규칙(REQ-TRIG-059)을 그대로 따른다. `notification: null` 이 함께 지우는 값(교체 대기 값 · 서명 시크릿)과 근거는 [EIA 알림 웹훅 — 시크릿 교체 「알림 설정 해제」](../CLE-IX/CLE-EIA-NOTIFY-SECRET.md#알림-설정-해제) 에 있다(2026-11-26, CLE-T-919WVA). `chatChannel` 은 이 결정에 넣지 않았다. 지금처럼 `null` 을 생략과 같게 본다.
+
+`interaction.identity` 의 `null` 은 이 규칙과 달리 400 이다. 고객 식별 검증은 `{ mode: 'off' }` 로 끌 수 있다. `null` 로 지우면 발급한 고객 식별 시크릿까지 잃는다. 그 안의 `memberSource` 는 일반 규칙대로 `null` 이 해제다(CLE-T-95Q05C).
 
 이 결정 전에 저장된 `null` 값은 옮기지 않는다. 읽는 쪽(트리거 단위 토큰 판정, 웹훅 응답의 인터랙션 블록, 알림 발송)은 객체가 아닌 값을 설정이 없는 것으로 다룬다. 결정은 2026-11-20 조율 세션에서 사용자가 권장안으로 받았다(CLE-T-73W6NQ).
