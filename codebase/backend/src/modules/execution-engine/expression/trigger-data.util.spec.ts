@@ -80,32 +80,52 @@ describe('extractTriggerData', () => {
       });
     });
 
-    it('identity 가 객체가 아니면 옮기지 않는다', () => {
-      for (const value of [null, 'member.01', ['x'], 1]) {
-        const data = extractTriggerData({
-          __triggerSource: 'webhook',
-          body: {},
-          identity: value,
-        });
-        expect(data).not.toHaveProperty('identity');
-      }
+    it('성공형 identity 를 옮긴다(source 포함, reason 없음)', () => {
+      const ok = {
+        userId: 'member.01',
+        verified: true,
+        method: 'hmac',
+        source: { service: 'cafe24', mallId: 'shop1' },
+      };
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: {},
+        identity: ok,
+      });
+      expect(data?.identity).toEqual(ok);
+      expect(data?.identity).not.toHaveProperty('reason');
     });
 
-    it('identity 모양이 규격과 다르면 옮기지 않는다', () => {
-      for (const value of [
-        {},
-        { ...identity, verified: 'yes' },
-        { ...identity, reason: 'unknown' },
-        { ...identity, method: 'rsa' },
+    it.each([
+      ['null', null],
+      ['문자열', 'member.01'],
+      ['배열', ['x']],
+      ['숫자', 1],
+    ])('identity 가 객체가 아니면 옮기지 않는다: %s', (_name, value) => {
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: {},
+        identity: value,
+      });
+      expect(data).not.toHaveProperty('identity');
+    });
+
+    it.each([
+      ['빈 객체', {}],
+      ['verified 가 boolean 이 아님', { ...identity, verified: 'yes' }],
+      ['알 수 없는 reason', { ...identity, reason: 'unknown' }],
+      ['알 수 없는 method', { ...identity, method: 'rsa' }],
+      [
+        '알 수 없는 source.service',
         { ...identity, source: { service: 'x', mallId: 'm' } },
-      ]) {
-        const data = extractTriggerData({
-          __triggerSource: 'webhook',
-          body: {},
-          identity: value,
-        });
-        expect(data).not.toHaveProperty('identity');
-      }
+      ],
+    ])('identity 모양이 규격과 다르면 옮기지 않는다: %s', (_name, value) => {
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: {},
+        identity: value,
+      });
+      expect(data).not.toHaveProperty('identity');
     });
 
     it('수동 실행 입력의 identity 는 $trigger 에 오지 않는다', () => {

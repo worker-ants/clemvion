@@ -1,8 +1,10 @@
 // 근거: [웹채팅 고객 식별 「트리거 출력 identity」](CLE-WEBCHAT-IDENTITY#트리거-출력-identity)
 //
 // 웹채팅 인스턴스로 시작한 실행의 입력 최상위 `identity` 모양이다. 웹훅 어댑터(`HooksService`)가 시작 요청 검증
-// 결과로만 채우고 `$trigger.identity` 가 이 값을 그대로 보인다. 채팅 채널 어댑터의 `SetupResult.identity`(봇 계정
+// 결과로만 채운다. `$trigger.identity` 는 `isTriggerIdentity` 로 모양을 확인한 값만 보인다. 채팅 채널 어댑터의 `SetupResult.identity`(봇 계정
 // 정보)와는 다른 값이라 타입 이름을 따로 둔다.
+
+import { isPlainRecord } from '../../common/utils/plain-record';
 
 /** 검증에 실패한 사유. 성공한 `identity` 에는 `reason` 키가 없다. */
 export const TRIGGER_IDENTITY_FAILURE_REASONS = [
@@ -60,21 +62,22 @@ export function withoutIdentityKey(value: unknown): unknown {
 
 /**
  * 값이 {@link TriggerIdentity} 모양인가. `verified` 는 boolean, `method` 와 `source` 는 `null` 이거나 규격 값,
- * `reason` 은 있다면 허용 사유 중 하나여야 한다. 실행 기록에서 읽은 값을 `$trigger.identity` 로 옮기기 전에 쓴다.
+ * `reason` 은 있다면 허용 사유 중 하나여야 한다. 모양만 검사하고 `verified` · `userId` · `reason` 사이의 상호 제약
+ * (예: `verified` 가 `true` 면 `userId` 가 문자열)은 보지 않는다. 실행 기록에서 읽은 값을 `$trigger.identity` 로
+ * 옮기기 전에 쓴다.
  */
 export function isTriggerIdentity(value: unknown): value is TriggerIdentity {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  const v = value as Record<string, unknown>;
+  if (!isPlainRecord(value)) return false;
+  const v = value;
   if (typeof v.verified !== 'boolean') return false;
   if (v.userId !== null && typeof v.userId !== 'string') return false;
   if (v.method !== null && v.method !== 'hmac') return false;
   const source = v.source;
   if (source !== null) {
-    if (typeof source !== 'object' || Array.isArray(source)) return false;
-    const s = source as Record<string, unknown>;
-    if (s.service !== 'cafe24' || typeof s.mallId !== 'string') return false;
+    if (!isPlainRecord(source)) return false;
+    if (source.service !== 'cafe24' || typeof source.mallId !== 'string') {
+      return false;
+    }
   }
   if (
     v.reason !== undefined &&

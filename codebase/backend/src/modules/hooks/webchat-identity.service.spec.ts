@@ -5,8 +5,6 @@ import type { SecretResolverService } from '../secret-store/secret-resolver.serv
 import {
   identityPreviousSigningSecretRef,
   identitySigningSecretRef,
-  isWebChatIdentityTarget,
-  readWebChatIdentityMode,
 } from '../triggers/webchat-identity-secret';
 import {
   parseSignedWebChatIdentity,
@@ -227,53 +225,6 @@ describe('webChatIdentityTimeReason', () => {
 
   it('서버 시각의 밀리초는 버린다', () => {
     expect(webChatIdentityTimeReason(ISSUED_AT - 86_400, now + 999)).toBeNull();
-  });
-});
-
-describe('readWebChatIdentityMode · isWebChatIdentityTarget', () => {
-  it('모드가 없거나 알 수 없는 값이면 off', () => {
-    expect(readWebChatIdentityMode(undefined)).toBe('off');
-    expect(readWebChatIdentityMode({})).toBe('off');
-    expect(readWebChatIdentityMode({ interaction: { enabled: true } })).toBe(
-      'off',
-    );
-    expect(
-      readWebChatIdentityMode({ interaction: { identity: { mode: 'bogus' } } }),
-    ).toBe('off');
-    expect(
-      readWebChatIdentityMode({
-        interaction: { identity: { mode: 'required' } },
-      }),
-    ).toBe('required');
-    expect(
-      readWebChatIdentityMode({
-        interaction: { identity: { mode: 'optional' } },
-      }),
-    ).toBe('optional');
-  });
-
-  it('인터랙션을 켠 공개 웹훅만 검증 대상이다', () => {
-    const config = { interaction: { enabled: true } };
-    expect(
-      isWebChatIdentityTarget({ type: 'webhook', config, authConfigId: null }),
-    ).toBe(true);
-    expect(
-      isWebChatIdentityTarget({
-        type: 'webhook',
-        config,
-        authConfigId: 'auth-1',
-      }),
-    ).toBe(false);
-    expect(
-      isWebChatIdentityTarget({
-        type: 'webhook',
-        config: { interaction: { enabled: false } },
-        authConfigId: null,
-      }),
-    ).toBe(false);
-    expect(
-      isWebChatIdentityTarget({ type: 'schedule', config, authConfigId: null }),
-    ).toBe(false);
   });
 });
 

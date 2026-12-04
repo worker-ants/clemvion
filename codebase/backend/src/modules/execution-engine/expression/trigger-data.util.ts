@@ -46,7 +46,7 @@ export function extractTriggerData(
   if (isPlainRecord(input.query))
     data.query = input.query as Record<string, string>;
   if (typeof input.method === 'string') data.method = input.method;
-  // 웹채팅 시작 검증 결과. 웹훅 어댑터만 채우고(`body.identity` 는 저장 전에 지운다) 모양은 어댑터가 만든 그대로다.
+  // 웹채팅 시작 검증 결과. 웹훅 어댑터만 채우고(`body.identity` 는 저장 전에 지운다) `isTriggerIdentity` 를 통과할 때만 옮긴다.
   if (isTriggerIdentity(input.identity)) data.identity = input.identity;
   return data;
 }
