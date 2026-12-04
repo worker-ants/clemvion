@@ -118,6 +118,8 @@ export const INTERACTION_CONFIG_KEY_RESPONSE = {
   enabled: 'expose',
   tokenStrategy: 'expose',
   appearance: 'expose',
+  // 키는 싣되 안쪽은 저장 다섯 키만 남긴다(`stripInteractionSecrets` 가 `pickStoredWebChatIdentity` 로 거른다).
+  identity: 'expose',
   triggerToken: 'strip',
 } as const satisfies Record<
   keyof InteractionConfigDto | ServerInteractionKey,

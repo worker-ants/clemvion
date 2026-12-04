@@ -45,17 +45,21 @@ export const AUDIT_ACTIONS = {
   TRIGGER_CREATED: 'trigger.created',
   TRIGGER_UPDATED: 'trigger.updated',
   TRIGGER_DELETED: 'trigger.deleted',
-  // 시크릿/토큰 회전·폐기 — CRUD 와 별개 축이다. Editor+ 가 부를 수 있는 특권 작업이고,
+  // 시크릿/토큰 회전·폐기 — CRUD 와 별개 축이다. Editor+(고객 식별 시크릿은 Admin+)가 부를 수 있는 특권 작업이고,
   // 실행되면 **기존 자격증명이 무효화된다**(대상은 액션마다 다르다 — 아웃바운드 수신자 /
   // 봇 세션 / 그 트리거로 열린 외부 대화 전부). 계정 탈취 후의 조용한 교체를 `audit_log`
   // 만으로 재구성할 수 있어야 한다.
   //
-  // 셋으로 가른 근거(폭발 반경이 서로 다르다)와 액션명이 sub-channel 을 담는 이유는
+  // 넷으로 가른 근거(폭발 반경이 서로 다르다)와 액션명이 sub-channel 을 담는 이유는
   // [감사 action 명명](CLE-OBS-AUDITNAME) Rationale 에 있다.
   //
-  // `notification_secret_rotated` · `interaction_token_revoked` 만 응답에 새 자격증명을 한 번
-  // 평문으로 싣는다. `chat_channel_bot_token_rotated` 는 새 토큰이 호출자 입력이라 응답에 없다.
+  // `notification_secret_rotated` · `interaction_token_revoked` · `identity_secret_rotated` 만 응답에 새
+  // 자격증명을 한 번 평문으로 싣는다. `chat_channel_bot_token_rotated` 는 새 토큰이 호출자 입력이라 응답에 없다.
+  // 감사 `details` 에는 어느 액션도 평문 · 해시를 싣지 않는다.
   TRIGGER_NOTIFICATION_SECRET_ROTATED: 'trigger.notification_secret_rotated',
+  // 웹채팅 고객 식별 시크릿 발급 · 교체(첫 발급 포함). `details.firstIssue` · `details.revokePrevious` 를 남긴다.
+  // 근거: [감사 로그](CLE-OBS-AUDIT) REQ-AUDIT-033.
+  TRIGGER_IDENTITY_SECRET_ROTATED: 'trigger.identity_secret_rotated',
   TRIGGER_CHAT_CHANNEL_BOT_TOKEN_ROTATED:
     'trigger.chat_channel_bot_token_rotated',
   // `revoked` 인 것은 의도다 — 나머지 둘은 24h grace 로 구·신 자격증명이 공존하지만

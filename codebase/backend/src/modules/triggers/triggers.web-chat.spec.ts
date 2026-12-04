@@ -7,6 +7,8 @@ import { TriggersService } from './triggers.service';
 import { ChatChannelBinderService } from './chat-channel-binder.service';
 import { TriggerResourceReleaserService } from './trigger-resource-releaser.service';
 import { NotificationSigningSecretService } from './notification-signing-secret.service';
+import { WebChatIdentitySecretService } from './webchat-identity-secret.service';
+import { Integration } from '../integrations/entities/integration.entity';
 import { Trigger } from './entities/trigger.entity';
 import { withTransactionMock } from './__test-utils__/trigger-transaction-mock';
 import { Execution } from '../executions/entities/execution.entity';
@@ -38,6 +40,11 @@ function otherProviders(): Provider[] {
     {
       // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
       provide: getRepositoryToken(Workflow),
+      useValue: { exists: jest.fn().mockResolvedValue(true) },
+    },
+    {
+      // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+      provide: getRepositoryToken(Integration),
       useValue: { exists: jest.fn().mockResolvedValue(true) },
     },
     {
@@ -89,6 +96,7 @@ async function makeService(
       ChatChannelBinderService,
       TriggerResourceReleaserService,
       NotificationSigningSecretService,
+      WebChatIdentitySecretService,
       {
         provide: getRepositoryToken(Trigger),
         useValue: withTransactionMock(triggerRepoMock),

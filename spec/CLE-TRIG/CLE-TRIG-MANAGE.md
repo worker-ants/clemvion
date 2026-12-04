@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE"
 title: "트리거 관리"
 type: "feature"
-version: 17
+version: 19
 status: "approved"
-requirements: ["REQ-TRIG-001", "REQ-TRIG-002", "REQ-TRIG-003", "REQ-TRIG-004", "REQ-TRIG-005", "REQ-TRIG-006", "REQ-TRIG-007", "REQ-TRIG-008", "REQ-TRIG-009", "REQ-TRIG-010", "REQ-TRIG-011", "REQ-TRIG-012", "REQ-TRIG-013", "REQ-TRIG-014", "REQ-TRIG-015", "REQ-TRIG-016", "REQ-TRIG-017", "REQ-TRIG-018", "REQ-TRIG-019", "REQ-TRIG-020", "REQ-TRIG-021", "REQ-TRIG-022", "REQ-TRIG-023", "REQ-TRIG-024", "REQ-TRIG-025", "REQ-TRIG-026", "REQ-TRIG-027", "REQ-TRIG-028", "REQ-TRIG-029", "REQ-TRIG-030", "REQ-TRIG-031", "REQ-TRIG-032", "REQ-TRIG-033", "REQ-TRIG-034", "REQ-TRIG-035", "REQ-TRIG-036", "REQ-TRIG-037", "REQ-TRIG-038", "REQ-TRIG-039", "REQ-TRIG-040", "REQ-TRIG-041", "REQ-TRIG-042", "REQ-TRIG-043", "REQ-TRIG-044", "REQ-TRIG-045", "REQ-TRIG-046", "REQ-TRIG-047", "REQ-TRIG-048", "REQ-TRIG-049", "REQ-TRIG-050", "REQ-TRIG-051", "REQ-TRIG-052", "REQ-TRIG-053", "REQ-TRIG-054", "REQ-TRIG-055", "REQ-TRIG-056", "REQ-TRIG-057", "REQ-TRIG-058", "REQ-TRIG-059", "REQ-TRIG-061", "REQ-TRIG-062", "REQ-TRIG-063"]
+requirements: ["REQ-TRIG-001", "REQ-TRIG-002", "REQ-TRIG-003", "REQ-TRIG-004", "REQ-TRIG-005", "REQ-TRIG-006", "REQ-TRIG-007", "REQ-TRIG-008", "REQ-TRIG-009", "REQ-TRIG-010", "REQ-TRIG-011", "REQ-TRIG-012", "REQ-TRIG-013", "REQ-TRIG-014", "REQ-TRIG-015", "REQ-TRIG-016", "REQ-TRIG-017", "REQ-TRIG-018", "REQ-TRIG-019", "REQ-TRIG-020", "REQ-TRIG-021", "REQ-TRIG-022", "REQ-TRIG-023", "REQ-TRIG-024", "REQ-TRIG-025", "REQ-TRIG-026", "REQ-TRIG-027", "REQ-TRIG-028", "REQ-TRIG-029", "REQ-TRIG-030", "REQ-TRIG-031", "REQ-TRIG-032", "REQ-TRIG-033", "REQ-TRIG-034", "REQ-TRIG-035", "REQ-TRIG-036", "REQ-TRIG-037", "REQ-TRIG-038", "REQ-TRIG-039", "REQ-TRIG-040", "REQ-TRIG-041", "REQ-TRIG-042", "REQ-TRIG-043", "REQ-TRIG-044", "REQ-TRIG-045", "REQ-TRIG-046", "REQ-TRIG-047", "REQ-TRIG-048", "REQ-TRIG-049", "REQ-TRIG-050", "REQ-TRIG-051", "REQ-TRIG-052", "REQ-TRIG-053", "REQ-TRIG-054", "REQ-TRIG-055", "REQ-TRIG-056", "REQ-TRIG-057", "REQ-TRIG-058", "REQ-TRIG-059", "REQ-TRIG-061", "REQ-TRIG-062", "REQ-TRIG-063", "REQ-TRIG-064"]
 basis_superseded: false
 parent: "CLE-TRIG"
 ancestors: ["CLE-VISION", "CLE-TRIG"]
 area: "CLE-TRIG"
-content_hash: "0a82c93fd971185585fea5263e8fe175fe8f08193865c609554eb837f9f9a7b9"
+content_hash: "31562f711b22fda2097aed977663cc52fd3777e7bb89a6181afe193429ef7554"
 read_as: "approved_fallback"
-task: "CLE-T-1C2JE0"
+task: "CLE-T-95Q05C"
 source_paths: ["spec/2-navigation/2-trigger-list.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "d4a53c2022cda940c31eb0b1eaa346d554dd851d84f511ed27b7a31bdf27f41d"
-etag: "sha256-ab0b705c443e451c4c336e611df3244737c953bfc2cde0927f940a7bb0e3b469"
+mirror_sha256: "688095f2241b6c1b0fc5178a5fdc80a59df0e5c09c78acdddb27de7fd4619ef4"
+etag: "sha256-41c934dce2aac2c2f530c8b4f2053c808611fa51d01eb57d9d2bbb23c6bb92c8"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/2-trigger-list.md`, `spec/2-navigation/_product-overview.md` (§3.2 Trigger List) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -34,6 +34,7 @@ etag: "sha256-ab0b705c443e451c4c336e611df3244737c953bfc2cde0927f940a7bb0e3b469"
 - 엔티티 컬럼, 트리거와 스케줄의 동기화 표, 삭제 때 자원 해제 순서의 데이터 흐름: [트리거 데이터와 흐름](CLE-TRIG-DATA.md)
 - 채팅 채널 설정(`config.chatChannel`) 필드의 정책: [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)
 - EIA 알림 웹훅(`notification`)·인터랙션(`interaction`) 설정: [External Interaction API](../CLE-IX/CLE-EIA.md)
+- 웹채팅 고객 식별 설정(`config.interaction.identity`)의 모드 · 회원 ID 출처와 고객 식별 시크릿: [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)
 - 역할별 권한 매트릭스: [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md)
 
 ## 요구사항
@@ -71,10 +72,10 @@ etag: "sha256-ab0b705c443e451c4c336e611df3244737c953bfc2cde0927f940a7bb0e3b469"
 - REQ-TRIG-031 IF PATCH 가 채팅 채널 `provider` 를 바꾸려 하면 THE SYSTEM SHALL 400 `VALIDATION_ERROR`(`details.field='provider'`)로 거부한다.
 - REQ-TRIG-032 IF 스케줄 유형 트리거 PATCH 에 `name`·`isActive` 밖의 키가 오면 THE SYSTEM SHALL 400 `VALIDATION_ERROR`(`details.field='type'`)로 거부한다.
 - REQ-TRIG-033 IF 엔드포인트 경로가 다른 트리거와 겹치거나 다른 워크스페이스가 예약한 경로면 THE SYSTEM SHALL 두 경우를 구분하지 않고 409 `RESOURCE_CONFLICT`(`details.code=TRIGGER_ENDPOINT_PATH_CONFLICT`)로 거부한다.
-- REQ-TRIG-034 WHEN 트리거를 응답하면 THE SYSTEM SHALL [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 4 가 정한 저장소 예외 필드와 시크릿 참조를 싣지 않고 봇 토큰은 `hasBotToken` 으로만 알린다. [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 4 의 목록에 오른 응답(알림 서명 시크릿이나 트리거 단위 토큰을 처음 발급한 생성 · PATCH 응답, `rotate-secret`, `revoke-token`)은 예외다.
+- REQ-TRIG-034 WHEN 트리거를 응답하면 THE SYSTEM SHALL [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 4 가 정한 저장소 예외 필드와 시크릿 참조를 싣지 않고 봇 토큰은 `hasBotToken` 으로만 알린다. [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 4 의 목록에 오른 응답(알림 서명 시크릿이나 트리거 단위 토큰을 처음 발급한 생성 · PATCH 응답, `notification/rotate-secret`, `identity/rotate-secret`, `interaction/revoke-token`)은 예외다.
 - REQ-TRIG-035 WHEN 어떤 경로가 트리거 `config` 를 다시 쓰면 THE SYSTEM SHALL 트리거 단위 advisory lock 을 잡은 뒤 행을 다시 읽고 그 위에 병합한다.
 - REQ-TRIG-036 WHILE 트리거 설정 잠금을 잡고 있는 동안 THE SYSTEM SHALL 채널 프로바이더 같은 외부 서비스를 호출하지 않는다.
-- REQ-TRIG-037 IF 잠금 안에서 다시 읽은 트리거가 없거나 잠금 안의 쓰기가 0행에 매치되면 THE SYSTEM SHALL 쓰지 못한 것으로 처리하고 `rotate-bot-token`·`interaction/revoke-token`·`notification/rotate-secret` 은 404 `RESOURCE_NOT_FOUND` 로 응답하며 저장하지 못한 새 비밀을 응답에 싣지 않는다.
+- REQ-TRIG-037 IF 잠금 안에서 다시 읽은 트리거가 없거나 잠금 안의 쓰기가 0행에 매치되면 THE SYSTEM SHALL 쓰지 못한 것으로 처리하고 `rotate-bot-token`·`interaction/revoke-token`·`notification/rotate-secret`·`identity/rotate-secret` 은 404 `RESOURCE_NOT_FOUND` 로 응답하며 저장하지 못한 새 비밀을 응답에 싣지 않는다.
 - REQ-TRIG-038 IF 비밀을 쓰거나 채널 프로바이더에 등록한 요청이 트리거 행을 쓰지 못하면 THE SYSTEM SHALL 채널 프로바이더 등록을 best-effort 로 해제한 뒤 그 트리거의 비밀(`secret://triggers/<id>/`)을 지운다.
 - REQ-TRIG-039 WHEN PATCH 가 트리거를 저장하면 THE SYSTEM SHALL 그 요청이 바꾸는 필드만 저장한다.
 - REQ-TRIG-040 WHEN 트리거 목록·상세·수정 응답을 보내면 THE SYSTEM SHALL `workflow` 참조(`id`, `name`)를 채운다.
@@ -91,7 +92,7 @@ etag: "sha256-ab0b705c443e451c4c336e611df3244737c953bfc2cde0927f940a7bb0e3b469"
 - REQ-TRIG-051 WHEN 트리거를 지우거나 활성 상태를 바꾸면 THE SYSTEM SHALL 감사 로그에 각각 `trigger.deleted`·`trigger.updated` 를 남긴다.
 - REQ-TRIG-052 WHILE v1 인 동안 THE SYSTEM SHALL 트리거의 `type`·`workflowId`·`httpMethod`(POST)·`contentType`(`application/json`)을 바꾸지 못하게 한다.
 - REQ-TRIG-053 IF 생성(`POST /api/triggers`)이나 수정(`PATCH /api/triggers/:id`) 본문의 `config` 키 아래에 `chatChannel` 의 차단 필드나 `notification.signing.secretRef` · `interaction.triggerToken` 이 있으면 THE SYSTEM SHALL 값과 상관없이 400 `VALIDATION_ERROR`(`details: { field: 'config.<경로>', code: 'INVALID_FIELD' }`)로 거부한다.
-- REQ-TRIG-054 WHEN 시크릿 교체(`rotate-secret`)가 `notification_secret_v2` 를 쓰면 THE SYSTEM SHALL `config` 를 쓰지 않더라도 트리거 설정 잠금을 잡는다. (승격 조건: [EIA 알림 웹훅 「시크릿 교체」](../CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체))
+- REQ-TRIG-054 WHEN 알림 서명 시크릿 교체(`notification/rotate-secret`)가 `notification_secret_v2` 를 쓰면 THE SYSTEM SHALL `config` 를 쓰지 않더라도 트리거 설정 잠금을 잡는다. (승격 조건: [EIA 알림 웹훅 「시크릿 교체」](../CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체))
 - REQ-TRIG-055 WHEN 인터랙션이 켜져 있고(`interaction.enabled: true`) 전략이 `per_trigger` 인 트리거를 만들면 THE SYSTEM SHALL 트리거 단위 토큰(`itk_*`)을 발급해 `config.interaction.triggerToken` 에 저장하고 평문을 생성 응답의 `data.secrets.interactionToken` 에 한 번만 싣는다.
 - REQ-TRIG-056 WHEN 타입 필드 `interaction` 이 실린 PATCH 의 결과가 인터랙션이 켜져 있고 전략이 `per_trigger` 인데 잠금 안에서 다시 읽은 행에 트리거 단위 토큰이 없으면 THE SYSTEM SHALL 새 토큰을 발급해 저장하고 평문을 그 PATCH 응답의 `data.secrets.interactionToken` 에 한 번만 싣는다. 저장된 토큰이 있으면 인터랙션을 껐다 다시 켠 경우에도 새로 발급하지 않는다.
 - REQ-TRIG-057 WHEN 생성이나 PATCH 가 알림 서명 시크릿이나 트리거 단위 토큰을 처음 발급하면 THE SYSTEM SHALL 그 요청의 감사 기록(`trigger.created` · `trigger.updated`)의 `details.issuedSecrets` 에 발급한 비밀의 종류 이름(`notificationSigningSecret` · `interactionToken`)을 싣고 평문은 싣지 않는다. 발급하지 않은 요청의 기록에는 이 키가 없다.
@@ -100,6 +101,7 @@ etag: "sha256-ab0b705c443e451c4c336e611df3244737c953bfc2cde0927f940a7bb0e3b469"
 - REQ-TRIG-061 IF REQ-TRIG-053 에 걸리지 않는 요청에서 생성(`POST /api/triggers`)이나 수정(`PATCH /api/triggers/:id`) 본문의 원시 `config` 바로 아래에 `notification` · `interaction` · `chatChannel` 키가 있으면 THE SYSTEM SHALL 값과 상관없이 400 `VALIDATION_ERROR`(`details: { field: 'config.<키>', code: 'INVALID_FIELD' }`)로 거부한다. 세 키 가운데 둘 이상이 있으면 `notification`, `interaction`, `chatChannel` 순서로 따져 처음 걸린 키 하나만 보고한다.
 - REQ-TRIG-062 IF REQ-TRIG-053 · 061 에 걸리지 않는 요청에서 생성이나 수정 본문의 원시 `config` 아래 어디에든 `secret://` 로 시작하는 문자열 값이 있으면 THE SYSTEM SHALL 400 `VALIDATION_ERROR`(`details: { field: 'config.<경로>', code: 'INVALID_FIELD' }`)로 거부한다.
 - REQ-TRIG-063 WHEN PATCH 본문에 원시 `config` 가 있으면 THE SYSTEM SHALL 잠금 안에서 다시 읽은 행의 `config` 위에 `config` 바로 아래 키 단위로 병합한다. 보낸 키는 그 값으로 바꾸고 보내지 않은 키는 두고 값이 `null` 인 키는 지운다.
+- REQ-TRIG-064 WHEN 타입 필드 `interaction` 이 실린 PATCH 가 트리거를 저장하면 THE SYSTEM SHALL `interaction.identity` 를 REQ-TRIG-028 의 통째 교체에서 빼고 잠금 안에서 다시 읽은 행의 값 위에 합친다. 요청의 `interaction` 에 `identity` 키가 없으면 행의 `identity` 를 그대로 둔다. `identity` 객체가 오면 그 `mode` 와 `memberSource` 를 반영한다. 그 객체에 없는 키(`mode` · `memberSource`)는 행의 값을 그대로 두고 `memberSource: null` 이면 출처를 지운다. 서버가 쓰는 시크릿 상태 필드(`maskedSecret` · `issuedAt` · `previousExpiresAt`)는 어느 경우에도 행의 값을 이어받는다. `identity: null` 은 400 `VALIDATION_ERROR`(`details: { field: 'interaction.identity', code: 'INVALID_FIELD' }`)로 거부하고 고객 식별을 끄는 요청은 `{ mode: 'off' }` 로 받는다. `interaction: null` 은 `identity` 도 함께 지우고 커밋 뒤 그 트리거의 고객 식별 시크릿을 시크릿 저장소에서 지운다.
 
 SSE 스트림을 REQ-TRIG-041 · 059 대로 닫을 때 닫기 신호를 놓친 서버 인스턴스의 스트림은 최대 60초 안에 닫힌다. 그 서버 인스턴스가 60초마다 토큰을 다시 확인할 때 DB 를 읽지 못하면 스트림을 유지하므로 그보다 오래 남을 수 있다. 규칙은 [EIA 데이터와 흐름 — SSE 스트림](../CLE-IX/CLE-EIA-DATA-SSE.md#sse-스트림) 에 있다.
 
@@ -108,7 +110,7 @@ SSE 스트림을 REQ-TRIG-041 · 059 대로 닫을 때 닫기 신호를 놓친 �
 이 문서는 트리거 관리의 입구다. 요구사항은 모두 여기에 두고 주제별 본문은 아래 하위 문서가 맡는다.
 
 - [트리거 관리 — 화면](CLE-TRIG-MANAGE-UI.md): 트리거 화면의 목록 · 필터 · 상세 드로어 · 필드 권한 매트릭스 · 생성 모달 · 웹훅 URL 표시. 요구사항 REQ-TRIG-001 · 002 · 003 · 004 · 005 · 006 · 007 · 009 · 010 · 011 · 012 · 013 · 014 · 015 · 016 · 017 · 018 · 019 · 020 · 021 · 022 · 023 · 052
-- [트리거 관리 — API 와 PATCH 계약](CLE-TRIG-MANAGE-API.md): 트리거 API 목록, PATCH 본문 계약(타입 필드 · 원시 `config` · 서버가 만든 값), 응답 형태. 요구사항 REQ-TRIG-008 · 024 · 025 · 026 · 027 · 028 · 029 · 030 · 031 · 032 · 033 · 034 · 040 · 041 · 051 · 053 · 055 · 056 · 057 · 059 · 061 · 062 · 063
+- [트리거 관리 — API 와 PATCH 계약](CLE-TRIG-MANAGE-API.md): 트리거 API 목록, PATCH 본문 계약(타입 필드 · 원시 `config` · 서버가 만든 값), 응답 형태. 요구사항 REQ-TRIG-008 · 024 · 025 · 026 · 027 · 028 · 029 · 030 · 031 · 032 · 033 · 034 · 040 · 041 · 051 · 053 · 055 · 056 · 057 · 059 · 061 · 062 · 063 · 064
 - [트리거 관리 — 설정 쓰기와 비밀 발급](CLE-TRIG-MANAGE-WRITE.md): 트리거 `config` 동시 쓰기 직렬화(advisory lock · 다시 읽기 · 병합 · 되돌리기), 생성 트랜잭션, 서버가 발급하는 알림 서명 시크릿과 트리거 단위 토큰의 결정 근거. 요구사항 REQ-TRIG-035 · 036 · 037 · 038 · 039 · 054 · 058
 - [트리거 관리 — 삭제](CLE-TRIG-MANAGE-DELETE.md): 삭제 권한 · 확인 대화상자 · 연쇄 영향 · 자원 정리 · 결과와 에러. 요구사항 REQ-TRIG-042 · 043 · 044 · 045 · 046 · 047 · 048 · 049 · 050 · 051
 
@@ -153,7 +155,7 @@ SSE 스트림을 REQ-TRIG-041 · 059 대로 닫을 때 닫기 신호를 놓친 �
 
 결정일: 2026-11-19
 
-`GET /api/triggers` 의 `sort`·`order` 는 DTO 로 받기만 하고 `findAll` 이 무시해서 REQ-TRIG-025 를 미구현으로 표시했다. NERV Task `CLE-T-FKYM4N` 이 정렬을 구현했고 허용 목록과 처리 규칙은 그 Task 질문의 사람 답으로 정했다. 이번 개정(`CLE-T-FAEAVE`)은 미구현 표시를 풀고 그 규칙을 [API](CLE-TRIG-MANAGE-API.md#api) 표에 적었다. 기능 약속을 바꾼 것이 아니라 구현이 끝나 문서를 맞춘 것이다. 형식은 [스케줄](CLE-TRIG-SCHEDULE.md) 의 REQ-SCHED-027 을 따랐다.
+`GET /api/triggers` 의 `sort`·`order` 는 DTO 로 받기만 하고 `findAll` 이 무시해서 REQ-TRIG-025 를 미구현으로 표시했다. NERV Task `CLE-T-FKYM4N` 이 정렬을 구현했고 허용 목록과 처리 규칙은 그 Task 질문의 사람 답으로 정했다. 이번 개정(`CLE-T-FAEAVE`)은 미구현 표시를 풀고 그 규칙을 [API](CLE-TRIG-MANAGE-API.md#api) 표에 적었다. 기능 약속을 바꾼 것이 아니라 구현이 끝나 문서를 맞춘 것이다. 형식은 [스케줄](CLE-TRIG-SCHEDULE.md) 의 목록 정렬 요구사항을 따랐다.
 
 - **허용 목록**: 엔티티에서 정렬할 만한 컬럼 전부(`created_at` · `updated_at` · `name` · `type` · `is_active` · `last_triggered_at`)다. 값은 [HTTP API 규약 §4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 의 표기(snake_case 컬럼 이름)를 따른다. 스케줄 행에만 붙는 `nextRunAt` 은 스케줄 표에서 읽어 응답에 붙이는 값이라 트리거 목록 쿼리로 정렬할 수 없어 넣지 않았다.
 - **허용 밖 값은 400 이 아니라 `created_at` 으로 정렬한다**: `schedules` · `workflows` 목록 구현(공통 `pickSortColumn`)과 같은 처리다. 이 폴백은 2026-11-19 에 목록 공통 규칙으로 [HTTP API 규약 §4.1](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터) 에 적었다(`CLE-T-9YZ9BN`). 목록마다 거부 기준이 다르면 클라이언트가 화면마다 다른 에러를 다뤄야 한다. 형식이 틀린 값(`sort` 정규식 위반, `order` 가 `asc` · `desc` 밖)은 공통 DTO 가 400 으로 막으므로 SQL 식별자 주입은 폴백과 상관없이 닫혀 있다.
@@ -171,3 +173,24 @@ SSE 스트림을 REQ-TRIG-041 · 059 대로 닫을 때 닫기 신호를 놓친 �
 결정일: 2026-11-28
 
 NERV Task `CLE-T-1C2JE0` 에서 REQ-TRIG-048 의 «에러로 끝낸다» 를 503 `SERVICE_UNAVAILABLE` 로 정했다. 근거는 [계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다) 에 있다.
+
+### 타입 필드 `interaction` 의 `identity` 는 보내지 않으면 남긴다
+
+결정일: 2026-12-03
+
+웹채팅 고객 식별 모드 · 회원 ID 출처와 고객 식별 시크릿의 상태(마스킹 값 · 발급 시각 · 유예 만료 시각)는 `config.interaction.identity` 에 있다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)). 시크릿 참조는 저장하지 않고 트리거 id 로 다시 만든다. 타입 필드 `interaction` 은 통째로 바꾼다. 그래서 트리거 화면의 외부 인터랙션 카드처럼 `identity` 를 모르는 클라이언트가 `interaction` 을 저장하면 모드가 지워진다. 모드가 지워지면 `off` 가 되어 운영자가 모르는 사이에 회원 확인이 꺼진다. REQ-TRIG-064 는 이 키만 통째 교체에서 뺀다. REQ-TRIG-028 의 통째 교체는 그대로다. 계약은 [트리거 관리 — API 와 PATCH 계약](CLE-TRIG-MANAGE-API.md#patch-본문-계약) 에 적었다.
+
+- 서버가 쓰는 값을 잠금 안에서 다시 읽은 행에서 가져오는 방식은 트리거 단위 토큰을 이어받는 규칙과 같다.
+- `interaction: null` 은 인터랙션 설정 전체를 지우는 요청이라 `identity` 도 함께 지운다. 설정이 없는 트리거의 고객 식별 시크릿이 시크릿 저장소에 남지 않게 커밋 뒤 지운다. `notification: null` 이 서명 시크릿을 지우는 [알림 설정 해제](../CLE-IX/CLE-EIA-NOTIFY-SECRET.md#알림-설정-해제)와 같은 방식이다.
+- 기각한 대안: `interaction` 을 저장하는 모든 클라이언트가 `identity` 를 함께 보내게 하는 안. 클라이언트 하나만 빠뜨려도 모드가 지워지고 서버는 그것을 알아챌 수 없다.
+- 2026-12-04: `identity` 에 [회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처) 키 `memberSource` 를 더했다(NERV Task `CLE-T-86SBWH`). 요청의 `identity` 객체에 이 키가 없으면 행의 값을 그대로 두고 `null` 이면 지운다. 지금 `{ mode }` 만 보내는 클라이언트가 출처를 지우지 않게 하려는 것이다. 출처를 지울 방법이 `null` 뿐이라서 `identity: null` 과 달리 거부하지 않는다. `mode` 키가 없을 때도 같다. `{ memberSource }` 만 보내는 요청이 모드를 지우면 `off` 가 되어 회원 확인이 꺼진다. `mode` 를 필수 키로 두는 안은 출처만 고르는 화면이 늘 모드를 함께 보내야 해서 두 키의 규칙이 갈려 택하지 않았다.
+
+### `identity: null` 은 거부한다
+
+결정일: 2026-12-04
+
+트리거 PATCH 는 `interaction.identity: null` 을 400 `VALIDATION_ERROR` 로 거부한다(REQ-TRIG-064). 고객 식별을 끄는 요청은 `{ mode: 'off' }` 하나다.
+
+- 고객 식별은 `mode: 'off'` 로 끌 수 있어서 `null` 로 해제할 필요가 없다. 타입 필드 `notification` · `interaction` 의 `null` 은 다른 방법으로 키를 지울 수 없어서 해제로 받는다([트리거 관리 — API 와 PATCH 계약](CLE-TRIG-MANAGE-API.md#patch-본문-계약)).
+- `null` 을 받으면 키 생략(그대로 둠) · `identity: null` · `interaction: null`(설정과 시크릿 삭제)이 서로 다른 결과를 내야 해서 클라이언트가 결과를 짐작하기 어렵다.
+- 기각한 대안: `identity: null` 이면 `mode` 만 지우는 안(이 문서의 이전 초안). 모드가 없으면 `off` 와 같아서 같은 결과를 내는 표기가 둘이 된다. 시크릿은 남는다는 점도 클라이언트가 따로 알아야 한다.

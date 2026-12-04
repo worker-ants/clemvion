@@ -25,6 +25,8 @@ import { ChatChannelBinderService } from './chat-channel-binder.service';
 import { CONFIG_KEY_AXES } from './trigger-response-strip';
 import { TriggerResourceReleaserService } from './trigger-resource-releaser.service';
 import { NotificationSigningSecretService } from './notification-signing-secret.service';
+import { WebChatIdentitySecretService } from './webchat-identity-secret.service';
+import { Integration } from '../integrations/entities/integration.entity';
 import { Trigger } from './entities/trigger.entity';
 import {
   withTransactionMock,
@@ -65,6 +67,7 @@ function createBaseProviders(
     ChatChannelBinderService,
     TriggerResourceReleaserService,
     NotificationSigningSecretService,
+    WebChatIdentitySecretService,
     {
       provide: getRepositoryToken(Trigger),
       useValue: withTransactionMock(triggerRepoMock, txOptions),
@@ -89,6 +92,11 @@ function createBaseProviders(
     {
       // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
       provide: getRepositoryToken(Workflow),
+      useValue: { exists: jest.fn().mockResolvedValue(true) },
+    },
+    {
+      // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+      provide: getRepositoryToken(Integration),
       useValue: { exists: jest.fn().mockResolvedValue(true) },
     },
     {
@@ -164,6 +172,7 @@ describe('TriggersService.findOneDetail', () => {
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           // `save` 는 `update()` 경로가 쓴다 — 이 describe 의 다른 테스트는 조회만 하지만
@@ -188,6 +197,11 @@ describe('TriggersService.findOneDetail', () => {
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -375,6 +389,42 @@ describe('TriggersService.findOneDetail', () => {
     // 비-비밀 필드 보존 + `botTokenRef` 존재에서 파생하는 플래그.
     expect(chatChannel.provider).toBe('telegram');
     expect(chatChannel.hasBotToken).toBe(true);
+  });
+
+  // 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)
+  it('응답의 config.interaction.identity 에는 다섯 키만 남는다', async () => {
+    const identity = {
+      mode: 'required',
+      memberSource: { service: 'cafe24', integrationId: 'int-1' },
+      maskedSecret: '***abcd',
+      issuedAt: '2026-12-04T00:00:00.000Z',
+      previousExpiresAt: null,
+    };
+    triggerRepo.findOne.mockResolvedValue({
+      id: 't1',
+      workspaceId: 'ws',
+      type: 'webhook',
+      name: 'hook',
+      config: {
+        interaction: {
+          enabled: true,
+          identity: {
+            ...identity,
+            // 저장 경로가 쓰지 않는 키다. 그래도 어느 경로로 들어오든 응답에는 싣지 않는다.
+            secretRef: 'secret://triggers/t1/identity-signing',
+            secret: 'wci_should_not_leak',
+          },
+        },
+      },
+    } as unknown as Trigger);
+    scheduleRepo.findOne.mockResolvedValue(null);
+
+    const result = (await service.findOneDetail('t1', 'ws')) as unknown as {
+      config: { interaction: Record<string, unknown> };
+    };
+
+    expect(result.config.interaction.identity).toEqual(identity);
+    expect(JSON.stringify(result)).not.toContain('wci_should_not_leak');
   });
 
   /**
@@ -883,6 +933,7 @@ describe('TriggersService.findAll — schedule 목록 enrichment (V-10)', () => 
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({ createQueryBuilder: jest.fn() }),
@@ -899,6 +950,11 @@ describe('TriggersService.findAll — schedule 목록 enrichment (V-10)', () => 
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -1148,6 +1204,7 @@ describe('TriggersService — notification/interaction config 병합 (External I
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({
@@ -1175,6 +1232,11 @@ describe('TriggersService — notification/interaction config 병합 (External I
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -2338,6 +2400,7 @@ describe('TriggersService — webhook callbackUrl 조립 (app.url 사용 회귀 
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({
@@ -2364,6 +2427,11 @@ describe('TriggersService — webhook callbackUrl 조립 (app.url 사용 회귀 
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -2506,6 +2574,7 @@ describe('TriggersService.remove — deleteByPrefix 호출 검증 (SUMMARY#13)',
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({
@@ -2531,6 +2600,11 @@ describe('TriggersService.remove — deleteByPrefix 호출 검증 (SUMMARY#13)',
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -2645,6 +2719,7 @@ describe('TriggersService.rotateBotToken — 6단계 오케스트레이션', () 
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({
@@ -2681,6 +2756,11 @@ describe('TriggersService.rotateBotToken — 6단계 오케스트레이션', () 
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -3703,6 +3783,7 @@ describe('TriggersService — Schedule 역방향 동기화 (data-flow 10-trigger
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock({
@@ -3728,6 +3809,11 @@ describe('TriggersService — Schedule 역방향 동기화 (data-flow 10-trigger
         {
           // 생성의 workflowId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 워크플로.
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -3922,6 +4008,7 @@ describe('TriggersService.promoteRotatedNotificationSecrets — secret store 경
         ChatChannelBinderService,
         TriggerResourceReleaserService,
         NotificationSigningSecretService,
+        WebChatIdentitySecretService,
         {
           provide: getRepositoryToken(Trigger),
           useValue: withTransactionMock(triggerRepo),
@@ -3937,6 +4024,11 @@ describe('TriggersService.promoteRotatedNotificationSecrets — secret store 경
         { provide: getRepositoryToken(AuthConfig), useValue: {} },
         {
           provide: getRepositoryToken(Workflow),
+          useValue: { exists: jest.fn().mockResolvedValue(true) },
+        },
+        {
+          // 회원 ID 출처 소속 검사(REQ-WCIDENT-035) — 기본은 같은 워크스페이스의 조직 Cafe24 통합.
+          provide: getRepositoryToken(Integration),
           useValue: { exists: jest.fn().mockResolvedValue(true) },
         },
         {
@@ -7739,5 +7831,480 @@ describe('TriggersService — 채팅 채널 트리거를 켜고 끌 때의 liste
 
     expect(adapter.setupChannel).toHaveBeenCalledTimes(1);
     expect(listenerRegistry.get('trig-a')?.provider).toBe('slack');
+  });
+});
+
+/**
+ * 웹채팅 고객 식별 설정과 시크릿 발급 · 교체(NERV Task `CLE-T-95Q05C`).
+ *
+ * 근거: [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064,
+ * [웹채팅 고객 식별 — secret 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET) REQ-WCIDENT-002 · 003,
+ * [웹채팅 고객 식별 「회원 id 출처」](CLE-WEBCHAT-IDENTITY#회원-id-출처) REQ-WCIDENT-035,
+ * [감사 로그](CLE-OBS-AUDIT) REQ-AUDIT-033.
+ */
+describe('TriggersService — 웹채팅 고객 식별 설정과 시크릿 (CLE-T-95Q05C)', () => {
+  const BASE_REF = 'secret://triggers/t1/identity-signing';
+  const PREV_REF = 'secret://triggers/t1/identity-signing.v2';
+  const SOURCE = { service: 'cafe24', integrationId: 'int-1' };
+  const ISSUED = {
+    mode: 'required',
+    memberSource: SOURCE,
+    maskedSecret: '***abcd',
+    issuedAt: '2026-12-01T00:00:00.000Z',
+    previousExpiresAt: null,
+  };
+
+  let service: TriggersService;
+  let triggerRepo: jest.Mocked<Repository<Trigger>>;
+  let integrationExists: jest.Mock;
+  let secrets: {
+    resolve: jest.Mock;
+    rotate: jest.Mock;
+    delete: jest.Mock;
+  };
+  let auditRecord: jest.Mock;
+
+  async function build(txOptions: TransactionMockOptions = {}): Promise<void> {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ...createBaseProviders(
+          {
+            create: jest.fn((x: Partial<Trigger>) => x as Trigger),
+            save: jest.fn((x: Trigger) =>
+              // 생성의 INSERT 는 id 를 채워 돌려준다(실제 TypeORM 과 같다).
+              Promise.resolve({
+                ...x,
+                id: x.id ?? 't1',
+                updatedAt: new Date(),
+              }),
+            ),
+            findOne: jest.fn(),
+            update: jest.fn().mockResolvedValue({ affected: 1 }),
+            exists: jest.fn().mockResolvedValue(true),
+            createQueryBuilder: jest.fn(),
+          },
+          txOptions,
+        ),
+        {
+          provide: INTERACTION_STREAM_CLOSER,
+          useValue: { closeTriggerTokenStreams: jest.fn().mockReturnValue(0) },
+        },
+      ],
+    }).compile();
+    service = moduleRef.get(TriggersService);
+    triggerRepo = moduleRef.get(getRepositoryToken(Trigger));
+    integrationExists = (
+      moduleRef.get(getRepositoryToken(Integration)) as { exists: jest.Mock }
+    ).exists;
+    secrets = moduleRef.get(SecretResolverService);
+    auditRecord = (
+      moduleRef.get(AuditLogsService) as unknown as { record: jest.Mock }
+    ).record;
+  }
+
+  function stored(interaction: Record<string, unknown> | undefined): Trigger {
+    return {
+      id: 't1',
+      workspaceId: 'ws',
+      type: 'webhook',
+      name: 'hook',
+      config: interaction === undefined ? {} : { interaction },
+      notificationSecretV2: null,
+      notificationRotatedAt: null,
+    } as unknown as Trigger;
+  }
+
+  function webChat(identity?: Record<string, unknown>): Trigger {
+    return stored({
+      enabled: true,
+      tokenStrategy: 'per_execution',
+      ...(identity ? { identity } : {}),
+    });
+  }
+
+  function savedInteraction(): Record<string, unknown> | undefined {
+    const calls = (triggerRepo.save as jest.Mock).mock.calls;
+    return (
+      calls[calls.length - 1][0] as {
+        config: { interaction?: Record<string, unknown> };
+      }
+    ).config.interaction;
+  }
+
+  function patch(identity: unknown): Promise<unknown> {
+    return service.update(
+      't1',
+      'ws',
+      {
+        interaction: {
+          enabled: true,
+          tokenStrategy: 'per_execution',
+          ...(identity === undefined ? {} : { identity }),
+        } as InteractionConfigDto,
+      },
+      'u',
+    );
+  }
+
+  describe('PATCH 병합 (REQ-TRIG-064)', () => {
+    beforeEach(() => build());
+
+    it('identity 를 생략하면 저장된 값을 그대로 둔다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await patch(undefined);
+      expect(savedInteraction()?.identity).toEqual(ISSUED);
+    });
+
+    it('{ mode } 만 보내면 회원 id 출처와 서버 상태 키를 유지한다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await patch({ mode: 'off' });
+      expect(savedInteraction()?.identity).toEqual({ ...ISSUED, mode: 'off' });
+    });
+
+    it('memberSource: null 은 출처만 지운다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await patch({ memberSource: null });
+      const { memberSource: _dropped, ...rest } = ISSUED;
+      expect(savedInteraction()?.identity).toEqual(rest);
+    });
+
+    it('memberSource 객체는 출처를 바꾸고 나머지는 유지한다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      const next = { service: 'cafe24', integrationId: 'int-2' };
+      await patch({ memberSource: next });
+      expect(savedInteraction()?.identity).toEqual({
+        ...ISSUED,
+        memberSource: next,
+      });
+    });
+
+    it('시크릿이 없는데 optional · required 를 정하면 400 이고 저장하지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat({ mode: 'off' }));
+      for (const mode of ['optional', 'required']) {
+        await expect(patch({ mode })).rejects.toMatchObject({
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              expect.objectContaining({
+                field: 'interaction.identity.mode',
+                code: 'INVALID_FIELD',
+              }),
+            ],
+          },
+        });
+      }
+      expect(triggerRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('시크릿이 있으면 required 로 바꿀 수 있다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChat({ ...ISSUED, mode: 'off' }),
+      );
+      await patch({ mode: 'required' });
+      expect(savedInteraction()?.identity).toEqual(ISSUED);
+    });
+
+    it('mode 를 보내지 않으면 저장된 required 와 시크릿 유무를 다시 따지지 않는다', async () => {
+      // 비정상 행(시크릿 없이 required)이어도 출처만 바꾸는 요청은 받는다. 판정은 요청이 정한 mode 만 본다.
+      triggerRepo.findOne.mockResolvedValue(webChat({ mode: 'required' }));
+      await patch({ memberSource: null });
+      expect(savedInteraction()?.identity).toEqual({ mode: 'required' });
+    });
+
+    it('잠금 안에서 다시 읽은 행 위에 합친다 — 그사이 발급한 시크릿을 지우지 않는다', async () => {
+      await build({ freshFindOne: () => webChat(ISSUED) });
+      triggerRepo.findOne.mockResolvedValue(webChat({ mode: 'off' }));
+      await patch({ mode: 'required' });
+      expect(savedInteraction()?.identity).toEqual(ISSUED);
+    });
+
+    it('interaction 의 다른 키는 통째로 바뀌어도 identity 는 남는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        stored({
+          enabled: true,
+          tokenStrategy: 'per_execution',
+          appearance: { title: 'old' },
+          identity: ISSUED,
+        }),
+      );
+      await patch(undefined);
+      expect(savedInteraction()).not.toHaveProperty('appearance');
+      expect(savedInteraction()?.identity).toEqual(ISSUED);
+    });
+  });
+
+  describe('interaction: null 해제', () => {
+    beforeEach(() => build());
+
+    /** 커밋 뒤 정리가 다시 읽는 행. 정리는 `select.config` 만 골라 읽는다(`type` 없이). */
+    function afterCommitRow(row: Trigger | null): void {
+      const locked = triggerRepo.findOne.getMockImplementation();
+      triggerRepo.findOne.mockImplementation(((options: {
+        select?: { config?: boolean; type?: boolean };
+      }) => {
+        if (options?.select?.config && !options.select.type) {
+          return Promise.resolve(row);
+        }
+        return locked?.(options as never);
+      }) as never);
+    }
+
+    it('시크릿이 있던 행이면 커밋 뒤 두 참조의 값을 지운다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      afterCommitRow(stored(undefined));
+      await service.update('t1', 'ws', { interaction: null }, 'u');
+      expect(savedInteraction()).toBeUndefined();
+      expect(secrets.delete).toHaveBeenCalledWith(BASE_REF, expect.anything());
+      expect(secrets.delete).toHaveBeenCalledWith(PREV_REF, expect.anything());
+      expect(
+        (triggerRepo.save as jest.Mock).mock.invocationCallOrder[0],
+      ).toBeLessThan(secrets.delete.mock.invocationCallOrder[0]);
+    });
+
+    it('시크릿이 없던 행이면 지우지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat({ mode: 'off' }));
+      await service.update('t1', 'ws', { interaction: null }, 'u');
+      expect(secrets.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('회원 id 출처 검사 (REQ-WCIDENT-035)', () => {
+    beforeEach(() => build());
+
+    it('수정 — 같은 워크스페이스의 조직 Cafe24 연동인지 묻는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await patch({ memberSource: SOURCE });
+      expect(integrationExists).toHaveBeenCalledWith({
+        where: {
+          id: 'int-1',
+          workspaceId: 'ws',
+          serviceType: 'cafe24',
+          scope: 'organization',
+        },
+      });
+    });
+
+    it('수정 — 범위 밖 연동이면 400 이고 저장하지 않는다(mode off 여도)', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat({ mode: 'off' }));
+      integrationExists.mockResolvedValue(false);
+      await expect(
+        patch({ mode: 'off', memberSource: SOURCE }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VALIDATION_ERROR',
+          details: [
+            expect.objectContaining({
+              field: 'interaction.identity.memberSource.integrationId',
+              code: 'INVALID_FIELD',
+            }),
+          ],
+        },
+      });
+      expect(triggerRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('출처가 없거나 null 이면 묻지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await patch({ mode: 'off' });
+      await patch({ memberSource: null });
+      expect(integrationExists).not.toHaveBeenCalled();
+    });
+
+    it('생성 — 범위 밖 연동이면 400 이다', async () => {
+      integrationExists.mockResolvedValue(false);
+      await expect(
+        service.create(
+          'ws',
+          {
+            workflowId: 'wf-1',
+            type: 'webhook',
+            name: 'hook',
+            interaction: {
+              enabled: true,
+              identity: { mode: 'off', memberSource: SOURCE },
+            } as InteractionConfigDto,
+          },
+          'u',
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VALIDATION_ERROR',
+          details: [
+            expect.objectContaining({
+              field: 'interaction.identity.memberSource.integrationId',
+            }),
+          ],
+        },
+      });
+      expect(triggerRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('생성', () => {
+    beforeEach(() => build());
+
+    function createWith(identity: Record<string, unknown>): Promise<unknown> {
+      return service.create(
+        'ws',
+        {
+          workflowId: 'wf-1',
+          type: 'webhook',
+          name: 'hook',
+          interaction: { enabled: true, identity } as InteractionConfigDto,
+        },
+        'u',
+      );
+    }
+
+    it('mode · memberSource 를 저장한다', async () => {
+      await createWith({ mode: 'off', memberSource: SOURCE });
+      const calls = (triggerRepo.update as jest.Mock).mock.calls;
+      const written = (
+        calls[calls.length - 1][1] as {
+          config: { interaction: Record<string, unknown> };
+        }
+      ).config.interaction;
+      expect(written.identity).toEqual({ mode: 'off', memberSource: SOURCE });
+    });
+
+    it('시크릿이 없어 optional 로 만들 수 없다(400)', async () => {
+      await expect(createWith({ mode: 'optional' })).rejects.toMatchObject({
+        response: {
+          code: 'VALIDATION_ERROR',
+          details: [
+            expect.objectContaining({ field: 'interaction.identity.mode' }),
+          ],
+        },
+      });
+    });
+  });
+
+  describe('rotateIdentitySecret', () => {
+    beforeEach(() => build());
+
+    it('첫 발급 — 평문은 응답에만 있고 감사에는 firstIssue · revokePrevious 만 남는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat({ mode: 'off' }));
+      const result = await service.rotateIdentitySecret('t1', 'ws', 'u', false);
+
+      expect(result.secret).toMatch(/^wci_[0-9a-f]{64}$/);
+      expect(result).toEqual({
+        secret: result.secret,
+        maskedSecret: `***${result.secret.slice(-4)}`,
+        issuedAt: expect.any(String),
+        previousExpiresAt: null,
+      });
+      expect(secrets.rotate).toHaveBeenCalledWith(
+        BASE_REF,
+        'ws',
+        result.secret,
+        expect.anything(),
+      );
+      expect(auditRecord).toHaveBeenCalledTimes(1);
+      expect(auditRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'ws',
+          userId: 'u',
+          action: 'trigger.identity_secret_rotated',
+          resourceType: 'trigger',
+          resourceId: 't1',
+          details: { type: 'webhook', firstIssue: true, revokePrevious: false },
+        }),
+      );
+      expect(JSON.stringify(auditRecord.mock.calls)).not.toContain(
+        result.secret,
+      );
+    });
+
+    it('교체 + revokePrevious — 감사에 revokePrevious: true 를 남기고 직전 참조를 지운다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await service.rotateIdentitySecret('t1', 'ws', 'u', true);
+      expect(secrets.delete).toHaveBeenCalledWith(PREV_REF, expect.anything());
+      expect(auditRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: {
+            type: 'webhook',
+            firstIssue: false,
+            revokePrevious: true,
+          },
+        }),
+      );
+    });
+
+    it('교체 — 감사에 직전 시크릿 평문도 남기지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      secrets.resolve.mockResolvedValue(`wci_${'d'.repeat(64)}`);
+      const result = await service.rotateIdentitySecret('t1', 'ws', 'u', false);
+      expect(result.previousExpiresAt).not.toBeNull();
+      const audit = JSON.stringify(auditRecord.mock.calls);
+      expect(audit).not.toContain('wci_');
+    });
+
+    it.each([
+      ['인터랙션을 켜지 않은 웹훅', stored({ enabled: false })],
+      ['인터랙션 설정이 없는 웹훅', stored(undefined)],
+      [
+        '웹훅이 아닌 트리거',
+        { ...webChat(), type: 'schedule' } as unknown as Trigger,
+      ],
+    ])(
+      '웹채팅 인스턴스가 아니면(%s) 400 이고 발급하지 않는다',
+      async (_label, row) => {
+        triggerRepo.findOne.mockResolvedValue(row);
+        await expect(
+          service.rotateIdentitySecret('t1', 'ws', 'u', false),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: { code: 'VALIDATION_ERROR' },
+        });
+        expect(secrets.rotate).not.toHaveBeenCalled();
+        expect(auditRecord).not.toHaveBeenCalled();
+      },
+    );
+
+    it('없는 트리거면 404 다', async () => {
+      triggerRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.rotateIdentitySecret('t1', 'ws', 'u', false),
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'RESOURCE_NOT_FOUND' },
+      });
+    });
+
+    it('잠금 안에서 다시 읽은 행이 없으면 404 이고 감사 · 평문이 없다', async () => {
+      await build({ freshFindOne: () => null });
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      const err: unknown = await service
+        .rotateIdentitySecret('t1', 'ws', 'u', false)
+        .catch((err_: unknown) => err_);
+      expect(err).toMatchObject({
+        status: 404,
+        response: { code: 'RESOURCE_NOT_FOUND' },
+      });
+      expect(
+        JSON.stringify((err as { response: unknown }).response),
+      ).not.toContain('wci_');
+      expect(auditRecord).not.toHaveBeenCalled();
+    });
+
+    it('쓰기가 0행이면 404 다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      secrets.resolve.mockResolvedValue(`wci_${'d'.repeat(64)}`);
+      (triggerRepo.update as jest.Mock).mockResolvedValue({ affected: 0 });
+      await expect(
+        service.rotateIdentitySecret('t1', 'ws', 'u', false),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(auditRecord).not.toHaveBeenCalled();
+    });
+
+    it('그사이 인터랙션을 껐으면 400 이다', async () => {
+      await build({ freshFindOne: () => stored({ enabled: false }) });
+      triggerRepo.findOne.mockResolvedValue(webChat(ISSUED));
+      await expect(
+        service.rotateIdentitySecret('t1', 'ws', 'u', false),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(secrets.rotate).not.toHaveBeenCalled();
+      expect(auditRecord).not.toHaveBeenCalled();
+    });
   });
 });

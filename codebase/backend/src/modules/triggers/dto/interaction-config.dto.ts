@@ -8,6 +8,8 @@ import {
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { WebChatAppearanceDto } from './web-chat-appearance.dto';
+import { WebChatIdentityConfigDto } from './web-chat-identity.dto';
+import { IsOptionalNonNull } from '../../../common/utils/optional-non-null';
 
 // 근거:
 //   - [External Interaction API 「인터랙션 토큰」](CLE-EIA#인터랙션-토큰-1)
@@ -59,4 +61,21 @@ export class InteractionConfigDto {
   @ValidateNested()
   @Type(() => WebChatAppearanceDto)
   appearance?: WebChatAppearanceDto;
+
+  // 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
+  //       [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064
+  /**
+   * 웹채팅 고객 식별 검증 설정. `interaction` 의 다른 키와 달리 PATCH 가 통째로 바꾸지 않고 저장된 값 위에 합친다.
+   * `null` 은 400 이다 — 끌 때는 `{ mode: 'off' }` 를 보낸다.
+   */
+  @ApiPropertyOptional({
+    type: () => WebChatIdentityConfigDto,
+    description:
+      '웹채팅 고객 식별 검증 설정. PATCH 는 저장된 값 위에 합친다(생략하면 유지, 객체에 없는 키도 유지). null 은 400 VALIDATION_ERROR 이고 끌 때는 { mode: "off" } 를 보낸다.',
+  })
+  @IsOptionalNonNull()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => WebChatIdentityConfigDto)
+  identity?: WebChatIdentityConfigDto;
 }

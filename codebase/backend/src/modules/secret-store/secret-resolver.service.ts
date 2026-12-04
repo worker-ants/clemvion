@@ -92,10 +92,16 @@ export class SecretResolverService implements OnModuleInit {
    * 메시지는 고정 문구이고 참조는 서버 로그에만 남긴다. 채팅 채널 어댑터의 실패 원문으로 화면에
    * 보이는 `chat_channel_last_error` 에 저장될 수 있어서다(`SecretWorkspaceMismatchError` 와
    * 같은 이유, NERV Task `CLE-T-H0GF4K`). 미존재 분기에는 행이 없어 워크스페이스 id 는 모른다.
+   *
+   * @param manager 호출자가 이미 연 트랜잭션의 매니저. 주면 그 트랜잭션 안에서 읽는다. 트리거 설정 잠금을 쥔
+   *   트랜잭션 안에서 부를 때 넘긴다 — 이유는 {@link SecretResolverService.rotate} 의 같은 인자와 같다.
    */
-  async resolve(ref: string): Promise<string> {
+  async resolve(ref: string, manager?: EntityManager): Promise<string> {
     this.assertRefFormat(ref);
-    const row = await this.repository.findOne({ where: { ref } });
+    const repository = manager
+      ? manager.getRepository(SecretStore)
+      : this.repository;
+    const row = await repository.findOne({ where: { ref } });
     if (!row) {
       this.logger.warn(`SecretResolver.resolve 미존재 (ref=${ref})`);
       throw new NotFoundException('Secret not found');
