@@ -10,8 +10,8 @@ models:
       주문번호:
         type: { kind: string }
         required: true
-        grounding: strict # llm 이 지어낼 수 없다 (불변식 7)
-        description: '주문번호 (예: A1001)'
+        grounding: strict          # llm 이 지어낼 수 없다 (불변식 7)
+        description: "주문번호 (예: A1001)"
         acquire:
           - previous-output
           - extract
@@ -20,63 +20,31 @@ models:
       구매일:
         type: { kind: string }
         required: false
-        acquire:
-          [
-            previous-output,
-            { api: orders.get, params: { 주문번호: 주문번호 }, path: 구매일 },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 구매일 }]
       보증만료일:
         type: { kind: string }
         required: false
-        acquire:
-          [
-            previous-output,
-            {
-              api: orders.get,
-              params: { 주문번호: 주문번호 },
-              path: 보증만료일,
-            },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 보증만료일 }]
       결제수단:
         type: { kind: string }
         required: false
-        acquire:
-          [
-            previous-output,
-            { api: orders.get, params: { 주문번호: 주문번호 }, path: 결제수단 },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 결제수단 }]
       상품:
         type: { kind: string }
         required: false
-        acquire:
-          [
-            previous-output,
-            { api: orders.get, params: { 주문번호: 주문번호 }, path: 상품 },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 상품 }]
       상태:
         type: { kind: string }
         required: false
-        acquire:
-          [
-            previous-output,
-            { api: orders.get, params: { 주문번호: 주문번호 }, path: 상태 },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 상태 }]
       수량:
         type: { kind: number }
         required: false
-        acquire:
-          [
-            previous-output,
-            { api: orders.get, params: { 주문번호: 주문번호 }, path: 수량 },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 수량 }]
       금액:
         type: { kind: number }
         required: false
-        acquire:
-          [
-            previous-output,
-            { api: orders.get, params: { 주문번호: 주문번호 }, path: 금액 },
-          ]
+        acquire: [previous-output, { api: orders.get, params: { 주문번호: 주문번호 }, path: 금액 }]
 
   # ── 0. 주문 목록 조회 — 주문번호를 모를 때 여기서 시작한다 ──
   # 조회(read)라 확인 없이 자동 실행된다. 상태를 바꾸지 않으므로 잠금도 걸지 않는다.
@@ -120,7 +88,7 @@ models:
         description: 고객이 말한 증상을 정리한 설명
         acquire: [compose]
         compose: { from: [conversation], maxLength: 120 }
-    automation: confirm # CUD 이므로 최소 사용자 확인 (불변식 8)
+    automation: confirm            # CUD 이므로 최소 사용자 확인 (불변식 8)
     action:
       toolId: service.createRepair
       type: create
@@ -189,8 +157,7 @@ models:
       결제금액:
         type: { kind: number }
         required: false
-        acquire:
-          [{ api: orders.get, params: { 주문번호: 주문번호 }, path: 금액 }]
+        acquire: [{ api: orders.get, params: { 주문번호: 주문번호 }, path: 금액 }]
     automation: confirm
     # 내부 이관 기준(kb.internal-escalation) — 환불이 200만원을 넘으면 담당자 승인 (ADR-004 보강)
     escalateTo:
@@ -200,13 +167,7 @@ models:
     action:
       toolId: orders.createReturn
       type: create
-      params:
-        {
-          orderId: 주문번호,
-          reason: 반품사유,
-          refund: 환불수단,
-          memo: 반품메모,
-        }
+      params: { orderId: 주문번호, reason: 반품사유, refund: 환불수단, memo: 반품메모 }
       idempotencyKey: [주문번호, 반품사유]
     outputs: { 반품접수번호: id }
     failure: { retries: 2 }
@@ -235,7 +196,7 @@ models:
       수거일:
         type: { kind: string }
         required: true
-        description: '수거 희망일 (YYYY-MM-DD)'
+        description: "수거 희망일 (YYYY-MM-DD)"
         acquire: [extract, ask]
     automation: confirm
     action:
@@ -286,7 +247,7 @@ models:
         type: { kind: string }
         required: true
         grounding: strict
-        description: '바꿀 배송지 주소'
+        description: "바꿀 배송지 주소"
         acquire: [extract, ask]
     automation: confirm
     action:
@@ -362,7 +323,7 @@ models:
         type: { kind: number }
         required: true
         grounding: strict
-        description: '반품할 개수'
+        description: "반품할 개수"
         acquire: [extract, ask]
       부분반품사유:
         type: { kind: enum, values: [하자, 단순변심] }
@@ -449,7 +410,7 @@ models:
       검색질의:
         type: { kind: text }
         required: true
-        description: '문의 내용을 문서 검색에 쓸 질의로 옮긴 것'
+        description: "문의 내용을 문서 검색에 쓸 질의로 옮긴 것"
         acquire: [compose]
         compose: { from: [conversation], maxLength: 120 }
     automation: auto
@@ -473,7 +434,7 @@ models:
         type: { kind: string }
         required: true
         grounding: strict
-        description: '재고를 확인할 상품 이름 (예: 노트북 15인치)'
+        description: "재고를 확인할 상품 이름 (예: 노트북 15인치)"
         acquire: [extract, ask]
     automation: auto
     action:
@@ -615,7 +576,7 @@ models:
         type: { kind: string }
         required: true
         grounding: strict
-        description: '잠금을 풀 회원 id'
+        description: "잠금을 풀 회원 id"
         # 시스템 식별자다 — 고객에게 묻지 않고 주체 범위 조회로 채운다 (ADR-034 보강)
         acquire: [previous-output, { api: accounts.get, path: id }]
     # 담당자 승인 — runner 가 승인 뒤에 실행한다. 담당자가 직접 처리하지 않는다 (불변식 8)
