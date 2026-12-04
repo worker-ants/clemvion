@@ -477,6 +477,41 @@ describe('ExpressionResolverService', () => {
       expect(ops[1].value).toBe('POST');
     });
 
+    // 근거: [표현식 변수 「웹훅 요청 뷰와 환경 변수 주입」](CLE-WF-EXPR-VARS#웹훅-요청-뷰와-환경-변수-주입)
+    it('$trigger.identity — 웹채팅 시작 검증 결과를 그대로 보인다', () => {
+      const identity = {
+        userId: 'member.01',
+        verified: true,
+        method: 'hmac' as const,
+        source: { service: 'cafe24' as const, mallId: 'shop01' },
+      };
+      const execContext = baseExec({
+        triggerData: { body: {}, method: 'POST', identity },
+      });
+      const ctx = service.buildExpressionContext(
+        null,
+        execContext,
+        new Map<string, Node>(),
+      );
+      expect((ctx.$trigger as Record<string, unknown>).identity).toEqual(
+        identity,
+      );
+      const resolved = service.resolveConfig(
+        { value: '{{ $trigger.identity.userId }}' },
+        ctx,
+      );
+      expect(resolved.value).toBe('member.01');
+    });
+
+    it('$trigger.identity — 웹채팅이 아닌 웹훅 실행에는 키가 없다', () => {
+      const ctx = service.buildExpressionContext(
+        null,
+        baseExec({ triggerData: { body: {}, method: 'POST' } }),
+        new Map<string, Node>(),
+      );
+      expect(ctx.$trigger).not.toHaveProperty('identity');
+    });
+
     it('$trigger — empty object (not undefined) when no triggerData (manual/schedule)', () => {
       const ctx = service.buildExpressionContext(
         null,

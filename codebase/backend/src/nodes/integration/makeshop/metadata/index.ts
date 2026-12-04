@@ -98,7 +98,7 @@ const SECTION_SCOPE: Record<MakeshopResource, string> = {
 
 /**
  * Lookup an operation by (resource, operationId). Returns undefined if not
- * defined — caller (handler / MCP bridge) must throw `MAKESHOP_UNKNOWN_OPERATION`.
+ * defined — caller (operation layer / MCP bridge) must fail with `MAKESHOP_UNKNOWN_OPERATION`.
  */
 export function findMakeshopOperation(
   resource: string,

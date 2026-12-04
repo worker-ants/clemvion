@@ -274,8 +274,8 @@ export const GUIDE_NON_EMITTED_VOCABULARY: readonly {
   {
     token: "MAKESHOP_UNRESOLVED_PATH_PARAM",
     where:
-      "makeshop.handler.ts#MAKESHOP_UNRESOLVED_PATH_PARAM — 일반 `Error` 메시지 접두",
-    why: "catch 가 `err instanceof IntegrationError ? err.code : 'INTEGRATION_CALL_FAILED'` 라 `output.error.code` 에는 공용 fallback 이 들어간다. 가이드는 이미 '전용 코드가 없어요 … 코드가 아니라 메시지를 봐야 해요' 라고 정확히 적고 있어 문장 수정이 아니라 등록이 맞다.",
+      "makeshop-operation.ts#MAKESHOP_UNRESOLVED_PATH_PARAM — 실행 층 실패 메시지 접두",
+    why: "실행 층(`_ops/integration-ops.ts`)이 코드 `INTEGRATION_CALL_FAILED` 에 이 접두를 붙인 메시지로 실패를 돌려줘 `output.error.code` 에는 공용 fallback 이 들어간다. 가이드는 이미 '전용 코드가 없어요 … 코드가 아니라 메시지를 봐야 해요' 라고 정확히 적고 있어 문장 수정이 아니라 등록이 맞다.",
   },
   {
     token: "CONTAINER_MISSING_EMIT",

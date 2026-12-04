@@ -1,6 +1,6 @@
 /**
- * Conditional input constraint validator — shared between the cafe24 node
- * handler (`cafe24.handler.ts`) and the MCP tool provider
+ * Conditional input constraint validator — shared between the integration
+ * operation layer (`_ops/cafe24-operation.ts`) and the MCP tool provider
  * (`cafe24-mcp-tool-provider.ts`). Both call this immediately after the
  * `requiredFields` (AND) check; violations surface as `CAFE24_MISSING_FIELDS`
  * to reuse the existing error code (avoids forcing client/UI to learn a new

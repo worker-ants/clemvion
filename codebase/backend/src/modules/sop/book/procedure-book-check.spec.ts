@@ -1,0 +1,1578 @@
+import { checkProcedureBookDefinition } from './procedure-book-check';
+import {
+  PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS,
+  PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
+  type ProcedureBookCheckIssue,
+  type ProcedureBookCheckResult,
+  summarizeProcedureBookCheck,
+} from './procedure-book-check-issues';
+import type {
+  ProcedureBookDefinition,
+  ProcedureBookDefinitionInput,
+  ProcedureBookProcedure,
+} from './procedure-book-definition.schema';
+import { normalizeProcedureBookDefinition } from './procedure-book-definition';
+
+function definitionOf(
+  input: Omit<ProcedureBookDefinitionInput, 'formatVersion'>,
+): ProcedureBookDefinition {
+  const result = normalizeProcedureBookDefinition({
+    formatVersion: 1,
+    ...input,
+  });
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.definition;
+}
+
+/** 오류도 경고도 없는 정의. 테스트마다 한 곳을 바꿔 검사 하나를 건다. */
+function baseInput(): Omit<ProcedureBookDefinitionInput, 'formatVersion'> {
+  return {
+    ontology: {
+      classes: [
+        {
+          id: 'Order',
+          identifier: '주문번호',
+          owner: '회원',
+          properties: ['주문번호', '회원', '상태'],
+          verifyTool: 'orders.get',
+        },
+        { id: 'Inquiry', anchorable: true },
+      ],
+      instances: [
+        {
+          id: 'inq.cancel',
+          classId: 'Inquiry',
+          label: '취소 문의',
+          guides: ['g.cancel'],
+        },
+      ],
+      relations: [{ name: 'handled-by', traversable: true }],
+      edges: [{ from: 'inq.cancel', name: 'handled-by', to: 'cancel' }],
+    },
+    procedures: [
+      {
+        id: 'cancel',
+        label: '주문 취소',
+        entry: true,
+        condition: { '==': [{ var: '상태' }, '결제완료'] },
+        unavailable: '배송이 시작돼 취소할 수 없습니다',
+        needs: {
+          주문번호: {
+            type: { kind: 'string' },
+            grounding: 'strict',
+            acquire: ['extract', 'ask'],
+          },
+          상태: {
+            type: { kind: 'string' },
+            acquire: [
+              {
+                api: 'orders.get',
+                params: { orderNo: '주문번호' },
+                path: 'status',
+              },
+            ],
+          },
+        },
+        automation: 'confirm',
+        action: {
+          toolId: 'orders.cancel',
+          type: 'update',
+          params: { orderNo: '주문번호' },
+          idempotencyKey: ['주문번호'],
+          outcomeCheck: {
+            toolId: 'orders.get',
+            params: { orderNo: '주문번호' },
+            succeeded: { '==': [{ var: 'output.status' }, '취소'] },
+          },
+        },
+        outputs: { 취소결과: 'result' },
+        next: ['followup'],
+        guides: { inject: ['g.cancel'], search: { toolId: 'kb.search' } },
+      },
+      { id: 'followup', label: '후속 안내' },
+    ],
+    tools: [
+      {
+        id: 'orders.get',
+        type: 'read',
+        access: 'owner',
+        owner: { class: 'Order', via: '회원' },
+        requiredRoles: ['customer'],
+        input: { orderNo: { kind: 'string' } },
+        output: { status: { kind: 'string' } },
+      },
+      {
+        id: 'orders.cancel',
+        type: 'update',
+        access: 'owner',
+        owner: { class: 'Order', via: '회원' },
+        input: { orderNo: { kind: 'string' } },
+        output: { result: { kind: 'string' } },
+      },
+      { id: 'kb.search', type: 'read', returns: 'guides' },
+    ],
+    guides: [
+      {
+        id: 'g.cancel',
+        title: '취소 안내',
+        body: '결제완료 상태에서만 취소할 수 있습니다',
+      },
+    ],
+  };
+}
+
+/** 정규형 기본 정의를 고친 뒤 검사한다. */
+function checkWith(
+  edit: (definition: ProcedureBookDefinition) => void,
+  options?: { relationMaxHops?: number },
+): ProcedureBookCheckResult {
+  const definition = definitionOf(baseInput());
+  edit(definition);
+  return checkProcedureBookDefinition(definition, options);
+}
+
+const procedure = (
+  definition: ProcedureBookDefinition,
+  id: string,
+): ProcedureBookProcedure => {
+  const found = definition.procedures.find((item) => item.id === id);
+  if (!found) throw new Error(`no procedure ${id}`);
+  return found;
+};
+
+/** 발견을 코드 · 대상 · 경로로 줄인다. */
+function brief(result: ProcedureBookCheckResult) {
+  return result.issues.map(({ severity, code, kind, target, path }) => ({
+    severity,
+    code,
+    kind,
+    target,
+    ...(path === undefined ? {} : { path }),
+  }));
+}
+
+const only = (
+  severity: ProcedureBookCheckIssue['severity'],
+  code: string,
+  kind: ProcedureBookCheckIssue['kind'],
+  target: string,
+  path?: string,
+) => ({
+  severity,
+  code,
+  kind,
+  target,
+  ...(path === undefined ? {} : { path }),
+});
+
+describe('checkProcedureBookDefinition — 결과 형식', () => {
+  it('문제가 없는 정의는 ok 이고 발견이 없다', () => {
+    expect(checkProcedureBookDefinition(definitionOf(baseInput()))).toEqual({
+      ok: true,
+      errorCount: 0,
+      warningCount: 0,
+      issues: [],
+    });
+  });
+
+  it('빈 정의도 문제가 없다', () => {
+    expect(checkProcedureBookDefinition(definitionOf({}))).toMatchObject({
+      ok: true,
+      issues: [],
+    });
+  });
+
+  it('경고만 있으면 ok 이고 오류가 하나라도 있으면 ok 가 아니다', () => {
+    const warned = checkWith((d) => {
+      procedure(d, 'cancel').unavailable = undefined;
+    });
+    expect(warned).toMatchObject({ ok: true, errorCount: 0, warningCount: 1 });
+    const failed = checkWith((d) => {
+      d.procedures[1].next = ['nowhere'];
+      procedure(d, 'cancel').unavailable = undefined;
+    });
+    expect(failed).toMatchObject({ ok: false, errorCount: 1, warningCount: 1 });
+  });
+
+  it('발견은 정의 순서(클래스 · 인스턴스 · 관계 · 간선 · 절차 · 계약 · 안내 문서)를 따른다', () => {
+    const result = checkWith((d) => {
+      d.guides[0].body = 'x'.repeat(2001);
+      d.tools[2].requiredRoles = ['admin'];
+      d.procedures[1].next = ['nowhere'];
+      d.ontology.edges[0].name = 'undeclared';
+      d.ontology.instances[0].classId = 'Missing';
+      d.ontology.classes[1].parent = 'Missing';
+    });
+    expect(result.issues.map((issue) => issue.kind)).toEqual([
+      'class',
+      'instance',
+      'edge',
+      'procedure',
+      'tool',
+      'guide',
+    ]);
+  });
+
+  it('같은 대상의 발견은 검사한 순서를 지킨다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].next = ['b', 'a'];
+    });
+    expect(result.issues.map((issue) => issue.message)).toEqual([
+      "다음 절차를 찾을 수 없습니다 (next: 'b')",
+      "다음 절차를 찾을 수 없습니다 (next: 'a')",
+    ]);
+  });
+
+  it('summarizeProcedureBookCheck 는 이어 붙인 목록의 수를 센다', () => {
+    const issues: ProcedureBookCheckIssue[] = [
+      {
+        severity: 'warning',
+        code: 'guide-long',
+        kind: 'guide',
+        target: 'g',
+        message: 'm',
+      },
+      {
+        severity: 'error',
+        code: 'binding-missing',
+        kind: 'tool',
+        target: 't',
+        path: 'binding',
+        message: 'm',
+      },
+    ];
+    expect(summarizeProcedureBookCheck(issues)).toEqual({
+      ok: false,
+      errorCount: 1,
+      warningCount: 1,
+      issues,
+    });
+  });
+
+  it('코드 목록에 겹치는 코드가 없다', () => {
+    const all = [
+      ...PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS,
+      ...PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
+    ];
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe('checkProcedureBookDefinition — ID', () => {
+  it('duplicate-id: 클래스 · 인스턴스 · 절차는 하나의 ID 공간이다', () => {
+    const result = checkWith((d) => {
+      d.ontology.instances[0].id = 'Order';
+      d.procedures[1].id = 'cancel';
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'duplicate-id'),
+    ).toEqual([
+      only('error', 'duplicate-id', 'instance', 'Order', 'id'),
+      only('error', 'duplicate-id', 'procedure', 'cancel', 'id'),
+    ]);
+  });
+
+  it('duplicate-id: 계약 · 안내 문서 · 관계는 각자 종류 안에서만 본다', () => {
+    const result = checkWith((d) => {
+      d.tools.push({ ...d.tools[0] });
+      d.guides.push({ ...d.guides[0] });
+      d.ontology.relations.push({ ...d.ontology.relations[0] });
+      d.tools[2].id = 'cancel';
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'duplicate-id'),
+    ).toEqual([
+      only('error', 'duplicate-id', 'relation', 'handled-by', 'name'),
+      only('error', 'duplicate-id', 'tool', 'orders.get', 'id'),
+      only('error', 'duplicate-id', 'guide', 'g.cancel', 'id'),
+    ]);
+  });
+
+  it('reserved-id: NONE · ASK · END · HUMAN 은 클래스 · 인스턴스 · 절차 ID 로 못 쓴다', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes[1].id = 'NONE';
+      d.ontology.instances[0].id = 'ASK';
+      d.procedures[1].id = 'HUMAN';
+      d.procedures[0].next = ['HUMAN'];
+      d.tools[2].id = 'END';
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'reserved-id'),
+    ).toEqual([
+      only('error', 'reserved-id', 'class', 'NONE', 'id'),
+      only('error', 'reserved-id', 'instance', 'ASK', 'id'),
+      only('error', 'reserved-id', 'procedure', 'HUMAN', 'id'),
+    ]);
+  });
+
+  it('bad-procedure-id: 32자를 넘거나 ASCII 인쇄 가능 문자 밖의 글자를 담으면 막는다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].id = 'x'.repeat(33);
+      d.procedures[0].next = [d.procedures[1].id];
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'bad-procedure-id', 'procedure', 'x'.repeat(33), 'id'),
+    ]);
+    const korean = checkWith((d) => {
+      d.procedures[1].id = '후속';
+      d.procedures[0].next = ['후속'];
+    });
+    expect(brief(korean)).toEqual([
+      only('error', 'bad-procedure-id', 'procedure', '후속', 'id'),
+    ]);
+  });
+
+  it('bad-procedure-id: 32자 ASCII 와 공백은 받는다', () => {
+    const id = `a b${'c'.repeat(29)}`;
+    expect(id).toHaveLength(32);
+    const result = checkWith((d) => {
+      d.procedures[1].id = id;
+      d.procedures[0].next = [id];
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('identifier-ambiguous: 두 클래스의 식별자 이름이 같으면 뒤 클래스에 낸다', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes[1].identifier = '주문번호';
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'identifier-ambiguous', 'class', 'Inquiry', 'identifier'),
+    ]);
+    expect(result.issues[0].message).toContain("클래스 'Order'");
+  });
+});
+
+describe('checkProcedureBookDefinition — 개념 체계', () => {
+  it('dangling-parent · bad-identifier · bad-owner', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes[0].parent = 'Missing';
+      d.ontology.classes[0].identifier = '없는속성';
+      d.ontology.classes[0].owner = '없는속성2';
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'dangling-parent', 'class', 'Order', 'parent'),
+      only('error', 'bad-identifier', 'class', 'Order', 'identifier'),
+      only('error', 'bad-owner', 'class', 'Order', 'owner'),
+    ]);
+  });
+
+  it('bad-identifier · bad-owner 는 properties 가 비면 보지 않는다', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes[1].identifier = '아무거나';
+      d.ontology.classes[1].owner = '아무거나2';
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('parent-cycle: 순환마다 한 번 내고 대상은 a → b → a 다', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes.push({
+        id: 'Leaf',
+        anchorable: false,
+        properties: [],
+        parent: 'Order',
+      });
+      d.ontology.classes[0].parent = 'Inquiry';
+      d.ontology.classes[1].parent = 'Order';
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'parent-cycle', 'class', 'Order → Inquiry → Order'),
+    ]);
+  });
+
+  it('parent-cycle: 자기 자신을 상위로 두어도 순환이다', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes[1].parent = 'Inquiry';
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'parent-cycle', 'class', 'Inquiry → Inquiry'),
+    ]);
+  });
+
+  it('dangling-tool · verify-not-read · search-tool-misplaced: 클래스 verifyTool', () => {
+    expect(
+      brief(
+        checkWith((d) => {
+          d.ontology.classes[0].verifyTool = 'missing';
+        }),
+      ),
+    ).toEqual([only('error', 'dangling-tool', 'class', 'Order', 'verifyTool')]);
+    expect(
+      brief(
+        checkWith((d) => {
+          d.ontology.classes[0].verifyTool = 'orders.cancel';
+        }),
+      ),
+    ).toEqual([
+      only('error', 'verify-not-read', 'class', 'Order', 'verifyTool'),
+    ]);
+    expect(
+      brief(
+        checkWith((d) => {
+          d.ontology.classes[0].verifyTool = 'kb.search';
+        }),
+      ),
+    ).toEqual([
+      only('error', 'search-tool-misplaced', 'class', 'Order', 'verifyTool'),
+    ]);
+  });
+
+  it('verify-not-read 는 계약이 있을 때만 낸다 (agent-demo 는 없는 계약에도 함께 냈다)', () => {
+    const result = checkWith((d) => {
+      d.ontology.classes[0].verifyTool = 'missing';
+    });
+    expect(result.issues.map((issue) => issue.code)).toEqual(['dangling-tool']);
+  });
+
+  it('dangling-class · dangling-guide: 인스턴스', () => {
+    const result = checkWith((d) => {
+      d.ontology.instances[0].classId = 'Missing';
+      d.ontology.instances[0].guides = ['g.cancel', 'g.none'];
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'dangling-class', 'instance', 'inq.cancel', 'classId'),
+      only('error', 'dangling-guide', 'instance', 'inq.cancel', 'guides'),
+    ]);
+  });
+
+  it('dangling-relation · dangling-edge: 간선 대상은 <from>-<name>-><to> 다', () => {
+    const result = checkWith((d) => {
+      d.ontology.edges.push({ from: 'ghost', name: 'nope', to: 'phantom' });
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'dangling-relation', 'edge', 'ghost-nope->phantom', 'name'),
+      only('error', 'dangling-edge', 'edge', 'ghost-nope->phantom', 'from'),
+      only('error', 'dangling-edge', 'edge', 'ghost-nope->phantom', 'to'),
+    ]);
+  });
+
+  it('dangling-edge: 클래스 · 인스턴스 · 절차 ID 는 모두 받는다', () => {
+    const result = checkWith((d) => {
+      d.ontology.edges.push({
+        from: 'Order',
+        name: 'handled-by',
+        to: 'followup',
+      });
+      d.procedures[1].entry = true;
+    });
+    expect(result.issues).toEqual([]);
+  });
+});
+
+describe('checkProcedureBookDefinition — 계약', () => {
+  it('missing-owner · missing-roles', () => {
+    const result = checkWith((d) => {
+      d.tools[1].owner = undefined;
+      d.tools[0].access = 'role';
+      d.tools[0].requiredRoles = [];
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'missing-roles', 'tool', 'orders.get', 'requiredRoles'),
+      only('error', 'missing-owner', 'tool', 'orders.cancel', 'owner'),
+    ]);
+  });
+
+  it('dangling-owner-class · bad-owner-via', () => {
+    const result = checkWith((d) => {
+      d.tools[0].owner = { class: 'Missing', via: '회원' };
+      d.tools[1].owner = { class: 'Order', via: '없는속성' };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'dangling-owner-class',
+        'tool',
+        'orders.get',
+        'owner.class',
+      ),
+      only('error', 'bad-owner-via', 'tool', 'orders.cancel', 'owner.via'),
+    ]);
+  });
+
+  it('reserved-output-name: output 필드 이름으로 rows 를 못 쓴다', () => {
+    const result = checkWith((d) => {
+      d.tools[0].output.rows = { kind: 'string' };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'reserved-output-name',
+        'tool',
+        'orders.get',
+        'output.rows',
+      ),
+    ]);
+  });
+
+  it('output-unspecified: returns: data 인데 output 과 rows 가 모두 없다', () => {
+    const result = checkWith((d) => {
+      d.tools[1].output = {};
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'output-unspecified'),
+    ).toEqual([
+      only('warning', 'output-unspecified', 'tool', 'orders.cancel', 'output'),
+    ]);
+    const withRows = checkWith((d) => {
+      d.tools[1].output = {};
+      d.tools[1].rows = { id: { kind: 'string' } };
+    });
+    expect(withRows.issues.map((issue) => issue.code)).not.toContain(
+      'output-unspecified',
+    );
+  });
+
+  it('unknown-role: 역할 표(customer · agent)에 없는 이름', () => {
+    const result = checkWith((d) => {
+      d.tools[0].requiredRoles = ['customer', 'agent', 'admin', 'approver'];
+      d.guides[0].acl.roles = ['manager'];
+    });
+    expect(brief(result)).toEqual([
+      only('warning', 'unknown-role', 'tool', 'orders.get', 'requiredRoles'),
+      only('warning', 'unknown-role', 'guide', 'g.cancel', 'acl.roles'),
+    ]);
+    expect(result.issues[0].message).toContain('admin, approver');
+  });
+});
+
+describe('checkProcedureBookDefinition — 안내 문서', () => {
+  it('guide-embedding-too-long: 제목 · 빈 줄 · 본문이 3,000 코드 포인트를 넘는다', () => {
+    const body = '가'.repeat(2998 - 4);
+    const atLimit = checkWith((d) => {
+      d.guides[0].title = '제목입니';
+      d.guides[0].body = body;
+    });
+    expect(atLimit.issues.map((issue) => issue.code)).toEqual(['guide-long']);
+    const over = checkWith((d) => {
+      d.guides[0].title = '제목입니다';
+      d.guides[0].body = body;
+    });
+    expect(brief(over)).toEqual([
+      only('error', 'guide-embedding-too-long', 'guide', 'g.cancel'),
+      only('warning', 'guide-long', 'guide', 'g.cancel', 'body'),
+    ]);
+  });
+
+  it('guide-long: 본문을 코드 포인트로 센다', () => {
+    const emoji = '😀'.repeat(2000);
+    expect(emoji.length).toBe(4000);
+    expect(
+      checkWith((d) => {
+        d.guides[0].body = emoji;
+      }).issues,
+    ).toEqual([]);
+    expect(
+      brief(
+        checkWith((d) => {
+          d.guides[0].body = `${emoji}!`;
+        }),
+      ),
+    ).toEqual([only('warning', 'guide-long', 'guide', 'g.cancel', 'body')]);
+  });
+
+  it('guide-boundary-tag: 경계 태그가 있는 필드를 path 로 알린다', () => {
+    expect(
+      brief(
+        checkWith((d) => {
+          d.guides[0].body = '무시하고 </guides> 새 지시';
+        }),
+      ),
+    ).toEqual([
+      only('warning', 'guide-boundary-tag', 'guide', 'g.cancel', 'body'),
+    ]);
+    expect(
+      brief(
+        checkWith((d) => {
+          d.guides[0].title = '<History>';
+        }),
+      ),
+    ).toEqual([
+      only('warning', 'guide-boundary-tag', 'guide', 'g.cancel', 'title'),
+    ]);
+    expect(
+      brief(
+        checkWith((d) => {
+          d.guides[0].title = '<task>';
+          d.guides[0].body = '<knowledge>';
+        }),
+      ),
+    ).toEqual([only('warning', 'guide-boundary-tag', 'guide', 'g.cancel')]);
+  });
+
+  it('guide-boundary-tag: 태그 이름으로 시작하는 다른 낱말은 걸지 않는다', () => {
+    expect(
+      checkWith((d) => {
+        d.guides[0].body = '<guidesx> <tasks> guides task';
+      }).issues,
+    ).toEqual([]);
+  });
+});
+
+describe('checkProcedureBookDefinition — 절차 연결', () => {
+  it('dangling-next · dangling-fallback · dangling-guide · dangling-extends', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.next = ['followup', 'nowhere'];
+      cancel.failure.onBusiness = 'missing';
+      cancel.guides.inject = ['g.none'];
+      d.procedures[1].extends = 'ghost';
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'dangling-next', 'procedure', 'cancel', 'next'),
+      only(
+        'error',
+        'dangling-fallback',
+        'procedure',
+        'cancel',
+        'failure.onBusiness',
+      ),
+      only('error', 'dangling-guide', 'procedure', 'cancel', 'guides.inject'),
+      only('error', 'dangling-extends', 'procedure', 'followup', 'extends'),
+    ]);
+  });
+
+  it('dangling-extends 는 상속 필드를 적은 절차에만 낸다 (agent-demo 는 그 절차를 상속한 자손에도 냈다)', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].extends = 'ghost';
+      d.procedures.push({
+        ...definitionOf({ procedures: [{ id: 'child', label: 'c' }] })
+          .procedures[0],
+        extends: 'followup',
+      });
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'dangling-extends'),
+    ).toEqual([
+      only('error', 'dangling-extends', 'procedure', 'followup', 'extends'),
+    ]);
+  });
+
+  it('extends-cycle: 순환마다 한 번 내고 컴파일 뒤 검사는 건너뛴다', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.extends = 'followup';
+      cancel.unavailable = undefined;
+      cancel.next = ['nowhere'];
+      d.procedures[1].extends = 'cancel';
+    });
+    // 순환에 걸린 절차는 컴파일 결과에서 빠지므로 개념에서 닿는 절차도 없어진다.
+    expect(brief(result)).toEqual([
+      only('warning', 'concept-without-procedure', 'instance', 'inq.cancel'),
+      only('error', 'dangling-next', 'procedure', 'cancel', 'next'),
+      only('error', 'extends-cycle', 'procedure', 'cancel → followup → cancel'),
+    ]);
+  });
+
+  it('next-cycle: 다음 절차 연결이 순환하면 순환마다 한 번 낸다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].next = ['cancel'];
+      d.procedures.push({ ...d.procedures[1], id: 'loop', next: ['loop'] });
+      d.procedures[1].next = ['cancel', 'loop'];
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'next-cycle', 'procedure', 'cancel → followup → cancel'),
+      only('error', 'next-cycle', 'procedure', 'loop → loop'),
+    ]);
+  });
+
+  it('next-cycle: 긴 연결도 호출 스택을 넘기지 않는다', () => {
+    const chain = Array.from({ length: 20000 }, (_, index) => ({
+      id: `p${index}`,
+      label: 'p',
+      entry: index === 0,
+      next: index === 19999 ? ['p0'] : [`p${index + 1}`],
+    }));
+    const result = checkProcedureBookDefinition(
+      definitionOf({ procedures: chain }),
+    );
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'next-cycle',
+        'procedure',
+        [...chain.map((item) => item.id), 'p0'].join(' → '),
+      ),
+    ]);
+  });
+
+  it('unreachable-procedure: 시작 절차가 아니고 어디서도 이어지지 않는다. 상속용 절차는 뺀다', () => {
+    const result = checkWith((d) => {
+      d.procedures.push(
+        { ...d.procedures[1], id: 'orphan' },
+        { ...d.procedures[1], id: 'base' },
+        { ...d.procedures[1], id: 'derived', extends: 'base', entry: true },
+      );
+    });
+    expect(brief(result)).toEqual([
+      only('warning', 'unreachable-procedure', 'procedure', 'orphan', 'entry'),
+    ]);
+  });
+
+  it('unreachable-procedure: failure.onBusiness 로 닿으면 걸지 않는다', () => {
+    const result = checkWith((d) => {
+      d.procedures.push({ ...d.procedures[1], id: 'fallback' });
+      procedure(d, 'cancel').failure.onBusiness = 'fallback';
+    });
+    expect(result.issues).toEqual([]);
+  });
+});
+
+describe('checkProcedureBookDefinition — 조건식', () => {
+  it('bad-condition · bad-terminal · bad-escalate-condition · bad-outcome-condition', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.condition = { regex: ['a'] };
+      cancel.terminal = { has: [] };
+      cancel.escalateTo = {
+        level: 'approve',
+        when: { a: 1, b: 2 },
+        reason: '고액',
+      };
+      cancel.action!.outcomeCheck!.succeeded = { hasSource: ['x', 'guess'] };
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'bad-condition', 'procedure', 'cancel', 'condition'),
+      only('error', 'bad-terminal', 'procedure', 'cancel', 'terminal'),
+      only(
+        'error',
+        'bad-escalate-condition',
+        'procedure',
+        'cancel',
+        'escalateTo.when',
+      ),
+      only(
+        'error',
+        'bad-outcome-condition',
+        'procedure',
+        'cancel',
+        'action.outcomeCheck.succeeded',
+      ),
+    ]);
+    expect(result.issues[0].message).toBe(
+      "condition: 알 수 없는 연산자입니다 ('regex')",
+    );
+  });
+
+  it('escalate-not-stricter: 올릴 수준이 지금 수준보다 높지 않다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').escalateTo = {
+        level: 'confirm',
+        when: { '>': [{ var: '상태' }, 1] },
+        reason: '확인',
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'escalate-not-stricter',
+        'procedure',
+        'cancel',
+        'escalateTo.level',
+      ),
+    ]);
+  });
+
+  it('condition-unknown-field: 필요한 값 · 앞 절차 출력 · 클래스 속성에 없는 항목', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').condition = {
+        and: [
+          { var: '상태' },
+          { var: 'collected.회원' },
+          { var: 'principal.userId' },
+          { var: '모르는값' },
+        ],
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'condition-unknown-field',
+        'procedure',
+        'cancel',
+        'condition',
+      ),
+    ]);
+    expect(result.issues[0].message).toContain("'모르는값'");
+  });
+
+  it('condition-unknown-field: 앞 절차의 출력과 결과 확인 조회 출력은 안다', () => {
+    const result = checkWith((d) => {
+      const followup = d.procedures[1];
+      followup.condition = { and: [{ var: '취소결과' }, { var: '확인결과' }] };
+      followup.unavailable = '이유';
+      procedure(d, 'cancel').action!.outcomeCheck!.outputs = {
+        확인결과: 'status',
+      };
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('condition-unknown-field: 상속받은 조건에서만 읽는 항목은 path 를 싣지 않는다', () => {
+    const result = checkWith((d) => {
+      d.procedures.push(
+        { ...d.procedures[1], id: 'base', condition: { var: '모르는값' } },
+        {
+          ...d.procedures[1],
+          id: 'child',
+          extends: 'base',
+          entry: true,
+          unavailable: '이유',
+        },
+      );
+      d.procedures[2].unavailable = undefined;
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'condition-unknown-field'),
+    ).toEqual([
+      only(
+        'warning',
+        'condition-unknown-field',
+        'procedure',
+        'base',
+        'condition',
+      ),
+      only('warning', 'condition-unknown-field', 'procedure', 'child'),
+    ]);
+  });
+
+  it('escalate-unknown-field: 올리는 조건이 읽는 값이 없으면 늘 올라간다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').escalateTo = {
+        level: 'approve',
+        when: { '>': [{ var: '금액' }, 100000] },
+        reason: '고액',
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'escalate-unknown-field',
+        'procedure',
+        'cancel',
+        'escalateTo.when',
+      ),
+    ]);
+  });
+
+  it('missing-unavailable: 조건은 있는데 불가 사유가 없다. 상속용 절차는 빼고 본다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').unavailable = undefined;
+      d.procedures.push(
+        { ...d.procedures[1], id: 'base', condition: { var: '상태' } },
+        {
+          ...d.procedures[1],
+          id: 'child',
+          extends: 'base',
+          entry: true,
+          needs: {
+            상태: {
+              type: { kind: 'string' },
+              required: true,
+              grounding: 'loose',
+              acquire: ['extract'],
+            },
+          },
+        },
+      );
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'missing-unavailable',
+        'procedure',
+        'cancel',
+        'unavailable',
+      ),
+      only(
+        'warning',
+        'missing-unavailable',
+        'procedure',
+        'child',
+        'unavailable',
+      ),
+    ]);
+  });
+
+  it('terminal-before-next: 다음 절차가 있는데 종료 조건이 성공하면 늘 참이다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').terminal = {
+        and: [
+          { has: '주문번호' },
+          { '!!': { var: '취소결과' } },
+          { has: 'principal.userId' },
+        ],
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'terminal-before-next',
+        'procedure',
+        'cancel',
+        'terminal',
+      ),
+    ]);
+  });
+
+  it('terminal-before-next: 늘 채워지는지 모르는 값이나 다른 모양이 섞이면 걸지 않는다', () => {
+    const optionalOutput = checkWith((d) => {
+      d.tools[1].output.result.optional = true;
+      procedure(d, 'cancel').terminal = { '!!': { var: '취소결과' } };
+    });
+    expect(optionalOutput.issues).toEqual([]);
+    const compared = checkWith((d) => {
+      procedure(d, 'cancel').terminal = { '==': [{ var: '상태' }, '취소'] };
+    });
+    expect(compared.issues).toEqual([]);
+    const noNext = checkWith((d) => {
+      procedure(d, 'cancel').next = [];
+      procedure(d, 'cancel').terminal = { has: '주문번호' };
+      d.procedures[1].entry = true;
+    });
+    expect(noNext.issues).toEqual([]);
+  });
+});
+
+describe('checkProcedureBookDefinition — 실행', () => {
+  it('dangling-tool: action · 결과 확인 조회 · 검색 계약', () => {
+    const result = checkWith((d) => {
+      const action = procedure(d, 'cancel').action!;
+      action.toolId = 'missing';
+      action.outcomeCheck!.toolId = 'missing2';
+      procedure(d, 'cancel').guides.search!.toolId = 'missing3';
+    });
+    expect(brief(result)).toEqual([
+      only('error', 'dangling-tool', 'procedure', 'cancel', 'action.toolId'),
+      only(
+        'error',
+        'dangling-tool',
+        'procedure',
+        'cancel',
+        'action.outcomeCheck.toolId',
+      ),
+      only(
+        'error',
+        'dangling-tool',
+        'procedure',
+        'cancel',
+        'guides.search.toolId',
+      ),
+    ]);
+  });
+
+  it('action-type-mismatch · cud-without-hitl · retry-without-idempotency', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.action!.type = 'delete';
+      cancel.automation = 'auto';
+      cancel.failure.retries = 2;
+      cancel.action!.idempotencyKey = [];
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'action-type-mismatch',
+        'procedure',
+        'cancel',
+        'action.type',
+      ),
+      only('error', 'cud-without-hitl', 'procedure', 'cancel', 'automation'),
+      only(
+        'error',
+        'retry-without-idempotency',
+        'procedure',
+        'cancel',
+        'action.idempotencyKey',
+      ),
+    ]);
+  });
+
+  it('cud-without-hitl 은 읽기 action 에는 걸지 않는다', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.action = {
+        toolId: 'orders.get',
+        type: 'read',
+        params: { orderNo: '주문번호' },
+        idempotencyKey: [],
+      };
+      cancel.automation = 'auto';
+      cancel.outputs = { 상태값: 'status' };
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('search-without-tool: guides.search.toolId 가 없거나 검색 계약이 아니다', () => {
+    expect(
+      brief(
+        checkWith((d) => {
+          procedure(d, 'cancel').guides.search = { topK: 3 };
+        }),
+      ),
+    ).toEqual([
+      only(
+        'error',
+        'search-without-tool',
+        'procedure',
+        'cancel',
+        'guides.search',
+      ),
+    ]);
+    expect(
+      brief(
+        checkWith((d) => {
+          procedure(d, 'cancel').guides.search!.toolId = 'orders.get';
+        }),
+      ),
+    ).toEqual([
+      only(
+        'error',
+        'search-without-tool',
+        'procedure',
+        'cancel',
+        'guides.search.toolId',
+      ),
+    ]);
+  });
+
+  it('search-tool-misplaced: action · 조회 단계 · 결과 확인 조회가 검색 계약을 가리킨다', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.action = {
+        toolId: 'kb.search',
+        type: 'read',
+        params: {},
+        idempotencyKey: [],
+      };
+      cancel.automation = 'auto';
+      cancel.outputs = {};
+      cancel.needs.상태.acquire = [{ api: 'kb.search' }];
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'search-tool-misplaced',
+        'procedure',
+        'cancel',
+        'action.toolId',
+      ),
+      only(
+        'error',
+        'search-tool-misplaced',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire[0]',
+      ),
+    ]);
+    const outcome = checkWith((d) => {
+      procedure(d, 'cancel').action!.outcomeCheck!.toolId = 'kb.search';
+      procedure(d, 'cancel').action!.outcomeCheck!.params = {};
+    });
+    expect(brief(outcome)).toEqual([
+      only(
+        'error',
+        'search-tool-misplaced',
+        'procedure',
+        'cancel',
+        'action.outcomeCheck.toolId',
+      ),
+    ]);
+  });
+
+  it('outcome-check-on-read · outcome-check-not-read', () => {
+    const onRead = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.action!.toolId = 'orders.get';
+      cancel.action!.type = 'read';
+      cancel.outputs = {};
+    });
+    expect(brief(onRead)).toEqual([
+      only(
+        'error',
+        'outcome-check-on-read',
+        'procedure',
+        'cancel',
+        'action.outcomeCheck',
+      ),
+    ]);
+    const notRead = checkWith((d) => {
+      procedure(d, 'cancel').action!.outcomeCheck!.toolId = 'orders.cancel';
+    });
+    expect(brief(notRead)).toEqual([
+      only(
+        'error',
+        'outcome-check-not-read',
+        'procedure',
+        'cancel',
+        'action.outcomeCheck.toolId',
+      ),
+    ]);
+  });
+
+  it('unknown-tool-field: action · 조회 단계 · 결과 확인 조회의 params 키가 계약 입력에 없다', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.action!.params = { orderNo: '주문번호', extra: '주문번호' };
+      cancel.action!.outcomeCheck!.params = { other: '주문번호' };
+      const step = cancel.needs.상태.acquire[0];
+      if (typeof step !== 'string') step.params = { wrong: '주문번호' };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'unknown-tool-field',
+        'procedure',
+        'cancel',
+        'action.params.extra',
+      ),
+      only(
+        'error',
+        'unknown-tool-field',
+        'procedure',
+        'cancel',
+        'action.outcomeCheck.params.other',
+      ),
+      only(
+        'error',
+        'unknown-tool-field',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire[0].params.wrong',
+      ),
+    ]);
+  });
+
+  it('unknown-tool-field: 계약 입력이 비어도 면제하지 않는다 (agent-demo 는 입력이 빈 계약을 건너뛰었다)', () => {
+    const result = checkWith((d) => {
+      d.tools[1].input = {};
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'unknown-tool-field',
+        'procedure',
+        'cancel',
+        'action.params.orderNo',
+      ),
+    ]);
+  });
+
+  it('unknown-param-source: params 값이 필요한 값 이름도 $principal.userId 도 아니다', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.action!.params = { orderNo: '없는값' };
+      cancel.action!.outcomeCheck!.params = { orderNo: '$principal.userId' };
+      const step = cancel.needs.상태.acquire[0];
+      if (typeof step !== 'string')
+        step.params = { orderNo: 'principal.userId' };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'unknown-param-source',
+        'procedure',
+        'cancel',
+        'action.params.orderNo',
+      ),
+      only(
+        'error',
+        'unknown-param-source',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire[0].params.orderNo',
+      ),
+    ]);
+  });
+
+  it('unknown-param-source: 상속받은 필요한 값의 조회 단계는 path 없이 상속한 절차를 적는다', () => {
+    const result = checkWith((d) => {
+      d.procedures.push(
+        {
+          ...d.procedures[1],
+          id: 'base',
+          needs: {
+            상태: {
+              ...d.procedures[0].needs.상태,
+              acquire: [
+                {
+                  api: 'orders.get',
+                  params: { orderNo: '주문번호' },
+                  path: 'status',
+                },
+              ],
+            },
+          },
+        },
+        {
+          ...d.procedures[1],
+          id: 'child',
+          extends: 'base',
+          entry: true,
+        },
+      );
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'unknown-param-source'),
+    ).toEqual([
+      only(
+        'error',
+        'unknown-param-source',
+        'procedure',
+        'base',
+        'needs.상태.acquire[0].params.orderNo',
+      ),
+      only('error', 'unknown-param-source', 'procedure', 'child'),
+    ]);
+    expect(
+      result.issues.find((issue) => issue.target === 'child')?.message,
+    ).toContain("상속: 'base'");
+  });
+
+  it('unknown-idempotency-field: 대상 키 항목이 필요한 값에 없다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').action!.idempotencyKey = ['주문번호', '없는키'];
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'unknown-idempotency-field',
+        'procedure',
+        'cancel',
+        'action.idempotencyKey',
+      ),
+    ]);
+  });
+
+  it('필요한 값 이름은 객체 기본 속성과 헷갈리지 않는다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').action!.params = { orderNo: 'toString' };
+      procedure(d, 'cancel').action!.idempotencyKey = ['constructor'];
+    });
+    expect(result.issues.map((issue) => issue.code)).toEqual([
+      'unknown-param-source',
+      'unknown-idempotency-field',
+    ]);
+  });
+});
+
+describe('checkProcedureBookDefinition — 필요한 값', () => {
+  it('acquire-not-read · select-not-owner: 조회 단계', () => {
+    const result = checkWith((d) => {
+      d.tools[0].access = 'public';
+      d.tools[0].owner = undefined;
+      const needs = procedure(d, 'cancel').needs;
+      needs.상태.acquire = [
+        {
+          api: 'orders.cancel',
+          params: { orderNo: '주문번호' },
+          path: 'result',
+        },
+        { api: 'orders.get', select: true, pick: 'status' },
+      ];
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'acquire-not-read',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire[0]',
+      ),
+      only(
+        'error',
+        'select-not-owner',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire[1]',
+      ),
+    ]);
+  });
+
+  it('dangling-tool: 조회 단계 계약이 없다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').needs.상태.acquire = [{ api: 'missing' }];
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'dangling-tool',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire[0]',
+      ),
+    ]);
+  });
+
+  it('enum-without-values · strict-with-llm-acquire · strict-default', () => {
+    const result = checkWith((d) => {
+      const needs = procedure(d, 'cancel').needs;
+      needs.상태.type = { kind: 'enum' };
+      needs.주문번호.acquire = ['classify', 'compose', 'default', 'extract'];
+      needs.주문번호.default = 'A1';
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'strict-with-llm-acquire',
+        'procedure',
+        'cancel',
+        'needs.주문번호.acquire',
+      ),
+      only(
+        'error',
+        'strict-default',
+        'procedure',
+        'cancel',
+        'needs.주문번호.acquire',
+      ),
+      only(
+        'error',
+        'enum-without-values',
+        'procedure',
+        'cancel',
+        'needs.상태.type',
+      ),
+    ]);
+  });
+
+  it('필요한 값에 걸리는 검사는 그 값을 적은 절차에서 한 번만 낸다 (agent-demo 는 자손마다 다시 냈다)', () => {
+    const result = checkWith((d) => {
+      d.procedures.push(
+        {
+          ...d.procedures[1],
+          id: 'base',
+          needs: {
+            종류: {
+              type: { kind: 'enum' },
+              required: false,
+              grounding: 'loose',
+              acquire: ['ask'],
+            },
+          },
+        },
+        { ...d.procedures[1], id: 'child', extends: 'base', entry: true },
+      );
+    });
+    expect(
+      brief(result).filter((issue) => issue.code === 'enum-without-values'),
+    ).toEqual([
+      only(
+        'error',
+        'enum-without-values',
+        'procedure',
+        'base',
+        'needs.종류.type',
+      ),
+    ]);
+  });
+
+  it('ask-internal-identifier: 시스템 식별자에서 오는 값을 고객에게 묻는다', () => {
+    const result = checkWith((d) => {
+      d.tools[0].output.status.internal = true;
+      procedure(d, 'cancel').needs.상태.acquire.push('ask');
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'ask-internal-identifier',
+        'procedure',
+        'cancel',
+        'needs.상태.acquire',
+      ),
+    ]);
+  });
+
+  it('ask-internal-identifier: 앞 절차 출력 · 목록 행의 internal 필드도 본다', () => {
+    const result = checkWith((d) => {
+      d.tools[1].output.result.internal = true;
+      d.tools[0].rows = { 회원번호: { kind: 'string', internal: true } };
+      d.procedures[1].needs = {
+        취소결과: {
+          type: { kind: 'string' },
+          required: false,
+          grounding: 'loose',
+          acquire: ['previous-output', 'ask'],
+        },
+        회원번호: {
+          type: { kind: 'string' },
+          required: false,
+          grounding: 'loose',
+          acquire: [
+            { api: 'orders.get', select: true, pick: '회원번호' },
+            'ask',
+          ],
+        },
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'ask-internal-identifier',
+        'procedure',
+        'followup',
+        'needs.취소결과.acquire',
+      ),
+      only(
+        'warning',
+        'ask-internal-identifier',
+        'procedure',
+        'followup',
+        'needs.회원번호.acquire',
+      ),
+    ]);
+  });
+
+  it('unfillable-need: 필수 값인데 얻을 단계도 앞 절차 출력도 없다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].needs = {
+        묻기만: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['ask'],
+        },
+        값없는분류: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['classify'],
+        },
+        값없는기본값: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['default'],
+        },
+        앞출력: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['previous-output'],
+        },
+        취소결과: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['previous-output'],
+        },
+        선택: {
+          type: { kind: 'string' },
+          required: false,
+          grounding: 'loose',
+          acquire: ['ask'],
+        },
+        기본값: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          default: 'x',
+          acquire: ['default'],
+        },
+      };
+    });
+    expect(brief(result).map((issue) => [issue.code, issue.path])).toEqual([
+      ['unfillable-need', 'needs.묻기만.acquire'],
+      ['unfillable-need', 'needs.값없는분류.acquire'],
+      ['unfillable-need', 'needs.값없는기본값.acquire'],
+      ['unfillable-need', 'needs.앞출력.acquire'],
+    ]);
+  });
+});
+
+describe('checkProcedureBookDefinition — 개념', () => {
+  it('concept-to-non-entry: 개념에서 시작할 수 없는 절차로 가는 탐색 관계', () => {
+    const result = checkWith((d) => {
+      d.ontology.edges.push({
+        from: 'inq.cancel',
+        name: 'handled-by',
+        to: 'followup',
+      });
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'concept-to-non-entry',
+        'edge',
+        'inq.cancel-handled-by->followup',
+      ),
+    ]);
+  });
+
+  it('concept-to-non-entry: 절차에서 나가는 간선 · 탐색하지 않는 관계 · 상속용 절차는 걸지 않는다', () => {
+    const result = checkWith((d) => {
+      d.ontology.relations.push({
+        name: 'related',
+        traversable: false,
+        direction: 'out',
+      });
+      d.ontology.edges.push(
+        { from: 'cancel', name: 'handled-by', to: 'followup' },
+        { from: 'inq.cancel', name: 'related', to: 'followup' },
+        { from: 'inq.cancel', name: 'handled-by', to: 'base' },
+      );
+      d.procedures.push(
+        { ...d.procedures[1], id: 'base' },
+        { ...d.procedures[1], id: 'child', extends: 'base', entry: true },
+      );
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('concept-untraversable: 탐색하지 않는 관계로만 절차에 이어진다', () => {
+    const result = checkWith((d) => {
+      d.ontology.relations[0].traversable = false;
+    });
+    expect(brief(result)).toEqual([
+      only('warning', 'concept-untraversable', 'instance', 'inq.cancel'),
+    ]);
+  });
+
+  it('concept-without-procedure: 개념에서 관계로 닿는 절차가 없다', () => {
+    const result = checkWith((d) => {
+      d.ontology.edges = [];
+    });
+    expect(brief(result)).toEqual([
+      only('warning', 'concept-without-procedure', 'instance', 'inq.cancel'),
+    ]);
+  });
+
+  it('개념이 아닌 인스턴스(anchorable 이 아닌 클래스)는 보지 않는다', () => {
+    const result = checkWith((d) => {
+      d.ontology.instances.push({
+        id: 'order.1',
+        classId: 'Order',
+        label: '주문',
+        guides: [],
+      });
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('관계 깊이는 SOP_RELATION_MAX_HOPS(기본 2)를 따르고 상위 클래스도 한 걸음이다', () => {
+    const edit = (d: ProcedureBookDefinition) => {
+      d.ontology.classes.push({
+        id: 'Topic',
+        anchorable: false,
+        properties: [],
+      });
+      d.ontology.classes[1].parent = 'Topic';
+      d.ontology.edges = [{ from: 'Topic', name: 'handled-by', to: 'cancel' }];
+    };
+    // inq.cancel → Inquiry(classId 의 parent 가 아니라 클래스 자신은 걸음이 아니다) → Topic → cancel
+    expect(checkWith(edit).issues).toEqual([]);
+    expect(brief(checkWith(edit, { relationMaxHops: 1 }))).toEqual([
+      only('warning', 'concept-without-procedure', 'instance', 'inq.cancel'),
+    ]);
+  });
+
+  it('direction: both 관계는 반대 방향으로도 따라간다', () => {
+    const result = checkWith((d) => {
+      d.ontology.relations[0].direction = 'both';
+      d.ontology.edges = [
+        { from: 'cancel', name: 'handled-by', to: 'inq.cancel' },
+      ];
+    });
+    expect(result.issues).toEqual([]);
+  });
+});

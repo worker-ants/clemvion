@@ -31,6 +31,13 @@ import { SlackAdapter } from '../chat-channel/providers/slack/slack.adapter';
 import { ChatChannelInboundAuthenticator } from '../chat-channel/chat-channel-inbound-authenticator';
 import { AuthConfigsService } from '../auth-configs/auth-configs.service';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
+import {
+  signWebChatIdentity,
+  WebChatIdentityService,
+} from './webchat-identity.service';
+import { identitySigningSecretRef } from '../triggers/webchat-identity-secret';
+import { SecretResolverService } from '../secret-store/secret-resolver.service';
+import { Integration } from '../integrations/entities/integration.entity';
 import { TriggerParameterErrorDetail } from '../execution-engine/types/trigger-parameter.types';
 
 describe('HooksService', () => {
@@ -147,6 +154,16 @@ describe('HooksService', () => {
         {
           provide: BusinessMetricsService,
           useValue: { recordChatChannelInboundErrorAbsorbed: jest.fn() },
+        },
+        // 웹채팅 고객 식별 — 진짜 검증 서비스에 시크릿 저장소 · 통합 저장소만 mock 으로 둔다.
+        WebChatIdentityService,
+        {
+          provide: SecretResolverService,
+          useValue: { resolve: jest.fn() },
+        },
+        {
+          provide: getRepositoryToken(Integration),
+          useValue: { findOne: jest.fn().mockResolvedValue(null) },
         },
       ],
     }).compile();
@@ -750,6 +767,264 @@ describe('HooksService', () => {
       triggerRepo.findOne.mockResolvedValue(activeTrigger);
       const res = await service.handleWebhook('abc', input);
       expect(res).toEqual({ executionId: 'exec-eia-1' });
+    });
+  });
+
+  /**
+   * 웹채팅 시작 요청의 고객 식별 검증(NERV Task `CLE-T-CXB6KY`).
+   * [웹채팅 고객 식별 「검증 순서」](CLE-WEBCHAT-IDENTITY#검증-순서) · REQ-WCIDENT-021~025.
+   */
+  describe('웹채팅 고객 식별 (CLE-T-CXB6KY)', () => {
+    const SECRET = `wci_${'0123456789abcdef'.repeat(4)}`;
+    const USER_ID = 'member.01';
+    let secrets: { resolve: jest.Mock };
+
+    const webChatTrigger = (
+      identity: Record<string, unknown> | undefined,
+      overrides: Partial<Trigger> = {},
+    ): Trigger =>
+      ({
+        ...activeTrigger,
+        config: {
+          authType: 'none',
+          interaction: {
+            enabled: true,
+            tokenStrategy: 'per_execution',
+            ...(identity ? { identity } : {}),
+          },
+        },
+        ...overrides,
+      }) as Trigger;
+
+    const signedIdentity = (
+      issuedAt = Math.floor(Date.now() / 1000),
+    ): Record<string, unknown> => ({
+      userId: USER_ID,
+      issuedAt,
+      signature: signWebChatIdentity(SECRET, USER_ID, issuedAt),
+    });
+
+    const executedInput = (): Record<string, unknown> =>
+      engine.execute.mock.calls[0][1] as Record<string, unknown>;
+
+    beforeEach(() => {
+      secrets = moduleRef.get(SecretResolverService);
+      secrets.resolve.mockImplementation((ref: string) =>
+        ref === identitySigningSecretRef('t1')
+          ? Promise.resolve(SECRET)
+          : Promise.reject(new NotFoundException('no secret')),
+      );
+      triggerRepo.save.mockImplementation((t) => Promise.resolve(t as Trigger));
+      nodeRepo.findOne.mockResolvedValue({
+        id: 'n',
+        workflowId: 'wf1',
+        type: 'manual_trigger',
+        category: NodeCategory.TRIGGER,
+        config: {
+          parameters: [{ name: 'orderId', type: 'string', required: true }],
+        },
+      } as unknown as Node);
+      engine.execute.mockResolvedValue('exec-wci-1');
+    });
+
+    it('off — identity 는 disabled 이고 body.identity 는 지운다. 받은 body 객체는 바꾸지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(webChatTrigger(undefined));
+      const body = { orderId: 'o1', identity: signedIdentity() };
+
+      await service.handleWebhook('abc', { ...input, body });
+
+      const executed = executedInput();
+      expect(executed.identity).toEqual({
+        userId: null,
+        verified: false,
+        method: null,
+        source: null,
+        reason: 'disabled',
+      });
+      expect(executed.body).toEqual({ orderId: 'o1' });
+      expect(executed.parameters).toEqual({ orderId: 'o1' });
+      expect(body).toHaveProperty('identity');
+      expect(secrets.resolve).not.toHaveBeenCalled();
+    });
+
+    it('optional · 서명 성공 — 검증한 identity 를 싣고 body.identity 는 지운다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'optional' }),
+      );
+
+      const res = await service.handleWebhook('abc', {
+        ...input,
+        body: { orderId: 'o1', identity: signedIdentity() },
+      });
+
+      expect(res).toMatchObject({ executionId: 'exec-wci-1' });
+      const executed = executedInput();
+      expect(executed.identity).toEqual({
+        userId: USER_ID,
+        verified: true,
+        method: 'hmac',
+        source: null,
+      });
+      expect(executed.body).toEqual({ orderId: 'o1' });
+    });
+
+    it('optional · 서명 실패 — 실행은 시작하고 identity.reason 에 사유를 남긴다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'optional' }),
+      );
+      const forged = { ...signedIdentity(), userId: 'member.02' };
+
+      const res = await service.handleWebhook('abc', {
+        ...input,
+        body: { orderId: 'o1', identity: forged },
+      });
+
+      expect(res).toMatchObject({ executionId: 'exec-wci-1' });
+      expect(executedInput().identity).toEqual({
+        userId: null,
+        verified: false,
+        method: null,
+        source: null,
+        reason: 'bad_signature',
+      });
+      expect(executedInput().body).toEqual({ orderId: 'o1' });
+    });
+
+    it('optional · identity 없음 — missing 으로 실행을 시작한다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'optional' }),
+      );
+
+      await service.handleWebhook('abc', input);
+
+      expect(executedInput().identity).toMatchObject({
+        verified: false,
+        reason: 'missing',
+      });
+    });
+
+    it('required · 서명 성공 — 검증한 identity 로 실행을 시작한다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'required' }),
+      );
+
+      await service.handleWebhook('abc', {
+        ...input,
+        body: { orderId: 'o1', identity: signedIdentity() },
+      });
+
+      expect(executedInput().identity).toMatchObject({
+        userId: USER_ID,
+        verified: true,
+      });
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['malformed', { userId: USER_ID, issuedAt: 'now', signature: 'x' }],
+      ['expired', 'expired'],
+    ] as const)(
+      'required · %s — 401 WEBCHAT_IDENTITY_INVALID 이고 실행을 만들지 않는다',
+      async (reason, identityValue) => {
+        triggerRepo.findOne.mockResolvedValue(
+          webChatTrigger({ mode: 'required' }),
+        );
+        const identity =
+          identityValue === 'expired'
+            ? signedIdentity(Math.floor(Date.now() / 1000) - 86_401)
+            : identityValue;
+        const body =
+          identity === undefined
+            ? { orderId: 'o1' }
+            : { orderId: 'o1', identity };
+
+        const err = await service
+          .handleWebhook('abc', { ...input, body })
+          .catch((err_: unknown) => err_);
+
+        expect(err).toBeInstanceOf(UnauthorizedException);
+        expect((err as UnauthorizedException).getResponse()).toEqual({
+          code: 'WEBCHAT_IDENTITY_INVALID',
+          message: 'Web chat customer identity could not be verified',
+          details: { reason },
+        });
+        expect(engine.execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it('required · 시크릿을 읽지 못하면 401 secret_unavailable', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'required' }),
+      );
+      secrets.resolve.mockRejectedValue(new Error('Secret decryption failed'));
+
+      const err = await service
+        .handleWebhook('abc', {
+          ...input,
+          body: { orderId: 'o1', identity: signedIdentity() },
+        })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(UnauthorizedException);
+      expect((err as UnauthorizedException).getResponse()).toMatchObject({
+        details: { reason: 'secret_unavailable' },
+      });
+      expect(engine.execute).not.toHaveBeenCalled();
+    });
+
+    it('required · 검증 실패가 파라미터 검증보다 먼저다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'required' }),
+      );
+
+      const err = await service
+        .handleWebhook('abc', { ...input, body: {} })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('비활성 트리거는 고객 식별보다 410 이 먼저다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'required' }, { isActive: false }),
+      );
+
+      await expect(
+        service.handleWebhook('abc', { ...input, body: {} }),
+      ).rejects.toBeInstanceOf(GoneException);
+    });
+
+    it('웹채팅 인스턴스가 아니면 body.identity 를 그대로 두고 identity 를 싣지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue({
+        ...activeTrigger,
+        config: { authType: 'none', interaction: { enabled: false } },
+      } as Trigger);
+      const callerIdentity = { userId: 'spoofed', verified: true };
+
+      await service.handleWebhook('abc', {
+        ...input,
+        body: { orderId: 'o1', identity: callerIdentity },
+      });
+
+      const executed = executedInput();
+      expect(executed).not.toHaveProperty('identity');
+      expect(executed.body).toEqual({
+        orderId: 'o1',
+        identity: callerIdentity,
+      });
+      expect(secrets.resolve).not.toHaveBeenCalled();
+    });
+
+    it('인증 웹훅(authConfigId)이면 interaction 을 켜도 검증하지 않고 identity 를 싣지 않는다', async () => {
+      triggerRepo.findOne.mockResolvedValue(
+        webChatTrigger({ mode: 'required' }, { authConfigId: 'ac-1' }),
+      );
+      authConfigs.verifyWebhookRequest.mockResolvedValue(undefined);
+
+      await service.handleWebhook('abc', input);
+
+      expect(executedInput()).not.toHaveProperty('identity');
+      expect(secrets.resolve).not.toHaveBeenCalled();
     });
   });
 

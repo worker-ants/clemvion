@@ -13,7 +13,7 @@ import { repoRoot } from "./impl-anchor-parse";
  * `guide-sanitized-message-parity.test.ts` 의 양방향 대조를 두 표면에 적용한다.
  *
  * 1. `run-results{,.en}.mdx` 「노드 종류 | 코드」 표 ↔ 카탈로그 미러 `CLE-API-ERRCODES-EXEC` §6.6
- * 2. `integrations{,.en}.mdx` 가 옮긴 `MAKESHOP_UNRESOLVED_PATH_PARAM` 메시지 ↔ `makeshop.handler.ts` 템플릿
+ * 2. `integrations{,.en}.mdx` 가 옮긴 `MAKESHOP_UNRESOLVED_PATH_PARAM` 메시지 ↔ `_ops/makeshop-operation.ts` 템플릿
  *
  * 다른 가드처럼 소스를 import 하지 않고 텍스트로 읽는다. 추출이 깨지면 부분집합 단언이 저절로
  * 통과하므로 각 표면마다 vacuity floor 를 먼저 둔다.
@@ -258,10 +258,10 @@ describe("가이드 노드 종류별 에러 코드 표 ↔ 카탈로그 §6.6", 
   }
 });
 
-// ─── 2. MakeShop 메시지 문구 ↔ 핸들러 템플릿 ─────────────────────────────────
+// ─── 2. MakeShop 메시지 문구 ↔ 실행 층 템플릿 ────────────────────────────────
 
-const MAKESHOP_HANDLER_REL =
-  "codebase/backend/src/nodes/integration/makeshop/makeshop.handler.ts";
+const MAKESHOP_TEMPLATE_REL =
+  "codebase/backend/src/nodes/integration/_ops/makeshop-operation.ts";
 const MAKESHOP_GUIDES = [
   "codebase/frontend/src/content/docs/02-nodes/integrations.mdx",
   "codebase/frontend/src/content/docs/02-nodes/integrations.en.mdx",
@@ -326,14 +326,14 @@ describe("prefixMismatch — 문구 대조 fixture", () => {
   });
 });
 
-describe("MakeShop 가이드 메시지 문구 ↔ makeshop.handler.ts 템플릿 접두", () => {
+describe("MakeShop 가이드 메시지 문구 ↔ makeshop-operation.ts 템플릿 접두", () => {
   const root = repoRoot();
   const templates = quotedWithPrefix(
-    fs.readFileSync(path.join(root, MAKESHOP_HANDLER_REL), "utf8"),
+    fs.readFileSync(path.join(root, MAKESHOP_TEMPLATE_REL), "utf8"),
     MESSAGE_PREFIX,
   );
 
-  it("핸들러에서 템플릿을 하나 찾는다 (vacuity floor)", () => {
+  it("실행 층 어댑터에서 템플릿을 하나 찾는다 (vacuity floor)", () => {
     expect(templates).toHaveLength(1);
     expect(templates[0]).toContain("${");
   });

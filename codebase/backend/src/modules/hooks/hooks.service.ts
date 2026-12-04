@@ -8,6 +8,7 @@ import {
   ConflictException,
   HttpException,
   HttpStatus,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -64,6 +65,12 @@ import { readTriggerChatChannelConfig } from '../chat-channel/chat-channel-secre
 import { extractClientIpFromHeaders } from '../auth/utils/client-ip';
 import { AuthConfigsService } from '../auth-configs/auth-configs.service';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
+import { isWebChatIdentityTarget } from '../triggers/webchat-identity-secret';
+import { WebChatIdentityService } from './webchat-identity.service';
+import {
+  type TriggerIdentity,
+  withoutIdentityKey,
+} from '../../nodes/core/trigger-identity';
 
 export interface WebhookInput {
   body: unknown;
@@ -187,6 +194,7 @@ export class HooksService {
     private readonly executionsService: ExecutionsService,
     private readonly chatChannelInboundAuthenticator: ChatChannelInboundAuthenticator,
     private readonly authConfigsService: AuthConfigsService,
+    private readonly webChatIdentityService: WebChatIdentityService,
     @Optional() private readonly metrics?: BusinessMetricsService,
   ) {}
 
@@ -287,6 +295,14 @@ export class HooksService {
       );
     }
 
+    // 웹채팅 고객 식별 — 인증 뒤, 파라미터 추출 전([웹채팅 고객 식별 「검증 순서」](CLE-WEBCHAT-IDENTITY#검증-순서)).
+    // 시작 한도 · 본문 크기 한도는 컨트롤러 가드가 이미 적용했다(REQ-WCIDENT-013). 웹채팅 인스턴스가 아니면
+    // body 를 그대로 두고 실행 입력에 `identity` 를 싣지 않는다.
+    const { body, identity } = await this.verifyWebChatIdentity(
+      trigger,
+      input.body,
+    );
+
     // 4. Extract & validate trigger parameters from body
     const schema = await loadTriggerParameterSchema(
       this.nodeRepository,
@@ -296,7 +312,7 @@ export class HooksService {
     );
     let parameters: Record<string, unknown>;
     try {
-      parameters = resolveTriggerParameters(schema, input.body);
+      parameters = resolveTriggerParameters(schema, body);
     } catch (err) {
       if (err instanceof TriggerParameterValidationException) {
         // `details` (not `errors`) so GlobalExceptionFilter forwards the
@@ -318,6 +334,7 @@ export class HooksService {
     //    민감 헤더 값은 저장 직전 마스킹한다 (spec 12-webhook §5.3) — 인증(§4, HMAC/IP)은
     //    위 step 3(verifyWebhookRequest)에서 raw 헤더로 이미 완료됐으므로 무영향. inputData·
     //    output.request·$trigger 전반이 이 masked 헤더를 참조한다.
+    //    웹채팅 인스턴스면 `body.identity` 를 지운 body 와 검증 결과 `identity` 를 싣는다(REQ-WCIDENT-023 · 025).
     let executionId: string;
     try {
       executionId = await this.executionEngineService.execute(
@@ -326,7 +343,9 @@ export class HooksService {
           __triggerSource: 'webhook',
           parameters,
           ...input,
+          body,
           headers: sanitizeResponseHeaders(input.headers),
+          ...(identity ? { identity } : {}),
         },
         {
           triggerId: trigger.id,
@@ -370,6 +389,35 @@ export class HooksService {
     return interaction
       ? { executionId, status: 'pending' as const, interaction }
       : { executionId };
+  }
+
+  /**
+   * 웹채팅 시작 요청의 고객 식별을 검증한다([웹채팅 고객 식별 「검증」](CLE-WEBCHAT-IDENTITY#검증)).
+   *
+   * - 웹채팅 인스턴스(인터랙션을 켠 공개 웹훅)가 아니면 body 를 그대로 돌려주고 `identity` 는 없다. 인증 웹훅 · 채팅 채널 ·
+   *   일반 웹훅 실행에는 `identity` 가 없다.
+   * - 모드 `required` 에서 실패하면 실행을 만들지 않고 `401 WEBCHAT_IDENTITY_INVALID`(`details.reason`)로 거부한다
+   *   (REQ-WCIDENT-022).
+   * - 그 밖에는 모드와 결과에 상관없이 `body.identity` 를 지운 얕은 복사본과 검증 결과를 돌려준다(REQ-WCIDENT-023).
+   *   요청 객체는 바꾸지 않는다.
+   */
+  private async verifyWebChatIdentity(
+    trigger: Trigger,
+    body: unknown,
+  ): Promise<{ body: unknown; identity?: TriggerIdentity }> {
+    if (!isWebChatIdentityTarget(trigger)) return { body };
+    const { mode, identity } = await this.webChatIdentityService.verifyStart(
+      trigger,
+      body,
+    );
+    if (mode === 'required' && !identity.verified) {
+      throw new UnauthorizedException({
+        code: 'WEBCHAT_IDENTITY_INVALID',
+        message: 'Web chat customer identity could not be verified',
+        details: { reason: identity.reason },
+      });
+    }
+    return { body: withoutIdentityKey(body), identity };
   }
 
   /**

@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
 content_hash: "a00f57f437fc1936455db020b28cc9d5f68d3e0c4bb493808055bbb743ac95ba"
 read_as: "approved_fallback"
-task: "CLE-T-CPZBER"
+task: "CLE-T-XA1MZ5"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "ef7b268c7f32789452914c03f3e6ade418dbf0440cf89fcd168b47ccb099aa81"
-etag: "sha256-dc745f0f53049ec366e8ce710fc841e7c18aa7eb63f00cbed5167feab22dd0c0"
+mirror_sha256: "5c2dcd04bad6d0ac8ec7fb90be335517882d0a79ab724a3ae474b65def7b7de7"
+etag: "sha256-f10b2434726e4dbaf08b83343c0c2fb1b6fa0a907874d54e8a2277e2cb1cb341"
 ---
 > 구현 상태: 구현됨(연동 operation 실행 층은 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

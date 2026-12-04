@@ -1,4 +1,5 @@
 import type { Suggestion } from "./use-expression-suggestions";
+import type { JsonSchemaNode } from "@/lib/node-definitions/types";
 
 /** Flags describing which container-provided scope variables are in scope for a given node. */
 export interface ContainerScopeFlags {
@@ -43,6 +44,38 @@ export const ROOT_VARIABLES: RootVariable[] = [
   { label: "$trigger", insertText: "$trigger", type: "variable", detail: "Trigger data", isExpandable: true },
   { label: "$env", insertText: "$env", type: "variable", detail: "Environment variables", isExpandable: true },
 ];
+
+/**
+ * Keys of the runtime `$trigger` view (backend `buildTriggerView`), for `$trigger.` autocomplete.
+ * Webhook request fields plus `identity` — the web chat start verification result, present only
+ * on executions started by a web chat instance (spec CLE-WF-EXPR-VARS, CLE-WEBCHAT-IDENTITY).
+ * `identity.method` is the verification method (`hmac`), not the HTTP method.
+ */
+export const TRIGGER_VIEW_SCHEMA: JsonSchemaNode = {
+  type: "object",
+  properties: {
+    body: { type: "object" },
+    headers: { type: "object" },
+    query: { type: "object" },
+    method: { type: "string" },
+    identity: {
+      type: "object",
+      properties: {
+        userId: { type: "string" },
+        verified: { type: "boolean" },
+        method: { type: "string" },
+        source: {
+          type: "object",
+          properties: {
+            service: { type: "string" },
+            mallId: { type: "string" },
+          },
+        },
+        reason: { type: "string" },
+      },
+    },
+  },
+};
 
 /** Drop entries whose required container scope is not active. */
 export function filterRootVariablesByScope<T extends RootVariable>(

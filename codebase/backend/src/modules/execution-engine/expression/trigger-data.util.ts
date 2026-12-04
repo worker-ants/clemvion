@@ -2,15 +2,14 @@ import {
   TRIGGER_TRANSPORT_KEYS,
   type TriggerExpressionData,
 } from '../../../nodes/core/node-handler.interface';
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isPlainRecord } from '../../../common/utils/plain-record';
+import { isTriggerIdentity } from '../../../nodes/core/trigger-identity';
 
 /**
  * `Execution.inputData` 에서 expression `$trigger` 용 transport 데이터를 추출한다
  * (spec/5-system/5-expression-language.md §4.5). webhook adapter 는
- * `__triggerSource: 'webhook'` 마커와 `body`/`headers`/`query`/`method` 를 stamp 한다.
+ * `__triggerSource: 'webhook'` 마커와 `body`/`headers`/`query`/`method` 를 stamp 한다. 웹채팅 인스턴스로 시작한
+ * 실행이면 서버가 검증 결과로 채운 최상위 `identity` 도 `$trigger.identity` 로 옮긴다.
  *
  * webhook 이 아닌 경로(manual/schedule 는 `{ parameters }` 만)는 `undefined` 를 반환하며,
  * 이때 `buildExpressionContext` 는 `$trigger = {}` 를 주입한다. `parameters` 는 `$trigger`
@@ -47,5 +46,7 @@ export function extractTriggerData(
   if (isPlainRecord(input.query))
     data.query = input.query as Record<string, string>;
   if (typeof input.method === 'string') data.method = input.method;
+  // 웹채팅 시작 검증 결과. 웹훅 어댑터만 채우고(`body.identity` 는 저장 전에 지운다) `isTriggerIdentity` 를 통과할 때만 옮긴다.
+  if (isTriggerIdentity(input.identity)) data.identity = input.identity;
   return data;
 }

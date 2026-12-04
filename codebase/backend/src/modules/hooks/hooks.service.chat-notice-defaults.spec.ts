@@ -15,6 +15,7 @@ import { ChatChannelDedupService } from '../chat-channel/chat-channel-dedup.serv
 import { ChatChannelInboundAuthenticator } from '../chat-channel/chat-channel-inbound-authenticator';
 import { AuthConfigsService } from '../auth-configs/auth-configs.service';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
+import { WebChatIdentityService } from './webchat-identity.service';
 import {
   FORM_VALIDATION_FAILED_DEFAULT,
   formNextFieldDefault,
@@ -176,6 +177,11 @@ describe('HooksService — 채팅 채널 안내 기본 문구', () => {
         {
           provide: BusinessMetricsService,
           useValue: { recordChatChannelInboundErrorAbsorbed: jest.fn() },
+        },
+        // 채팅 채널 경로는 웹채팅 고객 식별을 부르지 않는다.
+        {
+          provide: WebChatIdentityService,
+          useValue: { verifyStart: jest.fn() },
         },
       ],
     }).compile();

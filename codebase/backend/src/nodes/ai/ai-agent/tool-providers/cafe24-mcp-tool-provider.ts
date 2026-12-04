@@ -513,8 +513,8 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
       // 2xx 밖은 모두 실패다. 자동 추종 뒤에도 남은 3xx 도 에러로 본다(CLE-T-8SCV17).
       const isHttpFailure = isHttpFailureStatus(result.status);
 
-      // Usage log — success.
-      // NOTE: success awaits logUsage; fail is fire-and-forget (.catch(() => undefined)).
+      // 활동 로그: 성공과 실패 모두 기록을 기다린 뒤 도구 결과를 돌려준다. 실패 경로의
+      // `.catch` 는 기록 실패만 삼킨다(CLE-INT-MCP-ERROR 「활동 로그」).
       if (ctx.nodeExecutionId && ctx.workflowId) {
         await this.integrationsService.logUsage(integration, {
           nodeExecutionId: ctx.nodeExecutionId,

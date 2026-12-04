@@ -22,4 +22,13 @@ export class EmbedConfigDto {
     example: true,
   })
   enforce: boolean;
+
+  // 근거: [웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY#부팅과-차단) REQ-WCIDENT-032 · REQ-WCSEC-012
+  /** 고객 식별 모드가 `required` 인 웹채팅 인스턴스만 true. 없는 경로 · 조회 오류 · 인증 웹훅은 false. */
+  @ApiProperty({
+    description:
+      '고객 식별 모드가 `required` 인 웹채팅 인스턴스만 true 다. 위젯은 true 인데 부팅 설정에 `identity` 가 없으면 런처를 그리지 않고 `blocked` 가 된다. 없는 경로 · 조회 오류 · 인증 웹훅은 false 로 똑같이 답한다.',
+    example: false,
+  })
+  identityRequired: boolean;
 }

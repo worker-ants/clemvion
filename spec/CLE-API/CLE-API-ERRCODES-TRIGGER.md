@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-TRIGGER"
 title: "에러 코드 카탈로그 — 웹훅 · 트리거 · 채팅 채널"
 type: "convention"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "b7d1130c33975e7f99214c18ea06a9c9095e9cff060c21037c0c9ceff5c24a02"
+content_hash: "f8fcce1a1939a27ebc658d091e69157fddffea05aeb13d529a0068126134b43c"
 read_as: "approved_fallback"
-task: "CLE-T-GJ974X"
+task: "CLE-T-CXB6KY"
 source_paths: []
-mirror_sha256: "af26b138267b9915369f16d4c2f7f5c4d5750e1c62cb57cb5b4d6c4e4e94073e"
-etag: "sha256-0306e117339b3d9f3e8aa9eeb78ec2e0c2a009dcbabbc648a8e5df4ef41db7e7"
+mirror_sha256: "51395e23c631e77aa23ec309086b6fd556b1e2215c1269f0cc070b02863ed507"
+etag: "sha256-fe2683efc63b81f83e5c5a18174008f2e382aef2fe36f3845ed801e68c2e148b"
 ---
 ## 개요
 
@@ -31,6 +31,7 @@ etag: "sha256-0306e117339b3d9f3e8aa9eeb78ec2e0c2a009dcbabbc648a8e5df4ef41db7e7"
 | `PUBLIC_WEBHOOK_HOURLY_LIMIT` | 429 | 공개 웹훅(채팅 채널 트리거 제외) IP 단위(또는 공유 버킷) 시간당 누적 신규 한도 초과(`PublicWebhookThrottleGuard`·`PublicWebhookQuotaService`, 기본 20) | 구현 | [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
 | `PUBLIC_WEBHOOK_BODY_TOO_LARGE` | 413 | 공개 웹훅(채팅 채널 트리거 제외) 요청 본문이 32KB(`DEFAULT_MAX_BODY_BYTES`, 설정 `publicWebhook.maxBodyBytes`)를 넘음(`PublicWebhookThrottleGuard`) | 구현 | [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
 | `AUTH_FAILED` | 401 | 웹훅 인증 실패. 인증 방식과 무관하게 한 응답으로 돌려준다(열거 공격·정보 노출 차단). `is_active=false` 인증 설정, 인증 설정을 트리거의 워크스페이스에서 찾지 못함([데이터 모델 개요 「저장된 교차 행 점검」](../CLE-PLAT/CLE-PLAT-DATA.md#저장된-교차-행-점검)), 서명·토큰 불일치, 인증 설정의 기대값(key · token · 사용자 이름 · 비밀번호 · secret)이 비어 있거나 문자열이 아니거나 복호화 불가 표식이라 읽지 못함, 인증 설정의 헤더 이름(`headerName` · `header`)이 문자열이 아님([웹훅 「인증」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#인증)), `ip_whitelist` 불일치가 모두 같은 코드다. 채팅 채널 트리거의 서명 검증 실패 한도 초과도 같은 코드다. 이때는 시크릿을 조회하지 않고 서명도 검증하지 않은 채 401 로 답한다. 인증 설정 평문 보기(`POST /api/auth-configs/:id/reveal`)의 비밀번호 재확인 실패는 이 코드가 아니고 `PASSWORD_REQUIRED` · `PASSWORD_INVALID` 다([에러 코드 카탈로그 — 2FA · Passkey · 재인증](CLE-API-ERRCODES-MFA.md)) | 구현 | [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md), [채팅 채널 「서명 검증 실패 한도」](../CLE-CHAT/CLE-CHAT-CORE-GATE.md#서명-검증-실패-한도) |
+| `WEBCHAT_IDENTITY_INVALID` | 401 | 고객 식별 모드가 `required` 인 웹채팅 인스턴스의 시작 요청에서 본문 최상위 `identity`(호스트 서버가 서명한 회원 정보) 검증이 실패함. 실행을 만들지 않는다. `details.reason` 에 사유 하나가 온다(`missing` · `malformed` · `bad_signature` · `expired` · `future` · `secret_unavailable`). 모드가 `off` · `optional` 이면 이 코드를 내지 않고 `202` 로 시작한다. 웹훅 인증 실패(`AUTH_FAILED`)와는 코드로 가른다. 새 코드를 둔 이유는 [Rationale](#웹채팅-고객-식별-거부에-webchat_identity_invalid-를-새로-만든다) 에 있다 | 구현 | [웹채팅 고객 식별 「실패 처리」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#실패-처리) |
 | `TRIGGER_NOT_FOUND` | 404 | 엔드포인트 경로에 맞는 웹훅 트리거가 없음. 트리거의 워크플로우가 트리거의 워크스페이스에 없을 때도 같은 코드다(채팅 채널 트리거는 `202` ignored). 새 코드를 두지 않은 이유는 [Rationale](#trigger_not_found-를-다른-워크스페이스의-워크플로우에도-쓰는-이유) 에 있다 | 구현 | [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
 | `TRIGGER_INACTIVE` | 410 | 트리거가 비활성. 처음부터 없는 404 와 구분한다. 채팅 채널 트리거는 예외로 `202` 와 `{ executionId: 'ignored' }` 를 돌려준다. `410` 에는 기본 코드가 없어 코드를 명시한다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)) | 구현 | [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
 | `WORKFLOW_INACTIVE` | 410 | 트리거는 활성인데 그 트리거의 워크플로우가 비활성임(`workflow.is_active=false`). 채팅 채널 트리거는 이 코드를 내지 않는다. 확인 순서와 경로별 응답은 [트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문) 이 정한다. `410` 에는 기본 코드가 없어 코드를 명시한다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)) | 구현 | [트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문), [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
@@ -187,3 +188,16 @@ NERV Task `CLE-T-GNTWP9` 에서 도메인 문서와 어긋난 행을 맞췄다.
 결정일: 2026-11-14
 
 NERV Task `CLE-T-9Z0V2R` 에서 §6.10 `AUTH_FAILED` 행에 적었다. 한도는 서명 검증이 거듭 실패한 (트리거, 클라이언트 IP) 쌍에만 걸린다. 그 쌍의 요청은 대부분 한도가 없어도 서명 검증에서 같은 401 `AUTH_FAILED` 를 받으므로 새 코드를 만들지 않았다. 동작과 근거의 정본은 [채팅 채널 「R-CC-34」](../CLE-CHAT/CLE-CHAT-CORE-GATE.md#r-cc-34-서명-검증-실패는-트리거와-ip-쌍으로-세고-한도에-닿으면-401-로-답한다) 다.
+
+### 웹채팅 고객 식별 거부에 `WEBCHAT_IDENTITY_INVALID` 를 새로 만든다
+
+결정일: 2026-12-03
+
+필수 모드인 웹채팅 인스턴스가 회원 서명을 검증하지 못한 시작 요청을 거부할 때 쓴다. 동작과 근거의 정본은 [웹채팅 고객 식별 「필수 모드 거부는 전용 코드와 사유로 답한다」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#필수-모드-거부는-전용-코드와-사유로-답한다) 다.
+
+- **새 조건이라 새 코드를 만든다(규칙 6).** 인증 설정이 없는 공개 웹훅에 전에 없던 거부 조건이다.
+- **`AUTH_FAILED` 를 쓰지 않는다.** 위젯은 이 코드를 받으면 `blocked` 로 바뀌어야 해서 다른 401 과 가를 수 있어야 한다. 필수 모드에서는 실행이 남지 않아 호스트 개발자가 원인을 볼 곳이 응답뿐이다. 그래서 `details.reason` 으로 형식 · 서명 · 시각 가운데 무엇이 틀렸는지 알린다. 고객 식별 시크릿 값은 드러내지 않는다.
+- **`reason` 은 개발자용이다.** 위젯은 코드 하나로 차단하고 `reason` 으로 분기하지 않는다. 그래서 도메인 세부 사유가 top-level 특화 코드 아래 한 번 더 있어도 클라이언트 분기 기준은 코드 하나다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)).
+- **이름은 `<DOMAIN>_<CONDITION>` 이다(규칙 1 · 3).** 도메인은 웹채팅 고객 식별(`WEBCHAT_IDENTITY`)이고 조건은 검증하지 못했다는 것이다. 사유마다 코드를 나누지 않는다. 클라이언트가 할 일이 「차단하고 호스트가 서명을 고친다」 하나다.
+- **2026-12-04 발행**: NERV Task `CLE-T-CXB6KY` 가 이 코드를 내기 시작했다. 규칙 9 에 따라 표 아래에 적어 둔 문장을 지우고 §6.10 표에 행으로 올렸다. `details` 는 배열이 아니라 객체 `{ reason }` 이다.
+- 인증 웹훅은 웹채팅 인스턴스가 아니므로 한 요청에서 `AUTH_FAILED` 와 이 코드가 겹치지 않는다.

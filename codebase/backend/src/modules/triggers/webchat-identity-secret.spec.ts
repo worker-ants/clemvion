@@ -2,12 +2,15 @@ import {
   WEBCHAT_IDENTITY_SECRET_GRACE_MS,
   identityPreviousSigningSecretRef,
   identitySigningSecretRef,
+  isWebChatIdentityTarget,
   isWebChatInstance,
   maskWebChatIdentitySecret,
   mergeWebChatIdentity,
   newWebChatIdentitySecret,
   pickStoredWebChatIdentity,
   planWebChatIdentityRotation,
+  readStoredIdentity,
+  readWebChatIdentityMode,
   requestedModeNeedsSecret,
 } from './webchat-identity-secret';
 
@@ -308,5 +311,74 @@ describe('planWebChatIdentityRotation (REQ-WCIDENT-003 · 006 · 007 · 008)', (
       now,
     });
     expect(JSON.stringify(plan)).not.toContain(secret);
+  });
+});
+
+describe('readWebChatIdentityMode · isWebChatIdentityTarget', () => {
+  it('모드가 없거나 알 수 없는 값이면 off', () => {
+    expect(readWebChatIdentityMode(undefined)).toBe('off');
+    expect(readWebChatIdentityMode({})).toBe('off');
+    expect(readWebChatIdentityMode({ interaction: { enabled: true } })).toBe(
+      'off',
+    );
+    expect(
+      readWebChatIdentityMode({ interaction: { identity: { mode: 'bogus' } } }),
+    ).toBe('off');
+    expect(
+      readWebChatIdentityMode({
+        interaction: { identity: { mode: 'required' } },
+      }),
+    ).toBe('required');
+    expect(
+      readWebChatIdentityMode({
+        interaction: { identity: { mode: 'optional' } },
+      }),
+    ).toBe('optional');
+  });
+
+  it('인터랙션을 켠 공개 웹훅만 검증 대상이다', () => {
+    const config = { interaction: { enabled: true } };
+    expect(
+      isWebChatIdentityTarget({ type: 'webhook', config, authConfigId: null }),
+    ).toBe(true);
+    expect(
+      isWebChatIdentityTarget({
+        type: 'webhook',
+        config,
+        authConfigId: 'auth-1',
+      }),
+    ).toBe(false);
+    expect(
+      isWebChatIdentityTarget({
+        type: 'webhook',
+        config: { interaction: { enabled: false } },
+        authConfigId: null,
+      }),
+    ).toBe(false);
+    expect(
+      isWebChatIdentityTarget({ type: 'schedule', config, authConfigId: null }),
+    ).toBe(false);
+  });
+});
+
+describe('readStoredIdentity', () => {
+  it('config 가 없거나 interaction 이 객체가 아니면 빈 객체', () => {
+    expect(readStoredIdentity(undefined)).toEqual({});
+    expect(readStoredIdentity(null)).toEqual({});
+    expect(readStoredIdentity({})).toEqual({});
+    expect(readStoredIdentity({ interaction: 'x' })).toEqual({});
+    expect(readStoredIdentity({ interaction: [] })).toEqual({});
+  });
+
+  it('identity 가 객체가 아니면 빈 객체', () => {
+    expect(readStoredIdentity({ interaction: {} })).toEqual({});
+    expect(readStoredIdentity({ interaction: { identity: 'x' } })).toEqual({});
+    expect(readStoredIdentity({ interaction: { identity: [] } })).toEqual({});
+    expect(readStoredIdentity({ interaction: { identity: null } })).toEqual({});
+  });
+
+  it('identity 객체를 그대로 돌려준다', () => {
+    const identity = { mode: 'required' };
+    expect(readStoredIdentity({ interaction: { identity } })).toBe(identity);
   });
 });

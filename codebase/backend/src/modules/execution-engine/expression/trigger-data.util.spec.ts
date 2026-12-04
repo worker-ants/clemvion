@@ -55,4 +55,91 @@ describe('extractTriggerData', () => {
     });
     expect(data).toEqual({ body: null });
   });
+
+  // 근거: [표현식 변수 「웹훅 요청 뷰와 환경 변수 주입」](CLE-WF-EXPR-VARS#웹훅-요청-뷰와-환경-변수-주입)
+  describe('identity', () => {
+    const identity = {
+      userId: null,
+      verified: false,
+      method: null,
+      source: null,
+      reason: 'missing',
+    };
+
+    it('웹훅 실행 입력의 최상위 identity 를 옮긴다', () => {
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: { message: 'hi' },
+        method: 'POST',
+        identity,
+      });
+      expect(data).toEqual({
+        body: { message: 'hi' },
+        method: 'POST',
+        identity,
+      });
+    });
+
+    it('성공형 identity 를 옮긴다(source 포함, reason 없음)', () => {
+      const ok = {
+        userId: 'member.01',
+        verified: true,
+        method: 'hmac',
+        source: { service: 'cafe24', mallId: 'shop1' },
+      };
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: {},
+        identity: ok,
+      });
+      expect(data?.identity).toEqual(ok);
+      expect(data?.identity).not.toHaveProperty('reason');
+    });
+
+    it.each([
+      ['null', null],
+      ['문자열', 'member.01'],
+      ['배열', ['x']],
+      ['숫자', 1],
+    ])('identity 가 객체가 아니면 옮기지 않는다: %s', (_name, value) => {
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: {},
+        identity: value,
+      });
+      expect(data).not.toHaveProperty('identity');
+    });
+
+    it.each([
+      ['빈 객체', {}],
+      ['verified 가 boolean 이 아님', { ...identity, verified: 'yes' }],
+      ['알 수 없는 reason', { ...identity, reason: 'unknown' }],
+      ['알 수 없는 method', { ...identity, method: 'rsa' }],
+      [
+        '알 수 없는 source.service',
+        { ...identity, source: { service: 'x', mallId: 'm' } },
+      ],
+    ])('identity 모양이 규격과 다르면 옮기지 않는다: %s', (_name, value) => {
+      const data = extractTriggerData({
+        __triggerSource: 'webhook',
+        body: {},
+        identity: value,
+      });
+      expect(data).not.toHaveProperty('identity');
+    });
+
+    it('수동 실행 입력의 identity 는 $trigger 에 오지 않는다', () => {
+      expect(
+        extractTriggerData({
+          __triggerSource: 'manual',
+          parameters: {},
+          identity,
+        }),
+      ).toBeUndefined();
+    });
+
+    it('identity 는 웹훅 판정 키가 아니다(마커 없이 identity 만 있으면 웹훅이 아니다)', () => {
+      expect(extractTriggerData({ identity })).toBeUndefined();
+    });
+  });
 });
