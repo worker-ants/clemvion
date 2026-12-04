@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SECURITY-ORIGIN"
 title: "웹채팅 보안 — CORS와 임베드 검증"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-SECURITY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-SECURITY"]
 area: "CLE-WEBCHAT"
-content_hash: "6c9584d12df5dbb45fd6a3309ad23faf2728e37779487c8679a1649677106897"
+content_hash: "a9cf6eb1add5f74e474fdb5fda78fdfe90351904aa1fe0c228e61b3f086643ef"
 read_as: "approved_fallback"
-task: "CLE-T-JNXZWY"
+task: "CLE-T-CXB6KY"
 source_paths: []
-mirror_sha256: "f918c9fa266c7df6b813c366fb4a767974fb8c4f85c60618b892c0c820650643"
-etag: "sha256-929994f4f306eff3f35a5f5d01390df716de991cee165e1d9118bfcf00f096fa"
+mirror_sha256: "4f2f0e3047750ec246d849d6cd2ae8939b98484fa2207fd8a212dced8d91b5bf"
+etag: "sha256-8e579776dcc0d2c6f77b6acb5ff28f4bafcaa1202f9dc11ce96a721347391c03"
 ---
 ## 개요
 
@@ -42,10 +42,11 @@ etag: "sha256-929994f4f306eff3f35a5f5d01390df716de991cee165e1d9118bfcf00f096fa"
 
 "이 워크스페이스의 봇 위젯은 정해진 호스트 도메인에서만 임베드할 수 있다" 를 워크스페이스 단위로 제어하는 soft 컨트롤이다. 문서를 워크스페이스별로 동적 렌더링하지 않으므로([웹채팅 구조](CLE-WEBCHAT-ARCH.md)) CSP `frame-ancestors` 동적 삽입은 v1 기본이 아니다.
 
-1. **클라이언트 임베드 검증(v1 기본)**: 부팅 때 위젯이 `GET /api/hooks/:endpointPath/embed-config` 로 허용 목록을 조회한다(`EmbedConfigDto { allowlist, enforce }`, `EmbedConfigService`). 전역 `TransformInterceptor` 가 `{ data }` 봉투로 감싸므로([HTTP API 규약](../CLE-API/CLE-API-CONV.md), [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md)) wire 본문은 `{ data: { allowlist, enforce } }` 이고 위젯이 `data` 를 벗긴다. 호스트 origin(`window.location.ancestorOrigins[0]`, 지원하지 않으면 `document.referrer`)이 맞지 않으면 렌더를 거부하고 시작을 막는다. 위젯 상태는 `blocked` 이며 호스트 `show` 로도 풀리지 않는 정책 거부다. 상태 정의는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md), 부팅 순서 안의 위치는 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)의 시퀀스 0단계다.
+1. **클라이언트 임베드 검증(v1 기본)**: 부팅 때 위젯이 `GET /api/hooks/:endpointPath/embed-config` 로 허용 목록을 조회한다(`EmbedConfigDto { allowlist, enforce, identityRequired }`, `EmbedConfigService`). 전역 `TransformInterceptor` 가 `{ data }` 봉투로 감싸므로([HTTP API 규약](../CLE-API/CLE-API-CONV.md), [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md)) wire 본문은 `{ data: { allowlist, enforce, identityRequired } }` 이고 위젯이 `data` 를 벗긴다. 호스트 origin(`window.location.ancestorOrigins[0]`, 지원하지 않으면 `document.referrer`)이 맞지 않으면 렌더를 거부하고 시작을 막는다. 위젯 상태는 `blocked` 이며 호스트 `show` 로도 풀리지 않는 정책 거부다. 상태 정의는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md), 부팅 순서 안의 위치는 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)의 시퀀스 0단계다.
    - `enforce=false` 이거나 허용 목록이 비었으면 통과한다(fail-open).
    - 호스트 origin 을 알아낼 수 없을 때(iframe sandbox·프라이버시 설정으로 `ancestorOrigins`·`referrer` 모두 쓸 수 없음)도 통과한다. 환경 때문에 못 알아낸 정당한 사용자를 막지 않는다.
-   - **`/embed-config` 엔드포인트(공개·무인증)**: 존재하지 않는 `endpointPath`, DB 에러, 인증 웹훅(`authConfigId` NOT NULL) 모두 HTTP 200 `{ data: { allowlist: [], enforce: false } }` 로 똑같이 응답해 존재 여부(enumeration)와 허용 목록이 새지 않는다. `Cache-Control: public, max-age=300` 이라 워크스페이스 설정 변경은 CDN·브라우저 캐시에 따라 최대 5분 뒤 반영된다.
+   - `identityRequired` 는 인스턴스의 고객 식별 검증 모드가 `required` 일 때만 `true` 다. 위젯은 이 값이 `true` 인데 부팅 설정에 `identity` 가 없으면 런처를 그리지 않고 `blocked` 가 된다. 이 판정은 origin 비교와 따로 하고 `enforce` 와 상관없다. 규칙과 근거는 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)이 정한다.
+   - **`/embed-config` 엔드포인트(공개·무인증)**: 존재하지 않는 `endpointPath`, DB 에러, 인증 웹훅(`authConfigId` NOT NULL) 모두 HTTP 200 `{ data: { allowlist: [], enforce: false, identityRequired: false } }` 로 똑같이 응답해 존재 여부(enumeration)와 허용 목록이 새지 않는다. `Cache-Control: public, max-age=300` 이라 워크스페이스 설정 변경과 고객 식별 검증 모드 변경은 CDN·브라우저 캐시에 따라 최대 5분 뒤 반영된다.
    - 이 조회는 `/api/hooks/:endpointPath` 아래 경로지만 웹훅 진입 엔드포인트의 "POST 전용" 규칙의 예외가 아니라 범위 밖이다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)).
 2. **API soft 필터(선택)**: 웹훅 시작 요청의 호스트 origin 을 서버가 허용 목록과 비교해 거부한다.
 3. **hard `frame-ancestors`(opt-in)**: 강제 차단이 꼭 필요한 워크스페이스만 동적 문서 제공 비용을 감수하고 쓴다.
@@ -58,7 +59,7 @@ etag: "sha256-929994f4f306eff3f35a5f5d01390df716de991cee165e1d9118bfcf00f096fa"
 
 - `codebase/backend/src/common/cors/web-chat-cors.ts` (경로별 CORS)
 - `codebase/backend/src/modules/web-chat-cors/**` (실행 → 워크스페이스 origin 해석)
-- `codebase/backend/src/modules/hooks/embed-config.service.ts` (임베드 설정 조회)
+- `codebase/backend/src/modules/hooks/embed-config.service.ts` (임베드 설정 조회와 `identityRequired`)
 - `codebase/backend/src/modules/hooks/dto/responses/embed-config-response.dto.ts`
 
 ## Rationale
@@ -74,3 +75,5 @@ etag: "sha256-929994f4f306eff3f35a5f5d01390df716de991cee165e1d9118bfcf00f096fa"
 **인증 웹훅은 embed-config 에서 뺀다**: 임베드 제어는 공개 봇 전용이다. 인증 웹훅은 브라우저 임베드가 아닌 서버 간 채널이라 통제 대상이 아니며 존재 여부도 드러내지 않는다.
 
 **빈 목록이 층마다 다르게 동작하는 것은 의도다**: CORS 는 토큰 표면(`/api/external/*`)을 지키는 경계라 설정이 없으면 닫고(위젯 배포 주소만), 임베드 검증은 가벼운 오남용만 막는 soft 컨트롤이라 설정이 없으면 정당한 사용자를 막지 않도록 연다.
+
+임베드 설정에 `identityRequired` 를 싣는 근거는 [웹채팅 고객 식별 「임베드 설정에 필수 여부를 싣는다」](CLE-WEBCHAT-IDENTITY.md#임베드-설정에-필수-여부를-싣는다)에 있다.

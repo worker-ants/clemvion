@@ -145,6 +145,14 @@ Webhook, Schedule, Manual 트리거가 제공하는 원본 데이터에 접근�
 ```
 </Example>
 
+웹채팅 위젯으로 시작한 실행에는 서버가 검증한 고객 식별 결과 `$trigger.identity` 가 더해져요. 모양은 `{ userId, verified, method, source, reason }` 이에요. 권한 판단에는 `verified` 가 `true` 일 때의 `userId` 만 써요. `identity.method` 는 검증 방식(`hmac`)이고 HTTP 메서드가 아니에요. 웹채팅이 아닌 실행에는 `identity` 가 없으니 `?.` 로 읽어요.
+
+<Example title="고객 식별이 검증됐는지 확인하기">
+```ts
+{{ $trigger.identity?.verified }}
+```
+</Example>
+
 ## `$thread`: Conversation Thread
 
 워크플로우가 실행되는 동안 누적된 **사용자 입력 + AI Agent 응답 turn** 의 읽기 전용 뷰예요. AI Agent 노드의 `contextScope` 자동 주입과는 별개로, 어떤 표현식에서나 명시적으로 참조할 수 있어요.

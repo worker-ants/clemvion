@@ -955,3 +955,39 @@ describe("useExpressionSuggestions - nested paths", () => {
     });
   });
 });
+
+// spec CLE-WF-EXPR-VARS 「웹훅 요청 뷰와 환경 변수 주입」 — `$trigger` 하위 키에 `identity` 가 있다.
+describe("useExpressionSuggestions - $trigger", () => {
+  it("suggests webhook request fields and identity for $trigger.", () => {
+    const expr = "{{ $trigger. }}";
+    const { suggestions } = makeSuggestions(expr, cursorAfterExpr(expr));
+    expect(suggestions.map((s) => s.label)).toEqual([
+      "body",
+      "headers",
+      "query",
+      "method",
+      "identity",
+    ]);
+    expect(suggestions.find((s) => s.label === "identity")?.isExpandable).toBe(
+      true,
+    );
+  });
+
+  it("suggests identity fields for $trigger.identity.", () => {
+    const expr = "{{ $trigger.identity. }}";
+    const { suggestions } = makeSuggestions(expr, cursorAfterExpr(expr));
+    expect(suggestions.map((s) => s.label)).toEqual([
+      "userId",
+      "verified",
+      "method",
+      "source",
+      "reason",
+    ]);
+  });
+
+  it("suggests source fields for $trigger.identity.source.", () => {
+    const expr = "{{ $trigger.identity.source.ma }}";
+    const { suggestions } = makeSuggestions(expr, cursorAfterExpr(expr));
+    expect(suggestions.map((s) => s.label)).toEqual(["mallId"]);
+  });
+});

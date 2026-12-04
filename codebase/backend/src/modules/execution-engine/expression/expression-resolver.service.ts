@@ -137,6 +137,8 @@ export class ExpressionResolverService {
       view.headers = sanitizeResponseHeaders(trigger.headers);
     if (trigger.query) view.query = trigger.query;
     if (trigger.method !== undefined) view.method = trigger.method;
+    // 웹채팅 시작 검증 결과(`$trigger.identity`). 웹채팅 인스턴스로 시작한 실행에만 있다.
+    if (trigger.identity) view.identity = trigger.identity;
     return view;
   }
 

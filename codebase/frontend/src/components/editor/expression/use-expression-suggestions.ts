@@ -10,6 +10,7 @@ import {
   NODE_ACCESSORS,
   ROOT_VARIABLES,
   TABLE_CONTEXT_VARIABLES,
+  TRIGGER_VIEW_SCHEMA,
   filterRootVariablesByScope,
 } from "./expression-constants";
 
@@ -181,6 +182,13 @@ const NESTED_DRILL_SOURCES: ReadonlyArray<{
       d.inputSchema?.properties?.parameters as JsonSchemaNode | undefined,
   },
   {
+    // `$trigger` view keys are fixed by the backend (request fields + web chat
+    // `identity`), so they come from a static schema with no runtime sample.
+    prefix: "$trigger.",
+    getSample: () => ({}),
+    getSchema: () => TRIGGER_VIEW_SCHEMA,
+  },
+  {
     // Table node context only — `undefined` when no source item is in scope so
     // the token falls through to the root-variable list.
     prefix: "$sourceItem.",
@@ -289,7 +297,7 @@ export function useExpressionSuggestions(
       };
     }
 
-    // `<root>.` nested-field drill ($input / $params / $sourceItem / $dataSource)
+    // `<root>.` nested-field drill ($input / $params / $trigger / $sourceItem / $dataSource)
     // — dispatched through NESTED_DRILL_SOURCES so each root is wired once. A
     // prefix whose `available` gate is false falls through to the root-variable
     // list below (preserves the table-context guard for $sourceItem/$dataSource).

@@ -1,4 +1,6 @@
 import { randomBytes } from 'crypto';
+import type { Trigger } from './entities/trigger.entity';
+import { isPlainRecord } from '../../common/utils/plain-record';
 import { buildSecretRef } from '../secret-store/secret-ref';
 
 // 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
@@ -57,10 +59,6 @@ export function identityPreviousSigningSecretRef(triggerId: string): string {
   });
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * 웹채팅 인스턴스인가 — 인터랙션을 켠 웹훅 트리거다([웹채팅 운영 콘솔 「웹채팅 인스턴스 모델」](CLE-WEBCHAT-CONSOLE)).
  * 고객 식별 시크릿 발급 · 교체는 이 트리거에만 한다.
@@ -84,6 +82,37 @@ export function pickStoredWebChatIdentity(
     if (key in value) out[key] = value[key];
   }
   return out;
+}
+
+/** `config.interaction.identity` 를 읽는다. 없거나 객체가 아니면 빈 객체다. */
+export function readStoredIdentity(
+  config: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+  const interaction = config?.interaction;
+  if (!isPlainRecord(interaction)) return {};
+  return isPlainRecord(interaction.identity) ? interaction.identity : {};
+}
+
+/**
+ * 인스턴스의 검증 모드. 값이 없으면 `off` 다(REQ-WCIDENT-001). 저장 경로(트리거 PATCH DTO)가 세 값만 받으므로 그 밖의
+ * 값은 오지 않는다. 오면 검증을 켜지 않은 것으로 본다.
+ */
+export function readWebChatIdentityMode(
+  config: Record<string, unknown> | null | undefined,
+): WebChatIdentityMode {
+  const mode = readStoredIdentity(config).mode;
+  return mode === 'optional' || mode === 'required' ? mode : 'off';
+}
+
+/**
+ * 이 시작 요청을 고객 식별로 검증하는가. 웹채팅 인스턴스(인터랙션을 켠 웹훅)이면서 공개 웹훅(`authConfigId` 없음)일 때다.
+ * 인증 웹훅은 서버 간 경로라 웹채팅 경로가 아니고 그 실행에는 `identity` 가 없다(「트리거 출력 identity」). 임베드 설정
+ * 조회가 인증 웹훅을 빼는 것과 같은 기준이다.
+ */
+export function isWebChatIdentityTarget(
+  trigger: Pick<Trigger, 'type' | 'config' | 'authConfigId'>,
+): boolean {
+  return isWebChatInstance(trigger) && !trigger.authConfigId;
 }
 
 /** 현재 시크릿이 있는가 — `issuedAt` 이 있으면 있다(스펙 「고객 식별 시크릿」 표). */
