@@ -26,7 +26,9 @@ import {
 } from "../use-web-chat-identity";
 import { TRIGGERS_KEY, WEB_CHAT_INSTANCES_KEY } from "../use-web-chat";
 
-function makeWrapper(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function makeWrapper(
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return React.createElement(QueryClientProvider, { client: qc }, children);
   };
@@ -65,7 +67,9 @@ describe("buildIdentityPatchBody", () => {
   });
 
   it("memberSource: null 은 그대로 보내 서버가 출처를 지운다", () => {
-    expect(buildIdentityPatchBody({ mode: "off", memberSource: null })).toMatchObject({
+    expect(
+      buildIdentityPatchBody({ mode: "off", memberSource: null }),
+    ).toMatchObject({
       interaction: { identity: { mode: "off", memberSource: null } },
     });
   });
@@ -125,17 +129,22 @@ describe("rotateWebChatIdentitySecret", () => {
 
   it("POST /triggers/:id/identity/rotate-secret 에 본문을 그대로 보내고 { data } 를 벗긴다", async () => {
     postMock.mockResolvedValue({ data: { data: ROTATED } });
-    await expect(rotateWebChatIdentitySecret("t-1", { revokePrevious: true })).resolves.toEqual(
-      ROTATED,
+    await expect(
+      rotateWebChatIdentitySecret("t-1", { revokePrevious: true }),
+    ).resolves.toEqual(ROTATED);
+    expect(postMock).toHaveBeenCalledWith(
+      "/triggers/t-1/identity/rotate-secret",
+      {
+        revokePrevious: true,
+      },
     );
-    expect(postMock).toHaveBeenCalledWith("/triggers/t-1/identity/rotate-secret", {
-      revokePrevious: true,
-    });
   });
 
   it("평문 응답(래핑 없음)도 받는다", async () => {
     postMock.mockResolvedValue({ data: ROTATED });
-    await expect(rotateWebChatIdentitySecret("t-1", {})).resolves.toEqual(ROTATED);
+    await expect(rotateWebChatIdentitySecret("t-1", {})).resolves.toEqual(
+      ROTATED,
+    );
   });
 
   it("응답에 secret 이 없으면 실패로 다룬다", async () => {
@@ -204,10 +213,61 @@ describe("useRotateWebChatIdentitySecret", () => {
     });
 
     const cached = JSON.stringify([
-      qc.getQueryCache().getAll().map((q) => q.state.data),
-      qc.getMutationCache().getAll().map((m) => m.state.data),
+      qc
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.state.data),
+      qc
+        .getMutationCache()
+        .getAll()
+        .map((m) => m.state.data),
     ]);
     expect(cached).not.toContain("wci_cache_probe");
+  });
+
+  it("진행 중에 다시 부르면 거절하고 POST 는 한 번만 보낸다. 끝나면 가드가 풀린다", async () => {
+    let resolvePost: (v: unknown) => void = () => {};
+    postMock.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolvePost = r;
+        }),
+    );
+    const { result } = renderHook(() => useRotateWebChatIdentitySecret(), {
+      wrapper: makeWrapper(),
+    });
+
+    let first: Promise<unknown> = Promise.resolve();
+    act(() => {
+      first = result.current.rotate("t-1", {});
+    });
+    await expect(result.current.rotate("t-1", {})).rejects.toThrow(
+      "already in progress",
+    );
+    expect(postMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePost({
+        data: { data: { secret: "wci_a", maskedSecret: "***_a" } },
+      });
+      await first;
+    });
+    expect(result.current.isRotating).toBe(false);
+
+    // 실패해도 finally 가 가드를 푼다.
+    postMock.mockRejectedValueOnce(new Error("boom"));
+    await act(async () => {
+      await expect(result.current.rotate("t-1", {})).rejects.toThrow("boom");
+    });
+    expect(result.current.isRotating).toBe(false);
+
+    postMock.mockResolvedValueOnce({ data: { data: { secret: "wci_b" } } });
+    await act(async () => {
+      await expect(result.current.rotate("t-1", {})).resolves.toMatchObject({
+        secret: "wci_b",
+      });
+    });
+    expect(postMock).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -216,9 +276,24 @@ describe("useOrgCafe24Integrations", () => {
     getMock.mockResolvedValue({
       data: {
         data: [
-          { id: "int-1", name: "Main store", serviceType: "cafe24", scope: "organization" },
-          { id: "int-2", name: "My store", serviceType: "cafe24", scope: "personal" },
-          { id: "int-3", name: "Slack", serviceType: "slack", scope: "organization" },
+          {
+            id: "int-1",
+            name: "Main store",
+            serviceType: "cafe24",
+            scope: "organization",
+          },
+          {
+            id: "int-2",
+            name: "My store",
+            serviceType: "cafe24",
+            scope: "personal",
+          },
+          {
+            id: "int-3",
+            name: "Slack",
+            serviceType: "slack",
+            scope: "organization",
+          },
         ],
         pagination: { page: 1, limit: 100, totalItems: 3, totalPages: 1 },
       },
@@ -231,7 +306,10 @@ describe("useOrgCafe24Integrations", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([{ id: "int-1", name: "Main store" }]);
     expect(getMock).toHaveBeenCalledWith("/integrations", {
-      params: expect.objectContaining({ scope: "organization", serviceType: ["cafe24"] }),
+      params: expect.objectContaining({
+        scope: "organization",
+        serviceType: ["cafe24"],
+      }),
     });
   });
 });
