@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "377fcffafe4a1672cc049a8bca04663c403872e7b15be7e51d8f1ad67f6bdd56"
+content_hash: "2b7c369cd4d988a5a240380699ac25e72c752b7c052bdadfffdf69bd6a55b1a7"
 read_as: "approved_fallback"
 task: "CLE-T-BRY86F"
 source_paths: []
-mirror_sha256: "c8a79fe8a26874512db2a9f7ba8a30ed4dfc5af8139bb17fe19730f8fcb96e92"
-etag: "sha256-b357f89805a0b65a24ce40444245e742b8ae79b24267fd649e51f580adc17076"
+mirror_sha256: "bb803e3af7da2dfd3f9f24fa5291a941a45b34db93ebe6bb1a99bf133b96d591"
+etag: "sha256-6f015f6f04d517e8f4d835b71940db72451106a1bbf66cd757527b131cefcee7"
 ---
-> 구현 상태: 부분 구현(설정 저장 구현, 시작 요청 검증 · 위젯은 NERV Task `CLE-T-CXB6KY`) · 상위: [웹채팅](CLE-WEBCHAT.md)
+> 구현 상태: 부분 구현(설정 저장 · 시작 요청 검증 · 임베드 설정 `identityRequired` 구현, 위젯 · SDK 는 「위젯 · SDK 고객 식별 전달」 Task) · 상위: [웹채팅](CLE-WEBCHAT.md)
 
 ## 개요
 
@@ -130,7 +130,7 @@ Cafe24 쇼핑몰에서는 설치된 서드파티 Cafe24 앱의 서버가 호스�
 
 - 따로 세는 실패 횟수 한도는 없다. 시작 한도(IP 당 분당 10 · 시간당 20)가 실패한 시도에도 걸린다.
 - 실패하면 트리거 ID 와 사유를 `warn` 로그로 남긴다. `secret_unavailable` 은 운영자가 고쳐야 하므로 `error` 다. 서명 값 · 시크릿 · `userId` 는 로그에 남기지 않는다.
-- 에러 코드는 [에러 코드 카탈로그 — 웹훅 · 트리거 · 채팅 채널](../CLE-API/CLE-API-ERRCODES-TRIGGER.md)에 올린다.
+- 에러 코드 `WEBCHAT_IDENTITY_INVALID` 는 [에러 코드 카탈로그 — 웹훅 · 트리거 · 채팅 채널](../CLE-API/CLE-API-ERRCODES-TRIGGER.md) §6.10 에 있다.
 
 ### 시작 뒤
 
@@ -186,14 +186,7 @@ interface TriggerIdentity {
 
 ## 플랫폼 회원 확인
 
-1단계는 `hmac` 하나만 연다. 상점이 서버 코드를 돌릴 수 없는 쇼핑몰 플랫폼에서는 쇼핑몰에 설치된 서드파티 앱의 서버가 서명하거나 플랫폼이 주는 회원 증명을 서버가 검증해야 한다. 0단계 조사 결과와 2026-12-04 결정을 줄이면 아래와 같다. 출처와 확인 날짜는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)에 있다. 단계 구분은 [SOP 에이전트](../CLE-SOP/CLE-SOP.md)가 정한다.
-
-| 플랫폼 | 경로 | 판단 |
-|---|---|---|
-| Cafe24 | 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 로그인한 회원의 `member_id` 를 `userId` 로 서명한다. 키는 웹채팅 인스턴스의 고객 식별 시크릿이다 | 서드파티 앱 서버 HMAC 서명(1단계) |
-| Cafe24 | Front SDK `getEncryptedMemberId` 가 앱의 Service Key 로 서명한 HS512 JWT 를 준다. 서버가 같은 키로 검증한다. clemvion 공개 앱이 하나 있어야 한다 | `method: 'cafe24'` 로 이름만 예약 |
-| Cafe24 | 회원 인증 OAuth(`mall.read_customer_identifier`) | 고객이 팝업에서 동의해야 해서 웹채팅 흐름에 맞지 않는다. 대안으로만 둔다 |
-| MakeShop | 공개 문서에서 서버가 검증할 수 있는 회원 식별 경로를 찾지 못했다 | MakeShop 용 `method` 는 두지 않는다. 예약 값도 없다 |
+1단계는 `hmac` 하나만 연다. Cafe24 쇼핑몰은 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 로그인한 회원의 `member_id` 를 `userId` 로 서명한다. 키는 웹채팅 인스턴스의 고객 식별 시크릿이다. Cafe24 Front SDK 회원 JWT 는 `method: 'cafe24'` 로 이름만 예약한다. Cafe24 회원 인증 OAuth 는 대안으로만 둔다. MakeShop 용 `method` 는 두지 않는다. 판단 근거는 [「1단계는 호스트 서버 서명 하나만 연다」](#1단계는-호스트-서버-서명-하나만-연다)에, 출처와 확인 날짜는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)에 있다. 단계 구분은 [SOP 에이전트](../CLE-SOP/CLE-SOP.md)가 정한다.
 
 ## 미결 사항
 
@@ -209,7 +202,11 @@ interface TriggerIdentity {
 - `codebase/backend/src/modules/triggers/triggers.service.ts` (`assertMemberSourceInWorkspace`, `settleWebChatIdentity`)
 - `codebase/backend/src/modules/triggers/dto/web-chat-identity.dto.ts`
 - `codebase/backend/src/modules/triggers/webchat-identity-secret.ts`
-- 시작 요청 검증과 위젯은 NERV Task `CLE-T-CXB6KY` 가 만든다: `hooks/hooks.service.ts`(검증 호출 · `body.identity` 제거 · 입력 `identity` 구성), `hooks/webchat-identity.service.ts`(새 파일, 서명 · 사유 판정), `hooks/embed-config.service.ts`(`identityRequired`), 위젯 `eia-client.ts` · `session-store.ts` · `use-widget.ts`, SDK `types.ts`(`BootConfig.identity`)
+- `codebase/backend/src/modules/hooks/`: `webchat-identity.service.ts`(서명 · 사유 판정 · `source`), `hooks.service.ts`(`verifyWebChatIdentity`), `embed-config.service.ts`(`identityRequired`)
+- `codebase/backend/src/nodes/core/trigger-identity.ts`(입력 `identity` 타입)
+- `codebase/backend/src/modules/execution-engine/expression/`: `trigger-data.util.ts` · `expression-resolver.service.ts`(`$trigger.identity`)
+- `codebase/backend/src/modules/workflows/workflows.controller.ts`(수동 실행 입력의 `identity` 제거)
+- 위젯 `eia-client.ts` · `session-store.ts` · `use-widget.ts` 와 SDK `types.ts` 는 「위젯 · SDK 고객 식별 전달」 Task 가 만든다.
 
 ## 요구사항
 
@@ -336,4 +333,4 @@ HMAC-SHA256 서명은 추측으로 맞힐 수 없다. 한도는 서버 비용을
 
 결정일: 2026-12-03
 
-필수 모드에서 비회원이 런처를 누른 뒤에야 차단되면 누른 런처가 바로 사라진다. 부팅 때 필수 여부를 알면 런처를 처음부터 그리지 않는다. 더 드러나는 정보는 인스턴스가 회원 전용인지 하나다. 없는 경로에도 `false` 를 돌려주므로 경로가 있는지는 드러나지 않는다. 시작할 때만 판단하는 안은 이 화면 문제 때문에 기각했다.
+필수 모드에서 비회원이 런처를 누른 뒤에야 차단되면 누른 런처가 바로 사라진다. 부팅 때 필수 여부를 알면 런처를 처음부터 그리지 않는다. 더 드러나는 정보는 인스턴스가 회원 전용인지 하나다. `false` 는 없는 경로에도 오므로 `false` 만으로는 경로가 있는지 알 수 없다. 시작할 때만 판단하는 안은 이 화면 문제 때문에 기각했다.
