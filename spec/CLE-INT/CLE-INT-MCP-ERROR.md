@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-ERROR"
 title: "MCP 클라이언트 — 에러 처리"
 type: "design"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "079af7230e0353a8855fe899f0085f043ddda11a2e05afa5cd057df3d6971ecf"
+content_hash: "b1f54fe56d80c1357b20db33094c37f094a61db3cb59572e005e634109d6af6a"
 read_as: "approved_fallback"
-task: "CLE-T-22PSME"
+task: "CLE-T-XA1MZ5"
 source_paths: []
-mirror_sha256: "9c6140f71857a6d47e30f6b3564627f10137a5e940c4ddc88db167dcd89e2b6b"
-etag: "sha256-c1ff9ebceb3ae9da13d13ee539529db48ed88e89b0c9ab887735841502212764"
+mirror_sha256: "d3bbbe942670493cc33c3327f8fd38a57f87ee3f3c233ce4ab5f5ac544e1191e"
+etag: "sha256-314813ed41dba1fa4006440e58281b0bb763cf73a895c657f7f4bceb1e1bbad7"
 ---
 ## 개요
 
@@ -52,7 +52,7 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 | `MCP_CALL_FAILED` | `tools/call`·`resources/read`·`prompts/get`·`resources/list`·`prompts/list` 실패. 노드 실행 `execute` 경로에서 낸다. `tool_result` 와 `mcpDiagnostics.errors[]`(phase 별) 양쪽에 드러난다 |
 | `MCP_TOOL_ERROR` | `tools/call` 응답이 MCP `isError: true` 인 도구 수준 실패. 전송은 성공했지만 도구가 에러를 보고했다. `tool_result.content` 에 서버 content 를 함께 싣고 `mcpDiagnostics.errors[]`(`phase='tools/call'`)에도 남긴다 |
 | `MCP_TIMEOUT` | [타임아웃](CLE-INT-MCP-CONN.md#타임아웃) 초과. `withTimeout` 의 `TimeoutError`(와 connect 단계 AbortController 만료, connect 직전 DNS 해석의 시간 초과)로 판정하며 모든 단계에서 드러난다. 도구 목록 구성 단계(connect·`tools/list`)와 호출 단계(`tools/call`·`resources/read`·`prompts/get` 등)는 `mcpDiagnostics.errors[].code = MCP_TIMEOUT`(해당 phase), 연결 테스트는 응답 `code = MCP_TIMEOUT` 이다 |
-| `MCP_AUTH_FAILED` | 자격 증명 누락·형식 오류, 또는 401·403. `Integration.status` 변경이 따른다 |
+| `MCP_AUTH_FAILED` | 자격 증명 누락·잘못된 형식, 또는 401·403. `Integration.status` 변경이 따른다 |
 | `MCP_HTTPS_REQUIRED` | URL 이 `https://` 가 아니거나 파싱할 수 없다. 연결 테스트(`preview-test` · `:id/test`)에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
 | `MCP_HOST_BLOCKED` | 호스트가 사설 · 내부망 · 메타데이터 주소라 막았다(SSRF 차단). 리터럴 판정, connect 직전 해석 주소 검사, 연결 시점 판정 세 곳이 낸다([자격 증명과 URL 검증](CLE-INT-MCP-CONN.md#자격-증명과-url-검증) 2 · 3항). message 에는 호스트 이름만 싣는다. 연결 테스트에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
 | `MCP_UNKNOWN_TOOL` | `execute` 단계에서 `<sid>` 에 맞는 활성 세션이 없거나, 세션이 노출하지 않은 도구 이름을 LLM 이 불렀다(`buildTools` 미실행, 도구 없음) |
@@ -76,13 +76,15 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 
 `api_*` 세 컬럼의 채우기 규칙과 길이 한도는 [통합 데이터와 흐름](CLE-INT-DATA.md#호출-api-식별-채우기-규칙)이 단일 기준이다.
 
-**API 식별 채우기는 호출하는 쪽의 명시 의무다**: 내부 MCP 브리지 경로는 노드 핸들러의 `IntegrationHandlerBase.logUsage`(api 인자를 자동으로 넘김)를 거치지 않는다. 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)가 `IntegrationsService.logUsage` 를 직접 부르므로 `api` 식별 정보를 직접 채워야 한다. 빠뜨려도 노드 핸들러 테스트는 통과하므로 사각지대가 된다. 채우는 값은 노드 핸들러와 같은 형식(카탈로그 키 + operation 메서드 + operation 경로)이다. 외부 MCP 서버 경로(`McpToolProvider`)도 같은 이유로 도구 이름을 직접 넘긴다.
+**내부 MCP 브리지의 행은 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 쓴다(미구현)**: 브리지 도구 호출은 실행 층을 거치고, 실행 층이 노드 핸들러 경로와 같은 코드로 행을 쓴다. `api` 값(카탈로그 키 + operation 메서드 + operation 경로 템플릿), 기록 조건, 기록 실패 처리가 노드 경로와 같다. 도구 이름 · 세션 · 인자 JSON · 필수 필드 · 제약 검사에서 거절한 호출은 남기지 않는다. 모의 응답으로 대신한 호출과 취소된 호출도 남기지 않는다. 외부 MCP 서버 경로(`McpToolProvider`)는 실행 층을 거치지 않고 `IntegrationsService.logUsage` 를 직접 불러 도구 이름을 넘긴다.
+
+브리지 전환은 실행 층 [옮기는 순서](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#옮기는-순서와-안전장치)의 3단계다. 전환 전 구현은 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)가 `IntegrationsService.logUsage` 를 직접 부른다. `api` 를 프로바이더가 따로 채우고 `nodeExecutionId` 와 `workflowId` 가 다 있을 때만 쓴다. 노드 경로는 `nodeExecutionId` 만 본다.
 
 메타 도구(`list_resources`·`read_resource`·`list_prompts`·`get_prompt`)는 활동 로그에 남기지 않는다. 외부 API 호출이라기보다 MCP 세션 안의 탐색 흐름이고, 매번 남기면 활동 탭의 신호보다 잡음이 커진다. 따로 대시보드가 필요해지면 별도 trace 로 들인다. `tools/list`·`resources/list`·`prompts/list` 같은 `buildTools` 단계의 준비 RPC 도 남기지 않는다.
 
 dry-run 재실행에서 모의 응답으로 대신한 호출은 남기지 않고 실제로 부른 GET 내부 MCP 브리지 operation 은 남긴다([dry-run 재실행](CLE-INT-MCP-DRYRUN.md#기록과-집계)).
 
-활동 로그 쓰기는 fire-and-forget 이다. `tools/call` 응답을 돌려준 직후 비동기로 보내 주 경로를 막지 않는다. DB 쓰기가 실패하면 삼키고 warn 로그만 남긴다.
+외부 MCP 서버 경로의 활동 로그 쓰기는 fire-and-forget 이다. `tools/call` 응답을 돌려준 직후 비동기로 보내 주 경로를 막지 않는다. 내부 MCP 브리지는 노드 경로와 같이 기록을 기다린 뒤 도구 결과를 돌려준다. 어느 경로든 DB 쓰기가 실패하면 `IntegrationsService.logUsage` 가 삼키고 warn 로그만 남긴다. 기록 실패로 도구 결과가 바뀌지 않는다.
 
 ## 인증 실패 상태 전환
 
@@ -149,3 +151,14 @@ URL userinfo(`scheme://user:pass@host`) 패턴과 쿼리의 bare `token=` 은 �
 전에는 외부 MCP 도구 호출이 `api` 를 넘기지 않아 `api_label` 이 NULL 이었다. NERV Task `CLE-T-22PSME` 에서 사람이 서버가 알린 원래 도구 이름을 남기는 안을 골랐다. 채우기 규칙과 근거는 [통합 데이터 엔티티 「외부 MCP 도구 호출은 `api_label` 에 도구 이름을 남긴다」](CLE-INT-DATA-ENTITY.md#외부-mcp-도구-호출은-api_label-에-도구-이름을-남긴다) 에 있다.
 
 - **기각한 안**: NULL 로 두는 이전 동작. 활동 탭에서 어떤 도구를 불렀는지 알 수 없다.
+
+### 내부 MCP 브리지의 활동 로그는 실행 층이 쓴다
+
+결정일: 2026-12-03
+
+브리지와 노드는 같은 Cafe24 · MakeShop operation 을 부르는데 `api` 값과 기록 조건을 따로 만들어 왔다. 브리지에서 `api` 를 빠뜨려도 노드 핸들러 테스트는 통과해서 사각지대였다. 기록 조건도 벌써 갈라져 브리지만 `workflowId` 를 요구한다. 실행 층이 쓰면 노드로 부른 호출과 도구로 부른 호출이 같은 조건 · 같은 `api` 로 남는다. 층을 하나로 두는 근거는 [실행 층 「통합 operation 실행 층을 하나로 둔다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#통합-operation-실행-층을-하나로-둔다)에 있다.
+
+- **기각한 안**: 프로바이더가 계속 `IntegrationsService.logUsage` 를 직접 부른다. `api` 조립과 기록 조건이 두 벌로 남고 브리지 전용 차이가 다시 생긴다.
+- 외부 MCP 서버 경로는 이 결정에 넣지 않았다. 실행 층의 범위 밖이고 `api_label` 이 도구 이름이라 채우는 값도 다르다.
+- **기록을 기다리는 것은 지금 동작 그대로다(2026-12-04 보탬).** 승인본(v8)은 활동 로그 쓰기를 경로 구분 없이 fire-and-forget 이라고 적었다. 코드는 외부 MCP 서버 경로(`mcp-tool-provider.ts` 의 `void` 호출)만 그렇고 두 브리지(`cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts`)는 성공과 실패 모두 `logUsage` 를 기다린 뒤 도구 결과를 돌려준다. 그래서 「활동 로그」 절을 코드에 맞췄고 실행 층도 노드 경로처럼 기다린다. 기록 실패는 삼키므로 도구 결과는 바뀌지 않고 늘어나는 것은 DB 쓰기 한 번의 대기뿐이다. 실행 층의 고정 테스트가 이 대기를 확인한다([실행 층 「의도한 동작 변경」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#의도한-동작-변경)).
+- **기각한 안**: 실행 층에서 브리지 호출만 기록을 기다리지 않는다. 공용 층에 호출자별 분기가 생기고 노드로 부른 호출과 도구로 부른 호출의 기록 시점이 갈린다.

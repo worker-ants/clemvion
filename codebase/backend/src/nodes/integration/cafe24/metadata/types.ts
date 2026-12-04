@@ -142,10 +142,10 @@ export interface Cafe24OperationMetadata {
    * the AND-only `requiredFields` cannot express. See `Cafe24FieldConstraint`
    * for the three kinds (`oneOf` / `allOrNone` / `implies`).
    *
-   * Surfaced on three channels by `Cafe24McpBridge` / `cafe24.handler.ts`:
+   * Surfaced on three channels by `Cafe24McpBridge` / the operation layer (`_ops/cafe24-operation.ts`):
    * 1. MCP tool description auto-suffix (LLM-readable, all kinds).
-   * 2. Handler + MCP `execute()` runtime validation throwing
-   *    `IntegrationError('CAFE24_MISSING_FIELDS', …)` (all kinds).
+   * 2. Operation layer `validate()` + MCP `execute()` runtime validation failing with
+   *    `CAFE24_MISSING_FIELDS` (all kinds).
    * 3. JSON Schema `anyOf` (only for `oneOf` kind).
    *
    * Spec: `spec/conventions/cafe24-api-metadata.md` §2 "constraints 의 의미".

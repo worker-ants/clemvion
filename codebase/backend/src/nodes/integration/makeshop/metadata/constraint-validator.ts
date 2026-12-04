@@ -1,6 +1,6 @@
 /**
- * Conditional input constraint validator — shared between the makeshop node
- * handler (`makeshop.handler.ts`) and the MCP tool provider
+ * Conditional input constraint validator — shared between the integration
+ * operation layer (`_ops/makeshop-operation.ts`) and the MCP tool provider
  * (`makeshop-mcp-tool-provider.ts`). Both call this immediately after the
  * `requiredFields` (AND) check; violations surface as `MAKESHOP_MISSING_FIELDS`
  * to reuse the existing error code (avoids forcing client/UI to learn a new

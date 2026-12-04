@@ -52,6 +52,41 @@ describe('Cafe24 metadata', () => {
       }
     });
 
+    // CLE-NODE-INT-COMMON-OPS 「인터페이스」: 실행 층은 resource 없이 operation ID 만으로도
+    // operation 을 찾는다. 그래서 ID 는 서비스 전체에서 하나뿐이어야 한다.
+    it('operation ids are unique across all resources', () => {
+      const all = listAllCafe24Operations();
+      const owners = new Map<string, string[]>();
+      for (const { resource, operation } of all) {
+        owners.set(operation.id, [
+          ...(owners.get(operation.id) ?? []),
+          resource,
+        ]);
+      }
+      const duplicates = [...owners].filter(
+        ([, resources]) => resources.length > 1,
+      );
+      expect(duplicates).toEqual([]);
+      expect(owners.size).toBe(all.length);
+    });
+
+    // CLE-NODE-INT-COMMON-OPS Rationale 「채워지지 않은 경로 자리표시자는 조립에서 거른다」:
+    // 자리표시자 필드가 필수 필드라야 빈 값을 필수 필드 검사가 먼저 거른다.
+    it('every path placeholder field is listed in requiredFields', () => {
+      const missing: string[] = [];
+      let placeholderCount = 0;
+      for (const { resource, operation } of listAllCafe24Operations()) {
+        for (const ph of operation.path.match(/\{([a-zA-Z0-9_]+)\}/g) ?? []) {
+          placeholderCount += 1;
+          if (!operation.requiredFields.includes(ph.slice(1, -1))) {
+            missing.push(`${resource}.${operation.id} ${ph}`);
+          }
+        }
+      }
+      expect(missing).toEqual([]);
+      expect(placeholderCount).toBeGreaterThan(0);
+    });
+
     it('requiredFields is a subset of fields keys', () => {
       for (const { resource, operation } of listAllCafe24Operations()) {
         const fieldNames = Object.keys(operation.fields);

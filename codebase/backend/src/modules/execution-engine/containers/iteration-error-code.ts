@@ -22,18 +22,13 @@ export const ERROR_CLASS_CODES = [
   'MAKESHOP_AUTH_FAILED',
   'MAKESHOP_TRANSPORT_FAILED',
   'INTEGRATION_INCOMPLETE',
-  // `IntegrationError` 생성자 첫 인자 (통합 노드 핸들러)
+  // `IntegrationError` 생성자 첫 인자 (통합 노드 핸들러 · `_ops/integration-usage.ts`).
+  // Cafe24 · MakeShop 노드의 입력 · 식별자 코드(`*_MISSING_FIELDS` 등)는 실행 층(`_ops/`)이 에러로 던지지 않고
+  // 노드 error 포트 출력으로 돌려주므로 여기 없다.
   'INTEGRATION_TYPE_MISMATCH',
   'INTEGRATION_NOT_CONNECTED',
   'INTEGRATION_SERVICE_UNAVAILABLE',
   'INTEGRATION_CALL_FAILED',
-  'CAFE24_INVALID_MALL_ID',
-  'CAFE24_MISSING_FIELDS',
-  'CAFE24_UNKNOWN_OPERATION',
-  'MAKESHOP_INVALID_PAGINATION',
-  'MAKESHOP_INVALID_SHOP_UID',
-  'MAKESHOP_MISSING_FIELDS',
-  'MAKESHOP_UNKNOWN_OPERATION',
   'INVALID_PARAMETERS',
   // AI 에이전트 노드 (`tool-payload-budget.ts`)
   'TOOL_DEFINITION_PAYLOAD_EXCEEDED',

@@ -1,0 +1,127 @@
+import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
+
+/**
+ * 통합 operation 실행 층의 인터페이스([CLE-NODE-INT-COMMON-OPS] 「인터페이스」).
+ *
+ * 지금은 Cafe24 · MakeShop operation 만 받는다. HTTP 전송 경로(`service: 'http'`)는 「옮기는 순서」 4단계,
+ * 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 SOP 실행기 연결 단계가 더한다.
+ */
+
+export type OpService = 'cafe24' | 'makeshop';
+export type OpEffect = 'read' | 'write';
+
+/**
+ * dry-run 에서 무엇을 모의로 대신할지. `off` 는 dry-run 이 아닌 실행, `writes` 는 `effect` 가 쓰기인 호출,
+ * `all` 은 모든 호출이다([CLE-NODE-INT-COMMON-OPS] 「dry-run 판정」).
+ */
+export type OpDryRunMode = 'off' | 'writes' | 'all';
+
+export interface OpTarget {
+  service: OpService;
+  operationId: string;
+  /** 주면 그 resource 안에서만 찾는다. 없으면 서비스 전체에서 ID 로 찾는다(ID 는 서비스 안에서 하나뿐이다). */
+  resource?: string;
+  /** 평가가 끝난 인자. 메타데이터에 없는 키와 `null` · `undefined` 값은 버린다. */
+  params: Record<string, unknown>;
+  pagination?: unknown;
+  /** 호출자가 선언한 부수효과. `'write'` 면 메타데이터가 읽기여도 쓰기로 본다. */
+  declaredEffect?: OpEffect;
+}
+
+export interface OpContext {
+  /** 활동 로그 행을 묶을 노드 실행. 없으면 행을 남기지 않는다. */
+  nodeExecutionId?: string;
+  workflowId?: string;
+  /** 서버 경고 로그에만 싣는다. */
+  nodeId?: string | null;
+  dryRun: OpDryRunMode;
+  /**
+   * 호출을 끊는 신호. 이유의 이름이 `TimeoutError` 면 호출자가 건 시한이라 결과(`timedOut`)로 돌려주고,
+   * 그 밖이면 취소라 예외를 다시 던진다.
+   */
+  signal?: AbortSignal;
+  /** 요청 한 번의 시간 한도. 없으면 API 클라이언트 기본값(30초)이다. 넘기면 전송 실패로 센다. */
+  timeoutMs?: number;
+}
+
+/** 활동 로그의 `api`. `label` 은 `<service>.<resource>.<operation>`, `path` 는 메타데이터 템플릿 그대로다. */
+export interface ApiIdentity {
+  label: string;
+  method: string;
+  path: string;
+}
+
+/** 응답 헤더의 호출 한도 값(Cafe24 `callUsage` 등). 없으면 빈 객체다. */
+export type OpMeta = Record<string, number | string>;
+
+export interface OpResponse {
+  kind: 'response';
+  status: number;
+  body: unknown;
+  meta: OpMeta;
+  /** `begin` 부터 잰 시간. */
+  durationMs: number;
+}
+
+export interface OpMocked {
+  kind: 'mocked';
+  wouldHaveCalled: Record<string, unknown>;
+}
+
+export interface OpFailure {
+  kind: 'failed';
+  /** `IntegrationError` 코드. 노드 코드 집합으로 낸다. */
+  code: string;
+  message: string;
+  /** 요청이 나갔을 수 있는지. API 클라이언트에 넘긴 뒤면 `true` 다. */
+  requestSent: boolean;
+  /** 호출자 `signal` 의 `TimeoutError` 로 끊겼다. 연속 전송 실패로 세지 않는다. */
+  timedOut?: true;
+  /** 상대 서버가 답한 HTTP 상태. 응답 없이 끝난 실패에는 없다. */
+  status?: number;
+  /** 외부 API 가 돌려준 에러 본문. */
+  response?: unknown;
+  /** API 클라이언트가 분류하지 못한 예외다. 도구 경로는 이것을 보고 `*_CALL_FAILED` 를 붙인다. */
+  unclassified?: true;
+  /** 노드 출력 `error.details` 에 더할 서비스 사실(상태 코드, 재시도 횟수, 상대 에러 코드). */
+  details?: Record<string, unknown>;
+  /** 실패 응답 헤더의 호출 한도 값. */
+  meta?: OpMeta;
+}
+
+export type OpResult = OpResponse | OpMocked | OpFailure;
+
+/**
+ * `begin` 이 돌려주는 호출 객체. 단계마다 내용은 실행 층에 한 벌 두고 순서는 호출자가 고른다
+ * ([CLE-NODE-INT-COMMON-OPS] 「호출자별 순서」).
+ *
+ * `attach` 가 통합을 받은 뒤의 실패는 `attach` 자신의 실패까지 활동 로그에 한 줄 남긴다. 그 전의 실패는 남기지 않는다.
+ */
+export interface OpCall {
+  readonly api: ApiIdentity;
+  readonly effect: OpEffect;
+  shouldMock(): boolean;
+  /** 모의 출력 · 모의 응답에 담을 사실(`wouldHaveCalled`). 자격 증명은 싣지 않는다. */
+  preview(): Record<string, unknown>;
+  /** 필수 필드 · 조건부 제약 · 페이지 입력을 본다. */
+  validate(): Promise<OpFailure | null>;
+  /** 얻은 통합의 유형 · 연결 상태를 본다. */
+  attach(integration: Integration): Promise<OpFailure | null>;
+  /** 자격 증명 확인 · 조립 · 외부 호출 · 활동 로그. `attach` 가 성공한 뒤에만 보낸다. */
+  send(): Promise<OpResponse | OpFailure>;
+}
+
+export interface OpDescription {
+  api: ApiIdentity;
+  effect: OpEffect;
+  /** operation 의 권한 범위 이름. 메타데이터의 `scopeForOperation` 값이다. */
+  requiredScope: string;
+}
+
+export function isOpFailure(value: unknown): value is OpFailure {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { kind?: unknown }).kind === 'failed'
+  );
+}

@@ -102,7 +102,7 @@ export const CAFE24_OPERATIONS_BY_RESOURCE: Record<
 
 /**
  * Lookup an operation by (resource, operationId). Returns undefined if not
- * defined — caller (handler / MCP bridge) must throw `CAFE24_UNKNOWN_OPERATION`.
+ * defined — caller (operation layer / MCP bridge) must fail with `CAFE24_UNKNOWN_OPERATION`.
  */
 export function findCafe24Operation(
   resource: string,

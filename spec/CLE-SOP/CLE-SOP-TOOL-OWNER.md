@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 오류 분류"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "ebd59df8d8d4a3bd20e4417bfa4ffc72f99fb466ef65b31fbc8b7ac1377512ce"
+content_hash: "d26b943c6f908e54c6f8cb7bafd108ce31f455960db49ce8c6040598e233e2f5"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-XA1MZ5"
 source_paths: []
-mirror_sha256: "729632835a1bd01644708a5900e7569521879c9066b281ccc295dbb07ce9c509"
-etag: "sha256-d5c8a7f245917e012d14fe2e1341ccb7a76dede9099d9a0da61f01186397cb28"
+mirror_sha256: "77b770bd06c9d6466e00a99eb61f082256f36e0af754aef6160b33d83f1231ae"
+etag: "sha256-1ae20d0f14d71632eb0efe7619fcb1f815dcc4ce2fd8dd762232b53acb08a5f8"
 ---
 ## 개요
 
@@ -237,12 +237,13 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `*_MISSING_FIELDS` · `*_INVALID_PAGINATION` | `invalid_input` | `invalid_input` |
 | `*_UNKNOWN_OPERATION` | `auth`(`SOP_TOOL_BINDING_INVALID`) | 같음 |
 | `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` · `INTEGRATION_INCOMPLETE` · `INTEGRATION_AUTH_UNSUPPORTED` · `INTEGRATION_SERVICE_UNAVAILABLE` · `*_INVALID_MALL_ID` · `*_INVALID_SHOP_UID` | `auth` | `auth` |
-| `HTTP_BLOCKED` | `auth` | `auth` |
+| `HTTP_BLOCKED` · `HTTP_ORIGIN_MISMATCH` | `auth` | `auth` |
 | `*_TRANSPORT_FAILED` · `INTEGRATION_CALL_FAILED` · `*_CALL_FAILED` · 분류되지 않은 실패 | `unavailable` | `unavailable` |
 
 - 연결 얻기의 실패는 코드와 무관하게 `auth` 다. 실행 층은 `acquire` 실패를 `requestSent: false` 인 결과로 돌려준다. 실행기가 넘긴 `acquire` 에서 난 실패라서 실행기가 가릴 수 있다. 권한 범위 부족은 코드가 `SOP_TOOL_SCOPE_MISSING` 이다.
 - 코드 뜻은 [공통 에러 코드](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드)와 [에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)가 정한다.
-- `HTTP_BLOCKED` 는 대개 연결 `base_url` 이 사설망을 가리키거나 origin 을 벗어난 구성 문제다. 연결 시점에 막히면 `requestSent: false` 라서 쓰기도 `auth` 다. 리다이렉트 단계에서 막히면 `requestSent: true` 이고 앞 요청이 처리됐을 수 있어서 쓰기는 결과 모름이다.
+- `HTTP_BLOCKED` 는 대개 연결 `base_url` 이 사설망을 가리키는 구성 문제다. 연결 시점에 막히면 `requestSent: false` 라서 쓰기도 `auth` 다. 리다이렉트 단계에서 막히면 `requestSent: true` 이고 앞 요청이 처리됐을 수 있어서 쓰기는 결과 모름이다.
+- `HTTP_ORIGIN_MISMATCH` 는 이은 URL 이 연결 `base_url` 의 origin 을 벗어났거나 `base_url` 이 없는 구성 문제다. 실행 층이 보내기 전에 막으므로 늘 `requestSent: false` 이고 쓰기도 `auth` 다.
 - operation 경로 자리표시자를 채우지 못한 실패는 `INTEGRATION_CALL_FAILED` 로 오고 보내기 전이라 `requestSent: false` 다. 그래서 쓰기도 `unavailable` 이고 기록은 `not_executed` 다. 다시 불러도 풀리지 않지만 runner 재시도 횟수 안에서 끝난다. 바인딩이 operation 경로 값을 채우는지는 승인 검사가 본다.
 - 보내지 않은 쓰기 실패는 상대가 처리하지 않은 것이 확실하다. 그래서 읽기와 같은 분류를 쓰고 호출 기록은 `not_executed` 다.
 
@@ -254,7 +255,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 검색 인자 |
 | `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx |
 | `SOP_TOOL_ALREADY_APPLIED` | `rejected` | Cafe24 클레임 생성 전 상태 확인에서 대상 품목이 이미 접수됨([클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)) |
-| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED` |
+| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH` |
 | `SOP_TOOL_SCOPE_MISSING` | `auth` | Cafe24 권한 범위 부족(1단계 범위). 연결 얻기에서 실행 층 `scopeStatus` 가 `missing` |
 | `SOP_TOOL_ROLE_DENIED` | `auth` | 역할이 겹치지 않음 |
 | `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` | `auth` | Cafe24 바인딩의 소유자 확인 · `$principal.userId` 에서 principal 출처가 없거나 연결의 쇼핑몰과 다름, 연결 맵의 `mallId` 가 없음([회원 ID 출처 확인](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)) |
@@ -273,7 +274,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 의 JSON 아닌 응답 |
 
 - 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값을 넣지 않는다.
-- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 이름과 달리 인증 실패(401 · 403)만 뜻하지 않는다. 연결 · 자격 증명 · 구성 문제와 사설망 차단(`HTTP_BLOCKED`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
+- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 이름과 달리 인증 실패(401 · 403)만 뜻하지 않는다. 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
 - `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패와 `not_found` 에는 없다. 권한 범위 부족처럼 실행기가 `acquire` 에서 낸 실패에도 없다.
 - 코드를 에러 코드 카탈로그에 올릴지와 노드 출력에 어떻게 실을지는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 
