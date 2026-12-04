@@ -2,13 +2,15 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { isPlainRecord } from '../../common/utils/plain-record';
 import { Integration } from '../integrations/entities/integration.entity';
 import { SecretResolverService } from '../secret-store/secret-resolver.service';
 import type { Trigger } from '../triggers/entities/trigger.entity';
 import {
   identityPreviousSigningSecretRef,
   identitySigningSecretRef,
-  isWebChatInstance,
+  readStoredIdentity,
+  readWebChatIdentityMode,
   type WebChatIdentityMode,
 } from '../triggers/webchat-identity-secret';
 import type {
@@ -32,10 +34,6 @@ export const WEBCHAT_IDENTITY_USER_ID_MAX_LENGTH = 128;
 
 const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/i;
 const CONTROL_CHARACTER_PATTERN = /\p{Cc}/u;
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** 형식 검사를 통과한 서명 묶음. */
 export interface SignedWebChatIdentity {
@@ -137,37 +135,6 @@ export function unverifiedTriggerIdentity(
   reason: TriggerIdentityFailureReason,
 ): TriggerIdentity {
   return { userId: null, verified: false, method: null, source: null, reason };
-}
-
-/** `config.interaction.identity` 를 읽는다. 없거나 객체가 아니면 빈 객체다. */
-function readStoredIdentity(
-  config: Record<string, unknown> | null | undefined,
-): Record<string, unknown> {
-  const interaction = config?.interaction;
-  if (!isPlainRecord(interaction)) return {};
-  return isPlainRecord(interaction.identity) ? interaction.identity : {};
-}
-
-/**
- * 인스턴스의 검증 모드. 값이 없으면 `off` 다(REQ-WCIDENT-001). 저장 경로(트리거 PATCH DTO)가 세 값만 받으므로 그 밖의
- * 값은 오지 않는다. 오면 검증을 켜지 않은 것으로 본다.
- */
-export function readWebChatIdentityMode(
-  config: Record<string, unknown> | null | undefined,
-): WebChatIdentityMode {
-  const mode = readStoredIdentity(config).mode;
-  return mode === 'optional' || mode === 'required' ? mode : 'off';
-}
-
-/**
- * 이 시작 요청을 고객 식별로 검증하는가. 웹채팅 인스턴스(인터랙션을 켠 웹훅)이면서 공개 웹훅(`authConfigId` 없음)일 때다.
- * 인증 웹훅은 서버 간 경로라 웹채팅 경로가 아니고 그 실행에는 `identity` 가 없다(「트리거 출력 identity」). 임베드 설정
- * 조회가 인증 웹훅을 빼는 것과 같은 기준이다.
- */
-export function isWebChatIdentityTarget(
-  trigger: Pick<Trigger, 'type' | 'config' | 'authConfigId'>,
-): boolean {
-  return isWebChatInstance(trigger) && !trigger.authConfigId;
 }
 
 /** {@link WebChatIdentityService.verifyStart} 의 결과. */

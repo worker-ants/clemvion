@@ -91,6 +91,23 @@ describe('extractTriggerData', () => {
       }
     });
 
+    it('identity 모양이 규격과 다르면 옮기지 않는다', () => {
+      for (const value of [
+        {},
+        { ...identity, verified: 'yes' },
+        { ...identity, reason: 'unknown' },
+        { ...identity, method: 'rsa' },
+        { ...identity, source: { service: 'x', mallId: 'm' } },
+      ]) {
+        const data = extractTriggerData({
+          __triggerSource: 'webhook',
+          body: {},
+          identity: value,
+        });
+        expect(data).not.toHaveProperty('identity');
+      }
+    });
+
     it('수동 실행 입력의 identity 는 $trigger 에 오지 않는다', () => {
       expect(
         extractTriggerData({

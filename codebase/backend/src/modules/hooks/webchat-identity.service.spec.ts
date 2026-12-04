@@ -5,11 +5,11 @@ import type { SecretResolverService } from '../secret-store/secret-resolver.serv
 import {
   identityPreviousSigningSecretRef,
   identitySigningSecretRef,
+  isWebChatIdentityTarget,
+  readWebChatIdentityMode,
 } from '../triggers/webchat-identity-secret';
 import {
-  isWebChatIdentityTarget,
   parseSignedWebChatIdentity,
-  readWebChatIdentityMode,
   signWebChatIdentity,
   WebChatIdentityService,
   webChatIdentitySignatureMatches,

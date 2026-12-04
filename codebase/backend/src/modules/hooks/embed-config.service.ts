@@ -3,8 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { Trigger } from '../triggers/entities/trigger.entity';
 import { Workspace } from '../workspaces/entities/workspace.entity';
-import { isWebChatInstance } from '../triggers/webchat-identity-secret';
-import { readWebChatIdentityMode } from './webchat-identity.service';
+import {
+  isWebChatInstance,
+  readWebChatIdentityMode,
+} from '../triggers/webchat-identity-secret';
 
 /** 임베드 설정 해석 결과. allowlist 비어 있으면 제한 없음(allow-all). */
 export interface EmbedConfig {

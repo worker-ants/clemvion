@@ -2,11 +2,8 @@ import {
   TRIGGER_TRANSPORT_KEYS,
   type TriggerExpressionData,
 } from '../../../nodes/core/node-handler.interface';
-import type { TriggerIdentity } from '../../../nodes/core/trigger-identity';
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isPlainRecord } from '../../../common/utils/plain-record';
+import { isTriggerIdentity } from '../../../nodes/core/trigger-identity';
 
 /**
  * `Execution.inputData` 에서 expression `$trigger` 용 transport 데이터를 추출한다
@@ -50,7 +47,6 @@ export function extractTriggerData(
     data.query = input.query as Record<string, string>;
   if (typeof input.method === 'string') data.method = input.method;
   // 웹채팅 시작 검증 결과. 웹훅 어댑터만 채우고(`body.identity` 는 저장 전에 지운다) 모양은 어댑터가 만든 그대로다.
-  if (isPlainRecord(input.identity))
-    data.identity = input.identity as unknown as TriggerIdentity;
+  if (isTriggerIdentity(input.identity)) data.identity = input.identity;
   return data;
 }

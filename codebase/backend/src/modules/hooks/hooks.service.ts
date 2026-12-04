@@ -65,10 +65,8 @@ import { readTriggerChatChannelConfig } from '../chat-channel/chat-channel-secre
 import { extractClientIpFromHeaders } from '../auth/utils/client-ip';
 import { AuthConfigsService } from '../auth-configs/auth-configs.service';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
-import {
-  isWebChatIdentityTarget,
-  WebChatIdentityService,
-} from './webchat-identity.service';
+import { isWebChatIdentityTarget } from '../triggers/webchat-identity-secret';
+import { WebChatIdentityService } from './webchat-identity.service';
 import {
   type TriggerIdentity,
   withoutIdentityKey,

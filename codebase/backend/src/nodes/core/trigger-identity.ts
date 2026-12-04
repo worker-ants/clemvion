@@ -57,3 +57,30 @@ export function withoutIdentityKey(value: unknown): unknown {
   const { identity: _removed, ...rest } = value as Record<string, unknown>;
   return rest;
 }
+
+/**
+ * 값이 {@link TriggerIdentity} 모양인가. `verified` 는 boolean, `method` 와 `source` 는 `null` 이거나 규격 값,
+ * `reason` 은 있다면 허용 사유 중 하나여야 한다. 실행 기록에서 읽은 값을 `$trigger.identity` 로 옮기기 전에 쓴다.
+ */
+export function isTriggerIdentity(value: unknown): value is TriggerIdentity {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  if (typeof v.verified !== 'boolean') return false;
+  if (v.userId !== null && typeof v.userId !== 'string') return false;
+  if (v.method !== null && v.method !== 'hmac') return false;
+  const source = v.source;
+  if (source !== null) {
+    if (typeof source !== 'object' || Array.isArray(source)) return false;
+    const s = source as Record<string, unknown>;
+    if (s.service !== 'cafe24' || typeof s.mallId !== 'string') return false;
+  }
+  if (
+    v.reason !== undefined &&
+    !(TRIGGER_IDENTITY_FAILURE_REASONS as readonly unknown[]).includes(v.reason)
+  ) {
+    return false;
+  }
+  return true;
+}
