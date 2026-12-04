@@ -2,19 +2,19 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "601d8a0e6369c6512b2408c0344c43fc75d4130a103c1657d6c546c87503d29a"
+content_hash: "ccecf5003156a8c352e756edd1b8c4f3c0222c29c4d9d5a407f82525133f3df1"
 read_as: "approved_fallback"
-task: "CLE-T-4H77EB"
+task: "CLE-T-E4BB5R"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "f420801886af36e25e741c9f97666ea1cb892ac23726b95fa02176e5cb4c85e7"
-etag: "sha256-1844719efa487534ea438adc518a61291069b2dd9fe90ae315bc7326b9fe5f15"
+mirror_sha256: "b5094947eb16ef693dde44366162d24fc4270bf01de8832032fffa0200bf1db5"
+etag: "sha256-86cc88fc4a4917503c07d66b9303c6ed4949246347ab84092bad07ac091177c2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -26,10 +26,10 @@ etag: "sha256-1844719efa487534ea438adc518a61291069b2dd9fe90ae315bc7326b9fe5f15"
 
 | 값 | 뜻 | 값의 의미를 정하는 문서 |
 |---|---|---|
-| 대기 표면(`WaitingInteractionType`) | 입력 대기 노드가 무엇을 기다리는가(`form`·`buttons`·`ai_conversation`·`ai_form_render`) | [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
+| 대기 표면(`WaitingInteractionType`) | 입력 대기 노드가 무엇을 기다리는가(`form`·`buttons`·`ai_conversation`·`ai_form_render`·`sop_confirmation`) | [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
 | 항목 출처(`ConversationTurnSource`) | 대화 기록 항목이 어디서 왔는가 | [대화 스레드](CLE-IX-THREAD.md) |
 | 표시물 종류(`PresentationType`) | AI Agent `render_*` 표시 도구가 만드는 결과 종류 | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
-| AI 노드 종료 사유(`endReason`) | 멀티턴 AI 노드가 끝난 이유 | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md), [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) |
+| AI 노드 종료 사유(`endReason`) | 멀티턴 AI 노드가 끝난 이유 | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md), [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md), [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) |
 
 대기 표면과 사용자 행동 기록(`interaction_data.interactionType`, 사용자가 실제로 한 `form_submitted`·`button_click`·`button_continue`)은 이름만 같은 별개 값이다. 사용자 행동 기록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다.
 
@@ -51,18 +51,20 @@ etag: "sha256-1844719efa487534ea438adc518a61291069b2dd9fe90ae315bc7326b9fe5f15"
 
 | 쪽 | 파일 | 정의 |
 |---|---|---|
-| Backend | `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` | `type WaitingInteractionType = 'form' \| 'buttons' \| 'ai_conversation' \| 'ai_form_render'` |
+| Backend | `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` | `type WaitingInteractionType = 'form' \| 'buttons' \| 'ai_conversation' \| 'ai_form_render' \| 'sop_confirmation'` |
 | Frontend | `codebase/frontend/src/lib/stores/execution-store.ts` | `export type WaitingInteractionType = ...`(값과 순서가 같다) |
 
-### 엔진 네 값과 외부 세 값
+### 엔진 다섯 값과 외부 세 값
 
-`WaitingInteractionType` 은 엔진 내부의 네 값이다. EIA HTTP 쪽은 계약상 `ai_form_render` 를 `ai_conversation` 에 합쳐 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다([EIA 알림 웹훅](CLE-EIA-NOTIFY.md), [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)). 채팅 채널은 서버 안 소비자라 합치지 않고 네 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로(상태 조회·SSE·알림 웹훅)에서 실제로 어디서 합치는지와 `ai_form_render` 가 외부에서 어떻게 보이는지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
+`WaitingInteractionType` 은 엔진 내부의 다섯 값이다. EIA HTTP 쪽은 계약상 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 에 합쳐 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다([EIA 알림 웹훅](CLE-EIA-NOTIFY.md), [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)). 채팅 채널은 서버 안 소비자라 합치지 않고 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로(상태 조회·SSE·알림 웹훅)에서 실제로 어디서 합치는지와 `ai_form_render` 가 외부에서 어떻게 보이는지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
 
-에디터 실행 화면처럼 내부 관점의 문서가 네 값을 모두 적지 않아도 외부 세 값과 모순이 아니다. 관점이 다를 뿐이다.
+`sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 확인 카드를 보이고 기다리는 상태다. `ai_form_render` 처럼 `ai_conversation` 의 하위 상태이고 카드는 `conversationConfig.pendingConfirmations` 에 싣는다. 같은 노드의 선택지는 표면을 바꾸지 않고 `ai_conversation` 대기의 `conversationConfig.pendingChoices` 에 싣는다([실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드)).
+
+에디터 실행 화면처럼 내부 관점의 문서가 다섯 값을 모두 적지 않아도 외부 세 값과 모순이 아니다. 관점이 다를 뿐이다.
 
 ### 명령 허용 판정
 
-재개 명령의 publisher 사전 검증(`waiting-surface-guard.ts` 의 `WaitingSurface` = `form`·`buttons`·`ai_conversation`)도 네 값을 세 값으로 합쳐 쓴다. `ai_form_render` 를 `ai_conversation` 으로 흡수해 대기 표면별 허용 명령 집합을 판정하고, 맞지 않으면 `INVALID_EXECUTION_STATE` 로 거부한다(EIA 에서는 `409 STATE_MISMATCH`). 검증 규칙은 [큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증) 이 정한다. `WaitingSurface`(세 값, 명령 허용 판정)는 `WaitingInteractionType`(네 값, 처리 분기)에서 파생한 보기일 뿐 별도 값 목록의 기준이 아니다.
+재개 명령의 publisher 사전 검증(`waiting-surface-guard.ts` 의 `WaitingSurface` = `form`·`buttons`·`ai_conversation`)도 다섯 값을 세 값으로 합쳐 쓴다. `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 으로 흡수해 대기 표면별 허용 명령 집합을 판정하고, 맞지 않으면 `INVALID_EXECUTION_STATE` 로 거부한다(EIA 에서는 `409 STATE_MISMATCH`). 확인 카드 응답 `submit_form`(`form_submitted`)은 이미 `ai_conversation` 표면의 허용 명령이라 허용 집합은 바뀌지 않는다. 검증 규칙은 [큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증) 이 정한다. `WaitingSurface`(세 값, 명령 허용 판정)는 `WaitingInteractionType`(다섯 값, 처리 분기)에서 파생한 보기일 뿐 별도 값 목록의 기준이 아니다.
 
 ### 처리 분기 매트릭스
 
@@ -70,19 +72,20 @@ etag: "sha256-1844719efa487534ea438adc518a61291069b2dd9fe90ae315bc7326b9fe5f15"
 |---|---|---|
 | `form` | 엔진이 `'form'` 으로 발행(Form 노드 핸들러) | (a) `use-execution-events` 의 `handleExecutionResumed` (b) `handleWaitingForInput` 분기 (c) `apply-execution-snapshot.ts` 의 reconcile·대기 hydration·maybeSeed (d) `use-result-detail-waiting.ts` `deriveFlags` 의 `isWaitingForm`(에디터 drawer 와 실행 상세 페이지가 함께 위임) (e) `result-detail.tsx` formPreview |
 | `buttons` | 엔진이 `'buttons'` 로 발행(버튼 있는 Presentation 노드, `ButtonInteractionService` 로 위임) | (a)~(d) 같음(`deriveFlags` 의 `isWaitingButtons`) + `pauseForButtons` |
-| `ai_conversation` | AI Agent 핸들러 멀티턴 대기 → `AiTurnOrchestrator.emitAiWaitingForInput`(`interactionType` meta) | (a)~(d) 같음(`deriveFlags` 의 `isWaitingConversation`) + (e) 같음 + `pauseForConversation` + 대화 타임라인 hydration |
+| `ai_conversation` | AI Agent 핸들러 멀티턴 대기 → `AiTurnOrchestrator.emitAiWaitingForInput`(`interactionType` meta). SOP 에이전트 핸들러의 입력 대기도 같은 값이고 선택지가 있으면 `conversationConfig.pendingChoices` 를 함께 싣는다 | (a)~(d) 같음(`deriveFlags` 의 `isWaitingConversation`) + (e) 같음 + `pauseForConversation` + 대화 타임라인 hydration + `pendingChoices` 가 있으면 선택지 버튼 |
 | `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
+| `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 마지막 응답 아래 확인 카드(보류 카드면 확정 · 취소 · 수정 버튼, 응답 뒤에는 표시 전용) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 카드 표현의 기준은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) |
 
 가드가 덮는 범위:
 
 - AST 가드의 `REGISTRY_SITES` 는 세 파일이다. `use-execution-events.ts`((a)·(b)), `apply-execution-snapshot.ts`((c)), `use-result-detail-waiting.ts`((d), 에디터 drawer 와 실행 상세 페이지가 공유하는 `deriveFlags` 파생 위치).
 - (e) `result-detail.tsx` formPreview 와 `AssistantPresentationsBlock` 은 AST 가드 대신 TS exhaustive `default: never`(switch)로만 덮인다. 동작은 같고 가드 종류만 다르다.
-- drawer 에 남은 `isLiveConversation`(`ai_conversation`·`ai_form_render` 두 값만 구분)은 exhaustive 분기와 달리 부분집합 소비처다(`||` 비교, switch·`assertNever` 아님). 두 가드 어느 쪽에도 걸리지 않고, 새 값은 여기서 자동으로 "실시간 아님" 으로 처리된다. `isLiveConversation` 이 일부러 "실시간 AI 턴" 두 값만 가르는 이진 판정이라 허용한다. 새 blocking AI 종류를 더할 때 함께 점검한다.
+- drawer 에 남은 `isLiveConversation`(`ai_conversation`·`ai_form_render` 두 값만 구분)은 exhaustive 분기와 달리 부분집합 소비처다(`||` 비교, switch·`assertNever` 아님). 두 가드 어느 쪽에도 걸리지 않고, 새 값은 여기서 자동으로 "실시간 아님" 으로 처리된다. `isLiveConversation` 이 일부러 "실시간 AI 턴" 값만 가르는 이진 판정이라 허용한다. 새 blocking AI 종류를 더할 때 함께 점검한다. `sop_confirmation` 은 여기에 더한다.
 - switch 누락은 규칙 3 의 컴파일러 단계에서 따로 실패한다.
 
 ### 서버 안 소비자: 채팅 채널
 
-채팅 채널 디스패처는 `ai_form_render` 를 `ai_conversation` 으로 합치지 않고 네 값을 그대로 어댑터에 넘긴다. 채팅 채널에서 `ai_form_render` 는 `ai_conversation` 의 하위 상태로 같은 경로를 탄다. 이벤트 타입과 렌더 규칙의 기준은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 이다. 값별 분기 위치는 다음과 같다(현재 구현).
+채팅 채널 디스패처는 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 으로 합치지 않고 다섯 값을 그대로 어댑터에 넘긴다. 채팅 채널에서 두 값은 `ai_conversation` 의 하위 상태로 같은 경로를 탄다. 이벤트 타입과 렌더 규칙의 기준은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 이다. 값별 분기 위치는 다음과 같다(현재 구현).
 
 | 위치 | 하는 일 |
 |---|---|
@@ -90,18 +93,18 @@ etag: "sha256-1844719efa487534ea438adc518a61291069b2dd9fe90ae315bc7326b9fe5f15"
 | `codebase/backend/src/modules/chat-channel/chat-channel.dispatcher.ts` | wire 의 `interactionType` 이 네 값 가운데 하나면 그대로 싣고, 아니면 이벤트를 버린다 |
 | `providers/telegram/telegram-message.renderer.ts`, `providers/slack/slack-message.renderer.ts`, `providers/discord/discord-message.renderer.ts` | `ai_conversation`·`ai_form_render` 대기는 빈 배열로 조용히 넘기고 `form`·`buttons` 만 메시지로 바꾼다 |
 
-이 위치들은 백엔드라 프런트엔드 AST 가드(`REGISTRY_SITES`)가 덮지 않는다. 새 대기 표면 값을 더할 때 함께 점검한다.
+SOP 에이전트 노드를 들이면 세 위치에 `sop_confirmation` 을 더한다. 렌더러는 `sop_confirmation` 대기를 카드 문구와 확정 · 취소 버튼으로, `ai_conversation` 대기의 `pendingChoices` 를 선택지 버튼으로 바꾼다. 이 위치들은 백엔드라 프런트엔드 AST 가드(`REGISTRY_SITES`)가 덮지 않는다. 새 대기 표면 값을 더할 때 함께 점검한다.
 
 ### 재개 턴 라우팅
 
-위 발행 위치는 최초 입력 대기 진입 기준이다. park 뒤 재개할 때 `form`·`buttons`·`ai_conversation` 턴 라우팅은 `driveResumeAwaited`(최상위)와 `driveResumeFrame`(중첩) 양쪽에서 단일 진입점 `dispatchResumeTurn` 으로 모인다(순서 있는 `resumeTurnRegistry`, 먼저 맞는 항목 사용: form → buttons → ai_conversation, `resume-turn-dispatch.ts`). `ai_form_render` 는 별도 registry 항목 없이 `ai_conversation` AI 턴 경로(`isAiConversation`)를 함께 써서 재개된다. 프런트엔드 쪽 조작 요소 정리는 별도 `resumeFromAiRenderForm` 이 맡는다(매트릭스 `ai_form_render` 행 (f)). 재개 계약은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 가 정한다.
+위 발행 위치는 최초 입력 대기 진입 기준이다. park 뒤 재개할 때 `form`·`buttons`·`ai_conversation` 턴 라우팅은 `driveResumeAwaited`(최상위)와 `driveResumeFrame`(중첩) 양쪽에서 단일 진입점 `dispatchResumeTurn` 으로 모인다(순서 있는 `resumeTurnRegistry`, 먼저 맞는 항목 사용: form → buttons → ai_conversation, `resume-turn-dispatch.ts`). `ai_form_render` · `sop_confirmation` 은 별도 registry 항목 없이 `ai_conversation` AI 턴 경로(`isAiConversation`)를 함께 써서 재개된다. 프런트엔드 쪽 조작 요소 정리는 별도 action 이 맡는다(매트릭스 두 행의 (f)). 재개 계약은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 가 정한다.
 
 ### 최초 park 진입 라우팅
 
 최초 입력 대기 진입 분기는 `runExecution`(메인 루프)·`executeInline`(중첩 서브 워크플로우)·`runNodeDispatchLoop`(재시도·재개 드라이브) 세 곳에서 단일 진입점 `dispatchParkEntry` 로 모인다(순서 있는 `parkEntryRegistry`, 먼저 맞는 항목 사용: form → buttons → ai_conversation, `park-entry-dispatch.ts`). 재개 쪽 `dispatchResumeTurn` 과 대칭이다.
 
 - `form` 은 핸들러 metadata(`getMetadata().interaction === 'form'`)로, `buttons`·AI 는 런타임에 캐시된 `meta.interactionType`(`getInteractionType`)으로 고른다.
-- `ai_form_render` 는 별도 항목 없이 `ai_conversation` 항목이 함께 맞춰 `waitForAiConversation` 경로를 쓴다(재개 쪽 `isAiConversation` 정책과 같다).
+- `ai_form_render` · `sop_confirmation` 은 별도 항목 없이 `ai_conversation` 항목이 함께 맞춰 `waitForAiConversation` 경로를 쓴다(재개 쪽 `isAiConversation` 정책과 같다).
 - 세 위치는 선택 로직만 공유한다. `PARK_RELEASED` 뒤 제어 흐름은 위치마다 다르다(메인 루프는 그냥 `return`, 중첩은 `ParkReleaseSignal` throw, 드라이브는 `{ parked: true }`). 그래서 registry 는 `ProcessTurnResult` 만 돌려주고 빠져나가는 방식은 호출 쪽이 유지한다.
 
 ## 항목 출처
@@ -145,18 +148,19 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 
 | 항목 | 내용 |
 |---|---|
-| 기준 | 공유 패키지 `@workflow/ai-end-reason`(`codebase/packages/ai-end-reason/`). `AiAgentEndReason`·`InformationExtractorEndReason`·파생 `ConversationEndReason` + 런타임 배열 `CONVERSATION_END_REASONS` |
+| 기준 | 공유 패키지 `@workflow/ai-end-reason`(`codebase/packages/ai-end-reason/`). `AiAgentEndReason`·`InformationExtractorEndReason`·`SopAgentEndReason`·파생 `ConversationEndReason` + 런타임 배열 `CONVERSATION_END_REASONS` |
 | 강제 방식 | 패키지 안의 `satisfies`(배열 ⊆ union)와 `Exclude`(union ⊆ 배열). 어느 노드 union 에 값이 늘면 패키지 컴파일이 깨진다 |
 | 매트릭스 | 필요 없다. 소비처가 패키지를 import 하므로 "N곳에 흩어진 분기" 가 없다 |
 | AST 가드 | 필요 없다. 스캔할 사본이 없다 |
 
-두 union 을 합치지 않는다. 정보 추출기 노드에는 `condition` 라우팅이 없고 대신 `completed`·`max_retries` 가 있다. 합치면 노드마다의 종료 의미가 흐려지므로 각자 union 을 두고 소비자용 파생 union 만 만든다.
+노드 union 을 합치지 않는다. 정보 추출기 노드에는 `condition` 라우팅이 없고 대신 `completed`·`max_retries` 가 있다. SOP 에이전트 노드의 `SopAgentEndReason`(`completed`·`handoff`·`user_ended`·`max_turns`·`error`)에는 이 노드에만 있는 `handoff` 가 있다. 합치면 노드마다의 종료 의미가 흐려지므로 각자 union 을 두고 소비자용 파생 union 만 만든다.
 
-값의 의미와 포트 대응은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)·[정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md), 출력 구조는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다. 패키지에는 값 영역만 있다.
+값의 의미와 포트 대응은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)·[정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)·[SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#종료-사유-도메인), 출력 구조는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다. 패키지에는 값 영역만 있다.
 
 ## 미결 사항
 
 - **`ai_form_render` 가 외부 경로에서 어떻게 보이는가**: 원문은 네 값 → 세 값 합침을 채팅 채널 디스패처와 EIA 응답 DTO(`execution-status-response.dto.ts`) 계층의 책임이라 적었다. 채팅 채널 쪽은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 과 현재 구현에 맞춰 네 값을 받는 서버 안 소비자로 바로잡았다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로는 계약과 구현이 어긋난다. [EIA 알림 웹훅](CLE-EIA-NOTIFY.md) 과 [EIA 수신 API와 SSE](CLE-EIA-INBOUND.md) 는 계약상 외부 `interactionType` 을 세 값으로 적는다. 현재 구현은 경로마다 다르다(코드 확인). (1) 상태 조회(`interaction.service.ts` 의 `getStatus`)는 `ai_form_render` 를 `ai_conversation` 으로 합치지 않고 `null` 로 바꿔 `currentNode.interactionType` 과 `context` 가 `null` 이 된다. (2) SSE 어댑터(`sse-adapter.service.ts`)와 알림 발송(`notification-fanout.service.ts` 가 `event.payload` 를 그대로 싣는다)은 단일 싱크의 payload 를 바꾸지 않으므로 `interactionType: 'ai_form_render'` 가 그대로 나간다. `external-interaction` 모듈 안에 네 값을 세 값으로 합치는 코드는 없다. 외부 경로마다 `ai_form_render` 를 `ai_conversation` 으로 합칠지, 네 값을 외부 계약으로 올릴지 결정 필요.
+- **`sop_confirmation` 은 이 결정을 기다리지 않는다**: 웹채팅이 확인 카드를 받아야 하므로 SOP 에이전트 노드를 들일 때 외부 세 경로 모두에서 `ai_conversation` 으로 합치고 카드를 `context` 의 `pendingConfirmations` 로, 선택지를 `pendingChoices` 로 싣는다([실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)). 합치는 코드를 그때 만들면 `ai_form_render` 도 같은 자리에서 합칠 수 있다.
 
 ## 구현 위치
 
@@ -167,7 +171,7 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`WaitingInteractionType`)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts`, `button-interaction.service.ts`
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts`, `park-entry-dispatch.ts`, `waiting-surface-guard.ts`
-- `codebase/backend/src/modules/chat-channel/types.ts`, `chat-channel.dispatcher.ts`, `providers/*/*-message.renderer.ts` (채팅 채널의 네 값 소비)
+- `codebase/backend/src/modules/chat-channel/types.ts`, `chat-channel.dispatcher.ts`, `providers/*/*-message.renderer.ts` (채팅 채널의 대기 표면 소비)
 - `codebase/backend/src/shared/conversation-thread/conversation-thread.types.ts` (`PRESENTATION_TYPES`)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/render-tool-provider.ts` (`SCHEMA_BY_TYPE`)
 - `codebase/packages/ai-end-reason/` (`endReason` 기준)
@@ -194,3 +198,15 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 ### `endReason` 은 이 문서에 적되 매트릭스에 넣지 않는다
 
 이 문서는 "여러 계층 공용 값 누락" 문제를 다루는 입구다. `endReason` 이 다른 메커니즘(사본 제거)을 쓴다는 사실이 여기 없으면, 다음 사람이 같은 문제를 만났을 때 매트릭스에 `endReason` 이 없는 것을 누락으로 오해하거나 중복 가드를 만든다. 사본을 없앨 수 있으면 감시보다 그쪽이 낫다.
+
+### 확인 카드 대기는 `ai_conversation` 의 하위 상태로 둔다
+
+결정일: 2026-12-03
+
+`sop_confirmation` 을 새 대기 표면 값으로 두되 명령 허용 · 재개 · 외부 표면에서는 `ai_conversation` 으로 합친다. `ai_form_render` 와 같은 방식이다.
+
+- 카드 응답은 메시지와 다른 명령(`submit_form`)이라 프런트엔드와 채팅 채널이 카드를 알아볼 값이 필요하다.
+- 합치면 허용 명령 집합 · 재개 registry · 외부 세 값을 고치지 않는다. 카드를 기다리는 동안에도 메시지를 받는다.
+- 외부 세 경로의 `context` 에 `pendingConfirmations` · `pendingChoices` 를 더하는 것은 EIA 계약에 필드를 더하는 예외다. [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)는 EIA 핵심 표면을 바꾸지 않는다고 정했지만 두 필드가 없으면 웹채팅이 카드와 선택지를 그릴 수 없다. 이 결정은 미결 「`ai_form_render` 가 외부 경로에서 어떻게 보이는가」를 `sop_confirmation` 에 한해 먼저 정한다. `ai_form_render` 는 미결로 남는다.
+- 기각: `form` 표면을 쓰는 안. `form` 은 `form_submitted` 만 받아 카드 대기 중 메시지를 거부하고 재개 처리기가 Form 노드 경로로 간다.
+- 기각: `ai_form_render` 를 그대로 쓰는 안. 활성 폼 판정(`pendingFormToolCall`)과 폼 스키마 렌더에 카드가 섞인다.

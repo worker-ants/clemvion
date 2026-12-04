@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK-OUTBOUND"
 title: "Slack 어댑터 — Web API 와 노드 UI 매핑"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-SLACK"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-SLACK"]
 area: "CLE-CHAT"
-content_hash: "a742abf2cd7c61c187f35df1cbbc90852c4d84420d94013c905ca572a01dd417"
+content_hash: "4a4575cdb749cc327db20d55655ae803d0abd69ae85765eee7e3609fb96e3278"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-E4BB5R"
 source_paths: []
-mirror_sha256: "c5e480358c99a0c0fc07c43e5435bd93692ec040349acf905e0ae5f30e0863d3"
-etag: "sha256-dd18d39f4c4e138fcb79f85546b19f46c041dde9881cc7f6d2f5a0dc6499a3c2"
+mirror_sha256: "dcb8a06127b2d9e773526416c5942ea6e193d5de2d134dca04d4691bf766869f"
+etag: "sha256-0ee000774f6992e0e2ae08085aebd906753562e68b0d311b360d7c40c17f647d"
 ---
 ## 개요
 
@@ -33,8 +33,8 @@ etag: "sha256-dd18d39f4c4e138fcb79f85546b19f46c041dde9881cc7f6d2f5a0dc6499a3c2"
 | `sendMessage`(form_modal) | `chat.postMessage` + `actions` 블록의 `action_id: "__open_form__"` 버튼("양식 작성하기"). 클릭하면 `HooksService` 가 `openFormModal` 에서 [`POST /api/views.open`](https://api.slack.com/methods/views.open)으로 모달을 연다 |
 | `sendMessage`(image) | [`POST /api/files.uploadV2`](https://api.slack.com/methods/files.uploadV2)(channel_id, file, filename, initial_comment=caption)로 PNG 업로드(구현됨, `client.filesUploadV2`). 실패하면 caption·`fallbackText` 를 `chat.postMessage` 텍스트로 보낸다 |
 | `sendMessage`(typing) | 없음. Slack Web API 에 서버가 보내는 typing 표시가 없다(R-S-5) |
-| `ackInteraction` | 인터랙션 후처리. `button_callback` 이고 `response_url` 이 있으면 [`response_url`](https://api.slack.com/interactivity/handling#message_responses) 에 `replace_original: true` 로 POST 해 원본 메시지를 «선택 완료» 문구로 바꾼다. 실패는 로그만 남긴다. 3초 안 수신 확인은 웹훅 HTTP 응답이 맡는다([「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity)) |
-| `defaultInteractionResponse` | API 를 부르지 않는다. Interactivity 는 `200` 빈 본문(`{}`), 슬래시 명령은 `200` 과 `{ response_type: 'ephemeral', text }` 를 낸다([「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity) · [「Slash Commands」](CLE-CHAT-SLACK-INBOUND.md#slash-commands)). Events API 는 기본 응답이 없어 `202` 다. `url_verification` 은 기본 응답 없이 핸드셰이크 응답(`200 + { challenge }`)으로 답한다 |
+| `ackInteraction` | 인터랙션 후처리. `button_callback` 이고 `response_url` 이 있으면 [`response_url`](https://api.slack.com/interactivity/handling#message_responses) 에 `replace_original: true` 로 POST 해 원본 메시지를 «선택 완료» 문구로 바꾼다. SOP 확인 카드 · 선택지 버튼은 예외로 카드 문구를 남기고 버튼 블록만 바꾼다([SOP 확인 카드와 선택지](#sop-확인-카드와-선택지)). 실패는 로그만 남긴다. 3초 안 수신 확인은 웹훅 HTTP 응답이 맡는다([「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity)) |
+| `defaultInteractionResponse` | API 를 부르지 않는다. 응답 본문은 [「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity) · [「Slash Commands」](CLE-CHAT-SLACK-INBOUND.md#slash-commands) 가 정한다. Events API 는 기본 응답이 없어 `202` 다. `url_verification` 은 기본 응답 없이 핸드셰이크 응답(`200 + { challenge }`)으로 답한다 |
 | `ackDroppedUpdate` | 구현하지 않는다. 버린 update 도 웹훅 HTTP 응답이 수신 확인이다 |
 
 ### setupChannel
@@ -105,11 +105,11 @@ Authorization: Bearer {botToken}
 
 워크플로우 작성자가 템플릿에 일부러 넣은 멘션과 링크 문법도 글자로 보인다. 링크가 필요하면 URL 을 꺾쇠 없이 쓴다.
 
-3500자 분할은 escape 한 뒤에 한다. 3500자 조각 경계가 `&amp;` · `&lt;` · `&gt;` 의 가운데를 지나면 그 엔티티 앞에서 자른다. 채팅 채널 공통 의무는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내 「멘션 무력화」](CLE-CHAT-ADAPTER-RENDER.md#멘션-무력화) 가 정하고 근거는 [Rationale](#template-본문과-ai-응답을-escape-해-멘션을-막는다) 에 있다.
+분할은 escape 한 뒤에 한다([멀티턴 AI](#멀티턴-ai)). 채팅 채널 공통 의무는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내 「멘션 무력화」](CLE-CHAT-ADAPTER-RENDER.md#멘션-무력화) 가 정하고 근거는 [Rationale](#template-본문과-ai-응답을-escape-해-멘션을-막는다) 에 있다.
 
 ### 멀티턴 AI
 
-- `execution.ai_message.message` 를 `chat.postMessage` 로 보낸다(mrkdwn, [Slack 서식](https://api.slack.com/reference/surfaces/formatting) 규칙대로 `<`, `>`, `&` 만 escape). Template 본문에도 같은 escape 를 적용한다([멘션 무력화](#멘션-무력화)).
+- `execution.ai_message.message` 를 `chat.postMessage` 로 보낸다(mrkdwn). escape 는 [멘션 무력화](#멘션-무력화) 를 따른다.
 - 3500자에서 나눈다. `chat.postMessage.text` 의 권장 한도 4000자에서 500자 여유를 둔 값이다. 줄바꿈 · 공백 경계로 나누고 마지막 조각 전까지 `\n_(continued…)_` 를 붙인다. 접미사는 3500자 밖에 붙지만 4000자 안이다. 조각 경계가 escape 결과의 가운데를 지나면 그 엔티티 앞에서 자른다. 경계 · 접미사 · 코드 블록 규칙은 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내 「긴 본문 나누기」](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기) 를 따른다.
 - 응답 직전 typing 표시는 보내지 않는다(R-S-5).
 - 사용자 DM 답장(`text_message`)은 EIA `submit_message` 로 보낸다.
@@ -124,6 +124,16 @@ Authorization: Bearer {botToken}
 - `style: 'primary'` 는 `style: "primary"`, `'danger'` 는 `style: "danger"`, 그 밖은 지정하지 않는다.
 - 노드가 시각형이면 시각 메시지를 먼저 보내고 actions 블록은 다음 메시지로 보낸다.
 - `block_actions` 가 오면 다음 순서로 처리한다. (1) EIA `click_button` 요청을 큐에 넣는다. 처리는 기다리지 않는다. (2) `ackInteraction` 이 `response_url` 에 `replace_original: true` 와 `text`(`languageHints.selectionDone`, 없으면 "선택 완료")를 보내 키보드를 지운다. (3) 웹훅 HTTP 응답으로 3초 안에 빈 본문 `200 OK` 를 보낸다. 클릭을 버린 경우(재도착, 분당 한도 초과, 실행이 입력 대기가 아님, 워크플로우 비활성)에도 (3) 의 응답은 같다([Slack 어댑터 「R-S-12」](CLE-CHAT-SLACK.md#r-s-12-interactivity-는-처리-결과와-트리거-상태에-관계없이-200-으로-답한다)).
+
+### SOP 확인 카드와 선택지
+
+SOP 에이전트 노드의 확인 카드와 선택지([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지))는 [버튼](#버튼) 메시지와 같은 모양(`section` 블록 다음 `actions` 블록)의 `chat.postMessage` 로 보낸다.
+
+- **확인 카드**: `section` 블록에 escape 한 카드 문구를, `actions` 블록에 확정 · 취소 두 버튼을 둔다.
+- **선택지**: `section` 블록에 `sopChoicePrompt` 를, `actions` 블록에 선택지마다 버튼 하나를 둔다. 블록 하나에 25개까지 넣고 넘으면 다음 `actions` 블록으로 잇는다.
+- **버튼 `value`**: 규약의 콜백 데이터(`sc:` · `sp:`, 최대 52자)를 넣는다. 한도 2000자 안이다. 버튼 글자가 Slack 한도 75자를 넘으면 줄여 보인다. 보내는 선택지 문구는 콜백 데이터로 찾으므로 줄인 글자와 관계없다.
+- **긴 카드**: `section` 블록 글자 한도가 3000자라 카드 문구는 3000자를 조각 한도로 나눈다. 자르는 자리 · 접미사 · 코드 블록 규칙은 [긴 본문 나누기](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기)의 Slack 규칙과 같다. 앞 조각은 일반 텍스트 메시지로 보내고 버튼은 마지막 조각의 메시지에만 단다.
+- **클릭 처리**: [버튼](#버튼)의 (1) · (3) 과 같다. (2) 는 SOP 카드만의 예외다. 누른 버튼의 `value` 가 `sc:` · `sp:` 로 시작하면 `ackInteraction` 은 원본 메시지를 «선택 완료» 로 바꾸지 않는다. `block_actions` 페이로드의 `message.blocks`(`ChannelUpdate.messageBlocks`)에서 `actions` 블록만 `<접두> <라벨>` 한 줄의 `context` 블록으로 바꿔 `replace_original: true` 로 보낸다. 이 한 줄은 `plain_text` 요소 하나로 넣어 mrkdwn 으로 해석하지 않는다. 접두는 `languageHints.sopSelectedPrefix` 이고 기본값은 [안내 문구 기본값](CLE-CHAT-DATA-CONFIG.md#안내-문구-기본값)에 있다. 라벨은 누른 버튼의 글자(`ChannelUpdate.clickedLabel`)이고 접두와 라벨 사이 공백 하나는 렌더러가 넣는다. 카드 문구의 `section` 블록은 그대로 남는다. 해석할 수 없는 콜백 데이터와 지금 대기에 없는 선택지는 버린 클릭이라 (2) 를 하지 않고 웹훅 HTTP 응답만 같다.
 
 ### Form
 
@@ -153,9 +163,9 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 | `chart` | `output.payload.{title, series, labels}` → monospace 미니 막대 차트(mrkdwn code block, 3500자 분할) | 텍스트로 대신(warning 로그) | satori SVG → PNG `files.uploadV2` | 텍스트(수치 가독성 우선) | 텍스트 |
 | `carousel` | `output.items[]` → 카드를 차례로 `chat.postMessage`. `text` 는 이미지 URL 을 무시한다(굵은 제목, 설명, 카드별 actions 블록 버튼). 카드 10장 상한과 "외 N장" | `auto` 1차 범위 표현으로 대신(warning 로그) | 카드 1~5장 collage PNG `files.uploadV2` 1회 | 카드별로 이미지 URL 이 있으면 Block Kit `image` 블록(`image_url`, `alt_text`, `title`), 없으면 `chat.postMessage`(굵은 제목, 설명, 카드별 actions). 이미지 블록 분기는 미구현이고 현재는 텍스트 카드만 보낸다. 카드 10장 상한, 전역 버튼은 마지막 카드 뒤 별도 메시지 | 카드별 분기와 5장 collage PNG 시도 |
 | `table` | `output.{rows, columns}` → mrkdwn code block 안의 monospace 표(열 패딩, 헤더 구분선, 행 20개 상한, 16자 넘는 셀 말줄임, 3500자 분할) | 텍스트로 대신 | 표 PNG `files.uploadV2` | 텍스트(정밀도 우선) | 텍스트 |
-| `template` | `output.rendered` 가 평문이면 `<` · `>` · `&` 를 escape 한 뒤 `chat.postMessage`(3500자 분할. 조각 경계가 escape 결과의 가운데를 지나면 그 엔티티 앞에서 자른다. [멘션 무력화](#멘션-무력화)). HTML 은 보내지 않는다 | 텍스트로 대신 | HTML → SSR PNG | 텍스트 | HTML → SSR PNG |
+| `template` | `output.rendered` 가 평문이면 `<` · `>` · `&` 를 escape 한 뒤 `chat.postMessage`(3500자 분할, [멘션 무력화](#멘션-무력화)). HTML 은 보내지 않는다 | 텍스트로 대신 | HTML → SSR PNG | 텍스트 | HTML → SSR PNG |
 
-- **버튼**: 모든 시각형에서 `buttonConfig.buttons[]` 가 있으면 시각 메시지 다음 메시지로 actions 블록을 보낸다.
+- **버튼**: `buttonConfig.buttons[]` 가 있으면 [버튼](#버튼) 의 시각형 규칙대로 보낸다.
 - **옛 `text_only`**: 어댑터가 입력 단계에서 `"text"` 로 바꾼다.
 
 ### Typing
@@ -182,9 +192,9 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`: `setupChannel`, 자격 증명 거부 목록(`SLACK_CREDENTIAL_REJECTED_ERRORS`), `ackInteraction`
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`: `setupChannel`, 자격 증명 거부 목록(`SLACK_CREDENTIAL_REJECTED_ERRORS`), `ackInteraction`. SOP 카드 클릭 뒤 버튼 블록 바꾸기 예정
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack-client.ts`
-- `codebase/backend/src/modules/chat-channel/providers/slack/slack-message.renderer.ts`: 노드 UI 매핑 렌더, `execution.ai_message` 본문과 Template 본문의 escape(`escapeSlackMrkdwn`), 3500자 분할(`chunkText` · `chunkEnd`)
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack-message.renderer.ts`: 노드 UI 매핑 렌더, `execution.ai_message` 본문과 Template 본문의 escape(`escapeSlackMrkdwn`), 3500자 분할(`chunkText` · `chunkEnd`). SOP 확인 카드 · 선택지 렌더 예정
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack.types.ts`
 - `codebase/frontend/src/app/(main)/w/[slug]/triggers/page.tsx`, `codebase/frontend/src/components/triggers/trigger-detail-drawer.tsx`, `codebase/frontend/src/lib/i18n/dict/{ko,en}/triggers.ts`
 - 사용자 가이드: `codebase/frontend/src/content/docs/06-integrations-and-config/slack.mdx`, `slack.en.mdx`
@@ -232,3 +242,19 @@ escape 하면 본문이 길어지므로 3500자 분할은 escape 한 뒤에 한�
 결정일: 2026-11-19
 
 「멀티턴 AI」 의 「단어·문장 경계」를 실제 규칙인 「줄바꿈 · 공백 경계」로 고쳤다(NERV Task `CLE-T-VKNJ4B`). 요구사항 문장을 그대로 두고 뜻만 정했던 결정을 뒤집었고 동작은 같다. 근거는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내](CLE-CHAT-ADAPTER-RENDER.md#rationale) 의 R-CCA-17 다.
+
+### SOP 카드 문구는 section 블록 한도로 나눈다
+
+결정일: 2026-12-03
+
+버튼을 단 메시지는 문구를 `section` 블록에 싣고 그 블록의 글자 한도는 3000자다. 3500자로 나누면 버튼이 붙는 마지막 조각이 블록 한도를 넘어 발송이 거절될 수 있다. 그래서 카드 문구만 3000자로 나눈다.
+
+- 기각: 버튼을 문구와 다른 메시지로 보내는 안. 채팅 채널 어댑터 규약이 버튼을 마지막 조각에 단다고 정했고, 떨어진 버튼은 어느 카드의 것인지 알기 어렵다.
+
+### SOP 카드는 클릭 뒤에도 카드 문구를 남긴다
+
+결정일: 2026-12-04
+
+고객이 무엇을 확인했는지 대화에 남아야 해서 카드 문구를 지우지 않고 버튼 블록만 선택 표시 한 줄(`<접두> <라벨>`)로 바꾼다. 카드 문구가 남는 점은 Telegram(키보드만 지운다) · Discord(메시지를 고치지 않는다)와 같다. 기각: 기존 버튼처럼 메시지 전체를 «선택 완료» 로 바꾸는 안. 확정한 카드 내용이 대화에서 사라진다.
+
+접두(`sopSelectedPrefix`)는 다른 SOP 고정 문구와 같이 `languageLocale` 기본값과 `languageHints` 덮어쓰기를 따른다. 클릭 뒤 카드를 고쳐 쓰는 채널만 이 키를 쓰고 1단계에서는 Slack 뿐이다.

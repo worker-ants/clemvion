@@ -1,0 +1,234 @@
+# 도메인 온톨로지 — 업무의 개념과 관계 (ADR-009 D3)
+# is-a 는 관계가 아니라 클래스의 parent 필드다.
+ontology:
+  classes:
+    - id: 전자제품
+      label: 전자제품
+      properties: [제품군]
+    - id: 노트북
+      label: 노트북
+      parent: 전자제품
+      properties: [제품군]
+
+    # 앵커 후보가 되는 클래스 (ADR-006 B2)
+    - id: 증상
+      label: 증상
+      anchorable: true
+      properties: [라벨]
+    - id: 문의유형
+      label: 문의유형
+      anchorable: true
+      properties: [라벨]
+
+    # identifier 는 잠금 키(ADR-005), owner 는 소유권 판정(ADR-008),
+    # verifyTool 은 사용자가 말한 식별자를 principal 범위에서 검증하는 read 도구다.
+    - id: 주문
+      label: 주문
+      identifier: 주문번호
+      owner: customerId
+      verifyTool: orders.get
+      properties: [주문번호, customerId, 구매일, 상품, 결제수단, 보증만료일, 상태, 수량, 금액]
+
+    - id: 모니터
+      label: 모니터
+      parent: 전자제품
+      properties: [제품군]
+    - id: 주변기기
+      label: 주변기기
+      parent: 전자제품
+      properties: [제품군]
+    # 소모품은 전자제품이 아니다 — 반품 정책이 다르다
+    - id: 소모품
+      label: 소모품
+      properties: [제품군]
+
+    # 회원 — access: owner 인 계정·혜택 도구가 이 Class 로 소유권을 판정한다 (ADR-008)
+    - id: 회원
+      label: 회원
+      identifier: id
+      owner: id
+      verifyTool: accounts.get
+      properties: [id, 등급, 적립금, 계정상태]
+
+    - id: 해결방안
+      label: 해결방안
+      properties: [라벨]
+
+  relations:
+    - name: has-symptom
+      traversable: true
+      direction: out
+      description: 제품군이 가질 수 있는 증상
+    - name: resolved-by
+      traversable: true
+      direction: out
+      description: 증상을 해결하는 절차 모델
+    - name: answered-by
+      traversable: true
+      direction: out
+      description: 문의를 처리하는 절차 모델
+
+  instances:
+    - id: sym.power
+      classId: 증상
+      label: 전원 불량
+      description: 전원이 들어오지 않거나 켜지지 않는 증상
+      knowledge: [kb.return-policy, kb.warranty]
+    - id: sym.display
+      classId: 증상
+      label: 화면 불량
+      description: 화면이 나오지 않거나 깨져 보이는 증상
+      knowledge: [kb.warranty]
+    - id: sym.noise
+      classId: 증상
+      label: 소음
+      description: 사용 중 비정상적인 소리가 나는 증상
+      knowledge: [kb.warranty]
+    - id: inq.howto
+      classId: 문의유형
+      label: 사용법 문의
+      description: 제품 사용 방법이나 기능에 대한 문의
+      knowledge: [kb.howto]
+    - id: sym.overheat
+      classId: 증상
+      label: 발열
+      description: 사용 중 본체나 어댑터가 지나치게 뜨거워지는 증상
+      knowledge: [kb.warranty]
+    - id: sym.battery
+      classId: 증상
+      label: 배터리 이상
+      description: 충전이 되지 않거나 사용 시간이 급격히 줄어드는 증상
+      knowledge: [kb.warranty]
+    - id: sym.network
+      classId: 증상
+      label: 연결 불량
+      description: 와이파이·블루투스 등 연결이 끊기거나 잡히지 않는 증상
+      knowledge: [kb.howto]
+    - id: sym.crack
+      classId: 증상
+      label: 외관 파손
+      description: 받았을 때 이미 깨지거나 긁혀 있는 등 외관에 문제가 있는 증상
+      knowledge: [kb.return-policy]
+    - id: sym.sound
+      classId: 증상
+      label: 소리 없음
+      description: 스피커나 이어폰에서 소리가 나오지 않는 증상
+      knowledge: [kb.warranty]
+
+    - id: inq.orders
+      classId: 문의유형
+      label: 주문 조회
+      description: 주문번호를 모르거나 내가 무엇을 샀는지 확인하려는 문의
+      knowledge: []
+    # 증상을 말하지 않고 바로 반품·교환을 요청하는 가장 흔한 발화
+    - id: inq.return
+      classId: 문의유형
+      label: 반품·교환 요청
+      description: 증상을 말하지 않고 반품이나 교환을 하겠다는 요청
+      knowledge: [kb.return-policy]
+    - id: inq.delivery
+      classId: 문의유형
+      label: 배송 문의
+      description: 배송이 어디까지 왔는지, 언제 오는지, 배송지를 바꾸고 싶다는 문의
+      knowledge: [kb.delivery]
+    - id: inq.cancel
+      classId: 문의유형
+      label: 주문 취소
+      description: 아직 받지 않은 주문을 취소하고 싶다는 요청
+      knowledge: [kb.cancel]
+    - id: inq.refund
+      classId: 문의유형
+      label: 환불 문의
+      description: 환불이 언제 되는지, 어디까지 진행됐는지 묻는 문의
+      knowledge: [kb.return-policy]
+    - id: inq.repair
+      classId: 문의유형
+      label: 수리 문의
+      description: 접수한 A/S 가 어디까지 진행됐는지, 또는 수리 비용이 얼마인지 묻는 문의
+      knowledge: [kb.warranty]
+    - id: inq.product
+      classId: 문의유형
+      # 「상품 문의」라고만 하면 작은 모델은 설명을 읽지 않고 상품에 관한 모든 질문(선물 포장 · 영업시간)을 여기 넣는다.
+      # 라벨부터 좁힌다 — 라벨이 곧 후보의 첫인상이다 (ADR-024 · ADR-013 보강)
+      label: 상품 사양 문의
+      # 「정해진 절차가 없는 문의」까지 적으면 절차 없는 질문을 모두 받아내는 그물 개념이 되어
+      # 앵커링 NONE → 미등록 개념 수집(ADR-015 G4)이 실제 모델에서 돌지 않는다 — 상품 자체로 좁힌다
+      description: 판매 중인 상품의 사양·호환·차이를 묻는 문의
+      knowledge: []
+    - id: inq.stock
+      classId: 문의유형
+      label: 재고 문의
+      description: 품절 여부나 재입고 시점을 묻는 문의
+      knowledge: [kb.product-faq]
+    - id: inq.payment
+      classId: 문의유형
+      label: 결제 문의
+      description: 결제가 실패했거나 결제수단·영수증을 다루려는 문의
+      knowledge: [kb.payment]
+    - id: inq.account
+      classId: 문의유형
+      label: 계정 문의
+      description: 로그인이 막혔거나 회원 정보를 바꾸려는 문의
+      knowledge: [kb.account]
+    - id: inq.benefit
+      classId: 문의유형
+      label: 혜택 문의
+      description: 쿠폰이나 적립금을 확인하거나 쓰려는 문의
+      knowledge: [kb.coupon]
+
+  edges:
+    # 노트북 → 전자제품 은 parent(is-a) 로 표현되고, 증상은 전자제품에 붙는다
+    - { from: 전자제품, name: has-symptom, to: sym.power }
+    - { from: 전자제품, name: has-symptom, to: sym.display }
+    - { from: 전자제품, name: has-symptom, to: sym.noise }
+
+    # 증상 → 해결 절차 (문서의 resolved-by 예시)
+    - { from: sym.power, name: resolved-by, to: model.as.create }
+    - { from: sym.power, name: resolved-by, to: model.exchange.create }
+    - { from: sym.power, name: resolved-by, to: model.return.create }
+    - { from: sym.display, name: resolved-by, to: model.as.create }
+    - { from: sym.display, name: resolved-by, to: model.exchange.create }
+    - { from: sym.noise, name: resolved-by, to: model.as.create }
+
+    # 새 증상 → 해결 절차
+    - { from: 전자제품, name: has-symptom, to: sym.overheat }
+    - { from: 전자제품, name: has-symptom, to: sym.battery }
+    - { from: 전자제품, name: has-symptom, to: sym.network }
+    - { from: 전자제품, name: has-symptom, to: sym.sound }
+    - { from: 전자제품, name: has-symptom, to: sym.crack }
+
+    - { from: sym.overheat, name: resolved-by, to: model.as.create }
+    - { from: sym.overheat, name: resolved-by, to: model.exchange.create }
+    - { from: sym.battery, name: resolved-by, to: model.as.create }
+    - { from: sym.battery, name: resolved-by, to: model.exchange.create }
+    - { from: sym.network, name: resolved-by, to: model.guide }
+    - { from: sym.network, name: resolved-by, to: model.as.create }
+    - { from: sym.sound, name: resolved-by, to: model.as.create }
+    # 받았을 때 이미 깨져 있으면 반품·교환이 먼저다
+    - { from: sym.crack, name: resolved-by, to: model.return.create }
+    - { from: sym.crack, name: resolved-by, to: model.exchange.create }
+    - { from: sym.crack, name: resolved-by, to: model.return.partial }
+
+    - { from: inq.howto, name: answered-by, to: model.guide }
+    - { from: inq.orders, name: answered-by, to: model.order.list }
+
+    # 문의유형 → 처리 절차
+    - { from: inq.return, name: answered-by, to: model.return.create }
+    - { from: inq.return, name: answered-by, to: model.return.partial }
+    - { from: inq.return, name: answered-by, to: model.exchange.create }
+    - { from: inq.delivery, name: answered-by, to: model.order.track }
+    - { from: inq.delivery, name: answered-by, to: model.order.address.change }
+    - { from: inq.delivery, name: answered-by, to: model.delivery.delay }
+    - { from: inq.cancel, name: answered-by, to: model.order.cancel }
+    - { from: inq.refund, name: answered-by, to: model.refund.status }
+    - { from: inq.refund, name: answered-by, to: model.refund.info }
+    - { from: inq.repair, name: answered-by, to: model.as.track }
+    - { from: inq.repair, name: answered-by, to: model.as.quote }
+    - { from: inq.product, name: answered-by, to: model.product.ask }
+    - { from: inq.stock, name: answered-by, to: model.stock.check }
+    - { from: inq.payment, name: answered-by, to: model.payment.failed }
+    - { from: inq.payment, name: answered-by, to: model.receipt.issue }
+    - { from: inq.account, name: answered-by, to: model.account.status }
+    - { from: inq.account, name: answered-by, to: model.account.info.change }
+    - { from: inq.benefit, name: answered-by, to: model.coupon.list }
+    - { from: inq.benefit, name: answered-by, to: model.point.check }

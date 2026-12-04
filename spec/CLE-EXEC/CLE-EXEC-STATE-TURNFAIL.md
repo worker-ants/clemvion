@@ -1,0 +1,124 @@
+---
+id: "CLE-EXEC-STATE-TURNFAIL"
+title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
+type: "design"
+version: 1
+status: "approved"
+requirements: []
+basis_superseded: false
+parent: "CLE-EXEC-STATE"
+ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
+area: "CLE-EXEC"
+content_hash: "57e789443810bcde200c9cbf5bc1be9c5518a62a9b5497a0b499aaf0529cedac"
+read_as: "approved_fallback"
+task: "CLE-T-E4BB5R"
+source_paths: []
+mirror_sha256: "002f182ccf3d8d65de228e2861e7ba217ad3cc86c4d8aab80261b14fe80c61b5"
+etag: "sha256-85ea793745704e351a7910705a4c9cb5d3cac5e0a6e6829aba7c144de26199df"
+---
+## 개요
+
+이 문서는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 하위 문서로 멀티턴 AI 노드의 재개 턴이 에러로 끝날 때 엔진이 노드 실행과 실행을 `failed` 로 마감하는 절차를 정한다. 한 트랜잭션에 저장하는 범위, 보내는 이벤트와 그 순서, 동시에 들어온 중지와 겹칠 때의 처리를 다룬다.
+
+- 에러 코드, 에러 출력의 모양, 고정 안내 같은 노드 쪽 계약은 노드 문서가 정한다. SOP 에이전트 노드는 [실행과 확인 카드 — 에러 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드)와 [출력 케이스](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스), AI 에이전트는 [멀티턴 에러](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)다.
+- 이렇게 마감한 실행에서 마지막 턴을 다시 돌리는 흐름은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)가 정한다.
+- 재개 진입의 `waiting_for_input → running` claim 은 [원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 3 이 정한다. 이 문서는 claim 뒤에 턴이 에러로 끝난 다음부터 다룬다.
+
+## 적용 범위
+
+입력 대기에서 재개된 멀티턴 AI 노드(AI 에이전트, 정보 추출기, SOP 에이전트)의 턴이 에러로 끝날 때다. 핸들러는 그 턴의 에러 출력을 정상 턴 결과로 돌려주지 않고 엔진의 턴 에러 처리에 넘긴다.
+
+- 에러 출력의 `port` 는 `error` 다. 그래도 엔진은 `error` 포트로 라우팅하지 않는다. 연결선이 있어도 다음 노드는 돌지 않고 실행이 `failed` 로 끝난다. [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) 규칙 2 ~ 4 의 예외다.
+- 재개 턴은 claim 으로 실행이 이미 `running` 인 상태에서 끝나므로 `running → failed` 로 마감한다. 입력 대기에서 바로 `failed` 로 가는 마감([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 2)과 다르다. 이렇게 나뉜 경위는 [실행 상태 머신 — Rationale](CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정에 있다.
+- 첫 진입의 에러는 대기에 들어가기 전이라 대상이 아니다. 일반 노드처럼 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)을 따른다.
+- 턴을 시작하기 전에 실행이 이미 `cancelled` 면 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 이 마감을 거치지 않는다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 12).
+- 체크포인트를 읽지 못한 재개도 대상이 아니다. 실행은 `cancelled`, 노드 실행은 `failed` 로 정리한다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 3).
+
+## 마감 순서
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant N as 노드 핸들러
+  participant E as 실행 엔진
+  participant DB as PostgreSQL
+  participant WS as 이벤트 발행
+  N-->>E: 턴 에러(에러 출력, 응답, 턴 끝 기록)
+  E->>DB: BEGIN
+  E->>DB: 실행 행 SELECT FOR UPDATE, 비종결 확인
+  E->>DB: 노드 실행 failed 저장(에러 출력, meta.turnDebug 포함)
+  E->>DB: 턴 끝 기록 저장(SOP 추적 이벤트)
+  E->>DB: COMMIT
+  E->>WS: execution.ai_message(응답이 있을 때)
+  E->>WS: execution.sop_trace(추적을 저장했을 때)
+  E->>WS: execution.node.failed
+  E->>DB: 실행 failed 조건부 UPDATE
+  E->>WS: execution.failed
+```
+
+1. 핸들러가 넘긴 턴 에러로 노드 실행의 출력을 만든다. `_resumeState` 는 지우고 `_retryState` 는 남긴다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)).
+2. 실패 마감 트랜잭션을 연다. 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결인지 확인한 뒤 노드 실행을 `failed` 로 저장한다. 저장에는 에러 출력, 에러 메시지, 끝난 시각이 들어간다. 그 턴의 LLM 호출 기록(`meta.turnDebug`)은 에러 출력 안에 있어 함께 저장된다.
+3. 핸들러가 턴 에러에 턴 끝 기록을 실었으면 같은 트랜잭션에서 저장한다. 지금 턴 끝 기록을 싣는 노드는 SOP 에이전트 노드뿐이고 그 기록은 추적 이벤트(`sop_trace_event` 행)다. 그 턴의 `error` 이벤트와 `node_end` 가 여기에 들어간다. 이벤트 필드와 저장 테이블은 [SOP 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)가 정한다.
+4. 커밋한 뒤 이벤트를 보낸다. 무엇을 어떤 순서로 보내는지는 아래 「보내는 이벤트」에 있다.
+5. 실행을 `failed` 로 마감한다. 종결 마감 경로의 조건부 UPDATE(`status IN (비종결)`)를 거치고 `execution.failed` 를 보낸다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 7). 그 사이 다른 종결이 먼저 커밋돼 0행이면 덮어쓰지 않고 건너뛴다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13 · 15).
+
+## 보내는 이벤트
+
+커밋한 뒤 아래 순서로 보낸다. 실행 마감이 커밋되기 전에 보내는 것은 앞의 셋이다.
+
+| 순서 | 이벤트 | 보내는 때 | 내용 |
+| --- | --- | --- | --- |
+| 1 | `execution.ai_message` | 턴 에러에 응답이 있을 때 | 정상 턴 끝과 같은 모양이다. `message` 는 그 응답이고 `messages` 는 응답을 마지막 항목으로 담은 대화 스냅샷이다. `llmCalls` 는 그 턴의 LLM 호출 기록이다 |
+| 2 | `execution.sop_trace` | 추적 이벤트를 저장했을 때 | 이 트랜잭션에서 커밋한 추적 이벤트 묶음 |
+| 3 | `execution.node.failed` | 늘 | `error` 는 메시지 문자열이고 `output` 은 에러 출력 래퍼다 |
+| 4 | `execution.failed` | 실행 마감이 적용됐을 때 | 실행의 에러 |
+
+- 응답이 있는 턴 에러는 핸들러가 턴 에러에 고객에게 보일 응답을 실어 넘긴 경우다. 지금은 SOP 에이전트 노드만 싣는다. 응답은 턴 처리가 만든 고정 안내이고 에러 출력의 `output.result.message` 와 같다. 값은 [SOP 에이전트 노드 — 실시간 이벤트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)를 따른다.
+- AI 에이전트와 정보 추출기는 응답을 싣지 않는다. 그 마감은 `execution.ai_message` 없이 `execution.node.failed` 부터 보낸다. AI 에이전트 멀티턴이면 편집기가 `execution.node.failed` 를 받아 대화 끝에 `system_error` 항목을 붙인다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)).
+- 이 `execution.ai_message` 는 [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) 가 정한 두 발행 분기(입력 대기로 이어지는 발행, 대화 종료 뒤 발행) 밖의 경우다. 뒤에 `execution.waiting_for_input` 은 오지 않고 `execution.node.failed` 와 `execution.failed` 가 온다.
+- `execution.ai_message` 의 필드는 [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md), `execution.node.failed` 의 `error` 와 `output` 은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) §1.2 가 정한다. 외부 표면으로 보낼 때의 필드 제외도 그 문서들을 따른다.
+- 고정 안내를 대화 스레드의 마지막 `ai_assistant` 항목으로 쌓는 일은 핸들러가 턴 처리에서 한다. 엔진은 실패 마감에서 대화 스레드를 고치지 않는다.
+
+## 동시 중지와 겹칠 때
+
+실패 마감 트랜잭션에서 실행 행이 이미 종결 상태면 아무것도 쓰지 않는다. 실행 중지 같은 종결이 먼저 커밋된 경우다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 5, [DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13).
+
+- 노드 실행은 `cancelled` 로 표시하고 취소 경로를 따른다.
+- `execution.ai_message` · `execution.sop_trace` · `execution.node.failed` 를 보내지 않는다. 저장되지 않은 턴의 응답은 고객에게 가지 않는다.
+- 그 턴의 추적과 `turnDebug` 는 남지 않는다. [저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점) 표의 「실행이 먼저 종결됨」 행과 같다.
+
+## 미결 사항
+
+- 노드 실행 저장과 실행 마감은 두 트랜잭션이다. 둘 사이에 프로세스가 죽으면 노드 실행은 `failed`, 실행은 `running` 으로 남는다. 한 트랜잭션으로 합칠지는 정하지 않았다.
+
+## 구현 위치
+
+- 턴 에러 처리와 노드 마감: `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 의 `handleAiTurnError`, `finalizeAiNode`
+- 실패 마감 트랜잭션: 같은 폴더 `execution-engine.service.ts` 의 `tryLockActiveExecutionAndSaveNodeExec`
+- 실행 마감: 같은 파일의 `finalizeFailedExecution`
+- 아직 없는 것: 응답이 있는 턴 에러의 `execution.ai_message` 발행, 턴 끝 기록의 저장과 `execution.sop_trace` 발행. 지금 `finalizeAiNode` 는 `execution.node.failed` 만 보낸다.
+
+## Rationale
+
+### 응답은 커밋 뒤, 노드 실패 이벤트 앞에 보낸다
+
+결정일: 2026-12-04
+
+재개 턴 에러에도 고객에게 고정 안내를 보낸다. 안내는 실패 마감 트랜잭션이 커밋된 뒤, `execution.node.failed` 보다 먼저 보낸다.
+
+- 웹채팅과 EIA 알림 웹훅은 `execution.ai_message` 로 응답을 받는다. 이 이벤트가 없으면 고정 안내가 고객에게 닿지 않고 고객은 응답 없이 끊긴다.
+- 이벤트는 커밋한 뒤에 보낸다는 원칙([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 1)을 지킨다. 저장된 턴의 안내만 고객에게 간다.
+- 편집기가 `execution.node.failed` 로 `system_error` 항목을 붙이는 경우에도 안내가 먼저 와야 대화 화면에서 안내 뒤에 에러 항목이 놓인다.
+- 기각: 노드가 턴 에러를 넘기기 전에 안내를 직접 보내는 안. 저장 전에 나가므로 규칙 1 을 어긴다. 동시에 들어온 중지로 마감이 적용되지 않으면 저장되지 않은 턴의 안내가 고객에게 보인다.
+- 기각: 지금처럼 `execution.node.failed` 만 보내는 안. 고객 표면에 안내 문구가 닿을 길이 없다.
+
+### 턴 끝 기록은 실패한 노드 실행과 같은 트랜잭션에 넣는다
+
+결정일: 2026-12-04
+
+SOP 추적 이벤트는 노드 실행을 `failed` 로 저장하는 트랜잭션에 함께 넣는다. 실행 마감의 조건부 UPDATE 와는 묶지 않는다.
+
+- LLM 호출 기록은 에러 출력 안에 있어 노드 실행과 함께 저장된다. 추적도 같은 커밋에 들어가야 `llm` 이벤트의 `callIndex` 가 가리키는 항목이 늘 있다. 추적을 턴 끝 저장과 묶는 근거는 [SOP 추적 이벤트 — Rationale](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#rationale)에 있다.
+- 동시 중지로 마감이 거절되면 추적도 함께 쓰이지 않는다. 거절을 따로 처리하지 않아도 노드 실행 없이 추적만 남는 일이 없다.
+- 기각: 실패 마감 뒤에 추적을 따로 저장하는 안. 두 저장 사이에 프로세스가 죽으면 노드 실행에는 LLM 호출 기록이 있는데 추적이 없다.
+- 기각: 실행 마감의 조건부 UPDATE 와 같은 트랜잭션에 넣는 안. 노드 실행과 다른 커밋이 되어 위 기각안과 같은 틈이 생긴다.
