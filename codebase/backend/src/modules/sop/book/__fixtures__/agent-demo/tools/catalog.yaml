@@ -1,0 +1,302 @@
+# tool 카탈로그 (ADR-002 D8 · ADR-008)
+# access: owner 인 도구는 owner.class / owner.via 로 도메인 온톨로지를 참조한다.
+tools:
+  - id: orders.get
+    type: read
+    description: 주문번호로 주문을 조회한다. 타인의 주문은 찾을 수 없다고 답한다.
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      주문번호: { kind: string }
+    output:
+      주문번호: { kind: string }
+      구매일: { kind: string }
+      상품: { kind: string }
+      결제수단: { kind: string }
+      보증만료일: { kind: string }
+      상태: { kind: string }
+      수량: { kind: number }
+      금액: { kind: number }
+
+  - id: orders.listByCustomer
+    type: read
+    description: 요청 주체의 주문 목록
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input: {}
+    output: {}
+    # 목록 행의 필드 — 시스템 식별자가 있으면 internal 로 표시한다 (ADR-034 보강)
+    rows:
+      id: { kind: string }
+      주문번호: { kind: string }
+      상품: { kind: string }
+      구매일: { kind: string }
+      결제수단: { kind: string }
+      상태: { kind: string }
+
+  - id: orders.createReturn
+    type: create
+    description: 반품을 접수한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      reason: { kind: enum, values: [하자, 단순변심] }
+      refund: { kind: enum, values: [CARD, POINT, BANK] }
+      memo: { kind: text }
+    output:
+      id: { kind: string }
+
+  - id: orders.createExchange
+    type: create
+    description: 교환을 접수한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      reason: { kind: enum, values: [하자] }
+    output:
+      id: { kind: string }
+
+  - id: service.createRepair
+    type: create
+    description: A/S 를 접수한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      symptom: { kind: string }
+      memo: { kind: text }
+    output:
+      id: { kind: string }
+
+  - id: logistics.schedulePickup
+    type: create
+    description: 수거를 예약한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      date: { kind: string }
+    output:
+      id: { kind: string }
+      날짜: { kind: string }
+
+  - id: knowledge.search
+    type: read
+    description: 정책·안내 문서를 검색한다. 개인 데이터는 담기지 않는다.
+    access: public
+    requiredRoles: []
+    # 문서를 돌려준다 — runner 가 모델의 knowledge.search.topK 를 넘기고 문서는 응답의 데이터 경계로 보낸다 (ADR-011 보강)
+    returns: knowledge
+    input:
+      query: { kind: string }
+      # 검색을 선언하지 않은 모델이 부르면 없다 — 그때는 도구의 기본값을 쓴다
+      topK: { kind: number, optional: true }
+    output: {}
+
+  # ── 주문 · 배송 ──
+  - id: orders.track
+    type: read
+    description: 배송 상태와 운송장을 조회한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      주문번호: { kind: string }
+    output:
+      주문번호: { kind: string }
+      상태: { kind: string }
+      운송장: { kind: string }
+      배송지: { kind: string }
+
+  - id: orders.changeAddress
+    type: update
+    description: 배송지를 바꾼다. 배송이 시작되기 전에만 된다.
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      address: { kind: string }
+    output:
+      id: { kind: string }
+      배송지: { kind: string }
+
+  - id: orders.cancel
+    type: update
+    description: 주문을 취소한다. 배송 준비 단계에서만 된다.
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      reason: { kind: enum, values: [단순변심, 배송지연, 오주문] }
+    output:
+      id: { kind: string }
+      환불예정액: { kind: number }
+
+  # ── 반품 · 환불 ──
+  - id: orders.createPartialReturn
+    type: create
+    description: 주문의 일부 수량만 반품한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      quantity: { kind: number }
+      reason: { kind: enum, values: [하자, 단순변심] }
+    output:
+      id: { kind: string }
+      반품수량: { kind: number }
+
+  - id: refunds.status
+    type: read
+    description: 환불 진행 상태를 조회한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      주문번호: { kind: string }
+    output:
+      단계: { kind: string }
+      예상완료일: { kind: string }
+
+  # ── A/S ──
+  - id: service.trackRepair
+    type: read
+    description: 수리 접수 건의 진행 상태를 조회한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      주문번호: { kind: string }
+    output:
+      단계: { kind: string }
+      예상완료일: { kind: string }
+
+  # ── 상품 · 재고 ──
+  - id: products.get
+    type: read
+    description: 상품의 재고와 가격을 조회한다. 개인 데이터가 아니라 누구나 볼 수 있다.
+    access: public
+    requiredRoles: []
+    input:
+      상품: { kind: string }
+    output:
+      상품: { kind: string }
+      제품군: { kind: string }
+      재고: { kind: number }
+      가격: { kind: number }
+
+  - id: stock.notify
+    type: create
+    description: 재입고 알림을 신청한다
+    access: public
+    requiredRoles: [customer]
+    input:
+      product: { kind: string }
+    output:
+      id: { kind: string }
+      상품: { kind: string }
+
+  # ── 결제 ──
+  - id: payments.retry
+    type: update
+    description: 실패한 결제를 다시 시도한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      method: { kind: enum, values: [CARD, POINT, BANK] }
+    output:
+      id: { kind: string }
+      상태: { kind: string }
+
+  - id: receipts.issue
+    type: create
+    description: 영수증을 발급한다
+    access: owner
+    owner: { class: 주문, via: customerId }
+    requiredRoles: [customer]
+    input:
+      orderId: { kind: string }
+      form: { kind: enum, values: [소득공제, 지출증빙] }
+    output:
+      id: { kind: string }
+      종류: { kind: string }
+
+  # ── 회원 · 계정 ──
+  # access: role 인 첫 도구. 소유권이 아니라 역할이 문을 지킨다 (불변식 14)
+  - id: accounts.get
+    type: read
+    description: 계정 상태를 조회한다
+    access: owner
+    owner: { class: 회원, via: id }
+    requiredRoles: [customer]
+    input: {}
+    output:
+      # 시스템 회원 id — 잠금 해제 · 정보 변경에 넘기지만 고객에게 말할 값이 아니다 (ADR-034)
+      id: { kind: string, internal: true }
+      계정상태: { kind: string }
+      등급: { kind: string }
+
+  - id: accounts.unlock
+    type: update
+    description: 잠긴 계정을 푼다. 담당자만 할 수 있다.
+    access: role
+    requiredRoles: [approver]
+    input:
+      customerId: { kind: string }
+    output:
+      id: { kind: string }
+      계정상태: { kind: string }
+
+  - id: accounts.updateInfo
+    type: update
+    description: 회원 정보를 바꾼다. 담당자 확인을 거친다.
+    access: role
+    requiredRoles: [approver]
+    input:
+      customerId: { kind: string }
+      field: { kind: enum, values: [연락처, 이메일, 주소] }
+      value: { kind: string }
+    output:
+      id: { kind: string }
+      바뀐필드: { kind: string }
+
+  # ── 혜택 ──
+  - id: coupons.listByCustomer
+    type: read
+    description: 요청 주체의 쿠폰 목록
+    access: owner
+    owner: { class: 회원, via: id }
+    requiredRoles: [customer]
+    input: {}
+    output: {}
+    rows:
+      id: { kind: string }
+      코드: { kind: string }
+      이름: { kind: string }
+      할인: { kind: number }
+      만료일: { kind: string }
+      상태: { kind: string }
+
+  - id: points.get
+    type: read
+    description: 적립금 잔액을 조회한다
+    access: owner
+    owner: { class: 회원, via: id }
+    requiredRoles: [customer]
+    input: {}
+    output:
+      적립금: { kind: number }
+      등급: { kind: string }

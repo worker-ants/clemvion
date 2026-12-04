@@ -1,0 +1,255 @@
+---
+id: "CLE-SOP-TURN-RESIL"
+title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
+type: "design"
+version: 1
+status: "approved"
+requirements: []
+basis_superseded: false
+parent: "CLE-SOP-TURN"
+ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
+area: "CLE-SOP"
+content_hash: "bce381fb685afa9b0ace7b1f7ae4eb0515a57993c074fc78dec3dec6d2d3d0c7"
+read_as: "approved_fallback"
+task: "CLE-T-E4BB5R"
+source_paths: []
+mirror_sha256: "b09a59e9c841e5727b8eaadb05306cdef3f4960ee413c1c4691a3375b459de10"
+etag: "sha256-238ef126965c4e7697578f4ed171bc8f79c16f964f4250c38c1893296a7ceb79"
+---
+## 개요
+
+이 문서는 [SOP 턴 처리](CLE-SOP-TURN.md)의 하위 문서다. 턴과 세션의 한도, 체크포인트에 남기는 상태, 크래시 뒤 턴 재처리, runner 모듈의 경계를 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
+
+runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않고 턴 함수의 반환값으로 돌려준다. 저장과 직렬화는 노드와 실행 엔진이 맡는다.
+
+## 한도
+
+| 한도 | 기본값 | 설정 위치 | 닿으면 |
+| --- | --- | --- | --- |
+| 턴당 이동 수 | 10 | 노드 설정 `maxTransitionsPerTurn` | `limit` 넘김 |
+| 턴당 LLM 호출 수 | 30 | `SOP_MAX_LLM_CALLS_PER_TURN` | `limit` 넘김 |
+| 요청 건 재진입 수 | 5 | `SOP_MAX_REENTRIES` | `limit` 넘김 |
+| 같은 값 되묻기 수 | 2 | `SOP_MAX_REASKS` | `validation_failed` 넘김 |
+| 동시에 진행하는 요청 건 수 | 3 | `SOP_MAX_ACTIVE_CASES` | 새 요청 건을 대기열에 둔다 |
+| 최대 턴 수 | 30 | 노드 설정 `maxTurns` | `max_turns` 로 끝난다 |
+| 세션 LLM 호출 수 | 없음 | `SOP_MAX_LLM_CALLS_PER_SESSION` | `max_turns` 로 끝난다 |
+| 도구 호출 시한 | 30초 | 노드 설정 `toolTimeoutSec` | 실행기가 분류한다 |
+| LLM 호출 시한 | 60초 | `SOP_LLM_CALL_TIMEOUT_MS` | `timeout` 분류 |
+| 개념 · 절차 후보 수 | 20 | `SOP_CANDIDATE_CLASSIFY_LIMIT` | 넘으면 임베딩 유사도로 추린다 |
+| 개념 관계 깊이 | 2 | `SOP_RELATION_MAX_HOPS` | 더 깊은 관계는 따라가지 않는다 |
+| LLM 에 넣는 대화 기록 수 | 20 | `SOP_HISTORY_MESSAGES` | 오래된 기록부터 뺀다 |
+| 실행 활성 시간 | 30분 | `EXECUTION_MAX_ACTIVE_RUNNING_MS` | 실행이 실패로 끝난다 |
+
+- `SOP_*` 는 서버 설정이다. 노드 설정 항목과 값 범위는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- 이동은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)의 다음 절차 · 재실행 · 재진입이다. 재시도로 같은 action 을 다시 부르는 것도 재실행으로 센다.
+- 후보를 추리는 규칙과 관계 깊이는 [후보 절차 검색](CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)과 [절차 선택](CLE-SOP-TURN-CASE.md#절차-선택-3단계)에 있다. 대화 기록 수는 [LLM 연산 「대화 기록」](CLE-SOP-TURN-LLM.md#대화-기록)이 쓴다.
+
+### 세는 법
+
+- 행동하기 전에 센다. 한도가 N 이면 N 번까지 하고 N+1 번째를 하기 전에 멈춘다.
+- LLM 호출 수는 `LlmPort` 호출 하나를 한 번으로 센다. 어댑터 안의 재시도는 세지 않는다.
+- 임베딩 호출은 세지 않는다.
+- 한도에 실제로 닿아 멈췄을 때만 `limit` 으로 넘긴다. 마지막 허용 행동으로 일이 끝났으면 넘기지 않는다.
+- 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수와 되묻기 수는 요청 건이 끝날 때까지 센다. 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다.
+- 최대 턴 수 0 은 제한 없음이다.
+
+### 실행 활성 시간 한도와의 관계
+
+- 고객 메시지나 카드 응답을 기다리는 시간은 실행 활성 시간에 들지 않는다([실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md)). 턴 처리 시간만 쌓인다.
+- 그래서 대화가 길어도 턴 처리 시간이 짧으면 실행 한도에 닿지 않는다. 긴 대화는 최대 턴 수와 세션 LLM 호출 수로 끝낸다.
+- 한도에 닿으면 실행 엔진이 실행을 실패로 끝낸다. 이것은 턴 결과가 아니고 노드 포트로도 나가지 않는다. 진행 중인 턴은 아래 「진행 중인 턴과 실행 종결」대로 끝까지 돈다.
+
+### 진행 중인 턴과 실행 종결
+
+SOP 노드의 턴은 모두 재개 턴이다. 엔진은 재개 턴에 취소 신호를 넘기지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다.
+
+- 진행 중인 턴은 LLM 호출 시한(`SOP_LLM_CALL_TIMEOUT_MS`)과 도구 호출 시한(`toolTimeoutSec`) 안에서 끝까지 돈다. 그 사이 쓰기 도구 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 [실행 키](#실행-키)와 [대상 잠금](CLE-SOP-TOOL-CALL.md#대상-잠금)이 막는다.
+- 턴이 끝나면 노드가 체크포인트 · 추적 이벤트 · `turnDebug` 를 한 트랜잭션으로 저장한다([턴 처리](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리) 7단계). 이 저장은 park·재개 짝 전이의 종결 가드 아래 있다([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13). 실행이 이미 종결됐으면 저장은 반영되지 않는다.
+- 저장이 반영되지 않은 턴은 추적 이벤트와 `turnDebug` 도 체크포인트와 함께 남지 않는다. 호출 기록(`sop_tool_call`)과 `llm_usage_log` 는 호출할 때 따로 남으므로 남는다.
+- 노드 실행과 실행의 상태는 엔진 규칙([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 10 · 12 · 13, [실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md))을 따른다. 이 문서는 그 규칙을 다시 정하지 않는다.
+- 턴 맥락의 `signal` 은 엔진이 신호를 넘기는 경우를 위한 계약이다. 지금은 넘기는 쪽이 없다. 근거와 대가는 [재개 턴의 취소는 턴 경계에서 처리한다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-턴의-취소는-턴-경계에서-처리한다)에 있다.
+
+## 체크포인트
+
+### 저장하는 것
+
+runner 상태는 노드의 재개 체크포인트(`_resumeCheckpoint`)에 들어간다. 별도 테이블을 두지 않는다. 체크포인트에는 노드가 두는 필드와 runner 가 돌려준 `state` 가 함께 있다. 노드가 두는 필드는 [실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)가 정한다.
+
+| 노드가 두는 필드 | 내용 |
+| --- | --- |
+| `sopStateVersion` | 상태 형식 버전. 읽을 수 없는 버전이면 엔진의 재개 정리를 따른다([rehydration 실패](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#rehydration-실패)) |
+| `state` | runner 가 돌려준 상태. 아래 표 |
+| 그 밖의 필드 | 세션 ID · 토큰 누계 · 턴 디버그 기록 등. 노드 문서가 정한다 |
+
+runner 의 `state` 는 아래 필드로 이뤄진다.
+
+| 필드 | 내용 |
+| --- | --- |
+| `lastVersion` | 마지막 턴에 쓴 승인 버전 |
+| `cases` | 요청 건 목록. 값 · 출처 · 보류 action · 실행 기록 포함 |
+| `locks` | 세션이 가진 잠금 |
+| `counters` | 턴 수 · 세션 LLM 호출 수 |
+| `history` | 대화 기록. 최근 `SOP_HISTORY_MESSAGES` 개 |
+| `pendingInput` | 지금 기다리는 입력의 종류. 메시지 · 확인 카드 · 선택지 |
+
+### 저장하지 않는 것
+
+- 실행 식별 필드. 재개할 때 실행 엔진이 다시 만든다([식별 필드 불변식](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#식별-필드-불변식)).
+- principal. 엔진이 실행 입력의 검증된 고객 식별로 만들어 노드 핸들러 맥락의 `principal` 로 넘기고 노드가 턴마다 턴 맥락에 넣는다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)).
+- 연결 맵 · 모델 설정. 노드 설정과 워크스페이스 설정에서 다시 읽는다.
+- 절차집 본문과 개념 · 진입 절차 벡터. 승인 버전 번호만 남기고 본문과 벡터는 캐시에서 읽는다.
+
+### 저장 시점
+
+- 턴 전 상태는 실행 엔진이 재개할 때 남기는 `resumed` 스냅샷이다.
+- 턴이 끝나면 새 상태를 대기 체크포인트로 남긴다.
+- 턴 중간에는 저장하지 않는다. 예외는 실행기가 쓰기(생성 · 수정 · 삭제) 호출을 시작할 때 남기는 시작 기록 하나다. 이 기록은 실행기가 자기 장부에 둔다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
+- 추적 이벤트도 턴 중간에 저장하지 않는다. runner 가 턴 동안 쌓아 `trace` 로 돌려주고 노드가 턴 끝에 체크포인트와 같은 트랜잭션으로 저장한다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)). 노드를 끝내는 턴이면 노드 출력을 남길 때 함께 저장한다.
+- 그래서 턴 처리 중 워커가 죽으면 그 턴의 추적은 남지 않는다. 다시 돌린 턴의 추적이 남는다. 턴이 중간에 끊기는 것은 이렇게 워커가 죽은 경우뿐이다([진행 중인 턴과 실행 종결](#진행-중인-턴과-실행-종결)).
+- 체크포인트 허용 목록에 SOP 노드를 올려야 재개할 수 있다. 올리지 않으면 재개는 엔진의 재개 정리(`RESUME_INCOMPATIBLE_STATE`)로 끝난다([rehydration 실패](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#rehydration-실패)). 체크포인트에 기한은 없다.
+
+## 턴 재처리
+
+### 크래시 재구동
+
+턴 처리 중에 워커가 죽으면 재구동이 `resumed` 스냅샷에서 그 턴을 다시 돌린다([크래시 재구동](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#크래시-재구동에서-처리-중이던-턴을-다시-돌린다)).
+
+- 다시 돌리는 턴은 같은 입력으로 처음부터 간다. LLM 호출과 읽기 도구 호출은 한 번 이상 일어날 수 있다.
+- 입력은 스냅샷에 남은 재개 입력(`output.interaction`)에서 다시 만든다. 메시지와 선택 응답은 메시지 원문에서, 확인 카드 응답은 `formData` 에서 [턴 처리](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리) 2단계와 같은 규칙으로 runner 입력을 만든다. 그래서 카드 응답의 재개 입력에는 `version` · `changes` 까지 runner 입력에 쓰는 값이 모두 남아야 한다.
+- 입력은 상태에 두 번 들어가지 않는다. runner 는 스냅샷 체크포인트의 턴 이전 상태에서 시작하고 그 턴 안에서 입력을 `history` 에 한 번 더한다.
+- 쓰기 호출은 실행 키로 중복을 막는다. 실행기는 실행 키의 장부 상태로 답한다.
+
+| 같은 키의 장부 상태 | 실행기의 답 | runner |
+| --- | --- | --- |
+| 성공 | 기록한 성공 결과를 다시 돌려준다(`replayed: true`) | 성공으로 이어 간다 |
+| 시작함 · 결과 모름 | `unknown_outcome`(`SOP_TOOL_ALREADY_STARTED`) | [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md#결과-검증-7단계)의 반응표대로 다룬다 |
+| 실행되지 않음 | 같은 키로 다시 보낸다 | 보통 결과로 받는다 |
+
+- 스냅샷이 없거나 재구동이 다시 돌릴 대상으로 고르지 않으면 노드가 처음부터 다시 시작한다. 이때 요청 건은 남지 않는다. 대상을 고르는 조건은 실행 영역이 정한다.
+- 재구동은 새 노드 실행 행을 만든다. 행의 PK 가 바뀐다.
+
+### 실행 키
+
+쓰기(생성 · 수정 · 삭제) action 은 실행 키(`actionKey`)를 실행기에 넘긴다. 실행기는 실행 키 없는 쓰기 호출을 받지 않는다.
+
+| 구성 | 내용 |
+| --- | --- |
+| executionId | 실행 |
+| nodeId | SOP 노드 |
+| caseId | 요청 건. 형식은 [ID 형식](CLE-SOP-TURN-CASE.md#id-형식)을 따른다 |
+| pendingActionId | 보류 action. 쓰기 action 은 늘 확인 이상이라 보류 action 이 있다. 형식은 요청 건 ID 와 같다 |
+
+- 노드 실행 행의 PK 는 넣지 않는다. 재구동에서 바뀌어 같은 action 이 다른 키를 얻는다.
+- 같은 action 의 재시도는 같은 키를 쓴다. 재시도인지 새 action 인지를 키로 구분한다.
+- 실행기가 키를 장부에 남기고 중복을 판정한다.
+- 쓰기 action 은 대상 키(`targetKey`)도 넘긴다. action 의 `idempotencyKey` 에 적힌 값들을 적힌 순서대로 넣는다. 실행기는 이 키로 다른 action 이 같은 대상을 겹쳐 바꾸는 것을 막는다. 같은 대상에 시작했거나 결과를 모르는 다른 호출 기록이 잠금 시간 안에 있으면 보내지 않고 `unavailable`(`SOP_TOOL_TARGET_BUSY`)로 돌려준다([대상 잠금](CLE-SOP-TOOL-CALL.md#대상-잠금)). runner 는 다른 `unavailable` 과 같이 반응한다.
+
+### 남는 위험
+
+- 두 워커가 같은 턴을 동시에 처리하는 경합은 실행 엔진의 문제로 남는다([남은 zombie race](../CLE-EXEC/CLE-EXEC-RECOVERY-REDRIVE.md#남은-zombie-race)). 실행 키가 쓰기 호출의 중복을 막는다. 응답이 두 번 나갈 수는 있다.
+
+## 모듈 경계
+
+### 포트
+
+| agent-demo | runner 포트 | clemvion 구현 |
+| --- | --- | --- |
+| `LlmPort` | `LlmPort` | SOP LLM 어댑터([LLM 연산](CLE-SOP-TURN-LLM.md)) |
+| `ToolPort` | `ToolPort` | [SOP 도구 실행기](CLE-SOP-TOOL.md) |
+| `GraphIndex` | `BookPort` | 승인 버전 캐시([절차집](CLE-SOP-BOOK.md)). 개념 · 진입 절차 벡터와 그 임베딩 설정 ID · 모델도 함께 준다([승인 버전 저장 구조](CLE-SOP-BOOK.md#procedure_book_version)) |
+| `EmbeddingPort` | `EmbeddingPort` | 승인 버전에 기록한 임베딩 설정으로 메시지 벡터만 만든다([임베딩을 쓸 수 없을 때](CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)) |
+| `EventBus` | `TracePort` | 턴 동안 추적을 쌓는다. 저장은 노드가 한다([SOP 추적과 평가](CLE-SOP-EVAL.md)) |
+| `SessionRepository` | 없음 | 상태를 노드에 돌려준다 |
+| `SessionLease` | 없음 | 실행 엔진의 세그먼트 직렬화 |
+| `KnowledgeStore` | 없음 | 2단계 |
+| (시계) | `Clock` | 서버 시각. 재생에서는 기록한 시각 |
+
+- runner 는 포트 밖의 것을 부르지 않는다. DB · 큐 · NestJS 서비스에 직접 닿지 않는다.
+- 평가의 재생은 같은 runner 에 기록 포트를 꽂아 돌린다.
+
+### 턴 함수
+
+`runTurn(state, input, ctx, ports)` 가 `{ state, reply, outcome, trace }` 를 돌려준다.
+
+| 입력 종류 | 모양 |
+| --- | --- |
+| 메시지 | `{ kind: 'message', text }` |
+| 확인 카드 응답 | `{ kind: 'confirmation', caseId, actionId, version, decision, changes? }` |
+| 선택 응답 | `{ kind: 'choice', caseId, procedureId }` |
+
+- 채널의 대화 종료 명령은 노드가 받아 runner 를 부르지 않고 `user_ended` 로 끝낸다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
+- `outcome` 은 턴 결과다. 종류와 우선순위는 부모 문서의 [턴 결과](CLE-SOP-TURN.md#턴-결과)에 있다.
+- `state` 는 다음 체크포인트에 들어갈 상태다. runner 가 저장하지 않는다.
+- `trace` 는 턴 동안 쌓인 추적 이벤트다. 이벤트 이름과 필드는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한다.
+
+### 턴 맥락
+
+| 필드 | 쓰는 곳 |
+| --- | --- |
+| nodeId · nodeExecutionId · workflowId · executionId | 실행기 입력, 실행 키, 사용량 귀속, 추적 |
+| workspaceId | 절차집 · 연결 · 임베딩 설정 범위, 실행기 입력 |
+| dryRun | 실행기에 그대로 넘긴다 |
+| signal | 엔진이 넘긴 노드 취소 신호. 지금은 넘기는 쪽이 없다. 있으면 시한과 묶어 모든 포트 호출에 넘기고 중단되면 새 호출을 시작하지 않는다 |
+| principal | 조회 입력의 `$principal.userId`, 공개 도구 판정, 실행기 입력 |
+| connections | 실행기에 넘기는 연결 맵 |
+| limits | 위 한도표의 값 |
+
+### 직렬화
+
+- 한 세션의 턴은 한 번에 하나만 돈다. 재개는 `execution-continuation` 큐로 들어오고 실행 엔진이 실행마다 세그먼트를 하나씩 돌린다([세그먼트 직렬화 불변식](../CLE-EXEC/CLE-EXEC-WORKER.md#세그먼트-직렬화-불변식)).
+- runner 는 잠금이나 lease 를 따로 두지 않는다. 턴 처리 중에 들어온 메시지는 다음 재개로 처리된다([재개 처리](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md)).
+
+## Rationale
+
+### runner 상태는 체크포인트에 둔다
+
+결정일: 2026-12-03
+
+- 실행 엔진의 체크포인트는 재개 · 재구동 · 스냅샷을 이미 보장한다. 별도 테이블을 두면 두 저장소의 상태를 맞추는 규칙을 새로 만들어야 한다.
+- 요청 건과 잠금은 한 세션 안에서만 의미가 있다. 세션을 넘어 조회할 일이 1단계에는 없다.
+- 체크포인트는 평문으로 저장된다. 이 상태에는 대화 기록과 도구 응답에서 온 주문 · 회원 정보가 들어간다. 대화 메시지가 이미 평문으로 남는다는 기존 근거([입력 대기와 재개 「`_resumeCheckpoint` 를 남긴다」](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#rationale))를 따르고 이 범위까지 받아들인다. principal 과 식별 필드는 넣지 않는다.
+- 기각: 요청 건 · 잠금 테이블을 두는 안. 세션을 넘는 조회와 운영 화면이 필요해지면 그때 다시 본다.
+
+### 실행 키에 노드 실행 행 PK 를 넣지 않는다
+
+결정일: 2026-12-03
+
+- 크래시 재구동이 새 행을 만들어 PK 가 바뀐다. PK 를 넣으면 다시 돌린 턴의 쓰기 호출이 새 키를 얻어 중복 실행된다.
+- 실행 · 노드 · 요청 건 · 보류 action 은 재구동해도 같다.
+- 기각: 호출마다 무작위 키를 만들어 체크포인트에 남기는 안. 턴 중간에 저장하지 않으므로 다시 돌린 턴이 키를 잃는다.
+
+### runner 는 상태를 저장하지 않고 돌려준다
+
+결정일: 2026-12-03
+
+- 저장 시점이 실행 엔진의 체크포인트와 하나로 맞는다. 턴 처리 중 일부만 저장된 상태가 생기지 않는다.
+- 같은 runner 로 실행 · 평가 재생을 돌릴 수 있다. 재생은 상태를 저장하지 않는다.
+- 기각: agent-demo 처럼 runner 가 `SessionRepository` 로 저장하는 안. 저장 경로가 둘이 된다.
+
+### 추적 이벤트는 턴 끝에 체크포인트와 함께 저장한다
+
+결정일: 2026-12-03
+
+추적 이벤트는 턴 동안 쌓아 두고 턴 끝 체크포인트와 같은 트랜잭션으로 저장한다. 단계마다 따로 저장하지 않는다.
+
+- 같은 트랜잭션이면 추적과 상태가 어긋나지 않는다. 추적에는 있는데 상태에는 없는 요청 건이 생기지 않는다.
+- 크래시 재구동은 턴을 처음부터 다시 돌린다. 단계마다 저장하면 죽은 턴의 추적과 다시 돌린 턴의 추적이 함께 남아 같은 턴이 두 번 기록된다.
+- 기각: 단계 경계마다 저장하는 안. 위 둘째 이유와 함께 턴마다 DB 쓰기가 단계 수만큼 늘어난다.
+
+### 턴당 LLM 호출 한도는 서버 설정이다
+
+결정일: 2026-12-03
+
+- 턴당 LLM 호출 수는 비용과 지연의 상한이다. 워크스페이스가 워크플로마다 늘리면 운영자가 상한을 보장할 수 없다.
+- 턴당 이동 수는 절차집 모양에 따라 달라서 노드 설정으로 둔다.
+- 기각: 둘 다 노드 설정으로 두는 안. 위 첫째 이유로 받지 않는다.
+
+### 크래시 재생 입력은 스냅샷의 재개 입력에서 다시 만든다
+
+결정일: 2026-12-04
+
+다시 돌리는 턴의 입력은 스냅샷의 재개 입력(`output.interaction`)에서 보통 턴과 같은 규칙으로 만든다. 메시지 · 확인 카드 응답 · 선택 응답 모두 같다.
+
+- 멀티턴 AI 노드의 재생 결정([재개 턴 중 크래시한 멀티턴 AI 노드는 그 턴을 다시 돌린다](../CLE-EXEC/CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다))은 그 턴의 사용자 메시지가 스냅샷 대화 끝에 이미 있다고 보고 메시지를 두 번 더하지 않게 한다. SOP 의 확인 카드 응답은 메시지가 아니라 `formData` 로 온다. 그래서 메시지 목록이 아니라 재개 입력에서 다시 만든다.
+- runner 의 대화 기록은 체크포인트의 `history` 이고 스냅샷의 체크포인트는 턴 이전 상태다. 재생 턴도 입력을 한 번만 더하므로 「두 번 더하지 않는다」는 불변식이 세 입력 모두에 성립한다.
+- 기각: 재생용 입력을 체크포인트에 따로 남기는 안. 턴을 시작할 때 저장이 하나 늘고 같은 입력이 재개 입력과 두 곳에 생긴다.

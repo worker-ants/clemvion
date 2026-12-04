@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT"
 title: "실행 컨텍스트"
 type: "convention"
-version: 13
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "cd57b8aee7fc91a014c27a93a499ed7609c77c769f8cdba2d5d2248f216cb020"
+content_hash: "d5eb25f16343baaf4df29469930c39875409524c7504ca6b3d03b3a16275a4fb"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-E4BB5R"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "add6232619eaac0a37c10159d624decb5de14d03ea72ad56bdd0a4f42b226dc5"
-etag: "sha256-09e5e4a65dc620e9375a93cece24c07592f15da9c237f8d9d5f909ed21a6d869"
+mirror_sha256: "0e5cbcd73038e846352bb882ca806d559d362c3e59a22b48698811f42c311911"
+etag: "sha256-d12f3f62f327f508f8a56ce6069d86c0d4e45cf0c8a9fc9a556e5a93177a6b40"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -59,6 +59,7 @@ etag: "sha256-09e5e4a65dc620e9375a93cece24c07592f15da9c237f8d9d5f909ed21a6d869"
 3. **선택 필드 늘리기 금지**: 새로 여러 기능이 함께 쓰는 기능을 더할 때 `ExecutionContext` 에 선택 필드를 바로 늘리지 않는다.
    - 모든 노드가 쓰는 기능이면 `ExecutionContext` 에 더하고 `node-handler.interface.ts` 를 고치고 이 문서에 분류 근거를 적는다.
    - 특정 컨테이너나 기능에 한정되면 `XBranchContext extends ExecutionContext` 로 확장한다(규칙 2).
+   - 한 노드 종류만 읽고 엔진이 서버가 검증한 값으로 채우는 필드는 그 노드 전용 확장 인터페이스(`extends ExecutionContext`)에 둔다. 엔진은 그 노드를 실행하거나 재개할 때만 채우고 요청 원문은 넣지 않는다. 이 갈래의 필드는 SOP 에이전트 노드의 `principal` 하나다(예정, SOP 에이전트 노드 구현 때). 분류 근거는 [Rationale](#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)에 있다.
    - 기존 필드(`abortSignal`, `rawConfig`, `recursionDepth` 등)는 도입 때의 근거를 각자 갖고 있다. 이 규칙은 그 필드들을 옮기라는 뜻이 아니고 **앞으로 더하는 필드**에 적용한다.
 4. **엔진 내부 필드(`_` 접두)**: 노드 핸들러가 **읽지 않고** 엔진의 그래프 순회와 컨텍스트 라우팅에만 쓰는 상태는 `_` 접두로 표시한다. `node-handler.interface.ts` 에 `_` 접두 선택 필드로 두되 핸들러 계약 표면에는 넣지 않는다. 안정 핵심도 컨테이너 전용도 아닌 엔진 전용 범주다.
    - `_executedNodes`: 서브 워크플로우 인라인 순회에서 이미 실행한 노드 집합.
@@ -84,6 +85,7 @@ etag: "sha256-09e5e4a65dc620e9375a93cece24c07592f15da9c237f8d9d5f909ed21a6d869"
 | 모든(또는 대부분의) 노드가 읽는가? | `ExecutionContext` 에 더한다 | 아래로 |
 | 특정 컨테이너 안의 분기에서만 뜻이 있는가? | `XBranchContext extends ExecutionContext` 로 분리한다(규칙 2) | 아래로 |
 | 여러 기능이 함께 쓰지만 일부 노드만 읽는가? (예: 취소) | `ExecutionContext` 의 **선택** 필드로 두고 동작 계약은 별도 best-effort 규약 문서에 맡긴다 | 아래로 |
+| 한 노드 종류만 읽고 엔진이 서버가 검증한 값으로 채우는가? (예: SOP 에이전트 노드의 `principal`, 예정) | 그 노드 전용 확장 인터페이스(`extends ExecutionContext`)의 필드로 둔다. 엔진이 그 노드를 실행하거나 재개할 때만 채운다(규칙 3) | 아래로 |
 | 핸들러가 읽지 않고 엔진 순회·라우팅에만 쓰는가? | `_` 접두 엔진 내부 필드(규칙 4). 인터페이스에 선택 필드로 두고 핸들러 계약에 노출하지 않는다 | 다시 검토 |
 
 ### 진단 로그
@@ -166,7 +168,7 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 
 ## 미결 사항
 
-- **`ExecutionContext.triggerData` 의 분류**: [표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 의 Rationale 은 `triggerData` 를 어떤 노드 핸들러도 직접 읽지 않는 resolver 전용 원천이라고 설명한다. 이 규약의 규칙 4 와 결정 표는 핸들러가 읽지 않는 필드를 `_` 접두 엔진 내부 필드로 두라고 하고 규칙 3 은 새 필드의 분류 근거를 이 문서에 적으라고 한다. 현재 코드의 필드 이름은 접두 없는 `triggerData` 이고 이 규약과 컨텍스트 구조 표 어디에도 기록이 없다. `triggerData` 를 규칙 4 의 예외로 등재할지, `_triggerData` 로 바꿀지 결정해야 한다. 같은 결정이 [표현식 언어](../CLE-WF/CLE-WF-EXPR.md#미결-사항) 의 미결 사항에도 올라 있다. 결정하면 분류 근거는 규칙 3 에 따라 이 문서에 적는다.
+- **`ExecutionContext.triggerData` 의 분류**: [표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 의 Rationale 은 `triggerData` 를 어떤 노드 핸들러도 직접 읽지 않는 resolver 전용 원천이라고 설명한다. 이 규약의 규칙 4 와 결정 표는 핸들러가 읽지 않는 필드를 `_` 접두 엔진 내부 필드로 두라고 하고 규칙 3 은 새 필드의 분류 근거를 이 문서에 적으라고 한다. 현재 코드의 필드 이름은 접두 없는 `triggerData` 이고 이 규약과 컨텍스트 구조 표 어디에도 기록이 없다. `triggerData` 를 규칙 4 의 예외로 등재할지, `_triggerData` 로 바꿀지 결정해야 한다. 같은 결정이 [표현식 언어](../CLE-WF/CLE-WF-EXPR.md#미결-사항) 의 미결 사항에도 올라 있다. 결정하면 분류 근거는 규칙 3 에 따라 이 문서에 적는다. SOP 에이전트 노드의 `principal`(규칙 3, 예정)은 `triggerData` 를 핸들러에 여는 필드가 아니어서 「어떤 핸들러도 `triggerData` 를 읽지 않는다」는 이 항목의 전제는 그대로다.
 
 ## 구현 위치
 
@@ -226,3 +228,17 @@ Code 노드는 `$vars` 를 통째로 바꿔 넣으므로 사용자 코드가 `$v
 결정일: 2026-10-25
 
 `nodeId` 는 코드에 이미 있는 선택 필드(`node-handler.interface.ts`)인데 이 표에 없었다. NERV Task `CLE-T-MG0EQZ` 에서 개인 통합 사용 판정에 쓸 워크플로우 작성자를 이 값으로 구하기로 했다. 통합 서비스가 노드 행에서 그 노드가 속한 워크플로우를 찾는다. 그래서 표에 행을 더하고 쓰임을 적었다. 새 필드가 아니므로 규칙 3 과 「새 필드 추가 결정」 표를 다시 거치지 않는다. 분류는 규칙 1 의 식별 필드와 같다. 엔진이 모든 노드에 넣는 값이고 특정 기능이나 컨테이너에만 뜻이 있는 값이 아니다. 타입은 `nodeId?` 선택 필드다. 같은 Task 의 2026-10-24 승인본은 워크플로우 작성자를 새 선택 필드 `workflowAuthorId` 로 넣고 규칙 3 의 예외로 두려 했다. 그 안을 버린 이유는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) Rationale 에 있다.
+
+### SOP 에이전트 노드의 principal 을 노드 전용 확장 필드로 둔다
+
+결정일: 2026-12-04
+
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)의 핸들러는 검증된 고객 ID(`principal`)를 받아 쓸 수 있는 도구를 정한다. 「새 필드 추가 결정」 표의 기존 네 칸에는 한 노드 종류만 읽는 필드의 자리가 없어서 칸을 하나 더했다(예정, SOP 에이전트 노드 구현 때).
+
+- 모든 노드가 읽는 값이 아니어서 안정 핵심에 두지 않는다. 컨테이너 분기 값도 아니어서 규칙 2 의 칸에도 들지 않는다.
+- 여러 기능이 함께 쓰는 값이 아니어서 `abortSignal` 처럼 선택 필드로 둘 근거가 없다. 핸들러가 읽으므로 `_` 접두 엔진 내부 필드도 아니다.
+- 그래서 규칙 2 와 같은 방식으로 SOP 에이전트 노드 전용 확장 인터페이스에 둔다. 다른 노드 핸들러에는 이 필드가 보이지 않는다.
+- 엔진은 `Execution.inputData` 최상위 `identity` 에서 `verified` 가 `true` 일 때만 `{ userId, method, source }` 를 만들어 넣는다. `source` 의 뜻은 [트리거 출력 identity](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)가 정한다. 재개 체크포인트에는 넣지 않고 재개할 때마다 다시 만든다.
+- 이 필드로 `triggerData` 가 핸들러에 열리지는 않는다. 서버가 서명을 검증한 결과만 담고 요청 본문과 헤더는 담지 않는다. 핸들러가 `triggerData` 를 읽지 않는 원칙과 이 예외의 근거는 [표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-principal-은-엔진이-넘긴다)에 있다.
+- 기각: `ExecutionContext` 의 선택 필드 `principal?`. 모든 노드 핸들러에 상관없는 고객 식별 값이 보이고 규칙 3 이 막는 선택 필드 늘리기가 된다.
+- SOP 에이전트 노드를 구현할 때 `node-handler.interface.ts` 에 확장 인터페이스를 더한다.
