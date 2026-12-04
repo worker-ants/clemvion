@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "e60f8b5d6ea59e6a3941df082160ed5fade97d32ea52037c93d1f3e0ce5d9abf"
+content_hash: "7067284107e55081da65c25d9d5f2afac73b702ce75cda93ed7004bc40e00dff"
 read_as: "approved_fallback"
 task: "CLE-T-N08NBB"
 source_paths: []
-mirror_sha256: "6158b4790274b26fc0867871b05beb6a9fe3de09a2a533216249f147a5c89438"
-etag: "sha256-a71b1b73c96f6d711dd85726308d7acc5ef804f7292f8e8a45818188a01503c1"
+mirror_sha256: "1052bb39823b274f8a347142238847eb88cd5f7dedc98ab1d28ab392980390ad"
+etag: "sha256-44370596b0966b315800d1c0523e2e8a2e7171d9df200ac8df2dd668b1a9aa70"
 ---
-> 구현 상태: 부분 구현 (1단계 고정 테스트만 있다. 실행 층과 호출자 전환은 미구현)
+> 구현 상태: 부분 구현 (1단계 고정 테스트와 2단계 실행 층 · 노드 전환만 있다. 3~6단계는 미구현)
 
 ## 개요
 
@@ -44,7 +44,7 @@ etag: "sha256-a71b1b73c96f6d711dd85726308d7acc5ef804f7292f8e8a45818188a01503c1"
 
 ### 두 벌로 있는 것
 
-Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따로 한다. 합쳐 네 벌이다. 노드는 `integration/cafe24/cafe24.handler.ts` · `integration/makeshop/makeshop.handler.ts`, 브리지는 `ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts` 다. 노드 흐름의 정본은 [Cafe24 노드 실행](CLE-NODE-CAFE24-EXEC.md) · [MakeShop 노드 실행](CLE-NODE-MAKESHOP-EXEC.md)이다.
+Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따로 했다(네 벌). 2단계에서 노드 쪽을 실행 층으로 옮겼고 브리지 `ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts` 는 3단계에서 옮긴다. 노드 흐름의 정본은 [Cafe24 노드 실행](CLE-NODE-CAFE24-EXEC.md) · [MakeShop 노드 실행](CLE-NODE-MAKESHOP-EXEC.md)이다.
 
 두 쪽은 operation 찾기 · 요청 나누기 · 활동 로그 `api` 만들기를 따로 한다. 그중 아래 일은 동작까지 갈라졌다.
 
@@ -71,7 +71,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 - operation 찾기와 API 식별(활동 로그의 `api`), 필수 필드 · 조건부 제약 검사, MakeShop 페이지 변환
 - 통합 확인(유형 · 연결 상태), 자격 증명 해석 · 완전성 확인, 쇼핑몰 식별자 형식 확인
 - `base_url` 결합 · query · 헤더 병합 · 본문 직렬화, SSRF 차단, 리다이렉트
-- Cafe24 요청 봉투와 페이지 처리, MakeShop 요청 조립
+- Cafe24 · MakeShop 요청 조립과 페이지 처리
 - 전송, 시간 한도, 취소 신호
 - dry-run 판정과 모의 출력 · 모의 응답에 담을 사실(`wouldHaveCalled`)
 - 응답과 예외를 에러 코드로 분류하기, 활동 로그(`integration_usage_log`) 기록
@@ -97,7 +97,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ## 인터페이스
 
-위치는 `codebase/backend/src/nodes/integration/_ops/` 의 Nest provider `IntegrationOps` 로 제안한다.
+위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. 지금은 노드 핸들러가 만들고 브리지 · SOP 실행기가 붙는 단계에서 Nest provider 로 등록한다.
 
 ```ts
 type OpTarget =
@@ -155,7 +155,7 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 - `attach` 는 유형 · 연결 상태를 본다(`INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED`). HTTP 는 여기서 자격 증명도 해석한다. 노드의 모의 미리보기에 `base_url` 을 이은 URL 이 들어가기 때문이다.
 - `send` 는 자격 증명 완전성 확인, 조립과 외부 호출, 활동 로그를 한다. HTTP 는 통합 없이도 보낸다(인증 `none` · `custom`). 그때는 활동 로그가 없다.
 - 조립한 operation 경로에 자리표시자가 남으면 보내지 않고 `INTEGRATION_CALL_FAILED`(`requestSent: false`)를 돌려주고 활동 로그에 한 줄 남긴다. 메시지 접두 `*_UNRESOLVED_PATH_PARAM:` 는 코드가 아니다.
-- `baseUrlOnly` 이면 이은 URL 의 origin 이 연결의 `base_url` origin 과 같아야 한다. 다르거나 `base_url` 이 없으면 보내지 않고 `HTTP_ORIGIN_MISMATCH`(`requestSent: false`)를 돌려준다. 통합이 붙어 있으면 활동 로그에 한 줄 남긴다. SOP 의 HTTP 바인딩이 쓴다.
+- `baseUrlOnly` 이면 이은 URL 의 origin 이 연결의 `base_url` origin 과 같아야 한다. 다르거나 `base_url` 이 없으면 보내지 않고 `HTTP_ORIGIN_MISMATCH`(`requestSent: false`)를 돌려준다. 통합이 붙어 있으면 활동 로그에 한 줄 남긴다. SOP 의 HTTP 바인딩이 쓴다. 4단계 구현 전이라 아직 내지 않는다(카탈로그 등재는 NERV Task `CLE-T-MBCGZ6`).
 - `timeoutMs` 는 요청 한 번의 한도다(기본 30초). 429 대기와 재시도까지 묶은 한도는 호출자가 `signal` 로 건다. SOP 실행기는 `timeoutMs` 를 넘기지 않고 30초 시한을 `signal` 에 싣는다.
 - `rateLimitRetry` 와 `retryAfterMs` 는 아래 「다시 보내기」가 정한다.
 
@@ -285,10 +285,9 @@ flowchart LR
 
 ## 구현 위치
 
-- `codebase/backend/src/nodes/integration/ops-pin/*.pin.spec.ts` (1단계 고정 테스트)
-- `codebase/backend/src/nodes/integration/ops-pin/__test-utils__/ops-pin-fixtures.ts` (고정 테스트의 공용 입력)
-
-실행 층 경로는 2단계 PR 이 더한다.
+- `codebase/backend/src/nodes/integration/ops-pin/` (1단계 고정 테스트와 공용 입력)
+- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트)
+- `codebase/backend/src/nodes/integration/_base/operation-node.ts` (노드 쪽 호출 순서와 출력 모양)
 
 ## Rationale
 
