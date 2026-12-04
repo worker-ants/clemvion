@@ -59,6 +59,8 @@ export const webChat = {
       "라이브 미리보기는 위젯 번들이 배포에 동봉된 후 사용할 수 있어요",
     reset: "새 세션",
     resetHint: "대화를 처음부터 다시 시작해요",
+    identityRequired:
+      "필수 모드에서는 미리보기를 시작할 수 없어요. 선택 모드로 시험하세요",
   },
   manage: {
     active: "활성",
@@ -77,6 +79,98 @@ export const webChat = {
     renameSubmit: "변경",
     renamed: "이름을 변경했어요",
     renameError: "이름을 변경하지 못했어요",
+  },
+  identity: {
+    title: "고객 식별 검증",
+    description:
+      "호스트 서버가 만든 서명으로 로그인한 회원을 확인해요. 확인된 회원 ID 는 워크플로우가 고객 정보로 써요",
+    mode: {
+      label: "모드",
+      off: "끔",
+      offHint: "서명을 보지 않고 익명으로 시작해요",
+      optional: "선택",
+      optionalHint: "서명이 없거나 틀려도 익명으로 시작하고, 확인하지 못한 사유를 남겨요",
+      required: "필수",
+      requiredHint: "서명을 확인하지 못하면 대화를 시작하지 않아요",
+      needsSecret: "시크릿을 먼저 발급하세요",
+    },
+    memberSource: {
+      label: "회원 ID 출처",
+      hint: "서명한 회원 ID 가 어느 Cafe24 쇼핑몰의 회원 ID 인지 골라요. 조직 통합만 보여요",
+      none: "없음",
+      missing: "찾을 수 없는 통합 ({{id}})",
+      loadError: "Cafe24 통합 목록을 불러오지 못했어요",
+    },
+    save: "식별 설정 저장",
+    saved: "고객 식별 설정을 저장했어요",
+    saveError: "고객 식별 설정을 저장하지 못했어요",
+    unsaved: "저장하지 않은 변경이 있어요",
+    secret: {
+      label: "시크릿",
+      none: "아직 발급하지 않았어요",
+      issuedAt: "{{when}} 발급",
+      previousValidUntil: "이전 시크릿도 {{when}}까지 받아요",
+      issue: "시크릿 발급",
+      rotate: "시크릿 교체",
+      issued: "시크릿을 발급했어요",
+      rotated: "시크릿을 교체했어요",
+      rotateError: "시크릿을 발급하지 못했어요",
+      adminOnly: "시크릿 발급 · 교체는 관리자만 할 수 있어요",
+    },
+    rotateDialog: {
+      title: "시크릿을 교체할까요?",
+      description:
+        "새 시크릿을 발급해요. 이전 시크릿도 24시간 동안 받으니 그 안에 호스트 서버의 값을 바꾸세요",
+      revokePrevious: "이전 시크릿을 바로 폐기",
+      revokePreviousHint:
+        "시크릿이 샜을 때 고르세요. 호스트 서버의 값을 바꾸기 전까지 서명 확인이 실패해요",
+      graceNotice: "지금 함께 받고 있는 그 전 시크릿은 교체하면 바로 지워져요",
+      confirm: "교체",
+      cancel: "취소",
+    },
+    plaintext: {
+      title: "새 시크릿",
+      notice: "지금 한 번만 보여요. 30초 뒤 가리고, 닫으면 다시 볼 수 없어요",
+      copy: "복사",
+      copied: "시크릿을 복사했어요",
+      copyError: "복사하지 못했어요",
+      close: "닫기",
+      concealed: "시크릿을 가렸어요. 다시 볼 수 없으니 잃어버렸다면 교체하세요",
+    },
+    guide: {
+      show: "설치 안내 보기",
+      hide: "설치 안내 접기",
+      stepsTitle: "설치 순서",
+      step1: "이 화면에서 시크릿을 발급해요. 평문은 이때 한 번만 보여요",
+      step2:
+        "시크릿을 호스트 서버의 환경 변수(예: CLEMVION_WEBCHAT_SECRET)에 둬요. 브라우저 코드 · 저장소 · 설치 스크립트에는 넣지 않아요",
+      step3:
+        "로그인한 회원이 보는 페이지를 그릴 때 서명을 만들어 부팅 설정에 넣어요. SPA 는 24시간이 지나기 전에 새 서명을 받아 boot 를 다시 보내요",
+      step4:
+        "로그아웃하거나 회원이 바뀌면 바뀐 identity 로 boot 를 다시 보내요. 로그아웃이면 identity 를 빼요",
+      step5:
+        "모드를 먼저 「선택」으로 켜고 실행 기록에서 identity.verified 가 true 인지 확인한 뒤 「필수」로 바꿔요",
+      step6:
+        "시크릿을 교체하면 24시간 안에 호스트 서버의 값을 바꿔요. 시크릿이 샜으면 「이전 시크릿을 바로 폐기」를 골라요",
+      serverTitle: "호스트 서버 예시",
+      serverHint:
+        "서명은 호스트 서버에서 만들어요. 시크릿을 브라우저로 보내면 누구나 서명을 만들 수 있어요. 서명할 문자열은 v1.{userId}.{issuedAt} 이고 issuedAt 은 unix 초예요",
+      bootTitle: "identity 를 넣은 설치 스크립트",
+      bootHint:
+        "로그인한 회원에게만 identity 를 넣어요. 로그인하지 않았으면 identity 를 빼고 보내요",
+      cafe24Title: "Cafe24 쇼핑몰",
+      cafe24Intro:
+        "Cafe24 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없어요. 그 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 호스트 서버 자리에서 서명해요",
+      cafe24Secret:
+        "발급한 시크릿을 앱 개발사에 넘겨요. 시크릿은 앱 서버에만 두고 브라우저 코드와 쇼핑몰 테마에는 넣지 않아요",
+      cafe24MemberId:
+        "앱 서버는 로그인한 회원의 Cafe24 member_id 를 userId 로 서명해요. 서명 규격과 예시 코드는 위와 같아요",
+      cafe24Source:
+        "위 「회원 ID 출처」에서 그 쇼핑몰의 조직 Cafe24 통합을 골라요. 고르지 않으면 SOP 에이전트가 이 위젯 고객의 Cafe24 주문을 다루지 못해요",
+      copy: "복사",
+      copied: "예시를 복사했어요",
+      copyError: "복사하지 못했어요",
+    },
   },
   onboarding: {
     hint: "먼저 외형을 설정해 저장한 뒤, 설치 스크립트를 복사해 사이트의 </body> 앞에 붙여넣으세요",

@@ -7,6 +7,8 @@ summary: "제품 안에서 임베드 웹채팅 위젯을 만들고, 외형을 �
 summary_en: "Create and manage embedded web-chat widgets inside the product, customize the appearance, and copy the install script to embed on your site."
 spec:
   - CLE-WEBCHAT-CONSOLE
+  - CLE-WEBCHAT-IDENTITY
+  - CLE-WEBCHAT-IDENTITY-SECRET
 code:
   - codebase/frontend/src/app/(main)/w/[slug]/web-chat/page.tsx
 ---
@@ -187,6 +189,132 @@ CDN 스니펫이나 npm 패키지로 위젯을 직접 통합하거나 자체 UI(
 <Callout type="warn">
 삭제된 웹채팅은 복구할 수 없어요. 설치 스크립트가 삽입된 사이트에서 위젯이 즉시 응답을 멈춰요.
 </Callout>
+
+## 7. 고객 식별 검증
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/web-chat/identity-verification-card.tsx"
+  symbol="IdentityVerificationCard"
+  describes="웹채팅 인스턴스 상세 화면의 고객 식별 검증 카드 — 모드, 회원 ID 출처, 시크릿 발급·교체, 설치 안내"
+/>
+
+**고객 식별 검증**은 사이트에 로그인한 회원이 누구인지 위젯 서버가 확인하는 기능이에요. 호스트 서버가 회원 ID 에 서명을 붙여 위젯에 넘기면, 서버가 그 서명을 확인한 뒤 확인된 회원 ID 를 워크플로우에 고객 정보로 전달해요.
+
+인스턴스를 선택하면 왼쪽 열의 **설치 스크립트** 카드 아래에 **고객 식별 검증** 카드가 있어요.
+
+### 콘솔에서 설정하기
+
+| 항목 | 설명 | 필요한 역할 |
+|---|---|---|
+| **모드** | **끔**, **선택**, **필수** 중 하나를 골라요 | 편집자 이상 |
+| **회원 ID 출처** | 서명한 회원 ID 가 어느 Cafe24 쇼핑몰의 회원 ID 인지 골라요 | 편집자 이상 |
+| **시크릿 발급** · **시크릿 교체** | 서명에 쓰는 시크릿을 만들거나 바꿔요 | 관리자 이상 |
+| **설치 안내 보기** | 설치 순서와 예시 코드를 펼쳐요 | 뷰어 이상 |
+
+- **끔**: 서명을 보지 않고 익명으로 시작해요. 기본값이에요.
+- **선택**: 서명이 없거나 틀려도 익명으로 시작하고, 확인하지 못한 사유를 실행 기록에 남겨요.
+- **필수**: 서명을 확인하지 못하면 대화를 시작하지 않아요.
+- 시크릿이 없으면 **선택**과 **필수**는 고를 수 없고 **시크릿을 먼저 발급하세요**가 표시돼요.
+- **회원 ID 출처** 목록에는 조직 공개 범위의 Cafe24 통합만 나와요. 개인 통합은 없어요. **없음**도 고를 수 있어요.
+- 모드와 회원 ID 출처를 바꾸면 **식별 설정 저장**을 눌러야 적용돼요. 저장하지 않은 변경이 있으면 안내 문구가 표시돼요.
+- **시크릿** 항목에는 시크릿 끝 4자(`***abcd` 형태)와 발급 시각이 표시돼요. 교체한 뒤 이전 시크릿이 아직 유효하면 **이전 시크릿도 …까지 받아요**가 함께 표시돼요.
+
+#### 시크릿 발급과 교체
+
+<Steps>
+<li>관리자가 **시크릿 발급**을 클릭해요.</li>
+<li>**새 시크릿** 창에 시크릿이 한 번만 표시돼요. **복사**를 눌러 호스트 서버(또는 앱 서버)의 환경 변수에 저장해요.</li>
+<li>창은 30초 뒤에 시크릿을 가려요. 창을 닫으면 다시 볼 수 없어요. 잃어버렸다면 교체해요.</li>
+</Steps>
+
+**시크릿 교체**를 클릭하면 확인 창이 열려요. 교체하면 이전 시크릿도 24시간 동안 함께 받으니, 그 안에 서버의 값을 새 시크릿으로 바꿔요. 시크릿이 샜다면 **이전 시크릿을 바로 폐기**를 선택해요. 이 경우 서버의 값을 바꾸기 전까지 서명 확인이 실패해요. 이미 이전 시크릿이 유효한 상태에서 다시 교체하면 그 전 시크릿은 바로 지워져요.
+
+#### 설치 안내 보기
+
+**설치 안내 보기**를 클릭하면 아래 내용이 펼쳐져요. 설치 안내에는 시크릿이 들어 있지 않아요.
+
+- 설치 순서 6단계
+- Node.js · Python · PHP 호스트 서버 예시
+- `identity` 를 넣은 설치 스크립트
+- Cafe24 쇼핑몰 안내
+
+<Callout type="tip">
+모드를 처음에는 **선택**으로 켜세요. 실제 회원으로 대화한 뒤 실행 기록에서 `identity.verified` 가 `true` 인지 확인하고, 회원만 쓰는 서비스일 때 **필수**로 바꿔요.
+</Callout>
+
+<Callout type="note">
+**필수** 모드에서는 콘솔이 서명을 만들지 않아서 오른쪽 **라이브 미리보기**가 시작되지 않아요. 미리보기 자리에 **필수 모드에서는 미리보기를 시작할 수 없어요. 선택 모드로 시험하세요**가 표시돼요.
+</Callout>
+
+### 서명 규격
+
+서명은 호스트 서버에서 만들어요. 시크릿을 브라우저로 보내면 누구나 서명을 만들 수 있으니, 시크릿은 서버에만 두어요.
+
+| 항목 | 값 |
+|---|---|
+| 서명할 문자열 | `v1.{userId}.{issuedAt}` |
+| 알고리즘 | HMAC-SHA256. 키는 시크릿 전체 문자열이에요 |
+| `signature` | hex 64자 |
+| `userId` | 1~128자 문자열. 숫자 회원 번호도 문자열로 보내요 |
+| `issuedAt` | 서명한 시각의 unix 초(정수). 밀리초를 넣으면 안 돼요 |
+
+서버는 서명한 지 24시간(86,400초)이 지난 서명과 서버 시각보다 300초를 넘게 앞선(미래) 서명을 받지 않아요. 이메일이나 전화번호 같은 개인 정보는 `userId` 에 넣지 않아요. 검증된 값이 실행 기록에 남아요.
+
+```js
+// Node.js
+const crypto = require('node:crypto');
+const issuedAt = Math.floor(Date.now() / 1000);
+const signature = crypto
+  .createHmac('sha256', process.env.CLEMVION_WEBCHAT_SECRET)
+  .update(`v1.${userId}.${issuedAt}`)
+  .digest('hex');
+```
+
+```python
+# Python
+import hashlib, hmac, os, time
+issued_at = int(time.time())
+signature = hmac.new(os.environ["CLEMVION_WEBCHAT_SECRET"].encode(),
+                     f"v1.{user_id}.{issued_at}".encode(), hashlib.sha256).hexdigest()
+```
+
+```php
+// PHP
+$issuedAt = time();
+$signature = hash_hmac('sha256', "v1.{$userId}.{$issuedAt}", getenv('CLEMVION_WEBCHAT_SECRET'));
+```
+
+호스트 페이지는 만든 세 값을 `boot` 설정의 `identity` 에 넣어요. 로그인하지 않은 방문자에게는 `identity` 를 넣지 않아요.
+
+```js
+ClemvionChat('boot', {
+  apiBase: 'https://<API 도메인>',
+  triggerEndpointPath: '...',
+  identity: { userId: '10293', issuedAt: 1764720000, signature: '<서버가 만든 값>' },
+  profile: { name: '홍길동' }  // 서명하지 않는 표시용 값
+});
+```
+
+- 한 페이지에서 오래 머무는 SPA 는 24시간이 지나기 전에 서버에서 새 서명을 받아 `boot` 를 다시 보내요.
+- 로그아웃하거나 회원이 바뀌면 바뀐 `identity` 로 `boot` 를 다시 보내요. 로그아웃이면 `identity` 를 빼요. 위젯이 이전 회원의 대화를 버려요.
+- `profile` 의 값은 서명하지 않으므로 표시용으로만 써요.
+
+### Cafe24 쇼핑몰에서 쓰기
+
+Cafe24 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없어요. 그래서 그 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 호스트 서버 자리에서 서명해요. clemvion 은 Cafe24 앱을 만들지 않아요.
+
+**운영자가 할 일**
+
+1. **시크릿 발급**으로 시크릿을 만들어 앱 개발사에 안전하게 전달해요.
+2. **회원 ID 출처**에서 그 쇼핑몰의 조직 Cafe24 통합을 골라 **식별 설정 저장**을 눌러요. 개인 통합은 목록에 없어요. 고르지 않으면 SOP 에이전트가 이 위젯 고객의 Cafe24 주문을 다루지 못해요.
+
+**앱 개발사가 할 일**
+
+- 시크릿은 앱 서버에만 두어요. 브라우저 코드와 쇼핑몰 테마에는 넣지 않아요.
+- 로그인한 회원의 Cafe24 `member_id` 를 `userId` 로 서명해요. 서명 규격과 예시 코드는 위와 같아요.
+- 쇼핑몰 페이지에는 서명한 `identity` 를 `boot` 로 넘겨요. 24시간이 지나기 전에 다시 서명해 `boot` 를 다시 보내요.
+- 로그아웃이나 회원 변경 때도 `boot` 를 다시 보내요.
 
 ---
 
