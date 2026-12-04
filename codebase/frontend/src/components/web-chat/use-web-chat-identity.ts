@@ -26,7 +26,10 @@ import { TRIGGERS_KEY, WEB_CHAT_INSTANCES_KEY } from "./use-web-chat";
  */
 
 /** 회원 ID 출처 목록 캐시 키. 통합 화면이 `["integrations"]` 를 무효화하면 함께 다시 받는다. */
-export const ORG_CAFE24_INTEGRATIONS_KEY = ["integrations", "web-chat-member-source"] as const;
+export const ORG_CAFE24_INTEGRATIONS_KEY = [
+  "integrations",
+  "web-chat-member-source",
+] as const;
 /** 출처 목록 한 번에 받는 개수. 조직 Cafe24 통합이 이보다 많으면 뒤쪽은 목록에 없다. */
 const MEMBER_SOURCE_LIST_LIMIT = 100;
 
@@ -59,7 +62,8 @@ export function buildIdentityPatchBody(patch: WebChatIdentityPatch) {
     mode: WebChatIdentityMode;
     memberSource?: WebChatIdentityMemberSource | null;
   } = { mode: patch.mode };
-  if (patch.memberSource !== undefined) identity.memberSource = patch.memberSource;
+  if (patch.memberSource !== undefined)
+    identity.memberSource = patch.memberSource;
   return {
     interaction: {
       enabled: true,
@@ -110,6 +114,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  * 시크릿을 발급하거나 교체한다. 응답의 `{ data }` 래핑은 벗긴다.
  *
  * `useMutation` 을 쓰지 않는다. 뮤테이션 캐시에 응답(평문)이 남지 않게 하려는 것이다.
+ * `useUpdateWebChatIdentity` 와 호출 방식이 달라도 일부러 그렇게 한 것이다. `useMutation` 으로
+ * 바꾸면 `gcTime` 이 지나기 전까지 평문이 캐시에 남으므로 바꾸지 않는다. 이 성질은
+ * `use-web-chat-identity.test.ts` 의 캐시 프로브 테스트가 지킨다.
  */
 export async function rotateWebChatIdentitySecret(
   instanceId: string,
@@ -119,16 +126,24 @@ export async function rotateWebChatIdentitySecret(
     `/triggers/${instanceId}/identity/rotate-secret`,
     body,
   );
-  const payload: unknown = isRecord(data) && isRecord(data.data) ? data.data : data;
-  if (!isRecord(payload) || typeof payload.secret !== "string" || payload.secret === "") {
+  const payload: unknown =
+    isRecord(data) && isRecord(data.data) ? data.data : data;
+  if (
+    !isRecord(payload) ||
+    typeof payload.secret !== "string" ||
+    payload.secret === ""
+  ) {
     throw new Error("rotate-secret response has no secret");
   }
   return {
     secret: payload.secret,
-    maskedSecret: typeof payload.maskedSecret === "string" ? payload.maskedSecret : "",
+    maskedSecret:
+      typeof payload.maskedSecret === "string" ? payload.maskedSecret : "",
     issuedAt: typeof payload.issuedAt === "string" ? payload.issuedAt : "",
     previousExpiresAt:
-      typeof payload.previousExpiresAt === "string" ? payload.previousExpiresAt : null,
+      typeof payload.previousExpiresAt === "string"
+        ? payload.previousExpiresAt
+        : null,
   };
 }
 
@@ -144,7 +159,8 @@ export function useRotateWebChatIdentitySecret() {
 
   const rotate = useCallback(
     async (instanceId: string, body: RotateWebChatIdentitySecretBody) => {
-      if (inFlight.current) throw new Error("rotate-secret already in progress");
+      if (inFlight.current)
+        throw new Error("rotate-secret already in progress");
       inFlight.current = true;
       setIsRotating(true);
       try {
