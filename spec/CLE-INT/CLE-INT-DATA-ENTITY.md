@@ -2,21 +2,21 @@
 id: "CLE-INT-DATA-ENTITY"
 title: "통합 데이터와 흐름 — 엔티티와 인덱스"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "81c305b820f5f5d9400b778d024adcd4dc7783bf24cc39eeaf804e4d5ca50c9f"
+content_hash: "6edc43fd45d224612169d6f36ac6b4647226bd905536239190290341aa820358"
 read_as: "approved_fallback"
-task: "CLE-T-22PSME"
+task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "a84d5b201b0b1f1518eb4fc4c14753b419c072b8e4aba99a069fed7c373e73ed"
-etag: "sha256-b832ee48889bf9380c1bff94d9b454b4224db01a7578c78612bd8c8f9edf85ba"
+mirror_sha256: "f0b7d468bee4d9218c726c6cf8e2f0d8100fbd95886302e8989e6c33c915245a"
+etag: "sha256-1342f4885802081b520947175c3e848925ddc65b8ed2706878b428ba5abda6c7"
 ---
-> 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현(SOP 도구 실행기 경로와 http-request 노드의 실행 층 이전은 미구현) · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -40,7 +40,7 @@ etag: "sha256-b832ee48889bf9380c1bff94d9b454b4224db01a7578c78612bd8c8f9edf85ba"
 | install_token_issued_at | Timestamp? | 설치 토큰 발급 시각. 설치 대기 만료 판정의 기준이다. 설치 토큰을 새로 발급할 때만 갱신한다. 설치 대기 행을 다시 써도 설치 토큰을 보존하면 그대로 두고 연결 성공 콜백에서도 보존한다. 만료·삭제 경로에서만 NULL 로 지운다. V044 이전 행은 NULL 이며 스캐너가 `created_at` 으로 대신 판정한다. Cafe24 Private 과 MakeShop 모두 적용한다. V044 |
 | mall_id | String? | 상점 식별자(`mall_id`)의 평문 투영. Cafe24 는 `credentials.mall_id`, MakeShop 은 `credentials.shop_uid` 를 이 컬럼에 복제한다. Cafe24·MakeShop 외 서비스 유형은 항상 NULL 이다. NULL 인 경우는 셋이다. V045 이전 행은 다음 저장(콜백·재인증)에서 채운다. MakeShop 설치 대기 행은 App URL 을 거쳐 `shop_uid` 를 받을 때 채운다. 설치 대기 행이 설치 기한을 넘겨 만료(`install_timeout`)되면 NULL 로 비운다([통합 상태와 만료 알림](CLE-INT-STATUS.md#상태-전이)). 이 규칙 전에 만료된 행은 V154 가 한 번 비웠다. 만료 행은 다시 채우지 않는다. 콜백, begin 의 행 재사용, App URL 은 설치 대기 행만 다룬다. NULL 이 세 뜻이라 같은 상점을 찾을 때 NULL 로 가르지 않는다(아래 상점 식별자 유일성의 조회 함수). Cafe24·MakeShop 행에서도 NOT NULL 로 강화하지 않는다. V045 |
 | status_reason | String? | 상태 사유. snake_case 코드이고 허용값은 코드 union `INTEGRATION_STATUS_REASONS` 한 곳에서 정한다. 상태별 허용값은 [상태 모델 「상태 값과 상태 사유」](CLE-INT-STATUS-MODEL.md#상태-값과-상태-사유). 연결됨 행에도 `oauth_invalid_scope` 가 남을 수 있다([상태 모델 「콜백 실패 기록」](CLE-INT-STATUS-MODEL.md#콜백-실패-기록)). `VARCHAR(64)`, V008 |
-| consecutive_network_failures | int | 연속 네트워크 실패 횟수. 노드 실행이나 토큰 갱신 중 transport 실패가 나면 늘고, 성공하면 0 으로 되돌린다. 노드 취소 신호로 끝난 요청(`AbortError`)은 세지 않는다([통합 상태와 만료 알림](CLE-INT-STATUS.md) 의 연속 전송 실패 요구사항). 3 에 닿으면 상태를 `error(network)` 로 바꾸고 0 으로 되돌린다. health 판정의 내부 카운터라 통합 API 응답에는 싣지 않는다([통합 관리 API](CLE-INT-MANAGE-API.md)). NOT NULL DEFAULT 0. V049 |
+| consecutive_network_failures | int | 연속 네트워크 실패 횟수. 노드 실행이나 토큰 갱신 중 transport 실패가 나면 늘고, 성공하면 0 으로 되돌린다. 노드 취소 신호로 끝난 요청(`AbortError`)과 실행 층이 호출자의 시한으로 끊은 요청(`timedOut`)은 세지 않는다([통합 상태와 만료 알림](CLE-INT-STATUS.md) 의 연속 전송 실패 요구사항). 3 에 닿으면 상태를 `error(network)` 로 바꾸고 0 으로 되돌린다. health 판정의 내부 카운터라 통합 API 응답에는 싣지 않는다([통합 관리 API](CLE-INT-MANAGE-API.md)). NOT NULL DEFAULT 0. V049 |
 | token_expires_at | Timestamp? | OAuth 토큰 만료 시각 |
 | last_used_at | Timestamp? | 마지막으로 노드 실행에서 쓴 시각(캐시) |
 | last_rotated_at | Timestamp? | 자격 증명을 마지막으로 바꾼 시각(OAuth 통합 재인증, 자격 증명 교체, 토큰 자동 갱신) |
@@ -92,13 +92,14 @@ etag: "sha256-b832ee48889bf9380c1bff94d9b454b4224db01a7578c78612bd8c8f9edf85ba"
 | send-email ([Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md)) | NULL | `SEND` | SMTP host 또는 NULL |
 | mcp (외부 MCP 서버, [MCP 클라이언트](CLE-INT-MCP.md)) | 서버가 알린 원래 도구 이름(접두사를 붙이기 전 이름) | NULL | NULL. MCP 에는 HTTP 메서드 · 경로가 없다 |
 
-적용 범위는 세 경로이고 모두 `api` 를 넘긴다. 세 경로 모두 dry-run 재실행의 모의 출력 · 모의 응답은 기록하지 않는다([재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
+적용 범위는 네 경로이고 모두 `api` 를 넘긴다. 네 경로 모두 dry-run 재실행의 모의 출력 · 모의 응답은 기록하지 않는다([재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 
-1. 노드 핸들러 경로: cafe24·makeshop·http-request·database-query·send-email 노드는 `IntegrationHandlerBase.logUsage` 에 `api` 인자를 넘기고, 베이스 클래스가 `IntegrationsService.logUsage` 로 전달한다.
-2. 내부 MCP 브리지 경로: AI 에이전트 노드에 붙은 통합을 MCP 도구로 노출하는 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)는 노드 베이스 클래스를 거치지 않고 `IntegrationsService.logUsage` 를 직접 부른다. 도구 프로바이더는 도구 목록을 만들 때 얻은 통합을 들고 있다가 도구를 실행할 때 그 통합을 넘긴다. 이 경로도 노드 핸들러와 같은 카탈로그 키 형식으로 `api.label` 을 채운다. 이때 `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 메타 도구 호출은 기록하지 않는다.
-3. 외부 MCP 서버 경로: AI 에이전트 노드에 붙은 `mcp` 통합의 도구 호출(`McpToolProvider`)도 `IntegrationsService.logUsage` 를 직접 부른다. `api.label` 에 서버가 알린 원래 도구 이름을 넣고 `method` · `path` 는 NULL 로 넘긴다. 성공 · 도구 오류 결과 · 예외가 모두 같다.
+1. 노드 핸들러 경로: http-request·database-query·send-email 노드는 `IntegrationHandlerBase.logUsage` 에 `api` 인자를 넘기고, 베이스 클래스가 `IntegrationsService.logUsage` 로 전달한다. cafe24·makeshop 노드는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거치고 실행 층이 같은 값으로 쓴다. http-request 노드도 실행 층으로 옮기면 같다.
+2. 내부 MCP 브리지 경로: AI 에이전트 노드에 붙은 통합을 MCP 도구로 노출하는 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)는 실행 층을 거쳐 부르고 실행 층이 노드 핸들러와 같은 값으로 쓴다. 도구 프로바이더는 도구 목록을 만들 때 얻은 통합을 들고 있다가 도구를 실행할 때 그 통합을 넘긴다. 이때 `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 메타 도구 호출은 기록하지 않는다([MCP 클라이언트 — 에러 처리](CLE-INT-MCP-ERROR.md#활동-로그)).
+3. 외부 MCP 서버 경로: AI 에이전트 노드에 붙은 `mcp` 통합의 도구 호출(`McpToolProvider`)도 `IntegrationsService.logUsage` 를 직접 부른다. `api.label` 에 서버가 알린 원래 도구 이름을 넣고 `method` · `path` 는 NULL 로 넘긴다. 성공 · 도구 에러 결과 · 예외가 모두 같다.
+4. SOP 도구 실행기 경로: [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 부르고 실행 층이 행을 쓴다. 값은 바인딩 통합의 행을 따르고 HTTP 바인딩은 http-request 행이다. `node_execution_id` 는 SOP 에이전트 노드 실행이다.
 
-내부 MCP 브리지 경로는 노드 베이스 클래스를 거치지 않으므로 `api` 를 빠뜨려도 노드 핸들러 테스트는 통과한다. 새 노드 핸들러나 새 브리지 도구 프로바이더를 더할 때 `logUsage` 의 `api` 동반을 반드시 확인한다.
+실행 층을 거치지 않는 경로(베이스 클래스를 쓰는 노드, 외부 MCP 서버 경로)는 `api` 를 직접 넘긴다. 이런 경로를 더할 때 `logUsage` 의 `api` 동반을 반드시 확인한다.
 
 ### 통합 OAuth state (`integration_oauth_state`)
 
@@ -273,3 +274,11 @@ Cafe24 Private 의 통합 재인증과 추가 권한 요청을 «테스트 실�
 기각한 대안:
 
 - **코드를 고쳐 `queryType` 을 쓴다**: 쿼리 유형은 사용자가 고르는 힌트라 실제 문장과 다를 수 있다. 활동 로그가 실행하지 않은 동사를 보여 준다.
+
+### SOP 도구 실행기의 HTTP 호출은 http-request 행을 따른다
+
+결정일: 2026-12-03
+
+SOP 의 HTTP 바인딩은 HTTP Request 노드와 같은 실행 층 전송 경로로 나가므로 같은 행 규칙을 쓴다. query string 을 빼는 이유도 위 「호출 API 식별을 세 컬럼으로 나눈다」와 같다.
+
+- **기각한 안**: `api_label` 에 도구 계약 ID 를 남긴다. 실행 층은 도구 계약을 모른다.

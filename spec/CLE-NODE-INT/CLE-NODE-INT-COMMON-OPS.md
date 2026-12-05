@@ -2,25 +2,25 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "7067284107e55081da65c25d9d5f2afac73b702ce75cda93ed7004bc40e00dff"
-read_as: "approved_fallback"
-task: "CLE-T-N08NBB"
+content_hash: "b242026f24c816d9320b3745601fccab12aaf56e4101a4969929894e0a21edae"
+read_as: "task_basis"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "1052bb39823b274f8a347142238847eb88cd5f7dedc98ab1d28ab392980390ad"
-etag: "sha256-44370596b0966b315800d1c0523e2e8a2e7171d9df200ac8df2dd668b1a9aa70"
+mirror_sha256: "5e663794bd641337a9a811853f53e929992ccacb231631dbc413ae22572976ec"
+etag: "sha256-67f4988d74e1c0cc521e4725848a62587c8b66f82331bf4a3a3b4fa06e24e66e"
 ---
-> 구현 상태: 부분 구현 (1단계 고정 테스트와 2단계 실행 층 · 노드 전환만 있다. 3~6단계는 미구현)
+> 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환이 있다. 4~6단계는 미구현)
 
 ## 개요
 
-이 문서는 통합의 operation 하나를 부르는 일을 한 곳에 모은 호출 층(이하 「실행 층」)의 경계 · 인터페이스 · dry-run 판정 · 옮기는 순서를 정한다. [통합 노드 공통](CLE-NODE-INT-COMMON.md)의 하위 설계 문서다.
+이 문서는 통합의 operation 하나를 부르는 일을 한 곳에 모은 호출 층(이하 「실행 층」)의 경계 · 인터페이스 · 옮기는 순서를 정한다. [통합 노드 공통](CLE-NODE-INT-COMMON.md)의 하위 설계 문서다.
 
 실행 층을 쓰는 곳은 넷이다.
 
@@ -28,6 +28,11 @@ etag: "sha256-44370596b0966b315800d1c0523e2e8a2e7171d9df200ac8df2dd668b1a9aa70"
 - AI 에이전트 브리지. Cafe24 · MakeShop operation 을 AI 에이전트 도구로 내놓는 도구 프로바이더다([MCP 도구](../CLE-INT/CLE-INT-MCP-TOOLS.md), [Cafe24 메타데이터 — 내부 MCP 브리지 매핑](CLE-C24-META-MCP)).
 - [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md). 실행기 7단계 가운데 「공통 실행 층 호출」 단계가 이 층을 부른다.
 - [HTTP Request 노드](CLE-NODE-HTTP.md)의 전송 경로
+
+세부 규칙은 하위 문서 둘이 정한다.
+
+- [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md): 실패 결과의 필드, 시한과 취소, 도구 경로 규칙, 권한 범위 판정, 다시 보내기
+- [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md): dry-run 판정, 응답 필드 메타데이터
 
 요구사항 번호는 두지 않는다. 노드 출력 · 에러 코드 · 활동 로그 규칙은 지금처럼 각 노드 문서와 [핸들러 계약](CLE-NODE-INT-COMMON-HANDLER.md) · [통합 노드 에러](CLE-NODE-INT-COMMON-ERROR.md)가 정한다. 이 문서는 그 동작을 코드 한 벌로 모으는 구조를 정한다.
 
@@ -42,21 +47,24 @@ etag: "sha256-44370596b0966b315800d1c0523e2e8a2e7171d9df200ac8df2dd668b1a9aa70"
 
 경로는 `codebase/backend/src/nodes/` 아래다. API 클라이언트 `Cafe24ApiClient.call` · `MakeshopApiClient.call`(토큰 갱신, 429 대기, Cafe24 요청 봉투, 호출당 시간 한도 30초, 취소 신호 연결), operation 메타데이터 표와 조건부 제약 검사(`validateCafe24Constraints` 등), dry-run 판정(공통 함수 `isDryRunMockedOperation`, `core/dry-run.util.ts`), 2xx 밖을 실패로 보는 `isHttpFailureStatus` 는 이미 함께 쓴다.
 
-### 두 벌로 있는 것
+### 두 벌로 있던 것
 
-Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따로 했다(네 벌). 2단계에서 노드 쪽을 실행 층으로 옮겼고 브리지 `ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts` 는 3단계에서 옮긴다. 노드 흐름의 정본은 [Cafe24 노드 실행](CLE-NODE-CAFE24-EXEC.md) · [MakeShop 노드 실행](CLE-NODE-MAKESHOP-EXEC.md)이다.
+Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따로 했다(네 벌). 2단계에서 노드 쪽을, 3단계에서 브리지 `ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts` 를 실행 층으로 옮겼다. 노드 흐름의 정본은 [Cafe24 노드 실행](CLE-NODE-CAFE24-EXEC.md) · [MakeShop 노드 실행](CLE-NODE-MAKESHOP-EXEC.md)이다.
 
-두 쪽은 operation 찾기 · 요청 나누기 · 활동 로그 `api` 만들기를 따로 한다. 그중 아래 일은 동작까지 갈라졌다.
+옮기기 전 두 쪽은 operation 찾기 · 요청 나누기 · 활동 로그 `api` 만들기를 따로 했고 아래 일은 동작까지 갈라졌다. 3단계 뒤 브리지 열은 실행 층이 브리지 호출을 처리하는 방식이다.
 
-| 일 | 노드 | 브리지 |
-| --- | --- | --- |
-| 페이지 입력 | `pagination` 을 query 로 옮긴다. MakeShop 은 offset 을 page 로 바꾼다 | `fields` 에 있는 인자만 옮긴다 |
-| 채워지지 않은 경로 자리표시자 | `INTEGRATION_CALL_FAILED` | Cafe24 는 보지 않는다. MakeShop 은 `MAKESHOP_MISSING_FIELDS` |
-| 상태 코드 → 코드 | 404 · 422 · 5XX · 그 밖은 4XX | 같은 표에 401 · 403 · 429 줄이 더 있다 |
-| 분류되지 않은 예외 | `*_TRANSPORT_FAILED` | `*_CALL_FAILED` |
-| 쇼핑몰 식별자 형식 | 본다 | 보지 않는다 |
-| 활동 로그 쓰기 | `nodeExecutionId` 가 있을 때만 쓴다 | `nodeExecutionId` 와 `workflowId` 가 다 있을 때만 쓰고 기록을 기다린다 |
-| 취소 신호 | 클라이언트에 넘긴다 | 넘기지 않는다. `ProviderExecCtx` 에 신호가 없다 |
+| 일 | 노드 | 옮기기 전 브리지 | 3단계 뒤 브리지 |
+| --- | --- | --- | --- |
+| 페이지 입력 | `pagination` 을 query 로 옮긴다. MakeShop 은 offset 을 page 로 바꾼다 | `fields` 에 있는 인자만 옮긴다 | 그대로다. 브리지는 `pagination` 을 넘기지 않는다 |
+| 채워지지 않은 경로 자리표시자 | `INTEGRATION_CALL_FAILED` | Cafe24 는 보지 않는다. MakeShop 은 `MAKESHOP_MISSING_FIELDS` | 노드와 같다. 자리표시자 필드는 모두 필수라 `validate` 가 먼저 거른다 |
+| 상태 코드 → 코드 | 404 · 422 · 5XX · 그 밖은 4XX | 같은 표에 401 · 403 · 429 줄이 더 있다 | 그대로다(도구 경로 규칙) |
+| 그 밖의 예외 | 클라이언트 에러 종류마다 코드가 있고 분류되지 않은 예외는 `*_TRANSPORT_FAILED` | 인증 · 한도 · 전송 실패 밖은 모두 `*_CALL_FAILED` | 그대로다(도구 경로 규칙) |
+| 쇼핑몰 식별자 형식 | 본다 | 보지 않는다 | 그대로다(도구 경로 규칙) |
+| 연결 상태 확인 | 호출마다 본다 | `buildTools` 에서 한 번 본다 | 호출마다 본다 |
+| 활동 로그 쓰기 | `nodeExecutionId` 가 있을 때만 쓴다 | `nodeExecutionId` 와 `workflowId` 가 다 있을 때만 쓰고 기록을 기다린다 | 노드와 같은 조건으로 쓰고 기록을 기다린다 |
+| 취소 신호 | 클라이언트에 넘긴다 | 넘기지 않는다. `ProviderExecCtx` 에 신호가 없다 | 넘긴다 |
+
+도구 경로 규칙은 [결과와 에러 「도구 경로 규칙」](CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)이 정한다.
 
 ### HTTP Request 노드에만 있는 것
 
@@ -83,7 +91,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 - 노드 출력 형태 · 포트 · 설정 에코, 모의 출력의 겉모양
 - MCP 도구 스키마 · 도구 이름 · 도구 결과와 모의 응답의 형태, 만료 토큰 회복(`buildTools`)
 - SOP 역할 · 소유권 확인, 입력 · 출력 매핑, 출력 검증, `errorClass` 분류
-- 권한 범위가 없을 때 어떻게 할지, 429 재전송을 끌지
+- 권한 범위가 없을 때 어떻게 할지, 429 재전송을 끌지, 도구 경로 규칙을 쓸지
 
 ### 통합 얻기는 호출자에게 남긴다
 
@@ -97,7 +105,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ## 인터페이스
 
-위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. 지금은 노드 핸들러가 만들고 브리지 · SOP 실행기가 붙는 단계에서 Nest provider 로 등록한다.
+위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. Nest provider 로 등록하고 노드 핸들러 의존성(`HandlerDependencies.integrationOps`)으로 브리지에 넘긴다. 노드 핸들러는 같은 클래스의 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 어느 인스턴스로 불러도 동작이 같다.
 
 ```ts
 type OpTarget =
@@ -110,7 +118,7 @@ type OpTarget =
 interface OpContext {
   nodeExecutionId?: string; workflowId?: string; nodeId?: string | null;
   dryRun: 'off' | 'writes' | 'all'; signal?: AbortSignal; timeoutMs?: number;
-  rateLimitRetry?: 'on' | 'off';
+  rateLimitRetry?: 'on' | 'off'; rules?: 'node' | 'tool';
 }
 
 interface OpCall {
@@ -130,8 +138,9 @@ type OpResult =
 
 interface OpFailure {
   kind: 'failed'; code: string; message: string;
-  requestSent: boolean; timedOut?: true;
-  status?: number; response?: unknown; unclassified?: boolean;
+  requestSent: boolean; timedOut?: true; fromResponse?: true;
+  status?: number; response?: unknown; unclassified?: true;
+  invalidInput?: { missing: string[] } | { violation: string };
   retryAfterMs?: number; details?: Record<string, unknown>; meta?: OpMeta;
 }
 
@@ -151,45 +160,26 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 
 - `target` 은 서비스 유형, operation ID(HTTP 는 요청), 평가가 끝난 인자다. `ctx` 는 기록 · 판정 · 중단에 쓰는 맥락이고 `nodeId` 는 서버 경고 로그에만 싣는다.
 - `begin` 은 통합 없이 operation 을 찾고 `api` 와 `effect` 를 정한다. 모르는 operation 은 `*_UNKNOWN_OPERATION` 실패다. `resource` 를 주면 그 resource 안에서만 찾는다.
-- `validate` 는 필수 필드 · 제약 · 페이지 입력을 본다. HTTP 는 늘 통과한다.
+- `validate` 는 필수 필드 · 제약 · 페이지 입력을 본다. 필수 필드 · 제약 실패에는 `invalidInput` 을 싣는다. HTTP 는 늘 통과한다.
 - `attach` 는 유형 · 연결 상태를 본다(`INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED`). HTTP 는 여기서 자격 증명도 해석한다. 노드의 모의 미리보기에 `base_url` 을 이은 URL 이 들어가기 때문이다.
 - `send` 는 자격 증명 완전성 확인, 조립과 외부 호출, 활동 로그를 한다. HTTP 는 통합 없이도 보낸다(인증 `none` · `custom`). 그때는 활동 로그가 없다.
 - 조립한 operation 경로에 자리표시자가 남으면 보내지 않고 `INTEGRATION_CALL_FAILED`(`requestSent: false`)를 돌려주고 활동 로그에 한 줄 남긴다. 메시지 접두 `*_UNRESOLVED_PATH_PARAM:` 는 코드가 아니다.
 - `baseUrlOnly` 이면 이은 URL 의 origin 이 연결의 `base_url` origin 과 같아야 한다. 다르거나 `base_url` 이 없으면 보내지 않고 `HTTP_ORIGIN_MISMATCH`(`requestSent: false`)를 돌려준다. 통합이 붙어 있으면 활동 로그에 한 줄 남긴다. SOP 의 HTTP 바인딩이 쓴다. 4단계 구현 전이라 아직 내지 않는다(카탈로그 등재는 NERV Task `CLE-T-MBCGZ6`).
 - `timeoutMs` 는 요청 한 번의 한도다(기본 30초). 429 대기와 재시도까지 묶은 한도는 호출자가 `signal` 로 건다. SOP 실행기는 `timeoutMs` 를 넘기지 않고 30초 시한을 `signal` 에 싣는다.
-- `rateLimitRetry` 와 `retryAfterMs` 는 아래 「다시 보내기」가 정한다.
+- `rules` 는 에러 코드 규칙이다. 기본값은 `'node'` 이고 브리지만 `'tool'` 을 넘긴다([결과와 에러 「도구 경로 규칙」](CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)).
+- `rateLimitRetry` 와 `retryAfterMs` 는 [결과와 에러 「다시 보내기」](CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기)가 정한다.
 
 ### 결과와 에러
 
-- 중단은 `ctx.signal.reason` 의 이름으로 가른다. `TimeoutError` 면 호출자가 건 시한이고 그 밖이면 취소다. 엔진의 취소 · 시간 한도 · 안전 종료 이유(`ServerAbortReason`)는 이름이 `AbortError` 다.
-- 취소는 결과로 돌려주지 않는다. `isAbortErrorLike` 인 예외를 그대로 다시 던지고 활동 로그를 남기지 않는다. 노드 실행을 `cancelled` 와 `failed` 가운데 무엇으로 끝낼지는 엔진이 중단 이유로 정한다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)).
-- 시한은 `OpFailure` 로 돌려준다. `code` 는 `*_TRANSPORT_FAILED`(HTTP 는 `HTTP_TRANSPORT_FAILED`)이고 `timedOut: true` 다. 요청을 보낸 뒤면 활동 로그에 같은 코드로 한 줄 남기고 보내기 전이면 남기지 않는다. 통합의 연속 전송 실패 횟수에는 세지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
-- `timedOut: true` 는 호출자 `signal` 의 `TimeoutError` 에만 붙는다. 요청 한 번의 한도 `timeoutMs` 를 넘긴 것은 지금처럼 전송 실패다. 같은 코드에 `timedOut` 없이 돌려주고 연속 전송 실패로 센다(REQ-INTSTAT-008 · REQ-HTTP-009).
-- 그 밖의 실패도 던지지 않고 `OpFailure` 로 돌려준다. `code` 는 `IntegrationError` 코드다. 공통 코드는 [통합 노드 에러 「공통 에러 코드」](CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드), 노드 코드는 [에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)가 정본이다.
-- `requestSent` 는 요청이 나갔을 수 있는지다. 실행 층이 API 클라이언트나 `fetch` 에 요청을 넘긴 뒤면 `true` 다. 연결 시점의 사설망 차단은 연결 전에 끊으므로 `false` 이고 리다이렉트 단계의 차단은 `true` 다. 클라이언트 안의 토큰 갱신 실패처럼 실제로는 나가지 않았어도 넘긴 뒤면 `true` 다.
-- `status` 는 상대 서버가 답한 HTTP 상태다. 재시도 끝의 429 와 재전송을 끈 429, 401 · 403 도 싣는다. 응답 없이 끝난 실패에는 없다.
-- 그래서 쓰기 실패는 셋으로 갈린다. `requestSent: false` 면 나가지 않았다. `status` 가 있으면 서버가 그 상태로 답했다. `requestSent: true` 인데 `status` 가 없으면 결과를 모른다. 이 셋을 도구 결과로 옮기는 일은 [SOP 도구 실행기 — 호출](../CLE-SOP/CLE-SOP-TOOL-CALL.md)이 정한다.
-- `run` 은 `acquire` 의 실패도 결과로 돌려준다. `acquire` 가 돌려준 `OpFailure` 는 그대로 낸다. `acquire` 가 `IntegrationError` 를 던지면 그 코드를, 그 밖의 예외면 `INTEGRATION_CALL_FAILED` 를 싣는다. 모두 `requestSent: false` 이고 활동 로그는 남기지 않는다. `acquire` 중의 중단은 위 규칙대로다.
-- `OpFailure` 에는 `IntegrationError` 와 같이 통합 · 자격 증명을 싣지 않는다. `response` 에는 외부 API 가 돌려준 에러 본문만 싣는다.
-- `details` 는 노드 출력 `error.details` 에 더할 서비스 사실(상태 코드, 재시도 횟수, 상대 에러 코드)이고 `meta` 는 응답 헤더의 호출 한도 값이다.
-- 코드는 노드 코드 집합으로 낸다. 도구 경로 전용 대체값 `*_CALL_FAILED` 는 브리지가 `unclassified` 를 보고 붙인다.
+취소는 다시 던지고 그 밖의 실패는 `OpFailure` 로 돌려준다. 호출자가 건 시한은 `timedOut` 을 붙인 결과다. `requestSent` · `status` · `fromResponse` · `invalidInput` 의 뜻과 도구 경로 규칙은 [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러)가 정한다.
 
 ### 권한 범위
 
-- `describe(…).requiredScope` 는 operation 의 권한 범위 이름이다. 메타데이터의 `scopeForOperation` 을 그대로 쓴다.
-- `scopeStatus` 는 통합 자격 증명의 `scopes` 목록에 그 이름이 있으면 `granted`, 없으면 `missing`, 목록이 없으면 `unknown` 이다. 브리지의 `extractGrantedScopes` 를 옮긴다.
-- `send` 와 `run` 은 권한 범위를 보지 않는다. 노드는 지금처럼 보내고 403 을 분류한다.
-- 브리지 `buildTools` 는 지금처럼 Cafe24 operation 가운데 `granted` 가 아닌 것을 도구에서 뺀다. MakeShop 은 거르지 않는다.
-- SOP 실행기는 `acquire` 안에서 이 값을 보고 `missing` 이면 실패를 돌려준다. 처리 규칙은 [SOP 도구 실행기 「권한 범위 확인」](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#권한-범위-확인)이 정한다.
+`describe(…).requiredScope` 와 `scopeStatus` 는 판정 값만 준다. `send` 와 `run` 은 권한 범위를 보지 않는다. 판정 규칙과 호출자별 처리는 [결과와 에러 「권한 범위」](CLE-NODE-INT-COMMON-OPS-RESULT.md#권한-범위)가 정한다.
 
 ### 다시 보내기
 
-- 실행 층은 쓰기 호출을 스스로 다시 보내지 않는다. HTTP 전송 경로에도 자동 재전송이 없다. 리다이렉트를 따라가는 요청은 재전송이 아니다.
-- Cafe24 · MakeShop 클라이언트가 401 에 토큰을 갱신하고 한 번 다시 보내는 것은 쓰기에도 둔다.
-- 두 클라이언트는 메서드와 상관없이 429 에 기다렸다가 최대 2번 다시 보낸다(`MAX_RATE_LIMIT_RETRIES`). 노드 · 브리지와 읽기 호출은 지금처럼 다시 보낸다.
-- `ctx.rateLimitRetry` 가 `'off'` 면 Cafe24 클라이언트는 429 에 다시 보내지 않고 그 429 를 실패(`status: 429`)로 돌려준다. 이 실패의 `code` 는 재시도 끝의 429 와 같은 `CAFE24_RATE_LIMITED` 다([에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)). `Retry-After` 는 밀리초로 바꿔 `retryAfterMs` 에 싣는다. 읽지 못하거나 음수면 싣지 않는다. 기본값은 `'on'` 이다.
-- SOP 실행기는 Cafe24 바인딩의 쓰기 호출(쓰기 계약이거나 `effect` 가 쓰기인 operation)에 `rateLimitRetry: 'off'` 를 넘긴다([SOP 도구 실행기 「Cafe24 쓰기 계약」](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)).
-- MakeShop 클라이언트에는 이 옵션이 없다. SOP 실행기가 MakeShop 쓰기 계약을 막고 있어 쓸 곳이 없다([1단계 범위](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
+실행 층은 쓰기 호출을 스스로 다시 보내지 않는다. 클라이언트의 401 재전송과 429 재전송, `rateLimitRetry: 'off'` 는 [결과와 에러 「다시 보내기」](CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기)가 정한다.
 
 ### 6단계 계약과 맞물리는 방식
 
@@ -202,7 +192,7 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 | 호출자 | 부르는 순서 |
 | --- | --- |
 | Cafe24 · MakeShop 노드 | `begin` → `shouldMock` 이면 모의 출력 → `validate` → 통합 얻기 · `attach` → `send` |
-| 브리지 | `begin` → `validate` → `shouldMock` 이면 모의 응답 → `attach`(`buildTools` 에서 얻은 통합) → `send` |
+| 브리지 | `begin`(`rules: 'tool'`) → `validate` → `shouldMock` 이면 모의 응답 → `attach`(`buildTools` 에서 얻은 통합) → `send` |
 | HTTP Request 노드 | `begin` → 통합 인증이면 얻기 · `attach` → dry-run 이면 모의 출력(`dryRun: 'all'`) → `send` |
 | SOP 실행기 | `run` 하나. 안에서 `begin` → `validate` → 모의 판정 → `acquire` · `attach` → `send` |
 
@@ -210,32 +200,11 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 
 ## dry-run 판정
 
-`effect` 는 아래 셋 가운데 하나라도 쓰기면 쓰기다.
-
-1. Cafe24 · MakeShop 은 [재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 규칙을 코드 한 곳에 둔다. 메타데이터 `method` 가 `GET` 이 아니거나 상태를 바꾸는 `GET` 예외 목록에 있으면 쓰기다. `scopeType` 은 보지 않는다.
-2. HTTP 는 `GET` · `HEAD` 만 읽기다.
-3. 호출자가 `declaredEffect: 'write'` 를 넘기면 쓰기다. SOP 실행기는 도구 계약의 부수효과를 넘긴다. 계약이 읽기여도 1 · 2 가 쓰기면 쓰기다.
-
-| `dryRun` | 모의로 대신하는 호출 | 쓰는 곳 |
-| --- | --- | --- |
-| `off` | 없음 | dry-run 이 아닌 실행 |
-| `writes` | `effect` 가 쓰기인 호출 | Cafe24 · MakeShop 노드, 브리지, SOP 실행기 |
-| `all` | 모든 호출 | HTTP Request 노드. 노드 종류로 늘 부수효과로 본다 |
-
-- SOP 실행기는 HTTP 바인딩도 `writes` 로 부른다. 그래서 GET · HEAD 읽기 바인딩은 dry-run 에서도 실제로 나간다. 상태를 바꾸는 GET 은 도구 계약에 쓰기로 적어야 한다.
-- 모의로 대신하면 `OpResult` 는 `{ kind: 'mocked', wouldHaveCalled }` 이고 겉모양은 호출자가 만든다. 노드의 모의 출력은 `buildDryRunMock` 이, 브리지의 모의 응답은 `buildDryRunMockedToolResult` 가 만든다([dry-run 의 AI 에이전트 도구](../CLE-EXEC/CLE-EXEC-RERUN-AGENT.md)). SOP 실행기의 모의 응답은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 정한다.
-- 모의로 대신한 호출은 활동 로그를 남기지 않는다. `run` 과 노드 순서에서는 통합도 얻지 않는다.
-- `wouldHaveCalled` 에는 자격 증명을 싣지 않는다. HTTP 는 자격 증명 query 를 붙이기 전 URL 을 `sanitizeUrlCredentials` 로 가린 값과 본문 미리보기만 싣는다.
+`effect` 는 operation 메타데이터 규칙(HTTP 는 메서드)과 호출자가 선언한 부수효과로 정하고, `dryRun` 모드(`off` · `writes` · `all`)가 어느 호출을 모의로 대신할지 정한다. 모의로 대신한 호출은 활동 로그를 남기지 않는다. 규칙은 [dry-run 과 응답 필드 「dry-run 판정」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#dry-run-판정)이 정한다.
 
 ## 응답 필드 메타데이터
 
-지금 런타임 메타데이터(`Cafe24OperationMetadata`)에는 입력 규격과 `responseShape` 만 있다. 응답 필드는 저장소 api-catalogs 의 응답 표에만 있어서 서버가 실행 중에 읽지 못한다.
-
-SOP 에는 응답 필드가 필요하다. 승인 검증은 출력 매핑 경로와 소유권 `owner.path` 가 응답 표에 있는지 본다. 절차집 바인딩 편집기는 출력 경로를 응답 필드 트리에서 고른다([절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md)).
-
-api-catalogs 의 응답 필드 표를 생성기로 런타임 메타데이터에 옮기고 입력 메타데이터와 같은 operation ID 로 묶는다. 필드 형식 · 생성 절차 · 대조 테스트는 [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)가 정한다. MakeShop 응답 필드는 1단계 범위 밖이다([MakeShop operation 메타데이터](CLE-MKS-META)). MakeShop 바인딩의 응답 경로는 승인 검증이 확인하지 못하고 경고만 낸다.
-
-노드 정의 API(`GET /nodes/definitions`)의 공개 부가 정보는 operation 마다 `effect` 를 `describe` 에서 받아 싣는다. Cafe24(`operationsByResource`)는 `responseFields` 도 싣고 MakeShop(`PublicMakeshopExtras`)은 `effect` 만 싣는다. `effect` 는 dry-run 판정 규칙 1 의 값이고 `declaredEffect` 는 들어가지 않는다.
+SOP 승인 검증과 바인딩 편집기가 쓸 응답 필드를 api-catalogs 의 응답 표에서 런타임 메타데이터로 옮긴다(5단계). 범위와 공개 부가 정보는 [dry-run 과 응답 필드 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)가 정한다.
 
 ## 옮기는 순서와 안전장치
 
@@ -254,18 +223,23 @@ flowchart LR
 
 1. **고정 테스트.** 코드를 옮기기 전에 dry-run 판정과 호출자별 순서, 활동 로그 행(행이 없어야 하는 경우 포함), 에러 코드 표, 노드 출력과 도구 결과를 테스트로 고정한다(「구현 위치」). 옮기는 동안 기대값은 바꾸지 않는다.
 2. **층 추출 · 노드 전환.** Cafe24 · MakeShop 노드의 조립 · 분류 코드를 `_ops/` 로 옮기고 노드가 실행 층을 부르게 바꾼다. 노드 테스트가 가장 촘촘해서 먼저 옮긴다.
-3. **브리지 전환.** 브리지가 실행 층을 부른다. 도구 이름 · 세션 · 인자 JSON 검사(`*_MCP_*` 코드)는 브리지에 남는다. 권한 범위 거르기는 `scopeStatus` 를 부른다.
+3. **브리지 전환.** 브리지가 Nest provider 로 받은 실행 층을 `rules: 'tool'` 로 부른다. 도구 이름 · 세션 · 인자 JSON 검사(`*_MCP_*` 코드)는 브리지에 남는다. 권한 범위 거르기는 실행 층의 판정 함수를 쓴다.
 4. **HTTP 전송 경로.** 자격 증명 해석부터 응답 읽기까지와 `http-credentials.ts` · `http-redirect.ts` 를 실행 층으로 옮긴다.
-5. **응답 필드 메타데이터.** Cafe24 operation 메타데이터 개정이 승인된 뒤 「응답 필드 메타데이터」 절의 생성기 · 런타임 표 · 부가 정보를 더한다.
+5. **응답 필드 메타데이터.** Cafe24 operation 메타데이터 개정이 승인된 뒤 [dry-run 과 응답 필드 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)의 생성기 · 런타임 표 · 부가 정보를 더한다.
 6. **SOP 실행기 연결.** SOP 도구 실행기의 「공통 실행 층 호출」 단계가 `run` 을 부른다.
 
 ### 의도한 동작 변경
 
-기존 호출자의 동작을 바꾸는 것은 하나다. 브리지 호출 맥락에 취소 신호가 생기면 실행 층이 그 신호를 클라이언트에 넘긴다. 고정 테스트의 기대값을 바꾸는 커밋을 따로 두고 관련 문서를 함께 고친다.
+기존 호출자의 동작을 바꾸는 것은 브리지 둘이다. 고정 테스트의 기대값을 바꾸는 커밋을 따로 두고 관련 문서를 함께 고친다.
+
+- **취소 신호.** 브리지 호출 맥락(`ProviderExecCtx`)에 취소 신호를 더하고 실행 층이 그 신호를 클라이언트에 넘긴다. 실행이 취소되면 도구 호출도 요청 한도를 기다리지 않고 끊긴다.
+- **연결 상태 확인.** 브리지도 도구 호출마다 `attach` 로 통합의 연결 상태를 본다. 같은 실행 안에서 앞선 호출의 인증 실패로 통합이 `error` 가 되면 뒤 호출은 보내지 않고 `INTEGRATION_NOT_CONNECTED` 를 낸다. 이 호출은 활동 로그에 한 줄 남는다. 상태는 다시 조회하지 않고 `buildTools` 에서 얻은 통합 객체에서 읽는다. API 클라이언트가 인증 실패를 기록하면서 그 객체의 상태도 `error` 로 바꾸기 때문이다. 그래서 도구를 실행할 때 통합을 다시 조회하지 않는다는 [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) 규칙은 그대로다. `buildTools` 는 연결된 통합만 도구로 내놓으므로 첫 호출의 결과는 바뀌지 않는다.
+
+브리지 활동 로그의 기대값은 바뀌지 않는다. 기록 조건을 노드 규칙(`nodeExecutionId` 만 본다)으로 모아도 실제 실행에는 `workflowId` 가 늘 있어 행 수가 같다([MCP 클라이언트 — 에러 처리 「활동 로그」](../CLE-INT/CLE-INT-MCP-ERROR.md#활동-로그)). 실행 층도 기록을 기다린 뒤 결과를 돌려주므로 브리지가 도구 결과를 돌려주는 시점도 같다. 고정 테스트가 성공 · HTTP 실패 · 전송 실패마다 기록이 끝나기 전에는 도구 결과가 나오지 않는지 본다. 브리지의 에러 코드와 도구 결과도 바뀌지 않는다. 실행 층이 브리지 호출에 도구 경로 규칙을 쓰기 때문이다.
 
 브리지의 경로 자리표시자 검사는 3단계에서 실행 층 조립 검사로 바뀐다. 자리표시자 필드는 모두 필수라 `validate` 가 같은 `*_MISSING_FIELDS` 로 먼저 걸러서 결과는 그대로다.
 
-브리지 활동 로그의 기대값은 바뀌지 않는다. 기록 조건을 노드 규칙(`nodeExecutionId` 만 본다)으로 모아도 실제 실행에는 `workflowId` 가 늘 있어 행 수가 같다([MCP 클라이언트 — 에러 처리 「활동 로그」](../CLE-INT/CLE-INT-MCP-ERROR.md#활동-로그)). 시한 결과 · `requestSent` · `acquire` 실패 결과 · 429 재전송 끄기는 새 호출자에게만 걸리는 동작이라 기존 호출자의 기대값을 바꾸지 않는다.
+시한 결과 · `requestSent` · `acquire` 실패 결과 · 429 재전송 끄기는 새 호출자에게만 걸리는 동작이라 기존 호출자의 기대값을 바꾸지 않는다.
 
 ### 회귀 위험과 확인
 
@@ -274,7 +248,9 @@ flowchart LR
 | 쓰기 operation 이 dry-run 에서 실제로 나간다 | 메타데이터 전수 판정 테스트, 기존 `dry-run-state-changing-get.spec.ts` · `dry-run-guard-classification.spec.ts` |
 | 노드 dry-run 이 통합을 조회하거나 에러로 바뀐다 | 노드 고정 테스트에서 `getForExecution` 호출 0번과 모의 출력 비교 |
 | 활동 로그 행이 빠지거나 늘어난다 | 행 고정 테스트 |
+| 브리지가 기록을 기다리지 않고 도구 결과를 돌려준다 | 브리지 고정 테스트의 기록 대기 확인(성공 · HTTP 실패 · 전송 실패) |
 | 에러 코드가 바뀌어 워크플로우 분기가 깨진다 | 코드 표 테스트, 노드 출력 비교 |
+| 브리지의 도구 경로 코드가 노드 코드로 바뀐다 | 브리지 고정 테스트의 코드 표(401 · 403 · 429 응답, 분류되지 않은 예외)와 도구 결과 비교 |
 | 자격 증명이 모의 미리보기 · 에러 · 로그에 실린다 | `http-credentials.spec.ts` · `http-request.handler.spec.ts` 의 가림 테스트를 실행 층 테스트로 옮긴다 |
 | SSRF 차단이 빠진다 | `common/utils/ssrf/` 테스트, `http-request.connect-guard.spec.ts` · `http-redirect.spec.ts` |
 | 시한 · 취소 · 요청 한도 초과가 뒤섞인다 | `TimeoutError` 이유, `AbortError` 이유(`ServerAbortReason` 포함), `timeoutMs` 초과로 각각 끊는 테스트. 시한은 결과와 행 한 줄이고 세지 않는다. 취소는 다시 던지고 행이 없다. 한도 초과는 전송 실패로 센다 |
@@ -286,8 +262,11 @@ flowchart LR
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/ops-pin/` (1단계 고정 테스트와 공용 입력)
-- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트)
+- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider)
 - `codebase/backend/src/nodes/integration/_base/operation-node.ts` (노드 쪽 호출 순서와 출력 모양)
+- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (3단계 브리지 쪽 호출 순서와 도구 결과 모양)
+- `codebase/backend/src/modules/execution-engine/handlers/node-handler-dependencies.provider.ts` (3단계 실행 층을 브리지에 넘기는 곳)
+- `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (3단계 도구 호출 맥락의 취소 신호)
 
 ## Rationale
 
@@ -319,27 +298,6 @@ dry-run · 입력 검사 · 통합 얻기의 순서가 호출자마다 다르다
 - 기각한 안: `run` 하나만 둔다. 노드가 dry-run 에서도 필수 필드를 검사하고 통합을 얻게 되어 지금 동작이 바뀐다.
 - 기각한 안: 순서를 옵션 플래그로 고른다. 플래그 조합마다 테스트가 늘고 어느 조합이 쓰이는지 호출 코드에서 보이지 않는다.
 
-### dry-run 은 모드와 선언한 부수효과로 판정한다
-
-결정일: 2026-12-03
-
-- HTTP Request 노드는 노드 종류로 늘 부수효과로 본다(기존 규칙). 그래서 `all` 모드를 둔다.
-- SOP 는 읽기를 실제로 불러야 dry-run 으로 다음 단계를 검증할 수 있다. HTTP 바인딩은 메서드만으로 상태를 바꾸는 GET 을 가리지 못해 도구 계약의 부수효과를 함께 본다.
-- 기각한 안: `scopeType` 으로 판정한다. 메서드와 어긋나는 행이 있어 기존 판정에서도 쓰지 않는다.
-- 기각한 안: SOP 의 HTTP 바인딩도 늘 모의 응답으로 대신한다. 주문 조회 같은 읽기 도구가 실제 값을 받지 못해 위 둘째 이유를 지키지 못한다.
-
-### 시한은 결과로 돌려주고 취소는 다시 던진다
-
-결정일: 2026-12-03
-
-- SOP 실행기는 쓰기 호출이 시한에 걸렸을 때 요청이 나갔는지 알아야 나가지 않은 호출과 결과를 모르는 호출을 가른다. 다시 던지면 이 사실을 잃는다.
-- 시한에 걸린 요청도 나간 외부 호출이다. 노드의 호출당 시간 한도 초과도 지금 활동 로그에 남는다.
-- 엔진이 싣는 중단 이유는 모두 `AbortError` 라서 `TimeoutError` 로 가르면 노드와 브리지 동작은 바뀌지 않는다.
-- 시한은 호출자가 정한 값이라 외부 서비스 장애로 세지 않는다. 세면 짧은 시한 몇 번으로 멀쩡한 통합이 `error(network)` 가 된다.
-- 기각한 안: 시한도 다시 던진다(위 첫째 · 둘째 이유).
-- 기각한 안: SOP 가 `timeoutMs` 로 시한을 건다. `timeoutMs` 는 요청 한 번의 한도라 429 대기와 재시도를 묶지 못한다.
-- `timeoutMs` 초과는 상대가 요청 한 번의 한도 안에 답하지 않은 것이다. 외부 서비스 문제일 수 있어서 `timedOut` 을 붙이지 않고 지금처럼 전송 실패로 센다.
-
 ### origin 이탈에는 새 코드를 둔다
 
 결정일: 2026-12-04
@@ -358,50 +316,6 @@ dry-run · 입력 검사 · 통합 얻기의 순서가 호출자마다 다르다
 - 메타데이터 결함은 입력 잘못이 아니라서 노드가 지금 내는 `INTEGRATION_CALL_FAILED` 를 그대로 쓴다.
 - 기각한 안: `validate` 가 자리표시자를 따로 보고 `*_MISSING_FIELDS` 를 낸다. 필수 필드 검사와 겹치고 메타데이터 결함을 입력 잘못으로 보인다.
 
-### 통합 얻기 실패도 결과로 돌려준다
-
-결정일: 2026-12-03
-
-- 호출자는 취소 말고는 실패를 결과 하나로 다룬다. 통합 얻기 실패만 예외로 오면 SOP 실행기가 같은 분류를 두 경로에 둬야 한다.
-- `acquire` 가 `OpFailure` 를 돌려줄 수 있으면 호출자의 거절(권한 범위 등)을 예외 없이 자기 코드로 싣는다.
-- 기각한 안: `acquire` 실패를 그대로 던진다.
-
-### 권한 범위는 판정 값만 준다
-
-결정일: 2026-12-03
-
-- 노드는 지금 권한 범위를 보지 않고 보낸다. `send` 가 막으면 노드 동작이 바뀐다.
-- 자격 증명에 `scopes` 목록이 없을 때 브리지는 operation 을 빼고 SOP 실행기는 확인을 건너뛴다. 처리가 호출자마다 달라서 실행 층은 `granted` · `missing` · `unknown` 만 준다.
-- 기각한 안: `run` 이 권한 범위가 없으면 막는다.
-
-### 쓰기는 실행 층에서도 다시 보내지 않는다
-
-결정일: 2026-12-03
-
-- SOP 실행기의 호출 기록은 실행 층 밖에 있어서 실행 층이 다시 보낸 요청을 막지 못한다([SOP 도구 실행기 — 호출](../CLE-SOP/CLE-SOP-TOOL-CALL.md)).
-- 401 갱신 뒤 재전송은 상대가 인증 단계에서 거절한 요청이라 처리되지 않았다. 그래서 예외로 둔다.
-- 노드와 브리지는 바꾸지 않는다. 노드 문서가 429 재시도를 요구하고 그 호출에는 호출 기록이 없다.
-- 처음 판은 SOP 실행기가 두 서비스의 쓰기 계약을 막았다. 지금은 Cafe24 쓰기를 아래 옵션으로 지킨다([1단계 범위](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
-- 기각한 안: SOP 실행기의 쓰기 호출에도 노드처럼 429 재전송을 둔다. 호출 기록이 보지 못하는 전송이 생긴다.
-
-### 429 재전송 끄기는 호출하는 쪽이 고른다
-
-결정일: 2026-12-04
-
-- 클라이언트의 429 재전송은 SOP 호출 기록 밖에서 나간다. 쓰기라면 같은 요청이 두 번 접수될 수 있다.
-- 노드 · 브리지의 지금 동작은 바꾸지 않는다(위 결정과 같은 까닭). 그래서 `rateLimitRetry: 'off'` 를 넘긴 호출만 다시 보내지 않는다.
-- 이 옵션은 처음에 SOP 2단계로 미뤘다. 1단계에서 Cafe24 쓰기를 열면서 Cafe24 클라이언트에만 먼저 더한다.
-- 기각한 안: 쓰기 전체에서 429 재전송을 끈다. 기존 노드 동작이 바뀐다.
-
-### 응답 필드는 메타데이터 규약을 고쳐 더한다
-
-결정일: 2026-12-03
-
-메타데이터 형식과 카탈로그 동기 규칙의 정본은 Cafe24 operation 메타데이터 규약이다. 이 문서가 형식을 정하면 정본이 둘이 된다. 공개 부가 정보의 `effect` 는 `describe` 에서 받는다. 편집기가 읽기로 보인 operation 을 dry-run 이 모의로 대신하면 운영자가 결과를 잘못 읽는다.
-
-- 기각한 안: 실행 층이 실행 중에 api-catalogs Markdown 을 읽는다. 형식 검사와 대조 테스트 밖에 놓이고 배포물에 저장소 문서를 실어야 한다.
-- 기각한 안: 편집기가 공개 메타데이터의 `scope`(`scopeType`)로 부수효과를 보인다. dry-run 판정이 `scopeType` 을 보지 않는 이유와 같다.
-
 ### 옮기기 전에 동작을 테스트로 고정한다
 
 결정일: 2026-12-03
@@ -415,3 +329,30 @@ dry-run · 입력 검사 · 통합 얻기의 순서가 호출자마다 다르다
 결정일: 2026-12-04
 
 제목과 본문은 [용어 사전 — 통합](../CLE-GLOSSARY-INT.md) 을 따라 「통합」 으로 쓴다. dry-run 용어는 [용어 사전 — 실행](../CLE-GLOSSARY-EXEC.md) 을 따라 노드는 모의 출력, 브리지와 SOP 실행기는 모의 응답으로 쓴다.
+
+### 본문을 하위 문서로 나눈다
+
+결정일: 2026-12-05
+
+3단계를 반영하기 전 본문이 19,991자로 한도(20,000자)에 닿았다. 실패 결과 · 권한 범위 · 다시 보내기는 [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md)로, dry-run 판정과 응답 필드 메타데이터는 [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md)로 옮겼다. 두 덩어리는 SOP 문서들이 따로 가리키고 경계 · 인터페이스 · 옮기는 순서와 따로 읽힌다. 옮긴 절의 결정 근거(시한과 취소, 통합 얻기 실패, 권한 범위, 쓰기 재전송, 429 재전송 끄기, dry-run 판정, 응답 필드)도 같은 문서로 옮기고 결정일은 그대로 두었다.
+
+- 이 문서의 「결과와 에러」 · 「권한 범위」 · 「다시 보내기」 · 「dry-run 판정」 · 「응답 필드 메타데이터」 제목은 요약과 링크로 남긴다. 다른 문서가 이 제목들의 앵커를 가리킨다.
+- 기각한 안: 중복 서술을 걷어내 한 문서에 둔다. 걷어낼 중복이 적어 4~6단계를 반영하면 다시 한도에 닿는다.
+
+### 브리지도 도구 호출마다 연결 상태를 본다
+
+결정일: 2026-12-05
+
+브리지 호출 순서에 `attach` 를 둔다. 실행 층은 `attach` 가 성공한 호출만 보내고 활동 로그 기록 대상도 `attach` 로 정한다. 브리지만 `attach` 를 건너뛰면 실행 층 안에 호출자별 경로가 생긴다.
+
+- 앞선 호출이 인증 실패로 통합을 `error` 로 바꾼 뒤에도 같은 토큰으로 다시 보내는 것은 실패가 뻔한 외부 호출이다. 노드는 이미 호출마다 연결 상태를 본다.
+- 기각한 안: 브리지만 연결 상태 확인을 건너뛰는 옵션을 둔다. 옵션 하나가 3단계 계약의 한 단계를 끄게 되고 그 호출의 활동 로그 규칙을 따로 정해야 한다.
+
+### 실행 층은 Nest provider 로 넘긴다
+
+결정일: 2026-12-05
+
+브리지는 노드 핸들러 의존성에서 실행 층을 받는다. 브리지를 만드는 AI 에이전트 노드는 의존성 묶음(`HandlerDependencies`)만 받고 Nest 컨테이너를 직접 보지 않는다. 실행 층을 provider 로 두면 브리지 테스트가 실행 층 대역을 넣을 수 있고 API 클라이언트 주입도 한 곳에서 한다.
+
+- 노드 핸들러는 지금처럼 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 인스턴스가 둘이어도 동작이 같고, 노드까지 바꾸면 2단계에서 고정한 노드 테스트의 조립 코드가 함께 바뀐다.
+- 기각한 안: 브리지가 실행 층 인스턴스를 직접 만든다. 클라이언트 주입이 브리지 생성자마다 흩어지고 SOP 실행기가 붙을 때 같은 일을 또 한다.

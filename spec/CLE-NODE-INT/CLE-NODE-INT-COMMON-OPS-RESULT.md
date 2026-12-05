@@ -3,7 +3,7 @@ id: "CLE-NODE-INT-COMMON-OPS-RESULT"
 title: "통합 operation 실행 층 — 결과와 에러"
 type: "design"
 version: 1
-status: "in_review"
+status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
@@ -13,8 +13,8 @@ content_hash: "d44501af666991be2048ba7c3a953ad5b6abdb5b6144e27d0cef19bdb3db741c"
 read_as: "approved_fallback"
 task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "7a73661cb85e4b33fca8c00c0e37bf66b585da9c07eb21daf96c775ed127c80e"
-etag: "sha256-7b74eb25afd74c1132818861823d1bee30d21bd6375f31098b69d7020ee8b77f"
+mirror_sha256: "b04851abb0ce381c3d3647af0ffc6d2b5ad8a39bb7b480d8aed248b529dd3aff"
+etag: "sha256-704c30ddd2739e4b5fd4fbc1f9b236667e371a31914ce65f357adbbee3f9d7f6"
 ---
 > 구현 상태: 부분 구현 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, 도구 경로 규칙, 권한 범위 판정이 있다. HTTP 전송 경로와 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 미구현)
 
