@@ -577,33 +577,41 @@ describe("차단 뒤 재진입과 부팅 경합", () => {
     expect(result.current.state.error).toBe("identity_required");
   });
 
-  it("임베드 설정 조회 중 시작이 401 을 받으면 그 부팅은 cancel 도 시작도 없이 blocked 로 남는다", async () => {
+  it("설정 조회를 기다리던 다른 회원의 부팅은 그 사이 시작이 401 을 받으면 설정을 바꾸지 않고 cancel · 새 시작도 내지 않는다", async () => {
     const gate: { current: Promise<void> | null } = { current: null };
     const server = installServer({ identityRequired: false, webhook: [async () => started(), invalid401], embedGate: gate });
     const opened = installEventSources();
     const { result } = renderHook(() => useWidget());
     await establish(result, opened, ID_A);
+    // 기준선은 다음 부팅 전에 잡는다. 부팅이 조회 전에 무언가 보내도 아래 단언에 걸린다.
+    const commandsBefore = server.commands().length;
+    const startsBefore = server.startBodies().length;
 
-    // 다음 부팅(다른 회원)의 설정 조회를 붙잡는다. 그 사이 새 시작이 아니라 기존 대화 쪽 시작이 거부되도록
-    // newChat 으로 두 번째 시작(401)을 일으킨다.
+    // 1. 다른 회원(ID_B)의 부팅을 보내고 그 설정 조회를 붙잡는다.
     let release!: () => void;
     gate.current = new Promise<void>((r) => {
       release = r;
     });
     boot({ identity: ID_B });
+    // 2. 붙잡힌 사이 newChat 이 지금 설정(ID_A)으로 이전 실행을 cancel 하고 다시 시작한다. 그 시작이 401 을 받아 막힌다.
     act(() => result.current.actions.newChat());
     await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
-    const commandsBefore = server.commands().length;
-    const startsBefore = server.startBodies().length;
-
+    // 3. 조회를 풀어 준다. 부팅은 차단을 보고 멈춘다. 새 회원의 설정도 세우지 않는다.
     await act(async () => {
       release();
     });
     await flushAsync();
 
-    expect(server.commands()).toHaveLength(commandsBefore);
-    expect(server.startBodies()).toHaveLength(startsBefore);
+    expect(result.current.config?.identity).toEqual(ID_A);
+    // newChat 이 보낸 cancel 하나와 시작 하나만 있다. 부팅의 회원 변경 cancel(identity_changed)과 새 회원 시작은 없다.
+    expect(server.commands().slice(commandsBefore).map((c) => c.body)).toEqual([
+      { command: "cancel", reason: "user_new_chat" },
+    ]);
+    const starts = server.startBodies().slice(startsBefore);
+    expect(starts).toHaveLength(1);
+    expect(starts[0].identity).toEqual(ID_A);
     expect(result.current.state.phase).toBe("blocked");
+    expect(result.current.state.error).toBe("identity_invalid");
   });
 
   it("종료된 대화에서 회원이 바뀌어도 cancel 은 나가지 않는다", async () => {

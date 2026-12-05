@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION-RESTORE"
 title: "웹채팅 인증과 세션 — 재로드 복원과 실패 처리"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-SESSION"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-SESSION"]
 area: "CLE-WEBCHAT"
-content_hash: "355156ae37a737f29e3ef256dad1232d182c7343ff935f6585c0719fd1cdbcba"
+content_hash: "62cc141f044ff1cc50dba0e9df643cdf7ed46154647b1b66983685b9c35dcac3"
 read_as: "approved_fallback"
-task: "CLE-T-9FTSZW"
+task: "CLE-T-1825BB"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md"]
-mirror_sha256: "fc70037c41f5555e1f6bbdbd437992be64b8e813d4bca72019a88d5f94febaef"
-etag: "sha256-be1388ba330d2853235da98634d2bd7879b591c825271f7b3dcdde0c810642ac"
+mirror_sha256: "0f5119486a2812cf8b6c5c45739620d4aca875cbd426db77db10d19edec41015"
+etag: "sha256-a57e7652152d8c85f7faf63e1f8a0db46d83fcf3a60fa98f1fb15fa744ee6bda"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -28,11 +28,14 @@ etag: "sha256-be1388ba330d2853235da98634d2bd7879b591c825271f7b3dcdde0c810642ac"
 
 현재 위젯(`use-eia-session.ts` `seedWaitingFromStatus`)은 상태 조회 응답이 `waiting_for_input` 이면 그 표면과 `context.conversationThread`(영속 스냅샷) 전체 기록을 시드한 뒤 SSE 를 연다. 상태 조회가 영속된 `Execution.conversation_thread` 를 함께 주므로 새로고침 복원은 SSE 재전송 버퍼(5분)나 서버 재시작과 상관없이 과거 대화를 되살린다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 대화 기록 항목을 말풍선 역할로 바꾸는 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)에 있다. 아래 분기는 모두 구현됐다. 재로드 절차와 판정(상태 조회 분기 · 갱신 시도 · 위젯 세션 정리)은 이 문서가 정한다.
 
-1. iframe origin 의 sessionStorage 에서 `{executionId, token, expiresAt, endpoints, apiBase}` 를 찾는다. 없으면 새로 시작한다(`collapsed`).
+1. iframe origin 의 sessionStorage 에서 `{executionId, token, expiresAt, endpoints, apiBase, userId}` 를 찾는다. 없으면 새로 시작한다(`collapsed`).
    - 위젯 세션은 발급된 `apiBase` 에 묶인다. 현재 `apiBase` 와 다르거나 `apiBase` 가 기록돼 있지 않으면 버리고 새로 시작한다. 재전송([웹채팅 SDK](CLE-WEBCHAT-SDK.md))이 `apiBase` 를 바꿀 때 옛 주소에서 발급된 단명 토큰이 새 주소로 가는 것을 막는다. 세션과 엔드포인트의 축을 나누는 것이다.
    - 비교할 때는 끝의 슬래시만 정규화하고 경로는 보존한다. `apiBase` 에 경로를 넣을 수 있는지는 정의가 갈린다. [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조.
+   - 위젯 세션은 시작 때 보낸 고객 식별 `userId` 에도 묶인다. 부팅 설정의 `identity.userId`(없으면 `null`)가 세션의 `userId` 와 다르면 복원하지 않는다. 확립된 대화면 저장된 토큰으로 이전 실행에 best-effort `cancel` 을 보내고 세션을 비운 뒤 새로 시작한다. 로그아웃 · 로그인 · 다른 회원으로 바뀜이 모두 이 경우다([웹채팅 고객 식별 「회원이 바뀔 때」](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)).
+   - `userId` 키가 없는 항목은 `null` 로 본다. 고객 식별 전에 만든 세션은 모두 `identity` 없이 시작했으므로 `null` 이 사실과 같다. `apiBase` 가 없는 항목을 버리는 규칙과 다른 이유다.
+   - iframe 주소 쿼리만으로 먼저 뜬 부팅은 회원을 모르므로 `userId` 가 있는 항목을 복원하지도 지우지도 않고 뒤이은 `wc:boot` 에 맡긴다.
 2. `GET /api/external/executions/:id` 로 현재 상태를 확인한다. 종료된 실행도 `200 OK` 와 `status` 로 응답한다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 종료된 실행에 대한 명령의 `410 Gone`(원본: EIA-IN-12)은 명령에만 나오고 상태 조회에는 나오지 않는다. 결과에 따라 아래 표대로 나눈다.
-3. **위젯 세션 정리 책임**: 종료(`completed`·`failed`·`cancelled`)를 받았을 때, 복원 중 `200`+종료 상태·`404`·복구 불가 `401`·`410` 을 확인했을 때, 명령 응답 `410 Gone`(원본: EIA-IN-12)을 받았을 때 위젯은 바로 sessionStorage 항목을 지워 낡은 토큰을 남기지 않는다. 명령 응답 `401` 을 받으면 갱신을 한 번 시도하고 그 갱신이 `401`·`410` 으로 거부될 때만 지운다. 갱신이 그 밖의 이유(`400`·`403`·`429`·5xx·네트워크 에러)로 실패하면 지우지 않는다. 그 밖의 명령 실패(`409`·`400`·`429`·5xx·네트워크 에러)는 정리 조건이 아니다. 위젯 세션과 SSE 를 그대로 두고 대화를 잇는다. 주기 토큰 갱신이 받은 `401`·`410` 은 예외로 정리 조건이 아니다. 주기 갱신은 그 토큰으로 다시 시도하지 않을 뿐이라 죽은 토큰이 잠시 남을 수 있다. 정리는 SSE 종료 이벤트 · 명령 `401` 뒤 갱신 거부 · 재로드 경로가 맡는다. 근거는 [`410` 이 아닌 명령 실패는 종료가 아니다](#410-이-아닌-명령-실패는-종료가-아니다).
+3. **위젯 세션 정리 책임**: 종료(`completed`·`failed`·`cancelled`)를 받았을 때, 복원 중 `200`+종료 상태·`404`·복구 불가 `401`·`410` 을 확인했을 때, 명령 응답 `410 Gone`(원본: EIA-IN-12)을 받았을 때 위젯은 바로 sessionStorage 항목을 지워 낡은 토큰을 남기지 않는다. 부팅 때 `userId` 가 달라 복원하지 않을 때도 지운다. 명령 응답 `401` 을 받으면 갱신을 한 번 시도하고 그 갱신이 `401`·`410` 으로 거부될 때만 지운다. 갱신이 그 밖의 이유(`400`·`403`·`429`·5xx·네트워크 에러)로 실패하면 지우지 않는다. 그 밖의 명령 실패(`409`·`400`·`429`·5xx·네트워크 에러)는 정리 조건이 아니다. 위젯 세션과 SSE 를 그대로 두고 대화를 잇는다. 주기 토큰 갱신이 받은 `401`·`410` 은 예외로 정리 조건이 아니다. 주기 갱신은 그 토큰으로 다시 시도하지 않을 뿐이라 죽은 토큰이 잠시 남을 수 있다. 정리는 SSE 종료 이벤트 · 명령 `401` 뒤 갱신 거부 · 재로드 경로가 맡는다. 근거는 [`410` 이 아닌 명령 실패는 종료가 아니다](#410-이-아닌-명령-실패는-종료가-아니다).
 
 | 상태 조회 결과 | 위젯 처리 |
 |---|---|
@@ -46,9 +49,9 @@ etag: "sha256-be1388ba330d2853235da98634d2bd7879b591c825271f7b3dcdde0c810642ac"
 
 ## 구현 위치
 
-- `codebase/channel-web-chat/src/lib/session-store.ts` (위젯 세션 저장·발급 주소 바인딩)
+- `codebase/channel-web-chat/src/lib/session-store.ts` (위젯 세션 저장·발급 주소 바인딩·`userId`)
 - `codebase/channel-web-chat/src/lib/api-base.ts` (`apiBase` 정규화)
-- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (재로드 복원 `seedWaitingFromStatus`, 명령 실패 처리 `handleCommandError` → `reportCommandFailure` → `resyncAfterConflict`)
+- `codebase/channel-web-chat/src/widget/use-eia-session.ts` (재로드 복원 `seedWaitingFromStatus`, 명령 실패 처리 `handleCommandError` → `reportCommandFailure` → `resyncAfterConflict`, 회원 비교 `applyConfig`)
 - `codebase/channel-web-chat/src/widget/use-session-generations.ts` 재로드 복원 중 새 부팅 시도가 들어오면 앞선 시도의 결과를 적용하지 않는 `isAttemptStale` 판정의 정본
 - `codebase/channel-web-chat/src/widget/use-token-refresh.ts` (주기 갱신과 `401` 복구가 함께 쓰는 refresh 진입점 `refreshSessionToken`, 주기 토큰 갱신 예약)
 
@@ -152,4 +155,15 @@ etag: "sha256-be1388ba330d2853235da98634d2bd7879b591c825271f7b3dcdde0c810642ac"
 
 > **같은 이름의 함수에 주의한다.** 데모 설정에는 끝의 `/api` 까지 지우는 반대 계약의 같은 이름 정규화 함수가 있다(입력 편의용). 두 함수를 같은 것으로 합치면 이 가드가 무력해진다.
 
-관련 위협 축은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)의 "위젯 세션의 발급 주소 바인딩" 행이다.
+관련 위협 축은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)의 "위젯 세션의 발급 주소 바인딩" 행이다. 회원이 바뀌면 세션을 버리는 근거는 [웹채팅 고객 식별 「회원이 바뀌면 위젯이 세션을 버린다」](CLE-WEBCHAT-IDENTITY.md#회원이-바뀌면-위젯이-세션을-버린다)에 있다.
+
+### 주소 쿼리 부팅은 회원이 묶인 세션을 판정하지 않는다 (복원도 삭제도 하지 않는다)
+
+결정일: 2026-12-05
+
+SDK 는 `identity` 를 iframe 주소에 싣지 않는다. 그래서 iframe 은 매번 주소 쿼리만으로 먼저 뜨고 회원을 아는 `wc:boot` 가 뒤따른다. 이 첫 부팅은 회원을 모른다.
+
+- **복원하지 않는다**: 회원을 모르는 부팅이 회원의 대화를 복원하면 그 대화가 다른 회원에게 보일 수 있다. 판정할 수 없으면 버린다는 원칙([위젯 세션은 발급 `apiBase` 에 묶는다](#위젯-세션은-발급-apibase-에-묶는다-재전송이-주소를-바꾸면-버린다))의 복원 쪽은 그대로다.
+- **지우지 않는다**: 이 부팅이 항목을 지우면 같은 회원이 새로고침할 때마다 대화가 사라진다. 첫 부팅이 늘 `wc:boot` 보다 먼저 돌기 때문이다. 삭제와 이전 실행 `cancel` 은 회원을 아는 `wc:boot` 가 맡는다.
+- **`wc:boot` 가 오지 않으면**: 주소 쿼리만으로 임베드한 페이지라면 그 항목은 복원되지 않은 채 남는다. 새 대화를 시작하면 같은 저장 키를 덮어쓴다. 탭을 닫으면 sessionStorage 와 함께 지워진다. 토큰은 단명이라 남아 있는 비용이 낮다.
+- `userId` 가 없는(`null`) 항목은 회원과 묶이지 않았으므로 이 부팅도 복원한다.
