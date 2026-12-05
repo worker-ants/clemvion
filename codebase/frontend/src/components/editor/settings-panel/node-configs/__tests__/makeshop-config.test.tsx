@@ -29,6 +29,7 @@ const BRAND_LIST_OP = {
   labelKey: "makeshop.product.get-brand",
   description: "List brands",
   scope: "read" as const,
+  effect: "read" as const,
   paginated: true,
   requiredFields: [],
   fields: [

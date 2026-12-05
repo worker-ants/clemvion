@@ -189,15 +189,20 @@ export class IntegrationOps {
     return call.send();
   }
 
-  /** operation 의 `api` · `effect` · 권한 범위. 클라이언트 · 통합 없이 메타데이터만 본다. 모르는 operation 이면 `null`. */
+  /**
+   * operation 의 `api` · `effect` · 권한 범위 · 응답 필드. 클라이언트 · 통합 없이 메타데이터만 본다.
+   * 모르는 operation 이면 `null`.
+   */
   describe(service: OpService, operationId: string): OpDescription | null {
     const adapter = this.adapters[service];
     const found = adapter.find(operationId);
     if (!found) return null;
+    const responseFields = adapter.responseFields?.(found);
     return {
       api: apiIdentityOf(service, found),
       effect: adapter.isWrite(found.operation) ? 'write' : 'read',
       requiredScope: adapter.requiredScope(found),
+      ...(responseFields ? { responseFields } : {}),
     };
   }
 }
