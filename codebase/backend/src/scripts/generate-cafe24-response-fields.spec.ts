@@ -7,6 +7,7 @@ import {
   collectResponseTables,
   normCatalogPath,
   parseResponseTables,
+  renderResponseFieldsModule,
   type ResponseTables,
 } from './generate-cafe24-response-fields';
 
@@ -173,5 +174,19 @@ describe('buildCafe24ResponseFields', () => {
       op('cancellation_missing', 'GET', 'no/such/path', 'single'),
     ]);
     expect(out).toEqual({ 'cafe24.order.cancellation_delete': [] });
+  });
+});
+
+describe('renderResponseFieldsModule', () => {
+  it('export 선언과 JSON 본문을 가진 TS 모듈 문자열을 낸다', () => {
+    const fields = { 'cafe24.order.order_get': ['order.order_id', 'order.x'] };
+    const out = renderResponseFieldsModule(fields);
+    const match = out.match(
+      /export const CAFE24_RESPONSE_FIELDS: Readonly<Record<string, readonly string\[\]>> = (.*);\n/,
+    );
+    expect(match).not.toBeNull();
+    expect(JSON.parse(match![1])).toEqual(fields);
+    expect(out.startsWith('// 생성 파일.')).toBe(true);
+    expect(out.endsWith('\n')).toBe(true);
   });
 });

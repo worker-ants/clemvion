@@ -130,7 +130,16 @@ describe('buildCafe24Extras', () => {
   });
 
   it('describe 가 모르는 operation 이 있으면 던진다', () => {
-    expect(() => buildCafe24Extras(() => null)).toThrow(/store_get|cafe24/);
+    const first = CAFE24_OPERATIONS_BY_RESOURCE.product[0].id;
+    expect(() => buildCafe24Extras(() => null)).toThrow(
+      /cafe24 operation '[a-z_]+' 을 실행 층 describe 가 찾지 못했다/,
+    );
+    // 일부 operation 만 null 이면 그 operation id 가 메시지에 들어간다.
+    expect(() =>
+      buildCafe24Extras((id) =>
+        id === first ? null : ops.describe('cafe24', id),
+      ),
+    ).toThrow(`cafe24 operation '${first}' 을 실행 층 describe 가 찾지 못했다`);
   });
 
   it('has a key for every Cafe24Resource on both maps', () => {
