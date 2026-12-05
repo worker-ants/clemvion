@@ -124,6 +124,15 @@ export interface ProviderExecCtx {
    * 읽기 전용인 kb_* · render_* 는 보지 않는다.
    */
   dryRun?: boolean;
+  /**
+   * 노드 취소 신호. 단일 턴은 `context.abortSignal`, 멀티턴 재개 턴은
+   * `ResumableMessageOptions.signal` 이다(재개 턴에는 지금 신호를 만드는 곳이 없다).
+   *
+   * Cafe24 · MakeShop 브리지가 통합 operation 실행 층에 넘기고 API 클라이언트가 진행 중인
+   * 요청과 요청 한도 대기를 끊는다. 취소로 끊긴 호출은 `AbortError` 를 다시 던지고 핸들러가
+   * 엔진까지 넘긴다([노드 취소](CLE-EXEC-CANCEL#노드-핸들러-의무) 규칙 3). 다른 provider 는 보지 않는다.
+   */
+  signal?: AbortSignal;
 }
 
 export interface ProviderCleanupCtx {

@@ -18,7 +18,8 @@ import { buildDryRunMockedToolResult } from './dry-run-tool-result.js';
  * ([CLE-NODE-INT-COMMON-OPS] 「호출자별 순서」의 브리지 줄).
  *
  * 순서는 `begin`(`rules: 'tool'`) → `validate` → `shouldMock` 이면 모의 응답 → `attach`(`buildTools` 에서 얻은 통합)
- * → `send` 다. 활동 로그는 실행 층이 쓴다([CLE-INT-MCP-ERROR] 「활동 로그」).
+ * → `send` 다. 활동 로그는 실행 층이 쓴다([CLE-INT-MCP-ERROR] 「활동 로그」). 노드 취소 신호(`ctx.signal`)는
+ * 실행 층에 넘기고, 취소로 끊긴 호출의 `AbortError` 는 잡지 않는다.
  *
  * 도구 결과의 모양:
  * - 2xx 응답과 예외 없이 돌아온 2xx 밖 응답(`fromResponse`)은 `{ status, response }` 다. 2xx 밖이면 `status: 'error'`
@@ -52,6 +53,8 @@ export async function runOperationToolCall(
     ...(ctx.workflowId !== undefined ? { workflowId: ctx.workflowId } : {}),
     dryRun: ctx.dryRun ? 'writes' : 'off',
     rules: 'tool',
+    // 노드가 취소되면 실행 층이 `AbortError` 를 다시 던진다. 도구 결과로 바꾸지 않고 그대로 올려 보낸다.
+    ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
   };
   const call = ops.begin(
     {

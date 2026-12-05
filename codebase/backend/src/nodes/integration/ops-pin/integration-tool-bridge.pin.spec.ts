@@ -7,8 +7,8 @@
  *
  * 실행 층 추출(CLE-T-XA1MZ5)과 브리지 전환(CLE-T-NFQZ06) 뒤에도 기대값을 바꾸지 않는다. 생성자가 바뀌면 `VENDORS` 의
  * `makeSubject` 만 고친다(브리지 전환에서 실행 층 인자가 더해졌다).
- * 예외 하나는 스펙 「의도한 동작 변경」이다. 브리지는 지금 취소 신호를 클라이언트에 넘기지 않는다.
- * 그 기대값은 신호를 넘기는 커밋에서 따로 바꾼다(「취소 신호를 넘기지 않는다」 테스트).
+ * 예외 하나는 스펙 「의도한 동작 변경」이다. 브리지 전환 전에는 취소 신호를 클라이언트에 넘기지 않았고 지금은 넘긴다
+ * (「취소 신호를 넘긴다」 테스트). 기대값은 신호를 넘기는 커밋에서 바꿨다.
  */
 import { Logger } from '@nestjs/common';
 import {
@@ -287,7 +287,21 @@ describe.each(VENDORS)('동작 고정: $name 브리지', (vendor) => {
   });
 
   describe('호출 조립', () => {
-    it('취소 신호를 넘기지 않는다 (스펙 「의도한 동작 변경」에서 바뀔 기대값)', async () => {
+    it('취소 신호를 넘긴다 (스펙 「의도한 동작 변경」에서 바뀐 기대값)', async () => {
+      const subject = await ready(vendor);
+      const controller = new AbortController();
+      await subject.provider.execute(
+        toolCall(vendor.readTool, vendor.readArgs),
+        { ...EXEC_CTX, signal: controller.signal },
+      );
+      const options = subject.client.call.mock.calls[0][1] as Record<
+        string,
+        unknown
+      >;
+      expect(options.signal).toBe(controller.signal);
+    });
+
+    it('신호가 없으면 신호를 만들어 넣지 않는다', async () => {
       const subject = await ready(vendor);
       await subject.provider.execute(
         toolCall(vendor.readTool, vendor.readArgs),
@@ -298,6 +312,24 @@ describe.each(VENDORS)('동작 고정: $name 브리지', (vendor) => {
         unknown
       >;
       expect('signal' in options).toBe(false);
+    });
+
+    it('취소로 끊긴 호출은 AbortError 를 다시 던지고 행을 남기지 않는다', async () => {
+      const subject = await ready(vendor);
+      const controller = new AbortController();
+      const abortError = new Error('This operation was aborted');
+      abortError.name = 'AbortError';
+      subject.client.call.mockImplementation(() => {
+        controller.abort();
+        return Promise.reject(abortError);
+      });
+      await expect(
+        subject.provider.execute(toolCall(vendor.readTool, vendor.readArgs), {
+          ...EXEC_CTX,
+          signal: controller.signal,
+        }),
+      ).rejects.toBe(abortError);
+      expect(subject.service.logUsage).not.toHaveBeenCalled();
     });
 
     it('쇼핑몰 식별자 형식을 보지 않고 보낸다(노드는 *_INVALID_* 로 막는다)', async () => {

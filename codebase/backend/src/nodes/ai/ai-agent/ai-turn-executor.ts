@@ -49,6 +49,7 @@ import {
 import { aiAgentLlmCallTimeoutMs } from './llm-call-timeout';
 import { injectConversationContext } from '../shared/conversation-context-injection';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
+import { isAbortErrorLike } from '../../core/abort-error.util';
 import { extractAiTurnErrorPayload } from '../shared/llm-error-payload';
 import {
   compactMessagesToTail,
@@ -877,6 +878,11 @@ export class AiTurnExecutor {
      * 부르게 되는 일이 없다(`undefined` 는 "실제 실행"으로 읽힌다).
      */
     dryRun: boolean;
+    /**
+     * 노드 취소 신호 — {@link ProviderExecCtx.signal} 로 넘긴다. 신호가 없는 경로도 `undefined` 를
+     * 적어 넘기게 해서 새 호출부가 신호를 빠뜨리지 않게 한다.
+     */
+    signal: AbortSignal | undefined;
   }): Promise<{ result: AgentToolResult; trace: ToolCallTrace }> {
     const { provider, call, executionId, nodeId, turnIndex } = args;
     const startedAt = Date.now();
@@ -908,10 +914,14 @@ export class AiTurnExecutor {
         nodeExecutionId: args.nodeExecutionId,
         workflowId: args.workflowId,
         dryRun: args.dryRun,
+        ...(args.signal !== undefined ? { signal: args.signal } : {}),
       });
       status = result.status ?? 'success';
       error = result.error;
     } catch (err: unknown) {
+      // 노드 취소로 끊긴 도구 호출은 도구 결과로 바꾸지 않고 엔진까지 던진다(노드 취소 규칙 3).
+      // 신호가 열려 있을 때의 `AbortError`(provider 자신의 시간 한도 등)는 아래처럼 도구 실패다.
+      if (args.signal?.aborted === true && isAbortErrorLike(err)) throw err;
       // Log the full original exception server-side for debugging and
       // surface only a sanitized summary to client / LLM context.
       const sanitized = sanitizeToolError(err);
@@ -992,6 +1002,8 @@ export class AiTurnExecutor {
     turnIndex: number;
     /** dry-run 재실행 여부 — 각 provider 호출의 ctx.dryRun. 필수(위 runProviderTool 참조). */
     dryRun: boolean;
+    /** 노드 취소 신호 — 각 provider 호출의 ctx.signal. 필수(위 runProviderTool 참조). */
+    signal: AbortSignal | undefined;
     ragGroup: RagAccumulatorGroup;
     /**
      * MCP 진단 누적기 — 본 batch 가 실행한 `mcp_*` 호출을 종류별(tool/resource_read/
@@ -1048,6 +1060,7 @@ export class AiTurnExecutor {
           config: args.config,
           turnIndex: args.turnIndex,
           dryRun: args.dryRun,
+          signal: args.signal,
         }),
       ),
     );
@@ -2056,6 +2069,7 @@ export class AiTurnExecutor {
           config,
           turnIndex: 1,
           dryRun: isDryRun(context),
+          signal: context.abortSignal,
           ragGroup,
           mcpDiagnosticsAcc,
           toolCallTraces,
@@ -3156,6 +3170,8 @@ export class AiTurnExecutor {
           turnIndex: turnCount,
           // engine 이 재구성 state 에 context.variables.__dryRun 을 재유도해 싣는다.
           dryRun: resumeState.dryRun === true,
+          // 재개 턴에는 지금 신호를 만드는 곳이 없어 대개 undefined 다(LLM 호출과 같은 자리).
+          signal: options?.signal,
           ragGroup,
           mcpDiagnosticsAcc,
           toolCallTraces,
