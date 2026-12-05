@@ -1,6 +1,5 @@
-import { ConflictException } from '@nestjs/common';
-import { PROCEDURE_BOOK_REVISION_CONFLICT } from '../book';
 import type { ProcedureBook } from './entities/procedure-book.entity';
+import type { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import type {
   ProcedureBookDetailDto,
   ProcedureBookLatestVersionDto,
@@ -8,6 +7,10 @@ import type {
   ProcedureBookUserRefDto,
 } from './dto/responses/procedure-book-response.dto';
 import type { ProcedureBookUsageDto } from './dto/responses/procedure-book-usage.dto';
+import type {
+  ProcedureBookVersionDetailDto,
+  ProcedureBookVersionSummaryDto,
+} from './dto/responses/procedure-book-version-response.dto';
 
 /**
  * 절차집 응답을 만드는 순수 함수 모음. 근거: NERV `CLE-SOP-BOOK-UI` 「응답」.
@@ -27,6 +30,32 @@ export interface LatestVersionRow {
   embedding_model: string;
   source_revision: number;
 }
+
+/** 승인 버전 목록에서 응답에 필요한 열만 읽은 행. 정의 · 컴파일 결과 · 임베딩 열은 읽지 않는다. */
+export interface VersionListRow {
+  id: string;
+  version: number;
+  approved_at: Date;
+  approved_by: string;
+  note: string | null;
+  services: string[];
+  warning_count: number;
+  embedding_model: string;
+}
+
+/** 승인 버전 하나를 응답에 싣는 데 필요한 열. 실행용 컴파일 결과와 임베딩 벡터는 없다. */
+export type VersionDetailRow = Pick<
+  ProcedureBookVersion,
+  | 'id'
+  | 'version'
+  | 'approvedAt'
+  | 'approvedBy'
+  | 'note'
+  | 'services'
+  | 'warnings'
+  | 'embeddingModel'
+  | 'definition'
+>;
 
 /** 지금 워크스페이스 기본 임베딩 설정. 없으면 null 이다. */
 export interface CurrentEmbeddingConfig {
@@ -142,12 +171,36 @@ export function groupProcedureBookUsages(
   return [...byWorkflow.values()];
 }
 
-/** 409 `PROCEDURE_BOOK_REVISION_CONFLICT`. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-005. */
-export function revisionConflict(currentRevision: number): ConflictException {
-  return new ConflictException({
-    code: PROCEDURE_BOOK_REVISION_CONFLICT,
-    message:
-      'The procedure book draft was changed by another request. Reload and try again.',
-    details: { currentRevision },
-  });
+export function toVersionSummaryDto(
+  row: VersionListRow,
+  names: UserNames,
+): ProcedureBookVersionSummaryDto {
+  return {
+    version: row.version,
+    versionId: row.id,
+    approvedAt: new Date(row.approved_at).toISOString(),
+    approvedBy: userRef(row.approved_by, names),
+    note: row.note,
+    services: row.services,
+    warningCount: Number(row.warning_count),
+    embeddingModel: row.embedding_model,
+  };
+}
+
+export function toVersionDetailDto(
+  version: VersionDetailRow,
+  names: UserNames,
+): ProcedureBookVersionDetailDto {
+  return {
+    version: version.version,
+    versionId: version.id,
+    approvedAt: version.approvedAt.toISOString(),
+    approvedBy: userRef(version.approvedBy, names),
+    note: version.note,
+    services: version.services,
+    warningCount: version.warnings.length,
+    embeddingModel: version.embeddingModel,
+    definition: version.definition,
+    warnings: version.warnings,
+  };
 }

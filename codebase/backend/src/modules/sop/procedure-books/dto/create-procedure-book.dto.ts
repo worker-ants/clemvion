@@ -1,11 +1,37 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Validate,
+  type ValidationArguments,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
+} from 'class-validator';
+import { IsOptionalNonNull } from '../../../../common/utils/optional-non-null';
+import {
+  ProcedureBookFileDto,
+  ProcedureBookFiles,
+} from './procedure-book-file.dto';
+
+/** `files` 에 거는 검사. `templateKey` 와 함께 주면 실패한다. */
+@ValidatorConstraint({ name: 'filesWithoutTemplateKey', async: false })
+class FilesWithoutTemplateKeyConstraint implements ValidatorConstraintInterface {
+  validate(_value: unknown, args: ValidationArguments): boolean {
+    return (args.object as CreateProcedureBookDto).templateKey === undefined;
+  }
+
+  defaultMessage(): string {
+    return 'templateKey and files cannot be given together';
+  }
+}
 
 // 근거: NERV `CLE-SOP-BOOK-UI` 「요청」, `CLE-SOP-BOOK` REQ-SOPBOOK-001.
 /**
  * 절차집 만들기 요청.
  *
- * `templateKey` 도 없으면 빈 정의로 만든다. YAML 파일(`files`)로 만드는 길은 가져오기와 함께 연다.
+ * `templateKey` 와 `files` 는 함께 줄 수 없다. 둘 다 없으면 빈 정의로 만든다.
  */
 export class CreateProcedureBookDto {
   @ApiProperty({ example: 'CS 절차', minLength: 1, maxLength: 100 })
@@ -33,4 +59,15 @@ export class CreateProcedureBookDto {
   @IsNotEmpty()
   @MaxLength(64)
   templateKey?: string;
+
+  @ApiPropertyOptional({
+    type: () => [ProcedureBookFileDto],
+    minItems: 1,
+    description:
+      'YAML 파일들. 가져오기와 같은 규칙으로 읽어 초안을 채운다. templateKey 와 함께 줄 수 없다',
+  })
+  @IsOptionalNonNull()
+  @Validate(FilesWithoutTemplateKeyConstraint)
+  @ProcedureBookFiles()
+  files?: ProcedureBookFileDto[];
 }
