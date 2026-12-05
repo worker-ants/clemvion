@@ -7,6 +7,8 @@
  *
  *   pnpm --filter backend generate:cafe24-response-fields
  *
+ * package 스크립트가 이 파일을 돌린 뒤 prettier CLI 로 생성 파일의 줄을 맞춘다.
+ *
  * `cafe24/metadata/response-fields.spec.ts` 가 필드 문서에서 다시 만든 값과 생성 파일을 대조한다.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -167,11 +169,15 @@ export function buildCafe24ResponseFields(
   return out;
 }
 
-/** 생성 파일 본문. 저장소 prettier 설정으로 맞춰 lint 가 다시 고치지 않게 한다. */
-export async function renderResponseFieldsModule(
+/**
+ * 생성 파일 본문. 줄 맞춤은 package 스크립트가 이어서 부르는 prettier CLI 가 한다.
+ * 이 파일은 빌드 대상(`src/`)이라 devDependency 인 prettier 를 import 하지 않는다
+ * (`repo-guards/__tests__/production-build-devdep.spec.ts`).
+ */
+export function renderResponseFieldsModule(
   fields: Record<string, readonly string[]>,
-): Promise<string> {
-  const source = [
+): string {
+  return [
     '// 생성 파일. 손으로 고치지 않는다.',
     '// 출처: codebase/api-catalogs/cafe24/<resource>/<entity>.md 의 「응답 (Response)」 표',
     '// 다시 만들기: pnpm --filter backend generate:cafe24-response-fields ([CLE-C24-META] §9 「응답 필드」)',
@@ -180,20 +186,14 @@ export async function renderResponseFieldsModule(
     `export const CAFE24_RESPONSE_FIELDS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(fields)};`,
     '',
   ].join('\n');
-  const prettier = await import('prettier');
-  const options = await prettier.resolveConfig(OUTPUT_FILE);
-  return prettier.format(source, {
-    ...options,
-    filepath: OUTPUT_FILE,
-  });
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const fields = buildCafe24ResponseFields(
     collectResponseTables(CAFE24_CATALOG_DIR),
     listAllCafe24Operations(),
   );
-  writeFileSync(OUTPUT_FILE, await renderResponseFieldsModule(fields));
+  writeFileSync(OUTPUT_FILE, renderResponseFieldsModule(fields));
   const paths = Object.values(fields).reduce((n, p) => n + p.length, 0);
   console.log(
     `${relative(process.cwd(), OUTPUT_FILE)}: operation ${Object.keys(fields).length}개, 경로 ${paths}개`,
@@ -202,8 +202,5 @@ async function main(): Promise<void> {
 
 // 직접 실행할 때만 쓴다. 테스트가 import 할 때는 돌지 않는다.
 if (require.main === module) {
-  main().catch((err: unknown) => {
-    console.error(err);
-    process.exit(1);
-  });
+  main();
 }
