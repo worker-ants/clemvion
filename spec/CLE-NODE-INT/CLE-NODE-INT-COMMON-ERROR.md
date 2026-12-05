@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-ERROR"
 title: "통합 노드 공통 — 에러 코드와 사설망 차단"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "a1239b24eee150172576b696394e640c38f459901dab8ea8befc6084e764503b"
+content_hash: "a1d36fbcd08c1268607b7cc77d6924e30311df9ab6b026906d974b38f50a2851"
 read_as: "approved_fallback"
-task: "CLE-T-WG6EGS"
+task: "CLE-T-MBCGZ6"
 source_paths: []
-mirror_sha256: "c4b716b4d1d869b73dc11bf2c92f98ed9aa9f3560bc609a0b1b5e7e42069772d"
-etag: "sha256-3c6efa6c1c74be43ff6bdf7cf08be8452a61a99727ad814063fcba6a90daac57"
+mirror_sha256: "c1cebf1d7d3b5e8798559e5b377e83ed4e6ea7c9ec2f8175a99e6d1f6a2ff8cf"
+etag: "sha256-a02103f1f6a51c09c9c296800f9acbf8ebb7bb7522b5dcfb26d38fb132a612f2"
 ---
 ## 개요
 
@@ -29,6 +29,7 @@ etag: "sha256-3c6efa6c1c74be43ff6bdf7cf08be8452a61a99727ad814063fcba6a90daac57"
 | `INTEGRATION_INCOMPLETE` | credentials JSONB 에 서비스별 필수 필드가 없다. 각 핸들러가 자격 증명을 검증할 때 `IntegrationError` 를 던진다 |
 | `INTEGRATION_CALL_FAILED` | 분류되지 않은 그 밖의 실패. `IntegrationError` 가 아닌 예외의 기본 코드다(`toLogError` fallback). 사설망 차단 가드가 차단 판정(`SsrfBlockedError`)이 아닌 오류를 던진 경우(가드 자체의 고장)도 이 코드로 나온다. HTTP Request 는 preflight 와 리다이렉트 홉에서 모두 이 코드를 낸다([사설망 차단](#사설망-차단)) |
 | `INTEGRATION_SERVICE_UNAVAILABLE` | `IntegrationsService` 미주입 또는 workspace context 누락(배포 구성 에러). 에러 포트로 내보낸다. Send Email 노드도 워크스페이스 누락은 이 코드로 낸다. 서비스 미주입이면 수신자가 있을 때 `requires_integration` 상태를 돌려준다([핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md#서비스-미주입과-워크스페이스-누락)) |
+| `HTTP_ORIGIN_MISMATCH` | 실행 층의 HTTP 호출이 `baseUrlOnly` 인데 이은 URL 의 origin 이 연결 `base_url` 의 origin 과 다르거나 `base_url` 이 없다. 보내지 않는다. SOP 도구 실행기의 HTTP 바인딩만 쓰고 노드 출력에는 나오지 않는다. `HTTP_BLOCKED` 는 주소 차단 판정이고 이 코드는 연결 범위를 벗어난 구성 문제다([실행 층 「결과와 에러」](CLE-NODE-INT-COMMON-OPS.md#결과와-에러)) |
 
 - **통합이 없거나 다른 워크스페이스 소속일 때**: `IntegrationsService.getForExecution` 안의 `requireEntity` 가 `NotFoundException({ code: 'RESOURCE_NOT_FOUND' })` 를 던진다. 이 예외는 `IntegrationError` 가 아니므로 전용 코드로 보존되지 않는다. 대부분의 노드는 `INTEGRATION_CALL_FAILED` 로, Send Email 노드는 `EMAIL_SEND_FAILED` 로 내보낸다. 별도의 `INTEGRATION_NOT_FOUND` 코드는 현재 코드에 없다(`integrations.service.ts` `requireEntity`, `_base/integration-handler-base.ts` `toLogError`).
 - **[개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과하지 못한 개인 통합일 때**: 위와 같은 코드와 같은 문구로 실패한다. 노드 출력만 보고는 없는 통합, 다른 워크스페이스 통합, 남의 개인 통합을 구분할 수 없다.

@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP"
 title: "HTTP Request 노드"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-HTTP-001", "REQ-HTTP-002", "REQ-HTTP-003", "REQ-HTTP-004", "REQ-HTTP-005", "REQ-HTTP-006", "REQ-HTTP-007", "REQ-HTTP-008", "REQ-HTTP-009", "REQ-HTTP-010", "REQ-HTTP-011", "REQ-HTTP-012", "REQ-HTTP-013", "REQ-HTTP-014", "REQ-HTTP-015", "REQ-HTTP-016", "REQ-HTTP-017", "REQ-HTTP-018", "REQ-HTTP-019", "REQ-HTTP-020", "REQ-HTTP-021", "REQ-HTTP-022", "REQ-HTTP-023", "REQ-HTTP-024", "REQ-HTTP-025", "REQ-HTTP-026", "REQ-HTTP-027", "REQ-HTTP-028", "REQ-HTTP-029", "REQ-HTTP-030", "REQ-HTTP-031", "REQ-HTTP-032", "REQ-HTTP-033", "REQ-HTTP-034", "REQ-HTTP-035", "REQ-HTTP-036", "REQ-HTTP-037"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "a45fd1ad07c676a30c29cd58fd9f3318a007facc71ca074e860fd67a12f4c541"
+content_hash: "441f90d8dff230407e6c88b1ac0756ade888a483f95ae7106d7031615751a5e5"
 read_as: "approved_fallback"
-task: "CLE-T-CPZBER"
+task: "CLE-T-MBCGZ6"
 source_paths: ["spec/4-nodes/4-integration/1-http-request.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3946e5e091a024647d2b89053535c778defcdcff38d757519f543ffe3c3c0f25"
-etag: "sha256-296791e872a900b467e443175353cf4719e6bf80084b8f4a2dc4131ee0395e26"
+mirror_sha256: "11fa80bb0a163dc65dd7364f34f3ae3de553c23f0598056ec260e7c9b4584fdc"
+etag: "sha256-ff2ebf05db277fb0cb5cf63ffc400de201f67b974e7d245eee50736966e13ab7"
 ---
 > 구현 상태: 부분 구현 (바이너리 처리·리다이렉트 토글·SSL 검증 토글은 미구현) · 원문: `spec/4-nodes/4-integration/1-http-request.md`, `spec/4-nodes/_product-overview.md` (§7.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -130,13 +130,14 @@ HTTP Request 노드(`http_request`)는 외부 HTTP API 를 부르는 범용 통�
 
 ## 구현 위치
 
-- `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (실행 흐름은 [실행 로직](CLE-NODE-HTTP-EXEC.md), 출력은 [출력과 에러](CLE-NODE-HTTP-OUTPUT.md))
+- `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (설정 해석과 출력 조립. 전송은 실행 층 `IntegrationOps` 의 HTTP 경로로 부른다. 실행 흐름은 [실행 로직](CLE-NODE-HTTP-EXEC.md), 출력은 [출력과 에러](CLE-NODE-HTTP-OUTPUT.md))
 - `codebase/backend/src/nodes/integration/http-request/http-request.schema.ts`
 - `codebase/backend/src/common/utils/ssrf/outbound-guard.ts` (사설망 차단 가드 `assertSafeOutboundUrl`·`assertSafeOutboundHostResolved`, 연결 시점 주소 판정 dispatcher `safeOutboundDispatcher`, 차단 · 가드 고장의 고정 문구. Database Query · Send Email 과 공용)
 - `codebase/backend/src/common/utils/ssrf/ip-classifier.ts` (IP 리터럴의 대역 판정. MCP · 알림 웹훅 · LLM 가드와 공용)
 - `codebase/backend/src/common/utils/guarded-lookup-dispatcher.ts` (연결할 때 푼 주소를 판정하는 undici dispatcher, MCP · 알림 웹훅과 공용)
-- `codebase/backend/src/nodes/integration/http-request/http-redirect.ts` (리다이렉트 직접 추적, 홉마다의 사설망 차단 재검사와 가드 고장 처리 `outboundBlockReason`, 출처가 바뀐 홉의 자격 증명 제거, 리다이렉트 method 규칙)
-- `codebase/backend/src/nodes/integration/http-request/http-credentials.ts` (`auth_type` 별 자격 증명)
+- `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (실행 층의 HTTP 전송 경로. URL · 헤더 · 본문 조립, 자격 증명 부착, 사설망 차단, 요청 시간 한도와 노드 취소 신호 연쇄, 응답 읽기, 활동 로그, 모의 미리보기와 자격 증명 가림)
+- `codebase/backend/src/nodes/integration/_ops/http-redirect.ts` (리다이렉트 직접 추적, 홉마다의 사설망 차단 재검사와 가드 고장 처리 `outboundBlockReason`, 출처가 바뀐 홉의 자격 증명 제거, 리다이렉트 method 규칙)
+- `codebase/backend/src/nodes/integration/_ops/http-credentials.ts` (`auth_type` 별 자격 증명)
 - `codebase/backend/src/nodes/integration/_base/sanitize-response-headers.util.ts` (응답 헤더 가림)
 - `codebase/backend/src/nodes/integration/_base/abort-cascade.util.ts` (노드 취소 신호 연쇄 `linkUpstreamAbort`·`isUpstreamAbort`, Cafe24·MakeShop 과 공용)
 
