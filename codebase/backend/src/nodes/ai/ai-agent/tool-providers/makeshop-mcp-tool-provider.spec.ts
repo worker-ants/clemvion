@@ -24,6 +24,7 @@ import {
   makeIntegrationsServiceMock,
   type IntegrationsServiceMock,
 } from '../../../../modules/integrations/__test-utils__/integrations-service.mock';
+import { IntegrationOps } from '../../../integration/_ops/integration-ops';
 
 type Mock = jest.Mock;
 
@@ -81,6 +82,10 @@ describe('MakeshopMcpToolProvider', () => {
     provider = new MakeshopMcpToolProvider(
       asIntegrationsService(integrationsService),
       apiClient as unknown as MakeshopApiClient,
+      new IntegrationOps({
+        integrationsService: asIntegrationsService(integrationsService),
+        makeshopClient: apiClient as unknown as MakeshopApiClient,
+      }),
     );
   });
 
@@ -808,6 +813,45 @@ describe('MakeshopMcpToolProvider', () => {
           error: expect.objectContaining({
             code: 'MAKESHOP_TRANSPORT_FAILED',
           }),
+          api: GET_PRODUCT_API,
+        }),
+      );
+    });
+
+    // 실행 층 전환(CLE-NODE-INT-COMMON-OPS 「의도한 동작 변경」) — 도구 호출마다 연결 상태를 본다.
+    it('통합이 연결 상태가 아니게 되면 보내지 않고 INTEGRATION_NOT_CONNECTED 를 한 줄 남긴다', async () => {
+      const integration = makeIntegration();
+      integrationsService.getForExecution.mockResolvedValue(integration);
+      await provider.buildTools({
+        config: { mcpServers: [{ integrationId: SID }] },
+        workspaceId: 'ws-1',
+        executionId: 'exec-1',
+      });
+      integration.status = 'error';
+      const res = await provider.execute(
+        makeCall(`mcp_${SID}__get_product`, {}),
+        {
+          config: {},
+          workspaceId: 'ws-1',
+          executionId: 'exec-1',
+          nodeExecutionId: 'ne-1',
+          workflowId: 'wf-1',
+        },
+      );
+      expect(apiClient.call).not.toHaveBeenCalled();
+      expect(res.status).toBe('error');
+      expect(JSON.parse(res.content).error.code).toBe(
+        'INTEGRATION_NOT_CONNECTED',
+      );
+      expect(res.mcpErrorDelta).toEqual(
+        expect.objectContaining({ code: 'INTEGRATION_NOT_CONNECTED' }),
+      );
+      expect(integrationsService.logUsage).toHaveBeenCalledTimes(1);
+      expect(integrationsService.logUsage).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'abcdef1234567890' }),
+        expect.objectContaining({
+          status: 'failed',
+          error: expect.objectContaining({ code: 'INTEGRATION_NOT_CONNECTED' }),
           api: GET_PRODUCT_API,
         }),
       );

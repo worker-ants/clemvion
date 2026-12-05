@@ -25,26 +25,28 @@ export const aiAgentNodeComponent: NodeComponent = {
     // Cafe24 Internal Bridge MUST come BEFORE the external HTTP MCP
     // provider so its sid-aware matches() can claim cafe24 tools before
     // McpToolProvider's broad `mcp_*` matcher swallows them. The cafe24
-    // provider is only registered when its ApiClient was wired in
-    // (HandlerDependencies.cafe24ApiClient is optional).
-    if (deps.cafe24ApiClient) {
+    // provider is only registered when its ApiClient and the operation
+    // execution layer were wired in (both optional in HandlerDependencies).
+    if (deps.cafe24ApiClient && deps.integrationOps) {
       providers.push(
         new Cafe24McpToolProvider(
           deps.integrationsService,
           deps.cafe24ApiClient,
+          deps.integrationOps,
         ),
       );
     }
     // MakeShop Internal Bridge — same ordering rationale as cafe24: its
     // sid-aware matches() must claim makeshop-owned sids BEFORE the external
     // HTTP McpToolProvider's broad `mcp_*` matcher swallows them. Registered
-    // only when its ApiClient was wired in (HandlerDependencies.makeshopApiClient
-    // is optional, mirroring cafe24ApiClient).
-    if (deps.makeshopApiClient) {
+    // only when its ApiClient and the operation execution layer were wired in
+    // (mirroring cafe24).
+    if (deps.makeshopApiClient && deps.integrationOps) {
       providers.push(
         new MakeshopMcpToolProvider(
           deps.integrationsService,
           deps.makeshopApiClient,
+          deps.integrationOps,
         ),
       );
     }

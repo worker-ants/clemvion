@@ -1,5 +1,4 @@
 import { Logger } from '@nestjs/common';
-import { isHttpFailureStatus } from '../../../integration/_base/http-failure-status.util.js';
 import {
   ToolCall,
   ToolDef,
@@ -11,18 +10,13 @@ import {
   ProviderCleanupCtx,
   ProviderExecCtx,
 } from './agent-tool-provider.interface.js';
-import {
-  McpDiagnosticError,
-  McpSkipReason,
-  pushMcpServerSummary,
-} from './mcp-diagnostics.js';
-import { sanitizeMcpErrorMessage } from '../../../../modules/mcp/mcp-error-codes.js';
+import { McpSkipReason, pushMcpServerSummary } from './mcp-diagnostics.js';
 import { IntegrationsService } from '../../../../modules/integrations/integrations.service.js';
 import type { IntegrationUse } from '../../../../modules/integrations/personal-integration-use.js';
 import type { ExecutionLookupScope } from '../../../../modules/integrations/execution-lookup-scope.js';
 import { mcpServerUseAt } from '../mcp-server-ref-use.js';
 import { parseMcpToolName } from './mcp-tool-provider.js';
-import { buildDryRunMockedToolResult } from './dry-run-tool-result.js';
+import { runOperationToolCall } from './integration-operation-tool-call.js';
 import {
   buildOperationJsonSchema,
   makeEnabledToolsFilter,
@@ -30,16 +24,13 @@ import {
 import {
   MakeshopApiClient,
   MakeshopAuthFailedError,
-  MakeshopRateLimitedError,
-  MakeshopTransportFailedError,
 } from '../../../integration/makeshop/makeshop-api.client.js';
+import type { IntegrationOps } from '../../../integration/_ops/integration-ops.js';
 import {
   MakeshopFieldConstraint,
   MakeshopOperationMetadata,
   MakeshopResource,
-  isMakeshopDryRunMocked,
   listAllMakeshopOperations,
-  validateMakeshopConstraints,
 } from '../../../integration/makeshop/metadata/index.js';
 import { Integration } from '../../../../modules/integrations/entities/integration.entity.js';
 
@@ -97,9 +88,14 @@ export class MakeshopMcpToolProvider implements AgentToolProvider {
     }
   >();
 
+  /**
+   * `makeshopApiClient` 는 `buildTools` 의 만료 토큰 회복(`refreshTokenViaQueue`)에만 쓴다. 도구 호출은
+   * `integrationOps` 가 보낸다.
+   */
   constructor(
     private readonly integrationsService: IntegrationsService,
     private readonly makeshopApiClient: MakeshopApiClient,
+    private readonly integrationOps: IntegrationOps,
   ) {}
 
   matches(toolName: string): boolean {
@@ -336,10 +332,9 @@ export class MakeshopMcpToolProvider implements AgentToolProvider {
   }
 
   /**
-   * Execute a MakeShop MCP tool call via the Internal Bridge transport.
-   * Logs api.label/method/path on every logUsage call when ctx carries
-   * nodeExecutionId + workflowId (INT-US-05; spec §8.5). The catalog key
-   * format `makeshop.<resource>.<operation>` matches the node handler.
+   * MakeShop MCP 도구 호출 하나를 내부 MCP 브리지로 실행한다. 도구 이름 · 세션 · 인자 JSON 검사(`MAKESHOP_MCP_*`)는
+   * 여기서 하고 필수 필드 · 제약 검사, dry-run 판정, 연결 상태 확인, 호출, 활동 로그는 통합 operation 실행 층이
+   * 도구 경로 규칙으로 맡는다([CLE-NODE-INT-COMMON-OPS] 「호출자별 순서」, `integration-operation-tool-call.ts`).
    */
   async execute(
     call: ToolCall,
@@ -401,16 +396,8 @@ export class MakeshopMcpToolProvider implements AgentToolProvider {
       };
     }
     const { resource, operation } = opEntry;
-    // INT-US-05 — 활동 로그에 동반할 API 식별 정보. catalog key 는 노드
-    // 핸들러와 동일 형식 (`makeshop.<resource>.<operation>`, bare operationId).
-    // SoT: spec §8.5 + spec/5-system/11-mcp-client.md §8.3 (Internal Bridge).
-    const apiInfo = {
-      label: `makeshop.${resource}.${operation.id}`,
-      method: operation.method,
-      path: operation.path,
-    };
 
-    let args: Record<string, unknown> = {};
+    let args: Record<string, unknown>;
     try {
       args = call.arguments
         ? (JSON.parse(call.arguments) as Record<string, unknown>)
@@ -426,184 +413,17 @@ export class MakeshopMcpToolProvider implements AgentToolProvider {
       };
     }
 
-    // Required field check.
-    const missing = operation.requiredFields.filter(
-      (k) => args[k] === undefined || args[k] === null || args[k] === '',
-    );
-    if (missing.length > 0) {
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: 'MAKESHOP_MISSING_FIELDS',
-            missing,
-          },
-        }),
-        status: 'error',
-        error: `Missing required fields: ${missing.join(', ')}`,
-      };
-    }
-
-    // Conditional constraints check (spec §2 "constraints 의 의미"). Reuses
-    // MAKESHOP_MISSING_FIELDS so client/UI does not need a new code; the
-    // human-readable message identifies which kind / fields were violated.
-    const constraintViolation = validateMakeshopConstraints(operation, args);
-    if (constraintViolation) {
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: 'MAKESHOP_MISSING_FIELDS',
-            message: constraintViolation,
-          },
-        }),
-        status: 'error',
-        error: constraintViolation,
-      };
-    }
-
-    // Split args into path/query/body per metadata (mirror of the node
-    // handler's buildRequestParts).
-    let path = operation.path;
-    const query: Record<string, unknown> = {};
-    const body: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(args)) {
-      if (v === undefined || v === null) continue;
-      const spec = operation.fields[k];
-      if (!spec) continue;
-      if (spec.location === 'path') {
-        path = path.replace(
-          new RegExp(`\\{${k}\\}`, 'g'),
-          encodeURIComponent(scalarToString(v)),
-        );
-      } else if (spec.location === 'query') {
-        query[k] = v;
-      } else {
-        body[k] = v;
-      }
-    }
-
-    // Path placeholder hard-fail — a leftover `{...}` means a required path
-    // field was not supplied or metadata location='path' is wrong.
-    const unresolved = path.match(/\{[^}]+\}/g);
-    if (unresolved && unresolved.length > 0) {
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: 'MAKESHOP_MISSING_FIELDS',
-            message: `unresolved path placeholder(s): ${unresolved.join(', ')}`,
-          },
-        }),
-        status: 'error',
-        error: `Unresolved path placeholder(s): ${unresolved.join(', ')}`,
-      };
-    }
-
-    // dry-run 재실행 — 분류는 통합 노드와 같은 `isMakeshopDryRunMocked` 가 정한다. 모의
-    // 처리한 호출은 logUsage 를 남기지 않는다. 판정 규칙은 `isDryRunMockedOperation` doc 과
-    // CLE-EXEC-RERUN-DRYRUN 「부수효과 판정」.
-    if (ctx.dryRun && isMakeshopDryRunMocked(operation)) {
-      return buildDryRunMockedToolResult(call.id, 'makeshop_tool', {
-        operation: operation.id,
-        method: operation.method,
-        resource,
-      });
-    }
-
-    const startedAt = Date.now();
-    try {
-      const result = await this.makeshopApiClient.call(integration, {
-        method: operation.method,
-        path,
-        query,
-        body:
-          Object.keys(body).length > 0 && operation.method !== 'GET'
-            ? body
-            : undefined,
-      });
-
-      // 2xx 밖은 모두 실패다. 자동 추종 뒤에도 남은 3xx 도 에러로 본다(CLE-T-8SCV17).
-      const isHttpFailure = isHttpFailureStatus(result.status);
-
-      // 활동 로그: 성공과 실패 모두 기록을 기다린 뒤 도구 결과를 돌려준다. 실패 경로의
-      // `.catch` 는 기록 실패만 삼킨다(CLE-INT-MCP-ERROR 「활동 로그」).
-      if (ctx.nodeExecutionId && ctx.workflowId) {
-        await this.integrationsService.logUsage(integration, {
-          nodeExecutionId: ctx.nodeExecutionId,
-          workflowId: ctx.workflowId,
-          status: isHttpFailure ? 'failed' : 'success',
-          durationMs: Date.now() - startedAt,
-          error: isHttpFailure
-            ? {
-                code: this.codeForStatus(result.status),
-                message: `MakeShop API returned ${result.status}`,
-              }
-            : null,
-          api: apiInfo,
-        });
-      }
-
-      const status: 'success' | 'error' = isHttpFailure ? 'error' : 'success';
-      // spec §8.1 — MakeShop API 4xx/5xx 는 서버측 call-phase 실패 → errors[] 누적.
-      const mcpErrorDelta: McpDiagnosticError | undefined =
-        status === 'error'
-          ? {
-              integrationId: integration.id,
-              phase: 'tools/call',
-              code: this.codeForStatus(result.status),
-              message: `MakeShop API returned ${result.status}`,
-            }
-          : undefined;
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          status: result.status,
-          response: result.body,
-        }),
-        status,
-        ...(mcpErrorDelta ? { mcpErrorDelta } : {}),
-      };
-    } catch (err) {
-      const errInfo = this.classifyError(err);
-      if (ctx.nodeExecutionId && ctx.workflowId) {
-        await this.integrationsService
-          .logUsage(integration, {
-            nodeExecutionId: ctx.nodeExecutionId,
-            workflowId: ctx.workflowId,
-            status: 'failed',
-            durationMs: Date.now() - startedAt,
-            error: { code: errInfo.code, message: errInfo.message },
-            api: apiInfo,
-          })
-          .catch(() => undefined);
-      }
-      // Preserve the MakeShop原문 errorBody (있을 때) on `error.response` so the
-      // LLM can reason about retryability / specific cause for self-recovery.
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: errInfo.code,
-            message: errInfo.message,
-            ...(errInfo.response !== undefined
-              ? { response: errInfo.response }
-              : {}),
-          },
-        }),
-        status: 'error',
-        error: errInfo.message,
-        // spec §8.1 — transport/API 실패도 call-phase errors[] 누적. 사용자 대면
-        // sink 이므로 errInfo.message(raw)를 redact 후 담는다(§8.3, 외부 MCP 경로와
-        // redaction 정책 통일).
-        mcpErrorDelta: {
-          integrationId: integration.id,
-          phase: 'tools/call',
-          code: errInfo.code,
-          message: sanitizeMcpErrorMessage(errInfo.message),
-        },
-      };
-    }
+    return runOperationToolCall({
+      ops: this.integrationOps,
+      service: 'makeshop',
+      mockKind: 'makeshop_tool',
+      toolCallId: call.id,
+      integration,
+      resource,
+      operationId: operation.id,
+      args,
+      ctx,
+    });
   }
 
   cleanup(ctx: ProviderCleanupCtx): Promise<void> {
@@ -684,39 +504,6 @@ export class MakeshopMcpToolProvider implements AgentToolProvider {
   /** Returns the SANITIZED operation token (hyphens already → underscores). */
   private extractOperationToken(toolName: string): string | null {
     return parseMcpToolName(toolName)?.toolNameSanitized ?? null;
-  }
-
-  private codeForStatus(status: number): string {
-    if (status === 404) return 'MAKESHOP_404';
-    if (status === 422) return 'MAKESHOP_422';
-    if (status >= 500 && status < 600) return 'MAKESHOP_5XX';
-    if (status === 401 || status === 403) return 'MAKESHOP_AUTH_FAILED';
-    if (status === 429) return 'MAKESHOP_RATE_LIMITED';
-    return 'MAKESHOP_4XX';
-  }
-
-  private classifyError(err: unknown): {
-    code: string;
-    message: string;
-    response?: unknown;
-  } {
-    if (err instanceof MakeshopAuthFailedError) {
-      return {
-        code: 'MAKESHOP_AUTH_FAILED',
-        message: err.message,
-        response: err.responseBody,
-      };
-    }
-    if (err instanceof MakeshopRateLimitedError) {
-      return { code: 'MAKESHOP_RATE_LIMITED', message: err.message };
-    }
-    if (err instanceof MakeshopTransportFailedError) {
-      return { code: 'MAKESHOP_TRANSPORT_FAILED', message: err.message };
-    }
-    return {
-      code: 'MAKESHOP_CALL_FAILED',
-      message: err instanceof Error ? err.message : String(err),
-    };
   }
 
   private errMsg(err: unknown): string {
@@ -845,19 +632,6 @@ export function constraintToSuffixLine(c: MakeshopFieldConstraint): string {
  */
 export function sanitizeOperationId(operationId: string): string {
   return operationId.replace(/[^a-zA-Z0-9_]/g, '_');
-}
-
-/**
- * Coerce a tool-argument value to a path-safe scalar string. Mirror of the
- * cafe24 provider / makeshop handler `stringifyPathValue`.
- */
-function scalarToString(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  if (typeof value === 'bigint') return value.toString();
-  return JSON.stringify(value);
 }
 
 /**

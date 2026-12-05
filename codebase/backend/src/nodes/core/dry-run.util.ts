@@ -56,8 +56,9 @@ export function buildDryRunMock(
  *   scope 가 read 인 PUT).
  *
  * 벤더 코드는 이 함수를 직접 부르지 않는다. 벤더 메타데이터 모듈이 자기 예외 목록을
- * 묶어 내보내는 판정 함수(`isCafe24DryRunMocked` · `isMakeshopDryRunMocked`)를 부르고,
- * 통합 노드 핸들러와 AI 에이전트의 내부 MCP 브리지가 그 함수 하나를 함께 쓴다.
+ * 묶어 내보내는 판정 함수(`isCafe24DryRunMocked` · `isMakeshopDryRunMocked`)를 부른다.
+ * 그 함수는 통합 operation 실행 층(`integration/_ops/`)의 서비스 어댑터만 부르고, 통합 노드
+ * 핸들러와 AI 에이전트의 내부 MCP 브리지는 실행 층의 `shouldMock` 으로 같은 판정을 쓴다.
  * 호출 지점이 벤더 판정 함수를 거치는지는 `integration/dry-run-state-changing-get.spec.ts`
  * 가 소스로 확인한다. 예외 목록 인자는 필수라서 새 벤더가 넘기지 않으면 컴파일이 실패한다.
  *

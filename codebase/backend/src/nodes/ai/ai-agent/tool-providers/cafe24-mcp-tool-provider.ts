@@ -1,5 +1,4 @@
 import { Logger } from '@nestjs/common';
-import { isHttpFailureStatus } from '../../../integration/_base/http-failure-status.util.js';
 import {
   ToolCall,
   ToolDef,
@@ -11,18 +10,13 @@ import {
   ProviderCleanupCtx,
   ProviderExecCtx,
 } from './agent-tool-provider.interface.js';
-import {
-  McpDiagnosticError,
-  McpSkipReason,
-  pushMcpServerSummary,
-} from './mcp-diagnostics.js';
-import { sanitizeMcpErrorMessage } from '../../../../modules/mcp/mcp-error-codes.js';
+import { McpSkipReason, pushMcpServerSummary } from './mcp-diagnostics.js';
 import { IntegrationsService } from '../../../../modules/integrations/integrations.service.js';
 import type { IntegrationUse } from '../../../../modules/integrations/personal-integration-use.js';
 import type { ExecutionLookupScope } from '../../../../modules/integrations/execution-lookup-scope.js';
 import { mcpServerUseAt } from '../mcp-server-ref-use.js';
 import { parseMcpToolName } from './mcp-tool-provider.js';
-import { buildDryRunMockedToolResult } from './dry-run-tool-result.js';
+import { runOperationToolCall } from './integration-operation-tool-call.js';
 import {
   buildOperationJsonSchema,
   makeEnabledToolsFilter,
@@ -30,18 +24,19 @@ import {
 import {
   Cafe24ApiClient,
   Cafe24AuthFailedError,
-  Cafe24RateLimitedError,
-  Cafe24TransportFailedError,
 } from '../../../integration/cafe24/cafe24-api.client.js';
+import type { IntegrationOps } from '../../../integration/_ops/integration-ops.js';
+import {
+  grantedScopesOf,
+  scopeStatusIn,
+} from '../../../integration/_ops/scope-status.js';
 import {
   CAFE24_TIMEZONE_SUFFIX,
   Cafe24FieldConstraint,
   Cafe24OperationMetadata,
   Cafe24Resource,
-  isCafe24DryRunMocked,
   listAllCafe24Operations,
   scopeForOperation,
-  validateCafe24Constraints,
 } from '../../../integration/cafe24/metadata/index.js';
 import { Integration } from '../../../../modules/integrations/entities/integration.entity.js';
 
@@ -87,9 +82,14 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
     }
   >();
 
+  /**
+   * `cafe24ApiClient` 는 `buildTools` 의 만료 토큰 회복(`refreshTokenViaQueue`)에만 쓴다. 도구 호출은
+   * `integrationOps` 가 보낸다.
+   */
   constructor(
     private readonly integrationsService: IntegrationsService,
     private readonly cafe24ApiClient: Cafe24ApiClient,
+    private readonly integrationOps: IntegrationOps,
   ) {}
 
   matches(toolName: string): boolean {
@@ -228,7 +228,7 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
         // Log only a sample — the full list can run into hundreds for a
         // mall with a single scope granted. granted scope 는 추출 함수가
         // 반환하지 않으므로 이 진단 브랜치에서만 재계산 (skip 이 있을 때만).
-        const grantedScopes = extractGrantedScopes(integration);
+        const grantedScopes = grantedScopesOf(integration) ?? [];
         this.logger.log(
           `Cafe24 integration ${integration.id} (${integration.name}) — ${skippedByScope.length} operation(s) skipped due to missing scope. granted=[${[...grantedScopes].join(',')}] sample=[${skippedByScope.slice(0, 5).join(',')}${skippedByScope.length > 5 ? ',...' : ''}]`,
         );
@@ -340,10 +340,9 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
   }
 
   /**
-   * Execute a Cafe24 MCP tool call via the Internal Bridge transport.
-   * Logs api.label/method/path on every logUsage call when ctx carries
-   * nodeExecutionId + workflowId (INT-US-05;
-   * spec/conventions/cafe24-api-metadata.md §7.5).
+   * Cafe24 MCP 도구 호출 하나를 내부 MCP 브리지로 실행한다. 도구 이름 · 세션 · 인자 JSON 검사(`CAFE24_MCP_*`)는
+   * 여기서 하고 필수 필드 · 제약 검사, dry-run 판정, 연결 상태 확인, 호출, 활동 로그는 통합 operation 실행 층이
+   * 도구 경로 규칙으로 맡는다([CLE-NODE-INT-COMMON-OPS] 「호출자별 순서」, `integration-operation-tool-call.ts`).
    */
   async execute(
     call: ToolCall,
@@ -405,17 +404,8 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
       };
     }
     const { resource, operation } = opEntry;
-    // INT-US-05 — 활동 로그에 동반할 API 식별 정보. catalog key 는 노드
-    // 핸들러와 동일 형식 (`cafe24.<resource>.<operation>`). frontend i18n dict
-    // 가 사람 친화 라벨로 변환. SoT: spec/conventions/cafe24-api-metadata.md §7.5,
-    // spec/5-system/11-mcp-client.md §8.3 (Internal Bridge 경로).
-    const apiInfo = {
-      label: `cafe24.${resource}.${operation.id}`,
-      method: operation.method,
-      path: operation.path,
-    };
 
-    let args: Record<string, unknown> = {};
+    let args: Record<string, unknown>;
     try {
       args = call.arguments
         ? (JSON.parse(call.arguments) as Record<string, unknown>)
@@ -431,168 +421,17 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
       };
     }
 
-    // Required field check.
-    const missing = operation.requiredFields.filter(
-      (k) => args[k] === undefined || args[k] === null || args[k] === '',
-    );
-    if (missing.length > 0) {
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: 'CAFE24_MISSING_FIELDS',
-            missing,
-          },
-        }),
-        status: 'error',
-        error: `Missing required fields: ${missing.join(', ')}`,
-      };
-    }
-
-    // Conditional constraints check (spec §2 "constraints 의 의미"). Reuses
-    // CAFE24_MISSING_FIELDS so client/UI does not need to learn a new code;
-    // the human-readable message identifies which kind / fields were violated.
-    const constraintViolation = validateCafe24Constraints(operation, args);
-    if (constraintViolation) {
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: 'CAFE24_MISSING_FIELDS',
-            message: constraintViolation,
-          },
-        }),
-        status: 'error',
-        error: constraintViolation,
-      };
-    }
-
-    // Split args into path/query/body per metadata.
-    let path = operation.path;
-    const query: Record<string, unknown> = {};
-    const body: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(args)) {
-      if (v === undefined || v === null) continue;
-      const spec = operation.fields[k];
-      if (!spec) continue;
-      if (spec.location === 'path') {
-        path = path.replace(
-          new RegExp(`\\{${k}\\}`, 'g'),
-          encodeURIComponent(scalarToString(v)),
-        );
-      } else if (spec.location === 'query') {
-        query[k] = v;
-      } else {
-        body[k] = v;
-      }
-    }
-
-    // dry-run 재실행 — 분류는 통합 노드와 같은 `isCafe24DryRunMocked` 가 정한다(method +
-    // 상태를 바꾸는 GET 예외 목록, 지금 비어 있음). 모의 처리한 호출은 logUsage 를 남기지
-    // 않는다. 판정 규칙은 `isDryRunMockedOperation` doc 과 CLE-EXEC-RERUN-DRYRUN 「부수효과 판정」.
-    if (ctx.dryRun && isCafe24DryRunMocked(operation)) {
-      return buildDryRunMockedToolResult(call.id, 'cafe24_tool', {
-        operation: operation.id,
-        method: operation.method,
-        resource,
-      });
-    }
-
-    const startedAt = Date.now();
-    try {
-      const result = await this.cafe24ApiClient.call(integration, {
-        method: operation.method,
-        path,
-        query,
-        body:
-          Object.keys(body).length > 0 && operation.method !== 'GET'
-            ? body
-            : undefined,
-      });
-
-      // 2xx 밖은 모두 실패다. 자동 추종 뒤에도 남은 3xx 도 에러로 본다(CLE-T-8SCV17).
-      const isHttpFailure = isHttpFailureStatus(result.status);
-
-      // 활동 로그: 성공과 실패 모두 기록을 기다린 뒤 도구 결과를 돌려준다. 실패 경로의
-      // `.catch` 는 기록 실패만 삼킨다(CLE-INT-MCP-ERROR 「활동 로그」).
-      if (ctx.nodeExecutionId && ctx.workflowId) {
-        await this.integrationsService.logUsage(integration, {
-          nodeExecutionId: ctx.nodeExecutionId,
-          workflowId: ctx.workflowId,
-          status: isHttpFailure ? 'failed' : 'success',
-          durationMs: Date.now() - startedAt,
-          error: isHttpFailure
-            ? {
-                code: this.codeForStatus(result.status),
-                message: `Cafe24 API returned ${result.status}`,
-              }
-            : null,
-          api: apiInfo,
-        });
-      }
-
-      const status: 'success' | 'error' = isHttpFailure ? 'error' : 'success';
-      // spec §8.1 — Cafe24 API 4xx/5xx 는 서버측 call-phase 실패 → errors[] 누적.
-      const mcpErrorDelta: McpDiagnosticError | undefined =
-        status === 'error'
-          ? {
-              integrationId: integration.id,
-              phase: 'tools/call',
-              code: this.codeForStatus(result.status),
-              message: `Cafe24 API returned ${result.status}`,
-            }
-          : undefined;
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          status: result.status,
-          response: result.body,
-        }),
-        status,
-        ...(mcpErrorDelta ? { mcpErrorDelta } : {}),
-      };
-    } catch (err) {
-      const errInfo = this.classifyError(err);
-      if (ctx.nodeExecutionId && ctx.workflowId) {
-        await this.integrationsService
-          .logUsage(integration, {
-            nodeExecutionId: ctx.nodeExecutionId,
-            workflowId: ctx.workflowId,
-            status: 'failed',
-            durationMs: Date.now() - startedAt,
-            error: { code: errInfo.code, message: errInfo.message },
-            api: apiInfo,
-          })
-          .catch(() => undefined);
-      }
-      // B-3-1: 노드 경로의 `output.response` (success 시 result.body) 와
-      // 일관되게, MCP 에러 envelope 도 Cafe24 원문 errorBody (있을 때) 를
-      // `error.response` 에 보존한다 — LLM 이 retryability·구체 사유를
-      // 직접 추론할 수 있어 다단계 자가복구 시나리오를 지원.
-      return {
-        toolCallId: call.id,
-        content: JSON.stringify({
-          error: {
-            code: errInfo.code,
-            message: errInfo.message,
-            ...(errInfo.response !== undefined
-              ? { response: errInfo.response }
-              : {}),
-          },
-        }),
-        status: 'error',
-        error: errInfo.message,
-        // spec §8.1 — transport/API 실패도 call-phase errors[] 누적. 사용자 대면
-        // sink 이므로 errInfo.message(raw)를 redact 후 담는다(§8.3, 외부 MCP 경로와
-        // redaction 정책 통일).
-        mcpErrorDelta: {
-          integrationId: integration.id,
-          phase: 'tools/call',
-          code: errInfo.code,
-          message: sanitizeMcpErrorMessage(errInfo.message),
-        },
-      };
-    }
+    return runOperationToolCall({
+      ops: this.integrationOps,
+      service: 'cafe24',
+      mockKind: 'cafe24_tool',
+      toolCallId: call.id,
+      integration,
+      resource,
+      operationId: operation.id,
+      args,
+      ctx,
+    });
   }
 
   cleanup(ctx: ProviderCleanupCtx): Promise<void> {
@@ -684,39 +523,6 @@ export class Cafe24McpToolProvider implements AgentToolProvider {
     return parseMcpToolName(toolName)?.toolNameSanitized ?? null;
   }
 
-  private codeForStatus(status: number): string {
-    if (status === 404) return 'CAFE24_404';
-    if (status === 422) return 'CAFE24_422';
-    if (status >= 500 && status < 600) return 'CAFE24_5XX';
-    if (status === 401 || status === 403) return 'CAFE24_AUTH_FAILED';
-    if (status === 429) return 'CAFE24_RATE_LIMITED';
-    return 'CAFE24_4XX';
-  }
-
-  private classifyError(err: unknown): {
-    code: string;
-    message: string;
-    response?: unknown;
-  } {
-    if (err instanceof Cafe24AuthFailedError) {
-      return {
-        code: 'CAFE24_AUTH_FAILED',
-        message: err.message,
-        response: err.responseBody,
-      };
-    }
-    if (err instanceof Cafe24RateLimitedError) {
-      return { code: 'CAFE24_RATE_LIMITED', message: err.message };
-    }
-    if (err instanceof Cafe24TransportFailedError) {
-      return { code: 'CAFE24_TRANSPORT_FAILED', message: err.message };
-    }
-    return {
-      code: 'CAFE24_CALL_FAILED',
-      message: err instanceof Error ? err.message : String(err),
-    };
-  }
-
   private errMsg(err: unknown): string {
     return err instanceof Error ? err.message : String(err);
   }
@@ -752,7 +558,9 @@ export function buildCafe24ToolDefsForIntegration(
 ): Cafe24ConfigToolBuild {
   const sid = sanitizeSid(integration.id);
   const enabled = makeEnabledToolsFilter(enabledTools);
-  const grantedScopes = extractGrantedScopes(integration);
+  // 권한 범위 판정은 실행 층과 같은 함수다([CLE-NODE-INT-COMMON-OPS-RESULT] 「권한 범위」). 목록이 없는
+  // 통합(`unknown`)도 도구를 내놓지 않는다. 권한을 모르는 통합에 모든 operation 을 열면 호출마다 403 이 난다.
+  const grantedScopes = grantedScopesOf(integration);
   const opMap = new Map<
     string,
     { resource: Cafe24Resource; operation: Cafe24OperationMetadata }
@@ -766,7 +574,7 @@ export function buildCafe24ToolDefsForIntegration(
     // whose scope we don't hold makes the AI Agent 403 (`insufficient_scope`),
     // wasting a round-trip and flipping the integration to error(auth_failed).
     const required = scopeForOperation(resource, operation);
-    if (!grantedScopes.has(required)) {
+    if (scopeStatusIn(grantedScopes, required) !== 'granted') {
       skippedByScope.push(`${operation.id}(needs ${required})`);
       continue;
     }
@@ -778,22 +586,6 @@ export function buildCafe24ToolDefsForIntegration(
     });
   }
   return { tools, opMap, skippedByScope };
-}
-
-/**
- * Read the granted Cafe24 scopes from an Integration. Returns a Set so
- * the lookup is O(1) per operation. Falls back to an empty Set when
- * scopes are missing — that yields zero tools, which is correct for an
- * unknown-permission integration (better than letting the AI Agent
- * blindly 403 every endpoint).
- */
-function extractGrantedScopes(integration: Integration): Set<string> {
-  const creds = integration.credentials as Record<string, unknown> | undefined;
-  const scopes = creds?.scopes;
-  if (!Array.isArray(scopes)) return new Set();
-  return new Set(
-    scopes.filter((s): s is string => typeof s === 'string' && s.length > 0),
-  );
 }
 
 /**
@@ -834,22 +626,6 @@ export function constraintToSuffixLine(c: Cafe24FieldConstraint): string {
   }
   // impliesValue
   return `Constraint: when ${c.if}="${String(c.value)}", ${c.then.join(', ')} are also required.`;
-}
-
-/**
- * Coerce a tool-argument value to a path-safe scalar string. AI Agent
- * argument objects can arrive as numbers, booleans, or even nested
- * objects (LLM occasionally passes them) — we keep scalars verbatim and
- * JSON-encode the rest so the eventual Cafe24 4xx carries an actionable
- * URL rather than `[object Object]`.
- */
-function scalarToString(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  if (typeof value === 'bigint') return value.toString();
-  return JSON.stringify(value);
 }
 
 /**

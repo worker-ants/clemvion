@@ -51,6 +51,7 @@ import {
   makeHttpIntegration,
   makeMakeshopIntegration,
 } from './__test-utils__/ops-pin-fixtures';
+import { IntegrationOps } from '../_ops/integration-ops';
 
 jest.mock('node:dns/promises', () => ({ lookup: jest.fn() }));
 const mockedLookup = lookup as unknown as jest.Mock;
@@ -140,6 +141,10 @@ async function makeCafe24Bridge(): Promise<
   const handler = new Cafe24McpToolProvider(
     asIntegrationsService(service),
     client as unknown as Cafe24ApiClient,
+    new IntegrationOps({
+      integrationsService: asIntegrationsService(service),
+      cafe24Client: client as unknown as Cafe24ApiClient,
+    }),
   );
   await handler.buildTools({
     config: {
@@ -165,6 +170,10 @@ async function makeMakeshopBridge(): Promise<
   const handler = new MakeshopMcpToolProvider(
     asIntegrationsService(service),
     client as unknown as MakeshopApiClient,
+    new IntegrationOps({
+      integrationsService: asIntegrationsService(service),
+      makeshopClient: client as unknown as MakeshopApiClient,
+    }),
   );
   await handler.buildTools({
     config: {

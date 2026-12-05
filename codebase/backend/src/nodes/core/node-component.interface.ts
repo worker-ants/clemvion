@@ -347,6 +347,9 @@ export interface HandlerDependencies {
    *  `register((id) => this.invalidatePool(id))` 로 등록한다. 다른 핸들러는 무시.
    *  Optional — 미주입(레거시 테스트 fixture) 시 로컬 credsHash evict 로 degrade. */
   integrationCacheBus?: import('../../common/redis/integration-cache-bus.service').IntegrationCacheBus;
+  /** 통합 operation 실행 층(CLE-NODE-INT-COMMON-OPS). AI 에이전트의 Cafe24 · MakeShop 브리지가 쓴다.
+   *  다른 핸들러는 무시. Optional — 미주입(레거시 테스트 fixture)이면 두 브리지를 등록하지 않는다. */
+  integrationOps?: import('../integration/_ops/integration-ops').IntegrationOps;
 }
 
 /**

@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
 content_hash: "b1f54fe56d80c1357b20db33094c37f094a61db3cb59572e005e634109d6af6a"
 read_as: "approved_fallback"
-task: "CLE-T-XA1MZ5"
+task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "d3bbbe942670493cc33c3327f8fd38a57f87ee3f3c233ce4ab5f5ac544e1191e"
-etag: "sha256-314813ed41dba1fa4006440e58281b0bb763cf73a895c657f7f4bceb1e1bbad7"
+mirror_sha256: "afeab0f5283f490bc67b256326702871006d63f82d8dd220fd3f14edfdb97a02"
+etag: "sha256-2ba612229bc265949080b5053a3f5c4502a3960a7c71b2954ba38d1a4c97cab2"
 ---
 ## 개요
 

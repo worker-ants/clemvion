@@ -3,8 +3,9 @@ import type { Integration } from '../../../modules/integrations/entities/integra
 /**
  * 통합 operation 실행 층의 인터페이스([CLE-NODE-INT-COMMON-OPS] 「인터페이스」).
  *
- * 지금은 Cafe24 · MakeShop operation 만 받는다. HTTP 전송 경로(`service: 'http'`)는 「옮기는 순서」 4단계,
- * 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 SOP 실행기 연결 단계가 더한다.
+ * 지금은 Cafe24 · MakeShop operation 만 받는다. 노드 핸들러와 AI 에이전트 브리지가 쓴다. HTTP 전송 경로
+ * (`service: 'http'`)는 「옮기는 순서」 4단계, 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 SOP 실행기
+ * 연결 단계가 더한다.
  */
 
 export type OpService = 'cafe24' | 'makeshop';
@@ -15,6 +16,12 @@ export type OpEffect = 'read' | 'write';
  * `all` 은 모든 호출이다([CLE-NODE-INT-COMMON-OPS] 「dry-run 판정」).
  */
 export type OpDryRunMode = 'off' | 'writes' | 'all';
+
+/**
+ * 어느 코드 규칙으로 결과를 낼지. `node` 는 노드 출력 규칙이고 `tool` 은 AI 에이전트 브리지의 도구 경로 규칙이다
+ * ([CLE-NODE-INT-COMMON-OPS-RESULT] 「도구 경로 규칙」).
+ */
+export type OpRules = 'node' | 'tool';
 
 export interface OpTarget {
   service: OpService;
@@ -42,6 +49,11 @@ export interface OpContext {
   signal?: AbortSignal;
   /** 요청 한 번의 시간 한도. 없으면 API 클라이언트 기본값(30초)이다. 넘기면 전송 실패로 센다. */
   timeoutMs?: number;
+  /**
+   * 코드 규칙. 기본값은 `node` 다. `tool` 이면 쇼핑몰 식별자 형식을 보지 않고, 2xx 밖의 응답과 클라이언트 예외의
+   * 코드를 도구 경로 규칙으로 낸다. 메시지 · `status` · `response` · `details` 와 다른 단계의 실패는 같다.
+   */
+  rules?: OpRules;
 }
 
 /** 활동 로그의 `api`. `label` 은 `<service>.<resource>.<operation>`, `path` 는 메타데이터 템플릿 그대로다. */
@@ -81,15 +93,25 @@ export interface OpFailure {
   status?: number;
   /** 외부 API 가 돌려준 에러 본문. */
   response?: unknown;
-  /** API 클라이언트가 분류하지 못한 예외다. 도구 경로는 이것을 보고 `*_CALL_FAILED` 를 붙인다. */
+  /** API 클라이언트가 분류하지 못한 예외다. 실행 층은 이 예외를 서버 경고 로그에 남긴다. */
   unclassified?: true;
+  /** 클라이언트가 예외 없이 2xx 밖의 응답을 돌려준 실패다. 이때 `response` 는 응답 본문이다. */
+  fromResponse?: true;
+  /** `validate` 가 필수 필드 · 조건부 제약에서 거절한 입력. 페이지 입력 거절에는 싣지 않는다. */
+  invalidInput?: OpInvalidInput;
   /** 노드 출력 `error.details` 에 더할 서비스 사실(상태 코드, 재시도 횟수, 상대 에러 코드). */
   details?: Record<string, unknown>;
   /** 실패 응답 헤더의 호출 한도 값. */
   meta?: OpMeta;
 }
 
+/** 빠진 필수 필드 목록이나 어긴 조건부 제약 문장. */
+export type OpInvalidInput = { missing: string[] } | { violation: string };
+
 export type OpResult = OpResponse | OpMocked | OpFailure;
+
+/** 통합 자격 증명이 operation 의 권한 범위를 받았는지. 목록이 없으면 `unknown` 이다. */
+export type OpScopeStatus = 'granted' | 'missing' | 'unknown';
 
 /**
  * `begin` 이 돌려주는 호출 객체. 단계마다 내용은 실행 층에 한 벌 두고 순서는 호출자가 고른다

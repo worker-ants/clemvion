@@ -15,6 +15,7 @@ import {
   type OpFailure,
   type OpResponse,
   type OpResult,
+  type OpScopeStatus,
   type OpService,
   type OpTarget,
   isOpFailure,
@@ -24,8 +25,10 @@ import {
   recordIntegrationUsage,
 } from './integration-usage.js';
 import { createMakeshopAdapter } from './makeshop-operation.js';
+import { scopeStatusOf } from './scope-status.js';
 import {
   type AssembledRequest,
+  type ClassifiedClientError,
   type FoundOperation,
   type OperationShape,
   type ServiceAdapter,
@@ -76,6 +79,38 @@ function failure(
 }
 
 /**
+ * 도구 경로 규칙의 2xx 밖 응답 코드. 401 · 403 은 인증 실패, 429 는 한도 초과고 나머지는 노드 규칙과 같다
+ * ([CLE-NODE-INT-COMMON-OPS-RESULT] 「도구 경로 규칙」).
+ */
+function toolStatusCode(
+  adapter: ServiceAdapter<OperationShape>,
+  status: number,
+): string {
+  if (status === 401 || status === 403) return adapter.authFailedCode;
+  if (status === 429) return adapter.rateLimitedCode;
+  return adapter.codeForStatus(status);
+}
+
+/**
+ * 도구 경로 규칙의 클라이언트 예외 코드. 분류한 인증 · 한도 · 전송 실패는 같은 코드고 나머지(불완전한 자격 증명,
+ * `IntegrationError`, 분류하지 못한 예외)는 `*_CALL_FAILED` 다.
+ */
+function toolClientErrorCode(
+  adapter: ServiceAdapter<OperationShape>,
+  classified: ClassifiedClientError,
+): string {
+  if (classified.unclassified) return adapter.callFailedCode;
+  const kept = [
+    adapter.authFailedCode,
+    adapter.rateLimitedCode,
+    adapter.transportFailedCode,
+  ];
+  return kept.includes(classified.code)
+    ? classified.code
+    : adapter.callFailedCode;
+}
+
+/**
  * 호출자 시한으로 끊긴 결과. 코드는 `*_TRANSPORT_FAILED` 이고 `timedOut: true` 다. 연속 전송 실패로 세지 않는다
  * (API 클라이언트는 호출자 신호로 끊긴 요청을 세지 않는다).
  */
@@ -96,8 +131,8 @@ function deadlineFailure(
  * 통합 operation 실행 층([CLE-NODE-INT-COMMON-OPS]). Cafe24 · MakeShop operation 하나를 찾아 검사 · 조립 · 호출 ·
  * 분류하고 활동 로그를 남긴다. 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
  *
- * 지금은 Cafe24 · MakeShop 노드 핸들러가 저마다 만들어 쓴다. 브리지 · SOP 실행기가 붙는 단계에서 Nest provider 로
- * 등록한다.
+ * Nest provider(`integration-ops.provider.ts`)로 등록해 AI 에이전트 브리지가 주입받는다. Cafe24 · MakeShop 노드
+ * 핸들러는 아직 저마다 만들어 쓴다.
  */
 export class IntegrationOps {
   private readonly adapters: Record<OpService, ServiceAdapter<OperationShape>>;
@@ -200,6 +235,21 @@ export class IntegrationOps {
       requiredScope: adapter.requiredScope(found),
     };
   }
+
+  /**
+   * 통합 자격 증명이 operation 의 권한 범위를 받았는지([CLE-NODE-INT-COMMON-OPS-RESULT] 「권한 범위」). 모르는
+   * operation 은 `missing` 이다. `send` · `run` 은 이 값을 보지 않는다.
+   */
+  scopeStatus(
+    integration: Integration,
+    service: OpService,
+    operationId: string,
+  ): OpScopeStatus {
+    return scopeStatusOf(
+      integration,
+      this.describe(service, operationId)?.requiredScope ?? null,
+    );
+  }
 }
 
 function apiIdentityOf(
@@ -257,8 +307,9 @@ class ServiceOpCall implements OpCall {
       this.label,
     );
     if ('problem' in checked) {
+      const { code, message, invalidInput } = checked.problem;
       return Promise.resolve(
-        failure(checked.problem.code, checked.problem.message, false),
+        failure(code, message, false, invalidInput ? { invalidInput } : {}),
       );
     }
     this.pageQuery = checked.pageQuery;
@@ -289,7 +340,10 @@ class ServiceOpCall implements OpCall {
     }
     const identity = this.adapter.identityDetails(integration);
 
-    const credentialProblem = this.adapter.checkCredentials(integration);
+    // 도구 경로 규칙은 쇼핑몰 식별자 형식을 보지 않는다([CLE-NODE-INT-COMMON-OPS-RESULT] 「도구 경로 규칙」).
+    const credentialProblem = this.toolRules
+      ? null
+      : this.adapter.checkCredentials(integration);
     if (credentialProblem) {
       return this.failWith(
         integration,
@@ -398,9 +452,12 @@ class ServiceOpCall implements OpCall {
         integration,
         this.ctx.nodeId,
       );
+      const code = this.toolRules
+        ? toolClientErrorCode(this.adapter, classified)
+        : classified.code;
       return this.fail(
         integration,
-        failure(classified.code, classified.message, true, {
+        failure(code, classified.message, true, {
           ...(classified.status !== undefined
             ? { status: classified.status }
             : {}),
@@ -420,10 +477,13 @@ class ServiceOpCall implements OpCall {
     identity: Record<string, unknown>,
   ): OpFailure {
     return failure(
-      this.adapter.codeForStatus(response.status),
+      this.toolRules
+        ? toolStatusCode(this.adapter, response.status)
+        : this.adapter.codeForStatus(response.status),
       `${this.adapter.label} API returned ${response.status}`,
       true,
       {
+        fromResponse: true,
         status: response.status,
         response: response.body,
         details: {
@@ -448,6 +508,10 @@ class ServiceOpCall implements OpCall {
       integration,
       failure(code, message, requestSent, { details: identity }),
     );
+  }
+
+  private get toolRules(): boolean {
+    return this.ctx.rules === 'tool';
   }
 
   private elapsed(): number {

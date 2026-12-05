@@ -1033,10 +1033,9 @@ describe('Cafe24Handler', () => {
         makeContext(),
       );
 
-      expect(apiClient.call).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ signal: undefined }),
-      );
+      // 키가 없거나 값이 undefined 면 신호를 만들어 넣지 않은 것이다.
+      const options = apiClient.call.mock.calls[0][1] as { signal?: unknown };
+      expect(options.signal).toBeUndefined();
     });
   });
 });
