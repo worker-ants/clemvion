@@ -5,12 +5,12 @@ import { findCause } from '../../common/utils/guarded-lookup-dispatcher';
 import {
   appendQueryParams,
   resolveHttpCredentials,
-} from '../../nodes/integration/http-request/http-credentials';
+} from '../../nodes/integration/_ops/http-credentials';
 import {
   discardBody,
   followRedirectsSafely,
   outboundBlockReason,
-} from '../../nodes/integration/http-request/http-redirect';
+} from '../../nodes/integration/_ops/http-redirect';
 import {
   SSRF_BLOCKED_CLIENT_MESSAGE,
   SsrfBlockedError,

@@ -3,11 +3,13 @@ import type { Integration } from '../../../modules/integrations/entities/integra
 /**
  * 통합 operation 실행 층의 인터페이스([CLE-NODE-INT-COMMON-OPS] 「인터페이스」).
  *
- * 지금은 Cafe24 · MakeShop operation 만 받는다. HTTP 전송 경로(`service: 'http'`)는 「옮기는 순서」 4단계,
- * 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 SOP 실행기 연결 단계가 더한다.
+ * Cafe24 · MakeShop operation 과 HTTP 전송 경로(`service: 'http'`)를 받는다. 429 재전송 끄기(`rateLimitRetry` ·
+ * `retryAfterMs`)는 SOP 실행기 연결 단계가 더한다.
  */
 
-export type OpService = 'cafe24' | 'makeshop';
+/** 메타데이터에서 operation 을 찾는 서비스. */
+export type OperationService = 'cafe24' | 'makeshop';
+export type OpService = OperationService | 'http';
 export type OpEffect = 'read' | 'write';
 
 /**
@@ -16,8 +18,8 @@ export type OpEffect = 'read' | 'write';
  */
 export type OpDryRunMode = 'off' | 'writes' | 'all';
 
-export interface OpTarget {
-  service: OpService;
+export interface OperationOpTarget {
+  service: OperationService;
   operationId: string;
   /** 주면 그 resource 안에서만 찾는다. 없으면 서비스 전체에서 ID 로 찾는다(ID 는 서비스 안에서 하나뿐이다). */
   resource?: string;
@@ -27,6 +29,40 @@ export interface OpTarget {
   /** 호출자가 선언한 부수효과. `'write'` 면 메타데이터가 읽기여도 쓰기로 본다. */
   declaredEffect?: OpEffect;
 }
+
+/** HTTP 전송 경로가 보낼 요청. 값은 평가가 끝난 것이다. */
+export interface HttpOpRequest {
+  /** 대문자 메서드. */
+  method: string;
+  /** 절대 URL, 또는 붙인 통합의 `base_url` 에 이을 상대 경로. */
+  url: string;
+  /** URL 뒤에 붙일 query. 통합의 자격 증명 query 는 이 뒤에 붙는다. */
+  query?: Record<string, string>;
+  /** 통합의 `default_headers` 위, 자격 증명 헤더 아래에 놓인다. 같은 이름이면 자격 증명 헤더가 이긴다. */
+  headers?: Record<string, string>;
+  /** 본문. `GET` · `HEAD` 에는 싣지 않는다. */
+  body?: unknown;
+  /** 본문을 보내는 형식. `json`(기본) · `form` · `x-www-form-urlencoded` · `form-data` · 그 밖은 문자열 그대로다. */
+  bodyType?: string;
+  /** 응답 본문을 읽는 형식. `json`(기본)이면 파싱하지 못한 본문은 `null` 이고 그 밖이면 문자열이다. */
+  responseType?: string;
+  /**
+   * 3xx 를 직접 따라갈지. 따라가면 홉마다 사설망 차단을 다시 검사하고 최대 `MAX_REDIRECT_HOPS` 홉까지 간다.
+   * 따라가지 않으면 3xx 를 그대로 돌려준다. 없으면 통합을 붙였을 때(`attach` 성공)만 따라간다.
+   */
+  followRedirects?: boolean;
+}
+
+export interface HttpOpTarget {
+  service: 'http';
+  request: HttpOpRequest;
+  /** 켜면 이은 URL 의 origin 이 붙인 통합의 `base_url` origin 과 같을 때만 보낸다. */
+  baseUrlOnly?: boolean;
+  /** 호출자가 선언한 부수효과. `'write'` 면 `GET` · `HEAD` 도 쓰기로 본다. */
+  declaredEffect?: OpEffect;
+}
+
+export type OpTarget = OperationOpTarget | HttpOpTarget;
 
 export interface OpContext {
   /** 활동 로그 행을 묶을 노드 실행. 없으면 행을 남기지 않는다. */
@@ -44,9 +80,12 @@ export interface OpContext {
   timeoutMs?: number;
 }
 
-/** 활동 로그의 `api`. `label` 은 `<service>.<resource>.<operation>`, `path` 는 메타데이터 템플릿 그대로다. */
+/**
+ * 활동 로그의 `api`. operation 은 `label` 이 `<service>.<resource>.<operation>`, `path` 가 메타데이터 템플릿
+ * 그대로다. HTTP 는 `label` 이 없고 `path` 가 query 를 뺀 `host+path` 다.
+ */
 export interface ApiIdentity {
-  label: string;
+  label?: string;
   method: string;
   path: string;
 }
@@ -92,6 +131,26 @@ export interface OpFailure {
 export type OpResult = OpResponse | OpMocked | OpFailure;
 
 /**
+ * HTTP 전송 경로의 2xx 응답. `meta` 는 빈 객체다. `durationMs` 는 응답 헤더를 받은 때까지다.
+ */
+export interface HttpOpResponse extends OpResponse {
+  /** 가린 응답 헤더(`sanitizeResponseHeaders`). */
+  headers: Record<string, string>;
+}
+
+/**
+ * HTTP 전송 경로의 실패. 2xx 가 아닌 응답(따라가지 않은 3xx 포함)도 실패이고 `status` · `response` · `headers` 를
+ * 싣는다. `details` 는 늘 `url`(자격 증명을 가린 값) · `method` 를 싣고, 응답이 있으면 `statusCode` · `statusText`
+ * 도 싣는다.
+ */
+export interface HttpOpFailure extends OpFailure {
+  /** `begin` 부터 실패가 정해진 때까지 잰 시간. */
+  durationMs: number;
+  /** 가린 응답 헤더. 응답을 받은 실패에만 있다. */
+  headers?: Record<string, string>;
+}
+
+/**
  * `begin` 이 돌려주는 호출 객체. 단계마다 내용은 실행 층에 한 벌 두고 순서는 호출자가 고른다
  * ([CLE-NODE-INT-COMMON-OPS] 「호출자별 순서」).
  *
@@ -109,6 +168,15 @@ export interface OpCall {
   attach(integration: Integration): Promise<OpFailure | null>;
   /** 자격 증명 확인 · 조립 · 외부 호출 · 활동 로그. `attach` 가 성공한 뒤에만 보낸다. */
   send(): Promise<OpResponse | OpFailure>;
+}
+
+/**
+ * HTTP 전송 경로의 호출. 통합 없이도 보낸다(인증 `none` · `custom`). 그때는 `attach` 를 부르지 않고 활동 로그도 없다.
+ * `attach` 는 유형 · 연결 상태와 함께 자격 증명을 해석한다.
+ */
+export interface HttpOpCall extends OpCall {
+  attach(integration: Integration): Promise<HttpOpFailure | null>;
+  send(): Promise<HttpOpResponse | HttpOpFailure>;
 }
 
 export interface OpDescription {

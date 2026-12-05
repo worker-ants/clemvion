@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { HttpCredentials } from './http-credentials.js';
-import { IntegrationError } from '../_base/integration-handler-base.js';
+import { IntegrationError } from '../_base/integration-error.js';
 import {
   SSRF_GUARD_FAILED_CLIENT_MESSAGE,
   SsrfBlockedError,
@@ -11,8 +11,8 @@ import {
 const logger = new Logger('HttpRedirect');
 
 /**
- * 리다이렉트 추종 상한 — HTTP Request 노드(spec/4-nodes/4-integration/1-http-request.md §4)와 HTTP 통합 연결 테스트
- * (spec/2-navigation/4-integration.md §5.3)가 같은 값을 쓴다.
+ * 리다이렉트 추종 상한. HTTP 전송 경로(`CLE-NODE-HTTP` REQ-HTTP-022)와 HTTP 통합 연결 테스트(`CLE-INT-AUTH`
+ * 「HTTP/REST」)가 같은 값을 쓴다.
  */
 export const MAX_REDIRECT_HOPS = 5;
 

@@ -24,7 +24,7 @@ import {
   isNotificationDnsGuardEnabled,
 } from '../../common/utils/ssrf-safe-url.util';
 import { validateNotificationUrl } from '../triggers/notification-url.util';
-import { discardBody } from '../../nodes/integration/http-request/http-redirect';
+import { discardBody } from '../../nodes/integration/_ops/http-redirect';
 import {
   ResolvedHostBlockedError,
   notificationWebhookDispatcher,
