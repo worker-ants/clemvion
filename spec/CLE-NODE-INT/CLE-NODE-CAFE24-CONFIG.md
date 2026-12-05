@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-CONFIG"
 title: "Cafe24 노드 — 설정과 출력"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "b76a3695a14b83d190a08faec1c7d9b6591d4104fb72ce3885c754e53e022e40"
+content_hash: "3ca725e8be1f01c09c8749ea189a6a03f7b20e07d671106167a2674cc5c4da8c"
 read_as: "approved_fallback"
 task: "CLE-T-GVH0NC"
 source_paths: []
-mirror_sha256: "121b32fa845727836f6a47e741ab8e366c80186104497389c66d8772a8789f5b"
-etag: "sha256-2cf081a43350e04ca92fb9330eebb74d6071f60fd2c0f3f1c53c49dd76c81175"
+mirror_sha256: "842c250020f96ebd45763c6aede603874c4e116aee06d05c900b75cdbb84c011"
+etag: "sha256-bbbe11f01caea973c862c929088772382f1b136d83e9a53d45519cc9ed267524"
 ---
 ## 개요
 
@@ -71,7 +71,7 @@ etag: "sha256-2cf081a43350e04ca92fb9330eebb74d6071f60fd2c0f3f1c53c49dd76c81175"
 - 호환 키 보존: operation 을 바꾸면 새 operation 의 `fields[].name` 과 겹치는 키만 남기고 나머지는 버린다. 예를 들어 `product_get`(`shop_no` 만)에서 `product_list`(`shop_no`·`display` 등)로 바꾸면 `shop_no` 값이 남는다. 리소스를 바꾸면 `fields` 를 모두 초기화한다.
 - 지원 예정 operation: 카탈로그의 `status: planned` 행도 드롭다운에 보이지만 비활성이며 "(지원 예정)" 접미사를 붙인다. supported 가 아닌 operation(planned·unknown)을 고르면 `fields`·`pagination` 입력을 렌더하지 않는다.
 - 별도 승인 라벨: 메타데이터 행에 `restrictedApproval` 이 있는 operation 은 라벨 오른쪽에 ⚠ 아이콘과 "별도 승인 필요" 보조 문구를 보인다. 리소스 전체가 별도 승인 대상(`restrictedApproval.level='scope'`)이면 그 리소스의 모든 operation 에, `level='operation'` 이면 해당 행에만 붙는다. 명단, 툴팁 본문, 문의 링크는 [Cafe24 별도 승인 scope](CLE-C24-SCOPES)가 정한다. `approvalGroup`(문구 묶음 식별자)별 문구는 프론트엔드 i18n 사전이 관리한다.
-- 부수효과와 응답 필드(미구현): 노드 정의 API 부가 정보 `extras.operationsByResource` 의 지원 operation 항목에 `effect`(`read` · `write`)와 `responseFields`(응답 필드 경로 배열)를 더한다. `effect` 는 [실행 층의 dry-run 판정](CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)과 같은 함수에서 나온다. 부수효과를 보일 때는 기존 `scope` 대신 이 값을 쓴다. 정의는 [연동 operation 실행 층 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)와 [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)가 정한다.
+- 부수효과와 응답 필드: 노드 정의 API 부가 정보 `extras.operationsByResource` 의 지원 operation 항목에 `effect`(`read` · `write`)와 `responseFields`(응답 필드 경로 배열)가 실린다. 두 값은 실행 층 `describe` 가 낸다. `effect` 는 [실행 층의 dry-run 판정](CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)과 같은 함수에서 나온다. `responseFields` 는 응답 필드 생성 파일에 그 operation 이 없으면 빠진다. 기존 `scope`(`read` · `write`)는 권한 범위 `mall.read_*` · `mall.write_*` 를 나타내는 값이라 그대로 남는다. `scope` 와 `effect` 는 다를 수 있고 부수효과는 `effect` 로 본다. 지금 설정 화면은 두 값을 보이지 않고 절차집 편집기([절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md))가 쓴다. 정의는 [통합 operation 실행 층 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)와 [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)가 정한다.
 
 ## 포트
 
