@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AiAgentHandler } from './ai-agent.handler';
 import { NodeComponent } from '../../core/node-component.interface';
 import { KbToolProvider } from './tool-providers/kb-tool-provider';
@@ -13,12 +14,24 @@ import {
   aiAgentNodePorts,
 } from './ai-agent.schema';
 
+const logger = new Logger('AiAgentComponent');
+
 export const aiAgentNodeComponent: NodeComponent = {
   metadata: aiAgentNodeMetadata,
   ports: aiAgentNodePorts,
   configSchema: aiAgentNodeConfigSchema,
   outputSchema: aiAgentNodeOutputSchema,
   createHandler: (deps) => {
+    // 실행 층(`integrationOps`)은 @Optional 이라 DI 에서 빠져도 부팅된다. ApiClient 만 있고
+    // 실행 층이 없으면 해당 벤더 도구가 조용히 사라지므로 부팅 시 경고한다.
+    if (
+      (deps.cafe24ApiClient || deps.makeshopApiClient) &&
+      !deps.integrationOps
+    ) {
+      logger.warn(
+        'IntegrationOps 가 주입되지 않아 AI 에이전트의 Cafe24 · MakeShop 도구가 등록되지 않는다',
+      );
+    }
     const providers: AgentToolProvider[] = [
       new KbToolProvider(deps.ragSearchService, deps.knowledgeBaseService),
     ];
