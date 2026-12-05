@@ -5,7 +5,10 @@ import {
   type ValidatorConstraintInterface,
   Validate,
 } from 'class-validator';
-import { parseProcedureBookExportTarget } from '../procedure-book-version-param';
+import {
+  PROCEDURE_BOOK_EXPORT_VERSION_MESSAGE,
+  parseProcedureBookExportTarget,
+} from '../procedure-book-version-param';
 
 @ValidatorConstraint({ name: 'procedureBookExportVersion', async: false })
 class ProcedureBookExportVersionConstraint implements ValidatorConstraintInterface {
@@ -14,7 +17,7 @@ class ProcedureBookExportVersionConstraint implements ValidatorConstraintInterfa
   }
 
   defaultMessage(): string {
-    return 'version must be a positive integer or "draft"';
+    return PROCEDURE_BOOK_EXPORT_VERSION_MESSAGE;
   }
 }
 

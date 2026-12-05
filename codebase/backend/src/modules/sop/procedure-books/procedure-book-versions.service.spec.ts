@@ -282,7 +282,7 @@ describe('ProcedureBookVersionsService', () => {
       });
       expect(bookRepo.findOne).toHaveBeenCalledWith({
         where: { id: BOOK, workspaceId: WS },
-        select: { id: true, name: true },
+        select: { id: true, name: true, draft: false },
       });
       expect(versionRepo.findOne).toHaveBeenCalledWith({
         where: { procedureBookId: BOOK, version: 3 },

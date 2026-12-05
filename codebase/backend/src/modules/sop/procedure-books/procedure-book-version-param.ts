@@ -22,6 +22,10 @@ export function parseProcedureBookVersion(raw: unknown): number | undefined {
   return version <= PROCEDURE_BOOK_VERSION_MAX ? version : undefined;
 }
 
+/** 내보내기 `version` 쿼리가 틀렸을 때의 400 메시지. DTO 검증이 쓴다. */
+export const PROCEDURE_BOOK_EXPORT_VERSION_MESSAGE =
+  'version must be a positive integer or "draft"';
+
 /** 내보내기 `version` 쿼리를 읽는다. 버전 번호이거나 `draft` 다. 받지 못하면 `undefined` 다. */
 export function parseProcedureBookExportTarget(
   raw: unknown,

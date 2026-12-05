@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -59,6 +58,7 @@ import { ProcedureBookVersionsService } from './procedure-book-versions.service'
 import {
   ParseProcedureBookVersionPipe,
   parseProcedureBookExportTarget,
+  type ProcedureBookExportTarget,
 } from './procedure-book-version-param';
 import { ProcedureBooksService } from './procedure-books.service';
 
@@ -285,14 +285,10 @@ export class ProcedureBooksController {
     @Query() query: ExportProcedureBookQueryDto,
     @Res() res: Response,
   ): Promise<void> {
-    const target = parseProcedureBookExportTarget(query.version);
-    if (target === undefined) {
-      // DTO 검증이 이미 걸렀다. 검증 규칙과 읽는 함수가 어긋날 때만 온다.
-      throw new BadRequestException({
-        code: 'VALIDATION_ERROR',
-        message: 'version must be a positive integer or "draft"',
-      });
-    }
+    // DTO 검증이 이미 걸렀으므로 읽기에 실패하지 않는다. 타입을 좁히기 위한 단언이다.
+    const target = parseProcedureBookExportTarget(
+      query.version,
+    ) as ProcedureBookExportTarget;
     const file = await this.versionsService.exportYaml(id, workspaceId, target);
     // 첨부 파일 이름은 content-disposition 이 ASCII 대체 이름과 UTF-8 이름(filename*)을 함께 적는다.
     res.attachment(file.fileName);

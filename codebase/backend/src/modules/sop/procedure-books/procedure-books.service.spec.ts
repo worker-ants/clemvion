@@ -19,6 +19,7 @@ import {
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
+import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import { ProcedureBooksService } from './procedure-books.service';
 
 const WS = '00000000-0000-4000-8000-000000000001';
@@ -138,6 +139,7 @@ describe('ProcedureBooksService', () => {
       providers: [
         ProcedureBooksService,
         ProcedureBookUsageQuery,
+        ProcedureBookVersionsService,
         { provide: getRepositoryToken(ProcedureBook), useValue: bookRepo },
         {
           provide: getRepositoryToken(ProcedureBookVersion),

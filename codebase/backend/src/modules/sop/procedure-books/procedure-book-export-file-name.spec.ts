@@ -1,4 +1,4 @@
-import { procedureBookExportFileName } from './procedure-book-presenter';
+import { procedureBookExportFileName } from './procedure-book-export-file-name';
 
 describe('procedureBookExportFileName — 내보내기 파일 이름 (CLE-SOP-BOOK-UI 「가져오기와 내보내기」)', () => {
   it('초안은 <이름>-draft.yaml, 승인 버전은 <이름>-v<번호>.yaml 이다', () => {

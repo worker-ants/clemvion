@@ -38,14 +38,17 @@ import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import {
   type CurrentEmbeddingConfig,
   type LatestVersionRow,
-  procedureBookNotFound,
-  procedureBookVersionNotFound,
-  revisionConflict,
   toDetailDto,
   toSummaryDto,
 } from './procedure-book-presenter';
+import {
+  procedureBookNotFound,
+  revisionConflict,
+} from './procedure-book-exceptions';
+import { assertProcedureBookExists } from './procedure-book-lookup';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { findProcedureBookUserNames } from './procedure-book-user-names';
+import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 
 /** 초안 저장 UPDATE 가 바꾸는 열. `draftRevision` 은 SQL 식(`draft_revision + 1`)으로만 올린다. */
 interface DraftUpdateSet {
@@ -162,6 +165,7 @@ export class ProcedureBooksService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly usageQuery: ProcedureBookUsageQuery,
+    private readonly versionsService: ProcedureBookVersionsService,
     private readonly modelConfigService: ModelConfigService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
@@ -306,17 +310,16 @@ export class ProcedureBooksService {
     version: number,
     dto: RestoreProcedureBookVersionDto,
   ): Promise<ProcedureBookSaveResultDto> {
-    await this.requireBookRef(id, workspaceId);
-    const source = await this.versionRepository.findOne({
-      where: { procedureBookId: id, version },
-      select: { id: true, definition: true },
-    });
-    if (!source) throw procedureBookVersionNotFound();
+    const definition = await this.versionsService.findDefinition(
+      id,
+      workspaceId,
+      version,
+    );
     return this.writeDraft(
       id,
       workspaceId,
       userId,
-      replaceDraft(source.definition),
+      replaceDraft(definition),
       dto.expectedRevision,
     );
   }
@@ -396,13 +399,8 @@ export class ProcedureBooksService {
     return this.buildSaveResult(saved);
   }
 
-  /** 절차집이 현재 워크스페이스에 있는지만 본다. 초안(최대 1MB)은 읽지 않는다. */
-  private async requireBookRef(id: string, workspaceId: string): Promise<void> {
-    const book = await this.bookRepository.findOne({
-      where: { id, workspaceId },
-      select: { id: true },
-    });
-    if (!book) throw procedureBookNotFound();
+  private requireBookRef(id: string, workspaceId: string): Promise<void> {
+    return assertProcedureBookExists(this.bookRepository, id, workspaceId);
   }
 
   private async requireBook(

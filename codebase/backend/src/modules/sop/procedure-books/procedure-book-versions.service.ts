@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { User } from '../../users/entities/user.entity';
-import { exportProcedureBookYaml } from '../book';
+import { exportProcedureBookYaml, type ProcedureBookDefinition } from '../book';
 import type { ListProcedureBookVersionsQueryDto } from './dto/list-procedure-book-versions-query.dto';
 import type {
   ProcedureBookVersionDetailDto,
@@ -12,9 +12,12 @@ import type {
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import {
-  procedureBookExportFileName,
   procedureBookNotFound,
   procedureBookVersionNotFound,
+} from './procedure-book-exceptions';
+import { procedureBookExportFileName } from './procedure-book-export-file-name';
+import { assertProcedureBookExists } from './procedure-book-lookup';
+import {
   toVersionDetailDto,
   toVersionSummaryDto,
   type VersionListRow,
@@ -124,23 +127,17 @@ export class ProcedureBookVersionsService {
     workspaceId: string,
     target: ProcedureBookExportTarget,
   ): Promise<ProcedureBookExportFile> {
+    const book = await this.bookRepository.findOne({
+      where: { id: bookId, workspaceId },
+      select: { id: true, name: true, draft: target === 'draft' },
+    });
+    if (!book) throw procedureBookNotFound();
     if (target === 'draft') {
-      const book = await this.bookRepository.findOne({
-        where: { id: bookId, workspaceId },
-        select: { id: true, name: true, draft: true },
-      });
-      if (!book) throw procedureBookNotFound();
       return {
         fileName: procedureBookExportFileName(book.name, 'draft'),
         content: exportProcedureBookYaml(book.draft),
       };
     }
-
-    const book = await this.bookRepository.findOne({
-      where: { id: bookId, workspaceId },
-      select: { id: true, name: true },
-    });
-    if (!book) throw procedureBookNotFound();
     const row = await this.versionRepository.findOne({
       where: { procedureBookId: bookId, version: target },
       select: { id: true, definition: true },
@@ -152,11 +149,25 @@ export class ProcedureBookVersionsService {
     };
   }
 
-  private async requireBook(id: string, workspaceId: string): Promise<void> {
-    const book = await this.bookRepository.findOne({
-      where: { id, workspaceId },
-      select: { id: true },
+  /**
+   * 승인 버전의 정의 원본 하나. 절차집이 현재 워크스페이스에 있는지 먼저 본다.
+   * 불러오기(`ProcedureBooksService.restoreVersion`)가 쓴다.
+   */
+  async findDefinition(
+    bookId: string,
+    workspaceId: string,
+    version: number,
+  ): Promise<ProcedureBookDefinition> {
+    await this.requireBook(bookId, workspaceId);
+    const row = await this.versionRepository.findOne({
+      where: { procedureBookId: bookId, version },
+      select: { id: true, definition: true },
     });
-    if (!book) throw procedureBookNotFound();
+    if (!row) throw procedureBookVersionNotFound();
+    return row.definition;
+  }
+
+  private requireBook(id: string, workspaceId: string): Promise<void> {
+    return assertProcedureBookExists(this.bookRepository, id, workspaceId);
   }
 }
