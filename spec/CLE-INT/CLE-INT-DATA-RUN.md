@@ -2,19 +2,19 @@
 id: "CLE-INT-DATA-RUN"
 title: "통합 데이터와 흐름 — 실행과 정리 흐름"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "1730dfe6279df485b89a64c5533311bfc83435d0378da0e130987f5acbd88ee7"
+content_hash: "38b1d4fe309a829375ca185fcf343797d8fe34f6286777ffaa5c8292e2d2d2cd"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "778635351330df2e9142d5ada1e1e7efb4e8cf81e3a3835bf6f5b91fb6d89882"
-etag: "sha256-c49743bfb160c1f0025bd66cf16791e516faa27012e3540cd75f5b60c8c60399"
+mirror_sha256: "2c0bd0bf54ad400dea725102c72a5bf3c288aa6a2a7433804d9c2eeb33c076f2"
+etag: "sha256-2a70d692aa8bf0370b507a3edf8f0299e6854d6386bc150102104aaa51df1f2d"
 ---
 > 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -130,7 +130,8 @@ Redis pub/sub 을 고른 근거와 기각한 대안(유휴 타임아웃 단축)�
 - `codebase/backend/src/modules/integrations/integration-expiry-scanner.service.ts` (만료 스캐너. 설치 대기 만료 때 `mall_id` 비우기 포함)
 - `codebase/backend/src/modules/integrations/integration-action-required-notifier.service.ts` (조치 필요 알림)
 - `codebase/backend/src/nodes/integration/cafe24/`, `codebase/backend/src/nodes/integration/makeshop/` (클라이언트의 토큰 갱신·상태 전이, 갱신 큐 워커)
-- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (AI 에이전트 도구 프로바이더의 활동 로그 기록. 내부 MCP 브리지 `Cafe24McpToolProvider` · `MakeshopMcpToolProvider` 와 외부 MCP `McpToolProvider`)
+- `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (외부 MCP `McpToolProvider` 의 활동 로그 기록)
+- `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` · `integration-usage.ts` (통합 operation 실행 층의 활동 로그 기록. Cafe24 · MakeShop 노드와 내부 MCP 브리지 `Cafe24McpToolProvider` · `MakeshopMcpToolProvider` 의 도구 호출이 같은 코드로 쓴다)
 
 ## Rationale
 

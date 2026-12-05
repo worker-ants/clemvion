@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-ERROR"
 title: "AI 에이전트 노드 — 에러와 타임아웃"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "65f6826ef55d940cb64229337927201cbd683703b6704f950eef725955dacd61"
+content_hash: "8f027933d0b00f8292c1dbe60903aefc6432fb8e5d27854be50e54293913d0b3"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "a96945ece68d91d60e71a366c48992a22e427104025b565877afe453763a960f"
-etag: "sha256-40ee92a3b6b5fa432443950287446ef0dc9a1c210a0fb222273ba1328054b642"
+mirror_sha256: "3a2eb69653e2251edb86de5f13f63e624a1427880c84a373c89338f4cb95f4a6"
+etag: "sha256-2ed21fc927fe6182d304245529e5e998852ab4d061c3d783b2bdac4f249f8e3d"
 ---
 ## 개요
 
@@ -27,6 +27,7 @@ etag: "sha256-40ee92a3b6b5fa432443950287446ef0dc9a1c210a0fb222273ba1328054b642"
 - 두 실패로 나온 출력의 `meta` 토큰은 실패 전에 성공한 턴 응답 LLM 호출의 합이다. 기준은 [AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계) 에 있고 출력 형태는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 에 있다. 호출 경로별 앱 타임아웃은 [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃) 의 표에 있다.
 - 노드 LLM 설정(`llmConfigId`)을 조회하지 못하면 단일 턴은 아직 에러 코드 없이 실패한다(throw). 멀티턴 재개는 같은 실패를 `error` 포트로 보낸다. LLM 오류의 `error` 포트 요구사항을 부분 구현으로 둔 것은 이 남은 범위 때문이다. 남은 범위는 NERV Task `CLE-T-T8FVCG` 가 맡는다.
 - 노드 취소는 `error` 포트로 가지 않는다. 노드 신호(`context.abortSignal`)가 abort 된 뒤에 LLM 호출이 실패하면 원래 에러의 이름과 상관없이 이름이 `AbortError` 인 에러를 던진다(`rethrowIfNodeCancelled`). Anthropic · OpenAI SDK 의 `APIUserAbortError` 는 이름이 `'Error'` 라서 메시지 `LLM call was aborted` 로 고정한 `AbortError` 로 감싼다. 엔진은 노드 실행을 `cancelled` 로 기록하고 `output_data` 는 쓰지 않는다. 에러는 노드 실행의 `error` 에 남는다([AI 노드 공통](CLE-NODE-AI-COMMON.md#규칙) 규칙 17, [노드 취소 「노드 핸들러 의무」](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3, [「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
+- 도구 호출도 같다. 노드 신호가 abort 된 뒤에 도구 호출이 이름이 `AbortError` 인 에러로 끝나면 도구 결과로 바꾸지 않고 그대로 던진다(`runProviderTool`). 지금 신호를 받는 도구는 Cafe24 · MakeShop 내부 MCP 브리지뿐이다. 신호가 열려 있을 때의 `AbortError` 는 도구 실패로 LLM 에 넘긴다. 멀티턴 재개 턴은 신호가 없어 이 판정에 닿지 않는다([MCP 클라이언트 — 에러 처리 「격리 원칙」](../CLE-INT/CLE-INT-MCP-ERROR.md#격리-원칙), [노드 취소 — 노드별 적용과 구현 현황](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#구현-현황)).
 - `error` 포트로 나온 실패에는 노드 에러 처리 정책(재시도 등)이 걸리지 않는다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)). `error` 연결선이 없으면 `ERROR_PORT_FALLBACK` 으로 워크플로우가 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
 
 ## LLM 호출 타임아웃

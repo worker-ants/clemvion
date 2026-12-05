@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-ERROR"
 title: "MCP 클라이언트 — 에러 처리"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "a485a3b11ca94fa9c4a803591a189a41d72e4236aca0a24cd0655b585e76e5dc"
+content_hash: "7831bc683f13df189797538ad8e93690c9ad952a4abee61acf1df6b41dd9126e"
 read_as: "approved_fallback"
 task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "0e6155a768edc1f7d6f20a7595e4c2b8265f4277973597fa5a5c0206ee12d1d4"
-etag: "sha256-4733f16601fe5032bffff3e716abcd922561060c96f4878f35e355c38829a6da"
+mirror_sha256: "84a0bd926acbd310bc1a2ab3860502c0f47cbade08119cdd77e9c416130ca532"
+etag: "sha256-b2d824aa48aa44acbe39615958c1676bd0419d13ebd41164bd5eeb9232cf427e"
 ---
 ## 개요
 
@@ -28,6 +28,7 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 |------|------|
 | `initialize` 실패, `tools/list` 실패, connect 타임아웃 | 그 서버 도구는 LLM 에 노출하지 않는다. `meta.mcpDiagnostics.errors` 에 세분 코드([에러 코드](#에러-코드))와 `phase` 로 남긴다. 다른 서버·지식 저장소 도구는 정상 노출한다 |
 | `tools/call` 실패(네트워크, 5xx, RPC error) | 그 호출만 실패한다. LLM 에 `tool_result` 로 실패를 넘겨 LLM 이 응답 방법을 정하게 한다. 모양은 [도구 결과의 `error` 모양](#도구-결과의-error-모양)을 따른다. [활동 로그](#활동-로그)와 `mcpDiagnostics.errors[]`(`phase='tools/call'`, 세분 코드)에 남긴다 |
+| 노드 취소로 끊긴 `tools/call` | 실패로 넘기지 않는다. 노드 취소 신호가 켜진 뒤 호출이 `AbortError` 로 끝나면 `tool_result` 를 만들지 않고 그 `AbortError` 를 엔진까지 올린다. 노드 실행을 `cancelled` 로 끝낼지 `failed` 로 끝낼지는 엔진이 중단 사유를 보고 정한다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)). 활동 로그와 `mcpDiagnostics.errors` 에 남기지 않는다([실행 층 — 시한은 결과로 돌려주고 취소는 다시 던진다](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#시한은-결과로-돌려주고-취소는-다시-던진다)). 지금 신호를 받는 도구는 내부 MCP 브리지(Cafe24 · MakeShop)뿐이다([노드 취소 — 노드별 적용과 구현 현황](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#구현-현황)) |
 | 401·403(인증 실패) | 위와 같고, 추가로 `Integration.status` 를 `error(auth_failed)` 로 바꾸고(이미 `error(auth_failed)` 면 그대로 둔다) `last_error` 를 남긴다. 바꾸는 주체와 알림 계기는 외부 MCP 서버와 내부 MCP 브리지가 다르다. 사용자에게 복구를 권한다. 외부 MCP 는 자격 증명 교체나 OAuth 통합 재인증이고 Cafe24 · MakeShop 은 프로바이더마다 경로가 다르다([인증 실패 상태 전환](#인증-실패-상태-전환), [재인증과 추가 권한 요청](CLE-INT-OAUTH-REAUTH.md#통합-재인증과-추가-권한-요청)) |
 | 도구 인자 검증 실패 | LLM 이 보낸 인자가 틀리면 호출하지 않고 `tool_result` 의 `error` 를 `INVALID_TOOL_ARGUMENTS` 로 돌려준다. LLM 이 다음 턴에 고친다. 지금 확인하는 범위는 아래 `INVALID_TOOL_ARGUMENTS` 행이 정한다 |
 | 도구 결과가 너무 큼(JSON 으로 직렬화한 길이가 상한 초과) | 결과 대신 `{ "error": "MCP_RESPONSE_TOO_LARGE", "originalSizeBytes": <길이>, "previewBase64": "..." }` 를 넘긴다. `previewBase64` 는 앞에서부터 상한 길이만큼을 base64 로 바꾼 값이다. 상한은 102,400(환경 변수 `MCP_MAX_RESPONSE_BYTES` 로 바꾼다. `ConfigService` 를 거치지 않고 `process.env` 를 직접 읽는다)이고 텍스트와 바이너리를 나누지 않는다. 호출은 성공으로 치므로 활동 로그는 `success` 이고 `mcpDiagnostics.errors` 에 남기지 않는다. 외부 MCP 도구에만 적용한다 |
@@ -76,7 +77,7 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 
 `api_*` 세 컬럼의 채우기 규칙과 길이 한도는 [통합 데이터와 흐름](CLE-INT-DATA.md#호출-api-식별-채우기-규칙)이 단일 기준이다.
 
-**내부 MCP 브리지의 행은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 쓴다**: 브리지 도구 호출은 실행 층을 거치고, 실행 층이 노드 핸들러 경로와 같은 코드로 행을 쓴다. `api` 값(카탈로그 키 + operation 메서드 + operation 경로 템플릿), 기록 조건(`nodeExecutionId` 가 있을 때만 쓴다), 기록 실패 처리가 노드 경로와 같다. 행의 `error.code` 는 도구 결과와 같은 코드다([실행 층 — 결과와 에러 「도구 경로 규칙」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)). 도구 이름 · 세션 · 인자 JSON · 필수 필드 · 제약 검사에서 거절한 호출은 남기지 않는다. 연결 상태 확인에서 거절한 호출(`INTEGRATION_NOT_CONNECTED`)은 노드처럼 한 줄 남긴다. 모의 응답으로 대신한 호출과 취소된 호출은 남기지 않는다. 외부 MCP 서버 경로(`McpToolProvider`)는 실행 층을 거치지 않고 `IntegrationsService.logUsage` 를 직접 불러 도구 이름을 넘긴다.
+**내부 MCP 브리지의 행은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 쓴다**: 브리지 도구 호출은 실행 층을 거치고, 실행 층이 노드 핸들러 경로와 같은 코드로 행을 쓴다. `api` 값(카탈로그 키 + operation 메서드 + operation 경로 템플릿), 기록 조건(`nodeExecutionId` 가 있을 때만 쓴다), 기록 실패 처리가 노드 경로와 같다. 행의 `error.code` 는 도구 결과와 같은 코드다([실행 층 — 결과와 에러 「도구 경로 규칙」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)). 남기는 범위의 경계도 노드 경로와 같다. 실행 층이 통합을 받기(`attach`) 전에 거절한 호출은 남기지 않고, 받은 뒤의 실패는 남긴다([통합 operation 실행 층 「통합 얻기는 호출자에게 남긴다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#통합-얻기는-호출자에게-남긴다)). 그래서 도구 이름 · 세션 · 인자 JSON · 필수 필드 · 제약 검사에서 거절한 호출은 남지 않고, 연결 상태 확인에서 거절한 호출(`INTEGRATION_NOT_CONNECTED`)은 한 줄 남는다. 모의 응답으로 대신한 호출과 취소된 호출은 남기지 않는다. 외부 MCP 서버 경로(`McpToolProvider`)는 실행 층을 거치지 않고 `IntegrationsService.logUsage` 를 직접 불러 도구 이름을 넘긴다.
 
 브리지 전환은 실행 층 [옮기는 순서](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#옮기는-순서와-안전장치)의 3단계다. 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)는 실행 층을 도구 경로 규칙(`rules: 'tool'`)으로 부르고 `IntegrationsService.logUsage` 를 직접 부르지 않는다.
 
@@ -163,3 +164,14 @@ URL userinfo(`scheme://user:pass@host`) 패턴과 쿼리의 bare `token=` 은 �
 - **기록을 기다리는 것은 지금 동작 그대로다(2026-12-04 보탬).** 승인본(v8)은 활동 로그 쓰기를 경로 구분 없이 fire-and-forget 이라고 적었다. 코드는 외부 MCP 서버 경로(`mcp-tool-provider.ts` 의 `void` 호출)만 그렇고 두 브리지(`cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts`)는 성공과 실패 모두 `logUsage` 를 기다린 뒤 도구 결과를 돌려준다. 그래서 「활동 로그」 절을 코드에 맞췄고 실행 층도 노드 경로처럼 기다린다. 기록 실패는 삼키므로 도구 결과는 바뀌지 않고 늘어나는 것은 DB 쓰기 한 번의 대기뿐이다. 실행 층의 고정 테스트가 이 대기를 확인한다([실행 층 「의도한 동작 변경」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#의도한-동작-변경)).
 - **기각한 안**: 실행 층에서 브리지 호출만 기록을 기다리지 않는다. 공용 층에 호출자별 분기가 생기고 노드로 부른 호출과 도구로 부른 호출의 기록 시점이 갈린다.
 - **3단계 구현(2026-12-05 보탬).** 브리지가 실행 층을 거친다. 전환 전 프로바이더는 `nodeExecutionId` 와 `workflowId` 가 다 있을 때만 썼고 지금은 노드처럼 `nodeExecutionId` 만 본다. 실제 실행에는 `workflowId` 가 늘 있어 행 수는 같다. 브리지만 내던 코드(401 · 403 · 429 응답의 코드, `*_CALL_FAILED`)는 호출하는 쪽이 고른 도구 경로 규칙으로 실행 층이 낸다. 이 규칙은 코드만 고르고 기록 조건 · 시점은 노드와 같다. 그래서 위에서 기각한 「브리지 호출만 기록을 기다리지 않는다」 같은 기록 방식의 분기가 아니다([실행 층 — 결과와 에러 「도구 경로 규칙은 실행 층이 쓴다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙은-실행-층이-쓴다)). 브리지도 도구 호출마다 연결 상태를 보므로 연결 상태 확인에서 거절한 호출이 한 줄 남는다.
+
+### 노드 취소로 끊긴 도구 호출은 실패로 남기지 않는다
+
+결정일: 2026-12-05
+
+내부 MCP 브리지가 노드 취소 신호를 받으면서(NERV Task `CLE-T-NFQZ06`) 도구 호출이 취소로 끊길 수 있게 됐다. 취소로 끊긴 호출은 끝나지 않은 호출이라 성공도 실패도 아니다. 그래서 활동 로그와 `mcpDiagnostics.errors` 에 남기지 않고 그 `AbortError` 를 엔진까지 올린다. 노드 취소의 활동 로그 규칙([노드 취소 「노드 취소로 끝난 호출은 활동 로그를 남기지 않는다」](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-취소로-끝난-호출은-활동-로그를-남기지-않는다))과 실행 층의 결정([실행 층 — 결과와 에러 「시한은 결과로 돌려주고 취소는 다시 던진다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#시한은-결과로-돌려주고-취소는-다시-던진다))을 도구 경로에도 그대로 쓴다.
+
+- 기각: 취소된 호출을 `failed` 행으로 남긴다. 다른 분기의 실패로 멈춘 호출이 이 통합의 실패로 기록된다.
+- 기각: 취소를 실패 `tool_result` 로 LLM 에 넘긴다. 멈추기로 한 노드가 도구 루프를 이어 가고 그 실패가 진단 오류로 남는다.
+
+호출자가 건 시한은 다르다. 시한에 걸린 요청도 나간 외부 호출이라 실행 층이 결과로 돌려주고 활동 로그에 남긴다.
