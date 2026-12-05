@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-CONFIG"
 title: "Cafe24 노드 — 설정과 출력"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "4e6ecdeb4dcdf1bff620992a13c6e12fc3d57363356b2efdaef1168b5292eca2"
+content_hash: "3ca725e8be1f01c09c8749ea189a6a03f7b20e07d671106167a2674cc5c4da8c"
 read_as: "approved_fallback"
-task: "CLE-T-S0BJBV"
+task: "CLE-T-GVH0NC"
 source_paths: []
-mirror_sha256: "064e9e79e74d5f41599666824c52e57c1f76d3c7b3abe044d4c4a9fecb044a86"
-etag: "sha256-adaed07ca25241579d9c65aa9926646ed58971d72775279b080fa6ea1321556c"
+mirror_sha256: "842c250020f96ebd45763c6aede603874c4e116aee06d05c900b75cdbb84c011"
+etag: "sha256-bbbe11f01caea973c862c929088772382f1b136d83e9a53d45519cc9ed267524"
 ---
 ## 개요
 
@@ -71,6 +71,7 @@ etag: "sha256-adaed07ca25241579d9c65aa9926646ed58971d72775279b080fa6ea1321556c"
 - 호환 키 보존: operation 을 바꾸면 새 operation 의 `fields[].name` 과 겹치는 키만 남기고 나머지는 버린다. 예를 들어 `product_get`(`shop_no` 만)에서 `product_list`(`shop_no`·`display` 등)로 바꾸면 `shop_no` 값이 남는다. 리소스를 바꾸면 `fields` 를 모두 초기화한다.
 - 지원 예정 operation: 카탈로그의 `status: planned` 행도 드롭다운에 보이지만 비활성이며 "(지원 예정)" 접미사를 붙인다. supported 가 아닌 operation(planned·unknown)을 고르면 `fields`·`pagination` 입력을 렌더하지 않는다.
 - 별도 승인 라벨: 메타데이터 행에 `restrictedApproval` 이 있는 operation 은 라벨 오른쪽에 ⚠ 아이콘과 "별도 승인 필요" 보조 문구를 보인다. 리소스 전체가 별도 승인 대상(`restrictedApproval.level='scope'`)이면 그 리소스의 모든 operation 에, `level='operation'` 이면 해당 행에만 붙는다. 명단, 툴팁 본문, 문의 링크는 [Cafe24 별도 승인 scope](CLE-C24-SCOPES)가 정한다. `approvalGroup`(문구 묶음 식별자)별 문구는 프론트엔드 i18n 사전이 관리한다.
+- 부수효과와 응답 필드: 노드 정의 API 부가 정보 `extras.operationsByResource` 의 지원 operation 항목에 `effect`(`read` · `write`)와 `responseFields`(응답 필드 경로 배열)가 실린다. 두 값은 실행 층 `describe` 가 낸다. `effect` 는 [실행 층의 dry-run 판정](CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)과 같은 함수에서 나온다. `responseFields` 는 응답 필드 생성 파일에 그 operation 이 없으면 빠진다. 기존 `scope`(`read` · `write`)는 권한 범위 `mall.read_*` · `mall.write_*` 를 나타내는 값이라 그대로 남는다. `scope` 와 `effect` 는 다를 수 있고 부수효과는 `effect` 로 본다. 지금 설정 화면은 두 값을 보이지 않고 절차집 편집기([절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md))가 쓴다. 정의는 [통합 operation 실행 층 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)와 [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)가 정한다.
 
 ## 포트
 
@@ -224,7 +225,7 @@ Cafe24 API 3xx·4xx·5xx 응답(예: 404):
 
 ### 런타임 에러 (`port: 'error'`)
 
-`execute()` 안의 실패는 에러 포트로 간다(D4). 예외는 상위 취소 신호(`context.abortSignal`) 때문에 생긴 `AbortError` 하나다. 이 예외는 에러 포트로 바꾸지 않고 다시 던지므로 노드 실행이 `cancelled` 로 분류된다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 9단계, [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 활동 로그에는 통합을 얻은 뒤의 실패를 `status: 'failed'` 와 `error: {code, message}` 로 기록한다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 11단계).
+`execute()` 안의 실패는 에러 포트로 간다(D4). 예외는 상위 취소 신호(`context.abortSignal`) 때문에 생긴 `AbortError` 하나다. 이 예외는 에러 포트로 바꾸지 않고 다시 던진다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 9단계). 엔진이 중단 이유에 따라 노드 실행을 `cancelled` 나 `failed` 로 기록하고, 시간 한도 · 안전 종료 같은 서버 쪽 중단은 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)). 활동 로그에는 통합을 얻은 뒤의 실패를 `status: 'failed'` 와 `error: {code, message}` 로 기록한다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 11단계).
 
 | 코드 | 조건 | `output.response` | `meta.statusCode` |
 |------|------|-------------------|-------------------|

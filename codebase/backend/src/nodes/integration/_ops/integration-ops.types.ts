@@ -184,7 +184,20 @@ export interface OpDescription {
   effect: OpEffect;
   /** operation 의 권한 범위 이름. 메타데이터의 `scopeForOperation` 값이다. */
   requiredScope: string;
+  /**
+   * 응답 본문의 필드 경로(`order.order_id`). 배열 첨자는 적지 않는다. Cafe24 만 있고, 생성 파일에 그 operation 이
+   * 없으면 키가 없다([CLE-NODE-INT-COMMON-OPS] 「응답 필드 메타데이터」).
+   */
+  responseFields?: readonly string[];
 }
+
+/**
+ * 서비스 하나의 operation 을 ID 로 설명하는 함수(`IntegrationOps.describe` 를 서비스에 묶은 것). 모르는 operation 이면
+ * `null` 이다. 노드 정의 API 의 공개 부가 정보가 `effect` · `responseFields` 를 여기서 받는다.
+ */
+export type OpDescriber = (
+  operationId: string,
+) => Pick<OpDescription, 'effect' | 'responseFields'> | null;
 
 export function isOpFailure(value: unknown): value is OpFailure {
   return (

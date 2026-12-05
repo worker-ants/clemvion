@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION"
 title: "웹채팅 인증과 세션"
 type: "feature"
-version: 7
+version: 9
 status: "approved"
 requirements: ["REQ-WCSESS-001", "REQ-WCSESS-002", "REQ-WCSESS-003", "REQ-WCSESS-004", "REQ-WCSESS-005", "REQ-WCSESS-006", "REQ-WCSESS-007", "REQ-WCSESS-008", "REQ-WCSESS-009", "REQ-WCSESS-010", "REQ-WCSESS-011", "REQ-WCSESS-012", "REQ-WCSESS-013", "REQ-WCSESS-014", "REQ-WCSESS-015", "REQ-WCSESS-016", "REQ-WCSESS-017", "REQ-WCSESS-018", "REQ-WCSESS-019", "REQ-WCSESS-020", "REQ-WCSESS-021", "REQ-WCSESS-022", "REQ-WCSESS-023", "REQ-WCSESS-024", "REQ-WCSESS-025", "REQ-WCSESS-026", "REQ-WCSESS-027", "REQ-WCSESS-028", "REQ-WCSESS-029", "REQ-WCSESS-030", "REQ-WCSESS-031", "REQ-WCSESS-032", "REQ-WCSESS-033", "REQ-WCSESS-034", "REQ-WCSESS-035", "REQ-WCSESS-036", "REQ-WCSESS-037", "REQ-WCSESS-038", "REQ-WCSESS-039", "REQ-WCSESS-040"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "f296f045d45c10f9e0f004a662440b2ac8388db90ebbecb023d4c59fe6d9c6ff"
+content_hash: "6ebc27f4bd91ec76bc87e8611d84eb455be6ad48f1db05823f7bfbbbf1ebb917"
 read_as: "approved_fallback"
-task: "CLE-T-6AFCCP"
+task: "CLE-T-1825BB"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "916ac833d725619035be5651528c2d52019f5ff9433e5eee50710a34122b6717"
-etag: "sha256-3fd22f31712f83751224636b42dc10067095a00bbe0e29c05a33bbbb3bb5fe05"
+mirror_sha256: "31bfffba881a61a69f53eb185168f6ae6f627b38b0008a0b8bfdf2cedab902c3"
+etag: "sha256-e555bbd08fe2329c4b7cc5c247a1271717e0e3c8b6da0399c62d1ac7ba65db52"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md`, `spec/7-channel-web-chat/5-admin-console.md` (§6 첫 노드 race 보정) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -24,7 +24,7 @@ etag: "sha256-3fd22f31712f83751224636b42dc10067095a00bbe0e29c05a33bbbb3bb5fe05"
 
 다루는 것은 세션 시퀀스(부팅 → 시작 → SSE → 명령 → 갱신 → 종료), 첫 노드를 놓치지 않는 시작 보정, 위젯 세션(widget session)을 sessionStorage 에 두고 새로고침 때 복원하는 절차, 버려진 실행의 유휴 실행 회수다. 이 문서는 시퀀스와 공통 규칙을 두고, 재로드 복원 · 토큰 갱신 · 명령 실패 처리의 세부와 그 근거, 위젯 세션 저장소 선택(sessionStorage, localStorage 기각) · 표면 되감기 방어 · 위젯 세션의 발급 주소(`apiBase`) 바인딩의 근거는 하위 문서가 정한다. 실행 단위 토큰 채택과 응답 봉투 처리의 근거는 이 문서의 Rationale 에 있다.
 
-토큰 발급·검증·갱신·폐기의 서버 규칙은 [External Interaction API](../CLE-IX/CLE-EIA.md), 명령·SSE·상태 조회·토큰 갱신 엔드포인트 계약은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)가 정한다. 이 문서는 위젯이 그 계약을 어떤 순서로 쓰는지만 정한다. 위젯 대화 상태와 대화 종료·새 대화는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md), 임베드 검증과 남용 방어는 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)에 있다.
+토큰 발급·검증·갱신·폐기의 서버 규칙은 [External Interaction API](../CLE-IX/CLE-EIA.md), 명령·SSE·상태 조회·토큰 갱신 엔드포인트 계약은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)가 정한다. 이 문서는 위젯이 그 계약을 어떤 순서로 쓰는지만 정한다. 위젯 대화 상태와 대화 종료·새 대화는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md), 임베드 검증과 남용 방어는 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)에 있다. 시작 요청에 싣는 고객 식별 `identity` 의 서명 규격과 검증은 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)이 정한다.
 
 ## 요구사항
 
@@ -32,7 +32,7 @@ etag: "sha256-3fd22f31712f83751224636b42dc10067095a00bbe0e29c05a33bbbb3bb5fe05"
 - REQ-WCSESS-002 WHEN 위젯이 대화를 진행하면 THE SYSTEM SHALL 실행 단위 토큰(`iext_*`)만 쓴다.
 - REQ-WCSESS-003 WHEN 위젯 인증 방식을 정하면 THE SYSTEM SHALL 트리거 단위 토큰(`itk_*`)을 지원하지 않는다.
 - REQ-WCSESS-004 WHEN 위젯이 부팅되면 THE SYSTEM SHALL 대화를 시작하기 전에 `GET /api/hooks/:path/embed-config` 로 임베드 검증을 한다.
-- REQ-WCSESS-005 WHEN 패널이 열리면 THE SYSTEM SHALL `POST /api/hooks/:path { profile }` 를 인증 없이 보낸다.
+- REQ-WCSESS-005 WHEN 패널이 열리면 THE SYSTEM SHALL `POST /api/hooks/:path { profile, identity }` 를 웹훅 인증 없이 보내고 `identity` 는 부팅 설정에 있을 때만 싣는다.
 - REQ-WCSESS-006 WHEN 웹훅 시작·상태 조회·토큰 갱신 응답을 받으면 THE SYSTEM SHALL 응답 봉투의 `data` 를 벗겨 읽는다.
 - REQ-WCSESS-007 IF REST 응답에 `data` 키가 없으면 THE SYSTEM SHALL 본문을 그대로 쓴다.
 - REQ-WCSESS-008 WHEN 웹훅이 `202` 로 실행 ID 와 토큰을 주면 THE SYSTEM SHALL `GET .../:id/stream?token=iext_*` 로 SSE 를 연다.
@@ -42,7 +42,7 @@ etag: "sha256-3fd22f31712f83751224636b42dc10067095a00bbe0e29c05a33bbbb3bb5fe05"
 - REQ-WCSESS-012 WHILE 대화가 살아 있고 토큰 만료가 30분 이내인 동안 THE SYSTEM SHALL `POST .../:id/refresh-token` 으로 토큰을 갱신한다.
 - REQ-WCSESS-013 IF 주기 토큰 갱신이 `401`·`410` 이 아닌 이유(네트워크 에러 · 그 밖의 응답)로 실패하면 THE SYSTEM SHALL 지수 백오프로 다시 시도한다.
 - REQ-WCSESS-014 WHEN 실행이 끝나면 THE SYSTEM SHALL SSE 를 닫고 `[ended]` 로 바꾼다.
-- REQ-WCSESS-015 WHEN 실행 ID 와 토큰을 받으면 THE SYSTEM SHALL `{executionId, token, expiresAt, endpoints, apiBase}` 를 iframe origin 의 sessionStorage 에 위젯 세션으로 저장한다.
+- REQ-WCSESS-015 WHEN 실행 ID 와 토큰을 받으면 THE SYSTEM SHALL `{executionId, token, expiresAt, endpoints, apiBase, userId}` 를 iframe origin 의 sessionStorage 에 위젯 세션으로 저장하고 `userId` 에는 시작 때 보낸 `identity.userId` 를, 보내지 않았으면 `null` 을 둔다.
 - REQ-WCSESS-016 WHEN 위젯이 다시 로드되면 THE SYSTEM SHALL sessionStorage 의 위젯 세션을 읽고 없으면 새로 시작(`collapsed`)한다.
 - REQ-WCSESS-017 IF 저장된 위젯 세션의 `apiBase` 가 현재 `apiBase` 와 다르거나 기록돼 있지 않으면 THE SYSTEM SHALL 그 세션을 버리고 새로 시작한다.
 - REQ-WCSESS-018 WHEN 위젯 세션의 `apiBase` 를 비교하면 THE SYSTEM SHALL 끝의 슬래시만 정규화하고 경로는 보존한다.
@@ -81,11 +81,13 @@ etag: "sha256-3fd22f31712f83751224636b42dc10067095a00bbe0e29c05a33bbbb3bb5fe05"
 
 남용 방어는 인증이 아니라 호출 수 제한, origin 검증, 워크플로우 쪽 가드로 한다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md)).
 
+인스턴스가 고객 식별 검증을 켜면 서버는 시작 요청의 `identity` 서명을 검증한다. 이 검증은 웹훅 인증이 아니다. 누가 웹훅을 부를 수 있는지는 그대로 두고 대화를 시작한 회원이 누구인지만 확인한다. 검증 결과는 실행 입력의 최상위 `identity` 로 워크플로우에 들어간다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)).
+
 ## 토큰 전략
 
 - 위젯은 실행 단위 토큰만 쓴다. 웹훅 `202` 응답이 단명 `iext_*` 토큰을 함께 주므로([External Interaction API](../CLE-IX/CLE-EIA.md)) 위젯은 공개 경로만 알면 되고 클라이언트에 오래 사는 비밀을 넣지 않는다. 대화가 끝나면 토큰이 자동으로 무효가 된다.
-- 트리거 단위 토큰(`itk_*`, 영구)은 지원하지 않는다. 영구 토큰을 설치 스크립트나 번들에 드러내지 않기 위해서다. 부팅 설정에 인증 토큰 필드를 두지 않는다([웹채팅 SDK](CLE-WEBCHAT-SDK.md)).
-- (향후) 사용자별 여러 대화 목록: 실행 단위 토큰은 "대화 하나 = 실행 하나" 모델이라 여러 대화를 목록으로 보이려면 따로 설계해야 한다. 사용자 식별과 사용자별 실행·대화 목록 조회 API 가 먼저 있어야 하는데 지금 EIA 에는 없다. v1 비목표다.
+- 트리거 단위 토큰(`itk_*`, 영구)은 지원하지 않는다. 영구 토큰을 설치 스크립트나 번들에 드러내지 않기 위해서다. 부팅 설정에 인증 토큰 필드를 두지 않는다([웹채팅 SDK](CLE-WEBCHAT-SDK.md)). 부팅 설정의 `identity` 는 호스트 서버가 회원마다 만든 24시간짜리 서명이고 대화를 진행하는 토큰이 아니다.
+- (향후) 사용자별 여러 대화 목록: 실행 단위 토큰은 "대화 하나 = 실행 하나" 모델이라 여러 대화를 목록으로 보이려면 따로 설계해야 한다. 사용자별 실행·대화 목록 조회 API 가 먼저 있어야 하는데 지금 EIA 에는 없다. [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)은 대화 하나를 시작할 때 회원을 확인할 뿐이고 목록은 다루지 않는다. v1 비목표다.
 
 ## 세션 시퀀스
 
@@ -97,8 +99,8 @@ sequenceDiagram
   participant H as 웹훅 /api/hooks
   participant E as EIA /api/external
   W->>H: GET /:path/embed-config
-  H-->>W: allowlist, enforce
-  W->>H: POST /:path (profile, 인증 없음)
+  H-->>W: allowlist, enforce, identityRequired
+  W->>H: POST /:path (profile, identity, 인증 없음)
   H-->>W: 202 executionId, interaction 토큰
   W->>E: GET /:id/stream?token&lastEventId=0 (SSE)
   W->>E: GET /:id (현재 표면 시드)
@@ -109,8 +111,8 @@ sequenceDiagram
   E-->>W: 종료 이벤트, SSE 닫힘
 ```
 
-0. (부팅) 위젯이 `GET /api/hooks/:path/embed-config` 로 `{ data: { allowlist, enforce } }` 를 조회하고 `data` 를 벗겨 호스트 origin 을 비교한다. 맞지 않으면 위젯은 `[blocked]` 가 되고 시작하지 않는다. 허용 목록이 비었거나 `enforce=false` 면 통과한다(fail-open). 자세한 규칙은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md).
-1. 패널이 열리면(런처 클릭) 위젯이 `POST /api/hooks/:path { profile }` 를 보낸다. 인증이 없고 `firstMessage` 를 싣지 않는다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)).
+0. (부팅) 위젯이 `GET /api/hooks/:path/embed-config` 로 `{ data: { allowlist, enforce, identityRequired } }` 를 조회하고 `data` 를 벗겨 호스트 origin 을 비교한다. 맞지 않으면 위젯은 `[blocked]` 가 되고 시작하지 않는다. 허용 목록이 비었거나 `enforce=false` 면 통과한다(fail-open). 자세한 규칙은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md). `identityRequired` 가 `true` 인데 부팅 설정에 `identity` 가 없어도 `[blocked]` 다([웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)).
+1. 패널이 열리면(런처 클릭) 위젯이 `POST /api/hooks/:path { profile, identity }` 를 보낸다. 웹훅 인증이 없고 `firstMessage` 를 싣지 않는다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). `identity` 는 부팅 설정에 있을 때만 싣는다. 필수 모드 인스턴스에서 검증에 실패하면 `401 WEBCHAT_IDENTITY_INVALID` 를 받고 위젯은 `[blocked]` 가 된다.
 2. API 가 `202 { data: { executionId, message, status: "pending", interaction: { token: iext_*, expiresAt, endpoints } } }` 로 응답한다. 전역 `TransformInterceptor` 가 모든 성공 응답을 `{ data }` 응답 봉투로 감싸므로 위젯은 `data` 를 벗겨 읽는다. `message` 는 웹훅 202 본문에 늘 들어가는 안내 문장이고 위젯은 이 키를 쓰지 않는다. 202 본문 모양은 [웹훅 「수신 API」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#수신-api) 가 기준이다.
 3. 위젯이 `GET .../:id/stream?token=iext_*` 로 SSE 를 연다. 이어서 아래 [첫 노드 보정](#첫-노드-보정)을 한다.
 4. SSE `execution.waiting_for_input` 이 오면 `interactionType` 별로 첫 표면을 그린다. `ai_conversation` 이면 입력창, `buttons`·carousel 이면 선택지, `form` 이면 폼이다.
@@ -119,7 +121,7 @@ sequenceDiagram
 7. 만료가 30분 이내이고 대화가 살아 있으면 `POST .../:id/refresh-token` 으로 토큰을 갱신한다. 갱신이 `401`·`410` 이 아닌 이유로 실패하면 지수 백오프로 다시 시도한다. `401`·`410` 이면 그 토큰으로 다시 시도하지 않는다. 상태 조회 `401` 뒤의 복구도 같은 갱신 진입점을 쓴다. 같은 토큰의 refresh 는 한 번만 나간다([refresh 는 진입점 하나로 보낸다](CLE-WEBCHAT-SESSION-RESTORE.md#refresh-는-진입점-하나로-보낸다-같은-토큰은-한-번만)).
 8. 종료나 `completed` 가 오면 SSE 를 닫는다. 토큰은 무효가 되고 위젯은 `[ended]` 가 된다.
 
-새로고침 뒤에도 대화를 잇도록 실행 ID 와 단명 토큰을 iframe origin 의 sessionStorage 에 둔다. 같은 탭의 새로고침은 유지되고 탭을 닫으면 자동으로 지워진다. 절차는 [재로드 복원](#재로드-복원)에 있다. v1 사용자는 익명이다.
+새로고침 뒤에도 대화를 잇도록 실행 ID 와 단명 토큰을 iframe origin 의 sessionStorage 에 둔다. 같은 탭의 새로고침은 유지되고 탭을 닫으면 자동으로 지워진다. 절차는 [재로드 복원](#재로드-복원)에 있다. 위젯 세션에는 시작 때 보낸 `identity.userId` 도 두고 부팅 때 바뀐 회원이면 그 세션을 복원하지 않는다([웹채팅 고객 식별 「회원이 바뀔 때」](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)). 고객 식별 검증을 끈 인스턴스의 사용자는 익명이다.
 
 ### 첫 노드 보정
 
@@ -156,6 +158,7 @@ sequenceDiagram
 - `codebase/channel-web-chat/src/widget/use-eia-session.ts` (시퀀스·재로드 복원·명령 실패 처리. 세션 훅 `useEiaSession`)
 - `codebase/channel-web-chat/src/widget/use-widget.ts` (위젯 훅 `useWidget`. 리듀서·호스트 브리지·패널 열기와 닫기를 맡고 세션은 `useEiaSession` 을 부른다)
 - 위젯 세션 저장 · `apiBase` 정규화 · 부팅 시도 판정 · refresh 진입점은 [하위 문서](CLE-WEBCHAT-SESSION-RESTORE.md#구현-위치)에 있다.
+- 시작 본문의 `identity` 와 위젯 세션 `userId` 의 구현 위치는 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#구현-위치)에 있다.
 
 ## Rationale
 

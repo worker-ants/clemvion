@@ -18,6 +18,7 @@ function session(overrides: Partial<PersistedSession> = {}): PersistedSession {
     expiresAt: new Date(Date.now() + 3600_000).toISOString(),
     endpoints,
     apiBase: API,
+    userId: null,
     ...overrides,
   };
 }
@@ -98,6 +99,37 @@ describe("session-store", () => {
   it("경로가 다르면 불일치 (apiBase 는 `/api` 등 경로를 포함할 수 있다)", () => {
     saveSession("trig-1", session({ apiBase: "https://api.example.com/api" }));
     expect(loadSession("trig-1", "https://api.example.com/api-v2")).toBeNull();
+  });
+
+  // ── 시작 때 보낸 회원(REQ-WCSESS-015 · REQ-WCIDENT-029) ─────────────────────────
+  //
+  // 위젯 세션은 시작 요청에 실은 `identity.userId` 에 묶인다. 부팅 때 회원이 바뀌었는지는 위젯 훅이 이 값과
+  // 비교해 정한다(CLE-WEBCHAT-IDENTITY 「회원이 바뀔 때」). 저장소는 값을 그대로 돌려줄 뿐 비교하지 않는다.
+
+  it("userId 를 저장하고 그대로 읽는다", () => {
+    saveSession("trig-1", session({ userId: "member-7" }));
+    expect(loadSession("trig-1", API)?.userId).toBe("member-7");
+  });
+
+  it("identity 없이 시작한 세션의 userId 는 null 로 읽는다", () => {
+    saveSession("trig-1", session({ userId: null }));
+    expect(loadSession("trig-1", API)?.userId).toBeNull();
+  });
+
+  it("userId 가 없는 옛 세션은 null(익명)로 읽고 폐기하지 않는다", () => {
+    // 이 필드가 생기기 전에는 시작 요청에 identity 를 싣지 않았다. 그래서 옛 세션은 익명 세션이다.
+    const legacy = session();
+    delete (legacy as Partial<PersistedSession>).userId;
+    sessionStorage.setItem("clemvion-web-chat:session:trig-1", JSON.stringify(legacy));
+    const loaded = loadSession("trig-1", API);
+    expect(loaded?.executionId).toBe("exec-1");
+    expect(loaded?.userId).toBeNull();
+  });
+
+  it("userId 가 문자열이 아니면 null 로 읽는다", () => {
+    const odd = { ...session(), userId: 42 };
+    sessionStorage.setItem("clemvion-web-chat:session:trig-1", JSON.stringify(odd));
+    expect(loadSession("trig-1", API)?.userId).toBeNull();
   });
 
   it("기본 저장소 = sessionStorage (localStorage 아님 — 탭 종료 시 소거, §R6)", () => {

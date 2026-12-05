@@ -1,0 +1,5 @@
+// ts-node 로 도는 생성 스크립트용 설정. 소스의 `./x.js` import 를 `./x.ts` 로 풀려면 experimentalResolver 가 필요하다.
+{
+  "extends": "./tsconfig.json",
+  "ts-node": { "experimentalResolver": true }
+}

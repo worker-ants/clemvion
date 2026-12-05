@@ -6,6 +6,7 @@ import {
   type ProcedureBookDefinitionErrorItem,
 } from './procedure-book-errors';
 import {
+  PROCEDURE_BOOK_FORMAT_VERSION,
   type ProcedureBookDefinition,
   procedureBookDefinitionSchema,
 } from './procedure-book-definition.schema';
@@ -141,4 +142,19 @@ export function normalizeProcedureBookDefinition(
     };
   }
   return { ok: true, definition: result.definition };
+}
+
+/**
+ * 만들기가 쓰는 빈 정의의 정규형(`{ formatVersion: 1 }` 을 정규화한 값). 정의 형식이 바뀌면 이 값도 따라 바뀌므로
+ * 서비스와 테스트가 손으로 따로 만들지 않고 이 함수를 쓴다.
+ */
+export function createEmptyProcedureBookDefinition(): ProcedureBookDefinition {
+  const result = normalizeProcedureBookDefinition({
+    formatVersion: PROCEDURE_BOOK_FORMAT_VERSION,
+  });
+  if (!result.ok) {
+    // 빈 정의는 늘 정규화된다. 여기 오면 정의 형식이 바뀐 것이다.
+    throw new Error('empty procedure book definition failed to normalize');
+  }
+  return result.definition;
 }

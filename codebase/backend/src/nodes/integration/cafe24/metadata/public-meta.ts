@@ -14,6 +14,11 @@
  * `spec/4-nodes/4-integration/4-cafe24.md` §9.3 + `cafe24.component.ts`.
  */
 
+import type {
+  OpDescriber,
+  OpDescription,
+  OpEffect,
+} from '../../_ops/integration-ops.types.js';
 import {
   CAFE24_OPERATIONS_BY_RESOURCE,
   type Cafe24FieldSpec,
@@ -50,9 +55,19 @@ export interface PublicCafe24OperationSupported {
   labelKey: string;
   description: string;
   scope: 'read' | 'write';
+  /**
+   * 부수효과. 실행 층 dry-run 판정 규칙 1 의 값이다([CLE-NODE-INT-COMMON-OPS] 「dry-run 판정」).
+   * `scope`(권한 범위)와 다를 수 있어서 부수효과는 이 값으로 본다.
+   */
+  effect: OpEffect;
   paginated: boolean;
   requiredFields: readonly string[];
   fields: readonly PublicCafe24Field[];
+  /**
+   * 응답 본문 필드 경로(`order.order_id`, 배열 첨자 없음). 생성 파일에 operation 이 없으면 싣지 않는다
+   * ([CLE-C24-META] §9 「응답 필드」).
+   */
+  responseFields?: readonly string[];
   /**
    * Cafe24 partner-approval marker. Present iff backend metadata declares
    * `restrictedApproval` for this operation. Frontend renders a ⚠ badge
@@ -90,10 +105,12 @@ export interface PublicCafe24Extras {
  *
  * @param op - Internal operation metadata row from `CAFE24_OPERATIONS_BY_RESOURCE`.
  * @param resource - Cafe24 resource key (e.g. `"product"`). Used to build `labelKey`.
+ * @param described - 실행 층 `describe` 가 낸 `effect` · `responseFields`.
  */
 export function toPublicSupportedOperation(
   op: Cafe24OperationMetadata,
   resource: Cafe24Resource,
+  described: Pick<OpDescription, 'effect' | 'responseFields'>,
 ): PublicCafe24OperationSupported {
   const required = new Set(op.requiredFields);
   const fields: PublicCafe24Field[] = Object.entries(op.fields).map(
@@ -113,9 +130,13 @@ export function toPublicSupportedOperation(
     labelKey: `cafe24.${resource}.${op.id}`,
     description: op.description,
     scope: op.scopeType,
+    effect: described.effect,
     paginated: op.paginated === true,
     requiredFields: op.requiredFields,
     fields,
+    ...(described.responseFields
+      ? { responseFields: described.responseFields }
+      : {}),
     ...(op.restrictedApproval
       ? { restrictedApproval: op.restrictedApproval }
       : {}),
@@ -141,8 +162,10 @@ function toPublicPlannedOperation(
 /**
  * Build the full `extras` payload for the cafe24 node — called once per
  * `GET /nodes/definitions` request. Cheap (pure map over compile-time data).
+ *
+ * @param describe - Cafe24 operation 을 설명하는 실행 층 함수. 메타데이터의 operation 을 모르면 던진다.
  */
-export function buildCafe24Extras(): PublicCafe24Extras {
+export function buildCafe24Extras(describe: OpDescriber): PublicCafe24Extras {
   const operationsByResource = {} as Record<
     Cafe24Resource,
     readonly PublicCafe24OperationSupported[]
@@ -155,9 +178,15 @@ export function buildCafe24Extras(): PublicCafe24Extras {
   for (const [resource, ops] of Object.entries(
     CAFE24_OPERATIONS_BY_RESOURCE,
   ) as Array<[Cafe24Resource, readonly Cafe24OperationMetadata[]]>) {
-    operationsByResource[resource] = ops.map((op) =>
-      toPublicSupportedOperation(op, resource),
-    );
+    operationsByResource[resource] = ops.map((op) => {
+      const described = describe(op.id);
+      if (!described) {
+        throw new Error(
+          `cafe24 operation '${op.id}' 을 실행 층 describe 가 찾지 못했다`,
+        );
+      }
+      return toPublicSupportedOperation(op, resource, described);
+    });
   }
   for (const [resource, ops] of Object.entries(
     CAFE24_PLANNED_BY_RESOURCE,

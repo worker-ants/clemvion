@@ -15,6 +15,20 @@ export interface InteractionGrant {
   endpoints: InteractionEndpoints;
 }
 
+/**
+ * 부팅 설정의 고객 식별 서명(CLE-WEBCHAT-IDENTITY 「서명 규격」). 호스트 서버가 인스턴스의 고객 식별 시크릿으로
+ * 회원 ID 와 발급 시각에 서명해 만든다. 위젯은 이 값을 만들지도 검증하지도 않고 시작 요청 본문에만 싣는다.
+ * 실행 단위 토큰이 아니다.
+ */
+export interface BootIdentity {
+  /** 호스트의 회원 ID. */
+  userId: string;
+  /** 서명 발급 시각(Unix 초). */
+  issuedAt: number;
+  /** 호스트 서버가 만든 서명. */
+  signature: string;
+}
+
 /** POST /api/hooks/:endpointPath 의 202 응답. */
 export interface HookStartResponse {
   executionId: string;

@@ -14,6 +14,11 @@
  * is supported (no planned tier yet).
  */
 
+import type {
+  OpDescriber,
+  OpDescription,
+  OpEffect,
+} from '../../_ops/integration-ops.types.js';
 import {
   MAKESHOP_OPERATIONS_BY_RESOURCE,
   type MakeshopFieldSpec,
@@ -45,6 +50,11 @@ export interface PublicMakeshopOperation {
   labelKey: string;
   description: string;
   scope: 'read' | 'write';
+  /**
+   * 부수효과. 실행 층 dry-run 판정 규칙 1 의 값이다([CLE-NODE-INT-COMMON-OPS] 「dry-run 판정」).
+   * `scope`(권한 범위)와 다를 수 있어서 부수효과는 이 값으로 본다. MakeShop 은 응답 필드를 싣지 않는다.
+   */
+  effect: OpEffect;
   paginated: boolean;
   requiredFields: readonly string[];
   fields: readonly PublicMakeshopField[];
@@ -64,10 +74,12 @@ export interface PublicMakeshopExtras {
  *
  * @param op - Internal operation metadata row from `MAKESHOP_OPERATIONS_BY_RESOURCE`.
  * @param resource - MakeShop resource key (e.g. `"product"`). Used to build `labelKey`.
+ * @param described - 실행 층 `describe` 가 낸 값. `effect` 만 싣는다.
  */
 export function toPublicMakeshopOperation(
   op: MakeshopOperationMetadata,
   resource: MakeshopResource,
+  described: Pick<OpDescription, 'effect'>,
 ): PublicMakeshopOperation {
   const required = new Set(op.requiredFields);
   const fields: PublicMakeshopField[] = Object.entries(op.fields).map(
@@ -87,6 +99,7 @@ export function toPublicMakeshopOperation(
     labelKey: `makeshop.${resource}.${op.id}`,
     description: op.description,
     scope: op.scopeType,
+    effect: described.effect,
     paginated: op.paginated === true,
     requiredFields: op.requiredFields,
     fields,
@@ -94,11 +107,15 @@ export function toPublicMakeshopOperation(
 }
 
 /**
- * Full `extras` payload for the makeshop node — module-level constant so each
- * `GET /nodes/definitions` request returns the same object without re-mapping
- * 161 operations. Pure derivation from compile-time data; safe to hoist.
+ * Build the full `extras` payload for the makeshop node. Pure derivation from
+ * compile-time data — `makeshop.component.ts` builds it once and returns the
+ * same object on every `GET /nodes/definitions` request.
+ *
+ * @param describe - MakeShop operation 을 설명하는 실행 층 함수. 메타데이터의 operation 을 모르면 던진다.
  */
-export const PUBLIC_MAKESHOP_EXTRAS: PublicMakeshopExtras = (() => {
+export function buildMakeshopExtras(
+  describe: OpDescriber,
+): PublicMakeshopExtras {
   const operationsByResource = {} as Record<
     MakeshopResource,
     readonly PublicMakeshopOperation[]
@@ -107,19 +124,16 @@ export const PUBLIC_MAKESHOP_EXTRAS: PublicMakeshopExtras = (() => {
   for (const [resource, ops] of Object.entries(
     MAKESHOP_OPERATIONS_BY_RESOURCE,
   ) as Array<[MakeshopResource, readonly MakeshopOperationMetadata[]]>) {
-    operationsByResource[resource] = ops.map((op) =>
-      toPublicMakeshopOperation(op, resource),
-    );
+    operationsByResource[resource] = ops.map((op) => {
+      const described = describe(op.id);
+      if (!described) {
+        throw new Error(
+          `makeshop operation '${op.id}' 을 실행 층 describe 가 찾지 못했다`,
+        );
+      }
+      return toPublicMakeshopOperation(op, resource, described);
+    });
   }
 
   return { operationsByResource };
-})();
-
-/**
- * Build the full `extras` payload for the makeshop node.
- * Returns the module-level memoized constant — identical result on every call.
- * Kept as a function for API parity with the Cafe24 counterpart.
- */
-export function buildMakeshopExtras(): PublicMakeshopExtras {
-  return PUBLIC_MAKESHOP_EXTRAS;
 }

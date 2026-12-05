@@ -52,6 +52,7 @@ Paste the two blocks below into the `<head>` or at the end of `<body>` of your H
 | `welcome.suggestions` | Suggestion bubbles. Tapping one sends that text as the first message |
 | `launcher.suggestions` | Suggested questions shown next to the launcher button |
 | `disclaimer` | AI disclaimer text shown at the bottom of the chat |
+| `identity` | Customer identity of the signed-in member (`userId`, `issuedAt`, `signature`). Leave it out for visitors who are not signed in. See §5 |
 
 <Callout type="note">
 `triggerEndpointPath` is not an auth token. It is a public webhook path and is safe to expose in your site source. The widget execution token is issued automatically by the server when a workflow starts and is managed internally by the widget.
@@ -155,6 +156,24 @@ import { ClemvionClient } from "@workflow/sdk";
 A complete headless example (including a `startHeadlessChat` helper) is available in the SDK package at `packages/web-chat-sdk/examples/byo-ui-headless.ts`. Snippet and npm examples live in the same `examples/` folder (`snippet.html`, `npm-usage.ts`).
 
 In BYO-UI mode the request Origin is your own service domain. You must add that domain to the **Embed allowed domains** section in [Workspace settings](/workspace/settings) for API requests to be accepted.
+
+## 5. Passing customer identity (`identity`)
+
+To have the widget server verify a signed-in member, put `identity` in the `boot` config. Your host server creates the signature, and the secret never goes in browser code. For the signature format, server example code, and mode settings, see [Customer identity verification](/docs/06-integrations-and-config/web-chat).
+
+```ts
+ClemvionChat('boot', {
+  apiBase: 'https://<api-domain>',
+  triggerEndpointPath: 'a1b2c3-...',
+  identity: { userId: '10293', issuedAt: 1764720000, signature: '<value created by the server>' },
+});
+```
+
+- The widget sends `identity` only in the request that starts a conversation. It is not put in the iframe URL.
+- Sending `boot` again with the same `userId` keeps the conversation. The new signature is used the next time a conversation starts.
+- A `boot` with a different `userId` discards the previous member's conversation. This covers sign-out (leaving `identity` out), sign-in, and switching to another member. A conversation in progress is canceled on the server. If the panel is open, a new conversation starts right away. If it is collapsed, it starts the next time the panel opens. Reloading the page does not restore another member's conversation.
+- If the instance's identity mode is **Required** and `identity` is missing, the widget does not draw the launcher. If the signature is rejected (expired, forged, and so on), the widget disappears the moment it tries to start a conversation. `chat.show()` does not clear this state. Call `chat.shutdown()`, then send `boot` again with a valid `identity`.
+- `profile` can be changed in the browser, so it is not used to verify the member. Use it for display only.
 
 ## Tips & reference
 

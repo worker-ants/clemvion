@@ -18,8 +18,33 @@ export interface BootConfig {
   welcome?: { text?: string; suggestions?: string[] };
   launcher?: { suggestions?: string[] };
   disclaimer?: string;
-  /** webhook payload 로 전달(서버에서 워크플로우 input 으로 사용). v1 익명 — 식별키는 추후. */
+  /**
+   * webhook payload 로 전달(서버에서 워크플로우 input 으로 사용). 브라우저에서 바꿀 수 있는 값이라
+   * 회원 확인에 쓰지 않는다. 회원 확인은 {@link BootConfig.identity} 로 한다.
+   */
   profile?: Record<string, unknown>;
+  /**
+   * 로그인한 회원의 고객 식별 서명. 로그인하지 않은 방문자면 넣지 않는다.
+   * 위젯은 대화 시작 요청에만 싣고 iframe 주소(쿼리)에는 싣지 않는다. 형식은 {@link BootIdentity}.
+   */
+  identity?: BootIdentity;
+}
+
+/**
+ * 고객 식별 서명. **호스트 서버가 만든다.** 서명 시크릿을 브라우저 코드에
+ * 두지 않는다. SDK 는 받은 값을 그대로 위젯에 넘긴다.
+ *
+ * 회원이 바뀐 재부팅(로그아웃 · 로그인 · 다른 회원)은 이전 대화를 버리고 새로 시작한다. 같은 `userId` 의
+ * 재부팅은 대화를 유지하고 새 서명을 다음 시작에 쓴다. 서명 유효 기간은 24시간이라 SPA 는 그 전에 새 서명으로
+ * `boot` 를 다시 보낸다.
+ */
+export interface BootIdentity {
+  /** 바뀌지 않는 회원 ID. 1~128자. 숫자 회원 번호도 문자열로 보낸다. 이메일 · 전화번호는 넣지 않는다. */
+  userId: string;
+  /** 서명한 시각의 unix 초(정수). 밀리초가 아니다. */
+  issuedAt: number;
+  /** `v1.{userId}.{issuedAt}` 의 HMAC-SHA256. hex 64자. */
+  signature: string;
 }
 
 /** 공개 JS API 메서드 (스니펫 전역 함수 / npm 인스턴스 공통). */

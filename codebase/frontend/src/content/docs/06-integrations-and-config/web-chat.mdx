@@ -298,7 +298,8 @@ ClemvionChat('boot', {
 ```
 
 - 한 페이지에서 오래 머무는 SPA 는 24시간이 지나기 전에 서버에서 새 서명을 받아 `boot` 를 다시 보내요.
-- 로그아웃하거나 회원이 바뀌면 바뀐 `identity` 로 `boot` 를 다시 보내요. 로그아웃이면 `identity` 를 빼요. 위젯이 이전 회원의 대화를 버려요.
+- 로그아웃하거나 회원이 바뀌면 바뀐 `identity` 로 `boot` 를 다시 보내요. 로그아웃이면 `identity` 를 빼요. 위젯이 이전 회원의 대화를 버려요. 자세한 동작은 [SDK 문서](/docs/06-integrations-and-config/web-chat-sdk)를 참고해요.
+- **필수** 모드에서 `identity` 가 없으면 위젯이 보이지 않아요. 서명이 거부되면 대화를 시작하려는 순간 위젯이 사라져요. 이때는 `shutdown()` 을 호출한 뒤 올바른 `identity` 로 `boot` 를 다시 보내요.
 - `profile` 의 값은 서명하지 않으므로 표시용으로만 써요.
 
 ### Cafe24 쇼핑몰에서 쓰기

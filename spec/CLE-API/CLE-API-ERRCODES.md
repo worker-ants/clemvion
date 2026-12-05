@@ -2,21 +2,21 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 47
+version: 49
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "a1c2eee243cac0eef9cacd0ac5d0acaf43a5e77ae2210fdf6b6420198c09f127"
+content_hash: "4f89da8757aa492fa9898e73bee9717d2d121b8acda328d94b683a2f004acb69"
 read_as: "approved_fallback"
-task: "CLE-T-22Y9NQ"
+task: "CLE-T-NNR2FB"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "ed029a38be94988bb2aef8623cff6991d474a9ac3ef6df2786a50461ea0c69e6"
-etag: "sha256-175bf0b9ce22e8f1e65b4b47a740812f5d3d54f91fc35c9702e3f83c2af2dda7"
+mirror_sha256: "d08428fa3ecf59c77c43f5de57ec587bf4e85f6c4dcfb01d394230a599cb75d7"
+etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 ---
-> 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 는 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 와 §6.26 은 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -82,7 +82,7 @@ etag: "sha256-175bf0b9ce22e8f1e65b4b47a740812f5d3d54f91fc35c9702e3f83c2af2dda7"
 - [통합 관리 · OAuth](CLE-API-ERRCODES-INTMGMT.md): §6.21. 참조 요구사항(다른 문서 소유): REQ-INTOAUTH-061 · REQ-INTOAUTH-065([OAuth 연결과 토큰 갱신](../CLE-INT/CLE-INT-OAUTH.md))
 - [통합 노드 · MCP](CLE-API-ERRCODES-INTNODE.md): §6.22 · §6.23
 
-절 번호(§3 ~ §6.25)는 하위 문서로 옮긴 뒤에도 그대로 쓴다. 본문의 「§6.x」 는 위 목록에서 맡은 하위 문서를 찾는다.
+절 번호(§3 ~ §6.25)는 하위 문서로 옮긴 뒤에도 그대로 쓴다. 본문의 「§6.x」 는 위 목록에서 맡은 하위 문서를 찾는다. 표가 없는 §6.26 은 이 문서에 둔다.
 
 ## 6. 카탈로그
 
@@ -145,6 +145,21 @@ etag: "sha256-175bf0b9ce22e8f1e65b4b47a740812f5d3d54f91fc35c9702e3f83c2af2dda7"
 ### 6.25 AI 어시스턴트 스트림 (도메인 문서 참조)
 
 → [에러 코드 카탈로그 — LLM 클라이언트 · AI 어시스턴트](CLE-API-ERRCODES-LLM.md#625-ai-어시스턴트-스트림-도메인-문서-참조)
+
+### 6.26 SOP 에이전트 · 절차집 (미구현)
+
+[SOP 에이전트](../CLE-SOP/CLE-SOP.md) 영역이 정했고 아직 발행하지 않은 코드다. 규칙 9 에 따라 표에 넣지 않는다. 조건과 `details` 는 묶음마다 링크한 정본에 있다. 접두는 표면으로 가른다. `PROCEDURE_BOOK_*` 는 절차집 HTTP API, `SOP_*` 는 노드 error 포트와 실행기 코드다.
+
+- [절차집 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러): 400 `PROCEDURE_BOOK_DEFINITION_INVALID`(정의 형식 에러) · 409 `PROCEDURE_BOOK_REVISION_CONFLICT`(revision 충돌) · 409 `PROCEDURE_BOOK_IN_USE`(쓰는 워크플로우가 있어 삭제 불가) · 422 `PROCEDURE_BOOK_CHECK_FAILED`(승인 검증 에러) · 502 `PROCEDURE_BOOK_EMBEDDING_FAILED`(승인 API 의 개념 · 진입 절차 · 안내 문서 임베딩 호출 실패). 기본 임베딩 설정이 없으면 기존 404 `MODEL_CONFIG_NOT_FOUND` 를 쓴다
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드): `retryable: false` 코드라 HTTP 가 없다. 발행할 때 §6.6 에 올린다. `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(필요한 연결 없음) · `SOP_TURN_FAILED`(runner 의 분류되지 않은 예외). LLM 에러는 기존 `LLM_*` 코드로 낸다
+- [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드): HTTP 와 `output.error.code` 로 나가지 않고 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 실린다([도구 실행기 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)). 에러 분류별로 적는다.
+  - `not_found`: `SOP_TOOL_NOT_FOUND`
+  - `invalid_input`: `SOP_TOOL_INVALID_INPUT`
+  - `rejected`: `SOP_TOOL_REJECTED` · `SOP_TOOL_ALREADY_APPLIED`
+  - `auth`: `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_SCOPE_MISSING` · `SOP_TOOL_ROLE_DENIED` · `SOP_TOOL_CONTRACT_NOT_FOUND` · `SOP_TOOL_NO_CONNECTION` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` · `SOP_TOOL_SEARCH_NOT_CONFIGURED` · `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH`
+  - `unavailable`: `SOP_TOOL_UNAVAILABLE` · `SOP_TOOL_TIMEOUT` · `SOP_TOOL_TARGET_BUSY` · `SOP_TOOL_LEDGER_UNAVAILABLE` · `SOP_TOOL_SEARCH_UNAVAILABLE`
+  - `unknown_outcome`: `SOP_TOOL_UNKNOWN_OUTCOME` · `SOP_TOOL_ALREADY_STARTED`
+  - `output_mismatch`: `SOP_TOOL_OUTPUT_MISMATCH`
 
 ## 미결 사항
 

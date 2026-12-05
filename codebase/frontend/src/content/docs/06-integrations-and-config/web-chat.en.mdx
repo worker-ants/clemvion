@@ -282,7 +282,8 @@ ClemvionChat('boot', {
 ```
 
 - A SPA that stays on one page for a long time gets a new signature from your server and sends `boot` again before 24 hours pass.
-- When the member signs out or changes, send `boot` again with the new `identity`. On sign-out, leave `identity` out. The widget discards the previous member's conversation.
+- When the member signs out or changes, send `boot` again with the new `identity`. On sign-out, leave `identity` out. The widget discards the previous member's conversation. For details, see the [SDK guide](/docs/06-integrations-and-config/web-chat-sdk).
+- In **Required** mode, the widget is not shown when `identity` is missing. If the signature is rejected, the widget disappears the moment it tries to start a conversation. Call `shutdown()`, then send `boot` again with a valid `identity`.
 - Values in `profile` are not signed, so use them for display only.
 
 ### Use with a Cafe24 store

@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "c1ca7a8d3c6e89d54e1741e7d07a02556b6fa31473c7fc661756b598aebcade9"
+content_hash: "6f212a1d93a542d6d034c683c37ddc4d6c050ac3ae3e06f31d6279c7e17df611"
 read_as: "approved_fallback"
-task: "CLE-T-CXB6KY"
+task: "CLE-T-1825BB"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "73c5bd0bba36c9f46eaaba09932c8b6d25b5ae693ef9b7eac2fc1fef2082140d"
-etag: "sha256-8a1ee9bf37fc432c5d4d8d39b1c19d3784549866dcccdbf2e6d4aa2d179c5d80"
+mirror_sha256: "90c2fd847641fab103a93f3ab3f7b64e9500e6d3f16a9ba62cb8f7e5ed9407c5"
+etag: "sha256-14745152cc26cc6299fe4f63d272401b6a2da7c3157ae3d7b8d1589630bf26c3"
 ---
-> 구현 상태: 구현됨(SOP 확인 카드 · 선택지 표시와 위젯의 고객 식별 전달은 예정) · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(SOP 확인 카드 · 선택지 표시는 예정) · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 

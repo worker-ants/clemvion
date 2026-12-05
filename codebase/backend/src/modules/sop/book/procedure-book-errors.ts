@@ -5,6 +5,19 @@ export const PROCEDURE_BOOK_DEFINITION_INVALID =
   'PROCEDURE_BOOK_DEFINITION_INVALID';
 
 /**
+ * 초안 저장 · 가져오기 · 옛 버전 불러오기 · 승인의 `expectedRevision` 이 지금 `draft_revision` 과 다를 때의 409 코드.
+ * `details.currentRevision` 에 지금 값을 싣는다. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-005.
+ */
+export const PROCEDURE_BOOK_REVISION_CONFLICT =
+  'PROCEDURE_BOOK_REVISION_CONFLICT';
+
+/**
+ * 저장된 워크플로우 정의의 SOP 에이전트 노드가 참조하는 절차집을 지우려 할 때의 409 코드.
+ * `details.usages` 에 사용처를 싣는다. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-028.
+ */
+export const PROCEDURE_BOOK_IN_USE = 'PROCEDURE_BOOK_IN_USE';
+
+/**
  * 구조 에러 하나. 400 응답의 `details.errors[]` 항목 모양이다(`CLE-SOP-BOOK-UI` 「에러 코드」).
  *
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.
