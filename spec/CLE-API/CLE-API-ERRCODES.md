@@ -2,21 +2,21 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 49
+version: 50
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "4f89da8757aa492fa9898e73bee9717d2d121b8acda328d94b683a2f004acb69"
+content_hash: "8e1f6f483326e8dfa52254ec48baf1381822af3b360475b3770cf84a10b35b32"
 read_as: "approved_fallback"
 task: "CLE-T-NNR2FB"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "d08428fa3ecf59c77c43f5de57ec587bf4e85f6c4dcfb01d394230a599cb75d7"
-etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
+mirror_sha256: "2b35577a9b404c6467838e8ec01b3366bb0f470a9a3b6235e71b5db8dd9642b8"
+etag: "sha256-50c3736559f0a0df4c0458435e4036d63bf5ffcee0ed94b86899b0ea4f12c661"
 ---
-> 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 와 §6.26 은 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 와 §6.26 의 표 아래 목록은 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -57,7 +57,7 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 
 **도메인 prefix (규칙 3)**: `VALIDATION_ERROR` 같은 시스템 전역 공용 코드(§6.1, §6.4)는 prefix 없이 쓰는 기존 범주다. 규칙 3 이 공용 코드는 prefix 없이 쓴다고 정했으므로 이름 규칙의 예외가 아니고 §3 에 올리지 않는다.
 
-**prefix 없는 공용 코드 `INVALID_TOOL_ARGUMENTS`**: AI 에이전트의 tool_use 인자 검증 실패 코드([MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md))는 `MCP_` prefix 를 붙이지 않는다. MCP 전용이 아니라 어느 도구 프로바이더든 쓸 수 있는 LLM 인자 검증 범주로 정했기 때문이다(`VALIDATION_ERROR` 와 같은 부류). LLM 이 `tool_result.error` 로 이 값을 보고 다음 턴에 인자를 고치므로 값이 곧 계약이고 이름을 바꾸면 호환만 깨진다. 등재 행은 §6.23 이다. 지금 이 값을 내는 곳은 외부 MCP 서버의 도구 프로바이더(`McpToolProvider`) 하나다. Cafe24 · MakeShop 도구 프로바이더는 인자 JSON 을 해석하지 못하면 `CAFE24_MCP_TOOL_ARGS_INVALID` · `MAKESHOP_MCP_TOOL_ARGS_INVALID` 를, 필수 필드가 비면 `CAFE24_MISSING_FIELDS` · `MAKESHOP_MISSING_FIELDS` 를 낸다(§6.22).
+**prefix 없는 공용 코드 `INVALID_TOOL_ARGUMENTS`**: AI 에이전트의 tool_use 인자 검증 실패 코드([MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md))는 `MCP_` prefix 를 붙이지 않는다. MCP 전용이 아니라 어느 도구 프로바이더든 쓸 수 있는 LLM 인자 검증 범주로 정했기 때문이다(`VALIDATION_ERROR` 와 같은 부류). LLM 이 `tool_result.error` 로 이 값을 보고 다음 턴에 인자를 고치므로 값이 곧 계약이고 이름을 바꾸면 호환만 깨진다. 등재 행은 §6.23 이다.
 
 ## 2. 안정성과 이름 바꾸기
 
@@ -82,7 +82,7 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 - [통합 관리 · OAuth](CLE-API-ERRCODES-INTMGMT.md): §6.21. 참조 요구사항(다른 문서 소유): REQ-INTOAUTH-061 · REQ-INTOAUTH-065([OAuth 연결과 토큰 갱신](../CLE-INT/CLE-INT-OAUTH.md))
 - [통합 노드 · MCP](CLE-API-ERRCODES-INTNODE.md): §6.22 · §6.23
 
-절 번호(§3 ~ §6.25)는 하위 문서로 옮긴 뒤에도 그대로 쓴다. 본문의 「§6.x」 는 위 목록에서 맡은 하위 문서를 찾는다. 표가 없는 §6.26 은 이 문서에 둔다.
+절 번호(§3 ~ §6.25)는 하위 문서로 옮긴 뒤에도 그대로 쓴다. 본문의 「§6.x」 는 위 목록에서 맡은 하위 문서를 찾는다. §6.26 은 이 문서에 둔다.
 
 ## 6. 카탈로그
 
@@ -146,11 +146,17 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 
 → [에러 코드 카탈로그 — LLM 클라이언트 · AI 어시스턴트](CLE-API-ERRCODES-LLM.md#625-ai-어시스턴트-스트림-도메인-문서-참조)
 
-### 6.26 SOP 에이전트 · 절차집 (미구현)
+### 6.26 SOP 에이전트 · 절차집
 
-[SOP 에이전트](../CLE-SOP/CLE-SOP.md) 영역이 정했고 아직 발행하지 않은 코드다. 규칙 9 에 따라 표에 넣지 않는다. 조건과 `details` 는 묶음마다 링크한 정본에 있다. 접두는 표면으로 가른다. `PROCEDURE_BOOK_*` 는 절차집 HTTP API, `SOP_*` 는 노드 error 포트와 실행기 코드다.
+[SOP 에이전트](../CLE-SOP/CLE-SOP.md) 영역이 정한 코드다. 표의 코드는 발행했고 표 아래 목록의 코드는 아직 발행하지 않았다. 목록의 코드는 규칙 9 에 따라 발행할 때 표로 옮긴다. 조건과 `details` 는 행과 묶음마다 링크한 정본에 있다. 접두는 표면으로 가른다. `PROCEDURE_BOOK_*` 는 절차집 HTTP API, `SOP_*` 는 노드 error 포트와 실행기 코드다.
 
-- [절차집 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러): 400 `PROCEDURE_BOOK_DEFINITION_INVALID`(정의 형식 에러) · 409 `PROCEDURE_BOOK_REVISION_CONFLICT`(revision 충돌) · 409 `PROCEDURE_BOOK_IN_USE`(쓰는 워크플로우가 있어 삭제 불가) · 422 `PROCEDURE_BOOK_CHECK_FAILED`(승인 검증 에러) · 502 `PROCEDURE_BOOK_EMBEDDING_FAILED`(승인 API 의 개념 · 진입 절차 · 안내 문서 임베딩 호출 실패). 기본 임베딩 설정이 없으면 기존 404 `MODEL_CONFIG_NOT_FOUND` 를 쓴다
+| 코드 | HTTP | 설명 | 정의 문서 |
+| --- | --- | --- | --- |
+| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 절차집 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않음. `details.errors` 에 틀린 위치 목록 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 초안 revision 과 다름. `details.currentRevision` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_IN_USE` | 409 | 워크플로우의 SOP 에이전트 노드가 참조하는 절차집이라 지우지 못함. `details.usages` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+
+- [절차집 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러): 422 `PROCEDURE_BOOK_CHECK_FAILED`(승인 검증 에러) · 502 `PROCEDURE_BOOK_EMBEDDING_FAILED`(승인 API 의 개념 · 진입 절차 · 안내 문서 임베딩 호출 실패). 기본 임베딩 설정이 없으면 기존 404 `MODEL_CONFIG_NOT_FOUND` 를 쓴다
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드): `retryable: false` 코드라 HTTP 가 없다. 발행할 때 §6.6 에 올린다. `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(필요한 연결 없음) · `SOP_TURN_FAILED`(runner 의 분류되지 않은 예외). LLM 에러는 기존 `LLM_*` 코드로 낸다
 - [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드): HTTP 와 `output.error.code` 로 나가지 않고 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 실린다([도구 실행기 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)). 에러 분류별로 적는다.
   - `not_found`: `SOP_TOOL_NOT_FOUND`
@@ -183,6 +189,8 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 - `codebase/backend/src/modules/mcp/mcp-error-codes.ts` (`MCP_ERROR_CODES`. §6.23 의 MCP 코드 목록)
 - `codebase/backend/src/modules/executions/background-runs/background-runs.service.ts` (Background Runs 의 `EXECUTION_NOT_FOUND` · `BACKGROUND_RUN_NOT_FOUND` 발행. §6.24)
 - `codebase/backend/src/common/utils/keyset-cursor.ts` (keyset 커서 디코더의 `INVALID_CURSOR` 발행. Background Runs 와 로그인 이력 `GET /api/users/me/login-history` 가 함께 쓴다. §6.24)
+- `codebase/backend/src/modules/sop/book/procedure-book-errors.ts` (`PROCEDURE_BOOK_*` 코드 상수. §6.26)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-books.service.ts` (절차집 API 의 `PROCEDURE_BOOK_DEFINITION_INVALID` · `PROCEDURE_BOOK_REVISION_CONFLICT` · `PROCEDURE_BOOK_IN_USE` 발행. §6.26)
 
 ## Rationale
 
@@ -196,16 +204,14 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 
 ### 책임을 나누는 이유
 
-이 문서는 이름 규율과 카탈로그만 맡고 응답 봉투·상태 코드 선택·노드 출력 형태는 개요에 적은 문서가 맡는다. 각 축을 나눠 따로 발전시키고 책임이 겹치지 않게 한다. 원문에서는 이름 규율과 카탈로그가 서로 다른 문서에 있어 표기 규칙(`UPPER_SNAKE_CASE`)의 기준을 두 문서가 서로 가리켰다. 두 내용을 이 문서에 모으면서 표기 규칙을 규칙 2 로 한 번만 적었다.
+이 문서는 이름 규율과 카탈로그만 맡고 응답 봉투·상태 코드 선택·노드 출력 형태는 개요에 적은 문서가 맡는다. 각 축을 나눠 따로 발전시키고 책임이 겹치지 않게 한다.
 
 ### 카탈로그 완결성 작업의 경위
 
-카탈로그가 제품 전체 목록이라고 선언하면서도 도메인 문서의 코드가 빠져 있어 여러 번에 걸쳐 채웠다. 방식은 늘 같았다. 정의 기준은 도메인 문서에 두고 카탈로그에는 공용 가시성을 위해 등재만 한다. 새 원칙도 코드 재정의도 아니다.
+카탈로그가 제품 전체 목록이라고 선언하면서도 도메인 문서의 코드가 빠져 있어 여러 번에 걸쳐 채웠다. 정의 기준은 도메인 문서에 두고 카탈로그에는 공용 가시성을 위해 등재만 한다. 새 원칙도 코드 재정의도 아니다.
 
-- 코드에만 있고 도메인 문서에 없던 코드(재인증 세부 코드, 역할 · 멤버십 관리 코드)는 "문서화 → 등재" 순서를 지켜 도메인 문서가 상태 코드를 적은 뒤 등재했다. 재인증 세부 코드를 등재할 때 옛 주석의 상태 오기(`REAUTH_REQUIRED` 403 → 400, `PASSWORD_INVALID` 400 → 401)를 코드 기준으로 고쳤다.
-- 인증 문서의 "강제 종료 재인증" 행이 구현(`verifyReauth` = 비밀번호 또는 TOTP)보다 부풀려져 있어(Passkey·이메일 OTP 대체) 실제 지원으로 맞추고 나머지를 미지원으로 명시했다([세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md)).
-- `INVALID_PASSWORD` 는 등재 뒤 2026-09-02 에 은퇴해 응답에 나가지 않는다(§5 등급 B). 등재를 되돌린 것이 아니라 등재가 기록하던 비슷한 이름의 원인을 없앤 것이다.
-- `USER_NOT_FOUND` 는 여러 모듈이 같이 쓰는 일반 코드라 §6.12 가 아니라 §6.4 에 두었다. `WORKSPACE_NOT_FOUND` 는 관리 경로의 404 와 토큰 검증의 401 이 상태도 뜻도 달라 두 행으로 적었다. 2026-11-14 에 토큰 검증의 401 을 `NO_WORKSPACE_AVAILABLE`(§6.4)로 나눠 지금은 404 행만 남았다. 두 코드의 발행 자리는 [워크스페이스와 멤버 「워크스페이스를 찾지 못할 때」](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스를-찾지-못할-때) 가 정한다.
+- `USER_NOT_FOUND` 는 여러 모듈이 같이 쓰는 일반 코드라 §6.12 가 아니라 §6.4 에 두었다.
+- `WORKSPACE_NOT_FOUND` 는 2026-11-14 에 토큰 검증의 401 을 `NO_WORKSPACE_AVAILABLE`(§6.4)로 나눠 지금은 404 행만 남았다. 두 코드의 발행 자리는 [워크스페이스와 멤버 「워크스페이스를 찾지 못할 때」](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스를-찾지-못할-때) 가 정한다.
 
 ### 규칙 7 의 「규칙」 을 이름 규칙으로 좁혔다
 
@@ -219,7 +225,7 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 
 결정일: 2026-11-14
 
-규칙 6 은 예외를 웹훅 인증의 `AUTH_FAILED` 하나로 적었다. 그런데 하위 문서에는 사람이 받아들인 예외가 둘 더 있었다. HTTP Request 노드의 리다이렉트 한도 초과에 쓰는 `HTTP_BLOCKED`(NERV Task `CLE-T-43KCNP`, 2026-11-14 결정)와 MakeShop 통합 재인증 · 추가 권한 요청에 쓰는 `MAKESHOP_CREDENTIALS_REQUIRED`(2026-11-13 결정)다. 두 하위 문서는 이 부모 문서를 고치지 못해 그 일을 후속으로 넘겼다. NERV Task `CLE-T-J6M2JG` · `CLE-T-H5NJZ3` 에서 목록을 셋으로 맞췄다.
+규칙 6 은 예외를 웹훅 인증의 `AUTH_FAILED` 하나로 적었다. 그런데 하위 문서에는 사람이 받아들인 예외가 둘 더 있었다. HTTP Request 노드의 리다이렉트 한도 초과에 쓰는 `HTTP_BLOCKED`(NERV Task `CLE-T-43KCNP`, 2026-11-14 결정)와 MakeShop 통합 재인증 · 추가 권한 요청에 쓰는 `MAKESHOP_CREDENTIALS_REQUIRED`(2026-11-13 결정)다. NERV Task `CLE-T-J6M2JG` · `CLE-T-H5NJZ3` 에서 목록을 셋으로 맞췄다.
 
 - **§3 에는 올리지 않았다.** 두 경우 모두 기존 코드를 다시 쓰는 결정이고 이름을 정하는 결정이 아니다(「규칙 7 의 「규칙」 을 이름 규칙으로 좁혔다」).
 - **따라가지 않은 3xx 의 `HTTP_4XX` 는 규칙 6 의 예외로 적지 않았다.** HTTP Request 노드는 `HTTP_4XX` 를 처음부터 «2xx 도 5xx 도 아닌 응답» 에 냈다. 3xx 는 그 조건 안에 있어서 새 조건이 아니다. 이름이 3xx 를 담지 못하는 문제는 이름 규칙의 문제라 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 이미 올라 있다.
@@ -271,7 +277,7 @@ etag: "sha256-1d2ba518c8bc5c0cd7878d46a692df482caf4a247e54325a4da84438ba641c3b"
 
 - **`DATABASE_ERROR` 는 지웠다.** 백엔드 어디에도 발행처가 없고 이 이름으로 분기하는 소비자도 없다.
 - **초대 흐름의 소문자 `rate_limited` 는 `RATE_LIMITED` 로 고쳤다.** 초대 한도는 `@Throttle` 로 걸리고 전역 필터가 429 를 대문자 `RATE_LIMITED` 로 바꾼다([HTTP API 규약](CLE-API-CONV.md)). 소문자 값은 소스에 0건이라 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 의 초대 행에서 뺐다.
-- **`HTTP_TIMEOUT` · `LLM_TIMEOUT` · `INTERACTION_TIMEOUT` 은 «발행하지 않음» 표시로 남겼다.** 세 코드는 `error-codes.ts` 의 enum 에 정의가 있고 사용자 가이드 대조 테스트와 채팅 채널 분류기가 이름을 싣고 있다. 그래서 행을 지우지 않고 행마다 발행하지 않는다고 적었다. 규칙 9 의 단서로 적었고 표시는 `HTTP_TIMEOUT` 이 쓰던 꼴에 맞췄다. 2026-11-26 에 세 이름을 enum 과 분류기에서 지우고 행도 걷었다(NERV Task `CLE-T-P0W82J`, [실행 엔진 · 노드 런타임](CLE-API-ERRCODES-EXEC.md) Rationale).
+- **`HTTP_TIMEOUT` · `LLM_TIMEOUT` · `INTERACTION_TIMEOUT` 은 «발행하지 않음» 표시로 남겼다.** 2026-11-26 에 세 이름을 enum 과 분류기에서 지우고 행도 걷었다(NERV Task `CLE-T-P0W82J`, [실행 엔진 · 노드 런타임](CLE-API-ERRCODES-EXEC.md) Rationale).
 - **엔진이 코드로 내지 않는 이름은 행을 남기고 앵커 열에 실측을 적었다.** `RECURSION_DEPTH_EXCEEDED` · `CYCLE_DETECTED` · `INVALID_EXPRESSION` · `VARIABLE_NOT_FOUND` · `TYPE_MISMATCH` 는 채팅 채널 실행 실패 분류기(`execution-failure-classifier.ts`)가 싣고 있어 독자가 이 카탈로그에서 찾는다. 앵커 열은 `분류기 인용` 이다([실행 엔진 · 노드 런타임](CLE-API-ERRCODES-EXEC.md#65-워크플로우-실행-엔진-수준)). `CYCLE_DETECTED` · `INVALID_EXPRESSION` 은 AI 어시스턴트의 Shadow 검증이 도구 결과로 돌려주는 값이라 정의 문서를 어시스턴트 도구 문서로 옮겼다. 2026-11-26 에 다섯 이름을 분류기에서 지웠다(NERV Task `CLE-T-P0W82J`, [실행 엔진 · 노드 런타임](CLE-API-ERRCODES-EXEC.md) Rationale).
 
 기각한 대안은 발행처가 없는 등재를 모두 지우는 안이다. enum 과 분류기 목록을 함께 고쳐야 하는 코드 변경이라 문서만 맞추는 이 Task 의 범위를 넘는다. 분류기와 enum 을 걷고 남은 행을 지우는 일은 NERV Task `CLE-T-P0W82J` 가 맡았다.
