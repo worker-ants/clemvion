@@ -5,6 +5,8 @@ import { Node } from '../../nodes/entities/node.entity';
 import { User } from '../../users/entities/user.entity';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
+import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
+import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import { ProcedureBooksController } from './procedure-books.controller';
 import { ProcedureBooksService } from './procedure-books.service';
 
@@ -15,7 +17,11 @@ import { ProcedureBooksService } from './procedure-books.service';
     ModelConfigModule,
   ],
   controllers: [ProcedureBooksController],
-  providers: [ProcedureBooksService],
+  providers: [
+    ProcedureBooksService,
+    ProcedureBookVersionsService,
+    ProcedureBookUsageQuery,
+  ],
   exports: [ProcedureBooksService],
 })
 export class ProcedureBooksModule {}

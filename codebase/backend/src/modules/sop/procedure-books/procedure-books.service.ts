@@ -5,45 +5,47 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository, type UpdateQueryBuilder } from 'typeorm';
+import { DataSource, Repository, type UpdateQueryBuilder } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { pickSortColumn } from '../../../common/utils/list-sort';
 import { ModelConfigService } from '../../model-config/model-config.service';
-import { Node } from '../../nodes/entities/node.entity';
 import { User } from '../../users/entities/user.entity';
-import { Workflow } from '../../workflows/entities/workflow.entity';
 import {
   checkProcedureBookDefinition,
   createEmptyProcedureBookDefinition,
+  importProcedureBookYaml,
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_DEFINITION_INVALID,
   PROCEDURE_BOOK_IN_USE,
   type ProcedureBookDefinition,
+  type ProcedureBookDefinitionErrorItem,
+  type ProcedureBookYamlFile,
 } from '../book';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
+import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';
 import { ListProcedureBooksQueryDto } from './dto/list-procedure-books-query.dto';
 import {
   ProcedureBookDetailDto,
   ProcedureBookSaveResultDto,
   ProcedureBookSummaryDto,
 } from './dto/responses/procedure-book-response.dto';
-import { ProcedureBookUsageDto } from './dto/responses/procedure-book-usage.dto';
+import { ProcedureBookUsageListDto } from './dto/responses/procedure-book-usage.dto';
+import { RestoreProcedureBookVersionDto } from './dto/restore-procedure-book-version.dto';
 import { UpdateProcedureBookDto } from './dto/update-procedure-book.dto';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import {
   type CurrentEmbeddingConfig,
-  groupProcedureBookUsages,
   type LatestVersionRow,
-  type ProcedureBookUsageRow,
+  procedureBookNotFound,
+  procedureBookVersionNotFound,
   revisionConflict,
   toDetailDto,
   toSummaryDto,
 } from './procedure-book-presenter';
-
-/** 절차집을 참조하는 노드 타입. 노드 설정의 `procedureBookId` 가 절차집 ID 다(NERV `CLE-NODE-SOP-CONFIG`). */
-export const SOP_AGENT_NODE_TYPE = 'sop_agent';
+import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
+import { findProcedureBookUserNames } from './procedure-book-user-names';
 
 /** 초안 저장 UPDATE 가 바꾸는 열. `draftRevision` 은 SQL 식(`draft_revision + 1`)으로만 올린다. */
 interface DraftUpdateSet {
@@ -75,13 +77,6 @@ const LIST_COLUMNS = [
   'pb.updatedAt',
 ];
 
-function procedureBookNotFound(): NotFoundException {
-  return new NotFoundException({
-    code: 'RESOURCE_NOT_FOUND',
-    message: 'Procedure book not found',
-  });
-}
-
 /**
  * 초안 저장 UPDATE 를 쿼리 빌더에 건다. 정의 타입(zod 추론)을 `QueryDeepPartialEntity` 와 견주면 tsc 가 TS2589(타입이 너무
  * 깊음)로 멈춘다. 그래서 단언으로 견주기를 건너뛰고, 그 우회를 이 함수 하나에 가둔다. eslint 는 이 단언을 불필요하다고 보지만
@@ -105,6 +100,34 @@ function assertExpectedRevision(
   }
 }
 
+/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 틀린 위치 목록(`details.errors`). 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007. */
+function definitionInvalid(
+  errors: ProcedureBookDefinitionErrorItem[],
+): BadRequestException {
+  return new BadRequestException({
+    code: PROCEDURE_BOOK_DEFINITION_INVALID,
+    message: 'Procedure book definition is invalid',
+    details: { errors },
+  });
+}
+
+/** YAML 파일들을 가져와 정규형 정의를 만든다. 읽지 못하거나 구조가 틀리면 400 이다. */
+function importDefinitionOrThrow(
+  files: readonly ProcedureBookYamlFile[],
+): ProcedureBookDefinition {
+  const imported = importProcedureBookYaml(files);
+  if (!imported.ok) throw definitionInvalid(imported.errors);
+  return imported.definition;
+}
+
+/**
+ * 초안 전체를 바꾸는 열. 읽어서 더하지 않고 SQL 식으로 revision 을 올린다. 조건(`draft_revision = expected`)과 한 문장이라
+ * 동시 저장에도 한 번씩만 오른다.
+ */
+function replaceDraft(draft: ProcedureBookDefinition): DraftUpdateSet {
+  return { draft, draftRevision: () => 'draft_revision + 1' };
+}
+
 /** 수정 요청에서 UPDATE 가 바꿀 열을 만든다. 정의 구조가 틀리면 400 이다. */
 function buildDraftSet(dto: UpdateProcedureBookDto): DraftUpdateSet {
   const set: DraftUpdateSet = {};
@@ -112,27 +135,22 @@ function buildDraftSet(dto: UpdateProcedureBookDto): DraftUpdateSet {
   if (dto.description !== undefined) set.description = dto.description;
   if (dto.definition !== undefined) {
     const normalized = normalizeProcedureBookDefinition(dto.definition);
-    if (!normalized.ok) {
-      throw new BadRequestException({
-        code: PROCEDURE_BOOK_DEFINITION_INVALID,
-        message: 'Procedure book definition is invalid',
-        details: { errors: normalized.errors },
-      });
-    }
-    set.draft = normalized.definition;
-    // 읽어서 더하지 않고 SQL 식으로 올린다. 조건(`draft_revision = expected`)과 한 문장이라 동시 저장에도 한 번씩만 오른다.
-    set.draftRevision = () => 'draft_revision + 1';
+    if (!normalized.ok) throw definitionInvalid(normalized.errors);
+    Object.assign(set, replaceDraft(normalized.definition));
   }
   return set;
 }
 
 /**
- * 절차집 저장과 조회. 근거: NERV `CLE-SOP-BOOK` 「자원과 권한」 · 「저장 구조」 · 「초안」 · 「삭제」, `CLE-SOP-BOOK-UI` 「API」.
+ * 절차집 저장과 조회. 근거: NERV `CLE-SOP-BOOK` 「자원과 권한」 · 「저장 구조」 · 「초안」 · 「되돌리기」 · 「삭제」,
+ * `CLE-SOP-BOOK-UI` 「API」.
  *
  * - 모든 조회와 쓰기는 워크스페이스로 거른다. 다른 워크스페이스의 절차집은 없는 것으로 보고 404 다.
- * - 초안 저장은 `expectedRevision` 을 조건으로 건 UPDATE 한 문장으로 한다. 읽고 견준 뒤 쓰지 않으므로 동시 저장 둘 가운데
- *   하나만 이긴다. 진 쪽은 409 `PROCEDURE_BOOK_REVISION_CONFLICT` 와 지금 revision 을 받는다.
- * - 승인 버전 행은 승인 흐름이 쓴다. 이 서비스는 최신 승인 버전을 읽어 응답에 싣기만 한다.
+ * - 초안을 바꾸는 세 요청(저장 · 가져오기 · 옛 버전 불러오기)은 `expectedRevision` 을 조건으로 건 UPDATE 한 문장으로
+ *   쓴다(`writeDraft`). 읽고 견준 뒤 쓰지 않으므로 동시 요청 둘 가운데 하나만 이긴다. 진 쪽은 409
+ *   `PROCEDURE_BOOK_REVISION_CONFLICT` 와 지금 revision 을 받는다.
+ * - 승인 버전 행은 승인 흐름이 쓴다. 이 서비스는 최신 승인 버전을 읽어 응답에 싣고, 불러오기에서 정의를 읽기만 한다.
+ *   버전 목록 · 상세 · 내보내기는 `ProcedureBookVersionsService` 가 맡는다.
  */
 @Injectable()
 export class ProcedureBooksService {
@@ -143,8 +161,7 @@ export class ProcedureBooksService {
     private readonly versionRepository: Repository<ProcedureBookVersion>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-    @InjectRepository(Node)
-    private readonly nodeRepository: Repository<Node>,
+    private readonly usageQuery: ProcedureBookUsageQuery,
     private readonly modelConfigService: ModelConfigService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
@@ -172,7 +189,7 @@ export class ProcedureBooksService {
 
     const latest = await this.findLatestVersions(books.map((b) => b.id));
     const [names, current] = await Promise.all([
-      this.findUserNames([
+      findProcedureBookUserNames(this.userRepository, [
         ...books.map((b) => b.updatedBy),
         ...[...latest.values()].map((v) => v.approved_by),
       ]),
@@ -193,10 +210,12 @@ export class ProcedureBooksService {
   }
 
   /**
-   * 빈 정의의 초안과 revision 1 로 만든다. 승인 버전은 만들지 않는다(REQ-SOPBOOK-001).
+   * 초안과 revision 1 로 만든다. 승인 버전은 만들지 않는다(REQ-SOPBOOK-001).
    *
-   * 템플릿은 아직 하나도 없다. 그래서 `templateKey` 를 주면 늘 404 `RESOURCE_NOT_FOUND` 다(REQ-SOPBOOK-004).
-   * 템플릿을 더하는 작업이 이 자리에서 템플릿 정의를 찾아 초안으로 쓴다.
+   * - `files` 를 주면 가져오기와 같은 규칙으로 읽어 초안을 채운다. 읽지 못하거나 구조가 틀리면 400 이다(REQ-SOPBOOK-007).
+   *   둘 다 없으면 빈 정의다. `templateKey` 와 `files` 를 함께 주는 요청은 DTO 가 400 으로 막는다.
+   * - 템플릿은 아직 하나도 없다. 그래서 `templateKey` 를 주면 늘 404 `RESOURCE_NOT_FOUND` 다(REQ-SOPBOOK-004).
+   *   템플릿을 더하는 작업이 이 자리에서 템플릿 정의를 찾아 초안으로 쓴다.
    */
   async create(
     workspaceId: string,
@@ -209,11 +228,15 @@ export class ProcedureBooksService {
         message: 'Procedure book template not found',
       });
     }
+    const draft =
+      dto.files !== undefined
+        ? importDefinitionOrThrow(dto.files)
+        : createEmptyProcedureBookDefinition();
     const entity = this.bookRepository.create({
       workspaceId,
       name: dto.name,
       description: dto.description ?? null,
-      draft: createEmptyProcedureBookDefinition(),
+      draft,
       draftRevision: 1,
       templateKey: null,
       createdBy: userId,
@@ -245,33 +268,66 @@ export class ProcedureBooksService {
       assertExpectedRevision(dto.expectedRevision, book.draftRevision);
       return this.buildSaveResult(book);
     }
+    return this.writeDraft(id, workspaceId, userId, set, dto.expectedRevision);
+  }
 
-    set.updatedBy = userId;
-    const qb = applyDraftUpdate(
-      this.bookRepository.createQueryBuilder().update(ProcedureBook),
-      set,
-    )
-      .where('id = :id', { id })
-      .andWhere('workspace_id = :workspaceId', { workspaceId });
-    if (dto.expectedRevision !== undefined) {
-      qb.andWhere('draft_revision = :expectedRevision', {
-        expectedRevision: dto.expectedRevision,
-      });
-    }
-    const result = await qb.execute();
-    if (result.affected === 0) {
-      // 0행이면 절차집이 없거나(404) 조건의 revision 이 다르다(409). revision 조건은 준 요청에만 걸었다.
-      const current = await this.bookRepository.findOne({
-        where: { id, workspaceId },
-      });
-      if (!current || dto.expectedRevision === undefined) {
-        throw procedureBookNotFound();
-      }
-      throw revisionConflict(current.draftRevision);
-    }
+  /**
+   * YAML 가져오기. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「가져오기」, `CLE-SOP-BOOK` 「초안」, REQ-SOPBOOK-005 · 006 · 007.
+   *
+   * 파일들을 합쳐 정규형으로 만든 뒤 초안 전체를 바꾸고 revision 을 1 올린다. 읽지 못하거나 구조가 틀리면 400 이고 DB 를
+   * 건드리지 않는다. 승인 검증 오류는 저장을 막지 않고 응답의 `check` 에 싣는다.
+   */
+  async importYaml(
+    id: string,
+    workspaceId: string,
+    userId: string,
+    dto: ImportProcedureBookDto,
+  ): Promise<ProcedureBookSaveResultDto> {
+    const definition = importDefinitionOrThrow(dto.files);
+    return this.writeDraft(
+      id,
+      workspaceId,
+      userId,
+      replaceDraft(definition),
+      dto.expectedRevision,
+    );
+  }
 
-    const saved = await this.requireBook(id, workspaceId);
-    return this.buildSaveResult(saved);
+  /**
+   * 옛 승인 버전 불러오기. 근거: NERV `CLE-SOP-BOOK` 「되돌리기」, REQ-SOPBOOK-005 · 026.
+   *
+   * 초안을 그 버전의 정의 원본으로 바꾸고 revision 을 1 올린다. 버전 행은 읽기만 하므로 최신 승인 버전은 그대로다.
+   * 승인 버전의 정의는 승인할 때의 초안이라 이미 정규형이다. 다시 쓰려면 승인을 다시 받는다.
+   */
+  async restoreVersion(
+    id: string,
+    workspaceId: string,
+    userId: string,
+    version: number,
+    dto: RestoreProcedureBookVersionDto,
+  ): Promise<ProcedureBookSaveResultDto> {
+    await this.requireBookRef(id, workspaceId);
+    const source = await this.versionRepository.findOne({
+      where: { procedureBookId: id, version },
+      select: { id: true, definition: true },
+    });
+    if (!source) throw procedureBookVersionNotFound();
+    return this.writeDraft(
+      id,
+      workspaceId,
+      userId,
+      replaceDraft(source.definition),
+      dto.expectedRevision,
+    );
+  }
+
+  /** 사용처. 근거: NERV `CLE-SOP-BOOK-UI` 「사용처 탭」 · 「응답」. 고정 목록이라 페이지로 나누지 않는다. */
+  async findUsages(
+    id: string,
+    workspaceId: string,
+  ): Promise<ProcedureBookUsageListDto> {
+    await this.requireBookRef(id, workspaceId);
+    return { items: await this.usageQuery.find(id, workspaceId) };
   }
 
   /**
@@ -293,11 +349,7 @@ export class ProcedureBooksService {
         .getOne();
       if (!book) throw procedureBookNotFound();
 
-      const usages = await this.queryUsages(
-        manager.getRepository(Node),
-        id,
-        workspaceId,
-      );
+      const usages = await this.usageQuery.find(id, workspaceId, manager);
       if (usages.length > 0) {
         throw new ConflictException({
           code: PROCEDURE_BOOK_IN_USE,
@@ -310,32 +362,47 @@ export class ProcedureBooksService {
   }
 
   /**
-   * 같은 워크스페이스에서 이 절차집을 참조하는 SOP 에이전트 노드를 워크플로우별로 묶는다.
-   * `config @> {"procedureBookId": …}` 는 `node.config` 의 GIN 인덱스(jsonb_path_ops)를 탄다.
+   * 초안을 바꾸는 UPDATE 를 한 문장으로 쓴다. `expectedRevision` 이 있으면 조건에 건다.
+   * 0행이면 절차집이 없거나(404) 조건의 revision 이 다르다(409). revision 조건은 준 요청에만 건다.
    */
-  private async queryUsages(
-    nodeRepository: Repository<Node>,
-    bookId: string,
+  private async writeDraft(
+    id: string,
     workspaceId: string,
-  ): Promise<ProcedureBookUsageDto[]> {
-    const rows: ProcedureBookUsageRow[] = await nodeRepository
-      .createQueryBuilder('n')
-      .innerJoin(Workflow, 'w', 'w.id = n.workflow_id')
-      .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere(`n.type = '${SOP_AGENT_NODE_TYPE}'`)
-      .andWhere('n.config @> :bookProbe::jsonb', {
-        bookProbe: JSON.stringify({ procedureBookId: bookId }),
-      })
-      .select('w.id', 'workflow_id')
-      .addSelect('w.name', 'workflow_name')
-      .addSelect('n.id', 'node_id')
-      .addSelect('n.label', 'node_label')
-      .orderBy('w.name', 'ASC')
-      .addOrderBy('w.id', 'ASC')
-      .addOrderBy('n.label', 'ASC')
-      .addOrderBy('n.id', 'ASC')
-      .getRawMany();
-    return groupProcedureBookUsages(rows);
+    userId: string,
+    set: DraftUpdateSet,
+    expectedRevision: number | undefined,
+  ): Promise<ProcedureBookSaveResultDto> {
+    const qb = applyDraftUpdate(
+      this.bookRepository.createQueryBuilder().update(ProcedureBook),
+      { ...set, updatedBy: userId },
+    )
+      .where('id = :id', { id })
+      .andWhere('workspace_id = :workspaceId', { workspaceId });
+    if (expectedRevision !== undefined) {
+      qb.andWhere('draft_revision = :expectedRevision', { expectedRevision });
+    }
+    const result = await qb.execute();
+    if (result.affected === 0) {
+      const current = await this.bookRepository.findOne({
+        where: { id, workspaceId },
+      });
+      if (!current || expectedRevision === undefined) {
+        throw procedureBookNotFound();
+      }
+      throw revisionConflict(current.draftRevision);
+    }
+
+    const saved = await this.requireBook(id, workspaceId);
+    return this.buildSaveResult(saved);
+  }
+
+  /** 절차집이 현재 워크스페이스에 있는지만 본다. 초안(최대 1MB)은 읽지 않는다. */
+  private async requireBookRef(id: string, workspaceId: string): Promise<void> {
+    const book = await this.bookRepository.findOne({
+      where: { id, workspaceId },
+      select: { id: true },
+    });
+    if (!book) throw procedureBookNotFound();
   }
 
   private async requireBook(
@@ -354,7 +421,8 @@ export class ProcedureBooksService {
   ): Promise<ProcedureBookDetailDto> {
     const latest = (await this.findLatestVersions([book.id])).get(book.id);
     const [names, current] = await Promise.all([
-      this.findUserNames(
+      findProcedureBookUserNames(
+        this.userRepository,
         latest ? [book.updatedBy, latest.approved_by] : [book.updatedBy],
       ),
       this.findCurrentEmbeddingConfig(book.workspaceId),
@@ -396,18 +464,6 @@ export class ProcedureBooksService {
       .addOrderBy('v.version', 'DESC')
       .getRawMany();
     return new Map(rows.map((row) => [row.procedure_book_id, row]));
-  }
-
-  private async findUserNames(
-    ids: readonly string[],
-  ): Promise<Map<string, string>> {
-    const unique = [...new Set(ids)];
-    if (unique.length === 0) return new Map();
-    const users = await this.userRepository.find({
-      where: { id: In(unique) },
-      select: { id: true, name: true },
-    });
-    return new Map(users.map((user) => [user.id, user.name]));
   }
 
   private async findCurrentEmbeddingConfig(

@@ -18,10 +18,17 @@ import {
   ProcedureBookSaveResultDto,
   ProcedureBookSummaryDto,
 } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-response.dto';
+import { ProcedureBookUsageListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-usage.dto';
+import {
+  ProcedureBookVersionDetailDto,
+  ProcedureBookVersionSummaryDto,
+} from '../src/modules/sop/procedure-books/dto/responses/procedure-book-version-response.dto';
 
 /**
- * e2e: 절차집 저장 API(`/api/procedure-books`) — 만들기 · 목록 · 상세 · 초안 저장 · 삭제.
- * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-001 ~ 007 · 027 · 028 · 035, `CLE-SOP-BOOK-UI` 「API」.
+ * e2e: 절차집 저장 API(`/api/procedure-books`) — 만들기 · 목록 · 상세 · 초안 저장 · 삭제 · 가져오기 · 내보내기 ·
+ * 승인 버전 조회 · 버전 불러오기 · 사용처.
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-001 ~ 007 · 026 · 027 · 028 · 035, `CLE-SOP-BOOK-UI` 「API」,
+ * `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
  *
  * 단위 테스트(`procedure-books.service.spec.ts`)가 조건부 UPDATE 와 사용처 계산을 mock 으로 본다. 여기서는 실제 DB 와
  * 가드 · 파서 · 예외 필터를 지나 나오는 상태 코드와 응답 모양을 본다. 사용처와 REQ-SOPBOOK-027 은 실제 워크플로우 저장 ·
@@ -95,11 +102,34 @@ describe('Procedure books (e2e)', () => {
     return rows.rows[0];
   }
 
-  /** 승인 흐름이 쓸 버전 행을 직접 넣는다. 이 Task 는 읽기만 하므로 승인 API 가 아직 없다. */
+  /** 승인 때 남은 경고 두 개. 응답의 `warnings` 와 같은 모양으로 넣는다. */
+  const VERSION_WARNINGS = [
+    {
+      severity: 'warning',
+      code: 'w1',
+      kind: 'guide',
+      target: 'g.a',
+      message: '경고 1',
+    },
+    {
+      severity: 'warning',
+      code: 'w2',
+      kind: 'guide',
+      target: 'g.b',
+      message: '경고 2',
+    },
+  ];
+
+  /**
+   * 승인 흐름이 쓸 버전 행을 직접 넣는다. 이 Task 는 읽기만 하므로 승인 API 가 아직 없다.
+   * `definition` 을 주지 않으면 `{"formatVersion":1}` 이다. 승인 흐름은 정규형을 저장하므로 불러오기를 볼 때는
+   * 초안 저장 응답의 정의를 넘긴다.
+   */
   async function insertVersion(
     bookId: string,
     version: number,
     sourceRevision: number,
+    definition: unknown = { formatVersion: 1 },
   ): Promise<string> {
     const id = randomUUID();
     await db.query(
@@ -107,11 +137,54 @@ describe('Procedure books (e2e)', () => {
          (id, procedure_book_id, version, definition, compiled, services, warnings,
           embedding_config_id, embedding_model, concept_embeddings, procedure_embeddings, guide_embeddings,
           source_revision, approved_by)
-       VALUES ($1, $2, $3, '{"formatVersion":1}', '{}', '{cafe24}', '[{"code":"w1"},{"code":"w2"}]',
-               $4, 'text-embedding-3-small', '{}', '{}', '{}', $5, $6)`,
-      [id, bookId, version, randomUUID(), sourceRevision, ownerUserId],
+       VALUES ($1, $2, $3, $4, '{}', '{cafe24}', $5,
+               $6, 'text-embedding-3-small', '{}', '{}', '{}', $7, $8)`,
+      [
+        id,
+        bookId,
+        version,
+        JSON.stringify(definition),
+        JSON.stringify(VERSION_WARNINGS),
+        randomUUID(),
+        sourceRevision,
+        ownerUserId,
+      ],
     );
     return id;
+  }
+
+  /** 안내 문서 하나짜리 clemvion 형식 YAML. */
+  const guideYaml = (id: string, title: string, body = 'x'): string =>
+    `formatVersion: 1\nguides:\n  - id: ${id}\n    title: ${title}\n    body: ${body}\n`;
+
+  /** 내보내기 응답 본문을 문자열로 받는다. application/yaml 은 supertest 가 기본으로 문자열로 읽지 않는다. */
+  const exportAs = (actor: Actor, path: string) =>
+    as(actor)
+      .get(path)
+      .buffer(true)
+      .parse((res, done) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => {
+          text += chunk;
+        });
+        res.on('end', () => done(null, text));
+      });
+
+  /** 초안을 정의로 저장하고 저장된 정규형 정의를 돌려준다. */
+  async function saveDraft(
+    id: string,
+    definition: Record<string, unknown>,
+    expectedRevision: number,
+  ): Promise<Record<string, unknown>> {
+    const res = await as(editor)
+      .patch(`${PREFIX}/${id}`)
+      .send({ definition, expectedRevision });
+    if (res.status !== 200) {
+      throw new Error(`save ${res.status}: ${JSON.stringify(res.body)}`);
+    }
+    return (res.body.data as { draft: { definition: Record<string, unknown> } })
+      .draft.definition;
   }
 
   beforeAll(async () => {
@@ -610,5 +683,508 @@ describe('Procedure books (e2e)', () => {
     expect(
       (row.draft as { guides: Array<{ title: string }> }).guides[0].title,
     ).toBe(winner);
+  });
+
+  it('N. 가져오기 — 초안을 바꾸고 revision 을 올리며 검증 결과를 싣는다. 구조가 틀리면 400, 초안은 그대로다 (REQ-SOPBOOK-007)', async () => {
+    const id = await createBook();
+
+    // 두 파일의 최상위 키를 합친다. 안내 문서 ID 가 겹치는 다른 파일은 구조가 맞아 저장되고 check 가 오류를 싣는다.
+    const imported = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({
+        files: [
+          { name: 'meta.yaml', content: 'formatVersion: 1\n' },
+          {
+            name: 'guides.yaml',
+            content:
+              'guides:\n  - id: g.a\n    title: A\n    body: a\n  - id: g.a\n    title: B\n    body: b\n',
+          },
+        ],
+        expectedRevision: 1,
+      });
+    expect(imported.status).toBe(200);
+    const data = imported.body.data as {
+      draft: {
+        revision: number;
+        definition: { guides: Array<{ title: string }> };
+      };
+      check: { ok: boolean; errorCount: number };
+    };
+    expect(data.draft.revision).toBe(2);
+    expect(data.draft.definition.guides.map((g) => g.title)).toEqual([
+      'A',
+      'B',
+    ]);
+    expect(data.check.ok).toBe(false);
+    expect(data.check.errorCount).toBeGreaterThan(0);
+    assertMatchesContract(
+      imported.body.data,
+      await contractForDto(ProcedureBookSaveResultDto),
+    );
+    const afterImport = await readBookRow(id);
+    expect(afterImport.draft_revision).toBe(2);
+    expect(afterImport.draft).toEqual(data.draft.definition);
+
+    // YAML 을 읽지 못하면 파일 이름과 줄 · 열을 싣는다
+    const broken = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({
+        files: [
+          { name: 'broken.yaml', content: 'formatVersion: 1\nprocedures: [\n' },
+        ],
+        expectedRevision: 2,
+      });
+    expect(answerOf(broken)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
+    const errors = (
+      broken.body.error.details as {
+        errors: Array<{ file: string; line: number; column: number }>;
+      }
+    ).errors;
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors[0].file).toBe('broken.yaml');
+    expect(errors[0].line).toEqual(expect.any(Number));
+    expect(errors[0].column).toEqual(expect.any(Number));
+
+    // 구조가 틀린 값도 400 이다
+    const invalid = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({
+        files: [
+          {
+            name: 'book.yaml',
+            content: 'formatVersion: 1\nprocedures: not-a-list\n',
+          },
+        ],
+        expectedRevision: 2,
+      });
+    expect(answerOf(invalid)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
+
+    // 본문 검증
+    expect(
+      answerOf(
+        await as(editor)
+          .post(`${PREFIX}/${id}/import`)
+          .send({ files: [{ name: 'a.yaml', content: 'formatVersion: 1\n' }] }),
+      ),
+    ).toBe('400 VALIDATION_ERROR');
+    expect(
+      answerOf(
+        await as(editor)
+          .post(`${PREFIX}/${id}/import`)
+          .send({ files: [], expectedRevision: 2 }),
+      ),
+    ).toBe('400 VALIDATION_ERROR');
+
+    expect(await readBookRow(id)).toEqual(afterImport);
+  });
+
+  it('O. 가져오기 — expectedRevision 이 다르면 409, 뷰어는 403, 다른 워크스페이스는 404, 1MB 를 넘으면 413 (REQ-SOPBOOK-002 · 005 · 035)', async () => {
+    const id = await createBook();
+    await saveDraft(id, { formatVersion: 1 }, 1);
+    const before = await readBookRow(id);
+    const files = [{ name: 'book.yaml', content: guideYaml('g.x', 'X') }];
+
+    const stale = await as(owner)
+      .post(`${PREFIX}/${id}/import`)
+      .send({ files, expectedRevision: 1 });
+    expect(answerOf(stale)).toBe('409 PROCEDURE_BOOK_REVISION_CONFLICT');
+    expect(stale.body.error.details).toEqual({ currentRevision: 2 });
+
+    expect(
+      answerOf(
+        await as(viewer)
+          .post(`${PREFIX}/${id}/import`)
+          .send({ files, expectedRevision: 2 }),
+      ),
+    ).toBe('403 EDITOR_REQUIRED');
+    expect(
+      answerOf(
+        await as(outsider)
+          .post(`${PREFIX}/${id}/import`)
+          .send({ files, expectedRevision: 2 }),
+      ),
+    ).toBe('404 RESOURCE_NOT_FOUND');
+
+    const tooBig = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({
+        files: [
+          {
+            name: 'big.yaml',
+            content: guideYaml('g.big', 'big', 'x'.repeat(1024 * 1024 + 1)),
+          },
+        ],
+        expectedRevision: 2,
+      });
+    expect(answerOf(tooBig)).toBe('413 PAYLOAD_TOO_LARGE');
+    expect(await readBookRow(id)).toEqual(before);
+
+    // 전역 한도(100KB)를 넘어도 1MB 안이면 받는다
+    const big = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({
+        files: [
+          {
+            name: 'big.yaml',
+            content: guideYaml('g.big', 'big', 'x'.repeat(300 * 1024)),
+          },
+        ],
+        expectedRevision: 2,
+      });
+    expect(big.status).toBe(200);
+    expect(big.body.data.draft.revision).toBe(3);
+  });
+
+  it('P. 내보내기 — 초안 · 승인 버전을 YAML 첨부 파일로 내리고, 다시 가져오면 같은 정의다', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const created = await as(editor)
+      .post(PREFIX)
+      .send({ name: `CS/절차 ${tag}` });
+    expect(created.status).toBe(201);
+    const id = (created.body.data as { id: string }).id;
+    const draft = await saveDraft(
+      id,
+      {
+        formatVersion: 1,
+        guides: [{ id: 'g.ship', title: '배송 안내', body: '배송은 2일' }],
+      },
+      1,
+    );
+    await insertVersion(id, 1, 1, draft);
+
+    // 뷰어도 내려받는다. 파일 이름의 / 는 _ 로 바뀐다.
+    const exported = await exportAs(
+      viewer,
+      `${PREFIX}/${id}/export?version=draft`,
+    );
+    expect(exported.status).toBe(200);
+    expect(exported.headers['content-type']).toMatch(/^application\/yaml/);
+    const disposition = exported.headers['content-disposition'] as string;
+    expect(disposition).toMatch(/^attachment;/);
+    expect(disposition).toContain(
+      `filename*=UTF-8''${encodeURIComponent(`CS_절차 ${tag}-draft.yaml`)}`,
+    );
+    const text = exported.body as string;
+    expect(text).toContain('formatVersion: 1');
+    expect(text).toContain('g.ship');
+    // 봉투가 없다
+    expect(text).not.toMatch(/^data:/m);
+
+    const versionFile = await exportAs(
+      viewer,
+      `${PREFIX}/${id}/export?version=1`,
+    );
+    expect(versionFile.status).toBe(200);
+    expect(versionFile.headers['content-disposition']).toContain(
+      encodeURIComponent(`CS_절차 ${tag}-v1.yaml`),
+    );
+
+    // 다른 절차집으로 다시 가져오면 같은 정의다
+    const other = await createBook();
+    const reimported = await as(editor)
+      .post(`${PREFIX}/${other}/import`)
+      .send({
+        files: [{ name: 'exported.yaml', content: text }],
+        expectedRevision: 1,
+      });
+    expect(reimported.status).toBe(200);
+    expect(reimported.body.data.draft.definition).toEqual(draft);
+
+    // 잘못된 version · 없는 버전 · 다른 워크스페이스
+    for (const qs of ['', '?version=latest', '?version=0', '?version=01']) {
+      expect(
+        answerOf(await as(viewer).get(`${PREFIX}/${id}/export${qs}`)),
+      ).toBe('400 VALIDATION_ERROR');
+    }
+    expect(
+      answerOf(await as(viewer).get(`${PREFIX}/${id}/export?version=9`)),
+    ).toBe('404 RESOURCE_NOT_FOUND');
+    expect(
+      answerOf(await as(outsider).get(`${PREFIX}/${id}/export?version=draft`)),
+    ).toBe('404 RESOURCE_NOT_FOUND');
+  });
+
+  it('Q. 승인 버전 목록 · 하나 — 정의 원본과 경고를 보이고 컴파일 결과 · 임베딩은 싣지 않는다', async () => {
+    const id = await createBook();
+    const firstId = await insertVersion(id, 1, 1);
+    await insertVersion(id, 2, 1);
+
+    const list = await as(viewer).get(`${PREFIX}/${id}/versions`);
+    expect(list.status).toBe(200);
+    const items = list.body.data as Array<Record<string, unknown>>;
+    expect(items.map((v) => v.version)).toEqual([2, 1]);
+    expect(list.body.pagination).toMatchObject({
+      page: 1,
+      totalItems: 2,
+      totalPages: 1,
+    });
+    expect(items[1]).toMatchObject({
+      version: 1,
+      versionId: firstId,
+      approvedBy: { id: ownerUserId },
+      services: ['cafe24'],
+      warningCount: 2,
+      embeddingModel: 'text-embedding-3-small',
+    });
+    for (const item of items) {
+      expect(item).not.toHaveProperty('definition');
+      expect(item).not.toHaveProperty('compiled');
+      assertMatchesContract(
+        item,
+        await contractForDto(ProcedureBookVersionSummaryDto),
+      );
+    }
+
+    const page2 = await as(viewer).get(
+      `${PREFIX}/${id}/versions?order=asc&limit=1&page=2`,
+    );
+    expect(page2.status).toBe(200);
+    expect(
+      (page2.body.data as Array<{ version: number }>).map((v) => v.version),
+    ).toEqual([2]);
+    expect(
+      answerOf(await as(viewer).get(`${PREFIX}/${id}/versions?search=x`)),
+    ).toBe('400 VALIDATION_ERROR');
+
+    const one = await as(viewer).get(`${PREFIX}/${id}/versions/1`);
+    expect(one.status).toBe(200);
+    expect(one.body.data).toMatchObject({
+      version: 1,
+      versionId: firstId,
+      definition: { formatVersion: 1 },
+      warnings: VERSION_WARNINGS,
+      warningCount: 2,
+    });
+    for (const hidden of [
+      'compiled',
+      'conceptEmbeddings',
+      'procedureEmbeddings',
+      'guideEmbeddings',
+    ]) {
+      expect(one.body.data).not.toHaveProperty(hidden);
+    }
+    assertMatchesContract(
+      one.body.data,
+      await contractForDto(ProcedureBookVersionDetailDto),
+    );
+
+    expect(answerOf(await as(viewer).get(`${PREFIX}/${id}/versions/3`))).toBe(
+      '404 RESOURCE_NOT_FOUND',
+    );
+    for (const bad of ['0', '01', 'abc', '2147483648']) {
+      expect(
+        answerOf(await as(viewer).get(`${PREFIX}/${id}/versions/${bad}`)),
+      ).toBe('400 VALIDATION_ERROR');
+    }
+    expect(answerOf(await as(outsider).get(`${PREFIX}/${id}/versions`))).toBe(
+      '404 RESOURCE_NOT_FOUND',
+    );
+    expect(answerOf(await as(outsider).get(`${PREFIX}/${id}/versions/1`))).toBe(
+      '404 RESOURCE_NOT_FOUND',
+    );
+  });
+
+  it('R. 버전 불러오기 — 초안을 그 버전의 정의로 바꾸고 revision 을 올린다. 최신 승인 버전은 그대로다 (REQ-SOPBOOK-026)', async () => {
+    const id = await createBook();
+    const v1 = await saveDraft(
+      id,
+      {
+        formatVersion: 1,
+        guides: [{ id: 'g.v1', title: '버전 1', body: 'a' }],
+      },
+      1,
+    );
+    await insertVersion(id, 1, 2, v1);
+    const latestId = await insertVersion(id, 2, 2, v1);
+    await saveDraft(
+      id,
+      {
+        formatVersion: 1,
+        guides: [{ id: 'g.new', title: '새 안내', body: 'b' }],
+      },
+      2,
+    );
+
+    // 뷰어 403, 다른 워크스페이스 404, 잘못된 번호 400, 없는 버전 404 — 모두 초안은 그대로다
+    const before = await readBookRow(id);
+    expect(
+      answerOf(
+        await as(viewer)
+          .post(`${PREFIX}/${id}/versions/1/restore`)
+          .send({ expectedRevision: 3 }),
+      ),
+    ).toBe('403 EDITOR_REQUIRED');
+    expect(
+      answerOf(
+        await as(outsider)
+          .post(`${PREFIX}/${id}/versions/1/restore`)
+          .send({ expectedRevision: 3 }),
+      ),
+    ).toBe('404 RESOURCE_NOT_FOUND');
+    expect(
+      answerOf(
+        await as(editor)
+          .post(`${PREFIX}/${id}/versions/abc/restore`)
+          .send({ expectedRevision: 3 }),
+      ),
+    ).toBe('400 VALIDATION_ERROR');
+    expect(
+      answerOf(
+        await as(editor).post(`${PREFIX}/${id}/versions/1/restore`).send({}),
+      ),
+    ).toBe('400 VALIDATION_ERROR');
+    expect(
+      answerOf(
+        await as(editor)
+          .post(`${PREFIX}/${id}/versions/9/restore`)
+          .send({ expectedRevision: 3 }),
+      ),
+    ).toBe('404 RESOURCE_NOT_FOUND');
+    const stale = await as(editor)
+      .post(`${PREFIX}/${id}/versions/1/restore`)
+      .send({ expectedRevision: 2 });
+    expect(answerOf(stale)).toBe('409 PROCEDURE_BOOK_REVISION_CONFLICT');
+    expect(stale.body.error.details).toEqual({ currentRevision: 3 });
+    expect(await readBookRow(id)).toEqual(before);
+
+    const restored = await as(editor)
+      .post(`${PREFIX}/${id}/versions/1/restore`)
+      .send({ expectedRevision: 3 });
+    expect(restored.status).toBe(200);
+    const data = restored.body.data as {
+      draft: { revision: number; definition: unknown };
+      latestVersion: { version: number; versionId: string };
+      hasUnapprovedChanges: boolean;
+      check: { ok: boolean };
+    };
+    expect(data.draft.revision).toBe(4);
+    expect(data.draft.definition).toEqual(v1);
+    expect(data.latestVersion).toMatchObject({
+      version: 2,
+      versionId: latestId,
+    });
+    expect(data.hasUnapprovedChanges).toBe(true);
+    expect(data.check).toBeDefined();
+    assertMatchesContract(
+      restored.body.data,
+      await contractForDto(ProcedureBookSaveResultDto),
+    );
+    const row = await readBookRow(id);
+    expect(row.draft_revision).toBe(4);
+    expect(row.draft).toEqual(v1);
+    expect(row.versions).toBe('2');
+  });
+
+  it('S. 사용처 — 이 절차집을 고른 SOP 에이전트 노드를 워크플로우별로 보인다', async () => {
+    const bookId = await createBook();
+    const empty = await as(viewer).get(`${PREFIX}/${bookId}/usages`);
+    expect(empty.status).toBe(200);
+    expect(empty.body).toEqual({ data: { items: [] } });
+
+    const workflowName = uniqueName('wf-usage');
+    const created = await as(editor)
+      .post('/api/workflows')
+      .send({ name: workflowName });
+    expect(created.status).toBe(201);
+    const workflowId = (created.body.data as { id: string }).id;
+    const sopNodeId = randomUUID();
+    const saved = await as(editor)
+      .post(`/api/workflows/${workflowId}/save`)
+      .send({
+        nodes: [
+          {
+            id: randomUUID(),
+            type: 'manual_trigger',
+            category: 'trigger',
+            label: 'Manual Trigger',
+            positionX: 0,
+            positionY: 0,
+          },
+          {
+            id: sopNodeId,
+            type: 'sop_agent',
+            category: 'ai',
+            label: 'SOP',
+            positionX: 200,
+            positionY: 0,
+            config: { procedureBookId: bookId },
+          },
+        ],
+        edges: [],
+      });
+    if (saved.status >= 400) {
+      throw new Error(
+        `saveCanvas ${saved.status}: ${JSON.stringify(saved.body)}`,
+      );
+    }
+
+    const usages = await as(viewer).get(`${PREFIX}/${bookId}/usages`);
+    expect(usages.status).toBe(200);
+    expect(usages.body.data).toEqual({
+      items: [
+        {
+          workflowId,
+          workflowName,
+          nodes: [{ nodeId: sopNodeId, nodeName: 'SOP' }],
+        },
+      ],
+    });
+    assertMatchesContract(
+      usages.body.data,
+      await contractForDto(ProcedureBookUsageListDto),
+    );
+    expect(answerOf(await as(outsider).get(`${PREFIX}/${bookId}/usages`))).toBe(
+      '404 RESOURCE_NOT_FOUND',
+    );
+  });
+
+  it('T. YAML 파일로 만들기 — 가져오기와 같은 규칙으로 초안을 채운다. templateKey 와 함께 주면 400 (REQ-SOPBOOK-001)', async () => {
+    const created = await as(editor)
+      .post(PREFIX)
+      .send({
+        name: uniqueName('from-yaml'),
+        files: [{ name: 'book.yaml', content: guideYaml('g.y', 'Y') }],
+      });
+    expect(created.status).toBe(201);
+    const data = created.body.data as {
+      id: string;
+      draft: {
+        revision: number;
+        definition: { guides: Array<{ id: string }> };
+      };
+      latestVersion: unknown;
+    };
+    expect(data.draft.revision).toBe(1);
+    expect(data.draft.definition.guides.map((g) => g.id)).toEqual(['g.y']);
+    expect(data.latestVersion).toBeNull();
+    assertMatchesContract(
+      created.body.data,
+      await contractForDto(ProcedureBookDetailDto),
+    );
+
+    const both = await as(editor)
+      .post(PREFIX)
+      .send({
+        name: 'both',
+        templateKey: 'cafe24-cs-standard',
+        files: [{ name: 'book.yaml', content: guideYaml('g.y', 'Y') }],
+      });
+    expect(answerOf(both)).toBe('400 VALIDATION_ERROR');
+
+    const broken = await as(editor)
+      .post(PREFIX)
+      .send({
+        name: 'broken',
+        files: [{ name: 'broken.yaml', content: 'procedures: [\n' }],
+      });
+    expect(answerOf(broken)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
+    expect(
+      (broken.body.error.details as { errors: Array<{ file: string }> })
+        .errors[0].file,
+    ).toBe('broken.yaml');
+
+    expect(
+      answerOf(await as(editor).post(PREFIX).send({ name: 'x', files: [] })),
+    ).toBe('400 VALIDATION_ERROR');
   });
 });

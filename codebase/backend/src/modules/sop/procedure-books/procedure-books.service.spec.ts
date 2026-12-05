@@ -10,6 +10,7 @@ import { User } from '../../users/entities/user.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import {
   createEmptyProcedureBookDefinition,
+  importProcedureBookYaml,
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_DEFINITION_INVALID,
   PROCEDURE_BOOK_IN_USE,
@@ -17,6 +18,7 @@ import {
 } from '../book';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
+import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBooksService } from './procedure-books.service';
 
 const WS = '00000000-0000-4000-8000-000000000001';
@@ -82,7 +84,7 @@ describe('ProcedureBooksService', () => {
     save: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
-  let versionRepo: { createQueryBuilder: jest.Mock };
+  let versionRepo: { createQueryBuilder: jest.Mock; findOne: jest.Mock };
   let userRepo: { find: jest.Mock };
   let nodeRepo: { createQueryBuilder: jest.Mock };
   let modelConfigService: { findDefault: jest.Mock };
@@ -105,6 +107,7 @@ describe('ProcedureBooksService', () => {
     };
     versionRepo = {
       createQueryBuilder: jest.fn(() => queryBuilderMock({ getRawMany: [] })),
+      findOne: jest.fn(async () => null),
     };
     userRepo = {
       find: jest.fn(async () => [{ id: USER, name: '김편집' }]),
@@ -134,6 +137,7 @@ describe('ProcedureBooksService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProcedureBooksService,
+        ProcedureBookUsageQuery,
         { provide: getRepositoryToken(ProcedureBook), useValue: bookRepo },
         {
           provide: getRepositoryToken(ProcedureBookVersion),
@@ -638,6 +642,302 @@ describe('ProcedureBooksService', () => {
       expect(bookRepo.findOne).toHaveBeenCalledWith({
         where: { id: BOOK, workspaceId: WS },
       });
+    });
+  });
+
+  /** 안내 문서 ID 가 겹쳐 구조는 맞지만 정의 검사가 오류(duplicate-id)를 내는 YAML 파일 */
+  const duplicateGuideFile = {
+    name: 'book.yaml',
+    content: [
+      'formatVersion: 1',
+      'guides:',
+      '  - { id: g.a, title: A, body: a }',
+      '  - { id: g.a, title: B, body: b }',
+    ].join('\n'),
+  };
+  const brokenFile = {
+    name: 'broken.yaml',
+    content: ['formatVersion: 1', 'procedures: [', '  { id: p'].join('\n'),
+  };
+
+  function importedDefinition(files: Array<{ name: string; content: string }>) {
+    const imported = importProcedureBookYaml(files);
+    if (!imported.ok) throw new Error('fixture must import');
+    return imported.definition;
+  }
+
+  function setCallOf(qb: ReturnType<typeof queryBuilderMock>) {
+    return qb.calls.find((c) => c.method === 'set')?.args[0] as
+      Record<string, unknown> | undefined;
+  }
+
+  describe('create — YAML 파일로 만들기', () => {
+    it('files 를 주면 가져온 정규형을 초안으로 revision 1 에 저장한다', async () => {
+      await service.create(WS, USER, {
+        name: 'CS',
+        files: [duplicateGuideFile],
+      });
+
+      expect(bookRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          draft: importedDefinition([duplicateGuideFile]),
+          draftRevision: 1,
+        }),
+      );
+    });
+
+    it('YAML 이 틀리면 400 PROCEDURE_BOOK_DEFINITION_INVALID 와 파일 위치로 거절하고 저장하지 않는다 (REQ-SOPBOOK-007)', async () => {
+      const error = await service
+        .create(WS, USER, { name: 'CS', files: [brokenFile] })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      const body = exceptionBody(error);
+      expect(body.code).toBe(PROCEDURE_BOOK_DEFINITION_INVALID);
+      const details = body.details as { errors: Array<{ file?: string }> };
+      expect(details.errors[0]).toMatchObject({ file: 'broken.yaml' });
+      expect(bookRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importYaml — 가져오기 (REQ-SOPBOOK-005 · 006 · 007)', () => {
+    it('가져온 정규형으로 초안 전체를 바꾸고 revision 을 올린 뒤 검증 결과를 싣는다', async () => {
+      const definition = importedDefinition([duplicateGuideFile]);
+      const updateQb = queryBuilderMock({
+        execute: { raw: [{ id: BOOK }], affected: 1 },
+      });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne.mockResolvedValue(
+        makeBook({ draftRevision: 4, draft: definition }),
+      );
+
+      const result = await service.importYaml(BOOK, WS, USER, {
+        files: [duplicateGuideFile],
+        expectedRevision: 3,
+      });
+
+      const set = setCallOf(updateQb);
+      expect(set).toMatchObject({ draft: definition, updatedBy: USER });
+      expect((set?.draftRevision as () => string)()).toBe('draft_revision + 1');
+      expect(updateQb.calls).toContainEqual({
+        method: 'andWhere',
+        args: ['draft_revision = :expectedRevision', { expectedRevision: 3 }],
+      });
+      expect(result.draft.revision).toBe(4);
+      expect(result.check.ok).toBe(false);
+      expect(result.check.issues).toContainEqual(
+        expect.objectContaining({ code: 'duplicate-id', target: 'g.a' }),
+      );
+    });
+
+    it('YAML 이 틀리면 400 과 파일 · 줄 · 경로 목록으로 거절하고 DB 를 건드리지 않는다', async () => {
+      const error = await service
+        .importYaml(BOOK, WS, USER, {
+          files: [brokenFile],
+          expectedRevision: 3,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      const body = exceptionBody(error);
+      expect(body.code).toBe(PROCEDURE_BOOK_DEFINITION_INVALID);
+      const details = body.details as {
+        errors: Array<{ file?: string; line?: number; path: string }>;
+      };
+      expect(details.errors[0]).toMatchObject({
+        file: 'broken.yaml',
+        path: '',
+      });
+      expect(details.errors[0].line).toBeGreaterThanOrEqual(2);
+      expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+      expect(bookRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('expectedRevision 이 지금 값과 다르면 409 와 지금 revision 이다', async () => {
+      bookRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ execute: { raw: [], affected: 0 } }),
+      );
+      bookRepo.findOne.mockResolvedValue(makeBook({ draftRevision: 6 }));
+
+      const error = await service
+        .importYaml(BOOK, WS, USER, {
+          files: [duplicateGuideFile],
+          expectedRevision: 5,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(exceptionBody(error)).toMatchObject({
+        code: PROCEDURE_BOOK_REVISION_CONFLICT,
+        details: { currentRevision: 6 },
+      });
+    });
+
+    it('절차집이 없으면 404 다', async () => {
+      bookRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ execute: { raw: [], affected: 0 } }),
+      );
+      bookRepo.findOne.mockResolvedValue(null);
+
+      const error = await service
+        .importYaml(BOOK, WS, USER, {
+          files: [duplicateGuideFile],
+          expectedRevision: 1,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(exceptionBody(error).code).toBe('RESOURCE_NOT_FOUND');
+    });
+  });
+
+  describe('restoreVersion — 옛 버전 불러오기 (REQ-SOPBOOK-005 · 026)', () => {
+    const versionDefinition = importedDefinition([
+      {
+        name: 'v1.yaml',
+        content: [
+          'formatVersion: 1',
+          'guides:',
+          '  - { id: g.v1, title: V1, body: v1 }',
+        ].join('\n'),
+      },
+    ]);
+
+    it('초안을 그 버전의 정의 원본으로 바꾸고 revision 을 올린다. 버전 행은 읽기만 한다', async () => {
+      const updateQb = queryBuilderMock({
+        execute: { raw: [{ id: BOOK }], affected: 1 },
+      });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne
+        .mockResolvedValueOnce(makeBook())
+        .mockResolvedValueOnce(
+          makeBook({ draftRevision: 4, draft: versionDefinition }),
+        );
+      versionRepo.findOne.mockResolvedValue({
+        id: 'ver-1',
+        definition: versionDefinition,
+      });
+
+      const result = await service.restoreVersion(BOOK, WS, USER, 1, {
+        expectedRevision: 3,
+      });
+
+      expect(bookRepo.findOne).toHaveBeenNthCalledWith(1, {
+        where: { id: BOOK, workspaceId: WS },
+        select: { id: true },
+      });
+      expect(versionRepo.findOne).toHaveBeenCalledWith({
+        where: { procedureBookId: BOOK, version: 1 },
+        select: { id: true, definition: true },
+      });
+      const set = setCallOf(updateQb);
+      expect(set).toMatchObject({
+        draft: versionDefinition,
+        updatedBy: USER,
+      });
+      expect((set?.draftRevision as () => string)()).toBe('draft_revision + 1');
+      expect(updateQb.calls).toContainEqual({
+        method: 'andWhere',
+        args: ['draft_revision = :expectedRevision', { expectedRevision: 3 }],
+      });
+      expect(result.draft).toEqual({
+        definition: versionDefinition,
+        revision: 4,
+      });
+      expect(result.check.ok).toBe(true);
+    });
+
+    it('그 버전이 없으면 404 이고 초안을 바꾸지 않는다 (REQ-SOPBOOK-004)', async () => {
+      bookRepo.findOne.mockResolvedValue(makeBook());
+      versionRepo.findOne.mockResolvedValue(null);
+
+      const error = await service
+        .restoreVersion(BOOK, WS, USER, 9, { expectedRevision: 3 })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(exceptionBody(error)).toMatchObject({
+        code: 'RESOURCE_NOT_FOUND',
+        message: 'Procedure book version not found',
+      });
+      expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('다른 워크스페이스의 절차집이면 버전을 찾지 않고 404 다', async () => {
+      bookRepo.findOne.mockResolvedValue(null);
+
+      const error = await service
+        .restoreVersion(BOOK, WS, USER, 1, { expectedRevision: 3 })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(versionRepo.findOne).not.toHaveBeenCalled();
+      expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('expectedRevision 이 지금 값과 다르면 409 다', async () => {
+      bookRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ execute: { raw: [], affected: 0 } }),
+      );
+      bookRepo.findOne.mockResolvedValue(makeBook({ draftRevision: 7 }));
+      versionRepo.findOne.mockResolvedValue({
+        id: 'ver-1',
+        definition: versionDefinition,
+      });
+
+      const error = await service
+        .restoreVersion(BOOK, WS, USER, 1, { expectedRevision: 3 })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(exceptionBody(error)).toMatchObject({
+        code: PROCEDURE_BOOK_REVISION_CONFLICT,
+        details: { currentRevision: 7 },
+      });
+    });
+  });
+
+  describe('findUsages — 사용처 (REQ-SOPBOOK-003)', () => {
+    it('같은 워크스페이스의 사용처를 워크플로우별로 묶어 items 로 돌려준다', async () => {
+      bookRepo.findOne.mockResolvedValue(makeBook());
+      usageQb = queryBuilderMock({
+        getRawMany: [
+          {
+            workflow_id: 'wf-a',
+            workflow_name: '주문 문의',
+            node_id: 'n-1',
+            node_label: 'SOP 1',
+          },
+        ],
+      });
+      nodeRepo.createQueryBuilder.mockReturnValue(usageQb);
+
+      const result = await service.findUsages(BOOK, WS);
+
+      expect(result).toEqual({
+        items: [
+          {
+            workflowId: 'wf-a',
+            workflowName: '주문 문의',
+            nodes: [{ nodeId: 'n-1', nodeName: 'SOP 1' }],
+          },
+        ],
+      });
+      expect(usageQb.calls).toContainEqual({
+        method: 'where',
+        args: ['w.workspace_id = :workspaceId', { workspaceId: WS }],
+      });
+    });
+
+    it('절차집이 없으면 404 이고 노드를 조회하지 않는다', async () => {
+      bookRepo.findOne.mockResolvedValue(null);
+
+      const error = await service
+        .findUsages(BOOK, WS)
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(nodeRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 });

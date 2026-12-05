@@ -24,3 +24,9 @@ export class ProcedureBookUsageDto {
   @ApiProperty({ type: () => [ProcedureBookUsageNodeDto] })
   nodes: ProcedureBookUsageNodeDto[];
 }
+
+/** 사용처 조회 응답. 고정 목록이라 `items` 하나에 싣는다. */
+export class ProcedureBookUsageListDto {
+  @ApiProperty({ type: () => [ProcedureBookUsageDto] })
+  items: ProcedureBookUsageDto[];
+}
