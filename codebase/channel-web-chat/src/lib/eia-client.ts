@@ -1,7 +1,7 @@
 // EIA 클라이언트 — 위젯이 EIA 외부 표면(webhook + REST + SSE)을 호출. SoT: spec/5-system/14, 7-channel-web-chat/0-architecture §3.
 // 브라우저 fetch + EventSource 사용. 테스트 위해 DI 가능.
 
-import type { ExecutionStatus, HookStartResponse, InteractCommand, InteractionEndpoints } from "./eia-types";
+import type { BootIdentity, ExecutionStatus, HookStartResponse, InteractCommand, InteractionEndpoints } from "./eia-types";
 import { stripTrailingSlash } from "./api-base";
 
 export interface EiaClientDeps {
@@ -52,11 +52,15 @@ export class EiaClient {
   /**
    * 대화 시작 — POST /api/hooks/:endpointPath. auth 없음(공개). 202 + per_execution 토큰.
    * 응답은 전역 TransformInterceptor 봉투(`{ data }`)를 언랩한 `HookStartResponse` 반환.
+   *
+   * 본문은 `{ profile, identity }` 다(REQ-WCSESS-005). `identity` 는 부팅 설정에 있을 때만 호출부가 넘긴다.
+   * 실패하면 응답 본문을 `EiaError.detail` 로 넘긴다. `401 WEBCHAT_IDENTITY_INVALID` 를 다른 `401` 과
+   * 가르는 데 쓴다({@link isIdentityInvalidError}).
    */
   async startConversation(
     endpointPath: string,
-    // eager 시작(§R6) — webhook payload 는 profile 만. firstMessage 폐기(AI 첫 턴은 submit_message).
-    payload: { profile?: Record<string, unknown>; [k: string]: unknown },
+    // eager 시작(§R6) — firstMessage 폐기(AI 첫 턴은 submit_message).
+    payload: { profile?: Record<string, unknown>; identity?: BootIdentity },
   ): Promise<HookStartResponse> {
     const res = await this.fetchImpl(joinUrl(this.apiBase, `/api/hooks/${endpointPath}`), {
       method: "POST",
@@ -64,7 +68,7 @@ export class EiaClient {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      throw new EiaError(`webhook 시작 실패(${res.status})`, res.status);
+      throw new EiaError(`webhook 시작 실패(${res.status})`, res.status, await safeJson(res));
     }
     return unwrapEnvelope<HookStartResponse>(await res.json());
   }
@@ -178,6 +182,26 @@ export class EiaError extends Error {
  */
 export function isTerminalAuthError(err: unknown): boolean {
   return err instanceof EiaError && (err.status === 401 || err.status === 410);
+}
+
+/**
+ * 시작 요청이 고객 식별 검증에서 거부됐는가 — `401` 이고 본문 `error.code` 가 `WEBCHAT_IDENTITY_INVALID` 면 참이다
+ * (REQ-WCIDENT-034). 웹훅 인증 실패 `AUTH_FAILED` 같은 다른 `401` 과는 코드로만 갈린다.
+ */
+export function isIdentityInvalidError(err: unknown): boolean {
+  if (!(err instanceof EiaError) || err.status !== 401) return false;
+  const body = err.detail as { error?: { code?: unknown } } | undefined;
+  return body?.error?.code === "WEBCHAT_IDENTITY_INVALID";
+}
+
+/**
+ * 고객 식별 거부 사유(`error.details.reason`, 예: `expired`). 진단 로그에만 쓴다. 없으면 `"unknown"`.
+ * 사유는 서버가 정한 짧은 코드라 서명 · 시크릿을 담지 않는다(CLE-WEBCHAT-IDENTITY 「오류」).
+ */
+export function identityInvalidReason(err: unknown): string {
+  const body = err instanceof EiaError ? (err.detail as { error?: { details?: { reason?: unknown } } } | undefined) : undefined;
+  const reason = body?.error?.details?.reason;
+  return typeof reason === "string" ? reason : "unknown";
 }
 
 /**
