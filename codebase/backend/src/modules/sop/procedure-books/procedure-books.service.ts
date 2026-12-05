@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, Repository, type UpdateQueryBuilder } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { pickSortColumn } from '../../../common/utils/list-sort';
@@ -15,6 +15,7 @@ import { User } from '../../users/entities/user.entity';
 import { Workflow } from '../../workflows/entities/workflow.entity';
 import {
   checkProcedureBookDefinition,
+  createEmptyProcedureBookDefinition,
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_DEFINITION_INVALID,
   PROCEDURE_BOOK_IN_USE,
@@ -81,13 +82,48 @@ function procedureBookNotFound(): NotFoundException {
   });
 }
 
-function emptyDefinition(): ProcedureBookDefinition {
-  const result = normalizeProcedureBookDefinition({ formatVersion: 1 });
-  if (!result.ok) {
-    // 빈 정의는 늘 정규화된다. 여기 오면 정의 형식이 바뀐 것이다.
-    throw new Error('empty procedure book definition failed to normalize');
+/**
+ * 초안 저장 UPDATE 를 쿼리 빌더에 건다. 정의 타입(zod 추론)을 `QueryDeepPartialEntity` 와 견주면 tsc 가 TS2589(타입이 너무
+ * 깊음)로 멈춘다. 그래서 단언으로 견주기를 건너뛰고, 그 우회를 이 함수 하나에 가둔다. eslint 는 이 단언을 불필요하다고 보지만
+ * tsc 와 판단이 다르다.
+ */
+function applyDraftUpdate(
+  qb: UpdateQueryBuilder<ProcedureBook>,
+  set: DraftUpdateSet,
+): UpdateQueryBuilder<ProcedureBook> {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+  return qb.set(set as unknown as QueryDeepPartialEntity<ProcedureBook>);
+}
+
+/** 요청이 준 `expectedRevision` 이 지금 값과 다르면 409 로 던진다. 준 값이 없으면 견주지 않는다. */
+function assertExpectedRevision(
+  expected: number | undefined,
+  current: number,
+): void {
+  if (expected !== undefined && expected !== current) {
+    throw revisionConflict(current);
   }
-  return result.definition;
+}
+
+/** 수정 요청에서 UPDATE 가 바꿀 열을 만든다. 정의 구조가 틀리면 400 이다. */
+function buildDraftSet(dto: UpdateProcedureBookDto): DraftUpdateSet {
+  const set: DraftUpdateSet = {};
+  if (dto.name !== undefined) set.name = dto.name;
+  if (dto.description !== undefined) set.description = dto.description;
+  if (dto.definition !== undefined) {
+    const normalized = normalizeProcedureBookDefinition(dto.definition);
+    if (!normalized.ok) {
+      throw new BadRequestException({
+        code: PROCEDURE_BOOK_DEFINITION_INVALID,
+        message: 'Procedure book definition is invalid',
+        details: { errors: normalized.errors },
+      });
+    }
+    set.draft = normalized.definition;
+    // 읽어서 더하지 않고 SQL 식으로 올린다. 조건(`draft_revision = expected`)과 한 문장이라 동시 저장에도 한 번씩만 오른다.
+    set.draftRevision = () => 'draft_revision + 1';
+  }
+  return set;
 }
 
 /**
@@ -177,7 +213,7 @@ export class ProcedureBooksService {
       workspaceId,
       name: dto.name,
       description: dto.description ?? null,
-      draft: emptyDefinition(),
+      draft: createEmptyProcedureBookDefinition(),
       draftRevision: 1,
       templateKey: null,
       createdBy: userId,
@@ -201,43 +237,20 @@ export class ProcedureBooksService {
     userId: string,
     dto: UpdateProcedureBookDto,
   ): Promise<ProcedureBookSaveResultDto> {
-    const set: DraftUpdateSet = {};
-    if (dto.name !== undefined) set.name = dto.name;
-    if (dto.description !== undefined) set.description = dto.description;
-    if (dto.definition !== undefined) {
-      const normalized = normalizeProcedureBookDefinition(dto.definition);
-      if (!normalized.ok) {
-        throw new BadRequestException({
-          code: PROCEDURE_BOOK_DEFINITION_INVALID,
-          message: 'Procedure book definition is invalid',
-          details: { errors: normalized.errors },
-        });
-      }
-      set.draft = normalized.definition;
-      // 읽어서 더하지 않고 SQL 식으로 올린다. 조건(`draft_revision = expected`)과 한 문장이라 동시 저장에도 한 번씩만 오른다.
-      set.draftRevision = () => 'draft_revision + 1';
-    }
+    const set = buildDraftSet(dto);
 
     if (Object.keys(set).length === 0) {
       // 바꿀 것이 없으면 쓰지 않는다. revision 을 준 요청이면 그 값은 견준다.
       const book = await this.requireBook(id, workspaceId);
-      if (
-        dto.expectedRevision !== undefined &&
-        dto.expectedRevision !== book.draftRevision
-      ) {
-        throw revisionConflict(book.draftRevision);
-      }
+      assertExpectedRevision(dto.expectedRevision, book.draftRevision);
       return this.buildSaveResult(book);
     }
 
     set.updatedBy = userId;
-    const qb = this.bookRepository
-      .createQueryBuilder()
-      .update(ProcedureBook)
-      // 정의 타입(zod 추론)을 `QueryDeepPartialEntity` 와 견주면 tsc 가 TS2589(타입이 너무 깊음)로 멈춘다. 그래서 단언으로
-      // 견주기를 건너뛴다. eslint 는 이 단언을 불필요하다고 보지만 tsc 와 판단이 다르다.
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-      .set(set as unknown as QueryDeepPartialEntity<ProcedureBook>)
+    const qb = applyDraftUpdate(
+      this.bookRepository.createQueryBuilder().update(ProcedureBook),
+      set,
+    )
       .where('id = :id', { id })
       .andWhere('workspace_id = :workspaceId', { workspaceId });
     if (dto.expectedRevision !== undefined) {
@@ -247,6 +260,7 @@ export class ProcedureBooksService {
     }
     const result = await qb.execute();
     if (result.affected === 0) {
+      // 0행이면 절차집이 없거나(404) 조건의 revision 이 다르다(409). revision 조건은 준 요청에만 걸었다.
       const current = await this.bookRepository.findOne({
         where: { id, workspaceId },
       });

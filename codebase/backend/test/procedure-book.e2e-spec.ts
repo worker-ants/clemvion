@@ -539,4 +539,76 @@ describe('Procedure books (e2e)', () => {
     const removed = await as(editor).delete(`${PREFIX}/${bookId}`);
     expect(removed.status).toBe(204);
   });
+
+  it('L. 목록 — 정렬 순서와 페이지 경계, 허용 밖 sort 는 기본 정렬로 받는다', async () => {
+    const tag = uniqueName('sortbook');
+    const names = [`${tag}-b`, `${tag}-a`, `${tag}-c`];
+    for (const name of names) {
+      const res = await as(editor).post(PREFIX).send({ name });
+      expect(res.status).toBe(201);
+    }
+    const list = async (qs: string) => {
+      const res = await as(viewer).get(
+        `${PREFIX}?search=${encodeURIComponent(tag)}&${qs}`,
+      );
+      expect(res.status).toBe(200);
+      return res.body as {
+        data: Array<{ name: string }>;
+        pagination: { page: number; totalItems: number; totalPages: number };
+      };
+    };
+
+    const asc = await list('sort=name&order=asc&limit=2&page=1');
+    expect(asc.data.map((b) => b.name)).toEqual([`${tag}-a`, `${tag}-b`]);
+    expect(asc.pagination).toMatchObject({
+      page: 1,
+      totalItems: 3,
+      totalPages: 2,
+    });
+    const second = await list('sort=name&order=asc&limit=2&page=2');
+    expect(second.data.map((b) => b.name)).toEqual([`${tag}-c`]);
+    const desc = await list('sort=name&order=desc&limit=100');
+    expect(desc.data.map((b) => b.name)).toEqual([
+      `${tag}-c`,
+      `${tag}-b`,
+      `${tag}-a`,
+    ]);
+    // 허용 목록 밖 sort 는 updated_at 으로 돌린다. 만든 순서의 역순이다.
+    const fallback = await list('sort=constructor&limit=100');
+    expect(fallback.data.map((b) => b.name)).toEqual([
+      `${tag}-c`,
+      `${tag}-a`,
+      `${tag}-b`,
+    ]);
+    const beyond = await list('sort=name&limit=2&page=3');
+    expect(beyond.data).toEqual([]);
+    expect(beyond.pagination.totalItems).toBe(3);
+  });
+
+  it('M. 같은 revision 으로 동시에 두 번 저장하면 하나만 이기고 revision 은 1 만 오른다 (REQ-SOPBOOK-005)', async () => {
+    const id = await createBook();
+    const save = (title: string) =>
+      as(editor)
+        .patch(`${PREFIX}/${id}`)
+        .send({
+          definition: {
+            formatVersion: 1,
+            guides: [{ id: 'g.x', title, body: 'x' }],
+          },
+          expectedRevision: 1,
+        });
+
+    const [a, b] = await Promise.all([save('A'), save('B')]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect(answerOf(loser)).toBe('409 PROCEDURE_BOOK_REVISION_CONFLICT');
+    expect(loser.body.error.details).toEqual({ currentRevision: 2 });
+    const row = await readBookRow(id);
+    expect(row.draft_revision).toBe(2);
+    const winner = a.status === 200 ? 'A' : 'B';
+    expect(
+      (row.draft as { guides: Array<{ title: string }> }).guides[0].title,
+    ).toBe(winner);
+  });
 });

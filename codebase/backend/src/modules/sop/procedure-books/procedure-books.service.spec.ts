@@ -9,11 +9,11 @@ import { Node } from '../../nodes/entities/node.entity';
 import { User } from '../../users/entities/user.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import {
+  createEmptyProcedureBookDefinition,
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_DEFINITION_INVALID,
   PROCEDURE_BOOK_IN_USE,
   PROCEDURE_BOOK_REVISION_CONFLICT,
-  type ProcedureBookDefinition,
 } from '../book';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
@@ -24,19 +24,13 @@ const BOOK = '00000000-0000-4000-8000-0000000000b1';
 const USER = '00000000-0000-4000-8000-0000000000a1';
 const NOW = new Date('2026-12-05T00:00:00.000Z');
 
-function emptyDefinition(): ProcedureBookDefinition {
-  const result = normalizeProcedureBookDefinition({ formatVersion: 1 });
-  if (!result.ok) throw new Error('empty definition must normalize');
-  return result.definition;
-}
-
 function makeBook(over: Partial<ProcedureBook> = {}): ProcedureBook {
   return {
     id: BOOK,
     workspaceId: WS,
     name: 'CS 절차',
     description: null,
-    draft: emptyDefinition(),
+    draft: createEmptyProcedureBookDefinition(),
     draftRevision: 3,
     templateKey: null,
     createdBy: USER,
@@ -163,7 +157,7 @@ describe('ProcedureBooksService', () => {
           workspaceId: WS,
           name: 'CS 절차',
           description: null,
-          draft: emptyDefinition(),
+          draft: createEmptyProcedureBookDefinition(),
           draftRevision: 1,
           templateKey: null,
           createdBy: USER,
@@ -307,6 +301,55 @@ describe('ProcedureBooksService', () => {
       expect(result.name).toBe('새 이름');
       expect(result.draft.revision).toBe(3);
     });
+
+    describe('바꿀 내용이 없는 요청', () => {
+      it('{} 만 주면 UPDATE 를 부르지 않고 지금 상태를 돌려준다', async () => {
+        bookRepo.findOne.mockResolvedValue(makeBook());
+
+        const result = await service.update(BOOK, WS, USER, {});
+
+        expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+        expect(result.draft.revision).toBe(3);
+        expect(result.check).toBeDefined();
+      });
+
+      it('expectedRevision 이 지금 값과 같으면 쓰지 않고 성공한다', async () => {
+        bookRepo.findOne.mockResolvedValue(makeBook({ draftRevision: 3 }));
+
+        const result = await service.update(BOOK, WS, USER, {
+          expectedRevision: 3,
+        });
+
+        expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+        expect(result.draft.revision).toBe(3);
+      });
+
+      it('expectedRevision 이 지금 값과 다르면 409 와 지금 revision 이다', async () => {
+        bookRepo.findOne.mockResolvedValue(makeBook({ draftRevision: 3 }));
+
+        const error = await service
+          .update(BOOK, WS, USER, { expectedRevision: 2 })
+          .catch((err: unknown) => err);
+
+        expect(error).toBeInstanceOf(ConflictException);
+        expect(exceptionBody(error)).toMatchObject({
+          code: PROCEDURE_BOOK_REVISION_CONFLICT,
+          details: { currentRevision: 3 },
+        });
+        expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+      });
+
+      it('없는 절차집이면 404 다', async () => {
+        bookRepo.findOne.mockResolvedValue(null);
+
+        const error = await service
+          .update(BOOK, WS, USER, { expectedRevision: 1 })
+          .catch((err: unknown) => err);
+
+        expect(error).toBeInstanceOf(NotFoundException);
+        expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('remove — 사용처 계산 (REQ-SOPBOOK-028)', () => {
@@ -401,6 +444,107 @@ describe('ProcedureBooksService', () => {
     });
   });
 
+  describe('findAll — 정렬 · 페이지 · 승인 상태 섞기', () => {
+    const OTHER = '00000000-0000-4000-8000-0000000000b2';
+    const latestRow = {
+      id: 'ver-1',
+      procedure_book_id: BOOK,
+      version: 1,
+      approved_at: NOW,
+      approved_by: USER,
+      services: [],
+      warning_count: 0,
+      embedding_config_id: 'cfg-1',
+      embedding_model: 'm',
+      source_revision: 3,
+    };
+
+    function listQb(books: ProcedureBook[], total: number) {
+      const qb = queryBuilderMock({ getManyAndCount: [books, total] });
+      bookRepo.createQueryBuilder.mockReturnValue(qb);
+      return qb;
+    }
+
+    it('허용 목록 밖 sort 는 updated_at 으로 돌리고 id 로 동순위를 가른다', async () => {
+      const qb = listQb([], 0);
+
+      await service.findAll(WS, { sort: 'constructor', order: 'asc' });
+
+      expect(qb.calls).toContainEqual({
+        method: 'orderBy',
+        args: ['pb.updated_at', 'ASC'],
+      });
+      expect(qb.calls).toContainEqual({
+        method: 'addOrderBy',
+        args: ['pb.id', 'ASC'],
+      });
+    });
+
+    it('허용한 sort 와 기본 order(desc)를 쓰고 page · limit 으로 건너뛴다', async () => {
+      const qb = listQb([], 45);
+
+      const result = await service.findAll(WS, {
+        sort: 'name',
+        page: 3,
+        limit: 20,
+      });
+
+      expect(qb.calls).toContainEqual({
+        method: 'orderBy',
+        args: ['pb.name', 'DESC'],
+      });
+      expect(qb.calls).toContainEqual({ method: 'skip', args: [40] });
+      expect(qb.calls).toContainEqual({ method: 'take', args: [20] });
+      expect(result.pagination).toEqual({
+        page: 3,
+        limit: 20,
+        totalItems: 45,
+        totalPages: 3,
+      });
+    });
+
+    it('검색어는 이름 ILIKE 로 건다', async () => {
+      const qb = listQb([], 0);
+
+      await service.findAll(WS, { search: '환불' });
+
+      expect(qb.calls).toContainEqual({
+        method: 'andWhere',
+        args: ['pb.name ILIKE :search', { search: '%환불%' }],
+      });
+    });
+
+    it('빈 결과면 승인 버전을 조회하지 않는다', async () => {
+      listQb([], 0);
+
+      const result = await service.findAll(WS, {});
+
+      expect(result.data).toEqual([]);
+      expect(versionRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('승인 버전이 있는 책과 없는 책을 섞어 각각 매핑한다', async () => {
+      listQb(
+        [
+          makeBook({ id: BOOK, draftRevision: 4 }),
+          makeBook({ id: OTHER, name: '새 책', draftRevision: 1 }),
+        ],
+        2,
+      );
+      versionRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ getRawMany: [latestRow] }),
+      );
+
+      const result = await service.findAll(WS, {});
+
+      expect(result.data.map((b) => b.id)).toEqual([BOOK, OTHER]);
+      expect(result.data[0].latestVersion?.version).toBe(1);
+      expect(result.data[0].hasUnapprovedChanges).toBe(true);
+      expect(result.data[1].latestVersion).toBeNull();
+      expect(result.data[1].hasUnapprovedChanges).toBe(false);
+    });
+  });
+
   describe('findById — 상세의 승인 상태', () => {
     const latestRow = {
       id: 'ver-3',
@@ -428,7 +572,7 @@ describe('ProcedureBooksService', () => {
       expect(detail.hasUnapprovedChanges).toBe(false);
       expect(detail.embeddingConfigured).toBe(true);
       expect(detail.draft).toEqual({
-        definition: emptyDefinition(),
+        definition: createEmptyProcedureBookDefinition(),
         revision: 3,
       });
     });

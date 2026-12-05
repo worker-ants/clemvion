@@ -21,6 +21,7 @@ export {
   type ValueExpression,
 } from './procedure-book-definition.schema';
 export {
+  createEmptyProcedureBookDefinition,
   normalizeProcedureBookDefinition,
   type NormalizeProcedureBookResult,
 } from './procedure-book-definition';

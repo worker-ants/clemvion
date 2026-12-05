@@ -4,6 +4,8 @@ import express, {
   type Response,
 } from 'express';
 import request from 'supertest';
+import { RequestMethod } from '@nestjs/common';
+import { ProcedureBooksController } from '../modules/sop/procedure-books/procedure-books.controller';
 import { createGlobalBodyParsers } from './hooks-body-parser';
 import {
   createProcedureBookBodyParser,
@@ -41,6 +43,48 @@ describe('isLargeProcedureBookRequest — 1MB 한도를 거는 요청 (REQ-SOPBO
   it('한도는 1 MiB 이고 경로는 /api/procedure-books 다', () => {
     expect(PROCEDURE_BOOK_MAX_BODY_BYTES).toBe(1024 * 1024);
     expect(PROCEDURE_BOOK_ROUTE_PREFIX).toBe('/api/procedure-books');
+  });
+});
+
+describe('컨트롤러 라우트와 한도 표의 일치', () => {
+  const controllerPath = Reflect.getMetadata(
+    'path',
+    ProcedureBooksController,
+  ) as string;
+  const proto = ProcedureBooksController.prototype as unknown as Record<
+    string,
+    unknown
+  >;
+  const routes = Object.getOwnPropertyNames(proto)
+    .filter((name) => name !== 'constructor')
+    .map((name) => ({
+      name,
+      method: Reflect.getMetadata('method', proto[name] as object) as
+        RequestMethod | undefined,
+      path: Reflect.getMetadata('path', proto[name] as object) as
+        string | undefined,
+    }))
+    .filter((route) => route.method !== undefined);
+
+  it('컨트롤러 prefix 는 파서를 거는 prefix 와 같다 (전역 prefix api)', () => {
+    expect(`/api/${controllerPath}`).toBe(PROCEDURE_BOOK_ROUTE_PREFIX);
+  });
+
+  it('본문을 받는 POST · PATCH 라우트는 1MB 한도 표에 있고, 그 밖의 라우트는 없다', () => {
+    // 1MB 를 받는 라우트는 만들기 · 초안 저장 · 가져오기 · 검증 요청이다. 새 쓰기 라우트를 더하면 이 목록도 함께 고친다.
+    const LARGE = new Set(['create', 'update']);
+    expect(routes.map((r) => r.name)).toEqual(
+      expect.arrayContaining([...LARGE, 'findAll', 'remove']),
+    );
+    for (const route of routes) {
+      const method = RequestMethod[route.method as RequestMethod];
+      const routePath = (route.path ?? '/').replace(/^\/?/, '/');
+      const path = routePath.replace(/:[A-Za-z]+/g, ID).replace(/^\/$/, '/');
+      expect({
+        route: route.name,
+        large: isLargeProcedureBookRequest(method, path),
+      }).toEqual({ route: route.name, large: LARGE.has(route.name) });
+    }
   });
 });
 
