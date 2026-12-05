@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-STATE"
 title: "웹채팅 위젯 — 대화 상태"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "c41458e086387f3867965885d848a59e716f11a16583f5f67f7f40cc5efe3f4c"
+content_hash: "597edb1b777b88cc51c242829f5d9276eab39e48e332b08863dde6af4e53871f"
 read_as: "approved_fallback"
 task: "CLE-T-1825BB"
 source_paths: []
-mirror_sha256: "0541b349c3469d428100944e77772e37cd7a32ac856f5ac1df81c6f309a647f8"
-etag: "sha256-6795a726629c2cd74389a4bfc02dc9b12aaca011ecbef40b631efb63aa861dc7"
+mirror_sha256: "e636da00daddfe4c183d1e6ed61432bb1d9a528d5a9c53632399f749b23f3771"
+etag: "sha256-e88e4d03698efb64e7e014bd6d6d57a4f943c9c63fce0b42e9e1c6c5cc7b2397"
 ---
 ## 개요
 
@@ -118,11 +118,11 @@ iframe 이 일시 중지되거나 네트워크가 잠깐 끊겨 SSE 가 끊기�
 | 패널 펼침 | `collapsed` / `open` | `open` / `close` | 위 상태 그림의 접힘↔패널 축 |
 
 - 두 축은 독립이다. `hide` 뒤의 `open` 은 효과가 없다. 먼저 `show` 해야 한다.
-- `blocked` 는 두 축과 무관한 정책 거부 상태이고 위젯 안에서는 복구할 수 없다. 호스트 `show` 로도 풀리지 않는다. 호스트가 되돌릴 수 있는 `hidden` 과 다르다. 원인은 셋이다.
+- `blocked` 는 두 축과 무관한 정책 거부 상태이고 위젯이 스스로 풀지 않는다. 호스트 `show` 로도 풀리지 않는다. 호스트가 되돌릴 수 있는 `hidden` 과 다르다. 원인은 셋이다.
   - 임베드 불허([웹채팅 보안](CLE-WEBCHAT-SECURITY.md)).
   - 임베드 설정의 `identityRequired` 가 `true` 인데 부팅 설정에 `identity` 가 없음. 런처를 그리지 않는다.
   - 시작 요청이 `401 WEBCHAT_IDENTITY_INVALID` 를 받음.
-- 고객 식별 때문에 `blocked` 가 됐으면 호스트가 `shutdown` 뒤 올바른 `identity` 로 다시 `boot` 한다. 두 원인의 판정은 [웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)이 정한다.
+- 풀리는 길은 원인마다 다르다. 임베드 불허면 allowlist 를 고친 뒤 호스트가 `wc:boot` 를 다시 보낼 때 위젯이 다시 판정한다. 고객 식별 때문이면 같은 iframe 에서는 풀리지 않는다. 호스트가 `shutdown` 뒤 올바른 `identity` 로 다시 `boot` 해야 한다. 고객 식별 두 원인의 판정은 [웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)이 정한다.
 - `updateProfile(profile)` 은 부팅 `profile` 에 얕게(shallow) 합쳐져 다음 워크플로우 시작(패널 열기·새 대화)의 웹훅 페이로드 `profile` 에 반영된다. 진행 중인 실행에 이미 보낸 profile 은 바꾸지 않는다. 웹훅 페이로드는 시작할 때 한 번만 보내고 EIA 에 다시 보내는 표면이 없다. 시작 전 빈 세션에서 갱신하면 첫 시작에 그대로 반영된다. `updateProfile` 은 `identity` 를 바꾸지 않는다. 회원이 바뀌면 호스트가 바뀐 `identity` 로 `boot` 를 다시 보낸다.
 - 호스트 `sendMessage` 의 위젯 쪽 처리는 [미결 사항](CLE-WEBCHAT-WIDGET.md#미결-사항) 참조.
 
@@ -130,7 +130,7 @@ iframe 이 일시 중지되거나 네트워크가 잠깐 끊겨 SSE 가 끊기�
 
 ### 가시성과 패널을 두 축으로 나누고 updateProfile 은 소급하지 않는다
 
-런처 가시성(`show`·`hide`)과 패널 펼침(`open`·`close`)을 독립인 두 축으로 둔 것은 [웹채팅 SDK](CLE-WEBCHAT-SDK.md)에서 합의한 결정을 위젯 쪽에 반영한 것이다. 호스트가 "위젯을 페이지에서 완전히 숨김" 과 "런처는 두고 패널만 접음" 을 따로 제어해야 하기 때문이다. `updateProfile` 을 다음 시작에만 반영하고 진행 중 실행에 소급하지 않는 것은 웹훅 페이로드가 시작 때 한 번이라는 EIA 표면 제약을 따른 것이다. 진행 중 실행의 profile 을 고치려면 EIA 표면을 넓혀야 해서 이 영역 밖으로 뺐다. `blocked` 는 두 축과 무관한 복구 불가 상태로 따로 두어 호스트 제어(`hidden`)와 섞이지 않게 했다.
+런처 가시성(`show`·`hide`)과 패널 펼침(`open`·`close`)을 독립인 두 축으로 둔 것은 [웹채팅 SDK](CLE-WEBCHAT-SDK.md)에서 합의한 결정을 위젯 쪽에 반영한 것이다. 호스트가 "위젯을 페이지에서 완전히 숨김" 과 "런처는 두고 패널만 접음" 을 따로 제어해야 하기 때문이다. `updateProfile` 을 다음 시작에만 반영하고 진행 중 실행에 소급하지 않는 것은 웹훅 페이로드가 시작 때 한 번이라는 EIA 표면 제약을 따른 것이다. 진행 중 실행의 profile 을 고치려면 EIA 표면을 넓혀야 해서 이 영역 밖으로 뺐다. `blocked` 는 두 축과 무관하고 위젯이 스스로 풀지 않는 상태로 따로 두어 호스트 제어(`hidden`)와 섞이지 않게 했다.
 
 ### 패널을 열 때 워크플로우를 시작한다 (첫 입력 때 시작 기각)
 
@@ -175,3 +175,11 @@ iframe 이 일시 중지되거나 네트워크가 잠깐 끊겨 SSE 가 끊기�
 - **Form 검증 실패는 입력값을 남긴다**: `400 VALIDATION_ERROR` 뒤에도 실행은 입력 대기로 남는다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 값을 지우면 사용자가 처음부터 다시 채워야 한다.
 
 Form 검증 실패 문구(`details[].message`)는 서버 원문을 보이지 않는다는 원칙의 예외로 두고 받은 그대로 보인다. 2026-11-12 사람 결정(NERV 질문 `01a1d025-512d-70ef-9fcf-94334d80d79e`)이다. 기각한 대안은 `details[].code` 로 catalog 문구를 고르는 것이다. 서버는 검증 규칙마다 다른 문장을 보내지만 `details[].code` 는 늘 `INVALID_FIELD` 하나다. 그래서 이 대안을 쓰면 "입력값을 확인해 주세요" 같은 일반 문구 하나만 남아 어떤 규칙에 걸렸는지와 문장에 적힌 한도를 잃는다.
+
+### 고객 식별 실패도 `blocked` 로 둔다 (별도 상태 기각)
+
+고객 식별 차단은 새 상태를 만들지 않고 임베드 불허와 같은 `blocked` 에 둔다. 사용자가 보는 결과가 같기 때문이다. 둘 다 런처를 그리지 않고 대화를 시작하지 않으며 호스트 `show` 로도 풀리지 않는다. 원인은 차단 사유 코드(`origin_not_allowed` · `identity_required` · `identity_invalid`)로 가른다. 이 코드는 위젯 안에서만 쓰는 값이고 서버 응답의 `details.reason` 과 다르다.
+
+원인마다 다른 것은 호스트가 할 일이다. 임베드 불허는 allowlist 를 고친 뒤 `wc:boot` 를 다시 보내면 위젯이 다시 판정한다. 운영 콘솔 미리보기가 이 경로를 쓴다. 고객 식별 차단은 같은 iframe 에서는 풀리지 않고 호스트가 `shutdown` 뒤 새로 `boot` 해야 풀린다([웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)). 막힌 iframe 에는 거부된 서명이나 로그아웃 전 회원의 서명이 남아 있을 수 있다. 그 설정으로 다시 시작하지 않으려고 이렇게 정했다.
+
+기각한 대안은 고객 식별 전용 상태를 따로 두는 것이다. 호스트가 할 일은 상태 이름이 아니라 차단 사유에 따라 달라진다. 그래서 상태를 늘려도 화면은 같고 리듀서 · 렌더 분기만 늘어난다.

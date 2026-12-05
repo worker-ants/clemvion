@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SDK"
 title: "웹채팅 SDK"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-WCSDK-001", "REQ-WCSDK-002", "REQ-WCSDK-003", "REQ-WCSDK-004", "REQ-WCSDK-005", "REQ-WCSDK-006", "REQ-WCSDK-007", "REQ-WCSDK-008", "REQ-WCSDK-009", "REQ-WCSDK-010", "REQ-WCSDK-011", "REQ-WCSDK-012", "REQ-WCSDK-013", "REQ-WCSDK-014", "REQ-WCSDK-015", "REQ-WCSDK-016", "REQ-WCSDK-017", "REQ-WCSDK-018", "REQ-WCSDK-019", "REQ-WCSDK-020", "REQ-WCSDK-021", "REQ-WCSDK-022", "REQ-WCSDK-023", "REQ-WCSDK-024", "REQ-WCSDK-025", "REQ-WCSDK-026", "REQ-WCSDK-027", "REQ-WCSDK-028"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "f9333c01ed8370e6072e678e19e5e09e9c18ee148944c7df2e20927c4b4769e7"
+content_hash: "6e47041d8334b27380a5a22607e24299afa30d89db00d844b0cc6e3453780db5"
 read_as: "approved_fallback"
 task: "CLE-T-1825BB"
 source_paths: ["spec/7-channel-web-chat/2-sdk.md"]
-mirror_sha256: "aa0e2576f5ca04bca343ab56f3a45bea1e99f2c14de139a2a9fb7c94368879a2"
-etag: "sha256-252d7cc3edb851902d358d41f98ee9e25add1ec177658148ff667d0350385d38"
+mirror_sha256: "c253a626451eb9852702f0ab51f58d736892627afee897247c1891362d7c59b3"
+etag: "sha256-8438f56f61ee421f7ba7966c8721b6936700f30e9b3e0b4a42036c5b4c740142"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/2-sdk.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -132,6 +132,7 @@ chat.shutdown();
 - **`wc:boot` 재전송(멱등 재설정)**: 호스트는 iframe 을 다시 만들지 않고 `wc:boot` 을 다시 보내 부팅 설정(외형·콘텐츠)을 바꿀 수 있다. 위젯은 마지막 `wc:boot` 의 설정을 적용한다. 같은 `triggerEndpointPath` 로 다시 부팅하면 진행 중인 실행을 중복으로 시작하지 않는다(즉시 시작 가드와 세션 복원, [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)).
   - 예외: `apiBase` 가 바뀐 재부팅. 위젯 세션은 발급 주소에 묶여 있어 복원하지 않고 버린 뒤 새로 시작한다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)). 같은 `triggerEndpointPath` 라도 주소가 다르면 "중복 시작 없음" 보장 대상이 아니다. 옛 주소의 토큰을 새 주소로 보내지 않는 것이 먼저다.
   - 예외: `identity.userId` 가 바뀐 재부팅(로그아웃 · 로그인 · 회원 변경). 위젯 세션은 시작 때 보낸 `userId` 에 묶여 있어 복원하지 않고 버린다. 확립된 대화면 이전 실행에 best-effort `cancel` 을 보낸다. 같은 `userId` 의 재부팅은 대화를 유지하고 새 서명을 다음 시작에 쓴다. 기준은 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)이다.
+  - 예외: 고객 식별 때문에 `blocked` 가 된 위젯은 재전송으로 풀리지 않는다. `identityRequired` 인데 `identity` 가 없거나 시작 요청의 서명이 거부된 경우다. 호스트가 `shutdown()` 뒤 올바른 `identity` 로 다시 `boot` 한다. 임베드 불허로 막혔으면 임베드 허용 도메인을 고친 뒤 호스트가 `wc:boot` 를 다시 보낼 때 위젯이 다시 판정한다. 차단 원인의 판정은 [웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)이, 차단 상태는 [웹채팅 위젯 상태](CLE-WEBCHAT-WIDGET-STATE.md#가시성profile-갱신차단)가 정한다.
   - `locale` 은 부팅 때 한 번 정하므로 재전송만으로는 UI 언어가 바뀌지 않는다. iframe 을 다시 마운트해야 한다.
   - 운영 콘솔 라이브 미리보기는 외형 폼이 바뀌면 이 경로로 다시 보낸다. 인스턴스나 `locale` 이 바뀔 때만 iframe 을 다시 마운트한다.
   - 첫 `wc:boot` 의 origin 만 호스트로 고정되므로 재전송도 같은 origin 에서 와야 한다.
