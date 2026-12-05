@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "b242026f24c816d9320b3745601fccab12aaf56e4101a4969929894e0a21edae"
-read_as: "task_basis"
-task: "CLE-T-652X3A"
+content_hash: "5864c3c2ea2ec3ff038ad9836354144fad433c4698a6000a53d16374b177a4be"
+read_as: "approved_fallback"
+task: "CLE-T-BCNZH6"
 source_paths: []
-mirror_sha256: "5e663794bd641337a9a811853f53e929992ccacb231631dbc413ae22572976ec"
-etag: "sha256-67f4988d74e1c0cc521e4725848a62587c8b66f82331bf4a3a3b4fa06e24e66e"
+mirror_sha256: "f8d232d68a3f6cd0674009755566ce482c71442164300f732f6bb03655bfa0bf"
+etag: "sha256-16affe0736bdb3090635a799f421b7f8b809ab94f576db7ac9c3b60e6a55cbee"
 ---
-> 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환이 있다. 4~6단계는 미구현)
+> 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로가 있다. 5 · 6단계는 미구현)
 
 ## 개요
 
@@ -68,7 +68,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ### HTTP Request 노드에만 있는 것
 
-전송 경로는 `integration/http-request/` 의 `http-request.handler.ts` · `http-credentials.ts` · `http-redirect.ts` 에 한 벌 있다. 자격 증명 해석 · 리다이렉트 · URL · 헤더 · 본문 조립 · SSRF 차단(`common/utils/ssrf/`) · 시간 한도와 취소 신호 연결이 여기 있다. 동작의 정본은 [HTTP Request 노드 실행](CLE-NODE-HTTP-EXEC.md)이다.
+4단계 전에는 전송 경로가 `integration/http-request/` 의 `http-request.handler.ts` · `http-credentials.ts` · `http-redirect.ts` 에 한 벌 있었다. 자격 증명 해석 · 리다이렉트 · URL · 헤더 · 본문 조립 · SSRF 차단(`common/utils/ssrf/`) · 시간 한도와 취소 신호 연결이 거기 있었다. 4단계에서 이 일을 `_ops/http-operation.ts` 로 옮기고 `http-credentials.ts` · `http-redirect.ts` 를 `_ops/` 로 옮겼다. 노드 핸들러에는 설정 해석과 출력 조립이 남는다. 동작의 정본은 [HTTP Request 노드 실행](CLE-NODE-HTTP-EXEC.md)이다.
 
 ## 층의 경계
 
@@ -114,6 +114,12 @@ type OpTarget =
       declaredEffect?: 'read' | 'write' }
   | { service: 'http'; request: HttpOpRequest; baseUrlOnly?: boolean;
       declaredEffect?: 'read' | 'write' };
+
+interface HttpOpRequest {
+  method: string; url: string; query?: Record<string, string>;
+  headers?: Record<string, string>; body?: unknown;
+  bodyType?: string; responseType?: string; followRedirects?: boolean;
+}
 
 interface OpContext {
   nodeExecutionId?: string; workflowId?: string; nodeId?: string | null;
@@ -161,10 +167,11 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 - `target` 은 서비스 유형, operation ID(HTTP 는 요청), 평가가 끝난 인자다. `ctx` 는 기록 · 판정 · 중단에 쓰는 맥락이고 `nodeId` 는 서버 경고 로그에만 싣는다.
 - `begin` 은 통합 없이 operation 을 찾고 `api` 와 `effect` 를 정한다. 모르는 operation 은 `*_UNKNOWN_OPERATION` 실패다. `resource` 를 주면 그 resource 안에서만 찾는다.
 - `validate` 는 필수 필드 · 제약 · 페이지 입력을 본다. 필수 필드 · 제약 실패에는 `invalidInput` 을 싣는다. HTTP 는 늘 통과한다.
-- `attach` 는 유형 · 연결 상태를 본다(`INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED`). HTTP 는 여기서 자격 증명도 해석한다. 노드의 모의 미리보기에 `base_url` 을 이은 URL 이 들어가기 때문이다.
-- `send` 는 자격 증명 완전성 확인, 조립과 외부 호출, 활동 로그를 한다. HTTP 는 통합 없이도 보낸다(인증 `none` · `custom`). 그때는 활동 로그가 없다.
+- `attach` 는 유형 · 연결 상태를 본다(`INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED`). HTTP 는 여기서 자격 증명을 해석하고 완전성도 본다. 노드의 모의 미리보기에 `base_url` 을 이은 URL 이 들어가기 때문이다.
+- `send` 는 자격 증명 완전성 확인, 조립과 외부 호출, 활동 로그를 한다. HTTP 는 통합 없이도 보낸다(인증 `none` · `custom`). 그때는 `attach` 를 부르지 않고 활동 로그도 없다.
+- `HttpOpRequest` 는 평가가 끝난 요청이다. `url` 이 상대 경로면 붙인 통합의 `base_url` 에 잇는다. `headers` 는 통합의 `default_headers` 위, 자격 증명 헤더 아래에 놓인다. `GET` · `HEAD` 에는 본문을 싣지 않는다. `followRedirects` 가 없으면 통합을 붙였을 때만 리다이렉트를 따라간다. HTTP 호출의 `api` 는 `label` 이 없고 `path` 가 query 를 뺀 `host+path` 다.
 - 조립한 operation 경로에 자리표시자가 남으면 보내지 않고 `INTEGRATION_CALL_FAILED`(`requestSent: false`)를 돌려주고 활동 로그에 한 줄 남긴다. 메시지 접두 `*_UNRESOLVED_PATH_PARAM:` 는 코드가 아니다.
-- `baseUrlOnly` 이면 이은 URL 의 origin 이 연결의 `base_url` origin 과 같아야 한다. 다르거나 `base_url` 이 없으면 보내지 않고 `HTTP_ORIGIN_MISMATCH`(`requestSent: false`)를 돌려준다. 통합이 붙어 있으면 활동 로그에 한 줄 남긴다. SOP 의 HTTP 바인딩이 쓴다. 4단계 구현 전이라 아직 내지 않는다(카탈로그 등재는 NERV Task `CLE-T-MBCGZ6`).
+- `baseUrlOnly` 이면 이은 URL 의 origin 이 연결의 `base_url` origin 과 같아야 한다. 다르거나 `base_url` 이 없으면 보내지 않고 `HTTP_ORIGIN_MISMATCH`(`requestSent: false`)를 돌려준다. 통합이 붙어 있으면 활동 로그에 한 줄 남긴다. SOP 의 HTTP 바인딩이 쓴다. 판정은 `send` 에서 하므로 모의로 대신한 호출은 판정하지 않는다. 리다이렉트 홉의 origin 은 보지 않고 홉마다 사설망 차단만 다시 본다. 코드는 [에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)에 있다.
 - `timeoutMs` 는 요청 한 번의 한도다(기본 30초). 429 대기와 재시도까지 묶은 한도는 호출자가 `signal` 로 건다. SOP 실행기는 `timeoutMs` 를 넘기지 않고 30초 시한을 `signal` 에 싣는다.
 - `rules` 는 에러 코드 규칙이다. 기본값은 `'node'` 이고 브리지만 `'tool'` 을 넘긴다([결과와 에러 「도구 경로 규칙」](CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)).
 - `rateLimitRetry` 와 `retryAfterMs` 는 [결과와 에러 「다시 보내기」](CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기)가 정한다.
@@ -183,7 +190,7 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 
 ### 6단계 계약과 맞물리는 방식
 
-1 · 2단계는 호출자, 3단계는 `attach`, 4단계(자격 증명 완전성 · 쇼핑몰 식별자 형식)와 5단계는 `send`, 6단계 활동 로그는 실행 층이 맡는다.
+1 · 2단계는 호출자, 3단계는 `attach`, 4단계(자격 증명 완전성 · 쇼핑몰 식별자 형식)와 5단계는 `send`, 6단계 활동 로그는 실행 층이 맡는다. HTTP 는 자격 증명 완전성을 `attach` 에서 본다.
 
 `IntegrationHandlerBase` 의 `assertUsable` · `logUsage` 는 실행 층의 같은 규칙을 부르는 얇은 함수로 남긴다. 실행 층을 쓰지 않는 다른 통합 노드가 계속 쓰기 때문이다.
 
@@ -251,8 +258,8 @@ flowchart LR
 | 브리지가 기록을 기다리지 않고 도구 결과를 돌려준다 | 브리지 고정 테스트의 기록 대기 확인(성공 · HTTP 실패 · 전송 실패) |
 | 에러 코드가 바뀌어 워크플로우 분기가 깨진다 | 코드 표 테스트, 노드 출력 비교 |
 | 브리지의 도구 경로 코드가 노드 코드로 바뀐다 | 브리지 고정 테스트의 코드 표(401 · 403 · 429 응답, 분류되지 않은 예외)와 도구 결과 비교 |
-| 자격 증명이 모의 미리보기 · 에러 · 로그에 실린다 | `http-credentials.spec.ts` · `http-request.handler.spec.ts` 의 가림 테스트를 실행 층 테스트로 옮긴다 |
-| SSRF 차단이 빠진다 | `common/utils/ssrf/` 테스트, `http-request.connect-guard.spec.ts` · `http-redirect.spec.ts` |
+| 자격 증명이 모의 미리보기 · 에러 · 로그에 실린다 | `_ops/http-operation.spec.ts` · `_ops/http-credentials.spec.ts` 의 가림 테스트. 4단계에서 노드 테스트의 것을 옮겼다 |
+| SSRF 차단이 빠진다 | `common/utils/ssrf/` 테스트, `http-request.connect-guard.spec.ts` · `_ops/http-redirect.spec.ts` |
 | 시한 · 취소 · 요청 한도 초과가 뒤섞인다 | `TimeoutError` 이유, `AbortError` 이유(`ServerAbortReason` 포함), `timeoutMs` 초과로 각각 끊는 테스트. 시한은 결과와 행 한 줄이고 세지 않는다. 취소는 다시 던지고 행이 없다. 한도 초과는 전송 실패로 센다 |
 | operation 을 잘못 찾는다 | 서비스마다 operation ID 가 유일하고 경로 자리표시자 필드가 필수인지 보는 메타데이터 테스트 |
 | 노드 · 브리지의 429 재전송이 꺼진다 | 옵션 없이 부른 클라이언트가 429 에 2번 다시 보내는지 보는 테스트 |
@@ -262,7 +269,8 @@ flowchart LR
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/ops-pin/` (1단계 고정 테스트와 공용 입력)
-- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider)
+- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider, 4단계 HTTP 전송 경로 `http-operation.ts` · `http-credentials.ts` · `http-redirect.ts`)
+- `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (4단계 HTTP Request 노드의 설정 해석과 출력 조립)
 - `codebase/backend/src/nodes/integration/_base/operation-node.ts` (노드 쪽 호출 순서와 출력 모양)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (3단계 브리지 쪽 호출 순서와 도구 결과 모양)
 - `codebase/backend/src/modules/execution-engine/handlers/node-handler-dependencies.provider.ts` (3단계 실행 층을 브리지에 넘기는 곳)
@@ -307,6 +315,16 @@ dry-run · 입력 검사 · 통합 얻기의 순서가 호출자마다 다르다
 - 차단 코드는 차단 판정에만 쓴다([통합 노드 공통](CLE-NODE-INT-COMMON.md) 규칙 9). origin 이탈은 주소 판정이 아니라 연결 범위를 벗어난 구성 문제라서 [에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md) 규칙 6 대로 새 코드를 만든다.
 - `base_url` 이 없으면 이을 origin 이 없어 어느 URL 도 연결 범위 안에 들지 못한다. 그래서 같은 코드다.
 - 기각한 안: `HTTP_BLOCKED` 를 쓰고 규칙 9 에 예외를 더한다. 예외가 리다이렉트 한도 초과에 이어 둘이 되고 활동 로그에서 사설망 차단과 구성 문제가 섞인다.
+
+### HTTP 는 자격 증명 완전성을 `attach` 에서 본다
+
+결정일: 2026-12-05
+
+Cafe24 · MakeShop 은 자격 증명 완전성을 `send` 에서 보지만 HTTP 는 `attach` 에서 본다.
+
+- HTTP Request 노드는 dry-run 모의 출력 전에 `attach` 한다. 모의 미리보기에 `base_url` 을 이은 URL 이 들어가서 자격 증명을 그때 해석해야 한다.
+- 자격 증명 해석과 완전성 확인은 옮기기 전부터 한 함수(`resolveHttpCredentials`)가 한다. 값이 빠지면 해석 결과 대신 실패를 돌려주므로 둘을 나눌 수 없다.
+- 노드 출력 코드와 활동 로그 행은 그대로다(1단계 고정 테스트).
 
 ### 채워지지 않은 경로 자리표시자는 조립에서 거른다
 

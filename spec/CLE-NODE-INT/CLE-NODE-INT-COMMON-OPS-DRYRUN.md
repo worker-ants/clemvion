@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-DRYRUN"
 title: "통합 operation 실행 층 — dry-run 과 응답 필드"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "0a2dfb9eb1a05e40b95719f62ba831e7501dfcf9ea8cb193e0a604a0bf5ee6d3"
+content_hash: "cb8814843a6e842fb980a4a39d3952952179f469a0d708a428bc73c5745405e1"
 read_as: "approved_fallback"
 task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "9d16657df2ff97ee2a73842cb57d3e01f2ba1513a9a570b0ac0e5b31d6ff1b73"
-etag: "sha256-71164f7cfa252e418f7b32cd6f46cb0a2c4c2d52a289ae25fa5cdec9990ab1b8"
+mirror_sha256: "214fea2230f9d16d24394ff37946162814f4cee382457e99105f825d3182447b"
+etag: "sha256-91b92afd9e37ec652a6e6d57a94121bfa4d552595e8f2b0d648bbaf5050df09b"
 ---
-> 구현 상태: 부분 구현 (Cafe24 · MakeShop 의 `effect` 판정과 `off` · `writes` · `all` 모드가 있다. HTTP 판정(4단계)과 응답 필드 메타데이터(5단계)는 미구현)
+> 구현 상태: 부분 구현 (Cafe24 · MakeShop · HTTP 의 `effect` 판정과 `off` · `writes` · `all` 모드가 있다. 응답 필드 메타데이터(5단계)는 미구현)
 
 ## 개요
 
@@ -54,6 +54,7 @@ api-catalogs 의 응답 필드 표를 생성기로 런타임 메타데이터에 
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` (`effect` 와 `shouldMock` 판정)
+- `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 의 `effect` 판정)
 - `codebase/backend/src/nodes/core/dry-run.util.ts` (공통 부수효과 판정 함수 `isDryRunMockedOperation`)
 
 ## Rationale

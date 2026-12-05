@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-RESULT"
 title: "통합 operation 실행 층 — 결과와 에러"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "d44501af666991be2048ba7c3a953ad5b6abdb5b6144e27d0cef19bdb3db741c"
+content_hash: "a7a15db3715b6119a6da02adca1302507d9124766c2d64fe7df3bae39d48f439"
 read_as: "approved_fallback"
 task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "b04851abb0ce381c3d3647af0ffc6d2b5ad8a39bb7b480d8aed248b529dd3aff"
-etag: "sha256-704c30ddd2739e4b5fd4fbc1f9b236667e371a31914ce65f357adbbee3f9d7f6"
+mirror_sha256: "077667b8a8a9a3a1735d5308096654179e42c2aa8ba0996bd34d5e9f510e94b2"
+etag: "sha256-412d9a6af387dc6b62bebea47c1fe7c14b9401b64a696d4a5afce60e48710e0e"
 ---
-> 구현 상태: 부분 구현 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, 도구 경로 규칙, 권한 범위 판정이 있다. HTTP 전송 경로와 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 미구현)
+> 구현 상태: 부분 구현 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, HTTP 전송 경로의 결과 · 에러, 도구 경로 규칙, 권한 범위 판정이 있다. 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 미구현)
 
 ## 개요
 
@@ -38,6 +38,7 @@ etag: "sha256-704c30ddd2739e4b5fd4fbc1f9b236667e371a31914ce65f357adbbee3f9d7f6"
 - `fromResponse: true` 는 클라이언트가 예외 없이 2xx 밖의 응답을 돌려준 실패다. 이때 `response` 는 응답 본문이다. 브리지는 이 실패를 응답 본문을 담은 도구 결과로, 다른 실패를 `error` 를 담은 도구 결과로 옮긴다.
 - `invalidInput` 은 `validate` 가 필수 필드 · 조건부 제약에서 거절한 입력이다. 빠진 필드 목록(`missing`)이나 어긴 제약 문장(`violation`)을 싣는다. 브리지는 이 값으로 도구 결과를 만든다. 페이지 입력 거절에는 싣지 않는다.
 - `unclassified: true` 는 API 클라이언트가 분류하지 못한 예외다. 실행 층은 이 예외를 서버 경고 로그에 남긴다.
+- HTTP 전송 경로는 2xx 밖의 응답(따라가지 않은 3xx 포함)을 실패로 돌려주고 `status` · `response`(응답 본문) · 가린 응답 헤더를 싣는다. `fromResponse` 는 붙이지 않는다. 응답에는 응답 헤더를 받기까지, 실패에는 실패가 정해지기까지 걸린 시간(`durationMs`)을 싣는다. 실패의 `details` 에는 자격 증명을 가린 URL 과 method 가 늘 있다.
 
 ### 도구 경로 규칙
 
@@ -77,6 +78,8 @@ etag: "sha256-704c30ddd2739e4b5fd4fbc1f9b236667e371a31914ce65f357adbbee3f9d7f6"
 - `codebase/backend/src/nodes/integration/_ops/cafe24-operation.ts` (Cafe24 클라이언트 예외와 상태 코드 분류)
 - `codebase/backend/src/nodes/integration/_ops/makeshop-operation.ts` (MakeShop 클라이언트 예외와 상태 코드 분류)
 - `codebase/backend/src/nodes/integration/_ops/scope-status.ts` (권한 범위 판정)
+- `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 전송 경로의 결과 · 에러와 시한 · 취소 가르기)
+- `codebase/backend/src/nodes/integration/_ops/op-deadline.ts` (호출자 시한과 취소 가르기)
 
 ## Rationale
 
