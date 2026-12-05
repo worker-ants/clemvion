@@ -1,0 +1,499 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { Node } from '../../nodes/entities/node.entity';
+import { User } from '../../users/entities/user.entity';
+import { ModelConfigService } from '../../model-config/model-config.service';
+import {
+  normalizeProcedureBookDefinition,
+  PROCEDURE_BOOK_DEFINITION_INVALID,
+  PROCEDURE_BOOK_IN_USE,
+  PROCEDURE_BOOK_REVISION_CONFLICT,
+  type ProcedureBookDefinition,
+} from '../book';
+import { ProcedureBook } from './entities/procedure-book.entity';
+import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
+import { ProcedureBooksService } from './procedure-books.service';
+
+const WS = '00000000-0000-4000-8000-000000000001';
+const BOOK = '00000000-0000-4000-8000-0000000000b1';
+const USER = '00000000-0000-4000-8000-0000000000a1';
+const NOW = new Date('2026-12-05T00:00:00.000Z');
+
+function emptyDefinition(): ProcedureBookDefinition {
+  const result = normalizeProcedureBookDefinition({ formatVersion: 1 });
+  if (!result.ok) throw new Error('empty definition must normalize');
+  return result.definition;
+}
+
+function makeBook(over: Partial<ProcedureBook> = {}): ProcedureBook {
+  return {
+    id: BOOK,
+    workspaceId: WS,
+    name: 'CS 절차',
+    description: null,
+    draft: emptyDefinition(),
+    draftRevision: 3,
+    templateKey: null,
+    createdBy: USER,
+    updatedBy: USER,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...over,
+  };
+}
+
+/** 체인 끝(`terminal`)만 값을 돌려주고 나머지 호출은 자기 자신을 돌려주는 쿼리 빌더 대역. 호출 기록은 `calls` 에 남는다. */
+function queryBuilderMock(terminal: Record<string, unknown>) {
+  const calls: Array<{ method: string; args: unknown[] }> = [];
+  const qb: Record<string, unknown> = new Proxy(
+    {},
+    {
+      get(_target, prop: string) {
+        if (prop === 'calls') return calls;
+        if (prop === 'then') return undefined;
+        return (...args: unknown[]) => {
+          calls.push({ method: prop, args });
+          if (prop in terminal) return Promise.resolve(terminal[prop]);
+          return qb;
+        };
+      },
+    },
+  );
+  return qb as Record<string, unknown> & {
+    calls: Array<{ method: string; args: unknown[] }>;
+  };
+}
+
+function exceptionBody(error: unknown): Record<string, unknown> {
+  if (
+    error instanceof ConflictException ||
+    error instanceof NotFoundException ||
+    error instanceof BadRequestException
+  ) {
+    return error.getResponse() as Record<string, unknown>;
+  }
+  throw error;
+}
+
+describe('ProcedureBooksService', () => {
+  let service: ProcedureBooksService;
+  let bookRepo: {
+    findOne: jest.Mock;
+    create: jest.Mock;
+    save: jest.Mock;
+    createQueryBuilder: jest.Mock;
+  };
+  let versionRepo: { createQueryBuilder: jest.Mock };
+  let userRepo: { find: jest.Mock };
+  let nodeRepo: { createQueryBuilder: jest.Mock };
+  let modelConfigService: { findDefault: jest.Mock };
+  let manager: {
+    getRepository: jest.Mock;
+    delete: jest.Mock;
+  };
+  let lockedBookQb: ReturnType<typeof queryBuilderMock>;
+  let usageQb: ReturnType<typeof queryBuilderMock>;
+  let dataSource: { transaction: jest.Mock };
+
+  beforeEach(async () => {
+    bookRepo = {
+      findOne: jest.fn(),
+      create: jest.fn((partial: Partial<ProcedureBook>) => ({ ...partial })),
+      save: jest.fn(async (entity: Partial<ProcedureBook>) =>
+        makeBook({ ...entity, id: BOOK }),
+      ),
+      createQueryBuilder: jest.fn(),
+    };
+    versionRepo = {
+      createQueryBuilder: jest.fn(() => queryBuilderMock({ getRawMany: [] })),
+    };
+    userRepo = {
+      find: jest.fn(async () => [{ id: USER, name: '김편집' }]),
+    };
+    usageQb = queryBuilderMock({ getRawMany: [] });
+    nodeRepo = { createQueryBuilder: jest.fn(() => usageQb) };
+    modelConfigService = { findDefault: jest.fn(async () => null) };
+    lockedBookQb = queryBuilderMock({ getOne: makeBook() });
+    manager = {
+      getRepository: jest.fn((entity: unknown) => {
+        if (entity === ProcedureBook) {
+          return { createQueryBuilder: () => lockedBookQb };
+        }
+        if (entity === Node) {
+          return { createQueryBuilder: () => usageQb };
+        }
+        throw new Error('unexpected repository');
+      }),
+      delete: jest.fn(async () => ({ affected: 1 })),
+    };
+    dataSource = {
+      transaction: jest.fn(
+        async (work: (m: typeof manager) => Promise<unknown>) => work(manager),
+      ),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProcedureBooksService,
+        { provide: getRepositoryToken(ProcedureBook), useValue: bookRepo },
+        {
+          provide: getRepositoryToken(ProcedureBookVersion),
+          useValue: versionRepo,
+        },
+        { provide: getRepositoryToken(User), useValue: userRepo },
+        { provide: getRepositoryToken(Node), useValue: nodeRepo },
+        { provide: ModelConfigService, useValue: modelConfigService },
+        { provide: getDataSourceToken(), useValue: dataSource },
+      ],
+    }).compile();
+    service = module.get(ProcedureBooksService);
+  });
+
+  describe('create (REQ-SOPBOOK-001)', () => {
+    it('빈 정의의 초안과 revision 1 로 만들고 승인 버전은 만들지 않는다', async () => {
+      const detail = await service.create(WS, USER, { name: 'CS 절차' });
+
+      expect(bookRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: WS,
+          name: 'CS 절차',
+          description: null,
+          draft: emptyDefinition(),
+          draftRevision: 1,
+          templateKey: null,
+          createdBy: USER,
+          updatedBy: USER,
+        }),
+      );
+      expect(detail.latestVersion).toBeNull();
+      expect(detail.hasUnapprovedChanges).toBe(false);
+      expect(detail.updatedBy).toEqual({ id: USER, name: '김편집' });
+    });
+
+    it('없는 템플릿 키면 404 RESOURCE_NOT_FOUND 로 거절하고 저장하지 않는다 (REQ-SOPBOOK-004)', async () => {
+      const error = await service
+        .create(WS, USER, { name: 'CS', templateKey: 'no-such-template' })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(exceptionBody(error).code).toBe('RESOURCE_NOT_FOUND');
+      expect(bookRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('update — 초안 저장 (REQ-SOPBOOK-005 · 006 · 007)', () => {
+    it('expectedRevision 이 지금 값과 다르면 409 와 지금 revision 으로 거절한다', async () => {
+      const updateQb = queryBuilderMock({ execute: { raw: [], affected: 0 } });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne.mockResolvedValue(makeBook({ draftRevision: 5 }));
+
+      const error = await service
+        .update(BOOK, WS, USER, {
+          definition: { formatVersion: 1 },
+          expectedRevision: 4,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(exceptionBody(error)).toMatchObject({
+        code: PROCEDURE_BOOK_REVISION_CONFLICT,
+        details: { currentRevision: 5 },
+      });
+      // 조건부 UPDATE 가 지금 revision 을 조건으로 걸었다
+      const where = updateQb.calls.filter((c) => c.method === 'andWhere');
+      expect(where).toContainEqual({
+        method: 'andWhere',
+        args: ['draft_revision = :expectedRevision', { expectedRevision: 4 }],
+      });
+    });
+
+    it('조건부 UPDATE 가 0행이고 절차집도 없으면 404 다', async () => {
+      bookRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ execute: { raw: [], affected: 0 } }),
+      );
+      bookRepo.findOne.mockResolvedValue(null);
+
+      const error = await service
+        .update(BOOK, WS, USER, {
+          definition: { formatVersion: 1 },
+          expectedRevision: 1,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(exceptionBody(error).code).toBe('RESOURCE_NOT_FOUND');
+    });
+
+    it('구조가 틀린 정의는 400 과 틀린 위치 목록으로 거절하고 DB 를 건드리지 않는다', async () => {
+      const error = await service
+        .update(BOOK, WS, USER, {
+          definition: { formatVersion: 1, procedures: 'not-an-array' },
+          expectedRevision: 3,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      const body = exceptionBody(error);
+      expect(body.code).toBe(PROCEDURE_BOOK_DEFINITION_INVALID);
+      const details = body.details as { errors: Array<{ path: string }> };
+      expect(details.errors.length).toBeGreaterThan(0);
+      expect(details.errors.map((e) => e.path)).toContain('procedures');
+      expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('구조가 맞으면 검증 오류가 있어도 저장하고 revision 을 1 올린 뒤 검증 결과를 싣는다', async () => {
+      // 구조는 맞지만 안내 문서 ID 가 겹쳐 정의 검사가 오류(duplicate-id)를 낸다
+      const input = {
+        formatVersion: 1,
+        guides: [
+          { id: 'g.a', title: 'A', body: 'a' },
+          { id: 'g.a', title: 'B', body: 'b' },
+        ],
+      };
+      const normalized = normalizeProcedureBookDefinition(input);
+      if (!normalized.ok) throw new Error('fixture must normalize');
+      const saved = makeBook({
+        draftRevision: 4,
+        draft: normalized.definition,
+      });
+      const updateQb = queryBuilderMock({
+        execute: { raw: [{ id: BOOK }], affected: 1 },
+      });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne.mockResolvedValue(saved);
+
+      const result = await service.update(BOOK, WS, USER, {
+        definition: input,
+        expectedRevision: 3,
+      });
+
+      const setCall = updateQb.calls.find((c) => c.method === 'set');
+      expect(setCall?.args[0]).toMatchObject({
+        draft: normalized.definition,
+        updatedBy: USER,
+      });
+      // revision 증가는 SQL 식으로 한다(읽고 더해 쓰지 않는다)
+      const draftRevision = (setCall?.args[0] as Record<string, unknown>)
+        .draftRevision as () => string;
+      expect(draftRevision()).toBe('draft_revision + 1');
+      expect(result.draft.revision).toBe(4);
+      expect(result.check.ok).toBe(false);
+      expect(result.check.issues).toContainEqual(
+        expect.objectContaining({
+          severity: 'error',
+          code: 'duplicate-id',
+          kind: 'guide',
+          target: 'g.a',
+        }),
+      );
+    });
+
+    it('이름만 바꾸면 revision 을 올리지 않는다', async () => {
+      const updateQb = queryBuilderMock({
+        execute: { raw: [{ id: BOOK }], affected: 1 },
+      });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne.mockResolvedValue(makeBook({ name: '새 이름' }));
+
+      const result = await service.update(BOOK, WS, USER, { name: '새 이름' });
+
+      const setCall = updateQb.calls.find((c) => c.method === 'set');
+      expect(setCall?.args[0]).toEqual({ name: '새 이름', updatedBy: USER });
+      expect(result.name).toBe('새 이름');
+      expect(result.draft.revision).toBe(3);
+    });
+  });
+
+  describe('remove — 사용처 계산 (REQ-SOPBOOK-028)', () => {
+    it('SOP 에이전트 노드가 참조하면 409 와 워크플로우별로 묶은 사용처로 거절하고 지우지 않는다', async () => {
+      usageQb = queryBuilderMock({
+        getRawMany: [
+          {
+            workflow_id: 'wf-a',
+            workflow_name: '주문 문의',
+            node_id: 'n-1',
+            node_label: 'SOP 1',
+          },
+          {
+            workflow_id: 'wf-a',
+            workflow_name: '주문 문의',
+            node_id: 'n-2',
+            node_label: 'SOP 2',
+          },
+          {
+            workflow_id: 'wf-b',
+            workflow_name: '배송 문의',
+            node_id: 'n-3',
+            node_label: 'SOP',
+          },
+        ],
+      });
+
+      const error = await service.remove(BOOK, WS).catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(exceptionBody(error)).toMatchObject({
+        code: PROCEDURE_BOOK_IN_USE,
+        details: {
+          usages: [
+            {
+              workflowId: 'wf-a',
+              workflowName: '주문 문의',
+              nodes: [
+                { nodeId: 'n-1', nodeName: 'SOP 1' },
+                { nodeId: 'n-2', nodeName: 'SOP 2' },
+              ],
+            },
+            {
+              workflowId: 'wf-b',
+              workflowName: '배송 문의',
+              nodes: [{ nodeId: 'n-3', nodeName: 'SOP' }],
+            },
+          ],
+        },
+      });
+      expect(manager.delete).not.toHaveBeenCalled();
+    });
+
+    it('사용처 조회는 같은 워크스페이스의 sop_agent 노드를 config 포함 조건(GIN 인덱스)으로 찾는다', async () => {
+      await service.remove(BOOK, WS);
+
+      const conditions = usageQb.calls
+        .filter((c) => c.method === 'where' || c.method === 'andWhere')
+        .map((c) => c.args);
+      expect(conditions).toContainEqual([
+        'w.workspace_id = :workspaceId',
+        { workspaceId: WS },
+      ]);
+      expect(conditions).toContainEqual(["n.type = 'sop_agent'"]);
+      expect(conditions).toContainEqual([
+        'n.config @> :bookProbe::jsonb',
+        { bookProbe: JSON.stringify({ procedureBookId: BOOK }) },
+      ]);
+    });
+
+    it('사용처가 없으면 행을 잠근 트랜잭션 안에서 지운다', async () => {
+      await service.remove(BOOK, WS);
+
+      expect(lockedBookQb.calls).toContainEqual({
+        method: 'setLock',
+        args: ['pessimistic_write'],
+      });
+      expect(manager.delete).toHaveBeenCalledWith(ProcedureBook, {
+        id: BOOK,
+        workspaceId: WS,
+      });
+    });
+
+    it('다른 워크스페이스이거나 없는 절차집이면 404 다', async () => {
+      lockedBookQb = queryBuilderMock({ getOne: null });
+
+      const error = await service.remove(BOOK, WS).catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(exceptionBody(error).code).toBe('RESOURCE_NOT_FOUND');
+      expect(manager.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findById — 상세의 승인 상태', () => {
+    const latestRow = {
+      id: 'ver-3',
+      procedure_book_id: BOOK,
+      version: 3,
+      approved_at: NOW,
+      approved_by: USER,
+      services: ['cafe24'],
+      warning_count: 2,
+      embedding_config_id: 'cfg-1',
+      embedding_model: 'text-embedding-3-small',
+      source_revision: 3,
+    };
+
+    it('승인 버전이 없으면 latestVersion 은 null, 바뀐 내용 없음, 기본 임베딩 설정 여부를 싣는다', async () => {
+      bookRepo.findOne.mockResolvedValue(makeBook());
+      modelConfigService.findDefault.mockResolvedValue({
+        id: 'cfg-1',
+        defaultModel: 'text-embedding-3-small',
+      });
+
+      const detail = await service.findById(BOOK, WS);
+
+      expect(detail.latestVersion).toBeNull();
+      expect(detail.hasUnapprovedChanges).toBe(false);
+      expect(detail.embeddingConfigured).toBe(true);
+      expect(detail.draft).toEqual({
+        definition: emptyDefinition(),
+        revision: 3,
+      });
+    });
+
+    it('최신 승인 버전의 source_revision 이 초안 revision 과 다르면 hasUnapprovedChanges 다', async () => {
+      bookRepo.findOne.mockResolvedValue(makeBook({ draftRevision: 4 }));
+      versionRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ getRawMany: [latestRow] }),
+      );
+
+      const detail = await service.findById(BOOK, WS);
+
+      expect(detail.hasUnapprovedChanges).toBe(true);
+      expect(detail.latestVersion).toEqual({
+        version: 3,
+        versionId: 'ver-3',
+        approvedAt: NOW.toISOString(),
+        approvedBy: { id: USER, name: '김편집' },
+        services: ['cafe24'],
+        warningCount: 2,
+        embeddingModel: 'text-embedding-3-small',
+        needsReapproval: false,
+      });
+    });
+
+    it.each([
+      [
+        '설정 ID 가 다르면',
+        { id: 'cfg-2', defaultModel: 'text-embedding-3-small' },
+        true,
+      ],
+      [
+        '모델이 다르면',
+        { id: 'cfg-1', defaultModel: 'text-embedding-3-large' },
+        true,
+      ],
+      [
+        '둘 다 같으면',
+        { id: 'cfg-1', defaultModel: 'text-embedding-3-small' },
+        false,
+      ],
+      ['기본 설정이 없으면', null, false],
+    ])('needsReapproval: %s', async (_label, current, expected) => {
+      bookRepo.findOne.mockResolvedValue(makeBook());
+      versionRepo.createQueryBuilder.mockReturnValue(
+        queryBuilderMock({ getRawMany: [latestRow] }),
+      );
+      modelConfigService.findDefault.mockResolvedValue(current);
+
+      const detail = await service.findById(BOOK, WS);
+
+      expect(detail.latestVersion?.needsReapproval).toBe(expected);
+    });
+
+    it('다른 워크스페이스의 절차집이면 404 다 (REQ-SOPBOOK-003 · 004)', async () => {
+      bookRepo.findOne.mockResolvedValue(null);
+
+      const error = await service
+        .findById(BOOK, WS)
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(bookRepo.findOne).toHaveBeenCalledWith({
+        where: { id: BOOK, workspaceId: WS },
+      });
+    });
+  });
+});

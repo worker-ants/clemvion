@@ -17,6 +17,7 @@ import { UpdateMeDto } from '../../modules/users/dto/update-me.dto';
 import { UpdateFolderDto } from '../../modules/folders/dto/update-folder.dto';
 import { UpdateWorkspaceSettingsDto } from '../../modules/workspaces/dto/update-workspace-settings.dto';
 import { UpdateNotificationSettingsDto } from '../../modules/notifications/dto/update-notification-settings.dto';
+import { UpdateProcedureBookDto } from '../../modules/sop/procedure-books/dto/update-procedure-book.dto';
 
 /**
  * PATCH 요청 DTO 에서 **NOT NULL 컬럼**(또는 null 이면 서비스가 깨지는 값)에 대응하는 필드는 `null` 을 400 으로 거부한다.
@@ -35,6 +36,7 @@ type DtoClass = new () => object;
 
 const TABLE: Array<[DtoClass, string[]]> = [
   [UpdateWorkflowTestDatasetDto, ['name', 'input', 'visibility']],
+  [UpdateProcedureBookDto, ['name', 'definition', 'expectedRevision']],
   [UpdateNodeDto, ['label', 'positionX', 'positionY', 'config', 'isDisabled']],
   [UpdateTriggerDto, ['name', 'isActive', 'endpointPath']],
   [UpdateWorkflowDto, ['name', 'isActive', 'tags']],
@@ -86,8 +88,8 @@ async function constraintsFor(
 }
 
 describe('PATCH 의 NOT NULL 필드는 null 을 거부한다', () => {
-  it('[전제] 표가 전수 결과(43필드) + 알림 설정 3키와 같다', () => {
-    expect(CASES).toHaveLength(46);
+  it('[전제] 표가 전수 결과(43필드) + 알림 설정 3키 + 절차집 3필드와 같다', () => {
+    expect(CASES).toHaveLength(49);
   });
 
   it.each(CASES)(

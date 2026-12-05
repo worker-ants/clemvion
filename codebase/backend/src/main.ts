@@ -33,6 +33,10 @@ import {
   HOOKS_ROUTE_PREFIX,
 } from './bootstrap/hooks-body-parser';
 import {
+  createProcedureBookBodyParser,
+  PROCEDURE_BOOK_ROUTE_PREFIX,
+} from './bootstrap/procedure-book-body-parser';
+import {
   assertCorsOriginsConfigured,
   corsOriginCallback,
 } from './common/utils/cors-origins';
@@ -220,6 +224,9 @@ async function bootstrap() {
   // 공개 webhook 의 32KB 추가 제한은 PublicWebhookThrottleGuard 가 파싱 후 별도 적용.
   // (Spec 12-webhook §6·§8.)
   app.use(HOOKS_ROUTE_PREFIX, ...createHooksBodyParsers());
+  // 절차집 만들기 · 초안 저장 · 가져오기 · 검증만 1MB 로 읽는다(NERV CLE-SOP-BOOK REQ-SOPBOOK-035). 나머지 절차집 요청은
+  // 그대로 넘겨 아래 전역 파서가 100KB 로 읽는다.
+  app.use(PROCEDURE_BOOK_ROUTE_PREFIX, createProcedureBookBodyParser());
   app.use(...createGlobalBodyParsers());
 
   // Cloudflare(또는 단일 reverse proxy) 한 단계 뒤에서 동작하므로 hop 1 만

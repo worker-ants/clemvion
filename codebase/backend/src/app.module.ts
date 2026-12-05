@@ -56,6 +56,7 @@ import { SchedulesModule } from './modules/schedules/schedules.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { AuthConfigsModule } from './modules/auth-configs/auth-configs.module';
 import { WorkflowTestDatasetsModule } from './modules/workflow-test-datasets/workflow-test-datasets.module';
+import { ProcedureBooksModule } from './modules/sop/procedure-books/procedure-books.module';
 import { FoldersModule } from './modules/folders/folders.module';
 import { ExecutionEngineModule } from './modules/execution-engine/execution-engine.module';
 import { WebsocketModule } from './modules/websocket/websocket.module';
@@ -162,6 +163,7 @@ export { ROOT_ENTITIES } from './database/root-entities';
     IntegrationsModule,
     AuthConfigsModule,
     WorkflowTestDatasetsModule,
+    ProcedureBooksModule,
     FoldersModule,
     ExecutionEngineModule,
     WebsocketModule,
