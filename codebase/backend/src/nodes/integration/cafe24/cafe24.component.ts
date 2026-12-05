@@ -7,6 +7,10 @@ import {
   cafe24NodePorts,
 } from './cafe24.schema';
 import { buildCafe24Extras } from './metadata/public-meta';
+import { IntegrationOps } from '../_ops/integration-ops';
+
+// 공개 부가 정보의 `effect` · `responseFields` 는 실행 층 `describe` 값이다. 메타데이터만 보므로 클라이언트 없이 만든다.
+const describer = new IntegrationOps();
 
 export const cafe24NodeComponent: NodeComponent = {
   metadata: cafe24NodeMetadata,
@@ -28,5 +32,5 @@ export const cafe24NodeComponent: NodeComponent = {
   // Ships the (resource, operation) catalog to the frontend so the dynamic
   // form can render Operation select + typed Fields without an extra round
   // trip. `method` / `path` are intentionally stripped — see public-meta.ts.
-  extras: () => buildCafe24Extras(),
+  extras: () => buildCafe24Extras((id) => describer.describe('cafe24', id)),
 };
