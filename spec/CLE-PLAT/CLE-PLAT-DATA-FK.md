@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-FK"
 title: "데이터 모델 개요 — 외래 키와 범위 제약"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "366cbb966ec3ec0546a2342229b13d118f8a8aebe46c6d97dff864cca2e4de65"
+content_hash: "165fda8c7ad97f71684e3cf82ac3d7c98e2939b2c2891e3df849b6d1723851c0"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-NNR2FB"
 source_paths: []
-mirror_sha256: "5fe48010c5a5caabe285944d3433cb87f10c64b79fe2018c63a481a1ea7d81dc"
-etag: "sha256-4fcc7c5863938f98c226e52659e035a4c0416501714b6f0d5bafb66011483258"
+mirror_sha256: "ecc22157a4f4335a1edbcdda3b6a000e502a4fc1075ad8a9f75f660bfd59d2ed"
+etag: "sha256-097b4c9a13e703868c93ca0c8740080d718139dd9fc548e7853ae26deb8a6758"
 ---
 ## 개요
 
@@ -52,8 +52,8 @@ etag: "sha256-4fcc7c5863938f98c226e52659e035a4c0416501714b6f0d5bafb66011483258"
 
 | 부모 | CASCADE | SET NULL | NO ACTION |
 | --- | --- | --- | --- |
-| User | Workspace.`owner_id` · WorkspaceMember.`user_id` · WorkflowTestDataset.`owner_id` · RefreshToken.`user_id` · LoginHistory.`user_id` · AssistantSession.`user_id` · WebAuthnCredential.`user_id` | AlertRule.`created_by` · WorkspaceInvitation.`invited_by` · WorkspaceInvitation.`accepted_by` | Workflow.`created_by` · Integration.`created_by` · Execution.`executed_by` · WorkflowVersion.`created_by` · AuditLog.`user_id` · Notification.`user_id` |
-| Workspace | WorkspaceMember · Workflow · Folder · Trigger · Schedule · Integration · KnowledgeBase · WorkflowTestDataset · ModelConfig · AuthConfig · AuditLog · Notification · AssistantSession · AgentMemory · LlmUsageLog · AlertRule · WorkspaceInvitation (모두 `workspace_id`) | WebhookEndpointReservation.`workspace_id` | — |
+| User | Workspace.`owner_id` · WorkspaceMember.`user_id` · WorkflowTestDataset.`owner_id` · RefreshToken.`user_id` · LoginHistory.`user_id` · AssistantSession.`user_id` · WebAuthnCredential.`user_id` | AlertRule.`created_by` · WorkspaceInvitation.`invited_by` · WorkspaceInvitation.`accepted_by` | Workflow.`created_by` · Integration.`created_by` · Execution.`executed_by` · WorkflowVersion.`created_by` · AuditLog.`user_id` · Notification.`user_id` · ProcedureBook.`created_by` · ProcedureBook.`updated_by` · ProcedureBookVersion.`approved_by` |
+| Workspace | WorkspaceMember · Workflow · Folder · Trigger · Schedule · Integration · KnowledgeBase · WorkflowTestDataset · ModelConfig · AuthConfig · AuditLog · Notification · AssistantSession · AgentMemory · LlmUsageLog · AlertRule · WorkspaceInvitation · ProcedureBook (모두 `workspace_id`) | WebhookEndpointReservation.`workspace_id` | — |
 | Folder | Folder.`parent_id` | Workflow.`folder_id` | — |
 | Workflow | Node · Edge · Trigger · WorkflowVersion · Execution · WorkflowTestDataset · AssistantSession · IntegrationUsageLog · AlertRule (모두 `workflow_id`) | LlmUsageLog.`workflow_id` | — |
 | Node | Edge.`source_node_id` · Edge.`target_node_id` · NodeExecution.`node_id` | Node.`container_id` · Node.`tool_owner_id` | — |
@@ -64,18 +64,20 @@ etag: "sha256-4fcc7c5863938f98c226e52659e035a4c0416501714b6f0d5bafb66011483258"
 | Document | DocumentChunk.`document_id` | — | — |
 | DocumentChunk | ChunkEntity.`chunk_id` | Entity.`last_seen_chunk_id` · Relation.`evidence_chunk_id` | — |
 | Entity | Relation.`head_entity_id` · Relation.`tail_entity_id` · ChunkEntity.`entity_id` | — | — |
-| Execution | NodeExecution.`execution_id` · ExecutionNodeLog.`execution_id` · ExecutionToken.`execution_id` | Execution.`parent_execution_id` · Execution.`re_run_of` · LlmUsageLog.`execution_id` | — |
+| Execution | NodeExecution.`execution_id` · ExecutionNodeLog.`execution_id` · ExecutionToken.`execution_id` · `sop_tool_call.execution_id` · `sop_trace_event.execution_id` | Execution.`parent_execution_id` · Execution.`re_run_of` · LlmUsageLog.`execution_id` | — |
 | NodeExecution | IntegrationUsageLog.`node_execution_id` | NodeExecution.`parent_node_execution_id` · LlmUsageLog.`node_execution_id` | — |
 | ModelConfig | — | KnowledgeBase.`embedding_model_config_id` · `extraction_llm_config_id` · `rerank_config_id` · `rerank_llm_config_id` · AssistantSession.`llm_config_id` · LlmUsageLog.`llm_config_id` | — |
 | AssistantSession | AssistantMessage.`session_id` | — | — |
+| ProcedureBook | ProcedureBookVersion.`procedure_book_id` | — | — |
 
 다음 사실을 함께 본다.
 
-- **NO ACTION 여섯은 모두 사용자를 가리킨다.** 앱에는 사용자를 지우는 경로가 없다. "탈퇴" 는 워크스페이스 멤버십(`workspace_member` 행) 삭제다. 참조 행이 있는 사용자의 삭제는 지금 스키마가 거부한다. 사용자 삭제를 더하는 변경은 사용자를 가리키는 FK 전체의 처분부터 다시 정해야 한다.
+- **NO ACTION 은 모두 사용자를 가리킨다.** 앱에는 사용자를 지우는 경로가 없다. "탈퇴" 는 워크스페이스 멤버십(`workspace_member` 행) 삭제다. 참조 행이 있는 사용자의 삭제는 지금 스키마가 거부한다. 사용자 삭제를 더하는 변경은 사용자를 가리키는 FK 전체의 처분부터 다시 정해야 한다.
 - **범위 참조 열일곱은 복합 FK 다.** 삭제 동작은 위 표 그대로이고 SET NULL 은 참조 컬럼만 비운다([범위 참조의 DB 제약](#범위-참조의-db-제약)).
 - **시크릿 저장소의 `workspace_id` 에는 FK 가 없다.** 이 컬럼을 조건으로 지우는 경로는 없고, 정리는 트리거 단위 접두 삭제로 한다([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md)).
 - **워크스페이스 초대(`workspace_invitation`)** 는 코드 엔티티에 관계가 선언되지 않아 워크스페이스 삭제 트랜잭션이 멤버와 함께 명시적으로 지운다. DB 에는 `workspace_id` FK(CASCADE, V017)도 있다([계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA-WS.md)).
 - 통합 OAuth 일시 행 두 테이블의 FK 는 [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md) 이 정한다. 위 표의 `integration_oauth_state`·`integration_expiry_dispatch` 행은 그 문서의 매핑 표에서 옮겼다.
+- **SOP 에이전트 테이블 넷**의 컬럼은 각 문서가 정한다. 절차집 두 테이블은 [절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조), `sop_tool_call` 은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call), `sop_trace_event` 는 [추적 저장 테이블](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블) 이 정본이다. 위 표의 그 행들은 그 문서에서 옮겼다. 두 실행 기록 테이블은 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. FK 를 두지 않는 컬럼도 있다. `procedure_book_version.embedding_config_id` 는 모델 설정을 지워도 값이 남는다. `sop_trace_event` 의 `node_execution_id` · `node_id` · `book_id` 도 FK 가 없다. `sop_tool_call` 의 `workspace_id` · `integration_id` 도 FK 가 없다. 통합을 지워도 기록이 남아야 같은 실행 키의 쓰기를 다시 보내지 않는다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)).
 
 ## 구현 위치
 
@@ -114,4 +116,4 @@ etag: "sha256-4fcc7c5863938f98c226e52659e035a4c0416501714b6f0d5bafb66011483258"
 - **같은 대조가 찾은 것**: 엔티티 표에 없던 컬럼 여섯(FK 둘 포함, DB 컬럼 424개 중), FK 표기의 테이블명 오류 하나(`re_run_of`), `parent_node_execution_id` 인덱스 목적 서술의 오류(Loop 는 이 값을 찍지 않는다). 엔티티 표가 DB 에 없는 컬럼을 적은 곳은 0 이었다.
 - **대조하지 않은 것**: 엔티티 표 밖(데이터 흐름 문서 등)의 FK 서술, 엔티티 표의 값 목록(enum·마커) 전체.
 
-NO ACTION 여섯이 모두 사용자를 가리킨다는 사실은 [쓸 인덱스가 없는 FK 서른하나의 처분](CLE-PLAT-DATA-INDEX.md#쓸-인덱스가-없는-fk-서른하나의-처분) 이 적은 사용자 참조 FK 의 처분과 같다.
+NO ACTION 이 모두 사용자를 가리킨다는 사실은 [쓸 인덱스가 없는 FK 서른하나의 처분](CLE-PLAT-DATA-INDEX.md#쓸-인덱스가-없는-fk-서른하나의-처분) 이 적은 사용자 참조 FK 의 처분과 같다.

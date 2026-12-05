@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "bd892fec97d9bc19787c894f575598ab16b9393d691a3c5f41b61f4de4e13dfb"
+content_hash: "040b92c9516ac283ad7910a92f17d5e22614564f30b024833a2c789da8b471e7"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-NNR2FB"
 source_paths: []
-mirror_sha256: "345e9783a705b8ba89e37afcbbae53c54a5044138a11cf5d47d91e078edcab87"
-etag: "sha256-9cef875863056b132e72e6428a7c0692424bf55bbebdca5455c6eae636cb9ee0"
+mirror_sha256: "7236c0c21d7e1b27523c7e85a476f1e6b8da4ab6bafbae030f3aaee9354a45cc"
+etag: "sha256-7b60a315bc9f4baa09aebb6cb17f51920ad7bdf440c19df7eadc21d7612db8c3"
 ---
 ## 개요
 
@@ -118,6 +118,8 @@ etag: "sha256-9cef875863056b132e72e6428a7c0692424bf55bbebdca5455c6eae636cb9ee0"
 - **처리 완료 로그다**: 진입 로그가 아니다. `appendExecutionPath` 호출 지점은 핸들러 실행이 끝난 뒤(`completed` 마감이나 블로킹 출력 저장 뒤) 한 곳뿐이다. 노드가 throw 해 catch 로 빠지면 기록하지 않는다. rehydration 이 이 로그를 "실행된 노드 집합" 으로 다시 읽는 의미와 맞는다.
 - **응답의 `executionPath`**: 외부 API 응답의 `executionPath: string[]` 모양은 유지한다. `findById` 가 이 테이블의 정렬 쿼리(`(execution_id, id) ASC`)로 채운다. 목록 조회 응답은 N+1 을 피하려고 빈 배열을 돌려준다.
 - **옛 컬럼 없음**: `execution_path` 컬럼은 V036 에서 DROP 했다([Rationale](#execution_path-배열-대신-노드-실행-순서-로그-v035--v036)).
+
+**SOP 에이전트의 실행 하위 테이블(계획)**: [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드는 실행에 딸린 테이블 둘을 더한다. 절차 추적 이벤트 `sop_trace_event` 는 [SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)가, 도구 호출 기록 `sop_tool_call` 은 [SOP 도구 실행기 — 호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)이 정한다. 둘 다 실행을 지우면 함께 지워진다. 컬럼과 인덱스는 소유 문서에만 둔다.
 
 ## 테스트 데이터셋
 

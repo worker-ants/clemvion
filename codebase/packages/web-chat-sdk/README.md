@@ -11,10 +11,25 @@ CDN 스니펫 로더 + npm 패키지. host↔iframe(`wc:*`) bridge + 공개 JS A
 
 ```ts
 import { ClemvionChat } from "@workflow/web-chat";
-const chat = ClemvionChat.boot({ apiBase, triggerEndpointPath, appearance, welcome, launcher });
+const chat = ClemvionChat.boot({ apiBase, triggerEndpointPath, identity, appearance, welcome, launcher });
 chat.on("message", (m) => {/* host 자체 분석 */});
 chat.open();
 ```
+
+### 고객 식별(`identity`)
+
+로그인한 회원이면 `identity: { userId, issuedAt, signature }` 를 넣는다. 서명은 **호스트 서버**가 웹채팅 인스턴스의
+고객 식별 시크릿으로 만든다. 시크릿을 브라우저 코드에 두지 않는다. 로그인하지 않은 방문자면 `identity` 를 넣지 않는다.
+
+- 위젯은 `identity` 를 대화 시작 요청에만 싣는다. iframe 주소(쿼리)에는 싣지 않는다.
+- 로그아웃 · 로그인 · 다른 회원으로 바뀌어 `userId` 가 달라진 `boot` 는 이전 대화를 버리고 새로 시작한다.
+  같은 `userId` 로 다시 `boot` 하면 대화를 유지하고 새 서명을 다음 시작에 쓴다.
+- 서명은 24시간 동안 유효하다. 페이지를 오래 띄워 두는 SPA 는 그 전에 새 서명으로 `boot` 를 다시 보낸다.
+- 인스턴스가 고객 식별 필수 모드인데 `identity` 가 없거나 서명이 거부되면 위젯은 런처를 그리지 않는다(`blocked`).
+  이 상태는 위젯 안에서 풀리지 않는다. `shutdown()` 뒤 올바른 `identity` 로 다시 `boot` 한다.
+
+서명 값은 `v1.{userId}.{issuedAt}` 문자열을 시크릿으로 HMAC-SHA256 한 hex 64자이고 `issuedAt` 은 unix 초다.
+시크릿은 운영 콘솔의 웹채팅 인스턴스 상세 화면(고객 식별 검증 카드)에서 발급한다.
 
 ### 이벤트 구독 해제
 

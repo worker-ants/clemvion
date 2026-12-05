@@ -13,6 +13,7 @@ import { useEiaSession, type EiaSessionDeps } from "./use-eia-session";
 describe("useEiaSession — 부팅 진입점 참조 안정성", () => {
   it("phase · pending 이 바뀌어도 부팅 진입점과 세션 함수의 참조가 유지된다", () => {
     const deps: Omit<EiaSessionDeps, "phase" | "pending"> = {
+      open: false,
       dispatch: vi.fn(),
       sendHostEvent: vi.fn(),
       onConfigChange: vi.fn(),
@@ -90,7 +91,7 @@ function installServer(failMessages: string[] = []) {
 }
 
 function makeDeps(): Omit<EiaSessionDeps, "phase" | "pending"> {
-  return { dispatch: vi.fn(), sendHostEvent: vi.fn(), onConfigChange: vi.fn() };
+  return { open: false, dispatch: vi.fn(), sendHostEvent: vi.fn(), onConfigChange: vi.fn() };
 }
 
 afterEach(() => {
@@ -135,7 +136,7 @@ describe("useEiaSession — 의존성 콜백이 바뀌어도 최신 것을 쓴�
     rerender(latest);
 
     firstRender.markMounted();
-    act(() => firstRender.applyBootConfig(BOOT));
+    act(() => firstRender.applyBootConfig(BOOT, "wc:boot"));
     await waitFor(() => expect(latest.onConfigChange).toHaveBeenCalledWith(BOOT));
     await act(() => firstRender.start());
 
@@ -163,7 +164,7 @@ describe("useEiaSession — 즉시 전송의 localId", () => {
       { initialProps: { phase: "collapsed", pending: null } as Pick<EiaSessionDeps, "phase" | "pending"> },
     );
     result.current.markMounted();
-    act(() => result.current.applyBootConfig(BOOT));
+    act(() => result.current.applyBootConfig(BOOT, "wc:boot"));
     await waitFor(() => expect(deps.onConfigChange).toHaveBeenCalled());
     await act(() => result.current.start());
     rerender({ phase: "awaiting_user_message", pending: TEXT_PENDING });

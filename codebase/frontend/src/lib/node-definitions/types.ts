@@ -264,9 +264,20 @@ export type Cafe24SupportedOperation = {
   labelKey: string;
   description: string;
   scope: "read" | "write";
+  /**
+   * 부수효과. 백엔드 실행 층 dry-run 판정 규칙 1 의 값이다
+   * (`CLE-NODE-INT-COMMON-OPS` 「dry-run 판정」). `scope` 와 다를 수 있어
+   * 부수효과는 이 값으로 본다.
+   */
+  effect: "read" | "write";
   paginated: boolean;
   requiredFields: readonly string[];
   fields: readonly Cafe24OperationField[];
+  /**
+   * 응답 본문 필드 경로(`order.order_id`, 배열 첨자 없음). 백엔드 생성 파일에
+   * operation 이 없으면 없다(`CLE-C24-META` §9 「응답 필드」).
+   */
+  responseFields?: readonly string[];
   /**
    * Cafe24 partner-approval marker — present iff backend metadata declared it.
    * SoT: `spec/conventions/cafe24-restricted-scopes.md`.
@@ -330,6 +341,11 @@ export type MakeshopSupportedOperation = {
   labelKey: string;
   description: string;
   scope: "read" | "write";
+  /**
+   * 부수효과. 백엔드 실행 층 dry-run 판정 규칙 1 의 값이다
+   * (`CLE-NODE-INT-COMMON-OPS` 「dry-run 판정」). MakeShop 은 응답 필드가 없다.
+   */
+  effect: "read" | "write";
   paginated: boolean;
   requiredFields: readonly string[];
   fields: readonly MakeshopOperationField[];

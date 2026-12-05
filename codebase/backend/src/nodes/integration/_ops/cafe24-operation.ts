@@ -18,6 +18,7 @@ import {
   scopeForOperation,
   validateCafe24Constraints,
 } from '../cafe24/metadata/index.js';
+import { CAFE24_RESPONSE_FIELDS } from '../cafe24/metadata/response-fields.generated.js';
 import type { OpMeta } from './integration-ops.types.js';
 import {
   type ClassifiedClientError,
@@ -100,6 +101,10 @@ export function createCafe24Adapter(
 
     requiredScope({ resource, operation }) {
       return scopeForOperation(resource as Cafe24Resource, operation);
+    },
+
+    responseFields({ resource, operation }) {
+      return CAFE24_RESPONSE_FIELDS[`cafe24.${resource}.${operation.id}`];
     },
 
     validate(operation, params, pagination, label) {

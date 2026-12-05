@@ -7,6 +7,9 @@ import {
   MAKESHOP_RESOURCES,
   findMakeshopOperation,
 } from './index.js';
+import { IntegrationOps } from '../../_ops/integration-ops.js';
+
+const READ = { effect: 'read' } as const;
 
 /**
  * Frontend payload shape tests — `extras` shipped through
@@ -22,14 +25,14 @@ import {
 describe('toPublicMakeshopOperation', () => {
   it('strips method and path from the public projection', () => {
     const meta = findMakeshopOperation('shop', 'get-authority')!;
-    const pub = toPublicMakeshopOperation(meta, 'shop');
+    const pub = toPublicMakeshopOperation(meta, 'shop', READ);
     expect((pub as unknown as Record<string, unknown>).method).toBeUndefined();
     expect((pub as unknown as Record<string, unknown>).path).toBeUndefined();
   });
 
   it('preserves id, scope, paginated, description, and emits labelKey', () => {
     const meta = findMakeshopOperation('product', 'get-brand')!;
-    const pub = toPublicMakeshopOperation(meta, 'product');
+    const pub = toPublicMakeshopOperation(meta, 'product', READ);
     expect(pub.status).toBe('supported');
     expect(pub.id).toBe('get-brand');
     // spec/conventions/makeshop-api-metadata.md §2 — `labelKey` carries
@@ -43,7 +46,7 @@ describe('toPublicMakeshopOperation', () => {
   it('marks each field with the correct `required` flag', () => {
     // get-cart_free has requiredFields: ['InquiryTimeFrom']
     const meta = findMakeshopOperation('product', 'get-cart_free')!;
-    const pub = toPublicMakeshopOperation(meta, 'product');
+    const pub = toPublicMakeshopOperation(meta, 'product', READ);
     const reqField = pub.fields.find((f) => f.name === 'InquiryTimeFrom');
     const optField = pub.fields.find((f) => f.name === 'limit');
     expect(reqField?.required).toBe(true);
@@ -53,20 +56,56 @@ describe('toPublicMakeshopOperation', () => {
   it('paginated defaults to false when metadata omits the flag', () => {
     // get-authority has no paginated field
     const meta = findMakeshopOperation('shop', 'get-authority')!;
-    const pub = toPublicMakeshopOperation(meta, 'shop');
+    const pub = toPublicMakeshopOperation(meta, 'shop', READ);
     expect(pub.paginated).toBe(false);
   });
 
   it('paginated is true when metadata sets paginated: true', () => {
     // get-cart_free has paginated: true
     const meta = findMakeshopOperation('product', 'get-cart_free')!;
-    const pub = toPublicMakeshopOperation(meta, 'product');
+    const pub = toPublicMakeshopOperation(meta, 'product', READ);
     expect(pub.paginated).toBe(true);
   });
 });
 
+describe('toPublicMakeshopOperation — effect', () => {
+  it('effect 는 describe 값을 싣는다. scope 와 달라도 그대로 둔다', () => {
+    const meta = findMakeshopOperation('product', 'get-brand')!;
+    expect(meta.scopeType).toBe('read');
+    const pub = toPublicMakeshopOperation(meta, 'product', { effect: 'write' });
+    expect(pub.effect).toBe('write');
+    expect(pub.scope).toBe('read');
+  });
+
+  it('응답 필드는 싣지 않는다', () => {
+    const meta = findMakeshopOperation('product', 'get-brand')!;
+    // describe 가 응답 필드를 내더라도 MakeShop 공개 형태에는 싣지 않는다.
+    const described = { effect: 'read', responseFields: ['brand'] } as const;
+    const pub = toPublicMakeshopOperation(meta, 'product', described);
+    expect(pub).not.toHaveProperty('responseFields');
+  });
+});
+
 describe('buildMakeshopExtras', () => {
-  const extras = buildMakeshopExtras();
+  const ops = new IntegrationOps();
+  const extras = buildMakeshopExtras((id) => ops.describe('makeshop', id));
+
+  it('operation 마다 실행 층 describe 의 effect 를 싣는다', () => {
+    let writes = 0;
+    for (const resource of MAKESHOP_RESOURCES) {
+      for (const op of extras.operationsByResource[resource]) {
+        const effect = ops.describe('makeshop', op.id)?.effect;
+        expect(effect).toBeDefined();
+        expect(op.effect).toBe(effect);
+        if (op.effect === 'write') writes += 1;
+      }
+    }
+    expect(writes).toBeGreaterThan(0);
+  });
+
+  it('describe 가 모르는 operation 이 있으면 던진다', () => {
+    expect(() => buildMakeshopExtras(() => null)).toThrow(/makeshop/);
+  });
 
   it('has a key for every MakeshopResource', () => {
     for (const resource of MAKESHOP_RESOURCES) {

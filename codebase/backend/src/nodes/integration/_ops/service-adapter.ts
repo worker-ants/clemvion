@@ -83,6 +83,8 @@ export interface ServiceAdapter<TOp extends OperationShape> {
   /** 메타데이터 판정(dry-run 판정 규칙 1). 메서드가 `GET` 이 아니거나 상태를 바꾸는 `GET` 예외 목록에 있으면 쓰기다. */
   isWrite(operation: TOp): boolean;
   requiredScope(found: FoundOperation<TOp>): string;
+  /** 응답 본문의 필드 경로. 응답 필드 메타데이터가 없는 서비스는 두지 않는다. */
+  responseFields?(found: FoundOperation<TOp>): readonly string[] | undefined;
   /**
    * 필수 필드 · 조건부 제약 · 페이지 입력을 본다. 통과하면 `query` 에 더할 페이지 값을 돌려준다.
    * `label` 은 메시지에 싣는 `<resource>.<operation>` 이다.

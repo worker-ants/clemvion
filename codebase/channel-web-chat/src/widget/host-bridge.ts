@@ -1,6 +1,7 @@
 // iframe(위젯 SPA) 측 ↔ host 브리지. SDK 의 WidgetBridge(host 측)와 짝. spec/7-channel-web-chat/2-sdk §3.
 // 핸드셰이크: iframe 로드 → wc:ready(targetOrigin '*', 비밀 없음) → host 가 wc:boot 응답 → iframe 이 host origin 핀.
 
+import type { BootIdentity } from "@/lib/eia-types";
 import type { WcMessageType, WcResizePayload } from "./wc-protocol";
 import { WC_PREFIX } from "./wc-protocol";
 
@@ -14,6 +15,11 @@ export interface BootMessage {
   launcher?: { suggestions?: string[] };
   disclaimer?: string;
   profile?: Record<string, unknown>;
+  /**
+   * 고객 식별 서명(CLE-WEBCHAT-IDENTITY). 시작 요청 본문에만 싣는다. iframe src 쿼리로는 오지 않으므로
+   * 쿼리 폴백 부팅에는 없다.
+   */
+  identity?: BootIdentity;
 }
 
 export interface CommandMessage {

@@ -69,6 +69,7 @@ EXPECTED_OVERRIDES = {
     "js-yaml@3>argparse": "^2.0.1",
     "handlebars": "^4.7.10",
     "gcp-metadata@8>gaxios": "^7.3.1",
+    "glob@>=10.0.0 <14.0.6": "^14.0.6",
 }
 EXPECTED_ONLY_BUILT = {
     "isolated-vm",
@@ -81,9 +82,7 @@ EXPECTED_ONLY_BUILT = {
 # 주석이다. 항목을 더하거나 뺄 때는 그 주석과 **함께** 고친다.
 EXPECTED_IGNORED_CVES: set[str] = {
     "CVE-2026-93687",
-    "CVE-2026-118773",
     "CVE-2026-118764",
-    "CVE-2026-137196",
     "CVE-2026-140006",
 }
 

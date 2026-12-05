@@ -21,11 +21,14 @@ export {
   type ValueExpression,
 } from './procedure-book-definition.schema';
 export {
+  createEmptyProcedureBookDefinition,
   normalizeProcedureBookDefinition,
   type NormalizeProcedureBookResult,
 } from './procedure-book-definition';
 export {
   PROCEDURE_BOOK_DEFINITION_INVALID,
+  PROCEDURE_BOOK_IN_USE,
+  PROCEDURE_BOOK_REVISION_CONFLICT,
   type ProcedureBookDefinitionErrorItem,
 } from './procedure-book-errors';
 export {

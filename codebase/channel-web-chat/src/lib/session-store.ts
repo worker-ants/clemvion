@@ -19,6 +19,13 @@ export interface PersistedSession {
    * 토큰이 새 origin 으로 전송**될 수 있다(세션과 엔드포인트의 축 분리).
    */
   apiBase: string;
+  /**
+   * 시작 요청에 실어 보낸 `identity.userId`. `identity` 없이 시작했으면 `null` 이다(REQ-WCSESS-015 · REQ-WCIDENT-029).
+   *
+   * 부팅 때 회원이 바뀌었는지는 위젯 훅이 이 값과 부팅 설정의 `userId` 를 비교해 정한다
+   * (CLE-WEBCHAT-IDENTITY 「회원이 바뀔 때」). 이 모듈은 값을 저장하고 돌려줄 뿐 비교하지 않는다.
+   */
+  userId: string | null;
 }
 
 const KEY_PREFIX = "clemvion-web-chat:session:";
@@ -91,7 +98,9 @@ export function loadSession(
       clearSession(triggerEndpointPath, storage);
       return null;
     }
-    return parsed;
+    // `userId` 가 없는 옛 세션은 이 필드가 생기기 전, 즉 시작 요청에 `identity` 를 싣지 않던 때의 것이라 익명(`null`)이다.
+    // 폐기하지 않는다. 회원으로 부팅하면 훅이 「다른 회원」으로 보고 정리한다.
+    return { ...parsed, userId: typeof parsed.userId === "string" ? parsed.userId : null };
   } catch {
     return null;
   }

@@ -183,6 +183,36 @@ overrides:
   # `pnpm why rimraf -r --prod` 가 비는지 확인한 뒤 이 키와 `check-pnpm-security-config.py` 의 `EXPECTED_OVERRIDES`
   # 항목을 함께 지운다.
   "gcp-metadata@8>gaxios": ^7.3.1
+  # 2026-12-05(NERV Task `CLE-T-W5YZVD`). GHSA-c6wh-w8c3-cv3g(CVE-2026-144291, glob <=14.0.5, moderate).
+  # `root` · `cwd` 경로에 중괄호가 들어 있으면 절대 경로 `ignore` 패턴이 조용히 무시되는 결함이다. 취약 범위가 옛 계열을
+  # 모두 덮고 패치 판은 14.0.6 이상에만 있다(2026-12-05 `npm view glob dist-tags`: legacy-v10 10.5.0 · v13-legacy 13.0.7 은
+  # 범위 안이고 v14-legacy 는 14.0.7 이다). 트리의 glob 은 둘 다 jest 개발 도구 경로였다(`pnpm why glob -r --prod` 0줄):
+  #   glob@10.5.0 < test-exclude@7.0.2 < babel-plugin-istanbul@8.0.0 < @jest/transform · babel-jest (30.5.2)
+  #   glob@13.0.6 < @jest/reporters · jest-config · jest-runtime (30.5.2)
+  # 이 키는 부모 선언(test-exclude 7.0.2 `^10.4.1`, jest 30.5.2 패키지 `^13.0.6`)을 벗어나는 메이저 override 다.
+  # 수용(`auditConfig.ignoreCves`) 대신 이 길을 고른 근거(2026-12-05 실측):
+  #   - jest 가 부르는 API 는 `const { glob } = require('glob')` 뒤 `glob.sync(pattern, opts)` 하나다. 부르는 곳은
+  #     @jest/reporters 의 coverageThreshold 글롭 키, jest-config 의 `projects` 글롭, jest-runtime 의 "모듈을 못 찾았을 때
+  #     형제 파일 안내" 셋이다. glob 14.0.7 에도 `glob.sync` 가 있다.
+  #   - glob 14 의 깨지는 변경은 minimatch 11, `debug` 옵션 제거, `/` 로 시작하는 `ignore` 를 root · cwd 기준으로 푸는 것,
+  #     walk() 가 배열을 돌려주는 것, 끊긴 `signal` 이 reject 대신 walk 를 멈추는 것이다(glob changelog). jest 가 넘기는
+  #     옵션은 `windowsPathsNoEscape` 뿐이다. `ignore` 를 넘기는 test-exclude 의 `glob()` · `globSync()` 는 jest 가
+  #     부르지 않는다(babel-plugin-istanbul 은 `shouldInstrument()` 만 부른다).
+  #   - 적용한 뒤 `pnpm install --frozen-lockfile --strict-peer-dependencies` 와 `run-test.sh unit` 이 통과했고, 위 세 곳을
+  #     일부러 밟는 jest 스모크(`projects` 글롭 · coverageThreshold 글롭 키 · 형제 파일 안내)도 통과했다.
+  #   - 프로덕션에는 닿지 않는다. backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
+  #     `find / -xdev -type d -path "*node_modules*" -name glob` 로 찾으면 앱 트리에는 없고, Node 베이스 이미지가 싣는
+  #     npm CLI(node 26.12.0 · npm 11.20.0) 안의 glob 13.0.6 하나뿐이다. 그것도 범위 안이지만 pnpm 트리 밖이라 이
+  #     override 가 닿지 않고, 두 이미지는 `node` 로 바로 시작해 실행 중에 npm 을 부르지 않는다.
+  # 키를 `>=10.0.0` 으로 좁혀 지금 트리에 있던 두 계열(10 · 13)과 그 사이에만 건다. 콜백 API 를 쓰는 옛 계열(8 이하)이
+  # 들어오면 14 로 억지로 올리지 않고 audit 이 잡게 둔다.
+  # 이 override 로 앞서 수용한 glob 권고 둘(CVE-2026-118773 · CVE-2026-137196)도 해소돼 `ignoreCves` 에서 뺐다.
+  # 걷는 조건: jest · test-exclude 가 glob 14.0.6 이상을 선언하면, 이 키를 빼고도 `pnpm why glob -r` 가 14.0.6 이상만
+  # 내는지 확인한 뒤 이 키와 `check-pnpm-security-config.py` 의 `EXPECTED_OVERRIDES` 항목을 함께 지운다. 상류 최신판은
+  # 아직 옛 계열을 선언한다(2026-12-05 `npm view`: @jest/reporters · jest-config · jest-runtime 30.5.2 `glob ^13.0.6`,
+  # test-exclude 8.0.0 `glob ^13.0.6`, babel-plugin-istanbul 8.0.0 `test-exclude ^7.0.1`). jest 를 올릴 때는 그 판에서
+  # glob 을 부르는 곳이 위 셋보다 늘었는지 다시 본다.
+  "glob@>=10.0.0 <14.0.6": ^14.0.6
 
 # pnpm v10 은 lifecycle(build) script 를 기본 차단한다 (pnpm 10 정규 위치 — package.json
 # `pnpm.onlyBuiltDependencies` 에서 이전). 네이티브/바이너리 빌드가 필요한 패키지만 허용.
@@ -256,77 +286,57 @@ auditConfig:
     # 그 둘을 되살리지 않은 것이 fail-closed 다. 둘 중 하나라도 다시 보고되면 audit 잡이 빨간불을
     # 내고 서문의 3종 근거로 재심사하게 된다.
     - CVE-2026-93687
-    # CVE-2026-118773 (GHSA-3g3m-2fjr-6pw4, glob >=9.0.0 <=14.0.1, moderate) ·
-    # CVE-2026-118764 (GHSA-g3hv-75wg-m249, minimatch >=7.0.0 <11.0.1, moderate) — 2026-11-07 수용,
-    # NERV Task `CLE-T-T0R0Z8`. glob 은 AbortSignal 로 끊은 walk 가 뒤에서 디렉터리를 계속 읽는 결함이고,
-    # minimatch 는 `optimizationLevel >= 2` 에서 호출자가 준 패턴이 globParts 를 불려 CPU · 메모리를 쓰는 DoS 다.
+    # CVE-2026-118764 (GHSA-g3hv-75wg-m249, minimatch >=7.0.0 <11.0.1, moderate) — 2026-11-07 수용, NERV Task `CLE-T-T0R0Z8`.
+    # `optimizationLevel >= 2` 에서 호출자가 준 패턴이 globParts 를 불려 CPU · 메모리를 쓰는 DoS 다.
+    # 같은 날 함께 수용한 glob 권고 CVE-2026-118773(GHSA-3g3m-2fjr-6pw4, glob >=9.0.0 <=14.0.1)은 2026-12-05 위 override
+    # `glob@>=10.0.0 <14.0.6` 로 해소해 이 목록에서 뺐다(NERV Task `CLE-T-W5YZVD`).
     # 프로덕션 경로는 수용하지 않고 해소했다. backend > … > gcp-metadata@8.1.4 > gaxios@7.1.3 > rimraf 경로는 위
     # override `gcp-metadata@8>gaxios` 로 끊었고, backend `@nestjs/cli` 를 12.0.12 로 올려 그 경로의 minimatch 를
     # 11.0.5 로 바꿨다. 남은 것은 jest · eslint 도구 경로다.
-    # 패치 판(glob 14.0.2 · minimatch 11.0.1)은 메이저가 바뀌어 부모 선언(`^10.x` · `^13.x`)을 벗어나고, minimatch 11 은
+    # 패치 판(minimatch 11.0.1)은 메이저가 바뀌어 부모 선언(`^10.x`)을 벗어나고, minimatch 11 은
     # `makeRe` · `AST` export 와 `Minimatch` 의 `matchOne` · `partsMatch` · `slashSplit` 을 뺐다(실측: 설치된 10.2.6 과
     # 11.0.5 의 export · prototype 비교). 그래서 override 로 올리지 않는다. 상류 최신판도 옛 계열을 선언한다
-    # (2026-11-07 `npm view`): jest · @jest/reporters 30.5.2 `glob ^13.0.6`, test-exclude 8.0.0 `glob ^13.0.6` ·
-    # `minimatch ^10.2.2`, eslint 10.14.0 `minimatch ^10.2.6`, @eslint/config-array 0.23.5 `^10.2.4`,
-    # @typescript-eslint/typescript-estree 8.72.1 `^10.2.2`.
+    # (2026-11-07 `npm view`): test-exclude 8.0.0 `minimatch ^10.2.2`, eslint 10.14.0 `minimatch ^10.2.6`,
+    # @eslint/config-array 0.23.5 `^10.2.4`, @typescript-eslint/typescript-estree 8.72.1 `^10.2.2`.
     # 서문의 3종 근거:
     #   1. `pnpm audit --prod --audit-level=moderate` → "No known vulnerabilities found".
-    #      `pnpm why glob -r --prod` · `pnpm why minimatch -r --prod` 도 0줄이다.
-    #   2. 이미지 실물: backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
-    #      `find / -xdev -type d -path "*node_modules*"` 로 glob · minimatch · rimraf · gaxios 디렉터리를 찾았다.
-    #      앱 트리(`/app/**/node_modules`)에는 glob · minimatch · rimraf 가 없고 gaxios 는 backend 의 7.3.1 하나다.
-    #      이미지에 남은 것은 Node 베이스 이미지가 싣는 npm CLI(node 26.12.0 · npm 11.20.0) 안의 glob 13.0.6 ·
-    #      minimatch 10.2.5 뿐이다. pnpm 트리 밖이라 audit 도 `ignoreCves` 도 닿지 않고, 두 이미지는 `node` 로
-    #      바로 시작해(CMD `node dist/main` · `node codebase/frontend/server.js`) 실행 중에 npm 을 부르지 않는다.
-    #   3. 전체 경로(`pnpm why glob -r` · `pnpm why minimatch -r`). 소비 워크스페이스는 모두 devDependencies 다.
-    #      P = codebase/packages 의 8개(sdk · ai-end-reason · chat-channel-validation · expression-engine ·
-    #      graph-warning-rules · masked-markers · node-summary · web-chat-sdk).
-    #        glob@13.0.6      < @jest/reporters · jest-config · jest-runtime (30.5.2) < jest@30.5.2      backend · P
-    #        glob@10.5.0      < test-exclude@7.0.2 < babel-plugin-istanbul@8.0.0 < @jest/transform ·
-    #                           babel-jest (30.5.2) < jest@30.5.2 (backend 은 @jest/globals 로도)        backend · P
-    #        minimatch@9.0.9  < glob@10.5.0 < test-exclude@7.0.2 < (위 jest 경로)                        backend · P
-    #        minimatch@10.2.6 < glob@13.0.6 · test-exclude@7.0.2 < (위 jest 경로)                        backend · P
-    #        minimatch@10.2.6 < eslint@10.9.1 (직접 · @eslint/config-array@0.23.5 경유)                 backend · P
-    #        minimatch@10.2.6 < @typescript-eslint/typescript-estree@8.72.1 < typescript-eslint@8.72.1  backend · P
-    #        minimatch@10.2.6 < @typescript-eslint/typescript-estree@8.72.1 < typescript-eslint@8.72.1
-    #                           < eslint-config-next@16.4.5                                            frontend · channel-web-chat
+    #      `pnpm why minimatch -r --prod` 도 0줄이다.
+    #   2. 이미지 실물(2026-11-07): backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
+    #      `find / -xdev -type d -path "*node_modules*"` 로 minimatch · rimraf · gaxios 디렉터리를 찾았다.
+    #      앱 트리(`/app/**/node_modules`)에는 minimatch · rimraf 가 없고 gaxios 는 backend 의 7.3.1 하나다.
+    #      이미지에 남은 것은 Node 베이스 이미지가 싣는 npm CLI(node 26.12.0 · npm 11.20.0) 안의 minimatch 10.2.5 뿐이다.
+    #      pnpm 트리 밖이라 audit 도 `ignoreCves` 도 닿지 않고, 두 이미지는 `node` 로 바로 시작해
+    #      (CMD `node dist/main` · `node codebase/frontend/server.js`) 실행 중에 npm 을 부르지 않는다.
+    #   3. 전체 경로(`pnpm why minimatch@10.2.6 -r`, 2026-12-05 glob override 뒤 다시 봤다). 소비 워크스페이스는 모두
+    #      devDependencies 이고 backend 와 P 뿐이다. P = codebase/packages 의 8개(sdk · ai-end-reason ·
+    #      chat-channel-validation · expression-engine · graph-warning-rules · masked-markers · node-summary · web-chat-sdk).
+    #      glob override 로 glob@10.5.0 이 빠지면서 minimatch@9.0.9 는 트리에서 사라졌고, glob 14.0.7 은 minimatch 11.0.9 를 쓴다.
+    #        minimatch@10.2.6 < test-exclude@7.0.2 < babel-plugin-istanbul@8.0.0 < @jest/transform ·
+    #                           babel-jest (30.5.2) < jest@30.5.2 (backend 은 @jest/globals 로도)          backend · P
+    #        minimatch@10.2.6 < eslint@10.9.1 (직접 · @eslint/config-array@0.23.5 경유)                   backend · P
     #      (보강 설명, 실측 아님) 이 도구들이 받는 패턴은 저장소의 jest · eslint 설정에서 오고 외부 입력이 없다.
-    # 해소 조건: jest · test-exclude · eslint · typescript-eslint 가 glob 14.0.2+ · minimatch 11.0.1+ 로 옮기면 이
-    # 두 항목을 지우고 `EXPECTED_IGNORED_CVES` 도 함께 지운다. 분기마다 위 `npm view` 를 다시 본다.
-    - CVE-2026-118773
+    # 해소 조건: test-exclude 가 minimatch 11.0.1+ 로 옮기고 eslint 가 10.16.0 이상이 되면 이 항목을 지우고
+    # `EXPECTED_IGNORED_CVES` 도 함께 지운다. 분기마다 위 `npm view` 를 다시 본다.
     - CVE-2026-118764
-    # CVE-2026-137196 (GHSA-qxr8-q827-836c, glob >=13.0.5 <=14.0.5, moderate) ·
-    # CVE-2026-140006 (GHSA-c859-jr93-m5j4, minimatch >=7.4.0 <=11.0.7, moderate) — 2026-12-04 수용, NERV Task
-    # `CLE-T-N08NBB`. glob 은 `ignore` 패턴에 `pattern` 과 같은 중괄호 확장 한도(braceExpandMax)가 걸리지 않는 결함이고,
-    # minimatch 는 `minimatch.escape()` 결과가 원래 문자열보다 넓거나 좁게 맞는 결함이다.
-    # 취약 판은 위 두 항목과 같은 glob 13.0.6 · minimatch 9.0.9 · 10.2.6 이고 모두 jest · eslint 도구 경로다.
-    # 패치 판(glob 14.0.6 · minimatch 11.0.8)은 메이저가 바뀌어 부모 선언을 벗어나고, 옛 계열에는 패치 판이 없다
-    # (2026-12-04 `npm view <pkg> dist-tags`: glob v13-legacy 13.0.7 · minimatch legacy-v9 9.0.9 는 취약 범위 안이고
-    # minimatch 10 계열 태그는 없다). 상류 최신판도 옛 계열을 선언한다(2026-12-04 `npm view`): @jest/reporters ·
-    # jest-config · jest-runtime 30.5.2 `glob ^13.0.6`, test-exclude 8.0.0 `glob ^13.0.6` · `minimatch ^10.2.2`,
-    # babel-plugin-istanbul 8.0.0 `test-exclude ^7.0.1`. eslint 10.16.0 · @eslint/config-array 0.23.7 은
-    # `minimatch ^11.0.5` 로 옮겨서 eslint 를 올리면 eslint 경로는 빠진다. jest 경로가 남으니 이 수용은 그대로 필요하다.
+    # CVE-2026-140006 (GHSA-c859-jr93-m5j4, minimatch >=7.4.0 <=11.0.7, moderate) — 2026-12-04 수용, NERV Task `CLE-T-N08NBB`.
+    # `minimatch.escape()` 결과가 원래 문자열보다 넓거나 좁게 맞는 결함이다.
+    # 같은 날 함께 수용한 glob 권고 CVE-2026-137196(GHSA-qxr8-q827-836c, glob >=13.0.5 <=14.0.5)은 2026-12-05 위 override
+    # `glob@>=10.0.0 <14.0.6` 로 해소해 이 목록에서 뺐다(NERV Task `CLE-T-W5YZVD`).
+    # 취약 판은 위 항목과 같은 minimatch 10.2.6 이고 jest · eslint 도구 경로다. 패치 판(minimatch 11.0.8)은 메이저가 바뀌어
+    # 부모 선언을 벗어나고, 옛 계열에는 패치 판이 없다(2026-12-04 `npm view minimatch dist-tags`: legacy-v9 9.0.9 는 취약
+    # 범위 안이고 minimatch 10 계열 태그는 없다). 상류 최신판도 옛 계열을 선언한다(2026-12-04 `npm view`):
+    # test-exclude 8.0.0 `minimatch ^10.2.2`, babel-plugin-istanbul 8.0.0 `test-exclude ^7.0.1`. eslint 10.16.0 ·
+    # @eslint/config-array 0.23.7 은 `minimatch ^11.0.5` 로 옮겨서 eslint 를 올리면 eslint 경로는 빠진다. jest 경로가
+    # 남으니 이 수용은 그대로 필요하다.
     # 서문의 3종 근거:
     #   1. `pnpm audit --prod --audit-level=moderate` → "No known vulnerabilities found"(위 cross-spawn · engine.io
-    #      override 를 적용한 뒤). `pnpm why glob -r --prod` · `pnpm why minimatch -r --prod` 도 0줄이다.
-    #   2. 이미지 실물: 이 변경으로 다시 만든 backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
-    #      `find / -xdev -type d -path "*node_modules*"` 로 glob · minimatch 디렉터리를 찾았다. 앱 트리(`/app/**/node_modules`)
-    #      에는 없다. 남은 것은 위 항목과 같은 npm CLI(node 26.12.0 · npm 11.20.0) 안의 glob 13.0.6 · minimatch 10.2.5 다.
-    #      pnpm 트리 밖이라 audit 도 `ignoreCves` 도 닿지 않고, 두 이미지는 `node` 로 바로 시작해(CMD `node dist/main` ·
-    #      `node codebase/frontend/server.js`) 실행 중에 npm 을 부르지 않는다.
-    #   3. 전체 경로(`pnpm why glob@13.0.6 -r` · `pnpm why minimatch@9.0.9 -r` · `pnpm why minimatch@10.2.6 -r`).
-    #      소비 워크스페이스는 모두 devDependencies 이고 backend 와 P(위 항목의 codebase/packages 8개)뿐이다.
-    #      frontend · channel-web-chat 경로는 없다. @typescript-eslint/typescript-estree 8.74.0 이 `minimatch ^11.0.1` 로
-    #      옮겨 11.0.9 로 풀린다.
-    #        glob@13.0.6      < @jest/reporters · jest-config · jest-runtime (30.5.2) < jest@30.5.2      backend · P
-    #        minimatch@9.0.9  < glob@10.5.0 < test-exclude@7.0.2 < babel-plugin-istanbul@8.0.0
-    #                           < @jest/transform · babel-jest (30.5.2) < jest@30.5.2                    backend · P
-    #        minimatch@10.2.6 < glob@13.0.6 · test-exclude@7.0.2 < (위 jest 경로)                        backend · P
-    #        minimatch@10.2.6 < eslint@10.9.1 (직접 · @eslint/config-array@0.23.5 경유)                 backend · P
-    #      (보강 설명, 실측 아님) 이 도구들이 받는 패턴은 저장소의 jest · eslint 설정에서 오고 외부 입력이 없다.
-    # 해소 조건: jest · test-exclude · babel-plugin-istanbul 이 glob 14.0.6+ · minimatch 11.0.8+ 로 옮기고 eslint 가
-    # 10.16.0 이상이 되면 이 두 항목을 지우고 `EXPECTED_IGNORED_CVES` 도 함께 지운다. 분기마다 위 `npm view` 를 다시 본다.
-    - CVE-2026-137196
+    #      override 를 적용한 뒤). `pnpm why minimatch -r --prod` 도 0줄이다.
+    #   2. 이미지 실물(2026-12-04): 그 변경으로 다시 만든 backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
+    #      `find / -xdev -type d -path "*node_modules*"` 로 minimatch 디렉터리를 찾았다. 앱 트리(`/app/**/node_modules`)
+    #      에는 없다. 남은 것은 위 항목과 같은 npm CLI(node 26.12.0 · npm 11.20.0) 안의 minimatch 10.2.5 다.
+    #   3. 전체 경로는 위 항목의 3과 같다(2026-12-05 glob override 뒤 `pnpm why minimatch@10.2.6 -r`).
+    # 해소 조건: 위 항목과 같다. test-exclude 가 minimatch 11.0.8+ 로 옮기고 eslint 가 10.16.0 이상이 되면 이 항목을 지우고
+    # `EXPECTED_IGNORED_CVES` 도 함께 지운다. 분기마다 위 `npm view` 를 다시 본다.
     - CVE-2026-140006
 
 # ── peer dependency 게이트 ──────────────────────────────────────────────────

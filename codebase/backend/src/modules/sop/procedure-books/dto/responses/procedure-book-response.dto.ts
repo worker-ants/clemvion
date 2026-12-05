@@ -1,0 +1,169 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  PROCEDURE_BOOK_CHECK_TARGET_KINDS,
+  type ProcedureBookCheckSeverity,
+  type ProcedureBookCheckTargetKind,
+} from '../../../book';
+
+// 근거: NERV `CLE-SOP-BOOK-UI` 「응답」.
+/** 응답에 싣는 사용자 참조. */
+export class ProcedureBookUserRefDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: '김편집' })
+  name: string;
+}
+
+/** 초안. 정의 원본과 지금 revision 이다. */
+export class ProcedureBookDraftDto {
+  // 정의 형식: NERV `CLE-SOP-BOOK-SCHEMA`.
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    description: '정규형 초안 정의',
+  })
+  definition: Record<string, unknown>;
+
+  @ApiProperty({ example: 7, minimum: 1 })
+  revision: number;
+}
+
+/** 최신 승인 버전 요약. */
+export class ProcedureBookLatestVersionDto {
+  @ApiProperty({ example: 3, minimum: 1 })
+  version: number;
+
+  @ApiProperty({ format: 'uuid' })
+  versionId: string;
+
+  @ApiProperty({ format: 'date-time' })
+  approvedAt: string;
+
+  @ApiProperty({ type: () => ProcedureBookUserRefDto })
+  approvedBy: ProcedureBookUserRefDto;
+
+  @ApiProperty({
+    type: [String],
+    example: ['cafe24'],
+    description: '바인딩이 쓰는 서비스 유형',
+  })
+  services: string[];
+
+  @ApiProperty({ example: 2, minimum: 0 })
+  warningCount: number;
+
+  @ApiProperty({ example: 'text-embedding-3-small' })
+  embeddingModel: string;
+
+  @ApiProperty({
+    example: false,
+    description:
+      '그 버전의 임베딩 설정 ID · 모델이 지금 워크스페이스 기본 임베딩 설정과 다르면 true. 기본 설정이 없으면 false',
+  })
+  needsReapproval: boolean;
+}
+
+/** 절차집 목록 항목. 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다. */
+export class ProcedureBookSummaryDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'CS 절차' })
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true, example: null })
+  description: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'cafe24-cs-standard',
+  })
+  templateKey: string | null;
+
+  @ApiProperty({
+    type: () => ProcedureBookLatestVersionDto,
+    nullable: true,
+    description: '승인 버전이 없으면 null',
+  })
+  latestVersion: ProcedureBookLatestVersionDto | null;
+
+  @ApiProperty({
+    example: true,
+    description:
+      '최신 승인 버전 뒤에 초안이 바뀌었으면 true. 승인 버전이 없으면 false',
+  })
+  hasUnapprovedChanges: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt: string;
+
+  @ApiProperty({ type: () => ProcedureBookUserRefDto })
+  updatedBy: ProcedureBookUserRefDto;
+}
+
+/** 절차집 상세. */
+export class ProcedureBookDetailDto extends ProcedureBookSummaryDto {
+  @ApiProperty({ type: () => ProcedureBookDraftDto })
+  draft: ProcedureBookDraftDto;
+
+  @ApiProperty({
+    example: true,
+    description: '워크스페이스에 기본 임베딩 설정이 있으면 true',
+  })
+  embeddingConfigured: boolean;
+}
+
+// 근거: NERV `CLE-SOP-BOOK-CHECK` 「결과 형식」.
+/** 승인 검증 발견 하나. */
+export class ProcedureBookCheckIssueDto {
+  @ApiProperty({ enum: ['error', 'warning'] })
+  severity: ProcedureBookCheckSeverity;
+
+  @ApiProperty({ example: 'missing-unavailable' })
+  code: string;
+
+  @ApiProperty({ enum: PROCEDURE_BOOK_CHECK_TARGET_KINDS })
+  kind: ProcedureBookCheckTargetKind;
+
+  @ApiProperty({ example: 'proc.exchange' })
+  target: string;
+
+  @ApiPropertyOptional({
+    example: 'unavailable',
+    description: '대상 안의 필드 경로. 정확히 알 때만 싣는다',
+  })
+  path?: string;
+
+  @ApiProperty({ example: '조건은 있지만 불가 사유가 없습니다' })
+  message: string;
+}
+
+/** 승인 검증 결과. */
+export class ProcedureBookCheckResultDto {
+  @ApiProperty({ example: false })
+  ok: boolean;
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  errorCount: number;
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  warningCount: number;
+
+  @ApiProperty({ type: () => [ProcedureBookCheckIssueDto] })
+  issues: ProcedureBookCheckIssueDto[];
+}
+
+/** 초안을 바꾸는 요청(저장 · 가져오기 · 불러오기)의 응답. 상세에 검증 결과를 더한다. */
+export class ProcedureBookSaveResultDto extends ProcedureBookDetailDto {
+  @ApiProperty({
+    type: () => ProcedureBookCheckResultDto,
+    description:
+      '저장한 뒤의 초안을 검사한 결과. 이름 · 설명만 바꿔도 싣는다. 바인딩 검사는 아직 싣지 않는다',
+  })
+  check: ProcedureBookCheckResultDto;
+}

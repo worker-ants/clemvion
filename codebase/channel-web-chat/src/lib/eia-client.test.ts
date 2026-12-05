@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { classifyCommandError, EiaClient, EiaError, isTerminalAuthError, redactToken, unwrapEnvelope, validationFieldErrors, type CommandErrorKind, type EventSourceLike } from "./eia-client";
+import { classifyCommandError, EiaClient, EiaError, isIdentityInvalidError, isTerminalAuthError, redactToken, unwrapEnvelope, validationFieldErrors, type CommandErrorKind, type EventSourceLike } from "./eia-client";
 import type { InteractionEndpoints } from "./eia-types";
 
 const endpoints: InteractionEndpoints = {
@@ -107,6 +107,52 @@ describe("startConversation", () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(429, {}));
     const client = new EiaClient({ apiBase: "https://api.test", fetchImpl });
     await expect(client.startConversation("p", {})).rejects.toMatchObject({ status: 429 });
+  });
+
+  // 고객 식별(REQ-WCIDENT-028 · REQ-WCSESS-005) — 시작 본문은 `{ profile, identity }` 이고 identity 는 있을 때만 싣는다.
+  it("identity 를 받으면 profile 과 함께 본문에 싣는다", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(202, { data: { executionId: "e1" } }));
+    const client = new EiaClient({ apiBase: "https://api.test", fetchImpl });
+    const identity = { userId: "member-7", issuedAt: 1764720000, signature: "sig-abc" };
+    await client.startConversation("p", { profile: { a: 1 }, identity });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ profile: { a: 1 }, identity });
+  });
+
+  it("identity 가 없으면 본문에 identity 키를 두지 않는다", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(202, { data: { executionId: "e1" } }));
+    const client = new EiaClient({ apiBase: "https://api.test", fetchImpl });
+    await client.startConversation("p", { profile: { a: 1 } });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).not.toHaveProperty("identity");
+  });
+
+  it("실패 응답 본문을 EiaError.detail 로 넘긴다(401 WEBCHAT_IDENTITY_INVALID 판정용)", async () => {
+    const body = {
+      error: { code: "WEBCHAT_IDENTITY_INVALID", message: "x", requestId: "r1", details: { reason: "expired" } },
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(401, body));
+    const client = new EiaClient({ apiBase: "https://api.test", fetchImpl });
+    const err = await client.startConversation("p", {}).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 401, detail: body });
+    expect(isIdentityInvalidError(err)).toBe(true);
+  });
+
+  it("실패 응답 본문이 JSON 이 아니어도 status 로 던진다", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("oops", { status: 502 }));
+    const client = new EiaClient({ apiBase: "https://api.test", fetchImpl });
+    await expect(client.startConversation("p", {})).rejects.toMatchObject({ status: 502, detail: undefined });
+  });
+});
+
+describe("isIdentityInvalidError — 고객 식별 거부 판정(REQ-WCIDENT-034)", () => {
+  const invalid = { error: { code: "WEBCHAT_IDENTITY_INVALID", details: { reason: "bad_signature" } } };
+  it.each<[string, unknown, boolean]>([
+    ["401 + WEBCHAT_IDENTITY_INVALID", new EiaError("x", 401, invalid), true],
+    ["401 이지만 다른 코드(AUTH_FAILED)", new EiaError("x", 401, { error: { code: "AUTH_FAILED" } }), false],
+    ["401 이지만 본문 없음", new EiaError("x", 401), false],
+    ["같은 코드지만 401 이 아님", new EiaError("x", 403, invalid), false],
+    ["EiaError 가 아님", new Error("WEBCHAT_IDENTITY_INVALID"), false],
+  ])("%s → %s", (_name, err, expected) => {
+    expect(isIdentityInvalidError(err)).toBe(expected);
   });
 });
 

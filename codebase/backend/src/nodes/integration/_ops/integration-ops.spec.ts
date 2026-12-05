@@ -24,6 +24,7 @@ import {
   scopeForOperation,
   validateCafe24Constraints,
 } from '../cafe24/metadata/index';
+import { CAFE24_RESPONSE_FIELDS } from '../cafe24/metadata/response-fields.generated';
 import { listAllMakeshopOperations } from '../makeshop/metadata/index';
 import { IntegrationError } from '../_base/integration-error';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity';
@@ -218,19 +219,35 @@ describe('IntegrationOps.describe', () => {
       api: PRODUCT_GET_API,
       effect: 'read',
       requiredScope: scopeForOperation('product', operation!),
+      responseFields: CAFE24_RESPONSE_FIELDS['cafe24.product.product_get'],
     });
     expect(ops.describe('cafe24', 'product_update')).toMatchObject({
       effect: 'write',
     });
   });
 
-  it('모르는 operation 이면 null 이다. MakeShop 도 label 규칙이 같다', () => {
+  it('Cafe24 응답 필드는 생성 파일의 카탈로그 키 값이다. 생성 파일에 키가 없으면 싣지 않는다', () => {
+    const ops = new IntegrationOps({});
+    const described = ops.describe('cafe24', 'product_get');
+    expect(described?.responseFields).toContain('product.product_no');
+    for (const { resource, operation } of listAllCafe24Operations()) {
+      const key = `cafe24.${resource}.${operation.id}`;
+      const fields = ops.describe('cafe24', operation.id);
+      if (key in CAFE24_RESPONSE_FIELDS) {
+        expect(fields?.responseFields).toBe(CAFE24_RESPONSE_FIELDS[key]);
+      } else {
+        expect(fields).not.toHaveProperty('responseFields');
+      }
+    }
+  });
+
+  it('모르는 operation 이면 null 이다. MakeShop 도 label 규칙이 같고 응답 필드는 없다', () => {
     const ops = new IntegrationOps({});
     expect(ops.describe('cafe24', 'no_such_operation')).toBeNull();
     const [{ resource, operation }] = listAllMakeshopOperations();
-    expect(ops.describe('makeshop', operation.id)?.api.label).toBe(
-      `makeshop.${resource}.${operation.id}`,
-    );
+    const described = ops.describe('makeshop', operation.id);
+    expect(described?.api.label).toBe(`makeshop.${resource}.${operation.id}`);
+    expect(described).not.toHaveProperty('responseFields');
   });
 });
 

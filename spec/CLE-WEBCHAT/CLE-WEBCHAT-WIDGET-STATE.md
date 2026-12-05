@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-STATE"
 title: "웹채팅 위젯 — 대화 상태"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "3b64506ddd4f50b68426a0c51879d1c4fc3d49ed82f02ba5162e9e2a619f7de6"
+content_hash: "597edb1b777b88cc51c242829f5d9276eab39e48e332b08863dde6af4e53871f"
 read_as: "approved_fallback"
-task: "CLE-T-9FTSZW"
+task: "CLE-T-1825BB"
 source_paths: []
-mirror_sha256: "af4aa77cb57204be4ce1508542581a21b20d0d29c534859d54ce69e84cbd5f2f"
-etag: "sha256-c16e80ba26a61e874c046932438c4d247dba7fb62664f6ef269693830cc7528e"
+mirror_sha256: "e636da00daddfe4c183d1e6ed61432bb1d9a528d5a9c53632399f749b23f3771"
+etag: "sha256-e88e4d03698efb64e7e014bd6d6d57a4f943c9c63fce0b42e9e1c6c5cc7b2397"
 ---
 ## 개요
 
@@ -43,9 +43,11 @@ stateDiagram-v2
 
 이 도표는 패널을 펼쳐 대화를 시작하는 라이브 경로만 그린다. 그리지 않은 경로가 둘 있다. 시작 직후 상태 조회가 이미 종료를 돌려주면 웹훅 `202` 로 `streaming` 이 된 직후 `[ended]` 로 간다. 새로고침 복원은 `panel`·`booting` 을 거치지 않고 `collapsed` 에서 바로 `streaming` 으로 간다. 그 뒤 상태 조회가 종료를 돌려주면 `[ended]` 로 끝난다. 두 경로의 종료 판정은 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md#재로드-복원) 「재로드 복원」의 `200` + 종료 행과 같다. 복원 중 화면은 [새로고침 복원 화면](#새로고침-복원-화면)에 있다.
 
-- **시작 시점**: 패널을 처음 펼칠 때(런처 클릭) 워크플로우를 시작한다. 정적 환영 메시지와 추천 질문을 바로 그리면서 동시에 실행을 시작한다(`POST /api/hooks/:path { profile }`). 첫 `waiting_for_input` 의 `interactionType` 에 따라 첫 표면을 그대로 그린다. `ai_conversation` 이면 입력창과 환영 메시지, `buttons`·carousel 이면 선택지, `form` 이면 폼이다. 그래서 첫 노드가 AI 가 아닌 워크플로우(예: 카테고리 선택 캐러셀)도 패널을 열자마자 그 표면이 보인다. 위젯은 시작 전에 첫 노드 타입을 알 수 없으므로 표면을 보여 주려면 실행을 먼저 시작해야 한다.
+`booting` 에서 시작 요청이 `401 WEBCHAT_IDENTITY_INVALID` 를 받으면 위젯은 이 축을 떠나 `blocked` 가 된다. 고객 식별 검증이 필수인 인스턴스에서만 생긴다([가시성·profile 갱신·차단](#가시성profile-갱신차단)).
+
+- **시작 시점**: 패널을 처음 펼칠 때(런처 클릭) 워크플로우를 시작한다. 정적 환영 메시지와 추천 질문을 바로 그리면서 동시에 실행을 시작한다(`POST /api/hooks/:path { profile, identity }`. `identity` 는 부팅 설정에 있을 때만 싣는다). 첫 `waiting_for_input` 의 `interactionType` 에 따라 첫 표면을 그대로 그린다. `ai_conversation` 이면 입력창과 환영 메시지, `buttons`·carousel 이면 선택지, `form` 이면 폼이다. 그래서 첫 노드가 AI 가 아닌 워크플로우(예: 카테고리 선택 캐러셀)도 패널을 열자마자 그 표면이 보인다. 위젯은 시작 전에 첫 노드 타입을 알 수 없으므로 표면을 보여 주려면 실행을 먼저 시작해야 한다.
 - **토큰 낭비 없음**: AI 에이전트 노드의 멀티턴(`multi_turn`)은 첫 사용자 메시지 전에는 LLM 을 부르지 않고 바로 입력 대기로 들어간다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). 패널을 열기만 해서 생기는 비용은 입력 대기 실행 행 하나뿐이다(LLM 토큰 0).
-- **`firstMessage` 미사용**: 웹훅 페이로드에는 `profile` 만 싣는다. 첫 사용자 텍스트도 일반 `submit_message` 로 보내 AI 의 첫 턴이 된다. 멀티턴은 트리거 입력을 첫 턴으로 쓰지 않기 때문이다.
+- **`firstMessage` 미사용**: 웹훅 페이로드에는 `profile` 과 고객 식별 `identity` 만 싣는다. 첫 사용자 텍스트도 일반 `submit_message` 로 보내 AI 의 첫 턴이 된다. 멀티턴은 트리거 입력을 첫 턴으로 쓰지 않기 때문이다.
 - **다시 열기**: 닫은 뒤 다시 열면 새 실행을 시작하지 않는다. 위젯 세션(실행 ID + 토큰)을 복원해 기존 대화를 잇는다.
 - **헤더 대화 컨트롤**: 대화가 확립된 뒤(`streaming`·`awaiting_user_message`) 사용자는 "대화 종료" 로 `[ended]` 로 가거나 "새 대화" 로 현재 대화를 버리고 `[booting]` 부터 다시 시작할 수 있다. 둘 다 가벼운 확인을 거치고 `booting` 에서는 숨긴다(중복 웹훅과 보내지 못한 `cancel` 방지). 그림의 새 대화 화살표는 `[ended]` CTA 와 헤더 컨트롤 양쪽에서 나온다. 동작의 기준은 아래 표다.
 
@@ -55,12 +57,12 @@ stateDiagram-v2
 |---|---|---|---|
 | 닫기(접기) | 헤더 닫기, 런처 토글 | 실행의 입력 대기를 유지한다. SSE 연결도 유지한다 | 패널만 숨긴다. 닫힌 동안 도착한 메시지(예: AI 응답)는 버퍼에 담아 안 읽음 배지로 알리고 다시 열 때 그린다. 다시 열면 그대로다 |
 | 대화 종료 | 헤더 "대화 종료"(대화 확립 후, 가벼운 확인) 또는 `completed` | AI 대화 대기(`awaiting_user_message` + `ai_conversation` + 대기 노드 ID 확정)면 `end_conversation` 을 보낸다. 워크플로우는 이어서 완료된다. 그 밖(응답을 기다리는 `streaming`, `buttons`·`form` 대기, `ai_conversation` 이라도 대기 노드 ID 미확정)이면 `cancel` 로 실행을 끝낸다. 둘 다 실행이 끝나고 토큰이 무효가 된다. 위젯은 SSE 를 먼저 닫고 위젯 세션을 정리해 `[ended]` 로 바꾼 뒤 종료 명령을 best-effort 로 보낸다. 명령이 실패하거나 거부돼도(`410 Gone`·`409 STATE_MISMATCH`·네트워크) 로컬 종료 상태를 유지한다. 컨트롤은 대화 확립 후에만 보이므로 종료할 때 위젯 세션과 토큰이 항상 있다. 근거는 [Rationale](#헤더-대화-컨트롤은-대화-확립-후에만-보이고-종료-명령은-대기-표면에-따라-고른다) | `[ended]`. 대화 내용은 읽기 전용이 되고 "새 대화 시작" CTA 를 보인다 |
-| 새 대화 | `[ended]` CTA, 헤더 "새 대화"(가벼운 확인), 호스트 `resetSession` | 위젯 세션과 스트림을 정리한 뒤 새 `POST /api/hooks/:path` 로 새 실행 ID 와 토큰을 받는다. 확립된 대화에서 시작했으면 새 시작 전에 이전 실행에 best-effort `cancel`([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))을 보내 서버에 고아 실행이 남지 않게 한다. 실패하거나 거부돼도 로컬 재시작을 되돌리지 않는다. `booting` 중 호스트 `resetSession` 은 진행 중인 시작에 합쳐 두 번째 웹훅 요청과 두 번째 실행을 만들지 않는다. 명시 취소를 보내지 못한 이탈(탭 닫기, "닫기")은 서버의 유휴 실행 회수(`WebChatIdleReaperService`, [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))가 처리한다 | 대화 내용을 비우고(구분선) `[booting]` |
+| 새 대화 | `[ended]` CTA, 헤더 "새 대화"(가벼운 확인), 호스트 `resetSession` | 위젯 세션과 스트림을 정리한 뒤 새 `POST /api/hooks/:path` 로 새 실행 ID 와 토큰을 받는다. 새 시작 본문에는 부팅 설정의 마지막 `identity` 를 싣고 서버가 다시 검증한다. 확립된 대화에서 시작했으면 새 시작 전에 이전 실행에 best-effort `cancel`([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))을 보내 서버에 고아 실행이 남지 않게 한다. 실패하거나 거부돼도 로컬 재시작을 되돌리지 않는다. `booting` 중 호스트 `resetSession` 은 진행 중인 시작에 합쳐 두 번째 웹훅 요청과 두 번째 실행을 만들지 않는다. 명시 취소를 보내지 못한 이탈(탭 닫기, "닫기")은 서버의 유휴 실행 회수(`WebChatIdleReaperService`, [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))가 처리한다 | 대화 내용을 비우고(구분선) `[booting]` |
 | 토큰 만료·서버 회수 | 재로드 때 상태 조회가 `401` 이고 토큰 갱신도 실패한 경우. 명령이 `401` 을 받고 그 뒤 갱신이 `401`·`410` 으로 거부된 경우도 같다([명령 실패](#명령-실패)). 유휴 실행 회수 뒤의 재로드도 위젯이 가진 토큰이 모두 만료된 상태라 이 경로로 끝난다. `410 Gone` 은 명령 응답에만 나오고 상태 조회에는 나오지 않는다. 재로드 분기의 기준은 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) | 없음 | `[ended]` + "대화 종료, 새로 시작" 안내 |
-| 페이지 새로고침·이동 | 호스트 페이지 새로고침 → iframe 재로드 | 없음 | 복원한다. 실행 ID 와 토큰을 iframe origin 의 sessionStorage 에 둔다(같은 탭 새로고침은 유지, 탭을 닫으면 지워짐). 상태 조회(`GET /:id`) 결과가 입력 대기면 영속 `conversationThread` 가 함께 오므로 SSE 재전송 버퍼나 서버 재시작과 상관없이 전체 기록을 복원한다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 대화 스레드에 저장되지 않는 표시 전용 Presentation 노드의 표시물은 예외다. 그다음 SSE(`Last-Event-Id`)를 다시 연결한다. 복구할 수 없으면 `[ended]` 다. 절차는 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
+| 페이지 새로고침·이동 | 호스트 페이지 새로고침 → iframe 재로드 | 없음 | 복원한다. 실행 ID 와 토큰을 iframe origin 의 sessionStorage 에 둔다(같은 탭 새로고침은 유지, 탭을 닫으면 지워짐). 부팅 설정의 `identity.userId` 가 위젯 세션의 값과 다르면 복원하지 않고 새로 시작한다([웹채팅 고객 식별 「회원이 바뀔 때」](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)). 상태 조회(`GET /:id`) 결과가 입력 대기면 영속 `conversationThread` 가 함께 오므로 SSE 재전송 버퍼나 서버 재시작과 상관없이 전체 기록을 복원한다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 대화 스레드에 저장되지 않는 표시 전용 Presentation 노드의 표시물은 예외다. 그다음 SSE(`Last-Event-Id`)를 다시 연결한다. 복구할 수 없으면 `[ended]` 다. 절차는 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
 
 - 봇이 먼저 말을 거는 프로액티브 메시지는 비목표다. 진행 중인 대화에서 도착하는 메시지는 위처럼 안 읽음으로 잡는다.
-- 사용자별 여러 대화 목록은 비목표다. 사용자 식별(추후)과 사용자별 실행 목록 API 가 먼저 있어야 한다.
+- 사용자별 여러 대화 목록은 비목표다. 사용자별 실행 목록 API 가 먼저 있어야 한다. [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)은 대화 하나를 시작할 때 회원을 확인할 뿐이고 목록은 다루지 않는다.
 - 새 대화의 명령 순서와 종료 이벤트 경합은 [미결 사항](CLE-WEBCHAT-WIDGET.md#미결-사항) 참조.
 
 ### 새로고침 복원 화면
@@ -116,15 +118,19 @@ iframe 이 일시 중지되거나 네트워크가 잠깐 끊겨 SSE 가 끊기�
 | 패널 펼침 | `collapsed` / `open` | `open` / `close` | 위 상태 그림의 접힘↔패널 축 |
 
 - 두 축은 독립이다. `hide` 뒤의 `open` 은 효과가 없다. 먼저 `show` 해야 한다.
-- `blocked`(임베드 불허, [웹채팅 보안](CLE-WEBCHAT-SECURITY.md))는 두 축과 무관한 정책 거부 상태이고 복구할 수 없다. 호스트 `show` 로도 풀리지 않는다. 호스트가 되돌릴 수 있는 `hidden` 과 다르다.
-- `updateProfile(profile)` 은 부팅 `profile` 에 얕게(shallow) 합쳐져 다음 워크플로우 시작(패널 열기·새 대화)의 웹훅 페이로드 `profile` 에 반영된다. 진행 중인 실행에 이미 보낸 profile 은 바꾸지 않는다. 웹훅 페이로드는 시작할 때 한 번만 보내고 EIA 에 다시 보내는 표면이 없다. 시작 전 빈 세션에서 갱신하면 첫 시작에 그대로 반영된다.
+- `blocked` 는 두 축과 무관한 정책 거부 상태이고 위젯이 스스로 풀지 않는다. 호스트 `show` 로도 풀리지 않는다. 호스트가 되돌릴 수 있는 `hidden` 과 다르다. 원인은 셋이다.
+  - 임베드 불허([웹채팅 보안](CLE-WEBCHAT-SECURITY.md)).
+  - 임베드 설정의 `identityRequired` 가 `true` 인데 부팅 설정에 `identity` 가 없음. 런처를 그리지 않는다.
+  - 시작 요청이 `401 WEBCHAT_IDENTITY_INVALID` 를 받음.
+- 풀리는 길은 원인마다 다르다. 임베드 불허면 allowlist 를 고친 뒤 호스트가 `wc:boot` 를 다시 보낼 때 위젯이 다시 판정한다. 고객 식별 때문이면 같은 iframe 에서는 풀리지 않는다. 호스트가 `shutdown` 뒤 올바른 `identity` 로 다시 `boot` 해야 한다. 고객 식별 두 원인의 판정은 [웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)이 정한다.
+- `updateProfile(profile)` 은 부팅 `profile` 에 얕게(shallow) 합쳐져 다음 워크플로우 시작(패널 열기·새 대화)의 웹훅 페이로드 `profile` 에 반영된다. 진행 중인 실행에 이미 보낸 profile 은 바꾸지 않는다. 웹훅 페이로드는 시작할 때 한 번만 보내고 EIA 에 다시 보내는 표면이 없다. 시작 전 빈 세션에서 갱신하면 첫 시작에 그대로 반영된다. `updateProfile` 은 `identity` 를 바꾸지 않는다. 회원이 바뀌면 호스트가 바뀐 `identity` 로 `boot` 를 다시 보낸다.
 - 호스트 `sendMessage` 의 위젯 쪽 처리는 [미결 사항](CLE-WEBCHAT-WIDGET.md#미결-사항) 참조.
 
 ## Rationale
 
 ### 가시성과 패널을 두 축으로 나누고 updateProfile 은 소급하지 않는다
 
-런처 가시성(`show`·`hide`)과 패널 펼침(`open`·`close`)을 독립인 두 축으로 둔 것은 [웹채팅 SDK](CLE-WEBCHAT-SDK.md)에서 합의한 결정을 위젯 쪽에 반영한 것이다. 호스트가 "위젯을 페이지에서 완전히 숨김" 과 "런처는 두고 패널만 접음" 을 따로 제어해야 하기 때문이다. `updateProfile` 을 다음 시작에만 반영하고 진행 중 실행에 소급하지 않는 것은 웹훅 페이로드가 시작 때 한 번이라는 EIA 표면 제약을 따른 것이다. 진행 중 실행의 profile 을 고치려면 EIA 표면을 넓혀야 해서 이 영역 밖으로 뺐다. `blocked` 는 두 축과 무관한 복구 불가 상태로 따로 두어 호스트 제어(`hidden`)와 섞이지 않게 했다.
+런처 가시성(`show`·`hide`)과 패널 펼침(`open`·`close`)을 독립인 두 축으로 둔 것은 [웹채팅 SDK](CLE-WEBCHAT-SDK.md)에서 합의한 결정을 위젯 쪽에 반영한 것이다. 호스트가 "위젯을 페이지에서 완전히 숨김" 과 "런처는 두고 패널만 접음" 을 따로 제어해야 하기 때문이다. `updateProfile` 을 다음 시작에만 반영하고 진행 중 실행에 소급하지 않는 것은 웹훅 페이로드가 시작 때 한 번이라는 EIA 표면 제약을 따른 것이다. 진행 중 실행의 profile 을 고치려면 EIA 표면을 넓혀야 해서 이 영역 밖으로 뺐다. `blocked` 는 두 축과 무관하고 위젯이 스스로 풀지 않는 상태로 따로 두어 호스트 제어(`hidden`)와 섞이지 않게 했다.
 
 ### 패널을 열 때 워크플로우를 시작한다 (첫 입력 때 시작 기각)
 
@@ -169,3 +175,11 @@ iframe 이 일시 중지되거나 네트워크가 잠깐 끊겨 SSE 가 끊기�
 - **Form 검증 실패는 입력값을 남긴다**: `400 VALIDATION_ERROR` 뒤에도 실행은 입력 대기로 남는다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 값을 지우면 사용자가 처음부터 다시 채워야 한다.
 
 Form 검증 실패 문구(`details[].message`)는 서버 원문을 보이지 않는다는 원칙의 예외로 두고 받은 그대로 보인다. 2026-11-12 사람 결정(NERV 질문 `01a1d025-512d-70ef-9fcf-94334d80d79e`)이다. 기각한 대안은 `details[].code` 로 catalog 문구를 고르는 것이다. 서버는 검증 규칙마다 다른 문장을 보내지만 `details[].code` 는 늘 `INVALID_FIELD` 하나다. 그래서 이 대안을 쓰면 "입력값을 확인해 주세요" 같은 일반 문구 하나만 남아 어떤 규칙에 걸렸는지와 문장에 적힌 한도를 잃는다.
+
+### 고객 식별 실패도 `blocked` 로 둔다 (별도 상태 기각)
+
+고객 식별 차단은 새 상태를 만들지 않고 임베드 불허와 같은 `blocked` 에 둔다. 사용자가 보는 결과가 같기 때문이다. 둘 다 런처를 그리지 않고 대화를 시작하지 않으며 호스트 `show` 로도 풀리지 않는다. 원인은 차단 사유 코드(`origin_not_allowed` · `identity_required` · `identity_invalid`)로 가른다. 이 코드는 위젯 안에서만 쓰는 값이고 서버 응답의 `details.reason` 과 다르다.
+
+원인마다 다른 것은 호스트가 할 일이다. 임베드 불허는 allowlist 를 고친 뒤 `wc:boot` 를 다시 보내면 위젯이 다시 판정한다. 운영 콘솔 미리보기가 이 경로를 쓴다. 고객 식별 차단은 같은 iframe 에서는 풀리지 않고 호스트가 `shutdown` 뒤 새로 `boot` 해야 풀린다([웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)). 막힌 iframe 에는 거부된 서명이나 로그아웃 전 회원의 서명이 남아 있을 수 있다. 그 설정으로 다시 시작하지 않으려고 이렇게 정했다.
+
+기각한 대안은 고객 식별 전용 상태를 따로 두는 것이다. 호스트가 할 일은 상태 이름이 아니라 차단 사유에 따라 달라진다. 그래서 상태를 늘려도 화면은 같고 리듀서 · 렌더 분기만 늘어난다.

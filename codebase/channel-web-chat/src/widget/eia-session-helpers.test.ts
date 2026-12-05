@@ -2,9 +2,9 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { WIDGET_STRINGS } from "@/lib/i18n";
 import {
+  checkEmbed,
   decideAfterSeed,
   errMessage,
-  isEmbedAllowed,
   redactedMessage,
   sseErrorDetail,
   type SeedOutcome,
@@ -31,7 +31,7 @@ function jsonResponse(body: unknown, status = 200): Response {
  * 임베드 soft 검증(4-security §3-①)의 분기. soft 컨트롤이라 fail-open 이고 막는 갈래는 "enforce 켜짐 ·
  * allowlist 있음 · 호스트 탐지됨 · 불일치" 하나뿐이다. 통합 테스트는 허용 경로만 지나가서 이 분기들을 가르지 못한다.
  */
-describe("isEmbedAllowed — 임베드 soft 검증 분기", () => {
+describe("checkEmbed — 임베드 soft 검증 분기", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each<[string, () => Promise<Response>, string | null, boolean]>([
@@ -45,14 +45,48 @@ describe("isEmbedAllowed — 임베드 soft 검증 분기", () => {
     ["`{ data }` 래핑이 없는 응답도 읽는다(불일치 → 막는다)", async () => jsonResponse({ allowlist: [SHOP], enforce: true }), "https://evil.example", false],
   ])("%s", async (_name, respond, host, expected) => {
     vi.stubGlobal("fetch", vi.fn(respond));
-    await expect(isEmbedAllowed(API_BASE, ENDPOINT, fakeWindow(host))).resolves.toBe(expected);
+    await expect(checkEmbed(API_BASE, ENDPOINT, fakeWindow(host))).resolves.toMatchObject({ allowed: expected });
   });
 
   it("apiBase 끝의 `/` 를 떼고 endpoint 경로를 인코딩해 조회한다", async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ data: { allowlist: [], enforce: false } }));
     vi.stubGlobal("fetch", fetchMock);
-    await isEmbedAllowed(`${API_BASE}/`, ENDPOINT, fakeWindow(SHOP));
+    await checkEmbed(`${API_BASE}/`, ENDPOINT, fakeWindow(SHOP));
     expect(fetchMock).toHaveBeenCalledWith(`${API_BASE}/api/hooks/wc%2Fabc/embed-config`);
+  });
+});
+
+/**
+ * 고객 식별 필수 여부(REQ-WCIDENT-032 · 033). 서버는 필수 모드에만 `true` 를 싣는다. 위젯은 `true` 일 때만 필수로 본다.
+ * 조회가 실패하면 필수로 보지 않는다(fail-open). 그때는 시작 요청의 `401 WEBCHAT_IDENTITY_INVALID` 가 막는다.
+ */
+describe("checkEmbed — identityRequired", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each<[string, () => Promise<Response>, boolean]>([
+    ["identityRequired: true 면 필수", async () => jsonResponse({ data: { allowlist: [], enforce: false, identityRequired: true } }), true],
+    ["identityRequired: false 면 필수 아님", async () => jsonResponse({ data: { allowlist: [], enforce: false, identityRequired: false } }), false],
+    ["필드가 없으면(옛 서버) 필수 아님", async () => jsonResponse({ data: { allowlist: [], enforce: false } }), false],
+    ["true 가 아닌 값(문자열 \"true\")은 필수 아님", async () => jsonResponse({ data: { allowlist: [], enforce: false, identityRequired: "true" } }), false],
+    ["조회 실패면 필수 아님(fail-open)", () => Promise.reject(new TypeError("Failed to fetch")), false],
+    ["응답이 ok 가 아니면 필수 아님", async () => jsonResponse({ message: "boom" }, 500), false],
+  ])("%s", async (_name, respond, expected) => {
+    vi.stubGlobal("fetch", vi.fn(respond));
+    await expect(checkEmbed(API_BASE, ENDPOINT, fakeWindow(SHOP))).resolves.toEqual({
+      allowed: true,
+      identityRequired: expected,
+    });
+  });
+
+  it("origin 이 막혀도 identityRequired 는 응답 값대로 돌려준다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ data: { allowlist: [SHOP], enforce: true, identityRequired: true } })),
+    );
+    await expect(checkEmbed(API_BASE, ENDPOINT, fakeWindow("https://evil.example"))).resolves.toEqual({
+      allowed: false,
+      identityRequired: true,
+    });
   });
 });
 

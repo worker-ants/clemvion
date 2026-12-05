@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "5fca77865e2ee03c325d12428738694d5b00138653ceaf6998c48e32dc5bd3ab"
+content_hash: "9907cdbd483d4d972fdf92b5397620eb83c96b614ce4e96f0dd770ba715fe768"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-NNR2FB"
 source_paths: []
-mirror_sha256: "893f8acf551199687a5cc29d4eaf90640d019cda908e34648c8aef7b3d615e4d"
-etag: "sha256-3ebc5f9fad93b2fe43b4fc352721d118ad9e7f15a90bb58c6ce0a26f19c4177e"
+mirror_sha256: "42b03faed562097c0bd8a85d7f84cd75d390e1d08c572e2a775a36f84e59403a"
+etag: "sha256-d1ee536e13bd1065da8a76160bd1ec0e6511a55a48071a3cec8037b8e9ed1597"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ pgvector 인덱스는 차원별로 나눈 부분 인덱스다. 임베딩 차원�
 | DocumentChunk (지식 저장소 검색) | 차원별 부분 HNSW — 768(V022)·3072 halfvec(V023)·384(V030)·1536(V031)·512(V032)·1024(V033) | V022·V023·V030~V033 |
 | AgentMemory (에이전트 메모리 회수) | 차원별 부분 HNSW — 384(V074)·512(V075)·768(V076)·1024(V077)·1536(V078)·3072 halfvec(V079) | V074~V079 |
 
-IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의 상세는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 과 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 에 있다. 차원과 임베딩 모델의 관계는 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) 과 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다.
+IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의 상세는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 과 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 에 있다. 차원과 임베딩 모델의 관계는 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) 과 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. SOP 절차집 승인 버전의 임베딩은 jsonb 컬럼이라 벡터 인덱스를 두지 않는다. 실행은 한 버전의 벡터만 서버에서 비교한다([임베딩 저장](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)).
 
 ## 인덱스 목록
 
@@ -162,6 +162,21 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의 상
 | AssistantSession | `(workspace_id, user_id, updated_at DESC)` | 사용자별 세션 목록 |
 | AssistantSession | `(llm_config_id)` WHERE `llm_config_id IS NOT NULL` | FK `ON DELETE SET NULL`. 모델 설정 삭제. 세션은 대화마다 생기고 자동 정리가 없어 사용량으로 자란다. CONCURRENTLY, V125 |
 | AssistantMessage | `(session_id, created_at ASC)` | 세션 안 메시지 시간순 페이지 조회 |
+
+**SOP 에이전트**
+
+| 테이블 | 인덱스 | 목적과 근거 |
+| --- | --- | --- |
+| ProcedureBook | `(workspace_id, updated_at DESC)` | 워크스페이스별 절차집 목록의 기본 정렬. FK `ON DELETE CASCADE`(워크스페이스 삭제)도 선두 컬럼으로 쓴다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
+| ProcedureBookVersion | `(procedure_book_id, version)` UNIQUE | 절차집별 버전 번호 유일성과 버전 목록 · 단건 조회. FK `ON DELETE CASCADE`(절차집 삭제)도 쓴다 |
+| `sop_tool_call` | `(workspace_id, action_key)` UNIQUE | 보내기 전의 실행 키 조회. 같은 실행 키의 호출을 한 번만 보낸다 |
+| `sop_tool_call` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행을 지울 때 이 테이블 전체를 읽지 않게 한다 |
+| `sop_tool_call` | `(workspace_id, target_key, started_at)` WHERE `target_key IS NOT NULL AND state IN ('started', 'unknown')` | 대상 잠금 조회와 잠금 시간이 지난 `started` 기록을 `unknown` 으로 바꾸는 갱신. 끝맺은 기록과 대상 키가 없는 기록은 뺀다 |
+| `sop_trace_event` | `(execution_id, id)` | 실행 상세 탭의 추적 조회. FK `ON DELETE CASCADE`(실행 삭제)도 쓴다([추적 저장 테이블](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)) |
+| `sop_trace_event` | `(session_id, id)` | 대화 단위 추적 조회 |
+| `sop_trace_event` | `(workspace_id, type, at)` | 지표 리포트 |
+
+사용자를 가리키는 FK(`created_by` · `updated_by` · `approved_by`)는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
 
 **관측**
 
