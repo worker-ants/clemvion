@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "a00f57f437fc1936455db020b28cc9d5f68d3e0c4bb493808055bbb743ac95ba"
+content_hash: "da30a0c998ef2fd626085f181dac33c328a59592b0e1ff3c49eee260e9f94d1a"
 read_as: "approved_fallback"
-task: "CLE-T-XA1MZ5"
+task: "CLE-T-NFQZ06"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "5c2dcd04bad6d0ac8ec7fb90be335517882d0a79ab724a3ae474b65def7b7de7"
-etag: "sha256-f10b2434726e4dbaf08b83343c0c2fb1b6fa0a907874d54e8a2277e2cb1cb341"
+mirror_sha256: "7e7dd7788d74edfc64080bf26f2d43beabc7f3d7433147439651aa596da564df"
+etag: "sha256-6fb7e0d7d6154bd45a6e6ca40c96013e363ecb54ec8409bbaada31289ba267dd"
 ---
-> 구현 상태: 구현됨(연동 operation 실행 층은 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(통합 operation 실행 층은 1~4단계까지 구현. 5 · 6단계는 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -162,7 +162,7 @@ etag: "sha256-f10b2434726e4dbaf08b83343c0c2fb1b6fa0a907874d54e8a2277e2cb1cb341"
 |-----------|-----------|----------|
 | [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) | 6단계 계약, `IntegrationsService` API(`getForExecution` 의 `use` 인자, `logUsage`), `IntegrationHandlerBase`, 호출 순서, 서비스 미주입과 워크스페이스 누락 | 없음(따르는 외부 요구사항: REQ-INTMGMT-053 · REQ-INTMGMT-055 · REQ-INTMGMT-059, REQ-EXPR-008, «매 호출 활동 로그» 범위의 REQ-CAFENODE-031 · REQ-DBQ-027 · REQ-EMAIL-024 · REQ-HTTP-029 · REQ-MKSNODE-029) |
 | [통합 노드 공통 — 에러 코드와 사설망 차단](CLE-NODE-INT-COMMON-ERROR.md) | 공통 에러 코드, 통합을 얻기 전 실패의 기록 규칙, 노드별 코드 색인, 사설망 차단 | 없음(따르는 외부 요구사항: REQ-INTMGMT-052 · REQ-INTMGMT-053 · REQ-INTMGMT-062) |
-| [통합 노드 공통 — 연동 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · dry-run 판정 · 옮기는 순서(미구현) | 없음 |
+| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서(5 · 6단계는 미구현). 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) | 없음 |
 
 ## 구현 위치
 

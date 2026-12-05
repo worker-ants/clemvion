@@ -8,13 +8,21 @@ import { Logger } from '@nestjs/common';
 import {
   Cafe24ApiClient,
   Cafe24AuthFailedError,
+  Cafe24IncompleteCredentialsError,
+  Cafe24RateLimitedError,
+  Cafe24TokenRefreshFailedError,
+  Cafe24TransportFailedError,
   __resetCafe24LocksForTesting,
 } from '../cafe24/cafe24-api.client';
-import type { MakeshopApiClient } from '../makeshop/makeshop-api.client';
+import {
+  type MakeshopApiClient,
+  MakeshopAuthFailedError,
+} from '../makeshop/makeshop-api.client';
 import {
   findCafe24Operation,
   listAllCafe24Operations,
   scopeForOperation,
+  validateCafe24Constraints,
 } from '../cafe24/metadata/index';
 import { CAFE24_RESPONSE_FIELDS } from '../cafe24/metadata/response-fields.generated';
 import { listAllMakeshopOperations } from '../makeshop/metadata/index';
@@ -280,6 +288,7 @@ describe('IntegrationOps.run — 표준 순서', () => {
       message:
         'missing required fields [product_no] for product.product_update',
       requestSent: false,
+      invalidInput: { missing: ['product_no'] },
     });
     expect(acquire).not.toHaveBeenCalled();
     expect(rows(service)).toEqual([]);
@@ -405,6 +414,7 @@ describe('IntegrationOps.run — 표준 순서', () => {
       code: 'CAFE24_404',
       message: 'Cafe24 API returned 404',
       requestSent: true,
+      fromResponse: true,
       status: 404,
       response: { error: { code: 'NF', message: 'no product' } },
       details: {
@@ -482,6 +492,281 @@ describe('IntegrationOps.run — 표준 순서', () => {
       acquireOf(freshCafe24Integration()),
     );
     expect(rows(service)).toEqual([]);
+  });
+});
+
+describe('OpCall.validate — 거절한 입력', () => {
+  it('조건부 제약을 어기면 어긴 제약 문장을 그대로 invalidInput 에 싣는다', async () => {
+    // 필수 필드는 채우고 oneOf 제약의 필드는 하나도 주지 않는다.
+    const target = listAllCafe24Operations()
+      .map(({ resource, operation }) => ({
+        resource,
+        operation,
+        params: Object.fromEntries(
+          operation.requiredFields.map((f) => [f, '1']),
+        ),
+      }))
+      .find(
+        ({ operation, params }) =>
+          (operation.constraints ?? []).some((c) => c.kind === 'oneOf') &&
+          validateCafe24Constraints(operation, params) !== null,
+      );
+    expect(target).toBeDefined();
+    const { resource, operation, params } = target!;
+    const violation = validateCafe24Constraints(operation, params)!;
+    const { ops } = makeSubject();
+    const call = asCall(
+      ops.begin(
+        { service: 'cafe24', operationId: operation.id, resource, params },
+        CTX,
+      ),
+    );
+    await expect(call.validate()).resolves.toEqual({
+      kind: 'failed',
+      code: 'CAFE24_MISSING_FIELDS',
+      message: `${violation} (for ${resource}.${operation.id})`,
+      requestSent: false,
+      invalidInput: { violation },
+    });
+  });
+});
+
+describe('도구 경로 규칙 — rules: tool', () => {
+  const TOOL: OpContext = { ...CTX, rules: 'tool' };
+  const acquireOf = (integration: Integration) => async () => integration;
+
+  it('쇼핑몰 식별자 형식을 보지 않고 보낸다', async () => {
+    const { ops, service, cafe24 } = makeSubject();
+    const base = freshCafe24Integration();
+    const integration = freshCafe24Integration({
+      credentials: { ...base.credentials, mall_id: 'Bad_Mall' },
+    });
+    const result = await ops.run(PRODUCT_GET, TOOL, acquireOf(integration));
+    expect(result).toMatchObject({ kind: 'response', status: 200 });
+    expect(cafe24.call).toHaveBeenCalledTimes(1);
+    expect(rows(service)).toEqual([
+      expect.objectContaining({ status: 'success', error: null }),
+    ]);
+  });
+
+  it.each([
+    [401, 'CAFE24_AUTH_FAILED', 'CAFE24_4XX'],
+    [403, 'CAFE24_AUTH_FAILED', 'CAFE24_4XX'],
+    [429, 'CAFE24_RATE_LIMITED', 'CAFE24_4XX'],
+    [404, 'CAFE24_404', 'CAFE24_404'],
+    [302, 'CAFE24_4XX', 'CAFE24_4XX'],
+    [503, 'CAFE24_5XX', 'CAFE24_5XX'],
+  ])(
+    '응답 %i 은 도구 경로에서 %s, 노드 규칙에서 %s 이고 행도 같은 코드다',
+    async (status, toolCode, nodeCode) => {
+      for (const [ctx, code] of [
+        [TOOL, toolCode],
+        [CTX, nodeCode],
+      ] as const) {
+        const { ops, service, cafe24 } = makeSubject();
+        cafe24.call.mockResolvedValue({ status, body: { reason: 'x' } });
+        const result = await ops.run(
+          PRODUCT_GET,
+          ctx,
+          acquireOf(freshCafe24Integration()),
+        );
+        expect(result).toEqual({
+          kind: 'failed',
+          code,
+          message: `Cafe24 API returned ${status}`,
+          requestSent: true,
+          fromResponse: true,
+          status,
+          response: { reason: 'x' },
+          details: { statusCode: status, mallId: 'pinmall' },
+          meta: {},
+        });
+        expect(rows(service)).toEqual([
+          expect.objectContaining({
+            status: 'failed',
+            error: { code, message: `Cafe24 API returned ${status}` },
+          }),
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    [
+      '인증 실패',
+      'CAFE24_AUTH_FAILED',
+      () => new Cafe24AuthFailedError(401, 'pinmall', { error: 'x' }),
+    ],
+    [
+      '한도 초과',
+      'CAFE24_RATE_LIMITED',
+      () => new Cafe24RateLimitedError(2, 3, 'pinmall'),
+    ],
+    [
+      '전송 실패',
+      'CAFE24_TRANSPORT_FAILED',
+      () => new Cafe24TransportFailedError(new Error('ECONNRESET')),
+    ],
+    [
+      '토큰 갱신 실패',
+      'CAFE24_CALL_FAILED',
+      () => new Cafe24TokenRefreshFailedError(503, 'unavailable'),
+    ],
+    [
+      '자격 증명 부족',
+      'CAFE24_CALL_FAILED',
+      () => new Cafe24IncompleteCredentialsError('mall_id missing'),
+    ],
+    [
+      'IntegrationError',
+      'CAFE24_CALL_FAILED',
+      () => new IntegrationError('INTEGRATION_NOT_CONNECTED', 'gone'),
+    ],
+    ['분류하지 못한 예외', 'CAFE24_CALL_FAILED', () => new Error('boom')],
+  ] as const)(
+    '클라이언트 예외(%s)는 도구 경로에서 %s 이고 행도 같은 코드다',
+    async (_label, code, make) => {
+      const { ops, service, cafe24 } = makeSubject();
+      const err = make();
+      cafe24.call.mockRejectedValue(err);
+      const result = await ops.run(
+        PRODUCT_GET,
+        TOOL,
+        acquireOf(freshCafe24Integration()),
+      );
+      expect(result).toMatchObject({
+        kind: 'failed',
+        code,
+        message: err.message,
+        requestSent: true,
+      });
+      expect('fromResponse' in (result as OpFailure)).toBe(false);
+      expect(rows(service)).toEqual([
+        expect.objectContaining({
+          status: 'failed',
+          error: { code, message: err.message },
+        }),
+      ]);
+    },
+  );
+
+  it('분류하지 못한 예외는 도구 경로에서도 unclassified 를 싣는다', async () => {
+    const { ops, cafe24 } = makeSubject();
+    cafe24.call.mockRejectedValue(new Error('boom'));
+    await expect(
+      ops.run(PRODUCT_GET, TOOL, acquireOf(freshCafe24Integration())),
+    ).resolves.toEqual({
+      kind: 'failed',
+      code: 'CAFE24_CALL_FAILED',
+      message: 'boom',
+      requestSent: true,
+      unclassified: true,
+      details: { mallId: 'pinmall' },
+    });
+  });
+
+  it('인증 실패 예외는 상태와 에러 본문을 노드 규칙과 같이 싣는다', async () => {
+    const { ops, cafe24 } = makeSubject();
+    cafe24.call.mockRejectedValue(
+      new Cafe24AuthFailedError(401, 'pinmall', { error: 'invalid_token' }),
+    );
+    await expect(
+      ops.run(PRODUCT_GET, TOOL, acquireOf(freshCafe24Integration())),
+    ).resolves.toMatchObject({
+      code: 'CAFE24_AUTH_FAILED',
+      status: 401,
+      response: { error: 'invalid_token' },
+      details: { mallId: 'pinmall', statusCode: 401 },
+    });
+  });
+
+  it('MakeShop 도 같은 규칙으로 MAKESHOP 코드를 낸다', async () => {
+    const { ops, makeshop } = makeSubject();
+    const { operation, resource } = listAllMakeshopOperations().find(
+      ({ operation }) =>
+        operation.method === 'GET' && operation.requiredFields.length === 0,
+    )!;
+    const target: OpTarget = {
+      service: 'makeshop',
+      operationId: operation.id,
+      resource,
+      params: {},
+    };
+    const integration = makeMakeshopIntegration();
+    makeshop.call.mockResolvedValueOnce({ status: 403, body: {} });
+    await expect(
+      ops.run(target, TOOL, acquireOf(integration)),
+    ).resolves.toMatchObject({ code: 'MAKESHOP_AUTH_FAILED' });
+    makeshop.call.mockRejectedValueOnce(
+      new MakeshopAuthFailedError(401, 'pin_shop', { message: 'denied' }),
+    );
+    await expect(
+      ops.run(target, TOOL, acquireOf(integration)),
+    ).resolves.toMatchObject({ code: 'MAKESHOP_AUTH_FAILED' });
+    makeshop.call.mockRejectedValueOnce(new Error('boom'));
+    await expect(
+      ops.run(target, TOOL, acquireOf(integration)),
+    ).resolves.toMatchObject({ code: 'MAKESHOP_CALL_FAILED' });
+  });
+
+  it('attach 실패는 노드 규칙과 같다', async () => {
+    const { ops } = makeSubject();
+    const result = await ops.run(
+      PRODUCT_GET,
+      TOOL,
+      acquireOf(freshCafe24Integration({ status: 'error' })),
+    );
+    expect(result).toMatchObject({
+      code: 'INTEGRATION_NOT_CONNECTED',
+      requestSent: false,
+    });
+  });
+});
+
+describe('IntegrationOps.scopeStatus', () => {
+  const { resource, operation } = listAllCafe24Operations()[0];
+  const required = scopeForOperation(resource, operation);
+
+  function withScopes(scopes: unknown): Integration {
+    const base = makeCafe24Integration();
+    return makeCafe24Integration({
+      credentials: { ...base.credentials, scopes },
+    });
+  }
+
+  it('자격 증명의 scopes 에 권한 범위가 있으면 granted 다', () => {
+    const { ops } = makeSubject();
+    expect(
+      ops.scopeStatus(withScopes([required]), 'cafe24', operation.id),
+    ).toBe('granted');
+  });
+
+  it('목록에 없으면 missing 이다', () => {
+    const { ops } = makeSubject();
+    expect(
+      ops.scopeStatus(
+        withScopes(['mall.read_nothing']),
+        'cafe24',
+        operation.id,
+      ),
+    ).toBe('missing');
+  });
+
+  it('목록이 없으면 unknown 이다', () => {
+    const { ops } = makeSubject();
+    expect(ops.scopeStatus(withScopes(undefined), 'cafe24', operation.id)).toBe(
+      'unknown',
+    );
+  });
+
+  it('모르는 operation 은 missing 이다', () => {
+    const { ops } = makeSubject();
+    expect(
+      ops.scopeStatus(withScopes([required]), 'cafe24', 'no_such_operation'),
+    ).toBe('missing');
+    expect(
+      ops.scopeStatus(withScopes(undefined), 'cafe24', 'no_such_operation'),
+    ).toBe('missing');
   });
 });
 

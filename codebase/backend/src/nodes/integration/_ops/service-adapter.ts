@@ -1,5 +1,9 @@
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
-import type { OpMeta, OperationService } from './integration-ops.types.js';
+import type {
+  OpInvalidInput,
+  OpMeta,
+  OperationService,
+} from './integration-ops.types.js';
 
 /**
  * 실행 층이 서비스마다 다르게 하는 일. Cafe24 는 `cafe24-operation.ts`, MakeShop 은 `makeshop-operation.ts` 가
@@ -24,6 +28,8 @@ export interface FoundOperation<TOp extends OperationShape> {
 export interface OpProblem {
   code: string;
   message: string;
+  /** 필수 필드 · 조건부 제약에서 거절한 입력. 페이지 입력 거절에는 없다. */
+  invalidInput?: OpInvalidInput;
 }
 
 /** API 클라이언트에 넘길 요청. */
@@ -59,6 +65,12 @@ export interface ServiceAdapter<TOp extends OperationShape> {
   readonly clientUnavailableMessage: string;
   readonly unknownOperationCode: string;
   readonly transportFailedCode: string;
+  /** 도구 경로 규칙의 코드([CLE-NODE-INT-COMMON-OPS-RESULT] 「도구 경로 규칙」). 401 · 403 과 인증 실패 예외다. */
+  readonly authFailedCode: string;
+  /** 도구 경로 규칙의 코드. 429 와 한도 초과 예외다. */
+  readonly rateLimitedCode: string;
+  /** 도구 경로 규칙에서 인증 · 한도 · 전송 실패 밖의 클라이언트 예외에 붙는 코드다. */
+  readonly callFailedCode: string;
   readonly hasClient: boolean;
   /**
    * 조립한 경로에 자리표시자가 남았을 때의 메시지. 코드는 `INTEGRATION_CALL_FAILED` 이고 접두

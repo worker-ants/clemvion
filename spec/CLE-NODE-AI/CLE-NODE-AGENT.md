@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
 content_hash: "67f743e703c3da61bbd05b73764019a002e6d066ab0c05d1553d2db2d2212e10"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-NFQZ06"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "489b55b328f7e59f3231f5fba81372047daa915a285ec4fed538c9cabcd55eaf"
-etag: "sha256-564785f823eb8fca522b932caf83647568a30a4376791d6d94454265c06727ff"
+mirror_sha256: "b8df28bc798e338095432ada45c429a102e50a4fef5dbc483818175e5c41819f"
+etag: "sha256-c00c37afd70e7322e322878f141b0a3f32553f017cc6d6d1e60db63f45063bf1"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§1~§6, §9~§12), `spec/4-nodes/3-ai/_product-overview.md` (§3.2), `spec/4-nodes/_product-overview.md` (§6.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

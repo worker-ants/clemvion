@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-AGENT"
 title: "Cafe24 노드 — AI 에이전트 노출"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "e4e47c6adbb709ce785bbfebd86335efa31fbf62e8b3cb4739d0671ebd2416ca"
+content_hash: "7e97c6ed7b468343a86a5c0b1153ab7aa7d59e35929681901b73f8e7453987da"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-NFQZ06"
 source_paths: []
-mirror_sha256: "1e08f3ad5f40088ea7f77dd851d079085328ec117b4a326dc4d84fab1e2075f7"
-etag: "sha256-6ab6a20a47aef52b74fc34e274eb7c78200bedf294c872869467ecc2a4c5f768"
+mirror_sha256: "916234dc3f28f91cfa76ca5c6fdece1870cf71383ab52178627b19630a213ab3"
+etag: "sha256-6ed2199b385c220e1f76307f8d4a0f8ac0662648e2522f21f5d078469681e514"
 ---
 ## 개요
 
@@ -55,7 +55,7 @@ AI 에이전트 설정에서는 리소스 단위로 묶어 고르게 한다. "Pr
 
 ### 활동 로그
 
-MCP 쪽 호출도 같은 활동 로그(`IntegrationUsageLog`)에 기록한다([MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)). `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 통합 상세 화면의 활동 탭은 두 경로의 호출을 함께 보인다. 내부 MCP 브리지는 노드 핸들러 베이스를 거치지 않고 `IntegrationsService.logUsage` 를 직접 부르므로 `api` 식별 정보도 직접 채워야 한다([통합 관리](../CLE-INT/CLE-INT-MANAGE.md) INT-US-05). dry-run 재실행에서 모의 응답으로 대신한 도구 호출은 외부로 나가지 않았으므로 남기지 않는다([MCP 클라이언트 §dry-run 재실행](../CLE-INT/CLE-INT-MCP.md#dry-run-재실행)).
+MCP 쪽 호출도 같은 활동 로그(`IntegrationUsageLog`)에 기록한다([MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)). `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 통합 상세 화면의 활동 탭은 두 경로의 호출을 함께 보인다. 내부 MCP 브리지는 [통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md)을 거쳐 부르고 실행 층이 노드와 같은 `api` 식별 정보를 채운다([MCP 클라이언트 — 에러 처리 「활동 로그」](../CLE-INT/CLE-INT-MCP-ERROR.md#활동-로그)). dry-run 재실행에서 모의 응답으로 대신한 도구 호출은 외부로 나가지 않았으므로 남기지 않는다([MCP 클라이언트 §dry-run 재실행](../CLE-INT/CLE-INT-MCP.md#dry-run-재실행)).
 
 ### 만료된 통합의 도구 목록 처리
 

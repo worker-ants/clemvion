@@ -56,6 +56,7 @@ import { ConversationThreadService } from './conversation-thread/conversation-th
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
 import { GraphTraversalService } from './graph/graph-traversal.service';
 import { NodeHandlerDependenciesProvider } from './handlers/node-handler-dependencies.provider';
+import { integrationOpsProvider } from '../../nodes/integration/_ops/integration-ops.provider';
 import { NodeBootstrapService } from './node-bootstrap.service';
 import { ShutdownStateService } from './shutdown/shutdown-state.service';
 import { DEFAULT_GRACE_MS } from './shutdown/shutdown.constants';
@@ -146,6 +147,8 @@ import { DEFAULT_GRACE_MS } from './shutdown/shutdown.constants';
     ExecutionEventEmitter,
     GraphTraversalService,
     NodeHandlerDependenciesProvider,
+    // 통합 operation 실행 층(CLE-NODE-INT-COMMON-OPS). AI 에이전트 브리지가 HandlerDependencies 로 받는다.
+    integrationOpsProvider,
     // C-1 step1 (m-3): 노드 핸들러 bootstrap 을 god-class 에서 분리한 lifecycle 서비스.
     NodeBootstrapService,
     {

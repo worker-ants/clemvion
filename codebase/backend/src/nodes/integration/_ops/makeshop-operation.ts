@@ -141,6 +141,9 @@ export function createMakeshopAdapter(
     clientUnavailableMessage: CLIENT_UNAVAILABLE,
     unknownOperationCode: 'MAKESHOP_UNKNOWN_OPERATION',
     transportFailedCode: 'MAKESHOP_TRANSPORT_FAILED',
+    authFailedCode: 'MAKESHOP_AUTH_FAILED',
+    rateLimitedCode: 'MAKESHOP_RATE_LIMITED',
+    callFailedCode: 'MAKESHOP_CALL_FAILED',
     hasClient: client !== undefined,
     unresolvedPathMessage: (operationId, unresolved) =>
       `MAKESHOP_UNRESOLVED_PATH_PARAM: operation '${operationId}' has unresolved path placeholder(s): ${unresolved.join(', ')}. Check that required fields are provided and field metadata location='path' is correct.`,
@@ -168,6 +171,7 @@ export function createMakeshopAdapter(
           problem: {
             code: 'MAKESHOP_MISSING_FIELDS',
             message: `missing required fields [${missing.join(', ')}] for ${label}`,
+            invalidInput: { missing },
           },
         };
       }
@@ -177,6 +181,7 @@ export function createMakeshopAdapter(
           problem: {
             code: 'MAKESHOP_MISSING_FIELDS',
             message: `${violation} (for ${label})`,
+            invalidInput: { violation },
           },
         };
       }
@@ -224,7 +229,7 @@ export function createMakeshopAdapter(
         query: request.query,
         body: request.body,
         // [노드 취소](CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄) — 실행이 취소되면 요청 한도를 기다리지 않고 끊는다.
-        signal,
+        ...(signal !== undefined ? { signal } : {}),
         ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       });
       // MakeShop 응답에는 호출 한도 헤더 값을 싣지 않는다.

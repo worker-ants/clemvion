@@ -119,11 +119,20 @@ export interface ProviderExecCtx {
    * MCP 계열 provider 는 이 값이 `true` 면 부수효과가 있는 호출을 외부로 보내지 않고
    * `buildDryRunMockedToolResult`(dry-run-tool-result.ts) 모의 응답을 돌려준다.
    * 외부 MCP 서버의 `tools/call` 은 판정할 수 없어 늘 모의 처리한다. Cafe24 ·
-   * MakeShop 브리지는 통합 노드와 같은 벤더 판정 함수를 쓴다(규칙은
-   * `isDryRunMockedOperation` doc).
+   * MakeShop 브리지는 통합 operation 실행 층의 `shouldMock` 으로 통합 노드와 같은
+   * 판정을 쓴다(규칙은 `isDryRunMockedOperation` doc).
    * 읽기 전용인 kb_* · render_* 는 보지 않는다.
    */
   dryRun?: boolean;
+  /**
+   * 노드 취소 신호. 단일 턴은 `context.abortSignal`, 멀티턴 재개 턴은
+   * `ResumableMessageOptions.signal` 이다(재개 턴에는 지금 신호를 만드는 곳이 없다).
+   *
+   * Cafe24 · MakeShop 브리지가 통합 operation 실행 층에 넘기고 API 클라이언트가 진행 중인
+   * 요청과 요청 한도 대기를 끊는다. 취소로 끊긴 호출은 `AbortError` 를 다시 던지고 핸들러가
+   * 엔진까지 넘긴다([노드 취소](CLE-EXEC-CANCEL#노드-핸들러-의무) 규칙 3). 다른 provider 는 보지 않는다.
+   */
+  signal?: AbortSignal;
 }
 
 export interface ProviderCleanupCtx {

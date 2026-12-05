@@ -80,6 +80,9 @@ export function createCafe24Adapter(
     clientUnavailableMessage: CLIENT_UNAVAILABLE,
     unknownOperationCode: 'CAFE24_UNKNOWN_OPERATION',
     transportFailedCode: 'CAFE24_TRANSPORT_FAILED',
+    authFailedCode: 'CAFE24_AUTH_FAILED',
+    rateLimitedCode: 'CAFE24_RATE_LIMITED',
+    callFailedCode: 'CAFE24_CALL_FAILED',
     hasClient: client !== undefined,
     unresolvedPathMessage: (operationId, unresolved) =>
       `CAFE24_UNRESOLVED_PATH_PARAM: operation '${operationId}' has unresolved path placeholder(s): ${unresolved.join(', ')}. Check that required fields are provided and field metadata location='path' is correct.`,
@@ -111,6 +114,7 @@ export function createCafe24Adapter(
           problem: {
             code: 'CAFE24_MISSING_FIELDS',
             message: `missing required fields [${missing.join(', ')}] for ${label}`,
+            invalidInput: { missing },
           },
         };
       }
@@ -121,6 +125,7 @@ export function createCafe24Adapter(
           problem: {
             code: 'CAFE24_MISSING_FIELDS',
             message: `${violation} (for ${label})`,
+            invalidInput: { violation },
           },
         };
       }
@@ -164,7 +169,7 @@ export function createCafe24Adapter(
         query: request.query,
         body: request.body,
         // [노드 취소](CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄) — 실행이 취소되면 요청 한도를 기다리지 않고 끊는다.
-        signal,
+        ...(signal !== undefined ? { signal } : {}),
         ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       });
       return {

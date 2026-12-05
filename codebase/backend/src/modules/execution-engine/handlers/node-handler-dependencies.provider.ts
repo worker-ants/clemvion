@@ -8,6 +8,7 @@ import { IntegrationsService } from '../../integrations/integrations.service';
 import { McpClientService } from '../../mcp/mcp-client.service';
 import { Cafe24ApiClient } from '../../../nodes/integration/cafe24/cafe24-api.client';
 import { MakeshopApiClient } from '../../../nodes/integration/makeshop/makeshop-api.client';
+import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import { ExecutionEventEmitter } from '../events/execution-event-emitter.service';
 import { ConversationThreadService } from '../conversation-thread/conversation-thread.service';
 import { AgentMemoryService } from '../../agent-memory/agent-memory.service';
@@ -45,6 +46,8 @@ export class NodeHandlerDependenciesProvider {
     private readonly agentMemoryService?: AgentMemoryService,
     @Optional()
     private readonly integrationCacheBus?: IntegrationCacheBus,
+    @Optional()
+    private readonly integrationOps?: IntegrationOps,
   ) {}
 
   /**
@@ -65,6 +68,7 @@ export class NodeHandlerDependenciesProvider {
       conversationThreadService: this.conversationThreadService,
       agentMemoryService: this.agentMemoryService,
       integrationCacheBus: this.integrationCacheBus,
+      integrationOps: this.integrationOps,
     };
   }
 }

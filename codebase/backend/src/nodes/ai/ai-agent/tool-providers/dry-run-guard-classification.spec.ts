@@ -13,15 +13,32 @@ import { stripComments } from '../../../../common/__test-utils__/source-scan';
  * 케이스가 있어야 한다. 가드하지 않는 provider 는 면제 사유를 여기에 적는다.
  *
  * 이 파일은 `ctx.dryRun` 분기와 모의 응답 빌더가 있는지만 본다. 내부 MCP 브리지
- * (Cafe24 · MakeShop)가 어떤 벤더 판정 함수를 조건식에서 부르는지는
- * `integration/dry-run-state-changing-get.spec.ts` 「dry-run 판정 배선」 이 노드 핸들러와
- * 함께 한 표로 본다.
+ * (Cafe24 · MakeShop)는 그 분기를 공용 함수(`DRY_RUN_DELEGATED`)에 맡긴다. 어떤 벤더 판정 함수로
+ * 모의 여부를 정하는지는 `integration/dry-run-state-changing-get.spec.ts` 「dry-run 판정 배선」 이
+ * 통합 operation 실행 층에서 본다.
  */
 const DRY_RUN_GUARDED = [
   'McpToolProvider',
   'Cafe24McpToolProvider',
   'MakeshopMcpToolProvider',
 ] as const;
+
+/**
+ * `ctx.dryRun` 분기를 공용 함수에 맡긴 provider. `call` 은 provider 소스가 부르는 함수, `file` 은 그 함수가 있는
+ * 파일이다. 분기와 모의 응답 빌더는 `file` 에서 본다.
+ */
+const DRY_RUN_DELEGATED: Partial<
+  Record<(typeof DRY_RUN_GUARDED)[number], { call: string; file: string }>
+> = {
+  Cafe24McpToolProvider: {
+    call: 'runOperationToolCall',
+    file: 'integration-operation-tool-call.ts',
+  },
+  MakeshopMcpToolProvider: {
+    call: 'runOperationToolCall',
+    file: 'integration-operation-tool-call.ts',
+  },
+};
 
 const DRY_RUN_EXEMPT: Record<string, string> = {
   KbToolProvider:
@@ -77,9 +94,15 @@ describe('AgentToolProvider dry-run 가드 분류', () => {
       const file = providers.get(name);
       expect(file).toBeDefined();
       // 주석에만 남은 이름으로 통과하지 않게 주석을 걷어 내고 본다.
-      const source = stripComments(
-        readFileSync(join(__dirname, file as string), 'utf8'),
-      );
+      const codeOf = (rel: string): string =>
+        stripComments(readFileSync(join(__dirname, rel), 'utf8'));
+      const delegated = DRY_RUN_DELEGATED[name];
+      if (delegated) {
+        expect(codeOf(file as string)).toMatch(
+          new RegExp(`\\b${delegated.call}\\s*\\(`),
+        );
+      }
+      const source = codeOf(delegated ? delegated.file : (file as string));
       const spec = readFileSync(
         join(__dirname, (file as string).replace(/\.ts$/, '.spec.ts')),
         'utf8',

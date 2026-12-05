@@ -28,6 +28,7 @@ import {
   makeIntegrationsServiceMock,
   type IntegrationsServiceMock,
 } from '../../../../modules/integrations/__test-utils__/integrations-service.mock';
+import { IntegrationOps } from '../../../integration/_ops/integration-ops';
 
 type Mock = jest.Mock;
 
@@ -96,6 +97,10 @@ describe('Cafe24McpToolProvider', () => {
     provider = new Cafe24McpToolProvider(
       asIntegrationsService(integrationsService),
       apiClient as unknown as Cafe24ApiClient,
+      new IntegrationOps({
+        integrationsService: asIntegrationsService(integrationsService),
+        cafe24Client: apiClient as unknown as Cafe24ApiClient,
+      }),
     );
   });
 
@@ -1040,6 +1045,44 @@ describe('Cafe24McpToolProvider', () => {
           error: expect.objectContaining({ code: 'CAFE24_TRANSPORT_FAILED' }),
           // W1 — transport 실패 경로도 auth-fail 과 동일하게 api 식별 정보가
           // 동반돼야 활동 탭에서 어떤 API 가 실패했는지 식별 가능 (INT-US-05).
+          api: PRODUCT_LIST_API,
+        }),
+      );
+    });
+
+    // 실행 층 전환(CLE-NODE-INT-COMMON-OPS 「의도한 동작 변경」) — 도구 호출마다 연결 상태를 본다.
+    // 앞선 호출의 인증 실패로 클라이언트가 같은 통합 객체를 error 로 바꾸면 뒤 호출은 보내지 않는다.
+    it('통합이 연결 상태가 아니게 되면 보내지 않고 INTEGRATION_NOT_CONNECTED 를 한 줄 남긴다', async () => {
+      const { sid, integration } = await setup();
+      integration.status = 'error';
+      const res = await provider.execute(
+        makeCall(`mcp_${sid}__product_list`, { shop_no: 1 }),
+        {
+          config: {},
+          workspaceId: 'ws-1',
+          executionId: 'exec-1',
+          nodeExecutionId: 'ne-1',
+          workflowId: 'wf-1',
+        },
+      );
+      expect(apiClient.call).not.toHaveBeenCalled();
+      expect(res.status).toBe('error');
+      expect(JSON.parse(res.content).error.code).toBe(
+        'INTEGRATION_NOT_CONNECTED',
+      );
+      expect(res.mcpErrorDelta).toEqual(
+        expect.objectContaining({
+          integrationId: 'abcdef1234567890',
+          phase: 'tools/call',
+          code: 'INTEGRATION_NOT_CONNECTED',
+        }),
+      );
+      expect(integrationsService.logUsage).toHaveBeenCalledTimes(1);
+      expect(integrationsService.logUsage).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'abcdef1234567890' }),
+        expect.objectContaining({
+          status: 'failed',
+          error: expect.objectContaining({ code: 'INTEGRATION_NOT_CONNECTED' }),
           api: PRODUCT_LIST_API,
         }),
       );

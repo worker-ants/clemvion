@@ -2098,6 +2098,165 @@ describe('AiTurnExecutor', () => {
     );
   });
 
+  // 노드 취소(CLE-EXEC-CANCEL 「노드 핸들러 의무」 규칙 3) — provider 호출 맥락에 노드 취소 신호를 싣고,
+  // 노드가 취소된 뒤의 AbortError 는 도구 결과로 바꾸지 않고 엔진까지 던진다. 신호를 쓰는 곳은
+  // Cafe24 · MakeShop 브리지다(CLE-NODE-INT-COMMON-OPS 3단계).
+  describe('ProviderExecCtx.signal (node cancellation)', () => {
+    type ExecCtx = { signal?: AbortSignal };
+    const toolProvider = (
+      impl?: (call: { id: string }, ctx?: ExecCtx) => Promise<unknown>,
+    ) => {
+      const execute = jest.fn(
+        impl ??
+          (async (call: { id: string }, _ctx?: ExecCtx) => ({
+            toolCallId: call.id,
+            content: '{}',
+            status: 'success' as const,
+          })),
+      );
+      return {
+        execute,
+        provider: {
+          key: 'cafe24-mcp',
+          matches: (n: string) => n.startsWith('mcp_'),
+          buildTools: async () => [
+            {
+              name: 'mcp_abcd1234__do',
+              description: 'd',
+              parameters: { type: 'object', properties: {} },
+            },
+          ],
+          execute,
+        },
+      };
+    };
+    const toolCallThenStop = () =>
+      mockLlmService.chat
+        .mockResolvedValueOnce({
+          content: '',
+          toolCalls: [{ id: 't1', name: 'mcp_abcd1234__do', arguments: {} }],
+          usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+          model: 'gpt-4o',
+          finishReason: 'tool_calls',
+        })
+        .mockResolvedValueOnce({
+          content: 'done',
+          usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+          model: 'gpt-4o',
+          finishReason: 'stop',
+        });
+    const abortError = () => {
+      const err = new Error('This operation was aborted');
+      err.name = 'AbortError';
+      return err;
+    };
+    const runSingleTurn = (
+      executor: AiTurnExecutor,
+      context: ExecutionContext,
+    ) =>
+      executor.executeSingleTurn(
+        undefined,
+        {
+          mode: 'single_turn',
+          systemPrompt: 'sys',
+          userPrompt: 'Hi',
+          mcpServers: [{ integrationId: 'i-a' }],
+        },
+        context,
+      );
+
+    it('single-turn passes context.abortSignal to provider.execute', async () => {
+      const { provider, execute } = toolProvider();
+      toolCallThenStop();
+      const controller = new AbortController();
+
+      await runSingleTurn(buildExecutor({ toolProviders: [provider] }), {
+        ...baseContext,
+        abortSignal: controller.signal,
+      });
+
+      expect(execute.mock.calls[0][1]?.signal).toBe(controller.signal);
+    });
+
+    it('does not put a signal key when the node has no signal', async () => {
+      const { provider, execute } = toolProvider();
+      toolCallThenStop();
+
+      await runSingleTurn(
+        buildExecutor({ toolProviders: [provider] }),
+        baseContext,
+      );
+
+      expect(execute.mock.calls[0][1]).not.toHaveProperty('signal');
+    });
+
+    it('resume turn passes options.signal to provider.execute', async () => {
+      const { provider, execute } = toolProvider();
+      toolCallThenStop();
+      const controller = new AbortController();
+
+      await buildExecutor({
+        toolProviders: [provider],
+      }).processMultiTurnMessage(
+        'go',
+        {
+          llmConfigId: 'cfg-1',
+          model: 'gpt-4o',
+          maxToolCalls: 10,
+          maxTurns: 20,
+          knowledgeBases: [],
+          conditions: [],
+          mcpServers: [{ integrationId: 'i-a' }],
+          presentationTools: [],
+          messages: [{ role: 'system', content: 'sys' }],
+          turnCount: 0,
+          toolCalls: 0,
+          ragSources: [],
+          workspaceId: 'ws-1',
+          executionId: 'exec-1',
+          memoryStrategy: 'manual',
+        },
+        { source: 'ai_message', signal: controller.signal },
+      );
+
+      expect(execute.mock.calls[0][1]?.signal).toBe(controller.signal);
+    });
+
+    it('rethrows the AbortError of a tool call cut by the node signal', async () => {
+      const controller = new AbortController();
+      const err = abortError();
+      const { provider } = toolProvider(async () => {
+        controller.abort();
+        throw err;
+      });
+      toolCallThenStop();
+
+      await expect(
+        runSingleTurn(buildExecutor({ toolProviders: [provider] }), {
+          ...baseContext,
+          abortSignal: controller.signal,
+        }),
+      ).rejects.toBe(err);
+      // 도구 결과로 바꿔 다음 LLM 호출로 넘어가지 않는다.
+      expect(mockLlmService.chat).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps an AbortError as a tool failure while the node signal is open', async () => {
+      const { provider } = toolProvider(async () => {
+        throw abortError();
+      });
+      toolCallThenStop();
+
+      const result = (await runSingleTurn(
+        buildExecutor({ toolProviders: [provider] }),
+        { ...baseContext, abortSignal: new AbortController().signal },
+      )) as unknown as Record<string, unknown>;
+
+      expect(result.port).toBe('out');
+      expect(mockLlmService.chat).toHaveBeenCalledTimes(2);
+    });
+  });
+
   // CLE-NODE-INT-COMMON 「IntegrationsService API (실행 엔진용)」 · CLE-EXEC-STATE 「보존 예외 `_resumeCheckpoint`」 —
   // 도구 목록 구성 문맥에 노드 ID 를 싣고, 서버 항목마다 첫 턴의 표현식 여부를 싣는다.
   // CLE-T-68XG50 — 서버의 표현식 여부는 서버 항목 밖 평행 배열 `mcpServerFromExpression` 으로만 넘긴다.

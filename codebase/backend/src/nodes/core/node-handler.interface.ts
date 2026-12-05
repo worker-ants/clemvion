@@ -414,7 +414,8 @@ export type ResumableMessageSource = 'ai_message' | 'form_submitted';
 export interface ResumableMessageOptions {
   source: ResumableMessageSource;
   /**
-   * resume 턴 LLM 호출에 전파할 abort signal (defense-in-depth cancellation).
+   * resume 턴 LLM 호출과 provider 도구 호출(`ProviderExecCtx.signal`)에 전파할 abort signal
+   * (defense-in-depth cancellation).
    * **현재 orchestrator 의 resume 경로에는 abort 소스가 없어**(초기 실행만
    * `ExecutionContext.abortSignal` 보유) 대개 undefined 다 —
    * spec/conventions/node-cancellation.md 가 명시한 gap 이며 abort 컨텍스트 도입은
@@ -424,7 +425,7 @@ export interface ResumableMessageOptions {
    * 소스를 만들 때 함께 걸 일: AI 에이전트 resume chat 두 호출의 `rethrowIfNodeCancelled`
    * catch 와 orchestrator `handleAiMessageTurn` 의 AbortError 처리. 지금은 둘 다 없어서
    * 소스만 만들면 취소로 끊긴 resume chat 실패가 `handleAiTurnError` 로 가 error 종결이
-   * 된다(노드 취소 규칙 3 위반).
+   * 된다(노드 취소 규칙 3 위반). 취소로 끊긴 도구 호출이 다시 던지는 `AbortError` 도 같은 길로 간다.
    */
   signal?: AbortSignal;
 }
