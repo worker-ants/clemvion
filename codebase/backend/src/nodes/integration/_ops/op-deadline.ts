@@ -26,3 +26,8 @@ export function isDeadlineInterruption(
     (isAbortErrorLike(err) || err === signal?.reason)
   );
 }
+
+/** 호출자 시한으로 끊긴 실패의 문구. 서비스 어댑터 경로와 HTTP 전송 경로가 함께 쓴다. */
+export function deadlineMessage(label: string): string {
+  return `${label} call stopped by the caller deadline`;
+}

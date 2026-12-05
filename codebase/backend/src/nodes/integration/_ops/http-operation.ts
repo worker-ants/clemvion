@@ -17,7 +17,7 @@ import {
   linkUpstreamAbort,
 } from '../_base/abort-cascade.util.js';
 import { IntegrationError } from '../_base/integration-error.js';
-import { toLogError } from '../_base/integration-handler-base.js';
+import { toLogError } from '../_base/log-error.util.js';
 import { sanitizeResponseHeaders } from '../_base/sanitize-response-headers.util.js';
 import {
   type HttpCredentials,
@@ -25,6 +25,7 @@ import {
   resolveHttpCredentials,
 } from './http-credentials.js';
 import { followRedirectsSafely } from './http-redirect.js';
+import { deadlineMessage } from './op-deadline.js';
 import type {
   ApiIdentity,
   HttpOpCall,
@@ -652,11 +653,14 @@ export class HttpOperationCall implements HttpOpCall {
   /** 붙인 `base_url` 을 잇고 사용자 query 를 붙인 URL. 자격 증명 query 는 아직 없다. */
   private urlBeforeCredentialQuery(): string {
     const url = resolveUrl(this.baseUrl, this.target.request.url);
-    const query = Object.entries(this.target.request.query ?? {});
-    if (query.length === 0) return url;
-    const params = new URLSearchParams();
-    for (const [key, value] of query) params.append(key, String(value));
-    return `${url}${url.includes('?') ? '&' : '?'}${params.toString()}`;
+    const query = this.target.request.query;
+    if (!query || Object.keys(query).length === 0) return url;
+    return appendQueryParams(
+      url,
+      Object.fromEntries(
+        Object.entries(query).map(([key, value]) => [key, String(value)]),
+      ),
+    );
   }
 
   /**
@@ -667,7 +671,7 @@ export class HttpOperationCall implements HttpOpCall {
     return this.fail(
       {
         code: HTTP_TRANSPORT_FAILED,
-        message: `${HTTP_LABEL} call stopped by the caller deadline`,
+        message: deadlineMessage(HTTP_LABEL),
         requestSent,
         timedOut: true,
       },

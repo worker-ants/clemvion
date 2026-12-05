@@ -32,7 +32,11 @@ import {
   recordIntegrationUsage,
 } from './integration-usage.js';
 import { createMakeshopAdapter } from './makeshop-operation.js';
-import { isDeadlineInterruption, isDeadlineSignal } from './op-deadline.js';
+import {
+  deadlineMessage,
+  isDeadlineInterruption,
+  isDeadlineSignal,
+} from './op-deadline.js';
 import {
   type AssembledRequest,
   type FoundOperation,
@@ -76,7 +80,7 @@ function deadlineFailure(
 ): OpFailure {
   return failure(
     adapter.transportFailedCode,
-    `${adapter.label} call stopped by the caller deadline`,
+    deadlineMessage(adapter.label),
     requestSent,
     { timedOut: true, ...(details ? { details } : {}) },
   );
