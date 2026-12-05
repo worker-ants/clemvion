@@ -100,6 +100,8 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
   let moduleRef: TestingModule;
   let deps: HandlerDependencies;
 
+  // 이 beforeAll 이 실패하면 배선보다 먼저 AppModule import 그래프나 config 로더 · 가짜 DataSource 가 TypeORM 내부 호출과
+  // 어긋났는지 의심한다. 모듈 컴파일이 오래 걸릴 수 있어 타임아웃을 명시한다.
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [
@@ -132,7 +134,7 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
     deps = moduleRef
       .get(NodeHandlerDependenciesProvider)
       .build({} as WorkflowExecutor);
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await moduleRef?.close();
@@ -144,7 +146,7 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
     expect(deps.makeshopApiClient).toBeInstanceOf(MakeshopApiClient);
   });
 
-  it('AI 에이전트 provider 조립에 두 브리지가 들어가고 부팅 경고가 없다', () => {
+  it('AI 에이전트 provider 조립에 두 브리지가 들어가고 조립 중 경고가 없다', () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     try {
       expect(buildAiAgentToolProviders(deps).map((p) => p.constructor)).toEqual(
