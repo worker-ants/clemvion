@@ -139,7 +139,9 @@ export function useEiaSession(deps: EiaSessionDeps) {
   /**
    * 고객 식별 때문에 막혔는가(`identity_required` · `identity_invalid`). 한 번 서면 이 iframe 에서는 풀리지 않는다.
    * 호스트는 `shutdown` 뒤 다시 `boot` 한다. SDK 는 그때 새 iframe 을 만든다(CLE-WEBCHAT-IDENTITY 「부팅과 차단」).
-   * 그래서 `start` · `newChat` · 부팅이 모두 이 값을 먼저 본다. 막힌 뒤 남은 옛 설정(이전 회원의 서명)으로
+   * 그래서 `start` · `newChat` · 부팅이 모두 이 값을 먼저 본다.
+   * 진입점은 `start`(시작 전) · `newChat` · `applyConfig`(조회 전과 조회 뒤 두 곳)이다. 새 시작 경로를 더하면 여기에도 둔다.
+   * 차단 뒤 재진입이 막히는지는 `use-widget-identity.test.ts` 「차단 뒤 재진입과 부팅 경합」이 고정한다. 막힌 뒤 남은 옛 설정(이전 회원의 서명)으로
    * 다시 시작하지 않게 하려는 것이다. 리듀서 phase 를 보지 않는 것은 비동기 콜백이 렌더를 기다리지 않기 때문이다.
    *
    * origin 차단(`origin_not_allowed`)은 이 플래그를 세우지 않는다. 관리자 미리보기는 allowlist 를 고친 뒤

@@ -38,6 +38,8 @@ interface ServerOptions {
   identityRequired?: boolean;
   /** 시작 요청 응답. 호출마다 하나씩 꺼내 쓰고, 다 쓰면 기본 202 를 낸다. */
   webhook?: Respond[];
+  /** 임베드 설정 응답을 이 Promise 가 풀릴 때까지 붙잡는다(조회 중 경합을 만든다). */
+  embedGate?: { current: Promise<void> | null };
 }
 
 function json(status: number, body: unknown): Response {
@@ -60,9 +62,9 @@ function installServer(opts: ServerOptions = {}) {
     const u = String(url);
     if (u.includes("/embed-config")) {
       if (opts.identityRequired === undefined) return Promise.reject(new Error("no embed-config"));
-      return Promise.resolve(
-        json(200, { data: { allowlist: [], enforce: false, identityRequired: opts.identityRequired } }),
-      );
+      const res = json(200, { data: { allowlist: [], enforce: false, identityRequired: opts.identityRequired } });
+      const gate = opts.embedGate?.current;
+      return gate ? gate.then(() => res) : Promise.resolve(res);
     }
     if (u.includes("/api/hooks/") && init?.method === "POST") {
       const next = webhookQueue.shift();
@@ -528,5 +530,129 @@ describe("고객 식별 차단", () => {
     act(() => result.current.actions.open());
 
     await waitFor(() => expect(result.current.state.phase).toBe("ended"));
+  });
+});
+
+describe("차단 뒤 재진입과 부팅 경합", () => {
+  const invalid401: Respond = async () =>
+    json(401, { error: { code: "WEBCHAT_IDENTITY_INVALID", message: "x", requestId: "r", details: { reason: "expired" } } });
+
+  it("identity_invalid 차단 뒤 newChat · wc:boot 재전송은 시작을 늘리지 않고 blocked 를 유지한다", async () => {
+    const server = installServer({ webhook: [invalid401] });
+    installEventSources();
+    const { result } = renderHook(() => useWidget());
+    boot({ identity: ID_A });
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    act(() => result.current.actions.open());
+    await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
+
+    act(() => result.current.actions.newChat());
+    act(() => {
+      void result.current.actions.start();
+    });
+    boot({ identity: ID_A_RESIGNED });
+    await flushAsync();
+
+    expect(server.startBodies()).toHaveLength(1);
+    expect(result.current.state.phase).toBe("blocked");
+    expect(result.current.state.error).toBe("identity_invalid");
+  });
+
+  it("identity_required 차단 뒤 newChat · wc:boot 재전송(identity 있음)은 시작을 늘리지 않고 blocked 를 유지한다", async () => {
+    const server = installServer({ identityRequired: true });
+    installEventSources();
+    const { result } = renderHook(() => useWidget());
+    boot();
+    await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
+
+    act(() => result.current.actions.newChat());
+    act(() => {
+      void result.current.actions.start();
+    });
+    boot({ identity: ID_A });
+    await flushAsync();
+
+    expect(server.startBodies()).toEqual([]);
+    expect(result.current.state.phase).toBe("blocked");
+    expect(result.current.state.error).toBe("identity_required");
+  });
+
+  it("임베드 설정 조회 중 시작이 401 을 받으면 그 부팅은 cancel 도 시작도 없이 blocked 로 남는다", async () => {
+    const gate: { current: Promise<void> | null } = { current: null };
+    const server = installServer({ identityRequired: false, webhook: [started, invalid401], embedGate: gate });
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    await establish(result, opened, ID_A);
+
+    // 다음 부팅(다른 회원)의 설정 조회를 붙잡는다. 그 사이 새 시작이 아니라 기존 대화 쪽 시작이 거부되도록
+    // newChat 으로 두 번째 시작(401)을 일으킨다.
+    let release!: () => void;
+    gate.current = new Promise<void>((r) => {
+      release = r;
+    });
+    boot({ identity: ID_B });
+    act(() => result.current.actions.newChat());
+    await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
+    const commandsBefore = server.commands().length;
+    const startsBefore = server.startBodies().length;
+
+    await act(async () => {
+      release();
+    });
+    await flushAsync();
+
+    expect(server.commands()).toHaveLength(commandsBefore);
+    expect(server.startBodies()).toHaveLength(startsBefore);
+    expect(result.current.state.phase).toBe("blocked");
+  });
+
+  it("종료된 대화에서 회원이 바뀌어도 cancel 은 나가지 않는다", async () => {
+    const server = installServer();
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    await establish(result, opened, ID_A);
+    await act(async () => {
+      result.current.actions.endConversation();
+    });
+    await flushAsync();
+    const cancelsBefore = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel").length;
+
+    boot({ identity: ID_B });
+    await flushAsync();
+
+    const cancels = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel");
+    expect(cancels).toHaveLength(cancelsBefore);
+  });
+
+  it("identityRequired 차단은 이미 끝난 대화에 cancel 을 보내지 않는다", async () => {
+    const server = installServer({ identityRequired: true });
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    await establish(result, opened, ID_A);
+    await act(async () => {
+      result.current.actions.endConversation();
+    });
+    await flushAsync();
+    const cancelsBefore = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel").length;
+
+    boot();
+    await waitFor(() => expect(result.current.state.phase).toBe("blocked"));
+
+    const cancels = server.commands().filter((c) => (c.body as { command?: string }).command === "cancel");
+    expect(cancels).toHaveLength(cancelsBefore);
+  });
+
+  it("패널이 접힌 채 회원이 바뀌면 이전 회원의 토큰을 저장소에 남기지 않는다", async () => {
+    installServer();
+    const opened = installEventSources();
+    const { result } = renderHook(() => useWidget());
+    await establish(result, opened, ID_A);
+    act(() => result.current.actions.close());
+    expect(stored()?.userId).toBe("member-a");
+
+    boot({ identity: ID_B });
+    await flushAsync();
+
+    expect(stored()).toBeNull();
   });
 });

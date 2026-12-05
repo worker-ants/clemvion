@@ -161,6 +161,10 @@ export class EiaError extends Error {
   constructor(
     message: string,
     public readonly status?: number,
+    /**
+     * 실패 응답 본문 전체. `identityInvalidReason` · `isIdentityInvalidError` · 검증 오류 문구 추출이 읽는다.
+     * 서버 본문이므로 **로그 · 오류 보고에 통째로 싣지 않는다.** 필요한 필드만 골라 쓴다.
+     */
     public readonly detail?: unknown,
   ) {
     super(message);
