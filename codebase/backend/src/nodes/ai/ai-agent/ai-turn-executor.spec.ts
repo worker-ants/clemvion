@@ -2102,12 +2102,13 @@ describe('AiTurnExecutor', () => {
   // 노드가 취소된 뒤의 AbortError 는 도구 결과로 바꾸지 않고 엔진까지 던진다. 신호를 쓰는 곳은
   // Cafe24 · MakeShop 브리지다(CLE-NODE-INT-COMMON-OPS 3단계).
   describe('ProviderExecCtx.signal (node cancellation)', () => {
+    type ExecCtx = { signal?: AbortSignal };
     const toolProvider = (
-      impl?: (call: { id: string }) => Promise<unknown>,
+      impl?: (call: { id: string }, ctx?: ExecCtx) => Promise<unknown>,
     ) => {
       const execute = jest.fn(
         impl ??
-          (async (call: { id: string }) => ({
+          (async (call: { id: string }, _ctx?: ExecCtx) => ({
             toolCallId: call.id,
             content: '{}',
             status: 'success' as const,
@@ -2174,10 +2175,7 @@ describe('AiTurnExecutor', () => {
         abortSignal: controller.signal,
       });
 
-      const ctx = execute.mock.calls[0][1] as unknown as {
-        signal?: AbortSignal;
-      };
-      expect(ctx.signal).toBe(controller.signal);
+      expect(execute.mock.calls[0][1]?.signal).toBe(controller.signal);
     });
 
     it('does not put a signal key when the node has no signal', async () => {
@@ -2189,7 +2187,7 @@ describe('AiTurnExecutor', () => {
         baseContext,
       );
 
-      expect('signal' in (execute.mock.calls[0][1] as object)).toBe(false);
+      expect(execute.mock.calls[0][1]).not.toHaveProperty('signal');
     });
 
     it('resume turn passes options.signal to provider.execute', async () => {
@@ -2221,10 +2219,7 @@ describe('AiTurnExecutor', () => {
         { source: 'ai_message', signal: controller.signal },
       );
 
-      const ctx = execute.mock.calls[0][1] as unknown as {
-        signal?: AbortSignal;
-      };
-      expect(ctx.signal).toBe(controller.signal);
+      expect(execute.mock.calls[0][1]?.signal).toBe(controller.signal);
     });
 
     it('rethrows the AbortError of a tool call cut by the node signal', async () => {
@@ -2255,7 +2250,7 @@ describe('AiTurnExecutor', () => {
       const result = (await runSingleTurn(
         buildExecutor({ toolProviders: [provider] }),
         { ...baseContext, abortSignal: new AbortController().signal },
-      )) as Record<string, unknown>;
+      )) as unknown as Record<string, unknown>;
 
       expect(result.port).toBe('out');
       expect(mockLlmService.chat).toHaveBeenCalledTimes(2);
