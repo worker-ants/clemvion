@@ -579,7 +579,7 @@ describe("차단 뒤 재진입과 부팅 경합", () => {
 
   it("임베드 설정 조회 중 시작이 401 을 받으면 그 부팅은 cancel 도 시작도 없이 blocked 로 남는다", async () => {
     const gate: { current: Promise<void> | null } = { current: null };
-    const server = installServer({ identityRequired: false, webhook: [started, invalid401], embedGate: gate });
+    const server = installServer({ identityRequired: false, webhook: [async () => started(), invalid401], embedGate: gate });
     const opened = installEventSources();
     const { result } = renderHook(() => useWidget());
     await establish(result, opened, ID_A);
