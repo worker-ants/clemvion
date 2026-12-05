@@ -131,6 +131,7 @@ export function useWidget() {
   } = useEiaSession({
     phase: state.phase,
     pending: state.pending,
+    open: state.open,
     dispatch,
     sendHostEvent,
     onConfigChange: setConfig,
@@ -177,7 +178,7 @@ export function useWidget() {
     // `applyBootConfig` 는 실패를 스스로 받는다(unhandled rejection 으로 토큰 URL 이 새지 않게).
     // 호출부가 둘(bridge boot · 직접 로드 폴백)이라 그 함수 하나로 묶었다.
     bridge.onBoot((c) => {
-      applyBootConfig(mergeBootConfig(configFromQuery(), c));
+      applyBootConfig(mergeBootConfig(configFromQuery(), c), "wc:boot");
     });
     bridge.onCommand((cmd) => {
       switch (cmd.action) {
@@ -215,7 +216,8 @@ export function useWidget() {
     // `wc:boot` 이 세대 판정으로 대체한다. "샘플 전용" 으로 읽고 지우면 전부 깨진다.
     const fallback = configFromQuery();
     if (fallback.apiBase && fallback.triggerEndpointPath) {
-      applyBootConfig(fallback as BootMessage);
+      // 쿼리에는 `identity` 가 없다. 이 부팅은 회원을 모르므로 회원 비교 · 고객 식별 차단은 `wc:boot` 이 한다.
+      applyBootConfig(fallback as BootMessage, "configFromQuery");
     }
 
     return () => {

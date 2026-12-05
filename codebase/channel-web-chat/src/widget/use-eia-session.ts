@@ -5,6 +5,8 @@ import {
   EiaClient,
   EiaError,
   classifyCommandError,
+  identityInvalidReason,
+  isIdentityInvalidError,
   isTerminalAuthError,
   validationFieldErrors,
   type EventSourceLike,
@@ -21,15 +23,18 @@ import { threadToMessages } from "@/lib/conversation";
 import { clearSession, loadSession, saveSession } from "@/lib/session-store";
 import {
   isTextInputSurface,
+  type BlockedReason,
   type PendingInteraction,
   type WidgetAction,
   type WidgetPhase,
 } from "@/lib/widget-state";
 import {
   TERMINAL_EVENTS,
+  bootUserId,
+  cancelBestEffort,
+  checkEmbed,
   decideAfterSeed,
   errMessage,
-  isEmbedAllowed,
   redactedMessage,
   sseErrorDetail,
   type SeedOptions,
@@ -43,6 +48,12 @@ import { useSessionGenerations, type BootAttempt } from "./use-session-generatio
 import { useTokenRefresh } from "./use-token-refresh";
 
 /**
+ * 부팅 설정이 어디서 왔는가. 쿼리 폴백(`configFromQuery`)은 iframe src 쿼리라 `identity` 가 없다. 그 부팅은
+ * 회원을 모르므로 회원 비교 · 고객 식별 차단은 `wc:boot` 만 한다(CLE-WEBCHAT-IDENTITY 「회원이 바뀔 때」).
+ */
+export type BootSource = "configFromQuery" | "wc:boot";
+
+/**
  * `useEiaSession` 이 소유자(`useWidget`)에게서 받는 것.
  *
  * 함수(`dispatch` · `sendHostEvent` · `onConfigChange`)는 참조가 렌더마다 바뀌어도 된다. 세션 훅은 마지막 렌더에
@@ -53,6 +64,11 @@ export interface EiaSessionDeps {
   phase: WidgetPhase;
   /** 지금 대기 표면. 명령의 `nodeId` 와 텍스트 표면 판정에 쓴다. */
   pending: PendingInteraction | null;
+  /**
+   * 패널이 열려 있는가. 회원이 바뀌어 이전 대화를 정리한 뒤 새 대화를 바로 시작할지 정한다
+   * (열려 있으면 바로, 접혀 있으면 다음에 열 때. CLE-WEBCHAT-IDENTITY 「회원이 바뀔 때」).
+   */
+  open: boolean;
   /** 위젯 리듀서 dispatch. */
   dispatch: Dispatch<WidgetAction>;
   /**
@@ -76,7 +92,7 @@ export interface EiaSessionDeps {
  *
  * ## 부팅 시도 토큰(`BootAttempt`)은 공개 계약이 아니다
  *
- * 소유자에게는 `applyBootConfig(cfg)` 하나만 낸다. 시도 토큰은 이 함수 안에서 발급하고, 두 checkpoint 와
+ * 소유자에게는 `applyBootConfig(cfg, source)` 하나만 낸다. 시도 토큰은 이 함수 안에서 발급하고, 두 checkpoint 와
  * 실패 catch 의 stale 가드까지 같은 스코프에서 쓴다. 소유자(브리지 층)는 토큰으로 할 일이 없다. 토큰을
  * 내면 호출부가 축을 골라 재검증하게 되는데, 축을 잘못 고른 재검증이 이 파일군의 반복 결함이었다
  * (`cannotApplyConfig` 는 world 를 보지 않고 `isAttemptStale` 은 본다. `useSessionGenerations` JSDoc).
@@ -113,6 +129,25 @@ export function useEiaSession(deps: EiaSessionDeps) {
   // eager 시작 가드(§R6) — 패널 open 시 execution 을 1회만 시작. 재open·중복 open 에서 재시작 방지.
   // 세션 복원/새 대화 시 재설정. true = 이미 시작(또는 진행 중).
   const startedRef = useRef(false);
+  /**
+   * 이 iframe 안 대화(시작 중 · 확립 · 복원)의 회원 키. `undefined` 면 대화가 없다. `null` 은 익명 대화다.
+   * 시작(`start`)과 복원에서 세우고 `resetSessionRefs` 가 지운다. `wc:boot` 재전송의 `userId` 와 비교해
+   * 회원이 바뀌었는지 판단한다(REQ-WCIDENT-030 · 031). 저장 세션의 `userId` 는 시작 응답 뒤에야 생기므로
+   * 시작 중(booting)의 회원은 이 ref 로만 안다.
+   */
+  const conversationUserIdRef = useRef<string | null | undefined>(undefined);
+  /**
+   * 고객 식별 때문에 막혔는가(`identity_required` · `identity_invalid`). 한 번 서면 이 iframe 에서는 풀리지 않는다.
+   * 호스트는 `shutdown` 뒤 다시 `boot` 한다. SDK 는 그때 새 iframe 을 만든다(CLE-WEBCHAT-IDENTITY 「부팅과 차단」).
+   * 그래서 `start` · `newChat` · 부팅이 모두 이 값을 먼저 본다.
+   * 진입점은 `start`(시작 전) · `newChat` · `applyConfig`(조회 전과 조회 뒤 두 곳)이다. 새 시작 경로를 더하면 여기에도 둔다.
+   * 차단 뒤 재진입이 막히는지는 `use-widget-identity.test.ts` 「차단 뒤 재진입과 부팅 경합」이 고정한다. 막힌 뒤 남은 옛 설정(이전 회원의 서명)으로
+   * 다시 시작하지 않게 하려는 것이다. 리듀서 phase 를 보지 않는 것은 비동기 콜백이 렌더를 기다리지 않기 때문이다.
+   *
+   * origin 차단(`origin_not_allowed`)은 이 플래그를 세우지 않는다. 관리자 미리보기는 allowlist 를 고친 뒤
+   * `wc:boot` 을 다시 보내고 그 재전송이 부팅을 다시 판정한다(`use-widget-eager-start.test.ts` 「allowlist 를 고쳐 재전송」).
+   */
+  const identityBlockedRef = useRef(false);
   const {
     worldGen,
     invalidateWorld,
@@ -712,6 +747,15 @@ export function useEiaSession(deps: EiaSessionDeps) {
     };
   });
 
+  /** 고객 식별 차단 — 이 iframe 에서 다시 시작하지 않게 플래그를 세우고 `blocked` 로 바꾼다. */
+  const blockForIdentity = useCallback(
+    (reason: Extract<BlockedReason, "identity_required" | "identity_invalid">) => {
+      identityBlockedRef.current = true;
+      dispatch({ type: "BLOCKED", reason });
+    },
+    [dispatch],
+  );
+
   const persist = useCallback((cfg: BootMessage, res: HookStartResponse) => {
     if (!res.interaction) return null;
     const session: SessionRef = {
@@ -723,6 +767,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
       // 불일치면 폐기된다 — 재전송이 apiBase 를 바꿨을 때 옛 토큰이 새 origin 으로
       // 전송되는 것을 막는 유일한 지점이다(`session-store.ts` 참고).
       apiBase: cfg.apiBase,
+      // 시작 요청에 실은 회원 키. 재로드 · 재전송 때 부팅 설정의 회원과 비교한다(REQ-WCIDENT-029 · REQ-WCSESS-015).
+      userId: bootUserId(cfg.identity),
     };
     sessionRef.current = session;
     saveSession(cfg.triggerEndpointPath, session);
@@ -736,13 +782,19 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *
    * 구조 주의: `startedRef.current = true` 는 첫 await 이전에 세팅된다. 향후 start() 내부에
    * 추가 async 코드를 삽입할 때도 이 플래그를 첫 await 이전에 유지해야 중복 실행 경쟁 조건이 방지된다.
+   *
+   * 본문은 `{ profile, identity }` 다. `identity` 는 부팅 설정의 마지막 값이고 있을 때만 싣는다(REQ-WCIDENT-028).
+   * `401 WEBCHAT_IDENTITY_INVALID` 면 오류로 끝내지 않고 `blocked` 로 바꾼다(REQ-WCIDENT-034).
    */
   const start = useCallback(async () => {
+    if (identityBlockedRef.current) return;
     const cfg = configRef.current;
     const client = clientRef.current;
     if (!cfg || !client) return;
     if (startedRef.current || sessionRef.current) return; // 이미 시작/복원됨 → 중복 시작 방지.
     startedRef.current = true;
+    // 시작 응답 전(booting)에 회원이 바뀌는 것도 알아야 하므로 저장 세션보다 먼저 여기서 회원 키를 둔다.
+    conversationUserIdRef.current = bootUserId(cfg.identity);
     // 이 start 의 세대 캡처 — await 사이에 세계가 바뀌면(teardown·언마운트) gen 이 달라져 무효화된다.
     // `beginWorld()` 인 이유: start 는 세계를 **교체**하므로(옛 execution 을 새것으로) 진행 중인 다른 비동기도
     // 함께 무효화해야 한다. 그 뒤 자기 gen 을 캡처한다.
@@ -751,6 +803,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
     try {
       const res = await client.startConversation(cfg.triggerEndpointPath, {
         profile: cfg.profile,
+        ...(cfg.identity ? { identity: cfg.identity } : {}),
       });
       // webhook POST 왕복 중 종료/새 대화로 이 start 가 대체됐으면 여기서 중단 —
       // 옛 execution 을 persist/openStream 으로 되살리지 않는다(booting-중-종료 race).
@@ -802,10 +855,27 @@ export function useEiaSession(deps: EiaSessionDeps) {
       // try 블록의 두 gen 검사(BOOTED 직전·openStream 직전)와 대칭. 미검사 시 stale 실패가
       // startedRef 를 재개방(중복 execution)하거나 진행 중 새 대화 phase 를 옛 에러로 덮을 수 있다.
       if (isStale(gen)) return;
+      // 고객 식별 거부는 다시 시도해도 같은 서명이라 또 거부된다. `startedRef` 를 풀지 않고 막는다.
+      // 서명은 로그에 남기지 않는다. 사유 코드만 남긴다.
+      if (isIdentityInvalidError(e)) {
+        console.warn("[widget] 고객 식별 검증에 실패해 위젯을 막습니다:", identityInvalidReason(e));
+        blockForIdentity("identity_invalid");
+        return;
+      }
       startedRef.current = false; // 실패 → 재시도(재open/새 대화) 허용.
       dispatch({ type: "ERROR", message: errMessage(e) });
     }
-  }, [dispatch, sendHostEvent, openStream, persist, seedWaitingFromStatus, scheduleRefresh, isStale, beginWorld]);
+  }, [
+    dispatch,
+    sendHostEvent,
+    openStream,
+    persist,
+    seedWaitingFromStatus,
+    scheduleRefresh,
+    isStale,
+    beginWorld,
+    blockForIdentity,
+  ]);
 
   /** 명령 실패를 화면에 반영한다. 필드 문구는 Form 제출에만 붙인다(REQ-WCWIDGET-041). */
   const reportCommandFailure = useCallback(
@@ -961,9 +1031,28 @@ export function useEiaSession(deps: EiaSessionDeps) {
     teardownSession();
     sessionRef.current = null;
     startedRef.current = false;
+    conversationUserIdRef.current = undefined;
     endedRef.current = false; // 새 대화는 다시 종료될 수 있다 — finalizeEnded 1회 가드 해제.
     clearQueue();
   }, [teardownSession, clearQueue]);
+
+  /**
+   * 회원이 바뀌어 이 iframe 의 대화를 버린다(REQ-WCIDENT-030, CLE-WEBCHAT-IDENTITY 「회원이 바뀔 때」).
+   *
+   * 확립된 대화(시작 응답을 받아 토큰이 있다)면 이전 실행에 best-effort `cancel` 을 보낸다. 시작 응답 전
+   * (booting)이면 토큰이 없어 보낼 수 없다. 그 실행은 world 무효화로 응답이 버려지고 서버 유휴 정리가 거둔다.
+   * 이미 끝난 대화(`endedRef`)는 보낼 실행이 없다. 정리 순서는 `newChat` 의 B-1 과 같다. 대상 세션과 클라이언트를
+   * 정리 전에 잡아 두고, `cancel` 실패는 로컬 정리를 되돌리지 않는다.
+   *
+   * 화면은 `IDENTITY_CHANGED` 로 비운다. 패널을 열고 닫는 것과 새로 시작하는 것은 호출부가 정한다.
+   */
+  const abandonConversation = useCallback(() => {
+    const prevSession = endedRef.current ? null : sessionRef.current;
+    const client = clientRef.current;
+    resetSessionRefs();
+    dispatch({ type: "IDENTITY_CHANGED" });
+    if (prevSession && client) cancelBestEffort(client, prevSession, "identity_changed");
+  }, [dispatch, resetSessionRefs]);
 
   /**
    * 새 대화(§R9) — 기존 세션/스트림 정리 후 새 execution 을 eager 시작(§R6).
@@ -983,6 +1072,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * null) **이전에 캡처**하고, cancel 은 optimistic — 실패해도 로컬 재시작을 되돌리지 않는다(§R9-B-1).
    */
   const newChat = useCallback(() => {
+    // 고객 식별로 막힌 위젯은 새 대화도 시작하지 않는다(`identityBlockedRef` JSDoc).
+    if (identityBlockedRef.current) return;
     // A. booting 중 = coalesce(in-flight start 에 흡수). resetSessionRefs 는 건너뛰되(start 가드 재개방·
     //    in-flight 세션 파괴 방지), 이전 대기 큐는 비워 흡수 세션 텍스트 누수를 차단(I1).
     if (startedRef.current && !sessionRef.current) {
@@ -1102,20 +1193,51 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 부팅 시도 하나의 본문. 시도 토큰은 {@link applyBootConfig} 가 발급해 넘긴다(catch 가드와 같은 토큰을 쓰려고).
    * `gen`(world 단독)을 일부러 스코프에 두지 않는다 — 여기서 `isStale(gen)` 은 컴파일되지 않는다
    * (축 누락 가드를 타입 검사가 막는다. `beginBootAttempt` JSDoc §근거).
+   *
+   * ## 고객 식별(CLE-WEBCHAT-IDENTITY 「위젯 처리」)
+   *
+   * 회원 비교와 고객 식별 차단은 `source === "wc:boot"` 일 때만 한다. 쿼리 폴백은 `identity` 를 모른다
+   * ({@link BootSource}). 폴백은 회원 키가 있는 저장 세션을 복원하지도 지우지도 않고 뒤이은 `wc:boot` 에 맡긴다.
+   * - 이 iframe 의 대화와 회원이 다르면 대화를 버린다({@link abandonConversation}). 패널이 열려 있으면 바로 새로 시작한다.
+   * - `identityRequired` 인데 `identity` 가 없으면 `blocked` 로 둔다(REQ-WCIDENT-033).
+   * - 저장 세션과 회원이 다르면 복원하지 않고 저장 토큰으로 best-effort `cancel` 을 보낸 뒤 저장소를 비운다(REQ-WCIDENT-030).
+   * - 같은 회원이면 대화를 유지한다. 새 서명은 `establishConfig` 가 세운 설정에 들어가 다음 시작에 쓰인다(REQ-WCIDENT-031).
    */
   const applyConfig = useCallback(
-    async (cfg: BootMessage, attempt: BootAttempt) => {
+    async (cfg: BootMessage, attempt: BootAttempt, source: BootSource) => {
+      if (identityBlockedRef.current) return;
       // 임베드 soft 검증(4-security §3-①) — 렌더/시작 전에 호스트 origin 허용 여부 확인.
-      const allowed = await isEmbedAllowed(cfg.apiBase, cfg.triggerEndpointPath);
+      // 같은 조회가 고객 식별 필수 여부(`identityRequired`)도 준다.
+      const embed = await checkEmbed(cfg.apiBase, cfg.triggerEndpointPath);
       if (cannotApplyConfig(attempt)) return; // world 축은 여기서 보지 않는다(§근거: cannotApplyConfig).
-      if (!allowed) {
+      // 기다리는 사이 시작 요청이 고객 식별 거부를 받았을 수 있다.
+      if (identityBlockedRef.current) return;
+      if (!embed.allowed) {
         dispatch({ type: "BLOCKED", reason: "origin_not_allowed" });
+        return;
+      }
+      const knowsMember = source === "wc:boot";
+      const userId = bootUserId(cfg.identity);
+      // 회원 비교는 설정을 세우기 전에 한다. 버릴 대화의 저장소 키는 지금 설정(`configRef`)의 것이다.
+      const memberChanged =
+        knowsMember && conversationUserIdRef.current !== undefined && conversationUserIdRef.current !== userId;
+      if (memberChanged) abandonConversation();
+      if (knowsMember && embed.identityRequired && !cfg.identity) {
+        // 같은 회원(익명)의 대화가 남아 있으면 스트림 · 타이머만 닫는다. 회원이 바뀐 것이 아니라 `cancel` 은 보내지 않는다.
+        if (conversationUserIdRef.current !== undefined) resetSessionRefs();
+        // 저장 세션은 그대로 둔다. 막힌 iframe 은 복원하지 않고, 다음 iframe 의 부팅이 회원을 비교해 정한다.
+        blockForIdentity("identity_required");
         return;
       }
       // config 확립 ~ 리셋 소비는 **동기 구간이어야 한다** — 비-async 함수로 추출해 컴파일러가
       // 강제한다(`establishConfig` JSDoc §근거). 리셋을 이행했으면 복원 분기는 의미가 없다
       // (방금 저장소를 지웠다).
       if (establishConfig(cfg) === "reset") return;
+      if (memberChanged) {
+        // 새 회원의 설정으로 시작한다. 패널이 접혀 있으면 다음에 열 때 `open()` 이 시작한다.
+        if (depsRef.current.open) void start();
+        return;
+      }
       // **재전송은 config 만 갱신한다 — 세션은 건드리지 않는다.**
       //
       // spec §3(재전송) 은 재전송을 "boot config(외형·콘텐츠) 갱신" 이라 정한다. 재전송마다 복원 분기를
@@ -1127,12 +1249,23 @@ export function useEiaSession(deps: EiaSessionDeps) {
       // `cfg.apiBase` 를 넘겨 **발급 origin 이 현재와 같은 세션만** 복원한다. 재전송이
       // apiBase 를 바꿨다면 저장 세션은 옛 origin 의 것이므로 `loadSession` 이 폐기하고
       // null 을 반환 → 아래 분기가 새 세션 시작으로 흐른다(옛 토큰 미전송).
-      const saved = sessionEstablished()
+      let saved = sessionEstablished()
         ? null
         : loadSession(cfg.triggerEndpointPath, cfg.apiBase);
+      if (saved && saved.userId !== userId) {
+        // 다른 회원의 세션이다(익명 ↔ 회원 포함). 복원하지 않는다. `loadSession` 이 발급 origin 이 같은 세션만
+        // 돌려주므로 저장 토큰은 지금 `apiBase` 로만 간다. 쿼리 폴백은 회원을 몰라 판정하지 않고 저장소를 남긴다.
+        if (knowsMember) {
+          clearSession(cfg.triggerEndpointPath);
+          const client = clientRef.current;
+          if (client) cancelBestEffort(client, saved, "identity_changed");
+        }
+        saved = null;
+      }
       if (saved) {
         sessionRef.current = saved;
         startedRef.current = true; // 복원된 세션 — open 시 새 execution 시작 금지(§R6 재open 복원).
+        conversationUserIdRef.current = saved.userId;
         dispatch({ type: "RESTORED", executionId: saved.executionId });
         // 복원 시에도 현재 표면을 getStatus 로 시드 + SSE replay(lastEventId="0")로 누락분 보정.
         // **복원 대상이 이미 종료된 세션이면 seed 가 대화를 종료시킨다.** 그 경우 SSE 재오픈 · 토큰 갱신
@@ -1184,6 +1317,10 @@ export function useEiaSession(deps: EiaSessionDeps) {
       isAttemptStale,
       openStream,
       scheduleRefresh,
+      abandonConversation,
+      resetSessionRefs,
+      blockForIdentity,
+      start,
     ],
   );
 
@@ -1203,17 +1340,18 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * **실패를 반드시 받는다.** 그냥 띄우면 본문의 throw(예: `openStream` 의 동기 실패)가 **unhandled
    * rejection** 이 되고 브라우저 기본 로거가 메시지를 그대로 찍는다. 그 메시지엔 **토큰이 실린 SSE URL** 이
    * 들어 있어 애플리케이션 레벨 redaction 이 개입할 자리가 없다.
-   * 호출부가 둘(bridge boot · 직접 로드 폴백)이라 이 함수 하나로 묶었다.
+   * 호출부가 둘(bridge boot · 직접 로드 폴백)이라 이 함수 하나로 묶었다. `source` 로 어느 쪽인지 받는다.
+   * 쿼리 폴백은 회원을 모르므로 회원 비교 · 고객 식별 차단을 하지 않는다({@link BootSource}).
    */
   const applyBootConfig = useCallback(
-    (cfg: BootMessage) => {
+    (cfg: BootMessage, source: BootSource) => {
       if (!cfg.apiBase || !cfg.triggerEndpointPath) {
         const missing = (["apiBase", "triggerEndpointPath"] as const).filter((k) => !cfg[k]);
         console.warn("[widget] applyConfig: 필수 설정이 없어 부팅 설정을 적용하지 않습니다:", missing.join(", "));
         return;
       }
       const attempt = beginBootAttempt();
-      void applyConfig(cfg, attempt).catch((e: unknown) => {
+      void applyConfig(cfg, attempt, source).catch((e: unknown) => {
         // **stale 가드** — `start()`/`sendCommand` 의 catch 가 `isStale(gen)` 부터 묻는 것과 대칭이다. 대체되거나
         // 세계가 바뀐 시도의 실패로 최신 시도 · 새 대화의 phase 를 `ERROR` 로 덮지 않는다.
         //

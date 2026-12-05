@@ -12,7 +12,7 @@ export type WidgetPhase =
   | "streaming"
   | "awaiting_user_message"
   | "ended"
-  // 임베드 allowlist soft 검증 실패 — 렌더/시작 거부(4-security §3-①).
+  // 렌더/시작 거부 — 임베드 allowlist soft 검증 실패(4-security §3-①)와 고객 식별 차단. 이유는 `BlockedReason`.
   | "blocked";
 
 export interface PendingInteraction {
@@ -89,6 +89,17 @@ export const initialState: WidgetState = {
   unread: 0,
 };
 
+/**
+ * `blocked` 가 된 이유. 셋 다 위젯 안에서는 풀리지 않는다(호스트 `show` 로도 안 풀린다).
+ *
+ * - `origin_not_allowed`: 임베드 허용 origin 이 아니다(CLE-WEBCHAT-SECURITY-ORIGIN).
+ * - `identity_required`: 임베드 설정이 `identityRequired` 인데 부팅 설정에 `identity` 가 없다(REQ-WCIDENT-033).
+ * - `identity_invalid`: 시작 요청이 `401 WEBCHAT_IDENTITY_INVALID` 를 받았다(REQ-WCIDENT-034).
+ *
+ * 고객 식별 때문에 막혔으면 호스트가 `shutdown` 뒤 올바른 `identity` 로 다시 `boot` 한다.
+ */
+export type BlockedReason = "origin_not_allowed" | "identity_required" | "identity_invalid";
+
 export type WidgetAction =
   | { type: "OPEN" }
   | { type: "CLOSE" }
@@ -120,10 +131,12 @@ export type WidgetAction =
     }
   | { type: "ENDED"; reason?: string }
   | { type: "ERROR"; message: string }
-  | { type: "BLOCKED"; reason?: "origin_not_allowed" | string }
+  | { type: "BLOCKED"; reason?: BlockedReason }
   | { type: "SHOW" }
   | { type: "HIDE" }
-  | { type: "NEW_CHAT" };
+  | { type: "NEW_CHAT" }
+  /** 부팅 설정의 회원이 바뀌어 이전 회원의 대화를 버렸다(REQ-WCIDENT-030). */
+  | { type: "IDENTITY_CHANGED" };
 
 function assistantMsg(
   text: string,
@@ -240,7 +253,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
     case "ERROR":
       return { ...state, ...CLEARED_COMMAND_FEEDBACK, phase: "ended", pending: null, error: action.message };
     case "BLOCKED":
-      // 임베드 허용 안 된 호스트 — 위젯을 띄우지 않는다(렌더 거부 + 시작 차단).
+      // 임베드 허용 안 된 호스트 · 고객 식별 차단 — 위젯을 띄우지 않는다(렌더 거부 + 시작 차단).
       return {
         ...state,
         phase: "blocked",
@@ -258,6 +271,16 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         ...initialState,
         open: true,
         phase: "panel",
+      };
+    case "IDENTITY_CHANGED":
+      // 이전 회원의 대화를 화면에서 지운다. 패널이 열려 있으면 열린 채 두고(곧 새로 시작한다) 접혀 있으면 런처로 둔다.
+      // 호스트 hide 는 호스트가 정한 것이라 유지한다. blocked 는 위젯 안에서 풀리지 않으므로 그대로 둔다.
+      if (state.phase === "blocked") return state;
+      return {
+        ...initialState,
+        hidden: state.hidden,
+        open: state.open,
+        phase: state.open ? "panel" : "collapsed",
       };
     default:
       return state;

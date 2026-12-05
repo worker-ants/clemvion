@@ -220,6 +220,58 @@ describe("widgetReducer", () => {
     expect(s.error).toBe("origin_not_allowed");
   });
 
+  it.each(["identity_required", "identity_invalid"] as const)(
+    "BLOCKED(%s) → 고객 식별 차단도 같은 blocked 상태(REQ-WCIDENT-033 · 034)",
+    (reason) => {
+      const s = reduce([{ type: "OPEN" }, { type: "BLOCKED", reason }]);
+      expect(s.phase).toBe("blocked");
+      expect(s.open).toBe(false);
+      expect(s.error).toBe(reason);
+    },
+  );
+
+  // 회원 변경(REQ-WCIDENT-030) — 이전 회원의 대화를 화면에서 지운다. 패널이 열려 있으면 열린 채 둔다(곧 새로 시작).
+  it("IDENTITY_CHANGED: 패널이 열려 있으면 대화를 비우고 panel 로 둔다", () => {
+    const talking = reduce([
+      { type: "OPEN" },
+      { type: "START" },
+      { type: "BOOTED", executionId: "e1" },
+      { type: "AI_MESSAGE", text: "이전 회원의 주문 내역" },
+      { type: "WAITING", interaction: { type: "ai_conversation" } },
+    ]);
+    const s = widgetReducer(talking, { type: "IDENTITY_CHANGED" });
+    expect(s.phase).toBe("panel");
+    expect(s.open).toBe(true);
+    expect(s.messages).toEqual([]);
+    expect(s.pending).toBeNull();
+    expect(s.executionId).toBeUndefined();
+  });
+
+  it("IDENTITY_CHANGED: 패널이 접혀 있으면 collapsed 로 두고 읽지 않은 수도 지운다", () => {
+    const collapsed = reduce([
+      { type: "OPEN" },
+      { type: "BOOTED", executionId: "e1" },
+      { type: "CLOSE" },
+      { type: "AI_MESSAGE", text: "이전 회원의 답변" },
+    ]);
+    expect(collapsed.unread).toBeGreaterThan(0);
+    const s = widgetReducer(collapsed, { type: "IDENTITY_CHANGED" });
+    expect(s.phase).toBe("collapsed");
+    expect(s.open).toBe(false);
+    expect(s.messages).toEqual([]);
+    expect(s.unread).toBe(0);
+  });
+
+  it("IDENTITY_CHANGED: 호스트 hide 상태는 유지한다", () => {
+    const hidden = reduce([{ type: "OPEN" }, { type: "HIDE" }]);
+    expect(widgetReducer(hidden, { type: "IDENTITY_CHANGED" }).hidden).toBe(true);
+  });
+
+  it("IDENTITY_CHANGED: blocked 는 풀지 않는다", () => {
+    const blocked = reduce([{ type: "BLOCKED", reason: "identity_invalid" }]);
+    expect(widgetReducer(blocked, { type: "IDENTITY_CHANGED" })).toBe(blocked);
+  });
+
   it("AI_MESSAGE with presentations → 메시지에 presentations 전파 (I14)", () => {
     const pres = [{ config: { chartType: "bar" }, output: { data: [{ x: "a", y: 1 }] } }];
     const s = reduce([{ type: "AI_MESSAGE", text: "차트입니다", presentations: pres }]);

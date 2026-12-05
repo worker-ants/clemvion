@@ -104,6 +104,27 @@ describe("boot", () => {
     expect(cb).toHaveBeenCalledWith({ text: "응답" });
   });
 
+  it("identity 는 wc:boot 으로만 넘기고 iframe 주소(쿼리)에는 싣지 않는다", () => {
+    const identity = { userId: "member-1", issuedAt: 1764720000, signature: "a".repeat(64) };
+    boot({ ...valid, identity });
+    const iframe = document.querySelector("iframe") as HTMLIFrameElement;
+    expect(iframe.src).not.toContain("member-1");
+    expect(iframe.src).not.toContain(identity.signature);
+
+    const spy = jest.spyOn(iframe.contentWindow as Window, "postMessage");
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        data: { type: "wc:ready" },
+        origin: "https://cdn.example.com",
+        source: iframe.contentWindow,
+      }),
+    );
+    expect(spy).toHaveBeenCalledWith(
+      { type: "wc:boot", payload: expect.objectContaining({ identity }) },
+      "https://cdn.example.com",
+    );
+  });
+
   it("off: 구독 해제 후 wc:event 무시(통합)", () => {
     const chat = boot(valid);
     const cb = jest.fn();

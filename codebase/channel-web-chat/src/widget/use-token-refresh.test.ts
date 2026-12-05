@@ -25,6 +25,7 @@ function session(over: Partial<PersistedSession> = {}): PersistedSession {
     expiresAt: new Date(Date.now() + NINETY_MIN).toISOString(),
     endpoints: ENDPOINTS,
     apiBase: "http://api.test/api",
+    userId: null,
     ...over,
   };
 }

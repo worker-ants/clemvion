@@ -1,11 +1,12 @@
 /**
  * `useEiaSession` 이 쓰는 함수와 타입(CLE-T-9FTSZW).
  *
- * 여기 있는 것은 React 상태 · ref 에 기대지 않는다. 모두 순수 함수는 아니다. `isEmbedAllowed` 는 네트워크로
+ * 여기 있는 것은 React 상태 · ref 에 기대지 않는다. 모두 순수 함수는 아니다. `checkEmbed` 는 네트워크로
  * 설정을 조회하고 `errMessage` 는 `console.warn` 을 남긴다. 세션 상태를 바꾸는 부작용은 훅의 호출부에 둔다.
  */
-import { redactToken } from "@/lib/eia-client";
+import { redactToken, type EiaClient } from "@/lib/eia-client";
 import { stripTrailingSlash } from "@/lib/api-base";
+import type { BootIdentity } from "@/lib/eia-types";
 import type { PersistedSession } from "@/lib/session-store";
 import { WIDGET_STRINGS } from "@/lib/i18n";
 import { detectHostOrigin } from "./host-bridge";
@@ -13,6 +14,19 @@ import { detectHostOrigin } from "./host-bridge";
 interface EmbedConfig {
   allowlist: string[];
   enforce: boolean;
+  /** 고객 식별 필수 모드면 `true`(REQ-WCIDENT-032). 옛 서버는 이 필드를 싣지 않는다. */
+  identityRequired?: boolean;
+}
+
+/** 임베드 설정 조회 결과 — 부팅을 계속할지와 고객 식별이 필수인지. */
+export interface EmbedCheck {
+  /** 호스트 origin 이 허용됐는가(soft 검증, fail-open). */
+  allowed: boolean;
+  /**
+   * 고객 식별이 필수인가. 응답이 `true` 일 때만 참이다. 조회가 실패하면 거짓이다(fail-open).
+   * 그때는 시작 요청의 `401 WEBCHAT_IDENTITY_INVALID` 가 막는다(서버 검증이 정본이다).
+   */
+  identityRequired: boolean;
 }
 
 /** 임베드 설정 조회 — 공개 GET, TransformInterceptor `{ data }` 래핑 해제. 실패 시 null(=제한 없음 취급). */
@@ -34,20 +48,42 @@ async function fetchEmbedConfig(
 }
 
 /**
- * 임베드 soft 검증(4-security §3-①) — 호스트 origin 이 워크스페이스 allowlist 에 있는지.
- * soft 컨트롤이므로 **fail-open**: 설정 조회 실패·enforce 꺼짐·호스트 origin 미탐지 시 허용한다
- * (정당한 임베드를 네트워크/환경 이유로 깨지 않는다). enforce=true 이고 호스트가 불일치할 때만 차단.
+ * 임베드 설정 조회 한 번으로 두 가지를 정한다.
+ *
+ * - `allowed`: 임베드 soft 검증(4-security §3-①) — 호스트 origin 이 워크스페이스 allowlist 에 있는지.
+ *   soft 컨트롤이므로 **fail-open**: 설정 조회 실패·enforce 꺼짐·호스트 origin 미탐지 시 허용한다
+ *   (정당한 임베드를 네트워크/환경 이유로 깨지 않는다). enforce=true 이고 호스트가 불일치할 때만 차단.
+ * - `identityRequired`: 고객 식별 필수 여부(CLE-WEBCHAT-IDENTITY 「부팅과 차단」). 조회가 실패하면 거짓이다.
  */
-export async function isEmbedAllowed(
+export async function checkEmbed(
   apiBase: string,
   triggerEndpointPath: string,
   win: Window = window,
-): Promise<boolean> {
+): Promise<EmbedCheck> {
   const cfg = await fetchEmbedConfig(apiBase, triggerEndpointPath);
-  if (!cfg || !cfg.enforce || cfg.allowlist.length === 0) return true;
+  const identityRequired = cfg?.identityRequired === true;
+  if (!cfg || !cfg.enforce || cfg.allowlist.length === 0) return { allowed: true, identityRequired };
   const host = detectHostOrigin(win);
-  if (!host) return true; // 호스트 origin 미탐지(직접 로드 등) → soft 허용.
-  return cfg.allowlist.includes(host);
+  if (!host) return { allowed: true, identityRequired }; // 호스트 origin 미탐지(직접 로드 등) → soft 허용.
+  return { allowed: cfg.allowlist.includes(host), identityRequired };
+}
+
+/**
+ * 부팅 설정의 회원 키. `identity` 가 없으면 익명이라 `null` 이다(REQ-WCIDENT-029).
+ * 위젯 세션의 `userId` 와 이 값을 비교해 회원이 바뀌었는지 판단한다(REQ-WCIDENT-030 · 031).
+ */
+export function bootUserId(identity: BootIdentity | undefined): string | null {
+  return typeof identity?.userId === "string" ? identity.userId : null;
+}
+
+/**
+ * 버린 실행에 `cancel` 을 보낸다. 실패해도 로컬 정리를 되돌리지 않고 진단만 남긴다(best-effort).
+ * 서버에 남은 실행은 유휴 정리가 거둔다. 로그는 토큰을 지운다({@link redactedMessage}).
+ */
+export function cancelBestEffort(client: EiaClient, session: SessionRef, reason: string): void {
+  void client
+    .interact(session.endpoints, session.token, { command: "cancel", reason })
+    .catch((e: unknown) => console.warn(`[widget] cancel 명령 실패(${reason}, 로컬 정리 진행):`, redactedMessage(e)));
 }
 
 /** execution 종료를 알리는 SSE 이벤트명 — 도착 시 스트림·타이머·세션을 정리하고 ENDED 로 전이. */

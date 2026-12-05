@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SDK"
 title: "웹채팅 SDK"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-WCSDK-001", "REQ-WCSDK-002", "REQ-WCSDK-003", "REQ-WCSDK-004", "REQ-WCSDK-005", "REQ-WCSDK-006", "REQ-WCSDK-007", "REQ-WCSDK-008", "REQ-WCSDK-009", "REQ-WCSDK-010", "REQ-WCSDK-011", "REQ-WCSDK-012", "REQ-WCSDK-013", "REQ-WCSDK-014", "REQ-WCSDK-015", "REQ-WCSDK-016", "REQ-WCSDK-017", "REQ-WCSDK-018", "REQ-WCSDK-019", "REQ-WCSDK-020", "REQ-WCSDK-021", "REQ-WCSDK-022", "REQ-WCSDK-023", "REQ-WCSDK-024", "REQ-WCSDK-025", "REQ-WCSDK-026", "REQ-WCSDK-027", "REQ-WCSDK-028"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "5d596292d8c04aeb87616dfda5f4d0fb66161c57306a1676cae3e9cae4df4ad9"
+content_hash: "f9333c01ed8370e6072e678e19e5e09e9c18ee148944c7df2e20927c4b4769e7"
 read_as: "approved_fallback"
-task: "CLE-T-9FTSZW"
+task: "CLE-T-1825BB"
 source_paths: ["spec/7-channel-web-chat/2-sdk.md"]
-mirror_sha256: "ab08741d98dfba4fc861aa3f9c0eef79a50f34bfdeb5725aeecc90fc2d70cfc1"
-etag: "sha256-99375a6e2654a6ec746b9cf4f91e8201c9beda7be7ba9e5cb6980975eb9266c3"
+mirror_sha256: "aa0e2576f5ca04bca343ab56f3a45bea1e99f2c14de139a2a9fb7c94368879a2"
+etag: "sha256-252d7cc3edb851902d358d41f98ee9e25add1ec177658148ff667d0350385d38"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/2-sdk.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -24,7 +24,7 @@ etag: "sha256-99375a6e2654a6ec746b9cf4f91e8201c9beda7be7ba9e5cb6980975eb9266c3"
 
 패키지 이름은 `@workflow/web-chat` 이다. EIA 클라이언트 SDK(`@workflow/sdk`)와 같은 `@workflow/*` scope 로 맞췄다(2026-06-02). 배포 정책은 따로 정하기 전까지 내부 전용이다.
 
-범위 밖 주제는 링크로 대신한다. 명령에 따른 위젯 상태 변화는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md), 위젯 세션과 토큰은 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md), origin 검증과 `apiBase` 스킴 검증의 보안 근거는 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md), 설치 스크립트를 만들어 주는 운영자 화면은 [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)이 정한다.
+범위 밖 주제는 링크로 대신한다. 명령에 따른 위젯 상태 변화는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md), 위젯 세션과 토큰은 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md), origin 검증과 `apiBase` 스킴 검증의 보안 근거는 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md), 설치 스크립트를 만들어 주는 운영자 화면은 [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md), 부팅 설정 `identity` 의 서명 규격과 검증은 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)이 정한다.
 
 ## 요구사항
 
@@ -81,7 +81,8 @@ etag: "sha256-99375a6e2654a6ec746b9cf4f91e8201c9beda7be7ba9e5cb6980975eb9266c3"
     welcome: { text: '안녕하세요! 무엇을 도와드릴까요?', suggestions: ['제품 소개를 받아볼 수 있나요?', '설치는 어떻게 하나요?'] },
     launcher: { suggestions: ['제품 소개를 받아볼 수 있나요?', '설치는 어떻게 하나요?'] },
     disclaimer: 'AI는 한정된 데이터로 동작하며 답변이 부정확할 수 있어요.',
-    profile: { /* optional, 호스트가 아는 사용자 식별 정보 */ }
+    identity: { userId: '<회원 번호>', issuedAt: 1764720000, signature: '<호스트 서버가 만든 서명>' },  // optional, 로그인한 회원만. 호스트 서버가 만든다(웹채팅 고객 식별)
+    profile: { /* optional, 표시용 사용자 정보. 서명하지 않으므로 회원 확인에 쓰지 않는다 */ }
   });
 </script>
 ```
@@ -99,7 +100,7 @@ etag: "sha256-99375a6e2654a6ec746b9cf4f91e8201c9beda7be7ba9e5cb6980975eb9266c3"
 
 ```ts
 import { ClemvionChat } from '@workflow/web-chat';
-const chat = ClemvionChat.boot({ apiBase, triggerEndpointPath, profile, appearance, launcher });
+const chat = ClemvionChat.boot({ apiBase, triggerEndpointPath, identity, profile, appearance, launcher });
 const unsubscribe = chat.on('message', (m) => analytics.track('chat_message', m)); // on() → 해제 함수 반환
 chat.on('unread', (n) => badge.set(n));
 chat.open();
@@ -130,6 +131,7 @@ chat.shutdown();
 - **`resetSession` 명령**: 현재 대화를 처음부터 다시 시작한다. 위젯은 이전 실행에 best-effort `cancel` 을 보낸 뒤 SSE 를 닫고 위젯 세션(sessionStorage, [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))을 비우고 새 실행을 시작한다(`newChat`: cancel → closeStream → clearSession → start). `cancel` 은 확립된 대화(`streaming`·`awaiting_user_message`)에서만 보내고 낙관적으로 처리한다. 실패해도 로컬 재시작을 되돌리지 않는다. 이 단계가 없으면 버려진 실행이 서버에 남아 입력을 기다린다. 근거와 경계 사례는 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)에 있다. 운영 콘솔 라이브 미리보기의 "새 세션" 버튼이 이 명령으로 시나리오를 반복 시험한다. 위젯 안에서 대화 종료 뒤 "새 대화 시작" 과 같은 동작을 호스트가 원하는 때에 일으키는 경로다. `wc:command` 전용이라 npm `ChatInstance` 와 `ClemvionChat` 전역 메서드로는 노출하지 않는다. 호스트가 직접 `wc:command{ action:'resetSession' }` 를 postMessage 한다(운영 콘솔 미리보기 등).
 - **`wc:boot` 재전송(멱등 재설정)**: 호스트는 iframe 을 다시 만들지 않고 `wc:boot` 을 다시 보내 부팅 설정(외형·콘텐츠)을 바꿀 수 있다. 위젯은 마지막 `wc:boot` 의 설정을 적용한다. 같은 `triggerEndpointPath` 로 다시 부팅하면 진행 중인 실행을 중복으로 시작하지 않는다(즉시 시작 가드와 세션 복원, [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)).
   - 예외: `apiBase` 가 바뀐 재부팅. 위젯 세션은 발급 주소에 묶여 있어 복원하지 않고 버린 뒤 새로 시작한다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)). 같은 `triggerEndpointPath` 라도 주소가 다르면 "중복 시작 없음" 보장 대상이 아니다. 옛 주소의 토큰을 새 주소로 보내지 않는 것이 먼저다.
+  - 예외: `identity.userId` 가 바뀐 재부팅(로그아웃 · 로그인 · 회원 변경). 위젯 세션은 시작 때 보낸 `userId` 에 묶여 있어 복원하지 않고 버린다. 확립된 대화면 이전 실행에 best-effort `cancel` 을 보낸다. 같은 `userId` 의 재부팅은 대화를 유지하고 새 서명을 다음 시작에 쓴다. 기준은 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)이다.
   - `locale` 은 부팅 때 한 번 정하므로 재전송만으로는 UI 언어가 바뀌지 않는다. iframe 을 다시 마운트해야 한다.
   - 운영 콘솔 라이브 미리보기는 외형 폼이 바뀌면 이 경로로 다시 보낸다. 인스턴스나 `locale` 이 바뀔 때만 iframe 을 다시 마운트한다.
   - 첫 `wc:boot` 의 origin 만 호스트로 고정되므로 재전송도 같은 origin 에서 와야 한다.
@@ -148,11 +150,13 @@ interface BootConfig {
   welcome?: { text?: string; suggestions?: string[] };
   launcher?: { suggestions?: string[] };
   disclaimer?: string;
-  profile?: Record<string, unknown>;
+  identity?: { userId: string; issuedAt: number; signature: string };  // 고객 식별 서명. 호스트 서버가 만든다(웹채팅 고객 식별)
+  profile?: Record<string, unknown>;  // 표시용. 서명하지 않으므로 회원 확인에 쓰지 않는다
 }
 ```
 
 - `apiBase` 스킴 검증 규칙과 근거는 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)이 정한다.
+- **`identity` 는 고객 식별 서명이다.** 호스트 서버가 인스턴스의 고객 식별 시크릿으로 회원 ID 와 발급 시각에 서명한 값이다. 위젯은 대화 시작 요청에만 싣는다. 실행 단위 토큰이 아니므로 인증 토큰을 부팅 설정에 넣지 않는다는 규칙과 부딪치지 않는다. 로그인하지 않은 방문자면 넣지 않는다. 서명 규격 · 검증 · 회원이 바뀔 때의 처리는 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)이 정한다. `profile` 은 브라우저에서 바꿀 수 있는 값이라 회원 확인에 쓰지 않는다.
 - **`locale` 은 위젯 UI 언어 선택자다.** 부팅 설정·쿼리·운영 콘솔([웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md))을 거쳐 위젯에 전달되고 위젯이 부팅 때 한 번 정해 위젯 고유 문구(위젯 로컬 catalog)를 그 언어로 그린다. 결정 순서는 명시 `locale` → 브라우저 `navigator.language`(자동 감지) → `ko` 이며 기준은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)이다. 없거나 지원하지 않는 값이면 `ko` 다(하위 호환). 번역 범위는 위젯 고유 문구뿐이다. 운영자 콘텐츠(`headerTitle`·`welcome`·`disclaimer` 등)와 AI 본문은 입력 언어 그대로 그린다. 콘텐츠 현지화는 [웹채팅](CLE-WEBCHAT.md)의 비목표다. 이 `locale` 은 위젯 UI 언어일 뿐이며 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)의 안내 문구 언어(`languageLocale`, 서버가 보내는 메시지 언어)와 다르다.
 
 ## 제어 인스턴스 타입
@@ -184,6 +188,7 @@ interface ChatInstance {
 
 - **API 기준 주소(`apiBase`)의 정의**: 이 문서의 부팅 설정 스키마와 [웹채팅 구조](CLE-WEBCHAT-ARCH.md)는 `apiBase` 를 EIA 가 서빙되는 API origin 으로 적는다. [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)은 `NEXT_PUBLIC_API_URL` 에서 `/api` 를 떼어 값을 만든다. [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)은 위젯 세션을 발급 주소와 비교할 때 "`apiBase` 는 `/api` 같은 경로를 포함하는 것이 정상" 이라며 경로를 보존한다. 현재 구현은 위젯 `eia-client.ts` 가 `apiBase` 뒤에 `/api/hooks/…`·`/api/external/…` 를 붙인다(`joinUrl(apiBase, '/api/hooks/${endpointPath}')`). 그래서 `/api` 를 넣으면 `/api/api/…` 가 된다. 한편 `api-base.ts` 주석은 경로 포함이 정상이라고 적는다. origin(리버스 프록시 prefix 는 허용, `/api` 는 제외)으로 정의를 하나로 할지, 세션 문서의 예시를 "`/api` 가 아닌 경로 prefix" 로 바꿀지 결정 필요. 끝 슬래시만 정규화하는 규칙은 어느 쪽이든 유지할 수 있다.
 - **EIA 클라이언트 SDK(`@workflow/sdk`) 재사용과 BYO-UI 모드**: [웹채팅](CLE-WEBCHAT.md)의 구성 요소 표는 웹채팅 SDK 의 EIA 호출이 `@workflow/sdk` 를 재사용한다고 적는다. 원문 개요와 [웹채팅 구조](CLE-WEBCHAT-ARCH.md)의 BYO-UI 모드 절은 웹채팅 SDK 가 headless client primitive 를 노출해 BYO-UI 를 가능하게 한다고 적는다. 반면 이 문서의 npm 패키지 절 원문은 웹채팅 SDK 코어가 `@workflow/sdk` 를 import 하지 않으며 BYO-UI headless client 는 `@workflow/sdk` 를 직접 쓰는 경로로 이미 충족되고 웹채팅 SDK 코어에 `@workflow/sdk` 를 배선(triggerWebhook·SSE)하는 것은 현 시점 비목표이고 필요하면 별도 계획으로 착수한다고 적는다. [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)은 이 "미배선" 을 BYO-UI headless 에 한정된 것으로 설명한다. 현재 구현은 위젯이 자체 `eia-client.ts` 로 EIA 를 부르고 웹채팅 SDK 는 `@workflow/sdk` 를 쓰지 않는다. 어느 서술을 기준으로 할지 결정 필요.
+- **REQ-WCSDK-023 과 회원 변경 재부팅**: REQ-WCSDK-023 은 같은 `triggerEndpointPath` 의 `wc:boot` 재전송이 진행 중인 실행을 다시 시작하지 않는다고 정한다. `identity.userId` 가 바뀐 재전송은 같은 경로여도 세션을 버리고 새로 시작한다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)). 지금은 본문의 예외로만 적었고 이 예외를 REQ-WCSDK-023 문구에 넣을지는 정하지 않았다.
 
 ## 구현 위치
 
