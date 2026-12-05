@@ -7,7 +7,14 @@ import type { Cafe24ApiClient } from '../cafe24/cafe24-api.client.js';
 import type { MakeshopApiClient } from '../makeshop/makeshop-api.client.js';
 import { createCafe24Adapter } from './cafe24-operation.js';
 import {
+  HTTP_LABEL,
+  HTTP_TRANSPORT_FAILED,
+  HttpOperationCall,
+} from './http-operation.js';
+import {
   type ApiIdentity,
+  type HttpOpCall,
+  type HttpOpTarget,
   type OpCall,
   type OpContext,
   type OpDescription,
@@ -16,7 +23,8 @@ import {
   type OpResponse,
   type OpResult,
   type OpScopeStatus,
-  type OpService,
+  type OperationOpTarget,
+  type OperationService,
   type OpTarget,
   isOpFailure,
 } from './integration-ops.types.js';
@@ -26,6 +34,11 @@ import {
 } from './integration-usage.js';
 import { createMakeshopAdapter } from './makeshop-operation.js';
 import { scopeStatusOf } from './scope-status.js';
+import {
+  deadlineMessage,
+  isDeadlineInterruption,
+  isDeadlineSignal,
+} from './op-deadline.js';
 import {
   type AssembledRequest,
   type ClassifiedClientError,
@@ -41,28 +54,6 @@ export interface IntegrationOpsOptions {
   integrationsService?: IntegrationsService;
   cafe24Client?: Cafe24ApiClient;
   makeshopClient?: MakeshopApiClient;
-}
-
-/** 이름이 `TimeoutError` 인 이유로 끊긴 신호인지. 호출자가 건 시한이다. */
-function isDeadlineSignal(signal: AbortSignal | undefined): boolean {
-  if (!signal?.aborted) return false;
-  const reason: unknown = signal.reason;
-  return (
-    typeof reason === 'object' &&
-    reason !== null &&
-    (reason as { name?: unknown }).name === 'TimeoutError'
-  );
-}
-
-/** `err` 가 호출자 시한으로 끊긴 데서 나온 예외인지. 클라이언트는 중단을 `AbortError` 로 던진다. */
-function isDeadlineInterruption(
-  err: unknown,
-  signal: AbortSignal | undefined,
-): boolean {
-  return (
-    isDeadlineSignal(signal) &&
-    (isAbortErrorLike(err) || err === signal?.reason)
-  );
 }
 
 function errorMessage(err: unknown): string {
@@ -115,27 +106,40 @@ function toolClientErrorCode(
  * (API 클라이언트는 호출자 신호로 끊긴 요청을 세지 않는다).
  */
 function deadlineFailure(
-  adapter: ServiceAdapter<OperationShape>,
+  adapter: Pick<
+    ServiceAdapter<OperationShape>,
+    'transportFailedCode' | 'label'
+  >,
   requestSent: boolean,
   details?: Record<string, unknown>,
 ): OpFailure {
   return failure(
     adapter.transportFailedCode,
-    `${adapter.label} call stopped by the caller deadline`,
+    deadlineMessage(adapter.label),
     requestSent,
     { timedOut: true, ...(details ? { details } : {}) },
   );
 }
 
+/** HTTP 전송 경로의 `deadlineFailure` 인자. */
+const HTTP_DEADLINE = {
+  transportFailedCode: HTTP_TRANSPORT_FAILED,
+  label: HTTP_LABEL,
+};
+
 /**
  * 통합 operation 실행 층([CLE-NODE-INT-COMMON-OPS]). Cafe24 · MakeShop operation 하나를 찾아 검사 · 조립 · 호출 ·
- * 분류하고 활동 로그를 남긴다. 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
+ * 분류하고 활동 로그를 남긴다. HTTP 요청 하나도 같은 계약으로 보낸다(`service: 'http'`, `http-operation.ts`).
+ * 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
  *
- * Nest provider(`integration-ops.provider.ts`)로 등록해 AI 에이전트 브리지가 주입받는다. Cafe24 · MakeShop 노드
- * 핸들러는 아직 저마다 만들어 쓴다.
+ * Nest provider(`integration-ops.provider.ts`)로 등록해 AI 에이전트 브리지가 주입받는다. Cafe24 · MakeShop ·
+ * HTTP Request 노드 핸들러는 아직 저마다 만들어 쓴다.
  */
 export class IntegrationOps {
-  private readonly adapters: Record<OpService, ServiceAdapter<OperationShape>>;
+  private readonly adapters: Record<
+    OperationService,
+    ServiceAdapter<OperationShape>
+  >;
 
   constructor(private readonly options: IntegrationOpsOptions = {}) {
     this.adapters = {
@@ -147,8 +151,20 @@ export class IntegrationOps {
   /**
    * 통합 없이 operation 을 찾고 `api` · `effect` 를 정한다. API 클라이언트가 없으면
    * `INTEGRATION_SERVICE_UNAVAILABLE`, 모르는 operation 이면 `*_UNKNOWN_OPERATION` 실패다.
+   *
+   * HTTP 는 찾을 operation 이 없어 실패하지 않는다. `GET` · `HEAD` 만 읽기다.
    */
+  begin(target: HttpOpTarget, ctx: OpContext): HttpOpCall;
+  begin(target: OperationOpTarget, ctx: OpContext): OpCall | OpFailure;
+  begin(target: OpTarget, ctx: OpContext): OpCall | OpFailure;
   begin(target: OpTarget, ctx: OpContext): OpCall | OpFailure {
+    if (target.service === 'http') {
+      return new HttpOperationCall(
+        target,
+        ctx,
+        this.options.integrationsService,
+      );
+    }
     const adapter = this.adapters[target.service];
     if (!adapter.hasClient) {
       return failure(
@@ -210,7 +226,12 @@ export class IntegrationOps {
       acquired = await acquire();
     } catch (err) {
       if (isDeadlineInterruption(err, ctx.signal)) {
-        return deadlineFailure(this.adapters[target.service], false);
+        return deadlineFailure(
+          target.service === 'http'
+            ? HTTP_DEADLINE
+            : this.adapters[target.service],
+          false,
+        );
       }
       if (isAbortErrorLike(err)) throw err;
       return err instanceof IntegrationError
@@ -228,7 +249,10 @@ export class IntegrationOps {
    * operation 의 `api` · `effect` · 권한 범위 · 응답 필드. 클라이언트 · 통합 없이 메타데이터만 본다.
    * 모르는 operation 이면 `null`.
    */
-  describe(service: OpService, operationId: string): OpDescription | null {
+  describe(
+    service: OperationService,
+    operationId: string,
+  ): OpDescription | null {
     const adapter = this.adapters[service];
     const found = adapter.find(operationId);
     if (!found) return null;
@@ -247,7 +271,7 @@ export class IntegrationOps {
    */
   scopeStatus(
     integration: Integration,
-    service: OpService,
+    service: OperationService,
     operationId: string,
   ): OpScopeStatus {
     return scopeStatusOf(
@@ -258,7 +282,7 @@ export class IntegrationOps {
 }
 
 function apiIdentityOf(
-  service: OpService,
+  service: OperationService,
   { resource, operation }: FoundOperation<OperationShape>,
 ): ApiIdentity {
   return {
@@ -283,7 +307,7 @@ class ServiceOpCall implements OpCall {
     private readonly adapter: ServiceAdapter<OperationShape>,
     private readonly found: FoundOperation<OperationShape>,
     readonly effect: OpEffect,
-    private readonly target: OpTarget,
+    private readonly target: OperationOpTarget,
     private readonly ctx: OpContext,
     private readonly integrationsService: IntegrationsService | undefined,
   ) {

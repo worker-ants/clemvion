@@ -8,14 +8,14 @@ import type {
 import type { IntegrationOps } from '../_ops/integration-ops.js';
 import {
   type OpFailure,
-  type OpService,
+  type OperationService,
   isOpFailure,
 } from '../_ops/integration-ops.types.js';
 import { IntegrationError } from './integration-error.js';
 
 export interface OperationNodeRun {
   ops: IntegrationOps;
-  service: OpService;
+  service: OperationService;
   resource: string;
   operationId: string;
   fields: Record<string, unknown>;

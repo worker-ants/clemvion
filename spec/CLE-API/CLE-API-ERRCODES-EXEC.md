@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "2cc51e212158404fe7cf47e58c909f401a4011531a566699872a952c149e92b9"
+content_hash: "b52b2f944f45e7c090c7c9eee243b5f8b83a983b00cbce152d72ad0d65b97b73"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-MBCGZ6"
 source_paths: []
-mirror_sha256: "aa9c833791ce93ac266344d12c6d5d880be285b7f7673b3851b89e67ca544d72"
-etag: "sha256-f343b9b28a7c24521d702a77d939740a7c25d7d9a61b899b3390ae3b475f30b3"
+mirror_sha256: "5c9c52e5c947738091bd7499835751a3eb6ce1ae2b734688afb187b99d5944fa"
+etag: "sha256-a14b1f35762b37814f09fa258c9d02a4018713311cd47d01a2a26c99490de60a"
 ---
 ## 개요
 
@@ -62,7 +62,7 @@ etag: "sha256-f343b9b28a7c24521d702a77d939740a7c25d7d9a61b899b3390ae3b475f30b3"
 | 노드 취소 | `AbortError`(§3 예외 등록 코드. 노드 실행의 `error.code`) | [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) |
 | 반복 · 병렬 실패 회차 · 에러 포트 라우팅 | `UNKNOWN_ERROR`(`errorPolicy='continue'` 의 `skipped[].error.code` · Map `mapped[i].error.code` 대체값. 핸들러가 throw 한 실패를 `route_to_error_port` 로 보낼 때의 `output.error.code` 대체값, 아래) | [Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#반복-결과-출력-구조), [노드 에러 처리 정책 「2. 에러 포트로 라우팅」](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) |
 
-- **HTTP 타임아웃 전용 코드는 없다.** HTTP Request 핸들러는 타임아웃 때 `AbortController.abort()` 로 fetch 를 멈춘다. 그 reject 는 다른 전송 에러와 함께 `HTTP_TRANSPORT_FAILED` 로 나간다(`http-request.handler.ts`). `ErrorCode` enum 에 있던 `HTTP_TIMEOUT` 은 발행처가 없어 2026-11-26 에 enum 에서 지웠다(NERV Task `CLE-T-P0W82J`, 아래 Rationale).
+- **HTTP 타임아웃 전용 코드는 없다.** HTTP Request 노드의 전송 경로는 타임아웃 때 `AbortController.abort()` 로 fetch 를 멈춘다. 그 reject 는 다른 전송 에러와 함께 `HTTP_TRANSPORT_FAILED` 로 나간다(`_ops/http-operation.ts`). `ErrorCode` enum 에 있던 `HTTP_TIMEOUT` 은 발행처가 없어 2026-11-26 에 enum 에서 지웠다(NERV Task `CLE-T-P0W82J`, 아래 Rationale).
 - **`HTTP_4XX` 에는 따라가지 않은 3xx 도 든다.** HTTP Request 핸들러는 상태가 500 이상이면 `HTTP_5XX`, 그 밖의 2xx 아닌 응답은 `HTTP_4XX` 를 낸다. 3xx 와 4xx 는 `output.error.details.statusCode` 로 가른다. 이름이 이 범위를 다 담지 못해 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 올렸다(아래 Rationale).
 - **`HTTP_BLOCKED` 는 리다이렉트 한도 초과에도 나간다.** `integration` 인증의 HTTP Request 노드는 리다이렉트를 직접 따라간다. 5홉을 따라간 뒤에도 `Location` 이 있는 3xx 가 오면 사설망 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. `output.error.message` 도 사설망 차단과 같은 `Request blocked by SSRF policy.` 다. 차단 코드를 판정에만 쓴다는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 규칙 9 의 예외이고, 새 조건에 기존 코드를 쓰므로 카탈로그 규칙 6 의 예외다. 2026-11-14 에 사람이 전용 코드를 만들지 않고 이 예외를 받아들였다(아래 Rationale).
 - **HTTP Request 노드의 활동 로그 `error.code` 는 상태 코드별 `HTTP_{status}` 다.** `integration` 인증일 때 노드는 호출마다 통합 활동 로그를 남긴다. 응답이 2xx 가 아니면(3xx · 4xx · 5xx) `HTTP_404` · `HTTP_502` 처럼 상태 번호를 붙인 값을 싣고 통합의 `last_error.code` 에도 같은 값이 남는다. 노드 출력의 `output.error.code` 는 위 표의 `HTTP_4XX` · `HTTP_5XX` 다. 이름이 규칙 1 을 따르지 않아 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 올렸다. 정의는 [HTTP Request 노드 — 실행 로직 「활동 로그」](../CLE-NODE-INT/CLE-NODE-HTTP-EXEC.md#활동-로그) 다.

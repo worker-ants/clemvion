@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "a29694d3cef6eac5b25084902aeb7df443263dd7c8b34608d26e9d6cacf3c5e4"
+content_hash: "3a3efe205324e81072c21a399291ae242a6b7cc69fd075eb3ce15fb44d75e645"
 read_as: "approved_fallback"
-task: "CLE-T-PBBFHJ"
+task: "CLE-T-MBCGZ6"
 source_paths: []
-mirror_sha256: "6b189b6db7274a1734ee6a18efa3e512b8d7a3c3990ff328b9e7d7b6a3ceff14"
-etag: "sha256-195d992d1311204fd5172fa66b37e966a8a7af5e4aeef1a11579bfb9c6d69bee"
+mirror_sha256: "50f6aaf1955cf14709faddd26ca7f11db15cfbdad67cddc8b9ed0fc82f8f71f9"
+etag: "sha256-28a24b19935e901a211fae44215e81e23d245f1e8749b3c482c4cb62868ab8bb"
 ---
 ## 개요
 
@@ -65,15 +65,17 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 
 두 클라이언트의 429 재시도 대기와 BullMQ 토큰 갱신 작업 대기(선제 갱신 · 401 반응 갱신)는 노드 취소 신호가 오면 바로 끝난다. 공용 헬퍼 `waitUnlessAborted` 가 기다림을 그만두고 fetch 와 같은 `AbortError` 를 던진다. 429 대기 중에 취소되면 재시도하지 않는다. 기다리던 갱신 작업은 큐에서 지우지 않는다. 큐가 묶이지 않은 in-process 갱신은 노드가 취소돼도 끝까지 기다린다. 두 결정의 이유는 아래 Rationale 에 있다.
 
+[연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)(구현 전)에서 호출자가 건 시한(`AbortSignal.timeout`)으로 끊긴 호출은 노드 취소가 아니다. 실행 층은 그 `TimeoutError` 를 `OpFailure`(`timedOut: true`)로 바꾼다. `isUpstreamAbort` 는 노드 신호(`context.abortSignal`)가 중단됐는지만 보므로 시한 초과를 상류 중단으로 세지 않는다. 시한 초과는 연속 전송 실패 카운터에도 넣지 않는다([실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러), [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
+
 ## 구현 현황
 
-2026-07-28 코드 대조 기준이다. 노드별 취소 에러 분류와 공용 연쇄 헬퍼에 관한 행은 2026-10-10, AI 노드 취소 에러 분류 행은 2026-10-31, AI 노드 신호 전파 행은 2026-11-14, DB 노드 행과 HTTP 노드 신호 전파 행은 2026-11-19, Cafe24 · MakeShop 노드 행은 2026-12-03 코드 대조 기준이다.
+2026-07-28 코드 대조 기준이다. 노드별 취소 에러 분류와 공용 연쇄 헬퍼에 관한 행은 2026-10-10, AI 노드 취소 에러 분류 행은 2026-10-31, AI 노드 신호 전파 행은 2026-11-14, DB 노드 행은 2026-11-19, Cafe24 · MakeShop 노드 행은 2026-12-03, HTTP 노드 신호 전파 행은 2026-12-05 코드 대조 기준이다. 실행 층 행과 SOP 에이전트 노드 행은 구현 전 설계 기준이다. 상태 기호는 ✅ 구현됨, 🚧 부분 구현, ⬜ 구현 전이다.
 
 | 항목 | 상태 | 비고 |
 | --- | --- | --- |
 | `ExecutionContext.abortSignal?: AbortSignal` 필드 | ✅ | `node-handler.interface.ts`. 분류는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md), 동작 계약은 [노드 취소](CLE-EXEC-CANCEL.md) |
 | 규약 신설 | ✅ | [노드 취소](CLE-EXEC-CANCEL.md) |
-| HTTP 노드 신호 전파(fetch 연쇄) | ✅ | `http-request.handler.ts` 가 공용 헬퍼 `linkUpstreamAbort` 로 잇는다. 리다이렉트 홉(`followRedirectsSafely`)과 응답 본문 읽기도 같은 controller 신호를 쓴다. 자체 타임아웃 타이머와 리스너는 응답 본문까지 읽은 뒤 `finally` 에서 함께 정리한다. 본문을 읽다가 자체 타임아웃이 지나면 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 단위 테스트 `http-request.handler.spec.ts` |
+| HTTP 노드 신호 전파(fetch 연쇄) | ✅ | 노드가 실행 층에 넘긴 취소 신호를 HTTP 전송 경로(`_ops/http-operation.ts`)가 공용 헬퍼 `linkUpstreamAbort` 로 잇는다. 리다이렉트 홉(`followRedirectsSafely`)과 응답 본문 읽기도 같은 controller 신호를 쓴다. 자체 타임아웃 타이머와 리스너는 응답 본문까지 읽은 뒤 `finally` 에서 함께 정리한다. 본문을 읽다가 자체 타임아웃이 지나면 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 단위 테스트 `http-operation.spec.ts` · `http-request.handler.spec.ts` |
 | HTTP 노드 취소 에러 분류(handler 가 `AbortError` 를 엔진까지 전달) | ✅ | catch 가 `isUpstreamAbort` 이면 `AbortError` 를 다시 던진다. 활동 로그는 남기지 않는다(규칙 3). JSON 본문을 읽는 중에 노드 취소 신호로 끊긴 것도 `null` 로 삼키지 않고 다시 던진다. 노드 자체 타임아웃은 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 2026-10-10 결정(아래 Rationale) |
 | AI 노드 신호 전파 | ✅ | AI 에이전트(`ai-turn-executor.ts`)·텍스트 분류기(`text-classifier.handler.ts`)·정보 추출기(`information-extractor.handler.ts`)가 `llmService.chat` 에 `context.abortSignal` 을 넘긴다. AI 에이전트 단일 턴의 롤링 요약 호출도 노드 취소 신호를 받는다. 단일 턴은 `context.abortSignal` 을 `injectMemoryContext`(`ai-memory-manager.ts`)에 넘기고 이 신호는 요약 `chat` 의 `signal` 옵션으로 간다(`agent-memory-injection.ts`). 단서: 멀티턴 재개는 같은 자리에 `ResumableMessageOptions.signal` 을 넘기지만 이 값은 지금 늘 `undefined` 다. 재개 경로에는 신호 소스가 없어서 재개 턴의 요약 호출도 그 턴의 다른 `chat` 호출처럼 앱 타임아웃과 턴 경계의 취소 관측으로 끝난다. 단위 테스트가 세 노드에서 `context.abortSignal` 이 `llmService.chat` 으로 가는지 확인한다. 정보 추출기는 단일 턴과 멀티턴 첫 경로를 모두 확인한다. 롤링 요약 호출은 `ai-agent.memory.spec.ts` 가 확인한다. 단일 턴은 `context.abortSignal` 이 요약 `chat` 까지 가는지 보고, 멀티턴 재개는 `options.signal` 이 있을 때 요약 `chat` 까지 가는지만 본다 |
 | AI 노드 취소 에러 분류(handler 가 `AbortError` 를 엔진까지 전달) | ✅ | 세 노드가 LLM 호출의 catch 첫 줄에서 공용 헬퍼 `rethrowIfNodeCancelled`(`shared/llm-cancellation.ts`)를 부른다. 헬퍼는 노드 취소 신호가 켜져 있으면 규칙 3 대로 `AbortError` 를 던지고 신호가 열려 있으면 아무것도 하지 않는다. 부르는 곳은 텍스트 분류기의 chat 호출, 정보 추출기의 단일 턴 호출과 멀티턴 첫 경로(`runTurnWithCollectionRetries`), AI 에이전트 `executeSingleTurn` 의 첫 chat 과 도구 루프 chat 이다. 정보 추출기는 부분 결과를 돌려주기 전에 던지므로 취소된 멀티턴은 스레드 누적과 메모리 추출을 만들지 않는다. 멀티턴 재개 경로에는 신호가 없어 헬퍼가 아무것도 하지 않는다. 앱 수준 타임아웃은 노드 취소 신호를 켜지 않으므로 노드 자신의 실패로 남는다. 대응 요구사항은 [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md) 와 [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 에 있다. 단위 테스트 `llm-cancellation.spec.ts`·`text-classifier.handler.spec.ts`·`information-extractor.handler.spec.ts`·`ai-turn-executor.spec.ts` |
@@ -82,19 +84,22 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 | Email 노드 신호 전파 | 🚧 | 사전 확인만(`send-email.handler.ts`). 진행 중 SMTP 중단은 일부러 택하지 않았다 |
 | MakeShop 노드 신호 전파·취소 에러 분류 | ✅ | `makeshop-api.client.ts` 가 공용 헬퍼로 연쇄하고(이미 취소된 경우 포함) 노드 취소 신호로 생긴 `AbortError` 를 다시 던진다. 타이머와 리스너는 응답 본문까지 유지하고 본문을 읽다 취소된 것도 다시 던진다. 노드 취소는 연속 전송 실패 카운터에 넣지 않는다. `makeshop.handler.ts` 도 그 `AbortError` 를 활동 로그 없이 다시 던진다. 둘 다 있어야 엔진이 `cancelled` 로 분류한다. 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
 | Cafe24 노드 신호 전파·취소 에러 분류 | ✅ | MakeShop 과 같은 구조(`cafe24-api.client.ts`·`cafe24.handler.ts`). 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
+| 연동 operation 실행 층의 중단 분류 | ⬜ | 노드 취소(`isAbortErrorLike`)는 결과로 바꾸지 않고 다시 던진다. 호출자가 건 시한(`TimeoutError`)은 `OpFailure`(`timedOut: true`)로 돌려준다. 기준은 [연동 operation 실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러) |
+| SOP 에이전트 노드 신호 전파·취소 에러 분류 | ⬜ | 신호를 받지 않는다. 턴이 모두 재개 턴이라 재개 경로에 신호가 없다(규칙 9). 진행 중인 턴은 `SOP_LLM_CALL_TIMEOUT_MS` · `toolTimeoutSec` 안에서 끝까지 돌고 종결은 턴 경계에서 엔진이 본다(규칙 12 · 13). 엔진이 신호를 넘기는 경우(지금은 넘기는 쪽이 없다) runner 는 신호를 시한과 묶고 노드는 `AbortError` 를 던진다. 기준은 [SOP 에이전트 노드 — 실행과 확인 카드 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소) |
 | 노드 실행 `cancelled` 상태, `AbortError` 분류, dispatch 사전 확인, `execution.node.cancelled` 이벤트 | ✅ | `NodeExecutionStatus.CANCELLED` enum 과 V069 마이그레이션. `markNodeCancelled` 가 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남기고 같은 값을 이벤트 `error` 로 보낸다. 신호 경로 한정이고 실행 중지는 [DB 관측 취소 가드 구현 현황](CLE-EXEC-CANCEL-DBGUARD.md#구현-현황) 이 맡는다 |
 
 dry-run 에서 모의 응답으로 대신한 호출은 외부 I/O 가 없어 진행 중에 끊을 대상이 없다. 이미 취소된 신호는 엔진의 dispatch 직전 확인(규칙 19)이 걸러 낸다.
 
 chat-channel 은 노드가 아니다. `webhook` 트리거의 `config.chatChannel` 변형이고 구현체는 실행 이벤트를 구독하는 나가는 어댑터다. 그래서 신호 연쇄 대상이 아니다. 취소 때 이 어댑터가 할 일은 `execution.cancelled` 를 채널로 보내는 것이다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)).
 
-남은 과제는 NERV Task 가 추적한다. 시간 한도·안전 종료의 신호 연동(`CLE-T-6WSCPE`)은 [노드 취소 §미결 사항](CLE-EXEC-CANCEL.md#미결-사항), 가드 쪽 과제는 [DB 관측 취소 가드 구현 현황](CLE-EXEC-CANCEL-DBGUARD.md#구현-현황) 에 있다.
+남은 과제는 NERV Task 가 추적한다. 시간 한도·안전 종료의 신호 연결(`CLE-T-6WSCPE`)은 2026-11-29 에 구현됐다([노드 취소](CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 6 · 8). 가드 쪽 과제는 [DB 관측 취소 가드 구현 현황](CLE-EXEC-CANCEL-DBGUARD.md#구현-현황) 에 있다.
 
 ## 구현 위치
 
 - `codebase/backend/src/nodes/core/abort-error.util.ts` (`isAbortErrorLike`, 이름으로 `AbortError` 를 가리는 노드 공용 판정. 통합 노드와 AI 노드가 함께 쓴다. 엔진 `isAbortError` 와 같은 판정인지는 `modules/execution-engine/abort-error-parity.spec.ts` 가 고정한다)
 - `codebase/backend/src/nodes/integration/_base/abort-cascade.util.ts` (`linkUpstreamAbort`·`isUpstreamAbort`, HTTP Request·Cafe24·MakeShop 공용. `waitUnlessAborted` 는 Cafe24·MakeShop 의 429 대기와 큐 토큰 갱신 대기가 쓴다)
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts`
+- `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 전송 경로. 노드 취소 신호 연쇄와 호출자 시한 판정)
 - `codebase/backend/src/nodes/integration/cafe24/cafe24-api.client.ts`, `cafe24.handler.ts`
 - `codebase/backend/src/nodes/integration/makeshop/makeshop-api.client.ts`, `makeshop.handler.ts`
 - `codebase/backend/src/nodes/integration/database-query/database-query.handler.ts` (취소 판정에 `isAbortErrorLike` 를 쓴다)

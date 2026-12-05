@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTNODE"
 title: "에러 코드 카탈로그 — 통합 노드 · MCP"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "c99c7a58303ce00042bb84cadba8d1b2f65d3d7c3426d250152bb7ef9993e6b9"
+content_hash: "1bf60c58188882a210ea51dc2ecfcb9c04335aa12dd474389d33330fd607d287"
 read_as: "approved_fallback"
-task: "CLE-T-XA1MZ5"
+task: "CLE-T-MBCGZ6"
 source_paths: []
-mirror_sha256: "dbbec92866f43ad1d088b8dfb1572eeb13ff9665f4e0bccff70abdc578062c94"
-etag: "sha256-f9556007ed817cf3e83571de39388077b7d880ff0ff7e8b529128186ac2fbd0c"
+mirror_sha256: "908c67b9c2e109a296e9353f53259fe183755b2ced2eb1547f4fe7bbb199ce78"
+etag: "sha256-cf77b5de93d085b5d0ec512465bef5deaef6d524b9e3d57e578bf42c2988d315"
 ---
 ## 개요
 
@@ -22,11 +22,12 @@ etag: "sha256-f9556007ed817cf3e83571de39388077b7d880ff0ff7e8b529128186ac2fbd0c"
 
 ## 6.22 통합 노드 (도메인 문서 참조)
 
-통합을 쓰는 노드, 통합 연결 테스트, AI 에이전트의 Cafe24 · MakeShop 도구 호출이 내는 코드다. 세 표면 모두 HTTP 응답 봉투가 아니다.
+통합을 쓰는 노드, 통합 연결 테스트, AI 에이전트의 Cafe24 · MakeShop 도구 호출, 연동 operation 실행 층이 내는 코드다. 네 표면 모두 HTTP 응답 봉투가 아니다.
 
 - **노드**: 에러 포트의 `output.error.code` 다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)).
-- **연결 테스트**: `POST /api/integrations/:id/test` 와 `POST /api/integrations/preview-test` 는 실패해도 200 과 `{ success: false, code, message }` 로 답한다. 이 `code` 는 노드 코드와 따로 정한 이름이다. 이름과 뜻이 노드 코드와 같은 것은 사설망 차단 셋(`HTTP_BLOCKED` · `DB_HOST_BLOCKED` · `EMAIL_HOST_BLOCKED`, §6.6)뿐이다. `DB_CONNECT_FAILED` · `HTTP_CONNECT_FAILED` 는 노드의 `DB_CONNECTION_ERROR` · `HTTP_TRANSPORT_FAILED` 와 이름만 비슷하다. MCP 연결 테스트의 주소 차단 `MCP_HOST_BLOCKED`(§6.23)는 이 셋과 이름이 짝이지만 AI 에이전트 노드 실행에서는 `MCP_CONNECT_FAILED` 로 모인다.
+- **연결 테스트**: `POST /api/integrations/:id/test` 와 `POST /api/integrations/preview-test` 는 실패해도 200 과 `{ success: false, code, message }` 로 답한다. 이 `code` 는 노드 코드와 따로 정한 이름이다. 이름과 뜻이 노드 코드와 같은 것은 사설망 차단 셋(`HTTP_BLOCKED` · `DB_HOST_BLOCKED` · `EMAIL_HOST_BLOCKED`, §6.6)뿐이다. `DB_CONNECT_FAILED` · `HTTP_CONNECT_FAILED` 는 노드의 `DB_CONNECTION_ERROR` · `HTTP_TRANSPORT_FAILED` 와 이름만 비슷하다. MCP 연결 테스트의 주소 차단 `MCP_HOST_BLOCKED`(§6.23)는 사설망 차단 셋과 이름이 짝이지만 AI 에이전트 노드 실행에서는 `MCP_CONNECT_FAILED` 로 모인다.
 - **도구 결과**: Cafe24 · MakeShop 도구는 호출 전에 거절하거나 호출 중 예외가 나면 도구 결과 content 의 `error.code` 에 코드를 싣는다. API 가 2xx 가 아닌 상태로 답하면 content 에는 `status` 와 `response` 만 싣고 코드는 `mcpDiagnostics.errors[].code` 와 활동 로그에 남긴다.
+- **실행 층 결과**: 연동 operation 실행 층([통합 노드 공통 — 연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md))이 실패 결과의 `code` 에 싣는다. 실행 층으로 보내는 노드(HTTP Request · Cafe24 · MakeShop)는 이 `code` 를 출력에 그대로 옮긴다. 노드가 쓰지 않는 호출 옵션에서만 나는 `HTTP_ORIGIN_MISMATCH` 는 이 표면에만 있다.
 
 활동 로그에 실패로 남은 코드는 통합의 `last_error.code` 에도 들어간다. HTTP · Database · Email 노드의 고유 코드는 §6.6, `CAFE24_INVALID_MALL_ID` · `MAKESHOP_INVALID_SHOP_UID` 는 §6.21, 외부 MCP 서버의 코드는 §6.23 에 있다.
 
@@ -37,7 +38,7 @@ etag: "sha256-f9556007ed817cf3e83571de39388077b7d880ff0ff7e8b529128186ac2fbd0c"
 | `CAFE24_AUTH_FAILED` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) · 없음 (도구 결과 `error.code`) | 노드 · 도구: 403 이거나, 토큰을 갱신하고 다시 보낸 요청도 401 이거나, 토큰 갱신이 401 · 403 으로 거절되거나 400 `invalid_grant` 로 실패함. 통합은 `error` 가 되고 사유는 403 에 권한 범위 부족 신호가 있으면 `insufficient_scope`, 그 밖은 `auth_failed` 다. 연결 테스트: 토큰 갱신이 401 · 403 으로 거절되거나 400 `invalid_grant` 로 실패하거나, 토큰을 갱신하고 다시 보낸 요청도 401 임. 두 경우 모두 통합은 `error(auth_failed)` 가 된다. 400 `invalid_grant` 는 갱신 응답이 400 이고 본문 JSON 의 `error` 값이 `invalid_grant` 인 경우다. 401 · 403 과 갱신의 400 `invalid_grant` 를 뺀 상태는 `CAFE24_API_ERROR` 다 | [Cafe24 노드 「인증 실패 처리」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#인증-실패-처리), [서비스별 인증 방식과 자격 증명 「Cafe24」](../CLE-INT/CLE-INT-AUTH.md#cafe24) |
 | `MAKESHOP_AUTH_FAILED` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) · 없음 (도구 결과 `error.code`) | 노드 · 도구: 403 이거나, 토큰을 갱신하고 다시 보낸 요청도 401 이거나, 토큰 갱신이 401 · 403 으로 거절되거나 400 `invalid_grant` 로 실패함. 통합은 `error(auth_failed)` 가 된다. 연결 테스트: 첫 요청이나 다시 보낸 요청이 403 이거나, 토큰 갱신이 401 · 403 으로 거절되거나 400 `invalid_grant` 로 실패하거나, 토큰을 갱신하고 다시 보낸 요청도 401 임. 갱신의 인증 실패와 다시 보낸 요청의 401 만 통합 상태를 바꾼다. 그래서 같은 403 에 노드는 통합을 `error(auth_failed)` 로 낮추고 연결 테스트는 낮추지 않는다. 이름은 두 경로가 같은 API 클라이언트를 써서 같다([통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트)). 401 · 403 과 갱신의 400 `invalid_grant` 를 뺀 상태는 `MAKESHOP_API_ERROR` 다 | [MakeShop 노드 「인증 실패 처리」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#인증-실패-처리), [서비스별 인증 방식과 자격 증명 「MakeShop」](../CLE-INT/CLE-INT-AUTH.md#makeshop), [통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트) |
 | `CAFE24_TRANSPORT_FAILED` · `MAKESHOP_TRANSPORT_FAILED` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) · 없음 (도구 결과 `error.code`) | 요청이 응답을 받지 못함(DNS · 연결 · 타임아웃). 노드는 API 호출 중 분류되지 않은 예외도 이 코드로 내고 `meta.statusCode` 는 0 이다. 노드는 토큰 갱신 요청이 인증 실패(401 · 403 · 400 `invalid_grant`) 밖 상태로 실패할 때도 이 코드를 낸다. 이 실패는 연속 전송 실패 횟수에 세지 않는다 | [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
-| `CAFE24_RATE_LIMITED` · `MAKESHOP_RATE_LIMITED` | 없음 (노드 `output.error.code`) · 없음 (도구 결과 `error.code`) | 429 를 받고 재시도를 다 씀. 실행 층(미구현) 호출자가 429 재전송을 끈 호출(`rateLimitRetry: 'off'`, Cafe24 만)은 첫 429 에서 이 코드로 끝난다([통합 노드 공통 — 연동 operation 실행 층 「다시 보내기」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 노드는 `details` 에 `retries` · `lastRetryAfterSec` 를 싣는다. 설치 엔드포인트의 `*_INSTALL_RATE_LIMITED`(§6.21)와 다른 코드다 | [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
+| `CAFE24_RATE_LIMITED` · `MAKESHOP_RATE_LIMITED` | 없음 (노드 `output.error.code`) · 없음 (도구 결과 `error.code`) | 429 를 받고 재시도를 다 씀. 노드는 `details` 에 `retries` · `lastRetryAfterSec` 를 싣는다. 설치 엔드포인트의 `*_INSTALL_RATE_LIMITED`(§6.21)와 다른 코드다 | [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | `CAFE24_UNKNOWN_OPERATION` · `MAKESHOP_UNKNOWN_OPERATION` | 없음 (노드 `output.error.code`) · 없음 (도구 결과 `error.code`) | `operation` 이 메타데이터에 없음. 도구는 도구 이름의 operation 이 그 통합의 도구 목록에 없을 때 낸다 | [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | `CAFE24_MISSING_FIELDS` · `MAKESHOP_MISSING_FIELDS` | 없음 (노드 `output.error.code`) · 없음 (도구 결과 `error.code`) | 필수 필드가 비었거나 조건부 필수 제약을 어김. MakeShop 도구는 경로의 자리표시자가 채워지지 않아도 이 코드를 낸다 | [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | `MAKESHOP_INVALID_PAGINATION` | 없음 (노드 `output.error.code`) | 외부 호출 전에 `pagination` 이 페이지네이션 변환 규칙을 어긴 것을 거름 | [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
@@ -46,6 +47,7 @@ etag: "sha256-f9556007ed817cf3e83571de39388077b7d880ff0ff7e8b529128186ac2fbd0c"
 | `INTEGRATION_CALL_FAILED` | 없음 (노드 `output.error.code`) | 분류되지 않은 그 밖의 실패. `IntegrationError` 가 아닌 예외의 기본 코드다 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드) |
 | `INTEGRATION_SERVICE_UNAVAILABLE` | 없음 (노드 `output.error.code`) | 통합 서비스가 주입되지 않았거나 현재 워크스페이스가 없음(배포 구성 에러) | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드) |
 | `INTEGRATION_AUTH_UNSUPPORTED` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) | HTTP 통합의 인증 방식을 지원하지 않음 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) |
+| `HTTP_ORIGIN_MISMATCH` | 없음 (실행 층 결과 `code`) | 실행 층의 HTTP 호출이 `baseUrlOnly` 인데 이은 URL 의 origin 이 연결 `base_url` 의 origin 과 다르거나 연결에 `base_url` 이 없어 보내지 않음(`requestSent: false`). `baseUrlOnly` 는 SOP 도구 실행기의 HTTP 바인딩만 쓰므로 노드 출력에는 나오지 않는다. 통합이 붙어 있으면 활동 로그와 통합의 `last_error.code` 에 남는다. `HTTP_BLOCKED`(§6.6)는 사설망 · 리다이렉트 차단 판정에 쓰고 이 코드는 연결 범위를 벗어난 구성 문제에 쓴다 | [통합 operation 실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러), [통합 노드 에러 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) |
 | `INTEGRATION_CREDENTIALS_UNREADABLE` | 200 (연결 테스트 결과 `code`) | 저장된 자격 증명을 지금 키로 복호화하지 못함. 다시 연결해야 한다 | [통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트) |
 | `HTTP_AUTH_FAILED` · `HTTP_SERVER_ERROR` · `HTTP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | HTTP 통합 연결 테스트가 401 · 403 을 받음 / 5xx 를 받음 / `base_url` 이 URL 이 아니거나 연결 · 타임아웃으로 실패함. 노드의 `HTTP_*`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) |
 | `DB_AUTH_FAILED` · `DB_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | Database 통합 연결 테스트가 인증 거부를 받음 / 그 밖의 이유로 연결하지 못함. 노드의 `DB_CONNECTION_ERROR`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「Database」](../CLE-INT/CLE-INT-AUTH.md#database) |
@@ -59,7 +61,7 @@ etag: "sha256-f9556007ed817cf3e83571de39388077b7d880ff0ff7e8b529128186ac2fbd0c"
 | `CAFE24_CALL_FAILED` · `MAKESHOP_CALL_FAILED` | 없음 (도구 결과 `error.code`) | 도구 호출 중 분류되지 않은 예외. 도구 경로에서만 쓰는 대체값이다. 노드는 API 호출 중 분류되지 않은 예외를 `*_TRANSPORT_FAILED` 로 낸다. 도구 호출 중 토큰 갱신이 인증 실패(401 · 403 · 400 `invalid_grant`) 밖 상태로 실패해도 이 코드다(Cafe24 는 갱신 큐를 거치면 `CAFE24_TRANSPORT_FAILED`) | [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
 
 - **경로 자리표시자 접두는 코드가 아니다(규칙 9).** Cafe24 · MakeShop 노드는 operation 경로의 자리표시자가 채워지지 않으면 메시지가 `CAFE24_UNRESOLVED_PATH_PARAM: …` · `MAKESHOP_UNRESOLVED_PATH_PARAM: …` 로 시작하는 에러를 던진다. 출력 코드는 `INTEGRATION_CALL_FAILED` 다. 이 접두로 분기하지 않는다(규칙 4). 메시지 전체는 [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드) · [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) 에 있다.
-- **`HTTP_ORIGIN_MISMATCH` 는 아직 발행하지 않는다(규칙 9).** 실행 층이 `baseUrlOnly` 호출에서 이은 URL 의 origin 이 연결 `base_url` 의 origin 과 다르거나 연결에 `base_url` 이 없으면 보내기 전에 내는 코드다. HTTP 상태 코드가 없고 노드 출력에는 나오지 않는다. 통합이 붙어 있으면 활동 로그와 통합의 `last_error.code` 에 남는다. `baseUrlOnly` 는 SOP 도구 실행기의 HTTP 바인딩만 쓴다. 실행 층의 HTTP 경로를 만드는 Task(NERV Task `CLE-T-MBCGZ6`)가 발행과 함께 이 표와 [통합 노드 에러 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드)에 올리고 `HTTP_BLOCKED`(사설망 · 리다이렉트 차단, §6.6)와의 구분을 적는다. 정의 문서는 [통합 operation 실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)다.
+- **429 재전송을 끈 호출은 아직 없다(규칙 9).** 실행 층 호출자가 429 재전송을 끄는 옵션(`rateLimitRetry: 'off'`, Cafe24 만)은 아직 구현하지 않았다. SOP 도구 실행기를 붙일 때 구현하고, 그 호출은 첫 429 에서 `CAFE24_RATE_LIMITED` 로 끝난다([통합 노드 공통 — 연동 operation 실행 층 「다시 보내기」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기), 아래 Rationale 「재전송을 끈 429 도 `CAFE24_RATE_LIMITED` 다」).
 
 ## 6.23 MCP 클라이언트 (도메인 문서 참조)
 
@@ -126,3 +128,9 @@ NERV Task `CLE-T-86SBWH` 다. 실행 층을 부르는 쪽이 429 재전송을 �
 - **규칙 6 의 새 조건으로 보지 않는다.** [에러 코드 규약 「규칙」](CLE-API-ERRCODES.md#규칙) 6 은 의미가 갈리거나 새 조건이 생기면 새 코드를 만들게 한다. 이 실패의 조건은 기존 코드와 같다. Cafe24 가 429 로 거절했고 실행 층이 더 보내지 않고 실패로 끝냈다. 몇 번 다시 보낼지는 호출자가 고르는 값이라 조건을 가르지 않는다. 그래서 규칙 6 의 사람이 받아들인 예외 목록에 올리지 않는다.
 - **연결 테스트의 429 결정은 바꾸지 않는다.** [「Cafe24 · MakeShop 연결 테스트의 401 · 403 밖 실패에 `*_API_ERROR` 를 새로 만들었다」](#cafe24--makeshop-연결-테스트의-401--403-밖-실패에-_api_error-를-새로-만들었다) 는 연결 테스트가 429 를 다시 시도하지 않는다는 이유로 노드의 `*_RATE_LIMITED` 를 쓰지 않았다. 재시도 0번을 이 코드에 담으면 그 이유가 약해 보일 수 있다. 그래도 연결 테스트는 실행 층 호출이 아니고 재시도 횟수를 고르는 호출자가 없다. §6.21 표 아래 「빈도 제한 코드는 세 부류다」 의 구분 이유도 그대로다. 그래서 연결 테스트의 429 는 그대로 `*_API_ERROR` 다.
 - 기각한 안: 재전송을 끈 429 에 새 코드(예: `CAFE24_RATE_LIMITED_NO_RETRY`)를 둔다. 카탈로그와 노드 출력의 분기만 늘고 SOP 실행기의 판정에는 쓰이지 않는다.
+
+### `HTTP_ORIGIN_MISMATCH` 를 등재했다
+
+결정일: 2026-12-05
+
+NERV Task `CLE-T-MBCGZ6` 에서 실행 층의 HTTP 전송 경로가 이 코드를 내기 시작해 §6.22 에 올렸다. 등재 전에는 표 아래에 「아직 발행하지 않는다」 고 적어 두었다. 새 코드를 만든 이유와 `HTTP_BLOCKED` 를 다시 쓰는 안을 기각한 이유는 [통합 operation 실행 층 「origin 이탈에는 새 코드를 둔다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#origin-이탈에는-새-코드를-둔다) 에 있다.

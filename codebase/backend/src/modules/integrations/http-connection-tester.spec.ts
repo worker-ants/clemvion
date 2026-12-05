@@ -6,8 +6,8 @@ import {
   assertSafeOutboundUrl,
   safeOutboundDispatcher,
 } from '../../common/utils/ssrf/outbound-guard';
-import { appendQueryParams } from '../../nodes/integration/http-request/http-credentials';
-import { MAX_REDIRECT_HOPS } from '../../nodes/integration/http-request/http-redirect';
+import { appendQueryParams } from '../../nodes/integration/_ops/http-credentials';
+import { MAX_REDIRECT_HOPS } from '../../nodes/integration/_ops/http-redirect';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 import {
   HTTP_TEST_TIMEOUT_MS,

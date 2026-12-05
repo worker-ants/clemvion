@@ -4,7 +4,7 @@ import type { IntegrationOps } from '../../../integration/_ops/integration-ops.j
 import {
   type OpContext,
   type OpFailure,
-  type OpService,
+  type OperationService,
   isOpFailure,
 } from '../../../integration/_ops/integration-ops.types.js';
 import type {
@@ -31,7 +31,7 @@ import { buildDryRunMockedToolResult } from './dry-run-tool-result.js';
  */
 export interface OperationToolCall {
   ops: IntegrationOps;
-  service: OpService;
+  service: OperationService;
   /** 모의 응답의 `wouldHaveCalled.kind`(`'cafe24_tool'` · `'makeshop_tool'`). */
   mockKind: string;
   toolCallId: string;

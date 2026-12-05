@@ -2,7 +2,7 @@ import type { Integration } from '../../../modules/integrations/entities/integra
 import type {
   OpInvalidInput,
   OpMeta,
-  OpService,
+  OperationService,
 } from './integration-ops.types.js';
 
 /**
@@ -58,7 +58,7 @@ export interface ClassifiedClientError {
 }
 
 export interface ServiceAdapter<TOp extends OperationShape> {
-  readonly service: OpService;
+  readonly service: OperationService;
   /** 응답 실패 메시지(`<label> API returned <status>`)에 쓰는 이름. */
   readonly label: string;
   /** API 클라이언트가 없을 때의 `INTEGRATION_SERVICE_UNAVAILABLE` 메시지. */
