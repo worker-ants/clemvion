@@ -1,12 +1,12 @@
 /**
  * HTTP/REST 통합 자격증명 → 요청에 붙일 헤더 · query.
  *
- * 노드 실행(`http-request.handler.ts`)과 통합 연결 테스트(`modules/integrations/http-connection-tester.ts`)가
+ * HTTP 전송 경로(`http-operation.ts`, HTTP Request 노드가 이 경로로 보낸다)와 통합 연결 테스트(`modules/integrations/http-connection-tester.ts`)가
  * **같은 방식으로** 자격증명을 붙이도록 한 곳에 둔다 — 테스트가 노드와 다르게 붙이면 테스트 통과가 실행 성공을 뜻하지 않는다.
  *
  * 이 모듈은 의존성이 없어야 한다. 핸들러와 `IntegrationError` 가 있는 `integration-handler-base.ts` 는
  * `IntegrationsService` 를 import 하므로, 통합 모듈의 테스터가 그쪽을 가져오면 순환 import 가 된다. 그래서 여기서는
- * 예외를 던지지 않고 실패를 값으로 돌려준다 — 핸들러가 그것을 `IntegrationError` 로 바꾼다.
+ * 예외를 던지지 않고 실패를 값으로 돌려준다 — `HttpOperationCall.attach` 가 그것을 `IntegrationError` 로 바꾼다.
  */
 
 export interface HttpCredentials {

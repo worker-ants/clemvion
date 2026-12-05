@@ -1,5 +1,5 @@
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
-import type { OpMeta, OpService } from './integration-ops.types.js';
+import type { OpMeta, OperationService } from './integration-ops.types.js';
 
 /**
  * 실행 층이 서비스마다 다르게 하는 일. Cafe24 는 `cafe24-operation.ts`, MakeShop 은 `makeshop-operation.ts` 가
@@ -52,7 +52,7 @@ export interface ClassifiedClientError {
 }
 
 export interface ServiceAdapter<TOp extends OperationShape> {
-  readonly service: OpService;
+  readonly service: OperationService;
   /** 응답 실패 메시지(`<label> API returned <status>`)에 쓰는 이름. */
   readonly label: string;
   /** API 클라이언트가 없을 때의 `INTEGRATION_SERVICE_UNAVAILABLE` 메시지. */

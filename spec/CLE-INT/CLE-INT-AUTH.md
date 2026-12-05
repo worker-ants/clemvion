@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "de0ec4de8ed834dab9f0c3edb1d875ff09793bc6b69b54d70b183fc1b67ae002"
+content_hash: "b906590059d35e861d7ca216c4647e166dba1146a360600530e6ab26dfc68968"
 read_as: "approved_fallback"
-task: "CLE-T-GR5DFJ"
+task: "CLE-T-MBCGZ6"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "a96f3105be49a7c11a41441bc51042a0273da6eda6e2aa8e0e71854e3331475f"
-etag: "sha256-ce4f2e5699419fe0b6e64fcd3dbf4dc52899d73ce78a3f4a90c11fc83f73dffb"
+mirror_sha256: "aee167844f4ccd39cd1e16c8d39e3a5f14c682d584bdeb299f6ce5b9e0e5130a"
+etag: "sha256-9e1e116248d9e8c20b52a22d7eec90e4ea85c9a1add8ad7475295c6e79a8ef42"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5, Rationale «연결 테스트 — Database · HTTP 는 실제로 접속한다»·«SMTP 연결 테스트를 verify() 로 구현»·«SMTP SSRF 가드를 http/db 와 동일 ALLOW_PRIVATE_HOST_TARGETS 로 통일»·«연결 테스트 endpoint 를 /store 에서 /apps 로 전환») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -246,7 +246,7 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 - `codebase/backend/src/modules/integrations/integrations.service.ts` (연결 테스트 분기, Email(SMTP) 의 `verify()`, Google · GitHub · Webhook 의 구조만 검증하는 연결 테스트)
 - `codebase/backend/src/modules/integrations/*-connection-tester.ts` (HTTP/REST · Database 연결 테스트)
 - `codebase/backend/src/modules/integrations/connection-test-codes.ts` (연결 테스트 결과 코드)
-- `codebase/backend/src/nodes/integration/http-request/http-credentials.ts` (HTTP/REST 인증 유형별 부착)
+- `codebase/backend/src/nodes/integration/_ops/http-credentials.ts` (HTTP/REST 인증 유형별 부착)
 - `codebase/backend/src/nodes/integration/database-query/database-connection.ts` (Database 연결 옵션 빌더와 연결 시점 판정 `stream` 팩토리. 노드와 연결 테스트가 함께 쓴다)
 - `codebase/backend/src/nodes/integration/send-email/smtp-host-guard.ts` (Email(SMTP) 연결 전 검사와 연결 시점 판정 `getSocket`. 노드와 연결 테스트가 함께 쓴다)
 - `codebase/backend/src/modules/mcp/mcp-test-connection.service.ts` (MCP 서버 연결 테스트)
@@ -315,4 +315,3 @@ NERV Task `CLE-T-691T4G`(Database) · `CLE-T-PTCRM4`(Email) 에서 두 연결 �
 
 - 기각한 안: `none` 을 없애거나 `none` 에서도 STARTTLS 를 강제하는 안. TLS 를 지원하지 않는 내부 릴레이를 쓰는 통합이 끊기고, 이미 저장된 통합의 값을 말없이 바꾸게 된다.
 - 받아들인 위험: `none` 을 고른 통합은 능동 중간자에게 자격 증명과 메일 본문이 드러날 수 있다. [비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md) REQ-NFR-010(전송 구간 TLS)의 예외다.
-

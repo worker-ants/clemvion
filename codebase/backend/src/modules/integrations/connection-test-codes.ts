@@ -1,5 +1,5 @@
 import type { McpFailureCode } from '../mcp/mcp-test-connection.service';
-import type { HttpCredentialsResult } from '../../nodes/integration/http-request/http-credentials';
+import type { HttpCredentialsResult } from '../../nodes/integration/_ops/http-credentials';
 import type { Cafe24PingCode } from '../../nodes/integration/cafe24/cafe24-api.client';
 import type { MakeshopPingCode } from '../../nodes/integration/makeshop/makeshop-api.client';
 
