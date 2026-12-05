@@ -91,15 +91,15 @@ describe('integrationOpsProvider', () => {
     expect(makeshopRead).toBeDefined();
   });
 
-  it.each([
+  it.each<[string, OperationService[]]>([
     ['둘 다', ['cafe24', 'makeshop']],
     ['Cafe24 만', ['cafe24']],
     ['MakeShop 만', ['makeshop']],
     ['둘 다 없음', []],
-  ] as const)(
+  ])(
     'API 클라이언트가 %s 주입되면 실행 층을 만들고 서비스마다 주입 여부대로 동작한다',
     async (_label, present) => {
-      const { ops, service, clients } = await resolve([...present]);
+      const { ops, service, clients } = await resolve(present);
       expect(ops).toBeInstanceOf(IntegrationOps);
 
       for (const name of ['cafe24', 'makeshop'] as const) {
