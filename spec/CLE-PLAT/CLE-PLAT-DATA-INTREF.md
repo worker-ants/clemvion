@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INTREF"
 title: "데이터 모델 개요 — 노드의 통합 참조"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "9be9868daab7402f28dd4a61e039200836cd5e99e86bed8ed814a7e89de9d5f4"
+content_hash: "362145967f1cebb66255e737d34257590ce6306948bb7819c19c85a9c1636650"
 read_as: "approved_fallback"
-task: "CLE-T-72BN09"
+task: "CLE-T-A5NM0S"
 source_paths: []
-mirror_sha256: "18d25ffac36524d1582edfa1a313266d70d29eaab08e5d279303800022dabc1b"
-etag: "sha256-9b86eb284316e06f0ca033bfced0d63ddf4ece3c1b67d3de72966798e45e73da"
+mirror_sha256: "a8ecd858c3a5a5cd9c9355a218b8a758440bdd59ae3cf93067807389712e0954"
+etag: "sha256-970fc88f1c86177cee4832273f868861787955b8ac5d489596d54edabc621465"
 ---
 ## 개요
 
@@ -32,11 +32,14 @@ etag: "sha256-9b86eb284316e06f0ca033bfced0d63ddf4ece3c1b67d3de72966798e45e73da"
 - 에디터의 사본(`codebase/frontend/src/lib/integrations/node-integration-refs.ts`)의 노드 유형 목록 두 개가 백엔드 목록과 같다. 두 패키지가 함께 쓰는 모듈이 없어서 같은 spec 의 「통합 참조 목록 ↔ 프런트엔드 사본」 이 프런트엔드 파일의 `new Set([...])` 리터럴을 읽어 맞춰 본다.
 - 노드 `config` 를 쓰는 저장소 호출 지점이 아래 경로(노드 생성·수정, 캔버스 저장, 복제, 가져오기, 버전 복원)뿐이다(허용 목록). 가드 `node-row-writers-guard.ts` 와 그 테스트 `node-row-writers.spec.ts`(`codebase/backend/src/repo-guards/__tests__/`)가 지킨다.
 - 경로마다 거절이나 비우기를 e2e 로 확인한다(`codebase/backend/test/integration-personal-use.e2e-spec.ts`).
+- SOP 에이전트 노드의 `connections` · `procedureBookId` 행은 아직 구현하지 않았다. 구현할 때 위 테스트 셋에 함께 올린다.
 
 | 위치 | 노드 | 조건 | 비울 때 |
 | --- | --- | --- | --- |
 | `config.integrationId` | 통합 노드(`send_email`·`database_query`·`http_request`·`cafe24`·`makeshop`) | `http_request` 는 `authentication='integration'` 일 때만 본다 | 키를 지워 고르지 않은 노드와 같게 둔다 |
 | `config.mcpServers[].integrationId` | AI 에이전트 노드 | 항목마다 본다 | 그 항목을 뺀다. 그 서버에 붙은 노출 도구 목록과 토글도 함께 빠진다 |
+| `config.connections.http` · `config.connections.cafe24` · `config.connections.makeshop` | SOP 에이전트 노드(`sop_agent`, 미구현) | 키마다 본다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | 그 키를 지운다. 승인 버전이 그 서비스 유형을 쓰면 `sop_agent:connection-missing` 경고가 뜬다 |
+| `config.procedureBookId` | SOP 에이전트 노드(`sop_agent`, 미구현) | 통합이 아닌 워크스페이스 자원이지만 같은 규칙을 따른다. 이 워크스페이스의 절차집인지만 보고 개인 통합 판정은 없다. 없는 절차집(지워진 절차집 포함)은 다른 워크스페이스의 절차집과 같게 다룬다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | `procedureBookId` 와 `procedureBookName` 을 함께 지운다. 비운 노드는 `sop_agent:no-procedure-book` 으로 실행이 막힌다 |
 
 - 컬럼이 아니라 JSONB(`node.config`) 안에 있다. 그래서 복합 FK 가 없고 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열일곱에 들지 않는다. 저장 시점 검사가 저장 쪽의 유일한 방어선이다. 새 쓰기 경로가 이 검사를 빠뜨리면 실행 시점 조회(`IntegrationsService.getForExecution`)는 워크플로우 작성자·멤버십·표현식 조건만 다시 본다([통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)). 저장자 조건은 저장 경로에서만 지켜지므로 통합 참조를 쓰는 쓰기 경로는 모두 이 검사를 거친다.
 - 개인 통합에는 워크스페이스에 더해 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)이 붙는다. 저장 경로에서는 저장자(요청 사용자)와 워크플로우 작성자(`workflow.created_by`)가 둘 다 통합 소유자(`integration.created_by`)여야 한다. 조직 통합은 워크스페이스만 본다.
@@ -53,7 +56,7 @@ etag: "sha256-9b86eb284316e06f0ca033bfced0d63ddf4ece3c1b67d3de72966798e45e73da"
 
 - 노드 생성·수정과 캔버스 저장은 [참조의 소속](CLE-PLAT-DATA-REFSCOPE.md#참조의-소속) 의 거부 응답(400 `VALIDATION_ERROR`, `INVALID_FIELD`)으로 거절한다. 어시스턴트의 편집은 서버에 따로 쓰지 않고 에디터 상태에 들어간 뒤 캔버스 저장으로 저장되므로 같은 검사를 받는다. `field` 는 위 목록의 자리에 배열 첨자를 채운 경로다. 캔버스 저장은 앞에 `nodes[i].` 를 붙인다(예: `nodes[i].config.mcpServers[j].integrationId`). 없는 통합, 다른 워크스페이스 통합, 남의 개인 통합을 구분하지 않는다.
 - 복제·가져오기·버전 복원은 거절하지 않는다. 걸리는 참조를 위 목록의 «비울 때» 대로 비우고 작업을 끝낸다.
-- 비운 참조는 응답 `data` 의 `clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 로 알린다. `data` 는 작업 결과(복제·가져오기는 새 워크플로우, 버전 복원은 `{ workflow, nodes, edges }`)에 이 필드를 더한 것이고 응답 봉투는 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 규칙 5 를 따른다. 이 필드는 세 작업의 응답에만 있고 워크플로우 조회 응답에는 없다. `nodeId` 는 작업 뒤 노드의 id 이고 `field` 는 그 노드 안의 경로(위 목록의 자리에 첨자를 채운 것이고 `j` 는 비우기 전 순서)다. 비운 것이 없으면 빈 배열이다. 비운 이유는 싣지 않는다. 이유를 실으면 없는 통합과 남의 개인 통합이 구분된다.
+- 비운 참조는 응답 `data` 의 `clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 로 알린다. `data` 는 작업 결과(복제·가져오기는 새 워크플로우, 버전 복원은 `{ workflow, nodes, edges }`)에 이 필드를 더한 것이고 응답 봉투는 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 규칙 5 를 따른다. 이 필드는 세 작업의 응답에만 있고 워크플로우 조회 응답에는 없다. `nodeId` 는 작업 뒤 노드의 id 이고 `field` 는 그 노드 안의 경로(위 목록의 자리에 첨자를 채운 것이고 `j` 는 비우기 전 순서)다. 절차집 참조를 비우면 `field` 가 `config.procedureBookId` 인 항목 하나만 싣고 `procedureBookName` 은 따로 싣지 않는다. 비운 것이 없으면 빈 배열이다. 비운 이유는 싣지 않는다. 이유를 실으면 없는 통합과 남의 개인 통합이 구분된다.
 - OpenAPI 에서는 세 작업이 각자 전용 응답 DTO(`DuplicateWorkflowResultDto` · `ImportWorkflowResultDto` · `RestoreVersionResultDto`, `workflow-response.dto.ts`)를 두고 `clearedIntegrationRefs` 를 늘 있는 배열로 선언한다. DTO 설명에는 이 `field` 가 노드 안의 상대 경로라서 400 `VALIDATION_ERROR` 의 `details[].field`(캔버스 저장은 `nodes[i].` 로 시작한다)와 기준이 다르다고 적는다.
 - 복제와 가져오기에서는 요청 사용자가 새 워크플로우의 작성자이자 저장자다. 그래서 요청 사용자 자신의 개인 통합 참조만 남고 남의 개인 통합 참조는 모두 비워진다.
 - 버전 복원은 워크플로우 작성자가 그대로이고 저장자 조건을 보지 않는다. 실행 시점 판정과 같이 워크플로우 작성자가 통합 소유자인지와 통합 소유자가 지금 워크스페이스 멤버인지만 본다. 그래서 워크플로우 작성자가 아닌 사용자가 복원해도 워크플로우 작성자의 개인 통합 참조는 남는다. 비우는 대상은 지금 노드와 다른 참조 가운데 실행하면 실패할 것뿐이다. 없는 통합, 다른 워크스페이스 통합, 위 두 조건을 통과하지 못한 개인 통합이 해당한다. 표현식 참조는 위처럼 판정하지 않고 둔다.
@@ -93,3 +96,13 @@ etag: "sha256-9b86eb284316e06f0ca033bfced0d63ddf4ece3c1b67d3de72966798e45e73da"
 
 - 통합 소유자가 워크스페이스를 떠난 뒤 버전을 복원하면 그 사람의 개인 통합 참조 가운데 지금 노드와 다른 것은 비워진다. 실행해도 실패할 참조라서다.
 - 비울 때 MCP 서버 항목의 노출 도구 목록도 함께 사라진다. 그 목록은 그 통합에 묶인 설정이라 통합을 다시 고르면 다시 정해야 한다.
+
+### 절차집 참조도 이 목록에 둔다
+
+결정일: 2026-12-04
+
+SOP 에이전트 노드의 `config.procedureBookId` 는 통합이 아니다. 그래도 노드 JSONB 안에서 워크스페이스 자원을 가리키고 복제 · 가져오기 · 복원에서 다른 워크스페이스로 넘어갈 수 있다는 점이 통합 참조와 같다. 그래서 같은 목록에 두고 같은 저장 검사와 비우기를 받게 했다(2026-12-04 결정).
+
+- 비운 절차집 참조는 `clearedIntegrationRefs` 로 알린다. 필드 이름에 «Integration» 이 있지만 새 응답 필드는 두지 않는다. 필드를 따로 두면 세 작업의 응답 DTO 와 에디터가 비운 참조를 두 목록에서 읽어야 한다.
+- `procedureBookName` 은 표시용 사본이라 `procedureBookId` 와 함께 지우고 따로 알리지 않는다. 이름만 남으면 에디터가 지워진 절차집을 고른 것처럼 보인다.
+- 없는 절차집도 비운다. 절차집 삭제 막기는 지금 정의만 보므로 옛 버전이 가리키던 절차집은 이미 지워졌을 수 있다. 없는 통합을 비우는 이유와 같이 남기면 그 노드는 실행할 때마다 실패한다. 다른 워크스페이스 절차집과 구분하지 않는 것도 없는 통합과 남의 개인 통합을 구분하지 않는 위 원칙과 같다.

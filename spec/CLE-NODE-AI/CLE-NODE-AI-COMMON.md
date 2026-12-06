@@ -2,25 +2,25 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "bc10adf281bd31103c1175d70f6b63d40eb4d16d8590cae50dc7d44b5558347e"
+content_hash: "9c9a337d9003a964da8273c48a082be2e583a8734b0ac88e7fc26a3351ec13bf"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-A5NM0S"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "c22f091b7b62a4fead5c537472c469a4cc3431013d8b5762d4dc925c83076631"
-etag: "sha256-90b0a1c337df9d4c433bf60bbdd0da85181d17c6ae44254d923f5bd258d4158b"
+mirror_sha256: "f75068d0bb51262bb6a491c9f902ea01d826db3091937f6c8fdff0b9c2830da1"
+etag: "sha256-0979975e03da28005a8a97d639fad4c119265137336a1ec8f1370295214a1b6a"
 ---
-> 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (캔버스 요약 일부와 SOP 에이전트 노드 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-AI 노드(AI nodes)는 LLM 을 부르는 세 노드다. [AI 에이전트 노드](CLE-NODE-AGENT.md)(AI Agent, `ai_agent`), [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md)(Text Classifier, `text_classifier`), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md)(Information Extractor, `information_extractor`)가 여기에 속한다. 이 문서는 세 노드가 함께 따르는 규약을 정한다. 노드별 설정과 동작은 각 노드 문서가 정한다.
+AI 노드(AI nodes)는 LLM 을 부르는 네 노드다. [AI 에이전트 노드](CLE-NODE-AGENT.md)(AI Agent, `ai_agent`), [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md)(Text Classifier, `text_classifier`), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md)(Information Extractor, `information_extractor`), [SOP 에이전트 노드](CLE-NODE-SOP.md)(SOP Agent, `sop_agent`)가 여기에 속한다. 이 문서는 네 노드가 함께 따르는 규약을 정한다. 노드별 설정과 동작은 각 노드 문서가 정한다. SOP 에이전트 노드가 따르지 않는 규칙은 [SOP 에이전트 노드](#sop-에이전트-노드) 절에 모았다.
 
 이 문서는 공통 규칙, 모델 선택 필드, AI 에이전트 전용인 지식 저장소·MCP 연결 필드, 멀티턴 차단 모드의 공통 동작, AI 영역의 기술 결정과 비기능 기준을 직접 정한다. 출력 · 에러 · 토큰 회계와 대화 맥락 · 메모리 · 시스템 컨텍스트 접두는 [하위 문서](#하위-문서)가 정한다.
 
@@ -37,9 +37,9 @@ AI 노드(AI nodes)는 LLM 을 부르는 세 노드다. [AI 에이전트 노드]
 ## 규칙
 
 1. AI 노드는 모두 `llmConfigId`(모델 설정 참조 필드)와 `model`(모델 ID) 두 필드로 LLM 호출 설정을 고른다.
-2. 지식 저장소 연결 필드(`knowledgeBases`·`ragTopK`·`ragThreshold`)와 MCP 연결 필드(`mcpServers`·`maxToolCalls`)는 AI 에이전트 노드만 갖는다. 텍스트 분류기와 정보 추출기에는 이 필드가 없다.
+2. 지식 저장소 연결 필드(`knowledgeBases`·`ragTopK`·`ragThreshold`)와 MCP 연결 필드(`mcpServers`·`maxToolCalls`)는 AI 에이전트 노드만 갖는다. 다른 AI 노드에는 이 필드가 없다.
 3. 지식 저장소 검색은 LLM 이 지식 저장소 도구(`kb_*`)를 부를 때만 실행한다. 엔진은 LLM 호출 전에 지식 저장소를 미리 검색(prefill)하지 않는다([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md)).
-4. 멀티턴(`multi_turn`)은 AI 에이전트와 정보 추출기만 쓴다. 종료 조건을 채우지 못하면 `status: 'waiting_for_input'`, `interactionType: 'ai_conversation'` 으로 멈춘다.
+4. 멀티턴(`multi_turn`) 모드는 AI 에이전트와 정보 추출기만 고른다. SOP 에이전트는 모드 없이 늘 멀티턴이다. 종료 조건을 채우지 못하면 `status: 'waiting_for_input'`, `interactionType: 'ai_conversation'` 으로 멈춘다.
 5. 멀티턴의 사용자 응답 대기에는 타임아웃이 없다. 외부 취소만 대기를 끝낸다.
 6. 도메인 결과는 `output.result.*`, 에러는 `output.error.{code, message, details?}`, 사용자 입력 기록은 `output.interaction.*` 에 둔다.
 7. AI 노드의 에러는 `details.retryable: boolean` 을 반드시 싣는다. `details.retryAfterSec` 은 `retryable === true` 일 때만 싣는다. 노드 취소에는 적용하지 않는다(규칙 17).
@@ -63,7 +63,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 세 노드다. [AI 에이전트 노드]
 
 ## 모델 선택
 
-세 노드 모두 다음 두 필드로 LLM 호출 설정을 고른다.
+네 노드 모두 다음 두 필드로 LLM 호출 설정을 고른다. SOP 에이전트는 이 두 필드를 판단용으로 쓰고 응답 작성용 `replyLlmConfigId` · `replyModel` 을 더 둔다([SOP 에이전트 노드 — 설정과 포트](CLE-NODE-SOP-CONFIG.md#설정-필드)).
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
@@ -74,7 +74,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 세 노드다. [AI 에이전트 노드]
 
 ## 지식 저장소 연결 (AI 에이전트 전용)
 
-AI 에이전트 노드는 다음 필드로 지식 저장소 검색을 켠다. 텍스트 분류기와 정보 추출기에는 지식 저장소·RAG 설정 필드가 없다.
+AI 에이전트 노드는 다음 필드로 지식 저장소 검색을 켠다. 다른 AI 노드에는 지식 저장소·RAG 설정 필드가 없다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
@@ -111,14 +111,29 @@ AI 에이전트 노드는 워크스페이스에 등록된 MCP 지원 통합(MCP-
 
 ## 멀티턴 차단 모드
 
-AI 에이전트와 정보 추출기의 멀티턴 모드는 워크플로우 실행을 멈추고(blocking) 사용자와 대화한다. Form 노드의 입력 대기 메커니즘을 넓힌 것이다.
+AI 에이전트 · 정보 추출기의 멀티턴 모드와 SOP 에이전트는 워크플로우 실행을 멈추고(blocking) 사용자와 대화한다. Form 노드의 입력 대기 메커니즘을 넓힌 것이다.
 
 - 첫 턴이나 후속 턴에서 종료 조건을 채우지 못하면 `status: 'waiting_for_input'`, `interactionType: 'ai_conversation'` 으로 멈춘다.
-- 클라이언트가 `execution.submit_message` 명령으로 사용자 메시지를 보내면 재개한다. 사용자가 `execution.end_conversation` 명령을 보내면 대화를 끝낸다. 두 명령은 AI 에이전트와 정보 추출기가 함께 쓴다. 명령 정의는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), 외부 표면 매핑은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md), 대기 표면 값 집합은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 에서 정한다.
+- 클라이언트가 `execution.submit_message` 명령으로 사용자 메시지를 보내면 재개한다. 사용자가 `execution.end_conversation` 명령을 보내면 대화를 끝낸다. 두 명령은 멀티턴 노드가 모두 쓴다. 명령 정의는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), 외부 표면 매핑은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md), 대기 표면 값 집합은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 에서 정한다.
 - 사용자 응답은 무제한으로 기다린다. 외부 취소 말고는 타임아웃이 없다.
 - 재개하면 엔진이 다음 턴 LLM 호출 전에 `status: 'resumed'` 와 `output.interaction.{type, data, receivedAt}` 스냅샷을 한 번 낸다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md), 형식과 저장 범위는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 의 재개 절). 같은 수신 시점에 WS `execution.user_message` 라이브 신호도 보낸다.
 
 종료 사유별 출력 포트는 각 노드 문서의 포트 절이 정한다. park 와 rehydration 은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 에서 정한다.
+
+## SOP 에이전트 노드
+
+SOP 에이전트 노드는 판단과 프롬프트를 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)과 [SOP 턴 처리](../CLE-SOP/CLE-SOP-TURN.md)에 맡긴다. 그래서 위 규칙 가운데 일부만 따른다. 노드 동작의 정본은 [SOP 에이전트 노드](CLE-NODE-SOP.md)다.
+
+| 규칙 | SOP 에이전트 |
+| --- | --- |
+| 1 · 4 · 5 | 따른다. 모델 설정은 판단용과 응답 작성용 두 쌍이다 |
+| 2 · 3 · 10 | 해당 필드가 없다. 지식 저장소 · MCP 같은 provider 도구를 부르지 않는다. 외부 서비스 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡고 진단 누적 대신 추적 이벤트에 남는다 |
+| 6~9 | 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md#ai-노드-공통과의-관계)에 있다 |
+| 11~16 | 따르지 않는다. 대화 맥락 · 메모리 · 시스템 컨텍스트 설정 필드가 없다. 프롬프트에 무엇을 넣는지는 [LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)이 정한다 |
+| 17 | 엔진이 노드 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에 따른다. 턴이 모두 재개 턴이라 진행 중인 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다([실행과 확인 카드 — 시간 한도와 취소](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
+
+- 확인 카드를 기다릴 때는 `interactionType: 'sop_confirmation'` 으로 멈추고 `execution.submit_form` 으로 재개한다. 이 값은 `ai_conversation` 의 하위 상태이고 외부 표면에는 `ai_conversation` 으로 합쳐 보인다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
+- 턴마다 `execution.ai_message` 를 보내고 `execution.tool_call_*` 는 보내지 않는다([실행과 확인 카드 — 실시간 이벤트](CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
 
 ## 토큰 회계
 
@@ -160,9 +175,10 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 | AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 실패 분류는 [AI 에이전트 노드의 에러 분류](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 노드가 두 경우의 에러를 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 신호 소스가 없어 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED`. 노드 취소 신호로 끊긴 호출은 여기서 빠진다. `AbortError` 로 던져 노드가 `cancelled` 로 끝난다(규칙 17) | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
+| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성) | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | 턴 처리가 LLM 에러 분류 `timeout` 으로 받는다. 그 에러로 턴이 끝나면 노드는 재시도할 수 있는 `LLM_CALL_FAILED` 를 `error` 포트로 낸다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행과 확인 카드](CLE-NODE-SOP-EXEC.md#에러-코드) |
 | 워크플로우 AI 어시스턴트 턴 | 없음. 스트리밍 호출(`chatStream`)만 쓴다 | 스트림 에러 코드로 턴이 끝난다 | [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) |
-| 문서 임베딩 배치 | 60초 | 그 호출이 실패하고, 일시 오류로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
-| Graph RAG 추출(청크 하나의 `chat`) | 90초 | 그 호출이 실패하고, 일시 오류로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
+| 문서 임베딩 배치 | 60초 | 그 호출이 실패하고, 일시 에러로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
+| Graph RAG 추출(청크 하나의 `chat`) | 90초 | 그 호출이 실패하고, 일시 에러로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
 | 모델 목록 조회 | 30초 | `LLM_MODEL_LIST_FAILED` | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | 그 밖의 `chat` 호출(지식 저장소 검색의 LLM 채점 리랭킹, 에이전트 메모리 추출 등) | `LlmService.chat` 기본값 10분 | 호출한 쪽의 실패 처리를 따른다 | 각 기능 문서 |
 | `chat` 이 아닌 호출(연결 테스트, RAG 검색어 임베딩, 에이전트 메모리 임베딩 등) | 없음 | 호출한 쪽의 실패 처리를 따른다 | 각 기능 문서 |
@@ -190,7 +206,7 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 - `codebase/backend/src/nodes/ai/shared/llm-cancellation.ts` (`rethrowIfNodeCancelled`. 규칙 17)
 - `codebase/backend/src/nodes/core/abort-error.util.ts` (`isAbortErrorLike`. 이름으로 `AbortError` 를 가리는 공용 판정)
 
-출력 공통 타입과 대화 맥락 · 시스템 컨텍스트 공유 모듈의 위치는 각 하위 문서의 구현 위치 절에 있다.
+출력 공통 타입과 대화 맥락 · 시스템 컨텍스트 공유 모듈의 위치는 각 하위 문서의 구현 위치 절에 있다. SOP 에이전트 노드는 구현 전이라 예정 경로를 [SOP 에이전트 노드](CLE-NODE-SOP.md#구현-위치예정)에만 둔다(이 절의 경로는 빌드 가드 `spec-impl-locations` 가 실재를 확인한다).
 
 ## Rationale
 
@@ -225,6 +241,17 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 - **공통 기본값을 120초로 두는 안**: Google 호출에서 정상인 긴 생성이 끊긴다. 10분은 긴 생성을 끊지 않고 멈춘 호출만 끊는다. 120초 하향안을 기각한 이력은 [2026-10-10 결정](#llm-호출-타임아웃을-호출-경로별-현행-값으로-적는다) 에 있다.
 - **Google SDK 에 요청 타임아웃을 따로 거는 안**: 공통 기본값으로 Google 비스트리밍 호출에도 상한이 생긴다. 같은 상한을 SDK 에 한 번 더 둘 필요가 없다.
 - **스트림 유휴 감지**: 추론 모델은 첫 토큰 전에 몇 분씩 조각 없이 기다리는 일이 정상이다. 유휴 한도는 턴 타임아웃을 기각한 것과 같은 이유로 정상 응답을 끊는다. 턴 타임아웃을 기각한 이력은 [2026-10-10 결정](#llm-호출-타임아웃을-호출-경로별-현행-값으로-적는다) 에 있다.
+
+### SOP 에이전트 노드의 다른 점은 한 절에 모은다
+
+결정일: 2026-12-03
+
+SOP 에이전트 노드를 AI 노드에 넣고 따르지 않는 규칙을 「SOP 에이전트 노드」 절 하나에 모았다.
+
+- 이 노드도 LLM 을 부르는 멀티턴 노드라 출력 묶음 · 에러 계약 · 토큰 회계 · 노드 취소 규칙을 그대로 따른다. 같은 계약을 다른 곳에 다시 적지 않는다.
+- 대화 맥락 · 메모리 · 지식 저장소 · MCP 설정은 없다. 무엇을 묻고 어떤 도구를 부를지는 절차집과 턴 처리가 정하기 때문이다.
+- 기각: 규칙마다 SOP 예외를 덧붙이는 안. 예외가 열일곱 규칙에 흩어져 이 노드가 무엇을 따르는지 한눈에 보이지 않는다.
+- 기각: SOP 에이전트를 AI 노드 공통 밖에 두는 안. 같은 출력 · 에러 계약을 두 문서에 적게 된다.
 
 ### 임베딩 처리를 in-process 에서 큐로 바꾼 이력
 

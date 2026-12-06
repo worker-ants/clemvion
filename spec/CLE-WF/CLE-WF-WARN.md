@@ -2,21 +2,21 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "6bfbbea16abe64a67b4b73085eac17c183bcbfd21f5e98a8664770e8f5ca1319"
+content_hash: "95f3a829045b89f7df57ba00ea954e56828536f8dedf366570d099f9423699f2"
 read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+task: "CLE-T-A5NM0S"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "258f5e3cf7ee3fb546efd4bea56d9a6446d9b85ae03a58f5d1bc6564b222cbf2"
-etag: "sha256-b0b4dc41bfb429bcff66bf5c20cfef9621f3d80e46044089fd8f50dd4398e4db"
+mirror_sha256: "e7be07ed67cfe4ebaf6f17837fc7825a03b0481939460f32ab2ef39a3f52fb38"
+etag: "sha256-98e9488fe6c3bdc5aba10f6fa9d21db85458e6a2bfd560c512691eced12ae21b"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (SOP 에이전트 노드의 백엔드 전용 규칙 넷은 미구현) · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -116,8 +116,8 @@ export interface GraphWarningRuleResult {
 
 | 심각도 | 캔버스 | `handler.validate` | 쓰는 경우 |
 | --- | --- | --- | --- |
-| `blocking` | 설정 요약 줄 대신 노드 헤더에 경고 아이콘을 띄우고 툴팁에 문구를 보인다(미설정 경고) | 오류 목록에 들어간다(`evaluateMetadataBlockingErrors`) | 필수 설정이 비었거나 고치지 않으면 노드가 동작하지 않는 경우 |
-| `advisory` | 설정 요약 줄은 그대로 두고 노드 헤더에 경고 아이콘만 띄운다. `blocking` 경고가 함께 있으면 숨긴다 | 오류 목록에 들어가지 않는다. 그래서 실행을 막지 않는다 | 값은 유효하지만 이름과 동작이 달라 오해하기 쉬운 경우(예: Merge `strategy` 의 `first` · `append`) |
+| `blocking` | 설정 요약 줄 대신 노드 헤더에 경고 아이콘을 띄우고 툴팁에 문구를 보인다(미설정 경고) | 에러 목록에 들어간다(`evaluateMetadataBlockingErrors`) | 필수 설정이 비었거나 고치지 않으면 노드가 동작하지 않는 경우 |
+| `advisory` | 설정 요약 줄은 그대로 두고 노드 헤더에 경고 아이콘만 띄운다. `blocking` 경고가 함께 있으면 숨긴다 | 에러 목록에 들어가지 않는다. 그래서 실행을 막지 않는다 | 값은 유효하지만 이름과 동작이 달라 오해하기 쉬운 경우(예: Merge `strategy` 의 `first` · `append`) |
 
 캔버스 표시의 세부 규칙은 [워크플로우 에디터와 캔버스 §미설정 경고와 경고 배지](CLE-WF-EDITOR.md#미설정-경고와-경고-배지) 가 정한다. `advisory` 규칙을 쓰는 노드는 아래 [등록된 규칙](#등록된-규칙) 의 노드 경고 규칙 표에 적는다.
 
@@ -148,7 +148,7 @@ flowchart LR
 - 프론트엔드는 비동기 조회를 할 수 없으므로 가드 ②(캔버스 사전 평가)는 구조적으로 **생략**한다. 가드 ①(`saveCanvas`)과 노드별 **실행 시 가드 ③**(자기 노드를 실행할 때 사전 검증 에러를 던짐)이 안전망이다.
 - 심각도 `error` 규칙에도 이 예외를 적용할 수 있다. 그때는 반드시 강한 실행 시 가드 ③을 함께 둔다.
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
-- 지금 등록된 것은 `ai_agent:tool-payload-budget` 하나다([등록된 규칙](#등록된-규칙)).
+- 지금 구현된 것은 `ai_agent:tool-payload-budget` 하나다. SOP 에이전트 노드의 네 규칙은 정했고 아직 구현하지 않았다([등록된 규칙](#등록된-규칙)).
 - 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 P3-C-1 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다.
 
 ## 단일 기준 보장
@@ -181,6 +181,10 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 | Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다(Parallel 후속 결정 3, D). 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
 | 그래프 수준 | `graph:unescapable-cycle` | `warning` | 분기 노드 없이 탈출할 수 없는 순환(통과형 노드에서 되돌아가는 연결선)을 그 출발 노드에 경고한다. 컨테이너가 모으는 연결선(`targetHandle==='emit'`)과 컨테이너 진입 연결선(`sourceHandle==='body'`)은 예외다. 에디터는 경고만 하고 막지 않는다([연결선](CLE-WF-EDGE.md)). |
 | AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 초과분을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). `WorkflowsService` 가 `getGraphWarnings`(조회) 결과에 덧붙이고 `saveCanvas`(저장)는 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 미구현) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 미구현) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 미구현) | `sop_agent:connection-permission` | `warning` | Cafe24 연결의 권한 범위에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다. 실행 시 도구 실행기가 요청을 보내지 않고 `SOP_TOOL_SCOPE_MISSING` 으로 돌려준다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 미구현) | `sop_agent:member-source-mismatch` | `warning` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 대상 웹채팅 트리거 가운데 하나라도 회원 ID 출처(`memberSource`)가 없거나 그 통합이 노드의 Cafe24 연결(`connections.cafe24`)과 다르다. 대상은 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거다. 실행 시 도구 실행기가 principal 의 쇼핑몰 ID 를 연결의 쇼핑몰 ID 와 다시 대조한다. 맞지 않으면 외부 호출 없이 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 로 돌려준다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 와 [SOP 도구 실행기 「회원 ID 출처 확인」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) 이다. |
 
 심각도가 `advisory` 인 노드 경고 규칙은 다음과 같다. `blocking` 노드 경고 규칙은 노드가 많아 이 표에 적지 않고 각 노드 문서의 에러 절이 적는다.
 
