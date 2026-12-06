@@ -10,11 +10,11 @@ parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
 content_hash: "4101c9aeb416f4afd7928026ccc01d3a89e53e41de2a9f7e736d9a3fc8568b91"
-read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+read_as: "task_basis"
+task: "CLE-T-8EA1TA"
 source_paths: []
-mirror_sha256: "b3f5fca957c46a4315c52e33c11314d807004fb564bb63cc7fd634c4a797224e"
-etag: "sha256-240e9f9b87b977b8f0750d745d9a5c7c27726103ec3cd65cb85dd1d8554645d0"
+mirror_sha256: "a03005df6b85b994b9ab225a76e511c8d70026b416231ec8ce1f1b2e5ca4d37c"
+etag: "sha256-4fbc26bb8dbb897236750904cd9f72acdaaf90cd5bb973bc56603e8933112a32"
 ---
 ## 개요
 
