@@ -74,6 +74,7 @@ import { sopTraceWriteOf } from './utils/sop-agent-engine';
  * - `writeInTransaction`: 그 저장과 같은 트랜잭션에서 쓰는 그 턴의 기록(SOP 추적 이벤트).
  * - `afterCommit`: 저장이 커밋된 뒤 보내는 그 턴의 응답 이벤트(`execution.ai_message` · 후속
  *   `execution.waiting_for_input`). 종결 가드가 저장을 막으면 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」).
+ *   커밋된 뒤이므로 던져도 호출부로 전파하지 않고 로그만 남긴다(`runAfterCommit`).
  */
 interface AiTurnSaveHooks {
   writeInTransaction?: LinkedTransactionWrite;
@@ -345,7 +346,7 @@ export class AiTurnOrchestrator {
         opts,
         turn.hooks?.writeInTransaction,
       );
-      await turn.hooks?.afterCommit?.();
+      await this.runAfterCommit(turn.hooks, executionId, node);
       return PARK_RELEASED;
     }
 
@@ -441,6 +442,27 @@ export class AiTurnOrchestrator {
         phase: 'AI turn — re-park',
       },
     );
+  }
+
+  /**
+   * 커밋 뒤 응답 이벤트(`afterCommit`)를 보낸다. 이 시점에는 턴이 이미 커밋됐으므로 발행이 던져도 로그만 남기고
+   * 삼킨다. 전파하면 커밋된 턴을 호출부가 턴 실패로 보고 FAILED 마감을 시도하거나(WAITING 행과 충돌),
+   * 종료 경로의 `NODE_COMPLETED` · `EXECUTION_RESUMED` 가 빠진다(CLE-NODE-SOP-EXEC 「모든 이벤트는 저장이 커밋된 뒤에 나간다」).
+   */
+  private async runAfterCommit(
+    hooks: AiTurnSaveHooks | undefined,
+    executionId: string,
+    node: Node,
+  ): Promise<void> {
+    if (!hooks?.afterCommit) return;
+    try {
+      await hooks.afterCommit();
+    } catch (err) {
+      this.logger.error(
+        `AI turn afterCommit failed (turn already committed): executionId=${executionId} nodeId=${node.id}`,
+        err instanceof Error ? err.stack : String(err),
+      );
+    }
   }
 
   /**
@@ -1523,7 +1545,7 @@ export class AiTurnOrchestrator {
     // multi-turn 완료(`waitForAiConversation`)는 넘기지 않는다.
     opts?: TransitionOptions,
     // 정상 마감(COMPLETED)에서 그 턴의 기록을 같은 트랜잭션에 쓰고 커밋 뒤 응답 이벤트를 보낸다. FAILED 마감에는
-    // 넘기지 않는다(재개 턴 에러의 기록 저장은 이 경로에 아직 없다).
+    // 넘기지 않는다. 재개 턴 에러(FAILED 마감)의 추적 저장 · 응답 이벤트는 CLE-T-2S9SVW 가 맡는다(이 Task 범위 밖).
     hooks?: AiTurnSaveHooks,
   ): Promise<void> {
     const isFailed = finalStatus === 'FAILED';
@@ -1725,7 +1747,7 @@ export class AiTurnOrchestrator {
     }
 
     // 마지막 답(`execution.ai_message`)은 마감이 커밋된 뒤, 노드 완료 이벤트보다 먼저 보낸다.
-    await hooks?.afterCommit?.();
+    await this.runAfterCommit(hooks, executionId, node);
 
     if (nodeExec) {
       await this.eventEmitter.emitNode(
