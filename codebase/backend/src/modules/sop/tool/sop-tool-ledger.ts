@@ -34,14 +34,20 @@ export type LedgerStart =
   | { kind: 'already_started' }
   /** 같은 실행 키 기록이 `succeeded` 다. 기록한 출력을 되돌려 준다. */
   | { kind: 'replay'; output: Record<string, unknown> }
-  /** 잠금 키가 같고 실행 키가 다른 `started` · `unknown` 기록이 잠금 시간 안에 시작됐다. 기록을 만들지 않았다. */
+  /**
+   * 잠금 키가 같고 실행 키가 다른 `started` · `unknown` 기록이 잠금 시간 안에 시작됐거나, 대상 잠금을 대기 상한
+   * (`TARGET_LOCK_WAIT_MS`) 안에 얻지 못했다. 기록을 만들지 않았다.
+   */
   | { kind: 'target_busy' }
   /** 기록을 읽거나 넣지 못했다. */
   | { kind: 'unavailable' };
 
 const UNIQUE_VIOLATION = '23505';
 const LOCK_NOT_AVAILABLE = '55P03';
-/** 대상 잠금을 기다리는 최대 시간(ms). 잠금을 쥔 트랜잭션은 짧게 끝나므로 넉넉히 잡는다. */
+/**
+ * 대상 잠금을 기다리는 최대 시간(ms). 잠금을 쥔 트랜잭션은 짧게 끝나므로 넉넉히 잡는다. 다른 실행 키의 기록이 대상을
+ * 막는 시간인 잠금 시간(`lockMs`, `SOP_TOOL_TARGET_LOCK_MS`)과는 다른 값이다.
+ */
 const TARGET_LOCK_WAIT_MS = 5000;
 
 function isUniqueViolation(err: unknown): boolean {
@@ -90,7 +96,7 @@ export class SopToolLedger {
 
   /**
    * 시작 기록을 넣거나(`restartId` 가 null) `not_executed` 기록을 `started` 로 되돌린다. 대상 키가 있으면 같은
-   * 트랜잭션에서 대상 잠금을 먼저 확인한다.
+   * 트랜잭션에서 대상 잠금을 먼저 확인한다. 잠금 대기가 상한을 넘겨 난 55P03 은 `target_busy` 로 바꾼다.
    */
   private async begin(
     input: LedgerStartInput,
@@ -166,6 +172,9 @@ export class SopToolLedger {
    * 대상 잠금(`CLE-SOP-TOOL-CALL` 「대상 잠금」). 트랜잭션 advisory lock 으로 같은 잠금 키의 확인과 시작 기록 쓰기를
    * 직렬화한다. 잠금 시간이 지난 `started` 기록은 `unknown` 으로 바꾸고, 실행 키가 다른 `started` · `unknown` 기록이
    * 잠금 시간 안에 시작됐으면 막는다. 같은 실행 키 기록은 `start()` 가 이미 가렸다.
+   *
+   * 대기 상한(`SET LOCAL lock_timeout`)은 이 트랜잭션 안의 모든 잠금 대기에 걸린다. 넘기면 55P03 을 던지고
+   * 트랜잭션은 롤백된다.
    *
    * @returns 막아야 하면 true.
    */

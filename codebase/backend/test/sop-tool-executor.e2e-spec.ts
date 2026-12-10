@@ -1096,6 +1096,38 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       }
     });
 
+    it('answers busy without recording when the lock wait passes its limit, then sends once the lock is free', async () => {
+      const gate = createDbClient();
+      await gate.connect();
+      try {
+        await gate.query('BEGIN');
+        await gate.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [`sop_tool_target:${workspaceId}:${lockKey('lock-wait')}`],
+        );
+        const startedAt = Date.now();
+        const result = failure(
+          await executor.call(lockedReturn('A-1', 'p-lock-wait', 'lock-wait')),
+        );
+        expect(result).toMatchObject({
+          errorClass: 'unavailable',
+          code: 'SOP_TOOL_TARGET_BUSY',
+        });
+        // 바로 포기하지 않고 대기 상한(5초)까지 기다렸다.
+        expect(Date.now() - startedAt).toBeGreaterThanOrEqual(4_500);
+        expect(shop.hits).toHaveLength(0);
+        expect(await ledgerRows('p-lock-wait')).toEqual([]);
+      } finally {
+        await gate.query('ROLLBACK').catch(() => undefined);
+        await gate.end();
+      }
+      const after = await executor.call(
+        lockedReturn('A-1', 'p-lock-wait', 'lock-wait'),
+      );
+      expect(after.ok).toBe(true);
+      expect(shop.hits).toHaveLength(1);
+    });
+
     it('does not lock a target whose key differs', async () => {
       await insertStarted('p-lock-other-holder', 'lock-other-a');
       const result = await executor.call(

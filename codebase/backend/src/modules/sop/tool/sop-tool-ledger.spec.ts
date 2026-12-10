@@ -222,7 +222,7 @@ describe('SopToolLedger.start — target lock', () => {
       expect.objectContaining({ ...lockedInput, state: 'started' }),
     );
     const [timeout, lock, age, busy] = query.mock.calls;
-    expect(timeout[0]).toContain('SET LOCAL lock_timeout');
+    expect(timeout[0]).toBe("SET LOCAL lock_timeout = '5000ms'");
     expect(lock[0]).toContain('pg_advisory_xact_lock');
     expect(lock[1]).toEqual([`sop_tool_target:ws-1:${lockedInput.targetKey}`]);
     expect(age[0]).toMatch(/UPDATE sop_tool_call\s+SET state = 'unknown'/);
