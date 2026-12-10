@@ -208,7 +208,7 @@ describe('SopToolExecutor — step 1 to 3 failures', () => {
     );
   });
 
-  it('blocks owner contracts until ownership checks exist', async () => {
+  it('blocks owner contracts whose binding has no owner', async () => {
     const owned = makeTool({ ...lookupTool, access: 'owner' });
     const { executor, ops } = setup([owned]);
     const result = await executor.call(call());
@@ -603,5 +603,505 @@ describe('SopToolExecutor — write calls', () => {
     });
     expect(ops.run.mock.calls[0][1]).toMatchObject({ dryRun: 'writes' });
     expect(ledger.start).not.toHaveBeenCalled();
+  });
+});
+
+describe('SopToolExecutor — ownership', () => {
+  const httpGetOrder = {
+    service: 'http',
+    method: 'GET',
+    path: '/orders/{id}',
+    params: { path: { id: '$input.orderId' } },
+    output: { status: 'order.status' },
+  };
+
+  const ownedLookup = makeTool({
+    id: 'orders.get',
+    access: 'owner',
+    input: { orderId: { kind: 'string' } },
+    output: { status: { kind: 'enum', values: ['paid', 'shipped'] } },
+    binding: { ...httpGetOrder, owner: { path: 'order.member' } },
+  } as Partial<ProcedureBookTool>);
+
+  const returnWithCheck = (
+    owner: unknown = {
+      check: 'orders.get',
+      params: { orderId: '$input.orderNo' },
+    },
+  ) =>
+    makeTool({
+      id: 'orders.createReturn',
+      type: 'create',
+      access: 'owner',
+      input: { orderNo: { kind: 'string' } },
+      output: { returnId: { kind: 'string' } },
+      binding: {
+        service: 'http',
+        method: 'POST',
+        path: '/orders/{id}/returns',
+        params: { path: { id: '$input.orderNo' }, body: { reason: 'broken' } },
+        output: { returnId: 'id' },
+        owner,
+      },
+    } as Partial<ProcedureBookTool>);
+
+  const ownedList = makeTool({
+    id: 'orders.list',
+    access: 'owner',
+    input: {},
+    output: {},
+    rows: { orderId: { kind: 'string' } },
+    binding: {
+      service: 'http',
+      method: 'GET',
+      path: '/orders',
+      output: {},
+      rows: { path: 'orders', fields: { orderId: 'id' } },
+      owner: { path: 'member' },
+    },
+  } as Partial<ProcedureBookTool>);
+
+  const lookupCall = (overrides: Partial<SopToolCall> = {}) =>
+    call({ contractId: 'orders.get', ...overrides });
+  const returnCall = (overrides: Partial<SopToolCall> = {}) =>
+    call({
+      contractId: 'orders.createReturn',
+      args: args({ orderNo: 'A-1' }),
+      actionKey,
+      ...overrides,
+    });
+  const notFound404 = {
+    kind: 'failed',
+    code: 'HTTP_4XX',
+    message: 'HTTP 404',
+    requestSent: true,
+    status: 404,
+  };
+
+  /** 실패 결과에서 고객 쪽으로 나가는 부분만. */
+  function failurePart(result: SopToolResult) {
+    if (result.ok) throw new Error('expected a failure');
+    const { ok, errorClass, code, message, sourceCode, retryAfterMs } = result;
+    return { ok, errorClass, code, message, sourceCode, retryAfterMs };
+  }
+
+  describe('owner.path on a single response', () => {
+    it('answers when the owner matches and keeps the owner field out of the output', async () => {
+      const { executor, ops } = setup([ownedLookup]);
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 'member-1' } }),
+      );
+      const result = await executor.call(lookupCall());
+      expect(result).toMatchObject({
+        ok: true,
+        output: { status: 'paid' },
+        owner: { required: true, method: 'path', result: 'matched' },
+        calls: [{ purpose: 'main', outcome: 'response', status: 200 }],
+      });
+      expect(JSON.stringify(result)).not.toContain('member-1');
+    });
+
+    it('matches an integer owner value by its decimal text', async () => {
+      const { executor, ops } = setup([ownedLookup]);
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 1001 } }),
+      );
+      const result = await executor.call(
+        lookupCall({ principal: { userId: '1001', source: null } }),
+      );
+      expect(result).toMatchObject({ ok: true, owner: { result: 'matched' } });
+    });
+
+    it("answers another member's order exactly like a missing one", async () => {
+      const { executor, ops } = setup([ownedLookup]);
+      ops.run.mockResolvedValueOnce(
+        respond({ order: { status: 'paid', member: 'member-2' } }),
+      );
+      const other = await executor.call(lookupCall());
+      ops.run.mockResolvedValueOnce(notFound404);
+      const missing = await executor.call(lookupCall());
+      expect(other).toMatchObject({
+        owner: { required: true, method: 'path', result: 'mismatched' },
+        calls: [{ purpose: 'main', outcome: 'response', status: 200 }],
+      });
+      expect(other).not.toHaveProperty('output');
+      expect(failurePart(other)).toEqual(failurePart(missing));
+      expect(failurePart(other)).toEqual({
+        ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+        sourceCode: undefined,
+        retryAfterMs: undefined,
+      });
+    });
+
+    it.each([
+      ['an empty owner value', ''],
+      ['a different case', 'Member-1'],
+      ['surrounding spaces', ' member-1 '],
+      ['a missing owner field', undefined],
+    ])('refuses %s', async (_label, member) => {
+      const { executor, ops } = setup([ownedLookup]);
+      ops.run.mockResolvedValue(respond({ order: { status: 'paid', member } }));
+      expect(await executor.call(lookupCall())).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { result: 'mismatched' },
+      });
+    });
+
+    it('treats an empty user id as no principal and sends nothing', async () => {
+      const { executor, ops } = setup([ownedLookup]);
+      const result = await executor.call(
+        lookupCall({ principal: { userId: '', source: null } }),
+      );
+      expect(result).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { required: true, method: 'path', result: 'no_principal' },
+        calls: [],
+      });
+      expect(ops.run).not.toHaveBeenCalled();
+    });
+
+    it('checks owner.path on a contract that is not an owner contract too', async () => {
+      const publicLookup = makeTool({ ...ownedLookup, access: 'public' });
+      const { executor, ops } = setup([publicLookup]);
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 'member-2' } }),
+      );
+      expect(await executor.call(lookupCall())).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { required: false, method: 'path', result: 'mismatched' },
+      });
+    });
+
+    it('returns BINDING_INVALID for a malformed owner path', async () => {
+      const broken = makeTool({
+        ...ownedLookup,
+        binding: { ...httpGetOrder, owner: { path: 'order..member' } },
+      } as Partial<ProcedureBookTool>);
+      const { executor, ops } = setup([broken]);
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 'member-1' } }),
+      );
+      expect(failureOf(await executor.call(lookupCall())).code).toBe(
+        'SOP_TOOL_BINDING_INVALID',
+      );
+    });
+  });
+
+  describe('owner.path on list rows', () => {
+    const listCall = () => call({ contractId: 'orders.list', args: {} });
+
+    it('drops rows of other members and counts them', async () => {
+      const { executor, ops } = setup([ownedList]);
+      ops.run.mockResolvedValue(
+        respond({
+          orders: [
+            { id: 'A-1', member: 'member-1' },
+            // 남의 행은 규격(orderId 문자열)에 맞지 않아도 빼므로 output_mismatch 가 되지 않는다.
+            { id: 7, member: 'member-2' },
+            { id: 'A-2', member: 'member-1' },
+          ],
+        }),
+      );
+      expect(await executor.call(listCall())).toMatchObject({
+        ok: true,
+        output: { rows: [{ orderId: 'A-1' }, { orderId: 'A-2' }] },
+        droppedRows: 1,
+        owner: { method: 'path', result: 'mismatched' },
+      });
+    });
+
+    it('answers an empty list when every row belongs to someone else', async () => {
+      const { executor, ops } = setup([ownedList]);
+      ops.run.mockResolvedValue(
+        respond({ orders: [{ id: 'B-1', member: 'member-2' }, { id: 'B-2' }] }),
+      );
+      expect(await executor.call(listCall())).toMatchObject({
+        ok: true,
+        output: { rows: [] },
+        droppedRows: 2,
+        owner: { result: 'mismatched' },
+      });
+    });
+
+    it.each([
+      [[{ id: 'A-1', member: 'member-1' }], 'matched'],
+      [[], null],
+    ])('reports %j as %s', async (orders, ownerResult) => {
+      const { executor, ops } = setup([ownedList]);
+      ops.run.mockResolvedValue(respond({ orders }));
+      expect(await executor.call(listCall())).toMatchObject({
+        ok: true,
+        droppedRows: 0,
+        owner: { result: ownerResult },
+      });
+    });
+
+    it('still fails a kept row that does not match the row spec', async () => {
+      const { executor, ops } = setup([ownedList]);
+      ops.run.mockResolvedValue(
+        respond({ orders: [{ id: 7, member: 'member-1' }] }),
+      );
+      expect(failureOf(await executor.call(listCall())).code).toBe(
+        'SOP_TOOL_OUTPUT_MISMATCH',
+      );
+    });
+  });
+
+  describe('owner.check', () => {
+    it('reads the order first and sends the write only when it is the caller’s', async () => {
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      ops.run
+        .mockResolvedValueOnce(
+          respond({ order: { status: 'paid', member: 'member-1' } }),
+        )
+        .mockResolvedValueOnce(respond({ id: 'r-1' }, 201));
+      const result = await executor.call(returnCall());
+      expect(result).toMatchObject({
+        ok: true,
+        output: { returnId: 'r-1' },
+        effect: 'create',
+        owner: { required: true, method: 'check', result: 'matched' },
+        calls: [
+          {
+            purpose: 'owner_check',
+            contractId: 'orders.get',
+            operation: 'GET /orders/{id}',
+            outcome: 'response',
+            status: 200,
+          },
+          {
+            purpose: 'main',
+            contractId: 'orders.createReturn',
+            operation: 'POST /orders/{id}/returns',
+            outcome: 'response',
+            status: 201,
+          },
+        ],
+      });
+      expect(JSON.stringify(result)).not.toContain('paid');
+      const [lookupTarget, lookupCtx] = ops.run.mock.calls[0];
+      expect(lookupTarget).toEqual({
+        service: 'http',
+        baseUrlOnly: true,
+        request: {
+          method: 'GET',
+          url: '/orders/A-1',
+          headers: { Accept: 'application/json' },
+          responseType: 'text',
+        },
+      });
+      expect(lookupCtx).toMatchObject({ dryRun: 'off', nodeId: 'n-1' });
+      // 호출 기록은 사전 조회가 끝난 뒤에 만든다.
+      expect(ops.run.mock.invocationCallOrder[0]).toBeLessThan(
+        ledger.start.mock.invocationCallOrder[0],
+      );
+      expect(ledger.finish).toHaveBeenCalledWith('l-1', 'succeeded', {
+        output: { returnId: 'r-1' },
+      });
+    });
+
+    it("does not send the write for another member's order and leaves no record", async () => {
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 'member-2' } }),
+      );
+      const result = await executor.call(returnCall());
+      expect(result).toMatchObject({
+        ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+        owner: { required: true, method: 'check', result: 'mismatched' },
+        calls: [{ purpose: 'owner_check', outcome: 'response' }],
+      });
+      expect(result).not.toHaveProperty('sourceCode');
+      expect(ops.run).toHaveBeenCalledTimes(1);
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('answers a missing order like another member’s', async () => {
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      ops.run.mockResolvedValue(notFound404);
+      const result = await executor.call(returnCall());
+      expect(result).toMatchObject({
+        ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+        owner: { method: 'check', result: null },
+        calls: [{ purpose: 'owner_check', outcome: 'failed', status: 404 }],
+      });
+      expect(result).not.toHaveProperty('sourceCode');
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('passes any other lookup failure through and keeps the write retryable', async () => {
+      const failure503 = {
+        kind: 'failed',
+        code: 'HTTP_5XX',
+        message: 'HTTP 503',
+        requestSent: true,
+        status: 503,
+      };
+      const direct = setup([ownedLookup, returnWithCheck()]);
+      direct.ops.run.mockResolvedValue(failure503);
+      const expected = failurePart(await direct.executor.call(lookupCall()));
+
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      ops.run.mockResolvedValue(failure503);
+      const result = await executor.call(returnCall());
+      expect(failurePart(result)).toEqual(expected);
+      expect(expected.errorClass).toBe('unavailable');
+      expect(result).toMatchObject({
+        effect: 'create',
+        calls: [{ purpose: 'owner_check', outcome: 'failed', status: 503 }],
+      });
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('carries the source of $input arguments into the lookup', async () => {
+      const { executor, ops } = setup([ownedLookup, returnWithCheck()]);
+      const result = await executor.call(
+        returnCall({ args: args({ orderNo: 'A-1' }, 'llm-composed') }),
+      );
+      // 조회 계약의 orderId 는 참조 필드라서 주 인자의 출처(llm-composed)로 막힌다.
+      expect(failureOf(result)).toEqual({
+        errorClass: 'invalid_input',
+        code: 'SOP_TOOL_INVALID_INPUT',
+      });
+      expect(ops.run).not.toHaveBeenCalled();
+    });
+
+    it('does not check the source of literal and principal arguments', async () => {
+      const byLiteral = returnWithCheck({
+        check: 'orders.get',
+        params: { orderId: 'A-1' },
+      });
+      const { executor, ops } = setup([ownedLookup, byLiteral]);
+      ops.run
+        .mockResolvedValueOnce(
+          respond({ order: { status: 'paid', member: 'member-1' } }),
+        )
+        .mockResolvedValueOnce(respond({ id: 'r-1' }, 201));
+      expect(
+        await executor.call(
+          returnCall({ args: args({ orderNo: 'A-1' }, 'user-classified') }),
+        ),
+      ).toMatchObject({ ok: true, owner: { result: 'matched' } });
+      expect(ops.run.mock.calls[0][0].request.url).toBe('/orders/A-1');
+    });
+
+    it('sends the lookup for real in dry-run and mocks only the write', async () => {
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      ops.run
+        .mockResolvedValueOnce(
+          respond({ order: { status: 'paid', member: 'member-1' } }),
+        )
+        .mockResolvedValueOnce({ kind: 'mocked', wouldHaveCalled: {} });
+      const result = await executor.call(returnCall({ dryRun: true }));
+      expect(result).toMatchObject({
+        ok: true,
+        output: { returnId: 'dry-run' },
+        dryRun: true,
+        calls: [
+          { purpose: 'owner_check', outcome: 'response' },
+          { purpose: 'main', outcome: 'mocked' },
+        ],
+      });
+      expect(ops.run.mock.calls[0][0].request.method).toBe('GET');
+      expect(ops.run.mock.calls[0][1]).toMatchObject({ dryRun: 'writes' });
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('runs the lookup again before replaying a recorded write', async () => {
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      ledger.start.mockResolvedValue({
+        kind: 'replay',
+        output: { returnId: 'r-1' },
+      });
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 'member-1' } }),
+      );
+      expect(await executor.call(returnCall())).toMatchObject({
+        ok: true,
+        replayed: true,
+        calls: [{ purpose: 'owner_check' }],
+      });
+      expect(ops.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops a lookup that runs into the deadline as TIMEOUT and keeps its calls', async () => {
+      const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
+      const controller = new AbortController();
+      ops.run.mockImplementation(async () => {
+        controller.abort(new DOMException('deadline', 'TimeoutError'));
+        return respond({ order: { status: 'paid', member: 'member-1' } });
+      });
+      const result = await executor.call(
+        returnCall({ signal: controller.signal }),
+      );
+      expect(result).toMatchObject({
+        code: 'SOP_TOOL_TIMEOUT',
+        calls: [{ purpose: 'owner_check', outcome: 'response' }],
+      });
+      expect(ops.run).toHaveBeenCalledTimes(1);
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('combinations that cannot be used', () => {
+    const plainRead = makeTool({
+      id: 'plain.read',
+      input: { orderId: { kind: 'string' } },
+      binding: { ...httpGetOrder },
+    } as Partial<ProcedureBookTool>);
+    const nestedRead = makeTool({
+      id: 'nested.read',
+      input: { orderId: { kind: 'string' } },
+      binding: { ...httpGetOrder, owner: { check: 'orders.get' } },
+    } as Partial<ProcedureBookTool>);
+
+    it.each([
+      ['a write that checks by owner.path', { path: 'member' }],
+      ['owner.check against a missing contract', { check: 'nope' }],
+      ['owner.check against itself', { check: 'orders.createReturn' }],
+      ['owner.check against a write', { check: 'return_request' }],
+      [
+        'owner.check against a read without owner.path',
+        { check: 'plain.read' },
+      ],
+      ['owner.check two levels deep', { check: 'nested.read' }],
+    ])('refuses %s without sending', async (_label, owner) => {
+      const { executor, ops, ledger } = setup([
+        ownedLookup,
+        returnTool,
+        plainRead,
+        nestedRead,
+        returnWithCheck(owner),
+      ]);
+      expect(await executor.call(returnCall())).toMatchObject({
+        code: 'SOP_TOOL_BINDING_INVALID',
+        owner: { required: true },
+        calls: [],
+      });
+      expect(ops.run).not.toHaveBeenCalled();
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('refuses owner.path on a write that is not an owner contract', async () => {
+      const publicWrite = makeTool({
+        ...returnWithCheck({ path: 'member' }),
+        access: 'public',
+      });
+      const { executor, ops } = setup([publicWrite]);
+      expect(failureOf(await executor.call(returnCall())).code).toBe(
+        'SOP_TOOL_BINDING_INVALID',
+      );
+      expect(ops.run).not.toHaveBeenCalled();
+    });
+
+    it('checks principal before the combination', async () => {
+      const { executor } = setup([returnWithCheck({ path: 'member' })]);
+      expect(
+        await executor.call(returnCall({ principal: null })),
+      ).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { result: 'no_principal' },
+      });
+    });
   });
 });

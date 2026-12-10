@@ -12,13 +12,18 @@ import {
 import { isDeadlineSignal } from '../../../nodes/integration/_ops/op-deadline';
 import type { Integration } from '../../integrations/entities/integration.entity';
 import { IntegrationsService } from '../../integrations/integrations.service';
-import type { ProcedureBookTool } from '../book';
+import type {
+  CompiledProcedureBook,
+  ProcedureBookBinding,
+  ProcedureBookTool,
+} from '../book';
 import { classifyOpFailure, ledgerStateForFailure } from './classify';
 import {
   checkToolInput,
   mapToolOutput,
   mockToolOutput,
   referenceFieldNames,
+  type ToolOutputMapping,
 } from './field-spec';
 import {
   buildHttpRequest,
@@ -31,6 +36,14 @@ import { sopToolFailure } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';
 import { actionKeyString, targetKeyString } from './sop-tool-keys';
 import { SopToolLedger } from './sop-tool-ledger';
+import {
+  effectivePrincipal,
+  findBindingConflict,
+  ownerCheckArgs,
+  ownerMatchesAt,
+  principalRoles,
+  type OwnerCheckArgs,
+} from './sop-tool-owner';
 import type {
   SopToolCall,
   SopToolCallRecord,
@@ -59,16 +72,25 @@ interface MainCallPlan {
   fromExpression: boolean;
 }
 
+/** 바인딩의 소유자 확인(`owner`). */
+type BindingOwner = NonNullable<ProcedureBookBinding['owner']>;
+
+/** 사전 조회(`owner.check`)로 조회 계약을 부를 때 주 호출이 넘기는 값. */
+interface OwnerLookup {
+  /** 주 계약과 같은 승인 버전. 다시 읽지 않는다. */
+  compiled: CompiledProcedureBook;
+  /** 참조 필드 출처 검사를 하지 않는 인자 이름. `$principal.userId` · 리터럴로 만든 인자다. */
+  trusted: ReadonlySet<string>;
+}
+
 /**
  * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)으로 부른다.
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
- * 0단계(CLE-T-M8YBBM) 범위는 HTTP 바인딩의 계약 찾기 · principal 필요 판정 · 역할 · 입력 매핑 · dry-run 값 전달 ·
- * 실행 층 호출 · 호출 기록 · 응답 매핑이다. 아래는 뒤 Task 가 채운다.
+ * 0단계 범위는 HTTP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 · 실행 층 호출 · 호출 기록 ·
+ * 응답 매핑이다(CLE-T-M8YBBM, 소유권은 CLE-T-TZSGP3). 아래는 뒤 Task 가 채운다.
  *
- * - 소유권 확인(`owner.path` · `owner.check`)과 쓸 수 없는 조합: CLE-T-TZSGP3. 그 전까지 소유자 확인이 필요한 계약은
- *   보내지 않고 `auth`(`SOP_TOOL_BINDING_INVALID`)로 막는다. 확인 없이 남의 데이터가 나가지 않게 하려는 것이다.
- * - Cafe24 · MakeShop 바인딩 실행: CLE-T-FKZKNT. 그 전까지 `auth`(`SOP_TOOL_BINDING_INVALID`)다.
+ * - Cafe24 · MakeShop 바인딩 실행과 MakeShop 의 쓸 수 없는 조합: CLE-T-FKZKNT. 그 전까지 `auth`(`SOP_TOOL_BINDING_INVALID`)다.
  * - 회원 ID 출처 확인: CLE-T-YY1VMH. 대상 잠금: CLE-T-VXAXDN. 클레임 상태 확인: CLE-T-R9X1TJ.
  * - 안내 문서 검색(`returns: guides`): CLE-T-WDW5KH. 그 전까지 `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)다.
  *
@@ -94,7 +116,7 @@ export class SopToolExecutor {
   async call(call: SopToolCall): Promise<SopToolResult> {
     const run = new ToolRun(call);
     try {
-      return await this.execute(call, run);
+      return await this.execute(call, run, null);
     } catch (err) {
       if (err instanceof DeadlineReached) {
         return run.fail(sopToolFailure('SOP_TOOL_TIMEOUT'));
@@ -103,20 +125,21 @@ export class SopToolExecutor {
     }
   }
 
+  /**
+   * 7단계를 차례로 한다. `lookup` 이 있으면 주 호출의 사전 조회로 부른 조회 계약이다.
+   * 실행 키가 없는 읽기 호출이고 주 계약과 같은 승인 버전을 쓴다.
+   */
   private async execute(
     call: SopToolCall,
     run: ToolRun,
+    lookup: OwnerLookup | null,
   ): Promise<SopToolResult> {
     // ── 1단계 계약과 연결 찾기 ──
-    let tool: ProcedureBookTool | undefined;
-    let referenceFields: Set<string>;
+    let compiled: CompiledProcedureBook | null;
     try {
-      const compiled = await this.contracts.find(
-        call.workspaceId,
-        call.bookVersionId,
-      );
-      tool = compiled?.tools.find((t) => t.id === call.contractId);
-      referenceFields = referenceFieldNames(compiled?.ontology);
+      compiled =
+        lookup?.compiled ??
+        (await this.contracts.find(call.workspaceId, call.bookVersionId));
     } catch (err) {
       this.logger.error(
         `procedure book version read failed: ${errorMessage(err)}`,
@@ -124,7 +147,12 @@ export class SopToolExecutor {
       return run.fail(sopToolFailure('SOP_TOOL_UNAVAILABLE'));
     }
     run.checkSignal();
-    if (!tool) return run.fail(sopToolFailure('SOP_TOOL_CONTRACT_NOT_FOUND'));
+    const tool = compiled?.tools.find((t) => t.id === call.contractId);
+    if (!compiled || !tool) {
+      return run.fail(sopToolFailure('SOP_TOOL_CONTRACT_NOT_FOUND'));
+    }
+    const referenceFields = referenceFieldNames(compiled.ontology);
+    for (const name of lookup?.trusted ?? []) referenceFields.delete(name);
     run.effect = tool.type;
 
     const write = tool.type !== 'read';
@@ -139,29 +167,41 @@ export class SopToolExecutor {
     const connection = call.connections[binding.service];
     if (!connection) return run.fail(sopToolFailure('SOP_TOOL_NO_CONNECTION'));
 
-    // ── 2단계 역할 · 소유권 ──
+    // ── 2단계 역할 · 소유권. 순서는 `CLE-SOP-TOOL-OWNER` 「2단계 순서」다 ──
+    const principal = effectivePrincipal(call.principal);
     run.owner.required = tool.access === 'owner';
+    run.owner.method = ownerMethodOf(binding.owner);
     if (
       (tool.access === 'owner' || bindingUsesPrincipal(binding)) &&
-      call.principal === null
+      principal === null
     ) {
       run.owner.result = 'no_principal';
       return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
     }
+    // 회원 ID 출처 확인(Cafe24 바인딩)은 이 자리에 들어간다(CLE-T-YY1VMH).
     if (tool.requiredRoles.length > 0) {
-      // 1단계 범위의 역할은 customer 하나다. principal 이 있으면 붙고 없으면 역할이 없다.
-      const roles = call.principal ? ['customer'] : [];
+      const roles = principalRoles(principal);
       if (!tool.requiredRoles.some((role) => roles.includes(role))) {
         return run.fail(sopToolFailure('SOP_TOOL_ROLE_DENIED'));
       }
     }
-    if (tool.access === 'owner' || binding.owner !== undefined) {
-      // 소유권 확인은 CLE-T-TZSGP3 이 만든다. 그 전까지 확인 없이 보내지 않는다.
+    const conflict = findBindingConflict(tool, binding, compiled.tools);
+    if (conflict !== null) {
+      this.logger.warn(
+        `sop tool binding invalid: contract=${tool.id} reason=${conflict}`,
+      );
       return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
     }
     if (binding.service !== 'http') {
       // Cafe24 · MakeShop 바인딩 실행은 CLE-T-FKZKNT 가 만든다.
       return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
+    }
+    if (binding.owner?.check !== undefined) {
+      const refused = await this.checkOwner(call, run, tool, compiled, {
+        check: binding.owner.check,
+        params: binding.owner.params ?? {},
+      });
+      if (refused) return refused;
     }
 
     // ── 3단계 입력 매핑과 규격 검사 ──
@@ -175,7 +215,7 @@ export class SopToolExecutor {
     const valueCtx: ValueExpressionContext = {
       inputFields: new Set(Object.keys(tool.input)),
       input: checked.input,
-      principalUserId: call.principal?.userId ?? null,
+      principalUserId: principal?.userId ?? null,
     };
     let target: HttpOpTarget;
     try {
@@ -322,11 +362,33 @@ export class SopToolExecutor {
       );
       return run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
     }
-    let mapped: ReturnType<typeof mapToolOutput>;
+
+    // 6단계 2: `owner.path` 대조는 출력 매핑보다 먼저다. 단건은 응답 본문이, 목록은 행 항목이 뿌리다.
+    // 쓰기 계약의 `owner.path` 는 2단계가 막았으므로 여기 닿는 것은 읽기 응답뿐이다.
+    const ownerPath = binding.owner?.path;
+    const userId = effectivePrincipal(call.principal)?.userId ?? null;
+    const filterRows = ownerPath !== undefined && binding.rows !== undefined;
+    let mapped: ToolOutputMapping;
     try {
-      mapped = mapToolOutput(tool, binding, body.body);
+      if (ownerPath !== undefined && !filterRows) {
+        const matched = ownerMatchesAt(body.body, ownerPath, userId);
+        run.owner.result = matched ? 'matched' : 'mismatched';
+        // 남의 대상은 없는 대상과 같은 결과다. 응답은 버리고 출력을 만들지 않는다.
+        if (!matched) return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
+      }
+      mapped = mapToolOutput(
+        tool,
+        binding,
+        body.body,
+        filterRows
+          ? (item) => ownerMatchesAt(item, ownerPath, userId)
+          : undefined,
+      );
     } catch (err) {
       if (err instanceof SopBindingInvalidError) {
+        this.logger.warn(
+          `sop tool binding invalid: contract=${tool.id} reason=${err.message}`,
+        );
         return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
       }
       throw err;
@@ -337,7 +399,85 @@ export class SopToolExecutor {
       );
       return run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
     }
-    return run.succeed(mapped.output, false);
+    if (filterRows) {
+      const kept = (mapped.output.rows as unknown[]).length;
+      // 한 행이라도 뺐으면 mismatched 다. 행이 없어 견준 것이 없으면 null 이다(「목록의 소유권」).
+      run.owner.result =
+        mapped.droppedRows > 0 ? 'mismatched' : kept > 0 ? 'matched' : null;
+    }
+    return run.succeed(mapped.output, false, mapped.droppedRows);
+  }
+
+  /**
+   * 2단계 5번 사전 조회(`CLE-SOP-TOOL-OWNER` 「사전 조회」). 조회 계약을 같은 principal · 연결 맵 · dry-run 여부 ·
+   * 신호로 부르고 실행 키는 넘기지 않는다. 조회 계약도 자기 7단계를 모두 거친다.
+   *
+   * @returns 주 호출을 멈출 실패 결과. 소유자가 맞으면 null 이고 주 계약의 3단계로 간다.
+   */
+  private async checkOwner(
+    call: SopToolCall,
+    run: ToolRun,
+    tool: ProcedureBookTool,
+    compiled: CompiledProcedureBook,
+    owner: { check: string; params: NonNullable<BindingOwner['params']> },
+  ): Promise<SopToolResult | null> {
+    let lookupArgs: OwnerCheckArgs;
+    try {
+      lookupArgs = ownerCheckArgs(
+        owner.params,
+        tool,
+        call.args,
+        effectivePrincipal(call.principal)?.userId ?? null,
+      );
+    } catch (err) {
+      if (!(err instanceof SopBindingInvalidError)) throw err;
+      this.logger.warn(
+        `sop tool binding invalid: contract=${tool.id} reason=${err.message}`,
+      );
+      return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
+    }
+
+    const lookupCall: SopToolCall = {
+      workspaceId: call.workspaceId,
+      bookVersionId: call.bookVersionId,
+      contractId: owner.check,
+      args: lookupArgs.args,
+      principal: call.principal,
+      connections: call.connections,
+      dryRun: call.dryRun,
+      signal: call.signal,
+      nodeExecutionId: call.nodeExecutionId,
+      workflowId: call.workflowId,
+      nodeId: call.nodeId,
+    };
+    const lookupRun = new ToolRun(lookupCall);
+    let result: SopToolResult;
+    try {
+      result = await this.execute(lookupCall, lookupRun, {
+        compiled,
+        trusted: lookupArgs.trusted,
+      });
+    } finally {
+      // 조회의 외부 호출은 주 결과에 남긴다. 조회가 시한으로 끊겨 던져도 이미 보낸 호출은 남긴다.
+      run.calls.push(
+        ...lookupRun.calls.map((record) => ({
+          ...record,
+          purpose: 'owner_check' as const,
+        })),
+      );
+    }
+
+    run.owner.result = result.owner.result;
+    if (result.ok) {
+      // 목록 조회 계약이 행을 모두 빼거나 빈 목록이면 소유자를 확인하지 못한 것이다. 없는 대상과 같이 끝낸다.
+      if (result.owner.result === 'matched') return null;
+      return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
+    }
+    if (result.errorClass === 'not_found') {
+      return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
+    }
+    // 그 밖의 실패는 조회 결과의 분류 · 코드를 그대로 돌려준다. 호출 기록을 만들기 전이라 다시 불러도 된다.
+    return run.fail(failureOf(result));
   }
 
   /**
@@ -427,12 +567,16 @@ class ToolRun {
     return { ...failure, ...this.common() };
   }
 
-  succeed(output: Record<string, unknown>, replayed: boolean): SopToolResult {
+  succeed(
+    output: Record<string, unknown>,
+    replayed: boolean,
+    droppedRows = 0,
+  ): SopToolResult {
     const success: SopToolSuccess = {
       ok: true,
       output,
       replayed,
-      droppedRows: 0,
+      droppedRows,
     };
     return { ...success, ...this.common() };
   }
@@ -446,6 +590,31 @@ class ToolRun {
       calls: [...this.calls],
     };
   }
+}
+
+/** 바인딩 `owner` 의 확인 방법(「확인 방법」 표). */
+function ownerMethodOf(
+  owner: BindingOwner | undefined,
+): SopToolOwner['method'] {
+  if (owner?.check !== undefined) return 'check';
+  if (owner?.path !== undefined) return 'path';
+  return null;
+}
+
+/** 실패 결과에서 실패 부분만 떼어 낸다. 공통 필드(`owner` · `calls` 등)는 받는 쪽이 자기 것을 붙인다. */
+function failureOf(result: SopToolFailure): SopToolFailure {
+  return {
+    ok: false,
+    errorClass: result.errorClass,
+    code: result.code,
+    message: result.message,
+    ...(result.sourceCode !== undefined
+      ? { sourceCode: result.sourceCode }
+      : {}),
+    ...(result.retryAfterMs !== undefined
+      ? { retryAfterMs: result.retryAfterMs }
+      : {}),
+  };
 }
 
 function acquireFailure(code: string, message: string): OpFailure {
