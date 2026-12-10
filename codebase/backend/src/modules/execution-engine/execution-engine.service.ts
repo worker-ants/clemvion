@@ -58,6 +58,12 @@ import {
   EXECUTION_ADMISSION_RETRY_DELAY_MS,
 } from './execution-limits';
 import { ContinuationBusService } from './continuation/continuation-bus.service';
+import { verifiedPrincipalOf } from '../../nodes/core/trigger-identity';
+import {
+  pickSopCheckpointFields,
+  readSopCheckpoint,
+} from '../../nodes/ai/sop-agent/sop-agent-checkpoint';
+import { sopAgentNodeMetadata } from '../../nodes/ai/sop-agent/sop-agent.schema';
 import {
   StuckExecutionRecoveryService,
   type StuckRecoveryEnginePort,
@@ -550,6 +556,9 @@ function readValidCheckpoint(
   return checkpoint as Record<string, unknown>;
 }
 
+/** SOP 에이전트 노드 타입. 노드 메타데이터가 정본이다. */
+const SOP_AGENT_NODE_TYPE = sopAgentNodeMetadata.type;
+
 /**
  * `_resumeCheckpoint` 저장·재개 허용 노드 타입 allow-list (spec §1.3 합집합).
  * 새 멀티턴 타입 추가 시 이 한 곳만 갱신하면 3개 가드 모두 반영된다.
@@ -557,6 +566,8 @@ function readValidCheckpoint(
 const CHECKPOINT_ELIGIBLE_NODE_TYPES = new Set([
   'ai_agent',
   'information_extractor',
+  // SOP 에이전트 노드 — 체크포인트 필드는 `SOP_CHECKPOINT_KEYS` (CLE-NODE-SOP-EXEC 「재개 체크포인트」).
+  SOP_AGENT_NODE_TYPE,
 ]);
 
 /**
@@ -6054,6 +6065,22 @@ export class ExecutionEngineService
     if (!('rawConfig' in resumeState)) {
       resumeState.rawConfig = Object.freeze({ ...rawNodeConfig });
     }
+    if (node.type === SOP_AGENT_NODE_TYPE) {
+      // runner 상태 형식이 다르거나 상태를 읽을 수 없으면 턴을 돌리지 않는다. 던지면 재개 관문이
+      // `RESUME_INCOMPATIBLE_STATE` 로 정리한다(CLE-NODE-SOP-EXEC 「턴 처리」 1단계).
+      if (!readSopCheckpoint(resumeState)) {
+        throw new Error(
+          `SOP resume state is unreadable (sopStateVersion=${String(
+            resumeState.sopStateVersion,
+          )})`,
+        );
+      }
+      // principal 과 평가한 노드 설정은 체크포인트에 없다. 재개할 때마다 실행 입력과 노드 설정에서 다시 만든다.
+      resumeState.principal = verifiedPrincipalOf(
+        context.triggerData?.identity,
+      );
+      resumeState.sopNodeConfig = { ...resolvedConfig };
+    }
 
     // 마지막 user message 를 replay 해 실패했던 LLM turn 을 재실행. lastUserMessage
     // 가 없으면 (옛 _retryState 호환) replay 없이 정상 wait loop 진입 — 그 경우
@@ -6157,6 +6184,9 @@ export class ExecutionEngineService
       partialResult: s.partialResult ?? {},
       collectionRetryCount: s.collectionRetryCount ?? 0,
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
+      // SOP 에이전트 노드 고유 필드 — runner 상태 형식 버전이 있을 때만 싣는다. ai_agent · IE 체크포인트
+      // 모양은 그대로다(CLE-NODE-SOP-EXEC 「재개 체크포인트」).
+      ...(s.sopStateVersion !== undefined ? pickSopCheckpointFields(s) : {}),
     };
   }
 
@@ -6583,6 +6613,11 @@ export class ExecutionEngineService
         nodeExecutionId: nodeExecution.id,
         nodeLabel: node.label ?? '',
         nodeType: node.type,
+        // SOP 에이전트 노드에만 검증된 고객을 넘긴다. 핸들러는 triggerData 를 직접 읽지 않는다
+        // (CLE-EXEC-CONTEXT 규칙 3, CLE-NODE-SOP-EXEC 「턴 맥락」).
+        ...(node.type === SOP_AGENT_NODE_TYPE
+          ? { principal: verifiedPrincipalOf(context.triggerData?.identity) }
+          : {}),
       };
 
       // Execute with potential retry

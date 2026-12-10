@@ -87,3 +87,35 @@ export function isTriggerIdentity(value: unknown): value is TriggerIdentity {
   }
   return true;
 }
+
+/**
+ * 검증된 고객. 엔진이 SOP 에이전트 노드 핸들러 맥락의 `principal` 필드로 넘긴다
+ * ([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
+ */
+export interface VerifiedPrincipal {
+  userId: string;
+  method: 'hmac';
+  /** `identity.source` 를 그대로 옮긴 회원 ID 출처. 출처가 없으면 `null` 이다. */
+  source: TriggerIdentitySource | null;
+}
+
+/**
+ * 실행 입력의 최상위 `identity` 에서 검증된 고객을 만든다. `verified` 가 `true` 이고 회원 ID 가 비지 않은 문자열이며 검증
+ * 방식이 `hmac` 일 때만 값을 만들고, 그 밖에는 `null` 이다. 서버가 검증한 결과만 옮기고 요청 본문 · 헤더는 읽지 않는다.
+ */
+export function verifiedPrincipalOf(
+  identity: unknown,
+): VerifiedPrincipal | null {
+  if (!isTriggerIdentity(identity) || identity.verified !== true) return null;
+  if (typeof identity.userId !== 'string' || identity.userId === '') {
+    return null;
+  }
+  if (identity.method !== 'hmac') return null;
+  return {
+    userId: identity.userId,
+    method: 'hmac',
+    source: identity.source
+      ? { service: identity.source.service, mallId: identity.source.mallId }
+      : null,
+  };
+}

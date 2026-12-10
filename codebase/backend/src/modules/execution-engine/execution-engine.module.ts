@@ -60,6 +60,7 @@ import { integrationOpsProvider } from '../../nodes/integration/_ops/integration
 import { NodeBootstrapService } from './node-bootstrap.service';
 import { ShutdownStateService } from './shutdown/shutdown-state.service';
 import { DEFAULT_GRACE_MS } from './shutdown/shutdown.constants';
+import { SopNodeModule } from '../sop/node/sop-node.module';
 
 @Module({
   imports: [
@@ -87,6 +88,8 @@ import { DEFAULT_GRACE_MS } from './shutdown/shutdown.constants';
     MakeshopModule,
     McpModule,
     NotificationsModule,
+    // SOP 에이전트 노드 런타임 — 노드 핸들러 의존성 `sopNodeRuntime` (CLE-NODE-SOP-EXEC).
+    SopNodeModule,
     BullModule.registerQueue({ name: BACKGROUND_EXECUTION_QUEUE }),
     // Phase 2 (workflow-resumable-execution) — durable continuation 영속 큐.
     // SoT: spec/5-system/4-execution-engine.md §7.4 / §9.3.

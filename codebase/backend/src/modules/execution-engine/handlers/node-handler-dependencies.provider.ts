@@ -13,6 +13,7 @@ import { ExecutionEventEmitter } from '../events/execution-event-emitter.service
 import { ConversationThreadService } from '../conversation-thread/conversation-thread.service';
 import { AgentMemoryService } from '../../agent-memory/agent-memory.service';
 import { IntegrationCacheBus } from '../../../common/redis/integration-cache-bus.service';
+import { SopNodeRuntime } from '../../sop/node/sop-node-runtime';
 
 /**
  * 노드 핸들러 (`NodeComponentRegistry.bootstrap`) 에 전달되는 런타임 의존성을
@@ -48,6 +49,8 @@ export class NodeHandlerDependenciesProvider {
     private readonly integrationCacheBus?: IntegrationCacheBus,
     @Optional()
     private readonly integrationOps?: IntegrationOps,
+    @Optional()
+    private readonly sopNodeRuntime?: SopNodeRuntime,
   ) {}
 
   /**
@@ -69,6 +72,7 @@ export class NodeHandlerDependenciesProvider {
       agentMemoryService: this.agentMemoryService,
       integrationCacheBus: this.integrationCacheBus,
       integrationOps: this.integrationOps,
+      sopNodeRuntime: this.sopNodeRuntime,
     };
   }
 }

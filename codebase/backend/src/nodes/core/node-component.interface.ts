@@ -354,6 +354,9 @@ export interface HandlerDependencies {
   /** 통합 operation 실행 층(CLE-NODE-INT-COMMON-OPS). AI 에이전트의 Cafe24 · MakeShop 브리지가 쓴다.
    *  다른 핸들러는 무시. Optional — 미주입(레거시 테스트 fixture)이면 두 브리지를 등록하지 않는다. */
   integrationOps?: import('../integration/_ops/integration-ops').IntegrationOps;
+  /** SOP 에이전트 노드 런타임(CLE-NODE-SOP-EXEC). 절차집 · 연결 확인과 runner 포트 조립을 맡는다. 다른 핸들러는 무시.
+   *  Optional — 미주입(레거시 테스트 fixture)이면 SOP 노드 실행이 분명한 에러로 끝난다. */
+  sopNodeRuntime?: import('../../modules/sop/node/sop-node-runtime').SopNodeRuntimePort;
 }
 
 /**
