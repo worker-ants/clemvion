@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "b57cac6045ad1c0de42191a8caa71d38aedec0083631f85397c13a9967e0a6ab"
+content_hash: "60e3c5fe330c0eac4ed840683c669b76858d148812ec36e89b812c6d5281ad19"
 read_as: "approved_fallback"
-task: "CLE-T-JYXQTF"
+task: "CLE-T-5HQCNT"
 source_paths: []
-mirror_sha256: "4ecc6aa6379c44bd31676d391c905d918f553ad2254a4fdf9359ad27faafb50e"
-etag: "sha256-62c7b71093a4452049e48bf288fdf846809c19ad60a6f3eb5799b80fa0b4039b"
+mirror_sha256: "c5e182f04e924670df1292bb6bf2150f2e8e82c2e3fdf74c0babbeb3afd167b6"
+etag: "sha256-41ec027010416aba4f05f6156fe294321cafffe5b25e6aea157bfd2ec38d05c9"
 ---
-> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 실행 · 확인 카드와 선택지 · 출력 · 「절차 추적」 탭 · 그래프 경고 판정은 미구현)
+> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행 · 확인 카드와 선택지 · 출력 · 「절차 추적」 탭은 미구현)
 
 ## 개요
 
@@ -155,10 +155,10 @@ flowchart TD
 - REQ-SOPNODE-007 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL 턴당 이동 한도 1~50(기본 10), 최대 턴 0~200(기본 30, 0 은 제한 없음), 도구 호출 시한 5~120초(기본 30)의 정수만 받는다
 - REQ-SOPNODE-008 WHEN 노드 설정에 표현식이 있으면 THE SYSTEM SHALL 모델 ID 두 필드에서만 평가하고 절차집 · 연결 · 모델 설정 · 한도 필드는 리터럴로만 받는다
 - REQ-SOPNODE-009 WHEN 절차집이 비어 있는 노드가 있으면 THE SYSTEM SHALL 캔버스에 미설정 경고를 띄우고 실행 전 검증에서 막는다
-- REQ-SOPNODE-010 WHEN 워크플로우를 저장할 때 절차집이 지워졌거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 연결의 권한이 바인딩 operation 에 모자라면 THE SYSTEM SHALL 저장은 받고 노드별 경고를 응답에 싣는다 (미구현)
+- REQ-SOPNODE-010 WHEN 워크플로우를 저장할 때 절차집이 지워졌거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 연결의 권한이 바인딩 operation 에 모자라면 THE SYSTEM SHALL 저장은 받고 노드별 경고를 응답에 싣는다
 - REQ-SOPNODE-011 WHEN 노드 설정을 저장하거나 워크플로우를 복제 · 가져오기 · 복원하면 THE SYSTEM SHALL 절차집 ID 와 `connections` 의 통합 ID 를 통합 참조 규칙대로 검사하거나 비운다
 - REQ-SOPNODE-012 WHEN 노드를 캔버스에 그리면 THE SYSTEM SHALL 출력 포트 `completed` · `handoff` · `user_ended` · `max_turns` · `error` 다섯 개를 늘 보이고 동적 포트를 두지 않는다
-- REQ-SOPNODE-043 WHEN 워크플로우를 저장할 때 SOP 에이전트 노드가 읽는 절차집 최신 승인 버전에 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있고 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 그 `integrationId` 가 노드의 Cafe24 연결과 다르면 THE SYSTEM SHALL 저장은 받고 그 노드의 그래프 경고 하나를 응답에 실으며 실행도 막지 않는다 (미구현)
+- REQ-SOPNODE-043 WHEN 워크플로우를 저장할 때 SOP 에이전트 노드가 읽는 절차집 최신 승인 버전에 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있고 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 그 `integrationId` 가 노드의 Cafe24 연결과 다르면 THE SYSTEM SHALL 저장은 받고 그 노드의 그래프 경고 하나를 응답에 실으며 실행도 막지 않는다
 
 ### 실행
 
@@ -229,6 +229,7 @@ flowchart TD
 - `codebase/backend/src/nodes/ai/sop-agent/` 출력 빌더 (미구현)
 - `codebase/backend/src/nodes/ai/index.ts` `AI_COMPONENTS`
 - `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증. 설정 모양과 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL 을 본다
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 그래프 경고 판정, `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts` 판정용 조회
 - `codebase/backend/src/modules/integrations/node-integration-refs.ts` 통합 참조 목록 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` 절차집 참조 판정, 프런트 사본 `codebase/frontend/src/lib/integrations/node-integration-refs.ts`
 - `codebase/backend/src/modules/execution-engine/` 대기 표면 `sop_confirmation`, 재개 · park registry, 체크포인트 허용 목록 (미구현)
 - `codebase/backend/src/modules/external-interaction/` 외부 경로의 대기 표면 합치기 (미구현)
