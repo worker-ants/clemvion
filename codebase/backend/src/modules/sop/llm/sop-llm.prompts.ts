@@ -1,0 +1,292 @@
+/**
+ * SOP LLM 연산의 프롬프트. 근거: NERV `CLE-SOP-TURN-LLM` 「프롬프트 언어」 · 「응답 작성」.
+ *
+ * - 지시문(system)은 영어다. 판정 이유는 한국어로 쓰게 하고, 작성은 답할 언어를 따로 정한다.
+ * - 절차집 문장과 고객 메시지 · 대화 기록은 원문 그대로 사용자 메시지(user)에 넣는다.
+ * - 지시문은 코드와 함께 배포한다. 워크스페이스가 고칠 수 없다.
+ * - 추적에는 프롬프트 이름 · 버전과 지시문 본문 해시(SHA-256 앞 12자)를 남긴다. 해시는 입력과 무관하다.
+ *   지시문을 고치면 버전을 올린다.
+ * - 프롬프트에는 스펙이 정한 입력만 넣는다. 실행 귀속 값 같은 것은 넣지 않는다.
+ */
+import { createHash } from 'node:crypto';
+import type {
+  SopClassifyPurpose,
+  SopClassifyRequest,
+  SopComposePurpose,
+  SopComposeRequest,
+  SopExtractRequest,
+  SopJudgePurpose,
+  SopJudgeRequest,
+  SopLlmFocus,
+} from '../runner/sop-runner.ports';
+import type { SopHistoryEntry } from '../runner/sop-runner.types';
+import { SOP_NONE_OPTION } from './sop-llm.output';
+
+export interface SopPrompt {
+  /** 추적의 `promptVersion`. `<이름>@<버전>` */
+  version: string;
+  /** 지시문 본문 SHA-256 앞 12자 */
+  hash: string;
+  /** 지시문(system 메시지) */
+  system: string;
+}
+
+function prompt(name: string, version: number, lines: string[]): SopPrompt {
+  const system = lines.join('\n');
+  return {
+    version: `${name}@${version}`,
+    hash: createHash('sha256').update(system).digest('hex').slice(0, 12),
+    system,
+  };
+}
+
+/* ─────────── 분류 ─────────── */
+
+const CLASSIFY_TASK: Record<SopClassifyPurpose, string> = {
+  concept: "Pick the topic that the customer's latest message is mainly about.",
+  procedure:
+    "The request in focus is about the topic shown. Pick the way of handling it that the customer's latest message asks for.",
+  choice_answer:
+    "The customer was asked to choose between options. Pick the option that the customer's latest message chooses.",
+  need: "Pick the candidate that the customer's latest message gives as the value asked for in the request in focus.",
+  list_pick:
+    "The customer was shown a list. Pick the item that the customer's latest message refers to.",
+};
+
+const CLASSIFY_RULES = [
+  'Rules:',
+  `- Answer only with a candidate id from the list. If no candidate fits, answer ${SOP_NONE_OPTION}.`,
+  '- Decide from the latest message. Use the conversation only to understand it.',
+  '- Do not guess what the customer did not say.',
+];
+
+const CLASSIFY_OTHERS_RULES = [
+  '- "others": the other candidates that the latest message also asks for, in the order they appear. Leave it empty if there are none.',
+  '- Candidates marked "primary only" never go in "others".',
+  '- "dependsOn": for each entry in "others", the id of another requested candidate that has to be handled first, or null.',
+];
+
+function classifyPrompt(
+  purpose: SopClassifyPurpose,
+  multi: boolean,
+): SopPrompt {
+  const format = multi
+    ? `{"primary": "<candidate id or ${SOP_NONE_OPTION}>", "others": [{"id": "<candidate id>", "dependsOn": "<candidate id or null>"}]}`
+    : `{"primary": "<candidate id or ${SOP_NONE_OPTION}>"}`;
+  return prompt(`sop.classify.${purpose}${multi ? '' : '.single'}`, 1, [
+    'You classify messages for a customer-support agent.',
+    CLASSIFY_TASK[purpose],
+    '',
+    ...CLASSIFY_RULES,
+    ...(multi ? CLASSIFY_OTHERS_RULES : []),
+    '',
+    'Output a single JSON object and nothing else:',
+    format,
+  ]);
+}
+
+const CLASSIFY_PROMPTS = new Map<string, SopPrompt>();
+
+export function sopClassifyPrompt(request: SopClassifyRequest): SopPrompt {
+  const key = `${request.purpose}:${request.multi}`;
+  let found = CLASSIFY_PROMPTS.get(key);
+  if (!found) {
+    found = classifyPrompt(request.purpose, request.multi);
+    CLASSIFY_PROMPTS.set(key, found);
+  }
+  return found;
+}
+
+export function sopClassifyInput(request: SopClassifyRequest): string {
+  const candidates = request.candidates.map((candidate) => {
+    const description = candidate.description
+      ? ` — ${candidate.description}`
+      : '';
+    const only = candidate.primaryOnly ? ' (primary only)' : '';
+    return `- ${candidate.id}: ${candidate.label}${description}${only}`;
+  });
+  candidates.push(`- ${SOP_NONE_OPTION}: none of the above`);
+  const sections = [historySection(request.history)];
+  if (request.focus) sections.push(focusSection(request.focus));
+  if (request.choiceContext) {
+    sections.push(
+      [
+        'Options shown to the customer:',
+        listOrNone(request.choiceContext.offered),
+        'Options already ruled out:',
+        listOrNone(request.choiceContext.excluded),
+      ].join('\n'),
+    );
+  }
+  sections.push(['Candidates:', ...candidates].join('\n'));
+  sections.push(latestMessageSection(request.utterance));
+  return sections.join('\n\n');
+}
+
+/* ─────────── 값 추출 ─────────── */
+
+const EXTRACT_PROMPT = prompt('sop.extract', 1, [
+  'You extract values from messages for a customer-support agent.',
+  "For each field listed, find the value that the customer's latest message gives for the request in focus.",
+  '',
+  'Rules:',
+  '- Use only what the customer wrote. Do not guess, infer, or fill in defaults. If the message does not give a value, use null.',
+  '- "value" must fit the field type: a string, a number, true or false, one of the listed values for enum, or free text for text.',
+  '- "quote": the exact part of the latest message that the value comes from, copied character for character. Use null if the value is not written in the message.',
+  '',
+  'Output a single JSON object and nothing else:',
+  '{"values": {"<field name>": {"value": <value or null>, "quote": "<exact text or null>"}}}',
+]);
+
+export function sopExtractPrompt(): SopPrompt {
+  return EXTRACT_PROMPT;
+}
+
+export function sopExtractInput(request: SopExtractRequest): string {
+  const fields = request.fields.map((field) => {
+    const values = field.type.values?.length
+      ? ` (one of: ${field.type.values.join(', ')})`
+      : '';
+    const description = field.description ? ` — ${field.description}` : '';
+    return `- ${field.name}: ${field.type.kind}${values}${description}`;
+  });
+  return [
+    historySection(request.history),
+    focusSection(request.focus),
+    ['Fields:', ...fields].join('\n'),
+    latestMessageSection(request.utterance),
+  ].join('\n\n');
+}
+
+/* ─────────── 판정 ─────────── */
+
+const JUDGE_TASK: Record<SopJudgePurpose, string> = {
+  semantic_value: 'Decide whether the value meets the condition.',
+  semantic_text:
+    'The value is a text written by an assistant, not by the customer. Decide whether it meets the condition.',
+  intent:
+    'Decide whether carrying out the request in focus with these values matches what the customer asked for.',
+};
+
+const JUDGE_PROMPTS = new Map<SopJudgePurpose, SopPrompt>();
+
+export function sopJudgePrompt(request: SopJudgeRequest): SopPrompt {
+  let found = JUDGE_PROMPTS.get(request.purpose);
+  if (!found) {
+    found = prompt(`sop.judge.${request.purpose}`, 1, [
+      'You check conditions for a customer-support agent.',
+      JUDGE_TASK[request.purpose],
+      '',
+      'Rules:',
+      '- Answer "true" or "false" only when the condition and the information given decide it. Otherwise answer "undecidable".',
+      '- Do not guess facts that are not given.',
+      '- Write "reason" in Korean, in one short sentence. A support staff member reads it.',
+      '',
+      'Output a single JSON object and nothing else:',
+      '{"verdict": "true" | "false" | "undecidable", "reason": "<one sentence in Korean>"}',
+    ]);
+    JUDGE_PROMPTS.set(request.purpose, found);
+  }
+  return found;
+}
+
+export function sopJudgeInput(request: SopJudgeRequest): string {
+  return [
+    historySection(request.history),
+    focusSection(request.focus),
+    `Condition:\n${request.question}`,
+    `Value:\n${valueText(request.value)}`,
+    latestMessageSection(request.utterance),
+  ].join('\n\n');
+}
+
+/* ─────────── 작성 ─────────── */
+
+const COMPOSE_TASK: Record<SopComposePurpose, string[]> = {
+  reply: [
+    'You write the message that a customer-support agent sends to the customer.',
+    'The materials list each request with its state, the values confirmed with the customer, tool results, guide documents, questions to ask, and refusals or handovers.',
+  ],
+  card_summary: [
+    'You write a short summary of the action that the customer is asked to confirm, in one or two sentences.',
+    'Do not say the action is done. It has not been carried out yet.',
+  ],
+  need_text: [
+    'You write the text for the value named in the materials, using the source values given and the conversation.',
+  ],
+};
+
+const COMPOSE_RULES = [
+  'Rules:',
+  '- Use only facts that are in the materials. Never write order numbers, dates, amounts, or other facts that are not there.',
+  '- Do not say an action is done unless the materials say it was carried out. Describe cancelled, handed-over, and waiting requests as they are.',
+  '- A value marked as written by the assistant (source "llm-composed") is not something the customer said. Do not present it as the customer\'s words.',
+  '- Use guide documents only for general guidance. Take facts about this customer only from tool results.',
+  "- Write in the language of the customer's last message. If there is no such message or its language is unclear, write in Korean.",
+  '- Output only the text, with no preface.',
+];
+
+const COMPOSE_PROMPTS = new Map<SopComposePurpose, SopPrompt>();
+
+export function sopComposePrompt(request: SopComposeRequest): SopPrompt {
+  let found = COMPOSE_PROMPTS.get(request.purpose);
+  if (!found) {
+    found = prompt(`sop.compose.${request.purpose}`, 1, [
+      ...COMPOSE_TASK[request.purpose],
+      '',
+      ...COMPOSE_RULES,
+    ]);
+    COMPOSE_PROMPTS.set(request.purpose, found);
+  }
+  return found;
+}
+
+export function sopComposeInput(request: SopComposeRequest): string {
+  const sections = [
+    historySection(request.history),
+    `Customer's last message:\n${request.lastCustomerMessage ?? '(none)'}`,
+    `Materials (JSON):\n${JSON.stringify(request.materials, null, 2)}`,
+  ];
+  if (request.maxLength !== undefined) {
+    sections.push(`Length limit: at most ${request.maxLength} characters.`);
+  }
+  if (request.rewriteReason) {
+    sections.push(
+      `Your previous text was rejected for this reason. Write it again:\n${request.rewriteReason}`,
+    );
+  }
+  return sections.join('\n\n');
+}
+
+/* ─────────── 공통 ─────────── */
+
+/** 대화 기록. runner 가 이미 최근 `SOP_HISTORY_MESSAGES` 개로 자른 것을 그대로 쓴다. */
+function historySection(history: SopHistoryEntry[]): string {
+  if (history.length === 0) return 'Conversation so far:\n(none)';
+  const lines = history.map((entry) => {
+    const input = entry.input ? ` (${entry.input})` : '';
+    return `${entry.role}${input}: ${entry.text}`;
+  });
+  return ['Conversation so far (oldest first):', ...lines].join('\n');
+}
+
+function focusSection(focus: SopLlmFocus): string {
+  const lines = [`Request in focus: ${focus.conceptLabel}`];
+  if (focus.procedureLabel) lines.push(`Procedure: ${focus.procedureLabel}`);
+  return lines.join('\n');
+}
+
+function latestMessageSection(utterance: string): string {
+  return `Customer's latest message:\n${utterance}`;
+}
+
+function listOrNone(items: string[]): string {
+  return items.length > 0
+    ? items.map((item) => `- ${item}`).join('\n')
+    : '(none)';
+}
+
+function valueText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value ?? null, null, 2);
+}
