@@ -8,7 +8,9 @@ import { editor as koEditor } from "@/lib/i18n/dict/ko/editor";
 import { editor as enEditor } from "@/lib/i18n/dict/en/editor";
 
 vi.mock("../../canvas/node-icon", () => ({
-  NodeIcon: ({ name }: { name: string }) => <span data-testid="node-icon">{name}</span>,
+  NodeIcon: ({ name }: { name: string }) => (
+    <span data-testid="node-icon">{name}</span>
+  ),
 }));
 
 const { addNodeFromPaletteMock } = vi.hoisted(() => ({
@@ -24,7 +26,11 @@ import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import type { NodeDefinition } from "@/lib/node-definitions";
 
-function makeNode(type: string, category: NodeDefinition["category"], label: string): NodeDefinition {
+function makeNode(
+  type: string,
+  category: NodeDefinition["category"],
+  label: string,
+): NodeDefinition {
   return {
     type,
     category,
@@ -46,8 +52,20 @@ beforeEach(() => {
     status: "ready",
     error: null,
     categories: [
-      { id: "trigger", label: "Trigger", icon: "Zap", color: "#F59E0B", order: 0 },
-      { id: "logic", label: "Logic", icon: "GitBranch", color: "#3B82F6", order: 1 },
+      {
+        id: "trigger",
+        label: "Trigger",
+        icon: "Zap",
+        color: "#F59E0B",
+        order: 0,
+      },
+      {
+        id: "logic",
+        label: "Logic",
+        icon: "GitBranch",
+        color: "#3B82F6",
+        order: 1,
+      },
       { id: "ai", label: "AI", icon: "Sparkles", color: "#10B981", order: 3 },
     ],
     order: ["manual_trigger", "if_else", "ai_agent"],
@@ -78,7 +96,9 @@ describe("NodePalette", () => {
     const triggerHeader = categoryHeaderByText("Trigger")!;
     const bullet = triggerHeader.querySelector("span.h-2.w-2");
     expect(bullet).toBeTruthy();
-    expect((bullet as HTMLElement).style.backgroundColor).toBe("rgb(245, 158, 11)");
+    expect((bullet as HTMLElement).style.backgroundColor).toBe(
+      "rgb(245, 158, 11)",
+    );
   });
 
   it("lists nodes under their category", () => {
@@ -109,7 +129,13 @@ describe("NodePalette", () => {
   it("omits categories not present in the store (no hardcoded list)", () => {
     useNodeDefinitionsStore.setState({
       categories: [
-        { id: "logic", label: "Logic", icon: "GitBranch", color: "#3B82F6", order: 1 },
+        {
+          id: "logic",
+          label: "Logic",
+          icon: "GitBranch",
+          color: "#3B82F6",
+          order: 1,
+        },
       ],
     });
     render(<NodePalette />);
@@ -182,9 +208,9 @@ describe("NodePalette — SOP 에이전트 도움말 (CLE-SOP 「어느 노드�
         "Does the conversation end by changing state, such as an order, reservation, or account?",
       ),
     ).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole("link").getAttribute("href"),
-    ).toBe("/docs/02-nodes/ai#which-node-should-i-start-with");
+    expect(within(dialog).getByRole("link").getAttribute("href")).toBe(
+      "/docs/02-nodes/ai#which-node-should-i-start-with",
+    );
     expect(addNodeFromPaletteMock).not.toHaveBeenCalled();
   });
 
@@ -224,4 +250,3 @@ describe("팔레트 도움말 가이드 링크 앵커", () => {
     expect(help.docsAnchor).toBe(`#${new GithubSlugger().slug(help.title)}`);
   });
 });
-

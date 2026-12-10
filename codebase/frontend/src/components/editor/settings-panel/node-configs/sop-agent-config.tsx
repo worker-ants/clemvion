@@ -2,7 +2,11 @@
 
 import { useId } from "react";
 import Link from "next/link";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import {
+  useQueries,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { ExpressionInput } from "@/components/editor/expression";
 import { LlmConfigSelector } from "@/components/llm-config/llm-config-selector";
@@ -88,6 +92,31 @@ function servicesOf(
   return CONNECTION_SERVICES.filter((service) => used.has(service));
 }
 
+/**
+ * 절차집을 고를 때 비어 있는 연결 칸 가운데 쓸 수 있는 통합이 하나뿐인 유형을 그 통합으로 채운다.
+ * 이미 고른 연결은 지우지도 덮어쓰지도 않는다(CLE-NODE-SOP-CONFIG 「설정 화면」).
+ * 통합 목록이 아직 없는(대기 중이거나 실패한) 유형은 채우지 않는다.
+ */
+export function computeAutoFilledConnections(
+  book: ProcedureBookSummary,
+  listsByService: Partial<Record<ConnectionService, IntegrationDto[]>>,
+  isBlocked: (integration: IntegrationDto) => boolean,
+  connections: Record<string, string>,
+): Record<string, string> {
+  const next = { ...connections };
+  for (const service of servicesOf(book)) {
+    if (next[service]) continue;
+    const listed = listsByService[service];
+    if (!listed) continue;
+    const filter = connectionFilter(service);
+    const eligible = listed.filter(
+      (i) => !isBlocked(i) && (filter ? filter(i) : true),
+    );
+    if (eligible.length === 1) next[service] = eligible[0].id;
+  }
+  return next;
+}
+
 export function SopAgentConfig({
   config,
   onChange,
@@ -96,10 +125,7 @@ export function SopAgentConfig({
   onChange: (config: Config) => void;
 }) {
   const t = useT();
-  const locale = useLocaleStore((s) => s.locale);
-  const slug = useWorkspaceSlug();
   const isBlocked = useIntegrationPickBlocked();
-  const bookSelectId = useId();
 
   const procedureBookId = readString(config.procedureBookId);
   const savedBookName = readString(config.procedureBookName);
@@ -135,28 +161,6 @@ export function SopAgentConfig({
     writeConnections(next);
   };
 
-  /**
-   * 절차집을 고를 때 비어 있는 연결 칸 가운데 쓸 수 있는 통합이 하나뿐인 유형을 그 통합으로 채운다.
-   * 이미 고른 연결은 지우지도 덮어쓰지도 않는다(CLE-NODE-SOP-CONFIG 「설정 화면」).
-   */
-  const autoFilledConnections = (
-    book: ProcedureBookSummary,
-  ): Record<string, string> => {
-    const next = { ...connections };
-    for (const service of servicesOf(book)) {
-      if (next[service]) continue;
-      const index = CONNECTION_SERVICES.indexOf(service);
-      const listed = integrationQueries[index]?.data?.data;
-      if (!listed) continue;
-      const filter = connectionFilter(service);
-      const eligible = listed.filter(
-        (i) => !isBlocked(i) && (filter ? filter(i) : true),
-      );
-      if (eligible.length === 1) next[service] = eligible[0].id;
-    }
-    return next;
-  };
-
   const selectBook = (id: string) => {
     if (id === "") {
       const rest: Config = { ...config, procedureBookId: "" };
@@ -166,7 +170,17 @@ export function SopAgentConfig({
     }
     const book = books.find((b) => b.id === id);
     if (!book) return;
-    const nextConnections = autoFilledConnections(book);
+    const listsByService: Partial<Record<ConnectionService, IntegrationDto[]>> =
+      {};
+    CONNECTION_SERVICES.forEach((service, index) => {
+      listsByService[service] = integrationQueries[index]?.data?.data;
+    });
+    const nextConnections = computeAutoFilledConnections(
+      book,
+      listsByService,
+      isBlocked,
+      connections,
+    );
     const patch: Config = {
       procedureBookId: book.id,
       procedureBookName: book.name,
@@ -178,19 +192,66 @@ export function SopAgentConfig({
     update(patch);
   };
 
-  const bookPlaceholder = booksQuery.isPending
-    ? t("nodeConfigs.sopAgent.book.loading")
-    : t("nodeConfigs.sopAgent.book.placeholder");
-
-  const missingLabel = `${savedBookName || procedureBookId.slice(0, 8)}${t(
-    "nodeConfigs.sopAgent.book.missingSuffix",
-  )}`;
-
   const services = servicesOf(selectedBook);
 
   return (
     <div className="flex flex-col gap-3">
-      {/* 절차집 */}
+      <BookSection
+        booksQuery={booksQuery}
+        books={books}
+        selectedBook={selectedBook}
+        procedureBookId={procedureBookId}
+        savedBookName={savedBookName}
+        bookMissing={bookMissing}
+        onSelect={selectBook}
+      />
+      <SectionTitle>
+        {t("nodeConfigs.sopAgent.groups.connections")}
+      </SectionTitle>
+      <ConnectionsBody
+        procedureBookId={procedureBookId}
+        selectedBook={selectedBook}
+        bookMissing={bookMissing}
+        services={services}
+        connections={connections}
+        onSelect={setConnection}
+      />
+      <ModelsSection config={config} update={update} />
+      <IdentitySection />
+      <LimitsSection config={config} update={update} />
+    </div>
+  );
+}
+
+function BookSection({
+  booksQuery,
+  books,
+  selectedBook,
+  procedureBookId,
+  savedBookName,
+  bookMissing,
+  onSelect,
+}: {
+  booksQuery: UseQueryResult<{ items: ProcedureBookSummary[] }>;
+  books: ProcedureBookSummary[];
+  selectedBook: ProcedureBookSummary | undefined;
+  procedureBookId: string;
+  savedBookName: string;
+  bookMissing: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
+  const bookSelectId = useId();
+  const booksLoaded = booksQuery.isSuccess;
+  const bookPlaceholder = booksQuery.isPending
+    ? t("nodeConfigs.sopAgent.book.loading")
+    : t("nodeConfigs.sopAgent.book.placeholder");
+  const missingLabel = `${savedBookName || procedureBookId.slice(0, 8)}${t(
+    "nodeConfigs.sopAgent.book.missingSuffix",
+  )}`;
+  return (
+    <>
       <SectionTitle>{t("nodeConfigs.sopAgent.groups.book")}</SectionTitle>
       <FieldGroup
         label={t("nodeConfigs.sopAgent.book.label")}
@@ -200,7 +261,7 @@ export function SopAgentConfig({
         <select
           id={bookSelectId}
           value={procedureBookId}
-          onChange={(e) => selectBook(e.target.value)}
+          onChange={(e) => onSelect(e.target.value)}
           aria-required
           className="h-8 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs text-[hsl(var(--foreground))]"
         >
@@ -239,21 +300,20 @@ export function SopAgentConfig({
             : t("nodeConfigs.sopAgent.book.noApprovedVersion")}
         </p>
       )}
+    </>
+  );
+}
 
-      {/* 연결 */}
-      <SectionTitle>
-        {t("nodeConfigs.sopAgent.groups.connections")}
-      </SectionTitle>
-      <ConnectionsBody
-        procedureBookId={procedureBookId}
-        selectedBook={selectedBook}
-        bookMissing={bookMissing}
-        services={services}
-        connections={connections}
-        onSelect={setConnection}
-      />
-
-      {/* 모델 */}
+function ModelsSection({
+  config,
+  update,
+}: {
+  config: Config;
+  update: (patch: Config) => void;
+}) {
+  const t = useT();
+  return (
+    <>
       <SectionTitle>{t("nodeConfigs.sopAgent.groups.models")}</SectionTitle>
       <LlmConfigSelector
         label={t("nodeConfigs.sopAgent.models.judgeConfig")}
@@ -284,8 +344,15 @@ export function SopAgentConfig({
         placeholder={t("nodeConfigs.sopAgent.models.replyModelPlaceholder")}
         hint={t("nodeConfigs.sopAgent.models.replyModelHint")}
       />
+    </>
+  );
+}
 
-      {/* 고객 식별 */}
+function IdentitySection() {
+  const t = useT();
+  const slug = useWorkspaceSlug();
+  return (
+    <>
       <SectionTitle>{t("nodeConfigs.sopAgent.groups.identity")}</SectionTitle>
       <p className="text-xs text-[hsl(var(--foreground))]">
         {t("nodeConfigs.sopAgent.identity.notice")}
@@ -299,8 +366,20 @@ export function SopAgentConfig({
         {t("nodeConfigs.sopAgent.identity.link")}
         <ExternalLink size={12} aria-hidden="true" />
       </Link>
+    </>
+  );
+}
 
-      {/* 한도 */}
+function LimitsSection({
+  config,
+  update,
+}: {
+  config: Config;
+  update: (patch: Config) => void;
+}) {
+  const t = useT();
+  return (
+    <>
       <SectionTitle>{t("nodeConfigs.sopAgent.groups.limits")}</SectionTitle>
       <NumberField
         label={t("nodeConfigs.sopAgent.limits.maxTransitions")}
@@ -327,7 +406,7 @@ export function SopAgentConfig({
         min={5}
         max={120}
       />
-    </div>
+    </>
   );
 }
 

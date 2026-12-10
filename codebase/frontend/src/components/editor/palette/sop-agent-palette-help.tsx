@@ -9,9 +9,6 @@ import {
 import { DOCS } from "@/lib/docs/links";
 import { useT } from "@/lib/i18n";
 
-/** 팔레트에서 도움말을 붙이는 노드 유형. */
-export const SOP_AGENT_NODE_TYPE = "sop_agent";
-
 const QUESTION_KEYS = ["q1", "q2", "q3", "q4"] as const;
 
 /**

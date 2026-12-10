@@ -40,6 +40,7 @@ import type {
 } from "@/lib/api/triggers";
 import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import type { NodeDefinition } from "@/lib/node-definitions/types";
+import { SOP_AGENT_NODE_TYPE } from "@/lib/node-definitions/node-types";
 
 /**
  * Re-run modal (spec/5-system/13-replay-rerun.md §10.2).
@@ -207,9 +208,6 @@ function coerceInput(type: TriggerParameterType, raw: string): unknown {
 
 /** AI 에이전트 노드 타입. 백엔드 `nodes/ai/ai-agent` 의 노드 타입과 같다. */
 const AI_AGENT_NODE_TYPE = "ai_agent";
-
-/** SOP 에이전트 노드 타입. 백엔드 `nodes/ai/sop-agent` 의 노드 타입과 같다. */
-const SOP_AGENT_NODE_TYPE = "sop_agent";
 
 /**
  * MCP 서버를 연결한 AI 에이전트 노드인지 config 만으로 판정한다.

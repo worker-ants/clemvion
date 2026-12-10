@@ -13,10 +13,7 @@ import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import { useRecentNodesStore } from "@/lib/stores/recent-nodes-store";
 import { addNodeFromPalette } from "@/lib/stores/palette-canvas-bridge";
 import { NodeIcon } from "../canvas/node-icon";
-import {
-  SopAgentPaletteHelp,
-  SOP_AGENT_NODE_TYPE,
-} from "./sop-agent-palette-help";
+import { PALETTE_HELP } from "./palette-help-registry";
 import {
   Search,
   ChevronDown,
@@ -65,9 +62,7 @@ export function NodePalette() {
   // 사라진 타입은 제외. 검색 중에는 카테고리 평면 필터와 중복되므로 숨긴다.
   const recentDefs = recentNodeTypes
     .map((type) => getNodeDefinition(type))
-    .filter(
-      (d): d is NodeDefinition => !!d && d.type !== "manual_trigger",
-    );
+    .filter((d): d is NodeDefinition => !!d && d.type !== "manual_trigger");
 
   // §4.2 접힌 상태 — 아이콘 레일만 표시 (펼치기 토글).
   if (isPaletteCollapsed) {
@@ -251,12 +246,13 @@ function PaletteItem({
       <span className="truncate">{label}</span>
     </div>
   );
-  if (node.type !== SOP_AGENT_NODE_TYPE) return item;
+  const Help = PALETTE_HELP[node.type];
+  if (!Help) return item;
   // 도움말 버튼은 노드를 더하는 항목 버튼과 형제로 둔다(버튼 안에 버튼을 넣지 않는다).
   return (
     <div className="flex items-center gap-0.5">
       <div className="min-w-0 flex-1">{item}</div>
-      <SopAgentPaletteHelp nodeLabel={label} />
+      <Help nodeLabel={label} />
     </div>
   );
 }

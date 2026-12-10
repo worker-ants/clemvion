@@ -66,7 +66,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { SopAgentConfig } from "../sop-agent-config";
+import {
+  SopAgentConfig,
+  computeAutoFilledConnections,
+} from "../sop-agent-config";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import type { ProcedureBookSummary } from "@/lib/api/procedure-books";
 
@@ -529,5 +532,39 @@ describe("SopAgentConfig — 한도 묶음", () => {
     });
 
     expect(latestConfig.maxTurns).toBe(0);
+  });
+});
+
+describe("computeAutoFilledConnections", () => {
+  const open = () => false;
+  const c1 = integration("c-1", "cafe24") as never;
+  const h1 = integration("h-1", "http", {
+    base_url: "https://a.example.com",
+  }) as never;
+
+  it("쓸 수 있는 통합이 하나뿐인 유형만 채운다", () => {
+    expect(
+      computeAutoFilledConnections(
+        CS_BOOK,
+        { cafe24: [c1], http: [h1, { ...(h1 as object), id: "h-2" } as never] },
+        open,
+        {},
+      ),
+    ).toEqual({ cafe24: "c-1" });
+  });
+
+  it("차단된 통합은 세지 않고 이미 고른 연결은 덮어쓰지 않는다", () => {
+    expect(
+      computeAutoFilledConnections(
+        CS_BOOK,
+        { cafe24: [c1], http: [h1] },
+        () => true,
+        { cafe24: "kept" },
+      ),
+    ).toEqual({ cafe24: "kept" });
+  });
+
+  it("목록이 없는 유형은 건너뛴다", () => {
+    expect(computeAutoFilledConnections(CS_BOOK, {}, open, {})).toEqual({});
   });
 });
