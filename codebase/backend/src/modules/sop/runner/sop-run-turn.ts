@@ -240,8 +240,10 @@ async function processTurn(
       {
         ...(input.kind === 'confirmation'
           ? {
-              procedureId: rt.findCase(input.caseId)?.pendingAction
-                ?.procedureId,
+              // 이행이 보류 action 을 지웠으면 요청 건의 지금 절차를 싣는다.
+              procedureId:
+                rt.findCase(input.caseId)?.pendingAction?.procedureId ??
+                rt.findCase(input.caseId)?.procedureId,
               actionId: input.actionId,
               version: input.version,
             }

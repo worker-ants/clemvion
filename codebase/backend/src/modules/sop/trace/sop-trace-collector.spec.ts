@@ -116,6 +116,18 @@ describe('SopTraceCollector', () => {
     expect(() => collector.takeRows(CTX)).toThrow(/절차집 승인 버전이 없다/);
   });
 
+  it('takeRows 가 던지면 버퍼는 그대로 남는다', () => {
+    const collector = new SopTraceCollector();
+    collector.emit(event('turn_start', {}));
+    collector.emit(event('case', {}, { bookId: null, bookVersion: null }));
+
+    expect(() => collector.takeRows(CTX)).toThrow(/절차집 승인 버전이 없다/);
+    expect(collector.events.map((item) => item.type)).toEqual([
+      'turn_start',
+      'case',
+    ]);
+  });
+
   it('discard 는 저장하지 않을 턴의 버퍼를 버린다', () => {
     const collector = new SopTraceCollector();
     collector.emit(event('turn_start', {}));

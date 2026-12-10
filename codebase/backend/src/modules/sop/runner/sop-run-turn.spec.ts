@@ -910,6 +910,66 @@ describe('runTurn — 승인 버전 이행', () => {
     expect(second.state.lastVersion).toBe(2);
   });
 
+  it('버전이 바뀐 턴에 옛 카드로 응답하면 confirm stale 을 남기고 카드의 절차를 싣는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    env.ports.book.add(runnerBook(), 2);
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(eventsOf(second, 'confirm')[0].data).toEqual({
+      procedureId: 'cancel',
+      actionId: first.reply.cards[0].actionId,
+      version: first.reply.cards[0].version,
+      state: 'stale',
+    });
+  });
+
+  it('버전이 바뀐 턴에 선택지로 응답하면 choice unmatched 를 남긴다', async () => {
+    const env = setup();
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+    env.ports.book.add(runnerBook(), 2);
+    const second = await turn(env, first.state, {
+      kind: 'choice',
+      caseId: 'c1',
+      procedureId: 'return',
+    });
+
+    expect(eventsOf(second, 'choice')[0].data).toEqual({
+      procedureId: 'return',
+      via: 'choice',
+      state: 'unmatched',
+    });
+  });
+
+  it('선택지를 기다리지 않는 요청 건에 선택지로 응답하면 choice unmatched 를 남긴다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(env, first.state, {
+      kind: 'choice',
+      caseId: 'c1',
+      procedureId: 'return',
+    });
+
+    expect(eventsOf(second, 'choice')[0].data).toEqual({
+      state: 'unmatched',
+      procedureId: 'return',
+      via: 'choice',
+    });
+  });
+
   it('지금 절차가 새 버전에 없으면 다시 고른다', async () => {
     const env = setup();
     const first = await turn(

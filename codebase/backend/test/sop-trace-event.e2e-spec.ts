@@ -5,6 +5,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 
 import { ROOT_ENTITIES } from '../src/database/root-entities';
+import { SopTraceEventEntry } from '../src/modules/sop/trace/sop-trace-event.entity';
 import type { SopTraceEvent } from '../src/modules/sop/runner/sop-runner.ports';
 import {
   SOP_TRACE_STRING_LIMIT,
@@ -214,6 +215,44 @@ describe('sop_trace_event 저장 (e2e)', () => {
     expect(start.input.text).not.toContain('sk-live-abc123.DEF-456');
     expect(Array.from(start.input.text)).toHaveLength(SOP_TRACE_STRING_LIMIT);
     expect(start.truncated).toEqual(['input.text']);
+  });
+
+  it('엔티티 repository 로 읽으면 저장한 행의 모든 컬럼이 엔티티 필드로 채워진다', async () => {
+    const executionId = await newExecution();
+    const ctx = saveContext();
+    const collector = new SopTraceCollector();
+    collector.emit(
+      runnerEvent(
+        executionId,
+        'case',
+        { status: 'active', prev: null },
+        '2026-12-10T09:00:00.250Z',
+      ),
+    );
+    const [id] = await ds.transaction((manager) =>
+      insertSopTraceEvents(manager, collector.takeRows(ctx)),
+    );
+
+    const entity = await ds
+      .getRepository(SopTraceEventEntry)
+      .findOneByOrFail({ id });
+
+    expect(entity).toEqual({
+      id,
+      workspaceId,
+      workflowId,
+      executionId,
+      nodeExecutionId: NODE_EXECUTION_ID,
+      nodeId: NODE_ID,
+      sessionId: ctx.sessionId,
+      turnIndex: 3,
+      caseId: 'c1',
+      bookId: BOOK_ID,
+      bookVersion: 4,
+      type: 'case',
+      data: { status: 'active', prev: null },
+      at: new Date('2026-12-10T09:00:00.250Z'),
+    });
   });
 
   it('트랜잭션이 롤백되면 그 턴의 이벤트도 남지 않는다', async () => {

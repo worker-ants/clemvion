@@ -7,7 +7,7 @@
 import type { EntityManager } from 'typeorm';
 import type { SopTraceEventInsert } from './sop-trace-event.types';
 
-/** 한 INSERT 문에 넣는 행 수. 행마다 바인드 값이 14개라 PostgreSQL 한도(65,535)보다 한참 작게 둔다. */
+/** 한 INSERT 문에 넣는 행 수. 행마다 바인드 값이 `COLUMNS` 의 컬럼 수만큼(14개) 들어가므로 PostgreSQL 한도(65,535)보다 한참 작게 둔다. */
 const INSERT_CHUNK = 500;
 
 const COLUMNS = [
