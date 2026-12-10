@@ -309,9 +309,21 @@ describe('참조 자리의 경로 — 응답 field 의 형식', () => {
 });
 
 describe('SOP 에이전트 노드의 연결 · 절차집 참조 (CLE-PLAT-DATA-INTREF)', () => {
-  it('연결 키는 노드 스키마의 connections 키와 같다', () => {
-    expect([...CONNECTION_REF_KEYS]).toEqual([...SOP_AGENT_CONNECTION_KEYS]);
-  });
+  it.each([...SOP_AGENT_CONNECTION_KEYS])(
+    '노드 스키마의 연결 키 %s 를 참조로 뽑고 비운다',
+    (key) => {
+      const config = { connections: { [key]: A }, subject: 's' };
+      const field = connectionRefField(key);
+
+      expect(extractNodeIntegrationRefs('sop_agent', config)).toEqual([
+        { kind: 'connection', field, integrationId: A, expression: false },
+      ]);
+      expect(clearNodeIntegrationRefs(config, new Set([field]))).toEqual({
+        connections: {},
+        subject: 's',
+      });
+    },
+  );
 
   it('connections 는 키마다, procedureBookId 는 따로 참조 하나다', () => {
     expect(

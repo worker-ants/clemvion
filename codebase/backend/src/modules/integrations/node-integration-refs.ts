@@ -26,7 +26,7 @@ export const MCP_SERVER_REF_NODE_TYPES: ReadonlySet<string> = new Set([
   'ai_agent',
 ]);
 
-/** `config.connections.{http,cafe24,makeshop}` 로 통합을 참조하는 노드. 키마다 그 서비스 유형의 통합 하나다. */
+/** `config.connections.<키>` 로 통합을 참조하는 노드. 키(`CONNECTION_REF_KEYS`)마다 그 서비스 유형의 통합 하나다. */
 export const CONNECTION_REF_NODE_TYPES: ReadonlySet<string> = new Set([
   'sop_agent',
 ]);

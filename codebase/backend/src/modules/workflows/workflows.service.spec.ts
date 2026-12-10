@@ -3453,6 +3453,7 @@ describe('WorkflowsService', () => {
             connections: { makeshop: MAKESHOP },
           }),
         ]);
+        // 절차집 · 통합 조회가 모두 빈 결과다. 두 참조 모두 이 워크스페이스에 없는 자원이다.
         mockTransactionManager.query.mockResolvedValue([]);
 
         const result = await service.restoreVersion(
@@ -3474,6 +3475,15 @@ describe('WorkflowsService', () => {
             }),
           ]),
         );
+        const savedNodes = (
+          mockTransactionManager.save.mock.calls as unknown[][]
+        ).find(([entity]) => entity === Node)?.[1] as Array<{
+          id: string;
+          config: Record<string, unknown>;
+        }>;
+        const savedConfig = savedNodes.find((n) => n.id === 'sop-1')?.config;
+        expect(savedConfig).toMatchObject({ maxTurns: 999, connections: {} });
+        expect(savedConfig).not.toHaveProperty('procedureBookId');
       });
     });
 
