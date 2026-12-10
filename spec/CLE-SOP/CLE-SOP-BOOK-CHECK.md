@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "babdea248dfbb22a68e69b908669efc66a52a4fb6193b25d8346e93c1788c71d"
-read_as: "task_basis"
-task: "CLE-T-4PJDEP"
+content_hash: "bf126bb2dad935778540bb25b4d3cccb061b4f03e9548161560d8d58ad6088c0"
+read_as: "approved_fallback"
+task: "CLE-T-B8WSZJ"
 source_paths: []
-mirror_sha256: "fdf621ed941a7112b899fa23e7012a6a14bfc73f707ecd55a0854da78a1b1c06"
-etag: "sha256-cf962ccdddd81ec100359982b905927dfad0c094898d240ab3254882b4af77f6"
+mirror_sha256: "05e920f58cc3ee71070c7a7c3a07cf3beed71413ff80c76a458f8c352557f4c6"
+etag: "sha256-88727101a508e487112f7eb53dae16b3353ea8c3a6c93a9627484ad44d68fc53"
 ---
 ## 개요
 
@@ -187,7 +187,7 @@ etag: "sha256-cf962ccdddd81ec100359982b905927dfad0c094898d240ab3254882b4af77f6"
 | 코드 | 걸리는 것 |
 | --- | --- |
 | `binding-write-no-side-effect` | 상태를 바꾸는 계약이 부수효과가 없는 operation 이나 HTTP `GET` · `HEAD` 에 바인딩됐다 |
-| `binding-path-unverified` | Cafe24 · MakeShop operation 에 응답 필드 목록(`responseFields`)이 없거나 출력 · 행 경로가 그 목록에 없다 |
+| `binding-path-unverified` | Cafe24 · MakeShop operation 에 응답 필드 목록(`responseFields`)이 없거나 출력 · 행 · `owner.path` 경로가 그 목록에 없다 |
 | `binding-restricted-operation` | operation 이 별도 승인이 필요한 권한 범위에 속한다. 연결에 그 승인이 없으면 실행 때 실패한다 |
 
 ### Cafe24 와 MakeShop
@@ -207,16 +207,26 @@ Cafe24 · MakeShop 바인딩의 배열 · 객체 종류 입력은 JSON 값으로
 
 ### 부수효과 판정
 
-부수효과는 [공통 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)의 `effect` 규칙 1 · 2 로 정한다. Cafe24 · MakeShop 은 operation 메타데이터의 `effect` 가 `write` 면 부수효과가 있다. 메서드가 `GET` 이 아닌 operation, 상태를 바꾸는 `GET` 예외, MakeShop 의 읽기 의도 `POST` 가 여기에 든다. 메타데이터의 권한 종류(`scopeType`)는 보지 않는다. HTTP 는 `GET` · `HEAD` 만 부수효과가 없다.
+부수효과는 [공통 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#dry-run-판정)의 `effect` 규칙 1 · 2 로 정한다. Cafe24 · MakeShop 은 operation 메타데이터의 `effect` 가 `write` 면 부수효과가 있다. 메서드가 `GET` 이 아닌 operation, 상태를 바꾸는 `GET` 예외, MakeShop 의 읽기 의도 `POST` 가 여기에 든다. 메타데이터의 권한 종류(`scopeType`)는 보지 않는다. HTTP 는 `GET` · `HEAD` 만 부수효과가 없다.
 
 HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로 조회하는 API 는 읽기 계약으로 묶지 못한다(`binding-side-effect`).
 
 ### 메타데이터
 
-- 입력 필드 · 필드 종류 · 위치(`location`) · 필수 입력 · 조건부 필수 입력 · 별도 승인 표시는 지금 operation 메타데이터([Cafe24 메타데이터](CLE-C24-META) · [MakeShop 메타데이터](CLE-MKS-META))에서 읽는다.
-- 부수효과 `effect` 와 응답 필드 목록 `responseFields` 는 공통 실행 층의 operation 설명에서 읽는다([응답 필드 메타데이터](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)). 화면은 같은 값을 노드 정의 API 의 `operationsByResource` 에서 받는다.
-- `responseFields` 는 Cafe24 에만 있다. MakeShop 은 1단계에 없다. 출력 · 행 경로가 `responseFields` 에 있으면 통과한다. 목록이 없는 operation(1단계 MakeShop 전부)이나 목록에 없는 경로는 `binding-path-unverified` 경고만 내고 승인을 막지 않는다. 경로를 견주는 표기는 [Cafe24 응답 필드](CLE-C24-META#9-응답-필드)를 따른다.
+- 입력 필드 · 필드 종류 · 위치(`location`) · 필수 입력 · 조건부 필수 입력 · 별도 승인 표시(Cafe24 `restrictedApproval`)는 지금 operation 메타데이터([Cafe24 메타데이터](CLE-C24-META) · [MakeShop 메타데이터](CLE-MKS-META))에서 읽는다.
+- 부수효과 `effect` 와 응답 필드 목록 `responseFields` 는 공통 실행 층의 operation 설명에서 읽는다([응답 필드 메타데이터](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)). 화면은 같은 값을 노드 정의 API 의 `operationsByResource` 에서 받는다.
+- `responseFields` 는 Cafe24 에만 있다. MakeShop 은 1단계에 없다. 출력 · 행 · `owner.path` 경로가 `responseFields` 에 있으면 통과한다. 목록이 없는 operation(1단계 MakeShop 전부)이나 목록에 없는 경로는 `binding-path-unverified` 경고만 내고 승인을 막지 않는다. 경로를 견주는 표기는 [Cafe24 응답 필드](CLE-C24-META#9-응답-필드)를 따른다.
 - 서버를 올려 메타데이터가 바뀌어도 이미 저장한 승인 버전은 다시 검사하지 않는다. 다음 승인 때 지금 메타데이터로 검사한다.
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/book/procedure-book-check.ts` `checkProcedureBookDefinition` · `checkProcedureBook`(정의 검사 다음 바인딩 검사)
+- `codebase/backend/src/modules/sop/book/procedure-book-check-{definitions,procedures,graph,compiled,context}.ts` 정의 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-bindings.ts` 바인딩 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-binding-operations.ts` 검사가 보는 operation 메타데이터 인터페이스
+- `codebase/backend/src/modules/sop/book/procedure-book-binding-metadata.ts` 서버 메타데이터로 만든 구현
+- `codebase/backend/src/modules/sop/book/procedure-book-response-path.ts` `responseExample` 경로 찾기
+- `codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts` 결과 형식
 
 ## Rationale
 
@@ -303,7 +313,7 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 
 결정일: 2026-12-04
 
-- 공통 실행 층은 401 토큰 갱신 말고는 쓰기를 다시 보내지 않는다. 그런데 MakeShop 클라이언트는 그 아래에서 메서드와 상관없이 429 응답에 최대 2번 다시 보낸다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 1단계의 429 재전송 끄기 옵션은 Cafe24 쓰기에만 쓴다.
+- 공통 실행 층은 401 토큰 갱신 말고는 쓰기를 다시 보내지 않는다. 그런데 MakeShop 클라이언트는 그 아래에서 메서드와 상관없이 429 응답에 최대 2번 다시 보낸다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기)). 1단계의 429 재전송 끄기 옵션은 Cafe24 쓰기에만 쓴다.
 - 클라이언트가 다시 보낸 요청은 도구 실행기의 호출 기록에 남지 않는다. 고객이 한 번 확인한 쓰기가 실행기가 모르는 사이 여러 번 나갈 수 있다.
 - 계약 `type` 만 보지 않고 operation 의 `effect` 도 본다. 읽기 계약을 쓰기 operation 에 묶어도 나가는 요청은 쓰기다.
 - 이력: 2026-12-03 에는 Cafe24 바인딩도 읽기 계약에만 썼다. 재전송 끄기 옵션이 2단계였고 1단계 쓰기 계약은 HTTP 바인딩으로 적었다. 2026-12-04 첫 적용 대상을 Cafe24 쇼핑몰로 바꾸면서 옵션을 1단계로 당기고 Cafe24 쓰기 계약을 열었다([Cafe24 쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)). 템플릿의 취소 · 반품 · 교환 요청이 Cafe24 쓰기 계약이다([템플릿](CLE-SOP-BOOK.md#템플릿)).

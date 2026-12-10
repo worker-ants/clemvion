@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "8e4bf4865a9879309ffe9b4f53f777e6cc9f614a31748ab62b47d270633f0193"
-read_as: "task_basis"
-task: "CLE-T-E4BB5R"
+content_hash: "bdee9b62eba47362903fa7e087065c98dba55aef6a66e3dca5417ce7e67c35a8"
+read_as: "approved_fallback"
+task: "CLE-T-A03WDA"
 source_paths: []
-mirror_sha256: "6380439c76f322112491285422066b215d162dec66d55123d7647f17fc2a8e14"
-etag: "sha256-bde6c112e1d85a517b0ca626ed3e24012b2934e85801904c6d0a7aa846bf6eec"
+mirror_sha256: "41ef617ba6db8b0bce90fc8dede572c090769e061206461baae38cda6200f055"
+etag: "sha256-7c14103b4e8fbef968824a35faff86841a821f7366b69021b7527899d436e97c"
 ---
 ## 개요
 
@@ -229,6 +229,14 @@ flowchart LR
 | [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면, REST API, 에러 코드 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035 |
 
 나머지 요구사항(001, 005, 006, 014 ~ 016, 025 ~ 028, 037)은 이 문서가 맡는다.
+
+## 구현 위치
+
+- `codebase/backend/migrations/V159__procedure_book.sql`: `procedure_book` · `procedure_book_version` 테이블
+- `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티와 저장 API(만들기 · 조회 · 초안 저장 · 가져오기 · 내보내기 · 버전 조회 · 버전 불러오기 · 사용처 · 삭제)
+- `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 본문의 1MB 한도
+- `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수
+- `codebase/backend/test/procedure-book.e2e-spec.ts`: 저장 API e2e
 
 ## Rationale
 
