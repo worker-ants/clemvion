@@ -9,6 +9,7 @@ import {
   type ProcedureBookNeed,
 } from '../book';
 import { acquireNeeds } from './sop-acquire';
+import { isInProgress, isLive, setStatus } from './sop-case-state';
 import {
   collectCandidates,
   narrowBySimilarity,
@@ -21,7 +22,6 @@ import type { SopClassifyCandidate } from './sop-runner.ports';
 import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
 import {
   SOP_ACTIVE_CASE_STATUSES,
-  SOP_TERMINAL_CASE_STATUSES,
   type SopCase,
   type SopTransitionKind,
 } from './sop-runner.types';
@@ -29,22 +29,6 @@ import {
 export const SOP_HUMAN_OPTION = 'HUMAN';
 export const SOP_END_OPTION = 'END';
 export const SOP_ASK_OPTION = 'ASK';
-
-export function isLive(item: SopCase): boolean {
-  return !SOP_TERMINAL_CASE_STATUSES.includes(item.status);
-}
-
-/** `idle` 밖의 진행 중 상태 */
-export function isInProgress(item: SopCase): boolean {
-  return isLive(item) && item.status !== 'idle';
-}
-
-/** 지금 절차를 아직 고르지 않았거나 마친 절차에 머물러 있다. 다음 진행은 절차 선택부터다. */
-export function isSelecting(item: SopCase): boolean {
-  return (
-    item.procedureId === null || item.completedProcedureId === item.procedureId
-  );
-}
 
 /* ─────────── 1단계 ─────────── */
 
@@ -952,14 +936,6 @@ export function enterProcedure(
   });
   turn.reselect = false;
   setStatus(rt, item, 'active');
-}
-
-export function setStatus(
-  rt: SopTurnRuntime,
-  item: SopCase,
-  status: SopCase['status'],
-): void {
-  rt.setStatus(item, status);
 }
 
 function classifyCandidate(procedure: CompiledProcedure): SopClassifyCandidate {

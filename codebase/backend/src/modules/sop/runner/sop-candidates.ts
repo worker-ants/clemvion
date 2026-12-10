@@ -12,6 +12,41 @@ export interface SopReachedProcedure {
   path: string[];
 }
 
+interface WalkIndex {
+  traversable: Set<string>;
+  procedureIds: Set<string>;
+  instanceById: Map<
+    string,
+    CompiledProcedureBook['ontology']['instances'][number]
+  >;
+  classById: Map<string, CompiledProcedureBook['ontology']['classes'][number]>;
+  adjacency: Map<string, CompiledProcedureBook['adjacency'][string]>;
+  order: Map<string, number>;
+}
+
+/** 절차집 객체마다 한 번 만든다. 절차집은 승인 버전마다 바뀌지 않는 값이라 객체 기준으로 캐시한다. */
+const walkIndexCache = new WeakMap<CompiledProcedureBook, WalkIndex>();
+
+function walkIndex(book: CompiledProcedureBook): WalkIndex {
+  const cached = walkIndexCache.get(book);
+  if (cached) return cached;
+  const { ontology } = book;
+  const built: WalkIndex = {
+    traversable: new Set(
+      ontology.relations
+        .filter((relation) => relation.traversable)
+        .map((relation) => relation.name),
+    ),
+    procedureIds: new Set(book.procedures.map((item) => item.id)),
+    instanceById: new Map(ontology.instances.map((item) => [item.id, item])),
+    classById: new Map(ontology.classes.map((item) => [item.id, item])),
+    adjacency: new Map(Object.entries(book.adjacency)),
+    order: new Map(book.procedures.map((item, index) => [item.id, index])),
+  };
+  walkIndexCache.set(book, built);
+  return built;
+}
+
 /**
  * 개념에서 `traversable` 관계를 따라 닿는 절차. 승인 검사의 걸음(`procedure-book-check-graph` 의
  * `proceduresFromConcept`)과 같게 걷는다. 깊이마다 간선을 한 걸음 가고, 인스턴스면 그 클래스의 부모 클래스로,
@@ -22,18 +57,14 @@ export function proceduresReachableFromConcept(
   conceptId: string,
   maxHops: number,
 ): SopReachedProcedure[] {
-  const { ontology } = book;
-  const traversable = new Set(
-    ontology.relations
-      .filter((relation) => relation.traversable)
-      .map((relation) => relation.name),
-  );
-  const procedureIds = new Set(book.procedures.map((item) => item.id));
-  const instanceById = new Map(
-    ontology.instances.map((item) => [item.id, item]),
-  );
-  const classById = new Map(ontology.classes.map((item) => [item.id, item]));
-  const adjacency = new Map(Object.entries(book.adjacency));
+  const {
+    traversable,
+    procedureIds,
+    instanceById,
+    classById,
+    adjacency,
+    order,
+  } = walkIndex(book);
 
   const previous = new Map<string, string | null>([[conceptId, null]]);
   const reached: string[] = [];
@@ -60,7 +91,6 @@ export function proceduresReachableFromConcept(
     frontier = next;
   }
 
-  const order = new Map(book.procedures.map((item, index) => [item.id, index]));
   return reached
     .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
     .map((procedureId) => ({

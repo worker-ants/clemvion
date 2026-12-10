@@ -22,9 +22,9 @@ import type {
   SopPendingActionParam,
   SopTurnInput,
 } from './sop-runner.types';
+import { setStatus } from './sop-case-state';
 import {
   replaceDeclined,
-  setStatus,
   transitionKind,
   type SopSelectResult,
 } from './sop-select';
@@ -661,17 +661,20 @@ async function waitBeforeRetry(
     Math.max(0, retryAfterMs ?? 0),
     rt.limits.toolTimeoutSec * 1000,
   );
+  // 대기 전에 이미 취소됐으면 기다리지 않는다(이미 abort 된 signal 에는 이벤트가 다시 오지 않는다).
+  rt.assertNotAborted();
   if (ms > 0) {
+    const signal = rt.ctx.signal;
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, ms);
-      rt.ctx.signal?.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(timer);
-          resolve();
-        },
-        { once: true },
-      );
+      const onAbort = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      signal?.addEventListener('abort', onAbort, { once: true });
     });
   }
   rt.assertNotAborted();

@@ -1,3 +1,9 @@
+/*
+ * 의도적 참조: 아래 `../book/*` 내부 함수는 book 모듈이 `book/index` 로 공개하지 않는다. 운영 코드의
+ * `proceduresReachableFromConcept` 가 승인 검사와 같은 걸음을 하는지 지키는 동등성 테스트라서(걸음 알고리즘이
+ * 두 곳에 있는 중복을 막는 유일한 장치) 일부러 내부 구조를 직접 불러온다. book 쪽에서 이 함수들의 시그니처나
+ * 위치를 바꾸면 이 테스트도 함께 고쳐야 한다.
+ */
 import { compileProcedureBook } from '../book';
 import { proceduresFromConcept } from '../book/procedure-book-check-graph';
 import { buildDefinitionCheckContext } from '../book/procedure-book-check-context';

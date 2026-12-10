@@ -38,12 +38,10 @@ import {
   type SopTurnInput,
   type SopTurnOutcome,
 } from './sop-runner.types';
+import { isInProgress, isLive, isSelecting } from './sop-case-state';
 import {
   answerChoice,
   answerResolution,
-  isInProgress,
-  isLive,
-  isSelecting,
   openCase,
   promotePending,
   routeMessage,

@@ -13,6 +13,7 @@ import type { SopClassifyRequest, SopComposeRequest } from './sop-runner.ports';
 import type {
   SopRunnerLimits,
   SopRunnerState,
+  SopTurnContext,
   SopTurnInput,
 } from './sop-runner.types';
 import {
@@ -54,6 +55,7 @@ interface Setup {
   ports: FakePorts;
   limits?: Partial<SopRunnerLimits>;
   signal?: AbortSignal;
+  context?: Partial<SopTurnContext>;
 }
 
 function setup(edit?: Parameters<typeof runnerBook>[0]): Setup {
@@ -85,6 +87,7 @@ function turn(
     testContext({
       ...(env.limits ? { limits: env.limits } : {}),
       ...(env.signal ? { signal: env.signal } : {}),
+      ...env.context,
     }),
     env.ports,
   );
@@ -1099,5 +1102,241 @@ describe('runTurn — 재개 상태', () => {
         expect(text).not.toContain(forbidden);
       }
     }
+  });
+});
+
+describe('runTurn — 임베딩으로 추리기', () => {
+  const embeddings = {
+    configId: 'cfg-1',
+    model: 'embed-test',
+    concepts: {
+      'inq.status': [0, 1],
+      'inq.cancel': [0, 1],
+      'inq.address': [0, 1],
+      'inq.change': [1, 0],
+    },
+    entryProcedures: {
+      status: [0, 1],
+      cancel: [0, 1],
+      address: [0, 1],
+      exchange: [1, 0],
+      return: [0, 1],
+    },
+  };
+
+  function embedSetup(withEmbeddings: boolean): Setup {
+    const env = setup();
+    env.limits = { candidateClassifyLimit: 1 };
+    env.ports.book.add(runnerBook(), 1, withEmbeddings ? embeddings : null);
+    return env;
+  }
+
+  it('후보가 한도를 넘으면 메시지 임베딩으로 개념과 진입 절차를 추려 고른다', async () => {
+    const env = embedSetup(true);
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    expect(result.outcome).toBe('completed');
+    expect(eventsOf(result, 'concept')[0].data).toMatchObject({
+      shortlist: ['inq.change'],
+      narrowed: { from: 4, to: 1 },
+    });
+    // 교환 · 반품 두 진입 절차 가운데 벡터가 가까운 교환만 남는다.
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      selected: 'exchange',
+    });
+    expect(env.ports.embedding.calls.length).toBeGreaterThanOrEqual(2);
+    expect(env.ports.embedding.calls[0]).toMatchObject({
+      text: '교환하고 싶어요',
+      configId: 'cfg-1',
+      model: 'embed-test',
+    });
+  });
+
+  it.each([
+    ['failed', 'embedding_failed'],
+    ['mismatch', 'embedding_mismatch'],
+  ] as const)(
+    '임베딩이 %s 로 실패하면 개념을 고르지 않고 일치하는 개념 없음으로 답한다',
+    async (reason, code) => {
+      const env = embedSetup(true);
+      env.ports.embedding.result = { ok: false, reason };
+
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('교환하고 싶어요'),
+      );
+
+      expect(eventsOf(result, 'concept')[0].data).toMatchObject({
+        narrowFailed: code,
+        primary: null,
+      });
+      expect(eventsOf(result, 'unmatched')).toHaveLength(1);
+      expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
+    },
+  );
+
+  it('승인 버전에 임베딩이 없으면 호출 없이 embedding_mismatch 로 추리기를 포기한다', async () => {
+    const env = embedSetup(false);
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    expect(eventsOf(result, 'concept')[0].data).toMatchObject({
+      narrowFailed: 'embedding_mismatch',
+    });
+    expect(env.ports.embedding.calls).toEqual([]);
+  });
+
+  it('후보 수가 한도 이하면 임베딩을 부르지 않는다', async () => {
+    const env = setup();
+    env.ports.embedding.result = { ok: false, reason: 'failed' };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(result.outcome).toBe('completed');
+    expect(env.ports.embedding.calls).toEqual([]);
+  });
+});
+
+describe('runTurn — 도구 접근과 dryRun', () => {
+  it('principal 이 없으면 소유자 확인이 필요한 절차는 조건이 거짓인 후보가 되어 도구를 부르지 않는다', async () => {
+    const env = setup();
+    env.context = { principal: null };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      conditionFalse: [{ procedureId: 'status', reason: 'no_principal' }],
+      selected: null,
+    });
+    expect(result.outcome).not.toBe('completed');
+    expect(env.ports.tools.calls).toEqual([]);
+  });
+
+  it('역할이 맞지 않는 도구를 쓰는 절차는 role 사유로 걸러진다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as Record<string, unknown>[];
+      const index = tools.findIndex((tool) => tool.id === 'orders.get');
+      const { owner: _owner, ...rest } = tools[index];
+      tools[index] = { ...rest, access: 'role', requiredRoles: ['staff'] };
+    });
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      conditionFalse: [{ procedureId: 'status', reason: 'role' }],
+    });
+    expect(env.ports.tools.calls).toEqual([]);
+  });
+
+  it('dryRun 은 도구 호출에 그대로 넘기고, 도구 결과의 변형 필드를 추적에 남긴다', async () => {
+    const env = setup();
+    env.context = { dryRun: true };
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolOk({ status: '결제완료' }, {
+        replayed: true,
+        droppedRows: 3,
+        dryRun: true,
+        owner: { required: true, method: 'owner_check', result: 'match' },
+      } as never);
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(env.ports.tools.callsTo('orders.get')[0].dryRun).toBe(true);
+    expect(eventsOf(result, 'tool_call')[0].data).toMatchObject({
+      dryRun: true,
+      replayed: true,
+      droppedRows: 3,
+      owner: { required: true, result: 'match' },
+    });
+  });
+});
+
+describe('runTurn — retryAfterMs 대기', () => {
+  const retrying = () =>
+    setup((input) =>
+      editProcedure(input, 'status', { failure: { retries: 1 } }),
+    );
+
+  it('retryAfterMs 만큼 기다린 뒤 다시 부른다', async () => {
+    const env = retrying();
+    env.ports.tools.handlers['orders.get'] = (_call, attempt) =>
+      attempt === 1
+        ? toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 40 })
+        : toolOk({ status: '배송중' });
+    const started = Date.now();
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(result.outcome).toBe('completed');
+    expect(Date.now() - started).toBeGreaterThanOrEqual(30);
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(2);
+  });
+
+  it('대기 중에 취소되면 기다리지 않고 SopTurnAbortedError 로 멈춘다', async () => {
+    const env = retrying();
+    const controller = new AbortController();
+    env.signal = controller.signal;
+    env.ports.tools.handlers['orders.get'] = () => {
+      setTimeout(() => controller.abort(), 20);
+      return toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 5000 });
+    };
+    const started = Date.now();
+
+    await expect(
+      turn(env, createInitialSopRunnerState(), message('A100 주문 조회')),
+    ).rejects.toBeInstanceOf(SopTurnAbortedError);
+
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
+  });
+
+  it('도구가 돌아온 시점에 이미 취소됐으면 대기를 시작하지 않는다', async () => {
+    const env = retrying();
+    const controller = new AbortController();
+    env.signal = controller.signal;
+    env.ports.tools.handlers['orders.get'] = () => {
+      controller.abort();
+      return toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 5000 });
+    };
+    const started = Date.now();
+
+    await expect(
+      turn(env, createInitialSopRunnerState(), message('A100 주문 조회')),
+    ).rejects.toBeInstanceOf(SopTurnAbortedError);
+
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
   });
 });

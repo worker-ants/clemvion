@@ -13,7 +13,7 @@ import type {
   SopReply,
   SopTurnInput,
 } from './sop-runner.types';
-import { isLive } from './sop-select';
+import { isLive } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
 import { hasValue } from './sop-values';
 

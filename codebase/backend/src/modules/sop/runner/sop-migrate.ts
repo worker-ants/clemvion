@@ -2,11 +2,13 @@
  * 0단계 승인 버전 이행. 세션의 마지막 버전과 최신 승인 버전이 다르면 끝나지 않은 요청 건마다 규칙을 적용한다.
  * 근거: NERV `CLE-SOP-TURN-CASE` 「승인 버전 이행 (0단계)」.
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import type { CompiledProcedure } from '../book';
 import { isNeedFilled } from './sop-acquire';
 import type { SopBookVersion } from './sop-runner.ports';
 import type { SopCase } from './sop-runner.types';
-import { isLive, setStatus } from './sop-select';
+import { isLive, setStatus } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
 import { checkNeedSchema } from './sop-values';
 
@@ -29,15 +31,7 @@ export function migrateCases(
     const rules = migrateCase(rt, item, previous);
     if (rules.length === 0) continue;
     traced.push({ caseId: item.id, rules });
-    if (
-      rules.includes('recompute_card') ||
-      rules.includes('rebuild_choice') ||
-      (rules.includes('reselect') &&
-        item.status !== 'idle' &&
-        item.status !== 'pending')
-    ) {
-      rerun.add(item.id);
-    }
+    if (needsRerun(rules, item)) rerun.add(item.id);
   }
   rt.trace.emit('version', null, {
     from,
@@ -63,7 +57,7 @@ function migrateCase(
     item.procedureId = null;
     item.completedProcedureId = null;
     item.asking = null;
-  } else if (current && sameShapeChanged(old, current)) {
+  } else if (current && needsShapeChanged(old, current)) {
     rules.push('revalidate');
     revalidate(item, current);
     item.counters.reasks = {};
@@ -77,20 +71,30 @@ function migrateCase(
     rules.push('rebuild_choice');
     item.pendingChoice = null;
   }
+  // 카드 · 선택지를 다시 만들면 기다리는 건이 아닌 한 진행으로 돌린다. 다시 고르는 건은 진행 중일 때만 돌린다.
   if (
-    (rules.includes('recompute_card') || rules.includes('rebuild_choice')) &&
-    item.status !== 'pending'
-  ) {
-    setStatus(rt, item, 'active');
-  }
-  if (
-    rules.includes('reselect') &&
-    item.status !== 'idle' &&
-    item.status !== 'pending'
+    item.status !== 'pending' &&
+    (rebuildsOutput(rules) || (rules.includes('reselect') && isRunning(item)))
   ) {
     setStatus(rt, item, 'active');
   }
   return rules;
+}
+
+/** 순서를 기다리거나(`pending`) 아직 시작하지 않은(`idle`) 건이 아니다 */
+function isRunning(item: SopCase): boolean {
+  return item.status !== 'idle' && item.status !== 'pending';
+}
+
+function rebuildsOutput(rules: SopMigrationRule[]): boolean {
+  return rules.includes('recompute_card') || rules.includes('rebuild_choice');
+}
+
+/** 이 턴에 다시 진행해야 하는가: 카드 · 선택지를 다시 만들거나, 진행 중인 건이 절차를 다시 골라야 한다. */
+export function needsRerun(rules: SopMigrationRule[], item: SopCase): boolean {
+  return (
+    rebuildsOutput(rules) || (rules.includes('reselect') && isRunning(item))
+  );
 }
 
 /** 지금 절차가 새 버전에서도 진입할 수 있는가: 진입 절차이거나 바로 앞 절차의 다음 절차다. */
@@ -105,13 +109,16 @@ function canStay(
   return previous?.next.includes(current.id) ?? false;
 }
 
-/** 필요 값 규격이 바뀌었는가. 옛 버전을 읽지 못하면 바뀐 것으로 본다. */
-function sameShapeChanged(
+/**
+ * 필요 값 규격이 바뀌었는가. 옛 버전을 읽지 못하면 바뀐 것으로 본다. 객체 키 순서가 달라도 값이 같으면 같은
+ * 규격으로 본다(`JSON.stringify` 비교는 키 순서에 따라 거짓 양성이 난다).
+ */
+export function needsShapeChanged(
   old: CompiledProcedure | undefined,
   current: CompiledProcedure,
 ): boolean {
   if (!old) return true;
-  return JSON.stringify(old.needs) !== JSON.stringify(current.needs);
+  return !isDeepStrictEqual(old.needs, current.needs);
 }
 
 /** 수집한 값을 새 규격으로 다시 검증한다. 맞지 않는 값만 버려 다시 묻게 한다. */
