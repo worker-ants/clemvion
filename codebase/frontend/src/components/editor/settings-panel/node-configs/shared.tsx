@@ -27,15 +27,18 @@ export function FieldGroup({
   children,
   hint,
   required,
+  htmlFor,
 }: {
   label: React.ReactNode;
   children: React.ReactNode;
   hint?: string;
   required?: boolean;
+  /** 라벨을 붙일 입력의 id. 주면 라벨이 그 입력의 접근 가능한 이름이 된다. */
+  htmlFor?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label className="text-xs">
+      <Label className="text-xs" htmlFor={htmlFor}>
         {label}
         {required && <RequiredMark />}
       </Label>
@@ -105,9 +108,16 @@ export function NumberField({
   hint?: string;
   required?: boolean;
 }) {
+  const inputId = useId();
   return (
-    <FieldGroup label={label} hint={hint} required={required}>
+    <FieldGroup
+      label={label}
+      hint={hint}
+      required={required}
+      htmlFor={inputId}
+    >
       <Input
+        id={inputId}
         type="number"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}

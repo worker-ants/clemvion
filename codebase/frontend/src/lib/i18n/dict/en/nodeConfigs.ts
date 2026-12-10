@@ -618,4 +618,56 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
     placeholder: "Enter or comma to add",
     removeAria: "Remove {{value}}",
   },
+  sopAgent: {
+    groups: {
+      book: "Procedure book",
+      connections: "Connections",
+      models: "Models",
+      identity: "Customer identification",
+      limits: "Limits",
+    },
+    book: {
+      label: "Procedure book",
+      placeholder: "Select a procedure book",
+      loading: "Loading…",
+      empty: "No procedure books in this workspace",
+      loadFailed: "Couldn't load procedure books",
+      missingSuffix: " (not found)",
+      latestVersion: "Latest approved version v{{version}} · {{date}}",
+      noApprovedVersion: "No approved version yet",
+    },
+    connections: {
+      selectBookFirst: "Select a procedure book to see the connections it needs",
+      bookUnavailable:
+        "The procedure book can't be found, so the connections it needs are unknown",
+      needsApproval: "Approve the procedure book to see the connections it needs",
+      none: "This procedure book needs no connections",
+      http: "HTTP connection",
+      cafe24: "Cafe24 connection",
+      makeshop: "MakeShop connection",
+      httpHint: "Only HTTP integrations with a base URL are listed",
+    },
+    models: {
+      judgeConfig: "Decision model config",
+      judgeModel: "Decision model",
+      judgeModelPlaceholder: "Leave empty to use the config's default model",
+      replyConfig: "Reply model config",
+      replyConfigEmpty: "Use the decision model config",
+      replyHint: "Leave empty to write replies with the decision model",
+      replyModel: "Reply model",
+      replyModelPlaceholder: "Leave empty to use the reply config's default model",
+      replyModelHint: "Used only when a reply model config is selected",
+    },
+    identity: {
+      notice:
+        "Only members verified by the web chat can look up and change their own orders. Without a verified member, the agent uses only tools anyone can use.",
+      link: "Open web chat customer identification settings",
+    },
+    limits: {
+      maxTransitions: "Max transitions per turn",
+      maxTurns: "Max turns",
+      maxTurnsHint: "0 means no limit",
+      toolTimeout: "Tool call timeout (sec)",
+    },
+  },
 };

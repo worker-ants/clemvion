@@ -229,6 +229,19 @@ export const editor: Dict["editor"] = {
   sharedRemoveRow: "Remove row",
   fieldHelpAriaLabel: "Help",
   fieldHelpLearnMore: "Learn more →",
+  paletteHelp: {
+    ariaLabel: "{{name}} help",
+    sopAgent: {
+      title: "Which node should I start with?",
+      q1: "Does the conversation end by changing state, such as an order, reservation, or account?",
+      q2: "Is there a policy document to follow (refund rules, approval limits)?",
+      q3: "Do you need to explain later why a request was handled that way?",
+      q4: "Must the same request always get the same handling?",
+      verdict:
+        'If any answer is "yes", start with the SOP Agent. If all are "no", starting with the AI Agent is faster.',
+      docsAnchor: "#which-node-should-i-start-with",
+    },
+  },
   assistantAriaLabel: "Assistant response",
   conversation: {
     viewInReferences: "View in References tab",

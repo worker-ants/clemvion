@@ -21,4 +21,8 @@ describe("OVERRIDE_REGISTRY — AI 노드 auto-form 트랙 (V-02)", () => {
     expect(OVERRIDE_REGISTRY.switch).toBeDefined();
     expect(OVERRIDE_REGISTRY.table).toBeDefined();
   });
+
+  it("sop_agent 는 integration-selector 연결 칸 때문에 수작업 폼에 등록해요 (REQ-NODEUI-037)", () => {
+    expect(OVERRIDE_REGISTRY.sop_agent).toBeDefined();
+  });
 });

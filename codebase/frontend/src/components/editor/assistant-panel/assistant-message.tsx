@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
@@ -266,13 +267,13 @@ export function AssistantMessageView({
                 <span>{errorText(message.error, t)}</span>
               </div>
               {message.error.code === "ASSISTANT_NO_LLM_CONFIG" && (
-                <a
+                <Link
                   href={SETTINGS_HREF["llm-config-selector"]}
                   className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-semibold underline hover:opacity-80"
                 >
                   {t("assistant.errorNoLlmConfigLink")}
                   <ChevronRight size={12} aria-hidden="true" />
-                </a>
+                </Link>
               )}
             </div>
           </div>

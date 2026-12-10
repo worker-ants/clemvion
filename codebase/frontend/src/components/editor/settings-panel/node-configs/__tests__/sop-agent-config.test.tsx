@@ -1,0 +1,594 @@
+// SOP 에이전트 노드 설정 패널. 화면 구성과 동작의 기준은 NERV CLE-NODE-SOP-CONFIG
+// 「설정 화면」(절차집 · 연결 · 모델 · 고객 식별 · 한도 다섯 묶음)이다. Task CLE-T-JYXQTF.
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+
+const listBooksMock = vi.fn();
+const listIntegrationsMock = vi.fn();
+const listModelConfigsMock = vi.fn();
+
+vi.mock("@/lib/api/procedure-books", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/api/procedure-books")
+  >("@/lib/api/procedure-books");
+  return {
+    ...actual,
+    procedureBooksApi: {
+      list: (...args: unknown[]) => listBooksMock(...args),
+    },
+  };
+});
+
+vi.mock("@/lib/api/integrations", () => ({
+  integrationsApi: {
+    list: (...args: unknown[]) => listIntegrationsMock(...args),
+  },
+}));
+
+vi.mock("@/lib/api/model-configs", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/api/model-configs")
+  >("@/lib/api/model-configs");
+  return {
+    ...actual,
+    modelConfigsApi: {
+      list: (...args: unknown[]) => listModelConfigsMock(...args),
+    },
+  };
+});
+
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ slug: "acme" }),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+import {
+  SopAgentConfig,
+  computeAutoFilledConnections,
+} from "../sop-agent-config";
+import { useLocaleStore } from "@/lib/stores/locale-store";
+import type { ProcedureBookSummary } from "@/lib/api/procedure-books";
+import type { IntegrationDto } from "@/lib/api/integrations";
+
+type Config = Record<string, unknown>;
+
+const USER = { id: "u1", name: "Kim" };
+
+function book(
+  id: string,
+  name: string,
+  latest: { version: number; services: string[] } | null,
+): ProcedureBookSummary {
+  return {
+    id,
+    name,
+    description: null,
+    templateKey: null,
+    latestVersion: latest
+      ? {
+          version: latest.version,
+          versionId: `${id}-v${latest.version}`,
+          approvedAt: "2026-12-01T09:00:00.000Z",
+          approvedBy: USER,
+          services: latest.services,
+          warningCount: 0,
+          embeddingModel: "text-embedding-3-small",
+          needsReapproval: false,
+        }
+      : null,
+    hasUnapprovedChanges: false,
+    createdAt: "2026-11-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+    updatedBy: USER,
+  };
+}
+
+const CS_BOOK = book("book-cs", "Cafe24 CS", {
+  version: 3,
+  services: ["cafe24", "http"],
+});
+const DRAFT_BOOK = book("book-draft", "Draft only", null);
+const NO_SERVICE_BOOK = book("book-plain", "FAQ only", {
+  version: 1,
+  services: [],
+});
+
+function integration(
+  id: string,
+  serviceType: string,
+  credentials: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    name: `${serviceType}-${id}`,
+    serviceType,
+    authType: "oauth2",
+    status: "connected",
+    scope: "organization",
+    credentials,
+  };
+}
+
+function setIntegrations(byService: Record<string, unknown[]>) {
+  listIntegrationsMock.mockImplementation(
+    async ({ serviceType }: { serviceType: string[] }) => ({
+      data: byService[serviceType[0]] ?? [],
+      pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 1 },
+    }),
+  );
+}
+
+let latestConfig: Config = {};
+
+function Controlled({ initial }: { initial: Config }) {
+  const [config, setConfig] = useState<Config>(initial);
+  return (
+    <SopAgentConfig
+      config={config}
+      onChange={(next) => {
+        latestConfig = next;
+        setConfig(next);
+      }}
+    />
+  );
+}
+
+function renderPanel(initial: Config = {}) {
+  latestConfig = initial;
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <Controlled initial={initial} />
+    </QueryClientProvider>,
+  );
+}
+
+async function bookSelect() {
+  const select = (await screen.findByRole("combobox", {
+    name: "절차집",
+  })) as HTMLSelectElement;
+  await waitFor(() =>
+    expect(within(select).getAllByRole("option").length).toBeGreaterThan(1),
+  );
+  return select;
+}
+
+/** 서비스별 통합 목록 요청 세 건이 모두 끝나고 쿼리 캐시에 반영될 때까지 기다린다. */
+async function integrationListsSettled() {
+  await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
+  await act(async () => {
+    await Promise.allSettled(
+      listIntegrationsMock.mock.results.map((r) => r.value),
+    );
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  useLocaleStore.setState({ locale: "ko" });
+  listBooksMock.mockResolvedValue({
+    items: [CS_BOOK, DRAFT_BOOK, NO_SERVICE_BOOK],
+    page: 1,
+    totalItems: 3,
+    totalPages: 1,
+  });
+  listModelConfigsMock.mockResolvedValue([]);
+  setIntegrations({});
+});
+
+describe("SopAgentConfig — 다섯 묶음", () => {
+  it("절차집 · 연결 · 모델 · 고객 식별 · 한도 순서로 묶음을 보여요", () => {
+    renderPanel();
+
+    const titles = ["절차집", "연결", "모델", "고객 식별", "한도"].map(
+      (title) => screen.getAllByText(title)[0],
+    );
+    for (let i = 1; i < titles.length; i += 1) {
+      expect(
+        titles[i - 1].compareDocumentPosition(titles[i]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+});
+
+describe("SopAgentConfig — 절차집 묶음", () => {
+  it("절차집 목록을 이름순으로 한 번에 불러와요", async () => {
+    renderPanel();
+    await bookSelect();
+
+    expect(listBooksMock).toHaveBeenCalledWith({
+      limit: 100,
+      sort: "name",
+      order: "asc",
+    });
+  });
+
+  it("절차집을 고르면 id 와 이름을 함께 저장해요", async () => {
+    renderPanel();
+    const select = await bookSelect();
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    expect(latestConfig.procedureBookId).toBe("book-cs");
+    expect(latestConfig.procedureBookName).toBe("Cafe24 CS");
+  });
+
+  it("고른 절차집의 최신 승인 버전을 보여요", async () => {
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+
+    expect(
+      await screen.findByText(/^최신 승인 버전 v3 · .*2026/),
+    ).toBeInTheDocument();
+  });
+
+  it("승인된 버전이 없으면 그렇다고 알리고 연결 묶음은 승인을 안내해요", async () => {
+    renderPanel({
+      procedureBookId: "book-draft",
+      procedureBookName: "Draft only",
+    });
+
+    expect(
+      await screen.findByText("아직 승인된 버전이 없어요"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("절차집을 승인하면 필요한 연결이 보여요"),
+    ).toBeInTheDocument();
+  });
+
+  it("저장한 절차집이 목록에 없으면 저장된 이름에 (찾을 수 없음)을 붙여 보여요", async () => {
+    renderPanel({ procedureBookId: "gone", procedureBookName: "Old book" });
+    const select = await bookSelect();
+
+    const missing = within(select).getByRole("option", {
+      name: "Old book (찾을 수 없음)",
+    }) as HTMLOptionElement;
+    expect(missing.value).toBe("gone");
+    expect(select.value).toBe("gone");
+    expect(
+      screen.getByText("절차집을 찾을 수 없어서 필요한 연결을 알 수 없어요"),
+    ).toBeInTheDocument();
+  });
+
+  it("절차집을 비우면 이름도 지워요", async () => {
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+    const select = await bookSelect();
+
+    fireEvent.change(select, { target: { value: "" } });
+
+    expect(latestConfig.procedureBookId).toBe("");
+    expect(latestConfig).not.toHaveProperty("procedureBookName");
+  });
+});
+
+describe("SopAgentConfig — 연결 묶음", () => {
+  it("절차집을 고르기 전에는 연결 칸 대신 안내를 보여요", () => {
+    renderPanel();
+
+    expect(
+      screen.getByText("절차집을 고르면 필요한 연결이 보여요"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Cafe24 연결" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("절차집이 쓰는 서비스 유형만 HTTP · Cafe24 · MakeShop 순서로 보여요", async () => {
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+
+    const http = await screen.findByRole("combobox", { name: "HTTP 연결" });
+    const cafe24 = screen.getByRole("combobox", { name: "Cafe24 연결" });
+    expect(
+      http.compareDocumentPosition(cafe24) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("combobox", { name: "MakeShop 연결" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("기준 URL 이 있는 HTTP 통합만 보여요"),
+    ).toBeInTheDocument();
+  });
+
+  it("연결이 필요 없는 절차집이면 그렇다고 알려요", async () => {
+    renderPanel({
+      procedureBookId: "book-plain",
+      procedureBookName: "FAQ only",
+    });
+
+    expect(
+      await screen.findByText("이 절차집은 연결이 필요 없어요"),
+    ).toBeInTheDocument();
+  });
+
+  it("HTTP 칸에는 기준 URL 이 있는 통합만 보여요", async () => {
+    setIntegrations({
+      http: [
+        integration("h-base", "http", { base_url: "https://api.example.com" }),
+        integration("h-blank", "http", { base_url: "  " }),
+        integration("h-none", "http"),
+      ],
+    });
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+
+    const http = await screen.findByRole("combobox", { name: "HTTP 연결" });
+    await waitFor(() =>
+      expect(within(http).getAllByRole("option")).toHaveLength(2),
+    );
+    expect(
+      (within(http).getAllByRole("option") as HTMLOptionElement[]).map(
+        (o) => o.value,
+      ),
+    ).toEqual(["", "h-base"]);
+  });
+
+  it("절차집을 고를 때 쓸 수 있는 통합이 하나뿐인 유형은 그 통합으로 채워요", async () => {
+    setIntegrations({
+      cafe24: [integration("c-only", "cafe24")],
+      http: [
+        integration("h-1", "http", { base_url: "https://a.example.com" }),
+        integration("h-2", "http", { base_url: "https://b.example.com" }),
+      ],
+    });
+    renderPanel();
+    const select = await bookSelect();
+    // 서비스별 통합 목록이 먼저 도착해야 채울 수 있다.
+    await integrationListsSettled();
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    // cafe24 는 하나라 채우고, http 는 둘이라 비워 둔다.
+    expect(latestConfig.connections).toEqual({ cafe24: "c-only" });
+  });
+
+  it("기준 URL 이 없는 HTTP 통합은 하나뿐이어도 채우지 않아요", async () => {
+    setIntegrations({
+      cafe24: [integration("c-1", "cafe24"), integration("c-2", "cafe24")],
+      http: [
+        integration("h-base", "http", { base_url: "https://a.example.com" }),
+        integration("h-none", "http"),
+      ],
+    });
+    renderPanel();
+    const select = await bookSelect();
+    await integrationListsSettled();
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    // http 는 기준 URL 이 있는 것이 하나라 채우고, cafe24 는 둘이라 비워 둔다.
+    expect(latestConfig.connections).toEqual({ http: "h-base" });
+  });
+
+  it("절차집을 바꿔도 이미 고른 연결은 지우거나 덮어쓰지 않아요", async () => {
+    setIntegrations({ cafe24: [integration("c-only", "cafe24")] });
+    renderPanel({
+      procedureBookId: "book-plain",
+      procedureBookName: "FAQ only",
+      connections: { cafe24: "c-kept", makeshop: "m-kept" },
+    });
+    const select = await bookSelect();
+    await integrationListsSettled();
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    expect(latestConfig.connections).toEqual({
+      cafe24: "c-kept",
+      makeshop: "m-kept",
+    });
+  });
+
+  it("통합 목록이 아직 도착하지 않았으면 절차집을 골라도 연결을 채우지 않아요", async () => {
+    listIntegrationsMock.mockImplementation(() => new Promise(() => {}));
+    renderPanel();
+    const select = await bookSelect();
+    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    expect(latestConfig.procedureBookId).toBe("book-cs");
+    expect(latestConfig.connections).toBeUndefined();
+  });
+
+  it("통합 목록 요청이 실패했으면 절차집을 골라도 연결을 채우지 않아요", async () => {
+    listIntegrationsMock.mockRejectedValue(new Error("boom"));
+    renderPanel();
+    const select = await bookSelect();
+    await integrationListsSettled();
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    expect(latestConfig.procedureBookId).toBe("book-cs");
+    expect(latestConfig.connections).toBeUndefined();
+  });
+
+  it("연결 칸에서 통합을 고르고 비울 수 있어요", async () => {
+    setIntegrations({ cafe24: [integration("c-1", "cafe24")] });
+    renderPanel({
+      procedureBookId: "book-cs",
+      procedureBookName: "Cafe24 CS",
+      connections: { http: "h-1" },
+    });
+    const cafe24 = await screen.findByRole("combobox", { name: "Cafe24 연결" });
+    await waitFor(() =>
+      expect(within(cafe24).getAllByRole("option")).toHaveLength(2),
+    );
+
+    fireEvent.change(cafe24, { target: { value: "c-1" } });
+    expect(latestConfig.connections).toEqual({ http: "h-1", cafe24: "c-1" });
+
+    fireEvent.change(cafe24, { target: { value: "" } });
+    expect(latestConfig.connections).toEqual({ http: "h-1" });
+  });
+});
+
+describe("SopAgentConfig — 모델 묶음", () => {
+  it("응답 작성용 모델 설정의 빈 값은 판단용 모델 설정을 쓴다고 보여요", async () => {
+    renderPanel();
+
+    const reply = screen.getByRole("combobox", {
+      name: "응답 작성용 모델 설정",
+    });
+    const empty = within(reply).getAllByRole("option")[0] as HTMLOptionElement;
+    expect(empty.value).toBe("");
+    expect(empty.textContent).toBe("판단용 모델 설정 사용");
+    expect(
+      screen.getByText("비우면 판단용 모델로 답변을 써요"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "판단용 모델 설정" }),
+    ).toBeInTheDocument();
+  });
+
+  it("모델 설정을 고르면 llmConfigId 와 replyLlmConfigId 에 저장해요", async () => {
+    listModelConfigsMock.mockResolvedValue([
+      {
+        id: "mc-1",
+        name: "Main",
+        kind: "chat",
+        provider: "openai",
+        defaultModel: "gpt-4o",
+        isDefault: true,
+      },
+    ]);
+    renderPanel();
+    const judge = screen.getByRole("combobox", { name: "판단용 모델 설정" });
+    await waitFor(() =>
+      expect(within(judge).getAllByRole("option")).toHaveLength(2),
+    );
+
+    fireEvent.change(judge, { target: { value: "mc-1" } });
+    expect(latestConfig.llmConfigId).toBe("mc-1");
+
+    const reply = screen.getByRole("combobox", {
+      name: "응답 작성용 모델 설정",
+    });
+    fireEvent.change(reply, { target: { value: "mc-1" } });
+    expect(latestConfig.replyLlmConfigId).toBe("mc-1");
+  });
+});
+
+describe("SopAgentConfig — 고객 식별 묶음", () => {
+  it("본인 확인 안내와 웹채팅 고객 식별 설정 링크를 보여요", () => {
+    renderPanel();
+
+    expect(
+      screen.getByText(
+        "웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.",
+      ),
+    ).toBeInTheDocument();
+    const link = screen.getByRole("link", {
+      name: "웹채팅 고객 식별 설정 열기",
+    });
+    expect(link.getAttribute("href")).toBe("/w/acme/web-chat");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+});
+
+describe("SopAgentConfig — 한도 묶음", () => {
+  it("값이 없으면 스키마 기본값 10 · 30 · 30 을 보여요", () => {
+    renderPanel();
+
+    expect(
+      (screen.getByLabelText("턴당 이동 한도") as HTMLInputElement).value,
+    ).toBe("10");
+    expect((screen.getByLabelText("최대 턴") as HTMLInputElement).value).toBe(
+      "30",
+    );
+    expect(
+      (screen.getByLabelText("도구 호출 시한(초)") as HTMLInputElement).value,
+    ).toBe("30");
+    expect(screen.getByText("0 이면 제한하지 않아요")).toBeInTheDocument();
+  });
+
+  it("최대 턴을 0 으로 바꿀 수 있어요", () => {
+    renderPanel({ maxTurns: 30 });
+
+    fireEvent.change(screen.getByLabelText("최대 턴"), {
+      target: { value: "0" },
+    });
+
+    expect(latestConfig.maxTurns).toBe(0);
+  });
+});
+
+describe("computeAutoFilledConnections", () => {
+  // 순수 함수가 읽는 필드(id · credentials)만 쓰는 목이라 형 변환은 여기 한 곳에 둔다.
+  const dto = (
+    id: string,
+    serviceType: string,
+    credentials: Record<string, unknown> = {},
+  ) => integration(id, serviceType, credentials) as unknown as IntegrationDto;
+  const open = () => false;
+  const c1 = dto("c-1", "cafe24");
+  const c2 = dto("c-2", "cafe24");
+  const h1 = dto("h-1", "http", { base_url: "https://a.example.com" });
+  const h2 = dto("h-2", "http", { base_url: "https://b.example.com" });
+  const hNoBase = dto("h-none", "http");
+
+  it("쓸 수 있는 통합이 하나뿐인 유형만 채운다", () => {
+    expect(
+      computeAutoFilledConnections(
+        CS_BOOK,
+        { cafe24: [c1], http: [h1, h2] },
+        open,
+        {},
+      ),
+    ).toEqual({ cafe24: "c-1" });
+  });
+
+  it("후보 둘 중 하나가 차단이면 남은 하나로 채운다", () => {
+    const blocked = (i: IntegrationDto) => i.id === "c-2";
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { cafe24: [c1, c2] }, blocked, {}),
+    ).toEqual({ cafe24: "c-1" });
+  });
+
+  it("후보가 모두 차단이면 채우지 않는다", () => {
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { cafe24: [c1] }, () => true, {}),
+    ).toEqual({});
+  });
+
+  it("이미 고른 연결은 덮어쓰지 않는다", () => {
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { cafe24: [c1] }, open, {
+        cafe24: "kept",
+      }),
+    ).toEqual({ cafe24: "kept" });
+  });
+
+  it("HTTP 는 기준 URL 이 있는 통합만 후보로 센다", () => {
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { http: [hNoBase, h1] }, open, {}),
+    ).toEqual({ http: "h-1" });
+  });
+
+  it("목록이 없는 유형은 건너뛴다", () => {
+    expect(computeAutoFilledConnections(CS_BOOK, {}, open, {})).toEqual({});
+  });
+});

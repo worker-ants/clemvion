@@ -200,7 +200,7 @@ describe("ReRunModal", () => {
     renderModal();
     expect(
       await screen.findByText(
-        /^3 AI agent node\(s\) with connected MCP servers$/,
+        /^3 AI agent node\(s\) with connected MCP servers or SOP agent node\(s\)$/,
       ),
     ).toBeInTheDocument();
     // 부수효과 노드 수에는 더하지 않는다.
@@ -256,7 +256,61 @@ describe("ReRunModal", () => {
       await screen.findByText(/이 워크플로우에는 부수효과 노드가 1개 있어요/),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText("MCP 서버를 연결한 AI 에이전트 노드 1개"),
+      await screen.findByText(
+        "MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드 1개",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  // SOP 에이전트 노드는 설정과 상관없이 같은 줄에 1개로 센다. 부수효과 노드 수에는 더하지 않는다
+  // (CLE-EXEC-RERUN-UI 「SOP 에이전트 노드도 같은 줄에 센다」, NERV Task CLE-T-JYXQTF).
+  it("SOP 에이전트 노드는 설정과 상관없이 같은 줄에 센다", async () => {
+    apiGetMock.mockResolvedValue({
+      data: {
+        data: [
+          { id: "n1", type: "http-request", category: "integration" },
+          {
+            id: "a1",
+            type: "ai_agent",
+            category: "ai",
+            config: { mcpServers: [{ integrationId: "int-mcp" }] },
+          },
+          {
+            id: "s1",
+            type: "sop_agent",
+            category: "ai",
+            config: { procedureBookId: "book-1", connections: {} },
+          },
+          { id: "s2", type: "sop_agent", category: "ai", config: {} },
+        ],
+      },
+    });
+    seedDefinitions([
+      def("http-request", "integration", true),
+      def("ai_agent", "ai", false),
+      def("sop_agent", "ai", false),
+    ]);
+    renderModal();
+    expect(
+      await screen.findByText(
+        /^3 AI agent node\(s\) with connected MCP servers or SOP agent node\(s\)$/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/includes 1 side-effect node/)).toBeInTheDocument();
+  });
+
+  it("SOP 에이전트 노드만 있어도 그 줄을 보인다", async () => {
+    apiGetMock.mockResolvedValue({
+      data: {
+        data: [{ id: "s1", type: "sop_agent", category: "ai", config: {} }],
+      },
+    });
+    seedDefinitions([def("sop_agent", "ai", false)]);
+    renderModal();
+    expect(
+      await screen.findByText(
+        /^1 AI agent node\(s\) with connected MCP servers or SOP agent node\(s\)$/,
+      ),
     ).toBeInTheDocument();
   });
 

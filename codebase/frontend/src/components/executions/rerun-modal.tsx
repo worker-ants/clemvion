@@ -40,6 +40,7 @@ import type {
 } from "@/lib/api/triggers";
 import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import type { NodeDefinition } from "@/lib/node-definitions/types";
+import { SOP_AGENT_NODE_TYPE } from "@/lib/node-definitions/node-types";
 
 /**
  * Re-run modal (spec/5-system/13-replay-rerun.md §10.2).
@@ -224,6 +225,18 @@ export function hasConnectedMcpServers(
   return typeof servers === "string" && servers.trim().length > 0;
 }
 
+/**
+ * 재실행 창의 «MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드» 줄에 셀 노드인지 판정한다.
+ *
+ * SOP 에이전트 노드는 실행 중 도구 호출마다 dry-run 을 판정해 쓰기 도구가 실제로 나갈 수 있으므로
+ * 설정과 상관없이 1개로 센다(CLE-EXEC-RERUN-UI 「SOP 에이전트 노드도 같은 줄에 센다」).
+ */
+export function countsAsAgentToolNode(
+  node: Pick<NodeData, "type" | "config">,
+): boolean {
+  return node.type === SOP_AGENT_NODE_TYPE || hasConnectedMcpServers(node);
+}
+
 export function ReRunModal({
   original,
   open,
@@ -305,10 +318,10 @@ export function ReRunModal({
     return { count, breakdown };
   }, [workflowNodes, definitions]);
 
-  // MCP 서버를 연결한 AI 에이전트 노드 수 — 부수효과 노드 수와 따로 센다
-  // (CLE-EXEC-RERUN-UI 「재실행 모달」, NERV Task CLE-T-5WK8QA).
+  // MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드 수 — 부수효과 노드 수와 따로 센다
+  // (CLE-EXEC-RERUN-UI 「재실행 모달」, NERV Task CLE-T-5WK8QA · CLE-T-JYXQTF).
   const agentToolNodeCount = useMemo(
-    () => workflowNodes.filter(hasConnectedMcpServers).length,
+    () => workflowNodes.filter(countsAsAgentToolNode).length,
     [workflowNodes],
   );
 
