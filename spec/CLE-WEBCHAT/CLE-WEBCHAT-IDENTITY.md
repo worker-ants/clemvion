@@ -2,34 +2,34 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "2b7c369cd4d988a5a240380699ac25e72c752b7c052bdadfffdf69bd6a55b1a7"
+content_hash: "0dec4ef05a7f34b6d07b560d1a6bfbfe810b572641691abad70c6126d49831d0"
 read_as: "approved_fallback"
-task: "CLE-T-BRY86F"
+task: "CLE-T-8EA1TA"
 source_paths: []
-mirror_sha256: "bb803e3af7da2dfd3f9f24fa5291a941a45b34db93ebe6bb1a99bf133b96d591"
-etag: "sha256-6f015f6f04d517e8f4d835b71940db72451106a1bbf66cd757527b131cefcee7"
+mirror_sha256: "12ee252f8c23700fcdc124558603e62c0bab419f159ca91f473ba3fb6a85a84a"
+etag: "sha256-823858294c2ab54c2306e4d3e2e5eef69b7c775ccf6162d68716f2b17ab6f278"
 ---
-> 구현 상태: 부분 구현(설정 저장 · 시작 요청 검증 · 임베드 설정 `identityRequired` 구현, 위젯 · SDK 는 「위젯 · SDK 고객 식별 전달」 Task) · 상위: [웹채팅](CLE-WEBCHAT.md)
+> 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 
 ## 개요
 
 이 문서는 [웹채팅](CLE-WEBCHAT.md) 영역의 기능 문서로 호스트 사이트가 로그인한 회원을 위젯에 알리는 고객 식별(identity)을 정한다. 호스트 서버가 회원 ID 와 발급 시각에 서명하고 clemvion 서버가 대화를 시작할 때 그 서명을 검증한다. 결과는 트리거 출력 `identity` 로 워크플로우에 들어간다. [SOP 에이전트](../CLE-SOP/CLE-SOP.md)는 이 값으로 고객 본인의 주문 같은 데이터를 다룰지 정한다.
 
-지금 위젯은 인증 없이 `POST /api/hooks/:path { profile }` 로 대화를 시작한다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md#공개-웹훅)). `profile` 은 브라우저에서 넘기는 값이라 방문자 누구나 바꿀 수 있다. `profile.memberId` 를 남의 회원 ID 로 바꿔 보내도 워크플로우는 알아채지 못한다. 고객 식별은 고객 식별 시크릿을 아는 서버만 만들 수 있는 서명으로 회원 ID 를 보증한다.
+위젯은 웹훅 인증 없이 `profile` 을 실어 대화를 시작한다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md#공개-웹훅)). `profile` 은 브라우저에서 넘기는 값이라 방문자 누구나 바꿀 수 있다. `profile.memberId` 를 남의 회원 ID 로 바꿔 보내도 워크플로우는 알아채지 못한다. 고객 식별은 고객 식별 시크릿을 아는 서버만 만들 수 있는 서명으로 회원 ID 를 보증한다.
 
 고객 식별 시크릿의 발급 · 교체 · 보관, 콘솔 화면, 호스트 서버 예시 코드와 설치 안내는 [하위 문서](#하위-문서)가 정한다.
 
 범위 밖:
 
 - Slack · Telegram · Discord 계정을 쇼핑몰 회원과 잇는 일. 채팅 채널은 메신저 계정만 알고 그 계정이 어느 회원인지는 모른다.
-- 플랫폼이 주는 회원 증명을 서버가 검증하는 흐름. Cafe24 Front SDK 회원 JWT 는 `method` 값 `cafe24` 로 이름만 예약한다. MakeShop 은 서버가 검증할 경로를 찾지 못했다. 조사한 후보는 [플랫폼 회원 확인](#플랫폼-회원-확인)에 적었다.
+- 플랫폼이 주는 회원 증명을 서버가 검증하는 흐름. 조사한 후보는 [플랫폼 회원 확인](#플랫폼-회원-확인)에 적었다.
 - 비회원 확인(주문번호와 휴대폰 OTP). SOP 1단계의 범위 밖이다. 고객 식별이 없는 고객의 소유자 도구 호출은 없는 대상으로 끝난다([비회원 주문](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#비회원-주문)).
 - 회원별 대화 목록. [웹채팅](CLE-WEBCHAT.md)의 비목표다.
 
@@ -78,7 +78,7 @@ Cafe24 쇼핑몰에서는 설치된 서드파티 Cafe24 앱의 서버가 호스�
 - `issuedAt` 은 숫자만 받으므로 마지막 `.` 뒤가 늘 발급 시각이다. `userId` 에 `.` 이 있어도 문자열의 뜻은 하나로 정해진다.
 - `profile` 의 다른 속성은 서명하지 않는다. 이름 · 등급 같은 값은 표시와 안내에만 쓴다.
 - `userId` 에는 바뀌지 않는 회원 ID 를 쓴다. Cafe24 쇼핑몰은 `member_id` 를 쓴다. 검증된 값은 실행 기록에 남으므로 이메일 · 전화번호는 넣지 않는다.
-- 검증한 `userId` 는 받은 문자열 그대로 `identity.userId` 에 둔다. 대소문자 · 앞뒤 공백을 바꾸지 않는다. SOP 도구 실행기는 쇼핑몰 응답의 소유자 값을 이 값과 정규화 없이 글자 그대로 견준다. 그래서 서명에 넣는 회원 ID 는 쇼핑몰 응답의 소유자 값과 같은 문자열이어야 한다([소유자 값과 서명한 회원 ID](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#소유자-값과-서명한-회원-id)).
+- 검증한 `userId` 는 받은 문자열 그대로 `identity.userId` 에 둔다. 대소문자 · 앞뒤 공백을 바꾸지 않는다. SOP 도구 실행기가 글자 그대로 견주므로 서명에 넣는 회원 ID 는 쇼핑몰 응답의 소유자 값과 같은 문자열이어야 한다([소유자 값과 서명한 회원 ID](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#소유자-값과-서명한-회원-id)).
 
 ## 고객 식별 검증 설정
 
@@ -128,13 +128,13 @@ Cafe24 쇼핑몰에서는 설치된 서드파티 Cafe24 앱의 서버가 호스�
 | `optional` | 익명으로 실행을 시작하고 입력 `identity` 에 사유를 남긴다 | `202`(지금과 같다) |
 | `required` | 실행을 만들지 않는다 | `401 WEBCHAT_IDENTITY_INVALID`, `details.reason` 에 사유 |
 
-- 따로 세는 실패 횟수 한도는 없다. 시작 한도(IP 당 분당 10 · 시간당 20)가 실패한 시도에도 걸린다.
+- 따로 세는 실패 횟수 한도는 없다. 시작 한도가 실패한 시도에도 걸린다.
 - 실패하면 트리거 ID 와 사유를 `warn` 로그로 남긴다. `secret_unavailable` 은 운영자가 고쳐야 하므로 `error` 다. 서명 값 · 시크릿 · `userId` 는 로그에 남기지 않는다.
 - 에러 코드 `WEBCHAT_IDENTITY_INVALID` 는 [에러 코드 카탈로그 — 웹훅 · 트리거 · 채팅 채널](../CLE-API/CLE-API-ERRCODES-TRIGGER.md) §6.10 에 있다.
 
 ### 시작 뒤
 
-검증은 실행을 시작할 때 한 번만 한다. 결과는 실행 입력에 묶여 실행이 끝날 때까지 바뀌지 않는다. 이후 턴은 실행 단위 토큰으로 오므로 다시 서명하지 않는다. 새로고침 복원도 기존 실행을 잇는 것이라 검증하지 않는다. 새 대화(`[ended]` CTA · 헤더 「새 대화」 · `resetSession`)는 새 실행이므로 부팅 설정의 마지막 `identity` 로 다시 검증한다.
+검증은 실행을 시작할 때 한 번만 한다. 결과는 실행 입력에 묶여 실행이 끝날 때까지 바뀌지 않는다. 이후 턴과 새로고침 복원은 기존 실행을 이으므로 다시 검증하지 않는다. 새 대화(`[ended]` CTA · 헤더 「새 대화」 · `resetSession`)는 새 실행이므로 부팅 설정의 마지막 `identity` 로 다시 검증한다.
 
 ## 트리거 출력 `identity`
 
@@ -172,7 +172,7 @@ interface TriggerIdentity {
 
 ### 회원이 바뀔 때
 
-위젯 세션(sessionStorage)에 시작 때 보낸 `identity.userId` 를 함께 둔다. `identity` 없이 시작했으면 `null` 이다. 부팅이나 `wc:boot` 재전송을 받으면 그 `userId`(없으면 `null`)를 세션의 값과 비교한다.
+위젯 세션(sessionStorage)에 시작 때 보낸 `identity.userId` 를 함께 둔다. `identity` 없이 시작했으면 `null` 이다. 부팅이나 `wc:boot` 재전송을 받으면 그 `userId`(없으면 `null`)를 세션의 값과 비교한다. iframe 주소 쿼리만으로 먼저 뜬 부팅은 `identity` 를 모르므로 비교하지 않고 뒤이은 `wc:boot` 이 정한다([재로드 복원](CLE-WEBCHAT-SESSION-RESTORE.md#재로드-복원)).
 
 | 비교 | 처리 |
 |---|---|
@@ -186,14 +186,14 @@ interface TriggerIdentity {
 
 ## 플랫폼 회원 확인
 
-1단계는 `hmac` 하나만 연다. Cafe24 쇼핑몰은 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 로그인한 회원의 `member_id` 를 `userId` 로 서명한다. 키는 웹채팅 인스턴스의 고객 식별 시크릿이다. Cafe24 Front SDK 회원 JWT 는 `method: 'cafe24'` 로 이름만 예약한다. Cafe24 회원 인증 OAuth 는 대안으로만 둔다. MakeShop 용 `method` 는 두지 않는다. 판단 근거는 [「1단계는 호스트 서버 서명 하나만 연다」](#1단계는-호스트-서버-서명-하나만-연다)에, 출처와 확인 날짜는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)에 있다. 단계 구분은 [SOP 에이전트](../CLE-SOP/CLE-SOP.md)가 정한다.
+1단계는 `hmac` 하나만 연다. Cafe24 쇼핑몰은 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 로그인한 회원의 `member_id` 를 `userId` 로 서명한다. Cafe24 Front SDK 회원 JWT 는 `method: 'cafe24'` 로 이름만 예약한다. Cafe24 회원 인증 OAuth 는 대안으로만 둔다. MakeShop 용 `method` 는 두지 않는다. 판단 근거는 [「1단계는 호스트 서버 서명 하나만 연다」](#1단계는-호스트-서버-서명-하나만-연다)에, 출처와 확인 날짜는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)에 있다. 단계 구분은 [SOP 에이전트](../CLE-SOP/CLE-SOP.md)가 정한다.
 
 ## 미결 사항
 
 - **시크릿을 둘 곳**: 인스턴스마다 둔다고 정했다. 인스턴스가 여럿인 쇼핑몰이 고객 식별 시크릿 하나를 함께 쓰게 할지는 정하지 않았다([시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md#시크릿을-웹채팅-인스턴스에-둔다)).
 - **미래 허용 300초**: 제안값이다. 운영하며 시계 차이 실패가 보이면 다시 정한다.
 - **호스트 알림**: 필수 모드 거부를 호스트가 알 수 있게 `wc:event` 에 이벤트를 더할지 정한다. 지금 이벤트 목록은 닫혀 있다.
-- **`method: 'cafe24'`**: Front SDK JWT 경로는 이름만 예약한다. JWT 의 만료(`exp`) · 대상(`aud`) 클레임이 있는지, JWT 의 회원 아이디가 주문 API 의 `member_id` 와 같은지, 공개 앱에 App Store 심사가 필요한지를 확인한 뒤 2단계에서 정한다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)).
+- **`method: 'cafe24'`**: Front SDK JWT 의 만료(`exp`) · 대상(`aud`) 클레임이 있는지, JWT 의 회원 아이디가 주문 API 의 `member_id` 와 같은지, 공개 앱에 App Store 심사가 필요한지를 확인한 뒤 2단계에서 정한다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)).
 - **서브 워크플로우**: 서브 워크플로우 실행이 바깥 실행의 `identity` 를 이어받을지 정하지 않았다. 정하기 전까지 서브 워크플로우 실행에는 `identity` 가 없다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#미결-사항)의 같은 항목과 함께 정한다.
 - **편집기 시험 실행의 고객**: 검증된 고객이 있어야 하는 흐름을 편집기에서 시험하는 방법은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#미결-사항) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 
@@ -206,7 +206,9 @@ interface TriggerIdentity {
 - `codebase/backend/src/nodes/core/trigger-identity.ts`(입력 `identity` 타입)
 - `codebase/backend/src/modules/execution-engine/expression/`: `trigger-data.util.ts` · `expression-resolver.service.ts`(`$trigger.identity`)
 - `codebase/backend/src/modules/workflows/workflows.controller.ts`(수동 실행 입력의 `identity` 제거)
-- 위젯 `eia-client.ts` · `session-store.ts` · `use-widget.ts` 와 SDK `types.ts` 는 「위젯 · SDK 고객 식별 전달」 Task 가 만든다.
+- `codebase/channel-web-chat/src/lib/`: `eia-client.ts`(시작 본문 · `isIdentityInvalidError`), `session-store.ts`(위젯 세션 `userId`), `widget-state.ts`(`blocked` 사유 · `IDENTITY_CHANGED`)
+- `codebase/channel-web-chat/src/widget/`: `use-eia-session.ts`(회원 비교 · 차단), `eia-session-helpers.ts`(`checkEmbed`), `use-widget.ts`(부팅 출처), `host-bridge.ts`
+- `codebase/packages/web-chat-sdk/src/types.ts`(`BootIdentity`)
 
 ## 요구사항
 
@@ -257,7 +259,7 @@ interface TriggerIdentity {
 
 결정일: 2026-12-03
 
-서명할 문자열은 `v1.{userId}.{issuedAt}` 이다. 권한 판단에 필요한 값은 회원 ID 하나다. 발급 시각은 서명이 새었을 때 쓸 수 있는 기간을 줄인다. 어느 언어든 표준 라이브러리 몇 줄로 만들 수 있어 호스트의 설치 부담이 작다.
+권한 판단에 필요한 값은 회원 ID 하나다. 발급 시각은 서명이 새었을 때 쓸 수 있는 기간을 줄인다. 어느 언어든 표준 라이브러리 몇 줄로 만들 수 있어 호스트의 설치 부담이 작다.
 
 기각한 대안:
 
@@ -276,7 +278,7 @@ interface TriggerIdentity {
 
 결정일: 2026-12-04
 
-첫 적용 대상은 Cafe24 쇼핑몰 CS 다([SOP 에이전트](../CLE-SOP/CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 서버 코드를 돌릴 수 있는 사이트는 HMAC 서명 하나로 1단계를 열 수 있고 검증 규칙도 단순하다. 그래서 1단계는 `hmac` 만 연다.
+첫 적용 대상은 Cafe24 쇼핑몰 CS 다([SOP 에이전트](../CLE-SOP/CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 서버 코드를 돌릴 수 있는 사이트는 HMAC 서명 하나로 1단계를 열 수 있고 검증 규칙도 단순하다.
 
 Cafe24 호스팅 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없다. 2026-12-03 에는 이 때문에 Cafe24 를 2단계 후보로 미뤘다. 2026-12-04 에는 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 회원의 `member_id` 로 서명하는 경우를 1단계에 더했다. 서명하는 서버만 다르고 서명 규격 · 시크릿 · 검증은 같다. clemvion 은 Cafe24 앱을 만들지 않는다.
 
@@ -285,13 +287,13 @@ Cafe24 호스팅 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없다. 2
 - Cafe24 Front SDK 회원 JWT(`method: 'cafe24'`): clemvion 공개 앱이 새로 있어야 하고 확인하지 못한 점이 셋 남았다. 값만 예약한다.
 - Cafe24 회원 인증 OAuth: 고객이 팝업에서 동의해야 해서 패널을 열자마자 대화하는 흐름이 끊긴다.
 
-MakeShop 은 서버가 검증할 수 있는 회원 식별 경로를 찾지 못해 예약 값도 두지 않는다. 두 플랫폼의 조사 근거는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)에 있다.
+MakeShop 은 서버가 검증할 수 있는 회원 식별 경로를 찾지 못해 예약 값도 두지 않는다.
 
 ### 회원 ID 출처는 트리거 설정에 둔다
 
 결정일: 2026-12-04
 
-서명한 `userId` 가 어느 쇼핑몰의 회원 ID 인지는 위젯을 설치한 쪽이 안다. 그래서 출처를 웹채팅 인스턴스 설정에 둔다([회원 ID 출처](#회원-id-출처)). 서버는 검증에 성공하면 그 통합의 쇼핑몰 ID 를 `identity.source` 에 싣는다. SOP 노드는 통합 ID 가 아닌 쇼핑몰 ID 로 대조한다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 회원 ID 체계는 쇼핑몰마다 정해지기 때문이다.
+서명한 `userId` 가 어느 쇼핑몰의 회원 ID 인지는 위젯을 설치한 쪽이 안다. 그래서 출처를 웹채팅 인스턴스 설정에 둔다([회원 ID 출처](#회원-id-출처)). SOP 노드는 통합 ID 가 아닌 쇼핑몰 ID 로 대조한다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 회원 ID 체계는 쇼핑몰마다 정해지기 때문이다.
 
 기각한 대안은 출처 없이 SOP 노드가 자기 Cafe24 통합을 믿는 안이다. 다른 쇼핑몰에 설치한 위젯이 서명한 회원 ID 가 이 쇼핑몰의 `member_id` 로 쓰여 남의 주문이 열린다.
 
@@ -299,7 +301,7 @@ MakeShop 은 서버가 검증할 수 있는 회원 식별 경로를 찾지 못�
 
 결정일: 2026-12-04
 
-트리거는 워크스페이스 자원이다. 개인 통합 사용 판정은 워크플로우 작성자 · 저장자 · 통합 소유자를 기준으로 노드 참조에만 정의돼 있다([개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE-USE.md)). 판정을 부르는 곳을 늘리지 않으려고 조직 통합만 받고 개인 통합은 없는 통합과 같은 400 으로 거부한다.
+트리거는 워크스페이스 자원이다. 개인 통합 사용 판정은 워크플로우 작성자 · 저장자 · 통합 소유자를 기준으로 노드 참조에만 정의돼 있다([개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE-USE.md)). 판정을 부르는 곳을 늘리지 않으려고 조직 통합만 받는다.
 
 기각한 대안은 트리거 저장에도 개인 통합 사용 판정을 부르는 안이다. 판정을 부르는 곳이 늘고 통합 소유자가 떠나면 출처가 조용히 사라지는 경로가 생긴다.
 
@@ -313,7 +315,7 @@ MakeShop 은 서버가 검증할 수 있는 회원 식별 경로를 찾지 못�
 
 결정일: 2026-12-03
 
-위젯 세션은 탭이 살아 있는 동안 sessionStorage 에 남는다. 같은 탭에서 로그아웃하거나 다른 회원으로 로그인해도 이전 회원의 대화가 복원될 수 있다. 위젯은 시작 때 보낸 `userId` 를 세션에 두고 부팅 때 비교해 다르면 버린다.
+위젯 세션은 탭이 살아 있는 동안 sessionStorage 에 남는다. 같은 탭에서 로그아웃하거나 다른 회원으로 로그인해도 이전 회원의 대화가 복원될 수 있다. 위젯은 시작 때 보낸 `userId` 를 세션에 두고 `wc:boot` 때 비교해 다르면 버린다. 주소 쿼리만으로 먼저 뜬 부팅은 회원을 모르므로 비교하지 않는다.
 
 기각한 대안은 호스트가 로그아웃 때 `resetSession` 을 부르게 하는 방법이다. `resetSession` 은 `wc:command` 전용이라 설치 스크립트 호스트는 부를 수 없다. 부를 수 있는 호스트도 빠뜨리기 쉽고 빠뜨리면 다른 회원의 대화가 보인다.
 
@@ -327,7 +329,7 @@ HMAC-SHA256 서명은 추측으로 맞힐 수 없다. 한도는 서버 비용을
 
 결정일: 2026-12-03
 
-웹훅 인증은 모든 실패를 `401 AUTH_FAILED` 하나로 답한다. 고객 식별은 `401 WEBCHAT_IDENTITY_INVALID` 와 `details.reason` 으로 답한다. 위젯은 이 코드로 차단할 실패와 다른 시작 실패를 가른다. 필수 모드에서는 실행이 남지 않아 호스트 개발자가 원인을 볼 곳이 응답뿐이다. 사유는 형식 · 서명 · 시각 가운데 무엇이 틀렸는지만 알리고 시크릿은 드러내지 않는다. `AUTH_FAILED` 를 그대로 쓰는 안은 위젯이 다른 401 과 구분하지 못해 기각했다.
+웹훅 인증은 모든 실패를 `401 AUTH_FAILED` 하나로 답한다. 위젯은 `WEBCHAT_IDENTITY_INVALID` 로 차단할 실패와 다른 시작 실패를 가른다. 필수 모드에서는 실행이 남지 않아 호스트 개발자가 원인을 볼 곳이 응답뿐이다. 사유는 형식 · 서명 · 시각 가운데 무엇이 틀렸는지만 알리고 시크릿은 드러내지 않는다. `AUTH_FAILED` 를 그대로 쓰는 안은 위젯이 다른 401 과 구분하지 못해 기각했다.
 
 ### 임베드 설정에 필수 여부를 싣는다
 

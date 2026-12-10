@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "ce8b5623ca8b7cc060e3352b54cbb751c19a2ef0ca093309d6deb0bea5e97e72"
+content_hash: "f93b1b8aa608a3e00f62ceec5777968031ca8f948f60830ad5296ec2b59d166a"
 read_as: "approved_fallback"
-task: "CLE-T-1639BP"
+task: "CLE-T-A5NM0S"
 source_paths: []
-mirror_sha256: "633aa330fb2c575ead5f19543726b4f1c701f65f2602a5ffac1ae28baaee58b2"
-etag: "sha256-318a38a9a1e1ba9f613c7b10d12f4d9e06c6a30007397c1c1da54817dcd16a1e"
+mirror_sha256: "ffae64bafa42eaddb43b791e94c41f922fb66ce7d198e55814c46bbb64efabd1"
+etag: "sha256-ef5d3060a0df548fe5fb5c55e9e04eeca26eada9ca72fcc73a754527663988dd"
 ---
 ## 개요
 
@@ -26,12 +26,12 @@ etag: "sha256-318a38a9a1e1ba9f613c7b10d12f4d9e06c6a30007397c1c1da54817dcd16a1e"
 
 | 종류 | 처리 방식 |
 | --- | --- |
-| 사전 검증 에러(pre-flight error): 설정 오류, 스키마 검증 실패 등 | `throw`. 엔진이 노드 실행을 실패로 표시한다. |
+| 사전 검증 에러(pre-flight error): 설정 에러, 스키마 검증 실패 등 | `throw`. 엔진이 노드 실행을 실패로 표시한다. |
 | 런타임 에러(runtime error): 외부 API 실패, 쿼리 실패, 사설망 차단(SSRF), 통합 자격 증명 해석 실패 등 | `port: 'error'` 와 `output.error` |
 | 예상 가능한 비즈니스 실패: 매칭 없음, 빈 결과 등 | 정상 `port` 를 유지하고 결과가 비었음을 드러낸다. |
 | 노드 취소: 노드 취소 신호(`context.abortSignal`)로 끝난 외부 I/O | `AbortError` 를 그대로 던진다. 엔진이 노드 실행을 `cancelled` 로 기록하고 `output_data` 는 쓰지 않는다. 에러 포트로 가지 않는다. 통합 노드와 AI 노드가 같다([노드 에러 처리 정책](CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3 · 19). |
 
-통합 노드(HTTP Request·Database Query·Send Email)의 사설망 차단(`HTTP_BLOCKED`)과 자격 증명 해석 실패(`INTEGRATION_INCOMPLETE` 등)는 사전 검증 throw 가 아니라 런타임 에러 포트로 보낸다([Rationale](#사설망-차단과-자격-증명-해석-실패를-에러-포트로-보낸다)). 설정 형식 자체의 오류(`handler.validate` 실패)만 throw 로 남는다. 자세한 규칙은 [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)에 있다.
+통합 노드(HTTP Request·Database Query·Send Email)의 사설망 차단(`HTTP_BLOCKED`)과 자격 증명 해석 실패(`INTEGRATION_INCOMPLETE` 등)는 사전 검증 throw 가 아니라 런타임 에러 포트로 보낸다([Rationale](#사설망-차단과-자격-증명-해석-실패를-에러-포트로-보낸다)). 설정 형식 자체의 에러(`handler.validate` 실패)만 throw 로 남는다. 자세한 규칙은 [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)에 있다.
 
 ### 3.2 `output.error` 표준 형태
 
@@ -56,7 +56,7 @@ etag: "sha256-318a38a9a1e1ba9f613c7b10d12f4d9e06c6a30007397c1c1da54817dcd16a1e"
 
 | 필드 | 타입 | 노드별 의무 | 뜻 |
 | --- | --- | --- | --- |
-| `retryable` | `boolean` | AI 노드(`ai_agent`, `text_classifier`, `information_extractor`)는 필수. 다른 노드는 선택(점진 채택). | 이 에러가 일시적이라 같은 호출을 다시 하면 성공할 수 있는지. `true` 는 HTTP 429, 5xx, 네트워크 타임아웃 같은 일시 장애다. `false` 는 인증 실패, 스키마 치명 오류 같은 근본 원인이다. AI 노드마다 분류가 갈린다. [미결 사항](#미결-사항) 참조. |
+| `retryable` | `boolean` | AI 노드(`ai_agent`, `text_classifier`, `information_extractor`, `sop_agent`)는 필수. 다른 노드는 선택(점진 채택). | 이 에러가 일시적이라 같은 호출을 다시 하면 성공할 수 있는지. `true` 는 HTTP 429, 5xx, 네트워크 타임아웃 같은 일시 장애다. `false` 는 인증 실패, 스키마 치명 에러 같은 근본 원인이다. AI 노드마다 분류가 갈린다. [미결 사항](#미결-사항) 참조. |
 | `retryAfterSec` | `number` | 선택(AI 노드와 그 밖의 노드 모두) | 프로바이더가 `Retry-After` 헤더나 같은 신호를 준 경우의 권장 대기 시간(초). `retryable === true` 일 때만 채울 수 있다. `false` 와 함께 채우면 규약 위반이다. 이 불변식의 기준은 이 절이다. |
 
 `retryable=true` 인 에러에 화면이 인라인 `[다시 시도]` 버튼과 `retryAfterSec` 카운트다운을 보이는 조건은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 의 「[다시 시도] 버튼 조건」 이 정한다. 버튼은 마지막 턴 재시도 상태(`_retryState`)가 있을 때만 보인다.
@@ -71,9 +71,9 @@ etag: "sha256-318a38a9a1e1ba9f613c7b10d12f4d9e06c6a30007397c1c1da54817dcd16a1e"
 
 ### 3.3 에러 포트가 있는 노드
 
-1. 다음 노드에는 고정 에러 포트(`error`)가 반드시 있다: `http_request`, `database_query`, `send_email`, `cafe24`, `makeshop`, `ai_agent`, `information_extractor`, `text_classifier`, `code`, `workflow`(서브 워크플로우 실패 시).
+1. 다음 노드에는 고정 에러 포트(`error`)가 반드시 있다: `http_request`, `database_query`, `send_email`, `cafe24`, `makeshop`, `ai_agent`, `information_extractor`, `text_classifier`, `sop_agent`, `code`, `workflow`(서브 워크플로우 실패 시).
 2. `transform`, `if_else`, `switch` 같은 노드는 설정 검증만 하고 실패하면 throw 한다. 고정 에러 포트가 없다.
-3. 이 가운데 AI 노드(`ai_agent`, `text_classifier`, `information_extractor`)는 에러로 끝날 때 `output.error.details.retryable` 을 분류할 의무가 있다. 기준은 [3.2.1](#321-details-의-공통-표준-필드)이다.
+3. 이 가운데 AI 노드(`ai_agent`, `text_classifier`, `information_extractor`, `sop_agent`)는 에러로 끝날 때 `output.error.details.retryable` 을 분류할 의무가 있다. 기준은 [3.2.1](#321-details-의-공통-표준-필드)이다.
 4. 포트 구성의 기준은 각 노드 문서의 포트 절이다. 에러 처리 정책으로 생기는 동적 에러 포트는 [노드 에러 처리 정책](CLE-NODE-ERROR.md)이 다룬다.
 5. 노드 정의에 포트 ID 가 `error` 인 포트가 이미 있는 노드(위 1번 목록의 노드)에는 동적 에러 포트를 따로 만들지 않는다. 에러 처리 정책을 「에러 포트로 라우팅」으로 골라도 그 포트를 쓴다. 그래서 한 노드에 `error` 포트는 하나다([Rationale](#error-포트-id-를-한-노드에-하나만-둔다)).
 
@@ -97,8 +97,8 @@ stateDiagram-v2
 ```
 
 1. 블로킹 노드에 도달하면 `status: "waiting_for_input"` 을 돌려주고 엔진이 실행을 멈춘다. `output` 에는 이 시점에 계산한 런타임 값만 둔다([Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다), [4.3](#43-입력-대기-상태의-출력-값-노드별)).
-2. 사용자 입력을 받으면 `status: "resumed"` 로 통일한다. `output` 은 입력 대기 시점 값을 그대로 두고 `interaction` 을 더한다. `interaction` 은 `type`(`form_submitted`, `button_click`, `button_continue`, `message_received`), `data`(type 별 형태), `receivedAt`(ISO 8601)이다. AI 대화 노드(`ai_agent`, `information_extractor` 멀티턴)의 재개 출력은 두 가지가 다르다. 사용자 메시지로 재개하면 그 메시지를 `output.result.messages` 끝에 더한다. `meta` 는 직전 대기 출력의 값을 이어받아 `interactionType` 을 `ai_conversation`, `durationMs` 를 `0` 으로 두고 `contextInjection` 은 뺀다. AI 에이전트가 `render_form` 폼 제출로 재개할 때(`interaction.type` 은 `form_submitted`)도 이 `meta` 규칙을 따른다. 형태와 시점은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 재개 절이 정한다.
-3. 멀티턴 AI 노드가 종료 조건에 닿으면 `status: "ended"` 를 돌려준다. `port` 는 조건 ID 이거나 시스템 포트(`user_ended`·`max_turns`·`error`, 정보 추출기는 `completed` 도)다. `output` 은 `{ result: {...} }` 또는 `{ error: {...} }` 다. 멀티턴 AI 에이전트에는 `out` 포트가 없다. AI 에이전트 단일 턴도 끝날 때 `status: "ended"` 를 돌려준다. 포트는 정상 완료면 `out`, 조건 분기면 조건 ID, LLM 호출 실패 · 도구 정의 크기 예산 초과면 `error` 다. 노드별 종료 포트는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)와 [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)의 포트 절이 정한다.
+2. 사용자 입력을 받으면 `status: "resumed"` 로 통일한다. `output` 은 입력 대기 시점 값을 그대로 두고 `interaction` 을 더한다. `interaction` 은 `type`(`form_submitted`, `button_click`, `button_continue`, `message_received`), `data`(type 별 형태), `receivedAt`(ISO 8601)이다. AI 대화 노드(`ai_agent`, `information_extractor` 멀티턴, `sop_agent`)의 재개 출력은 두 가지가 다르다. 사용자 메시지로 재개하면 그 메시지를 `output.result.messages` 끝에 더한다. `meta` 는 직전 대기 출력의 값을 이어받아 `interactionType` 을 `ai_conversation`, `durationMs` 를 `0` 으로 두고 `contextInjection` 은 뺀다. AI 에이전트가 `render_form` 폼 제출로, SOP 에이전트가 확인 카드 응답으로 재개할 때(`interaction.type` 은 `form_submitted`)도 이 `meta` 규칙을 따른다. 형태와 시점은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 재개 절이 정한다.
+3. 멀티턴 AI 노드가 종료 조건에 닿으면 `status: "ended"` 를 돌려준다. `port` 는 조건 ID 이거나 시스템 포트(`user_ended`·`max_turns`·`error`, 정보 추출기는 `completed` 도, SOP 에이전트는 `completed`·`handoff` 도)다. `output` 은 `{ result: {...} }` 또는 `{ error: {...} }` 다. 멀티턴 AI 에이전트에는 `out` 포트가 없다. AI 에이전트 단일 턴도 끝날 때 `status: "ended"` 를 돌려준다. 포트는 정상 완료면 `out`, 조건 분기면 조건 ID, LLM 호출 실패 · 도구 정의 크기 예산 초과면 `error` 다. 노드별 종료 포트는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) · [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) · [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 포트 절이 정한다.
 4. 상태가 바뀌는 시점과 엔진이 하는 일(park, 저장, 재구성)은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)가 정한다.
 
 ### 4.2 폐기할 필드 / 구조
@@ -120,15 +120,9 @@ stateDiagram-v2
 | `_resumeCheckpoint` | 입력 대기에 들어갈 때와 매 턴 저장할 때 남긴다. `_resumeState` 의 자격 증명 제외 부분집합이다. | `NodeExecution.outputData._resumeCheckpoint`(DB JSONB) |
 | `_retryState` | 재시도 가능 에러로 끝날 때 남긴다. `output.error.details.retryable === true` 일 때만 `buildMultiTurnFinalOutput` 이 싣는다. | `NodeExecution.outputData._retryState`(DB JSONB). 아래 주석 참고. |
 
-`_retryState` 의 저장 위치는 원본 행 기준이다. 마지막 턴 재시도(`retry_last_turn`)가 새로 만드는 재진입 행에는 같은 키가 `inputData._retryState` 로 들어간다. 이 값은 보존 대상이 아니라 중복 배달을 막는 표시다. `applyRetryLastTurn` 이 조건부 UPDATE 로 이 키를 원자적으로 소비하고, 소비하면 곧 사라진다. 그래서 "`_retryState` 는 `outputData` 에만 있다" 는 말은 원본 행에만 맞다. 소비 절차는 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)에 있다.
+`_retryState` 의 저장 위치는 원본 행 기준이다. 마지막 턴 재시도가 만드는 재진입 행의 `inputData._retryState` 는 보존 대상이 아니라 중복 배달을 막는 표시이고 `applyRetryLastTurn` 이 조건부 UPDATE 로 원자적으로 소비한다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)).
 
-`_resumeCheckpoint` 의 규칙은 다음과 같다.
-
-1. 서버가 다시 시작되거나 다른 인스턴스에서 재개할 때(rehydration) 쓰도록 항상 저장한다. 적용 노드와 필드 합집합은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)에 있다.
-2. `_retryState` 와 같은 부분집합, 같은 마스킹 정책을 쓴다. 다만 `expiresAt`(TTL)과 `lastUserMessage` 가 없다. 재개는 도착한 사용자 메시지를 그대로 처리하고, 오래 쉰 뒤에도 가능하다.
-3. 스키마가 바뀔 때를 대비해 `schemaVersion`(정수)을 함께 싣는다. 재개할 때 이 값이 현재 코드가 지원하는 버전보다 크면 안전하게 초기화한다.
-4. 값이 없거나 손상됐거나 미래 버전이면 안전하게 초기화한다(`RESUME_INCOMPATIBLE_STATE`). 다시 만들 때 핵심 필드가 비어 있으면 기본값으로 채운다.
-5. 재구성 로직(`buildRetryReentryState`)은 `_retryState` 와 함께 쓴다.
+`_resumeCheckpoint` 는 서버 재시작 · 다른 인스턴스 재개(rehydration)에 쓰도록 늘 저장한다. `_retryState` 와 같은 부분집합 · 같은 제외 정책이지만 `expiresAt` 과 `lastUserMessage` 가 없다. 적용 노드 · 필드 합집합 · 스키마 버전 · 초기화(`RESUME_INCOMPATIBLE_STATE`) · 재구성(`buildRetryReentryState`) 규칙은 [입력 대기와 재개 상태](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)가 정한다.
 
 `_retryState` 의 규칙은 다음과 같다.
 
@@ -157,6 +151,7 @@ stateDiagram-v2
 | `template` | `{ rendered }` | 템플릿 문자열을 엔진의 표현식 해석기로 평가한 결과. `content`, `format` 은 `config` 에 있다. |
 | `ai_agent`(멀티턴) | `{ result: { messages, message, turnCount } }` | 도메인 결과는 `output.result.*` 아래에 모은다. `messages` 는 대화 누적, `turnCount` 는 지금까지 진행한 턴 수다. `maxTurns` 는 설정 전용이라 싣지 않는다. 진행률은 화면이 `config.maxTurns` 를 직접 읽는다. |
 | `information_extractor`(멀티턴) | `{ result: { messages, message, turnCount }, partial? }` | 위와 같고, 부분 수집한 추출 필드가 있으면 `output.partial.*` 에 둔다. `maxTurns` 는 싣지 않는다. |
+| `sop_agent` | `{ result: { sessionId, messages, message, turnCount, cases, principal, … } }` | 위와 같고, 요청 건 목록 `cases` 와 검증된 고객 `principal` 을 더한다. 기준은 [SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다. |
 
 ### 4.4 재개 출력의 출력 값
 
@@ -181,10 +176,10 @@ stateDiagram-v2
 
 | `interaction.type` | `data` 형태 | 적용 노드 |
 | --- | --- | --- |
-| `form_submitted` | `{ [fieldName]: value, via?: 'ai_render' }`. 제출한 필드 값이다. `via: 'ai_render'` 표시는 AI 에이전트의 `render_form` 도구 응답일 때만 붙는다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). | `form`, `ai_agent`(`render_form`) |
+| `form_submitted` | `{ [fieldName]: value, via?: 'ai_render' }`. 제출한 필드 값이다. `via: 'ai_render'` 는 AI 에이전트의 `render_form` 도구 응답([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md))일 때만 붙는다. SOP 에이전트의 확인 카드 응답은 필드 값 대신 카드 응답 `{ decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }` 을 싣는다([실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). `version` 과 `changes` 도 싣는 것은 재개 출력만 보고 고객이 어느 판의 카드에 답했는지와 카드에서 고친 값을 알 수 있게 하려는 것이다. | `form`, `ai_agent`(`render_form`), `sop_agent`(확인 카드) |
 | `button_click` | `{ buttonId, buttonLabel, selectedItem? }` | `carousel`, `table`, `chart`, `template` |
 | `button_continue` | `{ buttonId, buttonLabel, url?, selectedItem? }`. `url` 은 링크 버튼 URL 이 있을 때, `selectedItem` 은 Carousel 항목 버튼일 때만 싣는다(`ButtonInteractionService`). | Presentation 노드 링크 버튼의 계속 포트 |
-| `message_received` | `{ content, role: "user" }` | `ai_agent`, `information_extractor` 멀티턴. 재개 스냅샷은 다음 턴 LLM 호출 전에 한 번 내고 노드 실행 행에도 저장한다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)다. |
+| `message_received` | `{ content, role: "user" }` | `ai_agent`, `information_extractor` 멀티턴, `sop_agent`. 재개 스냅샷은 다음 턴 LLM 호출 전에 한 번 내고 노드 실행 행에도 저장한다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)다. |
 
 이 `interaction` 은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)에 자동으로 쌓인다. 뒤에 오는 AI 에이전트 노드는 대화 맥락 설정(`contextScope`)으로 이것을 자동으로 받아 쓸 수 있다.
 
@@ -204,7 +199,7 @@ stateDiagram-v2
 
 1. 전역 버튼은 `config.buttons[i].id` 를 그대로 쓴다. 사용자가 설정한 ID 다.
 2. 항목 버튼(Carousel 정적 모드 등)은 `${buttonId}__item_${index}` 를 쓴다. Carousel 이 쓰던 접미사를 공식 규칙으로 올린 것이다. 엔진은 `__item_\d+$` 부분을 떼어 원래 포트로 보낸다.
-3. 시스템 포트 예약어는 `out`, `error`, `default`, `done`, `user_ended`, `max_turns`, `completed`, `fallback`, `continue` 9개다. 노드마다 이 가운데 어디까지 거부하는지는 4번과 [미결 사항](#미결-사항)을 따른다.
+3. 시스템 포트 예약어는 `out`, `error`, `default`, `done`, `user_ended`, `max_turns`, `completed`, `fallback`, `continue`, `handoff` 10개다. 노드마다 이 가운데 어디까지 거부하는지는 4번과 [미결 사항](#미결-사항)을 따른다.
 4. `error` 는 모든 노드에서 예약한다. Switch 케이스, 텍스트 분류기 카테고리, AI 에이전트 조건의 ID 가 `error` 와 정확히 같으면 노드 설정 검증(`validateConfig`)이 거부한다. Presentation 노드는 `validateConfig` 가 부르는 `validateButtons`(Carousel 항목 버튼은 `validateCarouselItemButtons`)가 버튼 id `error` 를 거부한다. 이 검증은 실행 직전 검사(`INVALID_NODE_CONFIG`)와 AI 어시스턴트 검증에서 돈다. 워크플로우 저장 API 와 가져오기는 검사하지 않는다. AI 어시스턴트가 빈 버튼 id 를 label 로 채울 때(`normalizeNodeButtonIds`)도 `error` 를 만들지 않는다. 텍스트 분류기는 지금처럼 대소문자를 가리지 않고 거부한다.
    - 이미 저장된 버튼 id `error` 는 일회성 이전 스크립트(`codebase/backend/src/scripts/migrate-reserved-error-button-ids.ts`)로 바꾼다. 노드 출력 재설계 때의 `migrate-node-output-refs.ts` 와 같은 방식이다. 새 id 는 `error_1` 부터 시작하고 같은 노드에 이미 있으면 번호를 올린다. 그 버튼에 붙은 연결선의 `sourcePort` 도 함께 바꾼다. 스크립트의 기본 동작은 dry-run 이고 운영에서 언제 돌릴지는 사람이 정한다.
 5. 설정 항목이 있는 동적 포트(Switch 케이스, 분류 카테고리, 조건, 버튼)는 항목이 가진 고정 ID(slug)를 포트 ID 로 쓴다. 형식이 맞지 않을 때만 `<prefix>_<index>` 형태의 인덱스 fallback(`case_0`, `class_0` 등)으로 떨어진다. Parallel 분기 포트는 `branch_0`, `branch_1` 처럼 `<prefix>_<index>` 형식이다. 생성과 검증 규칙은 [노드 시스템 구조와 카탈로그](CLE-NODE-ARCH.md#포트-정의-portdef)가 정한다.
@@ -212,7 +207,7 @@ stateDiagram-v2
 ## 미결 사항
 
 - **AI 노드의 인증 실패 재시도 가능 분류(Principle 3.2.1)**: 인증 실패(401·403)의 `retryable` 분류가 AI 노드마다 갈린다. 문서와 코드의 차이는 [AI 노드 공통 「미결 사항」](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#미결-사항) 에 있다. 이 규약에 걸린 문제가 하나 더 있다. 정보 추출기는 멀티턴 실패를 `retryable=true` 로 내지만 마지막 턴 재시도를 지원하지 않아 `_retryState` 를 만들지 않는다. 화면이 노드 유형으로 버튼을 막지 않으면 버튼을 눌러도 `RETRY_STATE_NOT_FOUND` 가 난다. 결정 필요: HTTP 상태 기반 분류로 통일할지, 정보 추출기의 코드 기반 예외를 규약에 적을지, 재시도 버튼 노출 조건을 어디에 둘지.
-- **시스템 포트 예약어 집합과 거부 계층(Principle 6)**: 이 규약은 예약어 9개를 두지만 거부 계층은 정하지 않았다. [Switch 노드](../CLE-NODE-LOGIC/CLE-NODE-SWITCH.md)는 이 원칙을 인용하면서 `default`, `out`, `error` 3개만 백엔드 `validateSwitchConfig` 에서 거부한다. [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md)는 9개를 백엔드 스키마(`RESERVED_PORT_WORDS`)에서 거부한다. [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 조건 검증은 `out`, `in`, `error`, `user_ended`, `max_turns` 를 막는다. 케이스 ID `done` 의 허용 여부가 노드마다 다르다. Presentation 노드는 `validateConfig` 가 부르는 `validateButtons`(Carousel 항목 버튼은 `validateCarouselItemButtons`)가 버튼 id `error` 를 거부한다. `validateButtons`(`button.types.ts`)는 그 밖에 `__item_` 이 들어간 id 와 중복 id 만 거부해서 `out`·`continue` 같은 고정 포트 ID 는 아직 저장할 수 있다. `error` 는 2026-11-14 에 모든 노드에서 예약하기로 정했다(Principle 6 의 4번). 결정 필요: 나머지 예약어에 공통 상수 하나와 거부 계층을 정할지, 노드별 허용 범위를 적을지. 정해지면 Presentation 버튼 검증에도 적용한다. 워크플로우 저장 API · 가져오기에서도 포트 ID 를 검사할지(저장 시점 거부)도 함께 정한다.
+- **시스템 포트 예약어 집합과 거부 계층(Principle 6)**: 이 규약은 예약어 10개를 두지만 거부 계층은 정하지 않았다. [Switch 노드](../CLE-NODE-LOGIC/CLE-NODE-SWITCH.md)는 이 원칙을 인용하면서 `default`, `out`, `error` 3개만 백엔드 `validateSwitchConfig` 에서 거부한다. [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md)는 백엔드 스키마(`RESERVED_PORT_WORDS`)에서 10개를 모두 거부한다. [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 조건 검증은 `out`, `in`, `error`, `user_ended`, `max_turns` 를 막는다. 케이스 ID `done` 의 허용 여부가 노드마다 다르다. Presentation 노드는 `validateConfig` 가 부르는 `validateButtons`(Carousel 항목 버튼은 `validateCarouselItemButtons`)가 버튼 id `error` 를 거부한다. `validateButtons`(`button.types.ts`)는 그 밖에 `__item_` 이 들어간 id 와 중복 id 만 거부해서 `out`·`continue` 같은 고정 포트 ID 는 아직 저장할 수 있다. `error` 는 2026-11-14 에 모든 노드에서 예약하기로 정했다(Principle 6 의 4번). 결정 필요: 나머지 예약어에 공통 상수 하나와 거부 계층을 정할지, 노드별 허용 범위를 적을지. 정해지면 Presentation 버튼 검증에도 적용한다. 워크플로우 저장 API · 가져오기에서도 포트 ID 를 검사할지(저장 시점 거부)도 함께 정한다.
 - **출력 포트가 둘인데 `port` 를 비우는 노드(Principle 5)**: `port: undefined` 는 출력이 하나인 노드용이고 여러 포트 동시 활성화는 `string[]` 로 나타낸다. [Filter 노드](../CLE-NODE-LOGIC/CLE-NODE-FILTER.md)는 출력이 둘(`match`, `unmatched`)인데 `port` 를 돌려주지 않고 두 포트를 모두 활성화한다. 결정 필요: "모든 출력 포트 활성화" 형태를 이 원칙에 더할지, Filter 가 `port: ['match', 'unmatched']` 를 돌려주게 할지.
 
 ## Rationale
@@ -221,7 +216,7 @@ stateDiagram-v2
 
 결정일: 2026-05-17
 
-통합 노드의 사설망 차단과 자격 증명 해석 실패를 사전 검증 throw 가 아니라 런타임 에러 포트로 보낸다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 것이다. 설정 형식 오류만 throw 로 남긴다.
+통합 노드의 사설망 차단과 자격 증명 해석 실패를 사전 검증 throw 가 아니라 런타임 에러 포트로 보낸다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 것이다. 설정 형식 에러만 throw 로 남긴다.
 
 ### `_resumeState` · `_retryState` 의 자격 증명 제외 방식
 
@@ -233,10 +228,7 @@ stateDiagram-v2
 
 결정일: 2026-11-13
 
-서술만 고쳤고 동작은 바뀌지 않는다.
-
-- 3.2.2 의 HTTP Request 예를 핸들러(`http-request.handler.ts`)가 싣는 필드에 맞췄다. 응답을 받은 에러는 `statusCode`·`statusText`·`url`·`method` 를 싣고 응답이 없는 에러는 `url`·`method` 만 싣는다. 옛 예에 있던 응답 헤더와 응답 본문은 `details` 가 아니라 `output.responseHeaders` 와 `output.response` 에 있다. 짝이 되는 개정은 [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#rationale) Rationale 의 2026-11-13 항목에 있다.
-- 3.2.2 의 Database Query 예를 핸들러(`database-query.handler.ts` 의 `mapDbError`)에 맞췄다. `details` 에는 드라이버가 준 에러 코드 `driverCode` 하나만 있다. 드라이버가 코드를 주지 않으면 `details` 를 싣지 않는다. 옛 예의 `pgErrorCode` · `query` 는 구현이 싣지 않는 필드였다.
+서술만 고쳤고 동작은 바뀌지 않는다. 3.2.2 의 HTTP Request 예는 `http-request.handler.ts` 가 싣는 필드에 맞췄다. 응답 헤더와 본문은 `details` 가 아니라 `output.responseHeaders` · `output.response` 에 있다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#rationale) Rationale 의 2026-11-13 항목). Database Query 예는 `mapDbError` 에 맞춰 `driverCode` 하나만 남겼다. 옛 예의 `pgErrorCode` · `query` 는 구현이 싣지 않는 필드였다.
 
 ### `error` 포트 ID 를 한 노드에 하나만 둔다
 
@@ -262,3 +254,9 @@ stateDiagram-v2
 결정일: 2026-11-12
 
 AI 대화 경로가 재개 스냅샷을 내고 노드 실행 행에 저장하게 됐다(NERV Task `CLE-T-TBJ863`). 그래서 4.5 의 `message_received` 행에서 미구현 문장을 지우고 4.1 의 재개 규칙에 AI 대화 노드가 다른 점 두 가지를 적었다. 사용자 메시지를 `output.result.messages` 에 더하면 저장된 스냅샷만 보고도 이번 턴에 받은 발화를 알 수 있다. `meta.interactionType` 을 고정하는 것은 읽기 쪽 대기 판정이 이 값으로 form · buttons 의 `resumed` 와 AI 재개 스냅샷을 가르기 때문이다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md#rationale) Rationale 의 2026-11-12 항목). 결정과 기각한 대안은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md#rationale) Rationale 의 2026-11-12 항목에 있다.
+
+### 처리 넘김 포트 `handoff` 를 예약어에 더한다
+
+결정일: 2026-12-03
+
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 사람에게 처리를 넘기는 종료를 시스템 포트 `handoff` 로 낸다. 사용자가 정한 포트 ID 가 같은 이름이면 두 연결선을 가를 수 없어서 예약어에 더했다. 노드마다 어디까지 거부할지는 다른 예약어처럼 [미결 사항](#미결-사항)을 따른다.

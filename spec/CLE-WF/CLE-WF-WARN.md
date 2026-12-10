@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
 content_hash: "95f3a829045b89f7df57ba00ea954e56828536f8dedf366570d099f9423699f2"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-JYXQTF"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "e7be07ed67cfe4ebaf6f17837fc7825a03b0481939460f32ab2ef39a3f52fb38"
-etag: "sha256-98e9488fe6c3bdc5aba10f6fa9d21db85458e6a2bfd560c512691eced12ae21b"
+mirror_sha256: "97ba02cd2799f89b7695771babbfc5778faff2dc94c882e599e109b325202da1"
+etag: "sha256-2fb3917435f2740a559e8e48979ca83605cff7a6905c48396cbede420747e9da"
 ---
 > 구현 상태: 구현됨 (SOP 에이전트 노드의 백엔드 전용 규칙 넷은 미구현) · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

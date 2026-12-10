@@ -2,23 +2,23 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "7743817cf6b6f00658c8ea25ed69c7e95049bf4c05f9527280d154582348ec92"
+content_hash: "3d908beca0fcf514fa24c6e838230d4ca701ad9577387fab88da3a2d09b8b2b9"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-A5NM0S"
 source_paths: []
-mirror_sha256: "ac91aee029fe92623f2463997826440099573aa0a07766f535d8ed42ae0329a0"
-etag: "sha256-5ebe3a6a16734b6bb6bcfdad6ff6c62ba88ec63e99cfc7f7d95ba0915102afd1"
+mirror_sha256: "64feb4fa8430ddda834aeb2ca2cd47d9a31a38fa8fdc8059a69a54f96a039831"
+etag: "sha256-2ee6e5f6fee9bb4cbb127f1cbd4ad8242e99212d6aa0412f93a33cd572f23747"
 ---
 ## 개요
 
-이 문서는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 하위 문서로 세 AI 노드의 출력 묶음, 에러 계약, 토큰 회계, 진단 누적, 출력 구조 색인, 캔버스 요약 형식을 정한다.
+이 문서는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 하위 문서로 AI 노드의 출력 묶음, 에러 계약, 토큰 회계, 진단 누적, 출력 구조 색인, 캔버스 요약 형식을 정한다.
 
 ## 출력 형태
 
@@ -44,6 +44,7 @@ AI 노드는 `output.result.*`·`output.error.*`·`output.interaction.*` 세 묶
 | AI 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `TOOL_DEFINITION_PAYLOAD_EXCEEDED`, 예약 코드 `TOOL_EXECUTION_FAILED`·`MAX_TOOL_CALLS_EXCEEDED` |
 | 텍스트 분류기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, 예약 코드 `LLM_RESPONSE_INVALID` |
 | 정보 추출기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `MAX_COLLECTION_RETRIES_EXCEEDED` |
+| SOP 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `SOP_BOOK_NOT_FOUND`, `SOP_BOOK_NOT_APPROVED`, `SOP_CONNECTION_MISSING`, `SOP_TURN_FAILED`. 도구 실행기 코드(`SOP_TOOL_*`)는 `output.error` 로 쓰지 않는다([실행과 확인 카드 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)). 체크포인트를 읽을 수 없는 재개는 노드 에러가 아니고 엔진의 재개 정리를 따른다(실행 `cancelled`, 노드 실행 `failed`. [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md#rehydration-실패의-종결-상태를-실행-cancelled-노드-실행-failed-로-나눈다)) |
 
 ## 토큰 회계
 
@@ -61,11 +62,13 @@ AI 노드는 `output.result.*`·`output.error.*`·`output.interaction.*` 세 묶
 
 텍스트 분류기는 `turnDebug` 대신 평면 배열 `meta.llmCalls` 에 호출 기록을 싣는다. 에러 출력의 `meta` 규칙은 노드마다 다르다. [미결 사항](CLE-NODE-AI-COMMON.md#미결-사항) 참조.
 
+SOP 에이전트는 모델을 둘(판단용 · 응답 작성용) 쓰지만 `meta.model` 에는 판단용 모델을 싣는다. 토큰은 두 모델 호출을 모두 더한다. `meta.turnDebug` 항목은 기본형 `{ turnIndex, llmCalls, totalDurationMs }` 만 쓰고 진단 delta 를 싣지 않는다. 저장 시점과 보관 턴 수는 [출력과 절차 추적 — LLM 호출 기록](CLE-NODE-SOP-OUTPUT.md#llm-호출-기록)이 정한다.
+
 AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `out`, 조건 분기 `<조건 id>`, LLM 호출 실패 `error`)은 `meta.inputTokens` · `meta.outputTokens` · `meta.totalTokens` · `meta.thinkingTokens` 네 값을 늘 싣는다. 보고가 없는 값은 구현이 `0` 으로 채워 출력 경로와 상관없이 같은 키를 싣는다. 그래서 단일 턴의 `thinkingTokens` 가 `0` 이면 모델이 0 을 보고했는지 보고하지 않았는지 가르지 않는다. 네 값은 그 턴에서 성공한 LLM 호출 usage 의 합이다. 도구 루프로 LLM 을 여러 번 부르면 앞선 호출도 모두 더한다. 정상 완료와 조건 분기는 마지막 호출까지 더한다. LLM 호출 실패는 실패 전에 성공한 호출만 더한다. 성공한 호출이 없으면 네 값은 모두 `0` 이다. 롤링 요약 호출의 사용량은 `meta` 토큰에 넣지 않는다. 그래서 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못해 나온 `error` 출력은 네 값을 싣되 모두 `0` 이다([AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트)). 도구 정의 크기 예산 초과 에러(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)는 LLM 을 부르기 전에 끝나므로 토큰 필드 없이 `model` · `durationMs` 만 싣는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
 
 이 절이 AI 에이전트 단일 턴 `meta` 토큰 기준의 정본이다. [AI 에이전트 노드](CLE-NODE-AGENT.md) 와 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 는 링크와 한 줄 요약만 둔다.
 
-**공통 타입의 단일 기준**: `LlmCallRecord` 와 `TurnDebugEntry` 의 타입 정의는 `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` 하나다. AI 에이전트와 정보 추출기가 함께 쓴다.
+**공통 타입의 단일 기준**: `LlmCallRecord` 와 `TurnDebugEntry` 의 타입 정의는 `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` 하나다. AI 에이전트와 정보 추출기가 함께 쓰고 SOP 에이전트도 쓴다.
 
 - `LlmCallRecord` 는 필드가 모두 선택인 상위 집합이다. `requestPayload?`·`responsePayload?`·`durationMs?`·`startedAt?`·`finishedAt?` 를 갖고, `startedAt`·`finishedAt` 은 ISO 8601 wall-clock 시각이다.
 - `TurnDebugEntry` 의 기본형은 `{ turnIndex, llmCalls?, totalDurationMs? }` 다. AI 에이전트는 실행 중 여기에 턴별 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`·`mcpDiagnostics?`)를 더해 싣는다. 공유 타입은 기본형이고, 진단 필드는 AI 노드 런타임의 확장이다.
@@ -75,6 +78,8 @@ AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `
 ## 진단 누적
 
 지식 저장소·MCP·일반 provider 도구 호출이 일어난 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서는 턴 단위 delta 도 `meta.turnDebug[i].{ragSources, ragDiagnostics, mcpDiagnostics}` 에 따로 싣고, delta 의 합은 전체 누적과 같다. `mcpDiagnostics.serverSummaries[]` 는 도구 목록을 만든 결과의 정적 스냅샷이다. 노드 실행마다 한 번 정해지고 턴 delta 와 무관하다.
+
+SOP 에이전트는 provider 도구를 부르지 않으므로 진단 누적이 없다. 외부 서비스 호출은 추적 이벤트 `tool_call` 에 남는다([SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)).
 
 필드 의미는 다음 문서에서 정한다.
 
@@ -94,16 +99,18 @@ AI 노드는 정상·분기·에러·입력 대기·재개·종결로 출력 케
 | [텍스트 분류기](CLE-NODE-CLASSIFIER.md) | 단일 레이블 `<카테고리 포트>` 또는 `fallback` | 다중 레이블 포트 배열(fan-out) 또는 `fallback` | `error` | 없음 | 없음 |
 | [정보 추출기 단일 턴](CLE-NODE-EXTRACTOR.md) | `out` | 없음 | `error` | 없음 | 없음 |
 | [정보 추출기 멀티턴](CLE-NODE-EXTRACTOR.md) | 없음 | 없음 | `error` | `waiting_for_input` / `resumed`(일시) | `completed` / `user_ended` / `max_turns` / `max_retries`(`error` 포트) |
+| [SOP 에이전트](CLE-NODE-SOP-OUTPUT.md) | 없음 | 없음 | `error` | `waiting_for_input`(`ai_conversation` · `sop_confirmation`) / `resumed`(일시) | `completed` / `handoff` / `user_ended` / `max_turns` |
 
 ## 캔버스 요약
 
-> 구현 현황: 캔버스 요약은 `getConfigSummary`(`node-config-summary.ts`)가 노드 메타데이터의 `summaryTemplate`(mustache)을 렌더해 만든다. 지금은 텍스트 분류기만 `summaryTemplate` 을 갖는다. AI 에이전트와 정보 추출기는 요약이 표시되지 않는다(미구현). 아래 두 노드의 형식은 목표 계약이다. 조건부 세그먼트(`· {N} KB` 등)와 `Multi Turn` 접두어 조합은 현재 `summaryTemplate` DSL 로 표현할 수 없어, 전용 요약 빌더나 DSL 확장을 후속으로 남긴다.
+> 구현 현황: 캔버스 요약은 `getConfigSummary`(`node-config-summary.ts`)가 노드 메타데이터의 `summaryTemplate`(mustache)을 렌더해 만든다. 지금은 텍스트 분류기와 SOP 에이전트가 `summaryTemplate` 을 갖는다. AI 에이전트와 정보 추출기는 요약이 표시되지 않는다(미구현). 아래 두 노드의 형식은 목표 계약이다. 조건부 세그먼트(`· {N} KB` 등)와 `Multi Turn` 접두어 조합은 현재 `summaryTemplate` DSL 로 표현할 수 없어, 전용 요약 빌더나 DSL 확장을 후속으로 남긴다.
 
 | 노드 | 요약 형식 | 예시 |
 |------|-----------|------|
 | AI 에이전트 | 미구현. 목표는 `{mode} · {model}`. 지식 저장소를 연결하면 `· {N} KB`, MCP 지원 통합이 있으면 `· {N} MCP`, 조건이 있으면 `· {N} cond` 를 덧붙인다. 멀티턴이면 `Multi Turn` 을 표기한다. MCP 수는 외부 MCP 서버와 내부 브리지 통합을 합산한다 | (목표) `gpt-4o · 1 KB · 1 MCP · 3 cond` (단일 턴), `Multi Turn · gpt-4o · 1 KB · 2 MCP · 2 cond` (멀티턴) |
 | 텍스트 분류기 | 구현됨(`summaryTemplate`). `{model} · {N} categories` | `gpt-4o-mini · 3 categories` |
 | 정보 추출기 | 미구현. 목표는 `{model} · {N} fields`(출력 스키마 필드 수). 멀티턴이면 앞에 `Multi Turn` 을 붙인다 | (목표) `claude-sonnet · 4 fields`, `Multi Turn · claude-sonnet · 4 fields` |
+| SOP 에이전트 | 구현됨(`summaryTemplate`). `{절차집 이름} · {판단용 모델}`. 늘 멀티턴이라 `Multi Turn` 을 붙이지 않는다. 절차집 이름이 없을 때의 표시는 [SOP 에이전트 노드 — 설정과 포트](CLE-NODE-SOP-CONFIG.md#캔버스-요약)가 정한다 | `자사몰 CS 표준 · gpt-4o-mini` |
 
 MCP 수를 합산하는 이유는 사용자 입장에서 외부 MCP 서버와 내부 브리지가 모두 "AI 가 부르는 외부 도구 출처" 이기 때문이다. AI 에이전트 요약에 표시 도구 수 세그먼트를 넣을지는 [미결 사항](CLE-NODE-AI-COMMON.md#미결-사항) 참조.
 
@@ -132,3 +139,14 @@ AI 에이전트 단일 턴의 정상 완료와 조건 분기는 마지막 LLM �
 - 기각: 실패 출력도 마지막 호출 하나로 맞추는 안. 실패 전에 성공한 호출의 비용을 버리게 되어 [AI 에이전트 노드](CLE-NODE-AGENT.md) Rationale 의 «부분 결과를 `meta` 에 남긴다» 결정과 어긋난다.
 - 기각: 정상 완료를 그대로 두고 차이를 문서로만 알리는 안. 사용자는 `meta` 토큰을 노드의 사용량으로 읽고 실행 결과의 LLM 사용량 탭도 이 값을 먼저 보여 준다. 과소 집계가 그대로 남는다.
 - 사용량 통계와 비용 집계는 호출마다 남기는 LLM 사용 기록을 쓰므로 이 변경과 관계없다.
+
+### SOP 에이전트의 `meta.model` 은 판단용 모델이다
+
+결정일: 2026-12-03
+
+SOP 에이전트는 판단용과 응답 작성용 두 모델을 쓴다. `meta.model` 에는 판단용 모델 하나를 싣고 토큰은 두 모델을 더한다.
+
+- 판단용 모델이 노드 설정의 `model` 이고 캔버스 요약과 화면이 보여 주는 모델이다. 응답 작성용은 비면 판단용을 쓴다.
+- 모델마다의 호출은 `meta.turnDebug` 의 호출 기록과 LLM 사용 기록에 따로 남는다.
+- 기각: `meta.model` 을 배열로 바꾸는 안. 다른 AI 노드와 필드 타입이 달라져 출력을 읽는 쪽이 노드마다 갈라진다.
+- 기각: 모델별 토큰을 `meta` 에 따로 싣는 안. 같은 정보가 호출 기록에 이미 있다.

@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION"]
 area: null
 content_hash: "35fa60097bc8efae39dd598e37eb04fe0fdaa805f918f7dce3b00d392b0c5831"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-8EA1TA"
 source_paths: []
-mirror_sha256: "093f374a7821bec5f42f99eb7bf395debf26b302a788d7985e68fe8db6fb4b3d"
-etag: "sha256-c4aa81685fdf2c575e5a6a3defa4f8bc153428a1d808351c361d39f76f9d7d6a"
+mirror_sha256: "a80b29ddc93dca28786cd9be054184ff3ef4bd66f54446794c0c9ac7ac3f75f6"
+etag: "sha256-c320211747e559cef57231f664272f2795fb03fb650bcbf9d74e16c1cd957818"
 ---
 ## 개요
 

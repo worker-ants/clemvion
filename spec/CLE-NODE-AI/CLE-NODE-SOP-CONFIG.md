@@ -2,20 +2,22 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "1f999402a53356a2e528d009fb27e5e7829dcfa6ea8e749111a13693defd3132"
+content_hash: "19892ded7814c12c362261b02c3c06f3d41f8f888a646cc6cc831c15ba69c1d6"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-8EA1TA"
 source_paths: []
-mirror_sha256: "b4d4f63c64160485e9f731ff7e56d3ec0d392378724248971a6434cd15796555"
-etag: "sha256-bc4f88c62765f9902b912bb9f360bfae9e8411276e05f41e9b3b343966cffea0"
+mirror_sha256: "b8959514ef65262febe9f3b8596b19176343bc79841ef98450d063d99f5f2f5d"
+etag: "sha256-96d4a81762edab6f78b7baf034c4cdfa715690413485efcf492b6dbb57df8c6b"
 ---
+> 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 통합 참조 · 포트 · 캔버스 요약 구현. 그래프 경고 네 종과 설정 화면은 미구현)
+
 ## 개요
 
 이 문서는 [SOP 에이전트 노드](CLE-NODE-SOP.md)의 하위 문서로 설정 필드, 저장 · 실행 전 검증, 통합 참조, 설정 화면, 포트, 캔버스 요약을 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
@@ -55,11 +57,13 @@ etag: "sha256-bc4f88c62765f9902b912bb9f360bfae9e8411276e05f41e9b3b343966cffea0"
 
 노드 스키마(zod)와 핸들러의 `validateConfig` 가 설정의 모양을 본다.
 
-- 필드의 타입과 범위, 필수 필드
+- 필드의 타입과 범위
 - `connections` 에 세 키 밖의 키가 없는지
 - 표현식이 허용된 두 필드에만 있는지
 
 모양이 어긋나면 워크플로우 저장이 `400 VALIDATION_ERROR` 로 거부된다.
+
+필드 표의 「필수」는 실행할 때 값이 정해져 있어야 한다는 뜻이고 저장은 빈 값을 거부하지 않는다. 비어 있는 `procedureBookId` 는 [노드 경고](#노드-경고)가 실행을 막고 비어 있는 `llmConfigId` 는 노드를 추가할 때와 가져올 때 워크스페이스 기본 모델 설정으로 채운다([설정 필드](#설정-필드)).
 
 저장 서비스는 노드 생성 · 수정과 캔버스 저장에서 새로 넣거나 바꾼 값만 따로 본다. 비교 대상은 같은 id 로 이미 저장된 노드이고 새 노드는 모든 값이 새 값이다.
 
@@ -142,7 +146,7 @@ etag: "sha256-bc4f88c62765f9902b912bb9f360bfae9e8411276e05f41e9b3b343966cffea0"
 | `error` | 출력 | 에러 | 설정 확인 실패, LLM 장애, 분류되지 않은 예외 |
 
 - 출력 포트 다섯 개는 늘 보인다. 설정에 따라 늘거나 줄지 않는다. 조건 포트와 도구 포트는 없다.
-- 시스템 포트는 파란색, `error` 는 빨간색으로 그린다. 색과 예약어 규칙은 [노드 출력 포트와 흐름](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md)을 따른다. `handoff` 는 이 노드와 함께 새 예약어로 올린다.
+- 시스템 포트는 파란색, `error` 는 빨간색으로 그린다. 색과 예약어 규칙은 [노드 출력 포트와 흐름](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md)을 따른다. `handoff` 는 이 노드와 함께 예약어에 들어갔다.
 - 연결하지 않은 출력 포트로 나가면 그 경로는 끝난다. 처리 넘김을 받을 경로가 없으면 고객 응대가 끊기므로 사용 안내에서 `handoff` 연결을 권한다.
 
 ## 캔버스 요약
@@ -219,3 +223,15 @@ etag: "sha256-bc4f88c62765f9902b912bb9f360bfae9e8411276e05f41e9b3b343966cffea0"
 
 - 기각: 출처 대조 없이 Cafe24 소유자 도구를 여는 안. 서명한 회원 ID 는 그 회원이 가입한 쇼핑몰 안에서만 뜻이 있다. 출처를 보지 않으면 다른 쇼핑몰 회원의 서명으로 이 쇼핑몰에서 같은 ID 를 쓰는 회원의 주문이 열린다.
 - 기각: MakeShop 소유자 도구도 함께 여는 안. MakeShop 에는 서버가 검증할 수 있는 회원 확인 경로가 없다([쓸 수 없는 조합](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#쓸-수-없는-조합)). MakeShop 클라이언트는 쓰기 요청도 429 응답에 다시 보낸다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)).
+
+### 필수 필드는 저장이 아니라 실행 전에 본다
+
+결정일: 2026-12-10
+
+필드 표의 「필수」는 실행할 때 값이 있어야 한다는 뜻이다. 저장은 빈 `procedureBookId` · `llmConfigId` 를 받는다. 비어 있는 절차집은 노드 경고 `sop_agent:no-procedure-book` 이 실행을 막는다. 비어 있는 판단용 모델 설정은 노드를 추가할 때와 가져올 때 워크스페이스 기본 모델 설정으로 채운다.
+
+- 팔레트에서 끌어 놓은 노드는 설정이 비어 있다. 노드 생성 API 는 `{}` 를 받는다.
+- 다른 워크스페이스로 가져오거나 버전을 복원하면 절차집 · 연결 참조를 비운다([통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)). 저장이 빈 값을 거부하면 노드 추가 · 가져오기 · 버전 복원이 모두 실패한다.
+- 기각: 저장할 때 빈 필수 필드를 `400 VALIDATION_ERROR` 로 거부하는 안. 승인본 v2 의 「설정 검증」이 이렇게 적었다. 위 세 경로가 막혀서 받지 않는다.
+- 이력: 2026-12-10 에 CLE-T-A5NM0S 를 구현하면서 정했다.
+- `llmConfigId` 가 비어 있고 워크스페이스 기본 모델 설정도 없을 때 실행이 어떻게 되는지는 아직 정하지 않았다. 노드 실행 작업(CLE-T-EGV30Q · CLE-T-2S9SVW)이 정한다.

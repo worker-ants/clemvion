@@ -2,19 +2,19 @@
 id: "CLE-NODE-SWITCH"
 title: "Switch 노드"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-SWITCH-001", "REQ-SWITCH-002", "REQ-SWITCH-003", "REQ-SWITCH-004", "REQ-SWITCH-005", "REQ-SWITCH-006", "REQ-SWITCH-007", "REQ-SWITCH-008", "REQ-SWITCH-009", "REQ-SWITCH-010", "REQ-SWITCH-011", "REQ-SWITCH-012", "REQ-SWITCH-013", "REQ-SWITCH-014", "REQ-SWITCH-015", "REQ-SWITCH-016", "REQ-SWITCH-017", "REQ-SWITCH-018", "REQ-SWITCH-019", "REQ-SWITCH-020", "REQ-SWITCH-021", "REQ-SWITCH-022", "REQ-SWITCH-023", "REQ-SWITCH-024"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "36ce8ec9af445531dd5037826ff92a8f337b58bacf3449289ea1e078cb6e76d0"
+content_hash: "69e6cf197970ed22c1ffb4437778b2f4c0aa86f7b135ca8e0e284eb03d43701a"
 read_as: "approved_fallback"
-task: "CLE-T-1GJKB2"
+task: "CLE-T-A5NM0S"
 source_paths: ["spec/4-nodes/1-logic/2-switch.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "8e1808e30372e9bea68b87eab44e536b3e13eee625225353792ac6b10bf5cc54"
-etag: "sha256-c5e4ba87ff411c9c68ce6b4ab9c7a1b2a66382b47626ddbf1fd56d2c961d4cf1"
+mirror_sha256: "6ba58ee51af37ef66c43313800b83a328bac51d9e379281fe1aaff1fd51fc47d"
+etag: "sha256-8a6421812adf9523c3e84989da391c0c4c9ecff2de34a967b099118110e6860f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/1-logic/2-switch.md`, `spec/4-nodes/_product-overview.md` (§4.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -248,7 +248,7 @@ Switch 는 런타임 에러 포트가 없다. 검증 실패는 설정 검증 단
 
 ## 미결 사항
 
-- **예약 케이스 id 집합** (warning): 이 문서는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 동적 포트 절을 인용하면서 예약어를 `default` / `out` / `error` 3개로 두고 백엔드 `validateSwitchConfig` 에서 거부한다. [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 예약어를 9개(`out`, `error`, `default`, `done`, `user_ended`, `max_turns`, `completed`, `fallback`, `continue`)로 두고 프론트엔드에서 거부한다고 적는다. [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md) 는 9개를 백엔드 스키마에서 거부한다. 케이스 id `done` 이 허용되는지가 갈린다. 공통 예약어 상수 하나로 모을지 노드별 예약어로 좁힐지 결정 필요.
+- **예약 케이스 id 집합** (warning): 이 문서는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 동적 포트 절을 인용하면서 예약어를 `default` / `out` / `error` 3개로 두고 백엔드 `validateSwitchConfig` 에서 거부한다. [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 예약어를 10개(`out`, `error`, `default`, `done`, `user_ended`, `max_turns`, `completed`, `fallback`, `continue`, `handoff`)로 두고 프론트엔드에서 거부한다고 적는다. [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md) 는 10개를 백엔드 스키마에서 거부한다. 케이스 id `done` 이 허용되는지가 갈린다. 공통 예약어 상수 하나로 모을지 노드별 예약어로 좁힐지 결정 필요.
 - **케이스 id 누락 시 대체 id 와 검증 거부** (info): id 가 없으면 포트 resolver 는 `case_${index}` 를 발행하지만 `validateSwitchConfig` 는 같은 설정을 거부한다. 캔버스에는 포트가 보이는데 실행은 검증에서 실패하는 상태가 생길 수 있다. 대체 id 를 쓰는 경로(캔버스 표시, AI 어시스턴트 조립)를 명시해야 한다.
 
 ## 구현 위치
