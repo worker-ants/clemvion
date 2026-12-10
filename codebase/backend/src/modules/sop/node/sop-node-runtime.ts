@@ -24,16 +24,13 @@ import {
   type SopTurnResult,
 } from '../runner';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
+import {
+  SOP_NODE_CONNECTION_KEYS,
+  type SopNodeConnectionKey,
+} from './sop-node-connection-keys';
 import { SopEmbeddingAdapter } from './sop-embedding.adapter';
 
-/** 노드 설정 연결 맵의 서비스 유형 */
-export type SopNodeConnectionKey = 'http' | 'cafe24' | 'makeshop';
-
-const SOP_NODE_CONNECTION_KEYS: readonly SopNodeConnectionKey[] = [
-  'http',
-  'cafe24',
-  'makeshop',
-];
+export type { SopNodeConnectionKey };
 
 /** `SOP_CONNECTION_MISSING` 의 `details.cause` */
 export type SopConnectionMissingCause =

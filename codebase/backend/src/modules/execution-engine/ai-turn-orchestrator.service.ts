@@ -1142,12 +1142,7 @@ export class AiTurnOrchestrator {
     const condMessages = withSourceMarker(
       sourceMessages.filter((m) => m.role !== 'system'),
     );
-    // 마지막 답 본문. ai_agent 는 `result.response` 에, `result.response` 를 두지 않는
-    // SOP 에이전트는 `result.message` 에 싣는다(CLE-NODE-SOP-OUTPUT). 키가 있으면 값이
-    // 비어 있어도 `response` 를 따라 ai_agent 의 동작을 바꾸지 않는다.
-    const responseText =
-      (('response' in newResult ? newResult.response : newResult.message) as
-        string | undefined) ?? '';
+    const responseText = finalReplyText(newResult);
     const turnCount = newResult.turnCount as number | undefined;
     const metaSource =
       (resultObj.meta as Record<string, unknown> | undefined) ?? {};
@@ -1678,4 +1673,14 @@ function toFormDataRecord(formData: unknown): Record<string, unknown> {
     !Array.isArray(formData)
     ? (formData as Record<string, unknown>)
     : {};
+}
+
+/**
+ * 종료 턴의 마지막 답 본문. ai_agent 는 `result.response` 에, `result.response` 를 두지 않는 SOP 에이전트는
+ * `result.message` 에 싣는다(CLE-NODE-SOP-OUTPUT). `response` 키가 있으면 값이 비어 있어도 그 값을 써서 ai_agent 의
+ * 동작을 바꾸지 않는다.
+ */
+export function finalReplyText(result: Record<string, unknown>): string {
+  const text = 'response' in result ? result.response : result.message;
+  return (text as string | undefined) ?? '';
 }
