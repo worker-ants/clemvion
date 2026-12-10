@@ -12,6 +12,7 @@ import type {
   ProcedureBookTool,
 } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
+import type { SopGuideSearch } from './sop-guide-search';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
@@ -64,6 +65,9 @@ function setup(tools: ProcedureBookTool[] = [lookupTool, returnTool]) {
   const compiled = {
     tools,
     ontology: { classes: [{ identifier: 'orderId' }] },
+    guides: [
+      { id: 'return-policy', title: 'T', body: 'B', acl: { roles: [] } },
+    ],
   } as unknown as CompiledProcedureBook;
   const contracts = { find: jest.fn().mockResolvedValue(compiled) };
   // operation 메타데이터 · 권한 범위 판정은 실제 실행 층 것을 쓴다. 보내기(`run`)만 가짜다.
@@ -80,13 +84,15 @@ function setup(tools: ProcedureBookTool[] = [lookupTool, returnTool]) {
     start: jest.fn().mockResolvedValue({ kind: 'started', id: 'l-1' }),
     finish: jest.fn().mockResolvedValue(undefined),
   };
+  const guides = { search: jest.fn() };
   const executor = new SopToolExecutor(
     contracts as unknown as SopToolContracts,
     ops as unknown as IntegrationOps,
     integrations as unknown as IntegrationsService,
     ledger as unknown as SopToolLedger,
+    guides as unknown as SopGuideSearch,
   );
-  return { executor, contracts, ops, integrations, ledger };
+  return { executor, contracts, ops, integrations, ledger, guides, compiled };
 }
 
 function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
@@ -159,13 +165,6 @@ describe('SopToolExecutor — step 1 to 3 failures', () => {
     expect(result.effect).toBe('create');
     expect(ops.run).not.toHaveBeenCalled();
     expect(ledger.start).not.toHaveBeenCalled();
-  });
-
-  it('answers guides contracts with SEARCH_NOT_CONFIGURED for now', async () => {
-    const { executor } = setup([makeTool({ id: 'g', returns: 'guides' })]);
-    expect(failureOf(await executor.call(call({ contractId: 'g' }))).code).toBe(
-      'SOP_TOOL_SEARCH_NOT_CONFIGURED',
-    );
   });
 
   it('returns BINDING_INVALID for a data contract without binding', async () => {
@@ -660,6 +659,119 @@ describe('SopToolExecutor — write calls', () => {
 });
 
 /**
+ * `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서 검색으로 간다(`CLE-SOP-TOOL-STEPS` 「승인 버전과
+ * 계약」 4번). 검색 자체는 `sop-guide-search.spec.ts` 가 본다.
+ */
+describe('SopToolExecutor — guide search contracts', () => {
+  const searchTool = makeTool({
+    id: 'guide_search',
+    input: { query: { kind: 'string' } },
+    returns: 'guides',
+  } as Partial<ProcedureBookTool>);
+  const rows = [{ docId: 'return-policy', title: 'T', body: 'B', score: 0.5 }];
+
+  it('hands the call and the version guides to the search and wraps the rows', async () => {
+    const { executor, guides, compiled, ops, integrations, ledger } = setup([
+      searchTool,
+    ]);
+    guides.search.mockResolvedValue({ ok: true, rows });
+    const searchCall = call({
+      contractId: 'guide_search',
+      args: args({ query: '반품하고 싶어요' }),
+      connections: {},
+    });
+    const result = await executor.call(searchCall);
+    expect(guides.search).toHaveBeenCalledWith(searchCall, compiled.guides);
+    expect(result).toEqual(
+      expect.objectContaining({
+        ok: true,
+        output: { rows },
+        replayed: false,
+        droppedRows: 0,
+        effect: 'read',
+        owner: { required: false, method: null, result: null },
+        dryRun: false,
+        calls: [],
+      }),
+    );
+    expect(ops.run).not.toHaveBeenCalled();
+    expect(integrations.getForExecution).not.toHaveBeenCalled();
+    expect(ledger.start).not.toHaveBeenCalled();
+  });
+
+  it('reports effect read and needs no action key even for a write-typed search contract', async () => {
+    const { executor, guides } = setup([
+      makeTool({ ...searchTool, type: 'create' }),
+    ]);
+    guides.search.mockResolvedValue({ ok: true, rows: [] });
+    const result = await executor.call(
+      call({ contractId: 'guide_search', args: args({ query: 'q' }) }),
+    );
+    expect(result.ok).toBe(true);
+    expect(result.effect).toBe('read');
+  });
+
+  it('searches the same way in dry-run', async () => {
+    const { executor, guides } = setup([searchTool]);
+    guides.search.mockResolvedValue({ ok: true, rows });
+    const result = await executor.call(
+      call({
+        contractId: 'guide_search',
+        args: args({ query: 'q' }),
+        dryRun: true,
+      }),
+    );
+    expect(guides.search).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(
+      expect.objectContaining({ ok: true, output: { rows }, dryRun: false }),
+    );
+  });
+
+  it('passes a search failure through with the common fields', async () => {
+    const { executor, guides } = setup([searchTool]);
+    guides.search.mockResolvedValue({
+      ok: false,
+      failure: sopToolFailure('SOP_TOOL_SEARCH_UNAVAILABLE'),
+    });
+    const result = await executor.call(
+      call({ contractId: 'guide_search', args: args({ query: 'q' }) }),
+    );
+    expect(failureOf(result)).toEqual({
+      errorClass: 'unavailable',
+      code: 'SOP_TOOL_SEARCH_UNAVAILABLE',
+    });
+    expect(result.effect).toBe('read');
+    expect(result.calls).toEqual([]);
+  });
+
+  it('rethrows what the search throws on a non-deadline abort', async () => {
+    const { executor, guides } = setup([searchTool]);
+    const reason = new Error('cancelled');
+    guides.search.mockRejectedValue(reason);
+    await expect(
+      executor.call(
+        call({ contractId: 'guide_search', args: args({ query: 'q' }) }),
+      ),
+    ).rejects.toBe(reason);
+  });
+
+  it('does not search when the deadline passed before the contract was found', async () => {
+    const { executor, guides } = setup([searchTool]);
+    const controller = new AbortController();
+    controller.abort(new DOMException('deadline', 'TimeoutError'));
+    const result = await executor.call(
+      call({
+        contractId: 'guide_search',
+        args: args({ query: 'q' }),
+        signal: controller.signal,
+      }),
+    );
+    expect(failureOf(result).code).toBe('SOP_TOOL_TIMEOUT');
+    expect(guides.search).not.toHaveBeenCalled();
+  });
+});
+
+/**
  * dry-run 에서 무엇을 보내는지는 실제 실행 층의 판정으로 본다(`CLE-SOP-TOOL-STEPS` 「4단계 dry-run」,
  * `CLE-EXEC-RERUN-DRYRUN` 「부수효과 판정」). 연결 얻기를 실패시켜 실제로 보내려 한 호출은 `acquire` 를 부르고 실패로
  * 끝나게 한다. 모의 응답으로 대신한 호출은 연결을 얻지 않는다.
@@ -675,6 +787,7 @@ describe('SopToolExecutor — dry-run judgment by the exec layer', () => {
       new IntegrationOps(),
       base.integrations as unknown as IntegrationsService,
       base.ledger as unknown as SopToolLedger,
+      base.guides as unknown as SopGuideSearch,
     );
     return { ...base, executor };
   }

@@ -1,0 +1,110 @@
+import type { Repository } from 'typeorm';
+import type { ProcedureBookVersion } from '../procedure-books/entities/procedure-book-version.entity';
+import {
+  SOP_GUIDE_EMBEDDINGS_CACHE_MAX_VECTOR_VALUES,
+  SOP_GUIDE_EMBEDDINGS_CACHE_SIZE,
+  SopGuideEmbeddings,
+} from './sop-guide-embeddings';
+
+function row(id: string, vectors: Record<string, number[]> = { g: [1, 0] }) {
+  return {
+    id,
+    embeddingConfigId: `cfg-${id}`,
+    embeddingModel: 'embed-small',
+    guideEmbeddings: vectors,
+  };
+}
+
+function setup(rows: Map<string, ReturnType<typeof row>> = new Map()) {
+  const repo = {
+    findOne: jest.fn(({ where }: { where: { id: string } }) =>
+      Promise.resolve(rows.get(where.id) ?? row(where.id)),
+    ),
+  };
+  const store = new SopGuideEmbeddings(
+    repo as unknown as Repository<ProcedureBookVersion>,
+  );
+  return { store, repo };
+}
+
+describe('SopGuideEmbeddings', () => {
+  it('reads only the guide embeddings and their configuration', async () => {
+    const { store, repo } = setup();
+    expect(await store.find('v-1')).toEqual({
+      configId: 'cfg-v-1',
+      model: 'embed-small',
+      vectors: { g: [1, 0] },
+    });
+    expect(repo.findOne).toHaveBeenCalledWith({
+      where: { id: 'v-1' },
+      select: {
+        id: true,
+        embeddingConfigId: true,
+        embeddingModel: true,
+        guideEmbeddings: true,
+      },
+    });
+  });
+
+  it('returns null for a missing version and does not cache it', async () => {
+    const { store, repo } = setup();
+    repo.findOne.mockResolvedValueOnce(null as never);
+    expect(await store.find('v-1')).toBeNull();
+    expect(await store.find('v-1')).not.toBeNull();
+    expect(repo.findOne).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches a version by its ID', async () => {
+    const { store, repo } = setup();
+    await store.find('v-1');
+    await store.find('v-1');
+    expect(repo.findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('propagates a read failure', async () => {
+    const { store, repo } = setup();
+    repo.findOne.mockRejectedValueOnce(new Error('db down') as never);
+    await expect(store.find('v-1')).rejects.toThrow('db down');
+  });
+
+  it('drops the least recently used version past the entry limit', async () => {
+    const { store, repo } = setup();
+    for (let index = 0; index <= SOP_GUIDE_EMBEDDINGS_CACHE_SIZE; index += 1) {
+      await store.find(`v-${index}`);
+    }
+    repo.findOne.mockClear();
+    await store.find(`v-${SOP_GUIDE_EMBEDDINGS_CACHE_SIZE}`);
+    expect(repo.findOne).not.toHaveBeenCalled();
+    await store.find('v-0');
+    expect(repo.findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache a version whose vectors alone pass the value limit', async () => {
+    const huge = new Array<number>(
+      SOP_GUIDE_EMBEDDINGS_CACHE_MAX_VECTOR_VALUES + 1,
+    ).fill(0);
+    const { store, repo } = setup(new Map([['big', row('big', { g: huge })]]));
+    await store.find('big');
+    await store.find('big');
+    expect(repo.findOne).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops older versions when the value total passes the limit', async () => {
+    const half = new Array<number>(
+      Math.floor(SOP_GUIDE_EMBEDDINGS_CACHE_MAX_VECTOR_VALUES / 2) + 1,
+    ).fill(0);
+    const { store, repo } = setup(
+      new Map([
+        ['a', row('a', { g: half })],
+        ['b', row('b', { g: half })],
+      ]),
+    );
+    await store.find('a');
+    await store.find('b');
+    repo.findOne.mockClear();
+    await store.find('b');
+    expect(repo.findOne).not.toHaveBeenCalled();
+    await store.find('a');
+    expect(repo.findOne).toHaveBeenCalledTimes(1);
+  });
+});
