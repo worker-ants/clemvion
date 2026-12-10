@@ -2,19 +2,19 @@
 id: "CLE-NODE-CLASSIFIER"
 title: "텍스트 분류기 노드"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-CLASSIFY-001", "REQ-CLASSIFY-002", "REQ-CLASSIFY-003", "REQ-CLASSIFY-004", "REQ-CLASSIFY-005", "REQ-CLASSIFY-006", "REQ-CLASSIFY-007", "REQ-CLASSIFY-008", "REQ-CLASSIFY-009", "REQ-CLASSIFY-010", "REQ-CLASSIFY-011", "REQ-CLASSIFY-012", "REQ-CLASSIFY-013", "REQ-CLASSIFY-014", "REQ-CLASSIFY-015", "REQ-CLASSIFY-016", "REQ-CLASSIFY-017", "REQ-CLASSIFY-018", "REQ-CLASSIFY-019", "REQ-CLASSIFY-020"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "dec7ecbb956f324f2c794960cc46c46d4d2a3bba6406c82264669496e12d339f"
+content_hash: "69e22dda885cb6aa4d65d731c4bde937a7598a8c22c85591d9b59ff67c30fb28"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-A5NM0S"
 source_paths: ["spec/4-nodes/3-ai/2-text-classifier.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3d6428f15d58dd6bebd741f447499378ea9f0a9feb3f1781c54f45bcd326d145"
-etag: "sha256-c65c2cd91c1e04ad0a3cff2ec9f0e39f93db675897f68f1d82acd427898bb196"
+mirror_sha256: "26d8c5bad669fb8f92d2c83596810fbcabe8681be6834ac936c4a77156f932b3"
+etag: "sha256-5bc155c1dfbe6ce0fd8af4364149dd10ba1affee2250a20f2add36b3a8091d89"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/3-ai/2-text-classifier.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.3), `spec/4-nodes/_product-overview.md` (§6.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -106,10 +106,11 @@ etag: "sha256-c65c2cd91c1e04ad0a3cff2ec9f0e39f93db675897f68f1d82acd427898bb196"
 |------|-------|------|---------|------|
 | `<category.id>` 또는 `class_${i}` | `<category.name>` | data | true | 카테고리별 동적 포트. `category.id` 가 있으면 그대로 쓰고, 없거나 비었거나 slug 형식이 아니면 `class_0`·`class_1` 같은 인덱스 포트를 쓴다. resolver 와 핸들러가 같은 규칙으로 만든다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 6) |
 | `fallback` | Fallback | data | false | 어느 카테고리에도 맞지 않을 때(단일 레이블: LLM 이 `__none__` 을 돌려주거나 매칭 실패, 다중 레이블: 빈 배열) |
-| `error` | Error | error | false | LLM API 오류, 타임아웃, rate limit 등. 노드 취소는 이 포트로 보내지 않는다(REQ-CLASSIFY-020) |
+| `error` | Error | error | false | LLM API 에러, 타임아웃, rate limit 등. 노드 취소는 이 포트로 보내지 않는다(REQ-CLASSIFY-020) |
 
 - 다중 레이블이면 매칭된 카테고리 포트가 동시에 켜져 `port: string[]`(fan-out, Principle 5)로 돌려준다. 단일 레이블은 늘 단일 포트(`port: string`)다.
 - `validateTextClassifierConfig` 는 카테고리 `name`·`id` 가 시스템 포트 예약어 `RESERVED_PORT_WORDS`(`out`·`error`·`default`·`done`·`user_ended`·`max_turns`·`completed`·`fallback`·`continue`)와 같거나 카테고리 간 `id` 가 겹치면 거부한다.
+- [SOP 에이전트 노드](CLE-NODE-SOP.md)를 구현할 때 `handoff` 를 더해 10개가 된다.
 - 포트 `type` 표기는 AI 노드와 코드 사이에 정의가 갈린다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항).
 
 ## 실행 로직
@@ -308,7 +309,7 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 |------|------|-----------|------|
 | `LLM_CALL_FAILED` | LLM provider 호출 실패 | 네트워크·타임아웃·5xx·SDK 예외. 노드 취소 신호가 켜진 뒤의 실패는 빠진다(REQ-CLASSIFY-020) | 실행 중(`error` 포트) |
 | `LLM_RATE_LIMIT` | provider 429 | rate limit. `details.retryable: true`, `Retry-After` 신호가 있으면 `retryAfterSec` 도 싣는다 | 실행 중(`error` 포트) |
-| `LLM_RESPONSE_INVALID` | 응답 형식 오류 | JSON 파싱과 부분 문자열 대체가 모두 실패. 지금은 대체로 회복해 나지 않는 예약 코드다 | 실행 중 |
+| `LLM_RESPONSE_INVALID` | 응답 형식 에러 | JSON 파싱과 부분 문자열 대체가 모두 실패. 지금은 대체로 회복해 나지 않는 예약 코드다 | 실행 중 |
 
 노드 취소는 이 표의 코드를 쓰지 않는다. 엔진이 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남긴다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
 
@@ -325,11 +326,11 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 
 ## 캔버스 요약
 
-[AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 텍스트 분류기 형식 `{model} · {N} categories`(예: `gpt-4o-mini · 3 categories`)를 `textClassifierNodeMetadata.summaryTemplate`(`{{model}} · {{categories.length}} categories`)으로 렌더한다(`node-config-summary.ts` 의 `getConfigSummary` → `renderSummaryTemplate(def.summaryTemplate, config)`). 세 AI 노드 중 요약이 구현된 노드는 이 노드뿐이다.
+[AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 텍스트 분류기 형식 `{model} · {N} categories`(예: `gpt-4o-mini · 3 categories`)를 `textClassifierNodeMetadata.summaryTemplate`(`{{model}} · {{categories.length}} categories`)으로 렌더한다(`node-config-summary.ts` 의 `getConfigSummary` → `renderSummaryTemplate(def.summaryTemplate, config)`). AI 노드 중 요약이 구현된 노드는 이 노드뿐이다.
 
 ## 미결 사항
 
-- **인증 실패(401·403)의 재시도 가능 분류**: 이 문서의 원문과 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 인증 실패를 `retryable: false` 로 정한다. 현재 핸들러(`text-classifier.handler.ts` 의 LLM 호출 catch 에서 `isLlmRateLimit` 로 코드를 가르는 블록)는 `LLM_CALL_FAILED` 를 늘 `retryable: true` 로 채운다. 정보 추출기는 문서부터 늘 `true` 다. 세 노드 전체 쟁점은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항에 있다. 문서와 코드 중 어느 쪽에 맞출지 결정 필요.
+- **인증 실패(401·403)의 재시도 가능 분류**: 이 문서의 원문과 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 인증 실패를 `retryable: false` 로 정한다. 현재 핸들러(`text-classifier.handler.ts` 의 LLM 호출 catch 에서 `isLlmRateLimit` 로 코드를 가르는 블록)는 `LLM_CALL_FAILED` 를 늘 `retryable: true` 로 채운다. 정보 추출기는 문서부터 늘 `true` 다. AI 노드 전체 쟁점은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항에 있다. 문서와 코드 중 어느 쪽에 맞출지 결정 필요.
 - **에러 출력의 `meta` 와 `llmCalls` 형태**: 이 노드는 에러 때 토큰을 `0` 으로 채우고 `turnDebug` 대신 평면 `meta.llmCalls` 를 쓴다. 공통 규약에 없는 형태다. [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항 참조.
 
 ## 구현 위치

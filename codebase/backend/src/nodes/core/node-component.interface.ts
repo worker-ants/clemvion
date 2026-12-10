@@ -31,7 +31,11 @@ export type {
   GraphWarningRuleResult,
 } from './graph-warning-rule';
 
-export type NodePortKind = 'data' | 'error' | 'control';
+/**
+ * `system` 은 노드가 정한 종료 포트(예: SOP 에이전트의 `completed` · `handoff`)다. 캔버스가 파란색으로 그린다
+ * (CLE-NODE-OUTPUT-FLOW). 동적 포트의 `system` 과 같은 값이다.
+ */
+export type NodePortKind = 'data' | 'error' | 'control' | 'system';
 
 export interface NodePort {
   id: string;

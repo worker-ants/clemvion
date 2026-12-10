@@ -158,6 +158,50 @@ describe("clearUnusableIntegrationRefs", () => {
     },
   );
 
+  it("SOP 에이전트는 쓸 수 없는 연결만 그 키째 지운다", () => {
+    expect(
+      clearUnusableIntegrationRefs(
+        "sop_agent",
+        {
+          procedureBookId: "book-1",
+          connections: {
+            cafe24: "org-1",
+            makeshop: "alice-personal",
+            http: "gone",
+          },
+        },
+        aliceInBobsWorkflow,
+      ),
+    ).toEqual({
+      config: { procedureBookId: "book-1", connections: { cafe24: "org-1" } },
+      cleared: true,
+    });
+  });
+
+  it("SOP 에이전트의 절차집은 에디터가 목록을 모르므로 문자열이면 남긴다", () => {
+    const config = { procedureBookId: "book-of-another-workspace" };
+    expect(
+      clearUnusableIntegrationRefs("sop_agent", config, aliceInOwnWorkflow),
+    ).toEqual({ config, cleared: false });
+  });
+
+  it("SOP 에이전트의 문자열이 아닌 절차집 값은 이름과 함께 비운다", () => {
+    expect(
+      clearUnusableIntegrationRefs(
+        "sop_agent",
+        { procedureBookId: 42, procedureBookName: "표준", model: "m" },
+        aliceInOwnWorkflow,
+      ),
+    ).toEqual({ config: { model: "m" }, cleared: true });
+  });
+
+  it("SOP 에이전트의 객체가 아닌 connections 는 건드리지 않는다", () => {
+    const config = { connections: "{{ $vars.connections }}" };
+    expect(
+      clearUnusableIntegrationRefs("sop_agent", config, aliceInOwnWorkflow),
+    ).toEqual({ config, cleared: false });
+  });
+
   it("통합 참조 자리가 없는 노드는 같은 키가 있어도 보지 않는다", () => {
     const config = { integrationId: "gone" };
     expect(

@@ -27,6 +27,13 @@ describe("buildNodeInitialConfig", () => {
     ).toEqual({ llmConfigId: "default-llm-1" });
   });
 
+  it("pre-fills llmConfigId for sop_agent when a default LLM exists", () => {
+    // CLE-NODE-SOP-CONFIG: 노드를 추가할 때 판단용 모델 설정을 워크스페이스 기본값으로 채운다.
+    expect(
+      buildNodeInitialConfig("sop_agent", { maxTurns: 30 }, "default-llm-1"),
+    ).toEqual({ maxTurns: 30, llmConfigId: "default-llm-1" });
+  });
+
   it("does not overwrite an existing llmConfigId in defaultConfig", () => {
     expect(
       buildNodeInitialConfig(

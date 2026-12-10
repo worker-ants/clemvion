@@ -1,4 +1,4 @@
-This page covers the three AI nodes: calling an LLM to generate answers, classifying text into categories, and pulling structured fields out of unstructured input.
+This page covers the four AI nodes: calling an LLM to generate answers, classifying text into categories, pulling structured fields out of unstructured input, and handling requests by following a procedure book.
 
 ## AI Agent
 
@@ -301,11 +301,46 @@ When schema validation fails, the node **retries up to 2 times**, then routes to
 In Multi Turn mode, leaving `inputField` empty skips the initial LLM call and waits for user input immediately (`turnCount: 0`). The settings UI hides that field to make the UX explicit. User responses are awaited indefinitely.
 </Callout>
 
+## SOP Agent
+
+Handles customer requests by following a procedure book you have approved. How to handle a request lives in the procedure book; the node only picks the procedure book, the connections and models, and the limits.
+
+<Callout type="warn">
+The SOP Agent node is still in preparation. You can place it on the canvas and save it, but running it ends with an error. Once the settings screen and execution are ready, this page will explain how to use it.
+</Callout>
+
+### Fields
+
+<FieldTable rows={[
+  {name: "procedureBookId", required: true, type: "UUID", description: "The procedure book to use. You don't pick a version; each run uses the latest approved version. Running is blocked while it is empty.", default: "-"},
+  {name: "connections", required: false, type: "`{ http, cafe24, makeshop }`", description: "One integration per service type. An integration of another service type, or an HTTP integration without a base URL, can't be saved.", default: "-"},
+  {name: "llmConfigId", required: false, type: "UUID", description: "LLM provider config used for decisions. When empty, adding the node fills in the workspace default.", default: "-"},
+  {name: "model", required: false, type: "string (expression)", description: "Model ID used for decisions.", default: "-"},
+  {name: "replyLlmConfigId", required: false, type: "UUID", description: "LLM provider config used to write replies. When empty, the decision config is used.", default: "-"},
+  {name: "replyModel", required: false, type: "string (expression)", description: "Model ID used to write replies.", default: "-"},
+  {name: "maxTransitionsPerTurn", required: false, type: "integer (1–50)", description: "Limit on how many steps one turn can move through.", default: "10"},
+  {name: "maxTurns", required: false, type: "integer (0–200)", description: "Maximum number of turns. `0` means no limit.", default: "30"},
+  {name: "toolTimeoutSec", required: false, type: "integer (5–120)", description: "Time limit for a single tool call, in seconds.", default: "30"}
+]} />
+
+Expressions are allowed only in `model` and `replyModel`. A node with an expression in any other field can't be saved.
+
+### Ports
+
+- `completed` (all requests handled)
+- `handoff` (handing the case over to a person)
+- `user_ended` (the customer ended the conversation)
+- `max_turns` (hit the turn limit or the LLM call limit)
+- `error` (settings check failed, LLM error)
+
+All five output ports are always shown, whatever the settings.
+
 ## Canvas summary
 
 - AI Agent: `{mode} · {model}` followed by `· {N} tools / {N} KB / {N} cond` (when applicable).
 - Text Classifier: `{model} · {N} categories`.
 - Info Extractor: `{model} · {N} fields` (prefixed with `Multi Turn` when applicable).
+- SOP Agent: `{procedure book name} · {decision model}`. When the procedure book is empty, a warning shows instead of the summary.
 
 ## Tips & notes
 

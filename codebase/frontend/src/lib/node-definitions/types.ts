@@ -6,7 +6,7 @@ import type {
 export type PortDefinition = {
   id: string;
   label: string;
-  type: "data" | "error" | "control";
+  type: "data" | "error" | "control" | "system";
 };
 
 export type NodeCategory =

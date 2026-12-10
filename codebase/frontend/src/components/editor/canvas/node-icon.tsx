@@ -34,6 +34,7 @@ import {
   Zap,
   Filter,
   ShoppingBag,
+  ListChecks,
 } from "lucide-react";
 
 const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
@@ -69,6 +70,7 @@ const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   Zap,
   Filter,
   ShoppingBag,
+  ListChecks,
 };
 
 interface NodeIconProps extends LucideProps {

@@ -7,6 +7,7 @@ import { In } from 'typeorm';
 import { NodesService } from './nodes.service';
 import { Node, NodeCategory } from './entities/node.entity';
 import { Workflow } from '../workflows/entities/workflow.entity';
+import { Integration } from '../integrations/entities/integration.entity';
 import { UpdateNodeDto } from './dto/update-node.dto';
 
 const WS = 'ws-1';
@@ -47,6 +48,7 @@ describe('NodesService', () => {
   let mockWorkflowRepo: any;
   let txManager: {
     findOne: jest.Mock;
+    find: jest.Mock;
     getRepository: jest.Mock;
     query: jest.Mock;
   };
@@ -64,13 +66,15 @@ describe('NodesService', () => {
       findOne: jest.fn().mockResolvedValue(makeWorkflow('wf-1', WS)),
     };
     // 생성 · 수정은 워크플로우 행을 잠근 트랜잭션에서 저장한다. 잠금(`findOne(Workflow, …)`)은 워크플로우 저장소 mock 으로,
-    // 노드 조회 · 저장은 노드 저장소 mock 으로 보낸다. `query` 는 통합 참조 판정의 통합 조회다.
+    // 노드 조회 · 저장은 노드 저장소 mock 으로 보낸다. `query` 는 통합 참조 판정의 통합 조회이고 `find` 는 SOP 에이전트
+    // 연결 검사의 통합 조회다.
     txManager = {
       findOne: jest.fn((entity: unknown, options: unknown) =>
         entity === Workflow
           ? mockWorkflowRepo.findOne(options)
           : mockRepo.findOne(options),
       ),
+      find: jest.fn().mockResolvedValue([]),
       getRepository: jest.fn(() => mockRepo),
       query: jest.fn().mockResolvedValue([]),
     };
@@ -483,6 +487,100 @@ describe('NodesService', () => {
       await expect(
         service.update('n1', WS, USER, { label: 'x' }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('SOP 에이전트 노드의 저장 검증 (CLE-NODE-SOP-CONFIG 「저장 검증」)', () => {
+    const HTTP = '7e000000-0000-4000-8000-0000000000a1';
+
+    function sopNode(config: Record<string, unknown>): Node {
+      const node = makeNode('n1', 'SOP', 'wf-1');
+      node.type = 'sop_agent';
+      node.config = config;
+      return node;
+    }
+
+    beforeEach(() => {
+      txManager.query.mockImplementation(async (sql: string) =>
+        sql.includes('FROM integration')
+          ? [{ id: HTTP, scope: 'organization', created_by: 'someone' }]
+          : [],
+      );
+      txManager.find.mockImplementation(async (entity: unknown) =>
+        entity === Integration
+          ? [{ id: HTTP, serviceType: 'http', credentials: {} }]
+          : [],
+      );
+    });
+
+    it('create 는 설정 모양이 틀리면 400 VALIDATION_ERROR 로 거절한다', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      const err = await service
+        .create('wf-1', WS, USER, {
+          type: 'sop_agent',
+          category: NodeCategory.AI,
+          label: 'SOP',
+          config: { llmConfigId: '{{ $vars.llm }}' },
+        })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(BadRequestException);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'config.llmConfigId', code: 'INVALID_FIELD' }],
+      });
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('create 는 기준 URL 이 없는 HTTP 통합을 연결로 넣으면 거절한다', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      const err = await service
+        .create('wf-1', WS, USER, {
+          type: 'sop_agent',
+          category: NodeCategory.AI,
+          label: 'SOP',
+          config: { connections: { http: HTTP } },
+        })
+        .catch((err_: unknown) => err_);
+
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        details: [
+          {
+            field: 'config.connections.http',
+            code: 'INVALID_FIELD',
+            message: 'Select an HTTP integration that has a base URL.',
+          },
+        ],
+      });
+      expect(txManager.find).toHaveBeenCalledWith(
+        Integration,
+        expect.objectContaining({
+          where: { id: In([HTTP]), workspaceId: WS },
+        }),
+      );
+    });
+
+    it('update 는 저장된 값과 같은 연결을 다시 보지 않는다', async () => {
+      mockRepo.findOne.mockResolvedValue(
+        sopNode({ connections: { http: HTTP } }),
+      );
+
+      await service.update('n1', WS, USER, {
+        config: { connections: { http: HTTP }, maxTurns: 5 },
+      });
+
+      expect(txManager.find).not.toHaveBeenCalled();
+      expect(mockRepo.save).toHaveBeenCalled();
+    });
+
+    it('update 는 config 를 보내지 않으면 저장 검증을 하지 않는다', async () => {
+      mockRepo.findOne.mockResolvedValue(sopNode({ maxTurns: 999 }));
+
+      await service.update('n1', WS, USER, { positionX: 10 });
+
+      expect(mockRepo.save).toHaveBeenCalled();
     });
   });
 });
