@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
 content_hash: "e1bc5fbf7c3271b8d0d0535d8b3357f9f8b8b4a8c8a11bb4b5de5556e318b6cf"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "362b96c069ac63360fc02a7f3722f01cecb26b4f1f17bd62c4d91eb6a8255ded"
-etag: "sha256-c52bcc8196e197a5348c0a6df0c127f9b3f79c8846f86b0645394b1a95aaeb9d"
+mirror_sha256: "8b0bc2ba29e43f3becb36dd73362220dd2b9c07a7ab12fb0e12403ce05fb0630"
+etag: "sha256-e65d4a92e5c0c2eeeb792b88938ce2adc3dce77d9dbbed250bfafb0011905621"
 ---
 ## 개요
 

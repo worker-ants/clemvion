@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
 content_hash: "d5eb25f16343baaf4df29469930c39875409524c7504ca6b3d03b3a16275a4fb"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-EGV30Q"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "0e5cbcd73038e846352bb882ca806d559d362c3e59a22b48698811f42c311911"
-etag: "sha256-d12f3f62f327f508f8a56ce6069d86c0d4e45cf0c8a9fc9a556e5a93177a6b40"
+mirror_sha256: "8f203c2b5e70cd938f9849a565dd178a9944e5b6207b2c1d518989b417c94d06"
+etag: "sha256-fa0078abed0839415dedbf7dcbb8c4c7b7ef69a2cd0901113ba2b0af217de5b0"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
