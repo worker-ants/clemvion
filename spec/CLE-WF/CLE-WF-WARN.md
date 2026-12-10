@@ -2,21 +2,21 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "370e09951da9d983b69d120cb768f2e80d033cab5b9c894b449c8209908baf68"
+content_hash: "e1e6e6c09920fc7cdd8c4a46d26e9ca87de4f9f1900abbea880380bd973b14e1"
 read_as: "approved_fallback"
-task: "CLE-T-5HQCNT"
+task: "CLE-T-HXRXZH"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "a7fe6c4006cd586366f77b6f54d302937c84e83f4a2fb039d9d342c81d1ce122"
-etag: "sha256-e8e027d16f4b9f103e2fd745c3b40f4d8fbf97ce30296ddd2c2f9513e7f78bd9"
+mirror_sha256: "b7fc23cb9e75213213a7f21a0fc257008c8baaace1f9132cc10488673eb67b9f"
+etag: "sha256-addba928d83f8565641b29fcaaffd76f65265b5c6b4ae53c0a8bcf431eec5b56"
 ---
-> 구현 상태: 구현됨 (편집기는 저장 응답의 백엔드 전용 그래프 경고를 아직 보이지 않음) · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -140,7 +140,7 @@ flowchart LR
   X[실행] --> H[핸들러·엔진 검사]
 ```
 
-**보조 조회 API**: `GET /workflows/:id/graph-warnings`(REST, `viewer` 이상). `WorkflowsService.getGraphWarnings` 가 저장된 노드와 연결선을 불러 `evaluateGraphWarningRulesForGraph` 로 서버 기준 평가를 하고 `{ results, hasError, hasWarning }` 를 돌려준다(`workflows.controller.ts`, `workflows.service.ts`). 이 API 는 3중 가드에 들지 않는 **조회 전용 보조 API**(디버그, 외부 클라이언트용)다. 프론트엔드 캔버스는 이 API 를 부르지 않고 가드 ②의 로컬 평가만 쓴다. 프론트엔드 API 클라이언트의 `graphWarnings` 메서드는 지금 부르는 곳이 없다.
+**보조 조회 API**: `GET /workflows/:id/graph-warnings`(REST, `viewer` 이상). `WorkflowsService.getGraphWarnings` 가 저장된 노드와 연결선을 불러 `evaluateGraphWarningRulesForGraph` 로 서버 기준 평가를 하고 `{ results, hasError, hasWarning }` 를 돌려준다(`workflows.controller.ts`, `workflows.service.ts`). 이 API 는 3중 가드에 들지 않는 **조회 전용 보조 API**다. 편집기는 열 때 이 API 를 한 번 부르고 그 결과에서 백엔드 전용 경고만 쓴다([편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)). 디버그 도구와 외부 클라이언트도 이 API 를 쓴다. 공유 패키지 규칙의 경고는 이 API 결과에서 쓰지 않고 가드 ②의 로컬 평가 결과로 표시한다.
 
 **예외: 백엔드 전용 비동기 규칙(가드 ② 생략)**: 평가에 **비동기 외부 조회**(예: 통합에 허용된 권한 범위, 지금의 MCP 도구 목록)가 필요한 규칙은 순수·동기이고 프론트엔드와 백엔드가 함께 쓰는 공유 패키지로 표현할 수 없다.
 
@@ -150,8 +150,37 @@ flowchart LR
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
 - 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 그래프 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 노드 경고 `sop_agent:no-procedure-book` 은 공유 패키지가 평가하는 규칙이라 이 예외에 들지 않는다.
 - 저장을 막지 않는 SOP 에이전트 노드 경고(`sop_agent:*`, 심각도 `warning`)는 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 싣는다. 항목 모양은 `GraphWarningRuleResult`(`ruleId` · `severity` · `nodeId` · `message` · `params?`)이고 경고가 없으면 빈 배열이다. 저장 트랜잭션이 커밋된 뒤에 평가하고 조회가 실패하면 빈 배열을 싣는다. 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)는 같은 결과를 `ai_agent:tool-payload-budget` 뒤에 덧붙인다.
-- `graphWarnings` 에는 공유 패키지 규칙 결과와 `ai_agent:tool-payload-budget` 을 싣지 않는다. 공유 패키지 규칙은 프론트엔드가 로컬로 평가하고, 도구 예산 경고는 그래프 경고 조회로만 돌려주는 지금 계약을 그대로 둔다([AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)). 편집기는 아직 `graphWarnings` 를 쓰지 않는다(NERV Task `CLE-T-HXRXZH`). 편집기 스토어의 같은 이름 상태는 그래프 경고 조회 응답 모양(`{ results, hasError, hasWarning }`)이라 이 배열과 다르다. 근거는 [Rationale](#rationale) 에 있다.
+- `graphWarnings` 에는 공유 패키지 규칙 결과와 `ai_agent:tool-payload-budget` 을 싣지 않는다. 공유 패키지 규칙은 프론트엔드가 로컬로 평가하고, 도구 예산 경고는 그래프 경고 조회로만 돌려주는 지금 계약을 그대로 둔다([AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)). 편집기가 이 값을 보이는 규칙은 [편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)가 정한다. 근거는 [Rationale](#rationale) 에 있다.
 - 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 P3-C-1 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다. SOP 에이전트 노드의 네 규칙도 두 곳에 등록돼 있다.
+
+### 편집기의 백엔드 전용 경고 표시
+
+편집기는 가드 ② 로컬 평가 결과와 따로 백엔드 전용 경고 목록을 둔다. 이 목록은 저장된 그래프를 서버가 판정한 결과다.
+
+**받는 때**
+
+- 캔버스 저장이 성공하면 응답의 `data.graphWarnings` 로 목록을 통째로 바꾼다. 저장이 실패하면 목록을 그대로 둔다.
+- 편집기를 열 때 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)를 한 번 부른다. 결과 가운데 저장 응답이 싣는 규칙만 목록에 넣는다. 지금은 SOP 에이전트 노드의 그래프 경고 네 종이다.
+- 조회가 실패하면 목록은 비어 있고 브라우저 콘솔에 경고만 남긴다.
+- 조회가 끝나기 전에 저장 응답이 오면 조회 결과는 버린다.
+- 버전 복원은 페이지를 다시 불러온다([버전 기록](CLE-WF-VERSION.md) REQ-WFVER-016). 그래서 복원 응답의 `graphWarnings` 는 따로 넘겨 두지 않는다. 다시 연 편집기가 그래프 경고 조회로 같은 판정을 받는다.
+
+**보이는 곳**
+
+- 백엔드 전용 경고는 캔버스 노드 배지와 툴팁에 로컬 평가 결과와 함께 보인다. 심각도가 `warning` 이라 노란 배지다.
+- SOP 에이전트 노드 설정 패널은 `sop_agent:connection-permission` 을 연결 묶음에 보인다([SOP 에이전트 노드 — 설정과 포트 「설정 화면」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#설정-화면)).
+
+**숨기는 때**
+
+- 각 경고는 판정한 때의 그 노드 설정을 기준으로 한다. 노드를 지우거나 그 노드의 설정을 바꾸면 그 노드의 백엔드 전용 경고를 숨긴다.
+- 설정을 판정한 때의 값으로 되돌리면 경고가 다시 보인다.
+- 다음 저장 응답이 목록을 새로 채운다.
+- 다른 노드를 고쳐야 풀리는 경고는 다음 저장까지 남는다. 예를 들어 `sop_agent:member-source-mismatch` 는 웹채팅 트리거의 회원 ID 출처를 고쳐야 풀린다.
+
+**저장 버튼과 도구 예산 경고**
+
+- 백엔드 전용 경고는 저장 버튼 상태(`hasError`)에 들지 않는다. 저장 버튼은 로컬 평가 결과만 본다.
+- `ai_agent:tool-payload-budget` 은 편집기에 보이지 않는다. 이 경고는 그래프 경고 조회에만 실리고 저장 응답에는 없다. 그래서 열 때 받아도 첫 저장 뒤에 사라진다. 보일지는 NERV Task `CLE-T-J89K3F` 가 정한다.
 
 ## 단일 기준 보장
 
@@ -216,8 +245,11 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 - `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts`
 - `codebase/frontend/src/components/editor/workflow-editor.tsx`
 - `codebase/frontend/src/lib/stores/editor-store.ts`
+- `codebase/frontend/src/lib/stores/backend-graph-warnings.ts`
+- `codebase/frontend/src/app/(editor)/w/[slug]/workflows/[id]/editor-loader.tsx`
 - `codebase/frontend/src/components/editor/canvas/custom-node.tsx`
 - `codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx`
+- `codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx`
 
 ## Rationale
 
@@ -249,4 +281,22 @@ SOP 에이전트 노드의 그래프 경고 네 종은 절차집의 최신 승�
 - 기각: 그래프 경고 조회 API 로만 돌려주는 안. 저장 응답에 싣는다는 요구사항과 맞지 않고 편집기가 저장마다 한 번 더 요청해야 한다.
 - 기각: 저장 트랜잭션 안에서 평가하는 안. 행 잠금이 그만큼 길어진다.
 - 기각: 조회가 실패하면 저장도 실패시키는 안. 저장을 막지 않는 경고 때문에 저장이 막힌다.
-- 남은 한계: 커밋과 평가 사이에 다른 요청이 절차집 승인이나 연결을 바꾸면 경고가 그 변경을 놓칠 수 있다. 다음 저장이나 그래프 경고 조회가 다시 판정한다. 편집기에 이 값을 보이는 일은 NERV Task `CLE-T-HXRXZH` 가 맡는다.
+- 남은 한계: 커밋과 평가 사이에 다른 요청이 절차집 승인이나 연결을 바꾸면 경고가 그 변경을 놓칠 수 있다. 다음 저장이나 그래프 경고 조회가 다시 판정한다.
+
+편집기에 보이는 규칙은 아래 [편집기는 백엔드 전용 경고를 따로 두고 설정을 바꾼 노드의 경고만 숨긴다](#편집기는-백엔드-전용-경고를-따로-두고-설정을-바꾼-노드의-경고만-숨긴다)가 정한다.
+
+### 편집기는 백엔드 전용 경고를 따로 두고 설정을 바꾼 노드의 경고만 숨긴다
+
+결정일: 2026-12-10
+
+편집기는 저장 응답과 그래프 경고 조회로 받은 백엔드 전용 경고를 로컬 평가 결과와 다른 목록에 둔다. 설정을 바꾼 노드의 경고만 숨기고 다른 경고는 다음 저장까지 남긴다([편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)).
+
+- 로컬 평가는 그래프가 바뀔 때마다 결과를 통째로 다시 쓴다. 백엔드 전용 경고를 같은 목록에 넣으면 다음 편집에서 사라진다. 그래서 목록을 나눈다.
+- 경고는 판정한 설정을 기준으로 한다. 연결을 바꾼 뒤에도 옛 연결의 권한 부족을 보이면 사용자를 잘못 안내한다. 새 설정의 판정은 저장해야 알 수 있다. 그래서 설정을 바꾼 노드의 경고는 숨긴다.
+- 어느 노드가 판정 입력인지는 규칙마다 다르다. 편집기가 그것을 알려면 백엔드의 판정 지식을 프론트엔드로 옮겨야 한다. 그래서 다른 노드를 고쳐 풀리는 경고는 다음 저장까지 남긴다.
+- 저장된 설정의 문제는 편집기를 열자마자 보여야 한다. 그래서 열 때 그래프 경고 조회를 한 번 부른다. 버전 복원도 페이지를 다시 불러오므로 같은 길을 쓴다.
+- 기각: 다음 저장까지 모든 경고를 그대로 두는 안. 연결을 고친 뒤에도 옛 경고가 남는다.
+- 기각: 편집할 때마다 그래프 경고 조회를 다시 부르는 안. 서버는 저장하지 않은 설정을 판정할 수 없고 요청만 는다.
+- 기각: 복원 응답의 경고를 `sessionStorage` 로 넘기는 안. 다시 연 편집기의 조회가 같은 판정을 준다.
+- 기각: 도구 예산 경고도 같은 목록으로 보이는 안. 저장 응답 계약을 바꿔야 해서 이번 작업의 범위 밖이다(NERV Task `CLE-T-J89K3F`).
+- 기각: 백엔드 전용 경고를 저장 버튼 상태에 넣는 안. 이 경고는 저장을 이미 통과한 `warning` 이다. 저장 차단은 로컬 평가의 `error` 만 한다.

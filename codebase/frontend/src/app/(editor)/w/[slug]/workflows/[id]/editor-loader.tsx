@@ -26,6 +26,7 @@ export function WorkflowEditorLoader({ workflowId }: EditorLoaderProps) {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     async function load() {
       const currentLocale = useLocaleStore.getState().locale;
@@ -90,6 +91,11 @@ export function WorkflowEditorLoader({ workflowId }: EditorLoaderProps) {
           flowEdges,
           typeof wf.createdBy === "string" ? wf.createdBy : null,
         );
+        // 저장된 그래프의 백엔드 전용 그래프 경고를 한 번 받는다(CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」).
+        // 기다리지 않는다. 실패해도 편집기는 열리고 다음 저장 응답이 목록을 채운다.
+        void useEditorStore
+          .getState()
+          .loadBackendGraphWarnings({ signal: controller.signal });
 
         // REQ-WFVER-027 — 버전 복원이 다시 불러오기 전에 넘겨 둔 비운 통합 참조를 알린다.
         const restoredLabels = clearedIntegrationRefLabels(
@@ -112,7 +118,10 @@ export function WorkflowEditorLoader({ workflowId }: EditorLoaderProps) {
 
     void load();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [workflowId, setWorkflow]);
 
   if (loading) {

@@ -53,6 +53,10 @@ Save and run proceed normally, but at runtime the inner Parallel's concurrency i
   { name: "Product", type: "24 → within limit", description: "No warning badge." }
 ]} />
 
+## Warnings judged by the server
+
+Some warnings are judged by the server. For the SOP Agent node, these are an unapproved procedure book, a missing connection, missing connection permission, and a member ID source mismatch. They show as the same yellow badge. The editor fetches them once when it opens and again on every save. Unlike the real-time updates above, they are judged again only after you save. If you change a node's settings, that node's warnings are hidden until the next save. These warnings do not block saving. For details, see the [SOP Agent node](/docs/02-nodes/ai#sop-agent).
+
 ## Tips & reference
 
 - For `Branch Count` and `Max Concurrency` field details, see the [Parallel node](/docs/02-nodes/logic#parallel) page.

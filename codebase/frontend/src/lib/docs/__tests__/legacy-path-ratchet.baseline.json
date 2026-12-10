@@ -581,7 +581,6 @@
     "codebase/frontend/src/lib/api/invitations.ts": 2,
     "codebase/frontend/src/lib/api/triggers.ts": 2,
     "codebase/frontend/src/lib/api/users.ts": 1,
-    "codebase/frontend/src/lib/api/workflows.ts": 1,
     "codebase/frontend/src/lib/api/workspaces.ts": 1,
     "codebase/frontend/src/lib/conversation/__tests__/conversation-utils.test.ts": 4,
     "codebase/frontend/src/lib/conversation/__tests__/hydration-coverage.test.ts": 5,

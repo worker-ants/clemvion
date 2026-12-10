@@ -71,6 +71,8 @@ import {
   computeAutoFilledConnections,
 } from "../sop-agent-config";
 import { useLocaleStore } from "@/lib/stores/locale-store";
+import { useEditorStore } from "@/lib/stores/editor-store";
+import { stableConfigKey } from "@/lib/stores/backend-graph-warnings";
 import type { ProcedureBookSummary } from "@/lib/api/procedure-books";
 import type { IntegrationDto } from "@/lib/api/integrations";
 
@@ -443,6 +445,105 @@ describe("SopAgentConfig — 연결 묶음", () => {
 
     fireEvent.change(cafe24, { target: { value: "" } });
     expect(latestConfig.connections).toEqual({ http: "h-1" });
+  });
+});
+
+// 권한 부족 경고는 편집기의 백엔드 전용 경고에서 온다(CLE-NODE-SOP-CONFIG 「설정 화면」,
+// CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」). 경고는 저장된 노드 config 로 판정했다.
+describe("SopAgentConfig — 연결 권한 부족 경고", () => {
+  const NODE_ID = "sop-1";
+  const SAVED: Config = {
+    procedureBookId: "book-cs",
+    procedureBookName: "Cafe24 CS",
+    connections: { http: "h-1", cafe24: "c-1" },
+  };
+  const permissionWarning = (configKey = stableConfigKey(SAVED)) => ({
+    ruleId: "sop_agent:connection-permission",
+    severity: "warning" as const,
+    nodeId: NODE_ID,
+    message: "The cafe24 connection lacks permission for: order_get.",
+    params: { service: "cafe24", operations: "order_get, order_update" },
+    configKey,
+  });
+
+  function setEditor(
+    savedConfig: Config,
+    warnings: unknown[],
+    selectedNodeId: string = NODE_ID,
+  ) {
+    useEditorStore.setState({
+      selectedNodeId,
+      nodes: [
+        {
+          id: NODE_ID,
+          position: { x: 0, y: 0 },
+          data: {
+            type: "sop_agent",
+            category: "ai",
+            label: "SOP",
+            config: savedConfig,
+          },
+        },
+      ],
+      backendGraphWarnings: warnings,
+    } as never);
+  }
+
+  beforeEach(() => {
+    setIntegrations({
+      cafe24: [integration("c-1", "cafe24"), integration("c-2", "cafe24")],
+    });
+  });
+
+  it("저장된 연결과 같으면 그 연결 칸 아래에 operation 목록과 함께 경고를 보여요", async () => {
+    setEditor(SAVED, [permissionWarning()]);
+    renderPanel(SAVED);
+
+    const warning = await screen.findByTestId(
+      "sop-connection-permission-cafe24",
+    );
+    expect(warning).toHaveTextContent(
+      "cafe24 연결에 절차집이 쓰는 operation 의 권한이 없어요: order_get, order_update.",
+    );
+    expect(screen.queryByTestId("sop-connection-permission-http")).toBeNull();
+  });
+
+  it("그 연결 칸을 다른 통합으로 바꾸면 변경 저장 전이어도 숨기고 되돌리면 다시 보여요", async () => {
+    setEditor(SAVED, [permissionWarning()]);
+    renderPanel(SAVED);
+    await screen.findByTestId("sop-connection-permission-cafe24");
+    const cafe24 = await screen.findByRole("combobox", { name: "Cafe24 연결" });
+    await waitFor(() =>
+      expect(within(cafe24).getAllByRole("option")).toHaveLength(3),
+    );
+
+    fireEvent.change(cafe24, { target: { value: "c-2" } });
+    expect(screen.queryByTestId("sop-connection-permission-cafe24")).toBeNull();
+
+    fireEvent.change(cafe24, { target: { value: "c-1" } });
+    expect(
+      screen.getByTestId("sop-connection-permission-cafe24"),
+    ).toBeInTheDocument();
+  });
+
+  it("노드 설정이 판정한 때와 달라졌으면 보이지 않아요", async () => {
+    const changed = { ...SAVED, connections: { http: "h-1", cafe24: "c-2" } };
+    setEditor(changed, [permissionWarning()]);
+    renderPanel(changed);
+
+    await screen.findByRole("combobox", { name: "Cafe24 연결" });
+    expect(screen.queryByTestId("sop-connection-permission-cafe24")).toBeNull();
+  });
+
+  it("권한 부족이 아닌 그래프 경고와 다른 노드의 경고는 패널에 보이지 않아요", async () => {
+    setEditor(SAVED, [
+      { ...permissionWarning(), ruleId: "sop_agent:connection-missing" },
+      { ...permissionWarning(), nodeId: "other" },
+    ]);
+    renderPanel(SAVED);
+
+    await screen.findByRole("combobox", { name: "Cafe24 연결" });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
