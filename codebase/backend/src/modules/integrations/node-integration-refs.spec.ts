@@ -2,12 +2,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { ALL_NODE_COMPONENTS } from '../../nodes/index';
+import { SOP_AGENT_CONNECTION_KEYS } from '../../nodes/ai/sop-agent/sop-agent.schema';
 import {
+  CONNECTION_REF_KEYS,
+  CONNECTION_REF_NODE_TYPES,
   INTEGRATION_ID_FIELD,
   INTEGRATION_ID_REF_NODE_TYPES,
   MCP_SERVER_REF_NODE_TYPES,
+  PROCEDURE_BOOK_ID_FIELD,
+  PROCEDURE_BOOK_REF_NODE_TYPES,
   changedNodeIntegrationRefs,
   clearNodeIntegrationRefs,
+  connectionRefField,
   extractNodeIntegrationRefs,
   mcpServerRefField,
 } from './node-integration-refs';
@@ -302,6 +308,129 @@ describe('참조 자리의 경로 — 응답 field 의 형식', () => {
   });
 });
 
+describe('SOP 에이전트 노드의 연결 · 절차집 참조 (CLE-PLAT-DATA-INTREF)', () => {
+  it('연결 키는 노드 스키마의 connections 키와 같다', () => {
+    expect([...CONNECTION_REF_KEYS]).toEqual([...SOP_AGENT_CONNECTION_KEYS]);
+  });
+
+  it('connections 는 키마다, procedureBookId 는 따로 참조 하나다', () => {
+    expect(
+      extractNodeIntegrationRefs('sop_agent', {
+        procedureBookId: C,
+        procedureBookName: '표준',
+        connections: { http: A, cafe24: B, makeshop: '' },
+      }),
+    ).toEqual([
+      {
+        kind: 'connection',
+        field: 'config.connections.http',
+        integrationId: A,
+        expression: false,
+      },
+      {
+        kind: 'connection',
+        field: 'config.connections.cafe24',
+        integrationId: B,
+        expression: false,
+      },
+      {
+        kind: 'procedureBook',
+        field: 'config.procedureBookId',
+        integrationId: C,
+        expression: false,
+      },
+    ]);
+    expect(connectionRefField('cafe24')).toBe('config.connections.cafe24');
+    expect(PROCEDURE_BOOK_ID_FIELD).toBe('config.procedureBookId');
+  });
+
+  it('고르지 않은 자리와 객체가 아닌 connections 는 판정하지 않는다', () => {
+    expect(
+      extractNodeIntegrationRefs('sop_agent', {
+        procedureBookId: null,
+        connections: [A],
+      }),
+    ).toEqual([]);
+    expect(
+      extractNodeIntegrationRefs('sop_agent', {
+        connections: { cafe24: null, http: undefined },
+      }),
+    ).toEqual([]);
+  });
+
+  it('문자열이 아닌 연결 · 절차집 값은 없는 대상과 같은 참조다', () => {
+    expect(
+      extractNodeIntegrationRefs('sop_agent', {
+        procedureBookId: 7,
+        connections: { makeshop: { id: A } },
+      }).map((ref) => [ref.field, ref.integrationId]),
+    ).toEqual([
+      ['config.connections.makeshop', null],
+      ['config.procedureBookId', null],
+    ]);
+  });
+
+  it('다른 노드의 connections · procedureBookId 는 참조가 아니다', () => {
+    expect(
+      extractNodeIntegrationRefs('ai_agent', {
+        procedureBookId: C,
+        connections: { cafe24: A },
+      }),
+    ).toEqual([]);
+  });
+
+  it('바꾸지 않은 연결 · 절차집은 바뀐 참조가 아니다', () => {
+    const stored = {
+      type: 'sop_agent',
+      config: { procedureBookId: C, connections: { cafe24: A, http: B } },
+    };
+    expect(
+      changedNodeIntegrationRefs(
+        'sop_agent',
+        { procedureBookId: C, connections: { cafe24: A, http: B } },
+        stored,
+      ),
+    ).toEqual([]);
+    expect(
+      changedNodeIntegrationRefs(
+        'sop_agent',
+        { procedureBookId: A, connections: { cafe24: A, http: C } },
+        stored,
+      ).map((ref) => ref.field),
+    ).toEqual(['config.connections.http', 'config.procedureBookId']);
+  });
+
+  it('같은 통합을 다른 키로 옮기면 바뀐 참조다', () => {
+    expect(
+      changedNodeIntegrationRefs(
+        'sop_agent',
+        { connections: { makeshop: A } },
+        { type: 'sop_agent', config: { connections: { cafe24: A } } },
+      ).map((ref) => ref.field),
+    ).toEqual(['config.connections.makeshop']);
+  });
+
+  it('연결은 그 키만 지우고 절차집은 이름과 함께 지운다', () => {
+    expect(
+      clearNodeIntegrationRefs(
+        {
+          procedureBookId: C,
+          procedureBookName: '표준',
+          connections: { cafe24: A, http: B },
+          model: 'm',
+        },
+        new Set([connectionRefField('cafe24'), PROCEDURE_BOOK_ID_FIELD]),
+      ),
+    ).toEqual({ connections: { http: B }, model: 'm' });
+  });
+
+  it('비우기는 입력의 connections 를 바꾸지 않는다', () => {
+    const config = { connections: { cafe24: A } };
+    clearNodeIntegrationRefs(config, new Set([connectionRefField('cafe24')]));
+    expect(config).toEqual({ connections: { cafe24: A } });
+  });
+});
+
 describe('clearNodeIntegrationRefs — 비울 때', () => {
   it('config.integrationId 는 키를 지운다', () => {
     expect(
@@ -398,6 +527,11 @@ describe('통합 참조 목록 ↔ 노드 스키마 위젯', () => {
       ...[...MCP_SERVER_REF_NODE_TYPES].map(
         (type) => `${type} mcp-server-selector:mcpServers`,
       ),
+      ...[...CONNECTION_REF_NODE_TYPES].flatMap((type) =>
+        CONNECTION_REF_KEYS.map(
+          (key) => `${type} integration-selector:connections.${key}`,
+        ),
+      ),
     ].sort();
     expect(fromSchemas).toEqual(fromList);
   });
@@ -440,6 +574,25 @@ describe('통합 참조 목록 ↔ 프런트엔드 사본', () => {
   it('config.mcpServers[].integrationId 를 참조하는 노드 유형이 같다', () => {
     expect(frontendSet('MCP_SERVER_REF_NODE_TYPES').sort()).toEqual(
       [...MCP_SERVER_REF_NODE_TYPES].sort(),
+    );
+  });
+
+  it('config.connections.* 를 참조하는 노드 유형과 연결 키가 같다', () => {
+    expect(frontendSet('CONNECTION_REF_NODE_TYPES').sort()).toEqual(
+      [...CONNECTION_REF_NODE_TYPES].sort(),
+    );
+    const keys = /const\s+CONNECTION_REF_KEYS\b[^=]*=\s*\[([\s\S]*?)\]/.exec(
+      frontendSource,
+    );
+    expect(keys).not.toBeNull();
+    expect(
+      [...(keys?.[1] ?? '').matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]),
+    ).toEqual([...CONNECTION_REF_KEYS]);
+  });
+
+  it('config.procedureBookId 를 참조하는 노드 유형이 같다', () => {
+    expect(frontendSet('PROCEDURE_BOOK_REF_NODE_TYPES').sort()).toEqual(
+      [...PROCEDURE_BOOK_REF_NODE_TYPES].sort(),
     );
   });
 });

@@ -3027,6 +3027,65 @@ describe('WorkflowsService', () => {
       });
     });
 
+    it('injects workspace default llmConfigId for the SOP agent node too', async () => {
+      mockModelConfigService.findDefault.mockResolvedValue({
+        id: 'llm-default-1',
+      });
+
+      await service.importWorkflow('ws-uuid-1', 'user-uuid-1', {
+        name: 'Imported',
+        nodes: [
+          {
+            type: 'manual_trigger',
+            category: NodeCategory.TRIGGER,
+            label: 'Trig',
+            positionX: 0,
+            positionY: 0,
+          },
+          aiAgentNode({ type: 'sop_agent', label: 'SOP', config: {} }),
+        ],
+        edges: [],
+      });
+
+      expect(findSavedNode('SOP')?.config).toMatchObject({
+        llmConfigId: 'llm-default-1',
+      });
+    });
+
+    it('rejects an SOP agent node whose config shape is wrong', async () => {
+      await expect(
+        service.importWorkflow('ws-uuid-1', 'user-uuid-1', {
+          name: 'Imported',
+          nodes: [
+            {
+              type: 'manual_trigger',
+              category: NodeCategory.TRIGGER,
+              label: 'Trig',
+              positionX: 0,
+              positionY: 0,
+            },
+            aiAgentNode({
+              type: 'sop_agent',
+              label: 'SOP',
+              config: { connections: { shopify: 'x' } },
+            }),
+          ],
+          edges: [],
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VALIDATION_ERROR',
+          details: [
+            {
+              field: 'nodes[1].config.connections.shopify',
+              code: 'INVALID_FIELD',
+            },
+          ],
+        },
+      });
+      expect(mockTransactionManager.insert).not.toHaveBeenCalled();
+    });
+
     it('does not overwrite an explicit llmConfigId', async () => {
       mockModelConfigService.findDefault.mockResolvedValue({
         id: 'llm-default-1',
@@ -3273,6 +3332,117 @@ describe('WorkflowsService', () => {
 
       expect(mockTransactionManager.query).not.toHaveBeenCalled();
       expect(result).not.toHaveProperty('clearedIntegrationRefs');
+    });
+
+    describe('SOP 에이전트 노드 (CLE-NODE-SOP-CONFIG 「저장 검증」)', () => {
+      const BOOK = '7b000000-0000-4000-8000-0000000000b1';
+      const MAKESHOP = '7b000000-0000-4000-8000-0000000000c1';
+      const sopNode = (config: Record<string, unknown>) => ({
+        id: 'sop-1',
+        type: 'sop_agent',
+        category: NodeCategory.AI,
+        label: '상담',
+        positionX: 100,
+        positionY: 0,
+        config,
+      });
+
+      it('saveCanvas 는 설정 모양이 틀리면 노드 경로를 붙여 400 으로 거절한다', async () => {
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode({ maxTurns: 999 })],
+            edges: [],
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              { field: 'nodes[1].config.maxTurns', code: 'INVALID_FIELD' },
+            ],
+          },
+        });
+        expect(
+          mockWorkflowVersionsService.createVersion,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('saveCanvas 는 절차집 · 연결이 비어 있어도 저장한다', async () => {
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode({ procedureBookId: '', connections: {} })],
+            edges: [],
+          }),
+        ).resolves.toBeDefined();
+        expect(mockTransactionManager.query).not.toHaveBeenCalled();
+      });
+
+      it('saveCanvas 는 워크스페이스에 없는 절차집을 새로 넣으면 절차집 문구로 거절한다', async () => {
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode({ procedureBookId: BOOK })],
+            edges: [],
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              {
+                field: 'nodes[1].config.procedureBookId',
+                code: 'INVALID_FIELD',
+                message: 'Procedure book not found',
+              },
+            ],
+          },
+        });
+        expect(mockTransactionManager.query).toHaveBeenCalledWith(
+          expect.stringContaining('FROM procedure_book'),
+          [[BOOK], 'ws-uuid-1'],
+        );
+      });
+
+      it('saveCanvas 는 바꾼 연결의 서비스 유형이 키와 다르면 거절한다', async () => {
+        mockTransactionManager.query.mockResolvedValueOnce([
+          { id: MAKESHOP, scope: 'organization', created_by: OTHER_USER },
+        ]);
+        mockTransactionManager.find.mockImplementation((entity: unknown) =>
+          Promise.resolve(
+            entity === Integration
+              ? [{ id: MAKESHOP, serviceType: 'makeshop', credentials: {} }]
+              : [],
+          ),
+        );
+
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode({ connections: { cafe24: MAKESHOP } })],
+            edges: [],
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              {
+                field: 'nodes[1].config.connections.cafe24',
+                code: 'INVALID_FIELD',
+                message: 'Select a Cafe24 integration for this connection.',
+              },
+            ],
+          },
+        });
+      });
+
+      it('restoreVersion 은 SOP 에이전트 설정을 다시 거절하지 않는다', async () => {
+        restoreSnapshot([trigger, sopNode({ maxTurns: 999 })]);
+
+        await expect(
+          service.restoreVersion(
+            'wf-uuid-1',
+            'ws-uuid-1',
+            'v-uuid-1',
+            'user-uuid-1',
+          ),
+        ).resolves.toMatchObject({ clearedIntegrationRefs: [] });
+      });
     });
 
     function restoreSnapshot(nodes: Array<Record<string, unknown>>) {

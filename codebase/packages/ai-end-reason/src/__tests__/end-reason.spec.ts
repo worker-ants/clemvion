@@ -30,7 +30,7 @@ describe('CONVERSATION_END_REASONS', () => {
   // 두 노드 유니온이 실제로 기여하는지 — 한쪽 유니온이 통째로 사라져도
   // `Exclude`/`satisfies` 는 통과한다 (파생 유니온이 좁아질 뿐이라 배열의
   // 초과분만 satisfies 에 걸린다). 각 노드의 대표 값을 고정해 그 붕괴를 잡는다.
-  it('AI Agent · Information Extractor 양쪽 도메인을 모두 담는다', () => {
+  it('AI Agent · Information Extractor 도메인을 모두 담는다', () => {
     // AI Agent 전용 — IE 유니온에는 없다
     expect(CONVERSATION_END_REASONS).toContain('condition');
     // IE 전용 — AI Agent 유니온에는 없다
@@ -42,7 +42,13 @@ describe('CONVERSATION_END_REASONS', () => {
     expect(CONVERSATION_END_REASONS).toContain('max_turns');
   });
 
-  // `'out'`(단일턴 종결) 은 두 노드 유니온 어디에도 없으므로 파생 유니온에
+  // SOP 에이전트 전용 — `handoff` 는 다른 두 노드 유니온에 없다(CLE-NODE-SOP-OUTPUT 「종료 사유 도메인」).
+  // SOP 유니온이 파생 유니온에서 빠지면 배열에서도 빠져야 컴파일되므로 이 값으로 그 붕괴를 잡는다.
+  it('SOP 에이전트 도메인의 handoff 를 담는다', () => {
+    expect(CONVERSATION_END_REASONS).toContain('handoff');
+  });
+
+  // `'out'`(단일턴 종결) 은 세 노드 유니온 어디에도 없으므로 파생 유니온에
   // 들어오면 안 된다. 단일턴 출력에는 `result.messages` 가 없어 대화 판정
   // 대상이 아니고, 여기 섞이면 그 경계가 흐려진다.
   it("단일턴 종결 'out' 을 포함하지 않는다", () => {

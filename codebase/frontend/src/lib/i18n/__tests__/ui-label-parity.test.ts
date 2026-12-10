@@ -77,6 +77,11 @@ const KNOWN_MISSES: Record<string, ReadonlySet<string>> = {
     "Unmatched",
     "Emit",
     "Done",
+    // SOP 에이전트 출력 포트(위 포트 라벨들과 같다). 포트 라벨의 한국어는 이 가드가 보는 사전에 넣지 않는다. 같은 라벨을
+    // 쓰는 AI 에이전트 포트의 표시까지 바뀌므로 번역은 설정 패널 Task(CLE-T-JYXQTF)가 정한다.
+    "Completed",
+    "Handoff",
+    "User Ended",
     "Operator",
     "True",
     "False",

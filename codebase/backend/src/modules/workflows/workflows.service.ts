@@ -46,6 +46,10 @@ import {
   assertNodeIntegrationRefsUsable,
   clearUnusableNodeIntegrationRefs,
 } from '../integrations/node-integration-ref-check';
+import {
+  assertSopAgentConfigShapes,
+  assertSopAgentConfigsSavable,
+} from '../integrations/sop-agent-config-check';
 import { filterExecutionUsableIntegrations } from '../integrations/personal-integration-use-facts';
 import { isUnreadableCredentials } from '../integrations/services/credentials-transformer';
 import { evaluateAiAgentToolPayloadWarnings } from '../../nodes/ai/ai-agent/tool-payload-save-warning';
@@ -75,6 +79,7 @@ const AI_NODE_TYPES_WITH_LLM_CONFIG = new Set<string>([
   'ai_agent',
   'information_extractor',
   'text_classifier',
+  'sop_agent',
 ]);
 
 /** `audit_log.resource_type` 값 — 액션 prefix 와 동일 어휘. */
@@ -571,6 +576,13 @@ export class WorkflowsService {
     // workspace — the legacy-data escape that `restoreVersion` gets does not
     // apply, so the reserved-name gate is always on here.
     this.validateReservedVariableNames(dto.nodes);
+    assertSopAgentConfigShapes(
+      dto.nodes.map((node, i) => ({
+        type: node.type,
+        config: node.config,
+        fieldPrefix: `nodes[${i}].`,
+      })),
+    );
 
     // Validate unique labels in imported nodes
     const seen = new Set<string>();
@@ -728,6 +740,7 @@ export class WorkflowsService {
   /**
    * 캔버스 저장과 버전 복원이 함께 쓰는 쓰기(CLE-WF-DATA 저장 흐름). 둘은 노드 `config` 의 통합 참조에서만 갈린다. 저장은 바뀐
    * 참조가 쓸 수 없으면 거절하고(REQ-INTMGMT-054), 복원은 지금 노드와 다른 참조 가운데 실행하면 실패할 것을 비운다(REQ-WFVER-026).
+   * SOP 에이전트 노드의 저장 검증(설정 모양 · 연결의 서비스 유형 · 기준 URL)도 저장에서만 건다.
    * 저장은 늘 빈 `clearedIntegrationRefs` 를 돌려준다. `versionId` 는 이번 쓰기로 생긴 버전의 ID 이고 응답에는 싣지 않는다.
    */
   private async writeCanvas(
@@ -903,6 +916,11 @@ export class WorkflowsService {
         workspaceId,
         workflowAuthorId,
         saverId: userId,
+        nodes: refNodes,
+      });
+      // 통합 참조 검사를 통과한 연결만 서비스 유형 · 기준 URL 을 본다(CLE-NODE-SOP-CONFIG 「저장 검증」).
+      await assertSopAgentConfigsSavable(manager, {
+        workspaceId,
         nodes: refNodes,
       });
       return { nodes, clearedIntegrationRefs: [] };

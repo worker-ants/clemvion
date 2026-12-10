@@ -3,7 +3,7 @@ import { LLM_PROVIDER_NODES } from "@/lib/utils/node-config-summary";
 /**
  * 새 노드의 초기 config 를 만든다.
  *
- * AI 노드(`ai_agent` / `text_classifier` / `information_extractor`) 인
+ * AI 노드(`ai_agent` / `text_classifier` / `information_extractor` / `sop_agent`) 인
  * 경우, 워크스페이스의 isDefault=true LLM Config ID 가 주어지면 `llmConfigId`
  * 에 pre-fill 한다. 이렇게 해야 셀렉터에 "기본 제공자(공백)" 가 아니라 실제
  * LLM 이름이 표시되어 UI / 실행 결과 신뢰가 일치한다.

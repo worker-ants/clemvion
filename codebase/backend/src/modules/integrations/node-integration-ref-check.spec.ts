@@ -1,8 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
+import { procedureBookNotFound } from '../sop/procedure-books/procedure-book-exceptions';
 import { integrationNotFoundError } from './integration-visibility';
 import {
   type IntegrationRefCheckPath,
   INTEGRATION_REF_INVALID_MESSAGE,
+  PROCEDURE_BOOK_REF_INVALID_MESSAGE,
   assertNodeIntegrationRefsUsable,
   clearUnusableNodeIntegrationRefs,
   findUnusableIntegrationRefs,
@@ -15,6 +17,7 @@ const PERSONAL = '22222222-2222-4222-8222-222222222222';
 const MISSING = '33333333-3333-4333-8333-333333333333';
 const OWNER = '44444444-4444-4444-8444-444444444444';
 const OTHER = '55555555-5555-4555-8555-555555555555';
+const BOOK = '66666666-6666-4666-8666-666666666666';
 
 function ref(
   integrationId: string | null,
@@ -28,8 +31,18 @@ function ref(
   };
 }
 
+function bookRef(bookId: unknown): NodeIntegrationRef {
+  return {
+    kind: 'procedureBook',
+    field: 'config.procedureBookId',
+    integrationId: typeof bookId === 'string' ? bookId : null,
+    expression: typeof bookId === 'string' && bookId.includes('{{'),
+  };
+}
+
 function makeRunner(memberIds: string[] = [OWNER]) {
   const query = jest.fn(async (sql: string, _params?: unknown[]) => {
+    if (sql.includes('FROM procedure_book')) return [{ id: BOOK }];
     if (sql.includes('FROM integration')) {
       return [
         { id: ORG, scope: 'organization', created_by: OTHER },
@@ -318,6 +331,178 @@ describe('assertNodeIntegrationRefsUsable', () => {
   });
 });
 
+describe('절차집 참조 (SOP 에이전트 config.procedureBookId)', () => {
+  it('이 워크스페이스의 절차집은 저장자 · 작성자와 관계없이 쓸 수 있다', async () => {
+    const runner = makeRunner();
+    expect(
+      await unusable(
+        { path: 'save', saverId: OTHER },
+        null,
+        [bookRef(BOOK)],
+        runner,
+      ),
+    ).toEqual([]);
+    const [sql, params] = runner.query.mock.calls[0];
+    expect(sql).toContain('FROM procedure_book');
+    expect(params).toEqual([[BOOK], 'ws-1']);
+  });
+
+  it('없는 절차집(다른 워크스페이스 · 지워진 절차집 포함)과 문자열이 아닌 값은 쓸 수 없다', async () => {
+    expect(
+      await unusable({ path: 'clone' }, OWNER, [
+        bookRef(MISSING),
+        bookRef(7),
+      ]),
+    ).toEqual([MISSING, null]);
+  });
+
+  it('절차집 id 를 통합 조회에 넣지 않고 통합 id 를 절차집 조회에 넣지 않는다', async () => {
+    const runner = makeRunner();
+    // 같은 값이라도 자리가 다르면 다른 자원이다. 통합 표에 있는 id 를 절차집 자리에 넣어도 절차집이 아니다.
+    expect(
+      await unusable({ path: 'clone' }, OWNER, [ref(ORG), bookRef(ORG)], runner),
+    ).toEqual([ORG]);
+    // 두 조회 모두 첫 매개변수가 id 목록이다.
+    const byTable = Object.fromEntries(
+      runner.query.mock.calls.map(([sql, params]) => [
+        sql.includes('FROM procedure_book') ? 'book' : 'integration',
+        (params as unknown[])[0],
+      ]),
+    );
+    expect(byTable).toEqual({ integration: [ORG], book: [ORG] });
+  });
+
+  it('UUID 모양이 아닌 절차집 값과 표현식은 쿼리에 넣지 않는다', async () => {
+    const runner = makeRunner();
+    expect(
+      await unusable(
+        { path: 'clone' },
+        OWNER,
+        [bookRef('not-a-uuid'), bookRef('{{ $vars.book }}')],
+        runner,
+      ),
+    ).toEqual(['not-a-uuid']);
+    expect(runner.query).not.toHaveBeenCalled();
+  });
+
+  it('저장 검사는 절차집 자리를 절차집 문구로, 연결 자리를 통합 문구로 거절한다', async () => {
+    const error = await assertNodeIntegrationRefsUsable(
+      makeRunner(),
+      { warn: jest.fn() },
+      {
+        workspaceId: 'ws-1',
+        workflowAuthorId: OWNER,
+        saverId: OWNER,
+        nodes: [
+          {
+            nodeId: 'n-1',
+            type: 'sop_agent',
+            config: {
+              procedureBookId: MISSING,
+              connections: { http: ORG, cafe24: MISSING },
+            },
+            fieldPrefix: 'nodes[2].',
+          },
+        ],
+      },
+    ).catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [
+        {
+          field: 'nodes[2].config.connections.cafe24',
+          code: 'INVALID_FIELD',
+          message: 'Integration not found',
+        },
+        {
+          field: 'nodes[2].config.procedureBookId',
+          code: 'INVALID_FIELD',
+          message: 'Procedure book not found',
+        },
+      ],
+    });
+  });
+
+  it('저장된 노드와 같은 절차집 · 연결은 판정하지 않는다', async () => {
+    const runner = makeRunner();
+    const config = {
+      procedureBookId: MISSING,
+      connections: { cafe24: MISSING },
+    };
+    await expect(
+      assertNodeIntegrationRefsUsable(
+        runner,
+        { warn: jest.fn() },
+        {
+          workspaceId: 'ws-1',
+          workflowAuthorId: OWNER,
+          saverId: OWNER,
+          nodes: [
+            {
+              nodeId: 'n-1',
+              type: 'sop_agent',
+              config: { ...config, maxTurns: 5 },
+              stored: { type: 'sop_agent', config },
+              fieldPrefix: '',
+            },
+          ],
+        },
+      ),
+    ).resolves.toBeUndefined();
+    expect(runner.query).not.toHaveBeenCalled();
+  });
+
+  it('복제는 쓸 수 없는 연결을 키째 지우고 절차집은 이름과 함께 지운다', async () => {
+    const { configs, cleared } = await clearUnusableNodeIntegrationRefs(
+      makeRunner(),
+      { warn: jest.fn() },
+      {
+        workspaceId: 'ws-1',
+        workflowAuthorId: OTHER,
+        check: { path: 'clone' },
+        nodes: [
+          {
+            nodeId: 'new-1',
+            nodeLabel: '상담',
+            type: 'sop_agent',
+            config: {
+              procedureBookId: MISSING,
+              procedureBookName: '지워진 절차집',
+              connections: { http: ORG, cafe24: PERSONAL },
+              model: 'gpt-4o-mini',
+            },
+          },
+          {
+            nodeId: 'new-2',
+            nodeLabel: '상담 2',
+            type: 'sop_agent',
+            config: {
+              procedureBookId: BOOK,
+              procedureBookName: '표준',
+            },
+          },
+        ],
+      },
+    );
+
+    expect(configs).toEqual([
+      { connections: { http: ORG }, model: 'gpt-4o-mini' },
+      { procedureBookId: BOOK, procedureBookName: '표준' },
+    ]);
+    // 절차집은 `config.procedureBookId` 하나만 알린다. `procedureBookName` 은 따로 싣지 않는다.
+    expect(cleared).toEqual([
+      {
+        nodeId: 'new-1',
+        nodeLabel: '상담',
+        field: 'config.connections.cafe24',
+      },
+      { nodeId: 'new-1', nodeLabel: '상담', field: 'config.procedureBookId' },
+    ]);
+  });
+});
+
 describe('clearUnusableNodeIntegrationRefs', () => {
   it('쓸 수 없는 참조를 비운 config 를 입력 순서로 돌려주고 비운 자리를 알린다', async () => {
     const untouched = { integrationId: ORG };
@@ -399,6 +584,14 @@ describe('clearUnusableNodeIntegrationRefs', () => {
     );
     expect(configs).toEqual([{ integrationId: PERSONAL }]);
     expect(cleared).toEqual([]);
+  });
+});
+
+describe('PROCEDURE_BOOK_REF_INVALID_MESSAGE', () => {
+  it('저장 검사 400 의 문구는 없는 절차집 404 본문의 문구와 같다', () => {
+    expect(PROCEDURE_BOOK_REF_INVALID_MESSAGE).toBe(
+      (procedureBookNotFound().getResponse() as { message: string }).message,
+    );
   });
 });
 

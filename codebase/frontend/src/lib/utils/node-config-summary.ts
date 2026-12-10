@@ -27,15 +27,20 @@ export type SummaryContext = {
 };
 
 /**
- * Node types where a backend warningRule with id `<type>:no-llm-provider`
- * should be suppressed from the canvas badge when the workspace has a
- * default LLM config. Keeps the backend review behavior unchanged — only
- * the canvas surface honors the context flag.
+ * AI nodes that pick an LLM provider config (`llmConfigId`).
+ *
+ * - A backend warningRule with id `<type>:no-llm-provider` is suppressed
+ *   from the canvas badge when the workspace has a default LLM config. Keeps
+ *   the backend review behavior unchanged — only the canvas surface honors
+ *   the context flag. `sop_agent` declares no such rule.
+ * - `buildNodeInitialConfig` pre-fills `llmConfigId` with the workspace
+ *   default when the node is added (CLE-NODE-SOP-CONFIG for `sop_agent`).
  */
 export const LLM_PROVIDER_NODES: ReadonlySet<string> = new Set([
   "ai_agent",
   "text_classifier",
   "information_extractor",
+  "sop_agent",
 ]);
 
 function isLlmProviderRule(warning: EvaluatedWarning): boolean {

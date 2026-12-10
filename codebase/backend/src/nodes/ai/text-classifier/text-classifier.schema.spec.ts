@@ -234,7 +234,7 @@ describe('validateTextClassifierConfig (imperative)', () => {
 
   it('rejects category name colliding with a reserved output port word', () => {
     // spec §3.2 reserved list: out/error/default/done/user_ended/max_turns/
-    // completed/fallback/continue.
+    // completed/fallback/continue/handoff.
     const errors = validateTextClassifierConfig({
       categories: [{ name: 'fallback' }],
     });
@@ -265,6 +265,21 @@ describe('validateTextClassifierConfig (imperative)', () => {
         (e) =>
           e.includes('Category 1') &&
           e.includes('"continue"') &&
+          e.includes('reserved output port word'),
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects category name colliding with the SOP agent handoff port', () => {
+    // CLE-NODE-CLASSIFIER: SOP 에이전트 노드가 들어오면서 `handoff` 를 더해 10개가 된다.
+    const errors = validateTextClassifierConfig({
+      categories: [{ name: 'handoff' }],
+    });
+    expect(
+      errors.some(
+        (e) =>
+          e.includes('Category 1') &&
+          e.includes('"handoff"') &&
           e.includes('reserved output port word'),
       ),
     ).toBe(true);

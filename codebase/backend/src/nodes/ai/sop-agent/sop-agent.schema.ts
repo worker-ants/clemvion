@@ -1,0 +1,221 @@
+import { z } from 'zod';
+import { isUuidShaped } from '../../../common/utils/uuid';
+import {
+  NodeComponentMetadata,
+  NodePorts,
+} from '../../core/node-component.interface';
+
+/*
+ * SOP 에이전트 노드(`sop_agent`)의 설정 · 포트 · 메타데이터(CLE-NODE-SOP 「노드 등록」, CLE-NODE-SOP-CONFIG).
+ *
+ * 노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋)만 정한다. 어떻게 처리할지는 절차집에 있다.
+ * 다른 AI 노드와 달리 대화 맥락 · 메모리 · 시스템 컨텍스트 필드가 없다(CLE-NODE-AI-COMMON 「SOP 에이전트 노드」).
+ */
+
+/** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. */
+export const SOP_AGENT_CONNECTION_KEYS = ['http', 'cafe24', 'makeshop'] as const;
+export type SopAgentConnectionKey = (typeof SOP_AGENT_CONNECTION_KEYS)[number];
+
+/** 표현식을 평가하는 필드. 나머지 필드는 리터럴만 받는다(REQ-SOPNODE-008). */
+const EXPRESSION_FIELDS: ReadonlySet<string> = new Set(['model', 'replyModel']);
+
+const EXPRESSION_NOT_ALLOWED =
+  'Expressions are not allowed here. Only the two model ID fields accept expressions.';
+
+/**
+ * 고르지 않은 자리(빈 문자열 · `null` · 키 없음)이거나 UUID 모양의 문자열. 비어 있어도 저장은 받는다. 절차집이 비면 노드 경고가
+ * 실행을 막고, 복제 · 가져오기 · 버전 복원이 참조를 비운 노드도 저장할 수 있어야 한다(CLE-PLAT-DATA-INTREF).
+ * 표현식은 {@link collectSopAgentConfigIssues} 가 따로 짚으므로 여기서는 UUID 문제로 한 번 더 세지 않는다.
+ */
+function optionalId(meta: Record<string, unknown>) {
+  return z
+    .string()
+    .refine((value) => value === '' || value.includes('{{') || isUuidShaped(value), {
+      message: 'Must be a UUID.',
+    })
+    .nullish()
+    .meta(meta);
+}
+
+function connectionField(label: string, order: number) {
+  return optionalId({
+    ui: { label, widget: 'integration-selector', order },
+  });
+}
+
+export const sopAgentNodeConfigSchema = z
+  .object({
+    procedureBookId: optionalId({
+      ui: { label: 'Procedure Book', widget: 'text', order: 1 },
+    }),
+    /** 고를 때 함께 저장하는 표시용 이름. 캔버스 요약에만 쓴다. */
+    procedureBookName: z
+      .string()
+      .nullish()
+      .meta({ ui: { label: 'Procedure Book', widget: 'text', hidden: true } }),
+    connections: z
+      .object({
+        http: connectionField('HTTP Connection', 2),
+        cafe24: connectionField('Cafe24 Connection', 3),
+        makeshop: connectionField('MakeShop Connection', 4),
+      })
+      .strict()
+      .nullish(),
+    llmConfigId: optionalId({
+      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 5 },
+    }),
+    model: z
+      .string()
+      .nullish()
+      .meta({ ui: { label: 'Model', widget: 'text', order: 6 } }),
+    replyLlmConfigId: optionalId({
+      ui: {
+        label: 'Reply LLM Provider',
+        widget: 'llm-config-selector',
+        order: 7,
+      },
+    }),
+    replyModel: z
+      .string()
+      .nullish()
+      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 8 } }),
+    maxTransitionsPerTurn: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(10)
+      .meta({
+        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 9 },
+      }),
+    maxTurns: z
+      .number()
+      .int()
+      .min(0)
+      .max(200)
+      .default(30)
+      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 10 } }),
+    toolTimeoutSec: z
+      .number()
+      .int()
+      .min(5)
+      .max(120)
+      .default(30)
+      .meta({
+        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 11 },
+      }),
+  })
+  .passthrough();
+export type SopAgentConfig = z.infer<typeof sopAgentNodeConfigSchema>;
+
+/**
+ * 출력 포트 다섯 개는 늘 보인다(REQ-SOPNODE-012). 시스템 포트는 파란색, `error` 는 빨간색으로 그린다(CLE-NODE-OUTPUT-FLOW).
+ * 포트 ID 는 종료 사유 `SopAgentEndReason`(`@workflow/ai-end-reason`) 값과 같다.
+ */
+export const sopAgentNodePorts: NodePorts = {
+  inputs: [{ id: 'in', label: 'Input', type: 'data' }],
+  outputs: [
+    { id: 'completed', label: 'Completed', type: 'system' },
+    { id: 'handoff', label: 'Handoff', type: 'system' },
+    { id: 'user_ended', label: 'User Ended', type: 'system' },
+    { id: 'max_turns', label: 'Max Turns', type: 'system' },
+    { id: 'error', label: 'Error', type: 'error' },
+  ],
+};
+
+/** 설정의 모양 문제 하나. `field` 는 노드 안의 경로(`config.` 로 시작)다. */
+export interface SopAgentConfigIssue {
+  field: string;
+  message: string;
+}
+
+function fieldPath(path: ReadonlyArray<PropertyKey>): string {
+  return ['config', ...path.map(String)].join('.');
+}
+
+/** 표현식을 받지 않는 문자열 필드의 경로와 값. 객체가 아닌 `connections` 는 zod 가 따로 짚는다. */
+function literalOnlyStrings(
+  config: Record<string, unknown>,
+): Array<[string, unknown]> {
+  const entries: Array<[string, unknown]> = Object.keys(
+    sopAgentNodeConfigSchema.shape,
+  )
+    .filter((key) => key !== 'connections' && !EXPRESSION_FIELDS.has(key))
+    .map((key) => [`config.${key}`, config[key]]);
+  const connections = config.connections;
+  if (typeof connections === 'object' && connections !== null) {
+    for (const key of SOP_AGENT_CONNECTION_KEYS) {
+      entries.push([
+        `config.connections.${key}`,
+        (connections as Record<string, unknown>)[key],
+      ]);
+    }
+  }
+  return entries;
+}
+
+/**
+ * 설정의 모양 문제를 모두 모은다(CLE-NODE-SOP-CONFIG 「저장 검증」). 노드 스키마(zod)가 타입 · 범위 · `connections` 의 키를
+ * 보고, 이 함수가 표현식이 모델 ID 두 필드에만 있는지 본다. 저장 서비스는 이 결과로 400 `VALIDATION_ERROR` 를 내고 핸들러의
+ * `validateConfig` 는 메시지만 쓴다. 필수 필드가 비어 있는 것은 여기서 보지 않는다(노드 경고가 맡는다).
+ */
+export function collectSopAgentConfigIssues(
+  config: unknown,
+): SopAgentConfigIssue[] {
+  const record =
+    typeof config === 'object' && config !== null && !Array.isArray(config)
+      ? (config as Record<string, unknown>)
+      : {};
+  const issues: SopAgentConfigIssue[] = [];
+  for (const [field, value] of literalOnlyStrings(record)) {
+    if (typeof value === 'string' && value.includes('{{')) {
+      issues.push({ field, message: EXPRESSION_NOT_ALLOWED });
+    }
+  }
+  const parsed = sopAgentNodeConfigSchema.safeParse(record);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      if (issue.code === 'unrecognized_keys') {
+        for (const key of issue.keys) {
+          issues.push({
+            field: fieldPath([...issue.path, key]),
+            message: 'Unknown connection key. Use http, cafe24 or makeshop.',
+          });
+        }
+        continue;
+      }
+      issues.push({ field: fieldPath(issue.path), message: issue.message });
+    }
+  }
+  return issues;
+}
+
+/** 핸들러 `validate` · 어시스턴트 검토가 쓰는 메시지 목록. 경로를 앞에 붙여 어느 필드인지 보인다. */
+export function validateSopAgentConfig(config: unknown): string[] {
+  return collectSopAgentConfigIssues(config).map(
+    (issue) => `${issue.field.replace(/^config\./, '')}: ${issue.message}`,
+  );
+}
+
+export const sopAgentNodeMetadata: NodeComponentMetadata = {
+  type: 'sop_agent',
+  category: 'ai',
+  label: 'SOP Agent',
+  description: 'Handles requests by your approved procedures',
+  icon: 'ListChecks',
+  color: '#10B981',
+  executionMetadata: { kind: 'standard' },
+  // 절차집 이름이 없으면 절차집 ID 를 경고 색으로 보인다. 절차집이 비면 아래 노드 경고가 요약보다 먼저 보인다.
+  summaryTemplate: {
+    template: '{{procedureBookName|fallback:procedureBookId}} · {{model}}',
+    warnWhen: '!procedureBookName',
+  },
+  warningRules: [
+    {
+      id: 'sop_agent:no-procedure-book',
+      when: '!procedureBookId',
+      message: 'Procedure book must be selected.',
+    },
+  ],
+  validateConfig: validateSopAgentConfig,
+};

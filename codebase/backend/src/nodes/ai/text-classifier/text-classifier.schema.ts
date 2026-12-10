@@ -156,7 +156,8 @@ const NONE_SENTINEL = '__none__';
  * `id` OR `name` resolves to one of these would shadow a structural port
  * (`fallback` / `error`) or collide with a reserved AI-node terminal word,
  * causing silent misrouting. Mirrors the `switch` node's RESERVED_CASE_IDS
- * pattern (spec/4-nodes/3-ai/2-text-classifier.md §3.2).
+ * pattern (spec/4-nodes/3-ai/2-text-classifier.md §3.2). `handoff` is the SOP
+ * agent node's terminal port (CLE-NODE-CLASSIFIER, 10 words).
  */
 const RESERVED_PORT_WORDS = new Set([
   'out',
@@ -168,6 +169,7 @@ const RESERVED_PORT_WORDS = new Set([
   'completed',
   'fallback',
   'continue',
+  'handoff',
 ]);
 
 export function validateTextClassifierConfig(config: unknown): string[] {
