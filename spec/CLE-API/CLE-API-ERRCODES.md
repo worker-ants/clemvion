@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 51
+version: 52
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "3a6b2da721e2e535006ea210ae61e1cb5f2b080f883bc61a1a8724a8b45786c3"
+content_hash: "cd5cbb88b022050ddcc1b9e965b2a1360003c62952987d9ec2515860e54a6b4a"
 read_as: "approved_fallback"
-task: "CLE-T-B8WSZJ"
+task: "CLE-T-EGV30Q"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "f263eac8e92ec4a9f1211f8bc5a08403c4af2e45d2314990230a78d809ca8e64"
-etag: "sha256-dc5f0e4b01bb68129dd192803c58e0b02c9ce0fbce2edbf28dba3be373a023d1"
+mirror_sha256: "cf029d6a471ba9cf8c5c5d34d4462c0aed37d08a4be9e23cf3e4c129c82b0f00"
+etag: "sha256-eb3d1a009225bb03881f05ad9db7621bcf3ee2909ae34f657fe5be55047d79f9"
 ---
 > 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 와 §6.26 의 표 아래 목록은 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -150,6 +150,8 @@ etag: "sha256-dc5f0e4b01bb68129dd192803c58e0b02c9ce0fbce2edbf28dba3be373a023d1"
 
 [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 영역이 정한 코드다. 표의 코드는 발행했고 표 아래 목록의 코드는 아직 발행하지 않았다. 목록의 코드는 규칙 9 에 따라 발행할 때 표로 옮긴다. 조건과 `details` 는 행과 묶음마다 링크한 정본에 있다. 접두는 표면으로 가른다. `PROCEDURE_BOOK_*` 는 절차집 HTTP API, `SOP_*` 는 노드 error 포트와 실행기 코드다.
 
+SOP 에이전트 노드의 error 포트 코드 4개(`SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED`)는 발행했고 §6.6 표에 있다.
+
 | 코드 | HTTP | 설명 | 정의 문서 |
 | --- | --- | --- | --- |
 | `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 절차집 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않음. `details.errors` 에 틀린 위치 목록 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
@@ -158,7 +160,6 @@ etag: "sha256-dc5f0e4b01bb68129dd192803c58e0b02c9ce0fbce2edbf28dba3be373a023d1"
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패하거나 쓸 수 없는 벡터가 옴. 승인 버전은 만들지 않음. 기본 임베딩 설정이 없으면 이 코드가 아니라 404 `MODEL_CONFIG_NOT_FOUND` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 
-- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드): `retryable: false` 코드라 HTTP 가 없다. 발행할 때 §6.6 에 올린다. `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(필요한 연결 없음) · `SOP_TURN_FAILED`(runner 의 분류되지 않은 예외). LLM 에러는 기존 `LLM_*` 코드로 낸다
 - [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드): HTTP 와 `output.error.code` 로 나가지 않고 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 실린다([도구 실행기 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)). 에러 분류별로 적는다.
   - `not_found`: `SOP_TOOL_NOT_FOUND`
   - `invalid_input`: `SOP_TOOL_INVALID_INPUT`
@@ -193,6 +194,7 @@ etag: "sha256-dc5f0e4b01bb68129dd192803c58e0b02c9ce0fbce2edbf28dba3be373a023d1"
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts` (`PROCEDURE_BOOK_*` 코드 상수. §6.26)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-exceptions.ts` (절차집 API 의 `PROCEDURE_BOOK_DEFINITION_INVALID` · `PROCEDURE_BOOK_REVISION_CONFLICT` · `PROCEDURE_BOOK_CHECK_FAILED` · `PROCEDURE_BOOK_EMBEDDING_FAILED` 예외 생성. §6.26)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-books.service.ts` · `procedure-book-approval.service.ts` (절차집 저장 · 승인 API 의 발행, `PROCEDURE_BOOK_IN_USE` 포함. §6.26)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` · `sop-agent-errors.ts` (SOP 에이전트 노드 코드 발행, `SopNodeError` 와 LLM 분류 → 코드 표. §6.6)
 
 ## Rationale
 

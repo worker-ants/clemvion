@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "e08efdcff74aa20a8bacd6383d4cedfc54e55d67105fc54ddf55ed5b4277f2cd"
+content_hash: "e01ab5676bcaf010475742042b77a64a989bf782af7dbe78cc5537c59311dc67"
 read_as: "approved_fallback"
-task: "CLE-T-CXB6KY"
+task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "5f98b849234434e959ce24ffbe2fe6a7d6905636eca0d7f922a37b4e48d9edb5"
-etag: "sha256-630c0d1ca4f0963de03c986757b8b151bc0fc94319fa0c1b07244a53e9e91f84"
+mirror_sha256: "3bf748c009b9160e2f81201fe27bc3993bcee470081b4f748e9bc470b34a582e"
+etag: "sha256-374a66e533e1942266ec5bc89394d0b5e3c7715654ef01e4b4a82a55a4f65e57"
 ---
 ## 개요
 
@@ -121,6 +121,8 @@ etag: "sha256-630c0d1ca4f0963de03c986757b8b151bc0fc94319fa0c1b07244a53e9e91f84"
 - `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`extractTriggerData`: 실행 입력에서 트리거 데이터와 `identity` 를 꺼낸다)
 - `codebase/backend/src/modules/execution-engine/expression/expression-resolver.service.ts` (`buildTriggerView`: `$trigger` 뷰 구성 · 헤더 가림 · `identity` 노출)
 - `$trigger`·`$env` 를 넣는 컨텍스트 빌더(`expression-resolver.service.ts`)는 [에디터와 실행 엔진 통합](CLE-WF-EXPR-ENGINE.md#구현-위치) 에 있다.
+- `codebase/backend/src/nodes/core/node-handler.interface.ts` (`SopAgentExecutionContext`: SOP 에이전트 노드 핸들러가 받는 `principal` 필드)
+- `codebase/backend/src/nodes/core/trigger-identity.ts` (`verifiedPrincipalOf`: 실행 입력의 `identity` 로 `principal` 을 만든다. 검증된 HMAC 신원이 아니면 `null`)
 - `codebase/frontend/src/components/editor/expression/expression-constants.ts` (`TRIGGER_VIEW_SCHEMA`: 에디터 자동완성의 `$trigger` 하위 키) · `use-expression-suggestions.ts`
 
 ## Rationale
@@ -154,7 +156,7 @@ etag: "sha256-630c0d1ca4f0963de03c986757b8b151bc0fc94319fa0c1b07244a53e9e91f84"
 노드 핸들러가 `triggerData` 를 읽지 않는다는 원칙에 예외가 한 필드 있다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 검증된 고객 ID(principal)로 쓸 수 있는 도구를 정한다. 필드의 정본 문장은 [SOP 에이전트 노드 — 턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다.
 
 - 엔진이 `Execution.inputData` 최상위 `identity` 로 principal 을 만들어 노드 핸들러 맥락의 좁은 필드 하나(`principal`)로 넘긴다. SOP 노드 핸들러는 이 필드를 턴 맥락에 넣고 `$trigger` · `triggerData` 는 읽지 않는다.
-- 이 필드는 SOP 에이전트 노드 전용 확장 인터페이스에 둔다(예정). 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)가 정한다.
+- 이 필드는 SOP 에이전트 노드 전용 확장 인터페이스 `SopAgentExecutionContext` 에 둔다. 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)가 정한다.
 - 예외로 둔 이유: 이 필드에는 서버가 서명을 검증한 결과와 트리거 설정에서 읽은 회원 ID 출처만 담긴다. 고객이 보낸 요청 원문은 담기지 않으므로 핸들러가 읽는 표면을 최소로 둔다는 경계가 넓어지지 않는다.
 - 기각: 핸들러가 `triggerData` 를 직접 읽는다. 요청 본문과 헤더까지 핸들러에 열리고 `triggerData` 가 resolver 전용 출처라는 경계가 무너진다.
 - 2026-12-04: principal 에 트리거 설정에서 읽은 회원 ID 출처가 더해져 예외로 둔 이유의 문장을 고쳤다.
