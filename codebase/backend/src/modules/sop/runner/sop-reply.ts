@@ -30,11 +30,14 @@ export const SOP_PROVIDER_ERROR_TEXT: Readonly<
   empty_reply: '답을 만들지 못했습니다. 다시 보내 주세요.',
 };
 
-/** 턴 한도로 넘길 때의 고정 안내. LLM 을 더 부르지 않는다. */
+/**
+ * 턴 한도로 넘길 때의 고정 안내. LLM 을 더 부르지 않는다.
+ * 스펙에 문구가 없어 임시로 둔다. 문구는 NERV Task `CLE-T-CMBNHW` 에서 정한다.
+ */
 export const SOP_LIMIT_HANDOFF_TEXT =
   '이 상담은 담당자가 이어서 도와드리겠습니다. 잠시만 기다려 주세요.';
 
-/** 세션 LLM 호출 한도에 닿았을 때의 고정 안내 */
+/** 세션 LLM 호출 한도에 닿았을 때의 고정 안내. 임시 문구이고 NERV Task `CLE-T-CMBNHW` 에서 정한다. */
 export const SOP_SESSION_LIMIT_TEXT =
   '이 대화에서 더 답할 수 없습니다. 새 대화로 다시 문의해 주세요.';
 

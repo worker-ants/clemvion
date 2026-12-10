@@ -58,6 +58,10 @@ import {
   SopTurnRuntime,
 } from './sop-turn-runtime';
 
+/**
+ * 턴 함수의 결과. `CLE-SOP-TURN-RESIL` 「턴 함수」의 네 필드에 노드가 출력 포트를 만들 때 쓰는 `handoff` · `error` ·
+ * `timings` 를 더했다. 스펙 반영은 NERV Task `CLE-T-CMBNHW` 에서 한다.
+ */
 export interface SopTurnResult {
   /** 다음 체크포인트에 넣을 상태. `error` 턴이면 턴 전 상태 그대로다. */
   state: SopRunnerState;
