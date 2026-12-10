@@ -1,6 +1,5 @@
 "use client";
 
-import { CONNECTION_PERMISSION_RULE_ID } from "@/lib/stores/backend-graph-warnings";
 import { useId, useMemo } from "react";
 import Link from "next/link";
 import {
@@ -24,6 +23,7 @@ import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useEditorStore } from "@/lib/stores/editor-store";
 import {
   backendGraphWarningsForConfig,
+  CONNECTION_PERMISSION_RULE_ID,
   type GraphWarningResult,
 } from "@/lib/stores/backend-graph-warnings";
 import { useIntegrationPickBlocked } from "@/lib/integrations/use-integration-pick-blocked";
@@ -123,7 +123,6 @@ export function computeAutoFilledConnections(
   }
   return next;
 }
-
 
 /**
  * 연결 칸 아래에 보일 권한 부족 경고(`sop_agent:connection-permission`)를 서비스 유형별로 고른다

@@ -45,7 +45,9 @@ describe("SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS 백엔드 정의 대조", () => {
   });
 
   it("연결 권한 규칙 ID 는 목록에 들어 있다", () => {
-    expect(SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has(CONNECTION_PERMISSION_RULE_ID)).toBe(true);
+    expect(
+      SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has(CONNECTION_PERMISSION_RULE_ID),
+    ).toBe(true);
     expect(backendIds).toContain(CONNECTION_PERMISSION_RULE_ID);
   });
 });
