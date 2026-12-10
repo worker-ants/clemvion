@@ -673,6 +673,17 @@ export const GRAPH_WARNING_KO: Record<string, string> = {
   // -rules §5 예외). P3-C-1 가드가 backend-only ruleId 목록으로 이 매핑을 강제한다.
   "ai_agent:tool-payload-budget":
     'AI 에이전트 "{{node}}" 에 연결된 도구 정의가 {{bytes}} bytes({{toolCount}}개 도구)로 예산 {{budget}} bytes 를 넘어요. 프롬프트가 너무 커지면 모델이 응답하지 못할 수 있어요 — MCP 서버의 enabledTools 로 노출 도구를 줄이거나 서버를 꺼 주세요.',
+  // SOP 에이전트 노드 backend-only graph warning 넷 (CLE-NODE-SOP-CONFIG 「그래프 경고」).
+  // params: book-not-approved → procedureBookId, connection-missing → service,
+  // connection-permission → service · operations(문자열), member-source-mismatch → 없음.
+  "sop_agent:book-not-approved":
+    "고른 절차집이 지워졌거나 아직 승인된 버전이 없어요. 절차집을 승인하거나 다른 절차집을 골라 주세요.",
+  "sop_agent:connection-missing":
+    "절차집이 쓰는 {{service}} 연결이 없거나 고른 통합이 지워졌어요. 설정 패널의 연결 묶음에서 {{service}} 통합을 골라 주세요.",
+  "sop_agent:connection-permission":
+    "{{service}} 연결에 절차집이 쓰는 operation 의 권한이 없어요: {{operations}}. 권한이 없는 operation 은 실행할 때 호출하지 않아요. 통합에 권한을 더해 다시 연결해 주세요.",
+  "sop_agent:member-source-mismatch":
+    "웹채팅 트리거의 회원 ID 출처를 이 노드의 Cafe24 연결로 설정해 주세요. 출처가 이 쇼핑몰이 아니면 본인 확인이 필요한 도구를 쓸 수 없어요.",
 };
 
 function pickKo(

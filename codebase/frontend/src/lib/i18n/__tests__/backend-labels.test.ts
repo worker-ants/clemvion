@@ -301,7 +301,14 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
   // 평가 → shared `@workflow/graph-warning-rules` 밖이라 GRAPH_WARNING_RULES_BY_TYPE
   // 자동 스캔 사각지대). cross-node-warning-rules §5 예외 rule 을 여기 명시 등재해
   // KO 매핑 누락을 빌드 시 차단한다. 신규 backend-only rule 추가 시 이 목록에 등록.
-  const BACKEND_ONLY_GRAPH_WARNING_RULE_IDS = ["ai_agent:tool-payload-budget"];
+  const BACKEND_ONLY_GRAPH_WARNING_RULE_IDS = [
+    "ai_agent:tool-payload-budget",
+    // SOP 에이전트 노드 그래프 경고 넷(CLE-NODE-SOP-CONFIG 「그래프 경고」). 평가는 백엔드 저장 서비스가 한다.
+    "sop_agent:book-not-approved",
+    "sop_agent:connection-missing",
+    "sop_agent:connection-permission",
+    "sop_agent:member-source-mismatch",
+  ];
 
   it("P3-C-1: 등재된 모든 graphWarningRule ruleId 가 GRAPH_WARNING_KO 에 매핑돼요", () => {
     const ruleIds = [
@@ -435,6 +442,71 @@ describe("translateGraphWarning — 직접 단위 테스트", () => {
     expect(translated).toContain("16");
     expect(translated).toContain("12");
     expect(translated).not.toBe(result.message);
+  });
+});
+
+describe("SOP 에이전트 그래프 경고 — 한국어 문구 (CLE-NODE-SOP-CONFIG 「그래프 경고」)", () => {
+  it("member-source-mismatch 는 스펙 문장을 그대로 써요", () => {
+    expect(
+      translateGraphWarning(
+        {
+          ruleId: "sop_agent:member-source-mismatch",
+          message: "english fallback",
+        },
+        "ko",
+      ),
+    ).toBe(
+      "웹채팅 트리거의 회원 ID 출처를 이 노드의 Cafe24 연결로 설정해 주세요. 출처가 이 쇼핑몰이 아니면 본인 확인이 필요한 도구를 쓸 수 없어요.",
+    );
+  });
+
+  it("connection-missing 은 params.service 를 보간해요", () => {
+    const translated = translateGraphWarning(
+      {
+        ruleId: "sop_agent:connection-missing",
+        message: "english fallback",
+        params: { service: "cafe24" },
+      },
+      "ko",
+    );
+    expect(translated).toContain("cafe24");
+    expect(translated).not.toContain("{{");
+  });
+
+  it("connection-permission 은 params.service 와 operations 를 보간해요", () => {
+    const translated = translateGraphWarning(
+      {
+        ruleId: "sop_agent:connection-permission",
+        message: "english fallback",
+        params: { service: "cafe24", operations: "orders.list, orders.cancel" },
+      },
+      "ko",
+    );
+    expect(translated).toContain("cafe24");
+    expect(translated).toContain("orders.list, orders.cancel");
+    expect(translated).not.toContain("{{");
+  });
+
+  it("book-not-approved 는 params 가 있어도 보간 자리 없이 한국어로 보여요", () => {
+    const translated = translateGraphWarning(
+      {
+        ruleId: "sop_agent:book-not-approved",
+        message: "english fallback",
+        params: { procedureBookId: "11111111-1111-4111-8111-111111111111" },
+      },
+      "ko",
+    );
+    expect(translated).not.toBe("english fallback");
+    expect(translated).not.toContain("{{");
+  });
+
+  it("영어 로케일은 백엔드 영문 메시지를 그대로 보여요", () => {
+    expect(
+      translateGraphWarning(
+        { ruleId: "sop_agent:connection-missing", message: "Connection missing." },
+        "en",
+      ),
+    ).toBe("Connection missing.");
   });
 });
 

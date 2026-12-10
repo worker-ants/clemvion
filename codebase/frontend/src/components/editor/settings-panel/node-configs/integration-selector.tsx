@@ -1,8 +1,22 @@
+import { useId } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { integrationsApi, type IntegrationDto } from "@/lib/api/integrations";
 import { useT, type TFunction } from "@/lib/i18n";
 import { useIntegrationPickBlocked } from "@/lib/integrations/use-integration-pick-blocked";
+
+/**
+ * 서비스 유형별 통합 목록 쿼리. 선택기와 그 목록을 미리 읽는 패널(예: SOP 에이전트 노드의 연결 자동 채움)이
+ * 같은 캐시를 쓰도록 키와 조회 함수를 한곳에 둔다.
+ */
+export function integrationListQuery(serviceTypes: string[]) {
+  return {
+    queryKey: ["integrations", "list", { serviceTypes }] as const,
+    queryFn: () =>
+      integrationsApi.list({ serviceType: serviceTypes, limit: 100 }),
+    staleTime: 5 * 60 * 1000,
+  };
+}
 
 interface IntegrationSelectorProps {
   value: string;
@@ -12,6 +26,11 @@ interface IntegrationSelectorProps {
   label?: string;
   /** Human-readable name for the empty-state CTA (e.g. "Email", "HTTP"). */
   serviceDisplayName?: string;
+  /**
+   * 목록에 보일 통합을 더 좁힌다. 주지 않으면 `serviceTypes` 의 통합을 모두 보인다.
+   * 예: SOP 에이전트 노드의 HTTP 연결은 기준 URL(`credentials.base_url`)이 있는 통합만 받는다.
+   */
+  filter?: (integration: IntegrationDto) => boolean;
 }
 
 export function IntegrationSelector({
@@ -20,16 +39,14 @@ export function IntegrationSelector({
   serviceTypes,
   label,
   serviceDisplayName,
+  filter,
 }: IntegrationSelectorProps) {
   const t = useT();
-  const { data, isLoading } = useQuery({
-    queryKey: ["integrations", "list", { serviceTypes }],
-    queryFn: () =>
-      integrationsApi.list({ serviceType: serviceTypes, limit: 100 }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const selectId = useId();
+  const { data, isLoading } = useQuery(integrationListQuery(serviceTypes));
 
-  const integrations: IntegrationDto[] = data?.data ?? [];
+  const fetched: IntegrationDto[] = data?.data ?? [];
+  const integrations = filter ? fetched.filter(filter) : fetched;
   // REQ-INTMGMT-056 — 워크플로우 작성자가 아니면 자기 개인 통합은 고를 수 없는 항목으로 보인다.
   const isBlocked = useIntegrationPickBlocked();
   const hasBlocked = integrations.some(isBlocked);
@@ -45,10 +62,14 @@ export function IntegrationSelector({
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
+      <label
+        htmlFor={selectId}
+        className="text-[11px] font-medium text-[hsl(var(--muted-foreground))]"
+      >
         {label ?? t("nodeConfigs.integrationSelector.label")}
       </label>
       <select
+        id={selectId}
         className="h-8 w-full rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))] disabled:opacity-60"
         value={value}
         onChange={(e) => onChange(e.target.value)}

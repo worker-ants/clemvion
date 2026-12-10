@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INTREF"
 title: "데이터 모델 개요 — 노드의 통합 참조"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "362145967f1cebb66255e737d34257590ce6306948bb7819c19c85a9c1636650"
+content_hash: "1bd6ebcf693972e88950517bfd4509599e7b8234ab2b73577c31a99a453767c5"
 read_as: "approved_fallback"
 task: "CLE-T-A5NM0S"
 source_paths: []
-mirror_sha256: "a8ecd858c3a5a5cd9c9355a218b8a758440bdd59ae3cf93067807389712e0954"
-etag: "sha256-970fc88f1c86177cee4832273f868861787955b8ac5d489596d54edabc621465"
+mirror_sha256: "3de92503217708e8255d7e4019640e64c04eeb484df306ff0a1d3b1207099b46"
+etag: "sha256-03f9f8fd752eaafe7d0d922e94ade751b60dd95526f8d0124103d741284aed84"
 ---
 ## 개요
 
@@ -28,18 +28,17 @@ etag: "sha256-970fc88f1c86177cee4832273f868861787955b8ac5d489596d54edabc621465"
 
 이 목록은 손으로 관리하므로 테스트 셋으로 지킨다.
 
-- 노드 스키마에서 `integration-selector`·`mcp-server-selector` 위젯이 붙은 필드가 이 목록의 자리와 같다. 백엔드 `node-integration-refs.spec.ts` 가 노드 스키마의 위젯 표시와 백엔드 목록(`INTEGRATION_ID_REF_NODE_TYPES` · `MCP_SERVER_REF_NODE_TYPES`)을 맞춰 본다.
-- 에디터의 사본(`codebase/frontend/src/lib/integrations/node-integration-refs.ts`)의 노드 유형 목록 두 개가 백엔드 목록과 같다. 두 패키지가 함께 쓰는 모듈이 없어서 같은 spec 의 「통합 참조 목록 ↔ 프런트엔드 사본」 이 프런트엔드 파일의 `new Set([...])` 리터럴을 읽어 맞춰 본다.
+- 노드 스키마에서 `integration-selector`·`mcp-server-selector` 위젯이 붙은 필드가 이 목록의 통합 자리와 같다. 백엔드 `node-integration-refs.spec.ts` 가 노드 스키마의 위젯 표시와 백엔드 목록(`INTEGRATION_ID_REF_NODE_TYPES` · `MCP_SERVER_REF_NODE_TYPES` · `CONNECTION_REF_NODE_TYPES` 와 연결 키 `CONNECTION_REF_KEYS`)을 맞춰 본다. 절차집 자리(`PROCEDURE_BOOK_REF_NODE_TYPES`)에는 이 두 위젯이 붙지 않아 이 대조에서 빠진다.
+- 에디터의 사본(`codebase/frontend/src/lib/integrations/node-integration-refs.ts`)의 노드 유형 목록 넷과 연결 키 목록이 백엔드 목록과 같다. 두 패키지가 함께 쓰는 모듈이 없어서 같은 spec 의 「통합 참조 목록 ↔ 프런트엔드 사본」 이 프런트엔드 파일의 `new Set([...])` 리터럴과 연결 키 배열 리터럴을 읽어 맞춰 본다.
 - 노드 `config` 를 쓰는 저장소 호출 지점이 아래 경로(노드 생성·수정, 캔버스 저장, 복제, 가져오기, 버전 복원)뿐이다(허용 목록). 가드 `node-row-writers-guard.ts` 와 그 테스트 `node-row-writers.spec.ts`(`codebase/backend/src/repo-guards/__tests__/`)가 지킨다.
-- 경로마다 거절이나 비우기를 e2e 로 확인한다(`codebase/backend/test/integration-personal-use.e2e-spec.ts`).
-- SOP 에이전트 노드의 `connections` · `procedureBookId` 행은 아직 구현하지 않았다. 구현할 때 위 테스트 셋에 함께 올린다.
+- 경로마다 거절이나 비우기를 e2e 로 확인한다(`codebase/backend/test/integration-personal-use.e2e-spec.ts`). SOP 에이전트 노드의 연결 · 절차집 참조는 `codebase/backend/test/sop-agent-node-save.e2e-spec.ts` 가 캔버스 저장 · 노드 생성의 거절과 복제 · 가져오기의 비우기를 확인한다.
 
 | 위치 | 노드 | 조건 | 비울 때 |
 | --- | --- | --- | --- |
 | `config.integrationId` | 통합 노드(`send_email`·`database_query`·`http_request`·`cafe24`·`makeshop`) | `http_request` 는 `authentication='integration'` 일 때만 본다 | 키를 지워 고르지 않은 노드와 같게 둔다 |
 | `config.mcpServers[].integrationId` | AI 에이전트 노드 | 항목마다 본다 | 그 항목을 뺀다. 그 서버에 붙은 노출 도구 목록과 토글도 함께 빠진다 |
-| `config.connections.http` · `config.connections.cafe24` · `config.connections.makeshop` | SOP 에이전트 노드(`sop_agent`, 미구현) | 키마다 본다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | 그 키를 지운다. 승인 버전이 그 서비스 유형을 쓰면 `sop_agent:connection-missing` 경고가 뜬다 |
-| `config.procedureBookId` | SOP 에이전트 노드(`sop_agent`, 미구현) | 통합이 아닌 워크스페이스 자원이지만 같은 규칙을 따른다. 이 워크스페이스의 절차집인지만 보고 개인 통합 판정은 없다. 없는 절차집(지워진 절차집 포함)은 다른 워크스페이스의 절차집과 같게 다룬다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | `procedureBookId` 와 `procedureBookName` 을 함께 지운다. 비운 노드는 `sop_agent:no-procedure-book` 으로 실행이 막힌다 |
+| `config.connections.http` · `config.connections.cafe24` · `config.connections.makeshop` | SOP 에이전트 노드(`sop_agent`) | 키마다 본다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | 그 키를 지운다. 승인 버전이 그 서비스 유형을 쓰면 `sop_agent:connection-missing` 경고가 뜬다(이 그래프 경고는 아직 구현하지 않았다. [그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)) |
+| `config.procedureBookId` | SOP 에이전트 노드(`sop_agent`) | 통합이 아닌 워크스페이스 자원이지만 같은 규칙을 따른다. 이 워크스페이스의 절차집인지만 보고 개인 통합 판정은 없다. 없는 절차집(지워진 절차집 포함)은 다른 워크스페이스의 절차집과 같게 다룬다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | `procedureBookId` 와 `procedureBookName` 을 함께 지운다. 비운 노드는 `sop_agent:no-procedure-book` 으로 실행이 막힌다 |
 
 - 컬럼이 아니라 JSONB(`node.config`) 안에 있다. 그래서 복합 FK 가 없고 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열일곱에 들지 않는다. 저장 시점 검사가 저장 쪽의 유일한 방어선이다. 새 쓰기 경로가 이 검사를 빠뜨리면 실행 시점 조회(`IntegrationsService.getForExecution`)는 워크플로우 작성자·멤버십·표현식 조건만 다시 본다([통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)). 저장자 조건은 저장 경로에서만 지켜지므로 통합 참조를 쓰는 쓰기 경로는 모두 이 검사를 거친다.
 - 개인 통합에는 워크스페이스에 더해 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)이 붙는다. 저장 경로에서는 저장자(요청 사용자)와 워크플로우 작성자(`workflow.created_by`)가 둘 다 통합 소유자(`integration.created_by`)여야 한다. 조직 통합은 워크스페이스만 본다.
@@ -63,12 +62,12 @@ etag: "sha256-970fc88f1c86177cee4832273f868861787955b8ac5d489596d54edabc621465"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/integrations/node-integration-refs.ts` (참조 목록 `INTEGRATION_ID_REF_NODE_TYPES` · `MCP_SERVER_REF_NODE_TYPES`, 꺼내기 `extractNodeIntegrationRefs`, 바뀐 참조 `changedNodeIntegrationRefs`, 비우기 `clearNodeIntegrationRefs`, 참조 값 모양 판정 `refAt`)
+- `codebase/backend/src/modules/integrations/node-integration-refs.ts` (참조 목록 `INTEGRATION_ID_REF_NODE_TYPES` · `MCP_SERVER_REF_NODE_TYPES` · `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, 꺼내기 `extractNodeIntegrationRefs`, 바뀐 참조 `changedNodeIntegrationRefs`, 비우기 `clearNodeIntegrationRefs`, 참조 값 모양 판정 `refAt`)
 - `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` (저장 검사 `assertNodeIntegrationRefsUsable`, 복제 · 가져오기 · 복원의 비우기 `clearUnusableNodeIntegrationRefs`)
 - `codebase/backend/src/modules/workflows/dto/responses/workflow-response.dto.ts` (`clearedIntegrationRefs` 를 싣는 응답 DTO 셋)
 - `codebase/frontend/src/lib/integrations/node-integration-refs.ts` (에디터 쪽 사본과 붙여넣기 · 복제의 비우기)
 - 통합 참조 목록을 지키는 테스트: `codebase/backend/src/modules/integrations/node-integration-refs.spec.ts` (노드 스키마 위젯 대조, 「통합 참조 목록 ↔ 프런트엔드 사본」), `codebase/backend/src/repo-guards/__tests__/node-row-writers-guard.ts` · `node-row-writers.spec.ts` (노드 `config` 를 쓰는 지점의 허용 목록)
-- 경로별 거절 · 비우기 e2e(`integration-personal-use`)는 [데이터 모델 개요 「구현 위치」](CLE-PLAT-DATA.md#구현-위치) 에 있다.
+- 경로별 거절 · 비우기 e2e(`integration-personal-use`)는 [데이터 모델 개요 「구현 위치」](CLE-PLAT-DATA.md#구현-위치) 에 있다. SOP 에이전트 노드 경로의 e2e 는 `codebase/backend/test/sop-agent-node-save.e2e-spec.ts` 다.
 
 ## Rationale
 

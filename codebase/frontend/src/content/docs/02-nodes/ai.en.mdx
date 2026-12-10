@@ -303,11 +303,64 @@ In Multi Turn mode, leaving `inputField` empty skips the initial LLM call and wa
 
 ## SOP Agent
 
-Handles customer requests by following a procedure book you have approved. How to handle a request lives in the procedure book; the node only picks the procedure book, the connections and models, and the limits.
+A node that handles customer requests by following a procedure book you define. The procedure book holds how to handle things. On the node you only choose which procedure book, connections, and models to use, plus the limits.
 
 <Callout type="warn">
-The SOP Agent node is still in preparation. You can place it on the canvas and save it, but running it ends with an error. Once the settings screen and execution are ready, this page will explain how to use it.
+The settings panel of the SOP Agent node is ready to use. Execution is still in preparation, so running a workflow that contains the node ends with an error.
 </Callout>
+
+### Which node should I start with?
+
+Answer these questions.
+
+1. Does the conversation end by changing state, such as an order, reservation, or account?
+2. Is there a policy document to follow (refund rules, approval limits)?
+3. Do you need to explain later why a request was handled that way?
+4. Must the same request always get the same handling?
+
+If any answer is "yes", start with the SOP Agent. If all are "no", starting with the AI Agent is faster. In the node palette, the question mark icon next to the SOP Agent item shows the same questions as help.
+
+### AI Agent vs. SOP Agent
+
+| Item | AI Agent | SOP Agent |
+| --- | --- | --- |
+| What decides the flow | An LLM reading the system prompt | The approved procedure and code |
+| What the LLM does | Conversation, tool choice, writing call arguments, deciding when to finish | Four operations: classify, extract, judge, write |
+| Tool calls | The LLM picks and calls them itself | Turn handling calls the tools linked to the procedure |
+| Changing state | You ask for "confirm before acting" in the prompt | Code enforces customer confirmation |
+| Permissions | The tools connected to the node | The customer identity verified by the server |
+| How to change behavior | Edit the prompt and save | Draft a procedure, validate it for approval, approve it |
+| Best for | Free-form support, recommendations, summaries, exploration | Work with rules that changes state, such as returns, exchanges, and refunds |
+
+You can use both nodes in the same workflow.
+
+### Settings panel
+
+The settings panel has five groups, from top to bottom.
+
+- **Procedure book**: Pick the procedure book in the **Procedure book** dropdown. After you pick one, `Latest approved version v{N} · {approval date}` appears below. If there is no approved version, `No approved version yet` appears.
+- **Connections**: One integration picker appears for each service type used by the latest approved version of the chosen procedure book. The order is **HTTP connection**, **Cafe24 connection**, **MakeShop connection**, and unused types are hidden. If the workspace has only one integration of a type, it is filled in automatically when you pick the procedure book. A connection you already chose is not changed. The HTTP picker lists only HTTP integrations that have a base URL. If there is no approved version, `Approve the procedure book to see the connections it needs` appears. Before you pick a procedure book, `Select a procedure book to see the connections it needs` appears. Changing the procedure book does not clear connections you already chose.
+- **Models**: Choose the **decision model config** and **decision model**, and the **reply model config** and **reply model**. If you leave the reply model config empty, replies are written with the decision model config and model. The reply model value is not used then. Expressions work only in the model fields.
+- **Customer identification**: There are no input fields, only the notice `Only members verified by the web chat can look up and change their own orders. Without a verified member, the agent uses only tools anyone can use.` The **Open web chat customer identification settings** link below it opens the web chat settings page in a new tab. For how to set it up, see the [customer identity verification section of the web chat guide](/docs/06-integrations-and-config/web-chat#7-customer-identity-verification).
+- **Limits**: **Max transitions per turn** (1-50, default 10), **Max turns** (0-200, default 30, 0 means no limit), and **Tool call timeout (sec)** (5-120, default 30).
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="SopAgentConfig"
+  describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits"
+/>
+
+Warnings that appear on save, such as an unapproved procedure book or a missing connection, are not shown on screen yet.
+
+### First use with a Cafe24 store
+
+The first use case is customer support for a Cafe24 store.
+
+- To use Cafe24 tools that view and change a customer's own orders (tools that need identity verification), turn on [customer identity verification](/docs/06-integrations-and-config/web-chat#7-customer-identity-verification) in web chat.
+- Set the web chat **member ID source** to the same integration as this node's Cafe24 connection. If the source is not this store, tools that need identity verification cannot be used. See [Use with a Cafe24 store](/docs/06-integrations-and-config/web-chat#use-with-a-cafe24-store) for the steps.
+- Use the MakeShop connection only for lookup tools that do not depend on the customer, such as product lookup and shipping policy answers.
+- Use the HTTP connection to attach your own API. The member ID source is not checked against it.
 
 ### Fields
 
@@ -334,6 +387,8 @@ Expressions are allowed only in `model` and `replyModel`. A node with an express
 - `error` (settings check failed, LLM error)
 
 All five output ports are always shown, whatever the settings.
+
+If nothing receives the handoff, the customer conversation is cut off. Be sure to connect the `handoff` port.
 
 ## Canvas summary
 

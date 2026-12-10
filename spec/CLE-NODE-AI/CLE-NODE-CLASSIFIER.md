@@ -2,19 +2,19 @@
 id: "CLE-NODE-CLASSIFIER"
 title: "텍스트 분류기 노드"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-CLASSIFY-001", "REQ-CLASSIFY-002", "REQ-CLASSIFY-003", "REQ-CLASSIFY-004", "REQ-CLASSIFY-005", "REQ-CLASSIFY-006", "REQ-CLASSIFY-007", "REQ-CLASSIFY-008", "REQ-CLASSIFY-009", "REQ-CLASSIFY-010", "REQ-CLASSIFY-011", "REQ-CLASSIFY-012", "REQ-CLASSIFY-013", "REQ-CLASSIFY-014", "REQ-CLASSIFY-015", "REQ-CLASSIFY-016", "REQ-CLASSIFY-017", "REQ-CLASSIFY-018", "REQ-CLASSIFY-019", "REQ-CLASSIFY-020"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "69e22dda885cb6aa4d65d731c4bde937a7598a8c22c85591d9b59ff67c30fb28"
+content_hash: "8d4a1087677274d0f37f0396172df4bed5ed8ba783437c3a5707f26ea2884afd"
 read_as: "approved_fallback"
 task: "CLE-T-A5NM0S"
 source_paths: ["spec/4-nodes/3-ai/2-text-classifier.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "26d8c5bad669fb8f92d2c83596810fbcabe8681be6834ac936c4a77156f932b3"
-etag: "sha256-5bc155c1dfbe6ce0fd8af4364149dd10ba1affee2250a20f2add36b3a8091d89"
+mirror_sha256: "cf66091d935b322922c3f635bc0c9c806182d9f3a5fd26bd0c6f70b8ee7faf99"
+etag: "sha256-96833b97fc2d0b002fa3bfbaa48046a1834e81031decde167e75be3d1b224657"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/3-ai/2-text-classifier.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.3), `spec/4-nodes/_product-overview.md` (§6.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -109,8 +109,8 @@ etag: "sha256-5bc155c1dfbe6ce0fd8af4364149dd10ba1affee2250a20f2add36b3a8091d89"
 | `error` | Error | error | false | LLM API 에러, 타임아웃, rate limit 등. 노드 취소는 이 포트로 보내지 않는다(REQ-CLASSIFY-020) |
 
 - 다중 레이블이면 매칭된 카테고리 포트가 동시에 켜져 `port: string[]`(fan-out, Principle 5)로 돌려준다. 단일 레이블은 늘 단일 포트(`port: string`)다.
-- `validateTextClassifierConfig` 는 카테고리 `name`·`id` 가 시스템 포트 예약어 `RESERVED_PORT_WORDS`(`out`·`error`·`default`·`done`·`user_ended`·`max_turns`·`completed`·`fallback`·`continue`)와 같거나 카테고리 간 `id` 가 겹치면 거부한다.
-- [SOP 에이전트 노드](CLE-NODE-SOP.md)를 구현할 때 `handoff` 를 더해 10개가 된다.
+- `validateTextClassifierConfig` 는 카테고리 `name`·`id` 가 시스템 포트 예약어 `RESERVED_PORT_WORDS`(`out`·`error`·`default`·`done`·`user_ended`·`max_turns`·`completed`·`fallback`·`continue`·`handoff`, 10개)와 같거나 카테고리 간 `id` 가 겹치면 거부한다.
+- `handoff` 는 [SOP 에이전트 노드](CLE-NODE-SOP.md)가 사람에게 처리를 넘길 때 쓰는 시스템 포트라 예약어에 들어 있다.
 - 포트 `type` 표기는 AI 노드와 코드 사이에 정의가 갈린다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항).
 
 ## 실행 로직
@@ -326,7 +326,7 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 
 ## 캔버스 요약
 
-[AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 텍스트 분류기 형식 `{model} · {N} categories`(예: `gpt-4o-mini · 3 categories`)를 `textClassifierNodeMetadata.summaryTemplate`(`{{model}} · {{categories.length}} categories`)으로 렌더한다(`node-config-summary.ts` 의 `getConfigSummary` → `renderSummaryTemplate(def.summaryTemplate, config)`). AI 노드 중 요약이 구현된 노드는 이 노드뿐이다.
+[AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 텍스트 분류기 형식 `{model} · {N} categories`(예: `gpt-4o-mini · 3 categories`)를 `textClassifierNodeMetadata.summaryTemplate`(`{{model}} · {{categories.length}} categories`)으로 렌더한다(`node-config-summary.ts` 의 `getConfigSummary` → `renderSummaryTemplate(def.summaryTemplate, config)`). AI 노드 중 요약이 구현된 노드는 이 노드와 [SOP 에이전트 노드](CLE-NODE-SOP.md)다.
 
 ## 미결 사항
 

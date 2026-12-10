@@ -186,6 +186,66 @@ describe("IntegrationSelector", () => {
     });
     expect(onChange).toHaveBeenCalledWith("int-1");
   });
+
+  it("shows only integrations that pass the filter prop", async () => {
+    // SOP 에이전트 노드의 HTTP 연결 칸은 기준 URL(base_url)이 있는 통합만 받는다
+    // (CLE-NODE-SOP-CONFIG 「설정 필드」 connections.http).
+    listMock.mockResolvedValue({
+      data: [
+        {
+          id: "with-base",
+          name: "Shop API",
+          authType: "bearer",
+          status: "connected",
+          credentials: { base_url: "https://api.example.com" },
+        },
+        {
+          id: "no-base",
+          name: "Full URL",
+          authType: "bearer",
+          status: "connected",
+          credentials: {},
+        },
+      ],
+      pagination: { page: 1, limit: 100, totalItems: 2, totalPages: 1 },
+    });
+
+    render(
+      wrap(
+        <IntegrationSelector
+          value=""
+          onChange={() => {}}
+          serviceTypes={["http"]}
+          filter={(i) => typeof i.credentials?.base_url === "string"}
+        />,
+      ),
+    );
+    await waitForOptions(2);
+
+    const values = (screen.getAllByRole("option") as HTMLOptionElement[]).map(
+      (o) => o.value,
+    );
+    expect(values).toEqual(["", "with-base"]);
+  });
+
+  it("links the label to the select so the field has an accessible name", async () => {
+    listMock.mockResolvedValue({ data: [], pagination: {} });
+
+    render(
+      wrap(
+        <IntegrationSelector
+          value=""
+          onChange={() => {}}
+          serviceTypes={["cafe24"]}
+          label="Cafe24 connection"
+        />,
+      ),
+    );
+
+    expect(
+      screen.getByRole("combobox", { name: "Cafe24 connection" }),
+    ).toBeDefined();
+  });
 });
 
 describe("IntegrationSelector — workflow author rule (REQ-INTMGMT-056)", () => {
