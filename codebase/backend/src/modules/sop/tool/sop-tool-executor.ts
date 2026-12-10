@@ -5,9 +5,9 @@ import { checkIntegrationUsable } from '../../../nodes/integration/_ops/integrat
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import {
   isOpFailure,
-  type HttpOpTarget,
   type OpContext,
   type OpFailure,
+  type OpTarget,
 } from '../../../nodes/integration/_ops/integration-ops.types';
 import { isDeadlineSignal } from '../../../nodes/integration/_ops/op-deadline';
 import type { Integration } from '../../integrations/entities/integration.entity';
@@ -17,7 +17,16 @@ import type {
   ProcedureBookBinding,
   ProcedureBookTool,
 } from '../book';
-import { classifyOpFailure, ledgerStateForFailure } from './classify';
+import { createBindingOperationLookup } from '../book/procedure-book-binding-metadata';
+import type {
+  BindingOperationInfo,
+  BindingOperationLookup,
+} from '../book/procedure-book-binding-operations';
+import {
+  ACQUIRE_SCOPE_MISSING,
+  classifyOpFailure,
+  ledgerStateForFailure,
+} from './classify';
 import {
   checkToolInput,
   mapToolOutput,
@@ -30,8 +39,13 @@ import {
   httpOperationLabel,
   readHttpResponseBody,
   SopHttpPlaceholderError,
-  type HttpBinding,
 } from './http-binding';
+import {
+  isOperationBinding,
+  operationResponseRoot,
+  operationTarget,
+  resolveOperationParams,
+} from './operation-binding';
 import { sopToolFailure } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';
 import { actionKeyString, targetKeyString } from './sop-tool-keys';
@@ -39,6 +53,7 @@ import { SopToolLedger } from './sop-tool-ledger';
 import {
   effectivePrincipal,
   findBindingConflict,
+  findServiceConflict,
   ownerCheckArgs,
   ownerMatchesAt,
   ownerResultForRows,
@@ -46,6 +61,7 @@ import {
   type OwnerCheckArgs,
 } from './sop-tool-owner';
 import type {
+  SopActionKey,
   SopToolCall,
   SopToolCallRecord,
   SopToolEffect,
@@ -63,8 +79,8 @@ import {
 /** 주 호출 하나를 보내는 데 필요한 값. 3단계까지 정한 것을 5 · 6단계와 연결 얻기가 함께 쓴다. */
 interface MainCallPlan {
   tool: ProcedureBookTool;
-  binding: HttpBinding;
-  target: HttpOpTarget;
+  binding: ProcedureBookBinding;
+  target: OpTarget;
   ctx: OpContext;
   operation: string;
   write: boolean;
@@ -89,11 +105,12 @@ interface OwnerLookup {
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
  * 0단계 범위는 HTTP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 · 실행 층 호출 · 호출 기록 ·
- * 응답 매핑이다(CLE-T-M8YBBM, 소유권은 CLE-T-TZSGP3, 대상 잠금과 dry-run 판정 확인은 CLE-T-VXAXDN). 아래는 뒤 Task 가
- * 채운다.
+ * 응답 매핑이다(CLE-T-M8YBBM, 소유권은 CLE-T-TZSGP3, 대상 잠금과 dry-run 판정 확인은 CLE-T-VXAXDN). Cafe24 · MakeShop
+ * 바인딩 실행 · Cafe24 권한 범위 확인 · MakeShop 의 쓸 수 없는 조합은 CLE-T-FKZKNT 다. 아래는 뒤 Task 가 채운다.
  *
- * - Cafe24 · MakeShop 바인딩 실행과 MakeShop 의 쓸 수 없는 조합: CLE-T-FKZKNT. 그 전까지 `auth`(`SOP_TOOL_BINDING_INVALID`)다.
- * - 회원 ID 출처 확인: CLE-T-YY1VMH. 클레임 상태 확인: CLE-T-R9X1TJ.
+ * - Cafe24 의 소유자 확인 · `$principal.userId`(회원 ID 출처 확인과 함께): CLE-T-YY1VMH. Cafe24 쓰기: CLE-T-99BJD3.
+ *   클레임 생성 operation 여섯(클레임 상태 확인과 함께): CLE-T-R9X1TJ. 그 전까지 쓸 수 없는 조합으로 막는다
+ *   (`findServiceConflict`).
  * - 안내 문서 검색(`returns: guides`): CLE-T-WDW5KH. 그 전까지 `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)다.
  *
  * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
@@ -101,13 +118,17 @@ interface OwnerLookup {
 @Injectable()
 export class SopToolExecutor {
   private readonly logger = new Logger(SopToolExecutor.name);
+  /** Cafe24 · MakeShop operation 의 입력 필드 · 부수효과. 승인 검사와 같은 메타데이터다. */
+  private readonly operations: BindingOperationLookup;
 
   constructor(
     private readonly contracts: SopToolContracts,
     private readonly ops: IntegrationOps,
     private readonly integrations: IntegrationsService,
     private readonly ledger: SopToolLedger,
-  ) {}
+  ) {
+    this.operations = createBindingOperationLookup(ops);
+  }
 
   /**
    * 도구 계약 하나를 부른다.
@@ -187,15 +208,26 @@ export class SopToolExecutor {
         return run.fail(sopToolFailure('SOP_TOOL_ROLE_DENIED'));
       }
     }
-    const conflict = findBindingConflict(tool, binding, compiled.tools);
+    let operationInfo: BindingOperationInfo | null = null;
+    if (isOperationBinding(binding)) {
+      operationInfo = this.operations.describe(
+        binding.service,
+        binding.operation,
+      );
+      if (operationInfo === null) {
+        this.logger.warn(
+          `sop tool binding invalid: contract=${tool.id} reason=unknown-operation`,
+        );
+        return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
+      }
+    }
+    const conflict =
+      findBindingConflict(tool, binding, compiled.tools) ??
+      findServiceConflict(tool, binding, operationInfo?.effect === 'write');
     if (conflict !== null) {
       this.logger.warn(
         `sop tool binding invalid: contract=${tool.id} reason=${conflict}`,
       );
-      return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
-    }
-    if (binding.service !== 'http') {
-      // Cafe24 · MakeShop 바인딩 실행은 CLE-T-FKZKNT 가 만든다.
       return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
     }
     if (binding.owner?.check !== undefined) {
@@ -226,24 +258,24 @@ export class SopToolExecutor {
       input: checked.input,
       principalUserId: principal?.userId ?? null,
     };
-    let target: HttpOpTarget;
+    let target: OpTarget;
     try {
-      target = {
-        service: 'http',
-        request: buildHttpRequest(binding, valueCtx, {
-          write,
-          actionKey: call.actionKey,
-        }),
-        baseUrlOnly: true,
-        ...(write ? { declaredEffect: 'write' as const } : {}),
-      };
+      target = buildTarget(
+        binding,
+        operationInfo,
+        valueCtx,
+        write,
+        call.actionKey,
+      );
     } catch (err) {
       return run.fail(this.assemblyFailure(tool.id, err));
     }
     run.checkSignal();
 
     // ── 4 · 5단계 dry-run 값 전달 · 호출 기록 · 실행 층 호출 ──
-    const operation = httpOperationLabel(binding);
+    const operation = isOperationBinding(binding)
+      ? binding.operation
+      : httpOperationLabel(binding);
     const ctx: OpContext = {
       nodeExecutionId: call.nodeExecutionId,
       workflowId: call.workflowId,
@@ -370,7 +402,10 @@ export class SopToolExecutor {
       status: opResult.status,
       durationMs,
     });
-    const body = readHttpResponseBody(binding.method, opResult.body);
+    // 응답 경로의 뿌리는 실행 층이 돌려준 응답 본문이다. HTTP 만 JSON 글을 읽는다.
+    const body = isOperationBinding(binding)
+      ? { ok: true as const, body: operationResponseRoot(opResult.body) }
+      : readHttpResponseBody(binding.method, opResult.body);
     if (!body.ok) {
       this.logger.warn(
         `sop tool output mismatch: contract=${tool.id} field=(body) reason=not_json`,
@@ -520,6 +555,10 @@ export class SopToolExecutor {
   /**
    * 연결 얻기(`CLE-SOP-TOOL-STEPS` 「연결 얻기」). 통합 노드와 같은 조회 · 사용 판정 · 상태 확인을 거치고
    * 던지지 않는다. 중단 예외만 다시 던져 실행 층이 시한과 취소를 가르게 한다.
+   *
+   * Cafe24 연결은 실행 층 `scopeStatus` 가 `missing` 이면 보내지 않는다(`CLE-SOP-TOOL-SERVICE` 「권한 범위 확인」).
+   * 실행 층의 `send` · `run` 은 권한 범위를 보지 않고, 범위가 모자란 403 은 통합 상태를 바꾼다. 목록이 없는 연결
+   * (`unknown`)은 보낸다. MakeShop 연결은 보지 않는다.
    */
   private async acquire(
     call: SopToolCall,
@@ -535,9 +574,19 @@ export class SopToolExecutor {
         integration,
         main.binding.service,
       );
-      return unusable
-        ? acquireFailure(unusable.code, unusable.message)
-        : integration;
+      if (unusable) return acquireFailure(unusable.code, unusable.message);
+      const { binding } = main;
+      if (
+        binding.service === 'cafe24' &&
+        this.ops.scopeStatus(integration, 'cafe24', binding.operation) ===
+          'missing'
+      ) {
+        return acquireFailure(
+          ACQUIRE_SCOPE_MISSING,
+          `connection lacks the scope for cafe24 operation "${binding.operation}"`,
+        );
+      }
+      return integration;
     } catch (err) {
       if (isAbortErrorLike(err)) throw err;
       if (err instanceof IntegrationError) {
@@ -567,6 +616,37 @@ export class SopToolExecutor {
     }
     throw err;
   }
+}
+
+/**
+ * 3단계 요청 조립. Cafe24 · MakeShop 은 operation 입력을, HTTP 는 요청을 만든다.
+ *
+ * @throws SopBindingInvalidError · SopHttpPlaceholderError 바인딩 결함과 HTTP 자리표시자 값. `assemblyFailure` 가 결과로 바꾼다.
+ */
+function buildTarget(
+  binding: ProcedureBookBinding,
+  operationInfo: BindingOperationInfo | null,
+  valueCtx: ValueExpressionContext,
+  write: boolean,
+  actionKey: SopActionKey | undefined,
+): OpTarget {
+  if (isOperationBinding(binding)) {
+    // 2단계가 operation 을 찾았다. 여기서 없으면 순서가 어긋난 것이다.
+    if (operationInfo === null) {
+      throw new SopBindingInvalidError('operation not described');
+    }
+    return operationTarget(
+      binding,
+      resolveOperationParams(binding, operationInfo, valueCtx),
+      write,
+    );
+  }
+  return {
+    service: 'http',
+    request: buildHttpRequest(binding, valueCtx, { write, actionKey }),
+    baseUrlOnly: true,
+    ...(write ? { declaredEffect: 'write' as const } : {}),
+  };
 }
 
 /** 실행기 자기 단계에서 시한이 지났다. `call` 이 `SOP_TOOL_TIMEOUT` 결과로 바꾼다. */

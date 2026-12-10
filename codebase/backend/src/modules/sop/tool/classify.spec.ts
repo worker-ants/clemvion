@@ -84,6 +84,20 @@ describe('classifyOpFailure', () => {
     );
   });
 
+  it('keeps the scope shortage the executor found in acquire, without sourceCode', () => {
+    for (const ctx of [
+      { write: false, acquireFailed: true },
+      { write: true, acquireFailed: true },
+    ]) {
+      expect(
+        classifyOpFailure(
+          failure({ code: 'SOP_TOOL_SCOPE_MISSING', requestSent: false }),
+          ctx,
+        ),
+      ).toEqual(sopToolFailure('SOP_TOOL_SCOPE_MISSING'));
+    }
+  });
+
   it('treats a sent write that ended without status as unknown outcome', () => {
     expect(
       classifyOpFailure(failure({ code: 'HTTP_TRANSPORT_FAILED' }), write).code,

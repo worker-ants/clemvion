@@ -22,6 +22,12 @@ export type ClassifiableFailure = OpFailure & {
   headers?: Record<string, string>;
 };
 
+/**
+ * 실행기 `acquire` 가 Cafe24 권한 범위 부족(`scopeStatus` 가 `missing`)을 알리는 실패 코드. 실행 층 코드와 겹치지 않게
+ * 실행기 코드 이름을 그대로 쓴다(`CLE-SOP-TOOL-SERVICE` 「권한 범위 확인」).
+ */
+export const ACQUIRE_SCOPE_MISSING = 'SOP_TOOL_SCOPE_MISSING';
+
 const AUTH_CODES: ReadonlySet<string> = new Set([
   'INTEGRATION_TYPE_MISMATCH',
   'INTEGRATION_NOT_CONNECTED',
@@ -80,6 +86,10 @@ export function classifyOpFailure(
     );
   }
   if (ctx.acquireFailed) {
+    // 권한 범위 부족은 실행기가 `acquire` 에서 낸 실패라 근거가 된 실행 층 코드가 없다.
+    if (failure.code === ACQUIRE_SCOPE_MISSING) {
+      return sopToolFailure('SOP_TOOL_SCOPE_MISSING');
+    }
     return sopToolFailure('SOP_TOOL_AUTH_FAILED', { sourceCode });
   }
   if (failure.status !== undefined) {
