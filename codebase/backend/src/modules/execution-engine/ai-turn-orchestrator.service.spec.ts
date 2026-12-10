@@ -1118,6 +1118,28 @@ describe('AiTurnOrchestrator', () => {
       ...extra,
     });
 
+    /** 출력 포트(`completed`)로 나가는 턴 결과 */
+    const endedResult = (extra: Record<string, unknown> = {}) => ({
+      config: {},
+      output: { result: { message: '취소했습니다.' } },
+      meta: {},
+      port: 'completed',
+      status: 'ended',
+      ...extra,
+    });
+
+    /** 응답 이벤트(`execution.ai_message`) 발행만 던지게 한다. 다른 이벤트는 그대로 나간다. */
+    const failAiMessageEmit = (): void => {
+      mockEventEmitter.emitExecution.mockImplementation(
+        (_id: string, type: ExecutionEventType) => {
+          if (type === ExecutionEventType.AI_MESSAGE) {
+            return Promise.reject(new Error('emit down'));
+          }
+          return Promise.resolve();
+        },
+      );
+    };
+
     const run = (payload: unknown) =>
       orchestrator.processAiResumeTurn(
         { id: executionId, status: ExecutionStatus.RUNNING } as never,
@@ -1243,14 +1265,12 @@ describe('AiTurnOrchestrator', () => {
 
     it('포트로 나가는 턴은 기록을 노드 마감 트랜잭션에 넘기고 마지막 답은 커밋 뒤 · 노드 완료 앞에 보낸다', async () => {
       register({
-        processMultiTurnMessage: jest.fn().mockResolvedValue({
-          config: {},
-          output: { result: { message: '취소했습니다.' } },
-          meta: { model: 'judge-model', inputTokens: 30, outputTokens: 7 },
-          port: 'completed',
-          status: 'ended',
-          _sopTraceRows: [TRACE_ROW, { type: 'node_end', turnIndex: 1 }],
-        }),
+        processMultiTurnMessage: jest.fn().mockResolvedValue(
+          endedResult({
+            meta: { model: 'judge-model', inputTokens: 30, outputTokens: 7 },
+            _sopTraceRows: [TRACE_ROW, { type: 'node_end', turnIndex: 1 }],
+          }),
+        ),
       });
 
       await run({ type: 'ai_message', message: '주문 취소' });
@@ -1276,14 +1296,9 @@ describe('AiTurnOrchestrator', () => {
 
     it('포트로 나가는 턴의 마감이 동시 Stop 에 막히면 마지막 답을 보내지 않는다', async () => {
       register({
-        processMultiTurnMessage: jest.fn().mockResolvedValue({
-          config: {},
-          output: { result: { message: '취소했습니다.' } },
-          meta: {},
-          port: 'completed',
-          status: 'ended',
-          _sopTraceRows: [TRACE_ROW],
-        }),
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(endedResult({ _sopTraceRows: [TRACE_ROW] })),
       });
       driver.tryLockActiveExecutionAndSaveNodeExec.mockResolvedValueOnce(false);
 
@@ -1309,14 +1324,9 @@ describe('AiTurnOrchestrator', () => {
 
     it('포트로 나가는 턴의 마감 쓰기가 reject 되면 마지막 답을 보내지 않는다', async () => {
       register({
-        processMultiTurnMessage: jest.fn().mockResolvedValue({
-          config: {},
-          output: { result: { message: '취소했습니다.' } },
-          meta: {},
-          port: 'completed',
-          status: 'ended',
-          _sopTraceRows: [TRACE_ROW],
-        }),
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(endedResult({ _sopTraceRows: [TRACE_ROW] })),
       });
       driver.tryLockActiveExecutionAndSaveNodeExec.mockRejectedValueOnce(
         new Error('db down'),
@@ -1337,14 +1347,7 @@ describe('AiTurnOrchestrator', () => {
       const errorSpy = jest
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
-      mockEventEmitter.emitExecution.mockImplementation(
-        (_id: string, type: ExecutionEventType) => {
-          if (type === ExecutionEventType.AI_MESSAGE) {
-            return Promise.reject(new Error('emit down'));
-          }
-          return Promise.resolve();
-        },
-      );
+      failAiMessageEmit();
 
       await expect(
         run({ type: 'ai_message', message: '주문 취소' }),
@@ -1357,30 +1360,29 @@ describe('AiTurnOrchestrator', () => {
 
     it('커밋 뒤 마지막 답 발행이 던져도 노드 완료 이벤트는 그대로 나간다', async () => {
       register({
-        processMultiTurnMessage: jest.fn().mockResolvedValue({
-          config: {},
-          output: { result: { message: '취소했습니다.' } },
-          meta: {},
-          port: 'completed',
-          status: 'ended',
-          _sopTraceRows: [TRACE_ROW],
-        }),
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(endedResult({ _sopTraceRows: [TRACE_ROW] })),
       });
-      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-      mockEventEmitter.emitExecution.mockImplementation(
-        (_id: string, type: ExecutionEventType) => {
-          if (type === ExecutionEventType.AI_MESSAGE) {
-            return Promise.reject(new Error('emit down'));
-          }
-          return Promise.resolve();
-        },
-      );
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      failAiMessageEmit();
 
       await run({ type: 'ai_message', message: '주문 취소' });
 
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('afterCommit failed'),
+        expect.any(String),
+      );
       expect(
         mockEventEmitter.emitNode.mock.calls.some(
           (c) => c[2] === 'execution.node.completed',
+        ),
+      ).toBe(true);
+      expect(
+        mockEventEmitter.emitExecution.mock.calls.some(
+          (c) => c[1] === ExecutionEventType.EXECUTION_RESUMED,
         ),
       ).toBe(true);
     });
@@ -1416,14 +1418,9 @@ describe('AiTurnOrchestrator', () => {
 
     it('노드 실행 행이 없는 노드 마감도 기록을 버리고 경고를 남긴다', async () => {
       register({
-        processMultiTurnMessage: jest.fn().mockResolvedValue({
-          config: {},
-          output: { result: { message: '취소했습니다.' } },
-          meta: {},
-          port: 'completed',
-          status: 'ended',
-          _sopTraceRows: [TRACE_ROW],
-        }),
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(endedResult({ _sopTraceRows: [TRACE_ROW] })),
       });
       const warnSpy = jest
         .spyOn(Logger.prototype, 'warn')
@@ -1461,9 +1458,9 @@ describe('AiTurnOrchestrator', () => {
         })),
       });
 
-      await run({ type: 'ai_message', message: '주문 취소' }).catch(
-        () => undefined,
-      );
+      await expect(
+        run({ type: 'ai_message', message: '주문 취소' }),
+      ).rejects.toThrow('AI Agent turn failed');
 
       const failedLocks =
         driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls;
