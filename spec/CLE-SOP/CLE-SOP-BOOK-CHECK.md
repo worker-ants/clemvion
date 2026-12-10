@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "bf126bb2dad935778540bb25b4d3cccb061b4f03e9548161560d8d58ad6088c0"
+content_hash: "3d14dc3bb22cc045fb535500333cb0aff2724a359f26756b72ad2b6259b73f3e"
 read_as: "approved_fallback"
 task: "CLE-T-B8WSZJ"
 source_paths: []
-mirror_sha256: "05e920f58cc3ee71070c7a7c3a07cf3beed71413ff80c76a458f8c352557f4c6"
-etag: "sha256-88727101a508e487112f7eb53dae16b3353ea8c3a6c93a9627484ad44d68fc53"
+mirror_sha256: "ea592d3bf84860aa37984463a25cc2402f5f8d9169be57bc23b7a1edbda7098f"
+etag: "sha256-7599779331a22318b0c843783b66ed15b4badafde1b2e3c1255b332a4f0af72d"
 ---
 ## 개요
 
@@ -174,7 +174,7 @@ etag: "sha256-88727101a508e487112f7eb53dae16b3353ea8c3a6c93a9627484ad44d68fc53"
 | `binding-output-unmapped` | 계약 `output` · `rows` 의 필수 필드를 매핑하지 않았다 |
 | `binding-output-unknown` | 매핑한 필드가 계약 `output` · `rows` 에 없다 |
 | `binding-owner-missing` | `access: owner` 계약에 `owner.path` 와 `owner.check` 가 모두 없다 |
-| `binding-owner-path-on-write` | 상태를 바꾸는 `access: owner` 계약에 `owner.check` 가 없다 |
+| `binding-owner-path-on-write` | 상태를 바꾸는 계약의 바인딩에 `owner.path` 가 있다(`access` 는 보지 않는다). 또는 상태를 바꾸는 `access: owner` 계약에 `owner.check` 가 없다 |
 | `binding-owner-check-invalid` | `owner.check` 가 없는 계약 · 자기 자신 · `read` 가 아닌 계약 · 바인딩에 `owner.path` 가 없는 계약 · 바인딩에 다시 `owner.check` 가 있는 계약을 가리킨다. 또는 `params` 키가 대상 계약 입력에 없거나 대상 계약의 필수 입력을 채우지 않는다 |
 | `binding-owner-service` | 1단계. MakeShop 바인딩이 `access: owner` 계약에 쓰였거나 `owner` 가 있거나 값 식 `$principal.userId` 를 쓴다 |
 | `binding-write-service` | 1단계. MakeShop 바인딩이 상태를 바꾸는 계약에 쓰였거나 operation 의 `effect` 가 `write` 다. 실행 때는 도구 실행기가 같은 조합을 `auth` 로 막는다([SOP 도구 실행기](CLE-SOP-TOOL.md)) |
@@ -336,3 +336,4 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - 쓰기 응답에서 소유자를 읽으면 이미 상태를 바꾼 뒤다. 소유자가 달라도 되돌릴 수 없다.
 - 사전 조회는 보내기 전에 대상의 소유자를 읽는다. 맞지 않으면 쓰기를 보내지 않는다([사전 조회](CLE-SOP-TOOL-OWNER.md#사전-조회)).
 - 기각: `owner.path` 만으로 쓰기 계약을 승인하는 안. 남의 주문에 반품이 접수된 뒤에야 불일치를 안다.
+- `access: owner` 가 아닌 쓰기 계약의 `owner.path` 도 같은 코드로 막는다(2026-12-10). 그대로 두면 실행기가 쓰기를 보낸 뒤에 대조한다. 실행기도 같은 조합을 외부 호출 없이 막는다([쓸 수 없는 조합](CLE-SOP-TOOL-OWNER.md#쓸-수-없는-조합)).

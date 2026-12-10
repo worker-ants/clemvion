@@ -2,21 +2,21 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "8fec5c523e68c53eae878ae7511f8243fc084312debe166968069f6589ada205"
+content_hash: "50a4e99e93013e6caa1bc5115c7634b24655bddd2f5d456fa7b51951d1ff3774"
 read_as: "approved_fallback"
 task: "CLE-T-B8WSZJ"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "e26da1611f622b754e94385671e30777e5d075556832f47009300ef4a05c234c"
-etag: "sha256-43b0b7d1431b5209fa97cfa3f7c499f4a27e8904812f206510d3ad8952862223"
+mirror_sha256: "734cabdcf8c241b5911088276afcddeeda72225af0d471aedc2e3483e244338f"
+etag: "sha256-cda909b2b694bd56eb68d2c2e5834fcc296b98b4be00d51d693463bf8ffe635a"
 ---
-> 구현 상태: 구현됨 (SOP 에이전트의 호출은 미구현) · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (SOP 에이전트 노드의 호출은 미구현) · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -60,7 +60,7 @@ etag: "sha256-43b0b7d1431b5209fa97cfa3f7c499f4a27e8904812f206510d3ad8952862223"
 | 종류 | 참조하는 필드 |
 |------|---------------|
 | chat | AI 노드 `config.llmConfigId`(JSONB, FK 없음), SOP 에이전트 노드 `config.replyLlmConfigId`(JSONB, FK 없음, 미구현), `AssistantSession.llm_config_id`, `llm_usage_log.llm_config_id`, `KnowledgeBase.extraction_llm_config_id`, `KnowledgeBase.rerank_llm_config_id` |
-| embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(미구현. 승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
+| embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
 | rerank | `KnowledgeBase.rerank_config_id` |
 
 Chat 행은 UUID 를 유지했으므로 노드 `config.llmConfigId`·어시스턴트·사용량·그래프 추출·LLM 그레이딩의 참조는 합침 뒤에도 바뀌지 않았다. 지식 저장소 컬럼의 정의는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 에서 정한다.
@@ -201,7 +201,7 @@ Chat 계열(사용량 적재):
 | 지식 저장소 차원 probe(`knowledge-base.service.ts` `probeEmbedding`) | `document` | 요청에서 지정한 설정 또는 워크스페이스 기본 설정 |
 | RAG 검색 query 임베딩(`knowledge-base/search/rag-search.service.ts`, 두 곳) | `query` | 그 지식 저장소(그룹)가 청크 임베딩에 쓴 설정. 차원 불일치를 막는다 |
 | 에이전트 메모리 저장·회수(`agent-memory/agent-memory.service.ts`) | 저장 `document` / 회수 `query` | 정의가 갈린다. [에이전트 메모리 §미결 사항](CLE-AI-MEMORY.md#미결-사항) 참조 |
-| 절차집 승인의 개념 · 안내 문서 임베딩(미구현) | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
+| 절차집 승인의 개념 · 진입 절차 · 안내 문서 임베딩 | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
 | SOP 턴 처리의 고객 메시지 임베딩(미구현) | 정하지 않음 | 승인 버전에 기록한 Embedding 설정. 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)) |
 | SOP 도구 실행기의 안내 문서 검색어 임베딩(미구현) | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
 
@@ -240,6 +240,7 @@ Chat 계열(사용량 적재):
 - `codebase/backend/src/modules/llm/entities/llm-usage-log.entity.ts`
 - `codebase/backend/src/modules/llm/pricing.ts`
 - `codebase/backend/migrations/V*.sql` (V014, V018, V088~V094, V115, V116, V122, V130, V138, V144)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts` (절차집 승인의 임베딩 호출. 사용량을 적재하지 않는다)
 
 ## Rationale
 
