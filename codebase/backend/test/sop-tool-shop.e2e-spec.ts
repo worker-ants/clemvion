@@ -77,7 +77,8 @@ const TOOLS = [
     binding: {
       service: 'makeshop',
       operation: 'get-product',
-      params: { uid: '$input.productId' },
+      // `uid` 는 배열 종류 입력이다. 원소의 값 식을 잎마다 푼다.
+      params: { uid: ['$input.productId'] },
       output: { count: 'count' },
     },
   },
@@ -447,7 +448,8 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
     const sent = new URL(hits[0].url);
     expect(sent.origin).toBe('https://connect.makeshop.co.kr');
     expect(sent.pathname).toBe(`/api/v1/${SHOP_UID}/product`);
-    expect(sent.searchParams.get('uid')).toBe('P-1');
+    // MakeShop 클라이언트는 배열 질의 값을 JSON 문자열 하나로 보낸다.
+    expect(sent.searchParams.get('uid')).toBe('["P-1"]');
     expect(hits[0].method).toBe('GET');
     expect(await usageRows(nodeExecutionId)).toEqual([{ status: 'success' }]);
   });
