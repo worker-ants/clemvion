@@ -1,0 +1,564 @@
+/**
+ * 한 턴의 실행 맥락. LLM · 도구 호출을 세고 추적을 남기며, 이동 관문과 처리 넘김 신호를 둔다.
+ * 근거: NERV `CLE-SOP-TURN-RESIL` 「한도」 「세는 법」 「실행 키」, `CLE-SOP-TURN-CASE` 「이동과 재진입」,
+ * `CLE-SOP-TURN-HITL` 「실행 (6단계)」, `CLE-SOP-EVAL-TRACE` 「도구 호출」 「LLM 호출」.
+ */
+import type {
+  CompiledProcedure,
+  CompiledProcedureBook,
+  ProcedureBookTool,
+} from '../book';
+import type { SopConditionInput } from './sop-condition';
+import type {
+  SopBookVersion,
+  SopClassifyRequest,
+  SopClassifyResult,
+  SopComposeRequest,
+  SopComposeResult,
+  SopExtractRequest,
+  SopExtractResult,
+  SopJudgeRequest,
+  SopJudgeResult,
+  SopLlmFocus,
+  SopLlmResponse,
+  SopLlmScope,
+  SopRunnerPorts,
+  SopToolResult,
+} from './sop-runner.ports';
+import { SopLlmProviderError } from './sop-runner.ports';
+import type { SopTraceRecorder } from './sop-trace';
+import type {
+  SopCase,
+  SopCaseStatus,
+  SopHandoffReason,
+  SopHistoryEntry,
+  SopLock,
+  SopLockKey,
+  SopRunnerLimits,
+  SopRunnerState,
+  SopTransitionKind,
+  SopTurnContext,
+  SopValueSource,
+} from './sop-runner.types';
+
+/** 처리 넘김. 던지면 그 턴의 진행을 멈춘다(`CLE-SOP-TURN-HITL` 「넘김 결과」). */
+export class SopHandoffSignal extends Error {
+  constructor(
+    readonly reason: SopHandoffReason,
+    readonly caseId: string | null,
+    readonly detail: Record<string, unknown>,
+  ) {
+    super(`SOP 처리 넘김: ${reason}`);
+    this.name = 'SopHandoffSignal';
+  }
+}
+
+/** 세션 LLM 호출 한도. 처리 넘김이 아니라 `max_turns` 턴 결과로 끝난다. */
+export class SopSessionLimitSignal extends Error {
+  constructor(
+    readonly value: number,
+    readonly limit: number,
+  ) {
+    super('SOP 세션 LLM 호출 한도');
+    this.name = 'SopSessionLimitSignal';
+  }
+}
+
+/** 턴 맥락의 취소 신호가 중단됐다. 새 LLM · 도구 호출을 시작하지 않고 턴을 멈춘다. */
+export class SopTurnAbortedError extends Error {
+  constructor() {
+    super('SOP 턴이 취소 신호로 멈췄습니다');
+    this.name = 'SopTurnAbortedError';
+  }
+}
+
+/** 쓸 수 있는 승인 버전이 없다. 턴을 돌리지 않고 노드가 `error` 로 끝낸다. */
+export class SopNoApprovedVersionError extends Error {
+  constructor() {
+    super('쓸 수 있는 승인 버전이 없습니다');
+    this.name = 'SopNoApprovedVersionError';
+  }
+}
+
+/** 이 턴에 요청 건이 도구에서 받은 결과. 응답 작성 재료로만 쓴다. */
+export interface SopTurnToolResult {
+  contractId: string;
+  ok: boolean;
+  /** 출력 매핑으로 넣은 값. 내부용 필드는 뺐다. */
+  outputs: Record<string, unknown>;
+  errorClass?: string;
+}
+
+export interface SopToolCallOptions {
+  caseId: string | null;
+  contractId: string;
+  args: Record<string, { value: unknown; source: SopValueSource }>;
+  attempt?: number;
+  actionKey?: { caseId: string; pendingActionId: string };
+  targetKey?: string[];
+  /** 안내 문서 검색은 `tool_call` 이벤트와 도구 호출 지표에 넣지 않는다. */
+  search?: boolean;
+}
+
+/** 요청 건 하나의 이 턴 기록. 체크포인트에 넣지 않는다. */
+export interface SopCaseTurnState {
+  /** 이 턴에 물은 필요 값. 한 턴에 같은 질문을 두 번 하지 않는다. */
+  asked: Set<string>;
+  /** 의미 검증에서 떨어져 이 턴에 다시 추출 · 분류하지 않는 필요 값 */
+  noRelearn: Set<string>;
+  /** 실행기 `not_found` · `invalid_input` 으로 버린 필요 값. 다음 되묻기를 되묻기 수에 넣는다. */
+  discarded: Set<string>;
+  /** 의미 검증 결과. 같은 값과 질문은 다시 판정하지 않는다. */
+  judged: Map<string, SopJudgeResult>;
+  /** 버전 이행의 `reselect` 로 절차를 비웠다. 다음 진입은 재진입 경로를 쓰되 재진입 수에 넣지 않는다. */
+  reselect: boolean;
+  /** 응답 재료의 「확인하지 못한 값」 */
+  unconfirmed: { name: string; value: unknown }[];
+  /** 응답 재료의 거절 */
+  declined: {
+    procedureId: string;
+    label: string;
+    reason: string;
+    values: Record<string, unknown>;
+  }[];
+  /** 고른 선택지가 조건으로 빠진 후보였다 */
+  excludedPick: string | null;
+  /** 묻기 전에 조건을 풀었다. 같은 턴에 한 번만 푼다. */
+  resolved: boolean;
+  /** 무엇을 원하는지 되물었다 */
+  askedWhat: boolean;
+}
+
+const LLM_ROLE: Record<string, 'judgment' | 'compose'> = {
+  classify: 'judgment',
+  extract: 'judgment',
+  judge: 'judgment',
+  compose: 'compose',
+};
+
+export class SopTurnRuntime {
+  readonly book: CompiledProcedureBook;
+  readonly procedures: Map<string, CompiledProcedure>;
+  /** 이 턴 LLM 호출에 넣는 대화 기록(턴 전 기록의 최근 N 개) */
+  readonly history: SopHistoryEntry[];
+  /** 이 턴 요청 건마다 받은 도구 결과 */
+  readonly toolResults = new Map<string, SopTurnToolResult[]>();
+  /** 지금 진행 중인 요청 건. 한도 넘김의 요청 건이 된다. */
+  currentCaseId: string | null = null;
+  private readonly caseTurns = new Map<string, SopCaseTurnState>();
+  private transitions = 0;
+  private llmCalls = 0;
+  private callSeq = 0;
+
+  constructor(
+    readonly state: SopRunnerState,
+    readonly version: SopBookVersion,
+    readonly ctx: SopTurnContext,
+    readonly ports: SopRunnerPorts,
+    readonly limits: SopRunnerLimits,
+    readonly trace: SopTraceRecorder,
+    readonly turnIndex: number,
+  ) {
+    this.book = version.book;
+    this.procedures = new Map();
+    for (const procedure of version.book.procedures) {
+      if (!this.procedures.has(procedure.id)) {
+        this.procedures.set(procedure.id, procedure);
+      }
+    }
+    this.history = state.history.slice(-limits.historyMessages);
+  }
+
+  procedure(id: string | null): CompiledProcedure | undefined {
+    return id === null ? undefined : this.procedures.get(id);
+  }
+
+  tool(id: string): ProcedureBookTool | undefined {
+    return this.book.tools.find((item) => item.id === id);
+  }
+
+  findCase(id: string): SopCase | undefined {
+    return this.state.cases.find((item) => item.id === id);
+  }
+
+  caseTurn(caseId: string): SopCaseTurnState {
+    let found = this.caseTurns.get(caseId);
+    if (!found) {
+      found = {
+        asked: new Set(),
+        noRelearn: new Set(),
+        discarded: new Set(),
+        judged: new Map(),
+        reselect: false,
+        unconfirmed: [],
+        declined: [],
+        excludedPick: null,
+        resolved: false,
+        askedWhat: false,
+      };
+      this.caseTurns.set(caseId, found);
+    }
+    return found;
+  }
+
+  conceptLabel(conceptId: string): string {
+    return (
+      this.book.concepts.find((concept) => concept.id === conceptId)?.label ??
+      conceptId
+    );
+  }
+
+  /** 요청 건 안의 LLM 호출에 넘기는 초점 */
+  focus(item: SopCase, withProcedure = true): SopLlmFocus {
+    const procedure = withProcedure
+      ? this.procedure(item.procedureId)
+      : undefined;
+    return {
+      conceptLabel: this.conceptLabel(item.concept),
+      ...(procedure ? { procedureLabel: procedure.label } : {}),
+    };
+  }
+
+  conditionInput(
+    item: SopCase,
+    output?: Record<string, unknown> | null,
+  ): SopConditionInput {
+    return {
+      values: item.values,
+      principal: this.ctx.principal,
+      now: this.ports.clock.now(),
+      ...(output !== undefined ? { output } : {}),
+    };
+  }
+
+  /** 요청 건 ID 를 만든다. 순번을 상태에 두어 재처리해도 같은 ID 가 나온다. */
+  nextCaseId(): string {
+    this.state.counters.caseSeq += 1;
+    return `c${this.state.counters.caseSeq}`;
+  }
+
+  /* ─────────── LLM ─────────── */
+
+  classify(
+    request: SopClassifyRequest,
+    caseId: string | null,
+  ): Promise<SopClassifyResult> {
+    return this.callLlm('classify', caseId, (scope) =>
+      this.ports.llm.classify(request, scope),
+    );
+  }
+
+  extract(
+    request: SopExtractRequest,
+    caseId: string | null,
+  ): Promise<SopExtractResult> {
+    return this.callLlm('extract', caseId, (scope) =>
+      this.ports.llm.extract(request, scope),
+    );
+  }
+
+  judge(
+    request: SopJudgeRequest,
+    caseId: string | null,
+  ): Promise<SopJudgeResult> {
+    return this.callLlm('judge', caseId, (scope) =>
+      this.ports.llm.judge(request, scope),
+    );
+  }
+
+  compose(
+    request: SopComposeRequest,
+    caseId: string | null,
+  ): Promise<SopComposeResult> {
+    return this.callLlm('compose', caseId, (scope) =>
+      this.ports.llm.compose(request, scope),
+    );
+  }
+
+  /**
+   * LLM 포트 호출 하나. 호출 전에 취소 신호 · 턴당 한도 · 세션 한도를 본다(행동하기 전에 센다).
+   * 제공자 에러는 추적에 남기고 그대로 던진다.
+   */
+  private async callLlm<T>(
+    op: string,
+    caseId: string | null,
+    run: (scope: SopLlmScope) => Promise<SopLlmResponse<T>>,
+  ): Promise<T> {
+    this.assertNotAborted();
+    if (this.llmCalls >= this.limits.maxLlmCallsPerTurn) {
+      this.trace.emit('limit', caseId, {
+        counter: 'llm_calls_per_turn',
+        value: this.llmCalls,
+        limit: this.limits.maxLlmCallsPerTurn,
+      });
+      throw new SopHandoffSignal('limit', caseId ?? this.currentCaseId, {
+        limit: 'maxLlmCallsPerTurn',
+        value: this.llmCalls,
+      });
+    }
+    const sessionLimit = this.limits.maxLlmCallsPerSession;
+    if (
+      sessionLimit !== null &&
+      this.state.counters.sessionLlmCalls >= sessionLimit
+    ) {
+      this.trace.emit('limit', caseId, {
+        counter: 'llm_calls_per_session',
+        value: this.state.counters.sessionLlmCalls,
+        limit: sessionLimit,
+      });
+      throw new SopSessionLimitSignal(
+        this.state.counters.sessionLlmCalls,
+        sessionLimit,
+      );
+    }
+    const callIndex = this.llmCalls;
+    this.llmCalls += 1;
+    this.state.counters.sessionLlmCalls += 1;
+    const role = LLM_ROLE[op];
+    try {
+      const response = await run(this.llmScope());
+      this.trace.recordLlm(response.meta.durationMs);
+      this.trace.emit('llm', caseId, {
+        op,
+        role,
+        ...response.meta,
+        callIndex: response.meta.callIndex ?? callIndex,
+      });
+      return response.result;
+    } catch (err) {
+      if (err instanceof SopLlmProviderError) {
+        if (err.meta) {
+          this.trace.recordLlm(err.meta.durationMs);
+          this.trace.emit('llm', caseId, {
+            op,
+            role,
+            ...err.meta,
+            callIndex: err.meta.callIndex ?? callIndex,
+          });
+        }
+        this.trace.emit('error', caseId, {
+          scope: 'llm',
+          kind: err.kind,
+          message: err.message,
+          retryable: false,
+        });
+      }
+      throw err;
+    }
+  }
+
+  private llmScope(): SopLlmScope {
+    return {
+      workspaceId: this.ctx.workspaceId,
+      workflowId: this.ctx.workflowId,
+      executionId: this.ctx.executionId,
+      nodeId: this.ctx.nodeId,
+      nodeExecutionId: this.ctx.nodeExecutionId,
+      turnIndex: this.turnIndex,
+      ...(this.ctx.signal ? { signal: this.ctx.signal } : {}),
+    };
+  }
+
+  /* ─────────── 도구 ─────────── */
+
+  /**
+   * 실행기 호출 하나. 도구 호출 시한으로 신호를 만들고 턴 맥락의 취소 신호가 있으면 묶는다.
+   * 쓰기 action 에만 실행 키 · 대상 키를 넣는다.
+   */
+  async callTool(options: SopToolCallOptions): Promise<SopToolResult> {
+    this.assertNotAborted();
+    const timeout = AbortSignal.timeout(this.limits.toolTimeoutSec * 1000);
+    const signal = this.ctx.signal
+      ? AbortSignal.any([this.ctx.signal, timeout])
+      : timeout;
+    this.callSeq += 1;
+    const callId = `${this.ctx.nodeExecutionId}:${this.turnIndex}:${this.callSeq}`;
+    const result = await this.ports.tools.call({
+      workspaceId: this.ctx.workspaceId,
+      bookVersionId: this.version.versionId,
+      contractId: options.contractId,
+      args: options.args,
+      principal: this.ctx.principal
+        ? {
+            userId: this.ctx.principal.userId,
+            source: this.ctx.principal.source,
+          }
+        : null,
+      connections: this.ctx.connections,
+      dryRun: this.ctx.dryRun,
+      signal,
+      ...(options.actionKey
+        ? {
+            actionKey: {
+              executionId: this.ctx.executionId,
+              nodeId: this.ctx.nodeId,
+              caseId: options.actionKey.caseId,
+              pendingActionId: options.actionKey.pendingActionId,
+            },
+          }
+        : {}),
+      ...(options.targetKey ? { targetKey: options.targetKey } : {}),
+      nodeExecutionId: this.ctx.nodeExecutionId,
+      workflowId: this.ctx.workflowId,
+      nodeId: this.ctx.nodeId,
+    });
+    if (options.search) return result;
+    this.trace.recordTool(result.durationMs);
+    const tool = this.book.tools.find((item) => item.id === options.contractId);
+    const main = result.calls.find((call) => call.purpose === 'main');
+    const binding = tool?.binding;
+    this.trace.emit('tool_call', options.caseId, {
+      callId,
+      contractId: options.contractId,
+      service: main?.service ?? binding?.service,
+      operation:
+        main?.operation ??
+        (binding === undefined
+          ? undefined
+          : binding.service === 'http'
+            ? `${binding.method} ${binding.path}`
+            : binding.operation),
+      effect: result.effect,
+      args: options.args,
+      ok: result.ok,
+      errorClass: result.ok ? undefined : result.errorClass,
+      code: result.ok ? undefined : result.code,
+      attempt: options.attempt ?? 1,
+      durationMs: result.durationMs,
+      dryRun: result.dryRun,
+      replayed: result.ok ? result.replayed : false,
+      owner: result.owner,
+      calls: result.calls,
+      droppedRows: result.ok ? result.droppedRows : undefined,
+      outputFields: result.ok ? Object.keys(result.output) : undefined,
+    });
+    return result;
+  }
+
+  recordToolResult(caseId: string, item: SopTurnToolResult): void {
+    const list = this.toolResults.get(caseId) ?? [];
+    list.push(item);
+    this.toolResults.set(caseId, list);
+  }
+
+  /* ─────────── 이동 관문 ─────────── */
+
+  /**
+   * 모든 진입이 지나는 관문. 진입(`entry`)이 아닌 이동은 턴당 이동 수로 세고, 센 재진입은 요청 건의 재진입 수로
+   * 센다. 한도에 닿으면 이동하기 전에 `limit` 로 넘긴다. 절차를 바꾸면 되묻기 · 재시도 수를 지운다.
+   */
+  enter(
+    item: SopCase,
+    to: string,
+    kind: SopTransitionKind,
+    options: { countReentry?: boolean } = {},
+  ): void {
+    const from = item.procedureId;
+    const counted = this.gate(item, from, to, kind, options.countReentry);
+    if (from !== to) {
+      item.counters.reasks = {};
+      item.counters.retries = 0;
+    }
+    item.procedureId = to;
+    item.completedProcedureId = null;
+    item.pendingAction = null;
+    item.pendingChoice = null;
+    item.asking = null;
+    item.path.push({ procedureId: to, kind, turn: this.turnIndex });
+    this.trace.emit('transition', item.id, { kind, from, to, counted });
+  }
+
+  /** 같은 절차를 다시 부르는 재실행 이동. 관문을 지나 턴당 이동 수로 센다. */
+  retry(item: SopCase): void {
+    const at = item.procedureId!;
+    this.gate(item, at, at, 'retry', false);
+    item.counters.retries += 1;
+    this.trace.emit('transition', item.id, {
+      kind: 'retry',
+      from: at,
+      to: at,
+      counted: false,
+    });
+  }
+
+  private gate(
+    item: SopCase,
+    _from: string | null,
+    _to: string,
+    kind: SopTransitionKind,
+    countReentry: boolean | undefined,
+  ): boolean {
+    if (kind !== 'entry') {
+      if (this.transitions >= this.limits.maxTransitionsPerTurn) {
+        this.trace.emit('limit', item.id, {
+          counter: 'transitions_per_turn',
+          value: this.transitions,
+          limit: this.limits.maxTransitionsPerTurn,
+        });
+        throw new SopHandoffSignal('limit', item.id, {
+          limit: 'maxTransitionsPerTurn',
+          value: this.transitions,
+        });
+      }
+      this.transitions += 1;
+    }
+    const counted = kind === 'reentry' && countReentry !== false;
+    if (counted) {
+      if (item.counters.reentries >= this.limits.maxReentries) {
+        this.trace.emit('limit', item.id, {
+          counter: 'reentries',
+          value: item.counters.reentries,
+          limit: this.limits.maxReentries,
+        });
+        throw new SopHandoffSignal('limit', item.id, {
+          limit: 'maxReentries',
+          value: item.counters.reentries,
+        });
+      }
+      item.counters.reentries += 1;
+    }
+    return counted;
+  }
+
+  /* ─────────── 상태 · 잠금 ─────────── */
+
+  setStatus(item: SopCase, status: SopCaseStatus): void {
+    if (item.status === status) return;
+    const prev = item.status;
+    item.status = status;
+    this.trace.emit('case', item.id, { status, prev, concept: item.concept });
+  }
+
+  lockHolder(key: SopLockKey): string | null {
+    return (
+      this.state.locks.find(
+        (lock) => lock.classId === key.classId && lock.value === key.value,
+      )?.caseId ?? null
+    );
+  }
+
+  acquireLock(item: SopCase, key: SopLockKey): void {
+    if (this.lockHolder(key) === item.id) return;
+    this.state.locks.push({ ...key, caseId: item.id });
+    this.trace.emit('lock', item.id, { op: 'acquire', key });
+  }
+
+  releaseLocks(caseId: string): void {
+    const kept: SopLock[] = [];
+    for (const lock of this.state.locks) {
+      if (lock.caseId === caseId) {
+        this.trace.emit('lock', caseId, {
+          op: 'release',
+          key: { classId: lock.classId, value: lock.value },
+        });
+      } else {
+        kept.push(lock);
+      }
+    }
+    this.state.locks = kept;
+  }
+
+  assertNotAborted(): void {
+    if (this.ctx.signal?.aborted) throw new SopTurnAbortedError();
+  }
+}

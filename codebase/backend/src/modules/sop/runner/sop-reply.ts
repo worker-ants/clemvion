@@ -1,0 +1,363 @@
+/**
+ * 턴 끝 응답 작성. 요청 건마다 재료를 모으고 안내 문서를 찾아 응답 작성을 한 번 부른다.
+ * 근거: NERV `CLE-SOP-TURN-LLM` 「응답 작성」 「안내 문서」 「안내 문서 검색」 「제공자 에러」,
+ * `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」.
+ */
+import type {
+  SopAskingPrompt,
+  SopCase,
+  SopChoicePrompt,
+  SopConfirmCard,
+  SopHandoffReason,
+  SopLlmErrorKind,
+  SopReply,
+  SopTurnInput,
+} from './sop-runner.types';
+import { isLive } from './sop-select';
+import type { SopTurnRuntime } from './sop-turn-runtime';
+import { hasValue } from './sop-values';
+
+/** LLM 제공자 에러의 고정 안내. 정본은 `CLE-SOP-TURN-LLM` 「제공자 에러」다. */
+export const SOP_PROVIDER_ERROR_TEXT: Readonly<
+  Record<SopLlmErrorKind, string>
+> = {
+  quota: '지금은 상담을 이어 갈 수 없습니다. 잠시 뒤 다시 시도해 주세요.',
+  rate_limit: '요청이 많아 답하지 못했습니다. 잠시 뒤 다시 보내 주세요.',
+  auth: '상담 설정에 문제가 있어 답하지 못했습니다. 담당자에게 알려 주세요.',
+  unavailable: '응답 서비스에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+  timeout: '응답이 늦어 처리를 멈췄습니다. 다시 보내 주세요.',
+  invalid_request: '요청을 처리하지 못했습니다. 다른 말로 다시 보내 주세요.',
+  empty_reply: '답을 만들지 못했습니다. 다시 보내 주세요.',
+};
+
+/** 턴 한도로 넘길 때의 고정 안내. LLM 을 더 부르지 않는다. */
+export const SOP_LIMIT_HANDOFF_TEXT =
+  '이 상담은 담당자가 이어서 도와드리겠습니다. 잠시만 기다려 주세요.';
+
+/** 세션 LLM 호출 한도에 닿았을 때의 고정 안내 */
+export const SOP_SESSION_LIMIT_TEXT =
+  '이 대화에서 더 답할 수 없습니다. 새 대화로 다시 문의해 주세요.';
+
+/** 응답 작성이 쓰는 사실. 시스템 식별자(요청 건 ID · 보류 action ID)는 넣지 않는다. */
+export interface SopReplyContext {
+  input: SopTurnInput;
+  /** 이 턴에 진행한 요청 건 */
+  touched: ReadonlySet<string>;
+  handoff: { reason: SopHandoffReason; caseId: string } | null;
+  /** 진행 중인 요청 건이 없을 때 고객이 대화를 끝냈다 */
+  userEnded: boolean;
+}
+
+/** 확인 카드 · 선택지 · 되묻기 표시를 요청 건 상태에서 만든다. */
+export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
+  const cards: SopConfirmCard[] = [];
+  const choices: SopChoicePrompt[] = [];
+  const asking: SopAskingPrompt[] = [];
+  for (const item of rt.state.cases) {
+    if (item.status === 'awaiting_confirm' && item.pendingAction) {
+      const pending = item.pendingAction;
+      const procedure = rt.procedure(pending.procedureId);
+      cards.push({
+        caseId: item.id,
+        actionId: pending.id,
+        version: pending.version,
+        procedureId: pending.procedureId,
+        procedureLabel: procedure?.label ?? pending.procedureId,
+        toolContractId: pending.toolContractId,
+        effect: pending.effect,
+        level: pending.level,
+        raisedBy: pending.raisedBy,
+        params: pending.params,
+        summary: pending.summary,
+        summaryMissing: pending.summaryMissing,
+        lines: cardLines(pending.params),
+      });
+    }
+    if (item.status === 'awaiting_choice' && item.pendingChoice) {
+      choices.push({
+        caseId: item.id,
+        options: item.pendingChoice.options.map((procedureId) => ({
+          procedureId,
+          label: rt.procedure(procedureId)?.label ?? procedureId,
+        })),
+      });
+    }
+    if (item.status === 'asking' && item.asking) {
+      const need = item.asking.need;
+      asking.push({
+        caseId: item.id,
+        need,
+        description:
+          need === null ? null : (needDescription(rt, item, need) ?? null),
+        ...(item.asking.offered ? { offered: item.asking.offered } : {}),
+      });
+    }
+  }
+  return { cards, choices, asking };
+}
+
+/** 코드가 만든 카드 항목 줄. AI 가 만든 값과 「확인 필요」 값을 표시한다. */
+export function cardLines(params: SopConfirmCard['params']): string[] {
+  return Object.values(params).map((param) => {
+    const marks = [
+      ...(param.aiGenerated ? ['AI 작성'] : []),
+      ...(param.needsReview ? ['확인 필요'] : []),
+    ];
+    const value =
+      typeof param.value === 'string'
+        ? param.value
+        : JSON.stringify(param.value);
+    return `${param.label}: ${value}${marks.length > 0 ? ` (${marks.join(', ')})` : ''}`;
+  });
+}
+
+function needDescription(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  need: string,
+): string | undefined {
+  const procedure = rt.procedure(item.procedureId);
+  if (procedure?.needs[need]) return procedure.needs[need].description;
+  for (const candidate of rt.book.procedures) {
+    if (candidate.needs[need]) return candidate.needs[need].description;
+  }
+  return undefined;
+}
+
+/**
+ * 응답 글을 쓴다. 한도 넘김이면 LLM 을 부르지 않고 고정 안내를 쓴다. 그 밖에는 안내 문서 검색 뒤 재료를 모아
+ * 응답 작성을 한 번 부른다.
+ */
+export async function composeReplyText(
+  rt: SopTurnRuntime,
+  context: SopReplyContext,
+): Promise<string> {
+  if (context.handoff?.reason === 'limit') return SOP_LIMIT_HANDOFF_TEXT;
+  const query = searchQuery(rt, context.input);
+  const searched =
+    query === null
+      ? new Map<string, SearchedGuide[]>()
+      : await searchGuides(rt, context, query);
+  const cases = rt.state.cases
+    .filter((item) => context.touched.has(item.id) || isLive(item))
+    .map((item) => caseMaterials(rt, item, context, searched));
+  const materials: Record<string, unknown> = {
+    cases,
+    ...(context.handoff ? { handoff: { reason: context.handoff.reason } } : {}),
+    ...(context.userEnded ? { ended: true } : {}),
+  };
+  const result = await rt.compose(
+    {
+      purpose: 'reply',
+      materials,
+      history: rt.history,
+      lastCustomerMessage: query,
+    },
+    null,
+  );
+  return result.text;
+}
+
+/** 검색어: 고객의 마지막 메시지 원문. 글이 아닌 입력이면 대화 기록에서 고객이 가장 최근에 보낸 메시지다. */
+function searchQuery(rt: SopTurnRuntime, input: SopTurnInput): string | null {
+  if (input.kind === 'message') return input.text;
+  for (let index = rt.history.length - 1; index >= 0; index -= 1) {
+    const entry = rt.history[index];
+    if (entry.role === 'customer' && entry.input === undefined)
+      return entry.text;
+  }
+  return null;
+}
+
+interface SearchedGuide {
+  docId: string;
+  title: string;
+  body: string;
+  score: number;
+}
+
+/**
+ * 지금 절차에 `guides.search` 가 있는 요청 건마다 검색한다. 계약 ID 와 `topK` 가 같으면 한 번만 부른다.
+ * 실패하면 다시 부르지 않고 결과 없이 작성한다.
+ */
+async function searchGuides(
+  rt: SopTurnRuntime,
+  context: SopReplyContext,
+  query: string,
+): Promise<Map<string, SearchedGuide[]>> {
+  const groups = new Map<
+    string,
+    { toolId: string; topK: number; caseIds: string[] }
+  >();
+  for (const item of rt.state.cases) {
+    if (!context.touched.has(item.id)) continue;
+    const search = rt.procedure(item.procedureId)?.guides.search;
+    if (!search?.toolId) continue;
+    const key = `${search.toolId}\u0000${search.topK}`;
+    const group = groups.get(key) ?? {
+      toolId: search.toolId,
+      topK: search.topK,
+      caseIds: [],
+    };
+    group.caseIds.push(item.id);
+    groups.set(key, group);
+  }
+  const byCase = new Map<string, SearchedGuide[]>();
+  for (const group of groups.values()) {
+    const result = await rt.callTool({
+      caseId: group.caseIds.length === 1 ? group.caseIds[0] : null,
+      contractId: group.toolId,
+      args: {
+        query: { value: query, source: 'user' },
+        topK: { value: group.topK, source: 'user' },
+      },
+      search: true,
+    });
+    const rows = result.ok ? guideRows(result.output) : [];
+    rt.trace.emit(
+      'knowledge',
+      group.caseIds.length === 1 ? group.caseIds[0] : null,
+      {
+        mode: 'search',
+        toolId: group.toolId,
+        topK: group.topK,
+        query,
+        caseIds: group.caseIds,
+        ok: result.ok,
+        results: rows.map((row) => ({ docId: row.docId, score: row.score })),
+        errorClass: result.ok ? undefined : result.errorClass,
+        code: result.ok ? undefined : result.code,
+      },
+    );
+    for (const caseId of group.caseIds) byCase.set(caseId, rows);
+  }
+  return byCase;
+}
+
+function guideRows(output: Record<string, unknown>): SearchedGuide[] {
+  const rows = output.rows;
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row: unknown) => {
+    if (row === null || typeof row !== 'object') return [];
+    const record = row as Record<string, unknown>;
+    if (typeof record.docId !== 'string') return [];
+    return [
+      {
+        docId: record.docId,
+        title: typeof record.title === 'string' ? record.title : '',
+        body: typeof record.body === 'string' ? record.body : '',
+        score: typeof record.score === 'number' ? record.score : 0,
+      },
+    ];
+  });
+}
+
+/** 개념 · 지금 절차에 붙은 안내 문서. 역할(`acl.roles`)은 검색에만 쓰므로 넣기에는 거르지 않는다. */
+function injectedGuides(
+  rt: SopTurnRuntime,
+  item: SopCase,
+): { title: string; body: string }[] {
+  const ids = [
+    ...(rt.book.concepts.find((concept) => concept.id === item.concept)
+      ?.guides ?? []),
+    ...(rt.procedure(item.procedureId)?.guides.inject ?? []),
+  ];
+  const guides = [...new Set(ids)]
+    .map((id) => rt.book.guides.find((guide) => guide.id === id))
+    .filter((guide): guide is NonNullable<typeof guide> => guide !== undefined);
+  if (guides.length > 0) {
+    rt.trace.emit('knowledge', item.id, {
+      mode: 'inject',
+      docIds: guides.map((guide) => guide.id),
+    });
+  }
+  return guides.map((guide) => ({ title: guide.title, body: guide.body }));
+}
+
+/**
+ * 요청 건 하나의 재료. 그 요청 건의 값과 이 턴에 받은 도구 결과만 넣는다. 내부용 값 · 시스템 식별자 ·
+ * 실행기 `owner` · `calls` 는 넣지 않는다.
+ */
+function caseMaterials(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  context: SopReplyContext,
+  searched: Map<string, SearchedGuide[]>,
+): Record<string, unknown> {
+  const turn = rt.caseTurn(item.id);
+  const procedure = rt.procedure(item.procedureId);
+  const values: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(item.values)) {
+    if (!hasValue(value) || value.internal) continue;
+    values[name] = {
+      value: value.value,
+      ...(value.source === 'llm-composed' ? { aiGenerated: true } : {}),
+    };
+  }
+  const touched = context.touched.has(item.id);
+  const question =
+    item.status === 'asking' && item.asking
+      ? item.asking.need === null
+        ? { what: true }
+        : {
+            need: item.asking.need,
+            description: needDescription(rt, item, item.asking.need),
+            ...(item.asking.offered ? { offered: item.asking.offered } : {}),
+          }
+      : undefined;
+  const choices =
+    item.status === 'awaiting_choice' && item.pendingChoice
+      ? item.pendingChoice.options.map((id) => rt.procedure(id)?.label ?? id)
+      : undefined;
+  const guides = touched
+    ? [
+        ...injectedGuides(rt, item),
+        ...(searched.get(item.id) ?? []).map((guide) => ({
+          title: guide.title,
+          body: guide.body,
+        })),
+      ]
+    : [];
+  return {
+    concept: rt.conceptLabel(item.concept),
+    status: item.status,
+    ...(procedure ? { procedure: procedure.label } : {}),
+    values,
+    ...(touched
+      ? { toolResults: (rt.toolResults.get(item.id) ?? []).map(toolMaterial) }
+      : {}),
+    ...(guides.length > 0 ? { guides } : {}),
+    ...(question ? { question } : {}),
+    ...(choices ? { choices } : {}),
+    ...(item.status === 'awaiting_confirm' ? { awaitingConfirm: true } : {}),
+    ...(turn.declined.length > 0
+      ? {
+          declined: turn.declined.map((entry) => ({
+            procedure: entry.label,
+            reason: entry.reason,
+            values: entry.values,
+          })),
+        }
+      : {}),
+    ...(turn.unconfirmed.length > 0 ? { unconfirmed: turn.unconfirmed } : {}),
+    ...(item.status === 'cancelled' && touched ? { cancelled: true } : {}),
+    ...(item.status === 'handed_off' || context.handoff?.caseId === item.id
+      ? { handedOff: true }
+      : {}),
+  };
+}
+
+function toolMaterial(result: {
+  contractId: string;
+  ok: boolean;
+  outputs: Record<string, unknown>;
+  errorClass?: string;
+}): Record<string, unknown> {
+  return {
+    tool: result.contractId,
+    ok: result.ok,
+    ...(result.ok
+      ? { outputs: result.outputs }
+      : { errorClass: result.errorClass }),
+  };
+}

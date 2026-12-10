@@ -1,0 +1,204 @@
+/**
+ * 값 다루기: 응답 경로 읽기, 스키마 계층 검사, 근거 구간 확인, 엄격한 참조값 출처 판정.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」 「근거 확인」 「3계층 검증」, `CLE-SOP-BOOK-SCHEMA` 「응답 경로」.
+ */
+import type { ProcedureBookNeed } from '../book';
+import {
+  STRICT_VALUE_SOURCES,
+  type SopCaseValue,
+  type SopValueSource,
+} from './sop-runner.types';
+
+/**
+ * 응답 경로(`a.b[0].c`)로 값을 읽는다. 빈 문자열은 전체다. 없으면 undefined 다.
+ * 자기 속성만 따라간다. 프로토타입의 키를 값으로 읽지 않는다.
+ */
+/** 값을 키 · 표시용 글자로 바꾼다. 객체 · 배열은 JSON 으로 쓴다. */
+export function valueText(value: unknown): string {
+  if (value === null) return '';
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+      return String(value);
+    case 'object':
+      return JSON.stringify(value);
+    default:
+      return '';
+  }
+}
+
+export function readResponsePath(root: unknown, path: string): unknown {
+  if (path === '') return root;
+  let current: unknown = root;
+  for (const segment of path.split('.')) {
+    const match = /^([^[\]]+)((?:\[\d+\])*)$/.exec(segment);
+    if (!match) return undefined;
+    current = ownProperty(current, match[1]);
+    for (const index of match[2].match(/\d+/g) ?? []) {
+      if (!Array.isArray(current)) return undefined;
+      current = current[Number(index)];
+    }
+    if (current === undefined) return undefined;
+  }
+  return current;
+}
+
+function ownProperty(value: unknown, key: string): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  return Object.prototype.hasOwnProperty.call(value, key)
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+
+export type SchemaCheck =
+  { ok: true; value: unknown } | { ok: false; reason: string };
+
+/**
+ * 스키마 계층. 필요 값 규격의 형식만 느슨하게 본다. 수는 숫자 문자열도, 불리언은 'true' · 'false' 도 받아
+ * 그 종류의 값으로 바꾼다. null · undefined 는 위반이 아니라 찾지 못한 것이라 이 함수에 넣지 않는다.
+ */
+export function checkNeedSchema(
+  need: Pick<ProcedureBookNeed, 'type'>,
+  value: unknown,
+): SchemaCheck {
+  const { kind, values } = need.type;
+  switch (kind) {
+    case 'string':
+    case 'text':
+      if (typeof value === 'string') {
+        return value.trim() === ''
+          ? { ok: false, reason: 'empty' }
+          : { ok: true, value };
+      }
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        return { ok: true, value: String(value) };
+      }
+      return { ok: false, reason: 'type' };
+    case 'number': {
+      if (typeof value === 'number') {
+        return Number.isFinite(value)
+          ? { ok: true, value }
+          : { ok: false, reason: 'type' };
+      }
+      if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value.replace(/,/g, '').trim());
+        if (Number.isFinite(parsed)) return { ok: true, value: parsed };
+      }
+      return { ok: false, reason: 'type' };
+    }
+    case 'boolean':
+      if (typeof value === 'boolean') return { ok: true, value };
+      if (value === 'true' || value === 'false') {
+        return { ok: true, value: value === 'true' };
+      }
+      return { ok: false, reason: 'type' };
+    case 'enum':
+      return typeof value === 'string' && (values ?? []).includes(value)
+        ? { ok: true, value }
+        : { ok: false, reason: 'enum' };
+    default:
+      return { ok: true, value };
+  }
+}
+
+/** 엄격한 참조값이 그 출처를 받는가 */
+export function acceptsSource(
+  need: Pick<ProcedureBookNeed, 'grounding'>,
+  source: SopValueSource,
+): boolean {
+  return need.grounding !== 'strict' || STRICT_VALUE_SOURCES.includes(source);
+}
+
+/** 값이 채워졌는가. null 은 찾지 못한 것이다. */
+export function hasValue(value: SopCaseValue | undefined): boolean {
+  return (
+    value !== undefined && value.value !== null && value.value !== undefined
+  );
+}
+
+/**
+ * 근거 구간의 글에서 값을 끌어낼 수 있는지 코드로 본다. 값을 새로 만들지 않고 맞는지만 본다.
+ * - 글: 공백과 대소문자를 무시하고 구간 안에 값이 있다.
+ * - 수: 구간의 숫자(쉼표 제외)나 「3만 5천」 같은 한국어 단위 표기가 값과 같다.
+ * - 날짜(YYYY-MM-DD): 그 문자열이 있거나 구간에 월과 일이 숫자로 있다.
+ * - 불리언: 구간이 비어 있지 않다. 예 · 아니오는 근거 문장 자체가 근거다.
+ */
+export function isDerivableFromSpan(value: unknown, span: string): boolean {
+  if (span.trim() === '') return false;
+  if (typeof value === 'boolean') return true;
+  if (typeof value === 'number') {
+    return numbersInSpan(span).some((number) => number === value);
+  }
+  if (typeof value !== 'string' || value.trim() === '') return false;
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (date) {
+    if (span.includes(value)) return true;
+    const numbers = span.match(/\d+/g)?.map(Number) ?? [];
+    return (
+      numbers.includes(Number(date[2])) && numbers.includes(Number(date[3]))
+    );
+  }
+  return normalizeText(span).includes(normalizeText(value));
+}
+
+function normalizeText(text: string): string {
+  return text.normalize('NFC').replace(/\s+/g, '').toLowerCase();
+}
+
+const KOREAN_UNITS: Record<string, number> = {
+  십: 10,
+  백: 100,
+  천: 1_000,
+  만: 10_000,
+  억: 100_000_000,
+};
+
+/** 구간에 나오는 수. 숫자열(쉼표 허용)과 숫자 + 한국어 단위 묶음을 읽는다. */
+function numbersInSpan(span: string): number[] {
+  const numbers: number[] = [];
+  for (const match of span.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+    const parsed = Number(match[0].replace(/,/g, ''));
+    if (Number.isFinite(parsed)) numbers.push(parsed);
+  }
+  // 「3만 5천」「1억 2천만」 같은 묶음
+  for (const match of span.matchAll(
+    /(?:\d[\d,]*\s*[십백천만억]+\s*)+(?:\d[\d,]*)?/g,
+  )) {
+    const parsed = parseKoreanAmount(match[0]);
+    if (parsed !== null) numbers.push(parsed);
+  }
+  return numbers;
+}
+
+function parseKoreanAmount(text: string): number | null {
+  let total = 0;
+  let section = 0;
+  let found = false;
+  for (const match of text
+    .replace(/\s+/g, '')
+    .matchAll(/(\d[\d,]*)?([십백천만억]*)/g)) {
+    if (match[0] === '') continue;
+    const base =
+      match[1] === undefined ? 1 : Number(match[1].replace(/,/g, ''));
+    let value = base;
+    for (const unit of match[2]) {
+      const multiplier = KOREAN_UNITS[unit];
+      if (multiplier >= 10_000) {
+        section = (section + value) * multiplier;
+        total += section;
+        section = 0;
+        value = 0;
+      } else {
+        value *= multiplier;
+      }
+    }
+    section += value;
+    found = true;
+  }
+  return found ? total + section : null;
+}

@@ -1,0 +1,257 @@
+/**
+ * runner 상태의 처음 값과 체크포인트 직렬화. 체크포인트에는 허용 목록의 필드만 싣는다.
+ * 근거: NERV `CLE-SOP-TURN-RESIL` 「체크포인트」 「저장하는 것」 「저장하지 않는 것」.
+ *
+ * 실행 식별 필드 · principal · 연결 맵 · 모델 설정 · 절차집 본문 · 벡터는 상태에 넣지 않는다. 허용 목록은
+ * 아래 스키마이고 스키마에 없는 키는 직렬화에서 빠진다. 값(`value`) · 넘김 사실(`detail`)처럼 내용이 정해지지
+ * 않은 자리는 JSON 값만 남긴다.
+ */
+import { z } from 'zod';
+import type { SopRunnerState } from './sop-runner.types';
+
+/**
+ * runner 상태 형식 버전. 노드가 체크포인트의 `sopStateVersion` 으로 싣고 재개할 때 견준다.
+ * 상태 모양이 하위 호환되지 않게 바뀌면 올린다.
+ */
+export const SOP_RUNNER_STATE_VERSION = 1;
+
+const valueSourceSchema = z.enum([
+  'user',
+  'user-classified',
+  'api',
+  'previous-output',
+  'llm-composed',
+  'default',
+]);
+
+/** 내용이 정해지지 않은 자리. JSON 으로 옮길 수 있는 값만 남긴다. */
+const jsonValueSchema = z.unknown().transform((value) => toJsonValue(value));
+
+const caseValueSchema = z.object({
+  value: jsonValueSchema,
+  source: valueSourceSchema,
+  evidence: z
+    .object({ start: z.number(), end: z.number() })
+    .nullable()
+    .optional(),
+  needsReview: z.boolean().optional(),
+  internal: z.boolean().optional(),
+});
+
+const lockKeySchema = z.object({ classId: z.string(), value: z.string() });
+
+const effectSchema = z.enum(['read', 'create', 'update', 'delete']);
+
+const pendingActionSchema = z.object({
+  id: z.string(),
+  procedureId: z.string(),
+  toolContractId: z.string(),
+  effect: effectSchema,
+  params: z.record(
+    z.string(),
+    z.object({
+      value: jsonValueSchema,
+      source: valueSourceSchema,
+      label: z.string(),
+      aiGenerated: z.boolean(),
+      needsReview: z.boolean(),
+    }),
+  ),
+  level: z.enum(['confirm', 'approve']),
+  raisedBy: z.string().nullable(),
+  version: z.number(),
+  checks: z.array(
+    z.object({
+      kind: z.enum(['semantic', 'intent']),
+      target: z.string(),
+      verdict: z.enum(['true', 'false', 'undecidable']),
+      reason: z.string(),
+    }),
+  ),
+  summary: z.string().nullable(),
+  summaryMissing: z.boolean(),
+  targetKey: z.array(z.string()),
+});
+
+const actionRecordSchema = z.object({
+  procedureId: z.string(),
+  toolContractId: z.string(),
+  effect: effectSchema,
+  ok: z.boolean(),
+  replayed: z.boolean(),
+  errorClass: z.string().optional(),
+  code: z.string().optional(),
+  outputNames: z.array(z.string()),
+  pendingActionId: z.string().nullable(),
+  turn: z.number(),
+  confirmedByOutcomeCheck: z.boolean().optional(),
+});
+
+const caseSchema = z.object({
+  id: z.string(),
+  concept: z.string(),
+  dependsOn: z.string().nullable(),
+  origin: z.object({ turn: z.number(), text: z.string() }),
+  procedureId: z.string().nullable(),
+  completedProcedureId: z.string().nullable(),
+  requested: z.string().nullable(),
+  stated: z.string().nullable(),
+  values: z.record(z.string(), caseValueSchema),
+  path: z.array(
+    z.object({
+      procedureId: z.string(),
+      kind: z.enum(['entry', 'forward', 'retry', 'reentry']),
+      turn: z.number(),
+    }),
+  ),
+  status: z.enum([
+    'pending',
+    'active',
+    'asking',
+    'awaiting_choice',
+    'awaiting_confirm',
+    'blocked_on_lock',
+    'idle',
+    'done',
+    'cancelled',
+    'handed_off',
+  ]),
+  counters: z.object({
+    reentries: z.number(),
+    reasks: z.record(z.string(), z.number()),
+    retries: z.number(),
+    actionSeq: z.number(),
+  }),
+  asking: z
+    .object({
+      need: z.string().nullable(),
+      offered: z.array(jsonValueSchema).optional(),
+    })
+    .nullable(),
+  pendingChoice: z
+    .object({
+      options: z.array(z.string()),
+      excluded: z.array(z.string()),
+      version: z.number(),
+    })
+    .nullable(),
+  pendingAction: pendingActionSchema.nullable(),
+  actions: z.array(actionRecordSchema),
+  handoff: z
+    .object({
+      reason: z.enum([
+        'customer_request',
+        'unavailable',
+        'approval_required',
+        'validation_failed',
+        'tool_failed',
+        'limit',
+      ]),
+      detail: z.record(z.string(), jsonValueSchema),
+    })
+    .nullable(),
+  queued: z
+    .object({
+      turn: z.number(),
+      reason: z.enum(['active_limit', 'depends_on']),
+    })
+    .nullable()
+    .optional(),
+  waitingLock: lockKeySchema.nullable().optional(),
+});
+
+/** 체크포인트에 싣는 runner 상태. 이 스키마가 허용 목록이다. */
+export const sopRunnerStateSchema = z.object({
+  lastVersion: z.number().nullable(),
+  cases: z.array(caseSchema),
+  locks: z.array(lockKeySchema.extend({ caseId: z.string() })),
+  counters: z.object({
+    turns: z.number(),
+    sessionLlmCalls: z.number(),
+    caseSeq: z.number(),
+  }),
+  history: z.array(
+    z.object({
+      role: z.enum(['customer', 'agent']),
+      text: z.string(),
+      input: z.enum(['confirmation', 'choice']).optional(),
+    }),
+  ),
+  pendingInput: z.enum(['message', 'confirmation', 'choice']).nullable(),
+});
+
+/** 새 세션의 상태. 첫 턴 전 체크포인트가 없을 때 쓴다. */
+export function createInitialSopRunnerState(): SopRunnerState {
+  return {
+    lastVersion: null,
+    cases: [],
+    locks: [],
+    counters: { turns: 0, sessionLlmCalls: 0, caseSeq: 0 },
+    history: [],
+    pendingInput: null,
+  };
+}
+
+/**
+ * 상태를 체크포인트에 실을 모양으로 옮긴다. 허용 목록 밖의 키는 빠지고 값은 JSON 값으로 복사한다.
+ * 형식이 맞지 않으면 던진다. runner 가 만든 상태는 늘 맞는다.
+ */
+export function serializeSopRunnerState(state: SopRunnerState): SopRunnerState {
+  return sopRunnerStateSchema.parse(state);
+}
+
+/**
+ * 체크포인트에서 꺼낸 값을 상태로 읽는다. 형식이 맞지 않으면 null 이다. 노드는 null 이면 턴을 돌리지 않고
+ * 엔진의 재개 정리를 따른다(`CLE-NODE-SOP-EXEC` 「턴 처리」 1단계).
+ */
+export function readSopRunnerState(raw: unknown): SopRunnerState | null {
+  const parsed = sopRunnerStateSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * JSON 으로 옮길 수 있는 값만 남긴 깊은 복사. 함수 · symbol · undefined 는 빠지고(배열 안이면 null),
+ * Date 는 ISO 문자열, 유한하지 않은 수는 null 이 된다. 순환 참조는 null 로 끊는다.
+ */
+export function toJsonValue(
+  value: unknown,
+  seen = new WeakSet<object>(),
+): unknown {
+  if (value === null) return null;
+  switch (typeof value) {
+    case 'string':
+    case 'boolean':
+      return value;
+    case 'number':
+      return Number.isFinite(value) ? value : null;
+    case 'bigint':
+      return value.toString();
+    case 'object':
+      break;
+    default:
+      return undefined;
+  }
+  const object = value;
+  if (object instanceof Date) {
+    return Number.isNaN(object.getTime()) ? null : object.toISOString();
+  }
+  if (seen.has(object)) return null;
+  seen.add(object);
+  try {
+    if (Array.isArray(object)) {
+      return object.map((item) => {
+        const copied = toJsonValue(item, seen);
+        return copied === undefined ? null : copied;
+      });
+    }
+    const entries: [string, unknown][] = [];
+    for (const [key, item] of Object.entries(object)) {
+      const copied = toJsonValue(item, seen);
+      if (copied !== undefined) entries.push([key, copied]);
+    }
+    // Object.fromEntries 로 만들어 '__proto__' 같은 키도 자기 속성으로 남긴다.
+    return Object.fromEntries(entries);
+  } finally {
+    seen.delete(object);
+  }
+}

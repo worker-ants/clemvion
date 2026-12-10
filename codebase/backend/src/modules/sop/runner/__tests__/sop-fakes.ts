@@ -1,0 +1,316 @@
+/**
+ * runner 단위 테스트의 가짜 포트. LLM · 도구 · 절차집 · 임베딩 · 시계를 시나리오마다 정한다.
+ * 실제 LLM · DB · 네트워크를 부르지 않는다.
+ */
+import type { CompiledProcedureBook } from '../../book';
+import {
+  SopLlmProviderError,
+  type SopBookPort,
+  type SopBookVersion,
+  type SopClassifyPurpose,
+  type SopClassifyRequest,
+  type SopClassifyResult,
+  type SopComposeRequest,
+  type SopComposeResult,
+  type SopEmbeddingPort,
+  type SopEmbedRequest,
+  type SopExtractRequest,
+  type SopExtractResult,
+  type SopJudgeRequest,
+  type SopJudgeResult,
+  type SopLlmPort,
+  type SopLlmResponse,
+  type SopLlmScope,
+  type SopRunnerPorts,
+  type SopToolCall,
+  type SopToolErrorClass,
+  type SopToolPort,
+  type SopToolResult,
+  type SopTraceEvent,
+  type SopTracePort,
+} from '../sop-runner.ports';
+import type { SopLlmErrorKind, SopTurnContext } from '../sop-runner.types';
+
+type Handler<Req, Res> = (request: Req) => Res;
+
+export interface FakeLlmCall {
+  op: 'classify' | 'extract' | 'judge' | 'compose';
+  purpose: string;
+  request: unknown;
+  scope: SopLlmScope;
+}
+
+/**
+ * 가짜 LLM. 분류는 목적마다 처리기를 두고, 추출은 필드 이름마다 정규식으로 발화에서 값을 찾아 근거 구간과 함께 준다.
+ * `failOn` 에 맞는 호출은 제공자 에러를 던진다.
+ */
+export class FakeLlm implements SopLlmPort {
+  readonly calls: FakeLlmCall[] = [];
+  classifyBy: Partial<
+    Record<SopClassifyPurpose, Handler<SopClassifyRequest, SopClassifyResult>>
+  > = {};
+  /** 필드 이름 → 발화에서 값을 찾는 정규식 */
+  extractPatterns: Record<string, RegExp> = {};
+  /** 정규식 대신 쓰는 추출 처리기 */
+  extractBy: Handler<SopExtractRequest, SopExtractResult> | null = null;
+  judgeBy: Handler<SopJudgeRequest, SopJudgeResult> = () => ({
+    verdict: 'true',
+    reason: '',
+  });
+  composeBy: Handler<SopComposeRequest, SopComposeResult> = (request) => ({
+    text: `[${request.purpose}]`,
+  });
+  failOn: {
+    op: FakeLlmCall['op'];
+    purpose?: string;
+    kind: SopLlmErrorKind;
+  } | null = null;
+
+  classify(
+    request: SopClassifyRequest,
+    scope: SopLlmScope,
+  ): Promise<SopLlmResponse<SopClassifyResult>> {
+    return this.respond('classify', request.purpose, request, scope, () => {
+      const handler = this.classifyBy[request.purpose];
+      return handler ? handler(request) : { primary: null, others: [] };
+    });
+  }
+
+  extract(
+    request: SopExtractRequest,
+    scope: SopLlmScope,
+  ): Promise<SopLlmResponse<SopExtractResult>> {
+    return this.respond('extract', 'extract', request, scope, () => {
+      if (this.extractBy) return this.extractBy(request);
+      const values: SopExtractResult['values'] = {};
+      for (const field of request.fields) {
+        const pattern = this.extractPatterns[field.name];
+        const match = pattern ? pattern.exec(request.utterance) : null;
+        if (match) {
+          values[field.name] = {
+            value: match[1] ?? match[0],
+            evidence: [match.index, match.index + match[0].length],
+          };
+        }
+      }
+      return { values };
+    });
+  }
+
+  judge(
+    request: SopJudgeRequest,
+    scope: SopLlmScope,
+  ): Promise<SopLlmResponse<SopJudgeResult>> {
+    return this.respond('judge', request.purpose, request, scope, () =>
+      this.judgeBy(request),
+    );
+  }
+
+  compose(
+    request: SopComposeRequest,
+    scope: SopLlmScope,
+  ): Promise<SopLlmResponse<SopComposeResult>> {
+    return this.respond('compose', request.purpose, request, scope, () =>
+      this.composeBy(request),
+    );
+  }
+
+  /** 목적별 호출 */
+  callsOf(op: FakeLlmCall['op'], purpose?: string): FakeLlmCall[] {
+    return this.calls.filter(
+      (call) =>
+        call.op === op && (purpose === undefined || call.purpose === purpose),
+    );
+  }
+
+  private respond<T>(
+    op: FakeLlmCall['op'],
+    purpose: string,
+    request: unknown,
+    scope: SopLlmScope,
+    run: () => T,
+  ): Promise<SopLlmResponse<T>> {
+    this.calls.push({ op, purpose, request, scope });
+    if (
+      this.failOn &&
+      this.failOn.op === op &&
+      (this.failOn.purpose === undefined || this.failOn.purpose === purpose)
+    ) {
+      return Promise.reject(
+        new SopLlmProviderError(
+          this.failOn.kind,
+          'provider said no: secret-detail',
+        ),
+      );
+    }
+    return Promise.resolve({
+      result: run(),
+      meta: { promptVersion: 'test', promptHash: 'hash', durationMs: 1 },
+    });
+  }
+}
+
+export type FakeToolHandler = (
+  call: SopToolCall,
+  attempt: number,
+) => SopToolResult;
+
+/** 가짜 도구 실행기. 계약 ID 마다 처리기를 두고 호출을 기록한다. */
+export class FakeTools implements SopToolPort {
+  readonly calls: SopToolCall[] = [];
+  handlers: Record<string, FakeToolHandler> = {};
+
+  call(call: SopToolCall): Promise<SopToolResult> {
+    this.calls.push(call);
+    const attempt = this.calls.filter(
+      (item) => item.contractId === call.contractId,
+    ).length;
+    const handler = this.handlers[call.contractId];
+    if (!handler) {
+      return Promise.resolve(toolFail('unavailable', 'NO_HANDLER'));
+    }
+    return Promise.resolve(handler(call, attempt));
+  }
+
+  callsTo(contractId: string): SopToolCall[] {
+    return this.calls.filter((call) => call.contractId === contractId);
+  }
+}
+
+const toolEnvelope = {
+  effect: 'read' as const,
+  owner: { required: false, method: null, result: null },
+  dryRun: false,
+  durationMs: 2,
+  calls: [],
+};
+
+export function toolOk(
+  output: Record<string, unknown>,
+  extra: Partial<SopToolResult> = {},
+): SopToolResult {
+  return {
+    ...toolEnvelope,
+    ok: true,
+    output,
+    replayed: false,
+    droppedRows: 0,
+    ...extra,
+  } as SopToolResult;
+}
+
+export function toolFail(
+  errorClass: SopToolErrorClass,
+  code: string,
+  extra: { retryAfterMs?: number; sourceCode?: string } = {},
+): SopToolResult {
+  return {
+    ...toolEnvelope,
+    ok: false,
+    errorClass,
+    code,
+    message: `raw provider text for ${code}`,
+    ...extra,
+  };
+}
+
+/** 승인 버전 목록을 들고 있는 가짜 절차집 포트 */
+export class FakeBook implements SopBookPort {
+  readonly versions = new Map<number, SopBookVersion>();
+  latestVersion: number | null = null;
+
+  add(
+    book: CompiledProcedureBook,
+    version = 1,
+    embeddings: SopBookVersion['embeddings'] = null,
+  ): SopBookVersion {
+    const entry: SopBookVersion = {
+      bookId: 'book-1',
+      versionId: `book-1-v${version}`,
+      version,
+      book,
+      embeddings,
+    };
+    this.versions.set(version, entry);
+    if (this.latestVersion === null || version > this.latestVersion) {
+      this.latestVersion = version;
+    }
+    return entry;
+  }
+
+  latest(): Promise<SopBookVersion | null> {
+    return Promise.resolve(
+      this.latestVersion === null
+        ? null
+        : (this.versions.get(this.latestVersion) ?? null),
+    );
+  }
+
+  byVersion(version: number): Promise<SopBookVersion | null> {
+    return Promise.resolve(this.versions.get(version) ?? null);
+  }
+}
+
+export class FakeEmbedding implements SopEmbeddingPort {
+  readonly calls: SopEmbedRequest[] = [];
+  result: Awaited<ReturnType<SopEmbeddingPort['embed']>> = {
+    ok: false,
+    reason: 'failed',
+  };
+
+  embed(request: SopEmbedRequest): ReturnType<SopEmbeddingPort['embed']> {
+    this.calls.push(request);
+    return Promise.resolve(this.result);
+  }
+}
+
+export class FakeTraceSink implements SopTracePort {
+  readonly events: SopTraceEvent[] = [];
+
+  emit(event: SopTraceEvent): void {
+    this.events.push(event);
+  }
+}
+
+export interface FakePorts extends SopRunnerPorts {
+  llm: FakeLlm;
+  tools: FakeTools;
+  book: FakeBook;
+  embedding: FakeEmbedding;
+  trace: FakeTraceSink;
+}
+
+export function fakePorts(book: CompiledProcedureBook): FakePorts {
+  const books = new FakeBook();
+  books.add(book);
+  let tick = 0;
+  return {
+    llm: new FakeLlm(),
+    tools: new FakeTools(),
+    book: books,
+    embedding: new FakeEmbedding(),
+    trace: new FakeTraceSink(),
+    clock: {
+      now: () => new Date('2026-12-10T00:00:00.000Z'),
+      monotonicMs: () => (tick += 5),
+    },
+  };
+}
+
+export const TEST_MEMBER_ID = 'member-0001';
+
+export function testContext(
+  overrides: Partial<SopTurnContext> = {},
+): SopTurnContext {
+  return {
+    nodeId: 'node-1',
+    nodeExecutionId: 'nx-1',
+    workflowId: 'wf-1',
+    executionId: 'ex-1',
+    workspaceId: 'ws-1',
+    dryRun: false,
+    principal: { userId: TEST_MEMBER_ID, source: null },
+    connections: {},
+    ...overrides,
+  };
+}

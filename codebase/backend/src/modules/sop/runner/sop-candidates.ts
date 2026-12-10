@@ -1,0 +1,241 @@
+/**
+ * 2단계 후보 절차 검색의 순수 부분: 개념에서 절차까지 관계를 따라가기, 다음 절차 모으기, 임베딩 유사도로
+ * 추리기, principal 에 따른 도구 접근 판정.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「후보 절차 검색 (2단계)」 「절차 선택 (3단계)」, `CLE-SOP-TURN-VALID` 「principal 이 없을 때」.
+ */
+import type { CompiledProcedure, CompiledProcedureBook } from '../book';
+import type { SopPrincipal } from './sop-runner.types';
+
+/** 개념에서 닿은 절차와 따라간 경로(개념부터 절차까지의 ID) */
+export interface SopReachedProcedure {
+  procedureId: string;
+  path: string[];
+}
+
+/**
+ * 개념에서 `traversable` 관계를 따라 닿는 절차. 승인 검사의 걸음(`procedure-book-check-graph` 의
+ * `proceduresFromConcept`)과 같게 걷는다. 깊이마다 간선을 한 걸음 가고, 인스턴스면 그 클래스의 부모 클래스로,
+ * 클래스면 그 부모로도 한 걸음 간다. 절차에 닿으면 거기서 멈춘다. 결과는 절차 정의 순서다.
+ */
+export function proceduresReachableFromConcept(
+  book: CompiledProcedureBook,
+  conceptId: string,
+  maxHops: number,
+): SopReachedProcedure[] {
+  const { ontology } = book;
+  const traversable = new Set(
+    ontology.relations
+      .filter((relation) => relation.traversable)
+      .map((relation) => relation.name),
+  );
+  const procedureIds = new Set(book.procedures.map((item) => item.id));
+  const instanceById = new Map(
+    ontology.instances.map((item) => [item.id, item]),
+  );
+  const classById = new Map(ontology.classes.map((item) => [item.id, item]));
+  const adjacency = new Map(Object.entries(book.adjacency));
+
+  const previous = new Map<string, string | null>([[conceptId, null]]);
+  const reached: string[] = [];
+  let frontier = [conceptId];
+  for (let depth = 0; depth < maxHops && frontier.length > 0; depth += 1) {
+    const next: string[] = [];
+    for (const node of frontier) {
+      for (const step of adjacency.get(node) ?? []) {
+        if (!traversable.has(step.name) || previous.has(step.to)) continue;
+        previous.set(step.to, node);
+        if (procedureIds.has(step.to)) reached.push(step.to);
+        else next.push(step.to);
+      }
+      const classId =
+        instanceById.get(node)?.classId ??
+        (classById.has(node) ? node : undefined);
+      const parent =
+        classId === undefined ? undefined : classById.get(classId)?.parent;
+      if (parent !== undefined && !previous.has(parent)) {
+        previous.set(parent, node);
+        next.push(parent);
+      }
+    }
+    frontier = next;
+  }
+
+  const order = new Map(book.procedures.map((item, index) => [item.id, index]));
+  return reached
+    .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
+    .map((procedureId) => ({
+      procedureId,
+      path: pathTo(previous, procedureId),
+    }));
+}
+
+function pathTo(previous: Map<string, string | null>, id: string): string[] {
+  const path: string[] = [];
+  let current: string | null | undefined = id;
+  while (current !== null && current !== undefined) {
+    path.unshift(current);
+    current = previous.get(current);
+  }
+  return path;
+}
+
+/** 후보 하나. `filtered` 가 있으면 걸러진 후보다. */
+export interface SopCandidate {
+  procedureId: string;
+  origin: 'concept' | 'next';
+  path: string[];
+  /** 지금 절차의 다음 절차로 이어졌는가. 이런 후보 가운데 진입 절차가 아닌 것은 추리지 않는다. */
+  nextLinked: boolean;
+  entry: boolean;
+  filtered?: 'not_entry';
+}
+
+/**
+ * 후보는 개념에서 닿는 절차와 지금 절차의 다음 절차 두 곳에서만 온다. 그 가운데 진입 절차이거나 다음 절차로
+ * 이어진 것만 남긴다. 결과는 절차 정의 순서이고 걸러진 후보도 `filtered` 로 함께 돌려준다(추적용).
+ */
+export function collectCandidates(
+  book: CompiledProcedureBook,
+  conceptId: string | null,
+  currentProcedureId: string | null,
+  maxHops: number,
+): SopCandidate[] {
+  const byId = procedureMap(book);
+  const current =
+    currentProcedureId === null ? undefined : byId.get(currentProcedureId);
+  const nextIds = new Set((current?.next ?? []).filter((id) => byId.has(id)));
+  const items = new Map<string, SopCandidate>();
+  if (conceptId !== null) {
+    for (const reached of proceduresReachableFromConcept(
+      book,
+      conceptId,
+      maxHops,
+    )) {
+      const procedure = byId.get(reached.procedureId)!;
+      const nextLinked = nextIds.has(procedure.id);
+      items.set(procedure.id, {
+        procedureId: procedure.id,
+        origin: nextLinked ? 'next' : 'concept',
+        path: nextLinked ? [current!.id, procedure.id] : reached.path,
+        nextLinked,
+        entry: procedure.entry,
+        ...(procedure.entry || nextLinked ? {} : { filtered: 'not_entry' }),
+      });
+    }
+  }
+  for (const id of nextIds) {
+    if (items.has(id)) continue;
+    items.set(id, {
+      procedureId: id,
+      origin: 'next',
+      path: [current!.id, id],
+      nextLinked: true,
+      entry: byId.get(id)!.entry,
+    });
+  }
+  const order = new Map(book.procedures.map((item, index) => [item.id, index]));
+  return [...items.values()].sort(
+    (a, b) => (order.get(a.procedureId) ?? 0) - (order.get(b.procedureId) ?? 0),
+  );
+}
+
+/** 절차 ID → 컴파일한 절차. 같은 ID 가 여럿이면 앞의 것이다. */
+export function procedureMap(
+  book: CompiledProcedureBook,
+): Map<string, CompiledProcedure> {
+  const map = new Map<string, CompiledProcedure>();
+  for (const procedure of book.procedures) {
+    if (!map.has(procedure.id)) map.set(procedure.id, procedure);
+  }
+  return map;
+}
+
+/**
+ * 임베딩 유사도로 ID 를 `limit` 개 이하로 추린다. 결과는 입력 순서(정의 순서)를 지킨다. 벡터가 없는 ID 는
+ * 가장 뒤로 민다. 점수가 같으면 앞의 것을 남긴다.
+ */
+export function narrowBySimilarity(
+  ids: readonly string[],
+  vectors: Readonly<Record<string, readonly number[]>>,
+  query: readonly number[],
+  limit: number,
+): string[] {
+  if (ids.length <= limit) return [...ids];
+  const scored = ids.map((id, index) => {
+    const vector = Object.prototype.hasOwnProperty.call(vectors, id)
+      ? vectors[id]
+      : undefined;
+    return {
+      id,
+      index,
+      score: vector === undefined ? -Infinity : cosine(vector, query),
+    };
+  });
+  const kept = new Set(
+    [...scored]
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(0, limit)
+      .map((item) => item.id),
+  );
+  return ids.filter((id) => kept.has(id));
+}
+
+export function cosine(a: readonly number[], b: readonly number[]): number {
+  const length = Math.min(a.length, b.length);
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let index = 0; index < length; index += 1) {
+    dot += a[index] * b[index];
+    normA += a[index] * a[index];
+    normB += b[index] * b[index];
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+/** 1단계 principal 에 붙는 역할(`CLE-SOP-BOOK-SCHEMA` 「도구 계약」 역할 규칙) */
+export const SOP_RUNNER_PRINCIPAL_ROLES: readonly string[] = ['customer'];
+
+/** 절차가 부르는 도구 계약: action · 결과 확인 조회 · 조회 단계 */
+export function procedureToolIds(procedure: CompiledProcedure): string[] {
+  const ids = new Set<string>();
+  if (procedure.action) {
+    ids.add(procedure.action.toolId);
+    if (procedure.action.outcomeCheck) {
+      ids.add(procedure.action.outcomeCheck.toolId);
+    }
+  }
+  for (const need of Object.values(procedure.needs)) {
+    for (const step of need.acquire) {
+      if (typeof step !== 'string') ids.add(step.api);
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * principal 로 절차의 도구를 쓸 수 있는가. 공개가 아닌 도구를 쓰는 절차는 principal 이 없으면
+ * `no_principal`, 역할이 맞지 않으면 `role` 이다. 둘 다 조건이 거짓인 후보로 다룬다.
+ */
+export function procedureAccess(
+  book: CompiledProcedureBook,
+  procedure: CompiledProcedure,
+  principal: SopPrincipal | null,
+): 'ok' | 'no_principal' | 'role' {
+  const tools = new Map(book.tools.map((tool) => [tool.id, tool]));
+  for (const toolId of procedureToolIds(procedure)) {
+    const tool = tools.get(toolId);
+    if (!tool || tool.access === 'public') continue;
+    if (principal === null) return 'no_principal';
+    if (
+      tool.access === 'role' &&
+      !tool.requiredRoles.some((role) =>
+        SOP_RUNNER_PRINCIPAL_ROLES.includes(role),
+      )
+    ) {
+      return 'role';
+    }
+  }
+  return 'ok';
+}

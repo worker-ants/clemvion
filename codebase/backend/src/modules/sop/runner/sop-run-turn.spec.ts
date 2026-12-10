@@ -1,0 +1,1103 @@
+import {
+  createInitialSopRunnerState,
+  readSopRunnerState,
+  serializeSopRunnerState,
+} from './sop-runner-state';
+import {
+  SOP_LIMIT_HANDOFF_TEXT,
+  SOP_PROVIDER_ERROR_TEXT,
+  SOP_SESSION_LIMIT_TEXT,
+} from './sop-reply';
+import { runTurn, type SopTurnResult } from './sop-run-turn';
+import type { SopClassifyRequest, SopComposeRequest } from './sop-runner.ports';
+import type {
+  SopRunnerLimits,
+  SopRunnerState,
+  SopTurnInput,
+} from './sop-runner.types';
+import {
+  SopNoApprovedVersionError,
+  SopTurnAbortedError,
+} from './sop-turn-runtime';
+import {
+  fakePorts,
+  type FakePorts,
+  TEST_MEMBER_ID,
+  testContext,
+  toolFail,
+  toolOk,
+} from './__tests__/sop-fakes';
+import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+
+const KEYWORDS: [RegExp, string][] = [
+  [/조회/, 'inq.status'],
+  [/취소/, 'inq.cancel'],
+  [/주소/, 'inq.address'],
+  [/교환|반품/, 'inq.change'],
+  [/상담원/, 'HUMAN'],
+  [/그만/, 'END'],
+];
+
+/** 발화의 낱말로 개념을 고른다. 처음 걸린 것이 주 요청이다. */
+function conceptByKeyword(request: SopClassifyRequest) {
+  const offered = new Set(request.candidates.map((candidate) => candidate.id));
+  const hits = KEYWORDS.filter(
+    ([pattern, id]) => pattern.test(request.utterance) && offered.has(id),
+  ).map(([, id]) => id);
+  return {
+    primary: hits[0] ?? null,
+    others: hits.slice(1).map((id) => ({ id, dependsOn: null })),
+  };
+}
+
+interface Setup {
+  ports: FakePorts;
+  limits?: Partial<SopRunnerLimits>;
+  signal?: AbortSignal;
+}
+
+function setup(edit?: Parameters<typeof runnerBook>[0]): Setup {
+  const ports = fakePorts(runnerBook(edit));
+  ports.llm.classifyBy.concept = conceptByKeyword;
+  ports.llm.extractPatterns = { 주문번호: /A\d{3}/, 주소: /서울|부산/ };
+  ports.tools.handlers['orders.get'] = () =>
+    toolOk({ status: '결제완료', memo: '내부 메모' });
+  ports.tools.handlers['orders.cancel'] = () => toolOk({ result: '취소 접수' });
+  ports.tools.handlers['orders.address'] = () =>
+    toolOk({ result: '변경 완료' });
+  ports.tools.handlers['kb.search'] = () =>
+    toolOk({
+      rows: [
+        { docId: 'faq-1', title: '배송 안내', body: '평일 출고', score: 0.9 },
+      ],
+    });
+  return { ports };
+}
+
+function turn(
+  env: Setup,
+  state: SopRunnerState,
+  input: SopTurnInput,
+): Promise<SopTurnResult> {
+  return runTurn(
+    state,
+    input,
+    testContext({
+      ...(env.limits ? { limits: env.limits } : {}),
+      ...(env.signal ? { signal: env.signal } : {}),
+    }),
+    env.ports,
+  );
+}
+
+const message = (text: string): SopTurnInput => ({ kind: 'message', text });
+
+function confirm(
+  result: SopTurnResult,
+  decision: 'confirm' | 'cancel' | 'modify' = 'confirm',
+  changes?: Record<string, unknown>,
+): SopTurnInput {
+  const card = result.reply.cards[0];
+  return {
+    kind: 'confirmation',
+    caseId: card.caseId,
+    actionId: card.actionId,
+    version: card.version,
+    decision,
+    ...(changes ? { changes } : {}),
+  };
+}
+
+const eventsOf = (result: SopTurnResult, type: string) =>
+  result.trace.filter((event) => event.type === type);
+
+const replyMaterials = (env: Setup) => {
+  const calls = env.ports.llm.callsOf('compose', 'reply');
+  return (calls[calls.length - 1].request as SopComposeRequest).materials as {
+    cases: Record<string, unknown>[];
+    handoff?: { reason: string };
+    ended?: boolean;
+  };
+};
+
+describe('runTurn — 읽기 절차를 자동으로 끝낸다', () => {
+  it('값을 추출해 조회하고 출력 매핑을 값으로 넣은 뒤 모두 끝남으로 답한다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(result.outcome).toBe('completed');
+    const [item] = result.state.cases;
+    expect(item).toMatchObject({
+      id: 'c1',
+      concept: 'inq.status',
+      procedureId: 'status',
+      status: 'done',
+      path: [{ procedureId: 'status', kind: 'entry', turn: 1 }],
+    });
+    expect(item.values['주문번호']).toEqual({
+      value: 'A100',
+      source: 'user',
+      evidence: { start: 0, end: 4 },
+    });
+    expect(item.values['주문상태']).toEqual({
+      value: '결제완료',
+      source: 'previous-output',
+    });
+    expect(item.values['메모']).toEqual({
+      value: '내부 메모',
+      source: 'previous-output',
+      internal: true,
+    });
+
+    const [call] = env.ports.tools.callsTo('orders.get');
+    expect(call).toMatchObject({
+      workspaceId: 'ws-1',
+      bookVersionId: 'book-1-v1',
+      contractId: 'orders.get',
+      args: { orderNo: { value: 'A100', source: 'user' } },
+      principal: { userId: TEST_MEMBER_ID, source: null },
+      dryRun: false,
+      nodeExecutionId: 'nx-1',
+      workflowId: 'wf-1',
+      nodeId: 'node-1',
+    });
+    expect(call.actionKey).toBeUndefined();
+    expect(call.targetKey).toBeUndefined();
+    expect(call.signal).toBeInstanceOf(AbortSignal);
+
+    expect(result.state).toMatchObject({
+      lastVersion: 1,
+      counters: { turns: 1, caseSeq: 1 },
+      pendingInput: null,
+      history: [
+        { role: 'customer', text: 'A100 주문 조회해 주세요' },
+        { role: 'agent', text: '[reply]' },
+      ],
+    });
+  });
+
+  it('응답 재료에 내부용 출력과 principal 을 넣지 않는다', async () => {
+    const env = setup();
+    await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    const materials = replyMaterials(env);
+    expect(materials.cases[0]).toMatchObject({
+      status: 'done',
+      procedure: '주문 조회',
+      values: { 주문번호: { value: 'A100' }, 주문상태: { value: '결제완료' } },
+      toolResults: [
+        { tool: 'orders.get', ok: true, outputs: { 주문상태: '결제완료' } },
+      ],
+    });
+    const text = JSON.stringify(
+      env.ports.llm.calls.map((call) => call.request),
+    );
+    expect(text).not.toContain('내부 메모');
+    expect(text).not.toContain(TEST_MEMBER_ID);
+  });
+
+  it('안내 문서 검색은 고객 메시지 원문으로 부르고 tool_call 로 세지 않는다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    const [search] = env.ports.tools.callsTo('kb.search');
+    expect(search.args).toEqual({
+      query: { value: 'A100 주문 조회해 주세요', source: 'user' },
+      topK: { value: 3, source: 'user' },
+    });
+    expect(search.actionKey).toBeUndefined();
+    expect(
+      eventsOf(result, 'tool_call').map((event) => event.data.contractId),
+    ).toEqual(['orders.get']);
+    expect(eventsOf(result, 'knowledge')[0].data).toMatchObject({
+      mode: 'search',
+      toolId: 'kb.search',
+      results: [{ docId: 'faq-1', score: 0.9 }],
+    });
+    expect(replyMaterials(env).cases[0].guides).toEqual([
+      { title: '배송 안내', body: '평일 출고' },
+    ]);
+  });
+
+  it('안내 문서 검색이 실패해도 결과 없이 답한다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['kb.search'] = () =>
+      toolFail('auth', 'SOP_TOOL_SEARCH_NOT_CONFIGURED');
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(result.outcome).toBe('completed');
+    expect(env.ports.tools.callsTo('kb.search')).toHaveLength(1);
+    expect(eventsOf(result, 'knowledge')[0].data).toMatchObject({
+      ok: false,
+      errorClass: 'auth',
+      code: 'SOP_TOOL_SEARCH_NOT_CONFIGURED',
+    });
+  });
+});
+
+describe('runTurn — 되묻기', () => {
+  it('값이 없으면 되묻고 다음 턴의 답으로 이어 간다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.pendingInput).toBe('message');
+    expect(first.reply.asking).toEqual([
+      { caseId: 'c1', need: '주문번호', description: '주문번호' },
+    ]);
+    expect(first.state.cases[0].counters.reasks).toEqual({ 주문번호: 0 });
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.outcome).toBe('completed');
+    expect(second.state.cases[0].values['주문번호']).toMatchObject({
+      value: 'A100',
+      source: 'user',
+    });
+    expect(second.state.history).toHaveLength(4);
+  });
+
+  it('실행기가 not_found 를 주면 값을 버리고 되묻고, 되묻기 한도를 넘으면 validation_failed 로 넘긴다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolFail('not_found', 'ORDER_NOT_FOUND');
+
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].values['주문번호']).toBeUndefined();
+    expect(first.state.cases[0].counters.reasks).toEqual({ 주문번호: 1 });
+    expect(replyMaterials(env).cases[0].unconfirmed).toEqual([
+      { name: '주문번호', value: 'A100' },
+    ]);
+    expect(env.ports.llm.callsOf('extract')).toHaveLength(1);
+
+    const second = await turn(env, first.state, message('A200 입니다'));
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].counters.reasks).toEqual({ 주문번호: 2 });
+
+    const third = await turn(env, second.state, message('A300 입니다'));
+    expect(third.outcome).toBe('handoff');
+    expect(third.handoff).toMatchObject({
+      reason: 'validation_failed',
+      caseId: 'c1',
+      detail: { need: '주문번호', reasks: 2 },
+    });
+    expect(third.state.cases[0].status).toBe('handed_off');
+    expect(eventsOf(third, 'limit')[0].data).toMatchObject({
+      counter: 'reasks',
+    });
+  });
+});
+
+describe('runTurn — 확인 카드', () => {
+  async function cardTurn(env: Setup) {
+    return turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+  }
+
+  it('수정 절차는 조건을 확인한 뒤 확인 카드를 내고 잠금을 건다', async () => {
+    const env = setup();
+    const result = await cardTurn(env);
+
+    expect(result.outcome).toBe('awaiting_confirm');
+    expect(result.state.pendingInput).toBe('confirmation');
+    expect(result.reply.cards).toEqual([
+      expect.objectContaining({
+        caseId: 'c1',
+        actionId: 'a1',
+        version: 1,
+        procedureId: 'cancel',
+        procedureLabel: '주문 취소',
+        toolContractId: 'orders.cancel',
+        effect: 'update',
+        level: 'confirm',
+        raisedBy: null,
+        summary: '[card_summary]',
+        summaryMissing: false,
+        lines: ['orderNo: A100'],
+      }),
+    ]);
+    expect(result.state.locks).toEqual([
+      { classId: 'Order', value: 'A100', caseId: 'c1' },
+    ]);
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(result.state.cases[0].values['상태']).toEqual({
+      value: '결제완료',
+      source: 'api',
+    });
+  });
+
+  it('확정하면 보류 action 그대로 실행 키와 대상 키를 넣어 부르고 다음 절차로 이어 간다', async () => {
+    const env = setup();
+    const first = await cardTurn(env);
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.outcome).toBe('completed');
+    const [call] = env.ports.tools.callsTo('orders.cancel');
+    expect(call.actionKey).toEqual({
+      executionId: 'ex-1',
+      nodeId: 'node-1',
+      caseId: 'c1',
+      pendingActionId: 'a1',
+    });
+    expect(call.targetKey).toEqual(['A100']);
+    // 상태 조회가 성공해 고객이 준 주문번호의 출처가 api 로 올랐다.
+    expect(call.args).toEqual({ orderNo: { value: 'A100', source: 'api' } });
+    const [item] = second.state.cases;
+    expect(item.path.map((step) => [step.procedureId, step.kind])).toEqual([
+      ['cancel', 'entry'],
+      ['followup', 'forward'],
+    ]);
+    expect(item.values['취소결과']).toEqual({
+      value: '취소 접수',
+      source: 'previous-output',
+    });
+    expect(item.actions).toEqual([
+      expect.objectContaining({
+        procedureId: 'cancel',
+        ok: true,
+        pendingActionId: 'a1',
+        outputNames: ['취소결과'],
+      }),
+    ]);
+    expect(second.state.locks).toEqual([]);
+    expect(second.state.history[2]).toEqual({
+      role: 'customer',
+      text: '확인 카드: 확정',
+      input: 'confirmation',
+    });
+  });
+
+  it('카드 키가 다르면 실행하지 않고 지금 카드를 다시 보여 준다', async () => {
+    const env = setup();
+    const first = await cardTurn(env);
+    const stale = {
+      ...(confirm(first) as object),
+      actionId: 'a9',
+    } as SopTurnInput;
+    const second = await turn(env, first.state, stale);
+
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(second.reply.cards[0].actionId).toBe('a1');
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(eventsOf(second, 'confirm')[0].data).toMatchObject({
+      state: 'stale',
+    });
+  });
+
+  it('글은 확정이 아니다. 카드를 그대로 둔다', async () => {
+    const env = setup();
+    const first = await cardTurn(env);
+    const second = await turn(env, first.state, message('네 취소해 주세요'));
+
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(second.state.cases).toHaveLength(1);
+  });
+
+  it('취소하면 요청 건을 cancelled 로 끝내고 잠금을 푼다', async () => {
+    const env = setup();
+    const first = await cardTurn(env);
+    const second = await turn(env, first.state, confirm(first, 'cancel'));
+
+    expect(second.outcome).toBe('completed');
+    expect(second.state.cases[0].status).toBe('cancelled');
+    expect(second.state.locks).toEqual([]);
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+  });
+
+  it('수정하면 고친 값을 고객 값으로 넣고 새 카드를 낸다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주소 변경, 서울로 바꿔 주세요'),
+    );
+    expect(first.reply.cards[0].lines).toEqual([
+      'orderNo: A100',
+      'address: 서울',
+    ]);
+
+    const second = await turn(
+      env,
+      first.state,
+      confirm(first, 'modify', { 주소: '부산' }),
+    );
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(second.reply.cards[0]).toMatchObject({
+      actionId: 'a2',
+      lines: ['orderNo: A100', 'address: 부산'],
+    });
+    expect(second.state.cases[0].values['주소']).toEqual({
+      value: '부산',
+      source: 'user',
+    });
+    expect(env.ports.tools.callsTo('orders.address')).toHaveLength(0);
+  });
+
+  it('카드 요약 호출이 실패해도 턴을 끝내지 않고 요약 없는 카드를 만든다', async () => {
+    const env = setup();
+    env.ports.llm.failOn = {
+      op: 'compose',
+      purpose: 'card_summary',
+      kind: 'timeout',
+    };
+    const result = await cardTurn(env);
+
+    expect(result.outcome).toBe('awaiting_confirm');
+    expect(result.reply.cards[0]).toMatchObject({
+      summary: null,
+      summaryMissing: true,
+    });
+  });
+
+  it('승인 수준이면 의도 부합을 판정해 보류 action 과 함께 approval_required 로 넘긴다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'cancel', {
+        escalateTo: {
+          level: 'approve',
+          when: { '==': [{ var: '상태' }, '결제완료'] },
+          reason: '결제 취소는 승인 필요',
+        },
+      }),
+    );
+    const first = await cardTurn(env);
+    expect(first.reply.cards[0]).toMatchObject({
+      level: 'approve',
+      raisedBy: '결제 취소는 승인 필요',
+    });
+
+    const second = await turn(env, first.state, confirm(first));
+    expect(second.outcome).toBe('handoff');
+    expect(second.handoff).toMatchObject({
+      reason: 'approval_required',
+      caseId: 'c1',
+      pendingAction: {
+        id: 'a1',
+        level: 'approve',
+        checks: [{ kind: 'intent', target: 'cancel', verdict: 'true' }],
+      },
+      values: { 주문번호: { value: 'A100', source: 'api' } },
+    });
+    expect(second.reply.cards).toEqual([]);
+    expect(second.state.locks).toEqual([]);
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(env.ports.llm.callsOf('judge', 'intent')).toHaveLength(1);
+  });
+});
+
+describe('runTurn — 실행 결과의 에러 반응', () => {
+  it('조건이 거짓으로 판정되고 대안이 없으면 unavailable 로 넘긴다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.get'] = () => toolOk({ status: '배송중' });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'unavailable',
+      caseId: 'c1',
+      detail: {
+        procedureId: 'cancel',
+        reason: 'condition',
+        values: { 상태: '배송중' },
+      },
+    });
+    expect(replyMaterials(env).handoff).toEqual({ reason: 'unavailable' });
+    expect(eventsOf(result, 'declined')[0].data).toMatchObject({
+      procedureId: 'cancel',
+      alternatives: [],
+    });
+  });
+
+  it('rejected 면 onBusiness 절차로 옮긴다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'cancel', { failure: { onBusiness: 'followup' } }),
+    );
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('rejected', 'ALREADY_SHIPPED');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.outcome).toBe('completed');
+    const [item] = second.state.cases;
+    expect(item.path.map((step) => [step.procedureId, step.kind])).toEqual([
+      ['cancel', 'entry'],
+      ['followup', 'forward'],
+    ]);
+    expect(item.actions[0]).toMatchObject({
+      ok: false,
+      errorClass: 'rejected',
+      code: 'ALREADY_SHIPPED',
+    });
+    expect(second.state.locks).toEqual([]);
+  });
+
+  it('rejected 인데 onBusiness 가 없으면 에러 분류와 코드만 담아 unavailable 로 넘긴다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('rejected', 'ALREADY_SHIPPED', { sourceCode: 'E409' });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.handoff).toMatchObject({
+      reason: 'unavailable',
+      detail: {
+        contractId: 'orders.cancel',
+        errorClass: 'rejected',
+        code: 'ALREADY_SHIPPED',
+        sourceCode: 'E409',
+      },
+    });
+    expect(JSON.stringify(second.handoff)).not.toContain('raw provider text');
+  });
+
+  it('unavailable 은 같은 키로 failure.retries 번 다시 부르고, 다 쓰면 tool_failed 로 넘긴다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'status', { failure: { retries: 1 } }),
+    );
+    env.ports.tools.handlers['orders.get'] = (_call, attempt) =>
+      attempt === 1
+        ? toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 0 })
+        : toolOk({ status: '배송중' });
+    const ok = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(ok.outcome).toBe('completed');
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(2);
+    expect(eventsOf(ok, 'transition').map((event) => event.data.kind)).toEqual([
+      'entry',
+      'retry',
+    ]);
+    expect(
+      eventsOf(ok, 'tool_call').map((event) => event.data.attempt),
+    ).toEqual([1, 2]);
+
+    const failing = setup();
+    failing.ports.tools.handlers['orders.get'] = () =>
+      toolFail('unavailable', 'UPSTREAM_DOWN');
+    const failed = await turn(
+      failing,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+    expect(failed.handoff).toMatchObject({
+      reason: 'tool_failed',
+      detail: { errorClass: 'unavailable', code: 'UPSTREAM_DOWN' },
+    });
+  });
+
+  it('unknown_outcome 이면 결과 확인 조회가 성공을 보일 때만 이어 간다', async () => {
+    const env = setup();
+    let status = '결제완료';
+    env.ports.tools.handlers['orders.get'] = () => toolOk({ status });
+    env.ports.tools.handlers['orders.cancel'] = () => {
+      status = '취소';
+      return toolFail('unknown_outcome', 'TIMEOUT_AFTER_SEND');
+    };
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.outcome).toBe('completed');
+    const checks = env.ports.tools.callsTo('orders.get');
+    expect(checks).toHaveLength(2);
+    expect(checks[1].actionKey).toBeUndefined();
+    const [item] = second.state.cases;
+    expect(item.values['취소상태']).toEqual({
+      value: '취소',
+      source: 'previous-output',
+    });
+    expect(item.actions[item.actions.length - 1]).toMatchObject({
+      ok: true,
+      confirmedByOutcomeCheck: true,
+    });
+  });
+
+  it('unknown_outcome 인데 결과 확인 조회가 성공을 보이지 않으면 tool_failed 로 넘긴다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('unknown_outcome', 'TIMEOUT_AFTER_SEND');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.handoff).toMatchObject({
+      reason: 'tool_failed',
+      detail: { errorClass: 'unknown_outcome' },
+    });
+  });
+});
+
+describe('runTurn — 요청 건 여럿', () => {
+  it('한 메시지의 두 요청을 만든 순서대로 처리하고, 활성 한도에 걸린 요청 건은 자리가 나면 원 메시지로 이어 간다', async () => {
+    const env = setup();
+    env.limits = { maxActiveCases: 1 };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회하고 주소 변경도 하고 싶어요'),
+    );
+
+    expect(
+      result.state.cases.map((item) => [item.id, item.concept, item.status]),
+    ).toEqual([
+      ['c1', 'inq.status', 'done'],
+      ['c2', 'inq.address', 'asking'],
+    ]);
+    expect(result.outcome).toBe('asking');
+    expect(result.state.cases[1].values['주문번호']).toMatchObject({
+      value: 'A100',
+    });
+    const promoted = eventsOf(result, 'case').find(
+      (event) => event.caseId === 'c2' && event.data.prev === 'pending',
+    );
+    expect(promoted?.data).toMatchObject({
+      status: 'active',
+      waited: { turns: 0, reason: 'active_limit' },
+    });
+  });
+
+  it('같은 주문을 다른 요청 건이 잠갔으면 기다리고, 잠금이 풀린 턴에 이어 간다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(
+      env,
+      first.state,
+      message('A100 주소 변경해 주세요 서울'),
+    );
+
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(second.state.cases[1]).toMatchObject({
+      id: 'c2',
+      status: 'blocked_on_lock',
+      waitingLock: { classId: 'Order', value: 'A100' },
+    });
+    expect(eventsOf(second, 'lock').map((event) => event.data.op)).toEqual([
+      'wait',
+    ]);
+
+    const third = await turn(env, second.state, confirm(first));
+    expect(third.state.cases.map((item) => item.status)).toEqual([
+      'done',
+      'awaiting_confirm',
+    ]);
+    expect(third.reply.cards[0]).toMatchObject({
+      caseId: 'c2',
+      actionId: 'a1',
+    });
+    expect(third.state.locks).toEqual([
+      { classId: 'Order', value: 'A100', caseId: 'c2' },
+    ]);
+    expect(
+      eventsOf(third, 'lock').map((event) => [event.caseId, event.data.op]),
+    ).toEqual([
+      ['c1', 'release'],
+      ['c2', 'acquire'],
+    ]);
+  });
+
+  it('상담원을 찾으면 customer_request 로 넘긴다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('상담원 연결해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'customer_request',
+      caseId: 'c1',
+    });
+  });
+
+  it('진행 중인 요청 건이 없을 때 끝내겠다고 하면 user_ended 다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('이제 그만할게요'),
+    );
+
+    expect(result.outcome).toBe('user_ended');
+    expect(result.state.cases).toEqual([]);
+    expect(replyMaterials(env).ended).toBe(true);
+    const concept = env.ports.llm.callsOf('classify', 'concept')[0]
+      .request as SopClassifyRequest;
+    expect(concept.candidates.map((candidate) => candidate.id)).toContain(
+      'END',
+    );
+  });
+
+  it('진행 중인 요청 건이 있으면 대화 끝내기를 후보로 넣지 않는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+    await turn(env, first.state, message('그만할게요'));
+
+    const concept = env.ports.llm.callsOf('classify', 'concept')[1]
+      .request as SopClassifyRequest;
+    expect(concept.candidates.map((candidate) => candidate.id)).not.toContain(
+      'END',
+    );
+  });
+});
+
+describe('runTurn — 선택지', () => {
+  it('방법이 여럿이면 선택지를 내고 고른 절차로 들어간다', async () => {
+    const env = setup();
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+
+    expect(first.outcome).toBe('awaiting_choice');
+    expect(first.state.pendingInput).toBe('choice');
+    expect(first.reply.choices).toEqual([
+      {
+        caseId: 'c1',
+        options: [
+          { procedureId: 'exchange', label: '교환' },
+          { procedureId: 'return', label: '반품' },
+        ],
+      },
+    ]);
+    expect(eventsOf(first, 'candidates').pop()?.data).toMatchObject({
+      method: 'ask_user',
+    });
+
+    const second = await turn(env, first.state, {
+      kind: 'choice',
+      caseId: 'c1',
+      procedureId: 'return',
+    });
+    expect(second.outcome).toBe('completed');
+    expect(second.state.cases[0]).toMatchObject({
+      procedureId: 'return',
+      requested: 'return',
+    });
+    expect(second.state.history[2]).toEqual({
+      role: 'customer',
+      text: '선택: 반품',
+      input: 'choice',
+    });
+  });
+
+  it('보여 주지 않은 선택지는 받지 않는다', async () => {
+    const env = setup();
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+    const second = await turn(env, first.state, {
+      kind: 'choice',
+      caseId: 'c1',
+      procedureId: 'cancel',
+    });
+
+    expect(second.outcome).toBe('awaiting_choice');
+    expect(second.state.cases[0].procedureId).toBeNull();
+  });
+
+  it('글로 답하면 선택지 맥락을 넣어 분류하고, 기다리던 요청 건의 개념은 새 요청 건으로 열지 않는다', async () => {
+    const env = setup();
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    env.ports.llm.classifyBy.choice_answer = () => ({
+      primary: 'return',
+      others: [],
+    });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+    const second = await turn(env, first.state, message('반품으로 할게요'));
+
+    expect(second.outcome).toBe('completed');
+    expect(second.state.cases).toHaveLength(1);
+    const concept = env.ports.llm.callsOf('classify', 'concept')[1]
+      .request as SopClassifyRequest;
+    expect(concept.choiceContext).toEqual({
+      offered: ['exchange', 'return'],
+      excluded: [],
+    });
+    expect(eventsOf(second, 'concept')[0].data).toMatchObject({
+      suppressed: ['inq.change'],
+    });
+  });
+});
+
+describe('runTurn — 승인 버전 이행', () => {
+  it('확인 카드가 남은 채 버전이 바뀌면 새 버전으로 카드를 다시 만들고 옛 카드 응답은 쓰지 않는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    env.ports.book.add(runnerBook(), 2);
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(second.reply.cards[0]).toMatchObject({ actionId: 'a2', version: 2 });
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(eventsOf(second, 'version')[0].data).toEqual({
+      from: 1,
+      to: 2,
+      cases: [{ caseId: 'c1', rules: ['recompute_card'] }],
+    });
+    expect(second.state.lastVersion).toBe(2);
+  });
+
+  it('지금 절차가 새 버전에 없으면 다시 고른다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+    env.ports.book.add(
+      runnerBook((input) => {
+        const procedures = input.procedures as { id: string }[];
+        const index = procedures.findIndex((item) => item.id === 'status');
+        procedures[index] = { ...procedures[index], id: 'status2' };
+        input.ontology!.edges = input.ontology!.edges!.map((edge) =>
+          edge.to === 'status' ? { ...edge, to: 'status2' } : edge,
+        );
+      }),
+      2,
+    );
+    const second = await turn(env, first.state, message('A100 입니다'));
+
+    expect(eventsOf(second, 'version')[0].data).toMatchObject({
+      cases: [{ caseId: 'c1', rules: ['reselect'] }],
+    });
+    expect(second.state.cases[0]).toMatchObject({
+      procedureId: 'status2',
+      status: 'done',
+    });
+    expect(eventsOf(second, 'transition')[0].data).toMatchObject({
+      counted: false,
+    });
+  });
+
+  it('쓸 수 있는 승인 버전이 없으면 턴을 돌리지 않는다', async () => {
+    const env = setup();
+    env.ports.book.latestVersion = null;
+    await expect(
+      turn(env, createInitialSopRunnerState(), message('주문 조회')),
+    ).rejects.toBeInstanceOf(SopNoApprovedVersionError);
+    expect(env.ports.llm.calls).toEqual([]);
+  });
+});
+
+describe('runTurn — 제공자 에러와 한도', () => {
+  it('제공자 에러가 남으면 턴 전 상태를 그대로 두고 분류별 고정 안내로 error 를 낸다', async () => {
+    const env = setup();
+    env.ports.llm.failOn = {
+      op: 'compose',
+      purpose: 'reply',
+      kind: 'rate_limit',
+    };
+    const before = createInitialSopRunnerState();
+    const result = await turn(env, before, message('A100 주문 조회해 주세요'));
+
+    expect(result.outcome).toBe('error');
+    expect(result.state).toBe(before);
+    expect(before).toEqual(createInitialSopRunnerState());
+    expect(result.error).toEqual({ kind: 'rate_limit' });
+    expect(result.reply.text).toBe(SOP_PROVIDER_ERROR_TEXT.rate_limit);
+    expect(result.reply.text).not.toContain('secret-detail');
+    expect(eventsOf(result, 'error')[0].data).toMatchObject({
+      scope: 'llm',
+      kind: 'rate_limit',
+    });
+  });
+
+  it('턴당 LLM 호출 한도에 닿으면 LLM 없이 고정 안내로 limit 넘김을 낸다', async () => {
+    const env = setup();
+    env.limits = { maxLlmCallsPerTurn: 1 };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'limit',
+      caseId: 'c1',
+      detail: { limit: 'maxLlmCallsPerTurn' },
+    });
+    expect(result.reply.text).toBe(SOP_LIMIT_HANDOFF_TEXT);
+    expect(env.ports.llm.calls).toHaveLength(1);
+  });
+
+  it('세션 LLM 호출 한도에 닿으면 max_turns 로 끝낸다', async () => {
+    const env = setup();
+    env.limits = { maxLlmCallsPerSession: 1 };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(result.outcome).toBe('max_turns');
+    expect(result.reply.text).toBe(SOP_SESSION_LIMIT_TEXT);
+    expect(result.state.counters.sessionLlmCalls).toBe(1);
+    expect(result.state.pendingInput).toBeNull();
+  });
+
+  it('최대 턴에 닿은 턴이 넘김도 모두 끝남도 아니면 max_turns 다', async () => {
+    const env = setup();
+    env.limits = { maxTurns: 2 };
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+    expect(first.outcome).toBe('asking');
+    const second = await turn(env, first.state, message('잘 모르겠어요'));
+
+    expect(second.outcome).toBe('max_turns');
+    expect(second.reply.asking).toEqual([]);
+  });
+
+  it('최대 턴 0 은 한도가 없다', async () => {
+    const env = setup();
+    env.limits = { maxTurns: 0 };
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+    const second = await turn(env, first.state, message('잘 모르겠어요'));
+
+    expect(second.outcome).toBe('asking');
+    expect(eventsOf(second, 'limit')).toEqual([]);
+  });
+
+  it('턴당 이동 한도에 닿으면 limit 로 넘긴다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'status', { failure: { retries: 5 } }),
+    );
+    env.limits = { maxTransitionsPerTurn: 2 };
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolFail('unavailable', 'DOWN');
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(result.handoff).toMatchObject({
+      reason: 'limit',
+      detail: { limit: 'maxTransitionsPerTurn' },
+    });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(3);
+  });
+
+  it('취소 신호가 중단됐으면 새 호출을 시작하지 않고 멈춘다', async () => {
+    const env = setup();
+    const controller = new AbortController();
+    controller.abort();
+    env.signal = controller.signal;
+
+    await expect(
+      turn(env, createInitialSopRunnerState(), message('A100 주문 조회')),
+    ).rejects.toBeInstanceOf(SopTurnAbortedError);
+    expect(env.ports.llm.calls).toEqual([]);
+    expect(env.ports.tools.calls).toEqual([]);
+  });
+});
+
+describe('runTurn — 재개 상태', () => {
+  it('돌려준 상태는 허용 목록 밖의 값을 싣지 않는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    const second = await turn(
+      env,
+      first.state,
+      message('A100 주문 조회해 주세요'),
+    );
+
+    for (const result of [first, second]) {
+      const json = JSON.parse(JSON.stringify(result.state)) as unknown;
+      expect(readSopRunnerState(json)).toEqual(json);
+      expect(serializeSopRunnerState(result.state)).toEqual(json);
+      const text = JSON.stringify(result.state);
+      for (const forbidden of [
+        TEST_MEMBER_ID,
+        'ws-1',
+        'nx-1',
+        'ex-1',
+        'wf-1',
+        'book-1',
+      ]) {
+        expect(text).not.toContain(forbidden);
+      }
+    }
+  });
+});
