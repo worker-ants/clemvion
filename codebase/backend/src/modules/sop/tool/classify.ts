@@ -1,0 +1,108 @@
+import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
+import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
+import { parseRetryAfter } from './http-binding';
+import type { SopToolFailure } from './sop-tool.types';
+
+/**
+ * 실행 층 실패 결과를 실행기 에러 분류로 나눈다. 정본은 NERV `CLE-SOP-TOOL-OWNER` 「에러 분류」와
+ * `CLE-SOP-TOOL-CALL` 「시한과 취소」다. 순서는 `timedOut` → 연결 얻기 실패 → `status` → 상태 코드 없는 실패다.
+ */
+
+export interface ClassifyContext {
+  /**
+   * 쓰기로 나눌 호출인가. 쓰기 계약의 주 호출만 참이다. 사전 조회는 읽기 계약이라 거짓이다.
+   */
+  write: boolean;
+  /** 실행기가 넘긴 `acquire` 에서 난 실패인가. 코드와 무관하게 `auth` 다. */
+  acquireFailed: boolean;
+}
+
+/** 실행 층 실패 결과. HTTP 실패에는 응답 헤더(소문자 이름)가 붙는다. */
+export type ClassifiableFailure = OpFailure & {
+  headers?: Record<string, string>;
+};
+
+const AUTH_CODES: ReadonlySet<string> = new Set([
+  'INTEGRATION_TYPE_MISMATCH',
+  'INTEGRATION_NOT_CONNECTED',
+  'INTEGRATION_INCOMPLETE',
+  'INTEGRATION_AUTH_UNSUPPORTED',
+  'INTEGRATION_SERVICE_UNAVAILABLE',
+  'HTTP_BLOCKED',
+  'HTTP_ORIGIN_MISMATCH',
+]);
+
+function codeForStatus(status: number, write: boolean): SopToolCode {
+  if (status === 404) return 'SOP_TOOL_NOT_FOUND';
+  if (status === 401 || status === 403) return 'SOP_TOOL_AUTH_FAILED';
+  if (status === 429) return 'SOP_TOOL_UNAVAILABLE';
+  if (status >= 300 && status < 400) {
+    return write ? 'SOP_TOOL_UNKNOWN_OUTCOME' : 'SOP_TOOL_REJECTED';
+  }
+  if (status >= 400 && status < 500) return 'SOP_TOOL_REJECTED';
+  if (status >= 500) {
+    return write ? 'SOP_TOOL_UNKNOWN_OUTCOME' : 'SOP_TOOL_UNAVAILABLE';
+  }
+  // 2xx 가 실패로 올 일은 없다. 분류되지 않은 실패처럼 다룬다.
+  return 'SOP_TOOL_UNAVAILABLE';
+}
+
+function codeWithoutStatus(code: string): SopToolCode {
+  if (
+    code.endsWith('_MISSING_FIELDS') ||
+    code.endsWith('_INVALID_PAGINATION')
+  ) {
+    return 'SOP_TOOL_INVALID_INPUT';
+  }
+  if (code.endsWith('_UNKNOWN_OPERATION')) return 'SOP_TOOL_BINDING_INVALID';
+  if (
+    AUTH_CODES.has(code) ||
+    code.endsWith('_INVALID_MALL_ID') ||
+    code.endsWith('_INVALID_SHOP_UID')
+  ) {
+    return 'SOP_TOOL_AUTH_FAILED';
+  }
+  // `*_TRANSPORT_FAILED` · `INTEGRATION_CALL_FAILED` · `*_CALL_FAILED` · 분류되지 않은 실패
+  return 'SOP_TOOL_UNAVAILABLE';
+}
+
+export function classifyOpFailure(
+  failure: ClassifiableFailure,
+  ctx: ClassifyContext,
+): SopToolFailure {
+  const sourceCode = failure.code;
+  if (failure.timedOut) {
+    return sopToolFailure(
+      ctx.write && failure.requestSent
+        ? 'SOP_TOOL_UNKNOWN_OUTCOME'
+        : 'SOP_TOOL_TIMEOUT',
+      { sourceCode },
+    );
+  }
+  if (ctx.acquireFailed) {
+    return sopToolFailure('SOP_TOOL_AUTH_FAILED', { sourceCode });
+  }
+  if (failure.status !== undefined) {
+    const code = codeForStatus(failure.status, ctx.write);
+    if (code === 'SOP_TOOL_NOT_FOUND') return sopToolFailure(code);
+    const retryAfterMs =
+      failure.status === 429
+        ? parseRetryAfter(failure.headers?.['retry-after'])
+        : undefined;
+    return sopToolFailure(code, { sourceCode, retryAfterMs });
+  }
+  if (ctx.write && failure.requestSent) {
+    return sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode });
+  }
+  return sopToolFailure(codeWithoutStatus(failure.code), { sourceCode });
+}
+
+/** 시작 기록을 넣은 뒤 끝난 실패의 기록 상태(`CLE-SOP-TOOL-CALL` 「보낸 뒤」). */
+export function ledgerStateForFailure(
+  failure: SopToolFailure,
+): 'unknown' | 'not_executed' {
+  return failure.errorClass === 'unknown_outcome' ||
+    failure.errorClass === 'output_mismatch'
+    ? 'unknown'
+    : 'not_executed';
+}

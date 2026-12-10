@@ -42,6 +42,7 @@ import { AgentMemory } from '../modules/agent-memory/entities/agent-memory.entit
 import { WorkflowTestDataset } from '../modules/workflow-test-datasets/entities/workflow-test-dataset.entity';
 import { ProcedureBook } from '../modules/sop/procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from '../modules/sop/procedure-books/entities/procedure-book-version.entity';
+import { SopToolLedgerEntry } from '../modules/sop/tool/sop-tool-call.entity';
 
 /**
  * TypeORM root metadata 등록 대상. forFeature 로 module 이 Repository 를
@@ -100,4 +101,5 @@ export const ROOT_ENTITIES = [
   WorkflowTestDataset,
   ProcedureBook,
   ProcedureBookVersion,
+  SopToolLedgerEntry,
 ] as const;

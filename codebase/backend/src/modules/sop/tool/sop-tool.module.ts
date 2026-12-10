@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { integrationOpsProvider } from '../../../nodes/integration/_ops/integration-ops.provider';
+import { Cafe24Module } from '../../../nodes/integration/cafe24/cafe24.module';
+import { MakeshopModule } from '../../../nodes/integration/makeshop/makeshop.module';
+import { IntegrationsModule } from '../../integrations/integrations.module';
+import { ProcedureBookVersion } from '../procedure-books/entities/procedure-book-version.entity';
+import { SopToolLedgerEntry } from './sop-tool-call.entity';
+import { SopToolContracts } from './sop-tool-contracts';
+import { SopToolExecutor } from './sop-tool-executor';
+import { SopToolLedger } from './sop-tool-ledger';
+
+/**
+ * SOP 도구 실행기. 근거: NERV `CLE-SOP-TOOL`. SOP 노드 runner 가 `SopToolExecutor` 를 받아 쓴다.
+ *
+ * 실행 층(`IntegrationOps`)은 상태가 없는 객체라 엔진 모듈과 따로 만들어도 같은 규칙으로 돈다.
+ */
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([SopToolLedgerEntry, ProcedureBookVersion]),
+    IntegrationsModule,
+    Cafe24Module,
+    MakeshopModule,
+  ],
+  providers: [
+    integrationOpsProvider,
+    SopToolContracts,
+    SopToolLedger,
+    SopToolExecutor,
+  ],
+  exports: [SopToolExecutor],
+})
+export class SopToolModule {}
