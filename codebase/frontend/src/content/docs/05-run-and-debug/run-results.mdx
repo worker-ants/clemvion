@@ -226,10 +226,13 @@ dry-run 은 서브 워크플로우(동기·비동기) 안까지 이어져요. �
 | Database | `DB_QUERY_FAILED` · `DB_CONNECTION_ERROR` · `DB_CONSTRAINT_VIOLATION` · `DB_PERMISSION_DENIED` · `DB_HOST_BLOCKED` · `INVALID_PARAMETERS` |
 | Email | `EMAIL_SEND_FAILED` · `EMAIL_HOST_BLOCKED` · `EMAIL_NO_RECIPIENTS` |
 | AI · LLM | `LLM_CALL_FAILED` · `LLM_RATE_LIMIT` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` · `TOOL_DEFINITION_PAYLOAD_EXCEEDED` |
+| SOP Agent | `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED` |
 | Code | `CODE_EXECUTION_FAILED` · `CODE_TIMEOUT` · `CODE_MEMORY_LIMIT` |
 | Sub-workflow | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` |
 
 LLM 호출 시간이 초과돼도 전용 코드는 없어요. 이때는 `LLM_CALL_FAILED` 로 표시돼요.
+
+SOP 에이전트의 코드는 절차집이 없을 때(`SOP_BOOK_NOT_FOUND`), 승인한 버전이 없을 때(`SOP_BOOK_NOT_APPROVED`), 절차집이 쓰는 서비스의 연결이 없거나 쓸 수 없을 때(`SOP_CONNECTION_MISSING`), 그 밖의 이유로 턴이 실패했을 때(`SOP_TURN_FAILED`) 표시돼요. SOP 에이전트가 LLM 을 부르다 실패하면 AI · LLM 행의 코드로 표시돼요.
 
 `*_HOST_BLOCKED` 는 노드가 사설망·loopback 주소로 요청하려 할 때 서버가 **미리 막은** 경우예요 — 워크플로우 밖으로 나가면 안 되는 주소로의 호출을 차단해요. 주소를 공개 호스트로 바꾸면 풀려요.
 
