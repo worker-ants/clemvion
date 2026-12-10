@@ -353,6 +353,8 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
         ds.getRepository(SopToolLedgerEntry),
         SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
       ),
+      // 이 스펙은 안내 문서 검색을 부르지 않는다. 검색은 sop-guide-search.e2e-spec.ts 가 본다.
+      {} as never,
     );
   }, 120_000);
 
