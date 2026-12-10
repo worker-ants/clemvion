@@ -71,6 +71,7 @@ const pendingActionSchema = z.object({
   summary: z.string().nullable(),
   summaryMissing: z.boolean(),
   targetKey: z.array(z.string()),
+  api: z.string().nullable().optional(),
 });
 
 const actionRecordSchema = z.object({
@@ -85,6 +86,9 @@ const actionRecordSchema = z.object({
   pendingActionId: z.string().nullable(),
   turn: z.number(),
   confirmedByOutcomeCheck: z.boolean().optional(),
+  callSeq: z.number().optional(),
+  api: z.string().nullable().optional(),
+  mocked: z.boolean().optional(),
 });
 
 const caseSchema = z.object({

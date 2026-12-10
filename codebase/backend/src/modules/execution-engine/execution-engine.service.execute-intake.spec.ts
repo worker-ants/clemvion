@@ -1,5 +1,6 @@
 import { EXECUTION_RUN_PRIORITY } from './queues/execution-run.queue';
 import { ExecutionEngineService } from './execution-engine.service';
+import type { LinkedTransactionWrite } from './engine-driver.interface';
 import {
   nonTerminalStatuses,
   type TransitionOptions,
@@ -1257,6 +1258,7 @@ describe('ExecutionEngineService', () => {
           s: ExecutionStatus,
           linkedNodeExec?: NodeExecution,
           opts?: TransitionOptions,
+          writeInTransaction?: LinkedTransactionWrite,
         ) => Promise<boolean>;
       };
 
@@ -1775,6 +1777,84 @@ describe('ExecutionEngineService', () => {
           );
         });
 
+        // CLE-SOP-EVAL-TRACE 「저장 시점」 — 그 턴의 기록(SOP 추적)은 짝 전이와 같은 트랜잭션에서 쓴다.
+        it('writeInTransaction 은 짝 nodeExec save 뒤 같은 트랜잭션 manager 로 부른다', async () => {
+          const { exec, nodeExec } = mkPair();
+          const write = jest.fn().mockResolvedValue(undefined);
+
+          const applied = await priv().updateExecutionStatus(
+            exec,
+            ExecutionStatus.WAITING_FOR_INPUT,
+            nodeExec,
+            undefined,
+            write,
+          );
+
+          expect(applied).toBe(true);
+          expect(write).toHaveBeenCalledTimes(1);
+          expect(write).toHaveBeenCalledWith(
+            expect.objectContaining({ query: mockTxManagerQuery }),
+          );
+          const nodeSaveOrder = mockNodeExecutionRepo.save.mock
+            .invocationCallOrder as number[];
+          expect(nodeSaveOrder.at(-1)!).toBeLessThan(
+            write.mock.invocationCallOrder[0],
+          );
+        });
+
+        it('DB 가 이미 terminal 이면 writeInTransaction 을 부르지 않는다', async () => {
+          mockTxManagerQuery.mockResolvedValueOnce([]);
+          const { exec, nodeExec } = mkPair();
+          const write = jest.fn().mockResolvedValue(undefined);
+
+          const applied = await priv().updateExecutionStatus(
+            exec,
+            ExecutionStatus.WAITING_FOR_INPUT,
+            nodeExec,
+            undefined,
+            write,
+          );
+
+          expect(applied).toBe(false);
+          expect(write).not.toHaveBeenCalled();
+        });
+
+        it('writeInTransaction 이 던지면 전이도 실패로 던진다 (트랜잭션 롤백)', async () => {
+          const { exec, nodeExec } = mkPair();
+          const write = jest.fn().mockRejectedValue(new Error('insert failed'));
+
+          await expect(
+            priv().updateExecutionStatus(
+              exec,
+              ExecutionStatus.WAITING_FOR_INPUT,
+              nodeExec,
+              undefined,
+              write,
+            ),
+          ).rejects.toThrow('insert failed');
+        });
+
+        it('짝 nodeExec 없이 writeInTransaction 을 넘기면 상태를 바꾸기 전에 거절한다', async () => {
+          const { exec } = mkPair();
+          const saveCallsBefore = mockExecutionRepo.save.mock.calls.length;
+          const write = jest.fn().mockResolvedValue(undefined);
+
+          await expect(
+            priv().updateExecutionStatus(
+              exec,
+              ExecutionStatus.WAITING_FOR_INPUT,
+              undefined,
+              undefined,
+              write,
+            ),
+          ).rejects.toThrow('writeInTransaction requires linkedNodeExec');
+          expect(write).not.toHaveBeenCalled();
+          expect(mockExecutionRepo.save.mock.calls.length).toBe(
+            saveCallsBefore,
+          );
+          expect(exec.status).toBe(ExecutionStatus.RUNNING);
+        });
+
         it('가드는 행 잠금(FOR UPDATE) + 비-terminal 조건으로 조회한다', async () => {
           const { exec, nodeExec } = mkPair();
           await priv().updateExecutionStatus(
@@ -1939,8 +2019,46 @@ describe('ExecutionEngineService', () => {
           executionId: string,
           nodeExec: NodeExecution | null,
           opts?: TransitionOptions,
+          writeInTransaction?: LinkedTransactionWrite,
         ) => Promise<boolean>;
       };
+
+    it('writeInTransaction 은 nodeExec save 뒤 같은 트랜잭션 manager 로 부르고, terminal 이면 부르지 않는다', async () => {
+      const nodeExec = {
+        id: 'node-exec-running-keep-write',
+        status: NodeExecutionStatus.COMPLETED,
+      } as unknown as NodeExecution;
+      const write = jest.fn().mockResolvedValue(undefined);
+
+      const persisted = await priv().tryLockActiveExecutionAndSaveNodeExec(
+        executionId,
+        nodeExec,
+        undefined,
+        write,
+      );
+
+      expect(persisted).toBe(true);
+      expect(write).toHaveBeenCalledWith(
+        expect.objectContaining({ query: mockTxManagerQuery }),
+      );
+      expect(
+        (mockNodeExecutionRepo.save.mock.invocationCallOrder as number[]).at(
+          -1,
+        )!,
+      ).toBeLessThan(write.mock.invocationCallOrder[0]);
+
+      mockTxManagerQuery.mockResolvedValueOnce([]);
+      const skipped = jest.fn().mockResolvedValue(undefined);
+      await expect(
+        priv().tryLockActiveExecutionAndSaveNodeExec(
+          executionId,
+          nodeExec,
+          undefined,
+          skipped,
+        ),
+      ).resolves.toBe(false);
+      expect(skipped).not.toHaveBeenCalled();
+    });
 
     it('DB 가 비-terminal 이면 nodeExec 를 save 하고 true', async () => {
       const nodeExec = {

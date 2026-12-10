@@ -20,6 +20,7 @@ import {
   type SopTraceEvent,
   type SopTurnResult,
 } from '../../../modules/sop/runner';
+import type { SopTraceEventInsert } from '../../../modules/sop/trace';
 import { SOP_CHECKPOINT_KEYS } from './sop-agent-checkpoint';
 import { SopNodeError } from './sop-agent-errors';
 import type { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
@@ -555,6 +556,7 @@ describe('SopAgentHandler 재개 턴', () => {
             summary: null,
             summaryMissing: false,
             targetKey: [],
+            api: 'cafe24 orders_cancel',
           },
           detail: { note: 'x' },
         },
@@ -573,6 +575,7 @@ describe('SopAgentHandler 재개 턴', () => {
       values: { orderId: { value: 'O-1', source: 'user' } },
       pendingAction: {
         tool: 'cafe24.order.cancel',
+        api: 'cafe24 orders_cancel',
         args: { orderId: { value: 'O-1', source: 'user' } },
         level: 'approve',
       },
@@ -850,6 +853,296 @@ describe('SopAgentHandler 대화 종료', () => {
       turnCount: 0,
       cases: [],
     });
+  });
+});
+
+describe('SopAgentHandler 턴 추적 저장 행 (CLE-SOP-EVAL-TRACE 「저장 시점」)', () => {
+  function rowsOf(output: unknown): SopTraceEventInsert[] | undefined {
+    return (output as Record<string, unknown>)._sopTraceRows as
+      SopTraceEventInsert[] | undefined;
+  }
+
+  async function turnWith(
+    result: SopTurnResult,
+    events: SopTraceEvent[] = [],
+  ): Promise<{ state: Record<string, unknown>; out: unknown }> {
+    const runtime = fakeRuntime();
+    const handler = new SopAgentHandler(runtime);
+    const state = (await firstEntry(handler))._resumeState as Record<
+      string,
+      unknown
+    >;
+    runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
+      for (const event of events) req.trace?.emit(event);
+      return result;
+    });
+    const out = await handler.processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    });
+    return { state, out };
+  }
+
+  it('대기로 돌아가는 턴은 runner 이벤트를 저장 행으로 싣고 node_end 는 남기지 않는다', async () => {
+    const event = llmEvent('judgment', { input: 10, output: 2 }, 'judge-model');
+    const { state, out } = await turnWith(turnResult({}), [event]);
+
+    expect(rowsOf(out)).toEqual([
+      {
+        workspaceId: 'ws-1',
+        workflowId: 'wf-1',
+        executionId: 'exec-1',
+        nodeExecutionId: 'ne-1',
+        nodeId: 'node-1',
+        sessionId: state.sessionId,
+        turnIndex: 1,
+        caseId: null,
+        bookId: BOOK_ID,
+        bookVersion: 3,
+        type: 'llm',
+        data: event.data,
+        at: new Date(event.at),
+      },
+    ]);
+    // 저장 행은 내부 필드에만 있다. 출력 · 재개 상태에는 싣지 않는다.
+    const output = out as ResumableNodeHandlerOutput;
+    expect(JSON.stringify(output.output)).not.toContain('"type":"llm"');
+    expect(output._resumeState).not.toHaveProperty('_sopTraceRows');
+  });
+
+  it('runner 가 이벤트를 남기지 않은 대기 턴은 저장 행 필드를 싣지 않는다', async () => {
+    const { out } = await turnWith(turnResult({}));
+    expect(out).not.toHaveProperty('_sopTraceRows');
+  });
+
+  it('포트로 나가는 턴은 runner 이벤트 뒤에 node_end 를 남긴다 (idle 은 done)', async () => {
+    const event = llmEvent('judgment', { input: 10, output: 2 }, 'judge-model');
+    const { out } = await turnWith(
+      turnResult({
+        outcome: 'completed',
+        state: stateWith(
+          [
+            makeCase({ status: 'idle' }),
+            makeCase({ id: 'case-2', status: 'handed_off' }),
+          ],
+          1,
+        ),
+      }),
+      [event],
+    );
+
+    const rows = rowsOf(out)!;
+    expect(rows.map((row) => row.type)).toEqual(['llm', 'node_end']);
+    expect(rows[1]).toMatchObject({
+      turnIndex: 1,
+      caseId: null,
+      bookId: BOOK_ID,
+      bookVersion: 3,
+      data: {
+        port: 'completed',
+        cases: [
+          { caseId: 'case-1', status: 'done' },
+          { caseId: 'case-2', status: 'handed_off' },
+        ],
+        turns: 1,
+      },
+    });
+    expect(rows[1].data).not.toHaveProperty('handoffReason');
+  });
+
+  it('처리 넘김 node_end 는 넘김 사유를 싣는다', async () => {
+    const { out } = await turnWith(
+      turnResult({
+        outcome: 'handoff',
+        state: stateWith([makeCase({ status: 'handed_off' })], 1),
+        handoff: {
+          reason: 'approval_required',
+          caseId: 'case-1',
+          cases: [makeCase()],
+          values: {},
+          pendingAction: null,
+          detail: {},
+        },
+      }),
+    );
+    expect(rowsOf(out)).toEqual([
+      expect.objectContaining({
+        type: 'node_end',
+        data: {
+          port: 'handoff',
+          handoffReason: 'approval_required',
+          cases: [{ caseId: 'case-1', status: 'handed_off' }],
+          turns: 1,
+        },
+      }),
+    ]);
+  });
+
+  it('저장 행으로 바꿀 수 없는 이벤트가 있으면 그 턴의 추적을 버리고 턴은 그대로 끝낸다', async () => {
+    const runtime = fakeRuntime();
+    const handler = new SopAgentHandler(runtime);
+    const errorSpy = jest
+      .spyOn(
+        (handler as unknown as { logger: { error: (m: string) => void } })
+          .logger,
+        'error',
+      )
+      .mockImplementation(() => undefined);
+    const state = (await firstEntry(handler))._resumeState as Record<
+      string,
+      unknown
+    >;
+    runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
+      req.trace?.emit({
+        ...llmEvent('judgment', { input: 1, output: 1 }, 'judge-model'),
+        bookId: null,
+        bookVersion: null,
+      });
+      return turnResult({});
+    });
+
+    const out = (await handler.processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    })) as ResumableNodeHandlerOutput;
+
+    expect(out.status).toBe('waiting_for_input');
+    expect(out).not.toHaveProperty('_sopTraceRows');
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('SOP trace dropped (execution exec-1)'),
+    );
+  });
+
+  it('대화 종료 명령은 runner 없이 다음 턴 번호로 node_end 하나를 남긴다', async () => {
+    const { out: turnOut } = await turnWith(
+      turnResult({ state: stateWith([makeCase({ status: 'idle' })], 1) }),
+    );
+    const state = (turnOut as ResumableNodeHandlerOutput)
+      ._resumeState as Record<string, unknown>;
+
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      state,
+      'user_ended',
+    );
+
+    expect(rowsOf(out)).toEqual([
+      expect.objectContaining({
+        type: 'node_end',
+        executionId: 'exec-1',
+        nodeExecutionId: 'ne-1',
+        sessionId: state.sessionId,
+        turnIndex: 2,
+        bookId: BOOK_ID,
+        bookVersion: 3,
+        data: {
+          port: 'user_ended',
+          cases: [{ caseId: 'case-1', status: 'done' }],
+          turns: 1,
+        },
+      }),
+    ]);
+  });
+
+  it('턴을 한 번도 돌리지 않고 끝내면 승인 버전이 없어 node_end 를 남기지 않는다', async () => {
+    const handler = new SopAgentHandler(fakeRuntime());
+    const state = (await firstEntry(handler))._resumeState as Record<
+      string,
+      unknown
+    >;
+    const out = handler.endMultiTurnConversation(state, 'user_ended');
+    expect((out as NodeHandlerOutput).port).toBe('user_ended');
+    expect(out).not.toHaveProperty('_sopTraceRows');
+  });
+});
+
+describe('SopAgentHandler 출력 actions (CLE-NODE-SOP-OUTPUT 「출력 케이스」)', () => {
+  it('실행 기록을 도구 · API · 호출 ID · 결과로 옮긴다', async () => {
+    const runtime = fakeRuntime();
+    const handler = new SopAgentHandler(runtime);
+    const state = (await firstEntry(handler))._resumeState as Record<
+      string,
+      unknown
+    >;
+    const base = {
+      procedureId: 'cancel_order',
+      effect: 'update' as const,
+      replayed: false,
+      outputNames: [],
+      pendingActionId: null,
+    };
+    runtime.runTurn.mockResolvedValue(
+      turnResult({
+        state: stateWith(
+          [
+            makeCase({
+              actions: [
+                {
+                  ...base,
+                  toolContractId: 'orders.cancel',
+                  callSeq: 2,
+                  api: 'cafe24 orders_cancel',
+                  mocked: false,
+                  ok: true,
+                  turn: 1,
+                },
+                {
+                  ...base,
+                  toolContractId: 'orders.cancel',
+                  callSeq: 1,
+                  api: 'cafe24 orders_cancel',
+                  mocked: true,
+                  ok: true,
+                  turn: 1,
+                },
+                {
+                  ...base,
+                  toolContractId: 'orders.refund',
+                  callSeq: 3,
+                  api: null,
+                  mocked: false,
+                  ok: false,
+                  errorClass: 'timeout',
+                  turn: 1,
+                },
+                // 이 필드들을 더하기 전에 저장한 상태의 기록
+                {
+                  ...base,
+                  toolContractId: 'orders.get',
+                  ok: false,
+                  turn: 1,
+                },
+              ],
+            }),
+          ],
+          1,
+        ),
+      }),
+    );
+
+    const out = await handler.processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    });
+
+    const [item] = resultOf(out).cases as Array<{ actions: unknown[] }>;
+    expect(item.actions).toEqual([
+      {
+        tool: 'orders.cancel',
+        api: 'cafe24 orders_cancel',
+        callId: 'ne-1:1:2',
+        outcome: 'ok',
+      },
+      {
+        tool: 'orders.cancel',
+        api: 'cafe24 orders_cancel',
+        callId: 'ne-1:1:1',
+        outcome: 'mocked',
+      },
+      {
+        tool: 'orders.refund',
+        api: '',
+        callId: 'ne-1:1:3',
+        outcome: 'timeout',
+      },
+      { tool: 'orders.get', api: '', callId: '', outcome: 'failed' },
+    ]);
   });
 });
 

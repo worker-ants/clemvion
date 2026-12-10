@@ -178,6 +178,7 @@ describe('AiTurnOrchestrator', () => {
         ExecutionStatus.WAITING_FOR_INPUT,
         nodeExec,
         { allowRetryReentry: true },
+        undefined,
       );
     });
 
@@ -206,6 +207,7 @@ describe('AiTurnOrchestrator', () => {
         ExecutionStatus.WAITING_FOR_INPUT,
         nodeExec,
         undefined,
+        undefined,
       );
     });
 
@@ -233,6 +235,7 @@ describe('AiTurnOrchestrator', () => {
         savedExecution,
         ExecutionStatus.WAITING_FOR_INPUT,
         nodeExec,
+        undefined,
         undefined,
       );
     });
@@ -501,6 +504,7 @@ describe('AiTurnOrchestrator', () => {
         ExecutionStatus.RUNNING,
         nodeExec,
         { allowRetryReentry: true },
+        undefined,
       );
       expect(driver.markNodeCancelled).toHaveBeenCalledWith(
         nodeExec,
@@ -647,6 +651,7 @@ describe('AiTurnOrchestrator', () => {
         executionId,
         nodeExec,
         undefined,
+        undefined,
       );
       expect(driver.markNodeCancelled).toHaveBeenCalledWith(
         nodeExec,
@@ -681,6 +686,7 @@ describe('AiTurnOrchestrator', () => {
       expect(driver.tryLockActiveExecutionAndSaveNodeExec).toHaveBeenCalledWith(
         executionId,
         nodeExec,
+        undefined,
         undefined,
       );
       // save 는 driver(엔진)의 원자적 트랜잭션 안에서 수행되므로 orchestrator
@@ -723,6 +729,7 @@ describe('AiTurnOrchestrator', () => {
         executionId,
         nodeExec,
         { allowRetryReentry: true },
+        undefined,
       );
       expect(driver.updateExecutionStatus).not.toHaveBeenCalled();
     });
@@ -1038,6 +1045,7 @@ describe('AiTurnOrchestrator', () => {
         ExecutionStatus.WAITING_FOR_INPUT,
         expect.objectContaining({ id: 'ne-reentry-opts' }),
         { allowRetryReentry: true },
+        undefined,
       );
     });
 
@@ -1068,7 +1076,240 @@ describe('AiTurnOrchestrator', () => {
         ExecutionStatus.RUNNING,
         expect.objectContaining({ id: 'ne-reentry-opts' }),
         { allowRetryReentry: true },
+        undefined,
       );
+    });
+  });
+
+  // CLE-SOP-EVAL-TRACE 「저장 시점」 · CLE-NODE-SOP-EXEC 「실시간 이벤트」 — 그 턴의 기록(SOP 추적)은 re-park ·
+  // 노드 마감과 같은 트랜잭션에 쓰고, 응답 이벤트는 그 저장이 커밋된 뒤에 보낸다.
+  describe('processAiResumeTurn — 턴 기록 저장 · 커밋 뒤 응답 이벤트', () => {
+    const sopNode: Partial<Node> = {
+      id: 'node-sop',
+      workflowId,
+      type: 'sop_agent',
+      category: NodeCategory.AI,
+      label: 'SOP',
+      config: {},
+    };
+    const TRACE_ROW = { type: 'llm', turnIndex: 1 };
+
+    const register = (handler: Record<string, unknown>): void => {
+      handlerRegistry.register(
+        'sop_agent',
+        {
+          validate: () => ({ valid: true, errors: [] }),
+          execute: jest.fn(),
+          processMultiTurnMessage: jest.fn(),
+          endMultiTurnConversation: jest.fn(),
+          ...handler,
+        } as unknown as NodeHandler,
+        // 등록 메타데이터는 sop_agent 컴포넌트와 같다(ai_conversation 은 런타임 출력으로 정한다).
+        { kind: 'standard' },
+      );
+    };
+
+    const waitingResult = (extra: Record<string, unknown> = {}) => ({
+      config: {},
+      output: { result: { message: '주문 번호를 알려 주세요.' } },
+      meta: { model: 'judge-model', inputTokens: 30, outputTokens: 7 },
+      status: 'waiting_for_input',
+      _resumeState: { messages: [], turnCount: 1 },
+      ...extra,
+    });
+
+    const run = (payload: unknown) =>
+      orchestrator.processAiResumeTurn(
+        { id: executionId, status: ExecutionStatus.RUNNING } as never,
+        executionId,
+        sopNode as Node,
+        contextService.createContext(executionId, workflowId),
+        { id: 'ne-sop', nodeId: 'node-sop', startedAt: new Date() } as never,
+        { messages: [], turnCount: 0 },
+        payload,
+      );
+
+    const aiMessageCalls = () =>
+      mockEventEmitter.emitExecution.mock.calls.filter(
+        (c) => c[1] === ExecutionEventType.AI_MESSAGE,
+      );
+
+    it('대기 턴은 기록을 re-park 짝 전이 트랜잭션에 넘기고, 체크포인트를 따로 먼저 저장하지 않는다', async () => {
+      register({
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(waitingResult({ _sopTraceRows: [TRACE_ROW] })),
+      });
+
+      await run({ type: 'ai_message', message: '주문 취소' });
+
+      const call = driver.updateExecutionStatus.mock.calls.find(
+        (c) => c[1] === ExecutionStatus.WAITING_FOR_INPUT,
+      )!;
+      expect(call[2]).toEqual(expect.objectContaining({ id: 'ne-sop' }));
+      expect(call[4]).toEqual(expect.any(Function));
+      // 체크포인트는 짝 전이에서 기록과 함께 저장한다.
+      expect(mockNodeExecutionRepo.save).not.toHaveBeenCalled();
+      // 기록은 넘긴 트랜잭션에서만 쓴다. 활성 트랜잭션이 아니면 넣지 않고 던진다.
+      await expect(
+        (call[4] as (m: unknown) => Promise<void>)({ queryRunner: null }),
+      ).rejects.toThrow('트랜잭션 안에서만');
+    });
+
+    it('대기 턴의 응답 · 대기 이벤트는 re-park 가 커밋된 뒤에 보낸다', async () => {
+      register({
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(waitingResult({ _sopTraceRows: [TRACE_ROW] })),
+      });
+
+      await run({ type: 'ai_message', message: '주문 취소' });
+
+      const parkOrder = driver.updateExecutionStatus.mock
+        .invocationCallOrder[0] as number;
+      const emitted = mockEventEmitter.emitExecution.mock.calls.map((c, i) => [
+        c[1],
+        mockEventEmitter.emitExecution.mock.invocationCallOrder[i],
+      ]) as Array<[string, number]>;
+      const after = (type: string) =>
+        emitted.filter(([t]) => t === type).map(([, order]) => order);
+      expect(after(ExecutionEventType.AI_MESSAGE)).toHaveLength(1);
+      expect(after(ExecutionEventType.AI_MESSAGE)[0]).toBeGreaterThan(
+        parkOrder,
+      );
+      expect(
+        after(ExecutionEventType.EXECUTION_WAITING_FOR_INPUT)[0],
+      ).toBeGreaterThan(after(ExecutionEventType.AI_MESSAGE)[0]);
+      // 고객 메시지 신호는 턴 처리 전에 나간다(이 변경과 무관한 기존 순서).
+      expect(after(ExecutionEventType.USER_MESSAGE)[0]).toBeLessThan(parkOrder);
+    });
+
+    it('re-park 가 동시 Stop 에 막히면 응답 이벤트를 보내지 않는다', async () => {
+      register({
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(waitingResult({ _sopTraceRows: [TRACE_ROW] })),
+      });
+      driver.updateExecutionStatus.mockResolvedValueOnce(false);
+
+      await expect(
+        run({ type: 'ai_message', message: '주문 취소' }),
+      ).rejects.toBeInstanceOf(ExecutionCancelledError);
+      expect(aiMessageCalls()).toHaveLength(0);
+      expect(
+        mockEventEmitter.emitExecution.mock.calls.some(
+          (c) => c[1] === ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+        ),
+      ).toBe(false);
+    });
+
+    it('대기 응답의 모델 · 누적 토큰은 출력 meta 를 먼저 쓴다', async () => {
+      register({
+        processMultiTurnMessage: jest.fn().mockResolvedValue(
+          waitingResult({
+            _resumeState: {
+              messages: [],
+              turnCount: 1,
+              model: 'config-model',
+              totalInputTokens: 1,
+              totalOutputTokens: 1,
+            },
+          }),
+        ),
+      });
+
+      await run({ type: 'ai_message', message: '주문 취소' });
+
+      expect(aiMessageCalls()[0][2]).toMatchObject({
+        metadata: { model: 'judge-model', inputTokens: 30, outputTokens: 7 },
+      });
+    });
+
+    it('기록이 없는 대기 턴은 지금처럼 체크포인트를 먼저 저장하고 짝 전이에 쓰기를 넘기지 않는다', async () => {
+      register({
+        processMultiTurnMessage: jest
+          .fn()
+          .mockResolvedValue(waitingResult({ meta: {} })),
+      });
+
+      await run({ type: 'ai_message', message: '주문 취소' });
+
+      expect(mockNodeExecutionRepo.save).toHaveBeenCalledTimes(1);
+      const call = driver.updateExecutionStatus.mock.calls.find(
+        (c) => c[1] === ExecutionStatus.WAITING_FOR_INPUT,
+      )!;
+      expect(call[4]).toBeUndefined();
+    });
+
+    it('포트로 나가는 턴은 기록을 노드 마감 트랜잭션에 넘기고 마지막 답은 커밋 뒤 · 노드 완료 앞에 보낸다', async () => {
+      register({
+        processMultiTurnMessage: jest.fn().mockResolvedValue({
+          config: {},
+          output: { result: { message: '취소했습니다.' } },
+          meta: { model: 'judge-model', inputTokens: 30, outputTokens: 7 },
+          port: 'completed',
+          status: 'ended',
+          _sopTraceRows: [TRACE_ROW, { type: 'node_end', turnIndex: 1 }],
+        }),
+      });
+
+      await run({ type: 'ai_message', message: '주문 취소' });
+
+      const lockCall =
+        driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls[0];
+      expect(lockCall[3]).toEqual(expect.any(Function));
+      const lockOrder = driver.tryLockActiveExecutionAndSaveNodeExec.mock
+        .invocationCallOrder[0] as number;
+      const aiOrder = mockEventEmitter.emitExecution.mock.invocationCallOrder[
+        mockEventEmitter.emitExecution.mock.calls.findIndex(
+          (c) => c[1] === ExecutionEventType.AI_MESSAGE,
+        )
+      ] as number;
+      const completedOrder = mockEventEmitter.emitNode.mock.invocationCallOrder[
+        mockEventEmitter.emitNode.mock.calls.findIndex(
+          (c) => c[2] === 'execution.node.completed',
+        )
+      ] as number;
+      expect(aiOrder).toBeGreaterThan(lockOrder);
+      expect(aiOrder).toBeLessThan(completedOrder);
+    });
+
+    it('포트로 나가는 턴의 마감이 동시 Stop 에 막히면 마지막 답을 보내지 않는다', async () => {
+      register({
+        processMultiTurnMessage: jest.fn().mockResolvedValue({
+          config: {},
+          output: { result: { message: '취소했습니다.' } },
+          meta: {},
+          port: 'completed',
+          status: 'ended',
+          _sopTraceRows: [TRACE_ROW],
+        }),
+      });
+      driver.tryLockActiveExecutionAndSaveNodeExec.mockResolvedValueOnce(false);
+
+      await expect(
+        run({ type: 'ai_message', message: '주문 취소' }),
+      ).rejects.toBeInstanceOf(ExecutionCancelledError);
+      expect(aiMessageCalls()).toHaveLength(0);
+    });
+
+    it('대화 종료 명령의 node_end 기록을 노드 마감 트랜잭션에 넘긴다', async () => {
+      register({
+        endMultiTurnConversation: jest.fn(() => ({
+          config: {},
+          output: {},
+          meta: {},
+          port: 'user_ended',
+          status: 'ended',
+          _sopTraceRows: [{ type: 'node_end', turnIndex: 2 }],
+        })),
+      });
+
+      await run({ type: 'ai_end_conversation' });
+
+      expect(
+        driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls[0][3],
+      ).toEqual(expect.any(Function));
     });
   });
 
@@ -1138,6 +1379,7 @@ describe('AiTurnOrchestrator', () => {
       expect(driver.tryLockActiveExecutionAndSaveNodeExec).toHaveBeenCalledWith(
         executionId,
         nodeExec,
+        undefined,
         undefined,
       );
       expect(mockNodeExecutionRepo.save).not.toHaveBeenCalled();
@@ -1325,6 +1567,10 @@ describe('AiTurnOrchestrator', () => {
       resumeState: Record<string, unknown>;
       ended: boolean;
       finalStatus?: 'FAILED';
+      hooks?: {
+        writeInTransaction?: (manager: unknown) => Promise<void>;
+        afterCommit?: () => Promise<void>;
+      };
     }>;
 
     const aiNode: Partial<Node> = {
@@ -1358,15 +1604,11 @@ describe('AiTurnOrchestrator', () => {
       return processMultiTurnMessage;
     };
 
-    const invoke = (
+    const callTurn = (
       contextKey: string,
       nodeExec: unknown,
       source?: string,
-    ): Promise<{
-      resumeState: Record<string, unknown>;
-      ended: boolean;
-      finalStatus?: 'FAILED';
-    }> =>
+    ): ReturnType<HandleAiMessageTurn> =>
       (
         orchestrator as unknown as { handleAiMessageTurn: HandleAiMessageTurn }
       ).handleAiMessageTurn(
@@ -1378,6 +1620,17 @@ describe('AiTurnOrchestrator', () => {
         nodeExec,
         source,
       );
+
+    // 호출부(re-park · 노드 마감)가 저장을 커밋한 뒤 부르는 응답 이벤트까지 돌린다.
+    const invoke = async (
+      contextKey: string,
+      nodeExec: unknown,
+      source?: string,
+    ): ReturnType<HandleAiMessageTurn> => {
+      const turn = await callTurn(contextKey, nodeExec, source);
+      await turn.hooks?.afterCommit?.();
+      return turn;
+    };
 
     // ── (B) turn 경계 cancel 가드 (node-cancellation §2.3) ──────────────────
     // AI multi-turn 은 turn 마다 park 로 세그먼트가 끝나 엔진 dispatch 루프의 노드

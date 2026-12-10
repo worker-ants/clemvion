@@ -202,7 +202,10 @@ import {
   SubWorkflowResult,
   InlineExecutionOptions,
 } from '../../nodes/core/workflow-executor.interface';
-import type { EngineDriver } from './engine-driver.interface';
+import type {
+  EngineDriver,
+  LinkedTransactionWrite,
+} from './engine-driver.interface';
 // C-1 후속 — graph/dispatch 헬퍼 타입을 leaf 모듈로 이동 (engine-driver.interface.ts ↔ 본 파일 타입 레벨 순환 해소).
 import type {
   ExecutionGraphState,
@@ -9685,6 +9688,8 @@ export class ExecutionEngineService
     // 재진입 턴은 실행이 failed 인 채로 돈다. opt-in 없이 잠그면 0행이라 살아 있는
     // spawn row 를 「동시 cancel 선점」으로 오판한다(재실패가 취소로 오분류).
     opts?: TransitionOptions,
+    // 노드 실행 저장 뒤 같은 트랜잭션에서 함께 쓰는 일(SOP 추적 이벤트). 계약은 `LinkedTransactionWrite`.
+    writeInTransaction?: LinkedTransactionWrite,
   ): Promise<boolean> {
     let persisted = false;
     await this.dataSource.transaction(async (manager) => {
@@ -9701,6 +9706,7 @@ export class ExecutionEngineService
       if (nodeExec) {
         await manager.save(NodeExecution, nodeExec);
       }
+      await writeInTransaction?.(manager);
       persisted = true;
     });
     return persisted;
@@ -9830,7 +9836,15 @@ export class ExecutionEngineService
     newStatus: ExecutionStatus,
     linkedNodeExec?: NodeExecution,
     opts?: TransitionOptions,
+    // 짝 전이 트랜잭션에서 노드 실행 저장 뒤에 함께 쓰는 일(SOP 추적 이벤트). 계약은 `LinkedTransactionWrite`.
+    writeInTransaction?: LinkedTransactionWrite,
   ): Promise<boolean> {
+    if (writeInTransaction && !linkedNodeExec) {
+      // else 분기의 조건부 UPDATE 트랜잭션에는 끼울 노드 실행 저장이 없다. 조용히 버리지 않는다.
+      throw new Error(
+        'updateExecutionStatus: writeInTransaction requires linkedNodeExec',
+      );
+    }
     assertTransition(execution.status, newStatus, opts);
     // PR2a — §8 active-running 누적 시간 추적. 모든 상태 전이의 단일 choke point.
     // RUNNING 진입(어느 세그먼트 entry point 든) → 세그먼트 시작 시각 기록(단,
@@ -9910,6 +9924,7 @@ export class ExecutionEngineService
         execution.status = newStatus;
         await manager.save(Execution, execution);
         await manager.save(NodeExecution, linkedNodeExec);
+        await writeInTransaction?.(manager);
         persisted = true;
       });
       return this.finishStatusTransition(

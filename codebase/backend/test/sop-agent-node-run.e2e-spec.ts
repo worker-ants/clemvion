@@ -17,6 +17,9 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * - 절차집 · 최신 승인 버전 조회(워크스페이스 범위)
  * - 대기 체크포인트의 JSONB 왕복. 대화 종료는 cold 재개라 체크포인트를 읽지 못하면 `RESUME_INCOMPATIBLE_STATE` 로 끝난다.
  * - 메모리 전용 필드(`principal` · `sopNodeConfig`)가 체크포인트에 남지 않는다
+ * - 포트로 나갈 때 `node_end` 추적이 마지막 노드 출력과 같은 트랜잭션으로 `sop_trace_event` 에 들어간다
+ *   (CLE-SOP-EVAL-TRACE 「저장 시점」). e2e 의 LLM 스텁은 판단 응답(JSON)을 만들지 못해 메시지 턴은 돌리지 않는다.
+ *   턴을 한 번 돈 것처럼 체크포인트의 승인 버전을 DB 에서 채운 뒤 대화를 끝낸다.
  *
  * 액터는 Owner 한 명이다. 테스트는 순서대로 돈다(`maxWorkers: 1`).
  */
@@ -244,6 +247,69 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
       sessionId: checkpoint.sessionId,
       turnCount: 0,
     });
+  }, 60_000);
+
+  it('대화를 끝내면 node_end 추적을 마지막 노드 출력과 함께 sop_trace_event 에 남긴다', async () => {
+    const book = await createBook();
+    await insertVersion(book, 1);
+    const { executionId, sopId } = await run(book);
+    expect(
+      await pollExecution(
+        executionId,
+        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
+      ),
+    ).toBe('waiting_for_input');
+
+    // 턴을 한 번 돈 체크포인트로 만든다. 승인 버전이 없으면 node_end 를 남기지 않는다.
+    const marked = await db.query<{ id: string; session_id: string }>(
+      `UPDATE node_execution
+          SET output_data = jsonb_set(output_data, '{_resumeCheckpoint,state,lastVersion}', '1')
+        WHERE execution_id = $1 AND node_id = $2 AND status = 'waiting_for_input'
+        RETURNING id, output_data->'_resumeCheckpoint'->>'sessionId' AS session_id`,
+      [executionId, sopId],
+    );
+    expect(marked.rowCount).toBe(1);
+    const { id: nodeExecutionId, session_id: sessionId } = marked.rows[0];
+    const before = await db.query(
+      'SELECT 1 FROM sop_trace_event WHERE execution_id = $1',
+      [executionId],
+    );
+    expect(before.rowCount).toBe(0);
+
+    const ended = await request(BASE_URL)
+      .post(`/api/external/executions/${executionId}/interact`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
+      .send({ command: 'end_conversation', nodeId: sopId });
+    expect(ended.status).toBe(202);
+    expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
+      'completed',
+    );
+
+    const done = await nodeRow(executionId, sopId);
+    expect(done.status).toBe('completed');
+    expect((done.output_data as Record<string, unknown>).port).toBe(
+      'user_ended',
+    );
+    const rows = await db.query<Record<string, unknown>>(
+      `SELECT workspace_id, node_execution_id, node_id, session_id, turn_index, case_id,
+              book_id, book_version, type, data
+         FROM sop_trace_event WHERE execution_id = $1 ORDER BY id`,
+      [executionId],
+    );
+    expect(rows.rows).toEqual([
+      {
+        workspace_id: ws,
+        node_execution_id: nodeExecutionId,
+        node_id: sopId,
+        session_id: sessionId,
+        turn_index: 1,
+        case_id: null,
+        book_id: book,
+        book_version: 1,
+        type: 'node_end',
+        data: { port: 'user_ended', cases: [], turns: 0 },
+      },
+    ]);
   }, 60_000);
 
   it('승인 버전이 없으면 대기 없이 SOP_BOOK_NOT_APPROVED 로 error 포트를 나간다', async () => {

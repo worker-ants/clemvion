@@ -1,11 +1,13 @@
 import type { SopAgentEndReason } from '@workflow/ai-end-reason';
 import type {
+  SopActionRecord,
   SopCase,
   SopCaseValue,
   SopHandoffResult,
   SopTraceEvent,
   SopTurnResult,
 } from '../../../modules/sop/runner';
+import { sopToolCallId } from '../../../modules/sop/runner';
 import type {
   LlmCallRecord,
   TurnDebugEntry,
@@ -25,13 +27,22 @@ import {
   type SopChatMessage,
 } from './sop-agent-state';
 
+/** `output.result.cases[].actions[]`. 실행한 action 하나 */
+interface SopActionOutput {
+  tool: string;
+  api: string;
+  callId: string;
+  /** `ok` · `mocked` 또는 실패 분류(`errorClass`) */
+  outcome: string;
+}
+
 /** `output.result` 의 요청 건 */
 interface SopCaseOutput {
   caseId: string;
   concept: string;
   procedure: string | null;
   status: string;
-  actions: unknown[];
+  actions: SopActionOutput[];
   values: Record<string, { value: unknown; source: string }>;
 }
 
@@ -42,6 +53,7 @@ interface SopHandoffOutput {
   values: Record<string, { value: unknown; source: string }>;
   pendingAction: {
     tool: string;
+    api: string;
     args: Record<string, { value: unknown; source: string }>;
     level: string;
     raisedBy?: string;
@@ -63,6 +75,8 @@ interface SopAgentResult {
 
 /** 대기 · 종결 출력을 만드는 데 쓰는 노드 상태. 턴 사이에는 `_resumeState` 와 체크포인트로 이어진다. */
 export interface SopSession {
+  /** 이 세션을 돌리는 노드 실행. 출력의 `actions[].callId` 를 만든다 */
+  nodeExecutionId: string;
   checkpoint: SopCheckpoint;
   messages: SopChatMessage[];
   /** 마지막 턴의 판단용 모델. 턴을 돌리지 않았으면 설정 값 */
@@ -97,6 +111,7 @@ export function advanceSession(
         -SOP_TURN_DEBUG_HISTORY_LIMIT,
       ),
     },
+    nodeExecutionId: session.nodeExecutionId,
     messages: session.messages,
     judgmentModel: usage.judgmentModel ?? session.judgmentModel,
   };
@@ -151,7 +166,9 @@ export function buildResult(
     turnCount: state.counters.turns,
     message: args.message,
     messages: session.messages,
-    cases: state.cases.map((item) => caseOutput(item, args.portExit)),
+    cases: state.cases.map((item) =>
+      caseOutput(item, args.portExit, session.nodeExecutionId),
+    ),
     handoff: args.handoff ? handoffOutput(args.handoff) : null,
     principal: args.principal,
   };
@@ -159,16 +176,56 @@ export function buildResult(
 
 /**
  * 요청 건 하나의 출력. 포트로 나갈 때 `idle` 은 `done` 으로 바꾼다. 처리 넘김의 `handed_off` 는 runner 가 이미 상태에
- * 남겼다. 실행한 action 목록(`actions`)은 아직 싣지 않는다.
+ * 남겼다. 실행한 action 은 runner 기록 순서대로 싣는다.
  */
-function caseOutput(item: SopCase, portExit: boolean): SopCaseOutput {
+function caseOutput(
+  item: SopCase,
+  portExit: boolean,
+  nodeExecutionId: string,
+): SopCaseOutput {
   return {
     caseId: item.id,
     concept: item.concept,
     procedure: item.procedureId ?? item.completedProcedureId,
-    status: portExit && item.status === 'idle' ? 'done' : item.status,
-    actions: [],
+    status: caseStatusOutput(item, portExit),
+    actions: item.actions.map((record) =>
+      actionOutput(record, nodeExecutionId),
+    ),
     values: valuesOutput(item.values),
+  };
+}
+
+/** 출력 · `node_end` 추적에 싣는 요청 건 상태. 포트로 나갈 때 `idle` 은 `done` 이다. */
+export function caseStatusOutput(
+  item: SopCase,
+  portExit: boolean,
+): SopCase['status'] {
+  return portExit && item.status === 'idle' ? 'done' : item.status;
+}
+
+/**
+ * 실행 기록 하나의 출력([출력 케이스](CLE-NODE-SOP-OUTPUT#출력-케이스)). 성공이면 `ok`, dry-run 의 모의 응답이면
+ * `mocked`, 실패면 에러 분류다. 만든 대상 ID(`id`)는 실행 기록에 없어 싣지 않는다.
+ *
+ * `callId` 는 runner 가 남긴 호출 순번과 턴으로 만든다(`tool_call` 추적 이벤트의 값과 같다). `api` 는 runner 가
+ * 남긴 값이다. 그 필드들이 생기기 전에 저장한 상태의 기록에는 없어 빈 문자열로 둔다.
+ */
+function actionOutput(
+  record: SopActionRecord,
+  nodeExecutionId: string,
+): SopActionOutput {
+  return {
+    tool: record.toolContractId,
+    api: record.api ?? '',
+    callId:
+      record.callSeq === undefined
+        ? ''
+        : sopToolCallId(nodeExecutionId, record.turn, record.callSeq),
+    outcome: record.ok
+      ? record.mocked
+        ? 'mocked'
+        : 'ok'
+      : (record.errorClass ?? 'failed'),
   };
 }
 
@@ -193,6 +250,7 @@ function handoffOutput(handoff: SopHandoffResult): SopHandoffOutput {
     pendingAction: pending
       ? {
           tool: pending.toolContractId,
+          api: pending.api ?? '',
           args: Object.fromEntries(
             Object.entries(pending.params).map(([name, param]) => [
               name,
