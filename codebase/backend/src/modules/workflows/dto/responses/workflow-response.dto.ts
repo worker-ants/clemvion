@@ -85,6 +85,14 @@ export class CanvasSaveResultDto {
   /** 저장 후 엣지 배열 */
   @ApiProperty({ type: () => [EdgeDto] })
   edges: EdgeDto[];
+
+  /**
+   * 저장한 뒤 판정한 백엔드 전용 그래프 경고. 심각도는 `warning` 뿐이고 저장을 막지 않는다. 지금은 SOP 에이전트 노드의 네 규칙
+   * (`sop_agent:*`)이다. 없으면 빈 배열이다. 캔버스가 평가하는 규칙과 AI 에이전트 노드의 도구 payload 예산 경고는 싣지
+   * 않는다. 전체 목록은 `GET /workflows/:id/graph-warnings` 가 준다.
+   */
+  @ApiProperty({ type: () => [GraphWarningResultDto] })
+  graphWarnings: GraphWarningResultDto[];
 }
 
 // 비우는 규칙: CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」.
