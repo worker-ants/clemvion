@@ -106,7 +106,8 @@ export interface SopLlmAdapterClock {
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
 }
 
-const REAL_CLOCK: SopLlmAdapterClock = {
+/** 운영 시계. 테스트가 직접 쓰도록 export 하지만 `index.ts` 공개 export 에는 넣지 않는다. */
+export const REAL_CLOCK: SopLlmAdapterClock = {
   now: () => performance.now(),
   sleep: (ms, signal) =>
     new Promise<void>((resolve, reject) => {
@@ -125,6 +126,15 @@ const REAL_CLOCK: SopLlmAdapterClock = {
       signal?.addEventListener('abort', onAbort, { once: true });
     }),
 };
+
+/** chat 시도 하나의 기록에 필요한 값 */
+interface AttemptTrace {
+  scope: SopLlmScope;
+  callIndex: number;
+  params: ChatParams;
+  startedAt: Date;
+  started: number;
+}
 
 type Role = 'judgment' | 'compose';
 
@@ -180,7 +190,7 @@ class CallMeta {
             },
           }
         : {}),
-      durationMs: Math.max(0, Math.round(this.clock.now() - this.startedAt)),
+      durationMs: elapsedMs(this.clock, this.startedAt),
       ...(this.finish !== undefined ? { finish: this.finish } : {}),
       ...(this.callIndex !== undefined ? { callIndex: this.callIndex } : {}),
       ...extra,
@@ -316,51 +326,22 @@ export class SopLlmAdapter implements SopLlmPort {
       throwIfAborted(scope.signal);
       const callIndex = this.nextCallIndex(scope.turnIndex);
       meta.callIndex = callIndex;
-      const startedAt = new Date();
-      const started = this.clock.now();
-      let failure: SopLlmFailure & { status?: number };
-      let responsePayload: unknown;
-      try {
-        const result = await this.llm.chat(config, params, context, opts);
-        meta.addResult(result);
-        responsePayload = result;
-        if (result.content !== null && result.content.trim() !== '') {
-          this.record(scope, callIndex, params, result, startedAt, started);
-          return result;
-        }
-        failure = {
-          kind: 'empty_reply',
-          retryAfterMs: null,
-          finishReason: result.finishReason,
-        };
-      } catch (err) {
-        if (scope.signal?.aborted) {
-          this.record(
-            scope,
-            callIndex,
-            params,
-            abortedPayload(),
-            startedAt,
-            started,
-          );
-          throw new SopTurnAbortedError();
-        }
-        failure = classifySopLlmError(err);
-        responsePayload = {
-          error: {
-            kind: failure.kind,
-            ...(failure.status !== undefined ? { status: failure.status } : {}),
-          },
-        };
-      }
-      this.record(
+      const trace: AttemptTrace = {
         scope,
         callIndex,
         params,
-        responsePayload,
-        startedAt,
-        started,
+        startedAt: new Date(),
+        started: this.clock.now(),
+      };
+      const outcome = await this.attemptOnce(
+        config,
+        context,
+        opts,
+        meta,
+        trace,
       );
+      if ('result' in outcome) return outcome.result;
+      const { failure } = outcome;
       const used = retries.get(failure.kind) ?? 0;
       const wait =
         attempt < SOP_LLM_MAX_ATTEMPTS
@@ -383,6 +364,51 @@ export class SopLlmAdapter implements SopLlmPort {
         }
       }
     }
+  }
+
+  /**
+   * chat 시도 하나를 하고 호출 기록을 남긴다. 성공이면 결과를, 재시도 판정 대상 실패면 실패를 돌려준다.
+   * 취소 신호가 끊겼으면 기록한 뒤 `SopTurnAbortedError` 를 던진다.
+   */
+  private async attemptOnce(
+    config: ModelConfig,
+    context: LlmCallContext,
+    opts: LlmCallOptions,
+    meta: CallMeta,
+    trace: AttemptTrace,
+  ): Promise<
+    { result: ChatResult } | { failure: SopLlmFailure & { status?: number } }
+  > {
+    let failure: SopLlmFailure & { status?: number };
+    let responsePayload: unknown;
+    try {
+      const result = await this.llm.chat(config, trace.params, context, opts);
+      meta.addResult(result);
+      responsePayload = result;
+      if (result.content !== null && result.content.trim() !== '') {
+        this.record(trace, result);
+        return { result };
+      }
+      failure = {
+        kind: 'empty_reply',
+        retryAfterMs: null,
+        finishReason: result.finishReason,
+      };
+    } catch (err) {
+      if (trace.scope.signal?.aborted) {
+        this.record(trace, abortedPayload());
+        throw new SopTurnAbortedError();
+      }
+      failure = classifySopLlmError(err);
+      responsePayload = {
+        error: {
+          kind: failure.kind,
+          ...(failure.status !== undefined ? { status: failure.status } : {}),
+        },
+      };
+    }
+    this.record(trace, responsePayload);
+    return { failure };
   }
 
   /** 역할의 모델 설정과 모델 ID. 턴 안에서는 한 번만 읽는다. 설정을 읽지 못하면 `auth`(상담 설정 문제)로 던진다. */
@@ -434,28 +460,28 @@ export class SopLlmAdapter implements SopLlmPort {
     return index;
   }
 
-  private record(
-    scope: SopLlmScope,
-    callIndex: number,
-    params: ChatParams,
-    responsePayload: unknown,
-    startedAt: Date,
-    started: number,
-  ): void {
+  private record(trace: AttemptTrace, responsePayload: unknown): void {
     if (!this.options.onCallRecord) return;
-    const durationMs = Math.max(0, Math.round(this.clock.now() - started));
+    const durationMs = elapsedMs(this.clock, trace.started);
     this.options.onCallRecord({
-      turnIndex: scope.turnIndex,
-      callIndex,
+      turnIndex: trace.scope.turnIndex,
+      callIndex: trace.callIndex,
       record: {
-        requestPayload: params,
+        requestPayload: trace.params,
         responsePayload,
         durationMs,
-        startedAt: startedAt.toISOString(),
-        finishedAt: new Date(startedAt.getTime() + durationMs).toISOString(),
+        startedAt: trace.startedAt.toISOString(),
+        // 종료 시각은 벽시계가 아니라 단조 시계로 잰 경과 시간을 시작 시각에 더해 만든다.
+        finishedAt: new Date(
+          trace.startedAt.getTime() + durationMs,
+        ).toISOString(),
       },
     });
   }
+}
+
+function elapsedMs(clock: SopLlmAdapterClock, start: number): number {
+  return Math.max(0, Math.round(clock.now() - start));
 }
 
 function messages(prompt: SopPrompt, input: string): ChatMessage[] {

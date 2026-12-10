@@ -35,6 +35,8 @@ export class FakeLlmService implements SopLlmChatService {
   readonly resolved: { id: string | undefined; workspaceId: string }[] = [];
   readonly calls: FakeChatCall[] = [];
   replies: Reply[] = [];
+  /** 주면 모델 설정을 읽을 때 이 에러로 실패한다 */
+  resolveError: Error | null = null;
   /** chat 이 불릴 때 함께 할 일(취소 신호 끊기 등) */
   onChat: ((call: FakeChatCall) => void) | null = null;
 
@@ -56,6 +58,7 @@ export class FakeLlmService implements SopLlmChatService {
     workspaceId: string,
   ): Promise<ModelConfig> {
     this.resolved.push({ id: llmConfigId, workspaceId });
+    if (this.resolveError) return Promise.reject(this.resolveError);
     const id = llmConfigId?.trim() ? llmConfigId : this.defaultConfigId;
     const config = id ? this.configs.get(id) : undefined;
     if (!config) {

@@ -1,4 +1,8 @@
-import type { LlmService } from '../../llm/llm.service';
+import { Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { LlmModule } from '../../llm/llm.module';
+import { LlmService } from '../../llm/llm.service';
+import { SopLlmModule } from './sop-llm.module';
 import { SopLlmAdapter } from './sop-llm.adapter';
 import { SopLlmAdapterFactory } from './sop-llm.adapter.factory';
 import { chatResult, FakeLlmService } from './__tests__/fake-llm-service';
@@ -36,5 +40,26 @@ describe('SopLlmAdapterFactory', () => {
     expect(response.result.primary).toBeNull();
     expect(response.meta.promptVersion).toBe('sop.classify.list_pick.single@1');
     expect(llm.calls).toHaveLength(1);
+  });
+
+  it('SopLlmModule 이 LlmService 를 주입해 팩토리를 내보낸다', async () => {
+    const llm = new FakeLlmService();
+    @Module({
+      providers: [{ provide: LlmService, useValue: llm }],
+      exports: [LlmService],
+    })
+    class FakeLlmModule {}
+    const moduleRef = await Test.createTestingModule({
+      imports: [SopLlmModule],
+    })
+      .overrideModule(LlmModule)
+      .useModule(FakeLlmModule)
+      .compile();
+
+    const factory = moduleRef.get(SopLlmAdapterFactory);
+    expect(factory.create({ judgment: { llmConfigId: null } })).toBeInstanceOf(
+      SopLlmAdapter,
+    );
+    await moduleRef.close();
   });
 });

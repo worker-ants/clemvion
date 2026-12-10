@@ -9,6 +9,7 @@ import type {
 import { SopLlmProviderError } from '../runner/sop-runner.ports';
 import { SopTurnAbortedError } from '../runner/sop-turn-runtime';
 import {
+  REAL_CLOCK,
   SopLlmAdapter,
   type SopLlmAdapterOptions,
   type SopLlmCallRecordEvent,
@@ -414,6 +415,29 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
     expect(env.llm.calls).toHaveLength(4);
   });
 
+  it('분류가 섞여도 chat 은 SOP_LLM_MAX_ATTEMPTS(3) 회까지만 부른다', async () => {
+    const mixed = setup();
+    mixed.llm.replies = [
+      new Error('Request timed out after 60000ms'),
+      providerError(503),
+      providerError(503),
+      chatResult(NONE_JSON),
+    ];
+    expect(await failure(mixed)).toMatchObject({ kind: 'unavailable' });
+    expect(mixed.llm.calls).toHaveLength(3);
+    expect(mixed.sleeps).toEqual([1000]);
+
+    const limited = setup();
+    limited.llm.replies = [
+      providerError(429, 'rate limit', { headers: { 'retry-after': '1' } }),
+      new Error('Request timed out after 60000ms'),
+      new Error('Request timed out after 60000ms'),
+      chatResult(NONE_JSON),
+    ];
+    expect(await failure(limited)).toMatchObject({ kind: 'timeout' });
+    expect(limited.llm.calls).toHaveLength(3);
+  });
+
   it('던지는 에러 메시지에 제공자 원문을 넣지 않는다', async () => {
     const env = setup();
     env.llm.replies = [providerError(401, 'invalid key sk-secret-123')];
@@ -683,5 +707,77 @@ describe('SopLlmAdapter — 프롬프트', () => {
     expect(system.content).toMatch(/reason.*Korean/s);
     expect(user.content).toContain('국내 주소인가?');
     expect(user.content).toContain('서울시 강남구');
+  });
+});
+
+describe('SopLlmAdapter — 모델 설정 조회 실패', () => {
+  async function failureOf(error: Error) {
+    const env = setup();
+    env.llm.resolveError = error;
+    const thrown = await env.adapter
+      .classify(classifyRequest, scope())
+      .catch((err: unknown) => err);
+    return { env, thrown };
+  }
+
+  it('400 · 404 는 auth(상담 설정 문제)로 바꿔 던진다', async () => {
+    for (const status of [400, 404]) {
+      const { env, thrown } = await failureOf(providerError(status, 'cfg'));
+      expect(thrown).toBeInstanceOf(SopLlmProviderError);
+      expect(thrown).toMatchObject({ kind: 'auth' });
+      expect(env.llm.calls).toHaveLength(0);
+    }
+  });
+
+  it('500 이나 상태 없는 에러는 원본 그대로 던진다', async () => {
+    const server = providerError(500, 'db down');
+    expect((await failureOf(server)).thrown).toBe(server);
+    const plain = new Error('connection reset');
+    expect((await failureOf(plain)).thrown).toBe(plain);
+  });
+});
+
+describe('REAL_CLOCK', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('now 는 단조 시각을 돌려준다', () => {
+    const first = REAL_CLOCK.now();
+    expect(REAL_CLOCK.now()).toBeGreaterThanOrEqual(first);
+  });
+
+  it('sleep 은 시간이 지나면 해소하고 신호 리스너를 떼어 둔다', async () => {
+    jest.useFakeTimers();
+    const controller = new AbortController();
+    const remove = jest.spyOn(controller.signal, 'removeEventListener');
+    let done = false;
+    const pending = REAL_CLOCK.sleep(1000, controller.signal).then(() => {
+      done = true;
+    });
+    await jest.advanceTimersByTimeAsync(999);
+    expect(done).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    await pending;
+    expect(done).toBe(true);
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
+
+  it('대기 중 신호가 끊기면 reject 하고 타이머를 정리한다', async () => {
+    jest.useFakeTimers();
+    const controller = new AbortController();
+    const pending = REAL_CLOCK.sleep(1000, controller.signal);
+    const assertion = expect(pending).rejects.toThrow('aborted');
+    controller.abort();
+    await assertion;
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('이미 끊긴 신호면 타이머 없이 바로 reject 한다', async () => {
+    jest.useFakeTimers();
+    const controller = new AbortController();
+    controller.abort();
+    await expect(REAL_CLOCK.sleep(1000, controller.signal)).rejects.toThrow(
+      'aborted',
+    );
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
