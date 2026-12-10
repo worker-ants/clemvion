@@ -434,7 +434,7 @@ export class SopLlmAdapter implements SopLlmPort {
         scope.workspaceId,
       );
     } catch (err) {
-      if (isClientError(err)) {
+      if (isConfigMissingError(err)) {
         throw new SopLlmProviderError(
           'auth',
           'SOP LLM 모델 설정을 읽지 못했습니다',
@@ -514,7 +514,7 @@ function providerErrorMessage(
 }
 
 /** 모델 설정이 없거나(404) 기본 설정이 없다(400). DB 장애 같은 다른 에러는 그대로 던진다. */
-function isClientError(err: unknown): boolean {
+function isConfigMissingError(err: unknown): boolean {
   const status = classifySopLlmError(err).status;
-  return status !== undefined && status >= 400 && status < 500;
+  return status === 400 || status === 404;
 }

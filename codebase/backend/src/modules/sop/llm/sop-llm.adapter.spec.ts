@@ -729,9 +729,13 @@ describe('SopLlmAdapter — 모델 설정 조회 실패', () => {
     }
   });
 
-  it('500 이나 상태 없는 에러는 원본 그대로 던진다', async () => {
-    const server = providerError(500, 'db down');
-    expect((await failureOf(server)).thrown).toBe(server);
+  it('400 · 404 가 아닌 4xx, 500, 상태 없는 에러는 원본 그대로 던진다', async () => {
+    for (const status of [401, 403, 429, 500]) {
+      const error = providerError(status, 'cfg');
+      const { env, thrown } = await failureOf(error);
+      expect(thrown).toBe(error);
+      expect(env.llm.calls).toHaveLength(0);
+    }
     const plain = new Error('connection reset');
     expect((await failureOf(plain)).thrown).toBe(plain);
   });

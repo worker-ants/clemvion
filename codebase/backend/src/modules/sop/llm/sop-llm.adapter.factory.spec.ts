@@ -56,10 +56,34 @@ describe('SopLlmAdapterFactory', () => {
       .useModule(FakeLlmModule)
       .compile();
 
-    const factory = moduleRef.get(SopLlmAdapterFactory);
-    expect(factory.create({ judgment: { llmConfigId: null } })).toBeInstanceOf(
-      SopLlmAdapter,
-    );
-    await moduleRef.close();
+    try {
+      llm.addConfig('judge-cfg');
+      llm.replies = [chatResult('{"primary":"NONE"}')];
+      const adapter = moduleRef
+        .get(SopLlmAdapterFactory)
+        .create({ judgment: { llmConfigId: 'judge-cfg' } });
+      expect(adapter).toBeInstanceOf(SopLlmAdapter);
+
+      await adapter.classify(
+        {
+          purpose: 'list_pick',
+          utterance: '첫 번째요',
+          history: [],
+          candidates: [{ id: 'a', label: 'A' }],
+          multi: false,
+        },
+        {
+          workspaceId: 'ws-1',
+          workflowId: 'wf-1',
+          executionId: 'ex-1',
+          nodeId: 'node-1',
+          nodeExecutionId: 'nx-1',
+          turnIndex: 1,
+        },
+      );
+      expect(llm.calls).toHaveLength(1);
+    } finally {
+      await moduleRef.close();
+    }
   });
 });
