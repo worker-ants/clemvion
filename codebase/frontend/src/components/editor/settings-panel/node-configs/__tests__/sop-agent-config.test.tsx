@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -174,6 +175,16 @@ async function bookSelect() {
   return select;
 }
 
+/** 서비스별 통합 목록 요청 세 건이 모두 끝나고 쿼리 캐시에 반영될 때까지 기다린다. */
+async function integrationListsSettled() {
+  await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
+  await act(async () => {
+    await Promise.allSettled(
+      listIntegrationsMock.mock.results.map((r) => r.value),
+    );
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   useLocaleStore.setState({ locale: "ko" });
@@ -343,8 +354,7 @@ describe("SopAgentConfig — 연결 묶음", () => {
     renderPanel();
     const select = await bookSelect();
     // 서비스별 통합 목록이 먼저 도착해야 채울 수 있다.
-    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await integrationListsSettled();
 
     fireEvent.change(select, { target: { value: "book-cs" } });
 
@@ -362,8 +372,7 @@ describe("SopAgentConfig — 연결 묶음", () => {
     });
     renderPanel();
     const select = await bookSelect();
-    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await integrationListsSettled();
 
     fireEvent.change(select, { target: { value: "book-cs" } });
 
@@ -379,8 +388,7 @@ describe("SopAgentConfig — 연결 묶음", () => {
       connections: { cafe24: "c-kept", makeshop: "m-kept" },
     });
     const select = await bookSelect();
-    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await integrationListsSettled();
 
     fireEvent.change(select, { target: { value: "book-cs" } });
 
@@ -388,6 +396,30 @@ describe("SopAgentConfig — 연결 묶음", () => {
       cafe24: "c-kept",
       makeshop: "m-kept",
     });
+  });
+
+  it("통합 목록이 아직 도착하지 않았으면 절차집을 골라도 연결을 채우지 않아요", async () => {
+    listIntegrationsMock.mockImplementation(() => new Promise(() => {}));
+    renderPanel();
+    const select = await bookSelect();
+    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    expect(latestConfig.procedureBookId).toBe("book-cs");
+    expect(latestConfig.connections).toBeUndefined();
+  });
+
+  it("통합 목록 요청이 실패했으면 절차집을 골라도 연결을 채우지 않아요", async () => {
+    listIntegrationsMock.mockRejectedValue(new Error("boom"));
+    renderPanel();
+    const select = await bookSelect();
+    await integrationListsSettled();
+
+    fireEvent.change(select, { target: { value: "book-cs" } });
+
+    expect(latestConfig.procedureBookId).toBe("book-cs");
+    expect(latestConfig.connections).toBeUndefined();
   });
 
   it("연결 칸에서 통합을 고르고 비울 수 있어요", async () => {
