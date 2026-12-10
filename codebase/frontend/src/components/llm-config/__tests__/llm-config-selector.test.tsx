@@ -114,6 +114,42 @@ describe("LlmConfigSelector", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("replaces the empty option label and hides the no-default hint when emptyOptionLabel is given", async () => {
+    // SOP 에이전트 노드의 응답 작성용 모델 설정처럼 빈 값이 "워크스페이스 기본"이 아니라
+    // "다른 필드 값을 따른다"는 뜻일 때 쓴다(CLE-NODE-SOP-CONFIG 「설정 필드」 replyLlmConfigId).
+    (modelConfigsApi.list as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { ...baseConfig, id: "c1", name: "Custom", isDefault: false },
+    ]);
+
+    wrap(
+      <LlmConfigSelector
+        value=""
+        onChange={vi.fn()}
+        emptyOptionLabel="Use the decision model config"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("option")).toHaveLength(2);
+    });
+    const options = screen.getAllByRole("option") as HTMLOptionElement[];
+    expect(options[0].value).toBe("");
+    expect(options[0].textContent).toBe("Use the decision model config");
+    expect(
+      screen.queryByText(/workspace default LLM|워크스페이스 기본 LLM/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it("links the label to the select so the field has an accessible name", async () => {
+    (modelConfigsApi.list as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+
+    wrap(<LlmConfigSelector value="" onChange={vi.fn()} label="Decision model config" />);
+
+    expect(
+      screen.getByRole("combobox", { name: "Decision model config" }),
+    ).toBeInTheDocument();
+  });
+
   it("does not flash the no-default hint while the query is still loading", async () => {
     // 쿼리가 영원히 pending 상태인 상황 — isLoading=true 동안 hint 가
     // 깜빡이지 않아야 한다.
