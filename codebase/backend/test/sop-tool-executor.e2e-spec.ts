@@ -34,8 +34,8 @@ import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 /**
- * SOP 도구 실행기 0단계를 실제 Postgres · 실제 실행 층 · 가짜 HTTP 쇼핑몰 서버로 확인한다(NERV Task CLE-T-M8YBBM,
- * 스펙 CLE-SOP-TOOL · CLE-SOP-TOOL-STEPS · CLE-SOP-TOOL-CALL).
+ * SOP 도구 실행기 0단계를 실제 Postgres · 실제 실행 층 · 가짜 HTTP 쇼핑몰 서버로 확인한다(NERV Task CLE-T-M8YBBM ·
+ * CLE-T-TZSGP3, 스펙 CLE-SOP-TOOL · CLE-SOP-TOOL-STEPS · CLE-SOP-TOOL-CALL · CLE-SOP-TOOL-OWNER).
  *
  * 단위 스펙은 저장소 · 실행 층을 mock 으로 바꾼다. 그래서 다음은 여기서만 본다.
  *
@@ -57,7 +57,10 @@ interface Hit {
   body: string;
 }
 
-/** 가짜 쇼핑몰. 주문은 회원마다 나뉘고 남의 주문은 없는 주문과 같은 404 다. */
+/**
+ * 가짜 쇼핑몰. 주문 조회에 `member` 쿼리가 있으면 회원으로 걸러 남의 주문을 없는 주문과 같은 404 로 답한다.
+ * 쿼리가 없으면 서버 자격 증명만 보는 API 처럼 누구의 주문이든 돌려준다. 그때 소유자는 실행기가 확인한다.
+ */
 function startShop(): Promise<{ server: Server; hits: Hit[]; origin: string }> {
   const hits: Hit[] = [];
   // `ONCE-409` 는 처음 한 번만 409 로 거절하고 그 뒤로는 늦게 받는다.
@@ -88,17 +91,32 @@ function startShop(): Promise<{ server: Server; hits: Hit[]; origin: string }> {
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(payload));
       };
+      if (req.method === 'GET' && url.pathname === '/orders') {
+        send(200, {
+          orders: Object.entries(orders).map(([id, o]) => ({
+            id,
+            member: o.member,
+            status: o.status,
+          })),
+        });
+        return;
+      }
       const lookup = /^\/orders\/([^/]+)$/.exec(url.pathname);
       if (req.method === 'GET' && lookup) {
         const id = decodeURIComponent(lookup[1]);
         const order = orders[id];
         const member = url.searchParams.get('member');
-        if (!order || order.member !== member) {
+        if (!order || (member !== null && order.member !== member)) {
           send(404, { error: 'order not found' });
           return;
         }
         send(200, {
-          order: { id, status: order.status, member, card: '4111-xxxx' },
+          order: {
+            id,
+            status: order.status,
+            member: order.member,
+            card: '4111-xxxx',
+          },
         });
         return;
       }
@@ -174,8 +192,10 @@ const TOOLS = [
       output: { returnId: 'id' },
     },
   },
+  // 아래 셋은 회원으로 거르지 않는 API 다. 스펙 CLE-SOP-TOOL 「0단계 완료 확인」의 orders.get · orders.createReturn 과
+  // 같은 모양이고 목록 계약을 하나 더한다.
   {
-    id: 'owned_lookup',
+    id: 'orders.get',
     type: 'read',
     access: 'owner',
     owner: { class: 'order', via: 'orderId' },
@@ -190,6 +210,45 @@ const TOOLS = [
       params: { path: { id: '$input.orderId' } },
       output: { status: 'order.status' },
       owner: { path: 'order.member' },
+    },
+  },
+  {
+    id: 'orders.createReturn',
+    type: 'create',
+    access: 'owner',
+    owner: { class: 'order', via: 'orderId' },
+    requiredRoles: [],
+    input: { orderId: { kind: 'string' }, reason: { kind: 'string' } },
+    output: { returnId: { kind: 'string' } },
+    returns: 'data',
+    binding: {
+      service: 'http',
+      method: 'POST',
+      path: '/orders/{id}/returns',
+      params: {
+        path: { id: '$input.orderId' },
+        body: { reason: '$input.reason' },
+      },
+      output: { returnId: 'id' },
+      owner: { check: 'orders.get', params: { orderId: '$input.orderId' } },
+    },
+  },
+  {
+    id: 'orders.list',
+    type: 'read',
+    access: 'owner',
+    requiredRoles: [],
+    input: {},
+    output: {},
+    rows: { orderId: { kind: 'string' }, status: { kind: 'string' } },
+    returns: 'data',
+    binding: {
+      service: 'http',
+      method: 'GET',
+      path: '/orders',
+      output: {},
+      rows: { path: 'orders', fields: { orderId: 'id', status: 'status' } },
+      owner: { path: 'member' },
     },
   },
 ];
@@ -506,12 +565,187 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
     expect(shop.hits).toHaveLength(0);
   });
 
-  it('blocks owner contracts until ownership checks exist', async () => {
-    const result = failure(
-      await executor.call(call({ contractId: 'owned_lookup' })),
-    );
-    expect(result.code).toBe('SOP_TOOL_BINDING_INVALID');
-    expect(shop.hits).toHaveLength(0);
+  describe('ownership (REQ-SOPTOOL-029 ~ 032 · 034)', () => {
+    it("reads the caller's own order once and checks the owner in the response", async () => {
+      const c = call({
+        contractId: 'orders.get',
+        nodeExecutionId: await newNodeExecution(),
+      });
+      const result = await executor.call(c);
+      expect(result).toMatchObject({
+        ok: true,
+        output: { status: 'paid' },
+        owner: { required: true, method: 'path', result: 'matched' },
+        calls: [{ purpose: 'main', outcome: 'response', status: 200 }],
+      });
+      expect(JSON.stringify(result)).not.toContain('member-1');
+      expect(shop.hits.map((h) => `${h.method} ${h.url}`)).toEqual([
+        'GET /orders/A-1',
+      ]);
+      const logs = await db.query<{ status: string }>(
+        `SELECT status FROM integration_usage_log WHERE node_execution_id = $1`,
+        [c.nodeExecutionId],
+      );
+      expect(logs.rows).toEqual([{ status: 'success' }]);
+    });
+
+    it("answers another member's order exactly like a missing one", async () => {
+      const other = failure(
+        await executor.call(
+          call({
+            contractId: 'orders.get',
+            args: { orderId: { value: 'B-1', source: 'user' } },
+          }),
+        ),
+      );
+      const missing = failure(
+        await executor.call(
+          call({
+            contractId: 'orders.get',
+            args: { orderId: { value: 'Z-9', source: 'user' } },
+          }),
+        ),
+      );
+      expect(other).toMatchObject({
+        errorClass: 'not_found',
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { result: 'mismatched' },
+      });
+      expect(other).not.toHaveProperty('output');
+      for (const r of [other, missing]) {
+        expect(r).not.toHaveProperty('sourceCode');
+        expect(r).not.toHaveProperty('retryAfterMs');
+      }
+      expect([missing.errorClass, missing.code, missing.message]).toEqual([
+        other.errorClass,
+        other.code,
+        other.message,
+      ]);
+      // 남의 주문 응답(카드 번호 포함)은 버려서 결과 어디에도 없다.
+      expect(JSON.stringify(other)).not.toContain('4111');
+    });
+
+    it("drops other members' rows from a list and counts them", async () => {
+      const result = await executor.call(
+        call({ contractId: 'orders.list', args: {} }),
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        output: {
+          rows: [
+            { orderId: 'A-1', status: 'paid' },
+            { orderId: 'A/100', status: 'shipped' },
+          ],
+        },
+        droppedRows: 1,
+        owner: { required: true, method: 'path', result: 'mismatched' },
+      });
+      expect(JSON.stringify(result)).not.toContain('B-1');
+    });
+
+    it("checks the owner before a write and sends nothing for another member's order", async () => {
+      const result = failure(
+        await executor.call(
+          call({
+            contractId: 'orders.createReturn',
+            args: {
+              orderId: { value: 'B-1', source: 'user' },
+              reason: { value: 'broken', source: 'user-classified' },
+            },
+            actionKey: {
+              executionId,
+              nodeId: 'sop-node',
+              caseId: 'case-1',
+              pendingActionId: 'p-owner-other',
+            },
+          }),
+        ),
+      );
+      expect(result).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { required: true, method: 'check', result: 'mismatched' },
+        calls: [{ purpose: 'owner_check', outcome: 'response', status: 200 }],
+      });
+      expect(shop.hits.map((h) => `${h.method} ${h.url}`)).toEqual([
+        'GET /orders/B-1',
+      ]);
+      expect(await ledgerRows('p-owner-other')).toEqual([]);
+    });
+
+    it("sends the caller's own return once per action key after checking the owner each time", async () => {
+      const ownReturn = () =>
+        executor.call(
+          call({
+            contractId: 'orders.createReturn',
+            args: {
+              orderId: { value: 'A-1', source: 'user' },
+              reason: { value: 'broken', source: 'user-classified' },
+            },
+            actionKey: {
+              executionId,
+              nodeId: 'sop-node',
+              caseId: 'case-1',
+              pendingActionId: 'p-owner-own',
+            },
+          }),
+        );
+      const first = await ownReturn();
+      const second = await ownReturn();
+      expect(first).toMatchObject({
+        ok: true,
+        output: { returnId: 'R-A-1' },
+        replayed: false,
+        owner: { method: 'check', result: 'matched' },
+        calls: [
+          { purpose: 'owner_check', operation: 'GET /orders/{id}' },
+          { purpose: 'main', operation: 'POST /orders/{id}/returns' },
+        ],
+      });
+      expect(second).toMatchObject({
+        ok: true,
+        output: { returnId: 'R-A-1' },
+        replayed: true,
+        calls: [{ purpose: 'owner_check' }],
+      });
+      expect(shop.hits.map((h) => `${h.method} ${h.url}`)).toEqual([
+        'GET /orders/A-1',
+        'POST /orders/A-1/returns',
+        'GET /orders/A-1',
+      ]);
+      // 사전 조회는 읽기라서 Idempotency-Key 를 붙이지 않는다.
+      expect(shop.hits[0].idempotencyKey).toBeUndefined();
+      expect(await ledgerRows('p-owner-own')).toMatchObject([
+        { state: 'succeeded' },
+      ]);
+    });
+
+    it('answers not_found without principal before any request', async () => {
+      const result = failure(
+        await executor.call(
+          call({
+            contractId: 'orders.createReturn',
+            principal: null,
+            args: {
+              orderId: { value: 'A-1', source: 'user' },
+              reason: { value: 'broken', source: 'user-classified' },
+            },
+            actionKey: {
+              executionId,
+              nodeId: 'sop-node',
+              caseId: 'case-1',
+              pendingActionId: 'p-owner-anon',
+            },
+          }),
+        ),
+      );
+      expect(result).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { result: 'no_principal' },
+        calls: [],
+      });
+      expect(shop.hits).toHaveLength(0);
+      expect(await ledgerRows('p-owner-anon')).toEqual([]);
+    });
   });
 
   it('sends a write once per action key and replays the recorded output', async () => {
