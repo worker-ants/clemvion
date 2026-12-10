@@ -9,11 +9,16 @@ import { SopToolLedgerEntry } from './sop-tool-call.entity';
 import { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
 import { SopToolLedger } from './sop-tool-ledger';
+import {
+  SOP_TOOL_TARGET_LOCK_MS,
+  sopToolTargetLockMs,
+} from './sop-tool.config';
 
 /**
  * SOP 도구 실행기. 근거: NERV `CLE-SOP-TOOL`. SOP 노드 runner 가 `SopToolExecutor` 를 받아 쓴다.
  *
  * 실행 층(`IntegrationOps`)은 상태가 없는 객체라 엔진 모듈과 따로 만들어도 같은 규칙으로 돈다.
+ * 대상 잠금 시간(`SOP_TOOL_TARGET_LOCK_MS`)은 모듈을 만들 때 읽는다. 값이 잘못되면 서버 시작이 설정 에러로 멈춘다.
  */
 @Module({
   imports: [
@@ -24,6 +29,10 @@ import { SopToolLedger } from './sop-tool-ledger';
   ],
   providers: [
     integrationOpsProvider,
+    {
+      provide: SOP_TOOL_TARGET_LOCK_MS,
+      useFactory: () => sopToolTargetLockMs(),
+    },
     SopToolContracts,
     SopToolLedger,
     SopToolExecutor,

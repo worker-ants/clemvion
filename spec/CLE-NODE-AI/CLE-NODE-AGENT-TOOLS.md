@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "35438ceb34be6a632bcd1b949e572c945fc35ba7d023998cf3a20bdf4b41278b"
+content_hash: "799902a1d386c036338de42102ded0f15745e90f35e545c85221794f83a46d66"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-5HQCNT"
 source_paths: []
-mirror_sha256: "02131755490905c95e1198671e5a24909c4cd57024a7b2db49fb139959ef547b"
-etag: "sha256-050b1ce45c19a82faa25df7d1bdc6480ccd6ccfb5cabfb75c664b40bdeb242a9"
+mirror_sha256: "c9276ff9d3215cb8e86c35bd9cd0bc7ec9e3ad141d0179af740412ca43a52b83"
+etag: "sha256-f22e986affbe4fd198643e18f533e4312bbfe6eeb0d851703084545162a04ad6"
 ---
 ## 개요
 
@@ -84,7 +84,7 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 
 **저장 시점 경고**: `mcpServers`·`presentationTools` 로 다시 만든 추정치가 예산을 넘으면 그래프 경고(rule id `ai_agent:tool-payload-budget`, 기본 severity `warning`)로 알린다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
 
-- 경고는 `GET /workflows/:id/graph-warnings`(`getGraphWarnings`)가 결과 배열에 덧붙인다. 새 응답 필드는 없고 `saveCanvas` 응답은 그래프 경고를 싣지 않는다.
+- 경고는 `GET /workflows/:id/graph-warnings`(`getGraphWarnings`)가 결과 배열에 덧붙인다. 캔버스 저장 응답의 `graphWarnings` 에는 싣지 않는다([평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)).
 - 저장(`POST /workflows/:id/save`)은 기본이면 통과하고, strict 옵션이면 hard 초과를 `GRAPH_VALIDATION_FAILED`(400)로 막는다.
 - 연결된 cafe24·makeshop 정적 카탈로그와 표시 도구만 센다. 외부 MCP 와 연결되지 않은 통합은 실시간 연결 없이 재현할 수 없어 건너뛴다. 개인 통합은 실행 시점과 같은 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과한 것만 센다(`WorkflowsService.loadIntegrationsForBudget`). 실행이 건너뛸 서버를 예산에 넣지 않으려는 것이다.
 - 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`WorkflowsService`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 실질 안전망은 실행 시점 실패와 저장 가드다.

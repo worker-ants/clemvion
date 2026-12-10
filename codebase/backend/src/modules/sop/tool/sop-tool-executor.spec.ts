@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import type { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
+import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
 import type { Integration } from '../../integrations/entities/integration.entity';
 import type { IntegrationsService } from '../../integrations/integrations.service';
@@ -488,6 +488,7 @@ describe('SopToolExecutor — write calls', () => {
   it.each([
     ['already_started', 'unknown_outcome', 'SOP_TOOL_ALREADY_STARTED'],
     ['unavailable', 'unavailable', 'SOP_TOOL_LEDGER_UNAVAILABLE'],
+    ['target_busy', 'unavailable', 'SOP_TOOL_TARGET_BUSY'],
   ])('stops on ledger %s', async (kind, errorClass, code) => {
     const { executor, ops, ledger } = setup();
     ledger.start.mockResolvedValue({ kind });
@@ -496,6 +497,7 @@ describe('SopToolExecutor — write calls', () => {
       code,
     });
     expect(ops.run).not.toHaveBeenCalled();
+    expect(ledger.finish).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -567,6 +569,44 @@ describe('SopToolExecutor — write calls', () => {
     });
   });
 
+  it.each([
+    [{ kind: 'target_busy' }],
+    [{ kind: 'already_started' }],
+    [{ kind: 'unavailable' }],
+    [{ kind: 'replay', output: { returnId: 'r-1' } }],
+  ])(
+    'answers TIMEOUT when the deadline passed while the ledger answered %o',
+    async (answer) => {
+      const { executor, ops, ledger } = setup();
+      const controller = new AbortController();
+      ledger.start.mockImplementation(async () => {
+        controller.abort(new DOMException('deadline', 'TimeoutError'));
+        return answer;
+      });
+      const result = await executor.call(
+        writeCall({ signal: controller.signal }),
+      );
+      expect(failureOf(result)).toEqual({
+        errorClass: 'unavailable',
+        code: 'SOP_TOOL_TIMEOUT',
+      });
+      expect(ops.run).not.toHaveBeenCalled();
+      expect(ledger.finish).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rethrows an engine cancellation that came while the ledger answered', async () => {
+    const { executor, ledger } = setup();
+    const controller = new AbortController();
+    ledger.start.mockImplementation(async () => {
+      controller.abort(new DOMException('cancel', 'AbortError'));
+      return { kind: 'target_busy' };
+    });
+    await expect(
+      executor.call(writeCall({ signal: controller.signal })),
+    ).rejects.toThrow('cancel');
+  });
+
   it('leaves the record started when the exec layer throws a cancellation', async () => {
     const { executor, ops, ledger } = setup();
     ops.run.mockRejectedValue(new DOMException('cancel', 'AbortError'));
@@ -602,6 +642,111 @@ describe('SopToolExecutor — write calls', () => {
       calls: [expect.objectContaining({ outcome: 'mocked' })],
     });
     expect(ops.run.mock.calls[0][1]).toMatchObject({ dryRun: 'writes' });
+    expect(ledger.start).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * dry-run 에서 무엇을 보내는지는 실제 실행 층의 판정으로 본다(`CLE-SOP-TOOL-STEPS` 「4단계 dry-run」,
+ * `CLE-EXEC-RERUN-DRYRUN` 「부수효과 판정」). 연결 얻기를 실패시켜 실제로 보내려 한 호출은 `acquire` 를 부르고 실패로
+ * 끝나게 한다. 모의 응답으로 대신한 호출은 연결을 얻지 않는다.
+ */
+describe('SopToolExecutor — dry-run judgment by the exec layer', () => {
+  function realOpsSetup(tool: ProcedureBookTool) {
+    const base = setup([tool]);
+    base.integrations.getForExecution.mockRejectedValue(
+      new NotFoundException('integration missing'),
+    );
+    const executor = new SopToolExecutor(
+      base.contracts as unknown as SopToolContracts,
+      new IntegrationOps(),
+      base.integrations as unknown as IntegrationsService,
+      base.ledger as unknown as SopToolLedger,
+    );
+    return { ...base, executor };
+  }
+
+  function readTool(method: string) {
+    return makeTool({
+      ...lookupTool,
+      binding: { ...lookupTool.binding!, method },
+    } as Partial<ProcedureBookTool>);
+  }
+
+  it.each(['GET', 'HEAD'])(
+    'tries to send a read contract bound to %s',
+    async (method) => {
+      const { executor, integrations } = realOpsSetup(readTool(method));
+      const result = await executor.call(call({ dryRun: true }));
+      expect(result.ok).toBe(false);
+      expect(result.dryRun).toBe(false);
+      expect(result.calls).toEqual([
+        expect.objectContaining({ purpose: 'main', outcome: 'failed' }),
+      ]);
+      expect(integrations.getForExecution).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+    'answers a read contract bound to %s with the mock output',
+    async (method) => {
+      const { executor, integrations } = realOpsSetup(readTool(method));
+      const result = await executor.call(call({ dryRun: true }));
+      expect(result).toMatchObject({
+        ok: true,
+        dryRun: true,
+        output: { status: 'paid' },
+        calls: [expect.objectContaining({ outcome: 'mocked' })],
+      });
+      expect(integrations.getForExecution).not.toHaveBeenCalled();
+    },
+  );
+
+  it('marks a read answered by the shop in a dry-run as not mocked', async () => {
+    const { executor, ops } = setup();
+    ops.run.mockResolvedValue(respond({ order: { status: 'shipped' } }));
+    const result = await executor.call(call({ dryRun: true }));
+    expect(result).toMatchObject({
+      ok: true,
+      dryRun: false,
+      output: { status: 'shipped' },
+      calls: [expect.objectContaining({ outcome: 'response' })],
+    });
+    expect(ops.run.mock.calls[0][1]).toMatchObject({ dryRun: 'writes' });
+  });
+
+  it('tries to send a read contract bound to POST when dry-run is off', async () => {
+    const { executor, integrations } = realOpsSetup(readTool('POST'));
+    const result = await executor.call(call());
+    expect(result.ok).toBe(false);
+    expect(integrations.getForExecution).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers a write contract bound to GET with the mock output and no record', async () => {
+    const getWrite = makeTool({
+      ...returnTool,
+      binding: {
+        ...returnTool.binding!,
+        method: 'GET',
+        params: { path: { id: '$input.orderId' } },
+      },
+    } as Partial<ProcedureBookTool>);
+    const { executor, integrations, ledger } = realOpsSetup(getWrite);
+    const result = await executor.call(
+      call({
+        contractId: 'return_request',
+        actionKey,
+        targetKey: ['A-1'],
+        dryRun: true,
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      dryRun: true,
+      output: { returnId: 'dry-run' },
+      calls: [expect.objectContaining({ outcome: 'mocked' })],
+    });
+    expect(integrations.getForExecution).not.toHaveBeenCalled();
     expect(ledger.start).not.toHaveBeenCalled();
   });
 });
