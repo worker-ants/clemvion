@@ -1718,16 +1718,12 @@ describe('AiTurnOrchestrator', () => {
           status: 'ended',
           port: 'completed',
         });
-        handlerRegistry.register(
-          'ai_agent',
-          {
-            validate: () => ({ valid: true, errors: [] }),
-            execute: jest.fn(),
-            processMultiTurnMessage,
-            endMultiTurnConversation: jest.fn(),
-          } as unknown as NodeHandler,
-          { kind: 'blocking', interaction: 'ai_conversation' },
-        );
+        handlerRegistry.register('ai_agent', {
+          validate: () => ({ valid: true, errors: [] }),
+          execute: jest.fn(),
+          processMultiTurnMessage,
+          endMultiTurnConversation: jest.fn(),
+        } as unknown as NodeHandler);
         contextService.createContext(executionId, workflowId);
 
         await invoke(executionId, { id: 'ne-b4', startedAt: new Date() });
