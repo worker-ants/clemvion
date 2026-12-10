@@ -1,0 +1,385 @@
+"use client";
+
+import { useId } from "react";
+import Link from "next/link";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
+import { ExpressionInput } from "@/components/editor/expression";
+import { LlmConfigSelector } from "@/components/llm-config/llm-config-selector";
+import {
+  procedureBooksApi,
+  procedureBooksListQueryKey,
+  type ProcedureBookListParams,
+  type ProcedureBookSummary,
+} from "@/lib/api/procedure-books";
+import type { IntegrationDto } from "@/lib/api/integrations";
+import { useT } from "@/lib/i18n";
+import { useLocaleStore } from "@/lib/stores/locale-store";
+import { useIntegrationPickBlocked } from "@/lib/integrations/use-integration-pick-blocked";
+import { formatDate } from "@/lib/utils/date";
+import { buildWorkspaceHref } from "@/lib/workspace/href";
+import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
+import { FieldGroup, NumberField, SectionTitle } from "./shared";
+import {
+  IntegrationSelector,
+  integrationListQuery,
+} from "./integration-selector";
+
+/**
+ * SOP 에이전트 노드 설정 패널. 화면의 기준은 NERV CLE-NODE-SOP-CONFIG 「설정 화면」이다.
+ * 절차집 · 연결 · 모델 · 고객 식별 · 한도 다섯 묶음을 차례로 그린다.
+ *
+ * 연결 칸(`integration-selector` 위젯)은 auto-form 이 그리지 못해 수작업 폼 트랙에 둔다(REQ-NODEUI-037).
+ */
+
+type Config = Record<string, unknown>;
+
+/** 연결 묶음에 그리는 서비스 유형과 순서. 절차집이 쓰지 않는 유형은 숨긴다. */
+const CONNECTION_SERVICES = ["http", "cafe24", "makeshop"] as const;
+type ConnectionService = (typeof CONNECTION_SERVICES)[number];
+
+/** 스키마(`sop-agent.schema.ts`)의 한도 기본값. 값이 없는 노드도 실행 때 이 값을 쓴다. */
+const LIMIT_DEFAULTS = {
+  maxTransitionsPerTurn: 10,
+  maxTurns: 30,
+  toolTimeoutSec: 30,
+} as const;
+
+/** 절차집 선택 목록. 백엔드 상한 100개를 이름순으로 한 번에 읽는다. */
+const BOOK_LIST_PARAMS: ProcedureBookListParams = {
+  limit: 100,
+  sort: "name",
+  order: "asc",
+};
+
+function readString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function readNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function readConnections(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, id] of Object.entries(value)) {
+    if (typeof id === "string" && id !== "") out[key] = id;
+  }
+  return out;
+}
+
+function hasBaseUrl(integration: IntegrationDto): boolean {
+  const baseUrl = integration.credentials?.base_url;
+  return typeof baseUrl === "string" && baseUrl.trim() !== "";
+}
+
+/** HTTP 바인딩은 경로만 적고 주소는 연결의 기준 URL 에서 받으므로 기준 URL 이 있는 통합만 받는다. */
+function connectionFilter(
+  service: ConnectionService,
+): ((integration: IntegrationDto) => boolean) | undefined {
+  return service === "http" ? hasBaseUrl : undefined;
+}
+
+function servicesOf(
+  book: ProcedureBookSummary | undefined,
+): ConnectionService[] {
+  const used = new Set(book?.latestVersion?.services ?? []);
+  return CONNECTION_SERVICES.filter((service) => used.has(service));
+}
+
+export function SopAgentConfig({
+  config,
+  onChange,
+}: {
+  config: Config;
+  onChange: (config: Config) => void;
+}) {
+  const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
+  const slug = useWorkspaceSlug();
+  const isBlocked = useIntegrationPickBlocked();
+  const bookSelectId = useId();
+
+  const procedureBookId = readString(config.procedureBookId);
+  const savedBookName = readString(config.procedureBookName);
+  const connections = readConnections(config.connections);
+
+  const booksQuery = useQuery({
+    queryKey: procedureBooksListQueryKey(BOOK_LIST_PARAMS),
+    queryFn: () => procedureBooksApi.list(BOOK_LIST_PARAMS),
+    staleTime: 30_000,
+  });
+  const books = booksQuery.data?.items ?? [];
+  const selectedBook = books.find((b) => b.id === procedureBookId);
+  const booksLoaded = booksQuery.isSuccess;
+  const bookMissing = booksLoaded && procedureBookId !== "" && !selectedBook;
+
+  // 연결 자동 채움에 쓴다. 선택기와 같은 쿼리라 캐시를 함께 쓴다.
+  const integrationQueries = useQueries({
+    queries: CONNECTION_SERVICES.map((service) =>
+      integrationListQuery([service]),
+    ),
+  });
+
+  const update = (patch: Config) => onChange({ ...config, ...patch });
+
+  const writeConnections = (next: Record<string, string>) => {
+    update({ connections: next });
+  };
+
+  const setConnection = (service: ConnectionService, integrationId: string) => {
+    const next = { ...connections };
+    if (integrationId === "") delete next[service];
+    else next[service] = integrationId;
+    writeConnections(next);
+  };
+
+  /**
+   * 절차집을 고를 때 비어 있는 연결 칸 가운데 쓸 수 있는 통합이 하나뿐인 유형을 그 통합으로 채운다.
+   * 이미 고른 연결은 지우지도 덮어쓰지도 않는다(CLE-NODE-SOP-CONFIG 「설정 화면」).
+   */
+  const autoFilledConnections = (
+    book: ProcedureBookSummary,
+  ): Record<string, string> => {
+    const next = { ...connections };
+    for (const service of servicesOf(book)) {
+      if (next[service]) continue;
+      const index = CONNECTION_SERVICES.indexOf(service);
+      const listed = integrationQueries[index]?.data?.data;
+      if (!listed) continue;
+      const filter = connectionFilter(service);
+      const eligible = listed.filter(
+        (i) => !isBlocked(i) && (filter ? filter(i) : true),
+      );
+      if (eligible.length === 1) next[service] = eligible[0].id;
+    }
+    return next;
+  };
+
+  const selectBook = (id: string) => {
+    if (id === "") {
+      const rest: Config = { ...config, procedureBookId: "" };
+      delete rest.procedureBookName;
+      onChange(rest);
+      return;
+    }
+    const book = books.find((b) => b.id === id);
+    if (!book) return;
+    const nextConnections = autoFilledConnections(book);
+    const patch: Config = {
+      procedureBookId: book.id,
+      procedureBookName: book.name,
+    };
+    const filled = Object.keys(nextConnections).some(
+      (service) => nextConnections[service] !== connections[service],
+    );
+    if (filled) patch.connections = nextConnections;
+    update(patch);
+  };
+
+  const bookPlaceholder = booksQuery.isPending
+    ? t("nodeConfigs.sopAgent.book.loading")
+    : t("nodeConfigs.sopAgent.book.placeholder");
+
+  const missingLabel = `${savedBookName || procedureBookId.slice(0, 8)}${t(
+    "nodeConfigs.sopAgent.book.missingSuffix",
+  )}`;
+
+  const services = servicesOf(selectedBook);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* 절차집 */}
+      <SectionTitle>{t("nodeConfigs.sopAgent.groups.book")}</SectionTitle>
+      <FieldGroup
+        label={t("nodeConfigs.sopAgent.book.label")}
+        htmlFor={bookSelectId}
+        required
+      >
+        <select
+          id={bookSelectId}
+          value={procedureBookId}
+          onChange={(e) => selectBook(e.target.value)}
+          aria-required
+          className="h-8 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs text-[hsl(var(--foreground))]"
+        >
+          <option value="">{bookPlaceholder}</option>
+          {books.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+          {bookMissing && (
+            <option value={procedureBookId}>{missingLabel}</option>
+          )}
+        </select>
+      </FieldGroup>
+      {booksQuery.isError && (
+        <p className="text-[11px] text-[hsl(var(--destructive))]">
+          {t("nodeConfigs.sopAgent.book.loadFailed")}
+        </p>
+      )}
+      {booksLoaded && books.length === 0 && (
+        <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
+          {t("nodeConfigs.sopAgent.book.empty")}
+        </p>
+      )}
+      {selectedBook && (
+        <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
+          {selectedBook.latestVersion
+            ? t("nodeConfigs.sopAgent.book.latestVersion", {
+                version: selectedBook.latestVersion.version,
+                date: formatDate(
+                  selectedBook.latestVersion.approvedAt,
+                  "date",
+                  locale,
+                ),
+              })
+            : t("nodeConfigs.sopAgent.book.noApprovedVersion")}
+        </p>
+      )}
+
+      {/* 연결 */}
+      <SectionTitle>
+        {t("nodeConfigs.sopAgent.groups.connections")}
+      </SectionTitle>
+      <ConnectionsBody
+        procedureBookId={procedureBookId}
+        selectedBook={selectedBook}
+        bookMissing={bookMissing}
+        services={services}
+        connections={connections}
+        onSelect={setConnection}
+      />
+
+      {/* 모델 */}
+      <SectionTitle>{t("nodeConfigs.sopAgent.groups.models")}</SectionTitle>
+      <LlmConfigSelector
+        label={t("nodeConfigs.sopAgent.models.judgeConfig")}
+        value={readString(config.llmConfigId)}
+        onChange={(v) => update({ llmConfigId: v })}
+      />
+      <ExpressionInput
+        label={t("nodeConfigs.sopAgent.models.judgeModel")}
+        value={readString(config.model)}
+        onChange={(v) => update({ model: v })}
+        placeholder={t("nodeConfigs.sopAgent.models.judgeModelPlaceholder")}
+      />
+      <div className="flex flex-col gap-1">
+        <LlmConfigSelector
+          label={t("nodeConfigs.sopAgent.models.replyConfig")}
+          value={readString(config.replyLlmConfigId)}
+          onChange={(v) => update({ replyLlmConfigId: v })}
+          emptyOptionLabel={t("nodeConfigs.sopAgent.models.replyConfigEmpty")}
+        />
+        <span className="text-[10px] text-[hsl(var(--muted-foreground))]">
+          {t("nodeConfigs.sopAgent.models.replyHint")}
+        </span>
+      </div>
+      <ExpressionInput
+        label={t("nodeConfigs.sopAgent.models.replyModel")}
+        value={readString(config.replyModel)}
+        onChange={(v) => update({ replyModel: v })}
+        placeholder={t("nodeConfigs.sopAgent.models.replyModelPlaceholder")}
+        hint={t("nodeConfigs.sopAgent.models.replyModelHint")}
+      />
+
+      {/* 고객 식별 */}
+      <SectionTitle>{t("nodeConfigs.sopAgent.groups.identity")}</SectionTitle>
+      <p className="text-xs text-[hsl(var(--foreground))]">
+        {t("nodeConfigs.sopAgent.identity.notice")}
+      </p>
+      <Link
+        href={buildWorkspaceHref(slug, "/web-chat")}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-xs text-[hsl(var(--primary))] hover:underline"
+      >
+        {t("nodeConfigs.sopAgent.identity.link")}
+        <ExternalLink size={12} aria-hidden="true" />
+      </Link>
+
+      {/* 한도 */}
+      <SectionTitle>{t("nodeConfigs.sopAgent.groups.limits")}</SectionTitle>
+      <NumberField
+        label={t("nodeConfigs.sopAgent.limits.maxTransitions")}
+        value={readNumber(
+          config.maxTransitionsPerTurn,
+          LIMIT_DEFAULTS.maxTransitionsPerTurn,
+        )}
+        onChange={(v) => update({ maxTransitionsPerTurn: v })}
+        min={1}
+        max={50}
+      />
+      <NumberField
+        label={t("nodeConfigs.sopAgent.limits.maxTurns")}
+        value={readNumber(config.maxTurns, LIMIT_DEFAULTS.maxTurns)}
+        onChange={(v) => update({ maxTurns: v })}
+        min={0}
+        max={200}
+        hint={t("nodeConfigs.sopAgent.limits.maxTurnsHint")}
+      />
+      <NumberField
+        label={t("nodeConfigs.sopAgent.limits.toolTimeout")}
+        value={readNumber(config.toolTimeoutSec, LIMIT_DEFAULTS.toolTimeoutSec)}
+        onChange={(v) => update({ toolTimeoutSec: v })}
+        min={5}
+        max={120}
+      />
+    </div>
+  );
+}
+
+function ConnectionsBody({
+  procedureBookId,
+  selectedBook,
+  bookMissing,
+  services,
+  connections,
+  onSelect,
+}: {
+  procedureBookId: string;
+  selectedBook: ProcedureBookSummary | undefined;
+  bookMissing: boolean;
+  services: ConnectionService[];
+  connections: Record<string, string>;
+  onSelect: (service: ConnectionService, integrationId: string) => void;
+}) {
+  const t = useT();
+  const hint = (text: string) => (
+    <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{text}</p>
+  );
+
+  if (procedureBookId === "") {
+    return hint(t("nodeConfigs.sopAgent.connections.selectBookFirst"));
+  }
+  if (bookMissing) {
+    return hint(t("nodeConfigs.sopAgent.connections.bookUnavailable"));
+  }
+  if (!selectedBook) return null;
+  if (!selectedBook.latestVersion) {
+    return hint(t("nodeConfigs.sopAgent.connections.needsApproval"));
+  }
+  if (services.length === 0) {
+    return hint(t("nodeConfigs.sopAgent.connections.none"));
+  }
+
+  return (
+    <>
+      {services.map((service) => (
+        <div key={service} className="flex flex-col gap-1">
+          <IntegrationSelector
+            value={connections[service] ?? ""}
+            onChange={(id) => onSelect(service, id)}
+            serviceTypes={[service]}
+            label={t(`nodeConfigs.sopAgent.connections.${service}`)}
+            filter={connectionFilter(service)}
+          />
+          {service === "http" &&
+            hint(t("nodeConfigs.sopAgent.connections.httpHint"))}
+        </div>
+      ))}
+    </>
+  );
+}

@@ -14,6 +14,9 @@ import {
 // Flow
 import { WorkflowConfig } from "./flow-configs";
 
+// AI
+import { SopAgentConfig } from "./sop-agent-config";
+
 // Integration
 import {
   HttpRequestConfig,
@@ -66,6 +69,10 @@ export const OVERRIDE_REGISTRY: Record<string, ComponentType<ConfigProps>> = {
   // auto-form (schema-driven). Their zod schemas emit full ui hints
   // (conversation-context · agent-memory · system-context · field-array
   // examples/enumValues), so the bespoke forms were redundant (cross-audit V-02).
+  // sop_agent stays bespoke: its connection fields use `integration-selector`,
+  // which auto-form cannot render (REQ-NODEUI-037), and picking a procedure book
+  // fills connections as a cross-field side effect (CLE-NODE-SOP-CONFIG).
+  sop_agent: SopAgentConfig,
   // Integration
   http_request: HttpRequestConfig,
   database_query: DatabaseQueryConfig,
