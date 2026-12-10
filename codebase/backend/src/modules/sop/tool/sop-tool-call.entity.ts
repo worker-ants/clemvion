@@ -55,7 +55,7 @@ export class SopToolLedgerEntry {
   @Column({ name: 'action_key', type: 'text' })
   actionKey: string;
 
-  /** 잠금 키(`targetKeyString`). 대상 키가 없으면 null. 대상 잠금은 CLE-T-VXAXDN 이 쓴다. */
+  /** 잠금 키(`targetKeyString`). 대상 키가 없으면 null. 대상 잠금(`SopToolLedger`)이 이 값으로 같은 대상의 기록을 찾는다. */
   @Column({ name: 'target_key', type: 'text', nullable: true })
   targetKey: string | null;
 

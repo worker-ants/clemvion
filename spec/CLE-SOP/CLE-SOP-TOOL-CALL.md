@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "b3b6b7c13b9aff4e4fc0f02f6c03596c2a0b9439628342a01afb15a70ee88438"
-read_as: "approved_fallback"
-task: "CLE-T-M8YBBM"
+content_hash: "52f78c51fa45cca3c7724d71a7ed7050ec29e3c35e8504b36213480839a87eb8"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "dec62af01f21c565e68ffd6f673be9f50365ffcc15d8f5629ee0b229e9531125"
-etag: "sha256-0e60fe0df0a1bea38f0318a58cd45d1cdd771ae46f77c7f69e700628540aab99"
+mirror_sha256: "8105408e3d5e8c503a3ed3455648a9637e5a1687c9272fd1630719b2ee22a88b"
+etag: "sha256-e1d4536e2e363a250a51e9b5cbeb6de45111e2d75699fea3ca6dd367da20447f"
 ---
 ## 개요
 
@@ -204,6 +204,7 @@ stateDiagram-v2
 - 결과 모름 기록도 잠금 시간 안에는 막는다. 상대가 처리했을 수 있는 대상에 다른 쓰기가 겹치지 않게 하기 위해서다. 그 사이 runner 가 결과 확인 조회로 대상 상태를 읽는다.
 - 잠금 시간이 지난 기록은 막지 않는다. 잠금 시간이 지난 `started` 기록은 그때 `unknown` 으로 바꾼다.
 - 찾기와 시작 기록 넣기는 같은 트랜잭션에서 잠금 키 단위로 직렬화한다. 두 호출이 동시에 찾고 둘 다 넣는 일이 없어야 한다.
+- 직렬화를 기다리는 시간은 5초까지다. 서버 설정이 아닌 고정값이다. 그 안에 잠금을 얻지 못하면 같은 대상을 다른 호출이 확인하고 있는 것이다. [부모 문서 요구사항](CLE-SOP-TOOL.md#요구사항)이 정한 대상 잠금 확인을 끝내지 못했으므로 보내지 않고 같은 결과인 `unavailable`(`SOP_TOOL_TARGET_BUSY`)로 답한다. 이때도 기록을 만들지 않는다. 그사이 도구 호출 시한이 지났으면 [시한과 취소](#시한과-취소) 표대로 `SOP_TOOL_TIMEOUT` 이다. 도구 호출 시한의 최솟값도 5초라 두 조건이 함께 올 수 있다. 근거는 [잠금 대기에 상한을 둔다](#잠금-대기에-상한을-둔다) 에 있다.
 - 잠금 시간은 서버 설정 `SOP_TOOL_TARGET_LOCK_MS` 이고 기본 120초다. 노드가 허용하는 도구 호출 시한 최댓값보다 짧으면 서버가 시작할 때 설정 에러로 멈춘다. 시한 안에 끝나지 않은 호출이 잠금을 놓으면 안 되기 때문이다.
 
 ## 시한과 취소
@@ -251,6 +252,16 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 
 - API 식별 값은 실행 층 규칙을 따른다([호출 API 식별 채우기 규칙](../CLE-INT/CLE-INT-DATA-ENTITY.md#호출-api-식별-채우기-규칙)). HTTP 바인딩의 값은 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE.md#http-바인딩)에 있다.
 - 활동 로그는 통합 사용 기록이다. 도구 호출의 판단 기록은 runner 가 남기는 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#도구-호출)다. 실행기는 그 이벤트에 들어갈 값을 결과에 싣는다.
+
+## 구현 위치
+
+- `codebase/backend/migrations/V160__sop_tool_call.sql` (호출 기록 테이블 `sop_tool_call` 과 인덱스)
+- `codebase/backend/src/modules/sop/tool/sop-tool-call.entity.ts` (호출 기록 엔티티와 상태)
+- `codebase/backend/src/modules/sop/tool/sop-tool-keys.ts` (실행 키 · 대상 키 문자열 `actionKeyString` · `targetKeyString`, 멱등 키 `idempotencyKeyOf`)
+- `codebase/backend/src/modules/sop/tool/sop-tool-ledger.ts` (실행 키 확인 · 시작 기록 · 끝맺기, 대상 잠금과 잠금 대기 상한)
+- `codebase/backend/src/modules/sop/tool/sop-tool.config.ts` (잠금 시간 `SOP_TOOL_TARGET_LOCK_MS` 와 도구 호출 시한 최댓값 검사)
+- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (5단계 실행 층 호출, 호출 기록 결과를 결과 코드로 바꾸기)
+- `codebase/backend/test/sop-tool-executor.e2e-spec.ts` (실행 키 · 대상 잠금 · 같은 대상에 동시에 닿은 두 호출)
 
 ## Rationale
 
@@ -338,3 +349,14 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - 시작됨 기록은 잠금 시간 동안 같은 대상의 다른 쓰기를 막고 잠금 시간이 지나면 결과 모름으로 바뀐다.
 - 주 호출을 실행 층에 넘기기 전에 끊겼으면 보내지 않은 것이 확실하다. 그래서 `not_executed` 로 끝맺고 잠금을 바로 푼다.
 - 기각: 주 호출 뒤 중단을 결과 모름으로 바로 바꾸는 안. 중단 처리 안에서 기록을 한 번 더 써야 하고 그 쓰기가 실패하면 결국 시작됨으로 남는다. 크래시와 같은 경로 하나로 두는 편이 단순하다.
+
+### 잠금 대기에 상한을 둔다
+
+결정일: 2026-12-10
+
+대상 잠금의 직렬화는 잠금 키를 얻을 때까지 기다린다. 잠금을 쥔 트랜잭션은 찾기 · 오래된 기록 바꾸기 · 시작 기록 넣기만 해서 짧게 끝난다. 그래도 DB 가 느려지면 기다리는 호출이 DB 연결을 하나씩 쥐고 다른 쿼리까지 막을 수 있다(NERV Task `CLE-T-VXAXDN` 코드 리뷰).
+
+- 5초 안에 잠금을 얻지 못하면 같은 대상을 다른 호출이 확인하는 중이다. 보내지 않는 쪽이 안전하므로 `SOP_TOOL_TARGET_BUSY` 로 답한다.
+- API 요청이 잠금 대기 상한을 넘기면 전역 예외 필터가 503 `SERVICE_UNAVAILABLE` 로 답한다([잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 도구 호출은 HTTP 응답이 아니라 도구 결과로 답하므로 그 경로를 타지 않고 `SOP_TOOL_TARGET_BUSY` 로 분류한다. 상한 5초는 그 경로들(멤버 나가기 · 패스키 로그인 등)과 같은 값이다.
+- 기각: 기다리지 않고 바로 잠금을 시도하는 안. 같은 대상의 확인이 겹치기만 해도 곧바로 막혀 잠깐 기다리면 보낼 수 있는 호출까지 막는다.
+- 기각: 도구 호출 시한까지 기다리는 안. 실행기는 시한 신호를 DB 쿼리에 넘기지 못해 그동안 연결을 쥔다.
