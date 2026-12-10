@@ -10,11 +10,11 @@ parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
 content_hash: "bc58b63e947ae340ab6bdbbfc16f9079efae37261c6a3b5fa81db6be8acec013"
-read_as: "approved_fallback"
-task: "CLE-T-8EA1TA"
+read_as: "task_basis"
+task: "CLE-T-TV2VAP"
 source_paths: []
-mirror_sha256: "23407eb67b1e18af8fd02567b3d2ca0fa2db07d29706f6ee90d0428959161115"
-etag: "sha256-af519a0ce96430c1d18a85f2dc3a2cf487a40e2678fb17f80917e72eae52a32e"
+mirror_sha256: "4bbba00e4d137fd476dd7671cf870f3454bad85fb51b7edaf5e0f390c93936f2"
+etag: "sha256-97b83109a7f0d38ddb7d0c460ddaeabfbca6c4d633f27e697d2438ff921500e4"
 ---
 ## 개요
 
