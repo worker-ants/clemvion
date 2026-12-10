@@ -1,8 +1,8 @@
 /**
  * 승인 검증 결과의 모양과 정의 검사 코드. 근거: NERV `CLE-SOP-BOOK-CHECK` 「결과 형식」 · 「정의 검사」.
  *
- * 바인딩 검사(`binding-*`)는 같은 결과 형식을 쓰지만 이 파일의 코드 목록에 넣지 않는다. 바인딩 검사를 만드는
- * Task 가 자기 코드 목록을 두고 정의 검사 결과 뒤에 이어 붙인다(「결과 형식」 「순서는 정의 검사 다음 바인딩 검사다」).
+ * 바인딩 검사(`binding-*`)는 같은 결과 형식을 쓰지만 코드 목록은 `procedure-book-check-bindings.ts` 에 따로 둔다.
+ * 바인딩 검사 결과는 정의 검사 결과 뒤에 이어 붙인다(「결과 형식」 「순서는 정의 검사 다음 바인딩 검사다」).
  */
 
 /** 정의 검사의 오류 코드. 하나라도 나오면 승인하지 못한다. */
@@ -134,14 +134,18 @@ interface CollectedIssue {
 }
 
 /**
- * 정의 검사 발견을 모은다. 결과는 대상이 정의 안에 놓인 순서(개념 체계의 클래스 · 인스턴스 · 관계 · 간선,
+ * 검사 발견을 모은다. 결과는 대상이 정의 안에 놓인 순서(개념 체계의 클래스 · 인스턴스 · 관계 · 간선,
  * 절차, 계약, 안내 문서 순서와 각 목록 안 순번)로 늘어놓는다. 같은 대상의 발견은 낸 순서를 지킨다.
+ * 정의 검사와 바인딩 검사가 각자의 코드 목록으로 쓴다.
  */
-export class DefinitionIssueCollector {
+export class CheckIssueCollector<
+  ErrorCode extends string,
+  WarningCode extends string,
+> {
   private readonly collected: CollectedIssue[] = [];
 
   error(
-    code: DefinitionCheckErrorCode,
+    code: ErrorCode,
     at: CheckTarget,
     message: string,
     path?: string,
@@ -150,7 +154,7 @@ export class DefinitionIssueCollector {
   }
 
   warning(
-    code: DefinitionCheckWarningCode,
+    code: WarningCode,
     at: CheckTarget,
     message: string,
     path?: string,
@@ -190,6 +194,12 @@ export class DefinitionIssueCollector {
     });
   }
 }
+
+/** 정의 검사 발견을 모은다. */
+export class DefinitionIssueCollector extends CheckIssueCollector<
+  DefinitionCheckErrorCode,
+  DefinitionCheckWarningCode
+> {}
 
 /** 발견 목록을 결과 형식으로 묶는다. 정의 검사 결과 뒤에 바인딩 검사 결과를 이어 붙인 목록도 받는다. */
 export function summarizeProcedureBookCheck(
