@@ -843,9 +843,10 @@ export async function answerChoice(
   const choice = item.pendingChoice;
   if (!choice) return 'waiting';
   let picked: string | null;
-  let via: 'structured' | 'message';
+  // `choice.via`: 구조화된 선택지 입력이면 `choice`, 자유 발화를 분류했으면 `message`
+  let via: 'choice' | 'message';
   if ('procedureId' in answer) {
-    via = 'structured';
+    via = 'choice';
     picked = choice.options.includes(answer.procedureId)
       ? answer.procedureId
       : null;

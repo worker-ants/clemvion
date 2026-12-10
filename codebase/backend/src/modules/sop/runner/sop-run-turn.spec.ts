@@ -1340,3 +1340,218 @@ describe('runTurn — retryAfterMs 대기', () => {
     expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
   });
 });
+
+describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
+  const cardTurn = (env: Setup) =>
+    turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+  it('turn_start 는 입력을 그대로 옮기고 identity · principal 을 싣는다', async () => {
+    const env = setup();
+    env.context = {
+      identity: { userId: 'member-7', verified: true, method: 'hmac' },
+    };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    const [start] = eventsOf(result, 'turn_start');
+    expect(start.data).toEqual({
+      input: { kind: 'message', text: 'A100 주문 조회해 주세요' },
+      identity: { userId: 'member-7', verified: true, method: 'hmac' },
+      principal: TEST_MEMBER_ID,
+    });
+  });
+
+  it('트리거가 식별 값을 넘기지 않았고 principal 도 없으면 둘 다 null 이다', async () => {
+    const env = setup();
+    env.context = { principal: null };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(eventsOf(result, 'turn_start')[0].data).toMatchObject({
+      identity: null,
+      principal: null,
+    });
+  });
+
+  it('확인 카드 응답의 turn_start 는 결정과 고친 값을 싣는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주소 변경, 서울로 바꿔 주세요'),
+    );
+    const second = await turn(
+      env,
+      first.state,
+      confirm(first, 'modify', { 주소: '부산' }),
+    );
+
+    expect(eventsOf(second, 'turn_start')[0].data.input).toEqual({
+      kind: 'confirmation',
+      caseId: 'c1',
+      actionId: first.reply.cards[0].actionId,
+      version: first.reply.cards[0].version,
+      decision: 'modify',
+      changes: { 주소: '부산' },
+    });
+  });
+
+  it('reply 는 보낸 응답 본문을, turn_end 는 턴 결과를 reason 으로 싣는다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(eventsOf(result, 'reply')[0].data).toEqual({
+      text: result.reply.text,
+    });
+    const [end] = eventsOf(result, 'turn_end');
+    expect(end.data).toEqual({ reason: 'completed', timings: result.timings });
+    expect(result.trace[result.trace.length - 1]).toBe(end);
+  });
+
+  it('제공자 에러 턴도 reply 본문과 turn_end.reason = error 를 싣는다', async () => {
+    const env = setup();
+    env.ports.llm.failOn = { op: 'compose', purpose: 'reply', kind: 'timeout' };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(eventsOf(result, 'reply')[0].data).toEqual({
+      text: SOP_PROVIDER_ERROR_TEXT.timeout,
+    });
+    expect(eventsOf(result, 'turn_end')[0].data).toMatchObject({
+      reason: 'error',
+    });
+  });
+
+  it.each([
+    ['confirm', 'confirmed'],
+    ['cancel', 'cancelled'],
+    ['modify', 'modified'],
+  ] as const)(
+    '확인 카드는 requested 로 내고 %s 응답은 %s 로 남긴다',
+    async (decision, state) => {
+      const env = setup();
+      const first = await cardTurn(env);
+      expect(eventsOf(first, 'confirm').map((e) => e.data.state)).toEqual([
+        'requested',
+      ]);
+
+      const second = await turn(env, first.state, confirm(first, decision));
+      expect(eventsOf(second, 'confirm')[0].data).toEqual({
+        procedureId: 'cancel',
+        actionId: first.reply.cards[0].actionId,
+        version: first.reply.cards[0].version,
+        state,
+      });
+    },
+  );
+
+  it('낡은 카드 응답의 stale 도 보류 action 의 절차를 싣는다', async () => {
+    const env = setup();
+    const first = await cardTurn(env);
+    const second = await turn(env, first.state, {
+      ...confirm(first),
+      actionId: 'a9',
+    } as SopTurnInput);
+
+    expect(eventsOf(second, 'confirm')[0].data).toEqual({
+      procedureId: 'cancel',
+      actionId: 'a9',
+      version: first.reply.cards[0].version,
+      state: 'stale',
+    });
+  });
+
+  it('선택지 입력으로 고르면 choice.via 는 choice 다', async () => {
+    const env = setup();
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+    const second = await turn(env, first.state, {
+      kind: 'choice',
+      caseId: 'c1',
+      procedureId: 'return',
+    });
+
+    expect(eventsOf(second, 'choice')[0].data).toMatchObject({
+      state: 'chosen',
+      procedureId: 'return',
+      via: 'choice',
+    });
+  });
+
+  it('handoff 는 사유와 모든 요청 건의 보류 action 을 싣고 조건 값은 싣지 않는다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'cancel', {
+        escalateTo: {
+          level: 'approve',
+          when: { '==': [{ var: '상태' }, '결제완료'] },
+          reason: '결제 취소는 승인 필요',
+        },
+      }),
+    );
+    const first = await cardTurn(env);
+    const second = await turn(env, first.state, confirm(first));
+
+    const [handoff] = eventsOf(second, 'handoff');
+    const params = second.handoff!.pendingAction!.params;
+    expect(handoff.data).toEqual({
+      reason: 'approval_required',
+      heldActions: [
+        {
+          caseId: 'c1',
+          contractId: second.handoff!.pendingAction!.toolContractId,
+          args: Object.fromEntries(
+            Object.entries(params).map(([name, param]) => [
+              name,
+              { value: param.value, source: param.source },
+            ]),
+          ),
+        },
+      ],
+    });
+    expect(Object.keys(params).length).toBeGreaterThan(0);
+  });
+
+  it('넘김을 일으킨 요청 건에 보류 action 이 없어도 다른 요청 건의 보류 action 을 싣는다', async () => {
+    const env = setup();
+    const first = await cardTurn(env);
+    const card = first.reply.cards[0];
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolFail('unavailable', 'UPSTREAM_DOWN');
+    const second = await turn(env, first.state, message('A200 주문 조회'));
+
+    expect(second.handoff).toMatchObject({ reason: 'tool_failed' });
+    expect(second.handoff!.caseId).not.toBe(card.caseId);
+    expect(second.handoff!.pendingAction).toBeNull();
+    const held = eventsOf(second, 'handoff')[0].data.heldActions as {
+      caseId: string;
+      contractId: string;
+    }[];
+    expect(held).toEqual([
+      expect.objectContaining({
+        caseId: card.caseId,
+        contractId: 'orders.cancel',
+      }),
+    ]);
+  });
+});

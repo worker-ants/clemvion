@@ -117,8 +117,8 @@ export async function runTurn(
   );
   trace.emit('turn_start', null, {
     input: describeInput(input),
-    lastVersion: state.lastVersion,
-    version: version.version,
+    identity: ctx.identity ?? null,
+    principal: ctx.principal?.userId ?? null,
   });
 
   const touched = new Set<string>();
@@ -175,15 +175,9 @@ export async function runTurn(
   work.history = appendHistory(rt, input, reply.text);
   work.counters.turns = turnIndex;
   work.lastVersion = version.version;
-  trace.emit('reply', null, {
-    outcome,
-    length: reply.text.length,
-    cards: reply.cards.map((card) => card.actionId),
-    choices: reply.choices.map((choice) => choice.caseId),
-    asking: reply.asking.map((item) => item.caseId),
-  });
+  trace.emit('reply', null, { text: reply.text });
   const timings = trace.timings(ports.clock.monotonicMs() - startedAt);
-  trace.emit('turn_end', null, { outcome, timings });
+  trace.emit('turn_end', null, { reason: outcome, timings });
   return {
     state: work,
     reply,
@@ -245,8 +239,13 @@ async function processTurn(
       input.caseId,
       {
         ...(input.kind === 'confirmation'
-          ? { actionId: input.actionId, version: input.version }
-          : { procedureId: input.procedureId, via: 'structured' }),
+          ? {
+              procedureId: rt.findCase(input.caseId)?.pendingAction
+                ?.procedureId,
+              actionId: input.actionId,
+              version: input.version,
+            }
+          : { procedureId: input.procedureId, via: 'choice' }),
         state: input.kind === 'confirmation' ? 'stale' : 'unmatched',
       },
     );
@@ -320,6 +319,7 @@ async function enterCase(
   if (job.kind === 'confirmation') {
     if (item.status !== 'awaiting_confirm') {
       rt.trace.emit('confirm', item.id, {
+        procedureId: item.pendingAction?.procedureId,
         actionId: job.input.actionId,
         version: job.input.version,
         state: 'stale',
@@ -338,7 +338,7 @@ async function enterCase(
       rt.trace.emit('choice', item.id, {
         state: 'unmatched',
         procedureId: job.procedureId,
-        via: 'structured',
+        via: 'choice',
       });
       return 'stop';
     }
@@ -503,13 +503,32 @@ function buildHandoff(
   }
   rt.trace.emit('handoff', holder.id, {
     reason: signal.reason,
-    detail: signal.detail,
-    cases: rt.state.cases.map((item) => ({
-      caseId: item.id,
-      status: item.status,
-    })),
+    heldActions: heldActions(rt.state.cases),
   });
   return result;
+}
+
+/**
+ * `handoff.heldActions[]`. 넘김을 일으킨 요청 건만이 아니라 모든 요청 건의 보류 action 을 모은다.
+ * 인자는 `tool_call.args` 와 같은 모양(인자 이름마다 `{ value, source }`)이다.
+ */
+function heldActions(cases: readonly SopCase[]): Record<string, unknown>[] {
+  const held: Record<string, unknown>[] = [];
+  for (const item of cases) {
+    const pending = item.pendingAction;
+    if (!pending) continue;
+    held.push({
+      caseId: item.id,
+      contractId: pending.toolContractId,
+      args: Object.fromEntries(
+        Object.entries(pending.params).map(([name, param]) => [
+          name,
+          { value: param.value, source: param.source },
+        ]),
+      ),
+    });
+  }
+  return held;
 }
 
 /** 턴 결과. 넘김 · 대화 끝 · 우선순위 · 최대 턴 순서로 정한다. */
@@ -584,9 +603,9 @@ function finishError(
     choices: [],
     asking: [],
   };
-  rt.trace.emit('reply', null, { outcome: 'error', length: reply.text.length });
+  rt.trace.emit('reply', null, { text: reply.text });
   const timings = rt.trace.timings(rt.ports.clock.monotonicMs() - startedAt);
-  rt.trace.emit('turn_end', null, { outcome: 'error', timings });
+  rt.trace.emit('turn_end', null, { reason: 'error', timings });
   return {
     state: before,
     reply,
@@ -624,10 +643,14 @@ function appendHistory(
   return entries.slice(-rt.limits.historyMessages);
 }
 
+/**
+ * `turn_start.input`. runner 입력을 그대로 옮긴다. 고객 메시지 본문과 확인 카드의 고친 값은 그 시점의 값을 싣는
+ * 예외다(`CLE-SOP-EVAL-TRACE` 「id 만 담는 규칙」). 자르기와 자격 증명 가림은 저장할 때 수집기가 건다.
+ */
 function describeInput(input: SopTurnInput): Record<string, unknown> {
   switch (input.kind) {
     case 'message':
-      return { kind: 'message', length: input.text.length };
+      return { kind: 'message', text: input.text };
     case 'confirmation':
       return {
         kind: 'confirmation',
@@ -635,6 +658,7 @@ function describeInput(input: SopTurnInput): Record<string, unknown> {
         actionId: input.actionId,
         version: input.version,
         decision: input.decision,
+        changes: input.changes,
       };
     default:
       return {
