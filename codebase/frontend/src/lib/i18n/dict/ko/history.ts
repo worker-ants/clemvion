@@ -7,7 +7,7 @@ export const history = {
       title: "재실행",
       originalLabel: "원본 실행",
       sideEffectWarning: "이 워크플로우에는 부수효과 노드가 {{count}}개 있어요",
-      agentToolWarning: "MCP 서버를 연결한 AI 에이전트 노드 {{count}}개",
+      agentToolWarning: "MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드 {{count}}개",
     },
     useOriginalInput: "원본 입력 그대로 사용",
     maskedInputBlocked:

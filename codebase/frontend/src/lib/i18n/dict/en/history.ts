@@ -9,7 +9,8 @@ export const history: Dict["history"] = {
       title: "Re-run Execution",
       originalLabel: "Original Execution",
       sideEffectWarning: "This workflow includes {{count}} side-effect node(s)",
-      agentToolWarning: "{{count}} AI agent node(s) with connected MCP servers",
+      agentToolWarning:
+        "{{count}} AI agent node(s) with connected MCP servers or SOP agent node(s)",
     },
     useOriginalInput: "Use original input",
     maskedInputBlocked:
