@@ -58,7 +58,7 @@ export interface SopToolCall {
   signal: AbortSignal;
   /** 쓰기 계약이면 꼭 있어야 한다. 읽기 계약에서는 쓰지 않는다. */
   actionKey?: SopActionKey;
-  /** action 의 `idempotencyKey` 가 가리키는 필요 값. 대상 잠금(CLE-T-VXAXDN)이 쓴다. */
+  /** action 의 `idempotencyKey` 가 가리키는 필요 값. 호출 기록의 잠금 키가 되어 대상 잠금이 쓴다. */
   targetKey?: string[];
   nodeExecutionId: string;
   workflowId: string;
@@ -116,6 +116,7 @@ export interface SopToolFailure {
 export interface SopToolResultCommon {
   effect: SopToolEffect;
   owner: SopToolOwner;
+  /** 주 호출을 모의 응답으로 대신했는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다(`CLE-SOP-TOOL` 「결과」). */
   dryRun: boolean;
   durationMs: number;
   calls: SopToolCallRecord[];
