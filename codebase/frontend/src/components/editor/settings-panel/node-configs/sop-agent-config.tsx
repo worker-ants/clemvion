@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import Link from "next/link";
 import {
   useQueries,
@@ -18,7 +18,13 @@ import {
 } from "@/lib/api/procedure-books";
 import type { IntegrationDto } from "@/lib/api/integrations";
 import { useT } from "@/lib/i18n";
+import { translateGraphWarning } from "@/lib/i18n/backend-labels";
 import { useLocaleStore } from "@/lib/stores/locale-store";
+import { useEditorStore } from "@/lib/stores/editor-store";
+import {
+  backendGraphWarningsForConfig,
+  type GraphWarningResult,
+} from "@/lib/stores/backend-graph-warnings";
 import { useIntegrationPickBlocked } from "@/lib/integrations/use-integration-pick-blocked";
 import { formatDate } from "@/lib/utils/date";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
@@ -117,6 +123,51 @@ export function computeAutoFilledConnections(
   return next;
 }
 
+const CONNECTION_PERMISSION_RULE_ID = "sop_agent:connection-permission";
+
+/**
+ * 연결 칸 아래에 보일 권한 부족 경고(`sop_agent:connection-permission`)를 서비스 유형별로 고른다
+ * (CLE-NODE-SOP-CONFIG 「설정 화면」). 경고는 저장된 노드 config 로 판정했으므로 store 의 노드 config 와 맞을 때만 쓰고,
+ * 패널에서 그 연결 칸을 다른 통합으로 바꿨으면 `변경 저장` 전이어도 숨긴다.
+ */
+function useConnectionPermissionWarnings(
+  draftConnections: Record<string, string>,
+): Partial<Record<ConnectionService, GraphWarningResult>> {
+  const nodeId = useEditorStore((s) => s.selectedNodeId);
+  const backendGraphWarnings = useEditorStore((s) => s.backendGraphWarnings);
+  const savedConfig = useEditorStore((s) =>
+    nodeId
+      ? (
+          s.nodes.find((n) => n.id === nodeId)?.data as
+            | { config?: unknown }
+            | undefined
+        )?.config
+      : undefined,
+  );
+  return useMemo(() => {
+    const byService: Partial<Record<ConnectionService, GraphWarningResult>> =
+      {};
+    if (!nodeId) return byService;
+    const savedConnections = readConnections(
+      (savedConfig as Config | undefined)?.connections,
+    );
+    for (const warning of backendGraphWarningsForConfig(
+      backendGraphWarnings,
+      nodeId,
+      savedConfig,
+    )) {
+      if (warning.ruleId !== CONNECTION_PERMISSION_RULE_ID) continue;
+      const service = CONNECTION_SERVICES.find(
+        (s) => s === warning.params?.service,
+      );
+      if (!service) continue;
+      if (draftConnections[service] !== savedConnections[service]) continue;
+      byService[service] = warning;
+    }
+    return byService;
+  }, [nodeId, backendGraphWarnings, savedConfig, draftConnections]);
+}
+
 export function SopAgentConfig({
   config,
   onChange,
@@ -193,6 +244,7 @@ export function SopAgentConfig({
   };
 
   const services = servicesOf(selectedBook);
+  const permissionWarnings = useConnectionPermissionWarnings(connections);
 
   return (
     <div className="flex flex-col gap-3">
@@ -214,6 +266,7 @@ export function SopAgentConfig({
         bookMissing={bookMissing}
         services={services}
         connections={connections}
+        permissionWarnings={permissionWarnings}
         onSelect={setConnection}
       />
       <ModelsSection config={config} update={update} />
@@ -416,6 +469,7 @@ function ConnectionsBody({
   bookMissing,
   services,
   connections,
+  permissionWarnings,
   onSelect,
 }: {
   procedureBookId: string;
@@ -423,9 +477,11 @@ function ConnectionsBody({
   bookMissing: boolean;
   services: ConnectionService[];
   connections: Record<string, string>;
+  permissionWarnings: Partial<Record<ConnectionService, GraphWarningResult>>;
   onSelect: (service: ConnectionService, integrationId: string) => void;
 }) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   const hint = (text: string) => (
     <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{text}</p>
   );
@@ -446,19 +502,31 @@ function ConnectionsBody({
 
   return (
     <>
-      {services.map((service) => (
-        <div key={service} className="flex flex-col gap-1">
-          <IntegrationSelector
-            value={connections[service] ?? ""}
-            onChange={(id) => onSelect(service, id)}
-            serviceTypes={[service]}
-            label={t(`nodeConfigs.sopAgent.connections.${service}`)}
-            filter={connectionFilter(service)}
-          />
-          {service === "http" &&
-            hint(t("nodeConfigs.sopAgent.connections.httpHint"))}
-        </div>
-      ))}
+      {services.map((service) => {
+        const permissionWarning = permissionWarnings[service];
+        return (
+          <div key={service} className="flex flex-col gap-1">
+            <IntegrationSelector
+              value={connections[service] ?? ""}
+              onChange={(id) => onSelect(service, id)}
+              serviceTypes={[service]}
+              label={t(`nodeConfigs.sopAgent.connections.${service}`)}
+              filter={connectionFilter(service)}
+            />
+            {service === "http" &&
+              hint(t("nodeConfigs.sopAgent.connections.httpHint"))}
+            {permissionWarning && (
+              <p
+                role="alert"
+                data-testid={`sop-connection-permission-${service}`}
+                className="text-[11px] text-amber-700 dark:text-amber-300"
+              >
+                {translateGraphWarning(permissionWarning, locale)}
+              </p>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }
