@@ -52,6 +52,7 @@ import { AgentMemory } from './modules/agent-memory/entities/agent-memory.entity
 import { WorkflowTestDataset } from './modules/workflow-test-datasets/entities/workflow-test-dataset.entity';
 import { ProcedureBook } from './modules/sop/procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from './modules/sop/procedure-books/entities/procedure-book-version.entity';
+import { SopToolLedgerEntry } from './modules/sop/tool/sop-tool-call.entity';
 
 const REQUIRED_ENTITIES = [
   User,
@@ -98,6 +99,7 @@ const REQUIRED_ENTITIES = [
   WorkflowTestDataset,
   ProcedureBook,
   ProcedureBookVersion,
+  SopToolLedgerEntry,
 ];
 
 describe('AppModule — root entities registration guard', () => {

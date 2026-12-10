@@ -1,0 +1,148 @@
+import {
+  classifyOpFailure,
+  ledgerStateForFailure,
+  type ClassifiableFailure,
+} from './classify';
+import { sopToolFailure } from './sop-tool-codes';
+
+function failure(overrides: Partial<ClassifiableFailure>): ClassifiableFailure {
+  return {
+    kind: 'failed',
+    code: 'HTTP_4XX',
+    message: 'm',
+    requestSent: true,
+    ...overrides,
+  };
+}
+
+const read = { write: false, acquireFailed: false };
+const write = { write: true, acquireFailed: false };
+
+describe('classifyOpFailure', () => {
+  it.each([
+    [404, read, 'SOP_TOOL_NOT_FOUND'],
+    [404, write, 'SOP_TOOL_NOT_FOUND'],
+    [401, read, 'SOP_TOOL_AUTH_FAILED'],
+    [403, write, 'SOP_TOOL_AUTH_FAILED'],
+    [400, read, 'SOP_TOOL_REJECTED'],
+    [409, write, 'SOP_TOOL_REJECTED'],
+    [302, read, 'SOP_TOOL_REJECTED'],
+    [302, write, 'SOP_TOOL_UNKNOWN_OUTCOME'],
+    [500, read, 'SOP_TOOL_UNAVAILABLE'],
+    [503, write, 'SOP_TOOL_UNKNOWN_OUTCOME'],
+    [429, write, 'SOP_TOOL_UNAVAILABLE'],
+  ] as const)('maps status %d (%o) to %s', (status, ctx, code) => {
+    expect(
+      classifyOpFailure(
+        failure({ status, code: status >= 500 ? 'HTTP_5XX' : 'HTTP_4XX' }),
+        ctx,
+      ).code,
+    ).toBe(code);
+  });
+
+  it('gives not_found no sourceCode', () => {
+    expect(classifyOpFailure(failure({ status: 404 }), read)).toEqual(
+      sopToolFailure('SOP_TOOL_NOT_FOUND'),
+    );
+  });
+
+  it('carries Retry-After of a 429 as retryAfterMs', () => {
+    expect(
+      classifyOpFailure(
+        failure({ status: 429, headers: { 'retry-after': '2' } }),
+        read,
+      ),
+    ).toEqual(
+      sopToolFailure('SOP_TOOL_UNAVAILABLE', {
+        sourceCode: 'HTTP_4XX',
+        retryAfterMs: 2000,
+      }),
+    );
+  });
+
+  it('splits deadlines by whether a write was sent', () => {
+    const timedOut = failure({ code: 'HTTP_TRANSPORT_FAILED', timedOut: true });
+    expect(classifyOpFailure(timedOut, read).code).toBe('SOP_TOOL_TIMEOUT');
+    expect(classifyOpFailure(timedOut, write).code).toBe(
+      'SOP_TOOL_UNKNOWN_OUTCOME',
+    );
+    expect(
+      classifyOpFailure({ ...timedOut, requestSent: false }, write).code,
+    ).toBe('SOP_TOOL_TIMEOUT');
+  });
+
+  it('turns any acquire failure into auth with its source code', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'RESOURCE_NOT_FOUND', requestSent: false }),
+        { write: true, acquireFailed: true },
+      ),
+    ).toEqual(
+      sopToolFailure('SOP_TOOL_AUTH_FAILED', {
+        sourceCode: 'RESOURCE_NOT_FOUND',
+      }),
+    );
+  });
+
+  it('treats a sent write that ended without status as unknown outcome', () => {
+    expect(
+      classifyOpFailure(failure({ code: 'HTTP_TRANSPORT_FAILED' }), write).code,
+    ).toBe('SOP_TOOL_UNKNOWN_OUTCOME');
+    expect(
+      classifyOpFailure(failure({ code: 'HTTP_BLOCKED' }), write).code,
+    ).toBe('SOP_TOOL_UNKNOWN_OUTCOME');
+  });
+
+  it.each([
+    ['HTTP_TRANSPORT_FAILED', 'SOP_TOOL_UNAVAILABLE'],
+    ['INTEGRATION_CALL_FAILED', 'SOP_TOOL_UNAVAILABLE'],
+    ['HTTP_BLOCKED', 'SOP_TOOL_AUTH_FAILED'],
+    ['HTTP_ORIGIN_MISMATCH', 'SOP_TOOL_AUTH_FAILED'],
+    ['INTEGRATION_NOT_CONNECTED', 'SOP_TOOL_AUTH_FAILED'],
+    ['CAFE24_INVALID_MALL_ID', 'SOP_TOOL_AUTH_FAILED'],
+    ['CAFE24_MISSING_FIELDS', 'SOP_TOOL_INVALID_INPUT'],
+    ['MAKESHOP_INVALID_PAGINATION', 'SOP_TOOL_INVALID_INPUT'],
+    ['CAFE24_UNKNOWN_OPERATION', 'SOP_TOOL_BINDING_INVALID'],
+  ])('maps %s without status on a read to %s', (code, expected) => {
+    expect(classifyOpFailure(failure({ code }), read)).toEqual(
+      sopToolFailure(expected as Parameters<typeof sopToolFailure>[0], {
+        sourceCode: code,
+      }),
+    );
+  });
+
+  it('treats an unsent write like a read', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'HTTP_BLOCKED', requestSent: false }),
+        write,
+      ).code,
+    ).toBe('SOP_TOOL_AUTH_FAILED');
+  });
+});
+
+describe('ledgerStateForFailure', () => {
+  it('keeps unknown for unknown outcome and output mismatch', () => {
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME'), false),
+    ).toBe('unknown');
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'), false),
+    ).toBe('unknown');
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_REJECTED'), false),
+    ).toBe('not_executed');
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_TIMEOUT'), false),
+    ).toBe('not_executed');
+  });
+
+  it('keeps unknown for any failure after the main call got a success response', () => {
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_BINDING_INVALID'), true),
+    ).toBe('unknown');
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_BINDING_INVALID'), false),
+    ).toBe('not_executed');
+  });
+});

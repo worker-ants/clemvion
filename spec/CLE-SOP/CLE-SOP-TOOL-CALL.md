@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "e6e043f305f3129cb31eff118819de5f990b914afbaa2d98600d20b476acc2ab"
+content_hash: "b3b6b7c13b9aff4e4fc0f02f6c03596c2a0b9439628342a01afb15a70ee88438"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-M8YBBM"
 source_paths: []
-mirror_sha256: "6578d5bd992d265736872fda04799f3b2b8f833a03450a2785271196d4e433db"
-etag: "sha256-630003ca8acdb99dba6f99342cd2f3f2a4df1b696f482d3a1da0e8144111a45d"
+mirror_sha256: "dec62af01f21c565e68ffd6f673be9f50365ffcc15d8f5629ee0b229e9531125"
+etag: "sha256-0e60fe0df0a1bea38f0318a58cd45d1cdd771ae46f77c7f69e700628540aab99"
 ---
 ## 개요
 
@@ -323,7 +323,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - 상태 코드 없이 실패한 쓰기 POST 는 상대가 처리했는지 알 수 없다. 자동으로 다시 보내면 반품이 두 번 접수될 수 있다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)).
 - runner 가 `failure.retries` 로 재시도 횟수를 정한다. 실행기도 재시도하면 두 횟수가 곱해진다. runner 재시도는 같은 실행 키라서 호출 기록이 막는다.
 - 실행 층의 재전송은 호출 기록 밖에서 일어난다. 그래서 실행 층의 `run` 도 쓰기를 다시 보내지 않는다는 원칙을 둔다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)).
-- 재전송 끄기 옵션을 켜지 않은 Cafe24 · MakeShop 클라이언트는 429 에 쓰기도 다시 보낸다. 1단계에서 실행 층 `run` 에 그 옵션을 더하고 실행기는 Cafe24 쓰기를 그 옵션으로 보낸다([Cafe24 쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)). 그래서 Cafe24 에는 이 원칙의 예외가 남지 않는다.
+- 재전송 끄기 옵션을 켜지 않은 Cafe24 · MakeShop 클라이언트는 429 에 쓰기도 다시 보낸다. 1단계에서 실행 층 `run` 에 그 옵션을 더하고 실행기는 Cafe24 쓰기를 그 옵션으로 보낸다([Cafe24 쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)). 그래서 Cafe24 에는 429 재전송 예외가 남지 않는다. 401 에 토큰을 갱신하고 한 번 다시 보내는 것은 예외로 남는다. 상대가 인증 단계에서 거절해 요청을 처리하지 않았기 때문이다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)).
 - MakeShop 은 그 옵션의 대상이 아니다. 그래서 1단계에서는 MakeShop 쓰기 계약을 막는다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
 - 처음 정할 때(2026-12-03)는 그 옵션이 2단계 작업이어서 두 서비스의 쓰기 계약을 모두 막았다. 1단계 첫 대상이 Cafe24 쇼핑몰로 바뀌면서(2026-12-04) 옵션을 1단계로 당겼다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
 - 기각: 읽기 계약만 실행기가 한 번 다시 보내는 안. runner 재시도와 겹치고 시한 안의 남은 시간을 실행기가 따로 계산해야 한다.

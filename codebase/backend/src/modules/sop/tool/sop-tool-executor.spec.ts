@@ -1,0 +1,607 @@
+import { NotFoundException } from '@nestjs/common';
+import type { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
+import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
+import type { Integration } from '../../integrations/entities/integration.entity';
+import type { IntegrationsService } from '../../integrations/integrations.service';
+import type { CompiledProcedureBook, ProcedureBookTool } from '../book';
+import { args, makeTool } from './__test-utils__/tool-fixtures';
+import { sopToolFailure } from './sop-tool-codes';
+import type { SopToolContracts } from './sop-tool-contracts';
+import { SopToolExecutor } from './sop-tool-executor';
+import { idempotencyKeyOf } from './sop-tool-keys';
+import type { SopToolLedger } from './sop-tool-ledger';
+import type { SopToolCall, SopToolResult } from './sop-tool.types';
+
+const actionKey = {
+  executionId: 'e-1',
+  nodeId: 'n-1',
+  caseId: 'c-1',
+  pendingActionId: 'p-1',
+};
+
+const lookupTool = makeTool({
+  id: 'order_lookup',
+  input: { orderId: { kind: 'string' } },
+  output: { status: { kind: 'enum', values: ['paid', 'shipped'] } },
+  binding: {
+    service: 'http',
+    method: 'GET',
+    path: '/orders/{id}',
+    params: { path: { id: '$input.orderId' } },
+    output: { status: 'order.status' },
+  },
+} as Partial<ProcedureBookTool>);
+
+const returnTool = makeTool({
+  id: 'return_request',
+  type: 'create',
+  input: { orderId: { kind: 'string' } },
+  output: { returnId: { kind: 'string' } },
+  binding: {
+    service: 'http',
+    method: 'POST',
+    path: '/orders/{id}/returns',
+    params: { path: { id: '$input.orderId' }, body: { reason: 'broken' } },
+    output: { returnId: 'id' },
+  },
+} as Partial<ProcedureBookTool>);
+
+const integration = {
+  id: 'int-1',
+  name: 'Shop',
+  serviceType: 'http',
+  status: 'connected',
+} as Integration;
+
+function setup(tools: ProcedureBookTool[] = [lookupTool, returnTool]) {
+  const compiled = {
+    tools,
+    ontology: { classes: [{ identifier: 'orderId' }] },
+  } as unknown as CompiledProcedureBook;
+  const contracts = { find: jest.fn().mockResolvedValue(compiled) };
+  const ops = { run: jest.fn() };
+  const integrations = {
+    getForExecution: jest.fn().mockResolvedValue(integration),
+  };
+  const ledger = {
+    start: jest.fn().mockResolvedValue({ kind: 'started', id: 'l-1' }),
+    finish: jest.fn().mockResolvedValue(undefined),
+  };
+  const executor = new SopToolExecutor(
+    contracts as unknown as SopToolContracts,
+    ops as unknown as IntegrationOps,
+    integrations as unknown as IntegrationsService,
+    ledger as unknown as SopToolLedger,
+  );
+  return { executor, contracts, ops, integrations, ledger };
+}
+
+function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
+  return {
+    workspaceId: 'ws-1',
+    bookVersionId: 'v-1',
+    contractId: 'order_lookup',
+    args: args({ orderId: 'A-1' }),
+    principal: { userId: 'member-1', source: null },
+    connections: {
+      http: { integrationId: 'int-1', fromExpression: false },
+    },
+    dryRun: false,
+    signal: new AbortController().signal,
+    nodeExecutionId: 'ne-1',
+    workflowId: 'wf-1',
+    nodeId: 'n-1',
+    ...overrides,
+  };
+}
+
+function respond(body: unknown, status = 200) {
+  return {
+    kind: 'response',
+    status,
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+    meta: {},
+    durationMs: 1,
+  };
+}
+
+/** 실패 결과에서 분류 · 코드만. */
+function failureOf(result: SopToolResult) {
+  if (result.ok) throw new Error('expected a failure');
+  return { errorClass: result.errorClass, code: result.code };
+}
+
+describe('SopToolExecutor — step 1 to 3 failures', () => {
+  it('returns CONTRACT_NOT_FOUND when the version is not the workspace one', async () => {
+    const { executor, contracts, ops } = setup();
+    contracts.find.mockResolvedValue(null);
+    const result = await executor.call(call());
+    expect(failureOf(result)).toEqual({
+      errorClass: 'auth',
+      code: 'SOP_TOOL_CONTRACT_NOT_FOUND',
+    });
+    expect(contracts.find).toHaveBeenCalledWith('ws-1', 'v-1');
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('returns CONTRACT_NOT_FOUND for an unknown contract id', async () => {
+    const { executor } = setup();
+    const result = await executor.call(call({ contractId: 'nope' }));
+    expect(failureOf(result).code).toBe('SOP_TOOL_CONTRACT_NOT_FOUND');
+  });
+
+  it('returns UNAVAILABLE when the version cannot be read', async () => {
+    const { executor, contracts } = setup();
+    contracts.find.mockRejectedValue(new Error('db down'));
+    expect(failureOf(await executor.call(call()))).toEqual({
+      errorClass: 'unavailable',
+      code: 'SOP_TOOL_UNAVAILABLE',
+    });
+  });
+
+  it('refuses a write contract without action key before anything else', async () => {
+    const { executor, ops, ledger } = setup();
+    const result = await executor.call(call({ contractId: 'return_request' }));
+    expect(failureOf(result).code).toBe('SOP_TOOL_CALL_INVALID');
+    expect(result.effect).toBe('create');
+    expect(ops.run).not.toHaveBeenCalled();
+    expect(ledger.start).not.toHaveBeenCalled();
+  });
+
+  it('answers guides contracts with SEARCH_NOT_CONFIGURED for now', async () => {
+    const { executor } = setup([makeTool({ id: 'g', returns: 'guides' })]);
+    expect(failureOf(await executor.call(call({ contractId: 'g' }))).code).toBe(
+      'SOP_TOOL_SEARCH_NOT_CONFIGURED',
+    );
+  });
+
+  it('returns BINDING_INVALID for a data contract without binding', async () => {
+    const { executor } = setup([makeTool({ id: 'x' })]);
+    expect(failureOf(await executor.call(call({ contractId: 'x' }))).code).toBe(
+      'SOP_TOOL_BINDING_INVALID',
+    );
+  });
+
+  it('returns NO_CONNECTION when the binding service has no connection', async () => {
+    const { executor, ops } = setup();
+    const result = await executor.call(call({ connections: {} }));
+    expect(failureOf(result).code).toBe('SOP_TOOL_NO_CONNECTION');
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('answers not_found without principal when the binding uses the principal', async () => {
+    const tool = makeTool({
+      ...lookupTool,
+      binding: {
+        ...lookupTool.binding,
+        params: {
+          path: { id: '$input.orderId' },
+          query: { member: '$principal.userId' },
+        },
+      },
+    } as Partial<ProcedureBookTool>);
+    const { executor, ops } = setup([tool]);
+    const result = await executor.call(call({ principal: null }));
+    expect(result).toMatchObject({
+      ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+      owner: { required: false, method: null, result: 'no_principal' },
+      calls: [],
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('denies a role the caller does not have', async () => {
+    const tool = makeTool({ ...lookupTool, requiredRoles: ['staff'] });
+    const { executor } = setup([tool]);
+    expect(failureOf(await executor.call(call())).code).toBe(
+      'SOP_TOOL_ROLE_DENIED',
+    );
+  });
+
+  it('lets customer roles pass only with a principal', async () => {
+    const tool = makeTool({ ...lookupTool, requiredRoles: ['customer'] });
+    const { executor, ops } = setup([tool]);
+    ops.run.mockResolvedValue(respond({ order: { status: 'paid' } }));
+    expect((await executor.call(call())).ok).toBe(true);
+    expect(failureOf(await executor.call(call({ principal: null }))).code).toBe(
+      'SOP_TOOL_ROLE_DENIED',
+    );
+  });
+
+  it('blocks owner contracts until ownership checks exist', async () => {
+    const owned = makeTool({ ...lookupTool, access: 'owner' });
+    const { executor, ops } = setup([owned]);
+    const result = await executor.call(call());
+    expect(result).toMatchObject({
+      code: 'SOP_TOOL_BINDING_INVALID',
+      owner: { required: true, method: null, result: null },
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('blocks owner contracts without principal as not_found', async () => {
+    const owned = makeTool({ ...lookupTool, access: 'owner' });
+    const { executor } = setup([owned]);
+    expect(await executor.call(call({ principal: null }))).toMatchObject({
+      code: 'SOP_TOOL_NOT_FOUND',
+      owner: { required: true, result: 'no_principal' },
+    });
+  });
+
+  it('blocks Cafe24 bindings until they are implemented', async () => {
+    const tool = makeTool({
+      id: 'c',
+      binding: { service: 'cafe24', operation: 'orders_get' },
+    } as Partial<ProcedureBookTool>);
+    const { executor, ops } = setup([tool]);
+    const result = await executor.call(
+      call({
+        contractId: 'c',
+        connections: {
+          cafe24: { integrationId: 'i', fromExpression: false, mallId: 'm' },
+        },
+      }),
+    );
+    expect(failureOf(result).code).toBe('SOP_TOOL_BINDING_INVALID');
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('returns INVALID_INPUT for input that does not match the contract', async () => {
+    const { executor, ops } = setup();
+    expect(
+      failureOf(await executor.call(call({ args: args({ orderId: 3 }) }))),
+    ).toEqual({ errorClass: 'invalid_input', code: 'SOP_TOOL_INVALID_INPUT' });
+    expect(
+      failureOf(
+        await executor.call(
+          call({ args: args({ orderId: 'A-1' }, 'llm-composed') }),
+        ),
+      ).code,
+    ).toBe('SOP_TOOL_INVALID_INPUT');
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('returns INVALID_INPUT for a .. placeholder value', async () => {
+    const { executor, ops } = setup();
+    expect(
+      failureOf(await executor.call(call({ args: args({ orderId: '..' }) })))
+        .code,
+    ).toBe('SOP_TOOL_INVALID_INPUT');
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+});
+
+describe('SopToolExecutor — read calls', () => {
+  it('calls the exec layer once and keeps only mapped output', async () => {
+    const { executor, ops, ledger } = setup();
+    ops.run.mockResolvedValue(
+      respond({ order: { status: 'paid', secret: 'x' } }),
+    );
+    const result = await executor.call(call());
+    expect(result).toMatchObject({
+      ok: true,
+      output: { status: 'paid' },
+      replayed: false,
+      droppedRows: 0,
+      effect: 'read',
+      dryRun: false,
+      owner: { required: false, method: null, result: null },
+      calls: [
+        {
+          purpose: 'main',
+          contractId: 'order_lookup',
+          service: 'http',
+          operation: 'GET /orders/{id}',
+          outcome: 'response',
+          status: 200,
+        },
+      ],
+    });
+    expect(ops.run).toHaveBeenCalledTimes(1);
+    const [target, ctx] = ops.run.mock.calls[0];
+    expect(target).toEqual({
+      service: 'http',
+      baseUrlOnly: true,
+      request: {
+        method: 'GET',
+        url: '/orders/A-1',
+        headers: { Accept: 'application/json' },
+        responseType: 'text',
+      },
+    });
+    expect(ctx).toMatchObject({
+      nodeExecutionId: 'ne-1',
+      workflowId: 'wf-1',
+      nodeId: 'n-1',
+      dryRun: 'off',
+    });
+    expect(ledger.start).not.toHaveBeenCalled();
+  });
+
+  it('acquires the connection with the node id and fromExpression', async () => {
+    const { executor, ops, integrations } = setup();
+    ops.run.mockImplementation(
+      async (_t: unknown, _c: unknown, acquire: () => Promise<unknown>) => {
+        expect(await acquire()).toBe(integration);
+        return respond({ order: { status: 'paid' } });
+      },
+    );
+    await executor.call(
+      call({
+        connections: { http: { integrationId: 'int-1', fromExpression: true } },
+      }),
+    );
+    expect(integrations.getForExecution).toHaveBeenCalledWith('int-1', 'ws-1', {
+      nodeId: 'n-1',
+      fromExpression: true,
+    });
+  });
+
+  it.each([
+    [
+      new NotFoundException({ code: 'RESOURCE_NOT_FOUND' }),
+      'RESOURCE_NOT_FOUND',
+    ],
+    [new Error('boom'), 'INTEGRATION_CALL_FAILED'],
+    [null, 'INTEGRATION_TYPE_MISMATCH'],
+  ])(
+    'turns acquire failure %p into auth with sourceCode',
+    async (thrown, source) => {
+      const { executor, ops, integrations } = setup();
+      if (thrown === null) {
+        integrations.getForExecution.mockResolvedValue({
+          ...integration,
+          serviceType: 'cafe24',
+        });
+      } else {
+        integrations.getForExecution.mockRejectedValue(thrown);
+      }
+      ops.run.mockImplementation(
+        async (_t: unknown, _c: unknown, acquire: () => Promise<unknown>) =>
+          (await acquire()) as OpFailure,
+      );
+      const result = await executor.call(call());
+      expect(result).toMatchObject({
+        ok: false,
+        errorClass: 'auth',
+        code: 'SOP_TOOL_AUTH_FAILED',
+        sourceCode: source,
+      });
+      expect(result.calls).toEqual([
+        expect.objectContaining({ outcome: 'failed', code: source }),
+      ]);
+    },
+  );
+
+  it('maps a 404 to not_found without sourceCode', async () => {
+    const { executor, ops } = setup();
+    ops.run.mockResolvedValue({
+      kind: 'failed',
+      code: 'HTTP_4XX',
+      message: 'HTTP 404',
+      requestSent: true,
+      status: 404,
+    });
+    const result = await executor.call(call());
+    expect(result).toMatchObject(sopToolFailure('SOP_TOOL_NOT_FOUND'));
+    expect(result).not.toHaveProperty('sourceCode');
+    expect(result.calls[0]).toMatchObject({ outcome: 'failed', status: 404 });
+  });
+
+  it.each([
+    ['<html>'],
+    [JSON.stringify({ order: { status: 'lost' } })],
+    [JSON.stringify({ order: {} })],
+  ])('returns OUTPUT_MISMATCH for body %p', async (body) => {
+    const { executor, ops } = setup();
+    ops.run.mockResolvedValue(respond(body));
+    expect(failureOf(await executor.call(call()))).toEqual({
+      errorClass: 'output_mismatch',
+      code: 'SOP_TOOL_OUTPUT_MISMATCH',
+    });
+  });
+
+  it('returns TIMEOUT when the deadline passed before the call', async () => {
+    const { executor, ops } = setup();
+    const signal = AbortSignal.abort(
+      new DOMException('deadline', 'TimeoutError'),
+    );
+    expect(failureOf(await executor.call(call({ signal })))).toEqual({
+      errorClass: 'unavailable',
+      code: 'SOP_TOOL_TIMEOUT',
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('rethrows a cancellation', async () => {
+    const { executor } = setup();
+    const reason = new DOMException('cancel', 'AbortError');
+    await expect(
+      executor.call(call({ signal: AbortSignal.abort(reason) })),
+    ).rejects.toBe(reason);
+  });
+
+  it('rethrows a cancellation the exec layer threw', async () => {
+    const { executor, ops } = setup();
+    const err = new DOMException('cancel', 'AbortError');
+    ops.run.mockRejectedValue(err);
+    await expect(executor.call(call())).rejects.toBe(err);
+  });
+});
+
+describe('SopToolExecutor — write calls', () => {
+  const writeCall = (overrides: Partial<SopToolCall> = {}) =>
+    call({ contractId: 'return_request', actionKey, ...overrides });
+
+  it('records the call, sends once with Idempotency-Key and finishes succeeded', async () => {
+    const { executor, ops, ledger } = setup();
+    ops.run.mockResolvedValue(respond({ id: 'r-1' }, 201));
+    const result = await executor.call(writeCall({ targetKey: ['A-1'] }));
+    expect(result).toMatchObject({
+      ok: true,
+      output: { returnId: 'r-1' },
+      replayed: false,
+      effect: 'create',
+    });
+    expect(ledger.start).toHaveBeenCalledWith({
+      workspaceId: 'ws-1',
+      executionId: 'e-1',
+      actionKey: '["e-1","n-1","c-1","p-1"]',
+      targetKey: '["int-1","POST /orders/{id}/returns","A-1"]',
+      contractId: 'return_request',
+      service: 'http',
+      operation: 'POST /orders/{id}/returns',
+      integrationId: 'int-1',
+    });
+    const [target] = ops.run.mock.calls[0];
+    expect(target).toMatchObject({
+      declaredEffect: 'write',
+      request: {
+        method: 'POST',
+        url: '/orders/A-1/returns',
+        body: { reason: 'broken' },
+        headers: { 'Idempotency-Key': idempotencyKeyOf(actionKey) },
+      },
+    });
+    expect(ledger.finish).toHaveBeenCalledWith('l-1', 'succeeded', {
+      output: { returnId: 'r-1' },
+    });
+  });
+
+  it('replays a succeeded record without sending', async () => {
+    const { executor, ops, ledger } = setup();
+    ledger.start.mockResolvedValue({
+      kind: 'replay',
+      output: { returnId: 'r-1' },
+    });
+    const result = await executor.call(writeCall());
+    expect(result).toMatchObject({
+      ok: true,
+      output: { returnId: 'r-1' },
+      replayed: true,
+      calls: [],
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+    expect(ledger.finish).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['already_started', 'unknown_outcome', 'SOP_TOOL_ALREADY_STARTED'],
+    ['unavailable', 'unavailable', 'SOP_TOOL_LEDGER_UNAVAILABLE'],
+  ])('stops on ledger %s', async (kind, errorClass, code) => {
+    const { executor, ops, ledger } = setup();
+    ledger.start.mockResolvedValue({ kind });
+    expect(failureOf(await executor.call(writeCall()))).toEqual({
+      errorClass,
+      code,
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      {
+        kind: 'failed',
+        code: 'HTTP_5XX',
+        message: 'm',
+        requestSent: true,
+        status: 502,
+      },
+      'unknown',
+      'SOP_TOOL_UNKNOWN_OUTCOME',
+    ],
+    [
+      {
+        kind: 'failed',
+        code: 'HTTP_4XX',
+        message: 'm',
+        requestSent: true,
+        status: 409,
+      },
+      'not_executed',
+      'SOP_TOOL_REJECTED',
+    ],
+    [
+      {
+        kind: 'failed',
+        code: 'HTTP_TRANSPORT_FAILED',
+        message: 'm',
+        requestSent: true,
+        timedOut: true,
+      },
+      'unknown',
+      'SOP_TOOL_UNKNOWN_OUTCOME',
+    ],
+    [
+      {
+        kind: 'failed',
+        code: 'HTTP_TRANSPORT_FAILED',
+        message: 'm',
+        requestSent: false,
+      },
+      'not_executed',
+      'SOP_TOOL_UNAVAILABLE',
+    ],
+    [respond({ unexpected: true }, 201), 'unknown', 'SOP_TOOL_OUTPUT_MISMATCH'],
+  ])('finishes the record by outcome %#', async (opResult, state, code) => {
+    const { executor, ops, ledger } = setup();
+    ops.run.mockResolvedValue(opResult);
+    expect(failureOf(await executor.call(writeCall())).code).toBe(code);
+    expect(ledger.finish).toHaveBeenCalledWith('l-1', state, {
+      errorCode: code,
+    });
+  });
+
+  it('finishes unknown when the response mapping fails after a success response', async () => {
+    const malformed = makeTool({
+      ...returnTool,
+      binding: { ...returnTool.binding!, output: { returnId: 'items[' } },
+    });
+    const { executor, ops, ledger } = setup([lookupTool, malformed]);
+    ops.run.mockResolvedValue(respond({ id: 'r-1' }, 201));
+    expect(failureOf(await executor.call(writeCall())).code).toBe(
+      'SOP_TOOL_BINDING_INVALID',
+    );
+    expect(ledger.finish).toHaveBeenCalledWith('l-1', 'unknown', {
+      errorCode: 'SOP_TOOL_BINDING_INVALID',
+    });
+  });
+
+  it('leaves the record started when the exec layer throws a cancellation', async () => {
+    const { executor, ops, ledger } = setup();
+    ops.run.mockRejectedValue(new DOMException('cancel', 'AbortError'));
+    await expect(executor.call(writeCall())).rejects.toThrow('cancel');
+    expect(ledger.finish).not.toHaveBeenCalled();
+  });
+
+  it('marks not_executed when the signal ended after recording but before sending', async () => {
+    const { executor, ops, ledger } = setup();
+    const controller = new AbortController();
+    ledger.start.mockImplementation(async () => {
+      controller.abort(new DOMException('deadline', 'TimeoutError'));
+      return { kind: 'started', id: 'l-1' };
+    });
+    const result = await executor.call(
+      writeCall({ signal: controller.signal }),
+    );
+    expect(failureOf(result).code).toBe('SOP_TOOL_TIMEOUT');
+    expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+      errorCode: 'SOP_TOOL_TIMEOUT',
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('passes dry-run to the exec layer and returns the mock output without a record', async () => {
+    const { executor, ops, ledger } = setup();
+    ops.run.mockResolvedValue({ kind: 'mocked', wouldHaveCalled: {} });
+    const result = await executor.call(writeCall({ dryRun: true }));
+    expect(result).toMatchObject({
+      ok: true,
+      output: { returnId: 'dry-run' },
+      dryRun: true,
+      calls: [expect.objectContaining({ outcome: 'mocked' })],
+    });
+    expect(ops.run.mock.calls[0][1]).toMatchObject({ dryRun: 'writes' });
+    expect(ledger.start).not.toHaveBeenCalled();
+  });
+});
