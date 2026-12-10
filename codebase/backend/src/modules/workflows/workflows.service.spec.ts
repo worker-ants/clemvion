@@ -3083,7 +3083,7 @@ describe('WorkflowsService', () => {
           ],
         },
       });
-      expect(mockTransactionManager.insert).not.toHaveBeenCalled();
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('does not overwrite an explicit llmConfigId', async () => {
