@@ -72,6 +72,7 @@ import {
 } from "../sop-agent-config";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import type { ProcedureBookSummary } from "@/lib/api/procedure-books";
+import type { IntegrationDto } from "@/lib/api/integrations";
 
 type Config = Record<string, unknown>;
 
@@ -536,32 +537,55 @@ describe("SopAgentConfig — 한도 묶음", () => {
 });
 
 describe("computeAutoFilledConnections", () => {
+  // 순수 함수가 읽는 필드(id · credentials)만 쓰는 목이라 형 변환은 여기 한 곳에 둔다.
+  const dto = (
+    id: string,
+    serviceType: string,
+    credentials: Record<string, unknown> = {},
+  ) => integration(id, serviceType, credentials) as unknown as IntegrationDto;
   const open = () => false;
-  const c1 = integration("c-1", "cafe24") as never;
-  const h1 = integration("h-1", "http", {
-    base_url: "https://a.example.com",
-  }) as never;
+  const c1 = dto("c-1", "cafe24");
+  const c2 = dto("c-2", "cafe24");
+  const h1 = dto("h-1", "http", { base_url: "https://a.example.com" });
+  const h2 = dto("h-2", "http", { base_url: "https://b.example.com" });
+  const hNoBase = dto("h-none", "http");
 
   it("쓸 수 있는 통합이 하나뿐인 유형만 채운다", () => {
     expect(
       computeAutoFilledConnections(
         CS_BOOK,
-        { cafe24: [c1], http: [h1, { ...(h1 as object), id: "h-2" } as never] },
+        { cafe24: [c1], http: [h1, h2] },
         open,
         {},
       ),
     ).toEqual({ cafe24: "c-1" });
   });
 
-  it("차단된 통합은 세지 않고 이미 고른 연결은 덮어쓰지 않는다", () => {
+  it("후보 둘 중 하나가 차단이면 남은 하나로 채운다", () => {
+    const blocked = (i: IntegrationDto) => i.id === "c-2";
     expect(
-      computeAutoFilledConnections(
-        CS_BOOK,
-        { cafe24: [c1], http: [h1] },
-        () => true,
-        { cafe24: "kept" },
-      ),
+      computeAutoFilledConnections(CS_BOOK, { cafe24: [c1, c2] }, blocked, {}),
+    ).toEqual({ cafe24: "c-1" });
+  });
+
+  it("후보가 모두 차단이면 채우지 않는다", () => {
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { cafe24: [c1] }, () => true, {}),
+    ).toEqual({});
+  });
+
+  it("이미 고른 연결은 덮어쓰지 않는다", () => {
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { cafe24: [c1] }, open, {
+        cafe24: "kept",
+      }),
     ).toEqual({ cafe24: "kept" });
+  });
+
+  it("HTTP 는 기준 URL 이 있는 통합만 후보로 센다", () => {
+    expect(
+      computeAutoFilledConnections(CS_BOOK, { http: [hNoBase, h1] }, open, {}),
+    ).toEqual({ http: "h-1" });
   });
 
   it("목록이 없는 유형은 건너뛴다", () => {

@@ -13,7 +13,7 @@ import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import { useRecentNodesStore } from "@/lib/stores/recent-nodes-store";
 import { addNodeFromPalette } from "@/lib/stores/palette-canvas-bridge";
 import { NodeIcon } from "../canvas/node-icon";
-import { PALETTE_HELP } from "./palette-help-registry";
+import { hasPaletteHelp, PALETTE_HELP } from "./palette-help-registry";
 import {
   Search,
   ChevronDown,
@@ -246,7 +246,7 @@ function PaletteItem({
       <span className="truncate">{label}</span>
     </div>
   );
-  const Help = PALETTE_HELP[node.type];
+  const Help = hasPaletteHelp(node.type) ? PALETTE_HELP[node.type] : undefined;
   if (!Help) return item;
   // 도움말 버튼은 노드를 더하는 항목 버튼과 형제로 둔다(버튼 안에 버튼을 넣지 않는다).
   return (
