@@ -2,23 +2,23 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "f104388e5ce447b96c250b61497ff44786a37450f93d92f6af6e4a01bf928845"
-read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+content_hash: "a5c5c2158e5bf94d4e005f78d22bd8a288cf0a6c418193f1d63cef6c6a57b674"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "a7a0375a306b4405efebc4a3cef6da10bb7c60b7fe6d3ab1458bd703fae17c95"
-etag: "sha256-be3e1fcff9d8e2e0a8e16654d3c75611563fefda737f11e7f890e814a0aab848"
+mirror_sha256: "e682f9e6c09b401b55fc7b7fdc5dc65aac7a99a0be32374ec125960a002d2044"
+etag: "sha256-ebc00fe2accacbd80949a710c956eb22d41755ba88ad44882ee23fc5f197350f"
 ---
 ## 개요
 
-이 문서는 [SOP 추적과 평가](CLE-SOP-EVAL.md)의 추적 이벤트를 자세히 정한다. 공통 필드, 이벤트 종류별 필드, id 만 담는 규칙과 예외, 저장 시점, 저장 테이블, 실시간 전달과 조회 형식을 다룬다. 요구사항은 부모 문서에 있다.
+이 문서는 [SOP 추적과 평가](CLE-SOP-EVAL.md)의 추적 이벤트를 자세히 정한다. 요구사항은 부모 문서에 있다.
 
 이벤트 값에 쓰는 이름은 아래 문서가 정한다. 이 문서의 이벤트는 그 이름을 그대로 싣는다.
 
@@ -33,7 +33,7 @@ etag: "sha256-be3e1fcff9d8e2e0a8e16654d3c75611563fefda737f11e7f890e814a0aab848"
 
 ## 공통 필드
 
-모든 이벤트는 아래 필드를 싣는다. 종류별 필드는 `data` 안에 둔다.
+모든 이벤트는 아래 필드를 싣는다.
 
 | 필드 | 형식 | 뜻 |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ etag: "sha256-be3e1fcff9d8e2e0a8e16654d3c75611563fefda737f11e7f890e814a0aab848"
 | `turnIndex` | 정수 | 턴 번호(1부터). 같은 턴 `turnDebug` 항목의 `turnIndex` 와 같은 값이다 |
 | `caseId` | 문자열 · null | 요청 건. 요청 건이 정해지기 전의 이벤트는 null 이다 |
 | `bookId` · `bookVersion` | UUID · 정수 | 이 판단에 쓴 절차집과 승인 버전 |
-| `at` | ISO 8601 | 이벤트가 생긴 시각(밀리초). 저장은 턴 끝에 하므로 저장 시각보다 앞선다 |
+| `at` | ISO 8601 | 이벤트가 생긴 시각(밀리초) |
 | `data` | 객체 | 종류별 필드 |
 
 ## 이벤트 종류와 필드
@@ -85,8 +85,8 @@ etag: "sha256-be3e1fcff9d8e2e0a8e16654d3c75611563fefda737f11e7f890e814a0aab848"
 - `candidates.method` 의 `resolved` 는 묻기 전에 미확정 조건을 풀어 후보가 하나만 남은 경우다. 절차 사이의 우선순위로 고르는 방법은 없다.
 - `confirm` 의 `modified` 는 결정이 아니다. 고객이 값을 고치면 같은 카드의 `requested` 가 다시 온다. `stale` 은 요청 건 · 보류 action · 승인 버전이 맞지 않아 실행하지 않은 응답이다.
 - 1단계는 승인 수준(`approve`)에 닿아도 대화 안에서 승인을 받지 않는다. `automation`(`approve`) 다음에 `handoff`(`approval_required`)가 온다.
-- `lock.key` 는 잠금 클래스 ID 와 값의 쌍이다. 같은 값이라도 잠금 클래스가 다르면 다른 잠금이다.
-- `handoff.heldActions[]` 는 넘김을 일으킨 요청 건 하나만 보지 않는다. 턴 처리의 넘김 결과에는 그 요청 건의 `pendingAction` 하나만 있고 다른 요청 건의 보류 action 은 `cases` 안에 있다. `handoff` 이벤트를 만들 때 둘을 모아 한 배열로 싣는다. 보류 action 이 없는 요청 건은 넣지 않는다.
+- `lock.key` 는 같은 값이라도 잠금 클래스가 다르면 다른 잠금이다.
+- 턴 처리의 넘김 결과에는 넘김을 일으킨 요청 건의 `pendingAction` 하나만 있고 다른 요청 건의 보류 action 은 `cases` 안에 있다. `handoff.heldActions[]` 는 둘을 모아 한 배열로 싣는다. 보류 action 이 없는 요청 건은 넣지 않는다.
 - `node_end` 의 `port` · `handoffReason` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 이름을 쓴다.
 - 엔진이 재개 턴 에러로 노드 실행을 `failed` 로 마감할 때 `node_end.port` 는 `error` 다. 에러 출력의 `port` 와 같은 값이다. 엔진은 이 포트로 라우팅하지 않으므로 다음 노드로 나간 포트를 뜻하지 않는다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md)).
 
@@ -117,10 +117,9 @@ etag: "sha256-be3e1fcff9d8e2e0a8e16654d3c75611563fefda737f11e7f890e814a0aab848"
 | `errorClass` · `code` | 실패했을 때의 에러 분류와 실행기 코드(`SOP_TOOL_*`). 이름은 [SOP 도구 실행기](CLE-SOP-TOOL.md#결과)를 따른다 |
 
 - 공통 필드 `caseId` 는 결과를 쓴 요청 건이 하나일 때만 단다. 여럿이면 null 이고 `caseIds[]` 로 가린다.
-- 검색이 실패해도 턴은 검색 결과 없이 답한다. 다시 부르지 않고 처리를 넘기지 않으며 턴도 실패로 끝내지 않는다. 그래서 실패 기록은 이 이벤트에만 남는다.
+- 검색이 실패해도 턴은 결과 없이 답하고 실패로 끝나지 않는다. 그래서 실패 기록은 이 이벤트에만 남는다.
 - 안내 문서 검색은 action 이 아니다. `tool_call` 이벤트를 남기지 않고 도구 호출 지표에도 들지 않는다.
-- `query` 는 고객 메시지다. `turn_start` 의 고객 메시지와 같은 규칙을 따른다. 2,000자에서 자르고 발행 · 조회 때 자격 증명 마스킹을 적용한다.
-- 문서 본문은 싣지 않는다. 결과 문서는 `docId` 로만 가리킨다.
+- `query` 는 `turn_start` 의 고객 메시지와 같은 규칙을 따른다. 2,000자에서 자르고 발행 · 조회 때 자격 증명 마스킹을 적용한다.
 
 ### 도구 호출
 
@@ -191,7 +190,7 @@ etag: "sha256-be3e1fcff9d8e2e0a8e16654d3c75611563fefda737f11e7f890e814a0aab848"
 
 ## 저장 시점
 
-runner 는 단계 경계에서 이벤트를 추적 포트로 낸다. 노드는 턴 동안 그 이벤트를 메모리 버퍼에 모은다. 턴 중간에는 저장하지도 발행하지도 않는다. 저장은 턴이 끝날 때 한 번이다. 저장하는 것은 그 턴의 추적 이벤트와 `turnDebug` 항목이다.
+runner 는 단계 경계에서 이벤트를 추적 포트로 낸다. 노드는 턴 동안 그 이벤트를 메모리 버퍼에 모은다. 턴 중간에는 저장하지도 발행하지도 않는다. 턴이 끝날 때 그 턴의 추적 이벤트와 `turnDebug` 항목을 한 번에 저장한다.
 
 | 턴이 끝나는 방식 | 추적 이벤트와 `turnDebug` 저장 |
 | --- | --- |
@@ -217,11 +216,11 @@ sequenceDiagram
   N->>WS: execution.sop_trace
 ```
 
-- 그 턴의 추적과 `turnDebug` 항목은 재개 체크포인트, 마지막 노드 출력, 실패한 노드 실행 가운데 하나와 함께 커밋되거나 함께 사라진다([SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리)).
-- 재개 턴 에러로 끝난 턴도 추적과 `turnDebug` 를 저장한다. 그 턴의 `error` 이벤트(LLM 실패면 `scope: llm`)와 LLM 호출 기록이 실패한 노드 실행과 함께 남는다. 엔진은 `error` 포트로 라우팅하지 않고 다음 노드도 돌지 않는다.
+- 그 턴의 추적과 `turnDebug` 항목은 위 표의 저장과 함께 커밋되거나 함께 사라진다([SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리)).
+- 재개 턴 에러로 끝난 턴은 `error` 이벤트(LLM 실패면 `scope: llm`)와 LLM 호출 기록이 실패한 노드 실행과 함께 남는다.
 - 첫 진입 확인 실패는 대화가 시작되기 전이라 추적할 턴이 없다.
-- 「끊긴 턴」은 크래시로 끝나지 못한 턴만 가리킨다. 끊긴 턴은 이벤트가 버퍼와 함께 사라진다. 탭에는 그 턴이 보이지 않는다. 같은 턴의 `turnDebug` 항목도 없어 「기록 없음」으로 보인다.
-- 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 종결되면 그 턴의 끝 저장은 반영되지 않는다. 그 턴의 추적과 `turnDebug` 는 남지 않는다. 턴과 노드 실행을 어떻게 끝내는지는 [SOP 에이전트 노드 — 시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)가 정한다.
+- 「끊긴 턴」은 크래시로 끝나지 못한 턴만 가리킨다. 끊긴 턴은 탭에 보이지 않고 같은 턴의 `turnDebug` 항목도 없어 「기록 없음」으로 보인다.
+- 실행이 먼저 종결되면 턴과 노드 실행을 어떻게 끝내는지는 [SOP 에이전트 노드 — 시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)가 정한다.
 - 크래시 재구동은 엔진의 재개 스냅샷에서 그 턴을 처음부터 다시 돈다. 이벤트도 다시 생긴다. 앞선 시도의 이벤트는 저장된 적이 없으므로 같은 이벤트가 두 번 남지 않는다.
 - 실행기의 생성 · 수정 · 삭제 호출 기록은 턴 중간에 따로 커밋된다([호출 기록](CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)). 추적 이벤트가 아니다. 끊긴 턴과 저장되지 않은 턴의 도구 호출은 이 기록과 활동 로그로만 확인한다.
 - `llm_usage_log` 는 호출마다 바로 쌓인다. 끊긴 턴과 저장되지 않은 턴의 LLM 비용은 사용량에는 남고 추적에는 없다.
@@ -299,9 +298,19 @@ sequenceDiagram
 
 `llm` 이벤트에는 본문이 없다. 본문은 같은 노드 실행 `meta.turnDebug` 에서 `turnIndex` 가 같은 항목의 `llmCalls[callIndex]` 에 있다. 형식은 [LLM 호출 기록](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#llm-호출-기록-metaturndebug)을 따른다.
 
-- `turnDebug` 는 추적과 같은 트랜잭션으로 턴 끝에 저장된다. 그래서 저장된 `llm` 이벤트가 가리키는 항목은 함께 저장되어 있다.
 - `turnDebug` 는 최근 50턴만 남는다([재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트)). 그보다 오래된 턴의 `llm` 이벤트는 요약만 보인다.
 - 토큰과 비용은 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md#llm-사용량-엔티티)에 같은 노드 실행 id 로 쌓인다.
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` 이벤트 종류(`SOP_TRACE_KINDS`)와 종류별 `data` 타입
+- `codebase/backend/src/modules/sop/trace/sop-trace-event.entity.ts` `SopTraceEventEntry`, `codebase/backend/migrations/V161__sop_trace_event.sql` 저장 테이블
+- `codebase/backend/src/modules/sop/trace/sop-trace-event.store.ts` `insertSopTraceEvents`(호출자 트랜잭션에서만 쓴다, 같은 턴의 `id` 는 버퍼 순서)
+- `codebase/backend/src/modules/sop/trace/sop-trace-collector.ts` `SopTraceCollector`(턴 버퍼, `node_end`, 저장 행 변환)
+- `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(문자열 2,000자 자르기와 `truncated`, 저장 전 자격 증명 가림)
+- `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` · `sop-action.ts` · `sop-select.ts` runner 가 내는 이벤트
+
+노드 실행이 턴 끝 저장을 부르는 연결, 「실시간 전달」, 「조회 API」는 아직 구현 위치가 없다.
 
 ## Rationale
 
@@ -309,12 +318,12 @@ sequenceDiagram
 
 결정일: 2026-12-03
 
-턴 중간에는 추적을 저장하지 않는다. 턴이 끝나 입력을 기다리는 지점, 노드가 출력 포트로 나가는 지점, 엔진이 재개 턴 에러로 노드 실행을 `failed` 로 마감하는 지점에서 그 저장과 같은 트랜잭션으로 한 번에 저장한다.
+턴 중간에는 추적을 저장하지 않는다. 「저장 시점」 표의 위 세 행(입력 대기 · 출력 포트 · 재개 턴 에러)이 저장하는 지점에서 그 저장과 같은 트랜잭션으로 한 번에 저장한다.
 
 - runner 는 턴 중간에 상태를 저장하지 않는다([한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md)). 크래시 뒤에는 턴 시작 상태에서 그 턴을 처음부터 다시 돈다. 추적만 턴 중간에 저장하면 재처리가 같은 단계의 이벤트를 한 번 더 남긴다.
 - 체크포인트와 같은 트랜잭션이면 둘이 함께 남거나 함께 사라진다. 저장된 추적은 늘 저장된 상태와 맞는다.
 - `turnDebug` 도 같은 트랜잭션에 든다. 추적과 LLM 호출 기록이 같은 턴 단위로 남아 `callIndex` 가 가리키는 항목이 어긋나지 않는다.
-- 대가는 둘이다. 첫째로 크래시로 끊긴 턴과 실행이 먼저 종결되어 저장이 반영되지 않은 턴의 추적은 남지 않는다([시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)). 그 턴의 도구 호출은 실행기 호출 기록과 활동 로그에서, LLM 비용은 `llm_usage_log` 에서 찾는다. 둘째로 긴 턴 동안에는 탭에 새 이벤트가 나오지 않는다. agent-demo 에서 절차 하나가 끝날 때까지 29초 동안 화면이 비었던 문제가 턴 단위로 남는다. 이 영향은 0단계 턴 지연 측정으로 잰다.
+- 대가는 둘이다. 첫째로 크래시로 끊긴 턴과 실행이 먼저 종결되어 저장이 반영되지 않은 턴의 추적은 남지 않는다([시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)). 둘째로 긴 턴 동안에는 탭에 새 이벤트가 나오지 않는다. agent-demo 에서 절차 하나가 끝날 때까지 29초 동안 화면이 비었던 문제가 턴 단위로 남는다. 이 영향은 0단계 턴 지연 측정으로 잰다.
 - 기각: 단계 경계마다 체크포인트와 함께 저장하는 안. runner 에 턴 중간 체크포인트가 없으므로 추적을 위해 runner 상태를 단계마다 써야 한다. 재처리 규칙도 「턴을 처음부터」에서 「단계부터」로 바뀐다.
 - 기각: 추적만 단계 경계마다 따로 저장하는 안. 재처리가 이미 커밋된 이벤트를 다시 만들어 중복이 생긴다. 중복을 막으려면 이벤트마다 멱등 키가 있어야 한다.
 
@@ -357,14 +366,14 @@ agent-demo 의 `hitl` 하나가 수준과 카드 상태를 함께 실었다. cle
 안내 문서 검색은 실행기를 거쳐 부르지만 `knowledge`(`mode: search`) 이벤트 하나로만 남긴다.
 
 - 검색은 action 이 아니다. 확인 · 소유권 · 실행 키 규칙이 걸리지 않고 실패해도 턴이 결과 없이 답한다. 같은 이벤트로 남기면 도구 호출 실패율과 지연 지표에 action 이 아닌 호출이 섞인다.
-- 검색의 실패는 턴 결과에 드러나지 않는다. 실패를 찾을 곳은 이 이벤트뿐이라 에러 분류와 코드를 여기에 싣는다.
+- 검색 실패를 찾을 곳은 이 이벤트뿐이라 에러 분류와 코드를 여기에 싣는다.
 - 기각: `tool_call` 과 `knowledge` 를 함께 남기는 안. 같은 호출이 두 번 세어지고 지표마다 검색 호출을 따로 빼야 한다.
 
 ### 조회 API 는 커서 페이지와 `afterId` 를 함께 둔다
 
 결정일: 2026-12-04
 
-페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식을 따르고 `afterId` 는 필터로 남긴다. 커서는 불투명한 문자열이라 탭이 WebSocket 으로 받은 이벤트 id 로 커서를 만들 수 없다. 재구독 뒤 빈 곳을 채울 때는 마지막 id 를 `afterId` 로 넘기고 그 뒤 페이지는 `nextCursor` 로 읽는다.
+페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식을 따르고 `afterId` 는 필터로 남긴다. 커서는 불투명한 문자열이라 탭이 WebSocket 으로 받은 이벤트 id 로 커서를 만들 수 없다.
 
 - 응답 모양은 §8.2 의 다른 커서 목록과 다르다. Background Runs 는 상세 응답의 `nodeExecutions` 묶음 안에 페이지를 두고 로그인 이력은 `items` 와 `nextCursor` 만 싣는다. 이 조회는 상세 응답에 딸린 목록이 아니어서 묶음 키가 필요 없다. 그래서 로그인 이력과 같은 `items` 를 쓰고 §8.2 의 `hasMore` 를 함께 싣는다. 이 조회는 §8.2 의 커서 목록 표와 [에러 코드 카탈로그 §6.24](../CLE-API/CLE-API-ERRCODES-WSEIA.md#624-background-runs-rest-도메인-문서-참조) 의 `INVALID_CURSOR` 발행처에 함께 올린다.
 - 기각: `afterId` 와 `nextAfterId` 만 두는 안. 규약의 커서 키와 실패 코드(`INVALID_CURSOR`)를 따르지 않는 페이지 계약이 하나 더 생긴다.
