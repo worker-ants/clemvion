@@ -569,6 +569,44 @@ describe('SopToolExecutor — write calls', () => {
     });
   });
 
+  it.each([
+    [{ kind: 'target_busy' }],
+    [{ kind: 'already_started' }],
+    [{ kind: 'unavailable' }],
+    [{ kind: 'replay', output: { returnId: 'r-1' } }],
+  ])(
+    'answers TIMEOUT when the deadline passed while the ledger answered %o',
+    async (answer) => {
+      const { executor, ops, ledger } = setup();
+      const controller = new AbortController();
+      ledger.start.mockImplementation(async () => {
+        controller.abort(new DOMException('deadline', 'TimeoutError'));
+        return answer;
+      });
+      const result = await executor.call(
+        writeCall({ signal: controller.signal }),
+      );
+      expect(failureOf(result)).toEqual({
+        errorClass: 'unavailable',
+        code: 'SOP_TOOL_TIMEOUT',
+      });
+      expect(ops.run).not.toHaveBeenCalled();
+      expect(ledger.finish).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rethrows an engine cancellation that came while the ledger answered', async () => {
+    const { executor, ledger } = setup();
+    const controller = new AbortController();
+    ledger.start.mockImplementation(async () => {
+      controller.abort(new DOMException('cancel', 'AbortError'));
+      return { kind: 'target_busy' };
+    });
+    await expect(
+      executor.call(writeCall({ signal: controller.signal })),
+    ).rejects.toThrow('cancel');
+  });
+
   it('leaves the record started when the exec layer throws a cancellation', async () => {
     const { executor, ops, ledger } = setup();
     ops.run.mockRejectedValue(new DOMException('cancel', 'AbortError'));

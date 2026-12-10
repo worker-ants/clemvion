@@ -268,6 +268,10 @@ export class SopToolExecutor {
         operation,
         integrationId: connection.integrationId,
       });
+      // 실행 키 확인 · 시작 기록 · 대상 잠금 중에 시한이 지났으면 그 결과보다 시한이 먼저다(`CLE-SOP-TOOL-CALL`
+      // 「시한과 취소」). 잠금 대기 상한과 도구 호출 시한 최솟값이 둘 다 5초라 `target_busy` 와 시한이 함께 올 수 있다.
+      // `started` 는 `callMain()` 이 기록을 `not_executed` 로 끝맺으며 같은 판정을 한다.
+      if (started.kind !== 'started') run.checkSignal();
       switch (started.kind) {
         case 'unavailable':
           return run.fail(sopToolFailure('SOP_TOOL_LEDGER_UNAVAILABLE'));
