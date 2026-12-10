@@ -15,6 +15,11 @@ import {
  * - 연결 묶음에는 최신 승인 버전이 쓰는 서비스만 보이고, 쓸 수 있는 통합이 하나뿐이면 채운다.
  * - 승인된 버전이 없는 절차집은 연결 대신 승인 안내를 보인다.
  *
+ * 백엔드 전용 그래프 경고(CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」, NERV Task CLE-T-HXRXZH):
+ * - 편집기를 열 때 그래프 경고 조회로 받은 SOP 경고를 캔버스 노드 배지와 설정 패널 연결 칸에 보인다.
+ * - 패널에서 그 연결을 바꾸면 `변경 저장` 전이어도 연결 칸 경고를 숨긴다.
+ * - 저장 응답의 `graphWarnings` 로 목록을 바꾼다.
+ *
  * mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
  */
 
@@ -152,7 +157,62 @@ const CATEGORIES = [
   { id: "ai", label: "AI", icon: "sparkles", color: "#10B981", order: 2 },
 ];
 
-async function mockEditor(page: Page) {
+const TRIGGER_NODE = {
+  id: "node-trigger-1",
+  workflowId: WORKFLOW_ID,
+  type: "manual_trigger",
+  category: "trigger",
+  label: TRIGGER_LABEL,
+  config: {},
+  positionX: 100,
+  positionY: 200,
+  isDisabled: false,
+  containerId: null,
+};
+
+const SOP_NODE_ID = "node-sop-1";
+const SOP_NODE_LABEL = "주문 문의 응대";
+
+/** 절차집과 Cafe24 연결을 이미 고르고 저장한 SOP 에이전트 노드. */
+const SAVED_SOP_NODE = {
+  id: SOP_NODE_ID,
+  workflowId: WORKFLOW_ID,
+  type: "sop_agent",
+  category: "ai",
+  label: SOP_NODE_LABEL,
+  config: {
+    procedureBookId: "book-approved",
+    procedureBookName: APPROVED_BOOK,
+    connections: { cafe24: CAFE24.id },
+    llmConfigId: "",
+    model: "",
+    maxTransitionsPerTurn: 10,
+    maxTurns: 30,
+    toolTimeoutSec: 30,
+  },
+  positionX: 400,
+  positionY: 200,
+  isDisabled: false,
+  containerId: null,
+};
+
+const PERMISSION_WARNING = {
+  ruleId: "sop_agent:connection-permission",
+  severity: "warning",
+  nodeId: SOP_NODE_ID,
+  message:
+    "The cafe24 connection lacks permission for operations the procedure book uses: order_get. Operations without permission aren't called at run time. Add the permission to the integration and reconnect it.",
+  params: { service: "cafe24", operations: "order_get" },
+};
+const PERMISSION_WARNING_KO =
+  "cafe24 연결에 절차집이 쓰는 operation 의 권한이 없어요: order_get.";
+
+async function mockEditor(
+  page: Page,
+  options: { nodes?: unknown[]; graphWarnings?: unknown[] } = {},
+) {
+  const nodes = options.nodes ?? [TRIGGER_NODE];
+  const graphWarnings = options.graphWarnings ?? [];
   await page.route(`**/api/workflows/${WORKFLOW_ID}`, (route) =>
     route.fulfill(
       json({
@@ -164,21 +224,16 @@ async function mockEditor(page: Page) {
     ),
   );
   await page.route(`**/api/workflows/${WORKFLOW_ID}/nodes`, (route) =>
+    route.fulfill(json(nodes)),
+  );
+  // 편집기를 열 때 한 번 부른다. 로컬 평가와 겹치는 규칙과 도구 예산 경고는 편집기가 걸러 낸다.
+  await page.route(`**/api/workflows/${WORKFLOW_ID}/graph-warnings`, (route) =>
     route.fulfill(
-      json([
-        {
-          id: "node-trigger-1",
-          workflowId: WORKFLOW_ID,
-          type: "manual_trigger",
-          category: "trigger",
-          label: TRIGGER_LABEL,
-          config: {},
-          positionX: 100,
-          positionY: 200,
-          isDisabled: false,
-          containerId: null,
-        },
-      ]),
+      json({
+        results: graphWarnings,
+        hasError: false,
+        hasWarning: graphWarnings.length > 0,
+      }),
     ),
   );
   await page.route(`**/api/workflows/${WORKFLOW_ID}/edges`, (route) =>
@@ -270,5 +325,113 @@ test.describe("SOP 에이전트 노드 설정 패널", () => {
     await expect(
       node.getByText(new RegExp(`^${APPROVED_BOOK} · `)),
     ).toBeVisible();
+  });
+});
+
+test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", () => {
+  test("편집기를 열면 저장된 설정의 권한 부족 경고를 캔버스 배지와 연결 칸에 보인다", async ({
+    page,
+  }) => {
+    await mockAuth(page);
+    await mockEditor(page, {
+      nodes: [TRIGGER_NODE, SAVED_SOP_NODE],
+      graphWarnings: [
+        PERMISSION_WARNING,
+        // 저장 응답이 싣지 않는 규칙은 편집기가 쓰지 않는다.
+        {
+          ruleId: "ai_agent:tool-payload-budget",
+          severity: "warning",
+          nodeId: SOP_NODE_ID,
+          message: "Tool definitions exceed the payload budget.",
+        },
+      ],
+    });
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}`);
+    const node = page
+      .locator(".react-flow__node")
+      .filter({ hasText: SOP_NODE_LABEL });
+    await expect(node).toHaveCount(1, { timeout: PAGE_READY_TIMEOUT });
+
+    // 캔버스 노드에 노란 그래프 경고 배지가 붙고 툴팁에 한국어 문구가 보인다.
+    const badge = node.getByTestId("graph-warning-badge");
+    await expect(badge).toHaveAttribute("data-severity", "warning");
+    await badge.hover();
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toContainText(PERMISSION_WARNING_KO);
+    await expect(tooltip).not.toContainText("payload budget");
+    // 백엔드 경고는 저장을 막지 않는다. 바꾼 것이 없어 저장 버튼은 꺼져 있고 title 도 없다.
+    await expect(
+      page.getByRole("button", { name: "저장", exact: true }),
+    ).not.toHaveAttribute("title", /.+/);
+
+    // 설정 패널의 Cafe24 연결 칸 아래에 같은 경고가 보인다.
+    await node.click();
+    const cafe24Select = page.getByLabel("Cafe24 연결");
+    await expect(cafe24Select).toHaveValue(CAFE24.id);
+    const panelWarning = page.getByTestId("sop-connection-permission-cafe24");
+    await expect(panelWarning).toContainText(PERMISSION_WARNING_KO);
+
+    // 연결을 바꾸면 `변경 저장` 전이어도 숨기고, 되돌리면 다시 보인다.
+    await cafe24Select.selectOption("");
+    await expect(panelWarning).toHaveCount(0);
+    await cafe24Select.selectOption(CAFE24.id);
+    await expect(panelWarning).toBeVisible();
+  });
+
+  test("저장 응답의 graphWarnings 로 경고를 바꾸고, 설정을 바꾼 노드의 경고는 숨긴다", async ({
+    page,
+  }) => {
+    await mockAuth(page);
+    await mockEditor(page, { nodes: [TRIGGER_NODE, SAVED_SOP_NODE] });
+    let saveCount = 0;
+    await page.route(`**/api/workflows/${WORKFLOW_ID}/save`, (route) => {
+      saveCount += 1;
+      return route.fulfill(
+        json({
+          workflow: { id: WORKFLOW_ID, name: "SOP agent config e2e" },
+          nodes: [],
+          edges: [],
+          // 첫 저장은 권한 부족을 판정하고 두 번째 저장은 경고가 없다.
+          graphWarnings: saveCount === 1 ? [PERMISSION_WARNING] : [],
+        }),
+      );
+    });
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}`);
+    const node = page
+      .locator(".react-flow__node")
+      .filter({ hasText: SOP_NODE_LABEL });
+    await expect(node).toHaveCount(1, { timeout: PAGE_READY_TIMEOUT });
+    const badge = node.getByTestId("graph-warning-badge");
+    await expect(badge).toHaveCount(0);
+
+    // 한도를 고쳐 적용하고 워크플로를 저장하면 응답의 경고가 배지로 보인다.
+    await node.click();
+    const maxTurns = page.getByRole("spinbutton", {
+      name: "최대 턴",
+      exact: true,
+    });
+    await maxTurns.fill("20");
+    await page.getByRole("button", { name: "변경 저장" }).click();
+    const saveButton = page.getByRole("button", { name: "저장", exact: true });
+    await saveButton.click();
+    await expect(badge).toHaveAttribute("data-severity", "warning");
+    await expect(
+      page.getByTestId("sop-connection-permission-cafe24"),
+    ).toBeVisible();
+
+    // 그 노드의 설정을 다시 바꿔 적용하면 저장하기 전에도 경고를 숨긴다.
+    await maxTurns.fill("25");
+    await page.getByRole("button", { name: "변경 저장" }).click();
+    await expect(badge).toHaveCount(0);
+    await expect(
+      page.getByTestId("sop-connection-permission-cafe24"),
+    ).toHaveCount(0);
+
+    // 다음 저장 응답에 경고가 없으면 목록이 비어 그대로 숨어 있다.
+    await saveButton.click();
+    await expect.poll(() => saveCount).toBe(2);
+    await expect(badge).toHaveCount(0);
   });
 });

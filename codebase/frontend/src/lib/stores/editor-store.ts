@@ -14,6 +14,13 @@ import type {
   GraphRuleEdge,
 } from "@workflow/graph-warning-rules";
 import { workflowsApi } from "@/lib/api/workflows";
+import {
+  SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS,
+  attachConfigKeys,
+  nodeConfigEntries,
+  snapshotNodeConfigKeys,
+  type BackendGraphWarning,
+} from "./backend-graph-warnings";
 import { getNodeDefinition } from "@/lib/node-definitions";
 import { generateUniqueLabel } from "@/lib/utils/generate-unique-label";
 import { PASTE_DUPLICATE_OFFSET } from "@/lib/utils/editor-keyboard";
@@ -89,6 +96,12 @@ interface EditorState {
     hasError: boolean;
     hasWarning: boolean;
   };
+  /**
+   * 백엔드 전용 그래프 경고(CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」). 캔버스 저장 응답과
+   * `loadBackendGraphWarnings` 가 채운다. 로컬 평가가 덮어쓰지 않게 `graphWarnings` 와 따로 두고,
+   * 저장 버튼 판정(`graphWarnings.hasError`)에는 넣지 않는다. 보일지는 `backendGraphWarningsForConfig` 가 정한다.
+   */
+  backendGraphWarnings: BackendGraphWarning[];
 
   // Undo/Redo
   undoStack: Array<{ nodes: Node[]; edges: Edge[] }>;
@@ -198,6 +211,12 @@ interface EditorState {
    * backend 의 save-time reject 는 "3중 가드" 의 최종 안전망으로 유지된다.
    */
   evaluateGraphWarningsLocal: () => void;
+  /**
+   * 그래프 경고 조회를 한 번 불러 저장 응답이 싣는 규칙만 `backendGraphWarnings` 에 넣는다. 편집기를 열 때 부른다.
+   * 실패하면 목록을 비우고 콘솔에 경고만 남긴다(취소는 경고도 없다). 조회 중에 저장 응답이 오거나 다른 워크플로를
+   * 열었으면 결과를 버린다.
+   */
+  loadBackendGraphWarnings: (opts?: { signal?: AbortSignal }) => Promise<void>;
   pushUndo: () => void;
   undo: () => void;
   redo: () => void;
@@ -217,6 +236,12 @@ interface EditorState {
 }
 
 const MAX_UNDO = 50;
+
+/**
+ * 백엔드 전용 그래프 경고를 쓴 마지막 요청의 번호. 저장 응답 · `setWorkflow` · 새 조회가 올린다.
+ * 조회 응답이 왔을 때 번호가 바뀌었으면 더 새 판정이 있으므로 그 응답을 버린다.
+ */
+let backendGraphWarningsSeq = 0;
 
 /**
  * Read the containerId stored on a node's `data` payload. Returns null when
@@ -712,6 +737,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   versionHistoryOpen: false,
   saveCount: 0,
   graphWarnings: { results: [], hasError: false, hasWarning: false },
+  backendGraphWarnings: [],
 
   setWorkflow: (id, name, nodes, edges, createdBy = null) => {
     // Re-derive containerId from the loaded edges so the in-memory state
@@ -721,6 +747,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const derived = deriveContainerAssignments(nodes, edges);
     const recovered = !nodesContainerIdsEqual(nodes, derived);
     useCanvasHoverStore.getState().reset();
+    // 앞 워크플로의 백엔드 경고와 진행 중인 조회 결과를 버린다.
+    backendGraphWarningsSeq += 1;
     set({
       workflowId: id,
       workflowName: name,
@@ -730,6 +758,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       isDirty: recovered,
       undoStack: [],
       redoStack: [],
+      backendGraphWarnings: [],
     });
   },
 
@@ -1303,7 +1332,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         })),
       };
 
-      await workflowsApi.saveCanvas(workflowId, payload);
+      const res = await workflowsApi.saveCanvas(workflowId, payload);
+      // 저장 응답이 가장 새 판정이다. 진행 중인 그래프 경고 조회의 결과는 버린다.
+      backendGraphWarningsSeq += 1;
+      // 저장 중에 다른 워크플로를 열었으면 응답의 경고는 지금 그래프의 것이 아니다.
+      if (get().workflowId === workflowId) {
+        const returned = res?.data?.data?.graphWarnings;
+        set({
+          backendGraphWarnings: attachConfigKeys(
+            Array.isArray(returned) ? returned : [],
+            // 판정한 config 는 보낸 payload 다. 저장 중에 고친 노드의 경고는 보이지 않는다.
+            snapshotNodeConfigKeys(payload.nodes),
+          ),
+        });
+      }
       // Do NOT touch isDirty here: it was cleared at save start, and any edit
       // made during the in-flight save already re-set it via that edit's mutator.
       set((state) => ({ saveCount: state.saveCount + 1 }));
@@ -1344,6 +1386,28 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // 평가 실패는 경고만 — 저장 차단까지 가지 않음 (backend 단의 reject 가
       // 안전망). 새 그래프 상태에 대한 평가가 실패한 경우 기존 결과 유지.
       console.warn("evaluateGraphWarningsLocal failed", error);
+    }
+  },
+
+  loadBackendGraphWarnings: async (opts) => {
+    const { workflowId, nodes } = get();
+    if (!workflowId) return;
+    const seq = ++backendGraphWarningsSeq;
+    // 판정한 config 는 요청한 때의 store config 다(서버는 저장된 그래프를 판정한다).
+    const configKeys = snapshotNodeConfigKeys(nodeConfigEntries(nodes));
+    try {
+      const res = await workflowsApi.graphWarnings(workflowId, { signal: opts?.signal });
+      if (seq !== backendGraphWarningsSeq) return;
+      const results = res?.data?.data?.results;
+      const sopOnly = (Array.isArray(results) ? results : []).filter((r) =>
+        SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has(r.ruleId),
+      );
+      set({ backendGraphWarnings: attachConfigKeys(sopOnly, configKeys) });
+    } catch (error) {
+      if (opts?.signal?.aborted || seq !== backendGraphWarningsSeq) return;
+      // 조회 실패는 저장을 막지 않는다. 다음 저장 응답이 목록을 채운다.
+      console.warn("loadBackendGraphWarnings failed", error);
+      set({ backendGraphWarnings: [] });
     }
   },
 

@@ -351,7 +351,27 @@ The settings panel has five groups, from top to bottom.
   describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits"
 />
 
-Warnings that appear on save, such as an unapproved procedure book or a missing connection, are not shown on screen yet.
+#### Graph warnings
+
+The server checks the node and shows the following four warnings as a yellow warning badge on the canvas node. Hover over the badge to see the reason in a tooltip.
+
+- The procedure book is not approved.
+- A required connection is empty.
+- The connected integration lacks permission for an operation the procedure book uses.
+- The member ID source of the web chat trigger does not match this node's Cafe24 connection.
+
+The editor fetches these once when it opens, and again every time you save the workflow. These warnings do not block saving.
+
+When you change a node's settings, that node's warnings are hidden, because changed settings are checked again only after you save. If you revert the settings, the warnings show again. A warning that is fixed by editing another node stays until the next save. The member ID source mismatch is an example, since it is fixed by correcting the member ID source on the web chat trigger.
+
+The connection permission warning also appears in the **Connections** group of the settings panel. Right below the connection field that lacks permission, it reads `The {service} connection lacks permission for operations the procedure book uses: {operation list}. Operations without permission are not called at run time. Add the permission to the integration and reconnect it.` If you switch that field to another integration, the warning is hidden even before you click **Save changes**. Apply the change and save the workflow to check the new connection again. The other three warnings do not appear in the settings panel and show only on the canvas node badge.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/canvas/custom-node.tsx"
+  symbol="CustomNodeComponent"
+  describes="Server-judged SOP Agent warnings in the canvas node warning badge and tooltip"
+/>
 
 ### First use with a Cafe24 store
 

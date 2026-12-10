@@ -13,6 +13,18 @@ export interface WorkflowData {
 }
 
 /**
+ * 그래프 경고 결과 하나(CLE-WF-WARN 「평가 시점과 3중 가드」). 캔버스 저장 · 버전 복원 응답의 `graphWarnings` 와
+ * 그래프 경고 조회의 `results` 가 같은 모양이다. `params` 는 `translateGraphWarning` 이 한국어 템플릿에 넣는 값이다.
+ */
+export interface GraphWarningResultData {
+  ruleId: string;
+  severity: "error" | "warning";
+  nodeId: string;
+  message: string;
+  params?: Record<string, string | number>;
+}
+
+/**
  * 복제 · 가져오기 · 버전 복원이 비운 노드 통합 참조 하나(CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」). 비운 이유는 없다.
  * `field` 는 노드 안의 경로(`config.integrationId` · `config.mcpServers[j].integrationId`)다.
  */
@@ -201,7 +213,16 @@ export const workflowsApi = {
         type?: string;
       }>;
     },
-  ) => apiClient.post(`/workflows/${workflowId}/save`, data),
+  ) =>
+    apiClient.post<{
+      data: {
+        workflow: WorkflowData;
+        nodes: NodeData[];
+        edges: EdgeData[];
+        /** 백엔드 전용 그래프 경고(SOP 에이전트 노드 네 종). 편집기의 백엔드 전용 경고 목록을 이 값으로 바꾼다. */
+        graphWarnings: GraphWarningResultData[];
+      };
+    }>(`/workflows/${workflowId}/save`, data),
 
   execute: (
     workflowId: string,
@@ -235,22 +256,17 @@ export const workflowsApi = {
     }),
 
   /**
-   * parallel-p2 결정 D + E + I (2026-05-30) — cross-node graphWarningRules
-   * 의 frontend canvas 사전 평가. graph 변경 시점에 호출하여 results /
-   * hasError / hasWarning 받음. severity error 가 하나라도 있으면 canvas 가
-   * 저장 버튼 disable + 노드 배지. SoT: spec/conventions/cross-node-warning-rules.md.
+   * 그래프 경고 조회(`GET /workflows/:id/graph-warnings`). 저장된 그래프를 서버가 판정한다(CLE-WF-WARN 「평가 시점과 3중 가드」).
+   * 편집기는 열 때 한 번 불러 백엔드 전용 경고만 쓴다(`loadBackendGraphWarnings`). 캔버스의 공유 패키지 규칙은 로컬 평가가 맡는다.
+   * `signal` 로 진행 중인 요청을 취소한다.
    */
-  // SUMMARY#4: signal 매개변수 추가 — AbortController 로 in-flight 요청 취소 가능
   graphWarnings: (workflowId: string, options?: { signal?: AbortSignal }) =>
     apiClient.get<{
-      results: Array<{
-        ruleId: string;
-        severity: "error" | "warning";
-        nodeId: string;
-        message: string;
-      }>;
-      hasError: boolean;
-      hasWarning: boolean;
+      data: {
+        results: GraphWarningResultData[];
+        hasError: boolean;
+        hasWarning: boolean;
+      };
     }>(`/workflows/${workflowId}/graph-warnings`, { signal: options?.signal }),
 
   exportWorkflow: (id: string) =>
@@ -276,6 +292,8 @@ export const workflowsApi = {
         nodes: NodeData[];
         edges: EdgeData[];
         clearedIntegrationRefs: ClearedIntegrationRef[];
+        /** 복원한 그래프의 백엔드 전용 그래프 경고. 복원 뒤 페이지를 다시 불러오므로 편집기는 쓰지 않는다. */
+        graphWarnings: GraphWarningResultData[];
       };
     }>(`/workflows/${workflowId}/versions/${versionId}/restore`),
 };

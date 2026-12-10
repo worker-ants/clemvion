@@ -10,6 +10,7 @@ import { isNodeDeletable } from "@/lib/node-definitions/is-trigger";
 import { resolveDynamicPorts } from "@/lib/node-definitions/resolve-dynamic-ports";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 import { useEditorStore } from "@/lib/stores/editor-store";
+import { backendGraphWarningsForConfig } from "@/lib/stores/backend-graph-warnings";
 import {
   getAdvisoryWarnings,
   getConfigSummary,
@@ -144,9 +145,15 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
   // 기본 Object.is 비교가 동작) 필터링은 useMemo 로 파생한다. 셀렉터에서
   // .filter 를 돌리면 매 스냅샷마다 새 배열이 나와 무한 재렌더가 발생한다.
   const allGraphWarnings = useEditorStore((s) => s.graphWarnings.results);
+  // 저장 응답 · 그래프 경고 조회로 받은 백엔드 전용 경고(CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」).
+  // 판정한 때의 config 와 지금 config 가 같을 때만 보인다.
+  const allBackendGraphWarnings = useEditorStore((s) => s.backendGraphWarnings);
   const graphWarnings = useMemo(
-    () => allGraphWarnings.filter((r) => r.nodeId === id),
-    [allGraphWarnings, id],
+    () => [
+      ...allGraphWarnings.filter((r) => r.nodeId === id),
+      ...backendGraphWarningsForConfig(allBackendGraphWarnings, id, data.config),
+    ],
+    [allGraphWarnings, allBackendGraphWarnings, id, data.config],
   );
   const graphWarningSeverity: "error" | "warning" | null = useMemo(() => {
     if (graphWarnings.length === 0) return null;

@@ -2,19 +2,19 @@
 id: "CLE-WF-EDITOR"
 title: "워크플로우 에디터와 캔버스"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-EDITOR-001", "REQ-EDITOR-002", "REQ-EDITOR-003", "REQ-EDITOR-004", "REQ-EDITOR-005", "REQ-EDITOR-006", "REQ-EDITOR-007", "REQ-EDITOR-008", "REQ-EDITOR-009", "REQ-EDITOR-010", "REQ-EDITOR-011", "REQ-EDITOR-012", "REQ-EDITOR-013", "REQ-EDITOR-014", "REQ-EDITOR-015", "REQ-EDITOR-016", "REQ-EDITOR-017", "REQ-EDITOR-018", "REQ-EDITOR-019", "REQ-EDITOR-020", "REQ-EDITOR-021", "REQ-EDITOR-022", "REQ-EDITOR-023", "REQ-EDITOR-024", "REQ-EDITOR-025", "REQ-EDITOR-026", "REQ-EDITOR-027", "REQ-EDITOR-028", "REQ-EDITOR-029", "REQ-EDITOR-030", "REQ-EDITOR-031", "REQ-EDITOR-032", "REQ-EDITOR-033", "REQ-EDITOR-034", "REQ-EDITOR-035", "REQ-EDITOR-036", "REQ-EDITOR-037", "REQ-EDITOR-038", "REQ-EDITOR-039", "REQ-EDITOR-040", "REQ-EDITOR-041", "REQ-EDITOR-042", "REQ-EDITOR-043", "REQ-EDITOR-044", "REQ-EDITOR-045", "REQ-EDITOR-046", "REQ-EDITOR-047", "REQ-EDITOR-048", "REQ-EDITOR-049", "REQ-EDITOR-050", "REQ-EDITOR-051", "REQ-EDITOR-052", "REQ-EDITOR-053", "REQ-EDITOR-054", "REQ-EDITOR-055", "REQ-EDITOR-056", "REQ-EDITOR-057", "REQ-EDITOR-058", "REQ-EDITOR-059"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "459a94685687cdfa74224ab4cd5cd00c0bd6210384a8ea5659f517e96c90bef5"
+content_hash: "f77569212e6d90d8d5111e3dacf4d401c6932ca0f8c3f3e56ba904bfb157cc81"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-HXRXZH"
 source_paths: ["spec/3-workflow-editor/0-canvas.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "45849045e9a0bddab00feb6ea4b5bf4229bcc81f8553587e3573a95b98f5ac25"
-etag: "sha256-4a1e388a027cd545fabd32c463cfdf8a58f2fb672536886d333b392416bf2a4e"
+mirror_sha256: "70cbd53e81391a3facb6add711f8ec3eeac526542e36748f731e6410632fd458"
+etag: "sha256-7771d63b6e0ed6d6ed7b4a0f131c7f55ed4c8c19ee757f174270a416d1aaf561"
 ---
 > 구현 상태: 부분 구현 (팔레트 Installed 섹션, AI 에이전트 · 정보 추출기 · 수동 트리거 노드의 설정 요약, Undo/Redo 를 줌 오버레이로 합치기는 미구현. 그리드 스냅은 미결 사항) · 원문: `spec/3-workflow-editor/_product-overview.md` (§1~§4, §6 ED-SV-01·02, §9), `spec/3-workflow-editor/0-canvas.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -147,10 +147,10 @@ flowchart LR
 
 | 항목 | 설명 |
 | --- | --- |
-| 수동 저장 | 헤더 `Save` 버튼 또는 `Ctrl+S`(Mac 은 `Cmd+S`). 바로 저장한다. 저장하지 않은 변경이 없거나 그래프 경고 규칙에 `error` 가 있으면(`hasError`) 버튼이 비활성이다. |
+| 수동 저장 | 헤더 `Save` 버튼 또는 `Ctrl+S`(Mac 은 `Cmd+S`). 바로 저장한다. 저장하지 않은 변경이 없거나 그래프 경고 규칙에 `error` 가 있으면(`hasError`) 버튼이 비활성이다. `hasError` 는 캔버스 로컬 평가 결과만 본다. 저장 응답과 그래프 경고 조회로 받은 백엔드 전용 경고는 버튼을 막지 않는다. |
 | 실행 직전 저장 | 전체 실행·선택 노드부터 실행·단일 노드 실행을 시작할 때 `isDirty` 면 실행 전에 먼저 저장한다. 그래서 실행은 항상 최신 캔버스로 한다. |
 | 저장 표시 | 헤더 상태 텍스트 "저장 중..." / "저장되지 않은 변경 사항" / "저장됨"(`isSaving`·`isDirty` 기준) |
-| 저장 API | store 액션 `saveWorkflow` 가 API client `saveCanvas`(`POST /workflows/:id/save`)를 불러 현재 노드·연결선 전체를 저장한다. 마지막 저장이 서버 상태가 된다. 새 노드 id 는 클라이언트가 발급한 UUID 다. 붙여넣기와 복제도 id 를 새로 발급한다. 다른 워크플로우의 노드가 쓰는 id 를 실으면 저장이 400 이다([데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 새로 넣거나 바꾼 통합 참조가 저장자나 워크플로우 작성자가 쓸 수 없는 통합을 가리켜도 400 이다(같은 절의 「통합 참조」). 서버 처리 흐름은 [워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 에 있다. |
+| 저장 API | store 액션 `saveWorkflow` 가 API client `saveCanvas`(`POST /workflows/:id/save`)를 불러 현재 노드·연결선 전체를 저장한다. 마지막 저장이 서버 상태가 된다. 새 노드 id 는 클라이언트가 발급한 UUID 다. 붙여넣기와 복제도 id 를 새로 발급한다. 다른 워크플로우의 노드가 쓰는 id 를 실으면 저장이 400 이다([데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 새로 넣거나 바꾼 통합 참조가 저장자나 워크플로우 작성자가 쓸 수 없는 통합을 가리켜도 400 이다(같은 절의 「통합 참조」). 서버 처리 흐름은 [워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 에 있다. 저장이 성공하면 응답의 백엔드 전용 그래프 경고(`data.graphWarnings`)로 편집기의 백엔드 전용 경고 목록을 바꾼다([그래프 경고 규칙 §편집기의 백엔드 전용 경고 표시](CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)). `data.graphWarnings` 의 항목 모양과 싣는 규칙은 [그래프 경고 규칙 §평가 시점과 3중 가드](CLE-WF-WARN.md#평가-시점과-3중-가드) 가 정한다. |
 
 설정 패널의 변경은 `변경 저장`·`JSON 적용` 을 눌러야 에디터 상태에 들어간다([노드 포트와 설정 패널](CLE-WF-NODEPANEL.md)). AI 어시스턴트의 편집도 에디터 상태에 바로 반영되고 위 두 경로로만 저장된다([워크플로우 AI 어시스턴트](CLE-WF-ASSIST.md)).
 
@@ -206,6 +206,7 @@ flowchart LR
 - `codebase/frontend/src/components/editor/workflow-editor.tsx` (에디터 루트와 전역 단축키)
 - `codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx` (헤더 툴바, 저장 버튼, 더보기 메뉴)
 - `codebase/frontend/src/lib/stores/editor-store.ts` (에디터 상태, `saveWorkflow`)
+- `codebase/frontend/src/lib/stores/backend-graph-warnings.ts` (백엔드 전용 그래프 경고 목록)
 
 ## Rationale
 
