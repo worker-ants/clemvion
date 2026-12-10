@@ -11,9 +11,35 @@ import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
  */
 export const PROCEDURE_BOOK_PORT_CACHE_SIZE = 32;
 
+/**
+ * 캐시에 두는 개념 · 진입 절차 벡터 값(숫자)의 총개수 상한. 숫자 하나가 8바이트라 약 64MB 다.
+ * 한 버전의 벡터 수는 정의 본문 한도(1MB)로만 묶여 항목 수 상한만으로는 메모리가 작게 묶이지 않는다.
+ * 합이 넘치면 항목 수와 상관없이 가장 오래 쓰지 않은 버전부터 버린다. 혼자 넘는 버전은 캐시에 넣지 않는다.
+ */
+export const PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES = 8_000_000;
+
 interface VersionHead {
   id: string;
   version: number;
+}
+
+interface CacheEntry {
+  version: SopBookVersion;
+  /** 이 버전이 캐시에 두는 벡터 값의 개수 */
+  vectorValues: number;
+}
+
+function countVectorValues(version: SopBookVersion): number {
+  const embeddings = version.embeddings;
+  if (!embeddings) return 0;
+  let count = 0;
+  for (const vector of Object.values(embeddings.concepts)) {
+    count += vector.length;
+  }
+  for (const vector of Object.values(embeddings.entryProcedures)) {
+    count += vector.length;
+  }
+  return count;
 }
 
 /**
@@ -27,7 +53,9 @@ interface VersionHead {
 @Injectable()
 export class ProcedureBookPortFactory {
   /** 버전 ID → 승인 버전. `Map` 의 삽입 순서를 최근 사용 순서로 쓴다. */
-  private readonly cache = new Map<string, SopBookVersion>();
+  private readonly cache = new Map<string, CacheEntry>();
+  /** 캐시에 든 버전들의 벡터 값 개수 합 */
+  private cachedVectorValues = 0;
 
   constructor(
     @InjectRepository(ProcedureBookVersion)
@@ -53,7 +81,7 @@ export class ProcedureBookPortFactory {
     if (cached) {
       this.cache.delete(head.id);
       this.cache.set(head.id, cached);
-      return cached;
+      return cached.version;
     }
     const loaded = await this.load(head.id);
     if (loaded) this.remember(loaded);
@@ -112,11 +140,28 @@ export class ProcedureBookPortFactory {
   }
 
   private remember(version: SopBookVersion): void {
-    this.cache.set(version.versionId, version);
+    // 같은 버전을 동시에 읽으면 둘 다 여기로 온다. 앞에 넣은 것을 빼고 다시 넣어 개수를 두 번 세지 않는다.
+    this.forget(version.versionId);
+    const vectorValues = countVectorValues(version);
+    if (vectorValues > PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES) return;
+    this.cache.set(version.versionId, { version, vectorValues });
+    this.cachedVectorValues += vectorValues;
     // 앞쪽 키가 가장 오래 쓰지 않은 버전이다. 순회 중 지운 키는 다시 나오지 않는다.
     for (const key of this.cache.keys()) {
-      if (this.cache.size <= PROCEDURE_BOOK_PORT_CACHE_SIZE) break;
-      this.cache.delete(key);
+      if (
+        this.cache.size <= PROCEDURE_BOOK_PORT_CACHE_SIZE &&
+        this.cachedVectorValues <= PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES
+      ) {
+        break;
+      }
+      this.forget(key);
     }
+  }
+
+  private forget(versionId: string): void {
+    const entry = this.cache.get(versionId);
+    if (!entry) return;
+    this.cache.delete(versionId);
+    this.cachedVectorValues -= entry.vectorValues;
   }
 }

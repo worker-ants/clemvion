@@ -6,6 +6,7 @@ import {
 } from '../book';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import {
+  PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES,
   PROCEDURE_BOOK_PORT_CACHE_SIZE,
   ProcedureBookPortFactory,
 } from './procedure-book-port';
@@ -38,6 +39,11 @@ function queryBuilderMock(terminal: Record<string, unknown>) {
   return qb as Record<string, unknown> & {
     calls: Array<{ method: string; args: unknown[] }>;
   };
+}
+
+/** 길이만 큰 희소 배열. 캐시는 벡터 값 개수를 `length` 로 세므로 실제 메모리를 쓰지 않고 크기를 흉내 낸다. */
+function sizedVector(length: number): number[] {
+  return new Array<number>(length);
 }
 
 function makeRow(version: number): Partial<ProcedureBookVersion> {
@@ -204,5 +210,83 @@ describe('ProcedureBookPortFactory (REQ-SOPBOOK-025)', () => {
     expect(versionRepo.findOne).toHaveBeenCalledTimes(
       PROCEDURE_BOOK_PORT_CACHE_SIZE + 2,
     );
+  });
+
+  it('벡터 값 개수가 혼자 상한을 넘는 버전은 돌려주지만 캐시에 넣지 않고 다른 버전도 밀어내지 않는다', async () => {
+    versionRepo.findOne.mockImplementation(
+      async ({ where }: { where: { id: string } }) => {
+        const n = Number(where.id.slice(-12));
+        const row = makeRow(n);
+        if (n === 2) {
+          row.conceptEmbeddings = {
+            refund: sizedVector(
+              PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES + 1,
+            ),
+          };
+        }
+        return row;
+      },
+    );
+    const port = factory.forBook(WS, BOOK);
+
+    head = { id: versionId(1), version: 1 };
+    await port.latest();
+    head = { id: versionId(2), version: 2 };
+    await expect(port.latest()).resolves.toMatchObject({ version: 2 });
+    await expect(port.latest()).resolves.toMatchObject({ version: 2 });
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(3);
+
+    head = { id: versionId(1), version: 1 };
+    await port.latest();
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(3);
+  });
+
+  it('벡터 값 개수의 합이 상한을 넘으면 항목 수와 상관없이 가장 오래 쓰지 않은 버전부터 버린다', async () => {
+    const half =
+      Math.floor(PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES / 2) + 1;
+    versionRepo.findOne.mockImplementation(
+      async ({ where }: { where: { id: string } }) => {
+        const row = makeRow(Number(where.id.slice(-12)));
+        row.procedureEmbeddings = { refund_start: sizedVector(half) };
+        return row;
+      },
+    );
+    const port = factory.forBook(WS, BOOK);
+
+    head = { id: versionId(1), version: 1 };
+    await port.latest();
+    head = { id: versionId(2), version: 2 };
+    await port.latest();
+    await port.latest();
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(2);
+
+    head = { id: versionId(1), version: 1 };
+    await port.latest();
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(3);
+  });
+
+  it('같은 버전을 동시에 읽어 두 번 넣어도 벡터 값 개수를 두 번 세지 않는다', async () => {
+    // 한 버전이 상한의 40% 다. 두 번 세면 다음 버전을 넣을 때 120% 가 되어 앞 버전이 빠진다.
+    const share = Math.floor(PROCEDURE_BOOK_PORT_CACHE_MAX_VECTOR_VALUES * 0.4);
+    versionRepo.findOne.mockImplementation(
+      async ({ where }: { where: { id: string } }) => {
+        const row = makeRow(Number(where.id.slice(-12)));
+        row.conceptEmbeddings = { refund: sizedVector(share) };
+        row.procedureEmbeddings = {};
+        return row;
+      },
+    );
+    const port = factory.forBook(WS, BOOK);
+
+    head = { id: versionId(1), version: 1 };
+    await Promise.all([port.latest(), port.latest()]);
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(2);
+    head = { id: versionId(2), version: 2 };
+    await port.latest();
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(3);
+
+    head = { id: versionId(1), version: 1 };
+    await port.latest();
+    expect(versionRepo.findOne).toHaveBeenCalledTimes(3);
   });
 });
