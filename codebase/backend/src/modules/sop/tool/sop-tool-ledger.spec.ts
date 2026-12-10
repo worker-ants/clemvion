@@ -14,17 +14,48 @@ const input = {
   integrationId: 'int-1',
 };
 
+const LOCK_MS = 120_000;
+
 function setup() {
   const repo = {
     findOne: jest.fn().mockResolvedValue(null),
     insert: jest.fn().mockResolvedValue({ identifiers: [{ id: 'l-1' }] }),
     update: jest.fn().mockResolvedValue({ affected: 1 }),
+    manager: { transaction: jest.fn() },
   };
   const ledger = new SopToolLedger(
     repo as unknown as Repository<SopToolLedgerEntry>,
+    LOCK_MS,
   );
   return { ledger, repo };
 }
+
+/**
+ * 대상 키가 있는 호출의 트랜잭션. `busy` 면 잠금 확인 조회가 행을 돌려준다. 트랜잭션 안의 쓰기는 `tx` 저장소로 간다.
+ * 실제 SQL 의 뜻(잠금 시간 비교 · 직렬화)은 e2e `sop-tool-executor.e2e-spec.ts` 가 본다.
+ */
+function lockedSetup(busy = false) {
+  const base = setup();
+  const tx = {
+    insert: jest.fn().mockResolvedValue({ identifiers: [{ id: 'l-1' }] }),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
+  };
+  const query = jest.fn((sql: string, _params?: unknown[]) =>
+    Promise.resolve(
+      sql.includes('SELECT 1') && busy ? [{ '?column?': 1 }] : [],
+    ),
+  );
+  const em = { query, getRepository: jest.fn(() => tx) };
+  base.repo.manager.transaction.mockImplementation(
+    (work: (m: typeof em) => Promise<unknown>) => work(em),
+  );
+  return { ...base, tx, query };
+}
+
+const lockedInput = {
+  ...input,
+  targetKey: '["int-1","POST /returns","A-1"]',
+};
 
 function pgError(code: string): QueryFailedError {
   return new QueryFailedError(
@@ -96,6 +127,10 @@ describe('SopToolLedger.start', () => {
       { id: 'l-0', state: 'not_executed' },
       expect.objectContaining({ state: 'started', finishedAt: null }),
     );
+    // 잠금 시간은 DB 시계(now())로 비교하므로 시작 시각도 DB 가 정한다.
+    expect(repo.update.mock.calls[0][1]).toMatchObject({
+      startedAt: expect.any(Function),
+    });
   });
 
   it('loses a concurrent restart as already started', async () => {
@@ -160,5 +195,99 @@ describe('SopToolLedger.finish', () => {
       ledger.finish('l-1', 'not_executed', {}),
     ).resolves.toBeUndefined();
     expect(log).toHaveBeenCalledWith('sop_tool_call finish failed: db down');
+  });
+});
+
+describe('SopToolLedger.start — target lock', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('does not open a transaction without a target key', async () => {
+    const { ledger, repo } = setup();
+    expect(await ledger.start(input)).toEqual({ kind: 'started', id: 'l-1' });
+    expect(repo.manager.transaction).not.toHaveBeenCalled();
+  });
+
+  it('serializes on the lock key, ages stale started records, then checks and inserts in one transaction', async () => {
+    const { ledger, repo, tx, query } = lockedSetup();
+    expect(await ledger.start(lockedInput)).toEqual({
+      kind: 'started',
+      id: 'l-1',
+    });
+    expect(repo.manager.transaction).toHaveBeenCalledTimes(1);
+    expect(repo.insert).not.toHaveBeenCalled();
+    expect(tx.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ ...lockedInput, state: 'started' }),
+    );
+    const [lock, age, busy] = query.mock.calls;
+    expect(lock[0]).toContain('pg_advisory_xact_lock');
+    expect(lock[1]).toEqual([`sop_tool_target:ws-1:${lockedInput.targetKey}`]);
+    expect(age[0]).toMatch(/UPDATE sop_tool_call\s+SET state = 'unknown'/);
+    expect(age[1]).toEqual(['ws-1', lockedInput.targetKey, LOCK_MS]);
+    expect(busy[0]).toContain("state IN ('started', 'unknown')");
+    expect(busy[1]).toEqual([
+      'ws-1',
+      lockedInput.targetKey,
+      lockedInput.actionKey,
+      LOCK_MS,
+    ]);
+  });
+
+  it('refuses a busy target without creating a record', async () => {
+    const { ledger, repo, tx } = lockedSetup(true);
+    expect(await ledger.start(lockedInput)).toEqual({ kind: 'target_busy' });
+    expect(tx.insert).not.toHaveBeenCalled();
+    expect(repo.insert).not.toHaveBeenCalled();
+  });
+
+  it('checks the lock before restarting a not_executed record', async () => {
+    const busy = lockedSetup(true);
+    busy.repo.findOne.mockResolvedValue({ id: 'l-0', state: 'not_executed' });
+    expect(await busy.ledger.start(lockedInput)).toEqual({
+      kind: 'target_busy',
+    });
+    expect(busy.tx.update).not.toHaveBeenCalled();
+    expect(busy.repo.update).not.toHaveBeenCalled();
+
+    const free = lockedSetup(false);
+    free.repo.findOne.mockResolvedValue({ id: 'l-0', state: 'not_executed' });
+    expect(await free.ledger.start(lockedInput)).toEqual({
+      kind: 'started',
+      id: 'l-0',
+    });
+    expect(free.tx.update).toHaveBeenCalledWith(
+      { id: 'l-0', state: 'not_executed' },
+      expect.objectContaining({ state: 'started', finishedAt: null }),
+    );
+  });
+
+  it.each(['started', 'unknown', 'succeeded'])(
+    'answers a %s record of the same action key before taking the lock',
+    async (state) => {
+      const { ledger, repo } = lockedSetup(true);
+      repo.findOne.mockResolvedValue({ id: 'l-0', state, output: {} });
+      const result = await ledger.start(lockedInput);
+      expect(result.kind).toBe(
+        state === 'succeeded' ? 'replay' : 'already_started',
+      );
+      expect(repo.manager.transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('treats a unique violation inside the transaction as already started', async () => {
+    const { ledger, tx } = lockedSetup();
+    tx.insert.mockRejectedValue(pgError('23505'));
+    expect(await ledger.start(lockedInput)).toEqual({
+      kind: 'already_started',
+    });
+  });
+
+  it('reports unavailable when the lock query fails', async () => {
+    const { ledger, query, tx } = lockedSetup();
+    query.mockRejectedValueOnce(pgError('57P01'));
+    expect(await ledger.start(lockedInput)).toEqual({ kind: 'unavailable' });
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 });

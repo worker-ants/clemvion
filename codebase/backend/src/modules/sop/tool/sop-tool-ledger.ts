@@ -1,17 +1,19 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, type Repository } from 'typeorm';
+import { QueryFailedError, type EntityManager, type Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   SopToolLedgerEntry,
   type SopToolCallState,
 } from './sop-tool-call.entity';
+import { SOP_TOOL_TARGET_LOCK_MS } from './sop-tool.config';
 
 /**
- * 쓰기 호출 기록(`sop_tool_call`)의 시작 · 끝맺기. 정본은 NERV `CLE-SOP-TOOL-CALL` 「보내기 전」 · 「보낸 뒤」다.
+ * 쓰기 호출 기록(`sop_tool_call`)의 시작 · 끝맺기. 정본은 NERV `CLE-SOP-TOOL-CALL` 「보내기 전」 · 「보낸 뒤」 ·
+ * 「대상 잠금」이다.
  *
- * 모든 쓰기는 따로 커밋한다(턴 체크포인트와 다른 트랜잭션). 대상 잠금(같은 대상의 다른 실행 키 기록 확인)은
- * CLE-T-VXAXDN 이 이 시작 단계에 더한다.
+ * 모든 쓰기는 따로 커밋한다(턴 체크포인트와 다른 트랜잭션). 대상 키가 있으면 시작 기록을 넣거나 되돌리는 쓰기와
+ * 대상 잠금 확인을 한 트랜잭션에서 잠금 키 단위로 직렬화한다.
  */
 
 export interface LedgerStartInput {
@@ -32,6 +34,8 @@ export type LedgerStart =
   | { kind: 'already_started' }
   /** 같은 실행 키 기록이 `succeeded` 다. 기록한 출력을 되돌려 준다. */
   | { kind: 'replay'; output: Record<string, unknown> }
+  /** 잠금 키가 같고 실행 키가 다른 `started` · `unknown` 기록이 잠금 시간 안에 시작됐다. 기록을 만들지 않았다. */
+  | { kind: 'target_busy' }
   /** 기록을 읽거나 넣지 못했다. */
   | { kind: 'unavailable' };
 
@@ -50,6 +54,7 @@ export class SopToolLedger {
   constructor(
     @InjectRepository(SopToolLedgerEntry)
     private readonly repo: Repository<SopToolLedgerEntry>,
+    @Inject(SOP_TOOL_TARGET_LOCK_MS) private readonly lockMs: number,
   ) {}
 
   async start(input: LedgerStartInput): Promise<LedgerStart> {
@@ -63,20 +68,60 @@ export class SopToolLedger {
       return { kind: 'unavailable' };
     }
 
-    if (existing === null) return this.insertStarted(input);
+    if (existing === null) return this.begin(input, null);
     switch (existing.state) {
       case 'succeeded':
         return { kind: 'replay', output: existing.output ?? {} };
       case 'not_executed':
-        return this.restart(existing.id, input);
+        return this.begin(input, existing.id);
       default:
         return { kind: 'already_started' };
     }
   }
 
-  private async insertStarted(input: LedgerStartInput): Promise<LedgerStart> {
+  /**
+   * 시작 기록을 넣거나(`restartId` 가 null) `not_executed` 기록을 `started` 로 되돌린다. 대상 키가 있으면 같은
+   * 트랜잭션에서 대상 잠금을 먼저 확인한다.
+   */
+  private async begin(
+    input: LedgerStartInput,
+    restartId: string | null,
+  ): Promise<LedgerStart> {
+    const { targetKey } = input;
     try {
-      const inserted = await this.repo.insert({
+      if (targetKey === null) {
+        return await this.writeStart(this.repo, input, restartId);
+      }
+      return await this.repo.manager.transaction(async (manager) => {
+        if (await this.targetBusy(manager, input, targetKey)) {
+          return { kind: 'target_busy' } as const;
+        }
+        return this.writeStart(
+          manager.getRepository(SopToolLedgerEntry),
+          input,
+          restartId,
+        );
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) return { kind: 'already_started' };
+      this.logLedgerError(restartId === null ? 'insert' : 'restart', err);
+      return { kind: 'unavailable' };
+    }
+  }
+
+  /**
+   * 시작 기록을 쓴다. 되돌리기는 조건부 갱신이라 두 호출이 함께 되돌리면 한쪽만 이긴다. 진 쪽은 이긴 쪽이 이미 보냈을
+   * 수 있으므로 `already_started` 다. 넣다가 난 유일 제약 위반은 호출자가 `already_started` 로 바꾼다.
+   *
+   * 시작 시각은 DB 시계로 둔다. 대상 잠금이 잠금 시간을 DB 의 `now()` 로 비교하기 때문이다.
+   */
+  private async writeStart(
+    repo: Repository<SopToolLedgerEntry>,
+    input: LedgerStartInput,
+    restartId: string | null,
+  ): Promise<LedgerStart> {
+    if (restartId === null) {
+      const inserted = await repo.insert({
         ...input,
         state: 'started',
         output: null,
@@ -84,49 +129,66 @@ export class SopToolLedger {
         finishedAt: null,
       });
       const id = (inserted.identifiers[0] as { id?: string } | undefined)?.id;
-      if (!id) {
-        this.logLedgerError('insert', new Error('insert returned no id'));
-        return { kind: 'unavailable' };
-      }
+      if (!id) throw new Error('insert returned no id');
       return { kind: 'started', id };
-    } catch (err) {
-      if (isUniqueViolation(err)) return { kind: 'already_started' };
-      this.logLedgerError('insert', err);
-      return { kind: 'unavailable' };
     }
+    const updated = await repo.update(
+      { id: restartId, state: 'not_executed' },
+      {
+        state: 'started',
+        targetKey: input.targetKey,
+        contractId: input.contractId,
+        service: input.service,
+        operation: input.operation,
+        integrationId: input.integrationId,
+        output: null,
+        errorCode: null,
+        startedAt: () => 'now()',
+        finishedAt: null,
+      },
+    );
+    return updated.affected === 1
+      ? { kind: 'started', id: restartId }
+      : { kind: 'already_started' };
   }
 
   /**
-   * `not_executed` 기록을 `started` 로 되돌린다. 조건부 갱신이라 두 호출이 함께 되돌리면 한쪽만 이긴다. 진 쪽은 이긴
-   * 쪽이 이미 보냈을 수 있으므로 `already_started` 다.
+   * 대상 잠금(`CLE-SOP-TOOL-CALL` 「대상 잠금」). 트랜잭션 advisory lock 으로 같은 잠금 키의 확인과 시작 기록 쓰기를
+   * 직렬화한다. 잠금 시간이 지난 `started` 기록은 `unknown` 으로 바꾸고, 실행 키가 다른 `started` · `unknown` 기록이
+   * 잠금 시간 안에 시작됐으면 막는다. 같은 실행 키 기록은 `start()` 가 이미 가렸다.
+   *
+   * @returns 막아야 하면 true.
    */
-  private async restart(
-    id: string,
+  private async targetBusy(
+    manager: EntityManager,
     input: LedgerStartInput,
-  ): Promise<LedgerStart> {
-    try {
-      const updated = await this.repo.update(
-        { id, state: 'not_executed' },
-        {
-          state: 'started',
-          targetKey: input.targetKey,
-          contractId: input.contractId,
-          service: input.service,
-          operation: input.operation,
-          integrationId: input.integrationId,
-          output: null,
-          errorCode: null,
-          startedAt: new Date(),
-          finishedAt: null,
-        },
-      );
-      return updated.affected === 1
-        ? { kind: 'started', id }
-        : { kind: 'already_started' };
-    } catch (err) {
-      this.logLedgerError('restart', err);
-      return { kind: 'unavailable' };
-    }
+    targetKey: string,
+  ): Promise<boolean> {
+    await manager.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [`sop_tool_target:${input.workspaceId}:${targetKey}`],
+    );
+    await manager.query(
+      `UPDATE sop_tool_call
+          SET state = 'unknown'
+        WHERE workspace_id = $1
+          AND target_key = $2
+          AND state = 'started'
+          AND started_at <= now() - ($3::bigint * interval '1 millisecond')`,
+      [input.workspaceId, targetKey, this.lockMs],
+    );
+    const busy: unknown[] = await manager.query(
+      `SELECT 1
+         FROM sop_tool_call
+        WHERE workspace_id = $1
+          AND target_key = $2
+          AND action_key <> $3
+          AND state IN ('started', 'unknown')
+          AND started_at > now() - ($4::bigint * interval '1 millisecond')
+        LIMIT 1`,
+      [input.workspaceId, targetKey, input.actionKey, this.lockMs],
+    );
+    return busy.length > 0;
   }
 
   /**

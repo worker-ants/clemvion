@@ -24,6 +24,7 @@ import { SopToolContracts } from '../src/modules/sop/tool/sop-tool-contracts';
 import { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import { idempotencyKeyOf } from '../src/modules/sop/tool/sop-tool-keys';
 import { SopToolLedger } from '../src/modules/sop/tool/sop-tool-ledger';
+import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-tool.config';
 import type {
   SopToolCall,
   SopToolResult,
@@ -34,13 +35,15 @@ import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 /**
- * SOP 도구 실행기 0단계를 실제 Postgres · 실제 실행 층 · 가짜 HTTP 쇼핑몰 서버로 확인한다(NERV Task CLE-T-M8YBBM ·
- * CLE-T-TZSGP3, 스펙 CLE-SOP-TOOL · CLE-SOP-TOOL-STEPS · CLE-SOP-TOOL-CALL · CLE-SOP-TOOL-OWNER).
+ * SOP 도구 실행기 0 · 1단계를 실제 Postgres · 실제 실행 층 · 가짜 HTTP 쇼핑몰 서버로 확인한다(NERV Task CLE-T-M8YBBM ·
+ * CLE-T-TZSGP3 · CLE-T-VXAXDN, 스펙 CLE-SOP-TOOL · CLE-SOP-TOOL-STEPS · CLE-SOP-TOOL-CALL · CLE-SOP-TOOL-OWNER).
  *
  * 단위 스펙은 저장소 · 실행 층을 mock 으로 바꾼다. 그래서 다음은 여기서만 본다.
  *
  * - 승인 버전 읽기가 워크스페이스를 실제 조인으로 가르는지.
  * - 호출 기록의 유일 제약이 같은 실행 키의 동시 호출에서 요청을 한 번만 보내게 하는지.
+ * - 대상 잠금이 실제 트랜잭션 · advisory lock · DB 시계로 다른 실행 키의 겹친 쓰기를 막는지.
+ * - dry-run 에서 실행 층이 HTTP 메서드로 실제로 보낼 호출을 고르는지.
  * - 실행 층이 실제 `fetch` 로 `base_url` 에 상대 경로를 잇고 자격 증명을 붙이며 활동 로그를 남기는지.
  *
  * 가짜 쇼핑몰 서버는 이 러너 프로세스의 loopback 에 띄운다. 사설 주소라 SSRF 가드를 이 프로세스에서만 끈다.
@@ -171,6 +174,24 @@ const TOOLS = [
         query: { member: '$principal.userId' },
       },
       output: { status: 'order.status' },
+    },
+  },
+  // 읽기 계약을 쓰기 메서드에 묶은 계약. 승인 검증(`binding-side-effect`)이 막는 묶음이지만 dry-run 판정은 실행 층이
+  // 메서드로 한다는 것을 보려고 둔다.
+  {
+    id: 'order_search',
+    type: 'read',
+    access: 'public',
+    requiredRoles: [],
+    input: { orderId: { kind: 'string' } },
+    output: { status: { kind: 'string' } },
+    returns: 'data',
+    binding: {
+      service: 'http',
+      method: 'POST',
+      path: '/orders/search',
+      params: { body: { id: '$input.orderId' } },
+      output: { status: 'status' },
     },
   },
   {
@@ -383,7 +404,10 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
       new IntegrationOps({ integrationsService }),
       integrationsService,
-      new SopToolLedger(ds.getRepository(SopToolLedgerEntry)),
+      new SopToolLedger(
+        ds.getRepository(SopToolLedgerEntry),
+        SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
+      ),
     );
   }, 60_000);
 
@@ -863,6 +887,232 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
     });
     expect(shop.hits).toHaveLength(0);
     expect(await ledgerRows('p-dry')).toEqual([]);
+  });
+
+  describe('dry-run judgment (CLE-SOP-TOOL-STEPS 4단계)', () => {
+    it('sends a read contract bound to GET and marks it not mocked', async () => {
+      const result = await executor.call(call({ dryRun: true }));
+      expect(result).toMatchObject({
+        ok: true,
+        dryRun: false,
+        output: { status: 'paid' },
+        calls: [{ outcome: 'response', status: 200 }],
+      });
+      expect(shop.hits).toHaveLength(1);
+      expect(shop.hits[0].method).toBe('GET');
+    });
+
+    it('answers a read contract bound to POST with the mock output', async () => {
+      const result = await executor.call(
+        call({ contractId: 'order_search', dryRun: true }),
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        dryRun: true,
+        output: { status: 'dry-run' },
+        calls: [{ outcome: 'mocked' }],
+      });
+      expect(shop.hits).toHaveLength(0);
+    });
+  });
+
+  describe('target lock (CLE-SOP-TOOL-CALL 대상 잠금)', () => {
+    const operation = 'POST /orders/{id}/returns';
+
+    function lockKey(target: string): string {
+      return JSON.stringify([integrationId, operation, target]);
+    }
+
+    function lockedReturn(
+      orderId: string,
+      pendingActionId: string,
+      target: string,
+      overrides: Partial<SopToolCall> = {},
+    ): SopToolCall {
+      return returnCall(orderId, pendingActionId, {
+        targetKey: [target],
+        ...overrides,
+      });
+    }
+
+    async function insertStarted(
+      pendingActionId: string,
+      target: string,
+    ): Promise<void> {
+      await db.query(
+        `INSERT INTO sop_tool_call
+           (workspace_id, execution_id, action_key, target_key, contract_id, service, operation, integration_id, state)
+         VALUES ($1, $2, $3, $4, 'return_request', 'http', $5, $6, 'started')`,
+        [
+          workspaceId,
+          executionId,
+          JSON.stringify([executionId, 'sop-node', 'case-1', pendingActionId]),
+          lockKey(target),
+          operation,
+          integrationId,
+        ],
+      );
+    }
+
+    /** 이 DB 에서 잠금을 기다리는 연결이 `count` 개가 될 때까지 기다린다(e2e 는 한 워커로 돈다). */
+    async function waitForLockWaiters(count: number): Promise<void> {
+      for (let i = 0; i < 200; i++) {
+        const res = await db.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        if (res.rows[0].n >= count) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`lock waiters did not reach ${count}`);
+    }
+
+    /** 잠금 키 기록의 시작 시각을 잠금 시간보다 1초 더 앞으로 돌린다. */
+    async function expire(target: string): Promise<void> {
+      await db.query(
+        `UPDATE sop_tool_call
+            SET started_at = now() - ($3::bigint * interval '1 millisecond') - interval '1 second'
+          WHERE workspace_id = $1 AND target_key = $2`,
+        [workspaceId, lockKey(target), SOP_TOOL_TARGET_LOCK_MS_DEFAULT],
+      );
+    }
+
+    it('records the lock key on the started record', async () => {
+      const result = await executor.call(
+        lockedReturn('A-1', 'p-lock-key', 'lock-key'),
+      );
+      expect(result.ok).toBe(true);
+      const rows = await db.query<{ target_key: string; state: string }>(
+        `SELECT target_key, state FROM sop_tool_call WHERE workspace_id = $1 AND action_key = $2`,
+        [
+          workspaceId,
+          JSON.stringify([executionId, 'sop-node', 'case-1', 'p-lock-key']),
+        ],
+      );
+      expect(rows.rows).toEqual([
+        { target_key: lockKey('lock-key'), state: 'succeeded' },
+      ]);
+    });
+
+    it('refuses another action key while a started record holds the target', async () => {
+      await insertStarted('p-lock-holder', 'lock-started');
+      const result = failure(
+        await executor.call(
+          lockedReturn('A-1', 'p-lock-waiter', 'lock-started'),
+        ),
+      );
+      expect(result).toMatchObject({
+        errorClass: 'unavailable',
+        code: 'SOP_TOOL_TARGET_BUSY',
+      });
+      expect(shop.hits).toHaveLength(0);
+      expect(await ledgerRows('p-lock-waiter')).toEqual([]);
+    });
+
+    it('keeps an unknown outcome locking the target within the lock time', async () => {
+      const first = failure(
+        await executor.call(
+          lockedReturn('FAIL-5XX', 'p-lock-unknown', 'lock-unknown'),
+        ),
+      );
+      expect(first.code).toBe('SOP_TOOL_UNKNOWN_OUTCOME');
+      const second = failure(
+        await executor.call(
+          lockedReturn('A-1', 'p-lock-after-unknown', 'lock-unknown'),
+        ),
+      );
+      expect(second.code).toBe('SOP_TOOL_TARGET_BUSY');
+      expect(shop.hits).toHaveLength(1);
+    });
+
+    it('lets a write through once the lock time has passed and ages the stale started record', async () => {
+      await insertStarted('p-lock-stale', 'lock-expired');
+      await expire('lock-expired');
+      const result = await executor.call(
+        lockedReturn('A-1', 'p-lock-fresh', 'lock-expired'),
+      );
+      expect(result.ok).toBe(true);
+      expect(shop.hits).toHaveLength(1);
+      expect(await ledgerRows('p-lock-stale')).toEqual([
+        { state: 'unknown', output: null },
+      ]);
+      expect(await ledgerRows('p-lock-fresh')).toEqual([
+        { state: 'succeeded', output: { returnId: 'R-A-1' } },
+      ]);
+    });
+
+    it('does not lock on finished records', async () => {
+      const rejected = failure(
+        await executor.call(
+          lockedReturn('FAIL-409', 'p-lock-409', 'lock-finished'),
+        ),
+      );
+      expect(rejected.errorClass).toBe('rejected');
+      const succeeded = await executor.call(
+        lockedReturn('A-1', 'p-lock-ok-1', 'lock-finished'),
+      );
+      const again = await executor.call(
+        lockedReturn('A-1', 'p-lock-ok-2', 'lock-finished'),
+      );
+      expect([succeeded.ok, again.ok]).toEqual([true, true]);
+      expect(shop.hits).toHaveLength(3);
+    });
+
+    it('resends a not_executed action key on the same target', async () => {
+      await executor.call(
+        lockedReturn('FAIL-409', 'p-lock-retry', 'lock-retry'),
+      );
+      await executor.call(
+        lockedReturn('FAIL-409', 'p-lock-retry', 'lock-retry'),
+      );
+      expect(shop.hits).toHaveLength(2);
+    });
+
+    /**
+     * 두 호출이 잠금 확인 단계에서 반드시 겹치게 한다. 다른 연결이 호출 기록 표에 배타 잠금을 걸어 두면 두 호출 모두 같은
+     * 실행 키 기록을 찾는 첫 조회에서 기다린다. 둘 다 잠금 대기에 들어간 것을 `pg_stat_activity` 로 확인한 뒤 풀면 두
+     * 호출이 함께 잠금 확인으로 들어간다. 이렇게 세우지 않으면 두 호출이 차례로 지나가서 advisory lock 을 뺀 구현도
+     * 통과했다.
+     */
+    it('lets only one of two action keys that reach the same target together send', async () => {
+      const gate = createDbClient();
+      await gate.connect();
+      try {
+        await gate.query('BEGIN');
+        await gate.query('LOCK TABLE sop_tool_call IN ACCESS EXCLUSIVE MODE');
+        const pending = Promise.all([
+          executor.call(lockedReturn('SLOW', 'p-lock-race-a', 'lock-race')),
+          executor.call(lockedReturn('SLOW', 'p-lock-race-b', 'lock-race')),
+        ]);
+        await waitForLockWaiters(2);
+        await gate.query('COMMIT');
+        const results = await pending;
+        expect(shop.hits).toHaveLength(1);
+        const codes = results.map((r) => (r.ok ? 'ok' : r.code)).sort();
+        expect(codes).toEqual(['SOP_TOOL_TARGET_BUSY', 'ok']);
+      } finally {
+        await gate.query('ROLLBACK').catch(() => undefined);
+        await gate.end();
+      }
+    });
+
+    it('does not lock a target whose key differs', async () => {
+      await insertStarted('p-lock-other-holder', 'lock-other-a');
+      const result = await executor.call(
+        lockedReturn('A-1', 'p-lock-other', 'lock-other-b'),
+      );
+      expect(result.ok).toBe(true);
+    });
+
+    it('answers a dry-run write with the mock output while the target is locked', async () => {
+      await insertStarted('p-lock-dry-holder', 'lock-dry');
+      const result = await executor.call(
+        lockedReturn('A-1', 'p-lock-dry', 'lock-dry', { dryRun: true }),
+      );
+      expect(result).toMatchObject({ ok: true, dryRun: true });
+      expect(shop.hits).toHaveLength(0);
+      expect(await ledgerRows('p-lock-dry')).toEqual([]);
+    });
   });
 
   it('refuses a write without action key before recording', async () => {
