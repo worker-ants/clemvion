@@ -221,7 +221,8 @@ describe('SopToolLedger.start — target lock', () => {
     expect(tx.insert).toHaveBeenCalledWith(
       expect.objectContaining({ ...lockedInput, state: 'started' }),
     );
-    const [lock, age, busy] = query.mock.calls;
+    const [timeout, lock, age, busy] = query.mock.calls;
+    expect(timeout[0]).toContain('SET LOCAL lock_timeout');
     expect(lock[0]).toContain('pg_advisory_xact_lock');
     expect(lock[1]).toEqual([`sop_tool_target:ws-1:${lockedInput.targetKey}`]);
     expect(age[0]).toMatch(/UPDATE sop_tool_call\s+SET state = 'unknown'/);
@@ -282,6 +283,13 @@ describe('SopToolLedger.start — target lock', () => {
     expect(await ledger.start(lockedInput)).toEqual({
       kind: 'already_started',
     });
+  });
+
+  it('reports target_busy when the lock wait times out', async () => {
+    const { ledger, query, tx } = lockedSetup();
+    query.mockResolvedValueOnce([]).mockRejectedValueOnce(pgError('55P03'));
+    expect(await ledger.start(lockedInput)).toEqual({ kind: 'target_busy' });
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 
   it('reports unavailable when the lock query fails', async () => {

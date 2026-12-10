@@ -40,11 +40,20 @@ export type LedgerStart =
   | { kind: 'unavailable' };
 
 const UNIQUE_VIOLATION = '23505';
+const LOCK_NOT_AVAILABLE = '55P03';
+/** 대상 잠금을 기다리는 최대 시간(ms). 잠금을 쥔 트랜잭션은 짧게 끝나므로 넉넉히 잡는다. */
+const TARGET_LOCK_WAIT_MS = 5000;
 
 function isUniqueViolation(err: unknown): boolean {
   if (!(err instanceof QueryFailedError)) return false;
   const code = (err.driverError as { code?: unknown } | undefined)?.code;
   return code === UNIQUE_VIOLATION;
+}
+
+function isLockNotAvailable(err: unknown): boolean {
+  if (!(err instanceof QueryFailedError)) return false;
+  const code = (err.driverError as { code?: unknown } | undefined)?.code;
+  return code === LOCK_NOT_AVAILABLE;
 }
 
 @Injectable()
@@ -104,6 +113,7 @@ export class SopToolLedger {
       });
     } catch (err) {
       if (isUniqueViolation(err)) return { kind: 'already_started' };
+      if (isLockNotAvailable(err)) return { kind: 'target_busy' };
       this.logLedgerError(restartId === null ? 'insert' : 'restart', err);
       return { kind: 'unavailable' };
     }
@@ -164,6 +174,8 @@ export class SopToolLedger {
     input: LedgerStartInput,
     targetKey: string,
   ): Promise<boolean> {
+    // 잠금 대기에 상한을 둔다. 못 얻으면 55P03 이 던져지고 `begin()` 이 `target_busy` 로 바꾼다.
+    await manager.query(`SET LOCAL lock_timeout = '${TARGET_LOCK_WAIT_MS}ms'`);
     await manager.query(
       'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
       [`sop_tool_target:${input.workspaceId}:${targetKey}`],
