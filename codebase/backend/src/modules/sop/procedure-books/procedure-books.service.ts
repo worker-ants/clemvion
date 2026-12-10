@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -12,14 +11,11 @@ import { pickSortColumn } from '../../../common/utils/list-sort';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import { User } from '../../users/entities/user.entity';
 import {
-  checkProcedureBookDefinition,
   createEmptyProcedureBookDefinition,
   importProcedureBookYaml,
   normalizeProcedureBookDefinition,
-  PROCEDURE_BOOK_DEFINITION_INVALID,
   PROCEDURE_BOOK_IN_USE,
   type ProcedureBookDefinition,
-  type ProcedureBookDefinitionErrorItem,
   type ProcedureBookYamlFile,
 } from '../book';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
@@ -42,10 +38,12 @@ import {
   toSummaryDto,
 } from './procedure-book-presenter';
 import {
+  definitionInvalid,
   procedureBookNotFound,
   revisionConflict,
 } from './procedure-book-exceptions';
 import { assertProcedureBookExists } from './procedure-book-lookup';
+import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { findProcedureBookUserNames } from './procedure-book-user-names';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
@@ -103,17 +101,6 @@ function assertExpectedRevision(
   }
 }
 
-/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 틀린 위치 목록(`details.errors`). 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007. */
-function definitionInvalid(
-  errors: ProcedureBookDefinitionErrorItem[],
-): BadRequestException {
-  return new BadRequestException({
-    code: PROCEDURE_BOOK_DEFINITION_INVALID,
-    message: 'Procedure book definition is invalid',
-    details: { errors },
-  });
-}
-
 /** YAML 파일들을 가져와 정규형 정의를 만든다. 읽지 못하거나 구조가 틀리면 400 이다. */
 function importDefinitionOrThrow(
   files: readonly ProcedureBookYamlFile[],
@@ -167,6 +154,7 @@ export class ProcedureBooksService {
     private readonly usageQuery: ProcedureBookUsageQuery,
     private readonly versionsService: ProcedureBookVersionsService,
     private readonly modelConfigService: ModelConfigService,
+    private readonly checker: ProcedureBookChecker,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -428,12 +416,12 @@ export class ProcedureBooksService {
     return toDetailDto(book, latest, names, current);
   }
 
-  /** 상세에 저장한 초안의 검증 결과를 더한다. 바인딩 검사는 승인 검증을 구현할 때 더한다. */
+  /** 상세에 저장한 초안의 승인 검증 결과(정의 검사 · 바인딩 검사)를 더한다. 검증 요청 · 승인과 같은 검사다. */
   private async buildSaveResult(
     book: ProcedureBook,
   ): Promise<ProcedureBookSaveResultDto> {
     const detail = await this.buildDetail(book);
-    return { ...detail, check: checkProcedureBookDefinition(book.draft) };
+    return { ...detail, check: this.checker.check(book.draft) };
   }
 
   /**

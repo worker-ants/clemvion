@@ -27,7 +27,9 @@ export {
   type NormalizeProcedureBookResult,
 } from './procedure-book-definition';
 export {
+  PROCEDURE_BOOK_CHECK_FAILED,
   PROCEDURE_BOOK_DEFINITION_INVALID,
+  PROCEDURE_BOOK_EMBEDDING_FAILED,
   PROCEDURE_BOOK_IN_USE,
   PROCEDURE_BOOK_REVISION_CONFLICT,
   type ProcedureBookDefinitionErrorItem,
@@ -50,6 +52,18 @@ export {
   NONE_CONCEPT_LABEL,
   PROCEDURE_BOOK_RESERVED_IDS,
 } from './procedure-book-compile';
+export {
+  assembleEmbeddingMaps,
+  collectEmbeddingTargets,
+  conceptEmbeddingText,
+  entryProcedureEmbeddingText,
+  guideEmbeddingText,
+  isUsableEmbeddingBatch,
+  type ProcedureBookEmbeddingKind,
+  type ProcedureBookEmbeddingMaps,
+  type ProcedureBookEmbeddingTarget,
+  procedureBookServices,
+} from './procedure-book-approval-inputs';
 export {
   checkProcedureBook,
   checkProcedureBookDefinition,

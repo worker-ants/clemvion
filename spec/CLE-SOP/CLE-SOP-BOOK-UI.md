@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "ec53907f9e334403d62c8acb740226d6c2408319a2a93c7abc4b9beebb1277f8"
+content_hash: "9532324af5fe8e9fd2c08dbbe00e467dd1764fb17e1426c3989daf5a0df3054c"
 read_as: "approved_fallback"
-task: "CLE-T-NNR2FB"
+task: "CLE-T-B8WSZJ"
 source_paths: []
-mirror_sha256: "3579de62a7a0ada184414b461db7fc6946c8c4d841c18ad5d8674d4da4eafb73"
-etag: "sha256-a6cf63d165e85a75bafe809b7047dc4fdd31fb73835023e904131607978f47b7"
+mirror_sha256: "64ae843f50a94b6f05e30954b9ec43a5eac98fb20700918fec5f432e873137ec"
+etag: "sha256-f60ad44de93913c42bb45582d0a6e42b63125043ffff00117d33ff80a275836e"
 ---
 ## 개요
 
@@ -180,7 +180,7 @@ etag: "sha256-a6cf63d165e85a75bafe809b7047dc4fdd31fb73835023e904131607978f47b7"
 | DELETE | `/api/procedure-books/:id` | 편집자 | 삭제. 204 |
 | POST | `/api/procedure-books/:id/import` | 편집자 | YAML 가져오기. 200 과 상세 · 검증 결과 |
 | POST | `/api/procedure-books/:id/check` | 편집자 | 승인 검증만. 200 과 검증 결과 |
-| POST | `/api/procedure-books/:id/approve` | 편집자 | 승인. 새 버전이면 201. 이미 승인한 revision 이고 임베딩 설정 · 모델이 같으면 200 |
+| POST | `/api/procedure-books/:id/approve` | 편집자 | 승인. 새 버전이면 201. 최신 승인 버전이 그 revision 을 승인했고 임베딩 설정 · 모델이 같으면 그 버전을 돌려주고 200 |
 | GET | `/api/procedure-books/:id/versions` | 멤버 | 승인 버전 목록 |
 | GET | `/api/procedure-books/:id/versions/:version` | 멤버 | 승인 버전 하나(정의 원본 포함) |
 | POST | `/api/procedure-books/:id/versions/:version/restore` | 편집자 | 그 버전을 초안으로 불러오기. 200 과 상세 · 검증 결과 |
