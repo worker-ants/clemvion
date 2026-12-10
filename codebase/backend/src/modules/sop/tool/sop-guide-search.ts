@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { errorMessage } from '../../../common/utils/error-message';
 import { isDeadlineSignal } from '../../../nodes/integration/_ops/op-deadline';
 import type { ProcedureBookGuide } from '../book';
 import type { ProcedureBookEmbeddingMap } from '../procedure-books/entities/procedure-book-version.entity';
 import { cosine } from '../runner/sop-candidates';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
-import { errorMessage } from '../../../common/utils/error-message';
 import {
   SopGuideEmbeddings,
   type SopGuideEmbeddingSet,

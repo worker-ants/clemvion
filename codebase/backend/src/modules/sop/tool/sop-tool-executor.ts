@@ -1,4 +1,5 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { errorMessage } from '../../../common/utils/error-message';
 import { isAbortErrorLike } from '../../../nodes/core/abort-error.util';
 import { IntegrationError } from '../../../nodes/integration/_base/integration-error';
 import { checkIntegrationUsable } from '../../../nodes/integration/_ops/integration-usage';
@@ -46,7 +47,6 @@ import {
   operationTarget,
   resolveOperationParams,
 } from './operation-binding';
-import { errorMessage } from '../../../common/utils/error-message';
 import { SopGuideSearch } from './sop-guide-search';
 import { sopToolFailure } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';

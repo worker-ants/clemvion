@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import type { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import type { ModelConfigService } from '../../model-config/model-config.service';
@@ -90,6 +90,25 @@ describe('SopQueryEmbedder', () => {
       ok: false,
       reason: 'failed',
     });
+  });
+
+  it('logs the model failure without the provider message', async () => {
+    const { embedder, llm } = setup();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      llm.embed.mockRejectedValue(
+        new Error('401 Unauthorized: invalid key sk-test-LEAKED-0001'),
+      );
+      await embedder.embed(request);
+      const logged = warn.mock.calls.map(([message]) => String(message));
+      expect(logged).toEqual([
+        'query embedding failed: Authentication failed. Please check your API key.',
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it.each([

@@ -50,6 +50,7 @@ export class SopQueryEmbedder implements SopEmbeddingPort {
       );
     } catch (err) {
       if (err instanceof NotFoundException) return MISMATCH;
+      // DB 조회 오류라 제공자 응답이나 키가 실리지 않는다. 그래서 아래 모델 호출 실패와 달리 정리하지 않는다.
       this.logger.warn(`embedding config read failed: ${errorMessage(err)}`);
       return FAILED;
     }
