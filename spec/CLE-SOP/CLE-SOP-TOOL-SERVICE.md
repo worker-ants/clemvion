@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "4117d2358059f013a0869b7bfcc8718f789023b7799714c72972ad177da75ef9"
-read_as: "approved_fallback"
-task: "CLE-T-B8WSZJ"
+content_hash: "784c5ab844ba4c496a21812f7010b37e286572050f56a82a7a25363c64a6c2ec"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "58a4fa4dec425ac226d22c12e0067929bbe2df4e7195a0b06f281b6fa0ac94a0"
-etag: "sha256-9b78f03da431787b51397d42f92a810175c5f1177850464b8cb60bc24f448c8c"
+mirror_sha256: "496963a8527bd86d20d503e5fc1c1ca79d0419155672b1b95b1f4211e0f7b6a8"
+etag: "sha256-6836c5c5137b6d8bd609d75bdf7728c6fdccfcd79c6a4010c75292e93eea056b"
 ---
 ## 개요
 
@@ -261,7 +261,6 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 ### MakeShop
 
-- 1단계에서 쓰기를 막은 까닭은 위 [1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)에 있다.
 - 실행 층의 429 재전송 끄기 옵션을 MakeShop 클라이언트도 따르게 되면 쓰기 계약을 연다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 그 뒤 쓰기의 429 는 Cafe24 와 같이 `unavailable` 이고 호출 기록은 `not_executed` 다.
 - 소유자 확인이 필요 없는 쓰기 계약은 이 옵션만으로 열 수 있다. 소유자 확인이 필요한 쓰기는 회원 확인도 정해져야 한다.
 - MakeShop 에는 위젯 뒤 회원을 서명으로 검증하는 경로를 찾지 못했다. 소유자 도구는 그런 경로가 생길 때 다시 본다.
@@ -303,6 +302,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 3. 유사도가 높은 순으로 `topK` 개를 고른다. 점수가 같으면 절차집에 적힌 순서를 따른다.
 
 - 점수 하한은 두지 않는다. 검색 결과를 쓸지는 runner 가 정한다.
+- 볼 수 있는 문서가 없어도 검색어 임베딩은 만든다. 역할에 따라 실패 코드가 달라지지 않는다.
 - dry-run 에서도 같은 방법으로 찾는다. 모의 응답을 만들지 않는다.
 
 ### 결과
@@ -313,19 +313,24 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 - `ok: true` · `effect: read` · `owner.method: null` 이고 `calls` 는 비어 있다.
 - 호출 기록과 활동 로그를 남기지 않는다.
+- 볼 수 있는 문서가 없으면 `rows` 는 빈 배열이다.
 - 검색어 임베딩을 만들지 못하면 `unavailable`(`SOP_TOOL_SEARCH_UNAVAILABLE`)이다.
-- 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 쓸 수 없으면 `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)다.
+- 임베딩이 없거나 값이 잘못된 안내 문서가 있거나 그 임베딩 설정을 쓸 수 없으면 `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)다. 문서끼리나 검색어와 임베딩 차원이 달라도 같다.
 - 입력 신호가 시한으로 끊기면 `unavailable`(`SOP_TOOL_TIMEOUT`)이다.
 
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/tool/http-binding.ts` (HTTP 바인딩)
 - `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 입력 풀이)
-- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인)
+- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 안내 문서 검색 분기)
 - `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (MakeShop 제한, 아직 열지 않은 Cafe24 경로)
+- `codebase/backend/src/modules/sop/tool/sop-guide-search.ts` (안내 문서 검색)
+- `codebase/backend/src/modules/sop/tool/sop-guide-embeddings.ts` (안내 문서 임베딩 읽기)
+- `codebase/backend/src/modules/sop/tool/sop-query-embedder.ts` (검색어 임베딩)
 - `codebase/backend/test/sop-tool-shop.e2e-spec.ts`
+- `codebase/backend/test/sop-guide-search.e2e-spec.ts`
 
-Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인 · 안내 문서 검색은 아직 구현하지 않았다.
+Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인은 아직 구현하지 않았다.
 
 ## Rationale
 
@@ -337,7 +342,7 @@ Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인 · 안내 문서 �
 - 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 회원 `member_id` 에 HMAC 서명을 붙인다. 호스팅 쇼핑몰이어도 서버가 검증한 회원 ID 를 얻는다. 서명 규격과 검증 순서는 바꾸지 않는다.
 - 서명한 `userId` 와 주문의 `member_id` 는 같은 체계라서 기존 회원 ID 대조를 그대로 쓴다.
 - 다른 쇼핑몰의 회원 ID 가 우연히 같으면 남의 주문이 열린다. 그래서 principal 의 출처가 노드의 Cafe24 연결과 같은 쇼핑몰인지 먼저 대조한다.
-- 이력: 2026-12-03 에는 첫 적용 대상이 Cafe24 가 아니었다. 그래서 이 규칙을 요구사항이 아닌 2단계 절로 두었다(옛 제목 「Cafe24 소유자 규칙은 요구사항이 아닌 2단계 절로 남긴다」). 그때 지우지 않고 남긴 소유자 경로 · 비회원 처리 · 품목 상태 기준을 이번에 1단계 절로 옮겼다.
+- 이력: 2026-12-03 에는 첫 적용 대상이 Cafe24 가 아니었다. 그래서 이 규칙을 요구사항이 아닌 2단계 절로 두었다. 그때 지우지 않고 남긴 소유자 경로 · 비회원 처리 · 품목 상태 기준을 이번에 1단계 절로 옮겼다.
 - 기각: Cafe24 Front SDK 회원 JWT(`method: 'cafe24'`)로 회원을 확인하는 안. clemvion 공개 앱과 실측 세 건이 필요하다. 방식 이름만 예약해 둔다.
 
 ### Cafe24 쓰기는 429 재전송을 끄고 연다
@@ -348,7 +353,6 @@ Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인 · 안내 문서 �
 - 첫 적용 대상의 취소 · 반품 · 교환 요청이 모두 Cafe24 쓰기다. 재전송 끄기 옵션을 2단계로 미루면 1단계 템플릿에 쓰기 도구가 하나도 없다. 그래서 옵션을 1단계로 당긴다.
 - 옵션을 켜면 429 가 `not_executed` 결과로 돌아온다. 다시 보낼지는 runner 가 정하고 같은 실행 키라서 호출 기록이 그 재전송을 본다.
 - 계약 `type` 만 보면 읽기 계약을 쓰기 operation 에 묶어 옵션을 피할 수 있다. 그래서 실행 층의 부수효과 판정도 본다.
-- MakeShop 은 1단계에서 읽기 계약에만 쓴다. 서버가 검증할 수 있는 회원 확인 경로가 없고 MakeShop 클라이언트의 429 재전송도 끄지 않는다.
 - 이력: 2026-12-03 에는 「1단계 Cafe24 · MakeShop 바인딩은 읽기 계약에만 쓴다」로 정했다. 재전송 끄기 옵션이 실행 층의 2단계 작업이었고 1단계 반품 접수는 HTTP 바인딩으로 만들었기 때문이다.
 - 기각: 429 는 처리하지 않은 요청이라고 보고 재전송을 켠 채 쓰기를 허용하는 안. 실행기가 그 보장을 확인할 수 없고 재전송이 호출 기록에 남지 않는다.
 - 기각: Cafe24 쓰기만 실행기가 실행 층을 거치지 않고 보내는 안. 전송 · 자격 증명 · 활동 로그 규칙이 실행 층과 갈라진다.
@@ -369,7 +373,7 @@ Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인 · 안내 문서 �
 - Cafe24 클레임 생성 API 에는 멱등 키가 없다. 호출 기록은 이 노드 안의 재처리만 막는다.
 - 고객이 다른 세션이나 상점 화면에서 이미 접수한 품목에 다시 접수하면 클레임이 둘이 된다. 품목 상태를 보면 이 경우를 거를 수 있다.
 - 템플릿은 고객 요청을 요청 operation 으로 접수만 한다. 취소 · 반품 · 교환의 처리는 상점이 검토한 뒤 한다. 직접 처리 operation 은 상점의 검토 없이 주문 상태를 바로 바꾸기 때문이다.
-- 이력: 2026-12-03 에는 직접 처리 operation 셋에 대해 2단계 안으로 정했다(옛 제목 「2단계 Cafe24 클레임은 보내기 전에 품목 상태를 본다」). 첫 적용 대상이 Cafe24 가 되어 1단계로 옮기고 요청 operation 셋을 더했다.
+- 이력: 2026-12-03 에는 직접 처리 operation 셋에 대해 2단계 안으로 정했다. 첫 적용 대상이 Cafe24 가 되어 1단계로 옮기고 요청 operation 셋을 더했다.
 - 기각: Cafe24 가 중복 접수를 거절하기를 기대하는 안. [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)에서 그런 보장을 찾지 못했다.
 - 기각: 템플릿에 직접 처리 operation(`order_cancellation_create` · `order_return_create` · `order_exchange_create`)을 쓰는 안. 상점의 검토 없이 주문 상태가 바로 바뀐다.
 
