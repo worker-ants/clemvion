@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "60e3c5fe330c0eac4ed840683c669b76858d148812ec36e89b812c6d5281ad19"
+content_hash: "6f2bfb1dc284e7c9efe0a9f5d1aaf07641ece1c9fca155faad2337bdd9d5a537"
 read_as: "approved_fallback"
-task: "CLE-T-5HQCNT"
+task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "c5e182f04e924670df1292bb6bf2150f2e8e82c2e3fdf74c0babbeb3afd167b6"
-etag: "sha256-41ec027010416aba4f05f6156fe294321cafffe5b25e6aea157bfd2ec38d05c9"
+mirror_sha256: "9042850fa67565fc4e7143e209bfaf358de213f7954cf5496a18b52248579c95"
+etag: "sha256-cf2d1604e01ac5f36e8d7f3c46e5a70fe095cfba5d055a99a7e083b103bfcd2a"
 ---
-> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행 · 확인 카드와 선택지 · 출력 · 「절차 추적」 탭은 미구현)
+> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 에러 · 재시도 마감, 확인 카드와 선택지, 추적 저장, 「절차 추적」 탭은 미구현)
 
 ## 개요
 
@@ -162,20 +162,20 @@ flowchart TD
 
 ### 실행
 
-- REQ-SOPNODE-013 WHEN 노드에 처음 들어오면 THE SYSTEM SHALL 절차집과 연결을 확인하고 대화 ID(`sessionId`)를 만든 뒤 LLM 을 부르지 않고 고객의 첫 메시지를 기다리는 `ai_conversation` 입력 대기에 들어간다 (미구현)
-- REQ-SOPNODE-014 IF 처음 들어올 때 절차집이 없거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형의 연결을 쓸 수 없으면 THE SYSTEM SHALL 대기에 들어가지 않고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` 가운데 하나를 실어 `error` 포트로 보낸다 (미구현)
-- REQ-SOPNODE-015 WHEN 고객 입력이 도착하면 THE SYSTEM SHALL 재개 체크포인트의 상태로 턴 처리를 한 번 부르고 턴 결과를 대기나 출력 포트로 옮긴다 (미구현)
-- REQ-SOPNODE-016 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 실행 입력의 `identity` 가 `verified=true` 일 때만 그 `userId` 와 `source` 를 실어 엔진이 만든 principal 을 노드 핸들러 맥락으로 받아 턴 맥락에 넣고 그 밖에는 principal 없이 넘긴다 (미구현)
-- REQ-SOPNODE-017 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 연결 맵 · 한도 · 두 모델 설정 · dry-run 여부 · 노드 취소 신호(엔진이 넘길 때만)와 nodeId · nodeExecutionId · workflowId · executionId · workspaceId 를 턴 맥락으로 넘긴다 (미구현)
-- REQ-SOPNODE-018 WHEN 턴을 마치면 THE SYSTEM SHALL 턴 처리 상태와 `sessionId` · 토큰 누적 · 최근 50턴의 LLM 호출 기록을 재개 체크포인트에 남기고 실행 식별 필드 · principal · 연결 맵 · 모델 설정은 넣지 않는다 (미구현)
-- REQ-SOPNODE-019 WHEN `execution.end_conversation` 명령이 오면 THE SYSTEM SHALL 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다 (미구현)
+- REQ-SOPNODE-013 WHEN 노드에 처음 들어오면 THE SYSTEM SHALL 절차집과 연결을 확인하고 대화 ID(`sessionId`)를 만든 뒤 LLM 을 부르지 않고 고객의 첫 메시지를 기다리는 `ai_conversation` 입력 대기에 들어간다
+- REQ-SOPNODE-014 IF 처음 들어올 때 절차집이 없거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형의 연결을 쓸 수 없으면 THE SYSTEM SHALL 대기에 들어가지 않고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` 가운데 하나를 실어 `error` 포트로 보낸다
+- REQ-SOPNODE-015 WHEN 고객 입력이 도착하면 THE SYSTEM SHALL 재개 체크포인트의 상태로 턴 처리를 한 번 부르고 턴 결과를 대기나 출력 포트로 옮긴다
+- REQ-SOPNODE-016 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 실행 입력의 `identity` 가 `verified=true` 일 때만 그 `userId` 와 `source` 를 실어 엔진이 만든 principal 을 노드 핸들러 맥락으로 받아 턴 맥락에 넣고 그 밖에는 principal 없이 넘긴다
+- REQ-SOPNODE-017 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 연결 맵 · 한도 · 두 모델 설정 · dry-run 여부 · 노드 취소 신호(엔진이 넘길 때만)와 nodeId · nodeExecutionId · workflowId · executionId · workspaceId 를 턴 맥락으로 넘긴다
+- REQ-SOPNODE-018 WHEN 턴을 마치면 THE SYSTEM SHALL 턴 처리 상태와 `sessionId` · 토큰 누적 · 최근 50턴의 LLM 호출 기록을 재개 체크포인트에 남기고 실행 식별 필드 · principal · 연결 맵 · 모델 설정은 넣지 않는다
+- REQ-SOPNODE-019 WHEN `execution.end_conversation` 명령이 오면 THE SYSTEM SHALL 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다
 - REQ-SOPNODE-020 WHEN 턴 결과가 `error` 이면 THE SYSTEM SHALL 턴 처리가 만든 고정 안내를 대화에 남기고 LLM 에러 분류에 맞는 에러 코드와 `details.retryable` 을 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하며 다음 노드로 보내지 않는다 (미구현)
 - REQ-SOPNODE-021 WHEN 재개 턴이 재시도할 수 있는 에러로 끝나면 THE SYSTEM SHALL 마지막 고객 입력으로 그 턴을 다시 돌릴 수 있는 `_retryState` 를 남긴다 (미구현)
 - REQ-SOPNODE-022 WHEN 도구 호출이 실패하면 THE SYSTEM SHALL `error` 포트로 보내지 않고 턴 처리가 정한 반응을 따른다 (미구현)
 - REQ-SOPNODE-023 WHEN 턴 처리 중에 실행이 중지되거나 실행 시간 한도 · 안전 종료로 끝나면 THE SYSTEM SHALL 진행 중인 턴을 끊지 않고 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돌리며 실행이 이미 종결됐으면 그 턴의 저장을 반영하지 않는다 (미구현)
-- REQ-SOPNODE-024 WHEN 실행이 dry-run 이면 THE SYSTEM SHALL dry-run 여부를 턴 맥락에 넣어 읽기 호출은 실제로 부르고 쓰기 호출은 모의 응답으로 대신하게 한다 (미구현)
-- REQ-SOPNODE-025 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 노드의 도구 호출 시한을 한도로 넘겨 한 번의 도구 호출이 그 시한을 넘지 않게 한다 (미구현)
-- REQ-SOPNODE-026 WHEN 턴에 고객 입력과 응답이 생기면 THE SYSTEM SHALL 고객 입력은 `ai_user`, 응답은 `ai_assistant` 항목으로 대화 스레드에 쌓는다 (미구현)
+- REQ-SOPNODE-024 WHEN 실행이 dry-run 이면 THE SYSTEM SHALL dry-run 여부를 턴 맥락에 넣어 읽기 호출은 실제로 부르고 쓰기 호출은 모의 응답으로 대신하게 한다
+- REQ-SOPNODE-025 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 노드의 도구 호출 시한을 한도로 넘겨 한 번의 도구 호출이 그 시한을 넘지 않게 한다
+- REQ-SOPNODE-026 WHEN 턴에 고객 입력과 응답이 생기면 THE SYSTEM SHALL 고객 입력은 `ai_user`, 응답은 `ai_assistant` 항목으로 대화 스레드에 쌓는다
 - REQ-SOPNODE-027 WHEN 턴에서 LLM 을 부르면 THE SYSTEM SHALL 사용량을 그 턴을 처리한 노드 실행의 ID 로 `llm_usage_log` 에 남긴다 (미구현)
 
 ### 확인 카드와 선택지
@@ -223,24 +223,32 @@ flowchart TD
 
 ## 구현 위치
 
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts` 설정 스키마, 노드 경고 `sop_agent:no-procedure-book`, 출력 포트, 캔버스 요약
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.component.ts` · `codebase/backend/src/nodes/ai/sop-agent/index.ts` 노드 컴포넌트
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` 설정 검증. 실행은 미구현이라 지금은 실행하면 오류를 던진다
-- `codebase/backend/src/nodes/ai/sop-agent/` 출력 빌더 (미구현)
+- `codebase/backend/src/nodes/ai/sop-agent/`
+  - `sop-agent.schema.ts` 설정 스키마, 노드 경고 `sop_agent:no-procedure-book`, 출력 포트, 캔버스 요약
+  - `sop-agent.component.ts` · `index.ts` 노드 컴포넌트
+  - `sop-agent.handler.ts` `SopAgentHandler` 설정 검증, 첫 진입 확인, 턴 실행, 대기 · 포트 결정, 대화 종료(`user_ended`). 확인 카드 · 선택지 대기(`awaiting_confirm` · `awaiting_choice`)도 `ai_conversation` 으로 기다린다 (미구현)
+  - `sop-agent-output.ts` 출력 빌더(`output.result` · `meta` · 설정 에코). 요청 건 `actions` 와 `pendingAction.api` 는 비어 있다 (미구현)
+  - `sop-agent-state.ts` 설정 읽기와 기본값, runner 상태의 대화 · 노드 위치
+  - `sop-agent-checkpoint.ts` 재개 체크포인트(`sopStateVersion` 판정, `turnDebugHistory` 50턴 상한)
+  - `sop-agent-errors.ts` 노드 에러 코드와 LLM 에러 분류 매핑
+  - `sop-agent-graph-warnings.ts` 그래프 경고 판정, `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts` 판정용 조회
+- `codebase/backend/src/modules/sop/node/` `sop-node-runtime.ts` `SopNodeRuntime` 첫 진입 확인(승인 버전 · 연결 맵)과 runner 턴 실행, `sop-embedding.adapter.ts` 질의 임베딩, `sop-node-connection-keys.ts` 연결 키, `sop-node.module.ts` 모듈
+- `codebase/backend/src/nodes/core/trigger-identity.ts` `verifiedPrincipalOf`, `node-handler.interface.ts` `SopAgentExecutionContext`
 - `codebase/backend/src/nodes/ai/index.ts` `AI_COMPONENTS`
-- `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증. 설정 모양과 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL 을 본다
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 그래프 경고 판정, `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts` 판정용 조회
-- `codebase/backend/src/modules/integrations/node-integration-refs.ts` 통합 참조 목록 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` 절차집 참조 판정, 프런트 사본 `codebase/frontend/src/lib/integrations/node-integration-refs.ts`
-- `codebase/backend/src/modules/execution-engine/` 대기 표면 `sop_confirmation`, 재개 · park registry, 체크포인트 허용 목록 (미구현)
+- `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL), `node-integration-refs.ts` 통합 참조 목록 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, `node-integration-ref-check.ts` 절차집 참조 판정, 프런트 사본 `codebase/frontend/src/lib/integrations/node-integration-refs.ts`
+- `codebase/backend/src/modules/execution-engine/`
+  - `utils/sop-agent-engine.ts` principal 채우기 `sopEntryContextFields`, 재시도 재구성 `prepareSopResumeState`, 체크포인트 필드 선별 `sopCheckpointFieldsOf`. `utils/resume-state.schema.ts` 체크포인트 허용 목록 `sopCheckpointShape`
+  - `ai-turn-orchestrator.service.ts` 종료 턴 답 본문 `finalReplyText`
+  - 대기 표면 `sop_confirmation`, park registry (미구현)
 - `codebase/backend/src/modules/external-interaction/` 외부 경로의 대기 표면 합치기 (미구현)
 - `codebase/backend/src/modules/chat-channel/providers/*` 확인 카드 · 선택지 버튼 (미구현)
 - `codebase/packages/ai-end-reason/` `SopAgentEndReason`
 - `codebase/frontend/src/lib/stores/execution-store.ts` 대기 표면, 확인 카드, 「절차 추적」 탭 (미구현)
 - `codebase/channel-web-chat/` 확인 카드 · 선택지 버튼 (미구현)
 - `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨 · 노드 경고 문구 · 그래프 경고 네 종의 한국어 문구(`GRAPH_WARNING_KO`)
-- `codebase/frontend/src/components/editor/palette/sop-agent-palette-help.tsx` · `codebase/frontend/src/components/editor/palette/palette-help-registry.ts` · `codebase/frontend/src/components/editor/palette/node-palette.tsx` 팔레트 도움말
+- `codebase/frontend/src/components/editor/palette/sop-agent-palette-help.tsx` · `palette-help-registry.ts` · `node-palette.tsx` 팔레트 도움말
 - 설정 화면은 수작업 폼 트랙이고 경로는 [트랙 배정 현황](../CLE-WF/CLE-WF-NODEPANEL-AUTOFORM.md#트랙-배정-현황)이 모은다. 절차집 목록은 `codebase/frontend/src/lib/api/procedure-books.ts` 로 읽는다
-- `codebase/frontend/src/content/docs/02-nodes/ai.mdx` · `codebase/frontend/src/content/docs/02-nodes/ai.en.mdx` 필드 · 포트 · 캔버스 요약, 노드 선택 질문, 비교 표, 설정 패널, Cafe24 첫 적용
+- `codebase/frontend/src/content/docs/02-nodes/ai.mdx` · `ai.en.mdx` 필드 · 포트 · 캔버스 요약, 노드 선택 질문, 비교 표, 설정 패널, Cafe24 첫 적용
 
 ## Rationale
 

@@ -1690,6 +1690,51 @@ describe('AiTurnOrchestrator', () => {
       if (argStr) expect(() => JSON.parse(argStr)).not.toThrow();
     });
 
+    // (b4) `result.response` 가 없는 SOP 에이전트의 종료 턴은 `result.message` 를 마지막 답으로 낸다.
+    // 채널 렌더러는 이 `message` 만 보내므로 비면 대화를 끝내는 답이 고객에게 가지 않는다.
+    it.each([
+      [
+        'response 가 없으면 message',
+        { message: '접수했습니다.' },
+        '접수했습니다.',
+      ],
+      [
+        'response 가 있으면 message 보다 response',
+        { response: 'agent reply', message: 'live snapshot' },
+        'agent reply',
+      ],
+      [
+        'response 키가 있으면 값이 없어도 message 로 넘어가지 않는다',
+        { response: undefined, message: 'live snapshot' },
+        '',
+      ],
+    ])(
+      '(b4) 종료 turn AI_MESSAGE 의 message — %s',
+      async (_label, fields, expected) => {
+        const processMultiTurnMessage = jest.fn().mockResolvedValue({
+          config: {},
+          output: { result: { ...fields, messages: [], turnCount: 1 } },
+          meta: { turnDebug: [] },
+          status: 'ended',
+          port: 'completed',
+        });
+        handlerRegistry.register('ai_agent', {
+          validate: () => ({ valid: true, errors: [] }),
+          execute: jest.fn(),
+          processMultiTurnMessage,
+          endMultiTurnConversation: jest.fn(),
+        } as unknown as NodeHandler);
+        contextService.createContext(executionId, workflowId);
+
+        await invoke(executionId, { id: 'ne-b4', startedAt: new Date() });
+
+        const call = mockEventEmitter.emitExecution.mock.calls.find(
+          (c) => c[1] === ExecutionEventType.AI_MESSAGE,
+        );
+        expect((call?.[2] as { message: string }).message).toBe(expected);
+      },
+    );
+
     // (c) nodeExecutionRepository.save 가 throw → error 로깅 후 recover, turn 은
     //     계속 진행 ({ ended:false }) 하고 후속 emit 도 정상 수행.
     it('(c) waiting 반환 + nodeExecutionRepository.save throw → error 로깅 후 recover, { ended:false }', async () => {

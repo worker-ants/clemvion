@@ -1,11 +1,171 @@
-import { SopAgentHandler } from './sop-agent.handler';
+import { SopAgentHandler, toTurnInput } from './sop-agent.handler';
 import { sopAgentNodeComponent } from './sop-agent.component';
 import { AI_COMPONENTS } from '../index';
-import type { ExecutionContext } from '../../core/node-handler.interface';
+import type {
+  ExecutionContext,
+  NodeHandlerOutput,
+  ResumableNodeHandlerOutput,
+} from '../../core/node-handler.interface';
+import type {
+  SopNodeCheckResult,
+  SopNodeRuntimePort,
+  SopNodeTurnRequest,
+} from '../../../modules/sop/node/sop-node-runtime';
+import {
+  SOP_RUNNER_STATE_VERSION,
+  SopNoApprovedVersionError,
+  createInitialSopRunnerState,
+  type SopCase,
+  type SopRunnerState,
+  type SopTraceEvent,
+  type SopTurnResult,
+} from '../../../modules/sop/runner';
+import { SOP_CHECKPOINT_KEYS } from './sop-agent-checkpoint';
+import { SopNodeError } from './sop-agent-errors';
+import type { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 
 const BOOK_ID = '11111111-1111-4111-8111-111111111111';
+const CAFE24_ID = '22222222-2222-4222-8222-222222222222';
+const PRINCIPAL = {
+  userId: 'member-1',
+  method: 'hmac' as const,
+  source: { service: 'cafe24' as const, mallId: 'shop1' },
+};
 
-describe('SopAgentHandler (등록 단계)', () => {
+const CONFIG = {
+  procedureBookId: BOOK_ID,
+  connections: { cafe24: CAFE24_ID },
+  llmConfigId: 'llm-1',
+  model: 'judge-model',
+};
+
+const OK_CHECK: SopNodeCheckResult = {
+  ok: true,
+  connections: {
+    cafe24: {
+      integrationId: CAFE24_ID,
+      fromExpression: false,
+      mallId: 'shop1',
+    },
+  },
+  version: 3,
+};
+
+function makeCase(overrides: Partial<SopCase> = {}): SopCase {
+  return {
+    id: 'case-1',
+    concept: 'order_cancel',
+    dependsOn: null,
+    origin: { turn: 1, text: '주문 취소해 주세요' },
+    procedureId: 'cancel_order',
+    completedProcedureId: null,
+    requested: null,
+    stated: null,
+    values: {
+      orderId: { value: 'O-1', source: 'user', evidence: { start: 0, end: 3 } },
+    },
+    path: [],
+    status: 'asking',
+    counters: { reentries: 0, reasks: {}, retries: 0, actionSeq: 0 },
+    asking: null,
+    pendingChoice: null,
+    pendingAction: null,
+    actions: [],
+    handoff: null,
+    ...overrides,
+  };
+}
+
+function stateWith(cases: SopCase[], turns: number): SopRunnerState {
+  const state = createInitialSopRunnerState();
+  return {
+    ...state,
+    lastVersion: 3,
+    cases,
+    counters: { ...state.counters, turns },
+  };
+}
+
+function llmEvent(
+  role: 'judgment' | 'compose',
+  usage: { input: number; output: number; thinking?: number },
+  model: string,
+): SopTraceEvent {
+  return {
+    type: 'llm',
+    executionId: 'exec-1',
+    nodeId: 'node-1',
+    nodeExecutionId: 'ne-1',
+    turnIndex: 1,
+    caseId: null,
+    bookId: BOOK_ID,
+    bookVersion: 3,
+    at: '2026-12-10T00:00:00.000Z',
+    data: { op: 'classify', role, usage, model, durationMs: 5, callIndex: 0 },
+  };
+}
+
+function turnResult(overrides: Partial<SopTurnResult>): SopTurnResult {
+  return {
+    state: stateWith([makeCase()], 1),
+    reply: {
+      text: '주문 번호를 알려 주세요.',
+      cards: [],
+      choices: [],
+      asking: [],
+    },
+    outcome: 'asking',
+    trace: [],
+    handoff: null,
+    error: null,
+    timings: {
+      totalMs: 120,
+      stages: {},
+      llmMs: 100,
+      llmCalls: 1,
+      toolMs: 0,
+      toolCalls: 0,
+    },
+    ...overrides,
+  };
+}
+
+function fakeRuntime(
+  check: SopNodeCheckResult = OK_CHECK,
+): jest.Mocked<SopNodeRuntimePort> {
+  return {
+    check: jest.fn().mockResolvedValue(check),
+    runTurn: jest.fn().mockResolvedValue(turnResult({})),
+  };
+}
+
+function context(overrides: Partial<ExecutionContext> = {}): ExecutionContext {
+  return {
+    executionId: 'exec-1',
+    workflowId: 'wf-1',
+    nodeId: 'node-1',
+    nodeExecutionId: 'ne-1',
+    variables: { __workspaceId: 'ws-1' },
+    nodeOutputs: {},
+    rawConfig: { ...CONFIG, unrelated: 'x' },
+    principal: PRINCIPAL,
+    ...overrides,
+  } as unknown as ExecutionContext;
+}
+
+async function firstEntry(
+  handler: SopAgentHandler,
+  ctx: ExecutionContext = context(),
+): Promise<ResumableNodeHandlerOutput> {
+  return (await handler.execute({}, CONFIG, ctx)) as ResumableNodeHandlerOutput;
+}
+
+function resultOf(output: unknown): Record<string, unknown> {
+  return (output as { output: { result: Record<string, unknown> } }).output
+    .result;
+}
+
+describe('SopAgentHandler 설정 검증', () => {
   const handler = new SopAgentHandler();
 
   it('절차집이 비면 실행 전 검증에서 막는다 (REQ-SOPNODE-009)', () => {
@@ -30,10 +190,739 @@ describe('SopAgentHandler (등록 단계)', () => {
     });
   });
 
-  it('실행은 아직 지원하지 않아 분명한 에러로 끝난다', async () => {
+  it('런타임이 배선되지 않으면 분명한 에러로 끝난다', async () => {
+    await expect(handler.execute({}, CONFIG, context())).rejects.toThrow(
+      'SOP Agent node runtime is not wired.',
+    );
+  });
+});
+
+describe('SopAgentHandler 첫 진입', () => {
+  it('확인을 통과하면 LLM 없이 ai_conversation 대기에 들어간다', async () => {
+    const runtime = fakeRuntime();
+    const out = await firstEntry(new SopAgentHandler(runtime));
+
+    expect(runtime.check).toHaveBeenCalledWith({
+      workspaceId: 'ws-1',
+      procedureBookId: BOOK_ID,
+      connections: { cafe24: CAFE24_ID },
+    });
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+    expect(out.status).toBe('waiting_for_input');
+    expect(out.port).toBeUndefined();
+    expect(out.meta).toMatchObject({
+      interactionType: 'ai_conversation',
+      model: 'judge-model',
+      inputTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+      thinkingTokens: 0,
+      durationMs: 0,
+      turnDebug: [],
+    });
+    const result = resultOf(out);
+    expect(result).toEqual({
+      sessionId: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      ),
+      endReason: null,
+      definitionVersion: null,
+      turnCount: 0,
+      message: '',
+      messages: [],
+      cases: [],
+      handoff: null,
+      principal: PRINCIPAL,
+    });
+  });
+
+  it('설정 에코는 원본 설정의 정한 키만 싣고 한도 기본값을 채운다', async () => {
+    const out = await firstEntry(new SopAgentHandler(fakeRuntime()));
+    expect(out.config).toEqual({
+      procedureBookId: BOOK_ID,
+      connections: { cafe24: CAFE24_ID },
+      llmConfigId: 'llm-1',
+      model: 'judge-model',
+      maxTransitionsPerTurn: 10,
+      maxTurns: 30,
+      toolTimeoutSec: 30,
+    });
+  });
+
+  it('재개 상태에 SOP 체크포인트 필드와 메모리 전용 principal · 평가한 설정을 싣는다', async () => {
+    const out = await firstEntry(new SopAgentHandler(fakeRuntime()));
+    const resume = out._resumeState as Record<string, unknown>;
+    for (const key of SOP_CHECKPOINT_KEYS) {
+      expect(resume).toHaveProperty(key);
+    }
+    expect(resume).toMatchObject({
+      sopStateVersion: SOP_RUNNER_STATE_VERSION,
+      sessionId: resultOf(out).sessionId,
+      tokens: { input: 0, output: 0, total: 0, thinking: 0 },
+      turnDebugHistory: [],
+      messages: [],
+      turnCount: 0,
+      principal: PRINCIPAL,
+      sopNodeConfig: CONFIG,
+      workspaceId: 'ws-1',
+      executionId: 'exec-1',
+      nodeExecutionId: 'ne-1',
+      dryRun: false,
+    });
+    expect(resume.state).toEqual(createInitialSopRunnerState());
+  });
+
+  it('검증된 고객이 없으면 principal 은 null 이다', async () => {
+    const out = await firstEntry(
+      new SopAgentHandler(fakeRuntime()),
+      context({ principal: null } as Partial<ExecutionContext>),
+    );
+    expect(resultOf(out).principal).toBeNull();
+  });
+
+  it.each([
+    ['SOP_BOOK_NOT_FOUND', { code: 'SOP_BOOK_NOT_FOUND' as const }, {}],
+    ['SOP_BOOK_NOT_APPROVED', { code: 'SOP_BOOK_NOT_APPROVED' as const }, {}],
+    [
+      'SOP_CONNECTION_MISSING',
+      {
+        code: 'SOP_CONNECTION_MISSING' as const,
+        service: 'cafe24',
+        cause: 'not_found' as const,
+      },
+      { service: 'cafe24', cause: 'not_found' },
+    ],
+  ])(
+    '확인이 실패하면(%s) 대기 없이 error 포트로 끝난다',
+    async (code, failure, details) => {
+      const runtime = fakeRuntime({ ok: false, failure });
+      const out = (await new SopAgentHandler(runtime).execute(
+        {},
+        CONFIG,
+        context(),
+      )) as NodeHandlerOutput;
+      expect(out.port).toBe('error');
+      expect(out.status).toBe('ended');
+      expect(out).not.toHaveProperty('_resumeState');
+      expect(out.output).toEqual({
+        error: {
+          code,
+          message: expect.any(String),
+          details: { ...details, retryable: false },
+        },
+        result: { cases: [], turnCount: 0 },
+      });
+      expect(out.config).toMatchObject({ maxTurns: 30 });
+    },
+  );
+});
+
+describe('SopAgentHandler 재개 턴', () => {
+  async function waitingState(
+    runtime = fakeRuntime(),
+  ): Promise<Record<string, unknown>> {
+    const out = await firstEntry(new SopAgentHandler(runtime));
+    return out._resumeState as Record<string, unknown>;
+  }
+
+  it('메시지 턴은 체크포인트 상태 · 턴 맥락으로 runner 를 한 번 부르고 대기로 돌아간다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
+      req.onCallRecord?.({
+        turnIndex: 1,
+        callIndex: 1,
+        record: { durationMs: 7 },
+      });
+      req.onCallRecord?.({
+        turnIndex: 1,
+        callIndex: 0,
+        record: { durationMs: 5 },
+      });
+      return turnResult({
+        trace: [
+          llmEvent(
+            'judgment',
+            { input: 10, output: 4, thinking: 1 },
+            'judge-v2',
+          ),
+          llmEvent('compose', { input: 6, output: 3 }, 'reply-model'),
+        ],
+      });
+    });
+    const handler = new SopAgentHandler(runtime);
+
+    const out = (await handler.processMultiTurnMessage('주문 취소', state, {
+      source: 'ai_message',
+    })) as ResumableNodeHandlerOutput;
+
+    expect(runtime.runTurn).toHaveBeenCalledTimes(1);
+    const req = runtime.runTurn.mock.calls[0][0];
+    expect(req.input).toEqual({ kind: 'message', text: '주문 취소' });
+    expect(req.state).toEqual(createInitialSopRunnerState());
+    expect(req.procedureBookId).toBe(BOOK_ID);
+    expect(req.ctx).toMatchObject({
+      nodeId: 'node-1',
+      nodeExecutionId: 'ne-1',
+      workflowId: 'wf-1',
+      executionId: 'exec-1',
+      workspaceId: 'ws-1',
+      dryRun: false,
+      principal: PRINCIPAL,
+      connections: OK_CHECK.ok ? OK_CHECK.connections : {},
+      limits: { maxTransitionsPerTurn: 10, maxTurns: 30, toolTimeoutSec: 30 },
+    });
+    expect(req.models).toEqual({
+      judgment: { llmConfigId: 'llm-1', model: 'judge-model' },
+      reply: null,
+    });
+
+    expect(out.status).toBe('waiting_for_input');
+    const result = resultOf(out);
+    expect(result).toMatchObject({
+      endReason: null,
+      definitionVersion: 3,
+      turnCount: 1,
+      message: '주문 번호를 알려 주세요.',
+      messages: [
+        { role: 'user', content: '주문 취소' },
+        { role: 'assistant', content: '주문 번호를 알려 주세요.' },
+      ],
+      cases: [
+        {
+          caseId: 'case-1',
+          concept: 'order_cancel',
+          procedure: 'cancel_order',
+          status: 'asking',
+          actions: [],
+          values: { orderId: { value: 'O-1', source: 'user' } },
+        },
+      ],
+      handoff: null,
+    });
+    expect(out.meta).toMatchObject({
+      model: 'judge-v2',
+      inputTokens: 16,
+      outputTokens: 7,
+      totalTokens: 23,
+      thinkingTokens: 1,
+      durationMs: 120,
+      turnDebug: [
+        {
+          turnIndex: 1,
+          llmCalls: [{ durationMs: 5 }, { durationMs: 7 }],
+          totalDurationMs: 120,
+        },
+      ],
+    });
+    const next = out._resumeState as Record<string, unknown>;
+    expect(next).toMatchObject({
+      turnCount: 1,
+      tokens: { input: 16, output: 7, total: 23, thinking: 1 },
+      sessionId: state.sessionId,
+    });
+  });
+
+  it('토큰과 턴 디버그는 턴마다 쌓이고 턴 디버그는 50개까지만 남긴다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    state.turnDebugHistory = Array.from({ length: 50 }, (_, i) => ({
+      turnIndex: i + 1,
+      totalDurationMs: 1,
+    }));
+    state.tokens = { input: 100, output: 50, total: 150, thinking: 0 };
+    runtime.runTurn.mockResolvedValue(
+      turnResult({
+        trace: [llmEvent('judgment', { input: 1, output: 1 }, 'judge-model')],
+      }),
+    );
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      'x',
+      state,
+      { source: 'ai_message' },
+    )) as ResumableNodeHandlerOutput;
+    const history = (out._resumeState as Record<string, unknown>)
+      .turnDebugHistory as Array<{ turnIndex: number }>;
+    expect(history).toHaveLength(50);
+    expect(history[0].turnIndex).toBe(2);
+    expect(out.meta).toMatchObject({ inputTokens: 101, totalTokens: 152 });
+  });
+
+  it('응답 작성 모델을 설정하면 runner 에 넘긴다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    state.sopNodeConfig = {
+      ...CONFIG,
+      replyLlmConfigId: 'llm-2',
+      replyModel: 'reply-model',
+      maxTurns: 0,
+    };
+    await new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    });
+    const req = runtime.runTurn.mock.calls[0][0];
+    expect(req.models.reply).toEqual({
+      llmConfigId: 'llm-2',
+      model: 'reply-model',
+    });
+    expect(req.ctx.limits).toMatchObject({ maxTurns: 0 });
+  });
+
+  it.each([
+    ['completed', 'completed'],
+    ['user_ended', 'user_ended'],
+    ['max_turns', 'max_turns'],
+  ] as const)(
+    '턴 결과 %s 는 같은 이름의 포트로 나가고 idle 요청 건은 done 이 된다',
+    async (outcome, port) => {
+      const runtime = fakeRuntime();
+      const state = await waitingState(runtime);
+      runtime.runTurn.mockResolvedValue(
+        turnResult({
+          outcome,
+          state: stateWith(
+            [
+              makeCase({
+                status: 'idle',
+                procedureId: null,
+                completedProcedureId: 'cancel_order',
+              }),
+              makeCase({ id: 'case-2', status: 'cancelled' }),
+            ],
+            1,
+          ),
+          reply: { text: '처리했습니다.', cards: [], choices: [], asking: [] },
+        }),
+      );
+      const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+        'x',
+        state,
+        { source: 'ai_message' },
+      )) as NodeHandlerOutput;
+      expect(out.port).toBe(port);
+      expect(out.status).toBe('ended');
+      expect(out).not.toHaveProperty('_resumeState');
+      const result = resultOf(out);
+      expect(result.endReason).toBe(port);
+      expect(result.message).toBe('처리했습니다.');
+      expect(result.cases).toEqual([
+        expect.objectContaining({
+          caseId: 'case-1',
+          procedure: 'cancel_order',
+          status: 'done',
+        }),
+        expect.objectContaining({ caseId: 'case-2', status: 'cancelled' }),
+      ]);
+    },
+  );
+
+  it('handoff 결과는 넘김 출력으로 옮기고 요청 건은 다시 싣지 않는다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    runtime.runTurn.mockResolvedValue(
+      turnResult({
+        outcome: 'handoff',
+        state: stateWith([makeCase({ status: 'handed_off' })], 1),
+        reply: {
+          text: '상담원에게 연결합니다.',
+          cards: [],
+          choices: [],
+          asking: [],
+        },
+        handoff: {
+          reason: 'approval_required',
+          caseId: 'case-1',
+          cases: [makeCase()],
+          values: { orderId: { value: 'O-1', source: 'user' } },
+          pendingAction: {
+            id: 'act-1',
+            procedureId: 'cancel_order',
+            toolContractId: 'cafe24.order.cancel',
+            effect: 'update',
+            params: {
+              orderId: {
+                value: 'O-1',
+                source: 'user',
+                label: '주문 번호',
+                aiGenerated: false,
+                needsReview: false,
+              },
+            },
+            level: 'approve',
+            raisedBy: null,
+            version: 1,
+            checks: [],
+            summary: null,
+            summaryMissing: false,
+            targetKey: [],
+          },
+          detail: { note: 'x' },
+        },
+      }),
+    );
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      'x',
+      state,
+      { source: 'ai_message' },
+    )) as NodeHandlerOutput;
+    expect(out.port).toBe('handoff');
+    const result = resultOf(out);
+    expect(result.handoff).toEqual({
+      reason: 'approval_required',
+      caseId: 'case-1',
+      values: { orderId: { value: 'O-1', source: 'user' } },
+      pendingAction: {
+        tool: 'cafe24.order.cancel',
+        args: { orderId: { value: 'O-1', source: 'user' } },
+        level: 'approve',
+      },
+      detail: { note: 'x' },
+    });
+    expect(result.cases).toEqual([
+      expect.objectContaining({ caseId: 'case-1', status: 'handed_off' }),
+    ]);
+  });
+
+  it.each([
+    ['rate_limit', 'LLM_RATE_LIMIT'],
+    ['timeout', 'LLM_CALL_FAILED'],
+    ['empty_reply', 'LLM_RESPONSE_INVALID'],
+    ['auth', 'LLM_CALL_FAILED'],
+  ] as const)(
+    'error 턴(%s)은 %s 로 던져 엔진 턴 에러 처리에 넘긴다',
+    async (kind, code) => {
+      const runtime = fakeRuntime();
+      const state = await waitingState(runtime);
+      runtime.runTurn.mockResolvedValue(
+        turnResult({ outcome: 'error', error: { kind } }),
+      );
+      const err = await new SopAgentHandler(runtime)
+        .processMultiTurnMessage('x', state, { source: 'ai_message' })
+        .catch((err_: unknown) => err_);
+      expect(err).toBeInstanceOf(SopNodeError);
+      expect(err).toMatchObject({ code, details: { llmErrorClass: kind } });
+    },
+  );
+
+  it('승인 버전이 사라지면 SOP_BOOK_NOT_APPROVED 로 던진다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    runtime.runTurn.mockRejectedValue(new SopNoApprovedVersionError());
     await expect(
-      handler.execute({}, { procedureBookId: BOOK_ID }, {} as ExecutionContext),
-    ).rejects.toThrow('SOP Agent');
+      new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+        source: 'ai_message',
+      }),
+    ).rejects.toMatchObject({ code: 'SOP_BOOK_NOT_APPROVED' });
+  });
+
+  it('분류되지 않은 runner 예외는 원문을 싣지 않고 SOP_TURN_FAILED 로 던진다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    runtime.runTurn.mockRejectedValue(new Error('secret internal detail'));
+    const handler = new SopAgentHandler(runtime);
+    const logSpy = jest
+      .spyOn(
+        (handler as unknown as { logger: { error: () => void } }).logger,
+        'error',
+      )
+      .mockImplementation(() => undefined);
+    const err = (await handler
+      .processMultiTurnMessage('x', state, { source: 'ai_message' })
+      .catch((err_: unknown) => err_)) as SopNodeError;
+    expect(err.code).toBe('SOP_TURN_FAILED');
+    expect(err.message).not.toContain('secret');
+    expect(err.details).toEqual({});
+    expect(logSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('턴마다 절차집 · 연결을 다시 확인하고 실패하면 runner 를 부르지 않는다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    runtime.check.mockResolvedValue({
+      ok: false,
+      failure: {
+        code: 'SOP_CONNECTION_MISSING',
+        service: 'cafe24',
+        cause: 'type_mismatch',
+      },
+    });
+    await expect(
+      new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+        source: 'ai_message',
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOP_CONNECTION_MISSING',
+      details: { service: 'cafe24', cause: 'type_mismatch' },
+    });
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+  });
+
+  it('읽을 수 없는 재개 상태는 턴을 돌리지 않고 던진다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    await expect(
+      new SopAgentHandler(runtime).processMultiTurnMessage(
+        'x',
+        { ...state, sopStateVersion: 99 },
+        { source: 'ai_message' },
+      ),
+    ).rejects.toMatchObject({ code: 'SOP_TURN_FAILED' });
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+  });
+
+  it('확인 카드 응답(form_submitted)은 confirmation 입력으로 넘기고 버튼 문구를 대화에 남긴다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    const out = await new SopAgentHandler(runtime).processMultiTurnMessage(
+      JSON.stringify({
+        decision: 'confirm',
+        caseId: 'case-1',
+        actionId: 'act-1',
+        version: 2,
+      }),
+      state,
+      { source: 'form_submitted' },
+    );
+    expect(runtime.runTurn.mock.calls[0][0].input).toEqual({
+      kind: 'confirmation',
+      caseId: 'case-1',
+      actionId: 'act-1',
+      version: 2,
+      decision: 'confirm',
+    });
+    expect(resultOf(out).messages).toEqual([
+      { role: 'user', content: '확정' },
+      { role: 'assistant', content: '주문 번호를 알려 주세요.' },
+    ]);
+  });
+
+  it('형식이 맞지 않는 카드 응답은 턴을 돌리지 않고 지금 대기를 그대로 둔다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      '{"decision":"maybe"}',
+      state,
+      { source: 'form_submitted' },
+    )) as ResumableNodeHandlerOutput;
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+    expect(runtime.check).toHaveBeenCalledTimes(1);
+    expect(out.status).toBe('waiting_for_input');
+    expect(out._resumeState).toMatchObject({
+      sessionId: state.sessionId,
+      turnCount: 0,
+      turnDebugHistory: [],
+    });
+  });
+
+  it('대화 스레드가 있으면 고객 입력과 응답을 쌓는다', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    const thread = { turns: [] };
+    state.conversationThreadRef = thread;
+    const threadService = {
+      appendAiUserMessage: jest.fn(),
+      appendAiAssistantMessage: jest.fn(),
+    } as unknown as jest.Mocked<ConversationThreadService>;
+    await new SopAgentHandler(runtime, threadService).processMultiTurnMessage(
+      '안녕하세요',
+      state,
+      { source: 'ai_message' },
+    );
+    const node = {
+      id: 'node-1',
+      label: 'node-1',
+      type: 'sop_agent',
+      config: expect.objectContaining({ procedureBookId: BOOK_ID }),
+    };
+    expect(threadService.appendAiUserMessage).toHaveBeenCalledWith(
+      { conversationThread: thread },
+      { node, content: '안녕하세요' },
+    );
+    expect(threadService.appendAiAssistantMessage).toHaveBeenCalledWith(
+      { conversationThread: thread },
+      { node, content: '주문 번호를 알려 주세요.' },
+    );
+  });
+});
+
+describe('SopAgentHandler 대화 종료', () => {
+  async function stateAfterOneTurn(): Promise<Record<string, unknown>> {
+    const runtime = fakeRuntime();
+    runtime.runTurn.mockResolvedValue(
+      turnResult({ state: stateWith([makeCase({ status: 'idle' })], 1) }),
+    );
+    const handler = new SopAgentHandler(runtime);
+    const first = await firstEntry(handler);
+    const out = (await handler.processMultiTurnMessage(
+      'x',
+      first._resumeState as Record<string, unknown>,
+      { source: 'ai_message' },
+    )) as ResumableNodeHandlerOutput;
+    return out._resumeState as Record<string, unknown>;
+  }
+
+  it('user_ended 는 runner 없이 user_ended 포트로 끝나고 마지막 응답을 message 로 싣는다', async () => {
+    const state = await stateAfterOneTurn();
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      state,
+      'user_ended',
+    ) as NodeHandlerOutput;
+    expect(out.port).toBe('user_ended');
+    expect(out.status).toBe('ended');
+    const result = resultOf(out);
+    expect(result).toMatchObject({
+      endReason: 'user_ended',
+      turnCount: 1,
+      message: '주문 번호를 알려 주세요.',
+      principal: PRINCIPAL,
+    });
+    expect(result.cases).toEqual([
+      expect.objectContaining({ caseId: 'case-1', status: 'done' }),
+    ]);
+    expect(out.meta).toMatchObject({
+      interactionType: 'ai_conversation',
+      turnDebug: [expect.objectContaining({ turnIndex: 1 })],
+    });
+  });
+
+  it('LLM 에러 종료는 분류로 retryable 을 다시 정하고 재시도 대기 시간을 남긴다', async () => {
+    const state = await stateAfterOneTurn();
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      state,
+      'error',
+      {
+        code: 'LLM_RATE_LIMIT',
+        message: 'SOP turn failed: LLM call failed (rate_limit).',
+        details: {
+          llmErrorClass: 'rate_limit',
+          retryable: true,
+          retryAfterSec: 30,
+        },
+      },
+    ) as NodeHandlerOutput & { output: Record<string, unknown> };
+    expect(out.port).toBe('error');
+    expect(out.output.error).toEqual({
+      code: 'LLM_RATE_LIMIT',
+      message: 'SOP turn failed: LLM call failed (rate_limit).',
+      details: {
+        llmErrorClass: 'rate_limit',
+        retryable: true,
+        retryAfterSec: 30,
+      },
+    });
+    expect(resultOf(out).endReason).toBe('error');
+  });
+
+  it('SOP 노드 코드 에러 종료는 재시도할 수 없다', async () => {
+    const state = await stateAfterOneTurn();
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      state,
+      'error',
+      {
+        code: 'SOP_CONNECTION_MISSING',
+        message: 'x',
+        details: {
+          service: 'cafe24',
+          cause: 'not_found',
+          retryable: true,
+          retryAfterSec: 5,
+        },
+      },
+    ) as NodeHandlerOutput & { output: Record<string, unknown> };
+    expect(out.output.error).toEqual({
+      code: 'SOP_CONNECTION_MISSING',
+      message: 'x',
+      details: { service: 'cafe24', cause: 'not_found', retryable: false },
+    });
+  });
+
+  it('에러 페이로드가 없으면 SOP_TURN_FAILED 로 끝난다', () => {
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      { sessionId: 's-1' },
+      'error',
+    ) as NodeHandlerOutput & { output: Record<string, unknown> };
+    expect(out.output.error).toMatchObject({
+      code: 'SOP_TURN_FAILED',
+      details: { retryable: false },
+    });
+    expect(resultOf(out)).toMatchObject({
+      sessionId: 's-1',
+      turnCount: 0,
+      cases: [],
+    });
+  });
+});
+
+describe('toTurnInput', () => {
+  it('ai_message 는 메시지 입력이다', () => {
+    expect(toTurnInput('hi', 'ai_message')).toEqual({
+      kind: 'message',
+      text: 'hi',
+    });
+    expect(toTurnInput('hi', undefined)).toEqual({
+      kind: 'message',
+      text: 'hi',
+    });
+  });
+
+  it('modify 응답만 changes 를 싣는다', () => {
+    const base = { caseId: 'c', actionId: 'a', version: 1 };
+    expect(
+      toTurnInput(
+        JSON.stringify({ ...base, decision: 'modify', changes: { qty: 2 } }),
+        'form_submitted',
+      ),
+    ).toEqual({
+      kind: 'confirmation',
+      ...base,
+      decision: 'modify',
+      changes: { qty: 2 },
+    });
+    expect(
+      toTurnInput(
+        JSON.stringify({ ...base, decision: 'cancel', changes: { qty: 2 } }),
+        'form_submitted',
+      ),
+    ).toEqual({ kind: 'confirmation', ...base, decision: 'cancel' });
+  });
+
+  it.each([
+    ['JSON 이 아님', 'not json'],
+    ['객체가 아님', '"x"'],
+    [
+      'decision 없음',
+      JSON.stringify({ caseId: 'c', actionId: 'a', version: 1 }),
+    ],
+    [
+      'version 이 정수가 아님',
+      JSON.stringify({
+        decision: 'confirm',
+        caseId: 'c',
+        actionId: 'a',
+        version: 1.5,
+      }),
+    ],
+    [
+      'caseId 가 문자열이 아님',
+      JSON.stringify({
+        decision: 'confirm',
+        caseId: 1,
+        actionId: 'a',
+        version: 1,
+      }),
+    ],
+    [
+      'changes 가 배열',
+      JSON.stringify({
+        decision: 'modify',
+        caseId: 'c',
+        actionId: 'a',
+        version: 1,
+        changes: [],
+      }),
+    ],
+  ])('형식이 맞지 않으면 null 이다: %s', (_name, raw) => {
+    expect(toTurnInput(raw, 'form_submitted')).toBeNull();
   });
 });
 
@@ -45,11 +934,13 @@ describe('sopAgentNodeComponent', () => {
     ).toHaveLength(1);
   });
 
-  it('createHandler 가 SopAgentHandler 를 만든다', () => {
-    expect(
-      sopAgentNodeComponent.createHandler(
-        {} as Parameters<typeof sopAgentNodeComponent.createHandler>[0],
-      ),
-    ).toBeInstanceOf(SopAgentHandler);
+  it('createHandler 가 의존성의 런타임으로 SopAgentHandler 를 만든다', async () => {
+    const runtime = fakeRuntime();
+    const handler = sopAgentNodeComponent.createHandler({
+      sopNodeRuntime: runtime,
+    } as unknown as Parameters<typeof sopAgentNodeComponent.createHandler>[0]);
+    expect(handler).toBeInstanceOf(SopAgentHandler);
+    await handler.execute({}, CONFIG, context());
+    expect(runtime.check).toHaveBeenCalledTimes(1);
   });
 });

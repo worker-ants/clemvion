@@ -59,6 +59,12 @@ import {
 } from './execution-limits';
 import { ContinuationBusService } from './continuation/continuation-bus.service';
 import {
+  SOP_AGENT_NODE_TYPE,
+  prepareSopResumeState,
+  sopCheckpointFieldsOf,
+  sopEntryContextFields,
+} from './utils/sop-agent-engine';
+import {
   StuckExecutionRecoveryService,
   type StuckRecoveryEnginePort,
 } from './recovery/stuck-execution-recovery.service';
@@ -557,6 +563,8 @@ function readValidCheckpoint(
 const CHECKPOINT_ELIGIBLE_NODE_TYPES = new Set([
   'ai_agent',
   'information_extractor',
+  // SOP 에이전트 노드 — 체크포인트 필드는 `SOP_CHECKPOINT_KEYS` (CLE-NODE-SOP-EXEC 「재개 체크포인트」).
+  SOP_AGENT_NODE_TYPE,
 ]);
 
 /**
@@ -6054,6 +6062,7 @@ export class ExecutionEngineService
     if (!('rawConfig' in resumeState)) {
       resumeState.rawConfig = Object.freeze({ ...rawNodeConfig });
     }
+    prepareSopResumeState(node.type, resumeState, resolvedConfig, context);
 
     // 마지막 user message 를 replay 해 실패했던 LLM turn 을 재실행. lastUserMessage
     // 가 없으면 (옛 _retryState 호환) replay 없이 정상 wait loop 진입 — 그 경우
@@ -6157,6 +6166,8 @@ export class ExecutionEngineService
       partialResult: s.partialResult ?? {},
       collectionRetryCount: s.collectionRetryCount ?? 0,
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
+      // SOP 에이전트 노드 고유 필드(체크포인트 형식은 `sopCheckpointFieldsOf`).
+      ...sopCheckpointFieldsOf(s),
     };
   }
 
@@ -6583,6 +6594,7 @@ export class ExecutionEngineService
         nodeExecutionId: nodeExecution.id,
         nodeLabel: node.label ?? '',
         nodeType: node.type,
+        ...sopEntryContextFields(node.type, context),
       };
 
       // Execute with potential retry

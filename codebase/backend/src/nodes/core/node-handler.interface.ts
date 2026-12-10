@@ -1,4 +1,4 @@
-import type { TriggerIdentity } from './trigger-identity';
+import type { TriggerIdentity, VerifiedPrincipal } from './trigger-identity';
 import type { ConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
 import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
 
@@ -295,6 +295,15 @@ export interface ParallelBranchContext extends ExecutionContext {
    * 분기가 실행되는 일은 없다. 핸들러는 읽지 않는다.
    */
   branchWrittenNodeIds: Set<string>;
+}
+
+/**
+ * SOP 에이전트 노드 전용 맥락([실행 컨텍스트](CLE-EXEC-CONTEXT) 규칙 3). 엔진이 `sop_agent` 노드를 실행할 때만 채운다.
+ * `principal` 은 실행 입력의 최상위 `identity` 를 서버가 검증한 결과이고(`verifiedPrincipalOf`), 검증된 고객이 없으면 `null` 이다.
+ * 다른 노드 핸들러에는 보이지 않는다. 재개 체크포인트에 넣지 않고 재개할 때마다 엔진이 다시 만든다.
+ */
+export interface SopAgentExecutionContext extends ExecutionContext {
+  principal: VerifiedPrincipal | null;
 }
 
 export interface ValidationResult {

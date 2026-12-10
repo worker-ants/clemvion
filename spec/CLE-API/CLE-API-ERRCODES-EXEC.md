@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "b52b2f944f45e7c090c7c9eee243b5f8b83a983b00cbce152d72ad0d65b97b73"
+content_hash: "a74afa8c126a09dea8f256452bf1898070fe3f8af6f407aa7fb4aa4f609068de"
 read_as: "approved_fallback"
-task: "CLE-T-MBCGZ6"
+task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "5c9c52e5c947738091bd7499835751a3eb6ce1ae2b734688afb187b99d5944fa"
-etag: "sha256-a14b1f35762b37814f09fa258c9d02a4018713311cd47d01a2a26c99490de60a"
+mirror_sha256: "71f5884c215a33078e00d05a9bd05a16ed4d962eb9b811f830782d54d57e83b9"
+etag: "sha256-633f18c9b07f98aac6a734192fbf8ec4bd666ec6636575c2469931b035fb6bd2"
 ---
 ## 개요
 
@@ -56,6 +56,7 @@ etag: "sha256-a14b1f35762b37814f09fa258c9d02a4018713311cd47d01a2a26c99490de60a"
 | Database | `DB_QUERY_FAILED` · `DB_CONNECTION_ERROR` · `DB_CONSTRAINT_VIOLATION` · `DB_PERMISSION_DENIED` · `DB_HOST_BLOCKED`(host 가 사설·loopback 이라 사설망 차단. 기본 켬, `ALLOW_PRIVATE_HOST_TARGETS` 로 끔) · `INVALID_PARAMETERS`(`parameters` 가 배열도 JSON 배열 문자열도 아님) | [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) |
 | Email | `EMAIL_SEND_FAILED`(`IntegrationError` 가 아닌 예외. `details.integrationCode` 는 넣지 않는다) · `EMAIL_HOST_BLOCKED`(host 가 사설·loopback 이라 사설망 차단. 기본 켬, `ALLOW_PRIVATE_HOST_TARGETS` 로 끔) · `EMAIL_NO_RECIPIENTS`(정규화한 수신자 `to` 가 비어 보낼 곳이 없음). `IntegrationError` 의 코드(`INTEGRATION_*` · `EMAIL_HOST_BLOCKED` · `EMAIL_NO_RECIPIENTS`)는 그대로 `output.error.code` 로 나오고 `details.integrationCode` 에도 같은 값이 들어간다 | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md) |
 | LLM | `LLM_CALL_FAILED` · `LLM_RATE_LIMIT` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` · `TOOL_DEFINITION_PAYLOAD_EXCEEDED`(AI 에이전트 도구 정의가 크기 · 개수 상한을 넘음). LLM 클라이언트 층 코드는 §6.17 | [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md), [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
+| SOP 에이전트 | `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(쓸 연결 없음) · `SOP_TURN_FAILED`(분류되지 않은 예외). 네 코드 모두 `retryable: false` 다. LLM 에러는 위 LLM 행의 코드로 낸다 | [SOP 에이전트 노드 — 실행과 확인 카드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드) |
 | Code 노드 | `CODE_EXECUTION_FAILED` · `CODE_TIMEOUT` · `CODE_MEMORY_LIMIT`(isolate 메모리 하드 리밋 초과, 기본 128MB, `CODE_NODE_MEMORY_LIMIT_MB` 로 조정) | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | 서브 워크플로우 | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` | [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
 | 통합 공통 · Cafe24 · MakeShop | 통합 노드 공통 코드 `INTEGRATION_*` 와 `CAFE24_*` · `MAKESHOP_*`. 코드 목록은 §6.22 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드), [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
@@ -179,3 +180,13 @@ NERV Task `CLE-T-P0W82J` 다. 사람이 2026-11-26 조율 세션에서 권장안
 - **§6.5 에서 행 다섯을 지웠다.** 분류기가 인용해서 남겨 둔 행이고 앵커 열의 `분류기 인용` 값도 함께 없앴다. `RECURSION_DEPTH_EXCEEDED` 는 엔진이 코드 없이 메시지만 던진다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)). `CYCLE_DETECTED` · `INVALID_EXPRESSION` 은 AI 어시스턴트 도구 결과 값이다. 정의는 [AI 어시스턴트 도구 「Shadow 검증 규칙」](../CLE-WF/CLE-WF-ASSIST-TOOLS-SHADOW.md#shadow-검증-규칙) 에 있다. `VARIABLE_NOT_FOUND` · `TYPE_MISMATCH` 는 발행처가 없다.
 - **`MAX_ITERATIONS_EXCEEDED` 행은 남겼다.** 사용자 가이드 실행 결과 페이지가 이 이름을 메시지 접두로 적고 독자가 이 카탈로그에서 찾는다. 분류기 인용이 빠진 뒤로 유저 가이드 식별자 가드(`guide-identifier-scan.ts`)는 이 이름을 카탈로그 탈출구로 통과시킨다. 이 행은 «코드가 아니다» 라고 적고 있어 그렇게 통과하면 거짓 통과다. 그래서 가드의 `GUIDE_NON_EMITTED_VOCABULARY` 에 `loop-executor.ts#MAX_ITERATIONS_EXCEEDED` 로 등록했다.
 - **기각한 대안은 두 가지다.** 하나는 `MAX_ITERATIONS_EXCEEDED` 행도 지우는 안이다. 가이드가 이 이름을 적고 독자가 카탈로그에서 찾으므로 기각했다. 다른 하나는 enum 은 남기고 분류기만 정리하는 안이다. 정의만 있는 enum 값이 분류 표와 문서로 다시 번질 수 있어 기각했다.
+
+### SOP 에이전트 노드의 코드 네 개를 등재했다
+
+결정일: 2026-12-10
+
+NERV Task `CLE-T-EGV30Q` 다. 발행과 함께 등재했다(규칙 9). 정의는 [SOP 에이전트 노드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드) 다. 접두 `SOP_` 는 규칙 3 의 도메인 묶음이다.
+
+- 같은 입력으로 다시 돌려 풀린다는 근거가 없어 `retryable: false` 다.
+- runner 의 분류되지 않은 예외는 핸들러가 `SOP_TURN_FAILED` 로 감싸 `UNKNOWN_ERROR` 를 쓰지 않는다.
+- LLM 에러는 전용 코드 없이 기존 LLM 코드로 낸다([근거](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#llm-에러는-기존-ai-노드-코드로-낸다)).

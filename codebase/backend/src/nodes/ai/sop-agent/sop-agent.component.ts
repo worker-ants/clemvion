@@ -10,5 +10,6 @@ export const sopAgentNodeComponent: NodeComponent = {
   metadata: sopAgentNodeMetadata,
   ports: sopAgentNodePorts,
   configSchema: sopAgentNodeConfigSchema,
-  createHandler: () => new SopAgentHandler(),
+  createHandler: (deps) =>
+    new SopAgentHandler(deps.sopNodeRuntime, deps.conversationThreadService),
 };

@@ -71,6 +71,25 @@ const credentialStripSubsetShape = {
 };
 
 /**
+ * SOP 에이전트 노드 고유 체크포인트 필드(CLE-NODE-SOP-EXEC 「재개 체크포인트」). `buildResumeCheckpoint` 는
+ * `_resumeState` 에 `sopStateVersion` 이 있을 때만 싣는다. ai_agent · IE 체크포인트에는 없다.
+ */
+const sopCheckpointShape = {
+  sopStateVersion: z.number().optional(),
+  state: z.unknown().optional(),
+  sessionId: z.string().optional(),
+  tokens: z
+    .object({
+      input: z.number(),
+      output: z.number(),
+      total: z.number(),
+      thinking: z.number(),
+    })
+    .optional(),
+  turnDebugHistory: z.array(z.unknown()).optional(),
+};
+
+/**
  * `_resumeCheckpoint` — DB 영속 credential-strip 부분집합 + `schemaVersion`.
  * `buildResumeCheckpoint` 산출물의 **정확한 키 집합**을 기술한다(closed object) —
  * 단위 테스트가 `.strict()` 로 credential 필드 유입(allow-list drift)을 차단한다.
@@ -79,6 +98,7 @@ const credentialStripSubsetShape = {
 export const resumeCheckpointSchema = z.object({
   schemaVersion: z.number(),
   ...credentialStripSubsetShape,
+  ...sopCheckpointShape,
 });
 export type ResumeCheckpoint = z.infer<typeof resumeCheckpointSchema>;
 
@@ -167,4 +187,7 @@ export const CREDENTIAL_CONTEXT_FIELDS = [
   'presentationTools',
   'conversationThreadRef',
   'rawConfig',
+  // SOP 에이전트 노드 — 검증된 고객과 평가한 노드 설정은 재개 때마다 실행 입력 · 노드 설정에서 다시 만든다.
+  'principal',
+  'sopNodeConfig',
 ] as const;
