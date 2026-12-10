@@ -1,0 +1,357 @@
+/**
+ * SOP 턴 처리(runner)의 상태 · 입력 · 결과 · 맥락 타입. NestJS 와 DB 에 기대지 않는다.
+ * 근거: NERV `CLE-SOP-TURN` 과 하위 문서(`CLE-SOP-TURN-CASE` · `-VALID` · `-HITL` · `-LLM` · `-RESIL`).
+ */
+
+/** 값 출처 태그. 정본은 `CLE-SOP-TURN-VALID` 「값 출처 태그」다. */
+export type SopValueSource =
+  | 'user'
+  | 'user-classified'
+  | 'api'
+  | 'previous-output'
+  | 'llm-composed'
+  | 'default';
+
+/** 엄격한 참조값이 받는 출처 */
+export const STRICT_VALUE_SOURCES: readonly SopValueSource[] = [
+  'user',
+  'api',
+  'previous-output',
+];
+
+/** 요청 건에 들어간 값 하나 */
+export interface SopCaseValue {
+  value: unknown;
+  source: SopValueSource;
+  /** 추출 값의 근거 구간(코드 포인트가 아닌 UTF-16 위치, 끝 제외). 추출이 아니면 없다. */
+  evidence?: { start: number; end: number } | null;
+  /** 의미 검증에서 두 번 떨어진 작성 글. 확인 카드에 「확인 필요」로 표시한다. */
+  needsReview?: boolean;
+  /** 도구 계약 출력의 내부용 필드(`internal`)에서 온 값. LLM 입력에서 뺀다. */
+  internal?: boolean;
+}
+
+/** 요청 건 상태. 정본은 `CLE-SOP-TURN-CASE` 「상태」다. */
+export type SopCaseStatus =
+  | 'pending'
+  | 'active'
+  | 'asking'
+  | 'awaiting_choice'
+  | 'awaiting_confirm'
+  | 'blocked_on_lock'
+  | 'idle'
+  | 'done'
+  | 'cancelled'
+  | 'handed_off';
+
+/** 끝난 상태 */
+export const SOP_TERMINAL_CASE_STATUSES: readonly SopCaseStatus[] = [
+  'done',
+  'cancelled',
+  'handed_off',
+];
+
+/** 활성 한도에 세는 상태 */
+export const SOP_ACTIVE_CASE_STATUSES: readonly SopCaseStatus[] = [
+  'active',
+  'asking',
+  'awaiting_choice',
+  'awaiting_confirm',
+  'blocked_on_lock',
+];
+
+/** 이동 종류. 정본은 `CLE-SOP-TURN-CASE` 「이동과 재진입」이다. */
+export type SopTransitionKind = 'entry' | 'forward' | 'retry' | 'reentry';
+
+export interface SopCasePathStep {
+  procedureId: string;
+  kind: SopTransitionKind;
+  turn: number;
+}
+
+/** 처리 넘김 사유. 정본은 `CLE-SOP-TURN-HITL` 「사유」다. */
+export type SopHandoffReason =
+  | 'customer_request'
+  | 'unavailable'
+  | 'approval_required'
+  | 'validation_failed'
+  | 'tool_failed'
+  | 'limit';
+
+export type SopAutomationLevel = 'auto' | 'confirm' | 'approve';
+
+/** 보류 action 의 값 하나 */
+export interface SopPendingActionParam {
+  value: unknown;
+  source: SopValueSource;
+  /** 표시 이름. 계약 입력 필드 이름이다. */
+  label: string;
+  /** AI 가 만든 값(`llm-composed` · `user-classified`)인가 */
+  aiGenerated: boolean;
+  /** 의미 검증에서 떨어진 글 */
+  needsReview: boolean;
+}
+
+/** 의미 검증 · 의도 부합 검증 결과 */
+export interface SopActionCheck {
+  kind: 'semantic' | 'intent';
+  target: string;
+  verdict: 'true' | 'false' | 'undecidable';
+  reason: string;
+}
+
+/** 확인 카드로 보여 준 보류 action. 정본은 `CLE-SOP-TURN-HITL` 「보류 action」이다. */
+export interface SopPendingAction {
+  id: string;
+  procedureId: string;
+  toolContractId: string;
+  effect: 'read' | 'create' | 'update' | 'delete';
+  params: Record<string, SopPendingActionParam>;
+  level: Exclude<SopAutomationLevel, 'auto'>;
+  /** 수준을 올린 이유. 올리지 않았으면 null */
+  raisedBy: string | null;
+  version: number;
+  checks: SopActionCheck[];
+  /** 카드 요약. 요약 호출이 실패하면 null 이고 `summaryMissing` 이 참이다. */
+  summary: string | null;
+  summaryMissing: boolean;
+  /** 대상 키. 쓰기 action 의 `idempotencyKey` 값들 */
+  targetKey: string[];
+}
+
+/** 실행한 action 기록 */
+export interface SopActionRecord {
+  procedureId: string;
+  toolContractId: string;
+  effect: 'read' | 'create' | 'update' | 'delete';
+  ok: boolean;
+  replayed: boolean;
+  errorClass?: string;
+  code?: string;
+  /** 출력 매핑으로 요청 건에 넣은 값 이름 */
+  outputNames: string[];
+  pendingActionId: string | null;
+  turn: number;
+  /** 결과 확인 조회로 성공을 확인했는가 */
+  confirmedByOutcomeCheck?: boolean;
+}
+
+/** 넘김 결과에 실을 사실 */
+export interface SopCaseHandoff {
+  reason: SopHandoffReason;
+  detail: Record<string, unknown>;
+}
+
+/** 요청 건. 정본은 `CLE-SOP-TURN-CASE` 「요청 건」이다. */
+export interface SopCase {
+  id: string;
+  concept: string;
+  dependsOn: string | null;
+  origin: { turn: number; text: string };
+  procedureId: string | null;
+  completedProcedureId: string | null;
+  /** 고객이 선택지에서 직접 고른 절차 */
+  requested: string | null;
+  /** 고객이 말로 고른 처리 방법(절차) */
+  stated: string | null;
+  values: Record<string, SopCaseValue>;
+  path: SopCasePathStep[];
+  status: SopCaseStatus;
+  counters: {
+    reentries: number;
+    /** 지금 절차에서 필요 값마다 되물은 수. 절차를 옮기면 지운다. */
+    reasks: Record<string, number>;
+    retries: number;
+    /** 보류 action ID 를 만들 때 쓰는 순번 */
+    actionSeq: number;
+  };
+  /** 되묻는 값과 함께 보여 준 목록. `need` 가 null 이면 무엇을 원하는지 되묻는 중이다. */
+  asking: { need: string | null; offered?: unknown[] } | null;
+  pendingChoice: {
+    options: string[];
+    excluded: string[];
+    version: number;
+  } | null;
+  pendingAction: SopPendingAction | null;
+  actions: SopActionRecord[];
+  handoff: SopCaseHandoff | null;
+  /** 대기열에 넣은 턴과 이유. 올리면 지운다. */
+  queued?: { turn: number; reason: 'active_limit' | 'depends_on' } | null;
+  /** 기다리는 잠금 */
+  waitingLock?: SopLockKey | null;
+}
+
+export interface SopLockKey {
+  classId: string;
+  value: string;
+}
+
+export interface SopLock extends SopLockKey {
+  caseId: string;
+}
+
+export interface SopHistoryEntry {
+  role: 'customer' | 'agent';
+  text: string;
+  /** 확인 카드 · 선택지 응답을 한 줄로 적은 항목이면 그 입력 종류. 고객 메시지면 없다. */
+  input?: 'confirmation' | 'choice';
+}
+
+/** 다음 체크포인트에 들어갈 runner 상태. 정본은 `CLE-SOP-TURN-RESIL` 「저장하는 것」이다. */
+export interface SopRunnerState {
+  lastVersion: number | null;
+  cases: SopCase[];
+  locks: SopLock[];
+  counters: {
+    turns: number;
+    sessionLlmCalls: number;
+    /** 요청 건 ID 순번. 재처리해도 같은 ID 를 얻게 상태에 둔다. */
+    caseSeq: number;
+  };
+  history: SopHistoryEntry[];
+  pendingInput: 'message' | 'confirmation' | 'choice' | null;
+}
+
+/** 고객 입력. 정본은 `CLE-SOP-TURN-RESIL` 「턴 함수」다. */
+export type SopTurnInput =
+  | { kind: 'message'; text: string }
+  | {
+      kind: 'confirmation';
+      caseId: string;
+      actionId: string;
+      version: number;
+      decision: 'confirm' | 'cancel' | 'modify';
+      changes?: Record<string, unknown>;
+    }
+  | { kind: 'choice'; caseId: string; procedureId: string };
+
+/** 턴 결과. 정본은 `CLE-SOP-TURN` 「턴 결과」다. */
+export type SopTurnOutcome =
+  | 'handoff'
+  | 'awaiting_confirm'
+  | 'awaiting_choice'
+  | 'asking'
+  | 'blocked_on_lock'
+  | 'completed'
+  | 'answered'
+  | 'user_ended'
+  | 'max_turns'
+  | 'error';
+
+/** 우선순위 순의 턴 결과(높은 것부터) */
+export const SOP_OUTCOME_PRIORITY: readonly SopTurnOutcome[] = [
+  'handoff',
+  'awaiting_confirm',
+  'awaiting_choice',
+  'asking',
+  'blocked_on_lock',
+  'completed',
+  'answered',
+];
+
+export interface SopPrincipal {
+  userId: string;
+  method?: string;
+  source: { service: 'cafe24'; mallId: string } | null;
+}
+
+export type SopConnectionService = 'cafe24' | 'makeshop' | 'http';
+
+export type SopConnections = Partial<
+  Record<
+    SopConnectionService,
+    { integrationId: string; fromExpression: boolean; mallId?: string }
+  >
+>;
+
+/** 한도. 정본은 `CLE-SOP-TURN-RESIL` 「한도」다. */
+export interface SopRunnerLimits {
+  maxTransitionsPerTurn: number;
+  maxLlmCallsPerTurn: number;
+  maxReentries: number;
+  maxReasks: number;
+  maxActiveCases: number;
+  /** 0 은 제한 없음 */
+  maxTurns: number;
+  /** null 은 제한 없음 */
+  maxLlmCallsPerSession: number | null;
+  toolTimeoutSec: number;
+  candidateClassifyLimit: number;
+  relationMaxHops: number;
+  historyMessages: number;
+}
+
+/** 턴 맥락. 정본은 `CLE-SOP-TURN-RESIL` 「턴 맥락」이다. 체크포인트에서 꺼내지 않고 턴마다 다시 넣는다. */
+export interface SopTurnContext {
+  nodeId: string;
+  nodeExecutionId: string;
+  workflowId: string;
+  executionId: string;
+  workspaceId: string;
+  dryRun: boolean;
+  /** 엔진이 넘긴 노드 취소 신호. 지금은 넘기는 쪽이 없다. */
+  signal?: AbortSignal;
+  principal: SopPrincipal | null;
+  connections: SopConnections;
+  limits?: Partial<SopRunnerLimits>;
+  /** 트리거가 넘긴 고객 식별 원본. `turn_start` 추적에만 싣는다. */
+  identity?: Record<string, unknown> | null;
+}
+
+/** 확인 카드. 노드가 확인 카드 대기로 내보낸다. */
+export interface SopConfirmCard {
+  caseId: string;
+  actionId: string;
+  version: number;
+  procedureId: string;
+  procedureLabel: string;
+  toolContractId: string;
+  effect: 'read' | 'create' | 'update' | 'delete';
+  level: 'confirm' | 'approve';
+  raisedBy: string | null;
+  params: Record<string, SopPendingActionParam>;
+  summary: string | null;
+  summaryMissing: boolean;
+  /** 코드가 만든 항목 줄 */
+  lines: string[];
+}
+
+export interface SopChoicePrompt {
+  caseId: string;
+  options: { procedureId: string; label: string }[];
+}
+
+export interface SopAskingPrompt {
+  caseId: string;
+  /** null 이면 무엇을 원하는지 묻는다. */
+  need: string | null;
+  description: string | null;
+  offered?: unknown[];
+}
+
+/** 고객에게 보낼 응답 */
+export interface SopReply {
+  text: string;
+  cards: SopConfirmCard[];
+  choices: SopChoicePrompt[];
+  asking: SopAskingPrompt[];
+}
+
+/** 처리 넘김 결과. 정본은 `CLE-SOP-TURN-HITL` 「넘김 결과」다. */
+export interface SopHandoffResult {
+  reason: SopHandoffReason;
+  caseId: string;
+  cases: SopCase[];
+  values: Record<string, SopCaseValue>;
+  pendingAction: SopPendingAction | null;
+  detail: Record<string, unknown>;
+}
+
+export type SopLlmErrorKind =
+  | 'quota'
+  | 'rate_limit'
+  | 'auth'
+  | 'unavailable'
+  | 'timeout'
+  | 'invalid_request'
+  | 'empty_reply';

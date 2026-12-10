@@ -1,0 +1,1021 @@
+/**
+ * 1단계 개념 분류와 요청 건 열기, 2단계 후보 절차 검색, 3단계 절차 선택 · 선택지 답.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「한 메시지의 여러 요청 (1단계)」 「후보 절차 검색 (2단계)」 「절차 선택 (3단계)」
+ * 「이동과 재진입」.
+ */
+import {
+  type CompiledProcedure,
+  NONE_CONCEPT_ID,
+  type ProcedureBookNeed,
+} from '../book';
+import { acquireNeeds } from './sop-acquire';
+import { isInProgress, isLive, setStatus } from './sop-case-state';
+import {
+  collectCandidates,
+  narrowBySimilarity,
+  proceduresReachableFromConcept,
+  procedureAccess,
+  type SopCandidate,
+} from './sop-candidates';
+import { evaluateSopCondition } from './sop-condition';
+import type { SopClassifyCandidate } from './sop-runner.ports';
+import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
+import {
+  SOP_ACTIVE_CASE_STATUSES,
+  type SopCase,
+  type SopTransitionKind,
+} from './sop-runner.types';
+
+export const SOP_HUMAN_OPTION = 'HUMAN';
+export const SOP_END_OPTION = 'END';
+export const SOP_ASK_OPTION = 'ASK';
+
+/* ─────────── 1단계 ─────────── */
+
+type SopRouted = 'new_case' | 'existing_case' | 'pending' | 'none';
+
+export interface SopRouteResult {
+  /** 이 메시지를 받는 요청 건 ID. 만든 순서다. */
+  targets: string[];
+  /** 대화 끝(`END`)을 골랐다 */
+  ended: boolean;
+  /** 개념 분류가 아무 개념도 고르지 못했다 */
+  unmatched: boolean;
+}
+
+/**
+ * 개념 분류로 주 요청과 다른 요청을 받아 요청 건으로 보낸다. 살아 있는 요청 건과 개념이 같으면 그 요청 건으로
+ * 보내고 다르면 새 요청 건을 연다. 선택을 기다리던 요청 건이 맡은 개념은 열지 않는다.
+ */
+export async function routeMessage(
+  rt: SopTurnRuntime,
+  text: string,
+): Promise<SopRouteResult> {
+  const cases = rt.state.cases;
+  const inProgress = cases.some(isInProgress);
+  const waiting = cases.filter(
+    (item) => item.status === 'awaiting_choice' && item.pendingChoice,
+  );
+  const suppressed = suppressedConcepts(rt, waiting);
+  const concepts = rt.book.concepts.filter((concept) => !concept.system);
+  let shortlist = concepts.map((concept) => concept.id);
+  let narrowed: { from: number; to: number } | undefined;
+  let narrowFailed: string | undefined;
+  if (shortlist.length > rt.limits.candidateClassifyLimit) {
+    const narrowedIds = await narrowIds(
+      rt,
+      text,
+      shortlist,
+      rt.version.embeddings?.concepts,
+    );
+    if (narrowedIds.ok) {
+      narrowed = { from: shortlist.length, to: narrowedIds.ids.length };
+      shortlist = narrowedIds.ids;
+    } else {
+      narrowFailed = narrowedIds.code;
+    }
+  }
+  const targets = new Set<string>();
+  for (const item of cases) {
+    if (item.status === 'asking' || item.status === 'awaiting_choice') {
+      targets.add(item.id);
+    }
+  }
+  if (narrowFailed) {
+    rt.trace.emit('concept', null, {
+      shortlist,
+      narrowFailed,
+      primary: null,
+      others: [],
+      routed: 'none',
+      suppressed: [],
+    });
+    rt.trace.emit('unmatched', null, { kind: 'concept' });
+    routeNoneToIdle(rt, targets);
+    return {
+      targets: orderTargets(rt, targets),
+      ended: false,
+      unmatched: true,
+    };
+  }
+  const byId = new Map(concepts.map((concept) => [concept.id, concept]));
+  const candidates: SopClassifyCandidate[] = shortlist.map((id) => {
+    const concept = byId.get(id)!;
+    return {
+      id,
+      label: concept.label,
+      ...(concept.description ? { description: concept.description } : {}),
+    };
+  });
+  candidates.push({
+    id: SOP_HUMAN_OPTION,
+    label: '사람 상담원 연결',
+    primaryOnly: true,
+  });
+  if (!inProgress) {
+    candidates.push({
+      id: SOP_END_OPTION,
+      label: '대화 끝내기',
+      primaryOnly: true,
+    });
+  }
+  const choiceContext =
+    waiting.length > 0
+      ? {
+          offered: waiting.flatMap((item) => item.pendingChoice!.options),
+          excluded: waiting.flatMap((item) => item.pendingChoice!.excluded),
+        }
+      : undefined;
+  const result = await rt.classify(
+    {
+      purpose: 'concept',
+      utterance: text,
+      history: rt.history,
+      candidates,
+      multi: true,
+      ...(choiceContext ? { choiceContext } : {}),
+    },
+    null,
+  );
+  const shortlistSet = new Set(shortlist);
+  const primary =
+    result.primary !== null &&
+    (shortlistSet.has(result.primary) ||
+      result.primary === SOP_HUMAN_OPTION ||
+      (result.primary === SOP_END_OPTION && !inProgress))
+      ? result.primary
+      : null;
+  const others = result.others.filter(
+    (other) => shortlistSet.has(other.id) && other.id !== primary,
+  );
+  const conceptTrace = {
+    shortlist,
+    narrowed,
+    primary,
+    others: others.map((other) => ({
+      conceptId: other.id,
+      dependsOn: other.dependsOn,
+    })),
+  };
+  if (primary === SOP_HUMAN_OPTION) {
+    const holder =
+      cases.find(isInProgress) ?? openCase(rt, NONE_CONCEPT_ID, text, null);
+    rt.trace.emit('concept', holder.id, {
+      ...conceptTrace,
+      routed: 'existing_case',
+      suppressed: [],
+    });
+    throw new SopHandoffSignal('customer_request', holder.id, {});
+  }
+  if (primary === SOP_END_OPTION) {
+    rt.trace.emit('concept', null, {
+      ...conceptTrace,
+      routed: 'none',
+      suppressed: [],
+    });
+    return { targets: [], ended: true, unmatched: false };
+  }
+  const requests = [
+    ...(primary !== null
+      ? [{ id: primary, dependsOn: null as string | null }]
+      : []),
+    ...others,
+  ];
+  const suppressedHits: string[] = [];
+  const caseByConcept = new Map<string, string>();
+  let primaryRouted = 'none' as SopRouted;
+  let primaryCase: string | null = null;
+  for (const request of requests) {
+    if (suppressed.has(request.id)) {
+      suppressedHits.push(request.id);
+      continue;
+    }
+    const existing = cases.find(
+      (item) => isLive(item) && item.concept === request.id,
+    );
+    let routed: SopRouted;
+    let caseId: string;
+    if (existing) {
+      routed = 'existing_case';
+      caseId = existing.id;
+    } else {
+      const dependsOn =
+        request.dependsOn !== null
+          ? (caseByConcept.get(request.dependsOn) ??
+            cases.find(
+              (item) => isLive(item) && item.concept === request.dependsOn,
+            )?.id ??
+            null)
+          : null;
+      const opened = openCase(rt, request.id, text, dependsOn);
+      routed = opened.status === 'pending' ? 'pending' : 'new_case';
+      caseId = opened.id;
+    }
+    caseByConcept.set(request.id, caseId);
+    if (routed !== 'pending') targets.add(caseId);
+    if (request.id === primary) {
+      primaryRouted = routed;
+      primaryCase = caseId;
+    }
+  }
+  rt.trace.emit('concept', primaryCase, {
+    ...conceptTrace,
+    routed: primaryRouted,
+    suppressed: suppressedHits,
+  });
+  const unmatched = requests.length === 0;
+  if (unmatched) {
+    rt.trace.emit('unmatched', null, { kind: 'concept' });
+    routeNoneToIdle(rt, targets);
+  }
+  return { targets: orderTargets(rt, targets), ended: false, unmatched };
+}
+
+/** 「해당 없음」이면 지금 절차가 있는 `idle` 요청 건이 그 메시지를 다음 절차 후보로 본다. */
+function routeNoneToIdle(rt: SopTurnRuntime, targets: Set<string>): void {
+  for (const item of rt.state.cases) {
+    if (item.status === 'idle' && item.procedureId !== null)
+      targets.add(item.id);
+  }
+}
+
+function orderTargets(rt: SopTurnRuntime, targets: Set<string>): string[] {
+  return rt.state.cases
+    .filter((item) => targets.has(item.id))
+    .map((item) => item.id);
+}
+
+/** 선택을 기다리던 요청 건이 맡은 개념: 그 개념, 보여 준 선택지 · 조건으로 뺀 후보에 닿는 개념 */
+function suppressedConcepts(
+  rt: SopTurnRuntime,
+  waiting: readonly SopCase[],
+): Set<string> {
+  const result = new Set<string>();
+  if (waiting.length === 0) return result;
+  const owned = new Set<string>();
+  for (const item of waiting) {
+    result.add(item.concept);
+    for (const id of item.pendingChoice!.options) owned.add(id);
+    for (const id of item.pendingChoice!.excluded) owned.add(id);
+  }
+  for (const concept of rt.book.concepts) {
+    if (concept.system) continue;
+    const reached = proceduresReachableFromConcept(
+      rt.book,
+      concept.id,
+      rt.limits.relationMaxHops,
+    );
+    if (reached.some((item) => owned.has(item.procedureId))) {
+      result.add(concept.id);
+    }
+  }
+  return result;
+}
+
+function activeCount(rt: SopTurnRuntime): number {
+  return rt.state.cases.filter((item) =>
+    SOP_ACTIVE_CASE_STATUSES.includes(item.status),
+  ).length;
+}
+
+/** 새 요청 건을 연다. 활성 한도에 닿았거나 앞 요청 건을 기다리면 `pending` 이다. */
+export function openCase(
+  rt: SopTurnRuntime,
+  concept: string,
+  text: string,
+  dependsOn: string | null,
+): SopCase {
+  const queuedReason =
+    dependsOn !== null
+      ? ('depends_on' as const)
+      : activeCount(rt) >= rt.limits.maxActiveCases
+        ? ('active_limit' as const)
+        : null;
+  const item: SopCase = {
+    id: rt.nextCaseId(),
+    concept,
+    dependsOn,
+    origin: { turn: rt.turnIndex, text },
+    procedureId: null,
+    completedProcedureId: null,
+    requested: null,
+    stated: null,
+    values: {},
+    path: [],
+    status: queuedReason ? 'pending' : 'active',
+    counters: { reentries: 0, reasks: {}, retries: 0, actionSeq: 0 },
+    asking: null,
+    pendingChoice: null,
+    pendingAction: null,
+    actions: [],
+    handoff: null,
+    ...(queuedReason
+      ? { queued: { turn: rt.turnIndex, reason: queuedReason } }
+      : {}),
+  };
+  rt.state.cases.push(item);
+  rt.trace.emit('case', item.id, {
+    status: item.status,
+    prev: null,
+    concept,
+  });
+  return item;
+}
+
+/**
+ * 대기열에서 올릴 수 있는 요청 건을 만든 순서대로 올린다. 다음 요청 건을 고르기 직전 한 곳에서만 부른다.
+ * 앞 요청 건이 끝나거나 `idle` 이 되어야 하고 활성 한도에 자리가 있어야 한다.
+ */
+export function promotePending(rt: SopTurnRuntime): SopCase[] {
+  const promoted: SopCase[] = [];
+  for (const item of rt.state.cases) {
+    if (item.status !== 'pending') continue;
+    if (activeCount(rt) >= rt.limits.maxActiveCases) break;
+    if (item.dependsOn !== null) {
+      const ahead = rt.findCase(item.dependsOn);
+      if (ahead && isInProgress(ahead)) continue;
+    }
+    const waited = item.queued
+      ? {
+          turns: rt.turnIndex - item.queued.turn,
+          reason: item.queued.reason,
+        }
+      : undefined;
+    item.queued = null;
+    item.status = 'active';
+    rt.trace.emit('case', item.id, {
+      status: 'active',
+      prev: 'pending',
+      concept: item.concept,
+      waited,
+    });
+    promoted.push(item);
+  }
+  return promoted;
+}
+
+/* ─────────── 2 · 3단계 ─────────── */
+
+interface EvaluatedCandidate {
+  candidate: SopCandidate;
+  procedure: CompiledProcedure;
+  verdict: 'true' | 'false' | 'undecided';
+  reason?: 'condition' | 'no_principal' | 'role';
+  missing: string[];
+  referenced: Record<string, unknown>;
+}
+
+export interface SopSelectOptions {
+  /** 절차 선택에 초점을 넘기는가 */
+  focus: boolean;
+  /** 고객이 이 메시지로 처리 방법을 말했는가. 말로 고른 방법(`stated`)을 남긴다. */
+  fromMessage: boolean;
+}
+
+export type SopSelectResult = 'entered' | 'blocked' | 'waiting';
+
+/**
+ * 후보를 모아 하나를 고른다. 남은 후보를 고르면 들어가고, 조건으로 뺀 후보를 고르면 거절하고, `ASK` 면 조건을
+ * 풀어 보고, `NONE` 이면 지금 절차가 없을 때만 무엇을 원하는지 되묻는다.
+ */
+export async function selectProcedure(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  utterance: string | null,
+  options: SopSelectOptions,
+): Promise<SopSelectResult> {
+  const gathered = await gatherCandidates(rt, item, utterance);
+  if (gathered.failed) {
+    traceCandidates(rt, item, gathered.items, [], null, 'none');
+    return noneResult(rt, item);
+  }
+  const { remaining, conditionFalse } = gathered;
+  const all = [...remaining, ...conditionFalse].sort(
+    (a, b) => order(rt, a.procedure.id) - order(rt, b.procedure.id),
+  );
+  if (all.length === 0 || utterance === null) {
+    if (utterance === null && remaining.length > 0) {
+      return offerOrEnter(
+        rt,
+        item,
+        remaining,
+        conditionFalse,
+        gathered.items,
+        'resolved',
+      );
+    }
+    traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
+    return noneResult(rt, item);
+  }
+  const hasCurrent = !(item.procedureId === null);
+  if (!hasCurrent && remaining.length === 1 && conditionFalse.length === 0) {
+    traceCandidates(
+      rt,
+      item,
+      gathered.items,
+      conditionFalse,
+      remaining[0].procedure.id,
+      'single',
+    );
+    enterProcedure(rt, item, remaining[0].procedure.id);
+    if (options.fromMessage) item.stated = remaining[0].procedure.id;
+    return 'entered';
+  }
+  const result = await rt.classify(
+    {
+      purpose: 'procedure',
+      utterance,
+      history: rt.history,
+      candidates: [
+        ...all.map((entry) => classifyCandidate(entry.procedure)),
+        { id: SOP_ASK_OPTION, label: '방법을 정하지 않음' },
+      ],
+      multi: false,
+      ...(options.focus ? { focus: rt.focus(item, false) } : {}),
+    },
+    item.id,
+  );
+  const picked = all.find((entry) => entry.procedure.id === result.primary);
+  if (picked && picked.verdict !== 'false') {
+    traceCandidates(
+      rt,
+      item,
+      gathered.items,
+      conditionFalse,
+      picked.procedure.id,
+      'classify',
+    );
+    enterProcedure(rt, item, picked.procedure.id);
+    if (options.fromMessage) item.stated = picked.procedure.id;
+    return 'entered';
+  }
+  if (picked) {
+    traceCandidates(rt, item, gathered.items, conditionFalse, null, 'declined');
+    return declineAndOffer(rt, item, picked, remaining);
+  }
+  if (result.primary === SOP_ASK_OPTION) {
+    return resolveBeforeAsking(rt, item, utterance, gathered);
+  }
+  traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
+  rt.trace.emit('unmatched', item.id, { kind: 'procedure' });
+  return noneResult(rt, item);
+}
+
+/** 되묻던 조건 값에 대한 답. 그 값을 채운 뒤 조건을 다시 풀어 고른다. */
+export async function answerResolution(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  utterance: string,
+): Promise<SopSelectResult> {
+  const gathered = await gatherCandidates(rt, item, utterance);
+  if (gathered.failed) {
+    traceCandidates(rt, item, gathered.items, [], null, 'none');
+    return noneResult(rt, item);
+  }
+  return resolveBeforeAsking(rt, item, utterance, gathered);
+}
+
+interface Gathered {
+  items: SopCandidate[];
+  remaining: EvaluatedCandidate[];
+  conditionFalse: EvaluatedCandidate[];
+  failed: boolean;
+}
+
+async function gatherCandidates(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  utterance: string | null,
+): Promise<Gathered> {
+  const conceptId = item.concept === NONE_CONCEPT_ID ? null : item.concept;
+  const items = collectCandidates(
+    rt.book,
+    conceptId,
+    item.procedureId,
+    rt.limits.relationMaxHops,
+  );
+  let usable = items.filter((candidate) => !candidate.filtered);
+  const entryIds = usable
+    .filter((candidate) => !candidate.nextLinked)
+    .map((candidate) => candidate.procedureId);
+  if (entryIds.length > rt.limits.candidateClassifyLimit) {
+    const narrowed =
+      utterance === null
+        ? { ok: false as const, code: 'embedding_failed' }
+        : await narrowIds(
+            rt,
+            utterance,
+            entryIds,
+            rt.version.embeddings?.entryProcedures,
+          );
+    if (!narrowed.ok) {
+      rt.trace.emit('candidates', item.id, {
+        items: items.map(candidateTrace),
+        conditionFalse: [],
+        selected: null,
+        method: 'none',
+        narrowFailed: narrowed.code,
+      });
+      return { items, remaining: [], conditionFalse: [], failed: true };
+    }
+    const kept = new Set(narrowed.ids);
+    usable = usable.filter(
+      (candidate) => candidate.nextLinked || kept.has(candidate.procedureId),
+    );
+  }
+  const remaining: EvaluatedCandidate[] = [];
+  const conditionFalse: EvaluatedCandidate[] = [];
+  for (const candidate of usable) {
+    const evaluated = evaluateCandidate(rt, item, candidate);
+    if (!evaluated) continue;
+    (evaluated.verdict === 'false' ? conditionFalse : remaining).push(
+      evaluated,
+    );
+  }
+  return { items, remaining, conditionFalse, failed: false };
+}
+
+function evaluateCandidate(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  candidate: SopCandidate,
+): EvaluatedCandidate | null {
+  const procedure = rt.procedure(candidate.procedureId);
+  if (!procedure) return null;
+  const access = procedureAccess(rt.book, procedure, rt.ctx.principal);
+  if (access !== 'ok') {
+    return {
+      candidate,
+      procedure,
+      verdict: 'false',
+      reason: access,
+      missing: [],
+      referenced: {},
+    };
+  }
+  if (procedure.condition === undefined) {
+    return {
+      candidate,
+      procedure,
+      verdict: 'true',
+      missing: [],
+      referenced: {},
+    };
+  }
+  const evaluated = evaluateSopCondition(
+    procedure.condition,
+    rt.conditionInput(item),
+  );
+  return {
+    candidate,
+    procedure,
+    verdict: evaluated.verdict,
+    ...(evaluated.verdict === 'false' ? { reason: 'condition' as const } : {}),
+    missing: evaluated.missing,
+    referenced: evaluated.referenced,
+  };
+}
+
+/**
+ * `ASK`: 미확정 조건이 참조하는 필요 값만 후보 자신의 정의에서 채운다. 같은 턴에 한 번만 푼다. 남은 후보가 하나면
+ * 묻지 않고 진행하고 둘 이상이면 선택지를 내고 없으면 거절한다.
+ */
+async function resolveBeforeAsking(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  utterance: string | null,
+  gathered: Gathered,
+): Promise<SopSelectResult> {
+  const turn = rt.caseTurn(item.id);
+  let { remaining, conditionFalse } = gathered;
+  if (!turn.resolved) {
+    turn.resolved = true;
+    const needs: Record<string, ProcedureBookNeed> = {};
+    for (const entry of remaining) {
+      if (entry.verdict !== 'undecided') continue;
+      for (const name of entry.missing) {
+        const need = entry.procedure.needs[name];
+        if (need && needs[name] === undefined) needs[name] = need;
+      }
+    }
+    if (Object.keys(needs).length > 0) {
+      const required = Object.fromEntries(
+        Object.entries(needs).map(([name, need]) => [
+          name,
+          { ...need, required: true },
+        ]),
+      );
+      const acquired = await acquireNeeds(rt, item, required, {
+        utterance,
+        allowAsk: true,
+      });
+      if (acquired.kind === 'asking') {
+        setStatus(rt, item, 'asking');
+        traceCandidates(
+          rt,
+          item,
+          gathered.items,
+          conditionFalse,
+          null,
+          'ask_user',
+        );
+        return 'blocked';
+      }
+      const again = gathered.remaining
+        .map((entry) => evaluateCandidate(rt, item, entry.candidate))
+        .filter((entry): entry is EvaluatedCandidate => entry !== null);
+      remaining = again.filter((entry) => entry.verdict !== 'false');
+      conditionFalse = [
+        ...conditionFalse,
+        ...again.filter((entry) => entry.verdict === 'false'),
+      ];
+    }
+  }
+  return offerOrEnter(
+    rt,
+    item,
+    remaining,
+    conditionFalse,
+    gathered.items,
+    'resolved',
+  );
+}
+
+function offerOrEnter(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  remaining: EvaluatedCandidate[],
+  conditionFalse: EvaluatedCandidate[],
+  items: SopCandidate[],
+  single: 'resolved',
+): SopSelectResult {
+  if (remaining.length === 1) {
+    traceCandidates(
+      rt,
+      item,
+      items,
+      conditionFalse,
+      remaining[0].procedure.id,
+      single,
+    );
+    enterProcedure(rt, item, remaining[0].procedure.id);
+    return 'entered';
+  }
+  if (remaining.length === 0) {
+    traceCandidates(rt, item, items, conditionFalse, null, 'declined');
+    const first = conditionFalse[0];
+    if (!first) return noneResult(rt, item);
+    return declineAndOffer(rt, item, first, []);
+  }
+  traceCandidates(rt, item, items, conditionFalse, null, 'ask_user');
+  offerChoice(
+    rt,
+    item,
+    remaining.map((entry) => entry.procedure.id),
+    conditionFalse.map((entry) => entry.procedure.id),
+  );
+  return 'blocked';
+}
+
+function offerChoice(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  options: string[],
+  excluded: string[],
+): void {
+  const sorted = (ids: string[]) =>
+    [...ids].sort((a, b) => order(rt, a) - order(rt, b));
+  item.pendingChoice = {
+    options: sorted(options),
+    excluded: sorted(excluded),
+    version: rt.version.version,
+  };
+  item.asking = null;
+  setStatus(rt, item, 'awaiting_choice');
+  rt.trace.emit('choice', item.id, {
+    state: 'offered',
+    options: item.pendingChoice.options,
+    excluded: item.pendingChoice.excluded,
+  });
+}
+
+/**
+ * 조건으로 뺀 후보를 거절한다. 절차의 거절 설명과 조건이 참조한 값을 응답 재료로 남긴다. 대안이 남았으면
+ * 선택지로 내고 없으면 `unavailable` 로 처리를 넘긴다.
+ */
+export function declineAndOffer(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  declined: {
+    procedure: CompiledProcedure;
+    candidate: SopCandidate;
+    reason?: string;
+    referenced: Record<string, unknown>;
+  },
+  remaining: readonly {
+    procedure: CompiledProcedure;
+    candidate: SopCandidate;
+  }[],
+): SopSelectResult {
+  const alternatives = remaining
+    .filter(
+      (entry) =>
+        entry.procedure.id !== declined.procedure.id &&
+        entry.candidate.origin === declined.candidate.origin &&
+        samePrefix(entry.candidate.path, declined.candidate.path),
+    )
+    .map((entry) => entry.procedure.id);
+  const reason = declined.reason ?? 'condition';
+  rt.trace.emit('declined', item.id, {
+    procedureId: declined.procedure.id,
+    reason,
+    alternatives,
+  });
+  rt.caseTurn(item.id).declined.push({
+    procedureId: declined.procedure.id,
+    label: declined.procedure.label,
+    reason: declined.procedure.unavailable ?? '조건이 맞지 않습니다',
+    values: declined.referenced,
+  });
+  if (alternatives.length === 0) {
+    throw new SopHandoffSignal('unavailable', item.id, {
+      procedureId: declined.procedure.id,
+      reason,
+      values: declined.referenced,
+    });
+  }
+  offerChoice(rt, item, alternatives, [declined.procedure.id]);
+  return 'blocked';
+}
+
+function samePrefix(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length - 1; index += 1) {
+    if (a[index] !== b[index]) return false;
+  }
+  return true;
+}
+
+/**
+ * 조건을 다시 판정해 빠진 절차를 대신한다. 고객이 직접 고른 절차는 대신하지 않고 거절한다. 대안이 하나면 빠진
+ * 절차로 들어올 때의 이동 종류를 이어 들어가고, 여럿이면 선택지를 낸다.
+ */
+export function replaceDeclined(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  procedure: CompiledProcedure,
+  referenced: Record<string, unknown>,
+  reason: 'condition' | 'no_principal' | 'role',
+): SopSelectResult {
+  const previousStep = item.path[item.path.length - 1];
+  const kind = previousStep?.kind ?? 'entry';
+  const fromId =
+    item.path.length >= 2 ? item.path[item.path.length - 2].procedureId : null;
+  const items = collectCandidates(
+    rt.book,
+    item.concept === NONE_CONCEPT_ID ? null : item.concept,
+    fromId,
+    rt.limits.relationMaxHops,
+  ).filter((candidate) => !candidate.filtered);
+  const declinedCandidate = items.find(
+    (candidate) => candidate.procedureId === procedure.id,
+  ) ?? {
+    procedureId: procedure.id,
+    origin: 'concept' as const,
+    path: [procedure.id],
+    nextLinked: false,
+    entry: procedure.entry,
+  };
+  const remaining = items
+    .map((candidate) => evaluateCandidate(rt, item, candidate))
+    .filter(
+      (entry): entry is EvaluatedCandidate =>
+        entry !== null &&
+        entry.verdict !== 'false' &&
+        entry.procedure.id !== procedure.id,
+    );
+  const declined = {
+    procedure,
+    candidate: declinedCandidate,
+    reason,
+    referenced,
+  };
+  if (item.requested === procedure.id) {
+    return declineAndOffer(rt, item, declined, remaining);
+  }
+  const alternatives = remaining.filter(
+    (entry) =>
+      entry.candidate.origin === declinedCandidate.origin &&
+      samePrefix(entry.candidate.path, declinedCandidate.path),
+  );
+  if (alternatives.length === 1) {
+    rt.trace.emit('declined', item.id, {
+      procedureId: procedure.id,
+      reason,
+      alternatives: [alternatives[0].procedure.id],
+    });
+    rt.enter(item, alternatives[0].procedure.id, kind, {
+      countReentry: false,
+    });
+    setStatus(rt, item, 'active');
+    return 'entered';
+  }
+  return declineAndOffer(rt, item, declined, remaining);
+}
+
+/** 3단계 `NONE`: 지금 절차가 없으면 무엇을 원하는지 되묻고, 있으면 묻지 않고 기다린다. */
+function noneResult(rt: SopTurnRuntime, item: SopCase): SopSelectResult {
+  if (item.procedureId === null) {
+    item.asking = { need: null };
+    rt.caseTurn(item.id).askedWhat = true;
+    setStatus(rt, item, 'asking');
+    return 'blocked';
+  }
+  return 'waiting';
+}
+
+/** 선택지 답. 구조화된 응답은 보여 준 후보만, 자유 발화는 보여 준 후보 · 뺀 후보 · `NONE` 으로만 분류한다. */
+export async function answerChoice(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  answer: { procedureId: string } | { text: string },
+): Promise<SopSelectResult> {
+  const choice = item.pendingChoice;
+  if (!choice) return 'waiting';
+  let picked: string | null;
+  let via: 'structured' | 'message';
+  if ('procedureId' in answer) {
+    via = 'structured';
+    picked = choice.options.includes(answer.procedureId)
+      ? answer.procedureId
+      : null;
+  } else {
+    via = 'message';
+    const ids = [...choice.options, ...choice.excluded].sort(
+      (a, b) => order(rt, a) - order(rt, b),
+    );
+    const result = await rt.classify(
+      {
+        purpose: 'choice_answer',
+        utterance: answer.text,
+        history: rt.history,
+        candidates: ids
+          .map((id) => rt.procedure(id))
+          .filter((procedure): procedure is CompiledProcedure => !!procedure)
+          .map(classifyCandidate),
+        multi: false,
+        focus: rt.focus(item, false),
+        choiceContext: { offered: choice.options, excluded: choice.excluded },
+      },
+      item.id,
+    );
+    picked =
+      result.primary !== null && ids.includes(result.primary)
+        ? result.primary
+        : null;
+  }
+  if (picked !== null && choice.excluded.includes(picked)) {
+    const procedure = rt.procedure(picked)!;
+    rt.trace.emit('choice', item.id, {
+      state: 'unmatched',
+      options: choice.options,
+      excluded: choice.excluded,
+      procedureId: picked,
+      via,
+    });
+    rt.caseTurn(item.id).declined.push({
+      procedureId: picked,
+      label: procedure.label,
+      reason: procedure.unavailable ?? '조건이 맞지 않습니다',
+      values: {},
+    });
+    rt.caseTurn(item.id).excludedPick = picked;
+    return 'blocked';
+  }
+  if (picked === null) {
+    rt.trace.emit('choice', item.id, {
+      state: 'unmatched',
+      options: choice.options,
+      excluded: choice.excluded,
+      via,
+    });
+    return 'blocked';
+  }
+  rt.trace.emit('choice', item.id, {
+    state: 'chosen',
+    options: choice.options,
+    excluded: choice.excluded,
+    procedureId: picked,
+    via,
+  });
+  item.requested = picked;
+  enterProcedure(rt, item, picked);
+  return 'entered';
+}
+
+/** 진입 · 전진 · 재진입을 가린다. 처음 들어가면 진입, 지금 절차의 다음 절차면 전진, 그 밖은 재진입이다. */
+export function transitionKind(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  target: string,
+): SopTransitionKind {
+  if (item.path.length === 0) return 'entry';
+  const current = rt.procedure(item.procedureId);
+  if (current?.next.includes(target)) return 'forward';
+  return 'reentry';
+}
+
+export function enterProcedure(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  target: string,
+): void {
+  const turn = rt.caseTurn(item.id);
+  rt.enter(item, target, transitionKind(rt, item, target), {
+    countReentry: !turn.reselect,
+  });
+  turn.reselect = false;
+  setStatus(rt, item, 'active');
+}
+
+function classifyCandidate(procedure: CompiledProcedure): SopClassifyCandidate {
+  return {
+    id: procedure.id,
+    label: procedure.label,
+    ...(procedure.semanticCondition
+      ? { description: procedure.semanticCondition }
+      : {}),
+  };
+}
+
+function order(rt: SopTurnRuntime, id: string): number {
+  const index = rt.book.procedures.findIndex(
+    (procedure) => procedure.id === id,
+  );
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+function candidateTrace(candidate: SopCandidate): Record<string, unknown> {
+  return {
+    procedureId: candidate.procedureId,
+    origin: candidate.origin,
+    path: candidate.path,
+    filtered: candidate.filtered,
+  };
+}
+
+function traceCandidates(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  items: SopCandidate[],
+  conditionFalse: EvaluatedCandidate[],
+  selected: string | null,
+  method: 'single' | 'classify' | 'resolved' | 'ask_user' | 'declined' | 'none',
+): void {
+  rt.trace.emit('candidates', item.id, {
+    items: items.map(candidateTrace),
+    conditionFalse: conditionFalse.map((entry) => ({
+      procedureId: entry.procedure.id,
+      reason: entry.reason,
+    })),
+    selected,
+    method,
+  });
+}
+
+/** 메시지 임베딩으로 ID 를 추린다. 설정을 쓸 수 없거나 호출이 실패하면 추리지 못한다. */
+async function narrowIds(
+  rt: SopTurnRuntime,
+  text: string,
+  ids: string[],
+  vectors: Record<string, number[]> | undefined,
+): Promise<{ ok: true; ids: string[] } | { ok: false; code: string }> {
+  const embeddings = rt.version.embeddings;
+  if (!embeddings || !vectors) return { ok: false, code: 'embedding_mismatch' };
+  rt.assertNotAborted();
+  const embedded = await rt.ports.embedding.embed({
+    text,
+    workspaceId: rt.ctx.workspaceId,
+    configId: embeddings.configId,
+    model: embeddings.model,
+    ...(rt.ctx.signal ? { signal: rt.ctx.signal } : {}),
+  });
+  if (!embedded.ok) {
+    return {
+      ok: false,
+      code:
+        embedded.reason === 'mismatch'
+          ? 'embedding_mismatch'
+          : 'embedding_failed',
+    };
+  }
+  return {
+    ok: true,
+    ids: narrowBySimilarity(
+      ids,
+      vectors,
+      embedded.vector,
+      rt.limits.candidateClassifyLimit,
+    ),
+  };
+}

@@ -1,0 +1,646 @@
+/**
+ * 턴 함수. 고객 입력 하나를 받아 0~8단계를 돌고 새 상태 · 응답 · 턴 결과 · 추적을 돌려준다. 상태는 저장하지 않는다.
+ * 근거: NERV `CLE-SOP-TURN` 「턴 처리 루프」 「턴 결과」, `CLE-SOP-TURN-RESIL` 「턴 함수」 「턴 맥락」 「체크포인트」,
+ * `CLE-SOP-TURN-HITL` 「넘김 결과」, `CLE-SOP-TURN-LLM` 「제공자 에러」 「대화 기록」.
+ */
+import { NONE_CONCEPT_ID } from '../book';
+import {
+  automationStage,
+  executeStage,
+  respondToCard,
+  terminalStage,
+} from './sop-action';
+import { acquireNeeds } from './sop-acquire';
+import { migrateCases } from './sop-migrate';
+import {
+  composeReplyText,
+  replyPrompts,
+  SOP_LIMIT_HANDOFF_TEXT,
+  SOP_PROVIDER_ERROR_TEXT,
+  SOP_SESSION_LIMIT_TEXT,
+} from './sop-reply';
+import { resolveSopRunnerLimits } from './sop-runner-limits';
+import {
+  SopLlmProviderError,
+  type SopRunnerPorts,
+  type SopTraceEvent,
+} from './sop-runner.ports';
+import {
+  SOP_OUTCOME_PRIORITY,
+  SOP_TERMINAL_CASE_STATUSES,
+  type SopCase,
+  type SopHandoffResult,
+  type SopHistoryEntry,
+  type SopLlmErrorKind,
+  type SopReply,
+  type SopRunnerState,
+  type SopTurnContext,
+  type SopTurnInput,
+  type SopTurnOutcome,
+} from './sop-runner.types';
+import { isInProgress, isLive, isSelecting } from './sop-case-state';
+import {
+  answerChoice,
+  answerResolution,
+  openCase,
+  promotePending,
+  routeMessage,
+  selectProcedure,
+  type SopSelectResult,
+} from './sop-select';
+import { SopTraceRecorder, type SopTurnTimings } from './sop-trace';
+import {
+  SopHandoffSignal,
+  SopNoApprovedVersionError,
+  SopSessionLimitSignal,
+  SopTurnRuntime,
+} from './sop-turn-runtime';
+
+/**
+ * 턴 함수의 결과. `CLE-SOP-TURN-RESIL` 「턴 함수」의 네 필드에 노드가 출력 포트를 만들 때 쓰는 `handoff` · `error` ·
+ * `timings` 를 더했다. 스펙 반영은 NERV Task `CLE-T-CMBNHW` 에서 한다.
+ */
+export interface SopTurnResult {
+  /** 다음 체크포인트에 넣을 상태. `error` 턴이면 턴 전 상태 그대로다. */
+  state: SopRunnerState;
+  reply: SopReply;
+  outcome: SopTurnOutcome;
+  /** 턴 동안 쌓인 추적 이벤트 */
+  trace: SopTraceEvent[];
+  /** `handoff` 턴의 넘김 결과. 노드가 `handoff` 포트 출력으로 바꾼다. */
+  handoff: SopHandoffResult | null;
+  /** `error` 턴의 제공자 에러 분류. 노드가 `error` 포트 코드로 바꾼다. */
+  error: { kind: SopLlmErrorKind } | null;
+  timings: SopTurnTimings;
+}
+
+/** 요청 건 하나가 이 턴에 받은 일 */
+type SopCaseWork =
+  | { kind: 'message'; text: string; focus: boolean }
+  | { kind: 'origin' }
+  | {
+      kind: 'confirmation';
+      input: Extract<SopTurnInput, { kind: 'confirmation' }>;
+    }
+  | { kind: 'choice'; procedureId: string }
+  | { kind: 'resume' };
+
+/** 한 요청 건을 한 번 진행할 때 4~8단계를 되도는 상한. 이동 한도와 별개인 무한 반복 방어다. */
+const SOP_CASE_LOOP_GUARD = 64;
+
+/**
+ * 턴 하나를 처리한다. 쓸 수 있는 승인 버전이 없으면 `SopNoApprovedVersionError` 를 던지고 턴을 돌리지 않는다.
+ * 턴 맥락의 취소 신호가 중단되면 `SopTurnAbortedError` 를 던진다. 그 밖의 결과는 모두 반환값으로 돌려준다.
+ */
+export async function runTurn(
+  state: SopRunnerState,
+  input: SopTurnInput,
+  ctx: SopTurnContext,
+  ports: SopRunnerPorts,
+): Promise<SopTurnResult> {
+  const startedAt = ports.clock.monotonicMs();
+  const limits = resolveSopRunnerLimits(ctx.limits);
+  const turnIndex = state.counters.turns + 1;
+  const trace = new SopTraceRecorder(ctx, turnIndex, ports.clock, ports.trace);
+  const version = await ports.book.latest();
+  if (!version) throw new SopNoApprovedVersionError();
+  trace.setBook(version.bookId, version.version);
+  const work = structuredClone(state);
+  const rt = new SopTurnRuntime(
+    work,
+    version,
+    ctx,
+    ports,
+    limits,
+    trace,
+    turnIndex,
+  );
+  trace.emit('turn_start', null, {
+    input: describeInput(input),
+    lastVersion: state.lastVersion,
+    version: version.version,
+  });
+
+  const touched = new Set<string>();
+  let handoff: SopHandoffResult | null = null;
+  let userEnded = false;
+  let replyText: string;
+  let outcome: SopTurnOutcome;
+  try {
+    try {
+      userEnded = await processTurn(rt, input, touched);
+    } catch (err) {
+      if (!(err instanceof SopHandoffSignal)) throw err;
+      handoff = buildHandoff(rt, err, input);
+    }
+    replyText = await trace.stage('reply', () =>
+      composeReplyText(rt, {
+        input,
+        touched,
+        handoff: handoff
+          ? { reason: handoff.reason, caseId: handoff.caseId }
+          : null,
+        userEnded,
+      }),
+    );
+    outcome = decideOutcome(rt, handoff, userEnded);
+  } catch (err) {
+    if (err instanceof SopLlmProviderError) {
+      return finishError(rt, state, err.kind, startedAt);
+    }
+    if (err instanceof SopSessionLimitSignal) {
+      replyText = SOP_SESSION_LIMIT_TEXT;
+      outcome = 'max_turns';
+    } else if (err instanceof SopHandoffSignal && handoff === null) {
+      // 응답 작성에서 턴 LLM 호출 한도에 닿았다.
+      handoff = buildHandoff(rt, err, input);
+      replyText = SOP_LIMIT_HANDOFF_TEXT;
+      outcome = 'handoff';
+    } else {
+      throw err;
+    }
+  }
+
+  const reply: SopReply = { text: replyText, ...replyPrompts(rt) };
+  if (
+    outcome === 'handoff' ||
+    outcome === 'max_turns' ||
+    outcome === 'user_ended'
+  ) {
+    reply.cards = [];
+    reply.choices = [];
+    reply.asking = [];
+  }
+  work.pendingInput = pendingInputFor(outcome);
+  work.history = appendHistory(rt, input, reply.text);
+  work.counters.turns = turnIndex;
+  work.lastVersion = version.version;
+  trace.emit('reply', null, {
+    outcome,
+    length: reply.text.length,
+    cards: reply.cards.map((card) => card.actionId),
+    choices: reply.choices.map((choice) => choice.caseId),
+    asking: reply.asking.map((item) => item.caseId),
+  });
+  const timings = trace.timings(ports.clock.monotonicMs() - startedAt);
+  trace.emit('turn_end', null, { outcome, timings });
+  return {
+    state: work,
+    reply,
+    outcome,
+    trace: trace.events,
+    handoff,
+    error: null,
+    timings,
+  };
+}
+
+/** 0단계부터 8단계까지 돈다. 고객이 대화를 끝냈으면 참을 돌려준다. */
+async function processTurn(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+  touched: Set<string>,
+): Promise<boolean> {
+  const pending = new Map<string, SopCaseWork>();
+  const from = rt.state.lastVersion;
+  // 이행 전에 메시지를 기다리던 요청 건. 이행으로 상태가 바뀌어도 이번 메시지는 그 요청 건의 답이다.
+  const waitingMessage = new Set(
+    rt.state.cases
+      .filter(
+        (item) => item.status === 'asking' || item.status === 'awaiting_choice',
+      )
+      .map((item) => item.id),
+  );
+  const rerun = new Set<string>();
+  if (from !== null && from !== rt.version.version) {
+    const migrated = await rt.trace.stage('version', async () =>
+      migrateCases(rt, await rt.ports.book.byVersion(from)),
+    );
+    for (const caseId of migrated) {
+      rerun.add(caseId);
+      pending.set(caseId, { kind: 'resume' });
+    }
+  }
+  if (input.kind === 'message') {
+    const routed = await rt.trace.stage('concept', () =>
+      routeMessage(rt, input.text),
+    );
+    if (routed.ended) return true;
+    const targets = new Set(routed.targets);
+    for (const caseId of rerun) {
+      if (waitingMessage.has(caseId)) targets.add(caseId);
+    }
+    const multiple = targets.size > 1;
+    for (const caseId of targets) {
+      pending.set(caseId, {
+        kind: 'message',
+        text: input.text,
+        focus: multiple,
+      });
+    }
+  } else if (pending.has(input.caseId)) {
+    // 승인 버전이 바뀌어 카드 · 선택지를 새 버전으로 다시 만든다. 옛 카드 · 선택지에 대한 응답은 쓰지 않는다.
+    rt.trace.emit(
+      input.kind === 'confirmation' ? 'confirm' : 'choice',
+      input.caseId,
+      {
+        ...(input.kind === 'confirmation'
+          ? { actionId: input.actionId, version: input.version }
+          : { procedureId: input.procedureId, via: 'structured' }),
+        state: input.kind === 'confirmation' ? 'stale' : 'unmatched',
+      },
+    );
+  } else if (input.kind === 'confirmation') {
+    pending.set(input.caseId, { kind: 'confirmation', input });
+  } else {
+    pending.set(input.caseId, {
+      kind: 'choice',
+      procedureId: input.procedureId,
+    });
+  }
+
+  for (;;) {
+    for (const promoted of promotePending(rt)) {
+      pending.set(promoted.id, { kind: 'origin' });
+    }
+    for (const item of rt.state.cases) {
+      if (
+        item.status === 'blocked_on_lock' &&
+        item.waitingLock &&
+        rt.lockHolder(item.waitingLock) === null &&
+        !pending.has(item.id)
+      ) {
+        pending.set(item.id, { kind: 'resume' });
+      }
+    }
+    const next = rt.state.cases.find((item) => pending.has(item.id));
+    if (!next) break;
+    const job = pending.get(next.id)!;
+    pending.delete(next.id);
+    if (!isLive(next)) continue;
+    rt.currentCaseId = next.id;
+    touched.add(next.id);
+    await processCase(rt, next, job);
+    rt.currentCaseId = null;
+  }
+  return false;
+}
+
+/** 요청 건 하나를 막히거나 끝날 때까지 진행한다. */
+async function processCase(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  job: SopCaseWork,
+): Promise<void> {
+  const utterance =
+    job.kind === 'message'
+      ? job.text
+      : job.kind === 'origin'
+        ? item.origin.text
+        : null;
+  const entry = await enterCase(rt, item, job, utterance);
+  if (entry === 'stop') return;
+  await runProcedure(
+    rt,
+    item,
+    entry === 'execute' ? 'execute' : 'acquire',
+    utterance,
+  );
+}
+
+type SopCaseEntry = 'acquire' | 'execute' | 'stop';
+
+/** 입력 종류와 요청 건 상태로 어디서부터 진행할지 정한다. */
+async function enterCase(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  job: SopCaseWork,
+  utterance: string | null,
+): Promise<SopCaseEntry> {
+  if (job.kind === 'confirmation') {
+    if (item.status !== 'awaiting_confirm') {
+      rt.trace.emit('confirm', item.id, {
+        actionId: job.input.actionId,
+        version: job.input.version,
+        state: 'stale',
+      });
+      return 'stop';
+    }
+    const result = await rt.trace.stage('automation', () =>
+      respondToCard(rt, item, job.input),
+    );
+    if (result === 'execute') return 'execute';
+    if (result === 'reacquire' || result === 'moved') return 'acquire';
+    return 'stop';
+  }
+  if (job.kind === 'choice') {
+    if (item.status !== 'awaiting_choice') {
+      rt.trace.emit('choice', item.id, {
+        state: 'unmatched',
+        procedureId: job.procedureId,
+        via: 'structured',
+      });
+      return 'stop';
+    }
+    return fromSelect(
+      await rt.trace.stage('select', () =>
+        answerChoice(rt, item, { procedureId: job.procedureId }),
+      ),
+    );
+  }
+  switch (item.status) {
+    case 'awaiting_confirm':
+      // 글은 확정이 아니다. 카드는 그대로 두고 다시 보여 준다.
+      return 'stop';
+    case 'awaiting_choice':
+      if (utterance === null) return 'stop';
+      return fromSelect(
+        await rt.trace.stage('select', () =>
+          answerChoice(rt, item, { text: utterance }),
+        ),
+      );
+    case 'blocked_on_lock':
+      return 'acquire';
+    case 'asking':
+      if (
+        utterance !== null &&
+        item.asking !== null &&
+        item.asking.need !== null &&
+        isSelecting(item)
+      ) {
+        return fromSelect(
+          await rt.trace.stage('select', () =>
+            answerResolution(rt, item, utterance),
+          ),
+        );
+      }
+      if (
+        item.asking === null ||
+        item.asking.need === null ||
+        isSelecting(item)
+      ) {
+        return select(rt, item, utterance, job);
+      }
+      return 'acquire';
+    default:
+      if (item.status === 'idle' || isSelecting(item)) {
+        return select(rt, item, utterance, job);
+      }
+      return 'acquire';
+  }
+}
+
+async function select(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  utterance: string | null,
+  job: SopCaseWork,
+): Promise<SopCaseEntry> {
+  const focus = job.kind === 'origin' || (job.kind === 'message' && job.focus);
+  const result = await rt.trace.stage('select', () =>
+    selectProcedure(rt, item, utterance, {
+      focus: focus || utterance === null,
+      fromMessage: utterance !== null,
+    }),
+  );
+  return fromSelect(result);
+}
+
+function fromSelect(result: SopSelectResult): SopCaseEntry {
+  return result === 'entered' ? 'acquire' : 'stop';
+}
+
+/** 4~8단계. 같은 턴에 다음 절차로 이어 가면 다시 4단계부터 돈다. */
+async function runProcedure(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  start: 'acquire' | 'execute',
+  utterance: string | null,
+): Promise<void> {
+  let step: 'acquire' | 'execute' = start;
+  let message = utterance;
+  for (let round = 0; ; round += 1) {
+    if (round >= SOP_CASE_LOOP_GUARD) {
+      throw new Error(`SOP 요청 건 ${item.id} 의 진행이 끝나지 않습니다`);
+    }
+    const procedure = rt.procedure(item.procedureId);
+    if (!procedure || !isInProgress(item)) return;
+    if (step === 'acquire') {
+      const acquired = await rt.trace.stage('acquire', () =>
+        acquireNeeds(rt, item, procedure.needs, {
+          utterance: message,
+          allowAsk: true,
+        }),
+      );
+      if (acquired.kind !== 'filled') {
+        rt.setStatus(item, 'asking');
+        return;
+      }
+      if (item.status !== 'active') rt.setStatus(item, 'active');
+      if (procedure.action) {
+        const decided = await rt.trace.stage('automation', () =>
+          automationStage(rt, item, procedure),
+        );
+        if (decided === 'blocked') return;
+        if (decided !== 'execute') continue;
+      }
+    }
+    step = 'acquire';
+    if (procedure.action) {
+      const executed = await rt.trace.stage('execute', () =>
+        executeStage(rt, item, procedure),
+      );
+      if (executed !== 'verified') continue;
+    }
+    const ended = await rt.trace.stage('terminal', () =>
+      Promise.resolve(terminalStage(rt, item, procedure)),
+    );
+    if (ended !== 'forward') return;
+    message = null;
+  }
+}
+
+/**
+ * 넘김 결과를 만든다. 요청 건을 결과에 담은 뒤 잠금을 풀고, 진행 중인 다른 요청 건은 `handed_off`,
+ * `idle` 요청 건은 `done` 으로 끝낸다.
+ */
+function buildHandoff(
+  rt: SopTurnRuntime,
+  signal: SopHandoffSignal,
+  input: SopTurnInput,
+): SopHandoffResult {
+  const holder =
+    (signal.caseId !== null ? rt.findCase(signal.caseId) : undefined) ??
+    (rt.currentCaseId !== null ? rt.findCase(rt.currentCaseId) : undefined) ??
+    rt.state.cases.find(isInProgress) ??
+    openCase(
+      rt,
+      NONE_CONCEPT_ID,
+      input.kind === 'message' ? input.text : '',
+      null,
+    );
+  holder.handoff = { reason: signal.reason, detail: signal.detail };
+  rt.setStatus(holder, 'handed_off');
+  const result: SopHandoffResult = {
+    reason: signal.reason,
+    caseId: holder.id,
+    cases: structuredClone(rt.state.cases),
+    values: structuredClone(holder.values),
+    pendingAction: holder.pendingAction
+      ? structuredClone(holder.pendingAction)
+      : null,
+    detail: signal.detail,
+  };
+  for (const item of rt.state.cases) {
+    rt.releaseLocks(item.id);
+    if (
+      item.id === holder.id ||
+      SOP_TERMINAL_CASE_STATUSES.includes(item.status)
+    ) {
+      continue;
+    }
+    rt.setStatus(item, item.status === 'idle' ? 'done' : 'handed_off');
+  }
+  rt.trace.emit('handoff', holder.id, {
+    reason: signal.reason,
+    detail: signal.detail,
+    cases: rt.state.cases.map((item) => ({
+      caseId: item.id,
+      status: item.status,
+    })),
+  });
+  return result;
+}
+
+/** 턴 결과. 넘김 · 대화 끝 · 우선순위 · 최대 턴 순서로 정한다. */
+function decideOutcome(
+  rt: SopTurnRuntime,
+  handoff: SopHandoffResult | null,
+  userEnded: boolean,
+): SopTurnOutcome {
+  if (handoff) return 'handoff';
+  if (userEnded) return 'user_ended';
+  const cases = rt.state.cases;
+  let outcome: SopTurnOutcome = 'answered';
+  for (const candidate of SOP_OUTCOME_PRIORITY) {
+    if (candidate === 'handoff' || candidate === 'answered') continue;
+    if (candidate === 'completed') {
+      if (
+        cases.length > 0 &&
+        cases.every((item) => SOP_TERMINAL_CASE_STATUSES.includes(item.status))
+      ) {
+        outcome = 'completed';
+        break;
+      }
+      continue;
+    }
+    if (cases.some((item) => item.status === candidate)) {
+      outcome = candidate;
+      break;
+    }
+  }
+  if (
+    rt.limits.maxTurns > 0 &&
+    rt.turnIndex >= rt.limits.maxTurns &&
+    outcome !== 'completed'
+  ) {
+    rt.trace.emit('limit', null, {
+      counter: 'turns',
+      value: rt.turnIndex,
+      limit: rt.limits.maxTurns,
+    });
+    return 'max_turns';
+  }
+  return outcome;
+}
+
+function pendingInputFor(
+  outcome: SopTurnOutcome,
+): SopRunnerState['pendingInput'] {
+  switch (outcome) {
+    case 'awaiting_confirm':
+      return 'confirmation';
+    case 'awaiting_choice':
+      return 'choice';
+    case 'asking':
+    case 'blocked_on_lock':
+    case 'answered':
+      return 'message';
+    default:
+      return null;
+  }
+}
+
+/** 제공자 에러 턴. 체크포인트는 턴 전 상태로 두고 분류별 고정 안내로 답한다. */
+function finishError(
+  rt: SopTurnRuntime,
+  before: SopRunnerState,
+  kind: SopLlmErrorKind,
+  startedAt: number,
+): SopTurnResult {
+  const reply: SopReply = {
+    text: SOP_PROVIDER_ERROR_TEXT[kind],
+    cards: [],
+    choices: [],
+    asking: [],
+  };
+  rt.trace.emit('reply', null, { outcome: 'error', length: reply.text.length });
+  const timings = rt.trace.timings(rt.ports.clock.monotonicMs() - startedAt);
+  rt.trace.emit('turn_end', null, { outcome: 'error', timings });
+  return {
+    state: before,
+    reply,
+    outcome: 'error',
+    trace: rt.trace.events,
+    handoff: null,
+    error: { kind },
+    timings,
+  };
+}
+
+/** 대화 기록. 확인 카드와 선택지는 고른 결과만 한 줄로 넣는다. 최근 N 개만 남긴다. */
+function appendHistory(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+  replyText: string,
+): SopHistoryEntry[] {
+  const entries = [...rt.state.history];
+  if (input.kind === 'message') {
+    entries.push({ role: 'customer', text: input.text });
+  } else if (input.kind === 'confirmation') {
+    const label = { confirm: '확정', cancel: '취소', modify: '수정' }[
+      input.decision
+    ];
+    entries.push({
+      role: 'customer',
+      text: `확인 카드: ${label}`,
+      input: 'confirmation',
+    });
+  } else {
+    const label = rt.procedure(input.procedureId)?.label ?? input.procedureId;
+    entries.push({ role: 'customer', text: `선택: ${label}`, input: 'choice' });
+  }
+  entries.push({ role: 'agent', text: replyText });
+  return entries.slice(-rt.limits.historyMessages);
+}
+
+function describeInput(input: SopTurnInput): Record<string, unknown> {
+  switch (input.kind) {
+    case 'message':
+      return { kind: 'message', length: input.text.length };
+    case 'confirmation':
+      return {
+        kind: 'confirmation',
+        caseId: input.caseId,
+        actionId: input.actionId,
+        version: input.version,
+        decision: input.decision,
+      };
+    default:
+      return {
+        kind: 'choice',
+        caseId: input.caseId,
+        procedureId: input.procedureId,
+      };
+  }
+}

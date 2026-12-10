@@ -1,0 +1,29 @@
+/**
+ * SOP 턴 처리(runner). NestJS 에 기대지 않는 모듈이다. LLM · 절차집 · 도구 · 임베딩 · 추적 · 시계는 포트로 받는다.
+ * 근거: NERV `CLE-SOP-TURN` 과 하위 문서(CASE · VALID · HITL · LLM · RESIL).
+ */
+export { runTurn, type SopTurnResult } from './sop-run-turn';
+export {
+  SopHandoffSignal,
+  SopNoApprovedVersionError,
+  SopSessionLimitSignal,
+  SopTurnAbortedError,
+} from './sop-turn-runtime';
+export {
+  SOP_LIMIT_HANDOFF_TEXT,
+  SOP_PROVIDER_ERROR_TEXT,
+  SOP_SESSION_LIMIT_TEXT,
+} from './sop-reply';
+export {
+  SOP_RUNNER_DEFAULT_LIMITS,
+  resolveSopRunnerLimits,
+} from './sop-runner-limits';
+export {
+  SOP_RUNNER_STATE_VERSION,
+  createInitialSopRunnerState,
+  readSopRunnerState,
+  serializeSopRunnerState,
+} from './sop-runner-state';
+export type { SopTurnStage, SopTurnTimings } from './sop-trace';
+export * from './sop-runner.ports';
+export * from './sop-runner.types';

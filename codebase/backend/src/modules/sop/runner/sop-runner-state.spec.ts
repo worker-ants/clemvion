@@ -1,0 +1,228 @@
+import {
+  createInitialSopRunnerState,
+  readSopRunnerState,
+  serializeSopRunnerState,
+  SOP_RUNNER_STATE_VERSION,
+  toJsonValue,
+} from './sop-runner-state';
+import type { SopCase, SopRunnerState } from './sop-runner.types';
+
+function sampleCase(): SopCase {
+  return {
+    id: 'c1',
+    concept: 'order',
+    dependsOn: null,
+    origin: { turn: 1, text: '주문 A1001 반품할래요' },
+    procedureId: 'return_request',
+    completedProcedureId: null,
+    requested: null,
+    stated: 'return_request',
+    values: {
+      주문번호: {
+        value: 'A1001',
+        source: 'user',
+        evidence: { start: 3, end: 8 },
+      },
+      사유: { value: '불량', source: 'llm-composed', needsReview: true },
+    },
+    path: [{ procedureId: 'return_request', kind: 'entry', turn: 1 }],
+    status: 'awaiting_confirm',
+    counters: { reentries: 0, reasks: { 사유: 1 }, retries: 0, actionSeq: 1 },
+    asking: null,
+    pendingChoice: null,
+    pendingAction: {
+      id: 'a1',
+      procedureId: 'return_request',
+      toolContractId: 'return_create',
+      effect: 'create',
+      params: {
+        order_id: {
+          value: 'A1001',
+          source: 'user',
+          label: 'order_id',
+          aiGenerated: false,
+          needsReview: false,
+        },
+      },
+      level: 'confirm',
+      raisedBy: null,
+      version: 3,
+      checks: [],
+      summary: '반품 접수',
+      summaryMissing: false,
+      targetKey: ['A1001'],
+    },
+    actions: [],
+    handoff: null,
+  };
+}
+
+function sampleState(): SopRunnerState {
+  return {
+    lastVersion: 3,
+    cases: [sampleCase()],
+    locks: [{ classId: 'order', value: 'A1001', caseId: 'c1' }],
+    counters: { turns: 2, sessionLlmCalls: 7, caseSeq: 1 },
+    history: [
+      { role: 'customer', text: '주문 A1001 반품할래요' },
+      { role: 'agent', text: '확인해 주세요' },
+    ],
+    pendingInput: 'confirmation',
+  };
+}
+
+const ALLOWED_STATE_KEYS = [
+  'cases',
+  'counters',
+  'history',
+  'lastVersion',
+  'locks',
+  'pendingInput',
+];
+
+/** 저장하지 않는 것(`CLE-SOP-TURN-RESIL` 「저장하지 않는 것」)을 흉내 낸 필드 */
+const FORBIDDEN = {
+  executionId: 'exec-1',
+  nodeExecutionId: 'ne-1',
+  workflowId: 'wf-1',
+  workspaceId: 'ws-1',
+  nodeId: 'node-1',
+  principal: { userId: 'm_1029', source: null },
+  connections: { cafe24: { integrationId: 'int-1', fromExpression: false } },
+  model: { configId: 'llm-1' },
+  book: { procedures: [] },
+  embeddings: { concepts: { order: [0.1, 0.2] } },
+};
+
+function collectKeys(value: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectKeys(item, out));
+  } else if (value !== null && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      out.add(key);
+      collectKeys(item, out);
+    }
+  }
+  return out;
+}
+
+describe('runner 상태', () => {
+  it('상태 형식 버전은 1 이다', () => {
+    expect(SOP_RUNNER_STATE_VERSION).toBe(1);
+  });
+
+  it('처음 상태는 비어 있고 허용 목록을 그대로 통과한다', () => {
+    const initial = createInitialSopRunnerState();
+    expect(initial).toEqual({
+      lastVersion: null,
+      cases: [],
+      locks: [],
+      counters: { turns: 0, sessionLlmCalls: 0, caseSeq: 0 },
+      history: [],
+      pendingInput: null,
+    });
+    expect(serializeSopRunnerState(initial)).toEqual(initial);
+  });
+
+  it('허용 목록의 필드는 바꾸지 않고 옮긴다', () => {
+    const state = sampleState();
+    expect(serializeSopRunnerState(state)).toEqual(state);
+  });
+
+  it('최상위 키는 허용 목록 여섯 개뿐이다', () => {
+    const polluted = { ...sampleState(), ...FORBIDDEN } as SopRunnerState;
+    const serialized = serializeSopRunnerState(polluted);
+    expect(Object.keys(serialized).sort()).toEqual(ALLOWED_STATE_KEYS);
+  });
+
+  it('요청 건 · 보류 action · 잠금 · 기록 안에 끼운 식별 필드 · principal · 연결 · 절차집도 빠진다', () => {
+    const state = sampleState();
+    const polluted = {
+      ...state,
+      counters: { ...state.counters, ...FORBIDDEN },
+      cases: state.cases.map((item) => ({
+        ...item,
+        ...FORBIDDEN,
+        origin: { ...item.origin, ...FORBIDDEN },
+        counters: { ...item.counters, ...FORBIDDEN },
+        values: Object.fromEntries(
+          Object.entries(item.values).map(([name, value]) => [
+            name,
+            { ...value, ...FORBIDDEN },
+          ]),
+        ),
+        path: item.path.map((step) => ({ ...step, ...FORBIDDEN })),
+        pendingAction: {
+          ...item.pendingAction!,
+          ...FORBIDDEN,
+          params: Object.fromEntries(
+            Object.entries(item.pendingAction!.params).map(([name, param]) => [
+              name,
+              { ...param, ...FORBIDDEN },
+            ]),
+          ),
+        },
+      })),
+      locks: state.locks.map((lock) => ({ ...lock, ...FORBIDDEN })),
+      history: state.history.map((entry) => ({ ...entry, ...FORBIDDEN })),
+    } as unknown as SopRunnerState;
+
+    const serialized = serializeSopRunnerState(polluted);
+    const keys = collectKeys(serialized);
+    for (const forbidden of Object.keys(FORBIDDEN)) {
+      // '주문번호' 같은 필요 값 이름은 값 목록의 키라 남는다. 금지 필드 이름은 어디에도 없어야 한다.
+      expect(keys.has(forbidden)).toBe(false);
+    }
+    expect(serialized).toEqual(state);
+  });
+
+  it('값 자리는 JSON 값만 남기고 원본과 공유하지 않는다', () => {
+    const state = sampleState();
+    const nested = { rows: [{ id: 1 }] };
+    state.cases[0].values.목록 = { value: nested, source: 'api' };
+    state.cases[0].values.함수 = {
+      value: { fn: () => 1, at: new Date('2026-12-06T00:00:00Z') },
+      source: 'api',
+    };
+    const serialized = serializeSopRunnerState(state);
+    expect(serialized.cases[0].values.목록.value).toEqual(nested);
+    expect(serialized.cases[0].values.목록.value).not.toBe(nested);
+    expect(serialized.cases[0].values.함수.value).toEqual({
+      at: '2026-12-06T00:00:00.000Z',
+    });
+  });
+
+  it('체크포인트 값을 읽고 형식이 맞지 않으면 null 이다', () => {
+    const raw = JSON.parse(JSON.stringify(sampleState())) as unknown;
+    expect(readSopRunnerState(raw)).toEqual(sampleState());
+    expect(readSopRunnerState(null)).toBeNull();
+    expect(readSopRunnerState({ cases: [] })).toBeNull();
+    expect(
+      readSopRunnerState({ ...sampleState(), pendingInput: 'phone' }),
+    ).toBeNull();
+  });
+});
+
+describe('toJsonValue', () => {
+  it('유한하지 않은 수는 null, 배열 안의 undefined 는 null 이다', () => {
+    expect(toJsonValue([1, Number.NaN, undefined, 'a'])).toEqual([
+      1,
+      null,
+      null,
+      'a',
+    ]);
+  });
+
+  it('순환 참조는 null 로 끊고 __proto__ 키도 자기 속성으로 남긴다', () => {
+    const cyclic: Record<string, unknown> = { a: 1 };
+    cyclic.self = cyclic;
+    expect(toJsonValue(cyclic)).toEqual({ a: 1, self: null });
+
+    const tricky = JSON.parse('{"__proto__": {"x": 1}}') as unknown;
+    const copied = toJsonValue(tricky) as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(copied, '__proto__')).toBe(
+      true,
+    );
+    expect(Object.getPrototypeOf(copied)).toBe(Object.prototype);
+  });
+});
