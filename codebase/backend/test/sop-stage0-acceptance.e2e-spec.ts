@@ -24,6 +24,7 @@ import { SopToolContracts } from '../src/modules/sop/tool/sop-tool-contracts';
 import { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import { idempotencyKeyOf } from '../src/modules/sop/tool/sop-tool-keys';
 import { SopToolLedger } from '../src/modules/sop/tool/sop-tool-ledger';
+import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-tool.config';
 import type {
   SopActionKey,
   SopToolCall,
@@ -339,7 +340,10 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
       new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
       new IntegrationOps({ integrationsService }),
       integrationsService,
-      new SopToolLedger(ds.getRepository(SopToolLedgerEntry)),
+      new SopToolLedger(
+        ds.getRepository(SopToolLedgerEntry),
+        SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
+      ),
     );
   }, 120_000);
 
