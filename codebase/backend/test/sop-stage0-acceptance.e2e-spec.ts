@@ -323,18 +323,27 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
     );
     integrationId = saved.id;
 
-    const stub = {} as never;
+    // 이 시험이 쓰는 경로(통합 조회 · 자격 증명 복호화)는 저장소 셋과 DataSource 만 쓴다.
+    // 나머지 의존성은 호출되지 않으므로 이름을 붙인 빈 객체로 둔다. 생성자 인자 순서:
+    // integrationRepository, usageLogRepository, nodeRepository, workspacesService, oauthService,
+    // auditLogsService, mcpTestConnection, integrationCacheBus, dataSource, actionRequiredNotifier
+    const unusedWorkspacesService = {} as never;
+    const unusedOauthService = {} as never;
+    const unusedAuditLogsService = {} as never;
+    const unusedMcpTestConnection = {} as never;
+    const unusedIntegrationCacheBus = {} as never;
+    const unusedActionRequiredNotifier = {} as never;
     const integrationsService = new IntegrationsService(
       integrationRepo,
       ds.getRepository(IntegrationUsageLog),
       ds.getRepository(Node),
-      stub,
-      stub,
-      stub,
-      stub,
-      stub,
+      unusedWorkspacesService,
+      unusedOauthService,
+      unusedAuditLogsService,
+      unusedMcpTestConnection,
+      unusedIntegrationCacheBus,
       ds,
-      stub,
+      unusedActionRequiredNotifier,
     );
     executor = new SopToolExecutor(
       new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
@@ -353,9 +362,9 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
     } else {
       process.env.ALLOW_PRIVATE_HOST_TARGETS = previousAllow;
     }
-    await new Promise((r) => shop.server.close(r));
-    await ds.destroy();
-    await db.end();
+    if (shop?.server) await new Promise((r) => shop.server.close(r));
+    if (ds?.isInitialized) await ds.destroy();
+    if (db) await db.end();
   });
 
   beforeEach(() => {
@@ -545,17 +554,21 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
       await call('orders.createReturn', 'A-100', { actionKey: key }),
     );
 
+    // 접수번호는 가짜 쇼핑몰의 호출 순서에 따라 정해지므로 값을 박지 않고 첫 응답과 같은지 본다.
+    const receipt = (first as { output?: Record<string, unknown> }).output;
+    expect(receipt).toEqual({ 접수번호: expect.any(String) });
+
     expect(first).toMatchObject({
       ok: true,
       replayed: false,
       effect: 'create',
-      output: { 접수번호: 'R-1' },
+      output: receipt,
       owner: { method: 'check', result: 'matched' },
     });
     expect(second).toMatchObject({
       ok: true,
       replayed: true,
-      output: { 접수번호: 'R-1' },
+      output: receipt,
     });
 
     const posts = shop.hits.filter((h) => h.method === 'POST');
@@ -567,7 +580,7 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
     });
     expect(JSON.parse(posts[0].body)).toEqual({ reason: 'customer_request' });
     expect(await ledgerRows(key)).toMatchObject([
-      { state: 'succeeded', output: { 접수번호: 'R-1' } },
+      { state: 'succeeded', output: receipt },
     ]);
   });
 });
