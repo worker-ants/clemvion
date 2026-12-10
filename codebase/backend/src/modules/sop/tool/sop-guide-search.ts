@@ -4,10 +4,9 @@ import type { ProcedureBookGuide } from '../book';
 import type { ProcedureBookEmbeddingMap } from '../procedure-books/entities/procedure-book-version.entity';
 import { cosine } from '../runner/sop-candidates';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
-import { errorMessage } from './error-message';
+import { errorMessage } from '../../../common/utils/error-message';
 import {
   SopGuideEmbeddings,
-  usableGuideVectors,
   type SopGuideEmbeddingSet,
 } from './sop-guide-embeddings';
 import { effectivePrincipal, principalRoles } from './sop-tool-owner';
@@ -47,7 +46,7 @@ export interface SopGuideSearchInput {
 export interface SopGuideCandidate {
   guide: ProcedureBookGuide;
   order: number;
-  vector: number[];
+  vector: readonly number[];
 }
 
 /**
@@ -100,6 +99,39 @@ export function canSeeGuide(
   return required.length === 0 || required.some((role) => roles.includes(role));
 }
 
+const usableVectorsMemo = new WeakMap<
+  object,
+  ReadonlyMap<string, readonly number[]>
+>();
+
+/**
+ * 안내 문서 ID → 쓸 수 있는 벡터. 비었거나 숫자가 아니거나 유한하지 않은 값이 있는 벡터는 뺀다.
+ *
+ * 같은 `vectors` 객체에는 한 번만 계산하고 결과를 그 객체에 묶어 기억한다. 승인 버전의 임베딩은 읽은 뒤 고치지
+ * 않는다는 가정이다(`SopGuideEmbeddings` 가 캐시한 객체를 그대로 돌려준다). 객체를 고쳐 쓰면 기억한 결과가 낡는다.
+ */
+export function usableGuideVectors(
+  vectors: Readonly<ProcedureBookEmbeddingMap>,
+): ReadonlyMap<string, readonly number[]> {
+  if (vectors === null || typeof vectors !== 'object') return new Map();
+  const memo = usableVectorsMemo.get(vectors);
+  if (memo) return memo;
+  const usable = new Map<string, readonly number[]>();
+  for (const [id, vector] of Object.entries(vectors) as [string, unknown][]) {
+    if (isUsableVector(vector)) usable.set(id, vector);
+  }
+  usableVectorsMemo.set(vectors, usable);
+  return usable;
+}
+
+function isUsableVector(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => typeof item === 'number' && Number.isFinite(item))
+  );
+}
+
 /**
  * 안내 문서마다 저장된 벡터를 붙인다. 문서 하나라도 벡터가 없거나, 비었거나, 유한하지 않은 값이 있거나,
  * 차원이 다른 벡터가 섞였으면 `null` 이다. 승인 버전의 임베딩을 쓸 수 없다는 뜻이다.
@@ -109,7 +141,7 @@ export function guideCandidates(
   vectors: ProcedureBookEmbeddingMap,
 ): SopGuideCandidate[] | null {
   if (vectors === null || typeof vectors !== 'object') return null;
-  // 값 검증은 벡터 객체마다 한 번만 한다(`usableGuideVectors`). 여기서는 문서 수만큼만 훑는다.
+  // 값 검증은 벡터 객체마다 한 번만 한다. 여기서는 문서 수만큼만 훑는다.
   const usable = usableGuideVectors(vectors);
   const candidates: SopGuideCandidate[] = [];
   let dimension: number | null = null;

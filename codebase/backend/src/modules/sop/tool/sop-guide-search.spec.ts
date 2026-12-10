@@ -12,6 +12,7 @@ import {
   SOP_GUIDE_QUERY_MAX_CHARS,
   SopGuideSearch,
   truncateQuery,
+  usableGuideVectors,
   type SopGuideSearchResult,
 } from './sop-guide-search';
 import type { SopQueryEmbedder } from './sop-query-embedder';
@@ -83,6 +84,41 @@ describe('canSeeGuide', () => {
     );
     expect(canSeeGuide(guide('a', ['staff']), ['customer'])).toBe(false);
     expect(canSeeGuide(guide('a', ['customer']), [])).toBe(false);
+  });
+});
+
+describe('usableGuideVectors', () => {
+  it('keeps only non-empty vectors of finite numbers', () => {
+    const vectors = {
+      a: [1, 0],
+      empty: [],
+      nan: [Number.NaN, 1],
+      text: ['1', 0],
+      object: { 0: 1 },
+    } as unknown as Record<string, number[]>;
+    expect([...usableGuideVectors(vectors)]).toEqual([['a', [1, 0]]]);
+  });
+
+  it('checks the same vectors object once and returns the same map', () => {
+    const vectors = { a: [1, 0] };
+    const first = usableGuideVectors(vectors);
+    expect(usableGuideVectors(vectors)).toBe(first);
+  });
+
+  it('checks another object with the same values on its own', () => {
+    const first = usableGuideVectors({ a: [1, 0] });
+    const second = usableGuideVectors({ a: [1, 0] });
+    expect(second).not.toBe(first);
+    expect([...second]).toEqual([...first]);
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'vectors'],
+  ])('returns an empty map for %s', (_label, vectors) => {
+    expect(
+      usableGuideVectors(vectors as unknown as Record<string, number[]>).size,
+    ).toBe(0);
   });
 });
 

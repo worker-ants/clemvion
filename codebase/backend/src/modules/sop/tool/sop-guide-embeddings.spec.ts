@@ -104,6 +104,8 @@ describe('SopGuideEmbeddings', () => {
       ]),
     );
     await Promise.all([store.find('a'), store.find('a')]);
+    // 두 읽기가 모두 DB 까지 갔는지 본다. 한 번만 갔다면 이 테스트는 동시 읽기를 재현하지 못한 것이다.
+    expect(repo.findOne).toHaveBeenCalledTimes(2);
     await store.find('b');
     repo.findOne.mockClear();
     // 두 번 센다면 합이 상한을 넘어 b 를 넣을 때 a 가 쫓겨난다.

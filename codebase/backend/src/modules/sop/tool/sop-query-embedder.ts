@@ -1,8 +1,9 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { errorMessage } from '../../../common/utils/error-message';
 import { LlmService } from '../../llm/llm.service';
+import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
-import { errorMessage } from './error-message';
 import { isUsableEmbeddingBatch } from '../book/procedure-book-approval-inputs';
 import type {
   SopEmbeddingPort,
@@ -67,7 +68,10 @@ export class SopQueryEmbedder implements SopEmbeddingPort {
         signal,
       );
     } catch (err) {
-      this.logger.warn(`query embedding failed: ${errorMessage(err)}`);
+      // 제공자 오류 문장은 그대로 남기지 않는다. 지식 저장소 임베딩과 같은 정리 규칙을 쓴다(`CLE-OBS-LOGGING` 「로그 마스킹」).
+      this.logger.warn(
+        `query embedding failed: ${sanitizeLlmErrorMessage(errorMessage(err))}`,
+      );
       return FAILED;
     }
     if (vectors === 'aborted') return FAILED;

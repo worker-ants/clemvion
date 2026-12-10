@@ -74,8 +74,6 @@ export class SopGuideEmbeddings {
   private remember(bookVersionId: string, set: SopGuideEmbeddingSet): void {
     // 같은 버전을 동시에 읽으면 둘 다 여기로 온다. 앞에 넣은 것을 빼고 다시 넣어 개수를 두 번 세지 않는다.
     this.forget(bookVersionId);
-    // 쓸 수 있는 벡터를 가려 두어 검색이 호출마다 값을 다시 훑지 않게 한다.
-    usableGuideVectors(set.vectors);
     const vectorValues = countVectorValues(set.vectors);
     if (vectorValues > SOP_GUIDE_EMBEDDINGS_CACHE_MAX_VECTOR_VALUES) return;
     this.cache.set(bookVersionId, { set, vectorValues });
@@ -98,32 +96,6 @@ export class SopGuideEmbeddings {
     this.cache.delete(bookVersionId);
     this.cachedVectorValues -= entry.vectorValues;
   }
-}
-
-const usableVectorsCache = new WeakMap<object, ReadonlyMap<string, number[]>>();
-
-/**
- * 안내 문서 ID → 쓸 수 있는 벡터. 비었거나 유한하지 않은 값이 있는 벡터는 뺀다. 같은 `vectors` 객체에는 한 번만
- * 계산한다. 승인 버전의 벡터는 바뀌지 않는다.
- */
-export function usableGuideVectors(
-  vectors: ProcedureBookEmbeddingMap,
-): ReadonlyMap<string, number[]> {
-  if (vectors === null || typeof vectors !== 'object') return new Map();
-  const memo = usableVectorsCache.get(vectors);
-  if (memo) return memo;
-  const usable = new Map<string, number[]>();
-  for (const [id, vector] of Object.entries(vectors) as [string, unknown][]) {
-    if (
-      Array.isArray(vector) &&
-      vector.length > 0 &&
-      vector.every((item) => typeof item === 'number' && Number.isFinite(item))
-    ) {
-      usable.set(id, vector as number[]);
-    }
-  }
-  usableVectorsCache.set(vectors, usable);
-  return usable;
 }
 
 /** 저장된 값이 배열이 아니어도 세다가 멈추지 않는다. 쓸 수 있는지는 검색이 따로 본다. */

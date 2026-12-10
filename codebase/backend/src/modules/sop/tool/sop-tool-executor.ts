@@ -46,7 +46,7 @@ import {
   operationTarget,
   resolveOperationParams,
 } from './operation-binding';
-import { errorMessage } from './error-message';
+import { errorMessage } from '../../../common/utils/error-message';
 import { SopGuideSearch } from './sop-guide-search';
 import { sopToolFailure } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';
