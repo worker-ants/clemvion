@@ -18,6 +18,19 @@ export const PROCEDURE_BOOK_REVISION_CONFLICT =
 export const PROCEDURE_BOOK_IN_USE = 'PROCEDURE_BOOK_IN_USE';
 
 /**
+ * 승인을 요청한 초안의 승인 검증에 오류가 있을 때의 422 코드. `details.check` 에 검증 결과를 싣는다.
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-013.
+ */
+export const PROCEDURE_BOOK_CHECK_FAILED = 'PROCEDURE_BOOK_CHECK_FAILED';
+
+/**
+ * 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패했을 때의 502 코드. 같은 요청을 다시 보낼 수 있다.
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-037.
+ */
+export const PROCEDURE_BOOK_EMBEDDING_FAILED =
+  'PROCEDURE_BOOK_EMBEDDING_FAILED';
+
+/**
  * 구조 에러 하나. 400 응답의 `details.errors[]` 항목 모양이다(`CLE-SOP-BOOK-UI` 「에러 코드」).
  *
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.

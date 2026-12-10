@@ -34,7 +34,7 @@ export interface ProcedureBookExportFile {
 /**
  * 승인 버전 조회와 YAML 내보내기. 근거: NERV `CLE-SOP-BOOK` 「저장 구조」 · 「되돌리기」, `CLE-SOP-BOOK-UI` 「API」 · 「응답」.
  *
- * - 버전 행은 읽기만 한다. 쓰는 일은 승인 흐름이 맡는다.
+ * - 버전 행은 읽기만 한다. 쓰는 일은 승인(`ProcedureBookApprovalService`)이 맡는다.
  * - 먼저 절차집이 현재 워크스페이스에 있는지 본다. 다른 워크스페이스의 절차집은 없는 것으로 보고 404 다.
  * - 실행용 컴파일 결과(`compiled`)와 임베딩 벡터 열은 읽지 않는다. API 로 내보내지 않는 값이다.
  */

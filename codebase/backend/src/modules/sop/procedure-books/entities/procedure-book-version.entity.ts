@@ -17,7 +17,7 @@ export type ProcedureBookEmbeddingMap = Record<string, number[]>;
 /**
  * 절차집의 승인 버전. 승인할 때 한 행씩 쌓이고 고치지 않는다. 근거: NERV `CLE-SOP-BOOK` 「저장 구조」 · 「승인」.
  *
- * 이 행을 쓰는 일은 승인 흐름이 맡는다. 절차집 API 는 최신 승인 버전과 버전 이력을 읽기만 한다.
+ * 이 행은 승인(`ProcedureBookApprovalService`)만 INSERT 한다. 나머지 절차집 API 와 절차집 포트는 읽기만 한다.
  * `embeddingConfigId` 에는 FK 가 없다. 모델 설정을 지워도 버전에 적힌 값이 남아야 한다.
  */
 @Entity('procedure_book_version')

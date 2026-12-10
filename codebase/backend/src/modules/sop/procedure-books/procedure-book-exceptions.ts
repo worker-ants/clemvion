@@ -1,5 +1,18 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { PROCEDURE_BOOK_REVISION_CONFLICT } from '../book';
+import {
+  BadGatewayException,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  PROCEDURE_BOOK_CHECK_FAILED,
+  PROCEDURE_BOOK_DEFINITION_INVALID,
+  PROCEDURE_BOOK_EMBEDDING_FAILED,
+  PROCEDURE_BOOK_REVISION_CONFLICT,
+  type ProcedureBookCheckResult,
+  type ProcedureBookDefinitionErrorItem,
+} from '../book';
 
 // 절차집 API 가 던지는 예외 팩토리. 응답을 만드는 순수 함수 모음(presenter)과 나눠 둔다.
 
@@ -26,5 +39,38 @@ export function revisionConflict(currentRevision: number): ConflictException {
     message:
       'The procedure book draft was changed by another request. Reload and try again.',
     details: { currentRevision },
+  });
+}
+
+/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 틀린 위치 목록(`details.errors`). 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007. */
+export function definitionInvalid(
+  errors: ProcedureBookDefinitionErrorItem[],
+): BadRequestException {
+  return new BadRequestException({
+    code: PROCEDURE_BOOK_DEFINITION_INVALID,
+    message: 'Procedure book definition is invalid',
+    details: { errors },
+  });
+}
+
+/** 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과(`details.check`). 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-013. */
+export function checkFailed(
+  check: ProcedureBookCheckResult,
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: PROCEDURE_BOOK_CHECK_FAILED,
+    message: 'The procedure book draft has check errors',
+    details: { check },
+  });
+}
+
+/**
+ * 502 `PROCEDURE_BOOK_EMBEDDING_FAILED`. 제공자의 오류 문구는 싣지 않는다. 같은 요청을 다시 보낼 수 있다.
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-037, `CLE-SOP-BOOK-UI` 「에러」.
+ */
+export function embeddingFailed(): BadGatewayException {
+  return new BadGatewayException({
+    code: PROCEDURE_BOOK_EMBEDDING_FAILED,
+    message: 'Embedding the procedure book failed. Try again.',
   });
 }
