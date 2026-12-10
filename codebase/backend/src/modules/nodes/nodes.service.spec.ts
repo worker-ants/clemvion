@@ -563,7 +563,9 @@ describe('NodesService', () => {
     });
 
     it('update 는 저장된 값과 같은 연결을 다시 보지 않는다', async () => {
-      mockRepo.findOne.mockResolvedValue(sopNode({ connections: { http: HTTP } }));
+      mockRepo.findOne.mockResolvedValue(
+        sopNode({ connections: { http: HTTP } }),
+      );
 
       await service.update('n1', WS, USER, {
         config: { connections: { http: HTTP }, maxTurns: 5 },

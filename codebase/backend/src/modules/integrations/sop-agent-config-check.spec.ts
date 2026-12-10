@@ -154,7 +154,9 @@ describe('assertSopAgentConfigsSavable (CLE-NODE-SOP-CONFIG 「저장 검증」)
 
   it('connections.http 의 통합에 기준 URL 이 없으면 거절한다', async () => {
     expect(
-      detailsOf(await rejection([sopNode({ connections: { http: HTTP_NO_URL } })])),
+      detailsOf(
+        await rejection([sopNode({ connections: { http: HTTP_NO_URL } })]),
+      ),
     ).toEqual([
       {
         field: 'config.connections.http',
@@ -209,7 +211,10 @@ describe('assertSopAgentConfigsSavable (CLE-NODE-SOP-CONFIG 「저장 검증」)
           ),
         ]),
       ).map((d) => d.field),
-    ).toEqual(['nodes[0].config.toolTimeoutSec', 'nodes[0].config.connections.cafe24']);
+    ).toEqual([
+      'nodes[0].config.toolTimeoutSec',
+      'nodes[0].config.connections.cafe24',
+    ]);
   });
 });
 
@@ -218,8 +223,15 @@ describe('assertSopAgentConfigShapes (가져오기)', () => {
     let error: unknown;
     try {
       assertSopAgentConfigShapes([
-        { type: 'text_classifier', config: { maxTurns: 999 }, fieldPrefix: 'nodes[0].' },
-        sopNode({ connections: { shopify: CAFE24 } }, { fieldPrefix: 'nodes[1].' }),
+        {
+          type: 'text_classifier',
+          config: { maxTurns: 999 },
+          fieldPrefix: 'nodes[0].',
+        },
+        sopNode(
+          { connections: { shopify: CAFE24 } },
+          { fieldPrefix: 'nodes[1].' },
+        ),
       ]);
     } catch (err) {
       error = err;

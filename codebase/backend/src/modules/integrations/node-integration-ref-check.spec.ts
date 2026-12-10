@@ -349,10 +349,7 @@ describe('절차집 참조 (SOP 에이전트 config.procedureBookId)', () => {
 
   it('없는 절차집(다른 워크스페이스 · 지워진 절차집 포함)과 문자열이 아닌 값은 쓸 수 없다', async () => {
     expect(
-      await unusable({ path: 'clone' }, OWNER, [
-        bookRef(MISSING),
-        bookRef(7),
-      ]),
+      await unusable({ path: 'clone' }, OWNER, [bookRef(MISSING), bookRef(7)]),
     ).toEqual([MISSING, null]);
   });
 
@@ -360,7 +357,12 @@ describe('절차집 참조 (SOP 에이전트 config.procedureBookId)', () => {
     const runner = makeRunner();
     // 같은 값이라도 자리가 다르면 다른 자원이다. 통합 표에 있는 id 를 절차집 자리에 넣어도 절차집이 아니다.
     expect(
-      await unusable({ path: 'clone' }, OWNER, [ref(ORG), bookRef(ORG)], runner),
+      await unusable(
+        { path: 'clone' },
+        OWNER,
+        [ref(ORG), bookRef(ORG)],
+        runner,
+      ),
     ).toEqual([ORG]);
     // 두 조회 모두 첫 매개변수가 id 목록이다.
     const byTable = Object.fromEntries(

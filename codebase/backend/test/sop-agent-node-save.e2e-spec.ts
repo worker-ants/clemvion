@@ -91,7 +91,10 @@ describe('SOP 에이전트 노드 저장 검증 (e2e)', () => {
     config: {},
   });
 
-  const sopNode = (id: string, config: Record<string, unknown>): CanvasNode => ({
+  const sopNode = (
+    id: string,
+    config: Record<string, unknown>,
+  ): CanvasNode => ({
     id,
     type: 'sop_agent',
     category: 'ai',
@@ -144,7 +147,9 @@ describe('SOP 에이전트 노드 저장 검증 (e2e)', () => {
     return (res.body.data as { id: string }).id;
   };
 
-  const readConfig = async (nodeId: string): Promise<Record<string, unknown>> => {
+  const readConfig = async (
+    nodeId: string,
+  ): Promise<Record<string, unknown>> => {
     const r = await db.query<{ config: Record<string, unknown> }>(
       `SELECT config FROM node WHERE id = $1`,
       [nodeId],

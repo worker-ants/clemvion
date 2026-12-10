@@ -140,14 +140,11 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     ['procedureBookName', '{{ $vars.bookName }}'],
     ['llmConfigId', '{{ $vars.llm }}'],
     ['replyLlmConfigId', '{{ $vars.llm }}'],
-  ])(
-    '%s 의 표현식은 받지 않는다 (REQ-SOPNODE-008)',
-    (field, value) => {
-      const issues = collectSopAgentConfigIssues({ [field]: value });
-      expect(issues.map((i) => i.field)).toEqual([`config.${field}`]);
-      expect(issues[0].message).toMatch(/expression/i);
-    },
-  );
+  ])('%s 의 표현식은 받지 않는다 (REQ-SOPNODE-008)', (field, value) => {
+    const issues = collectSopAgentConfigIssues({ [field]: value });
+    expect(issues.map((i) => i.field)).toEqual([`config.${field}`]);
+    expect(issues[0].message).toMatch(/expression/i);
+  });
 
   it.each(SOP_AGENT_CONNECTION_KEYS)(
     'connections.%s 의 표현식은 받지 않는다 (REQ-SOPNODE-008)',
@@ -155,9 +152,7 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
       const issues = collectSopAgentConfigIssues({
         connections: { [key]: '{{ $vars.integrationId }}' },
       });
-      expect(issues.map((i) => i.field)).toEqual([
-        `config.connections.${key}`,
-      ]);
+      expect(issues.map((i) => i.field)).toEqual([`config.connections.${key}`]);
       expect(issues[0].message).toMatch(/expression/i);
     },
   );

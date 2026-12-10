@@ -65,10 +65,7 @@ export const PROCEDURE_BOOK_ID_FIELD = 'config.procedureBookId';
  * `config.connections.<key>` 는 `connection`, `config.procedureBookId` 는 `procedureBook` 이다.
  */
 export type NodeIntegrationRefKind =
-  | 'integrationId'
-  | 'mcpServer'
-  | 'connection'
-  | 'procedureBook';
+  'integrationId' | 'mcpServer' | 'connection' | 'procedureBook';
 
 /** 노드 안의 통합 참조 하나. */
 export interface NodeIntegrationRef {

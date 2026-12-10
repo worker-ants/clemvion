@@ -70,7 +70,12 @@ export class NodesService {
       await this.assertLabelUnique(nodes, workflowId, dto.label);
       await this.assertPlacementInWorkflow(nodes, workflowId, dto);
       const checked = [
-        { nodeId: null, type: dto.type, config: dto.config ?? {}, fieldPrefix: '' },
+        {
+          nodeId: null,
+          type: dto.type,
+          config: dto.config ?? {},
+          fieldPrefix: '',
+        },
       ];
       await assertNodeIntegrationRefsUsable(manager, this.logger, {
         workspaceId,

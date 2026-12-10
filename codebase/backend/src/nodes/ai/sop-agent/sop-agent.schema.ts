@@ -13,7 +13,11 @@ import {
  */
 
 /** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. */
-export const SOP_AGENT_CONNECTION_KEYS = ['http', 'cafe24', 'makeshop'] as const;
+export const SOP_AGENT_CONNECTION_KEYS = [
+  'http',
+  'cafe24',
+  'makeshop',
+] as const;
 export type SopAgentConnectionKey = (typeof SOP_AGENT_CONNECTION_KEYS)[number];
 
 /** 표현식을 평가하는 필드. 나머지 필드는 리터럴만 받는다(REQ-SOPNODE-008). */
@@ -30,9 +34,12 @@ const EXPRESSION_NOT_ALLOWED =
 function optionalId(meta: Record<string, unknown>) {
   return z
     .string()
-    .refine((value) => value === '' || value.includes('{{') || isUuidShaped(value), {
-      message: 'Must be a UUID.',
-    })
+    .refine(
+      (value) => value === '' || value.includes('{{') || isUuidShaped(value),
+      {
+        message: 'Must be a UUID.',
+      },
+    )
     .nullish()
     .meta(meta);
 }

@@ -99,7 +99,11 @@ function changedConnections(
           if (ref.kind !== 'connection' || !key || ref.expression) return [];
           if (id === null || !isUuidShaped(id)) return [];
           return [
-            { key, integrationId: id, field: `${node.fieldPrefix}${ref.field}` },
+            {
+              key,
+              integrationId: id,
+              field: `${node.fieldPrefix}${ref.field}`,
+            },
           ];
         },
       ),
