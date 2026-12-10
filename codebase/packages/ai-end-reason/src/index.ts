@@ -102,7 +102,7 @@ export type UniversalEndReason = AiAgentEndReason &
   SopAgentEndReason;
 
 /**
- * 두 도메인이 겹치지 않게 되면 {@link UniversalEndReason} 이 `never` 로 붕괴해
+ * 세 도메인의 교집합이 비게 되면 {@link UniversalEndReason} 이 `never` 로 붕괴해
  * "범용 호출부가 아무 값도 못 넘기는" 계약이 된다. 그때 나는 에러는 호출부에서
  * 난해하게 터지므로(`'user_ended' 를 never 에 할당 불가`) 원인 자리인 여기서
  * 먼저 깨뜨린다 — 공유 multi-turn 계약은 세 노드가 **공통 종결 사유를 갖는다**는

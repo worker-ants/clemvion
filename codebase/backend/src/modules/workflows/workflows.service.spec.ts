@@ -3443,6 +3443,38 @@ describe('WorkflowsService', () => {
           ),
         ).resolves.toMatchObject({ clearedIntegrationRefs: [] });
       });
+
+      it('restoreVersion 은 모양이 틀린 SOP 설정도 거절하지 않고 쓸 수 없는 절차집 · 연결 참조만 비운다', async () => {
+        restoreSnapshot([
+          trigger,
+          sopNode({
+            maxTurns: 999,
+            procedureBookId: BOOK,
+            connections: { makeshop: MAKESHOP },
+          }),
+        ]);
+        mockTransactionManager.query.mockResolvedValue([]);
+
+        const result = await service.restoreVersion(
+          'wf-uuid-1',
+          'ws-uuid-1',
+          'v-uuid-1',
+          'user-uuid-1',
+        );
+
+        expect(result.clearedIntegrationRefs).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              nodeId: 'sop-1',
+              field: 'config.procedureBookId',
+            }),
+            expect.objectContaining({
+              nodeId: 'sop-1',
+              field: 'config.connections.makeshop',
+            }),
+          ]),
+        );
+      });
     });
 
     function restoreSnapshot(nodes: Array<Record<string, unknown>>) {

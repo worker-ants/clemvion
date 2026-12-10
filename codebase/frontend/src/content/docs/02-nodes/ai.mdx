@@ -3,13 +3,13 @@ title: "AI 노드"
 title_en: "AI nodes"
 section: "02-nodes"
 order: 6
-summary: "AI Agent, 텍스트 분류기, 정보 추출기로 LLM 기반 처리를 담당하는 노드들을 설명해요."
-summary_en: "LLM-powered nodes: AI Agent, Text Classifier, and Information Extractor."
+summary: "AI Agent, 텍스트 분류기, 정보 추출기, SOP 에이전트로 LLM 기반 처리를 담당하는 노드들을 설명해요."
+summary_en: "LLM-powered nodes: AI Agent, Text Classifier, Information Extractor, and SOP Agent."
 spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG"]
 code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts", "codebase/backend/src/nodes/ai/text-classifier/text-classifier.schema.ts", "codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts", "codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts"]
 ---
 
-이 페이지에서는 LLM을 호출해서 답변을 만들거나, 텍스트를 분류하거나, 비정형 데이터에서 필드를 뽑아내는 AI 노드 세 가지를 설명해요.
+이 페이지에서는 LLM을 호출해서 답변을 만들거나, 텍스트를 분류하거나, 비정형 데이터에서 필드를 뽑아내고, 정해 둔 절차집대로 응대하는 AI 노드 네 가지를 설명해요.
 
 ## AI Agent
 

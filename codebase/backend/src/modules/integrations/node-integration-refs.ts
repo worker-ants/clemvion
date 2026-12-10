@@ -7,6 +7,8 @@
  * `node-integration-refs.spec.ts` 가 노드 스키마 전체를 돌며 확인한다.
  */
 
+import { SOP_AGENT_CONNECTION_KEYS } from '../../nodes/ai/sop-agent/sop-agent.schema';
+
 const MCP_SERVERS_FIELD = 'mcpServers';
 const CONNECTIONS_FIELD = 'connections';
 
@@ -29,8 +31,8 @@ export const CONNECTION_REF_NODE_TYPES: ReadonlySet<string> = new Set([
   'sop_agent',
 ]);
 
-/** `config.connections` 의 키. SOP 에이전트 노드 스키마의 `SOP_AGENT_CONNECTION_KEYS` 와 같다. */
-export const CONNECTION_REF_KEYS = ['http', 'cafe24', 'makeshop'] as const;
+/** `config.connections` 의 키. 정본은 SOP 에이전트 노드 스키마의 `SOP_AGENT_CONNECTION_KEYS` 다. */
+export const CONNECTION_REF_KEYS = SOP_AGENT_CONNECTION_KEYS;
 export type ConnectionRefKey = (typeof CONNECTION_REF_KEYS)[number];
 
 /**
