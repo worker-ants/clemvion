@@ -30,6 +30,7 @@ const ROW_MAP: ReadonlyArray<{ catalog: string; guide: string }> = [
   { catalog: "Database", guide: "Database" },
   { catalog: "Email", guide: "Email" },
   { catalog: "LLM", guide: "AI · LLM" },
+  { catalog: "SOP 에이전트", guide: "SOP Agent" },
   { catalog: "Code 노드", guide: "Code" },
   { catalog: "서브 워크플로우", guide: "Sub-workflow" },
 ];

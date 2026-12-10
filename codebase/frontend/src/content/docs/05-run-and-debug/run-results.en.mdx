@@ -216,10 +216,13 @@ A failed node's Error tab is shaped like this:
 | Database | `DB_QUERY_FAILED` · `DB_CONNECTION_ERROR` · `DB_CONSTRAINT_VIOLATION` · `DB_PERMISSION_DENIED` · `DB_HOST_BLOCKED` · `INVALID_PARAMETERS` |
 | Email | `EMAIL_SEND_FAILED` · `EMAIL_HOST_BLOCKED` · `EMAIL_NO_RECIPIENTS` |
 | AI · LLM | `LLM_CALL_FAILED` · `LLM_RATE_LIMIT` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` · `TOOL_DEFINITION_PAYLOAD_EXCEEDED` |
+| SOP Agent | `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED` |
 | Code | `CODE_EXECUTION_FAILED` · `CODE_TIMEOUT` · `CODE_MEMORY_LIMIT` |
 | Sub-workflow | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` |
 
 An LLM call that times out has no dedicated code. It shows up as `LLM_CALL_FAILED`.
+
+An SOP Agent shows `SOP_BOOK_NOT_FOUND` when its procedure book is missing, `SOP_BOOK_NOT_APPROVED` when the book has no approved version, `SOP_CONNECTION_MISSING` when a service the book uses has no usable connection, and `SOP_TURN_FAILED` when a turn fails for any other reason. If its LLM call fails, it shows one of the AI · LLM codes.
 
 `*_HOST_BLOCKED` means the server blocked the request **before** it left — the node tried to reach a private or loopback address that workflows may not call. Point it at a public host and it clears.
 
