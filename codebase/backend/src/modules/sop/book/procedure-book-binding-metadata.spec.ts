@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import { listAllCafe24Operations } from '../../../nodes/integration/cafe24/metadata';
 import { listAllMakeshopOperations } from '../../../nodes/integration/makeshop/metadata';
@@ -84,16 +86,32 @@ describe('createBindingOperationLookup', () => {
     ).toEqual([]);
   });
 
+  it('순수 모듈의 index.ts 는 이 어댑터를 내보내지 않는다(통합 노드 모듈 의존을 끌고 오지 않는다)', () => {
+    const index = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    expect(index).not.toMatch(
+      /from\s+['"]\.\/procedure-book-binding-metadata['"]/,
+    );
+  });
+
   it('effect 와 responseFields 는 공통 실행 층 설명과 같다', () => {
-    for (const { operation } of listAllCafe24Operations()) {
+    const cafe24 = listAllCafe24Operations();
+    const makeshop = listAllMakeshopOperations();
+    expect(cafe24.length).toBeGreaterThan(0);
+    expect(makeshop.length).toBeGreaterThan(0);
+    for (const { operation } of cafe24) {
       const info = lookup.describe('cafe24', operation.id);
       const description = ops.describe('cafe24', operation.id);
+      expect(info).not.toBeNull();
+      expect(description).not.toBeNull();
       expect(info?.effect).toBe(description?.effect);
       expect(info?.responseFields).toEqual(description?.responseFields);
     }
-    for (const { operation } of listAllMakeshopOperations()) {
+    for (const { operation } of makeshop) {
       const info = lookup.describe('makeshop', operation.id);
-      expect(info?.effect).toBe(ops.describe('makeshop', operation.id)?.effect);
+      const description = ops.describe('makeshop', operation.id);
+      expect(info).not.toBeNull();
+      expect(description).not.toBeNull();
+      expect(info?.effect).toBe(description?.effect);
       // 1단계 MakeShop 에는 응답 필드 목록이 없다.
       expect(info?.responseFields).toBeUndefined();
     }
