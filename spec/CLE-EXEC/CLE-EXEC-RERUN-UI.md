@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-UI"
 title: "재실행 — 화면"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "0acfc09a3606f96f2170f376ab2dac7d45390d9b3bc59825e0ef7c5ec36dfe7f"
+content_hash: "8929b9c12742e2e1bab997d163458d515aa940dcb66918db6744e7bfed79b82e"
 read_as: "approved_fallback"
 task: "CLE-T-JYXQTF"
 source_paths: []
-mirror_sha256: "f394ea5f80129678ca793988909503e3f88528e0171a419089e0daa01fbd1823"
-etag: "sha256-d16e69b813abc734fa14985786567d19d937e3c9298ead88950de62189681738"
+mirror_sha256: "d335fa781280869c1783ac0026494d136647fdacee432c13a104135037867f25"
+etag: "sha256-f6f01da063ee5cf011aa2a3524bed355cc6bad2dfe90edf8a8bccddad9946f90"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-d16e69b813abc734fa14985786567d19d937e3c9298ead88950de62189681738"
 | --- | --- | --- |
 | 원본 실행 머리 | 없음 | 원본 ID, 시작 시각, 최종 상태를 표시한다. ID 를 누르면 **새 탭**에서 원본 상세를 연다. 실행 상세 화면의 체인 배지 원본 링크는 **같은 탭**이다([실행 내역](CLE-EXEC-HISTORY.md)). 모달은 편집 맥락을 벗어나지 않으려고 새 탭, 체인 배지는 내비게이션이라 같은 탭이다(의도한 구분) |
 | 부수효과 노드 안내 | 없음 | 워크플로우의 `supportsDryRun: true` 노드 수를 노드 유형별로 모아 보여 준다(`grouped by node.type`) |
-| MCP 서버를 연결한 AI 에이전트 노드 안내 | 없음 | 노드 타입이 `ai_agent` 이고 config 의 `mcpServers` 가 비지 않은 배열이거나 비지 않은 표현식 문자열인 노드를 1개로 센다. 표현식은 평가하지 않고 연결된 것으로 본다. Cafe24 · MakeShop 도구도 `mcpServers` 로 연결하므로(service_type 이 `cafe24` · `makeshop` 인 내부 MCP 도구 제공자) 외부 MCP 서버와 구분하지 않고 센다. 노드 타입이 `sop_agent` 인 노드(미구현)도 설정과 상관없이 같은 줄에 1개로 센다. 수가 0 이면 이 줄을 보이지 않는다. 부수효과 노드 안내의 수에는 더하지 않는다. 근거는 [Rationale](#재실행-창은-mcp-서버를-연결한-ai-에이전트-노드를-따로-센다) 과 [SOP 에이전트 노드도 같은 줄에 센다](#sop-에이전트-노드도-같은-줄에-센다) 에 있다 |
+| MCP 서버를 연결한 AI 에이전트 노드 안내 | 없음 | 노드 타입이 `ai_agent` 이고 config 의 `mcpServers` 가 비지 않은 배열이거나 비지 않은 표현식 문자열인 노드를 1개로 센다. 표현식은 평가하지 않고 연결된 것으로 본다. Cafe24 · MakeShop 도구도 `mcpServers` 로 연결하므로(service_type 이 `cafe24` · `makeshop` 인 내부 MCP 도구 제공자) 외부 MCP 서버와 구분하지 않고 센다. 노드 타입이 `sop_agent` 인 노드도 설정과 상관없이 같은 줄에 1개로 센다. 수가 0 이면 이 줄을 보이지 않는다. 부수효과 노드 안내의 수에는 더하지 않는다. 근거는 [Rationale](#재실행-창은-mcp-서버를-연결한-ai-에이전트-노드를-따로-센다) 과 [SOP 에이전트 노드도 같은 줄에 센다](#sop-에이전트-노드도-같은-줄에-센다) 에 있다 |
 | 입력 데이터 폼 | 원본의 `inputData.parameters` | 수동 트리거 parameters 스키마 기반 동적 폼. 필드 라벨과 타입은 워크플로우의 수동 트리거 노드 설정에서 가져온다. **스키마가 없으면**(수동 트리거 노드를 지운 경우 등) 원본 `inputData.parameters` 키를 타입 없는 텍스트 필드로 보여 줘 데이터가 숨지 않게 한다. 타입별 위젯은 string 텍스트, number 숫자, boolean 체크박스, object·array JSON 이다 |
 | "원본 입력 그대로 사용" 토글 | 꺼짐(편집 가능) | 켜면 폼이 읽기 전용이 되고 "재실행" 버튼 한 번으로 끝난다. 화면은 토글 상태로 `useOriginalInput` 을 늘 명시해서 보낸다 |
 | "dry-run 모드" 토글 | 꺼짐 | 워크플로우에 `supportsDryRun: false` 노드가 있으면 비활성화하고 툴팁 "이 워크플로우에는 dry-run 미지원 노드가 있어요" 를 단다([동작](CLE-EXEC-RERUN-DRYRUN.md#동작)) |
@@ -139,7 +139,7 @@ etag: "sha256-d16e69b813abc734fa14985786567d19d937e3c9298ead88950de62189681738"
 
 결정일: 2026-12-04
 
-**결정**: [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)(미구현)를 «MCP 서버를 연결한 AI 에이전트 노드» 줄에 함께 센다. 줄 문구는 «MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드 N개» 다. 노드 타입이 `sop_agent` 면 설정과 상관없이 1개로 센다. 부수효과 노드 수에는 더하지 않는다.
+**결정**: [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)를 «MCP 서버를 연결한 AI 에이전트 노드» 줄에 함께 센다. 줄 문구는 «MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드 N개» 다. 노드 타입이 `sop_agent` 면 설정과 상관없이 1개로 센다. 부수효과 노드 수에는 더하지 않는다.
 
 **이유**: SOP 에이전트 노드는 AI 에이전트처럼 노드 자체는 그대로 실행하고 도구 호출마다 dry-run 을 판정한다([재실행 — dry-run 「부수효과 노드 분류」](CLE-EXEC-RERUN-DRYRUN.md#부수효과-노드-분류)). 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. dry-run 을 끈 재실행에서는 Cafe24 · MakeShop · HTTP 바인딩의 쓰기 도구가 실제로 나갈 수 있다. 이 노드를 세지 않으면 위 결정이 기각한 «안내에 넣지 않는다» 가 이 노드에서 그대로 생긴다.
 

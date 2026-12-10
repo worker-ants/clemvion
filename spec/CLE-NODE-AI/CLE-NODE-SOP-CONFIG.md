@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "19892ded7814c12c362261b02c3c06f3d41f8f888a646cc6cc831c15ba69c1d6"
+content_hash: "6008448816850cc8206e5d1a0c6cbd0ac0e3478ed7b0399625210d1831be03ec"
 read_as: "approved_fallback"
 task: "CLE-T-8EA1TA"
 source_paths: []
-mirror_sha256: "b8959514ef65262febe9f3b8596b19176343bc79841ef98450d063d99f5f2f5d"
-etag: "sha256-96d4a81762edab6f78b7baf034c4cdfa715690413485efcf492b6dbb57df8c6b"
+mirror_sha256: "96139374696ea74e7edb3435d52d265492882850aec2bab7a3327bdb3d2b591c"
+etag: "sha256-ce960d9c04ed83325cc3a3ac15db806ff773bf74c77f3e1e067639508f053204"
 ---
-> 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 통합 참조 · 포트 · 캔버스 요약 구현. 그래프 경고 네 종과 설정 화면은 미구현)
+> 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 구현. 그래프 경고 네 종의 판정과 설정 화면의 절차집 편집 링크 · 권한 부족 경고는 미구현)
 
 ## 개요
 
@@ -87,7 +87,7 @@ etag: "sha256-96d4a81762edab6f78b7baf034c4cdfa715690413485efcf492b6dbb57df8c6b"
 | --- | --- | --- |
 | `sop_agent:book-not-approved` | 절차집이 지워졌거나 승인 버전이 하나도 없다 | `procedureBookId` |
 | `sop_agent:connection-missing` | 최신 승인 버전의 `services` 에 있는 서비스 유형에 연결이 없거나 그 통합이 지워졌다 | `service` |
-| `sop_agent:connection-permission` | Cafe24 연결 자격 증명의 `scopes` 에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다 | `service`, `operations` |
+| `sop_agent:connection-permission` | Cafe24 연결 자격 증명의 `scopes` 에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다 | `service`, `operations`(operation ID 를 `, ` 로 이은 문자열) |
 | `sop_agent:member-source-mismatch` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 같은 워크플로우의 대상 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 `memberSource.integrationId` 가 `connections.cafe24` 와 다르다 | 없음 |
 
 - 백엔드 전용 규칙이라 캔버스 가드를 거치지 않는다. 규칙 ID 는 `backend-labels.test.ts` 와 `GRAPH_WARNING_KO` 에 손으로 올린다([워크플로우 경고](../CLE-WF/CLE-WF-WARN.md#등록된-규칙)).
@@ -97,7 +97,7 @@ etag: "sha256-96d4a81762edab6f78b7baf034c4cdfa715690413485efcf492b6dbb57df8c6b"
 - `member-source-mismatch` 의 대상 트리거는 같은 워크플로우에서 웹채팅 고객 식별 모드(`config.interaction.identity.mode`)가 `off` 가 아닌 웹채팅 트리거다. 모드가 `off` 인 트리거로는 principal 이 생기지 않으므로 출처를 보지 않는다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)).
 - 대상 트리거가 하나도 없으면 `member-source-mismatch` 를 내지 않는다. principal 이 없을 때 소유자 도구가 `not_found` 로 끝나는 것은 기존 규칙이다([소유자 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md)). 이 경고는 출처 설정만 본다.
 - 대상 트리거가 여럿이면 하나라도 `memberSource` 가 없거나 `memberSource.integrationId` 가 `connections.cafe24` 와 다를 때 경고 하나를 낸다. 어긋난 트리거가 몇 개든 노드마다 경고는 하나다.
-- `member-source-mismatch` 의 경고 문구는 「웹채팅 트리거의 회원 ID 출처를 이 노드의 Cafe24 연결로 설정해 주세요. 출처가 이 쇼핑몰이 아니면 본인 확인이 필요한 도구를 쓸 수 없어요.」다. 출처 설정은 [웹채팅 고객 식별 — 회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)가 정한다.
+- `member-source-mismatch` 의 경고 원문(영문)은 「Set the web chat trigger's member ID source to this node's Cafe24 connection. If the source isn't this store, tools that need identity verification can't be used.」다. 한국어 표시 문구는 `GRAPH_WARNING_KO` 의 값 「웹채팅 트리거의 회원 ID 출처를 이 노드의 Cafe24 연결로 설정해 주세요. 출처가 이 쇼핑몰이 아니면 본인 확인이 필요한 도구를 쓸 수 없어요.」다. 출처 설정은 [웹채팅 고객 식별 — 회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)가 정한다.
 - `member-source-mismatch` 도 저장과 실행을 막지 않는다. 연결이 달라도 같은 쇼핑몰일 수 있다. 실행기가 호출 때 principal 의 쇼핑몰 ID 로 다시 대조한다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
 
 ### 1단계 연결의 제약
@@ -124,14 +124,19 @@ etag: "sha256-96d4a81762edab6f78b7baf034c4cdfa715690413485efcf492b6dbb57df8c6b"
 
 | 묶음 | 내용 |
 | --- | --- |
-| 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 편집 화면으로 가는 링크를 둔다 |
-| 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop 이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 operation 목록과 함께 경고를 보인다 |
+| 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 편집 화면으로 가는 링크를 둔다(미구현) |
+| 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop 이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 operation 목록과 함께 경고를 보인다(미구현) |
 | 모델 | 판단용 모델 설정 · 모델, 응답 작성용 모델 설정 · 모델. 응답 작성용 아래에 「비우면 판단용 모델로 답변을 써요」를 보인다 |
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
 | 한도 | 턴당 이동 한도, 최대 턴, 도구 호출 시한. 최대 턴 아래에 「0 이면 제한하지 않아요」를 보인다 |
 
-- 절차집을 바꾸면 연결 묶음을 새 절차집 기준으로 다시 그린다. 이미 고른 연결은 지우지 않는다.
+- 절차집을 바꾸면 연결 묶음을 새 절차집 기준으로 다시 그린다. 이미 고른 연결은 지우거나 덮어쓰지 않는다. 절차집을 고를 때 채우는 것은 빈 칸뿐이다.
 - 승인 버전이 없으면 연결 묶음에 「절차집을 승인하면 필요한 연결이 보여요」를 보인다.
+- 절차집을 고르지 않았으면 연결 묶음에 「절차집을 고르면 필요한 연결이 보여요」를, 최신 승인 버전의 `services` 가 비었으면 「이 절차집은 연결이 필요 없어요」를 보인다.
+- 저장된 절차집이 목록에 없으면(지워졌거나 볼 수 없다) 선택 칸에 「{저장된 이름} (찾을 수 없음)」을 보이고 연결 묶음에 「절차집을 찾을 수 없어서 필요한 연결을 알 수 없어요」를 보인다. 저장된 이름이 없으면 ID 앞 8자를 쓴다.
+- 절차집을 고르면 `procedureBookName` 을 함께 저장하고 절차집을 비우면 지운다.
+- 절차집 편집 화면 링크는 [절차집 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md)이 생길 때 붙인다(미구현).
+- 권한 부족 경고는 그래프 경고 `connection-permission` 을 편집기에 보일 경로가 생길 때 붙인다(미구현). 지금 편집기는 백엔드 전용 그래프 경고를 받지 않는다.
 - 팔레트 도움말과 노드 선택 질문은 부모 문서의 [노드 등록](CLE-NODE-SOP.md#노드-등록)이 정한다.
 
 ## 포트
@@ -235,3 +240,17 @@ etag: "sha256-96d4a81762edab6f78b7baf034c4cdfa715690413485efcf492b6dbb57df8c6b"
 - 기각: 저장할 때 빈 필수 필드를 `400 VALIDATION_ERROR` 로 거부하는 안. 승인본 v2 의 「설정 검증」이 이렇게 적었다. 위 세 경로가 막혀서 받지 않는다.
 - 이력: 2026-12-10 에 CLE-T-A5NM0S 를 구현하면서 정했다.
 - `llmConfigId` 가 비어 있고 워크스페이스 기본 모델 설정도 없을 때 실행이 어떻게 되는지는 아직 정하지 않았다. 노드 실행 작업(CLE-T-EGV30Q · CLE-T-2S9SVW)이 정한다.
+
+### 절차집을 고를 때 빈 연결 칸만 채운다
+
+결정일: 2026-12-10
+
+절차집을 고르거나 바꿀 때 채우는 것은 비어 있는 연결 칸뿐이다. 이미 고른 연결은 지우거나 덮어쓰지 않는다([설정 화면](#설정-화면)).
+
+- 이미 고른 연결을 덮으면 노드가 부르는 쇼핑몰이나 자격 증명이 사용자 모르게 바뀔 수 있다.
+- 기각: 절차집을 바꿀 때마다 연결을 새로 채우는 안. 사용자가 고른 연결을 덮는다.
+
+저장된 절차집이 목록에 없으면 선택 칸에 저장해 둔 이름과 「(찾을 수 없음)」을 보인다. 저장해 둔 이름이 없으면 ID 앞 8자를 보인다.
+
+- 빈 선택으로 보이면 사용자는 설정이 사라진 줄 알고 원인을 알 수 없다. 이름과 「(찾을 수 없음)」이 보이면 고른 절차집이 지워졌거나 볼 수 없다는 것을 알 수 있다.
+- 기각: 저장된 절차집이 목록에 없을 때 빈 선택으로 보이는 안. 위 이유로 받지 않는다.

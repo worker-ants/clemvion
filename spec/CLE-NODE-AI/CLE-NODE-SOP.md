@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "a44486118235f33808a055d8099c9db71581e3a1f92071b5eb692a86da92b31a"
+content_hash: "b57cac6045ad1c0de42191a8caa71d38aedec0083631f85397c13a9967e0a6ab"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-JYXQTF"
 source_paths: []
-mirror_sha256: "9b03d24b62a9816e279fa333ca375cab7635faa4957f2d6a485ad4f898ca8c80"
-etag: "sha256-6dba8483ca48a6a07e2d91e75532b09df0228b9e33257536ceeae893eba29d31"
+mirror_sha256: "4ecc6aa6379c44bd31676d391c905d918f553ad2254a4fdf9359ad27faafb50e"
+etag: "sha256-62c7b71093a4452049e48bf288fdf846809c19ad60a6f3eb5799b80fa0b4039b"
 ---
-> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 출력 포트 · 종료 사유 값 구현. 실행 · 확인 카드와 선택지 · 출력 · 「절차 추적」 탭 · 그래프 경고 · 팔레트 도움말 · 사용자 가이드의 노드 선택 질문과 비교 표는 미구현)
+> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 실행 · 확인 카드와 선택지 · 출력 · 「절차 추적」 탭 · 그래프 경고 판정은 미구현)
 
 ## 개요
 
@@ -144,8 +144,8 @@ flowchart TD
 ### 등록
 
 - REQ-SOPNODE-001 WHEN 노드 카탈로그를 만들면 THE SYSTEM SHALL `sop_agent` 를 AI 카테고리에 표시 이름 「SOP 에이전트」와 부제 「정해 둔 절차대로 응대하고 처리합니다」로 올린다
-- REQ-SOPNODE-002 WHEN 노드 팔레트가 SOP 에이전트 도움말을 보여 주면 THE SYSTEM SHALL 영역 문서의 노드 선택 질문 네 개를 함께 보여 준다 (미구현)
-- REQ-SOPNODE-003 WHEN 사용자 가이드의 AI 노드 문서를 만들면 THE SYSTEM SHALL AI 에이전트와 SOP 에이전트의 비교 표와 노드 선택 질문 네 개를 싣는다 (미구현)
+- REQ-SOPNODE-002 WHEN 노드 팔레트가 SOP 에이전트 도움말을 보여 주면 THE SYSTEM SHALL 영역 문서의 노드 선택 질문 네 개를 함께 보여 준다
+- REQ-SOPNODE-003 WHEN 사용자 가이드의 AI 노드 문서를 만들면 THE SYSTEM SHALL AI 에이전트와 SOP 에이전트의 비교 표와 노드 선택 질문 네 개를 싣는다
 
 ### 설정과 포트
 
@@ -236,8 +236,10 @@ flowchart TD
 - `codebase/packages/ai-end-reason/` `SopAgentEndReason`
 - `codebase/frontend/src/lib/stores/execution-store.ts` 대기 표면, 확인 카드, 「절차 추적」 탭 (미구현)
 - `codebase/channel-web-chat/` 확인 카드 · 선택지 버튼 (미구현)
-- `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨 · 노드 경고 문구
-- `codebase/frontend/src/content/docs/02-nodes/ai.mdx` · `codebase/frontend/src/content/docs/02-nodes/ai.en.mdx` 필드 · 포트 · 캔버스 요약. 노드 선택 질문과 비교 표는 미구현
+- `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨 · 노드 경고 문구 · 그래프 경고 네 종의 한국어 문구(`GRAPH_WARNING_KO`)
+- `codebase/frontend/src/components/editor/palette/sop-agent-palette-help.tsx` · `codebase/frontend/src/components/editor/palette/palette-help-registry.ts` · `codebase/frontend/src/components/editor/palette/node-palette.tsx` 팔레트 도움말
+- 설정 화면은 수작업 폼 트랙이고 경로는 [트랙 배정 현황](../CLE-WF/CLE-WF-NODEPANEL-AUTOFORM.md#트랙-배정-현황)이 모은다. 절차집 목록은 `codebase/frontend/src/lib/api/procedure-books.ts` 로 읽는다
+- `codebase/frontend/src/content/docs/02-nodes/ai.mdx` · `codebase/frontend/src/content/docs/02-nodes/ai.en.mdx` 필드 · 포트 · 캔버스 요약, 노드 선택 질문, 비교 표, 설정 패널, Cafe24 첫 적용
 
 ## Rationale
 

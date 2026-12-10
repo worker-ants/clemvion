@@ -2,19 +2,19 @@
 id: "CLE-WF-NODEPANEL-AUTOFORM"
 title: "노드 포트와 설정 패널 — auto-form"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-NODEPANEL"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-NODEPANEL"]
 area: "CLE-WF"
-content_hash: "cdad2fc663076f8326c811cbf2fc7a3091c9efd4f40e3d0ceb82bc1786adba35"
+content_hash: "a1db400711c90de7e55fa8dd3671f30efc4c10ae1ca451a270d64a70d1f4e014"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-JYXQTF"
 source_paths: []
-mirror_sha256: "01ffa96ceed905b7edf730f68797f0b81e5fe32507e6f78e5c40b99f3606e1f1"
-etag: "sha256-0dd14a7b1000135ba2f63d8729591244348c4bc3105455136e12ca52037ab8c0"
+mirror_sha256: "aad9a4279c102408f00702c15ed60bf619a46a768f6ab428594af6a89eb65d1b"
+etag: "sha256-ee09af47903f57c8b834cbc2fac0cdc71a0df51875b18d61a998878dde5817a7"
 ---
 ## 개요
 
@@ -62,7 +62,7 @@ Settings 탭의 노드별 설정 폼은 두 트랙으로 그린다(`node-configs
 ## 트랙 배정 현황
 
 - **auto-form 으로 옮긴 노드**: `split`, `map`, `foreach`, `merge`, `carousel`, `ai_agent`, `text_classifier`, `information_extractor`
-- **수작업 폼에 남은 노드**(`OVERRIDE_REGISTRY` 기준): `manual_trigger`, `if_else`, `switch`, `loop`, `variable_declaration`, `variable_modification`, `parallel`, `filter`, `workflow`, `http_request`, `database_query`, `send_email`, `cafe24`, `makeshop`, `transform`, `code`, `table`, `chart`, `form`, `template`. 필드 사이 부수 효과(예: table 의 열·행 동기화)처럼 auto-form 이 표현하지 못하는 요구가 남은 노드들이다.
+- **수작업 폼에 남은 노드**(`OVERRIDE_REGISTRY` 기준): `manual_trigger`, `if_else`, `switch`, `loop`, `variable_declaration`, `variable_modification`, `parallel`, `filter`, `workflow`, `http_request`, `database_query`, `send_email`, `cafe24`, `makeshop`, `transform`, `code`, `table`, `chart`, `form`, `template`, `sop_agent`. 필드 사이 부수 효과(예: table 의 열·행 동기화)처럼 auto-form 이 표현하지 못하는 요구가 남은 노드들이다. `sop_agent` 는 연결 칸이 `integration-selector` 위젯이라 수작업 폼으로 그린다. 절차집을 고르면 비어 있는 연결 칸을 채우는 부수 효과도 있다.
 
 ## 구현 위치
 
@@ -79,6 +79,8 @@ Settings 탭의 노드별 설정 폼은 두 트랙으로 그린다(`node-configs
 결정일: 2026-06-10
 
 auto-form(SchemaForm, UiHint DSL, 위젯 레지스트리, override 레지스트리)은 구현이 먼저였고 여러 명세가 조각조각 인용해 왔다(Switch 의 `requiredWhen`, AI 에이전트 노드의 `visibleWhen`, AI 어시스턴트의 선택기 위젯 등). 이 문서를 시스템 전체의 기준으로 두고 두 트랙 전략, UiHint 어휘, 위젯 21종, 트랙 배정 현황을 한곳에서 관리한다. 노드 명세마다 프론트엔드 설정 UI 경로를 따로 적지 않고 이 문서의 구현 위치 한곳에 모은다. 유지 부담을 줄이려는 결정이다.
+
+- 이력: 2026-12-10 에 `sop_agent` 를 수작업 폼 트랙에 더했다. 연결 칸이 `integration-selector` 위젯이고 절차집을 고르면 빈 연결 칸을 채우는 필드 사이 부수 효과가 있어서다.
 
 ### R-3. 텍스트 분류기·정보 추출기 노드를 auto-form 으로 옮겼다
 
