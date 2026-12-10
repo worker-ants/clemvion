@@ -227,6 +227,20 @@ export const editor = {
   sharedRemoveRow: "행 제거",
   fieldHelpAriaLabel: "도움말",
   fieldHelpLearnMore: "자세히 보기 →",
+  // 노드 팔레트 항목 옆 도움말. 지금은 SOP 에이전트 노드에만 있다(CLE-SOP 「어느 노드를 쓸까」).
+  paletteHelp: {
+    ariaLabel: "{{name}} 도움말",
+    sopAgent: {
+      title: "어느 노드로 시작할까요?",
+      q1: "대화 끝에 주문 · 예약 · 계정 같은 상태가 바뀌나요?",
+      q2: "따라야 할 규정 문서(환불 기준, 승인 한도)가 있나요?",
+      q3: "처리한 이유를 나중에 설명해야 하나요?",
+      q4: "같은 요청에는 언제나 같은 처리를 해야 하나요?",
+      verdict:
+        "하나라도 「예」면 SOP 에이전트로 시작하세요. 모두 「아니요」면 AI 에이전트로 시작하는 편이 빨라요.",
+      docsAnchor: "#어느-노드로-시작할까요",
+    },
+  },
   assistantAriaLabel: "어시스턴트 응답",
   conversation: {
     viewInReferences: "참조 탭에서 보기",
