@@ -1,0 +1,69 @@
+/**
+ * 바인딩 응답 경로(`a.b[0].c`)를 다루는 도우미. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「응답 경로」,
+ * `CLE-SOP-BOOK-CHECK` 「바인딩 검사」의 `binding-path-not-in-example` · `binding-path-unverified`.
+ *
+ * 경로 문법은 저장 때 구조 검사({@link isValidResponsePath})가 이미 봤다. 여기서는 문법이 맞는 경로만 받는다.
+ */
+
+interface ResponsePathSegment {
+  key: string;
+  indexes: number[];
+}
+
+const SEGMENT_PATTERN = /^([^.[\]]+)((?:\[\d+\])*)$/;
+
+function parseResponsePath(path: string): ResponsePathSegment[] {
+  if (path === '') return [];
+  return path.split('.').map((segment) => {
+    const match = SEGMENT_PATTERN.exec(segment);
+    if (!match) throw new Error(`응답 경로 문법이 틀렸습니다: ${path}`);
+    const indexes = [...match[2].matchAll(/\[(\d+)\]/g)].map((m) =>
+      Number(m[1]),
+    );
+    return { key: match[1], indexes };
+  });
+}
+
+/**
+ * 응답 예시에서 경로를 찾는다. 빈 경로는 예시 전체다. 키가 있고 값이 `null` 이어도 찾은 것으로 본다.
+ * `null` 이나 스칼라 아래로는 더 내려가지 못한다.
+ */
+export function findResponsePath(
+  root: unknown,
+  path: string,
+): { found: true; value: unknown } | { found: false } {
+  let current: unknown = root;
+  for (const segment of parseResponsePath(path)) {
+    if (
+      current === null ||
+      typeof current !== 'object' ||
+      Array.isArray(current) ||
+      !Object.prototype.hasOwnProperty.call(current, segment.key)
+    ) {
+      return { found: false };
+    }
+    current = (current as Record<string, unknown>)[segment.key];
+    for (const index of segment.indexes) {
+      if (!Array.isArray(current) || index >= current.length) {
+        return { found: false };
+      }
+      current = current[index];
+    }
+  }
+  return { found: true, value: current };
+}
+
+/**
+ * 배열 첨자를 뺀 경로. Cafe24 응답 필드 목록(`responseFields`)은 배열 첨자 없이 점으로만 잇기 때문에
+ * 견주기 전에 바인딩 경로의 `[n]` 을 지운다(`CLE-C24-META` 「응답 필드」).
+ */
+export function stripResponsePathIndexes(path: string): string {
+  return path.replace(/\[\d+\]/g, '');
+}
+
+/** 목록 경로와 항목 안 경로를 잇는다. 어느 한쪽이 빈 경로면 다른 쪽이 그대로 결과다. */
+export function joinResponsePath(base: string, relative: string): string {
+  if (base === '') return relative;
+  if (relative === '') return base;
+  return `${base}.${relative}`;
+}

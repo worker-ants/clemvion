@@ -1,6 +1,7 @@
 /**
  * 절차집 정의 형식 · 정규화 · YAML 가져오기와 내보내기. NestJS 에 기대지 않는 순수 모듈이다.
- * 근거: NERV `CLE-SOP-BOOK-SCHEMA`. 승인 검증(`CLE-SOP-BOOK-CHECK`)의 정의 검사와 컴파일도 여기 있고 둘 다 정규형을 입력으로 받는다.
+ * 근거: NERV `CLE-SOP-BOOK-SCHEMA`. 승인 검증(`CLE-SOP-BOOK-CHECK`)의 정의 검사 · 바인딩 검사와 컴파일도 여기 있고 모두 정규형을 입력으로 받는다.
+ * 바인딩 검사의 서버 메타데이터 구현(`procedure-book-binding-metadata.ts`)은 통합 노드 모듈을 가져오므로 여기서 내보내지 않는다.
  */
 export {
   ACQUIRE_KEYWORDS,
@@ -50,9 +51,26 @@ export {
   PROCEDURE_BOOK_RESERVED_IDS,
 } from './procedure-book-compile';
 export {
+  checkProcedureBook,
   checkProcedureBookDefinition,
+  type ProcedureBookCheckOptions,
   type ProcedureBookDefinitionCheckOptions,
 } from './procedure-book-check';
+export {
+  type BindingCheckErrorCode,
+  type BindingCheckWarningCode,
+  checkProcedureBookBindings,
+  PROCEDURE_BOOK_BINDING_CHECK_ERRORS,
+  PROCEDURE_BOOK_BINDING_CHECK_WARNINGS,
+} from './procedure-book-check-bindings';
+export type {
+  BindingOperationConstraint,
+  BindingOperationField,
+  BindingOperationFieldType,
+  BindingOperationInfo,
+  BindingOperationLookup,
+  BindingOperationService,
+} from './procedure-book-binding-operations';
 export {
   PRINCIPAL_USER_ID_PARAM,
   SOP_PRINCIPAL_ROLES,
