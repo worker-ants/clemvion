@@ -356,11 +356,18 @@ async function buildCard(
     procedureId: procedure.id,
     actionId: pending.id,
     version: pending.version,
-    state: 'shown',
+    state: 'requested',
   });
 }
 
 /* ─────────── 카드 응답 ─────────── */
+
+/** 카드 응답 결정 → `confirm.state`(`CLE-SOP-EVAL-TRACE` 「이벤트 종류와 필드」). */
+const CONFIRM_TRACE_STATE = {
+  confirm: 'confirmed',
+  cancel: 'cancelled',
+  modify: 'modified',
+} as const;
 
 export type SopCardResponseResult =
   'execute' | 'blocked' | 'reacquire' | 'moved' | 'ended';
@@ -395,7 +402,7 @@ export async function respondToCard(
     procedureId: procedure.id,
     actionId: pending.id,
     version: pending.version,
-    state: input.decision,
+    state: CONFIRM_TRACE_STATE[input.decision],
   });
   if (input.decision === 'cancel') {
     item.pendingAction = null;

@@ -53,6 +53,7 @@ import { WorkflowTestDataset } from './modules/workflow-test-datasets/entities/w
 import { ProcedureBook } from './modules/sop/procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from './modules/sop/procedure-books/entities/procedure-book-version.entity';
 import { SopToolLedgerEntry } from './modules/sop/tool/sop-tool-call.entity';
+import { SopTraceEventEntry } from './modules/sop/trace/sop-trace-event.entity';
 
 const REQUIRED_ENTITIES = [
   User,
@@ -100,6 +101,7 @@ const REQUIRED_ENTITIES = [
   ProcedureBook,
   ProcedureBookVersion,
   SopToolLedgerEntry,
+  SopTraceEventEntry,
 ];
 
 describe('AppModule — root entities registration guard', () => {
