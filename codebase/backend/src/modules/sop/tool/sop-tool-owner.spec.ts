@@ -1,8 +1,10 @@
-import type { ProcedureBookTool } from '../book';
+import type { ProcedureBookBinding, ProcedureBookTool } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
 import {
   effectivePrincipal,
+  CAFE24_CLAIM_CREATE_OPERATIONS,
   findBindingConflict,
+  findServiceConflict,
   ownerCheckArgs,
   ownerMatchesAt,
   ownerResultForRows,
@@ -264,5 +266,107 @@ describe('ownerResultForRows', () => {
 
   it('견준 행이 없으면 null 이다', () => {
     expect(ownerResultForRows(0, 0)).toBeNull();
+  });
+});
+
+describe('findServiceConflict', () => {
+  const makeshopRead = {
+    service: 'makeshop',
+    operation: 'get-product',
+    params: { uids: ['$input.productId'] },
+  } as ProcedureBookBinding;
+  const cafe24Read = {
+    service: 'cafe24',
+    operation: 'product_get',
+    params: { product_no: '$input.productId' },
+  } as ProcedureBookBinding;
+  const readTool = makeTool({ input: { productId: { kind: 'string' } } });
+
+  it('HTTP 바인딩에는 서비스 줄이 없다', () => {
+    expect(
+      findServiceConflict(
+        makeTool({ type: 'create', access: 'owner' }),
+        httpGet as ProcedureBookBinding,
+        true,
+      ),
+    ).toBeNull();
+  });
+
+  it('소유자 확인이 없는 읽기 계약의 읽기 operation 은 통과한다', () => {
+    expect(findServiceConflict(readTool, makeshopRead, false)).toBeNull();
+    expect(findServiceConflict(readTool, cafe24Read, false)).toBeNull();
+  });
+
+  it.each([
+    ['access: owner', makeTool({ access: 'owner' }), makeshopRead],
+    ['owner.path', readTool, { ...makeshopRead, owner: { path: 'member_id' } }],
+    [
+      '$principal.userId 를 쓰는 입력',
+      readTool,
+      { ...makeshopRead, params: { userids: ['$principal.userId'] } },
+    ],
+  ])('MakeShop 바인딩의 %s 는 makeshop-owner 다', (_label, tool, binding) => {
+    expect(
+      findServiceConflict(tool, binding as ProcedureBookBinding, false),
+    ).toBe('makeshop-owner');
+  });
+
+  it('MakeShop 바인딩의 쓰기 계약과 쓰기 operation 은 makeshop-write 다', () => {
+    expect(
+      findServiceConflict(makeTool({ type: 'update' }), makeshopRead, false),
+    ).toBe('makeshop-write');
+    expect(findServiceConflict(readTool, makeshopRead, true)).toBe(
+      'makeshop-write',
+    );
+  });
+
+  it.each([
+    ['access: owner', makeTool({ access: 'owner' }), cafe24Read],
+    ['owner.check', readTool, { ...cafe24Read, owner: { check: 'x' } }],
+    [
+      '$principal.userId',
+      readTool,
+      { ...cafe24Read, params: { member_id: '$principal.userId' } },
+    ],
+  ])(
+    'Cafe24 바인딩의 %s 는 출처 확인이 붙을 때까지 막는다',
+    (_label, tool, binding) => {
+      expect(
+        findServiceConflict(tool, binding as ProcedureBookBinding, false),
+      ).toBe('cafe24-owner-closed');
+    },
+  );
+
+  it('Cafe24 쓰기 계약과 쓰기 operation 은 429 재전송 끄기가 붙을 때까지 막는다', () => {
+    const write = {
+      service: 'cafe24',
+      operation: 'product_update',
+    } as ProcedureBookBinding;
+    expect(findServiceConflict(makeTool({ type: 'update' }), write, true)).toBe(
+      'cafe24-write-closed',
+    );
+    expect(findServiceConflict(readTool, write, true)).toBe(
+      'cafe24-write-closed',
+    );
+    expect(
+      findServiceConflict(makeTool({ type: 'create' }), cafe24Read, false),
+    ).toBe('cafe24-write-closed');
+  });
+
+  it.each([...CAFE24_CLAIM_CREATE_OPERATIONS])(
+    'Cafe24 클레임 생성 operation %s 는 쓰기와 따로 막는다',
+    (operation) => {
+      expect(
+        findServiceConflict(
+          makeTool({ type: 'create' }),
+          { service: 'cafe24', operation } as ProcedureBookBinding,
+          true,
+        ),
+      ).toBe('cafe24-claim-create-closed');
+    },
+  );
+
+  it('클레임 생성 operation 은 여섯이다', () => {
+    expect(CAFE24_CLAIM_CREATE_OPERATIONS.size).toBe(6);
   });
 });

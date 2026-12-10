@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "b2de13dbbd8d1a5c14215371cda86085fcf7a4787c6c3f52536034cc25e72a58"
+content_hash: "4117d2358059f013a0869b7bfcc8718f789023b7799714c72972ad177da75ef9"
 read_as: "approved_fallback"
 task: "CLE-T-B8WSZJ"
 source_paths: []
-mirror_sha256: "7f69335f04dc2adc57c237e0192092af6739bdc7ea7a2d9c0aeb92ee30df3963"
-etag: "sha256-e2795e47be669de6a53c99b1181711859173d882b8f807f66e05932a086a2925"
+mirror_sha256: "58a4fa4dec425ac226d22c12e0067929bbe2df4e7195a0b06f281b6fa0ac94a0"
+etag: "sha256-9b78f03da431787b51397d42f92a810175c5f1177850464b8cb60bc24f448c8c"
 ---
 ## 개요
 
@@ -316,6 +316,16 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 - 검색어 임베딩을 만들지 못하면 `unavailable`(`SOP_TOOL_SEARCH_UNAVAILABLE`)이다.
 - 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 쓸 수 없으면 `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)다.
 - 입력 신호가 시한으로 끊기면 `unavailable`(`SOP_TOOL_TIMEOUT`)이다.
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/tool/http-binding.ts` (HTTP 바인딩)
+- `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 입력 풀이)
+- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인)
+- `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (MakeShop 제한, 아직 열지 않은 Cafe24 경로)
+- `codebase/backend/test/sop-tool-shop.e2e-spec.ts`
+
+Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인 · 안내 문서 검색은 아직 구현하지 않았다.
 
 ## Rationale
 

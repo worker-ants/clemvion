@@ -1,9 +1,16 @@
 import { NotFoundException } from '@nestjs/common';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
-import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
+import {
+  isOpFailure,
+  type OpFailure,
+} from '../../../nodes/integration/_ops/integration-ops.types';
 import type { Integration } from '../../integrations/entities/integration.entity';
 import type { IntegrationsService } from '../../integrations/integrations.service';
-import type { CompiledProcedureBook, ProcedureBookTool } from '../book';
+import type {
+  CompiledProcedureBook,
+  ProcedureBookBinding,
+  ProcedureBookTool,
+} from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolContracts } from './sop-tool-contracts';
@@ -59,7 +66,13 @@ function setup(tools: ProcedureBookTool[] = [lookupTool, returnTool]) {
     ontology: { classes: [{ identifier: 'orderId' }] },
   } as unknown as CompiledProcedureBook;
   const contracts = { find: jest.fn().mockResolvedValue(compiled) };
-  const ops = { run: jest.fn() };
+  // operation 메타데이터 · 권한 범위 판정은 실제 실행 층 것을 쓴다. 보내기(`run`)만 가짜다.
+  const realOps = new IntegrationOps();
+  const ops = {
+    run: jest.fn(),
+    describe: jest.fn(realOps.describe.bind(realOps)),
+    scopeStatus: jest.fn(realOps.scopeStatus.bind(realOps)),
+  };
   const integrations = {
     getForExecution: jest.fn().mockResolvedValue(integration),
   };
@@ -228,10 +241,10 @@ describe('SopToolExecutor — step 1 to 3 failures', () => {
     });
   });
 
-  it('blocks Cafe24 bindings until they are implemented', async () => {
+  it('returns BINDING_INVALID for an operation the exec layer does not know', async () => {
     const tool = makeTool({
       id: 'c',
-      binding: { service: 'cafe24', operation: 'orders_get' },
+      binding: { service: 'cafe24', operation: 'no_such_operation' },
     } as Partial<ProcedureBookTool>);
     const { executor, ops } = setup([tool]);
     const result = await executor.call(
@@ -1294,6 +1307,401 @@ describe('SopToolExecutor — ownership', () => {
         code: 'SOP_TOOL_NOT_FOUND',
         owner: { result: 'no_principal' },
       });
+    });
+  });
+});
+
+describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
+  const cafe24Integration = {
+    id: 'int-c',
+    name: 'Mall',
+    serviceType: 'cafe24',
+    status: 'connected',
+    credentials: { scopes: ['mall.read_product'] },
+  } as unknown as Integration;
+
+  const makeshopIntegration = {
+    id: 'int-m',
+    name: 'Shop',
+    serviceType: 'makeshop',
+    status: 'connected',
+    // MakeShop 은 권한 범위를 보지 않는다. 빈 목록이어도 보낸다.
+    credentials: { scopes: [] },
+  } as unknown as Integration;
+
+  const productLookup = makeTool({
+    id: 'product_lookup',
+    input: { productNo: { kind: 'string' } },
+    output: { name: { kind: 'string' } },
+    binding: {
+      service: 'cafe24',
+      operation: 'product_get',
+      params: { product_no: '$input.productNo' },
+      output: { name: 'product.product_name' },
+    },
+  } as Partial<ProcedureBookTool>);
+
+  const makeshopProducts = makeTool({
+    id: 'makeshop_products',
+    input: {
+      productId: { kind: 'string' },
+      extraId: { kind: 'string', optional: true },
+    },
+    output: { count: { kind: 'string' } },
+    binding: {
+      service: 'makeshop',
+      operation: 'get-product',
+      params: { uids: ['$input.productId', '$input.extraId'] },
+      output: { count: 'count' },
+    },
+  } as Partial<ProcedureBookTool>);
+
+  const connections = {
+    cafe24: { integrationId: 'int-c', fromExpression: false, mallId: 'mall' },
+    makeshop: { integrationId: 'int-m', fromExpression: false },
+  };
+
+  /** 실행 층이 돌려준 Cafe24 · MakeShop 응답. 본문은 클라이언트가 읽은 값 그대로다. */
+  function respondData(body: unknown, status = 200) {
+    return { kind: 'response', status, body, meta: {}, durationMs: 1 };
+  }
+
+  /** `acquire` 를 부르고 연결을 얻으면 `body` 로 응답하는 실행 층. */
+  function sendAfterAcquire(body: unknown) {
+    return async (
+      _t: unknown,
+      _c: unknown,
+      acquire: () => Promise<unknown>,
+    ) => {
+      const got = await acquire();
+      if (isOpFailure(got)) return got;
+      return respondData(body);
+    };
+  }
+
+  function shopSetup(tools: ProcedureBookTool[], target: Integration) {
+    const ctx = setup(tools);
+    ctx.integrations.getForExecution.mockResolvedValue(target);
+    return ctx;
+  }
+
+  it('sends a Cafe24 read as an operation call and maps the response body', async () => {
+    const { executor, ops } = shopSetup([productLookup], cafe24Integration);
+    ops.run.mockImplementation(
+      sendAfterAcquire({ product: { product_name: 'Mug', price: '10.00' } }),
+    );
+    const result = await executor.call(
+      call({
+        contractId: 'product_lookup',
+        args: args({ productNo: '7' }),
+        connections,
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      output: { name: 'Mug' },
+      effect: 'read',
+      calls: [
+        {
+          purpose: 'main',
+          contractId: 'product_lookup',
+          service: 'cafe24',
+          operation: 'product_get',
+          outcome: 'response',
+          status: 200,
+        },
+      ],
+    });
+    expect(ops.run).toHaveBeenCalledTimes(1);
+    // 페이지 인자를 넣지 않는다. 쓰기 선언도 없다.
+    expect(ops.run.mock.calls[0][0]).toEqual({
+      service: 'cafe24',
+      operationId: 'product_get',
+      params: { product_no: '7' },
+    });
+    expect(ops.scopeStatus).toHaveBeenCalledWith(
+      cafe24Integration,
+      'cafe24',
+      'product_get',
+    );
+  });
+
+  it('sends a Cafe24 call when the connection has no scope list', async () => {
+    const { executor, ops } = shopSetup([productLookup], {
+      ...cafe24Integration,
+      credentials: {},
+    } as unknown as Integration);
+    ops.run.mockImplementation(
+      sendAfterAcquire({ product: { product_name: 'Mug' } }),
+    );
+    const result = await executor.call(
+      call({
+        contractId: 'product_lookup',
+        args: args({ productNo: '7' }),
+        connections,
+      }),
+    );
+    expect(result).toMatchObject({ ok: true, output: { name: 'Mug' } });
+  });
+
+  it('stops a Cafe24 call whose scope is missing with SCOPE_MISSING and no sourceCode', async () => {
+    const { executor, ops, ledger } = shopSetup([productLookup], {
+      ...cafe24Integration,
+      credentials: { scopes: ['mall.read_order'] },
+    } as unknown as Integration);
+    const sent = jest.fn();
+    ops.run.mockImplementation(
+      async (_t: unknown, _c: unknown, acquire: () => Promise<unknown>) => {
+        const got = await acquire();
+        if (isOpFailure(got)) return got;
+        sent();
+        return respondData({});
+      },
+    );
+    const result = await executor.call(
+      call({
+        contractId: 'product_lookup',
+        args: args({ productNo: '7' }),
+        connections,
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      errorClass: 'auth',
+      code: 'SOP_TOOL_SCOPE_MISSING',
+    });
+    expect(result).not.toHaveProperty('sourceCode');
+    expect(sent).not.toHaveBeenCalled();
+    // 읽기 호출이라 호출 기록을 만들지 않는다.
+    expect(ledger.start).not.toHaveBeenCalled();
+    expect(result.calls).toEqual([
+      expect.objectContaining({
+        outcome: 'failed',
+        code: 'SOP_TOOL_SCOPE_MISSING',
+      }),
+    ]);
+  });
+
+  it('resolves array inputs per leaf and does not check MakeShop scopes', async () => {
+    const { executor, ops } = shopSetup(
+      [makeshopProducts],
+      makeshopIntegration,
+    );
+    ops.run.mockImplementation(sendAfterAcquire({ count: '1', list: [] }));
+    const result = await executor.call(
+      call({
+        contractId: 'makeshop_products',
+        args: args({ productId: 'P-1' }),
+        connections,
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      output: { count: '1' },
+      calls: [
+        expect.objectContaining({
+          service: 'makeshop',
+          operation: 'get-product',
+        }),
+      ],
+    });
+    expect(ops.run.mock.calls[0][0]).toEqual({
+      service: 'makeshop',
+      operationId: 'get-product',
+      params: { uids: ['P-1'] },
+    });
+    expect(ops.scopeStatus).not.toHaveBeenCalled();
+  });
+
+  it('maps an empty operation body from an empty object', async () => {
+    const tool = makeTool({
+      ...productLookup,
+      output: { name: { kind: 'string', optional: true } },
+    } as Partial<ProcedureBookTool>);
+    const { executor, ops } = shopSetup([tool], cafe24Integration);
+    ops.run.mockImplementation(sendAfterAcquire(null));
+    const result = await executor.call(
+      call({
+        contractId: 'product_lookup',
+        args: args({ productNo: '7' }),
+        connections,
+      }),
+    );
+    expect(result).toMatchObject({ ok: true, output: {} });
+  });
+
+  it('returns BINDING_INVALID without a call for a kind mismatch on an array input', async () => {
+    const tool = makeTool({
+      ...makeshopProducts,
+      binding: {
+        service: 'makeshop',
+        operation: 'get-product',
+        params: { uids: '$input.productId' },
+        output: { count: 'count' },
+      },
+    } as Partial<ProcedureBookTool>);
+    const { executor, ops } = shopSetup([tool], makeshopIntegration);
+    const result = await executor.call(
+      call({
+        contractId: 'makeshop_products',
+        args: args({ productId: 'P-1' }),
+        connections,
+      }),
+    );
+    expect(failureOf(result)).toEqual({
+      errorClass: 'auth',
+      code: 'SOP_TOOL_BINDING_INVALID',
+    });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('turns an exec-layer missing field into INVALID_INPUT', async () => {
+    const { executor, ops } = shopSetup([productLookup], cafe24Integration);
+    ops.run.mockResolvedValue({
+      kind: 'failed',
+      code: 'CAFE24_MISSING_FIELDS',
+      message: 'missing product_no',
+      requestSent: false,
+      timedOut: false,
+    });
+    const result = await executor.call(
+      call({
+        contractId: 'product_lookup',
+        args: args({}),
+        connections,
+      }),
+    );
+    expect(failureOf(result).code).toBe('SOP_TOOL_INVALID_INPUT');
+  });
+
+  describe('combinations the executor refuses before any call', () => {
+    const makeshopRead = makeshopProducts.binding as ProcedureBookBinding;
+    const cafe24Read = productLookup.binding as ProcedureBookBinding;
+
+    it.each<[string, Partial<ProcedureBookTool>]>([
+      [
+        'MakeShop with access: owner',
+        { access: 'owner', binding: { ...makeshopRead, owner: { path: 'x' } } },
+      ],
+      [
+        'MakeShop with owner.path on a public contract',
+        { binding: { ...makeshopRead, owner: { path: 'list[0].userid' } } },
+      ],
+      [
+        'MakeShop with $principal.userId',
+        {
+          binding: {
+            service: 'makeshop',
+            operation: 'get-user',
+            params: { userids: ['$principal.userId'] },
+            output: {},
+          } as ProcedureBookBinding,
+        },
+      ],
+      ['MakeShop write contract', { type: 'update', binding: makeshopRead }],
+      [
+        'MakeShop read contract on a state-changing GET',
+        {
+          binding: {
+            service: 'makeshop',
+            operation: 'get-cart_free_config-update',
+            output: {},
+          } as ProcedureBookBinding,
+        },
+      ],
+      [
+        'Cafe24 with access: owner',
+        { access: 'owner', binding: { ...cafe24Read, owner: { path: 'x' } } },
+      ],
+      [
+        'Cafe24 with $principal.userId',
+        {
+          binding: {
+            ...cafe24Read,
+            params: { product_no: '$principal.userId' },
+          } as ProcedureBookBinding,
+        },
+      ],
+      [
+        'Cafe24 write',
+        {
+          type: 'update',
+          binding: {
+            service: 'cafe24',
+            operation: 'product_update',
+            params: { product_no: '$input.productNo' },
+            output: {},
+          } as ProcedureBookBinding,
+        },
+      ],
+      [
+        'Cafe24 claim create',
+        {
+          type: 'create',
+          binding: {
+            service: 'cafe24',
+            operation: 'returnrequests_create',
+            output: {},
+          } as ProcedureBookBinding,
+        },
+      ],
+    ])('%s', async (_label, overrides) => {
+      const tool = makeTool({
+        id: 'shop_tool',
+        // 바인딩이 쓰는 입력을 모두 둔다. 다른 결함으로 막혀 조합 확인을 거치지 않으면 이 테스트가 빈 검증이 된다.
+        input: {
+          productNo: { kind: 'string' },
+          productId: { kind: 'string' },
+          extraId: { kind: 'string', optional: true },
+        },
+        output: {},
+        ...overrides,
+      } as Partial<ProcedureBookTool>);
+      const { executor, ops, integrations, ledger } = shopSetup(
+        [tool],
+        cafe24Integration,
+      );
+      const result = await executor.call(
+        call({
+          contractId: 'shop_tool',
+          args: args({ productNo: '7', productId: 'P-1' }),
+          connections,
+          actionKey,
+        }),
+      );
+      expect(failureOf(result)).toEqual({
+        errorClass: 'auth',
+        code: 'SOP_TOOL_BINDING_INVALID',
+      });
+      expect(ops.run).not.toHaveBeenCalled();
+      expect(integrations.getForExecution).not.toHaveBeenCalled();
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('reports a missing principal before the MakeShop combination', async () => {
+      const tool = makeTool({
+        ...makeshopProducts,
+        binding: {
+          service: 'makeshop',
+          operation: 'get-user',
+          params: { userids: ['$principal.userId'] },
+          output: {},
+        },
+      } as Partial<ProcedureBookTool>);
+      const { executor, ops } = shopSetup([tool], makeshopIntegration);
+      const result = await executor.call(
+        call({
+          contractId: 'makeshop_products',
+          args: args({ productId: 'P-1' }),
+          principal: null,
+          connections,
+        }),
+      );
+      expect(result).toMatchObject({
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { result: 'no_principal' },
+      });
+      expect(ops.run).not.toHaveBeenCalled();
     });
   });
 });
