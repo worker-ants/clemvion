@@ -130,8 +130,9 @@ export class SopToolLedger {
   }
 
   /**
-   * 기록을 끝맺는다. 쓰지 못하면 서버 에러 로그만 남긴다. 기록은 `started` 로 남고 같은 실행 키로 다시 부르면
-   * `unknown_outcome` 이다.
+   * 기록을 끝맺는다. 쓰지 못하면 서버 에러 로그만 남긴다(`CLE-SOP-TOOL-CALL` 「보낸 뒤」). 기록은 `started` 로 남아
+   * 같은 실행 키로 다시 부르면 `start()` 가 `already_started` 를 돌려주고, 실행기는 `SOP_TOOL_ALREADY_STARTED`(분류
+   * `unknown_outcome`)로 답한다.
    */
   async finish(
     id: string,

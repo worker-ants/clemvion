@@ -104,6 +104,19 @@ describe('SopToolLedger.start', () => {
     repo.update.mockResolvedValue({ affected: 0 });
     expect(await ledger.start(input)).toEqual({ kind: 'already_started' });
   });
+
+  it('reports unavailable when the restart update fails', async () => {
+    const { ledger, repo } = setup();
+    repo.findOne.mockResolvedValue({ id: 'l-0', state: 'not_executed' });
+    repo.update.mockRejectedValue(pgError('57P01'));
+    expect(await ledger.start(input)).toEqual({ kind: 'unavailable' });
+  });
+
+  it('reports unavailable when the insert returns no id', async () => {
+    const { ledger, repo } = setup();
+    repo.insert.mockResolvedValue({ identifiers: [] });
+    expect(await ledger.start(input)).toEqual({ kind: 'unavailable' });
+  });
 });
 
 describe('SopToolLedger.finish', () => {

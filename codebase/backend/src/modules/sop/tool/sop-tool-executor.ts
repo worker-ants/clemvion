@@ -46,6 +46,19 @@ import {
   type ValueExpressionContext,
 } from './value-expression';
 
+/** 주 호출 하나를 보내는 데 필요한 값. 3단계까지 정한 것을 5 · 6단계와 연결 얻기가 함께 쓴다. */
+interface MainCallPlan {
+  tool: ProcedureBookTool;
+  binding: HttpBinding;
+  target: HttpOpTarget;
+  ctx: OpContext;
+  operation: string;
+  write: boolean;
+  ledgerId: string | null;
+  integrationId: string;
+  fromExpression: boolean;
+}
+
 /**
  * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)으로 부른다.
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
@@ -72,6 +85,12 @@ export class SopToolExecutor {
     private readonly ledger: SopToolLedger,
   ) {}
 
+  /**
+   * 도구 계약 하나를 부른다.
+   *
+   * @returns 성공 또는 분류된 실패. 계약 · 연결 · 호출 기록의 문제와 시한 초과도 실패 결과로 돌려준다.
+   * @throws 신호가 시한이 아닌 이유로 끊기면 그 중단 이유. 주 호출을 실행 층에 넘긴 뒤라면 호출 기록은 `started` 로 남는다.
+   */
   async call(call: SopToolCall): Promise<SopToolResult> {
     const run = new ToolRun(call);
     try {
@@ -226,9 +245,11 @@ export class SopToolExecutor {
     if (ledgerId !== null) {
       await (result.ok
         ? this.ledger.finish(ledgerId, 'succeeded', { output: result.output })
-        : this.ledger.finish(ledgerId, ledgerStateForFailure(result), {
-            errorCode: result.code,
-          }));
+        : this.ledger.finish(
+            ledgerId,
+            ledgerStateForFailure(result, run.mainAnswered()),
+            { errorCode: result.code },
+          ));
     }
     return result;
   }
@@ -237,17 +258,7 @@ export class SopToolExecutor {
   private async callMain(
     call: SopToolCall,
     run: ToolRun,
-    main: {
-      tool: ProcedureBookTool;
-      binding: HttpBinding;
-      target: HttpOpTarget;
-      ctx: OpContext;
-      operation: string;
-      write: boolean;
-      ledgerId: string | null;
-      integrationId: string;
-      fromExpression: boolean;
-    },
+    main: MainCallPlan,
   ): Promise<SopToolResult> {
     const { tool, binding, target, ctx, operation, write, ledgerId } = main;
     // 실행 층에 넘기기 전의 중단은 보내지 않은 것이 확실하다.
@@ -335,11 +346,7 @@ export class SopToolExecutor {
    */
   private async acquire(
     call: SopToolCall,
-    main: {
-      binding: HttpBinding;
-      integrationId: string;
-      fromExpression: boolean;
-    },
+    main: Pick<MainCallPlan, 'binding' | 'integrationId' | 'fromExpression'>,
   ): Promise<Integration | OpFailure> {
     try {
       const integration = await this.integrations.getForExecution(
@@ -400,6 +407,13 @@ class ToolRun {
   readonly calls: SopToolCallRecord[] = [];
 
   constructor(private readonly call: SopToolCall) {}
+
+  /** 주 호출이 성공 응답을 받았는가. 그 뒤의 실패는 상대가 처리했을 수 있다. */
+  mainAnswered(): boolean {
+    return this.calls.some(
+      (record) => record.purpose === 'main' && record.outcome === 'response',
+    );
+  }
 
   /** 신호가 끊겼으면 시한은 `DeadlineReached`, 그 밖의 중단은 중단 이유를 던진다. */
   checkSignal(): void {

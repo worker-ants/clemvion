@@ -552,6 +552,21 @@ describe('SopToolExecutor — write calls', () => {
     });
   });
 
+  it('finishes unknown when the response mapping fails after a success response', async () => {
+    const malformed = makeTool({
+      ...returnTool,
+      binding: { ...returnTool.binding!, output: { returnId: 'items[' } },
+    });
+    const { executor, ops, ledger } = setup([lookupTool, malformed]);
+    ops.run.mockResolvedValue(respond({ id: 'r-1' }, 201));
+    expect(failureOf(await executor.call(writeCall())).code).toBe(
+      'SOP_TOOL_BINDING_INVALID',
+    );
+    expect(ledger.finish).toHaveBeenCalledWith('l-1', 'unknown', {
+      errorCode: 'SOP_TOOL_BINDING_INVALID',
+    });
+  });
+
   it('leaves the record started when the exec layer throws a cancellation', async () => {
     const { executor, ops, ledger } = setup();
     ops.run.mockRejectedValue(new DOMException('cancel', 'AbortError'));

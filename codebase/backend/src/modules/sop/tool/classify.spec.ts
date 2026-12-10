@@ -124,16 +124,25 @@ describe('classifyOpFailure', () => {
 describe('ledgerStateForFailure', () => {
   it('keeps unknown for unknown outcome and output mismatch', () => {
     expect(
-      ledgerStateForFailure(sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME')),
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME'), false),
     ).toBe('unknown');
     expect(
-      ledgerStateForFailure(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH')),
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'), false),
     ).toBe('unknown');
-    expect(ledgerStateForFailure(sopToolFailure('SOP_TOOL_REJECTED'))).toBe(
-      'not_executed',
-    );
-    expect(ledgerStateForFailure(sopToolFailure('SOP_TOOL_TIMEOUT'))).toBe(
-      'not_executed',
-    );
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_REJECTED'), false),
+    ).toBe('not_executed');
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_TIMEOUT'), false),
+    ).toBe('not_executed');
+  });
+
+  it('keeps unknown for any failure after the main call got a success response', () => {
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_BINDING_INVALID'), true),
+    ).toBe('unknown');
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_BINDING_INVALID'), false),
+    ).toBe('not_executed');
   });
 });

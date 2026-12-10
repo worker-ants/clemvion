@@ -60,6 +60,8 @@ interface Hit {
 /** 가짜 쇼핑몰. 주문은 회원마다 나뉘고 남의 주문은 없는 주문과 같은 404 다. */
 function startShop(): Promise<{ server: Server; hits: Hit[]; origin: string }> {
   const hits: Hit[] = [];
+  // `ONCE-409` 는 처음 한 번만 409 로 거절하고 그 뒤로는 늦게 받는다.
+  let once409Seen = false;
   const orders: Record<string, { member: string; status: string }> = {
     'A-1': { member: 'member-1', status: 'paid' },
     'A/100': { member: 'member-1', status: 'shipped' },
@@ -111,7 +113,14 @@ function startShop(): Promise<{ server: Server; hits: Hit[]; origin: string }> {
           send(409, { error: 'conflict' });
           return;
         }
-        if (id === 'SLOW') await new Promise((r) => setTimeout(r, 300));
+        if (id === 'ONCE-409' && !once409Seen) {
+          once409Seen = true;
+          send(409, { error: 'conflict' });
+          return;
+        }
+        if (id === 'SLOW' || id === 'ONCE-409') {
+          await new Promise((r) => setTimeout(r, 300));
+        }
         send(201, { id: `R-${id}`, internal: 'not copied' });
         return;
       }
@@ -589,6 +598,23 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
     ]);
     await executor.call(returnCall('FAIL-409', 'p-409'));
     expect(shop.hits).toHaveLength(2);
+  });
+
+  it('lets only one of two concurrent calls restart a not_executed record', async () => {
+    const first = failure(
+      await executor.call(returnCall('ONCE-409', 'p-restart')),
+    );
+    expect(first.errorClass).toBe('rejected');
+    const results = await Promise.all([
+      executor.call(returnCall('ONCE-409', 'p-restart')),
+      executor.call(returnCall('ONCE-409', 'p-restart')),
+    ]);
+    expect(shop.hits).toHaveLength(2);
+    const codes = results.map((r) => (r.ok ? 'ok' : r.code)).sort();
+    expect(codes).toEqual(['SOP_TOOL_ALREADY_STARTED', 'ok']);
+    expect(await ledgerRows('p-restart')).toEqual([
+      { state: 'succeeded', output: { returnId: 'R-ONCE-409' } },
+    ]);
   });
 
   it('answers a dry-run write with the mock output without sending or recording', async () => {

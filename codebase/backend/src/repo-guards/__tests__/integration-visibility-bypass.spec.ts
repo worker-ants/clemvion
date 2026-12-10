@@ -33,6 +33,9 @@ const EXECUTION_CALLERS = [
   'codebase/backend/src/nodes/ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.ts',
   'codebase/backend/src/nodes/ai/ai-agent/tool-providers/makeshop-mcp-tool-provider.ts',
   'codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts',
+  // SOP 도구 실행기. SOP 노드 runner 가 넘긴 `nodeId` 와 연결 맵의 표현식 여부(`connections[service].fromExpression`)로
+  // `use` 를 만든다. 실행 중 노드에서만 불리고 사용자 요청 경로에서는 닿지 않는다(NERV `CLE-SOP-TOOL-STEPS` 「연결 얻기」).
+  'codebase/backend/src/modules/sop/tool/sop-tool-executor.ts',
 ];
 
 describe('통합 가시성 판정을 거치지 않는 경로', () => {

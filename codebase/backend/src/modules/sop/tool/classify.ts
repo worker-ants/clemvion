@@ -97,10 +97,17 @@ export function classifyOpFailure(
   return sopToolFailure(codeWithoutStatus(failure.code), { sourceCode });
 }
 
-/** 시작 기록을 넣은 뒤 끝난 실패의 기록 상태(`CLE-SOP-TOOL-CALL` 「보낸 뒤」). */
+/**
+ * 시작 기록을 넣은 뒤 끝난 실패의 기록 상태(`CLE-SOP-TOOL-CALL` 「보낸 뒤」).
+ *
+ * `not_executed` 는 상대가 주 호출을 처리하지 않았다고 판단한 기록이다. `answered` 는 주 호출이 성공 응답을 받았다는
+ * 뜻이라 그 뒤의 실패(응답 매핑의 바인딩 오류 등)는 분류와 상관없이 `unknown` 으로 둔다. 상대가 처리했을 수 있다.
+ */
 export function ledgerStateForFailure(
   failure: SopToolFailure,
+  answered: boolean,
 ): 'unknown' | 'not_executed' {
+  if (answered) return 'unknown';
   return failure.errorClass === 'unknown_outcome' ||
     failure.errorClass === 'output_mismatch'
     ? 'unknown'

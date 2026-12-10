@@ -153,8 +153,8 @@ export function parseRetryAfter(
   const text = value.trim();
   if (text === '') return undefined;
   if (/^-?\d+(\.\d+)?$/.test(text)) {
-    const seconds = Number(text);
-    return seconds >= 0 ? Math.round(seconds * 1000) : undefined;
+    const ms = Math.round(Number(text) * 1000);
+    return Number.isFinite(ms) && ms >= 0 ? ms : undefined;
   }
   const at = Date.parse(text);
   if (Number.isNaN(at)) return undefined;
