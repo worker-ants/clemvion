@@ -916,6 +916,53 @@ describe('SopToolExecutor — ownership', () => {
       expect(ledger.start).not.toHaveBeenCalled();
     });
 
+    it('sends the write after a list lookup only when every row is the caller’s', async () => {
+      const listCheck = returnWithCheck({ check: 'orders.list', params: {} });
+      const { executor, ops, ledger } = setup([ownedList, listCheck]);
+      ops.run
+        .mockResolvedValueOnce(
+          respond({ orders: [{ id: 'A-1', member: 'member-1' }] }),
+        )
+        .mockResolvedValueOnce(respond({ id: 'r-1' }, 201));
+      const result = await executor.call(returnCall());
+      expect(result).toMatchObject({
+        ok: true,
+        owner: { method: 'check', result: 'matched' },
+        calls: [{ purpose: 'owner_check' }, { purpose: 'main' }],
+      });
+      expect(ledger.start).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'drops a row',
+        {
+          orders: [
+            { id: 'A-1', member: 'member-1' },
+            { id: 'B-1', member: 'member-2' },
+          ],
+        },
+        'mismatched',
+      ],
+      ['is empty', { orders: [] }, null],
+    ])(
+      'answers not_found and sends no write when the list lookup %s',
+      async (_case, body, ownerResult) => {
+        const listCheck = returnWithCheck({ check: 'orders.list', params: {} });
+        const { executor, ops, ledger } = setup([ownedList, listCheck]);
+        ops.run.mockResolvedValue(respond(body));
+        const result = await executor.call(returnCall());
+        expect(result).toMatchObject({
+          ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+          owner: { method: 'check', result: ownerResult },
+          calls: [{ purpose: 'owner_check', outcome: 'response' }],
+        });
+        expect(result).not.toHaveProperty('sourceCode');
+        expect(ops.run).toHaveBeenCalledTimes(1);
+        expect(ledger.start).not.toHaveBeenCalled();
+      },
+    );
+
     it('answers a missing order like another member’s', async () => {
       const { executor, ops, ledger } = setup([ownedLookup, returnWithCheck()]);
       ops.run.mockResolvedValue(notFound404);

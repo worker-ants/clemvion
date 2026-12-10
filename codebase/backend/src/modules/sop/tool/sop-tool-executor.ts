@@ -469,7 +469,7 @@ export class SopToolExecutor {
 
     run.owner.result = result.owner.result;
     if (result.ok) {
-      // 목록 조회 계약이 행을 모두 빼거나 빈 목록이면 소유자를 확인하지 못한 것이다. 없는 대상과 같이 끝낸다.
+      // 목록 조회 계약이 행을 하나라도 뺐거나 빈 목록이면 소유자를 확인하지 못한 것이다. 없는 대상과 같이 끝낸다.
       if (result.owner.result === 'matched') return null;
       return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
     }
