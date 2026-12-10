@@ -258,7 +258,7 @@ export class ProcedureBooksController {
   @HttpCode(HttpStatus.OK)
   @Roles('editor')
   @ApiOperation({
-    summary: '승인 검증',
+    summary: '절차집 승인 검증 실행',
     description:
       '정의 검사와 바인딩 검사를 돌려 결과만 돌려준다. definition 을 주면 그 정의를, 없으면 지금 초안을 검증한다. ' +
       '아무것도 저장하지 않고 모델 · 외부 API 를 부르지 않는다. 새 자원을 만들지 않으므로 200 이다.',
@@ -286,11 +286,10 @@ export class ProcedureBooksController {
   @Post(':id/approve')
   @Roles('editor')
   @ApiOperation({
-    summary: '승인',
+    summary: '절차집 초안을 승인',
     description:
-      '지금 초안을 승인 검증 · 컴파일한 뒤 워크스페이스 기본 임베딩 설정으로 개념 · 진입 절차 · 안내 문서를 임베딩하고 ' +
-      '다음 번호의 승인 버전을 만든다(201). 최신 승인 버전이 이미 이 revision 을 지금 기본 임베딩 설정 · 모델로 ' +
-      '승인했으면 그 버전을 돌려준다(200). 경고는 승인을 막지 않는다.',
+      '초안을 승인 검증 · 컴파일하고 워크스페이스 기본 임베딩 설정으로 개념 · 진입 절차 · 안내 문서를 임베딩해 ' +
+      '다음 승인 버전을 만든다(201). 최신 승인 버전이 같은 revision 과 같은 임베딩 설정 · 모델이면 그 버전을 돌려준다(200).',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiCreatedWrappedResponse(ProcedureBookVersionDetailDto, {
