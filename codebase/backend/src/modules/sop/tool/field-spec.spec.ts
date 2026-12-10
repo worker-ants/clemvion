@@ -131,6 +131,7 @@ describe('mapToolOutput', () => {
         total: 1000,
         rows: [{ sku: 'S1', qty: 2 }, { sku: 'S2' }],
       },
+      droppedRows: 0,
     });
   });
 
@@ -139,7 +140,54 @@ describe('mapToolOutput', () => {
       mapToolOutput(listTool, binding, {
         order: { status: 'paid', total: 1, items: [] },
       }),
-    ).toEqual({ ok: true, output: { status: 'paid', total: 1, rows: [] } });
+    ).toEqual({
+      ok: true,
+      output: { status: 'paid', total: 1, rows: [] },
+      droppedRows: 0,
+    });
+  });
+
+  it('drops rows the filter refuses before mapping them', () => {
+    const owned = (item: unknown) =>
+      (item as { member?: unknown }).member === 'm-1';
+    expect(
+      mapToolOutput(
+        listTool,
+        binding,
+        {
+          order: {
+            status: 'paid',
+            total: 1,
+            // 남의 행은 규격에 맞지 않아도 빼므로 output_mismatch 가 되지 않는다.
+            items: [
+              { sku: 'S1', member: 'm-1' },
+              { qty: 'bad', member: 'm-2' },
+              { sku: 'S3', member: 'm-1' },
+            ],
+          },
+        },
+        owned,
+      ),
+    ).toEqual({
+      ok: true,
+      output: {
+        status: 'paid',
+        total: 1,
+        rows: [{ sku: 'S1' }, { sku: 'S3' }],
+      },
+      droppedRows: 1,
+    });
+  });
+
+  it('still fails a kept row that does not match the row spec', () => {
+    expect(
+      mapToolOutput(
+        listTool,
+        binding,
+        { order: { status: 'paid', total: 1, items: [{ qty: 1 }] } },
+        () => true,
+      ),
+    ).toEqual({ ok: false, field: 'rows.sku', reason: 'missing' });
   });
 
   it.each([

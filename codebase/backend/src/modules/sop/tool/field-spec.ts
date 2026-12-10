@@ -98,6 +98,11 @@ export type OutputMapping =
 
 export type OutputMismatchReason = 'missing' | 'kind' | 'rows_not_array';
 
+/** 계약 출력 매핑 결과. `droppedRows` 는 `keepRow` 가 뺀 목록 행 수다. */
+export type ToolOutputMapping =
+  | { ok: true; output: Record<string, unknown>; droppedRows: number }
+  | Extract<OutputMapping, { ok: false }>;
+
 /** 출력 규격 필드마다 경로를 읽어 검사한 값을 담는다. 규격에 없는 매핑은 옮기지 않는다. */
 function mapFields(
   specs: Readonly<Record<string, OutputFieldSpec>>,
@@ -129,15 +134,19 @@ function mapFields(
 
 /**
  * 6단계의 3 ~ 5. 바인딩 `output` 과 `rows` 로 계약 출력을 만들고 규격으로 검사한다. 한 페이지만 본다.
- * 행 하나라도 맞지 않으면 호출 전체가 불일치다.
+ * 남긴 행 하나라도 맞지 않으면 호출 전체가 불일치다.
+ *
+ * @param keepRow 목록 행을 남길지 정한다. `owner.path` 대조(6단계 2)가 쓰고 빼는 행은 매핑하지 않는다.
  */
 export function mapToolOutput(
   tool: ProcedureBookTool,
   binding: ProcedureBookBinding,
   body: unknown,
-): OutputMapping {
+  keepRow?: (item: unknown) => boolean,
+): ToolOutputMapping {
   const mapped = mapFields(tool.output, binding.output, body, '');
-  if (!mapped.ok || binding.rows === undefined) return mapped;
+  if (!mapped.ok) return mapped;
+  if (binding.rows === undefined) return { ...mapped, droppedRows: 0 };
 
   const rowsRead = readResponsePath(body, binding.rows.path);
   if (!rowsRead.found || !Array.isArray(rowsRead.value)) {
@@ -145,12 +154,18 @@ export function mapToolOutput(
   }
   const rowSpecs = tool.rows ?? {};
   const rows: Record<string, unknown>[] = [];
+  let droppedRows = 0;
   for (const item of rowsRead.value as unknown[]) {
+    // 행 빼기는 행 매핑보다 먼저다. 뺀 행은 규격을 보지 않는다(`CLE-SOP-TOOL-OWNER` 「목록의 소유권」).
+    if (keepRow && !keepRow(item)) {
+      droppedRows += 1;
+      continue;
+    }
     const row = mapFields(rowSpecs, binding.rows.fields, item, 'rows.');
     if (!row.ok) return row;
     rows.push(row.output);
   }
-  return { ok: true, output: { ...mapped.output, rows } };
+  return { ok: true, output: { ...mapped.output, rows }, droppedRows };
 }
 
 function mockValue(spec: OutputFieldSpec): unknown {

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 오류 분류"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "d26b943c6f908e54c6f8cb7bafd108ce31f455960db49ce8c6040598e233e2f5"
-read_as: "approved_fallback"
-task: "CLE-T-XA1MZ5"
+content_hash: "5ed65c063664b053546490ed9eed7c64fa31f425f367fd779743966a33181d35"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "77b770bd06c9d6466e00a99eb61f082256f36e0af754aef6160b33d83f1231ae"
-etag: "sha256-1ae20d0f14d71632eb0efe7619fcb1f815dcc4ce2fd8dd762232b53acb08a5f8"
+mirror_sha256: "01bf4947f7644583e5cf1325b4806cccd54a6730413389fddda209c492764bc5"
+etag: "sha256-001b74c2f5a6ece0bba2a389dea6a00f1f51c61139c4997499d47dd59bfd17ae"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ principal 필요 확인을 역할 확인보다 먼저 한다. principal 이 없�
 
 - 결과의 `owner.required` 는 계약이 `access: owner` 인가다.
 - `owner.result` 는 `matched` · `mismatched` · `no_principal` · null 가운데 하나다. principal 필요 확인에 걸렸으면 `no_principal` 이다. 확인하지 않았거나 대조하기 전에 끝났으면 null 이다.
-- `access: owner` 가 아닌 계약에 `owner` 가 있어도 적힌 대로 확인한다.
+- `access: owner` 가 아닌 계약에 `owner` 가 있어도 적힌 대로 확인한다. 쓰기 계약의 `owner.path` 는 [쓸 수 없는 조합](CLE-SOP-TOOL-OWNER.md#쓸-수-없는-조합)이다.
 - 1단계 첫 대상의 소유자 도구는 Cafe24 바인딩으로 만든다. 주문 조회 · 목록은 `owner.path` 로, 품목 · 배송 조회와 쓰기는 주문 조회 계약을 가리키는 `owner.check` 로 확인한다([Cafe24 소유자 도구](CLE-SOP-TOOL-SERVICE.md#cafe24-소유자-도구)). 운영자가 자기 API 를 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE.md#http-바인딩)으로 붙일 때도 같은 방법을 쓴다.
 
 ### 회원 ID 대조
@@ -77,7 +77,7 @@ principal 필요 확인을 역할 확인보다 먼저 한다. principal 이 없�
 | 없음 · null · 빈 문자열 · 소수 · 불리언 · 객체 · 배열 | 불일치 |
 
 - 같다는 것은 글자가 모두 같다는 뜻이다. 문자열 값은 정규화하지 않는다. 앞뒤 공백 · 대소문자 · 유니코드 정규화 · 앞자리 0 을 맞추지 않는다.
-- 정수를 10진 문자열로 바꾸는 것은 JSON 숫자로 온 회원 번호를 글자로 읽는 규칙이다. 문자열 값을 고치는 정규화가 아니다. 정수가 아닌 숫자는 바꾸지 않고 불일치로 본다.
+- 정수를 10진 문자열로 바꾸는 것은 JSON 숫자로 온 회원 번호를 글자로 읽는 규칙이다. 문자열 값을 고치는 정규화가 아니다. 정수가 아닌 숫자는 바꾸지 않고 불일치로 본다. 절댓값이 2^53 − 1 을 넘는 정수도 불일치다. JSON 을 읽을 때 자릿수를 잃어 다른 회원 ID 와 같아질 수 있다.
 - 회원 ID 의 대소문자나 공백이 다르게 오는 서비스가 있으면 그 서비스를 부르는 바인딩이 고칠 일이다. 대조를 느슨하게 하면 비슷한 ID 의 다른 회원이 맞게 된다.
 - `userId` 가 빈 문자열인 principal 은 principal 이 없는 것으로 본다.
 
@@ -144,7 +144,8 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 
 | 조회 결과 | 주 계약 결과 |
 | --- | --- |
-| 성공(소유자 맞음) | 주 계약의 3단계로 간다. 조회 출력은 버린다 |
+| 성공이고 `owner.result` 가 `matched` | 주 계약의 3단계로 간다. 조회 출력은 버린다 |
+| 성공이지만 `owner.result` 가 `matched` 가 아니다(목록 조회에서 행을 뺐거나 빈 목록) | `not_found` |
 | `not_found` | `not_found`. 없는 주문과 남의 주문이 갈리지 않는다 |
 | 그 밖의 실패 | 조회 결과의 분류와 코드를 그대로 돌려준다 |
 
@@ -152,6 +153,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 - 조회 계약의 결과가 `unavailable` 이면 주 계약도 `unavailable` 이다. 아직 호출 기록을 만들지 않았으므로 runner 가 같은 실행 키로 다시 불러도 된다.
 - 깊이는 한 단계다. 조회 계약이 다시 `owner.check` 를 쓰면 `auth`(`SOP_TOOL_BINDING_INVALID`)다.
 - 조회 계약은 읽기 계약이라서 dry-run 에서도 실제로 보낸다.
+- 조회 계약은 목록 계약(`rows`)이어도 된다. 행이 하나 이상이고 뺀 행이 없을 때만 `matched` 다([목록의 소유권](CLE-SOP-TOOL-OWNER.md#목록의-소유권)).
 
 ### 쓸 수 없는 조합
 
@@ -160,7 +162,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 | 조합 | 까닭 |
 | --- | --- |
 | `access: owner` 인데 바인딩에 `owner` 가 없다 | 소유자를 확인할 길이 없다 |
-| `access: owner` 인 쓰기 계약의 바인딩이 `owner.path` 만 쓴다 | 대조하기 전에 상태가 이미 바뀐다 |
+| 쓰기 계약의 바인딩이 `owner.path` 를 쓴다. `access` 는 보지 않는다 | 대조하기 전에 상태가 이미 바뀐다 |
 | `owner.check` 의 조회 계약이 없거나 자기 자신이거나 읽기가 아니거나 `owner.path` 가 없다 | 사전 조회가 소유자를 확인하지 못한다 |
 | MakeShop 바인딩이 `access: owner` 계약에 쓰이거나 `owner` · `$principal.userId` 를 쓴다(1단계 범위) | 서버가 검증할 수 있는 MakeShop 회원 확인 경로가 없다 |
 | MakeShop 바인딩이 쓰기 계약에 쓰이거나 실행 층 `describe` 의 `effect` 가 쓰기인 operation 을 가리킨다(1단계 범위) | MakeShop 클라이언트가 429 에 쓰기도 다시 보낸다. 호출 기록 밖의 재전송이다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)) |
@@ -296,6 +298,8 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 - 실행기는 쓰기 API 를 서버 자격 증명으로 부른다. 요청에 회원 필드가 없거나 있어도 상대가 대조한다는 보장이 없다. 그래서 서비스가 대신 막아 준다고 기대하지 않는다.
 - 기각: 쓰기 응답의 `owner.path` 를 허용하고 불일치면 취소를 보내는 안. 취소도 실패할 수 있고 남의 주문에 흔적이 남는다.
 - 기각: 쓰기 요청에 `$principal.userId` 를 실어 쇼핑몰이 대조하게 하는 것만으로 확인을 끝내는 안. 쇼핑몰이 그 값을 무시해도 실행기가 알 수 없다. `$principal.userId` 는 사전 조회와 함께 쓸 수 있다.
+- 사전 조회가 성공해도 `owner.result` 가 `matched` 가 아니면 `not_found` 다(2026-12-10). 목록 조회는 남의 행을 빼고 성공하므로 성공만 보면 남의 대상에 쓰기를 보낼 수 있다.
+- `access: owner` 가 아닌 쓰기 계약의 `owner.path` 도 막는다(2026-12-10). 적힌 `owner` 는 확인한다는 규칙만 있으면 쓰기를 보낸 뒤에 대조하게 된다. 남의 주문이면 쓰기가 이미 들어간 뒤에 `not_found` 로 답한다.
 
 ### 목록은 남의 행만 뺀다
 
@@ -311,6 +315,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 - 소유권 확인은 느슨하면 다른 회원이 맞게 되는 쪽으로 틀린다. 엄격하면 본인이 막히는 쪽으로 틀린다. 뒤쪽이 덜 위험하다.
 - Cafe24 쇼핑몰에서는 서드파티 앱 서버가 주문 응답과 같은 `member_id` 로 서명한다. 같은 회원 ID 체계라서 글자가 같다.
 - 정수만 문자열로 바꾼다. 같은 회원 번호가 API 에 따라 JSON 숫자나 문자열로 오기 때문이다. 정수의 10진 표기는 하나뿐이라서 다른 회원이 맞게 될 일이 없다.
+- 절댓값이 2^53 − 1 을 넘는 정수는 불일치로 본다(2026-12-10). JSON 을 읽으면 가까운 다른 수가 되므로 위 근거가 서지 않는다. 그 값이 다른 회원 번호와 같아질 수 있다.
 - 기각: 대소문자를 맞추고 공백을 지우는 안. 대소문자를 가리는 회원 ID 체계에서 다른 회원이 맞는다.
 - 기각: 유니코드 정규화를 하는 안. 정규화 방식에 따라 서로 다른 ID 가 같아질 수 있고 쇼핑몰이 어떤 방식을 쓰는지 실행기가 알 수 없다.
 
