@@ -1142,7 +1142,12 @@ export class AiTurnOrchestrator {
     const condMessages = withSourceMarker(
       sourceMessages.filter((m) => m.role !== 'system'),
     );
-    const responseText = (newResult.response as string | undefined) ?? '';
+    // 마지막 답 본문. ai_agent 는 `result.response` 에, `result.response` 를 두지 않는
+    // SOP 에이전트는 `result.message` 에 싣는다(CLE-NODE-SOP-OUTPUT). 키가 있으면 값이
+    // 비어 있어도 `response` 를 따라 ai_agent 의 동작을 바꾸지 않는다.
+    const responseText =
+      (('response' in newResult ? newResult.response : newResult.message) as
+        string | undefined) ?? '';
     const turnCount = newResult.turnCount as number | undefined;
     const metaSource =
       (resultObj.meta as Record<string, unknown> | undefined) ?? {};
