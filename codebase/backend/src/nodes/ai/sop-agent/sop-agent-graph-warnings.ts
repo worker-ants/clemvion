@@ -129,6 +129,104 @@ function warning(
   };
 }
 
+interface SopAgentTarget {
+  node: SopAgentGraphNode;
+  config: Record<string, unknown>;
+  bookId: string;
+}
+
+/** 절차집을 고른 SOP 에이전트 노드만 모은다 */
+function collectTargets(nodes: readonly SopAgentGraphNode[]): SopAgentTarget[] {
+  return nodes.flatMap((node) => {
+    if (node.type !== SOP_AGENT_NODE_TYPE) return [];
+    const config = node.config ?? {};
+    const bookId = nonEmptyString(config.procedureBookId);
+    return bookId ? [{ node, config, bookId }] : [];
+  });
+}
+
+/** 승인된 절차집이 쓰는 서비스마다 노드가 고른 통합 ID 를 모은다 */
+function collectIntegrationIds(
+  targets: readonly SopAgentTarget[],
+  books: ReadonlyMap<string, SopApprovedBookFacts>,
+): Set<string> {
+  const integrationIds = new Set<string>();
+  for (const { config, bookId } of targets) {
+    for (const service of books.get(bookId)?.services ?? []) {
+      const id = connectionOf(config, service);
+      if (id) integrationIds.add(id);
+    }
+  }
+  return integrationIds;
+}
+
+function bookNotApprovedWarning(
+  nodeId: string,
+  bookId: string,
+): GraphWarningRuleResult {
+  return warning(
+    SOP_AGENT_BOOK_NOT_APPROVED_RULE_ID,
+    nodeId,
+    'The selected procedure book was deleted or has no approved version. Approve the procedure book or choose another one.',
+    { procedureBookId: bookId },
+  );
+}
+
+/** 절차집이 쓰는 서비스마다 연결 누락과 Cafe24 권한 범위 부족을 판정한다 */
+function connectionWarnings(
+  { node, config }: SopAgentTarget,
+  book: SopApprovedBookFacts,
+  connections: ReadonlyMap<string, SopConnectionFacts>,
+  requiredScopeOf: (operation: string) => string | null,
+): GraphWarningRuleResult[] {
+  const results: GraphWarningRuleResult[] = [];
+  for (const service of book.services) {
+    const id = connectionOf(config, service);
+    const connection = id ? connections.get(id) : undefined;
+    if (!connection) {
+      results.push(
+        warning(
+          SOP_AGENT_CONNECTION_MISSING_RULE_ID,
+          node.id,
+          `The procedure book uses ${service}, but no ${service} connection is selected or the selected integration was deleted. Choose a ${service} integration in the connections section.`,
+          { service },
+        ),
+      );
+      continue;
+    }
+    if (service !== 'cafe24' || connection.grantedScopes === null) continue;
+    const operations = missingCafe24Operations(
+      book.bindings,
+      connection.grantedScopes,
+      requiredScopeOf,
+    );
+    if (operations.length > 0) {
+      const joined = operations.join(', ');
+      results.push(
+        warning(
+          SOP_AGENT_CONNECTION_PERMISSION_RULE_ID,
+          node.id,
+          `The ${service} connection lacks the permission scopes for operations the procedure book uses: ${joined}. These operations aren't called at run time. Add the scopes to the integration and reconnect it.`,
+          { service, operations: joined },
+        ),
+      );
+    }
+  }
+  return results;
+}
+
+/** 웹채팅 트리거의 회원 ID 출처가 노드의 Cafe24 연결과 다른가 */
+function isMemberSourceMismatched(
+  identityTriggers: readonly SopIdentityTriggerFacts[],
+  cafe24IntegrationId: string | null,
+): boolean {
+  return identityTriggers.some(
+    (trigger) =>
+      trigger.memberSourceIntegrationId === null ||
+      trigger.memberSourceIntegrationId !== cafe24IntegrationId,
+  );
+}
+
 /**
  * 그래프의 SOP 에이전트 노드마다 그래프 경고를 판정한다. 절차집과 통합은 노드 전체에서 모아 한 번씩 조회하고 트리거는
  * 회원 ID 출처를 볼 노드가 있을 때만 조회한다. 절차집을 고르지 않은 노드는 노드 경고 `sop_agent:no-procedure-book` 이
@@ -138,24 +236,13 @@ export async function evaluateSopAgentGraphWarnings(
   nodes: readonly SopAgentGraphNode[],
   deps: SopAgentGraphWarningDeps,
 ): Promise<GraphWarningRuleResult[]> {
-  const targets = nodes.flatMap((node) => {
-    if (node.type !== SOP_AGENT_NODE_TYPE) return [];
-    const config = node.config ?? {};
-    const bookId = nonEmptyString(config.procedureBookId);
-    return bookId ? [{ node, config, bookId }] : [];
-  });
+  const targets = collectTargets(nodes);
   if (targets.length === 0) return [];
 
   const books = await deps.loadApprovedBooks([
     ...new Set(targets.map((t) => t.bookId)),
   ]);
-  const integrationIds = new Set<string>();
-  for (const { config, bookId } of targets) {
-    for (const service of books.get(bookId)?.services ?? []) {
-      const id = connectionOf(config, service);
-      if (id) integrationIds.add(id);
-    }
-  }
+  const integrationIds = collectIntegrationIds(targets, books);
   const connections =
     integrationIds.size > 0
       ? await deps.loadConnections([...integrationIds])
@@ -165,66 +252,27 @@ export async function evaluateSopAgentGraphWarnings(
   let identityTriggers: readonly SopIdentityTriggerFacts[] | undefined;
 
   const results: GraphWarningRuleResult[] = [];
-  for (const { node, config, bookId } of targets) {
-    const book = books.get(bookId);
+  for (const target of targets) {
+    const book = books.get(target.bookId);
     if (!book) {
-      results.push(
-        warning(
-          SOP_AGENT_BOOK_NOT_APPROVED_RULE_ID,
-          node.id,
-          'The selected procedure book was deleted or has no approved version. Approve the procedure book or choose another one.',
-          { procedureBookId: bookId },
-        ),
-      );
+      results.push(bookNotApprovedWarning(target.node.id, target.bookId));
       continue;
     }
-
-    for (const service of book.services) {
-      const id = connectionOf(config, service);
-      const connection = id ? connections.get(id) : undefined;
-      if (!connection) {
-        results.push(
-          warning(
-            SOP_AGENT_CONNECTION_MISSING_RULE_ID,
-            node.id,
-            `The procedure book uses ${service}, but no ${service} connection is selected or the selected integration was deleted. Choose a ${service} integration in the connections section.`,
-            { service },
-          ),
-        );
-        continue;
-      }
-      if (service !== 'cafe24' || connection.grantedScopes === null) continue;
-      const operations = missingCafe24Operations(
-        book.bindings,
-        connection.grantedScopes,
-        requiredScopeOf,
-      );
-      if (operations.length > 0) {
-        const joined = operations.join(', ');
-        results.push(
-          warning(
-            SOP_AGENT_CONNECTION_PERMISSION_RULE_ID,
-            node.id,
-            `The ${service} connection lacks the permission scopes for operations the procedure book uses: ${joined}. These operations aren't called at run time. Add the scopes to the integration and reconnect it.`,
-            { service, operations: joined },
-          ),
-        );
-      }
-    }
-
+    results.push(
+      ...connectionWarnings(target, book, connections, requiredScopeOf),
+    );
     if (!needsCafe24MemberSource(book.bindings)) continue;
     identityTriggers ??= await deps.loadIdentityTriggers();
-    const cafe24 = connectionOf(config, 'cafe24');
-    const mismatched = identityTriggers.some(
-      (trigger) =>
-        trigger.memberSourceIntegrationId === null ||
-        trigger.memberSourceIntegrationId !== cafe24,
-    );
-    if (mismatched) {
+    if (
+      isMemberSourceMismatched(
+        identityTriggers,
+        connectionOf(target.config, 'cafe24'),
+      )
+    ) {
       results.push(
         warning(
           SOP_AGENT_MEMBER_SOURCE_MISMATCH_RULE_ID,
-          node.id,
+          target.node.id,
           MEMBER_SOURCE_MISMATCH_MESSAGE,
         ),
       );

@@ -3567,6 +3567,23 @@ describe('WorkflowsService', () => {
         );
       });
 
+      it('SOP 사실 조회는 저장 트랜잭션의 매니저를 쓰지 않고 커밋 뒤 매니저만 쓴다', async () => {
+        const txCreateQueryBuilder = jest.fn();
+        const txManager = mockTransactionManager as Record<string, unknown>;
+        txManager.createQueryBuilder = txCreateQueryBuilder;
+        try {
+          await service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode],
+            edges: [],
+          });
+        } finally {
+          delete txManager.createQueryBuilder;
+        }
+
+        expect(outsideManager.createQueryBuilder).toHaveBeenCalled();
+        expect(txCreateQueryBuilder).not.toHaveBeenCalled();
+      });
+
       it('saveCanvas 는 경고 조회가 실패해도 저장 응답을 돌려주고 graphWarnings 를 비운다', async () => {
         queryBuilder.getRawMany.mockRejectedValue(new Error('db down'));
         const warn = jest
