@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "df4bb889b74c7c722cb373f212d48caf5b26c85a55632ea7822b3147bdf61ff5"
-read_as: "approved_fallback"
-task: "CLE-T-TZSGP3"
+content_hash: "9b13bb31d0f836e6bab06abe9d33ff013d1505bedf16ef719ee0c46cf72868ab"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "11fdc14347952082e5f2bbdc7a80d544042d52d55d0072aff54621ad5ca56219"
-etag: "sha256-87ba288d3bd2060847acf9bca7c6a09a47a80e8af6802126add54684eb7e74f3"
+mirror_sha256: "e7ffa7dcec597a058401be5def7c9988b593fcfe158a99384a0048e716c6df96"
+etag: "sha256-e9188631314d1441c8884e298cdeb8b5808e87f8600a3a494b3cdc62fe1d1c6b"
 ---
 ## 개요
 
@@ -238,7 +238,7 @@ tools:
 - REQ-SOPTOOL-027 WHEN 계약에 `requiredRoles` 가 있으면 THE SYSTEM SHALL principal 의 역할과 하나라도 겹칠 때만 부르고 겹치지 않으면 외부 호출 없이 `auth`(`SOP_TOOL_ROLE_DENIED`)를 돌려주며 1단계 범위의 principal 에는 `customer` 역할 하나만 붙인다
 - REQ-SOPTOOL-028 WHEN `access: owner` 계약이나 `$principal.userId` 를 쓰는 바인딩을 principal 없이 부르면 THE SYSTEM SHALL 외부 호출 없이 `not_found` 를 돌려준다
 - REQ-SOPTOOL-029 WHEN 바인딩에 `owner.check` 가 있으면 THE SYSTEM SHALL 주 계약의 입력 매핑 전에 그 조회 계약을 같은 principal · 연결 · dry-run 여부 · 신호로 부르고 조회가 성공하지 않으면 주 호출을 보내지 않고 조회 결과의 분류를 돌려준다
-- REQ-SOPTOOL-030 WHEN `owner.path` 값을 principal 과 견주면 THE SYSTEM SHALL 문자열은 그대로, 정수는 10진 문자열로 바꿔 회원 ID 와 정확히 같을 때만 맞다고 보고 그 밖의 값은 불일치로 본다
+- REQ-SOPTOOL-030 WHEN `owner.path` 값을 principal 과 견주면 THE SYSTEM SHALL 문자열은 그대로, 안전 범위의 정수는 10진 문자열로 바꿔 회원 ID 와 정확히 같을 때만 맞다고 보고 그 밖의 값은 불일치로 본다
 - REQ-SOPTOOL-031 WHEN 목록 계약의 행에서 `owner.path` 가 맞지 않으면 THE SYSTEM SHALL 그 행만 빼고 뺀 수를 `droppedRows` 에 싣는다
 - REQ-SOPTOOL-032 WHEN `access: owner` 인 쓰기 계약의 바인딩에 `owner.check` 가 없으면 THE SYSTEM SHALL 외부 호출 없이 `auth`(`SOP_TOOL_BINDING_INVALID`)를 돌려준다
 - REQ-SOPTOOL-033 WHEN 1단계 범위에서 MakeShop 바인딩이 `access: owner` 계약에 쓰이거나 바인딩에 `owner` 가 있거나 `$principal.userId` 를 쓰면 THE SYSTEM SHALL 외부 호출 없이 `auth`(`SOP_TOOL_BINDING_INVALID`)를 돌려준다
