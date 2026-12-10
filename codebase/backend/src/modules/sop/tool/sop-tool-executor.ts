@@ -46,6 +46,7 @@ import {
   operationTarget,
   resolveOperationParams,
 } from './operation-binding';
+import { errorMessage } from './error-message';
 import { SopGuideSearch } from './sop-guide-search';
 import { sopToolFailure } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';
@@ -105,14 +106,10 @@ interface OwnerLookup {
  * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)으로 부른다.
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
- * 0단계 범위는 HTTP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 · 실행 층 호출 · 호출 기록 ·
- * 응답 매핑이다(CLE-T-M8YBBM, 소유권은 CLE-T-TZSGP3, 대상 잠금과 dry-run 판정 확인은 CLE-T-VXAXDN). Cafe24 · MakeShop
- * 바인딩 실행 · Cafe24 권한 범위 확인 · MakeShop 의 쓸 수 없는 조합은 CLE-T-FKZKNT 다. `returns: guides` 계약은
- * 바인딩 · 연결 · 2단계를 보지 않고 안내 문서 검색(`SopGuideSearch`, CLE-T-WDW5KH)으로 간다. 아래는 뒤 Task 가 채운다.
- *
- * - Cafe24 의 소유자 확인 · `$principal.userId`(회원 ID 출처 확인과 함께): CLE-T-YY1VMH. Cafe24 쓰기: CLE-T-99BJD3.
- *   클레임 생성 operation 여섯(클레임 상태 확인과 함께): CLE-T-R9X1TJ. 그 전까지 쓸 수 없는 조합으로 막는다
- *   (`findServiceConflict`).
+ * 0단계 범위는 HTTP · Cafe24 · MakeShop 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
+ * 실행 층 호출 · 호출 기록 · 응답 매핑이다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
+ * 검색(`SopGuideSearch`)으로 간다. Cafe24 · MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다
+ * (`findServiceConflict`).
  *
  * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
  */
@@ -151,6 +148,22 @@ export class SopToolExecutor {
   }
 
   /**
+   * `returns: guides` 계약. 바인딩 · 연결 · 2단계를 보지 않고 안내 문서 검색으로 간다.
+   * 결과 `effect` 는 계약 유형과 상관없이 `read` 이고 `calls` 는 비어 있다(「안내 문서 검색 — 결과」).
+   * dry-run 에서도 같은 방법으로 찾고 모의 응답을 만들지 않는다(같은 절). 그래서 `call.dryRun` 을 보지 않는다.
+   */
+  private async executeGuides(
+    call: SopToolCall,
+    run: ToolRun,
+    compiled: CompiledProcedureBook,
+  ): Promise<SopToolResult> {
+    const found = await this.guides.search(call, compiled.guides);
+    return found.ok
+      ? run.succeed({ rows: found.rows }, false)
+      : run.fail(found.failure);
+  }
+
+  /**
    * 7단계를 차례로 한다. `lookup` 이 있으면 주 호출의 사전 조회로 부른 조회 계약이다.
    * 실행 키가 없는 읽기 호출이고 주 계약과 같은 승인 버전을 쓴다.
    */
@@ -177,11 +190,7 @@ export class SopToolExecutor {
       return run.fail(sopToolFailure('SOP_TOOL_CONTRACT_NOT_FOUND'));
     }
     if (tool.returns === 'guides') {
-      // 결과 `effect` 는 계약 유형과 상관없이 `read` 이고 `calls` 는 비어 있다(「안내 문서 검색 — 결과」).
-      const found = await this.guides.search(call, compiled.guides);
-      return found.ok
-        ? run.succeed({ rows: found.rows }, false)
-        : run.fail(found.failure);
+      return this.executeGuides(call, run, compiled);
     }
     const referenceFields = referenceFieldNames(compiled.ontology);
     for (const name of lookup?.trusted ?? []) referenceFields.delete(name);
@@ -758,8 +767,4 @@ function httpExceptionCode(err: unknown): string | null {
       ? (response as { code?: unknown }).code
       : undefined;
   return typeof code === 'string' ? code : null;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

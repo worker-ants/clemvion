@@ -4,8 +4,10 @@ import type { ProcedureBookGuide } from '../book';
 import type { ProcedureBookEmbeddingMap } from '../procedure-books/entities/procedure-book-version.entity';
 import { cosine } from '../runner/sop-candidates';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
+import { errorMessage } from './error-message';
 import {
   SopGuideEmbeddings,
+  usableGuideVectors,
   type SopGuideEmbeddingSet,
 } from './sop-guide-embeddings';
 import { effectivePrincipal, principalRoles } from './sop-tool-owner';
@@ -107,13 +109,13 @@ export function guideCandidates(
   vectors: ProcedureBookEmbeddingMap,
 ): SopGuideCandidate[] | null {
   if (vectors === null || typeof vectors !== 'object') return null;
+  // 값 검증은 벡터 객체마다 한 번만 한다(`usableGuideVectors`). 여기서는 문서 수만큼만 훑는다.
+  const usable = usableGuideVectors(vectors);
   const candidates: SopGuideCandidate[] = [];
   let dimension: number | null = null;
   for (const [order, guide] of guides.entries()) {
-    const vector: unknown = Object.hasOwn(vectors, guide.id)
-      ? vectors[guide.id]
-      : undefined;
-    if (!isUsableVector(vector)) return null;
+    const vector = usable.get(guide.id);
+    if (vector === undefined) return null;
     if (dimension !== null && vector.length !== dimension) return null;
     dimension = vector.length;
     candidates.push({ guide, order, vector });
@@ -141,14 +143,6 @@ export function rankGuides(
       body: candidate.guide.body,
       score,
     }));
-}
-
-function isUsableVector(value: unknown): value is number[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === 'number' && Number.isFinite(item))
-  );
 }
 
 function failed(code: SopToolCode): SopGuideSearchResult {
@@ -183,9 +177,7 @@ export class SopGuideSearch {
     try {
       stored = await this.embeddings.find(call.bookVersionId);
     } catch (err) {
-      this.logger.error(
-        `guide embeddings read failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logger.error(`guide embeddings read failed: ${errorMessage(err)}`);
       return failed('SOP_TOOL_UNAVAILABLE');
     }
     const candidates =

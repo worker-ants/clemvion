@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
+import { errorMessage } from './error-message';
 import { isUsableEmbeddingBatch } from '../book/procedure-book-approval-inputs';
 import type {
   SopEmbeddingPort,
@@ -99,8 +100,4 @@ async function untilAborted<T>(
   } finally {
     signal.removeEventListener('abort', onAbort);
   }
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

@@ -79,6 +79,39 @@ describe('SopGuideEmbeddings', () => {
     expect(repo.findOne).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a recently read version and drops the one read least recently', async () => {
+    const { store, repo } = setup();
+    for (let index = 0; index < SOP_GUIDE_EMBEDDINGS_CACHE_SIZE; index += 1) {
+      await store.find(`v-${index}`);
+    }
+    await store.find('v-0');
+    await store.find(`v-${SOP_GUIDE_EMBEDDINGS_CACHE_SIZE}`);
+    repo.findOne.mockClear();
+    await store.find('v-0');
+    expect(repo.findOne).not.toHaveBeenCalled();
+    await store.find('v-1');
+    expect(repo.findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a version read concurrently once toward the value total', async () => {
+    const third = new Array<number>(
+      Math.floor(SOP_GUIDE_EMBEDDINGS_CACHE_MAX_VECTOR_VALUES / 3) + 1,
+    ).fill(0);
+    const { store, repo } = setup(
+      new Map([
+        ['a', row('a', { g: third })],
+        ['b', row('b', { g: third })],
+      ]),
+    );
+    await Promise.all([store.find('a'), store.find('a')]);
+    await store.find('b');
+    repo.findOne.mockClear();
+    // 두 번 센다면 합이 상한을 넘어 b 를 넣을 때 a 가 쫓겨난다.
+    await store.find('a');
+    await store.find('b');
+    expect(repo.findOne).not.toHaveBeenCalled();
+  });
+
   it('does not cache a version whose vectors alone pass the value limit', async () => {
     const huge = new Array<number>(
       SOP_GUIDE_EMBEDDINGS_CACHE_MAX_VECTOR_VALUES + 1,
