@@ -89,10 +89,11 @@ interface OwnerLookup {
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
  * 0단계 범위는 HTTP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 · 실행 층 호출 · 호출 기록 ·
- * 응답 매핑이다(CLE-T-M8YBBM, 소유권은 CLE-T-TZSGP3). 아래는 뒤 Task 가 채운다.
+ * 응답 매핑이다(CLE-T-M8YBBM, 소유권은 CLE-T-TZSGP3, 대상 잠금과 dry-run 판정 확인은 CLE-T-VXAXDN). 아래는 뒤 Task 가
+ * 채운다.
  *
  * - Cafe24 · MakeShop 바인딩 실행과 MakeShop 의 쓸 수 없는 조합: CLE-T-FKZKNT. 그 전까지 `auth`(`SOP_TOOL_BINDING_INVALID`)다.
- * - 회원 ID 출처 확인: CLE-T-YY1VMH. 대상 잠금: CLE-T-VXAXDN. 클레임 상태 확인: CLE-T-R9X1TJ.
+ * - 회원 ID 출처 확인: CLE-T-YY1VMH. 클레임 상태 확인: CLE-T-R9X1TJ.
  * - 안내 문서 검색(`returns: guides`): CLE-T-WDW5KH. 그 전까지 `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)다.
  *
  * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
@@ -267,11 +268,17 @@ export class SopToolExecutor {
         operation,
         integrationId: connection.integrationId,
       });
+      // 실행 키 확인 · 시작 기록 · 대상 잠금 중에 시한이 지났으면 그 결과보다 시한이 먼저다(`CLE-SOP-TOOL-CALL`
+      // 「시한과 취소」). 잠금 대기 상한과 도구 호출 시한 최솟값이 둘 다 5초라 `target_busy` 와 시한이 함께 올 수 있다.
+      // `started` 는 `callMain()` 이 기록을 `not_executed` 로 끝맺으며 같은 판정을 한다.
+      if (started.kind !== 'started') run.checkSignal();
       switch (started.kind) {
         case 'unavailable':
           return run.fail(sopToolFailure('SOP_TOOL_LEDGER_UNAVAILABLE'));
         case 'already_started':
           return run.fail(sopToolFailure('SOP_TOOL_ALREADY_STARTED'));
+        case 'target_busy':
+          return run.fail(sopToolFailure('SOP_TOOL_TARGET_BUSY'));
         case 'replay':
           return run.succeed(started.output, true);
         case 'started':
@@ -611,11 +618,17 @@ class ToolRun {
     return { ...success, ...this.common() };
   }
 
+  /**
+   * 결과의 `dryRun` 은 주 호출을 모의 응답으로 대신했는지다(`CLE-SOP-TOOL` 「결과」). dry-run 실행이어도 실제로 보낸
+   * 읽기 호출과 보내기 전에 끝난 호출은 false 다.
+   */
   private common() {
     return {
       effect: this.effect,
       owner: { ...this.owner },
-      dryRun: this.call.dryRun,
+      dryRun: this.calls.some(
+        (record) => record.purpose === 'main' && record.outcome === 'mocked',
+      ),
       durationMs: Date.now() - this.startedAt,
       calls: [...this.calls],
     };

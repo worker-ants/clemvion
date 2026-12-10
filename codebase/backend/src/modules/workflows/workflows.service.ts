@@ -53,6 +53,8 @@ import {
 import { filterExecutionUsableIntegrations } from '../integrations/personal-integration-use-facts';
 import { isUnreadableCredentials } from '../integrations/services/credentials-transformer';
 import { evaluateAiAgentToolPayloadWarnings } from '../../nodes/ai/ai-agent/tool-payload-save-warning';
+import { evaluateSopAgentGraphWarnings } from '../../nodes/ai/sop-agent/sop-agent-graph-warnings';
+import { createSopAgentGraphWarningDeps } from './sop-agent-graph-warning-facts';
 import { toolBudgetStrictSave } from '../../nodes/ai/ai-agent/tool-payload-budget';
 import { ModelConfigService } from '../model-config/model-config.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
@@ -723,18 +725,32 @@ export class WorkflowsService {
     return imported;
   }
 
+  /**
+   * 캔버스를 저장하고 저장 응답의 `graphWarnings` 에 백엔드 전용 그래프 경고(심각도 `warning`)를 싣는다. 경고는 커밋한 뒤에
+   * 판정하므로 저장을 막지 않는다(CLE-WF-WARN 「백엔드 전용 비동기 규칙」).
+   */
   async saveCanvas(
     id: string,
     workspaceId: string,
     userId: string,
     dto: SaveCanvasDto,
-  ): Promise<{ workflow: Workflow; nodes: Node[]; edges: Edge[] }> {
+  ): Promise<{
+    workflow: Workflow;
+    nodes: Node[];
+    edges: Edge[];
+    graphWarnings: GraphWarningRuleResult[];
+  }> {
     const {
       clearedIntegrationRefs: _cleared,
       versionId: _versionId,
       ...result
     } = await this.writeCanvas(id, workspaceId, userId, dto, 'save');
-    return result;
+    const graphWarnings = await this.evaluateSaveGraphWarnings(
+      result.nodes,
+      workspaceId,
+      id,
+    );
+    return { ...result, graphWarnings };
   }
 
   /**
@@ -955,6 +971,7 @@ export class WorkflowsService {
     nodes: Node[];
     edges: Edge[];
     clearedIntegrationRefs: ClearedIntegrationRef[];
+    graphWarnings: GraphWarningRuleResult[];
   }> {
     await this.findById(workflowId, workspaceId);
     const target = await this.workflowVersionsService.findOne(
@@ -1003,7 +1020,12 @@ export class WorkflowsService {
       resourceId: workflowId,
       details: { originalVersionId: target.id, newVersionId },
     });
-    return result;
+    const graphWarnings = await this.evaluateSaveGraphWarnings(
+      result.nodes,
+      workspaceId,
+      workflowId,
+    );
+    return { ...result, graphWarnings };
   }
 
   private buildSnapshot(
@@ -1078,6 +1100,10 @@ export class WorkflowsService {
       workspaceId,
       workflow?.createdBy ?? null,
     );
+    // SOP 에이전트 노드 그래프 경고(백엔드 전용). 워크플로우가 이 워크스페이스에 없으면 노드도 보지 않는다.
+    const sopAgentResults = workflow
+      ? await this.evaluateSopAgentWarnings(nodes, workspaceId, workflowId)
+      : [];
     const results: GraphWarningRuleResult[] = [
       ...evaluateGraphWarningRulesForGraph(
         { nodes, edges },
@@ -1087,6 +1113,7 @@ export class WorkflowsService {
       // backend 응답에도 포함해 두 surface 가 일치하게 한다.
       ...evaluateGraphCycleWarnings({ nodes, edges }),
       ...toolBudgetResults,
+      ...sopAgentResults,
     ];
     const errors = results.filter((r) => r.severity === 'error');
     if (opts.throwOnError && errors.length > 0) {
@@ -1153,6 +1180,57 @@ export class WorkflowsService {
           repo,
         ),
     });
+  }
+
+  /**
+   * 저장 · 복원 응답의 `graphWarnings`. 커밋한 뒤 판정하는 백엔드 전용 그래프 경고이고 지금은 SOP 에이전트 노드의 네 규칙이다.
+   * AI 에이전트 노드의 도구 payload 예산 경고는 그래프 경고 조회(`getGraphWarnings`)에만 싣는다. 경고가 있으면 로그를 남긴다.
+   */
+  private async evaluateSaveGraphWarnings(
+    nodes: Node[],
+    workspaceId: string,
+    workflowId: string,
+  ): Promise<GraphWarningRuleResult[]> {
+    const results = await this.evaluateSopAgentWarnings(
+      nodes,
+      workspaceId,
+      workflowId,
+    );
+    if (results.length > 0) {
+      this.logger.log(
+        `Workflow ${workflowId} saved with graph warnings: ${results
+          .map((r) => `${r.ruleId}@${r.nodeId}`)
+          .join(', ')}`,
+      );
+    }
+    return results;
+  }
+
+  /**
+   * SOP 에이전트 노드의 그래프 경고 네 규칙(CLE-NODE-SOP-CONFIG 「그래프 경고」). 트랜잭션 밖의 매니저로 조회한다. 조회가
+   * 실패하면 경고 없이 넘어가고 로그만 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인한다.
+   */
+  private async evaluateSopAgentWarnings(
+    nodes: Node[],
+    workspaceId: string,
+    workflowId: string,
+  ): Promise<GraphWarningRuleResult[]> {
+    try {
+      return await evaluateSopAgentGraphWarnings(
+        nodes,
+        createSopAgentGraphWarningDeps(this.dataSource.manager, {
+          workspaceId,
+          workflowId,
+        }),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `SOP agent graph warnings skipped for workflow ${workflowId}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      return [];
+    }
   }
 
   /**

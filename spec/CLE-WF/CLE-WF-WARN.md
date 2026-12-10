@@ -2,21 +2,21 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "c37fe779361b720dd5f5baf598f7e8309c29ca907434b16106a6532e55b60811"
+content_hash: "370e09951da9d983b69d120cb768f2e80d033cab5b9c894b449c8209908baf68"
 read_as: "approved_fallback"
-task: "CLE-T-JYXQTF"
+task: "CLE-T-5HQCNT"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "8e2cbb980b154bbe23f0105c915523d90035e3ca9cf5a6792edc5b6378e790c6"
-etag: "sha256-c1404fac37355c537543fd2728c8ba0342097a7094f12c382a774699e71fd014"
+mirror_sha256: "a7fe6c4006cd586366f77b6f54d302937c84e83f4a2fb039d9d342c81d1ce122"
+etag: "sha256-e8e027d16f4b9f103e2fd745c3b40f4d8fbf97ce30296ddd2c2f9513e7f78bd9"
 ---
-> 구현 상태: 구현됨 (SOP 에이전트 노드의 백엔드 전용 규칙 넷은 판정 미구현, 한국어 문구만 있음) · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (편집기는 저장 응답의 백엔드 전용 그래프 경고를 아직 보이지 않음) · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-c1404fac37355c537543fd2728c8ba0342097a7094f12c382a774699e71fd014"
 4. 결과의 `message` 는 영문이 기준이자 대체 문구다. 노드 레이블이나 수치처럼 동적인 값은 `params` 로 분리해 내보낸다. 새 그래프 경고 규칙을 추가할 때는 `params` 노출과 한국어 템플릿(`GRAPH_WARNING_KO`) 매핑을 같은 PR 에서 한다.
 5. 특정 노드 유형에 속한 규칙은 `NodeComponentMetadata.graphWarningRules` 에 두고 패키지의 `GRAPH_WARNING_RULES_BY_TYPE` 맵에 올린다.
 6. 특정 노드 유형에 속하지 않고 그래프 전체를 한 번 돌아 평가하는 그래프 수준 규칙은 독립 함수 `(GraphRuleGraph) => GraphWarningRuleResult[]` 로 내보낸다. 호출하는 쪽이 유형별 결과 배열과 펼쳐 합쳐 같은 `GraphWarningRuleResult[]` 로 내보낸다. 이 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖에 있으므로 다국어 가드(P3-C-1)가 그 `ruleId` 를 따로 열거해 매핑을 강제한다.
-7. 그래프 경고 규칙 중 심각도 `error` 규칙은 저장 요청을 거부하고 캔버스에서 저장 버튼을 막는다. `warning` 규칙은 저장을 통과시키고 캔버스에 노란 배지만 붙인다([심각도 정책](#심각도-정책)). 노드 경고 규칙의 `blocking` · `advisory` 는 [노드 경고 규칙의 심각도](#노드-경고-규칙의-심각도) 가 정한다.
+7. 그래프 경고 규칙 중 심각도 `error` 규칙은 저장 요청을 거부하고 캔버스에서 저장 버튼을 막는다. `warning` 규칙은 저장을 통과시키고 캔버스에 노란 배지만 붙인다([심각도 정책](#심각도-정책)). 백엔드 전용 규칙의 표시는 [평가 시점과 3중 가드](#평가-시점과-3중-가드)의 예외를 따른다. 노드 경고 규칙의 `blocking` · `advisory` 는 [노드 경고 규칙의 심각도](#노드-경고-규칙의-심각도) 가 정한다.
 8. 그래프 경고 규칙 중 심각도 `error` 규칙이 지키는 불변식은 저장 요청, 프론트엔드 캔버스, 실행 세 시점에서 모두 지킨다([평가 시점과 3중 가드](#평가-시점과-3중-가드)).
 9. 평가에 비동기 외부 조회가 필요한 규칙은 공유 패키지에 넣지 않고 백엔드 전용 규칙으로 둔다. 이때 캔버스 사전 평가는 생략하고 저장 요청 가드와 강한 실행 시 가드를 반드시 함께 둔다.
 10. 평가 유틸은 같은 그래프에 늘 같은 결과를 내는 순수 함수다. debounce 와 memoization 은 호출하는 쪽이 책임진다.
@@ -148,8 +148,10 @@ flowchart LR
 - 프론트엔드는 비동기 조회를 할 수 없으므로 가드 ②(캔버스 사전 평가)는 구조적으로 **생략**한다. 가드 ①(`saveCanvas`)과 노드별 **실행 시 가드 ③**(자기 노드를 실행할 때 사전 검증 에러를 던짐)이 안전망이다.
 - 심각도 `error` 규칙에도 이 예외를 적용할 수 있다. 그때는 반드시 강한 실행 시 가드 ③을 함께 둔다.
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
-- 판정까지 구현된 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 하나다. SOP 에이전트 노드의 그래프 경고 네 규칙은 정했고 한국어 문구(`GRAPH_WARNING_KO`)와 `backend-labels.test.ts` 등재만 있다. 판정은 아직 구현하지 않았다([등록된 규칙](#등록된-규칙)). 같은 노드의 노드 경고 `sop_agent:no-procedure-book` 은 공유 패키지가 평가하는 규칙이라 이 예외에 들지 않고 구현됐다.
-- 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 P3-C-1 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다.
+- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 그래프 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 노드 경고 `sop_agent:no-procedure-book` 은 공유 패키지가 평가하는 규칙이라 이 예외에 들지 않는다.
+- 저장을 막지 않는 SOP 에이전트 노드 경고(`sop_agent:*`, 심각도 `warning`)는 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 싣는다. 항목 모양은 `GraphWarningRuleResult`(`ruleId` · `severity` · `nodeId` · `message` · `params?`)이고 경고가 없으면 빈 배열이다. 저장 트랜잭션이 커밋된 뒤에 평가하고 조회가 실패하면 빈 배열을 싣는다. 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)는 같은 결과를 `ai_agent:tool-payload-budget` 뒤에 덧붙인다.
+- `graphWarnings` 에는 공유 패키지 규칙 결과와 `ai_agent:tool-payload-budget` 을 싣지 않는다. 공유 패키지 규칙은 프론트엔드가 로컬로 평가하고, 도구 예산 경고는 그래프 경고 조회로만 돌려주는 지금 계약을 그대로 둔다([AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)). 편집기는 아직 `graphWarnings` 를 쓰지 않는다(NERV Task `CLE-T-HXRXZH`). 편집기 스토어의 같은 이름 상태는 그래프 경고 조회 응답 모양(`{ results, hasError, hasWarning }`)이라 이 배열과 다르다. 근거는 [Rationale](#rationale) 에 있다.
+- 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 P3-C-1 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다. SOP 에이전트 노드의 네 규칙도 두 곳에 등록돼 있다.
 
 ## 단일 기준 보장
 
@@ -181,10 +183,10 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 | Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다(Parallel 후속 결정 3, D). 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
 | 그래프 수준 | `graph:unescapable-cycle` | `warning` | 분기 노드 없이 탈출할 수 없는 순환(통과형 노드에서 되돌아가는 연결선)을 그 출발 노드에 경고한다. 컨테이너가 모으는 연결선(`targetHandle==='emit'`)과 컨테이너 진입 연결선(`sourceHandle==='body'`)은 예외다. 에디터는 경고만 하고 막지 않는다([연결선](CLE-WF-EDGE.md)). |
 | AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 초과분을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). `WorkflowsService` 가 `getGraphWarnings`(조회) 결과에 덧붙이고 `saveCanvas`(저장)는 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 판정 미구현) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 판정 미구현) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 판정 미구현) | `sop_agent:connection-permission` | `warning` | Cafe24 연결의 권한 범위에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다. 실행 시 도구 실행기가 요청을 보내지 않고 `SOP_TOOL_SCOPE_MISSING` 으로 돌려준다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙, 판정 미구현) | `sop_agent:member-source-mismatch` | `warning` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 대상 웹채팅 트리거 가운데 하나라도 회원 ID 출처(`memberSource`)가 없거나 그 통합이 노드의 Cafe24 연결(`connections.cafe24`)과 다르다. 대상은 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거다. 실행 시 도구 실행기가 principal 의 쇼핑몰 ID 를 연결의 쇼핑몰 ID 와 다시 대조한다. 맞지 않으면 외부 호출 없이 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 로 돌려준다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 와 [SOP 도구 실행기 「회원 ID 출처 확인」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) 이다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-permission` | `warning` | Cafe24 연결의 권한 범위에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다. 실행 시 도구 실행기가 요청을 보내지 않고 `SOP_TOOL_SCOPE_MISSING` 으로 돌려준다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:member-source-mismatch` | `warning` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 대상 웹채팅 트리거 가운데 하나라도 회원 ID 출처(`memberSource`)가 없거나 그 통합이 노드의 Cafe24 연결(`connections.cafe24`)과 다르다. 대상은 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거다. 실행 시 도구 실행기가 principal 의 쇼핑몰 ID 를 연결의 쇼핑몰 ID 와 다시 대조한다. 맞지 않으면 외부 호출 없이 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 로 돌려준다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 와 [SOP 도구 실행기 「회원 ID 출처 확인」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) 이다. |
 
 심각도가 `advisory` 인 노드 경고 규칙은 다음과 같다. `blocking` 노드 경고 규칙은 노드가 많아 이 표에 적지 않고 각 노드 문서의 에러 절이 적는다.
 
@@ -210,6 +212,8 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 - `codebase/backend/src/nodes/logic/parallel/parallel.schema.ts`
 - `codebase/backend/src/modules/workflows/workflows.service.ts`
 - `codebase/backend/src/nodes/ai/ai-agent/tool-payload-save-warning.ts`
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts`
+- `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts`
 - `codebase/frontend/src/components/editor/workflow-editor.tsx`
 - `codebase/frontend/src/lib/stores/editor-store.ts`
 - `codebase/frontend/src/components/editor/canvas/custom-node.tsx`
@@ -232,3 +236,17 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 결정일: 2026-06-02
 
 규칙 메시지가 `Parallel "${node.label}" ... > cap=${product}` 처럼 노드 레이블과 수치를 실행 시 끼워 넣는 **동적 문자열**이었다. 영문 문자열 전체를 키로 쓰는 기존 `WARNING_KO` 정적 매핑으로는 ko 번역을 할 수 없었다. 끼워 넣은 결과가 매번 달라 키가 성립하지 않는다. 영문 기준 원칙([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md))을 지키면서 번역하려면 **표시 문자열과 보간 값을 나누는 것**이 맞는 유일한 방법이다. 그래서 `message` 는 영문 기준·대체 문구로 두고 보간 값을 `params` 로 내보내 프론트엔드가 `ruleId` 별 로케일 템플릿에 끼워 넣게 했다. 백엔드가 `Accept-Language` 로 서버에서 번역하는 안은 응답에 한국어를 박아 영문 기준 원칙을 깨고 사전을 두 벌 만들므로 기각했다. `params` 는 선택 항목이라 기존 정적 메시지 규칙과 호환된다. 정책·매핑 의무·자동 가드의 기준은 다국어 규약에 맡긴다.
+
+### SOP 에이전트 노드 경고는 저장 응답에 싣고 커밋 뒤에 평가한다
+
+결정일: 2026-12-10
+
+SOP 에이전트 노드의 그래프 경고 네 종은 절차집의 최신 승인 버전, 연결의 자격 증명, 같은 워크플로우의 웹채팅 트리거를 읽어야 판정할 수 있다. 공유 동기 패키지로는 계산할 수 없어 백엔드가 판정한다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 요구사항은 저장은 받고 노드별 경고를 응답에 싣도록 정한다.
+
+- 저장 트랜잭션이 커밋된 뒤에 평가한다. 워크플로우 행을 잠근 채 여러 테이블을 읽으면 같은 워크플로우의 다른 저장이 그만큼 기다린다.
+- 조회가 실패하면 빈 배열을 싣고 저장은 성공으로 돌려준다. 이 경고는 저장을 막지 않는 `warning` 이고, 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인한다.
+- `graphWarnings` 에는 SOP 에이전트 노드 경고만 싣는다. 공유 패키지 규칙은 프론트엔드가 이미 로컬로 평가하고, 도구 예산 경고는 그래프 경고 조회로 받는 지금 계약을 그대로 둔다.
+- 기각: 그래프 경고 조회 API 로만 돌려주는 안. 저장 응답에 싣는다는 요구사항과 맞지 않고 편집기가 저장마다 한 번 더 요청해야 한다.
+- 기각: 저장 트랜잭션 안에서 평가하는 안. 행 잠금이 그만큼 길어진다.
+- 기각: 조회가 실패하면 저장도 실패시키는 안. 저장을 막지 않는 경고 때문에 저장이 막힌다.
+- 남은 한계: 커밋과 평가 사이에 다른 요청이 절차집 승인이나 연결을 바꾸면 경고가 그 변경을 놓칠 수 있다. 다음 저장이나 그래프 경고 조회가 다시 판정한다. 편집기에 이 값을 보이는 일은 NERV Task `CLE-T-HXRXZH` 가 맡는다.

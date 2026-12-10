@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "6008448816850cc8206e5d1a0c6cbd0ac0e3478ed7b0399625210d1831be03ec"
+content_hash: "0fab469ba91581fbdfd69cb7cf9d07582b6609d9b9d698ef5eda158e10f945b2"
 read_as: "approved_fallback"
-task: "CLE-T-8EA1TA"
+task: "CLE-T-5HQCNT"
 source_paths: []
-mirror_sha256: "96139374696ea74e7edb3435d52d265492882850aec2bab7a3327bdb3d2b591c"
-etag: "sha256-ce960d9c04ed83325cc3a3ac15db806ff773bf74c77f3e1e067639508f053204"
+mirror_sha256: "dd74830d782037441d5ba48c04d01af4984f692497a5ece24b709182512c2e71"
+etag: "sha256-06997160de49d8509e9d92c126439261ca7d4e9acfc6891645f60f57c67a00f7"
 ---
-> 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 구현. 그래프 경고 네 종의 판정과 설정 화면의 절차집 편집 링크 · 권한 부족 경고는 미구현)
+> 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 구현. 설정 화면의 절차집 편집 링크 · 권한 부족 경고는 미구현)
 
 ## 개요
 
@@ -81,7 +81,7 @@ etag: "sha256-ce960d9c04ed83325cc3a3ac15db806ff773bf74c77f3e1e067639508f053204"
 
 ### 그래프 경고
 
-절차집의 승인 상태와 바인딩, 연결의 권한 범위는 저장 요청 밖의 데이터라 백엔드만 판정할 수 있다. 저장 서비스가 그래프 경고에 덧붙인다. 심각도는 모두 `warning` 이다. 저장은 통과하고 저장 응답에 경고가 실린다.
+절차집의 승인 상태와 바인딩, 연결의 권한 범위는 저장 요청 밖의 데이터라 백엔드만 판정할 수 있다. 저장 서비스가 그래프 경고에 덧붙인다. 심각도는 모두 `warning` 이다. 저장은 통과하고 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 경고가 실린다. 그래프 경고 조회(`GET /api/workflows/:id/graph-warnings`) 결과에도 덧붙는다. 응답 모양은 [그래프 경고 규칙 「평가 시점과 3중 가드」](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다.
 
 | 규칙 ID | 조건 | params |
 | --- | --- | --- |
@@ -91,6 +91,10 @@ etag: "sha256-ce960d9c04ed83325cc3a3ac15db806ff773bf74c77f3e1e067639508f053204"
 | `sop_agent:member-source-mismatch` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 같은 워크플로우의 대상 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 `memberSource.integrationId` 가 `connections.cafe24` 와 다르다 | 없음 |
 
 - 백엔드 전용 규칙이라 캔버스 가드를 거치지 않는다. 규칙 ID 는 `backend-labels.test.ts` 와 `GRAPH_WARNING_KO` 에 손으로 올린다([워크플로우 경고](../CLE-WF/CLE-WF-WARN.md#등록된-규칙)).
+- 절차집을 고르지 않은 노드는 판정하지 않는다. 노드 경고 `sop_agent:no-procedure-book` 이 그 경우를 잡는다.
+- 판정은 저장 트랜잭션이 커밋된 뒤에 한다. 절차집의 최신 승인 버전, 고른 연결의 자격 증명, 같은 워크플로우의 웹채팅 트리거를 노드 수와 상관없이 종류마다 한 번씩 묶어 읽는다. 연결은 최신 승인 버전이 쓰는 서비스 유형에 고른 연결이 있을 때만, 트리거는 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있을 때만 읽는다.
+- 조회가 실패하면 저장은 그대로 성공하고 `graphWarnings` 는 빈 배열이다. 서버는 로그에 경고를 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인하므로 경고가 빠져도 잘못된 호출은 나가지 않는다.
+- 「절차집이 지워졌다」 · 「통합이 지워졌다」는 이 워크스페이스에 그 id 의 행이 없다는 뜻이다. UUID 모양이 아닌 값은 조회하지 않고 없는 것으로 본다. 개인 통합을 쓸 수 있는지는 이 경고가 보지 않는다. 저장 검증과 실행 때 확인이 본다.
 - 저장한 뒤에 절차집이 새로 승인되면 경고가 달라질 수 있다. 그래서 노드는 처음 들어올 때와 턴마다 같은 조건을 다시 확인한다([실행과 확인 카드](CLE-NODE-SOP-EXEC.md#첫-진입)).
 - `connection-permission` 은 도구 실행기가 보내기 전에 하는 권한 범위 확인과 같은 기준을 쓴다. operation 메타데이터의 권한 범위 값이 자격 증명 `scopes` 에 그대로 있어야 한다. `scopes` 목록이 없는 연결은 판정하지 않는다([권한 범위 확인](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#권한-범위-확인)). 1단계에서 권한 범위를 판정하는 서비스는 Cafe24 하나다.
 - 이 경고는 실행을 막지 않는다. 권한이 모자란 호출은 실행기가 보내지 않고 `auth`(`SOP_TOOL_SCOPE_MISSING`)로 돌려주고 턴 처리가 `tool_failed` 로 넘긴다.
@@ -136,7 +140,7 @@ etag: "sha256-ce960d9c04ed83325cc3a3ac15db806ff773bf74c77f3e1e067639508f053204"
 - 저장된 절차집이 목록에 없으면(지워졌거나 볼 수 없다) 선택 칸에 「{저장된 이름} (찾을 수 없음)」을 보이고 연결 묶음에 「절차집을 찾을 수 없어서 필요한 연결을 알 수 없어요」를 보인다. 저장된 이름이 없으면 ID 앞 8자를 쓴다.
 - 절차집을 고르면 `procedureBookName` 을 함께 저장하고 절차집을 비우면 지운다.
 - 절차집 편집 화면 링크는 [절차집 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md)이 생길 때 붙인다(미구현).
-- 권한 부족 경고는 그래프 경고 `connection-permission` 을 편집기에 보일 경로가 생길 때 붙인다(미구현). 지금 편집기는 백엔드 전용 그래프 경고를 받지 않는다.
+- 권한 부족 경고는 그래프 경고 `connection-permission` 을 편집기에 보일 경로가 생길 때 붙인다(미구현, NERV Task `CLE-T-HXRXZH`). 저장 응답에는 백엔드 전용 그래프 경고가 실리지만 편집기는 아직 그 값을 쓰지 않는다.
 - 팔레트 도움말과 노드 선택 질문은 부모 문서의 [노드 등록](CLE-NODE-SOP.md#노드-등록)이 정한다.
 
 ## 포트

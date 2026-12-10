@@ -3487,6 +3487,175 @@ describe('WorkflowsService', () => {
       });
     });
 
+    describe('SOP 에이전트 노드 그래프 경고 (CLE-NODE-SOP-CONFIG 「그래프 경고」)', () => {
+      const BOOK = '7b000000-0000-4000-8000-0000000000b2';
+      const sopNode = {
+        id: 'sop-1',
+        type: 'sop_agent',
+        category: NodeCategory.AI,
+        label: '상담',
+        positionX: 100,
+        positionY: 0,
+        config: { procedureBookId: BOOK },
+      };
+      const bookNotApproved = {
+        ruleId: 'sop_agent:book-not-approved',
+        severity: 'warning',
+        nodeId: 'sop-1',
+        message: expect.any(String),
+        params: { procedureBookId: BOOK },
+      };
+      let queryBuilder: Record<string, jest.Mock>;
+      let outsideManager: {
+        createQueryBuilder: jest.Mock;
+        getRepository: jest.Mock;
+      };
+
+      beforeEach(() => {
+        queryBuilder = {};
+        for (const method of [
+          'innerJoin',
+          'select',
+          'addSelect',
+          'distinctOn',
+          'where',
+          'andWhere',
+          'orderBy',
+          'addOrderBy',
+        ]) {
+          queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+        }
+        // 승인 버전이 없는 절차집이다.
+        queryBuilder.getRawMany = jest.fn().mockResolvedValue([]);
+        outsideManager = {
+          createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+          getRepository: jest.fn().mockReturnValue({
+            find: jest.fn().mockResolvedValue([]),
+          }),
+        };
+        Object.assign(mockDataSource, { manager: outsideManager });
+        // 저장된 노드와 같은 절차집이라 저장 검증이 다시 조회하지 않는다.
+        storeNodes([trigger, sopNode]);
+      });
+
+      afterEach(() => {
+        delete (mockDataSource as { manager?: unknown }).manager;
+      });
+
+      it('saveCanvas 는 커밋한 뒤 판정한 경고를 graphWarnings 에 싣고 저장을 막지 않는다', async () => {
+        const result = await service.saveCanvas(
+          'wf-uuid-1',
+          'ws-uuid-1',
+          'user-uuid-1',
+          { nodes: [trigger, sopNode], edges: [] },
+        );
+
+        expect(result.graphWarnings).toEqual([bookNotApproved]);
+        expect(queryBuilder.where).toHaveBeenCalledWith(
+          'v.procedure_book_id IN (:...ids)',
+          { ids: [BOOK] },
+        );
+        expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+          'pb.workspace_id = :workspaceId',
+          { workspaceId: 'ws-uuid-1' },
+        );
+        // 트랜잭션 매니저가 아니라 커밋 뒤의 매니저로 조회한다.
+        expect(
+          mockWorkflowVersionsService.createVersion.mock.invocationCallOrder[0],
+        ).toBeLessThan(
+          outsideManager.createQueryBuilder.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('SOP 사실 조회는 저장 트랜잭션의 매니저를 쓰지 않고 커밋 뒤 매니저만 쓴다', async () => {
+        const txCreateQueryBuilder = jest.fn();
+        const txManager = mockTransactionManager as Record<string, unknown>;
+        txManager.createQueryBuilder = txCreateQueryBuilder;
+        try {
+          await service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode],
+            edges: [],
+          });
+        } finally {
+          delete txManager.createQueryBuilder;
+        }
+
+        expect(outsideManager.createQueryBuilder).toHaveBeenCalled();
+        expect(txCreateQueryBuilder).not.toHaveBeenCalled();
+      });
+
+      it('saveCanvas 는 경고 조회가 실패해도 저장 응답을 돌려주고 graphWarnings 를 비운다', async () => {
+        queryBuilder.getRawMany.mockRejectedValue(new Error('db down'));
+        const warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+
+        const result = await service.saveCanvas(
+          'wf-uuid-1',
+          'ws-uuid-1',
+          'user-uuid-1',
+          { nodes: [trigger, sopNode], edges: [] },
+        );
+
+        expect(result.graphWarnings).toEqual([]);
+        expect(mockWorkflowVersionsService.createVersion).toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('db down'));
+        warn.mockRestore();
+      });
+
+      it('saveCanvas 는 SOP 에이전트 노드가 없으면 조회하지 않고 빈 graphWarnings 를 돌려준다', async () => {
+        storeNodes([trigger]);
+        const result = await service.saveCanvas(
+          'wf-uuid-1',
+          'ws-uuid-1',
+          'user-uuid-1',
+          { nodes: [trigger], edges: [] },
+        );
+
+        expect(result.graphWarnings).toEqual([]);
+        expect(outsideManager.createQueryBuilder).not.toHaveBeenCalled();
+      });
+
+      it('restoreVersion 응답에도 graphWarnings 를 싣는다', async () => {
+        restoreSnapshot([trigger, sopNode]);
+
+        const result = await service.restoreVersion(
+          'wf-uuid-1',
+          'ws-uuid-1',
+          'v-uuid-1',
+          'user-uuid-1',
+        );
+
+        expect(result.graphWarnings).toEqual([bookNotApproved]);
+      });
+
+      it('getGraphWarnings 는 SOP 경고를 결과에 덧붙이고 hasError 를 올리지 않는다', async () => {
+        mockNodeRepository.find.mockResolvedValue([sopNode]);
+        mockEdgeRepository.find.mockResolvedValue([]);
+
+        const { results, hasError, hasWarning } =
+          await service.getGraphWarnings('wf-uuid-1', 'ws-uuid-1');
+
+        expect(results).toContainEqual(bookNotApproved);
+        expect(hasError).toBe(false);
+        expect(hasWarning).toBe(true);
+      });
+
+      it('getGraphWarnings 는 워크플로우가 이 워크스페이스에 없으면 SOP 경고를 판정하지 않는다', async () => {
+        mockNodeRepository.find.mockResolvedValue([sopNode]);
+        mockEdgeRepository.find.mockResolvedValue([]);
+        mockRepository.findOne.mockResolvedValue(null);
+
+        const { results } = await service.getGraphWarnings(
+          'wf-uuid-1',
+          'ws-uuid-2',
+        );
+
+        expect(results).toEqual([]);
+        expect(outsideManager.createQueryBuilder).not.toHaveBeenCalled();
+      });
+    });
+
     function restoreSnapshot(nodes: Array<Record<string, unknown>>) {
       mockWorkflowVersionsService.findOne.mockResolvedValue({
         id: 'v-uuid-1',
@@ -3677,6 +3846,7 @@ describe('WorkflowsService', () => {
         expect(Object.keys(result).sort()).toEqual([
           'clearedIntegrationRefs',
           'edges',
+          'graphWarnings',
           'nodes',
           'workflow',
         ]);
