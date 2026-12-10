@@ -163,7 +163,7 @@ export class ProcedureBookSaveResultDto extends ProcedureBookDetailDto {
   @ApiProperty({
     type: () => ProcedureBookCheckResultDto,
     description:
-      '저장한 뒤의 초안을 검사한 결과. 이름 · 설명만 바꿔도 싣는다. 바인딩 검사는 아직 싣지 않는다',
+      '저장한 뒤의 초안을 승인 검증(정의 검사 · 바인딩 검사)한 결과. 이름 · 설명만 바꿔도 싣는다',
   })
   check: ProcedureBookCheckResultDto;
 }

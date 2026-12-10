@@ -18,6 +18,7 @@ import {
 } from '../book';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
+import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import { ProcedureBooksService } from './procedure-books.service';
@@ -140,6 +141,7 @@ describe('ProcedureBooksService', () => {
         ProcedureBooksService,
         ProcedureBookUsageQuery,
         ProcedureBookVersionsService,
+        ProcedureBookChecker,
         { provide: getRepositoryToken(ProcedureBook), useValue: bookRepo },
         {
           provide: getRepositoryToken(ProcedureBookVersion),
@@ -289,6 +291,47 @@ describe('ProcedureBooksService', () => {
           code: 'duplicate-id',
           kind: 'guide',
           target: 'g.a',
+        }),
+      );
+    });
+
+    it('저장 응답의 검증 결과에 바인딩 검사도 들어간다(CLE-SOP-BOOK-CHECK 「언제 도는가」)', async () => {
+      const normalized = normalizeProcedureBookDefinition({
+        formatVersion: 1,
+        tools: [
+          {
+            id: 'products.get',
+            type: 'read',
+            input: { 상품번호: { kind: 'string' } },
+            output: { 상품명: { kind: 'string' } },
+            binding: {
+              service: 'cafe24',
+              operation: 'no_such_operation',
+              params: { product_no: '$input.상품번호' },
+              output: { 상품명: 'product.product_name' },
+            },
+          },
+        ],
+      });
+      if (!normalized.ok) throw new Error('fixture');
+      const updateQb = queryBuilderMock({
+        execute: { raw: [{ id: BOOK }], affected: 1 },
+      });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne.mockResolvedValue(
+        makeBook({ draft: normalized.definition, draftRevision: 4 }),
+      );
+
+      const result = await service.update(BOOK, WS, USER, {
+        definition: normalized.definition,
+        expectedRevision: 3,
+      });
+
+      expect(result.check.issues).toContainEqual(
+        expect.objectContaining({
+          severity: 'error',
+          code: 'binding-unknown-operation',
+          target: 'products.get',
         }),
       );
     });

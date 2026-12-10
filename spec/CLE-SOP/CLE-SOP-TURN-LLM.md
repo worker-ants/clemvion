@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "bc58b63e947ae340ab6bdbbfc16f9079efae37261c6a3b5fa81db6be8acec013"
+content_hash: "13531e78d67daaa98e790828c0d595274cde57b22f4629ed512d065728994a6f"
 read_as: "approved_fallback"
-task: "CLE-T-8EA1TA"
+task: "CLE-T-2S9SVW"
 source_paths: []
-mirror_sha256: "23407eb67b1e18af8fd02567b3d2ca0fa2db07d29706f6ee90d0428959161115"
-etag: "sha256-af519a0ce96430c1d18a85f2dc3a2cf487a40e2678fb17f80917e72eae52a32e"
+mirror_sha256: "0a83abf3d14504caceb6efb334eb08e34adaf14a508fbc1a1f75af61c5ac6a16"
+etag: "sha256-65e15d0c0d54d0707321aff9b0eb2c97ee71f2e9bb14c3c885a8ddf4a084015a"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ runner 는 LLM 을 `LlmPort` 로만 부른다. clemvion 쪽 구현은 SOP LLM �
 - 분류 · 값 추출 · 판정은 `chat` 에 `responseFormat: 'json'` 과 `jsonSchema` 를 주고 부른다. 도구 정의는 주지 않는다. 도구가 있으면 JSON 모드를 무시하는 제공자 클라이언트가 있어서다([LLM 인터페이스](../CLE-AI/CLE-AI-LLM-IFACE.md)).
 - JSON 모드가 없는 제공자는 프롬프트에 출력 형식을 적어 부른다. 어댑터가 받은 글을 스키마로 다시 검증한다. JSON 모드가 있는 제공자도 어댑터가 다시 검증한다.
 - 스키마에 맞지 않으면 같은 입력으로 한 번 다시 묻는다. 두 번째도 맞지 않으면 그 연산의 결과를 `NONE`(판정은 판정 불가)으로 보고 추적에 남긴다. 턴을 실패로 끝내지 않는다.
-- 생성 파라미터(온도 등)는 노드 설정에 값이 있을 때만 보낸다. 값이 없으면 제공자 기본값을 쓴다.
+- 생성 파라미터(온도 등)는 노드 설정에 값이 있을 때만 보낸다. 값이 없으면 제공자 기본값을 쓴다. 지금 노드 설정([SOP 에이전트 노드 설정](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#설정-필드))에는 생성 파라미터 필드가 없어서 어댑터는 보내지 않는다.
 - 모델 설정의 기본 파라미터(`defaultParams`)는 넣지 않는다. 어댑터는 `chat` 에 `applyModelDefaults` 를 켜지 않는다([모델 설정 기본 파라미터 채우기](../CLE-AI/CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기)).
 - Anthropic 클라이언트는 온도를 받아도 요청에 넣지 않는다([Anthropic 에 샘플링 파라미터를 보내지 않는다](../CLE-AI/CLE-AI-LLM-IFACE.md#anthropic-에-샘플링-파라미터를-보내지-않는다)). 모델이 Anthropic 이면 노드 설정의 온도는 효과가 없다.
 - 응답 작성은 1단계에서 스트리밍하지 않는다. 턴 처리가 다 끝나야 응답 재료가 정해진다. 0단계 지연 측정 뒤에 스트리밍 여부를 다시 정한다.
@@ -160,8 +160,14 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 | `invalid_request` | 제공자가 요청을 거절했다 | 하지 않는다 |
 | `empty_reply` | 빈 응답 | `finishReason` 이 `length` 면 하지 않는다. 그 밖에는 한 번 |
 
+- 분류는 `chat` 이 던진 에러의 HTTP 상태 코드 · 에러 코드 · 메시지와 `Retry-After` 헤더로 한다. LLM 서비스는 분류된 에러를 주지 않는다.
+- 402, `insufficient_quota` 같은 한도 · 결제 에러 코드, 한도 · 결제 문구가 있는 4xx 는 `quota` 다. 그 밖의 429 는 `rate_limit` 이다. Google 은 사용 한도와 빈도 제한을 같은 429(`RESOURCE_EXHAUSTED`)로 돌려줘서 `rate_limit` 으로 본다.
+- 표의 어디에도 맞지 않는 에러는 `unavailable` 로 본다.
+- 모델 설정을 찾지 못하면(설정이 지워졌거나 워크스페이스 기본 설정이 없다) `auth` 로 보고 `chat` 을 부르지 않는다.
+- 제공자가 대기 시간을 알리지 않은 `rate_limit` 은 다시 부르지 않는다.
 - 호출 시한은 시도마다 `SOP_LLM_CALL_TIMEOUT_MS`(기본 60초)다.
-- 재시도는 어댑터에서만 한다. `chat` 에 `disableInnerRetry: true` 와 `timeoutMs` 를 준다. 엔진이 턴 맥락에 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에는 그 신호도 넘긴다. 재시도 층이 둘이면 대기 시간과 호출 수를 셀 수 없다.
+- 재시도는 어댑터에서만 한다. `chat` 에 `disableInnerRetry: true` 와 `timeoutMs` 를 준다. 엔진이 턴 맥락에 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에는 그 신호도 넘긴다. 앱 쪽 재시도 층이 둘이면 대기 시간과 호출 수를 셀 수 없다.
+- `disableInnerRetry` 는 `LlmService` 의 재시도(`withRetry`)만 끈다. OpenAI · Anthropic SDK 의 재전송(429 · 5xx · 연결 실패에 두 번 더, [LLM 서비스 「호출 신뢰성 계약」](../CLE-AI/CLE-AI-LLM-SERVICE.md#호출-신뢰성-계약))은 남는다. 그래서 어댑터 시도 한 번이 제공자 요청 세 번까지 될 수 있다.
 - 턴 맥락에 취소 신호가 있고 그 신호가 중단되면 재시도하지 않는다.
 - 재시도 뒤에도 실패하면 턴 결과는 `error` 다. 체크포인트는 턴 전 상태로 둔다. 처리 넘김이 아니다.
 - 확인 카드 요약 호출의 실패만 예외다. 턴을 끝내지 않고 요약 없는 카드를 만든다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)).
@@ -190,6 +196,19 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 턴마다 `turnDebug` 항목 하나에 그 턴의 LLM 요청 · 응답 본문을 부른 순서대로 남긴다. 호출 기록의 형식은 [AI 에이전트 디버그 출력](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md)을 따르고 항목 모양과 저장 시점은 [출력과 절차 추적 「LLM 호출 기록」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#llm-호출-기록)이 정한다.
 - 연산 이름 · 프롬프트 버전과 해시 · 모델 · 사용량 · 걸린 시간은 추적의 `llm` 이벤트에 남는다. `llm` 이벤트는 `turnIndex` 와 `callIndex` 로 `turnDebug` 항목을 가리킨다([추적 이벤트 「LLM 호출」](CLE-SOP-EVAL-TRACE.md#llm-호출)).
 
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/llm/sop-llm.adapter.ts` `SopLlmAdapter`(LlmPort 구현, 모델 설정 선택, 형식 위반 때 다시 묻기, 호출 기록)
+- `codebase/backend/src/modules/sop/llm/sop-llm.output.ts` 출력 스키마와 검증, 근거 구간 계산
+- `codebase/backend/src/modules/sop/llm/sop-llm.prompts.ts` 프롬프트, 프롬프트 버전 · 해시
+- `codebase/backend/src/modules/sop/llm/sop-llm.errors.ts` 제공자 에러 분류
+- `codebase/backend/src/modules/sop/llm/sop-llm.retry.ts` 분류별 재시도
+- `codebase/backend/src/modules/sop/llm/sop-llm.config.ts` `SOP_LLM_CALL_TIMEOUT_MS`
+- `codebase/backend/src/modules/sop/llm/sop-llm.adapter.factory.ts` · `sop-llm.module.ts` Nest 연결
+- `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `callLlm`(턴당 LLM 호출 수, 추적 `llm` 이벤트)
+
+안내 문서 검색(「응답 작성」의 안내 문서, 「임베딩을 쓸 수 없을 때」)은 아직 구현 위치가 없다.
+
 ## Rationale
 
 ### 판단 프롬프트는 영어로 쓴다
@@ -213,9 +232,20 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 
 결정일: 2026-12-03
 
-- `LlmService` 의 내부 재시도와 어댑터 재시도가 겹치면 호출 수가 곱으로 늘고 턴 한도와 시한을 계산할 수 없다.
+- `LlmService` 의 내부 재시도(`withRetry`)와 어댑터 재시도가 겹치면 호출 수가 곱으로 늘고 턴 한도와 시한을 계산할 수 없다.
 - 분류마다 재시도 여부를 다르게 정하려면 에러를 분류하는 곳에서 재시도해야 한다.
+- SDK 재전송은 연결 수준의 재전송이라 이 결정 밖에 남는다. 앱 쪽 재시도 층을 하나로 두는 것이 이 결정이다. SDK 재전송을 끌지는 LLM 서비스가 정한다.
 - 기각: `LlmService` 의 기본 재시도에 맡기는 안. 분류별 정책을 줄 수 없다.
+
+### 모델 설정 기본 파라미터를 채우지 않는다
+
+결정일: 2026-12-03
+
+- 판단 연산과 작성은 노드 설정에 생성 파라미터가 없으면 제공자 기본값으로 부른다.
+- 모델 설정의 `defaultParams` 를 채우면 실제로 보낸 값과 호출 기록의 `requestPayload` · 추적의 `params` 가 달라진다. 채우기는 `LlmService` 안에서 해서 기록에는 채우기 전 값이 남기 때문이다([LLM 서비스 「모델 설정 기본 파라미터 채우기」](../CLE-AI/CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기)). 그러면 평가에서 기록만 보고 호출을 재현할 수 없다.
+- 대화형 노드에 맞춘 `max_tokens` 가 판단 연산의 JSON 출력을 자르면 형식 위반으로 다시 묻게 된다.
+- LLM 서비스 표의 기준(사용자가 모델 설정을 골라 쓰는 호출은 켠다)과 다르다. SOP 노드도 모델 설정을 고르지만 위 이유로 켜지 않는다.
+- 이력: 규칙은 승인본 v1 에 있었다. 근거는 2026-12-10 에 CLE-T-TV2VAP 를 구현하면서 적었다.
 
 ### 에러 안내는 LLM 없이 고정 문장으로 낸다
 

@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
 content_hash: "702d56d3f691db7b2aa6602c0c21cae35009224135e28c24eb09a9b063b7b1e1"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-TV2VAP"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "8375076b8092ee4105a5f5da9f4109085004ccfaf2bf866c78e99948691f4128"
-etag: "sha256-a453de59e7001b6845bdb480a049bae6e23f9d1726275ecf536bc0d26b2d9836"
+mirror_sha256: "344b23dde56b822c01c80261dd77178bb3d66e7d350c93343116c316c108c819"
+etag: "sha256-cdd1e03ba826b070bf2c469a0541f03401788fadac3a51278de7d9b9727a79fd"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현. SOP 에이전트 노드는 부분 구현으로 등록 · 설정 · 저장 검증만 있고 실행은 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 2
+version: 4
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "8e4bf4865a9879309ffe9b4f53f777e6cc9f614a31748ab62b47d270633f0193"
-read_as: "task_basis"
-task: "CLE-T-E4BB5R"
+content_hash: "20b7d4eb427b95e6913daf28af526ee5765363e1617e9db8a3353900fbc66914"
+read_as: "approved_fallback"
+task: "CLE-T-A03WDA"
 source_paths: []
-mirror_sha256: "6380439c76f322112491285422066b215d162dec66d55123d7647f17fc2a8e14"
-etag: "sha256-bde6c112e1d85a517b0ca626ed3e24012b2934e85801904c6d0a7aa846bf6eec"
+mirror_sha256: "d28de507722b409bc01567b2e1c6029f0fe18e73104be5643002cf8045812a95"
+etag: "sha256-91de8f1d1c61a7f2c1e114c3a44dcea72d92608dd7061f6bc4a805d8c0dc3d2f"
 ---
 ## 개요
 
@@ -138,11 +138,11 @@ flowchart LR
 ### 승인
 
 1. 승인 요청은 `expectedRevision` 과 메모를 싣는다. 서버는 지금 `draft_revision` 과 견주고 다르면 409 로 거절한다.
-2. 그 revision 을 이미 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 새 버전을 만들지 않고 그 승인 버전을 돌려준다. 같은 요청을 두 번 보내도 버전은 하나다.
+2. 최신 승인 버전이 그 revision 을 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 새 버전을 만들지 않고 그 승인 버전을 돌려준다. 같은 요청을 두 번 보내도 버전은 하나다.
 3. [승인 검증](CLE-SOP-BOOK-CHECK.md)의 모든 항목을 돌린다. 오류가 하나라도 있으면 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과를 돌려주고 아무것도 저장하지 않는다.
 4. 상속을 풀어 컴파일하고 「해당 없음」 개념을 더한다.
 5. 워크스페이스 기본 임베딩 설정으로 개념 · 진입 절차 · 안내 문서의 임베딩을 계산한다([임베딩 저장](#임베딩-저장)). 설정이 없으면 404 `MODEL_CONFIG_NOT_FOUND` 로 거절한다. 임베딩 호출이 하나라도 실패하면 502 `PROCEDURE_BOOK_EMBEDDING_FAILED` 로 거절한다. 두 경우 모두 아무것도 저장하지 않는다. 이 계산은 절차집 행을 잠그기 전에 한다. 외부 호출 동안 다른 저장을 막지 않기 위해서다.
-6. 절차집 행을 잠그고 revision 을 다시 견준다. 그 사이 초안이 바뀌었으면 409 다. 같은 revision 과 같은 임베딩 설정의 버전이 그 사이 생겼으면 그 버전을 돌려준다. 둘 다 아니면 다음 번호의 승인 버전 행([`procedure_book_version`](#procedure_book_version))을 저장한다. 경고는 승인을 막지 않는다.
+6. 절차집 행을 잠그고 revision 을 다시 견준다. 그 사이 초안이 바뀌었으면 409 다. 최신 승인 버전이 그 사이 같은 revision 과 같은 임베딩 설정 · 모델로 생겼으면 그 버전을 돌려준다. 둘 다 아니면 다음 번호의 승인 버전 행([`procedure_book_version`](#procedure_book_version))을 저장한다. 경고는 승인을 막지 않는다.
 
 ### 실행이 읽는 버전
 
@@ -193,7 +193,7 @@ flowchart LR
 - REQ-SOPBOOK-012 WHEN 승인 검증을 돌리면 THE SYSTEM SHALL 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않고 정의와 서버의 operation 메타데이터만으로 판정한다.
 - REQ-SOPBOOK-013 WHEN 승인을 요청한 초안의 승인 검증에 오류가 하나라도 있으면 THE SYSTEM SHALL 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과로 거절하고 승인 버전을 만들지 않는다.
 - REQ-SOPBOOK-014 WHEN 승인을 요청한 초안의 승인 검증에 오류가 없고 임베딩을 계산하면 THE SYSTEM SHALL 정의 원본 · 컴파일 결과 · 쓰는 서비스 유형 · 남은 경고 · 개념 · 진입 절차 · 안내 문서 임베딩 · 그 임베딩 설정 ID · 모델 · 승인자 · 승인 시각을 다음 번호의 승인 버전으로 저장한다.
-- REQ-SOPBOOK-015 WHEN 이미 승인 버전이 된 `draft_revision` 으로 승인을 다시 요청하고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 THE SYSTEM SHALL 새 버전을 만들지 않고 그 승인 버전을 돌려준다.
+- REQ-SOPBOOK-015 WHEN 승인을 다시 요청한 `draft_revision` 을 최신 승인 버전이 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 THE SYSTEM SHALL 새 버전을 만들지 않고 그 승인 버전을 돌려준다.
 - REQ-SOPBOOK-016 WHEN 승인 버전을 저장하면 THE SYSTEM SHALL 그 행을 다시 고치지 않고 절차집을 지울 때만 함께 지운다.
 - REQ-SOPBOOK-017 WHEN `returns: data` 인 도구 계약에 바인딩이 없으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
 - REQ-SOPBOOK-018 WHEN 상태를 바꾸는 도구(`create` · `update` · `delete`)를 실행하는 절차의 자동화 수준이 `auto` 면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
@@ -229,6 +229,19 @@ flowchart LR
 | [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면, REST API, 에러 코드 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035 |
 
 나머지 요구사항(001, 005, 006, 014 ~ 016, 025 ~ 028, 037)은 이 문서가 맡는다.
+
+## 구현 위치
+
+- `codebase/backend/migrations/V159__procedure_book.sql`: `procedure_book` · `procedure_book_version` 테이블
+- `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티와 저장 API(만들기 · 조회 · 초안 저장 · 가져오기 · 내보내기 · 버전 조회 · 버전 불러오기 · 사용처 · 삭제 · 승인 검증 요청 · 승인)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts`: 승인 검증 요청과 승인(「승인」 1~6단계)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts`: 저장 응답 · 검증 요청 · 승인이 함께 쓰는 승인 검증(정의 검사 + 바인딩 검사)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-port.ts`: SOP 에이전트 노드가 쓰는 절차집 포트. 최신 승인 버전의 컴파일 결과와 벡터를 버전 ID 로 캐시한다(REQ-SOPBOOK-025)
+- `codebase/backend/src/modules/sop/book/procedure-book-approval-inputs.ts`: 임베딩할 글 · 서비스 유형 · 벡터 검사(「임베딩 저장」)
+- `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
+- `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수
+- `codebase/backend/test/procedure-book.e2e-spec.ts`: 저장 API e2e
+- `codebase/backend/test/procedure-book-approve.e2e-spec.ts`: 검증 요청 · 승인 e2e(LLM 스텁 임베딩)
 
 ## Rationale
 
@@ -298,7 +311,7 @@ flowchart LR
 - 모든 대상을 한 설정으로 계산하면 다시 승인할지를 설정 ID · 모델 한 쌍으로 판정한다.
 - 턴은 고객 발화와 검색어만 임베딩한다. 개념 · 절차 · 문서 수만큼 임베딩을 부르지 않는다.
 - 진입 절차의 임베딩할 글은 agent-demo 의 절차 선택과 같은 `label` 과 `semanticCondition` 이다.
-- 실행 중에는 버전에 적힌 설정으로만 발화와 검색어를 임베딩한다. 다른 설정으로 임베딩하면 다른 모델의 벡터와 견주게 되어 후보와 검색 결과가 틀린다.
+- 발화와 검색어를 버전과 다른 설정으로 임베딩하면 다른 모델의 벡터와 견주게 되어 후보와 검색 결과가 틀린다.
 - 설정이 없을 때의 404 `MODEL_CONFIG_NOT_FOUND` 는 워크스페이스 기본 임베딩 설정을 찾는 다른 경로와 같은 코드다([에러 코드 카탈로그 — 시스템 · 유효성 검증](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증)). 호출 실패는 외부 제공자의 실패라 502 다([응답 규약](../CLE-API/CLE-API-CONV-RESP.md)).
 - 기각: 턴 처리가 처음 쓸 때 계산해 캐시하는 안. 위 첫째 · 둘째 이유로 받지 않는다.
 - 기각: 안내 문서 임베딩만 도구 실행기가 처음 검색할 때 (버전 ID, 임베딩 모델) 단위로 만들어 다시 쓰는 안. 도구 실행기 초안이 처음 적은 방식이다. 첫 검색 때 문서 수만큼 임베딩을 부르는 동안 고객이 기다리고 그 호출이 실패하면 승인한 버전이 검색하지 못한다.
@@ -322,9 +335,18 @@ flowchart LR
 
 결정일: 2026-12-04
 
-처음에는 Cafe24 쇼핑몰 CS 를 첫 대상으로 정했다. 0단계 조사에서 Cafe24 호스팅 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없어 HMAC 서명을 만들지 못한다고 보고 템플릿을 자체 사이트 쇼핑몰용(`own-site-cs-standard`)으로 바꿨다. 쇼핑몰에 설치한 서드파티 Cafe24 앱의 서버가 회원 ID 에 서명하면 이 제약이 풀려서 Cafe24 템플릿(`cafe24-cs-standard`)으로 되돌렸다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
+0단계 조사 뒤 한때 템플릿을 자체 사이트 쇼핑몰용(`own-site-cs-standard`)으로 바꿨다. 서드파티 Cafe24 앱의 서버가 회원 ID 에 서명하면 HMAC 제약이 풀려서 Cafe24 템플릿(`cafe24-cs-standard`)으로 되돌렸다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
 
 - 템플릿이 실제 Cafe24 operation 을 가리키므로 운영자는 API 경로와 응답 경로를 고치지 않는다.
 - 기각: 자체 사이트 템플릿을 유지하는 안. 실제로 붙일 쇼핑몰 API 가 없어서 템플릿이 전제할 API 를 clemvion 이 임의로 정해야 한다.
 - 기각: 자체 사이트용 참조 CS API 규격을 clemvion 이 정하는 안. 실제 쇼핑몰 API 만 쓰기로 했다.
 - 기각: 직접 처리 클레임 operation(`order_cancellation_create` · `order_return_create` · `order_exchange_create`)을 템플릿에 쓰는 안. 상점이 검토하기 전에 주문 상태가 바로 바뀐다. 고객 요청은 「요청」 operation 으로 접수하고 처리는 상점이 한다.
+
+### 같은 버전 판정은 최신 승인 버전과만 견준다
+
+결정일: 2026-12-10
+
+- 옛 버전까지 보면 v3(revision 5, 설정 A) 뒤에 v4(revision 5, 설정 B)를 승인하고 기본 설정을 A 로 되돌렸을 때 v3 를 돌려준다. 최신은 계속 v4(B)라서 「다시 승인 필요」가 풀리지 않고 실행도 B 벡터를 쓴다.
+- 최신과만 견주면 새 v5(A)가 생겨 표시와 실행이 함께 바뀐다.
+- 기각: 같은 revision · 같은 설정의 버전이 어느 번호든 있으면 돌려주는 안. 위 이유로 받지 않는다.
+- 근거: NERV Task `CLE-T-B8WSZJ`.

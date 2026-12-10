@@ -72,7 +72,7 @@ describe('컨트롤러 라우트와 한도 표의 일치', () => {
 
   it('본문을 받는 POST · PATCH 라우트는 1MB 한도 표에 있고, 그 밖의 라우트는 없다', () => {
     // 1MB 를 받는 라우트는 만들기 · 초안 저장 · 가져오기 · 검증 요청이다. 새 쓰기 라우트를 더하면 이 목록도 함께 고친다.
-    const LARGE = new Set(['create', 'update', 'importYaml']);
+    const LARGE = new Set(['create', 'update', 'importYaml', 'check']);
     expect(routes.map((r) => r.name)).toEqual(
       expect.arrayContaining([...LARGE, 'findAll', 'remove']),
     );

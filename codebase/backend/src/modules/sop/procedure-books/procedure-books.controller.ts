@@ -13,6 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
@@ -26,6 +27,7 @@ import {
   ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser, WorkspaceId } from '../../../common/decorators';
@@ -37,12 +39,15 @@ import {
   FORBIDDEN_NOT_A_MEMBER,
   forbiddenForRole,
 } from '../../../common/swagger';
+import { ApproveProcedureBookDto } from './dto/approve-procedure-book.dto';
+import { CheckProcedureBookDto } from './dto/check-procedure-book.dto';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
 import { ExportProcedureBookQueryDto } from './dto/export-procedure-book-query.dto';
 import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';
 import { ListProcedureBookVersionsQueryDto } from './dto/list-procedure-book-versions-query.dto';
 import { ListProcedureBooksQueryDto } from './dto/list-procedure-books-query.dto';
 import {
+  ProcedureBookCheckResultDto,
   ProcedureBookDetailDto,
   ProcedureBookSaveResultDto,
   ProcedureBookSummaryDto,
@@ -54,6 +59,7 @@ import {
 } from './dto/responses/procedure-book-version-response.dto';
 import { RestoreProcedureBookVersionDto } from './dto/restore-procedure-book-version.dto';
 import { UpdateProcedureBookDto } from './dto/update-procedure-book.dto';
+import { ProcedureBookApprovalService } from './procedure-book-approval.service';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import {
   ParseProcedureBookVersionPipe,
@@ -76,13 +82,14 @@ const VERSION_PARAM = {
   schema: { type: 'integer' as const, minimum: 1 },
 };
 
-// 근거: NERV `CLE-SOP-BOOK` 「저장」 · 「초안」 · 「되돌리기」 · 「삭제」 · 「권한」(REQ-SOPBOOK-002 · 003 · 026 · 035),
-// `CLE-SOP-BOOK-UI` 「API」, `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
+// 근거: NERV `CLE-SOP-BOOK` 「저장」 · 「초안」 · 「승인」 · 「되돌리기」 · 「삭제」 · 「권한」
+// (REQ-SOPBOOK-002 · 003 · 013 · 014 · 026 · 035 · 037), `CLE-SOP-BOOK-UI` 「API」 · 「에러」,
+// `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
 /**
  * 절차집 저장 API.
  *
  * 읽기(목록 · 상세 · 버전 · 내보내기 · 사용처)는 워크스페이스 멤버 전체, 쓰기는 Editor 이상이다.
- * 만들기 · 초안 저장 · 가져오기의 본문 한도 1MB 는 `main.ts` 의 절차집 본문 파서가 건다.
+ * 만들기 · 초안 저장 · 가져오기 · 검증의 본문 한도 1MB 는 `main.ts` 의 절차집 본문 파서가 건다.
  */
 @ApiTags('Procedure Books')
 @ApiBearerAuth('access-token')
@@ -91,6 +98,7 @@ export class ProcedureBooksController {
   constructor(
     private readonly service: ProcedureBooksService,
     private readonly versionsService: ProcedureBookVersionsService,
+    private readonly approvalService: ProcedureBookApprovalService,
   ) {}
 
   @Get()
@@ -244,6 +252,86 @@ export class ProcedureBooksController {
     @Body() dto: ImportProcedureBookDto,
   ): Promise<ProcedureBookSaveResultDto> {
     return this.service.importYaml(id, workspaceId, userId, dto);
+  }
+
+  @Post(':id/check')
+  @HttpCode(HttpStatus.OK)
+  @Roles('editor')
+  @ApiOperation({
+    summary: '절차집 승인 검증 실행',
+    description:
+      '정의 검사와 바인딩 검사를 돌려 결과만 돌려준다. definition 을 주면 그 정의를, 없으면 지금 초안을 검증한다. ' +
+      '아무것도 저장하지 않고 모델 · 외부 API 를 부르지 않는다. 새 자원을 만들지 않으므로 200 이다.',
+  })
+  @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
+  @ApiOkWrappedResponse(ProcedureBookCheckResultDto, {
+    description: '승인 검증 결과. 오류가 있어도 200 이다',
+  })
+  @ApiBadRequestResponse({
+    description:
+      '입력값 검증 실패(VALIDATION_ERROR) 또는 준 정의의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors)',
+  })
+  @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
+  @ApiNotFoundResponse({ description: NOT_FOUND })
+  @ApiPayloadTooLargeResponse({ description: PAYLOAD_TOO_LARGE })
+  async check(
+    @Param('id', ParseUUIDPipe) id: string,
+    @WorkspaceId() workspaceId: string,
+    @Body() dto: CheckProcedureBookDto,
+  ): Promise<ProcedureBookCheckResultDto> {
+    return this.approvalService.check(id, workspaceId, dto);
+  }
+
+  @Post(':id/approve')
+  @Roles('editor')
+  @ApiOperation({
+    summary: '절차집 초안을 승인',
+    description:
+      '초안을 승인 검증 · 컴파일하고 워크스페이스 기본 임베딩 설정으로 개념 · 진입 절차 · 안내 문서를 임베딩해 ' +
+      '다음 승인 버전을 만든다(201). 최신 승인 버전이 같은 revision 과 같은 임베딩 설정 · 모델이면 그 버전을 돌려준다(200).',
+  })
+  @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
+  @ApiCreatedWrappedResponse(ProcedureBookVersionDetailDto, {
+    description: '새로 만든 승인 버전',
+  })
+  @ApiOkWrappedResponse(ProcedureBookVersionDetailDto, {
+    description:
+      '이미 있는 승인 버전. 같은 revision 을 같은 임베딩 설정 · 모델로 다시 승인했다',
+  })
+  @ApiBadRequestResponse({
+    description: '입력값 검증 실패(VALIDATION_ERROR)',
+  })
+  @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
+  @ApiNotFoundResponse({
+    description:
+      '절차집이 없음(RESOURCE_NOT_FOUND) 또는 워크스페이스 기본 임베딩 설정이 없음(MODEL_CONFIG_NOT_FOUND)',
+  })
+  @ApiConflictResponse({ description: REVISION_CONFLICT })
+  @ApiUnprocessableEntityResponse({
+    description:
+      '승인 검증에 오류가 있음(PROCEDURE_BOOK_CHECK_FAILED, details.check)',
+  })
+  @ApiBadGatewayResponse({
+    description:
+      '임베딩 호출이 실패함(PROCEDURE_BOOK_EMBEDDING_FAILED). 승인 버전은 만들지 않았고 같은 요청을 다시 보낼 수 있다',
+  })
+  async approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @WorkspaceId() workspaceId: string,
+    @CurrentUser('sub') userId: string,
+    @Body() dto: ApproveProcedureBookDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ProcedureBookVersionDetailDto> {
+    const result = await this.approvalService.approve(
+      id,
+      workspaceId,
+      userId,
+      dto,
+    );
+    res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
+    return result.version;
   }
 
   @Get(':id/export')

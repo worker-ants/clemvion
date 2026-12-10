@@ -1,27 +1,35 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { LlmModule } from '../../llm/llm.module';
 import { ModelConfigModule } from '../../model-config/model-config.module';
 import { Node } from '../../nodes/entities/node.entity';
 import { User } from '../../users/entities/user.entity';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
+import { ProcedureBookApprovalService } from './procedure-book-approval.service';
+import { ProcedureBookChecker } from './procedure-book-checker';
+import { ProcedureBookPortFactory } from './procedure-book-port';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import { ProcedureBooksController } from './procedure-books.controller';
 import { ProcedureBooksService } from './procedure-books.service';
 
-/** 절차집 저장 API. 근거: NERV `CLE-SOP-BOOK`. */
+/** 절차집 저장 · 승인 API 와 SOP 에이전트 노드가 쓰는 절차집 포트. 근거: NERV `CLE-SOP-BOOK`. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([ProcedureBook, ProcedureBookVersion, User, Node]),
     ModelConfigModule,
+    LlmModule,
   ],
   controllers: [ProcedureBooksController],
   providers: [
     ProcedureBooksService,
     ProcedureBookVersionsService,
     ProcedureBookUsageQuery,
+    ProcedureBookChecker,
+    ProcedureBookApprovalService,
+    ProcedureBookPortFactory,
   ],
-  exports: [ProcedureBooksService],
+  exports: [ProcedureBooksService, ProcedureBookPortFactory],
 })
 export class ProcedureBooksModule {}

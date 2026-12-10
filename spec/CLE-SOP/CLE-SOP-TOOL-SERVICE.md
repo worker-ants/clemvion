@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "7ac9d1f024bc93e60f7e31a7e9fb0d3efc1a7f9f070d087e1ca1c5f4b7d056c8"
+content_hash: "b2de13dbbd8d1a5c14215371cda86085fcf7a4787c6c3f52536034cc25e72a58"
 read_as: "approved_fallback"
-task: "CLE-T-XA1MZ5"
+task: "CLE-T-B8WSZJ"
 source_paths: []
-mirror_sha256: "58b6b34bcba67937374b7126b3db6fefc2436ef2bee22917cc474bfa7d6644d0"
-etag: "sha256-46a62c88037d8b45bb15d5596bfb821d456fbeb764b6754b95f82a16e05fbc39"
+mirror_sha256: "7f69335f04dc2adc57c237e0192092af6739bdc7ea7a2d9c0aeb92ee30df3963"
+etag: "sha256-e2795e47be669de6a53c99b1181711859173d882b8f807f66e05932a086a2925"
 ---
 ## 개요
 
@@ -294,6 +294,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 - 임베딩을 쓸 수 없을 때 runner 가 어떻게 하는지는 [임베딩을 쓸 수 없을 때](CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)가 정한다.
 - 검색어 임베딩은 저장하지 않는다. 고객 발화가 들어 있기 때문이다.
 - 임베딩 호출은 상태를 바꾸지 않는 모델 호출이다. 통합 호출로 세지 않는다.
+- 3,000자 안내 문서 한 건을 실제 임베딩 모델로 부른 시간 · 결과는 아직 재지 못했다. 2026-12-10 구현(NERV Task `CLE-T-B8WSZJ`) 때 쓸 수 있는 임베딩 제공자(API 키 · 로컬 모델)가 없었다. 첫 쇼핑몰에 적용할 때 모델 · 날짜 · 문서 수와 함께 잰다.
 
 ### 찾는 법
 

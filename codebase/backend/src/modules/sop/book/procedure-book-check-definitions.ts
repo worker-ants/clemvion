@@ -1,3 +1,4 @@
+import { guideEmbeddingText } from './procedure-book-approval-inputs';
 import { PROCEDURE_BOOK_RESERVED_IDS } from './procedure-book-compile';
 import {
   type DefinitionCheckContext,
@@ -401,7 +402,7 @@ export function checkTools(ctx: DefinitionCheckContext): void {
 export function checkGuides(ctx: DefinitionCheckContext): void {
   ctx.definition.guides.forEach((guide, index) => {
     const at = guideTarget(index, guide.id);
-    const embeddingLength = codePointLength(`${guide.title}\n\n${guide.body}`);
+    const embeddingLength = codePointLength(guideEmbeddingText(guide));
     if (embeddingLength > GUIDE_EMBEDDING_MAX_CHARS) {
       ctx.issues.error(
         'guide-embedding-too-long',

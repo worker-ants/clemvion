@@ -121,7 +121,8 @@ describe('Procedure books (e2e)', () => {
   ];
 
   /**
-   * 승인 흐름이 쓸 버전 행을 직접 넣는다. 이 Task 는 읽기만 하므로 승인 API 가 아직 없다.
+   * 버전 행을 직접 넣는다. 경고 · 서비스 유형처럼 승인 API 로는 정해 넣기 어려운 값을 보려는 것이다.
+   * 승인 API 자체는 `procedure-book-approve.e2e-spec.ts` 가 본다.
    * `definition` 을 주지 않으면 `{"formatVersion":1}` 이다. 승인 흐름은 정규형을 저장하므로 불러오기를 볼 때는
    * 초안 저장 응답의 정의를 넘긴다.
    */
