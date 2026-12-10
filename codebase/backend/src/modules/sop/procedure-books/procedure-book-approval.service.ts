@@ -70,6 +70,13 @@ function isSameApproval(
   );
 }
 
+/** 모델 설정 행에서 임베딩 설정을 만든다. 모델은 그 설정의 기본 모델이다. */
+function settingOf(
+  config: Pick<ModelConfig, 'id' | 'defaultModel'>,
+): EmbeddingSetting {
+  return { configId: config.id, model: config.defaultModel };
+}
+
 /** 그 절차집의 최신 승인 버전(가장 큰 `version`). 같은 버전 판정에 쓰는 열만 읽는다. */
 function findLatestRef(
   repository: Repository<ProcedureBookVersion>,
@@ -85,6 +92,17 @@ function findLatestRef(
       embeddingModel: true,
     },
   });
+}
+
+/** 최신 승인 버전이 이 revision 을 이 설정으로 승인한 것이면 그 버전을, 아니면 null 을 돌려준다. */
+async function findSameApproval(
+  repository: Repository<ProcedureBookVersion>,
+  bookId: string,
+  revision: number,
+  setting: EmbeddingSetting,
+): Promise<ApprovalRef | null> {
+  const latest = await findLatestRef(repository, bookId);
+  return latest && isSameApproval(latest, revision, setting) ? latest : null;
 }
 
 /**
@@ -156,11 +174,13 @@ export class ProcedureBookApprovalService {
       'embedding',
     );
     if (current) {
-      const latest = await findLatestRef(this.versionRepository, id);
-      const setting = { configId: current.id, model: current.defaultModel };
-      if (latest && isSameApproval(latest, revision, setting)) {
-        return this.result(false, id, workspaceId, latest.version);
-      }
+      const same = await findSameApproval(
+        this.versionRepository,
+        id,
+        revision,
+        settingOf(current),
+      );
+      if (same) return this.result(false, id, workspaceId, same.version);
     }
 
     const check = this.checker.check(book.draft);
