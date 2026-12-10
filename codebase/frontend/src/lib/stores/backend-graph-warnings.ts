@@ -29,6 +29,9 @@ export const SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS: ReadonlySet<string> =
     "sop_agent:member-source-mismatch",
   ]);
 
+/** SOP 에이전트 연결 권한 부족 경고 규칙. 설정 패널 연결 칸이 이 규칙만 골라 보인다. */
+export const CONNECTION_PERMISSION_RULE_ID = "sop_agent:connection-permission";
+
 /**
  * config 를 키 순서와 무관한 문자열로 바꾼다. 값이 `undefined` 인 키는 `JSON.stringify` 처럼 빠진다.
  * 판정한 때의 config 와 지금 config 가 같은지 견줄 때 쓴다.
