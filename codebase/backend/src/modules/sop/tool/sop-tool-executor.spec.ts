@@ -1445,7 +1445,7 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
   });
 
   it('stops a Cafe24 call whose scope is missing with SCOPE_MISSING and no sourceCode', async () => {
-    const { executor, ops } = shopSetup([productLookup], {
+    const { executor, ops, ledger } = shopSetup([productLookup], {
       ...cafe24Integration,
       credentials: { scopes: ['mall.read_order'] },
     } as unknown as Integration);
@@ -1472,6 +1472,8 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
     });
     expect(result).not.toHaveProperty('sourceCode');
     expect(sent).not.toHaveBeenCalled();
+    // 읽기 호출이라 호출 기록을 만들지 않는다.
+    expect(ledger.start).not.toHaveBeenCalled();
     expect(result.calls).toEqual([
       expect.objectContaining({
         outcome: 'failed',

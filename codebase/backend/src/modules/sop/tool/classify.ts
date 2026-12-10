@@ -13,7 +13,10 @@ export interface ClassifyContext {
    * 쓰기로 나눌 호출인가. 쓰기 계약의 주 호출만 참이다. 사전 조회는 읽기 계약이라 거짓이다.
    */
   write: boolean;
-  /** 실행기가 넘긴 `acquire` 에서 난 실패인가. 코드와 무관하게 `auth` 다. */
+  /**
+   * 실행기가 넘긴 `acquire` 에서 난 실패인가. 코드와 무관하게 `auth` 다. 예외로 `ACQUIRE_SCOPE_MISSING` 코드는
+   * `SOP_TOOL_SCOPE_MISSING`(`auth`, 근거 코드 없음)으로 나눈다. 시한(`timedOut`)이 이 판정보다 먼저다.
+   */
   acquireFailed: boolean;
 }
 
@@ -26,7 +29,8 @@ export type ClassifiableFailure = OpFailure & {
  * 실행기 `acquire` 가 Cafe24 권한 범위 부족(`scopeStatus` 가 `missing`)을 알리는 실패 코드. 실행 층 코드와 겹치지 않게
  * 실행기 코드 이름을 그대로 쓴다(`CLE-SOP-TOOL-SERVICE` 「권한 범위 확인」).
  */
-export const ACQUIRE_SCOPE_MISSING = 'SOP_TOOL_SCOPE_MISSING';
+export const ACQUIRE_SCOPE_MISSING =
+  'SOP_TOOL_SCOPE_MISSING' satisfies SopToolCode;
 
 const AUTH_CODES: ReadonlySet<string> = new Set([
   'INTEGRATION_TYPE_MISMATCH',

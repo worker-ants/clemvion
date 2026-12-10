@@ -25,6 +25,7 @@ import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-too
 import type { SopToolCall } from '../src/modules/sop/tool/sop-tool.types';
 import { IntegrationOps } from '../src/nodes/integration/_ops/integration-ops';
 import { Cafe24ApiClient } from '../src/nodes/integration/cafe24/cafe24-api.client';
+import { MakeshopApiClient } from '../src/nodes/integration/makeshop/makeshop-api.client';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
@@ -33,17 +34,19 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * SOP 도구 실행기의 Cafe24 바인딩 실행을 실제 Postgres · 실제 실행 층 · 실제 Cafe24 클라이언트로 확인한다
  * (NERV Task CLE-T-FKZKNT, 스펙 CLE-SOP-TOOL-SERVICE 「Cafe24 · MakeShop」 · 「권한 범위 확인」).
  *
- * 단위 스펙은 실행 층 `run` 을 가짜로 바꾼다. 그래서 다음은 여기서만 본다.
+ * 단위 스펙은 실행 층 `run` 을 가짜로 바꾼다. 그래서 다음은 여기서만 본다. 범위는 Cafe24 읽기와 권한 범위 부족,
+ * MakeShop 읽기 한 건이다(MakeShop 은 권한 범위를 확인하지 않는다).
  *
  * - 실행기가 만든 operation 호출이 실제 Cafe24 클라이언트에서 `https://{mall}.cafe24api.com/api/v2/admin/…` 요청 하나가
  *   되고, 응답 경로의 뿌리가 그 응답 본문인지.
  * - 권한 범위가 모자란 연결이면 요청도 활동 로그도 없이 `auth`(`SOP_TOOL_SCOPE_MISSING`)로 끝나는지.
  *
- * Cafe24 서버 대신 클라이언트의 `fetch` 를 바꿔 낀다. 토큰은 만료가 먼 값이라 갱신 요청이 나가지 않는다.
+ * Cafe24 · MakeShop 서버 대신 클라이언트의 `fetch` 를 바꿔 낀다. 토큰은 만료가 먼 값이라 갱신 요청이 나가지 않는다.
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const MALL_ID = 'sopmall';
+const SHOP_UID = 'sopshop';
 
 const TOOLS = [
   {
@@ -59,6 +62,21 @@ const TOOLS = [
       operation: 'product_get',
       params: { product_no: '$input.productNo' },
       output: { name: 'product.product_name', price: 'product.price' },
+    },
+  },
+  {
+    id: 'makeshop_product_lookup',
+    type: 'read',
+    access: 'public',
+    requiredRoles: [],
+    input: { productId: { kind: 'string' } },
+    output: { count: { kind: 'string' } },
+    returns: 'data',
+    binding: {
+      service: 'makeshop',
+      operation: 'get-product',
+      params: { uid: '$input.productId' },
+      output: { count: 'count' },
     },
   },
 ];
@@ -106,6 +124,12 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
     }
+    if (parsed.pathname === `/api/v1/${SHOP_UID}/product`) {
+      return new Response(
+        JSON.stringify({ count: '1', list: [{ uid: 'P-1', name: 'Mug' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
     return new Response(JSON.stringify({ error: { code: 404 } }), {
       status: 404,
       headers: { 'Content-Type': 'application/json' },
@@ -128,6 +152,33 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
           scopes,
         },
         mallId: MALL_ID,
+        tokenExpiresAt: farFuture,
+        scope: 'organization',
+        status: 'connected',
+        createdBy: ownerUserId,
+      }),
+    );
+    createdIntegrationIds.push(saved.id);
+    return saved.id;
+  }
+
+  async function insertMakeshopIntegration(): Promise<string> {
+    const farFuture = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const saved = await integrationRepo.save(
+      integrationRepo.create({
+        workspaceId,
+        serviceType: 'makeshop',
+        name: uniqueName('sop-makeshop'),
+        authType: 'oauth2',
+        credentials: {
+          shop_uid: SHOP_UID,
+          client_id: 'makeshop-client-id',
+          client_secret: 'makeshop-client-secret',
+          access_token: 'makeshop-access-token',
+          refresh_token: 'makeshop-refresh-token',
+          expires_at: farFuture.toISOString(),
+          scopes: [],
+        },
         tokenExpiresAt: farFuture,
         scope: 'organization',
         status: 'connected',
@@ -260,9 +311,15 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
       fakeFetch,
       async () => undefined,
     );
+    const makeshopClient = new MakeshopApiClient(
+      ds.getRepository(Integration),
+      ds,
+      fakeFetch,
+      async () => undefined,
+    );
     executor = new SopToolExecutor(
       new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
-      new IntegrationOps({ integrationsService, cafe24Client }),
+      new IntegrationOps({ integrationsService, cafe24Client, makeshopClient }),
       integrationsService,
       new SopToolLedger(
         ds.getRepository(SopToolLedgerEntry),
@@ -339,5 +396,41 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
       [integrationId],
     );
     expect(row.rows[0].status).toBe('connected');
+  });
+
+  it('looks up a MakeShop product with one request to the shop path and logs one usage row', async () => {
+    const integrationId = await insertMakeshopIntegration();
+    const nodeExecutionId = await newNodeExecution();
+    const result = await executor.call(
+      call(integrationId, nodeExecutionId, {
+        contractId: 'makeshop_product_lookup',
+        args: { productId: { value: 'P-1', source: 'user' } },
+        connections: {
+          makeshop: { integrationId, fromExpression: false },
+        },
+      }),
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      output: { count: '1' },
+      effect: 'read',
+      calls: [
+        {
+          purpose: 'main',
+          service: 'makeshop',
+          operation: 'get-product',
+          outcome: 'response',
+          status: 200,
+        },
+      ],
+    });
+    expect(hits).toHaveLength(1);
+    const sent = new URL(hits[0].url);
+    expect(sent.origin).toBe('https://connect.makeshop.co.kr');
+    expect(sent.pathname).toBe(`/api/v1/${SHOP_UID}/product`);
+    expect(sent.searchParams.get('uid')).toBe('P-1');
+    expect(hits[0].method).toBe('GET');
+    expect(await usageRows(nodeExecutionId)).toEqual([{ status: 'success' }]);
   });
 });

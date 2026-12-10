@@ -98,6 +98,24 @@ describe('classifyOpFailure', () => {
     }
   });
 
+  it('answers TIMEOUT before SCOPE_MISSING when both are set', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'SOP_TOOL_SCOPE_MISSING', timedOut: true }),
+        { write: false, acquireFailed: true },
+      ).code,
+    ).toBe('SOP_TOOL_TIMEOUT');
+  });
+
+  it('does not read the scope code as SCOPE_MISSING when acquire did not fail', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'SOP_TOOL_SCOPE_MISSING', requestSent: false }),
+        read,
+      ).code,
+    ).toBe('SOP_TOOL_UNAVAILABLE');
+  });
+
   it('treats a sent write that ended without status as unknown outcome', () => {
     expect(
       classifyOpFailure(failure({ code: 'HTTP_TRANSPORT_FAILED' }), write).code,
@@ -148,6 +166,12 @@ describe('ledgerStateForFailure', () => {
     ).toBe('not_executed');
     expect(
       ledgerStateForFailure(sopToolFailure('SOP_TOOL_TIMEOUT'), false),
+    ).toBe('not_executed');
+  });
+
+  it('ends a scope shortage as not executed', () => {
+    expect(
+      ledgerStateForFailure(sopToolFailure('SOP_TOOL_SCOPE_MISSING'), false),
     ).toBe('not_executed');
   });
 
