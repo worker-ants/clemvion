@@ -41,6 +41,7 @@ import {
   findBindingConflict,
   ownerCheckArgs,
   ownerMatchesAt,
+  ownerResultForRows,
   principalRoles,
   type OwnerCheckArgs,
 } from './sop-tool-owner';
@@ -197,6 +198,13 @@ export class SopToolExecutor {
       return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
     }
     if (binding.owner?.check !== undefined) {
+      // 조회 계약이 다시 사전 조회를 걸면 재귀가 끝나지 않는다. 충돌 검사가 막지만 방어로 한 번 더 막는다.
+      if (lookup !== null) {
+        this.logger.warn(
+          `sop tool binding invalid: contract=${tool.id} reason=owner-check-nested`,
+        );
+        return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
+      }
       const refused = await this.checkOwner(call, run, tool, compiled, {
         check: binding.owner.check,
         params: binding.owner.params ?? {},
@@ -363,23 +371,45 @@ export class SopToolExecutor {
       return run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
     }
 
-    // 6단계 2: `owner.path` 대조는 출력 매핑보다 먼저다. 단건은 응답 본문이, 목록은 행 항목이 뿌리다.
-    // 쓰기 계약의 `owner.path` 는 2단계가 막았으므로 여기 닿는 것은 읽기 응답뿐이다.
+    // 6단계 2: `owner.path` 대조와 출력 매핑
+    const owned = this.mapOwnedOutput(call, run, tool, binding, body.body);
+    if ('result' in owned) return owned.result;
+    const mapped = owned.mapped;
+    return run.succeed(mapped.output, false, mapped.droppedRows);
+  }
+
+  /**
+   * 6단계 2: `owner.path` 대조는 출력 매핑보다 먼저다. 단건은 응답 본문이, 목록은 행 항목이 뿌리다.
+   * 쓰기 계약의 `owner.path` 는 2단계가 막았으므로 여기 닿는 것은 읽기 응답뿐이다.
+   *
+   * @returns 매핑 결과. 실패하면 호출을 끝낼 결과를 `result` 로 돌려준다.
+   */
+  private mapOwnedOutput(
+    call: SopToolCall,
+    run: ToolRun,
+    tool: ProcedureBookTool,
+    binding: ProcedureBookBinding,
+    body: unknown,
+  ):
+    | { mapped: Extract<ToolOutputMapping, { ok: true }> }
+    | { result: SopToolResult } {
     const ownerPath = binding.owner?.path;
     const userId = effectivePrincipal(call.principal)?.userId ?? null;
     const filterRows = ownerPath !== undefined && binding.rows !== undefined;
     let mapped: ToolOutputMapping;
     try {
       if (ownerPath !== undefined && !filterRows) {
-        const matched = ownerMatchesAt(body.body, ownerPath, userId);
+        const matched = ownerMatchesAt(body, ownerPath, userId);
         run.owner.result = matched ? 'matched' : 'mismatched';
         // 남의 대상은 없는 대상과 같은 결과다. 응답은 버리고 출력을 만들지 않는다.
-        if (!matched) return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
+        if (!matched) {
+          return { result: run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND')) };
+        }
       }
       mapped = mapToolOutput(
         tool,
         binding,
-        body.body,
+        body,
         filterRows
           ? (item) => ownerMatchesAt(item, ownerPath, userId)
           : undefined,
@@ -389,7 +419,7 @@ export class SopToolExecutor {
         this.logger.warn(
           `sop tool binding invalid: contract=${tool.id} reason=${err.message}`,
         );
-        return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
+        return { result: run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID')) };
       }
       throw err;
     }
@@ -397,15 +427,15 @@ export class SopToolExecutor {
       this.logger.warn(
         `sop tool output mismatch: contract=${tool.id} field=${mapped.field} reason=${mapped.reason}`,
       );
-      return run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
+      return { result: run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH')) };
     }
     if (filterRows) {
-      const kept = (mapped.output.rows as unknown[]).length;
-      // 한 행이라도 뺐으면 mismatched 다. 행이 없어 견준 것이 없으면 null 이다(「목록의 소유권」).
-      run.owner.result =
-        mapped.droppedRows > 0 ? 'mismatched' : kept > 0 ? 'matched' : null;
+      run.owner.result = ownerResultForRows(
+        mapped.droppedRows,
+        (mapped.output.rows as unknown[]).length,
+      );
     }
-    return run.succeed(mapped.output, false, mapped.droppedRows);
+    return { mapped };
   }
 
   /**

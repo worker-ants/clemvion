@@ -5,6 +5,7 @@ import {
   findBindingConflict,
   ownerCheckArgs,
   ownerMatchesAt,
+  ownerResultForRows,
   ownerValueMatches,
   principalRoles,
 } from './sop-tool-owner';
@@ -248,5 +249,20 @@ describe('ownerCheckArgs', () => {
     expect(() =>
       ownerCheckArgs({ x: '$principal.userId' }, main, {}, null),
     ).toThrow(SopBindingInvalidError);
+  });
+});
+
+describe('ownerResultForRows', () => {
+  it('뺀 행이 있으면 남은 행 수와 무관하게 mismatched 다', () => {
+    expect(ownerResultForRows(1, 0)).toBe('mismatched');
+    expect(ownerResultForRows(2, 3)).toBe('mismatched');
+  });
+
+  it('뺀 행이 없고 남은 행이 있으면 matched 다', () => {
+    expect(ownerResultForRows(0, 2)).toBe('matched');
+  });
+
+  it('견준 행이 없으면 null 이다', () => {
+    expect(ownerResultForRows(0, 0)).toBeNull();
   });
 });

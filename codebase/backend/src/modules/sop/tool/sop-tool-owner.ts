@@ -46,6 +46,18 @@ export function ownerValueMatches(value: unknown, userId: string): boolean {
 }
 
 /**
+ * 목록 응답의 `owner.result`(「목록의 소유권」). 한 행이라도 뺐으면 mismatched 다.
+ * 뺀 행이 없고 남은 행이 있으면 matched 이고, 견준 행이 없으면 null 이다.
+ */
+export function ownerResultForRows(
+  dropped: number,
+  kept: number,
+): 'matched' | 'mismatched' | null {
+  if (dropped > 0) return 'mismatched';
+  return kept > 0 ? 'matched' : null;
+}
+
+/**
  * `root` 에서 `owner.path` 를 읽어 principal 과 견준다. 단건 응답은 응답 본문이, 목록은 행 항목이 `root` 다.
  *
  * @throws SopBindingInvalidError 경로 형식이 틀렸을 때. principal 이 없어도 경로는 먼저 읽는다.
