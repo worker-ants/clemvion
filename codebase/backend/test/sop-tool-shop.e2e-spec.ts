@@ -46,6 +46,8 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const MALL_ID = 'sopmall';
+// 한 워크스페이스에는 쇼핑몰마다 Cafe24 연결이 하나뿐이다(유일 인덱스). 두 번째 연결은 다른 쇼핑몰로 만든다.
+const OTHER_MALL_ID = 'sopmall2';
 const SHOP_UID = 'sopshop';
 
 const TOOLS = [
@@ -136,7 +138,10 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
     });
   }) as typeof fetch;
 
-  async function insertCafe24Integration(scopes: string[]): Promise<string> {
+  async function insertCafe24Integration(
+    scopes: string[],
+    mallId: string = MALL_ID,
+  ): Promise<string> {
     const farFuture = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const saved = await integrationRepo.save(
       integrationRepo.create({
@@ -145,13 +150,13 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
         name: uniqueName('sop-cafe24'),
         authType: 'oauth2',
         credentials: {
-          mall_id: MALL_ID,
+          mall_id: mallId,
           access_token: 'cafe24-access-token',
           refresh_token: 'cafe24-refresh-token',
           expires_at: farFuture.toISOString(),
           scopes,
         },
-        mallId: MALL_ID,
+        mallId,
         tokenExpiresAt: farFuture,
         scope: 'organization',
         status: 'connected',
@@ -378,9 +383,22 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
   });
 
   it('stops without a request or usage row when the connection lacks the scope', async () => {
-    const integrationId = await insertCafe24Integration(['mall.read_order']);
+    const integrationId = await insertCafe24Integration(
+      ['mall.read_order'],
+      OTHER_MALL_ID,
+    );
     const nodeExecutionId = await newNodeExecution();
-    const result = await executor.call(call(integrationId, nodeExecutionId));
+    const result = await executor.call(
+      call(integrationId, nodeExecutionId, {
+        connections: {
+          cafe24: {
+            integrationId,
+            fromExpression: false,
+            mallId: OTHER_MALL_ID,
+          },
+        },
+      }),
+    );
 
     expect(result).toMatchObject({
       ok: false,
