@@ -3,6 +3,7 @@ import {
   buildSopCardFormData,
   collectSopChanges,
   formatSopValue,
+  isSopValueMasked,
   parseSopEditedValue,
   readSopPendingPrompts,
   sopValueEditKind,
@@ -214,6 +215,45 @@ describe("카드 값 표시와 수정", () => {
         orderId: "9999",
         meta: "{bad",
       }),
-    ).toEqual({ changes: { reason: "배송 지연", qty: 2 }, invalid: ["meta"] });
+    ).toEqual({ changes: { reason: "배송 지연", qty: 2 }, invalid: ["meta"], masked: [] });
+  });
+
+  it("collectSopChanges — 가려진 값은 비워 두면 바꾸지 않고, 마스킹 마커가 든 글은 masked 로 모은다", () => {
+    const values: SopPendingConfirmationValue[] = [
+      { name: "token", label: "토큰", value: "***", source: "api", aiGenerated: false, needsCheck: false, editable: true },
+      { name: "auth", label: "인증", value: { key: "[REDACTED]", user: "kim" }, source: "api", aiGenerated: false, needsCheck: false, editable: true },
+      { name: "note", label: "메모", value: "원래", source: "user", aiGenerated: false, needsCheck: false, editable: true },
+    ];
+    // 비워 둔 가려진 값은 바꾸지 않은 것으로 본다. 빈 글로 덮어쓰지 않는다.
+    expect(collectSopChanges(values, { token: "", auth: "", note: "원래" })).toEqual({
+      changes: {},
+      invalid: [],
+      masked: [],
+    });
+    // 마스킹 마커를 그대로 넣거나 객체 안에 남기면 보낼 수 없다. 가려지지 않았던 값에 넣어도 같다.
+    expect(
+      collectSopChanges(values, {
+        token: "***",
+        auth: '{"key":"[REDACTED]","user":"lee"}',
+        note: "[REDACTED_DEPTH]",
+      }),
+    ).toEqual({ changes: {}, invalid: [], masked: ["token", "auth", "note"] });
+    // 새 값을 넣으면 그 값을 싣는다.
+    expect(
+      collectSopChanges(values, { token: "new-token", auth: '{"key":"k2","user":"kim"}', note: "원래" }),
+    ).toEqual({
+      changes: { token: "new-token", auth: { key: "k2", user: "kim" } },
+      invalid: [],
+      masked: [],
+    });
+  });
+
+  it("isSopValueMasked — 값이나 그 안의 값이 마스킹 마커면 참이다", () => {
+    expect(isSopValueMasked("***")).toBe(true);
+    expect(isSopValueMasked({ a: { b: "[REDACTED]" } })).toBe(true);
+    expect(isSopValueMasked(["x", "[REDACTED_DEPTH]"])).toBe(true);
+    expect(isSopValueMasked("****")).toBe(false);
+    expect(isSopValueMasked({ a: 1 })).toBe(false);
+    expect(isSopValueMasked(null)).toBe(false);
   });
 });

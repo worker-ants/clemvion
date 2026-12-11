@@ -355,6 +355,8 @@ export const editor = {
     cancelModify: "고치지 않기",
     invalidNumber: "숫자를 입력해 주십시오.",
     invalidJson: "JSON 형식이 맞지 않습니다.",
+    maskedHint: "가려진 값이라 비워 두었습니다. 비워 두면 원래 값을 바꾸지 않습니다.",
+    maskedValue: "가려진 값 표시는 그대로 보낼 수 없습니다. 새 값을 넣어 주십시오.",
     booleanTrue: "예",
     booleanFalse: "아니요",
     choicesLabel: "다음 가운데 하나를 골라 주십시오.",

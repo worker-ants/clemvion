@@ -170,6 +170,56 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).not.toHaveBeenCalled();
   });
 
+  it("가려진 값은 수정 칸을 비워 두고, 비워 둔 채 보내면 그 값을 바꾸지 않는다", () => {
+    const maskedCard = {
+      ...CARD,
+      values: [
+        ...CARD.values,
+        {
+          name: "token",
+          label: "인증 토큰",
+          value: "***",
+          source: "api",
+          aiGenerated: false,
+          needsCheck: false,
+          editable: true,
+        },
+      ],
+    };
+    const { onRespond } = renderPrompts({
+      conversationConfig: { pendingConfirmations: [maskedCard] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+
+    const token = screen.getByRole("textbox", { name: "인증 토큰" });
+    expect(token).toHaveValue("");
+    expect(
+      screen.getByText("가려진 값이라 비워 두었습니다. 비워 두면 원래 값을 바꾸지 않습니다."),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "배송 지연" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "고친 값으로 보내기" }));
+    expect(onRespond).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: "modify", changes: { reason: "배송 지연" } }),
+      "수정",
+    );
+  });
+
+  it("마스킹 마커를 그대로 넣으면 보내기를 잠그고 안내한다", () => {
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "***" },
+    });
+    expect(
+      screen.getByText("가려진 값 표시는 그대로 보낼 수 없습니다. 새 값을 넣어 주십시오."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "고친 값으로 보내기" })).toBeDisabled();
+    expect(onRespond).not.toHaveBeenCalled();
+  });
+
   it("고치지 않기를 누르면 입력 칸을 닫고 버튼 셋으로 돌아간다", () => {
     renderPrompts();
     fireEvent.click(screen.getByRole("button", { name: "수정" }));

@@ -10,6 +10,7 @@ import {
   buildSopCardFormData,
   collectSopChanges,
   formatSopValue,
+  isSopValueMasked,
   readSopPendingPrompts,
   sopValueEditKind,
   type SopCardDecision,
@@ -93,12 +94,18 @@ function SopConfirmationCard({
   const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
   const editableValues = card.values.filter((v) => v.editable);
   const editing = drafts !== null;
-  const { changes, invalid } = useMemo(
-    () => (drafts ? collectSopChanges(card.values, drafts) : { changes: {}, invalid: [] }),
+  const { changes, invalid, masked } = useMemo(
+    () =>
+      drafts
+        ? collectSopChanges(card.values, drafts)
+        : { changes: {}, invalid: [], masked: [] },
     [card.values, drafts],
   );
   const canSubmitModify =
-    editing && invalid.length === 0 && Object.keys(changes).length > 0;
+    editing &&
+    invalid.length === 0 &&
+    masked.length === 0 &&
+    Object.keys(changes).length > 0;
 
   const decisionLabel = (decision: SopCardDecision): string => {
     switch (decision) {
@@ -118,9 +125,15 @@ function SopConfirmationCard({
   };
 
   // 입력 칸의 처음 글은 보이던 값이다. 참거짓은 선택 상자 값(`"true"` · `"false"`)과 같은 글이 된다.
+  // 가려진 값은 마스킹 마커가 다시 입력이 되지 않게 빈 칸으로 시작한다(CLE-API-EGRESS 규칙 9).
   const startEditing = () => {
     setDrafts(
-      Object.fromEntries(editableValues.map((v) => [v.name, formatSopValue(v.value)])),
+      Object.fromEntries(
+        editableValues.map((v) => [
+          v.name,
+          isSopValueMasked(v.value) ? "" : formatSopValue(v.value),
+        ]),
+      ),
     );
   };
 
@@ -170,6 +183,7 @@ function SopConfirmationCard({
                       value={v}
                       draft={drafts[v.name] ?? ""}
                       invalid={invalid.includes(v.name)}
+                      maskedInput={masked.includes(v.name)}
                       onChange={(next) =>
                         setDrafts((prev) => (prev ? { ...prev, [v.name]: next } : prev))
                       }
@@ -264,20 +278,25 @@ function SopValueEditor({
   value,
   draft,
   invalid,
+  maskedInput,
   onChange,
 }: {
   value: SopPendingConfirmationValue;
   draft: string;
+  /** 형식이 틀린 글이다. */
   invalid: boolean;
+  /** 마스킹 마커가 든 글이다. 보낼 수 없다. */
+  maskedInput: boolean;
   onChange: (next: string) => void;
 }) {
   const t = useT();
   const kind = sopValueEditKind(value.value);
   const errorId = `sop-value-error-${value.name}`;
+  const hasError = invalid || maskedInput;
   const common = {
     "aria-label": value.label,
-    "aria-invalid": invalid || undefined,
-    "aria-describedby": invalid ? errorId : undefined,
+    "aria-invalid": hasError || undefined,
+    "aria-describedby": hasError ? errorId : undefined,
   };
   return (
     <div className="flex flex-col gap-1">
@@ -307,11 +326,18 @@ function SopValueEditor({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-      {invalid && (
+      {isSopValueMasked(value.value) && (
+        <span className="text-[11px] text-[hsl(var(--muted-foreground))]">
+          {t("editor.sopCard.maskedHint")}
+        </span>
+      )}
+      {hasError && (
         <span id={errorId} className="text-[11px] text-[hsl(var(--destructive))]">
-          {kind === "number"
-            ? t("editor.sopCard.invalidNumber")
-            : t("editor.sopCard.invalidJson")}
+          {maskedInput
+            ? t("editor.sopCard.maskedValue")
+            : kind === "number"
+              ? t("editor.sopCard.invalidNumber")
+              : t("editor.sopCard.invalidJson")}
         </span>
       )}
     </div>

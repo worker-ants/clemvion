@@ -358,6 +358,8 @@ export const editor: Dict["editor"] = {
     cancelModify: "Stop editing",
     invalidNumber: "Please enter a number.",
     invalidJson: "This is not valid JSON.",
+    maskedHint: "This value is masked, so the field starts empty. Leave it empty to keep the original value.",
+    maskedValue: "A masked placeholder can't be sent back. Enter a new value.",
     booleanTrue: "Yes",
     booleanFalse: "No",
     choicesLabel: "Please choose one of the following.",

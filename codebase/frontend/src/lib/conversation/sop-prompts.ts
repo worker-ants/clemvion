@@ -9,6 +9,8 @@
  * 버린다(백엔드 `readPendingPrompts` 와 같은 판정).
  */
 
+import { hasMaskedMarkerLeaf } from "@/lib/utils/masked-markers";
+
 export interface SopPendingConfirmationValue {
   name: string;
   label: string;
@@ -198,25 +200,40 @@ export function parseSopEditedValue(
 }
 
 /**
+ * 카드 값이 응답 마스킹으로 가려졌는지 본다. 값 자체나 그 안의 값 하나라도 마스킹 마커면 참이다.
+ * 가려진 값은 수정 칸을 비워 두고 마커가 다시 입력으로 돌아가지 않게 한다(CLE-API-EGRESS 규칙 9).
+ */
+export function isSopValueMasked(value: unknown): boolean {
+  return hasMaskedMarkerLeaf(value);
+}
+
+/**
  * 수정 중인 글(`drafts`, 값 이름 → 입력 칸 글)에서 `changes` 를 만든다. 고칠 수 있는 값 가운데 원래 값과
- * 달라진 것만 싣는다. 형식이 틀린 칸이 있으면 그 이름을 `invalid` 에 모은다.
+ * 달라진 것만 싣는다. 형식이 틀린 칸은 `invalid` 에, 마스킹 마커가 든 칸은 `masked` 에 이름을 모은다.
+ * 가려진 값의 칸을 비워 두면 바꾸지 않은 것으로 본다.
  */
 export function collectSopChanges(
   values: readonly SopPendingConfirmationValue[],
   drafts: Readonly<Record<string, string>>,
-): { changes: Record<string, unknown>; invalid: string[] } {
+): { changes: Record<string, unknown>; invalid: string[]; masked: string[] } {
   const changes: Record<string, unknown> = {};
   const invalid: string[] = [];
+  const masked: string[] = [];
   for (const v of values) {
     if (!v.editable || !(v.name in drafts)) continue;
+    if (isSopValueMasked(v.value) && drafts[v.name] === "") continue;
     const parsed = parseSopEditedValue(sopValueEditKind(v.value), drafts[v.name]);
     if (!parsed.ok) {
       invalid.push(v.name);
+      continue;
+    }
+    if (isSopValueMasked(parsed.value)) {
+      masked.push(v.name);
       continue;
     }
     if (JSON.stringify(parsed.value) !== JSON.stringify(v.value ?? null)) {
       changes[v.name] = parsed.value;
     }
   }
-  return { changes, invalid };
+  return { changes, invalid, masked };
 }
