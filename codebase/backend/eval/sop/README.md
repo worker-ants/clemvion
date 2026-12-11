@@ -16,13 +16,38 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 
 `scenarios/template.yaml`(1단계 템플릿 시나리오)은 아직 없다. 1단계 Cafe24 템플릿과 함께 만든다.
 
-## 기록 파일
+## 재생과 기록
 
 `recordings/golden.json` 은 아직 없다. agent-demo 기록 `data/recordings/golden.json` 은 옮기지 않았다.
 
-호출 키는 clemvion LLM 포트 요청과 clemvion 지시문 해시로 만든다. agent-demo 와 프롬프트 · 요청 모양이 달라 agent-demo 기록은 키가 하나도 맞지 않는다. 그래서 56개를 clemvion 프롬프트로 실제 모델에서 처음 기록한다(NERV 질문 `01a2639f` 의 답 B, 2026-12-11). 기록 명령 `eval:sop --record` 와 재생 하네스, CI 재생은 골든셋 재생 하네스 Task(`CLE-T-FFACXK`)가 만든다.
+호출 키는 clemvion LLM 포트 요청과 clemvion 지시문 해시로 만든다. agent-demo 와 프롬프트 · 요청 모양이 달라 agent-demo 기록은 키가 하나도 맞지 않는다. 그래서 56개를 clemvion 프롬프트로 실제 모델에서 처음 기록한다(NERV 질문 `01a2639f` 의 답 B, 2026-12-11).
 
-호출 키 · 기록 형식 · 재생 · 기록 코드는 `src/modules/sop/eval/` 에 있다.
+### 재생
+
+```bash
+pnpm --filter backend test -- sop-golden
+```
+
+`sop-golden.spec.ts` 가 `recordings/golden.json` 으로 56개를 재생한다. 기록 파일이 없거나, 기록할 때 통과하지 못한 시나리오가 있거나, 기록에 없는 판단 호출이 나오거나, 판정이 하나라도 틀리면 실패한다(REQ-SOPEVAL-016). 실제 모델은 부르지 않는다. backend 단위 테스트와 CI 잡 `sop-golden`(`.github/workflows/sop-golden.yml`)이 같은 명령을 돈다.
+
+### 기록
+
+개발자 로컬에서만 돈다. 그 워크스페이스의 모델 설정으로 제품 `LlmService` 를 부르고 사용량은 그 워크스페이스 `llm_usage_log` 에 쌓인다. 평가 실행은 워크플로 실행이 아니라서 사용량 기록에 워크플로 · 실행 id 를 넣지 않는다.
+
+```bash
+pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-config-id <uuid> \
+  [--compose-config-id <uuid>] [--scenarios golden] [--only <id>[,<id>...]]
+```
+
+- DB 접속과 모델 자격 증명은 `codebase/backend/.env` 를 읽는다. 워크트리에는 `.env` 가 없으니 main 체크아웃에서 돌리거나 `.env` 를 둔다.
+- `--compose-config-id` 를 빼면 응답 작성도 판단용 설정으로 한다.
+- 대상 시나리오가 모두 통과해야 기록 파일을 쓴다. 하나라도 실패하면 실패 목록을 찍고 파일은 그대로 둔다. 기록할 때는 재생과 같은 판정에 더해 응답 검사(언어 · 꺾쇠 괄호 · 내부 id · 절차집 열거형 코드)도 한다.
+- `--only` 는 그 시나리오의 호출만 바꾼다. 첫 기록에는 쓸 수 없다. 머리의 모델과 다른 모델로는 `--only` 를 쓸 수 없고 56개를 다시 기록한다.
+- 실제 모델 평가(`--live` · `--repeat` · `--pass-rate`)는 턴 지연 측정 Task 가 더한다.
+
+### 코드
+
+호출 키 · 기록 형식 · 재생 · 기록 · 하네스 코드는 `src/modules/sop/eval/` 에 있고 명령 진입점은 `src/scripts/eval-sop.ts` 다.
 
 | 파일 | 하는 일 |
 | --- | --- |
@@ -30,7 +55,27 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 | `sop-golden-recording.ts` | 기록 파일 형식과 읽기 검증. 응답은 clemvion 포트 결과 모양 그대로다 |
 | `sop-replay-llm.ts` | 기록 재생 LLM(`ReplaySopLlm`). 판단 연산 기록이 없으면 던지고 응답 작성 기록이 없으면 「(기록 없는 응답)」을 돌려준다 |
 | `sop-recording-llm.ts` | 기록용 LLM(`RecordingSopLlm`). 실제 포트를 감싸 같은 키로 응답을 쌓는다 |
+| `sop-golden-scenario.ts` | 대본 형식과 읽기 검증 |
+| `sop-golden-world.ts` | 픽스처 절차집 · 고객 데이터 · principal 을 읽는다. 재생 시각은 `2026-09-08T09:00:00Z` 로 고정한다 |
+| `sop-golden-tools.ts` | 가짜 도구 실행기. 도구 계약마다 `customers.yaml` 데이터로 답하고 소유권 · 역할 · 입력 규격 · 멱등 재실행 · 대본의 실패 주입을 흉내 낸다 |
+| `sop-golden-harness.ts` | 시나리오 한 개를 `runTurn` 으로 돌리고 판정 · 지표를 모은다. `summarizeSopGolden` 이 리포트 지표(지표 버전 1)를 낸다 |
+| `sop-golden-check.ts` | 턴 기대와 runner 상태 · 추적을 견준다 |
+| `sop-golden-reply.ts` | 기록할 때만 쓰는 응답 검사 |
+| `sop-golden-run.ts` | 묶음 재생(`replaySopGoldenSet`)과 기록(`recordSopGoldenSet`) |
+| `sop-eval-args.ts` · `sop-eval-cli.module.ts` | `eval:sop` 인자 읽기와 DB · `LlmModule` 만 올리는 경량 모듈 |
 | `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 본다 |
+| `sop-golden.spec.ts` | 기록 재생 테스트 |
+
+### 첫 기록 전에 정할 것
+
+아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다.
+
+| 시나리오 | 갈리는 곳 |
+| --- | --- |
+| `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` | principal `agent` 도 `customer` 역할 하나만 받는다(아래 「principal」). `approver` 역할을 요구하는 `accounts.unlock` · `accounts.updateInfo` 를 쓰는 절차가 후보에서 빠져 확인 카드 대신 `unavailable` 처리 넘김이 된다. 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다 |
+| `demo-2-two-intents` · `capacity-wait-across-turns` | 대본은 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 는 요청 건마다 값 하나만 되묻는다(`CLE-SOP-TURN-CASE` 의 `asking`) |
+
+`choi` 시나리오(`role-blocks-unlock` · `demo-3b-role-escalates`)는 `customer` 역할로도 `approver` 도구에 닿지 못하므로 기대대로 `unavailable` 처리 넘김이 될 것으로 본다. 기록해 봐야 확인된다.
 
 ## 대본 변환
 
@@ -72,6 +117,8 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오�
 - 출력: 출력 필드를 같은 이름으로, 목록은 `rows: { path: items }`
 - 응답 예시: 문자열 `""`, 숫자 `0`, 참거짓 `false`, 열거형 첫 값
 - 소유권: 소유자 조회는 응답의 `ownerId`(`owner.path`), 소유자 쓰기는 `orders.get` 사전 조회(`owner.check`, `주문번호: $input.orderId`)
+
+가져온 정의에서 하나를 손으로 고쳤다. 기본 절차가 `orders.listByCustomer` 목록에서 주문번호를 고르는 단계에 `path: rows` 를 넣었다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다(`CLE-SOP-TOOL-STEPS` 「행 매핑」). agent-demo 목록 도구는 배열을 바로 돌려줘서 원본에는 경로가 없다. 가져오기는 이 경로를 넣지 않는다. 그래서 비교 테스트는 목록 선택 단계의 행 경로를 빼고 견준다.
 
 승인 검증(`checkProcedureBook`, operation 메타데이터 없이) 결과는 오류 0건 · 경고 5건이다. 경고는 agent-demo 정의에서 온 것이라 고치지 않았다.
 
@@ -155,4 +202,4 @@ writeFileSync(join(out, 'knowledge.yaml'), knowledgeText);
 
 대본의 고객 이름 6개를 트리거 identity(`userId` · `verified` · `method` · `source`)로 바꿨다. `userId` 는 agent-demo principal 의 `attrs.customerId` 이고 `customers.yaml` 의 고객 id 와 짝이 맞는다. 모두 `verified: true` · `method: hmac` · `source: null` 이다.
 
-1단계 principal 에는 모두 `customer` 역할 하나만 붙는다(`CLE-SOP-TOOL-OWNER`). 그래서 agent-demo `agent`(역할 `customer` · `approver`)의 `approver` 역할은 옮기지 못했다. 픽스처 절차집의 `accounts.unlock` · `accounts.updateInfo` 는 `approver` 역할을 요구한다(승인 검증 경고 `unknown-role`). 그래서 1단계 규칙대로 돌리면 `agent` 대본이 기대하는 `approval_required` 처리 넘김까지 가지 못할 수 있다. `agent` · `choi` 대본을 어떻게 돌릴지는 `CLE-SOP-EVAL` 「미결 사항」이고 재생 하네스 Task 에서 정한다.
+1단계 principal 에는 모두 `customer` 역할 하나만 붙는다(`CLE-SOP-TOOL-OWNER`). 그래서 agent-demo `agent`(역할 `customer` · `approver`)의 `approver` 역할은 옮기지 못했다. 픽스처 절차집의 `accounts.unlock` · `accounts.updateInfo` 는 `approver` 역할을 요구한다(승인 검증 경고 `unknown-role`). 그래서 1단계 규칙대로 돌리면 `agent` 대본이 기대하는 `approval_required` 처리 넘김까지 가지 못할 수 있다. `agent` · `choi` 대본을 어떻게 돌릴지는 `CLE-SOP-EVAL` 「미결 사항」이다. 지금 하네스는 1단계 규칙 그대로 `customer` 역할만 붙여 돌린다(위 「첫 기록 전에 정할 것」).

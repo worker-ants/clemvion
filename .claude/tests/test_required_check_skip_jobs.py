@@ -58,6 +58,7 @@ CONVERTED = [
     "migration-check.yml",
     "packages-checks.yml",
     "repo-guards.yml",
+    "sop-golden.yml",
     "spec-link-checks.yml",
     "web-chat-checks.yml",
 ]

@@ -1,0 +1,169 @@
+/**
+ * SOP 골든셋 픽스처 세계. 가상 고객 · 주문 · 쿠폰 · 상품, 대본 고객 이름 → identity 표, 픽스처 절차집을 읽는다.
+ * 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「파일 구성」 · 「재생 규칙」.
+ *
+ * 날짜는 「오늘」로부터의 일수로 적혀 있다. 하네스는 고정한 오늘({@link SOP_GOLDEN_NOW})로 날짜를 펴서 조건(구매 14일
+ * 이내 등)이 돌리는 날에 따라 흔들리지 않게 한다. 오늘은 agent-demo 하네스의 기준 시각을 그대로 쓴다.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import { z } from 'zod';
+import {
+  compileProcedureBook,
+  type CompiledProcedureBook,
+} from '../book/procedure-book-compile';
+import { importProcedureBookYaml } from '../book/procedure-book-yaml';
+import { SOP_GOLDEN_EVAL_DIR } from './sop-golden-scenario';
+
+/** 하네스의 「오늘」. agent-demo `createHarness` 의 기준 시각과 같다. */
+export const SOP_GOLDEN_NOW = new Date('2026-09-08T09:00:00.000Z');
+
+const customerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  등급: z.string().optional(),
+  적립금: z.number().optional(),
+  계정상태: z.string().optional(),
+});
+
+const productSchema = z.object({
+  상품: z.string(),
+  제품군: z.string(),
+  재고: z.number(),
+  가격: z.number(),
+});
+
+const couponSchema = z.object({
+  코드: z.string(),
+  customerId: z.string(),
+  이름: z.string(),
+  할인: z.number(),
+  만료일Offset: z.number().int(),
+  상태: z.string(),
+});
+
+const orderSchema = z.object({
+  주문번호: z.string(),
+  customerId: z.string(),
+  구매일Offset: z.number().int(),
+  보증만료일Offset: z.number().int(),
+  상품: z.string(),
+  결제수단: z.string(),
+  상태: z.string(),
+  금액: z.number().optional(),
+  수량: z.number().optional(),
+  운송장: z.string().optional(),
+  배송지: z.string().optional(),
+});
+
+const customersFileSchema = z.object({
+  customers: z.array(customerSchema),
+  products: z.array(productSchema),
+  coupons: z.array(couponSchema),
+  orders: z.array(orderSchema),
+});
+
+const principalsFileSchema = z.object({
+  principals: z.record(
+    z.string(),
+    z.object({
+      userId: z.string(),
+      verified: z.boolean(),
+      method: z.string(),
+      source: z.null(),
+    }),
+  ),
+});
+
+export type SopGoldenCustomer = z.infer<typeof customerSchema>;
+export type SopGoldenProduct = z.infer<typeof productSchema>;
+
+export interface SopGoldenCoupon extends Omit<
+  z.infer<typeof couponSchema>,
+  '만료일Offset'
+> {
+  만료일: string;
+}
+
+export interface SopGoldenOrder extends Omit<
+  z.infer<typeof orderSchema>,
+  '구매일Offset' | '보증만료일Offset'
+> {
+  구매일: string;
+  보증만료일: string;
+}
+
+/** 날짜를 편 픽스처. 픽스처 도구가 행을 제자리에서 바꾸므로 시나리오마다 새로 만든다. */
+export interface SopGoldenData {
+  customers: SopGoldenCustomer[];
+  products: SopGoldenProduct[];
+  coupons: SopGoldenCoupon[];
+  orders: SopGoldenOrder[];
+}
+
+/** 픽스처 원본. 날짜 오프셋을 펴기 전이다. */
+export type SopGoldenRawData = z.infer<typeof customersFileSchema>;
+
+/** 시나리오가 함께 쓰는 읽기 전용 픽스처 */
+export interface SopGoldenWorld {
+  raw: SopGoldenRawData;
+  /** 대본 고객 이름 → 트리거 identity */
+  principals: Record<string, Record<string, unknown>>;
+  book: CompiledProcedureBook;
+}
+
+function isoDay(now: Date, offsetDays: number): string {
+  return new Date(now.getTime() + offsetDays * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** 날짜 오프셋을 `now` 기준 날짜(`YYYY-MM-DD`)로 펴고 행을 모두 복사한다. */
+export function resolveSopGoldenData(
+  raw: SopGoldenRawData,
+  now: Date = SOP_GOLDEN_NOW,
+): SopGoldenData {
+  return {
+    customers: raw.customers.map((row) => ({ ...row })),
+    products: raw.products.map((row) => ({ ...row })),
+    coupons: raw.coupons.map(({ 만료일Offset, ...rest }) => ({
+      ...rest,
+      만료일: isoDay(now, 만료일Offset),
+    })),
+    orders: raw.orders.map(({ 구매일Offset, 보증만료일Offset, ...rest }) => ({
+      ...rest,
+      구매일: isoDay(now, 구매일Offset),
+      보증만료일: isoDay(now, 보증만료일Offset),
+    })),
+  };
+}
+
+/** 픽스처 절차집(`book.yaml` · `knowledge.yaml`)을 가져오기 형식으로 읽어 컴파일한다. */
+export function loadSopGoldenBook(
+  dir = SOP_GOLDEN_EVAL_DIR,
+): CompiledProcedureBook {
+  const result = importProcedureBookYaml(
+    ['fixtures/book.yaml', 'fixtures/knowledge.yaml'].map((name) => ({
+      name,
+      content: readFileSync(join(dir, name), 'utf8'),
+    })),
+  );
+  if (!result.ok) {
+    throw new Error(
+      `픽스처 절차집을 읽지 못했습니다: ${JSON.stringify(result.errors)}`,
+    );
+  }
+  return compileProcedureBook(result.definition);
+}
+
+export function loadSopGoldenWorld(dir = SOP_GOLDEN_EVAL_DIR): SopGoldenWorld {
+  const read = (name: string): unknown =>
+    parse(readFileSync(join(dir, name), 'utf8'));
+  return {
+    raw: customersFileSchema.parse(read('fixtures/customers.yaml')),
+    principals: principalsFileSchema.parse(read('fixtures/principals.yaml'))
+      .principals,
+    book: loadSopGoldenBook(dir),
+  };
+}
