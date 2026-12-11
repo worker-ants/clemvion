@@ -27,7 +27,6 @@ const json = (data: unknown) => ({
   body: JSON.stringify({ data }),
 });
 
-let seq = 0;
 function traceEvent(
   id: number,
   type: string,
@@ -35,7 +34,6 @@ function traceEvent(
   data: Record<string, unknown>,
   caseId: string | null = null,
 ) {
-  seq += 1;
   return {
     id,
     type,
@@ -47,7 +45,7 @@ function traceEvent(
     caseId,
     bookId: "book-1",
     bookVersion: 3,
-    at: new Date(Date.UTC(2026, 11, 11, 3, 0, seq)).toISOString(),
+    at: new Date(Date.UTC(2026, 11, 11, 3, 0, id)).toISOString(),
     data,
   };
 }
@@ -263,6 +261,8 @@ test.describe("실행 상세 — SOP 에이전트 절차 추적 탭", () => {
     await expect(tab.getByTestId("sop-trace-header")).toContainText("진행 중");
     expect(traceRequests[0]?.searchParams.get("sessionId")).toBe(SESSION_ID);
     expect(traceRequests[0]?.searchParams.has("afterId")).toBe(false);
+    // 처음 읽기는 한 번이다. 재마운트나 StrictMode 로 중복되면 여기서 잡힌다.
+    expect(traceRequests.filter((u) => !u.searchParams.has("afterId"))).toHaveLength(1);
 
     // 대화 중 다음 턴이 WebSocket 으로 온다. 이미 받은 5번이 섞여 와도 한 번만 보인다.
     await realtime.subscribed;

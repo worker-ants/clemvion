@@ -218,6 +218,78 @@ describe("SopTraceTab", () => {
     expect(listAll).toHaveBeenLastCalledWith(EXEC, { sessionId: SESSION, afterId: 7 });
   });
 
+  it("보충 읽기가 실패해도 받은 턴을 유지하고 에러를 보이지 않는다", async () => {
+    listAll.mockResolvedValueOnce(turn1);
+    render(<SopTraceTab executionId={EXEC} result={sopResult({ config: {}, output: { result: { sessionId: SESSION } } })} />);
+    await screen.findByTestId("sop-trace-turn-1");
+
+    listAll.mockRejectedValueOnce(new Error("resync boom"));
+    act(() => {
+      useSopTraceStore.getState().requestResync(EXEC);
+    });
+    await waitFor(() => expect(listAll).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("sop-trace-turn-1")).toBeInTheDocument();
+    expect(screen.queryByText("추적 기록을 불러오지 못했어요.")).toBeNull();
+  });
+
+  it("첫 읽기 중 언마운트하면 늦은 응답을 store 에 합치지 않는다", async () => {
+    let resolve!: (v: SopTraceEvent[]) => void;
+    listAll.mockReturnValueOnce(new Promise<SopTraceEvent[]>((r) => { resolve = r; }));
+    const { unmount } = render(
+      <SopTraceTab executionId={EXEC} result={sopResult({ config: {}, output: { result: { sessionId: SESSION } } })} />,
+    );
+    await waitFor(() => expect(listAll).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => {
+      resolve(turn1);
+    });
+    expect(useSopTraceStore.getState().eventsByExecution[EXEC] ?? []).toHaveLength(0);
+  });
+
+  it("executionId 가 바뀌면 이전 실행의 늦은 응답을 버린다", async () => {
+    let resolve!: (v: SopTraceEvent[]) => void;
+    listAll.mockReturnValueOnce(new Promise<SopTraceEvent[]>((r) => { resolve = r; }));
+    const output = { config: {}, output: { result: { sessionId: SESSION } } };
+    const { rerender } = render(<SopTraceTab executionId={EXEC} result={sopResult(output)} />);
+    await waitFor(() => expect(listAll).toHaveBeenCalledTimes(1));
+
+    listAll.mockResolvedValueOnce([]);
+    rerender(<SopTraceTab executionId="exec-2" result={sopResult(output)} />);
+    await screen.findByTestId("sop-trace-empty");
+    await act(async () => {
+      resolve(turn1);
+    });
+    expect(useSopTraceStore.getState().eventsByExecution[EXEC] ?? []).toHaveLength(0);
+    expect(screen.queryByTestId("sop-trace-turn-1")).toBeNull();
+  });
+
+  it("보충 요청마다 그때의 마지막 id 로 afterId 를 갱신하고 같은 차수는 다시 읽지 않는다", async () => {
+    listAll.mockResolvedValueOnce(turn1);
+    render(<SopTraceTab executionId={EXEC} result={sopResult({ config: {}, output: { result: { sessionId: SESSION } } })} />);
+    await screen.findByTestId("sop-trace-turn-1");
+
+    listAll.mockResolvedValueOnce(turn2.slice(0, 2));
+    act(() => {
+      useSopTraceStore.getState().requestResync(EXEC);
+    });
+    await screen.findByTestId("sop-trace-turn-2");
+    expect(listAll).toHaveBeenCalledTimes(2);
+    expect(listAll).toHaveBeenLastCalledWith(EXEC, { sessionId: SESSION, afterId: 7 });
+
+    listAll.mockResolvedValueOnce(turn2.slice(2, 4));
+    act(() => {
+      useSopTraceStore.getState().requestResync(EXEC);
+    });
+    await waitFor(() => expect(listAll).toHaveBeenCalledTimes(3));
+    expect(listAll).toHaveBeenLastCalledWith(EXEC, { sessionId: SESSION, afterId: 9 });
+
+    // 이벤트만 더해져 다시 그려져도 새 보충 읽기는 없다.
+    act(() => {
+      useSopTraceStore.getState().append(EXEC, turn2.slice(4));
+    });
+    expect(listAll).toHaveBeenCalledTimes(3);
+  });
+
   it("읽기에 실패하면 다시 불러오기를 보인다", async () => {
     listAll.mockRejectedValueOnce(new Error("boom"));
     const user = userEvent.setup();
