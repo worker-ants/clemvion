@@ -86,8 +86,10 @@ describe('sop_trace_event 저장 (e2e)', () => {
       data: Record<string, unknown>;
       at: Date;
     }>(
+      // 출력 열 `id`(text)가 아니라 bigint 열로 정렬한다. 이름만 쓰면 PostgreSQL 이 출력 열을 먼저 잡아
+      // 문자열 순서가 되고, 시퀀스 값이 자릿수를 넘는 턴(9999 → 10000)에서 순서가 뒤집힌다.
       `SELECT id::text, type, case_id, session_id, book_id, book_version, turn_index, data, at
-         FROM sop_trace_event WHERE execution_id = $1 ORDER BY id`,
+         FROM sop_trace_event WHERE execution_id = $1 ORDER BY sop_trace_event.id`,
       [executionId],
     );
     return result.rows;
