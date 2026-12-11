@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "c715be274b33b476c5280592cb9c64f0acc37a2cf0a47fe90cae9642939067f6"
+content_hash: "4c9ae546afee65dad809796a288aee6c1e205708c0e444607b33fb220486b349"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "550df9d812d155e6f78f32c6fa7bf1f7f23029ef179a8ab1d72ac225ebd3e78d"
-etag: "sha256-a8d2e6696d0e2d2ac0c4d50209d14d1a85e2045518adf37465c51f6057654615"
+mirror_sha256: "7f7f8b8ba174f352efccdbb833f98d60ff3820a6a80a40a49e87864a13fe9250"
+etag: "sha256-532b11506b39a9913fc3089ef2d23097e65e252af690839fa996818358b06d7f"
 ---
 ## 개요
 
@@ -111,7 +111,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | --- | --- | --- |
 | `execution.user_message` | 메시지로 재개할 때 runner 를 부르기 전. 엔진의 재개 관문이 보낸다 | 고객 메시지. 선택지 버튼도 문구를 메시지로 보내므로 같다. 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다 |
 | `execution.ai_message` | 응답이 있는 턴이 끝날 때 한 번. 대기 · 포트 · `error` 모두 | `message` 는 그 턴의 응답, `messages` 는 대화 스냅샷이다. `source` 는 모두 `live` 다. 이 노드는 대화 스레드를 앞에 주입하지 않는다. `metadata.model` 은 판단용 모델, `llmCalls` 는 그 턴의 LLM 호출 기록이다. `presentations` 는 없다 |
-| `execution.sop_trace` | 추적 이벤트를 저장한 턴마다 한 번. 대화 종료의 `node_end` 도 포함 (미구현) | 그 턴의 추적 이벤트 묶음. 내부 WebSocket 전용이다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달)) |
+| `execution.sop_trace` | 추적 이벤트를 저장한 턴마다 한 번. 대화 종료의 `node_end` 도 포함 | 그 턴의 추적 이벤트 묶음. 내부 WebSocket 전용이다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달)) |
 
 - `execution.tool_call_started` · `execution.tool_call_completed` 는 보내지 않는다. 도구 호출은 `execution.sop_trace` 의 `tool_call` 이벤트로만 보인다.
 - 웹채팅은 SSE 의 `execution.ai_message` 로 응답을 보이고 확인 카드 · 선택지는 `execution.waiting_for_input` 으로 받는다. `llmCalls` 는 외부 표면에서 빠진다.
