@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "b3fb2a78acbaf8c3d9b754e74cfe0c4709a534cd58a5aed97113c760e003b010"
+content_hash: "50f9c78bfe065be98c1a59684e2dbece679dca78eb15b237d5aa94559cb965f3"
 read_as: "approved_fallback"
 task: "CLE-T-H5S85X"
 source_paths: []
-mirror_sha256: "be17b68ef92993f30096d6009ea5bdac2bacb8ef12b2414e551012472c203680"
-etag: "sha256-5484bd3853279ebdde4d3b1ebb76aff6ea42210f65669c38658d5962c345d020"
+mirror_sha256: "a99e6d5aa0b0cd63d5786788a59654ae1fa75e983679275cfb55e1264447d7d8"
+etag: "sha256-5892c2b1b5b00340f49589de808377fc8344085c34bc981d72fec046e6ee8489"
 ---
 ## 개요
 
@@ -113,12 +113,13 @@ etag: "sha256-5484bd3853279ebdde4d3b1ebb76aff6ea42210f65669c38658d5962c345d020"
 
 completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래에 탭 바를 표시한다. `cancelled` 노드는 `failed` 와 같은 입력·출력·오류 탭 배치를 쓴다. 오류 탭은 에러가 있을 때만 나오므로 취소 경로에 따라 표시가 갈린다. 외부 `abortSignal` 로 멈춘 노드는 오류 탭에 취소(`AbortError`) 내용을 표시한다. 엔진이 DB 에서 실행 취소를 관측해 멈춘 노드(`ExecutionCancelledError`)는 출력과 에러가 모두 비어 있어 오류 탭이 나오지 않는다. 이 노드가 취소됐다는 것은 머리의 상태 배지로 보여 준다. 두 경로는 [라이프사이클](#라이프사이클) 의 「노드 취소」 행에 있다. AI 에이전트·정보 추출기·텍스트 분류기 같은 AI 노드도 같은 탭 UI 를 쓴다. 대화형 노드는 미리보기 탭 안에 대화 미리보기를 렌더한다.
 
-탭 구성은 선택 대상에 따라 세 가지다.
+탭 구성은 선택 대상에 따라 네 가지다.
 
 | 선택 대상 | 탭 바 |
 | --- | --- |
 | 일반 노드 | `[미리보기]  입력  출력  설정` |
 | AI 노드(노드 수준, 메시지 미선택) | `[미리보기]  입력  출력  LLM 사용량  설정` |
+| SOP 에이전트 노드(노드 수준) | `[미리보기]  입력  출력  설정  절차 추적` |
 | 멀티턴 AI 노드에서 assistant 메시지 선택 | `[미리보기]  응답  요청  LLM 사용량` |
 
 | 탭 | 표시 조건 | 내용 |
@@ -135,7 +136,7 @@ completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래�
 | 포트(Port) | 노드 출력에 `port` 값이 있을 때(노드 수준) | 엔진이 고른 출력 포트 |
 | 상태(Status) | 노드 출력에 흐름 지시 상태 `status` 가 있을 때(노드 수준) | 흐름 지시 상태 값 |
 | 오류(Error) | 에러가 있을 때만(노드 수준) | 에러 정보 JSON |
-| 절차 추적(미구현) | `sop_agent` 노드 실행일 때(노드 수준) | 그 노드 실행의 SOP 추적 이벤트를 턴과 단계별로 묶어 보인다. 처음 열 때 `GET /api/executions/:executionId/sop-trace` 로 읽고 그 뒤로 `execution.sop_trace` 를 덧붙인다. 데이터와 화면은 [SOP 에이전트 노드 — 출력과 절차 추적 「절차 추적 탭」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#절차-추적-탭) 이 정한다 |
+| 절차 추적 | `sop_agent` 노드 실행일 때(노드 수준) | 그 노드 실행의 SOP 추적 이벤트를 턴과 단계별로 묶어 보인다. 처음 열 때 `GET /api/executions/:executionId/sop-trace` 로 읽고 그 뒤로 `execution.sop_trace` 를 덧붙인다. 데이터와 화면은 [SOP 에이전트 노드 — 출력과 절차 추적 「절차 추적 탭」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#절차-추적-탭) 이 정한다 |
 
 **기본 탭 고르기**: 실행 트리에서 노드를 누르면 다음 순서로 기본 탭을 고른다.
 
@@ -260,7 +261,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | 도구 호출 완료(`execution.tool_call_completed`) | `toolCallId` 로 항목을 찾아 success·error 로 바꾸고 결과 상세에 인자·결과·에러를 표시한다 |
 | 멀티턴 AI 응답 수신(`execution.ai_message`) | `messages` 스냅샷으로 실행 트리를 다시 만든다. user·assistant·tool 이 모두 들어가고 `toolCallId` 로 중복을 없앤다. 입력을 다시 활성화한다 |
 | SOP 확인 카드 응답(미구현) | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣는다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
-| SOP 추적 수신(`execution.sop_trace`, 미구현) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
+| SOP 추적 수신(`execution.sop_trace`) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
 | 멀티턴 대화 종료(종료 버튼·maxTurns) | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
 | 멀티턴 에러 종료(`output.error` 채워짐, 엔진이 `node.failed` 발생) | 노드 상태를 `failed` 로 바꾸고 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
 | 멀티턴 재시도 클릭(`execution.retry_last_turn`) | 노드 상태를 `running` 으로 바꾼다. 화면 변화는 [AI 멀티턴 콘텐츠](#ai-멀티턴-콘텐츠) 의 재시도 순서를 따른다 |
