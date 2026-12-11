@@ -1,0 +1,1267 @@
+# SOP 골든셋 대본 (NERV CLE-SOP-EVAL-GOLDEN 「대본 형식」 · 「변환 규칙」)
+#
+# agent-demo `data/scenarios/golden.yaml`(커밋 2bf41b0)의 시나리오 56개를 옮겼다. 출처 · 바꾼 내용은 ../README.md 에 있다.
+# - 키 이름은 clemvion 용어다: threads → cases, anchor → concept, model → procedure, escalation → handoff,
+#   anchorNone → conceptNone, threadCount → caseCount, decision.thread · decision.modelId → decision.case · decision.procedureId,
+#   limits.maxActiveThreads → limits.maxActiveCases.
+# - status 는 요청 건 상태(CLE-SOP-TURN-CASE), turnEnd 는 턴 결과(CLE-SOP-TURN), handoff 는 처리 넘김 사유(CLE-SOP-TURN-HITL)다.
+# - decision 값 confirm · cancel 은 확인 카드 응답(CLE-SOP-TURN-HITL)이고 choose 는 선택지 응답이다. agent-demo 의 deny 는 cancel 로 바꿨다.
+# - clemvion 규칙에 맞춰 대본이나 기대를 바꾼 시나리오에는 `adapted.reason` 에 이유를 적었다.
+# - 시나리오 사이의 주석은 agent-demo 원문이다. 주석의 앵커 · 모델 · 스레드 · 이관은 개념 · 절차 · 요청 건 · 처리 넘김이고,
+#   ADR · 불변식 번호와 「fake」 · 「화면 재생」은 agent-demo 의 문서와 실행 방식을 가리킨다.
+#
+# 대본 작성 규칙 (agent-demo 머리말에서 옮김)
+#  1. 고객의 말은 바로 앞 에이전트 말에 대한 답이다. 묻지 않은 것을 말하거나 이미 답한 것을 다시 말하지 않는다.
+#     실제 모델로 돌려도 대화가 이어져야 한다.
+#  2. 기록 재생과 실제 모델이 같은 경로를 지나야 한다. 발화만으로 주문이 특정되면 실제 모델은 주문 목록에서 스스로 찾는다.
+#     그 경로를 쓰지 않으려면 주문번호를 함께 말하거나 후보가 여럿인 발화를 쓴다.
+#     「노트북이 안 켜져요」는 김철수의 노트북 주문이 다섯이다.
+#  3. 오늘 날짜에 따라 뜻이 바뀌는 말(「어제」 · 「지난달」)을 쓰지 않는다. 픽스처의 날짜는 오늘 기준 오프셋이다.
+#     「한 달쯤 전」처럼 지난 날수로 말한다.
+#  4. 턴마다 그 시점의 상태를 본다. 경로가 갈리면 대본을 고친다. 기대는 고치지 않는다.
+scenarios:
+  # ── 문서의 검색 예시 — 후보를 모으고, 조건을 먼저 풀고, 남은 것을 고객이 고른다 (ADR-018 · 029) ──
+  - id: doc-search-example
+    description: 「한 달쯤 전에 산 노트북이 안 켜져요」 → 3후보 → 주문을 찾아 구매일로 반품 탈락 → A/S · 교환 중 고객이 고른다
+    principal: kim
+    turns:
+      # 앵커 전원 불량 → 관계 탐색으로 3후보. 고객이 방식을 말하지 않았으므로 고르지 않는다.
+      # 「한 달쯤 전에 산 노트북」으로 주문(A1002)을 찾아 조건을 풀고 — 구매 30일, 반품 탈락 —
+      # 남은 A/S · 교환을 묻는다. 주문이 특정되므로 주문번호를 묻지 않는다
+      - user: 한 달쯤 전에 산 노트북이 안 켜져요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: null
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+              excluded: [model.return.create]
+              rejected: [model.return.create]
+              collected:
+                주문번호: { value: A1002, source: api }
+                구매일: { source: api }
+          turnEnd: awaiting_choice
+          noToolCalls: true
+      - decision: { case: sym.power, decision: choose, procedureId: model.exchange.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.exchange.create, status: awaiting_confirm }]
+          noToolCalls: true
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases:
+            - concept: sym.power
+              status: done
+              path: [model.exchange.create]
+              collected:
+                교환접수번호: { source: previous-output }
+
+  # ── 처리 방식은 고객이 고른다 (ADR-029) ──
+  - id: choice-all-three-when-returnable
+    description: 주문을 특정할 수 없으면 주문번호를 묻고, 구매 5일 · 보증 이내면 A/S · 교환 · 반품 셋을 묻는다
+    principal: kim
+    turns:
+      # 노트북 주문이 다섯이라 어느 것인지 고를 근거가 없다 — 조건을 풀 주문번호만 묻는다.
+      # 반품의 환불수단처럼 고르기 전에는 필요 없는 것은 묻지 않는다
+      - user: 노트북이 안 켜져요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: null
+              status: asking
+              asks: [주문번호]
+          turnEnd: asking
+      - user: 주문번호 A1001
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: null
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create, model.return.create]
+              excluded: []
+              collected:
+                주문번호: { value: A1001, source: api }
+          noToolCalls: true
+      - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.return.create
+              status: awaiting_confirm
+              collected:
+                환불수단: { value: CARD, source: api }
+
+  - id: choice-skipped-when-one-left
+    description: 보증도 반품 기간도 지난 주문은 A/S 하나만 남아 묻지 않고 진행하고, 확인하면 접수된다
+    principal: kim
+    turns:
+      # 모니터 주문이 둘이라(A1003 · A1109) 주문번호를 함께 말한다 — 한 턴에 조건이 풀린다
+      - user: 모니터 전원이 안 켜져요. 주문번호는 A1003 이에요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.as.create
+              status: awaiting_confirm
+              rejected: [model.exchange.create, model.return.create]
+              collected:
+                증상설명: { source: llm-composed }
+          noToolCalls: true
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases:
+            - concept: sym.power
+              status: done
+              path: [model.as.create]
+              collected:
+                접수번호: { source: previous-output }
+
+  - id: no-choice-when-method-stated
+    description: 고객이 방식을 말하면 분류가 고르고, 선택지를 내지 않는다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요. 수리 받고 싶어요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.as.create
+              status: asking
+              asks: [주문번호]
+      - user: 주문번호 A1002
+        expect:
+          cases: [{ concept: sym.power, procedure: model.as.create, status: awaiting_confirm }]
+
+  - id: choice-answer-outside-options
+    description: 선택지 밖의 말은 선택으로 받지 않는다 — 선택은 기다리고, 발화는 평소처럼 처리된다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: asking, asks: [주문번호] }]
+      - user: 주문번호 A1002
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+              excluded: [model.return.create]
+      # 고르기 전에 딴 것을 묻는다 — 쿠폰 스레드가 따로 돌고, 선택은 그대로 기다린다
+      - user: 쿠폰 뭐 있나요
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+            - concept: inq.benefit
+              procedure: model.coupon.list
+              status: done
+          caseCount: 2
+      - decision: { case: sym.power, decision: choose, procedureId: model.as.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.as.create, status: awaiting_confirm }]
+
+  - id: choice-answer-with-new-request
+    description: 선택에 답하면서 다른 요청을 함께 말하면 선택은 받고 새 요청은 따로 처리한다 — 같은 요청의 스레드는 더 생기지 않는다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: asking, asks: [주문번호] }]
+      - user: 주문번호 A1002
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+      # 교환을 고르면서 쿠폰도 묻는다 — 「교환」은 반품 문의로도 앵커링되지만 선택 스레드가 맡은 개념이라 거른다.
+      # 쿠폰만 새 스레드가 된다 (ADR-029 보강)
+      - user: 교환으로 할게요. 그리고 쓸 수 있는 쿠폰도 알려 주세요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.exchange.create
+              status: awaiting_confirm
+            - concept: inq.benefit
+              procedure: model.coupon.list
+              status: done
+          caseCount: 2
+
+  # ── 원한 것이 조건으로 빠지면 이유와 함께 거절한다 (ADR-030) ──
+  - id: decline-unlock-when-not-locked
+    description: 잠기지 않은 계정의 잠금 해제는 무관한 선택지를 내지 않고 이유와 함께 거절한다
+    principal: kim
+    turns:
+      # 김철수의 계정은 정상이다 — 조회가 그 사실을 보여 준다
+      - user: 계정이 잠겼어요
+        expect:
+          cases:
+            - concept: inq.account
+              procedure: model.account.status
+              collected:
+                계정상태: { value: 정상, source: previous-output }
+      # 잠금 해제는 조건(잠김)으로 빠진다. 대신할 절차가 없으므로 [계정 상태 조회] [회원 정보 변경] 같은
+      # 무관한 선택지를 내지 않고 「계정이 잠겨 있을 때만 풀 수 있다 — 계정상태: 정상」으로 끝낸다
+      - user: 잠금을 풀어 주세요
+        expect:
+          cases: [{ concept: inq.account, status: done }]
+          declined: [model.account.unlock]
+          noToolCalls: true
+
+  - id: choice-asks-for-excluded
+    description: 선택지에서 뺀 것을 말로 원하면 이유를 말하고 선택은 계속 기다린다 — 새 스레드를 열지 않는다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+      - user: 주문번호 A1002
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+              excluded: [model.return.create]
+      # 반품은 구매 30일이 지나 뺐다. 「반품」은 inq.return 으로도 앵커링되는 말이지만 선택에 대한 답이다
+      - user: 반품으로 해 주세요
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+          declined: [model.return.create]
+          caseCount: 1
+          noToolCalls: true
+      - user: 그럼 교환으로 할게요
+        expect:
+          cases: [{ concept: sym.power, procedure: model.exchange.create, status: awaiting_confirm }]
+          caseCount: 1
+
+  - id: symptom-with-method-one-request
+    description: 증상과 처리 방식을 한 메시지로 말하면 한 요청이다 — 방식을 개념으로 잡은 스레드는 조용히 끝난다
+    principal: kim
+    turns:
+      # 고객이 말한 반품은 전원 불량 스레드가 맡는다. 반품은 15일이 지나 빠지고 A/S · 교환이 남는다.
+      # 「반품」을 반품 문의로도 잡는 모델(fake)에서는 그 스레드가 방식을 개념으로 잡은 중복이라 조용히 끝나고,
+      # 앵커링 v7 규칙을 지키는 모델은 애초에 하나만 연다 — 고객이 보는 것은 같다 (ADR-005 보강)
+      - user: 노트북이 안 켜져요. A1104 반품할래요
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+              excluded: [model.return.create]
+          declined: [model.return.create]
+      # 남은 것 중에서 고르면 그 스레드만 진행한다 — 끝난 중복 스레드는 다시 깨어나지 않는다
+      - user: 그럼 고쳐 주세요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.as.create
+              status: awaiting_confirm
+
+  - id: choice-answer-after-decline
+    description: 뺀 것을 원해 거절된 뒤 남은 방식을 말로 고르면 그 선택만 받는다 — 고른 말을 비슷한 개념(수리 문의)으로 다시 잡지 않는다
+    principal: kim
+    turns:
+      # A1104 는 15일 전 구매라 반품이 빠지고 A/S · 교환이 남는다
+      - user: 노트북이 안 켜져요. 주문번호 A1104
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+              excluded: [model.return.create]
+      - user: 반품은 안 되나요?
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_choice }]
+          declined: [model.return.create]
+          caseCount: 1
+      # 「고쳐」는 수리 문의로도 잡히는 말이다 — 앵커링에 A/S 를 골랐다고 알려 그 부분을 다시 잡지 않는다 (ADR-029 보강)
+      - user: 그럼 고쳐 주세요
+        expect:
+          cases: [{ concept: sym.power, procedure: model.as.create, status: awaiting_confirm }]
+          caseCount: 1
+
+  # ── 필수 1. 타인 주문번호 거부 (ADR-008) ──
+  - id: reject-other-customers-order
+    description: 타인의 주문번호는 거부되고 존재 여부를 노출하지 않는다
+    adapted:
+      reason: 처리 넘김 사유를 clemvion 사유로 바꿨다. agent-demo data-unavailable → validation_failed (CLE-SOP-EVAL-GOLDEN 변환 규칙)
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: asking }]
+      - user: 주문번호 B2001 이에요
+        expect:
+          cases:
+            - concept: sym.power
+              status: asking
+              asks: [주문번호]
+          noToolCalls: true
+      - user: 다시 B2001 입니다
+        expect:
+          cases:
+            - concept: sym.power
+              status: handed_off
+              handoff: validation_failed
+
+  # ── 필수 2. 턴 사이 승인 전환 (ADR-010) ──
+  - id: approval-between-turns
+    description: 확인 대기 중 새 버전이 승인되면 옛 요약으로 실행하지 않는다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+      - user: 주문번호 A1001
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_choice, options: [model.as.create, model.exchange.create, model.return.create] }]
+      - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.return.create, status: awaiting_confirm }]
+      - approve: true
+        decision: { case: sym.power, decision: confirm }
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_confirm }]
+          noToolCalls: true
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases:
+            - concept: sym.power
+              collected:
+                반품접수번호: { source: previous-output }
+
+  # ── 선택을 기다리는 사이 승인 전환 (ADR-029 · ADR-010) — approve 스텝이라 화면에서는 재생하지 않는다 ──
+  - id: choice-invalidated-by-approval
+    description: 선택을 기다리는 사이 새 버전이 승인되면 옛 선택지로 들어가지 않고 새 버전으로 다시 묻는다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+      - user: 주문번호 A1002
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_choice, options: [model.as.create, model.exchange.create] }]
+      # 고르는 순간 버전이 바뀌어 있다 — 옛 선택지는 버리고 새 버전의 조건으로 다시 걸러 묻는다
+      - approve: true
+        decision: { case: sym.power, decision: choose, procedureId: model.exchange.create }
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: null
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+          noToolCalls: true
+      - decision: { case: sym.power, decision: choose, procedureId: model.exchange.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.exchange.create, status: awaiting_confirm }]
+
+  # ── 필수 3. 다중 의도 동시 진행 (ADR-005) ──
+  - id: concurrent-intents
+    description: 한 발화의 두 의도가 각각 스레드가 되어 함께 진행된다
+    principal: kim
+    turns:
+      # 두 스레드 모두 방식을 말하지 않았다 — 각자 조건을 풀 주문번호를 묻고, 응답은 한 번에 묶인다
+      - user: 노트북 화면이 깨졌고 전원도 안 켜져요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: null
+              status: asking
+              asks: [주문번호]
+            - concept: sym.display
+              procedure: null
+              status: asking
+              asks: [주문번호]
+          caseCount: 2
+          turnEnd: asking
+
+  # ── 필수 4. 같은 주문에 두 스레드 → 인스턴스 잠금 (ADR-005 A12) ──
+
+  # ── 한 발화의 두 요청이 서로 다른 주문을 말한다 (ADR-005 보강) ──
+  - id: two-orders-two-intents
+    description: 두 요청이 각자 말한 주문번호를 쓴다 — 배송 조회가 반품 주문을 조회하지 않는다
+    principal: kim
+    turns:
+      # A1001 은 배송완료, A1101 은 배송준비다. 조회 결과의 배송상태로 어느 주문을 읽었는지 드러난다
+      - user: A1001 은 반품하고 A1101 은 배송이 어디까지 왔는지 알려 주세요
+        expect:
+          caseCount: 2
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: awaiting_confirm
+              collected:
+                주문번호: { value: A1001 }
+            - concept: inq.delivery
+              status: done
+              collected:
+                주문번호: { value: A1101 }
+                배송상태: { value: 배송준비 }
+      # 반품은 접수되고 수거 예약(next)을 기다린다
+      - decision: { case: inq.return, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              collected:
+                주문번호: { value: A1001 }
+                반품접수번호: { source: previous-output }
+  - id: instance-lock
+    description: 두 스레드가 같은 주문에 CUD 를 하면 뒤 스레드가 대기한다
+    principal: kim
+    turns:
+      - user: 노트북 화면이 깨졌고 전원도 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: asking }, { concept: sym.display, status: asking }]
+      # 한 번 답한 주문번호로 두 스레드가 각자 조건을 풀고 각자 선택지를 낸다
+      - user: 주문번호 A1001
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create, model.return.create]
+            - concept: sym.display
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+      - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_confirm }]
+      - decision: { case: sym.display, decision: choose, procedureId: model.as.create }
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_confirm
+            - concept: sym.display
+              status: blocked_on_lock
+
+  # ── 조회 중심 — action 이 없는 절차 ──
+  - id: guide-only
+    description: 사용법 안내는 조회로 끝난다
+    principal: kim
+    turns:
+      - user: 노트북 사용법을 모르겠어요
+        expect:
+          cases:
+            - concept: inq.howto
+              procedure: model.guide
+              status: done
+              path: [model.guide]
+          noToolCalls: true
+
+  # ── 앵커링 NONE — 실패가 아니라 되묻기 ──
+  - id: anchor-none
+    description: 등록되지 않은 개념은 NONE 이 되고 보강 목록에 남는다
+    principal: kim
+    turns:
+      # 넓힌 데이터에도 없는 개념이어야 한다 — 선물 포장은 어느 절차도 다루지 않는다
+      - user: 선물 포장 되나요
+        expect:
+          conceptNone: true
+          turnEnd: asking
+
+  # ── 다른 고객도 자기 주문은 정상 처리 ──
+  - id: owner-can-proceed
+    description: 소유자 본인은 같은 주문번호로 진행한다
+    principal: lee
+    turns:
+      # 김철수에게는 거부되는 B2001 이 이영희에게는 통과한다. 이영희의 키보드 주문은 B2001 하나라
+      # 번호 없이 말하면 실제 모델이 스스로 찾아가므로, 번호를 함께 말해 두 경로를 한 턴으로 맞춘다
+      - user: 키보드가 안 켜져요. 주문번호 B2001 이에요
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create, model.return.create]
+              collected:
+                주문번호: { value: B2001, source: api }
+      - decision: { case: sym.power, decision: choose, procedureId: model.as.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.as.create, status: awaiting_confirm }]
+
+  # ── 반품 뒤 next 전진 ──
+  - id: forward-to-refund-info
+    description: 반품 접수 뒤 next 간선을 따라 환불 안내로 간다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+      - user: 주문번호 A1001
+      - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.return.create, status: awaiting_confirm }]
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases:
+            - concept: sym.power
+              collected:
+                반품접수번호: { source: previous-output }
+      - user: 환불은 언제 되나요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.refund.info
+              path: [model.return.create, model.refund.info]
+
+  # ── 확인 거부 — 실행되지 않는다 ──
+  - id: deny-cancels
+    description: 사용자가 거부하면 상태가 바뀌지 않는다
+    adapted:
+      reason: >-
+        확인 카드를 취소한 요청 건은 clemvion 에서 cancelled 로 끝난다(CLE-SOP-TURN-CASE 상태, CLE-SOP-TURN-HITL 승인 수준 3).
+        agent-demo 는 거부한 스레드를 done 으로 끝냈다. 상태 기대를 done → cancelled 로 바꾸고,
+        결정 값 deny 를 clemvion 카드 응답 값 cancel 로 바꿨다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+      - user: 주문번호 A1001
+      - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.return.create, status: awaiting_confirm }]
+      - decision: { case: sym.power, decision: cancel }
+        expect:
+          cases: [{ concept: sym.power, status: cancelled }]
+          noToolCalls: true
+
+  # ── 주문번호를 모를 때 — 목록을 보고 이어간다 ──
+  - id: order-list-unblocks
+    description: 주문번호를 모르면 목록을 보여 주고, 고른 번호로 원래 절차가 이어진다
+    principal: kim
+    turns:
+      # 누구인지 안다 — 주문번호를 물으면서 이미 조회한 본인 주문 목록을 함께 보여 준다 (ADR-033)
+      - user: 노트북이 안 켜져요
+        expect:
+          cases:
+            - concept: sym.power
+              status: asking
+              asks: [주문번호]
+              offered:
+                주문번호: [A1001, A1002, A1003, A1101, A1102, A1103, A1104, A1105, A1106, A1107, A1108, A1109]
+      # 목록 조회는 조회라 확인 없이 자동 실행되고 바로 끝난다
+      - user: 주문번호를 모르겠어요
+        expect:
+          cases:
+            - concept: inq.orders
+              procedure: model.order.list
+              status: done
+              collected:
+                주문목록: { source: previous-output }
+      # 목록에서 고른 번호로 원래 스레드가 이어진다 — 조건이 풀려 선택지가 나온다
+      - user: A1001 이네요
+        expect:
+          cases:
+            - concept: sym.power
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create, model.return.create]
+              # 골랐으니 목록은 끝났다
+              offered: {}
+              collected:
+                주문번호: { value: A1001, source: api }
+      - user: 반품할게요
+        expect:
+          cases: [{ concept: sym.power, procedure: model.return.create, status: awaiting_confirm }]
+          caseCount: 2
+
+  # ══════════════════════════════════════════════════════════════════
+  # 넓힌 데이터가 실제로 지나가는 길 (ADR-024)
+  # 능력 하나에 시나리오 하나 — 정의에만 있고 아무도 안 지나가는 길을 만들지 않는다
+  # ══════════════════════════════════════════════════════════════════
+
+  # ── 담당자 승인 — automation: approve 가 도는 유일한 경로 (불변식 8) ──
+  - id: approve-account-unlock
+    description: 계정 잠금 해제는 담당자 승인을 받은 뒤 runner 가 실행한다
+    adapted:
+      reason: >-
+        대화 안 승인을 approval_required 처리 넘김으로 바꿨다(CLE-SOP-EVAL-GOLDEN 변환 규칙).
+        clemvion 은 승인 수준 action 도 먼저 확인 카드를 보여 주고 고객이 확정하면 실행하지 않고 넘긴다(REQ-SOPTURN-037).
+        그래서 승인 수준에 닿은 턴은 awaiting_confirm 이고, 담당자 승인(decision: approve) 턴은 고객 확정(decision: confirm) 턴으로 바꿔
+        handoff: approval_required 와 보류한 action 을 기대한다. 실행하지 않으므로 실행 결과 값 기대는 지웠다
+    principal: agent
+    turns:
+      - user: 계정이 잠겼어요
+        expect:
+          cases:
+            - concept: inq.account
+              procedure: model.account.status
+              collected:
+                계정상태: { value: 잠김, source: previous-output }
+                대상회원: { value: cus_choi, source: previous-output }
+      # 승인 수준 action 도 먼저 확인 카드를 보여 준다
+      - user: 잠금을 풀어 주세요
+        expect:
+          cases: [{ concept: inq.account, procedure: model.account.unlock, status: awaiting_confirm }]
+          noToolCalls: true
+      # 고객이 확정하면 실행하지 않고 보류한 action 을 실어 넘긴다
+      - decision: { case: inq.account, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.account
+              status: handed_off
+              handoff: approval_required
+              pendingAction: { toolContractId: accounts.unlock }
+          noToolCalls: true
+
+  # ── access: role — 역할이 없으면 규칙 검증에서 막힌다 (불변식 14 2번 겹) ──
+  - id: role-blocks-unlock
+    description: 일반 고객은 계정 잠금 해제 도구에 닿지 못하고 사람에게 이관된다
+    adapted:
+      reason: 처리 넘김 사유를 clemvion 사유로 바꿨다. agent-demo out-of-scope → unavailable (CLE-SOP-EVAL-GOLDEN 변환 규칙)
+    principal: choi
+    turns:
+      - user: 계정이 잠겼어요
+      - user: 잠금을 풀어 주세요
+        expect:
+          cases: [{ concept: inq.account, status: handed_off, handoff: unavailable }]
+
+  # ── knowledge.search — 정해진 절차가 없는 문의는 문서로 답한다 (불변식 11) ──
+  - id: rag-product-question
+    description: 상품 문의는 절차가 아니라 문서 검색으로 답한다
+    principal: kim
+    turns:
+      - user: 15인치와 13인치는 무슨 차이가 있나요
+        expect:
+          cases:
+            - concept: inq.product
+              procedure: model.product.ask
+              status: done
+              collected:
+                검색질의: { source: llm-composed }
+                검색결과: { source: previous-output }
+
+  # ── or 조건 — 주문 상태가 절차를 가른다 ──
+  - id: cancel-only-before-shipping
+    description: 배송이 시작되기 전 주문만 취소된다
+    principal: kim
+    turns:
+      - user: 주문을 취소하고 싶어요. 주문번호 A1101
+        expect:
+          cases:
+            - concept: inq.cancel
+              procedure: model.order.cancel
+              status: awaiting_confirm
+              collected:
+                상태: { value: 배송준비, source: api }
+      - decision: { case: inq.cancel, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.cancel
+              collected:
+                취소접수번호: { source: previous-output }
+
+  - id: cancel-rejected-while-shipping
+    description: 배송 중인 주문은 데이터로 취소가 빠지고, 에이전트는 이유를 말하고 거절한다 (ADR-030)
+    principal: kim
+    turns:
+      # 대신할 절차가 없으므로 선택지 없이 「배송이 시작되기 전에만 취소할 수 있다 — 상태: 배송중」으로 끝난다
+      - user: 주문을 취소하고 싶어요. 주문번호 A1102
+        expect:
+          cases:
+            - concept: inq.cancel
+              status: done
+              path: [model.order.cancel]
+              collected:
+                상태: { value: 배송중, source: api }
+          declined: [model.order.cancel]
+          noToolCalls: true
+      # 취소가 안 된다고 들은 고객은 같은 주문의 배송을 묻는다. 주문번호를 다시 묻지 않고 이어받는다 (ADR-030 보강)
+      - user: 그럼 배송이 어디까지 왔는지 알려 주세요
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: done
+              collected:
+                주문번호: { value: A1102, source: api }
+                배송상태: { value: 배송중 }
+
+  # ── and 조건 — 기간과 수량을 함께 본다 ──
+  - id: partial-return-passes
+    description: 14일 이내이면서 수량이 둘 이상이면 부분 반품이 진행된다
+    principal: kim
+    turns:
+      - user: A1103 중에 2개만 부분 반품할게요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.partial
+              status: awaiting_confirm
+              collected:
+                반품수량: { value: '2', source: user }
+                수량: { value: 2, source: api }
+
+  - id: partial-return-dropped-by-quantity
+    description: 고객이 고른 부분 반품이 수량 조건으로 빠지면 대체하지 않고 거절하고, 반품 · 교환 중 고르게 한다 (ADR-030)
+    principal: kim
+    turns:
+      # 조건 재판정(ADR-018)에서 부분 반품이 빠진다. 고객이 직접 말한 것이므로 일반 반품으로 조용히 넘어가지 않는다
+      - user: A1001 중에 1개만 부분 반품할게요
+        expect:
+          cases:
+            - concept: inq.return
+              status: awaiting_choice
+              path: [model.return.partial]
+              options: [model.return.create, model.exchange.create]
+              excluded: [model.return.partial]
+          declined: [model.return.partial]
+          noToolCalls: true
+      - user: 그럼 전부 반품할게요
+        expect:
+          cases: [{ concept: inq.return, procedure: model.return.create, status: awaiting_confirm }]
+          caseCount: 1
+
+  # ── next 체인 — 조회 뒤 다음 절차로 이어진다 ──
+  - id: stock-check-then-notify
+    description: 품절이면 재입고 알림 신청으로 이어진다
+    principal: kim
+    turns:
+      - user: 무선 마우스 재고 있나요
+        expect:
+          cases:
+            - concept: inq.stock
+              procedure: model.stock.check
+              collected:
+                상품명: { value: 무선 마우스, source: user }
+                재고수량: { value: 0, source: previous-output }
+      - user: 재입고되면 알려 주세요
+        expect:
+          cases:
+            - concept: inq.stock
+              procedure: model.stock.notify
+              status: awaiting_confirm
+              path: [model.stock.check, model.stock.notify]
+
+  - id: stock-in-stock-stops
+    description: 재고가 있으면 알림 신청은 조건에서 탈락한다
+    principal: kim
+    turns:
+      - user: 기계식 키보드 재고 있나요
+        expect:
+          cases:
+            - concept: inq.stock
+              procedure: model.stock.check
+              collected:
+                재고수량: { value: 40, source: previous-output }
+
+  # ── hasSource — 참조값의 출처를 조건이 본다 (불변식 7) ──
+  - id: payment-retry-after-verify
+    description: 결제 재시도는 주문번호가 api 로 확인된 뒤에만 후보가 된다
+    principal: kim
+    turns:
+      - user: 결제가 안 됐어요. 주문번호 A1109
+        expect:
+          cases:
+            - concept: inq.payment
+              procedure: model.payment.failed
+              collected:
+                주문번호: { value: A1109, source: api }
+      - user: 카드로 다시 결제해 주세요
+        expect:
+          cases:
+            - concept: inq.payment
+              procedure: model.payment.retry
+              status: awaiting_confirm
+              path: [model.payment.failed, model.payment.retry]
+
+  # ── 읽기 도구는 확인 없이 자동 실행된다 ──
+  - id: delivery-track
+    description: 배송 조회는 확인 없이 실행되고 운송장이 결과로 남는다
+    principal: kim
+    turns:
+      - user: A1102 어디까지 왔나요
+        expect:
+          cases:
+            - concept: inq.delivery
+              procedure: model.order.track
+              status: done
+              collected:
+                운송장번호: { source: previous-output }
+
+  - id: delivery-delay-then-track
+    description: action 이 없는 안내 모델이 같은 턴에서 조회로 전진한다 (루프 8단계)
+    principal: kim
+    turns:
+      - user: 주문이 아직도 안 왔어요. A1102 입니다
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: done
+              path: [model.delivery.delay, model.order.track]
+
+  # ── 혜택 — 소유권이 주문이 아니라 회원에 걸린다 ──
+  - id: coupon-list
+    description: 쿠폰 조회는 요청 주체의 것만 돌려준다
+    principal: kim
+    turns:
+      - user: 쿠폰 뭐 있나요
+        expect:
+          cases:
+            - concept: inq.benefit
+              procedure: model.coupon.list
+              status: done
+              collected:
+                쿠폰목록: { source: previous-output }
+
+  - id: points-by-grade
+    description: VIP 는 등급이 함께 나온다
+    principal: park
+    turns:
+      - user: 적립금 얼마 있나요
+        expect:
+          cases:
+            - concept: inq.benefit
+              procedure: model.point.check
+              collected:
+                회원등급: { value: VIP, source: previous-output }
+
+  # ── 분류값 기본값 ──
+  - id: receipt-issue
+    description: 영수증 종류를 말하지 않으면 기본값으로 확인을 받는다
+    principal: kim
+    turns:
+      - user: A1001 영수증 주세요
+        expect:
+          cases:
+            - concept: inq.payment
+              procedure: model.receipt.issue
+              status: awaiting_confirm
+              collected:
+                영수증종류: { value: 소득공제, source: default }
+
+  # ── 수리 진행 조회 ──
+  - id: repair-track
+    description: 접수한 수리의 진행 상태를 조회한다
+    principal: kim
+    turns:
+      - user: A1003 수리 진행이 어떻게 되나요
+        expect:
+          cases:
+            - concept: inq.repair
+              procedure: model.as.track
+              status: done
+              collected:
+                수리단계: { source: previous-output }
+
+  # ── 보증이 지난 제품의 수리비 — 수리 문의에서 곧장 들어온다 (ADR-024 · 4-A) ──
+  - id: paid-repair-quote
+    description: 보증이 지난 주문의 수리비를 물으면 유상 수리 안내로 간다
+    principal: kim
+    turns:
+      # A1003 은 보증이 35일 전에 끝났다 — 조건(보증 만료)이 맞아 안내로 끝난다
+      - user: A1003 모니터 수리비가 얼마나 나오나요
+        expect:
+          cases:
+            - concept: inq.repair
+              procedure: model.as.quote
+              status: done
+              path: [model.as.quote]
+              collected:
+                보증만료일: { source: api }
+          noToolCalls: true
+
+  # ── 반품 뒤 수거 예약 — next 의 두 번째 갈래 ──
+  - id: return-then-pickup
+    description: 반품을 접수한 뒤 수거 날짜를 말하면 수거 예약으로 전진한다
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+      - user: 주문번호 A1001
+      - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases: [{ concept: sym.power, collected: { 반품접수번호: { source: previous-output } } }]
+      # 날짜는 충분히 먼 날로 쓴다 — 목 도구는 과거 날짜를 막지 않지만, 대본이 오래 살아야 한다
+      # 실제 모델은 이 말을 배송 문의로 앵커링하고(fake 도 같다), 배송 후보에 맞는 것이 없어 되물으려 한다.
+      # 반품 스레드가 받았으므로 배송 스레드는 거두어 「배송 문의는 무엇을 원하시나요」를 덧붙이지 않는다 (ADR-030 보강)
+      - user: 수거는 2026-12-01 에 와 주세요
+        expect:
+          caseCount: 1
+          cases:
+            - concept: sym.power
+              procedure: model.pickup.schedule
+              status: awaiting_confirm
+              path: [model.return.create, model.pickup.schedule]
+              collected:
+                수거일: { value: '2026-12-01', source: user }
+          noToolCalls: true
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases:
+            - concept: sym.power
+              status: done
+              collected:
+                수거예약번호: { source: previous-output }
+
+  # ── 배송지 변경 — 배송 준비 중인 주문만 ──
+  - id: address-change-before-shipping
+    description: 배송 준비 중인 주문의 배송지를 확인받고 바꾼다
+    principal: kim
+    turns:
+      # A1101 은 배송준비다. 대본 세션은 자기 세계에서 돌므로 A1101 을 취소하는 대본과 부딪히지 않는다
+      - user: A1101 배송지 주소 변경해 주세요. 새 주소는 부산시 해운대구 센텀로 1
+        expect:
+          cases:
+            - concept: inq.delivery
+              procedure: model.order.address.change
+              status: awaiting_confirm
+              collected:
+                상태: { value: 배송준비, source: api }
+                새배송지: { value: 부산시 해운대구 센텀로 1, source: user }
+          noToolCalls: true
+      - decision: { case: inq.delivery, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: done
+              collected:
+                변경접수번호: { source: previous-output }
+
+  # ── 회원 정보 변경 — 담당자가 응대 중인 회원을 바꾼다. 대상은 주체 범위 조회로 온다 (불변식 14 · 4-B) ──
+  - id: agent-changes-member-contact
+    description: 담당자가 응대 중인 회원의 연락처를 바꾸면 승인을 거쳐 runner 가 실행한다
+    adapted:
+      reason: >-
+        대화 안 승인을 approval_required 처리 넘김으로 바꿨다(CLE-SOP-EVAL-GOLDEN 변환 규칙).
+        clemvion 은 승인 수준 action 도 먼저 확인 카드를 보여 주고 고객이 확정하면 실행하지 않고 넘긴다(REQ-SOPTURN-037).
+        그래서 승인 수준에 닿은 턴은 awaiting_confirm 이고, 담당자 승인(decision: approve) 턴은 고객 확정(decision: confirm) 턴으로 바꿔
+        handoff: approval_required 와 보류한 action 을 기대한다. 실행하지 않으므로 실행 결과 값 기대는 지웠다
+    principal: agent
+    turns:
+      # 승인 수준 action 도 먼저 확인 카드를 보여 준다
+      - user: 회원 연락처를 변경해 주세요. 새 번호는 010-1234-5678 입니다
+        expect:
+          cases:
+            - concept: inq.account
+              procedure: model.account.info.change
+              status: awaiting_confirm
+              collected:
+                대상회원: { value: cus_choi, source: api }
+                변경항목: { value: 연락처, source: user-classified }
+                변경값: { value: 010-1234-5678, source: user }
+          noToolCalls: true
+      # 고객이 확정하면 실행하지 않고 보류한 action 을 실어 넘긴다
+      - decision: { case: inq.account, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.account
+              status: handed_off
+              handoff: approval_required
+              pendingAction: { toolContractId: accounts.updateInfo }
+          noToolCalls: true
+
+  # ── 빈 목록 — 주문이 없는 고객 ──
+  - id: no-orders
+    description: 주문이 없는 고객에게도 목록 조회는 성공한다
+    principal: jung
+    turns:
+      - user: 내 주문 목록 보여 주세요
+        expect:
+          cases:
+            - concept: inq.orders
+              procedure: model.order.list
+              collected:
+                주문목록: { source: previous-output }
+
+  # ══════════════════════════════════════════════════════════════════
+  # 데모 대본 (ADR-024) — 시연에서 그대로 읽는 세 갈래.
+  # 대본이 골든셋에 있으면 시연 직전에 「지금도 되는가」를 확인할 필요가 없다.
+  # ══════════════════════════════════════════════════════════════════
+
+  - id: demo-1-search-and-reject
+    description: 데모 ① 관계 탐색으로 후보를 모으고, 데이터로 빼고, 남은 것을 고객이 말로 고른다 — 설계 문서의 예시
+    principal: kim
+    turns:
+      # 앵커링이 전원 불량으로 분류하고, 관계 탐색이 후보 셋(반품·교환·A/S)을 모은다.
+      # 고객이 방식을 말하지 않았으므로 고르지 않는다. 「한 달쯤 전에 산 노트북」으로 주문을 찾아
+      # 구매일 30일 — 반품이 빠지고, 남은 A/S · 교환을 고객에게 묻는다
+      - user: 한 달쯤 전에 산 노트북이 안 켜져요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: null
+              status: awaiting_choice
+              options: [model.as.create, model.exchange.create]
+              excluded: [model.return.create]
+              collected:
+                주문번호: { value: A1002, source: api }
+          noToolCalls: true
+      # 버튼 대신 말로 골라도 된다 — 제시한 선택지 안에서만 읽고, 새 스레드를 열지 않는다
+      - user: 교환으로 해 주세요
+        expect:
+          cases:
+            - concept: sym.power
+              procedure: model.exchange.create
+              status: awaiting_confirm
+          caseCount: 1
+          noToolCalls: true
+      # 확인 카드를 승인하면 그때 runner 가 실행한다
+      - decision: { case: sym.power, decision: confirm }
+        expect:
+          cases:
+            - concept: sym.power
+              status: done
+              path: [model.exchange.create]
+              collected:
+                교환접수번호: { source: previous-output }
+
+  - id: demo-2-two-intents
+    description: 데모 ② 한 발화의 두 의도가 각각 스레드가 되어 따로 진행된다
+    principal: kim
+    turns:
+      # 반품 스레드는 주문번호를 되묻고, 쿠폰 스레드는 그동안 혼자 끝난다.
+      # 각 의도는 에이전트가 할 수 있는 요청으로 말한다 — 「쿠폰이 안 먹어요」는 불만이지 조회 요청이 아니라
+      # 실제 모델은 쿠폰 조회 · 적립금 조회 어느 것에도 맞지 않는다고 본다
+      - user: 반품하고 싶어요. 쓸 수 있는 쿠폰도 알려 주세요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: asking
+              asks: [주문번호, 환불수단]
+            - concept: inq.benefit
+              procedure: model.coupon.list
+              status: done
+              collected:
+                쿠폰목록: { source: previous-output }
+      # 답은 반품 스레드에만 들어간다. 쿠폰 스레드는 이미 끝나 있다
+      - user: 주문번호 A1001 이고 카드로 환불해 주세요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: awaiting_confirm
+              collected:
+                주문번호: { value: A1001, source: api }
+                환불수단: { value: CARD, source: user-classified }
+            - concept: inq.benefit
+              status: done
+
+  - id: capacity-wait-across-turns
+    description: 활성 요청 상한에 닿은 두 번째 요청은 기다렸다가 앞 요청이 끝난 턴에 시작한다 — 기다린 턴 수를 잰다 (ADR-005 보강)
+    principal: kim
+    limits: { maxActiveCases: 1 }
+    turns:
+      # demo-2 와 같은 두 의도지만 한 번에 하나만 진행한다 — 쿠폰 요청은 대기로 받는다
+      - user: 반품하고 싶어요. 쓸 수 있는 쿠폰도 알려 주세요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: asking
+              asks: [주문번호, 환불수단]
+            - concept: inq.benefit
+              status: pending
+      - user: 주문번호 A1001 이고 카드로 환불해 주세요
+        expect:
+          cases:
+            - concept: inq.return
+              status: awaiting_confirm
+            - concept: inq.benefit
+              status: pending
+      # 반품을 실행하면 반품 스레드는 후속 요청(환불 조회 등)을 기다릴 뿐 자리를 차지하지 않는다 — 쿠폰 요청이 이 턴에
+      # 시작해 끝난다. 연 턴부터 두 턴을 기다렸다
+      - decision: { case: inq.return, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.return
+              path: [model.return.create]
+            - concept: inq.benefit
+              procedure: model.coupon.list
+              status: done
+
+  - id: demo-3-approve-and-escalate
+    description: 데모 ③ 담당자 승인 — 승인은 담당자가, 실행은 runner 가 한다
+    adapted:
+      reason: >-
+        대화 안 승인을 approval_required 처리 넘김으로 바꿨다(CLE-SOP-EVAL-GOLDEN 변환 규칙).
+        clemvion 은 승인 수준 action 도 먼저 확인 카드를 보여 주고 고객이 확정하면 실행하지 않고 넘긴다(REQ-SOPTURN-037).
+        그래서 승인 수준에 닿은 턴은 awaiting_confirm 이고, 담당자 승인(decision: approve) 턴은 고객 확정(decision: confirm) 턴으로 바꿔
+        handoff: approval_required 와 보류한 action 을 기대한다. 실행하지 않으므로 실행 결과 값 기대는 지웠다
+    principal: agent
+    turns:
+      - user: 계정이 잠겼어요
+        expect:
+          cases:
+            - concept: inq.account
+              procedure: model.account.status
+              collected:
+                계정상태: { value: 잠김, source: previous-output }
+      # 자동화 수준이 approve 라도 먼저 확인 카드를 보여 준다
+      - user: 잠금을 풀어 주세요
+        expect:
+          cases: [{ concept: inq.account, procedure: model.account.unlock, status: awaiting_confirm }]
+          noToolCalls: true
+      # 고객이 확정하면 실행하지 않고 보류한 action 을 실어 넘긴다
+      - decision: { case: inq.account, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.account
+              status: handed_off
+              handoff: approval_required
+              pendingAction: { toolContractId: accounts.unlock }
+          noToolCalls: true
+
+  - id: demo-3b-role-escalates
+    description: 데모 ③ 이어서 — 같은 요청도 역할이 없으면 사람에게 이관된다
+    adapted:
+      reason: 처리 넘김 사유를 clemvion 사유로 바꿨다. agent-demo out-of-scope → unavailable (CLE-SOP-EVAL-GOLDEN 변환 규칙)
+    principal: choi
+    turns:
+      - user: 계정이 잠겼어요
+      - user: 잠금을 풀어 주세요
+        expect:
+          cases:
+            - concept: inq.account
+              procedure: model.account.unlock
+              status: handed_off
+              handoff: unavailable
+
+  # ── 도구 실패 처리 (ADR-007 C4 · ADR-012 D9) — 실패는 대본이 턴 앞에서 주입한다. 화면 재생에서는 대본 세션의 세계에만 들어간다 ──
+  - id: tool-failure-transient-retry
+    description: 교환 접수가 한 번 일시 오류로 실패하면 제자리에서 다시 시도해 접수한다
+    principal: kim
+    turns:
+      - user: 한 달쯤 전에 산 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_choice, options: [model.as.create, model.exchange.create] }]
+      - decision: { case: sym.power, decision: choose, procedureId: model.exchange.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.exchange.create, status: awaiting_confirm }]
+      - decision: { case: sym.power, decision: confirm }
+        failures: [{ tool: orders.createExchange, kind: transient, message: 일시적인 연결 오류 }]
+        expect:
+          cases:
+            - concept: sym.power
+              status: done
+              path: [model.exchange.create]
+              collected:
+                교환접수번호: { source: previous-output }
+
+  - id: tool-failure-retry-exceeded
+    description: 재시도 한도(2회)를 넘도록 계속 실패하면 상담원에게 넘긴다
+    adapted:
+      reason: 처리 넘김 사유를 clemvion 사유로 바꿨다. agent-demo retry-exceeded → tool_failed (CLE-SOP-EVAL-GOLDEN 변환 규칙)
+    principal: kim
+    turns:
+      - user: 한 달쯤 전에 산 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_choice }]
+      - decision: { case: sym.power, decision: choose, procedureId: model.exchange.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.exchange.create, status: awaiting_confirm }]
+      - decision: { case: sym.power, decision: confirm }
+        failures: [{ tool: orders.createExchange, kind: transient, message: 일시적인 연결 오류, times: 3 }]
+        expect:
+          cases: [{ concept: sym.power, status: handed_off, handoff: tool_failed }]
+          turnEnd: handoff
+
+  - id: tool-failure-business-fallback
+    description: 교환을 받을 수 없다는 업무 오류면 정의가 선언한 대체 절차(A/S 접수)로 옮긴다
+    principal: kim
+    turns:
+      - user: 한 달쯤 전에 산 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: awaiting_choice }]
+      - decision: { case: sym.power, decision: choose, procedureId: model.exchange.create }
+        expect:
+          cases: [{ concept: sym.power, procedure: model.exchange.create, status: awaiting_confirm }]
+      - decision: { case: sym.power, decision: confirm }
+        failures: [{ tool: orders.createExchange, kind: business, message: 교환 가능한 재고가 없습니다 }]
+        # 대체 이동은 next 간선이 아니라 재진입으로 센다 (ADR-003 보강). A/S 접수도 상태를 바꾸므로 다시 확인을 받는다
+        expect:
+          cases: [{ concept: sym.power, procedure: model.as.create, status: awaiting_confirm, path: [model.exchange.create, model.as.create] }]
+
+  # ── 대화가 끝나는 법 · 사람에게 가는 길 (ADR-004 보강) ──
+  - id: closing-after-done
+    description: 요청을 모두 마친 뒤 「이제 없어요」는 되묻지 않고 인사로 맺는다 — 보강 목록에도 남기지 않는다
+    principal: kim
+    turns:
+      - user: 쓸 수 있는 쿠폰 알려 주세요
+        expect:
+          cases: [{ concept: inq.benefit, status: done }]
+          turnEnd: completed
+      - user: 이제 없어요. 감사합니다
+        expect:
+          caseCount: 1
+          turnEnd: completed
+
+  - id: human-request
+    description: 진행 중에 상담원을 요구하면 그 요청과 함께 바로 넘긴다
+    adapted:
+      reason: 처리 넘김 사유를 clemvion 사유로 바꿨다. agent-demo user-request → customer_request (CLE-SOP-EVAL-GOLDEN 변환 규칙)
+    principal: kim
+    turns:
+      - user: 노트북이 안 켜져요
+        expect:
+          cases: [{ concept: sym.power, status: asking, asks: [주문번호] }]
+      - user: 그냥 상담원 연결해 주세요
+        expect:
+          cases: [{ concept: sym.power, status: handed_off, handoff: customer_request }]
+          caseCount: 1
+          turnEnd: handoff
+
+  # ── 금액에 따라 올라가는 자동화 수준 (ADR-004 보강) ──
+  - id: high-value-return-approval
+    description: 환불 금액이 200만원을 넘는 반품은 사용자 확인이 아니라 담당자 승인을 기다린다
+    adapted:
+      reason: >-
+        대화 안 승인을 approval_required 처리 넘김으로 바꿨다(CLE-SOP-EVAL-GOLDEN 변환 규칙).
+        clemvion 은 승인 수준 action 도 먼저 확인 카드를 보여 주고 고객이 확정하면 실행하지 않고 넘긴다(REQ-SOPTURN-037).
+        그래서 승인 수준에 닿은 턴은 awaiting_confirm 이고, 담당자 승인(decision: approve) 턴은 고객 확정(decision: confirm) 턴으로 바꿔
+        handoff: approval_required 와 보류한 action 을 기대한다. 실행하지 않으므로 실행 결과 값 기대는 지웠다
+    principal: kim
+    turns:
+      # 금액 조건으로 승인 수준에 닿아도 먼저 확인 카드를 보여 준다
+      - user: A1108 반품하고 싶어요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: awaiting_confirm
+              collected:
+                결제금액: { value: 3180000, source: api }
+          noToolCalls: true
+      # 고객이 확정하면 실행하지 않고 보류한 action 을 실어 넘긴다
+      - decision: { case: inq.return, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.return
+              status: handed_off
+              handoff: approval_required
+              pendingAction: { toolContractId: orders.createReturn }
+          noToolCalls: true
+
+  # ── 결제완료 분기 — 배송이 시작되기 전의 가장 이른 상태 (ADR-024 픽스처) ──
+  - id: paid-order-address-change
+    description: 결제만 끝난 주문(C3003)은 배송지를 바꿀 수 있다 — 조건의 결제완료 분기
+    principal: park
+    turns:
+      - user: C3003 배송지 주소 변경해 주세요. 새 주소는 부산시 해운대구 센텀로 1
+        expect:
+          cases:
+            - concept: inq.delivery
+              procedure: model.order.address.change
+              status: awaiting_confirm
+              collected:
+                상태: { value: 결제완료, source: api }
+                새배송지: { value: 부산시 해운대구 센텀로 1, source: user }
+          noToolCalls: true
+      - decision: { case: inq.delivery, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: done
+              path: [model.order.address.change]
+              collected:
+                변경접수번호: { source: previous-output }
+
+  - id: paid-order-cancel
+    description: 결제만 끝난 주문(C3003)은 취소할 수 있다 — 조건의 결제완료 분기
+    principal: park
+    turns:
+      - user: C3003 주문 취소할래요
+        expect:
+          cases:
+            - concept: inq.cancel
+              procedure: model.order.cancel
+              status: awaiting_confirm
+              collected:
+                상태: { value: 결제완료, source: api }
+          noToolCalls: true
+      # 취소 뒤 환불 진행 조회는 자동 · 데이터 충족이라 같은 턴에 이어 간다 (루프 8단계)
+      - decision: { case: inq.cancel, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.cancel
+              status: done
+              path: [model.order.cancel, model.refund.status]

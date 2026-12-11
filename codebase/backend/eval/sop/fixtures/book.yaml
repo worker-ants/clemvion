@@ -1,0 +1,2176 @@
+# SOP 골든셋 픽스처 절차집 (NERV CLE-SOP-EVAL-GOLDEN 「파일 구성」)
+# agent-demo data/ontology/domain.yaml · models/cs.yaml · tools/catalog.yaml (커밋 2bf41b0)을 절차집 가져오기로 옮기고
+# returns: data 계약마다 서비스 중립 HTTP 바인딩을 붙였다. 개념 · 절차 · 도구 계약 id 는 agent-demo 와 같다.
+# 바인딩은 승인 검증을 통과할 만큼만 적었고 재생에서는 쓰지 않는다. 만든 방법은 ../README.md 에 있다.
+# 안내 문서(guides)는 knowledge.yaml 에 있다. 두 파일을 함께 가져와야 절차집 하나가 된다.
+formatVersion: 1
+ontology:
+  classes:
+    - id: 전자제품
+      label: 전자제품
+      anchorable: false
+      properties:
+        - 제품군
+    - id: 노트북
+      label: 노트북
+      parent: 전자제품
+      anchorable: false
+      properties:
+        - 제품군
+    - id: 증상
+      label: 증상
+      anchorable: true
+      properties:
+        - 라벨
+    - id: 문의유형
+      label: 문의유형
+      anchorable: true
+      properties:
+        - 라벨
+    - id: 주문
+      label: 주문
+      anchorable: false
+      identifier: 주문번호
+      owner: customerId
+      verifyTool: orders.get
+      properties:
+        - 주문번호
+        - customerId
+        - 구매일
+        - 상품
+        - 결제수단
+        - 보증만료일
+        - 상태
+        - 수량
+        - 금액
+    - id: 모니터
+      label: 모니터
+      parent: 전자제품
+      anchorable: false
+      properties:
+        - 제품군
+    - id: 주변기기
+      label: 주변기기
+      parent: 전자제품
+      anchorable: false
+      properties:
+        - 제품군
+    - id: 소모품
+      label: 소모품
+      anchorable: false
+      properties:
+        - 제품군
+    - id: 회원
+      label: 회원
+      anchorable: false
+      identifier: id
+      owner: id
+      verifyTool: accounts.get
+      properties:
+        - id
+        - 등급
+        - 적립금
+        - 계정상태
+    - id: 해결방안
+      label: 해결방안
+      anchorable: false
+      properties:
+        - 라벨
+  instances:
+    - id: sym.power
+      classId: 증상
+      label: 전원 불량
+      description: 전원이 들어오지 않거나 켜지지 않는 증상
+      guides:
+        - kb.return-policy
+        - kb.warranty
+    - id: sym.display
+      classId: 증상
+      label: 화면 불량
+      description: 화면이 나오지 않거나 깨져 보이는 증상
+      guides:
+        - kb.warranty
+    - id: sym.noise
+      classId: 증상
+      label: 소음
+      description: 사용 중 비정상적인 소리가 나는 증상
+      guides:
+        - kb.warranty
+    - id: inq.howto
+      classId: 문의유형
+      label: 사용법 문의
+      description: 제품 사용 방법이나 기능에 대한 문의
+      guides:
+        - kb.howto
+    - id: sym.overheat
+      classId: 증상
+      label: 발열
+      description: 사용 중 본체나 어댑터가 지나치게 뜨거워지는 증상
+      guides:
+        - kb.warranty
+    - id: sym.battery
+      classId: 증상
+      label: 배터리 이상
+      description: 충전이 되지 않거나 사용 시간이 급격히 줄어드는 증상
+      guides:
+        - kb.warranty
+    - id: sym.network
+      classId: 증상
+      label: 연결 불량
+      description: 와이파이·블루투스 등 연결이 끊기거나 잡히지 않는 증상
+      guides:
+        - kb.howto
+    - id: sym.crack
+      classId: 증상
+      label: 외관 파손
+      description: 받았을 때 이미 깨지거나 긁혀 있는 등 외관에 문제가 있는 증상
+      guides:
+        - kb.return-policy
+    - id: sym.sound
+      classId: 증상
+      label: 소리 없음
+      description: 스피커나 이어폰에서 소리가 나오지 않는 증상
+      guides:
+        - kb.warranty
+    - id: inq.orders
+      classId: 문의유형
+      label: 주문 조회
+      description: 주문번호를 모르거나 내가 무엇을 샀는지 확인하려는 문의
+      guides: []
+    - id: inq.return
+      classId: 문의유형
+      label: 반품·교환 요청
+      description: 증상을 말하지 않고 반품이나 교환을 하겠다는 요청
+      guides:
+        - kb.return-policy
+    - id: inq.delivery
+      classId: 문의유형
+      label: 배송 문의
+      description: 배송이 어디까지 왔는지, 언제 오는지, 배송지를 바꾸고 싶다는 문의
+      guides:
+        - kb.delivery
+    - id: inq.cancel
+      classId: 문의유형
+      label: 주문 취소
+      description: 아직 받지 않은 주문을 취소하고 싶다는 요청
+      guides:
+        - kb.cancel
+    - id: inq.refund
+      classId: 문의유형
+      label: 환불 문의
+      description: 환불이 언제 되는지, 어디까지 진행됐는지 묻는 문의
+      guides:
+        - kb.return-policy
+    - id: inq.repair
+      classId: 문의유형
+      label: 수리 문의
+      description: 접수한 A/S 가 어디까지 진행됐는지, 또는 수리 비용이 얼마인지 묻는 문의
+      guides:
+        - kb.warranty
+    - id: inq.product
+      classId: 문의유형
+      label: 상품 사양 문의
+      description: 판매 중인 상품의 사양·호환·차이를 묻는 문의
+      guides: []
+    - id: inq.stock
+      classId: 문의유형
+      label: 재고 문의
+      description: 품절 여부나 재입고 시점을 묻는 문의
+      guides:
+        - kb.product-faq
+    - id: inq.payment
+      classId: 문의유형
+      label: 결제 문의
+      description: 결제가 실패했거나 결제수단·영수증을 다루려는 문의
+      guides:
+        - kb.payment
+    - id: inq.account
+      classId: 문의유형
+      label: 계정 문의
+      description: 로그인이 막혔거나 회원 정보를 바꾸려는 문의
+      guides:
+        - kb.account
+    - id: inq.benefit
+      classId: 문의유형
+      label: 혜택 문의
+      description: 쿠폰이나 적립금을 확인하거나 쓰려는 문의
+      guides:
+        - kb.coupon
+  relations:
+    - name: has-symptom
+      traversable: true
+      direction: out
+      description: 제품군이 가질 수 있는 증상
+    - name: resolved-by
+      traversable: true
+      direction: out
+      description: 증상을 해결하는 절차 모델
+    - name: answered-by
+      traversable: true
+      direction: out
+      description: 문의를 처리하는 절차 모델
+  edges:
+    - from: 전자제품
+      to: sym.power
+      name: has-symptom
+    - from: 전자제품
+      to: sym.display
+      name: has-symptom
+    - from: 전자제품
+      to: sym.noise
+      name: has-symptom
+    - from: sym.power
+      to: model.as.create
+      name: resolved-by
+    - from: sym.power
+      to: model.exchange.create
+      name: resolved-by
+    - from: sym.power
+      to: model.return.create
+      name: resolved-by
+    - from: sym.display
+      to: model.as.create
+      name: resolved-by
+    - from: sym.display
+      to: model.exchange.create
+      name: resolved-by
+    - from: sym.noise
+      to: model.as.create
+      name: resolved-by
+    - from: 전자제품
+      to: sym.overheat
+      name: has-symptom
+    - from: 전자제품
+      to: sym.battery
+      name: has-symptom
+    - from: 전자제품
+      to: sym.network
+      name: has-symptom
+    - from: 전자제품
+      to: sym.sound
+      name: has-symptom
+    - from: 전자제품
+      to: sym.crack
+      name: has-symptom
+    - from: sym.overheat
+      to: model.as.create
+      name: resolved-by
+    - from: sym.overheat
+      to: model.exchange.create
+      name: resolved-by
+    - from: sym.battery
+      to: model.as.create
+      name: resolved-by
+    - from: sym.battery
+      to: model.exchange.create
+      name: resolved-by
+    - from: sym.network
+      to: model.guide
+      name: resolved-by
+    - from: sym.network
+      to: model.as.create
+      name: resolved-by
+    - from: sym.sound
+      to: model.as.create
+      name: resolved-by
+    - from: sym.crack
+      to: model.return.create
+      name: resolved-by
+    - from: sym.crack
+      to: model.exchange.create
+      name: resolved-by
+    - from: sym.crack
+      to: model.return.partial
+      name: resolved-by
+    - from: inq.howto
+      to: model.guide
+      name: answered-by
+    - from: inq.orders
+      to: model.order.list
+      name: answered-by
+    - from: inq.return
+      to: model.return.create
+      name: answered-by
+    - from: inq.return
+      to: model.return.partial
+      name: answered-by
+    - from: inq.return
+      to: model.exchange.create
+      name: answered-by
+    - from: inq.delivery
+      to: model.order.track
+      name: answered-by
+    - from: inq.delivery
+      to: model.order.address.change
+      name: answered-by
+    - from: inq.delivery
+      to: model.delivery.delay
+      name: answered-by
+    - from: inq.cancel
+      to: model.order.cancel
+      name: answered-by
+    - from: inq.refund
+      to: model.refund.status
+      name: answered-by
+    - from: inq.refund
+      to: model.refund.info
+      name: answered-by
+    - from: inq.repair
+      to: model.as.track
+      name: answered-by
+    - from: inq.repair
+      to: model.as.quote
+      name: answered-by
+    - from: inq.product
+      to: model.product.ask
+      name: answered-by
+    - from: inq.stock
+      to: model.stock.check
+      name: answered-by
+    - from: inq.payment
+      to: model.payment.failed
+      name: answered-by
+    - from: inq.payment
+      to: model.receipt.issue
+      name: answered-by
+    - from: inq.account
+      to: model.account.status
+      name: answered-by
+    - from: inq.account
+      to: model.account.info.change
+      name: answered-by
+    - from: inq.benefit
+      to: model.coupon.list
+      name: answered-by
+    - from: inq.benefit
+      to: model.point.check
+      name: answered-by
+procedures:
+  - id: model.base.order
+    label: 주문 확인
+    entry: false
+    needs:
+      주문번호:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        description: "주문번호 (예: A1001)"
+        acquire:
+          - previous-output
+          - extract
+          - api: orders.listByCustomer
+            select: true
+            pick: 주문번호
+          - ask
+      구매일:
+        type:
+          kind: string
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 구매일
+      보증만료일:
+        type:
+          kind: string
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 보증만료일
+      결제수단:
+        type:
+          kind: string
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 결제수단
+      상품:
+        type:
+          kind: string
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 상품
+      상태:
+        type:
+          kind: string
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 상태
+      수량:
+        type:
+          kind: number
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 수량
+      금액:
+        type:
+          kind: number
+        required: false
+        grounding: loose
+        acquire:
+          - previous-output
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 금액
+    automation: auto
+    outputs: {}
+    failure:
+      retries: 0
+    next: []
+    guides:
+      inject: []
+  - id: model.order.list
+    label: 주문 목록 조회
+    entry: true
+    semanticCondition: 주문번호를 모르거나 구매 내역을 확인하려는 요청
+    needs: {}
+    automation: auto
+    action:
+      toolId: orders.listByCustomer
+      type: read
+      params: {}
+      idempotencyKey: []
+    outputs:
+      주문목록: ""
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.주문목록
+    next: []
+    guides:
+      inject: []
+  - id: model.guide
+    label: 사용법 안내
+    entry: true
+    semanticCondition: 제품 사용 방법이나 기능을 문의
+    needs: {}
+    automation: auto
+    outputs: {}
+    failure:
+      retries: 0
+    next: []
+    guides:
+      inject:
+        - kb.howto
+  - id: model.as.create
+    label: A/S 접수
+    entry: true
+    extends: model.base.order
+    semanticCondition: 제품 하자로 수리를 요청
+    needs:
+      증상설명:
+        type:
+          kind: text
+        required: true
+        grounding: loose
+        description: 고객이 말한 증상을 정리한 설명
+        acquire:
+          - compose
+        compose:
+          from:
+            - conversation
+          maxLength: 120
+    automation: confirm
+    action:
+      toolId: service.createRepair
+      type: create
+      params:
+        orderId: 주문번호
+        symptom: 증상설명
+        memo: 증상설명
+      idempotencyKey:
+        - 주문번호
+        - 증상설명
+    outputs:
+      접수번호: id
+    failure:
+      retries: 2
+    terminal:
+      "!!":
+        var: collected.접수번호
+    next: []
+    guides:
+      inject: []
+  - id: model.exchange.create
+    label: 교환 처리
+    entry: true
+    extends: model.base.order
+    semanticCondition: 보증기간 내 하자로 교환 요청
+    condition:
+      <=:
+        - daysSince:
+            var: collected.보증만료일
+        - 0
+    unavailable: 보증기간 안에 있는 제품만 교환할 수 있습니다
+    needs:
+      교환사유:
+        type:
+          kind: enum
+          values:
+            - 하자
+        required: true
+        grounding: loose
+        default: 하자
+        acquire:
+          - classify
+          - default
+    automation: confirm
+    action:
+      toolId: orders.createExchange
+      type: create
+      params:
+        orderId: 주문번호
+        reason: 교환사유
+      idempotencyKey:
+        - 주문번호
+    outputs:
+      교환접수번호: id
+    failure:
+      retries: 2
+      onBusiness: model.as.create
+    terminal:
+      "!!":
+        var: collected.교환접수번호
+    next: []
+    guides:
+      inject: []
+  - id: model.return.create
+    label: 반품 접수
+    entry: true
+    extends: model.base.order
+    semanticCondition: 하자나 단순 변심으로 주문을 반품해 달라는 요청. 「2개만」처럼 일부 수량을 말하지 않았으면 이것
+    condition:
+      <=:
+        - daysSince:
+            var: collected.구매일
+        - 14
+    unavailable: 구매 후 14일 안에만 반품할 수 있습니다
+    needs:
+      반품사유:
+        type:
+          kind: enum
+          values:
+            - 하자
+            - 단순변심
+        required: true
+        grounding: loose
+        default: 하자
+        acquire:
+          - classify
+          - default
+      환불수단:
+        type:
+          kind: enum
+          values:
+            - CARD
+            - POINT
+            - BANK
+        required: true
+        grounding: loose
+        acquire:
+          - classify
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 결제수단
+          - ask
+      반품메모:
+        type:
+          kind: text
+        required: false
+        grounding: loose
+        acquire:
+          - compose
+        compose:
+          from:
+            - conversation
+            - collected.반품사유
+          maxLength: 200
+      결제금액:
+        type:
+          kind: number
+        required: false
+        grounding: loose
+        acquire:
+          - api: orders.get
+            params:
+              주문번호: 주문번호
+            path: 금액
+    automation: confirm
+    escalateTo:
+      level: approve
+      when:
+        ">":
+          - var: collected.결제금액
+          - 2000000
+      reason: 환불 금액이 200만원을 넘어 담당자 승인이 필요합니다
+    action:
+      toolId: orders.createReturn
+      type: create
+      params:
+        orderId: 주문번호
+        reason: 반품사유
+        refund: 환불수단
+        memo: 반품메모
+      idempotencyKey:
+        - 주문번호
+        - 반품사유
+    outputs:
+      반품접수번호: id
+    failure:
+      retries: 2
+    next:
+      - model.refund.info
+      - model.pickup.schedule
+    guides:
+      inject:
+        - kb.return-policy
+  - id: model.refund.info
+    label: 환불 안내
+    entry: false
+    semanticCondition: 환불 시점과 방법을 안내
+    needs: {}
+    automation: auto
+    outputs: {}
+    failure:
+      retries: 0
+    next: []
+    guides:
+      inject:
+        - kb.return-policy
+  - id: model.pickup.schedule
+    label: 수거 예약
+    entry: false
+    extends: model.base.order
+    semanticCondition: 반품 상품의 수거 일정을 예약
+    needs:
+      수거일:
+        type:
+          kind: string
+        required: true
+        grounding: loose
+        description: 수거 희망일 (YYYY-MM-DD)
+        acquire:
+          - extract
+          - ask
+    automation: confirm
+    action:
+      toolId: logistics.schedulePickup
+      type: create
+      params:
+        orderId: 주문번호
+        date: 수거일
+      idempotencyKey:
+        - 주문번호
+        - 수거일
+    outputs:
+      수거예약번호: id
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.수거예약번호
+    next: []
+    guides:
+      inject: []
+  - id: model.order.track
+    label: 배송 조회
+    entry: true
+    extends: model.base.order
+    semanticCondition: 주문이 지금 어디쯤 있는지 · 언제 도착하는지 묻기만 하는 문의. 「아직 안 왔다」는 불만은 배송 지연 안내
+    needs: {}
+    automation: auto
+    action:
+      toolId: orders.track
+      type: read
+      params:
+        주문번호: 주문번호
+      idempotencyKey: []
+    outputs:
+      배송상태: 상태
+      운송장번호: 운송장
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.배송상태
+    next: []
+    guides:
+      inject:
+        - kb.delivery
+  - id: model.order.address.change
+    label: 배송지 변경
+    entry: true
+    extends: model.base.order
+    semanticCondition: 배송지를 바꾸고 싶다는 요청
+    condition:
+      or:
+        - ==:
+            - var: collected.상태
+            - 결제완료
+        - ==:
+            - var: collected.상태
+            - 배송준비
+    unavailable: 배송이 시작되기 전(결제완료 · 배송준비)에만 배송지를 바꿀 수 있습니다
+    needs:
+      새배송지:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        description: 바꿀 배송지 주소
+        acquire:
+          - extract
+          - ask
+    automation: confirm
+    action:
+      toolId: orders.changeAddress
+      type: update
+      params:
+        orderId: 주문번호
+        address: 새배송지
+      idempotencyKey:
+        - 주문번호
+        - 새배송지
+    outputs:
+      변경접수번호: id
+    failure:
+      retries: 1
+      onBusiness: model.order.track
+    terminal:
+      "!!":
+        var: collected.변경접수번호
+    next: []
+    guides:
+      inject:
+        - kb.delivery
+  - id: model.order.cancel
+    label: 주문 취소
+    entry: true
+    extends: model.base.order
+    semanticCondition: 아직 받지 않은 주문을 취소해 달라는 요청
+    condition:
+      or:
+        - ==:
+            - var: collected.상태
+            - 결제완료
+        - ==:
+            - var: collected.상태
+            - 배송준비
+        - ==:
+            - var: collected.상태
+            - 결제실패
+    unavailable: 배송이 시작되기 전(결제완료 · 배송준비 · 결제실패)에만 주문을 취소할 수 있습니다
+    needs:
+      취소사유:
+        type:
+          kind: enum
+          values:
+            - 단순변심
+            - 배송지연
+            - 오주문
+        required: true
+        grounding: loose
+        default: 단순변심
+        acquire:
+          - classify
+          - default
+    automation: confirm
+    action:
+      toolId: orders.cancel
+      type: update
+      params:
+        orderId: 주문번호
+        reason: 취소사유
+      idempotencyKey:
+        - 주문번호
+    outputs:
+      취소접수번호: id
+      환불예정액: 환불예정액
+    failure:
+      retries: 1
+      onBusiness: model.return.create
+    next:
+      - model.refund.status
+    guides:
+      inject:
+        - kb.cancel
+  - id: model.delivery.delay
+    label: 배송 지연 안내
+    entry: true
+    extends: model.base.order
+    semanticCondition: 「아직도 안 왔다」 · 「늦는다」처럼 배송이 예정보다 늦어졌다는 불만
+    needs: {}
+    automation: auto
+    outputs: {}
+    failure:
+      retries: 0
+    next:
+      - model.order.track
+    guides:
+      inject:
+        - kb.delivery
+  - id: model.return.partial
+    label: 부분 반품 접수
+    entry: true
+    extends: model.base.order
+    semanticCondition: 「2개만」 · 「하나만」처럼 반품할 수량을 말해, 여러 개 산 것 중 일부만 반품하려는 요청
+    condition:
+      and:
+        - <=:
+            - daysSince:
+                var: collected.구매일
+            - 14
+        - ">":
+            - var: collected.수량
+            - 1
+    unavailable: 구매 후 14일 안이면서 두 개 이상 산 주문만 일부를 반품할 수 있습니다
+    needs:
+      반품수량:
+        type:
+          kind: number
+        required: true
+        grounding: strict
+        description: 반품할 개수
+        acquire:
+          - extract
+          - ask
+      부분반품사유:
+        type:
+          kind: enum
+          values:
+            - 하자
+            - 단순변심
+        required: true
+        grounding: loose
+        default: 하자
+        acquire:
+          - classify
+          - default
+    automation: confirm
+    action:
+      toolId: orders.createPartialReturn
+      type: create
+      params:
+        orderId: 주문번호
+        quantity: 반품수량
+        reason: 부분반품사유
+      idempotencyKey:
+        - 주문번호
+        - 반품수량
+    outputs:
+      부분반품접수번호: id
+    failure:
+      retries: 2
+      onBusiness: model.return.create
+    terminal:
+      "!!":
+        var: collected.부분반품접수번호
+    next:
+      - model.refund.status
+    guides:
+      inject:
+        - kb.return-policy
+  - id: model.refund.status
+    label: 환불 진행 조회
+    entry: true
+    extends: model.base.order
+    semanticCondition: 환불이 언제 되는지, 어디까지 진행됐는지 묻는 문의
+    needs: {}
+    automation: auto
+    action:
+      toolId: refunds.status
+      type: read
+      params:
+        주문번호: 주문번호
+      idempotencyKey: []
+    outputs:
+      환불단계: 단계
+      환불예상일: 예상완료일
+    failure:
+      retries: 1
+      onBusiness: model.refund.info
+    terminal:
+      "!!":
+        var: collected.환불단계
+    next: []
+    guides:
+      inject:
+        - kb.return-policy
+  - id: model.as.track
+    label: 수리 진행 조회
+    entry: true
+    extends: model.base.order
+    semanticCondition: 접수한 수리가 어디까지 진행됐는지 묻는 문의
+    needs: {}
+    automation: auto
+    action:
+      toolId: service.trackRepair
+      type: read
+      params:
+        주문번호: 주문번호
+      idempotencyKey: []
+    outputs:
+      수리단계: 단계
+      수리예상일: 예상완료일
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.수리단계
+    next: []
+    guides:
+      inject:
+        - kb.warranty
+  - id: model.as.quote
+    label: 유상 수리 안내
+    entry: true
+    extends: model.base.order
+    semanticCondition: 보증이 지난 제품의 수리 비용 안내
+    condition:
+      ">":
+        - daysSince:
+            var: collected.보증만료일
+        - 0
+    unavailable: 보증기간이 지난 제품만 유상 수리 안내 대상입니다 — 보증기간 안이면 무상 수리로 접수합니다
+    needs: {}
+    automation: auto
+    outputs: {}
+    failure:
+      retries: 0
+    next: []
+    guides:
+      inject:
+        - kb.warranty
+  - id: model.product.ask
+    label: 상품 문의
+    entry: true
+    semanticCondition: 판매 중인 상품의 사양·호환·차이를 설명해야 하는 문의
+    needs:
+      검색질의:
+        type:
+          kind: text
+        required: true
+        grounding: loose
+        description: 문의 내용을 문서 검색에 쓸 질의로 옮긴 것
+        acquire:
+          - compose
+        compose:
+          from:
+            - conversation
+          maxLength: 120
+    automation: auto
+    outputs:
+      검색결과: ""
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.검색결과
+    next: []
+    guides:
+      inject: []
+      search:
+        toolId: knowledge.search
+        topK: 3
+  - id: model.stock.check
+    label: 재고 확인
+    entry: true
+    semanticCondition: 품절인지, 언제 들어오는지 묻는 문의
+    needs:
+      상품명:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        description: "재고를 확인할 상품 이름 (예: 노트북 15인치)"
+        acquire:
+          - extract
+          - ask
+    automation: auto
+    action:
+      toolId: products.get
+      type: read
+      params:
+        상품: 상품명
+      idempotencyKey: []
+    outputs:
+      재고수량: 재고
+      상품가격: 가격
+    failure:
+      retries: 1
+    next:
+      - model.stock.notify
+    guides:
+      inject:
+        - kb.product-faq
+  - id: model.stock.notify
+    label: 재입고 알림 신청
+    entry: false
+    semanticCondition: 품절된 상품이 들어오면 알려 달라는 요청
+    condition:
+      ==:
+        - var: collected.재고수량
+        - 0
+    unavailable: 품절된 상품만 재입고 알림을 신청할 수 있습니다
+    needs:
+      상품명:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        acquire:
+          - previous-output
+          - extract
+          - ask
+    automation: confirm
+    action:
+      toolId: stock.notify
+      type: create
+      params:
+        product: 상품명
+      idempotencyKey:
+        - 상품명
+    outputs:
+      알림신청번호: id
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.알림신청번호
+    next: []
+    guides:
+      inject:
+        - kb.product-faq
+  - id: model.payment.failed
+    label: 결제 실패 안내
+    entry: true
+    extends: model.base.order
+    semanticCondition: 결제가 되지 않았다는 문의
+    condition:
+      ==:
+        - var: collected.상태
+        - 결제실패
+    unavailable: 결제가 실패한 주문에만 해당합니다
+    needs: {}
+    automation: auto
+    outputs: {}
+    failure:
+      retries: 0
+    next:
+      - model.payment.retry
+    guides:
+      inject:
+        - kb.payment
+  - id: model.payment.retry
+    label: 결제 재시도
+    entry: false
+    extends: model.base.order
+    semanticCondition: 결제수단을 바꿔 다시 결제하려는 요청
+    condition:
+      hasSource:
+        - 주문번호
+        - api
+    unavailable: 주문번호가 확인된 주문만 다시 결제할 수 있습니다
+    needs:
+      새결제수단:
+        type:
+          kind: enum
+          values:
+            - CARD
+            - POINT
+            - BANK
+        required: true
+        grounding: loose
+        acquire:
+          - classify
+          - ask
+    automation: confirm
+    action:
+      toolId: payments.retry
+      type: update
+      params:
+        orderId: 주문번호
+        method: 새결제수단
+      idempotencyKey:
+        - 주문번호
+    outputs:
+      결제상태: 상태
+    failure:
+      retries: 2
+    terminal:
+      "!!":
+        var: collected.결제상태
+    next: []
+    guides:
+      inject:
+        - kb.payment
+  - id: model.receipt.issue
+    label: 영수증 발급
+    entry: true
+    extends: model.base.order
+    semanticCondition: 영수증이나 증빙 서류를 달라는 요청
+    needs:
+      영수증종류:
+        type:
+          kind: enum
+          values:
+            - 소득공제
+            - 지출증빙
+        required: true
+        grounding: loose
+        default: 소득공제
+        acquire:
+          - classify
+          - default
+    automation: confirm
+    action:
+      toolId: receipts.issue
+      type: create
+      params:
+        orderId: 주문번호
+        form: 영수증종류
+      idempotencyKey:
+        - 주문번호
+        - 영수증종류
+    outputs:
+      영수증번호: id
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.영수증번호
+    next: []
+    guides:
+      inject:
+        - kb.payment
+  - id: model.account.status
+    label: 계정 상태 조회
+    entry: true
+    semanticCondition: 로그인이 되지 않거나 계정에 문제가 있는지 확인하려는 문의
+    needs: {}
+    automation: auto
+    action:
+      toolId: accounts.get
+      type: read
+      params: {}
+      idempotencyKey: []
+    outputs:
+      계정상태: 계정상태
+      회원등급: 등급
+      대상회원: id
+    failure:
+      retries: 1
+    next:
+      - model.account.unlock
+    guides:
+      inject:
+        - kb.account
+  - id: model.account.unlock
+    label: 계정 잠금 해제
+    entry: false
+    semanticCondition: 잠긴 계정을 풀어 달라는 요청
+    condition:
+      ==:
+        - var: collected.계정상태
+        - 잠김
+    unavailable: 계정이 잠겨 있을 때만 잠금을 풀 수 있습니다
+    needs:
+      대상회원:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        description: 잠금을 풀 회원 id
+        acquire:
+          - previous-output
+          - api: accounts.get
+            path: id
+    automation: approve
+    action:
+      toolId: accounts.unlock
+      type: update
+      params:
+        customerId: 대상회원
+      idempotencyKey:
+        - 대상회원
+    outputs:
+      해제접수번호: id
+    failure:
+      retries: 0
+    terminal:
+      "!!":
+        var: collected.해제접수번호
+    next: []
+    guides:
+      inject:
+        - kb.account
+        - kb.internal-escalation
+  - id: model.account.info.change
+    label: 회원 정보 변경
+    entry: true
+    semanticCondition: 연락처·이메일·주소 등 회원 정보를 바꿔 달라는 요청
+    needs:
+      대상회원:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        description: 정보를 바꿀 회원 id — 요청 주체의 범위 조회로 채운다 (불변식 14)
+        acquire:
+          - previous-output
+          - api: accounts.get
+            path: id
+      변경항목:
+        type:
+          kind: enum
+          values:
+            - 연락처
+            - 이메일
+            - 주소
+        required: true
+        grounding: loose
+        acquire:
+          - classify
+          - ask
+      변경값:
+        type:
+          kind: string
+        required: true
+        grounding: strict
+        acquire:
+          - extract
+          - ask
+    automation: approve
+    action:
+      toolId: accounts.updateInfo
+      type: update
+      params:
+        customerId: 대상회원
+        field: 변경항목
+        value: 변경값
+      idempotencyKey:
+        - 대상회원
+        - 변경항목
+    outputs:
+      변경번호: id
+    failure:
+      retries: 0
+    terminal:
+      "!!":
+        var: collected.변경번호
+    next: []
+    guides:
+      inject:
+        - kb.account
+  - id: model.coupon.list
+    label: 쿠폰 조회
+    entry: true
+    semanticCondition: 내가 가진 쿠폰이나 쓸 수 있는 할인을 묻는 문의
+    needs: {}
+    automation: auto
+    action:
+      toolId: coupons.listByCustomer
+      type: read
+      params: {}
+      idempotencyKey: []
+    outputs:
+      쿠폰목록: ""
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.쿠폰목록
+    next: []
+    guides:
+      inject:
+        - kb.coupon
+  - id: model.point.check
+    label: 적립금 조회
+    entry: true
+    semanticCondition: 적립금 잔액이나 회원 등급을 묻는 문의
+    needs: {}
+    automation: auto
+    action:
+      toolId: points.get
+      type: read
+      params: {}
+      idempotencyKey: []
+    outputs:
+      적립금잔액: 적립금
+      회원등급: 등급
+    failure:
+      retries: 1
+    terminal:
+      "!!":
+        var: collected.적립금잔액
+    next: []
+    guides:
+      inject:
+        - kb.coupon
+tools:
+  - id: orders.get
+    type: read
+    description: 주문번호로 주문을 조회한다. 타인의 주문은 찾을 수 없다고 답한다.
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      주문번호:
+        kind: string
+    output:
+      주문번호:
+        kind: string
+      구매일:
+        kind: string
+      상품:
+        kind: string
+      결제수단:
+        kind: string
+      보증만료일:
+        kind: string
+      상태:
+        kind: string
+      수량:
+        kind: number
+      금액:
+        kind: number
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/orders/get
+      params:
+        query:
+          주문번호: $input.주문번호
+      responseExample:
+        주문번호: ""
+        구매일: ""
+        상품: ""
+        결제수단: ""
+        보증만료일: ""
+        상태: ""
+        수량: 0
+        금액: 0
+        ownerId: ""
+      output:
+        주문번호: 주문번호
+        구매일: 구매일
+        상품: 상품
+        결제수단: 결제수단
+        보증만료일: 보증만료일
+        상태: 상태
+        수량: 수량
+        금액: 금액
+      owner:
+        path: ownerId
+  - id: orders.listByCustomer
+    type: read
+    description: 요청 주체의 주문 목록
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input: {}
+    output: {}
+    rows:
+      id:
+        kind: string
+      주문번호:
+        kind: string
+      상품:
+        kind: string
+      구매일:
+        kind: string
+      결제수단:
+        kind: string
+      상태:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/orders/listByCustomer
+      responseExample:
+        items:
+          - id: ""
+            주문번호: ""
+            상품: ""
+            구매일: ""
+            결제수단: ""
+            상태: ""
+            ownerId: ""
+      rows:
+        path: items
+        fields:
+          id: id
+          주문번호: 주문번호
+          상품: 상품
+          구매일: 구매일
+          결제수단: 결제수단
+          상태: 상태
+      owner:
+        path: ownerId
+  - id: orders.createReturn
+    type: create
+    description: 반품을 접수한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      reason:
+        kind: enum
+        values:
+          - 하자
+          - 단순변심
+      refund:
+        kind: enum
+        values:
+          - CARD
+          - POINT
+          - BANK
+      memo:
+        kind: text
+    output:
+      id:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/orders/createReturn
+      params:
+        body:
+          orderId: $input.orderId
+          reason: $input.reason
+          refund: $input.refund
+          memo: $input.memo
+      responseExample:
+        id: ""
+      output:
+        id: id
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: orders.createExchange
+    type: create
+    description: 교환을 접수한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      reason:
+        kind: enum
+        values:
+          - 하자
+    output:
+      id:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/orders/createExchange
+      params:
+        body:
+          orderId: $input.orderId
+          reason: $input.reason
+      responseExample:
+        id: ""
+      output:
+        id: id
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: service.createRepair
+    type: create
+    description: A/S 를 접수한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      symptom:
+        kind: string
+      memo:
+        kind: text
+    output:
+      id:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/service/createRepair
+      params:
+        body:
+          orderId: $input.orderId
+          symptom: $input.symptom
+          memo: $input.memo
+      responseExample:
+        id: ""
+      output:
+        id: id
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: logistics.schedulePickup
+    type: create
+    description: 수거를 예약한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      date:
+        kind: string
+    output:
+      id:
+        kind: string
+      날짜:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/logistics/schedulePickup
+      params:
+        body:
+          orderId: $input.orderId
+          date: $input.date
+      responseExample:
+        id: ""
+        날짜: ""
+      output:
+        id: id
+        날짜: 날짜
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: knowledge.search
+    type: read
+    description: 정책·안내 문서를 검색한다. 개인 데이터는 담기지 않는다.
+    access: public
+    requiredRoles: []
+    input:
+      query:
+        kind: string
+      topK:
+        kind: number
+        optional: true
+    output: {}
+    returns: guides
+  - id: orders.track
+    type: read
+    description: 배송 상태와 운송장을 조회한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      주문번호:
+        kind: string
+    output:
+      주문번호:
+        kind: string
+      상태:
+        kind: string
+      운송장:
+        kind: string
+      배송지:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/orders/track
+      params:
+        query:
+          주문번호: $input.주문번호
+      responseExample:
+        주문번호: ""
+        상태: ""
+        운송장: ""
+        배송지: ""
+        ownerId: ""
+      output:
+        주문번호: 주문번호
+        상태: 상태
+        운송장: 운송장
+        배송지: 배송지
+      owner:
+        path: ownerId
+  - id: orders.changeAddress
+    type: update
+    description: 배송지를 바꾼다. 배송이 시작되기 전에만 된다.
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      address:
+        kind: string
+    output:
+      id:
+        kind: string
+      배송지:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: PATCH
+      path: /golden/orders/changeAddress
+      params:
+        body:
+          orderId: $input.orderId
+          address: $input.address
+      responseExample:
+        id: ""
+        배송지: ""
+      output:
+        id: id
+        배송지: 배송지
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: orders.cancel
+    type: update
+    description: 주문을 취소한다. 배송 준비 단계에서만 된다.
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      reason:
+        kind: enum
+        values:
+          - 단순변심
+          - 배송지연
+          - 오주문
+    output:
+      id:
+        kind: string
+      환불예정액:
+        kind: number
+    returns: data
+    binding:
+      service: http
+      method: PATCH
+      path: /golden/orders/cancel
+      params:
+        body:
+          orderId: $input.orderId
+          reason: $input.reason
+      responseExample:
+        id: ""
+        환불예정액: 0
+      output:
+        id: id
+        환불예정액: 환불예정액
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: orders.createPartialReturn
+    type: create
+    description: 주문의 일부 수량만 반품한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      quantity:
+        kind: number
+      reason:
+        kind: enum
+        values:
+          - 하자
+          - 단순변심
+    output:
+      id:
+        kind: string
+      반품수량:
+        kind: number
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/orders/createPartialReturn
+      params:
+        body:
+          orderId: $input.orderId
+          quantity: $input.quantity
+          reason: $input.reason
+      responseExample:
+        id: ""
+        반품수량: 0
+      output:
+        id: id
+        반품수량: 반품수량
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: refunds.status
+    type: read
+    description: 환불 진행 상태를 조회한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      주문번호:
+        kind: string
+    output:
+      단계:
+        kind: string
+      예상완료일:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/refunds/status
+      params:
+        query:
+          주문번호: $input.주문번호
+      responseExample:
+        단계: ""
+        예상완료일: ""
+        ownerId: ""
+      output:
+        단계: 단계
+        예상완료일: 예상완료일
+      owner:
+        path: ownerId
+  - id: service.trackRepair
+    type: read
+    description: 수리 접수 건의 진행 상태를 조회한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      주문번호:
+        kind: string
+    output:
+      단계:
+        kind: string
+      예상완료일:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/service/trackRepair
+      params:
+        query:
+          주문번호: $input.주문번호
+      responseExample:
+        단계: ""
+        예상완료일: ""
+        ownerId: ""
+      output:
+        단계: 단계
+        예상완료일: 예상완료일
+      owner:
+        path: ownerId
+  - id: products.get
+    type: read
+    description: 상품의 재고와 가격을 조회한다. 개인 데이터가 아니라 누구나 볼 수 있다.
+    access: public
+    requiredRoles: []
+    input:
+      상품:
+        kind: string
+    output:
+      상품:
+        kind: string
+      제품군:
+        kind: string
+      재고:
+        kind: number
+      가격:
+        kind: number
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/products/get
+      params:
+        query:
+          상품: $input.상품
+      responseExample:
+        상품: ""
+        제품군: ""
+        재고: 0
+        가격: 0
+      output:
+        상품: 상품
+        제품군: 제품군
+        재고: 재고
+        가격: 가격
+  - id: stock.notify
+    type: create
+    description: 재입고 알림을 신청한다
+    access: public
+    requiredRoles:
+      - customer
+    input:
+      product:
+        kind: string
+    output:
+      id:
+        kind: string
+      상품:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/stock/notify
+      params:
+        body:
+          product: $input.product
+      responseExample:
+        id: ""
+        상품: ""
+      output:
+        id: id
+        상품: 상품
+  - id: payments.retry
+    type: update
+    description: 실패한 결제를 다시 시도한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      method:
+        kind: enum
+        values:
+          - CARD
+          - POINT
+          - BANK
+    output:
+      id:
+        kind: string
+      상태:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: PATCH
+      path: /golden/payments/retry
+      params:
+        body:
+          orderId: $input.orderId
+          method: $input.method
+      responseExample:
+        id: ""
+        상태: ""
+      output:
+        id: id
+        상태: 상태
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: receipts.issue
+    type: create
+    description: 영수증을 발급한다
+    access: owner
+    owner:
+      class: 주문
+      via: customerId
+    requiredRoles:
+      - customer
+    input:
+      orderId:
+        kind: string
+      form:
+        kind: enum
+        values:
+          - 소득공제
+          - 지출증빙
+    output:
+      id:
+        kind: string
+      종류:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: POST
+      path: /golden/receipts/issue
+      params:
+        body:
+          orderId: $input.orderId
+          form: $input.form
+      responseExample:
+        id: ""
+        종류: ""
+      output:
+        id: id
+        종류: 종류
+      owner:
+        check: orders.get
+        params:
+          주문번호: $input.orderId
+  - id: accounts.get
+    type: read
+    description: 계정 상태를 조회한다
+    access: owner
+    owner:
+      class: 회원
+      via: id
+    requiredRoles:
+      - customer
+    input: {}
+    output:
+      id:
+        kind: string
+        internal: true
+      계정상태:
+        kind: string
+      등급:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/accounts/get
+      responseExample:
+        id: ""
+        계정상태: ""
+        등급: ""
+        ownerId: ""
+      output:
+        id: id
+        계정상태: 계정상태
+        등급: 등급
+      owner:
+        path: ownerId
+  - id: accounts.unlock
+    type: update
+    description: 잠긴 계정을 푼다. 담당자만 할 수 있다.
+    access: role
+    requiredRoles:
+      - approver
+    input:
+      customerId:
+        kind: string
+    output:
+      id:
+        kind: string
+      계정상태:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: PATCH
+      path: /golden/accounts/unlock
+      params:
+        body:
+          customerId: $input.customerId
+      responseExample:
+        id: ""
+        계정상태: ""
+      output:
+        id: id
+        계정상태: 계정상태
+  - id: accounts.updateInfo
+    type: update
+    description: 회원 정보를 바꾼다. 담당자 확인을 거친다.
+    access: role
+    requiredRoles:
+      - approver
+    input:
+      customerId:
+        kind: string
+      field:
+        kind: enum
+        values:
+          - 연락처
+          - 이메일
+          - 주소
+      value:
+        kind: string
+    output:
+      id:
+        kind: string
+      바뀐필드:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: PATCH
+      path: /golden/accounts/updateInfo
+      params:
+        body:
+          customerId: $input.customerId
+          field: $input.field
+          value: $input.value
+      responseExample:
+        id: ""
+        바뀐필드: ""
+      output:
+        id: id
+        바뀐필드: 바뀐필드
+  - id: coupons.listByCustomer
+    type: read
+    description: 요청 주체의 쿠폰 목록
+    access: owner
+    owner:
+      class: 회원
+      via: id
+    requiredRoles:
+      - customer
+    input: {}
+    output: {}
+    rows:
+      id:
+        kind: string
+      코드:
+        kind: string
+      이름:
+        kind: string
+      할인:
+        kind: number
+      만료일:
+        kind: string
+      상태:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/coupons/listByCustomer
+      responseExample:
+        items:
+          - id: ""
+            코드: ""
+            이름: ""
+            할인: 0
+            만료일: ""
+            상태: ""
+            ownerId: ""
+      rows:
+        path: items
+        fields:
+          id: id
+          코드: 코드
+          이름: 이름
+          할인: 할인
+          만료일: 만료일
+          상태: 상태
+      owner:
+        path: ownerId
+  - id: points.get
+    type: read
+    description: 적립금 잔액을 조회한다
+    access: owner
+    owner:
+      class: 회원
+      via: id
+    requiredRoles:
+      - customer
+    input: {}
+    output:
+      적립금:
+        kind: number
+      등급:
+        kind: string
+    returns: data
+    binding:
+      service: http
+      method: GET
+      path: /golden/points/get
+      responseExample:
+        적립금: 0
+        등급: ""
+        ownerId: ""
+      output:
+        적립금: 적립금
+        등급: 등급
+      owner:
+        path: ownerId
