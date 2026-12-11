@@ -280,7 +280,14 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     expect(before.rowCount).toBe(0);
 
     // 대화를 끝내기 전에 실행 채널을 구독해 커밋 뒤 발행되는 추적 묶음과 이벤트 순서를 받는다.
-    const socket = await connectWs(BASE_URL, token);
+    // WS 는 X-Workspace-Id 헤더 없이 토큰의 활성 워크스페이스로 소유권을 본다. 팀 워크스페이스로 전환한 토큰으로 붙는다.
+    const switched = await request(BASE_URL)
+      .post(`/api/auth/workspaces/${ws}/switch`)
+      .set('Authorization', `Bearer ${token}`)
+      .send();
+    expect(switched.status).toBe(200);
+    const wsToken = (switched.body.data as { accessToken: string }).accessToken;
+    const socket = await connectWs(BASE_URL, wsToken);
     const received: string[] = [];
     socket.onAny((event: string) => received.push(event));
     let tracePayload: Record<string, unknown>;
