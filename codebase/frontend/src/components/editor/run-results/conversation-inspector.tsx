@@ -22,6 +22,7 @@ import type { RagSource } from "./output-shape";
 import { resolveResultField } from "./resolve-result-field";
 import { MarkdownRenderer } from "@/components/editor/assistant-panel/markdown-renderer";
 import { AssistantPresentationsBlock } from "./renderers/assistant-presentations-block";
+import { SopPendingPrompts } from "./sop-pending-prompts";
 import { formatDate } from "@/lib/utils/date";
 import { useT } from "@/lib/i18n";
 import {
@@ -204,6 +205,12 @@ interface ConversationInspectorProps {
    * defensive guard 와 평행.
    */
   onSubmitForm?: (data: Record<string, unknown>) => void;
+  /**
+   * SOP 확인 카드 응답 콜백(CLE-NODE-SOP-EXEC 「표면별 표시와 응답」). 부모가 `commands.submitForm`
+   * 과 `resumeFromSopConfirmation()` 을 부른다. 미전달 시 카드 버튼을 잠근다. 카드 · 선택지는 live
+   * 대화의 `conversationConfig` 에 있을 때만 마지막 응답 아래에 보인다.
+   */
+  onRespondSopCard?: (formData: Record<string, unknown>, decisionText: string) => void;
 }
 
 export function ConversationInspector({
@@ -222,6 +229,7 @@ export function ConversationInspector({
   onRetryLastTurn,
   pendingFormToolCallId,
   onSubmitForm,
+  onRespondSopCard,
 }: ConversationInspectorProps) {
   const t = useT();
   const selectedItem =
@@ -268,6 +276,14 @@ export function ConversationInspector({
               pendingFormToolCallId={pendingFormToolCallId}
               onSubmitForm={onSubmitForm}
             />
+            {isLive && (
+              <SopPendingPrompts
+                conversationConfig={conversationConfig}
+                isDisabled={isWaitingAiResponse}
+                onRespond={onRespondSopCard}
+                onChoose={onSendMessage}
+              />
+            )}
           </div>
         )}
       </div>

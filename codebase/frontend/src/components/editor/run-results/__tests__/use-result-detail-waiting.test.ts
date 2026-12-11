@@ -14,6 +14,7 @@ describe("useResultDetailWaiting", () => {
     expect(typeof result.current.resumeFromAiRenderForm).toBe("function");
     expect(typeof result.current.resumeFromButtons).toBe("function");
     expect(typeof result.current.resumeFromConversation).toBe("function");
+    expect(typeof result.current.resumeFromSopConfirmation).toBe("function");
     expect(typeof result.current.deriveFlags).toBe("function");
     // 초기 store — form/button/conversation config 미설정.
     expect(result.current.waitingFormConfig).toBeNull();
@@ -72,6 +73,22 @@ describe("useResultDetailWaiting", () => {
       isWaitingForm: false,
       isWaitingButtons: false,
       isWaitingConversation: true,
+    });
+  });
+
+  // CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (d) — 확인 카드 대기는 대화 대기로 흡수한다.
+  it("deriveFlags: sop_confirmation 은 isWaitingConversation 이고 isWaitingForm 은 아니다", () => {
+    useExecutionStore.setState({ waitingInteractionType: "sop_confirmation" });
+    const { result } = renderHook(() => useResultDetailWaiting());
+    expect(result.current.deriveFlags(true)).toEqual({
+      isWaitingForm: false,
+      isWaitingButtons: false,
+      isWaitingConversation: true,
+    });
+    expect(result.current.deriveFlags(false)).toEqual({
+      isWaitingForm: false,
+      isWaitingButtons: false,
+      isWaitingConversation: false,
     });
   });
 

@@ -12,7 +12,7 @@ describe("MULTI_TURN_INTERACTION_TYPES", () => {
   // prevent for `endReason` (PR #959), just for `interactionType` instead.
   it("contains exactly the multi-turn conversation interactionTypes", () => {
     expect(Array.from(MULTI_TURN_INTERACTION_TYPES).sort()).toEqual(
-      ["ai_conversation", "ai_form_render"].sort(),
+      ["ai_conversation", "ai_form_render", "sop_confirmation"].sort(),
     );
   });
 

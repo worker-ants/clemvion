@@ -85,6 +85,34 @@ describe("ResultTimeline", () => {
     expect(screen.getByText("2.5s")).toBeDefined();
   });
 
+  // CLE-EXEC-RUN-DRAWER 「SOP 에이전트 노드」 — 저장 출력이 비어 있는 첫 대기에서도 대화 행으로 펼친다.
+  it("SOP 에이전트 노드는 출력이 비어 있어도 대화 행으로 보인다", () => {
+    const results = [
+      makeResult({
+        nodeId: "sop-1",
+        nodeLabel: "SOP Agent",
+        nodeType: "sop_agent",
+        nodeCategory: "ai",
+        status: "waiting_for_input",
+        outputData: null,
+      }),
+    ];
+
+    render(
+      <ResultTimeline
+        results={results}
+        selectedId="sop-1"
+        onSelect={vi.fn()}
+        conversationMessages={[]}
+        selectedConversationItemIndex={null}
+        onSelectConversationItem={vi.fn()}
+        isLiveConversation
+      />,
+    );
+
+    expect(screen.getByText("🤖")).toBeDefined();
+  });
+
   it("shows expandable conversation for multi-turn information extractor", () => {
     const results = [
       makeResult({

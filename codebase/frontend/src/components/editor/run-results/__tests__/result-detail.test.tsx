@@ -1217,4 +1217,89 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
     expect(wsEmitMock).toHaveBeenCalledTimes(calls);
     expect(textbox).toHaveValue(expected);
   });
+
+  // CLE-EXEC-RUN-DRAWER 「SOP 확인 카드 응답」 — 확정 · 취소 · 수정은 `execution.submit_form` 으로 보낸다.
+  // 폼 제출이라 소켓이 끊기면 REST 재개로 보낸다. 보내지 못하는 경우는 실행 ID 가 없을 때뿐이다.
+  it.each([
+    ["실행 ID 가 있으면 submit_form 을 보내고 카드를 내린다", "exec-1", 1],
+    ["실행 ID 가 없으면 보내지 않고 카드를 그대로 둔다", null, 0],
+  ])("SOP 확인 카드 확정: %s", (_name, executionId, calls) => {
+    Element.prototype.scrollIntoView = vi.fn() as never;
+    const onSopConfirmationRespond = vi.fn();
+    render(
+      <ResultDetail
+        result={makeResult({
+          nodeId: "sop-node",
+          nodeType: "sop_agent",
+          nodeCategory: "ai",
+          status: "waiting_for_input",
+          outputData: null,
+        })}
+        {...defaultProps}
+        executionId={executionId}
+        isWaitingConversation
+        conversationConfig={{
+          messages: [],
+          turnCount: 1,
+          maxTurns: 20,
+          pendingConfirmations: [
+            {
+              caseId: "case-1",
+              actionId: "act-1",
+              version: 2,
+              procedureName: "주문 취소",
+              values: [{ name: "orderId", label: "주문 번호", value: "O-1" }],
+            },
+          ],
+        }}
+        onSopConfirmationRespond={onSopConfirmationRespond}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+
+    expect(wsEmitMock).toHaveBeenCalledTimes(calls);
+    if (calls > 0) {
+      expect(wsEmitMock).toHaveBeenCalledWith("execution.submit_form", {
+        executionId: "exec-1",
+        formData: {
+          decision: "confirm",
+          caseId: "case-1",
+          actionId: "act-1",
+          version: 2,
+        },
+      });
+    }
+    expect(onSopConfirmationRespond).toHaveBeenCalledTimes(calls);
+  });
+
+  it("onSopConfirmationRespond 를 넘기지 않으면 카드 버튼을 잠근다", () => {
+    Element.prototype.scrollIntoView = vi.fn() as never;
+    render(
+      <ResultDetail
+        result={makeResult({
+          nodeId: "sop-node",
+          nodeType: "sop_agent",
+          nodeCategory: "ai",
+          status: "waiting_for_input",
+          outputData: null,
+        })}
+        {...defaultProps}
+        isWaitingConversation
+        conversationConfig={{
+          messages: [],
+          pendingConfirmations: [
+            {
+              caseId: "case-1",
+              actionId: "act-1",
+              version: 1,
+              values: [],
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "확정" })).toBeDisabled();
+  });
 });

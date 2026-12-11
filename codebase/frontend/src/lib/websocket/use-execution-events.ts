@@ -6,6 +6,7 @@ import { getWsClient } from "./ws-client";
 import {
   useExecutionStore,
   type ConversationItem,
+  type WaitingInteractionType,
 } from "../stores/execution-store";
 import { ensureFreshAccessToken, getAccessToken } from "../api/client";
 import { ExecutionData } from "../api/executions";
@@ -161,6 +162,11 @@ export function useExecutionEvents({
       case "ai_conversation":
         resumeFromConversation();
         return;
+      case "sop_confirmation":
+        // SOP 확인 카드 대기는 `ai_conversation` 의 하위 상태다. AI 노드의 재개 이벤트는 대화가
+        // 끝났을 때만 오므로 대화 대기를 푼다(CLE-IX-TYPES 처리 분기 매트릭스 (a)).
+        resumeFromConversation();
+        return;
       case "buttons":
         resumeFromButtons();
         return;
@@ -232,11 +238,7 @@ export function useExecutionEvents({
         // ISO 8601 — backend 가 NodeExecution.startedAt 을 동봉. NODE_STARTED
         // race miss 시에도 store 가 row 정렬 키를 잃지 않도록 한다.
         startedAt?: string;
-        interactionType?:
-          | "form"
-          | "buttons"
-          | "ai_conversation"
-          | "ai_form_render";
+        interactionType?: WaitingInteractionType;
         nodeOutput?: unknown;
         buttonConfig?: unknown;
         // spec/5-system/6-websocket-protocol.md §4.4.5 — backend 가 항상
@@ -295,7 +297,7 @@ export function useExecutionEvents({
       //  2. nodeOutput.interactionType — legacy nested (AI multi-turn 등)
       //  3. inferInteractionTypeFromNodeType(payload.waitingNodeType) — nodeType
       //     기반 fallback (carousel/chart/table/template → 'buttons',
-      //     ai_agent/information_extractor → 'ai_conversation', form → 'form').
+      //     ai_agent/information_extractor/sop_agent → 'ai_conversation', form → 'form').
       //     backend 가 (1)/(2) 모두 빠뜨려도 안전하게 분기하도록 보장.
       const nodeOutputObj = resolvedOutput as Record<string, unknown> | null;
       const interactionType =
@@ -319,7 +321,8 @@ export function useExecutionEvents({
 
       if (
         interactionType === "ai_conversation" ||
-        interactionType === "ai_form_render"
+        interactionType === "ai_form_render" ||
+        interactionType === "sop_confirmation"
       ) {
         // ai_form_render shares the conversation timeline hydration path —
         // the form's preview rides as the last `ai_assistant` turn's
@@ -339,12 +342,22 @@ export function useExecutionEvents({
             toolCallId: string;
             formConfig: Record<string, unknown>;
           };
+          /**
+           * SOP 에이전트 노드만 싣는다. 확인 카드(`sop_confirmation` 대기)와 선택지. 모양은
+           * `@/lib/conversation/sop-prompts` 가 읽을 때 다시 본다(CLE-NODE-SOP-EXEC 「확인 카드」).
+           */
+          pendingConfirmations?: unknown;
+          pendingChoices?: unknown;
         } | undefined;
         pauseForConversation(payload.waitingNodeId, convConfig ?? null);
         // Override the interactionType the store inferred from pauseFor* —
-        // ai_form_render needs `submit_form` dispatch on resume.
-        if (interactionType === "ai_form_render") {
-          useExecutionStore.setState({ waitingInteractionType: "ai_form_render" });
+        // ai_form_render needs `submit_form` dispatch on resume. SOP 확인 카드 대기도
+        // 대기 유형을 그대로 남긴다.
+        if (
+          interactionType === "ai_form_render" ||
+          interactionType === "sop_confirmation"
+        ) {
+          useExecutionStore.setState({ waitingInteractionType: interactionType });
         }
 
         // spec/conventions/conversation-thread.md §9.3 — conversation Preview

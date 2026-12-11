@@ -1,0 +1,222 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, within } from "@testing-library/react";
+import { SopPendingPrompts } from "../sop-pending-prompts";
+import { useLocaleStore } from "@/lib/stores/locale-store";
+
+/** CLE-NODE-SOP-EXEC 「확인 카드」 대기 출력의 카드 하나. */
+const CARD = {
+  caseId: "case-1",
+  actionId: "act-1",
+  version: 2,
+  procedureName: "주문 취소",
+  actionKind: "delete",
+  level: "confirm",
+  summary: "주문 #1001 을 취소합니다.",
+  values: [
+    {
+      name: "orderId",
+      label: "주문 번호",
+      value: "1001",
+      source: "api",
+      aiGenerated: false,
+      needsCheck: false,
+      editable: false,
+    },
+    {
+      name: "reason",
+      label: "취소 사유",
+      value: "단순 변심",
+      source: "llm-composed",
+      aiGenerated: true,
+      needsCheck: true,
+      editable: true,
+    },
+    {
+      name: "qty",
+      label: "수량",
+      value: 1,
+      source: "user",
+      aiGenerated: false,
+      needsCheck: false,
+      editable: true,
+    },
+  ],
+};
+
+const CHOICE = {
+  caseId: "case-2",
+  options: [
+    { procedureId: "p-refund", label: "환불" },
+    { procedureId: "p-exchange", label: "교환" },
+  ],
+};
+
+function renderPrompts(
+  overrides: Partial<React.ComponentProps<typeof SopPendingPrompts>> = {},
+) {
+  const onRespond = vi.fn();
+  const onChoose = vi.fn(() => true);
+  const utils = render(
+    <SopPendingPrompts
+      conversationConfig={{ pendingConfirmations: [CARD], pendingChoices: [CHOICE] }}
+      isDisabled={false}
+      onRespond={onRespond}
+      onChoose={onChoose}
+      {...overrides}
+    />,
+  );
+  return { ...utils, onRespond, onChoose };
+}
+
+describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: "ko" });
+  });
+
+  it("카드 · 선택지가 없으면 아무것도 그리지 않는다", () => {
+    const { container } = renderPrompts({ conversationConfig: { message: "hi" } });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("절차 이름 · 요약 · 값 표와 AI 작성 · 확인 필요 표시를 보인다", () => {
+    renderPrompts();
+    const card = screen.getByTestId("sop-confirmation-card");
+    expect(within(card).getByText("주문 취소")).toBeInTheDocument();
+    expect(within(card).getByText("삭제")).toBeInTheDocument();
+    expect(within(card).getByText("고객 확인")).toBeInTheDocument();
+    expect(within(card).getByText("주문 #1001 을 취소합니다.")).toBeInTheDocument();
+
+    const reasonRow = within(card).getByRole("row", { name: /취소 사유/ });
+    expect(within(reasonRow).getByText("단순 변심")).toBeInTheDocument();
+    expect(within(reasonRow).getByText("AI 작성")).toBeInTheDocument();
+    expect(within(reasonRow).getByText("확인 필요")).toBeInTheDocument();
+
+    const orderRow = within(card).getByRole("row", { name: /주문 번호/ });
+    expect(within(orderRow).queryByText("AI 작성")).not.toBeInTheDocument();
+    expect(within(orderRow).queryByText("확인 필요")).not.toBeInTheDocument();
+  });
+
+  it("요약이 null 이면 요약 없음 문구를 보인다", () => {
+    renderPrompts({
+      conversationConfig: { pendingConfirmations: [{ ...CARD, summary: null }] },
+    });
+    expect(screen.getByText("요약이 없습니다.")).toBeInTheDocument();
+  });
+
+  it("수준을 올린 이유가 있으면 보인다", () => {
+    renderPrompts({
+      conversationConfig: {
+        pendingConfirmations: [
+          { ...CARD, level: "approve", raisedBy: "금액이 커서 승인이 필요합니다." },
+        ],
+      },
+    });
+    expect(screen.getByText("승인 필요")).toBeInTheDocument();
+    expect(screen.getByText("금액이 커서 승인이 필요합니다.")).toBeInTheDocument();
+  });
+
+  it("확정 · 취소는 카드 키 셋과 decision 을 싣고 서버가 남기는 버튼 문구를 함께 넘긴다", () => {
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+    expect(onRespond).toHaveBeenLastCalledWith(
+      { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 2 },
+      "확정",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(onRespond).toHaveBeenLastCalledWith(
+      { decision: "cancel", caseId: "case-1", actionId: "act-1", version: 2 },
+      "취소",
+    );
+  });
+
+  it("수정은 고칠 수 있는 값만 입력 칸으로 바꾸고 달라진 값만 changes 에 싣는다", () => {
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+
+    // api 출처 값은 고칠 수 없다.
+    expect(screen.queryByRole("textbox", { name: "주문 번호" })).not.toBeInTheDocument();
+    const reason = screen.getByRole("textbox", { name: "취소 사유" });
+    expect(reason).toHaveValue("단순 변심");
+
+    // 아직 바꾼 값이 없으면 보내지 않는다.
+    const submit = screen.getByRole("button", { name: "고친 값으로 보내기" });
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(reason, { target: { value: "배송 지연" } });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+
+    expect(onRespond).toHaveBeenCalledWith(
+      {
+        decision: "modify",
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 2,
+        changes: { reason: "배송 지연" },
+      },
+      "수정",
+    );
+    // 보낸 뒤에는 수정 칸을 닫는다.
+    expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
+  });
+
+  it("숫자 값에 숫자가 아닌 글을 넣으면 보내기를 잠그고 안내한다", () => {
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    const qty = screen.getByRole("spinbutton", { name: "수량" });
+    fireEvent.change(qty, { target: { value: "" } });
+    expect(screen.getByText("숫자를 입력해 주십시오.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "고친 값으로 보내기" })).toBeDisabled();
+    expect(onRespond).not.toHaveBeenCalled();
+  });
+
+  it("고치지 않기를 누르면 입력 칸을 닫고 버튼 셋으로 돌아간다", () => {
+    renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.click(screen.getByRole("button", { name: "고치지 않기" }));
+    expect(screen.getByRole("button", { name: "확정" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
+  });
+
+  it("고칠 수 있는 값이 없으면 수정 버튼을 잠근다", () => {
+    renderPrompts({
+      conversationConfig: {
+        pendingConfirmations: [{ ...CARD, values: [CARD.values[0]] }],
+      },
+    });
+    expect(screen.getByRole("button", { name: "수정" })).toBeDisabled();
+  });
+
+  it("선택지 버튼을 누르면 그 문구를 넘긴다", () => {
+    const { onChoose } = renderPrompts();
+    const group = screen.getByTestId("sop-choice");
+    fireEvent.click(within(group).getByRole("button", { name: "교환" }));
+    expect(onChoose).toHaveBeenCalledWith("교환");
+  });
+
+  it("AI 응답을 기다리는 동안은 카드 · 선택지 버튼을 잠근다", () => {
+    const { onRespond, onChoose } = renderPrompts({ isDisabled: true });
+    for (const name of ["확정", "취소", "수정", "환불", "교환"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+    expect(onRespond).not.toHaveBeenCalled();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
+  it("응답 콜백이 없으면 카드 버튼만 잠그고 선택지는 그대로 둔다", () => {
+    renderPrompts({ onRespond: undefined });
+    expect(screen.getByRole("button", { name: "확정" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "환불" })).toBeEnabled();
+  });
+
+  it("영어 화면에서는 누른 버튼의 영어 이름을 사용자 메시지 문구로 넘긴다", () => {
+    useLocaleStore.setState({ locale: "en" });
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onRespond).toHaveBeenCalledWith(
+      { decision: "cancel", caseId: "case-1", actionId: "act-1", version: 2 },
+      "Cancel",
+    );
+  });
+});

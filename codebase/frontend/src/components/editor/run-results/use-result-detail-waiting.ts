@@ -39,6 +39,9 @@ export function useResultDetailWaiting() {
   const resumeFromConversation = useExecutionStore(
     (s) => s.resumeFromConversation,
   );
+  const resumeFromSopConfirmation = useExecutionStore(
+    (s) => s.resumeFromSopConfirmation,
+  );
 
   /**
    * 타입별 대기 플래그를 도출. spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii + spec §12.5
@@ -46,6 +49,8 @@ export function useResultDetailWaiting() {
    * `isWaitingForm` 은 그래프 Form 노드(`interactionType: 'form'`)로 한정하고,
    * `ai_form_render` 는 `isWaitingConversation` 으로만 흡수한다(별도 DynamicFormUI
    * stack 미생성). 이 뉘앙스를 두 소비처가 공유하도록 여기서 단일 정의한다.
+   * SOP 확인 카드 대기(`sop_confirmation`)도 대화 미리보기 안의 카드라 `isWaitingConversation`
+   * 으로 흡수한다(CLE-IX-TYPES 처리 분기 매트릭스 (d)).
    */
   const deriveFlags = (isSelectedWaiting: boolean) => ({
     isWaitingForm: isSelectedWaiting && waitingInteractionType === "form",
@@ -53,7 +58,8 @@ export function useResultDetailWaiting() {
     isWaitingConversation:
       isSelectedWaiting &&
       (waitingInteractionType === "ai_conversation" ||
-        waitingInteractionType === "ai_form_render"),
+        waitingInteractionType === "ai_form_render" ||
+        waitingInteractionType === "sop_confirmation"),
   });
 
   return {
@@ -68,6 +74,7 @@ export function useResultDetailWaiting() {
     resumeFromAiRenderForm,
     resumeFromButtons,
     resumeFromConversation,
+    resumeFromSopConfirmation,
     deriveFlags,
   };
 }

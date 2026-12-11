@@ -229,6 +229,11 @@ function emitAndAwaitAckEvent<E extends keyof AckByEvent>(
   ws.emit(event, data);
 }
 
+export interface SubmitFormOptions {
+  /** 폼 제출 항목 대신 넣을 사용자 메시지 문구 */
+  optimisticUserText?: string;
+}
+
 export interface ExecutionInteractionCommands {
   /**
    * Submit a form waiting node's filled values and resume the execution.
@@ -246,8 +251,16 @@ export interface ExecutionInteractionCommands {
    * `submitFormOverRest`). 1 · 2 는 같다.
    *
    * 보냈으면 `true`, 실행 ID 가 없어 보내지 않았으면 `false` 다.
+   *
+   * `options.optimisticUserText` 를 주면 1 의 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다.
+   * SOP 확인 카드 응답이 쓴다. 서버는 카드 응답을 버튼 문구(확정 · 취소 · 수정)의 사용자 턴으로 남기고
+   * `execution.user_message` 를 보내지 않으므로 이 항목은 다음 대화 스냅샷이 덮을 때까지 낙관적
+   * 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-EXEC 「응답」).
    */
-  submitForm: (formData: Record<string, unknown>) => boolean;
+  submitForm: (
+    formData: Record<string, unknown>,
+    options?: SubmitFormOptions,
+  ) => boolean;
   /**
    * Click a specific port-type button in a waiting buttons node.
    * 아래 넷과 같이 소켓이 끊겨 있으면 보내지 않고 안내 토스트를 띄운다(`requireRealtime`).
@@ -299,7 +312,7 @@ export function useExecutionInteractionCommands(
   const t = useT();
 
   const submitForm = useCallback(
-    (formData: Record<string, unknown>) => {
+    (formData: Record<string, unknown>, options?: SubmitFormOptions) => {
       const target = resolveCommandTarget(executionId);
       if (!target) return false;
       // 사용자 보고 (2026-05-23): "form submit 후 정상 동작 안 함" — root cause
@@ -319,25 +332,37 @@ export function useExecutionInteractionCommands(
       const waitingNode = waitingNodeId
         ? nodeResults.find((n) => n.nodeId === waitingNodeId)
         : undefined;
-      addConversationMessage({
-        type: "presentation",
-        content: "",
-        presentation: {
-          nodeLabel: waitingNode?.nodeLabel ?? "Form",
-          nodeType: waitingNode?.nodeType ?? "form",
-          interactionType: "form_submitted",
-          data: formData,
-        },
-        // W4 (SUMMARY): turnIndex 는 getState() 호출 시점의 스냅샷. 연속
-        // submitForm 호출 시 stale 할 수 있으나 sendMessage 와 동일 패턴으로
-        // 의도된 동작 — WS 응답(setConversationMessages)이 authoritative thread
-        // snapshot 으로 덮어쓰므로 optimistic 순번의 정확성은 낮은 우선순위.
-        turnIndex:
-          conversationMessages.filter(
-            (m) => m.type === "user" || m.type === "presentation",
-          ).length + 1,
-        timestamp: new Date().toISOString(),
-      });
+      const optimisticUserText = options?.optimisticUserText;
+      addConversationMessage(
+        optimisticUserText !== undefined
+          ? {
+              type: "user",
+              content: optimisticUserText,
+              turnIndex:
+                conversationMessages.filter(isUserInitiatedTurn).length + 1,
+              timestamp: new Date().toISOString(),
+              optimisticPending: true,
+            }
+          : {
+              type: "presentation",
+              content: "",
+              presentation: {
+                nodeLabel: waitingNode?.nodeLabel ?? "Form",
+                nodeType: waitingNode?.nodeType ?? "form",
+                interactionType: "form_submitted",
+                data: formData,
+              },
+              // W4 (SUMMARY): turnIndex 는 getState() 호출 시점의 스냅샷. 연속
+              // submitForm 호출 시 stale 할 수 있으나 sendMessage 와 동일 패턴으로
+              // 의도된 동작 — WS 응답(setConversationMessages)이 authoritative thread
+              // snapshot 으로 덮어쓰므로 optimistic 순번의 정확성은 낮은 우선순위.
+              turnIndex:
+                conversationMessages.filter(
+                  (m) => m.type === "user" || m.type === "presentation",
+                ).length + 1,
+              timestamp: new Date().toISOString(),
+            },
+      );
       setWaitingAiResponse(true);
       if (!target.ws) {
         submitFormOverRest(t, target.executionId, waitingNodeId, formData);

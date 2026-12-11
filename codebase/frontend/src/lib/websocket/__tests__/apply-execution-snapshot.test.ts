@@ -1998,3 +1998,189 @@ describe("cancelled 노드 — REST 스냅샷 매핑", () => {
     ).toBe("cancelled");
   });
 });
+
+// CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (c) — SOP 에이전트 노드의 확인 카드 대기도
+// `ai_conversation` 의 모든 hydration 경로를 탄다. 카드 · 선택지는 대기 저장 출력의 최상위
+// `conversationConfig` 에 있다(백엔드 `withSopConversationPrompts`).
+describe("applyExecutionSnapshot — SOP 확인 카드 대기 hydration", () => {
+  const CARD = {
+    caseId: "case-1",
+    actionId: "act-1",
+    version: 2,
+    procedureName: "주문 취소",
+    actionKind: "delete",
+    level: "confirm",
+    summary: "주문 #1001 을 취소합니다.",
+    values: [],
+  };
+  const CHOICE = {
+    caseId: "case-2",
+    options: [{ procedureId: "p-refund", label: "환불" }],
+  };
+
+  beforeEach(() => {
+    useExecutionStore.setState({
+      executionId: "exec-1",
+      status: "running",
+      nodeStatuses: new Map(),
+      nodeResults: [],
+      startedAt: "2026-04-01T00:00:00Z",
+      waitingNodeId: null,
+      waitingFormConfig: null,
+      waitingButtonConfig: null,
+      waitingConversationConfig: null,
+      waitingInteractionType: null,
+      selectedResultNodeId: null,
+      conversationMessages: [],
+      selectedConversationItemIndex: null,
+    });
+  });
+
+  function sopNodeExec(outputData: Record<string, unknown>): Record<string, unknown> {
+    return {
+      id: "ne-sop-1",
+      executionId: "exec-1",
+      nodeId: "sop-node",
+      nodeType: "sop_agent",
+      status: "waiting_for_input",
+      startedAt: "2026-04-01T00:00:00Z",
+      outputData,
+    };
+  }
+
+  it("meta.interactionType=sop_confirmation → 확인 카드 대기로 들어가고 카드 · 선택지 · 대화를 채운다", () => {
+    applyExecutionSnapshot(
+      createExec({
+        status: "waiting_for_input",
+        nodeExecutions: [
+          sopNodeExec({
+            config: { maxTurns: 20 },
+            output: {
+              result: {
+                messages: [
+                  { role: "user", content: "주문 취소해 주세요" },
+                  { role: "assistant", content: "아래 내용으로 취소할까요?" },
+                ],
+                turnCount: 1,
+              },
+            },
+            status: "waiting_for_input",
+            meta: { interactionType: "sop_confirmation" },
+            conversationConfig: {
+              pendingConfirmations: [CARD],
+              pendingChoices: [CHOICE],
+            },
+          }) as never,
+        ],
+      }) as unknown as ExecutionData,
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("waiting_for_input");
+    expect(state.waitingNodeId).toBe("sop-node");
+    expect(state.waitingInteractionType).toBe("sop_confirmation");
+    expect(state.waitingConversationConfig).toMatchObject({
+      maxTurns: 20,
+      turnCount: 1,
+      pendingConfirmations: [CARD],
+      pendingChoices: [CHOICE],
+    });
+    expect(state.conversationMessages.map((m) => m.type)).toEqual([
+      "user",
+      "assistant",
+    ]);
+  });
+
+  it("선택지만 있는 대기(ai_conversation)도 선택지를 store 에 싣는다", () => {
+    applyExecutionSnapshot(
+      createExec({
+        status: "waiting_for_input",
+        nodeExecutions: [
+          sopNodeExec({
+            config: {},
+            output: { result: { messages: [] } },
+            status: "waiting_for_input",
+            meta: { interactionType: "ai_conversation" },
+            conversationConfig: { pendingChoices: [CHOICE] },
+          }) as never,
+        ],
+      }) as unknown as ExecutionData,
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.waitingInteractionType).toBe("ai_conversation");
+    expect(state.waitingConversationConfig).toMatchObject({
+      pendingChoices: [CHOICE],
+    });
+    expect(
+      (state.waitingConversationConfig as Record<string, unknown>)
+        .pendingConfirmations,
+    ).toBeUndefined();
+  });
+
+  it("확인 카드 대기 중 실행이 이미 재개됐으면 대화 대기를 푼다", () => {
+    useExecutionStore.setState({
+      status: "waiting_for_input",
+      waitingNodeId: "sop-node",
+      waitingInteractionType: "sop_confirmation",
+      waitingConversationConfig: { pendingConfirmations: [CARD] },
+    });
+
+    applyExecutionSnapshot(
+      createExec({
+        status: "running",
+        nodeExecutions: [
+          {
+            id: "ne-sop-1",
+            executionId: "exec-1",
+            nodeId: "sop-node",
+            nodeType: "sop_agent",
+            status: "completed",
+            startedAt: "2026-04-01T00:00:00Z",
+            durationMs: 100,
+          },
+        ],
+      }) as unknown as ExecutionData,
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("running");
+    expect(state.waitingNodeId).toBeNull();
+    expect(state.waitingInteractionType).toBeNull();
+    expect(state.waitingConversationConfig).toBeNull();
+  });
+
+  it("같은 노드에 다시 들어오면 store 가 비어 있을 때 저장된 대화로 다시 채운다", () => {
+    useExecutionStore.setState({
+      status: "waiting_for_input",
+      waitingNodeId: "sop-node",
+      waitingInteractionType: "sop_confirmation",
+      waitingConversationConfig: { pendingConfirmations: [CARD] },
+      conversationMessages: [],
+    });
+
+    applyExecutionSnapshot(
+      createExec({
+        status: "waiting_for_input",
+        nodeExecutions: [
+          sopNodeExec({
+            config: {},
+            output: {
+              result: {
+                messages: [
+                  { role: "user", content: "주문 취소해 주세요" },
+                  { role: "assistant", content: "아래 내용으로 취소할까요?" },
+                ],
+              },
+            },
+            status: "waiting_for_input",
+            meta: { interactionType: "sop_confirmation" },
+            conversationConfig: { pendingConfirmations: [CARD] },
+          }) as never,
+        ],
+      }) as unknown as ExecutionData,
+    );
+
+    expect(useExecutionStore.getState().conversationMessages).toHaveLength(2);
+  });
+});

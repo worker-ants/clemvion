@@ -1,0 +1,357 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Info } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n";
+import {
+  buildSopCardFormData,
+  collectSopChanges,
+  formatSopValue,
+  readSopPendingPrompts,
+  sopValueEditKind,
+  type SopCardDecision,
+  type SopPendingChoice,
+  type SopPendingConfirmation,
+  type SopPendingConfirmationValue,
+} from "@/lib/conversation/sop-prompts";
+
+/**
+ * SOP 에이전트 노드가 기다릴 때 대화 미리보기의 마지막 응답 아래에 보이는 확인 카드와 선택지.
+ * 표시와 응답 규칙은 CLE-NODE-SOP-EXEC 「표면별 표시와 응답」 · 「선택지」가 정한다.
+ *
+ * - 카드: 값 표와 AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼. 수정은 `editable` 값을 그 자리에서 고친다.
+ *   세 버튼 모두 `onRespond` 로 `execution.submit_form` 의 `formData` 를 넘긴다.
+ * - 선택지: 버튼마다 그 문구를 `onChoose` 로 넘기고 호출자가 보통 메시지(`execution.submit_message`)로 보낸다.
+ *
+ * 응답한 카드는 호출자가 store 의 `pendingConfirmations` 를 비워 내린다(`resumeFromSopConfirmation`).
+ */
+export interface SopPendingPromptsProps {
+  /** store 의 `waitingConversationConfig`. 카드 · 선택지가 없으면 아무것도 그리지 않는다 */
+  conversationConfig: unknown;
+  /** AI 응답을 기다리는 동안 버튼을 잠근다 */
+  isDisabled: boolean;
+  /**
+   * 카드 응답. `decisionText` 는 누른 버튼의 이름이고 호출자가 보낸 직후의 사용자 메시지로 쓴다.
+   * 서버도 고른 버튼의 문구를 대화 기록에 남기고 다음 대화 스냅샷이 이 메시지를 덮는다.
+   * 없으면 카드 버튼을 잠근다.
+   */
+  onRespond?: (formData: Record<string, unknown>, decisionText: string) => void;
+  /** 선택지 응답. 보내지 못했으면 `false` 다 */
+  onChoose: (label: string) => boolean;
+}
+
+export function SopPendingPrompts({
+  conversationConfig,
+  isDisabled,
+  onRespond,
+  onChoose,
+}: SopPendingPromptsProps) {
+  const prompts = useMemo(
+    () => readSopPendingPrompts(conversationConfig),
+    [conversationConfig],
+  );
+  if (prompts.confirmations.length === 0 && prompts.choices.length === 0) {
+    return null;
+  }
+  return (
+    <div className="mt-3 flex flex-col gap-3" data-testid="sop-pending-prompts">
+      {prompts.confirmations.map((card) => (
+        <SopConfirmationCard
+          // 같은 요청 건이 새 카드를 내면 수정 중이던 글을 버린다.
+          key={`${card.caseId}:${card.actionId}:${card.version}`}
+          card={card}
+          isDisabled={isDisabled || !onRespond}
+          onRespond={onRespond}
+        />
+      ))}
+      {prompts.choices.map((choice) => (
+        <SopChoiceButtons
+          key={choice.caseId}
+          choice={choice}
+          isDisabled={isDisabled}
+          onChoose={onChoose}
+        />
+      ))}
+    </div>
+  );
+}
+
+function SopConfirmationCard({
+  card,
+  isDisabled,
+  onRespond,
+}: {
+  card: SopPendingConfirmation;
+  isDisabled: boolean;
+  onRespond?: SopPendingPromptsProps["onRespond"];
+}) {
+  const t = useT();
+  // 수정 중이면 고칠 수 있는 값마다 입력 칸 글을 둔다. null 이면 수정 중이 아니다.
+  const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
+  const editableValues = card.values.filter((v) => v.editable);
+  const editing = drafts !== null;
+  const { changes, invalid } = useMemo(
+    () => (drafts ? collectSopChanges(card.values, drafts) : { changes: {}, invalid: [] }),
+    [card.values, drafts],
+  );
+  const canSubmitModify =
+    editing && invalid.length === 0 && Object.keys(changes).length > 0;
+
+  const decisionLabel = (decision: SopCardDecision): string => {
+    switch (decision) {
+      case "confirm":
+        return t("editor.sopCard.confirm");
+      case "cancel":
+        return t("editor.sopCard.cancel");
+      case "modify":
+        return t("editor.sopCard.modify");
+    }
+  };
+
+  const respond = (decision: SopCardDecision, edited?: Record<string, unknown>) => {
+    if (!onRespond) return;
+    onRespond(buildSopCardFormData(card, decision, edited), decisionLabel(decision));
+    setDrafts(null);
+  };
+
+  // 입력 칸의 처음 글은 보이던 값이다. 참거짓은 선택 상자 값(`"true"` · `"false"`)과 같은 글이 된다.
+  const startEditing = () => {
+    setDrafts(
+      Object.fromEntries(editableValues.map((v) => [v.name, formatSopValue(v.value)])),
+    );
+  };
+
+  return (
+    <section
+      aria-label={t("editor.sopCard.ariaLabel")}
+      data-testid="sop-confirmation-card"
+      className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 text-sm"
+    >
+      <header className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{card.procedureName}</span>
+        <Badge variant="outline">{t(`editor.sopCard.actionKind.${card.actionKind}`)}</Badge>
+        <Badge variant={card.level === "approve" ? "warning" : "outline"}>
+          {t(`editor.sopCard.level.${card.level}`)}
+        </Badge>
+      </header>
+      {card.raisedBy && (
+        <p className="mt-1 flex items-start gap-1 text-xs text-[hsl(var(--muted-foreground))]">
+          <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>{card.raisedBy}</span>
+        </p>
+      )}
+      <p
+        className={
+          card.summary
+            ? "mt-2 whitespace-pre-wrap break-words"
+            : "mt-2 text-[hsl(var(--muted-foreground))]"
+        }
+      >
+        {card.summary ?? t("editor.sopCard.noSummary")}
+      </p>
+
+      {card.values.length > 0 && (
+        <table className="mt-2 w-full text-xs">
+          <tbody>
+            {card.values.map((v) => (
+              <tr key={v.name} className="border-t border-[hsl(var(--border))]">
+                <th
+                  scope="row"
+                  className="w-1/3 py-1.5 pr-2 text-left align-top font-medium text-[hsl(var(--muted-foreground))]"
+                >
+                  {v.label}
+                </th>
+                <td className="py-1.5 align-top">
+                  {editing && v.editable ? (
+                    <SopValueEditor
+                      value={v}
+                      draft={drafts[v.name] ?? ""}
+                      invalid={invalid.includes(v.name)}
+                      onChange={(next) =>
+                        setDrafts((prev) => (prev ? { ...prev, [v.name]: next } : prev))
+                      }
+                    />
+                  ) : (
+                    <span className="whitespace-pre-wrap break-words">
+                      {formatSopValue(v.value) || "—"}
+                    </span>
+                  )}
+                  {(v.aiGenerated || v.needsCheck) && (
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {v.aiGenerated && (
+                        <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                          {t("editor.sopCard.aiGenerated")}
+                        </Badge>
+                      )}
+                      {v.needsCheck && (
+                        <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
+                          {t("editor.sopCard.needsCheck")}
+                        </Badge>
+                      )}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {editing ? (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isDisabled || !canSubmitModify}
+              onClick={() => respond("modify", changes)}
+            >
+              {t("editor.sopCard.submitModify")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setDrafts(null)}
+            >
+              {t("editor.sopCard.cancelModify")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isDisabled}
+              onClick={() => respond("confirm")}
+            >
+              {t("editor.sopCard.confirm")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isDisabled}
+              onClick={() => respond("cancel")}
+            >
+              {t("editor.sopCard.cancel")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isDisabled || editableValues.length === 0}
+              title={
+                editableValues.length === 0
+                  ? t("editor.sopCard.noEditableValues")
+                  : undefined
+              }
+              onClick={startEditing}
+            >
+              {t("editor.sopCard.modify")}
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function SopValueEditor({
+  value,
+  draft,
+  invalid,
+  onChange,
+}: {
+  value: SopPendingConfirmationValue;
+  draft: string;
+  invalid: boolean;
+  onChange: (next: string) => void;
+}) {
+  const t = useT();
+  const kind = sopValueEditKind(value.value);
+  const errorId = `sop-value-error-${value.name}`;
+  const common = {
+    "aria-label": value.label,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": invalid ? errorId : undefined,
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      {kind === "boolean" ? (
+        <select
+          {...common}
+          className="h-8 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs"
+          value={draft === "true" ? "true" : "false"}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="true">{t("editor.sopCard.booleanTrue")}</option>
+          <option value="false">{t("editor.sopCard.booleanFalse")}</option>
+        </select>
+      ) : kind === "json" ? (
+        <textarea
+          {...common}
+          className="min-h-16 w-full rounded-md border border-[hsl(var(--input))] bg-transparent px-2 py-1 font-mono text-xs"
+          value={draft}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <Input
+          {...common}
+          className="h-8 text-xs"
+          type={kind === "number" ? "number" : "text"}
+          value={draft}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+      {invalid && (
+        <span id={errorId} className="text-[11px] text-[hsl(var(--destructive))]">
+          {kind === "number"
+            ? t("editor.sopCard.invalidNumber")
+            : t("editor.sopCard.invalidJson")}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SopChoiceButtons({
+  choice,
+  isDisabled,
+  onChoose,
+}: {
+  choice: SopPendingChoice;
+  isDisabled: boolean;
+  onChoose: (label: string) => boolean;
+}) {
+  const t = useT();
+  return (
+    <div
+      role="group"
+      aria-label={t("editor.sopCard.choicesLabel")}
+      data-testid="sop-choice"
+      className="flex flex-col gap-2"
+    >
+      <p className="text-xs text-[hsl(var(--muted-foreground))]">
+        {t("editor.sopCard.choicesLabel")}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {choice.options.map((option) => (
+          <Button
+            key={option.procedureId}
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isDisabled}
+            onClick={() => onChoose(option.label)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}

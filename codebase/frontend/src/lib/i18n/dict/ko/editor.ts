@@ -331,6 +331,34 @@ export const editor = {
     formMaskedDefaultHint:
       "기본값이 자격증명으로 판별되어 가려졌어요. 값을 직접 입력해 주세요.",
   },
+  // SOP 에이전트 노드 대기의 확인 카드 · 선택지(CLE-NODE-SOP-EXEC 「표면별 표시와 응답」).
+  // 카드 문구는 고객에게도 보이는 글이라 합쇼체로 쓰고 버튼 이름은 웹채팅 위젯과 같은 문구를 쓴다.
+  sopCard: {
+    ariaLabel: "확인 카드",
+    actionKind: {
+      create: "등록",
+      update: "변경",
+      delete: "삭제",
+    },
+    level: {
+      confirm: "고객 확인",
+      approve: "승인 필요",
+    },
+    noSummary: "요약이 없습니다.",
+    aiGenerated: "AI 작성",
+    needsCheck: "확인 필요",
+    confirm: "확정",
+    cancel: "취소",
+    modify: "수정",
+    noEditableValues: "고칠 수 있는 값이 없습니다.",
+    submitModify: "고친 값으로 보내기",
+    cancelModify: "고치지 않기",
+    invalidNumber: "숫자를 입력해 주십시오.",
+    invalidJson: "JSON 형식이 맞지 않습니다.",
+    booleanTrue: "예",
+    booleanFalse: "아니요",
+    choicesLabel: "다음 가운데 하나를 골라 주십시오.",
+  },
   // SOP 에이전트 노드 실행 결과의 「절차 추적」 탭(CLE-NODE-SOP-OUTPUT 「절차 추적 탭」).
   sopTrace: {
     loading: "추적 기록을 불러오는 중이에요...",
