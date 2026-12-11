@@ -9,7 +9,14 @@ import {
   type SopLlmScope,
 } from '../runner/sop-runner.ports';
 import { sopJudgePrompt } from '../llm/sop-llm.prompts';
-import { sopCallKey, sopCallKeyFor, sopCallKeyInput } from './sop-call-key';
+import {
+  sopCallKey,
+  sopCallKeyFor,
+  sopCallKeyInput,
+  sopPromptFor,
+  type SopLlmOp,
+  type SopLlmRequestOf,
+} from './sop-call-key';
 import type { SopGoldenCalls, SopGoldenRecord } from './sop-golden-recording';
 import {
   ReplaySopLlm,
@@ -262,20 +269,34 @@ describe('ReplaySopLlm', () => {
 });
 
 describe('RecordingSopLlm', () => {
+  /** 어댑터처럼 그 요청에 쓴 지시문의 버전 · 해시를 meta 에 싣는다 */
+  function sentMeta<Op extends SopLlmOp>(
+    op: Op,
+    request: SopLlmRequestOf<Op>,
+    callIndex: number,
+  ): SopLlmCallMeta {
+    const prompt = sopPromptFor(op, request);
+    return meta(op, {
+      promptVersion: prompt.version,
+      promptHash: prompt.hash,
+      callIndex,
+    });
+  }
+
   function fakePort(): SopLlmPort & { calls: number } {
     let calls = 0;
     const port = {
       get calls() {
         return calls;
       },
-      classify: jest.fn(async () => {
+      classify: jest.fn(async (request: SopClassifyRequest) => {
         calls += 1;
         return {
           result: { primary: 'sym.power', others: [] },
-          meta: meta('classify', { callIndex: 0 }),
+          meta: sentMeta('classify', request, 0),
         };
       }),
-      extract: jest.fn(async () => {
+      extract: jest.fn(async (request: SopExtractRequest) => {
         calls += 1;
         return {
           result: {
@@ -286,21 +307,21 @@ describe('RecordingSopLlm', () => {
               },
             },
           },
-          meta: meta('extract', { callIndex: 1 }),
+          meta: sentMeta('extract', request, 1),
         };
       }),
-      judge: jest.fn(async () => {
+      judge: jest.fn(async (request: SopJudgeRequest) => {
         calls += 1;
         return {
           result: { verdict: 'true' as const, reason: `${calls}번째 판정` },
-          meta: meta('judge', { callIndex: 2 }),
+          meta: sentMeta('judge', request, 2),
         };
       }),
-      compose: jest.fn(async () => {
+      compose: jest.fn(async (request: SopComposeRequest) => {
         calls += 1;
         return {
           result: { text: '확인해 볼게요' },
-          meta: meta('compose', { callIndex: 3 }),
+          meta: sentMeta('compose', request, 3),
         };
       }),
     };
@@ -381,6 +402,22 @@ describe('RecordingSopLlm', () => {
     const { key } = sopCallKeyFor('judge', judgeRequest);
     expect(Object.keys(recorder.calls.s1)).toEqual([key]);
     expect(recorder.calls.s1[key]).toHaveLength(2);
+  });
+
+  it('모델에 보낸 지시문이 호출 키의 지시문과 다르면 기록하지 않고 던진다', async () => {
+    const inner = fakePort();
+    (inner.judge as jest.Mock).mockResolvedValueOnce({
+      result: { verdict: 'true', reason: '다른 지시문' },
+      meta: meta('judge', {
+        promptVersion: sopPromptFor('judge', judgeRequest).version,
+        promptHash: 'otherhash000',
+      }),
+    });
+    const recorder = new RecordingSopLlm(inner);
+    recorder.beginScenario('s1');
+    await expect(recorder.judge(judgeRequest, scope)).rejects.toThrow(/지시문/);
+    expect(recorder.calls).toEqual({ s1: {} });
+    expect(recorder.prompts).toEqual({});
   });
 
   it('제공자 에러는 기록하지 않고 그대로 던진다', async () => {

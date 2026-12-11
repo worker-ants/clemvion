@@ -2,7 +2,9 @@
  * 기록용 LLM 포트. 실제 모델을 부르는 포트를 감싸 응답을 시나리오 · 호출 키별로 쌓는다.
  * 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「기록 형식」 · 「재기록 절차」.
  *
- * 키는 {@link ReplaySopLlm} 과 같은 `sopCallKeyFor` 로 만들어 기록과 재생이 어긋나지 않는다. 기록 파일을
+ * 키는 {@link ReplaySopLlm} 과 같은 `sopCallKeyFor` 로 만들어 기록과 재생이 어긋나지 않는다. 키 계산은 어댑터와
+ * 따로 연산마다 지시문을 고른다. 그래서 응답 meta 의 지시문이 키의 지시문과 다르면 기록하지 않고 던진다.
+ * 둘이 어긋난 채 기록하면 재생도 같은 키 계산을 써서 맞아 버리므로 기록할 때가 아니면 잡을 곳이 없다. 기록 파일을
  * 쓰는 일(머리 필드 · 판정 결과 · 통과했을 때만 쓰기)은 `eval:sop --record` 하네스가 한다.
  * 제공자 에러는 기록하지 않고 그대로 던진다.
  */
@@ -94,6 +96,16 @@ export class RecordingSopLlm implements SopLlmPort {
     }
     const { key, prompt } = sopCallKeyFor(op, request);
     const response = await call();
+    if (
+      response.meta.promptVersion !== prompt.version ||
+      response.meta.promptHash !== prompt.hash
+    ) {
+      throw new Error(
+        `RecordingSopLlm: ${op} 호출 키의 지시문(${prompt.version}:${prompt.hash})과 ` +
+          `모델에 보낸 지시문(${response.meta.promptVersion}:${response.meta.promptHash})이 다르다. ` +
+          '키 계산의 지시문 선택(sopPromptFor)을 어댑터와 맞춘다',
+      );
+    }
     const { callIndex: _callIndex, ...meta } = response.meta;
     const record = {
       op,
