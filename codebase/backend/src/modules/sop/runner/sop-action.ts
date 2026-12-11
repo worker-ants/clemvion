@@ -418,6 +418,9 @@ export async function respondToCard(
   if (input.decision === 'modify') {
     for (const [name, value] of Object.entries(input.changes ?? {})) {
       if (procedure.needs[name] === undefined) continue;
+      // 카드가 `editable: false` 로 보인 값(API · 앞선 출력에서 온 값)은 고객 응답으로 덮지 않는다.
+      const shown = item.values[name]?.source;
+      if (shown === 'api' || shown === 'previous-output') continue;
       item.values[name] = { value, source: 'user' };
     }
     item.pendingAction = null;
