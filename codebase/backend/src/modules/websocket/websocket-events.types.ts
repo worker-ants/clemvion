@@ -173,6 +173,42 @@ export enum ExecutionEventType {
   TOOL_CALL_COMPLETED = 'execution.tool_call_completed',
   /** One-shot snapshot sent to the subscribing client right after it joins an `execution:*` channel */
   EXECUTION_SNAPSHOT = 'execution.snapshot',
+  /**
+   * SOP 에이전트 노드의 절차 추적 묶음. 턴 끝 추적 저장이 커밋된 뒤 턴마다 한 번 보낸다.
+   *
+   * 내부 WebSocket 전용이다. 실행 이벤트 순번(`seq`)을 받지 않고 외부 fanout(SSE · EIA 알림 웹훅)에도 넣지 않는다
+   * (CLE-API-WS-EVENTS 「`execution.sop_trace` 에는 seq 를 배정하지 않는다」). 그래서 `emitExecutionEvent` 로
+   * 보내지 않고 `WebsocketService.emitSopTraceEvent` 로만 보낸다. 페이로드는 {@link SopTracePayload}.
+   */
+  SOP_TRACE = 'execution.sop_trace',
+}
+
+/**
+ * {@link ExecutionEventType.SOP_TRACE} 의 `events[]` 항목. 정본은 NERV `CLE-SOP-EVAL-TRACE` 「실시간 전달」이다.
+ * 실행 · 노드 · 노드 실행 · 대화 id 는 묶음 쪽에 한 번만 싣는다.
+ */
+export interface SopTraceWireEvent {
+  /** 저장 순번(`sop_trace_event.id`). 탭은 이 값으로 순서를 맞추고 조회 API 의 `afterId` 로 넘긴다. */
+  id: number;
+  type: string;
+  turnIndex: number;
+  caseId: string | null;
+  bookId: string;
+  bookVersion: number;
+  /** ISO 8601(밀리초). */
+  at: string;
+  data: Record<string, unknown>;
+}
+
+/**
+ * {@link ExecutionEventType.SOP_TRACE} 페이로드. 발행할 때 `executionId` 와 `timestamp` 가 봉투에 붙는다.
+ * `events` 는 한 턴의 저장에서 커밋한 이벤트 전부이고 id 순서다.
+ */
+export interface SopTracePayload {
+  nodeId: string;
+  nodeExecutionId: string;
+  sessionId: string;
+  events: SopTraceWireEvent[];
 }
 
 /**

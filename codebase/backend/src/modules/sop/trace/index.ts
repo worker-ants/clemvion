@@ -7,3 +7,9 @@ export {
   type SopTraceSaveContext,
 } from './sop-trace-collector';
 export { sanitizeSopTraceData } from './sop-trace-sanitize';
+export {
+  type SopTraceEventView,
+  sopTraceIdToNumber,
+  toSopTraceEventView,
+  toSopTracePayload,
+} from './sop-trace-event.view';

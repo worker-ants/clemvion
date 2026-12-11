@@ -44,6 +44,7 @@ import type {
   ToolCallCompletedPayload,
   NotificationNewPayload,
   KbEventType,
+  SopTracePayload,
 } from './websocket-events.types';
 
 export {
@@ -441,6 +442,31 @@ export class WebsocketService {
         ...((sanitizedPayload && typeof sanitizedPayload === 'object'
           ? sanitizedPayload
           : { data: sanitizedPayload }) as Record<string, unknown>),
+        timestamp: new Date().toISOString(),
+      }),
+    );
+  }
+
+  /**
+   * SOP 절차 추적 묶음(`execution.sop_trace`) 발행. 채널은 `execution:<id>` 다.
+   *
+   * 내부 WebSocket 전용이다. 실행 이벤트 순번을 받지 않고(`seqAllocator` 를 부르지 않는다) 외부 fanout Subject
+   * (SSE · EIA 알림 웹훅 · 채팅 채널 dispatcher)에도 넣지 않는다. 절차 id · 판단 근거 · 도구 인자 · 소유권 판정이 들어 있어
+   * 웹채팅 위젯이 받는 SSE 로 나가면 안 된다(CLE-API-WS-EVENTS 「`execution.sop_trace` 에는 seq 를 배정하지 않는다」).
+   * 값 마스킹은 `execution:` wire 와 같다(CLE-API-EGRESS-SURFACE §3.12). 봉투는 `executionId` · 페이로드 · `timestamp` 다.
+   */
+  emitSopTraceEvent(executionId: string, payload: SopTracePayload): void {
+    const channel = `execution:${executionId}`;
+    const sanitizedPayload = sanitizePayloadForWs(payload) as Record<
+      string,
+      unknown
+    >;
+    this.gateway.broadcastToChannel(
+      channel,
+      ExecutionEventType.SOP_TRACE,
+      this.maskWireEnvelope({
+        executionId,
+        ...sanitizedPayload,
         timestamp: new Date().toISOString(),
       }),
     );

@@ -66,14 +66,17 @@ import {
   type AiTurnEngineDriver,
   type LinkedTransactionWrite,
 } from './engine-driver.interface';
-import { sopTraceWriteOf } from './utils/sop-agent-engine';
+import {
+  sopTraceRecordOf,
+  type SopTraceTurnRecord,
+} from './utils/sop-agent-engine';
 
 /**
  * 재개 턴 하나를 저장할 때 함께 할 일. 노드 실행을 저장하는 상태 전이(재대기 · 노드 마감)에 넘긴다.
  *
  * - `writeInTransaction`: 그 저장과 같은 트랜잭션에서 쓰는 그 턴의 기록(SOP 추적 이벤트).
- * - `afterCommit`: 저장이 커밋된 뒤 보내는 그 턴의 응답 이벤트(`execution.ai_message` · 후속
- *   `execution.waiting_for_input`). 종결 가드가 저장을 막으면 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」).
+ * - `afterCommit`: 저장이 커밋된 뒤 보내는 그 턴의 이벤트(`execution.ai_message`, SOP 추적 묶음 `execution.sop_trace`,
+ *   후속 `execution.waiting_for_input` 순서). 종결 가드가 저장을 막으면 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」).
  *   커밋된 뒤이므로 던져도 호출부로 전파하지 않고 로그만 남긴다(`runAfterCommit`).
  */
 interface AiTurnSaveHooks {
@@ -275,12 +278,13 @@ export class AiTurnOrchestrator {
 
     // 대화 종료 신호 — 노드 단말 마킹 후 caller 가 그래프 진행.
     if (action.type === 'ai_end_conversation') {
-      const writeInTransaction = this.handleAiEndConversation(
+      const trace = this.handleAiEndConversation(
         executionId,
         contextKey,
         node,
         resumeState,
       );
+      // 대화 종료에는 응답이 없다. 커밋 뒤 `node_end` 추적 묶음을 노드 완료 이벤트 앞에 보낸다.
       await this.finalizeAiNode(
         savedExecution,
         executionId,
@@ -289,7 +293,11 @@ export class AiTurnOrchestrator {
         nodeExec,
         'COMPLETED',
         opts,
-        { writeInTransaction },
+        {
+          writeInTransaction: trace?.write,
+          afterCommit: () =>
+            Promise.resolve(this.emitSopTrace(executionId, node, trace)),
+        },
       );
       return;
     }
@@ -460,6 +468,46 @@ export class AiTurnOrchestrator {
     } catch (err) {
       this.logger.error(
         `AI turn afterCommit failed (turn already committed): executionId=${executionId} nodeId=${node.id}`,
+        err instanceof Error ? err.stack : String(err),
+      );
+    }
+  }
+
+  /**
+   * 커밋 뒤 그 턴의 응답 이벤트를 보내고 이어서 추적 묶음(`execution.sop_trace`)을 보낸다. 응답 발행이 던져도 추적은
+   * 보내고 그 에러는 그대로 넘긴다(`runAfterCommit` 이 로그로 남긴다). 순서는 턴 에러 마감과 같다(응답 → 추적 → 다음 이벤트,
+   * CLE-EXEC-STATE-TURNFAIL 「보내는 이벤트」).
+   */
+  private async emitReplyThenTrace(
+    executionId: string,
+    node: Node,
+    emitReply: () => Promise<void>,
+    trace: SopTraceTurnRecord | undefined,
+  ): Promise<void> {
+    try {
+      await emitReply();
+    } finally {
+      this.emitSopTrace(executionId, node, trace);
+    }
+  }
+
+  /**
+   * 커밋된 그 턴의 추적 묶음을 내부 WebSocket 으로 보낸다(CLE-SOP-EVAL-TRACE 「실시간 전달」). 저장 전이가 적용된 뒤에만
+   * 부른다. 추적 쓰기가 돌지 않았으면(기록 없음, 노드 실행 행 없음) 보낼 것이 없다. 발행이 던져도 턴은 이미 커밋됐으므로
+   * 로그만 남긴다. 저장한 이벤트는 그대로이고 탭은 조회 API 의 `afterId` 로 빠진 이벤트를 채운다.
+   */
+  private emitSopTrace(
+    executionId: string,
+    node: Node,
+    trace: SopTraceTurnRecord | undefined,
+  ): void {
+    const payload = trace?.committedPayload();
+    if (!payload) return;
+    try {
+      this.eventEmitter.emitSopTrace(executionId, payload);
+    } catch (err) {
+      this.logger.error(
+        `execution.sop_trace emit failed (trace already committed): executionId=${executionId} nodeId=${node.id}`,
         err instanceof Error ? err.stack : String(err),
       );
     }
@@ -986,7 +1034,8 @@ export class AiTurnOrchestrator {
     }
     const resultObj = result as Record<string, unknown>;
     // 그 턴의 기록(SOP 추적 저장 행). 핸들러 반환의 내부 필드라 출력 정규화가 버리므로 여기서 먼저 꺼낸다.
-    const writeInTransaction = sopTraceWriteOf(result);
+    const trace = sopTraceRecordOf(result);
+    const writeInTransaction = trace?.write;
 
     if (resultObj.status === 'waiting_for_input') {
       // 회귀 ③ 방어 (사용자 보고 2026-05-25): LLM 호출 (`processMultiTurnMessage`)
@@ -1221,7 +1270,12 @@ export class AiTurnOrchestrator {
         hooks: {
           writeInTransaction,
           afterCommit: async () => {
-            await emitAiMessage();
+            await this.emitReplyThenTrace(
+              executionId,
+              node,
+              emitAiMessage,
+              trace,
+            );
             await emitWaiting();
           },
         },
@@ -1300,7 +1354,11 @@ export class AiTurnOrchestrator {
     return {
       resumeState,
       ended: true,
-      hooks: { writeInTransaction, afterCommit: emitFinalAiMessage },
+      hooks: {
+        writeInTransaction,
+        afterCommit: () =>
+          this.emitReplyThenTrace(executionId, node, emitFinalAiMessage, trace),
+      },
     };
   }
 
@@ -1316,7 +1374,7 @@ export class AiTurnOrchestrator {
     contextKey: string,
     node: Node,
     resumeState: Record<string, unknown>,
-  ): LinkedTransactionWrite | undefined {
+  ): SopTraceTurnRecord | undefined {
     const endReason = 'user_ended';
 
     // CRIT #4 — duck-typing 제거. ResumableNodeHandler 인터페이스로 narrow
@@ -1348,7 +1406,7 @@ export class AiTurnOrchestrator {
       adaptedEnd,
       routedEnd,
     );
-    return sopTraceWriteOf(finalOutput);
+    return sopTraceRecordOf(finalOutput);
   }
 
   /**

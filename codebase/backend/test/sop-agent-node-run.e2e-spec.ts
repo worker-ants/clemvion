@@ -6,6 +6,7 @@ import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
 
 /**
  * e2e: SOP 에이전트 노드의 첫 진입 · 대기 체크포인트 · 대화 종료(CLE-NODE-SOP-EXEC, CLE-NODE-SOP-OUTPUT,
@@ -20,6 +21,8 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * - 포트로 나갈 때 `node_end` 추적이 마지막 노드 출력과 같은 트랜잭션으로 `sop_trace_event` 에 들어간다
  *   (CLE-SOP-EVAL-TRACE 「저장 시점」). e2e 의 LLM 스텁은 판단 응답(JSON)을 만들지 못해 메시지 턴은 돌리지 않는다.
  *   턴을 한 번 돈 것처럼 체크포인트의 승인 버전을 DB 에서 채운 뒤 대화를 끝낸다.
+ * - 커밋된 그 묶음이 `execution:` 채널에 `execution.sop_trace` 로 seq 없이 나가고 노드 완료 이벤트보다 먼저 오며, 조회 API
+ *   가 같은 id 로 돌려준다(CLE-SOP-EVAL-TRACE 「실시간 전달」 「조회 API」, NERV Task `CLE-T-746E1B`).
  *
  * 액터는 Owner 한 명이다. 테스트는 순서대로 돈다(`maxWorkers: 1`).
  */
@@ -276,11 +279,31 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     );
     expect(before.rowCount).toBe(0);
 
-    const ended = await request(BASE_URL)
-      .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
-      .send({ command: 'end_conversation', nodeId: sopId });
-    expect(ended.status).toBe(202);
+    // 대화를 끝내기 전에 실행 채널을 구독해 커밋 뒤 발행되는 추적 묶음과 이벤트 순서를 받는다.
+    const socket = await connectWs(BASE_URL, token);
+    const received: string[] = [];
+    socket.onAny((event: string) => received.push(event));
+    let tracePayload: Record<string, unknown>;
+    try {
+      const channel = `execution:${executionId}`;
+      const subscribed = waitForEvent<SubscribedAck>(socket, 'subscribed');
+      socket.emit('subscribe', { channel });
+      expect(await subscribed).toEqual({ success: true, channel });
+
+      const trace = waitForEvent<Record<string, unknown>>(
+        socket,
+        'execution.sop_trace',
+      );
+      const completed = waitForEvent(socket, 'execution.node.completed');
+      const ended = await request(BASE_URL)
+        .post(`/api/external/executions/${executionId}/interact`)
+        .set('Authorization', `Bearer ${interactionToken(executionId)}`)
+        .send({ command: 'end_conversation', nodeId: sopId });
+      expect(ended.status).toBe(202);
+      [tracePayload] = await Promise.all([trace, completed]);
+    } finally {
+      socket.close();
+    }
     expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
       'completed',
     );
@@ -310,6 +333,46 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
         data: { port: 'user_ended', cases: [], turns: 0 },
       },
     ]);
+
+    // 실시간 전달: 저장한 id 를 싣고 seq 는 없으며 노드 완료보다 먼저 온다.
+    const stored = await db.query<{ id: string }>(
+      'SELECT id::text FROM sop_trace_event WHERE execution_id = $1',
+      [executionId],
+    );
+    const storedId = Number(stored.rows[0].id);
+    expect(tracePayload).toEqual({
+      executionId,
+      nodeId: sopId,
+      nodeExecutionId,
+      sessionId,
+      events: [
+        {
+          id: storedId,
+          type: 'node_end',
+          turnIndex: 1,
+          caseId: null,
+          bookId: book,
+          bookVersion: 1,
+          at: expect.any(String),
+          data: { port: 'user_ended', cases: [], turns: 0 },
+        },
+      ],
+      timestamp: expect.any(String),
+    });
+    expect(received.indexOf('execution.sop_trace')).toBeLessThan(
+      received.indexOf('execution.node.completed'),
+    );
+
+    // 조회 API 는 같은 id 로 돌려준다. 실시간으로 받은 마지막 id 뒤는 비어 있다.
+    const listed = await api.get(`/api/executions/${executionId}/sop-trace`);
+    expect(listed.status).toBe(200);
+    expect(
+      (listed.body.data.items as Array<{ id: number }>).map((e) => e.id),
+    ).toEqual([storedId]);
+    const after = await api.get(
+      `/api/executions/${executionId}/sop-trace?afterId=${storedId}`,
+    );
+    expect(after.body.data.items).toEqual([]);
   }, 60_000);
 
   it('승인 버전이 없으면 대기 없이 SOP_BOOK_NOT_APPROVED 로 error 포트를 나간다', async () => {
