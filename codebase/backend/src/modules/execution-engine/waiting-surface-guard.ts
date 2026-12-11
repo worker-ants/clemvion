@@ -4,10 +4,31 @@ import type { ContinuationPayload } from './queues/continuation-execution.queue'
  * 대기 노드가 노출한 **인터랙션 표면**. `resumeTurnRegistry` / `parkEntryRegistry` 의
  * `kind` 와 같은 어휘를 쓴다 (form → buttons → ai_conversation).
  *
- * `ai_form_render` 는 별도 표면이 아니라 `ai_conversation` 에 흡수된다 — 두 registry 와
+ * `ai_form_render` 와 `sop_confirmation` 은 별도 표면이 아니라 `ai_conversation` 에 흡수된다 — 두 registry 와
  * 동일 정책 ([인터랙션 타입 레지스트리 「명령 허용 판정」](CLE-IX-TYPES#명령-허용-판정)).
  */
 export type WaitingSurface = 'form' | 'buttons' | 'ai_conversation';
+
+/**
+ * `ai_conversation` 표면으로 흡수되는 대기 값. AI 에이전트의 `render_form` 대기(`ai_form_render`)와 SOP 에이전트
+ * 노드의 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 의 하위 상태다(CLE-IX-TYPES 「엔진 다섯 값과 외부 세 값」).
+ * 재개 registry · park registry · 표면 가드가 이 한 술어를 쓴다.
+ */
+const AI_CONVERSATION_INTERACTION_TYPES: ReadonlySet<string> = new Set([
+  'ai_conversation',
+  'ai_form_render',
+  'sop_confirmation',
+]);
+
+/** 영속 · 캐시된 interactionType 이 `ai_conversation` 표면(하위 상태 포함)인가. */
+export function isAiConversationInteraction(
+  interactionType: string | undefined,
+): boolean {
+  return (
+    interactionType !== undefined &&
+    AI_CONVERSATION_INTERACTION_TYPES.has(interactionType)
+  );
+}
 
 /**
  * 대기 노드를 재개시키는 continuation 명령 4종. `cancel` / `retry_last_turn` 은
@@ -62,7 +83,7 @@ export interface WaitingSurfaceSelector {
   /**
    * 대기 NodeExecution 에 영속된 `outputData` 의 interactionType
    * (`meta.interactionType` 우선, legacy flat root fallback).
-   * `buttons` / `ai_conversation` / `ai_form_render` 판정에 쓴다.
+   * `buttons` / `ai_conversation` / `ai_form_render` / `sop_confirmation` 판정에 쓴다.
    */
   readonly interactionType: string | undefined;
 }
@@ -81,10 +102,7 @@ export function resolveWaitingSurface(
 ): WaitingSurface | undefined {
   if (sel.blockingInteraction === 'form') return 'form';
   if (sel.interactionType === 'buttons') return 'buttons';
-  if (
-    sel.interactionType === 'ai_conversation' ||
-    sel.interactionType === 'ai_form_render'
-  ) {
+  if (isAiConversationInteraction(sel.interactionType)) {
     return 'ai_conversation';
   }
   return undefined;

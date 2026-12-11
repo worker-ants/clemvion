@@ -61,6 +61,7 @@ import { ContinuationBusService } from './continuation/continuation-bus.service'
 import {
   SOP_AGENT_NODE_TYPE,
   prepareSopResumeState,
+  sopCardResponseViolationOf,
   sopCheckpointFieldsOf,
   sopEntryContextFields,
 } from './utils/sop-agent-engine';
@@ -71,6 +72,7 @@ import {
 import type { ContinuationPayload } from './queues/continuation-execution.queue';
 import {
   coalesceInteractionType,
+  isAiConversationInteraction,
   isCommandAllowedOnSurface,
   readPersistedInteractionType,
   resolveWaitingSurface,
@@ -317,7 +319,10 @@ export type WaitingInteractionType =
   | 'ai_conversation'
   // spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii — AI Agent multi-turn 이
   // `render_form` 도구를 호출해 form 제출 대기 중일 때.
-  | 'ai_form_render';
+  | 'ai_form_render'
+  // SOP 에이전트 노드가 확인 카드를 보이고 기다릴 때(CLE-NODE-SOP-EXEC 「확인 카드」).
+  // `ai_form_render` 처럼 `ai_conversation` 의 하위 상태이고 외부 표면에서는 `ai_conversation` 으로 합친다.
+  | 'sop_confirmation';
 
 /**
  * `HooksService.handleChatChannelWebhook` 가 execute() 호출 시 input 의
@@ -2244,9 +2249,9 @@ export class ExecutionEngineService
     // waiting row) 또는 손상이면 재구성 불가 — graceful reset 으로 fail-fast 한다.
     // 채널 어댑터(텔레그램 등)는 `RESUME_INCOMPATIBLE_STATE` 를 raw 에러가 아닌
     // "대화 세션 만료 — 새로 시작" 안내로 사용자에게 표시한다.
-    const isAiConversation =
-      persistedInteractionType === 'ai_conversation' ||
-      persistedInteractionType === 'ai_form_render';
+    const isAiConversation = isAiConversationInteraction(
+      persistedInteractionType,
+    );
     const resumeCheckpoint = cachedOutput?._resumeCheckpoint as
       ResumeCheckpoint | undefined;
     if (isAiConversation && !resumeCheckpoint) {
@@ -5745,6 +5750,12 @@ export class ExecutionEngineService
     if (!nodeExec) return;
     const node = await this.nodeRepository.findOneBy({ id: nodeExec.nodeId });
     if (!node) return;
+    // SOP 에이전트 노드의 폼 제출은 확인 카드 응답이다. 형식이 틀리면 노드에 넘기지 않고 거부한다
+    // (CLE-NODE-SOP-EXEC 「응답」). 키가 지금 카드와 다르기만 한 응답은 받고 노드가 지금 카드를 다시 보인다.
+    const sopViolation = sopCardResponseViolationOf(node.type, formData);
+    if (sopViolation) {
+      throw new FormValidationError(sopViolation.field, sopViolation.message);
+    }
     const fields = extractFormFields(node.config);
     if (fields.length === 0) return;
     const rawData =

@@ -1,4 +1,5 @@
 import {
+  aiWaitingInteractionTypeOf,
   AI_CONVERSATION_INTERACTION_TYPE,
   AI_RESUMED_OUTPUT_STATUS,
   buildAiResumedSnapshot,
@@ -6,6 +7,19 @@ import {
   isAiResumedWaitingEnvelope,
   readCrashedAiTurn,
 } from './ai-conversation-helpers';
+
+describe('aiWaitingInteractionTypeOf', () => {
+  it.each([
+    ['ai_form_render', 'ai_form_render'],
+    ['sop_confirmation', 'sop_confirmation'],
+    ['ai_conversation', 'ai_conversation'],
+    [undefined, 'ai_conversation'],
+    ['buttons', 'ai_conversation'],
+    [1, 'ai_conversation'],
+  ])('핸들러 meta 값 %p → %s', (meta, expected) => {
+    expect(aiWaitingInteractionTypeOf(meta)).toBe(expected);
+  });
+});
 
 describe('buildAiResumedSnapshot', () => {
   const base = {
