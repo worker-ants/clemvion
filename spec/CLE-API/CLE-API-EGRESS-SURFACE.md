@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "bb3511cc850b2b6ef43a8155bce709781522b75095054d632858ef8425466112"
+content_hash: "f0d67bde5cfecc6da97535b876681cd50d031d2073b1fe700cb3ee5d7fd07fe4"
 read_as: "approved_fallback"
-task: "CLE-T-MEA38B"
+task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "5bab102f43962f4f89ef60e3dbb52cf7bee4a097e58b784552b3b8c6bc183294"
-etag: "sha256-61b898406169936a2152d5878a1d4f6a5da6a378a1e91b07a424da2fc8be927e"
+mirror_sha256: "131b2265bbc5ba2cd5bc43771e351ef0d6c528168f410052a2907cfa1a76fcc0"
+etag: "sha256-85f3f23f7adc047a2c3312ca28989634cf320fb41b1381c216847122138ecce5"
 ---
 ## 개요
 
@@ -43,6 +43,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 입력 대기 발행과 EIA 단발 상태 조회는 `nodeOutput.conversationConfig.{message,messages,presentations}` 로 위 §3.1·§3.2 와 **같은 AI 텍스트**를 싣는다. 이 표면이 마스킹을 우회하지 않도록 한다.
 
 - `ai-turn-orchestrator` 의 두 입력 대기 발행은 `conversationConfig` 를 `deepRedactSecrets` 로 가린다(에디터 전용 `turnDebug.llmCalls` 는 건드리지 않는다).
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 입력 대기 발행도 `conversationConfig` 를 같은 `deepRedactSecrets` 로 가린다(계획, 2026-12-04). 확인 카드와 선택지는 `nodeOutput.conversationConfig.pendingConfirmations` · `nodeOutput.conversationConfig.pendingChoices` 에 실려 함께 가려진다. EIA 단발 상태 조회 응답에서는 `context.nodeOutput` 아래에 같은 경로로 실리고 SSE · 알림 웹훅 `waiting_for_input` 에서도 `nodeOutput` 안에 있다. §3.8 허용 목록은 `nodeOutput` 최상위 키만 보므로 두 필드는 `conversationConfig` 키로 지난다. 새 허용 키는 없다.
 - EIA 단발 상태 조회는 세 출구(입력 대기 `nodeOutput`, 종결 `result`(COMPLETED), 종결 `error`(FAILED)) **모두**에 필드 제거와 값 마스킹을 함께 건다. `stripExternalOnlyFields` 로 디버그 전용 필드를 깊이와 무관하게 빼고 `deepRedactSecrets` 로 자격 증명 모양 값·키를 바꾼다. 종결 `error`(FAILED)는 에러 표면이라 `deepRedactErrorSecrets` 를 써서 DB 연결 문자열도 가린다(부모 §1.3, 2026-11-28).
 - REST 는 `sanitizePayloadForWs` 를 거치지 않는 경로라 둘 다 필요하다. WebSocket fanout 과 같은 필드 목록·같은 깊이 정책을 쓰는 공용 유틸을 쓴다(값 마스킹만 걸려 `llmCalls` 가 세 출구로 새던 경위는 [재제출 거부와 마스커 좌표계 문서](CLE-API-EGRESS-PIPELINE.md#llmcalls-를-strip-only-로-정한-이유) 의 2026-08-14 갱신).
 
@@ -71,6 +72,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
   5. `findById` 의 `nodeExecutions[]`
   6. `BackgroundRunsService.toNodeExecutionDto`(Background 본문 노드, [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md))
 - `POST /executions/:id/re-run` 과 WebSocket `execution.snapshot` 은 `findById` 를 다시 쓰므로 함께 덮인다.
+- SOP 절차 추적 조회(`GET /api/executions/:executionId/sop-trace`)도 내부 읽기 경로지만 `toResponseExecution` 을 지나지 않아 위 여섯에 들지 않는다. 그 표면은 §3.12 가 맡는다.
 - **`nodeExecutions[].error` 도 함께 가린다.** 실행 데이터 문서가 `Execution.error` 를 "최초 failed 노드 실행의 에러 정보를 복사" 로 정의하므로([실행 데이터와 흐름](../CLE-EXEC/CLE-EXEC-DATA.md)), 최상위만 가리면 같은 문자열이 같은 응답 안에 원문으로 남아 방어가 통째로 우회된다.
 - **형태는 바꾸지 않는다.** `toTerminalErrorPayload`(종결 wire 형태로 정규화)를 다시 쓰지 않는다. 내부 응답 계약(`Record<string, unknown> | null`)은 그대로 두고 값만 가린다.
 - **HTTP 에러 응답 봉투와 다른 층이다.** [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) 의 `message` 비노출 원칙은 요청 실패 응답의 메시지 구성 규칙이다. 여기는 도메인 데이터(`Execution.error` 컬럼 값)의 나가는 시점 마스킹이고 자격 증명 패턴만 겨냥한다. 같은 CWE-209 동기를 공유하지만 강도와 대상이 다르므로 한쪽을 근거로 다른 쪽을 판정하지 않는다.
@@ -187,6 +189,22 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 - **깊이 상한을 넘는 payload 는 `[REDACTED_DEPTH]` 가 아니라 값 마커 `***` 로 끝난다.** 값 마스커(`deepRedactSecretsPreserving`, 상한 `MAX_REDACT_DEPTH`, `depth >= N`, 이벤트 봉투 최상위부터 센다)가 키 마스커(`sanitizePayloadForWs`, 상한 `MAX_SANITIZE_DEPTH`, `depth > N`, payload 최상위부터 센다)보다 얕은 곳에서 하위 트리를 자르기 때문이다(§7.1). 마스킹 마커를 덮는 것(규칙 5)이 아니라 그 하위 트리가 더 얕은 곳에서 잘린 결과이고 원문은 어느 쪽이든 나가지 않는다. `execution:` 채널(§3.6)과 같은 동작이다. 지금 두 채널의 payload 는 한 겹이라 이 상한에 닿지 않는다.
 - **대상 밖 두 채널**: `notifications:<userId>` 는 본인만 받아 수신 인구가 다르다. `workflow:<id>` 는 구독 인가만 있고 서버 발행처가 없다.
 
+## 3.12 SOP 절차 추적
+
+결정일: 2026-12-04
+
+[SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드가 턴마다 남기는 절차 추적 이벤트([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md))가 나가는 표면 둘이다. 이벤트 `data` 에는 고객 메시지, 받은 값, 도구 인자, 고객에게 보낸 응답이 원문으로 들어 있다. SOP 노드와 함께 구현할 계획이고 지금 코드에는 없다.
+
+| 표면 | 관문 | 마스킹 |
+|---|---|---|
+| `GET /api/executions/:executionId/sop-trace` 응답 | 절차 추적 조회의 응답 출구 | 이벤트 `data` 에 `deepRedactSecrets`. 노드 실행 출력(§3.5)과 같은 기준이다 |
+| WebSocket `execution.sop_trace` | `WebsocketService` 의 발행 | `sanitizePayloadForWs` 뒤 `maskWireEnvelope`. `execution:` wire(§3.6)와 같다 |
+
+- **수신 인구**: 조회 권한은 실행 상세 조회와 같고 발행 채널은 `execution:<id>` 다. 그래서 `GET /api/executions/:id` 와 같다(§2.1).
+- **fanout 이 없다.** `execution.sop_trace` 는 SSE · EIA 알림 웹훅으로 나가지 않는다([WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)). 그래서 `stripExternalOnlyFields` 와 §3.8 허용 목록은 걸지 않는다. §3.11 과 같은 모양이다.
+- **규칙 7 과의 관계**: 추적 이벤트에는 LLM 요청 · 응답 본문이 없다. 본문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남고 규칙 7 과 §5 를 그대로 따른다. 외부 수신자에게는 필드째 빠지고 내부 wire 에서는 원문이다. 추적의 값 마스킹은 `llmCalls` 를 건드리지 않는다. 그래서 같은 턴의 고객 메시지가 추적에서는 가려지고 에디터의 `llmCalls` 프롬프트에서는 원문으로 보일 수 있다. 에디터 디버그 탈출구를 둔 규칙 7 의 범위 안이다.
+- DB `sop_trace_event` 는 원문을 보존한다(§1.1).
+
 ## Rationale
 
 ### 내부 읽기 경로에도 마스킹을 건 이유
@@ -228,3 +246,12 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 두 채널은 뷰어도 받는다. 수신 인구가 `execution:` 과 같아 규칙 2 에 따라 같은 마스킹을 건다(§3.11). 지금 새는 값은 없다. 발행처가 이미 정제하기 때문이다.
 
 기각한 대안은 «걸지 않고 발행처 정제에 맡긴다» 이다. NERV Task `CLE-T-7ZYES5` 가 걸지 않을 경우 그 근거를 남기라고 열어 둔 선택지였다. 이 형태는 발행처마다 정제를 기억해야 한다. 규칙 4 가 피하려는 형태라 기각했다. payload 가 필드 몇 개라 비용은 작다.
+
+### 절차 추적을 노드 실행 출력과 같은 기준으로 가리는 이유
+
+결정일: 2026-12-04
+
+추적 이벤트는 디버깅을 위해 고객 메시지와 도구 인자를 원문으로 싣는다. 받는 사람은 실행 상세와 같아 뷰어도 포함된다. 그래서 규칙 2 에 따라 노드 실행 출력과 같은 값 마스킹을 건다(§3.12).
+
+- 기각: 추적에 값을 싣지 않고 id 만 남기는 안. 그때 무엇을 받고 보냈는지 볼 수 없어 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 값을 싣기로 한 이유가 사라진다.
+- 기각: 절차 추적 탭을 편집 권한자에게만 보이는 안. 규칙 2 가 피하려는 역할 게이트이고 WebSocket 채널은 역할을 보지 않는다.

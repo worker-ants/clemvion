@@ -2,21 +2,21 @@
 id: "CLE-API-WS-MSG"
 title: "WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS"]
 area: "CLE-API"
-content_hash: "d56a5028b3b12836c17fc7bbe890ec9a5595a616a89d1a309c19e0dc0f78b3a2"
+content_hash: "54d5656fd75d54cefe4a695072b9c34e167fb945609b3b72aa6ea995270e735d"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-746E1B"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "7856d9e2cb7cff04c1312452def963c4437c8d41a247ad6954ddc2a2e6186eef"
-etag: "sha256-d35711709c0c9373f6442f40580b86be809c7a51f814763798bbce2cc8a9aa3b"
+mirror_sha256: "3b23d67969e3ee16ca79719d2ad2eaaf794c27827664914ac22c643f4714a2b8"
+etag: "sha256-5975201dbc946b22fdae571e1caf282abe618fecc4f21e0b9dfedb9d4a709fbe"
 ---
-> 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§3 · §4 · §7 · §8, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택, `execution.sop_trace` 는 미구현) · 원문: `spec/5-system/6-websocket-protocol.md` (§3 · §4 · §7 · §8, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -61,7 +61,7 @@ etag: "sha256-d35711709c0c9373f6442f40580b86be809c7a51f814763798bbce2cc8a9aa3b"
 |-----------|------|
 | `executionId` | 채널의 실행 ID. 봉투 최상위에 자동으로 붙는다 |
 | `timestamp` | 서버 이벤트 발생 시각 (ISO 8601) |
-| `seq` | 채널 안 이벤트 순번. 재연결 때 놓친 이벤트를 감지하는 데 쓴다. 자세한 규칙은 아래 |
+| `seq` | 채널 안 이벤트 순번. 재연결 때 놓친 이벤트를 감지하는 데 쓴다. `execution.snapshot` 과 `execution.sop_trace` 에는 없다. 자세한 규칙은 아래 |
 
 `kb:`·`background:run:` 채널의 봉투는 이 표와 다르다. 실행 ID 대신 채널 키(`documentId`·`backgroundRunId`)와 `timestamp` 가 붙고 `seq` 는 없다. 필드는 [WebSocket 이벤트와 명령 — 채널별 부가 이벤트](CLE-API-WS-EVENTS-CHANNELS.md) 의 지식 저장소 문서 이벤트 절(§3)과 Background 본문 실행 이벤트 절(§8)이 정한다.
 
@@ -69,6 +69,9 @@ etag: "sha256-d35711709c0c9373f6442f40580b86be809c7a51f814763798bbce2cc8a9aa3b"
 
 - `execution:{executionId}` 채널에서는 실행 안에서 1씩 늘어나는 카운터다(`ExecutionSeqAllocator`, Redis `INCR exec:seq:<executionId>`). 키 정의와 TTL 은 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 에 있다. 슬라이딩 TTL 은 환경 변수 `EXECUTION_SEQ_TTL_SECONDS`(기본 86400)다.
 - 외부 SSE 의 `id:` 와 EIA 알림 웹훅의 `seq` 가 같은 값을 쓴다([External Interaction API 「이벤트 순번을 SSE 와 알림이 같이 쓴다」](../CLE-IX/CLE-EIA.md#이벤트-순번을-sse-와-알림이-같이-쓴다)).
+- **`seq` 를 받지 않는 실행 이벤트가 둘 있다.** 둘 다 카운터를 올리지 않는다. 그래서 SSE `id:` 와 알림 웹훅 `seq` 에 빈자리가 생기지 않는다.
+  - `execution.snapshot`: 구독한 소켓 하나에만 보내는 1회성 현재 상태다. 봉투는 `{ executionId, execution, timestamp }` 이고 `emitExecutionEvent` 를 거치지 않는다([WebSocket 연결과 채널 구독 — 연결 · 인증 · 재연결 「6.2 놓친 이벤트 복구」](CLE-API-WS-CONN.md#62-놓친-이벤트-복구)).
+  - `execution.sop_trace`(계획, 미구현): SOP 에이전트 노드의 절차 추적 묶음이다. 내부 WebSocket 전용이고 봉투는 `executionId` · 페이로드 · `timestamp` 다. 「절차 추적」 탭은 추적 이벤트의 `id` 로 순서를 맞춘다. 근거는 [WebSocket 이벤트와 명령 「`execution.sop_trace` 에는 seq 를 배정하지 않는다」](CLE-API-WS-EVENTS.md#executionsop_trace-에는-seq-를-배정하지-않는다)에 있다.
 - **저장 정책은 Redis 전용이다(2026-06-02 결정, DB 폴백 없음).** Redis 를 쓸 수 없으면 인스턴스별 메모리 카운터로 내려가 발행을 멈추지 않는다. 그 구간에는 인스턴스 사이 단조 증가를 보장하지 않는다(받아들인 trade-off, `logger.warn` 기록). 정상 경로에서도 자기 인스턴스가 발급한 값을 미러링해 장애 전환 때 최고값을 이어받는다.
 - **메모리 미러의 회수**: 메모리 미러는 종료 이벤트를 보낸 서버 인스턴스에서 풀린다. 실행을 park 한 서버 인스턴스와 끝낸 서버 인스턴스가 다르면 park 한 쪽에 미러가 남는다. 그래서 유휴 TTL 과 서버 인스턴스당 상한으로도 회수한다. 유휴 TTL 은 Redis 키의 슬라이딩 TTL 과 같은 `EXECUTION_SEQ_TTL_SECONDS`(기본 86400초)이고 마지막으로 값을 읽거나 쓴 시각부터 잰다. 같은 값을 쓰는 것은 미러가 Redis 키보다 먼저 사라지지 않게 하려는 것이다. 상한은 10,000건이다. 넘치면 가장 오래 만지지 않은 항목부터 지우고 경고 로그를 남긴다. 정리는 타이머 없이 값을 넣을 때 한다. Redis 를 쓸 수 없는 구간에 상한 때문에 미러를 잃은 실행은 `seq` 가 1부터 다시 나갈 수 있다. 그 구간에 인스턴스 사이 단조 증가를 보장하지 않는 위 trade-off 와 같은 범주다.
 

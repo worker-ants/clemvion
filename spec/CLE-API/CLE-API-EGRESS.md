@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "c0ba4761db978412592242f0a1b94b084860c61a2f0bdb2a9bf361f2305ebb65"
+content_hash: "d2b1e45df3533262fec858371dca460a3bc1c947250cd1810d3cc580092cc7a6"
 read_as: "approved_fallback"
-task: "CLE-T-8EYX4B"
+task: "CLE-T-746E1B"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "45a4ec67043de5543255a5f271bee808d49a51f703e8af1cd5904b143522b456"
-etag: "sha256-6f8ac82119d99a8c8eea16995e054cd42bf785fd653575046ea2622e6e34b024"
+mirror_sha256: "4c7c2db5c20b3942535949cc67594538159402ceec4b06f89ebba2d278d4819a"
+etag: "sha256-fd641f5fb15217209d9dd353a853c08fa9bc80cb486e503dc2782080a0965fb9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -117,6 +117,8 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 | `ExecutionsService.toResponseExecution` | 실행 REST 응답(§3.5 의 표면들) |
 | `WebsocketService.emitExecutionEvent`·`emitNodeEvent` | 모든 실행·노드 이벤트 발행(내부 WebSocket wire 와 외부 fanout) |
 | `WebsocketService.emitKbEvent`·`emitBackgroundRunEvent` | 지식 저장소 문서 처리 · Background 본문 실행 이벤트 발행(내부 WebSocket wire 만, fanout 없음, §3.11) |
+| `WebsocketService` 의 `execution.sop_trace` 발행(계획) | SOP 절차 추적 이벤트 발행(내부 WebSocket wire 만, fanout 없음, [실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)) |
+| SOP 절차 추적 조회의 응답 출구(계획) | `GET /api/executions/:executionId/sop-trace`(§3.12) |
 | `toTerminalErrorPayload` | 종결 이벤트의 `error` |
 | `redactThreadForPublic` | 대화 스레드의 공개 표면 |
 | `TriggersService.sanitizeForResponse` | 트리거 REST 응답(§3.10 의 표면들) |
@@ -153,7 +155,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 
 | 하위 문서 | 맡는 것 | 요구사항 |
 |---|---|---|
-| [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md) | 실행·노드 데이터가 나가는 표면(§3.1~§3.9, §3.11: 대화 스레드, AI 응답, 입력 대기·종결 payload, 내부 읽기 경로, 이벤트 발행, 워크플로우 AI 어시스턴트 도구, `nodeOutput` 허용 목록, 설정 에코, 지식 저장소 · Background 채널)과 그 Rationale | 없음 |
+| [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md) | 실행·노드 데이터가 나가는 표면(§3.1~§3.9, §3.11, §3.12: 대화 스레드, AI 응답, 입력 대기·종결 payload, 내부 읽기 경로, 이벤트 발행, 워크플로우 AI 어시스턴트 도구, `nodeOutput` 허용 목록, 설정 에코, 지식 저장소 · Background 채널, SOP 절차 추적)과 그 Rationale | 없음 |
 | [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md) | 트리거 응답의 마지막 오류 마스킹(§3.10), 알림 URL 의 userinfo 가림, 알려진 비밀 치환과의 관계, 규칙 5 의 예외와 그 Rationale | 없음 |
 | [응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계](CLE-API-EGRESS-PIPELINE.md) | 다시 쓰이는 값과 재제출 거부(§4), `llmCalls` strip-only(§5), 호출 순서(§6), 마스커 좌표계(§7), 기계 강제의 한계(§8)와 그 Rationale | 없음 |
 
