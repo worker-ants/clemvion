@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "13531e78d67daaa98e790828c0d595274cde57b22f4629ed512d065728994a6f"
-read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+content_hash: "826b6c5f1f3b80f56d6491f9780f94f630105d0e96e48d9a47a33bce759f5863"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "0a83abf3d14504caceb6efb334eb08e34adaf14a508fbc1a1f75af61c5ac6a16"
-etag: "sha256-65e15d0c0d54d0707321aff9b0eb2c97ee71f2e9bb14c3c885a8ddf4a084015a"
+mirror_sha256: "3c8de23e6de8c8743000cce12e05b4c3833af997d1170e55400ec70530baf0b1"
+etag: "sha256-5363d18d97489594adbfdc1a836fa01347748d31a9f3f998f818104d4eea5b42"
 ---
 ## 개요
 
@@ -206,8 +206,10 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/llm/sop-llm.config.ts` `SOP_LLM_CALL_TIMEOUT_MS`
 - `codebase/backend/src/modules/sop/llm/sop-llm.adapter.factory.ts` · `sop-llm.module.ts` Nest 연결
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `callLlm`(턴당 LLM 호출 수, 추적 `llm` 이벤트)
+- `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성)
+- `codebase/backend/src/modules/sop/runner/sop-select.ts` 후보 추리기의 `embedding_mismatch` · `embedding_failed`
 
-안내 문서 검색(「응답 작성」의 안내 문서, 「임베딩을 쓸 수 없을 때」)은 아직 구현 위치가 없다.
+안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있다.
 
 ## Rationale
 
