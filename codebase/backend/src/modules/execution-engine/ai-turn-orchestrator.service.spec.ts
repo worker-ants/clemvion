@@ -2002,6 +2002,111 @@ describe('AiTurnOrchestrator', () => {
         expect(traceOrder()).toBeLessThan(nodeCompletedOrder());
       });
 
+      describe('재개 턴 에러의 실패 마감 (CLE-EXEC-STATE-TURNFAIL 「보내는 이벤트」)', () => {
+        const ERROR_MESSAGE = 'SOP turn failed: LLM call failed (rate_limit).';
+        const nodeFailedOrder = () =>
+          orderOf(
+            mockEventEmitter.emitNode,
+            (c) => c[2] === 'execution.node.failed',
+          );
+        const turnErrorWithTrace = (hasReply: boolean) =>
+          attachTurnErrorOutput(
+            Object.assign(new Error(ERROR_MESSAGE), { code: 'LLM_RATE_LIMIT' }),
+            {
+              output: {
+                config: {},
+                output: {
+                  result: {
+                    message: '잠시 뒤 다시 보내 주세요.',
+                    turnCount: 1,
+                    messages: [],
+                  },
+                  error: { code: 'LLM_RATE_LIMIT', message: ERROR_MESSAGE },
+                },
+                meta: {},
+                port: 'error',
+                status: 'ended',
+                _sopTraceRows: [
+                  {
+                    ...FULL_ROW,
+                    type: 'error',
+                    data: { code: 'LLM_RATE_LIMIT' },
+                  },
+                  { ...FULL_ROW, type: 'node_end', caseId: null, data: {} },
+                ],
+              },
+              hasReply,
+            },
+          );
+
+        it('응답을 실은 턴 에러는 커밋 뒤 응답 → 추적(error · node_end) → 노드 실패 순서로 보낸다', async () => {
+          register({
+            processMultiTurnMessage: jest
+              .fn()
+              .mockRejectedValue(turnErrorWithTrace(true)),
+          });
+          commitFinalizeWrites();
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toThrow(ERROR_MESSAGE);
+
+          expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+          const payload = mockEventEmitter.emitSopTrace.mock.calls[0][1] as {
+            nodeExecutionId: string;
+            events: Array<{ id: number; type: string }>;
+          };
+          expect(payload.nodeExecutionId).toBe('ne-sop');
+          expect(payload.events.map((e) => [e.id, e.type])).toEqual([
+            [41, 'error'],
+            [42, 'node_end'],
+          ]);
+          const lockOrder = driver.tryLockActiveExecutionAndSaveNodeExec.mock
+            .invocationCallOrder[0] as number;
+          expect(execOrder(ExecutionEventType.AI_MESSAGE)).toBeGreaterThan(
+            lockOrder,
+          );
+          expect(traceOrder()).toBeGreaterThan(
+            execOrder(ExecutionEventType.AI_MESSAGE),
+          );
+          expect(traceOrder()).toBeLessThan(nodeFailedOrder());
+        });
+
+        it('응답이 없는 턴 에러도 저장한 추적은 노드 실패 앞에 보낸다', async () => {
+          register({
+            processMultiTurnMessage: jest
+              .fn()
+              .mockRejectedValue(turnErrorWithTrace(false)),
+          });
+          commitFinalizeWrites();
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toThrow(ERROR_MESSAGE);
+
+          expect(aiMessageCalls()).toHaveLength(0);
+          expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+          expect(traceOrder()).toBeLessThan(nodeFailedOrder());
+        });
+
+        it('실패 마감이 동시 중지에 막히면 추적을 보내지 않는다', async () => {
+          register({
+            processMultiTurnMessage: jest
+              .fn()
+              .mockRejectedValue(turnErrorWithTrace(true)),
+          });
+          driver.tryLockActiveExecutionAndSaveNodeExec.mockResolvedValueOnce(
+            false,
+          );
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toBeInstanceOf(ExecutionCancelledError);
+          expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+          expect(nodeFailedOrder()).toBe(-1);
+        });
+      });
+
       it('쓰기가 돌지 않았으면(기록 없는 턴) 보내지 않는다', async () => {
         register({
           processMultiTurnMessage: jest
