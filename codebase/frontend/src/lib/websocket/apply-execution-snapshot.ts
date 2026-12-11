@@ -5,6 +5,7 @@ import {
   useExecutionStore,
   type NodeExecutionStatus,
 } from "../stores/execution-store";
+import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
 import { SOP_AGENT_NODE_TYPE } from "../node-definitions/node-types";
@@ -196,11 +197,7 @@ export function applyExecutionSnapshot(
     }
     // Execution already resumed before we joined — reconcile local state.
     const { waitingInteractionType: wit } = useExecutionStore.getState();
-    if (
-      wit === "ai_conversation" ||
-      wit === "ai_form_render" ||
-      wit === "sop_confirmation"
-    ) {
+    if (isMultiTurnInteractionType(wit)) {
       resumeFromConversation();
     } else if (wit === "buttons") {
       resumeFromButtons();
@@ -275,11 +272,7 @@ export function applyExecutionSnapshot(
         (raw.type === "form" ? "form" : undefined) ??
         inferInteractionTypeFromNodeType(fallbackNodeType);
 
-      if (
-        interactionType === "ai_conversation" ||
-        interactionType === "ai_form_render" ||
-        interactionType === "sop_confirmation"
-      ) {
+      if (isMultiTurnInteractionType(interactionType)) {
         // D6 (2026-05-17) — multi-turn 대화 상태(`message` / `turnCount` /
         // `maxTurns` / `messages`)는 structured envelope 의 `output.result.*`
         // 에 있고, handler config (model, systemPrompt, mode, ...) 는
@@ -508,11 +501,7 @@ function isAiConversationWaiting(
 } {
   if (!waitingNode?.outputData) return false;
   const { waitingInteractionType } = useExecutionStore.getState();
-  return (
-    waitingInteractionType === "ai_conversation" ||
-    waitingInteractionType === "ai_form_render" ||
-    waitingInteractionType === "sop_confirmation"
-  );
+  return isMultiTurnInteractionType(waitingInteractionType);
 }
 
 /** 대화 항목 중 사용자 · AI 메시지 수. 서버 확인을 기다리는 보낸 메시지 항목은 세지 않는다. */

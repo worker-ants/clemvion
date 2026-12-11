@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   applyExecutionSnapshot,
+  buildConvConfigFromStructured,
   isNodeWaitingForInput,
   isAiResumedWaitingEnvelope,
   isTerminalServerExecutionStatus,
@@ -2182,5 +2183,59 @@ describe("applyExecutionSnapshot — SOP 확인 카드 대기 hydration", () => 
     );
 
     expect(useExecutionStore.getState().conversationMessages).toHaveLength(2);
+  });
+});
+
+describe("buildConvConfigFromStructured — SOP 확인 카드 · 선택지 병합", () => {
+  const CARDS = [{ caseId: "c1", actionId: "a1", version: 1 }];
+  const CHOICES = [{ caseId: "c2", options: [] }];
+
+  it("result 가 없어도 저장 출력의 conversationConfig 카드 · 선택지를 옮긴다", () => {
+    const merged = buildConvConfigFromStructured({
+      config: { model: "m" },
+      conversationConfig: {
+        pendingConfirmations: CARDS,
+        pendingChoices: CHOICES,
+        other: "x",
+      },
+    });
+    expect(merged).toEqual({
+      model: "m",
+      pendingConfirmations: CARDS,
+      pendingChoices: CHOICES,
+    });
+  });
+
+  it("값이 null 이어도 키가 있으면 그대로 옮겨 handler config 값을 덮는다", () => {
+    const merged = buildConvConfigFromStructured({
+      config: { pendingConfirmations: CARDS },
+      conversationConfig: { pendingConfirmations: null },
+    });
+    expect(merged.pendingConfirmations).toBeNull();
+    expect("pendingChoices" in merged).toBe(false);
+  });
+
+  it("conversationConfig 가 객체가 아니면 무시한다", () => {
+    for (const bad of ["text", 3, null]) {
+      const merged = buildConvConfigFromStructured({
+        config: { model: "m" },
+        conversationConfig: bad,
+      });
+      expect(merged).toEqual({ model: "m" });
+    }
+  });
+
+  it("output.result 의 대화 상태와 카드가 함께 병합된다", () => {
+    const merged = buildConvConfigFromStructured({
+      config: { model: "m", maxTurns: 5 },
+      output: { result: { turnCount: 2, maxTurns: 9 } },
+      conversationConfig: { pendingChoices: CHOICES },
+    });
+    expect(merged).toEqual({
+      model: "m",
+      turnCount: 2,
+      maxTurns: 9,
+      pendingChoices: CHOICES,
+    });
   });
 });

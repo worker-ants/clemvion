@@ -269,4 +269,104 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
       "Cancel",
     );
   });
+
+  it("참거짓 값은 선택 상자로 고치고 바꾼 값만 보낸다", () => {
+    const card = {
+      ...CARD,
+      values: [
+        {
+          name: "notify",
+          label: "알림 여부",
+          value: true,
+          source: "user",
+          aiGenerated: false,
+          needsCheck: false,
+          editable: true,
+        },
+      ],
+    };
+    const { onRespond } = renderPrompts({
+      conversationConfig: { pendingConfirmations: [card] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    const select = screen.getByRole("combobox", { name: "알림 여부" });
+    expect(select).toHaveValue("true");
+    fireEvent.change(select, { target: { value: "false" } });
+    fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
+    expect(onRespond).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: "modify", changes: { notify: false } }),
+      "수정",
+    );
+  });
+
+  it("JSON 값은 글 상자로 고치고 형식이 틀리면 안내하며 보내기를 잠근다", () => {
+    const card = {
+      ...CARD,
+      values: [
+        {
+          name: "address",
+          label: "주소",
+          value: { city: "서울" },
+          source: "user",
+          aiGenerated: false,
+          needsCheck: false,
+          editable: true,
+        },
+      ],
+    };
+    const { onRespond } = renderPrompts({
+      conversationConfig: { pendingConfirmations: [card] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    const box = screen.getByRole("textbox", { name: "주소" });
+    fireEvent.change(box, { target: { value: "{ city:" } });
+    expect(screen.getByText("JSON 형식이 맞지 않습니다.")).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "변경 내용 보내기" });
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(box, { target: { value: '{"city":"부산"}' } });
+    expect(screen.queryByText("JSON 형식이 맞지 않습니다.")).not.toBeInTheDocument();
+    fireEvent.click(submit);
+    expect(onRespond).toHaveBeenCalledWith(
+      expect.objectContaining({ changes: { address: { city: "부산" } } }),
+      "수정",
+    );
+  });
+
+  it("같은 요청 건이 새 버전 카드를 내면 수정 중이던 글을 버린다", () => {
+    const { rerender } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "고치는 중" },
+    });
+    rerender(
+      <SopPendingPrompts
+        conversationConfig={{ pendingConfirmations: [{ ...CARD, version: 3 }] }}
+        isDisabled={false}
+        onRespond={vi.fn()}
+        onChoose={vi.fn(() => true)}
+      />,
+    );
+    expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "확정" })).toBeInTheDocument();
+  });
+
+  it("수정 중에 AI 응답을 기다리게 되면 변경 내용 보내기를 잠근다", () => {
+    const onRespond = vi.fn();
+    const props = {
+      conversationConfig: { pendingConfirmations: [CARD] },
+      onRespond,
+      onChoose: vi.fn(() => true),
+    };
+    const { rerender } = render(<SopPendingPrompts {...props} isDisabled={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "배송 지연" },
+    });
+    const submit = screen.getByRole("button", { name: "변경 내용 보내기" });
+    expect(submit).toBeEnabled();
+    rerender(<SopPendingPrompts {...props} isDisabled={true} />);
+    expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
+    expect(onRespond).not.toHaveBeenCalled();
+  });
 });

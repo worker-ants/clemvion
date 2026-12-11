@@ -86,3 +86,13 @@ export const MULTI_TURN_INTERACTION_TYPES: ReadonlySet<string> = new Set(
     .filter(([, isMultiTurn]) => isMultiTurn)
     .map(([type]) => type),
 );
+
+/**
+ * 대기 유형이 multi-turn 대화(`ai_conversation` · `ai_form_render` · `sop_confirmation`)인지.
+ * 호출부가 유형을 OR 로 늘어놓지 않고 이 술어를 쓰게 해 새 값이 생겨도 한 곳만 고친다.
+ */
+export function isMultiTurnInteractionType(
+  type: string | null | undefined,
+): boolean {
+  return type != null && MULTI_TURN_INTERACTION_TYPES.has(type);
+}

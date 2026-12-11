@@ -2,6 +2,7 @@ import {
   useExecutionStore,
   selectPendingFormToolCallId,
 } from "@/lib/stores/execution-store";
+import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 
 /**
  * `ResultDetail` 의 store 파생 입력(waiting selector·resume 콜백·타입별 대기 플래그)을
@@ -57,9 +58,7 @@ export function useResultDetailWaiting() {
     isWaitingButtons: isSelectedWaiting && waitingInteractionType === "buttons",
     isWaitingConversation:
       isSelectedWaiting &&
-      (waitingInteractionType === "ai_conversation" ||
-        waitingInteractionType === "ai_form_render" ||
-        waitingInteractionType === "sop_confirmation"),
+      isMultiTurnInteractionType(waitingInteractionType),
   });
 
   return {

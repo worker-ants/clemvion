@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import {
@@ -319,11 +320,7 @@ export function useExecutionEvents({
         );
       }
 
-      if (
-        interactionType === "ai_conversation" ||
-        interactionType === "ai_form_render" ||
-        interactionType === "sop_confirmation"
-      ) {
+      if (isMultiTurnInteractionType(interactionType)) {
         // ai_form_render shares the conversation timeline hydration path —
         // the form's preview rides as the last `ai_assistant` turn's
         // `presentations[type:'form']` and AssistantPresentationsBlock

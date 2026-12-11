@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -318,9 +319,7 @@ export function RunResultsDrawer() {
   // `ai_conversation` 의 하위 상태라 여기에 넣는다.
   const isLiveConversation =
     status === "waiting_for_input" &&
-    (waitingInteractionType === "ai_conversation" ||
-      waitingInteractionType === "ai_form_render" ||
-      waitingInteractionType === "sop_confirmation");
+    isMultiTurnInteractionType(waitingInteractionType);
   return (
     <div
       data-run-results-drawer
