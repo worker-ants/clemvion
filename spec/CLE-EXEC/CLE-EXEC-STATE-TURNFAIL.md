@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "57e789443810bcde200c9cbf5bc1be9c5518a62a9b5497a0b499aaf0529cedac"
+content_hash: "007570c513c6d954796a5199ffdcc0e2bfd8a2150a43a036cea672f34e8e14c7"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-2S9SVW"
 source_paths: []
-mirror_sha256: "002f182ccf3d8d65de228e2861e7ba217ad3cc86c4d8aab80261b14fe80c61b5"
-etag: "sha256-85ea793745704e351a7910705a4c9cb5d3cac5e0a6e6829aba7c144de26199df"
+mirror_sha256: "a1b9132a650b89288251987870f7612956d8f953d0db2c589e5345eb1a979fff"
+etag: "sha256-d0b09473a58276b8ebbc9e3aa13747e5b7d4746a2b2d1c177e1c81486b8ce9f7"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ sequenceDiagram
   E->>DB: 턴 끝 기록 저장(SOP 추적 이벤트)
   E->>DB: COMMIT
   E->>WS: execution.ai_message(응답이 있을 때)
-  E->>WS: execution.sop_trace(추적을 저장했을 때)
+  E->>WS: execution.sop_trace(추적을 저장했을 때) (미구현)
   E->>WS: execution.node.failed
   E->>DB: 실행 failed 조건부 UPDATE
   E->>WS: execution.failed
@@ -69,7 +69,7 @@ sequenceDiagram
 | 순서 | 이벤트 | 보내는 때 | 내용 |
 | --- | --- | --- | --- |
 | 1 | `execution.ai_message` | 턴 에러에 응답이 있을 때 | 정상 턴 끝과 같은 모양이다. `message` 는 그 응답이고 `messages` 는 응답을 마지막 항목으로 담은 대화 스냅샷이다. `llmCalls` 는 그 턴의 LLM 호출 기록이다 |
-| 2 | `execution.sop_trace` | 추적 이벤트를 저장했을 때 | 이 트랜잭션에서 커밋한 추적 이벤트 묶음 |
+| 2 | `execution.sop_trace` (미구현) | 추적 이벤트를 저장했을 때 | 이 트랜잭션에서 커밋한 추적 이벤트 묶음 |
 | 3 | `execution.node.failed` | 늘 | `error` 는 메시지 문자열이고 `output` 은 에러 출력 래퍼다 |
 | 4 | `execution.failed` | 실행 마감이 적용됐을 때 | 실행의 에러 |
 
@@ -93,10 +93,11 @@ sequenceDiagram
 
 ## 구현 위치
 
-- 턴 에러 처리와 노드 마감: `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 의 `handleAiTurnError`, `finalizeAiNode`
+- 턴 에러 처리와 노드 마감: `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 의 `handleAiTurnError`(핸들러가 준비한 에러 출력이 있으면 그것을 쓰고 없으면 `endMultiTurnConversation` 으로 만든다), `finalizeAiNode`(턴 끝 기록을 실패 마감 트랜잭션에 쓰고 커밋 뒤 `execution.ai_message` → `execution.node.failed` 순서로 보낸다), 응답 이벤트를 만드는 `finalAiMessageEmitter`
 - 실패 마감 트랜잭션: 같은 폴더 `execution-engine.service.ts` 의 `tryLockActiveExecutionAndSaveNodeExec`
 - 실행 마감: 같은 파일의 `finalizeFailedExecution`
-- 아직 없는 것: 응답이 있는 턴 에러의 `execution.ai_message` 발행, 턴 끝 기록의 저장과 `execution.sop_trace` 발행. 지금 `finalizeAiNode` 는 `execution.node.failed` 만 보낸다.
+- 핸들러가 준비한 턴 에러 출력: `codebase/backend/src/nodes/core/turn-error-output.ts` 의 `attachTurnErrorOutput` · `turnErrorOutputOf`
+- 아직 없는 것: `execution.sop_trace` 발행. 지금 실패 마감은 추적 이벤트를 저장만 하고 보내지 않는다.
 
 ## Rationale
 

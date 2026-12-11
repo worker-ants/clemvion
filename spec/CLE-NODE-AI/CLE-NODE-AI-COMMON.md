@@ -2,21 +2,21 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "702d56d3f691db7b2aa6602c0c21cae35009224135e28c24eb09a9b063b7b1e1"
+content_hash: "4ec68386eb2991e019d72d45f8d0acdf85a318212d07d89bb7e5c825a1883cd0"
 read_as: "approved_fallback"
-task: "CLE-T-TV2VAP"
+task: "CLE-T-2S9SVW"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "344b23dde56b822c01c80261dd77178bb3d66e7d350c93343116c316c108c819"
-etag: "sha256-cdd1e03ba826b070bf2c469a0541f03401788fadac3a51278de7d9b9727a79fd"
+mirror_sha256: "1490a4f6c44cbf3002a517fa1c4c690319fc1344e3b06c4900d5c2e050604ca3"
+etag: "sha256-2f5d0fa27679a0025395ac83a64fbdc778a525ad7d20fd82aa81629a9d4de435"
 ---
-> 구현 상태: 구현됨 (캔버스 요약 일부 미구현. SOP 에이전트 노드는 부분 구현으로 등록 · 설정 · 저장 검증만 있고 실행은 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (캔버스 요약 일부 미구현. SOP 에이전트 노드는 부분 구현이다. 실행(첫 진입 · 재개 턴 · 에러 · 재시도 마감)은 구현했고 확인 카드 · 선택지와 「절차 추적」 탭은 미구현이다. 자세한 구현 상태는 [SOP 에이전트 노드](CLE-NODE-SOP.md)에 있다) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -157,7 +157,7 @@ AI 영역의 기술 결정과 비기능 요구사항이다. 자세한 규칙은 
 
 | ID | 요구사항 | 기준 | 소유 문서 |
 |----|----------|------|-----------|
-| NF-AI-01 | LLM API 호출 타임아웃 | 호출 경로마다 다르다. `timeoutMs` 를 주지 않은 `chat` 호출에는 `LlmService.chat` 기본값 10분이 걸린다. 옛 공통 기준 120초는 두지 않는다. 경로별 값은 [LLM 호출 경로별 타임아웃](#llm-호출-경로별-타임아웃) | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md), [AI 에이전트 노드](CLE-NODE-AGENT.md) |
+| NF-AI-01 | LLM API 호출 타임아웃 | 호출 경로마다 다르다. 경로별 값은 [LLM 호출 경로별 타임아웃](#llm-호출-경로별-타임아웃) | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md), [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | NF-AI-02 | 임베딩 처리 속도 | 100 청크/분 이상 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
 | NF-AI-03 | RAG 검색 응답 시간 | 500ms 미만 (청크 1만 개 기준) | [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) |
 | NF-AI-04 | API 키 저장 시 암호화 | AES-256-GCM 필수 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md) |
@@ -175,7 +175,7 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 | AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 실패 분류는 [AI 에이전트 노드의 에러 분류](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 노드가 두 경우의 에러를 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 신호 소스가 없어 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED`. 노드 취소 신호로 끊긴 호출은 여기서 빠진다. `AbortError` 로 던져 노드가 `cancelled` 로 끝난다(규칙 17) | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
-| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성) | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | 턴 처리가 LLM 에러 분류 `timeout` 으로 받는다. 그 에러로 턴이 끝나면 노드는 재시도할 수 있는 `LLM_CALL_FAILED` 를 `error` 포트로 낸다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행과 확인 카드](CLE-NODE-SOP-EXEC.md#에러-코드) |
+| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성) | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | 턴 처리가 LLM 에러 분류 `timeout` 으로 받는다. 그 에러로 턴이 끝나면 노드는 재시도할 수 있는 `LLM_CALL_FAILED` 를 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 보내지 않는다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행과 확인 카드](CLE-NODE-SOP-EXEC.md#에러-코드) |
 | 워크플로우 AI 어시스턴트 턴 | 없음. 스트리밍 호출(`chatStream`)만 쓴다 | 스트림 에러 코드로 턴이 끝난다 | [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) |
 | 문서 임베딩 배치 | 60초 | 그 호출이 실패하고, 일시 에러로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
 | Graph RAG 추출(청크 하나의 `chat`) | 90초 | 그 호출이 실패하고, 일시 에러로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
@@ -216,9 +216,9 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 
 **문제**: NF-AI-01 은 LLM 호출 타임아웃을 120초(스트리밍 제외)로 요구했다. 코드에는 모든 호출에 거는 120초가 없다. AI 에이전트 턴은 앱 기본값 10분을 걸고, 그 밖의 경로는 대부분 `timeoutMs` 를 주지 않아 SDK 요청 타임아웃만 받는다. Google SDK 에는 그 타임아웃도 없다. [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) 는 NF-AI-01 을 근거로 스트리밍 턴에 120초와 `LLM_TIMEOUT` 을 약속했지만, NF-AI-01 은 스트리밍을 빼고 어느 경로도 `LLM_TIMEOUT` 을 내지 않는다.
 
-**결정**: 2026-10-10 에 사람이 문서를 코드에 맞추기로 정했다. 공통 120초 기준을 거두고 호출 경로별 현행 값을 [LLM 호출 경로별 타임아웃](#llm-호출-경로별-타임아웃) 표에 적는다. LLM 타임아웃은 `LLM_TIMEOUT` 코드로 내지 않는다. 이 결정은 문서를 코드에 맞추는 데까지였고 앱 타임아웃이 없는 호출의 상한은 정하지 않았다(2026-10-23 명시). 그 상한은 [2026-11-14 결정](#앱-타임아웃이-없던-호출의-상한을-정한다) 이 정했다.
+**결정**: 2026-10-10 에 사람이 문서를 코드에 맞추기로 정했다. 공통 120초 기준을 거두고 호출 경로별 현행 값을 [LLM 호출 경로별 타임아웃](#llm-호출-경로별-타임아웃) 표에 적는다. LLM 타임아웃은 `LLM_TIMEOUT` 코드로 내지 않는다. 이 결정은 문서를 코드에 맞추는 데까지였고 앱 타임아웃이 없는 호출의 상한은 정하지 않았다. 그 상한은 [2026-11-14 결정](#앱-타임아웃이-없던-호출의-상한을-정한다) 이 정했다.
 
-- 기각: AI 에이전트의 앱 기본값 10분을 120초로 낮추는 안. 처음에는 큰 출력이나 extended thinking 처럼 정상이지만 오래 걸리는 생성이 끊긴다는 이유를 적었다. 그런데 OpenAI 계열과 Anthropic 은 SDK 가 이미 요청마다 약 120초를 건다. 에이전트의 `chat` 은 비스트리밍이라 응답 헤더가 생성이 끝난 뒤에 오므로, 이 네 프로바이더의 긴 생성은 지금도 SDK 쪽에서 약 120초에 끊긴다. 120초로 낮췄을 때 달라지는 것은 SDK 타임아웃이 없는 Google 과, SDK 가 타임아웃 난 요청을 다시 보내며 늘어나는 누적 시간이다. 긴 생성이 끊긴다는 이유는 Google 에만 맞는다(2026-10-23 정정). 지금 10분을 유지하는 근거는 문서를 코드에 맞춘다는 2026-10-10 결정이다. 2026-11-14 에 상한을 다시 정할 때도 AI 에이전트의 10분은 그대로 두었다([2026-11-14 결정](#앱-타임아웃이-없던-호출의-상한을-정한다)). AI 에이전트 턴에 10분을 둔 근거는 [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 Rationale 에 있다.
+- 기각: AI 에이전트의 앱 기본값 10분을 120초로 낮추는 안. 처음에는 큰 출력이나 extended thinking 처럼 정상이지만 오래 걸리는 생성이 끊긴다는 이유를 적었다. 그런데 OpenAI 계열과 Anthropic 은 SDK 가 이미 요청마다 약 120초를 건다. 에이전트의 `chat` 은 비스트리밍이라 응답 헤더가 생성이 끝난 뒤에 오므로, 이 네 프로바이더의 긴 생성은 지금도 SDK 쪽에서 약 120초에 끊긴다. 120초로 낮췄을 때 달라지는 것은 SDK 타임아웃이 없는 Google 과, SDK 가 타임아웃 난 요청을 다시 보내며 늘어나는 누적 시간이다. 긴 생성이 끊긴다는 이유는 Google 에만 맞는다. 지금 10분을 유지하는 근거는 문서를 코드에 맞춘다는 2026-10-10 결정이다. 2026-11-14 에 상한을 다시 정할 때도 AI 에이전트의 10분은 그대로 두었다([2026-11-14 결정](#앱-타임아웃이-없던-호출의-상한을-정한다)). AI 에이전트 턴에 10분을 둔 근거는 [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 Rationale 에 있다.
 - 기각: 어시스턴트의 스트리밍 턴에 앱 타임아웃을 두는 안. 턴 전체에 한도를 걸면 길지만 정상인 응답도 끊긴다. 토큰이 멈춘 것만 잡는 유휴 감지는 이번 결정에서 검토하지 않았다. 2026-11-14 에 감지하지 않기로 정했다([2026-11-14 결정](#앱-타임아웃이-없던-호출의-상한을-정한다)).
 
 ### 앱 타임아웃이 없던 호출의 상한을 정한다
@@ -255,4 +255,4 @@ SOP 에이전트 노드를 AI 노드에 넣고 따르지 않는 규칙을 「SOP
 
 ### 임베딩 처리를 in-process 에서 큐로 바꾼 이력
 
-AI 제품 정의는 처음에 임베딩을 in-process 비동기로 처리하기로 했다(초기 단순화, 나중에 BullMQ 로 바꿀 수 있음). 지금은 BullMQ `document-embedding` 큐로 처리한다. 자세한 결정은 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) 에 있다.
+처음에는 in-process 비동기였고 지금은 BullMQ `document-embedding` 큐로 처리한다. 자세한 결정은 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) 에 있다.

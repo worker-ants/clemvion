@@ -2,25 +2,25 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 2
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "c5fd1c46e5fcb5eab64f83b37631e8c51e18bb5f8133a7828e932eec6e74d4c1"
+content_hash: "705344567728a20c7cf55860e8d1d50ac3ba12f90b5187a6185d957f790ea051"
 read_as: "approved_fallback"
-task: "CLE-T-KYPH36"
+task: "CLE-T-2S9SVW"
 source_paths: []
-mirror_sha256: "b1abe7d46ca17c9dd1516440cb5819714123f3dce0d526749eb7cd96817b189c"
-etag: "sha256-8cb4c4689f8c983219db3279dd8aa73de25934f8448f6f94b57014b908066302"
+mirror_sha256: "c428e5aefc66f0ef8751eaad0d9823fe552a74c385b70ad8362f8e54e5d8d86b"
+etag: "sha256-e45f8a352d984ec77c58090175cb72a7b0073bad7d6d50a32377489db99f0900"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
 ## 개요
 
-이 문서는 [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md) 의 하위 문서로 AI 에이전트 멀티턴의 턴 진행 이벤트(`execution.ai_message`, `execution.user_message`, 도구 호출 이벤트), 라이브 신호의 맞춤, 메시지 출처 표시 `messages[].source` 를 정한다.
+이 문서는 [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md) 의 하위 문서로 AI 에이전트 멀티턴의 턴 진행 이벤트(`execution.ai_message`, `execution.user_message`, 도구 호출 이벤트), 라이브 신호의 맞춤, 메시지 출처 표시 `messages[].source` 를 정한다. SOP 에이전트 노드도 두 메시지 이벤트를 같은 형태로 보낸다. 도구 호출 이벤트는 보내지 않는다.
 
 ## 4. AI 대화 턴 이벤트
 
@@ -28,7 +28,9 @@ etag: "sha256-8cb4c4689f8c983219db3279dd8aa73de25934f8448f6f94b57014b908066302"
 
 ### 4.1 AI 응답 이벤트 (`execution.ai_message`)
 
-서버가 LLM 응답을 처리한 뒤 보내는 이벤트다. 종료 조건을 채우지 못하면 `execution.waiting_for_input` 이 다시 나간다. 입력 대기로 이어지는 진행 중 발행과 대화 종료 뒤 최종 발행 두 분기가 같은 형태로 직렬화한다.
+서버가 LLM 응답을 처리한 뒤 보내는 이벤트다. 종료 조건을 채우지 못하면 `execution.waiting_for_input` 이 다시 나간다. 입력 대기로 이어지는 진행 중 발행과 대화 종료 뒤 최종 발행 두 분기가 같은 형태로 직렬화한다. 재개 턴이 에러로 끝나며 고정 안내를 낼 때도 같은 형태로 보낸다. 이때는 `execution.waiting_for_input` 대신 `execution.node.failed` 와 `execution.failed` 가 뒤따른다. 순서와 조건은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#보내는-이벤트)에 있다.
+
+SOP 에이전트 노드는 응답이 있는 턴마다 한 번 보낸다. `presentations` 는 싣지 않는다. `messages[].source` 는 모두 `live` 이고 `metadata.model` 은 판단용 모델이다. 보내는 때와 값의 정본은 [SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)와 [SOP 에이전트 노드 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
@@ -38,7 +40,7 @@ etag: "sha256-8cb4c4689f8c983219db3279dd8aa73de25934f8448f6f94b57014b908066302"
 | `turnCount` | number | 지금까지의 user → assistant 사이클 수 |
 | `messages` | object[] | system 을 뺀 user·assistant·tool 메시지 권위 스냅샷 |
 | `messages[].source` | `'live' \| 'injected'` | 메시지 출처 표시(전송 출처 표시). `live` 는 이번 발행을 일으킨 AI 노드가 직접 처리·생성한 메시지, `injected` 는 대화 스레드 자동 주입으로 앞에 붙은 맥락 메시지다. 디버깅 타임라인의 턴 매칭이 백엔드 `turnCount` 와 맞으려면 필요하다. 정의는 §4.6 |
-| `metadata.model` | string? | 마지막 호출에 쓴 모델 식별자 |
+| `metadata.model` | string? | 마지막 호출에 쓴 모델 식별자. SOP 에이전트는 마지막 호출이 응답 작성용 모델이어도 판단용 모델을 싣는다. 이때 `inputTokens` · `outputTokens` 는 두 모델 호출을 모두 더한다([AI 노드 공통 — 출력 · 에러 · 토큰 회계 「토큰 회계」](../CLE-NODE-AI/CLE-NODE-AI-COMMON-OUTPUT.md#토큰-회계)) |
 | `metadata.inputTokens` | number? | **대화 전체 누적** 입력 토큰(그 턴 단독 아님) |
 | `metadata.outputTokens` | number? | **대화 전체 누적** 출력 토큰 |
 | `llmCalls` | object[]? | 그 턴에 생긴 모든 LLM 호출(도구 루프 포함). 디버깅 타임라인의 응답·요청·LLM 사용량 탭이 어시스턴트 메시지 단위로 맞추는 데 쓴다 |
@@ -83,6 +85,8 @@ etag: "sha256-8cb4c4689f8c983219db3279dd8aa73de25934f8448f6f94b57014b908066302"
 ### 4.2 사용자 발화 조기 노출 이벤트 (`execution.user_message`)
 
 엔진이 사용자 메시지를 받아 멀티턴 노드를 재개하는 시점([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 `message_received` 재개 tick, **다음 턴 LLM 호출 전**)에 1회 보낸다. 사용자 발화가 AI 응답 생성 전에 라이브 대화 화면에 바로 보이게 하는 것이 목적이다. WebSocket `submit_message` 와 채널 텍스트 인바운드(Telegram 등)가 함께 지나는 재개 관문에서 보내므로 채널에서 온 메시지도 자동으로 덮인다.
+
+SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보낸다. 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다. 정본은 [SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|

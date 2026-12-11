@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "d8eb93560ec65fc33188a39551937984123f5b95fe5f6cc1402905d7b898d29c"
+content_hash: "c715be274b33b476c5280592cb9c64f0acc37a2cf0a47fe90cae9642939067f6"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "90805fb6938c04cca3d33259f3249fa38b8286e76ee7484ac276435367d6cffe"
-etag: "sha256-159c2066cd86f91e9df25dae7443cf18a5dd9c4eb6e62500cc1bc3bcac0df8ac"
+mirror_sha256: "550df9d812d155e6f78f32c6fa7bf1f7f23029ef179a8ab1d72ac225ebd3e78d"
+etag: "sha256-a8d2e6696d0e2d2ac0c4d50209d14d1a85e2045518adf37465c51f6057654615"
 ---
 ## 개요
 
@@ -111,7 +111,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | --- | --- | --- |
 | `execution.user_message` | 메시지로 재개할 때 runner 를 부르기 전. 엔진의 재개 관문이 보낸다 | 고객 메시지. 선택지 버튼도 문구를 메시지로 보내므로 같다. 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다 |
 | `execution.ai_message` | 응답이 있는 턴이 끝날 때 한 번. 대기 · 포트 · `error` 모두 | `message` 는 그 턴의 응답, `messages` 는 대화 스냅샷이다. `source` 는 모두 `live` 다. 이 노드는 대화 스레드를 앞에 주입하지 않는다. `metadata.model` 은 판단용 모델, `llmCalls` 는 그 턴의 LLM 호출 기록이다. `presentations` 는 없다 |
-| `execution.sop_trace` | 추적 이벤트를 저장한 턴마다 한 번. 대화 종료의 `node_end` 도 포함 | 그 턴의 추적 이벤트 묶음. 내부 WebSocket 전용이다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달)) |
+| `execution.sop_trace` | 추적 이벤트를 저장한 턴마다 한 번. 대화 종료의 `node_end` 도 포함 (미구현) | 그 턴의 추적 이벤트 묶음. 내부 WebSocket 전용이다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달)) |
 
 - `execution.tool_call_started` · `execution.tool_call_completed` 는 보내지 않는다. 도구 호출은 `execution.sop_trace` 의 `tool_call` 이벤트로만 보인다.
 - 웹채팅은 SSE 의 `execution.ai_message` 로 응답을 보이고 확인 카드 · 선택지는 `execution.waiting_for_input` 으로 받는다. `llmCalls` 는 외부 표면에서 빠진다.
@@ -135,7 +135,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 ## 재시도
 
 - 재개 턴이 재시도할 수 있는 에러로 끝나면 턴 전 상태와 그 턴의 입력을 `_retryState` 로 남긴다. 노드 실행과 실행은 `failed` 로 끝난다. AI 에이전트 노드와 같은 규칙이다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md)).
-- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. 남긴 지 60분이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다.
+- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. `_retryState` 의 만료 시각이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다. 만료 시각은 [WS 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)의 TTL 을 따른다(기본 60분, `AI_RETRY_STATE_TTL_MINUTES`).
 - 다시 돌린 턴의 생성 · 수정 호출은 같은 실행 키를 쓴다. 중복 실행은 실행기가 막는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 
 ## 에러 코드
@@ -174,7 +174,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | 추적 이벤트 `tool_call` | 호출마다 분류 · 코드 · 소유자 확인 · 외부 호출 기록. 「절차 추적」 탭이 보여 준다 |
 
 - 코드 목록과 분류는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드)가 정본이다. 메시지는 코드마다 정한 고정 문장이고 외부 응답 원문은 싣지 않는다.
-- 화면은 다른 에러 코드처럼 `code` 를 키로 한국어 표기를 찾는다. 카탈로그 등록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에서 한다.
+- 코드별 한국어 화면 표기는 아직 없다(미구현). 카탈로그 등록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에서 한다.
 - `not_found` 는 없는 대상과 남의 대상을 가리지 않는다. 처리 넘김 출력에도 `owner` · `calls` 는 싣지 않는다. 둘은 추적 이벤트에만 있다.
 
 ## 시간 한도와 취소
