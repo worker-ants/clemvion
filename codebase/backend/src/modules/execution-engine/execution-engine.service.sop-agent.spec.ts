@@ -668,6 +668,10 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
     });
 
     describe('카드 응답 명령 경계 검증 (REQ-SOPNODE-029)', () => {
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
       function armWaitingSop(interactionType: string): void {
         h.waitingRawRows = [
           {
@@ -689,14 +693,16 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
         '%s 대기에서 형식이 틀린 카드 응답은 publish 전에 VALIDATION_ERROR 로 거부한다',
         async (interactionType) => {
           armWaitingSop(interactionType);
-          const publish = jest.spyOn(
-            (
-              service as unknown as {
-                continuationBus: { publish: () => unknown };
-              }
-            ).continuationBus,
-            'publish',
-          );
+          const publish = jest
+            .spyOn(
+              (
+                service as unknown as {
+                  continuationBus: { publish: () => unknown };
+                }
+              ).continuationBus,
+              'publish',
+            )
+            .mockResolvedValue('job-0');
 
           const err = (await service
             .continueExecution(executionId, {
