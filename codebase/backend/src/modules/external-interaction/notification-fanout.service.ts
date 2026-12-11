@@ -17,6 +17,7 @@ import {
   expectedCommandsFor,
   type NotificationInteractionBlock,
 } from './interaction-block';
+import { toExternalWaitingEvent } from './external-interaction-type';
 
 const TERMINAL_EVENTS = new Set<string>([
   'execution.completed',
@@ -90,8 +91,11 @@ export class NotificationFanout implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async handle(event: ExecutionChannelEvent): Promise<void> {
-    if (!FANOUT_EVENTS.has(event.eventType)) return;
+  private async handle(received: ExecutionChannelEvent): Promise<void> {
+    if (!FANOUT_EVENTS.has(received.eventType)) return;
+    // 외부로 나가는 대기 표면은 세 값이다. SOP 확인 카드 대기는 `ai_conversation` 으로 합친 사본을 보낸다.
+    // `expectedCommands` 도 합친 값으로 정한다(CLE-EIA-NOTIFY-EVENTS).
+    const event = toExternalWaitingEvent(received);
     // [Spec EIA §3.3 EIA-AU-04] terminal event 시 해당 execution 의 iext jti 를 즉시 blacklist.
     // spec 은 종료 시 토큰을 **무조건** invalidate 하도록 요구하므로 (triggerId / notification
     // config 조건 없음), 아래 notification fanout 게이트의 early return 보다 반드시 먼저, 그리고

@@ -185,6 +185,40 @@ const TRIGGER_3 = '33333333-3333-4333-8333-333333333333';
 // 담당한다. 본 파일의 'payload passthrough' 테스트는 어댑터가 payload 를 변형하지
 // 않음(변형하면 strip 이 우회될 수 있음)을 보장한다.
 
+/** SOP 확인 카드 대기 이벤트. 엔진은 `sop_confirmation` 으로 낸다. */
+function sopCardWaiting(
+  executionId: string,
+  seq: number,
+): ExecutionChannelEvent {
+  return {
+    executionId,
+    eventType: 'execution.waiting_for_input',
+    seq,
+    payload: {
+      executionId,
+      seq,
+      interactionType: 'sop_confirmation',
+      nodeOutput: {
+        interactionType: 'sop_confirmation',
+        conversationConfig: {
+          pendingConfirmations: [{ caseId: 'case-1', actionId: 'act-1' }],
+        },
+      },
+    },
+  };
+}
+
+/** 외부로 나간 대기 이벤트가 `ai_conversation` 으로 합쳐졌고 카드는 그대로인지 본다. */
+function expectMergedToAiConversation(event: ExecutionChannelEvent): void {
+  expect(event.payload.interactionType).toBe('ai_conversation');
+  expect(event.payload.nodeOutput).toEqual({
+    interactionType: 'ai_conversation',
+    conversationConfig: {
+      pendingConfirmations: [{ caseId: 'case-1', actionId: 'act-1' }],
+    },
+  });
+}
+
 describe('SseAdapter — 메모리 모드(Redis 없이 부팅)', () => {
   let adapter: SseAdapter;
   let subject: Subject<ExecutionChannelEvent>;
@@ -200,6 +234,22 @@ describe('SseAdapter — 메모리 모드(Redis 없이 부팅)', () => {
     subject.next(ev('exec-1', 'execution.started', 1));
     subject.next(ev('exec-1', 'execution.node.started', 2));
     expect(pushed.map((e) => e.seq)).toEqual([1, 2]);
+  });
+
+  it('SOP 확인 카드 대기는 ai_conversation 으로 합쳐 보내고 replay 도 합친 값이다 (CLE-IX-TYPES 「엔진 다섯 값과 외부 세 값」)', async () => {
+    const { sub, pushed } = makeSub('exec-1');
+    await open(adapter, sub);
+    const engineEvent = sopCardWaiting('exec-1', 1);
+    subject.next(engineEvent);
+    expect(pushed).toHaveLength(1);
+    expectMergedToAiConversation(pushed[0]);
+    // 같은 이벤트를 받는 채팅 채널 디스패처를 위해 원본은 바꾸지 않는다.
+    expect(engineEvent.payload.interactionType).toBe('sop_confirmation');
+
+    const { sub: late, pushed: replayed } = makeSub('exec-1');
+    await open(adapter, late, 0);
+    expect(replayed).toHaveLength(1);
+    expectMergedToAiConversation(replayed[0]);
   });
 
   it('다른 execution 이벤트는 격리', async () => {
@@ -685,6 +735,20 @@ describe('SseAdapter — 서버 인스턴스 둘이 Redis 를 나눠 쓸 때', (
   });
 
   // seq 가 0 인 이벤트는 seq 로 거르지 못한다. 자기가 보낸 live 메시지를 건너뛰어야 한 번만 받는다.
+  it('다른 인스턴스의 구독자와 replay 도 SOP 확인 카드 대기를 ai_conversation 으로 받는다', async () => {
+    const onB = makeSub('exec-1');
+    await open(b.adapter, onB.sub);
+    a.subject.next(sopCardWaiting('exec-1', 1));
+    await flush();
+    expect(onB.pushed).toHaveLength(1);
+    expectMergedToAiConversation(onB.pushed[0]);
+
+    const late = makeSub('exec-1');
+    await open(b.adapter, late.sub, 0);
+    expect(late.pushed).toHaveLength(1);
+    expectMergedToAiConversation(late.pushed[0]);
+  });
+
   it('자기가 발행한 live 메시지는 다시 전달하지 않는다', async () => {
     const onA = makeSub('exec-1');
     const onB = makeSub('exec-1');

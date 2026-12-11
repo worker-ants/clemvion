@@ -512,6 +512,47 @@ describe('NotificationFanout — 입력 대기 알림의 interaction 블록 [REQ
     expect(tokenService.issuePerExecution).not.toHaveBeenCalled();
   });
 
+  it('SOP 확인 카드 대기(sop_confirmation)는 ai_conversation 으로 합쳐 보내고 카드는 그대로 싣는다', async () => {
+    const { fanout, dispatcher } = setup({ enabled: true });
+    const card = { caseId: 'case-1', actionId: 'act-1', version: 3 };
+    const choice = { caseId: 'case-2', options: [] };
+    const evt = event('execution.waiting_for_input', {
+      triggerId: 'trg-1',
+      status: 'waiting_for_input',
+      waitingNodeId: 'node-1',
+      interactionType: 'sop_confirmation',
+      nodeOutput: {
+        interactionType: 'sop_confirmation',
+        conversationConfig: {
+          message: '취소할까요?',
+          pendingConfirmations: [card],
+          pendingChoices: [choice],
+        },
+      },
+    });
+
+    await invoke(fanout, evt);
+
+    const payload = sentPayload(dispatcher);
+    expect(payload.interactionType).toBe('ai_conversation');
+    expect(payload.nodeOutput).toEqual({
+      interactionType: 'ai_conversation',
+      conversationConfig: {
+        message: '취소할까요?',
+        pendingConfirmations: [card],
+        pendingChoices: [choice],
+      },
+    });
+    expect(
+      (payload.interaction as { expectedCommands: string[] }).expectedCommands,
+    ).toEqual(['submit_message', 'end_conversation']);
+    // 같은 이벤트를 채팅 채널 디스패처도 받는다. 원본은 엔진 값 그대로다.
+    expect(evt.payload.interactionType).toBe('sop_confirmation');
+    expect(
+      (evt.payload.nodeOutput as { interactionType: string }).interactionType,
+    ).toBe('sop_confirmation');
+  });
+
   it('이벤트 원본 payload 를 바꾸지 않는다(같은 이벤트를 SSE 도 받는다)', async () => {
     const { fanout, dispatcher } = setup({ enabled: true });
     const evt = waiting('form');
