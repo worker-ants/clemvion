@@ -139,7 +139,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(reason).toHaveValue("단순 변심");
 
     // 아직 바꾼 값이 없으면 보내지 않는다.
-    const submit = screen.getByRole("button", { name: "고친 값으로 보내기" });
+    const submit = screen.getByRole("button", { name: "변경 내용 보내기" });
     expect(submit).toBeDisabled();
 
     fireEvent.change(reason, { target: { value: "배송 지연" } });
@@ -166,7 +166,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     const qty = screen.getByRole("spinbutton", { name: "수량" });
     fireEvent.change(qty, { target: { value: "" } });
     expect(screen.getByText("숫자를 입력해 주십시오.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "고친 값으로 보내기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
     expect(onRespond).not.toHaveBeenCalled();
   });
 
@@ -200,7 +200,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
       target: { value: "배송 지연" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "고친 값으로 보내기" }));
+    fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ decision: "modify", changes: { reason: "배송 지연" } }),
       "수정",
@@ -216,14 +216,14 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(
       screen.getByText("가려진 값 표시는 그대로 보낼 수 없습니다. 새 값을 넣어 주십시오."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "고친 값으로 보내기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
     expect(onRespond).not.toHaveBeenCalled();
   });
 
-  it("고치지 않기를 누르면 입력 칸을 닫고 버튼 셋으로 돌아간다", () => {
+  it("돌아가기를 누르면 입력 칸을 닫고 버튼 셋으로 돌아간다", () => {
     renderPrompts();
     fireEvent.click(screen.getByRole("button", { name: "수정" }));
-    fireEvent.click(screen.getByRole("button", { name: "고치지 않기" }));
+    fireEvent.click(screen.getByRole("button", { name: "돌아가기" }));
     expect(screen.getByRole("button", { name: "확정" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
   });
