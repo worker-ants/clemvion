@@ -50,6 +50,7 @@ import {
   MAX_REDACT_DEPTH,
 } from '../../shared/utils/sanitize-error-message';
 import { allowlistNodeOutputKeys } from '../../nodes/core/node-output-allowlist';
+import { toExternalNodeOutput } from './external-interaction-type';
 import { stripExternalOnlyFields } from '../../shared/utils/strip-external-only-fields';
 
 const TERMINAL_STATUSES: ReadonlySet<ExecutionStatus> = new Set([
@@ -425,8 +426,10 @@ export class InteractionService {
         // (`llmCalls` 한 칸)라 새 핸들러 키가 기본값으로 통과했다. 실제로 엔진 내부
         // `_retryState` 가 그렇게 나가고 있었다. `NodeHandlerOutput` **공개 키에 결속된**
         // 최상위 키 집합만 남긴다(결속은 컴파일타임 assertion) — 근거·범위는 그 상수의 JSDoc.
-        const out = allowlistNodeOutputKeys(
-          stripAndRedact(nodeExec.outputData) ?? {},
+        // 외부 대기 표면은 세 값이다. SOP 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합친다.
+        // 카드 · 선택지는 `conversationConfig` 에 남아 `context.nodeOutput` 아래로 나간다(CLE-EIA-INBOUND-STATUS).
+        const out = toExternalNodeOutput(
+          allowlistNodeOutputKeys(stripAndRedact(nodeExec.outputData) ?? {}),
         );
         const meta = (out.meta ?? {}) as { interactionType?: string };
         const rawInteractionType = meta.interactionType ?? null;

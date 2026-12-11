@@ -64,6 +64,26 @@ describe('waiting-surface-guard', () => {
       ).toBe('ai_conversation');
     });
 
+    it('sop_confirmation — SOP 확인 카드 대기도 ai_conversation 표면으로 흡수', () => {
+      expect(
+        resolveWaitingSurface({
+          blockingInteraction: undefined,
+          interactionType: 'sop_confirmation',
+        }),
+      ).toBe('ai_conversation');
+      // 카드 응답(submit_form) · 메시지 · 대화 종료를 모두 받는다.
+      for (const command of [
+        'form_submitted',
+        'ai_message',
+        'ai_end_conversation',
+        'button_click',
+      ] as const) {
+        expect(isCommandAllowedOnSurface('ai_conversation', command)).toBe(
+          true,
+        );
+      }
+    });
+
     it('form 이 buttons/ai 보다 우선 (registry first-match-wins 와 동일 순서)', () => {
       expect(
         resolveWaitingSurface({
@@ -105,6 +125,7 @@ describe('waiting-surface-guard', () => {
       { blockingInteraction: undefined, interactionType: 'buttons' },
       { blockingInteraction: undefined, interactionType: 'ai_conversation' },
       { blockingInteraction: undefined, interactionType: 'ai_form_render' },
+      { blockingInteraction: undefined, interactionType: 'sop_confirmation' },
       { blockingInteraction: undefined, interactionType: undefined },
     ] as const;
 

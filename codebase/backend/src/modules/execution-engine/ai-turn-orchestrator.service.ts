@@ -49,6 +49,8 @@ import { ExecutionCancelledError } from './workflow-errors';
 import { assertLinkedTransitionApplied } from './linked-transition-guard';
 import {
   RehydrationError,
+  aiPersistedInteractionTypeOf,
+  aiWaitingInteractionTypeOf,
   withInteractionMeta,
   withSourceMarker,
   buildConversationConfigFromOutput,
@@ -68,7 +70,11 @@ import {
   type LinkedTransactionWrite,
 } from './engine-driver.interface';
 import {
+  restoreSopPendingPrompts,
+  sopConversationPromptsOf,
+  sopResumedFormData,
   sopTraceRecordOf,
+  withSopConversationPrompts,
   type SopTraceTurnRecord,
 } from './utils/sop-agent-engine';
 
@@ -151,6 +157,8 @@ export class AiTurnOrchestrator {
         }`,
       );
     }
+    // SOP 에이전트 노드는 직전 대기에 보인 확인 카드 · 선택지를 대기 저장 출력에서 이어 받는다(체크포인트에 없다).
+    restoreSopPendingPrompts(ctx.node.type, resumeState, ctx.cachedOutput);
     // 재구성한 `_resumeState` 를 nodeOutputCache 에 주입 (handleAiMessageTurn /
     // emitAiWaitingForInput 양쪽이 올바른 shape 을 보도록). 재개 턴이 끝나면
     // finalize 가 두 캐시를 다시 쓰므로 여기서는 시드만 한다.
@@ -560,13 +568,12 @@ export class AiTurnOrchestrator {
     const structuredConfig = structured?.config ?? undefined;
     // spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii — handler may set
     // `meta.interactionType: 'ai_form_render'` when render_form blocked the
-    // first turn. Fall back to the regular chat path otherwise.
+    // first turn. SOP 에이전트 노드는 확인 카드를 보이면 `sop_confirmation` 을 둔다.
+    // Fall back to the regular chat path otherwise.
     const structuredMeta = structured?.meta as
       { interactionType?: string } | undefined;
     const initialInteractionType: WaitingInteractionType =
-      structuredMeta?.interactionType === 'ai_form_render'
-        ? 'ai_form_render'
-        : 'ai_conversation';
+      aiWaitingInteractionTypeOf(structuredMeta?.interactionType);
     const initialPendingFormToolCall =
       initialInteractionType === 'ai_form_render'
         ? (resumeState.pendingFormToolCall as
@@ -664,6 +671,7 @@ export class AiTurnOrchestrator {
             ...(initialPendingFormToolCall
               ? { pendingFormToolCall: initialPendingFormToolCall }
               : {}),
+            ...sopConversationPromptsOf(node.type, resumeState),
           }) as Record<string, unknown>,
           // run-results UI 의 References / LLM Usage 탭이 진행 중에도 동작하도록
           // _resumeState 의 누적치를 meta.* 로 펼쳐 노출. _resumeState 자체는
@@ -724,6 +732,8 @@ export class AiTurnOrchestrator {
    * - 체크포인트 대상 노드(`ai_agent` · `information_extractor`)면 자격 증명을 뺀 부분집합
    *   `_resumeCheckpoint` 를 싣는다. 비대상 타입은 재시작 뒤 재개(rehydrate)하지 않으므로
    *   체크포인트가 필요 없다.
+   * - SOP 에이전트 노드면 재개 상태의 확인 카드 · 선택지를 `conversationConfig` 에 싣는다. EIA 상태 조회가
+   *   읽고 다음 재개 턴이 이어 받는다.
    */
   private toPersistedOutputData(
     node: Node,
@@ -738,6 +748,7 @@ export class AiTurnOrchestrator {
         persisted._resumeCheckpoint = checkpoint;
       }
     }
+    withSopConversationPrompts(node.type, persisted, resumeState);
     return persisted;
   }
 
@@ -1002,7 +1013,10 @@ export class AiTurnOrchestrator {
       nodeExec,
       resumeState,
       source === 'form_submitted'
-        ? { type: 'form_submitted', data: submittedFormData ?? {} }
+        ? {
+            type: 'form_submitted',
+            data: sopResumedFormData(node.type, submittedFormData ?? {}),
+          }
         : { type: 'message_received', content: message },
       receivedAt,
     );
@@ -1112,7 +1126,14 @@ export class AiTurnOrchestrator {
           (adaptedNext as { _resumeState?: Record<string, unknown> })
             ._resumeState,
         );
-        nodeExec.outputData = withInteractionMeta(safe, 'ai_conversation');
+        // 저장 값은 `aiPersistedInteractionTypeOf` 가 정한다(SOP 확인 카드 대기만 `sop_confirmation`).
+        nodeExec.outputData = withInteractionMeta(
+          safe,
+          aiPersistedInteractionTypeOf(
+            (adaptedNext.meta as { interactionType?: string } | undefined)
+              ?.interactionType,
+          ),
+        );
         // 그 턴의 기록(SOP 추적)이 있으면 이 출력은 re-park 트랜잭션에서 기록과 함께 저장한다. 여기서 먼저
         // 커밋하면 체크포인트만 남고 추적이 빠질 수 있다(CLE-SOP-EVAL-TRACE 「저장 시점」).
         if (!writeInTransaction) {
@@ -1200,14 +1221,12 @@ export class AiTurnOrchestrator {
         );
 
       // spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii — handler may emit
-      // `'ai_form_render'` when render_form blocked the turn. Fall back to
-      // `'ai_conversation'` for the normal multi-turn chat path.
+      // `'ai_form_render'` when render_form blocked the turn. SOP 에이전트 노드는 확인 카드를 보이면
+      // `'sop_confirmation'` 을 둔다. Fall back to `'ai_conversation'` for the normal multi-turn chat path.
       const handlerMeta = adaptedNext.meta as
         { interactionType?: string } | undefined;
       const nextInteractionType: WaitingInteractionType =
-        handlerMeta?.interactionType === 'ai_form_render'
-          ? 'ai_form_render'
-          : 'ai_conversation';
+        aiWaitingInteractionTypeOf(handlerMeta?.interactionType);
       // When entering ai_form_render, surface the pendingFormToolCall to the
       // client so it can build the `submit_form` payload with matching id.
       const pendingFormToolCall =
@@ -1258,6 +1277,7 @@ export class AiTurnOrchestrator {
               conversationConfig: deepRedactSecrets({
                 ...nextConv,
                 ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
+                ...sopConversationPromptsOf(node.type, nextResumeState),
               }) as Record<string, unknown>,
               // 진행 중에도 References / LLM Usage 탭이 동작하도록 누적
               // 상태를 meta.* 로 노출. (turn 단위 ragSources 는 turnDebug[]

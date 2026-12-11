@@ -1225,6 +1225,79 @@ describe('InteractionService.getStatus', () => {
     });
   });
 
+  describe('SOP 에이전트 노드 대기 (CLE-EIA-INBOUND-STATUS · CLE-NODE-SOP-EXEC 「표면별 표시와 응답」)', () => {
+    const CARD = {
+      caseId: 'case-1',
+      actionId: 'act-1',
+      version: 3,
+      procedureName: '주문 취소',
+      actionKind: 'update',
+      level: 'confirm',
+      summary: null,
+      values: [],
+    };
+    const CHOICE = {
+      caseId: 'case-2',
+      options: [{ procedureId: 'refund', label: '환불' }],
+    };
+
+    function waitingSop(meta: string, conversationConfig: unknown) {
+      const { service, repo, nodeRepo } = makeMocks();
+      repo.findOne.mockResolvedValue(
+        makeExecution({ status: ExecutionStatus.WAITING_FOR_INPUT }),
+      );
+      nodeRepo.findOne.mockResolvedValue({
+        nodeId: 'n1',
+        node: { type: 'sop_agent' },
+        outputData: {
+          output: { result: { message: '취소할까요?' } },
+          meta: { interactionType: meta },
+          conversationConfig,
+          _resumeCheckpoint: { sessionId: 's-1' },
+        },
+      });
+      return service;
+    }
+
+    it('확인 카드 대기(sop_confirmation)는 ai_conversation 으로 합치고 카드 · 선택지를 context.nodeOutput 에 싣는다', async () => {
+      const service = waitingSop('sop_confirmation', {
+        pendingConfirmations: [CARD],
+        pendingChoices: [CHOICE],
+      });
+      const r = await service.getStatus(IEXT_CTX);
+      expect(r.currentNode).toEqual({
+        id: 'n1',
+        type: 'sop_agent',
+        interactionType: 'ai_conversation',
+      });
+      expect(r.context).toMatchObject({
+        interactionType: 'ai_conversation',
+        waitingNodeId: 'n1',
+      });
+      const nodeOutput = (r.context as { nodeOutput: Record<string, unknown> })
+        .nodeOutput;
+      expect(nodeOutput.meta).toEqual({ interactionType: 'ai_conversation' });
+      expect(nodeOutput.conversationConfig).toEqual({
+        pendingConfirmations: [CARD],
+        pendingChoices: [CHOICE],
+      });
+      // 엔진 내부 체크포인트는 허용 목록이 걸러 낸다.
+      expect(nodeOutput).not.toHaveProperty('_resumeCheckpoint');
+    });
+
+    it('선택지만 있는 대기(ai_conversation)도 context.nodeOutput 에 선택지를 싣는다', async () => {
+      const service = waitingSop('ai_conversation', {
+        pendingChoices: [CHOICE],
+      });
+      const r = await service.getStatus(IEXT_CTX);
+      expect(r.currentNode?.interactionType).toBe('ai_conversation');
+      expect(
+        (r.context as { nodeOutput: Record<string, unknown> }).nodeOutput
+          .conversationConfig,
+      ).toEqual({ pendingChoices: [CHOICE] });
+    });
+  });
+
   it('waiting_for_input(buttons) — durable conversationThread 도 동봉', async () => {
     const { service, repo, nodeRepo } = makeMocks();
     repo.findOne.mockResolvedValue(

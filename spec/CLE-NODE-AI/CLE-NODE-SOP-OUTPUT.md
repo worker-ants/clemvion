@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "e1bc5fbf7c3271b8d0d0535d8b3357f9f8b8b4a8c8a11bb4b5de5556e318b6cf"
+content_hash: "0ae5c1c9dfb9f70ed6630485240a594027e89775f7d149518e7cef87774c0852"
 read_as: "approved_fallback"
-task: "CLE-T-EGV30Q"
+task: "CLE-T-1P8H31"
 source_paths: []
-mirror_sha256: "8b0bc2ba29e43f3becb36dd73362220dd2b9c07a7ab12fb0e12403ce05fb0630"
-etag: "sha256-e65d4a92e5c0c2eeeb792b88938ce2adc3dce77d9dbbed250bfafb0011905621"
+mirror_sha256: "c2a77a3462c5dd80465eeb6f7a7bab16ca3a2f820a2d00c4d615dc8168925ff0"
+etag: "sha256-fd004e93f9acb6412bd10bf4a480b38a311bf25eaf89fdae17692fcb3ed3b5d9"
 ---
 ## 개요
 
@@ -158,6 +158,7 @@ interface SopCaseOutput {
 | `output.result` | SopAgentResult | 첫 진입 대기는 `message` 가 `""`, `turnCount` 가 0, `cases` 가 빈 배열이다 |
 | `meta.*` 토큰 · `durationMs` | number | 노드 진입부터 지금까지 성공한 LLM 호출의 합. `meta.model` 은 판단용 모델이다 |
 | `meta.turnDebug` | TurnDebugEntry[] | 최근 50턴([LLM 호출 기록](#llm-호출-기록)) |
+| `conversationConfig.pendingChoices?` | SopPendingChoice[] | 핸들러 출력에는 없다. 핸들러는 선택지를 `_resumeState.pendingChoices` 에 싣는다. 이 키는 엔진이 대기 저장 출력과 대기 이벤트 `nodeOutput` 에 얹는 wire 전용 키다([노드 출력 규약 4.3](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#43-입력-대기-상태의-출력-값-노드별)). 선택지가 있을 때만 있다([선택지](CLE-NODE-SOP-EXEC.md#선택지)) |
 | `status` | `"waiting_for_input"` | 엔진이 실행을 멈춘다 |
 
 ### Case: 확인 카드 대기
@@ -169,13 +170,16 @@ interface SopCaseOutput {
     "result": { "...": "(입력 대기와 같은 구조)", "turnCount": 3, "message": "아래 내용으로 반품을 접수할까요?" }
   },
   "meta": { "...": "(입력 대기와 같은 구조)", "interactionType": "sop_confirmation" },
-  "status": "waiting_for_input"
+  "status": "waiting_for_input",
+  "_resumeState": { "pendingConfirmations": [ { "...": "(확인 카드, CLE-NODE-SOP-EXEC 「대기 출력」)" } ], "pendingChoices": [], "...": "(재개 상태의 나머지 필드)" }
 }
 ```
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
 | `meta.interactionType` | `"sop_confirmation"` | 확인 카드 대기 표면. 카드 목록은 [대기 출력](CLE-NODE-SOP-EXEC.md#대기-출력)의 `conversationConfig.pendingConfirmations` 로 나간다. 외부 표면에서는 `ai_conversation` 으로 합친다 |
+| `_resumeState` | object(최상위) | 재개 상태. 핸들러는 카드를 `pendingConfirmations`, 선택지를 `pendingChoices` 에 싣는다. 엔진은 노드 실행 행에 저장할 때 이 필드를 지운다 |
+| `conversationConfig` | object | 핸들러 출력에는 없다. 엔진이 대기 저장 출력과 대기 이벤트 `nodeOutput` 에 얹는 wire 전용 키다([노드 출력 규약 4.3](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#43-입력-대기-상태의-출력-값-노드별)). 카드 · 선택지가 있을 때만 있다. `pendingConfirmations` 는 카드, `pendingChoices` 는 선택지다. 선택지는 카드와 함께 있을 때도 싣는다. 엔진이 재개 때 직전 대기 저장 출력의 `conversationConfig` 에서 카드 · 선택지를 재개 상태로 되돌려 넣는다. EIA 상태 조회는 `context.nodeOutput.conversationConfig` 로 내보낸다. 재개 체크포인트(`_resumeCheckpoint`)에는 넣지 않는다 |
 
 ### Case: 재개 직후
 

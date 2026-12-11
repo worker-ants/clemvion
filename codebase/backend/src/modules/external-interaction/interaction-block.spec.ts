@@ -105,6 +105,8 @@ describe('expectedCommandsFor', () => {
     ['ai_conversation', ['submit_message', 'end_conversation']],
     // EIA 외부 계약은 ai_form_render 를 ai_conversation 에 합친다(CLE-IX-TYPES).
     ['ai_form_render', ['submit_message', 'end_conversation']],
+    // SOP 확인 카드 대기도 같다. 카드 응답의 submit_form 은 목록 밖이어도 서버가 받는다(CLE-EIA-NOTIFY-EVENTS).
+    ['sop_confirmation', ['submit_message', 'end_conversation']],
   ])('%s → %j', (interactionType, expected) => {
     expect(expectedCommandsFor(interactionType)).toEqual(expected);
   });

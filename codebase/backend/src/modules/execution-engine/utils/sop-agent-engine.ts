@@ -2,6 +2,15 @@ import {
   pickSopCheckpointFields,
   readSopCheckpoint,
 } from '../../../nodes/ai/sop-agent/sop-agent-checkpoint';
+import { checkSopCardResponse } from '../../../nodes/ai/sop-agent/sop-agent-card-response';
+import {
+  SOP_CONFIRMATION_INTERACTION_TYPE,
+  SOP_PENDING_CHOICES_KEY,
+  SOP_PENDING_CONFIRMATIONS_KEY,
+  readPendingPrompts,
+  type SopPendingChoice,
+  type SopPendingConfirmation,
+} from '../../../nodes/ai/sop-agent/sop-agent-prompts';
 import { SOP_TRACE_ROWS_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-trace';
 import { sopAgentNodeMetadata } from '../../../nodes/ai/sop-agent/sop-agent.schema';
 import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
@@ -58,6 +67,109 @@ export function prepareSopResumeState(
   }
   resumeState.principal = verifiedPrincipalOf(context.triggerData?.identity);
   resumeState.sopNodeConfig = { ...resolvedConfig };
+}
+
+/** 확인 카드 대기 표면. 엔진 안에서는 `ai_conversation` 의 하위 상태다(CLE-IX-TYPES). */
+export { SOP_CONFIRMATION_INTERACTION_TYPE };
+
+/** 대기 이벤트와 대기 저장 출력의 `conversationConfig` 에 더하는 SOP 카드 · 선택지. 빈 목록은 싣지 않는다. */
+export interface SopConversationPrompts {
+  pendingConfirmations?: SopPendingConfirmation[];
+  pendingChoices?: SopPendingChoice[];
+}
+
+/**
+ * 재개 상태의 카드 · 선택지를 `conversationConfig` 에 더할 필드로 꺼낸다(CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」).
+ * SOP 노드가 아니거나 둘 다 비었으면 빈 객체다. 카드는 확인 카드 대기에만 있고 선택지는 두 대기 표면 모두에 있을 수 있다.
+ */
+export function sopConversationPromptsOf(
+  nodeType: string,
+  resumeState: Record<string, unknown> | undefined,
+): SopConversationPrompts {
+  if (nodeType !== SOP_AGENT_NODE_TYPE || !resumeState) return {};
+  const { pendingConfirmations, pendingChoices } =
+    readPendingPrompts(resumeState);
+  return {
+    ...(pendingConfirmations.length > 0 ? { pendingConfirmations } : {}),
+    ...(pendingChoices.length > 0 ? { pendingChoices } : {}),
+  };
+}
+
+/**
+ * 대기 저장 출력(`NodeExecution.outputData`)에 카드 · 선택지를 싣는다. EIA 상태 조회가 `context.nodeOutput.conversationConfig`
+ * 로 읽고, 다음 재개 턴에 {@link restoreSopPendingPrompts} 가 되돌려 넣는다. 재개 체크포인트는 스펙이 정한 필드만 싣기
+ * 때문에 카드 · 선택지는 여기에 둔다. 실을 것이 없으면 키를 만들지 않는다.
+ */
+export function withSopConversationPrompts(
+  nodeType: string,
+  persisted: Record<string, unknown>,
+  resumeState: Record<string, unknown> | undefined,
+): void {
+  const prompts = sopConversationPromptsOf(nodeType, resumeState);
+  if (Object.keys(prompts).length === 0) return;
+  const existing = persisted.conversationConfig;
+  persisted.conversationConfig = {
+    ...(existing !== null &&
+    typeof existing === 'object' &&
+    !Array.isArray(existing)
+      ? existing
+      : {}),
+    ...prompts,
+  };
+}
+
+/**
+ * 재개 턴에서 직전 대기 저장 출력의 카드 · 선택지를 재개 상태에 되돌려 넣는다. 재개 상태는 체크포인트로 다시 만들기
+ * 때문에 직전 대기에 보인 프롬프트는 이렇게 이어 받는다. 핸들러가 선택지 문구를 고르기 응답으로 바꾸고, 턴을 돌리지 않는
+ * 응답에 같은 대기를 다시 보이는 데 쓴다.
+ */
+export function restoreSopPendingPrompts(
+  nodeType: string,
+  resumeState: Record<string, unknown>,
+  cachedOutput: Record<string, unknown> | undefined,
+): void {
+  if (nodeType !== SOP_AGENT_NODE_TYPE) return;
+  const conv = cachedOutput?.conversationConfig;
+  const { pendingConfirmations, pendingChoices } = readPendingPrompts(
+    conv !== null && typeof conv === 'object' && !Array.isArray(conv)
+      ? (conv as Record<string, unknown>)
+      : {},
+  );
+  resumeState[SOP_PENDING_CONFIRMATIONS_KEY] = pendingConfirmations;
+  resumeState[SOP_PENDING_CHOICES_KEY] = pendingChoices;
+}
+
+/**
+ * 재개 스냅샷 `output.interaction.data` 에 카드 응답임을 표시한다(CLE-NODE-SOP-OUTPUT 「재개 직후」). SOP 노드의 폼 제출은
+ * 카드 응답뿐이라 `via: 'sop_confirmation'` 을 더한다. 다른 노드는 그대로 돌려준다.
+ *
+ * 형식이 맞는 응답은 카드 응답 키(`decision` · `caseId` · `actionId` · `version` · `modify` 일 때의 `changes`)만 남긴다
+ * (CLE-NODE-OUTPUT-FLOW 「재개 입력」). 명령 경계가 형식을 이미 검사하므로 틀린 응답은 오지 않는다. 그래도 오면 받은 값에
+ * 표시만 더한다.
+ */
+export function sopResumedFormData(
+  nodeType: string,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  if (nodeType !== SOP_AGENT_NODE_TYPE) return data;
+  const checked = checkSopCardResponse(data);
+  return {
+    ...(checked.ok ? checked.value : data),
+    via: SOP_CONFIRMATION_INTERACTION_TYPE,
+  };
+}
+
+/**
+ * SOP 노드에 온 `submit_form` 의 카드 응답 형식을 명령 경계에서 검사한다(CLE-NODE-SOP-EXEC 「응답」). 틀리면 걸린 키와
+ * 이유를 돌려준다. SOP 노드가 아니면 null 이다. 키가 지금 보류 중인 카드와 다른 응답은 여기서 거부하지 않는다.
+ */
+export function sopCardResponseViolationOf(
+  nodeType: string,
+  formData: unknown,
+): { field: string; message: string } | null {
+  if (nodeType !== SOP_AGENT_NODE_TYPE) return null;
+  const checked = checkSopCardResponse(formData);
+  return checked.ok ? null : { field: checked.field, message: checked.message };
 }
 
 /**

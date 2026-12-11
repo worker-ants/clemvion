@@ -50,10 +50,10 @@ export interface ResumeTurnSelector {
   readonly blockingInteraction: string | undefined;
   /**
    * park 시 `NodeExecution.outputData.meta.interactionType` 로 영속된 값
-   * (예: 'buttons' / 'ai_conversation' / 'ai_form_render'). buttons 선택에 쓴다.
+   * (예: 'buttons' / 'ai_conversation' / 'ai_form_render' / 'sop_confirmation'). buttons 선택에 쓴다.
    */
   readonly persistedInteractionType: string | undefined;
-  /** `ai_conversation` / `ai_form_render` 여부. */
+  /** `ai_conversation` 표면(`ai_form_render` · `sop_confirmation` 포함) 여부. */
   readonly isAiConversation: boolean;
   /** `_resumeCheckpoint`(§7.5) 존재 여부. */
   readonly hasResumeCheckpoint: boolean;
@@ -69,7 +69,7 @@ export interface ResumeTurnContext {
   readonly nodeExec: NodeExecution | null;
   /** park 시 영속된 interactionType (selector 빌드 + AI 분기 재사용). */
   readonly persistedInteractionType: string | undefined;
-  /** ai_conversation / ai_form_render 여부. */
+  /** ai_conversation 표면(`ai_form_render` · `sop_confirmation` 포함) 여부. */
   readonly isAiConversation: boolean;
   /** AI 재개 시 turn-state 재구성에 쓰는 `_resumeCheckpoint`. */
   readonly resumeCheckpoint: Record<string, unknown> | undefined;

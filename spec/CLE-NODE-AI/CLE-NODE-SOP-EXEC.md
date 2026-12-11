@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "4c9ae546afee65dad809796a288aee6c1e205708c0e444607b33fb220486b349"
+content_hash: "1ce274588363c47bccd2e8a941adb9f1fae3521e5f2b6ba466c4211fb1480b53"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "7f7f8b8ba174f352efccdbb833f98d60ff3820a6a80a40a49e87864a13fe9250"
-etag: "sha256-532b11506b39a9913fc3089ef2d23097e65e252af690839fa996818358b06d7f"
+mirror_sha256: "a0d5008347d60474a12e6d1606a75a42af2723026ca0c647472921f4870b1570"
+etag: "sha256-bc653911f6a4c3f79d5f460816097079af7ab909198da7b67807a1782b5645ca"
 ---
 ## 개요
 
@@ -75,7 +75,7 @@ sequenceDiagram
 
 | 재개 입력 | runner 입력 |
 | --- | --- |
-| 메시지(`send_message`) | `{ kind: 'message', text }` |
+| 메시지(`submit_message`) | `{ kind: 'message', text }` |
 | 메시지가 보여 준 선택지 문구 하나와 같다 | `{ kind: 'choice', caseId, procedureId }`. 아래 [선택지](#선택지) |
 | 확인 카드 응답(`submit_form`) | `{ kind: 'confirmation', caseId, actionId, version, decision, changes? }`. 값은 모두 응답의 `formData` 에서 옮긴다 |
 | 대화 종료(`end_conversation`) | runner 를 부르지 않고 `user_ended` 포트로 끝낸다. 진행 중인 요청 건은 상태를 그대로 내보낸다. 추적에는 노드가 `node_end` 이벤트 하나만 남기고 마지막 노드 출력과 같은 트랜잭션으로 저장한다. LLM 호출 기록은 늘지 않는다 |
@@ -246,7 +246,7 @@ interface SopPendingConfirmation {
 
 - 형식은 명령 경계에서 검사한다. `decision` 이 세 값 밖이거나 `caseId` · `actionId` · `version` 이 없거나 필드 타입이 맞지 않으면 명령을 거부한다.
 - 어느 카드에 대한 응답인지는 `formData` 의 세 키로만 정한다. 노드와 엔진은 대기 중인 카드에서 빠진 키를 채우지 않는다.
-- `output.interaction.data` 에는 `formData` 의 값을 `version` · `changes` 까지 빠짐없이 그대로 옮긴다. 다음 노드와 실행 기록에서 고객의 답과 고친 값을 볼 수 있고 크래시 재구동은 이 값으로 runner 입력을 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)).
+- `output.interaction.data` 에는 카드 응답 키(`decision` · `caseId` · `actionId` · `version`, `modify` 일 때 `changes`)만 옮긴다. runner 가 받은 입력과 같은 값이다. 다음 노드와 실행 기록에서 고객의 답과 고친 값을 볼 수 있고 크래시 재구동은 이 값으로 runner 입력을 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)).
 - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않고 지금 대기를 그대로 둔다.
 - 카드는 있지만 요청 건 · 보류 action · 승인 버전 가운데 하나라도 다르면 runner 가 실행하지 않고 지금 카드를 다시 보여 준다([확인 · 실행 · 처리 넘김 — 카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)). 노드는 응답을 그대로 넘긴다.
 - 고객이 고른 버튼의 문구(「확정」 · 「취소」 · 「수정」)를 `ai_user` 항목으로 남긴다.
@@ -266,7 +266,7 @@ interface SopPendingConfirmation {
 
 ## 선택지
 
-턴 결과가 선택 대기면 `ai_conversation` 으로 기다리고 선택지를 `conversationConfig.pendingChoices` 에 싣는다.
+턴 결과가 선택 대기면 `ai_conversation` 으로 기다리고 선택지를 `conversationConfig.pendingChoices` 에 싣는다. 확인 카드와 함께 뜨면 표면은 `sop_confirmation` 이다. 카드 응답은 `submit_form`, 고르기는 `submit_message` 로 온다. 턴은 먼저 온 입력으로 한 번 돌고 다음 대기는 그 결과로 정한다.
 
 ```ts
 interface SopPendingChoice {
@@ -319,8 +319,6 @@ interface SopPendingChoice {
 
 결정일: 2026-12-03
 
-LLM 에러 일곱 분류를 새 코드로 만들지 않고 AI 노드의 기존 코드로 옮긴다. 분류는 `details.llmErrorClass` 에 남긴다.
-
 - 같은 워크플로우의 AI 에이전트와 SOP 노드가 같은 장애에 같은 코드를 낸다. Switch 로 에러를 나누는 워크플로우가 두 노드를 따로 다루지 않아도 된다.
 - 재시도 여부는 `retryable` 이 이미 나타낸다.
 - 기각: `SOP_LLM_*` 코드 일곱 개를 만드는 안. 카탈로그와 번역만 늘고 받는 쪽이 할 수 있는 일은 같다.
@@ -328,8 +326,6 @@ LLM 에러 일곱 분류를 새 코드로 만들지 않고 AI 노드의 기존 �
 ### 도구 실행기 코드는 error 포트 코드로 쓰지 않는다
 
 결정일: 2026-12-03
-
-`SOP_TOOL_*` 코드는 처리 넘김 출력의 `detail` 과 추적 이벤트에만 싣는다.
 
 - 도구 실패에 어떻게 반응할지는 턴 처리가 분류로 정한다. 다시 묻거나 대체 절차로 가거나 처리를 넘긴다. 노드가 `error` 포트로 끝내면 고객이 말한 값이 넘김 결과에 남지 않는다.
 - 처리를 이어 받는 담당자는 `detail` 의 코드로 연결 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다.
@@ -340,8 +336,6 @@ LLM 에러 일곱 분류를 새 코드로 만들지 않고 AI 노드의 기존 �
 
 결정일: 2026-12-03
 
-추적 이벤트와 LLM 호출 기록은 턴 중간에 저장하지 않고 [턴 처리](#턴-처리) 7단계의 턴 끝 저장과 같은 트랜잭션으로 저장한다.
-
 - 실행 엔진은 노드 출력을 대기 지점, 포트 출력, 턴 에러의 실패 마감에서만 쓴다. 같은 트랜잭션이면 체크포인트 · 노드 출력 · 추적이 서로 어긋나지 않는다.
 - runner 는 DB 를 쓰지 않는다. 턴 중간 저장을 하려면 runner 포트가 저장소에 닿아야 한다.
 - 끊긴 턴의 기록이 남지 않는 대가가 있다. 상태를 바꾸는 호출이 두 번 나가지 않게 하는 일은 실행기의 호출 기록이 따로 맡는다.
@@ -350,8 +344,6 @@ LLM 에러 일곱 분류를 새 코드로 만들지 않고 AI 노드의 기존 �
 ### 응답은 AI 에이전트와 같은 메시지 이벤트로 보낸다
 
 결정일: 2026-12-03
-
-SOP 노드도 `execution.ai_message` · `execution.user_message` 를 보낸다. 도구 호출 이벤트는 보내지 않는다.
 
 - 웹채팅 · EIA 알림 웹훅 · 편집기 대화 화면이 이미 `execution.ai_message` 로 응답을 받는다. 같은 이벤트를 쓰면 표면마다 새 매핑을 만들지 않는다.
 - 도구 호출의 인자 출처와 소유권 판정은 `execution.tool_call_*` 의 필드에 들어가지 않는다. 그 정보는 내부 전용 `execution.sop_trace` 에 있다.
@@ -378,3 +370,10 @@ SOP 재개 턴은 AI 노드의 멀티턴 재개와 같이 다룬다. 엔진이 �
 - 실행 컨텍스트 규약은 핸들러가 읽는 표면을 최소로 둔다. triggerData 는 표현식 resolver 만 쓰는 출처다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-principal-은-엔진이-넘긴다)). 엔진이 좁은 필드 하나만 넘기면 이 원칙의 예외가 그 필드 하나로 그친다.
 - 넘기는 값은 서버가 서명을 검증해 채운 것뿐이다. 고객이 보낸 요청 원문은 핸들러에 닿지 않는다.
 - 기각: 핸들러가 triggerData 에서 `identity` 를 읽는 안. 핸들러가 요청 원문 전체에 닿고 다른 노드도 같은 길을 쓰게 된다.
+
+### 카드와 선택지가 함께 있는 대기
+
+결정일: 2026-12-11
+
+- 한 턴에 카드와 선택지가 함께 생길 수 있다. 대기 표면은 하나만 고를 수 있어 카드를 잃지 않도록 `sop_confirmation` 을 고른다. 선택지를 빼면 고객이 고를 수 없어 함께 싣는다(NERV Task `CLE-T-1P8H31`).
+- 재개 스냅샷의 `output.interaction.data` 를 카드 응답 키로 좁혀 클라이언트가 보낸 다른 키가 다음 노드 입력과 실행 기록으로 흘러가지 않게 한다. 크래시 재구동이 만드는 runner 입력과도 같은 값이 남는다.

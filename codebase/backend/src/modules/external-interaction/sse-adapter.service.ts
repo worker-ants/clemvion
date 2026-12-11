@@ -17,6 +17,7 @@ import {
 import { SseStreamEligibilityService } from './sse-stream-eligibility.service';
 import { SseEventStore } from './sse-event-store';
 import { mayHaveMissed, planReplay } from './sse-replay-plan';
+import { toExternalWaitingEvent } from './external-interaction-type';
 
 /** 메모리 버퍼 · 쓰기 대상 판정에서 마지막 이벤트 뒤 5분이 지난 실행을 지우는 주기(ms). */
 const MEMORY_BUFFER_SWEEP_INTERVAL_MS = 60_000;
@@ -489,7 +490,10 @@ export class SseAdapter
     }
   }
 
-  private handleEvent(event: ExecutionChannelEvent): void {
+  private handleEvent(received: ExecutionChannelEvent): void {
+    // 외부로 나가는 대기 표면은 세 값이다. SOP 확인 카드 대기는 `ai_conversation` 으로 합친 사본을 저장하고
+    // 보낸다. 저장하기 전에 합치므로 다른 서버 인스턴스의 구독자와 replay 도 합친 값을 받는다.
+    const event = toExternalWaitingEvent(received);
     // 다른 서버 인스턴스의 구독자와 replay 를 위해 둔다.
     this.events.store(event);
     // 이 서버 인스턴스의 구독자에게는 Redis 를 거치지 않고 바로 보낸다.

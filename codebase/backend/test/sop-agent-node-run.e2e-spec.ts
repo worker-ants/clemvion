@@ -26,6 +26,10 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  * - 메시지 턴의 LLM 호출이 실패하면 고정 안내 · `error` 추적 · 실패한 노드 출력이 한 번에 남는다
  *   (CLE-EXEC-STATE-TURNFAIL, NERV Task `CLE-T-2S9SVW`). 대기에 들어간 뒤 노드의 모델 설정을 지워
  *   판단 호출의 설정 조회를 실패하게 한다. 스텁은 응답을 늘 돌려주므로 LLM 에러를 이렇게만 만들 수 있다.
+ * - 확인 카드 대기의 외부 표면(NERV Task `CLE-T-1P8H31`): EIA 상태 조회가 `sop_confirmation` 을 `ai_conversation`
+ *   으로 합치고 카드 · 선택지를 `context.nodeOutput.conversationConfig` 에 싣는다. `submit_form` 카드 응답은 형식이
+ *   틀리면 400 `VALIDATION_ERROR` 이고, 형식이 맞으면 202 로 받는다. 보류 카드가 없으면 턴을 돌리지 않고 같은 카드로
+ *   다시 기다린다(REQ-SOPNODE-029 · 030). 스텁으로는 카드 턴을 돌릴 수 없어 카드 턴이 남기는 저장 출력을 DB 에 넣는다.
  *
  * 액터는 Owner 한 명이다. 테스트는 순서대로 돈다(`maxWorkers: 1`).
  */
@@ -421,6 +425,160 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
       `/api/executions/${executionId}/sop-trace?afterId=${storedId}`,
     );
     expect(after.body.data.items).toEqual([]);
+  }, 60_000);
+
+  it('확인 카드 대기는 상태 조회에서 ai_conversation 으로 합쳐 카드 · 선택지를 싣고 카드 응답은 형식을 검사한 뒤 받는다', async () => {
+    const book = await createBook();
+    await insertVersion(book, 1);
+    const { executionId, sopId } = await run(book);
+    expect(
+      await pollExecution(
+        executionId,
+        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
+      ),
+    ).toBe('waiting_for_input');
+
+    // 카드 턴이 남기는 저장 출력: 대기 표면 sop_confirmation 과 conversationConfig 의 카드 · 선택지.
+    const card = {
+      caseId: 'case-1',
+      actionId: 'act-1',
+      version: 3,
+      procedureName: '주문 취소',
+      actionKind: 'update',
+      level: 'confirm',
+      summary: '주문 O-1 을 취소합니다.',
+      values: [
+        {
+          name: 'orderId',
+          label: '주문 번호',
+          value: 'O-1',
+          source: 'api',
+          aiGenerated: false,
+          editable: false,
+          needsCheck: false,
+        },
+      ],
+    };
+    const choice = {
+      caseId: 'case-2',
+      options: [
+        { procedureId: 'refund', label: '환불' },
+        { procedureId: 'exchange', label: '교환' },
+      ],
+    };
+    const prompts = { pendingConfirmations: [card], pendingChoices: [choice] };
+    const updated = await db.query(
+      `UPDATE node_execution
+          SET output_data = output_data
+            || jsonb_build_object('conversationConfig', $3::jsonb)
+            || jsonb_build_object('meta', COALESCE(output_data->'meta', '{}'::jsonb)
+                 || '{"interactionType":"sop_confirmation"}'::jsonb)
+        WHERE execution_id = $1 AND node_id = $2 AND status = 'waiting_for_input'`,
+      [executionId, sopId, JSON.stringify(prompts)],
+    );
+    expect(updated.rowCount).toBe(1);
+
+    const iext = interactionToken(executionId);
+    const status = await request(BASE_URL)
+      .get(`/api/external/executions/${executionId}`)
+      .set('Authorization', `Bearer ${iext}`);
+    expect(status.status).toBe(200);
+    const data = status.body.data as {
+      currentNode: Record<string, unknown>;
+      context: {
+        interactionType: string;
+        nodeOutput: Record<string, unknown>;
+      };
+    };
+    expect(data.currentNode).toEqual({
+      id: sopId,
+      type: 'sop_agent',
+      interactionType: 'ai_conversation',
+    });
+    expect(data.context.interactionType).toBe('ai_conversation');
+    expect(data.context.nodeOutput.conversationConfig).toEqual(prompts);
+    expect(data.context.nodeOutput.meta).toMatchObject({
+      interactionType: 'ai_conversation',
+    });
+    // 엔진 내부 체크포인트는 외부 허용 목록 밖이다.
+    expect(data.context.nodeOutput).not.toHaveProperty('_resumeCheckpoint');
+
+    // 형식이 틀린 카드 응답은 발행 전에 400 으로 거부하고 대기를 그대로 둔다.
+    const invalid = await request(BASE_URL)
+      .post(`/api/external/executions/${executionId}/interact`)
+      .set('Authorization', `Bearer ${iext}`)
+      .send({
+        command: 'submit_form',
+        nodeId: sopId,
+        data: {
+          decision: 'confirm',
+          caseId: 'case-1',
+          actionId: 'act-1',
+          version: '3',
+        },
+      });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+    expect(invalid.body.error.details).toEqual([
+      expect.objectContaining({ field: 'version', code: 'INVALID_FIELD' }),
+    ]);
+    expect((await nodeRow(executionId, sopId)).status).toBe(
+      'waiting_for_input',
+    );
+
+    // 형식이 맞으면 받는다. 이 대기의 runner 상태에는 보류 카드가 없으므로 턴을 돌리지 않고 같은 카드로 다시
+    // 기다린다. 재개 뒤의 대기 이벤트를 실행 채널에서 받아 확인한다(내부 WebSocket 은 엔진 값을 그대로 받는다).
+    const switched = await request(BASE_URL)
+      .post(`/api/auth/workspaces/${ws}/switch`)
+      .set('Authorization', `Bearer ${token}`)
+      .send();
+    expect(switched.status).toBe(200);
+    const wsToken = (switched.body.data as { accessToken: string }).accessToken;
+    const socket = await connectWs(BASE_URL, wsToken);
+    let rewaited: Record<string, unknown>;
+    try {
+      const channel = `execution:${executionId}`;
+      const subscribed = waitForEvent<SubscribedAck>(socket, 'subscribed');
+      socket.emit('subscribe', { channel });
+      expect(await subscribed).toEqual({ success: true, channel });
+      const waitingAgain = waitForEvent<Record<string, unknown>>(
+        socket,
+        'execution.waiting_for_input',
+      );
+      const accepted = await request(BASE_URL)
+        .post(`/api/external/executions/${executionId}/interact`)
+        .set('Authorization', `Bearer ${iext}`)
+        .send({
+          command: 'submit_form',
+          nodeId: sopId,
+          data: {
+            decision: 'confirm',
+            caseId: 'case-1',
+            actionId: 'act-1',
+            version: 3,
+          },
+        });
+      expect(accepted.status).toBe(202);
+      rewaited = await waitingAgain;
+    } finally {
+      socket.close();
+    }
+    expect(rewaited.interactionType).toBe('sop_confirmation');
+    expect(
+      (rewaited.nodeOutput as Record<string, unknown>).conversationConfig,
+    ).toMatchObject(prompts);
+
+    const again = await nodeRow(executionId, sopId);
+    expect(again.status).toBe('waiting_for_input');
+    const againOut = again.output_data as Record<string, unknown>;
+    expect(againOut.meta).toMatchObject({
+      interactionType: 'sop_confirmation',
+    });
+    expect(againOut.conversationConfig).toEqual(prompts);
+    // 턴을 돌리지 않았으니 대화 기록과 턴 수는 그대로다.
+    expect(
+      (againOut.output as { result: Record<string, unknown> }).result,
+    ).toMatchObject({ turnCount: 0, messages: [] });
   }, 60_000);
 
   it('승인 버전이 없으면 대기 없이 SOP_BOOK_NOT_APPROVED 로 error 포트를 나간다', async () => {

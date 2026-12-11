@@ -73,8 +73,10 @@ export async function buildInteractionBlock(
 
 /**
  * 입력 대기 표면(`interactionType`)별 권장 명령. 서버가 강제하는 허용 명령 매트릭스와 다를 수 있는 힌트다
- * (CLE-EXEC-WORKER 「발행 전 사전 검증」). `ai_form_render` 는 EIA 외부 계약대로 `ai_conversation` 에
- * 합친다(CLE-IX-TYPES 「엔진 네 값과 외부 세 값」). 모르는 값이면 빈 배열이다.
+ * (CLE-EXEC-WORKER 「발행 전 사전 검증」). `ai_form_render` · `sop_confirmation` 은 EIA 외부 계약대로
+ * `ai_conversation` 과 같은 명령이다(CLE-IX-TYPES 「엔진 다섯 값과 외부 세 값」). 알림 발송은 `sop_confirmation`
+ * 을 먼저 `ai_conversation` 으로 합친 뒤 부른다. SOP 확인 카드 응답의 `submit_form` 은 목록에 없어도 서버가
+ * 받는다(CLE-EIA-NOTIFY-EVENTS). 모르는 값이면 빈 배열이다.
  */
 const EXPECTED_COMMANDS: Readonly<Record<string, readonly InteractCommand[]>> =
   {
@@ -82,6 +84,7 @@ const EXPECTED_COMMANDS: Readonly<Record<string, readonly InteractCommand[]>> =
     buttons: ['click_button'],
     ai_conversation: ['submit_message', 'end_conversation'],
     ai_form_render: ['submit_message', 'end_conversation'],
+    sop_confirmation: ['submit_message', 'end_conversation'],
   };
 
 export function expectedCommandsFor(

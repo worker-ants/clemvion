@@ -3,6 +3,7 @@ import type { Execution } from '../executions/entities/execution.entity';
 import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import type { ProcessTurnResult } from '../../shared/execution-resume/process-turn-result';
 import type { GraphEdge } from './graph/graph-builder';
+import { isAiConversationInteraction } from './waiting-surface-guard';
 
 /**
  * **최초 park 진입(park-entry)** 의 blocking 인터랙션 dispatch 추상화 (extension
@@ -25,7 +26,7 @@ import type { GraphEdge } from './graph/graph-builder';
  * 하고, `PARK_RELEASED` escape 는 **각 호출 사이트가 보유**한다 (registry 는 선택 +
  * `waitForX` 호출만 소유).
  *
- * `ai_form_render` 는 별도 항목이 아니라 `ai_conversation` AI turn 경로
+ * `ai_form_render` · `sop_confirmation` 은 별도 항목이 아니라 `ai_conversation` AI turn 경로
  * (`waitForAiConversation`)를 공유한다 (resume 측 `isAiConversation` 과 동일 정책).
  *
  * spec: 5-system/4-execution-engine.md §7.5 · conventions/interaction-type-registry.md §1.2.
@@ -58,7 +59,7 @@ export interface ParkEntrySelector {
   readonly blockingInteraction: string | undefined;
   /**
    * 런타임 cached `meta.interactionType` (`getInteractionType` — structured 우선,
-   * flat fallback). `buttons` / `ai_conversation` / `ai_form_render` 선택에 쓴다.
+   * flat fallback). `buttons` / `ai_conversation` / `ai_form_render` / `sop_confirmation` 선택에 쓴다.
    */
   readonly interactionType: string | undefined;
 }
@@ -90,7 +91,7 @@ export interface ParkEntryDispatchDeps {
 
 /**
  * ordered park-entry registry 를 구성한다. **배열 순서 = 우선순위**
- * (form → buttons → ai_conversation, first-match-wins). `ai_form_render` 는
+ * (form → buttons → ai_conversation, first-match-wins). `ai_form_render` · `sop_confirmation` 은
  * `ai_conversation` 항목이 함께 매칭한다.
  */
 export function buildParkEntryRegistry(
@@ -109,9 +110,7 @@ export function buildParkEntryRegistry(
     },
     {
       kind: 'ai_conversation',
-      selects: (sel) =>
-        sel.interactionType === 'ai_conversation' ||
-        sel.interactionType === 'ai_form_render',
+      selects: (sel) => isAiConversationInteraction(sel.interactionType),
       handle: deps.handleAiConversation,
     },
   ];

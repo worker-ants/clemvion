@@ -56,6 +56,8 @@ describe('buildParkEntryRegistry', () => {
     expect(ai.selects(sel({ interactionType: 'ai_conversation' }))).toBe(true);
     // ai_form_render 는 별도 항목이 아니라 ai_conversation 항목이 함께 매칭한다.
     expect(ai.selects(sel({ interactionType: 'ai_form_render' }))).toBe(true);
+    // SOP 에이전트 노드의 확인 카드 대기도 같은 항목이다.
+    expect(ai.selects(sel({ interactionType: 'sop_confirmation' }))).toBe(true);
     expect(ai.selects(sel({ interactionType: 'buttons' }))).toBe(false);
   });
 

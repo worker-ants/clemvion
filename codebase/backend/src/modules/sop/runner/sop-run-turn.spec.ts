@@ -499,6 +499,39 @@ describe('runTurn — 확인 카드', () => {
     expect(env.ports.tools.callsTo('orders.address')).toHaveLength(0);
   });
 
+  it.each(['api', 'previous-output'] as const)(
+    '수정 응답이 %s 출처 값(editable:false)을 덮어쓰지 않고 고객이 고칠 수 있는 값만 바꾼다',
+    async (lockedSource) => {
+      const env = setup();
+      const first = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주소 변경, 서울로 바꿔 주세요'),
+      );
+      const state = structuredClone(first.state);
+      state.cases[0].values['주문번호'] = {
+        value: 'A100',
+        source: lockedSource,
+      };
+      expect(state.cases[0].values['주소']?.source).toBe('user');
+
+      const second = await turn(
+        env,
+        state,
+        confirm(first, 'modify', { 주문번호: 'A999', 주소: '부산' }),
+      );
+
+      expect(second.state.cases[0].values['주문번호']).toEqual({
+        value: 'A100',
+        source: lockedSource,
+      });
+      expect(second.state.cases[0].values['주소']).toEqual({
+        value: '부산',
+        source: 'user',
+      });
+    },
+  );
+
   it('카드 요약 호출이 실패해도 턴을 끝내지 않고 요약 없는 카드를 만든다', async () => {
     const env = setup();
     env.ports.llm.failOn = {

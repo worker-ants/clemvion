@@ -172,6 +172,90 @@ function resultOf(output: unknown): Record<string, unknown> {
     .result;
 }
 
+const CARD_REPLY = '주문 O-1 을 취소할까요?';
+
+/** 확인 카드를 기다리는 요청 건 */
+function cardCase(overrides: Partial<SopCase> = {}): SopCase {
+  return makeCase({
+    status: 'awaiting_confirm',
+    pendingAction: {
+      id: 'act-1',
+      procedureId: 'cancel_order',
+      toolContractId: 'cafe24.order.cancel',
+      effect: 'update',
+      params: {
+        orderId: {
+          value: 'O-1',
+          source: 'api',
+          label: '주문 번호',
+          aiGenerated: false,
+          needsReview: false,
+        },
+        reason: {
+          value: '단순 변심',
+          source: 'llm-composed',
+          label: '취소 사유',
+          aiGenerated: true,
+          needsReview: true,
+        },
+      },
+      level: 'confirm',
+      raisedBy: null,
+      version: 3,
+      checks: [],
+      summary: '주문 O-1 을 취소합니다.',
+      summaryMissing: false,
+      targetKey: ['O-1'],
+    },
+    ...overrides,
+  });
+}
+
+/** 확인 카드를 보인 턴 결과 */
+function cardTurnResult(): SopTurnResult {
+  return turnResult({
+    outcome: 'awaiting_confirm',
+    state: stateWith([cardCase()], 1),
+    reply: {
+      text: CARD_REPLY,
+      cards: [
+        {
+          caseId: 'case-1',
+          actionId: 'act-1',
+          version: 3,
+          procedureId: 'cancel_order',
+          procedureLabel: '주문 취소',
+          toolContractId: 'cafe24.order.cancel',
+          effect: 'update',
+          level: 'confirm',
+          raisedBy: null,
+          params: cardCase().pendingAction!.params,
+          summary: '주문 O-1 을 취소합니다.',
+          summaryMissing: false,
+          lines: [],
+        },
+      ],
+      choices: [],
+      asking: [],
+    },
+  });
+}
+
+/** 확인 카드 대기에 들어간 재개 상태. 첫 진입 → 카드를 보인 턴 하나를 지난다. */
+async function cardWaitingState(
+  runtime = fakeRuntime(),
+): Promise<Record<string, unknown>> {
+  const handler = new SopAgentHandler(runtime);
+  const first = await firstEntry(handler);
+  runtime.runTurn.mockResolvedValueOnce(cardTurnResult());
+  const out = (await handler.processMultiTurnMessage(
+    '주문 취소해 주세요',
+    first._resumeState as Record<string, unknown>,
+    { source: 'ai_message' },
+  )) as ResumableNodeHandlerOutput;
+  return out._resumeState as Record<string, unknown>;
+}
+
 describe('SopAgentHandler 설정 검증', () => {
   const handler = new SopAgentHandler();
 
@@ -681,7 +765,8 @@ describe('SopAgentHandler 재개 턴', () => {
 
   it('확인 카드 응답(form_submitted)은 confirmation 입력으로 넘기고 버튼 문구를 대화에 남긴다', async () => {
     const runtime = fakeRuntime();
-    const state = await waitingState(runtime);
+    const state = await cardWaitingState(runtime);
+    runtime.runTurn.mockClear();
     const out = await new SopAgentHandler(runtime).processMultiTurnMessage(
       JSON.stringify({
         decision: 'confirm',
@@ -700,6 +785,8 @@ describe('SopAgentHandler 재개 턴', () => {
       decision: 'confirm',
     });
     expect(resultOf(out).messages).toEqual([
+      { role: 'user', content: '주문 취소해 주세요' },
+      { role: 'assistant', content: CARD_REPLY },
       { role: 'user', content: '확정' },
       { role: 'assistant', content: '주문 번호를 알려 주세요.' },
     ]);
@@ -751,6 +838,309 @@ describe('SopAgentHandler 재개 턴', () => {
       { conversationThread: thread },
       { node, content: '주문 번호를 알려 주세요.' },
     );
+  });
+});
+
+describe('SopAgentHandler 확인 카드 · 선택지 대기 (CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」)', () => {
+  const CHOICE_REPLY = '어떤 걸 도와드릴까요?';
+
+  function choiceTurnResult(
+    choices: SopTurnResult['reply']['choices'],
+    cases: SopCase[] = [makeCase({ status: 'awaiting_choice' })],
+  ): SopTurnResult {
+    return turnResult({
+      outcome: 'awaiting_choice',
+      state: stateWith(cases, 1),
+      reply: { text: CHOICE_REPLY, cards: [], choices, asking: [] },
+    });
+  }
+
+  async function afterTurn(
+    runtime: jest.Mocked<SopNodeRuntimePort>,
+    result: SopTurnResult,
+  ): Promise<ResumableNodeHandlerOutput> {
+    const handler = new SopAgentHandler(runtime);
+    const first = await firstEntry(handler);
+    runtime.runTurn.mockResolvedValueOnce(result);
+    return (await handler.processMultiTurnMessage(
+      'x',
+      first._resumeState as Record<string, unknown>,
+      { source: 'ai_message' },
+    )) as ResumableNodeHandlerOutput;
+  }
+
+  it('첫 진입은 카드 · 선택지 없이 ai_conversation 으로 기다린다', async () => {
+    const out = await firstEntry(new SopAgentHandler(fakeRuntime()));
+    expect(out.meta).toMatchObject({ interactionType: 'ai_conversation' });
+    expect(out._resumeState).toMatchObject({
+      pendingConfirmations: [],
+      pendingChoices: [],
+    });
+  });
+
+  it('카드를 보인 턴은 sop_confirmation 으로 기다리고 카드를 재개 상태에 싣는다 (REQ-SOPNODE-028)', async () => {
+    const runtime = fakeRuntime();
+    const out = await afterTurn(runtime, cardTurnResult());
+    expect(out.status).toBe('waiting_for_input');
+    expect(out.meta).toMatchObject({ interactionType: 'sop_confirmation' });
+    expect(out._resumeState?.pendingConfirmations).toEqual([
+      {
+        caseId: 'case-1',
+        actionId: 'act-1',
+        version: 3,
+        procedureName: '주문 취소',
+        actionKind: 'update',
+        level: 'confirm',
+        summary: '주문 O-1 을 취소합니다.',
+        values: [
+          {
+            name: 'orderId',
+            label: '주문 번호',
+            value: 'O-1',
+            source: 'api',
+            aiGenerated: false,
+            needsCheck: false,
+            editable: false,
+          },
+          {
+            name: 'reason',
+            label: '취소 사유',
+            value: '단순 변심',
+            source: 'llm-composed',
+            aiGenerated: true,
+            needsCheck: true,
+            editable: true,
+          },
+        ],
+      },
+    ]);
+    expect(out._resumeState?.pendingChoices).toEqual([]);
+  });
+
+  it('선택지만 있으면 ai_conversation 으로 기다리고 선택지를 싣는다 (REQ-SOPNODE-035)', async () => {
+    const runtime = fakeRuntime();
+    const out = await afterTurn(
+      runtime,
+      choiceTurnResult([
+        {
+          caseId: 'case-1',
+          options: [
+            { procedureId: 'cancel_order', label: '주문 취소' },
+            { procedureId: 'refund', label: '환불' },
+          ],
+        },
+      ]),
+    );
+    expect(out.meta).toMatchObject({ interactionType: 'ai_conversation' });
+    expect(out._resumeState?.pendingConfirmations).toEqual([]);
+    expect(out._resumeState?.pendingChoices).toEqual([
+      {
+        caseId: 'case-1',
+        options: [
+          { procedureId: 'cancel_order', label: '주문 취소' },
+          { procedureId: 'refund', label: '환불' },
+        ],
+      },
+    ]);
+  });
+
+  it('카드와 선택지가 함께 있으면 sop_confirmation 으로 기다리고 둘 다 싣는다', async () => {
+    const runtime = fakeRuntime();
+    const card = cardTurnResult();
+    const out = await afterTurn(runtime, {
+      ...card,
+      reply: {
+        ...card.reply,
+        choices: [
+          {
+            caseId: 'case-2',
+            options: [{ procedureId: 'refund', label: '환불' }],
+          },
+        ],
+      },
+    });
+    expect(out.meta).toMatchObject({ interactionType: 'sop_confirmation' });
+    expect((out._resumeState?.pendingConfirmations as unknown[]).length).toBe(
+      1,
+    );
+    expect(out._resumeState?.pendingChoices).toEqual([
+      { caseId: 'case-2', options: [{ procedureId: 'refund', label: '환불' }] },
+    ]);
+  });
+
+  it('수준을 올린 카드는 raisedBy 를 싣는다', async () => {
+    const runtime = fakeRuntime();
+    const card = cardTurnResult();
+    const out = await afterTurn(runtime, {
+      ...card,
+      reply: {
+        ...card.reply,
+        cards: [
+          { ...card.reply.cards[0], level: 'approve', raisedBy: 'amount' },
+        ],
+      },
+    });
+    expect(out._resumeState?.pendingConfirmations).toEqual([
+      expect.objectContaining({ level: 'approve', raisedBy: 'amount' }),
+    ]);
+  });
+
+  it('보인 선택지 문구와 같은 메시지는 choice 입력으로 넘기고 원문을 대화에 남긴다 (REQ-SOPNODE-035)', async () => {
+    const runtime = fakeRuntime();
+    const waiting = await afterTurn(
+      runtime,
+      choiceTurnResult([
+        {
+          caseId: 'case-1',
+          options: [
+            { procedureId: 'cancel_order', label: '주문 취소' },
+            { procedureId: 'refund', label: '환불' },
+          ],
+        },
+      ]),
+    );
+    runtime.runTurn.mockClear();
+    const out = await new SopAgentHandler(runtime).processMultiTurnMessage(
+      '  환불 ',
+      waiting._resumeState as Record<string, unknown>,
+      { source: 'ai_message' },
+    );
+    expect(runtime.runTurn.mock.calls[0][0].input).toEqual({
+      kind: 'choice',
+      caseId: 'case-1',
+      procedureId: 'refund',
+    });
+    expect((resultOf(out).messages as unknown[]).slice(-2)).toEqual([
+      { role: 'user', content: '  환불 ' },
+      { role: 'assistant', content: '주문 번호를 알려 주세요.' },
+    ]);
+  });
+
+  it.each([
+    ['문구가 다름', '환불해 주세요'],
+    ['두 요청 건에 같은 문구', '환불'],
+  ])('선택지로 바꾸지 않고 메시지로 넘긴다: %s', async (_name, text) => {
+    const runtime = fakeRuntime();
+    const waiting = await afterTurn(
+      runtime,
+      choiceTurnResult(
+        [
+          {
+            caseId: 'case-1',
+            options: [{ procedureId: 'refund', label: '환불' }],
+          },
+          {
+            caseId: 'case-2',
+            options: [{ procedureId: 'refund', label: '환불' }],
+          },
+        ],
+        [
+          makeCase({ status: 'awaiting_choice' }),
+          makeCase({ id: 'case-2', status: 'awaiting_choice' }),
+        ],
+      ),
+    );
+    runtime.runTurn.mockClear();
+    await new SopAgentHandler(runtime).processMultiTurnMessage(
+      text,
+      waiting._resumeState as Record<string, unknown>,
+      { source: 'ai_message' },
+    );
+    expect(runtime.runTurn.mock.calls[0][0].input).toEqual({
+      kind: 'message',
+      text,
+    });
+  });
+
+  it('보류 중인 카드가 없으면 카드 응답으로 턴을 돌리지 않고 지금 대기를 그대로 둔다 (REQ-SOPNODE-031)', async () => {
+    const runtime = fakeRuntime();
+    const waiting = await afterTurn(
+      runtime,
+      choiceTurnResult([
+        {
+          caseId: 'case-1',
+          options: [{ procedureId: 'refund', label: '환불' }],
+        },
+      ]),
+    );
+    runtime.runTurn.mockClear();
+    runtime.check.mockClear();
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      JSON.stringify({
+        decision: 'confirm',
+        caseId: 'case-1',
+        actionId: 'act-1',
+        version: 3,
+      }),
+      waiting._resumeState as Record<string, unknown>,
+      { source: 'form_submitted' },
+    )) as ResumableNodeHandlerOutput;
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+    expect(runtime.check).not.toHaveBeenCalled();
+    expect(out.status).toBe('waiting_for_input');
+    expect(out.meta).toMatchObject({ interactionType: 'ai_conversation' });
+    expect(out._resumeState?.pendingChoices).toEqual(
+      waiting._resumeState?.pendingChoices,
+    );
+    expect(resultOf(out).messages).toEqual(resultOf(waiting).messages);
+  });
+
+  it('형식이 맞지 않는 카드 응답은 직전 카드를 그대로 두고 sop_confirmation 으로 기다린다', async () => {
+    const runtime = fakeRuntime();
+    const state = await cardWaitingState(runtime);
+    runtime.runTurn.mockClear();
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      '{"decision":"maybe"}',
+      state,
+      { source: 'form_submitted' },
+    )) as ResumableNodeHandlerOutput;
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+    expect(out.meta).toMatchObject({ interactionType: 'sop_confirmation' });
+    expect(out._resumeState?.pendingConfirmations).toEqual(
+      state.pendingConfirmations,
+    );
+  });
+
+  it('키가 지금 카드와 다른 응답도 runner 에 그대로 넘긴다 (REQ-SOPNODE-030)', async () => {
+    const runtime = fakeRuntime();
+    const state = await cardWaitingState(runtime);
+    runtime.runTurn.mockClear();
+    runtime.runTurn.mockResolvedValueOnce(cardTurnResult());
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      JSON.stringify({
+        decision: 'confirm',
+        caseId: 'case-1',
+        actionId: 'old-action',
+        version: 2,
+      }),
+      state,
+      { source: 'form_submitted' },
+    )) as ResumableNodeHandlerOutput;
+    expect(runtime.runTurn.mock.calls[0][0].input).toEqual({
+      kind: 'confirmation',
+      caseId: 'case-1',
+      actionId: 'old-action',
+      version: 2,
+      decision: 'confirm',
+    });
+    expect(out.meta).toMatchObject({ interactionType: 'sop_confirmation' });
+  });
+
+  it('카드에 답한 뒤 카드가 없는 턴이면 카드를 비우고 ai_conversation 으로 돌아간다', async () => {
+    const runtime = fakeRuntime();
+    const state = await cardWaitingState(runtime);
+    const out = (await new SopAgentHandler(runtime).processMultiTurnMessage(
+      JSON.stringify({
+        decision: 'cancel',
+        caseId: 'case-1',
+        actionId: 'act-1',
+        version: 3,
+      }),
+      state,
+      { source: 'form_submitted' },
+    )) as ResumableNodeHandlerOutput;
+    expect(out.meta).toMatchObject({ interactionType: 'ai_conversation' });
+    expect(out._resumeState?.pendingConfirmations).toEqual([]);
   });
 });
 
@@ -1168,7 +1558,9 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
   });
 
   it('확인 카드 응답 턴의 _retryState 는 카드 응답 원문과 form_submitted 를 싣는다', async () => {
-    const { runtime, handler, state } = await afterOneTurn();
+    const runtime = fakeRuntime();
+    const handler = new SopAgentHandler(runtime);
+    const state = await cardWaitingState(runtime);
     failWithLlmError(runtime, 'timeout', readSopCheckpoint(state)!.state);
     const card = JSON.stringify({
       decision: 'confirm',

@@ -53,6 +53,18 @@ import {
   type SopSession,
 } from './sop-agent-output';
 import { buildSopRetryState, type SopFailedInput } from './sop-agent-retry';
+import { checkSopCardResponse } from './sop-agent-card-response';
+import {
+  EMPTY_SOP_PROMPTS,
+  SOP_CONFIRMATION_INTERACTION_TYPE,
+  hasPendingConfirmation,
+  matchChoice,
+  readPendingPrompts,
+  toPendingChoices,
+  toPendingConfirmations,
+  type SopPendingChoice,
+  type SopPendingPrompts,
+} from './sop-agent-prompts';
 import {
   lastAssistantText,
   messagesOf,
@@ -173,6 +185,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       rawConfig,
       principal: principal ?? null,
       message: '',
+      prompts: EMPTY_SOP_PROMPTS,
       resumeState: {
         executionId: context.executionId,
         workflowId: context.workflowId,
@@ -212,13 +225,25 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       judgmentModel: settings.model,
     };
 
-    const input = toTurnInput(userMessage, options?.source);
-    if (!input) {
-      // 형식이 맞지 않는 카드 응답이다. 턴을 돌리지 않고 지금 대기를 그대로 둔다.
+    // 직전 대기에 보인 카드 · 선택지. 엔진이 직전 대기 출력에서 되돌려 넣는다.
+    const shownPrompts = readPendingPrompts(state);
+    const input = toTurnInput(
+      userMessage,
+      options?.source,
+      shownPrompts.pendingChoices,
+    );
+    if (
+      !input ||
+      (input.kind === 'confirmation' &&
+        !hasPendingConfirmation(checkpoint.state))
+    ) {
+      // 형식이 맞지 않는 카드 응답(명령 경계가 먼저 거부한다)이거나 보류 중인 카드가 없는데 온 카드 응답이다.
+      // 턴을 돌리지 않고 지금 대기를 그대로 둔다([응답](CLE-NODE-SOP-EXEC#응답)).
       return this.waitingOutput(session, {
         rawConfig,
         principal,
         message: lastAssistantText(session.messages),
+        prompts: shownPrompts,
         resumeState: state,
       });
     }
@@ -350,6 +375,10 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       rawConfig,
       principal,
       message: result.reply.text,
+      prompts: {
+        pendingConfirmations: toPendingConfirmations(result.reply.cards),
+        pendingChoices: toPendingChoices(result.reply.choices),
+      },
       resumeState: state,
     });
     return attachTraceRows(waiting, trace, scope, this.logger);
@@ -614,10 +643,13 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       rawConfig: Record<string, unknown>;
       principal: VerifiedPrincipal | null;
       message: string;
+      /** 이번 대기에 보일 확인 카드 · 선택지. 카드가 있으면 `sop_confirmation` 으로 기다린다. */
+      prompts: Readonly<SopPendingPrompts>;
       resumeState: Record<string, unknown>;
     },
   ): ResumableNodeHandlerOutput {
     const { checkpoint } = session;
+    const { pendingConfirmations, pendingChoices } = args.prompts;
     const result = buildResult(session, {
       endReason: null,
       message: args.message,
@@ -634,11 +666,16 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           checkpoint.turnDebugHistory,
           session.judgmentModel,
         ),
-        interactionType: 'ai_conversation',
+        interactionType:
+          pendingConfirmations.length > 0
+            ? SOP_CONFIRMATION_INTERACTION_TYPE
+            : 'ai_conversation',
       },
       status: 'waiting_for_input',
       _resumeState: {
         ...args.resumeState,
+        pendingConfirmations: [...pendingConfirmations],
+        pendingChoices: [...pendingChoices],
         principal: args.principal,
         sopStateVersion: SOP_RUNNER_STATE_VERSION,
         state: serializeSopRunnerState(checkpoint.state),
@@ -735,55 +772,29 @@ function checkFailureError(failure: SopNodeCheckFailure): SopNodeError {
 
 /**
  * 재개 입력을 runner 입력으로 바꾼다([턴 처리](CLE-NODE-SOP-EXEC#턴-처리)). 카드 응답은 `formData` 의 키를 그대로
- * 옮기고 형식이 맞지 않으면 null 이다.
+ * 옮기고 형식이 맞지 않으면 null 이다. 메시지는 직전 대기에 보인 선택지 문구와 정확히 같으면 고르기 응답이다
+ * ([선택지](CLE-NODE-SOP-EXEC#선택지)).
  */
 export function toTurnInput(
   userMessage: string,
   source: ResumableMessageOptions['source'] | undefined,
+  pendingChoices: readonly SopPendingChoice[] = [],
 ): SopTurnInput | null {
-  if (source !== 'form_submitted')
-    return { kind: 'message', text: userMessage };
+  if (source !== 'form_submitted') {
+    const choice = matchChoice(userMessage, pendingChoices);
+    return choice
+      ? { kind: 'choice', ...choice }
+      : { kind: 'message', text: userMessage };
+  }
   let data: unknown;
   try {
     data = JSON.parse(userMessage);
   } catch {
     return null;
   }
-  if (!data || typeof data !== 'object') return null;
-  const form = data as Record<string, unknown>;
-  const decision = form.decision;
-  if (
-    decision !== 'confirm' &&
-    decision !== 'cancel' &&
-    decision !== 'modify'
-  ) {
-    return null;
-  }
-  if (
-    typeof form.caseId !== 'string' ||
-    typeof form.actionId !== 'string' ||
-    typeof form.version !== 'number' ||
-    !Number.isInteger(form.version)
-  ) {
-    return null;
-  }
-  const changes = form.changes;
-  if (
-    changes !== undefined &&
-    (changes === null || typeof changes !== 'object' || Array.isArray(changes))
-  ) {
-    return null;
-  }
-  return {
-    kind: 'confirmation',
-    caseId: form.caseId,
-    actionId: form.actionId,
-    version: form.version,
-    decision,
-    ...(decision === 'modify' && changes
-      ? { changes: changes as Record<string, unknown> }
-      : {}),
-  };
+  const checked = checkSopCardResponse(data);
+  if (!checked.ok) return null;
+  return { kind: 'confirmation', ...checked.value };
 }
 
 /** 카드 응답을 대화 기록과 스레드에 남길 버튼 문구 */
