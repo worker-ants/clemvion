@@ -1654,11 +1654,23 @@ describe('AiTurnOrchestrator', () => {
         register({
           processMultiTurnMessage: jest.fn().mockRejectedValue(turnError(true)),
         });
+        const errorSpy = jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
         failAiMessageEmit();
 
-        await expect(
-          run({ type: 'ai_message', message: '환불도 해 주세요' }),
-        ).rejects.toThrow(ERROR_MESSAGE);
+        // 던져진 에러는 응답 이벤트 발행 실패('emit down')가 아니라 원래 턴 에러여야 한다.
+        const thrown = await run({
+          type: 'ai_message',
+          message: '환불도 해 주세요',
+        }).catch((err: unknown) => err);
+        expect(thrown).toBeInstanceOf(Error);
+        expect((thrown as Error).message).toBe(ERROR_MESSAGE);
+        expect((thrown as Error).message).not.toContain('emit down');
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('afterCommit failed'),
+          expect.any(String),
+        );
         expect(nodeFailedCalls()).toHaveLength(1);
       });
 

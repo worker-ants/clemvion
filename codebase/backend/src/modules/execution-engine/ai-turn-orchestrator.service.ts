@@ -1660,18 +1660,12 @@ export class AiTurnOrchestrator {
           hooks?.writeInTransaction,
           node,
         );
-        const applied = write
-          ? await this.driver.tryLockActiveExecutionAndSaveNodeExec(
-              executionId,
-              nodeExec,
-              opts,
-              write,
-            )
-          : await this.driver.tryLockActiveExecutionAndSaveNodeExec(
-              executionId,
-              nodeExec,
-              opts,
-            );
+        const applied = await this.driver.tryLockActiveExecutionAndSaveNodeExec(
+          executionId,
+          nodeExec,
+          opts,
+          ...(write ? [write] : []),
+        );
         await assertLinkedTransitionApplied(
           { driver: this.driver, logger: this.logger },
           {

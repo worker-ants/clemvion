@@ -435,16 +435,14 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
             message: failedUserMessage,
             source: failedUserMessageSource ?? 'ai_message',
           };
-    return {
-      ...output,
-      output: { ...output.output, error },
-      // 체크포인트를 읽지 못한 재개는 되돌아갈 턴 전 상태가 없다. 다시 돌릴 수 없으므로 싣지 않는다.
-      ...(error.details.retryable && readable
-        ? {
-            _retryState: buildSopRetryState(readable, session.messages, failed),
-          }
-        : {}),
-    };
+    // 체크포인트를 읽지 못한 재개는 되돌아갈 턴 전 상태가 없다. 다시 돌릴 수 없으므로 싣지 않는다.
+    return withErrorBlock(
+      output,
+      error,
+      readable
+        ? () => buildSopRetryState(readable, session.messages, failed)
+        : null,
+    );
   }
 
   /**
@@ -554,19 +552,13 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       handoff: null,
     });
     const output = attachTraceRows(ended, turn.trace, scope, this.logger);
-    return {
-      ...output,
-      output: { ...output.output, error },
-      ...(error.details.retryable
-        ? {
-            _retryState: buildSopRetryState(
-              turn.session.checkpoint,
-              turn.session.messages,
-              turn.input,
-            ),
-          }
-        : {}),
-    };
+    return withErrorBlock(output, error, () =>
+      buildSopRetryState(
+        turn.session.checkpoint,
+        turn.session.messages,
+        turn.input,
+      ),
+    );
   }
 
   private requireRuntime(): SopNodeRuntimePort {
@@ -800,3 +792,21 @@ const CONFIRMATION_LABELS: Record<'confirm' | 'cancel' | 'modify', string> = {
   cancel: '취소',
   modify: '수정',
 };
+
+/**
+ * 에러로 끝난 노드 출력에 `output.error` 를 싣고, 재시도할 수 있으면(`retryable`) 턴 전 상태를 `_retryState` 로 싣는다.
+ * `retryState` 가 null 이면 싣지 않는다.
+ */
+function withErrorBlock<T extends { output: Record<string, unknown> }>(
+  output: T,
+  error: ReturnType<typeof sopErrorBlock>,
+  retryState: (() => Record<string, unknown>) | null,
+): T & Record<string, unknown> {
+  return {
+    ...output,
+    output: { ...output.output, error },
+    ...(error.details.retryable && retryState
+      ? { _retryState: retryState() }
+      : {}),
+  };
+}
