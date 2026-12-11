@@ -86,8 +86,9 @@ describe('sop_trace_event 저장 (e2e)', () => {
       data: Record<string, unknown>;
       at: Date;
     }>(
+      // 출력 열 `id::text` 와 이름이 같아 `ORDER BY id` 는 문자열 정렬이 된다(999 → 1000 에서 순서가 뒤집힌다).
       `SELECT id::text, type, case_id, session_id, book_id, book_version, turn_index, data, at
-         FROM sop_trace_event WHERE execution_id = $1 ORDER BY id`,
+         FROM sop_trace_event WHERE execution_id = $1 ORDER BY sop_trace_event.id`,
       [executionId],
     );
     return result.rows;
