@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "784c5ab844ba4c496a21812f7010b37e286572050f56a82a7a25363c64a6c2ec"
+content_hash: "7f9b2b4d7bb7426d76af2e6dd0653781291dbc35fd6b20cc35a546a8e8242300"
 read_as: "approved_fallback"
 task: "CLE-T-99BJD3"
 source_paths: []
-mirror_sha256: "8e769bf43283528a25138f88dedfd79809b583be9246d4513bcaee312de7478e"
-etag: "sha256-3db0ee2b9882146d1d239759550f54b76f016fa93fbf7a0a6f9d076b728d635c"
+mirror_sha256: "ab4f94ceb0283b2a8fd7fafb84a4d851812ad6839a3a5660e9320ee2722d65e8"
+etag: "sha256-a2e4df6d40c165aea775e911834d0050726ba42ddf010b84d78dcdcb8c1ed32b"
 ---
 ## 개요
 
@@ -330,7 +330,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 - `codebase/backend/test/sop-tool-shop.e2e-spec.ts`
 - `codebase/backend/test/sop-guide-search.e2e-spec.ts`
 
-Cafe24 쓰기 · 소유자 도구 · 클레임 상태 확인은 아직 구현하지 않았다.
+Cafe24 소유자 도구 · 클레임 상태 확인은 아직 구현하지 않았다.
 
 ## Rationale
 

@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTNODE"
 title: "에러 코드 카탈로그 — 통합 노드 · MCP"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "1bf60c58188882a210ea51dc2ecfcb9c04335aa12dd474389d33330fd607d287"
+content_hash: "d0d23209c1651a8bcebe789ea3259e3b5d84279b42b682787eecb84cc46259f5"
 read_as: "approved_fallback"
-task: "CLE-T-MBCGZ6"
+task: "CLE-T-99BJD3"
 source_paths: []
-mirror_sha256: "908c67b9c2e109a296e9353f53259fe183755b2ced2eb1547f4fe7bbb199ce78"
-etag: "sha256-cf77b5de93d085b5d0ec512465bef5deaef6d524b9e3d57e578bf42c2988d315"
+mirror_sha256: "b795461f567a20981508207cdec6025bc7aeedf3adad02c0b7cacc638d9711c0"
+etag: "sha256-408c2a44a0f92aaa101146a7737635b2f9f6b4b2adc199d4aa2cc6b9c3de45ec"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ etag: "sha256-cf77b5de93d085b5d0ec512465bef5deaef6d524b9e3d57e578bf42c2988d315"
 | `CAFE24_CALL_FAILED` · `MAKESHOP_CALL_FAILED` | 없음 (도구 결과 `error.code`) | 도구 호출 중 분류되지 않은 예외. 도구 경로에서만 쓰는 대체값이다. 노드는 API 호출 중 분류되지 않은 예외를 `*_TRANSPORT_FAILED` 로 낸다. 도구 호출 중 토큰 갱신이 인증 실패(401 · 403 · 400 `invalid_grant`) 밖 상태로 실패해도 이 코드다(Cafe24 는 갱신 큐를 거치면 `CAFE24_TRANSPORT_FAILED`) | [Cafe24 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#ai-에이전트-노출), [MakeShop 노드 「AI 에이전트 노출」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#ai-에이전트-노출) |
 
 - **경로 자리표시자 접두는 코드가 아니다(규칙 9).** Cafe24 · MakeShop 노드는 operation 경로의 자리표시자가 채워지지 않으면 메시지가 `CAFE24_UNRESOLVED_PATH_PARAM: …` · `MAKESHOP_UNRESOLVED_PATH_PARAM: …` 로 시작하는 에러를 던진다. 출력 코드는 `INTEGRATION_CALL_FAILED` 다. 이 접두로 분기하지 않는다(규칙 4). 메시지 전체는 [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드) · [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) 에 있다.
-- **429 재전송을 끈 호출은 아직 없다(규칙 9).** 실행 층 호출자가 429 재전송을 끄는 옵션(`rateLimitRetry: 'off'`, Cafe24 만)은 아직 구현하지 않았다. SOP 도구 실행기를 붙일 때 구현하고, 그 호출은 첫 429 에서 `CAFE24_RATE_LIMITED` 로 끝난다([통합 노드 공통 — 연동 operation 실행 층 「다시 보내기」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기), 아래 Rationale 「재전송을 끈 429 도 `CAFE24_RATE_LIMITED` 다」).
+- **429 재전송을 끈 호출도 `CAFE24_RATE_LIMITED` 다(규칙 9).** 실행 층 호출자는 429 재전송을 끄는 옵션(`rateLimitRetry: 'off'`, Cafe24 만)을 넘길 수 있다. 지금은 SOP 도구 실행기의 Cafe24 쓰기 호출만 넘긴다. 그 호출은 첫 429 에서 `CAFE24_RATE_LIMITED` 로 끝난다([통합 노드 공통 — 연동 operation 실행 층 「다시 보내기」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기), 아래 Rationale 「재전송을 끈 429 도 `CAFE24_RATE_LIMITED` 다」).
 
 ## 6.23 MCP 클라이언트 (도메인 문서 참조)
 

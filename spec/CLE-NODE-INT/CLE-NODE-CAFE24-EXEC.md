@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-EXEC"
 title: "Cafe24 노드 — 실행 로직"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "af415ff5503f88788192e56d50bb0958d32f1645b7bdd194d2731b8a7bb83396"
+content_hash: "3c901a535cadf6d83f0f2fc7a9893065d257686c3909521b490b32af51dc4883"
 read_as: "approved_fallback"
 task: "CLE-T-99BJD3"
 source_paths: []
-mirror_sha256: "13abe1e4cb655ea616928bd4b0344e82851911b09625edfe87b6270171182b86"
-etag: "sha256-7d2b22163ee545009b821839c7488e447d500331228b13bfdf184c5c5f678e9d"
+mirror_sha256: "25020ea7dd35e20215856ed79b990b795db5150ebe133d00dd8fa4c227935b4f"
+etag: "sha256-d58485e2d94c2949330dce04bd56e75f0627cd8724a9cf8be7d39f5bc58aad49"
 ---
 ## 개요
 
@@ -66,7 +66,7 @@ AI 에이전트가 내부 MCP 브리지로 부르는 Cafe24 도구도 같은 기
 | `X-Cafe24-Time-Remain` | 처리 시간 재개까지 남은 시간(초) | 429 때 대기 시간 보정 |
 
 - 429 를 받으면 `max(X-Cafe24-Call-Remain, X-Cafe24-Time-Remain)` 초만큼 기다린다. 최대 2회 재시도하고, 세 번째 429 면 `CAFE24_RATE_LIMITED` 로 에러 포트에 보낸다.
-- 실행 층을 부르는 쪽이 429 재전송 끄기 옵션(`rateLimitRetry: 'off'`)을 넘기면 클라이언트는 기다리거나 다시 보내지 않고 첫 429 를 `CAFE24_RATE_LIMITED` 실패로 돌려준다. 이 옵션은 아직 구현하지 않았다. SOP 도구 실행기를 붙일 때 구현한다. 노드는 이 옵션을 넘기지 않으므로 노드 동작은 위와 같다. 정본은 [통합 operation 실행 층 「다시 보내기」](CLE-NODE-INT-COMMON-OPS.md#다시-보내기)다.
+- 실행 층을 부르는 쪽이 429 재전송 끄기 옵션(`rateLimitRetry: 'off'`)을 넘기면 클라이언트는 기다리거나 다시 보내지 않고 첫 429 를 `CAFE24_RATE_LIMITED` 실패로 돌려준다. `Retry-After` 헤더가 있으면 밀리초로 바꿔 `retryAfterMs` 에 싣는다. 이 옵션을 넘기는 곳은 SOP 도구 실행기의 Cafe24 쓰기 호출뿐이다. 노드는 이 옵션을 넘기지 않으므로 노드 동작은 위와 같다. 정본은 [통합 operation 실행 층 결과와 에러 「다시 보내기」](CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기)다.
 - 노드와 MCP 도구 호출은 같은 통합 자격 증명을 쓰므로 같은 leaky bucket 을 공유한다. API 클라이언트의 대기는 같은 프로세스 인스턴스 안에서 통합 ID 별 메모리 mutex 로 보호되어 한 호출이 기다리는 동안 같은 통합의 다른 호출도 기다린다(과부하 방지).
 - 여러 인스턴스 사이 직렬화는 보장하지 않는다. 429 응답이 자체 backoff 신호가 되고, 필요하면 Redis 기반 조율을 별도 스펙으로 도입한다([호출 제한 범위](#호출-제한-범위)).
 - 격리 단위는 통합이다. `mall_id` 가 다른 통합끼리는 대기를 공유하지 않는다.
