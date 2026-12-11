@@ -4,7 +4,6 @@ import type {
   SopCase,
   SopCaseValue,
   SopHandoffResult,
-  SopTraceEvent,
   SopTurnResult,
 } from '../../../modules/sop/runner';
 import { sopToolCallId } from '../../../modules/sop/runner';
@@ -83,10 +82,26 @@ export interface SopSession {
   judgmentModel: string | null;
 }
 
+/** 추적 이벤트에서 토큰 · 판단용 모델을 읽는 데 쓰는 필드 */
+interface SopUsageEvent {
+  type: string;
+  data: Record<string, unknown>;
+}
+
+/**
+ * 세션을 한 턴 앞으로 옮기는 데 쓰는 턴 결과. runner 의 턴 결과가 이 모양이다. runner 예외로 끝난 턴은 노드가 턴 전
+ * 상태와 그때까지 모은 추적으로 만든다.
+ */
+export interface SopTurnProgress {
+  state: SopTurnResult['state'];
+  trace: readonly SopUsageEvent[];
+  timings: { totalMs: number };
+}
+
 /** 턴 결과로 세션을 한 턴 앞으로 옮긴다. 토큰과 LLM 호출 기록을 더한다. */
 export function advanceSession(
   session: SopSession,
-  result: SopTurnResult,
+  result: SopTurnProgress,
   llmCalls: LlmCallRecord[],
   turnIndex: number,
 ): SopSession {
@@ -121,7 +136,7 @@ export function advanceSession(
  * 턴 추적의 `llm` 이벤트에서 토큰을 모은다. 어댑터는 응답을 받은 시도만 usage 에 더하므로 응답 없이 실패한 시도는
  * 토큰이 0 이다. 판단용 모델은 마지막 판단 호출이 쓴 모델이다.
  */
-function turnUsage(trace: SopTraceEvent[]): {
+function turnUsage(trace: readonly SopUsageEvent[]): {
   input: number;
   output: number;
   thinking: number;

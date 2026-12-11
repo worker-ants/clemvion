@@ -295,7 +295,7 @@
     "codebase/backend/src/nodes/ai/ai-agent/ai-agent.thread.spec.ts": 3,
     "codebase/backend/src/nodes/ai/ai-agent/ai-condition-evaluator.ts": 2,
     "codebase/backend/src/nodes/ai/ai-agent/ai-memory-manager.ts": 2,
-    "codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts": 30,
+    "codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts": 28,
     "codebase/backend/src/nodes/ai/ai-agent/tool-payload-budget.ts": 1,
     "codebase/backend/src/nodes/ai/ai-agent/tool-payload-save-warning.ts": 2,
     "codebase/backend/src/nodes/ai/ai-agent/tool-providers/agent-tool-provider.interface.ts": 10,

@@ -63,3 +63,28 @@ export function sopErrorRetryable(
   }
   return false;
 }
+
+/** 노드 출력의 `output.error`. `details.retryable` 은 늘 싣는다. */
+export interface SopErrorBlock {
+  code: string;
+  message: string;
+  details: Record<string, unknown> & { retryable: boolean };
+}
+
+/**
+ * 에러 코드 · 메시지 · 세부로 `output.error` 를 만든다. `retryable` 은 {@link sopErrorRetryable} 로 다시 정한다.
+ * 재시도할 수 없으면 `retryAfterSec` 을 뺀다.
+ */
+export function sopErrorBlock(
+  code: string,
+  message: string,
+  details: unknown,
+): SopErrorBlock {
+  const base =
+    details && typeof details === 'object'
+      ? { ...(details as Record<string, unknown>) }
+      : {};
+  const retryable = sopErrorRetryable(code, base);
+  if (!retryable) delete base.retryAfterSec;
+  return { code, message, details: { ...base, retryable } };
+}

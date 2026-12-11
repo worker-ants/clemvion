@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "42bd2b60864e6a4f992d93e6c25a33fef0371cecf6f9e5828e215519d08326d7"
+content_hash: "3b7e8e5f6927aac17dcb0626cc29df01a5c0ce69f9b3609b1d800ce733ce44f7"
 read_as: "approved_fallback"
-task: "CLE-T-HXRXZH"
+task: "CLE-T-2S9SVW"
 source_paths: []
-mirror_sha256: "57260ff65689dc66aeb201983fd7f9c0ff05a2944e5fed2bae14d692a3fec8f4"
-etag: "sha256-c710d5442cdc1deea1356f3d2cd0a0a589e85b9342d6bd31c9628badccb6d440"
+mirror_sha256: "e230e60972fc7e38a432277e554e05b92b5f31f13019d0cbe4da775b96b4c7f1"
+etag: "sha256-5235644a589709f4fc59fae31ae82134b1c8222d1d99e40c7bae7577fe752d63"
 ---
 > 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 구현. 설정 화면의 절차집 편집 링크는 미구현)
 
@@ -245,7 +245,7 @@ etag: "sha256-c710d5442cdc1deea1356f3d2cd0a0a589e85b9342d6bd31c9628badccb6d440"
 - 다른 워크스페이스로 가져오거나 버전을 복원하면 절차집 · 연결 참조를 비운다([통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)). 저장이 빈 값을 거부하면 노드 추가 · 가져오기 · 버전 복원이 모두 실패한다.
 - 기각: 저장할 때 빈 필수 필드를 `400 VALIDATION_ERROR` 로 거부하는 안. 승인본 v2 의 「설정 검증」이 이렇게 적었다. 위 세 경로가 막혀서 받지 않는다.
 - 이력: 2026-12-10 에 CLE-T-A5NM0S 를 구현하면서 정했다.
-- `llmConfigId` 가 비어 있고 워크스페이스 기본 모델 설정도 없을 때 실행이 어떻게 되는지는 아직 정하지 않았다. 노드 실행 작업(CLE-T-EGV30Q · CLE-T-2S9SVW)이 정한다.
+- `llmConfigId` 가 비어 있고 워크스페이스 기본 모델 설정도 없으면 그 턴의 첫 LLM 호출이 모델 설정을 읽지 못한다. 노드는 재시도할 수 없는 `LLM_CALL_FAILED`(`details.llmErrorClass` 는 `auth`)로 실패하고 고정 안내를 남긴다([실행과 확인 카드 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)). 2026-12-11 CLE-T-2S9SVW 구현에서 정했다.
 
 ### 절차집을 고를 때 빈 연결 칸만 채운다
 

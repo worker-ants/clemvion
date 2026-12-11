@@ -23,6 +23,9 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  *   턴을 한 번 돈 것처럼 체크포인트의 승인 버전을 DB 에서 채운 뒤 대화를 끝낸다.
  * - 커밋된 그 묶음이 `execution:` 채널에 `execution.sop_trace` 로 seq 없이 나가고 노드 완료 이벤트보다 먼저 오며, 조회 API
  *   가 같은 id 로 돌려준다(CLE-SOP-EVAL-TRACE 「실시간 전달」 「조회 API」, NERV Task `CLE-T-746E1B`).
+ * - 메시지 턴의 LLM 호출이 실패하면 고정 안내 · `error` 추적 · 실패한 노드 출력이 한 번에 남는다
+ *   (CLE-EXEC-STATE-TURNFAIL, NERV Task `CLE-T-2S9SVW`). 대기에 들어간 뒤 노드의 모델 설정을 지워
+ *   판단 호출의 설정 조회를 실패하게 한다. 스텁은 응답을 늘 돌려주므로 LLM 에러를 이렇게만 만들 수 있다.
  *
  * 액터는 Owner 한 명이다. 테스트는 순서대로 돈다(`maxWorkers: 1`).
  */
@@ -32,6 +35,25 @@ const TERMINAL = ['completed', 'failed', 'cancelled'];
 // backend-e2e 의 JWT_SECRET(docker-compose.e2e.yml). 테스트 전용 공개 시크릿이다.
 const JWT_SECRET =
   process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
+
+/**
+ * 고객 개념 하나만 있는 컴파일 결과. 메시지가 오면 runner 가 개념 분류(판단 LLM 호출)를 한 번 한다.
+ * 절차 · 도구 · 안내 문서는 없다.
+ */
+const ROUTABLE_COMPILED = {
+  formatVersion: 1,
+  ontology: { classes: [], instances: [], relations: [], edges: [] },
+  concepts: [{ id: 'order', label: '주문 조회', guides: [], system: false }],
+  procedures: [],
+  tools: [],
+  guides: [],
+  adjacency: {},
+  entryProcedureIds: [],
+};
+
+/** runner 의 auth 분류 고정 안내(CLE-NODE-SOP-EXEC 「에러」) */
+const AUTH_GUIDANCE =
+  '상담 설정에 문제가 있어 답하지 못했습니다. 담당자에게 알려 주세요.';
 
 /** InteractionTokenService.issuePerExecution 과 같은 모양의 iext_* 토큰 */
 function interactionToken(executionId: string): string {
@@ -68,6 +90,11 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
         .get(url)
         .set('Authorization', `Bearer ${token}`)
         .set('X-Workspace-Id', ws),
+    delete: (url: string) =>
+      request(BASE_URL)
+        .delete(url)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Workspace-Id', ws),
   };
 
   async function createBook(): Promise<string> {
@@ -79,20 +106,34 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
   }
 
   /** 승인 버전 행을 넣는다. 승인 API 는 임베딩 호출이 필요해 `procedure-book-approve.e2e-spec.ts` 가 따로 본다. */
-  async function insertVersion(bookId: string, version: number): Promise<void> {
+  async function insertVersion(
+    bookId: string,
+    version: number,
+    compiled: object = { tools: [] },
+  ): Promise<void> {
     await db.query(
       `INSERT INTO procedure_book_version
          (id, procedure_book_id, version, definition, compiled, services, warnings,
           embedding_config_id, embedding_model, concept_embeddings, procedure_embeddings, guide_embeddings,
           source_revision, approved_by)
-       VALUES ($1, $2, $3, '{"formatVersion":1}', '{"tools":[]}', '{}', '[]',
+       VALUES ($1, $2, $3, '{"formatVersion":1}', $6, '{}', '[]',
                $4, 'text-embedding-3-small', '{}', '{}', '{}', $3, $5)`,
-      [randomUUID(), bookId, version, randomUUID(), ownerId],
+      [
+        randomUUID(),
+        bookId,
+        version,
+        randomUUID(),
+        ownerId,
+        JSON.stringify(compiled),
+      ],
     );
   }
 
   /** manual_trigger → sop_agent 워크플로우를 만들고 실행해 executionId 를 돌려준다. */
-  async function run(bookId: string): Promise<{
+  async function run(
+    bookId: string,
+    llm: string = llmConfigId,
+  ): Promise<{
     executionId: string;
     sopId: string;
   }> {
@@ -121,7 +162,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
           label: 'Support',
           positionX: 240,
           positionY: 0,
-          config: { procedureBookId: bookId, llmConfigId },
+          config: { procedureBookId: bookId, llmConfigId: llm },
         },
       ],
       edges: [
@@ -400,5 +441,165 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
       cases: [],
       turnCount: 0,
     });
+  }, 60_000);
+
+  it('메시지 턴의 LLM 호출이 실패하면 고정 안내 · error 추적과 함께 error 포트로 실패한다', async () => {
+    // 이 테스트만 쓰는 모델 설정이다. 대기에 들어간 뒤 지워 판단 호출의 설정 조회를 실패하게 한다.
+    const llm = await api.post('/api/model-configs', {
+      kind: 'chat',
+      provider: 'openai',
+      name: uniqueName('sop-run-gone'),
+      apiKey: 'stub-not-used',
+      defaultModel: 'stub-model',
+      defaultParams: {},
+      isDefault: false,
+    });
+    expect(llm.status).toBe(201);
+    const goneLlmId = llm.body.data.id as string;
+    const book = await createBook();
+    await insertVersion(book, 1, ROUTABLE_COMPILED);
+    const { executionId, sopId } = await run(book, goneLlmId);
+    expect(
+      await pollExecution(
+        executionId,
+        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
+      ),
+    ).toBe('waiting_for_input');
+    const parked = await db.query<{ id: string }>(
+      `SELECT id FROM node_execution
+         WHERE execution_id = $1 AND node_id = $2 AND status = 'waiting_for_input'`,
+      [executionId, sopId],
+    );
+    expect(parked.rowCount).toBe(1);
+    const nodeExecutionId = parked.rows[0].id;
+
+    expect((await api.delete(`/api/model-configs/${goneLlmId}`)).status).toBe(
+      204,
+    );
+
+    // 실패 마감이 커밋된 뒤 응답 → 추적 → 노드 실패 순서로 나가는지 실행 채널을 구독해 본다
+    // (CLE-EXEC-STATE-TURNFAIL 「보내는 이벤트」). WS 는 토큰의 활성 워크스페이스로 소유권을 본다.
+    const switched = await request(BASE_URL)
+      .post(`/api/auth/workspaces/${ws}/switch`)
+      .set('Authorization', `Bearer ${token}`)
+      .send();
+    expect(switched.status).toBe(200);
+    const wsToken = (switched.body.data as { accessToken: string }).accessToken;
+    const socket = await connectWs(BASE_URL, wsToken);
+    const received: string[] = [];
+    socket.onAny((event: string) => received.push(event));
+    let tracePayload: Record<string, unknown>;
+    try {
+      const channel = `execution:${executionId}`;
+      const subscribed = waitForEvent<SubscribedAck>(socket, 'subscribed');
+      socket.emit('subscribe', { channel });
+      expect(await subscribed).toEqual({ success: true, channel });
+
+      const trace = waitForEvent<Record<string, unknown>>(
+        socket,
+        'execution.sop_trace',
+      );
+      const nodeFailed = waitForEvent(socket, 'execution.node.failed');
+      const sent = await request(BASE_URL)
+        .post(`/api/external/executions/${executionId}/interact`)
+        .set('Authorization', `Bearer ${interactionToken(executionId)}`)
+        .send({
+          command: 'submit_message',
+          nodeId: sopId,
+          message: '주문 상태가 궁금해요',
+        });
+      expect(sent.status).toBe(202);
+      [tracePayload] = await Promise.all([trace, nodeFailed]);
+    } finally {
+      socket.close();
+    }
+    expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
+      'failed',
+    );
+
+    const row = await nodeRow(executionId, sopId);
+    expect(row.status).toBe('failed');
+    const out = row.output_data as Record<string, unknown>;
+    expect(out.port).toBe('error');
+    // auth 는 다시 시도할 수 없어 재시도 상태를 남기지 않는다. 재개 상태와 저장용 추적 행도 출력에 없다.
+    expect(out).not.toHaveProperty('_retryState');
+    expect(out).not.toHaveProperty('_resumeState');
+    expect(out).not.toHaveProperty('_sopTraceRows');
+    const output = out.output as Record<string, unknown>;
+    expect(output.error).toEqual({
+      code: 'LLM_CALL_FAILED',
+      message: expect.any(String),
+      details: { llmErrorClass: 'auth', retryable: false },
+    });
+    // 턴 전 상태로 끝나고 고정 안내가 마지막 assistant 메시지다.
+    expect(output.result).toMatchObject({
+      endReason: 'error',
+      message: AUTH_GUIDANCE,
+      turnCount: 0,
+      cases: [],
+    });
+    expect(
+      (output.result as { messages: unknown[] }).messages.slice(-2),
+    ).toEqual([
+      { role: 'user', content: '주문 상태가 궁금해요' },
+      { role: 'assistant', content: AUTH_GUIDANCE },
+    ]);
+
+    // 실패한 노드 출력과 같은 트랜잭션으로 그 턴의 추적과 node_end(error) 가 들어간다.
+    const rows = await db.query<{
+      node_execution_id: string;
+      turn_index: number;
+      book_version: number;
+      type: string;
+      data: Record<string, unknown>;
+    }>(
+      `SELECT node_execution_id, turn_index, book_version, type, data
+         FROM sop_trace_event WHERE execution_id = $1 ORDER BY id`,
+      [executionId],
+    );
+    const types = rows.rows.map((r) => r.type);
+    expect(types).toContain('error');
+    expect(types.at(-1)).toBe('node_end');
+    expect(types.indexOf('error')).toBeLessThan(types.length - 1);
+    for (const r of rows.rows) {
+      expect(r).toMatchObject({
+        node_execution_id: nodeExecutionId,
+        turn_index: 1,
+        book_version: 1,
+      });
+    }
+    expect(rows.rows[types.indexOf('error')].data).toMatchObject({
+      scope: 'llm',
+      kind: 'auth',
+    });
+    expect(rows.rows.at(-1)!.data).toEqual({
+      port: 'error',
+      cases: [],
+      turns: 0,
+    });
+
+    // 커밋한 그 묶음을 저장한 id 그대로 보낸다. 고정 안내 응답 뒤, 노드 실패 앞이다.
+    const stored = await db.query<{ id: string; type: string }>(
+      `SELECT id::text, type FROM sop_trace_event
+         WHERE execution_id = $1 ORDER BY sop_trace_event.id`,
+      [executionId],
+    );
+    expect(tracePayload).toMatchObject({
+      executionId,
+      nodeId: sopId,
+      nodeExecutionId,
+    });
+    expect(
+      (tracePayload.events as Array<{ id: number; type: string }>).map((e) => [
+        e.id,
+        e.type,
+      ]),
+    ).toEqual(stored.rows.map((r) => [Number(r.id), r.type]));
+    const aiMessageAt = received.indexOf('execution.ai_message');
+    expect(aiMessageAt).toBeGreaterThanOrEqual(0);
+    expect(aiMessageAt).toBeLessThan(received.indexOf('execution.sop_trace'));
+    expect(received.indexOf('execution.sop_trace')).toBeLessThan(
+      received.indexOf('execution.node.failed'),
+    );
   }, 60_000);
 });

@@ -12,8 +12,10 @@ import type {
   SopNodeTurnRequest,
 } from '../../../modules/sop/node/sop-node-runtime';
 import {
+  SOP_PROVIDER_ERROR_TEXT,
   SOP_RUNNER_STATE_VERSION,
   SopNoApprovedVersionError,
+  SopTurnAbortedError,
   createInitialSopRunnerState,
   type SopCase,
   type SopRunnerState,
@@ -21,8 +23,12 @@ import {
   type SopTurnResult,
 } from '../../../modules/sop/runner';
 import type { SopTraceEventInsert } from '../../../modules/sop/trace';
-import { SOP_CHECKPOINT_KEYS } from './sop-agent-checkpoint';
+import { SOP_CHECKPOINT_KEYS, readSopCheckpoint } from './sop-agent-checkpoint';
 import { SopNodeError } from './sop-agent-errors';
+import {
+  turnErrorOutputOf,
+  type TurnErrorOutput,
+} from '../../core/turn-error-output';
 import type { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 
 const BOOK_ID = '11111111-1111-4111-8111-111111111111';
@@ -816,6 +822,58 @@ describe('SopAgentHandler 대화 종료', () => {
     expect(resultOf(out).endReason).toBe('error');
   });
 
+  it('LLM 에러 종료가 재시도할 수 있으면 실패한 입력으로 _retryState 를 싣는다', async () => {
+    const state = await stateAfterOneTurn();
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      state,
+      'error',
+      {
+        code: 'LLM_CALL_FAILED',
+        message: 'x',
+        details: { llmErrorClass: 'unavailable' },
+      },
+      '다시 보낼 메시지',
+      'ai_message',
+    ) as Record<string, unknown>;
+    expect(out._retryState).toMatchObject({
+      sopStateVersion: SOP_RUNNER_STATE_VERSION,
+      state: state.state,
+      sessionId: state.sessionId,
+      turnCount: 1,
+      messages: state.messages,
+      lastUserMessage: '다시 보낼 메시지',
+      lastUserMessageSource: 'ai_message',
+      expiresAt: expect.any(String),
+    });
+    expect(out._retryState).not.toHaveProperty('principal');
+  });
+
+  it('error 종료는 node_end 앞에 runner 범위의 error 이벤트를 남긴다', async () => {
+    const state = await stateAfterOneTurn();
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      state,
+      'error',
+      {
+        code: 'SOP_CONNECTION_MISSING',
+        message: 'Connection for cafe24 is missing or unusable (not_found).',
+        details: { service: 'cafe24', cause: 'not_found' },
+      },
+    ) as Record<string, unknown>;
+    const rows = out._sopTraceRows as SopTraceEventInsert[];
+    expect(rows.map((row) => row.type)).toEqual(['error', 'node_end']);
+    expect(rows[0]).toMatchObject({
+      turnIndex: 2,
+      bookVersion: 3,
+      data: {
+        scope: 'runner',
+        kind: 'SOP_CONNECTION_MISSING',
+        message: 'Connection for cafe24 is missing or unusable (not_found).',
+        retryable: false,
+      },
+    });
+    expect(out._retryState).toBeUndefined();
+  });
+
   it('SOP 노드 코드 에러 종료는 재시도할 수 없다', async () => {
     const state = await stateAfterOneTurn();
     const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
@@ -853,6 +911,479 @@ describe('SopAgentHandler 대화 종료', () => {
       turnCount: 0,
       cases: [],
     });
+  });
+});
+
+describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
+  const GUIDANCE = SOP_PROVIDER_ERROR_TEXT.rate_limit;
+
+  function rowsOf(output: Record<string, unknown>): SopTraceEventInsert[] {
+    return (output._sopTraceRows ?? []) as SopTraceEventInsert[];
+  }
+
+  function event(
+    type: SopTraceEvent['type'],
+    data: Record<string, unknown>,
+    bookVersion: number | null = 3,
+  ): SopTraceEvent {
+    return {
+      type,
+      executionId: 'exec-1',
+      nodeId: 'node-1',
+      nodeExecutionId: 'ne-1',
+      turnIndex: 2,
+      caseId: null,
+      bookId: BOOK_ID,
+      bookVersion,
+      at: '2026-12-11T00:00:00.000Z',
+      data,
+    };
+  }
+
+  /** 한 턴을 돈 대기 상태(턴 1, 요청 건 하나)와 그 상태를 만든 핸들러 · 런타임 */
+  async function afterOneTurn(threadService?: ConversationThreadService) {
+    const runtime = fakeRuntime();
+    const handler = new SopAgentHandler(runtime, threadService);
+    const first = await firstEntry(handler);
+    const waiting = (await handler.processMultiTurnMessage(
+      '주문 취소해 주세요',
+      first._resumeState as Record<string, unknown>,
+      { source: 'ai_message' },
+    )) as ResumableNodeHandlerOutput;
+    const state = waiting._resumeState as Record<string, unknown>;
+    return { runtime, handler, state };
+  }
+
+  /** runner 가 LLM 에러로 끝낸 턴. 상태는 턴 전 상태 그대로다(sop-run-turn `finishError`). */
+  function failWithLlmError(
+    runtime: jest.Mocked<SopNodeRuntimePort>,
+    kind: 'rate_limit' | 'auth' | 'timeout',
+    before: SopRunnerState,
+  ): void {
+    runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
+      req.onCallRecord?.({
+        turnIndex: 2,
+        callIndex: 0,
+        record: { durationMs: 9 },
+      });
+      const events = [
+        event('llm', {
+          op: 'classify',
+          role: 'judgment',
+          usage: { input: 11, output: 0 },
+          model: 'judge-model',
+          durationMs: 9,
+          callIndex: 0,
+        }),
+        event('error', {
+          scope: 'llm',
+          kind,
+          message: 'provider said no',
+          retryable: false,
+        }),
+        event('reply', { text: SOP_PROVIDER_ERROR_TEXT[kind] }),
+        event('turn_end', { reason: 'error' }),
+      ];
+      for (const item of events) req.trace?.emit(item);
+      return turnResult({
+        state: before,
+        outcome: 'error',
+        error: { kind },
+        reply: {
+          text: SOP_PROVIDER_ERROR_TEXT[kind],
+          cards: [],
+          choices: [],
+          asking: [],
+        },
+        trace: events,
+        timings: {
+          totalMs: 40,
+          stages: {},
+          llmMs: 9,
+          llmCalls: 1,
+          toolMs: 0,
+          toolCalls: 0,
+        },
+      });
+    });
+  }
+
+  async function turnErrorOf(
+    promise: Promise<unknown>,
+  ): Promise<{ err: SopNodeError; turn: TurnErrorOutput }> {
+    const err = (await promise.catch((err_: unknown) => err_)) as SopNodeError;
+    expect(err).toBeInstanceOf(SopNodeError);
+    const turn = turnErrorOutputOf(err);
+    expect(turn).not.toBeNull();
+    return { err, turn: turn as TurnErrorOutput };
+  }
+
+  it('LLM 에러 턴은 고정 안내를 응답으로 실은 에러 출력을 에러에 붙여 던진다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    const before = readSopCheckpoint(state)!.state;
+    failWithLlmError(runtime, 'rate_limit', before);
+
+    const { err, turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    expect(err.code).toBe('LLM_RATE_LIMIT');
+    expect(turn.hasReply).toBe(true);
+    const out = turn.output;
+    expect(out).toMatchObject({ port: 'error', status: 'ended' });
+    expect(out._resumeState).toBeUndefined();
+    const result = resultOf(out);
+    expect(result).toMatchObject({
+      endReason: 'error',
+      message: GUIDANCE,
+      handoff: null,
+      turnCount: 1,
+    });
+    // 요청 건은 턴 전 상태 그대로(진행 중)다.
+    expect(result.cases).toEqual([
+      expect.objectContaining({ caseId: 'case-1', status: 'asking' }),
+    ]);
+    expect(result.messages).toEqual([
+      { role: 'user', content: '주문 취소해 주세요' },
+      { role: 'assistant', content: '주문 번호를 알려 주세요.' },
+      { role: 'user', content: '환불도 해 주세요' },
+      { role: 'assistant', content: GUIDANCE },
+    ]);
+    expect((out.output as Record<string, unknown>).error).toEqual({
+      code: 'LLM_RATE_LIMIT',
+      message: 'SOP turn failed: LLM call failed (rate_limit).',
+      details: { llmErrorClass: 'rate_limit', retryable: true },
+    });
+    // 그 턴의 LLM 호출 기록과 토큰이 에러 출력에 남는다.
+    expect((out.meta as Record<string, unknown>).turnDebug).toEqual([
+      expect.objectContaining({ turnIndex: 1 }),
+      {
+        turnIndex: 2,
+        llmCalls: [{ durationMs: 9 }],
+        totalDurationMs: 40,
+      },
+    ]);
+    expect(out.meta).toMatchObject({ inputTokens: 11 });
+  });
+
+  it('LLM 에러 턴의 추적은 runner 이벤트 뒤에 node_end(error) 를 남긴다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    failWithLlmError(runtime, 'rate_limit', readSopCheckpoint(state)!.state);
+
+    const { turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    const rows = rowsOf(turn.output);
+    expect(rows.map((row) => row.type)).toEqual([
+      'llm',
+      'error',
+      'reply',
+      'turn_end',
+      'node_end',
+    ]);
+    expect(rows[1].data).toMatchObject({ scope: 'llm', kind: 'rate_limit' });
+    expect(rows[4]).toMatchObject({
+      turnIndex: 2,
+      bookVersion: 3,
+      data: {
+        port: 'error',
+        turns: 1,
+        cases: [{ caseId: 'case-1', status: 'asking' }],
+      },
+    });
+  });
+
+  it('첫 턴의 LLM 에러는 턴 전 상태에 승인 버전이 없어도 runner 이벤트의 버전으로 node_end 를 남긴다', async () => {
+    const runtime = fakeRuntime();
+    const handler = new SopAgentHandler(runtime);
+    const state = (await firstEntry(handler))._resumeState as Record<
+      string,
+      unknown
+    >;
+    const before = readSopCheckpoint(state)!.state;
+    expect(before.lastVersion).toBeNull();
+    failWithLlmError(runtime, 'timeout', before);
+
+    const { turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('안녕하세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    const nodeEnd = rowsOf(turn.output).find((row) => row.type === 'node_end');
+    expect(nodeEnd).toMatchObject({
+      bookVersion: 3,
+      turnIndex: 1,
+      data: { port: 'error', turns: 0 },
+    });
+  });
+
+  it('재시도할 수 있는 LLM 에러는 턴 전 상태와 그 턴의 입력을 _retryState 로 싣는다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    const before = readSopCheckpoint(state)!;
+    failWithLlmError(runtime, 'rate_limit', before.state);
+    const now = Date.now();
+
+    const { turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    const retry = turn.output._retryState as Record<string, unknown>;
+    expect(retry).toMatchObject({
+      sopStateVersion: SOP_RUNNER_STATE_VERSION,
+      state: state.state,
+      sessionId: before.sessionId,
+      tokens: before.tokens,
+      turnDebugHistory: before.turnDebugHistory,
+      messages: state.messages,
+      turnCount: 1,
+      lastUserMessage: '환불도 해 주세요',
+      lastUserMessageSource: 'ai_message',
+    });
+    const expiresAt = Date.parse(retry.expiresAt as string);
+    expect(expiresAt).toBeGreaterThanOrEqual(now + 60 * 60_000 - 1_000);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 60 * 60_000 + 1_000);
+    // 자격 증명 · 실행 식별 · principal · 평가한 설정은 싣지 않는다(허용 목록).
+    for (const key of [
+      'principal',
+      'llmConfigId',
+      'executionId',
+      'nodeExecutionId',
+      'workspaceId',
+      'sopNodeConfig',
+      'rawConfig',
+      'conversationThreadRef',
+    ]) {
+      expect(retry).not.toHaveProperty(key);
+    }
+    // 다시 돌릴 때 엔진이 이 값으로 재개 상태를 만든다. 체크포인트로 읽혀야 한다.
+    expect(readSopCheckpoint(retry)).toEqual(before);
+  });
+
+  it('확인 카드 응답 턴의 _retryState 는 카드 응답 원문과 form_submitted 를 싣는다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    failWithLlmError(runtime, 'timeout', readSopCheckpoint(state)!.state);
+    const card = JSON.stringify({
+      decision: 'confirm',
+      caseId: 'case-1',
+      actionId: 'act-1',
+      version: 2,
+    });
+
+    const { turn } = await turnErrorOf(
+      handler.processMultiTurnMessage(card, state, {
+        source: 'form_submitted',
+      }),
+    );
+
+    expect(turn.output._retryState).toMatchObject({
+      lastUserMessage: card,
+      lastUserMessageSource: 'form_submitted',
+    });
+    expect(resultOf(turn.output).messages).toEqual(
+      expect.arrayContaining([{ role: 'user', content: '확정' }]),
+    );
+  });
+
+  it('재시도할 수 없는 LLM 에러는 _retryState 를 싣지 않는다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    failWithLlmError(runtime, 'auth', readSopCheckpoint(state)!.state);
+
+    const { err, turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('x', state, { source: 'ai_message' }),
+    );
+
+    expect(err.code).toBe('LLM_CALL_FAILED');
+    expect(turn.output._retryState).toBeUndefined();
+    expect(
+      (
+        (turn.output.output as Record<string, unknown>).error as {
+          details: Record<string, unknown>;
+        }
+      ).details,
+    ).toEqual({ llmErrorClass: 'auth', retryable: false });
+  });
+
+  it('LLM 에러 턴은 고객 입력과 고정 안내를 대화 스레드에 쌓는다', async () => {
+    const threadService = {
+      appendAiUserMessage: jest.fn(),
+      appendAiAssistantMessage: jest.fn(),
+    } as unknown as jest.Mocked<ConversationThreadService>;
+    const { runtime, handler, state } = await afterOneTurn(threadService);
+    const thread = { turns: [] };
+    state.conversationThreadRef = thread;
+    failWithLlmError(runtime, 'rate_limit', readSopCheckpoint(state)!.state);
+
+    await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    expect(threadService.appendAiUserMessage).toHaveBeenLastCalledWith(
+      { conversationThread: thread },
+      expect.objectContaining({ content: '환불도 해 주세요' }),
+    );
+    expect(threadService.appendAiAssistantMessage).toHaveBeenLastCalledWith(
+      { conversationThread: thread },
+      expect.objectContaining({ content: GUIDANCE }),
+    );
+  });
+
+  it('알 수 없는 턴 결과는 runner 예외와 같이 다루고 고객 입력을 스레드에 한 번만 쌓는다', async () => {
+    const threadService = {
+      appendAiUserMessage: jest.fn(),
+      appendAiAssistantMessage: jest.fn(),
+    } as unknown as jest.Mocked<ConversationThreadService>;
+    const { runtime, handler, state } = await afterOneTurn(threadService);
+    state.conversationThreadRef = { turns: [] };
+    threadService.appendAiUserMessage.mockClear();
+    threadService.appendAiAssistantMessage.mockClear();
+    jest
+      .spyOn(
+        (handler as unknown as { logger: { error: () => void } }).logger,
+        'error',
+      )
+      .mockImplementation(() => undefined);
+    runtime.runTurn.mockResolvedValue(
+      turnResult({
+        outcome: 'mystery' as SopTurnResult['outcome'],
+        reply: { text: '이상한 응답', cards: [], choices: [], asking: [] },
+      }),
+    );
+
+    const { err, turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    expect(err.code).toBe('SOP_TURN_FAILED');
+    expect(turn.hasReply).toBe(false);
+    expect(resultOf(turn.output).message).toBe('주문 번호를 알려 주세요.');
+    expect(threadService.appendAiUserMessage).toHaveBeenCalledTimes(1);
+    expect(threadService.appendAiAssistantMessage).not.toHaveBeenCalled();
+  });
+
+  it('runner 예외는 응답 없는 에러 출력을 붙이고 그때까지의 추적과 LLM 호출 기록을 남긴다', async () => {
+    const threadService = {
+      appendAiUserMessage: jest.fn(),
+      appendAiAssistantMessage: jest.fn(),
+    } as unknown as jest.Mocked<ConversationThreadService>;
+    const { runtime, handler, state } = await afterOneTurn(threadService);
+    state.conversationThreadRef = { turns: [] };
+    threadService.appendAiAssistantMessage.mockClear();
+    jest
+      .spyOn(
+        (handler as unknown as { logger: { error: () => void } }).logger,
+        'error',
+      )
+      .mockImplementation(() => undefined);
+    runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
+      req.onCallRecord?.({
+        turnIndex: 2,
+        callIndex: 0,
+        record: { durationMs: 4 },
+      });
+      req.trace?.emit(
+        event('llm', {
+          op: 'classify',
+          role: 'judgment',
+          usage: { input: 5, output: 2 },
+          model: 'judge-model',
+          durationMs: 4,
+          callIndex: 0,
+        }),
+      );
+      throw new Error('secret internal detail');
+    });
+
+    const { err, turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    expect(err.code).toBe('SOP_TURN_FAILED');
+    expect(turn.hasReply).toBe(false);
+    expect(turn.output._retryState).toBeUndefined();
+    const result = resultOf(turn.output);
+    // 이번 턴의 응답은 없다. message 는 마지막 응답 그대로다.
+    expect(result.message).toBe('주문 번호를 알려 주세요.');
+    expect(result.messages).toEqual([
+      { role: 'user', content: '주문 취소해 주세요' },
+      { role: 'assistant', content: '주문 번호를 알려 주세요.' },
+      { role: 'user', content: '환불도 해 주세요' },
+    ]);
+    expect(threadService.appendAiAssistantMessage).not.toHaveBeenCalled();
+    expect((turn.output.meta as Record<string, unknown>).turnDebug).toEqual([
+      expect.objectContaining({ turnIndex: 1 }),
+      expect.objectContaining({ turnIndex: 2, llmCalls: [{ durationMs: 4 }] }),
+    ]);
+    const rows = rowsOf(turn.output);
+    expect(rows.map((row) => row.type)).toEqual(['llm', 'error', 'node_end']);
+    expect(rows[1]).toMatchObject({
+      turnIndex: 2,
+      bookVersion: 3,
+      data: {
+        scope: 'runner',
+        kind: 'SOP_TURN_FAILED',
+        message: 'SOP turn failed.',
+        retryable: false,
+      },
+    });
+    expect(JSON.stringify(rows)).not.toContain('secret');
+    expect(rows[2].data).toMatchObject({ port: 'error' });
+  });
+
+  it('노드 신호가 끊긴 뒤 멈춘 턴은 에러 출력 없이 AbortError 로 던져 엔진이 cancelled 로 마감한다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    const controller = new AbortController();
+    runtime.runTurn.mockImplementation(async () => {
+      controller.abort();
+      throw new SopTurnAbortedError();
+    });
+
+    const err = await handler
+      .processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+        signal: controller.signal,
+      })
+      .catch((err_: unknown) => err_);
+
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).name).toBe('AbortError');
+    expect((err as Error).cause).toBeInstanceOf(SopTurnAbortedError);
+    expect(err).not.toBeInstanceOf(SopNodeError);
+    // 취소는 실패가 아니라서 추적 · 고정 안내 · 재시도 상태를 붙이지 않는다.
+    expect(turnErrorOutputOf(err)).toBeNull();
+  });
+
+  it('노드 신호가 열려 있으면 runner 의 시한 초과는 노드 실패(LLM_CALL_FAILED)로 남는다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    const before = readSopCheckpoint(state)!;
+    failWithLlmError(runtime, 'timeout', before.state);
+    const controller = new AbortController();
+
+    const { err, turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+        signal: controller.signal,
+      }),
+    );
+
+    expect(err.code).toBe('LLM_CALL_FAILED');
+    expect(
+      (turn.output.output as { error: { details: unknown } }).error.details,
+    ).toEqual({ llmErrorClass: 'timeout', retryable: true });
+    expect(turn.output._retryState).toBeDefined();
   });
 });
 

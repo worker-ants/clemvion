@@ -23,6 +23,7 @@ import {
 import { SopTraceCollector } from '../../../modules/sop/trace';
 import type { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
 import { isDryRun } from '../../core/dry-run.util';
+import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
 import { ErrorCode } from '../../core/error-codes';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 import type {
@@ -30,16 +31,18 @@ import type {
   ExecutionContext,
   NodeHandlerOutput,
   ResumableMessageOptions,
+  ResumableMessageSource,
   ResumableNodeHandler,
   ResumableNodeHandlerOutput,
   SopAgentExecutionContext,
   ValidationResult,
 } from '../../core/node-handler.interface';
 import type { VerifiedPrincipal } from '../../core/trigger-identity';
+import { attachTurnErrorOutput } from '../../core/turn-error-output';
 import { EMPTY_SOP_TOKENS, readSopCheckpoint } from './sop-agent-checkpoint';
 import {
   SopNodeError,
-  sopErrorRetryable,
+  sopErrorBlock,
   sopLlmTurnError,
 } from './sop-agent-errors';
 import {
@@ -49,6 +52,7 @@ import {
   buildResult,
   type SopSession,
 } from './sop-agent-output';
+import { buildSopRetryState, type SopFailedInput } from './sop-agent-retry';
 import {
   lastAssistantText,
   messagesOf,
@@ -59,10 +63,13 @@ import {
   sopNodeConfigOf,
   stringOf,
   workspaceIdOf,
+  type SopNodeSettings,
 } from './sop-agent-state';
 import {
   attachTraceRows,
   recordNodeEnd,
+  recordTurnError,
+  turnBookVersion,
   traceScopeOf,
 } from './sop-agent-trace';
 import { sopAgentNodeMetadata } from './sop-agent.schema';
@@ -227,6 +234,23 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const llmCalls: LlmCallRecord[] = [];
     const turnIndex = checkpoint.state.counters.turns + 1;
     const trace = new SopTraceCollector();
+    const userText =
+      input.kind === 'confirmation'
+        ? CONFIRMATION_LABELS[input.decision]
+        : userMessage;
+    const failedTurn: SopFailedTurn = {
+      state,
+      session,
+      settings,
+      rawConfig,
+      principal,
+      trace,
+      llmCalls,
+      turnIndex,
+      userText,
+      input: { message: userMessage, source: options?.source ?? 'ai_message' },
+      startedAt: Date.now(),
+    };
     let result: SopTurnResult;
     try {
       result = await runtime.runTurn({
@@ -269,17 +293,28 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         },
       });
     } catch (err) {
-      throw this.runnerFailure(err, stringOf(state.executionId));
+      // 노드 취소는 실패로 바꾸지 않고 엔진에 AbortError 로 넘긴다(시간 한도와 취소 「취소 신호」).
+      rethrowIfNodeCancelled(err, options?.signal);
+      throw this.runnerTurnError(
+        this.runnerFailure(err, stringOf(state.executionId)),
+        failedTurn,
+      );
     }
 
     if (result.outcome === 'error') {
-      throw sopLlmTurnError(result.error?.kind ?? 'unavailable');
+      throw this.llmTurnError(result, failedTurn);
+    }
+    const endReason = PORT_OUTCOMES[result.outcome];
+    if (!endReason && !WAITING_OUTCOMES.has(result.outcome)) {
+      throw this.runnerTurnError(
+        this.runnerFailure(
+          new Error(`unknown SOP turn outcome: ${String(result.outcome)}`),
+          stringOf(state.executionId),
+        ),
+        failedTurn,
+      );
     }
 
-    const userText =
-      input.kind === 'confirmation'
-        ? CONFIRMATION_LABELS[input.decision]
-        : userMessage;
     const next = advanceSession(session, result, llmCalls, turnIndex);
     next.messages = [
       ...session.messages,
@@ -293,7 +328,6 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       next.checkpoint.sessionId,
       settings.procedureBookId,
     );
-    const endReason = PORT_OUTCOMES[result.outcome];
     if (endReason) {
       recordNodeEnd(trace, scope, {
         turnIndex,
@@ -312,12 +346,6 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       });
       return attachTraceRows(output, trace, scope, this.logger);
     }
-    if (!WAITING_OUTCOMES.has(result.outcome)) {
-      throw this.runnerFailure(
-        new Error(`unknown SOP turn outcome: ${String(result.outcome)}`),
-        stringOf(state.executionId),
-      );
-    }
     const waiting = this.waitingOutput(next, {
       rawConfig,
       principal,
@@ -328,15 +356,22 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
   }
 
   /**
-   * 대화 종료 명령과 엔진의 재개 턴 에러 마감이 부른다. runner 를 부르지 않는다. 추적에는 `node_end` 하나만
-   * 남긴다. 턴 번호는 runner 를 부르지 않은 이 턴의 번호(지금까지 돈 턴 수 + 1)다.
+   * 대화 종료 명령과 엔진의 재개 턴 에러 마감이 부른다. runner 를 부르지 않는다. 턴 번호는 runner 를 부르지 않은
+   * 이 턴의 번호(지금까지 돈 턴 수 + 1)다. 추적에는 `node_end` 를 남기고 `error` 종료면 그 앞에 `error` 이벤트를
+   * 남긴다.
+   *
+   * 재개 턴에서 핸들러가 에러 출력을 미리 만들어 던졌으면 엔진은 이 메서드를 부르지 않는다
+   * ({@link turnErrorOutputOf}). 여기 오는 `error` 는 턴을 돌리기 전의 실패(연결 확인 실패 등)다.
    */
   endMultiTurnConversation(
     state: Record<string, unknown>,
     endReason: SopAgentEndReason,
     errorPayload?: { code: string; message: string; details?: unknown },
+    failedUserMessage?: string,
+    failedUserMessageSource?: ResumableMessageSource,
   ): unknown {
-    const checkpoint = readSopCheckpoint(state) ?? {
+    const readable = readSopCheckpoint(state);
+    const checkpoint = readable ?? {
       state: createInitialSopRunnerState(),
       sessionId: stringOf(state.sessionId) ?? '',
       tokens: { ...EMPTY_SOP_TOKENS },
@@ -356,40 +391,174 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       message: lastAssistantText(session.messages),
       handoff: null,
     });
+    const error =
+      endReason === 'error'
+        ? sopErrorBlock(
+            errorPayload?.code ?? ErrorCode.SOP_TURN_FAILED,
+            errorPayload?.message ?? 'SOP turn failed.',
+            errorPayload?.details,
+          )
+        : null;
     const trace = new SopTraceCollector();
     const scope = traceScopeOf(
       state,
       checkpoint.sessionId,
       settings.procedureBookId,
     );
+    const turnIndex = checkpoint.state.counters.turns + 1;
+    if (error) {
+      recordTurnError(trace, scope, {
+        turnIndex,
+        bookVersion: checkpoint.state.lastVersion,
+        data: {
+          scope: 'runner',
+          kind: error.code,
+          message: error.message,
+          retryable: error.details.retryable,
+        },
+      });
+    }
     recordNodeEnd(trace, scope, {
-      turnIndex: checkpoint.state.counters.turns + 1,
+      turnIndex,
       bookVersion: checkpoint.state.lastVersion,
       port: endReason,
       cases: checkpoint.state.cases,
       turns: checkpoint.state.counters.turns,
     });
     const output = attachTraceRows(ended, trace, scope, this.logger);
-    if (endReason !== 'error') return output;
+    if (!error) return output;
 
-    const code = errorPayload?.code ?? ErrorCode.SOP_TURN_FAILED;
-    const baseDetails =
-      errorPayload?.details && typeof errorPayload.details === 'object'
-        ? { ...(errorPayload.details as Record<string, unknown>) }
-        : {};
-    const retryable = sopErrorRetryable(code, baseDetails);
-    if (!retryable) delete baseDetails.retryAfterSec;
-    return {
-      ...output,
-      output: {
-        ...output.output,
-        error: {
-          code,
-          message: errorPayload?.message ?? 'SOP turn failed.',
-          details: { ...baseDetails, retryable },
-        },
+    const failed: SopFailedInput | null =
+      failedUserMessage === undefined
+        ? null
+        : {
+            message: failedUserMessage,
+            source: failedUserMessageSource ?? 'ai_message',
+          };
+    // 체크포인트를 읽지 못한 재개는 되돌아갈 턴 전 상태가 없다. 다시 돌릴 수 없으므로 싣지 않는다.
+    return withErrorBlock(
+      output,
+      error,
+      readable
+        ? () => buildSopRetryState(readable, session.messages, failed)
+        : null,
+    );
+  }
+
+  /**
+   * runner 가 LLM 에러로 끝낸 턴의 에러 출력을 만들어 에러에 싣는다([CLE-EXEC-STATE-TURNFAIL](CLE-EXEC-STATE-TURNFAIL)).
+   * 상태는 턴 전 그대로다. 턴 처리가 만든 고정 안내를 응답으로 남겨 고객이 응답 없이 끊기지 않게 한다. 그 턴의 LLM
+   * 호출 기록과 runner 의 추적(`llm` · `error` · `reply` · `turn_end`)에 `node_end` 를 더해 싣는다.
+   */
+  private llmTurnError(
+    result: SopTurnResult,
+    turn: SopFailedTurn,
+  ): SopNodeError {
+    const err = sopLlmTurnError(result.error?.kind ?? 'unavailable');
+    const reply = result.reply.text;
+    const next = advanceSession(
+      turn.session,
+      result,
+      turn.llmCalls,
+      turn.turnIndex,
+    );
+    next.messages = [
+      ...turn.session.messages,
+      { role: 'user', content: turn.userText },
+      ...(reply !== '' ? [{ role: 'assistant' as const, content: reply }] : []),
+    ];
+    this.pushThread(turn.state, turn.userText, reply);
+    const output = this.turnErrorOutput(err, turn, next, reply);
+    return attachTurnErrorOutput(err, { output, hasReply: reply !== '' });
+  }
+
+  /**
+   * runner 예외로 끝난 턴의 에러 출력을 만들어 에러에 싣는다. 상태는 턴 전 그대로이고 이번 턴의 응답은 없다. 그때까지
+   * 모은 LLM 호출 기록 · 토큰과 runner 의 추적에 `error`(`scope: 'runner'`) · `node_end` 를 더해 싣는다.
+   */
+  private runnerTurnError(
+    err: SopNodeError,
+    turn: SopFailedTurn,
+  ): SopNodeError {
+    const next = advanceSession(
+      turn.session,
+      {
+        state: turn.session.checkpoint.state,
+        trace: turn.trace.events,
+        timings: { totalMs: Date.now() - turn.startedAt },
       },
-    };
+      turn.llmCalls,
+      turn.turnIndex,
+    );
+    next.messages = [
+      ...turn.session.messages,
+      { role: 'user', content: turn.userText },
+    ];
+    this.pushThread(turn.state, turn.userText, '');
+    const output = this.turnErrorOutput(
+      err,
+      turn,
+      next,
+      lastAssistantText(turn.session.messages),
+      { scope: 'runner', kind: err.code },
+    );
+    return attachTurnErrorOutput(err, { output, hasReply: false });
+  }
+
+  /**
+   * 재개 턴 에러의 노드 출력. `error` 포트로 끝난 출력에 `output.error` 를 싣고, 재시도할 수 있으면 턴 전 상태와 그
+   * 턴의 입력을 `_retryState` 로 싣는다. `runnerError` 를 주면 `node_end` 앞에 그 `error` 이벤트를 남긴다.
+   */
+  private turnErrorOutput(
+    err: SopNodeError,
+    turn: SopFailedTurn,
+    next: SopSession,
+    message: string,
+    runnerError?: { scope: 'runner'; kind: string },
+  ): Record<string, unknown> {
+    const error = sopErrorBlock(err.code, err.message, err.details);
+    const { checkpoint } = next;
+    const scope = traceScopeOf(
+      turn.state,
+      checkpoint.sessionId,
+      turn.settings.procedureBookId,
+    );
+    // 에러로 끝난 턴은 상태가 턴 전 그대로라 첫 턴이면 승인 버전이 없다. runner 가 이 턴에 쓴 버전을 먼저 본다.
+    const bookVersion =
+      turnBookVersion(turn.trace) ?? checkpoint.state.lastVersion;
+    if (runnerError) {
+      recordTurnError(turn.trace, scope, {
+        turnIndex: turn.turnIndex,
+        bookVersion,
+        data: {
+          ...runnerError,
+          message: error.message,
+          retryable: error.details.retryable,
+        },
+      });
+    }
+    recordNodeEnd(turn.trace, scope, {
+      turnIndex: turn.turnIndex,
+      bookVersion,
+      port: 'error',
+      cases: checkpoint.state.cases,
+      turns: checkpoint.state.counters.turns,
+    });
+    const ended = this.endedOutput(next, {
+      rawConfig: turn.rawConfig,
+      principal: turn.principal,
+      endReason: 'error',
+      message,
+      handoff: null,
+    });
+    const output = attachTraceRows(ended, turn.trace, scope, this.logger);
+    return withErrorBlock(output, error, () =>
+      buildSopRetryState(
+        turn.session.checkpoint,
+        turn.session.messages,
+        turn.input,
+      ),
+    );
   }
 
   private requireRuntime(): SopNodeRuntimePort {
@@ -524,6 +693,24 @@ const _endReasonLock: AssertEndReasonDomain<
 > = true;
 void _endReasonLock;
 
+/** 에러로 끝난 재개 턴. runner 를 부르기 전에 모은 값과 그 턴의 추적 수집기 · LLM 호출 기록이다. */
+interface SopFailedTurn {
+  state: Record<string, unknown>;
+  /** 턴 전 세션 */
+  session: SopSession;
+  settings: SopNodeSettings;
+  rawConfig: Record<string, unknown>;
+  principal: VerifiedPrincipal | null;
+  trace: SopTraceCollector;
+  llmCalls: LlmCallRecord[];
+  turnIndex: number;
+  /** 대화 기록과 스레드에 남길 고객 입력. 확인 카드 응답은 결정 문구다 */
+  userText: string;
+  /** 다시 돌릴 때 보낼 입력 원문 */
+  input: SopFailedInput;
+  startedAt: number;
+}
+
 /** 첫 진입 · 재개 턴 확인 실패를 에러로 옮긴다. 모두 재시도할 수 없다. */
 function checkFailureError(failure: SopNodeCheckFailure): SopNodeError {
   switch (failure.code) {
@@ -605,3 +792,21 @@ const CONFIRMATION_LABELS: Record<'confirm' | 'cancel' | 'modify', string> = {
   cancel: '취소',
   modify: '수정',
 };
+
+/**
+ * 에러로 끝난 노드 출력에 `output.error` 를 싣고, 재시도할 수 있으면(`retryable`) 턴 전 상태를 `_retryState` 로 싣는다.
+ * `retryState` 가 null 이면 싣지 않는다.
+ */
+function withErrorBlock<T extends { output: Record<string, unknown> }>(
+  output: T,
+  error: ReturnType<typeof sopErrorBlock>,
+  retryState: (() => Record<string, unknown>) | null,
+): T & Record<string, unknown> {
+  return {
+    ...output,
+    output: { ...output.output, error },
+    ...(error.details.retryable && retryState
+      ? { _retryState: retryState() }
+      : {}),
+  };
+}

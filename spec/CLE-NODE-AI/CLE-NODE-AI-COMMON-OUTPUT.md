@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "3d908beca0fcf514fa24c6e838230d4ca701ad9577387fab88da3a2d09b8b2b9"
+content_hash: "23831944fe7b0991ff849095fefe625fe4a8fe10c33488378388596cc62744d5"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-2S9SVW"
 source_paths: []
-mirror_sha256: "64feb4fa8430ddda834aeb2ca2cd47d9a31a38fa8fdc8059a69a54f96a039831"
-etag: "sha256-2ee6e5f6fee9bb4cbb127f1cbd4ad8242e99212d6aa0412f93a33cd572f23747"
+mirror_sha256: "a66d2c85a1290d6bce4e2af82bd8f024246e9c96116012c33d7a6b1dbd03eef8"
+etag: "sha256-cb437e29fc3e29694542db85a20f90a84fd7721d242c5c0f8b51af4a34b4ad9d"
 ---
 ## 개요
 
@@ -31,6 +31,8 @@ AI 노드는 `output.result.*`·`output.error.*`·`output.interaction.*` 세 묶
 | `output.interaction.{type, data, receivedAt}` | 멀티턴 재개 직후 한 번 내는 사용자 입력 기록 |
 
 멀티턴이 `max_retries` 같은 사유로 끝나면 후속 노드가 부분 결과를 쓸 수 있도록 `output.error` 와 `output.result` 를 함께 남긴다. 에러인지는 `output.error` 가 있는지로 판단한다.
+
+SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `output.error` 와 함께 남기고 턴 처리가 만든 고정 안내를 `output.result.message` 와 대화의 마지막 assistant 메시지로 싣는다([실행과 확인 카드 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
 
 ## 에러 계약
 
@@ -117,6 +119,7 @@ MCP 수를 합산하는 이유는 사용자 입장에서 외부 MCP 서버와 �
 ## 구현 위치
 
 - `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` (`LlmCallRecord`·`TurnDebugEntry` 공통 타입)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-errors.ts` (`sopErrorBlock`. SOP 에이전트의 `output.error` 를 만들고 `retryAfterSec` 은 `retryable` 일 때만 싣는다)
 
 ## Rationale
 

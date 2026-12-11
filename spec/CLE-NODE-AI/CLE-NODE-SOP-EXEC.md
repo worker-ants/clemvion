@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "d8eb93560ec65fc33188a39551937984123f5b95fe5f6cc1402905d7b898d29c"
+content_hash: "4c9ae546afee65dad809796a288aee6c1e205708c0e444607b33fb220486b349"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "90805fb6938c04cca3d33259f3249fa38b8286e76ee7484ac276435367d6cffe"
-etag: "sha256-159c2066cd86f91e9df25dae7443cf18a5dd9c4eb6e62500cc1bc3bcac0df8ac"
+mirror_sha256: "7f7f8b8ba174f352efccdbb833f98d60ff3820a6a80a40a49e87864a13fe9250"
+etag: "sha256-532b11506b39a9913fc3089ef2d23097e65e252af690839fa996818358b06d7f"
 ---
 ## 개요
 
@@ -135,7 +135,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 ## 재시도
 
 - 재개 턴이 재시도할 수 있는 에러로 끝나면 턴 전 상태와 그 턴의 입력을 `_retryState` 로 남긴다. 노드 실행과 실행은 `failed` 로 끝난다. AI 에이전트 노드와 같은 규칙이다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md)).
-- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. 남긴 지 60분이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다.
+- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. `_retryState` 의 만료 시각이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다. 만료 시각은 [WS 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)의 TTL 을 따른다(기본 60분, `AI_RETRY_STATE_TTL_MINUTES`).
 - 다시 돌린 턴의 생성 · 수정 호출은 같은 실행 키를 쓴다. 중복 실행은 실행기가 막는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 
 ## 에러 코드
@@ -174,7 +174,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | 추적 이벤트 `tool_call` | 호출마다 분류 · 코드 · 소유자 확인 · 외부 호출 기록. 「절차 추적」 탭이 보여 준다 |
 
 - 코드 목록과 분류는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드)가 정본이다. 메시지는 코드마다 정한 고정 문장이고 외부 응답 원문은 싣지 않는다.
-- 화면은 다른 에러 코드처럼 `code` 를 키로 한국어 표기를 찾는다. 카탈로그 등록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에서 한다.
+- 코드별 한국어 화면 표기는 아직 없다(미구현). 카탈로그 등록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에서 한다.
 - `not_found` 는 없는 대상과 남의 대상을 가리지 않는다. 처리 넘김 출력에도 `owner` · `calls` 는 싣지 않는다. 둘은 추적 이벤트에만 있다.
 
 ## 시간 한도와 취소

@@ -19,6 +19,7 @@ import {
   isResumableNodeHandler,
 } from '../../nodes/core/node-handler.interface';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
+import { turnErrorOutputOf } from '../../nodes/core/turn-error-output';
 import { extractAiTurnErrorPayload } from '../../nodes/ai/shared/llm-error-payload';
 import { ExecutionContextService } from './context/execution-context.service';
 import type { ResumeState } from './utils/resume-state.schema';
@@ -329,6 +330,7 @@ export class AiTurnOrchestrator {
           nodeExec,
           'FAILED',
           opts,
+          turn.hooks,
         );
         return;
       }
@@ -352,9 +354,8 @@ export class AiTurnOrchestrator {
         nodeExec,
         node,
         opts,
-        turn.hooks?.writeInTransaction,
+        turn.hooks,
       );
-      await this.runAfterCommit(turn.hooks, executionId, node);
       return PARK_RELEASED;
     }
 
@@ -400,8 +401,9 @@ export class AiTurnOrchestrator {
    * NodeExecution.outputData 에 실어 두었으므로(턴 기록이 없으면 먼저 영속까지), re-park 는
    * (a) `conversation_thread`/`user_variables` durable 스냅샷 스테이징과
    * (b) RUNNING→WAITING_FOR_INPUT 전이(NodeExecution 동반 save)만 수행한다.
-   * 그 턴의 기록(`writeInTransaction`, SOP 추적)은 (b) 트랜잭션에서 함께 쓴다. 응답 이벤트는 호출부가
-   * 이 메서드가 돌아온 뒤(커밋 뒤) 보낸다.
+   * 그 턴의 기록(`hooks.writeInTransaction`, SOP 추적)은 (b) 트랜잭션에서 함께 쓰고, 응답 이벤트
+   * (`hooks.afterCommit`)는 (b) 가 커밋된 뒤 이 메서드가 보낸다. 종결 가드가 (b) 를 막으면 취소를 전파하고
+   * 보내지 않는다. 노드 마감 쪽 `finalizeAiNode` 와 같은 책임 분담이다.
    * `emitAiWaitingForInput` 를 재호출하지 않는 이유: 그 persist 는 top-level-only
    * `_resumeState` strip 이라 `handleAiMessageTurn` 의 `setNodeOutputs` 가 만든 nested
    * `output._resumeState`(systemPrompt/llmConfigId 포함)를 재영속 시 누락(credential
@@ -420,8 +422,8 @@ export class AiTurnOrchestrator {
     // opts 가 빠지면 `assertTransition` 이 매번 동기 throw 한다(ai-review CRITICAL #1,
     // 2026-07-30). multi-turn 재진입에서 가장 흔한 경로다.
     opts?: TransitionOptions,
-    // 그 턴의 기록(SOP 추적). re-park 의 짝 전이 트랜잭션에서 함께 쓴다.
-    writeInTransaction?: LinkedTransactionWrite,
+    // 그 턴의 기록(SOP 추적)과 커밋 뒤 응답 이벤트. 기록은 re-park 의 짝 전이 트랜잭션에서 함께 쓴다.
+    hooks?: AiTurnSaveHooks,
   ): Promise<void> {
     // 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE) 이후 nodeExec 는 RUNNING 으로 로드된다
     // (claim 이 WFI→RUNNING 페어링 전이). re-park 는 이를 다시 WAITING_FOR_INPUT
@@ -437,7 +439,7 @@ export class AiTurnOrchestrator {
       ExecutionStatus.WAITING_FOR_INPUT,
       nodeExec ?? undefined,
       opts,
-      this.linkedWrite(nodeExec, writeInTransaction, node),
+      this.linkedWrite(nodeExec, hooks?.writeInTransaction, node),
     );
     await assertLinkedTransitionApplied(
       { driver: this.driver, logger: this.logger },
@@ -450,6 +452,7 @@ export class AiTurnOrchestrator {
         phase: 'AI turn — re-park',
       },
     );
+    await this.runAfterCommit(hooks, savedExecution.id, node);
   }
 
   /**
@@ -1286,60 +1289,12 @@ export class AiTurnOrchestrator {
     // `{ config, output, meta, port, status:'ended' }` (built via
     // buildMultiTurnFinalOutput / buildConditionOutput / buildErrorOutput).
     // Route to port and emit the final AI_MESSAGE event.
-    const newOutput =
-      (resultObj.output as Record<string, unknown> | undefined) ?? {};
-    const newResult =
-      (newOutput.result as Record<string, unknown> | undefined) ?? {};
-    const sourceMessages = Array.isArray(newResult.messages)
-      ? (newResult.messages as Array<Record<string, unknown>>)
-      : [];
-    const condMessages = withSourceMarker(
-      sourceMessages.filter((m) => m.role !== 'system'),
+    const emitFinalAiMessage = this.finalAiMessageEmitter(
+      executionId,
+      node,
+      nodeExec,
+      resultObj,
     );
-    const responseText = finalReplyText(newResult);
-    const turnCount = newResult.turnCount as number | undefined;
-    const metaSource =
-      (resultObj.meta as Record<string, unknown> | undefined) ?? {};
-
-    // Shared shape with the waiting_for_input emit above — the helper
-    // reads `turnDebugHistory`; the terminal path stores the same array
-    // under `meta.turnDebug`, so we adapt the key in-line.
-    const terminalPresentations = Array.isArray(newResult.presentations)
-      ? (newResult.presentations as Array<Record<string, unknown>>)
-      : undefined;
-    const emitFinalAiMessage = (): Promise<void> =>
-      this.eventEmitter.emitExecution(
-        executionId,
-        ExecutionEventType.AI_MESSAGE,
-        {
-          // 종료 turn 도 nodeExecutionId 동봉 — Sub-Workflow nesting 에서
-          // 같은 nodeId 의 conversation 이 여러 row 일 수 있다.
-          nodeExecutionId: nodeExec?.id,
-          nodeId: node.id,
-          // EIA §R17 — 공개 표면(SSE·webhook·Chat Channel) egress 마스킹. (위 waiting
-          // branch 와 동일 정책; 내부 WS 는 sanitizePayloadForWs 만.)
-          message: redactSecrets(responseText),
-          turnCount,
-          messages: deepRedactSecrets(condMessages) as Array<
-            Record<string, unknown>
-          >,
-          ...(terminalPresentations
-            ? {
-                presentations: deepRedactSecrets(
-                  terminalPresentations,
-                ) as typeof terminalPresentations,
-              }
-            : {}),
-          metadata: {
-            model: metaSource.model,
-            inputTokens: metaSource.inputTokens as number | undefined,
-            outputTokens: metaSource.outputTokens as number | undefined,
-          },
-          ...buildAiMessageDebugFromResumeState({
-            turnDebugHistory: metaSource.turnDebug,
-          }),
-        },
-      );
 
     const adaptedConv = adaptHandlerReturn(resultObj);
     const portRouted = this.driver.applyPortSelection(
@@ -1410,6 +1365,72 @@ export class AiTurnOrchestrator {
   }
 
   /**
+   * 끝난 턴의 마지막 응답 이벤트(`execution.ai_message`)를 보내는 함수. 노드 마감이 커밋된 뒤 부른다. 출력 포트로
+   * 끝난 턴과, 응답을 실은 재개 턴 에러([CLE-EXEC-STATE-TURNFAIL](CLE-EXEC-STATE-TURNFAIL))가 쓴다.
+   */
+  private finalAiMessageEmitter(
+    executionId: string,
+    node: Node,
+    nodeExec: NodeExecution | null,
+    resultObj: Record<string, unknown>,
+  ): () => Promise<void> {
+    const newOutput =
+      (resultObj.output as Record<string, unknown> | undefined) ?? {};
+    const newResult =
+      (newOutput.result as Record<string, unknown> | undefined) ?? {};
+    const sourceMessages = Array.isArray(newResult.messages)
+      ? (newResult.messages as Array<Record<string, unknown>>)
+      : [];
+    const condMessages = withSourceMarker(
+      sourceMessages.filter((m) => m.role !== 'system'),
+    );
+    const responseText = finalReplyText(newResult);
+    const turnCount = newResult.turnCount as number | undefined;
+    const metaSource =
+      (resultObj.meta as Record<string, unknown> | undefined) ?? {};
+
+    // Shared shape with the waiting_for_input emit — the helper
+    // reads `turnDebugHistory`; the terminal path stores the same array
+    // under `meta.turnDebug`, so we adapt the key in-line.
+    const terminalPresentations = Array.isArray(newResult.presentations)
+      ? (newResult.presentations as Array<Record<string, unknown>>)
+      : undefined;
+    return (): Promise<void> =>
+      this.eventEmitter.emitExecution(
+        executionId,
+        ExecutionEventType.AI_MESSAGE,
+        {
+          // 종료 turn 도 nodeExecutionId 동봉 — Sub-Workflow nesting 에서
+          // 같은 nodeId 의 conversation 이 여러 row 일 수 있다.
+          nodeExecutionId: nodeExec?.id,
+          nodeId: node.id,
+          // EIA §R17 — 공개 표면(SSE·webhook·Chat Channel) egress 마스킹. (waiting
+          // branch 와 동일 정책; 내부 WS 는 sanitizePayloadForWs 만.)
+          message: redactSecrets(responseText),
+          turnCount,
+          messages: deepRedactSecrets(condMessages) as Array<
+            Record<string, unknown>
+          >,
+          ...(terminalPresentations
+            ? {
+                presentations: deepRedactSecrets(
+                  terminalPresentations,
+                ) as typeof terminalPresentations,
+              }
+            : {}),
+          metadata: {
+            model: metaSource.model,
+            inputTokens: metaSource.inputTokens as number | undefined,
+            outputTokens: metaSource.outputTokens as number | undefined,
+          },
+          ...buildAiMessageDebugFromResumeState({
+            turnDebugHistory: metaSource.turnDebug,
+          }),
+        },
+      );
+  }
+
+  /**
    * 2026-05-19 — spec/4-nodes/3-ai/1-ai-agent.md §7.9 (Multi Turn 모드 — 오류
    * `error` 포트). turn 처리 중 handler 가 throw 하면 (LLM 429 / timeout /
    * connection 등) 본 helper 가 호출돼:
@@ -1453,6 +1474,7 @@ export class AiTurnOrchestrator {
     resumeState: Record<string, unknown>;
     ended: true;
     finalStatus: 'FAILED';
+    hooks: AiTurnSaveHooks;
   } {
     const errorPayload = extractAiTurnErrorPayload(err);
     this.logger.error(
@@ -1460,13 +1482,40 @@ export class AiTurnOrchestrator {
         `code=${errorPayload.code}): ${errorPayload.message}`,
     );
 
-    const errorResult = handler.endMultiTurnConversation(
-      resumeState,
-      'error',
-      errorPayload,
-      failedUserMessage,
-      failedUserMessageSource,
-    );
+    // 턴 에러 계약(CLE-EXEC-STATE-TURNFAIL) — 핸들러가 에러 출력을 미리 만들어 에러에 실었으면 그 출력으로
+    // 마감한다. 없으면 지금처럼 `endMultiTurnConversation` 이 만든다(AI 에이전트 노드).
+    const prepared = turnErrorOutputOf(err);
+    const errorResult =
+      prepared?.output ??
+      handler.endMultiTurnConversation(
+        resumeState,
+        'error',
+        errorPayload,
+        failedUserMessage,
+        failedUserMessageSource,
+      );
+    // 그 턴의 기록(SOP 추적 저장 행)은 출력 정규화가 버리는 내부 필드라 정규화 전에 꺼낸다.
+    const trace = sopTraceRecordOf(errorResult);
+    // 노드 마감이 커밋된 뒤 응답 → 추적 순으로 보낸다(CLE-EXEC-STATE-TURNFAIL 「보내는 이벤트」). 응답은 그것을 실은
+    // 턴 에러만 보내고, 추적은 저장했을 때만 보낸다. 둘 다 없으면(AI 에이전트 · 정보 추출기) 보낼 것이 없다.
+    const emitReply = prepared?.hasReply
+      ? this.finalAiMessageEmitter(
+          executionId,
+          node,
+          nodeExec,
+          errorResult as Record<string, unknown>,
+        )
+      : undefined;
+    const afterCommit =
+      emitReply || trace
+        ? () =>
+            this.emitReplyThenTrace(
+              executionId,
+              node,
+              emitReply ?? (() => Promise.resolve()),
+              trace,
+            )
+        : undefined;
     const adapted = adaptHandlerReturn(errorResult);
     const portRouted = this.driver.applyPortSelection(
       toEngineFlatShape(adapted),
@@ -1505,7 +1554,12 @@ export class AiTurnOrchestrator {
       );
     }
 
-    return { resumeState, ended: true, finalStatus: 'FAILED' };
+    return {
+      resumeState,
+      ended: true,
+      finalStatus: 'FAILED',
+      hooks: { writeInTransaction: trace?.write, afterCommit },
+    };
   }
 
   /**
@@ -1602,8 +1656,8 @@ export class AiTurnOrchestrator {
     // 분기(isFailed 잠금 · RUNNING 유지 잠금 · else 짝 전이)에 그대로 넘긴다. 일반
     // multi-turn 완료(`waitForAiConversation`)는 넘기지 않는다.
     opts?: TransitionOptions,
-    // 정상 마감(COMPLETED)에서 그 턴의 기록을 같은 트랜잭션에 쓰고 커밋 뒤 응답 이벤트를 보낸다. FAILED 마감에는
-    // 넘기지 않는다. 재개 턴 에러(FAILED 마감)의 추적 저장 · 응답 이벤트는 CLE-T-2S9SVW 가 맡는다(이 Task 범위 밖).
+    // 그 턴의 기록을 노드 마감과 같은 트랜잭션에 쓰고 커밋 뒤 응답 이벤트를 보낸다. 정상 마감(COMPLETED)과 재개 턴
+    // 에러의 실패 마감(FAILED, CLE-EXEC-STATE-TURNFAIL)이 넘긴다.
     hooks?: AiTurnSaveHooks,
   ): Promise<void> {
     const isFailed = finalStatus === 'FAILED';
@@ -1669,10 +1723,18 @@ export class AiTurnOrchestrator {
       // CANCELLED 로 재마킹된 뒤 `ExecutionCancelledError` 가 대신 던져진다 —
       // 그 예외는 FAILED 로 오분류되지 않고 기존 취소 종결 경로로 합류한다.
       if (nodeExec) {
+        // 턴 에러 계약(CLE-EXEC-STATE-TURNFAIL) — 그 턴의 기록(SOP 추적의 `error` · `node_end`)을 실패 마감과 같은
+        // 트랜잭션에 쓴다. 기록이 없으면(AI 에이전트 노드) 넘기지 않는다.
+        const write = this.linkedWrite(
+          nodeExec,
+          hooks?.writeInTransaction,
+          node,
+        );
         const applied = await this.driver.tryLockActiveExecutionAndSaveNodeExec(
           executionId,
           nodeExec,
           opts,
+          ...(write ? [write] : []),
         );
         await assertLinkedTransitionApplied(
           { driver: this.driver, logger: this.logger },
@@ -1685,6 +1747,9 @@ export class AiTurnOrchestrator {
             phase: 'AI turn 종료 처리(FAILED)',
           },
         );
+        // 응답을 실은 턴 에러의 응답 이벤트는 마감이 커밋된 뒤, 노드 실패 이벤트보다 먼저 보낸다. 동시 중지로
+        // 마감이 막혔으면 위에서 던져 보내지 않는다.
+        await this.runAfterCommit(hooks, executionId, node);
         const errOutput = nodeExec.outputData?.output as
           Record<string, unknown> | undefined;
         const errFromOutput = errOutput?.error as
@@ -1700,7 +1765,7 @@ export class AiTurnOrchestrator {
         const errorMessage: string =
           fromOutputMessage ?? fromExecError ?? 'AI Agent turn failed';
         // spec/5-system/6-websocket-protocol.md §3 — `execution.node.failed`
-        // 단일 발사. AI_MESSAGE 양발사 안 함 (정상 응답 전용 채널).
+        // 단일 발사. 응답 이벤트는 응답을 실은 턴 에러만 위 `afterCommit` 으로 보낸다.
         await this.eventEmitter.emitNode(
           executionId,
           node.id,

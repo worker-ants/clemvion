@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 1
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "57e789443810bcde200c9cbf5bc1be9c5518a62a9b5497a0b499aaf0529cedac"
+content_hash: "ea48c30da201eb3081cd9fbaade059b4b559a3aa28a0dafdf68017635e82a859"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-2S9SVW"
 source_paths: []
-mirror_sha256: "002f182ccf3d8d65de228e2861e7ba217ad3cc86c4d8aab80261b14fe80c61b5"
-etag: "sha256-85ea793745704e351a7910705a4c9cb5d3cac5e0a6e6829aba7c144de26199df"
+mirror_sha256: "978fa40beac43900aa68698a31d8c5713eeaadd6a5fed8e5525afba77a543a71"
+etag: "sha256-5cfcd800e6ef56f5f51ce2981c5e420ca56a63854e99b046e7555903482b186f"
 ---
 ## 개요
 
@@ -93,10 +93,11 @@ sequenceDiagram
 
 ## 구현 위치
 
-- 턴 에러 처리와 노드 마감: `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 의 `handleAiTurnError`, `finalizeAiNode`
+- 턴 에러 처리와 노드 마감: `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 의 `handleAiTurnError`(핸들러가 준비한 에러 출력이 있으면 그것을 쓰고 없으면 `endMultiTurnConversation` 으로 만든다. 턴 끝 기록은 `sopTraceRecordOf` 로 꺼낸다), `finalizeAiNode`(턴 끝 기록을 실패 마감 트랜잭션에 쓰고 커밋 뒤 `emitReplyThenTrace` 로 `execution.ai_message` → `execution.sop_trace` 를 보낸 다음 `execution.node.failed` 를 보낸다), 응답 이벤트를 만드는 `finalAiMessageEmitter`, 추적 묶음을 보내는 `emitSopTrace`
 - 실패 마감 트랜잭션: 같은 폴더 `execution-engine.service.ts` 의 `tryLockActiveExecutionAndSaveNodeExec`
 - 실행 마감: 같은 파일의 `finalizeFailedExecution`
-- 아직 없는 것: 응답이 있는 턴 에러의 `execution.ai_message` 발행, 턴 끝 기록의 저장과 `execution.sop_trace` 발행. 지금 `finalizeAiNode` 는 `execution.node.failed` 만 보낸다.
+- 핸들러가 준비한 턴 에러 출력: `codebase/backend/src/nodes/core/turn-error-output.ts` 의 `attachTurnErrorOutput` · `turnErrorOutputOf`
+- 턴 끝 기록(SOP 추적 저장 행)을 쓰기와 발행 페이로드로 바꾸는 것: `codebase/backend/src/modules/execution-engine/utils/sop-agent-engine.ts` 의 `sopTraceRecordOf`
 
 ## Rationale
 

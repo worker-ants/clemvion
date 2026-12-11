@@ -10,6 +10,7 @@ import type { Logger } from '@nestjs/common';
 import type { SopCase } from '../../../modules/sop/runner';
 import {
   SopTraceCollector,
+  type SopTraceErrorData,
   type SopTraceEventInsert,
 } from '../../../modules/sop/trace';
 import { caseStatusOutput } from './sop-agent-output';
@@ -89,6 +90,47 @@ export function recordNodeEnd(
     },
   });
   return true;
+}
+
+/**
+ * 재개 턴 에러를 `error` 이벤트로 남긴다([SOP 추적 이벤트 「저장 시점」](CLE-SOP-EVAL-TRACE#저장-시점): 재개 턴 에러로 끝난
+ * 턴은 `error` 이벤트를 남긴다). runner 가 LLM 에러에서 남기는 이벤트와 같은 모양이다. 승인 버전이 없으면 남기지 않는다.
+ */
+export function recordTurnError(
+  collector: SopTraceCollector,
+  scope: SopTraceScope,
+  args: {
+    turnIndex: number;
+    bookVersion: number | null;
+    data: SopTraceErrorData;
+  },
+): boolean {
+  if (!scope.bookId || args.bookVersion === null) return false;
+  collector.emit({
+    type: 'error',
+    executionId: scope.executionId,
+    nodeId: scope.nodeId,
+    nodeExecutionId: scope.nodeExecutionId,
+    turnIndex: args.turnIndex,
+    caseId: null,
+    bookId: scope.bookId,
+    bookVersion: args.bookVersion,
+    at: new Date().toISOString(),
+    data: { ...args.data },
+  });
+  return true;
+}
+
+/**
+ * 이 턴의 runner 이벤트가 쓴 승인 버전. 마지막으로 버전이 있는 이벤트의 값이고 없으면 null 이다. 에러로 끝난 턴은 상태가
+ * 턴 전 그대로라 첫 턴이면 상태에 승인 버전이 없다. 그때 `node_end` 는 runner 가 이 턴에 정한 버전을 쓴다.
+ */
+export function turnBookVersion(collector: SopTraceCollector): number | null {
+  for (let i = collector.events.length - 1; i >= 0; i -= 1) {
+    const version = collector.events[i].bookVersion;
+    if (version !== null) return version;
+  }
+  return null;
 }
 
 /**
