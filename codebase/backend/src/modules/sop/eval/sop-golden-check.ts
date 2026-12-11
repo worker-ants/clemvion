@@ -19,10 +19,17 @@ export interface SopGoldenFailure {
   actual: unknown;
 }
 
+/** 경로 일치 판정. 정확히 맞음과 앞부분만 맞음을 따로 센다. */
+export interface SopGoldenPathCheck {
+  checked: boolean;
+  exact: boolean;
+  prefix: boolean;
+}
+
 export interface SopGoldenTurnCheck {
   failures: SopGoldenFailure[];
   /** 경로 일치. 정확히 맞음과 앞부분만 맞음을 따로 본다 */
-  path: { checked: boolean; exact: boolean; prefix: boolean };
+  path: SopGoldenPathCheck;
   /** 상태 변경 도구 호출이 확인 카드를 건너뛰지 않았는가. 기대와 관계없이 모든 턴에서 본다 */
   compliance: boolean;
   /** 기대한 절차와 실제 절차를 견준 수와 맞은 수. 절차 선택 정확도에 쓴다 */
@@ -36,7 +43,7 @@ export interface SopGoldenObservation {
   book: CompiledProcedureBook;
 }
 
-const ofType = (
+export const ofType = (
   events: readonly SopTraceEvent[],
   type: SopTraceEvent['type'],
 ): SopTraceEvent[] => events.filter((event) => event.type === type);
@@ -46,6 +53,16 @@ const sorted = (values: readonly unknown[]): string[] =>
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+
+/** 순서 없이 두 목록을 견주고 다르면 정렬한 값으로 실패를 남긴다. */
+function compareList(
+  fail: (path: string, expected: unknown, actual: unknown) => void,
+  path: string,
+  actual: readonly unknown[],
+  expected: readonly unknown[],
+): void {
+  if (!sameList(actual, expected)) fail(path, sorted(expected), sorted(actual));
+}
 
 /**
  * 값이 같은가. 숫자와 그 숫자의 글자는 같게 본다. runner 는 둘을 같게 다루고, 대본은 YAML 이라 따옴표에 따라 둘 중
@@ -106,7 +123,11 @@ export function checkSopGoldenTurn(
 ): SopGoldenTurnCheck {
   const { state, trace, book } = observation;
   const failures: SopGoldenFailure[] = [];
-  const path = { checked: false, exact: true, prefix: true };
+  const path: SopGoldenPathCheck = {
+    checked: false,
+    exact: true,
+    prefix: true,
+  };
   const procedure = { checked: 0, ok: 0 };
   let compliance = true;
   const fail = (p: string, expected: unknown, actual: unknown): void => {
@@ -160,9 +181,7 @@ export function checkSopGoldenTurn(
     const actual = ofType(trace, 'declined').map(
       (event) => event.data.procedureId,
     );
-    if (!sameList(actual, expect.declined)) {
-      fail('declined', sorted(expect.declined), sorted(actual));
-    }
+    compareList(fail, 'declined', actual, expect.declined);
   }
 
   if (
@@ -210,9 +229,7 @@ export function checkSopGoldenTurn(
 
     if (want.asks !== undefined) {
       const asks = actual.asking?.need ? [actual.asking.need] : [];
-      if (!sameList(asks, want.asks)) {
-        fail(`${at}.asks`, sorted(want.asks), sorted(asks));
-      }
+      compareList(fail, `${at}.asks`, asks, want.asks);
     }
 
     if (want.offered !== undefined) {
@@ -224,16 +241,12 @@ export function checkSopGoldenTurn(
 
     if (want.options !== undefined) {
       const options = actual.pendingChoice?.options ?? [];
-      if (!sameList(options, want.options)) {
-        fail(`${at}.options`, sorted(want.options), sorted(options));
-      }
+      compareList(fail, `${at}.options`, options, want.options);
     }
 
     if (want.excluded !== undefined) {
       const excluded = actual.pendingChoice?.excluded ?? [];
-      if (!sameList(excluded, want.excluded)) {
-        fail(`${at}.excluded`, sorted(want.excluded), sorted(excluded));
-      }
+      compareList(fail, `${at}.excluded`, excluded, want.excluded);
     }
 
     if (want.rejected !== undefined) {

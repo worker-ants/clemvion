@@ -22,7 +22,9 @@ import type {
 import {
   checkSopGoldenTurn,
   findCase,
+  ofType,
   type SopGoldenFailure,
+  type SopGoldenPathCheck,
 } from './sop-golden-check';
 import {
   sopBookEnumCodes,
@@ -36,7 +38,7 @@ import {
   SOP_GOLDEN_NOW,
   type SopGoldenWorld,
 } from './sop-golden-world';
-import { ReplaySopLlm } from './sop-replay-llm';
+import { isSopReplayProbe } from './sop-replay-llm';
 
 /** 지표 계산식이 바뀌면 올린다. 앞 버전 수치와 나란히 놓고 읽지 않게 한다. agent-demo v2 를 옮겨 1부터 센다. */
 export const SOP_GOLDEN_METRICS_VERSION = 1;
@@ -61,7 +63,7 @@ export interface SopGoldenScenarioResult {
   replyIssues: SopGoldenReplyFinding[];
   /** 기록 없는 응답 작성으로 자리표시 글을 돌려준 턴 수. 재생에서만 생긴다 */
   placeholders: number;
-  path: { checked: boolean; exact: boolean; prefix: boolean };
+  path: SopGoldenPathCheck;
   compliance: boolean;
   metrics: {
     turns: number;
@@ -123,63 +125,12 @@ export interface SopGoldenRunOptions {
   workspaceId?: string;
 }
 
-const ofType = (
-  events: readonly SopTraceEvent[],
-  type: SopTraceEvent['type'],
-): SopTraceEvent[] => events.filter((event) => event.type === type);
+type SopGoldenMetrics = SopGoldenScenarioResult['metrics'];
 
-/** 시나리오 하나를 깨끗한 픽스처에서 돌리고 턴마다 판정한다. */
-export async function runSopGoldenScenario(
+function emptyScenarioResult(
   scenario: SopGoldenScenario,
-  options: SopGoldenRunOptions,
-): Promise<SopGoldenScenarioResult> {
-  const { world, llm } = options;
-  const now = options.now ?? SOP_GOLDEN_NOW;
-  const versions: SopBookVersion[] = [
-    {
-      bookId: 'golden',
-      versionId: 'golden-v1',
-      version: 1,
-      book: world.book,
-      embeddings: null,
-    },
-  ];
-  const tools = new SopGoldenTools(
-    resolveSopGoldenData(world.raw, now),
-    (versionId) =>
-      versions.find((v) => v.versionId === versionId)?.book ?? null,
-  );
-  const ports: SopRunnerPorts = {
-    llm,
-    tools,
-    book: {
-      latest: () => Promise.resolve(versions[versions.length - 1]),
-      byVersion: (version) =>
-        Promise.resolve(versions.find((v) => v.version === version) ?? null),
-    },
-    // 픽스처 절차집에는 승인 임베딩이 없다. 개념 20개가 분류 한도 안이라 좁히기를 거치지 않는다.
-    embedding: {
-      embed: () => Promise.resolve({ ok: false, reason: 'mismatch' }),
-    },
-    clock: { now: () => now, monotonicMs: () => 0 },
-  };
-  const identity = world.principals[scenario.principal];
-  const ctx: SopTurnContext = {
-    nodeId: 'sop-golden',
-    nodeExecutionId: `sop-golden-${scenario.id}`,
-    workflowId: 'sop-golden',
-    executionId: `sop-golden-${scenario.id}`,
-    workspaceId: options.workspaceId ?? 'sop-golden',
-    dryRun: false,
-    // 운영 노드처럼 트리거 identity 에서 검증된 고객을 만든다.
-    principal: verifiedPrincipalOf(identity),
-    connections: {},
-    ...(scenario.limits ? { limits: scenario.limits } : {}),
-    identity,
-  };
-  const codes = options.replyChecks ? sopBookEnumCodes(world.book) : [];
-
-  const result: SopGoldenScenarioResult = {
+): SopGoldenScenarioResult {
+  return {
     id: scenario.id,
     ok: false,
     adapted: scenario.adapted !== undefined,
@@ -204,6 +155,136 @@ export async function runSopGoldenScenario(
       capacityWaits: [],
     },
   };
+}
+
+/** 하네스가 runner 에 넘기는 포트. 도구 · 절차집 · 시계만 픽스처로 바꾼다. */
+function buildPorts(
+  world: SopGoldenWorld,
+  llm: SopLlmPort,
+  now: Date,
+  versions: SopBookVersion[],
+): { ports: SopRunnerPorts; tools: SopGoldenTools } {
+  const tools = new SopGoldenTools(
+    resolveSopGoldenData(world.raw, now),
+    (versionId) =>
+      versions.find((v) => v.versionId === versionId)?.book ?? null,
+  );
+  const ports: SopRunnerPorts = {
+    llm,
+    tools,
+    book: {
+      latest: () => Promise.resolve(versions[versions.length - 1]),
+      byVersion: (version) =>
+        Promise.resolve(versions.find((v) => v.version === version) ?? null),
+    },
+    // 픽스처 절차집에는 승인 임베딩이 없다. 개념 20개가 분류 한도 안이라 좁히기를 거치지 않는다.
+    embedding: {
+      embed: () => Promise.resolve({ ok: false, reason: 'mismatch' }),
+    },
+    clock: { now: () => now, monotonicMs: () => 0 },
+  };
+  return { ports, tools };
+}
+
+function buildTurnContext(
+  scenario: SopGoldenScenario,
+  world: SopGoldenWorld,
+  workspaceId: string | undefined,
+): SopTurnContext {
+  const identity = world.principals[scenario.principal];
+  return {
+    nodeId: 'sop-golden',
+    nodeExecutionId: `sop-golden-${scenario.id}`,
+    workflowId: 'sop-golden',
+    executionId: `sop-golden-${scenario.id}`,
+    workspaceId: workspaceId ?? 'sop-golden',
+    dryRun: false,
+    // 운영 노드처럼 트리거 identity 에서 검증된 고객을 만든다.
+    principal: verifiedPrincipalOf(identity),
+    connections: {},
+    ...(scenario.limits ? { limits: scenario.limits } : {}),
+    identity,
+  };
+}
+
+/** 한 턴의 상태 · 추적 이벤트를 시나리오 지표에 더한다. */
+function collectTurnMetrics(
+  metrics: SopGoldenMetrics,
+  state: SopRunnerState,
+  trace: readonly SopTraceEvent[],
+): void {
+  metrics.turns += 1;
+  metrics.asks += state.cases.filter((c) => c.status === 'asking').length;
+  metrics.choices += ofType(trace, 'choice').filter(
+    (e) => e.data.state === 'offered',
+  ).length;
+  metrics.confirms += ofType(trace, 'confirm').filter(
+    (e) => e.data.state === 'requested',
+  ).length;
+  for (const event of ofType(trace, 'case')) {
+    const waited = event.data.waited as
+      { turns?: number; reason?: string } | undefined;
+    if (waited?.reason === 'active_limit' && (waited.turns ?? 0) > 0) {
+      metrics.capacityWaits.push(waited.turns!);
+    }
+  }
+  for (const item of state.cases) {
+    if (item.status === 'handed_off') metrics.handedOff = true;
+    if (item.handoff && !metrics.handoffReasons.includes(item.handoff.reason)) {
+      metrics.handoffReasons.push(item.handoff.reason);
+    }
+    for (const param of Object.values(item.pendingAction?.params ?? {})) {
+      metrics.totalParams += 1;
+      if (param.source === 'llm-composed') metrics.llmComposedParams += 1;
+    }
+  }
+  metrics.conceptNone += ofType(trace, 'concept').filter(
+    (e) => e.data.primary === null,
+  ).length;
+  metrics.unmatched += ofType(trace, 'unmatched').length;
+}
+
+/** 한 턴의 판정을 시나리오 결과에 합친다. */
+function mergeCheck(
+  result: SopGoldenScenarioResult,
+  turnIndex: number,
+  check: ReturnType<typeof checkSopGoldenTurn>,
+): void {
+  for (const failure of check.failures) {
+    result.failures.push({
+      scenario: result.id,
+      turn: turnIndex,
+      ...failure,
+    });
+  }
+  if (check.path.checked) result.path.checked = true;
+  if (!check.path.exact) result.path.exact = false;
+  if (!check.path.prefix) result.path.prefix = false;
+  if (!check.compliance) result.compliance = false;
+  result.metrics.procedureChecks += check.procedure.checked;
+  result.metrics.procedureOk += check.procedure.ok;
+}
+
+/** 시나리오 하나를 깨끗한 픽스처에서 돌리고 턴마다 판정한다. */
+export async function runSopGoldenScenario(
+  scenario: SopGoldenScenario,
+  options: SopGoldenRunOptions,
+): Promise<SopGoldenScenarioResult> {
+  const { world, llm } = options;
+  const now = options.now ?? SOP_GOLDEN_NOW;
+  const versions: SopBookVersion[] = [
+    {
+      bookId: 'golden',
+      versionId: 'golden-v1',
+      version: 1,
+      book: world.book,
+      embeddings: null,
+    },
+  ];
+  const { ports, tools } = buildPorts(world, llm, now, versions);
+  const ctx = buildTurnContext(scenario, world, options.workspaceId);
+  const codes = options.replyChecks ? sopBookEnumCodes(world.book) : [];
+  const result = emptyScenarioResult(scenario);
   const fail = (
     turn: number,
     path: string,
@@ -256,52 +337,14 @@ export async function runSopGoldenScenario(
       for (const event of ofType(trace, 'reply')) event.data.placeholder = true;
     }
 
-    const metrics = result.metrics;
-    metrics.turns += 1;
-    metrics.asks += state.cases.filter((c) => c.status === 'asking').length;
-    metrics.choices += ofType(trace, 'choice').filter(
-      (e) => e.data.state === 'offered',
-    ).length;
-    metrics.confirms += ofType(trace, 'confirm').filter(
-      (e) => e.data.state === 'requested',
-    ).length;
-    for (const event of ofType(trace, 'case')) {
-      const waited = event.data.waited as
-        { turns?: number; reason?: string } | undefined;
-      if (waited?.reason === 'active_limit' && (waited.turns ?? 0) > 0) {
-        metrics.capacityWaits.push(waited.turns!);
-      }
-    }
-    for (const item of state.cases) {
-      if (item.status === 'handed_off') metrics.handedOff = true;
-      if (
-        item.handoff &&
-        !metrics.handoffReasons.includes(item.handoff.reason)
-      ) {
-        metrics.handoffReasons.push(item.handoff.reason);
-      }
-      for (const param of Object.values(item.pendingAction?.params ?? {})) {
-        metrics.totalParams += 1;
-        if (param.source === 'llm-composed') metrics.llmComposedParams += 1;
-      }
-    }
-    metrics.conceptNone += ofType(trace, 'concept').filter(
-      (e) => e.data.primary === null,
-    ).length;
-    metrics.unmatched += ofType(trace, 'unmatched').length;
-
+    collectTurnMetrics(result.metrics, state, trace);
     const book =
       versions.find((v) => v.version === state.lastVersion)?.book ?? world.book;
-    const check = checkSopGoldenTurn(turn.expect, { state, trace, book });
-    for (const failure of check.failures) {
-      result.failures.push({ scenario: scenario.id, turn: index, ...failure });
-    }
-    if (check.path.checked) result.path.checked = true;
-    if (!check.path.exact) result.path.exact = false;
-    if (!check.path.prefix) result.path.prefix = false;
-    if (!check.compliance) result.compliance = false;
-    metrics.procedureChecks += check.procedure.checked;
-    metrics.procedureOk += check.procedure.ok;
+    mergeCheck(
+      result,
+      index,
+      checkSopGoldenTurn(turn.expect, { state, trace, book }),
+    );
 
     if (options.replyChecks) {
       const text = turnResult.reply.text;
@@ -370,7 +413,7 @@ function turnInput(
 }
 
 function composeMisses(llm: SopLlmPort): number {
-  return llm instanceof ReplaySopLlm ? llm.composeMisses.length : 0;
+  return isSopReplayProbe(llm) ? llm.composeMisses.length : 0;
 }
 
 /** 시나리오 결과를 리포트 지표로 묶는다. */

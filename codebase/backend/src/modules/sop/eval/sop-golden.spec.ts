@@ -37,6 +37,12 @@ describe('SOP 골든셋 재생 (REQ-SOPEVAL-016)', () => {
   });
 
   if (gate.kind !== 'replay' || recording === null) {
+    if (gate.kind === 'awaiting') {
+      // 재생을 하지 않았다는 사실을 CI 로그에 남긴다. 첫 기록 Task 가 끝나면 표시를 지운다.
+      console.warn(
+        `[sop-golden] 기록 파일이 없어 재생 ${scenarios.length}개를 건너뛴다. 첫 기록 Task ${gate.task} 가 끝나면 이 대기 표시를 지운다.`,
+      );
+    }
     it.todo(
       `첫 기록 뒤 시나리오 ${scenarios.length}개를 재생한다 (${gate.kind === 'awaiting' ? gate.task : '기록 없음'})`,
     );
