@@ -77,6 +77,34 @@ describe('classifyOpFailure', () => {
     expect(ledgerStateForFailure(classified, false)).toBe('not_executed');
   });
 
+  it('prefers the exec-layer retryAfterMs over the response header', () => {
+    expect(
+      classifyOpFailure(
+        failure({
+          code: 'CAFE24_RATE_LIMITED',
+          status: 429,
+          retryAfterMs: 5000,
+          headers: { 'retry-after': '3' },
+        }),
+        write,
+      ),
+    ).toHaveProperty('retryAfterMs', 5000);
+  });
+
+  it('keeps an exec-layer retryAfterMs of 0 instead of falling back to the header', () => {
+    expect(
+      classifyOpFailure(
+        failure({
+          code: 'CAFE24_RATE_LIMITED',
+          status: 429,
+          retryAfterMs: 0,
+          headers: { 'retry-after': '9' },
+        }),
+        write,
+      ),
+    ).toHaveProperty('retryAfterMs', 0);
+  });
+
   it('omits retryAfterMs when a Cafe24 429 carries none', () => {
     expect(
       classifyOpFailure(

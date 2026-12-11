@@ -14,6 +14,9 @@
  * 의미만 규정)이라 `llm.service.ts` 에서 본 `shared/utils/` 로 이동 —
  * `sanitizeLastErrorMessage` 선례와 동일. retry-after 만 필요한 소비자가 llm 모듈을
  * import 하던 결합을 끊는다. 재발 차단을 위해 `llm.service` 에 re-export 는 두지 않는다.
+ *
+ * 같은 파일의 `parseRetryAfterHeader` 와 합치지 않았다. 이쪽은 에러 객체에서 헤더를 찾고 지난 날짜를 0 으로 바꾼다
+ * (LLM 재시도 대기 계산용이라 0 이면 곧바로 재시도한다). 합치면 두 호출부의 지난 날짜 · 소수 초 처리가 바뀐다.
  */
 export function extractRetryAfterMs(err: unknown): number | null {
   if (!err || typeof err !== 'object') return null;
