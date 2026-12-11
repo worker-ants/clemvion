@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-WSEIA"
 title: "에러 코드 카탈로그 — WebSocket · EIA · Background Runs"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "d2861f8a52b58eb0647e09b4667561b7850de2a731566dbb6e11721dda9236c2"
+content_hash: "79799613c9e674dce019d8658da47557399eb38c620d1318bde5932be66b6edd"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "4084aacebdf5c11c902ce5b4eafd1ad4e3d1e8d1ec9f0ac1f623a34a5ae1e6c3"
-etag: "sha256-4297718375e055e24cb810fa108b6c075eba79aedc3ba3d35f69f26eebdb97f0"
+mirror_sha256: "1ebb7de842f184d2a1d0fd1bf275f1197e08ebd8aa4d64f29d187cc2959d61df"
+etag: "sha256-65b3383d5bd7133fa9221a20e4cf374d1f41860f6a791f7d10cf284ee3a6c1ec"
 ---
 ## 개요
 
@@ -77,16 +77,14 @@ External Interaction API(`/api/external/*`) 전용 코드다. 외부 호출자 �
 
 ## 6.24 Background Runs REST (도메인 문서 참조)
 
-`GET /api/executions/:executionId/background-runs/:backgroundRunId`(`cursor` · `limit` query)가 내는 코드다. 이 가운데 `INVALID_CURSOR` 는 [HTTP API 규약 §8.2](CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등) 의 다른 커서 목록도 낸다. 지금 내는 곳은 로그인 이력 조회(`GET /api/users/me/login-history`)다([Rationale](#invalid_cursor-를-로그인-이력-조회에도-쓴다)). 구현 전인 SOP 절차 추적 조회는 표 아래 「계획된 조건」에 적었다.
+`GET /api/executions/:executionId/background-runs/:backgroundRunId`(`cursor` · `limit` query)가 내는 코드다. 이 가운데 `INVALID_CURSOR` 는 [HTTP API 규약 §8.2](CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등) 의 다른 커서 목록도 낸다. 지금 내는 곳은 로그인 이력 조회(`GET /api/users/me/login-history`)다([Rationale](#invalid_cursor-를-로그인-이력-조회에도-쓴다)). SOP 절차 추적 조회(`GET /api/executions/:executionId/sop-trace`)도 낸다. 그 조회는 없는 실행이나 다른 워크스페이스의 실행에 아래 404 `EXECUTION_NOT_FOUND` 를 내지 않는다. 실행 상세 조회와 같은 [§6.4](CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증) `RESOURCE_NOT_FOUND` 를 낸다.
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 |------|--------|------|-----------|
 | `INVALID_LIMIT` | 400 | `limit` 이 1~200 밖임. 이 코드를 내는 곳은 지식 저장소 그래프 시각화(`GET /api/knowledge-bases/:id/graph/visualization`)뿐이다. Background Runs 는 이 코드를 내지 않는다. Background Runs 의 `limit` 이 범위 밖이면 요청 DTO 검증이 먼저 `VALIDATION_ERROR` 로 답한다([Rationale](#invalid_limit-의-발행처를-그래프-시각화로-좁혔다)) | [Graph RAG 「API」](../CLE-KB/CLE-KB-GRAPH.md#api) |
-| `INVALID_CURSOR` | 400 | `cursor` 를 해석하지 못함. 실행 소유권 검사보다 먼저 판정한다. 로그인 이력 조회(`GET /api/users/me/login-history`)도 해석하지 못한 `cursor` 에 이 코드를 낸다. 계획된 발행처는 표 아래 「계획된 조건」에 적는다 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드), [감사 로그 — 로그인 이력 「조회 API」](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) |
+| `INVALID_CURSOR` | 400 | `cursor` 를 해석하지 못함. 실행 소유권 검사보다 먼저 판정한다. 로그인 이력 조회(`GET /api/users/me/login-history`)와 SOP 절차 추적 조회(`GET /api/executions/:executionId/sop-trace`)도 해석하지 못한 `cursor` 에 이 코드를 낸다 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드), [감사 로그 — 로그인 이력 「조회 API」](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api), [SOP 추적과 평가 — 추적 이벤트 「조회 API」](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) |
 | `EXECUTION_NOT_FOUND` | 404 | 실행이 없거나 그 워크플로우가 요청자의 워크스페이스에 없음. EIA REST 도 같은 404 를 쓴다(§6.9 표 아래). 트리거 단위 토큰 경로의 401 은 §6.9 행이다 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드) |
 | `BACKGROUND_RUN_NOT_FOUND` | 404 | `backgroundRunId` 가 그 실행에 없음 | [Background 노드 — 본문 실행 모니터링 「API 에러 코드」](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#api-에러-코드) |
-
-**계획된 조건(미구현)**: SOP 에이전트 0단계의 SOP 절차 추적 조회(`GET /api/executions/:executionId/sop-trace`)도 해석하지 못한 `cursor` 에 400 `INVALID_CURSOR` 를 낸다. 조건은 위 행과 같고 새 코드는 만들지 않는다. 정의는 [SOP 추적과 평가 — 추적 이벤트 「조회 API」](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 에 있다. 구현되면 `INVALID_CURSOR` 행의 설명과 정의 문서 열로 옮긴다.
 
 ## Rationale
 
@@ -145,8 +143,11 @@ Background Runs 의 `limit` 은 요청 DTO(`@Min(1)` · `@Max(200)`)가 서비�
 
 결정일: 2026-12-04
 
-[SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 의 조회 API(미구현)는 [HTTP API 규약 §8.2](CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등) 의 커서 목록에 든다. 해석하지 못한 커서에는 다른 커서 목록과 같은 400 `INVALID_CURSOR` 를 낸다. SOP 에이전트 0단계의 스펙 일관성 검토에서 이 발행처가 §6.24 에 없다는 경고가 나서 더했다.
+[SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 의 조회 API(당시 미구현)는 [HTTP API 규약 §8.2](CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등) 의 커서 목록에 든다. 해석하지 못한 커서에는 다른 커서 목록과 같은 400 `INVALID_CURSOR` 를 낸다. SOP 에이전트 0단계의 스펙 일관성 검토에서 이 발행처가 §6.24 에 없다는 경고가 나서 더했다.
 
 - **새 코드를 만들지 않았다.** 뜻이 로그인 이력 조회 때와 같다. 서버가 그 커서를 해석하지 못했다는 것이다.
 - **행이 아니라 표 아래 「계획된 조건」에 적었다.** 표에는 지금 응답에 나가는 발행처만 적는다. [§6.4](CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증) 의 `MODEL_CONFIG_NOT_FOUND` 도 같은 방식으로 계획된 발행처를 표 아래에 둔다. 구현되면 행의 설명과 정의 문서 열로 옮긴다.
 - **머리말에 목록 개수를 적지 않았다.** 커서 목록이 늘어도 맞도록 §8.2 를 가리킨다. 절 제목은 앵커 때문에 바꾸지 않았다.
+- **2026-12-11 에 행으로 옮겼다.** 조회 API 가 구현되어(NERV Task `CLE-T-746E1B`) 표 아래 「계획된 조건」을 지우고 `INVALID_CURSOR` 행의 설명과 정의 문서 열에 넣었다.
+- **그 조회의 404 는 `RESOURCE_NOT_FOUND` 다.** 권한을 실행 상세 조회와 같게 두어서 없는 실행이나 다른 워크스페이스의 실행에도 실행 상세 조회와 같은 코드를 낸다. 정본은 [추적 이벤트 「조회 API」](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api)다. 커서는 Background Runs 처럼 소유권 검사보다 먼저 푼다.
+- 기각: 그 조회도 `EXECUTION_NOT_FOUND` 를 내는 안. 같은 실행을 읽는 실행 상세 조회와 추적 조회가 같은 상황에 다른 코드를 낸다.

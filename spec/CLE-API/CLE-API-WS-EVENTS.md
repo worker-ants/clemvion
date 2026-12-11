@@ -2,21 +2,21 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "60093504f5c49b50722b7db721805658301f7831a9847b7ebc79e1bfa7c6414d"
+content_hash: "a501f50f96c4074ac0b40aaa255027a9535af6848c8857803ef9168cff2d98c5"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "f1fd4313667cb77cace3622fe736b89f565f4aaa7fd806537afe5e6f9ca0204f"
-etag: "sha256-a01d46f42a626690d0a5d82b003091b3abcbe6ed260fd81e3ed89e57dc475aef"
+mirror_sha256: "a5419adc3523ef4e95ea38f3c7dcd56b6e56b64841d901d0ec7c5c8250f1a332"
+etag: "sha256-41653ee37a0cecdd89f18d7b439bcf017912b3576f63df7c605de14a33de54e4"
 ---
-> 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령과 SOP 에이전트 노드의 이벤트는 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령과 SOP 에이전트 노드의 확인 카드 대기 `sop_confirmation` 은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -71,7 +71,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.tool_call_completed` | `{ executionId, nodeId, turnIndex, toolCallId, content, status, error?, durationMs }` | 도구 실행이 끝남. `status` 는 `'success' \| 'error'`. 프로바이더가 throw 하면 핸들러가 잡아 `status: 'error'` 와 `error` 를 채우고 LLM 에는 에러 content 를 그대로 넘겨 다음 턴에 회복할 기회를 준다 |
 | `execution.message` | `{ executionId, nodeId, nodeType, presentations: [{ config, output }], seq?, timestamp? }` | 표시 메시지 이벤트. 표시 전용 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 **버튼 없이 자동 진행**으로 끝날 때 보낸다. `presentations[i]` 는 위젯 `classifyPresentation` 입력인 `{config, output}` 이다. 모든 비차단 노드의 `execution.node.completed` 와 구분하며 EIA SSE 표면(웹채팅 위젯)은 비차단 Presentation 렌더를 이 이벤트에서만 받는다. EIA 알림 웹훅 허용 목록에는 없다. 정의 기준은 [EIA 수신 API — SSE 이벤트 스트림 「표시 메시지 이벤트」](../CLE-IX/CLE-EIA-INBOUND-STREAM.md#표시-메시지-이벤트) 다 |
 | `execution.user_message` | `{ executionId, nodeId, nodeExecutionId, message, receivedAt }` | AI 에이전트 멀티턴에서 사용자 발화를 받는 즉시(다음 턴 LLM 호출 전) 라이브로 보이는 비권위 진행 신호. 권위는 턴 종료 `execution.ai_message.messages` 스냅샷이다. `submit_message` 와 채널 텍스트 인바운드가 `message_received` 로 재개할 때만 보내고 폼 제출에는 보내지 않는다. SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보내고 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다([실시간 이벤트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
-| `execution.sop_trace` _(계획, 미구현)_ | `{ executionId, nodeId, nodeExecutionId, sessionId, events, timestamp }` | SOP 에이전트 노드의 절차 추적 묶음. 턴 끝 추적 저장이 커밋된 뒤 턴마다 한 번 보낸다. 내부 WebSocket 전용이고 `seq` 가 없다(Rationale). 필드는 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달) |
+| `execution.sop_trace` | `{ executionId, nodeId, nodeExecutionId, sessionId, events, timestamp }` | SOP 에이전트 노드의 절차 추적 묶음. 턴 끝 추적 저장이 커밋된 뒤 턴마다 한 번 보낸다. 내부 WebSocket 전용이고 `seq` 가 없다(Rationale). 필드는 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달) |
 
 - **노드 이벤트의 이름 필드는 `nodeLabel` 이다.** 엔진 발행은 모두 `nodeLabel: node.label ?? node.type` 이고 `nodeName` 발행은 0건이다. 미구현 `execution.paused` 행만 옛 표기다.
 - **현재 구현은 노드 이벤트 다섯 가지 모두에 `nodeType` 과 `parentNodeExecutionId` 를 싣는다.** 원문 표는 `nodeType` 을 `started` 에만 적고 `parentNodeExecutionId` 는 적지 않는다. `parentNodeExecutionId` 는 노드가 인라인 [서브 워크플로우](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)나 [Background](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 본문 안에서 돌 때 호출 노드의 노드 실행 ID 이고 최상위 노드에서는 빠진다. 에디터는 이 값으로 타임라인 행을 호출 노드 아래에 묶는다. `status`·`input`·`startedAt`(종결 이벤트는 `finishedAt` 도)도 함께 실린다. `skipped` 의 `reason` 은 싣지 않는다. 에러 정책 `skip` 경로는 `error`(메시지 문자열)를 싣고 비활성 노드 경로는 둘 다 없다.
@@ -147,7 +147,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.message` | `execution.message` | 없음 (허용 목록 밖. 보내지 않는다) |
 | `execution.tool_call_started` | `execution.tool_call_started` | 없음 |
 | `execution.tool_call_completed` | `execution.tool_call_completed` | 없음 |
-| `execution.sop_trace` _(계획, 미구현)_ | 없음 (내부 전용) | 없음 (내부 전용) |
+| `execution.sop_trace` | 없음 (내부 전용) | 없음 (내부 전용) |
 | `execution.completed` | `execution.completed` | `execution.completed` |
 | `execution.failed` | `execution.failed` | `execution.failed` |
 | `execution.cancelled` | `execution.cancelled` | `execution.cancelled` |
@@ -168,7 +168,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 ## 구현 위치
 
 - `codebase/backend/src/modules/websocket/websocket-events.types.ts` (`ExecutionEventType`, `NodeEventType`, `BackgroundRunEventType`, `KbEventType`, `InAppNotificationEventType`)
-- `codebase/backend/src/modules/websocket/websocket.service.ts` (`emitExecutionEvent`, `emitNodeEvent`, `toFanoutEnvelope`, `emitBackgroundRunEvent`, `maskWireEnvelope`)
+- `codebase/backend/src/modules/websocket/websocket.service.ts` (`emitExecutionEvent`, `emitNodeEvent`, `toFanoutEnvelope`, `emitBackgroundRunEvent`, `emitSopTraceEvent`, `maskWireEnvelope`)
 - `codebase/backend/src/shared/utils/strip-external-only-fields.ts`
 - `codebase/backend/src/shared/utils/redact-stored-error.ts`
 - `codebase/backend/src/modules/executions/executions.service.ts` (`findById`, 스냅샷 페이로드)

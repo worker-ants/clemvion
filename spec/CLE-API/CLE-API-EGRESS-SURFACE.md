@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "f0d67bde5cfecc6da97535b876681cd50d031d2073b1fe700cb3ee5d7fd07fe4"
+content_hash: "1029bf0f1eca5116bc71fdeb5ec04987563db6fc374a461c7bd48bc447dff5e5"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "131b2265bbc5ba2cd5bc43771e351ef0d6c528168f410052a2907cfa1a76fcc0"
-etag: "sha256-85f3f23f7adc047a2c3312ca28989634cf320fb41b1381c216847122138ecce5"
+mirror_sha256: "3fde865a228dc6362187a01797f08ee9a388bf395b71708a1a50d3d0efeb7856"
+etag: "sha256-03235924967d5971b3ca650c5448e6eed30cc41eac0ef4e6984ba43572923888"
 ---
 ## 개요
 
@@ -193,17 +193,18 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 결정일: 2026-12-04
 
-[SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드가 턴마다 남기는 절차 추적 이벤트([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md))가 나가는 표면 둘이다. 이벤트 `data` 에는 고객 메시지, 받은 값, 도구 인자, 고객에게 보낸 응답이 원문으로 들어 있다. SOP 노드와 함께 구현할 계획이고 지금 코드에는 없다.
+[SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드가 턴마다 남기는 절차 추적 이벤트([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md))가 나가는 표면 둘이다. 이벤트 `data` 에는 고객 메시지, 받은 값, 도구 인자, 고객에게 보낸 응답이 들어 있다. 구현 위치는 [추적 이벤트 「구현 위치」](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#구현-위치)에 있다.
 
 | 표면 | 관문 | 마스킹 |
 |---|---|---|
-| `GET /api/executions/:executionId/sop-trace` 응답 | 절차 추적 조회의 응답 출구 | 이벤트 `data` 에 `deepRedactSecrets`. 노드 실행 출력(§3.5)과 같은 기준이다 |
-| WebSocket `execution.sop_trace` | `WebsocketService` 의 발행 | `sanitizePayloadForWs` 뒤 `maskWireEnvelope`. `execution:` wire(§3.6)와 같다 |
+| `GET /api/executions/:executionId/sop-trace` 응답 | `SopTraceService.list` | `items[].data` 에 `deepRedactSecrets`. 노드 실행 출력(§3.5)과 같은 기준이다 |
+| WebSocket `execution.sop_trace` | `WebsocketService.emitSopTraceEvent` | `sanitizePayloadForWs` 뒤 `maskWireEnvelope`. `execution:` wire(§3.6)와 같다 |
 
 - **수신 인구**: 조회 권한은 실행 상세 조회와 같고 발행 채널은 `execution:<id>` 다. 그래서 `GET /api/executions/:id` 와 같다(§2.1).
 - **fanout 이 없다.** `execution.sop_trace` 는 SSE · EIA 알림 웹훅으로 나가지 않는다([WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)). 그래서 `stripExternalOnlyFields` 와 §3.8 허용 목록은 걸지 않는다. §3.11 과 같은 모양이다.
 - **규칙 7 과의 관계**: 추적 이벤트에는 LLM 요청 · 응답 본문이 없다. 본문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남고 규칙 7 과 §5 를 그대로 따른다. 외부 수신자에게는 필드째 빠지고 내부 wire 에서는 원문이다. 추적의 값 마스킹은 `llmCalls` 를 건드리지 않는다. 그래서 같은 턴의 고객 메시지가 추적에서는 가려지고 에디터의 `llmCalls` 프롬프트에서는 원문으로 보일 수 있다. 에디터 디버그 탈출구를 둔 규칙 7 의 범위 안이다.
-- DB `sop_trace_event` 는 원문을 보존한다(§1.1).
+- **DB `sop_trace_event` 에는 가린 값이 남는다.** 추적 이벤트 `data` 는 저장 전에 `sanitizeSopTraceData` 가 `deepRedactSecrets` 로 가린다. 그래서 이 표면은 §1.1 egress-only 의 예외다([Rationale](#절차-추적은-저장-전에도-가린다)).
+- **위 두 관문은 이미 가린 값을 다시 가린다.** 값 패턴으로 가린 마커는 그대로 남는다. 키 이름으로 가린 값(`***`)은 조회 응답에서는 그대로이고 WebSocket 발행에서는 `sanitizePayloadForWs` 가 `[REDACTED]` 로 바꾼다.
 
 ## Rationale
 
@@ -255,3 +256,14 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 - 기각: 추적에 값을 싣지 않고 id 만 남기는 안. 그때 무엇을 받고 보냈는지 볼 수 없어 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 값을 싣기로 한 이유가 사라진다.
 - 기각: 절차 추적 탭을 편집 권한자에게만 보이는 안. 규칙 2 가 피하려는 역할 게이트이고 WebSocket 채널은 역할을 보지 않는다.
+
+### 절차 추적은 저장 전에도 가린다
+
+결정일: 2026-12-11
+
+NERV Task `CLE-T-684HF0` 은 작업 경계 「이벤트에 비밀 값 · 자격 증명을 싣지 않는다」를 따라 추적 `data` 를 저장 전에 `deepRedactSecrets` 로 가렸다. 이 절은 「DB `sop_trace_event` 는 원문을 보존한다(§1.1)」고 적고 있어서 `CLE-T-746E1B` 에서 코드에 맞춰 §1.1 의 예외로 고쳤다(§3.12).
+
+- §1.1 이 저장 시점 마스킹을 기각한 근거는 LLM 에 다시 넣는 대화 스레드가 오탐으로 망가진다는 것이다. 추적 이벤트는 LLM 컨텍스트에 넣지 않는다. 저장한 추적을 읽는 곳은 조회 API 하나다.
+- 대가: DB 의 추적만으로는 가리기 전 값을 알 수 없다. 같은 턴의 원문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남는다(§3.12 「규칙 7 과의 관계」).
+- 대가: 키 이름으로 가린 값이 조회에는 `***`, WebSocket 에는 `[REDACTED]` 로 보인다(규칙 5 의 예외).
+- 기각: 원문으로 저장하고 발행 · 조회 때만 가리는 안(§1.1 그대로). 추적은 턴마다 쌓이는 기록이라 자격 증명이 DB 에 오래 남는다. `CLE-T-684HF0` 의 작업 경계와도 맞지 않는다.

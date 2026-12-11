@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "2c69332f8f0dc8efb72165a1b2bee8967852e2d1e37c7023c30e123ca11f1089"
+content_hash: "91a9ee5b8a333442286105e90e111c17f7be167a17c66acf34b3b8e60d0f5413"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "7a8870b62614885b9ba0aa44c8e985e3a70ac02a9c228bf6301ff8c155e3e619"
-etag: "sha256-3d1b77e2ccaa6d3567cfa86e2ee69f91b7acf983a93740be9b8b6ce02e84f3cb"
+mirror_sha256: "de4f83e4a0ca5ff9821f826e09b52ed8076af340c039f1288c7e97f0eb4638e4"
+etag: "sha256-da0c25ad72caffa0741664e7f08e52ce42fe3e7436216089fdcb4d61ec42abfc"
 ---
 ## 개요
 
@@ -161,7 +161,7 @@ Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으�
 | --- | --- | --- |
 | Background Runs([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) | `GET /api/executions/{executionId}/background-runs/{backgroundRunId}` | `nodeExecutions.{ data, nextCursor, hasMore }` |
 | [로그인 이력](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) | `GET /api/users/me/login-history` | `items` · `nextCursor`. `hasMore` 는 없다 |
-| [SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api)(미구현) | `GET /api/executions/{executionId}/sop-trace` | `items` · `nextCursor` · `hasMore` |
+| [SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) | `GET /api/executions/{executionId}/sop-trace` | `items` · `nextCursor` · `hasMore` |
 
 워크플로우별 실행 목록(`GET /api/executions/workflow/:workflowId`)은 cursor 방식이 아니라 §8.1 offset 방식(`{ page, limit, totalItems, totalPages }`)이다.
 
@@ -279,4 +279,4 @@ NERV Task `CLE-T-VJQZSW` 다. [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.
 
 결정일: 2026-12-04
 
-[SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 조회(미구현)가 세 번째 커서 목록이 되어 §8.2 의 목록을 표로 바꿨다. 목록 개수를 문장에 적으면 목록이 늘 때 낡는다. 목록마다 같은 것은 `nextCursor` 와 400 `INVALID_CURSOR` 이고 페이지를 담는 키와 `hasMore` 는 달라서 표에 함께 적었다. 기존 목록은 클라이언트가 지금 모양을 읽고 있어 맞추지 않았다.
+[SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 조회가 세 번째 커서 목록이 되어 §8.2 의 목록을 표로 바꿨다. 목록 개수를 문장에 적으면 목록이 늘 때 낡는다. 목록마다 같은 것은 `nextCursor` 와 400 `INVALID_CURSOR` 이고 페이지를 담는 키와 `hasMore` 는 달라서 표에 함께 적었다. 기존 목록은 클라이언트가 지금 모양을 읽고 있어 맞추지 않았다.

@@ -2,27 +2,27 @@
 id: "CLE-API-WS"
 title: "WebSocket 연결과 채널 구독"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "3e75fc02a25d5124a84c41bbaa60ffb37d0524f4972f4f33bd5de4a67fb8180a"
+content_hash: "1278b76452d5c957ff5014902e11d752e49ff5d458a869eb2720b62df6afb303"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "f0938b00d4abd257668aec2e9bd5666e747102ff8fe2d392a3d0737f332f6337"
-etag: "sha256-f0adbb8c3a41c1135d2a25bce916e191cdc491e655e4a43333b1bc925fd97486"
+mirror_sha256: "6f7ce7ead565a9498e0f2b13094313049a959819c7cd1022953cdc16630961fa"
+etag: "sha256-f9f6ea9943f059e637c6ddd11982a75b7526bb18677fada88e10341d8cb893cf"
 ---
-> 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택, SOP 절차 추적 이벤트 `execution.sop_trace` 는 미구현) · 원문: `spec/5-system/6-websocket-protocol.md` (Overview, §1~§3, §5~§9, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (Overview, §1~§3, §5~§9, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
 이 문서는 서버와 프론트엔드 사이의 양방향 실시간 채널인 WebSocket(`/ws`)의 연결 방식을 정한다. 전송 계층, 게이트웨이에서 전역 enhancer 가 동작하는 방식, 인증과 토큰 만료, 메시지 형식과 서버 이벤트 봉투, 구독 채널(subscription channel) 구독과 인가, heartbeat, 재연결과 놓친 이벤트 복구, 전송 계층 에러, 클라이언트 구현 지침이 대상이다. 이 문서는 전송 계층(§1)과 공통 결정을 맡고 나머지 절은 하위 문서가 맡는다.
 
-채널의 무게중심은 실행이다. 서버가 실행 진행 상황을 밀어 보내고 클라이언트가 실행 제어 명령을 보내고 노드가 사용자 입력을 기다릴 때 그 왕복을 중개한다. 실행 밖에 지식 저장소 문서 처리 상태와 인앱 알림도 같은 채널 위에 있다. 이벤트는 구독한 리소스에 대해서만 전달되고 구독 채널은 `execution:`·`workflow:`·`kb:`·`notifications:`·`background:run:` 다섯 종이다. 그중 `workflow:` 는 구독 인가만 있고 서버가 이 채널로 보내는 이벤트는 없다. 끊긴 동안 놓친 것은 다시 구독할 때 받는 1회성 실행 스냅샷 이벤트(`execution.snapshot`)로 맞춘다. 이벤트 순번(`seq`) 기반 재전송 버퍼는 native WebSocket 에 없고 SSE 어댑터에 있다. 실행 이벤트 봉투에는 실행별 순번 `seq` 가 붙는다([§3.2](CLE-API-WS-MSG.md#32-서버--클라이언트-이벤트-봉투)). 예외는 둘이다. 실행 스냅샷 `execution.snapshot` 과 SOP 절차 추적 묶음 `execution.sop_trace`(계획)에는 `seq` 가 없다.
+채널의 무게중심은 실행이다. 서버가 실행 진행 상황을 밀어 보내고 클라이언트가 실행 제어 명령을 보내고 노드가 사용자 입력을 기다릴 때 그 왕복을 중개한다. 실행 밖에 지식 저장소 문서 처리 상태와 인앱 알림도 같은 채널 위에 있다. 이벤트는 구독한 리소스에 대해서만 전달되고 구독 채널은 `execution:`·`workflow:`·`kb:`·`notifications:`·`background:run:` 다섯 종이다. 그중 `workflow:` 는 구독 인가만 있고 서버가 이 채널로 보내는 이벤트는 없다. 끊긴 동안 놓친 것은 다시 구독할 때 받는 1회성 실행 스냅샷 이벤트(`execution.snapshot`)로 맞춘다. SOP 절차 추적 묶음은 스냅샷에 없어서 추적 조회 API 의 `afterId` 로 채운다([추적 이벤트 「실시간 전달」](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달)). 이벤트 순번(`seq`) 기반 재전송 버퍼는 native WebSocket 에 없고 SSE 어댑터에 있다. 실행 이벤트 봉투에는 실행별 순번 `seq` 가 붙는다([§3.2](CLE-API-WS-MSG.md#32-서버--클라이언트-이벤트-봉투)). 예외는 둘이다. 실행 스냅샷 `execution.snapshot` 과 SOP 절차 추적 묶음 `execution.sop_trace` 에는 `seq` 가 없다.
 
 읽기 전에 두 가지를 알아야 한다.
 
