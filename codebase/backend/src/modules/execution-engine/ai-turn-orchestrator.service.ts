@@ -49,6 +49,7 @@ import { ExecutionCancelledError } from './workflow-errors';
 import { assertLinkedTransitionApplied } from './linked-transition-guard';
 import {
   RehydrationError,
+  aiPersistedInteractionTypeOf,
   aiWaitingInteractionTypeOf,
   withInteractionMeta,
   withSourceMarker,
@@ -1125,16 +1126,13 @@ export class AiTurnOrchestrator {
           (adaptedNext as { _resumeState?: Record<string, unknown> })
             ._resumeState,
         );
-        // 저장 값은 `ai_conversation` 이다. SOP 확인 카드 대기만 `sop_confirmation` 으로 저장해 재개 · 상태 조회가
-        // 카드 대기를 알아보게 한다(`ai_form_render` 의 재대기 저장은 바꾸지 않는다).
+        // 저장 값은 `aiPersistedInteractionTypeOf` 가 정한다(SOP 확인 카드 대기만 `sop_confirmation`).
         nodeExec.outputData = withInteractionMeta(
           safe,
-          aiWaitingInteractionTypeOf(
-            (adaptedNext.meta as { interactionType?: unknown } | undefined)
+          aiPersistedInteractionTypeOf(
+            (adaptedNext.meta as { interactionType?: string } | undefined)
               ?.interactionType,
-          ) === 'sop_confirmation'
-            ? 'sop_confirmation'
-            : 'ai_conversation',
+          ),
         );
         // 그 턴의 기록(SOP 추적)이 있으면 이 출력은 re-park 트랜잭션에서 기록과 함께 저장한다. 여기서 먼저
         // 커밋하면 체크포인트만 남고 추적이 빠질 수 있다(CLE-SOP-EVAL-TRACE 「저장 시점」).

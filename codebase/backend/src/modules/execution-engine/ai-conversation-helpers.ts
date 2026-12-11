@@ -277,7 +277,6 @@ export function userMessageSignalApplies(
   return source !== 'form_submitted';
 }
 
-/** 재개 턴을 연 사용자 입력. 일반 메시지와 AI 가 띄운 폼(`render_form`) 제출 두 가지다. */
 /**
  * 핸들러가 `meta.interactionType` 에 둔 대기 표면을 엔진 대기 값으로 읽는다. `render_form` 대기(`ai_form_render`)와
  * SOP 에이전트 노드의 확인 카드 대기(`sop_confirmation`)만 그대로 두고 나머지는 `ai_conversation` 이다.
@@ -291,6 +290,20 @@ export function aiWaitingInteractionTypeOf(
     : AI_CONVERSATION_INTERACTION_TYPE;
 }
 
+/**
+ * 재대기 때 `nodeExecution.outputData` 에 저장하는 대기 값이다. SOP 확인 카드 대기만 `sop_confirmation` 으로
+ * 저장해 재개 · 상태 조회가 카드 대기를 알아보게 하고, `ai_form_render` 를 포함한 나머지는 `ai_conversation` 으로
+ * 낮춘다(`aiWaitingInteractionTypeOf` 는 이벤트용 표면 값이고 이 함수는 저장용이다).
+ */
+export function aiPersistedInteractionTypeOf(
+  metaInteractionType: unknown,
+): 'ai_conversation' | 'sop_confirmation' {
+  return aiWaitingInteractionTypeOf(metaInteractionType) === 'sop_confirmation'
+    ? 'sop_confirmation'
+    : AI_CONVERSATION_INTERACTION_TYPE;
+}
+
+/** 재개 턴을 연 사용자 입력. 일반 메시지와 AI 가 띄운 폼(`render_form`) 제출 두 가지다. */
 export type AiResumeInteraction =
   | { type: 'message_received'; content: string }
   | { type: 'form_submitted'; data: Record<string, unknown> };

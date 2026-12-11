@@ -1,4 +1,5 @@
 import {
+  aiPersistedInteractionTypeOf,
   aiWaitingInteractionTypeOf,
   AI_CONVERSATION_INTERACTION_TYPE,
   AI_RESUMED_OUTPUT_STATUS,
@@ -18,6 +19,17 @@ describe('aiWaitingInteractionTypeOf', () => {
     [1, 'ai_conversation'],
   ])('핸들러 meta 값 %p → %s', (meta, expected) => {
     expect(aiWaitingInteractionTypeOf(meta)).toBe(expected);
+  });
+});
+
+describe('aiPersistedInteractionTypeOf', () => {
+  it.each([
+    ['sop_confirmation', 'sop_confirmation'],
+    ['ai_form_render', 'ai_conversation'],
+    ['ai_conversation', 'ai_conversation'],
+    [undefined, 'ai_conversation'],
+  ])('핸들러 meta 값 %p 의 저장 값은 %s', (meta, expected) => {
+    expect(aiPersistedInteractionTypeOf(meta)).toBe(expected);
   });
 });
 
