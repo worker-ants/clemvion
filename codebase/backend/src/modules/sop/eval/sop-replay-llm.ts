@@ -24,9 +24,11 @@ import type {
   SopLlmScope,
 } from '../runner/sop-runner.ports';
 import {
+  SOP_JUDGMENT_OPS,
   sopCallKeyFor,
   type SopLlmOp,
   type SopLlmRequestOf,
+  type SopLlmResultOf,
 } from './sop-call-key';
 import type { SopGoldenCalls } from './sop-golden-recording';
 
@@ -55,13 +57,7 @@ export class SopReplayMissError extends Error {
   }
 }
 
-type SopResultOf<Op extends SopLlmOp> = Op extends 'classify'
-  ? SopClassifyResult
-  : Op extends 'extract'
-    ? SopExtractResult
-    : Op extends 'judge'
-      ? SopJudgeResult
-      : SopComposeResult;
+type SopResultOf<Op extends SopLlmOp> = SopLlmResultOf<Op>;
 
 /** 시나리오 하나를 재생하는 LLM 포트. 시나리오마다 새로 만든다. */
 export class ReplaySopLlm implements SopLlmPort {
@@ -130,13 +126,13 @@ export class ReplaySopLlm implements SopLlmPort {
         promptVersion: prompt.version,
         key,
       };
-      if (op !== 'compose') {
+      if (SOP_JUDGMENT_OPS.includes(op)) {
         this.misses.push(miss);
         throw new SopReplayMissError(miss);
       }
       this.composeMisses.push(miss);
       return {
-        result: { text: SOP_REPLAY_PLACEHOLDER_TEXT } as SopResultOf<Op>,
+        result: { text: SOP_REPLAY_PLACEHOLDER_TEXT },
         meta: {
           promptVersion: prompt.version,
           promptHash: prompt.hash,
@@ -159,7 +155,7 @@ export class ReplaySopLlm implements SopLlmPort {
       replayed: true,
     };
     return {
-      result: structuredClone(record.result) as SopResultOf<Op>,
+      result: structuredClone(record.result),
       meta,
     };
   }

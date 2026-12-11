@@ -18,13 +18,25 @@ import {
 import type { SopValueSource } from '../runner/sop-runner.types';
 import type {
   SopClassifyRequest,
+  SopClassifyResult,
   SopComposeRequest,
+  SopComposeResult,
   SopExtractRequest,
+  SopExtractResult,
   SopJudgeRequest,
+  SopJudgeResult,
 } from '../runner/sop-runner.ports';
 
 /** SOP LLM 연산. 기록의 `op` 값이다. */
 export type SopLlmOp = 'classify' | 'extract' | 'judge' | 'compose';
+
+/** 연산 → 포트 요청 · 결과. 새 연산은 여기에 더해야 컴파일러가 빠진 분기를 알려 준다. */
+export interface SopLlmOpMap {
+  classify: { request: SopClassifyRequest; result: SopClassifyResult };
+  extract: { request: SopExtractRequest; result: SopExtractResult };
+  judge: { request: SopJudgeRequest; result: SopJudgeResult };
+  compose: { request: SopComposeRequest; result: SopComposeResult };
+}
 
 /** 판단 연산. 기록이 없으면 재생이 실패한다. */
 export const SOP_JUDGMENT_OPS: readonly SopLlmOp[] = [
@@ -47,6 +59,11 @@ export const SOP_CALL_KEY_VOLATILE_KEYS: readonly string[] = [
 
 const VOLATILE = new Set(SOP_CALL_KEY_VOLATILE_KEYS);
 
+/**
+ * 받은 값의 출처 태그. 호출 키 안정성에 직결된다: 태그가 늘었는데 여기에 없으면 `keepValueAndSource` 가 그 값을
+ * 단순 객체로 취급해 호출 키가 달라지고 기록이 전부 어긋난다. `SopValueSource` 가 바뀌면 컴파일이 실패하도록
+ * `Record` 로 두었고, 태그를 바꾼 뒤에는 `eval:sop --record` 로 다시 기록해야 한다.
+ */
 const VALUE_SOURCE_TAGS: Record<SopValueSource, true> = {
   user: true,
   'user-classified': true,
@@ -112,13 +129,8 @@ function keepValueAndSource(value: unknown): unknown {
   );
 }
 
-export type SopLlmRequestOf<Op extends SopLlmOp> = Op extends 'classify'
-  ? SopClassifyRequest
-  : Op extends 'extract'
-    ? SopExtractRequest
-    : Op extends 'judge'
-      ? SopJudgeRequest
-      : SopComposeRequest;
+export type SopLlmRequestOf<Op extends SopLlmOp> = SopLlmOpMap[Op]['request'];
+export type SopLlmResultOf<Op extends SopLlmOp> = SopLlmOpMap[Op]['result'];
 
 /**
  * 포트 요청을 키 입력으로 바꾼다. 분류 후보는 id 순서로 정렬하고, 대화 이력은 역할과 본문만, 받은 값은 값과
@@ -156,8 +168,12 @@ export function sopPromptFor<Op extends SopLlmOp>(
       return sopExtractPrompt();
     case 'judge':
       return sopJudgePrompt(request as SopJudgeRequest);
-    default:
+    case 'compose':
       return sopComposePrompt(request as SopComposeRequest);
+    default: {
+      const unreachable: never = op;
+      throw new Error(`알 수 없는 SOP LLM 연산: ${String(unreachable)}`);
+    }
   }
 }
 

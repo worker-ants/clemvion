@@ -40,6 +40,9 @@ export interface SopGoldenRecording {
   embeddings?: Record<string, number[]>;
 }
 
+/** 스키마가 포트 타입과 어긋나면 컴파일이 실패하도록 대조한다(필드가 늘어도 스키마 누락을 잡는다). */
+type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
 const metaSchema = z.object({
   promptVersion: z.string().min(1),
   promptHash: z.string().min(1),
@@ -97,6 +100,14 @@ const recordSchema = z.discriminatedUnion('op', [
     meta: metaSchema,
   }),
 ]);
+
+const _recordMatches: Exact<
+  z.infer<typeof recordSchema>,
+  SopGoldenRecord
+> = true;
+const _metaMatches: Exact<z.infer<typeof metaSchema>, SopLlmCallMeta> = true;
+void _recordMatches;
+void _metaMatches;
 
 const recordingSchema = z.object({
   recordedAt: z.string().min(1),

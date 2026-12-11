@@ -118,6 +118,23 @@ describe('sopCallKeyFor', () => {
 describe('ReplaySopLlm', () => {
   const { key } = sopCallKeyFor('judge', judgeRequest);
 
+  it('같은 키의 기록 연산이 호출 연산과 다르면 어긋났다고 던진다', async () => {
+    const { key } = sopCallKeyFor('judge', judgeRequest);
+    const calls: SopGoldenCalls = {
+      s1: {
+        [key]: [
+          {
+            op: 'compose',
+            result: { text: '다른 연산' },
+            meta: { promptVersion: 'v', promptHash: 'h', durationMs: 1 },
+          },
+        ],
+      },
+    };
+    const replay = new ReplaySopLlm(calls, 's1');
+    await expect(replay.judge(judgeRequest, scope)).rejects.toThrow(/어긋/);
+  });
+
   it('같은 요청이면 기록한 결과를 돌려주고 소요 시간 0 · 재생 표시를 단다', async () => {
     const llm = new ReplaySopLlm(
       callsFor('s1', key, [judgeRecord('true', '30일이 지났다')]),
@@ -343,6 +360,27 @@ describe('RecordingSopLlm', () => {
     expect(Object.keys(recorder.calls)).toEqual(['s1', 's2']);
     expect(replay.misses).toEqual([]);
     expect(replay.composeMisses).toEqual([]);
+  });
+
+  it('같은 id 로 다시 시작하면 그 시나리오의 이전 기록을 비운다', async () => {
+    const recorder = new RecordingSopLlm(fakePort());
+    recorder.beginScenario('s1');
+    await recorder.judge(judgeRequest, scope);
+    recorder.beginScenario('s2');
+    await recorder.judge(judgeRequest, scope);
+    recorder.beginScenario('s1');
+    expect(recorder.calls.s1).toEqual({});
+    expect(Object.keys(recorder.calls.s2)).toHaveLength(1);
+  });
+
+  it('같은 요청을 두 번 부르면 같은 키 아래 두 건이 쌓인다', async () => {
+    const recorder = new RecordingSopLlm(fakePort());
+    recorder.beginScenario('s1');
+    await recorder.judge(judgeRequest, scope);
+    await recorder.judge(judgeRequest, scope);
+    const { key } = sopCallKeyFor('judge', judgeRequest);
+    expect(Object.keys(recorder.calls.s1)).toEqual([key]);
+    expect(recorder.calls.s1[key]).toHaveLength(2);
   });
 
   it('제공자 에러는 기록하지 않고 그대로 던진다', async () => {
