@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-EXEC"
 title: "Cafe24 노드 — 실행 로직"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "5e220b04560c2672960f4ed15fdd085f921b1fd0818bef8d1bae0cbd4f6d31ff"
+content_hash: "af415ff5503f88788192e56d50bb0958d32f1645b7bdd194d2731b8a7bb83396"
 read_as: "approved_fallback"
-task: "CLE-T-S0BJBV"
+task: "CLE-T-99BJD3"
 source_paths: []
-mirror_sha256: "b7412369030011eb2ea26e0dbe7f583321389054fe631849e55a3d40b8679e81"
-etag: "sha256-ca716d87cf721eecf6b7716516319acad0bbd0a1d11aea4d60444d6c96b9f52c"
+mirror_sha256: "13abe1e4cb655ea616928bd4b0344e82851911b09625edfe87b6270171182b86"
+etag: "sha256-7d2b22163ee545009b821839c7488e447d500331228b13bfdf184c5c5f678e9d"
 ---
 ## 개요
 
@@ -23,6 +23,8 @@ etag: "sha256-ca716d87cf721eecf6b7716516319acad0bbd0a1d11aea4d60444d6c96b9f52c"
 ## 실행 로직
 
 [통합 노드 공통](CLE-NODE-INT-COMMON.md)의 6단계 계약을 따른다. 노드 고유 흐름은 다음과 같다.
+
+단계 번호와 실행 순서는 다르다. 노드는 1단계 뒤에 dry-run 판정(아래 「dry-run」)을 하고 5단계 검사를 3단계 통합 해소보다 먼저 한다. 3단계 뒤에는 `mall_id` 형식을 확인한다. 형식이 어긋나거나 `mall_id` 가 없으면 4단계에 닿기 전에 `CAFE24_INVALID_MALL_ID` 로 끝난다([에러 코드](CLE-NODE-CAFE24-CONFIG.md#에러-코드)). 4단계와 6단계는 9단계의 API 클라이언트가 요청을 보내기 전에 한다. 순서의 기준은 [통합 operation 실행 층 「호출자별 순서」](CLE-NODE-INT-COMMON-OPS.md#호출자별-순서)다.
 
 1. **설정 정규화**: `resource`·`operation` 으로 메타데이터를 찾아 `{ method, path, requiredFields, optionalFields, paginated, responseShape }` 를 얻는다. 없으면 `CAFE24_UNKNOWN_OPERATION` 으로 에러 포트에 보낸다(D4).
 2. **설정 에코 만들기**: `integrationId`·`resource`·`operation`·`fields`·`pagination` 을 원본 설정에서 하나씩 명시적으로 읽어 에코한다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 D1). `fields`·`pagination` 의 `{{ }}` 표현식은 그대로 남는다. 자격 증명은 싣지 않는다.
@@ -39,7 +41,7 @@ etag: "sha256-ca716d87cf721eecf6b7716516319acad0bbd0a1d11aea4d60444d6c96b9f52c"
    - 401 을 받으면 액세스 토큰을 한 번 갱신하고 같은 요청을 한 번 재시도한다. 6단계의 사전 갱신이 경쟁 구간에서 빗나간 경우를 되살리는 장치다. 403 은 갱신 없이 즉시 격하한다. 절차는 [인증 실패 처리](CLE-NODE-CAFE24-CONFIG.md#인증-실패-처리)가 정한다.
    - 현재 구현은 상위 취소 신호(`context.abortSignal`)를 API 클라이언트에 넘긴다. 그 때문에 생긴 `AbortError` 는 에러 포트로 바꾸지 않고 다시 던져 노드 실행이 `cancelled` 로 분류되게 한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 이 `AbortError` 는 연속 전송 실패 카운터에도 넣지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)). 요청 자체 타임아웃은 노드 취소가 아니고 전송 실패다. 신호 연쇄와 두 `AbortError` 를 가르는 방법은 [노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)이 정한다.
 10. **응답 파싱**: JSON 본문을 그대로 `output.response` 에 둔다. `meta.statusCode`, `meta.durationMs`, `meta.callUsage`(헤더 `X-Cafe24-Call-Usage`), `meta.callRemain`(헤더 `X-Cafe24-Call-Remain`)을 채운다.
-11. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 1건 남긴다. 실행 취소(`AbortError`)로 끝난 호출은 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). operation 조회(1단계)와 필수 필드 검사(5단계)의 실패도 통합을 얻기 전에 끝나므로 남기지 않는다. 현재 구현은 5단계 검사를 3단계보다 먼저 한다. dry-run 모의 출력은 1단계 직후에 끝나 이 단계에 닿지 않는다. `error.code` 는 [에러 코드](CLE-NODE-CAFE24-CONFIG.md#에러-코드) 표의 값이다. API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) INT-US-05).
+11. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 1건 남긴다. 실행 취소(`AbortError`)로 끝난 호출은 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). operation 조회(1단계)와 필수 필드 검사(5단계)의 실패도 통합을 얻기 전에 끝나므로 남기지 않는다. dry-run 모의 출력은 1단계 직후에 끝나 이 단계에 닿지 않는다. `error.code` 는 [에러 코드](CLE-NODE-CAFE24-CONFIG.md#에러-코드) 표의 값이다. API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) INT-US-05).
     - `api_label` = 카탈로그 키 `cafe24.<resource>.<operation>`(예: `cafe24.product.product_list`). DB 에는 언어 정보가 없는 카탈로그 키만 저장하고 사람이 읽는 라벨은 프론트엔드 i18n 사전이 만든다([Cafe24 operation 메타데이터](CLE-C24-META) 카탈로그 키 절).
     - `api_method` = 메타데이터 행의 `method`(`GET`·`POST`·`PUT`·`DELETE`).
     - `api_path` = 메타데이터 행의 `path` 템플릿. placeholder 를 그대로 둔다(예: `products/{product_no}`). 실제 호출 URL 의 치환값을 넣지 않는다. 엔드포인트 단위로 묶고 path 안 ID 에 담긴 개인정보가 새지 않게 하기 위해서다.
@@ -64,6 +66,7 @@ AI 에이전트가 내부 MCP 브리지로 부르는 Cafe24 도구도 같은 기
 | `X-Cafe24-Time-Remain` | 처리 시간 재개까지 남은 시간(초) | 429 때 대기 시간 보정 |
 
 - 429 를 받으면 `max(X-Cafe24-Call-Remain, X-Cafe24-Time-Remain)` 초만큼 기다린다. 최대 2회 재시도하고, 세 번째 429 면 `CAFE24_RATE_LIMITED` 로 에러 포트에 보낸다.
+- 실행 층을 부르는 쪽이 429 재전송 끄기 옵션(`rateLimitRetry: 'off'`)을 넘기면 클라이언트는 기다리거나 다시 보내지 않고 첫 429 를 `CAFE24_RATE_LIMITED` 실패로 돌려준다. 이 옵션은 아직 구현하지 않았다. SOP 도구 실행기를 붙일 때 구현한다. 노드는 이 옵션을 넘기지 않으므로 노드 동작은 위와 같다. 정본은 [통합 operation 실행 층 「다시 보내기」](CLE-NODE-INT-COMMON-OPS.md#다시-보내기)다.
 - 노드와 MCP 도구 호출은 같은 통합 자격 증명을 쓰므로 같은 leaky bucket 을 공유한다. API 클라이언트의 대기는 같은 프로세스 인스턴스 안에서 통합 ID 별 메모리 mutex 로 보호되어 한 호출이 기다리는 동안 같은 통합의 다른 호출도 기다린다(과부하 방지).
 - 여러 인스턴스 사이 직렬화는 보장하지 않는다. 429 응답이 자체 backoff 신호가 되고, 필요하면 Redis 기반 조율을 별도 스펙으로 도입한다([호출 제한 범위](#호출-제한-범위)).
 - 격리 단위는 통합이다. `mall_id` 가 다른 통합끼리는 대기를 공유하지 않는다.
