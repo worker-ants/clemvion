@@ -20,6 +20,7 @@ import {
   type SopTurnOutcome,
   type SopTurnResult,
 } from '../../../modules/sop/runner';
+import { SopTraceCollector } from '../../../modules/sop/trace';
 import type { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
 import { isDryRun } from '../../core/dry-run.util';
 import { ErrorCode } from '../../core/error-codes';
@@ -59,6 +60,11 @@ import {
   stringOf,
   workspaceIdOf,
 } from './sop-agent-state';
+import {
+  attachTraceRows,
+  recordNodeEnd,
+  traceScopeOf,
+} from './sop-agent-trace';
 import { sopAgentNodeMetadata } from './sop-agent.schema';
 
 /** 턴 결과가 대기로 이어지는 결과 */
@@ -88,6 +94,9 @@ const PORT_OUTCOMES: Readonly<
  * - 재개 턴: 체크포인트의 runner 상태로 `runTurn` 을 한 번 부르고 턴 결과를 대기나 포트로 옮긴다. 실패는 던져서
  *   엔진의 턴 에러 처리에 넘긴다(정상 결과로 돌려주면 노드 실행이 `completed` 로 끝난다).
  * - 대화 종료: runner 를 부르지 않고 `user_ended` 포트로 끝낸다.
+ *
+ * 재개 턴의 runner 이벤트와 포트로 나갈 때의 `node_end` 는 저장 행으로 바꿔 반환의 내부 필드에 싣는다. 엔진이
+ * 체크포인트나 마지막 노드 출력과 같은 트랜잭션에 넣는다(`sop-agent-trace.ts`).
  *
  * principal 은 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 `principal`, 재개는 엔진이 재개 상태에 다시 넣은
  * `principal` 이다. 둘 다 메모리에만 있고 체크포인트에 넣지 않는다.
@@ -143,6 +152,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
 
     const state = createInitialSopRunnerState();
     const session: SopSession = {
+      nodeExecutionId: context.nodeExecutionId ?? '',
       checkpoint: {
         state,
         sessionId: uuidv7(),
@@ -189,6 +199,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const rawConfig = rawConfigOf(state);
     const principal = principalOf(state);
     const session: SopSession = {
+      nodeExecutionId: stringOf(state.nodeExecutionId) ?? '',
       checkpoint,
       messages: messagesOf(state),
       judgmentModel: settings.model,
@@ -215,6 +226,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
 
     const llmCalls: LlmCallRecord[] = [];
     const turnIndex = checkpoint.state.counters.turns + 1;
+    const trace = new SopTraceCollector();
     let result: SopTurnResult;
     try {
       result = await runtime.runTurn({
@@ -249,6 +261,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
               }
             : null,
         },
+        trace,
         onCallRecord: (event) => {
           if (event.turnIndex === turnIndex) {
             llmCalls[event.callIndex] = event.record;
@@ -275,15 +288,29 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     ];
     this.pushThread(state, userText, result.reply.text);
 
+    const scope = traceScopeOf(
+      state,
+      next.checkpoint.sessionId,
+      settings.procedureBookId,
+    );
     const endReason = PORT_OUTCOMES[result.outcome];
     if (endReason) {
-      return this.endedOutput(next, {
+      recordNodeEnd(trace, scope, {
+        turnIndex,
+        bookVersion: next.checkpoint.state.lastVersion,
+        port: endReason,
+        handoffReason: result.handoff?.reason,
+        cases: next.checkpoint.state.cases,
+        turns: next.checkpoint.state.counters.turns,
+      });
+      const output = this.endedOutput(next, {
         rawConfig,
         principal,
         endReason,
         message: result.reply.text,
         handoff: result.handoff,
       });
+      return attachTraceRows(output, trace, scope, this.logger);
     }
     if (!WAITING_OUTCOMES.has(result.outcome)) {
       throw this.runnerFailure(
@@ -291,14 +318,19 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         stringOf(state.executionId),
       );
     }
-    return this.waitingOutput(next, {
+    const waiting = this.waitingOutput(next, {
       rawConfig,
       principal,
       message: result.reply.text,
       resumeState: state,
     });
+    return attachTraceRows(waiting, trace, scope, this.logger);
   }
 
+  /**
+   * 대화 종료 명령과 엔진의 재개 턴 에러 마감이 부른다. runner 를 부르지 않는다. 추적에는 `node_end` 하나만
+   * 남긴다. 턴 번호는 runner 를 부르지 않은 이 턴의 번호(지금까지 돈 턴 수 + 1)다.
+   */
   endMultiTurnConversation(
     state: Record<string, unknown>,
     endReason: SopAgentEndReason,
@@ -312,17 +344,32 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     };
     const settings = readSettings(sopNodeConfigOf(state));
     const session: SopSession = {
+      nodeExecutionId: stringOf(state.nodeExecutionId) ?? '',
       checkpoint,
       messages: messagesOf(state),
       judgmentModel: settings.model,
     };
-    const output = this.endedOutput(session, {
+    const ended = this.endedOutput(session, {
       rawConfig: rawConfigOf(state),
       principal: principalOf(state),
       endReason,
       message: lastAssistantText(session.messages),
       handoff: null,
     });
+    const trace = new SopTraceCollector();
+    const scope = traceScopeOf(
+      state,
+      checkpoint.sessionId,
+      settings.procedureBookId,
+    );
+    recordNodeEnd(trace, scope, {
+      turnIndex: checkpoint.state.counters.turns + 1,
+      bookVersion: checkpoint.state.lastVersion,
+      port: endReason,
+      cases: checkpoint.state.cases,
+      turns: checkpoint.state.counters.turns,
+    });
+    const output = attachTraceRows(ended, trace, scope, this.logger);
     if (endReason !== 'error') return output;
 
     const code = errorPayload?.code ?? ErrorCode.SOP_TURN_FAILED;

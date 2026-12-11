@@ -8,6 +8,7 @@ export {
   SopNoApprovedVersionError,
   SopSessionLimitSignal,
   SopTurnAbortedError,
+  sopToolCallId,
 } from './sop-turn-runtime';
 export {
   SOP_LIMIT_HANDOFF_TEXT,

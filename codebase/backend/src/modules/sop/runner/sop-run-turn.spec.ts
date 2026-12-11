@@ -19,6 +19,7 @@ import type {
 import {
   SopNoApprovedVersionError,
   SopTurnAbortedError,
+  sopToolCallId,
 } from './sop-turn-runtime';
 import {
   fakePorts,
@@ -395,6 +396,40 @@ describe('runTurn — 확인 카드', () => {
       text: '확인 카드: 확정',
       input: 'confirmation',
     });
+  });
+
+  it('실행 기록은 tool_call 추적 이벤트를 가리키는 호출 순번과 API 이름 · 모의 여부를 남긴다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as Record<string, unknown>[];
+      const tool = tools.find((item) => item.id === 'orders.cancel')!;
+      tool.binding = {
+        service: 'cafe24',
+        operation: 'orders_cancel',
+        params: { order_id: '$input.orderNo' },
+        output: { result: 'cancel.result' },
+      };
+    });
+    const first = await cardTurn(env);
+    expect(first.state.cases[0].pendingAction).toMatchObject({
+      api: 'cafe24 orders_cancel',
+    });
+
+    const second = await turn(env, first.state, confirm(first));
+
+    const [record] = second.state.cases[0].actions;
+    expect(record).toMatchObject({
+      toolContractId: 'orders.cancel',
+      api: 'cafe24 orders_cancel',
+      mocked: false,
+      turn: 2,
+    });
+    const event = eventsOf(second, 'tool_call').find(
+      (item) => item.data.contractId === 'orders.cancel',
+    )!;
+    expect(record.callSeq).toEqual(expect.any(Number));
+    expect(
+      sopToolCallId(event.nodeExecutionId, record.turn, record.callSeq!),
+    ).toBe(event.data.callId);
   });
 
   it('카드 키가 다르면 실행하지 않고 지금 카드를 다시 보여 준다', async () => {

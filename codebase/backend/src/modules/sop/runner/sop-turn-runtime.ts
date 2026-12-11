@@ -89,6 +89,22 @@ export interface SopTurnToolResult {
   errorClass?: string;
 }
 
+/**
+ * 실행기 결과에 이 호출의 순번(`callSeq`)을 붙인 값. 순번은 턴 안에서 1부터 센다. 요청 건의 실행 기록은 이 순번만
+ * 남기고, 노드 출력이 `sopToolCallId` 로 `tool_call` 추적 이벤트와 같은 `callId` 를 만든다(CLE-NODE-SOP-OUTPUT
+ * 「출력 케이스」의 `actions[].callId`). 상태에는 실행 식별자를 싣지 않으므로 `callId` 를 그대로 두지 않는다.
+ */
+export type SopRuntimeToolResult = SopToolResult & { callSeq: number };
+
+/** 실행기 호출 하나의 ID. `tool_call` 추적 이벤트의 `callId` 이고 노드 출력의 `actions[].callId` 다. */
+export function sopToolCallId(
+  nodeExecutionId: string,
+  turn: number,
+  callSeq: number,
+): string {
+  return `${nodeExecutionId}:${turn}:${callSeq}`;
+}
+
 export interface SopToolCallOptions {
   caseId: string | null;
   contractId: string;
@@ -365,14 +381,19 @@ export class SopTurnRuntime {
    * 실행기 호출 하나. 도구 호출 시한으로 신호를 만들고 턴 맥락의 취소 신호가 있으면 묶는다.
    * 쓰기 action 에만 실행 키 · 대상 키를 넣는다.
    */
-  async callTool(options: SopToolCallOptions): Promise<SopToolResult> {
+  async callTool(options: SopToolCallOptions): Promise<SopRuntimeToolResult> {
     this.assertNotAborted();
     const timeout = AbortSignal.timeout(this.limits.toolTimeoutSec * 1000);
     const signal = this.ctx.signal
       ? AbortSignal.any([this.ctx.signal, timeout])
       : timeout;
     this.callSeq += 1;
-    const callId = `${this.ctx.nodeExecutionId}:${this.turnIndex}:${this.callSeq}`;
+    const callSeq = this.callSeq;
+    const callId = sopToolCallId(
+      this.ctx.nodeExecutionId,
+      this.turnIndex,
+      callSeq,
+    );
     const result = await this.ports.tools.call({
       workspaceId: this.ctx.workspaceId,
       bookVersionId: this.version.versionId,
@@ -402,22 +423,15 @@ export class SopTurnRuntime {
       workflowId: this.ctx.workflowId,
       nodeId: this.ctx.nodeId,
     });
-    if (options.search) return result;
+    if (options.search) return { ...result, callSeq };
     this.trace.recordTool(result.durationMs);
-    const tool = this.book.tools.find((item) => item.id === options.contractId);
     const main = result.calls.find((call) => call.purpose === 'main');
-    const binding = tool?.binding;
+    const binding = this.toolBinding(options.contractId);
     this.trace.emit('tool_call', options.caseId, {
       callId,
       contractId: options.contractId,
       service: main?.service ?? binding?.service,
-      operation:
-        main?.operation ??
-        (binding === undefined
-          ? undefined
-          : binding.service === 'http'
-            ? `${binding.method} ${binding.path}`
-            : binding.operation),
+      operation: main?.operation ?? binding?.operation,
       effect: result.effect,
       args: options.args,
       ok: result.ok,
@@ -432,7 +446,33 @@ export class SopTurnRuntime {
       droppedRows: result.ok ? result.droppedRows : undefined,
       outputFields: result.ok ? Object.keys(result.output) : undefined,
     });
-    return result;
+    return { ...result, callSeq };
+  }
+
+  /**
+   * 도구 계약이 부르는 외부 API 이름. `서비스 연산` 이고 HTTP 바인딩은 연산 자리에 `메서드 경로` 를 쓴다
+   * (예: `cafe24 returnrequests_create`). 계약 · 바인딩이 없으면 null 이다.
+   */
+  toolApi(contractId: string): string | null {
+    const binding = this.toolBinding(contractId);
+    return binding ? `${binding.service} ${binding.operation}` : null;
+  }
+
+  /** 계약 바인딩의 서비스와 연산. `tool_call` 이벤트와 실행 기록이 같은 이름을 쓴다. */
+  private toolBinding(
+    contractId: string,
+  ): { service: string; operation: string } | null {
+    const binding = this.book.tools.find(
+      (item) => item.id === contractId,
+    )?.binding;
+    if (!binding) return null;
+    return {
+      service: binding.service,
+      operation:
+        binding.service === 'http'
+          ? `${binding.method} ${binding.path}`
+          : binding.operation,
+    };
   }
 
   recordToolResult(caseId: string, item: SopTurnToolResult): void {

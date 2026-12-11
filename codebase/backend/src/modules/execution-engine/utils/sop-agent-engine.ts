@@ -2,9 +2,15 @@ import {
   pickSopCheckpointFields,
   readSopCheckpoint,
 } from '../../../nodes/ai/sop-agent/sop-agent-checkpoint';
+import { SOP_TRACE_ROWS_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-trace';
 import { sopAgentNodeMetadata } from '../../../nodes/ai/sop-agent/sop-agent.schema';
 import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
 import { verifiedPrincipalOf } from '../../../nodes/core/trigger-identity';
+import {
+  insertSopTraceEvents,
+  type SopTraceEventInsert,
+} from '../../sop/trace';
+import type { LinkedTransactionWrite } from '../engine-driver.interface';
 
 /**
  * 엔진이 SOP 에이전트 노드를 위해 하는 일을 한 곳에 모은다. 엔진 본문은 이 파일의 함수를 한 줄씩 부른다.
@@ -62,4 +68,23 @@ export function sopCheckpointFieldsOf(
   return source.sopStateVersion !== undefined
     ? pickSopCheckpointFields(source)
     : {};
+}
+
+/**
+ * 핸들러 반환에 실린 그 턴의 SOP 추적 저장 행을 상태 전이 트랜잭션에서 넣는 쓰기로 바꾼다. 행이 없으면 `undefined` 다.
+ *
+ * 엔진은 이 쓰기를 재대기(체크포인트)나 노드 마감(마지막 노드 출력)의 노드 실행 저장과 같은 트랜잭션에 넘긴다
+ * (CLE-SOP-EVAL-TRACE 「저장 시점」). 종결 가드가 저장을 막으면 추적도 남지 않는다. 노드 타입을 보지 않고 반환의
+ * 내부 필드만 본다. 그 필드는 SOP 핸들러만 싣는다.
+ */
+export function sopTraceWriteOf(
+  handlerResult: unknown,
+): LinkedTransactionWrite | undefined {
+  if (!handlerResult || typeof handlerResult !== 'object') return undefined;
+  const rows = (handlerResult as Record<string, unknown>)[SOP_TRACE_ROWS_FIELD];
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+  const inserts = rows as SopTraceEventInsert[];
+  return async (manager) => {
+    await insertSopTraceEvents(manager, inserts);
+  };
 }

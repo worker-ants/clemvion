@@ -306,7 +306,7 @@ In Multi Turn mode, leaving `inputField` empty skips the initial LLM call and wa
 A node that handles customer requests by following a procedure book you define. The procedure book holds how to handle things. On the node you only choose which procedure book, connections, and models to use, plus the limits.
 
 <Callout type="warn">
-The settings panel of the SOP Agent node is ready to use. Execution is still in preparation, so running a workflow that contains the node ends with an error.
+The SOP Agent node takes customer messages, responds by following the procedure book, and exits through an output port. Confirmation cards and choice buttons do not show yet, so actions that need the customer's confirmation before they run are not executed yet.
 </Callout>
 
 ### Which node should I start with?

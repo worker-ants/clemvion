@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import type {
   Execution,
   ExecutionStatus,
@@ -13,6 +14,16 @@ import type {
   ExecutionGraphState,
   NodeDispatchLoopParams,
 } from './types/graph-dispatch.types';
+
+/**
+ * 노드 실행을 저장하는 상태 전이 트랜잭션 안에서 그 저장 뒤에 함께 쓰는 일. 노드가 그 턴의 기록을 체크포인트나
+ * 마지막 노드 출력과 같은 트랜잭션에 넣을 때 쓴다(SOP 추적 이벤트, CLE-SOP-EVAL-TRACE 「저장 시점」).
+ *
+ * - 종결 가드가 전이를 막으면(동시 취소) 부르지 않는다.
+ * - 던지면 트랜잭션 전체(실행 · 노드 실행 저장 포함)가 롤백되고 예외가 호출부로 간다.
+ * - 받은 `manager` 로만 쓴다. 다른 커넥션으로 같은 실행 행을 건드리면 self-deadlock 이 된다.
+ */
+export type LinkedTransactionWrite = (manager: EntityManager) => Promise<void>;
 
 /**
  * C-1 step2~4 — god-class(`ExecutionEngineService`) 분해로 추출된 서비스들이
@@ -72,12 +83,15 @@ export interface CoreEngineDriver {
    * choke point 밖 — 상태머신의 명시적 설계 결정이라 별도 완화 불필요.
    * @param opts 재진입 opt-in. 상태 머신과 DB 가드에 함께 적용된다. 불변식은
    *   {@link TransitionOptions} 에 있다.
+   * @param writeInTransaction 짝 전이 트랜잭션에서 노드 실행 저장 뒤에 함께 쓰는 일
+   *   ({@link LinkedTransactionWrite}). `linkedNodeExec` 없이 넘기면 상태를 바꾸기 전에 던진다.
    */
   updateExecutionStatus(
     execution: Execution,
     newStatus: ExecutionStatus,
     linkedNodeExec?: NodeExecution,
     opts?: TransitionOptions,
+    writeInTransaction?: LinkedTransactionWrite,
   ): Promise<boolean>;
 
   /** in-memory context Map 키 (원칙 4) — background 본문은 bgKey, 그 외 executionId. */
@@ -212,11 +226,14 @@ export interface AiTurnEngineDriver
    * @param opts 재진입 opt-in. 재진입 턴은 실행이 failed 인 채로 돌아서 opt-in
    *   없이 잠그면 0행이고, 살아 있는 spawn row 를 「동시 cancel 선점」으로
    *   오판한다. 불변식은 {@link TransitionOptions} 에 있다.
+   * @param writeInTransaction 같은 트랜잭션에서 `nodeExec` 저장 뒤에 함께 쓰는 일
+   *   ({@link LinkedTransactionWrite}).
    */
   tryLockActiveExecutionAndSaveNodeExec(
     executionId: string,
     nodeExec: NodeExecution | null,
     opts?: TransitionOptions,
+    writeInTransaction?: LinkedTransactionWrite,
   ): Promise<boolean>;
 }
 

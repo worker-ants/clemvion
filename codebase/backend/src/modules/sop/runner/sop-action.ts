@@ -12,7 +12,7 @@ import {
 } from './sop-acquire';
 import { procedureAccess } from './sop-candidates';
 import { evaluateSopCondition } from './sop-condition';
-import { SopLlmProviderError, type SopToolResult } from './sop-runner.ports';
+import { SopLlmProviderError } from './sop-runner.ports';
 import type {
   SopActionCheck,
   SopAutomationLevel,
@@ -28,7 +28,11 @@ import {
   transitionKind,
   type SopSelectResult,
 } from './sop-select';
-import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
+import {
+  SopHandoffSignal,
+  type SopRuntimeToolResult,
+  type SopTurnRuntime,
+} from './sop-turn-runtime';
 import { hasValue, readResponsePath, valueText } from './sop-values';
 
 /** 5단계 결과. 실행으로 가거나, 막히거나, 4단계로 돌아가거나, 다른 절차로 옮겼다. */
@@ -321,6 +325,7 @@ async function buildCard(
     targetKey: action.idempotencyKey.map((name) =>
       valueText(item.values[name]?.value),
     ),
+    api: rt.toolApi(action.toolId),
   };
   try {
     const summary = await rt.compose(
@@ -592,7 +597,7 @@ function finishAction(
   rt: SopTurnRuntime,
   item: SopCase,
   procedure: CompiledProcedure,
-  result: SopToolResult & { ok: true },
+  result: SopRuntimeToolResult & { ok: true },
   outputs: Record<string, string>,
   confirmedByOutcomeCheck: boolean,
 ): void {
@@ -631,7 +636,7 @@ function recordAction(
   rt: SopTurnRuntime,
   item: SopCase,
   procedure: CompiledProcedure,
-  result: SopToolResult,
+  result: SopRuntimeToolResult,
   outputNames: string[],
   confirmedByOutcomeCheck: boolean,
 ): void {
@@ -639,6 +644,9 @@ function recordAction(
     procedureId: procedure.id,
     toolContractId: procedure.action!.toolId,
     effect: procedure.action!.type,
+    callSeq: result.callSeq,
+    api: rt.toolApi(procedure.action!.toolId),
+    mocked: result.dryRun,
     ok: result.ok || confirmedByOutcomeCheck,
     replayed: result.ok ? result.replayed : false,
     ...(result.ok || confirmedByOutcomeCheck

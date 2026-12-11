@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "a5c5c2158e5bf94d4e005f78d22bd8a288cf0a6c418193f1d63cef6c6a57b674"
-read_as: "approved"
-task: null
+content_hash: "967dd3a1f0a1b9c8e6a180c6d950c0597946ad2196290a2b00f8a16b360cd58d"
+read_as: "approved_fallback"
+task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "e682f9e6c09b401b55fc7b7fdc5dc65aac7a99a0be32374ec125960a002d2044"
-etag: "sha256-ebc00fe2accacbd80949a710c956eb22d41755ba88ad44882ee23fc5f197350f"
+mirror_sha256: "55d42975099b2898700049ab453ed335eab4f500056d39e1db9b0bf679414120"
+etag: "sha256-a21838e3b132eb704cc4544db658b61960e5fd53d34cb05004237b7e7883821c"
 ---
 ## 개요
 
@@ -100,7 +100,7 @@ etag: "sha256-ebc00fe2accacbd80949a710c956eb22d41755ba88ad44882ee23fc5f197350f"
 | `confirmation` | `caseId` · `actionId` · `version` · `decision`(`confirm` · `cancel` · `modify`) · `changes` |
 | `choice` | `caseId` · `procedureId` |
 
-대화 종료 명령은 runner 를 부르지 않으므로 `turn_start` 가 없다. 노드가 `user_ended` 로 나가면서 `node_end` 만 남긴다.
+대화 종료 명령은 runner 를 부르지 않으므로 `turn_start` 가 없다. 노드가 `user_ended` 로 나가면서 `node_end` 만 남긴다. 이 `node_end` 의 `turnIndex` 는 끝난 턴 수 + 1 이고 `bookVersion` 은 마지막 턴이 쓴 승인 버전이다. 끝난 턴이 없어 승인 버전이 없거나 절차집 ID 가 없으면 `node_end` 를 남기지 않는다. 저장 행의 `book_id` · `book_version` 을 채울 수 없기 때문이다.
 
 ### 안내 문서 검색
 
@@ -220,7 +220,6 @@ sequenceDiagram
 - 재개 턴 에러로 끝난 턴은 `error` 이벤트(LLM 실패면 `scope: llm`)와 LLM 호출 기록이 실패한 노드 실행과 함께 남는다.
 - 첫 진입 확인 실패는 대화가 시작되기 전이라 추적할 턴이 없다.
 - 「끊긴 턴」은 크래시로 끝나지 못한 턴만 가리킨다. 끊긴 턴은 탭에 보이지 않고 같은 턴의 `turnDebug` 항목도 없어 「기록 없음」으로 보인다.
-- 실행이 먼저 종결되면 턴과 노드 실행을 어떻게 끝내는지는 [SOP 에이전트 노드 — 시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)가 정한다.
 - 크래시 재구동은 엔진의 재개 스냅샷에서 그 턴을 처음부터 다시 돈다. 이벤트도 다시 생긴다. 앞선 시도의 이벤트는 저장된 적이 없으므로 같은 이벤트가 두 번 남지 않는다.
 - 실행기의 생성 · 수정 · 삭제 호출 기록은 턴 중간에 따로 커밋된다([호출 기록](CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)). 추적 이벤트가 아니다. 끊긴 턴과 저장되지 않은 턴의 도구 호출은 이 기록과 활동 로그로만 확인한다.
 - `llm_usage_log` 는 호출마다 바로 쌓인다. 끊긴 턴과 저장되지 않은 턴의 LLM 비용은 사용량에는 남고 추적에는 없다.
@@ -309,8 +308,10 @@ sequenceDiagram
 - `codebase/backend/src/modules/sop/trace/sop-trace-collector.ts` `SopTraceCollector`(턴 버퍼, `node_end`, 저장 행 변환)
 - `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(문자열 2,000자 자르기와 `truncated`, 저장 전 자격 증명 가림)
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` · `sop-action.ts` · `sop-select.ts` runner 가 내는 이벤트
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` `attachTraceRows`(턴의 저장 행을 핸들러 결과에 싣는다), `recordNodeEnd`(`node_end`)
+- `codebase/backend/src/modules/execution-engine/` `utils/sop-agent-engine.ts` `sopTraceWriteOf`(저장 행을 `insertSopTraceEvents` 쓰기로 바꾼다), `ai-turn-orchestrator.service.ts`(그 쓰기를 재개 체크포인트 · 마지막 노드 출력의 저장 트랜잭션에 넘긴다)
 
-노드 실행이 턴 끝 저장을 부르는 연결, 「실시간 전달」, 「조회 API」는 아직 구현 위치가 없다.
+재개 턴 에러의 저장, 「실시간 전달」, 「조회 API」는 아직 구현 위치가 없다.
 
 ## Rationale
 

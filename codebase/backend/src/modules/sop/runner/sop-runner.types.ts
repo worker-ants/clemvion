@@ -117,6 +117,11 @@ export interface SopPendingAction {
   summaryMissing: boolean;
   /** 대상 키. 쓰기 action 의 `idempotencyKey` 값들 */
   targetKey: string[];
+  /**
+   * 계약이 부르는 외부 API 이름(`서비스 연산`). 처리 넘김 출력의 `pendingAction.api` 로 나간다. 이 필드를 더하기 전에
+   * 저장한 상태에는 없다.
+   */
+  api?: string | null;
 }
 
 /** 실행한 action 기록 */
@@ -134,6 +139,16 @@ export interface SopActionRecord {
   turn: number;
   /** 결과 확인 조회로 성공을 확인했는가 */
   confirmedByOutcomeCheck?: boolean;
+  /**
+   * 이 기록을 만든 실행기 호출의 턴 안 순번. `turn` 과 함께 같은 턴 `tool_call` 추적 이벤트의 `callId` 를 가리킨다
+   * (`sopToolCallId`). 아래 셋은 노드 출력의 `actions[]` 로 나가고(CLE-NODE-SOP-OUTPUT 「출력 케이스」), 이 필드들을
+   * 더하기 전에 저장한 상태에는 없다.
+   */
+  callSeq?: number;
+  /** 계약이 부르는 외부 API 이름(`서비스 연산`) */
+  api?: string | null;
+  /** 실행기가 모의 응답을 돌려줬는가(dry-run) */
+  mocked?: boolean;
 }
 
 /** 넘김 결과에 실을 사실 */
