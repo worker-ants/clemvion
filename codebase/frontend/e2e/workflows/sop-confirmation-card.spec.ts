@@ -202,6 +202,10 @@ async function mockRealtime(page: Page) {
   };
 }
 
+function visibleText(page: Page, text: string, exact = false) {
+  return page.getByText(text, { exact }).filter({ visible: true }).first();
+}
+
 test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
   test("카드를 확정하면 submit_form 을 보내고 다음 턴의 응답과 선택지를 받는다", async ({ page }) => {
     await mockAuth(page);
@@ -213,7 +217,8 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
     // 대기 노드가 자동으로 골라지고 미리보기에 대화와 카드가 보인다.
     const card = page.getByTestId("sop-confirmation-card");
     await expect(card).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
-    await expect(page.getByText("아래 내용으로 취소할까요?")).toBeVisible();
+    // 같은 대화가 실행 트리와 미리보기에 함께 보일 수 있어 보이는 첫 항목만 본다.
+    await expect(visibleText(page, "아래 내용으로 취소할까요?")).toBeVisible();
     await expect(card).toContainText("주문 취소");
     await expect(card).toContainText("주문 O-1234 를 취소합니다.");
     await expect(card.getByRole("row", { name: /취소 사유/ })).toContainText("AI 작성");
@@ -231,7 +236,7 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
 
     // 카드를 내리고 버튼 문구를 사용자 메시지로 남긴다.
     await expect(card).toHaveCount(0);
-    await expect(page.getByText("확정", { exact: true })).toBeVisible();
+    await expect(visibleText(page, "확정", true)).toBeVisible();
 
     // 다음 턴: AI 응답과 선택지만 있는 ai_conversation 대기.
     realtime.emit("execution.ai_message", {
@@ -260,7 +265,7 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
       },
     });
 
-    await expect(page.getByText("주문을 취소했습니다. 환불 방법을 골라 주십시오.")).toBeVisible();
+    await expect(visibleText(page, "주문을 취소했습니다. 환불 방법을 골라 주십시오.")).toBeVisible();
     await expect(page.getByTestId("sop-confirmation-card")).toHaveCount(0);
     const choices = page.getByTestId("sop-choice");
     await expect(choices).toContainText("다음 가운데 하나를 골라 주십시오.");
