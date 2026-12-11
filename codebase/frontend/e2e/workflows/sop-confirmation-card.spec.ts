@@ -236,7 +236,8 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
 
     // 카드를 내리고 버튼 문구를 사용자 메시지로 남긴다.
     await expect(card).toHaveCount(0);
-    await expect(visibleText(page, "확정", true)).toBeVisible();
+    // 사용자 말풍선은 머리글과 글이 한 요소 안에 있어 exact 로는 찾을 수 없다. 카드가 내려간 뒤라 부분 일치로 본다.
+    await expect(visibleText(page, "확정")).toBeVisible();
 
     // 다음 턴: AI 응답과 선택지만 있는 ai_conversation 대기.
     realtime.emit("execution.ai_message", {
