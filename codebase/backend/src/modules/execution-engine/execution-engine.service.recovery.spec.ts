@@ -548,6 +548,57 @@ describe('ExecutionEngineService', () => {
       expect(cancelSpy).not.toHaveBeenCalled();
     });
 
+    it('SOP 에이전트 턴도 턴 전 SOP 체크포인트로 새 행에서 다시 돌린다 (CLE-T-2S9SVW)', async () => {
+      // 크래시한 턴은 노드 저장과 같은 트랜잭션에 추적을 쓰지 못했다. 옛 행은 마감만 하고 그 턴은 대기 때
+      // 체크포인트(턴 전 runner 상태)로 다시 돈다.
+      const sopNode = { id: 'n-ai', type: 'sop_agent', label: 'Support' };
+      mockNodeRepo.findOneBy = jest.fn().mockResolvedValue(sopNode);
+      const sopCheckpoint = {
+        sopStateVersion: 1,
+        sessionId: 'sess-1',
+        state: { cases: [], lastVersion: 1, counters: { turns: 1 } },
+        tokens: { input: 0, output: 0, total: 0, thinking: 0 },
+        turnDebugHistory: [],
+        messages: [
+          { role: 'user', content: 'turn-one' },
+          { role: 'assistant', content: 'reply-one' },
+        ],
+        turnCount: 1,
+      };
+      await run(execution(), [
+        aiRow({
+          outputData: {
+            ...resumedOutput(),
+            _resumeCheckpoint: sopCheckpoint,
+          },
+        }),
+      ]);
+
+      expect(orphanSpy).toHaveBeenCalledWith('e1', 'ne-old');
+      expect(buildSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'e1' }),
+        sopNode,
+        context,
+        sopCheckpoint,
+        expect.objectContaining({ resumeMode: true }),
+      );
+      expect(resumeSpy).toHaveBeenCalledWith(execution(), context, {
+        node: sopNode,
+        nodeExec: newRow,
+        payload: { type: 'ai_message', message: 'turn-two' },
+      });
+      expect(emitSpy).toHaveBeenCalledWith(
+        'e1',
+        'n-ai',
+        NodeEventType.NODE_STARTED,
+        expect.objectContaining({
+          nodeExecutionId: 'ne-new',
+          nodeType: 'sop_agent',
+        }),
+      );
+      expect(driveSpy).not.toHaveBeenCalled();
+    });
+
     it('폼 제출 턴은 form_submitted 입력으로 다시 돌린다', async () => {
       await run(execution(), [
         aiRow({

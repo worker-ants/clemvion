@@ -13,6 +13,7 @@ import { NodeExecutionStatus } from '../node-executions/entities/node-execution.
 import { Node, NodeCategory } from '../nodes/entities/node.entity';
 import { NodeHandler } from '../../nodes/core/node-handler.interface';
 import { ExecutionEventType } from '../websocket/websocket-events.types';
+import { attachTurnErrorOutput } from '../../nodes/core/turn-error-output';
 import type { TransitionOptions } from './state/state-machine';
 import {
   buildAiMessageDebugFromResumeState,
@@ -1444,7 +1445,7 @@ describe('AiTurnOrchestrator', () => {
       );
     });
 
-    it('턴 에러(FAILED 마감)는 기록 쓰기와 응답 이벤트 훅을 넘기지 않는다 (추적 저장은 CLE-T-2S9SVW)', async () => {
+    it('준비된 에러 출력 없이 던진 턴 에러는 기록이 없으면 기록 쓰기도 응답 이벤트도 넘기지 않는다', async () => {
       register({
         processMultiTurnMessage: jest
           .fn()
@@ -1465,8 +1466,230 @@ describe('AiTurnOrchestrator', () => {
       const failedLocks =
         driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls;
       expect(failedLocks.length).toBeGreaterThan(0);
-      for (const c of failedLocks) expect(c[3]).toBeUndefined();
+      for (const c of failedLocks) expect(c).toHaveLength(3);
       expect(aiMessageCalls()).toHaveLength(0);
+    });
+
+    describe('재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
+      const GUIDANCE =
+        '요청이 많아 답하지 못했습니다. 잠시 뒤 다시 보내 주세요.';
+      const ERROR_MESSAGE = 'SOP turn failed: LLM call failed (rate_limit).';
+
+      /** 핸들러가 미리 만든 에러 출력. 고정 안내 · 그 턴의 기록 · 재시도 상태를 싣는다. */
+      const preparedOutput = (extra: Record<string, unknown> = {}) => ({
+        config: {},
+        output: {
+          result: {
+            message: GUIDANCE,
+            turnCount: 1,
+            messages: [
+              { role: 'user', content: '환불도 해 주세요' },
+              { role: 'assistant', content: GUIDANCE },
+            ],
+          },
+          error: {
+            code: 'LLM_RATE_LIMIT',
+            message: ERROR_MESSAGE,
+            details: { llmErrorClass: 'rate_limit', retryable: true },
+          },
+        },
+        meta: {
+          model: 'judge-model',
+          inputTokens: 11,
+          outputTokens: 0,
+          turnDebug: [],
+        },
+        port: 'error',
+        status: 'ended',
+        _sopTraceRows: [
+          { type: 'error', turnIndex: 2 },
+          { type: 'node_end', turnIndex: 2 },
+        ],
+        _retryState: {
+          lastUserMessage: '환불도 해 주세요',
+          lastUserMessageSource: 'ai_message',
+        },
+        ...extra,
+      });
+
+      const turnError = (hasReply: boolean, extra?: Record<string, unknown>) =>
+        attachTurnErrorOutput(
+          Object.assign(new Error(ERROR_MESSAGE), {
+            code: 'LLM_RATE_LIMIT',
+            details: { llmErrorClass: 'rate_limit' },
+          }),
+          { output: preparedOutput(extra), hasReply },
+        );
+
+      const runWith = (nodeExec: Record<string, unknown>, payload: unknown) =>
+        orchestrator.processAiResumeTurn(
+          { id: executionId, status: ExecutionStatus.RUNNING } as never,
+          executionId,
+          sopNode as Node,
+          contextService.createContext(executionId, workflowId),
+          nodeExec as never,
+          { messages: [], turnCount: 1 },
+          payload,
+        );
+
+      const nodeFailedCalls = () =>
+        mockEventEmitter.emitNode.mock.calls.filter(
+          (c) => c[2] === 'execution.node.failed',
+        );
+
+      it('핸들러가 준비한 에러 출력으로 실패 마감하고 기록을 같은 트랜잭션에 넘긴다', async () => {
+        const endConversation = jest.fn();
+        register({
+          processMultiTurnMessage: jest.fn().mockRejectedValue(turnError(true)),
+          endMultiTurnConversation: endConversation,
+        });
+        const nodeExec = {
+          id: 'ne-sop',
+          nodeId: 'node-sop',
+          startedAt: new Date(),
+        } as Record<string, unknown>;
+
+        await expect(
+          runWith(nodeExec, {
+            type: 'ai_message',
+            message: '환불도 해 주세요',
+          }),
+        ).rejects.toThrow(ERROR_MESSAGE);
+
+        expect(endConversation).not.toHaveBeenCalled();
+        const lockCall =
+          driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls[0];
+        expect(lockCall[3]).toEqual(expect.any(Function));
+        // 기록은 넘긴 트랜잭션에서만 쓴다.
+        await expect(
+          (lockCall[3] as (m: unknown) => Promise<void>)({ queryRunner: null }),
+        ).rejects.toThrow('트랜잭션 안에서만');
+        expect(nodeExec.status).toBe(NodeExecutionStatus.FAILED);
+        expect(nodeExec.error).toEqual({ message: ERROR_MESSAGE });
+        const stored = nodeExec.outputData as Record<string, unknown>;
+        expect(stored.port).toBe('error');
+        expect(stored._resumeState).toBeUndefined();
+        // 다시 돌릴 상태는 노드 실행 출력에 남는다(보존 예외).
+        expect(stored._retryState).toEqual({
+          lastUserMessage: '환불도 해 주세요',
+          lastUserMessageSource: 'ai_message',
+        });
+        // 저장 행은 출력에 남기지 않는다.
+        expect(stored._sopTraceRows).toBeUndefined();
+      });
+
+      it('응답을 실은 턴 에러는 커밋 뒤 · 노드 실패 이벤트 앞에 고정 안내를 응답 이벤트로 보낸다', async () => {
+        register({
+          processMultiTurnMessage: jest.fn().mockRejectedValue(turnError(true)),
+        });
+
+        await expect(
+          run({ type: 'ai_message', message: '환불도 해 주세요' }),
+        ).rejects.toThrow(ERROR_MESSAGE);
+
+        expect(aiMessageCalls()).toHaveLength(1);
+        expect(aiMessageCalls()[0][2]).toMatchObject({
+          nodeExecutionId: 'ne-sop',
+          nodeId: 'node-sop',
+          message: GUIDANCE,
+          turnCount: 1,
+          metadata: {
+            model: 'judge-model',
+            inputTokens: 11,
+            outputTokens: 0,
+          },
+        });
+        expect(nodeFailedCalls()).toHaveLength(1);
+        const lockOrder = driver.tryLockActiveExecutionAndSaveNodeExec.mock
+          .invocationCallOrder[0] as number;
+        const aiOrder = mockEventEmitter.emitExecution.mock.invocationCallOrder[
+          mockEventEmitter.emitExecution.mock.calls.findIndex(
+            (c) => c[1] === ExecutionEventType.AI_MESSAGE,
+          )
+        ] as number;
+        const failedOrder = mockEventEmitter.emitNode.mock.invocationCallOrder[
+          mockEventEmitter.emitNode.mock.calls.findIndex(
+            (c) => c[2] === 'execution.node.failed',
+          )
+        ] as number;
+        expect(aiOrder).toBeGreaterThan(lockOrder);
+        expect(aiOrder).toBeLessThan(failedOrder);
+      });
+
+      it('응답이 없는 턴 에러(runner 예외)는 기록만 넘기고 응답 이벤트를 보내지 않는다', async () => {
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockRejectedValue(turnError(false)),
+        });
+
+        await expect(
+          run({ type: 'ai_message', message: '환불도 해 주세요' }),
+        ).rejects.toThrow(ERROR_MESSAGE);
+
+        expect(
+          driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls[0][3],
+        ).toEqual(expect.any(Function));
+        expect(aiMessageCalls()).toHaveLength(0);
+        expect(nodeFailedCalls()).toHaveLength(1);
+      });
+
+      it('실패 마감이 동시 중지에 막히면 응답 이벤트와 노드 실패 이벤트를 보내지 않는다', async () => {
+        register({
+          processMultiTurnMessage: jest.fn().mockRejectedValue(turnError(true)),
+        });
+        driver.tryLockActiveExecutionAndSaveNodeExec.mockResolvedValueOnce(
+          false,
+        );
+
+        await expect(
+          run({ type: 'ai_message', message: '환불도 해 주세요' }),
+        ).rejects.toBeInstanceOf(ExecutionCancelledError);
+        expect(aiMessageCalls()).toHaveLength(0);
+        expect(nodeFailedCalls()).toHaveLength(0);
+        expect(driver.markNodeCancelled).toHaveBeenCalled();
+      });
+
+      it('응답 이벤트 발행이 던져도 노드 실패 이벤트를 보내고 턴 에러로 끝난다', async () => {
+        register({
+          processMultiTurnMessage: jest.fn().mockRejectedValue(turnError(true)),
+        });
+        failAiMessageEmit();
+
+        await expect(
+          run({ type: 'ai_message', message: '환불도 해 주세요' }),
+        ).rejects.toThrow(ERROR_MESSAGE);
+        expect(nodeFailedCalls()).toHaveLength(1);
+      });
+
+      it('준비된 출력 없이 던지면 엔진이 실패한 입력과 함께 대화 종료로 에러 출력을 만들고 그 기록을 넘긴다', async () => {
+        const endConversation = jest.fn(() =>
+          preparedOutput({ _retryState: undefined }),
+        );
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockRejectedValue(new Error('check failed')),
+          endMultiTurnConversation: endConversation,
+        });
+
+        await expect(
+          run({ type: 'form_submitted', formData: { decision: 'confirm' } }),
+        ).rejects.toThrow(ERROR_MESSAGE);
+
+        expect(endConversation).toHaveBeenCalledWith(
+          expect.anything(),
+          'error',
+          expect.objectContaining({ message: 'check failed' }),
+          JSON.stringify({ decision: 'confirm' }),
+          'form_submitted',
+        );
+        expect(
+          driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls[0][3],
+        ).toEqual(expect.any(Function));
+        // 준비된 출력이 아니면 응답이 있는지 알 수 없다. 응답 이벤트를 보내지 않는다.
+        expect(aiMessageCalls()).toHaveLength(0);
+      });
     });
 
     it('대화 종료 명령의 node_end 기록을 노드 마감 트랜잭션에 넘긴다', async () => {

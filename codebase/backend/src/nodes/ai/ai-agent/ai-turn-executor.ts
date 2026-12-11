@@ -73,6 +73,7 @@ import type {
 import { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
 import { truncateForErrorDetails } from '../../core/error-codes';
 import { isDryRun } from '../../core/dry-run.util';
+import { retryStateExpiresAt } from '../shared/retry-state-ttl';
 import { markMcpServerRefOrigins } from './mcp-server-ref-use';
 import { ExecutionLookupScope } from '../../../modules/integrations/execution-lookup-scope';
 import { CHART_DATA_SHAPE } from '../../presentation/_shared/schemas';
@@ -191,28 +192,6 @@ interface RawAiAgentMultiTurnConfig {
  * (이는 의도된 trade-off — 장기 대화의 메모리 안정성 우선).
  */
 const MAX_RESUME_RAG_SOURCES = 200;
-
-/**
- * Default TTL (minutes) for `_retryState.expiresAt`. spec/4-nodes/3-ai/
- * 1-ai-agent.md §7.9 / spec/5-system/4-execution-engine.md §1.3 — retryable
- * error 종결 시 DB 영속되는 `_retryState` 의 만료 시한. 환경변수
- * `AI_RETRY_STATE_TTL_MINUTES` 로 override.
- */
-const DEFAULT_RETRY_STATE_TTL_MINUTES = 60;
-
-/**
- * `process.env.AI_RETRY_STATE_TTL_MINUTES` 를 분 단위 양수로 파싱. 미설정 /
- * 비숫자 / 0 이하면 default(60) 로 fallback.
- */
-function resolveRetryStateTtlMinutes(): number {
-  const raw = process.env.AI_RETRY_STATE_TTL_MINUTES;
-  if (raw === undefined || raw === '') return DEFAULT_RETRY_STATE_TTL_MINUTES;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return DEFAULT_RETRY_STATE_TTL_MINUTES;
-  }
-  return parsed;
-}
 
 const KB_TOOL_GUIDANCE =
   '\n\n[Knowledge Base] 사용자 질문이 지식 조회를 필요로 하면 등록된 `kb_*` 도구를 호출하세요. ' +
@@ -3685,8 +3664,7 @@ export class AiTurnExecutor {
     failedUserMessage?: string,
     failedUserMessageSource?: ResumableMessageSource,
   ): RetryState {
-    const ttlMinutes = resolveRetryStateTtlMinutes();
-    const expiresAt = new Date(Date.now() + ttlMinutes * 60_000).toISOString();
+    const expiresAt = retryStateExpiresAt();
     // `source` 는 in-memory `_resumeState` (ResumeState) — allow-list 필드는
     // 스키마 타입으로 좁혀져 별도 단언 불필요. `model` 만 credentialStripSubset
     // 에서 `unknown` 이라 domain 타입으로 좁힌다 (M-7).
