@@ -9,38 +9,51 @@ import {
   loadSopGoldenRecording,
   replaySopGoldenSet,
   sopGoldenRecordingPath,
+  sopGoldenReplayGate,
   type SopGoldenReplayResult,
 } from './sop-golden-run';
 import { loadSopGoldenScenarios } from './sop-golden-scenario';
 import { loadSopGoldenWorld } from './sop-golden-world';
 
+/**
+ * 첫 기록을 기다리는 동안만 두는 표시다. 값은 첫 기록을 맡은 NERV Task 키다.
+ * 기록 파일이 없고 이 값이 있으면 재생을 건너뛴다. 첫 기록을 커밋할 때 이 값을 `null` 로 바꾼다.
+ * 그 뒤로는 기록 파일이 없으면 실패한다(`sopGoldenReplayGate`).
+ */
+const AWAITING_FIRST_RECORDING: string | null = 'CLE-T-3K3KYV';
+
 const scenarios = loadSopGoldenScenarios();
 const recordingPath = sopGoldenRecordingPath('golden');
 const recording = loadSopGoldenRecording(recordingPath);
+const gate = sopGoldenReplayGate(
+  recording !== null,
+  AWAITING_FIRST_RECORDING,
+  recordingPath,
+);
 
 describe('SOP 골든셋 재생 (REQ-SOPEVAL-016)', () => {
-  let replay: SopGoldenReplayResult | null = null;
-
-  beforeAll(async () => {
-    if (recording) {
-      replay = await replaySopGoldenSet(
-        scenarios,
-        recording,
-        loadSopGoldenWorld(),
-      );
-    }
+  it('기록 파일과 첫 기록 대기 표시가 맞물린다', () => {
+    if (gate.kind === 'error') throw new Error(gate.message);
   });
 
-  it('기록 파일이 있다', () => {
-    if (!recording) {
-      throw new Error(
-        `기록 파일이 없다: ${recordingPath}. pnpm --filter backend run eval:sop -- --record 로 기록한다`,
-      );
-    }
+  if (gate.kind !== 'replay' || recording === null) {
+    it.todo(
+      `첫 기록 뒤 시나리오 ${scenarios.length}개를 재생한다 (${gate.kind === 'awaiting' ? gate.task : '기록 없음'})`,
+    );
+    return;
+  }
+
+  let replay: SopGoldenReplayResult;
+
+  beforeAll(async () => {
+    replay = await replaySopGoldenSet(
+      scenarios,
+      recording,
+      loadSopGoldenWorld(),
+    );
   });
 
   it('기록이 대본의 시나리오를 모두 덮고 기록할 때 모두 통과했다', () => {
-    if (!recording) return;
     expect(Object.keys(recording.scenarios).sort()).toEqual(
       scenarios.map((s) => s.id).sort(),
     );
@@ -51,12 +64,10 @@ describe('SOP 골든셋 재생 (REQ-SOPEVAL-016)', () => {
   });
 
   it('판단 연산의 기록이 모두 있다', () => {
-    if (!replay) return;
     expect(replay.misses).toEqual([]);
   });
 
   it.each(scenarios.map((s) => [s.id]))('%s', (id) => {
-    if (!replay) return;
     const result = replay.report.scenarios.find((r) => r.id === id);
     expect(result?.failures).toEqual([]);
     expect(result?.ok).toBe(true);

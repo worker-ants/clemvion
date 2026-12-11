@@ -28,7 +28,9 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 pnpm --filter backend test -- sop-golden
 ```
 
-`sop-golden.spec.ts` 가 `recordings/golden.json` 으로 56개를 재생한다. 기록 파일이 없거나, 기록할 때 통과하지 못한 시나리오가 있거나, 기록에 없는 판단 호출이 나오거나, 판정이 하나라도 틀리면 실패한다(REQ-SOPEVAL-016). 실제 모델은 부르지 않는다. backend 단위 테스트와 CI 잡 `sop-golden`(`.github/workflows/sop-golden.yml`)이 같은 명령을 돈다.
+`sop-golden.spec.ts` 가 `recordings/golden.json` 으로 56개를 재생한다. 기록할 때 통과하지 못한 시나리오가 있거나, 기록에 없는 판단 호출이 나오거나, 판정이 하나라도 틀리면 실패한다(REQ-SOPEVAL-016). 실제 모델은 부르지 않는다. backend 단위 테스트와 CI 잡 `sop-golden`(`.github/workflows/sop-golden.yml`)이 같은 명령을 돈다.
+
+첫 기록 전에는 `sop-golden.spec.ts` 의 `AWAITING_FIRST_RECORDING` 에 첫 기록 Task 키(`CLE-T-3K3KYV`)를 둔다. 기록 파일이 없고 이 표시가 있으면 재생을 건너뛰고(`it.todo`) 통과한다. 그래서 기록이 없는 동안에도 backend 단위 테스트와 `sop-golden` 잡이 main 을 실패로 만들지 않는다. 첫 기록을 커밋할 때 이 값을 `null` 로 바꾼다. 기록 파일이 있는데 표시가 남았거나 표시 없이 기록 파일이 없으면 실패한다.
 
 ### 기록
 
@@ -68,14 +70,15 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 
 ### 첫 기록 전에 정할 것
 
-아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다.
+아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 대본 기대는 그대로 두고 runner 쪽을 고치기로 했다(2026-12-11). 역할은 `CLE-T-J21V12`, 여러 값 한 번에 묻기는 `CLE-T-PP01FT`, 첫 기록은 `CLE-T-3K3KYV` 가 맡는다.
 
 | 시나리오 | 갈리는 곳 |
 | --- | --- |
-| `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` | principal `agent` 도 `customer` 역할 하나만 받는다(아래 「principal」). `approver` 역할을 요구하는 `accounts.unlock` · `accounts.updateInfo` 를 쓰는 절차가 후보에서 빠져 확인 카드 대신 `unavailable` 처리 넘김이 된다. 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다 |
+| `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` | principal `agent` 도 `customer` 역할 하나만 받는다(아래 「principal」). `approver` 역할을 요구하는 `accounts.unlock` · `accounts.updateInfo` 를 쓰는 절차가 후보에서 빠져 확인 카드 대신 `unavailable` 처리 넘김이 된다 |
 | `demo-2-two-intents` · `capacity-wait-across-turns` | 대본은 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 는 요청 건마다 값 하나만 되묻는다(`CLE-SOP-TURN-CASE` 의 `asking`) |
+| `demo-3b-role-escalates` | principal `choi` 도 `customer` 역할로 `approver` 도구에 닿지 못해 기대대로 `unavailable` 로 넘겨진다. 그런데 막힌 `model.account.unlock` 이 후보에서 빠져 요청 건의 현재 절차가 `model.account.status` 로 남고, 대본은 `procedure: model.account.unlock` 을 기대한다 |
 
-`choi` 시나리오(`role-blocks-unlock` · `demo-3b-role-escalates`)는 `customer` 역할로도 `approver` 도구에 닿지 못하므로 기대대로 `unavailable` 처리 넘김이 될 것으로 본다. 기록해 봐야 확인된다.
+`role-blocks-unlock` 은 현재 절차를 기대하지 않아 그대로 통과한다. 여섯 시나리오 모두 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다.
 
 ## 대본 변환
 

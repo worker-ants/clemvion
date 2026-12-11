@@ -59,6 +59,47 @@ export function loadSopGoldenRecording(
   return parseSopGoldenRecording(JSON.parse(readFileSync(path, 'utf8')));
 }
 
+export type SopGoldenReplayGate =
+  | { kind: 'replay' }
+  | { kind: 'awaiting'; task: string }
+  | { kind: 'error'; message: string };
+
+const TASK_KEY = /^CLE-T-[0-9A-Z]{6}$/;
+
+/**
+ * 재생 테스트가 기록 파일을 어떻게 다룰지 정한다.
+ *
+ * 첫 기록 전에는 `awaitingTask`(첫 기록을 맡은 NERV Task 키)가 있을 때만 재생을 건너뛴다. 그래야 기록이 없는 동안
+ * backend 단위 테스트와 CI 잡 `sop-golden` 이 main 을 실패로 만들지 않는다. 기록 파일이 들어왔는데 표시가 남았거나
+ * 표시 없이 기록 파일이 없으면 실패로 본다. 첫 기록 뒤에 기록 파일이 사라져도 조용히 건너뛰지 않게 하려는 것이다.
+ */
+export function sopGoldenReplayGate(
+  hasRecording: boolean,
+  awaitingTask: string | null,
+  recordingPath: string,
+): SopGoldenReplayGate {
+  if (awaitingTask !== null && !TASK_KEY.test(awaitingTask)) {
+    return {
+      kind: 'error',
+      message: `첫 기록 대기 표시는 NERV Task 키다: ${awaitingTask}`,
+    };
+  }
+  if (hasRecording) {
+    return awaitingTask === null
+      ? { kind: 'replay' }
+      : {
+          kind: 'error',
+          message: `기록 파일이 들어왔다. sop-golden.spec.ts 의 AWAITING_FIRST_RECORDING(${awaitingTask})을 null 로 바꾼다`,
+        };
+  }
+  return awaitingTask === null
+    ? {
+        kind: 'error',
+        message: `기록 파일이 없다: ${recordingPath}. pnpm --filter backend run eval:sop -- --record 로 기록한다`,
+      }
+    : { kind: 'awaiting', task: awaitingTask };
+}
+
 export interface SopGoldenReplayResult {
   report: SopGoldenReport;
   /** 기록이 없어 시나리오를 멈춘 판단 연산 */

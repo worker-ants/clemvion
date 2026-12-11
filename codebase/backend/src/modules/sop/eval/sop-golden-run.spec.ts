@@ -15,6 +15,7 @@ import {
   SopGoldenRecordInputError,
   sopGoldenRecordingHeader,
   sopGoldenRecordingPath,
+  sopGoldenReplayGate,
   sopGoldenScenarioSetPath,
 } from './sop-golden-run';
 import {
@@ -257,5 +258,41 @@ describe('SOP 골든셋 묶음 실행', () => {
       model: 'unknown',
       generation: { judgment: null, compose: null },
     });
+  });
+});
+
+describe('재생 테스트의 첫 기록 대기', () => {
+  const path = '/repo/eval/sop/recordings/golden.json';
+
+  it('기록 파일이 있고 대기 표시가 없으면 재생한다', () => {
+    expect(sopGoldenReplayGate(true, null, path)).toEqual({ kind: 'replay' });
+  });
+
+  it('기록 파일이 없어도 대기 표시가 있으면 재생을 건너뛴다', () => {
+    expect(sopGoldenReplayGate(false, 'CLE-T-3K3KYV', path)).toEqual({
+      kind: 'awaiting',
+      task: 'CLE-T-3K3KYV',
+    });
+  });
+
+  it('대기 표시 없이 기록 파일이 없으면 실패한다', () => {
+    const gate = sopGoldenReplayGate(false, null, path);
+    expect(gate.kind).toBe('error');
+    expect(gate.kind === 'error' && gate.message).toContain(
+      `기록 파일이 없다: ${path}`,
+    );
+  });
+
+  it('기록 파일이 들어왔는데 대기 표시가 남아 있으면 실패한다', () => {
+    const gate = sopGoldenReplayGate(true, 'CLE-T-3K3KYV', path);
+    expect(gate.kind).toBe('error');
+    expect(gate.kind === 'error' && gate.message).toContain(
+      'AWAITING_FIRST_RECORDING',
+    );
+  });
+
+  it('대기 표시는 NERV Task 키여야 한다', () => {
+    const gate = sopGoldenReplayGate(false, '나중에', path);
+    expect(gate.kind).toBe('error');
   });
 });
