@@ -218,6 +218,20 @@ describe("카드 값 표시와 수정", () => {
     ).toEqual({ changes: { reason: "배송 지연", qty: 2 }, invalid: ["meta"], masked: [] });
   });
 
+  it("collectSopChanges — 값이 없던 항목은 빈 칸 그대로면 싣지 않고, 글을 넣으면 싣는다", () => {
+    const values: SopPendingConfirmationValue[] = [
+      { name: "memo", label: "메모", value: null, source: "default", aiGenerated: false, needsCheck: false, editable: true },
+      { name: "tag", label: "태그", value: undefined, source: "default", aiGenerated: false, needsCheck: false, editable: true },
+    ];
+    // 수정 칸은 formatSopValue 로 채우므로 null · undefined 는 빈 칸으로 시작한다.
+    expect(collectSopChanges(values, { memo: "", tag: "" })).toEqual({ changes: {}, invalid: [], masked: [] });
+    expect(collectSopChanges(values, { memo: "부재 시 문 앞", tag: "" })).toEqual({
+      changes: { memo: "부재 시 문 앞" },
+      invalid: [],
+      masked: [],
+    });
+  });
+
   it("collectSopChanges — 가려진 값은 비워 두면 바꾸지 않고, 마스킹 마커가 든 글은 masked 로 모은다", () => {
     const values: SopPendingConfirmationValue[] = [
       { name: "token", label: "토큰", value: "***", source: "api", aiGenerated: false, needsCheck: false, editable: true },

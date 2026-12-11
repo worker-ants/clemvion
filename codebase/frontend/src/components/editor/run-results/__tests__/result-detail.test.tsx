@@ -1273,6 +1273,62 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
     expect(onSopConfirmationRespond).toHaveBeenCalledTimes(calls);
   });
 
+  it.each([
+    ["취소", "cancel"],
+    ["수정", "modify"],
+  ] as const)("SOP 확인 카드 %s 도 decision 을 실어 submit_form 으로 보낸다", (_label, decision) => {
+    Element.prototype.scrollIntoView = vi.fn() as never;
+    const onSopConfirmationRespond = vi.fn();
+    render(
+      <ResultDetail
+        result={makeResult({
+          nodeId: "sop-node",
+          nodeType: "sop_agent",
+          nodeCategory: "ai",
+          status: "waiting_for_input",
+          outputData: null,
+        })}
+        {...defaultProps}
+        executionId="exec-1"
+        isWaitingConversation
+        conversationConfig={{
+          messages: [],
+          pendingConfirmations: [
+            {
+              caseId: "case-1",
+              actionId: "act-1",
+              version: 2,
+              values: [{ name: "reason", label: "취소 사유", value: "단순 변심", editable: true }],
+            },
+          ],
+        }}
+        onSopConfirmationRespond={onSopConfirmationRespond}
+      />,
+    );
+
+    if (decision === "cancel") {
+      fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: "수정" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+        target: { value: "배송 지연" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
+    }
+
+    expect(wsEmitMock).toHaveBeenCalledWith("execution.submit_form", {
+      executionId: "exec-1",
+      formData: {
+        decision,
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 2,
+        ...(decision === "modify" ? { changes: { reason: "배송 지연" } } : {}),
+      },
+    });
+    expect(onSopConfirmationRespond).toHaveBeenCalledTimes(1);
+  });
+
   it("onSopConfirmationRespond 를 넘기지 않으면 카드 버튼을 잠근다", () => {
     Element.prototype.scrollIntoView = vi.fn() as never;
     render(

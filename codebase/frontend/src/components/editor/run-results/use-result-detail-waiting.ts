@@ -2,7 +2,6 @@ import {
   useExecutionStore,
   selectPendingFormToolCallId,
 } from "@/lib/stores/execution-store";
-import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 
 /**
  * `ResultDetail` 의 store 파생 입력(waiting selector·resume 콜백·타입별 대기 플래그)을
@@ -52,13 +51,19 @@ export function useResultDetailWaiting() {
    * stack 미생성). 이 뉘앙스를 두 소비처가 공유하도록 여기서 단일 정의한다.
    * SOP 확인 카드 대기(`sop_confirmation`)도 대화 미리보기 안의 카드라 `isWaitingConversation`
    * 으로 흡수한다(CLE-IX-TYPES 처리 분기 매트릭스 (d)).
+   *
+   * 이 파생은 IX 레지스트리 가드(`interaction-type-exhaustiveness.test.ts` 의 REGISTRY_SITES)가
+   * 덮는 사이트라 다섯 값을 모두 문자열 리터럴로 비교한다. `isMultiTurnInteractionType` 으로 바꾸면
+   * 가드가 값 누락으로 본다.
    */
   const deriveFlags = (isSelectedWaiting: boolean) => ({
     isWaitingForm: isSelectedWaiting && waitingInteractionType === "form",
     isWaitingButtons: isSelectedWaiting && waitingInteractionType === "buttons",
     isWaitingConversation:
       isSelectedWaiting &&
-      isMultiTurnInteractionType(waitingInteractionType),
+      (waitingInteractionType === "ai_conversation" ||
+        waitingInteractionType === "ai_form_render" ||
+        waitingInteractionType === "sop_confirmation"),
   });
 
   return {

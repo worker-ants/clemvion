@@ -222,6 +222,9 @@ export function collectSopChanges(
   for (const v of values) {
     if (!v.editable || !(v.name in drafts)) continue;
     if (isSopValueMasked(v.value) && drafts[v.name] === "") continue;
+    // 수정 칸은 원래 값을 글로 채워 두므로 그 글 그대로면 바꾼 것이 아니다. 값이 없던 항목(null)은
+    // 빈 칸으로 시작하는데, 이 비교가 없으면 손대지 않아도 빈 문자열로 덮어쓴다.
+    if (!isSopValueMasked(v.value) && drafts[v.name] === formatSopValue(v.value)) continue;
     const parsed = parseSopEditedValue(sopValueEditKind(v.value), drafts[v.name]);
     if (!parsed.ok) {
       invalid.push(v.name);

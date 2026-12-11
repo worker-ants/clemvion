@@ -160,6 +160,45 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
   });
 
+  it("값이 없던 항목은 빈 칸으로 시작하고, 손대지 않으면 보내기를 잠근다", () => {
+    const card = {
+      ...CARD,
+      values: [
+        {
+          name: "memo",
+          label: "배송 메모",
+          value: null,
+          source: "default",
+          aiGenerated: false,
+          needsCheck: false,
+          editable: true,
+        },
+      ],
+    };
+    const { onRespond } = renderPrompts({
+      conversationConfig: { pendingConfirmations: [card] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+
+    const memo = screen.getByRole("textbox", { name: "배송 메모" });
+    expect(memo).toHaveValue("");
+    const submit = screen.getByRole("button", { name: "변경 내용 보내기" });
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(memo, { target: { value: "문 앞" } });
+    fireEvent.click(submit);
+    expect(onRespond).toHaveBeenCalledWith(
+      {
+        decision: "modify",
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 2,
+        changes: { memo: "문 앞" },
+      },
+      "수정",
+    );
+  });
+
   it("숫자 값에 숫자가 아닌 글을 넣으면 보내기를 잠그고 안내한다", () => {
     const { onRespond } = renderPrompts();
     fireEvent.click(screen.getByRole("button", { name: "수정" }));
