@@ -70,6 +70,57 @@ For completed, failed, cancelled, or waiting nodes, the detail pane exposes sub-
 
 Default tab priority is `Error → Preview → Output`. If there's an error, the Error tab opens first.
 
+## SOP Agent Trace tab
+
+When you select an SOP Agent node, the node detail view gets an extra **Trace** tab. It lets you follow, turn by turn, what the customer and the agent said and how the agent handled the request. The tab appears only at the node level. It does not appear while a conversation message is selected. It works the same in the editor's Run Results drawer and in the run detail screen of the [dedicated executions page](#dedicated-executions-page-deep-browsing).
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/run-results/sop-trace/sop-trace-tab.tsx"
+  symbol="SopTraceTab"
+  describes="SOP Agent Trace tab in the node detail view"
+/>
+
+When you open the tab, it reads the conversation record of that node run from the server. While the conversation continues, new turns are appended in real time. If the connection drops and comes back, the tab reloads the records it missed.
+
+### Header
+
+The top of the tab summarizes the run.
+
+<FieldTable rows={[
+  { name: "Approved version", type: "Header", description: "The approved version of the procedure book this run used, for example v3." },
+  { name: "Turns", type: "Header", description: "The number of turns so far." },
+  { name: "End reason", type: "Header", description: "Why the conversation ended. Shows \"In progress\" while it is still running." },
+  { name: "Handoff", type: "Header", description: "The reason the request was handed off to a person. Shows \"None\" if it was not handed off." },
+  { name: "Customer", type: "Header", description: "One of \"Verified customer\", \"Not verified\", or \"No identity info\"." }
+]} />
+
+### Request filter
+
+If the customer made several requests in one conversation, each request gets a chip showing its concept and status. Select a chip to keep only the turns that have records for that request. Select **All** to show every turn again.
+
+### Turn list
+
+Each turn shows the customer input and the response. Select **Show steps** to see the turn's processing in five groups, and **Hide steps** to fold them. The last turn is expanded from the start. Groups with no records are hidden.
+
+<FieldTable rows={[
+  { name: "Requests", type: "Group", description: "The requests handled in this turn." },
+  { name: "Procedures", type: "Group", description: "The procedures the turn went through." },
+  { name: "Values and sources", type: "Group", description: "The values received and source chips that show where each value came from." },
+  { name: "Checks", type: "Group", description: "The results of the checks the procedure required." },
+  { name: "Tool calls", type: "Group", description: "The tools called in this turn and their results." }
+]} />
+
+The source chip in **Values and sources** is one of customer input, customer input classified, API, previous output, AI-written, or default. Values made by the AI (AI-written, customer input classified) carry an **AI-made value** label.
+
+**Tool calls** show the contract, the operation, success or failure, the elapsed time, and the ownership check result. A failed call also shows the error category and code. Mock responses from a dry-run carry a **Mocked** label.
+
+LLM calls (classify, extract, judge, compose response) appear inside their group with the op, model, tokens, and elapsed time. Select **Show call record** to see that call's request and response.
+
+If a turn ends with a handoff, a limit reached, an error, no concept or procedure to take, or the node ending, it is highlighted.
+
+When there are no records yet, the tab shows **No trace yet**. Values appear exactly as the server already masked them, so sensitive values stay hidden.
+
 ## AI node Multi Turn results
 
 AI Agent / Information Extractor runs in Multi Turn mode appear on the timeline as a collapsible tree. Expanding it shows **user messages, AI responses, and tool calls** inline as preview cards. Each element also shows its **timestamp** (absolute time), and AI responses and tool calls additionally show their **duration**. An AI response that only makes tool calls (no text) shows its timestamp and LLM latency the same way.

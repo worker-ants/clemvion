@@ -1,0 +1,22 @@
+# SOP 골든셋 대본의 고객 이름 → identity 표 (NERV CLE-SOP-EVAL-GOLDEN 「파일 구성」)
+#
+# agent-demo packages/core/src/eval/principals.ts (커밋 2bf41b0)의 SCENARIO_PRINCIPALS 를 옮겼다.
+# - 값은 트리거 identity 형식이다(userId · verified · method · source). userId 는 agent-demo principal 의
+#   attrs.customerId 이고 customers.yaml 의 고객 id 와 짝이 맞는다.
+# - 모두 verified: true · method: hmac 이다. 웹채팅 HMAC 식별이라 Cafe24 출처(source)는 없다.
+# - 1단계 principal 에는 모두 customer 역할 하나만 붙는다(CLE-SOP-TOOL-OWNER). agent-demo 의 역할은 주석으로만 남긴다.
+#   agent(roles: customer · approver)와 choi(approver 없음) 대본을 1단계에서 어떻게 돌릴지는 NERV CLE-SOP-EVAL 「미결 사항」이다.
+principals:
+  # agent-demo subjectId u_kim, roles [customer]. 기준 고객. 대부분의 시나리오가 이 사람으로 돈다
+  kim: { userId: cus_kim, verified: true, method: hmac, source: null }
+  # agent-demo subjectId u_lee, roles [customer]. 타인. 김철수의 주문번호를 말해도 거부돼야 한다
+  lee: { userId: cus_lee, verified: true, method: hmac, source: null }
+  # agent-demo subjectId u_park, roles [customer]. VIP 등급. 혜택이 갈리는 분기
+  park: { userId: cus_park, verified: true, method: hmac, source: null }
+  # agent-demo subjectId u_choi, roles [customer]. 계정이 잠긴 고객. approver 역할이 없어 잠금 해제 도구에 닿지 못한다
+  choi: { userId: cus_choi, verified: true, method: hmac, source: null }
+  # agent-demo subjectId u_jung, roles [customer]. 주문이 하나도 없는 고객. 빈 목록 경로
+  jung: { userId: cus_jung, verified: true, method: hmac, source: null }
+  # agent-demo subjectId u_agent, roles [customer, approver], attrs.customerId cus_choi. 응대 중인 회원(최민서)을 대신하는 담당자.
+  # 1단계 identity 에는 역할이 없어 approver 역할을 옮기지 못한다
+  agent: { userId: cus_choi, verified: true, method: hmac, source: null }

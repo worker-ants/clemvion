@@ -6,6 +6,7 @@ import {
   useExecutionStore,
   selectSortedNodeResults,
 } from "../../stores/execution-store";
+import { useSopTraceStore } from "../../stores/sop-trace-store";
 
 // Mock ws-client
 const mockClient = {
@@ -3755,6 +3756,80 @@ describe("useExecutionEvents", () => {
       expect(msgs).toHaveLength(1);
       expect(msgs[0].type).toBe("user");
       expect(msgs[0].content).toBe("fallback msg");
+    });
+  });
+});
+
+// CLE-NODE-SOP-OUTPUT 「절차 추적 탭」 「데이터」 — WS 로 받은 SOP 추적 묶음을 탭 store 에 덧붙이고,
+// 스냅샷(구독 · 재구독)마다 놓친 이벤트를 다시 읽도록 보충 차수를 올린다.
+describe("useExecutionEvents — execution.sop_trace", () => {
+  const SESSION = "11111111-1111-4111-8111-111111111111";
+
+  function sopPayload(executionId: string, ids: number[]) {
+    return {
+      executionId,
+      nodeId: "sop-1",
+      nodeExecutionId: "22222222-2222-4222-8222-222222222222",
+      sessionId: SESSION,
+      events: ids.map((id) => ({
+        id,
+        type: "turn_start",
+        turnIndex: 1,
+        caseId: null,
+        bookId: "book-1",
+        bookVersion: 3,
+        at: "2026-12-11T00:00:00.000Z",
+        data: { input: { kind: "message", text: `m${id}` } },
+      })),
+      timestamp: "2026-12-11T00:00:00.000Z",
+    };
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    useSopTraceStore.getState().reset();
+    mockClient.waitForConnect.mockResolvedValue(undefined);
+    mockClient.isConnected.mockReturnValue(true);
+    tokenState.access = "test-token";
+    tokenState.refresh = () => Promise.resolve(null);
+  });
+
+  it("binds the execution.sop_trace handler", () => {
+    renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    expect(getHandler("execution.sop_trace")).toBeDefined();
+  });
+
+  it("appends events to the trace store and drops duplicate ids", () => {
+    renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    const handler = getHandler("execution.sop_trace");
+
+    handler(sopPayload("exec-1", [1, 2]));
+    handler(sopPayload("exec-1", [2, 3]));
+
+    const events = useSopTraceStore.getState().eventsByExecution["exec-1"];
+    expect(events.map((e) => e.id)).toEqual([1, 2, 3]);
+    expect(events[0]).toMatchObject({
+      executionId: "exec-1",
+      sessionId: SESSION,
+      nodeId: "sop-1",
+    });
+  });
+
+  it("ignores batches for another execution", () => {
+    renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    getHandler("execution.sop_trace")(sopPayload("exec-2", [1]));
+    expect(useSopTraceStore.getState().eventsByExecution).toEqual({});
+  });
+
+  it("requests a resync with the last received id on every snapshot", () => {
+    renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    getHandler("execution.sop_trace")(sopPayload("exec-1", [4, 7]));
+
+    emitSnapshot(createMockExecution({ id: "exec-1" }));
+
+    expect(useSopTraceStore.getState().resyncByExecution["exec-1"]).toEqual({
+      seq: 1,
+      afterId: 7,
     });
   });
 });

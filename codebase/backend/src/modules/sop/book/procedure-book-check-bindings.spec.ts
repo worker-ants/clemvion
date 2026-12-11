@@ -586,13 +586,34 @@ describe('checkProcedureBookBindings', () => {
       pass: (tools) => {
         // 읽기 계약은 응답 경로로 소유자를 확인해도 된다.
         tool(tools, 'orders.get').binding.owner = { path: 'order.member_id' };
+        // access: owner 가 아닌 쓰기 계약도 사전 조회로는 소유자를 확인할 수 있다.
+        tool(tools, 'tickets.create').binding.owner = {
+          check: 'tracking.get',
+          params: { 주문번호: '$input.제목' },
+        };
       },
       fail: (tools) => {
         tool(tools, 'orders.requestReturn').binding.owner = {
           path: 'returns.member_id',
         };
+        // access 는 보지 않는다. access: public 쓰기 계약(HTTP)의 owner.path 도 막는다.
+        tool(tools, 'tickets.create').binding.owner = { path: 'id' };
+        // access: role 쓰기 계약(Cafe24)의 owner.path 도 막는다.
+        const staffReturn = structuredClone(
+          tool(tools, 'orders.requestReturn'),
+        );
+        staffReturn.id = 'orders.requestReturnByAgent';
+        staffReturn.access = 'role';
+        staffReturn.requiredRoles = ['agent'];
+        delete staffReturn.owner;
+        staffReturn.binding.owner = { path: 'returns.claim_code' };
+        tools.push(staffReturn);
       },
-      expected: [{ target: 'orders.requestReturn', path: 'binding.owner' }],
+      expected: [
+        { target: 'orders.requestReturn', path: 'binding.owner' },
+        { target: 'tickets.create', path: 'binding.owner' },
+        { target: 'orders.requestReturnByAgent', path: 'binding.owner' },
+      ],
     },
     {
       code: 'binding-owner-check-invalid',

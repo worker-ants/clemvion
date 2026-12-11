@@ -5,7 +5,7 @@ section: "02-nodes"
 order: 6
 summary: "AI Agent, 텍스트 분류기, 정보 추출기, SOP 에이전트로 LLM 기반 처리를 담당하는 노드들을 설명해요."
 summary_en: "LLM-powered nodes: AI Agent, Text Classifier, Information Extractor, and SOP Agent."
-spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-SOP"]
+spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-OUTPUT", "CLE-SOP"]
 code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts", "codebase/backend/src/nodes/ai/text-classifier/text-classifier.schema.ts", "codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts", "codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts", "codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"]
 ---
 
@@ -319,6 +319,8 @@ Multi Turn 모드에서 `inputField`를 비워 두면 LLM을 호출하지 않고
 <Callout type="warn">
 SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하고 출력 포트로 나가요. 다만 고객 확인 카드와 선택지 버튼은 아직 보이지 않아요. 그래서 실행하기 전에 고객 확인을 받아야 하는 처리는 아직 실행되지 않아요.
 </Callout>
+
+실행한 뒤에는 실행 결과의 **절차 추적** 탭에서 대화를 턴마다 따라가 볼 수 있어요. 자세한 내용은 [SOP 에이전트 절차 추적 탭](/docs/05-run-and-debug/run-results#sop-에이전트-절차-추적-탭)을 보세요.
 
 ### 어느 노드로 시작할까요?
 
