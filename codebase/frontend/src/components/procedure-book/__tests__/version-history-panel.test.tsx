@@ -42,7 +42,7 @@ vi.mock("@/lib/api/procedure-books", async (importActual) => {
   };
 });
 
-import { VersionHistoryPanel } from "../version-history-panel";
+import { ProcedureBookVersionHistoryPanel } from "../version-history-panel";
 
 const VERSION_2 = {
   version: 2,
@@ -58,12 +58,12 @@ const VERSION_2 = {
 async function renderPanel() {
   const props = { book: makeBook(), onRestored: vi.fn(), onReload: vi.fn() };
   await act(async () => {
-    render(<VersionHistoryPanel {...props} />, { wrapper: createWrapper() });
+    render(<ProcedureBookVersionHistoryPanel {...props} />, { wrapper: createWrapper() });
   });
   return props;
 }
 
-describe("VersionHistoryPanel", () => {
+describe("ProcedureBookVersionHistoryPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useLocaleStore.setState({ locale: "en" });

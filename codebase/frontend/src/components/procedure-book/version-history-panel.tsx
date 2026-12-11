@@ -41,7 +41,7 @@ const PAGE_SIZE = 20;
  * 버전 이력 탭(CLE-SOP-BOOK-UI 「버전 이력」). 버전을 고르면 그 정의를 상세와 같은 탭 구성으로
  * 읽기 전용으로 보인다. 「초안으로 불러오기」는 편집자 이상에게만 보인다.
  */
-export function VersionHistoryPanel({
+export function ProcedureBookVersionHistoryPanel({
   book,
   onRestored,
   onReload,
