@@ -346,9 +346,8 @@ export class AiTurnOrchestrator {
         nodeExec,
         node,
         opts,
-        turn.hooks?.writeInTransaction,
+        turn.hooks,
       );
-      await this.runAfterCommit(turn.hooks, executionId, node);
       return PARK_RELEASED;
     }
 
@@ -394,8 +393,9 @@ export class AiTurnOrchestrator {
    * NodeExecution.outputData 에 실어 두었으므로(턴 기록이 없으면 먼저 영속까지), re-park 는
    * (a) `conversation_thread`/`user_variables` durable 스냅샷 스테이징과
    * (b) RUNNING→WAITING_FOR_INPUT 전이(NodeExecution 동반 save)만 수행한다.
-   * 그 턴의 기록(`writeInTransaction`, SOP 추적)은 (b) 트랜잭션에서 함께 쓴다. 응답 이벤트는 호출부가
-   * 이 메서드가 돌아온 뒤(커밋 뒤) 보낸다.
+   * 그 턴의 기록(`hooks.writeInTransaction`, SOP 추적)은 (b) 트랜잭션에서 함께 쓰고, 응답 이벤트
+   * (`hooks.afterCommit`)는 (b) 가 커밋된 뒤 이 메서드가 보낸다. 종결 가드가 (b) 를 막으면 취소를 전파하고
+   * 보내지 않는다. 노드 마감 쪽 `finalizeAiNode` 와 같은 책임 분담이다.
    * `emitAiWaitingForInput` 를 재호출하지 않는 이유: 그 persist 는 top-level-only
    * `_resumeState` strip 이라 `handleAiMessageTurn` 의 `setNodeOutputs` 가 만든 nested
    * `output._resumeState`(systemPrompt/llmConfigId 포함)를 재영속 시 누락(credential
@@ -414,8 +414,8 @@ export class AiTurnOrchestrator {
     // opts 가 빠지면 `assertTransition` 이 매번 동기 throw 한다(ai-review CRITICAL #1,
     // 2026-07-30). multi-turn 재진입에서 가장 흔한 경로다.
     opts?: TransitionOptions,
-    // 그 턴의 기록(SOP 추적). re-park 의 짝 전이 트랜잭션에서 함께 쓴다.
-    writeInTransaction?: LinkedTransactionWrite,
+    // 그 턴의 기록(SOP 추적)과 커밋 뒤 응답 이벤트. 기록은 re-park 의 짝 전이 트랜잭션에서 함께 쓴다.
+    hooks?: AiTurnSaveHooks,
   ): Promise<void> {
     // 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE) 이후 nodeExec 는 RUNNING 으로 로드된다
     // (claim 이 WFI→RUNNING 페어링 전이). re-park 는 이를 다시 WAITING_FOR_INPUT
@@ -431,7 +431,7 @@ export class AiTurnOrchestrator {
       ExecutionStatus.WAITING_FOR_INPUT,
       nodeExec ?? undefined,
       opts,
-      this.linkedWrite(nodeExec, writeInTransaction, node),
+      this.linkedWrite(nodeExec, hooks?.writeInTransaction, node),
     );
     await assertLinkedTransitionApplied(
       { driver: this.driver, logger: this.logger },
@@ -444,6 +444,7 @@ export class AiTurnOrchestrator {
         phase: 'AI turn — re-park',
       },
     );
+    await this.runAfterCommit(hooks, savedExecution.id, node);
   }
 
   /**

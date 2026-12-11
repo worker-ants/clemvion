@@ -140,6 +140,10 @@ describe('AiTurnOrchestrator', () => {
         nodeExec: unknown,
         node: Node,
         opts?: TransitionOptions,
+        hooks?: {
+          writeInTransaction?: (manager: unknown) => Promise<void>;
+          afterCommit?: () => Promise<void>;
+        },
       ) => Promise<void>;
     };
 
@@ -355,6 +359,103 @@ describe('AiTurnOrchestrator', () => {
         ),
       ).resolves.toBeUndefined();
       expect(driver.markNodeCancelled).not.toHaveBeenCalled();
+    });
+
+    // 커밋 뒤 응답 이벤트는 re-park 가 짝 전이를 커밋한 다음에 이 메서드 안에서 보낸다
+    // (finding 01a2601f-95a5-7396-b21a-61ad088d4452 — 호출부와 finalizeAiNode 로 갈려 있던 책임을 모은다).
+    it('짝 전이가 적용되면 그 턴의 기록을 짝 전이에 넘기고 커밋 뒤 afterCommit 을 보낸다', async () => {
+      const order: string[] = [];
+      driver.updateExecutionStatus.mockImplementationOnce(async () => {
+        order.push('commit');
+        return true;
+      });
+      const writeInTransaction = jest.fn(async () => undefined);
+      const afterCommit = jest.fn(async () => {
+        order.push('afterCommit');
+      });
+      const savedExecution = {
+        id: executionId,
+        status: ExecutionStatus.RUNNING,
+      };
+      const context = contextService.createContext(executionId, workflowId);
+      const nodeExec = { id: 'ne-1', status: NodeExecutionStatus.RUNNING };
+
+      await (orchestrator as unknown as ReparkSubject).reparkAiResumeTurn(
+        savedExecution,
+        context,
+        nodeExec,
+        reparkNode as Node,
+        undefined,
+        { writeInTransaction, afterCommit },
+      );
+
+      expect(driver.updateExecutionStatus).toHaveBeenCalledWith(
+        savedExecution,
+        ExecutionStatus.WAITING_FOR_INPUT,
+        nodeExec,
+        undefined,
+        writeInTransaction,
+      );
+      expect(order).toEqual(['commit', 'afterCommit']);
+    });
+
+    it('짝 전이가 선점당하면(false) afterCommit 을 보내지 않고 취소를 전파한다', async () => {
+      driver.updateExecutionStatus.mockResolvedValueOnce(false);
+      const afterCommit = jest.fn(async () => undefined);
+      const savedExecution = {
+        id: executionId,
+        status: ExecutionStatus.RUNNING,
+      };
+      const context = contextService.createContext(executionId, workflowId);
+
+      await expect(
+        (orchestrator as unknown as ReparkSubject).reparkAiResumeTurn(
+          savedExecution,
+          context,
+          { id: 'ne-1', status: NodeExecutionStatus.RUNNING },
+          reparkNode as Node,
+          undefined,
+          { afterCommit },
+        ),
+      ).rejects.toBeInstanceOf(ExecutionCancelledError);
+      expect(afterCommit).not.toHaveBeenCalled();
+    });
+
+    it('afterCommit 이 던져도 커밋된 re-park 는 성공으로 끝나고 로그만 남긴다', async () => {
+      const errorSpy = jest
+        .spyOn(
+          (
+            orchestrator as unknown as {
+              logger: { error: (m: string, ...rest: unknown[]) => void };
+            }
+          ).logger,
+          'error',
+        )
+        .mockImplementation(() => undefined);
+      const afterCommit = jest.fn(async () => {
+        throw new Error('emit failed');
+      });
+      const savedExecution = {
+        id: executionId,
+        status: ExecutionStatus.RUNNING,
+      };
+      const context = contextService.createContext(executionId, workflowId);
+
+      await expect(
+        (orchestrator as unknown as ReparkSubject).reparkAiResumeTurn(
+          savedExecution,
+          context,
+          { id: 'ne-1', status: NodeExecutionStatus.RUNNING },
+          reparkNode as Node,
+          undefined,
+          { afterCommit },
+        ),
+      ).resolves.toBeUndefined();
+      expect(afterCommit).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('turn already committed'),
+        expect.stringContaining('emit failed'),
+      );
     });
 
     // ai-review WARNING #5 (2026-07-26, testing) — `assertLinkedTransitionApplied`
