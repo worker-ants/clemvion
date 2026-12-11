@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "9d6dc8efe8bf4d7be51da46cc5dea63b8805a35e10ea4762bf38d6236f26ec73"
+content_hash: "d8eb93560ec65fc33188a39551937984123f5b95fe5f6cc1402905d7b898d29c"
 read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "aba48556e80670ebc0bd75dbf073d649c2e33e7614e6d850d15a92962d67e3a2"
-etag: "sha256-d1a581335d8cd0b78131307538e791c7a657b961a7c34ba2a977e53c0ff8cdc3"
+mirror_sha256: "90805fb6938c04cca3d33259f3249fa38b8286e76ee7484ac276435367d6cffe"
+etag: "sha256-159c2066cd86f91e9df25dae7443cf18a5dd9c4eb6e62500cc1bc3bcac0df8ac"
 ---
 ## 개요
 
@@ -105,7 +105,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 ## 실시간 이벤트
 
-노드는 AI 에이전트 멀티턴과 같은 메시지 이벤트를 보낸다. 모든 이벤트는 그 턴의 저장이 커밋된 뒤에 나간다.
+노드는 AI 에이전트 멀티턴과 같은 메시지 이벤트를 보낸다. 응답 이벤트(`execution.ai_message` · 후속 `execution.waiting_for_input`)는 그 턴의 저장이 커밋된 뒤에 나간다. 커밋 뒤 발행이 실패해도 턴은 실패로 돌리지 않는다.
 
 | 이벤트 | 보내는 때 | 내용 |
 | --- | --- | --- |

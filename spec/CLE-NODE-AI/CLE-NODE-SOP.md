@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "6f2bfb1dc284e7c9efe0a9f5d1aaf07641ece1c9fca155faad2337bdd9d5a537"
+content_hash: "1938b112eb1bc94c0982e187b01ca112624e3ae4423030a735246b6608ce56ef"
 read_as: "approved_fallback"
 task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "9042850fa67565fc4e7143e209bfaf358de213f7954cf5496a18b52248579c95"
-etag: "sha256-cf2d1604e01ac5f36e8d7f3c46e5a70fe095cfba5d055a99a7e083b103bfcd2a"
+mirror_sha256: "374e095890b31a54690bbb8a61f654f232b9786ee6b66da829e6de5036c787e5"
+etag: "sha256-f9035cb971840bf0f345885f2ce8057e57765a8acd284ff8414b5eebb3ce2b8c"
 ---
-> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 에러 · 재시도 마감, 확인 카드와 선택지, 추적 저장, 「절차 추적」 탭은 미구현)
+> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러의 추적 저장, 에러 · 재시도 마감, 확인 카드와 선택지, 「절차 추적」 탭(실시간 전달 · 조회 API 포함)은 미구현)
 
 ## 개요
 
@@ -34,7 +34,7 @@ SOP 에이전트 노드(`sop_agent`)는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)�
 
 - 한 턴 안의 판단은 [SOP 턴 처리](../CLE-SOP/CLE-SOP-TURN.md)가 정한다. 단계 순서, 요청 건(`case`, 고객이 요청한 일 하나), 값 출처, 확인 카드를 띄우는 조건, 처리 넘김(`handoff`) 사유가 나오는 조건이 여기에 든다.
 - 도구 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡는다. 실행기는 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)으로 외부 서비스를 부른다.
-- 추적 이벤트의 이름 · 필드는 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 정한다. 추적 이벤트와 LLM 호출 기록은 턴 중간에 저장하지 않는다. 입력 대기면 재개 체크포인트와, 출력 포트로 나가면 마지막 노드 출력과, 재개 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션으로 한 번에 저장한다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)). 이 문서는 그 이벤트를 그리는 탭을 정한다.
+- 추적 이벤트의 이름 · 필드는 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 정한다. 추적을 언제 저장하는지는 [저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다. 이 문서는 그 이벤트를 그리는 탭을 정한다.
 - 고객 식별 값은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 만든다.
 - 출력 묶음 · 에러 계약 · 토큰 회계는 [AI 노드 공통](CLE-NODE-AI-COMMON.md)을 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md)에 적는다.
 
@@ -77,7 +77,7 @@ flowchart TD
 
 - 부제와 영문 설명은 노드 설명 사전(`codebase/frontend/src/lib/i18n/backend-labels.ts`, `dict/{ko,en}`)에 함께 올린다.
 - 팔레트의 노드 도움말과 사용자 가이드에 [영역 문서의 질문 네 개](../CLE-SOP/CLE-SOP.md#어느-노드로-시작할까)를 싣는다. 하나라도 「예」면 SOP 에이전트로, 모두 「아니요」면 AI 에이전트로 시작하라고 안내한다.
-- 사용자 가이드의 AI 노드 문서(`codebase/frontend/src/content/docs/02-nodes/ai.mdx` · `ai.en.mdx`)에는 [영역 문서의 비교 표](../CLE-SOP/CLE-SOP.md#개요)도 싣는다.
+- 사용자 가이드의 AI 노드 문서에는 [영역 문서의 비교 표](../CLE-SOP/CLE-SOP.md#개요)도 싣는다.
 - 질문과 비교 표의 정본은 영역 문서다. 영역 문서를 고치면 같은 변경에서 도움말과 가이드도 고친다.
 
 ## 설정 요약
@@ -90,7 +90,7 @@ flowchart TD
 | 연결 | 절차집이 쓰는 서비스 유형마다 통합 하나. `connections: { http?, cafe24?, makeshop? }` 이고 값은 통합 ID 다 |
 | 모델 설정 | 판단용(분류 · 추출 · 판정)은 필수다. 응답 작성용은 선택이고 비우면 판단용을 쓴다 |
 | 한도 | 턴당 이동(기본 10), 최대 턴(기본 30, 0 은 제한 없음), 도구 호출 시한(기본 30초) 셋만 둔다. 나머지 한도는 서버 설정 `SOP_*` 다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md)) |
-| 고객 식별 | 설정 필드가 없다. 엔진이 실행 입력의 `identity` 로 만든 principal 을 노드 핸들러 맥락으로 넘긴다 |
+| 고객 식별 | 설정 필드가 없다([고객 식별](#고객-식별)) |
 | 대화 시작 | 1단계는 고객의 첫 메시지를 기다리는 방식 하나다 |
 
 ## 고객 식별
@@ -101,7 +101,6 @@ flowchart TD
 - principal 에는 `identity` 의 `userId` 와 회원 ID 출처 `source` 가 그대로 실린다. `method` 는 `hmac` 이다. 출처는 서명한 회원 ID 가 어느 Cafe24 쇼핑몰의 것인지 나타낸다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)).
 - 도구 실행기는 Cafe24 바인딩이 소유자 확인이나 `$principal.userId` 를 쓰면 외부 호출 전에 이 출처를 노드의 Cafe24 연결 쇼핑몰과 견준다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
 - 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거 가운데 하나라도 출처 설정이 노드의 Cafe24 연결과 맞지 않으면 저장할 때 그래프 경고가 뜬다. 대상 트리거와 판정 규칙은 [설정과 포트 — 그래프 경고](CLE-NODE-SOP-CONFIG.md#그래프-경고)가 정한다.
-- principal 은 재개 체크포인트에 넣지 않는다. 실행 입력의 `identity` 는 실행이 끝날 때까지 바뀌지 않으므로 엔진이 재개마다 만들어도 값이 같다.
 - 채팅 채널 · 수동 실행 · 인증 웹훅으로 시작한 실행에는 `identity` 가 없다. 이런 실행에서 노드는 공개 도구만 쓴다.
 
 ## 턴 결과와 포트
@@ -191,16 +190,16 @@ flowchart TD
 
 ### 출력과 절차 추적
 
-- REQ-SOPNODE-036 WHEN 노드가 출력 포트로 끝나면 THE SYSTEM SHALL `output.result` 에 `sessionId` · 요청 건 목록 · 처리 넘김 · principal · 승인 버전 번호 · 종료 사유 · 마지막 응답 · 턴 수를 싣는다 (미구현)
-- REQ-SOPNODE-037 WHEN 노드가 `handoff` 포트로 끝나면 THE SYSTEM SHALL `output.result.handoff` 에 사유 코드 · 요청 건 ID · 수집한 값과 출처 · 보류한 action · 사유를 만든 사실을 싣고 다른 포트로 끝나면 `null` 을 싣는다 (미구현)
+- REQ-SOPNODE-036 WHEN 노드가 출력 포트로 끝나면 THE SYSTEM SHALL `output.result` 에 `sessionId` · 요청 건 목록 · 처리 넘김 · principal · 승인 버전 번호 · 종료 사유 · 마지막 응답 · 턴 수를 싣는다
+- REQ-SOPNODE-037 WHEN 노드가 `handoff` 포트로 끝나면 THE SYSTEM SHALL `output.result.handoff` 에 사유 코드 · 요청 건 ID · 수집한 값과 출처 · 보류한 action · 사유를 만든 사실을 싣고 다른 포트로 끝나면 `null` 을 싣는다
 - REQ-SOPNODE-038 WHEN 종료 사유를 정하면 THE SYSTEM SHALL `@workflow/ai-end-reason` 의 `SopAgentEndReason` 값 `completed` · `handoff` · `user_ended` · `max_turns` · `error` 가운데 하나를 쓴다
-- REQ-SOPNODE-039 WHEN 턴이 끝나 대기에 들어가거나 출력 포트로 나가거나 재개 턴 에러로 끝나면 THE SYSTEM SHALL 그 턴의 LLM 호출 기록을 부른 순서대로 `meta.turnDebug` 항목 하나로 묶어 입력 대기면 재개 체크포인트와, 출력 포트로 나가면 마지막 노드 출력과, 재개 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션으로 저장하고 턴 중간에는 저장하지 않는다 (미구현)
+- REQ-SOPNODE-039 WHEN 턴이 끝나 대기에 들어가거나 출력 포트로 나가거나 재개 턴 에러로 끝나면 THE SYSTEM SHALL 그 턴의 LLM 호출 기록을 부른 순서대로 `meta.turnDebug` 항목 하나로 묶어 입력 대기면 재개 체크포인트와, 출력 포트로 나가면 마지막 노드 출력과, 재개 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션으로 저장하고 턴 중간에는 저장하지 않는다 (부분 구현)
 - REQ-SOPNODE-040 WHEN 사용자가 SOP 노드의 실행 결과를 열면 THE SYSTEM SHALL 「절차 추적」 탭에 요청 건 · 거친 절차 · 값과 출처 · 검증 결과 · 도구 호출을 턴 순서로 보여 준다 (미구현)
 - REQ-SOPNODE-041 WHILE 노드가 대화 중인 동안 THE SYSTEM SHALL 열려 있는 「절차 추적」 탭에 `execution.sop_trace` 이벤트를 받는 대로 덧붙인다 (미구현)
 
 ### 실시간 이벤트
 
-- REQ-SOPNODE-042 WHEN 응답이 있는 턴의 저장이 커밋되면 THE SYSTEM SHALL AI 에이전트 멀티턴과 같은 모양의 `execution.ai_message` 이벤트를 한 번 보내고 `execution.tool_call_started` · `execution.tool_call_completed` 는 보내지 않는다 (미구현)
+- REQ-SOPNODE-042 WHEN 응답이 있는 턴의 저장이 커밋되면 THE SYSTEM SHALL AI 에이전트 멀티턴과 같은 모양의 `execution.ai_message` 이벤트를 한 번 보내고 `execution.tool_call_started` · `execution.tool_call_completed` 는 보내지 않는다
 
 ## 하위 문서
 
@@ -227,7 +226,8 @@ flowchart TD
   - `sop-agent.schema.ts` 설정 스키마, 노드 경고 `sop_agent:no-procedure-book`, 출력 포트, 캔버스 요약
   - `sop-agent.component.ts` · `index.ts` 노드 컴포넌트
   - `sop-agent.handler.ts` `SopAgentHandler` 설정 검증, 첫 진입 확인, 턴 실행, 대기 · 포트 결정, 대화 종료(`user_ended`). 확인 카드 · 선택지 대기(`awaiting_confirm` · `awaiting_choice`)도 `ai_conversation` 으로 기다린다 (미구현)
-  - `sop-agent-output.ts` 출력 빌더(`output.result` · `meta` · 설정 에코). 요청 건 `actions` 와 `pendingAction.api` 는 비어 있다 (미구현)
+  - `sop-agent-output.ts` 출력 빌더(`output.result` · `meta` · 설정 에코). 요청 건 `actions[]`(`callId` 는 runner 의 `sopToolCallId`)와 처리 넘김 `pendingAction.api` 를 채운다
+  - `sop-agent-trace.ts` 턴 추적 저장 행을 핸들러 결과에 싣는 `attachTraceRows`, `node_end` 를 남기는 `recordNodeEnd`
   - `sop-agent-state.ts` 설정 읽기와 기본값, runner 상태의 대화 · 노드 위치
   - `sop-agent-checkpoint.ts` 재개 체크포인트(`sopStateVersion` 판정, `turnDebugHistory` 50턴 상한)
   - `sop-agent-errors.ts` 노드 에러 코드와 LLM 에러 분류 매핑
@@ -237,8 +237,9 @@ flowchart TD
 - `codebase/backend/src/nodes/ai/index.ts` `AI_COMPONENTS`
 - `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL), `node-integration-refs.ts` 통합 참조 목록 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, `node-integration-ref-check.ts` 절차집 참조 판정, 프런트 사본 `codebase/frontend/src/lib/integrations/node-integration-refs.ts`
 - `codebase/backend/src/modules/execution-engine/`
-  - `utils/sop-agent-engine.ts` principal 채우기 `sopEntryContextFields`, 재시도 재구성 `prepareSopResumeState`, 체크포인트 필드 선별 `sopCheckpointFieldsOf`. `utils/resume-state.schema.ts` 체크포인트 허용 목록 `sopCheckpointShape`
-  - `ai-turn-orchestrator.service.ts` 종료 턴 답 본문 `finalReplyText`
+  - `utils/sop-agent-engine.ts` principal 채우기 `sopEntryContextFields`, 재시도 재구성 `prepareSopResumeState`, 체크포인트 필드 선별 `sopCheckpointFieldsOf`, 추적 저장 행을 트랜잭션 쓰기로 바꾸는 `sopTraceWriteOf`. `utils/resume-state.schema.ts` 체크포인트 허용 목록 `sopCheckpointShape`
+  - `ai-turn-orchestrator.service.ts` 종료 턴 답 본문 `finalReplyText`, 턴 기록을 재대기 · 노드 마감 저장과 같은 트랜잭션에 쓰기, 커밋 뒤 응답 이벤트. 재개 턴 에러 마감의 추적 저장 (미구현)
+  - `engine-driver.interface.ts` 같은 트랜잭션 쓰기 계약 `LinkedTransactionWrite`
   - 대기 표면 `sop_confirmation`, park registry (미구현)
 - `codebase/backend/src/modules/external-interaction/` 외부 경로의 대기 표면 합치기 (미구현)
 - `codebase/backend/src/modules/chat-channel/providers/*` 확인 카드 · 선택지 버튼 (미구현)
