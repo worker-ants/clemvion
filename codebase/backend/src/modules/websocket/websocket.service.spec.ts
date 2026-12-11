@@ -10,6 +10,8 @@ import {
   NodeEventType,
   WebsocketService,
 } from './websocket.service';
+import type { SopTracePayload } from './websocket-events.types';
+import { sanitizeSopTraceData } from '../sop/trace/sop-trace-sanitize';
 
 describe('WebsocketService', () => {
   let service: WebsocketService;
@@ -1721,6 +1723,141 @@ describe('WebsocketService', () => {
    * 그런데 이 값은 쓰는 자리가 없어 import 조차 없었고, 재수출 줄이 오탈자로 사라져도
    * 아무것도 RED 를 내지 않았다. 쓰이지 않는 값은 **명시 단언으로만** 덮인다.
    */
+  /**
+   * `execution.sop_trace` 는 내부 WebSocket 전용이다(CLE-API-WS-EVENTS 「`execution.sop_trace` 에는 seq 를 배정하지
+   * 않는다」, CLE-SOP-EVAL-TRACE 「실시간 전달」). 순번 카운터를 올리면 SSE 재전송 버퍼의 순번에 구멍이 생겨
+   * `execution.replay_unavailable` 거짓 양성이 나고, fanout 에 넣으면 웹채팅 SSE 로 절차 판단이 나간다.
+   */
+  describe('emitSopTraceEvent — 내부 전용 추적 묶음', () => {
+    const TRACE: SopTracePayload = {
+      nodeId: 'node-sop',
+      nodeExecutionId: 'ne-sop',
+      sessionId: 'session-1',
+      events: [
+        {
+          id: 1042,
+          type: 'acquire',
+          turnIndex: 3,
+          caseId: 'c1',
+          bookId: 'book-1',
+          bookVersion: 4,
+          at: '2026-12-03T09:00:01.250Z',
+          data: { field: 'orderNo', ok: true, source: 'user', value: 'A1002' },
+        },
+      ],
+    };
+
+    it('execution:<id> 채널에 executionId · 페이로드 · timestamp 봉투로 보내고 seq 를 싣지 않는다', () => {
+      service.emitSopTraceEvent('exec-1', TRACE);
+
+      expect(gateway.broadcastToChannel).toHaveBeenCalledTimes(1);
+      const [channel, eventType, wire] =
+        gateway.broadcastToChannel.mock.calls[0];
+      expect(channel).toBe('execution:exec-1');
+      expect(eventType).toBe('execution.sop_trace');
+      expect(wire).toEqual({
+        executionId: 'exec-1',
+        ...TRACE,
+        timestamp: expect.any(String),
+      });
+      expect(wire).not.toHaveProperty('seq');
+    });
+
+    it('실행 이벤트 순번 카운터를 올리지 않는다', async () => {
+      const allocator = makeFakeAllocator();
+      service = new WebsocketService(gateway as never, allocator as never);
+
+      service.emitSopTraceEvent('exec-1', TRACE);
+      await service.emitExecutionEvent(
+        'exec-1',
+        ExecutionEventType.AI_MESSAGE,
+        { message: 'hi' },
+      );
+
+      expect(allocator.next).toHaveBeenCalledTimes(1);
+      const next = gateway.broadcastToChannel.mock.calls[1][2] as {
+        seq: number;
+      };
+      expect(next.seq).toBe(1);
+    });
+
+    it('외부 fanout(SSE · EIA 알림 · 채팅 채널)으로 보내지 않는다', async () => {
+      const received: ExecutionChannelEvent[] = [];
+      const sub = service.executionEvents$.subscribe((e) => received.push(e));
+
+      service.emitSopTraceEvent('exec-1', TRACE);
+      await service.emitExecutionEvent(
+        'exec-1',
+        ExecutionEventType.AI_MESSAGE,
+        { message: 'hi' },
+      );
+      sub.unsubscribe();
+
+      // 대조: 같은 구독이 일반 실행 이벤트는 받는다. 구독이 죽어 있어도 통과하는 테스트가 되지 않게 한다.
+      expect(received.map((e) => e.eventType)).toEqual([
+        ExecutionEventType.AI_MESSAGE,
+      ]);
+    });
+
+    it('이벤트 data 값 안의 자격 증명을 가린다', () => {
+      service.emitSopTraceEvent('exec-1', {
+        ...TRACE,
+        events: [
+          {
+            ...TRACE.events[0],
+            type: 'tool_call',
+            data: {
+              args: {
+                memo: 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.LEAKED',
+                apiKey: 'sk-live-should-not-leak',
+              },
+            },
+          },
+        ],
+      });
+
+      const wire = gateway.broadcastToChannel.mock.calls[0][2] as {
+        events: Array<{ data: { args: Record<string, string> } }>;
+      };
+      const args = wire.events[0].data.args;
+      expect(args.memo).not.toContain('eyJhbGciOiJIUzI1NiJ9');
+      expect(args.memo).toContain('***');
+      expect(args.apiKey).not.toContain('sk-live-should-not-leak');
+    });
+
+    it('저장 전에 가린 data 는 발행에서 다시 드러나지 않고 값 패턴 표시는 그대로다', () => {
+      // 저장 행의 data 는 `sanitizeSopTraceData` 가 이미 가렸다(CLE-T-684HF0). 발행은 `execution:` wire 와 같은 관문을
+      // 다시 건다(CLE-API-EGRESS-SURFACE §3.12).
+      const stored = sanitizeSopTraceData({
+        args: {
+          memo: 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.LEAKED',
+          password: 'hunter2',
+          url: 'postgres://user:pw@db.internal:5432/prod',
+        },
+      });
+      // 대조: 저장 전 가림이 실제로 무언가를 가렸다.
+      expect(JSON.stringify(stored)).not.toContain('hunter2');
+      expect(JSON.stringify(stored)).not.toContain('eyJhbGciOiJIUzI1NiJ9');
+
+      service.emitSopTraceEvent('exec-1', {
+        ...TRACE,
+        events: [{ ...TRACE.events[0], type: 'tool_call', data: stored }],
+      });
+
+      const wire = gateway.broadcastToChannel.mock.calls[0][2] as {
+        events: Array<{ data: { args: Record<string, string> } }>;
+      };
+      const args = wire.events[0].data.args;
+      const storedArgs = (stored as { args: Record<string, string> }).args;
+      // 값 패턴으로 가린 표시는 다시 바뀌지 않는다.
+      expect(args.memo).toBe(storedArgs.memo);
+      expect(args.url).toBe(storedArgs.url);
+      // 자격 증명 키는 WS 키 이름 마스킹이 `[REDACTED]` 로 바꾼다. 다른 `execution:` 이벤트와 같은 표시이고 값은 어느 쪽에도 없다.
+      expect(storedArgs.password).toBe('***');
+      expect(args.password).toBe('[REDACTED]');
+    });
+  });
+
   describe('re-export facade', () => {
     it('`InAppNotificationEventType` 을 facade 로 꺼낼 수 있다', () => {
       // import 자체가 컴파일 타임 계약이고, 값 단언이 런타임 계약이다.

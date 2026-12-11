@@ -9,7 +9,9 @@ import { verifiedPrincipalOf } from '../../../nodes/core/trigger-identity';
 import {
   insertSopTraceEvents,
   type SopTraceEventInsert,
+  toSopTracePayload,
 } from '../../sop/trace';
+import type { SopTracePayload } from '../../websocket/websocket-events.types';
 import type { LinkedTransactionWrite } from '../engine-driver.interface';
 
 /**
@@ -71,20 +73,40 @@ export function sopCheckpointFieldsOf(
 }
 
 /**
- * 핸들러 반환에 실린 그 턴의 SOP 추적 저장 행을 상태 전이 트랜잭션에서 넣는 쓰기로 바꾼다. 행이 없으면 `undefined` 다.
- *
- * 엔진은 이 쓰기를 재대기(체크포인트)나 노드 마감(마지막 노드 출력)의 노드 실행 저장과 같은 트랜잭션에 넘긴다
- * (CLE-SOP-EVAL-TRACE 「저장 시점」). 종결 가드가 저장을 막으면 추적도 남지 않는다. 노드 타입을 보지 않고 반환의
- * 내부 필드만 본다. 그 필드는 SOP 핸들러만 싣는다.
+ * 한 턴의 SOP 추적 기록. 저장 트랜잭션에 넘길 쓰기와, 그 쓰기가 넣은 이벤트로 만든 발행 페이로드다.
  */
-export function sopTraceWriteOf(
+export interface SopTraceTurnRecord {
+  /** 재대기(체크포인트)나 노드 마감(마지막 노드 출력)의 노드 실행 저장과 같은 트랜잭션에서 그 턴의 행을 넣는다. */
+  readonly write: LinkedTransactionWrite;
+  /**
+   * 발행할 `execution.sop_trace` 페이로드. 이 호출은 커밋을 확인하지 않는다. 쓰기가 끝까지 돌았을 때만 값이 있고
+   * 그 전이면 null 이다. 그래서 호출부는 `afterCommit` 안에서만 읽어야 하고, 저장 전이가 커밋된 뒤(상태 전이가 적용됐다고 확인한 뒤)에만 읽는다(CLE-SOP-EVAL-TRACE 「실시간 전달」).
+   */
+  payloadAfterCommit(): SopTracePayload | null;
+}
+
+/**
+ * 핸들러 반환에 실린 그 턴의 SOP 추적 저장 행을 기록으로 바꾼다. 행이 없으면 `undefined` 다.
+ *
+ * 엔진은 쓰기를 재대기나 노드 마감의 노드 실행 저장과 같은 트랜잭션에 넘긴다(CLE-SOP-EVAL-TRACE 「저장 시점」). 종결 가드가
+ * 저장을 막으면 쓰기가 돌지 않아 추적도 남지 않고 발행할 페이로드도 없다. 쓰기는 시작할 때 앞서 받은 id 를 지운다. 그래서
+ * 트랜잭션을 다시 돌려도 마지막으로 넣은 id 로만 발행한다. 노드 타입을 보지 않고 반환의 내부 필드만 본다. 그 필드는 SOP
+ * 핸들러만 싣는다.
+ */
+export function sopTraceRecordOf(
   handlerResult: unknown,
-): LinkedTransactionWrite | undefined {
+): SopTraceTurnRecord | undefined {
   if (!handlerResult || typeof handlerResult !== 'object') return undefined;
   const rows = (handlerResult as Record<string, unknown>)[SOP_TRACE_ROWS_FIELD];
   if (!Array.isArray(rows) || rows.length === 0) return undefined;
   const inserts = rows as SopTraceEventInsert[];
-  return async (manager) => {
-    await insertSopTraceEvents(manager, inserts);
+  let insertedIds: string[] | null = null;
+  return {
+    write: async (manager) => {
+      insertedIds = null;
+      insertedIds = await insertSopTraceEvents(manager, inserts);
+    },
+    payloadAfterCommit: () =>
+      insertedIds ? toSopTracePayload(inserts, insertedIds) : null,
   };
 }

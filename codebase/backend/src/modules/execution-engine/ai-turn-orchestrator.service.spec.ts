@@ -88,7 +88,11 @@ describe('AiTurnOrchestrator', () => {
   let handlerRegistry: NodeHandlerRegistry;
   let contextService: ExecutionContextService;
   let driver: jest.Mocked<AiTurnEngineDriver>;
-  let mockEventEmitter: { emitExecution: jest.Mock; emitNode: jest.Mock };
+  let mockEventEmitter: {
+    emitExecution: jest.Mock;
+    emitNode: jest.Mock;
+    emitSopTrace: jest.Mock;
+  };
   let mockNodeExecutionRepo: {
     save: jest.Mock;
     findOne: jest.Mock;
@@ -102,6 +106,7 @@ describe('AiTurnOrchestrator', () => {
     mockEventEmitter = {
       emitExecution: jest.fn().mockResolvedValue(undefined),
       emitNode: jest.fn().mockResolvedValue(undefined),
+      emitSopTrace: jest.fn(),
     };
     mockNodeExecutionRepo = {
       save: jest.fn().mockImplementation((e: unknown) => Promise.resolve(e)),
@@ -1822,6 +1827,269 @@ describe('AiTurnOrchestrator', () => {
       expect(
         driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls[0][3],
       ).toEqual(expect.any(Function));
+    });
+
+    /**
+     * 커밋된 턴의 추적 묶음 발행(CLE-SOP-EVAL-TRACE 「실시간 전달」). 드라이버 mock 은 기본으로 넘긴 쓰기를 돌리지 않으므로
+     * 여기서는 상태 전이가 쓰기를 활성 트랜잭션으로 돌린 것처럼 흉내 낸다.
+     */
+    describe('커밋 뒤 execution.sop_trace 발행', () => {
+      const FULL_ROW = {
+        workspaceId: 'ws-1',
+        workflowId,
+        executionId,
+        nodeExecutionId: 'ne-sop',
+        nodeId: 'node-sop',
+        sessionId: 'session-1',
+        turnIndex: 1,
+        caseId: 'c1',
+        bookId: 'book-1',
+        bookVersion: 2,
+        type: 'reply',
+        data: { text: '주문 번호를 알려 주세요.' },
+        at: new Date('2026-12-11T00:00:00.000Z'),
+      };
+
+      /** 넘긴 쓰기를 활성 트랜잭션으로 돌린다. nextval 은 41 부터 매긴다. */
+      const runWrite = async (write: unknown): Promise<void> => {
+        if (typeof write !== 'function') return;
+        let next = 41;
+        await (write as (m: unknown) => Promise<void>)({
+          queryRunner: { isTransactionActive: true },
+          query: jest.fn((sql: string, params?: unknown[]) =>
+            Promise.resolve(
+              sql.includes('nextval')
+                ? Array.from({ length: Number(params?.[0] ?? 0) }, () => ({
+                    id: String(next++),
+                  }))
+                : [],
+            ),
+          ),
+        });
+      };
+
+      const commitReparkWrites = (): void => {
+        driver.updateExecutionStatus.mockImplementation(
+          async (...args: unknown[]) => {
+            await runWrite(args[4]);
+            return true;
+          },
+        );
+      };
+      const commitFinalizeWrites = (): void => {
+        driver.tryLockActiveExecutionAndSaveNodeExec.mockImplementation(
+          async (...args: unknown[]) => {
+            await runWrite(args[3]);
+            return true;
+          },
+        );
+      };
+
+      const orderOf = (mock: jest.Mock, pick: (c: unknown[]) => boolean) => {
+        const index = mock.mock.calls.findIndex(pick);
+        return index < 0
+          ? -1
+          : (mock.mock.invocationCallOrder[index] as number);
+      };
+      const traceOrder = () =>
+        orderOf(mockEventEmitter.emitSopTrace, () => true);
+      const execOrder = (type: string) =>
+        orderOf(mockEventEmitter.emitExecution, (c) => c[1] === type);
+      const nodeCompletedOrder = () =>
+        orderOf(
+          mockEventEmitter.emitNode,
+          (c) => c[2] === 'execution.node.completed',
+        );
+
+      it('대기 턴은 커밋 뒤 응답 → 추적 → 입력 대기 순서로 보내고 넣을 때 매긴 id 를 싣는다', async () => {
+        register({
+          processMultiTurnMessage: jest.fn().mockResolvedValue(
+            waitingResult({
+              _sopTraceRows: [
+                FULL_ROW,
+                { ...FULL_ROW, type: 'acquire', data: { field: 'orderNo' } },
+              ],
+            }),
+          ),
+        });
+        commitReparkWrites();
+
+        await run({ type: 'ai_message', message: '주문 취소' });
+
+        expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+        expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledWith(
+          executionId,
+          {
+            nodeId: 'node-sop',
+            nodeExecutionId: 'ne-sop',
+            sessionId: 'session-1',
+            events: [
+              expect.objectContaining({ id: 41, type: 'reply', caseId: 'c1' }),
+              expect.objectContaining({
+                id: 42,
+                type: 'acquire',
+                at: '2026-12-11T00:00:00.000Z',
+                data: { field: 'orderNo' },
+              }),
+            ],
+          },
+        );
+        const parkOrder = driver.updateExecutionStatus.mock
+          .invocationCallOrder[0] as number;
+        expect(traceOrder()).toBeGreaterThan(parkOrder);
+        expect(traceOrder()).toBeGreaterThan(
+          execOrder(ExecutionEventType.AI_MESSAGE),
+        );
+        expect(traceOrder()).toBeLessThan(
+          execOrder(ExecutionEventType.EXECUTION_WAITING_FOR_INPUT),
+        );
+      });
+
+      it('포트로 나가는 턴은 커밋 뒤 마지막 답 → 추적(node_end 포함) → 노드 완료 순서로 보낸다', async () => {
+        register({
+          processMultiTurnMessage: jest.fn().mockResolvedValue(
+            endedResult({
+              _sopTraceRows: [
+                FULL_ROW,
+                { ...FULL_ROW, type: 'node_end', caseId: null, data: {} },
+              ],
+            }),
+          ),
+        });
+        commitFinalizeWrites();
+
+        await run({ type: 'ai_message', message: '주문 취소' });
+
+        expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+        const payload = mockEventEmitter.emitSopTrace.mock.calls[0][1] as {
+          events: Array<{ id: number; type: string }>;
+        };
+        expect(payload.events.map((e) => [e.id, e.type])).toEqual([
+          [41, 'reply'],
+          [42, 'node_end'],
+        ]);
+        expect(traceOrder()).toBeGreaterThan(
+          execOrder(ExecutionEventType.AI_MESSAGE),
+        );
+        expect(traceOrder()).toBeLessThan(nodeCompletedOrder());
+      });
+
+      it('대화 종료 명령은 커밋 뒤 node_end 묶음을 노드 완료 앞에 보낸다', async () => {
+        register({
+          endMultiTurnConversation: jest.fn(() => ({
+            config: {},
+            output: {},
+            meta: {},
+            port: 'user_ended',
+            status: 'ended',
+            _sopTraceRows: [
+              { ...FULL_ROW, type: 'node_end', caseId: null, data: {} },
+            ],
+          })),
+        });
+        commitFinalizeWrites();
+
+        await run({ type: 'ai_end_conversation' });
+
+        expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+        expect(
+          (
+            mockEventEmitter.emitSopTrace.mock.calls[0][1] as {
+              events: Array<{ type: string }>;
+            }
+          ).events.map((e) => e.type),
+        ).toEqual(['node_end']);
+        expect(traceOrder()).toBeLessThan(nodeCompletedOrder());
+      });
+
+      it('쓰기가 돌지 않았으면(기록 없는 턴) 보내지 않는다', async () => {
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockResolvedValue(waitingResult({ meta: {} })),
+        });
+        commitReparkWrites();
+
+        await run({ type: 'ai_message', message: '주문 취소' });
+
+        expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+        // 대조: 응답 이벤트는 나갔다. 발행 경로 자체가 막혀서 통과하는 테스트가 아니다.
+        expect(aiMessageCalls()).toHaveLength(1);
+      });
+
+      it('re-park 가 동시 Stop 에 막히면 보내지 않는다', async () => {
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockResolvedValue(waitingResult({ _sopTraceRows: [FULL_ROW] })),
+        });
+        driver.updateExecutionStatus.mockResolvedValueOnce(false);
+
+        await expect(
+          run({ type: 'ai_message', message: '주문 취소' }),
+        ).rejects.toBeInstanceOf(ExecutionCancelledError);
+        expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+      });
+
+      it('노드 마감 쓰기가 reject 되면 보내지 않는다', async () => {
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockResolvedValue(endedResult({ _sopTraceRows: [FULL_ROW] })),
+        });
+        driver.tryLockActiveExecutionAndSaveNodeExec.mockRejectedValueOnce(
+          new Error('db down'),
+        );
+
+        await expect(
+          run({ type: 'ai_message', message: '주문 취소' }),
+        ).rejects.toThrow('db down');
+        expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+      });
+
+      it('응답 발행이 던져도 커밋된 추적은 보내고 입력 대기 이벤트는 그대로다', async () => {
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockResolvedValue(waitingResult({ _sopTraceRows: [FULL_ROW] })),
+        });
+        commitReparkWrites();
+        jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
+        failAiMessageEmit();
+
+        await expect(
+          run({ type: 'ai_message', message: '주문 취소' }),
+        ).resolves.toBeDefined();
+        expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+      });
+
+      it('추적 발행이 던져도 턴은 오류가 되지 않고 다음 이벤트는 그대로 나간다', async () => {
+        register({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockResolvedValue(endedResult({ _sopTraceRows: [FULL_ROW] })),
+        });
+        commitFinalizeWrites();
+        const errorSpy = jest
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
+        mockEventEmitter.emitSopTrace.mockImplementation(() => {
+          throw new Error('socket down');
+        });
+
+        await run({ type: 'ai_message', message: '주문 취소' });
+
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('execution.sop_trace emit failed'),
+          expect.any(String),
+        );
+        expect(nodeCompletedOrder()).toBeGreaterThan(0);
+        expect(execOrder(ExecutionEventType.EXECUTION_RESUMED)).toBeGreaterThan(
+          0,
+        );
+      });
     });
   });
 
