@@ -26,13 +26,15 @@ interface SopPromptsProps {
   config: Record<string, unknown> | undefined;
   /** 응답을 보낸 카드 키. 그 카드의 버튼을 끈다. */
   sentCards?: readonly string[];
+  /** 대기 표면 세대(`state.sopWaitGen`). 세대가 바뀌면 같은 카드도 처음 상태로 다시 그린다. */
+  generation?: number;
   onRespond: SopCardRespond;
   /** 선택지 문구를 보통 메시지로 보낸다. */
   onChoose: (label: string) => void;
 }
 
 /** 대기 표면의 카드와 선택지를 받은 순서대로 그린다. 카드가 먼저다. 둘 다 없으면 아무것도 그리지 않는다. */
-export function SopPrompts({ config, sentCards, onRespond, onChoose }: SopPromptsProps) {
+export function SopPrompts({ config, sentCards, generation = 0, onRespond, onChoose }: SopPromptsProps) {
   const t = useTranslation();
   const cards = sopConfirmationsOf(config);
   const choices = sopChoicesOf(config);
@@ -44,7 +46,7 @@ export function SopPrompts({ config, sentCards, onRespond, onChoose }: SopPrompt
         const key = sopCardKey(card);
         return (
           <SopCard
-            key={key}
+            key={`${generation}:${key}`}
             card={card}
             sent={sentCards?.includes(key) ?? false}
             onRespond={(...response) => onRespond(card, ...response)}

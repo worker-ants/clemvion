@@ -556,9 +556,20 @@ describe("widgetReducer — SOP 카드 응답(SOP_CARD_SENT)", () => {
   it("그 카드의 submit_form 이 실패하면 그 카드만 다시 켠다", () => {
     let s = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
     s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k2" });
-    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", sopCardKey: "k1" });
+    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", cardKey: "k1" });
     expect(s.sopCardsSent).toEqual(["k2"]);
     expect(s.commandFailed).toBe(true);
+  });
+
+  it("WAITING 마다 대기 세대가 오르고 COMMAND_FAILED 는 세대를 바꾸지 않는다", () => {
+    let s = widgetReducer(awaiting, { type: "WAITING", interaction: SOP_PENDING });
+    const gen = s.sopWaitGen;
+    expect(gen).toBe(1);
+    s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", cardKey: "k1" });
+    expect(s.sopWaitGen).toBe(gen);
+    s = widgetReducer(s, { type: "WAITING", interaction: SOP_PENDING });
+    expect(s.sopWaitGen).toBe(2);
   });
 
   it("카드 키가 없는 실패는 보낸 카드를 그대로 둔다", () => {

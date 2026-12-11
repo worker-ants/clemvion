@@ -110,14 +110,6 @@ export function sopCardKey(card: SopCardKeyFields): string {
   return JSON.stringify([card.caseId, card.actionId, card.version]);
 }
 
-/** 카드 응답 `data` 에서 카드 키를 다시 만든다. 카드 응답이 아닌 Form 제출이면 undefined. */
-export function sopCardKeyOfFormData(data: Record<string, unknown>): string | undefined {
-  const { decision, caseId, actionId, version } = data;
-  if (typeof decision !== "string" || typeof caseId !== "string" || typeof actionId !== "string") return undefined;
-  if (typeof version !== "number") return undefined;
-  return sopCardKey({ caseId, actionId, version });
-}
-
 /**
  * 카드 응답 `submit_form` 의 `data`(WS 의 `formData`). `caseId` · `actionId` · `version` 은 누른 카드의 값을
  * 그대로 싣고 `toolCallId` 는 보내지 않는다. `changes` 는 `modify` 일 때만 싣는다(CLE-NODE-SOP-EXEC 「응답」).

@@ -62,7 +62,7 @@ function buttonsOf(config: Record<string, unknown> | undefined): ButtonDef[] {
 
 export function Panel({ state, config, actions }: PanelProps) {
   const t = useTranslation();
-  const { messages, pending, phase, error, commandFailed, fieldErrors, composerDraft, sopCardsSent } = state;
+  const { messages, pending, phase, error, commandFailed, fieldErrors, composerDraft, sopCardsSent, sopWaitGen } = state;
   const isEnded = phase === "ended";
   const fresh = messages.length === 0;
   const welcomeSuggestions = config.welcome?.suggestions ?? config.launcher?.suggestions ?? [];
@@ -150,6 +150,7 @@ export function Panel({ state, config, actions }: PanelProps) {
           <SopPrompts
             config={pending.config}
             sentCards={sopCardsSent}
+            generation={sopWaitGen}
             onRespond={actions.respondToSopCard}
             onChoose={actions.submitMessage}
           />

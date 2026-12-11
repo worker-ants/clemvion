@@ -4,7 +4,6 @@ import {
   formatSopValue,
   parseEditedSopValue,
   sopCardKey,
-  sopCardKeyOfFormData,
   sopChoicesOf,
   sopConfirmationsOf,
   type SopPendingConfirmation,
@@ -148,7 +147,7 @@ describe("buildSopCardFormData", () => {
   });
 });
 
-describe("sopCardKey / sopCardKeyOfFormData", () => {
+describe("sopCardKey", () => {
   it("같은 카드면 같은 키 · 버전이 다르면 다른 키", () => {
     const base = { caseId: "c", actionId: "a", version: 1 };
     expect(sopCardKey(base)).toBe(sopCardKey({ ...base }));
@@ -159,17 +158,6 @@ describe("sopCardKey / sopCardKeyOfFormData", () => {
     expect(sopCardKey({ caseId: "a|b", actionId: "c", version: 1 })).not.toBe(
       sopCardKey({ caseId: "a", actionId: "b|c", version: 1 }),
     );
-  });
-
-  it("카드 응답 formData 에서 같은 키를 다시 만든다", () => {
-    const card = { caseId: "c", actionId: "a", version: 4 };
-    const data = buildSopCardFormData(card, "cancel");
-    expect(sopCardKeyOfFormData(data)).toBe(sopCardKey(card));
-  });
-
-  it("카드 응답이 아닌 Form 제출이면 undefined", () => {
-    expect(sopCardKeyOfFormData({ email: "x" })).toBeUndefined();
-    expect(sopCardKeyOfFormData({ decision: "confirm", caseId: "c", actionId: "a" })).toBeUndefined();
   });
 });
 

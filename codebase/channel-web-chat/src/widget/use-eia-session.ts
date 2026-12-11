@@ -24,7 +24,6 @@ import { clearSession, loadSession, saveSession } from "@/lib/session-store";
 import {
   buildSopCardFormData,
   sopCardKey,
-  sopCardKeyOfFormData,
   type SopCardDecision,
   type SopPendingConfirmation,
 } from "@/lib/sop-prompts";
@@ -890,14 +889,13 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * SOP 카드 응답은 그릴 필드 칸이 없어 필드 문구 대신 일반 실패 안내를 보이고 그 카드의 버튼을 다시 켠다.
    */
   const reportCommandFailure = useCallback(
-    (command: InteractCommand, err: unknown, localId: string | undefined) => {
-      const sopCardKey = command.command === "submit_form" ? sopCardKeyOfFormData(command.data) : undefined;
+    (command: InteractCommand, err: unknown, localId: string | undefined, failedCardKey?: string) => {
       dispatch({
         type: "COMMAND_FAILED",
         command: command.command,
-        fieldErrors: command.command === "submit_form" && !sopCardKey ? validationFieldErrors(err) : undefined,
+        fieldErrors: command.command === "submit_form" && !failedCardKey ? validationFieldErrors(err) : undefined,
         localId,
-        sopCardKey,
+        cardKey: failedCardKey,
       });
     },
     [dispatch],
@@ -923,7 +921,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
   const handleCommandError = useCallback(
     async (
       err: unknown,
-      ctx: { command: InteractCommand; localId?: string; client: EiaClient; session: SessionRef; gen: number },
+      ctx: { command: InteractCommand; localId?: string; cardKey?: string; client: EiaClient; session: SessionRef; gen: number },
     ) => {
       if (isStale(ctx.gen)) return;
       const kind = classifyCommandError(err);
@@ -940,7 +938,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // `ended` 는 갱신이 거부돼 그 안에서 종료로 확정했고 `stale` 은 그 사이 세계가 바뀌었다.
         if (outcome === "ended" || outcome === "stale" || isStale(ctx.gen)) return;
       }
-      reportCommandFailure(ctx.command, err, ctx.localId);
+      reportCommandFailure(ctx.command, err, ctx.localId, ctx.cardKey);
       if (kind === "conflict") resyncAfterConflict(ctx.client, ctx.session);
     },
     [finalizeEnded, isStale, recoverFromExpiredToken, reportCommandFailure, resyncAfterConflict],
@@ -964,7 +962,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * 그리지 않는다(CLE-T-GYRSVK).
    */
   const sendCommand = useCallback(
-    async (command: InteractCommand, localId?: string) => {
+    async (command: InteractCommand, localId?: string, cardKey?: string) => {
       const session = sessionRef.current;
       const client = clientRef.current;
       if (!session || !client) return;
@@ -974,7 +972,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       try {
         await client.interact(session.endpoints, session.token, command);
       } catch (e) {
-        await handleCommandError(e, { command, localId, client, session, gen });
+        await handleCommandError(e, { command, localId, cardKey, client, session, gen });
       }
     },
     [dispatch, handleCommandError, worldGen],
@@ -1043,12 +1041,17 @@ export function useEiaSession(deps: EiaSessionDeps) {
   const respondToSopCard = useCallback(
     (card: SopPendingConfirmation, decision: SopCardDecision, changes?: Record<string, unknown>) => {
       if (!sessionRef.current) return;
-      dispatch({ type: "SOP_CARD_SENT", cardKey: sopCardKey(card) });
-      void sendCommand({
-        command: "submit_form",
-        nodeId: pendingNodeId,
-        data: buildSopCardFormData(card, decision, changes),
-      });
+      const cardKey = sopCardKey(card);
+      dispatch({ type: "SOP_CARD_SENT", cardKey });
+      void sendCommand(
+        {
+          command: "submit_form",
+          nodeId: pendingNodeId,
+          data: buildSopCardFormData(card, decision, changes),
+        },
+        undefined,
+        cardKey,
+      );
     },
     [dispatch, sendCommand, pendingNodeId],
   );

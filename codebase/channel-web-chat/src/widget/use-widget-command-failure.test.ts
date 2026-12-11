@@ -379,6 +379,24 @@ describe("useWidget — Form 검증 실패(REQ-WCWIDGET-041)", () => {
     expect(result.current.state.pending).toMatchObject({ type: "form", nodeId: "n3" });
   });
 
+  it("카드 키 필드와 같은 이름·타입의 값을 가진 일반 Form 도 400 이면 필드 문구를 붙인다", async () => {
+    const { server, result } = await startAt(FORM_SURFACE);
+    server.interactReply = {
+      status: 400,
+      body: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "검증 실패",
+          details: [{ field: "decision", message: "값이 맞지 않아요", code: "INVALID_FIELD" }],
+        },
+      },
+    };
+
+    act(() => result.current.actions.submitForm({ decision: "x", caseId: "c", actionId: "a", version: 1 }));
+    await waitFor(() => expect(result.current.state.fieldErrors).toEqual({ decision: "값이 맞지 않아요" }));
+    expect(result.current.state.commandFailed).toBeUndefined();
+  });
+
   it("메시지 전송의 400 VALIDATION_ERROR + details → 필드 문구를 붙이지 않는다(Form 제출만 붙인다)", async () => {
     const { server, result } = await startAt(TEXT_SURFACE);
     server.interactReply = {

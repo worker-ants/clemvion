@@ -174,6 +174,41 @@ describe("SopPrompts — 카드 응답", () => {
   });
 });
 
+describe("SopPrompts — 같은 카드를 다시 그릴 때", () => {
+  function setup(generation: number, sent: boolean) {
+    return (
+      <SopPrompts
+        config={{ pendingConfirmations: [CARD] }}
+        sentCards={sent ? [CARD_KEY] : []}
+        generation={generation}
+        onRespond={vi.fn()}
+        onChoose={vi.fn()}
+      />
+    );
+  }
+
+  it("응답 실패로 버튼만 다시 켜지면(같은 세대) 수정 모드와 입력 값이 남는다", () => {
+    const { rerender } = render(setup(1, false));
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "주소" }), { target: { value: "부산시" } });
+    rerender(setup(1, true));
+    rerender(setup(1, false));
+    expect(screen.getByRole("textbox", { name: "주소" })).toHaveValue("부산시");
+    expect(screen.getByRole("textbox", { name: "주소" })).not.toBeDisabled();
+  });
+
+  it("새 대기 표면으로 같은 키의 카드가 다시 오면(세대가 바뀜) 처음 상태로 그린다", () => {
+    const { rerender } = render(setup(1, false));
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "주소" }), { target: { value: "부산시" } });
+    rerender(setup(2, false));
+    expect(screen.queryByRole("textbox", { name: "주소" })).toBeNull();
+    expect(screen.getByRole("button", { name: "수정" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    expect(screen.getByRole("textbox", { name: "주소" })).toHaveValue("서울시 중구");
+  });
+});
+
 describe("SopPrompts — 선택지", () => {
   const CHOICES = {
     pendingChoices: [

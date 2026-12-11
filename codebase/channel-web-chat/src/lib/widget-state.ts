@@ -84,6 +84,12 @@ export interface WidgetState {
    * 카드 컴포넌트가 아니라 여기 두는 이유: 컴포넌트 상태로 두면 같은 카드를 다시 보일 때 꺼진 채 남는다.
    */
   sopCardsSent?: string[];
+  /**
+   * 새 대기 표면(`WAITING`)이 올 때마다 1 씩 늘어나는 세대 값. 카드 컴포넌트의 React key 에 넣는다.
+   * 같은 키의 카드가 새 대기 표면으로 다시 오면 수정 모드와 입력 값을 지우고 처음 상태로 그린다.
+   * 응답 실패로 버튼만 다시 켜질 때는 세대가 그대로라 수정 모드와 입력 값이 남는다.
+   */
+  sopWaitGen?: number;
 }
 
 export const initialState: WidgetState = {
@@ -137,7 +143,7 @@ export type WidgetAction =
       /** 실패한 전송의 `USER_MESSAGE.localId`. 다른 전송의 낙관적 말풍선을 되돌리지 않으려고 일치할 때만 되돌린다. */
       localId?: string;
       /** 실패한 명령이 SOP 카드 응답이면 그 카드 키. 그 카드의 버튼만 다시 켠다. */
-      sopCardKey?: string;
+      cardKey?: string;
     }
   | { type: "ENDED"; reason?: string }
   | { type: "ERROR"; message: string }
@@ -228,6 +234,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         ...(action.keepCommandFeedback ? { unconfirmedSend: undefined } : CLEARED_COMMAND_FEEDBACK),
         // 새 대기 표면이다. 서버가 같은 카드를 다시 보였으면 다시 누를 수 있어야 한다.
         sopCardsSent: undefined,
+        sopWaitGen: (state.sopWaitGen ?? 0) + 1,
         phase: "awaiting_user_message",
         pending: action.interaction,
         messages: action.threadMessages
@@ -328,15 +335,15 @@ const CLEARED_COMMAND_FEEDBACK = {
  */
 function applyCommandFailure(
   state: WidgetState,
-  { command, fieldErrors, localId, sopCardKey }: Extract<WidgetAction, { type: "COMMAND_FAILED" }>,
+  { command, fieldErrors, localId, cardKey }: Extract<WidgetAction, { type: "COMMAND_FAILED" }>,
 ): WidgetState {
   if (state.phase === "ended" || state.phase === "blocked") return state;
   const next: WidgetState = {
     ...state,
     commandFailed: fieldErrors ? undefined : true,
     fieldErrors,
-    ...(sopCardKey && state.sopCardsSent
-      ? { sopCardsSent: state.sopCardsSent.filter((k) => k !== sopCardKey) }
+    ...(cardKey && state.sopCardsSent
+      ? { sopCardsSent: state.sopCardsSent.filter((k) => k !== cardKey) }
       : {}),
   };
   const sent = state.unconfirmedSend;
