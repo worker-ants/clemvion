@@ -449,9 +449,11 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
       summary: '주문 O-1 을 취소합니다.',
       values: [
         {
-          key: 'orderId',
+          name: 'orderId',
           label: '주문 번호',
           value: 'O-1',
+          source: 'api',
+          aiGenerated: false,
           editable: false,
           needsCheck: false,
         },
