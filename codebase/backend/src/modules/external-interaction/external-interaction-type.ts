@@ -10,7 +10,8 @@ import type { ExecutionChannelEvent } from '../websocket/websocket-events.types'
  * 남으므로 값만 바꾼다([SOP 에이전트 노드 「표면별 표시와 응답」](CLE-NODE-SOP-EXEC)).
  *
  * `ai_form_render` 는 외부에서 어떻게 보일지가 미결이라 여기서 합치지 않는다(CLE-IX-TYPES 「미결 사항」).
- * 내부 WebSocket(에디터)과 채팅 채널 디스패처는 다섯 값을 그대로 받으므로 이 함수를 거치지 않는다.
+ * 내부 WebSocket(에디터)과 채팅 채널 디스패처는 이 함수를 거치지 않고 다섯 값을 받는다. 다만 디스패처는 지금
+ * `sop_confirmation` 대기 이벤트를 버리고 네 값만 처리한다(CLE-T-E1J87C 에서 더한다).
  */
 const MERGED_INTO_AI_CONVERSATION: ReadonlySet<WaitingInteractionType> =
   new Set<WaitingInteractionType>(['sop_confirmation']);
