@@ -857,6 +857,144 @@ describe('Cafe24ApiClient', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3); // initial + 2 retries
     });
 
+    // CLE-NODE-INT-COMMON-OPS 「회귀 위험과 확인」 — 옵션 없이 부른 쓰기도 지금처럼 429 에 2번 다시 보낸다.
+    it.each([undefined, 'on'] as const)(
+      'retries a write twice on 429 when rateLimitRetry is %s',
+      async (rateLimitRetry) => {
+        fetchMock.mockResolvedValue(
+          makeJsonResponse(null, {
+            status: 429,
+            headers: { 'x-cafe24-call-remain': '1', 'retry-after': '1' },
+          }),
+        );
+
+        const err: unknown = await client
+          .call(makeIntegration(), {
+            method: 'POST',
+            path: 'orders/O-1/memos',
+            body: { content: 'hello' },
+            ...(rateLimitRetry !== undefined ? { rateLimitRetry } : {}),
+          })
+          .catch((e: unknown) => e);
+
+        expect(err).toBeInstanceOf(Cafe24RateLimitedError);
+        expect((err as Cafe24RateLimitedError).retries).toBe(2);
+        expect((err as Cafe24RateLimitedError).retryAfterMs).toBeUndefined();
+        expect(fetchMock).toHaveBeenCalledTimes(3); // initial + 2 retries
+        expect(sleepMock).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    describe("rateLimitRetry: 'off' (CLE-NODE-INT-COMMON-OPS-RESULT 「다시 보내기」)", () => {
+      const NOW = Date.parse('2026-12-11T00:00:00Z');
+
+      let nowSpy: jest.SpyInstance<number, []>;
+      beforeEach(() => {
+        nowSpy = jest.spyOn(Date, 'now').mockReturnValue(NOW);
+      });
+      afterEach(() => {
+        nowSpy.mockRestore();
+      });
+
+      async function callOff(
+        headers: Record<string, string>,
+      ): Promise<Cafe24RateLimitedError> {
+        fetchMock.mockResolvedValue(
+          makeJsonResponse(
+            { error: { code: 429, message: 'Too Many Requests' } },
+            { status: 429, headers },
+          ),
+        );
+        const err: unknown = await client
+          .call(makeIntegration(), {
+            method: 'POST',
+            path: 'orders/O-1/memos',
+            body: { content: 'hello' },
+            rateLimitRetry: 'off',
+          })
+          .catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(Cafe24RateLimitedError);
+        return err as Cafe24RateLimitedError;
+      }
+
+      it('returns the first 429 without waiting or sending again', async () => {
+        const err = await callOff({
+          'x-cafe24-call-remain': '3',
+          'retry-after': '3',
+        });
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(sleepMock).not.toHaveBeenCalled();
+        expect(err.code).toBe('CAFE24_RATE_LIMITED');
+        expect(err.retries).toBe(0);
+        expect(err.lastRetryAfterSec).toBe(3);
+        expect(err.retryAfterMs).toBe(3000);
+      });
+
+      it.each([
+        ['delta seconds', '2', 2000],
+        ['zero seconds', '0', 0],
+        ['fractional seconds', '1.5', 1500],
+        ['a future HTTP date', 'Fri, 11 Dec 2026 00:00:05 GMT', 5000],
+      ])(
+        'converts Retry-After given as %s to milliseconds',
+        async (_, value, ms) => {
+          const err = await callOff({ 'retry-after': value });
+          expect(err.retryAfterMs).toBe(ms);
+        },
+      );
+
+      it.each([
+        ['missing', undefined],
+        ['empty', ''],
+        ['negative', '-1'],
+        ['unreadable', 'soon'],
+        ['a past HTTP date', 'Thu, 10 Dec 2026 23:59:55 GMT'],
+      ])('omits retryAfterMs when Retry-After is %s', async (_, value) => {
+        const err = await callOff(
+          value === undefined ? {} : { 'retry-after': value },
+        );
+        expect(err.retryAfterMs).toBeUndefined();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the option across the 401 refresh retry', async () => {
+        const refreshed = jest
+          .spyOn(
+            client as unknown as {
+              performAuthRefresh: (...args: unknown[]) => Promise<void>;
+            },
+            'performAuthRefresh',
+          )
+          .mockResolvedValue(undefined);
+        fetchMock
+          .mockResolvedValueOnce(
+            makeJsonResponse({ error: 'invalid_token' }, { status: 401 }),
+          )
+          .mockResolvedValue(
+            makeJsonResponse(null, {
+              status: 429,
+              headers: { 'retry-after': '4' },
+            }),
+          );
+
+        const err: unknown = await client
+          .call(makeIntegration(), {
+            method: 'POST',
+            path: 'orders/O-1/memos',
+            body: { content: 'hello' },
+            rateLimitRetry: 'off',
+          })
+          .catch((e: unknown) => e);
+
+        expect(refreshed).toHaveBeenCalled();
+        expect(err).toBeInstanceOf(Cafe24RateLimitedError);
+        expect((err as Cafe24RateLimitedError).retryAfterMs).toBe(4000);
+        expect(fetchMock).toHaveBeenCalledTimes(2); // 401 + one 429, no 429 retry
+        expect(sleepMock).not.toHaveBeenCalled();
+      });
+    });
+
     // B-5-3: 경계값 — 429 2회 + 3번째 성공 → res.retries === 2. 옛 테스트는
     // retries=0 (성공 1회) 와 retries=1 (1회 retry) 만 검증했다. retries=2 가
     // MAX_RATE_LIMIT_RETRIES 경계값으로 안정해서 잘 동작하는지 검증.

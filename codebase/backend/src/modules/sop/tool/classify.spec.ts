@@ -60,6 +60,32 @@ describe('classifyOpFailure', () => {
     );
   });
 
+  // REQ-SOPTOOL-046 — 재전송을 끈 Cafe24 쓰기의 429. 실행 층이 `Retry-After` 를 밀리초로 바꿔 싣는다.
+  it('carries the exec-layer retryAfterMs of a Cafe24 429 and keeps it unavailable', () => {
+    const rateLimited = failure({
+      code: 'CAFE24_RATE_LIMITED',
+      status: 429,
+      retryAfterMs: 3000,
+    });
+    const classified = classifyOpFailure(rateLimited, write);
+    expect(classified).toEqual(
+      sopToolFailure('SOP_TOOL_UNAVAILABLE', {
+        sourceCode: 'CAFE24_RATE_LIMITED',
+        retryAfterMs: 3000,
+      }),
+    );
+    expect(ledgerStateForFailure(classified, false)).toBe('not_executed');
+  });
+
+  it('omits retryAfterMs when a Cafe24 429 carries none', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'CAFE24_RATE_LIMITED', status: 429 }),
+        write,
+      ),
+    ).not.toHaveProperty('retryAfterMs');
+  });
+
   it('splits deadlines by whether a write was sent', () => {
     const timedOut = failure({ code: 'HTTP_TRANSPORT_FAILED', timedOut: true });
     expect(classifyOpFailure(timedOut, read).code).toBe('SOP_TOOL_TIMEOUT');

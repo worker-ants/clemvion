@@ -1,4 +1,4 @@
-import { extractRetryAfterMs } from './retry-after';
+import { extractRetryAfterMs, parseRetryAfterHeader } from './retry-after';
 
 describe('extractRetryAfterMs', () => {
   // 2026-05-19 — spec/4-nodes/3-ai/* multi-turn 오류 회복 흐름의 일부. RFC 7231
@@ -71,5 +71,30 @@ describe('extractRetryAfterMs', () => {
     expect(extractRetryAfterMs({ headers: { 'retry-after': 15 } })).toBe(
       15_000,
     );
+  });
+});
+
+// 지난 날짜를 0 으로 바꾸는 `extractRetryAfterMs` 와 달리 싣지 않는다([CLE-NODE-INT-COMMON-OPS-RESULT] 「다시 보내기」).
+describe('parseRetryAfterHeader', () => {
+  const now = Date.parse('2026-12-10T00:00:00Z');
+
+  it('reads seconds and HTTP dates', () => {
+    expect(parseRetryAfterHeader('3', now)).toBe(3000);
+    expect(parseRetryAfterHeader('0', now)).toBe(0);
+    expect(parseRetryAfterHeader('1.5', now)).toBe(1500);
+    expect(parseRetryAfterHeader('Thu, 10 Dec 2026 00:00:05 GMT', now)).toBe(
+      5000,
+    );
+  });
+
+  it.each([
+    undefined,
+    '',
+    '-1',
+    'soon',
+    'Wed, 09 Dec 2026 23:00:00 GMT',
+    '9'.repeat(400),
+  ])('drops %p', (value) => {
+    expect(parseRetryAfterHeader(value, now)).toBeUndefined();
   });
 });

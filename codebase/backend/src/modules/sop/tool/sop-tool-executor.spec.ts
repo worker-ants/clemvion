@@ -16,6 +16,7 @@ import type { SopGuideSearch } from './sop-guide-search';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
+import { CAFE24_CLAIM_CREATE_OPERATIONS } from './sop-tool-owner';
 import { idempotencyKeyOf } from './sop-tool-keys';
 import type { SopToolLedger } from './sop-tool-ledger';
 import type { SopToolCall, SopToolResult } from './sop-tool.types';
@@ -1687,6 +1688,175 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
     expect(failureOf(result).code).toBe('SOP_TOOL_INVALID_INPUT');
   });
 
+  // REQ-SOPTOOL-046 · `CLE-SOP-TOOL-SERVICE` 「Cafe24 쓰기 계약」 · `CLE-SOP-TOOL-CALL` 「Cafe24 쓰기의 429」
+  describe('Cafe24 writes', () => {
+    const writeIntegration = {
+      ...cafe24Integration,
+      credentials: { scopes: ['mall.read_order', 'mall.write_order'] },
+    } as unknown as Integration;
+
+    const memoAdd = makeTool({
+      id: 'order_memo_add',
+      type: 'create',
+      input: { orderId: { kind: 'string' }, content: { kind: 'string' } },
+      output: { memoNo: { kind: 'number' } },
+      binding: {
+        service: 'cafe24',
+        operation: 'order_memos_create',
+        params: { order_id: '$input.orderId', content: '$input.content' },
+        output: { memoNo: 'memo.memo_no' },
+      },
+    } as Partial<ProcedureBookTool>);
+
+    const memoCall = (overrides: Partial<SopToolCall> = {}) =>
+      call({
+        contractId: 'order_memo_add',
+        args: args({ orderId: 'O-1', content: 'gift wrap' }),
+        connections,
+        actionKey,
+        ...overrides,
+      });
+
+    it("sends the main call of a Cafe24 write with rateLimitRetry 'off' and records it", async () => {
+      const { executor, ops, ledger } = shopSetup([memoAdd], writeIntegration);
+      ops.run.mockImplementation(sendAfterAcquire({ memo: { memo_no: 11 } }));
+      const result = await executor.call(memoCall());
+      expect(result).toMatchObject({
+        ok: true,
+        output: { memoNo: 11 },
+        effect: 'create',
+      });
+      expect(ops.run).toHaveBeenCalledTimes(1);
+      const [target, ctx] = ops.run.mock.calls[0];
+      expect(target).toEqual({
+        service: 'cafe24',
+        operationId: 'order_memos_create',
+        params: { order_id: 'O-1', content: 'gift wrap' },
+        declaredEffect: 'write',
+      });
+      expect(ctx).toMatchObject({ rateLimitRetry: 'off', dryRun: 'off' });
+      // 쓰기 operation 도 권한 범위는 이름 그대로 대조한다(`mall.write_order`).
+      expect(ops.scopeStatus).toHaveBeenCalledWith(
+        writeIntegration,
+        'cafe24',
+        'order_memos_create',
+      );
+      expect(ledger.start).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contractId: 'order_memo_add',
+          service: 'cafe24',
+          operation: 'order_memos_create',
+          integrationId: 'int-c',
+        }),
+      );
+      expect(ledger.finish).toHaveBeenCalledWith('l-1', 'succeeded', {
+        output: { memoNo: 11 },
+      });
+    });
+
+    it('stops a Cafe24 write whose write scope is missing before sending', async () => {
+      const { executor, ops, ledger } = shopSetup([memoAdd], {
+        ...cafe24Integration,
+        credentials: { scopes: ['mall.read_order'] },
+      } as unknown as Integration);
+      const sent = jest.fn();
+      ops.run.mockImplementation(
+        async (_t: unknown, _c: unknown, acquire: () => Promise<unknown>) => {
+          const got = await acquire();
+          if (isOpFailure(got)) return got;
+          sent();
+          return respondData({});
+        },
+      );
+      const result = await executor.call(memoCall());
+      expect(failureOf(result)).toEqual({
+        errorClass: 'auth',
+        code: 'SOP_TOOL_SCOPE_MISSING',
+      });
+      expect(sent).not.toHaveBeenCalled();
+      expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+        errorCode: 'SOP_TOOL_SCOPE_MISSING',
+      });
+    });
+
+    it('returns a 429 as unavailable with retryAfterMs and leaves the record not_executed', async () => {
+      const { executor, ops, ledger } = shopSetup([memoAdd], writeIntegration);
+      ops.run.mockResolvedValue({
+        kind: 'failed',
+        code: 'CAFE24_RATE_LIMITED',
+        message: 'rate limited',
+        requestSent: true,
+        status: 429,
+        retryAfterMs: 3000,
+        details: { mallId: 'mall', retries: 0 },
+      } satisfies OpFailure);
+      const result = await executor.call(memoCall());
+      expect(result).toMatchObject({
+        ok: false,
+        errorClass: 'unavailable',
+        code: 'SOP_TOOL_UNAVAILABLE',
+        sourceCode: 'CAFE24_RATE_LIMITED',
+        retryAfterMs: 3000,
+        calls: [
+          expect.objectContaining({
+            purpose: 'main',
+            outcome: 'failed',
+            status: 429,
+            code: 'CAFE24_RATE_LIMITED',
+          }),
+        ],
+      });
+      // 실행기는 기다렸다가 다시 보내지 않는다.
+      expect(ops.run).toHaveBeenCalledTimes(1);
+      expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+        errorCode: 'SOP_TOOL_UNAVAILABLE',
+      });
+    });
+
+    it("passes rateLimitRetry 'off' for a read contract on a write operation", async () => {
+      const readOnWrite = makeTool({
+        ...memoAdd,
+        type: 'read',
+      } as Partial<ProcedureBookTool>);
+      const { executor, ops, ledger } = shopSetup(
+        [readOnWrite],
+        writeIntegration,
+      );
+      ops.run.mockImplementation(sendAfterAcquire({ memo: { memo_no: 11 } }));
+      await executor.call(memoCall({ actionKey: undefined }));
+      expect(ops.run.mock.calls[0][1]).toMatchObject({ rateLimitRetry: 'off' });
+      // 읽기 계약이라 호출 기록은 만들지 않는다.
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, ProcedureBookTool, Integration, Partial<SopToolCall>]>([
+      [
+        'a Cafe24 read',
+        productLookup,
+        cafe24Integration,
+        { contractId: 'product_lookup', args: args({ productNo: '7' }) },
+      ],
+      [
+        'a MakeShop read',
+        makeshopProducts,
+        makeshopIntegration,
+        { contractId: 'makeshop_products', args: args({ productId: 'P-1' }) },
+      ],
+    ])('leaves rateLimitRetry unset for %s', async (_l, tool, target, over) => {
+      const { executor, ops } = shopSetup([tool], target);
+      ops.run.mockImplementation(sendAfterAcquire({ count: '1' }));
+      await executor.call(call({ connections, ...over }));
+      expect(ops.run.mock.calls[0][1]).not.toHaveProperty('rateLimitRetry');
+    });
+
+    it('leaves rateLimitRetry unset for an HTTP write', async () => {
+      const { executor, ops } = setup();
+      ops.run.mockResolvedValue(respond({ id: 'r-1' }, 201));
+      await executor.call(call({ contractId: 'return_request', actionKey }));
+      expect(ops.run.mock.calls[0][1]).not.toHaveProperty('rateLimitRetry');
+    });
+  });
+
   describe('combinations the executor refuses before any call', () => {
     const makeshopRead = makeshopProducts.binding as ProcedureBookBinding;
     const cafe24Read = productLookup.binding as ProcedureBookBinding;
@@ -1735,29 +1905,21 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
           } as ProcedureBookBinding,
         },
       ],
-      [
-        'Cafe24 write',
-        {
-          type: 'update',
-          binding: {
-            service: 'cafe24',
-            operation: 'product_update',
-            params: { product_no: '$input.productNo' },
-            output: {},
-          } as ProcedureBookBinding,
-        },
-      ],
-      [
-        'Cafe24 claim create',
-        {
-          type: 'create',
-          binding: {
-            service: 'cafe24',
-            operation: 'returnrequests_create',
-            output: {},
-          } as ProcedureBookBinding,
-        },
-      ],
+      // 클레임 생성 operation 여섯은 상태 확인이 붙을 때까지 막는다(CLE-T-R9X1TJ). Cafe24 쓰기는 연다(REQ-SOPTOOL-046).
+      ...[...CAFE24_CLAIM_CREATE_OPERATIONS].map(
+        (operation) =>
+          [
+            `Cafe24 claim create ${operation}`,
+            {
+              type: 'create',
+              binding: {
+                service: 'cafe24',
+                operation,
+                output: {},
+              } as ProcedureBookBinding,
+            },
+          ] as [string, Partial<ProcedureBookTool>],
+      ),
     ])('%s', async (_label, overrides) => {
       const tool = makeTool({
         id: 'shop_tool',

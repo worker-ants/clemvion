@@ -141,23 +141,3 @@ export function readHttpResponseBody(
     return { ok: false };
   }
 }
-
-/**
- * `Retry-After` 를 밀리초로 바꾼다. 초 값이나 HTTP 날짜를 받는다. 읽지 못하거나 음수면 `undefined` 다.
- */
-export function parseRetryAfter(
-  value: string | undefined,
-  now: number = Date.now(),
-): number | undefined {
-  if (value === undefined) return undefined;
-  const text = value.trim();
-  if (text === '') return undefined;
-  if (/^-?\d+(\.\d+)?$/.test(text)) {
-    const ms = Math.round(Number(text) * 1000);
-    return Number.isFinite(ms) && ms >= 0 ? ms : undefined;
-  }
-  const at = Date.parse(text);
-  if (Number.isNaN(at)) return undefined;
-  const ms = at - now;
-  return ms >= 0 ? ms : undefined;
-}

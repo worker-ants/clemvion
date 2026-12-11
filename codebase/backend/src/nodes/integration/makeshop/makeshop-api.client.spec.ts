@@ -842,6 +842,24 @@ describe('MakeshopApiClient', () => {
       expect(sleepMock).toHaveBeenCalledTimes(2);
     });
 
+    // CLE-NODE-INT-COMMON-OPS 「회귀 위험과 확인」 — MakeShop 에는 429 재전송 끄기 옵션이 없다. 쓰기도 지금처럼 2번 다시 보낸다.
+    it('retries a write twice on 429 as before', async () => {
+      const integration = makeIntegration();
+      fetchMock.mockResolvedValue(
+        makeJsonResponse({}, { status: 429, headers: { 'retry-after': '1' } }),
+      );
+
+      await expect(
+        client.call(integration, {
+          method: 'POST',
+          path: 'product',
+          body: { name: 'x' },
+        }),
+      ).rejects.toBeInstanceOf(MakeshopRateLimitedError);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(sleepMock).toHaveBeenCalledTimes(2);
+    });
+
     // CLE-T-PBBFHJ — `Retry-After` 대기 중에 노드가 취소되면 대기를 다 채우지 않고 바로 `AbortError` 로 끝난다.
     // 엔진은 `AbortError` 를 받아야 노드를 cancelled 로 분류한다.
     it('ends the Retry-After wait with an AbortError when the node is cancelled mid-wait', async () => {

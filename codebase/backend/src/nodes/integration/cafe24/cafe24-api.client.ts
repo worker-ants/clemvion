@@ -17,6 +17,7 @@ import {
   isTokenRefreshAuthFailure,
 } from '../_base/token-refresh-failure.util';
 import { parseJwtExp } from '../../../modules/integrations/jwt-exp.js';
+import { parseRetryAfterHeader } from '../../../shared/utils/retry-after.js';
 import { normalizeCafe24IsoTimezone } from '../../../modules/integrations/cafe24-token-utils.js';
 import { IntegrationActionRequiredNotifier } from '../../../modules/integrations/integration-action-required-notifier.service.js';
 import {
@@ -80,6 +81,16 @@ export interface Cafe24CallOptions {
    * node run (connection tests, token refresh) — the timeout still applies.
    */
   signal?: AbortSignal;
+  /**
+   * Whether to wait and send again on 429. Defaults to `'on'` (up to
+   * `MAX_RATE_LIMIT_RETRIES` retries). With `'off'` the first 429 throws
+   * `Cafe24RateLimitedError` with `retries: 0` and `Retry-After` converted to
+   * `retryAfterMs`. The SOP tool executor passes `'off'` for Cafe24 writes so
+   * a write is never sent twice; nodes and the agent bridge leave it unset
+   * ([CLE-NODE-INT-COMMON-OPS-RESULT] 「다시 보내기」). The option survives
+   * the 401 refresh retry.
+   */
+  rateLimitRetry?: 'on' | 'off';
 }
 
 export interface Cafe24CallResult {
@@ -96,13 +107,24 @@ export interface Cafe24CallResult {
 
 export class Cafe24RateLimitedError extends Error {
   readonly code = 'CAFE24_RATE_LIMITED';
+  /**
+   * @param retryAfterMs `Retry-After` in milliseconds. Set only when the
+   *   caller turned retries off (`rateLimitRetry: 'off'`) and the header was
+   *   readable, non-negative and not in the past.
+   * @param retryDisabled The caller turned retries off, so the first 429 was
+   *   returned as is. Changes only the message.
+   */
   constructor(
     readonly retries: number,
     readonly lastRetryAfterSec: number,
     readonly mallId: string,
+    readonly retryAfterMs?: number,
+    retryDisabled = false,
   ) {
     super(
-      `Cafe24 leaky bucket exhausted after ${retries} retries (mall=${mallId})`,
+      retryDisabled
+        ? `Cafe24 rate limited; retry disabled by the caller (mall=${mallId})`
+        : `Cafe24 leaky bucket exhausted after ${retries} retries (mall=${mallId})`,
     );
     this.name = 'Cafe24RateLimitedError';
   }
@@ -1362,7 +1384,12 @@ export class Cafe24ApiClient {
       // concurrent callers sharing the same Integration don't all wake up
       // at the same instant and hammer the server in lockstep (thundering
       // herd → another 429 → another batched retry).
-      if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+      const retryOn429 = opts.rateLimitRetry !== 'off';
+      if (
+        response.status === 429 &&
+        retryOn429 &&
+        attempt < MAX_RATE_LIMIT_RETRIES
+      ) {
         const baseSec = Math.max(
           callMeta.callRemain ?? 0,
           callMeta.timeRemain ?? 0,
@@ -1386,10 +1413,16 @@ export class Cafe24ApiClient {
         );
       }
       if (response.status === 429) {
+        // 재전송을 끈 호출자는 기다릴 시간을 직접 정한다. 그래서 `Retry-After` 를 밀리초로 넘긴다
+        // ([CLE-NODE-INT-COMMON-OPS-RESULT] 「다시 보내기」). 기본 경로의 오류에는 싣지 않는다.
         throw new Cafe24RateLimitedError(
           attempt,
           Math.max(callMeta.callRemain ?? 0, callMeta.timeRemain ?? 0, 0),
           mallId,
+          retryOn429
+            ? undefined
+            : parseRetryAfterHeader(respHeaders['retry-after']),
+          !retryOn429,
         );
       }
 

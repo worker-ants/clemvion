@@ -2,6 +2,7 @@ import type { Integration } from '../../../modules/integrations/entities/integra
 import type {
   OpInvalidInput,
   OpMeta,
+  OpRateLimitRetry,
   OperationService,
 } from './integration-ops.types.js';
 
@@ -55,6 +56,8 @@ export interface ClassifiedClientError {
   response?: unknown;
   details?: Record<string, unknown>;
   unclassified?: true;
+  /** `rateLimitRetry: 'off'` 로 받은 429 의 `Retry-After`(밀리초). 실행 층이 실패 결과에 그대로 옮긴다. */
+  retryAfterMs?: number;
 }
 
 export interface ServiceAdapter<TOp extends OperationShape> {
@@ -99,11 +102,16 @@ export interface ServiceAdapter<TOp extends OperationShape> {
   checkCredentials(integration: Integration): OpProblem | null;
   /** 노드 출력 `error.details` 에 실을 쇼핑몰 식별자(`mallId` · `shopUid`). 값이 없으면 빈 객체다. */
   identityDetails(integration: Integration): Record<string, unknown>;
+  /**
+   * `rateLimitRetry` 는 Cafe24 어댑터만 클라이언트에 넘긴다. MakeShop 어댑터는 받지 않는다
+   * ([CLE-NODE-INT-COMMON-OPS-RESULT] 「다시 보내기」).
+   */
   call(
     integration: Integration,
     request: AssembledRequest,
     signal: AbortSignal | undefined,
     timeoutMs: number | undefined,
+    rateLimitRetry?: OpRateLimitRetry,
   ): Promise<ServiceResponse>;
   codeForStatus(status: number): string;
   /** 실패 응답 본문에서 상대 에러 코드 · 메시지를 꺼내 `details` 로 만든다. */

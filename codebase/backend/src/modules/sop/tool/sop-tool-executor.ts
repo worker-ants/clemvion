@@ -291,12 +291,19 @@ export class SopToolExecutor {
     const operation = isOperationBinding(binding)
       ? binding.operation
       : httpOperationLabel(binding);
+    // Cafe24 쓰기의 주 호출은 429 에 다시 보내지 않는다. 다시 보낼지는 실행 키로 다시 부르는 쪽이 정한다
+    // (`CLE-SOP-TOOL-SERVICE` 「Cafe24 쓰기 계약」). 사전 조회는 주 호출이 아니라 넘기지 않는다.
+    const cafe24MainWrite =
+      lookup === null &&
+      binding.service === 'cafe24' &&
+      (write || operationInfo?.effect === 'write');
     const ctx: OpContext = {
       nodeExecutionId: call.nodeExecutionId,
       workflowId: call.workflowId,
       nodeId: call.nodeId,
       dryRun: call.dryRun ? 'writes' : 'off',
       signal: call.signal,
+      ...(cafe24MainWrite ? { rateLimitRetry: 'off' as const } : {}),
     };
 
     let ledgerId: string | null = null;

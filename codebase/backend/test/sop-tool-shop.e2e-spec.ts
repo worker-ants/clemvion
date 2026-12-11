@@ -32,14 +32,17 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 /**
  * SOP 도구 실행기의 Cafe24 바인딩 실행을 실제 Postgres · 실제 실행 층 · 실제 Cafe24 클라이언트로 확인한다
- * (NERV Task CLE-T-FKZKNT, 스펙 CLE-SOP-TOOL-SERVICE 「Cafe24 · MakeShop」 · 「권한 범위 확인」).
+ * (NERV Task CLE-T-FKZKNT · CLE-T-99BJD3, 스펙 CLE-SOP-TOOL-SERVICE 「Cafe24 · MakeShop」 · 「권한 범위 확인」 ·
+ * 「Cafe24 쓰기 계약」, CLE-SOP-TOOL-CALL 「Cafe24 쓰기의 429」).
  *
  * 단위 스펙은 실행 층 `run` 을 가짜로 바꾼다. 그래서 다음은 여기서만 본다. 범위는 Cafe24 읽기와 권한 범위 부족,
- * MakeShop 읽기 한 건이다(MakeShop 은 권한 범위를 확인하지 않는다).
+ * Cafe24 쓰기의 429, MakeShop 읽기 한 건이다(MakeShop 은 권한 범위를 확인하지 않는다).
  *
  * - 실행기가 만든 operation 호출이 실제 Cafe24 클라이언트에서 `https://{mall}.cafe24api.com/api/v2/admin/…` 요청 하나가
  *   되고, 응답 경로의 뿌리가 그 응답 본문인지.
  * - 권한 범위가 모자란 연결이면 요청도 활동 로그도 없이 `auth`(`SOP_TOOL_SCOPE_MISSING`)로 끝나는지.
+ * - Cafe24 쓰기가 429 를 받으면 클라이언트가 기다리거나 다시 보내지 않고(요청 1건) `unavailable` 과 `retryAfterMs` 로
+ *   끝나며 호출 기록이 `not_executed` 인지. 같은 실행 키로 다시 부르면 다시 보내는지.
  *
  * Cafe24 · MakeShop 서버 대신 클라이언트의 `fetch` 를 바꿔 낀다. 토큰은 만료가 먼 값이라 갱신 요청이 나가지 않는다.
  */
@@ -48,6 +51,7 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const MALL_ID = 'sopmall';
 // 한 워크스페이스에는 쇼핑몰마다 Cafe24 연결이 하나뿐이다(유일 인덱스). 두 번째 연결은 다른 쇼핑몰로 만든다.
 const OTHER_MALL_ID = 'sopmall2';
+const WRITE_MALL_ID = 'sopmall3';
 const SHOP_UID = 'sopshop';
 
 const TOOLS = [
@@ -64,6 +68,22 @@ const TOOLS = [
       operation: 'product_get',
       params: { product_no: '$input.productNo' },
       output: { name: 'product.product_name', price: 'product.price' },
+    },
+  },
+  {
+    // 소유자 확인이 없고 클레임 생성 operation 이 아닌 Cafe24 쓰기 계약.
+    id: 'order_memo_add',
+    type: 'create',
+    access: 'public',
+    requiredRoles: [],
+    input: { orderId: { kind: 'string' }, content: { kind: 'string' } },
+    output: { memoNo: { kind: 'number' } },
+    returns: 'data',
+    binding: {
+      service: 'cafe24',
+      operation: 'order_memos_create',
+      params: { order_id: '$input.orderId', content: '$input.content' },
+      output: { memoNo: 'memo.memo_no' },
     },
   },
   {
@@ -103,6 +123,8 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
   let integrationRepo: Repository<Integration>;
   const createdIntegrationIds: string[] = [];
   const hits: FetchHit[] = [];
+  /** 주문 메모 쓰기에 차례로 돌려줄 응답. 비면 메모를 만든다. */
+  const memoReplies: Array<() => Response> = [];
 
   /** 가짜 Cafe24. 상품 7 만 있다. 다른 주소는 404 다. */
   const fakeFetch = (async (input: unknown, init?: RequestInit) => {
@@ -126,6 +148,14 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
+    }
+    if (parsed.pathname === '/api/v2/admin/orders/O-1/memos') {
+      const reply = memoReplies.shift();
+      if (reply) return reply();
+      return new Response(JSON.stringify({ memo: { memo_no: 11 } }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
     if (parsed.pathname === `/api/v1/${SHOP_UID}/product`) {
       return new Response(
@@ -348,6 +378,7 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
 
   beforeEach(() => {
     hits.length = 0;
+    memoReplies.length = 0;
   });
 
   it('looks up a product with one Cafe24 request rooted at the response body and logs one usage row', async () => {
@@ -417,6 +448,99 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
       [integrationId],
     );
     expect(row.rows[0].status).toBe('connected');
+  });
+
+  it('returns a Cafe24 write 429 after one request as unavailable, leaves it not_executed and sends again on the same key', async () => {
+    const integrationId = await insertCafe24Integration(
+      ['mall.read_order', 'mall.write_order'],
+      WRITE_MALL_ID,
+    );
+    const actionKey = {
+      executionId,
+      nodeId: 'sop-node',
+      caseId: randomUUID(),
+      pendingActionId: 'p-1',
+    };
+    const memoCall = (nodeExecutionId: string) =>
+      call(integrationId, nodeExecutionId, {
+        contractId: 'order_memo_add',
+        args: {
+          orderId: { value: 'O-1', source: 'user' },
+          content: { value: 'gift wrap', source: 'user' },
+        },
+        connections: {
+          cafe24: {
+            integrationId,
+            fromExpression: false,
+            mallId: WRITE_MALL_ID,
+          },
+        },
+        actionKey,
+      });
+    async function ledgerRows() {
+      const rows = await db.query<{ state: string; error_code: string | null }>(
+        `SELECT state, error_code FROM sop_tool_call WHERE workspace_id = $1 AND contract_id = 'order_memo_add'`,
+        [workspaceId],
+      );
+      return rows.rows;
+    }
+
+    memoReplies.push(
+      () =>
+        new Response(JSON.stringify({ error: { code: 429 } }), {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': '2',
+            'X-Cafe24-Call-Remain': '0',
+          },
+        }),
+    );
+    const first = await newNodeExecution();
+    const limited = await executor.call(memoCall(first));
+
+    expect(limited).toMatchObject({
+      ok: false,
+      errorClass: 'unavailable',
+      code: 'SOP_TOOL_UNAVAILABLE',
+      sourceCode: 'CAFE24_RATE_LIMITED',
+      retryAfterMs: 2000,
+      calls: [
+        {
+          purpose: 'main',
+          service: 'cafe24',
+          operation: 'order_memos_create',
+          outcome: 'failed',
+          status: 429,
+        },
+      ],
+    });
+    // 클라이언트가 기다렸다가 다시 보내지 않는다.
+    expect(hits).toHaveLength(1);
+    const sent = new URL(hits[0].url);
+    expect(sent.origin).toBe(`https://${WRITE_MALL_ID}.cafe24api.com`);
+    expect(sent.pathname).toBe('/api/v2/admin/orders/O-1/memos');
+    expect(hits[0].method).toBe('POST');
+    expect(await ledgerRows()).toEqual([
+      { state: 'not_executed', error_code: 'SOP_TOOL_UNAVAILABLE' },
+    ]);
+    expect(await usageRows(first)).toEqual([{ status: 'failed' }]);
+
+    // 같은 실행 키로 다시 부르면 다시 보낸다.
+    hits.length = 0;
+    const second = await newNodeExecution();
+    const sentAgain = await executor.call(memoCall(second));
+
+    expect(sentAgain).toMatchObject({
+      ok: true,
+      output: { memoNo: 11 },
+      replayed: false,
+      effect: 'create',
+    });
+    expect(hits).toHaveLength(1);
+    expect(await ledgerRows()).toEqual([
+      { state: 'succeeded', error_code: null },
+    ]);
   });
 
   it('looks up a MakeShop product with one request to the shop path and logs one usage row', async () => {

@@ -155,7 +155,7 @@ export function createCafe24Adapter(
       return mallId ? { mallId } : {};
     },
 
-    async call(integration, request, signal, timeoutMs) {
+    async call(integration, request, signal, timeoutMs, rateLimitRetry) {
       // 실행 층은 `hasClient` 를 본 뒤에만 부른다.
       if (!client) {
         throw new IntegrationError(
@@ -171,6 +171,8 @@ export function createCafe24Adapter(
         // [노드 취소](CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄) — 실행이 취소되면 요청 한도를 기다리지 않고 끊는다.
         ...(signal !== undefined ? { signal } : {}),
         ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+        // 노드 · 브리지는 넘기지 않으므로 클라이언트가 429 에 지금처럼 2번 다시 보낸다.
+        ...(rateLimitRetry === 'off' ? { rateLimitRetry } : {}),
       });
       return {
         status: result.status,
@@ -212,6 +214,9 @@ export function createCafe24Adapter(
             retries: err.retries,
             lastRetryAfterSec: err.lastRetryAfterSec,
           },
+          ...(err.retryAfterMs !== undefined
+            ? { retryAfterMs: err.retryAfterMs }
+            : {}),
         };
       }
       if (err instanceof Cafe24TransportFailedError) {
