@@ -124,6 +124,7 @@ export function useWidget() {
     submitMessage,
     clickButton,
     submitForm,
+    respondToSopCard,
     newChat,
     endConversation,
     updateProfile,
@@ -236,6 +237,20 @@ export function useWidget() {
     state,
     config,
     // I3: start 는 open() 이 자동 호출 — 외부 직접 호출 불필요. 하위 호환 목적으로 노출 유지.
-    actions: { open, close, start, submitMessage, clickButton, submitForm, newChat, endConversation, show, hide, updateProfile, sendResize },
+    actions: {
+      open,
+      close,
+      start,
+      submitMessage,
+      clickButton,
+      submitForm,
+      respondToSopCard,
+      newChat,
+      endConversation,
+      show,
+      hide,
+      updateProfile,
+      sendResize,
+    },
   };
 }

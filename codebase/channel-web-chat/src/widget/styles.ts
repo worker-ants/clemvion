@@ -36,6 +36,22 @@ export const widgetStyles = `
 .wc-error { color: #b91c1c; font-size: 13px; }
 .wc-form-row [aria-invalid="true"] { border-color: #b91c1c; }
 .wc-form-error { color: #b91c1c; font-size: 12px; margin: 0; }
+/* SOP 확인 카드(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」) — 마지막 응답 아래, 카드마다 하나. */
+.wc-sop-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; background: #fff; font-size: 13px; }
+.wc-sop-card-title { margin: 0; font-weight: 600; font-size: 14px; }
+.wc-sop-card-summary { margin: 0; color: #374151; white-space: pre-wrap; word-break: break-word; }
+.wc-sop-values { border-collapse: collapse; width: 100%; }
+.wc-sop-values th, .wc-sop-values td { border-top: 1px solid #f0f0f0; padding: 5px 4px; text-align: left; vertical-align: top; word-break: break-word; }
+.wc-sop-values th { width: 35%; font-weight: 500; color: #6b7280; }
+.wc-sop-value { white-space: pre-wrap; }
+.wc-sop-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 18px; background: #ede9fe; color: #5B4FE9; }
+.wc-sop-badge[data-kind="check"] { background: #fef3c7; color: #92400e; }
+.wc-sop-input { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+.wc-sop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wc-sop-primary, .wc-sop-secondary { border-radius: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.wc-sop-primary { background: #5B4FE9; color: #fff; border: 0; }
+.wc-sop-secondary { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+.wc-sop-primary:disabled, .wc-sop-secondary:disabled { opacity: .5; cursor: default; }
 .wc-ended { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; font-size: 14px; }
 .wc-composer { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #f0f0f0; }
 .wc-composer-input { flex: 1; border: 1px solid #d1d5db; border-radius: 18px; padding: 8px 14px; font-size: 14px; }

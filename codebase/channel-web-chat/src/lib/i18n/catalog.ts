@@ -59,6 +59,17 @@ export const WIDGET_STRINGS = deepFreeze({
     // dynamic form
     "form.selectPlaceholder": "선택",
     "form.submit": "제출",
+    // SOP 확인 카드 (CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」). 카드 문구(절차 이름 · 요약 · 값)는 노드가 만든
+    // 그대로 쓰고 버튼 · 표시만 locale 을 따른다. 편집기 카드도 같은 버튼 이름을 쓴다(CLE-NODE-SOP-EXEC).
+    "sop.cardAria": "확인 요청: {{name}}",
+    "sop.noSummary": "요약 없음",
+    "sop.aiGenerated": "AI 작성",
+    "sop.needsCheck": "확인 필요",
+    "sop.confirm": "확정",
+    "sop.cancel": "취소",
+    "sop.modify": "수정",
+    "sop.sendChanges": "변경 내용 보내기",
+    "sop.back": "돌아가기",
     // 전역 에러 (대화가 끝나는 에러 — use-widget GENERIC_ERROR_MESSAGE 가 이 값을 state 로 저장, 표시는 t 경유)
     "error.generic": "일시적인 오류로 대화를 진행할 수 없어요. 잠시 후 새 대화로 다시 시도해 주세요.",
     // 명령 실패 (대화는 이어진다 — 같은 표면에서 다시 보낸다. CLE-WEBCHAT-WIDGET 「명령 실패」)
@@ -99,6 +110,15 @@ export const WIDGET_STRINGS = deepFreeze({
     "chart.emptySeries": "(empty)",
     "form.selectPlaceholder": "Select",
     "form.submit": "Submit",
+    "sop.cardAria": "Confirmation request: {{name}}",
+    "sop.noSummary": "No summary",
+    "sop.aiGenerated": "AI-generated",
+    "sop.needsCheck": "Needs review",
+    "sop.confirm": "Confirm",
+    "sop.cancel": "Cancel",
+    "sop.modify": "Edit",
+    "sop.sendChanges": "Send changes",
+    "sop.back": "Back",
     "error.generic": "Something went wrong. Please start a new chat and try again shortly.",
     "error.commandFailed": "We couldn't process that. Please try sending it again in a moment.",
   },

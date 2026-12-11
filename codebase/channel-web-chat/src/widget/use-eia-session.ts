@@ -22,6 +22,13 @@ import { parseAiMessage, parseMessage, parseWaitingForInput } from "@/lib/eia-ev
 import { threadToMessages } from "@/lib/conversation";
 import { clearSession, loadSession, saveSession } from "@/lib/session-store";
 import {
+  buildSopCardFormData,
+  sopCardKey,
+  sopCardKeyOfFormData,
+  type SopCardDecision,
+  type SopPendingConfirmation,
+} from "@/lib/sop-prompts";
+import {
   isTextInputSurface,
   type BlockedReason,
   type PendingInteraction,
@@ -878,14 +885,19 @@ export function useEiaSession(deps: EiaSessionDeps) {
     blockForIdentity,
   ]);
 
-  /** 명령 실패를 화면에 반영한다. 필드 문구는 Form 제출에만 붙인다(REQ-WCWIDGET-041). */
+  /**
+   * 명령 실패를 화면에 반영한다. 필드 문구는 Form 제출에만 붙인다(REQ-WCWIDGET-041).
+   * SOP 카드 응답은 그릴 필드 칸이 없어 필드 문구 대신 일반 실패 안내를 보이고 그 카드의 버튼을 다시 켠다.
+   */
   const reportCommandFailure = useCallback(
     (command: InteractCommand, err: unknown, localId: string | undefined) => {
+      const sopCardKey = command.command === "submit_form" ? sopCardKeyOfFormData(command.data) : undefined;
       dispatch({
         type: "COMMAND_FAILED",
         command: command.command,
-        fieldErrors: command.command === "submit_form" ? validationFieldErrors(err) : undefined,
+        fieldErrors: command.command === "submit_form" && !sopCardKey ? validationFieldErrors(err) : undefined,
         localId,
+        sopCardKey,
       });
     },
     [dispatch],
@@ -1020,6 +1032,25 @@ export function useEiaSession(deps: EiaSessionDeps) {
       void sendCommand({ command: "submit_form", nodeId: pendingNodeId, data });
     },
     [sendCommand, pendingNodeId],
+  );
+
+  /**
+   * SOP 확인 카드 응답. EIA `submit_form` 의 `data`(WS 의 `formData`)에 누른 카드의 키 셋과 결정을 싣는다
+   * (CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」). phase 는 바꾸지 않는다. 카드가 떠 있어도 입력창은 열려 있고
+   * 다음 대기 표면이 올 때까지 그 카드의 버튼만 끈다. 서버가 남기는 `ai_user` 항목(누른 버튼 문구)이 thread 로
+   * 오므로 낙관적 말풍선은 그리지 않는다.
+   */
+  const respondToSopCard = useCallback(
+    (card: SopPendingConfirmation, decision: SopCardDecision, changes?: Record<string, unknown>) => {
+      if (!sessionRef.current) return;
+      dispatch({ type: "SOP_CARD_SENT", cardKey: sopCardKey(card) });
+      void sendCommand({
+        command: "submit_form",
+        nodeId: pendingNodeId,
+        data: buildSopCardFormData(card, decision, changes),
+      });
+    },
+    [dispatch, sendCommand, pendingNodeId],
   );
 
   /**
@@ -1393,6 +1424,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
     submitMessage,
     clickButton,
     submitForm,
+    respondToSopCard,
     newChat,
     endConversation,
     updateProfile,

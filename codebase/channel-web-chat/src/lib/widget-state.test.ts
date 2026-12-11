@@ -526,3 +526,59 @@ describe("widgetReducer — 명령 실패(COMMAND_FAILED · COMMAND_SENT)", () =
     }
   });
 });
+
+// SOP 확인 카드 응답 뒤 버튼 끄기(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」, NERV Task CLE-T-A5ENNW).
+// 보낸 카드 키를 다음 대기 표면이 올 때까지 들고 있다가 지운다. 실패하면 그 카드만 다시 켠다.
+describe("widgetReducer — SOP 카드 응답(SOP_CARD_SENT)", () => {
+  const SOP_PENDING = { type: "ai_conversation" as const, nodeId: "sop-1", config: { pendingConfirmations: [] } };
+  const awaiting: WidgetState = { ...initialState, open: true, phase: "awaiting_user_message", pending: SOP_PENDING };
+
+  it("보낸 카드 키를 더하고 phase · pending 은 그대로 둔다(입력창은 열려 있다)", () => {
+    const s = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    expect(s.sopCardsSent).toEqual(["k1"]);
+    expect(s.phase).toBe("awaiting_user_message");
+    expect(s.pending).toBe(SOP_PENDING);
+  });
+
+  it("다른 카드를 이어 보내면 둘 다 들고 · 같은 카드는 한 번만", () => {
+    let s = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k2" });
+    s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    expect(s.sopCardsSent).toEqual(["k1", "k2"]);
+  });
+
+  it.each([false, true])("다음 WAITING(keepCommandFeedback=%s)이 오면 지운다 — 같은 카드를 다시 보이면 다시 누를 수 있다", (keep) => {
+    const sent = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    const s = widgetReducer(sent, { type: "WAITING", interaction: SOP_PENDING, keepCommandFeedback: keep });
+    expect(s.sopCardsSent).toBeUndefined();
+  });
+
+  it("그 카드의 submit_form 이 실패하면 그 카드만 다시 켠다", () => {
+    let s = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k2" });
+    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", sopCardKey: "k1" });
+    expect(s.sopCardsSent).toEqual(["k2"]);
+    expect(s.commandFailed).toBe(true);
+  });
+
+  it("카드 키가 없는 실패는 보낸 카드를 그대로 둔다", () => {
+    const sent = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    const s = widgetReducer(sent, { type: "COMMAND_FAILED", command: "submit_message" });
+    expect(s.sopCardsSent).toEqual(["k1"]);
+  });
+
+  it.each<WidgetState["phase"]>(["ended", "blocked"])("%s 에서는 SOP_CARD_SENT 를 받지 않는다", (phase) => {
+    const s0: WidgetState = { ...initialState, phase };
+    expect(widgetReducer(s0, { type: "SOP_CARD_SENT", cardKey: "k1" })).toBe(s0);
+  });
+
+  it.each<[string, import("./widget-state").WidgetAction]>([
+    ["ENDED", { type: "ENDED" }],
+    ["ERROR", { type: "ERROR", message: "x" }],
+    ["NEW_CHAT", { type: "NEW_CHAT" }],
+    ["IDENTITY_CHANGED", { type: "IDENTITY_CHANGED" }],
+  ])("%s 는 보낸 카드 기록을 지운다", (_, action) => {
+    const sent = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    expect(widgetReducer(sent, action).sopCardsSent).toBeUndefined();
+  });
+});

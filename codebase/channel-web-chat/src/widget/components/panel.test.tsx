@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { Panel } from "./panel";
 import { I18nProvider } from "@/lib/i18n";
+import { sopCardKey } from "@/lib/sop-prompts";
 import type { WidgetState } from "@/lib/widget-state";
 
 // W6: panel.tsx Composer disabled 게이팅 + AI 처리 중 로딩 표시(§R6) 테스트.
@@ -22,6 +23,7 @@ const BASE_ACTIONS = {
   submitMessage: vi.fn(),
   clickButton: vi.fn(),
   submitForm: vi.fn(),
+  respondToSopCard: vi.fn(),
   newChat: vi.fn(),
   endConversation: vi.fn(),
 };
@@ -378,5 +380,88 @@ describe("Panel — 명령 실패 안내 (error.commandFailed, REQ-WCWIDGET-053)
       />,
     );
     expect(screen.getByLabelText("메시지 입력")).toHaveValue("되돌린 글");
+  });
+});
+
+describe("Panel — SOP 확인 카드 · 선택지 (CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」)", () => {
+  const CARD = {
+    caseId: "case-1",
+    actionId: "act-1",
+    version: 2,
+    procedureName: "주소 변경",
+    actionKind: "update",
+    level: "confirm",
+    summary: "배송지를 바꿉니다.",
+    values: [
+      { name: "address", label: "주소", value: "서울시", source: "user", aiGenerated: false, needsCheck: false, editable: true },
+    ],
+  };
+  const SOP_PENDING = {
+    type: "ai_conversation" as const,
+    nodeId: "sop-1",
+    config: {
+      pendingConfirmations: [CARD],
+      pendingChoices: [{ caseId: "case-2", options: [{ procedureId: "p1", label: "환불" }] }],
+    },
+  };
+
+  it("카드와 선택지를 마지막 응답 아래에 그리고 입력창은 열어 둔다", () => {
+    render(
+      <Panel
+        state={makeState({
+          messages: [{ role: "assistant", text: "이렇게 바꿀까요?", source: "live" }],
+          pending: SOP_PENDING,
+        })}
+        config={BASE_CONFIG}
+        actions={BASE_ACTIONS}
+      />,
+    );
+    const lastReply = screen.getByText("이렇게 바꿀까요?");
+    const card = screen.getByRole("group", { name: "확인 요청: 주소 변경" });
+    const choices = screen.getByRole("group", { name: "선택지" });
+    // 마지막 응답 → 카드 → 선택지 순서(문서 순서).
+    expect(lastReply.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText("메시지 입력")).not.toBeDisabled();
+  });
+
+  it("카드 버튼 → respondToSopCard(카드, decision) · 선택지 → submitMessage(문구)", () => {
+    render(<Panel state={makeState({ pending: SOP_PENDING })} config={BASE_CONFIG} actions={BASE_ACTIONS} />);
+    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+    expect(BASE_ACTIONS.respondToSopCard).toHaveBeenCalledWith(
+      expect.objectContaining({ caseId: "case-1", actionId: "act-1", version: 2 }),
+      "confirm",
+    );
+    fireEvent.click(within(screen.getByRole("group", { name: "선택지" })).getByRole("button", { name: "환불" }));
+    expect(BASE_ACTIONS.submitMessage).toHaveBeenCalledWith("환불");
+  });
+
+  it("state.sopCardsSent 에 든 카드는 버튼을 끈다", () => {
+    render(
+      <Panel
+        state={makeState({ pending: SOP_PENDING, sopCardsSent: [sopCardKey(CARD)] })}
+        config={BASE_CONFIG}
+        actions={BASE_ACTIONS}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "확정" })).toBeDisabled();
+    // 선택지는 카드 응답과 별개다 — 먼저 온 입력으로 턴이 돈다.
+    expect(screen.getByRole("button", { name: "환불" })).toBeEnabled();
+  });
+
+  it("buttons · form 표면에는 카드를 그리지 않는다", () => {
+    render(
+      <Panel
+        state={makeState({ pending: { type: "buttons", config: { buttons: [], pendingConfirmations: [CARD] } } })}
+        config={BASE_CONFIG}
+        actions={BASE_ACTIONS}
+      />,
+    );
+    expect(screen.queryByRole("group", { name: /확인 요청/ })).toBeNull();
+  });
+
+  it("대기 표면이 없으면(응답 처리 중) 카드를 그리지 않는다", () => {
+    render(<Panel state={makeState({ phase: "streaming", pending: null })} config={BASE_CONFIG} actions={BASE_ACTIONS} />);
+    expect(screen.queryByRole("group", { name: /확인 요청/ })).toBeNull();
   });
 });

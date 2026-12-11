@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useWidget } from "./use-widget";
 import { TOKEN_REFRESH_LEAD_MS } from "./use-token-refresh";
+import { sopCardKey, sopConfirmationsOf } from "@/lib/sop-prompts";
 
 /**
  * 명령(`interact`) 실패 처리 — CLE-WEBCHAT-WIDGET 「명령 실패」, CLE-WEBCHAT-SESSION REQ-WCSESS-037~040
@@ -633,5 +634,101 @@ describe("useWidget — 명령 401 은 갱신을 한 번 시도한 뒤 판정한
     expect(result.current.state.commandFailed).toBeUndefined();
     expect(result.current.state.composerDraft).toBeUndefined();
     expect(result.current.state.phase).not.toBe("ended");
+  });
+});
+
+// SOP 확인 카드 응답(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」, CLE-NODE-SOP-EXEC 「응답」, NERV Task CLE-T-A5ENNW).
+// 카드 응답은 EIA `submit_form` 이고 REST 본문 필드는 `data` 다(WS 의 `formData`). `toolCallId` 는 보내지 않는다.
+describe("useWidget — SOP 확인 카드 응답(submit_form)", () => {
+  const SOP_CARD = {
+    caseId: "case-1",
+    actionId: "act-1",
+    version: 2,
+    procedureName: "주소 변경",
+    actionKind: "update",
+    level: "confirm",
+    summary: "배송지를 바꿉니다.",
+    values: [
+      { name: "address", label: "주소", value: "서울시", source: "user", aiGenerated: false, needsCheck: false, editable: true },
+    ],
+  };
+  const SOP_SURFACE = {
+    interactionType: "ai_conversation",
+    waitingNodeId: "n-sop",
+    nodeOutput: { conversationConfig: { pendingConfirmations: [SOP_CARD] } },
+    conversationThread: { turns: [] },
+  };
+  const CARD_KEY = sopCardKey(SOP_CARD);
+
+  function cardOf(result: { current: ReturnType<typeof useWidget> }) {
+    const [card] = sopConfirmationsOf(result.current.state.pending?.config);
+    expect(card).toBeDefined();
+    return card;
+  }
+
+  it("확정 → submit_form 의 data 에 카드 키 셋과 decision · 대기 노드 ID · toolCallId 없음", async () => {
+    const { server, result } = await startAt(SOP_SURFACE);
+    act(() => result.current.actions.respondToSopCard(cardOf(result), "confirm"));
+    await waitFor(() => expect(server.commands).toHaveLength(1));
+
+    expect(server.commands[0].body).toEqual({
+      command: "submit_form",
+      nodeId: "n-sop",
+      data: { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 2 },
+    });
+    expect(JSON.stringify(server.commands[0].body)).not.toContain("toolCallId");
+    // 보낸 카드는 다음 대기 표면까지 버튼을 끈다. 입력창(대기 표면)은 그대로다.
+    expect(result.current.state.sopCardsSent).toEqual([CARD_KEY]);
+    expect(result.current.state.phase).toBe("awaiting_user_message");
+    expect(result.current.state.pending).toMatchObject({ type: "ai_conversation", nodeId: "n-sop" });
+  });
+
+  it("수정 → data.changes 에 고친 값을 싣는다", async () => {
+    const { server, result } = await startAt(SOP_SURFACE);
+    act(() => result.current.actions.respondToSopCard(cardOf(result), "modify", { address: "부산시" }));
+    await waitFor(() => expect(server.commands).toHaveLength(1));
+    expect(server.commands[0].body.data).toEqual({
+      decision: "modify",
+      caseId: "case-1",
+      actionId: "act-1",
+      version: 2,
+      changes: { address: "부산시" },
+    });
+  });
+
+  it("다음 waiting_for_input 이 오면 보낸 카드 기록을 지운다", async () => {
+    const { server, getEs, result } = await startAt(SOP_SURFACE);
+    act(() => result.current.actions.respondToSopCard(cardOf(result), "confirm"));
+    await waitFor(() => expect(server.commands).toHaveLength(1));
+    act(() => getEs()?.emit("execution.waiting_for_input", SOP_SURFACE));
+    await waitFor(() => expect(result.current.state.sopCardsSent).toBeUndefined());
+  });
+
+  it.each<[string, InteractReply]>([
+    ["5xx", { status: 500 }],
+    ["네트워크 에러", "network"],
+    [
+      "400 VALIDATION_ERROR + details",
+      {
+        status: 400,
+        body: {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "검증 실패",
+            details: [{ field: "decision", message: "값이 맞지 않아요", code: "INVALID_FIELD" }],
+          },
+        },
+      },
+    ],
+  ])("%s → 그 카드를 다시 켜고 일반 실패 안내를 보인다 · 필드 문구는 붙이지 않는다", async (_, reply) => {
+    const { server, result, endedReasons } = await startAt(SOP_SURFACE);
+    server.interactReply = reply;
+    act(() => result.current.actions.respondToSopCard(cardOf(result), "cancel"));
+
+    await waitFor(() => expect(result.current.state.commandFailed).toBe(true));
+    expect(result.current.state.sopCardsSent ?? []).not.toContain(CARD_KEY);
+    expect(result.current.state.fieldErrors).toBeUndefined();
+    expect(result.current.state.phase).toBe("awaiting_user_message");
+    expect(endedReasons).toEqual([]);
   });
 });

@@ -11,12 +11,15 @@ import { useTranslation, type WidgetTranslationKey } from "@/lib/i18n";
 import { Composer } from "./composer";
 import { DynamicForm } from "./dynamic-form";
 import { PresentationList } from "./presentations";
+import { SopPrompts, type SopCardRespond } from "./sop-card";
 
 interface PanelActions {
   close: () => void;
   submitMessage: (text: string) => void;
   clickButton: (buttonId: string) => void;
   submitForm: (data: Record<string, unknown>) => void;
+  /** SOP 확인 카드 응답(`submit_form`). */
+  respondToSopCard: SopCardRespond;
   newChat: () => void;
   endConversation: () => void;
 }
@@ -59,7 +62,7 @@ function buttonsOf(config: Record<string, unknown> | undefined): ButtonDef[] {
 
 export function Panel({ state, config, actions }: PanelProps) {
   const t = useTranslation();
-  const { messages, pending, phase, error, commandFailed, fieldErrors, composerDraft } = state;
+  const { messages, pending, phase, error, commandFailed, fieldErrors, composerDraft, sopCardsSent } = state;
   const isEnded = phase === "ended";
   const fresh = messages.length === 0;
   const welcomeSuggestions = config.welcome?.suggestions ?? config.launcher?.suggestions ?? [];
@@ -140,6 +143,17 @@ export function Panel({ state, config, actions }: PanelProps) {
             </li>
           ))}
         </ul>
+
+        {/* SOP 확인 카드 · 선택지 — 마지막 응답 아래. 텍스트 입력 표면(ai_conversation)의 conversationConfig 에
+            실린다. 카드가 떠 있어도 입력창은 열어 둔다(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」). */}
+        {pending && isTextInputSurface(pending) && (
+          <SopPrompts
+            config={pending.config}
+            sentCards={sopCardsSent}
+            onRespond={actions.respondToSopCard}
+            onChoose={actions.submitMessage}
+          />
+        )}
 
         {pending?.type === "buttons" && (
           <div className="wc-quick-actions" role="group" aria-label={t("group.choices")}>
