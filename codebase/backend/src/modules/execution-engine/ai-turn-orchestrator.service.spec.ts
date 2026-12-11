@@ -2009,7 +2009,7 @@ describe('AiTurnOrchestrator', () => {
             mockEventEmitter.emitNode,
             (c) => c[2] === 'execution.node.failed',
           );
-        const turnErrorWithTrace = (hasReply: boolean) =>
+        const turnErrorWithTrace = (hasReply: boolean, withTrace = true) =>
           attachTurnErrorOutput(
             Object.assign(new Error(ERROR_MESSAGE), { code: 'LLM_RATE_LIMIT' }),
             {
@@ -2026,14 +2026,16 @@ describe('AiTurnOrchestrator', () => {
                 meta: {},
                 port: 'error',
                 status: 'ended',
-                _sopTraceRows: [
-                  {
-                    ...FULL_ROW,
-                    type: 'error',
-                    data: { code: 'LLM_RATE_LIMIT' },
-                  },
-                  { ...FULL_ROW, type: 'node_end', caseId: null, data: {} },
-                ],
+                ...(withTrace && {
+                  _sopTraceRows: [
+                    {
+                      ...FULL_ROW,
+                      type: 'error',
+                      data: { code: 'LLM_RATE_LIMIT' },
+                    },
+                    { ...FULL_ROW, type: 'node_end', caseId: null, data: {} },
+                  ],
+                }),
               },
               hasReply,
             },
@@ -2057,6 +2059,8 @@ describe('AiTurnOrchestrator', () => {
             events: Array<{ id: number; type: string }>;
           };
           expect(payload.nodeExecutionId).toBe('ne-sop');
+          // id 41 · 42 는 마감 잠금 트랜잭션 안의 쓰기(runWrite)가 넣고 돌려준 값이다. 같은 트랜잭션에서 저장하지 않았으면
+          // 추적을 보내지 않는다.
           expect(payload.events.map((e) => [e.id, e.type])).toEqual([
             [41, 'error'],
             [42, 'node_end'],
@@ -2102,8 +2106,45 @@ describe('AiTurnOrchestrator', () => {
           await expect(
             run({ type: 'ai_message', message: '주문 취소' }),
           ).rejects.toBeInstanceOf(ExecutionCancelledError);
+          expect(aiMessageCalls()).toHaveLength(0);
           expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
           expect(nodeFailedOrder()).toBe(-1);
+        });
+
+        it('추적 기록이 없는 턴 에러는 응답만 보내고 노드 실패로 마감한다', async () => {
+          register({
+            processMultiTurnMessage: jest
+              .fn()
+              .mockRejectedValue(turnErrorWithTrace(true, false)),
+          });
+          commitFinalizeWrites();
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toThrow(ERROR_MESSAGE);
+
+          expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+          expect(aiMessageCalls()).toHaveLength(1);
+          expect(execOrder(ExecutionEventType.AI_MESSAGE)).toBeLessThan(
+            nodeFailedOrder(),
+          );
+        });
+
+        it('응답도 추적 기록도 없는 턴 에러는 아무것도 덧붙이지 않고 노드 실패로 마감한다', async () => {
+          register({
+            processMultiTurnMessage: jest
+              .fn()
+              .mockRejectedValue(turnErrorWithTrace(false, false)),
+          });
+          commitFinalizeWrites();
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toThrow(ERROR_MESSAGE);
+
+          expect(aiMessageCalls()).toHaveLength(0);
+          expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+          expect(nodeFailedOrder()).toBeGreaterThan(0);
         });
       });
 
