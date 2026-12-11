@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "f93b1b8aa608a3e00f62ceec5777968031ca8f948f60830ad5296ec2b59d166a"
+content_hash: "000b40cd1b6311a1a3786d5e27c8d73a00b03d9428e0781bf2ddae9128c3895d"
 read_as: "approved_fallback"
 task: "CLE-T-1P8H31"
 source_paths: []
-mirror_sha256: "c190d5e8c8da807f7afdeadefd4b9ab1b7051ef021e19d027dc84f7625f3f749"
-etag: "sha256-9657587c270e536b7f4ce54c15b781b9936af133fe96d84193a2885d2f7d7234"
+mirror_sha256: "e8b7b390cc77cdafc2db6bb5bf2bc9bb2576d721ee7432190adf1eb24b7eb98f"
+etag: "sha256-7c5d1cbf50ea3cfded33d123f8abfec76e2f0020b2e25cb1250a97db6b436b38"
 ---
 ## 개요
 
@@ -151,7 +151,7 @@ stateDiagram-v2
 | `template` | `{ rendered }` | 템플릿 문자열을 엔진의 표현식 해석기로 평가한 결과. `content`, `format` 은 `config` 에 있다. |
 | `ai_agent`(멀티턴) | `{ result: { messages, message, turnCount } }` | 도메인 결과는 `output.result.*` 아래에 모은다. `messages` 는 대화 누적, `turnCount` 는 지금까지 진행한 턴 수다. `maxTurns` 는 설정 전용이라 싣지 않는다. 진행률은 화면이 `config.maxTurns` 를 직접 읽는다. |
 | `information_extractor`(멀티턴) | `{ result: { messages, message, turnCount }, partial? }` | 위와 같고, 부분 수집한 추출 필드가 있으면 `output.partial.*` 에 둔다. `maxTurns` 는 싣지 않는다. |
-| `sop_agent` | `{ result: { sessionId, messages, message, turnCount, cases, principal, … } }` | 위와 같고, 요청 건 목록 `cases` 와 검증된 고객 `principal` 을 더한다. 기준은 [SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다. |
+| `sop_agent` | `{ result: { sessionId, messages, message, turnCount, cases, principal, … } }` | 위와 같고, 요청 건 목록 `cases` 와 검증된 고객 `principal` 을 더한다. 기준은 [SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다. 확인 카드가 있으면 `meta.interactionType` 은 `sop_confirmation`(`ai_conversation` 의 하위 표면)이다. 핸들러는 카드 · 선택지를 `_resumeState` 에 싣는다. 엔진이 대기를 저장 · 발행할 때 `nodeOutput.conversationConfig` 의 `pendingConfirmations` · `pendingChoices` 로 얹는다. `conversationConfig` 는 다섯 필드(`config` · `output` · `meta` · `port` · `status`) 밖의 wire 전용 키다([SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)). |
 
 ### 4.4 재개 출력의 출력 값
 
@@ -182,6 +182,8 @@ stateDiagram-v2
 | `message_received` | `{ content, role: "user" }` | `ai_agent`, `information_extractor` 멀티턴, `sop_agent`. 재개 스냅샷은 다음 턴 LLM 호출 전에 한 번 내고 노드 실행 행에도 저장한다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)다. |
 
 이 `interaction` 은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)에 자동으로 쌓인다. 뒤에 오는 AI 에이전트 노드는 대화 맥락 설정(`contextScope`)으로 이것을 자동으로 받아 쓸 수 있다.
+
+SOP 확인 카드 응답은 `presentation_user` 로 쌓이지 않는다. SOP 노드가 고른 버튼 문구(확정 · 취소 · 수정)를 `ai_user` 항목으로 스레드에 남긴다.
 
 ## Principle 5. 출력 포트 선택 모델
 

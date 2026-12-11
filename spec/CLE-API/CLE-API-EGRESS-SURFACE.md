@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "1029bf0f1eca5116bc71fdeb5ec04987563db6fc374a461c7bd48bc447dff5e5"
+content_hash: "fe16bc7381aa3c38fba93e26a50664f99bebeb66018721d67e625fae35138390"
 read_as: "approved_fallback"
 task: "CLE-T-1P8H31"
 source_paths: []
-mirror_sha256: "7560ce240226bedfe864e9de19c6c84405c24c60ca1bd6ee48b49e986e0bcd92"
-etag: "sha256-641dc7ab3f9056280711ff6712e8571b73ed4d618b2c6f418b70950a9dcd4b6a"
+mirror_sha256: "0270293969049b1a94022eb7cf514ad2d1bef8567a97bd8ab18a62966ce4b7e3"
+etag: "sha256-913346df987d5879b8feb70c8abfb36ff59f001620778dcfc3fc8090f3380d72"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 입력 대기 발행과 EIA 단발 상태 조회는 `nodeOutput.conversationConfig.{message,messages,presentations}` 로 위 §3.1·§3.2 와 **같은 AI 텍스트**를 싣는다. 이 표면이 마스킹을 우회하지 않도록 한다.
 
 - `ai-turn-orchestrator` 의 두 입력 대기 발행은 `conversationConfig` 를 `deepRedactSecrets` 로 가린다(에디터 전용 `turnDebug.llmCalls` 는 건드리지 않는다).
-- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 입력 대기 발행도 `conversationConfig` 를 같은 `deepRedactSecrets` 로 가린다(계획, 2026-12-04). 확인 카드와 선택지는 `nodeOutput.conversationConfig.pendingConfirmations` · `nodeOutput.conversationConfig.pendingChoices` 에 실려 함께 가려진다. EIA 단발 상태 조회 응답에서는 `context.nodeOutput` 아래에 같은 경로로 실리고 SSE · 알림 웹훅 `waiting_for_input` 에서도 `nodeOutput` 안에 있다. §3.8 허용 목록은 `nodeOutput` 최상위 키만 보므로 두 필드는 `conversationConfig` 키로 지난다. 새 허용 키는 없다.
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 입력 대기 발행도 `conversationConfig` 를 같은 `deepRedactSecrets` 로 가린다. 확인 카드와 선택지는 `nodeOutput.conversationConfig.pendingConfirmations` · `nodeOutput.conversationConfig.pendingChoices` 에 실려 함께 가려진다. EIA 단발 상태 조회 응답에서는 `context.nodeOutput` 아래에 같은 경로로 실리고 SSE · 알림 웹훅 `waiting_for_input` 에서도 `nodeOutput` 안에 있다. §3.8 허용 목록은 `nodeOutput` 최상위 키만 보므로 두 필드는 `conversationConfig` 키로 지난다. 새 허용 키는 없다.
 - EIA 단발 상태 조회는 세 출구(입력 대기 `nodeOutput`, 종결 `result`(COMPLETED), 종결 `error`(FAILED)) **모두**에 필드 제거와 값 마스킹을 함께 건다. `stripExternalOnlyFields` 로 디버그 전용 필드를 깊이와 무관하게 빼고 `deepRedactSecrets` 로 자격 증명 모양 값·키를 바꾼다. 종결 `error`(FAILED)는 에러 표면이라 `deepRedactErrorSecrets` 를 써서 DB 연결 문자열도 가린다(부모 §1.3, 2026-11-28).
 - REST 는 `sanitizePayloadForWs` 를 거치지 않는 경로라 둘 다 필요하다. WebSocket fanout 과 같은 필드 목록·같은 깊이 정책을 쓰는 공용 유틸을 쓴다(값 마스킹만 걸려 `llmCalls` 가 세 출구로 새던 경위는 [재제출 거부와 마스커 좌표계 문서](CLE-API-EGRESS-PIPELINE.md#llmcalls-를-strip-only-로-정한-이유) 의 2026-08-14 갱신).
 

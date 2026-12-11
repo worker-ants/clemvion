@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-COMMANDS"
 title: "WebSocket 이벤트와 명령 — 실행 제어 명령과 ack"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "5774b725b98ab5622812c8e6eb99f4ae6527fa9efe3fd7744c7b6233814f7ab9"
+content_hash: "c8cc0aaf7b9c664ee7bad86c5bf221aef16d5c79de32f773cd5e570764488aa2"
 read_as: "approved_fallback"
 task: "CLE-T-1P8H31"
 source_paths: []
-mirror_sha256: "fd8b1f9d96e92b1f17299bd10d68b05249cbf88222ed272e07399c39ab57ce6a"
-etag: "sha256-085692568b5aaa14ced224fb4a0a63511c948e8698c510b84d8aae1df559d8e9"
+mirror_sha256: "50f3582dab646f28263c7d376d760b4f77dd50e1febaf7ded324515e06388315"
+etag: "sha256-d672288aefdc00e1ca1d18cfc02308823120ae2740496e33918fb5c530f89c92"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -32,7 +32,7 @@ etag: "sha256-085692568b5aaa14ced224fb4a0a63511c948e8698c510b84d8aae1df559d8e9"
 | `execution.stop` _(비채택, REST 대체)_ | `{ executionId, force? }` | 실행 중단 요청. 정식 경로는 REST `POST /api/executions/:id/stop` |
 | `execution.continue` _(계획, 미구현)_ | `{ executionId }` | 브레이크포인트 뒤 계속([에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 의 브레이크포인트 로드맵) |
 | `execution.step` _(계획, 미구현)_ | `{ executionId }` | 노드 하나만 실행하고 다시 정지(같은 로드맵) |
-| `execution.submit_form` | `{ executionId, formData }` | Form 노드에 사용자 입력 제출. `nodeId`·`toolCallId` 는 **클라이언트가 보내는 필드가 아니다.** 대기 노드는 서버가 조회하고([큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증)), AI 에이전트 `render_form` 응답의 `toolCallId` 는 서버가 보관한 `pendingFormToolCall` 재개 상태로 맞춘다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). 외부 wire 는 이 형태를 유지하고 내부 재개 버스만 `{type:'form_submitted', formData}` 로 감싼다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
+| `execution.submit_form` | `{ executionId, formData }` | Form 노드에 사용자 입력 제출. SOP 에이전트 노드의 확인 카드 응답도 이 명령이다. `formData` 는 `{ decision, caseId, actionId, version, changes? }` 이다([SOP 에이전트 노드 — 실행과 확인 카드 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). `nodeId`·`toolCallId` 는 **클라이언트가 보내는 필드가 아니다.** 대기 노드는 서버가 조회하고([큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증)), AI 에이전트 `render_form` 응답의 `toolCallId` 는 서버가 보관한 `pendingFormToolCall` 재개 상태로 맞춘다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). 외부 wire 는 이 형태를 유지하고 내부 재개 버스만 `{type:'form_submitted', formData}` 로 감싼다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
 | `execution.click_button` | `{ executionId, nodeId?, buttonId }` | 버튼이 설정된 Presentation 노드의 버튼 클릭. `buttonId` 는 port 타입 버튼의 UUID 또는 `__continue__`(link 전용일 때 Continue 동작). `nodeId` 는 선택이다. **보내면** 발행 쪽이 실제 대기 노드와 대조하고 보내지 않으면 `executionId` 와 상태 조회만으로 대기 노드를 찾는다(프론트엔드는 보내지 않아 실제로는 쓰이지 않는다) |
 | `execution.submit_message` | `{ executionId, nodeId, message }` | AI 에이전트 멀티턴의 사용자 메시지 전송. **폼 우회**: `interactionType: 'ai_form_render'` 로 대기 중에 이 명령이 오면 서버가 `pendingFormToolCall.toolCallId` 와 맞는 `render_form` 도구의 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채우고 `pendingFormToolCall` 을 비운 뒤 일반 `ai_user` 턴을 진행한다. LLM 의 다음 추론을 자유롭게 둔다. 화면의 메시지 입력은 늘 활성이다(폼 우회 허용) |
 | `execution.end_conversation` | `{ executionId, nodeId }` | AI 에이전트 멀티턴 대화 종료 요청 |
@@ -106,7 +106,7 @@ etag: "sha256-085692568b5aaa14ced224fb4a0a63511c948e8698c510b84d8aae1df559d8e9"
 | `INVALID_BUTTON_ID` | 존재하지 않는 버튼 ID |
 | `INVALID_EXECUTION_STATE` | 실행이 기대한 상태가 아님(네 명령은 입력 대기를, `retry_last_turn` 은 `failed` 를 기대). WebSocket 전용 코드다. REST 진입점은 422 `INVALID_STATE` 로 적는다(의도한 분리) |
 | `EXECUTION_MESSAGE_TOO_LONG` | `submit_message` 메시지가 최대 길이(10000자)를 넘음. 발행 쪽 동기 검증(typed `MessageTooLongError`) |
-| `VALIDATION_ERROR` | `submit_form` 필드 검증 실패(필수, 타입, minLength·maxLength, min·max, 정규식, select·radio 선택지, `type:'file'` MIME·크기·개수). 발행 쪽 `continueExecution` 관문이 노드 설정의 필드 정의로 동기 검증한다(typed `FormValidationError`). EIA REST 의 `400 VALIDATION_ERROR` 와 같은 뜻, 같은 검증 지점이다. 실행 상태는 유지되어 다시 제출할 수 있다. ack 는 평면 `{ success:false, error, errorCode:'VALIDATION_ERROR' }` 이고 **필드별 `details[]` 가 없다.** 필드별 상세(`{field,message,code}`)는 EIA REST 경로(`400` body `error.details[]`, [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))에서만 준다. WebSocket 클라이언트는 사람용 `error` 문자열로 폼을 다시 보인다 |
+| `VALIDATION_ERROR` | `submit_form` 필드 검증 실패(필수, 타입, minLength·maxLength, min·max, 정규식, select·radio 선택지, `type:'file'` MIME·크기·개수). 발행 쪽 `continueExecution` 관문이 노드 설정의 필드 정의로 동기 검증한다(typed `FormValidationError`). EIA REST 의 `400 VALIDATION_ERROR` 와 같은 뜻, 같은 검증 지점이다. SOP 에이전트 노드에 온 `submit_form` 은 필드 정의 대신 카드 응답 형식(`decision` 세 값, `caseId` · `actionId` 문자열, `version` 정수, `changes` 객체)을 같은 관문에서 검사한다. 대기 표면이 `sop_confirmation` 이든 `ai_conversation` 이든 같다. 키가 지금 카드와 다르기만 한 응답은 거부하지 않는다. 실행 상태는 유지되어 다시 제출할 수 있다. ack 는 평면 `{ success:false, error, errorCode:'VALIDATION_ERROR' }` 이고 **필드별 `details[]` 가 없다.** 필드별 상세(`{field,message,code}`)는 EIA REST 경로(`400` body `error.details[]`, [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))에서만 준다. WebSocket 클라이언트는 사람용 `error` 문자열로 폼을 다시 보인다 |
 | `EXECUTION_INTERNAL_ERROR` | 재개 처리 중 typed `ExecutionError` 가 아닌 내부 에러(DB, 서드파티, 예기치 못한 throw). ack `error` 는 **고정 일반 문자열**이고 내부 `error.message` 는 클라이언트에 보내지 않는다(서버 로그 전용) |
 
 **큐 적재 실패**: 재개 메시지를 재개 큐에 넣지 못하면(Redis 장애 등) 네 명령은 실패 ack `{ success: false, error: 'Continuation could not be queued. Please try again.' }` 를 돌려준다. `errorCode` 는 싣지 않는다. 실행은 입력 대기 그대로다. ack 는 서버에 저장되지 않으므로 클라이언트가 같은 명령을 다시 보내면 새로 처리된다. 같은 실패를 EIA REST 는 503 `EXECUTION_ENQUEUE_FAILED` 로 알린다. 503 을 받는 요청의 범위는 [EIA 수신 API와 SSE 「명령 에러」](../CLE-IX/CLE-EIA-INBOUND.md#명령-에러) 에 있다. `retry_last_turn` 의 큐 적재 실패는 §2.4 에 있다. 진입점별 표면의 기준은 [큐 워커와 동시 실행 제한 「발행 결과와 ack 에러 표면」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-결과와-ack-에러-표면) 이다.
@@ -169,6 +169,7 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 
 - `codebase/backend/src/modules/websocket/websocket.gateway.ts` (명령 핸들러 여덟 개)
 - `codebase/frontend/src/lib/websocket/use-execution-interaction-commands.ts` (재개 명령 발신. `emitAndAwaitAckEvent` 는 ack 이벤트를 한 번 기다리는 로컬 헬퍼이고 Socket.IO 내장 `Socket#emitWithAck` 와 다르다)
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`continueExecution` 의 `submit_form` 관문 검증. SOP 카드 응답 검사는 `utils/sop-agent-engine.ts` 의 `sopCardResponseViolationOf`)
 
 ## Rationale
 
