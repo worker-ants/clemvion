@@ -695,6 +695,10 @@ function checkOutputMapping(t: ToolCheck, binding: ProcedureBookBinding): void {
  * 소유자 확인. 사전 조회 `params` 의 값 식은 모든 바인딩에서 본다. 소유자 규칙(`binding-owner-missing` ·
  * `binding-owner-path-on-write` · `binding-owner-check-invalid`)은 Cafe24 · HTTP 바인딩만 받는다. MakeShop 바인딩의
  * 소유자 확인은 1단계에서 `binding-owner-service` 가 막는다(「Cafe24 와 MakeShop」).
+ *
+ * `binding-owner-path-on-write` 는 상태를 바꾸는 계약의 바인딩에 `owner.path` 가 있으면 `access` 와 무관하게 낸다.
+ * 상태를 바꾸는 `access: owner` 계약에 `owner.check` 가 없을 때도 낸다(「쓰기 계약의 소유자는 사전 조회로만 확인한다」).
+ * 실행기도 같은 조합을 외부 호출 없이 막는다(`sop-tool-owner.ts` `findBindingConflict`).
  */
 function checkOwner(t: ToolCheck, binding: ProcedureBookBinding): void {
   const owner = binding.owner;
@@ -703,15 +707,23 @@ function checkOwner(t: ToolCheck, binding: ProcedureBookBinding): void {
   }
   if (binding.service === 'makeshop') return;
 
-  if (t.tool.access === 'owner') {
-    if (!owner) {
+  const ownerAccess = t.tool.access === 'owner';
+  if (ownerAccess && !owner) {
+    t.issues.error(
+      'binding-owner-missing',
+      t.at,
+      '소유자 확인 계약(access: owner)에 owner.path 와 owner.check 가 모두 없습니다',
+      'binding.owner',
+    );
+  } else if (owner && t.tool.type !== 'read') {
+    if (owner.path !== undefined) {
       t.issues.error(
-        'binding-owner-missing',
+        'binding-owner-path-on-write',
         t.at,
-        '소유자 확인 계약(access: owner)에 owner.path 와 owner.check 가 모두 없습니다',
+        '상태를 바꾸는 계약의 바인딩에는 owner.path 를 쓰지 못합니다. 소유자는 owner.check 사전 조회로 확인합니다',
         'binding.owner',
       );
-    } else if (t.tool.type !== 'read' && owner.check === undefined) {
+    } else if (ownerAccess && owner.check === undefined) {
       t.issues.error(
         'binding-owner-path-on-write',
         t.at,
