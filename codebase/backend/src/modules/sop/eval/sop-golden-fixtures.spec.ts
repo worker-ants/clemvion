@@ -149,6 +149,15 @@ describe('SOP 골든셋 대본', () => {
         'error',
       ]).toContain(turnEnd);
     }
+    // 확인 카드 응답(confirm · cancel)과 선택지 응답(choose). agent-demo 의 deny 는 cancel 로 바꿨다.
+    const decisions = valuesAt(scenarios, 'decision').filter(
+      (value): value is string => typeof value === 'string',
+    );
+    expect([...new Set(decisions)].sort()).toEqual([
+      'cancel',
+      'choose',
+      'confirm',
+    ]);
     for (const reason of new Set(valuesAt(scenarios, 'handoff'))) {
       expect([
         'customer_request',

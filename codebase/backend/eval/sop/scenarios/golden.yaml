@@ -5,6 +5,7 @@
 #   anchorNone → conceptNone, threadCount → caseCount, decision.thread · decision.modelId → decision.case · decision.procedureId,
 #   limits.maxActiveThreads → limits.maxActiveCases.
 # - status 는 요청 건 상태(CLE-SOP-TURN-CASE), turnEnd 는 턴 결과(CLE-SOP-TURN), handoff 는 처리 넘김 사유(CLE-SOP-TURN-HITL)다.
+# - decision 값 confirm · cancel 은 확인 카드 응답(CLE-SOP-TURN-HITL)이고 choose 는 선택지 응답이다. agent-demo 의 deny 는 cancel 로 바꿨다.
 # - clemvion 규칙에 맞춰 대본이나 기대를 바꾼 시나리오에는 `adapted.reason` 에 이유를 적었다.
 # - 시나리오 사이의 주석은 agent-demo 원문이다. 주석의 앵커 · 모델 · 스레드 · 이관은 개념 · 절차 · 요청 건 · 처리 넘김이고,
 #   ADR · 불변식 번호와 「fake」 · 「화면 재생」은 agent-demo 의 문서와 실행 방식을 가리킨다.
@@ -500,7 +501,8 @@ scenarios:
     adapted:
       reason: >-
         확인 카드를 취소한 요청 건은 clemvion 에서 cancelled 로 끝난다(CLE-SOP-TURN-CASE 상태, CLE-SOP-TURN-HITL 승인 수준 3).
-        agent-demo 는 거부한 스레드를 done 으로 끝냈다. 상태 기대만 done → cancelled 로 바꿨다
+        agent-demo 는 거부한 스레드를 done 으로 끝냈다. 상태 기대를 done → cancelled 로 바꾸고,
+        결정 값 deny 를 clemvion 카드 응답 값 cancel 로 바꿨다
     principal: kim
     turns:
       - user: 노트북이 안 켜져요
@@ -508,7 +510,7 @@ scenarios:
       - decision: { case: sym.power, decision: choose, procedureId: model.return.create }
         expect:
           cases: [{ concept: sym.power, procedure: model.return.create, status: awaiting_confirm }]
-      - decision: { case: sym.power, decision: deny }
+      - decision: { case: sym.power, decision: cancel }
         expect:
           cases: [{ concept: sym.power, status: cancelled }]
           noToolCalls: true

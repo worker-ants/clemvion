@@ -42,6 +42,7 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 | --- | --- |
 | `status` | `awaiting-confirm` · `awaiting-choice` · `blocked-on-lock` → `awaiting_confirm` · `awaiting_choice` · `blocked_on_lock`, `escalated` → `handed_off`. `asking` · `done` · `pending` 은 그대로 |
 | `turnEnd` | `awaiting-confirm` · `awaiting-choice` → `awaiting_confirm` · `awaiting_choice`, `blocked` → `blocked_on_lock`, `done` → `completed`, `escalated` → `handoff`. `asking` 은 그대로 |
+| `decision` | `deny` → `cancel`(확인 카드 응답 값). `confirm` · `choose` 는 그대로 |
 | `handoff` | `user-request` → `customer_request`, `data-unavailable` → `validation_failed`, `retry-exceeded` → `tool_failed`, `out-of-scope` → `unavailable` |
 
 시나리오 사이의 주석은 agent-demo 원문이다. 주석의 앵커 · 모델 · 스레드 · 이관은 개념 · 절차 · 요청 건 · 처리 넘김이고, ADR · 불변식 번호와 「fake」 · 「화면 재생」은 agent-demo 의 문서와 실행 방식을 가리킨다.
@@ -53,7 +54,7 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오�
 | 시나리오 | 바꾼 것 | 근거 |
 | --- | --- | --- |
 | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `high-value-return-approval` | 승인 수준에 닿은 턴을 `awaiting_confirm` 으로, 담당자 승인(`decision: approve`) 턴을 고객 확정(`decision: confirm`) 턴으로 바꿨다. 그 턴은 실행 없이 `handed_off` · `approval_required` 와 보류한 action(`pendingAction.toolContractId`)을 기대한다. 실행 결과 값 · 경로 기대는 지웠다 | `CLE-SOP-TURN-HITL` REQ-SOPTURN-037. 승인 수준 action 도 확인 카드를 먼저 보여 주고 고객이 확정하면 실행하지 않고 넘긴다 |
-| `deny-cancels` | 확인 카드를 거절한 뒤 상태 `done` → `cancelled` | `CLE-SOP-TURN-CASE`. 확인 카드 거절은 요청 건을 `cancelled` 로 끝낸다 |
+| `deny-cancels` | 결정 값 `deny` → `cancel`, 확인 카드를 취소한 뒤 상태 `done` → `cancelled` | `CLE-SOP-TURN-CASE`. 확인 카드 거절은 요청 건을 `cancelled` 로 끝낸다 |
 | `reject-other-customers-order` | 처리 넘김 사유를 `validation_failed` 로 | 값 변환 표 |
 | `role-blocks-unlock` · `demo-3b-role-escalates` | 처리 넘김 사유를 `unavailable` 로 | 값 변환 표 |
 | `tool-failure-retry-exceeded` | 처리 넘김 사유 `tool_failed`, 턴 결과 `handoff` | 값 변환 표 |
