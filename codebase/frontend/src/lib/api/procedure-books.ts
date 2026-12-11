@@ -49,6 +49,11 @@ export interface ProcedureBookListParams {
   search?: string;
 }
 
+/** 목록 쿼리 전체의 접두 키. 파라미터와 무관하게 모든 목록 캐시를 무효화할 때 쓴다. */
+export function procedureBooksListQueryPrefix() {
+  return ["procedure-books", "list"] as const;
+}
+
 /** 목록 쿼리 키. 파라미터마다 캐시를 나눈다. */
 export function procedureBooksListQueryKey(params: ProcedureBookListParams) {
   return ["procedure-books", "list", params] as const;
@@ -186,6 +191,11 @@ export type ProcedureBookExportTarget = number | "draft";
 
 export function procedureBookDetailQueryKey(id: string) {
   return ["procedure-books", "detail", id] as const;
+}
+
+/** 한 절차집의 버전 목록 전체(모든 페이지)의 접두 키. */
+export function procedureBookVersionsQueryPrefix(id: string) {
+  return ["procedure-books", "versions", id] as const;
 }
 
 export function procedureBookVersionsQueryKey(

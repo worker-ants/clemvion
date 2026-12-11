@@ -21,6 +21,7 @@ import { buildWorkspaceHref } from "@/lib/workspace/href";
 import {
   PROCEDURE_BOOK_ERROR_CODES,
   procedureBooksApi,
+  procedureBooksListQueryPrefix,
   type ProcedureBookDefinitionError,
 } from "@/lib/api/procedure-books";
 import { DefinitionErrorList } from "./definition-error-list";
@@ -94,7 +95,7 @@ function CreateBody({
     },
     onSettled: () => onBusyChange(false),
     onSuccess: (book) => {
-      void queryClient.invalidateQueries({ queryKey: ["procedure-books", "list"] });
+      void queryClient.invalidateQueries({ queryKey: procedureBooksListQueryPrefix() });
       toast.success(t("procedureBooks.create.created"));
       onOpenChange(false);
       router.push(buildWorkspaceHref(slug, `/procedure-books/${book.id}`));

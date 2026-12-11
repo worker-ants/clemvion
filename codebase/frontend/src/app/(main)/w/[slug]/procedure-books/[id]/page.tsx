@@ -1,9 +1,8 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -13,44 +12,30 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { RoleGate, useHasRole } from "@/components/auth/role-gate";
+import { RoleGate } from "@/components/auth/role-gate";
 import { ApproveDialog } from "@/components/procedure-book/approve-dialog";
 import { CheckResultsPanel } from "@/components/procedure-book/check-results-panel";
-import { readDefinition } from "@/components/procedure-book/definition-model";
 import {
   GuidesView,
   OntologyView,
   ProceduresView,
   ToolsView,
-  indexIssues,
 } from "@/components/procedure-book/definition-views";
-import { downloadBlob } from "@/components/procedure-book/download-blob";
 import { ImportDialog } from "@/components/procedure-book/import-dialog";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { readProcedureBookError } from "@/components/procedure-book/procedure-book-errors";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
+import { useProcedureBookDetail } from "@/components/procedure-book/use-procedure-book-detail";
 import { UsagesPanel } from "@/components/procedure-book/usages-panel";
-import { VersionHistoryPanel } from "@/components/procedure-book/version-history-panel";
+import { ProcedureBookVersionHistoryPanel } from "@/components/procedure-book/version-history-panel";
 import { useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
-import {
-  PROCEDURE_BOOK_ERROR_CODES,
-  procedureBookCheckQueryKey,
-  procedureBookDetailQueryKey,
-  procedureBookExportFileName,
-  procedureBookUsagesQueryKey,
-  procedureBooksApi,
-  type ProcedureBookCheckResult,
-  type ProcedureBookDetail,
-  type ProcedureBookSaveResult,
-} from "@/lib/api/procedure-books";
 
 type DetailTab =
   | "procedures"
@@ -76,95 +61,30 @@ export default function ProcedureBookDetailPage({
   const router = useRouter();
   const slug = useWorkspaceSlug();
   const locale = useLocaleStore((s) => s.locale);
-  const queryClient = useQueryClient();
-  // 검증 API 는 편집자 이상만 부를 수 있다. 뷰어에게는 검증을 돌리지 않는다.
-  const canEdit = useHasRole("editor");
   const { tab, setTab, selectIssue } = useIssueNavigation<DetailTab>("procedures");
   const [showApprove, setShowApprove] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
 
-  const detailQuery = useQuery({
-    queryKey: procedureBookDetailQueryKey(id),
-    queryFn: () => procedureBooksApi.get(id),
-  });
-  const book = detailQuery.data;
-  const revision = book?.draft.revision;
-
-  // 저장된 초안의 승인 검증. 탭 이름의 오류 · 경고 수와 항목 옆 표시에 쓴다. 초안이 바뀌면 다시 검증한다.
-  const checkQuery = useQuery({
-    queryKey: procedureBookCheckQueryKey(id, revision ?? 0),
-    queryFn: () => procedureBooksApi.check(id),
-    enabled: revision !== undefined && canEdit,
-  });
-  const usagesQuery = useQuery({
-    queryKey: procedureBookUsagesQueryKey(id),
-    queryFn: () => procedureBooksApi.usages(id),
-    enabled: !!book,
-  });
-
-  const definition = useMemo(
-    () => (book ? readDefinition(book.draft.definition) : null),
-    [book],
-  );
-  const issues = useMemo(() => indexIssues(checkQuery.data?.issues), [checkQuery.data]);
-
-  const reload = () => {
-    void queryClient.invalidateQueries({ queryKey: procedureBookDetailQueryKey(id) });
-  };
-
-  const invalidateBook = () => {
-    void queryClient.invalidateQueries({ queryKey: ["procedure-books", "list"] });
-    void queryClient.invalidateQueries({ queryKey: ["procedure-books", "versions", id] });
-  };
-
-  /** 가져오기 · 옛 버전 불러오기 응답의 새 초안과 검증 결과를 그대로 화면에 싣는다. */
-  const applySaveResult = (result: ProcedureBookSaveResult) => {
-    const { check, ...detail } = result;
-    queryClient.setQueryData<ProcedureBookDetail>(procedureBookDetailQueryKey(id), detail);
-    queryClient.setQueryData(procedureBookCheckQueryKey(id, detail.draft.revision), check);
-    invalidateBook();
-  };
-
-  const showCheckResult = (check: ProcedureBookCheckResult | undefined) => {
-    if (check && revision !== undefined) {
-      queryClient.setQueryData(procedureBookCheckQueryKey(id, revision), check);
-    }
-    setTab("check");
-  };
-
-  const exportMutation = useMutation({
-    mutationFn: async (name: string) => ({
-      blob: await procedureBooksApi.exportYaml(id, "draft"),
-      fileName: procedureBookExportFileName(name, "draft"),
-    }),
-    onSuccess: ({ blob, fileName }) => {
-      downloadBlob(blob, fileName);
-      toast.success(t("procedureBooks.detail.exported", { fileName }));
-    },
-    onError: () => toast.error(t("procedureBooks.detail.exportFailed")),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => procedureBooksApi.remove(id),
-    onSuccess: () => {
-      toast.success(t("procedureBooks.detail.deleted"));
-      setShowDelete(false);
-      queryClient.removeQueries({ queryKey: procedureBookDetailQueryKey(id) });
-      void queryClient.invalidateQueries({ queryKey: ["procedure-books", "list"] });
-      router.push(buildWorkspaceHref(slug, "/procedure-books"));
-    },
-    onError: (error) => {
-      setShowDelete(false);
-      const { code, usages } = readProcedureBookError(error);
-      if (code === PROCEDURE_BOOK_ERROR_CODES.inUse) {
-        if (usages) queryClient.setQueryData(procedureBookUsagesQueryKey(id), usages);
-        toast.error(t("procedureBooks.detail.deleteInUse", { count: usages?.length ?? 0 }));
-        setTab("usages");
-      } else {
-        toast.error(t("procedureBooks.detail.deleteFailed"));
-      }
-    },
+  const {
+    canEdit,
+    detailQuery,
+    book,
+    checkQuery,
+    usagesQuery,
+    definition,
+    issues,
+    reload,
+    invalidateBook,
+    applySaveResult,
+    showCheckResult,
+    exportMutation,
+    deleteMutation,
+  } = useProcedureBookDetail({
+    id,
+    onShowTab: setTab,
+    onDeleteSettled: () => setShowDelete(false),
+    onDeleted: () => router.push(buildWorkspaceHref(slug, "/procedure-books")),
   });
 
   if (detailQuery.isLoading) {
@@ -323,7 +243,7 @@ export default function ProcedureBookDetailPage({
           )}
         </TabsContent>
         <TabsContent value="versions">
-          <VersionHistoryPanel book={book} onRestored={applySaveResult} onReload={reload} />
+          <ProcedureBookVersionHistoryPanel book={book} onRestored={applySaveResult} onReload={reload} />
         </TabsContent>
         <TabsContent value="usages">
           <UsagesPanel
