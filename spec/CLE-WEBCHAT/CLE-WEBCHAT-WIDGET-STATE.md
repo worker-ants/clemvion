@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-STATE"
 title: "웹채팅 위젯 — 대화 상태"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "597edb1b777b88cc51c242829f5d9276eab39e48e332b08863dde6af4e53871f"
+content_hash: "1e81d885f4edb747612fd20330358607efc0fd5391677b6e7fdade90e7f60da5"
 read_as: "approved_fallback"
-task: "CLE-T-1825BB"
+task: "CLE-T-A5ENNW"
 source_paths: []
-mirror_sha256: "e636da00daddfe4c183d1e6ed61432bb1d9a528d5a9c53632399f749b23f3771"
-etag: "sha256-e88e4d03698efb64e7e014bd6d6d57a4f943c9c63fce0b42e9e1c6c5cc7b2397"
+mirror_sha256: "b5b3e3315b894fe5f5c16c7a5c19d59cced6bbdc694cf3d58ff94f4ed29e3112"
+etag: "sha256-12c7c242886efa93e42976a4169ac1090eb0741d0f8bda370099af1a1df0ba89"
 ---
 ## 개요
 
@@ -84,13 +84,13 @@ stateDiagram-v2
 | `410 Gone` | 종료로 확정한다. 위젯 세션을 지우고 `[ended]` 로 바꾼다([웹채팅 인증과 세션 요구사항](CLE-WEBCHAT-SESSION.md#요구사항)의 명령 `410` 규칙) |
 | `401` | 주기 갱신과 같은 refresh 진입점으로 갱신을 한 번 시도한다. 갱신이 `401`·`410` 으로 거부되면 종료로 확정한다. 갱신에 성공하거나 그 밖의 이유(`400`·`403`·`429`·5xx·네트워크 에러)로 실패하면 아래 공통 처리를 한다. 명령은 다시 보내지 않는다([웹채팅 인증과 세션 요구사항](CLE-WEBCHAT-SESSION.md#요구사항)의 명령 `401` 규칙) |
 | `409 STATE_MISMATCH` | 공통 처리를 하고 상태 조회 스냅샷으로 현재 표면을 다시 맞춘다. 버퍼 만료 재동기화처럼 스트림이 열려 있어도 다시 그린다. 조회가 뜬 사이 다음 명령을 보냈을 때의 처리는 [SSE 재연결](#sse-재연결)과 같다. 스냅샷이 종료 상태면 종료로 확정한다 |
-| `400 VALIDATION_ERROR`(`submit_form`) | Form 과 입력값을 그대로 두고 `details[].message` 를 그 `field` 의 입력 칸에 표시한다. `details[]` 가 없으면 공통 처리를 한다 |
+| `400 VALIDATION_ERROR`(`submit_form`) | Form 과 입력값을 그대로 두고 `details[].message` 를 그 `field` 의 입력 칸에 표시한다. `details[]` 가 없거나 SOP 확인 카드 응답이면 공통 처리를 한다. 카드는 Form 이 아니라 `details[]` 를 붙일 입력 칸이 없다([웹채팅 구조 「SOP 확인 카드와 선택지」](CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)) |
 | 그 밖(`400`·`429`·5xx·`503 EXECUTION_ENQUEUE_FAILED`·네트워크 에러) | 공통 처리 |
 
 공통 처리는 다음과 같다.
 
 - `[ended]` 로 가지 않는다. 위젯 세션과 SSE 를 유지한다.
-- 버튼·Form 표면은 그대로 남는다. 메시지 전송이 실패하면 낙관적으로 그린 사용자 말풍선을 거두고 보낸 글을 입력창에 되돌려 `awaiting_user_message` 로 돌아간다. 그 사이 SSE 로 새 응답이나 대기 표면이 왔으면 서버가 명령을 처리한 것이므로 되돌리지 않는다.
+- 버튼·Form 표면은 그대로 남는다. SOP 확인 카드는 응답이 실패한 카드의 버튼을 다시 켠다. 메시지 전송이 실패하면 낙관적으로 그린 사용자 말풍선을 거두고 보낸 글을 입력창에 되돌려 `awaiting_user_message` 로 돌아간다. 그 사이 SSE 로 새 응답이나 대기 표면이 왔으면 서버가 명령을 처리한 것이므로 되돌리지 않는다.
 - 명령 실패 안내(catalog `error.commandFailed`)를 보인다. 서버 원문은 보이지 않는다([웹채팅 보안](CLE-WEBCHAT-SECURITY.md)). 다음 명령을 보내거나 새 대기 표면을 받으면 지운다.
 - 자동으로 다시 보내지 않는다.
 
