@@ -697,7 +697,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
             .spyOn(
               (
                 service as unknown as {
-                  continuationBus: { publish: () => unknown };
+                  continuationBus: { publish: () => Promise<string> };
                 }
               ).continuationBus,
               'publish',
