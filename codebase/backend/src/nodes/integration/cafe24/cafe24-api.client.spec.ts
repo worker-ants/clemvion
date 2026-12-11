@@ -875,7 +875,7 @@ describe('Cafe24ApiClient', () => {
             body: { content: 'hello' },
             ...(rateLimitRetry !== undefined ? { rateLimitRetry } : {}),
           })
-          .catch((e: unknown) => e);
+          .catch((err_: unknown) => err_);
 
         expect(err).toBeInstanceOf(Cafe24RateLimitedError);
         expect((err as Cafe24RateLimitedError).retries).toBe(2);
@@ -912,7 +912,7 @@ describe('Cafe24ApiClient', () => {
             body: { content: 'hello' },
             rateLimitRetry: 'off',
           })
-          .catch((e: unknown) => e);
+          .catch((err_: unknown) => err_);
         expect(err).toBeInstanceOf(Cafe24RateLimitedError);
         return err as Cafe24RateLimitedError;
       }
@@ -985,7 +985,7 @@ describe('Cafe24ApiClient', () => {
             body: { content: 'hello' },
             rateLimitRetry: 'off',
           })
-          .catch((e: unknown) => e);
+          .catch((err_: unknown) => err_);
 
         expect(refreshed).toHaveBeenCalled();
         expect(err).toBeInstanceOf(Cafe24RateLimitedError);
