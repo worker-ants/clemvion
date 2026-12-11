@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "3b7e8e5f6927aac17dcb0626cc29df01a5c0ce69f9b3609b1d800ce733ce44f7"
+content_hash: "dedf27703697b006c9c1d3a6b7a96f5ea490019429a152dcecaae34c16630050"
 read_as: "approved_fallback"
 task: "CLE-T-610C0P"
 source_paths: []
-mirror_sha256: "696e0b8f8449f5786f9351d2c11dee292adba80c1a60bea8544f3699b0a5d151"
-etag: "sha256-c10dc6621a36616234ae1ca7b660233fc20ec16c966e31f17502e30a2a087e15"
+mirror_sha256: "be4052a47326470d86c7a0b32aa17996c06d62718cb8c9a06b2fa9fcdf48dcb6"
+etag: "sha256-6fc3ca39288fabe4a8780cf0f07693709a5b75e98c73341792a348e291eb5963"
 ---
-> 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 구현. 설정 화면의 절차집 편집 링크는 미구현)
+> 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
 ## 개요
 
@@ -128,7 +128,7 @@ etag: "sha256-c10dc6621a36616234ae1ca7b660233fc20ec16c966e31f17502e30a2a087e15"
 
 | 묶음 | 내용 |
 | --- | --- |
-| 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 편집 화면으로 가는 링크를 둔다(미구현) |
+| 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 화면으로 가는 링크를 새 탭으로 연다. 저장된 절차집을 찾을 수 없으면 링크를 숨긴다 |
 | 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop 이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 그 연결 칸 아래에 operation 목록과 함께 경고를 보인다 |
 | 모델 | 판단용 모델 설정 · 모델, 응답 작성용 모델 설정 · 모델. 응답 작성용 아래에 「비우면 판단용 모델로 답변을 써요」를 보인다 |
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
@@ -139,7 +139,7 @@ etag: "sha256-c10dc6621a36616234ae1ca7b660233fc20ec16c966e31f17502e30a2a087e15"
 - 절차집을 고르지 않았으면 연결 묶음에 「절차집을 고르면 필요한 연결이 보여요」를, 최신 승인 버전의 `services` 가 비었으면 「이 절차집은 연결이 필요 없어요」를 보인다.
 - 저장된 절차집이 목록에 없으면(지워졌거나 볼 수 없다) 선택 칸에 「{저장된 이름} (찾을 수 없음)」을 보이고 연결 묶음에 「절차집을 찾을 수 없어서 필요한 연결을 알 수 없어요」를 보인다. 저장된 이름이 없으면 ID 앞 8자를 쓴다.
 - 절차집을 고르면 `procedureBookName` 을 함께 저장하고 절차집을 비우면 지운다.
-- 절차집 편집 화면 링크는 [절차집 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md)이 생길 때 붙인다(미구현).
+- 절차집 링크는 [절차집 상세 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md#상세)으로 간다.
 - 권한 부족 경고는 그래프 경고 `sop_agent:connection-permission` 이다. 편집기의 백엔드 전용 경고([그래프 경고 규칙 「편집기의 백엔드 전용 경고 표시」](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시))에 이 노드의 그 경고가 있으면 `params.service` 의 연결 칸 아래에 보인다. 문구는 그 규칙의 경고 문구이고 operation 목록(`params.operations`)이 들어간다.
 - 패널에서 그 연결 칸을 다른 통합으로 바꾸면 `변경 저장` 전이어도 경고를 숨긴다. 경고는 판정한 연결 기준이라 새 연결에는 맞지 않는다. 변경을 적용하고 워크플로우를 저장하면 새 연결로 다시 판정한다.
 - 권한 부족 경고를 뺀 나머지 그래프 경고 세 종(`sop_agent:book-not-approved` · `sop_agent:connection-missing` · `sop_agent:member-source-mismatch`)은 설정 패널에 따로 보이지 않고 캔버스 노드 배지에 보인다.

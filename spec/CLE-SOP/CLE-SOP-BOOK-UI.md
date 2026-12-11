@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "9532324af5fe8e9fd2c08dbbe00e467dd1764fb17e1426c3989daf5a0df3054c"
+content_hash: "06e8d0b52096cf27ec155a0e2402738fbc8d87640fc55fab8bdd560001b1ff02"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "7d15db1b6f054b87c7c4baf8747446ae5b701e24b0b38b0d98e2e5bb9f9e6b51"
-etag: "sha256-952957bf8c657901c299b1177ead9723362d8e49d146dd24944e536097a9999d"
+mirror_sha256: "b47cbdf7122214e37b6566fca478dca94071f95a4ab4ee7c052262d0a7052af5"
+etag: "sha256-8915a7c34c7fa92f46d49ac442b3a73944de2db2bfcb2adc3787796d2f8710df"
 ---
 ## 개요
 
@@ -104,6 +104,7 @@ etag: "sha256-952957bf8c657901c299b1177ead9723362d8e49d146dd24944e536097a9999d"
 
 - 「검증」 버튼은 저장하지 않은 변경까지 담은 지금 편집 내용을 검증 API 로 보낸다.
 - 결과는 「오류」와 「경고」로 나누고 그 안에서 대상 종류로 묶는다. 항목을 누르면 그 대상의 편집 위치로 옮긴다. `path` 가 있으면 그 필드에 초점을 둔다.
+- 검증 API 는 편집자 이상만 부를 수 있다. 뷰어에게는 「검증」 버튼을 보이지 않고 이 탭에 결과 대신 편집자 이상이 검증을 돌릴 수 있다는 안내를 보인다.
 
 ### 승인 대화상자
 
@@ -245,6 +246,17 @@ etag: "sha256-952957bf8c657901c299b1177ead9723362d8e49d146dd24944e536097a9999d"
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패했다. 같은 요청을 다시 보낼 수 있다 |
 
 새 `PROCEDURE_BOOK_*` 코드는 [에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 올린다. `MODEL_CONFIG_NOT_FOUND` 는 이미 있는 코드다.
+
+## 구현 위치
+
+- `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx`: 목록(이름 검색 · 정렬 · 페이지 · 새 절차집)
+- `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 삭제)
+- `codebase/frontend/src/components/procedure-book/**`: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자
+- `codebase/frontend/src/lib/api/procedure-books.ts`: 절차집 API 클라이언트
+- `codebase/frontend/src/lib/i18n/dict/ko/procedureBooks.ts` · `codebase/frontend/src/lib/i18n/dict/en/procedureBooks.ts`: 화면 문구
+- `codebase/frontend/e2e/procedure-books/procedure-book-lifecycle.spec.ts`: 가져오기 → 검증 → 승인 → 버전 이력 e2e
+- 서버 API 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에 있다.
+- 아직 없는 것: 탭 안의 편집 폼과 저장(저장 충돌 대화상자 · 떠날 때 확인 포함), ID 필드 드롭다운, 바인딩 편집기, 템플릿으로 만들기. 지금 탭은 정의를 읽기 전용으로 보인다.
 
 ## Rationale
 
