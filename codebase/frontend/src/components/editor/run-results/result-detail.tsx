@@ -32,6 +32,7 @@ import { DynamicFormUI } from "./dynamic-form-ui";
 import { ButtonBar } from "./button-bar";
 import { ConversationInspector } from "./conversation-inspector";
 import { BackgroundRunSection } from "./background-run-section";
+import { SopTraceTab } from "./sop-trace/sop-trace-tab";
 import { parseHistoryMessages } from "./conversation-utils";
 import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
 import { formatDate } from "@/lib/utils/date";
@@ -165,7 +166,8 @@ type DetailTab =
   | "request"
   | "config"
   | "references"
-  | "error";
+  | "error"
+  | "sop_trace";
 
 const AI_NODE_TYPES = new Set([
   "ai_agent",
@@ -205,6 +207,8 @@ interface NodeDetailTabsProps {
   scrollKey: number;
   /** 미리 계산된 AI 메타데이터 — Preview chip 과 References 탭이 동일 객체 공유. */
   aiMetadata: AiMetadata | null;
+  /** 「절차 추적」 탭이 조회 API 를 부를 실행 ID. 없으면 탭은 WebSocket 으로 받은 이벤트만 보인다. */
+  executionId?: string | null;
 }
 
 function NodeDetailTabs({
@@ -218,6 +222,7 @@ function NodeDetailTabs({
   highlightTurnIndex,
   scrollKey,
   aiMetadata,
+  executionId = null,
 }: NodeDetailTabsProps) {
   const t = useT();
   const isPresentation = result.nodeCategory === "presentation";
@@ -281,6 +286,12 @@ function NodeDetailTabs({
     { id: "port", label: t("editor.runResults.tabPort"), show: hasPort },
     { id: "status", label: t("editor.runResults.tabStatus"), show: hasStatus },
     { id: "error", label: t("editor.runResults.tabError"), show: !messageLevel && !!result.error },
+    // CLE-NODE-SOP-OUTPUT 「절차 추적 탭」 — sop_agent 노드 실행의 노드 수준에서만 보인다.
+    {
+      id: "sop_trace",
+      label: t("editor.runResults.tabSopTrace"),
+      show: !messageLevel && result.nodeType === "sop_agent",
+    },
   ];
   const visibleIds = new Set(
     detailTabs.filter((t) => t.show).map((t) => t.id),
@@ -433,6 +444,13 @@ function NodeDetailTabs({
         )}
         {effectiveActiveTab === "error" && (
           <JsonContent data={result.error} />
+        )}
+        {effectiveActiveTab === "sop_trace" && (
+          <SopTraceTab
+            executionId={executionId}
+            result={result}
+            conversationMessages={conversationMessages}
+          />
         )}
       </div>
     </>
@@ -1255,6 +1273,7 @@ export function ResultDetail({
             highlightTurnIndex={highlightTurnIndex}
             scrollKey={scrollKey}
             aiMetadata={aiMetadata}
+            executionId={executionId}
           />
         ) : (
           <div className="h-full overflow-y-auto p-3">

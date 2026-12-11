@@ -38,6 +38,8 @@ import {
   sanitizeUuid,
 } from "./execution-event-payload";
 import { assertNever } from "@/lib/utils/exhaustive";
+import { sopTraceEventsFromPayload } from "@/lib/sop-trace/sop-trace-events";
+import { useSopTraceStore } from "../stores/sop-trace-store";
 import { useT } from "@/lib/i18n";
 
 interface UseExecutionEventsOptions {
@@ -1014,6 +1016,19 @@ export function useExecutionEvents({
     bind("connect", onConnect);
     bind("disconnect", onDisconnect);
 
+    // SOP 절차 추적 묶음(`execution.sop_trace`). 턴 하나의 이벤트를 「절차 추적」 탭 store 에 덧붙이고
+    // 겹친 이벤트 ID 는 store 가 버린다(CLE-NODE-SOP-OUTPUT 「절차 추적 탭」 「데이터」). 실행 store 는
+    // 바꾸지 않는다. 싱글턴 소켓이라 다른 실행의 묶음도 올 수 있어 executionId 로 거른다. 훅 인스턴스마다
+    // 다른 참조라 한 인스턴스의 cleanup 이 다른 인스턴스의 리스너를 떼지 않는다.
+    const handleSopTrace = (data: unknown) => {
+      if (disposed) return;
+      if (asRecord(data)?.executionId !== executionId) return;
+      const events = sopTraceEventsFromPayload(data);
+      if (events.length > 0) {
+        useSopTraceStore.getState().append(executionId, events);
+      }
+    };
+
     // 이 실행의 이벤트 이름 → 상태 핸들러 표. 한 표로 (1) 상태 핸들러를 달고 (2) 같은
     // 이벤트에 실시간 수신 표시 핸들러를 달고 (3) cleanup 에서 함께 뗀다. 이벤트를 더할
     // 때 이 표만 고치면 상태 반영과 폴링 해제 신호가 같이 따라온다.
@@ -1035,6 +1050,7 @@ export function useExecutionEvents({
       ["execution.node.failed", handleNodeFailed],
       ["execution.node.skipped", handleNodeSkipped],
       ["execution.node.cancelled", handleNodeCancelled],
+      ["execution.sop_trace", handleSopTrace],
     ];
 
     // Bind execution events BEFORE subscribing
@@ -1064,6 +1080,9 @@ export function useExecutionEvents({
       // 세지 않는다. 세면 이 실행의 폴링 대체가 켜지지 않는다.
       if (!isSnapshotFor(payload, executionId)) return;
       applyExecutionSnapshot(payload?.execution, isDisposed);
+      // 구독 · 재구독마다 스냅샷이 온다. 끊긴 사이 놓친 SOP 추적 이벤트를 「절차 추적」 탭이 지금 가진
+      // 마지막 ID 뒤로 다시 읽게 한다(CLE-SOP-EVAL-TRACE 「실시간 전달」).
+      useSopTraceStore.getState().requestResync(executionId);
       // WS 로 스냅샷을 받았다 = 실시간 흐름이 살아 있다. 같은 상태로 되풀이 갱신해도 React 가
       // bail-out 한다. REST 폴링의 applyExecutionSnapshot 은 이 신호를 내지 않는다(대체 경로).
       signal("received");
