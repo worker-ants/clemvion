@@ -288,6 +288,7 @@ describe("SopTraceTab", () => {
     await act(async () => {
       useSopTraceStore.getState().append(EXEC, turn2.slice(4));
     });
+    // 덧붙임으로 다시 그려진 뒤 effect 가 돌 틈을 준다. 그 사이 새 보충 읽기가 나가면 아래 단언이 잡는다.
     await act(async () => {});
     expect(listAll).toHaveBeenCalledTimes(3);
   });

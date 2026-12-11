@@ -85,9 +85,11 @@ describe("EventLine", () => {
   });
 
   it.each(ROWS.map((r) => [r.name, r.event] as const))(
-    "%s 의 data 가 비어도 던지지 않는다",
+    "%s 의 data 가 비어도 undefined · NaN · [object Object] 를 보이지 않는다",
     (_name, e) => {
-      expect(() => render(<EventLine t={t} event={{ ...e, data: {} }} />)).not.toThrow();
+      const { container } = render(<EventLine t={t} event={{ ...e, data: {} }} />);
+      const out = container.textContent ?? "";
+      expect(out).not.toMatch(/undefined|NaN|\[object Object\]/);
     },
   );
 });
