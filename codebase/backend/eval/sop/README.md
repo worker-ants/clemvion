@@ -30,6 +30,8 @@ pnpm --filter backend test -- sop-golden
 
 `sop-golden.spec.ts` 가 `recordings/golden.json` 으로 56개를 재생한다. 기록할 때 통과하지 못한 시나리오가 있거나, 기록에 없는 판단 호출이 나오거나, 판정이 하나라도 틀리면 실패한다(REQ-SOPEVAL-016). 실제 모델은 부르지 않는다. backend 단위 테스트와 CI 잡 `sop-golden`(`.github/workflows/sop-golden.yml`)이 같은 명령을 돈다.
 
+jest 는 이 인자를 테스트 파일의 절대 경로에 맞춰 본다. 저장소 경로에 `sop-golden` 이 들어 있으면(작업 트리 이름 등) 모든 테스트가 걸리므로 그때는 `pnpm --filter backend test -- eval/sop-golden` 으로 돌린다.
+
 첫 기록 전에는 `sop-golden.spec.ts` 의 `AWAITING_FIRST_RECORDING` 에 첫 기록 Task 키(`CLE-T-3K3KYV`)를 둔다. 기록 파일이 없고 이 표시가 있으면 재생을 건너뛰고(`it.todo`) 통과한다. 그래서 기록이 없는 동안에도 backend 단위 테스트와 `sop-golden` 잡이 main 을 실패로 만들지 않는다. 첫 기록을 커밋할 때 이 값을 `null` 로 바꾼다. 기록 파일이 있는데 표시가 남았거나 표시 없이 기록 파일이 없으면 실패한다.
 
 ### 기록
