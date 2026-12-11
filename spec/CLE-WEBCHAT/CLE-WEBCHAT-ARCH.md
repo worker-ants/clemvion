@@ -2,21 +2,21 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "6f212a1d93a542d6d034c683c37ddc4d6c050ac3ae3e06f31d6279c7e17df611"
+content_hash: "8a188ee6218f7ecf6c3ab4f692e19fefc9809ffdfa74fbdd5b1cb75516b3669d"
 read_as: "approved_fallback"
-task: "CLE-T-1825BB"
+task: "CLE-T-746E1B"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "90c2fd847641fab103a93f3ab3f7b64e9500e6d3f16a9ba62cb8f7e5ed9407c5"
-etag: "sha256-14745152cc26cc6299fe4f63d272401b6a2da7c3157ae3d7b8d1589630bf26c3"
+mirror_sha256: "df32b8a47d6c2609da4032cb6fc1d6d591f5a47f91e25e1ed84429fc4c2f2c75"
+etag: "sha256-0c355a53187867458093b8c5abd9e591559808e4684703354174ecde4f3d8be6"
 ---
-> 구현 상태: 구현됨(SOP 확인 카드 · 선택지 표시는 예정) · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (R4·R6 의 배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -85,7 +85,7 @@ flowchart TB
 | 토큰 갱신 | `POST .../refresh-token` (실행 단위 토큰) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 
 - 위젯은 EIA 인바운드 인터랙션(REST+SSE)만 쓴다. [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md)은 쓰지 않고 SSE 를 항상 연다.
-- 마지막 턴 재시도(`retry_last_turn`)는 지원하지 않는다. EIA 외부 표면에 노출되지 않는 내부 UI 전용 명령이다(원본: EIA-IN-02). 위젯 v1 의 AI 턴 재시도 버튼은 비목표다.
+- 마지막 턴 재시도(`retry_last_turn`)는 지원하지 않는다. EIA 외부 표면에 노출되지 않는 내부 UI 전용 명령이다. 위젯 v1 의 AI 턴 재시도 버튼은 비목표다.
 - **SSE wire 필드 이름**: SSE 스트림은 내부 fanout 이벤트 봉투를 그대로 보낸다. 프론트엔드 WebSocket store 와 같은 형식이다. 그래서 `waiting_for_input` 은 `node.id`·`context.*` 가 아니라 다음 필드로 도착한다.
   - 대기 노드 ID(`waitingNodeId`). `submit_message` 의 `nodeId` 로 그대로 쓴다.
   - 최상위 `interactionType`.
@@ -99,7 +99,8 @@ flowchart TB
 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)가 정한다.
 
 - **확인 카드**(`pendingConfirmations`): 마지막 응답 아래에 카드마다 절차 이름, 요약, 값 표를 그린다. AI 가 만든 값(`aiGenerated`)과 확인이 필요한 값(`needsCheck`)에 표시를 붙인다. 카드가 여럿이면 받은 순서대로 그린다.
-- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 응답은 `submit_form` 이고 `formData` 는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)이 정한다. 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다.
+- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)이 정한다. 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다. 키가 지금 카드와 다른 응답(옛 카드의 응답 등)에도 서버는 지금 카드를 새 `waiting_for_input` 으로 다시 보이므로([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)) 버튼이 꺼진 채 남지 않는다.
+- **응답 실패**: 카드 응답이 실패하면 그 카드의 버튼을 다시 켜고 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)의 공통 처리를 한다. 카드는 Form 이 아니므로 `400 VALIDATION_ERROR` 의 `details[]` 를 입력 칸에 붙이지 않는다.
 - **선택지**(`pendingChoices`): 마지막 응답 아래에 문구 버튼으로 그린다. 누르면 그 문구를 보통 메시지(`submit_message`)로 보낸다.
 - 카드나 선택지가 떠 있어도 메시지 입력은 열어 둔다. 고객이 쓴 메시지는 보통 턴으로 처리된다.
 - 카드 문구는 노드가 만든 합쇼체 문장을 그대로 쓴다. 버튼 이름은 위젯이 그리는 문구라 다른 위젯 문구처럼 `locale` 을 따른다.
