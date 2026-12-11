@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
 content_hash: "ccecf5003156a8c352e756edd1b8c4f3c0222c29c4d9d5a407f82525133f3df1"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-1P8H31"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "3b3cd406fd7e4c8930876064e556542c04bca5b3cac558901fbad191cb568778"
-etag: "sha256-de0ad6a7191d1264baae197d62dea280fcb3541ec4544c5e7fe51b93a54c094a"
+mirror_sha256: "165c8890fe792b189ca4e49f652308ae284662e05c7702ae028f28f1b9e32265"
+etag: "sha256-d57c0204c7289668bb09fb4223ece4d13725c049d3a063a0a728150aaf250963"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

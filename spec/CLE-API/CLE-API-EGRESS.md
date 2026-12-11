@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
 content_hash: "99f46fcad328517d23db6520b6ce95232d9cf1f710aa226b2ac7aa3ff72efef7"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-1P8H31"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "9a9dfa402d2a6d4c300f65f2dbdc1e108c37e64c48fe7e2ebb81b9b8d2d29720"
-etag: "sha256-5c5dcc97d87b32b1f5cec586746aa22270e2b8cc45b894601adad965ce595112"
+mirror_sha256: "35d5ee3740693366b126abf29c199245bba6360767a3e0b0542f22cf7a701b21"
+etag: "sha256-9e8a9821cd3a940aff010ec4486d9589d323b78c3ec1d6a23db942080fd92a51"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

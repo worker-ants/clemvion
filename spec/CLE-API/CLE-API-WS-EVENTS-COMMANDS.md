@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
 content_hash: "5774b725b98ab5622812c8e6eb99f4ae6527fa9efe3fd7744c7b6233814f7ab9"
 read_as: "approved_fallback"
-task: "CLE-T-F7PNB8"
+task: "CLE-T-1P8H31"
 source_paths: []
-mirror_sha256: "54f63a0ecf0c503daa3d2a90c4a71cad5af0bd0d7d0294a454e53170d4f5afe4"
-etag: "sha256-865a4c73da0c14647c5f56f021e93fd5dbc52e277c7d294723c6b30700b074fa"
+mirror_sha256: "fd8b1f9d96e92b1f17299bd10d68b05249cbf88222ed272e07399c39ab57ce6a"
+etag: "sha256-085692568b5aaa14ced224fb4a0a63511c948e8698c510b84d8aae1df559d8e9"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
