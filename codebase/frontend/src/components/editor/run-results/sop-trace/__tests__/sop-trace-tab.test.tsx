@@ -261,6 +261,7 @@ describe("SopTraceTab", () => {
     });
     expect(useSopTraceStore.getState().eventsByExecution[EXEC] ?? []).toHaveLength(0);
     expect(screen.queryByTestId("sop-trace-turn-1")).toBeNull();
+    expect(useSopTraceStore.getState().eventsByExecution["exec-2"] ?? []).toHaveLength(0);
   });
 
   it("보충 요청마다 그때의 마지막 id 로 afterId 를 갱신하고 같은 차수는 다시 읽지 않는다", async () => {
@@ -284,9 +285,10 @@ describe("SopTraceTab", () => {
     expect(listAll).toHaveBeenLastCalledWith(EXEC, { sessionId: SESSION, afterId: 9 });
 
     // 이벤트만 더해져 다시 그려져도 새 보충 읽기는 없다.
-    act(() => {
+    await act(async () => {
       useSopTraceStore.getState().append(EXEC, turn2.slice(4));
     });
+    await act(async () => {});
     expect(listAll).toHaveBeenCalledTimes(3);
   });
 
