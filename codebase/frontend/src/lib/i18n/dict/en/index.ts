@@ -18,6 +18,7 @@ import { integrations } from "./integrations";
 import { cafe24Catalog } from "./cafe24Catalog";
 import { makeshopCatalog } from "./makeshopCatalog";
 import { knowledgeBases } from "./knowledgeBases";
+import { procedureBooks } from "./procedureBooks";
 import { models } from "./models";
 import { llmConfigs } from "./llmConfigs";
 import { rerankConfigs } from "./rerankConfigs";
@@ -51,6 +52,7 @@ export const en: Dict = {
   cafe24Catalog,
   makeshopCatalog,
   knowledgeBases,
+  procedureBooks,
   models,
   llmConfigs,
   rerankConfigs,

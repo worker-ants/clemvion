@@ -250,6 +250,23 @@ describe("SopAgentConfig — 절차집 묶음", () => {
     ).toBeInTheDocument();
   });
 
+  it("고른 절차집을 절차집 화면에서 새 탭으로 여는 링크를 보여요", async () => {
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+
+    const link = await screen.findByRole("link", { name: "절차집 화면에서 열기" });
+    expect(link.getAttribute("href")).toBe("/w/acme/procedure-books/book-cs");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+
+  it("절차집을 고르지 않았거나 찾을 수 없으면 편집 링크를 숨겨요", async () => {
+    renderPanel({ procedureBookId: "gone", procedureBookName: "Old book" });
+    await bookSelect();
+
+    expect(
+      screen.queryByRole("link", { name: "절차집 화면에서 열기" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("승인된 버전이 없으면 그렇다고 알리고 연결 묶음은 승인을 안내해요", async () => {
     renderPanel({
       procedureBookId: "book-draft",

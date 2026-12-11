@@ -125,6 +125,7 @@ describe("Sidebar — nav href 생성 (워크스페이스 스코프 예외)", ()
     expect(navHref("sidebar.dashboard")).toBe("/w/team-a/dashboard");
     expect(navHref("sidebar.workflows")).toBe("/w/team-a/workflows");
     expect(navHref("sidebar.agentMemory")).toBe("/w/team-a/agent-memory");
+    expect(navHref("sidebar.procedureBooks")).toBe("/w/team-a/procedure-books");
   });
 
   it("어떤 nav 링크도 /w/<slug>/docs 형태를 만들지 않는다", async () => {

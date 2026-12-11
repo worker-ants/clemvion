@@ -8,6 +8,7 @@ export const sidebar: Dict["sidebar"] = {
   webChat: "Web Chat",
   integration: "Integration",
   knowledgeBase: "Knowledge Base",
+  procedureBooks: "Procedure Books",
   models: "Model Settings",
   llmConfig: "LLM Config",
   reranker: "Reranking",

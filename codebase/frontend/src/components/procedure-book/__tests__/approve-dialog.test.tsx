@@ -1,0 +1,204 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useLocaleStore } from "@/lib/stores/locale-store";
+import {
+  apiError,
+  BOOK_ID,
+  CHECK_WARNINGS_ONLY,
+  CHECK_WITH_ISSUES,
+  createWrapper,
+  makeBook,
+} from "./procedure-book-fixtures";
+
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ slug: "team-1" }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+const toastSuccess = vi.fn();
+const toastError = vi.fn();
+vi.mock("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccess(...args),
+    error: (...args: unknown[]) => toastError(...args),
+  },
+}));
+
+const checkMock = vi.fn();
+const usagesMock = vi.fn();
+const approveMock = vi.fn();
+vi.mock("@/lib/api/procedure-books", async (importActual) => {
+  const actual = await importActual<typeof import("@/lib/api/procedure-books")>();
+  return {
+    ...actual,
+    procedureBooksApi: {
+      ...actual.procedureBooksApi,
+      check: (...args: unknown[]) => checkMock(...args),
+      usages: (...args: unknown[]) => usagesMock(...args),
+      approve: (...args: unknown[]) => approveMock(...args),
+    },
+  };
+});
+
+import { ApproveDialog } from "../approve-dialog";
+
+type Props = Parameters<typeof ApproveDialog>[0];
+
+async function renderDialog(overrides: Partial<Props> = {}) {
+  const props: Props = {
+    open: true,
+    onOpenChange: vi.fn(),
+    book: makeBook(),
+    onApproved: vi.fn(),
+    onCheckFailed: vi.fn(),
+    onReload: vi.fn(),
+    ...overrides,
+  };
+  await act(async () => {
+    render(<ApproveDialog {...props} />, { wrapper: createWrapper() });
+  });
+  return props;
+}
+
+describe("ApproveDialog", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useLocaleStore.setState({ locale: "en" });
+    checkMock.mockResolvedValue(CHECK_WARNINGS_ONLY);
+    usagesMock.mockResolvedValue([
+      { workflowId: "wf-1", workflowName: "주문 응대", nodes: [] },
+      { workflowId: "wf-2", workflowName: "반품", nodes: [] },
+    ]);
+  });
+  afterEach(cleanup);
+
+  it("열면 저장된 초안을 검증해 남은 경고와 사용처 수를 보여 줘요", async () => {
+    await renderDialog();
+
+    expect(await screen.findByText("1 warnings remain")).toBeInTheDocument();
+    expect(screen.getByText("어디에서도 쓰지 않는 안내 문서예요")).toBeInTheDocument();
+    expect(screen.getByText("2 workflows use this procedure book")).toBeInTheDocument();
+    expect(checkMock).toHaveBeenCalledWith(BOOK_ID);
+    expect(screen.getByText(/Ongoing conversations use the new version/)).toBeInTheDocument();
+  });
+
+  it("메모와 화면이 읽은 revision 을 보내고 새 버전이면 알린 뒤 닫아요", async () => {
+    approveMock.mockResolvedValue({ version: { version: 3 }, created: true });
+    const props = await renderDialog();
+    await screen.findByText("1 warnings remain");
+
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "반품 기한 변경" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    });
+
+    expect(approveMock).toHaveBeenCalledWith(BOOK_ID, {
+      expectedRevision: 7,
+      note: "반품 기한 변경",
+    });
+    expect(toastSuccess).toHaveBeenCalledWith("Approved (v3)");
+    expect(props.onApproved).toHaveBeenCalled();
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("기본 임베딩 설정이 없으면 승인 버튼을 막고 모델 설정 링크를 보여요", async () => {
+    await renderDialog({ book: makeBook({ embeddingConfigured: false }) });
+    await screen.findByText("1 warnings remain");
+
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Open model settings" })).toHaveAttribute(
+      "href",
+      "/w/team-1/models",
+    );
+  });
+
+  it("검증에 오류가 있으면 승인을 막고 승인 검증 탭으로 보낼 수 있어요", async () => {
+    checkMock.mockResolvedValue(CHECK_WITH_ISSUES);
+    const props = await renderDialog();
+
+    expect(await screen.findByText("1 errors block approval")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Open the approval check tab" }));
+    expect(props.onCheckFailed).toHaveBeenCalledWith(CHECK_WITH_ISSUES);
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("다시 승인 필요 상태면 지금 설정으로 새 버전이 생긴다고 알려요", async () => {
+    const book = makeBook({ hasUnapprovedChanges: false });
+    book.latestVersion = { ...book.latestVersion!, needsReapproval: true };
+    await renderDialog({ book });
+
+    expect(
+      await screen.findByText(/you can approve even without changes/),
+    ).toBeInTheDocument();
+  });
+
+  it("422 면 검증 결과를 넘기고 대화상자를 닫아요", async () => {
+    approveMock.mockRejectedValue(
+      apiError(422, {
+        error: { code: "PROCEDURE_BOOK_CHECK_FAILED", details: { check: CHECK_WITH_ISSUES } },
+      }),
+    );
+    const props = await renderDialog();
+    await screen.findByText("1 warnings remain");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    });
+
+    expect(props.onCheckFailed).toHaveBeenCalledWith(CHECK_WITH_ISSUES);
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("502 면 닫지 않고 메모를 그대로 둔 채 다시 시도하라고 알려요", async () => {
+    approveMock.mockRejectedValue(
+      apiError(502, { error: { code: "PROCEDURE_BOOK_EMBEDDING_FAILED" } }),
+    );
+    const props = await renderDialog();
+    await screen.findByText("1 warnings remain");
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "메모" } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    });
+
+    expect(await screen.findByText(/Failed to compute embeddings/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Note")).toHaveValue("메모");
+    expect(props.onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("404 MODEL_CONFIG_NOT_FOUND 면 기본 임베딩 설정 안내를 보이고 승인을 막아요", async () => {
+    approveMock.mockRejectedValue(apiError(404, { error: { code: "MODEL_CONFIG_NOT_FOUND" } }));
+    await renderDialog();
+    await screen.findByText("1 warnings remain");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    });
+
+    expect(await screen.findByText(/no default embedding config/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+  });
+
+  it("승인 요청 중에는 버튼을 막고 닫기 요청을 무시해요", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    approveMock.mockReturnValue(new Promise((r) => (resolve = r)));
+    const props = await renderDialog();
+    await screen.findByText("1 warnings remain");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    });
+
+    expect(screen.getByRole("button", { name: "Computing embeddings" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(props.onOpenChange).not.toHaveBeenCalled();
+
+    await act(async () => resolve({ version: { version: 3 }, created: false }));
+    await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Nothing changed, so the existing approved version is kept (v3)",
+    );
+  });
+});

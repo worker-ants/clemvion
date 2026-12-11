@@ -633,6 +633,7 @@ export const nodeConfigs = {
       missingSuffix: " (찾을 수 없음)",
       latestVersion: "최신 승인 버전 v{{version}} · {{date}}",
       noApprovedVersion: "아직 승인된 버전이 없어요",
+      editLink: "절차집 화면에서 열기",
     },
     connections: {
       selectBookFirst: "절차집을 고르면 필요한 연결이 보여요",

@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
 content_hash: "3b7e8e5f6927aac17dcb0626cc29df01a5c0ce69f9b3609b1d800ce733ce44f7"
 read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+task: "CLE-T-610C0P"
 source_paths: []
-mirror_sha256: "e230e60972fc7e38a432277e554e05b92b5f31f13019d0cbe4da775b96b4c7f1"
-etag: "sha256-5235644a589709f4fc59fae31ae82134b1c8222d1d99e40c7bae7577fe752d63"
+mirror_sha256: "696e0b8f8449f5786f9351d2c11dee292adba80c1a60bea8544f3699b0a5d151"
+etag: "sha256-c10dc6621a36616234ae1ca7b660233fc20ec16c966e31f17502e30a2a087e15"
 ---
 > 구현 상태: 부분 구현 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 구현. 설정 화면의 절차집 편집 링크는 미구현)
 

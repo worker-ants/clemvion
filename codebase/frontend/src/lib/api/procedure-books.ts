@@ -1,12 +1,13 @@
 import { apiClient } from "./client";
 import { normalizePagedResponse, type PagedResult } from "./paginated";
+import { unwrap } from "./unwrap";
 
 /**
  * 절차집 API 클라이언트. 응답 형태는 CLE-SOP-BOOK-UI 「API」와 백엔드
  * `modules/sop/procedure-books/dto/responses/procedure-book-response.dto.ts` 를 따른다.
  *
- * 지금은 SOP 에이전트 노드 설정 패널이 절차집을 고르는 데 쓰는 목록 조회만 둔다.
- * 절차집 목록 · 상세 화면이 생기면 나머지 엔드포인트를 여기에 더한다.
+ * 절차집 목록 · 상세 화면과 SOP 에이전트 노드 설정 패널이 함께 쓴다. 초안을 폼으로
+ * 고쳐 저장하는 `PATCH` 는 편집 폼이 생길 때 더한다.
  */
 
 export interface ProcedureBookUserRef {
@@ -53,6 +54,174 @@ export function procedureBooksListQueryKey(params: ProcedureBookListParams) {
   return ["procedure-books", "list", params] as const;
 }
 
+
+/** 정의(정규형). 화면은 읽기 전용으로 표시만 하므로 키를 좁히지 않는다. */
+export type ProcedureBookDefinition = Record<string, unknown>;
+
+export interface ProcedureBookDraft {
+  definition: ProcedureBookDefinition;
+  /** 화면이 읽은 초안 revision. 가져오기 · 승인 · 옛 버전 불러오기에 그대로 돌려보낸다. */
+  revision: number;
+}
+
+export interface ProcedureBookDetail extends ProcedureBookSummary {
+  draft: ProcedureBookDraft;
+  /** 워크스페이스에 기본 임베딩 설정이 있는지. 없으면 승인할 수 없다. */
+  embeddingConfigured: boolean;
+}
+
+/** 승인 검증 결과의 대상 종류. 화면의 묶음 순서도 이 순서다. */
+export const PROCEDURE_BOOK_CHECK_KINDS = [
+  "class",
+  "instance",
+  "relation",
+  "edge",
+  "procedure",
+  "tool",
+  "guide",
+] as const;
+export type ProcedureBookCheckKind = (typeof PROCEDURE_BOOK_CHECK_KINDS)[number];
+
+export interface ProcedureBookCheckIssue {
+  severity: "error" | "warning";
+  code: string;
+  kind: ProcedureBookCheckKind;
+  /** 대상 ID. 정의 전체에 걸린 항목이면 빈 문자열일 수 있다. */
+  target: string;
+  /** 정의 안 경로(`procedures[3].next[0].to`). 없을 수 있다. */
+  path?: string;
+  message: string;
+}
+
+export interface ProcedureBookCheckResult {
+  ok: boolean;
+  errorCount: number;
+  warningCount: number;
+  issues: ProcedureBookCheckIssue[];
+}
+
+/** 가져오기 · 옛 버전 불러오기의 응답. 새 초안과 그 검증 결과다. */
+export interface ProcedureBookSaveResult extends ProcedureBookDetail {
+  check: ProcedureBookCheckResult;
+}
+
+export interface ProcedureBookVersionSummary {
+  version: number;
+  versionId: string;
+  approvedAt: string;
+  approvedBy: ProcedureBookUserRef;
+  note: string | null;
+  services: string[];
+  warningCount: number;
+  embeddingModel: string;
+}
+
+export interface ProcedureBookVersionDetail extends ProcedureBookVersionSummary {
+  definition: ProcedureBookDefinition;
+  /** 승인할 때 남은 경고 */
+  warnings: ProcedureBookCheckIssue[];
+}
+
+export interface ProcedureBookUsage {
+  workflowId: string;
+  workflowName: string;
+  nodes: { nodeId: string; nodeName: string }[];
+}
+
+/** YAML 파일 하나. `content` 는 파일 텍스트 그대로다. */
+export interface ProcedureBookFile {
+  name: string;
+  content: string;
+}
+
+/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors[]` 항목. 줄 · 열은 1부터 센다. */
+export interface ProcedureBookDefinitionError {
+  file?: string;
+  line?: number;
+  column?: number;
+  path: string;
+  message: string;
+}
+
+/** 절차집 API 가 돌려주는 에러 코드(CLE-SOP-BOOK-UI 「에러」). */
+export const PROCEDURE_BOOK_ERROR_CODES = {
+  definitionInvalid: "PROCEDURE_BOOK_DEFINITION_INVALID",
+  revisionConflict: "PROCEDURE_BOOK_REVISION_CONFLICT",
+  inUse: "PROCEDURE_BOOK_IN_USE",
+  checkFailed: "PROCEDURE_BOOK_CHECK_FAILED",
+  embeddingFailed: "PROCEDURE_BOOK_EMBEDDING_FAILED",
+  modelConfigNotFound: "MODEL_CONFIG_NOT_FOUND",
+} as const;
+
+export interface ProcedureBookCreateInput {
+  name: string;
+  description?: string | null;
+  /** 주지 않으면 빈 정의로 만든다. */
+  files?: ProcedureBookFile[];
+}
+
+export interface ProcedureBookImportInput {
+  files: ProcedureBookFile[];
+  expectedRevision: number;
+}
+
+export interface ProcedureBookApproveInput {
+  expectedRevision: number;
+  note?: string;
+}
+
+export interface ProcedureBookApproveResult {
+  version: ProcedureBookVersionDetail;
+  /** `true` 면 새 버전을 만들었고(201), `false` 면 같은 정의의 버전이 이미 있었다(200). */
+  created: boolean;
+}
+
+export interface ProcedureBookVersionListParams {
+  page?: number;
+  limit?: number;
+}
+
+/** 내보낼 대상. 승인 버전 번호나 지금 초안. */
+export type ProcedureBookExportTarget = number | "draft";
+
+export function procedureBookDetailQueryKey(id: string) {
+  return ["procedure-books", "detail", id] as const;
+}
+
+export function procedureBookVersionsQueryKey(
+  id: string,
+  params: ProcedureBookVersionListParams,
+) {
+  return ["procedure-books", "versions", id, params] as const;
+}
+
+export function procedureBookVersionQueryKey(id: string, version: number) {
+  return ["procedure-books", "version", id, version] as const;
+}
+
+/** 저장된 초안의 승인 검증 결과. 초안 revision 이 바뀌면 다시 검증한다. */
+export function procedureBookCheckQueryKey(id: string, revision: number) {
+  return ["procedure-books", "check", id, revision] as const;
+}
+
+export function procedureBookUsagesQueryKey(id: string) {
+  return ["procedure-books", "usages", id] as const;
+}
+
+// 서버 `procedure-book-export-file-name.ts` 와 같은 규칙. 파일 시스템이 받지 않는 글자와 제어 문자를 `_` 로 바꾼다.
+const EXPORT_FILE_NAME_FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
+
+/** 내보내기 파일 이름. `<이름>-v<번호>.yaml` 또는 `<이름>-draft.yaml` 이다. */
+export function procedureBookExportFileName(
+  name: string,
+  target: ProcedureBookExportTarget,
+): string {
+  const safe = name.replace(EXPORT_FILE_NAME_FORBIDDEN, "_");
+  return target === "draft" ? `${safe}-draft.yaml` : `${safe}-v${target}.yaml`;
+}
+
+const base = (id: string) => `/procedure-books/${encodeURIComponent(id)}`;
+
 export const procedureBooksApi = {
   async list(
     params: ProcedureBookListParams = {},
@@ -62,5 +231,102 @@ export const procedureBooksApi = {
       params: { ...rest, ...(search ? { search } : {}) },
     });
     return normalizePagedResponse<ProcedureBookSummary>(data, params.page ?? 1);
+  },
+
+  async get(id: string): Promise<ProcedureBookDetail> {
+    return unwrap<ProcedureBookDetail>(await apiClient.get(base(id)));
+  },
+
+  /** 빈 정의나 YAML 파일로 만든다. 템플릿으로 만들기는 템플릿 API 가 생기면 더한다. */
+  async create(input: ProcedureBookCreateInput): Promise<ProcedureBookSaveResult> {
+    const body: Record<string, unknown> = { name: input.name };
+    if (input.description) body.description = input.description;
+    if (input.files && input.files.length > 0) body.files = input.files;
+    return unwrap<ProcedureBookSaveResult>(
+      await apiClient.post("/procedure-books", body),
+    );
+  },
+
+  async remove(id: string): Promise<void> {
+    await apiClient.delete(base(id));
+  },
+
+  /** YAML 파일로 초안을 통째로 바꾼다. */
+  async importYaml(
+    id: string,
+    input: ProcedureBookImportInput,
+  ): Promise<ProcedureBookSaveResult> {
+    return unwrap<ProcedureBookSaveResult>(
+      await apiClient.post(`${base(id)}/import`, {
+        files: input.files,
+        expectedRevision: input.expectedRevision,
+      }),
+    );
+  },
+
+  /** 승인 검증. 정의를 주지 않으면 지금 저장된 초안을 검증한다. */
+  async check(
+    id: string,
+    definition?: ProcedureBookDefinition,
+  ): Promise<ProcedureBookCheckResult> {
+    return unwrap<ProcedureBookCheckResult>(
+      await apiClient.post(`${base(id)}/check`, definition ? { definition } : {}),
+    );
+  },
+
+  async approve(
+    id: string,
+    input: ProcedureBookApproveInput,
+  ): Promise<ProcedureBookApproveResult> {
+    const body: Record<string, unknown> = { expectedRevision: input.expectedRevision };
+    if (input.note) body.note = input.note;
+    const response = await apiClient.post(`${base(id)}/approve`, body);
+    return {
+      version: unwrap<ProcedureBookVersionDetail>(response),
+      created: response.status === 201,
+    };
+  },
+
+  async listVersions(
+    id: string,
+    params: ProcedureBookVersionListParams = {},
+  ): Promise<PagedResult<ProcedureBookVersionSummary>> {
+    const { data } = await apiClient.get(`${base(id)}/versions`, { params });
+    return normalizePagedResponse<ProcedureBookVersionSummary>(data, params.page ?? 1);
+  },
+
+  async getVersion(id: string, version: number): Promise<ProcedureBookVersionDetail> {
+    return unwrap<ProcedureBookVersionDetail>(
+      await apiClient.get(`${base(id)}/versions/${version}`),
+    );
+  },
+
+  /** 옛 승인 버전의 정의를 초안으로 불러온다. 승인 버전은 바뀌지 않는다. */
+  async restoreVersion(
+    id: string,
+    version: number,
+    input: { expectedRevision: number },
+  ): Promise<ProcedureBookSaveResult> {
+    return unwrap<ProcedureBookSaveResult>(
+      await apiClient.post(`${base(id)}/versions/${version}/restore`, {
+        expectedRevision: input.expectedRevision,
+      }),
+    );
+  },
+
+  /** YAML 하나로 내보낸다. 다운로드(createObjectURL · anchor)는 호출부가 한다. */
+  async exportYaml(id: string, target: ProcedureBookExportTarget): Promise<Blob> {
+    const response = await apiClient.get(`${base(id)}/export`, {
+      params: { version: String(target) },
+      responseType: "blob",
+    });
+    return response.data instanceof Blob
+      ? response.data
+      : new Blob([response.data as BlobPart], { type: "application/yaml" });
+  },
+
+  async usages(id: string): Promise<ProcedureBookUsage[]> {
+    return unwrap<{ items: ProcedureBookUsage[] }>(await apiClient.get(`${base(id)}/usages`))
+      .items;
   },
 };
