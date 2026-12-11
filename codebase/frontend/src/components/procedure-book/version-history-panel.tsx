@@ -23,14 +23,8 @@ import {
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
 import { CheckResultsPanel } from "./check-results-panel";
-import { readDefinition } from "./definition-model";
-import {
-  GuidesView,
-  OntologyView,
-  ProceduresView,
-  ToolsView,
-  indexIssues,
-} from "./definition-views";
+import { indexIssues, readDefinition } from "./definition-model";
+import { GuidesView, OntologyView, ProceduresView, ToolsView } from "./definition-views";
 import { downloadBlob } from "./download-blob";
 import { useIssueNavigation } from "./use-issue-navigation";
 import { readProcedureBookError } from "./procedure-book-errors";

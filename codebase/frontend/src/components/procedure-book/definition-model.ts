@@ -34,6 +34,18 @@ export function definitionAnchorId(kind: ProcedureBookCheckKind, target: string)
   return `procedure-book-${kind}-${encodeURIComponent(target)}`;
 }
 
+export type IssueIndex = Map<string, ProcedureBookCheckIssue[]>;
+
+/** 대상별 검증 항목 색인. 키는 `definitionAnchorId` 다. */
+export function indexIssues(issues: ProcedureBookCheckIssue[] | undefined): IssueIndex {
+  const index: IssueIndex = new Map();
+  for (const issue of issues ?? []) {
+    const key = definitionAnchorId(issue.kind, issue.target);
+    index.set(key, [...(index.get(key) ?? []), issue]);
+  }
+  return index;
+}
+
 /** 간선 대상 ID. 서버 승인 검증의 `edgeTarget` 과 같은 `<from>-<name>-><to>` 다. */
 export function edgeTargetId(edge: { from: string; name: string; to: string }): string {
   return `${edge.from}-${edge.name}->${edge.to}`;

@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
-import { definitionAnchorId, locateIssue, readDefinition } from "../definition-model";
 import {
-  GuidesView,
-  OntologyView,
-  ProceduresView,
-  ToolsView,
+  definitionAnchorId,
   indexIssues,
-} from "../definition-views";
+  locateIssue,
+  readDefinition,
+} from "../definition-model";
+import { GuidesView, OntologyView, ProceduresView, ToolsView } from "../definition-views";
 import { makeBook } from "./procedure-book-fixtures";
 
 const definition = readDefinition(makeBook().draft.definition);

@@ -18,8 +18,7 @@ import {
   type ProcedureBookDetail,
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
-import { readDefinition } from "./definition-model";
-import { indexIssues } from "./definition-views";
+import { indexIssues, readDefinition } from "./definition-model";
 import { downloadBlob } from "./download-blob";
 import { readProcedureBookError } from "./procedure-book-errors";
 

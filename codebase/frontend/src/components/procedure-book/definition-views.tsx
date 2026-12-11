@@ -16,6 +16,7 @@ import {
   extendsChain,
   guideEmbeddingLength,
   isRecord,
+  type IssueIndex,
   type ReadDefinition,
 } from "./definition-model";
 
@@ -64,18 +65,6 @@ type FieldKey =
   | "title"
   | "body"
   | "acl";
-
-export type IssueIndex = Map<string, ProcedureBookCheckIssue[]>;
-
-/** 대상별 검증 항목 색인. 키는 `definitionAnchorId` 다. */
-export function indexIssues(issues: ProcedureBookCheckIssue[] | undefined): IssueIndex {
-  const index: IssueIndex = new Map();
-  for (const issue of issues ?? []) {
-    const key = definitionAnchorId(issue.kind, issue.target);
-    index.set(key, [...(index.get(key) ?? []), issue]);
-  }
-  return index;
-}
 
 function isEmptyValue(value: unknown): boolean {
   if (value === undefined || value === null || value === "") return true;
