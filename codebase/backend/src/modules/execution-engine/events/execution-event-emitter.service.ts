@@ -4,6 +4,7 @@ import {
   ExecutionEventType,
   type ExecutionRoutingContext,
   NodeEventType,
+  type SopTracePayload,
 } from '../../websocket/websocket-events.types';
 import { ExecutionStatus } from '../../executions/entities/execution.entity';
 import type { TerminalErrorPayload } from '../../../shared/utils/terminal-error-payload';
@@ -157,6 +158,15 @@ export class ExecutionEventEmitter {
       if (payload.error) wire.error = payload.error;
     }
     await this.emitExecution(executionId, eventType, wire);
+  }
+
+  /**
+   * SOP 절차 추적 묶음(`execution.sop_trace`) 발행 — `execution:<id>` 채널.
+   * {@link emitExecution} 과 달리 실행 이벤트 순번을 받지 않고 외부 fanout(SSE · EIA 알림)에도 넣지 않는다
+   * (`WebsocketService.emitSopTraceEvent`). 추적 저장이 커밋된 뒤에만 부른다.
+   */
+  emitSopTrace(executionId: string, payload: SopTracePayload): void {
+    this.websocketService.emitSopTraceEvent(executionId, payload);
   }
 
   /**

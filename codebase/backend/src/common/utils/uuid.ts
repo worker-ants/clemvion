@@ -33,7 +33,7 @@ export function isValidUuid(value: string): boolean {
  * 새 호출부를 만들면 그 호출부의 테스트에 nil UUID 통과와 비-UUID 거부를 함께 둔다. 호출부를 세는 방법은
  * `uuid.spec.ts` 의 docstring 에 있다.
  */
-const UUID_SHAPE_PATTERN =
+export const UUID_SHAPE_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuidShaped(value: string): boolean {

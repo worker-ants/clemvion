@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "8dff90ad9e72f41004650bd58b76d6ccfde4e726f59136b9eded4962d9417b2c"
+content_hash: "91a9ee5b8a333442286105e90e111c17f7be167a17c66acf34b3b8e60d0f5413"
 read_as: "approved_fallback"
-task: "CLE-T-DD7Y00"
+task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "f6318ca134bc77b9f45eac80a977cbc0b81511cb7ccd54f747bd270d3ebc1cc7"
-etag: "sha256-69544a5df7c7b3087784e74eb11b158055a487051cb7d7fe8f5bbbe9211d06ca"
+mirror_sha256: "de4f83e4a0ca5ff9821f826e09b52ed8076af340c039f1288c7e97f0eb4638e4"
+etag: "sha256-da0c25ad72caffa0741664e7f08e52ce42fe3e7436216089fdcb4d61ec42abfc"
 ---
 ## 개요
 
@@ -59,7 +59,6 @@ etag: "sha256-69544a5df7c7b3087784e74eb11b158055a487051cb7d7fe8f5bbbe9211d06ca"
 페이지를 나누는 의미가 없는 작은 본인 소유 목록(활성 로그인 세션 목록, WebAuthn credential 목록)은 고정 목록 응답(non-paginated collection)을 쓴다. `pagination` 없이 `items` 배열 하나를 `data` 아래에 중첩한 `{ "data": { "items": [ ... ] } }` 형태다.
 
 - 핸들러가 `{ data: { items } }` 를 직접 돌려주면 이미 최상위 `data` 키가 있으므로 `TransformInterceptor` 가 그대로 통과시킨다. §5.2 와 같은 `'data' in data` 통과 경로다.
-- §5.2 페이지 목록(`data` 가 배열 자체이고 `pagination` 이 형제)과 형태가 다르다.
 - [OpenAPI 문서화](CLE-API-SWAGGER.md) 의 레거시 패턴 절이 버그로 지목한 `{ data: { items, totalItems, page, limit } }`(페이지 메타를 `items` 옆에 섞은 오용)과도 다르다. 이 형태에는 `pagination` 필드가 아예 없다.
 - 이 형태를 유지하는 근거는 Rationale 의 "고정 목록 응답을 `{ data: { items } }` 로 유지" 에 있다.
 
@@ -100,7 +99,7 @@ HTTP 에러 응답은 에러 응답 봉투(error envelope) `{ "error": { "code",
 | `null` | §8.2 `nextCursor`("없으면 `null`") · EIA 단발 상태 조회 `currentNode`·`result`·`error` ([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)) |
 | 키 생략 | 에러 응답의 `details`("있을 때만 싣는다", [에러 응답과 클라이언트 처리](CLE-API-ERROR.md)) · EIA 단발 상태 조회 `context.conversationThread` |
 
-실사례: EIA 단발 상태 조회(`GET /api/external/executions/:id`) 응답은 `currentNode`·`result`·`error` 를 `null` 로 두고 `context.conversationThread` 는 키를 생략한다. 뒤의 것은 기준 (a) 때문이다. 근거는 Rationale 의 "`conversationThread` 를 `null` 로 정규화하지 않는 이유" 에 있다.
+EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.conversationThread` 가 키를 생략하는 것은 기준 (a) 때문이다. 근거는 Rationale 의 "`conversationThread` 를 `null` 로 정규화하지 않는 이유" 에 있다.
 
 #### 검증 층: 이 규칙을 무엇이 강제하는가
 
@@ -129,15 +128,15 @@ HTTP 에러 응답은 에러 응답 봉투(error envelope) `{ "error": { "code",
 | 400 | Bad Request | 잘못된 요청 (유효성 검증 실패) |
 | 401 | Unauthorized | 인증 필요 또는 토큰 만료. EIA 트리거 단위 토큰 경로에서 실행이 없을 때도 `401`(`EXECUTION_NOT_FOUND`)이다(`404` 행) |
 | 403 | Forbidden | 권한 없음 |
-| 404 | Not Found | 리소스 없음. **예외**: EIA 의 트리거 단위 토큰(`itk_*`)으로 보낸 요청과 연 스트림은 실행이 없거나 그 실행의 트리거가 지워졌으면 `401 EXECUTION_NOT_FOUND` 를 받는다. 가드(`InteractionGuard`)가 핸들러 전에 부재를 판정해 다른 토큰 검증 실패와 같은 `401` 로 거부하기 때문이다([EIA 수신 API와 SSE 「명령 에러」](../CLE-IX/CLE-EIA-INBOUND.md#명령-에러), [에러 코드 규약과 카탈로그 §6.9](CLE-API-ERRCODES.md#69-eia-rest-외부-표면-도메인-문서-참조)). EIA 토큰 갱신에서 실행이 없을 때는 `410` 이다(`410` 행) |
+| 404 | Not Found | 리소스 없음. **예외**: EIA 의 트리거 단위 토큰(`itk_*`)으로 보낸 요청과 연 스트림은 실행이 없거나 그 실행의 트리거가 지워졌으면 `401 EXECUTION_NOT_FOUND` 를 받는다([EIA 수신 API와 SSE 「명령 에러」](../CLE-IX/CLE-EIA-INBOUND.md#명령-에러), [에러 코드 규약과 카탈로그 §6.9](CLE-API-ERRCODES.md#69-eia-rest-외부-표면-도메인-문서-참조)). EIA 토큰 갱신에서 실행이 없을 때는 `410` 이다(`410` 행) |
 | 409 | Conflict | 리소스 충돌 (중복 생성 등) |
-| 410 | Gone | 리소스가 존재했으나 사라졌거나 비활성이다. 처음부터 없는 `404` 와 구분한다. 비활성 웹훅 트리거 `TRIGGER_INACTIVE`([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)) · 트리거의 워크플로우가 비활성인 웹훅 `WORKFLOW_INACTIVE`([트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)) · 종료된 실행에 대한 명령 `EXECUTION_TERMINATED`([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)) · 만료되거나 사용된 초대 `invitation_expired`·`invitation_already_used`([워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md)). **예외**: EIA 토큰 갱신(`POST /api/external/executions/:id/refresh-token`)은 존재한 적 없는 실행에도 `410 EXECUTION_TERMINATED` 를 돌려준다. 실행이 있었는지를 응답으로 가르지 않아 정보 노출을 줄인다([EIA 수신 API와 SSE 「토큰 갱신」](../CLE-IX/CLE-EIA-INBOUND.md#토큰-갱신)). **예외**: `config.chatChannel` 트리거는 `410` 대신 `202` 와 `{ executionId: 'ignored' }` 를 돌려준다. 워크플로우가 비활성일 때는 새 실행을 시작하는 인입만 그렇다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md), [트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)). 인터랙션 요청은 `200` 과 채널 프로바이더가 정한 인터랙션 응답을 받는다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). `410` 에는 기본 에러 코드가 없다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)) |
+| 410 | Gone | 리소스가 존재했으나 사라졌거나 비활성이다. 처음부터 없는 `404` 와 구분한다. 비활성 웹훅 트리거 `TRIGGER_INACTIVE`([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)) · 트리거의 워크플로우가 비활성인 웹훅 `WORKFLOW_INACTIVE`([트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)) · 종료된 실행에 대한 명령 `EXECUTION_TERMINATED`([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)) · 만료되거나 사용된 초대 `invitation_expired`·`invitation_already_used`([워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md)). **예외**: EIA 토큰 갱신(`POST /api/external/executions/:id/refresh-token`)은 존재한 적 없는 실행에도 `410 EXECUTION_TERMINATED` 를 돌려준다([EIA 수신 API와 SSE 「토큰 갱신」](../CLE-IX/CLE-EIA-INBOUND.md#토큰-갱신)). **예외**: `config.chatChannel` 트리거는 `410` 대신 `202` 와 `{ executionId: 'ignored' }` 를 돌려준다. 워크플로우가 비활성일 때는 새 실행을 시작하는 인입만 그렇다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md), [트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)). 인터랙션 요청은 `200` 과 채널 프로바이더가 정한 인터랙션 응답을 받는다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). `410` 에는 기본 에러 코드가 없다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)) |
 | 413 | Payload Too Large | 요청 본문이 body-parser 한도를 넘었다. 코드 `PAYLOAD_TOO_LARGE`. 웹훅 본문 크기 정책은 [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
 | 422 | Unprocessable Entity | 비즈니스 로직 에러 |
 | 429 | Too Many Requests | 요청 빈도 제한 초과 |
 | 500 | Internal Server Error | 서버 에러 |
 | 502 | Bad Gateway | **외부 제3자 API**(채팅 채널 provider 등) 호출 실패. 다시 시도할 수 있다. 코드: `CHAT_CHANNEL_SETUP_FAILED`(채팅 채널 `setupChannel` 실패, [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 아래 `503` 과 구분한다. `502` 는 외부 제3자, `503` 은 우리 인프라다. `WEBAUTHN_DISABLED` 의 `503` 예외는 `503` 행에 있다. 노드 출력 안의 `statusCode` 와는 다른 축이다. 그쪽은 HTTP Request 노드가 받은 응답 상태이고 이 표는 우리 API 가 클라이언트에 주는 상태다 |
-| 503 | Service Unavailable | 상위 의존성(Redis 등)의 일시 장애로 요청을 받을 수 없다. 다시 시도할 수 있다. 다만 이 행 끝의 `WEBAUTHN_DISABLED` 는 다시 시도해도 회복되지 않는다. 코드: `SERVER_SHUTTING_DOWN`(SIGTERM 뒤 수동 실행 진입점의 새 실행 거부)·`EXECUTION_ENQUEUE_FAILED`(재개 메시지 발행 실패로 취소·재개 명령 미수락)·`SERVICE_UNAVAILABLE`(로그인 2단계 Passkey 인증 검증에서 Passkey 인증 챌린지를 기록하지 못함, [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름)). 채팅 채널 인바운드의 `/start` 도 기존 실행 취소가 `EXECUTION_ENQUEUE_FAILED` 로 실패하면 `202` 대신 이 `503` 을 그대로 돌려주고 새 실행을 시작하지 않는다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 채팅 채널 인바운드의 `/cancel` 과 진행 중인 대화의 입력(재개 명령)은 큐에 넣지 못해도 이 `503` 을 돌려주지 않는다. `202` 로 답하고 채널 건강도를 `degraded` 로 둔다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). 코드 정의는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 WebSocket 명령 절이고 `SERVICE_UNAVAILABLE` 은 시스템 절이다. 예외로 `WEBAUTHN_DISABLED`(Passkey 환경 변수 미설정, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수))도 이 상태를 쓴다. 일시 장애가 아니라 서버 설정으로 꺼진 기능의 응답이다. 이 코드는 운영자가 설정을 바꿀 때까지 회복되지 않는다. 로그인(`POST /api/auth/login`)도 Passkey 만 등록하고 TOTP 가 꺼진 계정을 이 코드로 거부한다. 클라이언트는 다시 시도하지 않는다. Passkey 설정 화면은 가용성 조회 결과로 기능을 숨긴다. 로그인 화면은 이 코드를 받으면 안내 문구를 보여 준다 |
+| 503 | Service Unavailable | 상위 의존성(Redis 등)의 일시 장애로 요청을 받을 수 없다. 다시 시도할 수 있다. 코드: `SERVER_SHUTTING_DOWN`(SIGTERM 뒤 수동 실행 진입점의 새 실행 거부)·`EXECUTION_ENQUEUE_FAILED`(재개 메시지 발행 실패로 취소·재개 명령 미수락)·`SERVICE_UNAVAILABLE`(로그인 2단계 Passkey 인증 검증에서 Passkey 인증 챌린지를 기록하지 못함, [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름)). 채팅 채널 인바운드의 `/start` 도 기존 실행 취소가 `EXECUTION_ENQUEUE_FAILED` 로 실패하면 `202` 대신 이 `503` 을 그대로 돌려주고 새 실행을 시작하지 않는다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 채팅 채널 인바운드의 `/cancel` 과 진행 중인 대화의 입력(재개 명령)은 큐에 넣지 못해도 이 `503` 을 돌려주지 않는다. `202` 로 답하고 채널 건강도를 `degraded` 로 둔다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). 코드 정의는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 WebSocket 명령 절이고 `SERVICE_UNAVAILABLE` 은 시스템 절이다. 예외로 `WEBAUTHN_DISABLED`(Passkey 환경 변수 미설정, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수))도 이 상태를 쓴다. 일시 장애가 아니라 서버 설정으로 꺼진 기능의 응답이다. 이 코드는 운영자가 설정을 바꿀 때까지 회복되지 않는다. 로그인(`POST /api/auth/login`)도 Passkey 만 등록하고 TOTP 가 꺼진 계정을 이 코드로 거부한다. 클라이언트는 다시 시도하지 않는다. Passkey 설정 화면은 가용성 조회 결과로 기능을 숨긴다. 로그인 화면은 이 코드를 받으면 안내 문구를 보여 준다 |
 
 자원을 만들지 않는 POST 액션의 성공 코드를 정하는 행은 아직 없다. [미결 사항](CLE-API-CONV.md#미결-사항) 참조.
 
@@ -151,29 +150,20 @@ GET /api/workflows?page=2&limit=20
 
 ### 8.2 Cursor 방식 (대량 노드 실행 목록 등)
 
-Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으로 쌓이는 데이터는 cursor 페이지네이션을 쓴다.
+Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으로 쌓이는 데이터는 cursor 페이지네이션을 쓴다. 아래 표의 커서 목록은 모두 같은 계약을 따른다.
 
-```
-GET /api/executions/{executionId}/background-runs/{backgroundRunId}?cursor=eyJ...&limit=20
-```
+- 클라이언트는 앞 응답의 `nextCursor`(opaque 문자열, 다음 페이지가 없으면 `null`)를 그대로 `cursor` query 로 넘긴다. 페이지 크기는 `limit` query 다.
+- 서버가 해석하지 못하는 커서에는 400 `INVALID_CURSOR` 로 답한다. 코드 정의는 [에러 코드 카탈로그 §6.24](CLE-API-ERRCODES-WSEIA.md#624-background-runs-rest-도메인-문서-참조) 에 있다.
 
-응답의 `nodeExecutions` 묶음이 cursor 페이지를 담는다. 키는 `nextCursor`(opaque base64, 없으면 `null`)와 `hasMore`(다음 페이지가 있는지)다.
+페이지를 담는 키와 `hasMore`(다음 페이지가 있는지)는 목록마다 다르다.
 
-```json
-{
-  "data": {
-    "nodeExecutions": {
-      "data": [...],
-      "nextCursor": "eyJ...",
-      "hasMore": true
-    }
-  }
-}
-```
+| 목록 | 경로 | 응답 `data` 안의 페이지 |
+| --- | --- | --- |
+| Background Runs([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) | `GET /api/executions/{executionId}/background-runs/{backgroundRunId}` | `nodeExecutions.{ data, nextCursor, hasMore }` |
+| [로그인 이력](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) | `GET /api/users/me/login-history` | `items` · `nextCursor`. `hasMore` 는 없다 |
+| [SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) | `GET /api/executions/{executionId}/sop-trace` | `items` · `nextCursor` · `hasMore` |
 
-서버가 해석하지 못하는 커서에는 400 `INVALID_CURSOR` 로 답한다. Background Runs 와 [로그인 이력](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) 두 커서 목록이 같은 계약을 따른다. 코드 정의는 [에러 코드 카탈로그 §6.24](CLE-API-ERRCODES-WSEIA.md#624-background-runs-rest-도메인-문서-참조) 에 있다.
-
-워크플로우별 실행 목록(`GET /api/executions/workflow/:workflowId`)은 cursor 방식이 아니라 §8.1 offset 방식(`{ page, limit, totalItems, totalPages }`)이다. Background 본문 조회 API 의 전체 계약은 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 에 있다.
+워크플로우별 실행 목록(`GET /api/executions/workflow/:workflowId`)은 cursor 방식이 아니라 §8.1 offset 방식(`{ page, limit, totalItems, totalPages }`)이다.
 
 ## 9. 파일 업로드
 
@@ -284,3 +274,9 @@ NERV Task `CLE-T-VJQZSW` 다. [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.
 결정일: 2026-11-28
 
 §8.2 의 `INVALID_CURSOR` 계약은 NERV Task `CLE-T-DD7Y00` 의 사람 결정(Q7 B)이다. 근거는 [로그인 이력 「손상된 커서는 400 `INVALID_CURSOR` 하나로 답한다」](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#손상된-커서는-400-invalid_cursor-하나로-답한다) 에 있다.
+
+### 커서 목록을 표로 적었다
+
+결정일: 2026-12-04
+
+[SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 조회가 세 번째 커서 목록이 되어 §8.2 의 목록을 표로 바꿨다. 목록 개수를 문장에 적으면 목록이 늘 때 낡는다. 목록마다 같은 것은 `nextCursor` 와 400 `INVALID_CURSOR` 이고 페이지를 담는 키와 `hasMore` 는 달라서 표에 함께 적었다. 기존 목록은 클라이언트가 지금 모양을 읽고 있어 맞추지 않았다.

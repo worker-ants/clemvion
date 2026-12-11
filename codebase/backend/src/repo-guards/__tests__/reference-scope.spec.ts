@@ -236,6 +236,18 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   'OAuthBeginDto.mallId': { outOfScope: '외부 시스템(쇼핑몰) id 다' },
   'QueryAuditLogDto.userId': { outOfScope: '조회 필터다. 저장하지 않는다' },
   'QueryScheduleDto.triggerId': { outOfScope: '조회 필터다. 저장하지 않는다' },
+  'QuerySopTraceDto.afterId': {
+    outOfScope:
+      '조회 필터다. 저장하지 않는다. 추적 이벤트 id 하한이고 실행 소유권 검사 뒤에 쓴다',
+  },
+  'QuerySopTraceDto.nodeExecutionId': {
+    outOfScope:
+      '조회 필터다. 저장하지 않는다. 실행 소유권 검사 뒤 그 실행의 행 안에서만 좁힌다',
+  },
+  'QuerySopTraceDto.sessionId': {
+    outOfScope:
+      '조회 필터다. 저장하지 않는다. 실행 소유권 검사 뒤 그 실행의 행 안에서만 좁힌다',
+  },
   'QueryStatisticsDto.workflowId': {
     outOfScope: '조회 필터다. 저장하지 않는다',
   },

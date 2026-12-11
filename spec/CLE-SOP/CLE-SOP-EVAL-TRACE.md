@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "967dd3a1f0a1b9c8e6a180c6d950c0597946ad2196290a2b00f8a16b360cd58d"
+content_hash: "c043d48e092ced8c67d1c1f75efdf2a7d58b089a8220286a910e4816ff3ac99b"
 read_as: "approved_fallback"
 task: "CLE-T-EGV30Q"
 source_paths: []
-mirror_sha256: "55d42975099b2898700049ab453ed335eab4f500056d39e1db9b0bf679414120"
-etag: "sha256-a21838e3b132eb704cc4544db658b61960e5fd53d34cb05004237b7e7883821c"
+mirror_sha256: "cd670748521ee92e4cedffd9d9f13419fd5a4d247cc346a4b4c17b8463812a87"
+etag: "sha256-4e2cec77b93a85f382a33a27316b7f31a4a2e185db48fa1eb373e3699236c50f"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ etag: "sha256-a21838e3b132eb704cc4544db658b61960e5fd53d34cb05004237b7e7883821c"
 
 ## 이벤트 종류와 필드
 
-「남기는 때」는 runner 단계 기준이다. id 필드는 절차집 안의 id 다(절차 `procedureId`, 개념 `conceptId`, 도구 계약 `contractId`, 문서 `docId`). 필드 이름 끝의 `[]` 는 배열이다. 값이 없는 필드는 싣지 않는다.
+「남기는 때」는 runner 단계 기준이다. id 필드는 절차집 안의 id 다(절차 `procedureId`, 개념 `conceptId`, 도구 계약 `contractId`, 문서 `docId`). 필드 이름 끝의 `[]` 는 배열이다. 값이 없는 필드는 선택적 부가 맥락이라 싣지 않는다(응답 규약 §5.5 기준 b). 표에 적은 null 은 싣는다.
 
 | 종류 | 남기는 때 | `data` |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ etag: "sha256-a21838e3b132eb704cc4544db658b61960e5fd53d34cb05004237b7e7883821c"
 - 공통 필드 `caseId` 는 결과를 쓴 요청 건이 하나일 때만 단다. 여럿이면 null 이고 `caseIds[]` 로 가린다.
 - 검색이 실패해도 턴은 결과 없이 답하고 실패로 끝나지 않는다. 그래서 실패 기록은 이 이벤트에만 남는다.
 - 안내 문서 검색은 action 이 아니다. `tool_call` 이벤트를 남기지 않고 도구 호출 지표에도 들지 않는다.
-- `query` 는 `turn_start` 의 고객 메시지와 같은 규칙을 따른다. 2,000자에서 자르고 발행 · 조회 때 자격 증명 마스킹을 적용한다.
+- `query` 는 `turn_start` 의 고객 메시지와 같은 규칙을 따른다.
 
 ### 도구 호출
 
@@ -185,7 +185,7 @@ etag: "sha256-a21838e3b132eb704cc4544db658b61960e5fd53d34cb05004237b7e7883821c"
 | `reply` | 고객에게 보낸 응답 |
 | `error` | 에러 메시지 |
 
-- 문자열 값은 2,000자에서 자른다. 자른 필드의 경로는 `data.truncated[]` 에 적는다.
+- 문자열 값은 2,000자에서 자른다. 자른 필드의 경로는 `data.truncated[]` 에 적는다. 자격 증명은 저장 전에 가린다.
 - `tool_call` 의 출력 값은 싣지 않는다. 판단에 쓴 출력 값은 `acquire` 가 출처 `api` 로 싣는다.
 
 ## 저장 시점
@@ -274,7 +274,7 @@ sequenceDiagram
 - 실행 이벤트 순번 `seq` 를 싣지 않는다. 외부로 나가지 않는 이벤트라 SSE 와 순번을 함께 쓰지 않는다. 규칙의 정본은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)이다.
 - 순서와 복구는 이벤트 `id` 로 한다. 탭은 마지막으로 붙인 id 를 기억하고 WebSocket 으로 받은 이벤트 가운데 그보다 큰 id 만 붙인다. WebSocket 을 다시 구독했거나 `execution.snapshot` 을 받으면 그 id 를 `afterId` 로 넘겨 조회 API 로 빠진 이벤트를 채운다.
 - 외부 표면(SSE · EIA 알림 웹훅)으로 보내지 않는다. 외부 매핑 표에는 「없음(내부 전용)」으로 올라 있다.
-- 발행할 때 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)을 적용한다.
+- 발행할 때 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)으로 다시 가린다.
 
 ## 조회 API
 
@@ -289,9 +289,9 @@ sequenceDiagram
 | `limit` | 기본 500, 최대 2,000 |
 
 - 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 목록이다. §8.2 에서 따르는 것은 `nextCursor` · `hasMore` 키와 400 `INVALID_CURSOR` 이고 목록 키는 `items` 다. 응답은 `{ data: { items: 이벤트[], nextCursor: 문자열 | null, hasMore: boolean } }` 이고 이벤트는 id 순서다. `nextCursor` 는 불투명한 문자열이고 더 읽을 이벤트가 없으면 null 이다.
-- 권한은 실행 상세 조회(`GET /api/executions/:id`)와 같다. 실행이 없거나 다른 워크스페이스의 실행이면 404 `RESOURCE_NOT_FOUND` 다. 실행 상세 조회와 같은 코드다.
+- 권한은 실행 상세 조회(`GET /api/executions/:id`)와 같다. 실행이 없거나 다른 워크스페이스의 실행이면 404 `RESOURCE_NOT_FOUND` 다.
 - 쿼리 값이 형식에 맞지 않으면 400 `VALIDATION_ERROR` 다. 서버가 해석할 수 없는 `cursor` 는 400 `INVALID_CURSOR` 다([에러 코드 카탈로그 §6.24 `INVALID_CURSOR`](../CLE-API/CLE-API-ERRCODES-WSEIA.md#624-background-runs-rest-도메인-문서-참조)).
-- 응답에도 자격 증명 마스킹을 적용한다.
+- 응답에도 자격 증명을 다시 가린다.
 
 ## LLM 호출 기록과의 연결
 
@@ -302,16 +302,15 @@ sequenceDiagram
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` 이벤트 종류(`SOP_TRACE_KINDS`)와 종류별 `data` 타입
-- `codebase/backend/src/modules/sop/trace/sop-trace-event.entity.ts` `SopTraceEventEntry`, `codebase/backend/migrations/V161__sop_trace_event.sql` 저장 테이블
-- `codebase/backend/src/modules/sop/trace/sop-trace-event.store.ts` `insertSopTraceEvents`(호출자 트랜잭션에서만 쓴다, 같은 턴의 `id` 는 버퍼 순서)
-- `codebase/backend/src/modules/sop/trace/sop-trace-collector.ts` `SopTraceCollector`(턴 버퍼, `node_end`, 저장 행 변환)
-- `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(문자열 2,000자 자르기와 `truncated`, 저장 전 자격 증명 가림)
+- `codebase/backend/src/modules/sop/trace/` `sop-trace-event.types.ts`(`SOP_TRACE_KINDS`, 종류별 `data` 타입), `sop-trace-event.entity.ts`(`SopTraceEventEntry`), `sop-trace-event.store.ts`(`insertSopTraceEvents`, 호출자 트랜잭션에서만 쓴다, 같은 턴의 `id` 는 버퍼 순서), `sop-trace-collector.ts`(`SopTraceCollector`, 턴 버퍼 · `node_end` · 저장 행 변환), `sop-trace-sanitize.ts`(`sanitizeSopTraceData`, 2,000자 자르기와 `truncated`, 저장 전 자격 증명 가림), `sop-trace-event.view.ts`(발행 묶음과 조회 이벤트 모양)
+- `codebase/backend/migrations/V161__sop_trace_event.sql` 저장 테이블
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` · `sop-action.ts` · `sop-select.ts` runner 가 내는 이벤트
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` `attachTraceRows`(턴의 저장 행을 핸들러 결과에 싣는다), `recordNodeEnd`(`node_end`)
-- `codebase/backend/src/modules/execution-engine/` `utils/sop-agent-engine.ts` `sopTraceWriteOf`(저장 행을 `insertSopTraceEvents` 쓰기로 바꾼다), `ai-turn-orchestrator.service.ts`(그 쓰기를 재개 체크포인트 · 마지막 노드 출력의 저장 트랜잭션에 넘긴다)
+- `codebase/backend/src/modules/execution-engine/` `utils/sop-agent-engine.ts` `sopTraceRecordOf`(저장 쓰기와 발행 묶음), `ai-turn-orchestrator.service.ts`(저장 트랜잭션에서 쓰고 커밋 뒤 발행)
+- 「실시간 전달」 `codebase/backend/src/modules/websocket/websocket.service.ts` `emitSopTraceEvent`
+- 「조회 API」 `codebase/backend/src/modules/executions/sop-trace/`, `codebase/backend/src/common/utils/keyset-cursor.ts` `decodeIdCursor`
 
-재개 턴 에러의 저장, 「실시간 전달」, 「조회 API」는 아직 구현 위치가 없다.
+재개 턴 에러의 저장은 아직 구현 위치가 없다.
 
 ## Rationale
 
