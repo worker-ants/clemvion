@@ -20,9 +20,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const toastError = vi.fn();
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: (...args: unknown[]) => toastError(...args) },
-}));
+vi.mock("sonner", async () =>
+  (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockSonnerModule({ error: () => toastError }),
+);
 
 const getMock = vi.fn();
 const checkMock = vi.fn();
@@ -30,18 +30,11 @@ const usagesMock = vi.fn();
 const removeMock = vi.fn();
 const listVersionsMock = vi.fn();
 vi.mock("@/lib/api/procedure-books", async (importActual) => {
-  const actual = await importActual<typeof import("@/lib/api/procedure-books")>();
-  return {
-    ...actual,
-    procedureBooksApi: {
-      ...actual.procedureBooksApi,
-      get: (...args: unknown[]) => getMock(...args),
-      check: (...args: unknown[]) => checkMock(...args),
-      usages: (...args: unknown[]) => usagesMock(...args),
-      remove: (...args: unknown[]) => removeMock(...args),
-      listVersions: (...args: unknown[]) => listVersionsMock(...args),
-    },
-  };
+  const fixtures = await import("@/components/procedure-book/__tests__/procedure-book-fixtures");
+  return fixtures.mockProcedureBooksModule(
+    await importActual<typeof import("@/lib/api/procedure-books")>(),
+    { get: () => getMock, check: () => checkMock, usages: () => usagesMock, remove: () => removeMock, listVersions: () => listVersionsMock },
+  );
 });
 
 import ProcedureBookDetailPage from "../[id]/page";

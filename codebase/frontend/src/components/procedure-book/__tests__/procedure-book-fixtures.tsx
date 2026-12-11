@@ -117,3 +117,31 @@ export function createWrapper() {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   };
 }
+
+type Thunk = () => (...args: unknown[]) => unknown;
+
+/**
+ * `vi.mock("@/lib/api/procedure-books", ...)` 팩토리가 쓰는 모듈 조립. 실제 모듈에서 `procedureBooksApi` 의 지정한 메서드만
+ * 목으로 바꾼다. vi.mock 은 파일 맨 위로 올라가 `const xMock = vi.fn()` 보다 먼저 실행되므로 목은 호출 때 읽도록 함수로 받는다.
+ * 팩토리는 `async (importActual) => (await import("./procedure-book-fixtures")).mockProcedureBooksModule(await importActual(), { get: () => getMock })` 로 쓴다.
+ * `vi.mock` 호출 자체와 `vi.fn()` 선언은 호이스팅 제약 때문에 각 테스트 파일에 남는다.
+ */
+export function mockProcedureBooksModule<
+  M extends { procedureBooksApi: Record<string, unknown> },
+>(actual: M, mocks: Record<string, Thunk>): M {
+  const overrides: Record<string, unknown> = {};
+  for (const [name, thunk] of Object.entries(mocks)) {
+    overrides[name] = (...args: unknown[]) => thunk()(...args);
+  }
+  return { ...actual, procedureBooksApi: { ...actual.procedureBooksApi, ...overrides } };
+}
+
+/** `vi.mock("sonner", ...)` 팩토리가 쓰는 toast 목. 지정하지 않은 쪽은 no-op 이다. */
+export function mockSonnerModule(handlers: { success?: Thunk; error?: Thunk } = {}) {
+  return {
+    toast: {
+      success: (...args: unknown[]) => handlers.success?.()(...args),
+      error: (...args: unknown[]) => handlers.error?.()(...args),
+    },
+  };
+}

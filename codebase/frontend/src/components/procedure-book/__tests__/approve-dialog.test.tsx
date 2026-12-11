@@ -17,27 +17,19 @@ vi.mock("next/navigation", () => ({
 
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
-vi.mock("sonner", () => ({
-  toast: {
-    success: (...args: unknown[]) => toastSuccess(...args),
-    error: (...args: unknown[]) => toastError(...args),
-  },
-}));
+vi.mock("sonner", async () =>
+  (await import("./procedure-book-fixtures")).mockSonnerModule({ success: () => toastSuccess, error: () => toastError }),
+);
 
 const checkMock = vi.fn();
 const usagesMock = vi.fn();
 const approveMock = vi.fn();
 vi.mock("@/lib/api/procedure-books", async (importActual) => {
-  const actual = await importActual<typeof import("@/lib/api/procedure-books")>();
-  return {
-    ...actual,
-    procedureBooksApi: {
-      ...actual.procedureBooksApi,
-      check: (...args: unknown[]) => checkMock(...args),
-      usages: (...args: unknown[]) => usagesMock(...args),
-      approve: (...args: unknown[]) => approveMock(...args),
-    },
-  };
+  const fixtures = await import("./procedure-book-fixtures");
+  return fixtures.mockProcedureBooksModule(
+    await importActual<typeof import("@/lib/api/procedure-books")>(),
+    { check: () => checkMock, usages: () => usagesMock, approve: () => approveMock },
+  );
 });
 
 import { ApproveDialog } from "../approve-dialog";

@@ -9,18 +9,17 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", async () =>
+  (await import("./procedure-book-fixtures")).mockSonnerModule(),
+);
 
 const createMock = vi.fn();
 vi.mock("@/lib/api/procedure-books", async (importActual) => {
-  const actual = await importActual<typeof import("@/lib/api/procedure-books")>();
-  return {
-    ...actual,
-    procedureBooksApi: {
-      ...actual.procedureBooksApi,
-      create: (...args: unknown[]) => createMock(...args),
-    },
-  };
+  const fixtures = await import("./procedure-book-fixtures");
+  return fixtures.mockProcedureBooksModule(
+    await importActual<typeof import("@/lib/api/procedure-books")>(),
+    { create: () => createMock },
+  );
 });
 
 import { CreateProcedureBookDialog } from "../create-procedure-book-dialog";

@@ -10,20 +10,17 @@ import {
 } from "./procedure-book-fixtures";
 
 const toastSuccess = vi.fn();
-vi.mock("sonner", () => ({
-  toast: { success: (...args: unknown[]) => toastSuccess(...args), error: vi.fn() },
-}));
+vi.mock("sonner", async () =>
+  (await import("./procedure-book-fixtures")).mockSonnerModule({ success: () => toastSuccess }),
+);
 
 const importMock = vi.fn();
 vi.mock("@/lib/api/procedure-books", async (importActual) => {
-  const actual = await importActual<typeof import("@/lib/api/procedure-books")>();
-  return {
-    ...actual,
-    procedureBooksApi: {
-      ...actual.procedureBooksApi,
-      importYaml: (...args: unknown[]) => importMock(...args),
-    },
-  };
+  const fixtures = await import("./procedure-book-fixtures");
+  return fixtures.mockProcedureBooksModule(
+    await importActual<typeof import("@/lib/api/procedure-books")>(),
+    { importYaml: () => importMock },
+  );
 });
 
 import { ImportDialog } from "../import-dialog";
