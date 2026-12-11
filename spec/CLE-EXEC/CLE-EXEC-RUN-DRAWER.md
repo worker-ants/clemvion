@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "e70d37c6549fcb5315f8914bee2af8a1b60bdcc2fa351913df4d0fbee6974023"
+content_hash: "50f9c78bfe065be98c1a59684e2dbece679dca78eb15b237d5aa94559cb965f3"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-H5S85X"
 source_paths: []
-mirror_sha256: "73ba899e0c299c47705b14b8c453c9c631c5f381e514876c38711818e6edfaa3"
-etag: "sha256-ac39a101f1055dc3b3d940df8e70a96678db6c113e8ec1db1598611c381925ad"
+mirror_sha256: "a99e6d5aa0b0cd63d5786788a59654ae1fa75e983679275cfb55e1264447d7d8"
+etag: "sha256-5892c2b1b5b00340f49589de808377fc8344085c34bc981d72fec046e6ee8489"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-ac39a101f1055dc3b3d940df8e70a96678db6c113e8ec1db1598611c381925ad"
 
 - 드로어는 에디터 아래쪽에 펼쳐지는 2단 패널이다. 왼쪽 실행 트리(Run Tree)에 실행된 노드가 순서대로 쌓이고 오른쪽 결과 상세 탭(`ResultDetail`)에 고른 노드의 결과가 표시된다.
 - 실행된 모든 노드가 실행 트리에 표시된다. Trigger·Logic·Data·AI·Integration·Presentation 이 모두 포함된다.
-- 실행을 멈추는 노드는 블로킹 노드뿐이다. Form 노드, 버튼이 설정된 Presentation 노드, 멀티턴 AI 노드가 입력 대기에 들어간다. 나머지 노드는 실행을 멈추지 않는다. 멈추는 조건은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 가 정한다.
+- 실행을 멈추는 노드는 블로킹 노드뿐이다. Form 노드, 버튼이 설정된 Presentation 노드, 멀티턴 AI 노드, SOP 에이전트 노드가 입력 대기에 들어간다. 나머지 노드는 실행을 멈추지 않는다. 멈추는 조건은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 가 정한다.
 - Presentation 노드는 전용 렌더러(테이블·차트 등)로, 나머지 노드는 JSON 뷰어로 표시한다.
 
 ### 레이아웃
@@ -105,23 +105,26 @@ etag: "sha256-ac39a101f1055dc3b3d940df8e70a96678db6c113e8ec1db1598611c381925ad"
 
 대화가 진행 중일 때(Live)는 자동으로 펼치고 새 메시지가 오면 자동으로 스크롤한다. 대화가 끝난 뒤(History)에는 접힌 상태가 기본이고 눌러서 편다. 항목별 시각 규칙과 도구 호출 묶음은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다.
 
+**SOP 에이전트 노드**(미구현): AI 에이전트 멀티턴과 같은 메시지 이벤트(`execution.user_message` · `execution.ai_message`)를 보낸다. 도구 호출 이벤트는 보내지 않으므로 실행 트리에 🔧 도구 항목이 생기지 않는다. 도구 호출은 결과 상세의 「절차 추적」 탭에서 본다([SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
+
 ### 결과 상세 탭
 
 결과 상세의 머리에는 카테고리 색 점, 노드 라벨, 노드 유형 이름, 상태 배지, 실행 시간이 표시된다.
 
 completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래에 탭 바를 표시한다. `cancelled` 노드는 `failed` 와 같은 입력·출력·오류 탭 배치를 쓴다. 오류 탭은 에러가 있을 때만 나오므로 취소 경로에 따라 표시가 갈린다. 외부 `abortSignal` 로 멈춘 노드는 오류 탭에 취소(`AbortError`) 내용을 표시한다. 엔진이 DB 에서 실행 취소를 관측해 멈춘 노드(`ExecutionCancelledError`)는 출력과 에러가 모두 비어 있어 오류 탭이 나오지 않는다. 이 노드가 취소됐다는 것은 머리의 상태 배지로 보여 준다. 두 경로는 [라이프사이클](#라이프사이클) 의 「노드 취소」 행에 있다. AI 에이전트·정보 추출기·텍스트 분류기 같은 AI 노드도 같은 탭 UI 를 쓴다. 대화형 노드는 미리보기 탭 안에 대화 미리보기를 렌더한다.
 
-탭 구성은 선택 대상에 따라 세 가지다.
+탭 구성은 선택 대상에 따라 네 가지다.
 
 | 선택 대상 | 탭 바 |
 | --- | --- |
 | 일반 노드 | `[미리보기]  입력  출력  설정` |
 | AI 노드(노드 수준, 메시지 미선택) | `[미리보기]  입력  출력  LLM 사용량  설정` |
+| SOP 에이전트 노드(노드 수준) | `[미리보기]  입력  출력  설정  절차 추적` |
 | 멀티턴 AI 노드에서 assistant 메시지 선택 | `[미리보기]  응답  요청  LLM 사용량` |
 
 | 탭 | 표시 조건 | 내용 |
 | --- | --- | --- |
-| 미리보기(Preview) | Presentation 노드이고 `outputData` 가 있을 때, AI 대화형 노드일 때, Form·버튼 대기 UI 가 있을 때. **AI 대화형 노드는 `status` 로 가르지 않는다.** 대화 데이터(`outputData` 의 대화 형태 또는 live store 스냅샷)가 있으면 오류로 끝난(`failed`) 노드에서도 표시한다 ([대화 미리보기](CLE-EXEC-PREVIEW.md) Inv-8) | 시각 미리보기. 테이블·캐러셀·차트, 폼·버튼 대기 UI, 대화 미리보기. 출력 JSON 은 출력 탭에서 본다 |
+| 미리보기(Preview) | Presentation 노드이고 `outputData` 가 있을 때, AI 대화형 노드일 때, Form·버튼 대기 UI 가 있을 때. **AI 대화형 노드는 `status` 로 가르지 않는다.** 대화 데이터(`outputData` 의 대화 형태 또는 live store 스냅샷)가 있으면 에러로 끝난(`failed`) 노드에서도 표시한다 ([대화 미리보기](CLE-EXEC-PREVIEW.md) Inv-8) | 시각 미리보기. 테이블·캐러셀·차트, 폼·버튼 대기 UI, 대화 미리보기. 출력 JSON 은 출력 탭에서 본다 |
 | 입력(Input) | 노드 수준에서 항상 | 노드에 전달된 `inputData` JSON. 노드 이벤트나 (폴링 대체 경로 중에는) REST 응답으로 받기 전에는 "Loading..." |
 | 출력(Output) | 노드 수준에서 항상 | 노드의 `outputData` JSON. AI 노드는 위에 메타데이터 표를 더한다(아래 「AI 노드의 출력 탭」) |
 | 응답(Response) | AI 노드에서 assistant 메시지를 골랐을 때 | 그 턴 LLM 호출의 `responsePayload` JSON. 한 턴에 호출이 여러 개(도구 루프·재시도)면 위쪽 호출 선택기로 고른다 |
@@ -133,12 +136,13 @@ completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래�
 | 포트(Port) | 노드 출력에 `port` 값이 있을 때(노드 수준) | 엔진이 고른 출력 포트 |
 | 상태(Status) | 노드 출력에 흐름 지시 상태 `status` 가 있을 때(노드 수준) | 흐름 지시 상태 값 |
 | 오류(Error) | 에러가 있을 때만(노드 수준) | 에러 정보 JSON |
+| 절차 추적 | `sop_agent` 노드 실행일 때(노드 수준) | 그 노드 실행의 SOP 추적 이벤트를 턴과 단계별로 묶어 보인다. 처음 열 때 `GET /api/executions/:executionId/sop-trace` 로 읽고 그 뒤로 `execution.sop_trace` 를 덧붙인다. 데이터와 화면은 [SOP 에이전트 노드 — 출력과 절차 추적 「절차 추적 탭」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#절차-추적-탭) 이 정한다 |
 
 **기본 탭 고르기**: 실행 트리에서 노드를 누르면 다음 순서로 기본 탭을 고른다.
 
 ```mermaid
 flowchart TD
-  A[노드 선택] --> B{멀티턴 AI 대화가 오류로 끝났나}
+  A[노드 선택] --> B{멀티턴 AI · SOP 대화가 에러로 끝났나}
   B -- 예 --> P[미리보기 탭]
   B -- 아니오 --> C{에러가 있나}
   C -- 예 --> E[오류 탭]
@@ -147,9 +151,9 @@ flowchart TD
   D -- 아니오 --> O[출력 탭]
 ```
 
-예외가 하나 있다. 멀티턴 AI 노드가 대화 출력(`output.result.messages`)을 남기고 **오류로 끝났으면**(`output.error` 가 채워짐, retryable 여부와 상관없음) 미리보기 탭이 먼저다. 근거는 [Rationale](#rationale) 에 있다.
+예외가 하나 있다. 멀티턴 AI 노드나 SOP 에이전트 노드(미구현)가 대화 출력(`output.result.messages`)을 남기고 **에러로 끝났으면**(`output.error` 가 채워짐, retryable 여부와 상관없음) 미리보기 탭이 먼저다. 근거는 [Rationale](#rationale) 에 있다.
 
-이 예외는 `execution.node.failed` 로 판정한다. 엔진은 멀티턴 AI 노드의 턴 오류를 예외 없이 `finalizeAiNode(finalStatus: 'FAILED')` 로 FAILED 처리하므로([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) 실제로 오는 경로는 `execution.node.failed` 뿐이다. 핸들러 출력의 `port: 'error'`·`status: 'ended'` 만으로는 `node.completed` 가 발생하지 않는다. 그래서 `port: 'error'` 를 기본 탭 판정 조건으로 쓰지 않는다.
+이 예외는 `execution.node.failed` 로 판정한다. 엔진은 멀티턴 AI 노드의 턴 에러를 예외 없이 `finalizeAiNode(finalStatus: 'FAILED')` 로 FAILED 처리하므로([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) 실제로 오는 경로는 `execution.node.failed` 뿐이다. 핸들러 출력의 `port: 'error'`·`status: 'ended'` 만으로는 `node.completed` 가 발생하지 않는다. 그래서 `port: 'error'` 를 기본 탭 판정 조건으로 쓰지 않는다.
 
 단일 턴 AI 에이전트의 LLM 호출 실패는 이 예외에 들지 않고 오류 탭이 기본 탭이다. 단일 턴 출력에는 대화 기록(`output.result.messages`)이 없고 대화 스레드에 `system_error` 항목도 생기지 않는다. 엔진은 `error` 포트로 돌려준 이 실패도 노드 실행을 `failed` 로 마감하므로 오류 탭에 에러가 표시된다.
 
@@ -171,6 +175,7 @@ flowchart TD
 - Form 입력 대기: 미리보기 탭에 인터랙티브 폼 UI. 입력·출력 탭도 열 수 있다.
 - 버튼 대기: 미리보기 탭에 렌더된 콘텐츠와 버튼 바. 입력·출력 탭도 열 수 있다.
 - AI 멀티턴 대기: 미리보기 탭에 대화 미리보기(메시지 입력 포함). 다른 탭은 일반 AI 노드와 같다.
+- SOP 에이전트 대기(미구현): 미리보기 탭에 대화 미리보기(메시지 입력 포함). 확인 카드 대기(`sop_confirmation`)면 마지막 응답 말풍선 아래에 카드(값 표, AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼)를 보인다. 채팅 채널의 카드에는 1단계에 수정 버튼이 없다([표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)). 선택지는 버튼으로 보인다. 응답 경로는 [SOP 에이전트 노드 — 실행과 확인 카드 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 가 정한다.
 - 기본 탭은 미리보기다. 인터랙티브 콘텐츠가 있기 때문이다.
 
 **탭이 없는 경우**: running·pending 상태의 비대화형 노드는 탭 없이 평면 배치로 표시한다.
@@ -242,7 +247,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | 실행 시작 | 드로어를 표시하고 실행 트리를 비운다. "Waiting for nodes..." 를 표시한다 |
 | 노드 실행 시작 | 실행 트리에 running 항목을 추가하고 자동으로 스크롤한다 |
 | 노드 실행 완료 | 항목 상태를 completed·failed·skipped 로 바꾼다. `output.error` 가 채워진 멀티턴 AI 에이전트 종료면 대화 스레드 마지막에 `system_error` 항목을 붙인다 |
-| 노드 취소(`execution.node.cancelled`) | 멈춘 노드를 종료 상태(`cancelled`)로 처리한다. 항목이 running 에 남지 않는다. 취소 경로는 둘이다. 외부 `abortSignal`(AbortError)로 멈춘 노드는 행의 `error` 가 `{ code: 'AbortError', message }` 이고 이벤트에도 같은 `error` 가 실린다. 엔진이 DB 에서 실행 취소를 관측해 `ExecutionCancelledError` 로 멈춘 노드(Sub-Workflow 노드, 동시 중지와 겹친 Form·버튼·AI 대화 노드)는 행의 `outputData` 와 `error` 가 모두 비고 이벤트에도 `error` 가 없다. 이 오류의 메시지에는 실행 ID 가 들어 있어 클라이언트에 보내지 않는다([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md), [노드 취소 — DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)) |
+| 노드 취소(`execution.node.cancelled`) | 멈춘 노드를 종료 상태(`cancelled`)로 처리한다. 항목이 running 에 남지 않는다. 취소 경로는 둘이다. 외부 `abortSignal`(AbortError)로 멈춘 노드는 행의 `error` 가 `{ code: 'AbortError', message }` 이고 이벤트에도 같은 `error` 가 실린다. 엔진이 DB 에서 실행 취소를 관측해 `ExecutionCancelledError` 로 멈춘 노드(Sub-Workflow 노드, 동시 중지와 겹친 Form·버튼·AI 대화 노드)는 행의 `outputData` 와 `error` 가 모두 비고 이벤트에도 `error` 가 없다. 이 에러의 메시지에는 실행 ID 가 들어 있어 클라이언트에 보내지 않는다([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md), [노드 취소 — DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)) |
 | Form 노드 입력 대기 진입 | 그 노드를 자동으로 고르고 결과 상세에 폼 UI 를 표시한다 |
 | Form 제출 | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
 | 버튼 Presentation 노드 입력 대기 진입 | 그 노드를 자동으로 고르고 결과 상세에 렌더된 콘텐츠와 버튼 바를 표시한다. 캔버스에는 `⏸` 아이콘과 분홍 테두리 펄스 |
@@ -255,8 +260,10 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | 도구 호출 시작(`execution.tool_call_started`) | 실행 트리에 pending 상태 🔧 도구 항목을 추가한다(스피너) |
 | 도구 호출 완료(`execution.tool_call_completed`) | `toolCallId` 로 항목을 찾아 success·error 로 바꾸고 결과 상세에 인자·결과·에러를 표시한다 |
 | 멀티턴 AI 응답 수신(`execution.ai_message`) | `messages` 스냅샷으로 실행 트리를 다시 만든다. user·assistant·tool 이 모두 들어가고 `toolCallId` 로 중복을 없앤다. 입력을 다시 활성화한다 |
+| SOP 확인 카드 응답(미구현) | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣는다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
+| SOP 추적 수신(`execution.sop_trace`) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
 | 멀티턴 대화 종료(종료 버튼·maxTurns) | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
-| 멀티턴 오류 종료(`output.error` 채워짐, 엔진이 `node.failed` 발생) | 노드 상태를 `failed` 로 바꾸고 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
+| 멀티턴 에러 종료(`output.error` 채워짐, 엔진이 `node.failed` 발생) | 노드 상태를 `failed` 로 바꾸고 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
 | 멀티턴 재시도 클릭(`execution.retry_last_turn`) | 노드 상태를 `running` 으로 바꾼다. 화면 변화는 [AI 멀티턴 콘텐츠](#ai-멀티턴-콘텐츠) 의 재시도 순서를 따른다 |
 | 끝난 멀티턴 노드 클릭(내역) | 접힘·펼침을 바꾸고 대화 기록 미리보기를 표시한다. 입력 영역은 없다 |
 | 실행 완료 | 드로어를 유지한다. 실행 트리에서 노드를 눌러 결과를 살펴본다. **대화 스냅샷을 보존한다** |
@@ -284,11 +291,11 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 
 ## Rationale
 
-### 멀티턴 AI 노드가 오류로 끝나면 미리보기 탭이 먼저다
+### 멀티턴 AI 노드가 에러로 끝나면 미리보기 탭이 먼저다
 
 대화 스레드 안에 `system_error` 항목이 인라인으로 표시되므로 사용자는 대화 흐름 안에서 에러를 그 자리에서 보고 retryable 이면 [다시 시도] 를 바로 쓸 수 있다. 오류 탭은 명시적으로 골라 계속 열 수 있어 에러 정보에 닿는 길은 줄지 않는다. 이 예외를 retryable 여부와 상관없이 넓힌 근거와, 판정에 `status` 를 쓰지 않는 근거는 [대화 미리보기](CLE-EXEC-PREVIEW.md) 의 Rationale(Inv-8)에 있다.
 
-이 예외는 대화 출력을 남기는 멀티턴 AI 노드(AI 에이전트 멀티턴 · 정보 추출기 멀티턴)에만 둔다. 둘 다 오류 종료 출력에 대화 기록(`output.result.messages`)을 남긴다. 단일 턴 AI 에이전트는 대화 스레드에 대화를 쌓지 않고 [다시 시도] 로 되돌릴 마지막 턴 재시도 상태(`_retryState`)도 남기지 않는다. 미리보기 탭을 먼저 열어도 대화 흐름 안에서 보여 줄 에러가 없으므로 일반 규칙대로 오류 탭을 연다.
+이 예외는 대화 출력을 남기는 멀티턴 노드(AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트)에만 둔다. 셋 다 에러 종료 출력에 대화 기록(`output.result.messages`)을 남긴다. SOP 에이전트 노드는 2026-12-04 에 넣었다. 에러 출력에 `output.result` 를 함께 남기고 마지막 턴 재시도도 AI 에이전트와 같은 규칙이라 대화 흐름 안에서 에러를 보여 줄 수 있다([SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스), [재시도](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)). 단일 턴 AI 에이전트는 대화 스레드에 대화를 쌓지 않고 [다시 시도] 로 되돌릴 마지막 턴 재시도 상태(`_retryState`)도 남기지 않는다. 미리보기 탭을 먼저 열어도 대화 흐름 안에서 보여 줄 에러가 없으므로 일반 규칙대로 오류 탭을 연다.
 
 ### LLM 탭은 하나의 탭 아래에 두지 않고 최상위로 편다
 

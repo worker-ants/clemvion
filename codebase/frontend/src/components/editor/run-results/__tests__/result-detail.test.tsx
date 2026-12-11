@@ -24,6 +24,11 @@ vi.mock("@/lib/websocket/ws-client", () => ({
 }));
 
 // Mock node-definitions
+const { listAllSopTrace } = vi.hoisted(() => ({ listAllSopTrace: vi.fn() }));
+vi.mock("@/lib/api/sop-trace", () => ({
+  sopTraceApi: { listAll: listAllSopTrace },
+}));
+
 vi.mock("@/lib/node-definitions", () => ({
   getNodeDefinition: (type: string) => {
     const defs: Record<string, { label: string; category: string }> = {
@@ -538,6 +543,45 @@ describe("ResultDetail", () => {
 
       expect(screen.queryByRole("button", { name: "포트" })).toBeNull();
       expect(screen.queryByRole("button", { name: "상태" })).toBeNull();
+    });
+  });
+
+  // CLE-NODE-SOP-OUTPUT 「절차 추적 탭」 — sop_agent 노드 실행의 노드 수준에서만 탭을 보인다.
+  describe("절차 추적 탭", () => {
+    it("sop_agent 노드에 절차 추적 탭이 보이고 누르면 추적 탭을 연다", async () => {
+      listAllSopTrace.mockResolvedValue([]);
+      render(
+        <ResultDetail
+          result={makeResult({
+            nodeType: "sop_agent",
+            nodeCategory: "ai",
+            nodeExecutionId: "22222222-2222-4222-8222-222222222222",
+            outputData: {
+              config: {},
+              output: {
+                result: { sessionId: "11111111-1111-4111-8111-111111111111" },
+              },
+            },
+          })}
+          {...defaultProps}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "절차 추적" }));
+      expect(await screen.findByText("아직 기록이 없어요")).toBeDefined();
+      expect(listAllSopTrace).toHaveBeenCalledWith("exec-1", {
+        sessionId: "11111111-1111-4111-8111-111111111111",
+      });
+    });
+
+    it("sop_agent 가 아닌 노드에는 절차 추적 탭이 없다", () => {
+      render(
+        <ResultDetail
+          result={makeResult({ nodeType: "ai_agent", nodeCategory: "ai" })}
+          {...defaultProps}
+        />,
+      );
+      expect(screen.queryByRole("button", { name: "절차 추적" })).toBeNull();
     });
   });
 

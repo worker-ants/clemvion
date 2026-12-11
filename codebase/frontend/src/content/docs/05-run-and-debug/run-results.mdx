@@ -5,7 +5,7 @@ section: "05-run-and-debug"
 order: 2
 summary: "이 페이지에서는 실행 이력 조회, 타임라인 사용법, 노드별 I/O 확인, 에러 메시지 해석을 설명해요."
 summary_en: "How to inspect execution history, use the timeline, check per-node I/O, and read error messages."
-spec: ["CLE-EXEC-HISTORY", "CLE-EXEC-RUN", "CLE-EXEC-RERUN"]
+spec: ["CLE-EXEC-HISTORY", "CLE-EXEC-RUN", "CLE-EXEC-RERUN", "CLE-NODE-SOP-OUTPUT"]
 code: ["codebase/frontend/src/components/editor/run-results", "codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions", "codebase/backend/src/modules/executions"]
 ---
 
@@ -80,6 +80,57 @@ code: ["codebase/frontend/src/components/editor/run-results", "codebase/frontend
 ]} />
 
 기본 선택 우선순위는 `Error → Preview → Output` 순이에요. 즉 에러가 있으면 Error 탭부터 열려요.
+
+## SOP 에이전트 절차 추적 탭
+
+SOP 에이전트 노드를 고르면 노드 상세 뷰에 **절차 추적** 탭이 더 나와요. 고객과 어떤 대화가 오갔고 에이전트가 어떤 절차로 처리했는지 턴 순서대로 따라가 볼 수 있어요. 이 탭은 노드 수준에서만 보여요. 대화 메시지를 고른 상태에서는 나타나지 않아요. 에디터의 Run Results 드로어와 [전용 실행 내역 페이지](#전용-실행-내역-페이지-상세-탐색)의 실행 상세 화면 모두 똑같아요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/run-results/sop-trace/sop-trace-tab.tsx"
+  symbol="SopTraceTab"
+  describes="노드 상세 뷰의 SOP 에이전트 절차 추적 탭"
+/>
+
+탭을 열면 그 노드 실행의 대화 기록을 서버에서 읽어 와요. 대화가 이어지는 동안에는 새 턴이 실시간으로 덧붙어요. 연결이 끊겼다가 다시 붙으면 놓친 기록을 다시 읽어 채워요.
+
+### 머리
+
+탭 맨 위에 이 실행의 요약이 나와요.
+
+<FieldTable rows={[
+  { name: "승인 버전", type: "머리", description: "이 실행이 쓴 절차집의 승인 버전이에요. 예: v3." },
+  { name: "턴 수", type: "머리", description: "지금까지 오간 턴의 수예요." },
+  { name: "종료 사유", type: "머리", description: "대화가 끝난 이유예요. 아직 끝나지 않았으면 「진행 중」으로 나와요." },
+  { name: "처리 넘김 사유", type: "머리", description: "사람에게 처리를 넘겼다면 그 사유예요. 넘기지 않았으면 「없음」으로 나와요." },
+  { name: "고객 확인", type: "머리", description: "「검증된 고객」, 「검증 안 됨」, 「식별 정보 없음」 중 하나로 나와요." }
+]} />
+
+### 요청 건 필터
+
+고객이 한 대화에서 여러 요청을 했다면 요청 건마다 칩이 생겨요. 칩에는 개념과 상태가 보여요. 칩을 누르면 그 요청 건의 기록이 있는 턴만 남아요. **전체**를 누르면 모든 턴이 다시 보여요.
+
+### 턴 목록
+
+턴마다 고객 입력과 응답이 보여요. **단계 펼치기**를 누르면 그 턴의 처리 과정이 다섯 묶음으로 나와요. 마지막 턴은 처음부터 펼쳐져 있어요. 기록이 없는 묶음은 보이지 않아요.
+
+<FieldTable rows={[
+  { name: "요청 건", type: "묶음", description: "이 턴에서 다룬 요청 건이에요." },
+  { name: "거친 절차", type: "묶음", description: "이 턴에서 지나간 절차예요." },
+  { name: "값과 출처", type: "묶음", description: "받은 값과 그 값이 어디서 왔는지 보여 주는 출처 칩이에요." },
+  { name: "검증 결과", type: "묶음", description: "절차가 요구한 확인의 결과예요." },
+  { name: "도구 호출", type: "묶음", description: "이 턴에서 부른 도구와 그 결과예요." }
+]} />
+
+**값과 출처**의 출처 칩은 고객 입력, 고객 입력 분류, API, 이전 출력, AI 작성, 기본값 중 하나예요. AI 가 만든 값(AI 작성, 고객 입력 분류)에는 **AI 가 만든 값** 표시가 붙어요.
+
+**도구 호출**에는 계약, 오퍼레이션, 성공 또는 실패, 걸린 시간, 소유권 확인 결과가 보여요. 실패한 호출에는 에러 분류와 코드도 나와요. dry-run 에서 나온 모의 응답에는 **모의 응답** 표시가 붙어요.
+
+LLM 호출(분류, 추출, 판단, 응답 작성)은 해당 묶음 안에 op, 모델, 토큰, 걸린 시간으로 보여요. **호출 기록 보기**를 누르면 그 호출의 요청과 응답을 볼 수 있어요.
+
+턴이 끝나는 자리에서 처리 넘김, 한도 도달, 에러, 받을 개념이나 절차 없음, 노드 종료가 일어났다면 강조해서 보여 줘요.
+
+기록이 아직 없으면 **아직 기록이 없어요**라고 나와요. 값은 서버가 이미 가린 그대로 보여요. 민감한 값은 가려져 있어요.
 
 ## AI 노드 Multi Turn 결과
 
