@@ -84,7 +84,7 @@ function parseObject(raw: string): Record<string, unknown> | null {
  * 정수 id 커서에 싣는 id 의 형태. Postgres `bigint` 범위(19자리) 안이 되도록 18자리까지만 받는다. 범위를 넘는 값이
  * 바인딩되면 SQLSTATE 22003 이 나고 500 으로 가려진다.
  */
-const BIGINT_ID_PATTERN = /^\d{1,18}$/;
+export const BIGINT_ID_PATTERN = /^\d{1,18}$/;
 
 /**
  * 정수 id 하나로 정렬하는 목록의 커서를 만든다. 형식은 base64(JSON `{ i: "<id>" }`)이고 opaque 문자열로 내보낸다.

@@ -8,6 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { BIGINT_ID_PATTERN } from '../../../../common/utils/keyset-cursor';
 import { UUID_SHAPE_PATTERN } from '../../../../common/utils/uuid';
 
 export const SOP_TRACE_DEFAULT_LIMIT = 500;
@@ -43,7 +44,7 @@ export class QuerySopTraceDto {
     example: '1042',
   })
   @IsOptional()
-  @Matches(/^\d{1,18}$/, {
+  @Matches(BIGINT_ID_PATTERN, {
     message: 'afterId must be a non-negative integer of at most 18 digits',
   })
   afterId?: string;

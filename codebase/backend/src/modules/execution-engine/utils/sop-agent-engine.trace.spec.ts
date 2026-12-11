@@ -66,12 +66,12 @@ describe('sopTraceRecordOf (CLE-SOP-EVAL-TRACE 「저장 시점」 「실시간 
     await expect(record.write(manager)).rejects.toThrow('트랜잭션 안에서만');
     expect(query).not.toHaveBeenCalled();
     // 넣지 못했으므로 보낼 것도 없다.
-    expect(record.committedPayload()).toBeNull();
+    expect(record.payloadAfterCommit()).toBeNull();
   });
 
   it('쓰기 전에는 발행 페이로드가 없다', () => {
     expect(
-      sopTraceRecordOf({ _sopTraceRows: [ROW] })!.committedPayload(),
+      sopTraceRecordOf({ _sopTraceRows: [ROW] })!.payloadAfterCommit(),
     ).toBeNull();
   });
 
@@ -95,7 +95,7 @@ describe('sopTraceRecordOf (CLE-SOP-EVAL-TRACE 「저장 시점」 「실시간 
       query,
     } as unknown as EntityManager);
 
-    expect(record.committedPayload()).toEqual({
+    expect(record.payloadAfterCommit()).toEqual({
       nodeId: 'node-1',
       nodeExecutionId: 'ne-1',
       sessionId: 'session-1',
@@ -138,14 +138,14 @@ describe('sopTraceRecordOf (CLE-SOP-EVAL-TRACE 「저장 시점」 「실시간 
     await record.write(manager);
     await record.write(manager);
 
-    expect(record.committedPayload()!.events.map((e) => e.id)).toEqual([42]);
+    expect(record.payloadAfterCommit()!.events.map((e) => e.id)).toEqual([42]);
   });
 
   it('다시 돈 쓰기가 실패하면 앞서 받은 id 로 발행하지 않는다', async () => {
     const record = sopTraceRecordOf({ _sopTraceRows: [ROW] })!;
     const ok = txManager(true);
     await record.write(ok.manager);
-    expect(record.committedPayload()).not.toBeNull();
+    expect(record.payloadAfterCommit()).not.toBeNull();
 
     const failing = {
       queryRunner: { isTransactionActive: true },
@@ -153,6 +153,6 @@ describe('sopTraceRecordOf (CLE-SOP-EVAL-TRACE 「저장 시점」 「실시간 
     } as unknown as EntityManager;
     await expect(record.write(failing)).rejects.toThrow('deadlock');
 
-    expect(record.committedPayload()).toBeNull();
+    expect(record.payloadAfterCommit()).toBeNull();
   });
 });

@@ -501,7 +501,7 @@ export class AiTurnOrchestrator {
     node: Node,
     trace: SopTraceTurnRecord | undefined,
   ): void {
-    const payload = trace?.committedPayload();
+    const payload = trace?.payloadAfterCommit();
     if (!payload) return;
     try {
       this.eventEmitter.emitSopTrace(executionId, payload);
