@@ -96,6 +96,9 @@ export async function acquireNeeds(
     return { kind: 'filled' };
   }
   if (!options.allowAsk) return { kind: 'missing', need: unfilled[0] };
+  // 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값만 묻는다. 조회 등으로만 얻는 값은 묻지 않고 건너뛴다.
+  // 고객 답으로 묻는 값이 채워지면 그 값이 조회 입력이 되어 다음 턴에 채워진다.
+  // 되물을 값이 하나도 없을 때만 막힌 것이다.
   const askable = unfilled.filter((name) =>
     needs[name].acquire.includes('ask'),
   );
@@ -124,6 +127,20 @@ function askFor(
   item: SopCase,
   asking: SopAskingNeed[],
 ): SopAcquireResult {
+  const counted = planReasks(rt, item, asking);
+  commitAsking(rt, item, asking, counted);
+  return { kind: 'asking', needs: asking };
+}
+
+/**
+ * 값마다 새 되묻기 수를 계산한다. 상태는 바꾸지 않는다. 한도에 닿은 값이 있으면 추적을 남기고 던지므로,
+ * 던진 턴에는 어느 값의 수도 늘지 않는다("한도에 닿으면 수를 바꾸지 않는다"는 불변식).
+ */
+function planReasks(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  asking: SopAskingNeed[],
+): Map<string, number> {
   const turn = rt.caseTurn(item.id);
   const counted = new Map<string, number>();
   for (const { need: name } of asking) {
@@ -148,6 +165,17 @@ function askFor(
     }
     counted.set(name, count + 1);
   }
+  return counted;
+}
+
+/** 계산한 수를 상태에 넣고, 되묻는 값마다 추적 이벤트를 남긴다. */
+function commitAsking(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  asking: SopAskingNeed[],
+  counted: Map<string, number>,
+): void {
+  const turn = rt.caseTurn(item.id);
   for (const [name, count] of counted) {
     item.counters.reasks[name] = count;
     turn.asked.add(name);
@@ -162,7 +190,6 @@ function askFor(
       offered,
     });
   }
-  return { kind: 'asking', needs: asking };
 }
 
 /** 되묻기에 목록을 붙인 값마다 고객 메시지로 그 목록에서 먼저 고른다. 하나라도 채웠으면 참이다. */

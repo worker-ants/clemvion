@@ -1,7 +1,13 @@
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import type { SopCase, SopRunnerState } from '../runner/sop-runner.types';
 import { createInitialSopRunnerState } from '../runner/sop-runner-state';
-import { checkSopGoldenTurn, findCase, sameValue } from './sop-golden-check';
+import {
+  checkSopGoldenTurn,
+  findCase,
+  listPickField,
+  sameValue,
+} from './sop-golden-check';
+import type { CompiledProcedureBook } from '../book';
 import { loadSopGoldenBook } from './sop-golden-world';
 
 const book = loadSopGoldenBook();
@@ -392,5 +398,35 @@ describe('SOP 골든셋 턴 판정', () => {
       { state: stateWith([]), trace: [], book },
     );
     expect(check.failures.map((f) => f.path)).toEqual(['cases[0]', 'cases[1]']);
+  });
+});
+
+describe('listPickField', () => {
+  const need = (pick: string) => ({
+    required: true,
+    acquire: [{ api: 'orders.list', select: true, pick }, 'ask'],
+  });
+  const inline = {
+    procedures: [
+      { id: 'a', needs: { 주문번호: need('no') } },
+      { id: 'b', needs: { 주문번호: need('orderNo') } },
+      { id: 'c', needs: {} },
+    ],
+  } as unknown as CompiledProcedureBook;
+
+  it('지금 절차에 그 값이 있으면 그 절차의 pick 을 쓴다', () => {
+    expect(listPickField(inline, 'b', '주문번호')).toBe('orderNo');
+  });
+
+  it('절차를 고르기 전이면 처음 맞는 절차의 pick 을 쓴다', () => {
+    expect(listPickField(inline, null, '주문번호')).toBe('no');
+  });
+
+  it('지금 절차에 그 값이 없으면 다른 절차에서 찾는다', () => {
+    expect(listPickField(inline, 'c', '주문번호')).toBe('no');
+  });
+
+  it('어느 절차에도 목록 단계가 없으면 undefined 다', () => {
+    expect(listPickField(inline, null, '주소')).toBeUndefined();
   });
 });

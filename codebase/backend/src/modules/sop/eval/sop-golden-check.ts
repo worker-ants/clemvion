@@ -91,7 +91,7 @@ export function findCase(
  * 목록 조회 단계의 `pick` 필드. 지금 절차의 정의를 먼저 보고, 절차를 고르기 전(조건을 풀려고 묻는 중)이면 같은
  * 이름의 필요 값에 목록 단계가 있는 절차를 찾는다.
  */
-function listPickField(
+export function listPickField(
   book: CompiledProcedureBook,
   procedureId: string | null,
   need: string,

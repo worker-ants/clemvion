@@ -382,6 +382,115 @@ describe('runTurn — 함께 묻기', () => {
       detail: { need: '주소', reasks: 2 },
     });
     expect(last.handoff!.values['주문번호']).toMatchObject({ value: 'A100' });
+    // 한도에 닿아 던진 턴에는 어느 값의 되묻기 수도 늘지 않는다.
+    expect(last.state.cases[0].counters.reasks).toEqual({
+      주문번호: 0,
+      주소: 2,
+    });
+  });
+
+  it('한 턴에 같은 값을 두 번 물어도 되묻기 수를 한 번만 센다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    const second = await turn(env, first.state, message('글쎄요'));
+    expect(second.state.cases[0].counters.reasks).toEqual({
+      주문번호: 1,
+      주소: 1,
+    });
+    // 같은 턴에 다시 묻는 경로(조건 풀기 뒤)에서도 수는 한 번만 오른다.
+    const third = await turn(env, second.state, message('잘 모르겠어요'));
+    expect(third.state.cases[0].counters.reasks).toEqual({
+      주문번호: 2,
+      주소: 2,
+    });
+  });
+
+  it('목록이 붙은 두 값 가운데 하나만 고객 답에서 고르면 남은 값을 계속 묻는다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as unknown[];
+      for (const id of ['orders.list', 'addr.list']) {
+        tools.push({
+          id,
+          type: 'read',
+          access: 'owner',
+          owner: { class: 'Order', via: '회원' },
+          requiredRoles: ['customer'],
+          input: {},
+          output: {},
+          rows: { no: { kind: 'string' }, addr: { kind: 'string' } },
+        });
+      }
+      editProcedure(input, 'address', {
+        needs: {
+          주문번호: {
+            type: { kind: 'string' },
+            grounding: 'strict',
+            acquire: [
+              { api: 'orders.list', path: 'rows', select: true, pick: 'no' },
+              'ask',
+            ],
+          },
+          주소: {
+            type: { kind: 'string' },
+            acquire: [
+              { api: 'addr.list', path: 'rows', select: true, pick: 'addr' },
+              'ask',
+            ],
+          },
+        },
+      });
+    });
+    env.ports.tools.handlers['orders.list'] = () =>
+      toolOk({ rows: [{ no: 'A100' }, { no: 'A200' }] });
+    env.ports.tools.handlers['addr.list'] = () =>
+      toolOk({ rows: [{ addr: '서울' }, { addr: '부산' }] });
+    // 주문번호 목록에서는 두 번째 행을 고르고, 주소 목록에서는 고르지 못한다.
+    env.ports.llm.classifyBy.list_pick = (request) => ({
+      primary:
+        request.utterance.includes('두 번째') &&
+        request.candidates.some((c) => c.label.includes('A200'))
+          ? '1'
+          : null,
+      others: [],
+    });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking?.needs.map((n) => n.need)).toEqual([
+      '주문번호',
+      '주소',
+    ]);
+    expect(first.state.cases[0].asking?.needs.every((n) => n.offered)).toBe(
+      true,
+    );
+
+    const second = await turn(env, first.state, message('두 번째 주문이요'));
+    expect(second.state.cases[0].values['주문번호']).toMatchObject({
+      value: 'A200',
+      source: 'api',
+    });
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].asking?.needs.map((n) => n.need)).toEqual([
+      '주소',
+    ]);
+    // 이미 채운 값은 다음 턴에 목록 고르기를 다시 부르지 않는다.
+    const picksBefore = env.ports.llm.callsOf('classify', 'list_pick').length;
+    await turn(env, second.state, message('글쎄요'));
+    const calls = env.ports.llm.callsOf('classify', 'list_pick');
+    const labels = calls
+      .slice(picksBefore)
+      .flatMap((call) =>
+        (call.request as SopClassifyRequest).candidates.map((c) => c.label),
+      );
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some((label) => label.includes('A100'))).toBe(false);
   });
 
   it('획득 순서에 ask 가 없는 값이 먼저 모자라도 되물을 값만 묻고, 답을 받으면 조회로 채운다', async () => {
