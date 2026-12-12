@@ -6,8 +6,21 @@ import type { ProcedureBookNeed } from '../book';
 import {
   STRICT_VALUE_SOURCES,
   type SopCaseValue,
+  type SopPendingActionParam,
   type SopValueSource,
 } from './sop-runner.types';
+
+/**
+ * 보류 action 값 가운데 고객 화면(확인 카드)과 LLM 입력(카드 요약 · 의도 판정)에 싣는 값. 내부용 값은 뺀다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」.
+ */
+export function visibleActionParams(
+  params: Record<string, SopPendingActionParam>,
+): Record<string, SopPendingActionParam> {
+  return Object.fromEntries(
+    Object.entries(params).filter(([, param]) => param.internal !== true),
+  );
+}
 
 /**
  * 응답 경로(`a.b[0].c`)로 값을 읽는다. 빈 문자열은 전체다. 없으면 undefined 다.

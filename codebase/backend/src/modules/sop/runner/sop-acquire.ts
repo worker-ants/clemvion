@@ -2,12 +2,14 @@
  * 4단계 값 획득. 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마를 검증한다.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「근거 확인」 「되묻기 한도」 「참조값 확인」.
  */
+import { isDeepStrictEqual } from 'node:util';
 import {
   PRINCIPAL_USER_ID_PARAM,
   type ProcedureBookAcquireStep,
   type ProcedureBookNeed,
   type ProcedureBookTool,
 } from '../book';
+import { toJsonValue } from './sop-runner-state';
 import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
 import type {
   SopAskingNeed,
@@ -39,6 +41,14 @@ export interface SopAcquireOptions {
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
 type StepOutcome = { value: SopCaseValue } | { offered: unknown[] } | null;
+
+type ReadStep = Exclude<ProcedureBookAcquireStep, string>;
+
+/** 목록의 한 행에서 `pick` 으로 읽은 값. 내부용 필드에서 읽었으면 `internal` 이다. */
+interface PickedValue {
+  value: unknown;
+  internal: boolean;
+}
 
 /** 필요 값이 채워졌는가. 값이 있고 그 필요 값이 받는 출처여야 한다. */
 export function isNeedFilled(
@@ -204,17 +214,65 @@ async function pickFromOfferedList(
     const need = needs[name];
     if (!offered || !need || isNeedFilled(item, name, need)) continue;
     const step = need.acquire.find(
-      (candidate): candidate is Exclude<ProcedureBookAcquireStep, string> =>
+      (candidate): candidate is ReadStep =>
         typeof candidate !== 'string' && candidate.select === true,
     );
     if (!step) continue;
-    const value = await listPick(rt, item, offered, step.pick, utterance);
+    const index = await listPick(rt, item, offered, utterance);
+    if (index === null) continue;
+    const value = await pickFromShownRow(rt, item, name, step, offered, index);
     if (value === undefined) continue;
-    if (accept(rt, item, name, need, 'api', { value, source: 'api' })) {
-      picked = true;
-    }
+    if (accept(rt, item, name, need, 'api', apiValue(value))) picked = true;
   }
   return picked;
+}
+
+/**
+ * 지난 턴에 보여 준 목록의 `index` 자리 행에서 `pick` 값을 읽는다. 보여 준 행에는 내부용 필드가 없다. 그래서
+ * 내부용 필드를 `pick` 하면 같은 조회를 같은 입력으로 다시 불러, 그 행과 보이는 필드가 같은 원본 행에서 읽는다.
+ * 원본 행은 요청 건 상태에 두지 않는다(되묻기 상태는 응답 재료 · 고객 화면으로 나간다).
+ * 그 행을 찾지 못하면 고르지 않는다. 그러면 획득 순서의 조회 단계가 새 목록으로 다시 고르거나 묻는다.
+ */
+async function pickFromShownRow(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  name: string,
+  step: ReadStep,
+  offered: unknown[],
+  index: number,
+): Promise<PickedValue | undefined> {
+  const tool = rt.tool(step.api);
+  if (!tool || !isInternalField(tool.rows, step.pick ?? '')) {
+    return pickRowValue(tool, offered[index], step.pick);
+  }
+  const called = await callReadStep(rt, item, name, step);
+  if (called === null) return undefined;
+  const row = Array.isArray(called.read)
+    ? matchShownRow(called.tool, called.read, offered[index], index)
+    : undefined;
+  if (row === undefined) {
+    traceAcquire(rt, item, name, 'api', false, 'offered_row_missing');
+    return undefined;
+  }
+  return pickRowValue(called.tool, row, step.pick);
+}
+
+/**
+ * 다시 부른 조회의 행 가운데 보여 준 행과 보이는 필드가 같은 원본 행. 같은 자리의 행이 같으면 그 행이고, 아니면
+ * 같은 행이 하나뿐일 때만 그 행이다. 비교는 체크포인트에 저장했던 꼴(JSON 값)로 하고 키 순서는 보지 않는다.
+ */
+function matchShownRow(
+  tool: ProcedureBookTool,
+  rows: unknown[],
+  shown: unknown,
+  index: number,
+): unknown {
+  const target = toJsonValue(shown);
+  const same = (row: unknown) =>
+    isDeepStrictEqual(toJsonValue(visibleRow(tool, row)), target);
+  if (index < rows.length && same(rows[index])) return rows[index];
+  const matches = rows.filter(same);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 async function runStep(
@@ -401,9 +459,58 @@ async function apiStep(
   item: SopCase,
   name: string,
   need: ProcedureBookNeed,
-  step: Exclude<ProcedureBookAcquireStep, string>,
+  step: ReadStep,
   options: SopAcquireOptions,
 ): Promise<StepOutcome> {
+  const called = await callReadStep(rt, item, name, step);
+  if (called === null) return null;
+  const { tool, read } = called;
+  if (step.select) {
+    if (!Array.isArray(read) || read.length === 0) {
+      traceAcquire(rt, item, name, 'api', false, 'empty_list');
+      return null;
+    }
+    // 고객 화면 · LLM 후보에는 내부용 필드를 뺀 행만 싣는다. 고른 행의 값은 원본 행에서 읽는다.
+    const offered = read.map((row) => visibleRow(tool, row));
+    const index =
+      options.utterance === null
+        ? null
+        : await listPick(rt, item, offered, options.utterance);
+    const value =
+      index === null ? undefined : pickRowValue(tool, read[index], step.pick);
+    if (value === undefined) return { offered };
+    return acceptOutcome(rt, item, name, need, 'api', apiValue(value));
+  }
+  if (read === undefined || read === null) {
+    traceAcquire(rt, item, name, 'api', false, 'path_missing');
+    return null;
+  }
+  const internal = isInternalField(tool.output, step.path ?? '');
+  rt.recordToolResult(item.id, {
+    contractId: tool.id,
+    ok: true,
+    outputs: internal ? {} : { [name]: read },
+  });
+  return acceptOutcome(
+    rt,
+    item,
+    name,
+    need,
+    'api',
+    apiValue({ value: read, internal }),
+  );
+}
+
+/**
+ * 조회 단계의 읽기 계약을 부르고 응답에서 `path` 를 읽는다. 값을 내지 못한 단계면 null 이다. 실행기
+ * `not_found` · `invalid_input` 이면 고객이 준 입력 값을 버리고, 그 밖의 실패는 `tool_failed` 로 넘긴다.
+ */
+async function callReadStep(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  name: string,
+  step: ReadStep,
+): Promise<{ tool: ProcedureBookTool; read: unknown } | null> {
   const tool = rt.tool(step.api);
   if (!tool || tool.type !== 'read' || tool.returns === 'guides') {
     traceAcquire(rt, item, name, 'api', false, 'not_read_tool');
@@ -436,48 +543,19 @@ async function apiStep(
     });
   }
   verifyInputs(item, args.inputs);
-  const read = readResponsePath(result.output, step.path ?? '');
-  if (step.select) {
-    if (!Array.isArray(read) || read.length === 0) {
-      traceAcquire(rt, item, name, 'api', false, 'empty_list');
-      return null;
-    }
-    const offered = read.map((row) => visibleRow(tool, row));
-    const value =
-      options.utterance === null
-        ? undefined
-        : await listPick(rt, item, offered, step.pick, options.utterance);
-    if (value === undefined) return { offered };
-    return acceptOutcome(rt, item, name, need, 'api', {
-      value,
-      source: 'api',
-    });
-  }
-  if (read === undefined || read === null) {
-    traceAcquire(rt, item, name, 'api', false, 'path_missing');
-    return null;
-  }
-  const internal = isInternalPath(tool, step.path ?? '');
-  rt.recordToolResult(item.id, {
-    contractId: tool.id,
-    ok: true,
-    outputs: internal ? {} : { [name]: read },
-  });
-  return acceptOutcome(rt, item, name, need, 'api', {
-    value: read,
-    source: 'api',
-    ...(internal ? { internal: true } : {}),
-  });
+  return { tool, read: readResponsePath(result.output, step.path ?? '') };
 }
 
-/** 목록에서 고른다. 초점을 넘기지 않는다(요청에 맞아 보이는 항목을 추측하지 않게 한다). */
+/**
+ * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했으면 null 이다. 후보는 고객에게 보이는 행이다.
+ * 초점을 넘기지 않는다(요청에 맞아 보이는 항목을 추측하지 않게 한다).
+ */
 async function listPick(
   rt: SopTurnRuntime,
   item: SopCase,
   offered: unknown[],
-  pick: string | undefined,
   utterance: string,
-): Promise<unknown> {
+): Promise<number | null> {
   const result = await rt.classify(
     {
       purpose: 'list_pick',
@@ -491,13 +569,33 @@ async function listPick(
     },
     item.id,
   );
-  if (result.primary === null) return undefined;
+  if (result.primary === null) return null;
   const index = Number(result.primary);
   if (!Number.isInteger(index) || index < 0 || index >= offered.length) {
-    return undefined;
+    return null;
   }
-  const value = readResponsePath(offered[index], pick ?? '');
-  return value === null ? undefined : value;
+  return index;
+}
+
+/**
+ * 목록의 한 행에서 `pick` 값을 읽는다. `pick` 이 내부용 행 필드면 원본 행에서 읽고 내부용 값으로 표시한다. 아니면
+ * 내부용 필드를 뺀 행에서 읽는다(`pick` 이 비면 그 행 전체다). 값이 없으면 undefined 다.
+ */
+function pickRowValue(
+  tool: ProcedureBookTool | undefined,
+  row: unknown,
+  pick: string | undefined,
+): PickedValue | undefined {
+  const path = pick ?? '';
+  const internal = tool !== undefined && isInternalField(tool.rows, path);
+  const source = internal || tool === undefined ? row : visibleRow(tool, row);
+  const value = readResponsePath(source, path);
+  if (value === undefined || value === null) return undefined;
+  return { value, internal };
+}
+
+function apiValue({ value, internal }: PickedValue): SopCaseValue {
+  return { value, source: 'api', ...(internal ? { internal: true } : {}) };
 }
 
 export type SopArgsResult =
@@ -574,9 +672,13 @@ function visibleRow(tool: ProcedureBookTool, row: unknown): unknown {
   );
 }
 
-function isInternalPath(tool: ProcedureBookTool, path: string): boolean {
+/** `path` 의 첫 이름이 내부용 필드인가. `fields` 는 계약의 `output` 이나 `rows` 다. */
+function isInternalField(
+  fields: ProcedureBookTool['output'] | undefined,
+  path: string,
+): boolean {
   const head = /^[^.[]+/.exec(path)?.[0];
-  return head !== undefined && tool.output[head]?.internal === true;
+  return head !== undefined && fields?.[head]?.internal === true;
 }
 
 function lastCustomerMessage(rt: SopTurnRuntime): string | null {

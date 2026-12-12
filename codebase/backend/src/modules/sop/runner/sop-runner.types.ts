@@ -90,6 +90,11 @@ export interface SopPendingActionParam {
   aiGenerated: boolean;
   /** 의미 검증에서 떨어진 글 */
   needsReview: boolean;
+  /**
+   * 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)인가. 확인 카드 · 카드 요약 · 의도 판정에는 싣지 않고
+   * 보류 action 에만 둔다. 실행은 이 값으로 한다.
+   */
+  internal?: boolean;
 }
 
 /** 의미 검증 · 의도 부합 검증 결과 */
