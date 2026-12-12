@@ -8,7 +8,9 @@ import {
   SOP_PROVIDER_ERROR_TEXT,
   SOP_SESSION_LIMIT_TEXT,
 } from './sop-reply';
+import { acquireNeeds } from './sop-acquire';
 import { runTurn, type SopTurnResult } from './sop-run-turn';
+import { resolveSopRunnerLimits } from './sop-runner-limits';
 import type { SopClassifyRequest, SopComposeRequest } from './sop-runner.ports';
 import type {
   SopRunnerLimits,
@@ -16,9 +18,11 @@ import type {
   SopTurnContext,
   SopTurnInput,
 } from './sop-runner.types';
+import { SopTraceRecorder } from './sop-trace';
 import {
   SopNoApprovedVersionError,
   SopTurnAbortedError,
+  SopTurnRuntime,
   sopToolCallId,
 } from './sop-turn-runtime';
 import {
@@ -389,7 +393,7 @@ describe('runTurn — 함께 묻기', () => {
     });
   });
 
-  it('한 턴에 같은 값을 두 번 물어도 되묻기 수를 한 번만 센다', async () => {
+  it('함께 묻는 값마다 턴에 한 번씩 되묻기 수가 오른다', async () => {
     const env = setup();
     const first = await turn(
       env,
@@ -401,12 +405,40 @@ describe('runTurn — 함께 묻기', () => {
       주문번호: 1,
       주소: 1,
     });
-    // 같은 턴에 다시 묻는 경로(조건 풀기 뒤)에서도 수는 한 번만 오른다.
     const third = await turn(env, second.state, message('잘 모르겠어요'));
     expect(third.state.cases[0].counters.reasks).toEqual({
       주문번호: 2,
       주소: 2,
     });
+  });
+
+  it('한 턴에 같은 값을 두 번 물어도 되묻기 수를 한 번만 센다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    // 다음 턴의 runtime 하나로 같은 요청 건의 값을 두 번 묻는다.
+    const ctx = testContext();
+    const version = (await env.ports.book.latest())!;
+    const rt = new SopTurnRuntime(
+      structuredClone(first.state),
+      version,
+      ctx,
+      env.ports,
+      resolveSopRunnerLimits(ctx.limits),
+      new SopTraceRecorder(ctx, 2, env.ports.clock, env.ports.trace),
+      2,
+    );
+    const item = rt.state.cases[0];
+    const needs = rt.procedure(item.procedureId)!.needs;
+    const options = { utterance: '글쎄요', allowAsk: true };
+
+    expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
+    expect(item.counters.reasks).toEqual({ 주문번호: 1, 주소: 1 });
+    expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
+    expect(item.counters.reasks).toEqual({ 주문번호: 1, 주소: 1 });
   });
 
   it('목록이 붙은 두 값 가운데 하나만 고객 답에서 고르면 남은 값을 계속 묻는다', async () => {
