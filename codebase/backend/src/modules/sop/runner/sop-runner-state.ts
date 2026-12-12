@@ -91,6 +91,27 @@ const actionRecordSchema = z.object({
   mocked: z.boolean().optional(),
 });
 
+const askingNeedSchema = z.object({
+  need: z.string(),
+  offered: z.array(jsonValueSchema).optional(),
+});
+
+/**
+ * 되묻는 값 목록. 재개 체크포인트의 옛 모양(값 하나와 목록 하나, 값이 null 이면 무엇을 원하는지 묻기)은 읽을 때
+ * 값 하나짜리 목록으로 바꾼다. 근거: NERV `CLE-SOP-TURN-CASE` 「요청 건」 `asking` 행.
+ */
+const askingSchema = z.union([
+  z.object({ needs: z.array(askingNeedSchema) }),
+  z
+    .object({
+      need: z.string().nullable(),
+      offered: z.array(jsonValueSchema).optional(),
+    })
+    .transform(({ need, offered }) => ({
+      needs: need === null ? [] : [{ need, ...(offered ? { offered } : {}) }],
+    })),
+]);
+
 const caseSchema = z.object({
   id: z.string(),
   concept: z.string(),
@@ -126,12 +147,7 @@ const caseSchema = z.object({
     retries: z.number(),
     actionSeq: z.number(),
   }),
-  asking: z
-    .object({
-      need: z.string().nullable(),
-      offered: z.array(jsonValueSchema).optional(),
-    })
-    .nullable(),
+  asking: askingSchema.nullable(),
   pendingChoice: z
     .object({
       options: z.array(z.string()),

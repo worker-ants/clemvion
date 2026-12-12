@@ -316,6 +316,173 @@ describe('runTurn — 되묻기', () => {
   });
 });
 
+describe('runTurn — 함께 묻기', () => {
+  it('모자란 값을 한 턴에 함께 묻고, 답한 값만 채운 뒤 남은 값을 다시 묻는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }, { need: '주소' }],
+    });
+    expect(
+      first.reply.asking.map((prompt) => [prompt.caseId, prompt.need]),
+    ).toEqual([
+      ['c1', '주문번호'],
+      ['c1', '주소'],
+    ]);
+    expect(first.state.cases[0].counters.reasks).toEqual({
+      주문번호: 0,
+      주소: 0,
+    });
+    expect(replyMaterials(env).cases[0].question).toEqual({
+      needs: [
+        expect.objectContaining({ need: '주문번호' }),
+        expect.objectContaining({ need: '주소' }),
+      ],
+    });
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].asking).toEqual({
+      needs: [{ need: '주소' }],
+    });
+    expect(second.state.cases[0].values['주문번호']).toMatchObject({
+      value: 'A100',
+    });
+    expect(second.state.cases[0].counters.reasks).toEqual({
+      주문번호: 0,
+      주소: 1,
+    });
+
+    const third = await turn(env, second.state, message('서울로 바꿔 주세요'));
+    expect(third.outcome).toBe('awaiting_confirm');
+    expect(third.state.cases[0].asking).toBeNull();
+  });
+
+  it('함께 물은 값 하나가 되묻기 한도에 닿으면 validation_failed 로 넘기고 받은 값은 넘김 결과에 싣는다', async () => {
+    const env = setup();
+    let state = createInitialSopRunnerState();
+    for (const text of ['주소 변경해 주세요', 'A100 이에요', '글쎄요']) {
+      const result = await turn(env, state, message(text));
+      expect(result.outcome).toBe('asking');
+      state = result.state;
+    }
+    expect(state.cases[0].counters.reasks).toEqual({ 주문번호: 0, 주소: 2 });
+
+    const last = await turn(env, state, message('잘 모르겠어요'));
+    expect(last.outcome).toBe('handoff');
+    expect(last.handoff).toMatchObject({
+      reason: 'validation_failed',
+      caseId: 'c1',
+      detail: { need: '주소', reasks: 2 },
+    });
+    expect(last.handoff!.values['주문번호']).toMatchObject({ value: 'A100' });
+  });
+
+  it('획득 순서에 ask 가 없는 값이 먼저 모자라도 되물을 값만 묻고, 답을 받으면 조회로 채운다', async () => {
+    const env = setup((input) => {
+      const cancel = (
+        input.procedures as { id: string; needs?: object }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const needs = cancel.needs as Record<string, unknown>;
+      editProcedure(input, 'cancel', {
+        needs: { 상태: needs['상태'], 주문번호: needs['주문번호'] },
+      });
+    });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 취소해 주세요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }],
+    });
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(second.state.cases[0].values['상태']).toMatchObject({
+      value: '결제완료',
+      source: 'api',
+    });
+  });
+
+  it('되물을 값이 없는데 필수 값이 모자라면 validation_failed 로 넘긴다', async () => {
+    const env = setup((input) => {
+      const cancel = (
+        input.procedures as { id: string; needs?: object }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const needs = cancel.needs as Record<
+        string,
+        { acquire: unknown[] } & Record<string, unknown>
+      >;
+      editProcedure(input, 'cancel', {
+        needs: {
+          ...needs,
+          주문번호: { ...needs['주문번호'], acquire: ['extract'] },
+        },
+      });
+    });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'validation_failed',
+      detail: { need: '주문번호', reason: 'no_ask_step' },
+    });
+  });
+
+  it('묻기 전에 조건을 풀 때 조회 입력이 기다리는 값까지 모아, 조회로만 얻는 값 대신 그 입력을 묻는다', async () => {
+    const env = setup((input) => {
+      const cancel = (
+        input.procedures as { id: string; needs?: object }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const needs = cancel.needs as Record<string, unknown>;
+      editProcedure(input, 'exchange', {
+        condition: { '==': [{ var: '상태' }, '결제완료'] },
+        unavailable: '결제완료 주문만 교환할 수 있습니다',
+        needs: { 상태: needs['상태'], 주문번호: needs['주문번호'] },
+      });
+      editProcedure(input, 'return', {
+        condition: { '==': [{ var: '상태' }, '배송완료'] },
+        unavailable: '배송완료 주문만 반품할 수 있습니다',
+        needs: { 상태: needs['상태'], 주문번호: needs['주문번호'] },
+      });
+    });
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }],
+    });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(0);
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.state.cases[0].path.map((step) => step.procedureId)).toEqual([
+      'exchange',
+    ]);
+    expect(second.state.cases[0].values['상태']).toMatchObject({
+      value: '결제완료',
+      source: 'api',
+    });
+  });
+});
+
 describe('runTurn — 확인 카드', () => {
   async function cardTurn(env: Setup) {
     return turn(

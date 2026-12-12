@@ -367,7 +367,7 @@ async function enterCase(
       if (
         utterance !== null &&
         item.asking !== null &&
-        item.asking.need !== null &&
+        item.asking.needs.length > 0 &&
         isSelecting(item)
       ) {
         return fromSelect(
@@ -378,7 +378,7 @@ async function enterCase(
       }
       if (
         item.asking === null ||
-        item.asking.need === null ||
+        item.asking.needs.length === 0 ||
         isSelecting(item)
       ) {
         return select(rt, item, utterance, job);

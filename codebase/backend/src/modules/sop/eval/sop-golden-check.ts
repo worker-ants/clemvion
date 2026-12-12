@@ -87,26 +87,44 @@ export function findCase(
   );
 }
 
-/** 되묻는 필드에 보여 준 후보 값. 목록 조회 단계의 `pick` 필드를 읽는다. */
+/**
+ * 목록 조회 단계의 `pick` 필드. 지금 절차의 정의를 먼저 보고, 절차를 고르기 전(조건을 풀려고 묻는 중)이면 같은
+ * 이름의 필요 값에 목록 단계가 있는 절차를 찾는다.
+ */
+function listPickField(
+  book: CompiledProcedureBook,
+  procedureId: string | null,
+  need: string,
+): string | undefined {
+  const own = book.procedures.find((p) => p.id === procedureId);
+  const definitions = own?.needs[need]
+    ? [own.needs[need]]
+    : book.procedures.flatMap((p) => (p.needs[need] ? [p.needs[need]] : []));
+  for (const definition of definitions) {
+    const step = definition.acquire.find(
+      (s) => typeof s !== 'string' && s.select === true,
+    );
+    if (typeof step === 'object') return step.pick;
+  }
+  return undefined;
+}
+
+/** 되묻는 필드마다 보여 준 후보 값. 목록 조회 단계의 `pick` 필드를 읽는다. */
 function offeredValues(
   book: CompiledProcedureBook,
   item: SopCase,
 ): Record<string, unknown[]> {
-  const need = item.asking?.need;
-  const offered = item.asking?.offered;
-  if (!need || !offered) return {};
-  const procedure = book.procedures.find((p) => p.id === item.procedureId);
-  const step = procedure?.needs[need]?.acquire.find(
-    (s) => typeof s !== 'string' && s.select === true,
-  );
-  const pick = typeof step === 'object' ? step.pick : undefined;
-  return {
-    [need]: offered.map((row) =>
+  const values: Record<string, unknown[]> = {};
+  for (const { need, offered } of item.asking?.needs ?? []) {
+    if (!offered) continue;
+    const pick = listPickField(book, item.procedureId, need);
+    values[need] = offered.map((row) =>
       pick !== undefined && row !== null && typeof row === 'object'
         ? (row as Record<string, unknown>)[pick]
         : row,
-    ),
-  };
+    );
+  }
+  return values;
 }
 
 function normalizeOffered(map: Record<string, readonly unknown[]>): string {
@@ -228,7 +246,7 @@ export function checkSopGoldenTurn(
     }
 
     if (want.asks !== undefined) {
-      const asks = actual.asking?.need ? [actual.asking.need] : [];
+      const asks = (actual.asking?.needs ?? []).map(({ need }) => need);
       compareList(fail, `${at}.asks`, asks, want.asks);
     }
 

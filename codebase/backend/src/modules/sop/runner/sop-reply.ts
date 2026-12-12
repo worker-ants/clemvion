@@ -86,14 +86,17 @@ export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
       });
     }
     if (item.status === 'asking' && item.asking) {
-      const need = item.asking.need;
-      asking.push({
-        caseId: item.id,
-        need,
-        description:
-          need === null ? null : (needDescription(rt, item, need) ?? null),
-        ...(item.asking.offered ? { offered: item.asking.offered } : {}),
-      });
+      if (item.asking.needs.length === 0) {
+        asking.push({ caseId: item.id, need: null, description: null });
+      }
+      for (const { need, offered } of item.asking.needs) {
+        asking.push({
+          caseId: item.id,
+          need,
+          description: needDescription(rt, item, need) ?? null,
+          ...(offered ? { offered } : {}),
+        });
+      }
     }
   }
   return { cards, choices, asking };
@@ -300,12 +303,14 @@ function caseMaterials(
   const touched = context.touched.has(item.id);
   const question =
     item.status === 'asking' && item.asking
-      ? item.asking.need === null
+      ? item.asking.needs.length === 0
         ? { what: true }
         : {
-            need: item.asking.need,
-            description: needDescription(rt, item, item.asking.need),
-            ...(item.asking.offered ? { offered: item.asking.offered } : {}),
+            needs: item.asking.needs.map(({ need, offered }) => ({
+              need,
+              description: needDescription(rt, item, need),
+              ...(offered ? { offered } : {}),
+            })),
           }
       : undefined;
   const choices =

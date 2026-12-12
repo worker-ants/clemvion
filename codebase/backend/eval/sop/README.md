@@ -77,10 +77,12 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 | 시나리오 | 갈리는 곳 |
 | --- | --- |
 | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` | principal `agent` 도 `customer` 역할 하나만 받는다(아래 「principal」). `approver` 역할을 요구하는 `accounts.unlock` · `accounts.updateInfo` 를 쓰는 절차가 후보에서 빠져 확인 카드 대신 `unavailable` 처리 넘김이 된다 |
-| `demo-2-two-intents` · `capacity-wait-across-turns` | 대본은 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 는 요청 건마다 값 하나만 되묻는다(`CLE-SOP-TURN-CASE` 의 `asking`) |
 | `demo-3b-role-escalates` | principal `choi` 도 `customer` 역할로 `approver` 도구에 닿지 못해 기대대로 `unavailable` 로 넘겨진다. 그런데 막힌 `model.account.unlock` 이 후보에서 빠져 요청 건의 현재 절차가 `model.account.status` 로 남고, 대본은 `procedure: model.account.unlock` 을 기대한다 |
+| `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 두 번째 턴(대본 턴 2)에서 `validation_failed` 로 넘기기를 기대한다. runner 는 처음 묻기를 세지 않고 같은 값을 2번 되물어도 받지 못해야 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). 그래서 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이다. 대본 기대와 한도 규칙 가운데 어느 쪽에 맞출지는 정하지 않았다 |
 
-`role-blocks-unlock` 은 현재 절차를 기대하지 않아 그대로 통과한다. 여섯 시나리오 모두 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다.
+`role-blocks-unlock` 은 현재 절차를 기대하지 않아 그대로 통과한다. 다섯 시나리오 모두 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. `reject-other-customers-order` 는 아래 고침 전에는 턴 0 에서 넘겨져 이 갈림이 드러나지 않았다.
+
+`demo-2-two-intents` · `capacity-wait-across-turns` 는 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. `CLE-T-PP01FT` 가 runner 를 고쳐 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 같은 Task 에서 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모으게 했다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 두 고침 모두 가짜 LLM 으로 `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` 을 돌려 확인했다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다.
 
 ## 대본 변환
 
