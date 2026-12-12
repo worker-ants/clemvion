@@ -78,7 +78,7 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 | --- | --- | --- |
 | `CLE-T-J21V12` | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates` | `agent` · `choi` 대본이 역할 때문에 갈렸다. 픽스처 역할로 풀었다(아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다 |
 | `CLE-T-PP01FT` | `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` | 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 가 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모은다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다 |
-| `CLE-T-RZ058M` | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 대본 턴 2 에서 `validation_failed` 로 넘기기를 기대한다. 전에는 runner 가 처음 묻기를 세지 않아 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이었다. 지금은 처음 묻기도 세어 같은 값을 2번 물어도 받지 못하면 다음에 또 물어야 할 때 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). agent-demo runner 와 같은 때에 넘긴다 |
+| `CLE-T-RZ058M` | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 대본 턴 2 에서 `validation_failed` 로 넘기기를 기대한다. 전에는 runner 가 처음 묻기를 세지 않아 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이었다. 지금은 처음 묻기도 세어 같은 값을 2번 물어도 받지 못하면 다음에 또 물어야 할 때 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). agent-demo runner 와 같은 때에 넘긴다. `sop-golden-harness.spec.ts` 의 「SOP 골든셋 되묻기 수」 가 이 대본을 가짜 LLM 으로 돌려 `failures` 가 비고 넘김이 일어나는지 단언한다 |
 
 ## 대본 변환
 

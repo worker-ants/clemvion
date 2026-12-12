@@ -346,6 +346,20 @@ describe('SOP 골든셋 픽스처 역할', () => {
   });
 });
 
+describe('SOP 골든셋 되묻기 수', () => {
+  it('남의 주문번호를 두 번 받으면 처음 묻기도 세어 턴 3 에서 validation_failed 로 넘긴다', async () => {
+    const result = await runSopGoldenScenario(
+      scenario('reject-other-customers-order'),
+      {
+        world,
+        llm: scriptedLlm([[/노트북/, 'sym.power']]),
+      },
+    );
+    expect(result.failures).toEqual([]);
+    expect(result.metrics.handedOff).toBe(true);
+  });
+});
+
 describe('SOP 골든셋 리포트 지표', () => {
   const base = (
     id: string,
