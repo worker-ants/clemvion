@@ -359,7 +359,9 @@ procedures:
         acquire:
           - previous-output
           - extract
+          # 목록 계약의 행은 실행 결과의 output.rows 에 실린다(CLE-SOP-TOOL-STEPS 「행 매핑」)
           - api: orders.listByCustomer
+            path: rows
             select: true
             pick: 주문번호
           - ask

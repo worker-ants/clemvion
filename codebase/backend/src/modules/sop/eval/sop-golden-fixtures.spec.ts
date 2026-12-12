@@ -214,6 +214,36 @@ describe('SOP 골든셋 대본', () => {
   });
 });
 
+/**
+ * agent-demo 의 목록 도구는 배열을 그대로 돌려주어 선택 단계에 경로가 없다. clemvion 목록 계약은 행을
+ * `output.rows` 에 싣는다(CLE-SOP-TOOL-STEPS 「행 매핑」). 그래서 픽스처 절차집만 선택 단계에 `path: rows` 를 적었다.
+ */
+function withRowsPath(
+  definition: ProcedureBookDefinition,
+): ProcedureBookDefinition {
+  return {
+    ...definition,
+    procedures: definition.procedures.map((procedure) => ({
+      ...procedure,
+      needs: Object.fromEntries(
+        Object.entries(procedure.needs).map(([name, need]) => [
+          name,
+          {
+            ...need,
+            acquire: need.acquire.map((step) =>
+              typeof step !== 'string' &&
+              step.select === true &&
+              step.path === undefined
+                ? { ...step, path: 'rows' }
+                : step,
+            ),
+          },
+        ]),
+      ),
+    })),
+  };
+}
+
 describe('SOP 골든셋 픽스처 절차집', () => {
   it('book.yaml 과 knowledge.yaml 을 함께 가져오면 승인 검증 오류가 없다', () => {
     const book = importGoldenBook();
@@ -225,7 +255,7 @@ describe('SOP 골든셋 픽스처 절차집', () => {
     );
   });
 
-  it('바인딩만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
+  it('바인딩과 목록 선택 단계의 행 경로만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
     const book = importGoldenBook();
     const agentDemo = importProcedureBookYaml(
       [
@@ -250,7 +280,7 @@ describe('SOP 골든셋 픽스처 절차집', () => {
         return rest as typeof tool;
       }),
     };
-    expect(withoutBindings).toEqual(agentDemo.definition);
+    expect(withoutBindings).toEqual(withRowsPath(agentDemo.definition));
     expect(
       book.tools
         .filter((tool) => tool.returns === 'data')

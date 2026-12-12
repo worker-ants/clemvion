@@ -259,6 +259,7 @@ class WorkflowStructureTest(unittest.TestCase):
         ("migration-check.yml", "guard"): "${{ !cancelled() }}",
         ("packages-checks.yml", "packages"): "${{ !cancelled() }}",
         ("repo-guards.yml", "mirror-guard"): "${{ !cancelled() }}",
+        ("sop-golden.yml", "golden"): "${{ !cancelled() }}",
         ("spec-link-checks.yml", "spec-link-integrity"): "${{ !cancelled() }}",
         ("spec-link-checks.yml", "spec-mirror-integrity"): "${{ !cancelled() }}",
         ("web-chat-checks.yml", "sdk"): "${{ !cancelled() }}",
@@ -294,6 +295,7 @@ class WorkflowStructureTest(unittest.TestCase):
         "migration-check.yml",
         "packages-checks.yml",
         "repo-guards.yml",
+        "sop-golden.yml",
         "spec-link-checks.yml",
         "web-chat-checks.yml",
     }
@@ -366,6 +368,7 @@ class WorkflowStructureTest(unittest.TestCase):
         "packages-checks.yml": set(),
         "repo-guards.yml": set(),
         "review-gate.yml": {"paths"},
+        "sop-golden.yml": set(),
         "spec-link-checks.yml": set(),
         "web-chat-checks.yml": set(),
     }
@@ -421,6 +424,8 @@ class WorkflowStructureTest(unittest.TestCase):
         "packages-checks.yml": {"contents": "read"},
         "repo-guards.yml": {"contents": "read"},
         "review-gate.yml": {"contents": "read"},
+        # SOP 골든셋 재생(CLE-T-FFACXK). 기록 파일을 읽어 jest 만 돌린다.
+        "sop-golden.yml": {"contents": "read"},
         "spec-link-checks.yml": {"contents": "read"},
         "web-chat-checks.yml": {"contents": "read"},
     }
