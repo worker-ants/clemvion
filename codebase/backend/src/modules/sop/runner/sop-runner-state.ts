@@ -91,6 +91,32 @@ const actionRecordSchema = z.object({
   mocked: z.boolean().optional(),
 });
 
+const askingNeedSchema = z.object({
+  need: z.string(),
+  offered: z.array(jsonValueSchema).optional(),
+});
+
+/**
+ * 옛 체크포인트의 `asking` 모양(값 하나와 목록 하나, 값이 null 이면 무엇을 원하는지 묻기). 읽을 때 값 하나짜리
+ * 목록으로 바꾸므로 쓰는 쪽은 늘 새 모양(`needs`)만 만든다.
+ * 지우는 조건: `sopStateVersion` 을 올리지 않기로 한 승인 결정(NERV `CLE-SOP-TURN-CASE`)이라 버전으로는 가를 수
+ * 없다. 재개 체크포인트의 보존 기간이 지나 옛 모양이 남아 있지 않다고 확인된 뒤에 이 스키마를 지운다.
+ */
+const legacyAskingSchema = z
+  .object({
+    need: z.string().nullable(),
+    offered: z.array(jsonValueSchema).optional(),
+  })
+  .transform(({ need, offered }) => ({
+    needs: need === null ? [] : [{ need, ...(offered ? { offered } : {}) }],
+  }));
+
+/** 되묻는 값 목록. 근거: NERV `CLE-SOP-TURN-CASE` 「요청 건」 `asking` 행. */
+const askingSchema = z.union([
+  z.object({ needs: z.array(askingNeedSchema) }),
+  legacyAskingSchema,
+]);
+
 const caseSchema = z.object({
   id: z.string(),
   concept: z.string(),
@@ -126,12 +152,7 @@ const caseSchema = z.object({
     retries: z.number(),
     actionSeq: z.number(),
   }),
-  asking: z
-    .object({
-      need: z.string().nullable(),
-      offered: z.array(jsonValueSchema).optional(),
-    })
-    .nullable(),
+  asking: askingSchema.nullable(),
   pendingChoice: z
     .object({
       options: z.array(z.string()),

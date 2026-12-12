@@ -1,6 +1,6 @@
 /**
  * 4단계 값 획득. 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마를 검증한다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「근거 확인」 「되묻기 한도」 「참조값 확인」.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「근거 확인」 「되묻기 한도」 「참조값 확인」.
  */
 import {
   PRINCIPAL_USER_ID_PARAM,
@@ -9,7 +9,12 @@ import {
   type ProcedureBookTool,
 } from '../book';
 import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
-import type { SopCase, SopCaseValue, SopValueSource } from './sop-runner.types';
+import type {
+  SopAskingNeed,
+  SopCase,
+  SopCaseValue,
+  SopValueSource,
+} from './sop-runner.types';
 import {
   acceptsSource,
   checkNeedSchema,
@@ -20,7 +25,7 @@ import {
 
 export type SopAcquireResult =
   | { kind: 'filled' }
-  | { kind: 'asking'; need: string; offered?: unknown[] }
+  | { kind: 'asking'; needs: SopAskingNeed[] }
   | { kind: 'missing'; need: string };
 
 export interface SopAcquireOptions {
@@ -47,7 +52,8 @@ export function isNeedFilled(
 
 /**
  * 필요 값을 채운다. 단계는 왼쪽부터 시도해 처음 값을 낸 단계를 쓰고, 새로 채워지는 값이 없을 때까지 반복한다.
- * 그 뒤에도 못 채운 필수 값이 있으면 정의 순서로 첫 값을 되묻는다.
+ * 그 뒤에도 못 채운 필수 값이 있으면 그 가운데 획득 순서에 `ask` 가 있는 값을 모두 한 턴에 함께 묻는다. 순서는
+ * 필요 값 순서다. 되물을 값이 하나도 없으면 `validation_failed` 로 넘긴다.
  */
 export async function acquireNeeds(
   rt: SopTurnRuntime,
@@ -82,93 +88,135 @@ export async function acquireNeeds(
       }
     }
   }
-  for (const name of names) {
-    const need = needs[name];
-    if (!need.required || isNeedFilled(item, name, need)) continue;
-    if (!options.allowAsk) return { kind: 'missing', need: name };
-    if (!need.acquire.includes('ask')) {
-      throw new SopHandoffSignal('validation_failed', item.id, {
-        need: name,
-        reason: 'no_ask_step',
-      });
-    }
-    return askFor(rt, item, name, offeredBy.get(name));
+  const unfilled = names.filter(
+    (name) => needs[name].required && !isNeedFilled(item, name, needs[name]),
+  );
+  if (unfilled.length === 0) {
+    item.asking = null;
+    return { kind: 'filled' };
   }
-  item.asking = null;
-  return { kind: 'filled' };
+  if (!options.allowAsk) return { kind: 'missing', need: unfilled[0] };
+  // 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값만 묻는다. 조회 등으로만 얻는 값은 묻지 않고 건너뛴다.
+  // 고객 답으로 묻는 값이 채워지면 그 값이 조회 입력이 되어 다음 턴에 채워진다.
+  // 되물을 값이 하나도 없을 때만 막힌 것이다.
+  const askable = unfilled.filter((name) =>
+    needs[name].acquire.includes('ask'),
+  );
+  if (askable.length === 0) {
+    throw new SopHandoffSignal('validation_failed', item.id, {
+      need: unfilled[0],
+      reason: 'no_ask_step',
+    });
+  }
+  return askFor(
+    rt,
+    item,
+    askable.map((name) => {
+      const offered = offeredBy.get(name);
+      return { need: name, ...(offered ? { offered } : {}) };
+    }),
+  );
 }
 
-/** 되묻는다. 같은 필요 값을 되묻기 한도만큼 되물었으면 `validation_failed` 로 넘긴다. */
+/**
+ * 값을 함께 되묻는다. 되묻기 수는 값마다 센다. 한 값이라도 되묻기 한도만큼 되물었으면 수를 바꾸지 않고
+ * `validation_failed` 로 넘긴다. 한 턴에 이미 물은 값은 다시 세지 않는다.
+ */
 function askFor(
   rt: SopTurnRuntime,
   item: SopCase,
-  name: string,
-  offered: unknown[] | undefined,
+  asking: SopAskingNeed[],
 ): SopAcquireResult {
-  const turn = rt.caseTurn(item.id);
-  if (!turn.asked.has(name)) {
-    const previous = item.counters.reasks[name];
-    const isReask = previous !== undefined || turn.discarded.has(name);
-    if (isReask) {
-      const count = previous ?? 0;
-      if (count >= rt.limits.maxReasks) {
-        rt.trace.emit('limit', item.id, {
-          counter: 'reasks',
-          value: count,
-          limit: rt.limits.maxReasks,
-        });
-        throw new SopHandoffSignal('validation_failed', item.id, {
-          need: name,
-          reasks: count,
-        });
-      }
-      item.counters.reasks[name] = count + 1;
-    } else {
-      item.counters.reasks[name] = 0;
-    }
-    turn.asked.add(name);
-  }
-  item.asking = { need: name, ...(offered ? { offered } : {}) };
-  rt.trace.emit('acquire', item.id, {
-    field: name,
-    resolver: 'ask',
-    ok: false,
-    reason: 'asked',
-    offered,
-  });
-  return { kind: 'asking', need: name, ...(offered ? { offered } : {}) };
+  const counted = planReasks(rt, item, asking);
+  commitAsking(rt, item, asking, counted);
+  return { kind: 'asking', needs: asking };
 }
 
-/** 되묻기에 목록을 붙였으면 고객 메시지로 그 목록에서 먼저 고른다. */
+/**
+ * 값마다 새 되묻기 수를 계산한다. 상태는 바꾸지 않는다. 한도에 닿은 값이 있으면 추적을 남기고 던지므로,
+ * 던진 턴에는 어느 값의 수도 늘지 않는다("한도에 닿으면 수를 바꾸지 않는다"는 불변식).
+ */
+function planReasks(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  asking: SopAskingNeed[],
+): Map<string, number> {
+  const turn = rt.caseTurn(item.id);
+  const counted = new Map<string, number>();
+  for (const { need: name } of asking) {
+    if (turn.asked.has(name)) continue;
+    const previous = item.counters.reasks[name];
+    const isReask = previous !== undefined || turn.discarded.has(name);
+    if (!isReask) {
+      counted.set(name, 0);
+      continue;
+    }
+    const count = previous ?? 0;
+    if (count >= rt.limits.maxReasks) {
+      rt.trace.emit('limit', item.id, {
+        counter: 'reasks',
+        value: count,
+        limit: rt.limits.maxReasks,
+      });
+      throw new SopHandoffSignal('validation_failed', item.id, {
+        need: name,
+        reasks: count,
+      });
+    }
+    counted.set(name, count + 1);
+  }
+  return counted;
+}
+
+/** 계산한 수를 상태에 넣고, 되묻는 값마다 추적 이벤트를 남긴다. */
+function commitAsking(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  asking: SopAskingNeed[],
+  counted: Map<string, number>,
+): void {
+  const turn = rt.caseTurn(item.id);
+  for (const [name, count] of counted) {
+    item.counters.reasks[name] = count;
+    turn.asked.add(name);
+  }
+  item.asking = { needs: asking };
+  for (const { need: name, offered } of asking) {
+    rt.trace.emit('acquire', item.id, {
+      field: name,
+      resolver: 'ask',
+      ok: false,
+      reason: 'asked',
+      offered,
+    });
+  }
+}
+
+/** 되묻기에 목록을 붙인 값마다 고객 메시지로 그 목록에서 먼저 고른다. 하나라도 채웠으면 참이다. */
 async function pickFromOfferedList(
   rt: SopTurnRuntime,
   item: SopCase,
   needs: Record<string, ProcedureBookNeed>,
   options: SopAcquireOptions,
 ): Promise<boolean> {
-  const asking = item.asking;
-  if (!asking?.need || !asking.offered || options.utterance === null) {
-    return false;
+  const utterance = options.utterance;
+  if (!item.asking || utterance === null) return false;
+  let picked = false;
+  for (const { need: name, offered } of item.asking.needs) {
+    const need = needs[name];
+    if (!offered || !need || isNeedFilled(item, name, need)) continue;
+    const step = need.acquire.find(
+      (candidate): candidate is Exclude<ProcedureBookAcquireStep, string> =>
+        typeof candidate !== 'string' && candidate.select === true,
+    );
+    if (!step) continue;
+    const value = await listPick(rt, item, offered, step.pick, utterance);
+    if (value === undefined) continue;
+    if (accept(rt, item, name, need, 'api', { value, source: 'api' })) {
+      picked = true;
+    }
   }
-  const need = needs[asking.need];
-  if (!need) return false;
-  const step = need.acquire.find(
-    (candidate): candidate is Exclude<ProcedureBookAcquireStep, string> =>
-      typeof candidate !== 'string' && candidate.select === true,
-  );
-  if (!step) return false;
-  const value = await listPick(
-    rt,
-    item,
-    asking.offered,
-    step.pick,
-    options.utterance,
-  );
-  if (value === undefined) return false;
-  return accept(rt, item, asking.need, need, 'api', {
-    value,
-    source: 'api',
-  });
+  return picked;
 }
 
 async function runStep(

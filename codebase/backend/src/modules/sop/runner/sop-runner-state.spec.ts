@@ -129,6 +129,39 @@ describe('runner 상태', () => {
     expect(serializeSopRunnerState(state)).toEqual(state);
   });
 
+  it('asking 은 되묻는 값 목록으로 쓰고 읽는다', () => {
+    const state = sampleState();
+    state.cases[0].asking = {
+      needs: [
+        { need: '주문번호', offered: [{ id: 'A1001' }] },
+        { need: '환불수단' },
+      ],
+    };
+    const serialized = serializeSopRunnerState(state);
+    expect(serialized.cases[0].asking).toEqual(state.cases[0].asking);
+    expect(
+      readSopRunnerState(toJsonValue(serialized))?.cases[0].asking,
+    ).toEqual(state.cases[0].asking);
+  });
+
+  it('재개 체크포인트의 옛 asking(값 하나와 목록 하나)은 값 하나짜리 목록으로 읽는다', () => {
+    const raw = toJsonValue(sampleState()) as {
+      cases: Record<string, unknown>[];
+    };
+    raw.cases[0].asking = { need: '주문번호', offered: [{ id: 'A1001' }] };
+    expect(readSopRunnerState(raw)?.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호', offered: [{ id: 'A1001' }] }],
+    });
+
+    raw.cases[0].asking = { need: '주문번호' };
+    expect(readSopRunnerState(raw)?.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }],
+    });
+
+    raw.cases[0].asking = { need: null };
+    expect(readSopRunnerState(raw)?.cases[0].asking).toEqual({ needs: [] });
+  });
+
   it('최상위 키는 허용 목록 여섯 개뿐이다', () => {
     const polluted = { ...sampleState(), ...FORBIDDEN } as SopRunnerState;
     const serialized = serializeSopRunnerState(polluted);

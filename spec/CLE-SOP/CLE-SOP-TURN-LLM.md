@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "826b6c5f1f3b80f56d6491f9780f94f630105d0e96e48d9a47a33bce759f5863"
-read_as: "approved"
-task: null
+content_hash: "0d7e0500f91d1a406435002c66f7510607f367863aa906262d7add9c157f6c63"
+read_as: "approved_fallback"
+task: "CLE-T-PP01FT"
 source_paths: []
-mirror_sha256: "3c8de23e6de8c8743000cce12e05b4c3833af997d1170e55400ec70530baf0b1"
-etag: "sha256-5363d18d97489594adbfdc1a836fa01347748d31a9f3f998f818104d4eea5b42"
+mirror_sha256: "d01f17d42674a44253f8474108425dc34a0ba05982a51dc4c5412f1210095191"
+etag: "sha256-8536e9a0a370c33ac74f39bb984b1cb78ae5c627580f3960cc207093f369198f"
 ---
 ## 개요
 
@@ -97,13 +97,15 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 | 값 | 고객에게 확인한 값. 출처가 `llm-composed` 이면 그렇게 표시한다 |
 | 도구 결과 | 실행한 action 의 결과 가운데 출력 매핑에 있는 값. 내부용 필드(`internal`)와 실행기 결과의 `owner` · `calls` 는 넣지 않는다 |
 | 안내 문서 | 요청 건의 개념 · 지금 절차에 붙은 안내 문서와 안내 문서 검색 결과 |
-| 질문 | 되물을 값, 고를 선택지 |
+| 질문 | 요청 건마다 되물을 값과 값마다 함께 보여 줄 목록, 고를 선택지. 되물을 값은 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 순서다 |
 | 거절 · 넘김 | 절차를 쓸 수 없는 이유, 넘긴 사실과 사유 |
 | 확인하지 못한 값 | 판정 불가였던 조건과 그 값 |
 | 취소 | 취소한 요청 건 |
 
 - 응답 작성 모델은 재료에 없는 사실을 쓰지 않는다. 접수 번호 · 날짜 · 금액은 재료에 있는 값만 쓴다.
 - 실행하지 않은 action 을 끝났다고 쓰지 않는다. 취소 · 넘김 · 확인 대기는 그 상태대로 쓴다.
+- 되물을 값이 여럿이면 한 응답에서 모두 묻는다. 값 하나만 묻고 나머지를 다음 턴으로 미루지 않는다.
+- 여러 요청 건이 고객 입력을 기다리면 요청 건을 만든 순서로 쓴다. 대기열에서 올리는 순서와 같다([대기열과 올리기](CLE-SOP-TURN-CASE.md#대기열과-올리기)). 한 요청 건은 되묻기 · 선택지 · 확인 카드 가운데 하나만 기다리므로 같은 요청 건에서 값을 묻고 확인 카드를 함께 내지 않는다([요청 건 상태](CLE-SOP-TURN-CASE.md#상태)).
 - 고객의 마지막 메시지 언어로 답한다. 언어를 판정할 수 없으면 한국어로 답한다.
 - 고정 안내와 코드가 만든 카드 항목 줄은 1단계에서 한국어만 둔다.
 
