@@ -269,7 +269,7 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
     await expect(visibleText(page, "주문을 취소했습니다. 환불 방법을 골라 주십시오.")).toBeVisible();
     await expect(page.getByTestId("sop-confirmation-card")).toHaveCount(0);
     const choices = page.getByTestId("sop-choice");
-    await expect(choices).toContainText("다음 가운데 하나를 골라 주십시오.");
+    await expect(choices).toContainText("다음 중 하나를 골라 주세요.");
 
     await choices.getByRole("button", { name: "적립금으로 환불" }).click();
     await expect

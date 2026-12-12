@@ -100,7 +100,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     renderPrompts({
       conversationConfig: { pendingConfirmations: [{ ...CARD, summary: null }] },
     });
-    expect(screen.getByText("요약이 없습니다.")).toBeInTheDocument();
+    expect(screen.getByText("요약이 없어요.")).toBeInTheDocument();
   });
 
   it("수준을 올린 이유가 있으면 보인다", () => {
@@ -204,7 +204,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     fireEvent.click(screen.getByRole("button", { name: "수정" }));
     const qty = screen.getByRole("spinbutton", { name: "수량" });
     fireEvent.change(qty, { target: { value: "" } });
-    expect(screen.getByText("숫자를 입력해 주십시오.")).toBeInTheDocument();
+    expect(screen.getByText("숫자를 입력해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
     expect(onRespond).not.toHaveBeenCalled();
   });
@@ -233,7 +233,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     const token = screen.getByRole("textbox", { name: "인증 토큰" });
     expect(token).toHaveValue("");
     expect(
-      screen.getByText("가려진 값이라 비워 두었습니다. 비워 두면 원래 값을 바꾸지 않습니다."),
+      screen.getByText("가려진 값이라 비워 뒀어요. 비워 두면 원래 값을 바꾸지 않아요."),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
@@ -253,7 +253,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
       target: { value: "***" },
     });
     expect(
-      screen.getByText("가려진 값 표시는 그대로 보낼 수 없습니다. 새 값을 넣어 주십시오."),
+      screen.getByText("가려진 값 표시는 그대로 보낼 수 없어요. 새 값을 넣어 주세요."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
     expect(onRespond).not.toHaveBeenCalled();
@@ -359,12 +359,12 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     fireEvent.click(screen.getByRole("button", { name: "수정" }));
     const box = screen.getByRole("textbox", { name: "주소" });
     fireEvent.change(box, { target: { value: "{ city:" } });
-    expect(screen.getByText("JSON 형식이 맞지 않습니다.")).toBeInTheDocument();
+    expect(screen.getByText("JSON 형식이 맞지 않아요.")).toBeInTheDocument();
     const submit = screen.getByRole("button", { name: "변경 내용 보내기" });
     expect(submit).toBeDisabled();
 
     fireEvent.change(box, { target: { value: '{"city":"부산"}' } });
-    expect(screen.queryByText("JSON 형식이 맞지 않습니다.")).not.toBeInTheDocument();
+    expect(screen.queryByText("JSON 형식이 맞지 않아요.")).not.toBeInTheDocument();
     fireEvent.click(submit);
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ changes: { address: { city: "부산" } } }),

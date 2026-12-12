@@ -332,7 +332,7 @@ export const editor = {
       "기본값이 자격증명으로 판별되어 가려졌어요. 값을 직접 입력해 주세요.",
   },
   // SOP 에이전트 노드 대기의 확인 카드 · 선택지(CLE-NODE-SOP-EXEC 「표면별 표시와 응답」).
-  // 카드 문구는 고객에게도 보이는 글이라 합쇼체로 쓰고 버튼 이름은 웹채팅 위젯과 같은 문구를 쓴다.
+  // 편집기 화면 문구라 CLE-UI-I18N 「규칙」 7 에 따라 해요체로 쓰고, 버튼 이름은 웹채팅 위젯과 같은 문구를 쓴다.
   sopCard: {
     ariaLabel: "확인 카드",
     actionKind: {
@@ -344,22 +344,22 @@ export const editor = {
       confirm: "고객 확인",
       approve: "승인 필요",
     },
-    noSummary: "요약이 없습니다.",
+    noSummary: "요약이 없어요.",
     aiGenerated: "AI 작성",
     needsCheck: "확인 필요",
     confirm: "확정",
     cancel: "취소",
     modify: "수정",
-    noEditableValues: "고칠 수 있는 값이 없습니다.",
+    noEditableValues: "고칠 수 있는 값이 없어요.",
     submitModify: "변경 내용 보내기",
     cancelModify: "돌아가기",
-    invalidNumber: "숫자를 입력해 주십시오.",
-    invalidJson: "JSON 형식이 맞지 않습니다.",
-    maskedHint: "가려진 값이라 비워 두었습니다. 비워 두면 원래 값을 바꾸지 않습니다.",
-    maskedValue: "가려진 값 표시는 그대로 보낼 수 없습니다. 새 값을 넣어 주십시오.",
+    invalidNumber: "숫자를 입력해 주세요.",
+    invalidJson: "JSON 형식이 맞지 않아요.",
+    maskedHint: "가려진 값이라 비워 뒀어요. 비워 두면 원래 값을 바꾸지 않아요.",
+    maskedValue: "가려진 값 표시는 그대로 보낼 수 없어요. 새 값을 넣어 주세요.",
     booleanTrue: "예",
     booleanFalse: "아니요",
-    choicesLabel: "다음 가운데 하나를 골라 주십시오.",
+    choicesLabel: "다음 중 하나를 골라 주세요.",
   },
   // SOP 에이전트 노드 실행 결과의 「절차 추적」 탭(CLE-NODE-SOP-OUTPUT 「절차 추적 탭」).
   sopTrace: {
