@@ -163,8 +163,17 @@ export const PROCEDURE_BOOK_ERROR_CODES = {
 export interface ProcedureBookCreateInput {
   name: string;
   description?: string | null;
-  /** 주지 않으면 빈 정의로 만든다. */
+  /** 이 템플릿의 정의를 초안으로 복사한다. `files` 와 함께 줄 수 없다. */
+  templateKey?: string;
+  /** `templateKey` 와 `files` 를 모두 주지 않으면 빈 정의로 만든다. */
   files?: ProcedureBookFile[];
+}
+
+/** 템플릿 목록 항목(`GET /procedure-book-templates`). `services` 는 템플릿 바인딩의 서비스 유형이다. */
+export interface ProcedureBookTemplate {
+  key: string;
+  name: string;
+  services: string[];
 }
 
 /** 폼으로 고친 초안 저장. 정의 전체를 보내고 읽은 revision 을 함께 보낸다. */
@@ -226,6 +235,10 @@ export function procedureBookUsagesQueryKey(id: string) {
   return ["procedure-books", "usages", id] as const;
 }
 
+export function procedureBookTemplatesQueryKey() {
+  return ["procedure-books", "templates"] as const;
+}
+
 // 서버 `procedure-book-export-file-name.ts` 와 같은 규칙. 파일 시스템이 받지 않는 글자와 제어 문자를 `_` 로 바꾼다.
 const EXPORT_FILE_NAME_FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
 
@@ -255,10 +268,11 @@ export const procedureBooksApi = {
     return unwrap<ProcedureBookDetail>(await apiClient.get(base(id)));
   },
 
-  /** 빈 정의나 YAML 파일로 만든다. 템플릿으로 만들기는 템플릿 API 가 생기면 더한다. */
+  /** 빈 정의 · 템플릿 · YAML 파일로 만든다. 템플릿이 없으면 404 `RESOURCE_NOT_FOUND` 다. */
   async create(input: ProcedureBookCreateInput): Promise<ProcedureBookSaveResult> {
     const body: Record<string, unknown> = { name: input.name };
     if (input.description) body.description = input.description;
+    if (input.templateKey) body.templateKey = input.templateKey;
     if (input.files && input.files.length > 0) body.files = input.files;
     return unwrap<ProcedureBookSaveResult>(
       await apiClient.post("/procedure-books", body),
@@ -354,6 +368,12 @@ export const procedureBooksApi = {
     return response.data instanceof Blob
       ? response.data
       : new Blob([response.data as BlobPart], { type: "application/yaml" });
+  },
+
+  /** 서버 코드에 있는 절차집 템플릿 목록. 멤버면 볼 수 있다. */
+  async templates(): Promise<ProcedureBookTemplate[]> {
+    return unwrap<{ items: ProcedureBookTemplate[] }>(await apiClient.get("/procedure-book-templates"))
+      .items;
   },
 
   async usages(id: string): Promise<ProcedureBookUsage[]> {
