@@ -78,7 +78,9 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 | --- | --- |
 | `demo-2-two-intents` · `capacity-wait-across-turns` | 대본은 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 는 요청 건마다 값 하나만 되묻는다(`CLE-SOP-TURN-CASE` 의 `asking`) |
 
-두 시나리오 모두 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. 역할 때문에 갈리던 `agent` · `choi` 대본 4개(`approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates`)는 픽스처 역할로 풀었다(`CLE-T-J21V12`, 아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다.
+위 표의 두 시나리오는 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 갈리는 곳을 확인했다.
+
+역할 때문에 갈리던 `agent` · `choi` 대본 4개(`approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates`)는 픽스처 역할로 풀었다(`CLE-T-J21V12`, 아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다.
 
 ## 대본 변환
 
@@ -126,7 +128,7 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오�
 - 기본 절차가 `orders.listByCustomer` 목록에서 주문번호를 고르는 단계에 `path: rows` 를 넣었다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다(`CLE-SOP-TOOL-STEPS` 「행 매핑」). agent-demo 목록 도구는 배열을 바로 돌려줘서 원본에는 경로가 없다. 가져오기는 이 경로를 넣지 않는다.
 - `accounts.unlock` · `accounts.updateInfo` 의 `requiredRoles` 를 `approver` 에서 `agent` 로 바꿨다(`CLE-SOP-EVAL-GOLDEN` 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 두었다.
 
-그래서 비교 테스트는 목록 선택 단계의 행 경로와 승인자 역할 이름을 빼고 견준다.
+비교 테스트(`sop-golden-fixtures.spec.ts`)는 가져온 정의와 픽스처를 견줄 때 손으로 고친 이 두 곳(목록 선택 단계의 행 경로, 담당자 역할 이름)을 빼고 견준다.
 
 승인 검증(`checkProcedureBook`, operation 메타데이터 없이) 결과는 오류 0건 · 경고 3건이다. 경고는 agent-demo 정의에서 온 것이라 고치지 않았다.
 

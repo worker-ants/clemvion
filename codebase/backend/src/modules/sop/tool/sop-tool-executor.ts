@@ -64,11 +64,11 @@ import {
 } from './sop-tool-owner';
 import type {
   SopActionKey,
+  SopPrincipal,
   SopToolCall,
   SopToolCallRecord,
   SopToolEffect,
   SopToolFailure,
-  SopPrincipal,
   SopToolOwner,
   SopToolResult,
   SopToolSuccess,

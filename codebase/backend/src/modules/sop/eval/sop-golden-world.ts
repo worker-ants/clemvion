@@ -1,6 +1,8 @@
 /**
- * SOP 골든셋 픽스처 세계. 가상 고객 · 주문 · 쿠폰 · 상품, 대본 고객 이름 → identity 표, 픽스처 절차집을 읽는다.
- * 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「파일 구성」 · 「재생 규칙」.
+ * SOP 골든셋 픽스처 세계. 가상 고객 · 주문 · 쿠폰 · 상품, 대본 고객 이름 → principal 표, 픽스처 절차집을 읽는다.
+ * principal 표의 항목마다 identity 와 픽스처 역할(`roles`)을 나눠 담는다. identity 는 턴 컨텍스트의 principal 이 되고
+ * 역할은 픽스처 도구가 principal 에 붙인다.
+ * 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「파일 구성」 · 「재생 규칙」 · 「픽스처 역할」.
  *
  * 날짜는 「오늘」로부터의 일수로 적혀 있다. 하네스는 고정한 오늘({@link SOP_GOLDEN_NOW})로 날짜를 펴서 조건(구매 14일
  * 이내 등)이 돌리는 날에 따라 흔들리지 않게 한다. 오늘은 agent-demo 하네스의 기준 시각을 그대로 쓴다.
