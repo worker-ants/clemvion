@@ -1857,9 +1857,490 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
     });
   });
 
+  // REQ-SOPTOOL-045 · `CLE-SOP-TOOL-SERVICE` 「Cafe24 소유자 도구」 · `CLE-SOP-TOOL-OWNER` 「회원 ID 출처 확인」
+  describe('Cafe24 owner tools', () => {
+    const orderIntegration = {
+      ...cafe24Integration,
+      credentials: {
+        scopes: ['mall.read_product', 'mall.read_order', 'mall.write_order'],
+      },
+    } as unknown as Integration;
+
+    /** 트리거가 확인한 회원. 쇼핑몰이 연결 맵의 Cafe24 연결(`mall`)과 같다. */
+    const member = {
+      userId: 'member-1',
+      source: { service: 'cafe24' as const, mallId: 'mall' },
+    };
+
+    const orderGet = makeTool({
+      id: 'order_get',
+      access: 'owner',
+      input: { orderId: { kind: 'string' } },
+      output: { status: { kind: 'string' } },
+      binding: {
+        service: 'cafe24',
+        operation: 'order_get',
+        params: { order_id: '$input.orderId' },
+        output: { status: 'order.order_status' },
+        owner: { path: 'order.member_id' },
+      },
+    } as Partial<ProcedureBookTool>);
+
+    const orderList = makeTool({
+      id: 'order_list',
+      access: 'owner',
+      input: { startDate: { kind: 'string' }, endDate: { kind: 'string' } },
+      output: {},
+      rows: { orderId: { kind: 'string' } },
+      binding: {
+        service: 'cafe24',
+        operation: 'order_list',
+        params: {
+          shop_no: 1,
+          start_date: '$input.startDate',
+          end_date: '$input.endDate',
+          member_id: '$principal.userId',
+        },
+        output: {},
+        rows: { path: 'orders', fields: { orderId: 'order_id' } },
+        owner: { path: 'member_id' },
+      },
+    } as Partial<ProcedureBookTool>);
+
+    const withOrderCheck = (id: string, operation: string) =>
+      makeTool({
+        id,
+        access: 'owner',
+        input: { orderId: { kind: 'string' } },
+        output: {},
+        rows: { itemCode: { kind: 'string' } },
+        binding: {
+          service: 'cafe24',
+          operation,
+          params: { order_id: '$input.orderId' },
+          output: {},
+          rows: { path: 'items', fields: { itemCode: 'order_item_code' } },
+          owner: { check: 'order_get', params: { orderId: '$input.orderId' } },
+        },
+      } as Partial<ProcedureBookTool>);
+
+    const orderItems = withOrderCheck('order_items', 'order_items_list');
+    const orderShipments = withOrderCheck(
+      'order_shipments',
+      'order_shipments_list',
+    );
+
+    const memoAdd = makeTool({
+      id: 'order_memo_add',
+      type: 'create',
+      access: 'owner',
+      input: { orderId: { kind: 'string' }, content: { kind: 'string' } },
+      output: { memoNo: { kind: 'number' } },
+      binding: {
+        service: 'cafe24',
+        operation: 'order_memos_create',
+        params: { order_id: '$input.orderId', content: '$input.content' },
+        output: { memoNo: 'memo.memo_no' },
+        owner: { check: 'order_get', params: { orderId: '$input.orderId' } },
+      },
+    } as Partial<ProcedureBookTool>);
+
+    const orderCall = (overrides: Partial<SopToolCall> = {}) =>
+      call({
+        contractId: 'order_get',
+        args: args({ orderId: 'O-1' }),
+        principal: member,
+        connections,
+        ...overrides,
+      });
+
+    const ownerSetup = (tools: ProcedureBookTool[]) =>
+      shopSetup(tools, orderIntegration);
+
+    describe('order_get with owner.path', () => {
+      it("returns the caller's own order", async () => {
+        const { executor, ops } = ownerSetup([orderGet]);
+        ops.run.mockImplementation(
+          sendAfterAcquire({
+            order: { member_id: 'member-1', order_status: 'N10' },
+          }),
+        );
+        const result = await executor.call(orderCall());
+        expect(result).toMatchObject({
+          ok: true,
+          output: { status: 'N10' },
+          owner: { required: true, method: 'path', result: 'matched' },
+          calls: [{ purpose: 'main', operation: 'order_get', status: 200 }],
+        });
+        expect(ops.run.mock.calls[0][0]).toEqual({
+          service: 'cafe24',
+          operationId: 'order_get',
+          params: { order_id: 'O-1' },
+        });
+      });
+
+      it.each([
+        ["another member's order", { member_id: 'member-2' }],
+        // 비회원 주문(`member_type` 3)은 회원 ID 가 비어 있다. principal 과 맞을 수 없다.
+        ['a non-member order', { member_type: '3', member_id: '' }],
+        ['a non-member order without member_id', { member_type: '3' }],
+      ])('answers %s as not found', async (_label, owner) => {
+        const { executor, ops, ledger } = ownerSetup([orderGet]);
+        ops.run.mockImplementation(
+          sendAfterAcquire({ order: { ...owner, order_status: 'N10' } }),
+        );
+        const result = await executor.call(orderCall());
+        expect(result).toMatchObject({
+          ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+          owner: { required: true, method: 'path', result: 'mismatched' },
+        });
+        expect(result).not.toHaveProperty('sourceCode');
+        expect(JSON.stringify(result)).not.toContain('N10');
+        expect(ledger.start).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('order_list with a member filter', () => {
+      const listCall = (overrides: Partial<SopToolCall> = {}) =>
+        orderCall({
+          contractId: 'order_list',
+          args: args({ startDate: '2026-12-01', endDate: '2026-12-12' }),
+          ...overrides,
+        });
+
+      it("sends the caller's member ID as the filter and drops rows that are not the caller's", async () => {
+        const { executor, ops } = ownerSetup([orderList]);
+        ops.run.mockImplementation(
+          sendAfterAcquire({
+            orders: [
+              { order_id: 'O-1', member_id: 'member-1' },
+              { order_id: 'O-2', member_id: 'member-2' },
+              { order_id: 'O-3', member_type: '3', member_id: '' },
+              { order_id: 'O-4', member_id: 'member-1' },
+            ],
+          }),
+        );
+        const result = await executor.call(listCall());
+        expect(result).toMatchObject({
+          ok: true,
+          output: { rows: [{ orderId: 'O-1' }, { orderId: 'O-4' }] },
+          owner: { required: true, method: 'path', result: 'mismatched' },
+        });
+        expect(ops.run.mock.calls[0][0]).toEqual({
+          service: 'cafe24',
+          operationId: 'order_list',
+          params: {
+            shop_no: 1,
+            start_date: '2026-12-01',
+            end_date: '2026-12-12',
+            member_id: 'member-1',
+          },
+        });
+      });
+
+      it('answers an empty list as an empty result, not as not found', async () => {
+        const { executor, ops } = ownerSetup([orderList]);
+        ops.run.mockImplementation(sendAfterAcquire({ orders: [] }));
+        const result = await executor.call(listCall());
+        expect(result).toMatchObject({
+          ok: true,
+          output: { rows: [] },
+          owner: { result: null },
+        });
+      });
+    });
+
+    describe.each([
+      ['order_items_list', orderItems],
+      ['order_shipments_list', orderShipments],
+    ])('%s with owner.check to order_get', (operation, tool) => {
+      it("reads the order first and lists only for the caller's order", async () => {
+        const { executor, ops } = ownerSetup([orderGet, tool]);
+        ops.run
+          .mockImplementationOnce(
+            sendAfterAcquire({
+              order: { member_id: 'member-1', order_status: 'N10' },
+            }),
+          )
+          .mockImplementationOnce(
+            sendAfterAcquire({ items: [{ order_item_code: 'O-1-1' }] }),
+          );
+        const result = await executor.call(orderCall({ contractId: tool.id }));
+        expect(result).toMatchObject({
+          ok: true,
+          output: { rows: [{ itemCode: 'O-1-1' }] },
+          owner: { required: true, method: 'check', result: 'matched' },
+          calls: [
+            { purpose: 'owner_check', operation: 'order_get' },
+            { purpose: 'main', operation },
+          ],
+        });
+        expect(ops.run.mock.calls[1][0]).toEqual({
+          service: 'cafe24',
+          operationId: operation,
+          params: { order_id: 'O-1' },
+        });
+      });
+
+      it("does not list for another member's or a non-member order", async () => {
+        const { executor, ops } = ownerSetup([orderGet, tool]);
+        ops.run.mockImplementation(
+          sendAfterAcquire({
+            order: { member_type: '3', order_status: 'N10' },
+          }),
+        );
+        const result = await executor.call(orderCall({ contractId: tool.id }));
+        expect(result).toMatchObject({
+          ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+          owner: { method: 'check', result: 'mismatched' },
+          calls: [{ purpose: 'owner_check' }],
+        });
+        expect(ops.run).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("sends a Cafe24 write with owner.check only for the caller's order", async () => {
+      const { executor, ops, ledger } = ownerSetup([orderGet, memoAdd]);
+      ops.run
+        .mockImplementationOnce(
+          sendAfterAcquire({
+            order: { member_id: 'member-1', order_status: 'N10' },
+          }),
+        )
+        .mockImplementationOnce(sendAfterAcquire({ memo: { memo_no: 11 } }));
+      const result = await executor.call(
+        orderCall({
+          contractId: 'order_memo_add',
+          args: args({ orderId: 'O-1', content: 'gift wrap' }),
+          actionKey,
+        }),
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        output: { memoNo: 11 },
+        effect: 'create',
+        owner: { method: 'check', result: 'matched' },
+      });
+      // 사전 조회는 읽기다. 429 재전송 끄기는 쓰기 주 호출에만 넘긴다.
+      expect(ops.run.mock.calls[0][1]).not.toHaveProperty('rateLimitRetry');
+      expect(ops.run.mock.calls[1][1]).toMatchObject({ rateLimitRetry: 'off' });
+      expect(ledger.start).toHaveBeenCalledTimes(1);
+    });
+
+    describe('member ID source check', () => {
+      const sourceMismatch = {
+        errorClass: 'auth',
+        code: 'SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH',
+      };
+
+      it.each<[string, Partial<SopToolCall>]>([
+        [
+          'the principal has no source',
+          { principal: { userId: 'member-1', source: null } },
+        ],
+        [
+          'the source is not Cafe24',
+          {
+            principal: {
+              userId: 'member-1',
+              source: { service: 'makeshop', mallId: 'mall' },
+            } as unknown as SopToolCall['principal'],
+          },
+        ],
+        [
+          'the Cafe24 connection has no mall ID',
+          {
+            connections: {
+              cafe24: { integrationId: 'int-c', fromExpression: false },
+            },
+          },
+        ],
+        [
+          'the source mall differs from the connection',
+          {
+            principal: {
+              ...member,
+              source: { service: 'cafe24', mallId: 'other-mall' },
+            },
+          },
+        ],
+      ])('refuses before any call when %s', async (_label, overrides) => {
+        const { executor, ops, integrations, ledger } = ownerSetup([orderGet]);
+        const result = await executor.call(orderCall(overrides));
+        expect(failureOf(result)).toEqual(sourceMismatch);
+        expect(result).toMatchObject({
+          message:
+            'The customer identity does not belong to the connected shop.',
+          owner: { required: true, method: 'path', result: null },
+          calls: [],
+        });
+        expect(result).not.toHaveProperty('sourceCode');
+        expect(ops.run).not.toHaveBeenCalled();
+        expect(integrations.getForExecution).not.toHaveBeenCalled();
+        expect(ledger.start).not.toHaveBeenCalled();
+      });
+
+      it('checks the source in a dry run too, without acquiring the connection', async () => {
+        const { executor, ops, integrations } = ownerSetup([orderGet]);
+        const result = await executor.call(
+          orderCall({
+            dryRun: true,
+            principal: {
+              ...member,
+              source: { service: 'cafe24', mallId: 'other-mall' },
+            },
+          }),
+        );
+        expect(failureOf(result)).toEqual(sourceMismatch);
+        expect(ops.run).not.toHaveBeenCalled();
+        expect(integrations.getForExecution).not.toHaveBeenCalled();
+      });
+
+      it('checks $principal.userId in a public contract too', async () => {
+        const tool = makeTool({
+          ...orderList,
+          access: 'public',
+          binding: { ...orderList.binding, owner: undefined },
+        } as Partial<ProcedureBookTool>);
+        const { executor, ops } = ownerSetup([tool]);
+        const result = await executor.call(
+          orderCall({
+            contractId: 'order_list',
+            args: args({ startDate: '2026-12-01', endDate: '2026-12-12' }),
+            principal: { userId: 'member-1', source: null },
+          }),
+        );
+        expect(failureOf(result)).toEqual(sourceMismatch);
+        expect(ops.run).not.toHaveBeenCalled();
+      });
+
+      it('does not check the source of a Cafe24 read without owner or $principal.userId', async () => {
+        const { executor, ops } = ownerSetup([productLookup]);
+        ops.run.mockImplementation(
+          sendAfterAcquire({ product: { product_name: 'Mug' } }),
+        );
+        const result = await executor.call(
+          call({
+            contractId: 'product_lookup',
+            args: args({ productNo: '7' }),
+            principal: { userId: 'member-1', source: null },
+            connections,
+          }),
+        );
+        expect(result).toMatchObject({ ok: true, output: { name: 'Mug' } });
+      });
+
+      it('reports a missing principal before the source', async () => {
+        const { executor } = ownerSetup([orderGet]);
+        const result = await executor.call(orderCall({ principal: null }));
+        expect(result).toMatchObject({
+          ...sopToolFailure('SOP_TOOL_NOT_FOUND'),
+          owner: { result: 'no_principal' },
+        });
+      });
+
+      it('reports a missing Cafe24 connection before the source', async () => {
+        const { executor } = ownerSetup([orderGet]);
+        const result = await executor.call(
+          orderCall({
+            principal: { userId: 'member-1', source: null },
+            connections: { makeshop: connections.makeshop },
+          }),
+        );
+        expect(failureOf(result)).toEqual({
+          errorClass: 'auth',
+          code: 'SOP_TOOL_NO_CONNECTION',
+        });
+      });
+
+      it('checks the source before roles and before unusable combinations', async () => {
+        const staffOnly = makeTool({
+          ...orderGet,
+          requiredRoles: ['staff'],
+        } as Partial<ProcedureBookTool>);
+        const pathOnWrite = makeTool({
+          ...memoAdd,
+          id: 'order_get',
+          binding: { ...memoAdd.binding, owner: { path: 'memo.member_id' } },
+        } as Partial<ProcedureBookTool>);
+        const otherMall = {
+          ...member,
+          source: { service: 'cafe24' as const, mallId: 'other-mall' },
+        };
+        for (const tool of [staffOnly, pathOnWrite]) {
+          const { executor } = ownerSetup([tool]);
+          const result = await executor.call(
+            orderCall({
+              principal: otherMall,
+              args: args({ orderId: 'O-1', content: 'x' }),
+              actionKey,
+            }),
+          );
+          expect(failureOf(result)).toEqual(sourceMismatch);
+        }
+        // 출처가 맞으면 다음 단계의 실패가 나온다. 위 결과가 다른 이유로 막힌 빈 검증이 아니다.
+        const { executor } = ownerSetup([staffOnly]);
+        expect(failureOf(await executor.call(orderCall()))).toEqual({
+          errorClass: 'auth',
+          code: 'SOP_TOOL_ROLE_DENIED',
+        });
+        const second = ownerSetup([pathOnWrite]);
+        expect(
+          failureOf(
+            await second.executor.call(
+              orderCall({
+                args: args({ orderId: 'O-1', content: 'x' }),
+                actionKey,
+              }),
+            ),
+          ),
+        ).toEqual({ errorClass: 'auth', code: 'SOP_TOOL_BINDING_INVALID' });
+      });
+
+      it('stops an HTTP main call whose Cafe24 lookup has a foreign source', async () => {
+        const httpReturn = makeTool({
+          id: 'return_request',
+          type: 'create',
+          access: 'owner',
+          input: { orderId: { kind: 'string' } },
+          output: {},
+          binding: {
+            service: 'http',
+            method: 'POST',
+            path: '/orders/{id}/returns',
+            params: { path: { id: '$input.orderId' } },
+            output: {},
+            owner: {
+              check: 'order_get',
+              params: { orderId: '$input.orderId' },
+            },
+          },
+        } as Partial<ProcedureBookTool>);
+        const { executor, ops, ledger } = ownerSetup([orderGet, httpReturn]);
+        const result = await executor.call(
+          orderCall({
+            contractId: 'return_request',
+            principal: { userId: 'member-1', source: null },
+            connections: {
+              ...connections,
+              http: { integrationId: 'int-1', fromExpression: false },
+            },
+            actionKey,
+          }),
+        );
+        expect(failureOf(result)).toEqual(sourceMismatch);
+        expect(result).toMatchObject({
+          owner: { method: 'check', result: null },
+          calls: [],
+        });
+        expect(ops.run).not.toHaveBeenCalled();
+        expect(ledger.start).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   describe('combinations the executor refuses before any call', () => {
     const makeshopRead = makeshopProducts.binding as ProcedureBookBinding;
-    const cafe24Read = productLookup.binding as ProcedureBookBinding;
 
     it.each<[string, Partial<ProcedureBookTool>]>([
       [
@@ -1889,19 +2370,6 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
             service: 'makeshop',
             operation: 'get-cart_free_config-update',
             output: {},
-          } as ProcedureBookBinding,
-        },
-      ],
-      [
-        'Cafe24 with access: owner',
-        { access: 'owner', binding: { ...cafe24Read, owner: { path: 'x' } } },
-      ],
-      [
-        'Cafe24 with $principal.userId',
-        {
-          binding: {
-            ...cafe24Read,
-            params: { product_no: '$principal.userId' },
           } as ProcedureBookBinding,
         },
       ],

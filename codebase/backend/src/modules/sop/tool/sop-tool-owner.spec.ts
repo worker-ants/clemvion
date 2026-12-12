@@ -10,6 +10,8 @@ import {
   ownerResultForRows,
   ownerValueMatches,
   principalRoles,
+  principalSourceMismatch,
+  usesPrincipalSourceCheck,
 } from './sop-tool-owner';
 import { SopBindingInvalidError } from './value-expression';
 
@@ -320,8 +322,10 @@ describe('findServiceConflict', () => {
     );
   });
 
+  // REQ-SOPTOOL-045 — Cafe24 소유자 도구는 회원 ID 출처 확인을 붙여 연다. 서비스 줄은 막지 않는다.
   it.each([
     ['access: owner', makeTool({ access: 'owner' }), cafe24Read],
+    ['owner.path', readTool, { ...cafe24Read, owner: { path: 'x' } }],
     ['owner.check', readTool, { ...cafe24Read, owner: { check: 'x' } }],
     [
       '$principal.userId',
@@ -329,11 +333,11 @@ describe('findServiceConflict', () => {
       { ...cafe24Read, params: { member_id: '$principal.userId' } },
     ],
   ])(
-    'Cafe24 바인딩의 %s 는 출처 확인이 붙을 때까지 막는다',
+    'Cafe24 바인딩의 %s 는 서비스 줄에 걸리지 않는다',
     (_label, tool, binding) => {
       expect(
         findServiceConflict(tool, binding as ProcedureBookBinding, false),
-      ).toBe('cafe24-owner-closed');
+      ).toBeNull();
     },
   );
 
@@ -352,17 +356,32 @@ describe('findServiceConflict', () => {
     ).toBeNull();
   });
 
-  it('Cafe24 쓰기 계약이어도 소유자 경로는 계속 막는다', () => {
+  it('사전 조회로 소유자를 확인하는 Cafe24 쓰기 계약도 서비스 줄에 걸리지 않는다', () => {
     expect(
       findServiceConflict(
         makeTool({ type: 'create', access: 'owner' }),
         {
           service: 'cafe24',
           operation: 'order_memos_create',
+          owner: { check: 'orders.get', params: {} },
         } as ProcedureBookBinding,
         true,
       ),
-    ).toBe('cafe24-owner-closed');
+    ).toBeNull();
+  });
+
+  it('클레임 생성 operation 은 소유자 확인이 있어도 계속 막는다', () => {
+    expect(
+      findServiceConflict(
+        makeTool({ type: 'create', access: 'owner' }),
+        {
+          service: 'cafe24',
+          operation: 'returnrequests_create',
+          owner: { check: 'orders.get', params: {} },
+        } as ProcedureBookBinding,
+        true,
+      ),
+    ).toBe('cafe24-claim-create-closed');
   });
 
   it.each([...CAFE24_CLAIM_CREATE_OPERATIONS])(
@@ -380,5 +399,130 @@ describe('findServiceConflict', () => {
 
   it('클레임 생성 operation 은 여섯이다', () => {
     expect(CAFE24_CLAIM_CREATE_OPERATIONS.size).toBe(6);
+  });
+});
+
+// REQ-SOPTOOL-045 · `CLE-SOP-TOOL-OWNER` 「회원 ID 출처 확인」
+describe('usesPrincipalSourceCheck', () => {
+  const cafe24 = {
+    service: 'cafe24',
+    operation: 'order_get',
+    params: { order_id: '$input.orderId' },
+  } as ProcedureBookBinding;
+
+  it.each([
+    ['owner.path', { ...cafe24, owner: { path: 'order.member_id' } }],
+    ['owner.check', { ...cafe24, owner: { check: 'orders.get', params: {} } }],
+    [
+      'params 의 $principal.userId',
+      { ...cafe24, params: { member_id: '$principal.userId' } },
+    ],
+    [
+      'owner.check.params 의 $principal.userId',
+      {
+        ...cafe24,
+        owner: { check: 'orders.get', params: { m: '$principal.userId' } },
+      },
+    ],
+  ])('Cafe24 바인딩이 %s 를 쓰면 대상이다', (_label, binding) => {
+    expect(usesPrincipalSourceCheck(binding as ProcedureBookBinding)).toBe(
+      true,
+    );
+  });
+
+  it('소유자 확인도 $principal.userId 도 없는 Cafe24 읽기는 대상이 아니다', () => {
+    expect(usesPrincipalSourceCheck(cafe24)).toBe(false);
+  });
+
+  it.each([
+    [
+      'HTTP',
+      { ...httpGet, owner: { path: 'customerId' } } as ProcedureBookBinding,
+    ],
+    [
+      'MakeShop',
+      {
+        service: 'makeshop',
+        operation: 'get-user',
+        params: { userids: ['$principal.userId'] },
+        owner: { path: 'list' },
+      } as ProcedureBookBinding,
+    ],
+  ])('%s 바인딩은 출처를 확인하지 않는다', (_label, binding) => {
+    expect(usesPrincipalSourceCheck(binding)).toBe(false);
+  });
+});
+
+describe('principalSourceMismatch', () => {
+  const source = { service: 'cafe24' as const, mallId: 'mall-a' };
+
+  // 「회원 ID 출처 확인」 표의 다섯 경우.
+  it.each<[string, unknown, string | undefined, string | null]>([
+    ['principal source 가 null', null, 'mall-a', 'source-missing'],
+    [
+      'source.service 가 cafe24 가 아니다',
+      { service: 'makeshop', mallId: 'mall-a' },
+      'mall-a',
+      'source-service',
+    ],
+    [
+      '연결 맵의 Cafe24 연결에 mallId 가 없다',
+      source,
+      undefined,
+      'connection-mall-missing',
+    ],
+    [
+      'source.mallId 가 연결 mallId 와 다르다',
+      source,
+      'mall-b',
+      'mall-differs',
+    ],
+    ['두 값이 같다', source, 'mall-a', null],
+  ])('%s', (_label, given, connectionMallId, expected) => {
+    expect(
+      principalSourceMismatch(
+        given as { service: 'cafe24'; mallId: string } | null,
+        connectionMallId,
+      ),
+    ).toBe(expected);
+  });
+
+  it('연결 mallId 가 빈 문자열이면 없는 것과 같다. source 도 비어 있어도 맞지 않는다', () => {
+    expect(principalSourceMismatch({ service: 'cafe24', mallId: '' }, '')).toBe(
+      'connection-mall-missing',
+    );
+  });
+
+  it('source 가 빠진 principal 은 null 과 같다', () => {
+    expect(
+      principalSourceMismatch(
+        undefined as unknown as { service: 'cafe24'; mallId: string } | null,
+        'mall-a',
+      ),
+    ).toBe('source-missing');
+  });
+
+  it.each([
+    ['대소문자', 'Mall-A'],
+    ['앞뒤 공백', ' mall-a'],
+  ])(
+    '두 쇼핑몰 ID 는 %s 를 맞추지 않고 글자 그대로 견준다',
+    (_label, mallId) => {
+      expect(
+        principalSourceMismatch({ service: 'cafe24', mallId }, 'mall-a'),
+      ).toBe('mall-differs');
+    },
+  );
+
+  it('source.mallId 가 문자열이 아니면 맞지 않는다', () => {
+    expect(
+      principalSourceMismatch(
+        { service: 'cafe24', mallId: 1 } as unknown as {
+          service: 'cafe24';
+          mallId: string;
+        },
+        '1',
+      ),
+    ).toBe('mall-differs');
   });
 });
