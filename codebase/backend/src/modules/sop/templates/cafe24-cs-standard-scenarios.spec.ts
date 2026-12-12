@@ -77,6 +77,65 @@ function orderWithDate(entry: FixtureOrder): Record<string, unknown> {
   return { ...entry.order, order_date: `${date}T00:00:00+09:00` };
 }
 
+type GoldenTurn = SopGoldenScenario['turns'][number];
+type GoldenCase = NonNullable<GoldenTurn['expect']['cases']>[number];
+
+/** 기대 케이스 하나가 가리키는 것 중 템플릿에 없는 것을 `at` 표시와 함께 돌려준다. */
+function missingRefsOfCase(at: string, c: GoldenCase): string[] {
+  const missing: string[] = [];
+  const need = (ok: boolean, what: string) => {
+    if (!ok) missing.push(`${at} ${what}`);
+  };
+  if (c.concept) need(conceptIds.has(c.concept), `concept ${c.concept}`);
+  for (const id of [
+    ...(c.path ?? []),
+    ...(c.excluded ?? []),
+    ...(c.options ?? []),
+  ]) {
+    need(procedures.has(id), `procedure ${id}`);
+  }
+  if (c.pendingAction) {
+    need(
+      tools.has(c.pendingAction.toolContractId),
+      `contract ${c.pendingAction.toolContractId}`,
+    );
+  }
+  if (!c.procedure) return missing;
+  const procedure = procedures.get(c.procedure);
+  need(procedure !== undefined, `procedure ${c.procedure}`);
+  if (!procedure) return missing;
+  const fields = new Set([
+    ...Object.keys(procedure.needs),
+    ...Object.keys(procedure.outputs),
+  ]);
+  for (const field of [...(c.asks ?? []), ...Object.keys(c.collected ?? {})]) {
+    need(fields.has(field), `${c.procedure}.${field}`);
+  }
+  return missing;
+}
+
+/** 턴 하나가 가리키는 것 중 템플릿에 없는 것을 돌려준다. */
+function missingRefsOfTurn(turn: GoldenTurn, at: string): string[] {
+  const missing: string[] = [];
+  const need = (ok: boolean, what: string) => {
+    if (!ok) missing.push(`${at} ${what}`);
+  };
+  const decisionCase = turn.decision?.case;
+  if (decisionCase) {
+    need(conceptIds.has(decisionCase), `decision ${decisionCase}`);
+  }
+  for (const id of turn.expect.declined ?? []) {
+    need(procedures.has(id), `declined ${id}`);
+  }
+  for (const failure of turn.failures ?? []) {
+    need(tools.has(failure.tool), `failure ${failure.tool}`);
+  }
+  for (const c of turn.expect.cases ?? []) {
+    missing.push(...missingRefsOfCase(at, c));
+  }
+  return missing;
+}
+
 describe('template scenarios (eval/sop/scenarios/template.yaml)', () => {
   const scenarios: SopGoldenScenario[] = loadSopGoldenScenarios(
     join(SOP_GOLDEN_EVAL_DIR, 'scenarios', 'template.yaml'),
@@ -90,55 +149,11 @@ describe('template scenarios (eval/sop/scenarios/template.yaml)', () => {
   });
 
   it('only points at procedures, concepts, contracts and fields of the template', () => {
-    const missing: string[] = [];
-    const need = (ok: boolean, what: string) => {
-      if (!ok) missing.push(what);
-    };
-    for (const scenario of scenarios) {
-      for (const [index, turn] of scenario.turns.entries()) {
-        const at = `${scenario.id}#${index}`;
-        const decisionCase = turn.decision?.case;
-        if (decisionCase)
-          need(conceptIds.has(decisionCase), `${at} decision ${decisionCase}`);
-        for (const id of turn.expect.declined ?? []) {
-          need(procedures.has(id), `${at} declined ${id}`);
-        }
-        for (const failure of turn.failures ?? []) {
-          need(tools.has(failure.tool), `${at} failure ${failure.tool}`);
-        }
-        for (const c of turn.expect.cases ?? []) {
-          if (c.concept)
-            need(conceptIds.has(c.concept), `${at} concept ${c.concept}`);
-          for (const id of [
-            ...(c.path ?? []),
-            ...(c.excluded ?? []),
-            ...(c.options ?? []),
-          ]) {
-            need(procedures.has(id), `${at} procedure ${id}`);
-          }
-          if (c.pendingAction) {
-            need(
-              tools.has(c.pendingAction.toolContractId),
-              `${at} contract ${c.pendingAction.toolContractId}`,
-            );
-          }
-          if (!c.procedure) continue;
-          const procedure = procedures.get(c.procedure);
-          need(procedure !== undefined, `${at} procedure ${c.procedure}`);
-          if (!procedure) continue;
-          const fields = new Set([
-            ...Object.keys(procedure.needs),
-            ...Object.keys(procedure.outputs),
-          ]);
-          for (const field of [
-            ...(c.asks ?? []),
-            ...Object.keys(c.collected ?? {}),
-          ]) {
-            need(fields.has(field), `${at} ${c.procedure}.${field}`);
-          }
-        }
-      }
-    }
+    const missing = scenarios.flatMap((scenario) =>
+      scenario.turns.flatMap((turn, index) =>
+        missingRefsOfTurn(turn, `${scenario.id}#${index}`),
+      ),
+    );
     expect(missing).toEqual([]);
   });
 
