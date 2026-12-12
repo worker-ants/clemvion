@@ -153,7 +153,8 @@ function useOperationCatalog(service: BindingService | undefined): { groups: Ope
   const definitions = useNodeDefinitionsStore((state) => state.definitions);
   const needsCatalog = service === "cafe24" || service === "makeshop";
   useEffect(() => {
-    if (needsCatalog) void load();
+    // 실패는 스토어가 status 로 남기고 아래 status 가 그 안내를 보인다. 다시 던진 거절은 여기서 받아 둔다.
+    if (needsCatalog) load().catch(() => undefined);
   }, [needsCatalog, load]);
   const groups = useMemo(() => {
     void definitions;

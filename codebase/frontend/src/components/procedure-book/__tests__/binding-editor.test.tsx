@@ -344,4 +344,27 @@ describe("BindingEditor", () => {
     expect(lastBinding).toBeUndefined();
     expect(screen.queryByLabelText("operation")).toBeNull();
   });
+
+  it("operation 목록을 못 불러오면 안내를 보이고 거절을 처리하지 않은 채 두지 않는다", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      useNodeDefinitionsStore.setState({
+        definitions: {},
+        order: [],
+        status: "idle",
+        load: () => {
+          useNodeDefinitionsStore.setState({ status: "error", error: "network" });
+          return Promise.reject(new Error("network"));
+        },
+      });
+      render(<Harness initial={{ ...RETURN_TOOL, binding: { service: "cafe24" } }} />);
+      expect(await screen.findByText("operation 목록을 불러오지 못했어요. 지금 값은 그대로 둬요")).toBeTruthy();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
 });
