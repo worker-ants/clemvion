@@ -1,7 +1,6 @@
 import {
   buildHttpRequest,
   httpOperationLabel,
-  parseRetryAfter,
   readHttpResponseBody,
   SopHttpPlaceholderError,
   type HttpBinding,
@@ -155,27 +154,5 @@ describe('readHttpResponseBody', () => {
 
   it('reports a non-JSON body', () => {
     expect(readHttpResponseBody('GET', '<html>')).toEqual({ ok: false });
-  });
-});
-
-describe('parseRetryAfter', () => {
-  const now = Date.parse('2026-12-10T00:00:00Z');
-
-  it('reads seconds and HTTP dates', () => {
-    expect(parseRetryAfter('3', now)).toBe(3000);
-    expect(parseRetryAfter('0', now)).toBe(0);
-    expect(parseRetryAfter('1.5', now)).toBe(1500);
-    expect(parseRetryAfter('Thu, 10 Dec 2026 00:00:05 GMT', now)).toBe(5000);
-  });
-
-  it.each([
-    undefined,
-    '',
-    '-1',
-    'soon',
-    'Wed, 09 Dec 2026 23:00:00 GMT',
-    '9'.repeat(400),
-  ])('drops %p', (value) => {
-    expect(parseRetryAfter(value, now)).toBeUndefined();
   });
 });

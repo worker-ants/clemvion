@@ -1,6 +1,6 @@
 import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
-import { parseRetryAfter } from './http-binding';
+import { parseRetryAfterHeader } from '../../../shared/utils/retry-after';
 import type { SopToolFailure } from './sop-tool.types';
 
 /**
@@ -99,9 +99,11 @@ export function classifyOpFailure(
   if (failure.status !== undefined) {
     const code = codeForStatus(failure.status, ctx.write);
     if (code === 'SOP_TOOL_NOT_FOUND') return sopToolFailure(code);
+    // 재전송을 끈 Cafe24 429 는 실행 층이 `retryAfterMs` 를 싣는다. HTTP 바인딩 429 는 응답 헤더에서 읽는다.
     const retryAfterMs =
       failure.status === 429
-        ? parseRetryAfter(failure.headers?.['retry-after'])
+        ? (failure.retryAfterMs ??
+          parseRetryAfterHeader(failure.headers?.['retry-after']))
         : undefined;
     return sopToolFailure(code, { sourceCode, retryAfterMs });
   }

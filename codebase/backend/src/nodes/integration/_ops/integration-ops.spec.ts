@@ -1059,3 +1059,142 @@ describe('시한 · 취소 · 요청 한도 — 실제 Cafe24 클라이언트', 
     ]);
   });
 });
+
+describe('429 재전송 끄기 — rateLimitRetry ([CLE-NODE-INT-COMMON-OPS-RESULT] 「다시 보내기」)', () => {
+  const makeshopGet = listAllMakeshopOperations().find(
+    ({ operation }) =>
+      operation.method === 'GET' && operation.requiredFields.length === 0,
+  )!;
+  const MAKESHOP_GET: OpTarget = {
+    service: 'makeshop',
+    operationId: makeshopGet.operation.id,
+    resource: makeshopGet.resource,
+    params: {},
+  };
+
+  it("'off' 는 Cafe24 클라이언트에 넘기고 MakeShop 클라이언트에는 넘기지 않는다", async () => {
+    const s = makeSubject();
+    await s.ops.run(
+      PRODUCT_UPDATE,
+      { ...CTX, rateLimitRetry: 'off' },
+      async () => freshCafe24Integration(),
+    );
+    await s.ops.run(MAKESHOP_GET, { ...CTX, rateLimitRetry: 'off' }, async () =>
+      makeMakeshopIntegration(),
+    );
+    expect(s.cafe24.call).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ rateLimitRetry: 'off' }),
+    );
+    expect(s.makeshop.call).toHaveBeenCalledTimes(1);
+    expect(s.makeshop.call.mock.calls[0][1]).not.toHaveProperty(
+      'rateLimitRetry',
+    );
+  });
+
+  it.each([undefined, 'on'] as const)(
+    '옵션이 %s 면 Cafe24 클라이언트에 옵션을 넘기지 않는다',
+    async (rateLimitRetry) => {
+      const s = makeSubject();
+      await s.ops.run(
+        PRODUCT_UPDATE,
+        { ...CTX, ...(rateLimitRetry ? { rateLimitRetry } : {}) },
+        async () => freshCafe24Integration(),
+      );
+      expect(s.cafe24.call).toHaveBeenCalledTimes(1);
+      expect(s.cafe24.call.mock.calls[0][1]).not.toHaveProperty(
+        'rateLimitRetry',
+      );
+    },
+  );
+
+  describe('실제 Cafe24 클라이언트', () => {
+    function makeRateLimitedSubject(headers: Record<string, string>): {
+      ops: IntegrationOps;
+      service: IntegrationsServiceMock;
+      fetchImpl: jest.Mock;
+      sleep: jest.Mock;
+    } {
+      __resetCafe24LocksForTesting();
+      const fetchImpl = jest.fn(
+        async () =>
+          new Response(JSON.stringify({ error: { code: 429 } }), {
+            status: 429,
+            headers: { 'content-type': 'application/json', ...headers },
+          }),
+      );
+      const sleep = jest.fn().mockResolvedValue(undefined);
+      const client = new Cafe24ApiClient(
+        { update: jest.fn().mockResolvedValue(undefined) } as never,
+        { transaction: jest.fn() } as never,
+        fetchImpl as unknown as typeof fetch,
+        sleep,
+      );
+      const service = makeIntegrationsServiceMock();
+      const ops = new IntegrationOps({
+        integrationsService: asIntegrationsService(service),
+        cafe24Client: client,
+      });
+      return { ops, service, fetchImpl, sleep };
+    }
+
+    it("'off' 면 첫 429 를 다시 보내지 않고 retryAfterMs 를 실은 실패로 돌려준다", async () => {
+      const s = makeRateLimitedSubject({
+        'retry-after': '3',
+        'x-cafe24-call-remain': '2',
+      });
+      const result = await s.ops.run(
+        PRODUCT_UPDATE,
+        { ...CTX, rateLimitRetry: 'off' },
+        async () => freshCafe24Integration(),
+      );
+      expect(result).toMatchObject({
+        kind: 'failed',
+        code: 'CAFE24_RATE_LIMITED',
+        requestSent: true,
+        status: 429,
+        retryAfterMs: 3000,
+        details: { mallId: 'pinmall', retries: 0, lastRetryAfterSec: 2 },
+      });
+      expect(s.fetchImpl).toHaveBeenCalledTimes(1);
+      expect(s.sleep).not.toHaveBeenCalled();
+      expect(rows(s.service)).toEqual([
+        expect.objectContaining({
+          status: 'failed',
+          error: expect.objectContaining({ code: 'CAFE24_RATE_LIMITED' }),
+        }),
+      ]);
+    });
+
+    it("'off' 인데 Retry-After 가 없으면 retryAfterMs 를 싣지 않는다", async () => {
+      const s = makeRateLimitedSubject({});
+      const result = await s.ops.run(
+        PRODUCT_UPDATE,
+        { ...CTX, rateLimitRetry: 'off' },
+        async () => freshCafe24Integration(),
+      );
+      expect(result).toMatchObject({
+        code: 'CAFE24_RATE_LIMITED',
+        status: 429,
+      });
+      expect(result).not.toHaveProperty('retryAfterMs');
+    });
+
+    // [CLE-NODE-INT-COMMON-OPS] 「회귀 위험과 확인」 — 노드 · 브리지처럼 옵션 없이 부르면 쓰기도 2번 다시 보낸다.
+    it('옵션 없이 부른 쓰기는 429 에 2번 다시 보내고 retryAfterMs 가 없다', async () => {
+      const s = makeRateLimitedSubject({ 'retry-after': '3' });
+      const result = await s.ops.run(PRODUCT_UPDATE, CTX, async () =>
+        freshCafe24Integration(),
+      );
+      expect(result).toMatchObject({
+        kind: 'failed',
+        code: 'CAFE24_RATE_LIMITED',
+        status: 429,
+        details: { retries: 2 },
+      });
+      expect(result).not.toHaveProperty('retryAfterMs');
+      expect(s.fetchImpl).toHaveBeenCalledTimes(3);
+      expect(s.sleep).toHaveBeenCalledTimes(2);
+    });
+  });
+});

@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "5864c3c2ea2ec3ff038ad9836354144fad433c4698a6000a53d16374b177a4be"
+content_hash: "2cfdc12dca673c85e79d54127c51beb84fe53c99ed03406c79a9e6e1fa2a4932"
 read_as: "approved_fallback"
-task: "CLE-T-BCNZH6"
+task: "CLE-T-99BJD3"
 source_paths: []
-mirror_sha256: "f8d232d68a3f6cd0674009755566ce482c71442164300f732f6bb03655bfa0bf"
-etag: "sha256-16affe0736bdb3090635a799f421b7f8b809ab94f576db7ac9c3b60e6a55cbee"
+mirror_sha256: "930ceff383eed29f2e5d14edafeade88807de38bdea50692c4a967b3f97f9bcd"
+etag: "sha256-601ae45ced7f7b91a9cdbcb7faac7af4badf90177c2598edf9dc9be2f18ed06d"
 ---
-> 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로가 있다. 5 · 6단계는 미구현)
+> 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터가 있다. 6단계는 미구현)
 
 ## 개요
 
@@ -211,7 +211,7 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 
 ## 응답 필드 메타데이터
 
-SOP 승인 검증과 바인딩 편집기가 쓸 응답 필드를 api-catalogs 의 응답 표에서 런타임 메타데이터로 옮긴다(5단계). 범위와 공개 부가 정보는 [dry-run 과 응답 필드 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)가 정한다.
+SOP 승인 검증과 바인딩 편집기가 쓸 응답 필드는 생성기가 api-catalogs 의 응답 표에서 런타임 표로 옮기고 `describe` 가 `responseFields` 로 낸다(5단계). 범위와 공개 부가 정보는 [dry-run 과 응답 필드 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)가 정한다.
 
 ## 옮기는 순서와 안전장치
 
@@ -226,13 +226,13 @@ flowchart LR
   M --> S
 ```
 
-단계마다 PR 하나로 나눈다.
+단계마다 PR 하나로 나눈다. 단계별 구현 여부는 문서 첫머리의 「구현 상태」를 본다.
 
 1. **고정 테스트.** 코드를 옮기기 전에 dry-run 판정과 호출자별 순서, 활동 로그 행(행이 없어야 하는 경우 포함), 에러 코드 표, 노드 출력과 도구 결과를 테스트로 고정한다(「구현 위치」). 옮기는 동안 기대값은 바꾸지 않는다.
 2. **층 추출 · 노드 전환.** Cafe24 · MakeShop 노드의 조립 · 분류 코드를 `_ops/` 로 옮기고 노드가 실행 층을 부르게 바꾼다. 노드 테스트가 가장 촘촘해서 먼저 옮긴다.
 3. **브리지 전환.** 브리지가 Nest provider 로 받은 실행 층을 `rules: 'tool'` 로 부른다. 도구 이름 · 세션 · 인자 JSON 검사(`*_MCP_*` 코드)는 브리지에 남는다. 권한 범위 거르기는 실행 층의 판정 함수를 쓴다.
 4. **HTTP 전송 경로.** 자격 증명 해석부터 응답 읽기까지와 `http-credentials.ts` · `http-redirect.ts` 를 실행 층으로 옮긴다.
-5. **응답 필드 메타데이터.** Cafe24 operation 메타데이터 개정이 승인된 뒤 [dry-run 과 응답 필드 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)의 생성기 · 런타임 표 · 부가 정보를 더한다.
+5. **응답 필드 메타데이터.** [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)를 따라 [dry-run 과 응답 필드 「응답 필드 메타데이터」](CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)의 생성기 · 런타임 표 · 부가 정보를 더한다.
 6. **SOP 실행기 연결.** SOP 도구 실행기의 「공통 실행 층 호출」 단계가 `run` 을 부른다.
 
 ### 의도한 동작 변경
@@ -269,12 +269,16 @@ flowchart LR
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/ops-pin/` (1단계 고정 테스트와 공용 입력)
-- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider, 4단계 HTTP 전송 경로 `http-operation.ts` · `http-credentials.ts` · `http-redirect.ts`)
+- `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider, 4단계 HTTP 전송 경로 `http-operation.ts` · `http-credentials.ts` · `http-redirect.ts`, 5단계 `describe` 의 `responseFields`)
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (4단계 HTTP Request 노드의 설정 해석과 출력 조립)
 - `codebase/backend/src/nodes/integration/_base/operation-node.ts` (노드 쪽 호출 순서와 출력 모양)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (3단계 브리지 쪽 호출 순서와 도구 결과 모양)
 - `codebase/backend/src/modules/execution-engine/handlers/node-handler-dependencies.provider.ts` (3단계 실행 층을 브리지에 넘기는 곳)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (3단계 도구 호출 맥락의 취소 신호)
+- `codebase/backend/src/scripts/generate-cafe24-response-fields.ts` (5단계 응답 필드 생성기)
+- `codebase/backend/src/nodes/integration/cafe24/metadata/response-fields.generated.ts` (5단계 생성한 응답 필드 표)
+- `codebase/backend/src/nodes/integration/cafe24/metadata/public-meta.ts` (5단계 노드 정의 API 부가 정보의 `effect` · `responseFields`)
+- `codebase/backend/src/nodes/integration/makeshop/metadata/public-meta.ts` (5단계 노드 정의 API 부가 정보의 `effect`)
 
 ## Rationale
 

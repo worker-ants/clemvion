@@ -465,6 +465,7 @@ class ServiceOpCall implements OpCall {
         request,
         this.ctx.signal,
         this.ctx.timeoutMs,
+        this.ctx.rateLimitRetry,
       );
     } catch (err) {
       if (isDeadlineInterruption(err, this.ctx.signal)) {
@@ -494,6 +495,9 @@ class ServiceOpCall implements OpCall {
             ? { response: classified.response }
             : {}),
           ...(classified.unclassified ? { unclassified: true } : {}),
+          ...(classified.retryAfterMs !== undefined
+            ? { retryAfterMs: classified.retryAfterMs }
+            : {}),
           details: { ...identity, ...classified.details },
         }),
       );

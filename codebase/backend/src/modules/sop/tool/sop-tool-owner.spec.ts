@@ -337,20 +337,32 @@ describe('findServiceConflict', () => {
     },
   );
 
-  it('Cafe24 쓰기 계약과 쓰기 operation 은 429 재전송 끄기가 붙을 때까지 막는다', () => {
+  // REQ-SOPTOOL-046 — Cafe24 쓰기는 429 재전송을 끄고 보내므로 연다. 실행기가 주 호출에 `rateLimitRetry: 'off'` 를 넘긴다.
+  it('소유자 확인이 없는 Cafe24 쓰기 계약과 쓰기 operation 은 통과한다', () => {
     const write = {
       service: 'cafe24',
       operation: 'product_update',
     } as ProcedureBookBinding;
-    expect(findServiceConflict(makeTool({ type: 'update' }), write, true)).toBe(
-      'cafe24-write-closed',
-    );
-    expect(findServiceConflict(readTool, write, true)).toBe(
-      'cafe24-write-closed',
-    );
+    expect(
+      findServiceConflict(makeTool({ type: 'update' }), write, true),
+    ).toBeNull();
+    expect(findServiceConflict(readTool, write, true)).toBeNull();
     expect(
       findServiceConflict(makeTool({ type: 'create' }), cafe24Read, false),
-    ).toBe('cafe24-write-closed');
+    ).toBeNull();
+  });
+
+  it('Cafe24 쓰기 계약이어도 소유자 경로는 계속 막는다', () => {
+    expect(
+      findServiceConflict(
+        makeTool({ type: 'create', access: 'owner' }),
+        {
+          service: 'cafe24',
+          operation: 'order_memos_create',
+        } as ProcedureBookBinding,
+        true,
+      ),
+    ).toBe('cafe24-owner-closed');
   });
 
   it.each([...CAFE24_CLAIM_CREATE_OPERATIONS])(

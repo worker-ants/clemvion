@@ -4,7 +4,7 @@ import type { Integration } from '../../../modules/integrations/entities/integra
  * 통합 operation 실행 층의 인터페이스([CLE-NODE-INT-COMMON-OPS] 「인터페이스」).
  *
  * Cafe24 · MakeShop operation 과 HTTP 전송 경로(`service: 'http'`)를 받는다. 노드 핸들러가 쓰고, AI 에이전트 브리지는
- * operation 만 쓴다. 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 SOP 실행기 연결 단계가 더한다.
+ * operation 만 쓴다. SOP 도구 실행기는 셋 다 쓰고 Cafe24 쓰기 호출에 429 재전송 끄기(`rateLimitRetry`)를 넘긴다.
  */
 
 /** 메타데이터에서 operation 을 찾는 서비스. */
@@ -90,7 +90,16 @@ export interface OpContext {
    * HTTP 전송 경로(`service: 'http'`)는 이 값을 보지 않는다.
    */
   rules?: OpRules;
+  /**
+   * 429 를 받았을 때 API 클라이언트가 기다렸다가 다시 보낼지. 기본값은 `'on'` 이다. `'off'` 면 Cafe24 클라이언트가
+   * 첫 429 를 `CAFE24_RATE_LIMITED`(`status: 429`) 실패로 돌려주고 `Retry-After` 를 `retryAfterMs` 에 싣는다.
+   * MakeShop 클라이언트와 HTTP 전송 경로는 이 값을 보지 않는다([CLE-NODE-INT-COMMON-OPS-RESULT] 「다시 보내기」).
+   */
+  rateLimitRetry?: OpRateLimitRetry;
 }
+
+/** 429 재전송 여부. `CLE-NODE-INT-COMMON-OPS` 「인터페이스」의 `rateLimitRetry`. */
+export type OpRateLimitRetry = 'on' | 'off';
 
 /**
  * 활동 로그의 `api`. operation 은 `label` 이 `<service>.<resource>.<operation>`, `path` 가 메타데이터 템플릿
@@ -130,6 +139,11 @@ export interface OpFailure {
   timedOut?: true;
   /** 상대 서버가 답한 HTTP 상태. 응답 없이 끝난 실패에는 없다. */
   status?: number;
+  /**
+   * 다시 보내기 전에 기다릴 시간(밀리초). `rateLimitRetry: 'off'` 로 받은 Cafe24 429 의 `Retry-After` 를 바꾼 값이다.
+   * 헤더가 없거나 읽지 못하거나 음수 · 지난 날짜면 싣지 않는다.
+   */
+  retryAfterMs?: number;
   /** 외부 API 가 돌려준 에러 본문. */
   response?: unknown;
   /** API 클라이언트가 분류하지 못한 예외다. 실행 층은 이 예외를 서버 경고 로그에 남긴다. */

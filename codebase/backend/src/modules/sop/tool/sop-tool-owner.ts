@@ -82,8 +82,7 @@ export type SopBindingConflict =
   | 'makeshop-owner'
   | 'makeshop-write'
   | 'cafe24-owner-closed'
-  | 'cafe24-claim-create-closed'
-  | 'cafe24-write-closed';
+  | 'cafe24-claim-create-closed';
 
 /**
  * Cafe24 클레임 생성 operation 여섯. 취소 · 반품 · 교환의 요청 셋과 직접 처리 셋이다. 클레임 상태 확인과 함께
@@ -103,9 +102,10 @@ export const CAFE24_CLAIM_CREATE_OPERATIONS: ReadonlySet<string> = new Set([
  *
  * - MakeShop 바인딩은 1단계에서 소유자 확인이 필요 없는 읽기 계약에만 쓴다. `access: owner` · `owner` ·
  *   `$principal.userId` 와 쓰기 계약 · 쓰기 operation 을 막는다(REQ-SOPTOOL-033 · 044).
- * - Cafe24 바인딩의 소유자 확인 · `$principal.userId` · 쓰기는 회원 ID 출처 확인 · 429 재전송 끄기 · 클레임 상태 확인이
- *   붙을 때까지 같은 결과로 막아 둔다. 소유자 쪽은 CLE-T-YY1VMH, 쓰기는 CLE-T-99BJD3, 클레임 생성 operation 여섯은
- *   CLE-T-R9X1TJ 가 연다. 여섯은 쓰기가 열린 뒤에도 따로 막혀 있어야 하므로 쓰기보다 먼저 본다.
+ * - Cafe24 바인딩의 소유자 확인 · `$principal.userId` 와 클레임 생성 operation 여섯은 회원 ID 출처 확인 · 클레임 상태
+ *   확인이 붙을 때까지 같은 결과로 막아 둔다. 소유자 쪽은 CLE-T-YY1VMH, 클레임 생성 operation 여섯은 CLE-T-R9X1TJ 가
+ *   연다. 그 밖의 Cafe24 쓰기는 연다. 실행기가 주 호출에 `rateLimitRetry: 'off'` 를 넘겨 429 에 다시 보내지 않는다
+ *   (REQ-SOPTOOL-046).
  * - HTTP 바인딩에는 서비스 줄이 없다.
  *
  * @param operationWrite 실행 층 `describe` 의 `effect` 가 쓰기인가. 읽기 계약을 쓰기 operation 에 묶어도 실행 층은
@@ -130,12 +130,12 @@ export function findServiceConflict(
   if (CAFE24_CLAIM_CREATE_OPERATIONS.has(binding.operation)) {
     return 'cafe24-claim-create-closed';
   }
-  return writeUse ? 'cafe24-write-closed' : null;
+  return null;
 }
 
 /**
  * 2단계 4번 「쓸 수 없는 조합」 중 소유자 줄. 승인 검사가 먼저 거르지만 실행 때 다시 본다.
- * 서비스 줄(MakeShop 제한 · 아직 열지 않은 Cafe24 경로)은 `findServiceConflict` 가 본다.
+ * 서비스 줄(MakeShop 제한 · 아직 열지 않은 Cafe24 소유자 경로 · 클레임 생성)은 `findServiceConflict` 가 본다.
  *
  * `owner.path` 를 쓰는 쓰기 계약은 `access` 와 무관하게 막는다. 스펙 표는 `access: owner` 줄만 적었지만
  * `owner` 는 `access` 와 무관하게 적힌 대로 확인한다(「확인 방법」). 쓰기 응답 뒤의 대조는 상대가 이미 처리한 뒤다.

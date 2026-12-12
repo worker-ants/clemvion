@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-RESULT"
 title: "통합 operation 실행 층 — 결과와 에러"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "a7a15db3715b6119a6da02adca1302507d9124766c2d64fe7df3bae39d48f439"
+content_hash: "5e93c93503cc7f29d6a32aea7fd03d1b1576e70d7d668514f199b271f6da0774"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-99BJD3"
 source_paths: []
-mirror_sha256: "077667b8a8a9a3a1735d5308096654179e42c2aa8ba0996bd34d5e9f510e94b2"
-etag: "sha256-412d9a6af387dc6b62bebea47c1fe7c14b9401b64a696d4a5afce60e48710e0e"
+mirror_sha256: "0f47a740d698f13ba46edee7e532e96afb372a2edaa63f242db24b05b3933786"
+etag: "sha256-a4efd02cd2ff296ac8e871566a64bb579bf8a52c6dce41069c5d31f04b93705b"
 ---
-> 구현 상태: 부분 구현 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, HTTP 전송 경로의 결과 · 에러, 도구 경로 규칙, 권한 범위 판정이 있다. 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)는 미구현)
+> 구현 상태: 구현됨 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, HTTP 전송 경로의 결과 · 에러, 도구 경로 규칙, 권한 범위 판정, Cafe24 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)가 있다)
 
 ## 개요
 
@@ -75,11 +75,14 @@ etag: "sha256-412d9a6af387dc6b62bebea47c1fe7c14b9401b64a696d4a5afce60e48710e0e"
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` (결과 · 에러 분류와 도구 경로 규칙)
-- `codebase/backend/src/nodes/integration/_ops/cafe24-operation.ts` (Cafe24 클라이언트 예외와 상태 코드 분류)
+- `codebase/backend/src/nodes/integration/_ops/cafe24-operation.ts` (Cafe24 클라이언트 예외와 상태 코드 분류, 429 재전송 끄기 전달과 `retryAfterMs`)
 - `codebase/backend/src/nodes/integration/_ops/makeshop-operation.ts` (MakeShop 클라이언트 예외와 상태 코드 분류)
 - `codebase/backend/src/nodes/integration/_ops/scope-status.ts` (권한 범위 판정)
 - `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 전송 경로의 결과 · 에러와 시한 · 취소 가르기)
 - `codebase/backend/src/nodes/integration/_ops/op-deadline.ts` (호출자 시한과 취소 가르기)
+- `codebase/backend/src/nodes/integration/_ops/service-adapter.ts` (서비스 어댑터의 `call` 이 받는 429 재전송 끄기 옵션)
+- `codebase/backend/src/nodes/integration/cafe24/cafe24-api.client.ts` (Cafe24 클라이언트의 429 재전송과 `rateLimitRetry: 'off'`)
+- `codebase/backend/src/shared/utils/retry-after.ts` (`Retry-After` 헤더를 밀리초로 바꾸기)
 
 ## Rationale
 
