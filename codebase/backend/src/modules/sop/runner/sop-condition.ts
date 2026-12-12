@@ -30,7 +30,10 @@ export interface SopConditionResult {
   verdict: SopConditionVerdict;
   /** 미확정의 원인이 된 없는 필요 값 이름 */
   missing: string[];
-  /** 조건이 참조한 필요 값 가운데 있는 값. 거절 설명에 쓴다. */
+  /**
+   * 조건이 참조한 필요 값 가운데 있는 값. 거절 설명에 쓴다. 내부용 값도 들어 있다. 응답 작성 재료에 실을 때는
+   * 내부용 값을 뺀다(`visibleReferencedValues`).
+   */
   referenced: Record<string, unknown>;
 }
 

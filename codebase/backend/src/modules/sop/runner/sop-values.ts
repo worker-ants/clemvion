@@ -23,6 +23,23 @@ export function visibleActionParams(
 }
 
 /**
+ * 조건이 참조한 값(`referenced`) 가운데 응답 작성 재료의 거절 항목(LLM 입력)에 싣는 값. 내부용 값은 뺀다.
+ * `values` 는 그 조건을 판정한 요청 건의 값이다. 그 값에 없는 이름은 내부용인지 알 수 없어 싣지 않는다.
+ * 판정과 넘김 결과의 `detail` 에는 내부용 값도 그대로 쓴다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「넘김 결과」.
+ */
+export function visibleReferencedValues(
+  referenced: Record<string, unknown>,
+  values: Record<string, SopCaseValue>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(referenced).filter(
+      ([name]) => Object.hasOwn(values, name) && values[name].internal !== true,
+    ),
+  );
+}
+
+/**
  * 응답 경로(`a.b[0].c`)로 값을 읽는다. 빈 문자열은 전체다. 없으면 undefined 다.
  * 자기 속성만 따라간다. 프로토타입의 키를 값으로 읽지 않는다.
  */
