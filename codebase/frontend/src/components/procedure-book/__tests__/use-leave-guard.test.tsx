@@ -6,6 +6,8 @@ function Harness({ active }: { active: boolean }) {
   useLeaveGuard(active, "떠날까요?");
   return (
     <div>
+      {/* next/link 도 결국 <a> 를 그린다. 가드는 그 <a> 클릭을 가로채므로 여기서는 맨 <a> 로 확인한다. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/w/team-1/procedure-books">목록</a>
       <a href="#section">같은 화면</a>
       <a href="/w/team-1/procedure-books" target="_blank">새 탭</a>
