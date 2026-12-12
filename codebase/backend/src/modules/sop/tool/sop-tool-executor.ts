@@ -60,6 +60,8 @@ import {
   ownerMatchesAt,
   ownerResultForRows,
   principalRoles,
+  principalSourceMismatch,
+  usesPrincipalSourceCheck,
   type OwnerCheckArgs,
 } from './sop-tool-owner';
 import type {
@@ -109,8 +111,8 @@ interface OwnerLookup {
  *
  * 0단계 범위는 HTTP · Cafe24 · MakeShop 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
  * 실행 층 호출 · 호출 기록 · 응답 매핑이다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
- * 검색(`SopGuideSearch`)으로 간다. Cafe24 · MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다
- * (`findServiceConflict`).
+ * 검색(`SopGuideSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
+ * Cafe24 · MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`).
  *
  * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
  */
@@ -225,7 +227,19 @@ export class SopToolExecutor {
       run.owner.result = 'no_principal';
       return run.fail(sopToolFailure('SOP_TOOL_NOT_FOUND'));
     }
-    // 회원 ID 출처 확인(Cafe24 바인딩)은 이 자리에 들어간다(CLE-T-YY1VMH).
+    // 회원 ID 출처 확인. 입력만 보고 연결을 얻지 않으므로 dry-run 에서도 같다. 위에서 principal 이 없으면 이미 끝났다.
+    if (principal !== null && usesPrincipalSourceCheck(binding)) {
+      const mismatch = principalSourceMismatch(
+        principal.source,
+        connection.mallId,
+      );
+      if (mismatch !== null) {
+        this.logger.warn(
+          `sop tool principal source mismatch: contract=${tool.id} reason=${mismatch}`,
+        );
+        return run.fail(sopToolFailure('SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH'));
+      }
+    }
     if (tool.requiredRoles.length > 0) {
       const roles = principalRoles(principal);
       if (!tool.requiredRoles.some((role) => roles.includes(role))) {
