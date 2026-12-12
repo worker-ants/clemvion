@@ -36,18 +36,20 @@ function useReportFieldError(invalid: boolean) {
 
 const inputClass = "h-9";
 
-/** 칸 한 줄. 라벨 · 입력 · 힌트 · 에러를 한 묶음으로 둔다. */
+/** 칸 한 줄. 라벨 · 입력 · 힌트 · 에러를 한 묶음으로 둔다. `notes` 는 에러 아래에 덧붙인다(승인 검증 항목). */
 export function FieldRow({
   label,
   path,
   error,
   hint,
+  notes,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   path: string;
   error?: string | null;
   hint?: string;
+  notes?: ReactNode;
   children: (controlId: string, describedBy: string | undefined) => ReactNode;
 }) {
   const id = useId();
@@ -75,6 +77,7 @@ export function FieldRow({
             {error}
           </p>
         )}
+        {notes}
       </dd>
     </div>
   );
@@ -90,6 +93,7 @@ export function TextField({
   error,
   hint,
   placeholder,
+  notes,
 }: {
   label: string;
   path: string;
@@ -100,10 +104,11 @@ export function TextField({
   error?: string | null;
   hint?: string;
   placeholder?: string;
+  notes?: ReactNode;
 }) {
   const text = typeof value === "string" ? value : "";
   return (
-    <FieldRow label={label} path={path} error={error} hint={hint}>
+    <FieldRow label={label} path={path} error={error} hint={hint} notes={notes}>
       {(id, describedBy) =>
         multiline ? (
           <textarea
@@ -274,6 +279,7 @@ export function SelectField({
   options,
   onChange,
   emptyLabel,
+  notes,
 }: {
   label: string;
   path: string;
@@ -282,10 +288,11 @@ export function SelectField({
   onChange: (value: string | undefined) => void;
   /** 주면 맨 위에 빈 선택지를 두고 고르면 키를 지운다(기본값이 있는 선택 키). */
   emptyLabel?: string;
+  notes?: ReactNode;
 }) {
   const current = typeof value === "string" ? value : "";
   return (
-    <FieldRow label={label} path={path}>
+    <FieldRow label={label} path={path} notes={notes}>
       {(id, describedBy) => (
         <NativeSelect
           id={id}
@@ -369,6 +376,7 @@ export function IdSelectField({
   options,
   onChange,
   allowEmpty,
+  notes,
 }: {
   label: string;
   path: string;
@@ -376,12 +384,13 @@ export function IdSelectField({
   options: IdOption[];
   onChange: (value: string | undefined) => void;
   allowEmpty?: boolean;
+  notes?: ReactNode;
 }) {
   const t = useT();
   const current = typeof value === "string" ? value : "";
   const error = isUnknown(current, options) ? t("procedureBooks.editor.unknownId") : null;
   return (
-    <FieldRow label={label} path={path} error={error}>
+    <FieldRow label={label} path={path} error={error} notes={notes}>
       {(id, describedBy) => (
         <IdSelect
           id={id}
@@ -531,13 +540,18 @@ export function JsonField({
   onChange,
   required,
   rows = 4,
+  hint,
+  notes,
 }: {
-  label: string;
+  label: ReactNode;
   path: string;
   value: unknown;
   onChange: (value: unknown) => void;
   required?: boolean;
   rows?: number;
+  /** 주면 기본 안내(「JSON 으로 써요」) 대신 보인다. */
+  hint?: string;
+  notes?: ReactNode;
 }) {
   const t = useT();
   const current = pretty(value);
@@ -578,7 +592,7 @@ export function JsonField({
   };
 
   return (
-    <FieldRow label={label} path={path} error={error} hint={t("procedureBooks.editor.jsonHint")}>
+    <FieldRow label={label} path={path} error={error} hint={hint ?? t("procedureBooks.editor.jsonHint")} notes={notes}>
       {(id, describedBy) => (
         <textarea
           id={id}

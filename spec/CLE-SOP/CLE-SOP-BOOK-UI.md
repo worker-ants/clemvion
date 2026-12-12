@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "06e8d0b52096cf27ec155a0e2402738fbc8d87640fc55fab8bdd560001b1ff02"
-read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+content_hash: "478648643b4c1802caf02e2c19cc17c351bd8db04d485e7ce122c068a09905f9"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b47cbdf7122214e37b6566fca478dca94071f95a4ab4ee7c052262d0a7052af5"
-etag: "sha256-8915a7c34c7fa92f46d49ac442b3a73944de2db2bfcb2adc3787796d2f8710df"
+mirror_sha256: "ed7fabd4fb88bc4322b77d00882eb3c50268198c843cd02763cfa4a77f4b1f8b"
+etag: "sha256-04562bfbbceac8c2d18a47eb991aa26fdba488a855d66e724592d81ce97b2479"
 ---
 ## 개요
 
@@ -98,6 +98,8 @@ etag: "sha256-8915a7c34c7fa92f46d49ac442b3a73944de2db2bfcb2adc3787796d2f8710df"
 - 1단계에는 MakeShop 바인딩에서 소유자 확인과 `$principal.userId` 를 고를 수 없다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). Cafe24 바인딩에서는 고를 수 있다.
 - `$` 로 시작하는 리터럴은 저장할 때 `$` 를 하나 더 붙인다. 값 식으로 읽히지 않게 하려는 것이다([값 식](CLE-SOP-TOOL-STEPS.md#값-식)).
 - operation 목록은 노드 정의 API(`GET /nodes/definitions`)의 Cafe24 · MakeShop 노드 부가 정보(`operationsByResource`)에서 읽는다. 항목마다 `effect` 와 `responseFields`(Cafe24 만)가 실린다([응답 필드 메타데이터](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)).
+- 서비스 유형을 바꾸면 operation · 입력 매핑 · HTTP 요청은 비우고 출력 · 목록 경로와 소유자 확인은 남긴다. 「(바인딩 없음)」을 고르면 바인딩을 지운다.
+- 에러 표시는 승인 검증 결과로 붙인다. 편집기는 바인딩 검사 규칙을 따로 두지 않고 검증 항목의 `path` 에 맞는 칸 아래에 보인다. 저장하거나 「검증」을 누르면 표시가 바뀐다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)).
 - 편집기는 연결을 고르지 않는다. 바인딩을 실제로 불러 보는 기능은 1단계에 없다.
 
 ### 승인 검증 탭
@@ -250,13 +252,22 @@ etag: "sha256-8915a7c34c7fa92f46d49ac442b3a73944de2db2bfcb2adc3787796d2f8710df"
 ## 구현 위치
 
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx`: 목록(이름 검색 · 정렬 · 페이지 · 새 절차집)
-- `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 삭제)
-- `codebase/frontend/src/components/procedure-book/**`: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자
+- `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 저장 · 변경 취소 · 삭제). 편집자 이상은 정의 탭 넷을 편집 폼으로, 뷰어는 읽기 전용 보기로 본다
+- `codebase/frontend/src/components/procedure-book/use-definition-editor.ts`: 편집 상태와 초안 저장. 고치기 시작할 때 읽은 revision 을 `expectedRevision` 으로 보낸다. 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기를 맡는다
+- `codebase/frontend/src/components/procedure-book/procedure-editor.tsx` · `definition-editors.tsx` · `form-fields.tsx` · `editor-parts.tsx`: 절차 · 개념 체계 · 도구 · 안내 문서 편집 폼과 칸 부품(ID 드롭다운 · JSON 칸 · 입력 매핑)
+- `codebase/frontend/src/components/procedure-book/id-candidates.ts`: 「ID 필드 드롭다운」 표의 후보 모으기
+- `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
+- `codebase/frontend/src/components/procedure-book/definition-edit.ts`: 정의 고치기 도우미(항목 추가 · 삭제 · ID 를 가리키는 필드 세기 · 함께 바꾸기 · ID 형식)
+- `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML)와 ID 바꾸기 확인 대화상자
+- `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 앱 안 링크 · 새로고침 · 탭 닫기에서 묻는다. 브라우저 뒤로 가기는 묻지 않는다
+- `codebase/frontend/src/components/procedure-book/**` 의 나머지: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자
 - `codebase/frontend/src/lib/api/procedure-books.ts`: 절차집 API 클라이언트
 - `codebase/frontend/src/lib/i18n/dict/ko/procedureBooks.ts` · `codebase/frontend/src/lib/i18n/dict/en/procedureBooks.ts`: 화면 문구
 - `codebase/frontend/e2e/procedure-books/procedure-book-lifecycle.spec.ts`: 가져오기 → 검증 → 승인 → 버전 이력 e2e
+- `codebase/frontend/e2e/procedure-books/procedure-book-editor.spec.ts`: 편집 → 저장 → 검증 오류가 사라짐, 저장 충돌 → 다시 불러오기 e2e
+- `codebase/frontend/e2e/procedure-books/procedure-book-binding-editor.spec.ts`: 바인딩 검증 오류 → 오류 위치로 옮김 → operation · 입력 매핑 · 사전 조회 고치기 → 저장 → 오류가 사라짐 e2e
 - 서버 API 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에 있다.
-- 아직 없는 것: 탭 안의 편집 폼과 저장(저장 충돌 대화상자 · 떠날 때 확인 포함), ID 필드 드롭다운, 바인딩 편집기, 템플릿으로 만들기. 지금 탭은 정의를 읽기 전용으로 보인다.
+- 아직 없는 것: 템플릿으로 만들기. 바인딩 편집기의 조건부 필수 묶음 표시(노드 정의 API 의 operation 부가 정보에 묶음이 없어 승인 검증의 `binding.params` 오류로만 보인다). 응답 필드 트리(지금은 응답 경로 칸의 자동 완성 후보 목록에서 고른다).
 
 ## Rationale
 
@@ -310,3 +321,20 @@ etag: "sha256-8915a7c34c7fa92f46d49ac442b3a73944de2db2bfcb2adc3787796d2f8710df"
 - 가져오기 · 검증 · 불러오기는 있는 절차집의 초안을 바꾸거나 결과만 돌려준다. 새 자원이 없으니 [응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)의 201(생성)에 맞지 않고 200(수정 · 조회)에 가깝다.
 - 승인은 새 버전을 만들 때만 201 이다. 이미 있는 버전을 돌려주면 200 이다.
 - 기각: NestJS POST 기본값 201 을 그대로 두는 안. 규약은 201 을 생성에만 쓰므로 새 자원이 없는 응답에 붙이면 규약과 어긋난다.
+
+### 떠날 때 확인은 앱 안 링크 · 새로고침 · 탭 닫기에서 묻는다
+
+결정일: 2026-12-12
+
+- 자동 저장이 없어서 저장하지 않은 변경은 화면을 떠나면 사라진다. 그래서 떠나기 전에 묻는다.
+- App Router 에는 화면 이동을 막는 공용 API 가 없다. 앱 안 링크는 문서가 클릭을 먼저 받아서 묻고, 새로고침 · 탭 닫기는 브라우저의 `beforeunload` 확인으로 묻는다.
+- 브라우저 뒤로 가기는 묻지 않는다. 뒤로 가기는 기록이 바뀐 뒤에야 알 수 있어서 막으려면 기록 항목을 미리 하나 더 쌓아 두어야 한다.
+- 기각: 기록 항목을 하나 더 쌓아 뒤로 가기를 가로채는 안. 브라우저 기록에 화면과 맞지 않는 항목이 남고, App Router 가 관리하는 기록 위에 따로 항목을 얹어야 한다.
+
+### 바인딩 편집기는 승인 검증으로 에러를 표시한다
+
+결정일: 2026-12-12
+
+- 바인딩 검사 규칙(필수 입력 · 조건부 묶음 · 값 식 · 1단계 MakeShop 제한 · 소유자 확인 조합 · HTTP 메서드)은 서버 승인 검증에 있다. 화면에 같은 규칙을 다시 두면 두 곳이 어긋날 수 있다.
+- 편집기는 고를 수 없는 값을 후보에서 뺀다(MakeShop 의 `$principal.userId` · 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인). 이미 적힌 값은 지우지 않고 보이고 승인 검증이 알린다.
+- 기각: 화면에서 바인딩을 따로 검증하는 안. 규칙이 바뀔 때마다 서버와 화면을 함께 고쳐야 하고 하나를 빠뜨리면 화면은 통과인데 승인이 막힌다.

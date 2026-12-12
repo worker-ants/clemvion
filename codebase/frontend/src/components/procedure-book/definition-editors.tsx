@@ -9,11 +9,13 @@ import { collectionItems } from "./definition-edit";
 import {
   GUIDE_EMBEDDING_MAX_CHARS,
   edgeTargetId,
+  definitionAnchorId,
   guideEmbeddingLength,
   isRecord,
   type IssueIndex,
 } from "./definition-model";
-import { Empty, Id, ItemCard, JsonBlock } from "./definition-views";
+import { Empty, Id, ItemCard } from "./definition-views";
+import { BindingEditor } from "./binding-editor";
 import {
   AddItemButton,
   RemoveItemButton,
@@ -48,7 +50,7 @@ export { ProceduresEditor } from "./procedure-editor";
 
 /**
  * 개념 체계 · 도구 · 안내 문서 탭의 편집 폼(CLE-SOP-BOOK-UI 「상세」, 형식은 CLE-SOP-BOOK-SCHEMA).
- * 절차 탭은 `procedure-editor.tsx` 다. 바인딩은 읽기 전용으로 보이고 바인딩 편집기가 따로 맡는다.
+ * 절차 탭은 `procedure-editor.tsx` 다. 도구 계약의 바인딩은 `binding-editor.tsx` 가 맡는다.
  */
 
 const DIRECTIONS = ["out", "both"] as const;
@@ -339,9 +341,14 @@ export function ToolsEditor({ editor, issues }: { editor: DefinitionEditor; issu
             <JsonField label={label("output")} path="output" value={tool.output} onChange={(v) => set(index, ["output"], v)} />
             <JsonField label={label("rows")} path="rows" value={tool.rows} onChange={(v) => set(index, ["rows"], v)} />
             <SelectField label={label("returns")} path="returns" value={tool.returns ?? "data"} options={RETURNS} onChange={(v) => set(index, ["returns"], v)} />
-            <FieldRow label={label("binding")} path="binding" hint={t("procedureBooks.editor.bindingReadOnly")}>
-              {() => (binding ? <JsonBlock value={binding} /> : <span className="text-xs">—</span>)}
-            </FieldRow>
+            {(tool.returns ?? "data") !== "guides" && (
+              <BindingEditor
+                definition={definition}
+                tool={tool}
+                issues={issues.get(definitionAnchorId("tool", id))}
+                onChange={(next) => set(index, ["binding"], next)}
+              />
+            )}
           </ItemCard>
         );
       })}

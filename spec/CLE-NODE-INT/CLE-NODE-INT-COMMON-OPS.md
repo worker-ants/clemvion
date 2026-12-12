@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
 content_hash: "2cfdc12dca673c85e79d54127c51beb84fe53c99ed03406c79a9e6e1fa2a4932"
 read_as: "approved_fallback"
-task: "CLE-T-99BJD3"
+task: "CLE-T-RMBVSE"
 source_paths: []
-mirror_sha256: "930ceff383eed29f2e5d14edafeade88807de38bdea50692c4a967b3f97f9bcd"
-etag: "sha256-601ae45ced7f7b91a9cdbcb7faac7af4badf90177c2598edf9dc9be2f18ed06d"
+mirror_sha256: "2637cb00d0e207542b289ee41bc0311e4b44dddd2f717a7e00de152e5100dd7c"
+etag: "sha256-415eda169679a38647144b22b05ffc6a6ca7dff875fa7f833bb40d61c5051c97"
 ---
 > 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터가 있다. 6단계는 미구현)
 

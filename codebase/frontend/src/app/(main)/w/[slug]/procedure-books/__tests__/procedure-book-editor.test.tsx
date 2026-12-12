@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { Suspense, type ReactNode } from "react";
 import { focusManager } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
+import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import type { ProcedureBookDefinition, ProcedureBookDetail } from "@/lib/api/procedure-books";
 import {
   apiError,
@@ -131,7 +132,11 @@ describe("절차집 편집 폼", () => {
       savedBook(input.definition),
     );
   });
-  afterEach(cleanup);
+  const originalNodeDefinitions = useNodeDefinitionsStore.getState();
+  afterEach(() => {
+    cleanup();
+    useNodeDefinitionsStore.setState(originalNodeDefinitions);
+  });
 
   it("고치면 저장하지 않은 변경을 알리고, 저장은 정의와 고치기 시작할 때 읽은 revision 을 PATCH 로 보내요", async () => {
     await renderPage();
@@ -440,13 +445,22 @@ describe("절차집 편집 폼", () => {
     expect(screen.getByText("Add a relation and a class, instance or procedure to connect first")).toBeInTheDocument();
   });
 
-  it("도구의 바인딩은 읽기 전용으로 보여요", async () => {
+  it("도구 카드의 바인딩 편집기에서 HTTP 바인딩으로 바꿔 저장해요", async () => {
+    useNodeDefinitionsStore.setState({ definitions: {}, order: [], status: "ready" });
     await renderPage();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Tools" }));
 
     const binding = field(card("tool", "refund.create"), "binding");
-    expect(binding).toHaveTextContent("Bindings aren't edited in this form");
-    expect(within(binding).queryByRole("textbox")).not.toBeInTheDocument();
+    const service = within(binding).getByLabelText("Service type") as HTMLSelectElement;
+    expect(service.value).toBe("cafe24");
+    fireEvent.change(service, { target: { value: "http" } });
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(updateMock).toHaveBeenCalled());
+    expect((lastSaved().definition.tools as Record<string, unknown>[])[0].binding).toEqual({
+      service: "http",
+      method: "POST",
+    });
   });
 
   it("안내 문서 본문을 고치면 임베딩할 글자 수를 바로 다시 세요", async () => {
