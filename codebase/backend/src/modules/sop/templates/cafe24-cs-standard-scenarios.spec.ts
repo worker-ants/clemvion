@@ -10,6 +10,7 @@ import { readResponsePath } from '../tool/response-path';
 import {
   loadSopGoldenScenarios,
   SOP_GOLDEN_EVAL_DIR,
+  sopGoldenTurnSchema,
   type SopGoldenScenario,
 } from '../eval/sop-golden-scenario';
 import { itemAlreadyClaimed } from '../tool/sop-tool-claim-state';
@@ -22,7 +23,8 @@ import { findProcedureBookTemplate } from './procedure-book-templates';
  *
  * 실제 모델 평가(`eval:sop --live --scenarios template`)는 아직 없다. 그래서 여기서는 대본을 돌리지 않고 다음만 확인한다.
  *
- * - 대본이 골든셋과 같은 형식 검증을 통과하고, 기대가 가리키는 절차 · 개념 · 도구 계약 · 필드가 템플릿에 있는지.
+ * - 대본이 골든셋과 같은 형식 검증을 통과하고, 결정 · 거절 · 실패 주입 · 기대가 가리키는 절차 · 개념 · 도구 계약 · 필드가
+ *   템플릿에 있는지.
  * - 고객이 말하는 주문번호가 픽스처에 있는지.
  * - 픽스처의 응답이 템플릿 바인딩의 출력 경로 · 출력 종류로 읽히는지(실행기의 `mapToolOutput`).
  */
@@ -80,12 +82,24 @@ function orderWithDate(entry: FixtureOrder): Record<string, unknown> {
 type GoldenTurn = SopGoldenScenario['turns'][number];
 type GoldenCase = NonNullable<GoldenTurn['expect']['cases']>[number];
 
-/** 기대 케이스 하나가 가리키는 것 중 템플릿에 없는 것을 `at` 표시와 함께 돌려준다. */
-function missingRefsOfCase(at: string, c: GoldenCase): string[] {
+/** 빠진 참조를 `at` 을 앞에 붙여 모은다. */
+function refCollector(at: string): {
+  missing: string[];
+  need: (ok: boolean, what: string) => void;
+} {
   const missing: string[] = [];
   const need = (ok: boolean, what: string) => {
     if (!ok) missing.push(`${at} ${what}`);
   };
+  return { missing, need };
+}
+
+/**
+ * 기대 케이스 하나가 가리키는 것 중 템플릿에 없는 것을 돌려준다.
+ * @param at 보고 문구 앞에 붙일 위치. `<시나리오 id>#<턴 인덱스>` 형식이다.
+ */
+function missingRefsOfCase(at: string, c: GoldenCase): string[] {
+  const { missing, need } = refCollector(at);
   if (c.concept) need(conceptIds.has(c.concept), `concept ${c.concept}`);
   for (const id of [
     ...(c.path ?? []),
@@ -114,12 +128,12 @@ function missingRefsOfCase(at: string, c: GoldenCase): string[] {
   return missing;
 }
 
-/** 턴 하나가 가리키는 것 중 템플릿에 없는 것을 돌려준다. */
-function missingRefsOfTurn(turn: GoldenTurn, at: string): string[] {
-  const missing: string[] = [];
-  const need = (ok: boolean, what: string) => {
-    if (!ok) missing.push(`${at} ${what}`);
-  };
+/**
+ * 턴 하나가 가리키는 것 중 템플릿에 없는 것을 돌려준다.
+ * @param at 보고 문구 앞에 붙일 위치. `<시나리오 id>#<턴 인덱스>` 형식이다.
+ */
+function missingRefsOfTurn(at: string, turn: GoldenTurn): string[] {
+  const { missing, need } = refCollector(at);
   const decisionCase = turn.decision?.case;
   if (decisionCase) {
     need(conceptIds.has(decisionCase), `decision ${decisionCase}`);
@@ -151,10 +165,47 @@ describe('template scenarios (eval/sop/scenarios/template.yaml)', () => {
   it('only points at procedures, concepts, contracts and fields of the template', () => {
     const missing = scenarios.flatMap((scenario) =>
       scenario.turns.flatMap((turn, index) =>
-        missingRefsOfTurn(turn, `${scenario.id}#${index}`),
+        missingRefsOfTurn(`${scenario.id}#${index}`, turn),
       ),
     );
     expect(missing).toEqual([]);
+  });
+
+  it('reports every reference the template does not have', () => {
+    const known = compiled.procedures[0].id;
+    const turn = sopGoldenTurnSchema.parse({
+      decision: { case: 'no-decision-concept', decision: 'confirm' },
+      failures: [{ tool: 'no.failure', kind: 'transient', message: 'x' }],
+      expect: {
+        declined: ['no-declined'],
+        cases: [
+          {
+            concept: 'no-concept',
+            path: ['no-path'],
+            excluded: ['no-excluded'],
+            options: ['no-option'],
+            pendingAction: { toolContractId: 'no.contract' },
+            procedure: known,
+            asks: ['no-ask'],
+            collected: { 'no-collected': { value: 'x' } },
+          },
+          { procedure: 'no-procedure', asks: ['ignored'] },
+        ],
+      },
+    });
+    expect(missingRefsOfTurn('s#0', turn)).toEqual([
+      's#0 decision no-decision-concept',
+      's#0 declined no-declined',
+      's#0 failure no.failure',
+      's#0 concept no-concept',
+      's#0 procedure no-path',
+      's#0 procedure no-excluded',
+      's#0 procedure no-option',
+      's#0 contract no.contract',
+      `s#0 ${known}.no-ask`,
+      `s#0 ${known}.no-collected`,
+      's#0 procedure no-procedure',
+    ]);
   });
 
   it('only mentions order numbers that the fixture has', () => {
