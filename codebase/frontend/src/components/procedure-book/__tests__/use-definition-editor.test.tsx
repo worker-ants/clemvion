@@ -24,6 +24,7 @@ vi.mock("@/lib/api/procedure-books", async (importActual) => {
 });
 
 import { useDefinitionEditor } from "../use-definition-editor";
+import { collectionItems, updateItem } from "../definition-edit";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 
 const book = makeBook();
@@ -37,10 +38,8 @@ function deferred<T>() {
 }
 
 function relabel(label: string) {
-  return (definition: ProcedureBookDefinition): ProcedureBookDefinition => ({
-    ...definition,
-    procedures: definition.procedures.map((p, i) => (i === 0 ? { ...p, label } : p)),
-  });
+  return (definition: ProcedureBookDefinition): ProcedureBookDefinition =>
+    updateItem(definition, "procedures", 0, (procedure) => ({ ...procedure, label }));
 }
 
 function setup() {
@@ -49,7 +48,8 @@ function setup() {
   return { ...hook, onSaved };
 }
 
-const label = (definition: ProcedureBookDefinition | null) => definition?.procedures[0]?.label;
+const label = (definition: ProcedureBookDefinition | null) =>
+  definition ? collectionItems(definition, "procedures")[0]?.label : undefined;
 
 describe("useDefinitionEditor", () => {
   beforeEach(() => {
