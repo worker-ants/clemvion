@@ -140,6 +140,25 @@ describe("procedureBooksApi 상세 · 쓰기 엔드포인트", () => {
     });
   });
 
+  it("템플릿으로 만들면 templateKey 를 보내요", async () => {
+    postMock.mockResolvedValue(fakeAxios({ data: { id: ID } }));
+
+    await procedureBooksApi.create({ name: "CS", templateKey: "cafe24-cs-standard" });
+
+    expect(postMock).toHaveBeenCalledWith("/procedure-books", {
+      name: "CS",
+      templateKey: "cafe24-cs-standard",
+    });
+  });
+
+  it("템플릿 목록은 고정 목록의 items 를 돌려줘요", async () => {
+    const template = { key: "cafe24-cs-standard", name: "Cafe24 쇼핑몰 CS 표준 절차집", services: ["cafe24"] };
+    getMock.mockResolvedValue(fakeAxios({ data: { items: [template] } }));
+
+    await expect(procedureBooksApi.templates()).resolves.toEqual([template]);
+    expect(getMock).toHaveBeenCalledWith("/procedure-book-templates");
+  });
+
   it("초안 저장은 정의와 expectedRevision 을 PATCH 로 보내고 새 초안 · 검증 결과를 돌려줘요", async () => {
     const saved = { id: ID, draft: { definition: { formatVersion: 1 }, revision: 8 }, check: CHECK };
     patchMock.mockResolvedValue(fakeAxios({ data: saved }));

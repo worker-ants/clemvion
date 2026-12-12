@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "20b7d4eb427b95e6913daf28af526ee5765363e1617e9db8a3353900fbc66914"
-read_as: "approved_fallback"
-task: "CLE-T-610C0P"
+content_hash: "8a7edb8c701467704d6d3c3b557e3462ab8e570697a208175c2fc4d61c27b928"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "738c2185397e595599d563f117b6ddbf9715fe71d4c4558dbde921bd86acfb8c"
-etag: "sha256-ebf099624400f3e5882da31bacae0a7ff0fbee2fe557abbe5f796f03971b0e37"
+mirror_sha256: "29b81e23d12746bb427460b0d3a5cda0bdd7c7be90c3a4ca88f99f233ecc05fd"
+etag: "sha256-800c93ae11bbefcf61ef9b114b4077f9a5edf1e04622b4cdbf8ae29f873dfc4d"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-ebf099624400f3e5882da31bacae0a7ff0fbee2fe557abbe5f796f03971b0e37"
 | 절차집 (`ProcedureBook`) | 아래 정의를 담는 워크스페이스 자원. 초안 한 벌과 승인 버전 여러 개로 이뤄진다 |
 | 절차 (`procedure`) | 고객 요청 하나를 처리하는 단위. 필요한 값, 값을 얻는 단계, 실행할 도구, 자동화 수준, 종료 조건, 이어지는 절차를 적는다. agent-demo 의 DAG 모델에 해당한다 |
 | 개념 (`concept`) | 고객 발화를 분류하는 후보. 개념 체계(`ontology`)에서 분류용 클래스에 속한 인스턴스다. 「해당 없음」은 시스템이 늘 더한다 |
-| 개념 · 절차 · 안내 문서 임베딩 | 승인 때 개념 · 진입 절차 · 안내 문서마다 계산해 승인 버전에 저장한 벡터. 턴 처리가 분류 후보와 진입 절차 후보를 추릴 때, 안내 문서 검색이 찾을 때 쓴다 |
+| 개념 · 절차 · 안내 문서 임베딩 | 승인 때 계산해 승인 버전에 둔 벡터([임베딩 저장](#임베딩-저장)) |
 | 도구 계약 (`tool contract`) | 절차가 부르는 도구의 입력 · 출력 규격, 접근 권한, 부수효과 종류 |
 | 바인딩 (`binding`) | 도구 계약을 Cafe24 · MakeShop operation 이나 HTTP 요청에 잇는 구현 |
 | 안내 문서 (`guide`) | 응답을 쓸 때 넣거나 검색하는 정책 · 안내 글. 1단계에는 절차집 안에 둔다 |
@@ -79,7 +79,7 @@ etag: "sha256-ebf099624400f3e5882da31bacae0a7ff0fbee2fe557abbe5f796f03971b0e37"
 | `version` | integer | 1부터. (`procedure_book_id`, `version`) 유일 |
 | `definition` | jsonb | 승인한 정의 원본. 옛 버전 보기 · 내보내기 · 불러오기에 쓴다 |
 | `compiled` | jsonb | 상속을 풀고 시스템 개념을 더한 실행용 정의. 턴 처리와 도구 실행기는 이것을 읽는다 |
-| `services` | text[] | 바인딩이 쓰는 서비스 유형(`cafe24` · `makeshop` · `http`). 노드 설정이 서비스 유형마다 연결 칸을 그리는 근거다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)) |
+| `services` | text[] | 바인딩이 쓰는 서비스 유형(`cafe24` · `makeshop` · `http`). 노드 설정이 연결 칸을 그릴 때 쓴다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)) |
 | `warnings` | jsonb | 승인 때 남은 경고 |
 | `embedding_config_id` | uuid | 아래 세 임베딩을 계산한 모델 설정. 승인 때의 워크스페이스 기본 임베딩 설정이다. FK 를 걸지 않아 설정을 지워도 값이 남는다 |
 | `embedding_model` | varchar(200) | 그 임베딩 모델 ID |
@@ -107,9 +107,8 @@ etag: "sha256-ebf099624400f3e5882da31bacae0a7ff0fbee2fe557abbe5f796f03971b0e37"
 - 세 대상 모두 문서 쪽 입력 유형(`document`)으로 부른다([LLM 인터페이스](../CLE-AI/CLE-AI-LLM-IFACE.md)).
 - 안내 문서의 임베딩할 글은 3,000자(코드 포인트) 이하다. 넘는 문서는 승인 검증이 오류로 막는다([승인 검증](CLE-SOP-BOOK-CHECK.md)). 서버는 글을 자르거나 나누지 않는다.
 - 안내 문서는 검색 역할(`acl.roles`)과 상관없이 모두 계산한다. 역할로 거르는 일은 검색할 때 한다([안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)).
-- 실행 중 턴 처리와 안내 문서 검색은 고객 발화와 검색어를 버전에 적힌 임베딩 설정으로만 임베딩한다. 지금 워크스페이스 기본 설정과 견주지 않는다.
-- 버전에 적힌 설정이 지워졌거나 그 설정의 모델이 `embedding_model` 과 다르면 저장한 벡터를 쓰지 못한다. 그때의 동작은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)과 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
-- 지금 기본 설정과 견주는 곳은 승인 2단계의 같은 버전 판정과 화면의 「다시 승인 필요」 표시뿐이다. 둘 다 설정 ID 와 모델 ID 를 모두 견준다.
+- 실행 중에는 고객 발화와 검색어를 버전에 적힌 임베딩 설정으로만 임베딩한다. 그 설정이 지워졌거나 모델이 `embedding_model` 과 다를 때의 동작은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)과 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
+- 지금 기본 설정과는 승인 2단계의 같은 버전 판정과 「다시 승인 필요」 표시([화면과 API](CLE-SOP-BOOK-UI.md#승인-대화상자))만 설정 ID · 모델 ID 로 견준다.
 
 ## 생애
 
@@ -131,7 +130,7 @@ flowchart LR
 ### 초안
 
 - 초안은 절차집마다 한 벌이다. 저장 · 가져오기 · 옛 버전 불러오기는 초안 전체를 바꾸고 `draft_revision` 을 1 올린다.
-- 이 세 요청과 승인 요청은 화면이 읽은 `expectedRevision` 을 싣는다. 지금 값과 다르면 409 `PROCEDURE_BOOK_REVISION_CONFLICT` 로 거절하고 지금 값을 알려 준다.
+- 이 세 요청과 승인 요청은 화면이 읽은 `expectedRevision` 을 싣는다. 지금 값과 다르면 409 로 거절한다.
 - 저장은 정의의 구조만 막는다. 구조가 틀리면 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 다. 구조가 맞으면 승인 검증 오류가 있어도 저장하고 검증 결과를 응답에 싣는다.
 - 노드는 초안을 읽지 않는다.
 
@@ -147,11 +146,10 @@ flowchart LR
 ### 실행이 읽는 버전
 
 - 노드는 절차집 ID 만 저장하고 버전을 고정하지 않는다. 실행이 절차집을 읽을 때마다 그 시점의 최신 승인 버전과 버전 ID 를 받는다.
-- 같은 초안을 다시 승인하면 지금 설정으로 계산한 새 버전이 생긴다. 화면은 설정이 바뀐 버전에 「다시 승인 필요」를 보인다([화면과 API](CLE-SOP-BOOK-UI.md#승인-대화상자)).
 
 ### 되돌리기
 
-옛 승인 버전으로 돌아가려면 그 버전을 초안으로 불러온 뒤 다시 승인한다. 불러오기는 초안을 그 버전의 정의 원본으로 바꾸고 최신 승인 버전은 건드리지 않는다. 다시 승인하면 승인 검증과 임베딩 계산이 처음부터 돌고 새 번호가 붙는다.
+옛 승인 버전으로 돌아가려면 그 버전을 초안으로 불러온 뒤 다시 승인한다. 다시 승인하면 승인 검증과 임베딩 계산이 처음부터 돌고 새 번호가 붙는다.
 
 ### 워크플로우 버전과의 관계
 
@@ -160,17 +158,16 @@ flowchart LR
 ### 삭제
 
 - 저장된 워크플로우 정의의 SOP 에이전트 노드가 참조하는 절차집은 지우지 못한다. 409 `PROCEDURE_BOOK_IN_USE` 와 사용처 목록(`details.usages`)으로 거절한다. 통합의 [사용처 추적과 삭제 차단](../CLE-INT/CLE-INT-MANAGE-RUN.md#사용처-추적과-삭제-차단)과 같은 방식이다.
-- 사용처는 워크플로우의 현재 정의만 본다. 워크플로우 버전 스냅샷의 참조는 삭제를 막지 않는다. 그 스냅샷으로 복원하면 지운 절차집 참조는 비운다([노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)).
+- 사용처는 워크플로우의 현재 정의만 본다. 버전 스냅샷의 참조는 삭제를 막지 않고 복원할 때 비운다([노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)).
 - 지우면 초안과 승인 버전을 모두 지운다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 
 ## 템플릿
 
-1단계 템플릿은 「Cafe24 쇼핑몰 CS 표준 절차집」(`cafe24-cs-standard`) 하나다. 1단계 첫 적용 대상이 Cafe24 쇼핑몰이기 때문이다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). agent-demo 의 이커머스 CS 절차 · 개념 · 안내 문서를 옮기고 `returns: data` 계약마다 Cafe24 바인딩을 붙인 정의다. 계약 ID 는 agent-demo 도구 카탈로그의 ID 를 그대로 쓴다.
+1단계 템플릿은 「Cafe24 쇼핑몰 CS 표준 절차집」(`cafe24-cs-standard`) 하나다. agent-demo 의 이커머스 CS 절차 · 개념 · 안내 문서를 옮기고 `returns: data` 계약마다 Cafe24 바인딩을 붙인 정의다. 계약 ID 는 agent-demo 도구 카탈로그의 ID 를 그대로 쓴다. 주문 품목 계약 `orders.listItems` 만 새로 더했다.
 
-- 바인딩은 실제 Cafe24 operation 을 가리키므로 operation 과 응답 경로는 쇼핑몰마다 바뀌지 않는다. 운영자는 절차 문구와 안내 문서의 정책 값(반품 기한 등)을 자기 쇼핑몰에 맞게 고친 뒤 승인한다.
+- 운영자는 절차 문구와 안내 문서의 정책 값(반품 기한 등)을 자기 쇼핑몰에 맞게 고친 뒤 승인한다. 바인딩의 operation 과 응답 경로는 고치지 않는다.
 - 노드에는 그 쇼핑몰의 Cafe24 연결을 고른다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
-- 템플릿으로 만들면 정의가 새 절차집의 초안으로 복사되고 승인 버전은 생기지 않는다.
-- MakeShop 바인딩은 1단계에 고객을 가리지 않는 읽기 계약에만 쓴다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)).
+- 템플릿 정의는 서버 TS 모듈이다. 모듈을 읽을 때 정의를 정규화하고 구조가 틀리면 예외를 내서 서버가 틀린 템플릿으로 뜨지 않는다.
 - 계약과 operation 의 대응, 목록과 화면은 [화면과 API 「템플릿」](CLE-SOP-BOOK-UI.md#템플릿)이 정한다.
 
 ## 남은 결정
@@ -233,15 +230,17 @@ flowchart LR
 ## 구현 위치
 
 - `codebase/backend/migrations/V159__procedure_book.sql`: `procedure_book` · `procedure_book_version` 테이블
-- `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티와 저장 API(만들기 · 조회 · 초안 저장 · 가져오기 · 내보내기 · 버전 조회 · 버전 불러오기 · 사용처 · 삭제 · 승인 검증 요청 · 승인)
+- `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티와 저장 API(만들기 · 템플릿으로 만들기 · 조회 · 초안 저장 · 가져오기 · 내보내기 · 버전 조회 · 버전 불러오기 · 사용처 · 삭제 · 승인 검증 요청 · 승인)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts`: 승인 검증 요청과 승인(「승인」 1~6단계)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts`: 저장 응답 · 검증 요청 · 승인이 함께 쓰는 승인 검증(정의 검사 + 바인딩 검사)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-port.ts`: SOP 에이전트 노드가 쓰는 절차집 포트. 최신 승인 버전의 컴파일 결과와 벡터를 버전 ID 로 캐시한다(REQ-SOPBOOK-025)
+- `codebase/backend/src/modules/sop/templates/**`: 템플릿 정의(`cafe24-cs-standard.ts`) · 목록과 찾기(`procedure-book-templates.ts`, 복사본을 준다) · 목록 API(`procedure-book-templates.controller.ts`)
 - `codebase/backend/src/modules/sop/book/procedure-book-approval-inputs.ts`: 임베딩할 글 · 서비스 유형 · 벡터 검사(「임베딩 저장」)
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수
 - `codebase/backend/test/procedure-book.e2e-spec.ts`: 저장 API e2e
 - `codebase/backend/test/procedure-book-approve.e2e-spec.ts`: 검증 요청 · 승인 e2e(LLM 스텁 임베딩)
+- `codebase/backend/test/sop-tool-cafe24-template.e2e-spec.ts`: 템플릿 계약 실행 e2e
 
 ## Rationale
 
@@ -312,7 +311,7 @@ flowchart LR
 - 턴은 고객 발화와 검색어만 임베딩한다. 개념 · 절차 · 문서 수만큼 임베딩을 부르지 않는다.
 - 진입 절차의 임베딩할 글은 agent-demo 의 절차 선택과 같은 `label` 과 `semanticCondition` 이다.
 - 발화와 검색어를 버전과 다른 설정으로 임베딩하면 다른 모델의 벡터와 견주게 되어 후보와 검색 결과가 틀린다.
-- 설정이 없을 때의 404 `MODEL_CONFIG_NOT_FOUND` 는 워크스페이스 기본 임베딩 설정을 찾는 다른 경로와 같은 코드다([에러 코드 카탈로그 — 시스템 · 유효성 검증](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증)). 호출 실패는 외부 제공자의 실패라 502 다([응답 규약](../CLE-API/CLE-API-CONV-RESP.md)).
+- 설정이 없을 때의 404 `MODEL_CONFIG_NOT_FOUND` 는 워크스페이스 기본 임베딩 설정을 찾는 다른 경로와 같은 코드다([에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증)). 호출 실패는 외부 제공자의 실패라 502 다([응답 규약](../CLE-API/CLE-API-CONV-RESP.md)).
 - 기각: 턴 처리가 처음 쓸 때 계산해 캐시하는 안. 위 첫째 · 둘째 이유로 받지 않는다.
 - 기각: 안내 문서 임베딩만 도구 실행기가 처음 검색할 때 (버전 ID, 임베딩 모델) 단위로 만들어 다시 쓰는 안. 도구 실행기 초안이 처음 적은 방식이다. 첫 검색 때 문서 수만큼 임베딩을 부르는 동안 고객이 기다리고 그 호출이 실패하면 승인한 버전이 검색하지 못한다.
 - 기각: 워크스페이스 임베딩 설정이 바뀌면 서버가 모든 승인 버전을 다시 계산하는 안. 승인한 사람이 모르는 사이 분류와 검색이 바뀐다. 다시 승인하면 새 버전으로 남는다.
@@ -350,3 +349,10 @@ flowchart LR
 - 최신과만 견주면 새 v5(A)가 생겨 표시와 실행이 함께 바뀐다.
 - 기각: 같은 revision · 같은 설정의 버전이 어느 번호든 있으면 돌려주는 안. 위 이유로 받지 않는다.
 - 근거: NERV Task `CLE-T-B8WSZJ`.
+
+### 템플릿 정의는 코드 모듈로 둔다
+
+결정일: 2026-12-12
+
+- 백엔드 실행 이미지에는 빌드 결과(`dist`)만 들어간다.
+- 기각: 저장소의 YAML 파일을 서버가 읽는 안. 빌드에 파일 복사 단계를 더해야 한다.

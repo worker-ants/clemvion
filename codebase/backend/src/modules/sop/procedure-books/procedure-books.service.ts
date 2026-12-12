@@ -18,6 +18,7 @@ import {
   type ProcedureBookDefinition,
   type ProcedureBookYamlFile,
 } from '../book';
+import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
 import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';
 import { ListProcedureBooksQueryDto } from './dto/list-procedure-books-query.dto';
@@ -108,6 +109,30 @@ function importDefinitionOrThrow(
   const imported = importProcedureBookYaml(files);
   if (!imported.ok) throw definitionInvalid(imported.errors);
   return imported.definition;
+}
+
+/**
+ * 만들기 요청의 첫 초안과 `template_key`. 템플릿 · YAML 파일 · 빈 정의 순으로 본다.
+ * 템플릿 키가 없으면 404, YAML 을 읽지 못하면 400 이다.
+ */
+function initialDraft(dto: CreateProcedureBookDto): {
+  draft: ProcedureBookDefinition;
+  templateKey: string | null;
+} {
+  if (dto.templateKey !== undefined) {
+    const template = findProcedureBookTemplate(dto.templateKey);
+    if (!template) {
+      throw new NotFoundException({
+        code: 'RESOURCE_NOT_FOUND',
+        message: 'Procedure book template not found',
+      });
+    }
+    return { draft: template.definition, templateKey: template.key };
+  }
+  if (dto.files !== undefined) {
+    return { draft: importDefinitionOrThrow(dto.files), templateKey: null };
+  }
+  return { draft: createEmptyProcedureBookDefinition(), templateKey: null };
 }
 
 /**
@@ -206,31 +231,22 @@ export class ProcedureBooksService {
    *
    * - `files` 를 주면 가져오기와 같은 규칙으로 읽어 초안을 채운다. 읽지 못하거나 구조가 틀리면 400 이다(REQ-SOPBOOK-007).
    *   둘 다 없으면 빈 정의다. `templateKey` 와 `files` 를 함께 주는 요청은 DTO 가 400 으로 막는다.
-   * - 템플릿은 아직 하나도 없다. 그래서 `templateKey` 를 주면 늘 404 `RESOURCE_NOT_FOUND` 다(REQ-SOPBOOK-004).
-   *   템플릿을 더하는 작업이 이 자리에서 템플릿 정의를 찾아 초안으로 쓴다.
+   * - `templateKey` 를 주면 그 시점의 템플릿 정의를 초안으로 복사하고 `template_key` 를 남긴다(REQ-SOPBOOK-034).
+   *   템플릿을 나중에 바꿔도 이미 만든 절차집은 바뀌지 않는다. 없는 키는 404 `RESOURCE_NOT_FOUND` 다(REQ-SOPBOOK-004).
    */
   async create(
     workspaceId: string,
     userId: string,
     dto: CreateProcedureBookDto,
   ): Promise<ProcedureBookDetailDto> {
-    if (dto.templateKey !== undefined) {
-      throw new NotFoundException({
-        code: 'RESOURCE_NOT_FOUND',
-        message: 'Procedure book template not found',
-      });
-    }
-    const draft =
-      dto.files !== undefined
-        ? importDefinitionOrThrow(dto.files)
-        : createEmptyProcedureBookDefinition();
+    const { draft, templateKey } = initialDraft(dto);
     const entity = this.bookRepository.create({
       workspaceId,
       name: dto.name,
       description: dto.description ?? null,
       draft,
       draftRevision: 1,
-      templateKey: null,
+      templateKey,
       createdBy: userId,
       updatedBy: userId,
     });

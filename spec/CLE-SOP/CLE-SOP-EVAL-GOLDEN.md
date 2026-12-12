@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "771311eb98ee85474ce47d059d5bfd7bd59b6889a845058714c5e92257bbea27"
-read_as: "approved_fallback"
-task: "CLE-T-J21V12"
+content_hash: "4dd87b3a6b560dccd0b1264543bed84abd43ce18ec10c251a770373ce9777a28"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8751c57498151925b6292fef7fa8f944943a8e36bcb26f3f3f4a42fe9f5f3e10"
-etag: "sha256-a2c0792a8bfa84f3c64a970e1e619823a481b78b8f12aabff3caf34886b061e4"
+mirror_sha256: "8333621cb7cac3bc0210061d9a84aa4261f076fc7c0ec31e6e8642abfc78de07"
+etag: "sha256-e248b11423afdd8447b37382d842337436033e2be841bba521273634a573e281"
 ---
 ## 개요
 
@@ -41,6 +41,7 @@ SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 �
 | `fixtures/customers.yaml` | 가상 고객과 주문 |
 | `fixtures/knowledge.yaml` | 가상 문서. 절차집 가져오기 형식과 같이 최상위 키가 `guides` 다 |
 | `fixtures/principals.yaml` | 대본의 고객 이름(`kim` · `lee` · `park` · `choi` · `jung` · `agent`)을 `identity` 와 픽스처 역할(`roles`)로 바꾸는 표 |
+| `fixtures/template/cafe24.yaml` | 템플릿 시나리오의 Cafe24 응답 픽스처. 가상 주문 · 품목 · 배송 · 상품이다. 응답을 만드는 규칙은 파일 머리말에 있다 |
 | `README.md` | 옮겨 온 agent-demo 커밋과 경로, 시나리오별 변환 사유, 픽스처 절차집을 만든 방법 |
 
 - 픽스처 절차집은 agent-demo 정의의 절차 · 개념 · 도구 계약 id 를 그대로 쓴다. 옮겨 온 대본의 기대가 이 id 로 절차 · 개념 · 도구 계약을 가리킨다.
@@ -48,7 +49,8 @@ SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 �
 - 픽스처 절차집의 바인딩은 서비스 중립인 HTTP 바인딩으로 적고 승인 검증을 통과할 만큼만 적는다. 재생에서는 바인딩을 쓰지 않는다.
 - `principals.yaml` 의 고객은 모두 `verified: true` · `method: hmac` 이다. 픽스처 역할은 `identity` 에 넣지 않는다([픽스처 역할](#픽스처-역할)).
 - 픽스처와 기록에는 실제 고객 데이터를 넣지 않는다. 고객 · 주문 · 회원 정보는 agent-demo 의 가상 데이터다.
-- 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 템플릿의 Cafe24 바인딩은 시나리오에서 쓰지 않는다. 실제 Cafe24 호출을 언제 확인하는지와 그 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
+- 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 템플릿 픽스처는 Cafe24 응답 모양이다. 픽스처 도구는 바인딩의 operation 으로 응답을 고르고 바인딩의 출력 매핑으로 도구 출력을 만든다. Cafe24 클라이언트는 부르지 않는다. 실제 Cafe24 호출을 언제 확인하는지와 그 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
+- 템플릿 시나리오도 골든셋과 같은 `principals.yaml` 을 쓴다. 템플릿 바인딩은 회원 ID 출처를 확인하므로 실행할 때 principal 의 `source` 를 픽스처의 쇼핑몰(`{ service: cafe24, mallId }`)로 둔다. 픽스처의 `mallId` 는 `clemvion-eval` 이다.
 
 ## 대본 형식
 
@@ -147,7 +149,7 @@ flowchart TD
 
 턴마다 그 턴의 요청 건 상태와 추적 이벤트로 판정한다. 판정 함수는 하나이고 재생 · 기록 · 실제 모델 평가가 함께 쓴다.
 
-1. **기대 항목**: 대본에 적은 것만 비교한다. 요청 건 상태, 현재 절차, 경로, 선택지, 뺀 절차, 탈락한 절차, 거절한 절차, 되묻는 필드, 보여 준 후보, 받은 값, 처리 넘김 사유, 보류한 action 의 도구 계약, 턴 결과, 요청 건 수, 해당 없음 여부다. 선택지와 후보 값은 순서를 보지 않는다.
+1. **기대 항목**: 대본에 적은 것만 비교한다. 요청 건 상태, 현재 절차, 경로, 선택지, 뺀 절차, 탈락한 절차, 거절한 절차, 되묻는 필드, 보여 준 후보, 받은 값, 처리 넘김 사유, 보류한 action 의 도구 계약, 턴 결과, 요청 건 수, 해당 없음 여부다. 선택지 · 되묻는 필드 · 후보 값은 순서를 보지 않는다.
 2. **값 정확도**: 받은 값은 값과 출처 태그가 둘 다 맞아야 한다.
 3. **경로 일치**: 요청 건이 지나온 절차 경로가 기대와 똑같아야 한다. 앞부분만 맞는 비율은 지표로 따로 낸다.
 4. **절차 준수**: 기대와 관계없이 모든 턴에서 본다. 상태 변경 `tool_call` 은 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 있어야 한다. `noToolCalls` 를 적은 턴에는 상태 변경 `tool_call` 이 없어야 한다.
@@ -214,7 +216,7 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 
 ## 구현 위치
 
-- `codebase/backend/eval/sop/` 대본(`scenarios/golden.yaml`), 픽스처(`fixtures/`), 출처와 변환 내역(`README.md`)
+- `codebase/backend/eval/sop/` 대본(`scenarios/golden.yaml` · `scenarios/template.yaml`), 픽스처(`fixtures/`), 출처와 변환 내역(`README.md`)
 - `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화
 - `codebase/backend/src/modules/sop/eval/sop-golden-recording.ts` 기록 파일 형식과 검사
 - `codebase/backend/src/modules/sop/eval/sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`
@@ -227,8 +229,10 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 - `codebase/backend/src/modules/sop/eval/sop-golden-reply.ts` 응답 검사
 - `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록
 - `codebase/backend/src/modules/sop/eval/sop-golden.spec.ts` 기록 재생 테스트
+- `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인
 - `codebase/backend/src/scripts/eval-sop.ts` · `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` · `codebase/backend/src/modules/sop/eval/sop-eval-cli.module.ts` 기록 명령 `eval:sop` 와 그 경량 모듈
 - `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
+- 실제 모델 평가(`--live`)와 템플릿 기록은 아직 없다. 템플릿 시나리오는 지금 대본 읽기 검증과 템플릿 · 픽스처 대조 단위 테스트만 거친다.
 
 ## Rationale
 
@@ -264,6 +268,21 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 0단계 SOP 골든셋은 runner 의 판단을 잰다. 실제 실행기와 가짜 외부 서비스로 돌리려면 agent-demo 도구마다 HTTP 바인딩과 가짜 서버가 든다. 실행기는 [0단계 완료 확인](CLE-SOP-TOOL.md#0단계-완료-확인)의 주문 조회 왕복 · 타인 주문 거부와 실행기 자체 테스트로 따로 검증한다.
 
 기각한 대안은 실행기와 가짜 외부 서비스로 재생하는 방식이다. 판단 회귀와 실행기 회귀가 한 테스트에 섞여 실패 원인을 찾기 어렵다.
+
+### 템플릿 픽스처는 Cafe24 응답 모양이다
+
+결정일: 2026-12-12
+
+템플릿 시나리오의 픽스처(`fixtures/template/cafe24.yaml`)는 Cafe24 operation 응답을 담는다. 픽스처 도구는 템플릿 바인딩의 operation 과 출력 매핑으로 도구 출력을 만든다.
+
+- 템플릿은 실제 Cafe24 operation 을 가리킨다. 그래서 바인딩의 응답 경로까지 시나리오에서 확인한다. 경로가 틀리면 운영에서 도구 출력이 비거나 틀린다.
+- 실행기 호출 형식 자리에서 바꾸는 것은 골든셋과 같다. Cafe24 클라이언트와 쇼핑몰은 부르지 않는다([템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)).
+- 이력: 2026-12-04(CLE-T-86SBWH) 초안은 처음에 Cafe24 응답 모양 픽스처를 적었다. 같은 초안에서 골든셋 재생 규칙(재생에서는 바인딩을 쓰지 않는다)에 맞춰 지우고 템플릿의 Cafe24 바인딩을 시나리오에서 쓰지 않는다고 적었다. 2026-12-12 템플릿 구현(CLE-T-BGPMK7)에서 이 결정으로 바꿨다. 바인딩을 쓰지 않는 규칙은 골든셋 56개의 픽스처 절차집에만 남는다.
+
+기각한 대안은 둘이다. 둘 다 2026-12-12 에 검토했다.
+
+- 골든셋 `customers.yaml` 을 그대로 쓰는 방식. agent-demo 데이터 모양이라 Cafe24 바인딩의 응답 경로를 확인하지 못한다.
+- 픽스처에 도구 출력을 그대로 적는 방식. 바인딩의 출력 경로가 틀려도 시나리오가 통과한다.
 
 ### 대본 키 이름을 clemvion 용어로 바꾼다
 
@@ -309,6 +328,16 @@ principal `agent` 대본 3개는 상담원 역할이 있어야 기대대로 흐�
 - 고객 식별(`identity`)에 역할을 싣는 방식. 상점이 서명한 토큰으로 상담원 역할을 줄 수 있게 되어 이미 기각했다([1단계 범위의 역할은 customer 하나다](CLE-SOP-TOOL-OWNER.md#1단계-범위의-역할은-customer-하나다)).
 - runner 에 역할 표를 따로 두고 하네스가 바꿔 넣는 방식. 역할 표가 runner 와 실행기 두 곳에 생겨 서로 갈릴 수 있다.
 - 네 대본을 변환 대상으로 바꾸거나 빼는 방식. 대본 기대를 바꾸게 되어 사용자 결정과 어긋난다. 상담원 역할로 지나는 경로도 검증 밖에 남는다.
+
+### 되묻는 필드는 순서를 보지 않는다
+
+결정일: 2026-12-12
+
+되묻는 필드(`asks`)는 선택지 · 후보 값처럼 순서를 보지 않고 견준다.
+
+- runner 는 모자란 값을 한 턴에 함께 묻고 그 순서는 절차의 필요 값 순서다([함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)). agent-demo 는 같은 값을 이름 순으로 정렬해 기록했다. 옮겨 온 대본의 `asks` 는 그 정렬 순서다.
+- 대본이 보려는 것은 무엇을 물었는가다. 순서까지 보면 두 쪽의 정렬 규칙 차이만으로 대본이 갈린다.
+- 기각: 대본의 `asks` 를 runner 순서로 고쳐 쓰는 안. 대본 기대는 바꾸지 않기로 했다(2026-12-11 사용자 결정, NERV Task `CLE-T-PP01FT`).
 
 ### 역할로 막힌 절차는 넘김 결과로 판정한다
 

@@ -14,7 +14,13 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 | `fixtures/customers.yaml` | `data/fixtures/customers.yaml` | 바이트 그대로 복사했다 |
 | `fixtures/principals.yaml` | `packages/core/src/eval/principals.ts` 의 `SCENARIO_PRINCIPALS` | 트리거 identity 형식과 픽스처 역할로 바꿨다(아래 「principal」) |
 
-`scenarios/template.yaml`(1단계 템플릿 시나리오)은 아직 없다. 1단계 Cafe24 템플릿과 함께 만든다.
+## 템플릿 시나리오
+
+`scenarios/template.yaml` 은 1단계 Cafe24 쇼핑몰 CS 표준 절차집 템플릿 `cafe24-cs-standard`(`src/modules/sop/templates/`)로 도는 시나리오다. agent-demo 에서 옮기지 않고 템플릿과 함께 새로 썼다(NERV Task `CLE-T-BGPMK7`).
+
+- 절차 · 개념 · 도구 계약 id 는 템플릿 정의의 id 다. 고객 이름은 골든셋과 같은 `fixtures/principals.yaml` 을 쓴다.
+- 도구 픽스처는 `fixtures/template/cafe24.yaml` 의 Cafe24 응답이다. 값은 Cafe24 API 카탈로그의 응답 필드 이름과 형식을 따르고, 응답을 만드는 규칙은 그 파일 머리말에 있다.
+- 실제 모델 평가(`eval:sop --live --scenarios template`)와 재생 기록은 아직 없다. 지금은 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
 
 ## 재생과 기록
 

@@ -1,0 +1,98 @@
+# 템플릿 시나리오의 도구 픽스처 (NERV CLE-SOP-EVAL-GOLDEN 「파일 구성」, CLE-SOP-EVAL 「실제 모델 평가」)
+#
+# Cafe24 쇼핑몰 CS 표준 절차집 템플릿(cafe24-cs-standard)의 Cafe24 바인딩이 읽는 응답이다. 실행기 호출 형식 자리에서
+# 실제 쇼핑몰 대신 이 응답을 돌려준다. 실제 쇼핑몰은 부르지 않는다.
+# - 값은 Cafe24 API 카탈로그(codebase/api-catalogs/cafe24/)의 응답 필드 이름과 형식을 따른다. 금액은 "59000.00" 같은 문자열이다.
+# - 고객은 골든셋 principal(../principals.yaml)의 userId 다. Cafe24 회원 ID(member_id) 자리에 그대로 쓴다.
+# - 주문일은 '오늘'로부터의 일수 오프셋(orderDateOffset)으로 둔다. 응답의 order_date 는 실행할 때 그 날짜로 채운다
+#   (KST 자정, "2026-12-07T00:00:00+09:00" 형식). 주문번호 앞의 날짜는 오프셋과 맞추지 않는다.
+# - 응답은 operation 마다 아래 행으로 만든다.
+#   - order_list: { orders: [order + order_date] } — member_id 와 start_date ~ end_date(order_date 의 날짜)로 거른다
+#   - order_get: { order: order + order_date } — 없는 주문번호는 404
+#   - order_items_list: { items }, order_shipments_list: { shipments }(없으면 빈 배열)
+#   - product_get: { product } — 없는 상품 번호는 404
+#   - cancellationrequests_create · returnrequests_create · exchangerequests_create_bulk:
+#     { <operation 의 응답 키>: [{ order_id, items: [{ order_item_code, quantity }] }] }. 교환은 exchange_request_no 도 싣는다
+# - 이미 접수된 품목(claim_code 가 있거나 status_code 가 C1 · C2 · C3 · E1)은 실행기의 클레임 상태 확인이 거절한다.
+mallId: clemvion-eval
+
+orders:
+  # ── 김철수 ──
+  # 5일 전 배송 완료. 상품이 둘이라 반품 · 교환할 품목을 고른다
+  - orderDateOffset: -5
+    order: { order_id: 20261201-0000011, member_id: cus_kim, payment_amount: "98000.00", shipping_status: T }
+    items:
+      - { order_item_code: 20261201-0000011-01, product_name: 린넨 셔츠, option_value: "색상=화이트, 사이즈=M", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+      - { order_item_code: 20261201-0000011-02, product_name: 코튼 팬츠, option_value: "색상=베이지, 사이즈=L", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+    shipments:
+      - { tracking_no: "612345678901", shipping_company_code: "0001" }
+  # 1일 전 결제, 아직 배송 전. 취소할 수 있는 주문. 상품이 둘이다
+  - orderDateOffset: -1
+    order: { order_id: 20261201-0000012, member_id: cus_kim, payment_amount: "76000.00", shipping_status: F }
+    items:
+      - { order_item_code: 20261201-0000012-01, product_name: 니트 가디건, option_value: "색상=네이비, 사이즈=M", quantity: 1,
+          status_text: 상품준비중, order_status: N10, claim_code: "", status_code: N1 }
+      - { order_item_code: 20261201-0000012-02, product_name: 울 머플러, option_value: "색상=그레이", quantity: 2,
+          status_text: 상품준비중, order_status: N10, claim_code: "", status_code: N1 }
+    shipments: []
+  # 3일 전 주문, 배송 중. 취소는 안 되고 배송 조회만 된다
+  - orderDateOffset: -3
+    order: { order_id: 20261201-0000013, member_id: cus_kim, payment_amount: "45000.00", shipping_status: M }
+    items:
+      - { order_item_code: 20261201-0000013-01, product_name: 캔버스 스니커즈, option_value: "사이즈=260", quantity: 1,
+          status_text: 배송중, order_status: N30, claim_code: "", status_code: N1 }
+    shipments:
+      - { tracking_no: "612345678902", shipping_company_code: "0001" }
+  # 20일 전 배송 완료. 반품 · 교환 기한(14일)이 지났다
+  - orderDateOffset: -20
+    order: { order_id: 20261201-0000014, member_id: cus_kim, payment_amount: "129000.00", shipping_status: T }
+    items:
+      - { order_item_code: 20261201-0000014-01, product_name: 트렌치 코트, option_value: "색상=카키, 사이즈=M", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+      - { order_item_code: 20261201-0000014-02, product_name: 가죽 벨트, option_value: "색상=브라운", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+    shipments:
+      - { tracking_no: "612345678903", shipping_company_code: "0001" }
+
+  # ── 이영희 ──
+  # 김철수에게는 찾을 수 없는 주문이어야 한다. 2일 전 배송 완료, 불량 교환 경로
+  - orderDateOffset: -2
+    order: { order_id: 20261201-0000021, member_id: cus_lee, payment_amount: "39000.00", shipping_status: T }
+    items:
+      - { order_item_code: 20261201-0000021-01, product_name: 린넨 셔츠, option_value: "색상=블루, 사이즈=S", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+      - { order_item_code: 20261201-0000021-02, product_name: 코튼 양말, option_value: "색상=화이트", quantity: 3,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+    shipments:
+      - { tracking_no: "612345678904", shipping_company_code: "0001" }
+
+  # ── 박지훈 ──
+  # 결제 금액이 200만 원을 넘는 주문. 반품하면 담당자 승인을 기다린다
+  - orderDateOffset: -4
+    order: { order_id: 20261201-0000031, member_id: cus_park, payment_amount: "2300000.00", shipping_status: T }
+    items:
+      - { order_item_code: 20261201-0000031-01, product_name: 캐시미어 코트, option_value: "색상=블랙, 사이즈=L", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+      - { order_item_code: 20261201-0000031-02, product_name: 캐시미어 머플러, option_value: "색상=카멜", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+    shipments:
+      - { tracking_no: "612345678905", shipping_company_code: "0001" }
+  # 반품을 이미 접수한 품목(claim_code · status_code C3)과 아직 접수하지 않은 품목
+  - orderDateOffset: -6
+    order: { order_id: 20261201-0000032, member_id: cus_park, payment_amount: "58000.00", shipping_status: T }
+    items:
+      - { order_item_code: 20261201-0000032-01, product_name: 실크 스카프, option_value: "색상=레드", quantity: 1,
+          status_text: 반품신청, order_status: R10, claim_code: R20261201-0000001, status_code: C3 }
+      - { order_item_code: 20261201-0000032-02, product_name: 가죽 장갑, option_value: "사이즈=M", quantity: 1,
+          status_text: 배송완료, order_status: N40, claim_code: "", status_code: N1 }
+    shipments:
+      - { tracking_no: "612345678906", shipping_company_code: "0001" }
+
+  # 정하늘(jung)은 주문이 없다. 목록 조회는 빈 목록으로 성공한다
+
+products:
+  - { product_no: 1023, product_name: 린넨 셔츠, selling: T, sold_out: F }
+  - { product_no: 1024, product_name: 니트 가디건, selling: T, sold_out: T }
+  - { product_no: 1025, product_name: 캐시미어 코트, selling: F, sold_out: F }

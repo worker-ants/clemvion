@@ -126,7 +126,7 @@ export class ProcedureBooksController {
     summary: '절차집 만들기',
     description:
       '초안(revision 1)으로 만든다. 승인 버전은 만들지 않는다. files 를 주면 가져오기와 같은 규칙으로 읽어 초안을 채우고, ' +
-      '없으면 빈 정의다. templateKey 와 files 는 함께 줄 수 없다. 템플릿은 아직 없어 templateKey 를 주면 404 다.',
+      '없으면 빈 정의다. templateKey 를 주면 그 템플릿 정의를 초안으로 복사하고 templateKey 를 남긴다. templateKey 와 files 는 함께 줄 수 없다.',
   })
   @ApiCreatedWrappedResponse(ProcedureBookDetailDto, {
     description: '만든 절차집',

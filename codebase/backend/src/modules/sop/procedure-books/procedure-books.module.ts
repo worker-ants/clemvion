@@ -9,6 +9,7 @@ import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookApprovalService } from './procedure-book-approval.service';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookPortFactory } from './procedure-book-port';
+import { ProcedureBookTemplatesController } from './procedure-book-templates.controller';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import { ProcedureBooksController } from './procedure-books.controller';
@@ -21,7 +22,7 @@ import { ProcedureBooksService } from './procedure-books.service';
     ModelConfigModule,
     LlmModule,
   ],
-  controllers: [ProcedureBooksController],
+  controllers: [ProcedureBooksController, ProcedureBookTemplatesController],
   providers: [
     ProcedureBooksService,
     ProcedureBookVersionsService,

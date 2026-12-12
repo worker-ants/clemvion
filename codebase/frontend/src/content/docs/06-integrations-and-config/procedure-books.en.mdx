@@ -15,7 +15,10 @@ Open the **Procedure Books** item in the sidebar.
 
 - Search by name and sort by **Recently updated**, **Recently created**, or **Name**.
 - Each row shows the name, the latest approved version, the status, and update info. A book that was never approved shows **Not approved**.
-- Editors and above see the **New procedure book** button. Enter a name and description, then start from an **Empty definition** or **YAML files**. You can start from an exported procedure book or a YAML file you wrote.
+- Editors and above see the **New procedure book** button. Enter a name and description, then pick how to start.
+  - **Empty definition**: start with no procedures.
+  - **Template**: start from a copy of a prepared procedure book. See [Cafe24 store CS standard template](#cafe24-store-cs-standard-template).
+  - **YAML files**: start from an exported procedure book or a YAML file you wrote.
 
 There are two status badges.
 
@@ -183,6 +186,79 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
   symbol="ApproveDialog"
   describes="Procedure book approval dialog — check result, note input, default embedding config guidance"
 />
+
+## Cafe24 store CS standard template
+
+Pick **Template** under **Start from** in **New procedure book** and the template list appears. For now there is one, "Cafe24 store CS standard procedure book", so it is already selected. Under the template name you see **Services: cafe24** and a note on the Cafe24 scopes it needs.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx"
+  symbol="CreateProcedureBookDialog"
+  describes="New procedure book dialog — empty definition, template, and YAML start options with template selection"
+/>
+
+<Steps>
+<Step>Select **New procedure book** in the list and enter a name and description.</Step>
+<Step>Pick **Template** under **Start from**.</Step>
+<Step>Select **Create**. You get a **draft** copied from the template definition. No approved version is created.</Step>
+</Steps>
+
+If the template changes later, procedure books you already created do not change. If the template you picked is not on the server, you see "The template wasn't found. Choose a template again". Choose the template again.
+
+### Inquiries it covers
+
+| Inquiry | What it does |
+| --- | --- |
+| Order history lookup | Lists the signed-in member's orders for a period of up to 3 months. |
+| Delivery tracking | Gives the order's tracking number and carrier. |
+| Delivery delay | Answers "it still has not arrived" complaints from the delivery guide and continues to delivery tracking. |
+| Product questions | Searches the guides to explain specs, size, and material. |
+| Stock check | Gives the selling and sold-out status for a product number. |
+| Cancellation request | Files a cancellation request for one item of an order that has not shipped. |
+| Return request | Files a return request for one item within 14 days of the order date. A payment over 2,000,000 KRW goes to a person for approval. |
+| Exchange request | Files an exchange request for the same product, for one item within 14 days of the order date. |
+| Refund and usage guides | Explains when and how refunds happen, and shipping fees, payment methods, and member benefits, from the guides. |
+
+### Tool contracts and Cafe24 operations
+
+The template has 9 tool contracts. 8 connect to a Cafe24 operation, and the other one (`knowledge.search`) searches the guides.
+
+| Tool contract | What it does | Cafe24 operation |
+| --- | --- | --- |
+| `orders.listByCustomer` | List a member's orders by period | `order_list` |
+| `orders.get` | Look up an order by order number | `order_get` |
+| `orders.listItems` | List the items in an order | `order_items_list` |
+| `orders.track` | Look up the tracking number and carrier | `order_shipments_list` |
+| `orders.cancel` | Request cancellation of one item | `cancellationrequests_create` |
+| `orders.createReturn` | Request a return of one item | `returnrequests_create` |
+| `orders.createExchange` | Request an exchange of one item | `exchangerequests_create_bulk` |
+| `products.get` | Look up a product's selling and sold-out status | `product_get` |
+| `knowledge.search` | Search the guides | None |
+
+- Cancellations, returns, and exchanges are only filed through the Cafe24 claim request API. The store handles approval, refund, and pickup in the Cafe24 admin.
+- An item that already has a claim in progress is not filed again.
+- Address changes, cash receipts, store credit, and coupons are not in the template. You can add contracts for them on the **Tools** tab and connect them yourself.
+
+### Required Cafe24 scopes
+
+The Cafe24 connection needs the `mall.read_order`, `mall.write_order`, and `mall.read_product` scopes. To create a connection and add scopes, see [Cafe24 integration](/docs/06-integrations-and-config/cafe24).
+
+### Identifying the customer
+
+The template's order contracts handle only the customer's own orders. An order of another member is answered as not found. To use it in a web chat, set up the following.
+
+- The member ID you sign in [Customer identity verification](/docs/06-integrations-and-config/web-chat#7-customer-identity-verification) must be the Cafe24 member ID. For how to sign, see [Signature format](/docs/06-integrations-and-config/web-chat#signature-format).
+- In **Member ID source**, pick that store's organization Cafe24 integration. For the store side, see [Use with a Cafe24 store](/docs/06-integrations-and-config/web-chat#use-with-a-cafe24-store).
+
+### After you create it
+
+<Steps>
+<Step>Edit the procedure wording on the **Procedures** tab to fit your store.</Step>
+<Step>Edit the delivery, return, and refund guides on the **Guides** tab. Policy values such as the 14-day return window are defaults.</Step>
+<Step>Select **Save** and **Check** until the **Approval check** tab shows no errors.</Step>
+<Step>**Approve** it. Only the approved version is used by an SOP Agent node.</Step>
+</Steps>
 
 ## Version history
 
