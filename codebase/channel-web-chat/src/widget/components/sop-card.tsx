@@ -1,0 +1,166 @@
+"use client";
+
+// SOP 에이전트 노드의 확인 카드 · 선택지(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」).
+// 카드 문구(절차 이름 · 요약 · 값 이름 · 값)는 노드가 만든 그대로 보이고 버튼 · 표시만 locale 을 따른다.
+
+import { useState } from "react";
+import { useTranslation } from "@/lib/i18n";
+import {
+  formatSopValue,
+  parseEditedSopValue,
+  sopCardKey,
+  sopChoicesOf,
+  sopConfirmationsOf,
+  type SopCardDecision,
+  type SopPendingConfirmation,
+} from "@/lib/sop-prompts";
+
+export type SopCardRespond = (
+  card: SopPendingConfirmation,
+  decision: SopCardDecision,
+  changes?: Record<string, unknown>,
+) => void;
+
+interface SopPromptsProps {
+  /** 대기 표면의 `conversationConfig`. */
+  config: Record<string, unknown> | undefined;
+  /** 응답을 보낸 카드 키. 그 카드의 버튼을 끈다. */
+  sentCards?: readonly string[];
+  /** 대기 표면 세대(`state.sopWaitGen`). 세대가 바뀌면 같은 카드도 처음 상태로 다시 그린다. */
+  generation?: number;
+  onRespond: SopCardRespond;
+  /** 선택지 문구를 보통 메시지로 보낸다. */
+  onChoose: (label: string) => void;
+}
+
+/** 대기 표면의 카드와 선택지를 받은 순서대로 그린다. 카드가 먼저다. 둘 다 없으면 아무것도 그리지 않는다. */
+export function SopPrompts({ config, sentCards, generation = 0, onRespond, onChoose }: SopPromptsProps) {
+  const t = useTranslation();
+  const cards = sopConfirmationsOf(config);
+  const choices = sopChoicesOf(config);
+  if (cards.length === 0 && choices.length === 0) return null;
+
+  return (
+    <>
+      {cards.map((card) => {
+        const key = sopCardKey(card);
+        return (
+          <SopCard
+            key={`${generation}:${key}`}
+            card={card}
+            sent={sentCards?.includes(key) ?? false}
+            onRespond={(...response) => onRespond(card, ...response)}
+          />
+        );
+      })}
+      {choices.map((choice) => (
+        <div key={choice.caseId} className="wc-quick-actions" role="group" aria-label={t("group.choices")}>
+          {choice.options.map((o) => (
+            <button key={o.procedureId} type="button" className="wc-action" onClick={() => onChoose(o.label)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+interface SopCardProps {
+  card: SopPendingConfirmation;
+  /** 응답을 보냈다. 다음 대기 표면이 올 때까지 버튼과 입력칸을 끈다. */
+  sent: boolean;
+  onRespond: (decision: SopCardDecision, changes?: Record<string, unknown>) => void;
+}
+
+/** 확인 카드 하나. 「수정」은 `editable` 값만 그 자리에서 입력칸으로 바꾼다. */
+function SopCard({ card, sent, onRespond }: SopCardProps) {
+  const t = useTranslation();
+  // null 이면 카드 보기, 객체면 수정 중(값 이름 → 입력칸 글).
+  const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
+  const editableValues = card.values.filter((v) => v.editable);
+  const editing = drafts !== null;
+
+  const changes: Record<string, unknown> = {};
+  if (drafts) {
+    for (const v of editableValues) {
+      const text = drafts[v.name];
+      if (text !== undefined && text !== formatSopValue(v.value)) {
+        changes[v.name] = parseEditedSopValue(v.value, text);
+      }
+    }
+  }
+  const hasChanges = Object.keys(changes).length > 0;
+
+  const startEditing = () =>
+    setDrafts(Object.fromEntries(editableValues.map((v) => [v.name, formatSopValue(v.value)])));
+
+  return (
+    <div className="wc-sop-card" role="group" aria-label={t("sop.cardAria", { name: card.procedureName })}>
+      <p className="wc-sop-card-title">{card.procedureName}</p>
+      <p className="wc-sop-card-summary">{card.summary ?? t("sop.noSummary")}</p>
+      {card.values.length > 0 && (
+        <table className="wc-sop-values">
+          <tbody>
+            {card.values.map((v) => (
+              <tr key={v.name}>
+                <th scope="row">{v.label}</th>
+                <td>
+                  {editing && v.editable ? (
+                    <input
+                      type="text"
+                      className="wc-sop-input"
+                      aria-label={v.label}
+                      value={drafts[v.name] ?? ""}
+                      disabled={sent}
+                      onChange={(e) => setDrafts({ ...drafts, [v.name]: e.target.value })}
+                    />
+                  ) : (
+                    <span className="wc-sop-value">{formatSopValue(v.value)}</span>
+                  )}
+                  {v.aiGenerated && <span className="wc-sop-badge">{t("sop.aiGenerated")}</span>}
+                  {v.needsCheck && (
+                    <span className="wc-sop-badge" data-kind="check">
+                      {t("sop.needsCheck")}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="wc-sop-actions">
+        {editing ? (
+          <>
+            <button
+              type="button"
+              className="wc-sop-primary"
+              disabled={sent || !hasChanges}
+              onClick={() => onRespond("modify", changes)}
+            >
+              {t("sop.sendChanges")}
+            </button>
+            <button type="button" className="wc-sop-secondary" disabled={sent} onClick={() => setDrafts(null)}>
+              {t("sop.back")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="wc-sop-primary" disabled={sent} onClick={() => onRespond("confirm")}>
+              {t("sop.confirm")}
+            </button>
+            <button type="button" className="wc-sop-secondary" disabled={sent} onClick={() => onRespond("cancel")}>
+              {t("sop.cancel")}
+            </button>
+            {editableValues.length > 0 && (
+              <button type="button" className="wc-sop-secondary" disabled={sent} onClick={startEditing}>
+                {t("sop.modify")}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
