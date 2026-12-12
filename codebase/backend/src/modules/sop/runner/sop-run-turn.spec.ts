@@ -2284,3 +2284,138 @@ describe('runTurn — 도구 실행기 포트의 역할이 5 · 8단계에도 �
     ]);
   });
 });
+
+describe('runTurn — 조건이 참조한 내부용 값', () => {
+  /** 내부용 값이 새어 나갔는지 찾는 표지. 조건식 · 절차 정의에는 없는 글자다. */
+  const INTERNAL_MEMO = 'MEMO-HOLD-7';
+
+  /**
+   * 취소 절차의 조건이 주문 조회의 `memo`(내부용 출력 필드)에서 읽은 값을 참조한다.
+   * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「넘김 결과」, Task `CLE-T-4B9RE7`.
+   */
+  function setupInternalCondition(
+    memo: string,
+    extra?: Parameters<typeof setup>[0],
+  ): Setup {
+    const env = setup((input) => {
+      extra?.(input);
+      const cancel = (
+        input.procedures as { id: string; needs?: Record<string, unknown> }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      editProcedure(input, 'cancel', {
+        condition: {
+          and: [
+            { '==': [{ var: '상태' }, '결제완료'] },
+            { '==': [{ var: 'collected.메모' }, '취소 가능'] },
+          ],
+        },
+        needs: {
+          ...cancel.needs,
+          메모: {
+            type: { kind: 'string' },
+            acquire: [
+              {
+                api: 'orders.get',
+                params: { orderNo: '주문번호' },
+                path: 'memo',
+              },
+            ],
+          },
+        },
+      });
+    });
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolOk({ status: '결제완료', memo });
+    return env;
+  }
+
+  it('거절 재료와 LLM 입력에는 넣지 않고 넘김 결과의 판정 값에는 남긴다', async () => {
+    const env = setupInternalCondition(INTERNAL_MEMO);
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.state.cases[0].values.메모).toEqual({
+      value: INTERNAL_MEMO,
+      source: 'api',
+      internal: true,
+    });
+    expect(result.handoff?.detail).toEqual({
+      procedureId: 'cancel',
+      reason: 'condition',
+      values: { 상태: '결제완료', 메모: INTERNAL_MEMO },
+    });
+    expect(replyMaterials(env).cases[0].declined).toEqual([
+      {
+        procedure: '주문 취소',
+        reason: '배송이 시작돼 취소할 수 없습니다',
+        values: { 상태: '결제완료' },
+      },
+    ]);
+    const text = JSON.stringify(
+      env.ports.llm.calls.map((call) => call.request),
+    );
+    expect(text).not.toContain(INTERNAL_MEMO);
+  });
+
+  it('대안이 남아 선택지를 낼 때도 거절 재료에는 내부용 값을 넣지 않는다', async () => {
+    const env = setupInternalCondition(INTERNAL_MEMO, (input) => {
+      for (const id of ['hold', 'later']) {
+        (input.procedures as object[]).push({
+          id,
+          label: id === 'hold' ? '주문 보류' : '나중에 처리',
+          entry: true,
+        });
+        (input.ontology!.edges as object[]).push({
+          from: 'inq.cancel',
+          name: 'handled-by',
+          to: id,
+        });
+      }
+    });
+    env.ports.llm.classifyBy.procedure = () => ({
+      primary: 'cancel',
+      others: [],
+    });
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('awaiting_choice');
+    expect(eventsOf(result, 'declined')[0].data).toMatchObject({
+      procedureId: 'cancel',
+      alternatives: ['hold', 'later'],
+    });
+    expect(replyMaterials(env).cases[0].declined).toEqual([
+      {
+        procedure: '주문 취소',
+        reason: '배송이 시작돼 취소할 수 없습니다',
+        values: { 상태: '결제완료' },
+      },
+    ]);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(INTERNAL_MEMO);
+  });
+
+  it('내부용 값으로 참이 되는 조건은 그대로 참으로 판정한다', async () => {
+    const env = setupInternalCondition('취소 가능');
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('awaiting_confirm');
+    expect(eventsOf(result, 'declined')).toEqual([]);
+    expect(replyMaterials(env).cases[0]).not.toHaveProperty('declined');
+  });
+});
