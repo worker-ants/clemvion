@@ -48,6 +48,16 @@ function setup() {
   return { ...hook, onSaved };
 }
 
+/** 조회가 같은 초안을 다시 받아 온 것처럼 정의 참조만 새로 만든 책. */
+const refetched = () => ({ ...book, draft: { ...book.draft, definition: { ...book.draft.definition } } });
+
+function setupWithBookProp() {
+  return renderHook((props: { book: typeof book }) => useDefinitionEditor({ book: props.book, onSaved: vi.fn() }), {
+    initialProps: { book },
+    wrapper: createWrapper(),
+  });
+}
+
 const label = (definition: ProcedureBookDefinition | null) =>
   definition ? collectionItems(definition, "procedures")[0]?.label : undefined;
 
@@ -124,6 +134,37 @@ describe("useDefinitionEditor", () => {
       result.current.update(relabel("둘째"));
     });
     await waitFor(() => expect(result.current.isChecking).toBe(true));
+    pending.resolve({ ok: true, issues: [] });
+    await waitFor(() => expect(result.current.isChecking).toBe(false));
+
+    expect(result.current.localCheck).toBeNull();
+  });
+
+  it("편집 중에 낸 검증 결과는 조회가 초안을 다시 받아 와도 남겨요", async () => {
+    const { result, rerender } = setupWithBookProp();
+    act(() => result.current.update(relabel("첫째")));
+    const pending = deferred<unknown>();
+    checkMock.mockReturnValueOnce(pending.promise);
+    act(() => result.current.checkDraft());
+    await waitFor(() => expect(result.current.isChecking).toBe(true));
+
+    rerender({ book: refetched() });
+    const checked = { ok: true, issues: [] };
+    pending.resolve(checked);
+    await waitFor(() => expect(result.current.isChecking).toBe(false));
+
+    expect(result.current.localCheck).toEqual(checked);
+    expect(label(result.current.definition)).toBe("첫째");
+  });
+
+  it("편집 없이 낸 검증 결과는 그 사이 조회가 초안을 다시 받아 오면 반영하지 않아요", async () => {
+    const { result, rerender } = setupWithBookProp();
+    const pending = deferred<unknown>();
+    checkMock.mockReturnValueOnce(pending.promise);
+    act(() => result.current.checkDraft());
+    await waitFor(() => expect(result.current.isChecking).toBe(true));
+
+    rerender({ book: refetched() });
     pending.resolve({ ok: true, issues: [] });
     await waitFor(() => expect(result.current.isChecking).toBe(false));
 

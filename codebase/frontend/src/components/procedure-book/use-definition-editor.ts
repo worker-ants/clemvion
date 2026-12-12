@@ -59,7 +59,7 @@ interface Options {
  * - 409 면 저장 충돌 대화상자를, 400 이면 정의 형식 오류 목록을 보인다.
  * - 「검증」은 저장하지 않은 변경이 있으면 지금 편집 내용을 검증 API 로 보낸다.
  * - 저장하는 동안 더 고친 입력은 저장이 성공해도 남기고, 다음 저장은 방금 저장된 revision 을 기준으로 보낸다.
- * - 검증을 요청한 뒤 편집이 바뀌었거나 읽어 온 초안이 바뀌었으면 늦게 온 검증 응답은 반영하지 않는다.
+ * - 검증을 요청한 뒤 편집이 바뀌었거나, 편집 없이 검증한 초안을 조회가 새로 받아 왔으면 늦게 온 검증 응답은 반영하지 않는다.
  * - 저장하지 않은 변경이 있으면 화면을 떠날 때 묻는다.
  */
 export function useDefinitionEditor({ book, onSaved }: Options) {
@@ -81,10 +81,11 @@ export function useDefinitionEditor({ book, onSaved }: Options) {
   // 저장 · 검증 응답은 요청 뒤에 도착한다. 요청할 때 이 값을 잡아 두고 응답 때 비교해 그 사이 편집이 있었는지 안다.
   // `update` · `discard` 가 동기로 올리므로 렌더나 effect 를 기다리지 않는다(같은 act 안의 요청 → 편집도 잡는다).
   const editVersionRef = useRef(0);
-  // 편집하지 않은 동안 조회가 새 초안을 받아 오면 그 초안을 검증한 결과가 아니므로 폐기한다.
-  const baseDefinitionRef = useRef<Definition | null>(null);
+  // 지금 읽어 온 초안. 편집 없이 이 초안을 검증하는 동안 조회가 새 초안을 받아 오면 그 결과는 새 초안의 것이 아니라 폐기한다.
+  // 편집 중에 낸 검증은 편집 내용을 검증한 것이라 조회가 초안을 다시 받아 와도 남긴다.
+  const loadedDraftRef = useRef<Definition | null>(null);
   useEffect(() => {
-    baseDefinitionRef.current = book?.draft.definition ?? null;
+    loadedDraftRef.current = book?.draft.definition ?? null;
   }, [book]);
 
   const update = useCallback(
@@ -195,12 +196,14 @@ export function useDefinitionEditor({ book, onSaved }: Options) {
   });
 
   const check = useMutation({
-    mutationFn: (input: { definition: Definition; editVersion: number; base: Definition | null }) =>
+    // loadedDraft: 편집 없이 읽어 온 초안을 검증할 때만 그 초안, 편집 중이면 null.
+    mutationFn: (input: { definition: Definition; editVersion: number; loadedDraft: Definition | null }) =>
       procedureBooksApi.check(book!.id, input.definition),
     onMutate: () => setSaveErrors(null),
     onSuccess: (result, input) => {
-      // 검증을 요청한 뒤 편집이 바뀌었거나 읽어 온 초안이 바뀌었으면 낡은 결과라 반영하지 않는다.
-      if (editVersionRef.current === input.editVersion && baseDefinitionRef.current === input.base) {
+      // 검증을 요청한 뒤 편집이 바뀌었거나, 편집 없이 검증한 초안을 조회가 새로 받아 왔으면 낡은 결과라 반영하지 않는다.
+      const draftReloaded = input.loadedDraft !== null && loadedDraftRef.current !== input.loadedDraft;
+      if (editVersionRef.current === input.editVersion && !draftReloaded) {
         setLocalCheck(result);
       }
     },
@@ -237,7 +240,11 @@ export function useDefinitionEditor({ book, onSaved }: Options) {
     /** 저장하지 않은 변경까지 담은 지금 편집 내용을 검증한다. */
     checkDraft: () => {
       if (definition) {
-        check.mutate({ definition, editVersion: editVersionRef.current, base: baseDefinitionRef.current });
+        check.mutate({
+          definition,
+          editVersion: editVersionRef.current,
+          loadedDraft: local ? null : loadedDraftRef.current,
+        });
       }
     },
     isChecking: check.isPending,
