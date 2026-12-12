@@ -210,22 +210,30 @@ describe('procedureAccess', () => {
   const procedure = (id: string) =>
     accessBook.procedures.find((item) => item.id === id)!;
 
+  const customer = ['customer'];
+
   it('공개 도구만 쓰면 principal 이 없어도 된다', () => {
-    expect(procedureAccess(accessBook, procedure('open'), null)).toBe('ok');
+    expect(procedureAccess(accessBook, procedure('open'), null, [])).toBe('ok');
   });
 
   it('공개가 아닌 도구는 principal 이 있어야 한다', () => {
-    expect(procedureAccess(accessBook, procedure('mine'), null)).toBe(
+    expect(procedureAccess(accessBook, procedure('mine'), null, [])).toBe(
       'no_principal',
     );
-    expect(procedureAccess(accessBook, procedure('mine'), principal)).toBe(
-      'ok',
-    );
+    expect(
+      procedureAccess(accessBook, procedure('mine'), principal, customer),
+    ).toBe('ok');
   });
 
-  it('1단계 principal 은 customer 역할만 가진다', () => {
-    expect(procedureAccess(accessBook, procedure('staff'), principal)).toBe(
-      'role',
-    );
+  it('받은 역할이 requiredRoles 와 하나도 겹치지 않으면 role 이다', () => {
+    expect(
+      procedureAccess(accessBook, procedure('staff'), principal, customer),
+    ).toBe('role');
+    expect(
+      procedureAccess(accessBook, procedure('staff'), principal, [
+        'customer',
+        'agent',
+      ]),
+    ).toBe('ok');
   });
 });

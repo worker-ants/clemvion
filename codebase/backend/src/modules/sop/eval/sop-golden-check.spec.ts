@@ -305,6 +305,53 @@ describe('SOP 골든셋 턴 판정', () => {
     ]);
   });
 
+  it('현재 절차는 unavailable 넘김의 거절한 절차, 현재 절차, 마친 절차 차례로 견준다', () => {
+    const judged = (item: SopCase) =>
+      checkSopGoldenTurn(
+        { cases: [{ procedure: 'model.account.unlock' }] },
+        { state: stateWith([item]), trace: [], book },
+      ).failures;
+
+    // 역할로 막혀 들어가지 않은 절차는 넘김 결과에만 남는다.
+    expect(
+      judged(
+        makeCase({
+          procedureId: 'model.account.status',
+          status: 'handed_off',
+          handoff: {
+            reason: 'unavailable',
+            detail: { procedureId: 'model.account.unlock' },
+          },
+        }),
+      ),
+    ).toEqual([]);
+    // 다른 사유의 넘김은 detail 을 보지 않고 현재 절차와 견준다.
+    expect(
+      judged(
+        makeCase({
+          procedureId: 'model.account.status',
+          status: 'handed_off',
+          handoff: {
+            reason: 'tool_failed',
+            detail: { procedureId: 'model.account.unlock' },
+          },
+        }),
+      ).map((f) => [f.path, f.actual]),
+    ).toEqual([['cases[0].procedure', 'model.account.status']]);
+    // detail 에 절차가 없으면 현재 절차, 그것도 없으면 마친 절차다.
+    expect(
+      judged(
+        makeCase({
+          procedureId: 'model.account.unlock',
+          handoff: { reason: 'unavailable', detail: { procedureId: 7 } },
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      judged(makeCase({ completedProcedureId: 'model.account.unlock' })),
+    ).toEqual([]);
+  });
+
   it('기대한 요청 건이 없으면 실패로 적고 다음 기대로 넘어간다', () => {
     const check = checkSopGoldenTurn(
       {

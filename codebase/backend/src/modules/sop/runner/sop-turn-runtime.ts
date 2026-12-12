@@ -162,6 +162,8 @@ export class SopTurnRuntime {
   /** 지금 진행 중인 요청 건. 한도 넘김의 요청 건이 된다. */
   currentCaseId: string | null = null;
   private readonly caseTurns = new Map<string, SopCaseTurnState>();
+  /** 도구 실행기 포트가 이 턴의 principal 에 붙인 역할. 절차에 들어갈 때 본다. */
+  readonly principalRoles: readonly string[];
   private transitions = 0;
   private llmCalls = 0;
   private callSeq = 0;
@@ -176,6 +178,7 @@ export class SopTurnRuntime {
     readonly turnIndex: number,
   ) {
     this.book = version.book;
+    this.principalRoles = ports.tools.principalRoles(ctx.principal);
     this.procedures = new Map();
     for (const procedure of version.book.procedures) {
       if (!this.procedures.has(procedure.id)) {

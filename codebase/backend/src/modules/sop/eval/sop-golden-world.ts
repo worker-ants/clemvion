@@ -72,6 +72,7 @@ const principalsFileSchema = z.object({
       verified: z.boolean(),
       method: z.string(),
       source: z.null(),
+      roles: z.array(z.string()).min(1),
     }),
   ),
 });
@@ -105,11 +106,19 @@ export interface SopGoldenData {
 /** 픽스처 원본. 날짜 오프셋을 펴기 전이다. */
 export type SopGoldenRawData = z.infer<typeof customersFileSchema>;
 
+/** 대본 고객 이름 하나의 identity 와 픽스처 역할 */
+export interface SopGoldenPrincipal {
+  /** 트리거 identity. 역할은 싣지 않는다 */
+  identity: Record<string, unknown>;
+  /** 픽스처 도구가 실행기 자리에서 돌려주는 역할(CLE-SOP-EVAL-GOLDEN 「픽스처 역할」) */
+  roles: readonly string[];
+}
+
 /** 시나리오가 함께 쓰는 읽기 전용 픽스처 */
 export interface SopGoldenWorld {
   raw: SopGoldenRawData;
-  /** 대본 고객 이름 → 트리거 identity */
-  principals: Record<string, Record<string, unknown>>;
+  /** 대본 고객 이름 → identity · 픽스처 역할 */
+  principals: Record<string, SopGoldenPrincipal>;
   book: CompiledProcedureBook;
 }
 
@@ -160,10 +169,17 @@ export function loadSopGoldenBook(
 export function loadSopGoldenWorld(dir = SOP_GOLDEN_EVAL_DIR): SopGoldenWorld {
   const read = (name: string): unknown =>
     parse(readFileSync(join(dir, name), 'utf8'));
+  const principals = principalsFileSchema.parse(
+    read('fixtures/principals.yaml'),
+  ).principals;
   return {
     raw: customersFileSchema.parse(read('fixtures/customers.yaml')),
-    principals: principalsFileSchema.parse(read('fixtures/principals.yaml'))
-      .principals,
+    principals: Object.fromEntries(
+      Object.entries(principals).map(([name, { roles, ...identity }]) => [
+        name,
+        { identity, roles },
+      ]),
+    ),
     book: loadSopGoldenBook(dir),
   };
 }

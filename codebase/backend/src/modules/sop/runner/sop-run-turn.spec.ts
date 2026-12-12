@@ -1380,6 +1380,35 @@ describe('runTurn — 도구 접근과 dryRun', () => {
     expect(env.ports.tools.calls).toEqual([]);
   });
 
+  it('절차의 역할은 도구 실행기 포트가 principal 에 붙인 역할로 본다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as Record<string, unknown>[];
+      const index = tools.findIndex((tool) => tool.id === 'orders.get');
+      const { owner: _owner, ...rest } = tools[index];
+      tools[index] = { ...rest, access: 'role', requiredRoles: ['staff'] };
+    });
+    const asked: unknown[] = [];
+    env.ports.tools.principalRoles = (principal) => {
+      asked.push(principal);
+      return principal ? ['customer', 'staff'] : [];
+    };
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolOk({ status: '결제완료' });
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      conditionFalse: [],
+      selected: 'status',
+    });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
+    expect(asked).toEqual([{ userId: TEST_MEMBER_ID, source: null }]);
+  });
+
   it('dryRun 은 도구 호출에 그대로 넘기고, 도구 결과의 변형 필드를 추적에 남긴다', async () => {
     const env = setup();
     env.context = { dryRun: true };

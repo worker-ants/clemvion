@@ -263,6 +263,89 @@ describe('SOP 골든셋 하네스', () => {
   });
 });
 
+/**
+ * 계정 대본을 돌릴 만큼만 답하는 가짜 LLM. 절차는 발화 낱말로, 값을 찾을 필드는 이름이 발화에 있는 것으로 고른다.
+ */
+function accountLlm(): FakeLlm {
+  const llm = new FakeLlm();
+  const pick = (request: SopClassifyRequest, id: string) =>
+    request.candidates.some((c) => c.id === id) ? id : null;
+  llm.classifyBy.concept = (request) => ({
+    primary: pick(request, 'inq.account'),
+    others: [],
+  });
+  llm.classifyBy.procedure = (request) => ({
+    primary: pick(
+      request,
+      /풀어/.test(request.utterance)
+        ? 'model.account.unlock'
+        : /변경/.test(request.utterance)
+          ? 'model.account.info.change'
+          : 'model.account.status',
+    ),
+    others: [],
+  });
+  llm.classifyBy.need = (request) => ({
+    primary:
+      request.candidates.find((c) =>
+        request.utterance.includes(c.label ?? c.id),
+      )?.id ??
+      request.candidates[0]?.id ??
+      null,
+    others: [],
+  });
+  llm.extractPatterns = { 변경값: /(010-\d{4}-\d{4})/ };
+  return llm;
+}
+
+describe('SOP 골든셋 픽스처 역할', () => {
+  it.each([
+    'approve-account-unlock',
+    'agent-changes-member-contact',
+    'demo-3-approve-and-escalate',
+  ])(
+    'agent 대본 %s 는 agent 역할로 담당자 절차에 들어가 승인 넘김까지 간다',
+    async (id) => {
+      const result = await runSopGoldenScenario(scenario(id), {
+        world,
+        llm: accountLlm(),
+      });
+      expect(result.failures).toEqual([]);
+      expect(result.metrics.handedOff).toBe(true);
+    },
+  );
+
+  it.each(['demo-3b-role-escalates', 'role-blocks-unlock'])(
+    'choi 대본 %s 는 역할로 막힌 절차에 들어가지 않고 unavailable 로 넘긴다',
+    async (id) => {
+      const result = await runSopGoldenScenario(scenario(id), {
+        world,
+        llm: accountLlm(),
+      });
+      expect(result.failures).toEqual([]);
+      expect(result.metrics.handedOff).toBe(true);
+    },
+  );
+
+  it('agent 의 픽스처 역할에서 agent 를 빼면 같은 대본이 담당자 절차에 들어가지 못한다', async () => {
+    const customerOnly = {
+      ...world,
+      principals: {
+        ...world.principals,
+        agent: { ...world.principals.agent, roles: ['customer'] },
+      },
+    };
+    const result = await runSopGoldenScenario(
+      scenario('approve-account-unlock'),
+      { world: customerOnly, llm: accountLlm() },
+    );
+    expect(result.failures.map((f) => [f.turn, f.path])).toContainEqual([
+      1,
+      'cases[0].status',
+    ]);
+  });
+});
+
 describe('SOP 골든셋 리포트 지표', () => {
   const base = (
     id: string,
