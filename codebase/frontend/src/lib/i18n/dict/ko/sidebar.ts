@@ -6,6 +6,7 @@ export const sidebar = {
   webChat: "웹채팅",
   integration: "통합",
   knowledgeBase: "지식 저장소",
+  procedureBooks: "절차집",
   models: "모델 설정",
   llmConfig: "LLM 설정",
   reranker: "리랭커",

@@ -635,6 +635,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       missingSuffix: " (not found)",
       latestVersion: "Latest approved version v{{version}} · {{date}}",
       noApprovedVersion: "No approved version yet",
+      editLink: "Open in procedure books",
     },
     connections: {
       selectBookFirst: "Select a procedure book to see the connections it needs",

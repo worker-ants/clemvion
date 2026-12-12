@@ -250,6 +250,43 @@ describe("SopAgentConfig — 절차집 묶음", () => {
     ).toBeInTheDocument();
   });
 
+  it("고른 절차집을 절차집 화면에서 새 탭으로 여는 링크를 보여요", async () => {
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+
+    const link = await screen.findByRole("link", { name: "절차집 화면에서 열기" });
+    expect(link.getAttribute("href")).toBe("/w/acme/procedure-books/book-cs");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("절차집을 찾을 수 없으면 편집 링크를 숨겨요", async () => {
+    renderPanel({ procedureBookId: "gone", procedureBookName: "Old book" });
+    await bookSelect();
+
+    expect(
+      screen.queryByRole("link", { name: "절차집 화면에서 열기" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("절차집을 고르지 않았으면 편집 링크를 숨겨요", async () => {
+    renderPanel({ procedureBookId: "" });
+    await bookSelect();
+
+    expect(
+      screen.queryByRole("link", { name: "절차집 화면에서 열기" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("목록을 불러오는 동안에는 저장된 절차집의 편집 링크를 그대로 보여요", async () => {
+    // 목록이 오기 전에는 절차집이 지워졌는지 알 수 없다. 저장된 선택을 믿고 링크를 두고, 목록이 와서
+    // 찾을 수 없다고 판정되면 그때 숨긴다(위 「찾을 수 없으면」 케이스).
+    listBooksMock.mockReturnValue(new Promise(() => {}));
+    renderPanel({ procedureBookId: "book-cs", procedureBookName: "Cafe24 CS" });
+
+    const link = await screen.findByRole("link", { name: "절차집 화면에서 열기" });
+    expect(link.getAttribute("href")).toBe("/w/acme/procedure-books/book-cs");
+  });
+
   it("승인된 버전이 없으면 그렇다고 알리고 연결 묶음은 승인을 안내해요", async () => {
     renderPanel({
       procedureBookId: "book-draft",

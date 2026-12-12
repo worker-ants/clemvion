@@ -2,19 +2,19 @@
 id: "CLE-UI-LAYOUT"
 title: "레이아웃과 내비게이션"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-LAYOUT-001", "REQ-LAYOUT-002", "REQ-LAYOUT-003", "REQ-LAYOUT-004", "REQ-LAYOUT-005", "REQ-LAYOUT-006", "REQ-LAYOUT-007", "REQ-LAYOUT-008", "REQ-LAYOUT-009", "REQ-LAYOUT-010", "REQ-LAYOUT-011", "REQ-LAYOUT-012", "REQ-LAYOUT-013", "REQ-LAYOUT-014", "REQ-LAYOUT-015", "REQ-LAYOUT-016", "REQ-LAYOUT-017", "REQ-LAYOUT-018", "REQ-LAYOUT-019", "REQ-LAYOUT-020", "REQ-LAYOUT-021", "REQ-LAYOUT-022", "REQ-LAYOUT-023", "REQ-LAYOUT-024", "REQ-LAYOUT-025", "REQ-LAYOUT-026", "REQ-LAYOUT-027", "REQ-LAYOUT-028", "REQ-LAYOUT-029", "REQ-LAYOUT-030", "REQ-LAYOUT-031", "REQ-LAYOUT-032", "REQ-LAYOUT-033", "REQ-LAYOUT-034", "REQ-LAYOUT-035", "REQ-LAYOUT-036", "REQ-LAYOUT-037", "REQ-LAYOUT-038", "REQ-LAYOUT-039", "REQ-LAYOUT-040", "REQ-LAYOUT-041", "REQ-LAYOUT-042", "REQ-LAYOUT-043"]
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "1f5322c217a07237f1678443d151b8334bf55582e20c2c56ef06db54fc98d434"
+content_hash: "4190b874b5c33d945b471dbac329fab88d7b2018dca374ad2586877383ef2630"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-610C0P"
 source_paths: ["spec/0-overview.md", "spec/2-navigation/_layout.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "bfa24175188e4299efda049445580d8921d590be8d416b193c5862a4845dc334"
-etag: "sha256-1e6866e1b9d5aa4e2e2db691fdf86bf1b958b8ffbaba53b7f9e2662b24120c98"
+mirror_sha256: "8d5ffbf7ef6990ac0f8ff9fcf8167e445bee4632b2721a1b6cb094ca56f91744"
+etag: "sha256-333458fb80af775e4cd2709bc95a09960bdfc5fe52693f2cc1112953830ccc97"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/_layout.md` (§1 레이아웃 구조, §2 사이드바, §4 메인 컨텐츠 영역, §5 공통 헤더, Rationale), `spec/2-navigation/_product-overview.md` (§1 개요, §2 내비게이션 구조), `spec/0-overview.md` (§3 공통 UI 패턴, Rationale «Inline Alert 의 위치») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -45,7 +45,7 @@ etag: "sha256-1e6866e1b9d5aa4e2e2db691fdf86bf1b958b8ffbaba53b7f9e2662b24120c98"
 - REQ-LAYOUT-004 WHILE 사이드바가 펼쳐진 동안 THE SYSTEM SHALL 사이드바 상단에 Full logo 를 보인다. (원본: _layout §2.1)
 - REQ-LAYOUT-005 WHILE 사이드바가 접힌 동안 THE SYSTEM SHALL 사이드바 상단에 Icon mark 를 보인다. (원본: _layout §2.1)
 - REQ-LAYOUT-006 WHEN 사용자가 사이드바 로고를 누르면 THE SYSTEM SHALL 대시보드(`/dashboard`)로 이동한다. (원본: _layout §2.1)
-- REQ-LAYOUT-007 WHEN 사이드바를 그리면 THE SYSTEM SHALL [메뉴 항목](#메뉴-항목) 표의 13개 항목을 그 순서대로 보인다. (원본: _layout §2.2, 내비게이션 PRD §2)
+- REQ-LAYOUT-007 WHEN 사이드바를 그리면 THE SYSTEM SHALL [메뉴 항목](#메뉴-항목) 표의 14개 항목을 그 순서대로 보인다. (원본: _layout §2.2, 내비게이션 PRD §2)
 - REQ-LAYOUT-008 WHEN 사이드바를 그리면 THE SYSTEM SHALL 하단에 사용자 영역(아바타와 사용자 이름)을 둔다. (원본: _layout §2.1)
 - REQ-LAYOUT-009 WHILE 사용자가 어떤 페이지에 있는 동안 THE SYSTEM SHALL 그 페이지에 해당하는 메뉴 항목을 배경색이나 왼쪽 표시로 강조한다. (원본: _layout §2.3)
 - REQ-LAYOUT-010 WHEN 사용자가 사이드바 하단 토글 버튼을 누르면 THE SYSTEM SHALL 아이콘만 보이는 축소 모드로 바꾸거나 되돌린다. (원본: _layout §2.3)
@@ -99,7 +99,7 @@ etag: "sha256-1e6866e1b9d5aa4e2e2db691fdf86bf1b958b8ffbaba53b7f9e2662b24120c98"
 
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 | --- | --- | --- | --- |
-| 사이드바 | 왼쪽 고정. 펼침 240px, 축소 64px | 위: 로고. 가운데: 메뉴 13개. 아래: 사용자 영역(아바타·이름) | 메뉴를 누르면 화면 전환. 축소·펼침 토글. 1280px 미만에서는 숨기고 햄버거로 연다 |
+| 사이드바 | 왼쪽 고정. 펼침 240px, 축소 64px | 위: 로고. 가운데: 메뉴 14개. 아래: 사용자 영역(아바타·이름) | 메뉴를 누르면 화면 전환. 축소·펼침 토글. 1280px 미만에서는 숨기고 햄버거로 연다 |
 | 메인 영역 | 사이드바 오른쪽 전체 | 공통 헤더 + 페이지 본문 | 사이드바와 따로 스크롤. 불러오는 동안 스켈레톤 |
 | 공통 헤더 | 메인 영역 맨 위 | 왼쪽: 페이지 제목(예: "Workflows", "Schedule")과 그 아래 설명 또는 브레드크럼. 오른쪽: 주 액션 버튼(예: "+ New Workflow", "+ Add Schedule") | 하위 페이지면 브레드크럼을 보인다 |
 
@@ -120,12 +120,13 @@ etag: "sha256-1e6866e1b9d5aa4e2e2db691fdf86bf1b958b8ffbaba53b7f9e2662b24120c98"
 | 5 | 웹채팅 | 말풍선(MessageCircle) | `/web-chat` | 임베드형 웹채팅 위젯의 설치·미리보기 콘솔. [웹채팅 운영 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md) |
 | 6 | 통합 | 퍼즐(Puzzle) | `/integrations` | HTTP·DB·Email·MCP 서버 등 외부 통합. [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) |
 | 7 | 지식 저장소 | 책(BookOpen) | `/knowledge-bases` | RAG 용 지식 저장소. Vector·Graph 모드. [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) |
-| 8 | 모델 설정 | 두뇌(Brain) | `/models` | AI 노드가 부를 모델 프로바이더·기본 모델·파라미터. [모델 설정](../CLE-AI/CLE-AI-MODELS.md) |
-| 9 | 인증 | 자물쇠(Lock) | `/authentication` | 외부 호출자용 API Key·Bearer·Basic 인증. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) |
-| 10 | 통계 | 차트(BarChart3) | `/statistics` | [통계](../CLE-OBS/CLE-OBS-STATS.md) |
-| 11 | 시스템 상태 | 활동(Activity) | `/system-status` | 워크스페이스·사용자와 무관한 전체 시스템(큐) 상태. [시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md) |
-| 12 | 에이전트 메모리 | 두뇌 회로(BrainCircuit) | `/agent-memory` | 에이전트 메모리 조회·관리. [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
-| 13 | 사용자 가이드 | 책(BookMarked) | `/docs` | 에디터·설정·노드 도움말. [사용자 가이드](CLE-UI-GUIDE.md) |
+| 8 | 절차집 | 체크 목록(ListChecks) | `/procedure-books` | SOP 에이전트가 따를 절차집. [절차집 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md) |
+| 9 | 모델 설정 | 두뇌(Brain) | `/models` | AI 노드가 부를 모델 프로바이더·기본 모델·파라미터. [모델 설정](../CLE-AI/CLE-AI-MODELS.md) |
+| 10 | 인증 | 자물쇠(Lock) | `/authentication` | 외부 호출자용 API Key·Bearer·Basic 인증. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) |
+| 11 | 통계 | 차트(BarChart3) | `/statistics` | [통계](../CLE-OBS/CLE-OBS-STATS.md) |
+| 12 | 시스템 상태 | 활동(Activity) | `/system-status` | 워크스페이스·사용자와 무관한 전체 시스템(큐) 상태. [시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md) |
+| 13 | 에이전트 메모리 | 두뇌 회로(BrainCircuit) | `/agent-memory` | 에이전트 메모리 조회·관리. [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
+| 14 | 사용자 가이드 | 책(BookMarked) | `/docs` | 에디터·설정·노드 도움말. [사용자 가이드](CLE-UI-GUIDE.md) |
 
 모델 설정과 인증 설정은 설정(Config) 하위 메뉴가 아니라 최상위 메뉴다. 설정 묶음 하위 메뉴와 그 접기·펼치기 동작은 지금 없다. 나중에 설정 묶음을 다시 도입하면 그때 정한다.
 
@@ -255,7 +256,7 @@ etag: "sha256-1e6866e1b9d5aa4e2e2db691fdf86bf1b958b8ffbaba53b7f9e2662b24120c98"
 
 결정일: 2026-10-17
 
-NERV Task `CLE-T-6YY7KY` 가 고쳤다. [메뉴 항목](#메뉴-항목) 표는 항목 이름 13개를 모두 영어로 적었다. 한국어 화면의 사이드바에는 "대시보드" · "워크플로우" 같은 한국어 문구가 보인다. [용어 사전](../CLE-GLOSSARY.md) 표기 원칙 1 은 화면 개념을 화면 문구로 부르게 한다. 그래서 항목 이름을 한국어 화면 문구 사전의 값으로 바꾸고 표 앞에 그 출처를 적었다. 「마켓플레이스 메뉴 위치」 미결 사항의 메뉴 이름도 함께 바꿨다. 같은 메뉴를 영어 이름으로 적은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)(사이드바 메뉴를 정한 요구사항 포함) · [모델 설정](../CLE-AI/CLE-AI-MODELS.md) · [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 은 후속 NERV Task `CLE-T-N0K4SE` 가 맞춘다.
+NERV Task `CLE-T-6YY7KY` 가 고쳤다. [메뉴 항목](#메뉴-항목) 표는 그때 항목 이름 13개를 모두 영어로 적었다. 한국어 화면의 사이드바에는 "대시보드" · "워크플로우" 같은 한국어 문구가 보인다. [용어 사전](../CLE-GLOSSARY.md) 표기 원칙 1 은 화면 개념을 화면 문구로 부르게 한다. 그래서 항목 이름을 한국어 화면 문구 사전의 값으로 바꾸고 표 앞에 그 출처를 적었다. 「마켓플레이스 메뉴 위치」 미결 사항의 메뉴 이름도 함께 바꿨다. 같은 메뉴를 영어 이름으로 적은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)(사이드바 메뉴를 정한 요구사항 포함) · [모델 설정](../CLE-AI/CLE-AI-MODELS.md) · [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 은 후속 NERV Task `CLE-T-N0K4SE` 가 맞춘다.
 
 - 기각한 대안: 영어 이름을 괄호로 함께 적는 안. 영어 이름은 영어 화면 문구 사전의 값이다. 두 사전의 값을 이 표에 옮기면 문구가 바뀔 때마다 표가 뒤처진다. 영어 값은 사전에서 찾는다.
 - 같은 Task 에서 「상세 패널」 을 [용어 사전](../CLE-GLOSSARY.md) 의 표준 용어 「상세 드로어」 로 맞췄다. 개요와 공통 UI 패턴의 절 제목이다. 절 제목이 바뀌어 앵커도 바뀌었다. 이 앵커를 가리키는 링크는 찾지 못했다.
@@ -273,3 +274,11 @@ NERV Task `CLE-T-YG34W6` 에서 표기만 고쳤다. 동작은 바뀌지 않았�
 - 요구사항 REQ-LAYOUT-021 의 원본 표기에서 `R-3` 을 지웠다. 옮겨 오기 전 문서의 Rationale 항목 번호라 이 문서에서는 따라갈 곳이 없었다. 같은 이유는 이 문서의 「[옛 경로 흡수 라우트가 `/w/` 경로를 흡수하지 않는 이유](#옛-경로-흡수-라우트가-w-경로를-흡수하지-않는-이유)」 에 있다. 그래서 「워크스페이스 슬러그 라우팅」 의 흡수 라우트 항목에서 그 절로 링크했다.
 - 「미결 사항」 의 두 항목은 옛 문서 이름 대신 이 문서의 요구사항 번호와 [메뉴 항목](#메뉴-항목) 표로 적었다. 두 항목이 다루는 사실은 그대로다.
 - 요구사항 줄 끝의 `(원본: …)` 은 남겼다. [Clemvion 제품 개요 「문서 종류」](../CLE-VISION.md#문서-종류) 가 기능 문서는 옛 요구사항 ID 를 `(원본: …)` 로 남긴다고 정한다. 옮겨 온 기능 문서가 함께 쓰는 표기다.
+
+### 절차집 메뉴를 지식 저장소 바로 뒤에 둔다
+
+결정일: 2026-12-11
+
+NERV Task `CLE-T-610C0P` 가 사이드바에 「절차집」 메뉴를 더해 메뉴가 14개가 됐다. [절차집 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md) 「목록」은 이 메뉴를 「지식 저장소」와 같은 묶음에 둔다고 정했다. 사이드바에는 메뉴 묶음이 없어서 그 묶음을 「지식 저장소」 바로 뒤 자리로 읽었다. 둘 다 AI 노드가 실행 중에 읽는 워크스페이스 자원이라 붙여 두면 찾기 쉽다.
+
+- 기각한 대안: 목록 끝(사용자 가이드 앞)에 두는 안. 뒤 항목 번호는 덜 바뀌지만 성격이 다른 통계 · 시스템 상태 · 에이전트 메모리 사이에 놓여 찾기 어렵다.

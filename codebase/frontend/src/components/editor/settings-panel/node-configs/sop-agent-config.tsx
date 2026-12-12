@@ -294,6 +294,7 @@ function BookSection({
 }) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
+  const slug = useWorkspaceSlug();
   const bookSelectId = useId();
   const booksLoaded = booksQuery.isSuccess;
   const bookPlaceholder = booksQuery.isPending
@@ -351,6 +352,17 @@ function BookSection({
               })
             : t("nodeConfigs.sopAgent.book.noApprovedVersion")}
         </p>
+      )}
+      {procedureBookId && !bookMissing && (
+        <Link
+          href={buildWorkspaceHref(slug, `/procedure-books/${procedureBookId}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs text-[hsl(var(--primary))] hover:underline"
+        >
+          {t("nodeConfigs.sopAgent.book.editLink")}
+          <ExternalLink size={12} aria-hidden="true" />
+        </Link>
       )}
     </>
   );

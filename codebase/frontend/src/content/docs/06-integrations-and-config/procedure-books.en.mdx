@@ -1,0 +1,113 @@
+This page explains how to create, check, and approve procedure books on the [Procedure books](/procedure-books) screen, and how to review version history and usage.
+
+A procedure book bundles the procedures, ontology, tools, and guides that the SOP Agent follows. Only approved versions are used at run time. Anything not yet approved stays in the draft.
+
+## Procedure book list
+
+Open the **Procedure Books** item in the sidebar.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx"
+  symbol="ProcedureBooksPage"
+  describes="Procedure book list screen — name search, sorting, new procedure book"
+/>
+
+- Search by name and sort by **Recently updated**, **Recently created**, or **Name**.
+- Each row shows the name, the latest approved version, the status, and update info. A book that was never approved shows **Not approved**.
+- Editors and above see the **New procedure book** button. Enter a name and description, then start from an **Empty definition** or **YAML files**. You can start from an exported procedure book or a YAML file you wrote.
+
+There are two status badges.
+
+| Badge | Meaning |
+| --- | --- |
+| Unapproved changes | The draft changed after the last approval. Runs keep using the approved version. |
+| Needs re-approval | The workspace default embedding config changed. Until you approve again, runs keep using the config recorded in the version. |
+
+## Detail screen
+
+Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Check**, **Approve**, **Import**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
+  symbol="ProcedureBookDetailPage"
+  describes="Procedure book detail screen — tabs, check, approve, import, export, delete"
+/>
+
+<FieldTable rows={[
+  { name: "Procedures", type: "Tab", required: "-", description: "Shows the entry procedure and each procedure's conditions, required values, and action tool, read-only." },
+  { name: "Ontology", type: "Tab", required: "-", description: "Shows classes, instances, relations, and edges, read-only." },
+  { name: "Tools", type: "Tab", required: "-", description: "Shows each tool's input, output, and access, read-only." },
+  { name: "Guides", type: "Tab", required: "-", description: "Shows the text length to embed against the limit. Each item shows its number of check issues." },
+  { name: "Approval check", type: "Tab", required: "-", description: "Groups errors and warnings by target kind. Select an item to jump to its place in the matching tab." },
+  { name: "Version history", type: "Tab", required: "-", description: "Shows each approved version's approver, approval time, note, remaining warnings, and embedding model." },
+  { name: "Used by", type: "Tab", required: "-", description: "Lists workflows that have an SOP Agent node using this procedure book. Select one to open the editor." }
+]} />
+
+## Import and export
+
+<Steps>
+<Step>Select **Import** on the detail screen.</Step>
+<Step>Select **Choose files** and pick `.yaml` or `.yml` files. You can pick several files, up to 1MB in total per import.</Step>
+<Step>Select **Import** to confirm. The whole draft is replaced with the imported definition, and the approved versions stay as they are.</Step>
+</Steps>
+
+If the format is wrong, the errors show the file, line, and position, and the draft stays unchanged. **Export** downloads the current draft as a single YAML file.
+
+<Callout type="warn">Import replaces the whole draft, and changes in the current draft are not kept. Export it first if you still need it.</Callout>
+
+## Check and approve
+
+A book can be approved only when it has 0 errors. Remaining warnings do not block approval.
+
+<Steps>
+<Step>Select **Check** to validate the saved draft. Errors and warnings appear in the **Approval check** tab. Viewers cannot run the check, so this tab only shows a notice that the approval check can be run by editors and above.</Step>
+<Step>If there are errors, select an item to jump to its place in the matching tab.</Step>
+<Step>With no errors, select **Approve**. The dialog validates the draft again and shows the remaining warnings and the number of workflows using this book.</Step>
+<Step>Enter a **Note** about what changed (up to 500 characters), then select **Approve** to create a new version.</Step>
+</Steps>
+
+- If the workspace has no default embedding config, you cannot approve. Use the **Open model settings** link in the dialog to go to [Model settings](/models) and create one first.
+- After you approve, conversations in progress use the new version from their next turn.
+- If nothing changed, no new version is created and the existing approved version is used. If the book is in **Needs re-approval**, you can approve even with no changes, and a new version is computed with the current embedding config.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/approve-dialog.tsx"
+  symbol="ApproveDialog"
+  describes="Procedure book approval dialog — check result, note input, default embedding config guidance"
+/>
+
+## Version history
+
+Review approved versions in the **Version history** tab.
+
+- **View**: opens that version's definition, read-only.
+- **Export**: downloads that version as a YAML file.
+- **Load into draft**: available to editors and above. Replaces the whole draft with that version's definition, and the approved versions stay as they are.
+
+## Used by and deleting
+
+The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
+
+You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions too and cannot be undone.
+
+## Opening from the SOP Agent node
+
+When you pick a procedure book in an SOP Agent node's settings panel, an **Open in procedure books** link appears. It opens that book's detail screen in a new tab.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="BookSection"
+  describes="Open in procedure books link in the SOP Agent node settings"
+/>
+
+## Tips & notes
+
+<Callout type="note">The Procedures, Ontology, Tools, and Guides tabs are read-only. To change content, edit the YAML file and import it.</Callout>
+
+<Callout type="tip">A clear note on each approval makes it easier to pick a version to load back from the version history.</Callout>
+
+For the SOP Agent node itself, see [SOP Agent in AI nodes](/docs/02-nodes/ai#sop-agent).
