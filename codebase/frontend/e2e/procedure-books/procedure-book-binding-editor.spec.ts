@@ -231,6 +231,7 @@ test.describe("절차집 바인딩 편집기", () => {
       .fill('[{ "order_item_code": "$input.품목코드", "quantity": 1 }]');
 
     // 쓰기 계약은 사전 조회로만 소유자를 확인한다. 고른 조회 계약의 입력을 같은 이름의 계약 입력으로 채운다.
+    await expect(field(page, "binding.owner")).toContainText("owner.check 로 사전 조회해야 합니다");
     const methods = field(page, "binding.owner").getByLabel("확인 방법");
     await expect(methods.locator("option")).toHaveText(["(고르지 않음)", "사전 조회"]);
     await methods.selectOption({ label: "사전 조회" });
