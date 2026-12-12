@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "adbcec3fba2761c157d43649c8130c92b5f1c7d950f0296daa7161645eb7f846"
+content_hash: "1fd965e3eedf7a0c47d32ebe354991fe6a4623afce582dd95173b07c3e56ae39"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-J21V12"
 source_paths: []
-mirror_sha256: "05a513e1fd114522068eb2a06ba94e9013e97ecacceb24c147d9980ddab2503a"
-etag: "sha256-ca1eb383205ba64356151177480154422203612216622e92178a05b5bca007f2"
+mirror_sha256: "ec6ba1b697deaf0d031d7c9f31164975a93133730ff7bcaa79bacbb78e7c4a51"
+etag: "sha256-a4506b9c4a98b4827afc6233670f2d14d8c4811b7a6af116305256d19719a613"
 ---
 ## 개요
 
@@ -108,7 +108,7 @@ LLM 요청 · 응답 본문은 이벤트에 넣지 않는다. 본문은 같은 �
 SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 대본을 실제 모델로 돌려 기록한 LLM 응답이다. 대본은 clemvion 저장소 `codebase/backend/eval/sop/` 로 옮긴다. 대본 · 기록 · 픽스처는 가상 고객 데이터라 커밋한다.
 
 - **형식**: agent-demo 대본의 구조를 그대로 쓰고 키 이름만 clemvion 용어로 바꾼다. 픽스처 절차집은 agent-demo 정의의 절차 · 개념 id 를 그대로 쓴다. 대본의 기대가 그 id 로 절차와 개념을 가리킨다.
-- **변환**: clemvion 규칙과 다른 시나리오는 대본을 바꾸고 변환 표시와 사유를 남긴다. 대화 안에서 승인받던 시나리오는 `approval_required` 처리 넘김으로 끝나게 바꾼다. 변환한 시나리오도 56개에 든다.
+- **변환**: clemvion 규칙과 다른 시나리오는 대본을 바꾸고 변환 표시와 사유를 남긴다. 대화 안에서 승인받던 시나리오는 `approval_required` 처리 넘김으로 끝나게 바꾼다. 변환한 시나리오도 56개에 든다. `agent` · `choi` 대본은 바꾸지 않고 픽스처 역할로 돌린다([픽스처 역할](CLE-SOP-EVAL-GOLDEN.md#픽스처-역할)).
 - **기록**: agent-demo 기록은 옮기지 않는다. clemvion 의 판단 프롬프트와 LLM 요청이 agent-demo 와 달라 호출 키가 맞지 않는다. 56개 모두 clemvion runner 를 실제 모델로 돌려 처음 기록한다([기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)).
 - **CI 재생**: backend 단위 테스트가 56개 전부를 기록 재생으로 돌린다. DB 와 네트워크를 쓰지 않는다. 추적 이벤트는 저장하지 않고 `runTurn` 이 돌려준 묶음으로 판정한다. 한 시나리오라도 실패하면 테스트가 실패한다. 이것이 0단계 완료 기준이다. 첫 기록이 들어오기 전에는 대기 표시가 있을 때만 재생을 건너뛰고 0단계 완료는 첫 기록 뒤에 판정한다([첫 기록 전](CLE-SOP-EVAL-GOLDEN.md#첫-기록-전)).
 - **판정**: 경로 일치, 절차 준수, 값 정확도(값과 출처), 요청 건 상태 · 선택지 · 처리 넘김 사유, 응답 검사를 본다.
@@ -174,7 +174,6 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - 에디터 수동 실행과 단일 노드 실행을 지표에서 뺄지.
 - 추적 이벤트를 실행보다 짧게 보존할지.
 - 턴 안의 진행을 탭에 보여 줄지. 추적은 턴 끝에만 저장되므로 긴 턴 동안 탭에 새 이벤트가 오지 않는다. 저장하지 않는 진행 신호를 따로 둘지는 0단계 턴 지연 측정 결과를 보고 정한다.
-- `agent` · `choi` 대본을 어떻게 돌릴지. 1단계 principal 에는 모두 `customer` 역할 하나만 붙으므로 상담원 역할과 역할 없음이 생기지 않는다([역할 · 소유권 · 에러 분류](CLE-SOP-TOOL-OWNER.md)). 픽스처 principal 에 역할을 직접 넣어 돌릴지 변환 대상으로 바꿀지 정해야 한다.
 
 ## 요구사항
 
@@ -268,3 +267,9 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 결정일: 2026-12-11
 
 clemvion 판단 프롬프트와 LLM 요청 · 결과 모양이 agent-demo 와 달라 agent-demo 기록은 호출 키가 하나도 맞지 않는다. 그래서 「판단 프롬프트와 LLM 입력 형식을 agent-demo 와 바이트 단위로 같게 둘지」 미결을 닫고 56개를 clemvion runner 로 처음 기록한다. 근거와 기각한 대안은 [기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)에 있다.
+
+### agent · choi 대본은 픽스처 역할로 돌린다
+
+결정일: 2026-12-12
+
+1단계 운영 principal 에는 `customer` 역할 하나만 붙는다. 그래서 상담원 역할로 흐르는 `agent` 대본 3개와 역할로 막히는 `choi` 대본 1개가 기대와 갈렸다. 사용자가 대본 기대를 그대로 두기로 정했으므로(CLE-T-FFACXK) 「`agent` · `choi` 대본을 어떻게 돌릴지」 미결을 닫는다. 재생에서만 픽스처 역할을 주고 역할로 막힌 절차는 판정이 넘김 결과에서 읽는다. 근거와 기각한 대안은 [역할은 픽스처 도구가 실행기 자리에서 준다](CLE-SOP-EVAL-GOLDEN.md#역할은-픽스처-도구가-실행기-자리에서-준다)와 [역할로 막힌 절차는 넘김 결과로 판정한다](CLE-SOP-EVAL-GOLDEN.md#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다.

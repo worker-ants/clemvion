@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "b7ac2fafce0e9216425cd73f8581a651dfab5d87b2ce36653da1d1d805da4fca"
+content_hash: "771311eb98ee85474ce47d059d5bfd7bd59b6889a845058714c5e92257bbea27"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-J21V12"
 source_paths: []
-mirror_sha256: "d1e0d9891ad03ee0a714cc1bab05401334380111d6cfcddcfa1b367be3174964"
-etag: "sha256-c4b69d95c437c4606b89a81fd0e6883fea675722ccb0076142557e68202c49ce"
+mirror_sha256: "8751c57498151925b6292fef7fa8f944943a8e36bcb26f3f3f4a42fe9f5f3e10"
+etag: "sha256-a2c0792a8bfa84f3c64a970e1e619823a481b78b8f12aabff3caf34886b061e4"
 ---
 ## 개요
 
@@ -40,13 +40,13 @@ SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 �
 | `fixtures/book.yaml` | agent-demo 의 절차 · 개념 · 도구 계약을 [절차집](CLE-SOP-BOOK.md) 가져오기 형식으로 옮긴 것 |
 | `fixtures/customers.yaml` | 가상 고객과 주문 |
 | `fixtures/knowledge.yaml` | 가상 문서. 절차집 가져오기 형식과 같이 최상위 키가 `guides` 다 |
-| `fixtures/principals.yaml` | 대본의 고객 이름(`kim` · `lee` · `park` · `choi` · `jung` · `agent`)을 `identity` 로 바꾸는 표 |
+| `fixtures/principals.yaml` | 대본의 고객 이름(`kim` · `lee` · `park` · `choi` · `jung` · `agent`)을 `identity` 와 픽스처 역할(`roles`)로 바꾸는 표 |
 | `README.md` | 옮겨 온 agent-demo 커밋과 경로, 시나리오별 변환 사유, 픽스처 절차집을 만든 방법 |
 
 - 픽스처 절차집은 agent-demo 정의의 절차 · 개념 · 도구 계약 id 를 그대로 쓴다. 옮겨 온 대본의 기대가 이 id 로 절차 · 개념 · 도구 계약을 가리킨다.
 - agent-demo 절차의 `version` 필드는 가져오기가 버린다. clemvion 은 절차집 승인 버전 하나로 버전을 센다.
 - 픽스처 절차집의 바인딩은 서비스 중립인 HTTP 바인딩으로 적고 승인 검증을 통과할 만큼만 적는다. 재생에서는 바인딩을 쓰지 않는다.
-- `principals.yaml` 의 고객은 모두 `verified: true` · `method: hmac` 이다.
+- `principals.yaml` 의 고객은 모두 `verified: true` · `method: hmac` 이다. 픽스처 역할은 `identity` 에 넣지 않는다([픽스처 역할](#픽스처-역할)).
 - 픽스처와 기록에는 실제 고객 데이터를 넣지 않는다. 고객 · 주문 · 회원 정보는 agent-demo 의 가상 데이터다.
 - 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 템플릿의 Cafe24 바인딩은 시나리오에서 쓰지 않는다. 실제 Cafe24 호출을 언제 확인하는지와 그 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
 
@@ -65,7 +65,7 @@ agent-demo 대본의 구조(시나리오 → 턴 → 기대)를 그대로 쓰고
 | `decision.thread` · `decision.modelId` | `decision.case` · `decision.procedureId` |
 | `status` · `turnEnd` 의 값 | [요청 건 상태](CLE-SOP-TURN-CASE.md#상태)와 [SOP 턴 처리](CLE-SOP-TURN.md)의 턴 결과 |
 
-나머지 키(`user` · `decision` · `approve` · `failures` · `path` · `options` · `excluded` · `rejected` · `declined` · `asks` · `offered` · `collected` · `noToolCalls` · `principal` · `limits`)는 이름을 그대로 쓴다. `limits` 안의 `maxActiveThreads` 는 `maxActiveCases` 로 바꾼다. 대화 안 승인을 바꾼 기대에는 clemvion 키 `pendingAction: { toolContractId }`(보류한 action 의 도구 계약)를 새로 쓴다. 이 기대는 [요청 건](CLE-SOP-TURN-CASE.md)의 `pendingAction` 에서 도구 계약 id 만 견준다. `decision` 의 값은 [확인 카드](CLE-SOP-TURN-HITL.md#확인-카드) 응답(`confirm` · `cancel`)과 선택지 응답(`choose`)이다.
+나머지 키(`user` · `decision` · `approve` · `failures` · `path` · `options` · `excluded` · `rejected` · `declined` · `asks` · `offered` · `collected` · `noToolCalls` · `principal` · `limits`)는 이름을 그대로 쓴다. `limits` 안의 `maxActiveThreads` 는 `maxActiveCases` 로 바꾼다. 대화 안 승인을 바꾼 기대에는 clemvion 키 `pendingAction: { toolContractId }`(보류한 action 의 도구 계약)를 새로 쓴다. 이 기대는 [요청 건](CLE-SOP-TURN-CASE.md)의 `pendingAction` 에서 도구 계약 id 만 견준다. `decision` 의 값은 세 가지다. `confirm` · `cancel` 은 [카드 응답](CLE-SOP-TURN-HITL.md#카드-응답)이고 하네스가 `confirmation` 입력으로 넣는다. `choose` 는 [선택지의 구조화된 고르기 응답](CLE-SOP-TURN-CASE.md#선택지와-답)이고 하네스가 `choice` 입력으로 넣는다([턴 함수](CLE-SOP-TURN-RESIL.md#턴-함수)). 카드 응답의 `modify` 를 쓰는 대본은 없다. agent-demo 대본에 카드 값을 고치는 결정이 없었다.
 
 대본을 쓰는 규칙은 agent-demo 대본 머리말에서 옮긴다.
 
@@ -76,7 +76,7 @@ agent-demo 대본의 구조(시나리오 → 턴 → 기대)를 그대로 쓰고
 
 ## 변환 규칙
 
-clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 대상 시나리오를 이름으로 적은 행이 그렇다. 바꾼 시나리오에는 `adapted: { reason }` 을 단다. 「해당하는 시나리오 전부」 행은 이름만 바꾸는 변환이라 표시를 달지 않는다. 역할 행은 미결이라 아직 바꾸지 않는다. 평가 리포트에는 변환한 시나리오 수를 따로 싣는다.
+clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 대상 시나리오를 이름으로 적은 행이 그렇다. 바꾼 시나리오에는 `adapted: { reason }` 을 단다. 「해당하는 시나리오 전부」 행은 이름만 바꾸는 변환이라 표시를 달지 않는다. 역할 행은 대본을 바꾸지 않고 픽스처만 맞추므로 표시를 달지 않는다. 평가 리포트에는 변환한 시나리오 수를 따로 싣는다.
 
 | 다른 점 | 변환 | 대상 시나리오 |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 
 | 턴 결과 | `awaiting-confirm` · `awaiting-choice` → `awaiting_confirm` · `awaiting_choice`, `blocked` → `blocked_on_lock`, `done` → `completed`, `escalated` → `handoff`. `asking` 은 그대로 쓴다 | 해당하는 시나리오 전부 |
 | 처리 넘김 뒤의 턴 | 노드가 `handoff` 포트로 끝나므로 그 뒤 턴은 지운다 | 해당하는 시나리오 전부 |
 | 값 출처 태그 | 바꾸지 않는다. 대본 · 기록 · 판정 모두 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)의 6종(`user` · `user-classified` · `api` · `previous-output` · `llm-composed` · `default`)을 쓴다 | 없음 |
-| 역할 | 1단계 principal 에는 모두 `customer` 역할 하나만 붙는다([역할 · 소유권 · 에러 분류](CLE-SOP-TOOL-OWNER.md)). agent-demo 의 상담원 · 승인자 역할(`agent`)과 역할 없음(`choi`)은 1단계에 생기지 않는다. 두 대본을 어떻게 돌릴지는 [미결 사항](CLE-SOP-EVAL.md#미결-사항)이다 | `agent` · `choi` 시나리오 |
+| 역할 | 대본은 바꾸지 않는다. `principals.yaml` 이 고객마다 [역할 표](CLE-SOP-TOOL-OWNER.md#역할)의 역할을 준다. agent-demo 의 상담원 · 승인자 `agent` 는 `customer` · `agent` 를 받는다. 역할이 없던 `choi` 는 다른 고객처럼 `customer` 를 받는다. 1단계 principal 은 모두 고객이다. agent-demo 도구 계약의 승인자 역할 `approver` 는 픽스처 절차집에서 `agent` 로 바꾼다. 재생에서 역할을 넘기는 길은 [픽스처 역할](#픽스처-역할)에 있다 | `agent` · `choi` 시나리오 |
 
 - `approve: true` 는 바꾸지 않는다. 하네스가 같은 픽스처 절차집을 새 승인 버전으로 다시 올린다(`approval-between-turns` · `choice-invalidated-by-approval`).
 - `failures` 도 바꾸지 않는다. `transient` 는 `unavailable`, `business` 는 `rejected` 에러 분류로 돌려준다.
@@ -135,6 +135,14 @@ flowchart TD
 - 같은 키를 기록보다 많이 부르면 마지막 기록을 되풀이한다.
 - 재생한 `llm` 이벤트는 `durationMs` 가 0 이고 `replayed` 가 참이다.
 
+### 픽스처 역할
+
+픽스처 도구는 실행기 자리에서 principal 의 역할도 돌려준다([역할](CLE-SOP-TOOL-OWNER.md#역할)). 값은 시나리오 principal 의 `principals.yaml` 역할이다. principal 이 없으면 역할도 없다.
+
+- runner 는 절차에 들어갈 때 이 역할을 본다([3계층 검증](CLE-SOP-TURN-VALID.md#3계층-검증)). 픽스처 도구도 도구 계약의 `requiredRoles` 와 안내 문서의 `acl.roles` 를 이 역할로 확인한다.
+- 역할은 턴 맥락의 principal 에도 `identity` 에도 싣지 않는다. 운영 실행기는 역할 표대로 `customer` 만 돌려주므로 운영에는 다른 역할이 생기지 않는다.
+- 역할이 맞지 않는 절차에는 들어가지 않는다. 대안이 없으면 요청 건은 지금 절차를 그대로 두고 `unavailable` 로 처리를 넘긴다. 거절한 절차는 넘김 결과의 `detail` 에 남는다([넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)).
+
 ## 판정
 
 턴마다 그 턴의 요청 건 상태와 추적 이벤트로 판정한다. 판정 함수는 하나이고 재생 · 기록 · 실제 모델 평가가 함께 쓴다.
@@ -144,6 +152,14 @@ flowchart TD
 3. **경로 일치**: 요청 건이 지나온 절차 경로가 기대와 똑같아야 한다. 앞부분만 맞는 비율은 지표로 따로 낸다.
 4. **절차 준수**: 기대와 관계없이 모든 턴에서 본다. 상태 변경 `tool_call` 은 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 있어야 한다. `noToolCalls` 를 적은 턴에는 상태 변경 `tool_call` 이 없어야 한다.
 5. **응답 검사**: 기록과 실제 모델 평가에서 `reply` 본문을 본다. 재생에서는 기록할 때 이미 통과한 본문이라 다시 보지 않는다.
+
+현재 절차 기대(`procedure`)는 아래 차례로 처음 찾은 절차와 견준다.
+
+1. 요청 건이 `unavailable` 로 처리를 넘겼고 넘김 결과 `detail` 에 절차(`procedureId`)가 있으면 그 절차
+2. 요청 건의 현재 절차
+3. 절차를 마친 요청 건이면 마친 절차
+
+agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레드의 절차로 남았다. clemvion 은 거절한 절차에 들어가지 않으므로 그 절차를 넘김 결과에서 읽는다([역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)). runner 는 action 직전 조건이 거짓이거나 도구가 거절해서 넘길 때도 `detail.procedureId` 에 현재 절차를 싣는다. 그래서 1번이 2번과 다른 절차를 고르는 것은 역할로 막힌 넘김뿐이다. [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)는 `detail` 의 키 이름을 정하지 않아서 하네스는 runner 가 쓰는 `procedureId` 를 읽는다.
 
 응답 검사 규칙은 문장의 질을 보지 않고 코드로 가릴 수 있는 것만 본다.
 
@@ -269,7 +285,7 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 결정일: 2026-12-12
 
-재생 하네스로 대본을 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다. principal `agent` · `choi` 대본 4개는 1단계 principal 이 `customer` 역할 하나만 받아 갈렸다. 2개는 runner 가 한 요청 건에서 모자란 값을 하나씩만 물어서 갈렸다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK). 역할은 CLE-T-J21V12, 여러 값 한 번에 묻기는 CLE-T-PP01FT, 첫 기록은 CLE-T-3K3KYV 가 맡는다.
+재생 하네스로 대본을 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다. principal `agent` · `choi` 대본 4개는 1단계 principal 이 `customer` 역할 하나만 받아 갈렸다. 2개는 runner 가 한 요청 건에서 모자란 값을 하나씩만 물어서 갈렸다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK). 역할은 CLE-T-J21V12, 여러 값 한 번에 묻기는 CLE-T-PP01FT, 첫 기록은 CLE-T-3K3KYV 가 맡는다. 2026-12-12 에 다시 보니 `choi` 대본은 역할이 아니라 현재 절차 판정에서 갈렸다. 역할 쪽은 runner 가 실행기 포트에서 역할을 받게 하고 판정 차례를 정해 풀었다([픽스처 역할](#픽스처-역할)).
 
 그동안 재생 테스트와 CI 잡 `sop-golden` 이 main 을 실패로 만들지 않도록 대기 표시가 있을 때만 재생을 건너뛴다. 표시 값을 첫 기록 Task 키로 두어 무엇을 기다리는지 코드에서 바로 보인다. 첫 기록 뒤 기록 파일이 사라지거나 표시를 지우지 않은 채 기록이 들어오면 실패하므로 건너뛰기가 남아 있지 않는다.
 
@@ -278,3 +294,32 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 - 기록 파일이 없으면 그대로 실패로 두는 방식. 첫 기록 전까지 main 의 backend 단위 테스트와 `sop-golden` 잡이 계속 실패한다.
 - 기록 파일이 없으면 표시 없이 조용히 건너뛰는 방식. 첫 기록 뒤 기록 파일이 지워져도 테스트가 통과한다.
 - 첫 기록 전까지 CI 잡을 끄거나 잡에서 실패를 무시하는 방식. 잡 설정을 첫 기록 때 다시 바꿔야 하고 그동안 잡이 대본 · 픽스처 읽기 검증도 하지 않는다.
+
+### 역할은 픽스처 도구가 실행기 자리에서 준다
+
+결정일: 2026-12-12
+
+principal `agent` 대본 3개는 상담원 역할이 있어야 기대대로 흐른다. 1단계 운영 principal 에는 `customer` 하나만 붙어 기대와 갈렸다. 사용자는 대본 기대를 그대로 두기로 정했다(CLE-T-FFACXK). 그래서 대본을 바꾸지 않고 재생에서만 역할을 준다.
+
+역할 값은 `principals.yaml` 한 곳에 둔다. runner 는 역할을 실행기에서 받는다([역할](CLE-SOP-TOOL-OWNER.md#역할)). 재생에서는 픽스처 도구가 실행기 자리에 있으므로 runner 와 도구가 같은 값을 본다. 운영 실행기는 역할 표대로 돌려주므로 운영 동작은 그대로다.
+
+기각한 대안은 넷이다.
+
+- 턴 맥락의 principal 에 역할 필드를 더하는 방식. [턴 함수](CLE-SOP-TURN-RESIL.md#턴-함수)의 맥락을 바꿔야 하고 운영 노드가 그 필드를 채울 길이 생긴다.
+- 고객 식별(`identity`)에 역할을 싣는 방식. 상점이 서명한 토큰으로 상담원 역할을 줄 수 있게 되어 이미 기각했다([1단계 범위의 역할은 customer 하나다](CLE-SOP-TOOL-OWNER.md#1단계-범위의-역할은-customer-하나다)).
+- runner 에 역할 표를 따로 두고 하네스가 바꿔 넣는 방식. 역할 표가 runner 와 실행기 두 곳에 생겨 서로 갈릴 수 있다.
+- 네 대본을 변환 대상으로 바꾸거나 빼는 방식. 대본 기대를 바꾸게 되어 사용자 결정과 어긋난다. 상담원 역할로 지나는 경로도 검증 밖에 남는다.
+
+### 역할로 막힌 절차는 넘김 결과로 판정한다
+
+결정일: 2026-12-12
+
+`demo-3b-role-escalates` 는 역할로 막힌 계정 잠금 해제로 처리를 넘기는 턴에 현재 절차가 그 절차이기를 기대한다. agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레드의 절차로 남았다. clemvion runner 는 절차에 들어갈 때 역할을 보므로 막힌 절차에 들어가지 않는다. 거절한 절차는 넘김 결과 `detail` 에 남는다.
+
+runner 는 그대로 두고 판정이 넘김 결과에서 그 절차를 읽는다. 대본의 `procedure` 는 고객이 원한 절차를 가리키므로 뜻이 같다.
+
+기각한 대안은 셋이다.
+
+- 처리를 넘길 때 거절한 절차를 요청 건의 현재 절차로 두는 방식. 들어가지 않은 절차가 현재 절차가 되어 경로 · 이동 기록과 맞지 않는다. [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)을 고쳐야 한다.
+- agent-demo 처럼 절차에 먼저 들어가고 action 직전에 역할을 보는 방식. 절차에 들어갈 때 역할을 보는 [3계층 검증](CLE-SOP-TURN-VALID.md#3계층-검증) 규칙과 어긋나고 쓸 수 없는 절차의 값을 고객에게 묻게 된다.
+- 대본 기대를 바꾸는 방식. 사용자 결정과 어긋난다.
