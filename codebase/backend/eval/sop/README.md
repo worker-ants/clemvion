@@ -72,13 +72,13 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 
 ### 첫 기록 전에 정할 것
 
-아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 대본 기대는 그대로 두고 runner 쪽을 고치기로 했다(2026-12-11). 여러 값 한 번에 묻기는 `CLE-T-PP01FT`, 첫 기록은 `CLE-T-3K3KYV` 가 맡는다.
+아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 첫 기록은 `CLE-T-3K3KYV` 가 맡는다. 2026-12-11 에는 그때 갈리던 대본의 기대를 그대로 두고 runner 쪽을 고치기로 했다. 표의 시나리오는 그 고침 뒤에 드러난 것이라 대본과 runner 가운데 어느 쪽에 맞출지 아직 정하지 않았다.
 
 | 시나리오 | 갈리는 곳 |
 | --- | --- |
 | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 두 번째 턴(대본 턴 2)에서 `validation_failed` 로 넘기기를 기대한다. runner 는 처음 묻기를 세지 않고 같은 값을 2번 되물어도 받지 못해야 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). 그래서 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이다. 대본 기대와 한도 규칙 가운데 어느 쪽에 맞출지는 정하지 않았다 |
 
-위 시나리오는 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. 아래 함께 묻기 고침 전에는 턴 0 에서 넘겨져 이 갈림이 드러나지 않았다.
+위 시나리오는 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. 함께 묻기 고침(`CLE-T-PP01FT`, 이 절의 마지막 문단) 전에는 턴 0 에서 넘겨져 이 갈림이 드러나지 않았다.
 
 역할 때문에 갈리던 `agent` · `choi` 대본 4개(`approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates`)는 픽스처 역할로 풀었다(`CLE-T-J21V12`, 아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다.
 
