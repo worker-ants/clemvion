@@ -23,13 +23,13 @@ export interface SopToolConnection {
   integrationId: string;
   /** 노드 설정 값이 표현식이었는가. 개인 통합 사용 판정에 넘긴다. */
   fromExpression: boolean;
-  /** Cafe24 연결에만 있는 쇼핑몰 ID. 출처 대조(CLE-T-YY1VMH)가 쓴다. */
+  /** Cafe24 연결에만 있는 쇼핑몰 ID. 회원 ID 출처 확인(`principalSourceMismatch`)이 쓴다. */
   mallId?: string;
 }
 
 export interface SopPrincipal {
   userId: string;
-  /** 회원 ID 가 속한 쇼핑몰. 트리거 출력 `identity.source` 그대로다. 출처 대조(CLE-T-YY1VMH)가 쓴다. */
+  /** 회원 ID 가 속한 쇼핑몰. 트리거 출력 `identity.source` 그대로다. 회원 ID 출처 확인(`principalSourceMismatch`)이 쓴다. */
   source: { service: 'cafe24'; mallId: string } | null;
 }
 
