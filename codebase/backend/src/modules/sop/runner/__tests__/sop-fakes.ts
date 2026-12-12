@@ -29,7 +29,11 @@ import {
   type SopTraceEvent,
   type SopTracePort,
 } from '../sop-runner.ports';
-import type { SopLlmErrorKind, SopTurnContext } from '../sop-runner.types';
+import type {
+  SopLlmErrorKind,
+  SopPrincipal,
+  SopTurnContext,
+} from '../sop-runner.types';
 
 type Handler<Req, Res> = (request: Req) => Res;
 
@@ -159,6 +163,9 @@ export type FakeToolHandler = (
 export class FakeTools implements SopToolPort {
   readonly calls: SopToolCall[] = [];
   handlers: Record<string, FakeToolHandler> = {};
+  /** 운영 실행기처럼 principal 이 있으면 `customer` 하나다. 테스트가 바꿔 끼운다. */
+  principalRoles = (principal: SopPrincipal | null): readonly string[] =>
+    principal ? ['customer'] : [];
 
   call(call: SopToolCall): Promise<SopToolResult> {
     this.calls.push(call);

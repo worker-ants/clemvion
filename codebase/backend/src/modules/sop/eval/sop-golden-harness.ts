@@ -157,17 +157,23 @@ function emptyScenarioResult(
   };
 }
 
-/** 하네스가 runner 에 넘기는 포트. 도구 · 절차집 · 시계만 픽스처로 바꾼다. */
+/**
+ * 하네스가 runner 에 넘기는 포트. 도구 · 절차집 · 시계만 픽스처로 바꾼다.
+ *
+ * @param roles 시나리오 principal 의 픽스처 역할. 픽스처 도구가 실행기 자리에서 runner 에 돌려준다
+ */
 function buildPorts(
   world: SopGoldenWorld,
   llm: SopLlmPort,
   now: Date,
   versions: SopBookVersion[],
+  roles: readonly string[],
 ): { ports: SopRunnerPorts; tools: SopGoldenTools } {
   const tools = new SopGoldenTools(
     resolveSopGoldenData(world.raw, now),
     (versionId) =>
       versions.find((v) => v.versionId === versionId)?.book ?? null,
+    roles,
   );
   const ports: SopRunnerPorts = {
     llm,
@@ -191,7 +197,7 @@ function buildTurnContext(
   world: SopGoldenWorld,
   workspaceId: string | undefined,
 ): SopTurnContext {
-  const identity = world.principals[scenario.principal];
+  const { identity } = world.principals[scenario.principal];
   return {
     nodeId: 'sop-golden',
     nodeExecutionId: `sop-golden-${scenario.id}`,
@@ -281,7 +287,13 @@ export async function runSopGoldenScenario(
       embeddings: null,
     },
   ];
-  const { ports, tools } = buildPorts(world, llm, now, versions);
+  const { ports, tools } = buildPorts(
+    world,
+    llm,
+    now,
+    versions,
+    world.principals[scenario.principal].roles,
+  );
   const ctx = buildTurnContext(scenario, world, options.workspaceId);
   const codes = options.replyChecks ? sopBookEnumCodes(world.book) : [];
   const result = emptyScenarioResult(scenario);

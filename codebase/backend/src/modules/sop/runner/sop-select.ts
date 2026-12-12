@@ -543,7 +543,12 @@ function evaluateCandidate(
 ): EvaluatedCandidate | null {
   const procedure = rt.procedure(candidate.procedureId);
   if (!procedure) return null;
-  const access = procedureAccess(rt.book, procedure, rt.ctx.principal);
+  const access = procedureAccess(
+    rt.book,
+    procedure,
+    rt.ctx.principal,
+    rt.principalRoles,
+  );
   if (access !== 'ok') {
     return {
       candidate,

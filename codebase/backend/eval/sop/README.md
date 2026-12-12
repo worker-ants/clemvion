@@ -12,7 +12,7 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 | `fixtures/book.yaml` | `data/ontology/domain.yaml` · `data/models/cs.yaml` · `data/tools/catalog.yaml` | 절차집 가져오기로 읽고 HTTP 바인딩을 붙였다(아래 「픽스처 절차집」) |
 | `fixtures/knowledge.yaml` | `data/knowledge/docs.yaml` | 최상위 키만 `knowledge` → `guides` 로 바꿨다 |
 | `fixtures/customers.yaml` | `data/fixtures/customers.yaml` | 바이트 그대로 복사했다 |
-| `fixtures/principals.yaml` | `packages/core/src/eval/principals.ts` 의 `SCENARIO_PRINCIPALS` | 트리거 identity 형식으로 바꿨다(아래 「principal」) |
+| `fixtures/principals.yaml` | `packages/core/src/eval/principals.ts` 의 `SCENARIO_PRINCIPALS` | 트리거 identity 형식과 픽스처 역할로 바꿨다(아래 「principal」) |
 
 `scenarios/template.yaml`(1단계 템플릿 시나리오)은 아직 없다. 1단계 Cafe24 템플릿과 함께 만든다.
 
@@ -61,7 +61,7 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 | `sop-recording-llm.ts` | 기록용 LLM(`RecordingSopLlm`). 실제 포트를 감싸 같은 키로 응답을 쌓는다 |
 | `sop-golden-scenario.ts` | 대본 형식과 읽기 검증 |
 | `sop-golden-world.ts` | 픽스처 절차집 · 고객 데이터 · principal 을 읽는다. 재생 시각은 `2026-09-08T09:00:00Z` 로 고정한다 |
-| `sop-golden-tools.ts` | 가짜 도구 실행기. 도구 계약마다 `customers.yaml` 데이터로 답하고 소유권 · 역할 · 입력 규격 · 멱등 재실행 · 대본의 실패 주입을 흉내 낸다 |
+| `sop-golden-tools.ts` | 가짜 도구 실행기. 도구 계약마다 `customers.yaml` 데이터로 답하고 소유권 · 역할 · 입력 규격 · 멱등 재실행 · 대본의 실패 주입을 흉내 낸다. 실행기 자리에서 runner 에 픽스처 역할을 돌려준다 |
 | `sop-golden-harness.ts` | 시나리오 한 개를 `runTurn` 으로 돌리고 판정 · 지표를 모은다. `summarizeSopGolden` 이 리포트 지표(지표 버전 1)를 낸다 |
 | `sop-golden-check.ts` | 턴 기대와 runner 상태 · 추적을 견준다 |
 | `sop-golden-reply.ts` | 기록할 때만 쓰는 응답 검사 |
@@ -72,15 +72,15 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 
 ### 첫 기록 전에 정할 것
 
-아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 대본 기대는 그대로 두고 runner 쪽을 고치기로 했다(2026-12-11). 역할은 `CLE-T-J21V12`, 여러 값 한 번에 묻기는 `CLE-T-PP01FT`, 첫 기록은 `CLE-T-3K3KYV` 가 맡는다.
+아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 대본 기대는 그대로 두고 runner 쪽을 고치기로 했다(2026-12-11). 여러 값 한 번에 묻기는 `CLE-T-PP01FT`, 첫 기록은 `CLE-T-3K3KYV` 가 맡는다.
 
 | 시나리오 | 갈리는 곳 |
 | --- | --- |
-| `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` | principal `agent` 도 `customer` 역할 하나만 받는다(아래 「principal」). `approver` 역할을 요구하는 `accounts.unlock` · `accounts.updateInfo` 를 쓰는 절차가 후보에서 빠져 확인 카드 대신 `unavailable` 처리 넘김이 된다 |
-| `demo-3b-role-escalates` | principal `choi` 도 `customer` 역할로 `approver` 도구에 닿지 못해 기대대로 `unavailable` 로 넘겨진다. 그런데 막힌 `model.account.unlock` 이 후보에서 빠져 요청 건의 현재 절차가 `model.account.status` 로 남고, 대본은 `procedure: model.account.unlock` 을 기대한다 |
 | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 두 번째 턴(대본 턴 2)에서 `validation_failed` 로 넘기기를 기대한다. runner 는 처음 묻기를 세지 않고 같은 값을 2번 되물어도 받지 못해야 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). 그래서 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이다. 대본 기대와 한도 규칙 가운데 어느 쪽에 맞출지는 정하지 않았다 |
 
-`role-blocks-unlock` 은 현재 절차를 기대하지 않아 그대로 통과한다. 다섯 시나리오 모두 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. `reject-other-customers-order` 는 아래 고침 전에는 턴 0 에서 넘겨져 이 갈림이 드러나지 않았다.
+위 시나리오는 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. 아래 함께 묻기 고침 전에는 턴 0 에서 넘겨져 이 갈림이 드러나지 않았다.
+
+역할 때문에 갈리던 `agent` · `choi` 대본 4개(`approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates`)는 픽스처 역할로 풀었다(`CLE-T-J21V12`, 아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다.
 
 `demo-2-two-intents` · `capacity-wait-across-turns` 는 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. `CLE-T-PP01FT` 가 runner 를 고쳐 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 같은 Task 에서 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모으게 했다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 두 고침 모두 가짜 LLM 으로 `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` 을 돌려 확인했다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다.
 
@@ -125,15 +125,20 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오�
 - 응답 예시: 문자열 `""`, 숫자 `0`, 참거짓 `false`, 열거형 첫 값
 - 소유권: 소유자 조회는 응답의 `ownerId`(`owner.path`), 소유자 쓰기는 `orders.get` 사전 조회(`owner.check`, `주문번호: $input.orderId`)
 
-가져온 정의에서 하나를 손으로 고쳤다. 기본 절차가 `orders.listByCustomer` 목록에서 주문번호를 고르는 단계에 `path: rows` 를 넣었다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다(`CLE-SOP-TOOL-STEPS` 「행 매핑」). agent-demo 목록 도구는 배열을 바로 돌려줘서 원본에는 경로가 없다. 가져오기는 이 경로를 넣지 않는다. 그래서 비교 테스트는 목록 선택 단계의 행 경로를 빼고 견준다.
+가져온 정의에서 두 군데를 손으로 고쳤다.
 
-승인 검증(`checkProcedureBook`, operation 메타데이터 없이) 결과는 오류 0건 · 경고 5건이다. 경고는 agent-demo 정의에서 온 것이라 고치지 않았다.
+- 기본 절차가 `orders.listByCustomer` 목록에서 주문번호를 고르는 단계에 `path: rows` 를 넣었다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다(`CLE-SOP-TOOL-STEPS` 「행 매핑」). agent-demo 목록 도구는 배열을 바로 돌려줘서 원본에는 경로가 없다. 가져오기는 이 경로를 넣지 않는다.
+- `accounts.unlock` · `accounts.updateInfo` 의 `requiredRoles` 를 `approver` 에서 `agent` 로 바꿨다(`CLE-SOP-EVAL-GOLDEN` 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 두었다.
+
+비교 테스트(`sop-golden-fixtures.spec.ts`)는 가져온 정의와 픽스처를 견줄 때 손으로 고친 이 두 곳(목록 선택 단계의 행 경로, 담당자 역할 이름)을 빼고 견준다.
+
+승인 검증(`checkProcedureBook`, operation 메타데이터 없이) 결과는 오류 0건 · 경고 3건이다. 경고는 agent-demo 정의에서 온 것이라 고치지 않았다.
 
 | 경고 | 대상 |
 | --- | --- |
 | `concept-to-non-entry` | `inq.refund-answered-by->model.refund.info` |
 | `terminal-before-next` | `model.return.partial` |
-| `unknown-role` | `accounts.unlock` · `accounts.updateInfo`(`approver`), 안내 문서 `kb.internal-escalation`(`approver` · `admin`) |
+| `unknown-role` | 안내 문서 `kb.internal-escalation`(`approver` · `admin`) |
 
 다시 만들 때는 `codebase/backend` 에서 아래 스크립트를 `<스크립트> <agent-demo data 경로> eval/sop/fixtures` 로 돌린다. 실행은 `TS_NODE_COMPILER_OPTIONS='{"module":"commonjs","moduleResolution":"node10","ignoreDeprecations":"6.0"}' ./node_modules/.bin/ts-node -T -r tsconfig-paths/register` 로 했다. 머리 주석은 만든 뒤 손으로 다듬었다.
 
@@ -209,4 +214,8 @@ writeFileSync(join(out, 'knowledge.yaml'), knowledgeText);
 
 대본의 고객 이름 6개를 트리거 identity(`userId` · `verified` · `method` · `source`)로 바꿨다. `userId` 는 agent-demo principal 의 `attrs.customerId` 이고 `customers.yaml` 의 고객 id 와 짝이 맞는다. 모두 `verified: true` · `method: hmac` · `source: null` 이다.
 
-1단계 principal 에는 모두 `customer` 역할 하나만 붙는다(`CLE-SOP-TOOL-OWNER`). 그래서 agent-demo `agent`(역할 `customer` · `approver`)의 `approver` 역할은 옮기지 못했다. 픽스처 절차집의 `accounts.unlock` · `accounts.updateInfo` 는 `approver` 역할을 요구한다(승인 검증 경고 `unknown-role`). 그래서 1단계 규칙대로 돌리면 `agent` 대본이 기대하는 `approval_required` 처리 넘김까지 가지 못할 수 있다. `agent` · `choi` 대본을 어떻게 돌릴지는 `CLE-SOP-EVAL` 「미결 사항」이다. 지금 하네스는 1단계 규칙 그대로 `customer` 역할만 붙여 돌린다(위 「첫 기록 전에 정할 것」).
+고객마다 픽스처 역할(`roles`)을 함께 적었다(`CLE-SOP-EVAL-GOLDEN` 「픽스처 역할」). agent-demo `agent`(역할 `customer` · `approver`)는 `customer` · `agent` 를 받고 나머지 고객은 `customer` 하나를 받는다. `approver` 는 픽스처 절차집처럼 `agent` 로 바꿨다.
+
+- 하네스는 `roles` 를 identity 에서 떼어 픽스처 도구에 준다. 턴 맥락의 principal 과 `identity` 에는 역할이 없다.
+- runner 는 절차에 들어갈 때 도구 실행기 포트의 `principalRoles(principal)` 로 역할을 받는다. 운영 실행기는 역할 표대로 늘 `customer` 만 돌려준다(`CLE-SOP-TOOL-OWNER` 「역할」).
+- 역할이 맞지 않는 절차(`choi` 의 `model.account.unlock`)에는 들어가지 않고 `unavailable` 로 넘긴다. 거절한 절차는 넘김 결과의 `detail.procedureId` 에 남고, 판정은 현재 절차 기대를 이 값부터 견준다(`CLE-SOP-EVAL-GOLDEN` 「판정」).

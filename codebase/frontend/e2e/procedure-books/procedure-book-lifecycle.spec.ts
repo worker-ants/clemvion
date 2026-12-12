@@ -161,7 +161,10 @@ test.describe("절차집 가져오기 → 검증 → 승인 → 버전 이력", 
     expect(state.importBodies).toEqual([
       { files: [{ name: "book.yaml", content: "procedures: []\n" }], expectedRevision: 1 },
     ]);
-    await expect(page.getByText("환불 접수")).toBeVisible();
+    // 편집자는 편집 폼을 보므로 이름은 입력 칸의 값으로 보인다.
+    await expect(
+      page.locator('#procedure-book-procedure-refund [data-field-path="label"]').getByRole("textbox"),
+    ).toHaveValue("환불 접수");
     await expect(page.getByTestId("check-tab-counts")).toHaveText("오류 0 · 경고 1");
 
     // 승인 검증 탭: 경고 항목을 누르면 안내 문서 탭의 그 항목으로 옮겨 간다.

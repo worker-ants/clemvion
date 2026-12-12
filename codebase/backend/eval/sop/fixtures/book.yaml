@@ -2037,7 +2037,7 @@ tools:
     description: 잠긴 계정을 푼다. 담당자만 할 수 있다.
     access: role
     requiredRoles:
-      - approver
+      - agent
     input:
       customerId:
         kind: string
@@ -2065,7 +2065,7 @@ tools:
     description: 회원 정보를 바꾼다. 담당자 확인을 거친다.
     access: role
     requiredRoles:
-      - approver
+      - agent
     input:
       customerId:
         kind: string

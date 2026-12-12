@@ -23,8 +23,9 @@ import {
 /**
  * 절차 · 개념 체계 · 도구 · 안내 문서 탭의 읽기 전용 보기(CLE-SOP-BOOK-UI 「상세」).
  *
- * 폼으로 고치는 편집은 편집 폼 Task 가 이 자리에 붙인다. 지금은 승인 검증 항목을 눌렀을 때 옮겨 갈
- * 위치를 주려고 항목마다 `definitionAnchorId` 를, 필드마다 `data-field-path`(대상 안 경로)를 단다.
+ * 뷰어와 버전 이력이 이 보기를 쓰고 편집자는 같은 자리에 편집 폼(`definition-editors.tsx`)을 본다.
+ * 승인 검증 항목을 눌렀을 때 옮겨 갈 위치를 주려고 항목마다 `definitionAnchorId` 를, 필드마다
+ * `data-field-path`(대상 안 경로)를 단다.
  */
 
 type FieldKey =
@@ -73,7 +74,7 @@ function isEmptyValue(value: unknown): boolean {
   return false;
 }
 
-function JsonBlock({ value }: { value: unknown }) {
+export function JsonBlock({ value }: { value: unknown }) {
   return (
     <pre className="max-h-64 overflow-auto rounded bg-[hsl(var(--muted))] px-2 py-1.5 font-mono text-[11px] leading-relaxed">
       {JSON.stringify(value, null, 2)}
@@ -151,8 +152,8 @@ function IssueMarker({ issues }: { issues: ProcedureBookCheckIssue[] | undefined
   );
 }
 
-/** 정의 항목 하나. 검증 항목을 눌렀을 때 초점을 받는다. */
-function ItemCard({
+/** 정의 항목 하나. 검증 항목을 눌렀을 때 초점을 받는다. 편집 폼도 같은 카드를 쓴다. */
+export function ItemCard({
   kind,
   target,
   issues,
@@ -181,11 +182,11 @@ function ItemCard({
   );
 }
 
-function Id({ children }: { children: string }) {
+export function Id({ children }: { children: string }) {
   return <code className="rounded bg-[hsl(var(--muted))] px-1.5 py-0.5 font-mono text-xs">{children}</code>;
 }
 
-function Empty({ children }: { children: ReactNode }) {
+export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-8 text-center text-sm text-[hsl(var(--muted-foreground))]">{children}</p>;
 }
 

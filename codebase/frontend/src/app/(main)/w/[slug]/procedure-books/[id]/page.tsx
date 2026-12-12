@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Download,
   Loader2,
+  Save,
   ShieldCheck,
   Trash2,
   Upload,
@@ -19,15 +20,26 @@ import { RoleGate } from "@/components/auth/role-gate";
 import { ApproveDialog } from "@/components/procedure-book/approve-dialog";
 import { CheckResultsPanel } from "@/components/procedure-book/check-results-panel";
 import {
+  GuidesEditor,
+  OntologyEditor,
+  ProceduresEditor,
+  ToolsEditor,
+} from "@/components/procedure-book/definition-editors";
+import { DefinitionErrorList } from "@/components/procedure-book/definition-error-list";
+import { indexIssues } from "@/components/procedure-book/definition-model";
+import {
   GuidesView,
   OntologyView,
   ProceduresView,
   ToolsView,
 } from "@/components/procedure-book/definition-views";
+import { RenameIdDialog, SaveConflictDialog } from "@/components/procedure-book/editor-dialogs";
+import { FieldErrorContext } from "@/components/procedure-book/form-fields";
 import { ImportDialog } from "@/components/procedure-book/import-dialog";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { readProcedureBookError } from "@/components/procedure-book/procedure-book-errors";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
+import { useDefinitionEditor } from "@/components/procedure-book/use-definition-editor";
 import { useProcedureBookDetail } from "@/components/procedure-book/use-procedure-book-detail";
 import { UsagesPanel } from "@/components/procedure-book/usages-panel";
 import { ProcedureBookVersionHistoryPanel } from "@/components/procedure-book/version-history-panel";
@@ -36,6 +48,9 @@ import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
+
+type DefinitionTab = "procedures" | "ontology" | "tools" | "guides";
+const DEFINITION_TABS: readonly DefinitionTab[] = ["procedures", "ontology", "tools", "guides"];
 
 type DetailTab =
   | "procedures"
@@ -49,7 +64,9 @@ type DetailTab =
 /**
  * 절차집 상세(CLE-SOP-BOOK-UI 「상세」, REQ-SOPBOOK-032 · 033).
  *
- * 탭 안의 정의는 지금 읽기 전용으로 보인다. 폼 편집 · 저장 · 바인딩 편집기는 각자의 Task 가 이 화면에 붙인다.
+ * 편집자는 절차 · 개념 체계 · 도구 · 안내 문서 탭에서 정의를 폼으로 고치고 저장 버튼으로 초안을 저장한다
+ * (REQ-SOPBOOK-030). 정의 탭은 탭을 옮겨도 고치던 칸이 남도록 늘 그려 두고 감춘다. 뷰어는 읽기 전용 보기를 본다.
+ * 바인딩 편집기는 따로 붙인다.
  */
 export default function ProcedureBookDetailPage({
   params,
@@ -86,6 +103,13 @@ export default function ProcedureBookDetailPage({
     onDeleteSettled: () => setShowDelete(false),
     onDeleted: () => router.push(buildWorkspaceHref(slug, "/procedure-books")),
   });
+  const editor = useDefinitionEditor({ book, onSaved: applySaveResult });
+  // 저장하지 않은 변경까지 검증했으면 그 결과를, 아니면 저장된 초안의 검증 결과를 보인다.
+  const check = editor.localCheck ?? checkQuery.data;
+  const activeIssues = useMemo(
+    () => (editor.localCheck ? indexIssues(editor.localCheck.issues) : issues),
+    [editor.localCheck, issues],
+  );
 
   if (detailQuery.isLoading) {
     return (
@@ -106,7 +130,11 @@ export default function ProcedureBookDetailPage({
     );
   }
 
-  const check = checkQuery.data;
+  /** 가져오기 · 옛 버전 불러오기는 초안을 통째로 바꾸므로 고치던 내용을 버리고 새 초안을 싣는다. */
+  const replaceDraft = (result: Parameters<typeof applySaveResult>[0]) => {
+    editor.discard();
+    applySaveResult(result);
+  };
   return (
     <div className="space-y-6">
       <BackLink slug={slug} label={t("procedureBooks.detail.back")} />
@@ -136,22 +164,41 @@ export default function ProcedureBookDetailPage({
           <div className="flex flex-wrap gap-2">
             <RoleGate minRole="editor">
               <Button
+                size="sm"
+                onClick={editor.saveDraft}
+                disabled={!editor.canSave}
+                data-testid="procedure-book-save"
+              >
+                {editor.isSaving ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                )}
+                {editor.isSaving ? t("procedureBooks.editor.saving") : t("procedureBooks.editor.save")}
+              </Button>
+              {editor.dirty && (
+                <Button variant="outline" size="sm" onClick={editor.discard} disabled={editor.isSaving}>
+                  {t("procedureBooks.editor.discard")}
+                </Button>
+              )}
+              <Button
                 variant="outline"
                 size="sm"
                 onClick={() => {
                   setTab("check");
-                  void checkQuery.refetch();
+                  if (editor.dirty) editor.checkDraft();
+                  else void checkQuery.refetch();
                 }}
-                disabled={checkQuery.isFetching}
+                disabled={checkQuery.isFetching || editor.isChecking}
               >
-                {checkQuery.isFetching ? (
+                {checkQuery.isFetching || editor.isChecking ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 )}
                 {t("procedureBooks.detail.actions.check")}
               </Button>
-              <Button size="sm" onClick={() => setShowApprove(true)}>
+              <Button variant="outline" size="sm" onClick={() => setShowApprove(true)}>
                 <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 {t("procedureBooks.detail.actions.approve")}
               </Button>
@@ -182,6 +229,20 @@ export default function ProcedureBookDetailPage({
             </RoleGate>
           </div>
         </div>
+        {canEdit && editor.dirty && (
+          <p
+            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+            data-testid="procedure-book-unsaved"
+          >
+            {t("procedureBooks.editor.unsaved")}
+            {editor.hasFieldErrors && ` · ${t("procedureBooks.editor.fieldErrorsBlocked")}`}
+          </p>
+        )}
+        {canEdit && editor.saveErrors && (
+          <div role="alert" className="space-y-1">
+            <DefinitionErrorList errors={editor.saveErrors} />
+          </div>
+        )}
         {book.latestVersion?.needsReapproval && (
           <div
             className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
@@ -216,26 +277,48 @@ export default function ProcedureBookDetailPage({
           <TabsTrigger value="versions">{t("procedureBooks.detail.tabs.versions")}</TabsTrigger>
           <TabsTrigger value="usages">{t("procedureBooks.detail.tabs.usages")}</TabsTrigger>
         </TabsList>
-        <TabsContent value="procedures">
-          <ProceduresView definition={definition} issues={issues} />
-        </TabsContent>
-        <TabsContent value="ontology">
-          <OntologyView definition={definition} issues={issues} />
-        </TabsContent>
-        <TabsContent value="tools">
-          <ToolsView definition={definition} issues={issues} />
-        </TabsContent>
-        <TabsContent value="guides">
-          <GuidesView definition={definition} issues={issues} />
-        </TabsContent>
+        {canEdit ? (
+          <FieldErrorContext.Provider value={editor.reportFieldError}>
+            {DEFINITION_TABS.map((value) => (
+              <TabsContent key={`${value}-${editor.generation}`} value={value} forceMount className="data-[state=inactive]:hidden">
+                {value === "procedures" && <ProceduresEditor editor={editor} issues={activeIssues} />}
+                {value === "ontology" && <OntologyEditor editor={editor} issues={activeIssues} />}
+                {value === "tools" && <ToolsEditor editor={editor} issues={activeIssues} />}
+                {value === "guides" && <GuidesEditor editor={editor} issues={activeIssues} />}
+              </TabsContent>
+            ))}
+          </FieldErrorContext.Provider>
+        ) : (
+          <>
+            <TabsContent value="procedures">
+              <ProceduresView definition={definition} issues={issues} />
+            </TabsContent>
+            <TabsContent value="ontology">
+              <OntologyView definition={definition} issues={issues} />
+            </TabsContent>
+            <TabsContent value="tools">
+              <ToolsView definition={definition} issues={issues} />
+            </TabsContent>
+            <TabsContent value="guides">
+              <GuidesView definition={definition} issues={issues} />
+            </TabsContent>
+          </>
+        )}
         <TabsContent value="check">
           {canEdit ? (
-            <CheckResultsPanel
-              result={check}
-              isRunning={checkQuery.isFetching}
-              isError={checkQuery.isError}
-              onSelect={selectIssue}
-            />
+            <div className="space-y-2">
+              {editor.localCheck && (
+                <p className="text-xs text-[hsl(var(--muted-foreground))]" data-testid="check-unsaved-note">
+                  {t("procedureBooks.editor.checkedUnsaved")}
+                </p>
+              )}
+              <CheckResultsPanel
+                result={check}
+                isRunning={checkQuery.isFetching || editor.isChecking}
+                isError={!editor.localCheck && checkQuery.isError}
+                onSelect={selectIssue}
+              />
+            </div>
           ) : (
             <p className="py-6 text-sm text-[hsl(var(--muted-foreground))]">
               {t("procedureBooks.check.editorOnly")}
@@ -243,7 +326,7 @@ export default function ProcedureBookDetailPage({
           )}
         </TabsContent>
         <TabsContent value="versions">
-          <ProcedureBookVersionHistoryPanel book={book} onRestored={applySaveResult} onReload={reload} />
+          <ProcedureBookVersionHistoryPanel book={book} onRestored={replaceDraft} onReload={reload} />
         </TabsContent>
         <TabsContent value="usages">
           <UsagesPanel
@@ -264,14 +347,26 @@ export default function ProcedureBookDetailPage({
         }}
         onCheckFailed={showCheckResult}
         onReload={reload}
+        hasUnsavedChanges={editor.dirty}
       />
       <ImportDialog
         open={showImport}
         onOpenChange={setShowImport}
         book={book}
-        onImported={applySaveResult}
+        onImported={replaceDraft}
         onReload={reload}
       />
+      <SaveConflictDialog
+        open={editor.conflict}
+        bookName={book.name}
+        definition={editor.dirty ? editor.definition : null}
+        onReload={() => {
+          editor.discard();
+          reload();
+        }}
+        onClose={editor.closeConflict}
+      />
+      <RenameIdDialog pending={editor.pendingRename} onResolve={editor.resolveRename} />
       <ConfirmModal
         open={showDelete}
         title={t("procedureBooks.detail.deleteTitle")}

@@ -8,10 +8,15 @@ import {
 
 const world = loadSopGoldenWorld();
 
-function freshTools(): { tools: SopGoldenTools; data: SopGoldenData } {
+function freshTools(roles: readonly string[] = ['customer']): {
+  tools: SopGoldenTools;
+  data: SopGoldenData;
+} {
   const data = resolveSopGoldenData(world.raw);
-  const tools = new SopGoldenTools(data, (versionId) =>
-    versionId === 'v1' ? world.book : null,
+  const tools = new SopGoldenTools(
+    data,
+    (versionId) => (versionId === 'v1' ? world.book : null),
+    roles,
   );
   return { tools, data };
 }
@@ -241,6 +246,31 @@ describe('SOP 골든셋 픽스처 도구', () => {
       ),
     );
     expect(result).toMatchObject({ ok: false, code: 'SOP_TOOL_ROLE_DENIED' });
+  });
+
+  it('픽스처 역할을 principal 에 붙이고 그 역할로 담당자 계약을 부른다', async () => {
+    const { tools, data } = freshTools(['customer', 'agent']);
+    expect(tools.principalRoles({ userId: 'cus_choi', source: null })).toEqual([
+      'customer',
+      'agent',
+    ]);
+    expect(tools.principalRoles({ userId: '', source: null })).toEqual([]);
+    expect(tools.principalRoles(null)).toEqual([]);
+
+    const result = await tools.call(
+      call(
+        'accounts.unlock',
+        { customerId: 'cus_choi' },
+        {
+          principal: { userId: 'cus_choi', source: null },
+          actionKey: actionKey('p1'),
+        },
+      ),
+    );
+    expect(result.ok).toBe(true);
+    expect(data.customers.find((c) => c.id === 'cus_choi')).toMatchObject({
+      계정상태: '정상',
+    });
   });
 
   it('모르는 승인 버전이나 계약이면 계약을 찾지 못한다', async () => {

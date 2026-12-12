@@ -1688,6 +1688,63 @@ describe('runTurn — 도구 접근과 dryRun', () => {
     expect(env.ports.tools.calls).toEqual([]);
   });
 
+  it('절차의 역할은 도구 실행기 포트가 principal 에 붙인 역할로 본다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as Record<string, unknown>[];
+      const index = tools.findIndex((tool) => tool.id === 'orders.get');
+      const { owner: _owner, ...rest } = tools[index];
+      tools[index] = { ...rest, access: 'role', requiredRoles: ['staff'] };
+    });
+    const asked: unknown[] = [];
+    env.ports.tools.principalRoles = (principal) => {
+      asked.push(principal);
+      return principal ? ['customer', 'staff'] : [];
+    };
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolOk({ status: '결제완료' });
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      conditionFalse: [],
+      selected: 'status',
+    });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
+    expect(asked).toEqual([{ userId: TEST_MEMBER_ID, source: null }]);
+  });
+
+  it('principal 이 없는 턴은 역할 조회에 null 을 넘기고 공개 도구 절차는 그대로 돈다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as Record<string, unknown>[];
+      const index = tools.findIndex((tool) => tool.id === 'orders.get');
+      const { owner: _owner, ...rest } = tools[index];
+      tools[index] = { ...rest, access: 'public' };
+    });
+    env.context = { principal: null };
+    const asked: unknown[] = [];
+    env.ports.tools.principalRoles = (principal) => {
+      asked.push(principal);
+      return principal ? ['customer'] : [];
+    };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(asked).toEqual([null]);
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      conditionFalse: [],
+      selected: 'status',
+    });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
+  });
+
   it('dryRun 은 도구 호출에 그대로 넘기고, 도구 결과의 변형 필드를 추적에 남긴다', async () => {
     const env = setup();
     env.context = { dryRun: true };
@@ -1988,6 +2045,96 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
         caseId: card.caseId,
         contractId: 'orders.cancel',
       }),
+    ]);
+  });
+});
+
+describe('runTurn — 도구 실행기 포트의 역할이 5 · 8단계에도 쓰인다', () => {
+  /** 취소 도구는 staff 역할만 쓴다. 후속 절차는 staff 역할 도구를 읽기 자동으로 부른다. */
+  const staffBook = (noteRole = 'staff') =>
+    setup((input) => {
+      const tools = input.tools as Record<string, unknown>[];
+      const index = tools.findIndex((tool) => tool.id === 'orders.cancel');
+      const { owner: _owner, ...rest } = tools[index];
+      tools[index] = { ...rest, access: 'role', requiredRoles: ['staff'] };
+      tools.push({
+        id: 'orders.note',
+        type: 'read',
+        access: 'role',
+        requiredRoles: [noteRole],
+        input: {},
+        output: { note: { kind: 'string' } },
+      });
+      editProcedure(input, 'followup', {
+        automation: 'auto',
+        action: { toolId: 'orders.note', type: 'read', params: {} },
+        outputs: { 메모: 'note' },
+      });
+    });
+
+  async function cardWith(roles: readonly string[], noteRole = 'staff') {
+    const env = staffBook(noteRole);
+    env.ports.tools.principalRoles = (principal) => (principal ? roles : []);
+    env.ports.tools.handlers['orders.note'] = () => toolOk({ note: '안내' });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    return { env, first };
+  }
+
+  it('확정 때 규칙을 다시 판정하는 5단계도 포트의 역할로 본다', async () => {
+    const { env, first } = await cardWith(['staff']);
+    expect(first.outcome).toBe('awaiting_confirm');
+
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+    expect(second.outcome).toBe('completed');
+  });
+
+  it('확정 때 역할이 맞지 않으면 실행하지 않는다', async () => {
+    const { env, first } = await cardWith(['staff']);
+    env.ports.tools.principalRoles = (principal) =>
+      principal ? ['customer'] : [];
+
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(env.ports.tools.callsTo('orders.cancel')).toEqual([]);
+    expect(eventsOf(second, 'validation')).toContainEqual(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          layer: 'rule',
+          target: 'cancel',
+          ok: false,
+          reason: 'role',
+        }),
+      }),
+    );
+  });
+
+  it('8단계는 포트의 역할로 다음 절차를 걸러 같은 턴에 전진한다', async () => {
+    const { env, first } = await cardWith(['staff']);
+
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(second.state.cases[0].path.map((step) => step.procedureId)).toEqual([
+      'cancel',
+      'followup',
+    ]);
+    expect(env.ports.tools.callsTo('orders.note')).toHaveLength(1);
+  });
+
+  it('8단계에서 역할이 맞지 않는 다음 절차는 후보가 아니라 전진하지 않는다', async () => {
+    const { env, first } = await cardWith(['staff'], 'admin');
+
+    const second = await turn(env, first.state, confirm(first));
+
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+    expect(env.ports.tools.callsTo('orders.note')).toEqual([]);
+    expect(second.state.cases[0].path.map((step) => step.procedureId)).toEqual([
+      'cancel',
     ]);
   });
 });

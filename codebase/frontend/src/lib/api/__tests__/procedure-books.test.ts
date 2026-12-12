@@ -4,12 +4,14 @@ import type { AxiosResponse } from "axios";
 const getMock = vi.fn();
 const postMock = vi.fn();
 const deleteMock = vi.fn();
+const patchMock = vi.fn();
 
 vi.mock("../client", () => ({
   apiClient: {
     get: (...args: unknown[]) => getMock(...args),
     post: (...args: unknown[]) => postMock(...args),
     delete: (...args: unknown[]) => deleteMock(...args),
+    patch: (...args: unknown[]) => patchMock(...args),
   },
 }));
 
@@ -135,6 +137,20 @@ describe("procedureBooksApi 상세 · 쓰기 엔드포인트", () => {
     expect(postMock).toHaveBeenCalledWith("/procedure-books", {
       name: "CS",
       files: [{ name: "book.yaml", content: "formatVersion: 1\n" }],
+    });
+  });
+
+  it("초안 저장은 정의와 expectedRevision 을 PATCH 로 보내고 새 초안 · 검증 결과를 돌려줘요", async () => {
+    const saved = { id: ID, draft: { definition: { formatVersion: 1 }, revision: 8 }, check: CHECK };
+    patchMock.mockResolvedValue(fakeAxios({ data: saved }));
+
+    await expect(
+      procedureBooksApi.update(ID, { definition: { formatVersion: 1 }, expectedRevision: 7 }),
+    ).resolves.toEqual(saved);
+
+    expect(patchMock).toHaveBeenCalledWith(`/procedure-books/${ID}`, {
+      definition: { formatVersion: 1 },
+      expectedRevision: 7,
     });
   });
 

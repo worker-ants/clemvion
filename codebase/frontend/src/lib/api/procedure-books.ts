@@ -6,8 +6,7 @@ import { unwrap } from "./unwrap";
  * 절차집 API 클라이언트. 응답 형태는 CLE-SOP-BOOK-UI 「API」와 백엔드
  * `modules/sop/procedure-books/dto/responses/procedure-book-response.dto.ts` 를 따른다.
  *
- * 절차집 목록 · 상세 화면과 SOP 에이전트 노드 설정 패널이 함께 쓴다. 초안을 폼으로
- * 고쳐 저장하는 `PATCH` 는 편집 폼이 생길 때 더한다.
+ * 절차집 목록 · 상세 화면과 SOP 에이전트 노드 설정 패널이 함께 쓴다.
  */
 
 export interface ProcedureBookUserRef {
@@ -60,7 +59,10 @@ export function procedureBooksListQueryKey(params: ProcedureBookListParams) {
 }
 
 
-/** 정의(정규형). 화면은 읽기 전용으로 표시만 하므로 키를 좁히지 않는다. */
+/**
+ * 정의. 서버가 돌려주는 것은 정규형이다. 폼 편집은 CLE-SOP-BOOK-SCHEMA 의 키를 그대로 고쳐 보내고
+ * 형식 검사는 서버가 하므로 키를 좁히지 않는다.
+ */
 export type ProcedureBookDefinition = Record<string, unknown>;
 
 export interface ProcedureBookDraft {
@@ -105,7 +107,7 @@ export interface ProcedureBookCheckResult {
   issues: ProcedureBookCheckIssue[];
 }
 
-/** 가져오기 · 옛 버전 불러오기의 응답. 새 초안과 그 검증 결과다. */
+/** 초안 저장 · 가져오기 · 옛 버전 불러오기의 응답. 새 초안과 그 검증 결과다. */
 export interface ProcedureBookSaveResult extends ProcedureBookDetail {
   check: ProcedureBookCheckResult;
 }
@@ -163,6 +165,12 @@ export interface ProcedureBookCreateInput {
   description?: string | null;
   /** 주지 않으면 빈 정의로 만든다. */
   files?: ProcedureBookFile[];
+}
+
+/** 폼으로 고친 초안 저장. 정의 전체를 보내고 읽은 revision 을 함께 보낸다. */
+export interface ProcedureBookUpdateDraftInput {
+  definition: ProcedureBookDefinition;
+  expectedRevision: number;
 }
 
 export interface ProcedureBookImportInput {
@@ -259,6 +267,19 @@ export const procedureBooksApi = {
 
   async remove(id: string): Promise<void> {
     await apiClient.delete(base(id));
+  },
+
+  /**
+   * 폼으로 고친 초안을 저장한다(`PATCH`). 구조가 틀리면 400 `PROCEDURE_BOOK_DEFINITION_INVALID`,
+   * 다른 요청이 먼저 저장했으면 409 `PROCEDURE_BOOK_REVISION_CONFLICT` 다.
+   */
+  async update(id: string, input: ProcedureBookUpdateDraftInput): Promise<ProcedureBookSaveResult> {
+    return unwrap<ProcedureBookSaveResult>(
+      await apiClient.patch(base(id), {
+        definition: input.definition,
+        expectedRevision: input.expectedRevision,
+      }),
+    );
   },
 
   /** YAML 파일로 초안을 통째로 바꾼다. */

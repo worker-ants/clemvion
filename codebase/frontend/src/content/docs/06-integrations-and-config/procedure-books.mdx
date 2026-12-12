@@ -6,7 +6,7 @@ order: 13
 summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요."
 summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history and usage."
 spec: ["CLE-SOP-BOOK-UI"]
-code: ["codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx"]
+code: ["codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx"]
 ---
 
 이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요.
@@ -37,45 +37,99 @@ code: ["codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "co
 
 ## 상세 화면
 
-목록에서 절차집을 누르면 상세 화면이 열려요. 머리에 이름, 최신 승인 버전, 상태가 보이고 **검증** · **승인** · **가져오기** · **내보내기** · **삭제** 버튼이 있어요. 내보내기를 뺀 나머지는 편집자 이상만 쓸 수 있어요.
+목록에서 절차집을 누르면 상세 화면이 열려요. 머리에 이름, 최신 승인 버전, 상태가 보이고 **저장** · **검증** · **승인** · **가져오기** · **내보내기** · **삭제** 버튼이 있어요. 내보내기를 뺀 나머지는 편집자 이상만 쓸 수 있어요.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
   symbol="ProcedureBookDetailPage"
-  describes="절차집 상세 화면 — 탭 · 검증 · 승인 · 가져오기 · 내보내기 · 삭제"
+  describes="절차집 상세 화면 — 탭 · 저장 · 검증 · 승인 · 가져오기 · 내보내기 · 삭제"
 />
 
 <FieldTable rows={[
-  { name: "절차", type: "탭", required: "-", description: "진입 절차와 절차별 조건 · 필요한 값 · 실행 도구를 읽기 전용으로 보여줘요." },
-  { name: "개념 체계", type: "탭", required: "-", description: "클래스 · 인스턴스 · 관계 · 간선을 읽기 전용으로 보여줘요." },
-  { name: "도구", type: "탭", required: "-", description: "절차가 쓰는 도구의 입력 · 출력과 접근 권한을 읽기 전용으로 보여줘요." },
-  { name: "안내 문서", type: "탭", required: "-", description: "임베딩할 글자 수와 한도를 함께 보여줘요. 각 항목 옆에 검증 문제 수가 표시돼요." },
+  { name: "절차", type: "탭", required: "-", description: "진입 절차와 절차별 조건 · 필요한 값 · 실행 도구를 보여줘요. 편집자 이상은 폼으로 고쳐요." },
+  { name: "개념 체계", type: "탭", required: "-", description: "클래스 · 인스턴스 · 관계 · 간선을 보여줘요. 편집자 이상은 폼으로 고쳐요." },
+  { name: "도구", type: "탭", required: "-", description: "절차가 쓰는 도구의 입력 · 출력과 접근 권한을 보여줘요. 편집자 이상은 폼으로 고치고, 바인딩은 읽기 전용이에요." },
+  { name: "안내 문서", type: "탭", required: "-", description: "임베딩할 글자 수와 한도를 함께 보여줘요. 각 항목 옆에 검증 문제 수가 표시돼요. 편집자 이상은 폼으로 고쳐요." },
   { name: "승인 검증", type: "탭", required: "-", description: "오류와 경고를 대상 종류별로 묶어 보여줘요. 항목을 누르면 해당 탭의 위치로 이동해요." },
   { name: "버전 이력", type: "탭", required: "-", description: "승인한 버전의 승인자 · 승인 시각 · 메모 · 남은 경고 수 · 임베딩 모델을 보여줘요." },
   { name: "사용처", type: "탭", required: "-", description: "이 절차집을 고른 SOP 에이전트 노드가 있는 워크플로우를 보여줘요. 항목을 누르면 편집기가 열려요." }
 ]} />
+
+## 정의 고치고 저장하기
+
+편집자 이상은 **절차** · **개념 체계** · **도구** · **안내 문서** 탭에서 정의를 폼으로 고쳐요. 뷰어는 같은 탭을 읽기 전용으로 봐요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/procedure-editor.tsx"
+  symbol="ProceduresEditor"
+  describes="절차집 정의 폼 편집 — 절차 탭의 항목 추가 · 삭제 · 필드 편집"
+/>
+
+<Steps>
+<Step>탭마다 있는 **절차 추가** 같은 버튼으로 항목을 더하고, 항목 카드의 휴지통 버튼으로 지워요. 간선은 관계와 이을 대상이 있어야, 인스턴스는 클래스가 있어야 더할 수 있어요.</Step>
+<Step>고치고 나면 머리 아래에 「저장하지 않은 변경이 있어요」가 보여요. **변경 취소**를 누르면 저장된 초안으로 되돌려요.</Step>
+<Step>**저장**을 눌러야 초안이 저장돼요. 자동 저장은 없어요. 저장하면 응답의 검증 결과로 **승인 검증** 탭의 오류 · 경고 수가 바뀌어요.</Step>
+</Steps>
+
+### ID를 고르는 칸
+
+상속할 절차 · 다음 절차 · 실행 도구 계약 · 입력 매핑 · 안내 문서 · 간선처럼 다른 항목의 ID를 적는 칸은 지금 편집 중인 정의에서 모은 후보를 드롭다운으로 골라요.
+
+- 지운 항목을 가리키는 값은 「(목록에 없음)」으로 남고 에러 표시가 붙어요. 저장은 되지만 승인 검증이 오류로 알려요.
+- 실행 도구 계약을 고르면 실행 type이 그 계약의 type으로 채워져요.
+- 입력 매핑의 키는 계약의 입력 필드 가운데, 값은 그 절차의 필요한 값 이름(상속한 것 포함)과 `$principal.userId` 가운데 골라요.
+
+### ID 바꾸기
+
+항목 ID를 바꾸면 그 ID를 가리키는 필드가 있을 때 **함께 바꾸기** · **ID 만 바꾸기** · 취소 가운데 고르는 대화상자가 떠요. ID는 칸을 벗어나거나 Enter를 누를 때 반영돼요. 앞뒤 공백이 있거나 100자를 넘는 ID는 반영하지 않고, 고칠 때까지 저장할 수 없어요. 절차 ID 칸 아래에는 상한(32자, ASCII 인쇄 가능 문자)이 보이고, 어기면 에러가 붙어요. 이 경우는 저장되지만 승인 검증이 막아요.
+
+### JSON으로 고치는 칸
+
+조건식(JSONLogic) · 출력 · 종료 조건 · 도구 입력/출력처럼 구조가 자유로운 값은 JSON 칸으로 고쳐요. 문법 오류는 그 자리에 보이고, 고칠 때까지 「잘못 쓴 칸을 고쳐야 저장할 수 있어요」가 보이며 저장할 수 없어요. 탭을 옮겨도 고치던 글은 남아요.
+
+### 다른 곳에서 먼저 저장했을 때
+
+저장할 때 다른 곳에서 초안을 먼저 저장했으면 「다른 곳에서 초안을 먼저 저장했어요」 대화상자가 떠요. 내 변경을 말없이 덮어쓰지 않아요.
+
+- **내 변경 내려받기**: 지금 편집 내용을 `<이름>-unsaved.yaml` 파일로 내려받아요. 나중에 가져오기로 다시 넣을 수 있어요.
+- **다시 불러오기**: 내 변경을 버리고 최신 초안을 불러와요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/editor-dialogs.tsx"
+  symbol="SaveConflictDialog"
+  describes="저장 충돌 대화상자 — 내 변경 내려받기 · 다시 불러오기"
+/>
+
+### 저장하지 않은 변경이 있을 때
+
+- 앱 안 링크로 떠나거나 새로고침 · 탭 닫기를 하면 확인을 물어요. 브라우저 뒤로 가기는 묻지 않으니 먼저 저장하세요.
+- **가져오기**나 옛 버전 **초안으로 불러오기**를 하면 저장하지 않은 변경은 버리고 새 초안을 불러와요.
+- 도구의 바인딩은 폼에서 고치지 않아요. 지금은 YAML 가져오기로 바꿔요.
+- 안내 문서 탭은 본문을 고치면 임베딩할 글자 수(한도 3,000자)를 바로 다시 세어요.
 
 ## 가져오기와 내보내기
 
 <Steps>
 <Step>상세 화면에서 **가져오기**를 눌러요.</Step>
 <Step>**파일 고르기**로 `.yaml` 또는 `.yml` 파일을 골라요. 여러 파일을 한 번에 고를 수 있고, 합쳐서 1MB까지 보낼 수 있어요.</Step>
-<Step>**가져오기**를 눌러 확인해요. 가져온 정의로 초안 전체가 바뀌고, 승인 버전은 그대로예요.</Step>
+<Step>**가져오기**를 눌러 확인해요. 가져온 정의로 초안 전체가 바뀌고, 승인 버전은 그대로예요. 저장하지 않은 변경은 버려요.</Step>
 </Steps>
 
 형식이 맞지 않으면 파일 · 줄 · 위치와 함께 오류가 보이고 초안은 바뀌지 않아요. **내보내기**는 현재 초안을 YAML 파일 하나로 내려받아요.
 
-<Callout type="warn">가져오기는 지금 초안의 변경을 남기지 않고 통째로 바꿔요. 필요한 초안이면 먼저 내보내 두세요.</Callout>
+<Callout type="warn">가져오기는 지금 초안과 저장하지 않은 변경을 남기지 않고 통째로 바꿔요. 필요한 초안이면 먼저 내보내 두세요.</Callout>
 
 ## 검증하고 승인하기
 
 승인하려면 오류가 0개여야 해요. 경고는 남아 있어도 승인할 수 있어요.
 
 <Steps>
-<Step>**검증**을 눌러 저장된 초안을 검사해요. 결과는 **승인 검증** 탭에 오류와 경고로 나와요. 뷰어는 검증을 돌릴 수 없어서, 이 탭에 「승인 검증은 편집자 이상이 돌릴 수 있어요」 안내만 보여요.</Step>
+<Step>**검증**을 눌러 초안을 검사해요. 저장하지 않은 변경이 있으면 그 변경까지 검증하고, **승인 검증** 탭에 「저장하지 않은 변경까지 검증한 결과예요」가 보여요. 결과는 **승인 검증** 탭에 오류와 경고로 나와요. 뷰어는 검증을 돌릴 수 없어서, 이 탭에 「승인 검증은 편집자 이상이 돌릴 수 있어요」 안내만 보여요.</Step>
 <Step>오류가 있으면 항목을 눌러 해당 탭의 위치로 이동해 확인해요.</Step>
-<Step>오류가 없으면 **승인**을 눌러요. 대화상자가 초안을 다시 검증해서 남은 경고 수와 이 절차집을 쓰는 워크플로우 수를 보여줘요.</Step>
+<Step>오류가 없으면 **승인**을 눌러요. 승인은 저장된 초안만 해서, 저장하지 않은 변경이 있으면 대화상자가 먼저 저장하라고 알리고 승인 버튼이 꺼져요. 저장했다면 대화상자가 초안을 다시 검증해서 남은 경고 수와 이 절차집을 쓰는 워크플로우 수를 보여줘요.</Step>
 <Step>**메모**에 무엇을 바꿨는지 적어요(500자까지). **승인**을 누르면 새 버전이 만들어져요.</Step>
 </Steps>
 
@@ -96,7 +150,7 @@ code: ["codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "co
 
 - **보기**: 그 버전의 정의를 읽기 전용으로 열어요.
 - **내보내기**: 그 버전을 YAML 파일로 내려받아요.
-- **초안으로 불러오기**: 편집자 이상이 쓸 수 있어요. 그 버전의 정의로 초안 전체를 바꾸고, 승인 버전은 그대로예요.
+- **초안으로 불러오기**: 편집자 이상이 쓸 수 있어요. 그 버전의 정의로 초안 전체를 바꾸고, 승인 버전은 그대로예요. 저장하지 않은 변경은 버려요.
 
 ## 사용처와 삭제
 
@@ -117,7 +171,7 @@ SOP 에이전트 노드의 설정 패널에서 절차집을 고르면 **절차�
 
 ## 팁 & 참고
 
-<Callout type="note">절차 · 개념 체계 · 도구 · 안내 문서 탭은 지금 읽기 전용이에요. 내용을 고치려면 YAML 파일을 수정해서 가져오세요.</Callout>
+<Callout type="note">폼 편집은 저장 버튼을 눌러야 초안에 반영돼요. 자동 저장은 없으니, 화면을 떠나기 전에 저장하세요.</Callout>
 
 <Callout type="tip">승인 전에 메모를 꼼꼼히 남겨 두면 버전 이력에서 어떤 버전으로 되돌릴지 고르기 쉬워요.</Callout>
 

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "7f9b2b4d7bb7426d76af2e6dd0653781291dbc35fd6b20cc35a546a8e8242300"
+content_hash: "4f0dfbae59579fd12dbddeaa0323f63e725f169a71d11f0ade8757a157920903"
 read_as: "approved_fallback"
-task: "CLE-T-99BJD3"
+task: "CLE-T-YY1VMH"
 source_paths: []
-mirror_sha256: "ab4f94ceb0283b2a8fd7fafb84a4d851812ad6839a3a5660e9320ee2722d65e8"
-etag: "sha256-a2e4df6d40c165aea775e911834d0050726ba42ddf010b84d78dcdcb8c1ed32b"
+mirror_sha256: "6412ccde1c1aaaec09ee1886f4717aa2169a9fd3b0e28af2113bfbd5ac63d77d"
+etag: "sha256-b3a40240c2d61c59df171b24a81bcbabf9639d21628681cbfca3fa422c710395"
 ---
 ## 개요
 
@@ -206,7 +206,6 @@ Cafe24 쇼핑몰의 고객 식별은 HMAC 방식이다. 그 쇼핑몰에 설치�
 | 품목 `order_items_list` · 배송 `order_shipments_list` | 회원 필드가 없다 | `owner.check` 로 `order_get` 조회 계약을 가리킨다 |
 | 취소 · 반품 · 교환 요청 생성 | 쓰기다 | `owner.check` 로 `order_get` 조회 계약을 가리킨다 |
 
-- 외부 호출 전의 출처 대조는 [회원 ID 출처 확인](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)이 정한다.
 - `order.member_id` 와 서명한 `userId` 는 같은 `member_id` 체계다. 그래서 [회원 ID 대조](CLE-SOP-TOOL-OWNER.md#회원-id-대조) 규칙대로 글자 그대로 견준다.
 - 서드파티 앱이 서명하는 값이 `member_id` 와 글자까지 같은지는 첫 쇼핑몰 연결 때 실제 호출로 확인한다.
 - 클레임 요청 본문에는 회원 필드가 없어서 Cafe24 가 대신 막아 주지 않는다. 그래서 쓰기는 사전 조회로 소유자를 확인한다.
@@ -322,15 +321,16 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 - `codebase/backend/src/modules/sop/tool/http-binding.ts` (HTTP 바인딩)
 - `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 입력 풀이)
-- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 안내 문서 검색 분기)
-- `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (MakeShop 제한, 아직 열지 않은 Cafe24 경로)
+- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 회원 ID 출처 확인, 안내 문서 검색 분기)
+- `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (회원 ID 출처 판정, MakeShop 제한, 클레임 생성 막기)
 - `codebase/backend/src/modules/sop/tool/sop-guide-search.ts` (안내 문서 검색)
 - `codebase/backend/src/modules/sop/tool/sop-guide-embeddings.ts` (안내 문서 임베딩 읽기)
 - `codebase/backend/src/modules/sop/tool/sop-query-embedder.ts` (검색어 임베딩)
 - `codebase/backend/test/sop-tool-shop.e2e-spec.ts`
+- `codebase/backend/test/sop-tool-cafe24-owner.e2e-spec.ts`
 - `codebase/backend/test/sop-guide-search.e2e-spec.ts`
 
-Cafe24 소유자 도구 · 클레임 상태 확인은 아직 구현하지 않았다.
+Cafe24 클레임 상태 확인은 아직 구현하지 않았다.
 
 ## Rationale
 
