@@ -162,6 +162,31 @@ function expectNoCodeLeak(env: Env, result: SopTurnResult): void {
   ).not.toContain(CODE_MARK);
 }
 
+/** 다시 부른 조회에서 보여 준 행을 찾지 못했다는 `acquire` 추적이 있는가. */
+function rowMissingTraced(result: SopTurnResult): boolean {
+  return result.trace.some(
+    (event) =>
+      event.type === 'acquire' &&
+      event.data.field === '품목코드' &&
+      event.data.reason === 'offered_row_missing',
+  );
+}
+
+/** 첫 턴에 품목 목록을 보여 주고, `change` 로 조회 응답을 바꾼 뒤 다음 턴에 양말을 고른다. */
+async function askThenRetry(
+  env: Env,
+  change: () => void,
+): Promise<SopTurnResult> {
+  const first = await turn(
+    env,
+    createInitialSopRunnerState(),
+    message('A100 주문 취소해 주세요'),
+  );
+  expect(first.outcome).toBe('asking');
+  change();
+  return turn(env, checkpoint(first.state), message('양말이요'));
+}
+
 describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
   it('같은 턴에 고르면 원본 행에서 읽어 내부용 값으로 받고, 후보 · 카드 · LLM 입력에는 싣지 않는다', async () => {
     const env = setup();
@@ -323,14 +348,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(item.asking).toEqual({
       needs: [{ need: '품목코드', offered: [{ name: '티셔츠', qty: 1 }] }],
     });
-    expect(
-      second.trace.some(
-        (event) =>
-          event.type === 'acquire' &&
-          event.data.field === '품목코드' &&
-          event.data.reason === 'offered_row_missing',
-      ),
-    ).toBe(true);
+    expect(rowMissingTraced(second)).toBe(true);
     expectNoCodeLeak(env, second);
   });
 
@@ -356,14 +374,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     );
 
     // 보여 준 목록의 둘째 행(양말)이 새 목록에서는 둘이라 어느 것인지 모른다. 그래서 보여 준 목록에서는 고르지 않는다.
-    expect(
-      second.trace.some(
-        (event) =>
-          event.type === 'acquire' &&
-          event.data.field === '품목코드' &&
-          event.data.reason === 'offered_row_missing',
-      ),
-    ).toBe(true);
+    expect(rowMissingTraced(second)).toBe(true);
     // 어느 행도 정해지지 않았으니 지난 목록의 코드가 값으로 들어가지 않는다.
     expect(['ITEM-1', 'ITEM-2']).not.toContain(
       second.state.cases[0].values['품목코드']?.value,
@@ -373,20 +384,6 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
   });
 
   describe('다시 부른 조회가 쓸 수 없는 응답을 주면 값을 정하지 않는다', () => {
-    async function askThenRetry(
-      env: Env,
-      change: () => void,
-    ): Promise<SopTurnResult> {
-      const first = await turn(
-        env,
-        createInitialSopRunnerState(),
-        message('A100 주문 취소해 주세요'),
-      );
-      expect(first.outcome).toBe('asking');
-      change();
-      return turn(env, checkpoint(first.state), message('양말이요'));
-    }
-
     function expectBackToAsking(env: Env, second: SopTurnResult): void {
       expect(second.outcome).toBe('asking');
       expect(second.state.cases[0].values['품목코드']).toBeUndefined();
@@ -401,6 +398,12 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       });
       // 외부 조회 실패는 공통 규칙대로 상담원 연결로 이어진다. 값은 정해지지 않고 코드도 새지 않는다.
       expect(second.outcome).toBe('handoff');
+      expect(
+        second.trace.some(
+          (event) =>
+            event.type === 'handoff' && event.data.reason === 'tool_failed',
+        ),
+      ).toBe(true);
       expect(second.state.cases[0].values['품목코드']).toBeUndefined();
       expectNoCodeLeak(env, second);
     });
@@ -411,47 +414,36 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
         env.ports.tools.handlers['orders.items'] = () => toolOk({});
       });
       expectBackToAsking(env, second);
-      expect(
-        second.trace.some(
-          (event) =>
-            event.type === 'acquire' &&
-            event.data.reason === 'offered_row_missing',
-        ),
-      ).toBe(true);
+      expect(rowMissingTraced(second)).toBe(true);
     });
+  });
 
-    it('목록이 보여 준 것보다 짧아져 같은 자리가 없고 일치하는 행도 없으면 고르지 않는다', async () => {
-      const env = setup();
-      const second = await askThenRetry(env, () => {
-        env.rows = [SHIRT];
-      });
-      expectBackToAsking(env, second);
-    });
-
-    it('보이는 필드에 null · 중첩 객체가 있어도 같은 행을 찾는다', async () => {
-      const env = setup([
-        { code: 'ITEM-1', name: '티셔츠', qty: null, meta: { size: 'M' } },
-        { code: 'ITEM-2', name: '양말', qty: null, meta: { size: 'F' } },
-      ]);
-      const first = await turn(
-        env,
-        createInitialSopRunnerState(),
-        message('A100 주문 취소해 주세요'),
-      );
+  it('보이는 필드에 null · 중첩 객체가 있고 키 순서가 달라도 보여 준 행과 같은 행을 찾는다', async () => {
+    const env = setup([
+      { code: 'ITEM-1', name: '티셔츠', qty: null, meta: { size: 'M' } },
+      { code: 'ITEM-2', name: '양말', qty: null, meta: { size: 'F' } },
+    ]);
+    let callsBefore = 0;
+    const second = await askThenRetry(env, () => {
+      // 자리를 바꿔서 같은 자리의 행(티셔츠)으로는 답이 맞지 않게 한다.
       env.rows = [
         { meta: { size: 'F' }, qty: null, name: '양말', code: 'ITEM-2' },
         { meta: { size: 'M' }, qty: null, name: '티셔츠', code: 'ITEM-1' },
       ];
-      const second = await turn(
-        env,
-        checkpoint(first.state),
-        message('양말이요'),
-      );
-      expect(second.state.cases[0].values['품목코드']).toMatchObject({
-        value: 'ITEM-2',
-        internal: true,
-      });
+      callsBefore = env.ports.tools.callsTo('orders.items').length;
     });
+
+    expect(second.state.cases[0].values['품목코드']).toMatchObject({
+      value: 'ITEM-2',
+      source: 'api',
+      internal: true,
+    });
+    // 보여 준 목록에서 찾았다. 행을 못 찾아 새 목록에서 다시 고르면 값은 같아도 추적이 남고 조회를 한 번 더 부른다.
+    expect(rowMissingTraced(second)).toBe(false);
+    expect(env.ports.tools.callsTo('orders.items').length - callsBefore).toBe(
+      1,
+    );
+    expectNoCodeLeak(env, second);
   });
 
   it('보이는 필드를 pick 하면 다음 턴에 조회를 다시 부르지 않고 보여 준 행에서 읽는다', async () => {
