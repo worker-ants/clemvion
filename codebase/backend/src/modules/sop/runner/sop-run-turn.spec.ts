@@ -2370,7 +2370,7 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
           label: id === 'hold' ? '주문 보류' : '나중에 처리',
           entry: true,
         });
-        (input.ontology.edges as object[]).push({
+        (input.ontology!.edges as object[]).push({
           from: 'inq.cancel',
           name: 'handled-by',
           to: id,
