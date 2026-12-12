@@ -29,6 +29,7 @@ export function useLeaveGuard(active: boolean, message: string): void {
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
       if (!window.confirm(message)) {
         // next/link 의 onClick 은 defaultPrevented 면 router.push 를 부르지 않으므로 preventDefault 만으로 이동이 막힌다.
+        // 이 계약은 use-leave-guard 테스트가 React onClick 앵커로 고정한다.
         event.preventDefault();
       }
     };

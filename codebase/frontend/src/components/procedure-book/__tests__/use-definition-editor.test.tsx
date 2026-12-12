@@ -77,7 +77,7 @@ describe("useDefinitionEditor", () => {
   });
 
   it("저장하는 동안 더 고친 입력은 저장이 성공해도 남기고 새 revision 으로 이어 저장해요", async () => {
-    const { result } = setup();
+    const { result, onSaved } = setup();
     act(() => result.current.update(relabel("첫째")));
     const pending = deferred<unknown>();
     updateMock.mockReturnValueOnce(pending.promise);
@@ -89,6 +89,9 @@ describe("useDefinitionEditor", () => {
 
     expect(result.current.dirty).toBe(true);
     expect(label(result.current.definition)).toBe("둘째");
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(result.current.saveErrors).toBeNull();
+    expect(result.current.localCheck).toBeNull();
 
     updateMock.mockResolvedValueOnce({ ...book, draft: { ...book.draft, revision: 9 }, check: {} });
     act(() => result.current.saveDraft());
@@ -104,9 +107,46 @@ describe("useDefinitionEditor", () => {
     act(() => result.current.checkDraft());
 
     act(() => result.current.update(relabel("둘째")));
+    await waitFor(() => expect(result.current.isChecking).toBe(true));
     pending.resolve({ ok: true, issues: [] });
     await waitFor(() => expect(result.current.isChecking).toBe(false));
 
+    expect(result.current.localCheck).toBeNull();
+  });
+
+  it("같은 act 안에서 검증을 요청하고 바로 고쳐도 낡은 검증 응답은 반영하지 않아요", async () => {
+    const { result } = setup();
+    act(() => result.current.update(relabel("첫째")));
+    const pending = deferred<unknown>();
+    checkMock.mockReturnValueOnce(pending.promise);
+    act(() => {
+      result.current.checkDraft();
+      result.current.update(relabel("둘째"));
+    });
+    await waitFor(() => expect(result.current.isChecking).toBe(true));
+    pending.resolve({ ok: true, issues: [] });
+    await waitFor(() => expect(result.current.isChecking).toBe(false));
+
+    expect(result.current.localCheck).toBeNull();
+  });
+
+  it("저장하는 동안 검증 결과가 와도 저장 성공이 편집을 지울 때 함께 비워요", async () => {
+    const { result } = setup();
+    act(() => result.current.update(relabel("첫째")));
+    const saving = deferred<unknown>();
+    const checking = deferred<unknown>();
+    updateMock.mockReturnValueOnce(saving.promise);
+    checkMock.mockReturnValueOnce(checking.promise);
+    act(() => {
+      result.current.saveDraft();
+      result.current.checkDraft();
+    });
+    await waitFor(() => expect(result.current.isChecking).toBe(true));
+    checking.resolve({ ok: true, issues: [] });
+    await waitFor(() => expect(result.current.localCheck).not.toBeNull());
+
+    saving.resolve({ ...book, draft: { ...book.draft, revision: 8 }, check: {} });
+    await waitFor(() => expect(result.current.dirty).toBe(false));
     expect(result.current.localCheck).toBeNull();
   });
 
