@@ -206,6 +206,8 @@ const COMPOSE_TASK: Record<SopComposePurpose, string[]> = {
   reply: [
     'You write the message that a customer-support agent sends to the customer.',
     'The materials list each request with its state, the values confirmed with the customer, tool results, guide documents, questions to ask, and refusals or handovers.',
+    'When a request has several values to ask for, ask for all of them in this one message. Do not leave any of them for a later message.',
+    'When several requests wait for the customer, write about them in the order the materials list them.',
   ],
   card_summary: [
     'You write a short summary of the action that the customer is asked to confirm, in one or two sentences.',
@@ -226,16 +228,23 @@ const COMPOSE_RULES = [
   '- Output only the text, with no preface.',
 ];
 
+/** 목적마다 지시문 버전. 지시문 본문을 바꾸면 올린다. reply@2: 함께 묻기(NERV `CLE-SOP-TURN-LLM` 「응답 작성」). */
+const COMPOSE_VERSION: Record<SopComposePurpose, number> = {
+  reply: 2,
+  card_summary: 1,
+  need_text: 1,
+};
+
 const COMPOSE_PROMPTS = new Map<SopComposePurpose, SopPrompt>();
 
 export function sopComposePrompt(request: SopComposeRequest): SopPrompt {
   let found = COMPOSE_PROMPTS.get(request.purpose);
   if (!found) {
-    found = prompt(`sop.compose.${request.purpose}`, 1, [
-      ...COMPOSE_TASK[request.purpose],
-      '',
-      ...COMPOSE_RULES,
-    ]);
+    found = prompt(
+      `sop.compose.${request.purpose}`,
+      COMPOSE_VERSION[request.purpose],
+      [...COMPOSE_TASK[request.purpose], '', ...COMPOSE_RULES],
+    );
     COMPOSE_PROMPTS.set(request.purpose, found);
   }
   return found;

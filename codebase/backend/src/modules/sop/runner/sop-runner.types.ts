@@ -180,8 +180,8 @@ export interface SopCase {
     /** 보류 action ID 를 만들 때 쓰는 순번 */
     actionSeq: number;
   };
-  /** 되묻는 값과 함께 보여 준 목록. `need` 가 null 이면 무엇을 원하는지 되묻는 중이다. */
-  asking: { need: string | null; offered?: unknown[] } | null;
+  /** 되묻는 값 목록. 비어 있으면 무엇을 원하는지 되묻는 중이다. */
+  asking: { needs: SopAskingNeed[] } | null;
   pendingChoice: {
     options: string[];
     excluded: string[];
@@ -334,6 +334,12 @@ export interface SopConfirmCard {
 export interface SopChoicePrompt {
   caseId: string;
   options: { procedureId: string; label: string }[];
+}
+
+/** 되묻는 값 하나와 그 값에 함께 보여 준 목록. 정본은 `CLE-SOP-TURN-VALID` 「함께 묻기」다. */
+export interface SopAskingNeed {
+  need: string;
+  offered?: unknown[];
 }
 
 export interface SopAskingPrompt {

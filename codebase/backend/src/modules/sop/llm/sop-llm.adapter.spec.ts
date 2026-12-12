@@ -680,6 +680,23 @@ describe('SopLlmAdapter — 프롬프트', () => {
     expect(without[1].content).toContain('(none)');
   });
 
+  it('응답 작성 지시문은 되물을 값을 한 응답에서 모두 묻고 요청 건을 재료 순서로 쓰게 한다', async () => {
+    const env = setup();
+    env.llm.replies = [chatResult('답'), chatResult('답')];
+    const reply = await env.adapter.compose(composeRequest, scope());
+    await env.adapter.compose(
+      { ...composeRequest, purpose: 'card_summary' },
+      scope(),
+    );
+    const [replySystem, cardSystem] = env.llm.calls.map(
+      (call) => call.params.messages[0].content,
+    );
+    expect(replySystem).toMatch(/several values to ask.*all of them/s);
+    expect(replySystem).toMatch(/order the materials list them/);
+    expect(cardSystem).not.toMatch(/several values to ask/);
+    expect(reply.meta.promptVersion).toBe('sop.compose.reply@2');
+  });
+
   it('작성 다시 쓰기 이유와 길이 한도를 넣는다', async () => {
     const env = setup();
     env.llm.replies = [chatResult('답')];

@@ -8,7 +8,9 @@ import {
   SOP_PROVIDER_ERROR_TEXT,
   SOP_SESSION_LIMIT_TEXT,
 } from './sop-reply';
+import { acquireNeeds } from './sop-acquire';
 import { runTurn, type SopTurnResult } from './sop-run-turn';
+import { resolveSopRunnerLimits } from './sop-runner-limits';
 import type { SopClassifyRequest, SopComposeRequest } from './sop-runner.ports';
 import type {
   SopRunnerLimits,
@@ -16,9 +18,11 @@ import type {
   SopTurnContext,
   SopTurnInput,
 } from './sop-runner.types';
+import { SopTraceRecorder } from './sop-trace';
 import {
   SopNoApprovedVersionError,
   SopTurnAbortedError,
+  SopTurnRuntime,
   sopToolCallId,
 } from './sop-turn-runtime';
 import {
@@ -312,6 +316,310 @@ describe('runTurn — 되묻기', () => {
     expect(third.state.cases[0].status).toBe('handed_off');
     expect(eventsOf(third, 'limit')[0].data).toMatchObject({
       counter: 'reasks',
+    });
+  });
+});
+
+describe('runTurn — 함께 묻기', () => {
+  it('모자란 값을 한 턴에 함께 묻고, 답한 값만 채운 뒤 남은 값을 다시 묻는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }, { need: '주소' }],
+    });
+    expect(
+      first.reply.asking.map((prompt) => [prompt.caseId, prompt.need]),
+    ).toEqual([
+      ['c1', '주문번호'],
+      ['c1', '주소'],
+    ]);
+    expect(first.state.cases[0].counters.reasks).toEqual({
+      주문번호: 0,
+      주소: 0,
+    });
+    expect(replyMaterials(env).cases[0].question).toEqual({
+      needs: [
+        expect.objectContaining({ need: '주문번호' }),
+        expect.objectContaining({ need: '주소' }),
+      ],
+    });
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].asking).toEqual({
+      needs: [{ need: '주소' }],
+    });
+    expect(second.state.cases[0].values['주문번호']).toMatchObject({
+      value: 'A100',
+    });
+    expect(second.state.cases[0].counters.reasks).toEqual({
+      주문번호: 0,
+      주소: 1,
+    });
+
+    const third = await turn(env, second.state, message('서울로 바꿔 주세요'));
+    expect(third.outcome).toBe('awaiting_confirm');
+    expect(third.state.cases[0].asking).toBeNull();
+  });
+
+  it('함께 물은 값 하나가 되묻기 한도에 닿으면 validation_failed 로 넘기고 받은 값은 넘김 결과에 싣는다', async () => {
+    const env = setup();
+    let state = createInitialSopRunnerState();
+    for (const text of ['주소 변경해 주세요', 'A100 이에요', '글쎄요']) {
+      const result = await turn(env, state, message(text));
+      expect(result.outcome).toBe('asking');
+      state = result.state;
+    }
+    expect(state.cases[0].counters.reasks).toEqual({ 주문번호: 0, 주소: 2 });
+
+    const last = await turn(env, state, message('잘 모르겠어요'));
+    expect(last.outcome).toBe('handoff');
+    expect(last.handoff).toMatchObject({
+      reason: 'validation_failed',
+      caseId: 'c1',
+      detail: { need: '주소', reasks: 2 },
+    });
+    expect(last.handoff!.values['주문번호']).toMatchObject({ value: 'A100' });
+    // 한도에 닿아 던진 턴에는 어느 값의 되묻기 수도 늘지 않는다.
+    expect(last.state.cases[0].counters.reasks).toEqual({
+      주문번호: 0,
+      주소: 2,
+    });
+  });
+
+  it('함께 묻는 값마다 턴에 한 번씩 되묻기 수가 오른다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    const second = await turn(env, first.state, message('글쎄요'));
+    expect(second.state.cases[0].counters.reasks).toEqual({
+      주문번호: 1,
+      주소: 1,
+    });
+    const third = await turn(env, second.state, message('잘 모르겠어요'));
+    expect(third.state.cases[0].counters.reasks).toEqual({
+      주문번호: 2,
+      주소: 2,
+    });
+  });
+
+  it('한 턴에 같은 값을 두 번 물어도 되묻기 수를 한 번만 센다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    // 다음 턴의 runtime 하나로 같은 요청 건의 값을 두 번 묻는다.
+    const ctx = testContext();
+    const version = (await env.ports.book.latest())!;
+    const rt = new SopTurnRuntime(
+      structuredClone(first.state),
+      version,
+      ctx,
+      env.ports,
+      resolveSopRunnerLimits(ctx.limits),
+      new SopTraceRecorder(ctx, 2, env.ports.clock, env.ports.trace),
+      2,
+    );
+    const item = rt.state.cases[0];
+    const needs = rt.procedure(item.procedureId)!.needs;
+    const options = { utterance: '글쎄요', allowAsk: true };
+
+    expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
+    expect(item.counters.reasks).toEqual({ 주문번호: 1, 주소: 1 });
+    expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
+    expect(item.counters.reasks).toEqual({ 주문번호: 1, 주소: 1 });
+  });
+
+  it('목록이 붙은 두 값 가운데 하나만 고객 답에서 고르면 남은 값을 계속 묻는다', async () => {
+    const env = setup((input) => {
+      const tools = input.tools as unknown[];
+      for (const id of ['orders.list', 'addr.list']) {
+        tools.push({
+          id,
+          type: 'read',
+          access: 'owner',
+          owner: { class: 'Order', via: '회원' },
+          requiredRoles: ['customer'],
+          input: {},
+          output: {},
+          rows: { no: { kind: 'string' }, addr: { kind: 'string' } },
+        });
+      }
+      editProcedure(input, 'address', {
+        needs: {
+          주문번호: {
+            type: { kind: 'string' },
+            grounding: 'strict',
+            acquire: [
+              { api: 'orders.list', path: 'rows', select: true, pick: 'no' },
+              'ask',
+            ],
+          },
+          주소: {
+            type: { kind: 'string' },
+            acquire: [
+              { api: 'addr.list', path: 'rows', select: true, pick: 'addr' },
+              'ask',
+            ],
+          },
+        },
+      });
+    });
+    env.ports.tools.handlers['orders.list'] = () =>
+      toolOk({ rows: [{ no: 'A100' }, { no: 'A200' }] });
+    env.ports.tools.handlers['addr.list'] = () =>
+      toolOk({ rows: [{ addr: '서울' }, { addr: '부산' }] });
+    // 주문번호 목록에서는 두 번째 행을 고르고, 주소 목록에서는 고르지 못한다.
+    env.ports.llm.classifyBy.list_pick = (request) => ({
+      primary:
+        request.utterance.includes('두 번째') &&
+        request.candidates.some((c) => c.label.includes('A200'))
+          ? '1'
+          : null,
+      others: [],
+    });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking?.needs.map((n) => n.need)).toEqual([
+      '주문번호',
+      '주소',
+    ]);
+    expect(first.state.cases[0].asking?.needs.every((n) => n.offered)).toBe(
+      true,
+    );
+
+    const second = await turn(env, first.state, message('두 번째 주문이요'));
+    expect(second.state.cases[0].values['주문번호']).toMatchObject({
+      value: 'A200',
+      source: 'api',
+    });
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].asking?.needs.map((n) => n.need)).toEqual([
+      '주소',
+    ]);
+    // 이미 채운 값은 다음 턴에 목록 고르기를 다시 부르지 않는다.
+    const picksBefore = env.ports.llm.callsOf('classify', 'list_pick').length;
+    await turn(env, second.state, message('글쎄요'));
+    const calls = env.ports.llm.callsOf('classify', 'list_pick');
+    const labels = calls
+      .slice(picksBefore)
+      .flatMap((call) =>
+        (call.request as SopClassifyRequest).candidates.map((c) => c.label),
+      );
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some((label) => label.includes('A100'))).toBe(false);
+  });
+
+  it('획득 순서에 ask 가 없는 값이 먼저 모자라도 되물을 값만 묻고, 답을 받으면 조회로 채운다', async () => {
+    const env = setup((input) => {
+      const cancel = (
+        input.procedures as { id: string; needs?: object }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const needs = cancel.needs as Record<string, unknown>;
+      editProcedure(input, 'cancel', {
+        needs: { 상태: needs['상태'], 주문번호: needs['주문번호'] },
+      });
+    });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 취소해 주세요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }],
+    });
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.outcome).toBe('awaiting_confirm');
+    expect(second.state.cases[0].values['상태']).toMatchObject({
+      value: '결제완료',
+      source: 'api',
+    });
+  });
+
+  it('되물을 값이 없는데 필수 값이 모자라면 validation_failed 로 넘긴다', async () => {
+    const env = setup((input) => {
+      const cancel = (
+        input.procedures as { id: string; needs?: object }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const needs = cancel.needs as Record<
+        string,
+        { acquire: unknown[] } & Record<string, unknown>
+      >;
+      editProcedure(input, 'cancel', {
+        needs: {
+          ...needs,
+          주문번호: { ...needs['주문번호'], acquire: ['extract'] },
+        },
+      });
+    });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'validation_failed',
+      detail: { need: '주문번호', reason: 'no_ask_step' },
+    });
+  });
+
+  it('묻기 전에 조건을 풀 때 조회 입력이 기다리는 값까지 모아, 조회로만 얻는 값 대신 그 입력을 묻는다', async () => {
+    const env = setup((input) => {
+      const cancel = (
+        input.procedures as { id: string; needs?: object }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const needs = cancel.needs as Record<string, unknown>;
+      editProcedure(input, 'exchange', {
+        condition: { '==': [{ var: '상태' }, '결제완료'] },
+        unavailable: '결제완료 주문만 교환할 수 있습니다',
+        needs: { 상태: needs['상태'], 주문번호: needs['주문번호'] },
+      });
+      editProcedure(input, 'return', {
+        condition: { '==': [{ var: '상태' }, '배송완료'] },
+        unavailable: '배송완료 주문만 반품할 수 있습니다',
+        needs: { 상태: needs['상태'], 주문번호: needs['주문번호'] },
+      });
+    });
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환이나 반품 하고 싶어요'),
+    );
+
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].asking).toEqual({
+      needs: [{ need: '주문번호' }],
+    });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(0);
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.state.cases[0].path.map((step) => step.procedureId)).toEqual([
+      'exchange',
+    ]);
+    expect(second.state.cases[0].values['상태']).toMatchObject({
+      value: '결제완료',
+      source: 'api',
     });
   });
 });
