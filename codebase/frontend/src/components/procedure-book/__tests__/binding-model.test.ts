@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import type { Cafe24NodeExtras, MakeshopNodeExtras } from "@/lib/node-definitions/types";
 import {
+  choiceFromKey,
+  choiceKey,
   choiceValue,
+  expressionRows,
+  ownerMethods,
+  pickOwnerMethod,
   contractFieldNames,
   exampleListPaths,
   examplePaths,
@@ -350,5 +355,38 @@ describe("serviceIssues", () => {
       "binding.service:c",
     ]);
     expect(serviceIssues(undefined)).toEqual([]);
+  });
+});
+
+describe("값 식 옵션 키", () => {
+  it("choiceKey 와 choiceFromKey 는 서로의 역함수다", () => {
+    for (const choice of [{ mode: "none" }, { mode: "input", field: "주문번호" }, { mode: "principal" }, { mode: "literal", text: "x" }] as const) {
+      expect(choiceFromKey(choiceKey(choice), "x")).toEqual(choice);
+    }
+  });
+});
+
+describe("expressionRows", () => {
+  it("알려진 이름 뒤에 모르는 키를 모르는 행으로 붙인다", () => {
+    const rows = expressionRows(["a"], { b: { c: 1 }, a: "$input.x" }, () => true);
+    expect(rows.map((row) => [row.name, row.known, row.mapped, row.structured])).toEqual([
+      ["a", true, true, false],
+      ["b", false, true, true],
+    ]);
+  });
+});
+
+describe("소유자 확인 방법", () => {
+  it("MakeShop 은 후보가 없고 쓰기 계약은 사전 조회만 있다", () => {
+    expect(ownerMethods("makeshop", true, "")).toEqual([]);
+    expect(ownerMethods("cafe24", true, "")).toEqual(["path", "check"]);
+    expect(ownerMethods("cafe24", false, "")).toEqual(["check"]);
+    expect(ownerMethods("cafe24", false, "path")).toEqual(["path", "check"]);
+  });
+
+  it("방법을 바꾸면 owner 를 새로 시작하고 고르지 않으면 지운다", () => {
+    expect(pickOwnerMethod({ owner: { path: "a.b" } }, "path")).toEqual({ owner: { path: "a.b" } });
+    expect(pickOwnerMethod({ owner: { path: "a.b" } }, "check")).toEqual({ owner: { check: "" } });
+    expect(pickOwnerMethod({ service: "cafe24", owner: { check: "x" } }, "")).toEqual({ service: "cafe24" });
   });
 });

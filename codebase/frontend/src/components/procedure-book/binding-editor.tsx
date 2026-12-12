@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
@@ -11,24 +9,16 @@ import { useLocale, useT } from "@/lib/i18n";
 import { readCafe24Extras, resolveCafe24OperationLabel } from "@/lib/node-definitions/cafe24-extras";
 import { readMakeshopExtras, resolveMakeshopOperationLabel } from "@/lib/node-definitions/makeshop-extras";
 import { useNodeDefinitionsStore } from "@/lib/node-definitions";
-import { collectionItems } from "./definition-edit";
 import { isRecord } from "./definition-model";
 import {
   BINDING_SERVICES,
-  HTTP_METHODS,
   contractFieldNames,
-  exampleListPaths,
-  examplePaths,
   filterOperationGroups,
   findOperation,
   issuesAt,
   mappingRows,
   operationGroups,
-  ownerCheckParams,
-  pathPlaceholders,
   putKey,
-  rowItemPaths,
-  rowsFieldCandidates,
   serviceIssues,
   setParam,
   switchOperation,
@@ -36,12 +26,13 @@ import {
   type Binding,
   type BindingOperation,
   type BindingService,
-  type MappingRow,
   type OperationGroup,
 } from "./binding-model";
-import { BindingSection, IssueNotes, ParamMappingRows, ResponsePathField } from "./binding-fields";
-import { FieldRow, IdSelectField, JsonField, TextField } from "./form-fields";
-import { ownerCheckToolOptions } from "./id-candidates";
+import { BindingSection, IssueNotes, ParamMappingRows } from "./binding-fields";
+import { HttpRequest } from "./binding-http";
+import { OutputMapping } from "./binding-output";
+import { OwnerCheck } from "./binding-owner";
+import { FieldRow } from "./form-fields";
 import { useFieldLabels } from "./editor-parts";
 
 /**
@@ -312,379 +303,5 @@ function OperationParams({
         onChange={(name, value) => onChange(setParam(params, name, value))}
       />
     </>
-  );
-}
-
-function plainRecord(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
-
-/** 값 식 행. `names` 는 늘 보일 이름이고 `values` 에만 있는 키는 모르는 행으로 뒤에 붙인다. */
-function expressionRows(names: readonly string[], values: unknown, required: (name: string) => boolean, pathInput = false): MappingRow[] {
-  const record = plainRecord(values);
-  const known = names.map<MappingRow>((name) => ({
-    name,
-    required: required(name),
-    pathInput,
-    structured: false,
-    known: true,
-    mapped: Object.hasOwn(record, name),
-    value: record[name],
-  }));
-  const extra = Object.keys(record)
-    .filter((key) => !names.includes(key))
-    .map<MappingRow>((key) => ({
-      name: key,
-      required: false,
-      pathInput: false,
-      structured: typeof record[key] === "object" && record[key] !== null,
-      known: false,
-      mapped: true,
-      value: record[key],
-    }));
-  return [...known, ...extra];
-}
-
-/** HTTP 요청 칸. 메서드 · 경로 템플릿 · 경로 값 · 쿼리 값 · 본문 · 응답 예시다. */
-function HttpRequest({
-  binding,
-  inputFields,
-  issues,
-  onChange,
-}: {
-  binding: Binding;
-  inputFields: readonly string[];
-  issues: readonly ProcedureBookCheckIssue[] | undefined;
-  onChange: (binding: Binding) => void;
-}) {
-  const t = useT();
-  const [queryName, setQueryName] = useState("");
-  const params = plainRecord(binding.params);
-  const method = typeof binding.method === "string" ? binding.method : "";
-  const setPart = (part: "path" | "query" | "body", value: unknown) => onChange(putKey(binding, "params", putKey(params, part, value)));
-  const placeholders = pathPlaceholders(binding.path);
-  const pathRows = expressionRows(placeholders, params.path, () => true, true);
-  // 쿼리 행은 매핑을 빼도 이름을 남길 곳이 없어 적힌 키만 보인다. 새 이름은 아래 칸으로 더한다.
-  const queryRows = expressionRows(Object.keys(plainRecord(params.query)), params.query, () => false);
-  const showBody = (method !== "GET" && method !== "HEAD") || params.body !== undefined;
-  const addQuery = () => {
-    const name = queryName.trim();
-    if (!name || Object.hasOwn(plainRecord(params.query), name)) return;
-    setPart("query", setParam(params.query, name, ""));
-    setQueryName("");
-  };
-
-  return (
-    <BindingSection title={t("procedureBooks.binding.httpRequest")} path="binding.params" issues={issues}>
-      <FieldRow label={t("procedureBooks.binding.httpMethod")} path="binding.method" notes={<IssueNotes issues={issuesAt(issues, "binding.method")} />}>
-        {(id, describedBy) => (
-          <NativeSelect
-            id={id}
-            aria-describedby={describedBy}
-            value={method}
-            onChange={(event) => onChange(putKey(binding, "method", event.target.value || undefined))}
-            className="w-32 font-mono text-xs"
-          >
-            {!HTTP_METHODS.some((item) => item === method) && <option value={method}>{method || "—"}</option>}
-            {HTTP_METHODS.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </FieldRow>
-      <TextField
-        label={t("procedureBooks.binding.httpPath")}
-        path="binding.path"
-        value={binding.path}
-        mono
-        hint={t("procedureBooks.binding.httpPathHint")}
-        onChange={(value) => onChange(putKey(binding, "path", value === "" ? undefined : value))}
-        notes={<IssueNotes issues={issuesAt(issues, "binding.path")} />}
-      />
-      <BindingSection title={t("procedureBooks.binding.httpPathParams")} path="binding.params.path" issues={issues}>
-        {pathRows.length === 0 && <p className="px-1 text-xs text-[hsl(var(--muted-foreground))]">{t("procedureBooks.binding.httpPathParamsNone")}</p>}
-        <ParamMappingRows
-          rows={pathRows}
-          basePath="binding.params.path"
-          inputFields={inputFields}
-          allowPrincipal
-          issues={issues}
-          onChange={(name, value) => setPart("path", setParam(params.path, name, value))}
-        />
-      </BindingSection>
-      <BindingSection title={t("procedureBooks.binding.httpQuery")} path="binding.params.query" issues={issues}>
-        <ParamMappingRows
-          rows={queryRows}
-          basePath="binding.params.query"
-          inputFields={inputFields}
-          allowPrincipal
-          issues={issues}
-          onChange={(name, value) => setPart("query", setParam(params.query, name, value))}
-        />
-        <div className="flex items-center gap-1.5 px-1">
-          <Input
-            aria-label={t("procedureBooks.binding.httpQueryName")}
-            placeholder={t("procedureBooks.binding.httpQueryName")}
-            value={queryName}
-            onChange={(event) => setQueryName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addQuery();
-              }
-            }}
-            className="h-8 w-48 font-mono text-xs"
-          />
-          <Button type="button" variant="outline" size="sm" onClick={addQuery} disabled={queryName.trim() === ""}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            {t("procedureBooks.binding.httpAddQuery")}
-          </Button>
-        </div>
-      </BindingSection>
-      {showBody && (
-        <JsonField
-          label={t("procedureBooks.binding.httpBody")}
-          path="binding.params.body"
-          value={params.body}
-          hint={t("procedureBooks.binding.httpBodyHint")}
-          onChange={(value) => setPart("body", value)}
-          notes={<IssueNotes issues={issuesAt(issues, "binding.params.body")} />}
-        />
-      )}
-      <JsonField
-        label={t("procedureBooks.binding.responseExample")}
-        path="binding.responseExample"
-        value={binding.responseExample}
-        required
-        rows={6}
-        hint={t("procedureBooks.binding.responseExampleHint")}
-        onChange={(value) => onChange(putKey(binding, "responseExample", value))}
-        notes={<IssueNotes issues={issuesAt(issues, "binding.responseExample")} />}
-      />
-    </BindingSection>
-  );
-}
-
-/** 응답 경로 후보. Cafe24 는 응답 필드 목록, HTTP 는 응답 예시에서 뽑고 MakeShop 은 1단계에 없다. */
-function pathCandidates(binding: Binding, operation: BindingOperation | undefined) {
-  const rowsPath = typeof plainRecord(binding.rows).path === "string" ? (plainRecord(binding.rows).path as string) : "";
-  if (binding.service === "http") {
-    const example = binding.responseExample;
-    return { output: examplePaths(example), rowsPath: exampleListPaths(example), rowItem: rowItemPaths(example, rowsPath) };
-  }
-  const fields = operation?.responseFields ?? [];
-  return { output: [...fields], rowsPath: [...fields], rowItem: rowsFieldCandidates(fields, rowsPath) };
-}
-
-/** 출력 매핑 · 목록 매핑. 계약의 출력 · 행 필드마다 응답 경로를 적는다. */
-function OutputMapping({
-  tool,
-  binding,
-  operation,
-  issues,
-  onChange,
-}: {
-  tool: Record<string, unknown>;
-  binding: Binding;
-  operation: BindingOperation | undefined;
-  issues: readonly ProcedureBookCheckIssue[] | undefined;
-  onChange: (binding: Binding) => void;
-}) {
-  const t = useT();
-  const candidates = pathCandidates(binding, operation);
-  const output = plainRecord(binding.output);
-  const outputNames = contractFieldNames(tool.output);
-  const outputExtra = Object.keys(output).filter((key) => !outputNames.includes(key));
-  const rows = isRecord(binding.rows) ? binding.rows : undefined;
-  const rowNames = contractFieldNames(tool.rows);
-  const rowFields = plainRecord(rows?.fields);
-  const rowExtra = Object.keys(rowFields).filter((key) => !rowNames.includes(key));
-  const showRows = rowNames.length > 0 || rows !== undefined;
-  const setOutput = (name: string, value: string) => onChange(putKey(binding, "output", setParam(output, name, value === "" ? undefined : value)));
-  const setRows = (next: Record<string, unknown>) => onChange(putKey(binding, "rows", next));
-
-  return (
-    <BindingSection title={t("procedureBooks.binding.output")} path="binding.output" hint={t("procedureBooks.binding.outputHint")} issues={issues}>
-      {outputNames.length === 0 && outputExtra.length === 0 && !showRows && (
-        <p className="px-1 text-xs text-[hsl(var(--muted-foreground))]">{t("procedureBooks.binding.outputNone")}</p>
-      )}
-      {[...outputNames, ...outputExtra].map((name) => (
-        <ResponsePathField
-          key={name}
-          label={<FieldName name={name} unknown={!outputNames.includes(name)} unknownLabel={t("procedureBooks.binding.unknownOutput")} />}
-          path={`binding.output.${name}`}
-          value={output[name]}
-          candidates={candidates.output}
-          issues={issues}
-          onChange={(value) => setOutput(name, value)}
-        />
-      ))}
-      {showRows && (
-        <>
-          <ResponsePathField
-            label={t("procedureBooks.binding.rowsPath")}
-            path="binding.rows.path"
-            value={rows?.path}
-            candidates={candidates.rowsPath}
-            issues={issues}
-            onChange={(value) => setRows({ ...(rows ?? {}), path: value })}
-            extra={<span className="text-xs text-[hsl(var(--muted-foreground))]">{t("procedureBooks.binding.rowsPathHint")}</span>}
-          />
-          {[...rowNames, ...rowExtra].map((name) => (
-            <ResponsePathField
-              key={name}
-              label={
-                <FieldName
-                  name={t("procedureBooks.binding.rowsFieldOf", { field: name })}
-                  unknown={!rowNames.includes(name)}
-                  unknownLabel={t("procedureBooks.binding.unknownOutput")}
-                />
-              }
-              path={`binding.rows.fields.${name}`}
-              value={rowFields[name]}
-              candidates={candidates.rowItem}
-              issues={issues}
-              onChange={(value) =>
-                setRows({ path: typeof rows?.path === "string" ? rows.path : "", fields: setParam(rowFields, name, value === "" ? undefined : value) })
-              }
-            />
-          ))}
-        </>
-      )}
-    </BindingSection>
-  );
-}
-
-function FieldName({ name, unknown, unknownLabel }: { name: string; unknown: boolean; unknownLabel: string }) {
-  return (
-    <span className="flex flex-wrap items-center gap-1">
-      <span className="font-mono text-[hsl(var(--foreground))]">{name}</span>
-      {unknown && <Badge variant="destructive">{unknownLabel}</Badge>}
-    </span>
-  );
-}
-
-type OwnerMethod = "path" | "check";
-
-/**
- * 소유자 확인. `access: owner` 계약이거나 이미 `owner` 가 적힌 바인딩에 보인다. 응답 경로는 읽기 계약만 고를 수
- * 있고(이미 적힌 경우는 그대로 보이고 승인 검증이 오류로 알린다), MakeShop 은 1단계에 쓸 수 없어 빼는 것만 된다.
- */
-function OwnerCheck({
-  definition,
-  tool,
-  binding,
-  service,
-  operation,
-  inputFields,
-  issues,
-  onChange,
-}: {
-  definition: ProcedureBookDefinition;
-  tool: Record<string, unknown>;
-  binding: Binding;
-  service: BindingService;
-  operation: BindingOperation | undefined;
-  inputFields: readonly string[];
-  issues: readonly ProcedureBookCheckIssue[] | undefined;
-  onChange: (binding: Binding) => void;
-}) {
-  const t = useT();
-  const owner = isRecord(binding.owner) ? binding.owner : undefined;
-  if (tool.access !== "owner" && !owner) return null;
-  const selfId = typeof tool.id === "string" ? tool.id : "";
-  const isRead = tool.type === "read";
-  const method: OwnerMethod | "" = owner?.check !== undefined ? "check" : owner?.path !== undefined ? "path" : "";
-  const makeshop = service === "makeshop";
-  const methods: OwnerMethod[] = makeshop ? [] : isRead ? ["path", "check"] : ["check"];
-  if (method && !methods.includes(method)) methods.unshift(method);
-  const candidates = pathCandidates(binding, operation);
-  const rowsPresent = isRecord(binding.rows);
-  const checkTool = typeof owner?.check === "string" ? collectionItems(definition, "tools").find((item) => item.id === owner.check) : undefined;
-  const checkInputs = contractFieldNames(checkTool?.input);
-  const checkRequired = (name: string) => {
-    const field = isRecord(checkTool?.input) ? checkTool.input[name] : undefined;
-    return !(isRecord(field) && field.optional === true);
-  };
-
-  const pick = (next: string) => {
-    if (next === "path") onChange(putKey(binding, "owner", { path: typeof owner?.path === "string" ? owner.path : "" }));
-    else if (next === "check") onChange(putKey(binding, "owner", { check: "" }));
-    else onChange(putKey(binding, "owner", undefined));
-  };
-
-  return (
-    <BindingSection
-      title={t("procedureBooks.binding.owner")}
-      path="binding.owner"
-      hint={makeshop ? t("procedureBooks.binding.ownerMakeshop") : isRead ? undefined : t("procedureBooks.binding.ownerWriteHint")}
-      issues={issues}
-    >
-      <FieldRow label={t("procedureBooks.binding.ownerMethod")} path="binding.owner.method">
-        {(id, describedBy) => (
-          <NativeSelect
-            id={id}
-            aria-describedby={describedBy}
-            value={method}
-            onChange={(event) => pick(event.target.value)}
-            className="w-48 text-xs"
-          >
-            <option value="">{t("procedureBooks.binding.none")}</option>
-            {methods.map((item) => (
-              <option key={item} value={item}>
-                {item === "path" ? t("procedureBooks.binding.ownerByPath") : t("procedureBooks.binding.ownerByCheck")}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-      </FieldRow>
-      {method === "path" && (
-        <ResponsePathField
-          label={t("procedureBooks.binding.ownerPath")}
-          path="binding.owner.path"
-          value={owner?.path}
-          candidates={rowsPresent ? candidates.rowItem : candidates.output}
-          issues={issues}
-          onChange={(value) => onChange(putKey(binding, "owner", { ...owner, path: value }))}
-        />
-      )}
-      {method === "check" && (
-        <>
-          <IdSelectField
-            label={t("procedureBooks.binding.ownerCheck")}
-            path="binding.owner.check"
-            value={owner?.check}
-            options={ownerCheckToolOptions(definition, selfId)}
-            allowEmpty
-            notes={<IssueNotes issues={issuesAt(issues, "binding.owner.check")} />}
-            onChange={(next) => {
-              const target = collectionItems(definition, "tools").find((item) => item.id === next);
-              onChange(
-                putKey(binding, "owner", {
-                  check: next ?? "",
-                  params: ownerCheckParams(owner?.params, contractFieldNames(target?.input), inputFields),
-                }),
-              );
-            }}
-          />
-          {checkTool && checkInputs.length === 0 && (
-            <p className="px-1 text-xs text-[hsl(var(--muted-foreground))]">{t("procedureBooks.binding.ownerCheckNoInputs")}</p>
-          )}
-          <BindingSection title={t("procedureBooks.binding.params")} path="binding.owner.params" issues={issues}>
-            <ParamMappingRows
-              rows={expressionRows(checkInputs, owner?.params, checkRequired)}
-              basePath="binding.owner.params"
-              inputFields={inputFields}
-              allowPrincipal={false}
-              allowLiteral={false}
-              issues={issues}
-              onChange={(name, value) => onChange(putKey(binding, "owner", { ...owner, params: setParam(owner?.params, name, value) }))}
-            />
-          </BindingSection>
-        </>
-      )}
-    </BindingSection>
   );
 }

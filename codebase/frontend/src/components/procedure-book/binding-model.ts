@@ -4,6 +4,7 @@ import type {
   Cafe24OperationField,
   MakeshopNodeExtras,
 } from "@/lib/node-definitions/types";
+import { isRecord } from "./definition-model";
 
 /**
  * 바인딩 편집기의 순수 로직(CLE-SOP-BOOK-UI 「바인딩 편집기」, 형식은 CLE-SOP-BOOK-SCHEMA 「바인딩」).
@@ -19,6 +20,8 @@ export const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as
 
 export const INPUT_PREFIX = "$input.";
 export const PRINCIPAL_VALUE = "$principal.userId";
+
+const SERVICE_LIMIT_CODES = new Set(["binding-owner-service", "binding-write-service"]);
 
 export type OperationFieldType = Cafe24OperationField["type"];
 
@@ -123,8 +126,14 @@ export interface MappingRow {
   value: unknown;
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/** 순수 객체면 그대로, 아니면 빈 객체. */
+export function plainRecord(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
+}
+
+/** `params` 에는 있지만 알려진 이름에는 없는 키의 행. 지우지 않고 모르는 행으로 남긴다. */
+function unknownRow(key: string, value: unknown): MappingRow {
+  return { name: key, required: false, pathInput: false, structured: isStructuredValue(value), known: false, mapped: true, value };
 }
 
 function isStructuredValue(value: unknown): boolean {
@@ -136,7 +145,7 @@ function isStructuredValue(value: unknown): boolean {
  * operation 에 없는 키는 지우지 않고 끝에 모르는 행으로 남긴다.
  */
 export function mappingRows(operation: BindingOperation | undefined, params: unknown): MappingRow[] {
-  const values = isPlainRecord(params) ? params : {};
+  const values = isRecord(params) ? params : {};
   const fields = operation?.fields ?? [];
   const required = new Set(operation?.requiredFields ?? []);
   const rows = fields.map<MappingRow>((field) => ({
@@ -156,16 +165,26 @@ export function mappingRows(operation: BindingOperation | undefined, params: unk
   const names = new Set(fields.map((field) => field.name));
   const unknown = Object.entries(values)
     .filter(([key]) => !names.has(key))
-    .map<MappingRow>(([key, value]) => ({
-      name: key,
-      required: false,
-      pathInput: false,
-      structured: isStructuredValue(value),
-      known: false,
-      mapped: true,
-      value,
-    }));
+    .map(([key, value]) => unknownRow(key, value));
   return [...first, ...rest, ...unknown];
+}
+
+/** 값 식 행. `names` 는 늘 보일 이름이고 `values` 에만 있는 키는 모르는 행으로 뒤에 붙인다. */
+export function expressionRows(names: readonly string[], values: unknown, required: (name: string) => boolean, pathInput = false): MappingRow[] {
+  const record = plainRecord(values);
+  const known = names.map<MappingRow>((name) => ({
+    name,
+    required: required(name),
+    pathInput,
+    structured: false,
+    known: true,
+    mapped: Object.hasOwn(record, name),
+    value: record[name],
+  }));
+  const extra = Object.keys(record)
+    .filter((key) => !names.includes(key))
+    .map((key) => unknownRow(key, record[key]));
+  return [...known, ...extra];
 }
 
 // ── 값 식 ──
@@ -186,6 +205,32 @@ export function readValue(value: unknown): ValueChoice {
   }
   if (value.startsWith("$$")) return { mode: "literal", text: value.slice(1) };
   return { mode: "literal", text: value };
+}
+
+const OPTION_INPUT_PREFIX = "input:";
+const OPTION_PRINCIPAL = "principal";
+const OPTION_LITERAL = "literal";
+
+/** 값 식 칸의 `<select>` 옵션 값. `choiceFromKey` 의 역변환이다. */
+export function choiceKey(choice: ValueChoice): string {
+  switch (choice.mode) {
+    case "none":
+      return "";
+    case "input":
+      return `${OPTION_INPUT_PREFIX}${choice.field}`;
+    case "principal":
+      return OPTION_PRINCIPAL;
+    case "literal":
+      return OPTION_LITERAL;
+  }
+}
+
+/** 옵션 값에서 고른 값 식을 읽는다. 「직접 입력」의 처음 글자는 `literalText` 로 정한다. */
+export function choiceFromKey(key: string, literalText: string): ValueChoice {
+  if (key === "") return { mode: "none" };
+  if (key === OPTION_PRINCIPAL) return { mode: "principal" };
+  if (key === OPTION_LITERAL) return { mode: "literal", text: literalText };
+  return { mode: "input", field: key.slice(OPTION_INPUT_PREFIX.length) };
 }
 
 /**
@@ -211,7 +256,7 @@ export function choiceValue(choice: ValueChoice, type: OperationFieldType | unde
 
 /** `params` 의 키 하나를 바꾼 새 객체. 값이 `undefined` 면 키를 지운다. */
 export function setParam(params: unknown, key: string, value: unknown): Record<string, unknown> {
-  const next = { ...(isPlainRecord(params) ? params : {}) };
+  const next = { ...(isRecord(params) ? params : {}) };
   if (value === undefined) delete next[key];
   else next[key] = value;
   return next;
@@ -238,7 +283,7 @@ function collectPaths(value: unknown, base: string, out: string[]): void {
     collectPaths(value[0], first, out);
     return;
   }
-  if (!isPlainRecord(value)) return;
+  if (!isRecord(value)) return;
   for (const [key, item] of Object.entries(value)) {
     const path = joinKey(base, key);
     out.push(path);
@@ -263,7 +308,7 @@ function readPath(root: unknown, path: string): unknown {
     const match = SEGMENT.exec(segment);
     if (!match) return undefined;
     const [, key, indexes] = match;
-    if (key) current = isPlainRecord(current) ? current[key] : undefined;
+    if (key) current = isRecord(current) ? current[key] : undefined;
     for (const index of indexes.matchAll(/\[(\d+)\]/g)) {
       current = Array.isArray(current) ? current[Number(index[1])] : undefined;
     }
@@ -335,14 +380,12 @@ export function serviceIssues(issues: readonly ProcedureBookCheckIssue[] | undef
   );
 }
 
-const SERVICE_LIMIT_CODES = new Set(["binding-owner-service", "binding-write-service"]);
-
 // ── 바인딩 고치기 ──
 
 export type Binding = Record<string, unknown>;
 
 function isEmptyRecord(value: unknown): boolean {
-  return isPlainRecord(value) && Object.keys(value).length === 0;
+  return isRecord(value) && Object.keys(value).length === 0;
 }
 
 /** 바인딩의 키 하나를 바꾼 새 객체. `undefined` 나 빈 객체면 키를 지운다. 빈 문자열은 남긴다(빈 응답 경로는 본문 전체다). */
@@ -366,7 +409,7 @@ export function switchService(binding: Binding | undefined, service: BindingServ
 
 /** operation 을 바꾼다. 새 operation 에도 있는 입력의 매핑은 남기고 나머지는 지운다. */
 export function switchOperation(binding: Binding, operation: BindingOperation | undefined, id: string | undefined): Binding {
-  const params = isPlainRecord(binding.params) ? binding.params : {};
+  const params = isRecord(binding.params) ? binding.params : {};
   const names = new Set(operation?.fields.map((field) => field.name) ?? []);
   const kept = Object.fromEntries(Object.entries(params).filter(([key]) => names.has(key)));
   return putKey(putKey(binding, "operation", id), "params", kept);
@@ -377,7 +420,7 @@ export function switchOperation(binding: Binding, operation: BindingOperation | 
  * 같은 이름의 입력이 있으면 `$input.<이름>` 으로 채운다.
  */
 export function ownerCheckParams(previous: unknown, checkInputs: readonly string[], contractInputs: readonly string[]): Record<string, unknown> {
-  const old = isPlainRecord(previous) ? previous : {};
+  const old = isRecord(previous) ? previous : {};
   const next: Record<string, unknown> = {};
   for (const name of checkInputs) {
     if (Object.hasOwn(old, name)) next[name] = old[name];
@@ -388,5 +431,34 @@ export function ownerCheckParams(previous: unknown, checkInputs: readonly string
 
 /** 계약의 필드 이름(`input` · `output` · `rows` 의 키). */
 export function contractFieldNames(value: unknown): string[] {
-  return isPlainRecord(value) ? Object.keys(value) : [];
+  return isRecord(value) ? Object.keys(value) : [];
+}
+
+/** 응답 경로 후보. Cafe24 는 응답 필드 목록, HTTP 는 응답 예시에서 뽑고 MakeShop 은 1단계에 없다. */
+export function pathCandidates(binding: Binding, operation: BindingOperation | undefined) {
+  const rowsPathValue = plainRecord(binding.rows).path;
+  const rowsPath = typeof rowsPathValue === "string" ? rowsPathValue : "";
+  if (binding.service === "http") {
+    const example = binding.responseExample;
+    return { output: examplePaths(example), rowsPath: exampleListPaths(example), rowItem: rowItemPaths(example, rowsPath) };
+  }
+  const fields = operation?.responseFields ?? [];
+  return { output: [...fields], rowsPath: [...fields], rowItem: rowsFieldCandidates(fields, rowsPath) };
+}
+
+export type OwnerMethod = "path" | "check";
+
+/** 소유자 확인 방법 후보. MakeShop 은 고를 수 없고 쓰기 계약은 사전 조회뿐이다. 이미 적힌 방법은 늘 남긴다. */
+export function ownerMethods(service: BindingService, isRead: boolean, current: OwnerMethod | ""): OwnerMethod[] {
+  const methods: OwnerMethod[] = service === "makeshop" ? [] : isRead ? ["path", "check"] : ["check"];
+  if (current && !methods.includes(current)) methods.unshift(current);
+  return methods;
+}
+
+/** 소유자 확인 방법을 바꾼 바인딩. 같은 방법으로 바꾸면 적힌 경로를 지키고 아니면 새로 시작한다. */
+export function pickOwnerMethod(binding: Binding, next: string): Binding {
+  const owner = isRecord(binding.owner) ? binding.owner : undefined;
+  if (next === "path") return putKey(binding, "owner", { path: typeof owner?.path === "string" ? owner.path : "" });
+  if (next === "check") return putKey(binding, "owner", { check: "" });
+  return putKey(binding, "owner", undefined);
 }

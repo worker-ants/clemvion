@@ -6,7 +6,7 @@ import { mockAuth, PAGE_READY_TIMEOUT, USER, WORKSPACE } from "../helpers/mock-a
  * 오류가 사라진다 (CLE-SOP-BOOK-UI 「바인딩 편집기」).
  *
  * operation 목록은 노드 정의 API 의 Cafe24 부가 정보에서 온다. 백엔드 응답은 상태를 가진 mock 이고, 검증은
- * 서버 「바인딩 검사」처럼 operation · 필수 입력 · 쓰기 계약의 사전 조회가 비었으면 그 경로로 오류를 낸다.
+ * 저장한 바인딩이 기대 바인딩과 같아질 때까지 고정된 오류를 돌려준다(편집기 배선만 본다. 서버 규칙은 backend 테스트가 본다).
  */
 
 const BOOK_ID = "33333333-3333-4333-8333-333333333333";
@@ -135,23 +135,43 @@ function detail(state: State) {
   };
 }
 
-/** 반품 계약 바인딩만 본다. 경로와 문구는 서버 바인딩 검사를 따른다. */
+/** 편집을 마친 반품 계약의 바인딩. 이 값으로 저장되면 검증 오류가 없다. */
+const EXPECTED_BINDING = {
+  service: "cafe24",
+  operation: "returnrequests_create",
+  params: { order_id: "$input.주문번호", items: [{ order_item_code: "$input.품목코드", quantity: 1 }] },
+  owner: { check: "orders.get", params: { 주문번호: "$input.주문번호" } },
+};
+
+/**
+ * 서버 바인딩 검사의 응답을 흉내 낸다. 규칙은 다시 구현하지 않고(규칙은 backend `procedure-book-check-bindings.spec.ts` 가
+ * 본다), 저장된 바인딩이 EXPECTED_BINDING 과 같아질 때까지 고정된 오류 목록을 돌려준다. 이 e2e 는 편집기가 그 바인딩을
+ * 만들고 오류가 칸 아래에 붙었다가 사라지는 배선만 본다.
+ */
 function check(definition: Definition) {
   const tool = definition.tools.find((item) => item.id === RETURN_TOOL);
-  const binding = tool?.binding ?? {};
-  const issue = (path: string, message: string) => ({ severity: "error", code: "binding-test", kind: "tool", target: RETURN_TOOL, path, message });
-  const issues = [];
-  const operation = binding.operation as keyof typeof OPERATION_FIELDS | undefined;
-  if (!operation) {
-    issues.push(issue("binding.operation", "operation 이 없습니다"));
-  } else {
-    const params = (binding.params ?? {}) as Record<string, unknown>;
-    const missing = OPERATION_FIELDS[operation].filter((field) => field.required && !(field.name in params)).map((field) => field.name);
-    if (missing.length > 0) issues.push(issue("binding.params", `매핑하지 않은 필수 입력: ${missing.join(", ")}`));
+  if (JSON.stringify(sortKeys(tool?.binding)) === JSON.stringify(sortKeys(EXPECTED_BINDING))) {
+    return { ok: true, errorCount: 0, warningCount: 0, issues: [] };
   }
-  const owner = binding.owner as { check?: string } | undefined;
-  if (!owner?.check) issues.push(issue("binding.owner", "상태를 바꾸는 소유자 확인 계약은 owner.check 로 사전 조회해야 합니다"));
-  return { ok: issues.length === 0, errorCount: issues.length, warningCount: 0, issues };
+  const issue = (path: string, message: string) => ({ severity: "error", code: "binding-test", kind: "tool", target: RETURN_TOOL, path, message });
+  const issues = [
+    issue("binding.operation", "operation 이 없습니다"),
+    issue("binding.owner", "상태를 바꾸는 소유자 확인 계약은 owner.check 로 사전 조회해야 합니다"),
+  ];
+  return { ok: false, errorCount: issues.length, warningCount: 0, issues };
+}
+
+/** 키 순서와 상관없이 비교하려고 객체 키를 정렬한다. */
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, sortKeys(item)]),
+    );
+  }
+  return value;
 }
 
 async function mockBackend(page: Page, state: State) {
@@ -222,11 +242,6 @@ test.describe("절차집 바인딩 편집기", () => {
 
     expect(state.patchBodies).toHaveLength(1);
     const saved = state.patchBodies[0].definition.tools.find((tool) => tool.id === RETURN_TOOL);
-    expect(saved?.binding).toEqual({
-      service: "cafe24",
-      operation: "returnrequests_create",
-      params: { order_id: "$input.주문번호", items: [{ order_item_code: "$input.품목코드", quantity: 1 }] },
-      owner: { check: "orders.get", params: { 주문번호: "$input.주문번호" } },
-    });
+    expect(saved?.binding).toEqual(EXPECTED_BINDING);
   });
 });

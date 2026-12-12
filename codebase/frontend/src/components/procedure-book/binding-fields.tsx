@@ -8,13 +8,14 @@ import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils/cn";
 import {
+  choiceFromKey,
+  choiceKey,
   choiceValue,
   issuesAt,
   isKnownPath,
   readValue,
   type MappingRow,
   type OperationFieldType,
-  type ValueChoice,
 } from "./binding-model";
 import { FieldRow, JsonField } from "./form-fields";
 
@@ -83,23 +84,6 @@ export function BindingSection({
       {children}
     </div>
   );
-}
-
-const INPUT_KEY = "input:";
-const PRINCIPAL_KEY = "principal";
-const LITERAL_KEY = "literal";
-
-function choiceKey(choice: ValueChoice): string {
-  switch (choice.mode) {
-    case "none":
-      return "";
-    case "input":
-      return `${INPUT_KEY}${choice.field}`;
-    case "principal":
-      return PRINCIPAL_KEY;
-    case "literal":
-      return LITERAL_KEY;
-  }
 }
 
 /** 「직접 입력」을 처음 고를 때의 리터럴. 선택형 필드는 첫 선택지다. */
@@ -218,10 +202,8 @@ export function ValueExpressionInput({
   const invalid = missingInput || blockedPrincipal;
 
   const pick = (next: string) => {
-    if (next === "") onChange(undefined);
-    else if (next === PRINCIPAL_KEY) onChange(choiceValue({ mode: "principal" }, type));
-    else if (next === LITERAL_KEY) onChange(choiceValue({ mode: "literal", text: initialLiteral(type, enumValues) }, type));
-    else onChange(choiceValue({ mode: "input", field: next.slice(INPUT_KEY.length) }, type));
+    const picked = choiceFromKey(next, initialLiteral(type, enumValues));
+    onChange(picked.mode === "none" ? undefined : choiceValue(picked, type));
   };
 
   return (
@@ -240,16 +222,16 @@ export function ValueExpressionInput({
           <option value={key}>{t("procedureBooks.binding.valueInputMissing", { field: choice.field })}</option>
         )}
         {inputFields.map((name) => (
-          <option key={name} value={`${INPUT_KEY}${name}`}>
+          <option key={name} value={choiceKey({ mode: "input", field: name })}>
             {t("procedureBooks.binding.valueInput", { field: name })}
           </option>
         ))}
         {(allowPrincipal || blockedPrincipal) && (
-          <option value={PRINCIPAL_KEY}>
+          <option value={choiceKey({ mode: "principal" })}>
             {blockedPrincipal ? t("procedureBooks.binding.valuePrincipalBlocked") : t("procedureBooks.binding.valuePrincipal")}
           </option>
         )}
-        {(allowLiteral || choice.mode === "literal") && <option value={LITERAL_KEY}>{t("procedureBooks.binding.valueLiteral")}</option>}
+        {(allowLiteral || choice.mode === "literal") && <option value={choiceKey({ mode: "literal", text: "" })}>{t("procedureBooks.binding.valueLiteral")}</option>}
       </NativeSelect>
       {choice.mode === "literal" && (
         <LiteralInput field={field} type={type} enumValues={enumValues} text={choice.text} onChange={onChange} />
