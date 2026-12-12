@@ -10,6 +10,7 @@ import {
   fakePorts,
   type FakePorts,
   testContext,
+  toolFail,
   toolOk,
 } from './__tests__/sop-fakes';
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
@@ -30,6 +31,22 @@ const SOCKS: Row = { code: 'ITEM-2', name: '양말', qty: 2 };
 /** 내부용 값이 새어 나갔는지 찾는 표지. 품목코드는 모두 이 글자로 시작한다. */
 const CODE_MARK = 'ITEM-';
 
+/** 주문 품목 목록 조회 계약. `code` 는 내부용 행 필드다. */
+const ITEMS_TOOL = {
+  id: 'orders.items',
+  type: 'read',
+  access: 'owner',
+  owner: { class: 'Order', via: '회원' },
+  requiredRoles: ['customer'],
+  input: { orderNo: { kind: 'string' } },
+  output: {},
+  rows: {
+    code: { kind: 'string', internal: true },
+    name: { kind: 'string' },
+    qty: { kind: 'number' },
+  },
+};
+
 interface Env {
   ports: FakePorts;
   /** 품목 목록 조회가 돌려줄 행. 턴 사이에 바꿔 「다시 부른 조회」가 다른 목록을 받게 한다. */
@@ -40,20 +57,7 @@ function setup(rows: Row[] = [SHIRT, SOCKS]): Env {
   const ports = fakePorts(
     runnerBook((input) => {
       const tools = input.tools as Record<string, unknown>[];
-      tools.push({
-        id: 'orders.items',
-        type: 'read',
-        access: 'owner',
-        owner: { class: 'Order', via: '회원' },
-        requiredRoles: ['customer'],
-        input: { orderNo: { kind: 'string' } },
-        output: {},
-        rows: {
-          code: { kind: 'string', internal: true },
-          name: { kind: 'string' },
-          qty: { kind: 'number' },
-        },
-      });
+      tools.push(ITEMS_TOOL);
       const cancelTool = tools.find((tool) => tool.id === 'orders.cancel')!;
       cancelTool.input = {
         orderNo: { kind: 'string' },
@@ -352,17 +356,102 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     );
 
     // 보여 준 목록의 둘째 행(양말)이 새 목록에서는 둘이라 어느 것인지 모른다. 그래서 보여 준 목록에서는 고르지 않는다.
-    // 그 뒤 획득 순서의 조회 단계가 새 목록에서 다시 고르는 것은 이 고침 밖의 동작이라 값을 단언하지 않는다.
-    expect(['ITEM-1', 'ITEM-2']).not.toContain(
-      second.state.cases[0].values['품목코드']?.value,
-    );
     expect(
       second.trace.some(
         (event) =>
           event.type === 'acquire' &&
+          event.data.field === '품목코드' &&
           event.data.reason === 'offered_row_missing',
       ),
     ).toBe(true);
+    // 어느 행도 정해지지 않았으니 지난 목록의 코드가 값으로 들어가지 않는다.
+    expect(['ITEM-1', 'ITEM-2']).not.toContain(
+      second.state.cases[0].values['품목코드']?.value,
+    );
+    expect(second.state.cases[0].values['품목코드']?.value).toBe('ITEM-3');
+    expect(second.outcome).toBe('awaiting_confirm');
+  });
+
+  describe('다시 부른 조회가 쓸 수 없는 응답을 주면 값을 정하지 않는다', () => {
+    async function askThenRetry(
+      env: Env,
+      change: () => void,
+    ): Promise<SopTurnResult> {
+      const first = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 취소해 주세요'),
+      );
+      expect(first.outcome).toBe('asking');
+      change();
+      return turn(env, checkpoint(first.state), message('양말이요'));
+    }
+
+    function expectBackToAsking(env: Env, second: SopTurnResult): void {
+      expect(second.outcome).toBe('asking');
+      expect(second.state.cases[0].values['품목코드']).toBeUndefined();
+      expectNoCodeLeak(env, second);
+    }
+
+    it('조회가 실패하면 값을 정하지 않는다', async () => {
+      const env = setup();
+      const second = await askThenRetry(env, () => {
+        env.ports.tools.handlers['orders.items'] = () =>
+          toolFail('unavailable', 'UPSTREAM_DOWN');
+      });
+      // 외부 조회 실패는 공통 규칙대로 상담원 연결로 이어진다. 값은 정해지지 않고 코드도 새지 않는다.
+      expect(second.outcome).toBe('handoff');
+      expect(second.state.cases[0].values['품목코드']).toBeUndefined();
+      expectNoCodeLeak(env, second);
+    });
+
+    it('응답에 rows 가 없으면 행을 찾지 못한 것으로 본다', async () => {
+      const env = setup();
+      const second = await askThenRetry(env, () => {
+        env.ports.tools.handlers['orders.items'] = () => toolOk({});
+      });
+      expectBackToAsking(env, second);
+      expect(
+        second.trace.some(
+          (event) =>
+            event.type === 'acquire' &&
+            event.data.reason === 'offered_row_missing',
+        ),
+      ).toBe(true);
+    });
+
+    it('목록이 보여 준 것보다 짧아져 같은 자리가 없고 일치하는 행도 없으면 고르지 않는다', async () => {
+      const env = setup();
+      const second = await askThenRetry(env, () => {
+        env.rows = [SHIRT];
+      });
+      expectBackToAsking(env, second);
+    });
+
+    it('보이는 필드에 null · 중첩 객체가 있어도 같은 행을 찾는다', async () => {
+      const env = setup([
+        { code: 'ITEM-1', name: '티셔츠', qty: null, meta: { size: 'M' } },
+        { code: 'ITEM-2', name: '양말', qty: null, meta: { size: 'F' } },
+      ]);
+      const first = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 취소해 주세요'),
+      );
+      env.rows = [
+        { meta: { size: 'F' }, qty: null, name: '양말', code: 'ITEM-2' },
+        { meta: { size: 'M' }, qty: null, name: '티셔츠', code: 'ITEM-1' },
+      ];
+      const second = await turn(
+        env,
+        checkpoint(first.state),
+        message('양말이요'),
+      );
+      expect(second.state.cases[0].values['품목코드']).toMatchObject({
+        value: 'ITEM-2',
+        internal: true,
+      });
+    });
   });
 
   it('보이는 필드를 pick 하면 다음 턴에 조회를 다시 부르지 않고 보여 준 행에서 읽는다', async () => {
@@ -370,20 +459,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     // 같은 계약에서 상품명을 pick 하는 필요 값으로 바꾼다.
     const book = runnerBook((input) => {
       const tools = input.tools as Record<string, unknown>[];
-      tools.push({
-        id: 'orders.items',
-        type: 'read',
-        access: 'owner',
-        owner: { class: 'Order', via: '회원' },
-        requiredRoles: ['customer'],
-        input: { orderNo: { kind: 'string' } },
-        output: {},
-        rows: {
-          code: { kind: 'string', internal: true },
-          name: { kind: 'string' },
-          qty: { kind: 'number' },
-        },
-      });
+      tools.push(ITEMS_TOOL);
       const cancel = (
         input.procedures as { id: string; needs?: Record<string, unknown> }[]
       ).find((procedure) => procedure.id === 'cancel')!;
