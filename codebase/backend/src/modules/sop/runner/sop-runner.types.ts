@@ -174,7 +174,7 @@ export interface SopCase {
   status: SopCaseStatus;
   counters: {
     reentries: number;
-    /** 지금 절차에서 필요 값마다 되물은 수. 절차를 옮기면 지운다. */
+    /** 지금 절차에서 필요 값마다 물은 수. 처음 묻기도 센다. 절차를 옮기면 지운다. */
     reasks: Record<string, number>;
     retries: number;
     /** 보류 action ID 를 만들 때 쓰는 순번 */

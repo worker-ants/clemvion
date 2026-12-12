@@ -70,19 +70,15 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 | `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 본다 |
 | `sop-golden.spec.ts` | 기록 재생 테스트 |
 
-### 첫 기록 전에 정할 것
+### 첫 기록 전에 고친 갈림
 
-아래 시나리오는 지금 runner 규칙으로는 모델과 상관없이 기대와 갈린다. 그대로 두면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 첫 기록은 `CLE-T-3K3KYV` 가 맡는다. 2026-12-11 에는 그때 갈리던 대본의 기대를 그대로 두고 runner 쪽을 고치기로 했다. 표의 시나리오는 그 고침 뒤에 드러난 것이라 대본과 runner 가운데 어느 쪽에 맞출지 아직 정하지 않았다.
+첫 기록은 `CLE-T-3K3KYV` 가 맡는다. 모델과 상관없이 기대와 갈리는 시나리오가 있으면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 2026-12-11 에 대본 기대는 그대로 두고 runner 를 고쳐 갈림을 없애기로 했다. 지금까지 알려진 갈림은 아래 표가 전부이고 모두 고쳤다. 고친 뒤 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 시나리오를 돌려 확인했다.
 
-| 시나리오 | 갈리는 곳 |
-| --- | --- |
-| `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 두 번째 턴(대본 턴 2)에서 `validation_failed` 로 넘기기를 기대한다. runner 는 처음 묻기를 세지 않고 같은 값을 2번 되물어도 받지 못해야 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). 그래서 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이다. 대본 기대와 한도 규칙 가운데 어느 쪽에 맞출지는 정하지 않았다 |
-
-위 시나리오는 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 돌려 확인했다. 함께 묻기 고침(`CLE-T-PP01FT`, 이 절의 마지막 문단) 전에는 턴 0 에서 넘겨져 이 갈림이 드러나지 않았다.
-
-역할 때문에 갈리던 `agent` · `choi` 대본 4개(`approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates`)는 픽스처 역할로 풀었다(`CLE-T-J21V12`, 아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다.
-
-`demo-2-two-intents` · `capacity-wait-across-turns` 는 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. `CLE-T-PP01FT` 가 runner 를 고쳐 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 같은 Task 에서 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모으게 했다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 두 고침 모두 가짜 LLM 으로 `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` 을 돌려 확인했다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다.
+| 고친 Task | 시나리오 | 고친 것 |
+| --- | --- | --- |
+| `CLE-T-J21V12` | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates` | `agent` · `choi` 대본이 역할 때문에 갈렸다. 픽스처 역할로 풀었다(아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다 |
+| `CLE-T-PP01FT` | `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` | 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 가 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모은다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다 |
+| `CLE-T-RZ058M` | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 대본 턴 2 에서 `validation_failed` 로 넘기기를 기대한다. 전에는 runner 가 처음 묻기를 세지 않아 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이었다. 지금은 처음 묻기도 세어 같은 값을 2번 물어도 받지 못하면 다음에 또 물어야 할 때 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). agent-demo runner 와 같은 때에 넘긴다. `sop-golden-harness.spec.ts` 의 「SOP 골든셋 되묻기 수」 가 이 대본을 가짜 LLM 으로 돌려 `failures` 가 비고 넘김이 일어나는지 단언한다 |
 
 ## 대본 변환
 

@@ -119,8 +119,8 @@ export async function acquireNeeds(
 }
 
 /**
- * 값을 함께 되묻는다. 되묻기 수는 값마다 센다. 한 값이라도 되묻기 한도만큼 되물었으면 수를 바꾸지 않고
- * `validation_failed` 로 넘긴다. 한 턴에 이미 물은 값은 다시 세지 않는다.
+ * 값을 함께 되묻는다. 되묻기 수는 값마다 세고 처음 묻기도 센다. 한 값이라도 되묻기 한도만큼 물었으면 또 묻지
+ * 않고 수를 바꾸지 않은 채 `validation_failed` 로 넘긴다. 한 턴에 이미 물은 값은 다시 세지 않는다.
  */
 function askFor(
   rt: SopTurnRuntime,
@@ -133,8 +133,12 @@ function askFor(
 }
 
 /**
- * 값마다 새 되묻기 수를 계산한다. 상태는 바꾸지 않는다. 한도에 닿은 값이 있으면 추적을 남기고 던지므로,
- * 던진 턴에는 어느 값의 수도 늘지 않는다("한도에 닿으면 수를 바꾸지 않는다"는 불변식).
+ * 값마다 새 되묻기 수를 계산한다. 수는 그 값을 물은 횟수다. 처음 묻기도 세고 실행기 `not_found` ·
+ * `invalid_input` 으로 버린 뒤 묻는 것도 같게 센다. 상태는 바꾸지 않는다. 한도에 닿은 값이 있으면 추적을 남기고
+ * 던지므로, 던진 턴에는 어느 값의 수도 늘지 않는다("한도에 닿으면 수를 바꾸지 않는다"는 불변식).
+ *
+ * 옛 체크포인트의 수(처음 묻기를 빼고 센 값)는 바꾸지 않고 그대로 읽는다. 그 값은 옛 규칙과 같은 때에 넘긴다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「되묻기 한도」.
  */
 function planReasks(
   rt: SopTurnRuntime,
@@ -145,13 +149,7 @@ function planReasks(
   const counted = new Map<string, number>();
   for (const { need: name } of asking) {
     if (turn.asked.has(name)) continue;
-    const previous = item.counters.reasks[name];
-    const isReask = previous !== undefined || turn.discarded.has(name);
-    if (!isReask) {
-      counted.set(name, 0);
-      continue;
-    }
-    const count = previous ?? 0;
+    const count = item.counters.reasks[name] ?? 0;
     if (count >= rt.limits.maxReasks) {
       rt.trace.emit('limit', item.id, {
         counter: 'reasks',
@@ -535,7 +533,8 @@ export function buildArgs(
 
 /**
  * 실행기가 `not_found` · `invalid_input` 을 돌려주면 고객이 준 입력 값을 버린다. 대상이 없는 것과 남의 것을
- * 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘기고 다음 되묻기를 되묻기 수에 넣는다.
+ * 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘긴다. 그 값을 다시 묻는 것도 다른 묻기처럼
+ * 되묻기 수에 들어간다.
  */
 export function discardInputs(
   rt: SopTurnRuntime,
@@ -553,7 +552,6 @@ export function discardInputs(
       continue;
     }
     turn.unconfirmed.push({ name, value: value.value });
-    turn.discarded.add(name);
     turn.noRelearn.add(name);
     delete item.values[name];
   }

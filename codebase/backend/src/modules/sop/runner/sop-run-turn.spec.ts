@@ -273,7 +273,7 @@ describe('runTurn — 되묻기', () => {
     expect(first.reply.asking).toEqual([
       { caseId: 'c1', need: '주문번호', description: '주문번호' },
     ]);
-    expect(first.state.cases[0].counters.reasks).toEqual({ 주문번호: 0 });
+    expect(first.state.cases[0].counters.reasks).toEqual({ 주문번호: 1 });
 
     const second = await turn(env, first.state, message('A100 이에요'));
     expect(second.outcome).toBe('completed');
@@ -318,6 +318,109 @@ describe('runTurn — 되묻기', () => {
       counter: 'reasks',
     });
   });
+
+  it('처음 묻기도 세어, 같은 값을 한도만큼 물어도 받지 못하면 다음에 또 물어야 할 때 넘긴다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolFail('not_found', 'ORDER_NOT_FOUND');
+
+    // 값 없이 시작해 처음 묻는다. 처음 묻기가 첫 번째다.
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+    expect(first.outcome).toBe('asking');
+    expect(first.state.cases[0].counters.reasks).toEqual({ 주문번호: 1 });
+
+    // 답한 값이 not_found 라 버리고 다시 묻는다. 두 번째다.
+    const second = await turn(env, first.state, message('A200 입니다'));
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].counters.reasks).toEqual({ 주문번호: 2 });
+
+    // 두 번 물어도 받지 못했으니 세 번째로 묻지 않고 넘긴다.
+    const third = await turn(env, second.state, message('A200 맞아요'));
+    expect(third.outcome).toBe('handoff');
+    expect(third.handoff).toMatchObject({
+      reason: 'validation_failed',
+      caseId: 'c1',
+      detail: { need: '주문번호', reasks: 2 },
+    });
+    expect(third.state.cases[0].counters.reasks).toEqual({ 주문번호: 2 });
+    expect(eventsOf(third, 'limit')[0].data).toMatchObject({
+      counter: 'reasks',
+      value: 2,
+      limit: 2,
+    });
+  });
+
+  it('한도를 3 으로 올리면 세 번까지 묻고 네 번째로 물어야 할 때 넘긴다', async () => {
+    const env = setup();
+    env.limits = { maxReasks: 3 };
+    let state = createInitialSopRunnerState();
+    for (const [index, text] of [
+      '주문 조회해 주세요',
+      '글쎄요',
+      '잘 모르겠어요',
+    ].entries()) {
+      const result = await turn(env, state, message(text));
+      expect(result.outcome).toBe('asking');
+      expect(result.state.cases[0].counters.reasks).toEqual({
+        주문번호: index + 1,
+      });
+      state = result.state;
+    }
+    const last = await turn(env, state, message('기억이 안 나요'));
+    expect(last.outcome).toBe('handoff');
+    expect(last.handoff).toMatchObject({
+      reason: 'validation_failed',
+      detail: { need: '주문번호', reasks: 3 },
+    });
+  });
+
+  it('옛 체크포인트의 되묻기 수(처음 묻기를 빼고 센 수)는 그대로 읽고, 처음 묻는 값은 1 부터 센다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    // 고침 전 runner 가 쓴 체크포인트 모양: 값 하나만 물었고(옛 asking) 처음 묻기를 0 으로 적었다.
+    const legacy = JSON.parse(JSON.stringify(first.state)) as {
+      cases: Record<string, unknown>[];
+    };
+    legacy.cases[0].asking = { need: '주문번호' };
+    legacy.cases[0].counters = {
+      ...(legacy.cases[0].counters as Record<string, unknown>),
+      reasks: { 주문번호: 0 },
+    };
+    const restored = readSopRunnerState(legacy);
+    expect(restored).not.toBeNull();
+    expect(restored!.cases[0].counters.reasks).toEqual({ 주문번호: 0 });
+
+    // 옛 수 0 은 바꾸지 않고 하나 올린다. 이번에 처음 묻는 주소는 1 이다.
+    const second = await turn(env, restored!, message('글쎄요'));
+    expect(second.outcome).toBe('asking');
+    expect(second.state.cases[0].counters.reasks).toEqual({
+      주문번호: 1,
+      주소: 1,
+    });
+
+    const third = await turn(env, second.state, message('잘 모르겠어요'));
+    expect(third.outcome).toBe('asking');
+    expect(third.state.cases[0].counters.reasks).toEqual({
+      주문번호: 2,
+      주소: 2,
+    });
+
+    // 이미 묻던 주문번호는 옛 규칙대로 세 번 물었고, 주소는 두 번 물었다. 둘 다 한도에 닿아 넘긴다.
+    const last = await turn(env, third.state, message('기억이 안 나요'));
+    expect(last.outcome).toBe('handoff');
+    expect(last.handoff).toMatchObject({
+      reason: 'validation_failed',
+      detail: { need: '주문번호', reasks: 2 },
+    });
+  });
 });
 
 describe('runTurn — 함께 묻기', () => {
@@ -340,8 +443,8 @@ describe('runTurn — 함께 묻기', () => {
       ['c1', '주소'],
     ]);
     expect(first.state.cases[0].counters.reasks).toEqual({
-      주문번호: 0,
-      주소: 0,
+      주문번호: 1,
+      주소: 1,
     });
     expect(replyMaterials(env).cases[0].question).toEqual({
       needs: [
@@ -359,8 +462,8 @@ describe('runTurn — 함께 묻기', () => {
       value: 'A100',
     });
     expect(second.state.cases[0].counters.reasks).toEqual({
-      주문번호: 0,
-      주소: 1,
+      주문번호: 1,
+      주소: 2,
     });
 
     const third = await turn(env, second.state, message('서울로 바꿔 주세요'));
@@ -368,15 +471,16 @@ describe('runTurn — 함께 묻기', () => {
     expect(third.state.cases[0].asking).toBeNull();
   });
 
-  it('함께 물은 값 하나가 되묻기 한도에 닿으면 validation_failed 로 넘기고 받은 값은 넘김 결과에 싣는다', async () => {
+  it('함께 물은 두 값 가운데 하나만 되묻기 한도에 닿아도 validation_failed 로 넘기고 받은 값은 넘김 결과에 싣는다', async () => {
     const env = setup();
     let state = createInitialSopRunnerState();
-    for (const text of ['주소 변경해 주세요', 'A100 이에요', '글쎄요']) {
+    for (const text of ['주소 변경해 주세요', 'A100 이에요']) {
       const result = await turn(env, state, message(text));
       expect(result.outcome).toBe('asking');
       state = result.state;
     }
-    expect(state.cases[0].counters.reasks).toEqual({ 주문번호: 0, 주소: 2 });
+    // 주문번호는 한 번 묻고 받았고, 주소는 두 번 물었다.
+    expect(state.cases[0].counters.reasks).toEqual({ 주문번호: 1, 주소: 2 });
 
     const last = await turn(env, state, message('잘 모르겠어요'));
     expect(last.outcome).toBe('handoff');
@@ -388,7 +492,7 @@ describe('runTurn — 함께 묻기', () => {
     expect(last.handoff!.values['주문번호']).toMatchObject({ value: 'A100' });
     // 한도에 닿아 던진 턴에는 어느 값의 되묻기 수도 늘지 않는다.
     expect(last.state.cases[0].counters.reasks).toEqual({
-      주문번호: 0,
+      주문번호: 1,
       주소: 2,
     });
   });
@@ -400,15 +504,21 @@ describe('runTurn — 함께 묻기', () => {
       createInitialSopRunnerState(),
       message('주소 변경해 주세요'),
     );
-    const second = await turn(env, first.state, message('글쎄요'));
-    expect(second.state.cases[0].counters.reasks).toEqual({
+    expect(first.state.cases[0].counters.reasks).toEqual({
       주문번호: 1,
       주소: 1,
     });
-    const third = await turn(env, second.state, message('잘 모르겠어요'));
-    expect(third.state.cases[0].counters.reasks).toEqual({
+    const second = await turn(env, first.state, message('글쎄요'));
+    expect(second.state.cases[0].counters.reasks).toEqual({
       주문번호: 2,
       주소: 2,
+    });
+    // 둘 다 두 번 물었다. 셋째로 물어야 하니 필요 값 순서로 먼저 닿은 값으로 넘긴다.
+    const third = await turn(env, second.state, message('잘 모르겠어요'));
+    expect(third.outcome).toBe('handoff');
+    expect(third.handoff).toMatchObject({
+      reason: 'validation_failed',
+      detail: { need: '주문번호', reasks: 2 },
     });
   });
 
@@ -436,9 +546,45 @@ describe('runTurn — 함께 묻기', () => {
     const options = { utterance: '글쎄요', allowAsk: true };
 
     expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
-    expect(item.counters.reasks).toEqual({ 주문번호: 1, 주소: 1 });
+    expect(item.counters.reasks).toEqual({ 주문번호: 2, 주소: 2 });
+    // 이미 이 턴에 물은 값이라 세지 않는다. 세었다면 한도(2)에 닿아 넘겼을 것이다.
     expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
-    expect(item.counters.reasks).toEqual({ 주문번호: 1, 주소: 1 });
+    expect(item.counters.reasks).toEqual({ 주문번호: 2, 주소: 2 });
+  });
+
+  it('절차를 옮기면 되묻기 수를 지우고 새 절차에서는 처음 묻기부터 다시 센다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    expect(first.state.cases[0].counters.reasks).toEqual({
+      주문번호: 1,
+      주소: 1,
+    });
+    const ctx = testContext();
+    const version = (await env.ports.book.latest())!;
+    const rt = new SopTurnRuntime(
+      structuredClone(first.state),
+      version,
+      ctx,
+      env.ports,
+      resolveSopRunnerLimits(ctx.limits),
+      new SopTraceRecorder(ctx, 2, env.ports.clock, env.ports.trace),
+      2,
+    );
+    const item = rt.state.cases[0];
+    rt.enter(item, 'status', 'forward');
+    expect(item.counters.reasks).toEqual({});
+
+    const needs = rt.procedure('status')!.needs;
+    const result = await acquireNeeds(rt, item, needs, {
+      utterance: '글쎄요',
+      allowAsk: true,
+    });
+    expect(result.kind).toBe('asking');
+    expect(item.counters.reasks).toEqual({ 주문번호: 1 });
   });
 
   it('목록이 붙은 두 값 가운데 하나만 고객 답에서 고르면 남은 값을 계속 묻는다', async () => {

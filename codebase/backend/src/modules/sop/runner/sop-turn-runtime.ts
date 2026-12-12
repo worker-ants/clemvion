@@ -122,8 +122,6 @@ export interface SopCaseTurnState {
   asked: Set<string>;
   /** 의미 검증에서 떨어져 이 턴에 다시 추출 · 분류하지 않는 필요 값 */
   noRelearn: Set<string>;
-  /** 실행기 `not_found` · `invalid_input` 으로 버린 필요 값. 다음 되묻기를 되묻기 수에 넣는다. */
-  discarded: Set<string>;
   /** 의미 검증 결과. 같은 값과 질문은 다시 판정하지 않는다. */
   judged: Map<string, SopJudgeResult>;
   /** 버전 이행의 `reselect` 로 절차를 비웠다. 다음 진입은 재진입 경로를 쓰되 재진입 수에 넣지 않는다. */
@@ -206,7 +204,6 @@ export class SopTurnRuntime {
       found = {
         asked: new Set(),
         noRelearn: new Set(),
-        discarded: new Set(),
         judged: new Map(),
         reselect: false,
         unconfirmed: [],
