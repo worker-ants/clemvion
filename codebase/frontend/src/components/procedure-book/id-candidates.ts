@@ -65,6 +65,14 @@ export function guideToolOptions(definition: Definition): IdOption[] {
   return options(definition, "tools", undefined, (tool) => returnsOf(tool) === "guides");
 }
 
+/**
+ * 바인딩 `owner.check` 후보. `returns: data` 인 `read` 계약 가운데 자기 자신을 뺀 것이다. 그 계약의 바인딩
+ * 조건(`owner.path` 가 있고 다시 사전 조회하지 않는다)은 승인 검증이 본다.
+ */
+export function ownerCheckToolOptions(definition: Definition, selfId: string): IdOption[] {
+  return readDataToolOptions(definition).filter((option) => option.value !== selfId);
+}
+
 /** 계약의 `type`. `action.toolId` 를 고르면 `action.type` 을 이 값으로 채운다. */
 export function toolTypeOf(definition: Definition, toolId: string): string | undefined {
   const tool = collectionItems(definition, "tools").find((item) => item.id === toolId);

@@ -38,7 +38,7 @@ Select a procedure book in the list to open its detail screen. The header shows 
 <FieldTable rows={[
   { name: "Procedures", type: "Tab", required: "-", description: "Shows the entry procedure and each procedure's conditions, required values, and action tool. Editors and above edit them in a form." },
   { name: "Ontology", type: "Tab", required: "-", description: "Shows classes, instances, relations, and edges. Editors and above edit them in a form." },
-  { name: "Tools", type: "Tab", required: "-", description: "Shows each tool's input, output, and access. Editors and above edit them in a form, and bindings stay read-only." },
+  { name: "Tools", type: "Tab", required: "-", description: "Shows each tool's input, output, and access. Editors and above edit them, bindings included, in a form." },
   { name: "Guides", type: "Tab", required: "-", description: "Shows the text length to embed against the limit. Each item shows its number of check issues. Editors and above edit them in a form." },
   { name: "Approval check", type: "Tab", required: "-", description: "Groups errors and warnings by target kind. Select an item to jump to its place in the matching tab." },
   { name: "Version history", type: "Tab", required: "-", description: "Shows each approved version's approver, approval time, note, remaining warnings, and embedding model." },
@@ -78,6 +78,58 @@ When you change an item's ID and other fields point to it, a dialog asks you to 
 
 Free-form values such as conditions (JSONLogic), outputs, end conditions, and tool input/output are edited in a JSON field. A syntax error shows in place, and "Fix the invalid fields before saving" appears until you fix it. You cannot save in the meantime. Text you were editing stays when you switch tabs.
 
+### Edit a binding
+
+On the **Tools** tab, editors and above edit a tool's binding in a form on its tool card. The binding decides which service call the tool makes. The connection is not part of the binding. You pick it on the SOP Agent node.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/binding-editor.tsx"
+  symbol="BindingEditor"
+  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP request, output mapping, owner check"
+/>
+
+<Steps>
+<Step>Pick one of cafe24, makeshop, or http in **Service type**. Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and HTTP request fields, and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
+<Step>For Cafe24 and MakeShop, search by name, ID, or description in **Find an operation**, then pick from the dropdown. The dropdown is grouped by resource. Picking one adds a "Read" or "Side effects" mark, and an operation that needs separate approval also gets a "Separate approval" mark. When you change the operation, only the input mappings that the new operation also has are kept.</Step>
+<Step>In the **Input mapping** table, pick a value for each operation input field. "Required" and "Path input" rows come first. A value is "Contract input · field" (`$input.field`), "Customer ID ($principal.userId)", or "Literal". Pick "(not mapped)" to remove that key.</Step>
+<Step>In **Output mapping**, enter a response path for each contract output field. Clearing a field removes that mapping. If the contract has rows, also enter the **List path** and a path for each row field. If you clear the list path, the whole response body is read as the list.</Step>
+<Step>**Owner check** shows for `access: owner` contracts and for bindings that already have an owner. The methods are "Response path" (read contracts only) and "Pre-check lookup". Contracts that change state can only use a pre-check lookup.</Step>
+</Steps>
+
+#### Entering input values
+
+- A **Literal** is entered in its own type for number and boolean fields, and picked from the choices for an enum. A value that starts with `$` is saved with one more `$`.
+- Array and object inputs are written as a JSON value, with a value expression at each leaf. Example: `[{ "order_item_code": "$input.itemCode", "quantity": 1 }]`
+- An input the operation does not have is marked "Not an input of this operation".
+
+#### MakeShop
+
+Use MakeShop only for read contracts that do not depend on the customer. You cannot pick a customer ID or an owner check, and the screen shows a notice about it. A value that already uses the customer ID shows as "Customer ID (not allowed here)". If you pick MakeShop on a contract that changes state or has `access: owner`, the error from the approval check also shows under **Service type**, and under the contract's type and access fields.
+
+#### HTTP
+
+<FieldTable rows={[
+  { name: "Method", type: "Select", required: "Yes", description: "Pick the HTTP method." },
+  { name: "Path template", type: "String", required: "Yes", description: "Starts with `/`. `{name}` is a placeholder. Do not include the host or a query string." },
+  { name: "Path values", type: "Rows", required: "-", description: "One row appears for each placeholder. Pick a value for it." },
+  { name: "Query values", type: "Rows", required: "-", description: "Enter a name in **New query name** and select **Add query**." },
+  { name: "Body", type: "JSON object", required: "-", description: "Write a value expression at each leaf. Not shown for GET and HEAD requests." },
+  { name: "Response example", type: "JSON", required: "Yes", description: "Write an example response body. Output path suggestions and the approval check use it." }
+]} />
+
+#### Output path suggestions
+
+Output path suggestions come from the Cafe24 response field list or the HTTP response example. A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
+
+#### Pre-check lookup
+
+Pick the pre-check contract from read contracts other than the contract itself. Picking one fills that contract's inputs with the inputs of this contract that have the same name (`$input.name`). A value for the pre-check contract's input can only be picked from this contract's input fields ("Contract input · name"). Customer ID and Literal are not offered. If another value is already set, it is kept and shown as it is.
+
+#### Checking a binding
+
+The server's approval check decides whether a binding is valid, and the screen has no rules of its own. Binding errors and warnings that came back when you saved or opened the **Approval check** tab show under the matching field, errors in red and warnings in yellow. Select an item in the **Approval check** tab to jump to that field. An item that does not belong to one field, such as a missing required input, shows under the "Input mapping" heading.
+
 ### When the draft was saved elsewhere first
 
 If someone saved the draft elsewhere before you, the "The draft was saved elsewhere first" dialog appears. Your changes are never overwritten silently.
@@ -96,7 +148,6 @@ If someone saved the draft elsewhere before you, the "The draft was saved elsewh
 
 - Leaving through an in-app link, reloading, or closing the tab asks for confirmation. The browser back button does not ask, so save first.
 - **Import** or **Load into draft** from an older version discards unsaved changes and loads the new draft.
-- Tool bindings are not edited in the form. For now, change them with YAML import.
 - On the Guides tab, editing the body recounts the text length to embed right away (limit 3,000 characters).
 
 ## Import and export

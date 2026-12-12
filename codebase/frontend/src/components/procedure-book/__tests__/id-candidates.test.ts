@@ -9,6 +9,7 @@ import {
   guideToolOptions,
   needNameOptions,
   otherProcedureOptions,
+  ownerCheckToolOptions,
   paramValueOptions,
   readDataToolOptions,
   relationOptions,
@@ -58,6 +59,11 @@ describe("ID 드롭다운 후보(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」)",
 
   it("확인 도구 · 조회 단계 · 결과 확인 후보는 returns: data 인 read 계약이에요", () => {
     expect(values(readDataToolOptions(def))).toEqual(["orders.get"]);
+  });
+
+  it("바인딩 owner.check 후보는 returns: data 인 read 계약 가운데 자기 자신을 뺀 것이에요", () => {
+    expect(values(ownerCheckToolOptions(def, "refund.create"))).toEqual(["orders.get"]);
+    expect(ownerCheckToolOptions(def, "orders.get")).toEqual([]);
   });
 
   it("action 후보는 returns: data 인 계약이고 안내 문서 검색 후보는 returns: guides 계약이에요", () => {
