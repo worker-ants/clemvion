@@ -66,6 +66,7 @@ import {
 } from './sop-tool-owner';
 import type {
   SopActionKey,
+  SopPrincipal,
   SopToolCall,
   SopToolCallRecord,
   SopToolEffect,
@@ -129,6 +130,14 @@ export class SopToolExecutor {
     private readonly guides: SopGuideSearch,
   ) {
     this.operations = createBindingOperationLookup(ops);
+  }
+
+  /**
+   * principal 에 붙는 역할. 2단계 역할 확인과 같은 표다(`CLE-SOP-TOOL-OWNER` 「역할」).
+   * runner 가 절차에 들어갈 때 쓴다. 회원 ID 가 빈 principal 은 2단계처럼 없는 것으로 본다.
+   */
+  principalRoles(principal: SopPrincipal | null): readonly string[] {
+    return principalRoles(effectivePrincipal(principal));
   }
 
   /**

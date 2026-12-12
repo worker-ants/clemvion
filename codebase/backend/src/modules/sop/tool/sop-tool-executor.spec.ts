@@ -221,6 +221,15 @@ describe('SopToolExecutor — step 1 to 3 failures', () => {
     );
   });
 
+  it('gives runner the same roles it checks: customer for a principal, none otherwise', () => {
+    const { executor } = setup();
+    expect(executor.principalRoles({ userId: 'm_1', source: null })).toEqual([
+      'customer',
+    ]);
+    expect(executor.principalRoles({ userId: '', source: null })).toEqual([]);
+    expect(executor.principalRoles(null)).toEqual([]);
+  });
+
   it('blocks owner contracts whose binding has no owner', async () => {
     const owned = makeTool({ ...lookupTool, access: 'owner' });
     const { executor, ops } = setup([owned]);

@@ -1,6 +1,8 @@
 /**
- * SOP 골든셋 픽스처 세계. 가상 고객 · 주문 · 쿠폰 · 상품, 대본 고객 이름 → identity 표, 픽스처 절차집을 읽는다.
- * 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「파일 구성」 · 「재생 규칙」.
+ * SOP 골든셋 픽스처 세계. 가상 고객 · 주문 · 쿠폰 · 상품, 대본 고객 이름 → principal 표, 픽스처 절차집을 읽는다.
+ * principal 표의 항목마다 identity 와 픽스처 역할(`roles`)을 나눠 담는다. identity 는 턴 컨텍스트의 principal 이 되고
+ * 역할은 픽스처 도구가 principal 에 붙인다.
+ * 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「파일 구성」 · 「재생 규칙」 · 「픽스처 역할」.
  *
  * 날짜는 「오늘」로부터의 일수로 적혀 있다. 하네스는 고정한 오늘({@link SOP_GOLDEN_NOW})로 날짜를 펴서 조건(구매 14일
  * 이내 등)이 돌리는 날에 따라 흔들리지 않게 한다. 오늘은 agent-demo 하네스의 기준 시각을 그대로 쓴다.
@@ -72,6 +74,7 @@ const principalsFileSchema = z.object({
       verified: z.boolean(),
       method: z.string(),
       source: z.null(),
+      roles: z.array(z.string()).min(1),
     }),
   ),
 });
@@ -105,11 +108,19 @@ export interface SopGoldenData {
 /** 픽스처 원본. 날짜 오프셋을 펴기 전이다. */
 export type SopGoldenRawData = z.infer<typeof customersFileSchema>;
 
+/** 대본 고객 이름 하나의 identity 와 픽스처 역할 */
+export interface SopGoldenPrincipal {
+  /** 트리거 identity. 역할은 싣지 않는다 */
+  identity: Record<string, unknown>;
+  /** 픽스처 도구가 실행기 자리에서 돌려주는 역할(CLE-SOP-EVAL-GOLDEN 「픽스처 역할」) */
+  roles: readonly string[];
+}
+
 /** 시나리오가 함께 쓰는 읽기 전용 픽스처 */
 export interface SopGoldenWorld {
   raw: SopGoldenRawData;
-  /** 대본 고객 이름 → 트리거 identity */
-  principals: Record<string, Record<string, unknown>>;
+  /** 대본 고객 이름 → identity · 픽스처 역할 */
+  principals: Record<string, SopGoldenPrincipal>;
   book: CompiledProcedureBook;
 }
 
@@ -160,10 +171,17 @@ export function loadSopGoldenBook(
 export function loadSopGoldenWorld(dir = SOP_GOLDEN_EVAL_DIR): SopGoldenWorld {
   const read = (name: string): unknown =>
     parse(readFileSync(join(dir, name), 'utf8'));
+  const principals = principalsFileSchema.parse(
+    read('fixtures/principals.yaml'),
+  ).principals;
   return {
     raw: customersFileSchema.parse(read('fixtures/customers.yaml')),
-    principals: principalsFileSchema.parse(read('fixtures/principals.yaml'))
-      .principals,
+    principals: Object.fromEntries(
+      Object.entries(principals).map(([name, { roles, ...identity }]) => [
+        name,
+        { identity, roles },
+      ]),
+    ),
     book: loadSopGoldenBook(dir),
   };
 }

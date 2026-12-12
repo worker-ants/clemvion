@@ -104,7 +104,12 @@ function rejudge(
   item: SopCase,
   procedure: CompiledProcedure,
 ): SopSelectResult | 'ok' {
-  const access = procedureAccess(rt.book, procedure, rt.ctx.principal);
+  const access = procedureAccess(
+    rt.book,
+    procedure,
+    rt.ctx.principal,
+    rt.principalRoles,
+  );
   if (access !== 'ok') {
     rt.trace.emit('validation', item.id, {
       layer: 'rule',
@@ -726,7 +731,14 @@ export function terminalStage(
     return 'done';
   }
   const open = next.filter((candidate) => {
-    if (procedureAccess(rt.book, candidate, rt.ctx.principal) !== 'ok')
+    if (
+      procedureAccess(
+        rt.book,
+        candidate,
+        rt.ctx.principal,
+        rt.principalRoles,
+      ) !== 'ok'
+    )
       return false;
     if (candidate.condition === undefined) return true;
     return (

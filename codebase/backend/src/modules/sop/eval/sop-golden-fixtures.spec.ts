@@ -182,9 +182,28 @@ describe('SOP 골든셋 대본', () => {
         verified: true,
         method: 'hmac',
         source: null,
+        roles: expect.any(Array),
       });
       expect(customerIds).toContain(identity.userId);
     }
+  });
+
+  it('픽스처 역할은 agent 만 customer · agent 이고 나머지 고객은 customer 하나다', () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(principals).map(([name, identity]) => [
+          name,
+          identity.roles,
+        ]),
+      ),
+    ).toEqual({
+      kim: ['customer'],
+      lee: ['customer'],
+      park: ['customer'],
+      choi: ['customer'],
+      jung: ['customer'],
+      agent: ['customer', 'agent'],
+    });
   });
 
   it('대본이 가리키는 개념 · 절차 · 도구 계약은 픽스처 절차집에 있다', () => {
@@ -213,6 +232,28 @@ describe('SOP 골든셋 대본', () => {
     }
   });
 });
+
+/**
+ * agent-demo 도구 계약의 승인자 역할 `approver` 는 픽스처 절차집에서 `agent` 로 바꿨다
+ * (CLE-SOP-EVAL-GOLDEN 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 둔다.
+ */
+function withAgentRole(
+  definition: ProcedureBookDefinition,
+): ProcedureBookDefinition {
+  return {
+    ...definition,
+    tools: definition.tools.map((tool) =>
+      tool.requiredRoles === undefined
+        ? tool
+        : {
+            ...tool,
+            requiredRoles: tool.requiredRoles.map((role) =>
+              role === 'approver' ? 'agent' : role,
+            ),
+          },
+    ),
+  };
+}
 
 /**
  * agent-demo 의 목록 도구는 배열을 그대로 돌려주어 선택 단계에 경로가 없다. clemvion 목록 계약은 행을
@@ -255,7 +296,7 @@ describe('SOP 골든셋 픽스처 절차집', () => {
     );
   });
 
-  it('바인딩과 목록 선택 단계의 행 경로만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
+  it('바인딩 · 목록 선택 단계의 행 경로 · 승인자 역할 이름만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
     const book = importGoldenBook();
     const agentDemo = importProcedureBookYaml(
       [
@@ -280,7 +321,12 @@ describe('SOP 골든셋 픽스처 절차집', () => {
         return rest as typeof tool;
       }),
     };
-    expect(withoutBindings).toEqual(withRowsPath(agentDemo.definition));
+    expect(withoutBindings).toEqual(
+      withAgentRole(withRowsPath(agentDemo.definition)),
+    );
+    expect(
+      book.tools.flatMap((tool) => tool.requiredRoles ?? []),
+    ).not.toContain('approver');
     expect(
       book.tools
         .filter((tool) => tool.returns === 'data')

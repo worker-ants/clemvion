@@ -224,9 +224,6 @@ export function cosine(a: readonly number[], b: readonly number[]): number {
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
-/** 1단계 principal 에 붙는 역할(`CLE-SOP-BOOK-SCHEMA` 「도구 계약」 역할 규칙) */
-export const SOP_RUNNER_PRINCIPAL_ROLES: readonly string[] = ['customer'];
-
 /** 절차가 부르는 도구 계약: action · 결과 확인 조회 · 조회 단계 */
 export function procedureToolIds(procedure: CompiledProcedure): string[] {
   const ids = new Set<string>();
@@ -247,11 +244,13 @@ export function procedureToolIds(procedure: CompiledProcedure): string[] {
 /**
  * principal 로 절차의 도구를 쓸 수 있는가. 공개가 아닌 도구를 쓰는 절차는 principal 이 없으면
  * `no_principal`, 역할이 맞지 않으면 `role` 이다. 둘 다 조건이 거짓인 후보로 다룬다.
+ * `roles` 는 도구 실행기 포트가 principal 에 붙인 역할이다(`SopToolPort.principalRoles`).
  */
 export function procedureAccess(
   book: CompiledProcedureBook,
   procedure: CompiledProcedure,
   principal: SopPrincipal | null,
+  roles: readonly string[],
 ): 'ok' | 'no_principal' | 'role' {
   const tools = new Map(book.tools.map((tool) => [tool.id, tool]));
   for (const toolId of procedureToolIds(procedure)) {
@@ -260,9 +259,7 @@ export function procedureAccess(
     if (principal === null) return 'no_principal';
     if (
       tool.access === 'role' &&
-      !tool.requiredRoles.some((role) =>
-        SOP_RUNNER_PRINCIPAL_ROLES.includes(role),
-      )
+      !tool.requiredRoles.some((role) => roles.includes(role))
     ) {
       return 'role';
     }

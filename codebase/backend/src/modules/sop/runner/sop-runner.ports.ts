@@ -7,6 +7,7 @@ import type {
   SopConnections,
   SopHistoryEntry,
   SopLlmErrorKind,
+  SopPrincipal,
   SopValueSource,
 } from './sop-runner.types';
 
@@ -259,6 +260,11 @@ export type SopToolResult = (SopToolSuccess | SopToolFailure) & {
 /** SOP 도구 실행기 포트. 실행기는 다시 부르지 않는다. 재시도는 runner 가 정한다. */
 export interface SopToolPort {
   call(call: SopToolCall): Promise<SopToolResult>;
+  /**
+   * principal 에 붙는 역할. runner 는 절차에 들어갈 때 이 역할로 도구 계약의 `requiredRoles` 를 본다.
+   * 역할 표는 실행기에만 있다(NERV `CLE-SOP-TOOL-OWNER` 「역할」). principal 이 없으면 빈 배열이다.
+   */
+  principalRoles(principal: SopPrincipal | null): readonly string[];
 }
 
 /* ─────────── 승인 버전 ─────────── */

@@ -22,7 +22,7 @@ import {
 } from '../tool/sop-guide-search';
 import { sopToolFailure, type SopToolCode } from '../tool/sop-tool-codes';
 import { actionKeyString } from '../tool/sop-tool-keys';
-import { effectivePrincipal, principalRoles } from '../tool/sop-tool-owner';
+import { effectivePrincipal } from '../tool/sop-tool-owner';
 import type {
   SopPrincipal,
   SopToolCall,
@@ -104,6 +104,7 @@ function fnv1a(s: string): number {
  * 시나리오 하나의 픽스처 도구. 행을 제자리에서 바꾸므로 시나리오마다 새로 만든다.
  *
  * @param bookOf 승인 버전 id → 절차집. 모르는 버전이면 `null`
+ * @param roles 시나리오 principal 의 픽스처 역할(`principals.yaml`). 운영 실행기의 역할 표 자리를 대신한다
  */
 export class SopGoldenTools implements SopToolPort {
   readonly log: SopGoldenToolCallLog[] = [];
@@ -117,6 +118,7 @@ export class SopGoldenTools implements SopToolPort {
     private readonly bookOf: (
       versionId: string,
     ) => CompiledProcedureBook | null,
+    private readonly roles: readonly string[],
   ) {
     this.registerHandlers();
   }
@@ -126,6 +128,14 @@ export class SopGoldenTools implements SopToolPort {
     const queue = this.failures.get(failure.tool) ?? [];
     for (let i = 0; i < failure.times; i++) queue.push(failure);
     this.failures.set(failure.tool, queue);
+  }
+
+  /**
+   * principal 에 붙는 픽스처 역할(CLE-SOP-EVAL-GOLDEN 「픽스처 역할」). runner 의 절차 진입 확인과
+   * 이 도구의 `requiredRoles` · 안내 문서 `acl.roles` 확인이 함께 쓴다. principal 이 없으면 역할도 없다.
+   */
+  principalRoles(principal: SopPrincipal | null): readonly string[] {
+    return effectivePrincipal(principal) ? this.roles : [];
   }
 
   /** 처리기가 있는 계약 id. 테스트가 픽스처 절차집의 계약과 견준다. */
@@ -187,7 +197,7 @@ export class SopGoldenTools implements SopToolPort {
       return finish(sopToolFailure('SOP_TOOL_NOT_FOUND'));
     }
     if (tool.requiredRoles.length > 0) {
-      const roles = principalRoles(principal);
+      const roles = this.principalRoles(principal);
       if (!tool.requiredRoles.some((role) => roles.includes(role))) {
         return finish(sopToolFailure('SOP_TOOL_ROLE_DENIED'));
       }
@@ -277,7 +287,7 @@ export class SopGoldenTools implements SopToolPort {
     | SopToolFailure {
     const input = readGuideSearchInput(call.args);
     if (input === null) return sopToolFailure('SOP_TOOL_INVALID_INPUT');
-    const roles = principalRoles(principal);
+    const roles = this.principalRoles(principal);
     const candidates = book.guides
       .map((guide, order) => ({
         guide,

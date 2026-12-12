@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 오류 분류"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "5ed65c063664b053546490ed9eed7c64fa31f425f367fd779743966a33181d35"
-read_as: "approved"
-task: null
+content_hash: "fc727fcfd8b249ec82558449087b0a07774e72af0a8e0e7924da15b5cbb477d7"
+read_as: "approved_fallback"
+task: "CLE-T-J21V12"
 source_paths: []
-mirror_sha256: "01bf4947f7644583e5cf1325b4806cccd54a6730413389fddda209c492764bc5"
-etag: "sha256-001b74c2f5a6ece0bba2a389dea6a00f1f51c61139c4997499d47dd59bfd17ae"
+mirror_sha256: "bcf79ac75402072331d60f615f6c5bb9ed7636d8b9e1c59f5d5d5b6b14af5631"
+etag: "sha256-ce8420cf01d265d5cabb8ec8f7f172a05c14d0145e9efb2827b1d52c370f11aa"
 ---
 ## 개요
 
@@ -41,10 +41,10 @@ principal 필요 확인을 역할 확인보다 먼저 한다. principal 이 없�
 | 역할 | 붙는 principal |
 | --- | --- |
 | `customer` | 1단계 범위에서는 모든 principal 에 붙는다 |
-| `agent` | 상담원. 1단계 범위에는 이 역할을 붙이는 길이 없다 |
+| `agent` | 상담원. 1단계 운영 실행기에는 이 역할을 붙이는 길이 없다. 골든셋 재생의 픽스처 도구만 붙인다 |
 
 - 실행기 입력의 principal 에는 역할이 없다. 역할은 실행기가 이 표대로 붙인다. [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)은 역할을 싣지 않는다.
-- 1단계 범위의 principal 은 `hmac` 방식 고객 식별에서만 나온다. 그래서 모두 고객이다.
+- runner 도 절차에 들어갈 때 역할을 본다. 역할 표를 따로 두지 않고 실행기 포트(`ToolPort`)의 `principalRoles(principal)` 로 받는다. 골든셋 재생에서는 픽스처 도구가 돌려준다([픽스처 역할](CLE-SOP-EVAL-GOLDEN.md#픽스처-역할)).
 - principal 이 없으면 역할도 없다.
 - `requiredRoles` 가 없거나 비었으면 역할을 보지 않는다. 값이 여럿이면 하나만 겹쳐도 된다.
 - 표에 없는 역할 이름은 어느 principal 과도 겹치지 않는다. 그런 역할만 적은 계약은 늘 `auth` 다.
@@ -326,6 +326,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 - 1단계 범위의 principal 은 `hmac` 방식의 웹채팅 고객 식별에서만 나온다. 모두 고객이다.
 - 상담원 역할은 상담원 식별이 생길 때 붙이는 길을 정한다. 이름은 지금 정해 절차집이 쓸 수 있게 둔다.
 - 기각: 고객 식별 토큰에 역할을 싣는 안. 상점이 서명한 토큰으로 상담원 역할을 줄 수 있게 된다.
+- runner 가 역할을 실행기에서 받는 규칙은 2026-12-12 에 더했다. 표가 두 곳에 있으면 갈린다([골든셋의 결정](CLE-SOP-EVAL-GOLDEN.md#역할은-픽스처-도구가-실행기-자리에서-준다)).
 
 ### 상태 코드 없는 쓰기 실패는 요청을 보냈는지로 나눈다
 
