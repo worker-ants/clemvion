@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "e379891c96bed0ccb28f8228ee73db1091117845df80b909214fdadc69ead8d5"
+content_hash: "d47d57cca69d11842bf22f1ed15f7e5c149a03f98e9c0ababecf0b1fc8c120b1"
 read_as: "approved_fallback"
-task: "CLE-T-RMBVSE"
+task: "CLE-T-CBCKNT"
 source_paths: []
-mirror_sha256: "dfe2ca713524f164fc06a1939e3efa39e7f47139f05ead032ae20cf3a16f1f38"
-etag: "sha256-4c0037dfd75b23805021d521800636d81d4b394a87f94b0268a646ae8fcc310c"
+mirror_sha256: "efec20d66f71707bd84d672c62af94d39d0ac67f2be44aeddef19054c0d1de5c"
+etag: "sha256-b5c5070a4e03453617943d583b735f21f2498aef9d58042c9cb45e42c9bd9c5d"
 ---
 ## 개요
 
@@ -160,7 +160,7 @@ guides: []
 | `compose` | LLM 이 쓴다 |
 | `default` | `default` 값을 쓴다 |
 | `ask` | 고객에게 묻고 턴을 끝낸다 |
-| `{ api, params, path, select, pick }` | 조회 계약 `api` 를 부른다. `params` 는 계약 입력 필드 → 값이다. `path` 는 계약 출력에서 읽을 경로다. `select: true` 면 목록 행 가운데 하나를 고르고 `pick` 필드를 읽는다 |
+| `{ api, params, path, select, pick }` | 조회 계약 `api` 를 부른다. `params` 는 계약 입력 필드 → 값이다. `path` 는 계약 출력에서 읽을 경로다. `select: true` 면 목록 행 가운데 하나를 고르고 `pick` 필드를 읽는다. `pick` 은 내부용 행 필드를 가리켜도 된다. 그 값은 내부용 값으로 받는다([값 출처와 검증 「목록에서 고르기」](CLE-SOP-TURN-VALID.md#목록에서-고르기)) |
 
 - 단계마다 붙는 값 출처 태그는 [값 출처와 검증](CLE-SOP-TURN-VALID.md)이 정한다.
 - 조회 단계 · action · 결과 확인 조회의 `params` 값은 필요한 값 이름이거나 `$principal.userId`(서버가 검증한 고객 ID)다.
@@ -210,7 +210,7 @@ guides: []
 | `requiredRoles` | 문자열 배열 | `[]` | 부를 수 있는 역할. 아래 역할 규칙을 따른다 |
 | `input` | 필드 → `{ kind, values, optional }` | `{}` | 입력 규격 |
 | `output` | 필드 → `{ kind, values, optional, internal }` | `{}` | 출력 규격. `internal` 은 시스템 식별자이고 LLM 에 보내지 않는다 |
-| `rows` | 필드 → 출력 필드 규격 | 없음 | 목록을 돌려주는 계약의 행 규격 |
+| `rows` | 필드 → 출력 필드 규격 | 없음 | 목록을 돌려주는 계약의 행 규격. 행 필드에도 `internal` 을 쓸 수 있다. 내부용 행 필드는 LLM 입력 · 목록 카드 · 되묻기 상태(`asking`)에 넣지 않는다([값 출처와 검증 「목록에서 고르기」](CLE-SOP-TURN-VALID.md#목록에서-고르기)) |
 | `returns` | `data` · `guides` | `data` | `guides` 면 안내 문서 검색 계약이다 |
 | `binding` | 아래 「바인딩」 | 없음 | 계약을 구현하는 호출. `returns: data` 면 승인에 꼭 있어야 한다 |
 
@@ -461,3 +461,13 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - 잎 값만 값 식이라 승인 검증이 모든 참조를 정적으로 확인하는 성질은 그대로다.
 - 기각: 품목 없이 주문 전체로 요청하는 안. `items` 를 뺐을 때의 동작이 Cafe24 문서에 없다.
 - 기각: 품목 목록 전용 값 식을 새로 만드는 안. 값 식 종류가 늘고 HTTP 본문과 규칙이 갈린다.
+
+### 행 필드도 내부용으로 표시한다
+
+결정일: 2026-12-12
+
+도구 계약의 행 규격(`rows`)에도 `internal` 을 쓸 수 있다고 밝혔다. 조회 단계의 `pick` 이 내부용 행 필드를 가리킬 수 있다는 것도 적었다(NERV Task `CLE-T-CBCKNT`).
+
+- 템플릿 `cafe24-cs-standard` 의 취소 · 반품 · 교환 요청에는 고객이 목록에서 고른 품목의 품목코드가 필요하다. 품목코드는 시스템 식별자라 LLM 에 보내지 않는다.
+- 행 규격은 처음부터 출력 필드 규격과 같은 모양이라 `internal` 을 적을 수 있었다. 그 뜻이 이 문서에 적혀 있지 않았다.
+- 다음 턴에 고를 때의 동작은 [값 출처와 검증 「내부용 필드를 고른 목록은 다음 턴에 조회를 다시 부른다」](CLE-SOP-TURN-VALID.md#내부용-필드를-고른-목록은-다음-턴에-조회를-다시-부른다)에 있다.

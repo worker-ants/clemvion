@@ -33,7 +33,12 @@ import {
   type SopRuntimeToolResult,
   type SopTurnRuntime,
 } from './sop-turn-runtime';
-import { hasValue, readResponsePath, valueText } from './sop-values';
+import {
+  hasValue,
+  readResponsePath,
+  valueText,
+  visibleActionParams,
+} from './sop-values';
 
 /** 5단계 결과. 실행으로 가거나, 막히거나, 4단계로 돌아가거나, 다른 절차로 옮겼다. */
 export type SopAutomationResult = 'execute' | 'blocked' | 'reacquire' | 'moved';
@@ -299,6 +304,7 @@ function actionParams(
       aiGenerated:
         arg.source === 'llm-composed' || arg.source === 'user-classified',
       needsReview: stored?.needsReview === true,
+      ...(stored?.internal ? { internal: true } : {}),
     };
   }
   return params;
@@ -343,10 +349,12 @@ async function buildCard(
           level: pending.level,
           raisedBy,
           values: Object.fromEntries(
-            Object.entries(params).map(([field, param]) => [
-              field,
-              { value: param.value, aiGenerated: param.aiGenerated },
-            ]),
+            Object.entries(visibleActionParams(params)).map(
+              ([field, param]) => [
+                field,
+                { value: param.value, aiGenerated: param.aiGenerated },
+              ],
+            ),
           ),
         },
         history: rt.history,
@@ -440,10 +448,9 @@ export async function respondToCard(
         purpose: 'intent',
         question: procedure.semanticCondition ?? procedure.label,
         value: Object.fromEntries(
-          Object.entries(pending.params).map(([field, param]) => [
-            field,
-            param.value,
-          ]),
+          Object.entries(visibleActionParams(pending.params)).map(
+            ([field, param]) => [field, param.value],
+          ),
         ),
         utterance: item.origin.text,
         history: rt.history,

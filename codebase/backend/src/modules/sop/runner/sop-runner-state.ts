@@ -55,6 +55,7 @@ const pendingActionSchema = z.object({
       label: z.string(),
       aiGenerated: z.boolean(),
       needsReview: z.boolean(),
+      internal: z.boolean().optional(),
     }),
   ),
   level: z.enum(['confirm', 'approve']),
