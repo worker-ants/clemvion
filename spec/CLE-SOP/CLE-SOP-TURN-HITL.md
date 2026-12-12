@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "20ad2761c4aea13e9923824c53f4d32b8ad958163dc6d3f0e109f95c997363f3"
+content_hash: "4be5904378c6dda8e2cc25f37f0749552b495c0108e551a41d0960e2a55fc399"
 read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+task: "CLE-T-CBCKNT"
 source_paths: []
-mirror_sha256: "afb0b71f0edeb2be0779da285a9522ace84ce5c0bb06637c9c687fbad8ef705c"
-etag: "sha256-c10cdf327c8209fdc70f451c6c1fd8481ef737ab041d7bfb95637575048e5102"
+mirror_sha256: "60f808e18a7237dbc6893e18bb6c700f7a5e4dc835d07c55a8c6b0369513ba01"
+etag: "sha256-efd4c3238b988fd78a9bebd6b853642d54b0f41584309eb87b35261dee4ca55c"
 ---
 ## 개요
 
@@ -45,11 +45,12 @@ etag: "sha256-c10cdf327c8209fdc70f451c6c1fd8481ef737ab041d7bfb95637575048e5102"
 | --- | --- |
 | 요청 건 · 절차 | 무엇을 처리하는지 |
 | action | 도구 계약 이름과 종류(생성 · 수정 · 삭제) |
-| 값 | action 에 넣을 값과 출처. `llm-composed` · `user-classified` 값은 빠짐없이 넣고 AI 가 만든 값으로 표시한다. 의미 검증에서 떨어진 글은 「확인 필요」로 표시한다 |
+| 값 | action 에 넣을 값과 출처. `llm-composed` · `user-classified` 값은 빠짐없이 넣고 AI 가 만든 값으로 표시한다. 의미 검증에서 떨어진 글은 「확인 필요」로 표시한다. 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)은 넣지 않는다 |
 | 요약 | 응답 작성 모델이 쓴 짧은 요약 |
 | 수준과 이유 | 확인인지 승인인지, 올렸으면 그 이유 |
 | 키 | 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) |
 
+- 내부용 값은 카드의 값과 항목 줄, 카드 요약 재료, 의도 부합 검증 입력에 넣지 않는다. 보류 action 에만 남기고 실행은 그 값으로 한다([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)).
 - 요약을 쓰는 LLM 호출이 실패하면 코드가 만든 항목 줄로 카드를 만든다. 카드에 요약이 없다는 표시를 붙인다. 제공자 에러로 턴을 끝내는 규칙([LLM 연산](CLE-SOP-TURN-LLM.md))의 예외는 이 호출 하나뿐이다.
 - 노드는 카드를 확인 카드 대기로 내보낸다. 대기 유형은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)에 올린다. 화면과 채널별 표시는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 
@@ -61,7 +62,7 @@ etag: "sha256-c10cdf327c8209fdc70f451c6c1fd8481ef737ab041d7bfb95637575048e5102"
 | --- | --- |
 | `id` | 보류 action ID. runner 가 만들고 형식은 요청 건 ID 와 같은 16자 이하 ASCII 다([ID 형식](CLE-SOP-TURN-CASE.md#id-형식)). 요청 건 안에서 유일하고 재처리해도 바뀌지 않는다. 카드와 카드 응답에서는 `actionId` 라는 이름으로 나간다 |
 | `toolContractId` | 부를 도구 계약 |
-| `params` | 값 · 출처 · 표시 이름 |
+| `params` | 값 · 출처 · 표시 이름 · 내부용 표시 |
 | `level` · `raisedBy` | 정한 수준과 올린 이유 |
 | `version` | 카드를 만든 승인 버전 |
 | `checks` | 의미 검증 · 의도 부합 검증 결과 |
@@ -69,6 +70,7 @@ etag: "sha256-c10cdf327c8209fdc70f451c6c1fd8481ef737ab041d7bfb95637575048e5102"
 
 - 보류 action ID 는 쓰기(생성 · 수정 · 삭제) action 의 실행 키에 `pendingActionId` 로 들어간다. 실행 키 규칙은 [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md#실행-키)에 있다.
 - 실행에는 보류 action 에 남긴 값을 그대로 쓴다. 카드를 보여 준 뒤 값을 다시 획득하지 않는다. 고객이 본 값과 실행한 값이 같아야 한다.
+- 고객이 목록에서 보는 것은 행의 보이는 필드다. 내부용 값은 고객이 고른 행에 딸린 값이다. 그래서 카드에 보이지 않아도 보류 action 에 남긴 값 그대로 실행한다.
 
 ### 카드 응답
 
@@ -96,7 +98,7 @@ etag: "sha256-c10cdf327c8209fdc70f451c6c1fd8481ef737ab041d7bfb95637575048e5102"
 clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않는다.
 
 1. 먼저 확인 카드를 보여 준다. 카드에는 승인이 필요하다는 것과 그 이유를 싣는다.
-2. 고객이 확정하면 의도 부합 검증을 한다. 결과와 관계없이 보류 action 을 실어 `approval_required` 로 처리를 넘긴다. 검증 결과는 보류 action 의 `checks` 에 들어간다.
+2. 고객이 확정하면 의도 부합 검증을 한다. 검증 입력에서 내부용 값은 뺀다. 결과와 관계없이 보류 action 을 실어 `approval_required` 로 처리를 넘긴다. 검증 결과는 보류 action 의 `checks` 에 들어간다.
 3. 고객이 취소하면 요청 건은 `cancelled` 다. 처리를 넘기지 않는다.
 
 - 넘김 턴의 응답은 승인이 필요해 담당자에게 넘겼다고만 말한다. 완료로 쓰지 않는다.
@@ -193,6 +195,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 - 한 요청 건이 넘기면 그 턴의 진행을 멈춘다. 처음 생긴 사유 하나를 쓴다. 진행을 멈추므로 다른 사유는 생기지 않는다.
 - 진행 중인 다른 요청 건은 `handed_off` 로 끝내고 `idle` 요청 건은 `done` 으로 끝낸다. 이미 끝난 요청 건은 그대로 둔다.
 - 다른 요청 건에 남은 확인 카드의 보류 action 은 `cases` 의 그 요청 건에 함께 실린다. `pendingAction` 은 넘김을 일으킨 요청 건의 것 하나다.
+- 넘김 결과는 담당자에게 가는 출력이다. `values` · `pendingAction` 에는 내부용 값도 싣는다.
 - 잠금은 넘김 결과에 요청 건을 담은 뒤에 푼다.
 - 넘김 턴의 응답은 넘긴 사실을 말한다. `limit` 이면 LLM 을 더 부르지 않고 고정 안내를 쓴다([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙)).
 - 노드가 넘김 결과를 `handoff` 포트 출력으로 바꾸는 규칙은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다. `detail` 의 `code` 를 담당자가 읽는 방법은 [출력과 절차 추적 「처리 넘김 출력」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#처리-넘김-출력)에 있다.
@@ -239,3 +242,17 @@ agent-demo(`AGE-VALIDATION`)의 세 갈래(`transient` · `business` · `schema`
 - 실행기 장부는 실행기만 고친다. runner 가 읽기 조회로 쓰기 결과를 판정해 장부를 바꾸면 실행기의 중복 방지 근거가 runner 의 판정에 기대게 된다.
 - 같은 키로 다시 부르면 실행기가 `SOP_TOOL_ALREADY_STARTED` 로 답하므로 다시 부르는 길에서 얻을 것이 없다.
 - 기각: 확인한 뒤 같은 키로 다시 불러 `replayed` 결과를 받는 안. 장부가 결과를 모르는 상태라 `replayed` 가 오지 않는다.
+
+### 내부용 값은 확인 카드에 보이지 않는다
+
+결정일: 2026-12-12
+
+내부용 값(도구 계약의 `internal` 필드에서 읽은 값)은 확인 카드 · 카드 요약 재료 · 의도 부합 검증 입력에 넣지 않는다. 보류 action 에는 남기고 실행은 그 값으로 한다. 템플릿 `cafe24-cs-standard` 의 취소 · 반품 · 교환 요청이 품목코드(내부용 행 필드)를 목록에서 고르게 되면서 정했다(NERV Task `CLE-T-CBCKNT`).
+
+- 도구 계약이 내부용으로 표시한 값은 고객 화면과 LLM 입력에 내지 않는다는 규칙이 이미 있다([값 출처와 검증 「LLM 에 넘기는 데이터」](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)). 부모 문서의 요구사항([SOP 턴 처리 「값 출처와 검증」](CLE-SOP-TURN.md#값-출처와-검증))도 LLM 에 넘기는 데이터에서 내부용 출력 필드를 뺀다. 이 규칙을 확인 카드와 카드 요약에도 그대로 적용한다.
+- 카드 요약과 의도 부합 검증도 LLM 호출이다. 그래서 그 재료에서도 내부용 값을 뺀다.
+- 「고객이 본 값과 실행한 값이 같아야 한다」는 원칙([보류 action](#보류-action))은 고객이 고른 행 단위로 읽는다. 고객이 목록에서 본 것은 행의 보이는 필드다. 내부용 값은 그 행에 딸린 값이라 보이는 필드와 한 묶음으로 실행에 들어간다. 이 결정은 그 원칙을 이렇게 좁혀 읽는다.
+- 내부용 값은 조회 응답이나 앞 절차의 action 출력에서 읽은 값이다(`api` · `previous-output` 출처). 그래서 의미 검증 대상이 아니다([값 출처와 검증 「의미 검증」](CLE-SOP-TURN-VALID.md#의미-검증)). 카드에서 빼도 검증이 빠지는 값은 없다.
+- 넘김 결과의 `values` · `pendingAction` 은 바꾸지 않았다. 담당자에게 가는 출력이고 이전에도 내부용 값을 실었다.
+- 기각: 카드에는 보이고 요약 재료에서만 빼는 안. 고객 화면에 내부 식별자가 나간다.
+- 남는 일: 고른 품목을 카드에서 알아볼 표시(보이는 필드)를 따로 싣는 일은 이번에 하지 않았다. 그 표시를 싣기 전까지는 고객이 카드만 보고 어느 품목인지 알기 어렵다. 후속 작업으로 둔다.
