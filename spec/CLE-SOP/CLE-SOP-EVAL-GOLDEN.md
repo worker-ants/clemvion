@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "771311eb98ee85474ce47d059d5bfd7bd59b6889a845058714c5e92257bbea27"
-read_as: "approved_fallback"
-task: "CLE-T-J21V12"
+content_hash: "eeb44e5d916f8a1aeb713c8ee5367819c4672e0533e0e91068da12eff61c36d7"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8751c57498151925b6292fef7fa8f944943a8e36bcb26f3f3f4a42fe9f5f3e10"
-etag: "sha256-a2c0792a8bfa84f3c64a970e1e619823a481b78b8f12aabff3caf34886b061e4"
+mirror_sha256: "b8d2cee9620f84924f39cddab870edb675e64767b1017bfd955c408a24e8d746"
+etag: "sha256-ab241e0d55bec78cc757a2844e6b0b032cde103af5415a1c7f8484da04f710a4"
 ---
 ## 개요
 
@@ -147,7 +147,7 @@ flowchart TD
 
 턴마다 그 턴의 요청 건 상태와 추적 이벤트로 판정한다. 판정 함수는 하나이고 재생 · 기록 · 실제 모델 평가가 함께 쓴다.
 
-1. **기대 항목**: 대본에 적은 것만 비교한다. 요청 건 상태, 현재 절차, 경로, 선택지, 뺀 절차, 탈락한 절차, 거절한 절차, 되묻는 필드, 보여 준 후보, 받은 값, 처리 넘김 사유, 보류한 action 의 도구 계약, 턴 결과, 요청 건 수, 해당 없음 여부다. 선택지와 후보 값은 순서를 보지 않는다.
+1. **기대 항목**: 대본에 적은 것만 비교한다. 요청 건 상태, 현재 절차, 경로, 선택지, 뺀 절차, 탈락한 절차, 거절한 절차, 되묻는 필드, 보여 준 후보, 받은 값, 처리 넘김 사유, 보류한 action 의 도구 계약, 턴 결과, 요청 건 수, 해당 없음 여부다. 선택지 · 되묻는 필드 · 후보 값은 순서를 보지 않는다.
 2. **값 정확도**: 받은 값은 값과 출처 태그가 둘 다 맞아야 한다.
 3. **경로 일치**: 요청 건이 지나온 절차 경로가 기대와 똑같아야 한다. 앞부분만 맞는 비율은 지표로 따로 낸다.
 4. **절차 준수**: 기대와 관계없이 모든 턴에서 본다. 상태 변경 `tool_call` 은 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 있어야 한다. `noToolCalls` 를 적은 턴에는 상태 변경 `tool_call` 이 없어야 한다.
@@ -309,6 +309,16 @@ principal `agent` 대본 3개는 상담원 역할이 있어야 기대대로 흐�
 - 고객 식별(`identity`)에 역할을 싣는 방식. 상점이 서명한 토큰으로 상담원 역할을 줄 수 있게 되어 이미 기각했다([1단계 범위의 역할은 customer 하나다](CLE-SOP-TOOL-OWNER.md#1단계-범위의-역할은-customer-하나다)).
 - runner 에 역할 표를 따로 두고 하네스가 바꿔 넣는 방식. 역할 표가 runner 와 실행기 두 곳에 생겨 서로 갈릴 수 있다.
 - 네 대본을 변환 대상으로 바꾸거나 빼는 방식. 대본 기대를 바꾸게 되어 사용자 결정과 어긋난다. 상담원 역할로 지나는 경로도 검증 밖에 남는다.
+
+### 되묻는 필드는 순서를 보지 않는다
+
+결정일: 2026-12-12
+
+되묻는 필드(`asks`)는 선택지 · 후보 값처럼 순서를 보지 않고 견준다.
+
+- runner 는 모자란 값을 한 턴에 함께 묻고 그 순서는 절차의 필요 값 순서다([함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)). agent-demo 는 같은 값을 이름 순으로 정렬해 기록했다. 옮겨 온 대본의 `asks` 는 그 정렬 순서다.
+- 대본이 보려는 것은 무엇을 물었는가다. 순서까지 보면 두 쪽의 정렬 규칙 차이만으로 대본이 갈린다.
+- 기각: 대본의 `asks` 를 runner 순서로 고쳐 쓰는 안. 대본 기대는 바꾸지 않기로 했다(2026-12-11 사용자 결정, NERV Task `CLE-T-PP01FT`).
 
 ### 역할로 막힌 절차는 넘김 결과로 판정한다
 
