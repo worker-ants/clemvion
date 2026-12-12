@@ -6,6 +6,7 @@
 import {
   type CompiledProcedure,
   NONE_CONCEPT_ID,
+  PRINCIPAL_USER_ID_PARAM,
   type ProcedureBookNeed,
 } from '../book';
 import { acquireNeeds } from './sop-acquire';
@@ -582,8 +583,36 @@ function evaluateCandidate(
 }
 
 /**
- * `ASK`: 미확정 조건이 참조하는 필요 값만 후보 자신의 정의에서 채운다. 같은 턴에 한 번만 푼다. 남은 후보가 하나면
- * 묻지 않고 진행하고 둘 이상이면 선택지를 내고 없으면 거절한다.
+ * 조건을 풀려고 채울 필요 값을 모은다. 후보 순서대로 미확정 조건이 참조하는 값을 모으고, 모은 값의 조회 단계가
+ * 입력(`params`)으로 기다리는 값도 따라가 모은다. `$principal.userId` 와 후보 자신의 정의에 없는 값은 모으지 않는다.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」.
+ */
+function conditionNeeds(
+  remaining: readonly EvaluatedCandidate[],
+): Record<string, ProcedureBookNeed> {
+  const collected: Record<string, ProcedureBookNeed> = {};
+  for (const entry of remaining) {
+    if (entry.verdict !== 'undecided') continue;
+    const own = entry.procedure.needs;
+    const visit = (name: string): void => {
+      const need = own[name];
+      if (!need || collected[name] !== undefined) return;
+      collected[name] = need;
+      for (const step of need.acquire) {
+        if (typeof step === 'string') continue;
+        for (const input of Object.values(step.params ?? {})) {
+          if (input !== PRINCIPAL_USER_ID_PARAM) visit(input);
+        }
+      }
+    };
+    entry.missing.forEach(visit);
+  }
+  return collected;
+}
+
+/**
+ * `ASK`: 미확정 조건이 참조하는 필요 값과 그 값의 조회 입력을 후보 자신의 정의에서 채운다. 같은 턴에 한 번만 푼다.
+ * 남은 후보가 하나면 묻지 않고 진행하고 둘 이상이면 선택지를 내고 없으면 거절한다.
  */
 async function resolveBeforeAsking(
   rt: SopTurnRuntime,
@@ -595,14 +624,7 @@ async function resolveBeforeAsking(
   let { remaining, conditionFalse } = gathered;
   if (!turn.resolved) {
     turn.resolved = true;
-    const needs: Record<string, ProcedureBookNeed> = {};
-    for (const entry of remaining) {
-      if (entry.verdict !== 'undecided') continue;
-      for (const name of entry.missing) {
-        const need = entry.procedure.needs[name];
-        if (need && needs[name] === undefined) needs[name] = need;
-      }
-    }
+    const needs = conditionNeeds(remaining);
     if (Object.keys(needs).length > 0) {
       const required = Object.fromEntries(
         Object.entries(needs).map(([name, need]) => [
@@ -831,7 +853,7 @@ export function replaceDeclined(
 /** 3단계 `NONE`: 지금 절차가 없으면 무엇을 원하는지 되묻고, 있으면 묻지 않고 기다린다. */
 function noneResult(rt: SopTurnRuntime, item: SopCase): SopSelectResult {
   if (item.procedureId === null) {
-    item.asking = { need: null };
+    item.asking = { needs: [] };
     rt.caseTurn(item.id).askedWhat = true;
     setStatus(rt, item, 'asking');
     return 'blocked';

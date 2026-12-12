@@ -1,7 +1,13 @@
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import type { SopCase, SopRunnerState } from '../runner/sop-runner.types';
 import { createInitialSopRunnerState } from '../runner/sop-runner-state';
-import { checkSopGoldenTurn, findCase, sameValue } from './sop-golden-check';
+import {
+  checkSopGoldenTurn,
+  findCase,
+  listPickField,
+  sameValue,
+} from './sop-golden-check';
+import type { CompiledProcedureBook } from '../book';
 import { loadSopGoldenBook } from './sop-golden-world';
 
 const book = loadSopGoldenBook();
@@ -72,7 +78,7 @@ describe('SOP 골든셋 턴 판정', () => {
     const item = makeCase({
       procedureId: 'model.order.track',
       status: 'asking',
-      asking: { need: '주문번호' },
+      asking: { needs: [{ need: '주문번호' }] },
       values: { 상품: { value: '노트북 15인치', source: 'api' } },
       path: [{ procedureId: 'model.order.track', kind: 'entry', turn: 1 }],
     } as Partial<SopCase>);
@@ -96,6 +102,34 @@ describe('SOP 골든셋 턴 판정', () => {
     expect(check.path).toEqual({ checked: true, exact: true, prefix: true });
     expect(check.procedure).toEqual({ checked: 1, ok: 1 });
     expect(check.compliance).toBe(true);
+  });
+
+  it('함께 묻는 필드는 모두 견주고 순서를 보지 않는다', () => {
+    const item = makeCase({
+      status: 'asking',
+      asking: { needs: [{ need: '주문번호' }, { need: '환불수단' }] },
+    } as Partial<SopCase>);
+    const ok = checkSopGoldenTurn(
+      { cases: [{ asks: ['환불수단', '주문번호'] }] },
+      { state: stateWith([item]), trace: [], book },
+    );
+    expect(ok.failures).toEqual([]);
+
+    const short = checkSopGoldenTurn(
+      { cases: [{ asks: ['주문번호'] }] },
+      { state: stateWith([item]), trace: [], book },
+    );
+    expect(short.failures.map((f) => f.path)).toEqual(['cases[0].asks']);
+
+    const what = makeCase({
+      status: 'asking',
+      asking: { needs: [] },
+    } as Partial<SopCase>);
+    const none = checkSopGoldenTurn(
+      { cases: [{ asks: [] }] },
+      { state: stateWith([what]), trace: [], book },
+    );
+    expect(none.failures).toEqual([]);
   });
 
   it('값과 출처 태그를 따로 견준다', () => {
@@ -175,10 +209,14 @@ describe('SOP 골든셋 턴 판정', () => {
       procedureId: procedure.id,
       status: 'asking',
       asking: {
-        need: '주문번호',
-        offered: [
-          { id: 'A1002', 주문번호: 'A1002', 상품: '노트북 13인치' },
-          { id: 'A1001', 주문번호: 'A1001', 상품: '노트북 15인치' },
+        needs: [
+          {
+            need: '주문번호',
+            offered: [
+              { id: 'A1002', 주문번호: 'A1002', 상품: '노트북 13인치' },
+              { id: 'A1001', 주문번호: 'A1001', 상품: '노트북 15인치' },
+            ],
+          },
         ],
       },
     } as Partial<SopCase>);
@@ -192,6 +230,53 @@ describe('SOP 골든셋 턴 판정', () => {
       { state: stateWith([item]), trace: [], book },
     );
     expect(none.failures.map((f) => f.path)).toEqual(['cases[0].offered']);
+
+    const both = makeCase({
+      ...item,
+      asking: {
+        needs: [
+          ...item.asking!.needs,
+          { need: '환불수단', offered: ['포인트', '카드'] },
+        ],
+      },
+    });
+    const perNeed = checkSopGoldenTurn(
+      {
+        cases: [
+          {
+            offered: {
+              주문번호: ['A1001', 'A1002'],
+              환불수단: ['카드', '포인트'],
+            },
+          },
+        ],
+      },
+      { state: stateWith([both]), trace: [], book },
+    );
+    expect(perNeed.failures).toEqual([]);
+  });
+
+  it('절차를 고르기 전에 보여 준 후보도 절차집의 목록 단계 pick 필드로 읽는다', () => {
+    const item = makeCase({
+      procedureId: null,
+      status: 'asking',
+      asking: {
+        needs: [
+          {
+            need: '주문번호',
+            offered: [
+              { id: 'A1002', 주문번호: 'A1002', 상품: '노트북 13인치' },
+              { id: 'A1001', 주문번호: 'A1001', 상품: '노트북 15인치' },
+            ],
+          },
+        ],
+      },
+    } as Partial<SopCase>);
+    const check = checkSopGoldenTurn(
+      { cases: [{ offered: { 주문번호: ['A1001', 'A1002'] } }] },
+      { state: stateWith([item]), trace: [], book },
+    );
+    expect(check.failures).toEqual([]);
   });
 
   it('확인 카드를 확정하지 않은 상태 변경 호출은 절차 위반이다', () => {
@@ -360,5 +445,35 @@ describe('SOP 골든셋 턴 판정', () => {
       { state: stateWith([]), trace: [], book },
     );
     expect(check.failures.map((f) => f.path)).toEqual(['cases[0]', 'cases[1]']);
+  });
+});
+
+describe('listPickField', () => {
+  const need = (pick: string) => ({
+    required: true,
+    acquire: [{ api: 'orders.list', select: true, pick }, 'ask'],
+  });
+  const inline = {
+    procedures: [
+      { id: 'a', needs: { 주문번호: need('no') } },
+      { id: 'b', needs: { 주문번호: need('orderNo') } },
+      { id: 'c', needs: {} },
+    ],
+  } as unknown as CompiledProcedureBook;
+
+  it('지금 절차에 그 값이 있으면 그 절차의 pick 을 쓴다', () => {
+    expect(listPickField(inline, 'b', '주문번호')).toBe('orderNo');
+  });
+
+  it('절차를 고르기 전이면 처음 맞는 절차의 pick 을 쓴다', () => {
+    expect(listPickField(inline, null, '주문번호')).toBe('no');
+  });
+
+  it('지금 절차에 그 값이 없으면 다른 절차에서 찾는다', () => {
+    expect(listPickField(inline, 'c', '주문번호')).toBe('no');
+  });
+
+  it('어느 절차에도 목록 단계가 없으면 undefined 다', () => {
+    expect(listPickField(inline, null, '주소')).toBeUndefined();
   });
 });
