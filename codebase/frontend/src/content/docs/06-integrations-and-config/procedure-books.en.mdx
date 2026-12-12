@@ -26,45 +26,99 @@ There are two status badges.
 
 ## Detail screen
 
-Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Check**, **Approve**, **Import**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher.
+Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Import**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
   symbol="ProcedureBookDetailPage"
-  describes="Procedure book detail screen — tabs, check, approve, import, export, delete"
+  describes="Procedure book detail screen — tabs, save, check, approve, import, export, delete"
 />
 
 <FieldTable rows={[
-  { name: "Procedures", type: "Tab", required: "-", description: "Shows the entry procedure and each procedure's conditions, required values, and action tool, read-only." },
-  { name: "Ontology", type: "Tab", required: "-", description: "Shows classes, instances, relations, and edges, read-only." },
-  { name: "Tools", type: "Tab", required: "-", description: "Shows each tool's input, output, and access, read-only." },
-  { name: "Guides", type: "Tab", required: "-", description: "Shows the text length to embed against the limit. Each item shows its number of check issues." },
+  { name: "Procedures", type: "Tab", required: "-", description: "Shows the entry procedure and each procedure's conditions, required values, and action tool. Editors and above edit them in a form." },
+  { name: "Ontology", type: "Tab", required: "-", description: "Shows classes, instances, relations, and edges. Editors and above edit them in a form." },
+  { name: "Tools", type: "Tab", required: "-", description: "Shows each tool's input, output, and access. Editors and above edit them in a form, and bindings stay read-only." },
+  { name: "Guides", type: "Tab", required: "-", description: "Shows the text length to embed against the limit. Each item shows its number of check issues. Editors and above edit them in a form." },
   { name: "Approval check", type: "Tab", required: "-", description: "Groups errors and warnings by target kind. Select an item to jump to its place in the matching tab." },
   { name: "Version history", type: "Tab", required: "-", description: "Shows each approved version's approver, approval time, note, remaining warnings, and embedding model." },
   { name: "Used by", type: "Tab", required: "-", description: "Lists workflows that have an SOP Agent node using this procedure book. Select one to open the editor." }
 ]} />
+
+## Edit and save the definition
+
+Editors and above edit the definition in a form on the **Procedures**, **Ontology**, **Tools**, and **Guides** tabs. Viewers see the same tabs read-only.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/procedure-editor.tsx"
+  symbol="ProceduresEditor"
+  describes="Procedure book definition form editing — add, delete, and edit fields on the Procedures tab"
+/>
+
+<Steps>
+<Step>Add an item with the button on each tab, such as **Add procedure**, and delete it with the trash button on its card. An edge needs a relation and a target to connect, and an instance needs a class.</Step>
+<Step>After you edit, "You have unsaved changes" appears under the header. Select **Discard changes** to go back to the saved draft.</Step>
+<Step>The draft is saved only when you select **Save**. There is no autosave. After saving, the error and warning counts on the **Approval check** tab update from the check result in the response.</Step>
+</Steps>
+
+### Fields that pick an ID
+
+Fields that hold another item's ID, such as Extends, Next procedures, the action contract, input mapping, guides, and edges, offer a dropdown of candidates collected from the definition you are editing.
+
+- A value that points to a deleted item stays as "(not in list)" with an error mark. It still saves, and the approval check reports it as an error.
+- Picking an action contract fills the action type from that contract's type.
+- In an input mapping, pick the key from the contract's input fields and the value from the procedure's needed value names (including inherited ones) or `$principal.userId`.
+
+### Changing an ID
+
+When you change an item's ID and other fields point to it, a dialog asks you to choose **Change all**, **Change ID only**, or cancel. The ID applies when you leave the field or press Enter. An ID with leading or trailing spaces, or over 100 characters, is not applied, and you cannot save until you fix it. Under the procedure ID field, the limit (32 printable ASCII characters) is shown, and breaking it adds an error. That case still saves, but the approval check blocks it.
+
+### Fields edited as JSON
+
+Free-form values such as conditions (JSONLogic), outputs, end conditions, and tool input/output are edited in a JSON field. A syntax error shows in place, and "Fix the invalid fields before saving" appears until you fix it. You cannot save in the meantime. Text you were editing stays when you switch tabs.
+
+### When the draft was saved elsewhere first
+
+If someone saved the draft elsewhere before you, the "The draft was saved elsewhere first" dialog appears. Your changes are never overwritten silently.
+
+- **Download my changes**: downloads what you have now as `<name>-unsaved.yaml`. You can import it again later.
+- **Reload**: discards your changes and loads the latest draft.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/editor-dialogs.tsx"
+  symbol="SaveConflictDialog"
+  describes="Save conflict dialog — download my changes, reload"
+/>
+
+### With unsaved changes
+
+- Leaving through an in-app link, reloading, or closing the tab asks for confirmation. The browser back button does not ask, so save first.
+- **Import** or **Load into draft** from an older version discards unsaved changes and loads the new draft.
+- Tool bindings are not edited in the form. For now, change them with YAML import.
+- On the Guides tab, editing the body recounts the text length to embed right away (limit 3,000 characters).
 
 ## Import and export
 
 <Steps>
 <Step>Select **Import** on the detail screen.</Step>
 <Step>Select **Choose files** and pick `.yaml` or `.yml` files. You can pick several files, up to 1MB in total per import.</Step>
-<Step>Select **Import** to confirm. The whole draft is replaced with the imported definition, and the approved versions stay as they are.</Step>
+<Step>Select **Import** to confirm. The whole draft is replaced with the imported definition, and the approved versions stay as they are. Unsaved changes are discarded.</Step>
 </Steps>
 
 If the format is wrong, the errors show the file, line, and position, and the draft stays unchanged. **Export** downloads the current draft as a single YAML file.
 
-<Callout type="warn">Import replaces the whole draft, and changes in the current draft are not kept. Export it first if you still need it.</Callout>
+<Callout type="warn">Import replaces the whole draft, and the current draft and unsaved changes are not kept. Export it first if you still need it.</Callout>
 
 ## Check and approve
 
 A book can be approved only when it has 0 errors. Remaining warnings do not block approval.
 
 <Steps>
-<Step>Select **Check** to validate the saved draft. Errors and warnings appear in the **Approval check** tab. Viewers cannot run the check, so this tab only shows a notice that the approval check can be run by editors and above.</Step>
+<Step>Select **Check** to validate the draft. With unsaved changes, they are validated too, and the **Approval check** tab shows "This result includes your unsaved changes". Errors and warnings appear in the **Approval check** tab. Viewers cannot run the check, so this tab only shows a notice that the approval check can be run by editors and above.</Step>
 <Step>If there are errors, select an item to jump to its place in the matching tab.</Step>
-<Step>With no errors, select **Approve**. The dialog validates the draft again and shows the remaining warnings and the number of workflows using this book.</Step>
+<Step>With no errors, select **Approve**. Approval uses the saved draft only, so with unsaved changes the dialog tells you to save first and the Approve button is disabled. Once saved, the dialog validates the draft again and shows the remaining warnings and the number of workflows using this book.</Step>
 <Step>Enter a **Note** about what changed (up to 500 characters), then select **Approve** to create a new version.</Step>
 </Steps>
 
@@ -85,7 +139,7 @@ Review approved versions in the **Version history** tab.
 
 - **View**: opens that version's definition, read-only.
 - **Export**: downloads that version as a YAML file.
-- **Load into draft**: available to editors and above. Replaces the whole draft with that version's definition, and the approved versions stay as they are.
+- **Load into draft**: available to editors and above. Replaces the whole draft with that version's definition, and the approved versions stay as they are. Unsaved changes are discarded.
 
 ## Used by and deleting
 
@@ -106,7 +160,7 @@ When you pick a procedure book in an SOP Agent node's settings panel, an **Open 
 
 ## Tips & notes
 
-<Callout type="note">The Procedures, Ontology, Tools, and Guides tabs are read-only. To change content, edit the YAML file and import it.</Callout>
+<Callout type="note">Form edits reach the draft only when you select Save. There is no autosave, so save before you leave the screen.</Callout>
 
 <Callout type="tip">A clear note on each approval makes it easier to pick a version to load back from the version history.</Callout>
 
