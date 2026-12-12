@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n";
@@ -76,12 +76,23 @@ export function useDefinitionEditor({ book, onSaved }: Options) {
 
   useLeaveGuard(dirty, t("procedureBooks.editor.leaveConfirm"));
 
+  // 저장 · 검증 응답은 요청 뒤에 도착한다. 그때 화면에 있는 편집과 요청한 정의를 비교하려고 최신 값을 따로 쥔다.
+  const latestRef = useRef<{ local: LocalEdit | null; definition: Definition | null }>({
+    local: null,
+    definition: null,
+  });
+  useEffect(() => {
+    latestRef.current = { local, definition };
+  }, [local, definition]);
+
   const update = useCallback(
     (change: (definition: Definition) => Definition) => {
       setLocal((previous) => {
         const current = previous ?? (book ? { definition: book.draft.definition, revision: book.draft.revision } : null);
         return current ? { definition: change(current.definition), revision: current.revision } : previous;
       });
+      // 고친 정의로는 이전 검증 결과가 맞지 않는다.
+      setLocalCheck(null);
     },
     [book],
   );
@@ -152,9 +163,18 @@ export function useDefinitionEditor({ book, onSaved }: Options) {
     mutationFn: (input: { definition: Definition; expectedRevision: number }) =>
       procedureBooksApi.update(book!.id, input),
     onMutate: () => setSaveErrors(null),
-    onSuccess: (result) => {
+    onSuccess: (result, input) => {
       onSaved(result);
-      discard();
+      if (latestRef.current.local?.definition === input.definition) {
+        discard();
+      } else {
+        // 저장하는 동안 더 고친 입력은 남긴다. 다음 저장은 방금 저장된 초안 revision 을 기준으로 보낸다.
+        setSaveErrors(null);
+        setLocalCheck(null);
+        setLocal((previous) =>
+          previous ? { definition: previous.definition, revision: result.draft.revision } : previous,
+        );
+      }
       toast.success(t("procedureBooks.editor.saved"));
     },
     onError: (error) => {
@@ -172,7 +192,10 @@ export function useDefinitionEditor({ book, onSaved }: Options) {
   const check = useMutation({
     mutationFn: (input: Definition) => procedureBooksApi.check(book!.id, input),
     onMutate: () => setSaveErrors(null),
-    onSuccess: (result) => setLocalCheck(result),
+    onSuccess: (result, input) => {
+      // 검증을 요청한 뒤 편집이 바뀌었으면 낡은 결과라 반영하지 않는다.
+      if (latestRef.current.definition === input) setLocalCheck(result);
+    },
     onError: (error) => {
       const { code, definitionErrors } = readProcedureBookError(error);
       if (code === PROCEDURE_BOOK_ERROR_CODES.definitionInvalid && definitionErrors) {

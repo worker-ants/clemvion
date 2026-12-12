@@ -28,8 +28,8 @@ export function useLeaveGuard(active: boolean, message: string): void {
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
       if (!window.confirm(message)) {
+        // next/link 의 onClick 은 defaultPrevented 면 router.push 를 부르지 않으므로 preventDefault 만으로 이동이 막힌다.
         event.preventDefault();
-        event.stopPropagation();
       }
     };
     document.addEventListener("click", handler, true);
