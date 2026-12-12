@@ -157,6 +157,21 @@ describe("useDefinitionEditor", () => {
     expect(label(result.current.definition)).toBe("첫째");
   });
 
+  it("편집 없이 낸 검증 결과는 조회가 초안을 다시 받아 오지 않았으면 실어요", async () => {
+    const { result } = setupWithBookProp();
+    const pending = deferred<unknown>();
+    checkMock.mockReturnValueOnce(pending.promise);
+    act(() => result.current.checkDraft());
+    await waitFor(() => expect(result.current.isChecking).toBe(true));
+
+    const checked = { ok: true, issues: [] };
+    pending.resolve(checked);
+    await waitFor(() => expect(result.current.isChecking).toBe(false));
+
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.localCheck).toEqual(checked);
+  });
+
   it("편집 없이 낸 검증 결과는 그 사이 조회가 초안을 다시 받아 오면 반영하지 않아요", async () => {
     const { result, rerender } = setupWithBookProp();
     const pending = deferred<unknown>();
