@@ -41,12 +41,14 @@ interface ApproveDialogProps {
   onCheckFailed: (check: ProcedureBookCheckResult | undefined) => void;
   /** 다른 요청이 초안을 먼저 바꿔 다시 불러와야 할 때. */
   onReload: () => void;
+  /** 편집 폼에 저장하지 않은 변경이 있다. 승인은 저장된 초안만 하므로 먼저 저장하라고 안내하고 막는다. */
+  hasUnsavedChanges?: boolean;
 }
 
 /**
  * 승인 대화상자(CLE-SOP-BOOK-UI 「승인 대화상자」). 저장된 초안만 승인한다.
  *
- * 편집 폼이 생기기 전이라 저장하지 않은 변경은 없다. 편집 폼을 붙일 때 「먼저 저장하라」 안내를 더한다.
+ * 편집 폼에 저장하지 않은 변경이 있으면 「먼저 저장하라」고 안내하고 승인 버튼을 끈다.
  */
 export function ApproveDialog(props: ApproveDialogProps) {
   const { open, onOpenChange } = props;
@@ -98,6 +100,7 @@ function ApproveDialogBody({
   onApproved,
   onCheckFailed,
   onReload,
+  hasUnsavedChanges = false,
   onBusyChange,
 }: ApproveDialogProps & { onBusyChange: (busy: boolean) => void }) {
   const t = useT();
@@ -162,7 +165,12 @@ function ApproveDialogBody({
   const embeddingReady = book.embeddingConfigured && !modelMissing;
   const hasErrors = (check?.errorCount ?? 0) > 0;
   const canApprove =
-    embeddingReady && !!check && !hasErrors && !checkQuery.isFetching && !conflict;
+    embeddingReady &&
+    !!check &&
+    !hasErrors &&
+    !checkQuery.isFetching &&
+    !conflict &&
+    !hasUnsavedChanges;
   const warnings = check?.issues.filter((issue) => issue.severity === "warning") ?? [];
   const pending = approve.isPending;
 
@@ -172,6 +180,12 @@ function ApproveDialogBody({
         <DialogTitle>{t("procedureBooks.approve.title")}</DialogTitle>
         <DialogDescription>{t("procedureBooks.approve.description")}</DialogDescription>
       </DialogHeader>
+
+      {hasUnsavedChanges && (
+        <Notice tone="warning">
+          <p data-testid="approve-unsaved-notice">{t("procedureBooks.approve.unsavedChanges")}</p>
+        </Notice>
+      )}
 
       {!embeddingReady && (
         <Notice tone="error">

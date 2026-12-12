@@ -1,0 +1,217 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useT } from "@/lib/i18n";
+import { useLeaveGuard } from "./use-leave-guard";
+import {
+  PROCEDURE_BOOK_ERROR_CODES,
+  procedureBooksApi,
+  type ProcedureBookCheckResult,
+  type ProcedureBookDefinition,
+  type ProcedureBookDefinitionError,
+  type ProcedureBookDetail,
+  type ProcedureBookSaveResult,
+} from "@/lib/api/procedure-books";
+import {
+  collectionItems,
+  countReferences,
+  renameReferences,
+  setIn,
+  updateItem,
+  type Collection,
+  type ReferenceKind,
+} from "./definition-edit";
+import { readProcedureBookError } from "./procedure-book-errors";
+
+type Definition = ProcedureBookDefinition;
+
+/** ID 를 바꿀 때 가리키는 필드도 함께 바꿀지 묻는 중인 요청. */
+export interface PendingRename {
+  kind: ReferenceKind;
+  collection: Collection;
+  index: number;
+  from: string;
+  to: string;
+  count: number;
+  revert: () => void;
+}
+
+/** 고치는 중인 정의와 고치기 시작할 때 읽은 초안 revision. 저장할 때 그 revision 을 보낸다. */
+interface LocalEdit {
+  definition: Definition;
+  revision: number;
+}
+
+interface Options {
+  book: ProcedureBookDetail | undefined;
+  /** 저장 응답의 새 초안 · 검증 결과를 화면에 싣는다. */
+  onSaved: (result: ProcedureBookSaveResult) => void;
+}
+
+/**
+ * 절차집 초안 폼 편집 상태(CLE-SOP-BOOK-UI 「상세」).
+ *
+ * - 편집 상태는 정의 JSON 이다. 고치기 전에는 저장된 초안을 그대로 보인다.
+ * - 저장 버튼을 눌러야 저장한다(`PATCH`). 자동 저장은 없다. 고치기 시작할 때 읽은 revision 을 보내므로
+ *   그사이 조회가 새 초안을 받아 와도 다른 사람의 저장을 덮지 않고 409 로 알린다.
+ * - 409 면 저장 충돌 대화상자를, 400 이면 정의 형식 오류 목록을 보인다.
+ * - 「검증」은 저장하지 않은 변경이 있으면 지금 편집 내용을 검증 API 로 보낸다.
+ * - 저장하지 않은 변경이 있으면 화면을 떠날 때 묻는다.
+ */
+export function useDefinitionEditor({ book, onSaved }: Options) {
+  const t = useT();
+  const [local, setLocal] = useState<LocalEdit | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ReadonlySet<string>>(() => new Set());
+  const [saveErrors, setSaveErrors] = useState<ProcedureBookDefinitionError[] | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [localCheck, setLocalCheck] = useState<ProcedureBookCheckResult | null>(null);
+  const [pendingRename, setPendingRename] = useState<PendingRename | null>(null);
+  // 변경을 버릴 때마다 올린다. 편집 폼이 이 값을 key 로 써서 칸에 남은 입력까지 새로 그린다.
+  const [generation, setGeneration] = useState(0);
+
+  const definition = local?.definition ?? book?.draft.definition ?? null;
+  const dirty = local !== null;
+
+  useLeaveGuard(dirty, t("procedureBooks.editor.leaveConfirm"));
+
+  const update = useCallback(
+    (change: (definition: Definition) => Definition) => {
+      setLocal((previous) => {
+        const current = previous ?? (book ? { definition: book.draft.definition, revision: book.draft.revision } : null);
+        return current ? { definition: change(current.definition), revision: current.revision } : previous;
+      });
+    },
+    [book],
+  );
+
+  const reportFieldError = useCallback((fieldId: string, invalid: boolean) => {
+    setFieldErrors((previous) => {
+      if (previous.has(fieldId) === invalid) return previous;
+      const next = new Set(previous);
+      if (invalid) next.add(fieldId);
+      else next.delete(fieldId);
+      return next;
+    });
+  }, []);
+
+  /** 저장하지 않은 변경을 버리고 저장된 초안을 다시 보인다. */
+  const discard = useCallback(() => {
+    setLocal(null);
+    setSaveErrors(null);
+    setConflict(false);
+    setLocalCheck(null);
+    setPendingRename(null);
+    setGeneration((value) => value + 1);
+  }, []);
+
+  /**
+   * 항목 ID 칸을 반영한다. 그 ID 를 가리키는 필드가 있으면 함께 바꿀지 먼저 묻는다
+   * (`pendingRename` → `resolveRename`).
+   */
+  const renameItem = (
+    kind: ReferenceKind,
+    collection: Collection,
+    index: number,
+    to: string,
+    revert: () => void,
+  ) => {
+    if (!definition) return;
+    const key = collection === "relations" ? "name" : "id";
+    const from = collectionItems(definition, collection)[index]?.[key];
+    if (typeof from !== "string" || from === to) return;
+    const count = countReferences(definition, kind, from);
+    if (count === 0) {
+      update((current) => updateItem(current, collection, index, (item) => setIn(item, [key], to)));
+      return;
+    }
+    setPendingRename({ kind, collection, index, from, to, count, revert });
+  };
+
+  const resolveRename = (choice: "all" | "only" | "cancel") => {
+    const pending = pendingRename;
+    setPendingRename(null);
+    if (!pending) return;
+    if (choice === "cancel") {
+      pending.revert();
+      return;
+    }
+    const key = pending.collection === "relations" ? "name" : "id";
+    update((current) => {
+      const renamed = updateItem(current, pending.collection, pending.index, (item) =>
+        setIn(item, [key], pending.to),
+      );
+      return choice === "all"
+        ? renameReferences(renamed, pending.kind, pending.from, pending.to)
+        : renamed;
+    });
+  };
+
+  const save = useMutation({
+    mutationFn: (input: { definition: Definition; expectedRevision: number }) =>
+      procedureBooksApi.update(book!.id, input),
+    onMutate: () => setSaveErrors(null),
+    onSuccess: (result) => {
+      onSaved(result);
+      discard();
+      toast.success(t("procedureBooks.editor.saved"));
+    },
+    onError: (error) => {
+      const { code, definitionErrors } = readProcedureBookError(error);
+      if (code === PROCEDURE_BOOK_ERROR_CODES.revisionConflict) {
+        setConflict(true);
+      } else if (code === PROCEDURE_BOOK_ERROR_CODES.definitionInvalid && definitionErrors) {
+        setSaveErrors(definitionErrors);
+      } else {
+        toast.error(t("procedureBooks.editor.saveFailed"));
+      }
+    },
+  });
+
+  const check = useMutation({
+    mutationFn: (input: Definition) => procedureBooksApi.check(book!.id, input),
+    onMutate: () => setSaveErrors(null),
+    onSuccess: (result) => setLocalCheck(result),
+    onError: (error) => {
+      const { code, definitionErrors } = readProcedureBookError(error);
+      if (code === PROCEDURE_BOOK_ERROR_CODES.definitionInvalid && definitionErrors) {
+        setSaveErrors(definitionErrors);
+      } else {
+        toast.error(t("procedureBooks.editor.checkFailed"));
+      }
+    },
+  });
+
+  const hasFieldErrors = fieldErrors.size > 0;
+
+  return {
+    definition,
+    dirty,
+    generation,
+    update,
+    discard,
+    reportFieldError,
+    hasFieldErrors,
+    canSave: dirty && !hasFieldErrors && !save.isPending,
+    saveDraft: () => {
+      if (!book || !local || hasFieldErrors) return;
+      save.mutate({ definition: local.definition, expectedRevision: local.revision });
+    },
+    isSaving: save.isPending,
+    /** 저장하지 않은 변경까지 담은 지금 편집 내용을 검증한다. */
+    checkDraft: () => {
+      if (definition) check.mutate(definition);
+    },
+    isChecking: check.isPending,
+    saveErrors,
+    conflict,
+    closeConflict: () => setConflict(false),
+    localCheck,
+    pendingRename,
+    renameItem,
+    resolveRename,
+  };
+}
+
+export type DefinitionEditor = ReturnType<typeof useDefinitionEditor>;

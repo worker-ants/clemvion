@@ -1,0 +1,135 @@
+import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import { collectionItems } from "./definition-edit";
+import { extendsChain, isRecord } from "./definition-model";
+
+/**
+ * 다른 항목의 ID 를 고르는 필드의 드롭다운 후보(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」).
+ *
+ * 후보는 지금 편집 중인 정의에서 뽑는다. 저장하지 않은 새 항목도 바로 고를 수 있다.
+ * 계약의 `returns` 를 적지 않았으면 기본값 `data` 로 본다(CLE-SOP-BOOK-SCHEMA 「도구 계약」).
+ */
+
+type Definition = ProcedureBookDefinition;
+
+export interface IdOption {
+  value: string;
+  /** 드롭다운에 보일 글. 표시 이름이 있으면 `ID · 이름` 이다. */
+  label: string;
+}
+
+/** 조회 단계 · action · 결과 확인의 `params` 값으로 쓸 수 있는 고객 ID 값 식. */
+export const PRINCIPAL_USER_ID = "$principal.userId";
+
+function option(id: string, name?: unknown): IdOption {
+  return { value: id, label: typeof name === "string" && name ? `${id} · ${name}` : id };
+}
+
+function options(
+  definition: Definition,
+  collection: Parameters<typeof collectionItems>[1],
+  nameKey?: string,
+  keep: (item: Record<string, unknown>) => boolean = () => true,
+): IdOption[] {
+  const idKey = collection === "relations" ? "name" : "id";
+  return collectionItems(definition, collection)
+    .filter((item) => typeof item[idKey] === "string" && keep(item))
+    .map((item) => option(item[idKey] as string, nameKey ? item[nameKey] : undefined));
+}
+
+const returnsOf = (tool: Record<string, unknown>) => tool.returns ?? "data";
+
+export function classOptions(definition: Definition): IdOption[] {
+  return options(definition, "classes", "label");
+}
+
+/** 클래스 `identifier` · `owner` 와 계약 `owner.via` 후보. 그 클래스의 `properties` 다. */
+export function classPropertyOptions(definition: Definition, classId: string | undefined): IdOption[] {
+  if (!classId) return [];
+  const found = collectionItems(definition, "classes").find((item) => item.id === classId);
+  const properties = found && Array.isArray(found.properties) ? found.properties : [];
+  return properties.filter((name): name is string => typeof name === "string").map((name) => option(name));
+}
+
+/** 클래스 `verifyTool` · 조회 단계 `api` · `outcomeCheck.toolId` 후보. `returns: data` 인 `read` 계약이다. */
+export function readDataToolOptions(definition: Definition): IdOption[] {
+  return options(definition, "tools", undefined, (tool) => tool.type === "read" && returnsOf(tool) === "data");
+}
+
+/** `action.toolId` 후보. `returns: data` 인 계약이다. */
+export function actionToolOptions(definition: Definition): IdOption[] {
+  return options(definition, "tools", undefined, (tool) => returnsOf(tool) === "data");
+}
+
+/** 절차 `guides.search.toolId` 후보. `returns: guides` 인 계약이다. */
+export function guideToolOptions(definition: Definition): IdOption[] {
+  return options(definition, "tools", undefined, (tool) => returnsOf(tool) === "guides");
+}
+
+/** 계약의 `type`. `action.toolId` 를 고르면 `action.type` 을 이 값으로 채운다. */
+export function toolTypeOf(definition: Definition, toolId: string): string | undefined {
+  const tool = collectionItems(definition, "tools").find((item) => item.id === toolId);
+  return tool && typeof tool.type === "string" ? tool.type : undefined;
+}
+
+export function guideOptions(definition: Definition): IdOption[] {
+  return options(definition, "guides", "title");
+}
+
+export function relationOptions(definition: Definition): IdOption[] {
+  return options(definition, "relations");
+}
+
+/** 간선 `from` · `to` 후보. 클래스 · 인스턴스 · 절차이고 같은 ID 는 처음 것만 둔다. */
+export function edgeNodeOptions(definition: Definition): IdOption[] {
+  const seen = new Set<string>();
+  return [
+    ...options(definition, "classes", "label"),
+    ...options(definition, "instances", "label"),
+    ...options(definition, "procedures", "label"),
+  ].filter((item) => {
+    if (seen.has(item.value)) return false;
+    seen.add(item.value);
+    return true;
+  });
+}
+
+/** 절차 `extends` · `next` · `failure.onBusiness` 후보. 자신을 뺀 절차다. */
+export function otherProcedureOptions(definition: Definition, selfId: string): IdOption[] {
+  return options(definition, "procedures", "label", (item) => item.id !== selfId);
+}
+
+/** `params` 키 후보. 그 계약의 입력 필드다. */
+export function toolInputOptions(definition: Definition, toolId: string | undefined): IdOption[] {
+  if (!toolId) return [];
+  const tool = collectionItems(definition, "tools").find((item) => item.id === toolId);
+  return tool && isRecord(tool.input) ? Object.keys(tool.input).map((name) => option(name)) : [];
+}
+
+/**
+ * 그 절차의 필요한 값 이름. `extends` 로 물려받은 것까지 포함한다(승인 때 컴파일이 상속을 푼다).
+ * `idempotencyKey` 후보이고 `params` 값 후보의 앞부분이다.
+ */
+export function needNameOptions(definition: Definition, procedureId: string): IdOption[] {
+  const procedures = collectionItems(definition, "procedures").filter(
+    (item): item is Record<string, unknown> & { id: string; extends?: string } => typeof item.id === "string",
+  );
+  const byId = new Map(procedures.map((item) => [item.id, item]));
+  const names: string[] = [];
+  for (const id of extendsChain(
+    procedures.map((item) => ({
+      id: item.id,
+      extends: typeof item.extends === "string" ? item.extends : undefined,
+    })),
+    procedureId,
+  )) {
+    const needs = byId.get(id)?.needs;
+    if (!isRecord(needs)) continue;
+    for (const name of Object.keys(needs)) if (!names.includes(name)) names.push(name);
+  }
+  return names.map((name) => option(name));
+}
+
+/** `params` 값 후보. 그 절차의 필요한 값 이름과 `$principal.userId` 다. */
+export function paramValueOptions(definition: Definition, procedureId: string): IdOption[] {
+  return [...needNameOptions(definition, procedureId), option(PRINCIPAL_USER_ID)];
+}

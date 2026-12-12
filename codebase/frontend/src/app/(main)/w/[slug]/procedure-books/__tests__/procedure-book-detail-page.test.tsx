@@ -95,8 +95,9 @@ describe("ProcedureBookDetailPage", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Approval check/ }));
     fireEvent.click(await screen.findByText("없는 도구를 가리켜요"));
 
+    // 편집자는 편집 폼을 보므로 경로 그대로의 칸(`action.toolId`)에 초점을 둔다.
     await waitFor(() => {
-      expect(document.activeElement?.getAttribute("data-field-path")).toBe("action");
+      expect(document.activeElement?.getAttribute("data-field-path")).toBe("action.toolId");
     });
     const refund = document.getElementById("procedure-book-procedure-refund")!;
     expect(refund.contains(document.activeElement)).toBe(true);
