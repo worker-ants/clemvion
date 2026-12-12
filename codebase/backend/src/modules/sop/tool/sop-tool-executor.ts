@@ -617,16 +617,25 @@ export class SopToolExecutor {
       operationResponseRoot(opResult.body),
       claimTargetItemCodes(target.params),
     );
+    const failure = this.claimVerdictFailure(tool.id, verdict);
+    return failure === null ? null : refuse(failure);
+  }
+
+  /** 클레임 상태 판정을 주 호출을 막는 실패로 바꾼다. 보내도 되면 null. */
+  private claimVerdictFailure(
+    contractId: string,
+    verdict: ReturnType<typeof judgeClaimState>,
+  ): SopToolFailure | null {
     switch (verdict) {
       case 'clear':
         return null;
       case 'already_applied':
-        return refuse(sopToolFailure('SOP_TOOL_ALREADY_APPLIED'));
+        return sopToolFailure('SOP_TOOL_ALREADY_APPLIED');
       case 'malformed':
         this.logger.warn(
-          `sop tool claim state unreadable: contract=${tool.id} reason=items_missing`,
+          `sop tool claim state unreadable: contract=${contractId} reason=items_missing`,
         );
-        return refuse(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
+        return sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH');
     }
   }
 
