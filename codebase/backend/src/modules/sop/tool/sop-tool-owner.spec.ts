@@ -1,8 +1,8 @@
 import type { ProcedureBookBinding, ProcedureBookTool } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
+import { CAFE24_CLAIM_CREATE_OPERATIONS } from './sop-tool-claim-state';
 import {
   effectivePrincipal,
-  CAFE24_CLAIM_CREATE_OPERATIONS,
   findBindingConflict,
   findServiceConflict,
   ownerCheckArgs,
@@ -370,36 +370,23 @@ describe('findServiceConflict', () => {
     ).toBeNull();
   });
 
-  it('클레임 생성 operation 은 소유자 확인이 있어도 계속 막는다', () => {
-    expect(
-      findServiceConflict(
-        makeTool({ type: 'create', access: 'owner' }),
-        {
-          service: 'cafe24',
-          operation: 'returnrequests_create',
-          owner: { check: 'orders.get', params: {} },
-        } as ProcedureBookBinding,
-        true,
-      ),
-    ).toBe('cafe24-claim-create-closed');
-  });
-
+  // REQ-SOPTOOL-047: 클레임 생성은 막지 않고 실행기가 주 호출 전에 품목 상태를 확인한다
   it.each([...CAFE24_CLAIM_CREATE_OPERATIONS])(
-    'Cafe24 클레임 생성 operation %s 는 쓰기와 따로 막는다',
+    'Cafe24 클레임 생성 operation %s 는 소유자 확인과 함께 연다',
     (operation) => {
       expect(
         findServiceConflict(
-          makeTool({ type: 'create' }),
-          { service: 'cafe24', operation } as ProcedureBookBinding,
+          makeTool({ type: 'create', access: 'owner' }),
+          {
+            service: 'cafe24',
+            operation,
+            owner: { check: 'orders.get', params: {} },
+          } as ProcedureBookBinding,
           true,
         ),
-      ).toBe('cafe24-claim-create-closed');
+      ).toBeNull();
     },
   );
-
-  it('클레임 생성 operation 은 여섯이다', () => {
-    expect(CAFE24_CLAIM_CREATE_OPERATIONS.size).toBe(6);
-  });
 });
 
 // REQ-SOPTOOL-045 · `CLE-SOP-TOOL-OWNER` 「회원 ID 출처 확인」

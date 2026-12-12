@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "4f0dfbae59579fd12dbddeaa0323f63e725f169a71d11f0ade8757a157920903"
+content_hash: "7e63e71fd6f0ee56b421ee3996ea78a9029a1ff307163f21a167da7b1c826733"
 read_as: "approved_fallback"
-task: "CLE-T-YY1VMH"
+task: "CLE-T-R9X1TJ"
 source_paths: []
-mirror_sha256: "6412ccde1c1aaaec09ee1886f4717aa2169a9fd3b0e28af2113bfbd5ac63d77d"
-etag: "sha256-b3a40240c2d61c59df171b24a81bcbabf9639d21628681cbfca3fa422c710395"
+mirror_sha256: "51022de7b82105bbaca860c1fa560c48b23eb483a414d517e25bea8a692aaaa9"
+etag: "sha256-f074f45add018333b1689b2a89ad28e7f982fbaa5a343d47777bba3d1ddb5bba"
 ---
 ## 개요
 
@@ -239,7 +239,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 | `status_code` | `C1` · `C2` · `C3` · `E1` |
 
 - 이미 접수됐으면 주 호출을 보내지 않고 `rejected`(`SOP_TOOL_ALREADY_APPLIED`)다. 호출 기록은 `not_executed` 다.
-- 이 코드는 `SOP_TOOL_ALREADY_STARTED` 와 다르다. `SOP_TOOL_ALREADY_STARTED` 는 같은 실행 키의 호출 기록이 막은 것이고 이 코드는 상대 서비스의 품목 상태가 막은 것이다.
+- `SOP_TOOL_ALREADY_STARTED` 는 같은 실행 키의 호출 기록이 막은 것이고 이 코드는 상대 서비스의 품목 상태가 막은 것이다.
 - 상태 확인이 실패하면 읽기 호출 분류표대로 분류한다. 주 호출을 보내지 않았으므로 기록은 `not_executed` 다.
 - dry-run 에서는 하지 않는다. 주 호출을 모의 응답으로 대신하기 때문이다.
 - 상태 확인과 주 호출 사이에 상점 관리자나 고객이 다른 경로로 클레임을 넣으면 막지 못한다.
@@ -321,16 +321,15 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 - `codebase/backend/src/modules/sop/tool/http-binding.ts` (HTTP 바인딩)
 - `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 입력 풀이)
-- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 회원 ID 출처 확인, 안내 문서 검색 분기)
-- `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (회원 ID 출처 판정, MakeShop 제한, 클레임 생성 막기)
+- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 회원 ID 출처 확인, 클레임 상태 확인, 안내 문서 검색 분기)
+- `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (회원 ID 출처 판정, MakeShop 제한)
+- `codebase/backend/src/modules/sop/tool/sop-tool-claim-state.ts` (클레임 상태 판정)
 - `codebase/backend/src/modules/sop/tool/sop-guide-search.ts` (안내 문서 검색)
 - `codebase/backend/src/modules/sop/tool/sop-guide-embeddings.ts` (안내 문서 임베딩 읽기)
 - `codebase/backend/src/modules/sop/tool/sop-query-embedder.ts` (검색어 임베딩)
 - `codebase/backend/test/sop-tool-shop.e2e-spec.ts`
 - `codebase/backend/test/sop-tool-cafe24-owner.e2e-spec.ts`
 - `codebase/backend/test/sop-guide-search.e2e-spec.ts`
-
-Cafe24 클레임 상태 확인은 아직 구현하지 않았다.
 
 ## Rationale
 

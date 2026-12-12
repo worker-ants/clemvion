@@ -8,6 +8,7 @@ import {
   isOpFailure,
   type OpContext,
   type OpFailure,
+  type OperationOpTarget,
   type OpTarget,
 } from '../../../nodes/integration/_ops/integration-ops.types';
 import { isDeadlineSignal } from '../../../nodes/integration/_ops/op-deadline';
@@ -48,6 +49,13 @@ import {
   resolveOperationParams,
 } from './operation-binding';
 import { SopGuideSearch } from './sop-guide-search';
+import {
+  CLAIM_STATE_CHECK_OPERATION,
+  claimStateCheckParams,
+  claimTargetItemCodes,
+  isCafe24ClaimCreate,
+  judgeClaimState,
+} from './sop-tool-claim-state';
 import { sopToolFailure } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';
 import { actionKeyString, targetKeyString } from './sop-tool-keys';
@@ -94,6 +102,26 @@ interface MainCallPlan {
   fromExpression: boolean;
 }
 
+/** Cafe24 클레임 상태 확인 하나를 보내는 데 필요한 값. 주 호출과 같은 연결 · 신호를 쓴다. */
+interface ClaimStateCheckPlan {
+  tool: ProcedureBookTool;
+  /** 주 호출. 입력에서 주문번호와 대상 품목 코드를 읽는다. */
+  target: OperationOpTarget;
+  /** 읽기 호출의 실행 문맥. 429 재전송 끄기를 넘기지 않는다. */
+  ctx: OpContext;
+  ledgerId: string | null;
+  integrationId: string;
+  fromExpression: boolean;
+}
+
+/** 연결 얻기에 넘기는 값. Cafe24 operation 이면 권한 범위를 그 operation 으로 본다. */
+interface AcquirePlan {
+  service: ProcedureBookBinding['service'];
+  operation: string | null;
+  integrationId: string;
+  fromExpression: boolean;
+}
+
 /** 바인딩의 소유자 확인(`owner`). */
 type BindingOwner = NonNullable<ProcedureBookBinding['owner']>;
 
@@ -112,7 +140,8 @@ interface OwnerLookup {
  * 0단계 범위는 HTTP · Cafe24 · MakeShop 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
  * 실행 층 호출 · 호출 기록 · 응답 매핑이다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
  * 검색(`SopGuideSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
- * Cafe24 · MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`).
+ * MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`). Cafe24 클레임 생성은
+ * 시작 기록 뒤 주 호출 전에 품목 상태를 확인한다(`checkClaimState`).
  *
  * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
  */
@@ -320,14 +349,16 @@ export class SopToolExecutor {
       lookup === null &&
       binding.service === 'cafe24' &&
       (write || operationInfo?.effect === 'write');
-    const ctx: OpContext = {
+    const readCtx: OpContext = {
       nodeExecutionId: call.nodeExecutionId,
       workflowId: call.workflowId,
       nodeId: call.nodeId,
       dryRun: call.dryRun ? 'writes' : 'off',
       signal: call.signal,
-      ...(cafe24MainWrite ? { rateLimitRetry: 'off' as const } : {}),
     };
+    const ctx: OpContext = cafe24MainWrite
+      ? { ...readCtx, rateLimitRetry: 'off' }
+      : readCtx;
 
     let ledgerId: string | null = null;
     if (write && !call.dryRun && call.actionKey) {
@@ -361,6 +392,20 @@ export class SopToolExecutor {
         case 'started':
           ledgerId = started.id;
       }
+    }
+
+    // Cafe24 클레임 생성은 시작 기록 뒤 주 호출 전에 품목 상태를 본다. 대상 잠금이 확인부터 주 호출까지 이어진다.
+    // dry-run 은 주 호출을 모의 응답으로 대신하므로 보지 않는다(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」).
+    if (!call.dryRun && isCafe24ClaimCreate(target)) {
+      const refused = await this.checkClaimState(call, run, {
+        tool,
+        target,
+        ctx: readCtx,
+        ledgerId,
+        integrationId: connection.integrationId,
+        fromExpression: connection.fromExpression,
+      });
+      if (refused) return refused;
     }
 
     const result = await this.callMain(call, run, {
@@ -409,7 +454,12 @@ export class SopToolExecutor {
 
     let acquireFailed = false;
     const acquire = async (): Promise<Integration | OpFailure> => {
-      const outcome = await this.acquire(call, main);
+      const outcome = await this.acquire(call, {
+        service: binding.service,
+        operation: isOperationBinding(binding) ? binding.operation : null,
+        integrationId: main.integrationId,
+        fromExpression: main.fromExpression,
+      });
       if (isOpFailure(outcome)) acquireFailed = true;
       return outcome;
     };
@@ -463,6 +513,130 @@ export class SopToolExecutor {
     if ('result' in owned) return owned.result;
     const mapped = owned.mapped;
     return run.succeed(mapped.output, false, mapped.droppedRows);
+  }
+
+  /**
+   * Cafe24 클레임 상태 확인(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」). 주 호출과 같은 연결 · 신호로 주문 품목
+   * 목록을 읽고 `calls` 에 목적 값 `state_check` 로 남긴다. 읽기 호출이라 429 에는 실행 층이 다시 보낸다.
+   *
+   * 대상 품목이 이미 접수됐거나 확인이 실패하면 주 호출을 보내지 않는다. 그래서 호출 기록을 `not_executed` 로
+   * 끝맺고 그 결과를 돌려준다. 실패는 읽기 호출 분류표대로 분류한다. 주 호출을 보내도 되면 null 이다.
+   *
+   * @throws 신호가 시한이 아닌 이유로 끊기면 그 중단 이유. 호출 기록은 `not_executed` 로 끝맺은 뒤 던진다.
+   */
+  private async checkClaimState(
+    call: SopToolCall,
+    run: ToolRun,
+    check: ClaimStateCheckPlan,
+  ): Promise<SopToolResult | null> {
+    const { tool, target, ctx, ledgerId } = check;
+    const finishNotExecuted = async (errorCode?: string): Promise<void> => {
+      if (ledgerId === null) return;
+      await this.ledger.finish(
+        ledgerId,
+        'not_executed',
+        errorCode === undefined ? {} : { errorCode },
+      );
+    };
+    const refuse = async (failure: SopToolFailure): Promise<SopToolResult> => {
+      await finishNotExecuted(failure.code);
+      return run.fail(failure);
+    };
+    // 시작 기록 · 대상 잠금 중에 끊겼으면 상태 확인도 주 호출도 보내지 않는다.
+    if (call.signal.aborted) {
+      await finishNotExecuted(
+        isDeadlineSignal(call.signal) ? 'SOP_TOOL_TIMEOUT' : undefined,
+      );
+      run.checkSignal();
+    }
+
+    let acquireFailed = false;
+    const acquire = async (): Promise<Integration | OpFailure> => {
+      const outcome = await this.acquire(call, {
+        service: 'cafe24',
+        operation: CLAIM_STATE_CHECK_OPERATION,
+        integrationId: check.integrationId,
+        fromExpression: check.fromExpression,
+      });
+      if (isOpFailure(outcome)) acquireFailed = true;
+      return outcome;
+    };
+    const record: Omit<SopToolCallRecord, 'outcome' | 'durationMs'> = {
+      purpose: 'state_check',
+      contractId: tool.id,
+      service: 'cafe24',
+      operation: CLAIM_STATE_CHECK_OPERATION,
+    };
+    const sentAt = Date.now();
+    let opResult: Awaited<ReturnType<IntegrationOps['run']>>;
+    try {
+      opResult = await this.ops.run(
+        {
+          service: 'cafe24',
+          operationId: CLAIM_STATE_CHECK_OPERATION,
+          params: claimStateCheckParams(target.params),
+        },
+        ctx,
+        acquire,
+      );
+    } catch (err) {
+      // 실행 층이 던지는 것은 시한이 아닌 중단뿐이다. 주 호출은 아직 보내지 않았다.
+      await finishNotExecuted();
+      throw err;
+    }
+    const durationMs = Date.now() - sentAt;
+
+    if (opResult.kind === 'failed') {
+      run.calls.push({
+        ...record,
+        outcome: 'failed',
+        ...(opResult.status !== undefined ? { status: opResult.status } : {}),
+        code: opResult.code,
+        durationMs,
+      });
+      return refuse(
+        classifyOpFailure(opResult, { write: false, acquireFailed }),
+      );
+    }
+    if (opResult.kind === 'mocked') {
+      // dry-run 에서는 상태 확인을 하지 않고, 읽기 호출은 모의 응답으로 대신하지 않는다. 닿으면 판정할 수 없다.
+      run.calls.push({ ...record, outcome: 'mocked', durationMs });
+      this.logger.warn(
+        `sop tool claim state unreadable: contract=${tool.id} reason=mocked`,
+      );
+      return refuse(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
+    }
+    run.calls.push({
+      ...record,
+      outcome: 'response',
+      status: opResult.status,
+      durationMs,
+    });
+
+    const verdict = judgeClaimState(
+      operationResponseRoot(opResult.body),
+      claimTargetItemCodes(target.params),
+    );
+    const failure = this.claimVerdictFailure(tool.id, verdict);
+    return failure === null ? null : refuse(failure);
+  }
+
+  /** 클레임 상태 판정을 주 호출을 막는 실패로 바꾼다. 보내도 되면 null. */
+  private claimVerdictFailure(
+    contractId: string,
+    verdict: ReturnType<typeof judgeClaimState>,
+  ): SopToolFailure | null {
+    switch (verdict) {
+      case 'clear':
+        return null;
+      case 'already_applied':
+        return sopToolFailure('SOP_TOOL_ALREADY_APPLIED');
+      case 'malformed':
+        this.logger.warn(
+          `sop tool claim state unreadable: contract=${contractId} reason=items_missing`,
+        );
+        return sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH');
+    }
   }
 
   /**
@@ -607,28 +781,25 @@ export class SopToolExecutor {
    */
   private async acquire(
     call: SopToolCall,
-    main: Pick<MainCallPlan, 'binding' | 'integrationId' | 'fromExpression'>,
+    plan: AcquirePlan,
   ): Promise<Integration | OpFailure> {
     try {
       const integration = await this.integrations.getForExecution(
-        main.integrationId,
+        plan.integrationId,
         call.workspaceId,
-        { nodeId: call.nodeId, fromExpression: main.fromExpression },
+        { nodeId: call.nodeId, fromExpression: plan.fromExpression },
       );
-      const unusable = checkIntegrationUsable(
-        integration,
-        main.binding.service,
-      );
+      const unusable = checkIntegrationUsable(integration, plan.service);
       if (unusable) return acquireFailure(unusable.code, unusable.message);
-      const { binding } = main;
+      const { service, operation } = plan;
       if (
-        binding.service === 'cafe24' &&
-        this.ops.scopeStatus(integration, 'cafe24', binding.operation) ===
-          'missing'
+        service === 'cafe24' &&
+        operation !== null &&
+        this.ops.scopeStatus(integration, 'cafe24', operation) === 'missing'
       ) {
         return acquireFailure(
           ACQUIRE_SCOPE_MISSING,
-          `connection lacks the scope for cafe24 operation "${binding.operation}"`,
+          `connection lacks the scope for cafe24 operation "${operation}"`,
         );
       }
       return integration;

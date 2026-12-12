@@ -46,6 +46,9 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * - `order_items_list` · 주문 메모 쓰기의 `owner.check` 가 `order_get` 요청을 먼저 보내고, 남의 주문이면 주 요청도 호출
  *   기록도 없는지.
  * - 출처가 연결의 쇼핑몰과 어긋나면 dry-run 이어도 Cafe24 요청 · 활동 로그 · 호출 기록이 하나도 없는지.
+ * - 반품 요청(`returnrequests_create`)이 주 요청 전에 품목 목록을 읽고, 대상 품목이 이미 접수됐으면 주 요청 없이
+ *   `SOP_TOOL_ALREADY_APPLIED` 로 끝나며 호출 기록이 `not_executed` 인지(NERV Task CLE-T-R9X1TJ, REQ-SOPTOOL-047,
+ *   CLE-SOP-TOOL-SERVICE 「클레임 상태 확인」).
  *
  * Cafe24 서버 대신 클라이언트의 `fetch` 를 바꿔 낀다. 토큰은 만료가 먼 값이라 갱신 요청이 나가지 않는다.
  */
@@ -146,6 +149,28 @@ const TOOLS = [
       owner: ORDER_CHECK,
     },
   },
+  {
+    id: 'return_request',
+    type: 'create',
+    access: 'owner',
+    requiredRoles: [],
+    input: { ...ORDER_INPUT, itemCode: { kind: 'string' } },
+    output: {},
+    returns: 'data',
+    binding: {
+      service: 'cafe24',
+      operation: 'returnrequests_create',
+      params: {
+        order_id: '$input.orderId',
+        reason_type: 'A',
+        reason: 'changed my mind',
+        request_pickup: 'F',
+        items: [{ order_item_code: '$input.itemCode', quantity: 1 }],
+      },
+      output: {},
+      owner: ORDER_CHECK,
+    },
+  },
 ];
 
 interface FetchHit {
@@ -173,22 +198,33 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
   let integrationId: string;
   let integrationRepo: Repository<Integration>;
   const hits: FetchHit[] = [];
+  /** 이미 반품이 접수된 품목 코드. 품목 목록이 `claim_code` · `order_status` 로 알린다. */
+  const claimedItems = new Set<string>();
 
   /**
-   * 가짜 Cafe24. 주문 단건 · 품목 · 메모 쓰기와 주문 목록이 있다. 목록은 `member_id` 질의를 무시하고 모든 주문을
-   * 돌려준다. 서버가 거르지 않아도 실행기가 남의 행을 빼는지 보려는 것이다.
+   * 가짜 Cafe24. 주문 단건 · 품목 · 메모 쓰기 · 반품 요청과 주문 목록이 있다. 목록은 `member_id` 질의를 무시하고
+   * 모든 주문을 돌려준다. 서버가 거르지 않아도 실행기가 남의 행을 빼는지 보려는 것이다. 주문마다 품목은 `-1` · `-2`
+   * 둘이고 `claimedItems` 에 든 품목은 반품 접수 상태로 돌려준다.
    */
   const fakeFetch = (async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     hits.push({ url, method: init?.method ?? 'GET' });
     const path = new URL(url).pathname.replace('/api/v2/admin/', '');
     if (path === 'orders') return json({ orders: Object.values(ORDERS) });
+    if (path === 'returnrequests') {
+      return json({ returnrequests: [{ claim_code: 'R-NEW' }] }, 201);
+    }
     const [, orderId, sub] = /^orders\/([^/]+)(?:\/(\w+))?$/.exec(path) ?? [];
     const order = orderId !== undefined ? ORDERS[orderId] : undefined;
     if (!order) return json({ error: { code: 404 } }, 404);
     if (sub === undefined) return json({ order });
     if (sub === 'items') {
-      return json({ items: [{ order_item_code: `${orderId}-1` }] });
+      const items = [`${orderId}-1`, `${orderId}-2`].map((code) =>
+        claimedItems.has(code)
+          ? { order_item_code: code, claim_code: 'R-1', order_status: 'R10' }
+          : { order_item_code: code, claim_code: null, order_status: 'N40' },
+      );
+      return json({ items });
     }
     if (sub === 'memos') return json({ memo: { memo_no: 11 } }, 201);
     return json({ error: { code: 404 } }, 404);
@@ -397,6 +433,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
 
   beforeEach(() => {
     hits.length = 0;
+    claimedItems.clear();
   });
 
   it("returns the caller's own order from one Cafe24 request", async () => {
@@ -463,7 +500,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
     );
     expect(own).toMatchObject({
       ok: true,
-      output: { rows: [{ itemCode: 'O-1-1' }] },
+      output: { rows: [{ itemCode: 'O-1-1' }, { itemCode: 'O-1-2' }] },
       owner: { method: 'check', result: 'matched' },
     });
     expect(sentPaths()).toEqual([
@@ -525,6 +562,87 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
     expect(foreign).toMatchObject({ code: 'SOP_TOOL_NOT_FOUND' });
     expect(sentPaths()).toEqual(['/api/v2/admin/orders/O-2']);
     expect(await ledgerRows(foreignCase)).toEqual([]);
+  });
+
+  describe('claim state check', () => {
+    const returnCall = (
+      itemCode: string,
+      caseId: string,
+      nodeExecutionId: string,
+    ) =>
+      call(
+        nodeExecutionId,
+        'return_request',
+        { orderId: 'O-1', itemCode },
+        {
+          actionKey: {
+            executionId,
+            nodeId: 'sop-node',
+            caseId,
+            pendingActionId: 'p-1',
+          },
+        },
+      );
+
+    it('reads the order items before the return request and sends it when the target item is free', async () => {
+      // 대상이 아닌 품목 2 는 이미 반품 접수 상태다. 대상 품목 1 만 본다.
+      claimedItems.add('O-1-2');
+      const caseId = randomUUID();
+      const nodeExecutionId = await newNodeExecution();
+
+      const result = await executor.call(
+        returnCall('O-1-1', caseId, nodeExecutionId),
+      );
+
+      expect(result).toMatchObject({
+        ok: true,
+        owner: { method: 'check', result: 'matched' },
+        calls: [
+          { purpose: 'owner_check', operation: 'order_get' },
+          {
+            purpose: 'state_check',
+            operation: 'order_items_list',
+            status: 200,
+          },
+          { purpose: 'main', operation: 'returnrequests_create', status: 201 },
+        ],
+      });
+      expect(
+        hits.map((hit) => [hit.method, new URL(hit.url).pathname]),
+      ).toEqual([
+        ['GET', '/api/v2/admin/orders/O-1'],
+        ['GET', '/api/v2/admin/orders/O-1/items'],
+        ['POST', '/api/v2/admin/returnrequests'],
+      ]);
+      expect(await ledgerRows(caseId)).toEqual([{ state: 'succeeded' }]);
+      expect(await usageRows(nodeExecutionId)).toHaveLength(3);
+    });
+
+    it('refuses with ALREADY_APPLIED without the return request when the target item is already claimed', async () => {
+      claimedItems.add('O-1-1');
+      const caseId = randomUUID();
+      const nodeExecutionId = await newNodeExecution();
+
+      const result = await executor.call(
+        returnCall('O-1-1', caseId, nodeExecutionId),
+      );
+
+      expect(result).toMatchObject({
+        ok: false,
+        errorClass: 'rejected',
+        code: 'SOP_TOOL_ALREADY_APPLIED',
+        calls: [{ purpose: 'owner_check' }, { purpose: 'state_check' }],
+      });
+      expect(
+        hits.map((hit) => [hit.method, new URL(hit.url).pathname]),
+      ).toEqual([
+        ['GET', '/api/v2/admin/orders/O-1'],
+        ['GET', '/api/v2/admin/orders/O-1/items'],
+      ]);
+      // 주 요청을 보내지 않았으므로 같은 실행 키로 다시 불러도 다시 확인한다.
+      expect(await ledgerRows(caseId)).toEqual([{ state: 'not_executed' }]);
+      expect(await usageRows(nodeExecutionId)).toHaveLength(2);
+    });
   });
 
   it.each<[string, Partial<SopToolCall>]>([
