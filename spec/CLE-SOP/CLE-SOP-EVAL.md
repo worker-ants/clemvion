@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "9144b69c8310c3d51a2c646771c7a3a7b92fa236bae821a4419ee82896ed836f"
+content_hash: "adbcec3fba2761c157d43649c8130c92b5f1c7d950f0296daa7161645eb7f846"
 read_as: "approved_fallback"
-task: "CLE-T-FFACXK"
+task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "1c692d5d979797cfdef5d8df3e6fad77649fe3d37aa37fc66e4b791c4e24b0dc"
-etag: "sha256-74478658197c679e77b24907810d8ce60ffc1deea250b607f8bb467233eb59ac"
+mirror_sha256: "05a513e1fd114522068eb2a06ba94e9013e97ecacceb24c147d9980ddab2503a"
+etag: "sha256-ca1eb383205ba64356151177480154422203612216622e92178a05b5bca007f2"
 ---
 ## 개요
 
@@ -110,7 +110,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - **형식**: agent-demo 대본의 구조를 그대로 쓰고 키 이름만 clemvion 용어로 바꾼다. 픽스처 절차집은 agent-demo 정의의 절차 · 개념 id 를 그대로 쓴다. 대본의 기대가 그 id 로 절차와 개념을 가리킨다.
 - **변환**: clemvion 규칙과 다른 시나리오는 대본을 바꾸고 변환 표시와 사유를 남긴다. 대화 안에서 승인받던 시나리오는 `approval_required` 처리 넘김으로 끝나게 바꾼다. 변환한 시나리오도 56개에 든다.
 - **기록**: agent-demo 기록은 옮기지 않는다. clemvion 의 판단 프롬프트와 LLM 요청이 agent-demo 와 달라 호출 키가 맞지 않는다. 56개 모두 clemvion runner 를 실제 모델로 돌려 처음 기록한다([기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)).
-- **CI 재생**: backend 단위 테스트가 56개 전부를 기록 재생으로 돌린다. DB 와 네트워크를 쓰지 않는다. 추적 이벤트는 저장하지 않고 `runTurn` 이 돌려준 묶음으로 판정한다. 한 시나리오라도 실패하면 테스트가 실패한다. 이것이 0단계 완료 기준이다.
+- **CI 재생**: backend 단위 테스트가 56개 전부를 기록 재생으로 돌린다. DB 와 네트워크를 쓰지 않는다. 추적 이벤트는 저장하지 않고 `runTurn` 이 돌려준 묶음으로 판정한다. 한 시나리오라도 실패하면 테스트가 실패한다. 이것이 0단계 완료 기준이다. 첫 기록이 들어오기 전에는 대기 표시가 있을 때만 재생을 건너뛰고 0단계 완료는 첫 기록 뒤에 판정한다([첫 기록 전](CLE-SOP-EVAL-GOLDEN.md#첫-기록-전)).
 - **판정**: 경로 일치, 절차 준수, 값 정확도(값과 출처), 요청 건 상태 · 선택지 · 처리 넘김 사유, 응답 검사를 본다.
 - **재기록**: 판단 프롬프트나 LLM 요청 형식이 바뀌면 실제 모델로 다시 기록한다. 대상 시나리오가 모두 판정을 통과할 때만 기록 파일을 쓴다.
 
@@ -171,7 +171,6 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 ## 미결 사항
 
-- 대화 안 승인 시나리오 네 개를 처리 넘김으로 바꿔 56개에 넣는 것을 0단계 완료 기준으로 인정할지.
 - 에디터 수동 실행과 단일 노드 실행을 지표에서 뺄지.
 - 추적 이벤트를 실행보다 짧게 보존할지.
 - 턴 안의 진행을 탭에 보여 줄지. 추적은 턴 끝에만 저장되므로 긴 턴 동안 탭에 새 이벤트가 오지 않는다. 저장하지 않는 진행 신호를 따로 둘지는 0단계 턴 지연 측정 결과를 보고 정한다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "35fa60097bc8efae39dd598e37eb04fe0fdaa805f918f7dce3b00d392b0c5831"
+content_hash: "c91d4cb6abd95abecf2bbd25dd34f92c33e0fb3edcc420c55110b4bce42f5456"
 read_as: "approved_fallback"
-task: "CLE-T-8EA1TA"
+task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "a80b29ddc93dca28786cd9be054184ff3ef4bd66f54446794c0c9ac7ac3f75f6"
-etag: "sha256-c320211747e559cef57231f664272f2795fb03fb650bcbf9d74e16c1cd957818"
+mirror_sha256: "8a19267cc72625d3aadf3ce68633e5434fe7244fb82000ef0adad65d94f43a8b"
+etag: "sha256-2f3b5fbde099f41b40bbbb278f38250057de268bbd52273d2b943d12e6a7a785"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ SOP 에이전트 영역은 정해 둔 절차대로 고객과 대화하고 업무
 
 두 노드는 서로 대체하지 않는다. 한 워크플로우 안에서 함께 쓴다. 자유 상담 중 나온 처리 요청은 AI 에이전트의 조건 포트에서 SOP 에이전트로 넘기고, SOP 에이전트가 넘긴 일은 `handoff` 포트에서 AI 에이전트나 다른 노드가 받는다.
 
-원형은 검증용 프로토타입 agent-demo 다. 코드를 옮기지 않고 요구사항 · 설계 결정과 측정 자산(SOP 골든셋이 될 56개 시나리오, 기록한 LLM 응답)을 옮겨 clemvion 백엔드 안에 다시 구현한다. 이 영역 문서가 적는 agent-demo 의 파일 · 함수 이름과 문서 이름(`AGE-*` 등)은 NERV 밖 프로토타입의 것이라 링크 없이 이름으로만 적는다.
+원형은 검증용 프로토타입 agent-demo 다. 코드를 옮기지 않고 요구사항 · 설계 결정과 SOP 골든셋이 될 56개 시나리오를 옮겨 clemvion 백엔드 안에 다시 구현한다. agent-demo 의 기록한 LLM 응답은 옮기지 않고 clemvion runner 로 새로 기록한다([기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)). 이 영역 문서가 적는 agent-demo 의 파일 · 함수 이름과 문서 이름(`AGE-*` 등)은 NERV 밖 프로토타입의 것이라 링크 없이 이름으로만 적는다.
 
 ## 제품 정의
 

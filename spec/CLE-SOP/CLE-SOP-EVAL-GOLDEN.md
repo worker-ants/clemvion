@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "c96e3a7cb7744e8056ef4213c7919e7291867f6ea3409019755cf8c067407c95"
+content_hash: "b7ac2fafce0e9216425cd73f8581a651dfab5d87b2ce36653da1d1d805da4fca"
 read_as: "approved_fallback"
 task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "5838639276b86c810196d1847c406ec0a117f34e9da7fc56fe33fffbad5484f2"
-etag: "sha256-59431c99371b5fd85c9cbcb3bebd729c70721328fc53d984522993a7f6e70efd"
+mirror_sha256: "d1e0d9891ad03ee0a714cc1bab05401334380111d6cfcddcfa1b367be3174964"
+etag: "sha256-c4b69d95c437c4606b89a81fd0e6883fea675722ccb0076142557e68202c49ce"
 ---
 ## 개요
 
@@ -91,6 +91,7 @@ clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 
 
 - `approve: true` 는 바꾸지 않는다. 하네스가 같은 픽스처 절차집을 새 승인 버전으로 다시 올린다(`approval-between-turns` · `choice-invalidated-by-approval`).
 - `failures` 도 바꾸지 않는다. `transient` 는 `unavailable`, `business` 는 `rejected` 에러 분류로 돌려준다.
+- 픽스처 절차집의 주문 목록 조회(`orders.listByCustomer`) 가져오기 단계에는 `path: rows` 를 단다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다([행 매핑](CLE-SOP-TOOL-STEPS.md#행-매핑)).
 - agent-demo 기록은 옮기지 않는다. 56개 모두 clemvion runner 로 처음 기록한다([기록은 clemvion runner 로 처음 만든다](#기록은-clemvion-runner-로-처음-만든다)).
 
 ## 기록 형식
@@ -172,13 +173,20 @@ flowchart TD
 
 | 명령 | 하는 일 | 돌리는 곳 |
 | --- | --- | --- |
-| `pnpm --filter backend test -- sop-golden` | 56개를 기록 재생으로 돌린다 | CI backend 단위 테스트 |
-| `pnpm --filter backend run eval:sop -- --record [--only <id>]` | 실제 모델로 기록한다. 첫 기록은 56개 전부를 돌린다 | 개발자 로컬 |
+| `pnpm --filter backend test -- sop-golden` | 56개를 기록 재생으로 돌린다 | CI backend 단위 테스트 · CI 잡 `sop-golden` |
+| `pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-config-id <uuid> [--scenarios golden] [--only <id>]` | 실제 모델로 기록한다. 첫 기록은 56개 전부를 돌린다 | 개발자 로컬 |
 | `pnpm --filter backend run eval:sop -- --live --scenarios template --repeat 3 [--pass-rate 0.95]` | 실제 모델 평가와 턴 지연 측정 | 운영자의 수동 · 예약 실행 |
 
 - 재생 테스트는 DB · 네트워크 · 모델 키 없이 돈다.
 - `--record` 와 `--live` 는 모델 설정을 `--workspace-id` · `--judge-config-id` · `--compose-config-id` 로 받는다. [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)처럼 전용 경량 모듈로 부팅하고 제품 `LlmService` 를 쓴다. 실제 모델 호출은 그 워크스페이스의 `llm_usage_log` 에 쌓인다.
 - `--live` 는 통과율이 `--pass-rate` 보다 낮으면 0 이 아닌 종료 코드로 끝난다.
+- 재생 명령의 `sop-golden` 은 jest 가 테스트 파일의 절대 경로에 맞춰 보는 패턴이다. 저장소를 둔 경로에 `sop-golden` 이 들어 있으면 모든 테스트가 골라지므로 그때는 `-- eval/sop-golden` 으로 돌린다.
+
+### 첫 기록 전
+
+- 기록 파일이 아직 없으면 재생 테스트에 첫 기록 대기 표시를 둔다. 값은 첫 기록을 맡은 Task 키다.
+- 기록 파일이 없고 대기 표시가 있으면 재생을 건너뛰고 통과한다. 건너뛴 사실과 대기 Task 키는 테스트 로그에 경고로 남긴다. 0단계 완료 기준(56개 기록 재생 통과)은 첫 기록이 들어온 뒤에 판정한다.
+- 기록 파일이 없는데 대기 표시도 없으면 실패한다. 기록 파일이 있는데 대기 표시가 남아 있어도 실패한다. 첫 기록을 커밋할 때 대기 표시를 지운다.
 
 ### 재기록 절차
 
@@ -193,8 +201,18 @@ flowchart TD
 - `codebase/backend/eval/sop/` 대본(`scenarios/golden.yaml`), 픽스처(`fixtures/`), 출처와 변환 내역(`README.md`)
 - `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화
 - `codebase/backend/src/modules/sop/eval/sop-golden-recording.ts` 기록 파일 형식과 검사
-- `codebase/backend/src/modules/sop/eval/sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)
+- `codebase/backend/src/modules/sop/eval/sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`
 - `codebase/backend/src/modules/sop/eval/sop-recording-llm.ts` 실제 모델 호출을 감싸 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
+- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증
+- `codebase/backend/src/modules/sop/eval/sop-golden-world.ts` 픽스처 절차집 · 고객 데이터 · principal 읽기와 재생 시각
+- `codebase/backend/src/modules/sop/eval/sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구
+- `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스와 리포트 지표
+- `codebase/backend/src/modules/sop/eval/sop-golden-check.ts` 판정
+- `codebase/backend/src/modules/sop/eval/sop-golden-reply.ts` 응답 검사
+- `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록
+- `codebase/backend/src/modules/sop/eval/sop-golden.spec.ts` 기록 재생 테스트
+- `codebase/backend/src/scripts/eval-sop.ts` · `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` · `codebase/backend/src/modules/sop/eval/sop-eval-cli.module.ts` 기록 명령 `eval:sop` 와 그 경량 모듈
+- `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
 
 ## Rationale
 
@@ -246,3 +264,17 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 재생은 기록한 본문을 그대로 돌려주므로 결과가 바뀌지 않는다. 기록할 때 검사를 통과해야 파일을 쓰므로 재생에서 다시 볼 이유가 없다. 자리표시 응답도 재생에서만 생긴다.
 
 기각한 대안은 재생에서도 응답 검사를 하는 방식이다. 자리표시 응답을 따로 빼야 하고 새로 잡는 위반은 없다.
+
+### 첫 기록 전에는 재생을 건너뛴다
+
+결정일: 2026-12-12
+
+재생 하네스로 대본을 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다. principal `agent` · `choi` 대본 4개는 1단계 principal 이 `customer` 역할 하나만 받아 갈렸다. 2개는 runner 가 한 요청 건에서 모자란 값을 하나씩만 물어서 갈렸다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK). 역할은 CLE-T-J21V12, 여러 값 한 번에 묻기는 CLE-T-PP01FT, 첫 기록은 CLE-T-3K3KYV 가 맡는다.
+
+그동안 재생 테스트와 CI 잡 `sop-golden` 이 main 을 실패로 만들지 않도록 대기 표시가 있을 때만 재생을 건너뛴다. 표시 값을 첫 기록 Task 키로 두어 무엇을 기다리는지 코드에서 바로 보인다. 첫 기록 뒤 기록 파일이 사라지거나 표시를 지우지 않은 채 기록이 들어오면 실패하므로 건너뛰기가 남아 있지 않는다.
+
+기각한 대안은 셋이다.
+
+- 기록 파일이 없으면 그대로 실패로 두는 방식. 첫 기록 전까지 main 의 backend 단위 테스트와 `sop-golden` 잡이 계속 실패한다.
+- 기록 파일이 없으면 표시 없이 조용히 건너뛰는 방식. 첫 기록 뒤 기록 파일이 지워져도 테스트가 통과한다.
+- 첫 기록 전까지 CI 잡을 끄거나 잡에서 실패를 무시하는 방식. 잡 설정을 첫 기록 때 다시 바꿔야 하고 그동안 잡이 대본 · 픽스처 읽기 검증도 하지 않는다.
