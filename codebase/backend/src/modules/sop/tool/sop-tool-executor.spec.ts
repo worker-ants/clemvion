@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import {
   isOpFailure,
@@ -2133,13 +2133,15 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
         code: 'SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH',
       };
 
-      it.each<[string, Partial<SopToolCall>]>([
+      it.each<[string, string, Partial<SopToolCall>]>([
         [
           'the principal has no source',
+          'source-missing',
           { principal: { userId: 'member-1', source: null } },
         ],
         [
           'the source is not Cafe24',
+          'source-service',
           {
             principal: {
               userId: 'member-1',
@@ -2149,6 +2151,7 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
         ],
         [
           'the Cafe24 connection has no mall ID',
+          'connection-mall-missing',
           {
             connections: {
               cafe24: { integrationId: 'int-c', fromExpression: false },
@@ -2157,6 +2160,7 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
         ],
         [
           'the source mall differs from the connection',
+          'mall-differs',
           {
             principal: {
               ...member,
@@ -2164,21 +2168,39 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
             },
           },
         ],
-      ])('refuses before any call when %s', async (_label, overrides) => {
-        const { executor, ops, integrations, ledger } = ownerSetup([orderGet]);
-        const result = await executor.call(orderCall(overrides));
-        expect(failureOf(result)).toEqual(sourceMismatch);
-        expect(result).toMatchObject({
-          message:
-            'The customer identity does not belong to the connected shop.',
-          owner: { required: true, method: 'path', result: null },
-          calls: [],
-        });
-        expect(result).not.toHaveProperty('sourceCode');
-        expect(ops.run).not.toHaveBeenCalled();
-        expect(integrations.getForExecution).not.toHaveBeenCalled();
-        expect(ledger.start).not.toHaveBeenCalled();
-      });
+      ])(
+        'refuses before any call when %s',
+        async (_label, reason, overrides) => {
+          const warn = jest
+            .spyOn(Logger.prototype, 'warn')
+            .mockImplementation(() => undefined);
+          const { executor, ops, integrations, ledger } = ownerSetup([
+            orderGet,
+          ]);
+          const result = await executor.call(orderCall(overrides));
+          expect(failureOf(result)).toEqual(sourceMismatch);
+          expect(result).toMatchObject({
+            message:
+              'The customer identity does not belong to the connected shop.',
+            owner: { required: true, method: 'path', result: null },
+            calls: [],
+          });
+          expect(result).not.toHaveProperty('sourceCode');
+          expect(ops.run).not.toHaveBeenCalled();
+          expect(integrations.getForExecution).not.toHaveBeenCalled();
+          expect(ledger.start).not.toHaveBeenCalled();
+          // 결과 코드는 네 까닭이 같아서 운영에서 원인을 가르는 단서는 이 로그뿐이다.
+          const logs = warn.mock.calls.map(([message]) => String(message));
+          warn.mockRestore();
+          expect(logs).toEqual([
+            `sop tool principal source mismatch: contract=order_get reason=${reason}`,
+          ]);
+          // 회원 ID 와 mall ID 값은 로그에 남기지 않는다.
+          for (const value of ['member-1', 'other-mall']) {
+            expect(logs.join('\n')).not.toContain(value);
+          }
+        },
+      );
 
       it('checks the source in a dry run too, without acquiring the connection', async () => {
         const { executor, ops, integrations } = ownerSetup([orderGet]);
