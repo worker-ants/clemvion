@@ -33,7 +33,7 @@ interface Options {
 
 /**
  * 절차집 상세 화면의 서버 상태: 조회 · 검증 · 사용처 쿼리, 내보내기 · 삭제 mutation, 캐시 갱신.
- * 화면 상태(탭 · 대화상자)는 페이지에 둔다. 폼 편집 · 저장 Task 가 이 훅에 저장 mutation 을 더한다.
+ * 화면 상태(탭 · 대화상자)는 페이지에 둔다. 폼 편집과 초안 저장은 `useDefinitionEditor` 가 맡는다.
  */
 export function useProcedureBookDetail({ id, onDeleted, onShowTab, onDeleteSettled }: Options) {
   const t = useT();
@@ -75,7 +75,7 @@ export function useProcedureBookDetail({ id, onDeleted, onShowTab, onDeleteSettl
     void queryClient.invalidateQueries({ queryKey: procedureBookVersionsQueryPrefix(id) });
   };
 
-  /** 가져오기 · 옛 버전 불러오기 응답의 새 초안과 검증 결과를 그대로 화면에 싣는다. */
+  /** 초안 저장 · 가져오기 · 옛 버전 불러오기 응답의 새 초안과 검증 결과를 그대로 화면에 싣는다. */
   const applySaveResult = (result: ProcedureBookSaveResult) => {
     const { check, ...detail } = result;
     queryClient.setQueryData<ProcedureBookDetail>(procedureBookDetailQueryKey(id), detail);
