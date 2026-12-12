@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "478648643b4c1802caf02e2c19cc17c351bd8db04d485e7ce122c068a09905f9"
+content_hash: "522265a83a7ff478113eefc7cde137384d516b2091297b3d3637d3abaf43da0f"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "ed7fabd4fb88bc4322b77d00882eb3c50268198c843cd02763cfa4a77f4b1f8b"
-etag: "sha256-04562bfbbceac8c2d18a47eb991aa26fdba488a855d66e724592d81ce97b2479"
+mirror_sha256: "99e6334f27f1f6e4e37e801ef1dbc0d8a580b379f42e70a3b563c00828c79124"
+etag: "sha256-706f0b6aa9e7f30c50a8fecc10a2b85e27ce275249070871c6dc6d4a57c6eb02"
 ---
 ## 개요
 
@@ -37,6 +37,7 @@ etag: "sha256-04562bfbbceac8c2d18a47eb991aa26fdba488a855d66e724592d81ce97b2479"
 
 - 이름 검색 · 정렬 · 페이지는 [목록 조회 쿼리 파라미터](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터)를 따른다. 정렬 허용 목록은 `name` · `created_at` · `updated_at` 이고 기본 정렬 컬럼은 `updated_at` 이다. 기본 순서는 수정 시각 내림차순이 된다.
 - 편집자 이상에게 「새 절차집」 버튼을 보인다. 대화상자에서 이름 · 설명과 시작 방법(빈 정의 · 템플릿 · YAML 파일)을 고른다.
+- 시작 방법으로 템플릿을 고르면 템플릿 목록에서 하나를 고른다. 템플릿이 하나뿐이면 미리 골라 둔다. 템플릿마다 쓰는 서비스를 보이고 고른 템플릿에 필요한 권한 안내도 보인다([템플릿](#템플릿)).
 - 뷰어에게는 쓰기 버튼을 보이지 않는다.
 
 ### 상세
@@ -152,23 +153,24 @@ etag: "sha256-04562bfbbceac8c2d18a47eb991aa26fdba488a855d66e724592d81ce97b2479"
 
 `cafe24-cs-standard` 의 계약과 operation 의 대응은 이 표가 정본이다.
 
-| 계약 | 종류 · 접근 | operation | 소유자 확인 |
-| --- | --- | --- | --- |
-| 주문 목록 | read · owner | `order_list` (`member_id: $principal.userId`) | 행 `member_id` |
-| 주문 조회 | read · owner | `order_get` | `order.member_id` |
-| 주문 품목 | read · owner | `order_items_list` | 사전 조회(주문 조회) |
-| 배송 조회 | read · owner | `order_shipments_list` | 사전 조회(주문 조회) |
-| 취소 요청 | create · owner | `cancellationrequests_create` | 사전 조회(주문 조회) |
-| 반품 요청 | create · owner | `returnrequests_create` | 사전 조회(주문 조회) |
-| 교환 요청 | create · owner | `exchangerequests_create_bulk` | 사전 조회(주문 조회) |
-| 상품 조회 | read · public | `product_get` | 없음 |
-| 안내 문서 검색 | `returns: guides` | 바인딩 없음 | 없음 |
+| 계약 | 계약 ID | 종류 · 접근 | operation | 소유자 확인 |
+| --- | --- | --- | --- | --- |
+| 주문 목록 | `orders.listByCustomer` | read · owner | `order_list` (`member_id: $principal.userId`) | 행 `member_id` |
+| 주문 조회 | `orders.get` | read · owner | `order_get` | `order.member_id` |
+| 주문 품목 | `orders.listItems` | read · owner | `order_items_list` | 사전 조회(주문 조회) |
+| 배송 조회 | `orders.track` | read · owner | `order_shipments_list` | 사전 조회(주문 조회) |
+| 취소 요청 | `orders.cancel` | create · owner | `cancellationrequests_create` | 사전 조회(주문 조회) |
+| 반품 요청 | `orders.createReturn` | create · owner | `returnrequests_create` | 사전 조회(주문 조회) |
+| 교환 요청 | `orders.createExchange` | create · owner | `exchangerequests_create_bulk` | 사전 조회(주문 조회) |
+| 상품 조회 | `products.get` | read · public | `product_get` | 없음 |
+| 안내 문서 검색 | `knowledge.search` | `returns: guides` | 바인딩 없음 | 없음 |
 
+- 주문 목록 계약은 시작일 · 종료일을 입력으로 받는다. Cafe24 `order_list` 의 필수 입력이 `shop_no` · `start_date` · `end_date` 이기 때문이다. 기간은 주문 내역 조회 절차가 고객에게 묻는다. `shop_no` 는 1 로 고정한다. 주문번호로 주문 한 건을 찾을 때는 주문 조회 계약을 쓴다.
 - 소유자 대조 · 사전 조회 · 클레임 상태 확인은 도구 실행기가 한다([Cafe24 소유자 도구](CLE-SOP-TOOL-SERVICE.md#cafe24-소유자-도구) · [클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)).
 - 품목 코드(`order_item_code`)는 주문 품목 계약의 출력에서 `internal: true` 로 받아 요청 계약 입력으로 넘긴다. 요청 계약은 품목 하나와 수량을 받아 `items` 원소 하나로 보낸다. 여러 품목은 요청을 여러 번 한다.
 - 사유 구분(`reason_type`)은 값 변환식이 없어서 슬롯 `values` 에 Cafe24 코드값을 그대로 쓰고 슬롯 `description` 에 코드마다 뜻을 적는다. 반품의 `request_pickup` 은 고객에게 묻는 슬롯이다(T 수거 신청 · F 직접 발송).
 - 배송지 변경(`order_receivers_update`) · 현금영수증 · 적립금 · 쿠폰은 템플릿에 넣지 않는다. 직접 처리 API 이거나 추가 권한 승인이 필요하다. 운영자는 이런 계약을 직접 더할 수 있다.
-- 필요한 Cafe24 권한 범위는 `mall.read_order` · `mall.write_order` · `mall.read_product` 다. 템플릿 안내에 적는다.
+- 필요한 Cafe24 권한 범위는 `mall.read_order` · `mall.write_order` · `mall.read_product` 다. 새 절차집 대화상자의 템플릿 항목 안내와 사용자 가이드의 절차집 문서(「Cafe24 쇼핑몰 CS 표준 템플릿」 절)에 적는다.
 
 ## API
 
@@ -266,8 +268,9 @@ etag: "sha256-04562bfbbceac8c2d18a47eb991aa26fdba488a855d66e724592d81ce97b2479"
 - `codebase/frontend/e2e/procedure-books/procedure-book-lifecycle.spec.ts`: 가져오기 → 검증 → 승인 → 버전 이력 e2e
 - `codebase/frontend/e2e/procedure-books/procedure-book-editor.spec.ts`: 편집 → 저장 → 검증 오류가 사라짐, 저장 충돌 → 다시 불러오기 e2e
 - `codebase/frontend/e2e/procedure-books/procedure-book-binding-editor.spec.ts`: 바인딩 검증 오류 → 오류 위치로 옮김 → operation · 입력 매핑 · 사전 조회 고치기 → 저장 → 오류가 사라짐 e2e
+- `codebase/frontend/e2e/procedure-books/procedure-book-create-template.spec.ts`: 목록 → 새 절차집 → 템플릿으로 만들기 → 상세 e2e
 - 서버 API 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에 있다.
-- 아직 없는 것: 템플릿으로 만들기. 바인딩 편집기의 조건부 필수 묶음 표시(노드 정의 API 의 operation 부가 정보에 묶음이 없어 승인 검증의 `binding.params` 오류로만 보인다). 응답 필드 트리(지금은 응답 경로 칸의 자동 완성 후보 목록에서 고른다).
+- 아직 없는 것: 바인딩 편집기의 조건부 필수 묶음 표시(노드 정의 API 의 operation 부가 정보에 묶음이 없어 승인 검증의 `binding.params` 오류로만 보인다). 응답 필드 트리(지금은 응답 경로 칸의 자동 완성 후보 목록에서 고른다).
 
 ## Rationale
 
