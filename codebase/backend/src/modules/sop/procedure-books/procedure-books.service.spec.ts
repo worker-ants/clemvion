@@ -16,6 +16,7 @@ import {
   PROCEDURE_BOOK_IN_USE,
   PROCEDURE_BOOK_REVISION_CONFLICT,
 } from '../book';
+import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookChecker } from './procedure-book-checker';
@@ -175,6 +176,47 @@ describe('ProcedureBooksService', () => {
       expect(detail.latestVersion).toBeNull();
       expect(detail.hasUnapprovedChanges).toBe(false);
       expect(detail.updatedBy).toEqual({ id: USER, name: '김편집' });
+    });
+
+    it('템플릿 키면 그 템플릿 정의를 초안으로 복사하고 template_key 를 남긴다. 승인 버전은 만들지 않는다 (REQ-SOPBOOK-034)', async () => {
+      const template = findProcedureBookTemplate('cafe24-cs-standard')!;
+
+      const detail = await service.create(WS, USER, {
+        name: 'Cafe24 CS',
+        templateKey: 'cafe24-cs-standard',
+      });
+
+      expect(bookRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: WS,
+          name: 'Cafe24 CS',
+          draft: template.definition,
+          draftRevision: 1,
+          templateKey: 'cafe24-cs-standard',
+        }),
+      );
+      expect(detail.templateKey).toBe('cafe24-cs-standard');
+      expect(detail.latestVersion).toBeNull();
+    });
+
+    it('만든 초안을 고쳐도 다음에 템플릿으로 만드는 초안은 그대로다', async () => {
+      await service.create(WS, USER, {
+        name: 'A',
+        templateKey: 'cafe24-cs-standard',
+      });
+      const first = bookRepo.create.mock.calls[0][0] as {
+        draft: { procedures: unknown[] };
+      };
+      first.draft.procedures.length = 0;
+
+      await service.create(WS, USER, {
+        name: 'B',
+        templateKey: 'cafe24-cs-standard',
+      });
+      const second = bookRepo.create.mock.calls[1][0] as {
+        draft: { procedures: unknown[] };
+      };
+      expect(second.draft.procedures.length).toBeGreaterThan(0);
     });
 
     it('없는 템플릿 키면 404 RESOURCE_NOT_FOUND 로 거절하고 저장하지 않는다 (REQ-SOPBOOK-004)', async () => {

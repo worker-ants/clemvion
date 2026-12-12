@@ -18,6 +18,7 @@ import {
   ProcedureBookSaveResultDto,
   ProcedureBookSummaryDto,
 } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-response.dto';
+import { ProcedureBookTemplateListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-template.dto';
 import { ProcedureBookUsageListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-usage.dto';
 import {
   ProcedureBookVersionDetailDto,
@@ -25,9 +26,9 @@ import {
 } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-version-response.dto';
 
 /**
- * e2e: 절차집 저장 API(`/api/procedure-books`) — 만들기 · 목록 · 상세 · 초안 저장 · 삭제 · 가져오기 · 내보내기 ·
- * 승인 버전 조회 · 버전 불러오기 · 사용처.
- * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-001 ~ 007 · 026 · 027 · 028 · 035, `CLE-SOP-BOOK-UI` 「API」,
+ * e2e: 절차집 저장 API(`/api/procedure-books`) — 만들기(템플릿 포함) · 목록 · 상세 · 초안 저장 · 삭제 · 가져오기 · 내보내기 ·
+ * 승인 버전 조회 · 버전 불러오기 · 사용처, 템플릿 목록(`/api/procedure-book-templates`).
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-001 ~ 007 · 026 · 027 · 028 · 034 · 035, `CLE-SOP-BOOK-UI` 「API」,
  * `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
  *
  * 단위 테스트(`procedure-books.service.spec.ts`)가 조건부 UPDATE 와 사용처 계산을 mock 으로 본다. 여기서는 실제 DB 와
@@ -266,11 +267,89 @@ describe('Procedure books (e2e)', () => {
     expect(row.versions).toBe('0');
   });
 
-  it('B. 템플릿 키는 아직 없어 404 RESOURCE_NOT_FOUND (REQ-SOPBOOK-004)', async () => {
+  it('B. 템플릿으로 만들기 — 템플릿 정의를 초안으로 복사하고 승인 버전은 만들지 않는다. 없는 키는 404 (REQ-SOPBOOK-034 · 004)', async () => {
     const res = await as(editor)
       .post(PREFIX)
-      .send({ name: 'x', templateKey: 'cafe24-cs-standard' });
-    expect(answerOf(res)).toBe('404 RESOURCE_NOT_FOUND');
+      .send({ name: 'Cafe24 CS', templateKey: 'cafe24-cs-standard' });
+    expect(res.status).toBe(201);
+    assertMatchesContract(
+      res.body.data,
+      await contractForDto(ProcedureBookDetailDto),
+    );
+    const body = res.body.data as {
+      id: string;
+      templateKey: string | null;
+      latestVersion: unknown;
+      draft: {
+        revision: number;
+        definition: {
+          procedures: Array<{ id: string }>;
+          tools: Array<{ id: string; binding?: { service: string } }>;
+        };
+      };
+    };
+    expect(body.templateKey).toBe('cafe24-cs-standard');
+    expect(body.latestVersion).toBeNull();
+    expect(body.draft.revision).toBe(1);
+    expect(body.draft.definition.procedures.map((p) => p.id)).toContain(
+      'model.order.cancel',
+    );
+    expect(
+      body.draft.definition.tools.find((t) => t.id === 'orders.cancel')?.binding
+        ?.service,
+    ).toBe('cafe24');
+
+    const row = await readBookRow(body.id);
+    expect(row.versions).toBe('0');
+    const templateKey = await db.query<{ template_key: string | null }>(
+      'SELECT template_key FROM procedure_book WHERE id = $1',
+      [body.id],
+    );
+    expect(templateKey.rows[0].template_key).toBe('cafe24-cs-standard');
+
+    // 템플릿 정의에는 승인 검증 오류가 없다. 서버의 바인딩 메타데이터로 검사한다(CLE-SOP-BOOK-UI 「템플릿」).
+    const check = await as(editor).post(`${PREFIX}/${body.id}/check`).send({});
+    expect(check.status).toBe(200);
+    expect(check.body.data).toMatchObject({ ok: true, errorCount: 0 });
+
+    const unknown = await as(editor)
+      .post(PREFIX)
+      .send({ name: 'x', templateKey: 'own-site-cs-standard' });
+    expect(answerOf(unknown)).toBe('404 RESOURCE_NOT_FOUND');
+    expect(
+      answerOf(
+        await as(viewer)
+          .post(PREFIX)
+          .send({ name: 'v', templateKey: 'cafe24-cs-standard' }),
+      ),
+    ).toBe('403 EDITOR_REQUIRED');
+  });
+
+  it('B2. 템플릿 목록 — 멤버는 키 · 이름 · 서비스 유형을 읽고, 비멤버는 403 (CLE-SOP-BOOK-UI 「API」)', async () => {
+    const res = await as(viewer).get('/api/procedure-book-templates');
+    expect(res.status).toBe(200);
+    assertMatchesContract(
+      res.body.data,
+      await contractForDto(ProcedureBookTemplateListDto),
+    );
+    expect(res.body.data).toEqual({
+      items: [
+        {
+          key: 'cafe24-cs-standard',
+          name: 'Cafe24 쇼핑몰 CS 표준 절차집',
+          services: ['cafe24'],
+        },
+      ],
+    });
+
+    const notMember = await request(BASE_URL)
+      .get('/api/procedure-book-templates')
+      .set('Authorization', `Bearer ${outsider.token}`)
+      .set('X-Workspace-Id', owner.workspaceId);
+    expect(answerOf(notMember)).toBe('403 NOT_A_MEMBER');
+    expect(
+      (await request(BASE_URL).get('/api/procedure-book-templates')).status,
+    ).toBe(401);
   });
 
   it('C. 뷰어의 쓰기는 403 EDITOR_REQUIRED, 읽기는 된다 (REQ-SOPBOOK-002 · 003)', async () => {

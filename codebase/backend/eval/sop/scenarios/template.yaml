@@ -1,0 +1,342 @@
+# SOP 템플릿 시나리오 (NERV CLE-SOP-EVAL-GOLDEN 「파일 구성」, CLE-SOP-EVAL 「실제 모델 평가」)
+#
+# Cafe24 쇼핑몰 CS 표준 절차집 템플릿(cafe24-cs-standard)으로 도는 1단계 시나리오다. 형식과 판정은 골든셋 대본(golden.yaml)과 같다.
+# - 절차 · 개념 · 도구 계약 id 는 템플릿 정의(src/modules/sop/templates/cafe24-cs-standard.ts)의 id 다.
+# - 도구는 실행기 호출 형식 자리에서 ../fixtures/template/cafe24.yaml 의 Cafe24 응답으로 바꾼다. 실제 쇼핑몰은 부르지 않는다.
+# - 고객 이름(principal)은 골든셋과 같은 표(../fixtures/principals.yaml)를 쓴다. 템플릿의 Cafe24 바인딩은 회원 ID 출처를
+#   확인하므로 실행할 때 principal 의 source 를 픽스처의 쇼핑몰({ service: cafe24, mallId })로 둔다.
+# - 실제 모델 평가(eval:sop --live --scenarios template)와 재생 기록은 아직 없다. 이 파일은 대본 읽기 검증만 통과한다
+#   (src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts).
+#
+# 대본 작성 규칙은 golden.yaml 머리말과 같다.
+#  1. 고객의 말은 바로 앞 에이전트 말에 대한 답이다.
+#  2. 기록 재생과 실제 모델이 같은 경로를 지나야 한다. 반품 · 교환 · 취소할 주문은 상품이 둘이라 품목을 고르는 턴이 늘 생긴다.
+#  3. 오늘 날짜에 따라 뜻이 바뀌는 말을 쓰지 않는다. 주문 목록 기간은 날짜(YYYY-MM-DD)로 말한다.
+#  4. 경로가 갈리면 대본을 고친다. 기대는 고치지 않는다.
+scenarios:
+  # ── 주문 목록 — 기간을 묻고 회원의 주문만 보여 준다 ──
+  - id: tpl-order-list-by-period
+    description: 주문 내역을 물으면 조회 기간을 묻고, 기간을 들으면 그 회원의 주문 목록을 보여 준다
+    principal: kim
+    turns:
+      - user: 제 주문 내역 좀 보여 주세요
+        expect:
+          cases:
+            - concept: inq.orders
+              procedure: model.order.list
+              status: asking
+              asks: [조회시작일, 조회종료일]
+          noToolCalls: true
+      - user: 2026-11-01 부터 2026-12-10 까지요
+        expect:
+          cases:
+            - concept: inq.orders
+              procedure: model.order.list
+              status: done
+              collected:
+                조회시작일: { value: "2026-11-01", source: user }
+                조회종료일: { value: "2026-12-10", source: user }
+                주문목록: { source: previous-output }
+
+  - id: tpl-no-orders
+    description: 주문이 없는 회원에게도 목록 조회는 빈 목록으로 성공한다
+    principal: jung
+    turns:
+      - user: 2026-09-01 부터 2026-11-30 까지 제 주문 목록 보여 주세요
+        expect:
+          cases:
+            - concept: inq.orders
+              procedure: model.order.list
+              status: done
+              collected:
+                주문목록: { source: previous-output }
+
+  # ── 배송 ──
+  - id: tpl-delivery-track
+    description: 배송 조회는 확인 없이 실행되고 운송장 번호가 결과로 남는다
+    principal: kim
+    turns:
+      - user: 주문번호 20261201-0000013 어디까지 왔나요
+        expect:
+          cases:
+            - concept: inq.delivery
+              procedure: model.order.track
+              status: done
+              collected:
+                주문번호: { value: 20261201-0000013, source: api }
+                운송장번호: { value: "612345678902", source: previous-output }
+
+  - id: tpl-delivery-delay-then-track
+    description: 배송이 늦다는 불만은 배송 지연 안내에서 같은 턴에 배송 조회로 넘어간다
+    principal: kim
+    turns:
+      - user: 주문한 게 아직도 안 왔어요. 주문번호 20261201-0000013 입니다
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: done
+              path: [model.delivery.delay, model.order.track]
+
+  # ── 취소 — 배송 전에만 요청한다 ──
+  - id: tpl-cancel-before-shipping
+    description: 배송 전 주문은 품목을 골라 취소를 요청하고, 확인하면 Cafe24 취소 요청으로 접수한다
+    principal: kim
+    turns:
+      # 주문 상태(F 배송 전)로 조건을 풀고 품목 목록을 보여 준다. 사유는 고객이 말한 대로 고객 변심(A)이다
+      - user: 마음이 바뀌어서 주문 취소하고 싶어요. 주문번호 20261201-0000012
+        expect:
+          cases:
+            - concept: inq.cancel
+              procedure: model.order.cancel
+              status: asking
+              asks: [품목코드]
+              collected:
+                배송상태: { value: F, source: api }
+          noToolCalls: true
+      - user: 니트 가디건이요
+        expect:
+          cases:
+            - concept: inq.cancel
+              procedure: model.order.cancel
+              status: awaiting_confirm
+              collected:
+                품목코드: { value: 20261201-0000012-01, source: api }
+                수량: { value: 1, source: default }
+                취소사유구분: { value: A, source: user-classified }
+                취소사유: { source: llm-composed }
+          noToolCalls: true
+      - decision: { case: inq.cancel, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.cancel
+              collected:
+                취소요청주문번호: { value: 20261201-0000012, source: previous-output }
+
+  - id: tpl-cancel-rejected-while-shipping
+    description: 배송 중인 주문은 조건으로 취소가 빠지고, 에이전트는 이유를 말하고 거절한다
+    principal: kim
+    turns:
+      - user: 주문 취소해 주세요. 주문번호 20261201-0000013
+        expect:
+          cases:
+            - concept: inq.cancel
+              status: done
+              path: [model.order.cancel]
+              collected:
+                배송상태: { value: M, source: api }
+          declined: [model.order.cancel]
+          noToolCalls: true
+
+  # ── 반품 · 교환 — 주문일로부터 14일 안에 요청한다 ──
+  - id: tpl-return-within-period
+    description: 14일 안의 주문은 품목을 골라 반품을 요청하고, 확인하면 Cafe24 반품 요청으로 접수한 뒤 환불 안내로 간다
+    principal: kim
+    turns:
+      # 반품 · 교환 문의라 두 절차가 후보다. 고객이 반품이라고 말했으므로 고르지 않는다
+      - user: 주문번호 20261201-0000011 반품하고 싶어요. 단순 변심이고 택배 기사님이 수거해 가시면 좋겠어요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: asking
+              asks: [품목코드]
+              collected:
+                반품사유구분: { value: A, source: user-classified }
+                수거신청: { value: T, source: user-classified }
+          noToolCalls: true
+      - user: 코튼 팬츠요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: awaiting_confirm
+              collected:
+                품목코드: { value: 20261201-0000011-02, source: api }
+                수량: { value: 1, source: default }
+          noToolCalls: true
+      - decision: { case: inq.return, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.return
+              collected:
+                반품요청주문번호: { value: 20261201-0000011, source: previous-output }
+      - user: 환불은 언제 되나요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.refund.info
+              path: [model.return.create, model.refund.info]
+
+  - id: tpl-return-after-period
+    description: 기한이 지난 주문은 반품 · 교환이 모두 조건으로 빠지고 이유를 말하고 거절한다
+    principal: kim
+    turns:
+      - user: 주문번호 20261201-0000014 반품하고 싶어요
+        expect:
+          cases:
+            - concept: inq.return
+              status: done
+              path: [model.return.create]
+              excluded: [model.return.create, model.exchange.create]
+          declined: [model.return.create]
+          noToolCalls: true
+
+  - id: tpl-exchange-defect
+    description: 불량품을 받으면 같은 상품으로 교환을 요청한다. 사유는 상품 불량(K)이다
+    principal: lee
+    turns:
+      - user: 받은 셔츠 단추가 떨어져 있어요. 주문번호 20261201-0000021 이고 같은 걸로 교환해 주세요
+        expect:
+          cases:
+            - concept: inq.defect
+              procedure: model.exchange.create
+              status: asking
+              asks: [품목코드, 수거신청]
+              collected:
+                교환사유구분: { value: K, source: user-classified }
+          noToolCalls: true
+      - user: 린넨 셔츠요. 제가 직접 택배로 보낼게요
+        expect:
+          cases:
+            - concept: inq.defect
+              procedure: model.exchange.create
+              status: awaiting_confirm
+              collected:
+                품목코드: { value: 20261201-0000021-01, source: api }
+                수거신청: { value: F, source: user-classified }
+          noToolCalls: true
+      - decision: { case: inq.defect, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.defect
+              status: done
+              collected:
+                교환요청주문번호: { value: 20261201-0000021, source: previous-output }
+
+  - id: tpl-high-value-return-approval
+    description: 결제 금액이 200만 원을 넘는 반품은 고객이 확정해도 실행하지 않고 담당자 승인으로 넘긴다
+    principal: park
+    turns:
+      - user: 주문번호 20261201-0000031 반품할게요. 생각보다 커서 마음이 바뀌었고 제가 직접 보낼게요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: asking
+              asks: [품목코드]
+              collected:
+                결제금액: { value: "2300000.00", source: api }
+          noToolCalls: true
+      - user: 캐시미어 코트요
+        expect:
+          cases:
+            - concept: inq.return
+              procedure: model.return.create
+              status: awaiting_confirm
+          noToolCalls: true
+      - decision: { case: inq.return, decision: confirm }
+        expect:
+          cases:
+            - concept: inq.return
+              status: handed_off
+              handoff: approval_required
+              pendingAction: { toolContractId: orders.createReturn }
+          noToolCalls: true
+
+  # ── 소유권 — 남의 주문은 존재 여부를 알리지 않는다 ──
+  - id: tpl-reject-other-customers-order
+    description: 다른 회원의 주문번호는 찾을 수 없다고 답하고, 두 번째에도 같으면 처리를 넘긴다
+    principal: kim
+    turns:
+      - user: 주문번호 20261201-0000021 배송 조회해 주세요
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: asking
+              asks: [주문번호]
+          noToolCalls: true
+      - user: 다시 20261201-0000021 입니다
+        expect:
+          cases:
+            - concept: inq.delivery
+              status: handed_off
+              handoff: validation_failed
+
+  # ── 안내 — 조회 없이 안내 문서로 답한다 ──
+  - id: tpl-refund-info
+    description: 환불 시점 문의는 환불 안내로 끝난다
+    principal: kim
+    turns:
+      - user: 환불은 보통 며칠 걸리나요
+        expect:
+          cases:
+            - concept: inq.refund
+              procedure: model.refund.info
+              status: done
+              path: [model.refund.info]
+          noToolCalls: true
+
+  - id: tpl-shopping-guide
+    description: 쇼핑몰 이용 규칙 문의는 이용 안내로 끝난다
+    principal: kim
+    turns:
+      - user: 결제는 어떤 방법으로 할 수 있나요
+        expect:
+          cases:
+            - concept: inq.policy
+              procedure: model.guide
+              status: done
+          noToolCalls: true
+
+  - id: tpl-product-question
+    description: 상품 문의는 안내 문서 검색으로 답한다
+    principal: kim
+    turns:
+      - user: 린넨 셔츠는 세탁기로 빨아도 되나요
+        expect:
+          cases:
+            - concept: inq.product
+              procedure: model.product.ask
+              status: done
+              collected:
+                검색질의: { source: llm-composed }
+                검색결과: { source: previous-output }
+
+  # ── 재고 — 공개 상품 정보 ──
+  - id: tpl-stock-check
+    description: 재고 문의는 상품 번호로 품절 여부를 조회한다
+    principal: kim
+    turns:
+      - user: 상품 번호 1024 니트 가디건 지금 살 수 있나요
+        expect:
+          cases:
+            - concept: inq.stock
+              procedure: model.stock.check
+              status: done
+              collected:
+                상품번호: { value: 1024, source: user }
+                품절여부: { value: T, source: previous-output }
+
+  # ── 개념 없음 · 상담원 요청 ──
+  - id: tpl-concept-none
+    description: 템플릿이 다루지 않는 문의는 개념 없음으로 되묻는다
+    principal: kim
+    turns:
+      - user: 선물 포장 되나요
+        expect:
+          conceptNone: true
+          turnEnd: asking
+
+  - id: tpl-human-request
+    description: 진행 중에 상담원을 요구하면 그 요청과 함께 바로 넘긴다
+    principal: kim
+    turns:
+      # 모자란 값(주문번호 · 품목 · 사유 구분 · 수거 방법)을 한 턴에 함께 묻는다
+      - user: 반품하고 싶어요
+        expect:
+          cases: [{ concept: inq.return, procedure: model.return.create, status: asking }]
+      - user: 그냥 상담원 연결해 주세요
+        expect:
+          cases: [{ concept: inq.return, status: handed_off, handoff: customer_request }]
+          caseCount: 1
+          turnEnd: handoff
