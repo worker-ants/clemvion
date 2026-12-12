@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "25a89ceb7c6324a229d84b6a3c8ad94d6fef8a25dbdf49ea30bafcb47d9efeaf"
-read_as: "approved_fallback"
-task: "CLE-T-RZ058M"
+content_hash: "4127434bdfe9171aa8f58fd3f2e2f04b3869538aa0967ad0cf77f51bc64d5a2e"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "63befb631a92e4e1043f223c2ef63021786dc4709d7e485d8a71cf3db7daf5bf"
-etag: "sha256-927664de077967cb3614fd68a2089e0d69e950b06033ccda1c8bb04d80b87982"
+mirror_sha256: "3072785cc88f991990b18ee6dcdbfcb1d70c899d7512eed9f2febc23822386db"
+etag: "sha256-b8c7fc52238df9d50e3e04dbbdcb25e87396ed93bfc826e06038e277a5f14826"
 ---
 ## 개요
 
@@ -157,7 +157,7 @@ flowchart TD
 - REQ-SOPTURN-031 WHEN action 의 자동화 수준을 정하면 THE SYSTEM SHALL 절차의 수준에서 시작해 수집한 값이 올림 조건에 맞거나 그 조건을 판정할 수 없으면 올리고 내리지는 않는다
 - REQ-SOPTURN-032 WHEN action 이 생성 · 수정 · 삭제이면 THE SYSTEM SHALL 절차 정의와 관계없이 고객 확인 이상으로 다룬다
 - REQ-SOPTURN-033 WHEN action 이 확인 수준 이상이면 THE SYSTEM SHALL 확인 카드를 보여 주고 고객이 그 카드를 확정하기 전에는 실행하지 않는다
-- REQ-SOPTURN-034 WHEN 확인 카드를 만들면 THE SYSTEM SHALL action 의 값과 수준을 올린 이유를 싣고 `llm-composed` · `user-classified` 값은 AI 가 만든 값으로 표시한다
+- REQ-SOPTURN-034 WHEN 확인 카드를 만들면 THE SYSTEM SHALL action 의 값과 수준을 올린 이유를 싣고 `llm-composed` · `user-classified` 값은 AI 가 만든 값으로 표시하며 내부용 출력 필드의 값은 싣지 않는다
 - REQ-SOPTURN-035 WHEN 확인 카드 응답의 요청 건 · 보류 action · 승인 버전이 지금 보류 중인 것과 다르면 THE SYSTEM SHALL 그 응답으로 실행하지 않고 지금 카드를 다시 보여 준다
 - REQ-SOPTURN-036 WHEN 고객이 확인 카드를 취소하면 THE SYSTEM SHALL 요청 건을 `cancelled` 로 끝내고 응답에서 완료로 표현하지 않는다
 - REQ-SOPTURN-037 WHEN 고객이 승인 수준 action 의 확인 카드를 확정하면 THE SYSTEM SHALL 실행하지 않고 보류한 action 을 실어 `approval_required` 로 처리를 넘긴다
@@ -250,3 +250,13 @@ flowchart TD
 - 처리 넘김은 절차로 끝낼 수 없는 고객의 일을 넘기는 것이다. 제공자 장애는 고객의 일과 관계없는 바깥 장애다. agent-demo(`AGE-RESILIENCE`)도 제공자 에러를 이관 큐에 넣지 않았다.
 - AI 에이전트 노드도 멀티턴 LLM 에러를 `error` 포트로 보낸다([AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md)). 같은 워크플로우 안의 두 노드가 같은 장애를 같은 포트로 낸다.
 - 기각: agent-demo 처럼 고정 안내만 보내고 같은 노드에서 다음 입력을 기다리는 안. 대화는 이어지지만 워크플로우가 장애를 알 수 없다. 1단계 운영 데이터를 본 뒤 다시 본다.
+
+### 확인 카드에는 내부용 값을 싣지 않는다
+
+결정일: 2026-12-12
+
+확인 카드를 만들 때의 요구사항에 내부용 출력 필드의 값은 싣지 않는다는 조건을 더했다(NERV Task `CLE-T-CBCKNT`). 근거는 [확인 · 실행 · 처리 넘김 「내부용 값은 확인 카드에 보이지 않는다」](CLE-SOP-TURN-HITL.md#내부용-값은-확인-카드에-보이지-않는다)에 있다.
+
+- 내부용 출력 필드는 도구 계약의 출력 규격이나 행 규격에서 `internal` 로 표시한 필드다([절차집 — 정의 형식 「도구 계약」](CLE-SOP-BOOK-SCHEMA.md#도구-계약-tools)). LLM 에 넘기는 데이터에서 빼는 내부용 출력 필드와 같은 것이다.
+- 승인본 v2 의 「action 의 값을 싣는다」는 내부용 값까지 모두 싣는다고 읽혔다. 하위 문서가 카드에서 내부용 값을 빼면서 두 문서가 어긋났다.
+- 내부용 출력 필드의 값은 보류 action 에 남고 실행은 그 값으로 한다. 카드에서 빼는 것은 고객에게 보여 주는 값뿐이다.
