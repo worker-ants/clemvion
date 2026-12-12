@@ -13,10 +13,10 @@ import type {
 } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
 import type { SopGuideSearch } from './sop-guide-search';
+import { CAFE24_CLAIM_CREATE_OPERATIONS } from './sop-tool-claim-state';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
-import { CAFE24_CLAIM_CREATE_OPERATIONS } from './sop-tool-owner';
 import { idempotencyKeyOf } from './sop-tool-keys';
 import type { SopToolLedger } from './sop-tool-ledger';
 import type { SopToolCall, SopToolResult } from './sop-tool.types';
@@ -2368,6 +2368,446 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
         expect(ledger.start).not.toHaveBeenCalled();
       });
     });
+
+    // REQ-SOPTOOL-047 · `CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」
+    describe('Cafe24 claim state check', () => {
+      /** 반품 요청. 품목 코드 입력을 비우면 items 원소에서 코드가 빠져 주문의 모든 품목이 대상이다. */
+      const returnRequest = makeTool({
+        id: 'return_request',
+        type: 'create',
+        access: 'owner',
+        input: {
+          orderId: { kind: 'string' },
+          itemCode: { kind: 'string', optional: true },
+        },
+        output: {},
+        binding: {
+          service: 'cafe24',
+          operation: 'returnrequests_create',
+          params: {
+            order_id: '$input.orderId',
+            reason_type: 'A',
+            reason: 'broken',
+            request_pickup: 'F',
+            items: [{ order_item_code: '$input.itemCode', quantity: 1 }],
+          },
+          output: {},
+          owner: { check: 'order_get', params: { orderId: '$input.orderId' } },
+        },
+      } as Partial<ProcedureBookTool>);
+
+      const ownOrder = {
+        order: { member_id: 'member-1', order_status: 'N40' },
+      };
+      const item1Free = {
+        order_item_code: 'O-1-1',
+        claim_code: null,
+        order_status: 'N40',
+      };
+      const item2Claimed = {
+        order_item_code: 'O-1-2',
+        claim_code: 'R2024-1',
+        order_status: 'R10',
+      };
+      const item1Claimed = {
+        ...item1Free,
+        claim_code: 'R2024-1',
+        order_status: 'R10',
+      };
+      const item2Free = {
+        ...item2Claimed,
+        claim_code: null,
+        order_status: 'N40',
+      };
+
+      const returnCall = (
+        values: Record<string, unknown> = { orderId: 'O-1', itemCode: 'O-1-1' },
+        overrides: Partial<SopToolCall> = {},
+      ) =>
+        orderCall({
+          contractId: 'return_request',
+          args: args(values),
+          actionKey,
+          ...overrides,
+        });
+
+      /** 사전 조회 · 상태 확인 · 주 호출 순서로 답하는 실행 층. */
+      function answerInOrder(items: unknown[], main: unknown = {}) {
+        return (ops: ReturnType<typeof setup>['ops']) =>
+          ops.run
+            .mockImplementationOnce(sendAfterAcquire(ownOrder))
+            .mockImplementationOnce(sendAfterAcquire({ items }))
+            .mockImplementationOnce(sendAfterAcquire(main));
+      }
+
+      it('reads the order items after the start record and sends the main call when the target is free', async () => {
+        const { executor, ops, ledger } = ownerSetup([orderGet, returnRequest]);
+        answerInOrder([item1Free, item2Claimed], {
+          returnrequests: [{ claim_code: 'R2024-9' }],
+        })(ops);
+
+        const result = await executor.call(returnCall());
+
+        expect(result).toMatchObject({
+          ok: true,
+          effect: 'create',
+          owner: { method: 'check', result: 'matched' },
+          calls: [
+            { purpose: 'owner_check', operation: 'order_get' },
+            {
+              purpose: 'state_check',
+              contractId: 'return_request',
+              service: 'cafe24',
+              operation: 'order_items_list',
+              outcome: 'response',
+              status: 200,
+            },
+            { purpose: 'main', operation: 'returnrequests_create' },
+          ],
+        });
+        expect(ops.run).toHaveBeenCalledTimes(3);
+        const [stateTarget, stateCtx] = ops.run.mock.calls[1];
+        expect(stateTarget).toEqual({
+          service: 'cafe24',
+          operationId: 'order_items_list',
+          params: { order_id: 'O-1' },
+        });
+        // 상태 확인은 읽기다. 429 재전송 끄기는 쓰기 주 호출에만 넘기고 신호는 같다.
+        expect(stateCtx).not.toHaveProperty('rateLimitRetry');
+        expect(stateCtx).toMatchObject({
+          dryRun: 'off',
+          signal: expect.anything(),
+        });
+        expect(ops.run.mock.calls[2][1]).toMatchObject({
+          rateLimitRetry: 'off',
+        });
+        expect(ops.run.mock.calls[2][1].signal).toBe(stateCtx.signal);
+        // 시작 기록 뒤에 상태 확인을 보낸다. 대상 잠금이 확인부터 주 호출까지 이어진다.
+        expect(ledger.start.mock.invocationCallOrder[0]).toBeLessThan(
+          ops.run.mock.invocationCallOrder[1],
+        );
+        // 상태 확인도 권한 범위를 operation 이름 그대로 본다(`mall.read_order`).
+        expect(ops.scopeStatus).toHaveBeenCalledWith(
+          expect.anything(),
+          'cafe24',
+          'order_items_list',
+        );
+        expect(ledger.finish).toHaveBeenCalledTimes(1);
+        expect(ledger.finish).toHaveBeenCalledWith('l-1', 'succeeded', {
+          output: {},
+        });
+      });
+
+      it('passes shop_no of the main call to the state check', async () => {
+        const tool = makeTool({
+          ...returnRequest,
+          binding: {
+            ...returnRequest.binding,
+            params: {
+              ...(returnRequest.binding as { params: object }).params,
+              shop_no: 2,
+            },
+          },
+        } as Partial<ProcedureBookTool>);
+        const { executor, ops } = ownerSetup([orderGet, tool]);
+        answerInOrder([item1Free])(ops);
+        await executor.call(returnCall());
+        expect(ops.run.mock.calls[1][0].params).toEqual({
+          order_id: 'O-1',
+          shop_no: 2,
+        });
+      });
+
+      it('refuses with ALREADY_APPLIED when a target item is already claimed', async () => {
+        const { executor, ops, ledger } = ownerSetup([orderGet, returnRequest]);
+        answerInOrder([item1Claimed, item2Free])(ops);
+
+        const result = await executor.call(returnCall());
+
+        expect(failureOf(result)).toEqual({
+          errorClass: 'rejected',
+          code: 'SOP_TOOL_ALREADY_APPLIED',
+        });
+        expect(result).toMatchObject({
+          calls: [{ purpose: 'owner_check' }, { purpose: 'state_check' }],
+        });
+        expect(result.calls).toHaveLength(2);
+        expect(ops.run).toHaveBeenCalledTimes(2);
+        expect(ledger.finish).toHaveBeenCalledTimes(1);
+        expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+          errorCode: 'SOP_TOOL_ALREADY_APPLIED',
+        });
+      });
+
+      it('treats every item of the order as target when the main call names no item code', async () => {
+        const { executor, ops, ledger } = ownerSetup([orderGet, returnRequest]);
+        answerInOrder([item1Free, item2Claimed])(ops);
+
+        const result = await executor.call(returnCall({ orderId: 'O-1' }));
+
+        expect(failureOf(result).code).toBe('SOP_TOOL_ALREADY_APPLIED');
+        expect(ops.run).toHaveBeenCalledTimes(2);
+        expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+          errorCode: 'SOP_TOOL_ALREADY_APPLIED',
+        });
+      });
+
+      it.each([...CAFE24_CLAIM_CREATE_OPERATIONS])(
+        'opens %s and checks the item state before it',
+        async (operation) => {
+          const tool = makeTool({
+            id: 'claim_tool',
+            type: 'create',
+            input: { orderId: { kind: 'string' } },
+            output: {},
+            binding: {
+              service: 'cafe24',
+              operation,
+              params: {
+                order_id: '$input.orderId',
+                items: [{ order_item_code: 'O-1-1', quantity: 1 }],
+              },
+              output: {},
+            },
+          } as Partial<ProcedureBookTool>);
+          const { executor, ops, ledger } = ownerSetup([tool]);
+          ops.run
+            .mockImplementationOnce(sendAfterAcquire({ items: [item1Free] }))
+            .mockImplementationOnce(sendAfterAcquire({}));
+
+          const result = await executor.call(
+            returnCall({ orderId: 'O-1' }, { contractId: 'claim_tool' }),
+          );
+
+          expect(result.ok).toBe(true);
+          expect(ops.run.mock.calls.map(([t]) => t.operationId)).toEqual([
+            'order_items_list',
+            operation,
+          ]);
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'succeeded', {
+            output: {},
+          });
+        },
+      );
+
+      describe('when the state check cannot answer', () => {
+        /** 소유자 확인이 없는 반품 요청. 상태 확인이 첫 호출이다. */
+        const plainReturn = makeTool({
+          ...returnRequest,
+          access: 'public',
+          binding: { ...returnRequest.binding, owner: undefined },
+        } as Partial<ProcedureBookTool>);
+
+        const failed = (extra: Record<string, unknown>) => ({
+          kind: 'failed',
+          message: 'failed',
+          requestSent: true,
+          ...extra,
+        });
+
+        it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+          [
+            '404',
+            failed({ code: 'CAFE24_CALL_FAILED', status: 404 }),
+            { errorClass: 'not_found', code: 'SOP_TOOL_NOT_FOUND' },
+          ],
+          [
+            '500',
+            failed({ code: 'CAFE24_CALL_FAILED', status: 500 }),
+            {
+              errorClass: 'unavailable',
+              code: 'SOP_TOOL_UNAVAILABLE',
+              sourceCode: 'CAFE24_CALL_FAILED',
+            },
+          ],
+          [
+            '429',
+            failed({
+              code: 'CAFE24_RATE_LIMITED',
+              status: 429,
+              retryAfterMs: 2000,
+            }),
+            {
+              errorClass: 'unavailable',
+              code: 'SOP_TOOL_UNAVAILABLE',
+              sourceCode: 'CAFE24_RATE_LIMITED',
+              retryAfterMs: 2000,
+            },
+          ],
+          [
+            'transport failure',
+            failed({ code: 'CAFE24_TRANSPORT_FAILED' }),
+            {
+              errorClass: 'unavailable',
+              code: 'SOP_TOOL_UNAVAILABLE',
+              sourceCode: 'CAFE24_TRANSPORT_FAILED',
+            },
+          ],
+          [
+            'tool deadline',
+            failed({ code: 'CAFE24_TRANSPORT_FAILED', timedOut: true }),
+            {
+              errorClass: 'unavailable',
+              code: 'SOP_TOOL_TIMEOUT',
+              sourceCode: 'CAFE24_TRANSPORT_FAILED',
+            },
+          ],
+        ])(
+          'classifies a %s like a read and leaves the record not_executed',
+          async (_label, opFailure, expected) => {
+            const { executor, ops, ledger } = ownerSetup([plainReturn]);
+            ops.run.mockResolvedValueOnce(opFailure);
+
+            const result = await executor.call(returnCall());
+
+            expect(result).toMatchObject({ ok: false, ...expected });
+            expect(result).toMatchObject({
+              calls: [{ purpose: 'state_check', outcome: 'failed' }],
+            });
+            expect(ops.run).toHaveBeenCalledTimes(1);
+            expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+              errorCode: expected.code,
+            });
+          },
+        );
+
+        it('stops when the connection lacks the read scope of the state check', async () => {
+          const { executor, ops, ledger } = shopSetup([plainReturn], {
+            ...cafe24Integration,
+            credentials: { scopes: ['mall.write_order'] },
+          } as unknown as Integration);
+          const sent = jest.fn();
+          ops.run.mockImplementation(
+            async (
+              _t: unknown,
+              _c: unknown,
+              acquire: () => Promise<unknown>,
+            ) => {
+              const got = await acquire();
+              if (isOpFailure(got)) return got;
+              sent();
+              return respondData({ items: [] });
+            },
+          );
+
+          const result = await executor.call(returnCall());
+
+          expect(failureOf(result)).toEqual({
+            errorClass: 'auth',
+            code: 'SOP_TOOL_SCOPE_MISSING',
+          });
+          expect(sent).not.toHaveBeenCalled();
+          expect(ops.run).toHaveBeenCalledTimes(1);
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+            errorCode: 'SOP_TOOL_SCOPE_MISSING',
+          });
+        });
+
+        it.each<[string, unknown]>([
+          ['items is missing', { order: {} }],
+          ['an item is not an object', { items: [item1Free, 'O-1-2'] }],
+        ])('refuses with OUTPUT_MISMATCH when %s', async (_label, body) => {
+          const { executor, ops, ledger } = ownerSetup([plainReturn]);
+          ops.run.mockImplementationOnce(sendAfterAcquire(body));
+
+          const result = await executor.call(returnCall());
+
+          expect(failureOf(result)).toEqual({
+            errorClass: 'output_mismatch',
+            code: 'SOP_TOOL_OUTPUT_MISMATCH',
+          });
+          expect(ops.run).toHaveBeenCalledTimes(1);
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+            errorCode: 'SOP_TOOL_OUTPUT_MISMATCH',
+          });
+        });
+
+        it('refuses a mocked state check it cannot read', async () => {
+          const { executor, ops, ledger } = ownerSetup([plainReturn]);
+          ops.run.mockResolvedValueOnce({ kind: 'mocked', body: {} });
+
+          const result = await executor.call(returnCall());
+
+          expect(failureOf(result).code).toBe('SOP_TOOL_OUTPUT_MISMATCH');
+          expect(result.dryRun).toBe(false);
+          expect(ops.run).toHaveBeenCalledTimes(1);
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+            errorCode: 'SOP_TOOL_OUTPUT_MISMATCH',
+          });
+        });
+
+        it('answers TIMEOUT without any call when the deadline passed during the start record', async () => {
+          const { executor, ops, ledger } = ownerSetup([plainReturn]);
+          const controller = new AbortController();
+          ledger.start.mockImplementation(async () => {
+            controller.abort(new DOMException('deadline', 'TimeoutError'));
+            return { kind: 'started', id: 'l-1' };
+          });
+
+          const result = await executor.call(
+            returnCall(undefined, { signal: controller.signal }),
+          );
+
+          expect(failureOf(result)).toEqual({
+            errorClass: 'unavailable',
+            code: 'SOP_TOOL_TIMEOUT',
+          });
+          expect(ops.run).not.toHaveBeenCalled();
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+            errorCode: 'SOP_TOOL_TIMEOUT',
+          });
+        });
+
+        it('rethrows a cancel during the start record and leaves the record not_executed', async () => {
+          const { executor, ops, ledger } = ownerSetup([plainReturn]);
+          const controller = new AbortController();
+          const reason = new DOMException('cancel', 'AbortError');
+          ledger.start.mockImplementation(async () => {
+            controller.abort(reason);
+            return { kind: 'started', id: 'l-1' };
+          });
+
+          await expect(
+            executor.call(returnCall(undefined, { signal: controller.signal })),
+          ).rejects.toBe(reason);
+          expect(ops.run).not.toHaveBeenCalled();
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {});
+        });
+
+        it('rethrows a cancel thrown by the state check and leaves the record not_executed', async () => {
+          const { executor, ops, ledger } = ownerSetup([plainReturn]);
+          const reason = new DOMException('cancel', 'AbortError');
+          ops.run.mockRejectedValueOnce(reason);
+
+          await expect(executor.call(returnCall())).rejects.toBe(reason);
+          expect(ops.run).toHaveBeenCalledTimes(1);
+          expect(ledger.finish).toHaveBeenCalledTimes(1);
+          expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {});
+        });
+      });
+
+      it('skips the state check in a dry-run', async () => {
+        const { executor, ops, ledger } = ownerSetup([orderGet, returnRequest]);
+        ops.run
+          .mockImplementationOnce(sendAfterAcquire(ownOrder))
+          .mockResolvedValueOnce({ kind: 'mocked', body: {} });
+
+        const result = await executor.call(
+          returnCall(undefined, { dryRun: true }),
+        );
+
+        expect(result).toMatchObject({ ok: true, dryRun: true });
+        expect(ops.run.mock.calls.map(([t]) => t.operationId)).toEqual([
+          'order_get',
+          'returnrequests_create',
+        ]);
+        expect(result.calls.map((record) => record.purpose)).toEqual([
+          'owner_check',
+          'main',
+        ]);
+        expect(ledger.start).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('combinations the executor refuses before any call', () => {
@@ -2404,21 +2844,6 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
           } as ProcedureBookBinding,
         },
       ],
-      // 클레임 생성 operation 여섯은 상태 확인이 붙을 때까지 막는다(CLE-T-R9X1TJ). Cafe24 쓰기는 연다(REQ-SOPTOOL-046).
-      ...[...CAFE24_CLAIM_CREATE_OPERATIONS].map(
-        (operation) =>
-          [
-            `Cafe24 claim create ${operation}`,
-            {
-              type: 'create',
-              binding: {
-                service: 'cafe24',
-                operation,
-                output: {},
-              } as ProcedureBookBinding,
-            },
-          ] as [string, Partial<ProcedureBookTool>],
-      ),
     ])('%s', async (_label, overrides) => {
       const tool = makeTool({
         id: 'shop_tool',
