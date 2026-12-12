@@ -867,3 +867,88 @@ describe("ConversationInspector MessageInput — 보내지 못한 글은 지우�
     expect(textbox).toHaveValue(expected);
   });
 });
+
+// [에디터 실행 결과 드로어](CLE-EXEC-RUN-DRAWER) 「SOP 에이전트 대기」 — 확인 카드 · 선택지는 live 대화의
+// 마지막 응답 아래에 보이고, 기록 보기에서는 보이지 않는다.
+describe("ConversationInspector — SOP 확인 카드 · 선택지", () => {
+  const sopConfig = {
+    turnCount: 1,
+    maxTurns: 20,
+    pendingConfirmations: [
+      {
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 1,
+        procedureName: "주문 취소",
+        actionKind: "update",
+        level: "confirm",
+        summary: "주문을 취소합니다.",
+        values: [{ name: "reason", label: "취소 사유", value: "단순 변심" }],
+      },
+    ],
+    pendingChoices: [
+      {
+        caseId: "case-2",
+        options: [{ procedureId: "p-1", label: "교환" }],
+      },
+    ],
+  };
+  const items: ConversationItem[] = [
+    makeItem({ type: "user", content: "취소해 주세요", turnIndex: 1 }),
+    makeItem({ type: "assistant", content: "확인해 주십시오.", turnIndex: 1 }),
+  ];
+
+  it("live 대화면 카드를 보이고 확정은 onRespondSopCard 로, 선택지는 onSendMessage 로 보낸다", () => {
+    const props = makeBaseProps();
+    const onRespondSopCard = vi.fn();
+    render(
+      <ConversationInspector
+        {...props}
+        result={{ ...baseResult, nodeType: "sop_agent" }}
+        conversationMessages={items}
+        conversationConfig={sopConfig}
+        onRespondSopCard={onRespondSopCard}
+      />,
+    );
+
+    expect(screen.getByTestId("sop-confirmation-card")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+    expect(onRespondSopCard).toHaveBeenCalledWith(
+      { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 1 },
+      "확정",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "교환" }));
+    expect(props.onSendMessage).toHaveBeenCalledWith("교환");
+  });
+
+  it("AI 응답을 기다리는 동안에는 카드와 선택지 버튼을 잠근다", () => {
+    const props = makeBaseProps();
+    render(
+      <ConversationInspector
+        {...props}
+        conversationMessages={items}
+        conversationConfig={sopConfig}
+        isWaitingAiResponse
+        onRespondSopCard={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "확정" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "교환" })).toBeDisabled();
+  });
+
+  it("기록 보기(isLive=false)에서는 카드와 선택지를 보이지 않는다", () => {
+    const props = makeBaseProps();
+    render(
+      <ConversationInspector
+        {...props}
+        isLive={false}
+        conversationMessages={items}
+        conversationConfig={sopConfig}
+        onRespondSopCard={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId("sop-pending-prompts")).not.toBeInTheDocument();
+  });
+});

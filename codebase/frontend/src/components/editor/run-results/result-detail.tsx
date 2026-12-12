@@ -890,6 +890,11 @@ interface ResultDetailProps {
    */
   onAiRenderFormSubmit?: () => void;
   /**
+   * SOP 확인 카드 응답 resume — `resumeFromSopConfirmation` 매핑. 카드만 내리고 나머지 대화 대기
+   * 맥락은 보존한다(CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f)). 미전달 시 카드 버튼을 잠근다.
+   */
+  onSopConfirmationRespond?: () => void;
+  /**
    * spec §6.1.d.ii — `ai_form_render` 활성 form 의 toolCallId. assistant turn
    * timeline 안에서 매칭 form payload 만 interactive 로 렌더.
    */
@@ -920,6 +925,7 @@ export function ResultDetail({
   executionId,
   onFormSubmit,
   onAiRenderFormSubmit,
+  onSopConfirmationRespond,
   pendingFormToolCallId,
   onButtonClick,
   onConversationEnd,
@@ -959,6 +965,20 @@ export function ResultDetail({
       onAiRenderFormSubmit?.();
     },
     [executionId, commands, onAiRenderFormSubmit],
+  );
+
+  // SOP 확인 카드 응답(CLE-NODE-SOP-EXEC 「응답」). `submit_form` 으로 보내고 화면에는 서버가 대화 기록에
+  // 남기는 버튼 문구를 사용자 메시지로 넣는다. 보낸 뒤 카드만 내린다.
+  const handleSopCardRespond = useMemo(
+    () =>
+      onSopConfirmationRespond
+        ? (formData: Record<string, unknown>, decisionText: string) => {
+            if (!executionId) return;
+            if (!commands.submitForm(formData, { optimisticUserText: decisionText })) return;
+            onSopConfirmationRespond();
+          }
+        : undefined,
+    [executionId, commands, onSopConfirmationRespond],
   );
 
   // 버튼 · 대화 명령은 소켓이 끊겨 있으면 보내지 않는다(CLE-T-5P1ADY). 보내지 못했으면
@@ -1146,6 +1166,7 @@ export function ResultDetail({
       onRetryLastTurn={handleRetryLastTurn}
       pendingFormToolCallId={pendingFormToolCallId}
       onSubmitForm={handleAiRenderFormSubmit}
+      onRespondSopCard={handleSopCardRespond}
     />
   ) : isConversationHistory ? (
     // 정상 종결(completed)과 오류 종결(failed) 모두 여기로 온다 — Inv-8 에 따라

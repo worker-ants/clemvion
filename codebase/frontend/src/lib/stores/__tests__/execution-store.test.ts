@@ -627,6 +627,51 @@ describe("useExecutionStore", () => {
     });
   });
 
+  // CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f) — 카드 응답 뒤 `pendingConfirmations`
+  // 만 비우고 나머지 조작 요소(선택지 · 대기 노드 · 대기 유형 · 응답 대기 표시)는 보존한다.
+  describe("resumeFromSopConfirmation — 카드만 비우고 멀티턴 맥락 보존", () => {
+    it("pendingConfirmations 만 null 로 바꾸고 선택지 · 대기 노드 · 상태는 그대로 둔다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      const choices = [
+        { caseId: "case-2", options: [{ procedureId: "p", label: "환불" }] },
+      ];
+      useExecutionStore.setState({
+        waitingNodeId: "node-sop",
+        waitingInteractionType: "sop_confirmation",
+        waitingConversationConfig: {
+          message: "확인해 주세요",
+          pendingConfirmations: [{ caseId: "case-1", actionId: "a", version: 1, values: [] }],
+          pendingChoices: choices,
+        },
+        isWaitingAiResponse: true,
+        status: "waiting_for_input",
+      });
+
+      useExecutionStore.getState().resumeFromSopConfirmation();
+
+      const state = useExecutionStore.getState();
+      expect(state.waitingNodeId).toBe("node-sop");
+      expect(state.waitingInteractionType).toBe("sop_confirmation");
+      expect(state.isWaitingAiResponse).toBe(true);
+      expect(state.status).toBe("waiting_for_input");
+      const conv = state.waitingConversationConfig as Record<string, unknown>;
+      expect(conv.pendingConfirmations).toBeNull();
+      expect(conv.pendingChoices).toBe(choices);
+      expect(conv.message).toBe("확인해 주세요");
+    });
+
+    it("waitingConversationConfig 가 null 이면 아무것도 바꾸지 않는다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      useExecutionStore.setState({ waitingConversationConfig: null });
+
+      useExecutionStore.getState().resumeFromSopConfirmation();
+
+      const state = useExecutionStore.getState();
+      expect(state.waitingConversationConfig).toBeNull();
+      expect(state.status).toBe("running");
+    });
+  });
+
   describe("selectResultNode", () => {
     it("selects and deselects a result node", () => {
       useExecutionStore.getState().selectResultNode("n1");

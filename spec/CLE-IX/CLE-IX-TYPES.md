@@ -2,21 +2,21 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "73d13b4140b2239707f8710f3ee204c7b640d3e1704bada80495793c64d1a8df"
+content_hash: "0f9f1961bc06396c8f0adf86b3d5a5c68270da6a2d79adac06a66faf3b185b54"
 read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+task: "CLE-T-NVSCA6"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "d990d2d490502030c2a35b950d5a7159e3f9b2fbd868ba130fd75d56d74e118b"
-etag: "sha256-b744599fbc6779e0e20f335b7a4030904545cce43c8ac65fef1a681fbd4680b5"
+mirror_sha256: "b3cd6e22db846ac92c0d2deb4a9a46b66aafcaca08f67422b924ad45ef326ff1"
+etag: "sha256-ee0d94353a059256b678ba6f9293731da7e51860ad0db0d529265cbfc651d3a6"
 ---
-> 구현 상태: 부분 구현 (채팅 채널의 `sop_confirmation` 수신과 프런트엔드 · 웹채팅의 확인 카드 처리는 미구현) · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (채팅 채널의 `sop_confirmation` 수신과 웹채팅의 확인 카드 처리는 미구현) · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -76,13 +76,13 @@ etag: "sha256-b744599fbc6779e0e20f335b7a4030904545cce43c8ac65fef1a681fbd4680b5"
 | `buttons` | 엔진이 `'buttons'` 로 발행(버튼 있는 Presentation 노드, `ButtonInteractionService` 로 위임) | (a)~(d) 같음(`deriveFlags` 의 `isWaitingButtons`) + `pauseForButtons` |
 | `ai_conversation` | AI Agent 핸들러 멀티턴 대기 → `AiTurnOrchestrator.emitAiWaitingForInput`(`interactionType` meta). SOP 에이전트 핸들러의 입력 대기도 같은 값이고 선택지가 있으면 `conversationConfig.pendingChoices` 를 함께 싣는다 | (a)~(d) 같음(`deriveFlags` 의 `isWaitingConversation`) + (e) 같음 + `pauseForConversation` + 대화 타임라인 hydration + `pendingChoices` 가 있으면 선택지 버튼 |
 | `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
-| `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 마지막 응답 아래 확인 카드(보류 카드면 확정 · 취소 · 수정 버튼, 응답 뒤에는 표시 전용) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 카드 표현의 기준은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) |
+| `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 라이브 대화 미리보기의 마지막 응답 아래 확인 카드(확정 · 취소 · 수정 버튼. 응답하면 카드를 내리고 누른 버튼 이름을 사용자 메시지로 남긴다) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 카드 표현의 기준은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) |
 
 가드가 덮는 범위:
 
 - AST 가드의 `REGISTRY_SITES` 는 세 파일이다. `use-execution-events.ts`((a)·(b)), `apply-execution-snapshot.ts`((c)), `use-result-detail-waiting.ts`((d), 에디터 drawer 와 실행 상세 페이지가 공유하는 `deriveFlags` 파생 위치).
 - (e) `result-detail.tsx` formPreview 와 `AssistantPresentationsBlock` 은 AST 가드 대신 TS exhaustive `default: never`(switch)로만 덮인다. 동작은 같고 가드 종류만 다르다.
-- drawer 에 남은 `isLiveConversation`(`ai_conversation`·`ai_form_render` 두 값만 구분)은 exhaustive 분기와 달리 부분집합 소비처다(`||` 비교, switch·`assertNever` 아님). 두 가드 어느 쪽에도 걸리지 않고, 새 값은 여기서 자동으로 "실시간 아님" 으로 처리된다. `isLiveConversation` 이 일부러 "실시간 AI 턴" 값만 가르는 이진 판정이라 허용한다. 새 blocking AI 종류를 더할 때 함께 점검한다. `sop_confirmation` 은 여기에 더한다.
+- drawer 에 남은 `isLiveConversation`(`ai_conversation`·`ai_form_render`·`sop_confirmation` 세 값만 구분)은 exhaustive 분기와 달리 부분집합 소비처다(`||` 비교, switch·`assertNever` 아님). 두 가드 어느 쪽에도 걸리지 않고, 새 값은 여기서 자동으로 "실시간 아님" 으로 처리된다. `isLiveConversation` 이 일부러 "실시간 AI 턴" 값만 가르는 이진 판정이라 허용한다. 새 blocking AI 종류를 더할 때 함께 점검한다.
 - switch 누락은 규칙 3 의 컴파일러 단계에서 따로 실패한다.
 
 ### 서버 안 소비자: 채팅 채널
@@ -170,6 +170,7 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 - `codebase/frontend/src/lib/conversation/interaction-type-registry.ts` (가드 값 목록, 양방향 잠금)
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (`ConversationTurnSource`·`PresentationType`·`threadTurnsToConversationItems`·`mergeRagRetrievalItems`)
 - `codebase/frontend/src/lib/utils/exhaustive.ts` (`assertNever`)
+- `codebase/frontend/src/lib/conversation/sop-prompts.ts`, `codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx` (`sop_confirmation` 의 확인 카드와 `pendingChoices` 선택지 버튼, (e))
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`WaitingInteractionType`)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts`, `button-interaction.service.ts`
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts`, `park-entry-dispatch.ts`, `waiting-surface-guard.ts`

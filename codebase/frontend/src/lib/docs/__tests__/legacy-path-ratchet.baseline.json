@@ -624,7 +624,7 @@
     "codebase/frontend/src/lib/stores/__tests__/editor-store.test.ts": 1,
     "codebase/frontend/src/lib/stores/__tests__/execution-store.test.ts": 7,
     "codebase/frontend/src/lib/stores/editor-store.ts": 1,
-    "codebase/frontend/src/lib/stores/execution-store.ts": 17,
+    "codebase/frontend/src/lib/stores/execution-store.ts": 16,
     "codebase/frontend/src/lib/utils/exhaustive.ts": 1,
     "codebase/frontend/src/lib/web-chat/widget-base.ts": 2,
     "codebase/frontend/src/lib/websocket/__tests__/use-execution-events.test.ts": 8,

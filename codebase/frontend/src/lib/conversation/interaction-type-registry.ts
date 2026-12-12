@@ -25,6 +25,7 @@ export const INTERACTION_TYPE_VALUES = [
   "buttons",
   "ai_conversation",
   "ai_form_render",
+  "sop_confirmation",
 ] as const satisfies readonly WaitingInteractionType[];
 
 type MissingInteractionType = Exclude<
@@ -61,7 +62,7 @@ void _noMissingSource;
  * 결정을 강제**한다 — 이게 이 구조의 전부다.
  *
  * 왜 AST 가드가 아니라 이 방식인가: 아래 {@link MULTI_TURN_INTERACTION_TYPES}
- * 는 전체 4값의 **부분집합**(2값)이다. 기존 AST 가드는 "모든 값이 모든 사이트에
+ * 는 전체 5값의 **부분집합**(3값)이다. 기존 AST 가드는 "모든 값이 모든 사이트에
  * 등장" 모델이라 부분집합에 쓰면 `form`·`buttons` 를 누락으로 오탐한다 (실측).
  * 부분집합은 "빠짐없이 분류했는가" 를 물어야 하고, 그건 exhaustive Record 가
  * 정확히 하는 일이다.
@@ -71,6 +72,8 @@ const IS_MULTI_TURN_INTERACTION: Record<WaitingInteractionType, boolean> = {
   buttons: false,
   ai_conversation: true,
   ai_form_render: true,
+  // SOP 확인 카드 대기는 `ai_conversation` 의 하위 상태다(CLE-IX-TYPES).
+  sop_confirmation: true,
 };
 
 /**
@@ -83,3 +86,13 @@ export const MULTI_TURN_INTERACTION_TYPES: ReadonlySet<string> = new Set(
     .filter(([, isMultiTurn]) => isMultiTurn)
     .map(([type]) => type),
 );
+
+/**
+ * 대기 유형이 multi-turn 대화(`ai_conversation` · `ai_form_render` · `sop_confirmation`)인지.
+ * 호출부가 유형을 OR 로 늘어놓지 않고 이 술어를 쓰게 해 새 값이 생겨도 한 곳만 고친다.
+ */
+export function isMultiTurnInteractionType(
+  type: string | null | undefined,
+): boolean {
+  return type != null && MULTI_TURN_INTERACTION_TYPES.has(type);
+}

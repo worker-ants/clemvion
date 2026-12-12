@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "50f9c78bfe065be98c1a59684e2dbece679dca78eb15b237d5aa94559cb965f3"
+content_hash: "dd44d6e7ec483e4eb7ed4a7efdaca50211331df9d648f00981c9f34f3513d7f2"
 read_as: "approved_fallback"
-task: "CLE-T-H5S85X"
+task: "CLE-T-746E1B"
 source_paths: []
-mirror_sha256: "a99e6d5aa0b0cd63d5786788a59654ae1fa75e983679275cfb55e1264447d7d8"
-etag: "sha256-5892c2b1b5b00340f49589de808377fc8344085c34bc981d72fec046e6ee8489"
+mirror_sha256: "8f1808ed7d7966f88dbe3de41d438c998d126dfa77b3ace524f303ad0c715fcb"
+etag: "sha256-35a36bf86af31fbf4dcc4804de4fa27d7923f8298d8000ae1efb209124fe0ec4"
 ---
 ## 개요
 
@@ -105,7 +105,7 @@ etag: "sha256-5892c2b1b5b00340f49589de808377fc8344085c34bc981d72fec046e6ee8489"
 
 대화가 진행 중일 때(Live)는 자동으로 펼치고 새 메시지가 오면 자동으로 스크롤한다. 대화가 끝난 뒤(History)에는 접힌 상태가 기본이고 눌러서 편다. 항목별 시각 규칙과 도구 호출 묶음은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다.
 
-**SOP 에이전트 노드**(미구현): AI 에이전트 멀티턴과 같은 메시지 이벤트(`execution.user_message` · `execution.ai_message`)를 보낸다. 도구 호출 이벤트는 보내지 않으므로 실행 트리에 🔧 도구 항목이 생기지 않는다. 도구 호출은 결과 상세의 「절차 추적」 탭에서 본다([SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
+**SOP 에이전트 노드**: AI 에이전트 멀티턴과 같은 메시지 이벤트(`execution.user_message` · `execution.ai_message`)를 보낸다. 도구 호출 이벤트는 보내지 않으므로 실행 트리에 🔧 도구 항목이 생기지 않는다. 도구 호출은 결과 상세의 「절차 추적」 탭에서 본다([SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
 
 ### 결과 상세 탭
 
@@ -151,7 +151,7 @@ flowchart TD
   D -- 아니오 --> O[출력 탭]
 ```
 
-예외가 하나 있다. 멀티턴 AI 노드나 SOP 에이전트 노드(미구현)가 대화 출력(`output.result.messages`)을 남기고 **에러로 끝났으면**(`output.error` 가 채워짐, retryable 여부와 상관없음) 미리보기 탭이 먼저다. 근거는 [Rationale](#rationale) 에 있다.
+예외가 하나 있다. 멀티턴 AI 노드나 SOP 에이전트 노드가 대화 출력(`output.result.messages`)을 남기고 **에러로 끝났으면**(`output.error` 가 채워짐, retryable 여부와 상관없음) 미리보기 탭이 먼저다. 근거는 [Rationale](#rationale) 에 있다.
 
 이 예외는 `execution.node.failed` 로 판정한다. 엔진은 멀티턴 AI 노드의 턴 에러를 예외 없이 `finalizeAiNode(finalStatus: 'FAILED')` 로 FAILED 처리하므로([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) 실제로 오는 경로는 `execution.node.failed` 뿐이다. 핸들러 출력의 `port: 'error'`·`status: 'ended'` 만으로는 `node.completed` 가 발생하지 않는다. 그래서 `port: 'error'` 를 기본 탭 판정 조건으로 쓰지 않는다.
 
@@ -175,7 +175,7 @@ flowchart TD
 - Form 입력 대기: 미리보기 탭에 인터랙티브 폼 UI. 입력·출력 탭도 열 수 있다.
 - 버튼 대기: 미리보기 탭에 렌더된 콘텐츠와 버튼 바. 입력·출력 탭도 열 수 있다.
 - AI 멀티턴 대기: 미리보기 탭에 대화 미리보기(메시지 입력 포함). 다른 탭은 일반 AI 노드와 같다.
-- SOP 에이전트 대기(미구현): 미리보기 탭에 대화 미리보기(메시지 입력 포함). 확인 카드 대기(`sop_confirmation`)면 마지막 응답 말풍선 아래에 카드(값 표, AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼)를 보인다. 채팅 채널의 카드에는 1단계에 수정 버튼이 없다([표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)). 선택지는 버튼으로 보인다. 응답 경로는 [SOP 에이전트 노드 — 실행과 확인 카드 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 가 정한다.
+- SOP 에이전트 대기: 미리보기 탭에 대화 미리보기(메시지 입력 포함). 확인 카드 대기(`sop_confirmation`)면 마지막 응답 말풍선 아래에 카드(값 표, AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼)를 보인다. 채팅 채널의 카드에는 1단계에 수정 버튼이 없다([표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)). 선택지는 버튼으로 보인다. 응답 경로는 [SOP 에이전트 노드 — 실행과 확인 카드 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 가 정한다.
 - 기본 탭은 미리보기다. 인터랙티브 콘텐츠가 있기 때문이다.
 
 **탭이 없는 경우**: running·pending 상태의 비대화형 노드는 탭 없이 평면 배치로 표시한다.
@@ -260,7 +260,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | 도구 호출 시작(`execution.tool_call_started`) | 실행 트리에 pending 상태 🔧 도구 항목을 추가한다(스피너) |
 | 도구 호출 완료(`execution.tool_call_completed`) | `toolCallId` 로 항목을 찾아 success·error 로 바꾸고 결과 상세에 인자·결과·에러를 표시한다 |
 | 멀티턴 AI 응답 수신(`execution.ai_message`) | `messages` 스냅샷으로 실행 트리를 다시 만든다. user·assistant·tool 이 모두 들어가고 `toolCallId` 로 중복을 없앤다. 입력을 다시 활성화한다 |
-| SOP 확인 카드 응답(미구현) | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣는다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
+| SOP 확인 카드 응답 | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣고 수정이면 고친 값 `changes` 도 싣는다. 보낸 뒤에는 카드를 내리고 누른 버튼 이름을 사용자 메시지로 optimistic 으로 추가하며 입력을 비활성화한다. store 변화는 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 `resumeFromSopConfirmation` 행이 정한다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
 | SOP 추적 수신(`execution.sop_trace`) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
 | 멀티턴 대화 종료(종료 버튼·maxTurns) | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
 | 멀티턴 에러 종료(`output.error` 채워짐, 엔진이 `node.failed` 발생) | 노드 상태를 `failed` 로 바꾸고 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |

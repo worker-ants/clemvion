@@ -65,16 +65,20 @@ export interface NodeResult {
 }
 
 /**
- * spec/5-system/6-websocket-protocol.md §4.4 의 `interactionType` 4값.
+ * 입력 대기 이벤트의 `interactionType` 다섯 값(CLE-IX-TYPES 「엔진 다섯 값과 외부 세 값」).
  * `ai_form_render` 는 AI Agent multi-turn 이 `render_form` 도구를 호출해
  * 사용자 form 제출을 대기 중일 때 emit 된다 — `submit_form` 명령으로
  * 응답해야 한다 (spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii).
+ * `sop_confirmation` 은 SOP 에이전트 노드가 확인 카드(`conversationConfig.pendingConfirmations`)를
+ * 보이고 기다리는 `ai_conversation` 의 하위 상태다. 카드 응답도 `submit_form` 이다
+ * (CLE-NODE-SOP-EXEC 「확인 카드」).
  */
 export type WaitingInteractionType =
   | "form"
   | "buttons"
   | "ai_conversation"
-  | "ai_form_render";
+  | "ai_form_render"
+  | "sop_confirmation";
 
 export interface ToolCallInfo {
   name: string;
@@ -360,6 +364,13 @@ interface ExecutionState {
    * `isWaitingAiResponse: true` 는 모두 보존한다.
    */
   resumeFromAiRenderForm: () => void;
+  /**
+   * SOP 확인 카드 응답 뒤의 resume action(CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f)).
+   * `resumeFromAiRenderForm` 과 같이 `waitingConversationConfig.pendingConfirmations` 만 null 로
+   * 비우고 선택지(`pendingChoices`) · 대기 노드 · 대기 유형 · `status` · `isWaitingAiResponse` 는 보존한다.
+   * 카드 응답은 대화 한복판의 입력 한 건이고 서버는 그 결과로 다음 대기를 다시 보낸다.
+   */
+  resumeFromSopConfirmation: () => void;
   addConversationMessage: (item: ConversationItem) => void;
   /**
    * Replace the entire conversation message list. Used when an authoritative
@@ -888,6 +899,20 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       // early return — 으로 흐르며 store wipe 가 발생하지 않는다).
       return {
         waitingConversationConfig: nextConv,
+      };
+    }),
+
+  // 카드만 내리고 나머지 대기 맥락은 둔다. `status` 를 `waiting_for_input` 으로 두는 이유는
+  // `resumeFromAiRenderForm` 과 같다(폴링 스냅샷의 재개 분기가 대화 상태를 지우지 않게 한다).
+  resumeFromSopConfirmation: () =>
+    set((state) => {
+      const conv = state.waitingConversationConfig;
+      if (!conv || typeof conv !== "object") return {};
+      return {
+        waitingConversationConfig: {
+          ...(conv as Record<string, unknown>),
+          pendingConfirmations: null,
+        },
       };
     }),
 

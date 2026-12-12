@@ -335,6 +335,35 @@ export const editor: Dict["editor"] = {
     formMaskedDefaultHint:
       "The default value was detected as a credential and hidden. Please enter the value yourself.",
   },
+  // Confirmation cards and choices of a waiting SOP agent node (CLE-NODE-SOP-EXEC "표면별 표시와 응답").
+  sopCard: {
+    ariaLabel: "Confirmation card",
+    actionKind: {
+      create: "Create",
+      update: "Update",
+      delete: "Delete",
+    },
+    level: {
+      confirm: "Customer confirmation",
+      approve: "Approval required",
+    },
+    noSummary: "No summary.",
+    aiGenerated: "Written by AI",
+    needsCheck: "Needs check",
+    confirm: "Confirm",
+    cancel: "Cancel",
+    modify: "Edit",
+    noEditableValues: "There are no values you can edit.",
+    submitModify: "Send changes",
+    cancelModify: "Back",
+    invalidNumber: "Please enter a number.",
+    invalidJson: "This is not valid JSON.",
+    maskedHint: "This value is masked, so the field starts empty. Leave it empty to keep the original value.",
+    maskedValue: "A masked placeholder can't be sent back. Enter a new value.",
+    booleanTrue: "Yes",
+    booleanFalse: "No",
+    choicesLabel: "Please choose one of the following.",
+  },
   // Trace tab of SOP agent node results (CLE-NODE-SOP-OUTPUT "절차 추적 탭").
   sopTrace: {
     loading: "Loading the trace...",

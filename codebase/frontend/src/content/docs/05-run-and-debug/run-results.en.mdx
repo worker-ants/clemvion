@@ -70,6 +70,25 @@ For completed, failed, cancelled, or waiting nodes, the detail pane exposes sub-
 
 Default tab priority is `Error → Preview → Output`. If there's an error, the Error tab opens first.
 
+## SOP agent confirmation card and choices
+
+When an SOP agent node stops before a write that needs the user's confirmation during a run, a **confirmation card** appears under the last reply in the live conversation preview. You can see it in the conversation preview of the node detail view.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx"
+  symbol="SopPendingPrompts"
+  describes="SOP agent confirmation card and choices shown under the conversation preview"
+/>
+
+The card shows the procedure name and summary, and a table of names and values. Each value can carry an "AI-written" or "Needs check" mark. The buttons are "Confirm", "Cancel", and "Edit". The button names are the same as in the web chat widget.
+
+Pressing "Edit" turns only the editable values into input fields. Each field matches the value's original type (number, yes/no, JSON, or text). Only the values you changed are sent. If nothing changed or a value has the wrong format, "Send changes" is disabled. Press "Back" to stop editing. A masked value has an empty field, and leaving it empty keeps the original value.
+
+When you press a button, the card goes away and the name of the button you pressed stays in the conversation as a user message. Then the run waits for the AI reply.
+
+At a fork, **choice** buttons appear instead of a card. Pressing one sends its text as a message.
+
 ## SOP Agent Trace tab
 
 When you select an SOP Agent node, the node detail view gets an extra **Trace** tab. It lets you follow, turn by turn, what the customer and the agent said and how the agent handled the request. The tab appears only at the node level. It does not appear while a conversation message is selected. It works the same in the editor's Run Results drawer and in the run detail screen of the [dedicated executions page](#dedicated-executions-page-deep-browsing).

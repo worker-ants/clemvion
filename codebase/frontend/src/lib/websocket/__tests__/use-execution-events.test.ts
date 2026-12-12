@@ -3758,6 +3758,107 @@ describe("useExecutionEvents", () => {
       expect(msgs[0].content).toBe("fallback msg");
     });
   });
+
+  // CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (a)·(b) — SOP 에이전트 노드의 확인 카드
+  // 대기는 `ai_conversation` 과 같이 적용하고 대기 유형만 `sop_confirmation` 으로 둔다. 카드 ·
+  // 선택지는 `nodeOutput.conversationConfig` 에 실려 오고 store 의 대기 설정에 그대로 남는다.
+  describe("sop_confirmation waiting_for_input — SOP 확인 카드 대기", () => {
+    const CARD = {
+      caseId: "case-1",
+      actionId: "act-1",
+      version: 1,
+      procedureName: "주문 취소",
+      actionKind: "delete",
+      level: "confirm",
+      summary: "주문 #1001 을 취소합니다.",
+      values: [],
+    };
+    const CHOICE = {
+      caseId: "case-2",
+      options: [{ procedureId: "p-refund", label: "환불" }],
+    };
+
+    function getWaitingHandler() {
+      return (mockClient.on as Mock).mock.calls.find(
+        (c: unknown[]) => c[0] === "execution.waiting_for_input",
+      )?.[1] as (data: unknown) => void;
+    }
+
+    it("대기 유형을 sop_confirmation 으로 두고 카드 · 선택지를 대기 설정에 싣는다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+      getWaitingHandler()({
+        waitingNodeId: "sop-1",
+        waitingNodeType: "sop_agent",
+        interactionType: "sop_confirmation",
+        nodeOutput: {
+          conversationConfig: {
+            messages: [
+              { role: "user", content: "주문 취소해 주세요" },
+              { role: "assistant", content: "아래 내용으로 취소할까요?" },
+            ],
+            turnCount: 1,
+            pendingConfirmations: [CARD],
+            pendingChoices: [CHOICE],
+          },
+        },
+      });
+
+      const state = useExecutionStore.getState();
+      expect(state.status).toBe("waiting_for_input");
+      expect(state.waitingNodeId).toBe("sop-1");
+      expect(state.waitingInteractionType).toBe("sop_confirmation");
+      expect(state.isWaitingAiResponse).toBe(false);
+      expect(state.waitingConversationConfig).toMatchObject({
+        pendingConfirmations: [CARD],
+        pendingChoices: [CHOICE],
+      });
+      expect(state.conversationMessages.map((m) => m.type)).toEqual([
+        "user",
+        "assistant",
+      ]);
+    });
+
+    it("선택지만 있는 대기는 ai_conversation 으로 두고 선택지를 싣는다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+      getWaitingHandler()({
+        waitingNodeId: "sop-1",
+        waitingNodeType: "sop_agent",
+        interactionType: "ai_conversation",
+        nodeOutput: {
+          conversationConfig: { messages: [], pendingChoices: [CHOICE] },
+        },
+      });
+
+      const state = useExecutionStore.getState();
+      expect(state.waitingInteractionType).toBe("ai_conversation");
+      expect(state.waitingConversationConfig).toMatchObject({
+        pendingChoices: [CHOICE],
+      });
+    });
+
+    it("확인 카드 대기 중 execution.resumed 를 받으면 대화 대기를 푼다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+      getWaitingHandler()({
+        waitingNodeId: "sop-1",
+        waitingNodeType: "sop_agent",
+        interactionType: "sop_confirmation",
+        nodeOutput: { conversationConfig: { pendingConfirmations: [CARD] } },
+      });
+
+      getHandler("execution.resumed")({ executionId: "exec-1" });
+
+      const state = useExecutionStore.getState();
+      expect(state.status).toBe("running");
+      expect(state.waitingNodeId).toBeNull();
+      expect(state.waitingInteractionType).toBeNull();
+      expect(state.waitingConversationConfig).toBeNull();
+    });
+  });
 });
 
 // CLE-NODE-SOP-OUTPUT 「절차 추적 탭」 「데이터」 — WS 로 받은 SOP 추적 묶음을 탭 store 에 덧붙이고,

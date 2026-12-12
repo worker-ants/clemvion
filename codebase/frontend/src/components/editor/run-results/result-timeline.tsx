@@ -14,6 +14,7 @@ import {
   Ban,
 } from "lucide-react";
 import { getCategoryColor } from "@/lib/node-definitions";
+import { SOP_AGENT_NODE_TYPE } from "@/lib/node-definitions/node-types";
 import type {
   NodeResult,
   ConversationItem,
@@ -87,9 +88,12 @@ function isMultiTurnConversation(result: NodeResult): boolean {
   // array will be empty, so visually the row behaves like the simple
   // non-expandable view from before. The only added affordance is the
   // chevron icon, which is consistent for the whole AI category.
+  // SOP 에이전트 노드도 AI 에이전트 멀티턴과 같은 메시지 이벤트를 보내 대화 항목이 생긴다
+  // (CLE-EXEC-RUN-DRAWER 「SOP 에이전트 노드」).
   return (
     result.nodeType === "ai_agent" ||
-    result.nodeType === "information_extractor"
+    result.nodeType === "information_extractor" ||
+    result.nodeType === SOP_AGENT_NODE_TYPE
   );
 }
 

@@ -35,8 +35,9 @@ import { join } from "node:path";
 // editor Run Results drawer and the execution-detail page lives in the
 // `use-result-detail-waiting.ts` `deriveFlags` closure (single site — the two
 // consumers delegate). The drawer's residual `isLiveConversation` only
-// distinguishes the two AI states and is a subset consumer, not an exhaustive
-// branch, so it is TS-`assertNever`-covered rather than listed here (rule 3).
+// distinguishes the live AI states (`ai_conversation` · `ai_form_render` ·
+// `sop_confirmation`) and is a subset consumer, not an exhaustive branch, so
+// it is not listed here (CLE-IX-TYPES 「가드가 덮는 범위」).
 const REGISTRY_SITES = [
   "codebase/frontend/src/lib/websocket/use-execution-events.ts",
   "codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts",

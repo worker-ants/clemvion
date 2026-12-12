@@ -531,6 +531,7 @@ function NodeResultsTab({
     resumeFromAiRenderForm,
     resumeFromButtons,
     resumeFromConversation,
+    resumeFromSopConfirmation,
     deriveFlags,
   } = useResultDetailWaiting();
 
@@ -628,6 +629,7 @@ function NodeResultsTab({
           executionId={executionId}
           onFormSubmit={resumeFromForm}
           onAiRenderFormSubmit={resumeFromAiRenderForm}
+          onSopConfirmationRespond={resumeFromSopConfirmation}
           pendingFormToolCallId={pendingFormToolCallId}
           onButtonClick={resumeFromButtons}
           onConversationEnd={resumeFromConversation}

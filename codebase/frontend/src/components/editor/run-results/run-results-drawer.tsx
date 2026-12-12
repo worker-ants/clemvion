@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -136,6 +137,7 @@ export function RunResultsDrawer() {
     resumeFromAiRenderForm,
     resumeFromButtons,
     resumeFromConversation,
+    resumeFromSopConfirmation,
     deriveFlags,
   } = useResultDetailWaiting();
 
@@ -313,10 +315,11 @@ export function RunResultsDrawer() {
   // 단일 정의. isSelectedWaiting 은 드로어 고유(iteration-aware dual match)라 인자 전달.
   const { isWaitingForm, isWaitingButtons, isWaitingConversation } =
     deriveFlags(isSelectedWaiting);
+  // "실시간 AI 턴" 값만 가르는 이진 판정(CLE-IX-TYPES 「가드가 덮는 범위」). SOP 확인 카드 대기도
+  // `ai_conversation` 의 하위 상태라 여기에 넣는다.
   const isLiveConversation =
     status === "waiting_for_input" &&
-    (waitingInteractionType === "ai_conversation" ||
-      waitingInteractionType === "ai_form_render");
+    isMultiTurnInteractionType(waitingInteractionType);
   return (
     <div
       data-run-results-drawer
@@ -452,6 +455,7 @@ export function RunResultsDrawer() {
               executionId={executionId}
               onFormSubmit={resumeFromForm}
               onAiRenderFormSubmit={resumeFromAiRenderForm}
+              onSopConfirmationRespond={resumeFromSopConfirmation}
               pendingFormToolCallId={pendingFormToolCallId}
               onButtonClick={resumeFromButtons}
               onConversationEnd={resumeFromConversation}

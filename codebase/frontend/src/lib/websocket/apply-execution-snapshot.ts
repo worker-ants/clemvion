@@ -5,8 +5,10 @@ import {
   useExecutionStore,
   type NodeExecutionStatus,
 } from "../stores/execution-store";
+import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
+import { SOP_AGENT_NODE_TYPE } from "../node-definitions/node-types";
 import { parseHistoryMessages } from "../conversation/conversation-utils";
 
 /**
@@ -195,7 +197,7 @@ export function applyExecutionSnapshot(
     }
     // Execution already resumed before we joined — reconcile local state.
     const { waitingInteractionType: wit } = useExecutionStore.getState();
-    if (wit === "ai_conversation" || wit === "ai_form_render") {
+    if (isMultiTurnInteractionType(wit)) {
       resumeFromConversation();
     } else if (wit === "buttons") {
       resumeFromButtons();
@@ -270,10 +272,7 @@ export function applyExecutionSnapshot(
         (raw.type === "form" ? "form" : undefined) ??
         inferInteractionTypeFromNodeType(fallbackNodeType);
 
-      if (
-        interactionType === "ai_conversation" ||
-        interactionType === "ai_form_render"
-      ) {
+      if (isMultiTurnInteractionType(interactionType)) {
         // D6 (2026-05-17) — multi-turn 대화 상태(`message` / `turnCount` /
         // `maxTurns` / `messages`)는 structured envelope 의 `output.result.*`
         // 에 있고, handler config (model, systemPrompt, mode, ...) 는
@@ -287,13 +286,17 @@ export function applyExecutionSnapshot(
           ? buildConvConfigFromStructured(raw)
           : (raw.conversationConfig as Record<string, unknown> | undefined);
         pauseForConversation(waitingNode.nodeId, convConfig ?? null);
-        if (interactionType === "ai_form_render") {
+        if (
+          interactionType === "ai_form_render" ||
+          interactionType === "sop_confirmation"
+        ) {
           // pauseForConversation 이 store 의 waitingInteractionType 을
           // 'ai_conversation' 으로 set 하므로, form-render 케이스에서는
           // 정확한 값으로 override 한다. submitForm dispatch 분기 (use-
           // execution-events.handleExecutionResumed) 가 이 값으로 분기.
+          // SOP 확인 카드 대기도 대기 유형을 그대로 남긴다.
           useExecutionStore.setState({
-            waitingInteractionType: "ai_form_render",
+            waitingInteractionType: interactionType,
           });
         }
 
@@ -488,7 +491,8 @@ function refreshAiConversation(
 
 /**
  * 저장된 메시지가 있는 AI 대화 대기 노드이고 store 도 AI 대화 대기 상태인지. ai_conversation
- * (chat) 와 ai_form_render (chat + form input overlay) 둘 다 multi-turn timeline 을 가진다.
+ * (chat) 와 ai_form_render (chat + form input overlay), sop_confirmation (chat + 확인 카드)
+ * 모두 multi-turn timeline 을 가진다.
  */
 function isAiConversationWaiting(
   waitingNode: NodeExecutionData | undefined,
@@ -497,10 +501,7 @@ function isAiConversationWaiting(
 } {
   if (!waitingNode?.outputData) return false;
   const { waitingInteractionType } = useExecutionStore.getState();
-  return (
-    waitingInteractionType === "ai_conversation" ||
-    waitingInteractionType === "ai_form_render"
-  );
+  return isMultiTurnInteractionType(waitingInteractionType);
 }
 
 /** 대화 항목 중 사용자 · AI 메시지 수. 서버 확인을 기다리는 보낸 메시지 항목은 세지 않는다. */
@@ -531,12 +532,24 @@ export function buildConvConfigFromStructured(
     (raw.config as Record<string, unknown> | undefined) ?? {};
   const output = raw.output as Record<string, unknown> | undefined;
   const result = output?.result as Record<string, unknown> | undefined;
-  if (!result) return { ...handlerConfig };
   const merged: Record<string, unknown> = { ...handlerConfig };
-  if (typeof result.message === "string") merged.message = result.message;
-  if (typeof result.turnCount === "number") merged.turnCount = result.turnCount;
-  if (typeof result.maxTurns === "number") merged.maxTurns = result.maxTurns;
-  if (Array.isArray(result.messages)) merged.messages = result.messages;
+  if (result) {
+    if (typeof result.message === "string") merged.message = result.message;
+    if (typeof result.turnCount === "number") merged.turnCount = result.turnCount;
+    if (typeof result.maxTurns === "number") merged.maxTurns = result.maxTurns;
+    if (Array.isArray(result.messages)) merged.messages = result.messages;
+  }
+  // SOP 에이전트 노드는 대기 저장 출력의 최상위 `conversationConfig` 에 확인 카드 · 선택지를 싣는다
+  // (CLE-NODE-SOP-EXEC 「확인 카드」). 대기 이벤트의 `nodeOutput.conversationConfig` 와 같은 키로 옮긴다.
+  const persistedConv = raw.conversationConfig as Record<string, unknown> | undefined;
+  if (persistedConv && typeof persistedConv === "object") {
+    if ("pendingConfirmations" in persistedConv) {
+      merged.pendingConfirmations = persistedConv.pendingConfirmations;
+    }
+    if ("pendingChoices" in persistedConv) {
+      merged.pendingChoices = persistedConv.pendingChoices;
+    }
+  }
   return merged;
 }
 
@@ -647,7 +660,11 @@ export function inferInteractionTypeFromNodeType(
   ) {
     return "buttons";
   }
-  if (nodeType === "ai_agent" || nodeType === "information_extractor") {
+  if (
+    nodeType === "ai_agent" ||
+    nodeType === "information_extractor" ||
+    nodeType === SOP_AGENT_NODE_TYPE
+  ) {
     return "ai_conversation";
   }
   return undefined;

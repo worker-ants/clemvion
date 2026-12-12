@@ -156,6 +156,41 @@ describe("useExecutionInteractionCommands", () => {
     expect(toastErrorMock).not.toHaveBeenCalled();
   });
 
+  // CLE-NODE-SOP-EXEC 「응답」 — SOP 확인 카드 응답도 `submit_form` 으로 보낸다. 서버는 응답을 버튼 문구
+  // (확정 · 취소 · 수정)의 사용자 턴으로 남기므로 화면에도 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다.
+  it("submitForm — optimisticUserText 를 주면 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다", () => {
+    const { result } = renderHook(() =>
+      useExecutionInteractionCommands("exec-1"),
+    );
+    const formData = {
+      decision: "confirm",
+      caseId: "case-1",
+      actionId: "act-1",
+      version: 1,
+    };
+    let sent = false;
+    act(() => {
+      sent = result.current.submitForm(formData, { optimisticUserText: "확정" });
+    });
+    expect(sent).toBe(true);
+    const state = useExecutionStore.getState();
+    expect(state.conversationMessages).toHaveLength(1);
+    expect(state.conversationMessages[0]).toMatchObject({
+      type: "user",
+      content: "확정",
+      turnIndex: 1,
+      // 서버는 카드 응답에 `execution.user_message` 를 보내지 않는다. 폴링 갱신이 이 항목을 확정된
+      // 메시지로 세지 않도록 낙관적 항목으로 둔다.
+      optimisticPending: true,
+    });
+    expect(state.conversationMessages[0].presentation).toBeUndefined();
+    expect(state.isWaitingAiResponse).toBe(true);
+    expect(emitMock).toHaveBeenCalledWith("execution.submit_form", {
+      executionId: "exec-1",
+      formData,
+    });
+  });
+
   it("clickButton emits execution.click_button with buttonId", () => {
     const { result } = renderHook(() =>
       useExecutionInteractionCommands("exec-1"),
