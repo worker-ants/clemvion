@@ -1,4 +1,4 @@
-import type { SopPendingActionParam } from './sop-runner.types';
+import type { SopCaseValue, SopPendingActionParam } from './sop-runner.types';
 import {
   acceptsSource,
   cardActionParams,
@@ -6,6 +6,7 @@ import {
   hasValue,
   isDerivableFromSpan,
   llmActionParams,
+  llmCaseValue,
   readResponsePath,
   visibleReferencedValues,
 } from './sop-values';
@@ -201,5 +202,53 @@ describe('cardActionParams · llmActionParams', () => {
     expect(text).not.toContain('ITEM-2');
     expect(text).not.toContain('internal');
     expect(text).not.toContain('pickedRow');
+  });
+});
+
+/**
+ * 응답 작성 재료의 요청 건 값 · 작성 단계의 재료에 싣는 값. 목록에서 고른 내부용 값은 그 자리에 고른 행을 싣는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ */
+describe('llmCaseValue', () => {
+  const value = (
+    raw: unknown,
+    extra: Partial<SopCaseValue> = {},
+  ): SopCaseValue => ({ value: raw, source: 'api', ...extra });
+
+  it('내부용이 아닌 값은 값 그대로 싣는다', () => {
+    expect(llmCaseValue(value('A100', { source: 'user' }))).toBe('A100');
+    expect(llmCaseValue(value({ qty: 2 }))).toEqual({ qty: 2 });
+  });
+
+  it('고른 행이 있는 내부용 값은 원래 값 대신 고른 행을 싣는다', () => {
+    const row = { 상품명: '울 양말', 옵션: '블랙', 수량: 2 };
+    const shown = llmCaseValue(
+      value('ITEM-2', { internal: true, pickedRow: row }),
+    );
+
+    expect(shown).toEqual(row);
+    expect(JSON.stringify(shown)).not.toContain('ITEM-2');
+  });
+
+  it('고른 행이 없거나 이을 값이 없는 내부용 값은 싣지 않는다', () => {
+    expect(llmCaseValue(value('ITEM-1', { internal: true }))).toBeUndefined();
+    expect(
+      llmCaseValue(
+        value('ITEM-2', {
+          internal: true,
+          pickedRow: { 상품명: '', 옵션: null },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('값이 없으면 고른 행이 있어도 싣지 않는다', () => {
+    expect(llmCaseValue(undefined)).toBeUndefined();
+    expect(llmCaseValue(value(null))).toBeUndefined();
+    expect(
+      llmCaseValue(
+        value(null, { internal: true, pickedRow: { 상품명: '울 양말' } }),
+      ),
+    ).toBeUndefined();
   });
 });

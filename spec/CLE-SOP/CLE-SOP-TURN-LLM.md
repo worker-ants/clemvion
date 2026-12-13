@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "0d7e0500f91d1a406435002c66f7510607f367863aa906262d7add9c157f6c63"
-read_as: "approved_fallback"
-task: "CLE-T-PP01FT"
+content_hash: "29d0dd40bba962260c7177fb64c05dec3476fa3185a103d90e2ba922a76fdcab"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "d01f17d42674a44253f8474108425dc34a0ba05982a51dc4c5412f1210095191"
-etag: "sha256-8536e9a0a370c33ac74f39bb984b1cb78ae5c627580f3960cc207093f369198f"
+mirror_sha256: "818105107378306b479bca126ec3680ce8fe462247a0be31e2cc59965299800c"
+etag: "sha256-ebc360f3ac930ebe53a4b3764afba2ac964f8893d25e525765cd1983f576cfac"
 ---
 ## 개요
 
@@ -33,6 +33,7 @@ runner 는 LLM 을 `LlmPort` 로만 부른다. clemvion 쪽 구현은 SOP LLM �
 
 - 분류와 판정의 출력은 정해진 후보 가운데 하나다. 후보 밖 값이 오면 `NONE` 으로 본다. 후보 목록의 맨 끝에 「해당 없음」(`NONE`)을 늘 글로 적는다. 후보에 없는 선택지를 고르지 않게 한다.
 - 판정의 이유는 한국어로 쓰게 한다. 이유는 추적과 넘김 결과의 `detail` 에 들어가 담당자가 읽는다.
+- 판정과 작성의 입력에는 내부용 값을 넣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행을 넣는다([값 출처와 검증 「LLM 에 넘기는 데이터」](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터), [확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)).
 - 계산으로 정할 수 있는 것은 LLM 에 묻지 않는다. 조건식, 출처 판정, 한도 계산, 상태 전이는 코드가 한다.
 - 후보를 추릴 때 쓰는 임베딩 유사도는 LLM 연산이 아니다. 개념 후보와 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT`(기본 20)보다 많을 때만 추린다([후보 절차 검색](CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)). 개념 벡터와 진입 절차 벡터는 절차집을 승인할 때 계산해 승인 버전에 넣어 둔 것을 쓴다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)).
 - 고객 메시지는 승인 버전에 기록한 임베딩 설정으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과 견주지 않는다. 그 설정을 쓸 수 없거나 호출이 실패했을 때의 처리는 [임베딩을 쓸 수 없을 때](#임베딩을-쓸-수-없을-때)에 모았다.
@@ -94,7 +95,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 | 재료 | 내용 |
 | --- | --- |
 | 요청 건 요약 | 요청 건마다 상태와 고른 절차 |
-| 값 | 고객에게 확인한 값. 출처가 `llm-composed` 이면 그렇게 표시한다 |
+| 값 | 고객에게 확인한 값. 출처가 `llm-composed` 이면 그렇게 표시한다. 내부용 값은 넣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행을 넣는다 |
 | 도구 결과 | 실행한 action 의 결과 가운데 출력 매핑에 있는 값. 내부용 필드(`internal`)와 실행기 결과의 `owner` · `calls` 는 넣지 않는다 |
 | 안내 문서 | 요청 건의 개념 · 지금 절차에 붙은 안내 문서와 안내 문서 검색 결과 |
 | 질문 | 요청 건마다 되물을 값과 값마다 함께 보여 줄 목록, 고를 선택지. 되물을 값은 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 순서다 |
@@ -209,6 +210,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/llm/sop-llm.adapter.factory.ts` · `sop-llm.module.ts` Nest 연결
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `callLlm`(턴당 LLM 호출 수, 추적 `llm` 이벤트)
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue`(응답 작성 재료와 작성 단계 재료에 싣는 요청 건 값. 내부용 값은 빼고 목록에서 고른 값이면 고른 행) · `llmActionParams`(카드 요약 · 의도 판정 입력의 보류 action 값)
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` 후보 추리기의 `embedding_mismatch` · `embedding_failed`
 
 안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있다.

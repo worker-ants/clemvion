@@ -41,10 +41,10 @@ function shownActionParams(
       result[name] = param;
       continue;
     }
-    const text = param.pickedRow ? pickedRowText(param.pickedRow) : '';
-    if (!param.pickedRow || text === '') continue;
+    const row = shownPickedRow(param.pickedRow);
+    if (row === undefined) continue;
     result[name] = {
-      value: shown(param.pickedRow, text),
+      value: shown(row, pickedRowText(row)),
       source: param.source,
       label: param.label,
       aiGenerated: param.aiGenerated,
@@ -52,6 +52,26 @@ function shownActionParams(
     };
   }
   return result;
+}
+
+/**
+ * 요청 건 값 가운데 LLM 입력(응답 작성 재료의 요청 건 값 · 작성 단계의 재료)에 싣는 값. 싣지 않으면 undefined 다.
+ * 값이 없으면 싣지 않는다. 내부용 값도 싣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행(필드 이름과 값)을
+ * 싣는다. 고른 행이 없거나 이을 값이 없으면 싣지 않는다. 카드 요약 · 의도 판정 입력의 {@link llmActionParams} 와
+ * 같은 규칙이다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」.
+ */
+export function llmCaseValue(value: SopCaseValue | undefined): unknown {
+  if (value === undefined || !hasValue(value)) return undefined;
+  if (value.internal !== true) return value.value;
+  return shownPickedRow(value.pickedRow);
+}
+
+/** 보일 수 있는 고른 행. 고른 행이 없거나 이을 값이 하나도 없으면 undefined 다. */
+function shownPickedRow(
+  row: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  return row !== undefined && pickedRowText(row) !== '' ? row : undefined;
 }
 
 /** 고른 행의 필드 값을 필드 순서대로 「 · 」로 잇는다. 빈 값(null · 빈 문자열)은 건너뛴다. */
