@@ -22,6 +22,7 @@ import {
   checkNeedSchema,
   hasValue,
   isDerivableFromSpan,
+  llmCaseValue,
   readResponsePath,
 } from './sop-values';
 
@@ -403,6 +404,10 @@ async function classifyStep(
   });
 }
 
+/**
+ * 작성 단계. 작성 재료(`compose.from`)에는 LLM 에 싣는 요청 건 값만 넣는다. 목록에서 고른 내부용 값은
+ * 그 자리에 고른 행을 넣는다({@link llmCaseValue}).
+ */
 async function composeStep(
   rt: SopTurnRuntime,
   item: SopCase,
@@ -413,8 +418,8 @@ async function composeStep(
   const maxLength = need.compose?.maxLength ?? 200;
   const from: Record<string, unknown> = {};
   for (const source of need.compose?.from ?? []) {
-    const value = item.values[source];
-    if (hasValue(value) && !value.internal) from[source] = value.value;
+    const value = llmCaseValue(item.values[source]);
+    if (value !== undefined) from[source] = value;
   }
   const result = await rt.compose(
     {

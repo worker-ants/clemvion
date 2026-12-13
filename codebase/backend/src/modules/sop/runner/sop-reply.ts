@@ -1,7 +1,7 @@
 /**
  * 턴 끝 응답 작성. 요청 건마다 재료를 모으고 안내 문서를 찾아 응답 작성을 한 번 부른다.
  * 근거: NERV `CLE-SOP-TURN-LLM` 「응답 작성」 「안내 문서」 「안내 문서 검색」 「제공자 에러」,
- * `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」.
+ * `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
  */
 import type {
   SopAskingPrompt,
@@ -15,7 +15,7 @@ import type {
 } from './sop-runner.types';
 import { isLive } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
-import { cardActionParams, hasValue } from './sop-values';
+import { cardActionParams, llmCaseValue } from './sop-values';
 
 /** LLM 제공자 에러의 고정 안내. 정본은 `CLE-SOP-TURN-LLM` 「제공자 에러」다. */
 export const SOP_PROVIDER_ERROR_TEXT: Readonly<
@@ -285,7 +285,8 @@ function injectedGuides(
 
 /**
  * 요청 건 하나의 재료. 그 요청 건의 값과 이 턴에 받은 도구 결과만 넣는다. 내부용 값 · 시스템 식별자 ·
- * 실행기 `owner` · `calls` 는 넣지 않는다.
+ * 실행기 `owner` · `calls` 는 넣지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 넣는다
+ * ({@link llmCaseValue}).
  */
 function caseMaterials(
   rt: SopTurnRuntime,
@@ -297,9 +298,10 @@ function caseMaterials(
   const procedure = rt.procedure(item.procedureId);
   const values: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(item.values)) {
-    if (!hasValue(value) || value.internal) continue;
+    const shown = llmCaseValue(value);
+    if (shown === undefined) continue;
     values[name] = {
-      value: value.value,
+      value: shown,
       ...(value.source === 'llm-composed' ? { aiGenerated: true } : {}),
     };
   }

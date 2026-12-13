@@ -22,7 +22,7 @@ import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
 /**
  * 목록 고르기(`select`)가 내부용(`internal`) 필드를 `pick` 하는 경우.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「함께 묻기」 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」
- * 「고른 행 표시」, Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5`.
+ * 「고른 행 표시」, Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5` · `CLE-T-DVWQR3`.
  *
  * 취소 절차가 주문 품목 목록에서 품목코드(내부용 행 필드)를 골라 취소 계약 입력으로 넘긴다.
  */
@@ -604,5 +604,105 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       source: 'api',
     });
     expect(ports.tools.callsTo('orders.items').length - callsBefore).toBe(0);
+  });
+});
+
+/**
+ * 응답 작성 재료의 요청 건 값과 작성 단계의 재료에도 내부용 값 대신 고른 행을 넣는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-LLM` 「응답 작성」,
+ * `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ */
+describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 행', () => {
+  const SOCKS_ROW = { name: '양말', qty: 2 };
+
+  /** 마지막 응답 작성 호출에서 첫 요청 건의 값. */
+  function replyCaseValues(env: Env): Record<string, unknown> {
+    const calls = env.ports.llm.callsOf('compose', 'reply');
+    const materials = (calls[calls.length - 1].request as SopComposeRequest)
+      .materials as { cases: { values: Record<string, unknown> }[] };
+    return materials.cases[0].values;
+  }
+
+  it('응답 작성 재료의 요청 건 값에는 확인 카드 턴과 실행 턴 모두 내부용 값 대신 고른 행을 넣는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+    expect(first.outcome).toBe('awaiting_confirm');
+    expect(replyCaseValues(env)).toEqual({
+      주문번호: { value: 'A100' },
+      상태: { value: '결제완료' },
+      품목코드: { value: SOCKS_ROW },
+    });
+    expectNoCodeLeak(env, first);
+
+    const [card] = first.reply.cards;
+    const confirmed = await turn(env, checkpoint(first.state), {
+      kind: 'confirmation',
+      caseId: card.caseId,
+      actionId: card.actionId,
+      version: card.version,
+      decision: 'confirm',
+    });
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+    expect(replyCaseValues(env)['품목코드']).toEqual({ value: SOCKS_ROW });
+    // 실행 인자를 싣는 `tool_call` 추적에는 내부용 값이 실리므로 LLM 입력과 응답만 본다.
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(confirmed.reply)).not.toContain(CODE_MARK);
+  });
+
+  it('고른 행이 없는 내부용 값은 응답 작성 재료에서 빼기만 한다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+    const state = checkpoint(first.state);
+    // 고른 행을 남기기 전에 저장한 체크포인트처럼 고른 행이 없는 내부용 값.
+    delete state.cases[0].values['품목코드']!.pickedRow;
+    env.ports.llm.calls.length = 0;
+
+    await turn(env, state, message('네 그렇게 해 주세요'));
+
+    expect(replyCaseValues(env)).not.toHaveProperty('품목코드');
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+  });
+
+  it('작성 단계의 재료(compose.from)에 목록에서 고른 내부용 값이 있으면 그 자리에 고른 행을 넣는다', async () => {
+    const env = setup(undefined, (input) => {
+      const cancel = (
+        input.procedures as { id: string; needs: Record<string, unknown> }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      editProcedure(input, 'cancel', {
+        needs: {
+          ...cancel.needs,
+          취소사유: {
+            type: { kind: 'string' },
+            description: '취소 사유',
+            acquire: ['compose'],
+            compose: { from: ['품목코드', '주문번호'], maxLength: 100 },
+          },
+        },
+      });
+    });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+
+    const [needText] = env.ports.llm.callsOf('compose', 'need_text');
+    expect((needText.request as SopComposeRequest).materials['from']).toEqual({
+      품목코드: SOCKS_ROW,
+      주문번호: 'A100',
+    });
+    expectNoCodeLeak(env, result);
   });
 });
