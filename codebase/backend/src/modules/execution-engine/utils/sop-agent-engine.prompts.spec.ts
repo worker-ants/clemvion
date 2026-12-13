@@ -3,8 +3,10 @@ import {
   sopCardResponseViolationOf,
   sopConversationPromptsOf,
   sopResumedFormData,
+  sopTurnSkipped,
   withSopConversationPrompts,
 } from './sop-agent-engine';
+import { SOP_TURN_SKIPPED_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-prompts';
 
 const CARD = {
   caseId: 'case-1',
@@ -166,6 +168,32 @@ describe('SOP 카드 · 선택지 엔진 helper (CLE-NODE-SOP-EXEC 「확인 카
     it('다른 노드 타입은 그대로 돌려준다', () => {
       const data = { a: 1 };
       expect(sopResumedFormData('ai_agent', data)).toBe(data);
+    });
+  });
+
+  describe('sopTurnSkipped (CLE-NODE-SOP-EXEC 「응답」)', () => {
+    it('SOP 노드가 턴을 돌리지 않았다는 표지를 실었으면 true 다', () => {
+      expect(
+        sopTurnSkipped('sop_agent', {
+          status: 'waiting_for_input',
+          [SOP_TURN_SKIPPED_FIELD]: true,
+        }),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['표지가 없음', { status: 'waiting_for_input' }],
+      ['표지가 true 가 아님', { [SOP_TURN_SKIPPED_FIELD]: 'true' }],
+      ['반환이 객체가 아님', 'waiting'],
+      ['반환이 없음', undefined],
+    ])('%s 이면 false 다', (_label, result) => {
+      expect(sopTurnSkipped('sop_agent', result)).toBe(false);
+    });
+
+    it('SOP 노드가 아니면 표지가 있어도 false 다(다른 대화 노드의 응답 이벤트는 그대로 나간다)', () => {
+      expect(
+        sopTurnSkipped('ai_agent', { [SOP_TURN_SKIPPED_FIELD]: true }),
+      ).toBe(false);
     });
   });
 });
