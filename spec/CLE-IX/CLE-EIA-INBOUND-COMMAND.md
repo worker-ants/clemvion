@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-COMMAND"
 title: "EIA 수신 API — 명령 제출과 에러"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "f1f5e894898960e3cbd6e2e0f21f7882cff406764e81b4ca368eea29029250f2"
-read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+content_hash: "7d6c2fcb1e6e2426876604eaacb6e5b728d7c8cf8e413d0169f6e58bf2630e91"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "5a9256f7c52896c3e937fb35ad135f0c998a1eb33d9ea1b42e48a5d375f4c6ad"
-etag: "sha256-4b2f9e96b6acbafec3021aa6f9de335d990b70ee0fa5f3cb112ccf2ab269cc25"
+mirror_sha256: "823109d276b489305363560cbccd3f1cfe94fbaf34a7e2088dedfc256f529447"
+etag: "sha256-3373406efc77d753a390d60ec54c003c9f67a80b4dc8150bdceb4ff03a94dd63"
 ---
 ## 개요
 
@@ -80,8 +80,8 @@ POST /api/external/executions/550e8400-.../interact
 ```
 
 - `data` 는 `{ decision, caseId, actionId, version, changes? }` 다. `decision` 은 `confirm` · `cancel` · `modify` 가운데 하나다. `caseId` · `actionId` · `version` 은 답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받는다. 기준은 [SOP 에이전트 노드 — 실행과 확인 카드 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답) 이다.
-- 서버는 대기 중인 카드에서 빠진 키를 채우지 않는다. 키가 빠졌거나 `decision` 이 세 값 밖이거나 타입이 맞지 않으면 `400 VALIDATION_ERROR` 다. `details[].field` 가 그 키다.
-- 키가 지금 보류 중인 카드와 다른 응답(옛 카드의 응답 등)도 `202` 로 받는다. 노드는 그 응답으로 실행하지 않고 지금 카드를 다시 보인다. 보류 중인 카드가 없으면 대기를 그대로 둔다.
+- 서버는 대기 중인 카드에서 빠진 키를 채우지 않는다. 키가 빠졌거나 `decision` 이 세 값 밖이거나 타입이 맞지 않으면(`version` 은 정수) `400 VALIDATION_ERROR` 다. `details[].field` 가 그 키다.
+- 키가 지금 보류 중인 카드와 다른 응답(옛 카드의 응답 등)도 `202` 로 받는다. 노드는 그 응답으로 실행하지 않고 지금 카드를 다시 보인다. 보류 중인 카드가 없으면 턴을 돌리지 않고 대기를 그대로 둔다. 응답이 없으므로 `execution.ai_message` 는 나가지 않고 같은 대기를 알리는 `execution.waiting_for_input` 이 다시 나간다.
 - `submit_message` 로 보낸 「네, 진행해 주세요」 같은 글은 카드를 확정하지 않는다([확인 · 실행 · 처리 넘김 「카드 응답」](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)).
 
 ### 명령 에러
