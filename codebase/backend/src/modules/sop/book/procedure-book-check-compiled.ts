@@ -8,6 +8,7 @@ import {
 import type { CheckTarget } from './procedure-book-check-issues';
 import {
   COLLECTED_VARIABLE_PREFIX,
+  composeSourceValueName,
   PRINCIPAL_VARIABLE,
   procedureBookConditionFields,
 } from './procedure-book-condition';
@@ -221,6 +222,28 @@ function checkFieldReferences(
         'escalateTo.when',
       );
     }
+  }
+  for (const [name, need] of Object.entries(procedure.needs)) {
+    const origin = needOrigin(ctx, entry, name);
+    (need.compose?.from ?? []).forEach((source, index) => {
+      const valueName = composeSourceValueName(source);
+      if (valueName === null || collected(valueName)) return;
+      const path = formatDefinitionPath([
+        'needs',
+        name,
+        'compose',
+        'from',
+        index,
+      ]);
+      ctx.issues.warning(
+        'compose-unknown-source',
+        at,
+        `작성 재료 항목이 대화 기록(conversation)도 아니고 필요한 값 · 앞 절차 출력에도 없어서 재료에서 빠집니다 ('${source}', ${
+          origin === undefined ? path : `${path}, 상속: '${origin}'`
+        })`,
+        origin === undefined ? path : undefined,
+      );
+    });
   }
   for (const [name, need] of Object.entries(procedure.needs)) {
     if (!need.required || upstream.has(name) || canFill(need)) continue;

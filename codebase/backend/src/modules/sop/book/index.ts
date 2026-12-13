@@ -103,6 +103,7 @@ export {
   summarizeProcedureBookCheck,
 } from './procedure-book-check-issues';
 export {
+  composeSourceValueName,
   PROCEDURE_BOOK_CONDITION_OPERATORS,
   procedureBookConditionFields,
   validateProcedureBookCondition,

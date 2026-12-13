@@ -58,6 +58,16 @@ describe('cafe24-cs-standard', () => {
     expect(result.ok).toBe(true);
   });
 
+  // 사유 작성 단계는 `collected.<사유구분>` 을 재료로 쓴다(CLE-T-MYGAXW).
+  it('resolves every compose.from item to the conversation or a value name', () => {
+    const result = checkProcedureBook(template.definition, {
+      operations: createBindingOperationLookup(),
+    });
+    expect(
+      result.issues.filter((issue) => issue.code === 'compose-unknown-source'),
+    ).toEqual([]);
+  });
+
   // 「계약과 operation」 표가 정본이다. 계약 ID 는 agent-demo 도구 카탈로그의 ID 이고 주문 품목만 새 ID 다.
   it.each([
     ['orders.listByCustomer', 'read', 'owner', 'order_list'],

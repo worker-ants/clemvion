@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "3d14dc3bb22cc045fb535500333cb0aff2724a359f26756b72ad2b6259b73f3e"
-read_as: "approved_fallback"
-task: "CLE-T-RMBVSE"
+content_hash: "4f883590a128b0555168301de1bffb49c938587d6530d5ca3d708b686b421fa3"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "66e749948907bb0901bf27491ad4ebb19634abdbc7c462c4fc60c389868e5ab5"
-etag: "sha256-3a286c0fbf700e3e89fa05ff55e27e70f5f51eb6f5161eb5911a8ed1ccc7a78e"
+mirror_sha256: "e17baac93a38159ad629cdce2dc3db13c2dc7649a342fecfa1dda6f2ecbc185e"
+etag: "sha256-e9f01bf08d0b183a3802ff2604aa39b671afc2385db96b7fd0c8394593344dd4"
 ---
 ## 개요
 
@@ -128,6 +128,7 @@ etag: "sha256-3a286c0fbf700e3e89fa05ff55e27e70f5f51eb6f5161eb5911a8ed1ccc7a78e"
 | `ask-internal-identifier` | 절차 | 시스템 식별자(`internal` 출력)에서 오는 값을 고객에게 묻는다 |
 | `condition-unknown-field` | 절차 | 조건이 읽는 항목이 필요한 값 · 앞 절차 출력 · 클래스 속성 어디에도 없다 |
 | `escalate-unknown-field` | 절차 | `escalateTo.when` 이 읽는 항목이 필요한 값 · 앞 절차 출력에 없다. 값이 없으면 늘 올라간다 |
+| `compose-unknown-source` | 절차 | `compose.from` 항목이 `conversation` 도 아니고 필요한 값 · 앞 절차 출력에도 없다. 그 항목은 재료에서 빠진다 |
 | `unfillable-need` | 절차 | 필수 값인데 추출 · 조회 · 작성 · 값 있는 분류 · 값 있는 기본값 단계가 없고 앞 절차 출력도 없다 |
 | `unreachable-procedure` | 절차 | 시작 절차가 아니고 어느 절차의 `next` · `failure.onBusiness` 에도 없다. 상속용 절차는 빼고 본다 |
 | `concept-to-non-entry` | 간선 | 개념에서 시작할 수 없는 절차로 가는 탐색 관계다 |
@@ -151,6 +152,7 @@ etag: "sha256-3a286c0fbf700e3e89fa05ff55e27e70f5f51eb6f5161eb5911a8ed1ccc7a78e"
 | 없음 | `outcome-check-*` · `bad-outcome-condition` | 결과 확인 조회가 새 필드다 |
 | 없음 | `reserved-output-name` · `unknown-role` | 도구 실행기의 결과 모양과 역할 표를 정의 안에서 확인한다 |
 | 없음 | `guide-embedding-too-long` | 안내 문서 임베딩을 승인 때 계산한다 |
+| 없음 | `compose-unknown-source` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
 
 `identifier` 는 요청 건 잠금의 식별자 종류를 정한다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#잠금)). 두 클래스가 같은 이름을 쓰면 잠금 키의 종류가 정해지지 않는다.
 
@@ -199,7 +201,7 @@ etag: "sha256-3a286c0fbf700e3e89fa05ff55e27e70f5f51eb6f5161eb5911a8ed1ccc7a78e"
 
 ### 배열 · 객체 입력
 
-Cafe24 · MakeShop 바인딩의 배열 · 객체 종류 입력은 JSON 값으로 적고 잎 값은 값 식이다([배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력)). 예를 들어 `items: [{ order_item_code: $input.itemCode, quantity: $input.quantity }]` 처럼 적는다.
+Cafe24 · MakeShop 바인딩의 배열 · 객체 종류 입력은 JSON 값으로 적고 잎 값은 값 식이다([배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력)).
 
 - 승인 검증은 잎 값이 올바른 값 식인지만 본다. 잎마다 `binding-bad-expression` · `binding-unknown-input` 을 내고 MakeShop 바인딩의 잎에 쓴 `$principal.userId` 는 `binding-owner-service` 를 낸다.
 - 원소 안의 필드 이름 · 형식은 operation 메타데이터에 없어서 보지 않는다. 실행 층이 operation 정의로 검사한다.
@@ -324,7 +326,6 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 결정일: 2026-12-04
 
 - 2026-12-03 에는 배열 · 객체 종류의 operation 입력을 매핑하지 못하게 막았다(`binding-field-not-scalar`). Cafe24 취소 · 반품 · 교환 요청 API 는 품목 목록 `items` 를 배열로 받는다. 템플릿의 요청 계약을 바인딩하려고 이 제한을 풀었다.
-- 원소 안의 필드 이름 · 형식은 operation 메타데이터에 없다. 승인 검증이 견줄 기준이 없어서 실행 층이 operation 정의로 검사한다.
 - 값의 모양이 필드 종류와 어긋나는지는 메타데이터의 필드 종류로 가릴 수 있다. 그래서 승인에서 막는다.
 - 기각: 원소 안의 필드 이름 · 형식까지 승인 검증에서 검사하는 안. operation 메타데이터에 원소 규격이 없어 견줄 기준이 없다.
 - 배열 · 객체 입력을 JSON 값으로 적는 형식의 근거와 기각한 대안은 [배열 · 객체 입력을 JSON 값으로 적는다](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력을-json-값으로-적는다)에 있다.

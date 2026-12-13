@@ -4,6 +4,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import {
+  composeSourceValueName,
   PRINCIPAL_USER_ID_PARAM,
   type ProcedureBookAcquireStep,
   type ProcedureBookNeed,
@@ -406,7 +407,8 @@ async function classifyStep(
 
 /**
  * 작성 단계. 작성 재료(`compose.from`)에는 LLM 에 싣는 요청 건 값만 넣는다. 목록에서 고른 내부용 값은
- * 그 자리에 고른 행을 넣는다({@link llmCaseValue}).
+ * 그 자리에 고른 행을 넣는다({@link llmCaseValue}). 항목은 `collected.` 를 떼고 값 이름으로 찾아 그 이름으로
+ * 넣는다({@link composeSourceValueName}). 대화 기록은 `conversation` 이 없어도 넘기므로 그 항목은 재료에 넣지 않는다.
  */
 async function composeStep(
   rt: SopTurnRuntime,
@@ -418,8 +420,16 @@ async function composeStep(
   const maxLength = need.compose?.maxLength ?? 200;
   const from: Record<string, unknown> = {};
   for (const source of need.compose?.from ?? []) {
-    const value = llmCaseValue(item.values[source]);
-    if (value !== undefined) from[source] = value;
+    const valueName = composeSourceValueName(source);
+    if (
+      valueName === null ||
+      Object.hasOwn(from, valueName) ||
+      !Object.hasOwn(item.values, valueName)
+    ) {
+      continue;
+    }
+    const value = llmCaseValue(item.values[valueName]);
+    if (value !== undefined) from[valueName] = value;
   }
   const result = await rt.compose(
     {
