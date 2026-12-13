@@ -2,21 +2,21 @@
 id: "CLE-CHAT-ADAPTER"
 title: "채팅 채널 어댑터 규약"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "9b66fb609ed0701f056ff1d9da397e15c34ca4fc5fe0f3496794aeab087b30fd"
-read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+content_hash: "0db96114f6e38606be1e54526327971622a9f5874acf9d4134e1166b39930b20"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/chat-channel-adapter.md"]
-mirror_sha256: "3a2fc526bb6d7b05ac7f2268da47f2a2f1a38494bd0aff7a4bd28eb162ad043d"
-etag: "sha256-47c869c6a2a0ad3fd700df7f1d3d7c5007698901919804a7f8a45473e309d83e"
+mirror_sha256: "d62f21cfb733bb643eeaa32a2e205fa74801a7ec40c00278b280c590ba7470c3"
+etag: "sha256-1095735b2fd5170a4e136e6ca4f44165e151163cc8556991d183a363aa631185"
 ---
-> 구현 상태: 부분 구현 (SOP 확인 카드와 선택지 미구현) · 원문: `spec/conventions/chat-channel-adapter.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/conventions/chat-channel-adapter.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -101,19 +101,20 @@ etag: "sha256-47c869c6a2a0ad3fd700df7f1d3d7c5007698901919804a7f8a45473e309d83e"
 ### 카드 응답
 
 - 버튼의 콜백 데이터는 `sc:<결정>:<version>:<caseId>:<actionId>` 다. 결정은 확정 `c`, 취소 `x` 다. 값은 그 카드의 `version` · `caseId` · `actionId` 그대로다.
-- `HooksService` 는 `button_callback` 의 콜백 데이터가 `sc:` 로 시작하면 EIA 명령 `submit_form` 을 부른다. `formData` 는 `{ decision: 'confirm' | 'cancel', caseId, actionId, version }` 이고 값은 콜백 데이터에서 옮긴다.
+- `HooksService` 는 `button_callback` 의 콜백 데이터가 `sc:` 로 시작하면 EIA 명령 `submit_form` 을 부른다. 명령의 `data`(노드가 받는 `formData`)는 `{ decision: 'confirm' | 'cancel', caseId, actionId, version }` 이고 값은 콜백 데이터에서 옮긴다.
+- 명령을 부르기 전에 그 실행의 지금 대기 출력에 `conversationConfig.pendingConfirmations` 가 있는지 본다. 없으면(Form 노드처럼 다른 노드가 기다리는 중이거나 카드를 이미 처리함) 명령을 부르지 않고 버린 update 의 수신 확인만 한다. 있으면 카드 키가 지금 카드와 달라도 그대로 보낸다(아래 옛 카드 항목).
 - 콜백 데이터를 해석할 수 없으면 명령을 부르지 않고 버린 update 의 수신 확인(`ackDroppedUpdate`)만 한다.
-- 옛 카드의 응답처럼 요청 건 · 보류 action · 버전이 지금과 다른 응답은 노드가 실행하지 않고 지금 카드를 다시 보낸다([실행과 확인 카드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). 채널은 따로 거르지 않는다. EIA 가 명령을 거부하면(실행이 대기 중이 아님 등) 다른 버튼 클릭이 거부될 때와 같게 처리한다.
+- 옛 카드의 응답처럼 요청 건 · 보류 action · 버전이 지금과 다른 응답은 노드가 실행하지 않고 지금 카드를 다시 보낸다([실행과 확인 카드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). 채널은 카드 키를 지금 카드와 대조하지 않는다. EIA 가 명령을 거부하면(실행이 대기 중이 아님 등) 다른 버튼 클릭이 거부될 때와 같게 처리한다.
 - 콜백 데이터는 가장 좁은 한도인 Telegram `callback_data` 64바이트 안에 든다. 요청 건 ID · 보류 action ID · 절차 ID 의 길이와 문자는 [SOP 턴 처리 — 요청 건과 절차 진행 「ID 형식」](../CLE-SOP/CLE-SOP-TURN-CASE.md#id-형식)이 정한다(앞의 둘은 16자 이하, 절차 ID 는 32자 이하 ASCII). 승인 버전을 10자리로 잡아도 `sc:` 는 49바이트(접두 3 + 결정 1 + 구분자 3 + 버전 10 + ID 16 × 2), `sp:` 는 52바이트(접두 3 + 구분자 1 + 16 + 32)다. ASCII 라 글자 수가 곧 바이트 수다.
 - 형식을 어긴 ID 등으로 콜백 데이터가 프로바이더 한도에 들지 않으면 그 카드를 [버튼을 달 수 없을 때](#버튼을-달-수-없을-때)처럼 그린다. 키를 줄이거나 순번으로 바꿔 싣지 않는다.
 - 콜백 데이터 접두(`sc:` · `sp:`)의 목록과 형식은 이 절과 [선택지](#선택지)가 정본이다. [이벤트와 데이터 타입 「버튼 콜백 데이터」](CLE-CHAT-ADAPTER-TYPES.md#버튼-콜백-데이터)의 표는 이것을 옮겨 적은 것이다. 접두를 새로 둘 때는 여기에 더하고 Presentation 버튼 id(UUID)와 겹치지 않는 글자로 시작하게 한다.
 
 ### 선택지
 
-`ai_conversation` 대기에 `conversationConfig.pendingChoices` 가 있으면 R-CCA-6 의 빈 배열 대신 요청 건마다 메시지 하나를 보낸다. 본문은 `sopChoicePrompt` 이고 선택지마다 `label` 버튼 하나를 단다.
+`ai_conversation` 대기나 `sop_confirmation` 대기에 `conversationConfig.pendingChoices` 가 있으면 요청 건마다 메시지 하나를 보낸다. 본문은 `sopChoicePrompt` 이고 선택지마다 `label` 버튼 하나를 단다. `ai_conversation` 대기에서는 R-CCA-6 의 예외로 이 메시지만 보낸다. SOP 에이전트 노드는 카드와 선택지가 한 턴에 함께 있으면 `sop_confirmation` 으로 기다린다([입력 대기 이벤트 상세](../CLE-API/CLE-API-WS-EVENTS-WAITING.md#4-입력-대기-이벤트-상세-executionwaiting_for_input)). 이때는 확인 카드 메시지들을 먼저 보내고 선택지 메시지를 그 뒤에 보낸다.
 
 - 버튼의 콜백 데이터는 `sp:<caseId>:<procedureId>` 다.
-- `HooksService` 는 그 실행의 지금 대기에 실린 `pendingChoices` 에서 같은 `caseId` · `procedureId` 의 `label` 을 찾아 EIA 명령 `submit_message` 로 그 문구를 보낸다. 노드는 문구가 보여 준 선택지와 같으면 고른 절차로 받는다([실행과 확인 카드 — 선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)).
+- `HooksService` 는 그 실행의 지금 대기에 실린 `pendingChoices` 에서 같은 `caseId` · `procedureId` 의 `label` 을 찾아 EIA 명령 `submit_message` 로 그 문구를 보낸다. 대기 표면이 `sop_confirmation` 이어도 같다. 엔진은 `sop_confirmation` 대기를 `ai_conversation` 과 같은 표면으로 묶어 메시지 명령도 받는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). 노드는 문구가 보여 준 선택지와 같으면 고른 절차로 받는다([실행과 확인 카드 — 선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)).
 - 찾지 못하면(이미 다음 턴으로 넘어감 등) 명령을 부르지 않고 버린 update 의 수신 확인만 한다.
 - 콜백 데이터가 한도에 들지 않으면(계산은 [카드 응답](#카드-응답)) 그 요청 건의 선택지는 버튼 없이 그린다.
 
@@ -168,9 +169,11 @@ interface ChannelAdapterRegistry {
 
 - `codebase/backend/src/modules/chat-channel/**`
 - `codebase/backend/src/modules/chat-channel/types.ts`: 채널 어댑터 인터페이스와 데이터 타입(`InboundInteractionResponse` 포함)
-- `codebase/backend/src/modules/hooks/hooks.service.ts`: 인터랙션 기본 응답 적용(`withDefaultInteractionResponse`), 버린 update 의 수신 확인(`ackDroppedUpdateAndIgnore`), 처리한 인터랙션의 `ackInteraction` 호출. SOP 카드 · 선택지 콜백(`sc:` · `sp:`) 처리 예정
+- `codebase/backend/src/modules/hooks/hooks.service.ts`: 인터랙션 기본 응답 적용(`withDefaultInteractionResponse`), 버린 update 의 수신 확인(`ackDroppedUpdateAndIgnore`), 처리한 인터랙션의 `ackInteraction` 호출, SOP 카드 · 선택지 콜백(`sc:` · `sp:`)을 EIA 명령으로 바꾸기(`resolveSopCallbackDto`)
 - `codebase/backend/src/modules/hooks/hooks.controller.ts`: 인터랙션 응답 본문과 빈 본문의 `200` 전송
-- `codebase/backend/src/modules/chat-channel/providers/*/*-message.renderer.ts`: SOP 확인 카드 · 선택지 렌더 예정
+- `codebase/backend/src/modules/executions/executions.service.ts`: 지금 대기 출력의 `conversationConfig` 읽기(`getWaitingConversationConfig`)
+- `codebase/backend/src/modules/chat-channel/shared/sop-card.ts`: 카드 · 선택지 읽기(`readSopCards` · `readSopChoices` · `findSopChoiceLabel`), 지금 대기의 카드 여부 판정(`hasSopCardList`), 콜백 데이터 만들기 · 해석 · 한도 판정(`encodeSopCallback` · `parseSopCallbackData` · `carriableSopCallbackData`), 카드 문구 합성과 렌더(`composeSopCardText` · `renderSopPrompts`)
+- `codebase/backend/src/modules/chat-channel/providers/*/*-message.renderer.ts`: SOP 확인 카드 · 선택지 렌더
 
 관련 후속 계획(미구현): Discord Gateway, Slack Socket Mode, 시각형 SSR PNG.
 

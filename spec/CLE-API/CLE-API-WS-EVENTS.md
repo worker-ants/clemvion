@@ -2,21 +2,21 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "804acf4998ca6cd0e6c2d359fcf59e94ff3816eff5b578310bf1974e599b2ba1"
-read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+content_hash: "c453babf18f396ae5f76456f1c26ae60f6658d59eb5113ab38cd5f27bcec9aef"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "1899fb430c6e89176c34122af973552036ec66978e4030d377d9496351ac3593"
-etag: "sha256-15e5d9ae357afffae06fd531ddda6d4581ba54bfb55a6d72de6717b041cecbaa"
+mirror_sha256: "9cd8116b6d80a04360126216d84a5fbc76a5e8b32fae2e370c6e1cdd333b9cda"
+etag: "sha256-5e721f65199241e5947d020ddd37d0547a5add6e28169221c97e0258adb2c1c0"
 ---
-> 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령과 채팅 채널 디스패처의 `sop_confirmation` 대기 수신은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 

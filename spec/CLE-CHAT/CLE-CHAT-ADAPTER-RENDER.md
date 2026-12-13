@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "91395c0751cc4d9a5a1767d610c948380053d2695797bf3c336ee249ab01a82c"
+content_hash: "546041c22224a505fa074688401751946ba77a4e0f7e51d18abf28bd70b468aa"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "18387c8ff190666413c80628644809a95a64299c508fa593f01179010602c8f1"
-etag: "sha256-a4cd7a2aeea00446ff143ea35d6d1c8e02192cf4bd102bf806f3f1ed3518de26"
+mirror_sha256: "3f24a6540490a05d7faecf7e451fc970938313b339be6e74c00de91ba32ca368"
+etag: "sha256-985bb82550a60617b56a9fcc37477dd73b1e5423bd154439b838b76b877ea62c"
 ---
 ## 개요
 
@@ -28,9 +28,9 @@ etag: "sha256-a4cd7a2aeea00446ff143ea35d6d1c8e02192cf4bd102bf806f3f1ed3518de26"
 |---|---|---|
 | `execution.waiting_for_input`(form) | `formConfig.fields[]` | 폼 모드 분기([Form 입력 흐름](CLE-CHAT-ADAPTER-FORM.md#form-입력-흐름)). 네이티브 모달이면 `form_modal` 1건(양식 열기 버튼) → 클릭 때 모달을 열고 → 제출 때 `form_submission` 을 한 번에 모아 → EIA `submit_form` 한 번 호출. 다단계 질문이면 첫 필드 `form_prompt` 1건, 이후 답할 때마다 다음 필드 |
 | `execution.waiting_for_input`(buttons) | `buttonConfig.buttons[]`, `buttonConfig.nodeOutput` | `buttons` 1건. 노드가 시각형(carousel·table·chart)이면 그 앞에 시각 메시지를 붙인다. `uiMapping.visualNode`(`text`·`photo`·`auto`, 기본 `auto`)에 따라 나누고, 1차 범위는 프로바이더별 텍스트 fallback, 후속 범위는 SSR PNG 다. 1차 범위에서 `photo` 를 고르면 텍스트로 대신 보내고 warning 로그를 남기며 채널 건강도는 바꾸지 않는다. 버튼 달린 Template 의 처리는 [미결 사항](CLE-CHAT-ADAPTER.md#미결-사항) 참조 |
-| `execution.waiting_for_input`(ai_conversation) | `conversationConfig.pendingChoices?` | `pendingChoices` 가 없으면 빈 배열(R-CCA-6). 있으면 요청 건마다 `buttons` 1건(콜백 데이터 `sp:`. [선택지](CLE-CHAT-ADAPTER.md#선택지)) |
+| `execution.waiting_for_input`(ai_conversation) | `conversationConfig.pendingChoices?` | `pendingChoices` 가 없으면 빈 배열(R-CCA-6). 있으면 요청 건마다 `buttons` 1건([선택지](CLE-CHAT-ADAPTER.md#선택지)) |
 | `execution.waiting_for_input`(ai_form_render) | 없음 | `ai_conversation` 과 같이 빈 배열. 채팅 채널의 인라인 폼 처리는 후속 범위다 |
-| `execution.waiting_for_input`(sop_confirmation) | `conversationConfig.pendingConfirmations[]` | 카드마다 `buttons` 1건(카드 문구와 확정 · 취소 버튼, 콜백 데이터 `sc:`). 나머지 규칙은 [확인 카드](CLE-CHAT-ADAPTER.md#확인-카드) |
+| `execution.waiting_for_input`(sop_confirmation) | `conversationConfig.{pendingConfirmations[], pendingChoices?}` | 카드마다 `buttons` 1건(카드 문구와 확정 · 취소 버튼. [확인 카드](CLE-CHAT-ADAPTER.md#확인-카드)). 카드 뒤의 `pendingChoices` 는 `ai_conversation` 행과 같다 |
 | `execution.ai_message` | `message`(필수), `presentations?[]` | `text` 1건 이상(나눠 보낼 수 있다). `presentations` 가 있으면 표시물마다 1차 범위의 텍스트 fallback 으로 렌더해 텍스트 뒤에 하나씩 `await` 하며 보낸다(`Promise.all` 금지, rate limit 과 표시 순서). 표시 전용 네 가지(`carousel`·`table`·`chart`·`template`)는 시각형 fallback 을 다시 쓴다. `render_form`(`type === 'form'`)은 필드 목록과 답변 안내를 담은 1차 범위의 임시 텍스트다(R-CCA-13). `message` 와 `template` 표시물은 [멘션 무력화](#멘션-무력화) 규칙으로 보낸다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 와 [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) |
 | `execution.completed` | 없음(`status` 만) | `text` 1건. `languageHints.executionCompleted` |
 | `execution.failed` | `error.code`, `error.details.statusCode`(다른 필드 금지) | `text` 1건. [실행 실패 안내 분류](#실행-실패-안내-분류) 결과로 문구를 채운다. 시스템 의무는 [채팅 채널](CLE-CHAT-CORE.md) 이 정한다 |
@@ -54,7 +54,7 @@ etag: "sha256-a4cd7a2aeea00446ff143ea35d6d1c8e02192cf4bd102bf806f3f1ed3518de26"
 
 ### 멘션 무력화
 
-Template 본문(`execution.node.completed` 의 `template`, `execution.ai_message.presentations[]` 의 `template`)과 `execution.ai_message` 의 `message` 에는 `{{ }}` 표현식이나 LLM 응답을 거쳐 사용자 입력이 섞일 수 있다. 채널 어댑터는 이 두 본문을 보낼 때 채널 전체 멘션과 사용자 멘션의 알림이 울리지 않게 한다. 워크플로우 작성자가 일부러 넣은 멘션도 알림이 가지 않는다. 방법은 프로바이더마다 다르다.
+Template 본문(`execution.node.completed` 의 `template`, `execution.ai_message.presentations[]` 의 `template`)과 `execution.ai_message` 의 `message` 에는 `{{ }}` 표현식이나 LLM 응답을 거쳐 사용자 입력이 섞일 수 있다. 채널 어댑터는 이 두 본문을 보낼 때 채널 전체 멘션과 사용자 멘션의 알림이 울리지 않게 한다. 워크플로우 작성자가 일부러 넣은 멘션도 알림이 가지 않는다. SOP 확인 카드 문구도 고객 대화 값이 섞이므로 같은 규칙으로 보낸다([확인 카드](CLE-CHAT-ADAPTER.md#확인-카드)). 방법은 프로바이더마다 다르다.
 
 - **Telegram**: 지금처럼 MarkdownV2 예약 문자를 escape 해 보낸다([Telegram 어댑터](CLE-CHAT-TELEGRAM.md)).
 - **Slack**: `&` · `<` · `>` 를 escape 해 멘션과 `<url|라벨>` 링크 문법이 글자 그대로 보인다. 서식과 맨 URL 자동 링크는 그대로다([Slack 어댑터 — Web API 와 노드 UI 매핑 「멘션 무력화」](CLE-CHAT-SLACK-OUTBOUND.md#멘션-무력화)).
@@ -68,7 +68,7 @@ escape 하는 프로바이더는 escape 한 뒤에 [긴 본문 나누기](#긴-�
 
 | 프로바이더 | 조각 한도 | 자르는 자리 | 접미사 |
 |---|---|---|---|
-| Slack | 3500자 | `findChunkEnd`. 그 자리가 escape 엔티티(`&amp;` 등) 가운데면 엔티티 앞 | 한도 밖. 메시지는 4000자 안 |
+| Slack | 3500자(SOP 확인 카드 문구는 3000자) | `findChunkEnd`. 그 자리가 escape 엔티티(`&amp;` 등) 가운데면 엔티티 앞 | 한도 밖. 메시지는 4000자 안 |
 | Discord | 2000 − 15자 | `findChunkEnd` | 한도 안 |
 | Telegram | 4096 − 17자 | 한도 자리에서 뒤로 80자 안의 공백 · 줄바꿈 앞. 없으면 한도 자리. 바로 앞 글자가 `\` 면 한 칸 앞 | 한도 안 |
 

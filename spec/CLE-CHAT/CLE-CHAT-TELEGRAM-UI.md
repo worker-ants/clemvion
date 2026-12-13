@@ -2,23 +2,23 @@
 id: "CLE-CHAT-TELEGRAM-UI"
 title: "Telegram 어댑터 — 노드 UI 매핑"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-TELEGRAM"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-TELEGRAM"]
 area: "CLE-CHAT"
-content_hash: "096d1c1382502ac6301f26797d01c90ba62c241d9c2bb18ac119d305c74e2455"
-read_as: "approved_fallback"
-task: "CLE-T-18C572"
+content_hash: "aeb3e4e81a5c19e5402fa5dfd4551bcc2857bccf06cf26b226b8ec1b8583a143"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "7610d2d8b3d8259b2684536e5c7e58280b0e118838e8ab5b5507588896c0b823"
-etag: "sha256-b8849c3ecc46d8b8f001da138b92e12e15dbfe0746f5bf062cd280dd4ba8f3a8"
+mirror_sha256: "ceb1bbc028b2703607a40b77a9c476d3143b70ee70b86cecd55b01827dda0897"
+etag: "sha256-984493aab81eebf628526f4432253886011a96dfd0afb421c088a2cfd653d8e4"
 ---
 ## 개요
 
-이 문서는 [Telegram 어댑터](CLE-CHAT-TELEGRAM.md) 의 하위 문서로 노드 출력과 실행 이벤트를 Telegram UI(메시지 · 인라인 키보드 · 키보드 힌트)로 바꾸는 규칙을 정한다. 멀티턴 AI, 버튼, Form, 시각형 매트릭스, 실행 실패 · 재개 실패 취소 · 표면 불일치 안내가 대상이다. Bot API 호출 매핑, 명령 매핑, 보안, 재시도 · 중복 제거는 부모 문서가 정한다.
+이 문서는 [Telegram 어댑터](CLE-CHAT-TELEGRAM.md) 의 하위 문서로 노드 출력과 실행 이벤트를 Telegram UI(메시지 · 인라인 키보드 · 키보드 힌트)로 바꾸는 규칙을 정한다. 멀티턴 AI, 버튼, SOP 확인 카드와 선택지, Form, 시각형 매트릭스, 실행 실패 · 재개 실패 취소 · 표면 불일치 안내가 대상이다. Bot API 호출 매핑, 명령 매핑, 보안, 재시도 · 중복 제거는 부모 문서가 정한다.
 
 시각형 노드 × `visualNode` × 범위(1차·후속) 매트릭스는 이 문서가 기준이고 [Slack 어댑터](CLE-CHAT-SLACK.md)·[Discord 어댑터](CLE-CHAT-DISCORD.md) 가 같은 정책을 쓴다.
 
@@ -35,7 +35,7 @@ etag: "sha256-b8849c3ecc46d8b8f001da138b92e12e15dbfe0746f5bf062cd280dd4ba8f3a8"
   - `auto`(기본): 라벨 길이 합이 24자 이하인 버튼은 같은 행, 넘으면 새 행.
   - `vertical`: 1열 N행.
   - `horizontal`: 1행 N열(8개까지, 넘으면 줄바꿈).
-- `callback_data` 에 `buttonId`(UUID)를 그대로 넣는다. 64바이트 한도 안에 UUID 가 들어간다([R2 callback_data 에 buttonId UUID 를 그대로 넣는다](#r2-callback_data-에-buttonid-uuid-를-그대로-넣는다)).
+- `callback_data` 에 `buttonId`(UUID)를 그대로 넣는다. 64바이트 한도 안에 UUID 가 들어간다([R2 callback_data 에 buttonId UUID 를 그대로 넣는다](#r2-callback_data-에-buttonid-uuid-를-그대로-넣는다)). SOP 확인 카드 · 선택지 버튼은 예외로 `sc:` · `sp:` 콜백 데이터를 넣고, 64바이트를 넘으면 버튼 대신 안내 문구를 보낸다([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지)).
 - `style: 'primary'` 는 ✅ 접두, `'danger'` 는 ⚠️ 접두, 그 밖은 그대로.
 - 노드가 시각형이면 시각 메시지를 먼저 보내고 인라인 키보드는 다음 메시지로 붙인다([시각형 매트릭스](#시각형-매트릭스)). 현재 구현은 버튼 달린 Template 도 이렇게 처리한다. [채팅 채널 「노드와 채널 UI 매핑」](CLE-CHAT-CORE.md#노드와-채널-ui-매핑) 의 시각형 요구사항에 Template 을 넣을지는 [Template 노드 §미결 사항](../CLE-NODE-PRES/CLE-NODE-TEMPLATE.md#미결-사항) 에서 정한다.
 - `callback_query` 를 처리하면 다음 순서를 따른다.
@@ -44,6 +44,16 @@ etag: "sha256-b8849c3ecc46d8b8f001da138b92e12e15dbfe0746f5bf062cd280dd4ba8f3a8"
   3. `ackInteraction` 이 이어서 원본 메시지를 `editMessageReplyMarkup`(빈 `inline_keyboard`)으로 바꿔 키보드를 지워 중복 클릭을 막는다. `ChannelUpdate.command.messageId` 로 부르고, 메시지 만료(48시간)나 이미 편집된 경우 같은 실패는 로그만 남긴다. `messageId` 가 없으면 부르지 않는다.
   4. 웹훅 HTTP 응답 `202` 를 돌려준다.
 - 클릭을 버리면(재도착, 대화 단위 분당 한도 초과, 실행이 입력 대기가 아님, 워크플로우 비활성 등) `ackDroppedUpdate` 가 `answerCallbackQuery(callback_query_id)` 만 부르고 키보드는 남긴다. 사용자가 잠시 뒤 다시 누를 수 있게 하려는 것이다([R7 버린 버튼 클릭에는 answerCallbackQuery 만 보내고 키보드는 남긴다](#r7-버린-버튼-클릭에는-answercallbackquery-만-보내고-키보드는-남긴다)). 호출이 실패해도 로그만 남기고 웹훅 HTTP 응답은 `202` 다. 트리거가 비활성이면 외부 호출을 하지 않으므로 수신 확인도 보내지 않는다. 버리는 경로 여섯 가지는 [부모 문서](CLE-CHAT-TELEGRAM.md#요구사항) 의 보충 설명에 있다.
+
+## SOP 확인 카드와 선택지
+
+SOP 에이전트 노드의 확인 카드와 선택지는 [채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 를 따르고 Telegram 에서는 다음처럼 보낸다.
+
+- **확인 카드**: 카드 문구를 MarkdownV2 escape 한 `sendMessage` 한 건에 확정 · 취소 두 버튼의 `inline_keyboard` 를 붙인다. 버튼 라벨(`sopConfirmLabel` · `sopCancelLabel`)은 escape 하지 않는다.
+- **선택지**: `sopChoicePrompt` 를 본문으로 한 `sendMessage` 에 선택지마다 `label` 버튼 하나를 붙인다. 행 배치는 [버튼](#버튼)의 `buttonLayout` 규칙을 따른다.
+- **`callback_data`**: 규약의 콜백 데이터(`sc:` · `sp:`)를 그대로 넣는다. 형식을 지킨 ID 면 가장 긴 경우가 `sc:` 49바이트, `sp:` 52바이트라 64바이트 한도 안에 든다. 한도를 넘는 것은 형식을 어긴 ID 일 때뿐이다(계산은 규약 [「카드 응답」](CLE-CHAT-ADAPTER.md#카드-응답)). [R2](#r2-callback_data-에-buttonid-uuid-를-그대로-넣는다) 의 `buttonId` 규칙은 Presentation 노드 버튼(`buttonConfig.buttons[]`)에만 걸린다.
+- **긴 카드**: 카드 문구가 4096자를 넘으면 [멀티턴 AI](#멀티턴-ai)와 같이 나누고 키보드는 마지막 조각에만 붙인다.
+- **클릭 처리**: [버튼](#버튼)의 순서와 같다. 처리한 클릭에는 `answerCallbackQuery` 를 보내고 키보드를 지운다. 해석할 수 없는 콜백 데이터와 지금 대기에 없는 선택지는 버린 클릭이라 `answerCallbackQuery` 만 보내고 키보드는 남긴다(R7).
 
 ## Form
 
@@ -121,7 +131,7 @@ Telegram 은 `supportsNativeForm = false`(네이티브 모달 미지원, Mini Ap
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/chat-channel/providers/telegram/telegram-message.renderer.ts`
+- `codebase/backend/src/modules/chat-channel/providers/telegram/telegram-message.renderer.ts`: SOP 확인 카드 · 선택지 렌더(공용 조립은 `codebase/backend/src/modules/chat-channel/shared/sop-card.ts`)
 - `codebase/backend/src/modules/chat-channel/providers/telegram/telegram.adapter.ts`: 처리한 클릭의 수신 확인과 키보드 제거(`ackInteraction`), 버린 클릭의 수신 확인(`ackDroppedUpdate`)
 
 ## Rationale
@@ -129,6 +139,8 @@ Telegram 은 `supportsNativeForm = false`(네이티브 모달 미지원, Mini Ap
 ### R2 callback_data 에 buttonId UUID 를 그대로 넣는다
 
 `callback_data` 64바이트 한도 안에 UUID v4(36자)가 넉넉히 들어가 별도 매핑 테이블이 필요 없다. 짧은 id 와 Redis 매핑은 64바이트가 모자라지 않으니 과한 설계다. `callback_data` 에 타임스탬프 같은 메타를 더 넣으면 64바이트가 모자랄 수 있어, 메타는 어댑터가 채널 대화 상태에서 보강한다.
+
+2026-12-03 에 SOP 확인 카드 · 선택지 버튼이 생겼다. 이 버튼은 `buttonId` 가 없고 카드 키를 콜백 데이터에 싣는다. 키를 그대로 실어도 64바이트 안에 드는 것은 ID 형식에 길이 상한이 있어서다. 근거는 [채팅 채널 어댑터 규약 「R-CCA-18」](CLE-CHAT-ADAPTER.md#r-cca-18-sop-카드-응답은-렌더한-카드의-키를-콜백-데이터에-싣는다)에 있다. 짧은 id 와 매핑 테이블을 두지 않는다는 이 절의 결정은 그대로다.
 
 ### R3 시각형은 1차 범위에서 텍스트로 보낸다
 

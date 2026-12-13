@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-TYPES"
 title: "채팅 채널 어댑터 규약 — 이벤트와 데이터 타입"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "ebc04f53dea64a070e62dc2c4f201b509d2a068a9743db1c6f47943a5adb02ee"
-read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+content_hash: "028c89e50eca4ad65ecda210e76e9120c46a7dd131e01eb44371ce6b3984641b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "f85aeb9d9a30e4a96112c499aa25dbd585adad1467e550828748a71a4e5892a5"
-etag: "sha256-4d1109b897171c5e198cc8c0ed884171d266ca38b700960921e9ea18427d60d8"
+mirror_sha256: "da4a26d2acc2c149b9c15e8a1088a985ad70d7563db8c36c6e5625c3b18c36a6"
+etag: "sha256-e846fee10cb3a91f8179e9685e1ca11cf4733bc86b9f9ee93ac0e06274616a61"
 ---
 ## 개요
 
@@ -52,8 +52,8 @@ type EiaEvent =
 
 - 필드의 기준은 EIA 페이로드다. 종결 세 가지(`completed`·`failed`·`cancelled`)의 필드 집합과 행동 계약도 EIA 가 기준이다. 위 variant 는 그것을 TypeScript 로 옮긴 것이고, 어긋나면 EIA 가 맞다. 필드 집합 표와 행동 계약은 두 곳에 적었다가 실제로 어긋난 적이 있어 여기서 다시 나열하지 않는다. 이벤트 봉투는 평평한 WebSocket 계열이고 `result` 중첩은 유지된다.
 - `waiting_for_input` 의 `node`·`interaction`·`context` 는 EIA 의 논리 표기다. 실제 wire 는 `waitingNodeId`·`waitingNodeType`·`interactionType`·`nodeOutput` 같은 평평한 필드이고, dispatcher 가 `toChatChannelEvent` 로 바꿔 채널 어댑터에 넘긴다. `node.type` 은 `waitingNodeType` 에서 온다. `interactionType` 이 `buttons` 인 노드는 Template·Carousel·Table·Chart 가운데 하나라 시각형 메시지를 붙일지는 `interactionType` 만으로 정할 수 없고 `node.type` 을 본다. `interaction` 블록은 EIA 에서 아직 보내지 않는다(미구현).
-- 입력 대기 표면(`interactionType`)은 다섯 값이다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `ai_form_render` 는 AI 에이전트 `render_form` 의 블로킹 하위 상태이고 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 확인 카드 대기다. 둘 다 `ai_conversation` 의 하위 상태다. 채널 어댑터는 서버 안 소비자라 합치지 않고 다섯 값을 받는다. 레지스트리가 이 위치들을 값별 분기 위치로 등록한다([인터랙션 타입 레지스트리 §서버 안 소비자: 채팅 채널](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). 현재 구현(dispatcher)은 `sop_confirmation` 을 뺀 네 값만 넘기고 그 밖의 값은 버린다. `sop_confirmation` 은 SOP 에이전트 노드와 함께 더한다. EIA 외부 경로에서 `ai_form_render` 가 어떻게 보이는지는 [인터랙션 타입 레지스트리 §미결 사항](../CLE-IX/CLE-IX-TYPES.md#미결-사항) 에서 다룬다.
-- SOP 에이전트 노드는 `context.conversationConfig` 에 확인 카드(`pendingConfirmations`, `sop_confirmation` 대기)와 선택지(`pendingChoices`, `ai_conversation` 대기)를 싣는다. 모양의 기준은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 이고 여기서는 `unknown` 으로 둔다(R3). 렌더 규칙은 [SOP 확인 카드와 선택지](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 가 정한다.
+- 입력 대기 표면(`interactionType`)은 다섯 값이다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). `ai_form_render` 는 AI 에이전트 `render_form` 의 블로킹 하위 상태이고 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 확인 카드 대기다. 둘 다 `ai_conversation` 의 하위 상태다. 채널 어댑터는 서버 안 소비자라 합치지 않고 다섯 값을 받는다. 레지스트리가 이 위치들을 값별 분기 위치로 등록한다([인터랙션 타입 레지스트리 §서버 안 소비자: 채팅 채널](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). dispatcher 는 다섯 값을 그대로 넘기고 그 밖의 값은 버린다(`CHAT_CHANNEL_WAITING_INTERACTION_TYPES`). EIA 외부 경로에서 `ai_form_render` 가 어떻게 보이는지는 [인터랙션 타입 레지스트리 §미결 사항](../CLE-IX/CLE-IX-TYPES.md#미결-사항) 에서 다룬다.
+- SOP 에이전트 노드는 `context.conversationConfig` 에 확인 카드(`pendingConfirmations`, `sop_confirmation` 대기)와 선택지(`pendingChoices`, `ai_conversation` 대기. 카드와 함께 있으면 `sop_confirmation` 대기)를 싣는다. 모양의 기준은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 이고 여기서는 `unknown` 으로 둔다(R3). 렌더 규칙은 [SOP 확인 카드와 선택지](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 가 정한다.
 - 디버그 전용 `llmCalls` 는 fanout 단계에서 지워져 채널 어댑터에 오지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
 - `presentations` 의 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 다.
 - `completed` 에는 `result` 가 없다. EIA 는 종결 이벤트에 실행 출력(`result.outputs`)을 싣지 않는다([EIA 알림 웹훅 — 이벤트와 payload 「종결 이벤트 필드를 약속한 만큼만 둔다」](../CLE-IX/CLE-EIA-NOTIFY-EVENTS.md#종결-이벤트-필드를-약속한-만큼만-둔다)). `cancelled` 의 `result.cancelledBy` 는 발행 타입이 필수로 강제한다([EIA 알림 웹훅 「종결 이벤트 필드 집합」](../CLE-IX/CLE-EIA-NOTIFY.md#종결-이벤트-필드-집합)). `durationMs` 는 2026-08-15 에 종결 세 가지 모두 구현됐고, 모르면 `null` 이다.
@@ -174,8 +174,8 @@ type KeyboardHint =
 | 콜백 데이터 | 만드는 곳 | `HooksService` 가 부르는 EIA 명령 |
 |---|---|---|
 | `buttonId`(UUID) | Presentation 노드 버튼(`buttons` 대기) | `click_button` |
-| `sc:<c\|x>:<version>:<caseId>:<actionId>` | SOP 확인 카드(`sop_confirmation` 대기) | `submit_form`. `formData` 는 콜백 데이터에서 옮긴다 |
-| `sp:<caseId>:<procedureId>` | SOP 선택지(`ai_conversation` 대기의 `pendingChoices`) | `submit_message`. 문구는 지금 대기의 `pendingChoices` 에서 찾는다 |
+| `sc:<c\|x>:<version>:<caseId>:<actionId>` | SOP 확인 카드(`sop_confirmation` 대기) | `submit_form`. 지금 대기에 카드가 없으면 부르지 않는다. 데이터는 콜백 데이터에서 옮긴다 |
+| `sp:<caseId>:<procedureId>` | SOP 선택지(`ai_conversation` · `sop_confirmation` 대기의 `pendingChoices`) | `submit_message`. 문구는 지금 대기의 `pendingChoices` 에서 찾는다 |
 
 - UUID 는 16진수와 `-` 만 쓰므로 `sc:` · `sp:` 접두와 겹치지 않는다.
 - 두 SOP 형식의 해석, 길이 한도, 해석하지 못하거나 문구를 찾지 못했을 때의 처리는 [SOP 확인 카드와 선택지](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 가 정한다.

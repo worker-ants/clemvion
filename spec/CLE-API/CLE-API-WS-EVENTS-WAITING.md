@@ -2,21 +2,21 @@
 id: "CLE-API-WS-EVENTS-WAITING"
 title: "WebSocket 이벤트와 명령 — 입력 대기 이벤트"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "cb19ad0d2675076f4b54e68054e94f1304366023083e4a2994cb0e6f23ed42ee"
-read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+content_hash: "9eaa3da73bf80cdd3ecf9c0afaf4175a1ee6645fff561d5dc7dbe090a9de1ae6"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8d6fbe10d64ff4c10c0f7474a504d73e53328f5640672dab1537b28d5967692b"
-etag: "sha256-696ca027b4b37d958356cc6a0ab73303c2e6e2f385e91be0eafcc2cfa46407fc"
+mirror_sha256: "fb4325553277be61d2beb243ed9a7eeb6ec4f8335ba52e0160398c04c572e2e7"
+etag: "sha256-3dc465a299bd2431ce276beae73d48b2e94a940240ed5d89311bce6bdc5da637"
 ---
-> 구현 상태: 구현됨 (채팅 채널 디스패처의 `sop_confirmation` 대기 수신은 미구현) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
+> 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
 ## 개요
 

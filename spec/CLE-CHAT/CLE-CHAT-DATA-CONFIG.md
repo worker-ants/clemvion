@@ -2,19 +2,19 @@
 id: "CLE-CHAT-DATA-CONFIG"
 title: "채팅 채널 데이터와 흐름 — 설정과 안내 문구"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-DATA"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-DATA"]
 area: "CLE-CHAT"
-content_hash: "61655393f1a37b47d279a0465d9a908cf9ac82f13da66516890ab26117df18c8"
+content_hash: "b69453529eef555f9e399bb0d5e2903861c70ab106bd4bbc0d6fc5cbea11b845"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "e4bd867748f2c8be9ad6a15868492c9037e374c7e04f100cb0f232db1f3a5e62"
-etag: "sha256-ea44bbd94c3490468f4d964e612db574265e4a0a4fa2ab045be482b4dc33beb6"
+mirror_sha256: "cab159f9c0aecc5a6b06dcce7bf5dbcd5db729d248d2d465c3133c054b304bf2"
+etag: "sha256-9405fd2141aa16922b1c887ab0f1825744d78e926f83b23aa9b5af1f4f81d1ff"
 ---
 ## 개요
 
@@ -156,7 +156,7 @@ Discord · Slack 슬래시 명령의 즉시 응답에 싣는 `commandReceived` �
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/chat-channel/shared/language-hint-defaults.ts`: 안내 문구의 locale 기본값과 덮어쓰기 해석. 공통 수신 문구 `COMMAND_RECEIVED_DEFAULTS` · `resolveCommandReceivedMessage`, 실행 없는 `/cancel` 안내 `NO_ACTIVE_EXECUTION_DEFAULTS` · `resolveNoActiveExecutionMessage`, Discord · Slack 이 함께 쓰는 슬래시 명령 기본 도움말 `SLASH_HELP_DEFAULTS` 를 포함한다. 시작 · 재시작 안내(`executionStarted` · `executionRestarted`)의 기본 문구와 찾기 함수도 여기 있다. `groupChatRefusal` · `formValidationFailed` · `formNextField` 의 기본 문구 `GROUP_CHAT_REFUSAL_DEFAULT` · `FORM_VALIDATION_FAILED_DEFAULT` · `formNextFieldDefault` 도 여기 있고 Slack 어댑터와 `HooksService` 가 함께 쓴다. `sop*` 아홉 개의 기본 문구도 여기 둔다(미구현)
+- `codebase/backend/src/modules/chat-channel/shared/language-hint-defaults.ts`: 안내 문구의 locale 기본값과 덮어쓰기 해석. 공통 수신 문구 `COMMAND_RECEIVED_DEFAULTS` · `resolveCommandReceivedMessage`, 실행 없는 `/cancel` 안내 `NO_ACTIVE_EXECUTION_DEFAULTS` · `resolveNoActiveExecutionMessage`, Discord · Slack 이 함께 쓰는 슬래시 명령 기본 도움말 `SLASH_HELP_DEFAULTS` 를 포함한다. 시작 · 재시작 안내(`executionStarted` · `executionRestarted`)의 기본 문구와 찾기 함수도 여기 있다. `groupChatRefusal` · `formValidationFailed` · `formNextField` 의 기본 문구 `GROUP_CHAT_REFUSAL_DEFAULT` · `FORM_VALIDATION_FAILED_DEFAULT` · `formNextFieldDefault` 도 여기 있고 Slack 어댑터와 `HooksService` 가 함께 쓴다. `sop*` 아홉 개의 기본 문구 `SOP_TEXT_DEFAULTS` 와 찾기 함수 `resolveSopText` 도 여기 있다
 - `codebase/backend/src/modules/hooks/hooks.service.ts`: `/cancel` 분기와 `notifyNoActiveExecution`, `/start` 분기의 시작 · 재시작 안내. 두 분기 모두 슬래시 명령이면 어댑터의 `defaultInteractionResponse` 에 수신 문구 자리를 해당 안내로 바꾼 설정을 넘겨 즉시 응답을 만든다
 - `codebase/backend/src/modules/chat-channel/providers/discord/discord-interaction-response.ts`, `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`, `codebase/backend/src/modules/chat-channel/providers/slack/slack-update.parser.ts`: 슬래시 명령의 즉시 응답. Discord 는 `buildDiscordDefaultInteractionResponse`, Slack 은 `defaultInteractionResponse` · `resolveSlackHelpText`(응답 `text` 의 mrkdwn escape 포함)다. Slack 의 `help` 판정은 파서와 같은 규칙의 `readSlackSlashInvocation` 이 한다
 

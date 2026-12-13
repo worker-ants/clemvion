@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "5797dda62114e14bcc80a3011741da0e934dfadb3374790c6a4f8751ad604b2b"
-read_as: "approved_fallback"
-task: "CLE-T-H5S85X"
+content_hash: "cec7dd210012788ab0d9c28430514bd7c0c1b567c9f0ee59cf1771982276ec3c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b221181106db7c129eb32dad425e75f39da7d8b46102417c2438e05206dff991"
-etag: "sha256-a8ad8fc4a8af950df3457cd6342ff6a0817e0dcc8d3f1f519e159e5288f38ce8"
+mirror_sha256: "be52b1a1bc85fc00df25dd3b7830b2a20cc178a41f2beef050b437dbbb5aaffb"
+etag: "sha256-cd4c4012f94a07e4581e5910c3c221009c2bfa6fc417df54da81b4bf2dc13a15"
 ---
-> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지는 미구현)
+> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지는 채팅 채널만 구현)
 
 ## 개요
 
@@ -166,7 +166,7 @@ flowchart TD
 - REQ-SOPNODE-030 WHEN 확인 카드 응답이 오면 THE SYSTEM SHALL `execution.submit_form` 의 `formData` 에서 `decision`(`confirm` · `cancel` · `modify`) · 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) · 고친 값(`changes`)을 받아 턴 처리에 넘기고 형식이 맞지 않으면 받지 않는다 (미구현)
 - REQ-SOPNODE-031 IF 보류 중인 확인 카드가 없을 때 확인 카드 응답이 오면 THE SYSTEM SHALL 턴을 돌리지 않고 지금 대기를 그대로 둔다 (미구현)
 - REQ-SOPNODE-032 WHEN 확인 카드 대기를 EIA 상태 조회 · SSE · 알림 웹훅으로 내보내면 THE SYSTEM SHALL 대기 표면을 `ai_conversation` 으로 합치고 카드를 `pendingConfirmations` 로 함께 싣는다 (미구현)
-- REQ-SOPNODE-033 WHEN 버튼을 보낼 수 있는 채팅 채널이 확인 카드 대기를 받으면 THE SYSTEM SHALL 카드 내용과 확정 · 취소 버튼을 보내고 누른 버튼을 확인 카드 응답으로 바꿔 보낸다 (미구현)
+- REQ-SOPNODE-033 WHEN 버튼을 보낼 수 있는 채팅 채널이 확인 카드 대기를 받으면 THE SYSTEM SHALL 카드 내용과 확정 · 취소 버튼을 보내고 누른 버튼을 확인 카드 응답으로 바꿔 보낸다
 - REQ-SOPNODE-034 WHEN 고객이 확인 카드나 선택지 버튼으로 답하면 THE SYSTEM SHALL 고른 버튼의 문구를 `ai_user` 항목으로 대화 스레드에 남긴다 (미구현)
 - REQ-SOPNODE-035 WHEN 턴 결과가 선택 대기이면 THE SYSTEM SHALL 선택지를 `conversationConfig.pendingChoices` 에 실어 버튼으로 보이고 고객 메시지가 보여 준 선택지 문구 하나와 같으면 그 메시지를 구조화된 고르기 응답으로 넘긴다 (미구현)
 
@@ -227,7 +227,7 @@ flowchart TD
   - `engine-driver.interface.ts` 같은 트랜잭션 쓰기 계약 `LinkedTransactionWrite`
   - 대기 표면 `sop_confirmation`, park registry (미구현)
 - `codebase/backend/src/modules/external-interaction/` 외부 경로의 대기 표면 합치기 (미구현)
-- `codebase/backend/src/modules/chat-channel/providers/*` 확인 카드 · 선택지 버튼 (미구현)
+- `codebase/backend/src/modules/chat-channel/shared/sop-card.ts` 확인 카드 · 선택지 버튼
 - `codebase/packages/ai-end-reason/` `SopAgentEndReason`
 - `codebase/frontend/src/lib/stores/execution-store.ts` 대기 표면, 확인 카드 (미구현)
 - `codebase/frontend/src/components/editor/run-results/sop-trace/` 「절차 추적」 탭, `codebase/frontend/src/lib/stores/sop-trace-store.ts` 추적 이벤트, `codebase/frontend/src/lib/api/sop-trace.ts` 조회
