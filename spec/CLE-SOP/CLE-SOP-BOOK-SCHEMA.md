@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "d47d57cca69d11842bf22f1ed15f7e5c149a03f98e9c0ababecf0b1fc8c120b1"
-read_as: "approved_fallback"
-task: "CLE-T-CBCKNT"
+content_hash: "8fd40e7ac7e71dd4b62cf3e278a27ec93cffe7ad268acb5dd1df66de99140b2b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "efec20d66f71707bd84d672c62af94d39d0ac67f2be44aeddef19054c0d1de5c"
-etag: "sha256-b5c5070a4e03453617943d583b735f21f2498aef9d58042c9cb45e42c9bd9c5d"
+mirror_sha256: "26109b66ffa525373d9b79db9120499dcb74c11b5421d010b48b6fe9c3eb3ba0"
+etag: "sha256-776b5008af6b45bd03f348f33c7599cb4a0143d361b0974d7ff35907d4aa4a83"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ guides: []
 - 클래스 · 인스턴스 · 절차 ID 는 간선이 함께 가리키므로 하나의 ID 공간이다. 도구 계약 ID · 안내 문서 ID · 관계 이름은 각자 종류 안에서 유일하다.
 - `NONE` · `ASK` · `END` · `HUMAN` 은 예약어다. 클래스 · 인스턴스 · 절차 ID 로 쓰지 못한다. 턴 처리가 분류와 절차 선택의 특별한 후보로 쓴다.
 - 기본값이 있는 키를 빼면 저장할 때 기본값을 채운다. 기본값을 모두 채운 모양이 정규형이다. 초안 · 승인 버전 · 내보내기는 정규형이다.
-- 승인 때 개념(`label` · `description`), 진입 절차(`label` · `semanticCondition`), 안내 문서(`title` · `body`)의 임베딩을 계산한다([임베딩 저장](CLE-SOP-BOOK.md#임베딩-저장)). 이 필드를 고치면 다음 승인에서 다시 계산한다.
+- 승인 때 개념 · 진입 절차 · 안내 문서의 임베딩을 계산한다([임베딩 저장](CLE-SOP-BOOK.md#임베딩-저장)). 임베딩할 필드를 고치면 다음 승인에서 다시 계산한다.
 
 ## 개념 체계
 
@@ -117,7 +117,7 @@ guides: []
 | `next` | 절차 ID 배열 | `[]` | 이어지는 절차 |
 | `guides` | `{ inject, search }` | `{ inject: [] }` | 미리 넣을 안내 문서 ID(`inject`)와 안내 문서 검색(`search`). 아래 「안내 문서 넣기와 검색」 |
 
-`auto` 는 바로 실행하고 `confirm` 은 고객 확인 카드를 받은 뒤 실행한다. `approve` 는 고객이 확인해도 실행하지 않고 `approval_required` 사유로 처리를 넘긴다. clemvion 에는 승인 큐가 없기 때문이다. 수준 올림 · 확인 카드 · 처리 넘김의 동작과 `retries` · `onBusiness` 가 반응하는 에러 분류는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
+`auto` 는 바로 실행하고 `confirm` 은 고객 확인 카드를 받은 뒤 실행한다. `approve` 는 고객이 확인해도 실행하지 않고 `approval_required` 사유로 처리를 넘긴다. 수준 올림 · 확인 카드 · 처리 넘김의 동작과 `retries` · `onBusiness` 가 반응하는 에러 분류는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
 
 ### 안내 문서 넣기와 검색 (`guides`)
 
@@ -164,6 +164,7 @@ guides: []
 
 - 단계마다 붙는 값 출처 태그는 [값 출처와 검증](CLE-SOP-TURN-VALID.md)이 정한다.
 - 조회 단계 · action · 결과 확인 조회의 `params` 값은 필요한 값 이름이거나 `$principal.userId`(서버가 검증한 고객 ID)다.
+- `compose.from` 의 항목은 예약어 `conversation`(대화 기록)이거나 요청 건 값 이름이다. 값 이름 앞에 [조건식 변수](CLE-SOP-TURN-CASE.md#조건식-변수)처럼 `collected.` 를 붙여도 같은 값이다. 작성 단계는 `conversation` 이 없어도 대화 기록을 받고 요청 건에 없는 값은 재료에서 뺀다. 이름이 `conversation` 인 값은 `collected.conversation` 으로 적는다.
 
 ### 실행 (`action`)
 
@@ -217,7 +218,7 @@ guides: []
 - 입력 · 출력의 종류(`kind`)는 모두 단일 값이다. 목록은 `rows` 로만 돌려준다. 행은 실행 결과의 `output.rows` 에 실리므로 `output` 필드 이름으로 `rows` 를 쓰지 못한다([행 매핑](CLE-SOP-TOOL-STEPS.md#행-매핑)).
 - 역할: `requiredRoles` 와 안내 문서 `acl.roles` 에는 [역할](CLE-SOP-TOOL-OWNER.md#역할) 표의 이름을 쓴다. 1단계 범위의 principal 에는 `customer` 하나만 붙는다. 표에 없는 이름은 어떤 principal 과도 맞지 않아 승인 검증이 경고한다.
 
-`returns: guides` 계약에는 바인딩이 없다. 입력은 `query`(1자 이상)와 선택 입력 `topK`(1~10, 기본 3)다. `query` 가 1,000자를 넘어도 거절하지 않고 실행기가 앞 1,000자만 임베딩한다. 검색 규칙은 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다. 절차는 `guides.search.toolId` 로만 이 계약을 부른다.
+`returns: guides` 계약에는 바인딩이 없다. 입력은 `query`(1자 이상)와 선택 입력 `topK`(1~10, 기본 3)다. 검색 규칙은 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
 
 ## 바인딩
 
@@ -253,9 +254,8 @@ guides: []
 
 Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것은 JSON 값(배열 · 객체)으로 적는다. 그 JSON 값의 잎 값은 값 식이다. 예: `items: [{ order_item_code: $input.품목코드, quantity: $input.수량 }]`(아래 「예시」의 반품 요청).
 
-- 실행 때는 HTTP `params.body` 와 같은 규칙으로 푼다. 잎이 값이 없는 선택 입력이면 그 키를 뺀다. 배열 원소 안의 키도 같다.
-- 승인 검증은 잎 값이 올바른 값 식인지만 본다. 원소 안의 필드 이름과 형식은 operation 메타데이터에 없다. 그래서 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 operation 정의로 검사하고 그 실패는 [SOP 도구 실행기](CLE-SOP-TOOL.md)의 에러 분류를 따른다.
-- 배열 · 객체 입력에 JSON 배열 · 객체가 아닌 값을 적거나 스칼라 입력에 JSON 배열 · 객체를 적거나 잎 값이 올바른 값 식이 아니면 승인 검증 오류다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)).
+- 실행 때는 HTTP `params.body` 와 같은 규칙으로 푼다.
+- 승인 검증은 잎 값이 올바른 값 식인지와 값의 모양이 입력 종류와 맞는지만 보고 어기면 오류다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). 원소 안의 필드 이름과 형식은 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 operation 정의로 검사하고 그 실패는 [SOP 도구 실행기](CLE-SOP-TOOL.md)의 에러 분류를 따른다.
 
 ### 응답 경로
 
@@ -303,7 +303,7 @@ Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것�
 
 ### 예시
 
-주문 조회 · 반품 요청 · 상품 조회를 Cafe24 바인딩으로 적었다. 주문 조회는 응답 경로로 소유자를 확인하고 반품 요청은 주문 조회를 사전 조회로 불러 확인한다. 반품 요청의 품목 목록 `items` 는 「배열 · 객체 입력」대로 적고 사유 구분과 수거 신청은 계약 입력으로 받는다. 상품 조회는 고객을 가리지 않는다.
+주문 조회 · 반품 요청 · 상품 조회를 Cafe24 바인딩으로 적었다. 주문 조회는 응답 경로로, 반품 요청은 주문 조회를 사전 조회로 불러 소유자를 확인한다. 상품 조회는 고객을 가리지 않는다.
 
 ```yaml
 tools:
@@ -471,3 +471,14 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - 템플릿 `cafe24-cs-standard` 의 취소 · 반품 · 교환 요청에는 고객이 목록에서 고른 품목의 품목코드가 필요하다. 품목코드는 시스템 식별자라 LLM 에 보내지 않는다.
 - 행 규격은 처음부터 출력 필드 규격과 같은 모양이라 `internal` 을 적을 수 있었다. 그 뜻이 이 문서에 적혀 있지 않았다.
 - 다음 턴에 고를 때의 동작은 [값 출처와 검증 「내부용 필드를 고른 목록은 다음 턴에 조회를 다시 부른다」](CLE-SOP-TURN-VALID.md#내부용-필드를-고른-목록은-다음-턴에-조회를-다시-부른다)에 있다.
+
+### 작성 재료 이름은 조건식과 같은 꼴로 적는다
+
+결정일: 2026-12-13
+
+`compose.from` 항목의 꼴이 정해져 있지 않았다. 실행기가 항목을 요청 건 값 이름으로만 찾아서 템플릿 `cafe24-cs-standard` 의 사유 작성 단계(`collected.<X>사유구분`)에 사유 구분 값이 들어가지 않았다(NERV Task `CLE-T-MYGAXW`).
+
+- 조건식 변수가 `collected.<이름>` 꼴이다. 접두 없는 이름은 실행기가 지금까지 찾던 꼴이라 함께 받는다.
+- agent-demo 정의와 템플릿이 `conversation` · `collected.<이름>` 을 쓴다. 승인 버전은 컴파일 결과를 저장하므로 실행기가 접두를 떼야 이미 승인한 절차집도 고쳐진다.
+- 기각: 접두 없는 이름만 받고 템플릿을 고치는 안. 이미 저장한 절차집과 가져온 agent-demo 정의는 계속 재료를 잃는다.
+- 기각: 없는 이름을 승인 검증 오류로 막는 안. 재료만 빠질 뿐 실행은 되는데 지금 승인되는 절차집이 다음 승인에서 막힌다. 조건식의 없는 항목처럼 경고(`compose-unknown-source`)로 둔다.
