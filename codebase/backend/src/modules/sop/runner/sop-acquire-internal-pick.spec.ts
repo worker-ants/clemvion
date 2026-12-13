@@ -327,6 +327,10 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       source: 'api',
       internal: true,
     });
+    expect(modified.state.cases[0].values['품목코드']?.pickedRow).toEqual({
+      name: '양말',
+      qty: 2,
+    });
   });
 
   it('다음 턴에 보여 준 목록에서 고르면 같은 조회를 다시 불러 보이는 필드가 같은 원본 행에서 읽는다', async () => {
