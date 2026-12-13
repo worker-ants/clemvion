@@ -197,6 +197,38 @@ describe('toChatChannelEvent — execution.waiting_for_input emit→EIA shape', 
     });
   });
 
+  // CLE-IX-TYPES 「서버 안 소비자: 채팅 채널」: 채팅 채널은 대기 표면 5값을 합치지 않고 받는다.
+  // sop_confirmation 을 버리면 SOP 확인 카드가 채널에 나가지 않는다(NERV Task CLE-T-E1J87C).
+  it('sop_confirmation emit → nested 그대로, 카드 · 선택지는 context.conversationConfig 에 남는다', () => {
+    const conversationConfig = {
+      pendingConfirmations: [{ caseId: 'c1', actionId: 'a1', version: 2 }],
+      pendingChoices: [
+        { caseId: 'c2', options: [{ procedureId: 'p1', label: '환불' }] },
+      ],
+    };
+    const event: ExecutionChannelEvent = {
+      ...baseEnvelope,
+      payload: {
+        ...baseRouting,
+        status: 'waiting_for_input',
+        waitingNodeId: 'node-sop',
+        waitingNodeType: 'sop_agent',
+        interactionType: 'sop_confirmation',
+        conversationThread: { messages: [] },
+        nodeOutput: { conversationConfig },
+      },
+    };
+    const eia = toChatChannelEvent(event);
+    expect(eia).not.toBeNull();
+    if (eia?.type !== 'execution.waiting_for_input') throw new Error();
+    expect(eia.node).toEqual({
+      id: 'node-sop',
+      type: 'sop_agent',
+      interactionType: 'sop_confirmation',
+    });
+    expect(eia.context.conversationConfig).toEqual(conversationConfig);
+  });
+
   it('missing triggerId or workflowId → null (base contract)', () => {
     const event: ExecutionChannelEvent = {
       ...baseEnvelope,

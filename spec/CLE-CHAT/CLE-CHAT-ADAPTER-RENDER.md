@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "7c56232086eeb30b24a523faa55daec6a57c0023ac1a249468300b67dc6f5100"
-read_as: "approved_fallback"
-task: "CLE-T-B4VSS9"
+content_hash: "546041c22224a505fa074688401751946ba77a4e0f7e51d18abf28bd70b468aa"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "51e13c4087f1636153057011e002d741912102a7a48231c267f6d72fb8e8a025"
-etag: "sha256-437399bc9721680ad5fb5c558d016cebd64ca21e8c210ea10babf911f2730dbd"
+mirror_sha256: "3f24a6540490a05d7faecf7e451fc970938313b339be6e74c00de91ba32ca368"
+etag: "sha256-985bb82550a60617b56a9fcc37477dd73b1e5423bd154439b838b76b877ea62c"
 ---
 ## 개요
 
@@ -28,13 +28,14 @@ etag: "sha256-437399bc9721680ad5fb5c558d016cebd64ca21e8c210ea10babf911f2730dbd"
 |---|---|---|
 | `execution.waiting_for_input`(form) | `formConfig.fields[]` | 폼 모드 분기([Form 입력 흐름](CLE-CHAT-ADAPTER-FORM.md#form-입력-흐름)). 네이티브 모달이면 `form_modal` 1건(양식 열기 버튼) → 클릭 때 모달을 열고 → 제출 때 `form_submission` 을 한 번에 모아 → EIA `submit_form` 한 번 호출. 다단계 질문이면 첫 필드 `form_prompt` 1건, 이후 답할 때마다 다음 필드 |
 | `execution.waiting_for_input`(buttons) | `buttonConfig.buttons[]`, `buttonConfig.nodeOutput` | `buttons` 1건. 노드가 시각형(carousel·table·chart)이면 그 앞에 시각 메시지를 붙인다. `uiMapping.visualNode`(`text`·`photo`·`auto`, 기본 `auto`)에 따라 나누고, 1차 범위는 프로바이더별 텍스트 fallback, 후속 범위는 SSR PNG 다. 1차 범위에서 `photo` 를 고르면 텍스트로 대신 보내고 warning 로그를 남기며 채널 건강도는 바꾸지 않는다. 버튼 달린 Template 의 처리는 [미결 사항](CLE-CHAT-ADAPTER.md#미결-사항) 참조 |
-| `execution.waiting_for_input`(ai_conversation) | 없음 | 빈 배열(조용히 넘김). 이유는 R-CCA-6 |
+| `execution.waiting_for_input`(ai_conversation) | `conversationConfig.pendingChoices?` | `pendingChoices` 가 없으면 빈 배열(R-CCA-6). 있으면 요청 건마다 `buttons` 1건([선택지](CLE-CHAT-ADAPTER.md#선택지)) |
 | `execution.waiting_for_input`(ai_form_render) | 없음 | `ai_conversation` 과 같이 빈 배열. 채팅 채널의 인라인 폼 처리는 후속 범위다 |
+| `execution.waiting_for_input`(sop_confirmation) | `conversationConfig.{pendingConfirmations[], pendingChoices?}` | 카드마다 `buttons` 1건(카드 문구와 확정 · 취소 버튼. [확인 카드](CLE-CHAT-ADAPTER.md#확인-카드)). 카드 뒤의 `pendingChoices` 는 `ai_conversation` 행과 같다 |
 | `execution.ai_message` | `message`(필수), `presentations?[]` | `text` 1건 이상(나눠 보낼 수 있다). `presentations` 가 있으면 표시물마다 1차 범위의 텍스트 fallback 으로 렌더해 텍스트 뒤에 하나씩 `await` 하며 보낸다(`Promise.all` 금지, rate limit 과 표시 순서). 표시 전용 네 가지(`carousel`·`table`·`chart`·`template`)는 시각형 fallback 을 다시 쓴다. `render_form`(`type === 'form'`)은 필드 목록과 답변 안내를 담은 1차 범위의 임시 텍스트다(R-CCA-13). `message` 와 `template` 표시물은 [멘션 무력화](#멘션-무력화) 규칙으로 보낸다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 와 [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) |
 | `execution.completed` | 없음(`status` 만) | `text` 1건. `languageHints.executionCompleted` |
-| `execution.failed` | `error.code`, `error.details.statusCode`(다른 필드 금지) | `text` 1건. [실행 실패 안내 분류](#실행-실패-안내-분류) 결과 `(key, placeholders)` 로 `languageHints[key]` 를 찾고 자리표시자를 채운다. 시스템 의무는 [채팅 채널](CLE-CHAT-CORE.md) 이 정한다 |
+| `execution.failed` | `error.code`, `error.details.statusCode`(다른 필드 금지) | `text` 1건. [실행 실패 안내 분류](#실행-실패-안내-분류) 결과로 문구를 채운다. 시스템 의무는 [채팅 채널](CLE-CHAT-CORE.md) 이 정한다 |
 | `execution.cancelled` | `cancelledBy`, `error?.code` | `text` 1건. `error.code` 가 `RESUME_*` 접두 코드면 무엇이든(재개 실패 시스템 취소, [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) 대화 세션 만료 안내 `languageHints.sessionExpired` 를 보내고, 그 밖은 일반 취소 안내를 보낸다. 이 안내 범위(`RESUME_*` 전부)의 기준은 이 규약이다 |
-| `execution.node.completed`(내부, 표시 전용 Presentation 만) | `node.type ∈ {template, carousel, table, chart}`, `output` | `template` 은 `output.output.rendered` 를 `text` 1건으로 보낸다([멘션 무력화](#멘션-무력화)). 실제 `extractRendered` 는 `rendered` → `payload.rendered` → `output.rendered` 를 훑어 옛 평평한 모양도 받는다. `carousel`·`table`·`chart` 는 시각형 텍스트 fallback(`renderCarouselFallback`·`renderTableFallback`·`renderChartFallback`)을 그대로 쓴다. 버튼 있는(블로킹) 경우는 버튼 입력 대기 행이 처리하므로 미리 거른다. Form 노드는 늘 블로킹이라 대상이 아니다 |
+| `execution.node.completed`(내부, 표시 전용 Presentation 만) | `node.type ∈ {template, carousel, table, chart}`, `output` | `template` 은 `output.output.rendered` 를 `text` 1건으로 보낸다([멘션 무력화](#멘션-무력화)). 실제 `extractRendered` 는 `rendered` → `payload.rendered` → `output.rendered` 를 훑어 옛 평평한 모양도 받는다. `carousel`·`table`·`chart` 는 시각형 텍스트 fallback(`renderCarouselFallback`·`renderTableFallback`·`renderChartFallback`)을 그대로 쓴다. 버튼 있는(블로킹) 경우와 Form 노드는 대상이 아니다(R-CCA-7 (d) · (e)) |
 
 ### 시각형 렌더 입력
 
@@ -53,11 +54,11 @@ etag: "sha256-437399bc9721680ad5fb5c558d016cebd64ca21e8c210ea10babf911f2730dbd"
 
 ### 멘션 무력화
 
-Template 본문(`execution.node.completed` 의 `template`, `execution.ai_message.presentations[]` 의 `template`)과 `execution.ai_message` 의 `message` 에는 `{{ }}` 표현식이나 LLM 응답을 거쳐 사용자 입력이 섞일 수 있다. 채널 어댑터는 이 두 본문을 보낼 때 채널 전체 멘션과 사용자 멘션의 알림이 울리지 않게 한다. 워크플로우 작성자가 일부러 넣은 멘션도 알림이 가지 않는다. 방법은 프로바이더마다 다르다.
+Template 본문(`execution.node.completed` 의 `template`, `execution.ai_message.presentations[]` 의 `template`)과 `execution.ai_message` 의 `message` 에는 `{{ }}` 표현식이나 LLM 응답을 거쳐 사용자 입력이 섞일 수 있다. 채널 어댑터는 이 두 본문을 보낼 때 채널 전체 멘션과 사용자 멘션의 알림이 울리지 않게 한다. 워크플로우 작성자가 일부러 넣은 멘션도 알림이 가지 않는다. SOP 확인 카드 문구도 고객 대화 값이 섞이므로 같은 규칙으로 보낸다([확인 카드](CLE-CHAT-ADAPTER.md#확인-카드)). 방법은 프로바이더마다 다르다.
 
 - **Telegram**: 지금처럼 MarkdownV2 예약 문자를 escape 해 보낸다([Telegram 어댑터](CLE-CHAT-TELEGRAM.md)).
-- **Slack**: `&` · `<` · `>` 를 escape 한다. `<!channel>` · `<!here>` · `<@U…>` 멘션과 `<url|라벨>` 링크 문법이 글자 그대로 보인다. 맨 URL 자동 링크와 `*굵게*` 같은 서식은 그대로 된다([Slack 어댑터 — Web API 와 노드 UI 매핑 「멘션 무력화」](CLE-CHAT-SLACK-OUTBOUND.md#멘션-무력화)).
-- **Discord**: escape 하지 않고 모든 발송에 `allowed_mentions: {"parse": []}` 를 붙인다. 글자는 그대로 보이고 `@everyone` · `@here` · 사용자 · 역할 멘션의 알림만 가지 않는다([Discord 어댑터 — API 호출과 UI 매핑 「멘션 무력화」](CLE-CHAT-DISCORD-API.md#멘션-무력화)).
+- **Slack**: `&` · `<` · `>` 를 escape 해 멘션과 `<url|라벨>` 링크 문법이 글자 그대로 보인다. 서식과 맨 URL 자동 링크는 그대로다([Slack 어댑터 — Web API 와 노드 UI 매핑 「멘션 무력화」](CLE-CHAT-SLACK-OUTBOUND.md#멘션-무력화)).
+- **Discord**: escape 하지 않고 모든 발송에 `allowed_mentions: {"parse": []}` 를 붙여 알림만 막는다([Discord 어댑터 — API 호출과 UI 매핑 「멘션 무력화」](CLE-CHAT-DISCORD-API.md#멘션-무력화)).
 
 escape 하는 프로바이더는 escape 한 뒤에 [긴 본문 나누기](#긴-본문-나누기) 규칙으로 나눈다.
 
@@ -67,7 +68,7 @@ escape 하는 프로바이더는 escape 한 뒤에 [긴 본문 나누기](#긴-�
 
 | 프로바이더 | 조각 한도 | 자르는 자리 | 접미사 |
 |---|---|---|---|
-| Slack | 3500자 | `findChunkEnd`. 그 자리가 escape 엔티티(`&amp;` 등) 가운데면 엔티티 앞 | 한도 밖. 메시지는 4000자 안 |
+| Slack | 3500자(SOP 확인 카드 문구는 3000자) | `findChunkEnd`. 그 자리가 escape 엔티티(`&amp;` 등) 가운데면 엔티티 앞 | 한도 밖. 메시지는 4000자 안 |
 | Discord | 2000 − 15자 | `findChunkEnd` | 한도 안 |
 | Telegram | 4096 − 17자 | 한도 자리에서 뒤로 80자 안의 공백 · 줄바꿈 앞. 없으면 한도 자리. 바로 앞 글자가 `\` 면 한 칸 앞 | 한도 안 |
 
@@ -120,10 +121,10 @@ function classifyExecutionFailure(event: Extract<EiaEvent, { type: "execution.fa
 | `WORKER_HEARTBEAT_TIMEOUT` | 분류 미정([미결 사항](CLE-CHAT-ADAPTER.md#미결-사항)) | 현재는 아래 행과 같이 `executionFailedInternal` | `{}`(백엔드 `warn` 로그) |
 | 그 밖의 모든 code(`error.code === null` 포함) | 알 수 없음 | `executionFailedInternal` | `{}`(백엔드 `warn` 로그. 요구사항은 [채팅 채널 「실행 실패 안내」](CLE-CHAT-CORE.md#실행-실패-안내)) |
 
-- **실행 엔진이 코드로 내지 않는 이름**: 표에 두지 않는다. 들어오면 마지막 행대로 `executionFailedInternal` 이고 `warn` 로그를 남긴다. HTTP Request 노드는 timeout 을 `HTTP_TRANSPORT_FAILED` 로 낸다. LLM 타임아웃은 `LLM_CALL_FAILED` 나 `ERROR_PORT_FALLBACK` 행으로 안내된다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md). 경로별 결과는 [AI 노드 공통 「LLM 호출 경로별 타임아웃」](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)). 결정 근거는 [에러 코드 카탈로그 — 워크플로우 실행](../CLE-API/CLE-API-ERRCODES-EXEC.md#rationale) 의 Rationale 에 있다(NERV Task `CLE-T-P0W82J`).
-- **timeout 행의 층 구분**: 입력은 엔진 수준의 `execution.failed.error.code` 다. Code 노드 스크립트가 시간을 넘기면 엔진은 `EXECUTION_TIMEOUT` 을 발행한다. 노드 출력 층의 `output.error.code` 는 같은 상황을 `CODE_TIMEOUT` 으로 정규화하며, 이 토큰이 EIA 페이로드로 오는 경우까지 방어적으로 함께 매핑한다(두 층의 구분 기준은 에러 코드 카탈로그). `EXECUTION_TIME_LIMIT_EXCEEDED` 는 엔진 누적 실행 시간 초과로 다른 코드다. 세 코드 모두 `executionFailedTimeout` 으로 모이므로 사용자 영향은 같다.
+- **실행 엔진이 코드로 내지 않는 이름**: 표에 두지 않는다. 들어오면 마지막 행대로 안내한다. HTTP Request 노드는 timeout 을 `HTTP_TRANSPORT_FAILED` 로 낸다. LLM 타임아웃은 `LLM_CALL_FAILED` 나 `ERROR_PORT_FALLBACK` 행으로 안내된다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md). 경로별 결과는 [AI 노드 공통 「LLM 호출 경로별 타임아웃」](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)). 근거는 [에러 코드 카탈로그 — 워크플로우 실행](../CLE-API/CLE-API-ERRCODES-EXEC.md#rationale) 과 이 문서 Rationale 에 있다.
+- **timeout 행의 층 구분**: 입력은 엔진 수준의 `execution.failed.error.code` 다. Code 노드 스크립트 시간 초과를 엔진은 `EXECUTION_TIMEOUT` 으로, 노드 출력 층(`output.error.code`)은 `CODE_TIMEOUT` 으로 낸다(구분 기준은 에러 코드 카탈로그). `CODE_TIMEOUT` 이 EIA 페이로드로 오는 경우까지 방어적으로 함께 매핑한다. 세 코드 모두 `executionFailedTimeout` 이라 사용자 영향은 같다.
 - **`statusCode` 생략**: `details.statusCode` 가 없거나 정수가 아니면 4xx·5xx 분기는 `error.code` 만으로 정한다(HTTP Request 노드 핸들러는 두 값을 일관되게 넣는다고 가정한다). 자리표시자가 빠지면 채널 어댑터는 `{statusCode}` 를 `"?"` 로 바꾸거나 `({statusCode})` 괄호 구간을 통째로 지운다(채널 어댑터 재량). 사용자 영향은 거의 없다.
-- **위치**: `codebase/backend/src/modules/chat-channel/shared/execution-failure-classifier.ts` 한 파일이다. 채널 어댑터는 부르기만 하고 프로바이더별 분기는 없다.
+- **위치**: `codebase/backend/src/modules/chat-channel/shared/execution-failure-classifier.ts` 한 파일이다.
 - **locale**: 함수는 `key` 만 정한다. locale 별 기본 문구 조회는 채널 어댑터 책임이고 순서는 `languageHints[key]` → `languageLocale` 기본값 → `ko` 다([채팅 채널 데이터와 흐름](CLE-CHAT-DATA.md) 의 기본 문구 표).
 
 ## Rationale
@@ -142,6 +143,8 @@ function classifyExecutionFailure(event: Extract<EiaEvent, { type: "execution.fa
 - (a) 정상 AI 에이전트 노드는 첫 턴에 `ai_message` 를 내고 입력 대기에 들어간다. `ai_message` 없이 입력 대기 이벤트만 오는 경우는 정상 흐름이 아니고, 생기더라도 사용자가 바로 텍스트를 입력하면 된다.
 - (b) 메신저에서는 텍스트 입력이 기본 프롬프트라 "메시지를 보내 주세요" 같은 안내는 소음이다.
 - (c) 버튼·폼 입력 대기는 영향이 없다. 인라인 키보드와 폼 질문은 AI 응답과 다른 자원이라 그대로 보낸다.
+
+SOP 에이전트 노드의 확인 카드(`sop_confirmation` 대기)와 선택지(`pendingChoices`)는 빈 배열의 예외다(2026-12-03). 둘 다 `ai_message` 에 실리지 않는 조작 요소라 (c) 의 버튼 · 폼과 같다. 응답 문장은 이때도 다시 보내지 않는다([R-CCA-18](CLE-CHAT-ADAPTER.md#r-cca-18-sop-카드-응답은-렌더한-카드의-키를-콜백-데이터에-싣는다)).
 
 ### R-CCA-7 renderNode 시그니처를 union 으로 넓혀 내부 이벤트를 받는다
 

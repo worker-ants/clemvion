@@ -241,6 +241,7 @@ export const triggers = {
     languageHints: "안내 메시지 i18n (languageHints)",
     languageHintsHelp:
       "봇이 보내는 자체 안내 메시지 키 — groupChatRefusal / executionStarted / executionRestarted / executionCompleted / executionStillRunning / help / formOpenLabel / sessionExpired / surfaceMismatch / commandReceived / noActiveExecution. " +
+      "SOP 확인 카드 · 선택지 9 키: sopConfirmLabel / sopCancelLabel / sopApprovalNotice / sopNoSummary / sopAiGeneratedMark / sopNeedsCheckMark / sopChoicePrompt / sopConfirmUnavailable / sopSelectedPrefix. " +
       "실행 실패 안내(CCH-ERR-*) 6 키: executionFailedThirdParty4xx / executionFailedThirdParty5xx / executionFailedThirdParty / executionFailedTimeout / executionFailedRateLimit / executionFailedInternal. " +
       "CCH-ERR-* 키에서 허용되는 placeholder: {statusCode} 1종.",
     health: "채널 건강도",

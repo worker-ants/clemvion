@@ -251,6 +251,7 @@ function parseInteractivity(
       | Array<{
           action_id?: string;
           value?: string;
+          text?: { text?: unknown };
           selected_option?: { value?: string };
         }>
       | undefined;
@@ -274,6 +275,14 @@ function parseInteractivity(
     // §4.2 — response_url 은 비동기 갱신용. ackInteraction 이 replace_original POST 에 사용.
     const responseUrl =
       typeof parsed.response_url === 'string' ? parsed.response_url : undefined;
+    // SOP 카드 · 선택지 클릭 뒤 ackInteraction 이 원본 블록에서 actions 블록만 고쳐 쓴다
+    // (CLE-CHAT-ADAPTER-TYPES 「ChannelUpdate」 messageBlocks · clickedLabel).
+    const message = parsed.message as { blocks?: unknown } | undefined;
+    const messageBlocks = Array.isArray(message?.blocks)
+      ? (message.blocks as unknown[])
+      : undefined;
+    const clickedLabel =
+      typeof a0.text?.text === 'string' ? a0.text.text : undefined;
     return {
       conversationKey: channelId,
       channelUserKey: userId,
@@ -281,6 +290,8 @@ function parseInteractivity(
       idempotencyKey: triggerId,
       receivedAt,
       ...(responseUrl ? { responseUrl } : {}),
+      ...(messageBlocks ? { messageBlocks } : {}),
+      ...(clickedLabel !== undefined ? { clickedLabel } : {}),
     };
   }
 

@@ -2,21 +2,21 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "0f9f1961bc06396c8f0adf86b3d5a5c68270da6a2d79adac06a66faf3b185b54"
-read_as: "approved_fallback"
-task: "CLE-T-NVSCA6"
+content_hash: "a5402fabaae2cd9f043226bf8a969bc779977b493896089795b6a68284443b58"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "b3cd6e22db846ac92c0d2deb4a9a46b66aafcaca08f67422b924ad45ef326ff1"
-etag: "sha256-ee0d94353a059256b678ba6f9293731da7e51860ad0db0d529265cbfc651d3a6"
+mirror_sha256: "e3c9fa0592536004cc7c04aa61b4a6ea7256a256e5f3c211b42b94350a0d3a20"
+etag: "sha256-61b2e5569ed518ddc1593a6f5403a013ec225b2826d75b1477fea401fdaf2d17"
 ---
-> 구현 상태: 부분 구현 (채팅 채널의 `sop_confirmation` 수신과 웹채팅의 확인 카드 처리는 미구현) · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (웹채팅의 확인 카드 처리는 미구현) · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-ee0d94353a059256b678ba6f9293731da7e51860ad0db0d529265cbfc651d3a6"
 
 ### 엔진 다섯 값과 외부 세 값
 
-`WaitingInteractionType` 은 엔진 내부의 다섯 값이다. EIA HTTP 쪽은 계약상 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 에 합쳐 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다([EIA 알림 웹훅](CLE-EIA-NOTIFY.md), [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)). 채팅 채널은 서버 안 소비자라 합치지 않고 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 현재 구현은 네 값만 받고 `sop_confirmation` 대기 이벤트를 버린다. 외부 경로(상태 조회·SSE·알림 웹훅)에서 실제로 어디서 합치는지와 `ai_form_render` 가 외부에서 어떻게 보이는지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
+`WaitingInteractionType` 은 엔진 내부의 다섯 값이다. EIA HTTP 쪽은 계약상 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 에 합쳐 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다([EIA 알림 웹훅](CLE-EIA-NOTIFY.md), [웹채팅 구조](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)). 채팅 채널은 서버 안 소비자라 합치지 않고 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로(상태 조회·SSE·알림 웹훅)에서 실제로 어디서 합치는지와 `ai_form_render` 가 외부에서 어떻게 보이는지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
 
 `sop_confirmation` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 확인 카드를 보이고 기다리는 상태다. `ai_form_render` 처럼 `ai_conversation` 의 하위 상태이고 카드는 `conversationConfig.pendingConfirmations` 에 싣는다. 같은 노드의 선택지는 표면을 바꾸지 않고 `conversationConfig.pendingChoices` 에 싣는다. 카드가 없으면 `ai_conversation`, 카드와 함께 있으면 `sop_confirmation` 대기에 실린다([실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드)).
 
@@ -87,15 +87,15 @@ etag: "sha256-ee0d94353a059256b678ba6f9293731da7e51860ad0db0d529265cbfc651d3a6"
 
 ### 서버 안 소비자: 채팅 채널
 
-채팅 채널 디스패처는 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 으로 합치지 않고 다섯 값을 그대로 어댑터에 넘긴다. 현재 구현(`chat-channel/types.ts` union · 디스패처 판정)은 네 값만 받아 `sop_confirmation` 대기 이벤트를 버린다. `sop_confirmation` 수신은 NERV Task `CLE-T-E1J87C` 에서 더한다. 채팅 채널에서 두 값은 `ai_conversation` 의 하위 상태로 같은 경로를 탄다. 이벤트 타입과 렌더 규칙의 기준은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 이다. 값별 분기 위치는 다음과 같다(현재 구현).
+채팅 채널 디스패처는 `ai_form_render` · `sop_confirmation` 을 `ai_conversation` 으로 합치지 않고 다섯 값을 그대로 어댑터에 넘긴다. 채팅 채널에서 두 값은 `ai_conversation` 의 하위 상태로 같은 경로를 탄다. 이벤트 타입과 렌더 규칙의 기준은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 이다. 값별 분기 위치는 다음과 같다(현재 구현).
 
 | 위치 | 하는 일 |
 |---|---|
-| `codebase/backend/src/modules/chat-channel/types.ts` | 현재 구현은 `waiting_for_input` 이벤트의 `interactionType` 을 네 값 union 으로 선언한다(`sop_confirmation` 없음) |
-| `codebase/backend/src/modules/chat-channel/chat-channel.dispatcher.ts` | 현재 구현은 wire 의 `interactionType` 이 네 값 가운데 하나면 그대로 싣고, 아니면 이벤트를 버린다. `sop_confirmation` 대기도 버린다 |
-| `providers/telegram/telegram-message.renderer.ts`, `providers/slack/slack-message.renderer.ts`, `providers/discord/discord-message.renderer.ts` | `ai_conversation`·`ai_form_render` 대기는 빈 배열로 조용히 넘기고 `form`·`buttons` 만 메시지로 바꾼다 |
+| `codebase/backend/src/modules/chat-channel/types.ts` | 대기 표면 다섯 값의 정본 배열 `CHAT_CHANNEL_WAITING_INTERACTION_TYPES` 와 그 union `ChatChannelWaitingInteractionType` 을 두고 `waiting_for_input` 이벤트의 `interactionType` 에 쓴다 |
+| `codebase/backend/src/modules/chat-channel/chat-channel.dispatcher.ts` | wire 의 `interactionType` 이 다섯 값 가운데 하나면 그대로 싣고, 아니면 이벤트를 버린다(`CHAT_CHANNEL_WAITING_INTERACTION_TYPES`) |
+| `providers/telegram/telegram-message.renderer.ts`, `providers/slack/slack-message.renderer.ts`, `providers/discord/discord-message.renderer.ts` | `sop_confirmation` 대기는 카드 문구와 확정 · 취소 버튼(선택지가 있으면 그 뒤에 선택지 버튼)으로, `ai_conversation` 대기는 `pendingChoices` 가 있으면 선택지 버튼으로 바꾸고 없으면 빈 배열로 넘긴다. `ai_form_render` 대기는 빈 배열이다. `form`·`buttons` 는 메시지로 바꾼다 |
 
-SOP 에이전트 노드를 들이면 세 위치에 `sop_confirmation` 을 더한다. 렌더러는 `sop_confirmation` 대기를 카드 문구와 확정 · 취소 버튼으로, `ai_conversation` 대기의 `pendingChoices` 를 선택지 버튼으로 바꾼다. 이 위치들은 백엔드라 프런트엔드 AST 가드(`REGISTRY_SITES`)가 덮지 않는다. 새 대기 표면 값을 더할 때 함께 점검한다.
+이 위치들은 백엔드라 프런트엔드 AST 가드(`REGISTRY_SITES`)가 덮지 않는다. 새 대기 표면 값을 더할 때 함께 점검한다.
 
 ### 재개 턴 라우팅
 
@@ -161,7 +161,7 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 
 ## 미결 사항
 
-- **`ai_form_render` 가 외부 경로에서 어떻게 보이는가**: 원문은 네 값 → 세 값 합침을 채팅 채널 디스패처와 EIA 응답 DTO(`execution-status-response.dto.ts`) 계층의 책임이라 적었다. 채팅 채널 쪽은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 에 맞춰 값을 합치지 않고 그대로 받는 서버 안 소비자로 바로잡았다. 현재 구현이 받는 값은 `sop_confirmation` 을 뺀 네 값이다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로는 계약과 구현이 어긋난다. [EIA 알림 웹훅](CLE-EIA-NOTIFY.md) 과 [EIA 수신 API와 SSE](CLE-EIA-INBOUND.md) 는 계약상 외부 `interactionType` 을 세 값으로 적는다. 현재 구현은 경로마다 다르다(코드 확인). (1) 상태 조회(`interaction.service.ts` 의 `getStatus`)는 `ai_form_render` 를 `ai_conversation` 으로 합치지 않고 `null` 로 바꿔 `currentNode.interactionType` 과 `context` 가 `null` 이 된다. (2) SSE 어댑터(`sse-adapter.service.ts`)와 알림 발송(`notification-fanout.service.ts`)은 `toExternalWaitingEvent` 로 `sop_confirmation` 만 `ai_conversation` 으로 합친 사본을 내보낸다. `ai_form_render` 는 바꾸지 않으므로 `interactionType: 'ai_form_render'` 가 그대로 나간다. `external-interaction` 모듈의 합치는 코드(`external-interaction-type.ts`)는 `sop_confirmation` 만 다룬다. `ai_form_render` 를 합치는 코드는 없다. 외부 경로마다 `ai_form_render` 를 `ai_conversation` 으로 합칠지, 네 값을 외부 계약으로 올릴지 결정 필요.
+- **`ai_form_render` 가 외부 경로에서 어떻게 보이는가**: 원문은 네 값 → 세 값 합침을 채팅 채널 디스패처와 EIA 응답 DTO(`execution-status-response.dto.ts`) 계층의 책임이라 적었다. 채팅 채널 쪽은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) 에 맞춰 값을 합치지 않고 그대로 받는 서버 안 소비자로 바로잡았다. 현재 구현도 다섯 값을 그대로 받는다([서버 안 소비자: 채팅 채널](#서버-안-소비자-채팅-채널)). 외부 경로는 계약과 구현이 어긋난다. [EIA 알림 웹훅](CLE-EIA-NOTIFY.md) 과 [EIA 수신 API와 SSE](CLE-EIA-INBOUND.md) 는 계약상 외부 `interactionType` 을 세 값으로 적는다. 현재 구현은 경로마다 다르다(코드 확인). (1) 상태 조회(`interaction.service.ts` 의 `getStatus`)는 `ai_form_render` 를 `ai_conversation` 으로 합치지 않고 `null` 로 바꿔 `currentNode.interactionType` 과 `context` 가 `null` 이 된다. (2) SSE 어댑터(`sse-adapter.service.ts`)와 알림 발송(`notification-fanout.service.ts`)은 `toExternalWaitingEvent` 로 `sop_confirmation` 만 `ai_conversation` 으로 합친 사본을 내보낸다. `ai_form_render` 는 바꾸지 않으므로 `interactionType: 'ai_form_render'` 가 그대로 나간다. `external-interaction` 모듈의 합치는 코드(`external-interaction-type.ts`)는 `sop_confirmation` 만 다룬다. `ai_form_render` 를 합치는 코드는 없다. 외부 경로마다 `ai_form_render` 를 `ai_conversation` 으로 합칠지, 네 값을 외부 계약으로 올릴지 결정 필요.
 - **`sop_confirmation` 은 이 결정을 기다리지 않는다**: 웹채팅이 확인 카드를 받아야 하므로 외부 세 경로 모두에서 `ai_conversation` 으로 합치고 카드와 선택지를 `nodeOutput.conversationConfig` 의 `pendingConfirmations` · `pendingChoices` 로 싣는다([실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)). 상태 조회에서는 그 위치가 `context.nodeOutput.conversationConfig.pendingConfirmations` · `pendingChoices` 다. 합치는 코드는 `external-interaction-type.ts` 에 있다. 지금은 `sop_confirmation` 만 합친다. `ai_form_render` 도 같은 자리에서 합칠 수 있다.
 
 ## 구현 위치

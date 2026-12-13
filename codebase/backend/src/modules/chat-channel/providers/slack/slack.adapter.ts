@@ -20,10 +20,12 @@ import {
   GROUP_CHAT_REFUSAL_DEFAULT,
   pickLocaleDefault,
   readLanguageHintOverride,
+  resolveSopText,
   resolveCommandReceivedMessage,
   SLASH_HELP_DEFAULTS,
 } from '../../shared/language-hint-defaults';
 import { SlackClient } from './slack-client';
+import { isSopCallbackData } from '../../shared/sop-card';
 import { renderSlackEvent, escapeSlackMrkdwn } from './slack-message.renderer';
 import {
   extractSlackChallenge,
@@ -278,6 +280,11 @@ export class SlackAdapter implements NativeFormAdapter {
    * 를 HooksService 가 응답에 싣는다. 본 함수는 비동기 후속 갱신: button_callback 의 response_url 로 replace_original POST
    * 하여 메시지를 "선택 완료" 로 갱신한다 (1시간 유효, response_url 자체가 인증된 URL —
    * botToken 불필요). responseUrl 부재 / button 외 command 면 noop.
+   *
+   * SOP 확인 카드 · 선택지 버튼(`sc:` · `sp:`)은 예외다. 카드 문구(`section` 블록)를 남기고 `actions` 블록만
+   * `<sopSelectedPrefix> <누른 버튼 글자>` 한 줄의 `context` 블록으로 바꾼다
+   * ([Slack 어댑터 — 발송 「SOP 확인 카드와 선택지」](CLE-CHAT-SLACK-OUTBOUND#sop-확인-카드와-선택지)).
+   * 원본 블록(`messageBlocks`)이 없으면 카드 문구를 지우지 않도록 고쳐 쓰지 않는다.
    */
   async ackInteraction(
     update: ChannelUpdate,
@@ -286,16 +293,32 @@ export class SlackAdapter implements NativeFormAdapter {
     if (!update.responseUrl || update.command.kind !== 'button_callback') {
       return;
     }
+    let payload: Record<string, unknown>;
+    if (isSopCallbackData(update.command.callbackData)) {
+      if (!Array.isArray(update.messageBlocks)) return;
+      const selected = `${resolveSopText(
+        'sopSelectedPrefix',
+        config.languageHints,
+        config.languageLocale,
+      )} ${update.clickedLabel ?? ''}`.trim();
+      payload = {
+        replace_original: true,
+        text: selected,
+        blocks: replaceSopActionsBlocks(update.messageBlocks, selected),
+      };
+    } else {
+      payload = {
+        replace_original: true,
+        text:
+          readLanguageHintOverride(config.languageHints, 'selectionDone') ??
+          '선택 완료',
+      };
+    }
     try {
       await fetch(update.responseUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          replace_original: true,
-          text:
-            readLanguageHintOverride(config.languageHints, 'selectionDone') ??
-            '선택 완료',
-        }),
+        body: JSON.stringify(payload),
       });
     } catch (err) {
       this.logger.warn(
@@ -510,32 +533,83 @@ function hashStringToInt(s: string): number {
   return Math.abs(h);
 }
 
-/** Slack Block Kit actions block 으로 ChannelButton[] 변환 (Spec §5.2). */
+/** Slack `actions` 블록 하나에 넣을 수 있는 요소 수. */
+const SLACK_ACTIONS_BLOCK_ELEMENT_LIMIT = 25;
+
+/**
+ * Slack Block Kit actions block 으로 ChannelButton[] 변환 (Spec §5.2). Presentation 버튼은 25개까지
+ * 넣는다. SOP 선택지 버튼(`sp:` · `sc:`)은 25개를 넘으면 다음 `actions` 블록으로 잇는다
+ * ([Slack 어댑터 — 발송 「SOP 확인 카드와 선택지」](CLE-CHAT-SLACK-OUTBOUND#sop-확인-카드와-선택지)).
+ */
 function buildActionsBlocks(text: string, buttons: ChannelButton[]): unknown[] {
-  return [
+  const elements = buttons.map((b) => {
+    if (b.type === 'link' && b.url) {
+      return {
+        type: 'button',
+        text: { type: 'plain_text', text: b.label },
+        url: b.url,
+      };
+    }
+    return {
+      type: 'button',
+      text: { type: 'plain_text', text: b.label },
+      value: b.id,
+      action_id: `btn_${b.id}`,
+      ...(b.style === 'primary' || b.style === 'danger'
+        ? { style: b.style }
+        : {}),
+    };
+  });
+  const isSop =
+    buttons.length > 0 &&
+    buttons.every((b) => b.type === 'callback' && isSopCallbackData(b.id));
+  const blocks: unknown[] = [
     { type: 'section', text: { type: 'mrkdwn', text } },
-    {
-      type: 'actions',
-      elements: buttons.slice(0, 25).map((b) => {
-        if (b.type === 'link' && b.url) {
-          return {
-            type: 'button',
-            text: { type: 'plain_text', text: b.label },
-            url: b.url,
-          };
-        }
-        return {
-          type: 'button',
-          text: { type: 'plain_text', text: b.label },
-          value: b.id,
-          action_id: `btn_${b.id}`,
-          ...(b.style === 'primary' || b.style === 'danger'
-            ? { style: b.style }
-            : {}),
-        };
-      }),
-    },
   ];
+  if (!isSop) {
+    blocks.push({
+      type: 'actions',
+      elements: elements.slice(0, SLACK_ACTIONS_BLOCK_ELEMENT_LIMIT),
+    });
+    return blocks;
+  }
+  for (let i = 0; i < elements.length; i += SLACK_ACTIONS_BLOCK_ELEMENT_LIMIT) {
+    blocks.push({
+      type: 'actions',
+      elements: elements.slice(i, i + SLACK_ACTIONS_BLOCK_ELEMENT_LIMIT),
+    });
+  }
+  return blocks;
+}
+
+/**
+ * SOP 카드 · 선택지 클릭 뒤 원본 블록을 고쳐 쓴다. 첫 `actions` 블록 자리에 `selected` 한 줄의 `context`
+ * 블록(`plain_text` 요소 하나, mrkdwn 으로 해석하지 않음)을 두고 나머지 `actions` 블록은 뺀다. 그 밖의 블록은
+ * 그대로 둔다.
+ */
+export function replaceSopActionsBlocks(
+  blocks: unknown[],
+  selected: string,
+): unknown[] {
+  const out: unknown[] = [];
+  let replaced = false;
+  for (const block of blocks) {
+    const isActions =
+      typeof block === 'object' &&
+      block !== null &&
+      (block as { type?: unknown }).type === 'actions';
+    if (!isActions) {
+      out.push(block);
+      continue;
+    }
+    if (replaced) continue;
+    replaced = true;
+    out.push({
+      type: 'context',
+      elements: [{ type: 'plain_text', text: selected }],
+    });
+  }
+  return out;
 }
 
 /**

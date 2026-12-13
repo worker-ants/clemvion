@@ -188,6 +188,48 @@ describe('parseSlackUpdate — Interactivity', () => {
     expect(upd?.responseUrl).toBe('https://hooks.slack.com/actions/resp');
   });
 
+  // CLE-CHAT-ADAPTER-TYPES 「ChannelUpdate」 — SOP 카드 클릭 뒤 actions 블록만 고쳐 쓰는 데 쓴다(CLE-T-E1J87C).
+  it('block_actions message.blocks · 누른 버튼 글자 → messageBlocks · clickedLabel 로 운반', () => {
+    const blocks = [
+      { type: 'section', text: { type: 'mrkdwn', text: '카드' } },
+      { type: 'actions', elements: [] },
+    ];
+    const upd = parseSlackUpdate(
+      interactivity({
+        type: 'block_actions',
+        team: { id: 'T1' },
+        user: { id: 'U1' },
+        channel: { id: 'D1' },
+        trigger_id: 'trg.x',
+        message: { ts: '1.2', blocks },
+        actions: [
+          {
+            action_id: 'btn_sc:c:1:c1:a1',
+            value: 'sc:c:1:c1:a1',
+            text: { type: 'plain_text', text: '확정' },
+          },
+        ],
+      }),
+    );
+    expect(upd?.messageBlocks).toEqual(blocks);
+    expect(upd?.clickedLabel).toBe('확정');
+  });
+
+  it('message.blocks · 버튼 글자가 없으면 messageBlocks · clickedLabel 을 싣지 않는다', () => {
+    const upd = parseSlackUpdate(
+      interactivity({
+        type: 'block_actions',
+        team: { id: 'T1' },
+        user: { id: 'U1' },
+        channel: { id: 'D1' },
+        trigger_id: 'trg.x',
+        actions: [{ action_id: 'a1', value: 'btn-123' }],
+      }),
+    );
+    expect(upd).not.toHaveProperty('messageBlocks');
+    expect(upd).not.toHaveProperty('clickedLabel');
+  });
+
   it('static_select → button_callback (selected_option.value)', () => {
     const upd = parseSlackUpdate(
       interactivity({

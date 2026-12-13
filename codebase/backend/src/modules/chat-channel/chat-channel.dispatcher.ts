@@ -22,9 +22,16 @@ import {
   EiaCancelledEvent,
   EiaEvent,
   EiaFailedEvent,
+  EiaWaitingForInputEvent,
+  CHAT_CHANNEL_WAITING_INTERACTION_TYPES,
+  type ChatChannelWaitingInteractionType,
 } from './types';
 import { extractFormFields, extractFormTitle } from './shared/form-mode';
 import { PRESENTATION_NODE_TYPES } from '../../common/constants/presentation';
+
+/** 채팅 채널이 받는 대기 표면. 정본은 `types.ts` 의 {@link CHAT_CHANNEL_WAITING_INTERACTION_TYPES} 다. */
+const WAITING_INTERACTION_TYPES: ReadonlyArray<ChatChannelWaitingInteractionType> =
+  CHAT_CHANNEL_WAITING_INTERACTION_TYPES;
 
 const SUBSCRIBED_EVENTS = new Set<string>([
   'execution.waiting_for_input',
@@ -481,11 +488,7 @@ export function toChatChannelEvent(
         return {
           ...base,
           type: 'execution.waiting_for_input',
-          node: p.node as {
-            id: string;
-            type: string;
-            interactionType: 'form' | 'buttons' | 'ai_conversation';
-          },
+          node: p.node as EiaWaitingForInputEvent['node'],
           interaction: p.interaction ?? {},
           context: p.context ?? {},
         };
@@ -494,17 +497,12 @@ export function toChatChannelEvent(
         typeof p.waitingNodeId === 'string' ? p.waitingNodeId : undefined;
       const nodeType =
         typeof p.waitingNodeType === 'string' ? p.waitingNodeType : undefined;
-      // WaitingInteractionType 은 4종 — spec/conventions/interaction-type-registry.md §1
-      // ('form' / 'buttons' / 'ai_conversation' / 'ai_form_render', 2026-05-23 ai_form_render 추가).
-      // chat channel 안에서 ai_form_render 는 ai_conversation 의 sub-state — renderer 가 동일 경로로
-      // 처리 (form 인라인 렌더 어려움, conversationConfig.message 가 있으면 그것 표시).
-      const interactionType =
-        p.interactionType === 'form' ||
-        p.interactionType === 'buttons' ||
-        p.interactionType === 'ai_conversation' ||
-        p.interactionType === 'ai_form_render'
-          ? p.interactionType
-          : undefined;
+      // 대기 표면은 엔진 내부 5값이다([인터랙션 타입 레지스트리 「서버 안 소비자: 채팅 채널」](CLE-IX-TYPES#서버-안-소비자-채팅-채널)).
+      // 채팅 채널은 합치지 않고 받는다. ai_form_render 는 renderer 가 ai_conversation 과 같은 경로로 처리하고,
+      // sop_confirmation 은 SOP 확인 카드로 그린다([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER#sop-확인-카드와-선택지)).
+      const interactionType = WAITING_INTERACTION_TYPES.find(
+        (t) => t === p.interactionType,
+      );
       if (!nodeId || !nodeType || !interactionType) return null;
       // form nodeOutput shape: form handler stores `{ status, interactionType,
       // config: { fields:[...] }, ... }` (Spec 4-nodes form §3) — `config` is

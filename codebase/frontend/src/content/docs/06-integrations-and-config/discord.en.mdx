@@ -198,6 +198,31 @@ executionFailedRateLimit      → Too many requests. Please try again later.
 executionFailedInternal       → The service is temporarily unavailable. Please try again later.
 ```
 
+### 7.4 SOP confirmation card and choice keys
+
+When the SOP Agent node reaches a step that needs customer confirmation, the bot sends a **confirmation card**. The card shows the procedure name, a summary, and `label: value` lines. Values written by the AI get `(AI-written)` and values that need checking get `(please check)`. `Confirm` and `Cancel` buttons sit below the card. If the procedure needs approval, the card starts with `Confirming will send this to an agent for approval.` If there is no summary, the card shows `We couldn't write a summary. Please check the values below.` There is no edit button. To change a value, the customer says so in the conversation.
+
+When the customer has to pick a procedure, the bot shows the candidates as buttons with `Please choose one of the options below.` Pressing a button is handled as if the customer had sent that text.
+
+- Pressing a button does not change the message. The bot only receives the click.
+- Pressing a button on a card or choice list that has already passed sends no command.
+- Discord allows up to 25 buttons per message. If there are more choices, the bot splits them across messages.
+- A button label longer than 80 characters is shortened and ends with `…`.
+- If the button data goes over Discord's limit, the card is shown without buttons and `This can't be confirmed in this channel.` is added at the end. Choices are shown as a text list instead of buttons, and the customer can type one of them as is.
+
+Operators can change the wording with the keys below. When a key is not set, the default for `languageLocale` (ko/en) is used. The precedence is the same three steps as in 7.1.
+
+| Key | Used for | ko default | en default |
+|---|---|---|---|
+| `sopConfirmLabel` | Confirm button label | 확정 | Confirm |
+| `sopCancelLabel` | Cancel button label | 취소 | Cancel |
+| `sopApprovalNotice` | Header line on cards for procedures that need approval | 확정하시면 담당자에게 승인을 요청합니다. | Confirming will send this to an agent for approval. |
+| `sopNoSummary` | Shown when there is no summary | 요약을 만들지 못했습니다. 아래 값을 확인해 주세요. | We couldn't write a summary. Please check the values below. |
+| `sopAiGeneratedMark` | Mark after AI-written values | (AI 작성) | (AI-written) |
+| `sopNeedsCheckMark` | Mark after values that need checking | (확인 필요) | (please check) |
+| `sopChoicePrompt` | Prompt above the choices | 아래에서 하나를 골라 주세요. | Please choose one of the options below. |
+| `sopConfirmUnavailable` | Appended to cards that can't carry buttons | 이 채널에서는 확정할 수 없습니다. | This can't be confirmed in this channel. |
+
 ## 8. Troubleshooting
 
 | Symptom | Cause / fix |

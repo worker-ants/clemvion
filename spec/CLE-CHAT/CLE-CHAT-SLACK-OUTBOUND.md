@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK-OUTBOUND"
 title: "Slack 어댑터 — Web API 와 노드 UI 매핑"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-SLACK"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-SLACK"]
 area: "CLE-CHAT"
-content_hash: "4a4575cdb749cc327db20d55655ae803d0abd69ae85765eee7e3609fb96e3278"
-read_as: "approved_fallback"
-task: "CLE-T-E4BB5R"
+content_hash: "b32945736c2c62dd53e2dfe89a036368502d88868c7c905f171107518834d8a6"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "dcb8a06127b2d9e773526416c5942ea6e193d5de2d134dca04d4691bf766869f"
-etag: "sha256-0ee000774f6992e0e2ae08085aebd906753562e68b0d311b360d7c40c17f647d"
+mirror_sha256: "90cadba5c0c809d53ebea76fb937bbe4857415813d3d32c3b56deba3156fdccb"
+etag: "sha256-96b449e209a336b3bc58462020802877d29c2c3e96411cf996bee93cc3b13840"
 ---
 ## 개요
 
@@ -131,9 +131,9 @@ SOP 에이전트 노드의 확인 카드와 선택지([채팅 채널 어댑터 �
 
 - **확인 카드**: `section` 블록에 escape 한 카드 문구를, `actions` 블록에 확정 · 취소 두 버튼을 둔다.
 - **선택지**: `section` 블록에 `sopChoicePrompt` 를, `actions` 블록에 선택지마다 버튼 하나를 둔다. 블록 하나에 25개까지 넣고 넘으면 다음 `actions` 블록으로 잇는다.
-- **버튼 `value`**: 규약의 콜백 데이터(`sc:` · `sp:`, 최대 52자)를 넣는다. 한도 2000자 안이다. 버튼 글자가 Slack 한도 75자를 넘으면 줄여 보인다. 보내는 선택지 문구는 콜백 데이터로 찾으므로 줄인 글자와 관계없다.
-- **긴 카드**: `section` 블록 글자 한도가 3000자라 카드 문구는 3000자를 조각 한도로 나눈다. 자르는 자리 · 접미사 · 코드 블록 규칙은 [긴 본문 나누기](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기)의 Slack 규칙과 같다. 앞 조각은 일반 텍스트 메시지로 보내고 버튼은 마지막 조각의 메시지에만 단다.
-- **클릭 처리**: [버튼](#버튼)의 (1) · (3) 과 같다. (2) 는 SOP 카드만의 예외다. 누른 버튼의 `value` 가 `sc:` · `sp:` 로 시작하면 `ackInteraction` 은 원본 메시지를 «선택 완료» 로 바꾸지 않는다. `block_actions` 페이로드의 `message.blocks`(`ChannelUpdate.messageBlocks`)에서 `actions` 블록만 `<접두> <라벨>` 한 줄의 `context` 블록으로 바꿔 `replace_original: true` 로 보낸다. 이 한 줄은 `plain_text` 요소 하나로 넣어 mrkdwn 으로 해석하지 않는다. 접두는 `languageHints.sopSelectedPrefix` 이고 기본값은 [안내 문구 기본값](CLE-CHAT-DATA-CONFIG.md#안내-문구-기본값)에 있다. 라벨은 누른 버튼의 글자(`ChannelUpdate.clickedLabel`)이고 접두와 라벨 사이 공백 하나는 렌더러가 넣는다. 카드 문구의 `section` 블록은 그대로 남는다. 해석할 수 없는 콜백 데이터와 지금 대기에 없는 선택지는 버린 클릭이라 (2) 를 하지 않고 웹훅 HTTP 응답만 같다.
+- **버튼 `value`**: 규약의 콜백 데이터(`sc:` · `sp:`)를 넣는다. 한도 2000자 안이다. 버튼 글자가 Slack 한도 75자를 넘으면 줄여 보이지만 보내는 선택지 문구는 그대로다.
+- **긴 카드**: `section` 블록 글자 한도가 3000자라 카드 문구는 3000자를 조각 한도로 나눈다. 자르는 자리 · 접미사 · 코드 블록 규칙은 [긴 본문 나누기](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기)의 Slack 규칙과 같다. 앞 조각은 일반 텍스트 메시지로 보낸다.
+- **클릭 처리**: [버튼](#버튼)의 (1) · (3) 과 같고 (1) 의 EIA 명령만 다르다([카드 응답](CLE-CHAT-ADAPTER.md#카드-응답) · [선택지](CLE-CHAT-ADAPTER.md#선택지)). (2) 는 SOP 카드만의 예외다. 누른 버튼의 `value` 가 `sc:` · `sp:` 로 시작하면 `ackInteraction` 은 원본 메시지를 «선택 완료» 로 바꾸지 않는다. `block_actions` 페이로드의 `message.blocks`(`ChannelUpdate.messageBlocks`)에서 `actions` 블록만 `<접두> <라벨>` 한 줄의 `context` 블록으로 바꿔 `replace_original: true` 로 보낸다. 이 한 줄은 `plain_text` 요소 하나로 넣어 mrkdwn 으로 해석하지 않는다. 접두는 `languageHints.sopSelectedPrefix` 이고 기본값은 [안내 문구 기본값](CLE-CHAT-DATA-CONFIG.md#안내-문구-기본값)에 있다. 라벨은 누른 버튼의 글자(`ChannelUpdate.clickedLabel`)이고 접두와 라벨 사이 공백 하나는 렌더러가 넣는다. 카드 문구의 `section` 블록은 그대로 남는다. 규약에서 버리는 클릭은 (2) 를 하지 않고 웹훅 HTTP 응답만 같다.
 
 ### Form
 
@@ -192,9 +192,10 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`: `setupChannel`, 자격 증명 거부 목록(`SLACK_CREDENTIAL_REJECTED_ERRORS`), `ackInteraction`. SOP 카드 클릭 뒤 버튼 블록 바꾸기 예정
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`: `setupChannel`, 자격 증명 거부 목록(`SLACK_CREDENTIAL_REJECTED_ERRORS`), `ackInteraction`. SOP 카드 클릭 뒤 버튼 블록 바꾸기(`replaceSopActionsBlocks`)와 버튼 25개 단위 `actions` 블록 나누기
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack-client.ts`
-- `codebase/backend/src/modules/chat-channel/providers/slack/slack-message.renderer.ts`: 노드 UI 매핑 렌더, `execution.ai_message` 본문과 Template 본문의 escape(`escapeSlackMrkdwn`), 3500자 분할(`chunkText` · `chunkEnd`). SOP 확인 카드 · 선택지 렌더 예정
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack-message.renderer.ts`: 노드 UI 매핑 렌더, `execution.ai_message` 본문과 Template 본문의 escape(`escapeSlackMrkdwn`), 3500자 분할(`chunkText` · `chunkEnd`). SOP 확인 카드 · 선택지 렌더
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack-update.parser.ts`: `button_callback` 의 `messageBlocks` · `clickedLabel` 채우기
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack.types.ts`
 - `codebase/frontend/src/app/(main)/w/[slug]/triggers/page.tsx`, `codebase/frontend/src/components/triggers/trigger-detail-drawer.tsx`, `codebase/frontend/src/lib/i18n/dict/{ko,en}/triggers.ts`
 - 사용자 가이드: `codebase/frontend/src/content/docs/06-integrations-and-config/slack.mdx`, `slack.en.mdx`

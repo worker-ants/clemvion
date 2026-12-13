@@ -249,6 +249,7 @@ export const triggers: Dict["triggers"] = {
     languageHints: "Bot guidance i18n (languageHints)",
     languageHintsHelp:
       "Keys for bot-sent guidance messages — groupChatRefusal / executionStarted / executionRestarted / executionCompleted / executionStillRunning / help / formOpenLabel / sessionExpired / surfaceMismatch / commandReceived / noActiveExecution. " +
+      "SOP confirmation card · choice 9 keys: sopConfirmLabel / sopCancelLabel / sopApprovalNotice / sopNoSummary / sopAiGeneratedMark / sopNeedsCheckMark / sopChoicePrompt / sopConfirmUnavailable / sopSelectedPrefix. " +
       "Execution failure guidance (CCH-ERR-*) 6 keys: executionFailedThirdParty4xx / executionFailedThirdParty5xx / executionFailedThirdParty / executionFailedTimeout / executionFailedRateLimit / executionFailedInternal. " +
       "Allowed placeholder in CCH-ERR-* keys: {statusCode} only.",
     health: "Channel health",

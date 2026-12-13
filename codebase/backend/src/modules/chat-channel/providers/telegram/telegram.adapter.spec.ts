@@ -435,6 +435,42 @@ describe('TelegramAdapter', () => {
       );
     });
 
+    // CLE-CHAT-TELEGRAM-UI 「버튼」 · REQ-TGRAM-011 — SOP 콜백도 일반 버튼과 같은 ack 경로다.
+    it.each(['sc:c:7:case_1:act_1', 'sp:case_1:proc_refund'])(
+      'SOP 콜백 %s → answerCallbackQuery 로 답하고 키보드를 제거한다',
+      async (callbackData) => {
+        client.answerCallbackQuery.mockResolvedValue(okResult(true));
+        client.editMessageReplyMarkup.mockResolvedValue(
+          okResult({ message_id: 4242, date: 0, chat: { id: 9999 } }),
+        );
+        const update: ChannelUpdate = {
+          conversationKey: '9999',
+          channelUserKey: '888',
+          command: {
+            kind: 'button_callback',
+            callbackData,
+            callbackQueryId: 'cq-sop',
+            messageId: '4242',
+          },
+          idempotencyKey: '110',
+          receivedAt: new Date().toISOString(),
+        };
+        await adapter.ackInteraction(update, baseConfig);
+        expect(client.answerCallbackQuery).toHaveBeenCalledWith(
+          BOT_TOKEN_PLAIN,
+          expect.objectContaining({ callback_query_id: 'cq-sop' }),
+        );
+        expect(client.editMessageReplyMarkup).toHaveBeenCalledWith(
+          BOT_TOKEN_PLAIN,
+          expect.objectContaining({
+            chat_id: '9999',
+            message_id: 4242,
+            reply_markup: { inline_keyboard: [] },
+          }),
+        );
+      },
+    );
+
     it('text_message update → answerCallbackQuery 미호출 (noop)', async () => {
       const update: ChannelUpdate = {
         conversationKey: '9999',

@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK"
 title: "Slack 어댑터"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-SLACK-001", "REQ-SLACK-002", "REQ-SLACK-003", "REQ-SLACK-004", "REQ-SLACK-005", "REQ-SLACK-006", "REQ-SLACK-007", "REQ-SLACK-008", "REQ-SLACK-009", "REQ-SLACK-010", "REQ-SLACK-011", "REQ-SLACK-012", "REQ-SLACK-013", "REQ-SLACK-014", "REQ-SLACK-015", "REQ-SLACK-016", "REQ-SLACK-017", "REQ-SLACK-018", "REQ-SLACK-019", "REQ-SLACK-020", "REQ-SLACK-021", "REQ-SLACK-022", "REQ-SLACK-023", "REQ-SLACK-024", "REQ-SLACK-025", "REQ-SLACK-026", "REQ-SLACK-027", "REQ-SLACK-028", "REQ-SLACK-029", "REQ-SLACK-030", "REQ-SLACK-031", "REQ-SLACK-032", "REQ-SLACK-033", "REQ-SLACK-034", "REQ-SLACK-035", "REQ-SLACK-036", "REQ-SLACK-037", "REQ-SLACK-038", "REQ-SLACK-039", "REQ-SLACK-040", "REQ-SLACK-041", "REQ-SLACK-042", "REQ-SLACK-043", "REQ-SLACK-044", "REQ-SLACK-045"]
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "c5f5a7abae883f4f4279c1acb1b086d868d54c9a46e649c578cb0f63e68ed31f"
-read_as: "approved_fallback"
-task: "CLE-T-0400J6"
+content_hash: "ec379c73d01bbf866391783e1e9b111cd40383c8d9162c61296c4a202b3b6d73"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "bee6d63f106e84bf510da5611998aa6833cee190fb61cb54a5dd6418c79bf965"
-etag: "sha256-3b32744f2c490da6711c0b755368611d59de900847e3be3206f3fb260f7d1a22"
+mirror_sha256: "2b099630c58aec2fc924fcbb8d69fa1fb2b0dc73a45285ce102ffb21b1278a8c"
+etag: "sha256-53405d82600ab4938f66c1e61c4b20447c7b98e194bf50e8a63c2543b114845b"
 ---
 > 구현 상태: 부분 구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -56,7 +56,7 @@ etag: "sha256-3b32744f2c490da6711c0b755368611d59de900847e3be3206f3fb260f7d1a22"
 - REQ-SLACK-018 WHEN `execution.ai_message` 의 본문(`message`)이나 Template 결과(`template` 노드 본문, AI 표시물의 `template`)를 보내면 THE SYSTEM SHALL `<`·`>`·`&` 만 escape 한 `chat.postMessage` 로 보내고 3500자를 넘으면 escape 결과(`&amp;`·`&lt;`·`&gt;`)의 가운데를 피해 나눠(`message` 는 줄바꿈 · 공백 경계로) 마지막 조각 전까지 `\n_(continued…)_` 를 붙인다.
 - REQ-SLACK-019 WHEN typing 메시지를 보내야 하면 THE SYSTEM SHALL 아무것도 보내지 않는다. (R-S-5)
 - REQ-SLACK-020 WHEN 버튼 대기를 보내면 THE SYSTEM SHALL Block Kit `actions` 블록의 `button` 요소로 만들고 `value` 에 `buttonId` 를, `style` 에 `primary`·`danger` 를 넣는다.
-- REQ-SLACK-021 WHEN 버튼 `block_actions` 가 오면 THE SYSTEM SHALL EIA `click_button` 요청을 큐에 넣고 `response_url` 에 `replace_original: true` 로 "선택 완료" 를 보내 키보드를 지운 뒤 3초 안에 빈 `200 OK` 로 답한다.
+- REQ-SLACK-021 WHEN 버튼 `block_actions` 가 오면 THE SYSTEM SHALL EIA `click_button` 요청을 큐에 넣고 `response_url` 에 `replace_original: true` 로 "선택 완료" 를 보내 키보드를 지운 뒤 3초 안에 빈 `200 OK` 로 답한다. SOP 확인 카드 · 선택지 버튼(`value` 가 `sc:` · `sp:` 로 시작)은 예외로 [SOP 확인 카드와 선택지](CLE-CHAT-SLACK-OUTBOUND.md#sop-확인-카드와-선택지) 의 클릭 처리를 따른다.
 - REQ-SLACK-022 WHEN `formMode` 가 `auto`·`native_modal` 이고 필드가 5개 이하이며 `file` 필드가 없는 Form 입력 대기가 오면 THE SYSTEM SHALL `form_modal` 버튼을 보내고 클릭 즉시 `views.open` 으로 모달을 연다.
 - REQ-SLACK-023 IF 모달 제출이 서버 쪽 검증에서 실패하면 THE SYSTEM SHALL `view_submission` 응답으로 `response_action: "errors"` 와 `details[0]` 필드 에러를 돌려줘 모달을 유지한다.
 - REQ-SLACK-024 WHEN 모달 조건에 맞지 않는 Form 입력 대기가 오면 THE SYSTEM SHALL 다단계 질문으로 받고 필드 `type` 별 Block Kit 요소를 쓴다.

@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import { renderDiscordEvent } from './discord-message.renderer';
 import type { ChatChannelConfig, EiaEvent } from '../../types';
 import { distinct } from '../__test-utils__/distinct-text';
+import { sopCard, sopEvent } from '../__test-utils__/sop-fixtures';
 
 const CONFIG: ChatChannelConfig = {
   provider: 'discord',
@@ -629,5 +630,110 @@ describe('renderDiscordEvent — languageHints 빈 문자열 덮어쓰기 → �
     if (last.body.kind === 'buttons') {
       expect(last.body.buttons[0].label).toBe('답변하기');
     }
+  });
+});
+
+// CLE-CHAT-DISCORD-API 「SOP 확인 카드와 선택지」(NERV Task CLE-T-E1J87C).
+describe('renderDiscordEvent — SOP 확인 카드 · 선택지', () => {
+  it('sop_confirmation 카드 → escape 없는 카드 문구와 확정 · 취소 버튼(sc:)', () => {
+    const msgs = renderDiscordEvent(
+      sopEvent('sop_confirmation', { pendingConfirmations: [sopCard()] }),
+      CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    const body = msgs[0].body;
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
+    expect(body.text).toBe(
+      'A&B <취소>\n\n주문 1001 을 취소합니다.\n\n주문 번호: 1001 (확인 필요)',
+    );
+    expect(body.buttons.map((b) => b.id)).toEqual([
+      'sc:c:7:case_1:act_1',
+      'sc:x:7:case_1:act_1',
+    ]);
+  });
+
+  it('카드 문구가 2000자를 넘으면 나누고 버튼은 마지막 조각에만 단다', () => {
+    const summary = Array.from({ length: 500 }, (_, i) => `줄${i}`).join(' ');
+    const msgs = renderDiscordEvent(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ summary })],
+      }),
+      CONFIG,
+    );
+    expect(msgs.length).toBeGreaterThan(1);
+    for (const m of msgs.slice(0, -1)) expect(m.body.kind).toBe('text');
+    const last = msgs[msgs.length - 1].body;
+    if (last.kind !== 'buttons') throw new Error(`unexpected ${last.kind}`);
+    expect(last.text.length).toBeLessThanOrEqual(2000);
+  });
+
+  it('선택지 25개를 넘으면 메시지를 나누고, 80자를 넘는 글자는 줄인다', () => {
+    const options = Array.from({ length: 26 }, (_, i) => ({
+      procedureId: `p${i}`,
+      label: i === 0 ? '나'.repeat(85) : `절차 ${i}`,
+    }));
+    const msgs = renderDiscordEvent(
+      sopEvent('ai_conversation', {
+        pendingChoices: [{ caseId: 'c1', options }],
+      }),
+      CONFIG,
+    );
+    expect(msgs).toHaveLength(2);
+    const [a, b] = msgs.map((m) => m.body);
+    if (a.kind !== 'buttons' || b.kind !== 'buttons')
+      throw new Error(`unexpected ${a.kind}/${b.kind}`);
+    expect(a.buttons).toHaveLength(25);
+    expect(Array.from(a.buttons[0].label)).toHaveLength(80);
+    expect(b.buttons.map((x) => x.id)).toEqual(['sp:c1:p25']);
+  });
+
+  it('ai_conversation 에 선택지가 없으면 빈 배열이다(R-CCA-6)', () => {
+    expect(
+      renderDiscordEvent(
+        sopEvent('ai_conversation', { message: 'hi' }),
+        CONFIG,
+      ),
+    ).toEqual([]);
+  });
+
+  it('ai_form_render 대기는 보낼 것이 없다(R-CCA-6)', () => {
+    expect(
+      renderDiscordEvent(
+        sopEvent('ai_form_render', {
+          pendingConfirmations: [sopCard()],
+          pendingChoices: [
+            { caseId: 'c1', options: [{ procedureId: 'p', label: '환불' }] },
+          ],
+        }),
+        CONFIG,
+      ),
+    ).toEqual([]);
+  });
+
+  it('sop_confirmation 에 pendingConfirmations 가 비어 있으면 빈 배열이다', () => {
+    expect(
+      renderDiscordEvent(
+        sopEvent('sop_confirmation', { pendingConfirmations: [] }),
+        CONFIG,
+      ),
+    ).toEqual([]);
+  });
+
+  it('값이 없는 카드는 머리와 요약만 그리고 버튼은 그대로 단다', () => {
+    const msgs = renderDiscordEvent(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ values: [] })],
+      }),
+      CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    const body = msgs[0].body;
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
+    expect(body.text).not.toContain('주문 번호');
+    expect(body.text).toContain('주문 1001');
+    expect(body.buttons.map((b) => b.id)).toEqual([
+      'sc:c:7:case_1:act_1',
+      'sc:x:7:case_1:act_1',
+    ]);
   });
 });

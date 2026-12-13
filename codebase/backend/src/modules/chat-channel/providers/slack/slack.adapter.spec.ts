@@ -3,7 +3,7 @@
  * provider 식별자 + 핵심 함수 wiring + setupChannel + parseUpdate (parser 위임 검증).
  * Phase 3 의 renderNode / sendMessage 는 후속 turn 의 별 spec.
  */
-import { SlackAdapter } from './slack.adapter';
+import { SlackAdapter, replaceSopActionsBlocks } from './slack.adapter';
 import { SlackClient } from './slack-client';
 import { withMockedFetch } from '../../../../shared/testing/client-fetch';
 import type { SecretResolverService } from '../../../secret-store/secret-resolver.service';
@@ -855,6 +855,263 @@ describe('SlackAdapter', () => {
         'xoxb-test-token',
         expect.objectContaining({ channel: 'C1', text: 'chart fallback' }),
       );
+    });
+  });
+});
+
+// CLE-CHAT-SLACK-OUTBOUND 「SOP 확인 카드와 선택지」(NERV Task CLE-T-E1J87C).
+describe('SlackAdapter — SOP 확인 카드 · 선택지', () => {
+  const CARD_BLOCKS = [
+    { type: 'section', text: { type: 'mrkdwn', text: '주문 취소\n\n요약' } },
+    {
+      type: 'actions',
+      elements: [
+        {
+          type: 'button',
+          text: { type: 'plain_text', text: '확정' },
+          value: 'sc:c:1:c1:a1',
+        },
+        {
+          type: 'button',
+          text: { type: 'plain_text', text: '취소' },
+          value: 'sc:x:1:c1:a1',
+        },
+      ],
+    },
+  ];
+
+  function sopUpdate(overrides: Record<string, unknown> = {}) {
+    return {
+      conversationKey: 'C1',
+      channelUserKey: 'U1',
+      command: {
+        kind: 'button_callback' as const,
+        callbackData: 'sc:c:1:c1:a1',
+        callbackQueryId: '',
+      },
+      idempotencyKey: 'k',
+      receivedAt: '2026-12-13T00:00:00Z',
+      responseUrl: 'https://hooks.slack.com/actions/resp',
+      messageBlocks: CARD_BLOCKS,
+      clickedLabel: '확정',
+      ...overrides,
+    };
+  }
+
+  it('SOP 버튼 클릭 → 카드 문구를 남기고 actions 블록만 «선택: 확정» context 블록으로 바꾼다', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
+    try {
+      const adapter = new SlackAdapter(makeClient(), makeSecretsMock());
+      await adapter.ackInteraction(sopUpdate(), SLACK_CONFIG);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(
+        (fetchSpy.mock.calls[0][1] as { body: string }).body,
+      ) as { replace_original: boolean; text: string; blocks: unknown[] };
+      expect(body.replace_original).toBe(true);
+      expect(body.text).toBe('선택: 확정');
+      expect(body.blocks).toEqual([
+        CARD_BLOCKS[0],
+        {
+          type: 'context',
+          elements: [{ type: 'plain_text', text: '선택: 확정' }],
+        },
+      ]);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('접두는 languageHints.sopSelectedPrefix · languageLocale 을 따른다', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
+    try {
+      const adapter = new SlackAdapter(makeClient(), makeSecretsMock());
+      await adapter.ackInteraction(
+        sopUpdate({
+          command: {
+            kind: 'button_callback',
+            callbackData: 'sp:c1:refund',
+            callbackQueryId: '',
+          },
+          clickedLabel: '환불',
+        }),
+        { ...SLACK_CONFIG, languageLocale: 'en' },
+      );
+      const body = JSON.parse(
+        (fetchSpy.mock.calls[0][1] as { body: string }).body,
+      ) as { text: string };
+      expect(body.text).toBe('Selected: 환불');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('원본 블록이 없으면 카드 문구를 지우지 않도록 고쳐 쓰지 않는다', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    try {
+      const adapter = new SlackAdapter(makeClient(), makeSecretsMock());
+      await adapter.ackInteraction(
+        sopUpdate({ messageBlocks: undefined }),
+        SLACK_CONFIG,
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('replaceSopActionsBlocks — 첫 actions 자리에 context 하나, 나머지 actions 는 뺀다', () => {
+    const section = { type: 'section', text: { type: 'mrkdwn', text: 'q' } };
+    expect(
+      replaceSopActionsBlocks(
+        [
+          section,
+          { type: 'actions', elements: [] },
+          { type: 'actions', elements: [] },
+        ],
+        '선택: A',
+      ),
+    ).toEqual([
+      section,
+      { type: 'context', elements: [{ type: 'plain_text', text: '선택: A' }] },
+    ]);
+  });
+
+  it('SOP 선택지 버튼은 25개마다 actions 블록을 잇고, Presentation 버튼은 25개에서 자른다', async () => {
+    const client = makeClient();
+    const spy = jest
+      .spyOn(client, 'chatPostMessage')
+      .mockResolvedValue({ ok: true, channel: 'D1', ts: '1.2' });
+    const adapter = new SlackAdapter(client, makeSecretsMock());
+    const sopButtons = Array.from({ length: 27 }, (_, i) => ({
+      id: `sp:c1:p${i}`,
+      label: `절차 ${i}`,
+      type: 'callback' as const,
+      style: 'none' as const,
+    }));
+    await adapter.sendMessage(
+      {
+        conversationKey: 'D1',
+        body: { kind: 'buttons', text: '골라 주세요', buttons: sopButtons },
+      },
+      SLACK_CONFIG,
+    );
+    const sopBlocks = spy.mock.calls[0][1].blocks as Array<{
+      type: string;
+      elements?: unknown[];
+    }>;
+    expect(sopBlocks.map((b) => b.type)).toEqual([
+      'section',
+      'actions',
+      'actions',
+    ]);
+    expect(sopBlocks[1].elements).toHaveLength(25);
+    expect(sopBlocks[2].elements).toHaveLength(2);
+
+    const uuidButtons = sopButtons.map((b, i) => ({
+      ...b,
+      id: `0b8c5a52-6d0e-4f0e-9c3b-${String(i).padStart(12, '0')}`,
+    }));
+    await adapter.sendMessage(
+      {
+        conversationKey: 'D1',
+        body: { kind: 'buttons', text: '선택?', buttons: uuidButtons },
+      },
+      SLACK_CONFIG,
+    );
+    const presBlocks = spy.mock.calls[1][1].blocks as Array<{
+      type: string;
+      elements?: unknown[];
+    }>;
+    expect(presBlocks.map((b) => b.type)).toEqual(['section', 'actions']);
+    expect(presBlocks[1].elements).toHaveLength(25);
+  });
+
+  describe('buildActionsBlocks 경계', () => {
+    type Block = { type: string; elements?: Array<Record<string, unknown>> };
+    const sopButton = (i: number) => ({
+      id: `sp:c1:p${i}`,
+      label: `절차 ${i}`,
+      type: 'callback' as const,
+      style: 'none' as const,
+    });
+    const presButton = (i: number) => ({
+      id: `0b8c5a52-6d0e-4f0e-9c3b-${String(i).padStart(12, '0')}`,
+      label: `버튼 ${i}`,
+      type: 'callback' as const,
+      style: 'none' as const,
+    });
+    const linkButton = (i: number) => ({
+      id: `link-${i}`,
+      label: `링크 ${i}`,
+      type: 'link' as const,
+      url: `https://example.com/${i}`,
+      style: 'none' as const,
+    });
+
+    async function blocksOf(
+      buttons: Array<ReturnType<typeof sopButton | typeof linkButton>>,
+    ): Promise<Block[]> {
+      const client = makeClient();
+      const spy = jest
+        .spyOn(client, 'chatPostMessage')
+        .mockResolvedValue({ ok: true, channel: 'D1', ts: '1.2' });
+      const adapter = new SlackAdapter(client, makeSecretsMock());
+      await adapter.sendMessage(
+        {
+          conversationKey: 'D1',
+          body: { kind: 'buttons', text: '골라 주세요', buttons },
+        },
+        SLACK_CONFIG,
+      );
+      return spy.mock.calls[0][1].blocks as Block[];
+    }
+
+    it('SOP 버튼 25개는 actions 블록 하나에 담고 26개는 둘로 잇는다', async () => {
+      const at25 = await blocksOf(
+        Array.from({ length: 25 }, (_, i) => sopButton(i)),
+      );
+      expect(at25.map((b) => b.type)).toEqual(['section', 'actions']);
+      expect(at25[1].elements).toHaveLength(25);
+
+      const at26 = await blocksOf(
+        Array.from({ length: 26 }, (_, i) => sopButton(i)),
+      );
+      expect(at26.map((b) => b.type)).toEqual([
+        'section',
+        'actions',
+        'actions',
+      ]);
+      expect(at26[1].elements).toHaveLength(25);
+      expect(at26[2].elements).toHaveLength(1);
+    });
+
+    it('SOP 버튼과 일반 버튼이 섞이면 SOP 로 보지 않고 25개에서 자른다', async () => {
+      const blocks = await blocksOf([
+        ...Array.from({ length: 20 }, (_, i) => sopButton(i)),
+        ...Array.from({ length: 6 }, (_, i) => presButton(i)),
+      ]);
+      expect(blocks.map((b) => b.type)).toEqual(['section', 'actions']);
+      expect(blocks[1].elements).toHaveLength(25);
+    });
+
+    it('링크 버튼은 url 요소로 그리고, 링크가 섞이면 SOP 로 보지 않고 25개에서 자른다', async () => {
+      const linkOnly = await blocksOf([linkButton(1)]);
+      expect(linkOnly[1].elements?.[0]).toEqual({
+        type: 'button',
+        text: { type: 'plain_text', text: '링크 1' },
+        url: 'https://example.com/1',
+      });
+
+      const mixed = await blocksOf([
+        ...Array.from({ length: 25 }, (_, i) => sopButton(i)),
+        linkButton(2),
+      ]);
+      expect(mixed.map((b) => b.type)).toEqual(['section', 'actions']);
+      expect(mixed[1].elements).toHaveLength(25);
     });
   });
 });

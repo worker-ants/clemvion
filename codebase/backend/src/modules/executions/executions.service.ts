@@ -848,6 +848,38 @@ export class ExecutionsService {
   }
 
   /**
+   * 실행이 지금 기다리는 노드의 `outputData.conversationConfig` 를 돌려준다. 대기 노드가 없거나 조회가 실패하면
+   * `undefined` 다. 채팅 채널의 SOP 선택지 버튼(`sp:`)이 고른 선택지의 문구를 찾는 데 쓴다
+   * ([채팅 채널 어댑터 규약 「선택지」](CLE-CHAT-ADAPTER#선택지)).
+   *
+   * 저장한 출력 원본을 읽는다. 공개 표면(`getStatus` · 이벤트)이 싣는 마스킹한 사본과 달리 노드가 보인 문구와
+   * 글자가 같아서 노드의 문구 일치 판정에 그대로 쓸 수 있다. 값은 호출자가 문구 하나를 찾는 데만 쓰고 밖으로
+   * 내보내지 않는다.
+   *
+   * @remarks {@link getStatusById} 처럼 조회 실패는 throw 하지 않고 `logger.warn` 으로 남긴다.
+   */
+  async getWaitingConversationConfig(executionId: string): Promise<unknown> {
+    const row = await this.nodeExecutionRepository
+      .findOne({
+        where: {
+          executionId,
+          status: NodeExecutionStatus.WAITING_FOR_INPUT,
+        },
+        order: { startedAt: 'DESC' },
+        select: { id: true, outputData: true },
+      })
+      .catch((err: unknown) => {
+        this.logger.warn(
+          `getWaitingConversationConfig(${executionId}) 조회 실패 — undefined 로 흡수: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        return null;
+      });
+    const output = row?.outputData as
+      { conversationConfig?: unknown } | null | undefined;
+    return output?.conversationConfig;
+  }
+
+  /**
    * 실행 중지 — 응답을 조립하지 않는 내부 경로. 반환값을 버리는 호출자가 쓴다.
    * - 채팅 채널 웹훅 `/start` · `/cancel` (`hooks.service.ts` 의 `stopForRestart` · `stopForCancelCommand`)
    * - 외부 인터랙션 `cancel` 명령 (`interaction.service.ts`)

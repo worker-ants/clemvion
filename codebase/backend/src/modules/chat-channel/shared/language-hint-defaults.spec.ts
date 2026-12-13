@@ -1,5 +1,8 @@
 import { Logger } from '@nestjs/common';
 import {
+  SOP_TEXT_DEFAULTS,
+  SOP_TEXT_KEYS,
+  resolveSopText,
   DEFAULT_LANGUAGE_HINTS,
   resolveLanguageHint,
   applyPlaceholders,
@@ -465,5 +468,78 @@ describe('resolveExecutionRestartedMessage (/start 재시작 안내)', () => {
     expect(
       resolveExecutionRestartedMessage({ executionRestarted: '' }, 'en'),
     ).toBe(EXECUTION_RESTARTED_DEFAULTS.en);
+  });
+});
+
+// CLE-CHAT-DATA-CONFIG 「안내 문구 기본값」 · CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」 「고정 문구」.
+describe('resolveSopText (SOP 확인 카드 · 선택지 고정 문구 9개)', () => {
+  it('키는 스펙이 정한 아홉 개다', () => {
+    expect([...SOP_TEXT_KEYS].sort()).toEqual(
+      [
+        'sopApprovalNotice',
+        'sopAiGeneratedMark',
+        'sopCancelLabel',
+        'sopChoicePrompt',
+        'sopConfirmLabel',
+        'sopConfirmUnavailable',
+        'sopNeedsCheckMark',
+        'sopNoSummary',
+        'sopSelectedPrefix',
+      ].sort(),
+    );
+  });
+
+  it('기본값은 스펙 표와 같다(KO · EN)', () => {
+    expect(SOP_TEXT_DEFAULTS.sopConfirmLabel).toEqual({
+      ko: '확정',
+      en: 'Confirm',
+    });
+    expect(SOP_TEXT_DEFAULTS.sopCancelLabel).toEqual({
+      ko: '취소',
+      en: 'Cancel',
+    });
+    expect(SOP_TEXT_DEFAULTS.sopApprovalNotice).toEqual({
+      ko: '확정하시면 담당자에게 승인을 요청합니다.',
+      en: 'Confirming will send this to an agent for approval.',
+    });
+    expect(SOP_TEXT_DEFAULTS.sopNoSummary).toEqual({
+      ko: '요약을 만들지 못했습니다. 아래 값을 확인해 주세요.',
+      en: "We couldn't write a summary. Please check the values below.",
+    });
+    expect(SOP_TEXT_DEFAULTS.sopAiGeneratedMark).toEqual({
+      ko: '(AI 작성)',
+      en: '(AI-written)',
+    });
+    expect(SOP_TEXT_DEFAULTS.sopNeedsCheckMark).toEqual({
+      ko: '(확인 필요)',
+      en: '(please check)',
+    });
+    expect(SOP_TEXT_DEFAULTS.sopChoicePrompt).toEqual({
+      ko: '아래에서 하나를 골라 주세요.',
+      en: 'Please choose one of the options below.',
+    });
+    expect(SOP_TEXT_DEFAULTS.sopConfirmUnavailable).toEqual({
+      ko: '이 채널에서는 확정할 수 없습니다.',
+      en: "This can't be confirmed in this channel.",
+    });
+    expect(SOP_TEXT_DEFAULTS.sopSelectedPrefix).toEqual({
+      ko: '선택:',
+      en: 'Selected:',
+    });
+  });
+
+  it('override → locale 기본값 → ko 순서로 찾고 빈 override 는 없는 것으로 본다', () => {
+    expect(
+      resolveSopText('sopConfirmLabel', { sopConfirmLabel: '좋아요' }, 'en'),
+    ).toBe('좋아요');
+    expect(
+      resolveSopText('sopConfirmLabel', { sopConfirmLabel: '' }, 'en'),
+    ).toBe('Confirm');
+    expect(resolveSopText('sopConfirmLabel', undefined, undefined)).toBe(
+      '확정',
+    );
+    expect(
+      resolveSopText('sopSelectedPrefix', { sopConfirmLabel: 'x' }, 'en'),
+    ).toBe('Selected:');
   });
 });

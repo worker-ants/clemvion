@@ -363,10 +363,13 @@ export class ChatChannelConfigDto {
   // 근거:
   //   - [채팅 채널 데이터와 흐름 「안내 문구 기본값」](CLE-CHAT-DATA#안내-문구-기본값)
   //   - [채팅 채널 「실행 실패 안내」](CLE-CHAT-CORE-RENDER#실행-실패-안내)
+  //   - [채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER#sop-확인-카드와-선택지)
   @ApiPropertyOptional({
     description:
       '봇이 보내는 자체 안내 메시지 i18n (groupChatRefusal / executionStarted / executionRestarted / executionCompleted / ' +
-      '실행 실패 안내 6 키 [executionFailedThirdParty4xx / *5xx / ThirdParty / Timeout / RateLimit / Internal] 등). ' +
+      '실행 실패 안내 6 키 [executionFailedThirdParty4xx / *5xx / ThirdParty / Timeout / RateLimit / Internal] / ' +
+      'SOP 확인 카드 · 선택지 고정 문구 9 키 [sopConfirmLabel / sopCancelLabel / sopApprovalNotice / sopNoSummary / ' +
+      'sopAiGeneratedMark / sopNeedsCheckMark / sopChoicePrompt / sopConfirmUnavailable / sopSelectedPrefix] 등). ' +
       '실행 실패 안내 키의 template 안에서 허용되는 placeholder 는 {statusCode} 1종. ' +
       '다른 {...} placeholder 발견 시 400 VALIDATION_ERROR (code=UNKNOWN_PLACEHOLDER). ' +
       '문구는 평문으로 입력한다 — 발송 시 provider 별 escape 는 어댑터가 수행한다 ' +

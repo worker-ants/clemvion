@@ -15,6 +15,7 @@ import {
 } from '../../shared/language-hint-defaults';
 import { decideFormMode, extractFormFields } from '../../shared/form-mode';
 import { findChunkEnd } from '../text-chunk-boundary';
+import { renderSopPrompts } from '../../shared/sop-card';
 import { joinFencedChunks, splitKeepingCodeFences } from '../code-fence-chunk';
 
 /**
@@ -37,6 +38,15 @@ import { joinFencedChunks, splitKeepingCodeFences } from '../code-fence-chunk';
  */
 
 const SLACK_TEXT_LIMIT = 3500;
+/**
+ * SOP 확인 카드 문구의 조각 한도. 버튼을 다는 메시지는 문구를 `section` 블록에 싣고 그 블록의 글자 한도가
+ * 3000자라 카드 문구만 3000자로 나눈다([Slack 어댑터 — 발송 「SOP 확인 카드와 선택지」](CLE-CHAT-SLACK-OUTBOUND#sop-확인-카드와-선택지)).
+ */
+const SLACK_SOP_CARD_TEXT_LIMIT = 3000;
+/** Slack 버튼 글자(`plain_text`) 한도. */
+const SLACK_BUTTON_LABEL_LIMIT = 75;
+/** Slack 버튼 `value` 한도. */
+const SLACK_BUTTON_VALUE_LIMIT = 2000;
 const CONTINUED_SUFFIX = '\n_(continued…)_';
 
 /** Slack mrkdwn escape — <, >, & 만 escape. */
@@ -255,14 +265,26 @@ function renderWaitingForInput(
   config: ChatChannelConfig,
 ): ChannelMessage[] {
   const interactionType = event.node?.interactionType;
-  // chat channel 에서 ai_conversation / ai_form_render waiting 은 silent — 직전 ai_message
-  // event 가 응답 본문 발송 책임. conversationConfig.message 는 frontend reconcile 용
-  // echo 라 chat channel 에 발송 시 사용자에게 중복 도착.
-  // SoT: spec/conventions/chat-channel-adapter.md §3 (2026-05-25 갱신).
+  // ai_conversation / ai_form_render 대기는 응답 본문을 다시 보내지 않는다(R-CCA-6). 직전 ai_message 가
+  // 본문을 보냈고 conversationConfig.message 는 화면 동기화용 사본이다. SOP 확인 카드 · 선택지가 실려
+  // 있으면 그것만 보낸다(CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」).
   if (
-    interactionType === 'ai_conversation' ||
-    interactionType === 'ai_form_render'
+    interactionType === 'sop_confirmation' ||
+    interactionType === 'ai_conversation'
   ) {
+    return renderSopPrompts(
+      interactionType,
+      event.context?.conversationConfig,
+      config,
+      {
+        escape: escapeSlackMrkdwn,
+        chunk: (text) => chunkText(text, SLACK_SOP_CARD_TEXT_LIMIT),
+        callbackLimit: { max: SLACK_BUTTON_VALUE_LIMIT, unit: 'chars' },
+        buttonLabelLimit: SLACK_BUTTON_LABEL_LIMIT,
+      },
+    );
+  }
+  if (interactionType === 'ai_form_render') {
     return [];
   }
   if (interactionType === 'buttons') {
@@ -484,15 +506,18 @@ function renderFailedMessage(
 }
 
 /**
- * 3500자를 넘는 본문을 나눈다. 마지막이 아닌 조각 끝에는 `CONTINUED_SUFFIX` 를 붙이고 접미사는
- * 3500자 한도 밖이다(메시지는 4000자 안). 조각 경계가 열린 코드 블록 안이면 닫고 다시 여는 표식을
+ * `limit`(기본 3500자, SOP 카드 문구는 3000자)을 넘는 본문을 나눈다. 마지막이 아닌 조각 끝에는
+ * `CONTINUED_SUFFIX` 를 붙이고 접미사는 한도 밖이다(메시지는 4000자 안). 조각 경계가 열린 코드 블록 안이면 닫고 다시 여는 표식을
  * 3500자 안에 넣는다(NERV Task `CLE-T-RYXCFX`).
  */
-function chunkText(text: string): ChannelMessage[] {
-  if (text.length <= SLACK_TEXT_LIMIT) return [textMessage(text)];
+function chunkText(
+  text: string,
+  limit: number = SLACK_TEXT_LIMIT,
+): ChannelMessage[] {
+  if (text.length <= limit) return [textMessage(text)];
   const chunks = splitKeepingCodeFences(text, {
-    lastLimit: SLACK_TEXT_LIMIT,
-    midLimit: SLACK_TEXT_LIMIT,
+    lastLimit: limit,
+    midLimit: limit,
     pickEnd: chunkEnd,
   });
   return joinFencedChunks(chunks, CONTINUED_SUFFIX).map((text) => ({
