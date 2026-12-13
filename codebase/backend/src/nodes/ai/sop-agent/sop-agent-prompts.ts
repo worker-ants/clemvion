@@ -21,6 +21,14 @@ export const SOP_PENDING_CONFIRMATIONS_KEY = 'pendingConfirmations' as const;
 /** 재개 상태와 `conversationConfig` 에서 선택지를 싣는 키 */
 export const SOP_PENDING_CHOICES_KEY = 'pendingChoices' as const;
 
+/**
+ * 핸들러 반환의 최상위 내부 필드. 재개 입력으로 턴을 돌리지 않고 지금 대기를 그대로 둔 대기 출력에만 `true` 로 싣는다
+ * (보류 카드가 없는 카드 응답, 형식이 맞지 않는 카드 응답). 이런 재개에는 응답이 없어서 엔진은 `execution.ai_message` 를
+ * 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다([응답](CLE-NODE-SOP-EXEC#응답)). 엔진의 출력
+ * 정규화(`adaptHandlerReturn`)는 모르는 최상위 필드를 버리므로 노드 출력 · 캐시 · DB 에 남지 않는다.
+ */
+export const SOP_TURN_SKIPPED_FIELD = '_sopTurnSkipped';
+
 export interface SopPendingConfirmationValue {
   name: string;
   label: string;

@@ -7,6 +7,7 @@ import {
   SOP_CONFIRMATION_INTERACTION_TYPE,
   SOP_PENDING_CHOICES_KEY,
   SOP_PENDING_CONFIRMATIONS_KEY,
+  SOP_TURN_SKIPPED_FIELD,
   readPendingPrompts,
   type SopPendingChoice,
   type SopPendingConfirmation,
@@ -195,6 +196,23 @@ export interface SopTraceTurnRecord {
    * 그 전이면 null 이다. 그래서 호출부는 `afterCommit` 안에서만 읽어야 하고, 저장 전이가 커밋된 뒤(상태 전이가 적용됐다고 확인한 뒤)에만 읽는다(CLE-SOP-EVAL-TRACE 「실시간 전달」).
    */
   payloadAfterCommit(): SopTracePayload | null;
+}
+
+/**
+ * SOP 에이전트 노드가 재개 입력으로 턴을 돌리지 않고 지금 대기를 그대로 뒀는지 본다. 핸들러가 반환에 싣는 내부 필드
+ * `SOP_TURN_SKIPPED_FIELD` 가 `true` 일 때만 참이다. 그런 재개(보류 카드가 없는 카드 응답 등)에는 응답이 없으므로 엔진은
+ * `execution.ai_message` 를 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다(CLE-NODE-SOP-EXEC
+ * 「응답」). SOP 노드가 아니면 늘 거짓이라 다른 대화 노드의 재개 경로는 바뀌지 않는다.
+ */
+export function sopTurnSkipped(
+  nodeType: string,
+  handlerResult: unknown,
+): boolean {
+  if (nodeType !== SOP_AGENT_NODE_TYPE) return false;
+  if (!handlerResult || typeof handlerResult !== 'object') return false;
+  return (
+    (handlerResult as Record<string, unknown>)[SOP_TURN_SKIPPED_FIELD] === true
+  );
 }
 
 /**

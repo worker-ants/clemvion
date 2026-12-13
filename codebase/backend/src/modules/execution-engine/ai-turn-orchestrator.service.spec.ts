@@ -20,6 +20,11 @@ import {
   buildConversationConfigFromOutput,
   buildConversationMetaFromResumeState,
 } from './ai-conversation-helpers';
+import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';
+import { SopAgentHandler } from '../../nodes/ai/sop-agent/sop-agent.handler';
+import { SOP_TURN_SKIPPED_FIELD } from '../../nodes/ai/sop-agent/sop-agent-prompts';
+import type { SopNodeRuntimePort } from '../sop/node/sop-node-runtime';
+import { createInitialSopRunnerState, type SopTurnResult } from '../sop/runner';
 
 // ---------------------------------------------------------------------------
 // C-1 step2 — AiTurnOrchestrator 단위 테스트.
@@ -2236,6 +2241,215 @@ describe('AiTurnOrchestrator', () => {
           0,
         );
       });
+    });
+  });
+
+  // CLE-NODE-SOP-EXEC 「응답」 · 「실시간 이벤트」 — 보류 중인 카드가 없는데 온 카드 응답은 턴을 돌리지 않고 같은 대기로
+  // 다시 들어간다. 응답이 없으므로 `execution.ai_message` 는 보내지 않고, re-park 가 커밋된 뒤 그 대기를 새
+  // `execution.waiting_for_input` 으로 한 번 보낸다. 웹채팅 위젯은 이 대기로 응답한 카드의 버튼을 다시 켠다
+  // (CLE-WEBCHAT-ARCH 「응답 뒤 버튼」). 실제 SOP 핸들러를 등록해 핸들러 표지와 엔진 분기를 함께 본다(NERV Task CLE-T-TK1TMJ).
+  describe('processAiResumeTurn — 턴을 돌리지 않은 SOP 카드 응답', () => {
+    const sopNode: Partial<Node> = {
+      id: 'node-sop',
+      workflowId,
+      type: 'sop_agent',
+      category: NodeCategory.AI,
+      label: 'SOP',
+      config: {},
+    };
+    const SOP_CONFIG = {
+      procedureBookId: '11111111-1111-4111-8111-111111111111',
+      connections: {},
+      llmConfigId: 'llm-1',
+      model: 'judge-model',
+    };
+    const LAST_REPLY = '어떤 처리를 원하시나요?';
+    const CHOICE = {
+      caseId: 'case-1',
+      options: [{ procedureId: 'refund', label: '환불' }],
+    };
+
+    /** 선택지를 보이고 기다리는 턴 결과. 보류 카드는 없다. */
+    const choiceTurn = (): SopTurnResult => {
+      const initial = createInitialSopRunnerState();
+      return {
+        state: {
+          ...initial,
+          lastVersion: 3,
+          counters: { ...initial.counters, turns: 1 },
+        },
+        reply: { text: LAST_REPLY, cards: [], choices: [CHOICE], asking: [] },
+        outcome: 'awaiting_choice',
+        trace: [],
+        handoff: null,
+        error: null,
+        timings: {
+          totalMs: 1,
+          stages: {},
+          llmMs: 0,
+          llmCalls: 0,
+          toolMs: 0,
+          toolCalls: 0,
+        },
+      } as SopTurnResult;
+    };
+
+    let runtime: jest.Mocked<SopNodeRuntimePort>;
+    /** 선택지를 보인 대기의 재개 상태. 대화 기록에는 직전 응답(`LAST_REPLY`)이 있다. */
+    let waitingState: Record<string, unknown>;
+
+    beforeEach(async () => {
+      runtime = {
+        check: jest
+          .fn()
+          .mockResolvedValue({ ok: true, connections: {}, version: 3 }),
+        runTurn: jest.fn().mockResolvedValue(choiceTurn()),
+      };
+      const handler = new SopAgentHandler(runtime);
+      handlerRegistry.register('sop_agent', handler as unknown as NodeHandler, {
+        kind: 'standard',
+      });
+      const first = (await handler.execute({}, SOP_CONFIG, {
+        executionId,
+        workflowId,
+        nodeId: 'node-sop',
+        nodeExecutionId: 'ne-sop',
+        variables: { __workspaceId: 'ws-1' },
+        nodeOutputs: {},
+        rawConfig: SOP_CONFIG,
+      } as never)) as { _resumeState: Record<string, unknown> };
+      const waiting = (await handler.processMultiTurnMessage(
+        '주문 문의',
+        first._resumeState,
+        { source: 'ai_message' },
+      )) as { _resumeState: Record<string, unknown> };
+      waitingState = waiting._resumeState;
+      runtime.check.mockClear();
+      runtime.runTurn.mockClear();
+    });
+
+    const run = (payload: unknown) =>
+      orchestrator.processAiResumeTurn(
+        { id: executionId, status: ExecutionStatus.RUNNING } as never,
+        executionId,
+        sopNode as Node,
+        contextService.createContext(executionId, workflowId),
+        {
+          id: 'ne-sop',
+          nodeId: 'node-sop',
+          status: NodeExecutionStatus.RUNNING,
+          startedAt: new Date(),
+        } as never,
+        waitingState,
+        payload,
+      );
+
+    /** emitExecution 으로 나간 이벤트 종류와 호출 순번 */
+    const emitted = () =>
+      mockEventEmitter.emitExecution.mock.calls.map((c, i) => ({
+        type: c[1] as ExecutionEventType,
+        payload: c[2] as Record<string, unknown>,
+        order: mockEventEmitter.emitExecution.mock.invocationCallOrder[
+          i
+        ] as number,
+      }));
+
+    it.each([
+      [
+        '보류 카드가 없는 카드 응답',
+        {
+          decision: 'confirm',
+          caseId: 'case-1',
+          actionId: 'act-1',
+          version: 3,
+        },
+      ],
+      ['형식이 맞지 않는 카드 응답', { decision: 'maybe' }],
+    ])(
+      '%s: 응답 이벤트 없이 re-park 커밋 뒤 같은 대기를 한 번 다시 보낸다',
+      async (_label, formData) => {
+        const result = await run({ type: 'form_submitted', formData });
+
+        expect(result).toBe(PARK_RELEASED);
+        expect(runtime.runTurn).not.toHaveBeenCalled();
+        expect(runtime.check).not.toHaveBeenCalled();
+        // re-park 는 한 번이고 대기 이벤트는 그 커밋 뒤에 한 번 나간다. 응답 · 고객 메시지 · 추적 이벤트는 없다.
+        expect(driver.updateExecutionStatus).toHaveBeenCalledTimes(1);
+        expect(driver.updateExecutionStatus.mock.calls[0][1]).toBe(
+          ExecutionStatus.WAITING_FOR_INPUT,
+        );
+        const events = emitted();
+        expect(events.map((e) => e.type)).toEqual([
+          ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+        ]);
+        expect(events[0].order).toBeGreaterThan(
+          driver.updateExecutionStatus.mock.invocationCallOrder[0] as number,
+        );
+        expect(mockEventEmitter.emitSopTrace).not.toHaveBeenCalled();
+        // 다시 보낸 대기는 직전 대기 그대로다. 선택지와 대화 기록 · 턴 수가 바뀌지 않는다.
+        const waiting = events[0].payload;
+        expect(waiting).toMatchObject({
+          waitingNodeId: 'node-sop',
+          nodeExecutionId: 'ne-sop',
+          interactionType: 'ai_conversation',
+        });
+        const conv = (waiting.nodeOutput as Record<string, unknown>)
+          .conversationConfig as Record<string, unknown>;
+        expect(conv.pendingChoices).toEqual([CHOICE]);
+        expect(conv).toMatchObject({ message: LAST_REPLY, turnCount: 1 });
+        expect(conv.messages).toEqual([
+          { role: 'user', content: '주문 문의', source: 'live' },
+          { role: 'assistant', content: LAST_REPLY, source: 'live' },
+        ]);
+      },
+    );
+
+    it('턴을 돈 재개는 지금처럼 고객 메시지 → 응답 → 대기 순서로 한 번씩 보낸다', async () => {
+      await run({ type: 'ai_message', message: '환불' });
+
+      expect(runtime.runTurn).toHaveBeenCalledTimes(1);
+      const events = emitted();
+      expect(events.map((e) => e.type)).toEqual([
+        ExecutionEventType.USER_MESSAGE,
+        ExecutionEventType.AI_MESSAGE,
+        ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+      ]);
+      expect(events[1].payload).toMatchObject({ message: LAST_REPLY });
+    });
+
+    it('SOP 노드가 아니면 반환에 표지가 있어도 응답 이벤트를 그대로 보낸다', async () => {
+      handlerRegistry.register(
+        'ai_agent',
+        {
+          validate: () => ({ valid: true, errors: [] }),
+          execute: jest.fn(),
+          processMultiTurnMessage: jest.fn().mockResolvedValue({
+            config: {},
+            output: { result: { message: '무엇을 도와드릴까요?' } },
+            meta: {},
+            status: 'waiting_for_input',
+            _resumeState: { messages: [], turnCount: 1 },
+            [SOP_TURN_SKIPPED_FIELD]: true,
+          }),
+          endMultiTurnConversation: jest.fn(),
+        } as unknown as NodeHandler,
+        { kind: 'standard' },
+      );
+
+      await orchestrator.processAiResumeTurn(
+        { id: executionId, status: ExecutionStatus.RUNNING } as never,
+        executionId,
+        { ...sopNode, id: 'node-ai', type: 'ai_agent' } as Node,
+        contextService.createContext(executionId, workflowId),
+        { id: 'ne-ai', nodeId: 'node-ai', startedAt: new Date() } as never,
+        { messages: [], turnCount: 0 },
+        { type: 'form_submitted', formData: { email: 'a@example.com' } },
+      );
+
+      expect(emitted().map((e) => e.type)).toEqual([
+        ExecutionEventType.AI_MESSAGE,
+        ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+      ]);
     });
   });
 

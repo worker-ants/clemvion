@@ -29,7 +29,9 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  * - 확인 카드 대기의 외부 표면(NERV Task `CLE-T-1P8H31`): EIA 상태 조회가 `sop_confirmation` 을 `ai_conversation`
  *   으로 합치고 카드 · 선택지를 `context.nodeOutput.conversationConfig` 에 싣는다. `submit_form` 카드 응답은 형식이
  *   틀리면 400 `VALIDATION_ERROR` 이고, 형식이 맞으면 202 로 받는다. 보류 카드가 없으면 턴을 돌리지 않고 같은 카드로
- *   다시 기다린다(REQ-SOPNODE-029 · 030). 스텁으로는 카드 턴을 돌릴 수 없어 카드 턴이 남기는 저장 출력을 DB 에 넣는다.
+ *   다시 기다린다(REQ-SOPNODE-029 · 030 · 031). 그때 응답 이벤트(`execution.ai_message`)는 나가지 않고 같은 대기만
+ *   `execution.waiting_for_input` 으로 한 번 다시 나간다(NERV Task `CLE-T-TK1TMJ`). 스텁으로는 카드 턴을 돌릴 수 없어
+ *   카드 턴이 남기는 저장 출력을 DB 에 넣는다.
  *
  * 액터는 Owner 한 명이다. 테스트는 순서대로 돈다(`maxWorkers: 1`).
  */
@@ -535,6 +537,8 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     expect(switched.status).toBe(200);
     const wsToken = (switched.body.data as { accessToken: string }).accessToken;
     const socket = await connectWs(BASE_URL, wsToken);
+    const received: string[] = [];
+    socket.onAny((event: string) => received.push(event));
     let rewaited: Record<string, unknown>;
     try {
       const channel = `execution:${executionId}`;
@@ -567,6 +571,13 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     expect(
       (rewaited.nodeOutput as Record<string, unknown>).conversationConfig,
     ).toMatchObject(prompts);
+    // 턴을 돌리지 않았으니 응답이 없다. 직전 응답을 `execution.ai_message` 로 다시 보내지 않고 같은 대기만 한 번 보낸다
+    // (CLE-NODE-SOP-EXEC 「응답」, NERV Task CLE-T-TK1TMJ). 응답 이벤트는 대기 이벤트보다 먼저 나가므로 대기를 받은 지금
+    // 없으면 나가지 않은 것이다.
+    expect(received).not.toContain('execution.ai_message');
+    expect(
+      received.filter((e) => e === 'execution.waiting_for_input'),
+    ).toHaveLength(1);
 
     const again = await nodeRow(executionId, sopId);
     expect(again.status).toBe('waiting_for_input');

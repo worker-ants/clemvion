@@ -25,6 +25,7 @@ import {
 import type { SopTraceEventInsert } from '../../../modules/sop/trace';
 import { SOP_CHECKPOINT_KEYS, readSopCheckpoint } from './sop-agent-checkpoint';
 import { SopNodeError } from './sop-agent-errors';
+import { SOP_TURN_SKIPPED_FIELD } from './sop-agent-prompts';
 import {
   turnErrorOutputOf,
   type TurnErrorOutput,
@@ -1083,6 +1084,10 @@ describe('SopAgentHandler 확인 카드 · 선택지 대기 (CLE-NODE-SOP-EXEC �
       waiting._resumeState?.pendingChoices,
     );
     expect(resultOf(out).messages).toEqual(resultOf(waiting).messages);
+    // 턴을 돌리지 않았다는 표지. 엔진은 이 표지를 보고 응답 이벤트 없이 같은 대기만 다시 보낸다.
+    expect(out).toHaveProperty(SOP_TURN_SKIPPED_FIELD, true);
+    // 턴을 돈 직전 대기에는 표지가 없다.
+    expect(waiting).not.toHaveProperty(SOP_TURN_SKIPPED_FIELD);
   });
 
   it('형식이 맞지 않는 카드 응답은 직전 카드를 그대로 두고 sop_confirmation 으로 기다린다', async () => {
@@ -1099,6 +1104,7 @@ describe('SopAgentHandler 확인 카드 · 선택지 대기 (CLE-NODE-SOP-EXEC �
     expect(out._resumeState?.pendingConfirmations).toEqual(
       state.pendingConfirmations,
     );
+    expect(out).toHaveProperty(SOP_TURN_SKIPPED_FIELD, true);
   });
 
   it('키가 지금 카드와 다른 응답도 runner 에 그대로 넘긴다 (REQ-SOPNODE-030)', async () => {

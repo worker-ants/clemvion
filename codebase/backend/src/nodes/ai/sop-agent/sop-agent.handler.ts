@@ -57,6 +57,7 @@ import { checkSopCardResponse } from './sop-agent-card-response';
 import {
   EMPTY_SOP_PROMPTS,
   SOP_CONFIRMATION_INTERACTION_TYPE,
+  SOP_TURN_SKIPPED_FIELD,
   hasPendingConfirmation,
   matchChoice,
   readPendingPrompts,
@@ -238,14 +239,18 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         !hasPendingConfirmation(checkpoint.state))
     ) {
       // 형식이 맞지 않는 카드 응답(명령 경계가 먼저 거부한다)이거나 보류 중인 카드가 없는데 온 카드 응답이다.
-      // 턴을 돌리지 않고 지금 대기를 그대로 둔다([응답](CLE-NODE-SOP-EXEC#응답)).
-      return this.waitingOutput(session, {
-        rawConfig,
-        principal,
-        message: lastAssistantText(session.messages),
-        prompts: shownPrompts,
-        resumeState: state,
-      });
+      // 턴을 돌리지 않고 지금 대기를 그대로 둔다([응답](CLE-NODE-SOP-EXEC#응답)). 응답이 없으므로 표지를 달아
+      // 엔진이 응답 이벤트 없이 같은 대기만 다시 보내게 한다.
+      return {
+        ...this.waitingOutput(session, {
+          rawConfig,
+          principal,
+          message: lastAssistantText(session.messages),
+          prompts: shownPrompts,
+          resumeState: state,
+        }),
+        [SOP_TURN_SKIPPED_FIELD]: true,
+      };
     }
 
     const workspaceId = stringOf(state.workspaceId) ?? '';
