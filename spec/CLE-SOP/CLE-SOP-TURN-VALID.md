@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "2f5ac7db962b0d6605893658f1581d58dfc52a26b44909fcd1671e721e74b12d"
-read_as: "approved_fallback"
-task: "CLE-T-CBCKNT"
+content_hash: "b6614079824c6c2ed011a0964b7aa9acbed9e02d0ea873e7295c07bcac7342ca"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "460e3ba3175f9621932c8af21541aeded6e71f2b032a477da776c826dc6c0a5c"
-etag: "sha256-84b60495b7ffae0835555a8924b50ec514006adb0d9180b520c5ea2dabe2ed8e"
+mirror_sha256: "e5e4d51341a173774d0fd06f4008f87adcefd09c7396472cbfc73500882387f1"
+etag: "sha256-d08481e1d1d711c2efd9eb1a0062de6e7dcf4514951fece538cb9c5c35ac2a0a"
 ---
 ## 개요
 
@@ -86,7 +86,7 @@ etag: "sha256-84b60495b7ffae0835555a8924b50ec514006adb0d9180b520c5ea2dabe2ed8e"
 
 - LLM 후보와 목록 카드에는 내부용 필드를 뺀 행을 넣는다. 요청 건의 되묻기 상태(`asking`)에 남기는 목록도 이 행이다. 조회가 가져온 원본 행은 상태에 두지 않는다.
 - `pick` 이 내부용 필드가 아니면 내부용 필드를 뺀 행에서 읽는다.
-- `pick` 이 내부용 필드면 원본 행에서 읽고 값에 내부용 표시를 붙인다. 출처는 `api` 다. 내부용 값을 다루는 규칙은 [LLM 에 넘기는 데이터](#llm-에-넘기는-데이터)에 있다.
+- `pick` 이 내부용 필드면 원본 행에서 읽고 값에 내부용 표시를 붙인다. 출처는 `api` 다. 고객이 고른 행(내부용 필드를 뺀 행)도 그 값에 함께 남긴다([확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)). 내부용 값을 다루는 규칙은 [LLM 에 넘기는 데이터](#llm-에-넘기는-데이터)에 있다.
 - 같은 턴에 고르면 조회 응답의 원본 행을 바로 쓸 수 있다. 내부용 필드는 고른 행의 원본 행에서 읽는다.
 
 다음 턴에 고르는 것은 지난 턴 되묻기에 붙인 목록 카드에서 고객 메시지로 고르는 경우다. 이때 되묻기 상태에는 원본 행이 없다.
@@ -181,6 +181,7 @@ etag: "sha256-84b60495b7ffae0835555a8924b50ec514006adb0d9180b520c5ea2dabe2ed8e"
 - 도구 계약 출력에서 내부용으로 표시한 필드(`internal`)는 LLM 입력과 목록 카드 후보에서 뺀다.
 - 내부용 필드에서 읽은 값에는 내부용 표시가 붙는다. 목록에서 고른 행의 내부용 필드도 여기 든다([목록에서 고르기](#목록에서-고르기)).
 - 내부용 값은 LLM 입력에 넣지 않는다. 응답 작성 재료 · 작성 단계의 재료 · 카드 요약 재료 · 의도 부합 검증 입력이 모두 LLM 입력이다.
+- 목록에서 고른 내부용 값은 그 LLM 입력에서 값 자리에 고른 행(필드 이름과 값)을 넣는다. 고른 행은 고객이 목록에서 본 행이라 내부용 필드가 없다. 고른 행이 없거나 이을 값이 하나도 없으면 빼기만 한다. 응답 작성 재료의 거절 항목에 싣는 조건 값에는 넣지 않는다. 같은 요청 건 값에 이미 들어 있다. 근거는 [확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)에 있다.
 - 내부용 값은 값 획득 추적(`acquire`)의 값과 고객에게 보이는 [확인 카드](CLE-SOP-TURN-HITL.md#내용)에 넣지 않는다. 보류 action 에는 남기고 실행은 그 값으로 한다. 실행 인자를 싣는 `tool_call` · `handoff` 추적에는 내부용 값도 그대로 실린다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)).
 - 실행기 결과의 `owner` · `calls` 는 추적에만 쓴다. LLM 입력과 응답 작성 재료에 넣지 않는다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
 - 시스템 식별자는 위 「근거 확인」 규칙대로 뺀다.

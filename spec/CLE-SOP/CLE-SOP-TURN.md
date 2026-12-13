@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "4127434bdfe9171aa8f58fd3f2e2f04b3869538aa0967ad0cf77f51bc64d5a2e"
+content_hash: "b17e4f39c369d68dd2a478bc0a181e2c2ffd10bbc1f6087a16ea9913516b8304"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "3072785cc88f991990b18ee6dcdbfcb1d70c899d7512eed9f2febc23822386db"
-etag: "sha256-b8c7fc52238df9d50e3e04dbbdcb25e87396ed93bfc826e06038e277a5f14826"
+mirror_sha256: "279a739459ece924d4750ef70f513c18227ae88092004d1cd66171a2c8f93835"
+etag: "sha256-ace96853f41b13c8953fe930175ea06949ebd5a0942323d3bce893df8a467fc7"
 ---
 ## 개요
 
@@ -157,7 +157,7 @@ flowchart TD
 - REQ-SOPTURN-031 WHEN action 의 자동화 수준을 정하면 THE SYSTEM SHALL 절차의 수준에서 시작해 수집한 값이 올림 조건에 맞거나 그 조건을 판정할 수 없으면 올리고 내리지는 않는다
 - REQ-SOPTURN-032 WHEN action 이 생성 · 수정 · 삭제이면 THE SYSTEM SHALL 절차 정의와 관계없이 고객 확인 이상으로 다룬다
 - REQ-SOPTURN-033 WHEN action 이 확인 수준 이상이면 THE SYSTEM SHALL 확인 카드를 보여 주고 고객이 그 카드를 확정하기 전에는 실행하지 않는다
-- REQ-SOPTURN-034 WHEN 확인 카드를 만들면 THE SYSTEM SHALL action 의 값과 수준을 올린 이유를 싣고 `llm-composed` · `user-classified` 값은 AI 가 만든 값으로 표시하며 내부용 출력 필드의 값은 싣지 않는다
+- REQ-SOPTURN-034 WHEN 확인 카드를 만들면 THE SYSTEM SHALL action 의 값과 수준을 올린 이유를 싣고 `llm-composed` · `user-classified` 값은 AI 가 만든 값으로 표시하며 내부용 출력 필드의 값은 싣지 않고 목록에서 고른 내부용 값이면 그 자리에 고객이 고른 행을 싣는다
 - REQ-SOPTURN-035 WHEN 확인 카드 응답의 요청 건 · 보류 action · 승인 버전이 지금 보류 중인 것과 다르면 THE SYSTEM SHALL 그 응답으로 실행하지 않고 지금 카드를 다시 보여 준다
 - REQ-SOPTURN-036 WHEN 고객이 확인 카드를 취소하면 THE SYSTEM SHALL 요청 건을 `cancelled` 로 끝내고 응답에서 완료로 표현하지 않는다
 - REQ-SOPTURN-037 WHEN 고객이 승인 수준 action 의 확인 카드를 확정하면 THE SYSTEM SHALL 실행하지 않고 보류한 action 을 실어 `approval_required` 로 처리를 넘긴다
@@ -260,3 +260,5 @@ flowchart TD
 - 내부용 출력 필드는 도구 계약의 출력 규격이나 행 규격에서 `internal` 로 표시한 필드다([절차집 — 정의 형식 「도구 계약」](CLE-SOP-BOOK-SCHEMA.md#도구-계약-tools)). LLM 에 넘기는 데이터에서 빼는 내부용 출력 필드와 같은 것이다.
 - 승인본 v2 의 「action 의 값을 싣는다」는 내부용 값까지 모두 싣는다고 읽혔다. 하위 문서가 카드에서 내부용 값을 빼면서 두 문서가 어긋났다.
 - 내부용 출력 필드의 값은 보류 action 에 남고 실행은 그 값으로 한다. 카드에서 빼는 것은 고객에게 보여 주는 값뿐이다.
+- 2026-12-13: 목록에서 고른 내부용 값이면 그 자리에 고객이 고른 행을 싣는다는 조건을 더했다(NERV Task `CLE-T-DVWQR3`). 근거는 [확인 · 실행 · 처리 넘김 「목록에서 고른 내부용 값은 고른 행으로 보여 준다」](CLE-SOP-TURN-HITL.md#목록에서-고른-내부용-값은-고른-행으로-보여-준다)에 있다. 승인본 v3 의 문장대로 내부용 값을 빼기만 하면 고객은 카드에서 무엇을 골랐는지 알 수 없다.
+- LLM 에 넘기는 데이터의 요구사항(REQ-SOPTURN-030)은 그대로 둔다. 고른 행에는 내부용 출력 필드가 없어서 LLM 입력에 고른 행을 넣어도 그 요구사항을 어기지 않는다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "743f45ec1befb783753808156e23ff9d26b4dcb4754b1d210af63d5d5e610957"
-read_as: "approved_fallback"
-task: "CLE-T-PP01FT"
+content_hash: "d3d2d29a960098cb7eab4af17d86731ca6250b5755c31e4a4924fdbd1982cd5c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "dd706d5abd41af3be6eda2d8a943e2963efa72869ffcba488ba98f1b09f520a7"
-etag: "sha256-eb73dd40c6de3c5c16eb236b2128eca67177622cdea6769829c10beefd6832a6"
+mirror_sha256: "fa4a2ab6f9fc7aed6f7ae1e13c2afd823dba881515efec9893c1a1141e0c4752"
+etag: "sha256-244ea7bb550043da8cb6dfb6b8a2ffab95ba366fd7437f803a51fc17c6459f8e"
 ---
 ## 개요
 
@@ -36,7 +36,7 @@ etag: "sha256-eb73dd40c6de3c5c16eb236b2128eca67177622cdea6769829c10beefd6832a6"
 | `completedProcedureId` | 마지막으로 마친 절차 |
 | `requested` | 고객이 직접 고른 절차 |
 | `stated` | 고객이 말로 고른 처리 방법 |
-| `values` | 수집한 값. 값마다 출처 태그와 근거가 붙는다([값 출처와 검증](CLE-SOP-TURN-VALID.md)) |
+| `values` | 수집한 값. 값마다 출처 태그와 근거가 붙는다([값 출처와 검증](CLE-SOP-TURN-VALID.md)). 목록에서 고른 내부용 값에는 고객이 고른 행이 함께 붙는다([확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)) |
 | `path` | 거쳐 온 절차와 이동 종류 |
 | `status` | 아래 상태 |
 | `counters` | 재진입 · 되묻기 · 재시도 횟수 |
