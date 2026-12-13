@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "1ce274588363c47bccd2e8a941adb9f1fae3521e5f2b6ba466c4211fb1480b53"
-read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+content_hash: "bd17bb131fdfa19ab55fa3d8cbfb4ef671a972b057224bd139c83c18413f511e"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "a0d5008347d60474a12e6d1606a75a42af2723026ca0c647472921f4870b1570"
-etag: "sha256-bc653911f6a4c3f79d5f460816097079af7ab909198da7b67807a1782b5645ca"
+mirror_sha256: "b2ce3c66898b10f4ad4248cdaba11f39fc30c787eca8c884f8eab2784437434c"
+etag: "sha256-3e45245e050c1ca2e0547d5f03c7fadb9eafd94ae9629e997b4d0daededa31cb"
 ---
 ## 개요
 
@@ -162,7 +162,6 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 - `error` 출력에도 그때까지의 `output.result` 를 함께 싣는다. 실패한 노드 실행의 출력에서 요청 건 상태를 볼 수 있다([AI 노드 공통 — 출력 형태](CLE-NODE-AI-COMMON-OUTPUT.md#출력-형태)).
 - 턴 처리가 만든 고정 안내를 마지막 `ai_assistant` 항목으로 남긴다. 고객은 응답 없이 끊기지 않는다.
 - 새 `SOP_*` 코드는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 올린다.
-- 체크포인트를 읽을 수 없는 재개는 노드 에러 코드 없이 끝난다([턴 처리](#턴-처리) 1단계).
 
 ### 도구 실행기 코드
 
@@ -215,7 +214,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 interface SopPendingConfirmation {
   caseId: string;
   actionId: string;              // 보류 action ID. 응답 formData 의 actionId
-  version: number;               // 카드를 만든 승인 버전
+  version: number;               // 카드를 만든 승인 버전. 정수
   procedureName: string;
   actionKind: 'create' | 'update' | 'delete';
   level: 'confirm' | 'approve';
@@ -244,10 +243,10 @@ interface SopPendingConfirmation {
 | 재개 페이로드 | `{ type: 'form_submitted', formData }` |
 | `output.interaction` | `{ type: 'form_submitted', data: { decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }, receivedAt }`. 노드 출력 규약의 폼 제출 형태를 따른다([노드 출력 규약 — 포트 · 흐름 상태 · 에러](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#45-interactiondata-형태)) |
 
-- 형식은 명령 경계에서 검사한다. `decision` 이 세 값 밖이거나 `caseId` · `actionId` · `version` 이 없거나 필드 타입이 맞지 않으면 명령을 거부한다.
+- 형식은 명령 경계에서 검사한다. `decision` 이 세 값 밖이거나 `caseId` · `actionId` · `version` 이 없거나 필드 타입이 맞지 않으면(`version` 은 정수) 명령을 거부한다.
 - 어느 카드에 대한 응답인지는 `formData` 의 세 키로만 정한다. 노드와 엔진은 대기 중인 카드에서 빠진 키를 채우지 않는다.
 - `output.interaction.data` 에는 카드 응답 키(`decision` · `caseId` · `actionId` · `version`, `modify` 일 때 `changes`)만 옮긴다. runner 가 받은 입력과 같은 값이다. 다음 노드와 실행 기록에서 고객의 답과 고친 값을 볼 수 있고 크래시 재구동은 이 값으로 runner 입력을 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)).
-- 보류 중인 카드가 하나도 없으면 턴을 돌리지 않고 지금 대기를 그대로 둔다.
+- 보류 중인 카드가 하나도 없으면 턴을 돌리지 않는다. 응답이 없으므로 `execution.ai_message` 없이 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다.
 - 카드는 있지만 요청 건 · 보류 action · 승인 버전 가운데 하나라도 다르면 runner 가 실행하지 않고 지금 카드를 다시 보여 준다([확인 · 실행 · 처리 넘김 — 카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)). 노드는 응답을 그대로 넘긴다.
 - 고객이 고른 버튼의 문구(「확정」 · 「취소」 · 「수정」)를 `ai_user` 항목으로 남긴다.
 
@@ -260,7 +259,7 @@ interface SopPendingConfirmation {
 | Slack · Telegram · Discord | 카드 문구와 확정 · 취소 네이티브 버튼 | 어댑터가 버튼 클릭을 위 `formData` 의 `submit_form` 으로 바꾼다. 1단계에는 수정 버튼이 없다 |
 | 버튼을 보낼 수 없는 채널 | 카드 문구와 「이 채널에서는 확정할 수 없습니다」 안내 | 없음. 텍스트 답은 확정이 아니다 |
 
-- 외부 표면(EIA 상태 조회 · SSE · 알림 웹훅)에는 대기 표면을 `ai_conversation` 으로 합쳐 내보낸다. 외부 표면의 표면 값은 늘지 않는다. 대기 유형 등록과 합치는 규칙은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)에 올린다.
+- 외부 표면(EIA 상태 조회 · SSE · 알림 웹훅)에는 대기 표면을 `ai_conversation` 으로 합쳐 내보낸다. 대기 유형 등록과 합치는 규칙은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)에 올린다.
 - 채널 렌더러가 카드를 그리는 방법은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md)에, 위젯 화면은 [웹채팅 아키텍처](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)에 올린다.
 - 카드 문구는 고객에게 보이므로 합쇼체다. 편집기 버튼 이름도 위젯과 같은 문구를 쓴다.
 
@@ -311,7 +310,7 @@ interface SopPendingChoice {
 선택지 버튼은 문구를 보통 메시지로 보낸다. 노드가 보여 준 문구와 똑같으면 구조화된 고르기 응답으로 바꾼다.
 
 - 선택 대기는 입력 대기라서 표면이 `ai_conversation` 그대로다. 새 명령이나 표면이 필요 없다.
-- 버튼을 누르면 문구가 정확히 같으므로 LLM 분류 없이 고른 절차가 정해진다. 버튼이 없는 채널에서도 같은 문구를 쓰면 같다.
+- 버튼을 누르면 문구가 정확히 같으므로 LLM 분류 없이 고른 절차가 정해진다.
 - 기각: 선택지에도 `submit_form` 을 쓰는 안. 이 노드에서 `submit_form` 의 `formData` 는 확인 카드의 키와 확정 · 취소 · 수정이라는 재개 뜻을 싣는다. 선택지 응답까지 실으면 같은 명령의 뜻이 둘이 되고 버튼이 없는 채널의 텍스트 답과도 길이 갈린다.
 - 기각: 버튼 문구도 늘 LLM 으로 분류하는 안. 답이 정해진 입력에 LLM 호출을 쓴다.
 

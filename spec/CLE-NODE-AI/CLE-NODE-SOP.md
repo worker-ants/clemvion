@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "cec7dd210012788ab0d9c28430514bd7c0c1b567c9f0ee59cf1771982276ec3c"
+content_hash: "206e23099e45a68d661c81ce44c430423b2dbf587fa96bb387b1f078ec951d57"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "be52b1a1bc85fc00df25dd3b7830b2a20cc178a41f2beef050b437dbbb5aaffb"
-etag: "sha256-cd4c4012f94a07e4581e5910c3c221009c2bfa6fc417df54da81b4bf2dc13a15"
+mirror_sha256: "d4cff704a90ce9fc5914fd446166625deeaaf944d5e3df978e95440a2b8161f4"
+etag: "sha256-c33744a44aafa71d9b7e25c356f55c20fa338e9e98e3dbca37b23b88b5bd5c68"
 ---
 > 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지는 채팅 채널만 구현)
 
@@ -164,7 +164,7 @@ flowchart TD
 - REQ-SOPNODE-028 WHEN 턴 결과가 확인 대기이면 THE SYSTEM SHALL 대기 표면 `sop_confirmation` 으로 입력 대기에 들어가고 카드를 보여 준 요청 건마다 카드 내용을 `conversationConfig.pendingConfirmations` 에 싣는다 (미구현)
 - REQ-SOPNODE-029 WHILE 확인 카드를 기다리는 동안 THE SYSTEM SHALL 메시지 입력을 막지 않고 고객 메시지도 턴으로 처리한다 (미구현)
 - REQ-SOPNODE-030 WHEN 확인 카드 응답이 오면 THE SYSTEM SHALL `execution.submit_form` 의 `formData` 에서 `decision`(`confirm` · `cancel` · `modify`) · 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) · 고친 값(`changes`)을 받아 턴 처리에 넘기고 형식이 맞지 않으면 받지 않는다 (미구현)
-- REQ-SOPNODE-031 IF 보류 중인 확인 카드가 없을 때 확인 카드 응답이 오면 THE SYSTEM SHALL 턴을 돌리지 않고 지금 대기를 그대로 둔다 (미구현)
+- REQ-SOPNODE-031 IF 보류 중인 확인 카드가 없을 때 확인 카드 응답이 오면 THE SYSTEM SHALL 턴을 돌리지 않고 지금 대기를 그대로 둔다
 - REQ-SOPNODE-032 WHEN 확인 카드 대기를 EIA 상태 조회 · SSE · 알림 웹훅으로 내보내면 THE SYSTEM SHALL 대기 표면을 `ai_conversation` 으로 합치고 카드를 `pendingConfirmations` 로 함께 싣는다 (미구현)
 - REQ-SOPNODE-033 WHEN 버튼을 보낼 수 있는 채팅 채널이 확인 카드 대기를 받으면 THE SYSTEM SHALL 카드 내용과 확정 · 취소 버튼을 보내고 누른 버튼을 확인 카드 응답으로 바꿔 보낸다
 - REQ-SOPNODE-034 WHEN 고객이 확인 카드나 선택지 버튼으로 답하면 THE SYSTEM SHALL 고른 버튼의 문구를 `ai_user` 항목으로 대화 스레드에 남긴다 (미구현)
