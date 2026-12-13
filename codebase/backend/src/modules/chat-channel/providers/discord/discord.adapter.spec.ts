@@ -942,4 +942,34 @@ describe('DiscordAdapter', () => {
       },
     );
   });
+
+  // CLE-CHAT-DISCORD-API 「SOP 확인 카드와 선택지」 — HTTP 응답({ type: 6 })이 수신 확인이라 SOP 콜백에도
+  // 일반 버튼처럼 별도 Discord API 호출이 없다.
+  it.each(['sc:c:7:case_1:act_1', 'sp:case_1:proc_refund'])(
+    'ackInteraction — SOP 콜백 %s 은 일반 버튼처럼 API 호출 없이 끝난다',
+    async (callbackData) => {
+      const fetchSpy = jest.spyOn(globalThis, 'fetch');
+      try {
+        const adapter = new DiscordAdapter(
+          new DiscordClient(),
+          makeSecretsMock(),
+        );
+        await expect(
+          adapter.ackInteraction(
+            {
+              conversationKey: 'D1',
+              channelUserKey: 'U1',
+              command: { kind: 'button_callback', callbackData },
+              idempotencyKey: 'I1',
+              receivedAt: new Date().toISOString(),
+            },
+            DISCORD_CONFIG,
+          ),
+        ).resolves.toBeUndefined();
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    },
+  );
 });

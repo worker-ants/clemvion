@@ -101,7 +101,10 @@ describe('채팅 채널 SOP 확인 카드 · 선택지 버튼 (e2e)', () => {
   });
 
   /** 확인 카드 대기 실행 하나와 그 실행을 가리키는 DM 대화를 만든다. */
-  async function seedWaitingConversation(tag: string): Promise<{
+  async function seedWaitingConversation(
+    tag: string,
+    output: unknown = WAITING_OUTPUT,
+  ): Promise<{
     executionId: string;
     channelId: string;
     userId: string;
@@ -117,7 +120,7 @@ describe('채팅 채널 SOP 확인 카드 · 선택지 버튼 (e2e)', () => {
     await db.query(
       `INSERT INTO node_execution (id, execution_id, node_id, status, started_at, output_data)
        VALUES ($1, $2, $3, 'waiting_for_input', NOW(), $4::jsonb)`,
-      [randomUUID(), executionId, sopNodeId, JSON.stringify(WAITING_OUTPUT)],
+      [randomUUID(), executionId, sopNodeId, JSON.stringify(output)],
     );
     const key = conversationKeyOf(setup.triggerId, channelId);
     redisKeys.push(key);
@@ -212,7 +215,13 @@ describe('채팅 채널 SOP 확인 카드 · 선택지 버튼 (e2e)', () => {
     const unknownChoice = await click(dropped, `sp:${CASE_ID}:proc_gone`);
     const otherCase = await click(dropped, 'sp:case_other:proc_refund');
     const malformed = await click(dropped, `sc:y:1:${CASE_ID}:act_1`);
-    for (const res of [unknownChoice, otherCase, malformed]) {
+    // 확인 카드를 기다리지 않는 노드의 대기(output_data 에 pendingConfirmations 가 없다)에는 sc: 를 보내지 않는다.
+    const noCard = await seedWaitingConversation('nocard', {
+      interactionType: 'ai_conversation',
+      conversationConfig: {},
+    });
+    const noCardList = await click(noCard, `sc:c:1:${CASE_ID}:act_1`);
+    for (const res of [unknownChoice, otherCase, malformed, noCardList]) {
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ type: 6 });
     }
@@ -224,5 +233,6 @@ describe('채팅 채널 SOP 확인 카드 · 선택지 버튼 (e2e)', () => {
       'waiting_for_input',
     );
     expect(await statusOf(dropped.executionId)).toBe('waiting_for_input');
+    expect(await statusOf(noCard.executionId)).toBe('waiting_for_input');
   }, 40_000);
 });

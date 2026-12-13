@@ -5,6 +5,7 @@ import {
   composeSopChoiceListText,
   findSopChoiceLabel,
   formatSopValue,
+  hasSopCardList,
   isSopCallbackData,
   parseSopCallbackData,
   readSopCards,
@@ -586,5 +587,18 @@ describe('renderSopPrompts', () => {
       throw new Error();
     expect(first.buttons[0].id.startsWith('sc:')).toBe(true);
     expect(second.buttons[0].id.startsWith('sp:')).toBe(true);
+  });
+});
+
+describe('hasSopCardList', () => {
+  it('pendingConfirmations 가 배열이면 비어 있어도 true, 아니면 false 다', () => {
+    expect(hasSopCardList({ pendingConfirmations: [] })).toBe(true);
+    expect(hasSopCardList({ pendingConfirmations: [{ caseId: 'x' }] })).toBe(
+      true,
+    );
+    expect(hasSopCardList({ pendingChoices: [] })).toBe(false);
+    expect(hasSopCardList({ pendingConfirmations: 'x' })).toBe(false);
+    expect(hasSopCardList(undefined)).toBe(false);
+    expect(hasSopCardList(null)).toBe(false);
   });
 });

@@ -189,6 +189,18 @@ export function readSopChoices(conversationConfig: unknown): SopChoice[] {
 }
 
 /**
+ * 지금 대기가 확인 카드를 싣고 있는지 본다. `pendingConfirmations` 가 배열이면 true 다(빈 배열도 포함).
+ * 카드 키(요청 건 · 보류 action · 버전)를 대조하지 않는다. 옛 카드의 응답은 노드가 걸러 지금 카드를 다시 보낸다
+ * ([채팅 채널 어댑터 규약 「카드 응답」](CLE-CHAT-ADAPTER#카드-응답)).
+ */
+export function hasSopCardList(conversationConfig: unknown): boolean {
+  return (
+    isRecord(conversationConfig) &&
+    Array.isArray(conversationConfig.pendingConfirmations)
+  );
+}
+
+/**
  * 지금 대기의 `pendingChoices` 에서 같은 요청 건 · 절차의 선택지 문구를 찾는다. 없으면 null 이다.
  * 선택지 버튼을 누르면 이 문구를 보통 메시지로 보낸다([채팅 채널 어댑터 규약 「선택지」](CLE-CHAT-ADAPTER#선택지)).
  */

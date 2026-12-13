@@ -366,6 +366,22 @@ export interface ChatChannelEventBase {
  */
 export type EiaEventBase = ChatChannelEventBase;
 
+/**
+ * 채팅 채널이 받는 대기 표면 5값의 정본. 엔진 내부 값 그대로다
+ * ([인터랙션 타입 레지스트리 「서버 안 소비자: 채팅 채널」](CLE-IX-TYPES#서버-안-소비자-채팅-채널)).
+ * 타입은 이 배열에서 파생해서 값을 한 곳에서만 고친다. dispatcher 는 이 배열로 받을 표면을 가른다.
+ */
+export const CHAT_CHANNEL_WAITING_INTERACTION_TYPES = [
+  'form',
+  'buttons',
+  'ai_conversation',
+  'ai_form_render',
+  'sop_confirmation',
+] as const;
+
+export type ChatChannelWaitingInteractionType =
+  (typeof CHAT_CHANNEL_WAITING_INTERACTION_TYPES)[number];
+
 export interface EiaWaitingForInputEvent extends EiaEventBase {
   type: 'execution.waiting_for_input';
   node: {
@@ -379,12 +395,7 @@ export interface EiaWaitingForInputEvent extends EiaEventBase {
      * `ai_form_render` 는 `ai_conversation` 과 같은 경로로 그리고, `sop_confirmation` 은 확인 카드로 그린다
      * ([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER#sop-확인-카드와-선택지)).
      */
-    interactionType:
-      | 'form'
-      | 'buttons'
-      | 'ai_conversation'
-      | 'ai_form_render'
-      | 'sop_confirmation';
+    interactionType: ChatChannelWaitingInteractionType;
   };
   interaction: Record<string, unknown>;
   context: {

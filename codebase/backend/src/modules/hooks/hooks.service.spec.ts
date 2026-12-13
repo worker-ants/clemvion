@@ -2919,6 +2919,11 @@ describe('HooksService', () => {
       });
 
       it('sc: 확정 → submit_form(decision · caseId · actionId · version 을 콜백 데이터에서 옮긴다)', async () => {
+        executions().getWaitingConversationConfig.mockResolvedValue({
+          pendingConfirmations: [
+            { caseId: 'case_1', actionId: 'act_1', version: 3 },
+          ],
+        });
         mockAdapter.parseUpdate.mockResolvedValue(
           sopUpdate('sc:c:3:case_1:act_1'),
         );
@@ -2942,13 +2947,16 @@ describe('HooksService', () => {
         );
         expect(mockAdapter.ackInteraction).toHaveBeenCalled();
         expect(ackDroppedUpdate).not.toHaveBeenCalled();
-        expect(
-          executions().getWaitingConversationConfig,
-        ).not.toHaveBeenCalled();
+        expect(executions().getWaitingConversationConfig).toHaveBeenCalledWith(
+          'exec-active',
+        );
         expect(res).toEqual({ executionId: 'exec-active' });
       });
 
       it('sc: 취소 → submit_form decision cancel', async () => {
+        executions().getWaitingConversationConfig.mockResolvedValue({
+          pendingConfirmations: [{ caseId: 'c2', actionId: 'a2', version: 12 }],
+        });
         mockAdapter.parseUpdate.mockResolvedValue(sopUpdate('sc:x:12:c2:a2'));
 
         await service.handleWebhook('abc', sopInput);
@@ -2964,6 +2972,53 @@ describe('HooksService', () => {
               version: 12,
             },
           },
+        );
+      });
+
+      it('sc: 대기에 다른 카드만 있어도 키를 대조하지 않고 그대로 submit_form 으로 보낸다', async () => {
+        executions().getWaitingConversationConfig.mockResolvedValue({
+          pendingConfirmations: [
+            { caseId: 'other', actionId: 'other_act', version: 9 },
+          ],
+        });
+        mockAdapter.parseUpdate.mockResolvedValue(
+          sopUpdate('sc:c:3:case_1:act_1'),
+        );
+
+        const res = await service.handleWebhook('abc', sopInput);
+
+        expect(interactionService.interact).toHaveBeenCalledWith(
+          expect.anything(),
+          {
+            command: 'submit_form',
+            data: {
+              decision: 'confirm',
+              caseId: 'case_1',
+              actionId: 'act_1',
+              version: 3,
+            },
+          },
+        );
+        expect(ackDroppedUpdate).not.toHaveBeenCalled();
+        expect(res).toEqual({ executionId: 'exec-active' });
+      });
+
+      it('sc: 대기 출력에 pendingConfirmations 가 없으면 명령 없이 버린 update 의 수신 확인만 한다', async () => {
+        executions().getWaitingConversationConfig.mockResolvedValue({
+          pendingChoices: [],
+        });
+        mockAdapter.parseUpdate.mockResolvedValue(
+          sopUpdate('sc:c:3:case_1:act_1'),
+        );
+
+        const res = await service.handleWebhook('abc', sopInput);
+
+        expect(res).toEqual({ executionId: 'ignored' });
+        expect(interactionService.interact).not.toHaveBeenCalled();
+        expect(mockAdapter.ackInteraction).not.toHaveBeenCalled();
+        expect(ackDroppedUpdate).toHaveBeenCalledWith(
+          sopInput.body,
+          expect.objectContaining({ provider: 'telegram' }),
         );
       });
 

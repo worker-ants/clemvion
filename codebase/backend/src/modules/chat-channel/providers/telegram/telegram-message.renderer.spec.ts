@@ -1369,7 +1369,7 @@ describe('languageHints 빈 문자열 덮어쓰기 → 기본 문구', () => {
 });
 
 function sopEvent(
-  interactionType: 'sop_confirmation' | 'ai_conversation',
+  interactionType: 'sop_confirmation' | 'ai_conversation' | 'ai_form_render',
   conversationConfig: Record<string, unknown>,
 ): EiaEvent {
   return {
@@ -1465,6 +1465,47 @@ describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
     if (m[1].body.kind !== 'buttons') throw new Error();
     expect(m[1].body.buttons).toEqual([
       { id: 'sp:c2:ok', label: '교환', type: 'callback', style: 'none' },
+    ]);
+  });
+
+  it('ai_form_render 대기는 보낼 것이 없다(R-CCA-6)', () => {
+    expect(
+      renderTelegramMessages(
+        sopEvent('ai_form_render', {
+          pendingConfirmations: [sopCard()],
+          pendingChoices: [
+            { caseId: 'c1', options: [{ procedureId: 'p', label: '환불' }] },
+          ],
+        }),
+        BASE_CONFIG,
+      ),
+    ).toEqual([]);
+  });
+
+  it('sop_confirmation 에 pendingConfirmations 가 비어 있으면 빈 배열이다', () => {
+    expect(
+      renderTelegramMessages(
+        sopEvent('sop_confirmation', { pendingConfirmations: [] }),
+        BASE_CONFIG,
+      ),
+    ).toEqual([]);
+  });
+
+  it('값이 없는 카드는 머리와 요약만 그리고 버튼은 그대로 단다', () => {
+    const msgs = renderTelegramMessages(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ values: [] })],
+      }),
+      BASE_CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    const body = msgs[0].body;
+    if (body.kind !== 'buttons') throw new Error();
+    expect(body.text).not.toContain('주문 번호');
+    expect(body.text).toContain('주문 1001');
+    expect(body.buttons.map((b) => b.id)).toEqual([
+      'sc:c:7:case_1:act_1',
+      'sc:x:7:case_1:act_1',
     ]);
   });
 });

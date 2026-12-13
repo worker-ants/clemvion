@@ -1029,4 +1029,89 @@ describe('SlackAdapter — SOP 확인 카드 · 선택지', () => {
     expect(presBlocks.map((b) => b.type)).toEqual(['section', 'actions']);
     expect(presBlocks[1].elements).toHaveLength(25);
   });
+
+  describe('buildActionsBlocks 경계', () => {
+    type Block = { type: string; elements?: Array<Record<string, unknown>> };
+    const sopButton = (i: number) => ({
+      id: `sp:c1:p${i}`,
+      label: `절차 ${i}`,
+      type: 'callback' as const,
+      style: 'none' as const,
+    });
+    const presButton = (i: number) => ({
+      id: `0b8c5a52-6d0e-4f0e-9c3b-${String(i).padStart(12, '0')}`,
+      label: `버튼 ${i}`,
+      type: 'callback' as const,
+      style: 'none' as const,
+    });
+    const linkButton = (i: number) => ({
+      id: `link-${i}`,
+      label: `링크 ${i}`,
+      type: 'link' as const,
+      url: `https://example.com/${i}`,
+      style: 'none' as const,
+    });
+
+    async function blocksOf(
+      buttons: Array<ReturnType<typeof sopButton | typeof linkButton>>,
+    ): Promise<Block[]> {
+      const client = makeClient();
+      const spy = jest
+        .spyOn(client, 'chatPostMessage')
+        .mockResolvedValue({ ok: true, channel: 'D1', ts: '1.2' });
+      const adapter = new SlackAdapter(client, makeSecretsMock());
+      await adapter.sendMessage(
+        {
+          conversationKey: 'D1',
+          body: { kind: 'buttons', text: '골라 주세요', buttons },
+        },
+        SLACK_CONFIG,
+      );
+      return spy.mock.calls[0][1].blocks as Block[];
+    }
+
+    it('SOP 버튼 25개는 actions 블록 하나에 담고 26개는 둘로 잇는다', async () => {
+      const at25 = await blocksOf(
+        Array.from({ length: 25 }, (_, i) => sopButton(i)),
+      );
+      expect(at25.map((b) => b.type)).toEqual(['section', 'actions']);
+      expect(at25[1].elements).toHaveLength(25);
+
+      const at26 = await blocksOf(
+        Array.from({ length: 26 }, (_, i) => sopButton(i)),
+      );
+      expect(at26.map((b) => b.type)).toEqual([
+        'section',
+        'actions',
+        'actions',
+      ]);
+      expect(at26[1].elements).toHaveLength(25);
+      expect(at26[2].elements).toHaveLength(1);
+    });
+
+    it('SOP 버튼과 일반 버튼이 섞이면 SOP 로 보지 않고 25개에서 자른다', async () => {
+      const blocks = await blocksOf([
+        ...Array.from({ length: 20 }, (_, i) => sopButton(i)),
+        ...Array.from({ length: 6 }, (_, i) => presButton(i)),
+      ]);
+      expect(blocks.map((b) => b.type)).toEqual(['section', 'actions']);
+      expect(blocks[1].elements).toHaveLength(25);
+    });
+
+    it('링크 버튼은 url 요소로 그리고, 링크가 섞이면 SOP 로 보지 않고 25개에서 자른다', async () => {
+      const linkOnly = await blocksOf([linkButton(1)]);
+      expect(linkOnly[1].elements?.[0]).toEqual({
+        type: 'button',
+        text: { type: 'plain_text', text: '링크 1' },
+        url: 'https://example.com/1',
+      });
+
+      const mixed = await blocksOf([
+        ...Array.from({ length: 25 }, (_, i) => sopButton(i)),
+        linkButton(2),
+      ]);
+      expect(mixed.map((b) => b.type)).toEqual(['section', 'actions']);
+      expect(mixed[1].elements).toHaveLength(25);
+    });
+  });
 });

@@ -23,20 +23,15 @@ import {
   EiaEvent,
   EiaFailedEvent,
   EiaWaitingForInputEvent,
+  CHAT_CHANNEL_WAITING_INTERACTION_TYPES,
+  type ChatChannelWaitingInteractionType,
 } from './types';
 import { extractFormFields, extractFormTitle } from './shared/form-mode';
 import { PRESENTATION_NODE_TYPES } from '../../common/constants/presentation';
 
-/** 채팅 채널이 받는 대기 표면. 엔진 내부 5값 그대로다(CLE-IX-TYPES 「서버 안 소비자: 채팅 채널」). */
-const WAITING_INTERACTION_TYPES: ReadonlyArray<
-  EiaWaitingForInputEvent['node']['interactionType']
-> = [
-  'form',
-  'buttons',
-  'ai_conversation',
-  'ai_form_render',
-  'sop_confirmation',
-];
+/** 채팅 채널이 받는 대기 표면. 정본은 `types.ts` 의 {@link CHAT_CHANNEL_WAITING_INTERACTION_TYPES} 다. */
+const WAITING_INTERACTION_TYPES: ReadonlyArray<ChatChannelWaitingInteractionType> =
+  CHAT_CHANNEL_WAITING_INTERACTION_TYPES;
 
 const SUBSCRIBED_EVENTS = new Set<string>([
   'execution.waiting_for_input',

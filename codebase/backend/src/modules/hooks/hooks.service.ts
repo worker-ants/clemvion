@@ -50,6 +50,7 @@ import {
 import { validateFormSubmission } from '../chat-channel/shared/form-mode';
 import {
   findSopChoiceLabel,
+  hasSopCardList,
   isSopCallbackData,
   parseSopCallbackData,
 } from '../chat-channel/shared/sop-card';
@@ -1517,8 +1518,9 @@ export class HooksService {
   /**
    * SOP 확인 카드 · 선택지 버튼의 콜백 데이터를 EIA 명령으로 바꾼다. 못 바꾸면 null 이다.
    *
-   * - `sc:` → `submit_form`. `data` 는 `{ decision, caseId, actionId, version }` 이고 값은 콜백 데이터에서 그대로
-   *   옮긴다. 대기 중인 카드에서 빠진 키를 채우지 않는다([채팅 채널 어댑터 규약 「카드 응답」](CLE-CHAT-ADAPTER#카드-응답)).
+   * - `sc:` → `submit_form`. 지금 대기 출력의 `pendingConfirmations` 가 배열이 아니면(확인 카드를 기다리는 노드가 아님)
+   *   null 이다. 배열이면 `data` 는 `{ decision, caseId, actionId, version }` 이고 값은 콜백 데이터에서 그대로
+   *   옮긴다. 카드 키는 대조하지 않고 빠진 키도 채우지 않는다([채팅 채널 어댑터 규약 「카드 응답」](CLE-CHAT-ADAPTER#카드-응답)).
    *   옛 카드의 응답은 노드가 걸러 지금 카드를 다시 보낸다.
    * - `sp:` → 지금 대기에 실린 `pendingChoices` 에서 같은 요청 건 · 절차의 문구를 찾아 `submit_message` 로 보낸다
    *   ([「선택지」](CLE-CHAT-ADAPTER#선택지)). 찾지 못하면(이미 다음 턴으로 넘어감 등) null.
@@ -1530,7 +1532,10 @@ export class HooksService {
   ): Promise<InteractDto | null> {
     const callback = parseSopCallbackData(callbackData);
     if (!callback) return null;
+    const waitingConfig =
+      await this.executionsService.getWaitingConversationConfig(executionId);
     if (callback.kind === 'card') {
+      if (!hasSopCardList(waitingConfig)) return null;
       return {
         command: 'submit_form',
         data: {
@@ -1542,7 +1547,7 @@ export class HooksService {
       };
     }
     const label = findSopChoiceLabel(
-      await this.executionsService.getWaitingConversationConfig(executionId),
+      waitingConfig,
       callback.caseId,
       callback.procedureId,
     );

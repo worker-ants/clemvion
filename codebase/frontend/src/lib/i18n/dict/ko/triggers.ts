@@ -127,18 +127,15 @@ export const triggers = {
     namePlaceholder: "트리거 이름",
     endpointPathLabel: "엔드포인트 경로",
     endpointPathHelp: "변경하면 옛 URL 로 들어오던 호출이 즉시 404 가 돼요.",
-    endpointPathChangeWarning:
-      "엔드포인트를 변경하면 기존 URL 이 더 이상 동작하지 않아요. 진행할까요?",
+    endpointPathChangeWarning: "엔드포인트를 변경하면 기존 URL 이 더 이상 동작하지 않아요. 진행할까요?",
     authTypeLabel: "인증",
     hmacHeaderLabel: "서명 헤더",
     hmacSecretLabel: "새 HMAC secret",
-    hmacSecretHelp:
-      "비워두면 기존 secret 이 유지돼요. 입력 후 저장하면 백엔드가 즉시 교체해요.",
+    hmacSecretHelp: "비워두면 기존 secret 이 유지돼요. 입력 후 저장하면 백엔드가 즉시 교체해요.",
     bearerTokenLabel: "새 Bearer 토큰",
     bearerTokenHelp: "비워두면 기존 토큰이 유지돼요.",
     editInSchedule: "스케줄 관리에서 편집",
-    editInScheduleHelp:
-      "Cron 표현식·타임존·다음 실행 시각은 Schedule 화면에서만 편집할 수 있어요.",
+    editInScheduleHelp: "Cron 표현식·타임존·다음 실행 시각은 Schedule 화면에서만 편집할 수 있어요.",
   },
   // External Interaction API (Spec EIA §4) — trigger 상세에서 노출되는 신규 섹션.
   externalInteraction: {
@@ -176,8 +173,7 @@ export const triggers = {
       "https:// 만 허용. 사설 IP·loopback·metadata IP 는 차단돼요.",
     rotateConfirm:
       "현재 secret 으로 서명된 outbound notification 은 24h grace 동안 새 secret 도 함께 동봉돼요. 진행할까요?",
-    rotateSucceeded:
-      "새 secret 을 발급했어요. 외부 시스템에 즉시 배포해 주세요.",
+    rotateSucceeded: "새 secret 을 발급했어요. 외부 시스템에 즉시 배포해 주세요.",
     rotateFailed: "Secret 회전에 실패했어요",
     rotateNewSecret: "새 secret (1회만 표시)",
     issuedNotificationSigningSecret: "새 알림 서명 시크릿 (1회만 표시)",
@@ -227,11 +223,9 @@ export const triggers = {
     uiMappingFormMode: "Form 모드",
     uiMappingVisualNode: "시각형 노드",
     uiMappingButtonLayout: "버튼 배치",
-    visualNodeAuto:
-      "auto (default — chart/table 텍스트, carousel imageUrl 분기)",
+    visualNodeAuto: "auto (default — chart/table 텍스트, carousel imageUrl 분기)",
     visualNodeText: "text (모두 텍스트, carousel imageUrl 무시)",
-    visualNodePhoto:
-      "photo (v2 SSR PNG — v1 단계는 text fallback + warning 로그)",
+    visualNodePhoto: "photo (v2 SSR PNG — v1 단계는 text fallback + warning 로그)",
     buttonLayoutAuto: "auto",
     buttonLayoutVertical: "vertical",
     buttonLayoutHorizontal: "horizontal",
