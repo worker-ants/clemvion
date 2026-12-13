@@ -27,6 +27,9 @@ const valueSourceSchema = z.enum([
 /** 내용이 정해지지 않은 자리. JSON 으로 옮길 수 있는 값만 남긴다. */
 const jsonValueSchema = z.unknown().transform((value) => toJsonValue(value));
 
+/** 내부용 값을 고른 행(`SopCaseValue.pickedRow`). 내부용 필드를 뺀 행이라 상태에 둔다. */
+const pickedRowSchema = z.record(z.string(), jsonValueSchema).optional();
+
 const caseValueSchema = z.object({
   value: jsonValueSchema,
   source: valueSourceSchema,
@@ -36,6 +39,7 @@ const caseValueSchema = z.object({
     .optional(),
   needsReview: z.boolean().optional(),
   internal: z.boolean().optional(),
+  pickedRow: pickedRowSchema,
 });
 
 const lockKeySchema = z.object({ classId: z.string(), value: z.string() });
@@ -56,6 +60,7 @@ const pendingActionSchema = z.object({
       aiGenerated: z.boolean(),
       needsReview: z.boolean(),
       internal: z.boolean().optional(),
+      pickedRow: pickedRowSchema,
     }),
   ),
   level: z.enum(['confirm', 'approve']),

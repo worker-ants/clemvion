@@ -15,7 +15,7 @@ import type {
 } from './sop-runner.types';
 import { isLive } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
-import { hasValue, visibleActionParams } from './sop-values';
+import { cardActionParams, hasValue } from './sop-values';
 
 /** LLM 제공자 에러의 고정 안내. 정본은 `CLE-SOP-TURN-LLM` 「제공자 에러」다. */
 export const SOP_PROVIDER_ERROR_TEXT: Readonly<
@@ -60,8 +60,9 @@ export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
     if (item.status === 'awaiting_confirm' && item.pendingAction) {
       const pending = item.pendingAction;
       const procedure = rt.procedure(pending.procedureId);
-      // 내부용 값은 카드에 보이지 않는다. 실행은 보류 action 의 값으로 한다.
-      const params = visibleActionParams(pending.params);
+      // 내부용 값은 카드에 보이지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 보인다.
+      // 실행은 보류 action 의 값으로 한다.
+      const params = cardActionParams(pending.params);
       cards.push({
         caseId: item.id,
         actionId: pending.id,

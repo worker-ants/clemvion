@@ -44,10 +44,14 @@ type StepOutcome = { value: SopCaseValue } | { offered: unknown[] } | null;
 
 type ReadStep = Exclude<ProcedureBookAcquireStep, string>;
 
-/** 목록의 한 행에서 `pick` 으로 읽은 값. 내부용 필드에서 읽었으면 `internal` 이다. */
+/**
+ * 목록의 한 행에서 `pick` 으로 읽은 값. 내부용 필드에서 읽었으면 `internal` 이고, `row` 는 그 행에서 내부용
+ * 필드를 뺀 행이다(확인 카드에 값 대신 보인다).
+ */
 interface PickedValue {
   value: unknown;
   internal: boolean;
+  row?: Record<string, unknown>;
 }
 
 /** 필요 값이 채워졌는가. 값이 있고 그 필요 값이 받는 출처여야 한다. */
@@ -254,7 +258,7 @@ async function pickFromShownRow(
     traceAcquire(rt, item, name, 'api', false, 'offered_row_missing');
     return undefined;
   }
-  return pickRowValue(called.tool, row, step.pick);
+  return pickRowValue(called.tool, row, step.pick, offered[index]);
 }
 
 /**
@@ -477,7 +481,9 @@ async function apiStep(
         ? null
         : await listPick(rt, item, offered, options.utterance);
     const value =
-      index === null ? undefined : pickRowValue(tool, read[index], step.pick);
+      index === null
+        ? undefined
+        : pickRowValue(tool, read[index], step.pick, offered[index]);
     if (value === undefined) return { offered };
     return acceptOutcome(rt, item, name, need, 'api', apiValue(value));
   }
@@ -578,24 +584,37 @@ async function listPick(
 }
 
 /**
- * 목록의 한 행에서 `pick` 값을 읽는다. `pick` 이 내부용 행 필드면 원본 행에서 읽고 내부용 값으로 표시한다. 아니면
- * 내부용 필드를 뺀 행에서 읽는다(`pick` 이 비면 그 행 전체다). 값이 없으면 undefined 다.
+ * 목록의 한 행에서 `pick` 값을 읽는다. `pick` 이 내부용 행 필드면 원본 행에서 읽고 내부용 값으로 표시하며,
+ * 고객에게 보여 준 그 행(`shown`, 내부용 필드를 뺀 행)을 고른 행으로 함께 낸다. 아니면 내부용 필드를 뺀 행에서
+ * 읽는다(`pick` 이 비면 그 행 전체다). 값이 없으면 undefined 다.
  */
 function pickRowValue(
   tool: ProcedureBookTool | undefined,
   row: unknown,
   pick: string | undefined,
+  shown?: unknown,
 ): PickedValue | undefined {
   const path = pick ?? '';
   const internal = tool !== undefined && isInternalField(tool.rows, path);
   const source = internal || tool === undefined ? row : visibleRow(tool, row);
   const value = readResponsePath(source, path);
   if (value === undefined || value === null) return undefined;
-  return { value, internal };
+  return internal && isPlainRow(shown)
+    ? { value, internal, row: shown }
+    : { value, internal };
 }
 
-function apiValue({ value, internal }: PickedValue): SopCaseValue {
-  return { value, source: 'api', ...(internal ? { internal: true } : {}) };
+function apiValue({ value, internal, row }: PickedValue): SopCaseValue {
+  return {
+    value,
+    source: 'api',
+    ...(internal ? { internal: true } : {}),
+    ...(internal && row ? { pickedRow: row } : {}),
+  };
+}
+
+function isPlainRow(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export type SopArgsResult =

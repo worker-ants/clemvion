@@ -4,7 +4,11 @@ import {
   serializeSopRunnerState,
 } from './sop-runner-state';
 import { runTurn, type SopTurnResult } from './sop-run-turn';
-import type { SopClassifyRequest } from './sop-runner.ports';
+import type {
+  SopClassifyRequest,
+  SopComposeRequest,
+  SopJudgeRequest,
+} from './sop-runner.ports';
 import type { SopRunnerState, SopTurnInput } from './sop-runner.types';
 import {
   fakePorts,
@@ -17,8 +21,8 @@ import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
 
 /**
  * 목록 고르기(`select`)가 내부용(`internal`) 필드를 `pick` 하는 경우.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「함께 묻기」 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」,
- * Task `CLE-T-CBCKNT`.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「함께 묻기」 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」
+ * 「고른 행 표시」, Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5`.
  *
  * 취소 절차가 주문 품목 목록에서 품목코드(내부용 행 필드)를 골라 취소 계약 입력으로 넘긴다.
  */
@@ -53,7 +57,10 @@ interface Env {
   rows: Row[];
 }
 
-function setup(rows: Row[] = [SHIRT, SOCKS]): Env {
+function setup(
+  rows: Row[] = [SHIRT, SOCKS],
+  edit?: (input: Parameters<typeof editProcedure>[0]) => void,
+): Env {
   const ports = fakePorts(
     runnerBook((input) => {
       const tools = input.tools as Record<string, unknown>[];
@@ -93,6 +100,7 @@ function setup(rows: Row[] = [SHIRT, SOCKS]): Env {
           params: { orderNo: '주문번호', itemCode: '품목코드' },
         },
       });
+      edit?.(input);
     }),
   );
   ports.llm.classifyBy.concept = (request) => ({
@@ -202,24 +210,53 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       value: 'ITEM-2',
       source: 'api',
       internal: true,
+      pickedRow: { name: '양말', qty: 2 },
     });
     // 목록 고르기 후보는 내부용 필드를 뺀 행이다.
     expect(listPickLabels(env)).toEqual([
       JSON.stringify({ name: '티셔츠', qty: 1 }),
       JSON.stringify({ name: '양말', qty: 2 }),
     ]);
-    // 고객 카드는 내부용 값을 보이지 않는다. 실행할 값은 보류 action 에 남는다.
+    // 고객 카드는 내부용 값 대신 고른 행을 보인다. 실행할 값은 보류 action 에 남는다.
     const [card] = result.reply.cards;
-    expect(Object.keys(card.params)).toEqual(['orderNo']);
-    expect(item.pendingAction?.params['itemCode']).toMatchObject({
+    expect(Object.keys(card.params)).toEqual(['orderNo', 'itemCode']);
+    expect(card.params['itemCode']).toEqual({
+      value: '양말 · 2',
+      source: 'api',
+      label: 'itemCode',
+      aiGenerated: false,
+      needsReview: false,
+    });
+    expect(card.lines).toContain('itemCode: 양말 · 2');
+    expect(item.pendingAction?.params['itemCode']).toEqual({
       value: 'ITEM-2',
       source: 'api',
+      label: 'itemCode',
+      aiGenerated: false,
+      needsReview: false,
       internal: true,
+      pickedRow: { name: '양말', qty: 2 },
+    });
+    // 카드 요약 재료에는 그 자리에 필드 이름이 있는 고른 행을 넣는다.
+    const [summary] = env.ports.llm.callsOf('compose', 'card_summary');
+    expect((summary.request as SopComposeRequest).materials['values']).toEqual({
+      orderNo: { value: 'A100', aiGenerated: false },
+      itemCode: { value: { name: '양말', qty: 2 }, aiGenerated: false },
     });
     expectNoCodeLeak(env, result);
 
-    // 확정하면 보류 action 의 값으로 취소 계약을 부른다.
-    const confirmed = await turn(env, checkpoint(result.state), {
+    // 체크포인트에 저장했다 읽어도 고른 행이 남는다.
+    const saved = checkpoint(result.state);
+    expect(saved.cases[0].values['품목코드']?.pickedRow).toEqual({
+      name: '양말',
+      qty: 2,
+    });
+    expect(saved.cases[0].pendingAction?.params['itemCode']?.pickedRow).toEqual(
+      { name: '양말', qty: 2 },
+    );
+
+    // 확정하면 보류 action 의 값으로 취소 계약을 부른다. 고른 행은 실행 인자에 들어가지 않는다.
+    const confirmed = await turn(env, saved, {
       kind: 'confirmation',
       caseId: card.caseId,
       actionId: card.actionId,
@@ -229,6 +266,67 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(confirmed.state.cases[0].pendingAction).toBeNull();
     const [call] = env.ports.tools.callsTo('orders.cancel');
     expect(call.args['itemCode']).toEqual({ value: 'ITEM-2', source: 'api' });
+  });
+
+  it('승인 수준이면 의도 부합 검증 입력에도 내부용 값 대신 고른 행을 넣는다', async () => {
+    const env = setup(undefined, (input) =>
+      editProcedure(input, 'cancel', {
+        escalateTo: {
+          level: 'approve',
+          when: { '==': [{ var: '상태' }, '결제완료'] },
+          reason: '결제 취소는 승인 필요',
+        },
+      }),
+    );
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+    const [card] = first.reply.cards;
+    expect(card.level).toBe('approve');
+
+    await turn(env, checkpoint(first.state), {
+      kind: 'confirmation',
+      caseId: card.caseId,
+      actionId: card.actionId,
+      version: card.version,
+      decision: 'confirm',
+    });
+
+    const [intent] = env.ports.llm.callsOf('judge', 'intent');
+    expect((intent.request as SopJudgeRequest).value).toEqual({
+      orderNo: 'A100',
+      itemCode: { name: '양말', qty: 2 },
+    });
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+  });
+
+  it('수정 응답의 changes 에 고른 값이 와도 덮지 않는다', async () => {
+    const env = setup();
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+    const [card] = first.reply.cards;
+
+    const modified = await turn(env, checkpoint(first.state), {
+      kind: 'confirmation',
+      caseId: card.caseId,
+      actionId: card.actionId,
+      version: card.version,
+      decision: 'modify',
+      changes: { 품목코드: 'ITEM-1' },
+    });
+
+    expect(modified.state.cases[0].values['품목코드']).toMatchObject({
+      value: 'ITEM-2',
+      source: 'api',
+      internal: true,
+    });
   });
 
   it('다음 턴에 보여 준 목록에서 고르면 같은 조회를 다시 불러 보이는 필드가 같은 원본 행에서 읽는다', async () => {
@@ -275,11 +373,14 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     );
 
     expect(second.outcome).toBe('awaiting_confirm');
+    // 고른 행은 고객이 본 행(지난 턴에 보여 준 목록의 그 행)이다. 다시 부른 조회의 키 순서를 따르지 않는다.
     expect(second.state.cases[0].values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
       internal: true,
+      pickedRow: { name: '양말', qty: 2 },
     });
+    expect(second.reply.cards[0].params['itemCode']?.value).toBe('양말 · 2');
     // 보여 준 목록에서 한 번만 고른다. 다시 부른 조회는 행을 찾는 데만 쓴다.
     expect(
       env.ports.llm.callsOf('classify', 'list_pick').length - picksBefore,
@@ -314,6 +415,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       value: 'ITEM-2',
       source: 'api',
       internal: true,
+      pickedRow: { name: '양말', qty: 1 },
     });
     // 보여 준 목록에서 골랐다. 행을 찾지 못해 새 목록에서 다시 고른 것이 아니다.
     expect(

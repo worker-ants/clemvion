@@ -29,6 +29,11 @@ export interface SopCaseValue {
   needsReview?: boolean;
   /** 도구 계약 출력의 내부용 필드(`internal`)에서 온 값. LLM 입력에서 뺀다. */
   internal?: boolean;
+  /**
+   * 목록에서 내부용 필드를 `pick` 해 고른 값이면, 고객이 고른 행에서 내부용 필드를 뺀 행. 확인 카드에 값 대신
+   * 보인다. 상태에만 두고 노드 출력에는 싣지 않는다. 정본은 `CLE-SOP-TURN-HITL` 「고른 행 표시」다.
+   */
+  pickedRow?: Record<string, unknown>;
 }
 
 /** 요청 건 상태. 정본은 `CLE-SOP-TURN-CASE` 「상태」다. */
@@ -95,6 +100,8 @@ export interface SopPendingActionParam {
    * 보류 action 에만 둔다. 실행은 이 값으로 한다.
    */
   internal?: boolean;
+  /** 내부용 값을 고른 행. 확인 카드 · 카드 요약 · 의도 판정에는 값 대신 이 행을 싣는다(`SopCaseValue.pickedRow`). */
+  pickedRow?: Record<string, unknown>;
 }
 
 /** 의미 검증 · 의도 부합 검증 결과 */
