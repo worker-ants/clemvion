@@ -959,7 +959,11 @@ describe('DiscordAdapter', () => {
             {
               conversationKey: 'D1',
               channelUserKey: 'U1',
-              command: { kind: 'button_callback', callbackData },
+              command: {
+                kind: 'button_callback',
+                callbackData,
+                callbackQueryId: 'Q1',
+              },
               idempotencyKey: 'I1',
               receivedAt: new Date().toISOString(),
             },
