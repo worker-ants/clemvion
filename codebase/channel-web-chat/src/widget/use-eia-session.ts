@@ -30,6 +30,7 @@ import {
 import {
   isTextInputSurface,
   type BlockedReason,
+  type CommandOrigin,
   type PendingInteraction,
   type WidgetAction,
   type WidgetPhase,
@@ -889,13 +890,12 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * SOP 카드 응답은 그릴 필드 칸이 없어 필드 문구 대신 일반 실패 안내를 보이고 그 카드의 버튼을 다시 켠다.
    */
   const reportCommandFailure = useCallback(
-    (command: InteractCommand, err: unknown, localId: string | undefined, failedCardKey?: string) => {
+    (command: InteractCommand, err: unknown, origin: CommandOrigin | undefined) => {
       dispatch({
         type: "COMMAND_FAILED",
         command: command.command,
-        fieldErrors: command.command === "submit_form" && !failedCardKey ? validationFieldErrors(err) : undefined,
-        localId,
-        cardKey: failedCardKey,
+        fieldErrors: command.command === "submit_form" && !origin?.cardKey ? validationFieldErrors(err) : undefined,
+        origin,
       });
     },
     [dispatch],
@@ -921,7 +921,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
   const handleCommandError = useCallback(
     async (
       err: unknown,
-      ctx: { command: InteractCommand; localId?: string; cardKey?: string; client: EiaClient; session: SessionRef; gen: number },
+      ctx: { command: InteractCommand; origin?: CommandOrigin; client: EiaClient; session: SessionRef; gen: number },
     ) => {
       if (isStale(ctx.gen)) return;
       const kind = classifyCommandError(err);
@@ -938,7 +938,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // `ended` 는 갱신이 거부돼 그 안에서 종료로 확정했고 `stale` 은 그 사이 세계가 바뀌었다.
         if (outcome === "ended" || outcome === "stale" || isStale(ctx.gen)) return;
       }
-      reportCommandFailure(ctx.command, err, ctx.localId, ctx.cardKey);
+      reportCommandFailure(ctx.command, err, ctx.origin);
       if (kind === "conflict") resyncAfterConflict(ctx.client, ctx.session);
     },
     [finalizeEnded, isStale, recoverFromExpiredToken, reportCommandFailure, resyncAfterConflict],
@@ -960,9 +960,13 @@ export function useEiaSession(deps: EiaSessionDeps) {
    *
    * 보낼 때마다 `commandSeqRef` 를 올린다. 재동기화 조회가 뜬 사이 명령을 보냈으면 그 스냅샷으로 대기 표면을
    * 그리지 않는다(CLE-T-GYRSVK).
+   *
+   * `origin` 은 이 명령을 보낸 화면 요소다. 메시지면 낙관적 말풍선의 `localId`, SOP 카드 응답이면 그 카드의
+   * `cardKey` 를 싣는다. 실패하면 그대로 `COMMAND_FAILED` 에 실려 리듀서가 그 요소만 되돌린다. 버튼 · Form 은
+   * 되돌릴 요소가 없어 넘기지 않는다.
    */
   const sendCommand = useCallback(
-    async (command: InteractCommand, localId?: string, cardKey?: string) => {
+    async (command: InteractCommand, origin?: CommandOrigin) => {
       const session = sessionRef.current;
       const client = clientRef.current;
       if (!session || !client) return;
@@ -972,7 +976,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       try {
         await client.interact(session.endpoints, session.token, command);
       } catch (e) {
-        await handleCommandError(e, { command, localId, cardKey, client, session, gen });
+        await handleCommandError(e, { command, origin, client, session, gen });
       }
     },
     [dispatch, handleCommandError, worldGen],
@@ -988,7 +992,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       localIdSeqRef.current += 1;
       const localId = `m${localIdSeqRef.current}`;
       dispatch({ type: "USER_MESSAGE", text, localId });
-      void sendCommand({ command: "submit_message", nodeId, message: text }, localId);
+      void sendCommand({ command: "submit_message", nodeId, message: text }, { localId });
     },
     [dispatch, sendCommand],
   );
@@ -1037,10 +1041,13 @@ export function useEiaSession(deps: EiaSessionDeps) {
    * (CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」). phase 는 바꾸지 않는다. 카드가 떠 있어도 입력창은 열려 있고
    * 다음 대기 표면이 올 때까지 그 카드의 버튼만 끈다. 서버가 남기는 `ai_user` 항목(누른 버튼 문구)이 thread 로
    * 오므로 낙관적 말풍선은 그리지 않는다.
+   *
+   * 버튼을 끄기 전에 `sendCommand` 와 같은 조건(세션 · 클라이언트)을 본다. 보내지 못할 응답으로 버튼만 꺼지면
+   * 다음 대기 표면이 오지 않아 꺼진 채 남는다.
    */
   const respondToSopCard = useCallback(
     (card: SopPendingConfirmation, decision: SopCardDecision, changes?: Record<string, unknown>) => {
-      if (!sessionRef.current) return;
+      if (!sessionRef.current || !clientRef.current) return;
       const cardKey = sopCardKey(card);
       dispatch({ type: "SOP_CARD_SENT", cardKey });
       void sendCommand(
@@ -1049,8 +1056,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
           nodeId: pendingNodeId,
           data: buildSopCardFormData(card, decision, changes),
         },
-        undefined,
-        cardKey,
+        { cardKey },
       );
     },
     [dispatch, sendCommand, pendingNodeId],

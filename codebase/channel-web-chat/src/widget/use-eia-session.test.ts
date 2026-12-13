@@ -176,7 +176,9 @@ describe("useEiaSession — 즉시 전송의 localId", () => {
     await waitFor(() =>
       expect(dispatch.mock.calls.some(([a]) => (a as { type: string }).type === "COMMAND_FAILED")).toBe(true),
     );
-    const actions = dispatch.mock.calls.map(([a]) => a as { type: string; text?: string; localId?: string });
+    const actions = dispatch.mock.calls.map(
+      ([a]) => a as { type: string; text?: string; localId?: string; origin?: { localId?: string } },
+    );
     const sent = actions.filter((a) => a.type === "USER_MESSAGE");
     expect(sent.map((a) => a.text)).toEqual(["첫째", "둘째"]);
     const [firstId, secondId] = sent.map((a) => a.localId);
@@ -184,7 +186,7 @@ describe("useEiaSession — 즉시 전송의 localId", () => {
     expect(secondId).toBeTruthy();
     expect(firstId).not.toBe(secondId);
     const failed = actions.filter((a) => a.type === "COMMAND_FAILED");
-    expect(failed.map((a) => a.localId)).toEqual([secondId]);
+    expect(failed.map((a) => a.origin)).toEqual([{ localId: secondId }]);
     unmount();
   });
 });

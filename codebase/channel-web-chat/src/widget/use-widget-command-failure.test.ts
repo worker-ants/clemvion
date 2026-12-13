@@ -52,6 +52,9 @@ function installServer() {
     interactReply: { status: 202 } as InteractReply,
     holdInteract: false,
     heldInteract: [] as Held[],
+    /** 대화 시작 웹훅 응답을 붙잡는다. 그동안 위젯 세션이 없다. */
+    holdStart: false,
+    heldStart: [] as Held[],
     /** 사용자 명령만 담는다(새 대화의 `cancel` 은 뺀다). */
     commands: [] as Array<{ token: string; body: Record<string, unknown> }>,
     refreshReply: "rotate" as RefreshReply,
@@ -91,9 +94,10 @@ function installServer() {
     const u = String(url);
     if (u.includes("/embed-config")) return Promise.reject(new Error("no embed-config"));
     if (u.includes("/api/hooks/") && init?.method === "POST") {
-      return Promise.resolve(
-        respond(202, { data: { executionId: "e1", status: "pending", interaction: { ...issue(), endpoints: ENDPOINTS } } }),
-      );
+      const settle = () =>
+        respond(202, { data: { executionId: "e1", status: "pending", interaction: { ...issue(), endpoints: ENDPOINTS } } });
+      if (!server.holdStart) return Promise.resolve(settle());
+      return new Promise<Response>((resolve) => server.heldStart.push({ release: () => resolve(settle()) }));
     }
     if (u.endsWith("/refresh-token") && init?.method === "POST") {
       const token = bearer(init);
@@ -720,6 +724,41 @@ describe("useWidget — SOP 확인 카드 응답(submit_form)", () => {
     await waitFor(() => expect(server.commands).toHaveLength(1));
     act(() => getEs()?.emit("execution.waiting_for_input", SOP_SURFACE));
     await waitFor(() => expect(result.current.state.sopCardsSent).toBeUndefined());
+  });
+
+  // CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」의 응답 뒤 버튼: 시간 제한 없이 다음 대기 표면까지 끈다.
+  // 보류 카드가 없으면 서버는 턴을 돌리지 않고 같은 대기를 새 waiting_for_input 으로 다시 보낸다.
+  it("보류 카드가 없는 응답(202)이어도 시간으로 버튼을 다시 켜지 않는다 · 같은 대기 표면이 다시 오면 켠다", async () => {
+    const { server, getEs, result } = await startAt(SOP_SURFACE);
+    const gen = result.current.state.sopWaitGen ?? 0;
+    act(() => result.current.actions.respondToSopCard(cardOf(result), "confirm"));
+    await waitFor(() => expect(server.commands).toHaveLength(1));
+
+    // 주기 갱신(SCHEDULE_MS) 전까지만 시계를 돌린다.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    });
+    expect(result.current.state.sopCardsSent).toEqual([CARD_KEY]);
+    expect(result.current.state.sopWaitGen).toBe(gen);
+
+    act(() => getEs()?.emit("execution.waiting_for_input", SOP_SURFACE));
+    await waitFor(() => expect(result.current.state.sopCardsSent).toBeUndefined());
+    expect(result.current.state.sopWaitGen).toBe(gen + 1);
+    expect(server.commands).toHaveLength(1);
+  });
+
+  it("위젯 세션이 없으면(새 대화를 시작하는 중) 카드 버튼을 끄지 않고 보내지도 않는다", async () => {
+    const { server, result } = await startAt(SOP_SURFACE);
+    const card = cardOf(result);
+    const respond = result.current.actions.respondToSopCard;
+    server.holdStart = true;
+    act(() => result.current.actions.newChat());
+    await waitFor(() => expect(server.heldStart).toHaveLength(1));
+    expect(result.current.state.phase).not.toBe("ended");
+
+    act(() => respond(card, "confirm"));
+    expect(result.current.state.sopCardsSent).toBeUndefined();
+    expect(server.commands).toHaveLength(0);
   });
 
   it.each<[string, InteractReply]>([

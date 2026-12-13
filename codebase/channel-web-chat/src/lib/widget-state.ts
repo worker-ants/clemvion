@@ -112,6 +112,17 @@ export const initialState: WidgetState = {
  */
 export type BlockedReason = "origin_not_allowed" | "identity_required" | "identity_invalid";
 
+/**
+ * 명령을 보낸 화면 요소. 명령이 실패하면 리듀서가 이 요소만 되돌린다(`COMMAND_FAILED`).
+ * 보내는 쪽(`use-eia-session.ts` `sendCommand`)부터 리듀서까지 같은 객체로 넘긴다.
+ */
+export interface CommandOrigin {
+  /** 낙관적으로 그린 말풍선의 `USER_MESSAGE.localId`. 다른 전송의 말풍선을 되돌리지 않으려고 일치할 때만 되돌린다. */
+  localId?: string;
+  /** 응답한 SOP 확인 카드의 키(`sopCardKey`). 그 카드의 버튼만 다시 켠다. */
+  cardKey?: string;
+}
+
 export type WidgetAction =
   | { type: "OPEN" }
   | { type: "CLOSE" }
@@ -140,10 +151,8 @@ export type WidgetAction =
       type: "COMMAND_FAILED";
       command: InteractCommand["command"];
       fieldErrors?: Record<string, string>;
-      /** 실패한 전송의 `USER_MESSAGE.localId`. 다른 전송의 낙관적 말풍선을 되돌리지 않으려고 일치할 때만 되돌린다. */
-      localId?: string;
-      /** 실패한 명령이 SOP 카드 응답이면 그 카드 키. 그 카드의 버튼만 다시 켠다. */
-      cardKey?: string;
+      /** 실패한 명령을 보낸 화면 요소. 없으면 되돌릴 요소 없이 안내만 보인다. */
+      origin?: CommandOrigin;
     }
   | { type: "ENDED"; reason?: string }
   | { type: "ERROR"; message: string }
@@ -232,9 +241,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       return {
         ...state,
         ...(action.keepCommandFeedback ? { unconfirmedSend: undefined } : CLEARED_COMMAND_FEEDBACK),
-        // 새 대기 표면이다. 서버가 같은 카드를 다시 보였으면 다시 누를 수 있어야 한다.
-        sopCardsSent: undefined,
-        sopWaitGen: (state.sopWaitGen ?? 0) + 1,
+        ...sopCardsOnNewWaiting(state),
         phase: "awaiting_user_message",
         pending: action.interaction,
         messages: action.threadMessages
@@ -272,12 +279,11 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
     case "COMMAND_FAILED":
       return applyCommandFailure(state, action);
     case "ENDED":
-      return { ...state, ...CLEARED_COMMAND_FEEDBACK, sopCardsSent: undefined, phase: "ended", pending: null };
+      return { ...state, ...CLEARED_ON_CONVERSATION_END, phase: "ended", pending: null };
     case "ERROR":
       return {
         ...state,
-        ...CLEARED_COMMAND_FEEDBACK,
-        sopCardsSent: undefined,
+        ...CLEARED_ON_CONVERSATION_END,
         phase: "ended",
         pending: null,
         error: action.message,
@@ -324,6 +330,38 @@ const CLEARED_COMMAND_FEEDBACK = {
   unconfirmedSend: undefined,
 } as const satisfies Partial<WidgetState>;
 
+/*
+ * SOP 확인 카드의 응답 기록(`sopCardsSent`)과 대기 세대(`sopWaitGen`)는 응답할 때(`SOP_CARD_SENT`) 말고는
+ * 아래 셋으로만 바꾼다. 새 대화 · 회원 변경(`NEW_CHAT` · `IDENTITY_CHANGED`)은 `initialState` 로 돌아가 둘 다 지운다.
+ * 시간이 지났다고 응답 기록을 지우지 않는다(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」의 응답 뒤 버튼).
+ *
+ * | 때                                | sopCardsSent      | sopWaitGen |
+ * | --------------------------------- | ----------------- | ---------- |
+ * | 새 대기 표면(`WAITING`)           | 지운다            | 1 올린다   |
+ * | 카드 응답 실패(`COMMAND_FAILED`)  | 그 카드 키만 뺀다 | 그대로     |
+ * | 종료 · 에러(`ENDED` · `ERROR`)    | 지운다            | 그대로     |
+ */
+
+/** 종료 · 에러에서 지우는 것. 명령 실패 표시와 응답한 카드 기록이다. 종료 화면에는 카드가 없어 세대는 그대로 둔다. */
+const CLEARED_ON_CONVERSATION_END = {
+  ...CLEARED_COMMAND_FEEDBACK,
+  sopCardsSent: undefined,
+} as const satisfies Partial<WidgetState>;
+
+/**
+ * 새 대기 표면에 맞춘 카드 상태. 서버가 같은 카드를 다시 보였으면 다시 누를 수 있게 응답 기록을 지운다.
+ * 세대를 올려 카드를 처음 상태(수정 모드 · 입력 값 없음)로 다시 그린다.
+ */
+function sopCardsOnNewWaiting(state: WidgetState): Pick<WidgetState, "sopCardsSent" | "sopWaitGen"> {
+  return { sopCardsSent: undefined, sopWaitGen: (state.sopWaitGen ?? 0) + 1 };
+}
+
+/** 응답이 실패한 카드를 응답 기록에서 뺀다. 그 카드의 버튼만 다시 켜고 세대는 그대로 둬 수정 중인 값을 남긴다. */
+function sopCardsWithout(state: WidgetState, cardKey: string | undefined): Partial<Pick<WidgetState, "sopCardsSent">> {
+  if (!cardKey || !state.sopCardsSent) return {};
+  return { sopCardsSent: state.sopCardsSent.filter((k) => k !== cardKey) };
+}
+
 /**
  * 종료로 확정되지 않은 명령 실패를 화면에 반영한다(CLE-WEBCHAT-WIDGET 「명령 실패」).
  *
@@ -335,20 +373,18 @@ const CLEARED_COMMAND_FEEDBACK = {
  */
 function applyCommandFailure(
   state: WidgetState,
-  { command, fieldErrors, localId, cardKey }: Extract<WidgetAction, { type: "COMMAND_FAILED" }>,
+  { command, fieldErrors, origin }: Extract<WidgetAction, { type: "COMMAND_FAILED" }>,
 ): WidgetState {
   if (state.phase === "ended" || state.phase === "blocked") return state;
   const next: WidgetState = {
     ...state,
     commandFailed: fieldErrors ? undefined : true,
     fieldErrors,
-    ...(cardKey && state.sopCardsSent
-      ? { sopCardsSent: state.sopCardsSent.filter((k) => k !== cardKey) }
-      : {}),
+    ...sopCardsWithout(state, origin?.cardKey),
   };
   const sent = state.unconfirmedSend;
   // 슬롯은 마지막 전송 하나만 담는다. 실패한 전송이 그 전송이 아니면(겹친 전송) 말풍선을 거두지 않는다.
-  if (command !== "submit_message" || !sent || sent.localId !== localId) return next;
+  if (command !== "submit_message" || !sent || sent.localId !== origin?.localId) return next;
   return {
     ...next,
     phase: "awaiting_user_message",
