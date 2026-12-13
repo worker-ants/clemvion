@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import { renderDiscordEvent } from './discord-message.renderer';
 import type { ChatChannelConfig, EiaEvent } from '../../types';
 import { distinct } from '../__test-utils__/distinct-text';
+import { sopCard, sopEvent } from '../__test-utils__/sop-fixtures';
 
 const CONFIG: ChatChannelConfig = {
   provider: 'discord',
@@ -632,44 +633,6 @@ describe('renderDiscordEvent — languageHints 빈 문자열 덮어쓰기 → �
   });
 });
 
-function sopEvent(
-  interactionType: 'sop_confirmation' | 'ai_conversation' | 'ai_form_render',
-  conversationConfig: Record<string, unknown>,
-): EiaEvent {
-  return {
-    type: 'execution.waiting_for_input',
-    executionId: 'e',
-    triggerId: 't',
-    workflowId: 'w',
-    seq: 1,
-    timestamp: '2026-12-13T00:00:00Z',
-    node: { id: 'n', type: 'sop_agent', interactionType },
-    interaction: {},
-    context: { conversationConfig },
-  };
-}
-
-function sopCard(overrides: Record<string, unknown> = {}) {
-  return {
-    caseId: 'case_1',
-    actionId: 'act_1',
-    version: 7,
-    procedureName: 'A&B <취소>',
-    level: 'confirm',
-    summary: '주문 1001 을 취소합니다.',
-    values: [
-      {
-        name: 'orderId',
-        label: '주문 번호',
-        value: '1001',
-        aiGenerated: false,
-        needsCheck: true,
-      },
-    ],
-    ...overrides,
-  };
-}
-
 // CLE-CHAT-DISCORD-API 「SOP 확인 카드와 선택지」(NERV Task CLE-T-E1J87C).
 describe('renderDiscordEvent — SOP 확인 카드 · 선택지', () => {
   it('sop_confirmation 카드 → escape 없는 카드 문구와 확정 · 취소 버튼(sc:)', () => {
@@ -679,7 +642,7 @@ describe('renderDiscordEvent — SOP 확인 카드 · 선택지', () => {
     );
     expect(msgs).toHaveLength(1);
     const body = msgs[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).toBe(
       'A&B <취소>\n\n주문 1001 을 취소합니다.\n\n주문 번호: 1001 (확인 필요)',
     );
@@ -700,7 +663,7 @@ describe('renderDiscordEvent — SOP 확인 카드 · 선택지', () => {
     expect(msgs.length).toBeGreaterThan(1);
     for (const m of msgs.slice(0, -1)) expect(m.body.kind).toBe('text');
     const last = msgs[msgs.length - 1].body;
-    if (last.kind !== 'buttons') throw new Error();
+    if (last.kind !== 'buttons') throw new Error(`unexpected ${last.kind}`);
     expect(last.text.length).toBeLessThanOrEqual(2000);
   });
 
@@ -717,7 +680,8 @@ describe('renderDiscordEvent — SOP 확인 카드 · 선택지', () => {
     );
     expect(msgs).toHaveLength(2);
     const [a, b] = msgs.map((m) => m.body);
-    if (a.kind !== 'buttons' || b.kind !== 'buttons') throw new Error();
+    if (a.kind !== 'buttons' || b.kind !== 'buttons')
+      throw new Error(`unexpected ${a.kind}/${b.kind}`);
     expect(a.buttons).toHaveLength(25);
     expect(Array.from(a.buttons[0].label)).toHaveLength(80);
     expect(b.buttons.map((x) => x.id)).toEqual(['sp:c1:p25']);
@@ -764,7 +728,7 @@ describe('renderDiscordEvent — SOP 확인 카드 · 선택지', () => {
     );
     expect(msgs).toHaveLength(1);
     const body = msgs[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).not.toContain('주문 번호');
     expect(body.text).toContain('주문 1001');
     expect(body.buttons.map((b) => b.id)).toEqual([

@@ -4,6 +4,7 @@ import {
   escapeMarkdownV2,
 } from './telegram-message.renderer';
 import type { ChatChannelConfig, EiaEvent } from '../../types';
+import { sopCard, sopEvent } from '../__test-utils__/sop-fixtures';
 
 const BASE_CONFIG: ChatChannelConfig = {
   provider: 'telegram',
@@ -1368,44 +1369,6 @@ describe('languageHints 빈 문자열 덮어쓰기 → 기본 문구', () => {
   });
 });
 
-function sopEvent(
-  interactionType: 'sop_confirmation' | 'ai_conversation' | 'ai_form_render',
-  conversationConfig: Record<string, unknown>,
-): EiaEvent {
-  return {
-    type: 'execution.waiting_for_input',
-    executionId: 'e',
-    triggerId: 't',
-    workflowId: 'w',
-    seq: 1,
-    timestamp: '2026-12-13T00:00:00Z',
-    node: { id: 'n', type: 'sop_agent', interactionType },
-    interaction: {},
-    context: { conversationConfig },
-  };
-}
-
-function sopCard(overrides: Record<string, unknown> = {}) {
-  return {
-    caseId: 'case_1',
-    actionId: 'act_1',
-    version: 7,
-    procedureName: 'A&B <취소>',
-    level: 'confirm',
-    summary: '주문 1001 을 취소합니다.',
-    values: [
-      {
-        name: 'orderId',
-        label: '주문 번호',
-        value: '1001',
-        aiGenerated: false,
-        needsCheck: true,
-      },
-    ],
-    ...overrides,
-  };
-}
-
 // CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」 — Telegram callback_data 64바이트(NERV Task CLE-T-E1J87C).
 describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
   it('sop_confirmation 카드 → MarkdownV2 escape 한 문구와 확정 · 취소 버튼(sc:)', () => {
@@ -1417,7 +1380,7 @@ describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
     );
     expect(m).toHaveLength(1);
     const body = m[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).toBe(
       'A&B <취소\\>\n\n주문 1001\\.\n\n주문 번호: 1001 \\(확인 필요\\)',
     );
@@ -1438,7 +1401,7 @@ describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
     );
     expect(m).toHaveLength(1);
     const body = m[0].body;
-    if (body.kind !== 'text') throw new Error();
+    if (body.kind !== 'text') throw new Error(`unexpected ${body.kind}`);
     expect(body.text.endsWith('\n\n이 채널에서는 확정할 수 없습니다\\.')).toBe(
       true,
     );
@@ -1458,11 +1421,13 @@ describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
       BASE_CONFIG,
     );
     expect(m.map((x) => x.body.kind)).toEqual(['text', 'buttons']);
-    if (m[0].body.kind !== 'text') throw new Error();
+    if (m[0].body.kind !== 'text')
+      throw new Error(`unexpected ${m[0].body.kind}`);
     expect(m[0].body.text).toBe(
       '아래에서 하나를 골라 주세요\\.\n환불 \\(전액\\)',
     );
-    if (m[1].body.kind !== 'buttons') throw new Error();
+    if (m[1].body.kind !== 'buttons')
+      throw new Error(`unexpected ${m[1].body.kind}`);
     expect(m[1].body.buttons).toEqual([
       { id: 'sp:c2:ok', label: '교환', type: 'callback', style: 'none' },
     ]);
@@ -1500,7 +1465,7 @@ describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
     );
     expect(msgs).toHaveLength(1);
     const body = msgs[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).not.toContain('주문 번호');
     expect(body.text).toContain('주문 1001');
     expect(body.buttons.map((b) => b.id)).toEqual([

@@ -4,6 +4,7 @@
 import { escapeSlackMrkdwn, renderSlackEvent } from './slack-message.renderer';
 import type { ChatChannelConfig, EiaEvent } from '../../types';
 import { distinct } from '../__test-utils__/distinct-text';
+import { sopCard, sopEvent } from '../__test-utils__/sop-fixtures';
 
 const CONFIG: ChatChannelConfig = {
   provider: 'slack',
@@ -842,44 +843,6 @@ describe('renderSlackEvent — languageHints 빈 문자열 덮어쓰기 → 기�
   });
 });
 
-function sopEvent(
-  interactionType: 'sop_confirmation' | 'ai_conversation' | 'ai_form_render',
-  conversationConfig: Record<string, unknown>,
-): EiaEvent {
-  return {
-    type: 'execution.waiting_for_input',
-    executionId: 'e',
-    triggerId: 't',
-    workflowId: 'w',
-    seq: 1,
-    timestamp: '2026-12-13T00:00:00Z',
-    node: { id: 'n', type: 'sop_agent', interactionType },
-    interaction: {},
-    context: { conversationConfig },
-  };
-}
-
-function sopCard(overrides: Record<string, unknown> = {}) {
-  return {
-    caseId: 'case_1',
-    actionId: 'act_1',
-    version: 7,
-    procedureName: 'A&B <취소>',
-    level: 'confirm',
-    summary: '주문 1001 을 취소합니다.',
-    values: [
-      {
-        name: 'orderId',
-        label: '주문 번호',
-        value: '1001',
-        aiGenerated: false,
-        needsCheck: true,
-      },
-    ],
-    ...overrides,
-  };
-}
-
 // CLE-CHAT-SLACK-OUTBOUND 「SOP 확인 카드와 선택지」 · CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」(NERV Task CLE-T-E1J87C).
 describe('renderSlackEvent — SOP 확인 카드 · 선택지', () => {
   it('sop_confirmation 카드 → mrkdwn escape 한 카드 문구와 확정 · 취소 버튼(sc:)', () => {
@@ -944,7 +907,7 @@ describe('renderSlackEvent — SOP 확인 카드 · 선택지', () => {
     );
     expect(msgs).toHaveLength(1);
     const body = msgs[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).toBe('아래에서 하나를 골라 주세요.');
     expect(body.buttons.map((b) => b.id)).toEqual([
       'sp:c1:refund',
@@ -965,7 +928,7 @@ describe('renderSlackEvent — SOP 확인 카드 · 선택지', () => {
       },
     );
     const body = msgs[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).toContain(
       'Confirming will send this to an agent for approval.',
     );
@@ -1007,7 +970,7 @@ describe('renderSlackEvent — SOP 확인 카드 · 선택지', () => {
     );
     expect(msgs).toHaveLength(1);
     const body = msgs[0].body;
-    if (body.kind !== 'buttons') throw new Error();
+    if (body.kind !== 'buttons') throw new Error(`unexpected ${body.kind}`);
     expect(body.text).not.toContain('주문 번호');
     expect(body.text).toContain('주문 1001');
     expect(body.buttons.map((b) => b.id)).toEqual([
