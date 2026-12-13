@@ -15,6 +15,7 @@ import {
 } from '../../shared/language-hint-defaults';
 import { decideFormMode, extractFormFields } from '../../shared/form-mode';
 import { findChunkEnd } from '../text-chunk-boundary';
+import { renderSopPrompts } from '../../shared/sop-card';
 import { joinFencedChunks, splitKeepingCodeFences } from '../code-fence-chunk';
 
 /**
@@ -35,6 +36,12 @@ import { joinFencedChunks, splitKeepingCodeFences } from '../code-fence-chunk';
  */
 
 const DISCORD_TEXT_LIMIT = 2000;
+/** BUTTON `custom_id` 한도. */
+const DISCORD_CUSTOM_ID_LIMIT = 100;
+/** BUTTON `label` 한도. */
+const DISCORD_BUTTON_LABEL_LIMIT = 80;
+/** 메시지 하나에 다는 버튼 수(ACTION_ROW 5개 × 버튼 5개). */
+const DISCORD_MAX_BUTTONS_PER_MESSAGE = 25;
 const CONTINUED_SUFFIX = '\n_(continued…)_';
 
 export function renderDiscordEvent(
@@ -264,14 +271,28 @@ function renderWaitingForInput(
   config: ChatChannelConfig,
 ): ChannelMessage[] {
   const interactionType = event.node?.interactionType;
-  // chat channel 에서 ai_conversation / ai_form_render waiting 은 silent — 직전 ai_message
-  // event 가 응답 본문 발송 책임. conversationConfig.message 는 frontend reconcile 용
-  // echo 라 chat channel 에 발송 시 사용자에게 중복 도착.
-  // SoT: spec/conventions/chat-channel-adapter.md §3 (2026-05-25 갱신).
+  // ai_conversation / ai_form_render 대기는 응답 본문을 다시 보내지 않는다(R-CCA-6). 직전 ai_message 가
+  // 본문을 보냈고 conversationConfig.message 는 화면 동기화용 사본이다. SOP 확인 카드 · 선택지가 실려
+  // 있으면 그것만 보낸다(CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」). Discord 본문은 escape 하지 않고
+  // 멘션은 발송 때 allowed_mentions 로 끈다.
   if (
-    interactionType === 'ai_conversation' ||
-    interactionType === 'ai_form_render'
+    interactionType === 'sop_confirmation' ||
+    interactionType === 'ai_conversation'
   ) {
+    return renderSopPrompts(
+      interactionType,
+      event.context?.conversationConfig,
+      config,
+      {
+        escape: (text) => text,
+        chunk: chunkText,
+        callbackLimit: { max: DISCORD_CUSTOM_ID_LIMIT, unit: 'chars' },
+        buttonLabelLimit: DISCORD_BUTTON_LABEL_LIMIT,
+        maxButtonsPerMessage: DISCORD_MAX_BUTTONS_PER_MESSAGE,
+      },
+    );
+  }
+  if (interactionType === 'ai_form_render') {
     return [];
   }
   if (interactionType === 'buttons') {

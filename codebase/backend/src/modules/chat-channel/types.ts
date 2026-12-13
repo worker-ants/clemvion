@@ -142,6 +142,15 @@ export interface ChannelUpdate {
    * 다른 provider 는 미설정. SoT: spec/4-nodes/7-trigger/providers/slack.md §4.2.
    */
   responseUrl?: string;
+  /**
+   * (옵션) Slack `block_actions` payload 의 `message.blocks`(버튼이 달린 원본 메시지 블록). SOP 확인 카드 ·
+   * 선택지 버튼을 누른 뒤 `ackInteraction` 이 카드 문구를 남기고 `actions` 블록만 바꿔 쓰는 데 쓴다.
+   * Slack 의 `button_callback` 에서만 채운다.
+   * SoT: [이벤트와 데이터 타입 「ChannelUpdate」](CLE-CHAT-ADAPTER-TYPES#channelupdate).
+   */
+  messageBlocks?: unknown[];
+  /** (옵션) Slack `block_actions` 에서 누른 버튼의 글자. `messageBlocks` 와 같은 자리에 쓴다. */
+  clickedLabel?: string;
 }
 
 export type ChannelCommand =
@@ -364,10 +373,18 @@ export interface EiaWaitingForInputEvent extends EiaEventBase {
     type: string;
     /**
      * SoT: [인터랙션 타입 레지스트리 「대기 표면」](CLE-IX-TYPES#대기-표면).
-     * 4종 — `ai_form_render` 는 ai-agent 의 render_form blocking 진입 (sub-state of ai_conversation).
-     * chat channel 안에서는 `ai_conversation` 과 동일 경로로 처리 (renderer 의 switch fallthrough).
+     * 5종 — `ai_form_render` 는 ai-agent 의 render_form blocking 진입, `sop_confirmation` 은 SOP 에이전트
+     * 노드의 확인 카드 대기다. 둘 다 `ai_conversation` 의 하위 상태다. 채팅 채널은 서버 안 소비자라 합치지
+     * 않고 받는다([인터랙션 타입 레지스트리 「서버 안 소비자: 채팅 채널」](CLE-IX-TYPES#서버-안-소비자-채팅-채널)).
+     * `ai_form_render` 는 `ai_conversation` 과 같은 경로로 그리고, `sop_confirmation` 은 확인 카드로 그린다
+     * ([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER#sop-확인-카드와-선택지)).
      */
-    interactionType: 'form' | 'buttons' | 'ai_conversation' | 'ai_form_render';
+    interactionType:
+      | 'form'
+      | 'buttons'
+      | 'ai_conversation'
+      | 'ai_form_render'
+      | 'sop_confirmation';
   };
   interaction: Record<string, unknown>;
   context: {

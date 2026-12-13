@@ -841,3 +841,137 @@ describe('renderSlackEvent — languageHints 빈 문자열 덮어쓰기 → 기�
     });
   });
 });
+
+function sopEvent(
+  interactionType: 'sop_confirmation' | 'ai_conversation',
+  conversationConfig: Record<string, unknown>,
+): EiaEvent {
+  return {
+    type: 'execution.waiting_for_input',
+    executionId: 'e',
+    triggerId: 't',
+    workflowId: 'w',
+    seq: 1,
+    timestamp: '2026-12-13T00:00:00Z',
+    node: { id: 'n', type: 'sop_agent', interactionType },
+    interaction: {},
+    context: { conversationConfig },
+  };
+}
+
+function sopCard(overrides: Record<string, unknown> = {}) {
+  return {
+    caseId: 'case_1',
+    actionId: 'act_1',
+    version: 7,
+    procedureName: 'A&B <취소>',
+    level: 'confirm',
+    summary: '주문 1001 을 취소합니다.',
+    values: [
+      {
+        name: 'orderId',
+        label: '주문 번호',
+        value: '1001',
+        aiGenerated: false,
+        needsCheck: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+// CLE-CHAT-SLACK-OUTBOUND 「SOP 확인 카드와 선택지」 · CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」(NERV Task CLE-T-E1J87C).
+describe('renderSlackEvent — SOP 확인 카드 · 선택지', () => {
+  it('sop_confirmation 카드 → mrkdwn escape 한 카드 문구와 확정 · 취소 버튼(sc:)', () => {
+    const msgs = renderSlackEvent(
+      sopEvent('sop_confirmation', { pendingConfirmations: [sopCard()] }),
+      CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].body).toEqual({
+      kind: 'buttons',
+      text: 'A&amp;B &lt;취소&gt;\n\n주문 1001 을 취소합니다.\n\n주문 번호: 1001 (확인 필요)',
+      buttons: [
+        {
+          id: 'sc:c:7:case_1:act_1',
+          label: '확정',
+          type: 'callback',
+          style: 'primary',
+        },
+        {
+          id: 'sc:x:7:case_1:act_1',
+          label: '취소',
+          type: 'callback',
+          style: 'none',
+        },
+      ],
+    });
+  });
+
+  it('카드 문구는 3000자 한도로 나누고 버튼은 마지막 조각에만 단다', () => {
+    const summary = Array.from({ length: 700 }, (_, i) => `줄${i}`).join(' ');
+    const msgs = renderSlackEvent(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ summary })],
+      }),
+      CONFIG,
+    );
+    expect(msgs.length).toBeGreaterThan(1);
+    for (const m of msgs.slice(0, -1)) expect(m.body.kind).toBe('text');
+    const last = msgs[msgs.length - 1].body;
+    if (last.kind !== 'buttons')
+      throw new Error('last chunk must carry buttons');
+    expect(last.text.length).toBeLessThanOrEqual(3000);
+    expect(last.buttons).toHaveLength(2);
+  });
+
+  it('ai_conversation 의 pendingChoices → sopChoicePrompt 와 선택지 버튼(sp:), 75자를 넘는 글자는 줄인다', () => {
+    const longLabel = '가'.repeat(90);
+    const msgs = renderSlackEvent(
+      sopEvent('ai_conversation', {
+        message: 'hi',
+        pendingChoices: [
+          {
+            caseId: 'c1',
+            options: [
+              { procedureId: 'refund', label: '환불' },
+              { procedureId: 'long', label: longLabel },
+            ],
+          },
+        ],
+      }),
+      CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    const body = msgs[0].body;
+    if (body.kind !== 'buttons') throw new Error();
+    expect(body.text).toBe('아래에서 하나를 골라 주세요.');
+    expect(body.buttons.map((b) => b.id)).toEqual([
+      'sp:c1:refund',
+      'sp:c1:long',
+    ]);
+    expect(Array.from(body.buttons[1].label)).toHaveLength(75);
+  });
+
+  it('languageHints 덮어쓰기 · en 기본값을 쓴다', () => {
+    const msgs = renderSlackEvent(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ level: 'approve', summary: null })],
+      }),
+      {
+        ...CONFIG,
+        languageLocale: 'en',
+        languageHints: { sopConfirmLabel: 'Yes' },
+      },
+    );
+    const body = msgs[0].body;
+    if (body.kind !== 'buttons') throw new Error();
+    expect(body.text).toContain(
+      'Confirming will send this to an agent for approval.',
+    );
+    expect(body.text).toContain(
+      "We couldn't write a summary. Please check the values below.",
+    );
+    expect(body.buttons.map((b) => b.label)).toEqual(['Yes', 'Cancel']);
+  });
+});

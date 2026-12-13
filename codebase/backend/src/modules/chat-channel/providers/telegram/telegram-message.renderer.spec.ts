@@ -1367,3 +1367,104 @@ describe('languageHints 빈 문자열 덮어쓰기 → 기본 문구', () => {
     expect(textOf(m)).toBe('폼 필드가 잘못되었습니다\\.');
   });
 });
+
+function sopEvent(
+  interactionType: 'sop_confirmation' | 'ai_conversation',
+  conversationConfig: Record<string, unknown>,
+): EiaEvent {
+  return {
+    type: 'execution.waiting_for_input',
+    executionId: 'e',
+    triggerId: 't',
+    workflowId: 'w',
+    seq: 1,
+    timestamp: '2026-12-13T00:00:00Z',
+    node: { id: 'n', type: 'sop_agent', interactionType },
+    interaction: {},
+    context: { conversationConfig },
+  };
+}
+
+function sopCard(overrides: Record<string, unknown> = {}) {
+  return {
+    caseId: 'case_1',
+    actionId: 'act_1',
+    version: 7,
+    procedureName: 'A&B <취소>',
+    level: 'confirm',
+    summary: '주문 1001 을 취소합니다.',
+    values: [
+      {
+        name: 'orderId',
+        label: '주문 번호',
+        value: '1001',
+        aiGenerated: false,
+        needsCheck: true,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+// CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」 — Telegram callback_data 64바이트(NERV Task CLE-T-E1J87C).
+describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
+  it('sop_confirmation 카드 → MarkdownV2 escape 한 문구와 확정 · 취소 버튼(sc:)', () => {
+    const m = renderTelegramMessages(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ summary: '주문 1001.' })],
+      }),
+      BASE_CONFIG,
+    );
+    expect(m).toHaveLength(1);
+    const body = m[0].body;
+    if (body.kind !== 'buttons') throw new Error();
+    expect(body.text).toBe(
+      'A&B <취소\\>\n\n주문 1001\\.\n\n주문 번호: 1001 \\(확인 필요\\)',
+    );
+    expect(unescapedReservedOutsideCode(body.text)).toEqual([]);
+    expect(body.buttons.map((b) => b.id)).toEqual([
+      'sc:c:7:case_1:act_1',
+      'sc:x:7:case_1:act_1',
+    ]);
+  });
+
+  it('콜백 데이터가 64바이트를 넘는 카드는 버튼 없이 sopConfirmUnavailable 을 붙인다', () => {
+    // sc:c:7:<52자>:act_1 = 7 + 52 + 1 + 5 = 65바이트.
+    const m = renderTelegramMessages(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [sopCard({ caseId: 'c'.repeat(52) })],
+      }),
+      BASE_CONFIG,
+    );
+    expect(m).toHaveLength(1);
+    const body = m[0].body;
+    if (body.kind !== 'text') throw new Error();
+    expect(body.text.endsWith('\n\n이 채널에서는 확정할 수 없습니다\\.')).toBe(
+      true,
+    );
+  });
+
+  it('선택지 콜백이 64바이트를 넘으면 그 요청 건을 문구 목록으로 그린다', () => {
+    const m = renderTelegramMessages(
+      sopEvent('ai_conversation', {
+        pendingChoices: [
+          {
+            caseId: 'c1',
+            options: [{ procedureId: 'p'.repeat(59), label: '환불 (전액)' }],
+          },
+          { caseId: 'c2', options: [{ procedureId: 'ok', label: '교환' }] },
+        ],
+      }),
+      BASE_CONFIG,
+    );
+    expect(m.map((x) => x.body.kind)).toEqual(['text', 'buttons']);
+    if (m[0].body.kind !== 'text') throw new Error();
+    expect(m[0].body.text).toBe(
+      '아래에서 하나를 골라 주세요\\.\n환불 \\(전액\\)',
+    );
+    if (m[1].body.kind !== 'buttons') throw new Error();
+    expect(m[1].body.buttons).toEqual([
+      { id: 'sp:c2:ok', label: '교환', type: 'callback', style: 'none' },
+    ]);
+  });
+});

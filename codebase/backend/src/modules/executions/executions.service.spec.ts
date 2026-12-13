@@ -11,6 +11,7 @@ import {
   SNAPSHOT_CACHE_MAX_ENTRIES,
 } from './executions.service';
 import { ExecutionStatus } from './entities/execution.entity';
+import { NodeExecutionStatus } from '../node-executions/entities/node-execution.entity';
 import { PG_INT4_MAX } from '../../shared/utils/terminal-duration';
 
 /**
@@ -66,7 +67,11 @@ describe('ExecutionsService', () => {
     findOne: jest.Mock;
     manager: { transaction: jest.Mock };
   };
-  let nodeExecutionRepo: { find: jest.Mock; createQueryBuilder: jest.Mock };
+  let nodeExecutionRepo: {
+    find: jest.Mock;
+    findOne: jest.Mock;
+    createQueryBuilder: jest.Mock;
+  };
   let executionNodeLogRepo: { find: jest.Mock };
   let engine: { cancelWaitingExecution: jest.Mock };
 
@@ -189,6 +194,7 @@ describe('ExecutionsService', () => {
     } as unknown as typeof executionRepo;
     nodeExecutionRepo = {
       find: jest.fn(),
+      findOne: jest.fn(),
       // 기본: 집계 행 없음 → 모든 count 0. 특정 테스트가 mockReturnValueOnce 로 override.
       createQueryBuilder: jest.fn(() => buildNodeCountQB([])),
     } as unknown as typeof nodeExecutionRepo;
@@ -1276,6 +1282,59 @@ describe('ExecutionsService', () => {
         });
       },
     );
+  });
+
+  // CLE-CHAT-ADAPTER 「선택지」 — 채팅 채널 sp: 버튼이 지금 대기의 선택지 문구를 찾는다(CLE-T-E1J87C).
+  describe('getWaitingConversationConfig', () => {
+    it('대기 NodeExecution 의 outputData.conversationConfig 를 돌려준다(가장 최근 대기, outputData 만 읽음)', async () => {
+      const conversationConfig = {
+        pendingChoices: [{ caseId: 'c1', options: [] }],
+      };
+      nodeExecutionRepo.findOne.mockResolvedValueOnce({
+        id: 'ne1',
+        outputData: { conversationConfig },
+      });
+      await expect(service.getWaitingConversationConfig('e1')).resolves.toBe(
+        conversationConfig,
+      );
+      expect(nodeExecutionRepo.findOne).toHaveBeenCalledWith({
+        where: {
+          executionId: 'e1',
+          status: NodeExecutionStatus.WAITING_FOR_INPUT,
+        },
+        order: { startedAt: 'DESC' },
+        select: { id: true, outputData: true },
+      });
+    });
+
+    it('대기 노드가 없거나 outputData 가 비면 undefined', async () => {
+      nodeExecutionRepo.findOne.mockResolvedValueOnce(null);
+      await expect(
+        service.getWaitingConversationConfig('e1'),
+      ).resolves.toBeUndefined();
+      nodeExecutionRepo.findOne.mockResolvedValueOnce({
+        id: 'ne1',
+        outputData: null,
+      });
+      await expect(
+        service.getWaitingConversationConfig('e1'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('DB 예외 → undefined 로 흡수하고 warn 으로 남긴다', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        nodeExecutionRepo.findOne.mockRejectedValueOnce(new Error('db down'));
+        await expect(
+          service.getWaitingConversationConfig('e9'),
+        ).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('e9'));
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 
   describe('getStatusById', () => {

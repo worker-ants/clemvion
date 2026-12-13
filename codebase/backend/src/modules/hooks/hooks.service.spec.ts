@@ -133,6 +133,10 @@ describe('HooksService', () => {
             return {
               stop: jest.fn(),
               executionRepository,
+              // SOP 선택지 버튼(sp:)이 지금 대기의 선택지 문구를 찾는다. 기본: 대기 출력 없음.
+              getWaitingConversationConfig: jest
+                .fn()
+                .mockResolvedValue(undefined),
               getStatusById: jest.fn(async (executionId: string) => {
                 // 실제 getStatusById 와 동일: executionId 로 조회, 실패는 null 로 흡수(.catch).
                 const row = (await executionRepository
@@ -2872,6 +2876,176 @@ describe('HooksService', () => {
 
     // 근거: [데이터 모델 개요 「참조의 소속」](CLE-PLAT-DATA#참조의-소속), R-CC-12
     // NERV Task `CLE-T-XYR067`. non-2xx 면 프로바이더가 재전송하거나 사용자에게 실패로 보이므로 202 ignored 로 답한다.
+    // CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」 — sc: · sp: 콜백을 EIA 명령으로 바꾼다(NERV Task CLE-T-E1J87C).
+    describe('SOP 확인 카드 · 선택지 버튼 (button_callback → EIA 명령)', () => {
+      const sopInput: WebhookInput = {
+        ...chatInput,
+        body: { update_id: 9100, callback_query: { id: 'cq-sop', data: 'sc' } },
+      };
+      const sopUpdate = (callbackData: string) => ({
+        conversationKey: 'chat-123',
+        channelUserKey: 'user-456',
+        command: {
+          kind: 'button_callback',
+          callbackData,
+          callbackQueryId: 'cq-sop',
+          messageId: '42',
+        },
+        idempotencyKey: '9100',
+        receivedAt: new Date().toISOString(),
+      });
+      const activeState = {
+        executionId: 'exec-active',
+        threadId: 'default',
+        channelUserKey: 'user-456',
+        startedAt: '2026-12-13T00:00:00.000Z',
+        lastUpdateAt: '2026-12-13T00:00:00.000Z',
+      };
+      const executions = () =>
+        moduleRef.get(ExecutionsService) as unknown as {
+          executionRepository: { findOne: jest.Mock };
+          getWaitingConversationConfig: jest.Mock;
+        };
+      let ackDroppedUpdate: jest.Mock;
+
+      beforeEach(() => {
+        triggerRepo.findOne.mockResolvedValue(chatChannelTrigger);
+        conversationService.lookup.mockResolvedValue(activeState);
+        executions().executionRepository.findOne.mockResolvedValue({
+          status: 'waiting_for_input',
+        });
+        ackDroppedUpdate = jest.fn().mockResolvedValue(undefined);
+        Object.assign(mockAdapter, { ackDroppedUpdate });
+      });
+
+      it('sc: 확정 → submit_form(decision · caseId · actionId · version 을 콜백 데이터에서 옮긴다)', async () => {
+        mockAdapter.parseUpdate.mockResolvedValue(
+          sopUpdate('sc:c:3:case_1:act_1'),
+        );
+
+        const res = await service.handleWebhook('abc', sopInput);
+
+        expect(interactionService.interact).toHaveBeenCalledWith(
+          expect.objectContaining({
+            executionId: 'exec-active',
+            scope: 'in_process_trusted',
+          }),
+          {
+            command: 'submit_form',
+            data: {
+              decision: 'confirm',
+              caseId: 'case_1',
+              actionId: 'act_1',
+              version: 3,
+            },
+          },
+        );
+        expect(mockAdapter.ackInteraction).toHaveBeenCalled();
+        expect(ackDroppedUpdate).not.toHaveBeenCalled();
+        expect(
+          executions().getWaitingConversationConfig,
+        ).not.toHaveBeenCalled();
+        expect(res).toEqual({ executionId: 'exec-active' });
+      });
+
+      it('sc: 취소 → submit_form decision cancel', async () => {
+        mockAdapter.parseUpdate.mockResolvedValue(sopUpdate('sc:x:12:c2:a2'));
+
+        await service.handleWebhook('abc', sopInput);
+
+        expect(interactionService.interact).toHaveBeenCalledWith(
+          expect.anything(),
+          {
+            command: 'submit_form',
+            data: {
+              decision: 'cancel',
+              caseId: 'c2',
+              actionId: 'a2',
+              version: 12,
+            },
+          },
+        );
+      });
+
+      it('sp: → 지금 대기의 pendingChoices 에서 찾은 문구를 submit_message 로 보낸다', async () => {
+        executions().getWaitingConversationConfig.mockResolvedValue({
+          pendingChoices: [
+            {
+              caseId: 'c1',
+              options: [{ procedureId: 'proc:refund', label: '환불 신청' }],
+            },
+          ],
+        });
+        mockAdapter.parseUpdate.mockResolvedValue(
+          sopUpdate('sp:c1:proc:refund'),
+        );
+
+        const res = await service.handleWebhook('abc', sopInput);
+
+        expect(executions().getWaitingConversationConfig).toHaveBeenCalledWith(
+          'exec-active',
+        );
+        expect(interactionService.interact).toHaveBeenCalledWith(
+          expect.objectContaining({ executionId: 'exec-active' }),
+          { command: 'submit_message', message: '환불 신청' },
+        );
+        expect(mockAdapter.ackInteraction).toHaveBeenCalled();
+        expect(res).toEqual({ executionId: 'exec-active' });
+      });
+
+      it('sp: 선택지가 지금 대기에 없으면 명령 없이 버린 update 의 수신 확인만 한다', async () => {
+        executions().getWaitingConversationConfig.mockResolvedValue({
+          pendingChoices: [
+            {
+              caseId: 'c1',
+              options: [{ procedureId: 'other', label: '교환' }],
+            },
+          ],
+        });
+        mockAdapter.parseUpdate.mockResolvedValue(sopUpdate('sp:c1:refund'));
+
+        const res = await service.handleWebhook('abc', sopInput);
+
+        expect(res).toEqual({ executionId: 'ignored' });
+        expect(interactionService.interact).not.toHaveBeenCalled();
+        expect(mockAdapter.ackInteraction).not.toHaveBeenCalled();
+        expect(ackDroppedUpdate).toHaveBeenCalledWith(
+          sopInput.body,
+          expect.objectContaining({ provider: 'telegram' }),
+        );
+      });
+
+      it('풀 수 없는 sc: 콜백은 명령 없이 버린 update 의 수신 확인만 한다(click_button 으로 넘기지 않는다)', async () => {
+        mockAdapter.parseUpdate.mockResolvedValue(sopUpdate('sc:y:1:c:a'));
+
+        const res = await service.handleWebhook('abc', sopInput);
+
+        expect(res).toEqual({ executionId: 'ignored' });
+        expect(interactionService.interact).not.toHaveBeenCalled();
+        expect(mockAdapter.ackInteraction).not.toHaveBeenCalled();
+        expect(ackDroppedUpdate).toHaveBeenCalled();
+      });
+
+      it('SOP 접두가 아닌 콜백(Presentation 버튼)은 그대로 click_button 이다', async () => {
+        mockAdapter.parseUpdate.mockResolvedValue(
+          sopUpdate('0b8c5a52-6d0e-4f0e-9c3b-2f5f0b6f8e11'),
+        );
+
+        await service.handleWebhook('abc', sopInput);
+
+        expect(interactionService.interact).toHaveBeenCalledWith(
+          expect.anything(),
+          {
+            command: 'click_button',
+            buttonId: '0b8c5a52-6d0e-4f0e-9c3b-2f5f0b6f8e11',
+          },
+        );
+        expect(
+          executions().getWaitingConversationConfig,
+        ).not.toHaveBeenCalled();
+      });
+    });
+
     describe('트리거의 워크플로우가 트리거의 워크스페이스에 없을 때', () => {
       const startUpdate = {
         conversationKey: 'chat-123',

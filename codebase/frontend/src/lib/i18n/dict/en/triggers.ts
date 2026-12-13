@@ -182,7 +182,8 @@ export const triggers: Dict["triggers"] = {
       "New secret issued. Distribute to your external system immediately.",
     rotateFailed: "Secret rotation failed",
     rotateNewSecret: "New secret (shown once)",
-    issuedNotificationSigningSecret: "New notification signing secret (shown once)",
+    issuedNotificationSigningSecret:
+      "New notification signing secret (shown once)",
     issuedInteractionToken: "New per-trigger token (shown once)",
     revokeConfirm:
       "The existing per-trigger token will be invalidated immediately. Proceed?",
@@ -193,8 +194,7 @@ export const triggers: Dict["triggers"] = {
     secretReveal: "Show",
     secretHide: "Hide",
     secretAutoHideNote: "Shown once; automatically hidden after 60 seconds.",
-    notificationUrlInvalid:
-      "The destination URL must be a valid https:// URL.",
+    notificationUrlInvalid: "The destination URL must be a valid https:// URL.",
     notificationUrlCredentials:
       "The destination URL must not include a username or password (user:password@).",
     copy: "Copy",
@@ -231,9 +231,11 @@ export const triggers: Dict["triggers"] = {
     uiMappingFormMode: "Form mode",
     uiMappingVisualNode: "Visual nodes",
     uiMappingButtonLayout: "Button layout",
-    visualNodeAuto: "auto (default — chart/table as text, carousel branches on imageUrl)",
+    visualNodeAuto:
+      "auto (default — chart/table as text, carousel branches on imageUrl)",
     visualNodeText: "text (all text-only, carousel imageUrl ignored)",
-    visualNodePhoto: "photo (v2 SSR PNG — on v1 falls back to text with warning)",
+    visualNodePhoto:
+      "photo (v2 SSR PNG — on v1 falls back to text with warning)",
     buttonLayoutAuto: "auto",
     buttonLayoutVertical: "vertical",
     buttonLayoutHorizontal: "horizontal",
@@ -249,6 +251,7 @@ export const triggers: Dict["triggers"] = {
     languageHints: "Bot guidance i18n (languageHints)",
     languageHintsHelp:
       "Keys for bot-sent guidance messages — groupChatRefusal / executionStarted / executionRestarted / executionCompleted / executionStillRunning / help / formOpenLabel / sessionExpired / surfaceMismatch / commandReceived / noActiveExecution. " +
+      "SOP confirmation card · choice 9 keys: sopConfirmLabel / sopCancelLabel / sopApprovalNotice / sopNoSummary / sopAiGeneratedMark / sopNeedsCheckMark / sopChoicePrompt / sopConfirmUnavailable / sopSelectedPrefix. " +
       "Execution failure guidance (CCH-ERR-*) 6 keys: executionFailedThirdParty4xx / executionFailedThirdParty5xx / executionFailedThirdParty / executionFailedTimeout / executionFailedRateLimit / executionFailedInternal. " +
       "Allowed placeholder in CCH-ERR-* keys: {statusCode} only.",
     health: "Channel health",

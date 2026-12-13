@@ -309,6 +309,71 @@ export const resolveExecutionRestartedMessage = makeLocaleResolver(
 );
 
 /**
+ * SOP 에이전트 노드의 확인 카드 · 선택지 고정 문구 키 아홉 개. 쓰이는 자리는
+ * [채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER#sop-확인-카드와-선택지) 다.
+ */
+export const SOP_TEXT_KEYS = [
+  'sopConfirmLabel',
+  'sopCancelLabel',
+  'sopApprovalNotice',
+  'sopNoSummary',
+  'sopAiGeneratedMark',
+  'sopNeedsCheckMark',
+  'sopChoicePrompt',
+  'sopConfirmUnavailable',
+  'sopSelectedPrefix',
+] as const;
+
+export type SopTextKey = (typeof SOP_TEXT_KEYS)[number];
+
+/**
+ * SOP 확인 카드 · 선택지 고정 문구의 기본값(KO/EN, 합쇼체). 정본은
+ * [채팅 채널 데이터와 흐름 — 설정과 안내 문구 「안내 문구 기본값」](CLE-CHAT-DATA-CONFIG#안내-문구-기본값) 이다.
+ * 고객이 보는 문구라 요청은 «~해 주세요» 로 쓴다.
+ */
+export const SOP_TEXT_DEFAULTS: Record<
+  SopTextKey,
+  Record<LanguageLocale, string>
+> = {
+  sopConfirmLabel: { ko: '확정', en: 'Confirm' },
+  sopCancelLabel: { ko: '취소', en: 'Cancel' },
+  sopApprovalNotice: {
+    ko: '확정하시면 담당자에게 승인을 요청합니다.',
+    en: 'Confirming will send this to an agent for approval.',
+  },
+  sopNoSummary: {
+    ko: '요약을 만들지 못했습니다. 아래 값을 확인해 주세요.',
+    en: "We couldn't write a summary. Please check the values below.",
+  },
+  sopAiGeneratedMark: { ko: '(AI 작성)', en: '(AI-written)' },
+  sopNeedsCheckMark: { ko: '(확인 필요)', en: '(please check)' },
+  sopChoicePrompt: {
+    ko: '아래에서 하나를 골라 주세요.',
+    en: 'Please choose one of the options below.',
+  },
+  sopConfirmUnavailable: {
+    ko: '이 채널에서는 확정할 수 없습니다.',
+    en: "This can't be confirmed in this channel.",
+  },
+  sopSelectedPrefix: { ko: '선택:', en: 'Selected:' },
+};
+
+/**
+ * SOP 고정 문구 3-level lookup — (1) languageHints[key] override → (2) languageLocale default →
+ * (3) ko fallback. 다른 안내 문구와 같은 규칙이다({@link makeLocaleResolver}).
+ */
+export function resolveSopText(
+  key: SopTextKey,
+  languageHints: Record<string, string> | null | undefined,
+  languageLocale: LanguageLocale | undefined,
+): string {
+  return makeLocaleResolver(key, SOP_TEXT_DEFAULTS[key])(
+    languageHints,
+    languageLocale,
+  );
+}
+
+/**
  * 슬래시 명령 `help` 의 기본 도움말(KO/EN). `{prefix}` 는 호출한 쪽이 명령 이름으로 바꾼다. Discord 는
  * 등록한 명령 이름(`languageHints.slashPrefix`), Slack 은 요청의 `command` 를 넣는다.
  * `languageHints.help` override 가 있으면 이 문구를 쓰지 않는다.

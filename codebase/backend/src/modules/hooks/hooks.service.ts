@@ -49,6 +49,11 @@ import {
 } from '../chat-channel/types';
 import { validateFormSubmission } from '../chat-channel/shared/form-mode';
 import {
+  findSopChoiceLabel,
+  isSopCallbackData,
+  parseSopCallbackData,
+} from '../chat-channel/shared/sop-card';
+import {
   FORM_VALIDATION_FAILED_DEFAULT,
   formNextFieldDefault,
   GROUP_CHAT_REFUSAL_DEFAULT,
@@ -951,6 +956,31 @@ export class HooksService {
           update.command.kind === 'file_upload')
       ) {
         await this.handleFormStep(trigger, state, update, config, adapter);
+      } else if (
+        update.command.kind === 'button_callback' &&
+        isSopCallbackData(update.command.callbackData)
+      ) {
+        // SOP 확인 카드 · 선택지 버튼(CLE-CHAT-ADAPTER 「카드 응답」 「선택지」). 풀 수 없는 콜백과 지금 대기에
+        // 없는 선택지는 명령을 부르지 않고 버린 update 의 수신 확인만 한다(Slack 카드 고쳐 쓰기도 하지 않는다).
+        const sopDto = await this.resolveSopCallbackDto(
+          state.executionId!,
+          update.command.callbackData,
+        );
+        if (!sopDto) {
+          this.logger.log(
+            `chat-channel SOP 버튼 클릭을 버림 — 풀 수 없거나 지금 대기에 없는 선택지 ` +
+              `(execution=${state.executionId} trigger=${trigger.id})`,
+          );
+          return this.ackDroppedUpdateAndIgnore(input, config, adapter);
+        }
+        await this.forwardToInteractionService(
+          trigger,
+          state.executionId!,
+          update,
+          config,
+          adapter,
+          sopDto,
+        );
       } else {
         await this.forwardToInteractionService(
           trigger,
@@ -1428,6 +1458,8 @@ export class HooksService {
     update: ChannelUpdate,
     config: ChatChannelConfig,
     adapter: ChatChannelAdapter,
+    // SOP 카드 · 선택지 버튼처럼 호출자가 명령을 이미 정했으면 고정 매핑 대신 그 명령을 보낸다.
+    resolvedDto?: InteractDto,
   ): Promise<void> {
     // text_message → submit_message (AI Multi Turn).
     // button_callback → click_button (Button Presentation, Phase 3 에서 구체화).
@@ -1444,7 +1476,8 @@ export class HooksService {
       scope: 'in_process_trusted',
     };
     const dto: InteractDto | undefined =
-      update.command.kind === 'text_message'
+      resolvedDto ??
+      (update.command.kind === 'text_message'
         ? {
             command: 'submit_message',
             message: update.command.text,
@@ -1454,7 +1487,7 @@ export class HooksService {
               command: 'click_button',
               buttonId: update.command.callbackData,
             }
-          : undefined;
+          : undefined);
     // file_upload / contact_share — Phase 4 (Form) 에서 처리.
     if (!dto) return;
     try {
@@ -1479,6 +1512,43 @@ export class HooksService {
       }
       throw err;
     }
+  }
+
+  /**
+   * SOP 확인 카드 · 선택지 버튼의 콜백 데이터를 EIA 명령으로 바꾼다. 못 바꾸면 null 이다.
+   *
+   * - `sc:` → `submit_form`. `data` 는 `{ decision, caseId, actionId, version }` 이고 값은 콜백 데이터에서 그대로
+   *   옮긴다. 대기 중인 카드에서 빠진 키를 채우지 않는다([채팅 채널 어댑터 규약 「카드 응답」](CLE-CHAT-ADAPTER#카드-응답)).
+   *   옛 카드의 응답은 노드가 걸러 지금 카드를 다시 보낸다.
+   * - `sp:` → 지금 대기에 실린 `pendingChoices` 에서 같은 요청 건 · 절차의 문구를 찾아 `submit_message` 로 보낸다
+   *   ([「선택지」](CLE-CHAT-ADAPTER#선택지)). 찾지 못하면(이미 다음 턴으로 넘어감 등) null.
+   * - 형식이 틀린 콜백 데이터는 null.
+   */
+  private async resolveSopCallbackDto(
+    executionId: string,
+    callbackData: string,
+  ): Promise<InteractDto | null> {
+    const callback = parseSopCallbackData(callbackData);
+    if (!callback) return null;
+    if (callback.kind === 'card') {
+      return {
+        command: 'submit_form',
+        data: {
+          decision: callback.decision,
+          caseId: callback.caseId,
+          actionId: callback.actionId,
+          version: callback.version,
+        },
+      };
+    }
+    const label = findSopChoiceLabel(
+      await this.executionsService.getWaitingConversationConfig(executionId),
+      callback.caseId,
+      callback.procedureId,
+    );
+    return label === null
+      ? null
+      : { command: 'submit_message', message: label };
   }
 
   /**

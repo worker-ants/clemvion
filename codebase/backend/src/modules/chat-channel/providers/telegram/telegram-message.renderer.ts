@@ -15,10 +15,13 @@ import {
   applyPlaceholders,
   readLanguageHintOverride,
 } from '../../shared/language-hint-defaults';
+import { renderSopPrompts } from '../../shared/sop-card';
 
 const logger = new Logger('ChatChannelTelegram');
 
 const TELEGRAM_MESSAGE_LIMIT = 4096;
+/** inline keyboard 버튼 `callback_data` 한도(UTF-8 바이트). */
+const TELEGRAM_CALLBACK_DATA_LIMIT_BYTES = 64;
 /**
  * 이어짐 접미사. MarkdownV2 본문에 붙으므로 괄호를 escape 한다. escape 하지 않으면 Telegram 이
  * `400 can't parse entities` 로 조각을 거절한다(NERV Task `CLE-T-V4GYE4`). 보이는 글은 Slack ·
@@ -326,7 +329,11 @@ function renderFailureMessage(
 }
 
 function renderText(rawText: string): ChannelMessage[] {
-  const escaped = escapeMarkdownV2(rawText);
+  return chunkEscaped(escapeMarkdownV2(rawText));
+}
+
+/** escape 한 본문을 4096자 한도로 나눠 text 메시지로 만든다. */
+function chunkEscaped(escaped: string): ChannelMessage[] {
   const chunks = splitByLimit(escaped, TELEGRAM_MESSAGE_LIMIT);
   return chunks.map((text, idx) => ({
     conversationKey: '', // dispatcher 가 보정
@@ -351,7 +358,22 @@ function renderWaitingForInput(
     // 사용자에게 동일 메시지 2회 도착. messaging app UX 에서 텍스트 입력 자체가
     // default prompt 이므로 awaitingInput 안내도 발송 안 함.
     // SoT: spec/conventions/chat-channel-adapter.md §3 (2026-05-25 갱신).
+    // SOP 확인 카드 · 선택지가 실려 있으면 그것만 보낸다(CLE-CHAT-ADAPTER 「SOP 확인 카드와 선택지」).
+    case 'sop_confirmation':
     case 'ai_conversation':
+      return renderSopPrompts(
+        event.node.interactionType,
+        event.context.conversationConfig,
+        config,
+        {
+          escape: escapeMarkdownV2,
+          chunk: chunkEscaped,
+          callbackLimit: {
+            max: TELEGRAM_CALLBACK_DATA_LIMIT_BYTES,
+            unit: 'utf8_bytes',
+          },
+        },
+      );
     case 'ai_form_render':
       return [];
     case 'buttons':
