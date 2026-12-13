@@ -2,19 +2,19 @@
 id: "CLE-CHAT-DISCORD-API"
 title: "Discord 어댑터 — API 호출과 UI 매핑"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-DISCORD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-DISCORD"]
 area: "CLE-CHAT"
-content_hash: "ba6a4ae0cf2aad9834a464a4663e38f239d598f1753723ed6166fb284bed5550"
-read_as: "approved_fallback"
-task: "CLE-T-18C572"
+content_hash: "a44b8a16e29eb9aefef1060d54877452599f0c745dd245475f36af080df66e9c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "becb8008dbc01da754c763871451df8f91ad3b8d95aa92e2b4911d0f73d95779"
-etag: "sha256-467ae21a4e796a6c30dc24610526c19a831bb6194f287fe3cb9ddb59dcef4a33"
+mirror_sha256: "8d982576073e44fb285ec2fe236e60c030430aa1dda4451e0e63eca172aaa662"
+etag: "sha256-a17047bf7fe16964a4655cb30dbbff409b7e83501aa54c1074f42cf1500f1f83"
 ---
 ## 개요
 
@@ -32,11 +32,11 @@ Rationale 의 R-D-1·R-D-3·R-D-4 는 [Discord 어댑터](CLE-CHAT-DISCORD.md#ra
 | `sendMessage`(text) | [`POST /channels/{channel_id}/messages`](https://discord.com/developers/docs/resources/channel#create-message)(content). DM 채널은 먼저 [`POST /users/@me/channels`](https://discord.com/developers/docs/resources/user#create-dm)로 만들고 channel_id 를 캐시한다 |
 | `sendMessage`(buttons) | `POST /channels/{id}/messages` + `components: [{type: 1, components: [{type: 2, ...}]}]`(ACTION_ROW 와 BUTTON) |
 | `sendMessage`(form_prompt) | 다단계 질문. 평문 content 와 "Reply" 버튼 → 단일 TEXT_INPUT 모달 |
-| `sendMessage`(form_modal) | `POST /channels/{id}/messages` + "양식 작성하기" 버튼(`custom_id: "__open_form__"`). 클릭하면 `HooksService` 가 `openFormModal` 에서 interaction HTTP 응답 `{ type: 9, data: <modal> }` 로 TEXT_INPUT N개 모달을 연다 |
+| `sendMessage`(form_modal) | `POST /channels/{id}/messages` + "양식 작성하기" 버튼(`custom_id: "__open_form__"`). 누른 뒤 모달을 여는 과정은 [MODAL](#modal) |
 | `sendMessage`(image) | 현재 v1 은 `content` 에 caption(없으면 `fallbackText`)만 보내고 이미지는 첨부하지 않는다. `attachments` multipart 업로드나 `embeds: [{image: {url}}]` 는 미구현 |
 | `sendMessage`(typing) | [`POST /channels/{channel_id}/typing`](https://discord.com/developers/docs/resources/channel#trigger-typing-indicator). 10초 유지 뒤 자동 만료 |
 | `ackInteraction` | 빈 구현이다. 3초 안 Interactions 응답은 웹훅 HTTP 응답이 맡는다([인바운드 응답](CLE-CHAT-DISCORD-INBOUND.md#인바운드-응답)). [`PATCH /webhooks/{app_id}/{interaction_token}/messages/@original`](https://discord.com/developers/docs/interactions/receiving-and-responding#edit-original-interaction-response)(15분 유효, 5회 한도)은 지금 부르지 않는다 |
-| `defaultInteractionResponse` | API 를 부르지 않는다. 원본 본문의 `type`·`channel.type`·하위 명령으로 3초 기본 응답 본문을 만든다(`buildDiscordDefaultInteractionResponse`). 컴포넌트·모달 제출은 `{ type: 6 }`, 슬래시 명령은 본인에게만 보이는 `{ type: 4 }`, 그 밖은 응답 없음([인바운드 응답](CLE-CHAT-DISCORD-INBOUND.md#인바운드-응답)) |
+| `defaultInteractionResponse` | API 를 부르지 않는다. 원본 본문의 `type`·`channel.type`·하위 명령으로 3초 기본 응답 본문을 만든다(`buildDiscordDefaultInteractionResponse`). 본문은 [인바운드 응답](CLE-CHAT-DISCORD-INBOUND.md#인바운드-응답) 이 정한다 |
 | `ackDroppedUpdate` | 구현하지 않는다. 버린 인터랙션도 3초 응답이 수신 확인이다 |
 | `openFormModal` | `__open_form__`·`__reply__` 클릭 때 웹훅 HTTP 응답 본문 `{ type: 9, data: <modal> }`(MODAL)을 만든다. `__open_form__` 은 `clemvion_form` 폼 모달, `__reply__` 는 `clemvion_reply` 답장 모달이다([MODAL](#modal)) |
 
@@ -49,7 +49,7 @@ Authorization: Bot {botToken}
   → config.chatChannel.botIdentity = { botId: hashStringToInt(id), username: name, publicKey: verify_key }
 ```
 
-현재 구현은 응답의 `id`·`name` 을 `botIdentity` 에 저장하고(`botId` 는 snowflake 문자열을 `hashStringToInt` 로 바꾼 정수), `verify_key`(application public key)를 `botIdentity.publicKey` 에 캐시한다(비민감 공개키). `verify_key` 와 사용자 입력 public key 가 둘 다 있고 다르면 `BOT_TOKEN_INVALID` 로 던져 잘못된 앱·키 등록을 setup 때 막는다.
+`botId` 는 snowflake 문자열을 `hashStringToInt` 로 바꾼 정수이고 `verify_key` 는 비민감 공개키라 캐시한다. `verify_key` 와 사용자 입력 public key 가 둘 다 있고 다르면 `BOT_TOKEN_INVALID` 로 던져 잘못된 앱·키 등록을 setup 때 막는다.
 
 ```text
 PUT https://discord.com/api/v10/applications/{app_id}/commands
@@ -117,10 +117,10 @@ HTTP 200 (Interactions 응답 본문)
 }
 ```
 
-- **TEXT_INPUT 전용**: Discord 모달은 TEXT_INPUT(type 4)만 받는다. SELECT_MENU·날짜 선택기는 모달에 넣을 수 없다. 그래서 모든 필드가 텍스트 계열(`text`·`textarea`·`email`·`number`·`date`·phone, 모두 TEXT_INPUT 과 형식 안내로 표현)일 때만 모달로 간다. `select`·`radio`·`checkbox`·`file` 이 하나라도 있으면 필드가 5개 이하여도 다단계 질문이다.
+- **TEXT_INPUT 전용**: Discord 모달은 TEXT_INPUT(type 4)만 받는다. SELECT_MENU·날짜 선택기는 모달에 넣을 수 없다. 그래서 모든 필드가 텍스트 계열일 때만 모달로 간다. 텍스트 계열 타입과 다단계 질문으로 보내는 타입은 [Form](#form) 표에 있다.
 - **placeholder**: `field.description` 을 쓰지만 이 필드는 Form 노드의 필드 정의에 없다. 정식 필드로 둘지는 [Form 노드 §미결 사항](../CLE-NODE-PRES/CLE-NODE-FORM.md#미결-사항) 에서 정한다.
 - **필드 5개 한도**: ACTION_ROW 5개 × TEXT_INPUT 1개가 최대다.
-- **MODAL_SUBMIT**: 제출하면 `data.components[].components[]` 의 `{ custom_id: field.name, value }` 를 `parseUpdate` 가 `{ kind: "form_submission", fields }` 로 편다.
+- **MODAL_SUBMIT**: 제출 해석은 [명령 매핑](CLE-CHAT-DISCORD-INBOUND.md#명령-매핑) 이 정한다.
 - **검증 실패 재표시**: Discord 는 MODAL_SUBMIT 에 같은 모달을 다시 보낼 수 없다(interaction 응답은 한 번). 서버 쪽 검증이 실패하면 후속 메시지에 "다시 입력" 버튼(`__open_form__`)을 다시 보내고, 사용자가 누르면 모달을 다시 연다.
 
 ### 멘션 무력화
@@ -128,7 +128,7 @@ HTTP 200 (Interactions 응답 본문)
 Discord 로 보내는 메시지는 본문 글자를 바꾸지 않는다. 대신 [`allowed_mentions`](https://discord.com/developers/docs/resources/message#allowed-mentions-object) 를 `{"parse": []}` 로 붙여 멘션 알림을 막는다.
 
 - **채널 메시지**: 클라이언트의 `postChannelMessage` 가 `withDiscordMentionsDisabled` 로 `POST /channels/{channel_id}/messages` 본문에 `allowed_mentions: {"parse": []}` 를 덮어 싣는다(호출자가 넣은 값도 덮는다). 그래서 text · buttons · form_prompt · form_modal 버튼 메시지 · image 대체 텍스트 · 실행 실패 안내까지 모든 채널 발송이 대상이다.
-- **인터랙션 응답 본문**: `content` 를 싣는 `{ type: 4 }` 응답은 모두 `buildDiscordEphemeralMessageResponse` 로 만들어 `data` 에 같은 값을 싣는다. 슬래시 명령의 즉시 응답(`buildDiscordDefaultInteractionResponse`)과 Form 제출 결과(`buildFormSubmissionResponse` 의 검증 실패 안내와 제출 완료 안내)가 여기에 든다. 이 응답 본문의 정본은 [Discord 어댑터 — 인바운드 처리와 응답 「인바운드 응답」](CLE-CHAT-DISCORD-INBOUND.md#인바운드-응답) 이다.
+- **인터랙션 응답 본문**: `content` 를 싣는 `{ type: 4 }` 응답은 모두 `buildDiscordEphemeralMessageResponse` 로 만들어 `data` 에 같은 값을 싣는다. 슬래시 명령의 즉시 응답과 Form 제출 결과(검증 실패 안내와 제출 완료 안내)가 여기에 든다. 이 응답 본문의 정본은 [Discord 어댑터 — 인바운드 처리와 응답 「인바운드 응답」](CLE-CHAT-DISCORD-INBOUND.md#인바운드-응답) 이다.
 - **붙이지 않는 응답**: 컴포넌트와 모달 제출에 답하는 `{ type: 6 }` 은 메시지를 싣지 않아 붙이지 않는다. 모달을 여는 `{ type: 9 }` 도 메시지가 아니라서 붙이지 않는다.
 
 `parse` 가 빈 배열이면 멘션은 화면에 그대로 보이지만 `@everyone` · `@here` · 사용자 멘션(`<@id>`) · 역할 멘션(`<@&id>`)의 알림은 가지 않는다. markdown 서식과 링크도 그대로 된다. 채팅 채널 공통 의무는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내 「멘션 무력화」](CLE-CHAT-ADAPTER-RENDER.md#멘션-무력화) 가 정하고 근거는 [Rationale](#rationale) 에 있다.
@@ -145,10 +145,10 @@ Discord 로 보내는 메시지는 본문 글자를 바꾸지 않는다. 대신 
 
 인바운드는 멀티턴 AI 의 답장 경로를 일부 미룬다. v1 은 Interactions Webhook 만 써서 DM `MESSAGE_CREATE` 를 받지 못하므로 답장 경로는 둘로 제한된다([채팅 채널](CLE-CHAT-CORE.md) R-CC-13 이 이 부분 유예의 기준이다).
 
-- (a) `/<prefix> reply <message>` slash command: text option 으로 자유 입력한다. 멀티턴 AI 진행 중에만 의미가 있다. `parseUpdate` 가 `{ kind: "text_message", text }` 로 돌려주고 EIA `submit_message` 로 간다. 숙련 사용자용 보조 옵션이다.
-- (b) "Reply" 버튼 → 모달 TEXT_INPUT(v1 기본 UX): 어댑터(`renderAiMessage`)가 AI 응답의 마지막 텍스트 조각을 버튼 메시지로 바꿔 "Reply" 버튼(`id: "__reply__"`, style none·SECONDARY)을 붙인다. 누르면 `parseUpdate` 가 `open_form_modal`(`openContext.modal: "reply"`)을 돌려주고, `HooksService` 가 `openFormModal(modalKind='reply')` 로 `{ type: 9 }` 모달(`custom_id: "clemvion_reply"`, TEXT_INPUT `custom_id: "message"`)을 연다. 제출(`clemvion_reply` MODAL_SUBMIT)의 값을 `parseUpdate` 가 `text_message` 로 바꿔 EIA `submit_message` 로 보낸다. 폼 모달은 `clemvion_form`, AI 답장 모달은 `clemvion_reply` 로 두 MODAL_SUBMIT 경로를 나눈다.
+- (a) `/<prefix> reply <message>` slash command: text option 으로 자유 입력한다. 멀티턴 AI 진행 중에만 의미가 있는 숙련 사용자용 보조 옵션이다.
+- (b) "Reply" 버튼 → 모달 TEXT_INPUT(v1 기본 UX): 어댑터(`renderAiMessage`)가 AI 응답의 마지막 텍스트 조각을 버튼 메시지로 바꿔 "Reply" 버튼(`id: "__reply__"`, style none·SECONDARY)을 붙인다. 누르면 `clemvion_reply` 모달(TEXT_INPUT `custom_id: "message"`)이 열린다.
 
-일반 DM 텍스트로 답하는 완전한 자연 대화는 v2 Gateway 에서 된다.
+두 경로 모두 `parseUpdate` 가 `text_message` 로 바꿔 EIA `submit_message` 로 보낸다. 해석 규칙은 [명령 매핑](CLE-CHAT-DISCORD-INBOUND.md#명령-매핑) 이 정한다. 일반 DM 텍스트로 답하는 완전한 자연 대화는 v2 Gateway 에서 된다.
 
 ### 버튼
 
@@ -161,6 +161,15 @@ Discord 로 보내는 메시지는 본문 글자를 바꾸지 않는다. 대신 
 - `style: 'primary'` 는 `style: 1`(PRIMARY), `'danger'` 는 `style: 4`(DANGER), 그 밖은 `style: 2`(SECONDARY).
 - 노드가 시각형이면 시각 메시지를 먼저 보내고 ACTION_ROW 는 다음 메시지로 보내거나 같은 메시지의 `components` 에 붙인다.
 - MESSAGE_COMPONENT 가 오면 다음 순서로 처리한다. (1) EIA `click_button` 요청을 큐에 넣는다. 처리는 기다리지 않는다. (2) 3초 안에 웹훅 HTTP 응답으로 `200 OK + { type: 6 }` 을 돌려준다. 클릭을 버린 경로도 같은 응답이다([인바운드 응답](CLE-CHAT-DISCORD-INBOUND.md#인바운드-응답)). (3) 중복 클릭을 막으려고 `PATCH /webhooks/{app_id}/{token}/messages/@original` 에 `components: []` 나 비활성 상태를 보내는 것은 선택이고 지금은 하지 않는다.
+
+### SOP 확인 카드와 선택지
+
+SOP 에이전트 노드의 확인 카드와 선택지([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지))는 [버튼](#버튼) 메시지처럼 `content` 와 `components` 를 한 메시지에 담는다.
+
+- 카드는 카드 문구와 확정 · 취소 BUTTON 이고, 선택지는 `sopChoicePrompt` 와 선택지마다 BUTTON 하나다. 선택지의 행 배치와 메시지 나누기는 [버튼](#버튼)과 같다.
+- `custom_id` 에는 규약의 콜백 데이터(`sc:` · `sp:`, 최대 52자)를 넣는다. 한 메시지 안에서 서로 다르다. [R-D-5](#r-d-5-custom_id-에-buttonid-uuid-를-그대로-넣는다) 의 UUID 규칙은 Presentation 노드 버튼에만 걸린다. 라벨이 Discord 한도 80자를 넘으면 줄여 보인다. 보내는 선택지 문구는 콜백 데이터로 찾으므로 줄인 글자와 관계없다.
+- 카드 문구가 2000자를 넘으면 [멀티턴 AI](#멀티턴-ai)처럼 나누고 `components` 는 마지막 조각에만 붙인다.
+- 클릭에는 [버튼](#버튼)과 같이 `{ type: 6 }` 으로 답한다. 해석할 수 없는 콜백 데이터와 지금 대기에 없는 선택지도 같다.
 
 ### Form
 
@@ -180,7 +189,7 @@ Discord 는 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 �
 | `checkbox` | 모달이 받지 않는다. 있으면 다단계 질문 | BUTTON(style 2) N개 토글과 "Done" 버튼 |
 | `file` | 모달이 받지 않는다. 있으면 다단계 질문(Discord 파일 v1 미지원, R-D-7·R-D-9) | content 질문과 "DM 으로 파일 업로드…" 안내. v1 에서는 사실상 지원하지 않는다. 우회로는 외부 저장소 URL 을 `text` 필드로 받고 `validation.pattern` 에 URL 정규식을 지정한다. Form 에는 URL 검증 preset 이 없다 |
 
-서버 쪽 검증이 실패하면 모달은 후속 메시지의 버튼으로 다시 열게 하고, 다단계 질문은 `currentFieldIdx` 를 되돌려 그 필드만 다시 묻는다. 질문 본문 형식은 어댑터 규약을 따른다.
+서버 쪽 검증이 실패하면 다단계 질문은 `currentFieldIdx` 를 되돌려 그 필드만 다시 묻는다(모달은 [MODAL](#modal)). 질문 본문 형식은 어댑터 규약을 따른다.
 
 ### 시각형 매트릭스
 
@@ -193,8 +202,8 @@ Discord 는 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 �
 | `table` | `output.{rows, columns}` → markdown code block monospace 표(열 정렬, 행 20개 상한, 16자 넘는 셀 말줄임, 2000자 분할) | 텍스트로 대신 | 표 PNG 첨부 | 텍스트(정밀도 우선) | 텍스트 |
 | `template` | `output.rendered` 평문 → `POST /messages`(2000자 분할). escape 하지 않고 멘션 알림은 [멘션 무력화](#멘션-무력화) 대로 막는다. HTML 은 보내지 않는다 | 텍스트로 대신 | HTML → SSR PNG | 텍스트 | HTML → SSR PNG |
 
-- **Embed 활용(계획)**: Discord embed 는 title·description·fields·image·color 를 지원하지만 fields 의 inline·길이 제약 때문에 Chart·Table 의 monospace 표현은 평문 content 가 더 읽기 쉽다. Carousel 카드는 embed 가 더 어울린다. `auto` 에서 이미지 URL 이 있으면 embed 를 쓰는 것은 미구현이고 현재 모든 시각형은 markdown 텍스트다.
-- **버튼**: 모든 시각형에서 `buttonConfig.buttons[]` 가 있으면 시각 메시지 다음 메시지로 ACTION_ROW 를 보내거나 마지막 메시지의 `components` 에 붙인다.
+- **Embed 활용(계획)**: embed fields 의 inline·길이 제약 때문에 Chart·Table 은 평문 content 가 더 읽기 쉽고 Carousel 카드는 embed 가 더 어울린다.
+- **버튼**: `buttonConfig.buttons[]` 가 있으면 [버튼](#버튼) 의 시각형 규칙대로 붙인다.
 - **옛 `text_only`**: 읽을 때 `"text"` 로 바꾼다.
 
 ### 실행 실패
@@ -233,19 +242,19 @@ Discord 는 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 �
 
 ### R-D-5 custom_id 에 buttonId UUID 를 그대로 넣는다
 
-`custom_id` 한도 100자 안에 UUID v4(36자)가 넉넉히 들어가 별도 매핑 테이블이 필요 없다. 짧은 id 와 Redis 매핑은 과한 설계이고, executionId 같은 추가 메타는 채널 대화 상태에서 보강할 수 있으므로 `custom_id` 에는 buttonId 만 넣는다. Telegram R2 와 같은 결론이다.
+`custom_id` 한도 100자 안에 UUID v4(36자)가 넉넉히 들어가 별도 매핑 테이블이 필요 없다. 짧은 id 와 Redis 매핑은 과한 설계이고, executionId 같은 추가 메타는 채널 대화 상태에서 보강할 수 있으므로 `custom_id` 에는 buttonId 만 넣는다. Telegram R2 와 같은 결론이다. 2026-12-03 에 생긴 SOP 확인 카드 · 선택지 버튼은 `buttonId` 가 없어 카드 키를 싣는다([채팅 채널 어댑터 규약 「R-CCA-18」](CLE-CHAT-ADAPTER.md#r-cca-18-sop-카드-응답은-렌더한-카드의-키를-콜백-데이터에-싣는다)).
 
 ### R-D-6 Form 은 텍스트 계열이고 필드 5개 이하면 모달, 그 밖은 다단계
 
-Discord MODAL(TEXT_INPUT 요소)을 네이티브 폼으로 택한다. 어댑터 규약 R-CCA-8 에 따라 `formMode ∈ {auto, native_modal}`, 필드 5개 이하, 모든 필드가 텍스트 계열이면 모달 하나로 받는다. TEXT_INPUT 만 받는 제약 때문에 텍스트 계열 폼으로 한정되고, 모달은 interaction 응답(type 9)이라 버튼(`__open_form__` 클릭 → MODAL 응답)으로 토큰을 얻는다. SELECT_MENU 를 모달에 넣을 수 없는 플랫폼 제약 때문에 select·checkbox 같은 타입을 포함하거나 필드가 6개 이상이면 요소 기반 다단계 질문으로 받는다.
+Discord MODAL(TEXT_INPUT 요소)을 네이티브 폼으로 택한다. 어댑터 규약 [R-CCA-8](CLE-CHAT-ADAPTER-FORM.md#r-cca-8-네이티브-폼-모달-예외-필드-5개-이하-모달-하나) 에 따라 `formMode ∈ {auto, native_modal}`, 필드 5개 이하, 모든 필드가 텍스트 계열이면 모달 하나로 받는다. TEXT_INPUT 만 받는 제약 때문에 텍스트 계열 폼으로 한정된다. 모달은 interaction 응답(type 9)이라 버튼(`__open_form__` 클릭 → MODAL 응답)으로 토큰을 얻는다. SELECT_MENU 를 모달에 넣을 수 없는 플랫폼 제약 때문에 select·checkbox 같은 타입을 포함하거나 필드가 6개 이상이면 요소 기반 다단계 질문으로 받는다.
 
 ### R-D-7 v1 에서 file 필드는 사실상 지원하지 않는다
 
-v1 Interactions Webhook 전용(R-D-3)의 결과다. Discord 파일 업로드는 Gateway `MESSAGE_CREATE` 첨부로만 가능하다. 우회로는 외부 저장소 URL 을 텍스트로 받는 방식이다(`text` 필드와 `validation.pattern` 의 URL 정규식). Form 의 `file` 타입 자체는 바꾸지 않고 Discord 프로바이더만 v1 한계로 대체한다. 사용자가 Discord 프로바이더와 file 필드를 함께 쓰면 노드 정의 검증 단계에서 경고를 보여 준다.
+v1 Interactions Webhook 전용(R-D-3)의 결과다. Discord 파일 업로드는 Gateway `MESSAGE_CREATE` 첨부로만 가능하다. 우회로는 외부 저장소 URL 을 텍스트로 받는 방식이다([Form](#form) 표의 `file` 행). Form 의 `file` 타입 자체는 바꾸지 않고 Discord 프로바이더만 v1 한계로 대체한다. 사용자가 Discord 프로바이더와 file 필드를 함께 쓰면 노드 정의 검증 단계에서 경고를 보여 준다.
 
 ### R-D-9 file 필드 한계는 프로바이더 문서에 적고 Form 은 바꾸지 않는다
 
-Form 의 `file` 추상화는 그대로 두고 Discord 프로바이더만 v1 구현 한계로 지원하지 않는다. Form 에 `unsupportedProviders: ["discord"]` 같은 필드를 더하면 Form 이 프로바이더 한계를 알아야 하는 의존성 역전이 생긴다. file 필드를 자동으로 외부 저장소 URL 입력으로 바꾸면 사용자 의도와 다르게 동작해 헷갈린다. 추상화를 앞세우고 프로바이더 한계는 프로바이더 문서의 Rationale 에 적으며, 구현 단계에서 경고 UI 로 안내한다.
+Form 의 `file` 추상화는 그대로 두고 Discord 프로바이더만 v1 구현 한계로 지원하지 않는다. Form 에 `unsupportedProviders: ["discord"]` 같은 필드를 더하면 Form 이 프로바이더 한계를 알아야 하는 의존성 역전이 생긴다. file 필드를 자동으로 외부 저장소 URL 입력으로 바꾸면 사용자 의도와 다르게 동작해 헷갈린다. 추상화를 앞세우고 프로바이더 한계는 프로바이더 문서의 Rationale 에 적고 구현 단계에서 경고 UI 로 안내한다.
 
 ### 멘션 알림은 escape 하지 않고 allowed_mentions 로 막는다
 
@@ -257,7 +266,7 @@ Form 의 `file` 추상화는 그대로 두고 Discord 프로바이더만 v1 구�
 
 **escape 대신 `allowed_mentions` 를 쓰는 이유**: escape 는 본문 글자를 바꾼다. 예를 들어 `@` 뒤에 zero-width space 를 넣으면 화면에는 같아 보여도 복사한 글자에 보이지 않는 문자가 섞인다. 사용자 · 역할 멘션(`<@id>` · `<@&id>`)까지 막으려면 문법마다 바꾸는 규칙을 따로 둬야 한다. `allowed_mentions` 는 글자를 그대로 두고 네 가지 멘션의 알림을 한 번에 막는다.
 
-**모든 발송에 붙이는 이유**: 렌더러에서 메시지 종류마다 붙이면 새 메시지 종류나 새 발송 경로가 생길 때 빠질 수 있다. 채널 메시지는 모두 클라이언트의 `postChannelMessage` 를 거치므로 그 한 곳에서 `withDiscordMentionsDisabled` 로 보장한다. 인터랙션 응답 본문(`{ type: 4 }`)은 이 함수를 거치지 않고 웹훅 HTTP 응답으로 나가므로 응답을 만드는 공용 빌더 하나(`buildDiscordEphemeralMessageResponse`)로 모은다(2026-11-14, NERV Task `CLE-T-VE7QVM`). `{ type: 6 }` 과 `{ type: 9 }` 응답에는 메시지가 없어 붙일 곳이 없다. 두 빌더 안에서 처리하므로 어댑터 함수와 렌더러 인터페이스는 더하지 않았다.
+**모든 발송에 붙이는 이유**: 렌더러에서 메시지 종류마다 붙이면 새 메시지 종류나 새 발송 경로가 생길 때 빠질 수 있다. 채널 메시지는 모두 클라이언트의 `postChannelMessage` 를 거치므로 그 한 곳에서 보장한다. 인터랙션 응답 본문(`{ type: 4 }`)은 이 함수를 거치지 않고 웹훅 HTTP 응답으로 나가므로 응답을 만드는 공용 빌더 하나로 모은다(2026-11-14, NERV Task `CLE-T-VE7QVM`). `{ type: 6 }` 과 `{ type: 9 }` 응답에는 메시지가 없어 붙일 곳이 없다. 두 곳 안에서 처리하므로 어댑터 함수와 렌더러 인터페이스는 더하지 않았다.
 
 **기각한 대안**: Template 본문만 막고 AI 응답은 후속 작업으로 미루는 안과 `{{ }}` 치환값만 막는 안은 Slack 과 같은 이유로 기각했다([Slack 어댑터 — Web API 와 노드 UI 매핑 「Template 본문과 AI 응답을 escape 해 멘션을 막는다」](CLE-CHAT-SLACK-OUTBOUND.md#template-본문과-ai-응답을-escape-해-멘션을-막는다)).
 
@@ -267,4 +276,4 @@ Form 의 `file` 추상화는 그대로 두고 Discord 프로바이더만 v1 구�
 
 예전 구현은 마지막이 아닌 조각에 본문 2000자를 담고 접미사 `\n_(continued…)_`(15자)를 더해 2015자 조각을 보냈다. Discord 는 2000자를 넘는 `content` 를 거부할 수 있다. 그래서 접미사까지 포함해 조각마다 2000자 안에 넣는다(NERV Task `CLE-T-ZGF71P`). 코드 블록을 닫고 다시 연 표식도 같은 2000자 안에 넣는다(NERV Task `CLE-T-RYXCFX`).
 
-「단어·문장 경계」는 2026-11-19 에 「줄바꿈 · 공백 경계」로 고쳤다(R-CCA-17 번복, NERV Task `CLE-T-VKNJ4B`). 동작은 같다.
+「단어·문장 경계」는 2026-11-19 에 「줄바꿈 · 공백 경계」로 고쳤다(R-CCA-17 번복, NERV Task `CLE-T-VKNJ4B`). 동작은 같다. 경계 규칙의 근거는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내](CLE-CHAT-ADAPTER-RENDER.md#rationale) 의 R-CCA-17 에 있다.
