@@ -128,7 +128,7 @@ export interface SopCaseTurnState {
   reselect: boolean;
   /** 응답 재료의 「확인하지 못한 값」 */
   unconfirmed: { name: string; value: unknown }[];
-  /** 응답 재료의 거절 */
+  /** 응답 재료의 거절. `values` 에는 내부용 값을 넣지 않는다. */
   declined: {
     procedureId: string;
     label: string;

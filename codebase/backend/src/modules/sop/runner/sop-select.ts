@@ -26,6 +26,7 @@ import {
   type SopCase,
   type SopTransitionKind,
 } from './sop-runner.types';
+import { visibleReferencedValues } from './sop-values';
 
 export const SOP_HUMAN_OPTION = 'HUMAN';
 export const SOP_END_OPTION = 'END';
@@ -727,8 +728,9 @@ function offerChoice(
 }
 
 /**
- * 조건으로 뺀 후보를 거절한다. 절차의 거절 설명과 조건이 참조한 값을 응답 재료로 남긴다. 대안이 남았으면
- * 선택지로 내고 없으면 `unavailable` 로 처리를 넘긴다.
+ * 조건으로 뺀 후보를 거절한다. 절차의 거절 설명과 조건이 참조한 값을 응답 재료로 남긴다. 응답 재료에는 내부용
+ * 값을 빼고 싣는다. 대안이 남았으면 선택지로 내고 없으면 `unavailable` 로 처리를 넘긴다. 넘김 결과의 `detail` 에는
+ * 판정 값을 내부용 값까지 그대로 싣는다.
  */
 export function declineAndOffer(
   rt: SopTurnRuntime,
@@ -762,7 +764,7 @@ export function declineAndOffer(
     procedureId: declined.procedure.id,
     label: declined.procedure.label,
     reason: declined.procedure.unavailable ?? '조건이 맞지 않습니다',
-    values: declined.referenced,
+    values: visibleReferencedValues(declined.referenced, item.values),
   });
   if (alternatives.length === 0) {
     throw new SopHandoffSignal('unavailable', item.id, {

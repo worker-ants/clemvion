@@ -199,6 +199,22 @@ describe('evaluateSopCondition — 3값 판정 (CLE-SOP-TURN-CASE 「조건식 �
     expect(result.referenced).toEqual({ 구매일: '2026-11-01' });
   });
 
+  it('내부용 값도 판정에 쓰고 참조한 값으로 돌려준다', () => {
+    const values = input({ 상태: '결제완료' });
+    values.values.메모 = { value: '보류', source: 'api', internal: true };
+    const rule = {
+      and: [
+        { '==': [{ var: '상태' }, '결제완료'] },
+        { '==': [{ var: 'collected.메모' }, '취소 가능'] },
+      ],
+    };
+
+    const result = evaluateSopCondition(rule, values);
+
+    expect(result.verdict).toBe('false');
+    expect(result.referenced).toEqual({ 상태: '결제완료', 메모: '보류' });
+  });
+
   it('모르는 연산자는 미확정으로 다룬다', () => {
     expect(evaluateSopCondition({ regex: ['a', 'b'] }, input()).verdict).toBe(
       'undecided',

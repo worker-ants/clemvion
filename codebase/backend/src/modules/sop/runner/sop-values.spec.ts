@@ -4,6 +4,7 @@ import {
   hasValue,
   isDerivableFromSpan,
   readResponsePath,
+  visibleReferencedValues,
 } from './sop-values';
 
 describe('readResponsePath', () => {
@@ -90,5 +91,25 @@ describe('isDerivableFromSpan', () => {
   it('빈 구간은 근거가 아니다', () => {
     expect(isDerivableFromSpan(true, ' ')).toBe(false);
     expect(isDerivableFromSpan(true, '네')).toBe(true);
+  });
+});
+
+describe('visibleReferencedValues', () => {
+  const values = {
+    상태: { value: '결제완료', source: 'api' as const },
+    메모: { value: '보류', source: 'api' as const, internal: true },
+  };
+
+  it('조건이 참조한 값 가운데 내부용 값을 뺀다', () => {
+    expect(
+      visibleReferencedValues({ 상태: '결제완료', 메모: '보류' }, values),
+    ).toEqual({ 상태: '결제완료' });
+  });
+
+  it('요청 건 값에 없는 이름은 내부용인지 모르므로 싣지 않는다', () => {
+    expect(
+      visibleReferencedValues({ 상태: '결제완료', 사유: '단순 변심' }, values),
+    ).toEqual({ 상태: '결제완료' });
+    expect(visibleReferencedValues({ toString: 'x' }, values)).toEqual({});
   });
 });
