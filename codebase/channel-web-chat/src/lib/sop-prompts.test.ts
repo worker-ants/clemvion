@@ -55,6 +55,9 @@ describe("sopConfirmationsOf", () => {
         { ...CARD, actionId: 7 },
         { ...CARD, version: "3" },
         { ...CARD, version: Number.NaN },
+        // 승인 버전은 정수다. 서버도 정수가 아니면 응답 형식 에러로 거부하므로 그런 카드는 그리지 않는다.
+        { ...CARD, version: 2.5 },
+        { ...CARD, version: Number.POSITIVE_INFINITY },
         null,
         "card",
         CARD,
@@ -185,6 +188,14 @@ describe("parseEditedSopValue", () => {
   it("숫자로 읽을 수 없으면 글 그대로 보낸다 — 판정은 서버가 한다", () => {
     expect(parseEditedSopValue(3, "열두 개")).toBe("열두 개");
     expect(parseEditedSopValue(3, "")).toBe("");
+  });
+
+  // 읽는 규칙은 JavaScript `Number()` 다. 16진수 · 지수 표기는 숫자가 되고 유한하지 않은 값은 글로 남는다.
+  it("숫자 경계: 16진수 · 지수 표기는 숫자로 · Infinity 는 글 그대로", () => {
+    expect(parseEditedSopValue(3, "0x10")).toBe(16);
+    expect(parseEditedSopValue(3, "1e3")).toBe(1000);
+    expect(parseEditedSopValue(3, "Infinity")).toBe("Infinity");
+    expect(parseEditedSopValue(3, "-Infinity")).toBe("-Infinity");
   });
 
   it("원래 값이 불리언이면 true · false 글을 불리언으로 바꾼다", () => {

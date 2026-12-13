@@ -33,7 +33,12 @@ interface SopPromptsProps {
   onChoose: (label: string) => void;
 }
 
-/** 대기 표면의 카드와 선택지를 받은 순서대로 그린다. 카드가 먼저다. 둘 다 없으면 아무것도 그리지 않는다. */
+/**
+ * 대기 표면의 카드와 선택지를 받은 순서대로 그린다. 카드가 먼저다. 둘 다 없으면 아무것도 그리지 않는다.
+ *
+ * React key 에는 순번을 함께 넣는다. 카드 키 · 요청 건 ID · 절차 ID · 값 이름은 서버가 정한 값이라 겹칠 수 있다.
+ * 한 세대 안에서는 대기 표면이 바뀌지 않아 순번이 같은 항목을 가리킨다.
+ */
 export function SopPrompts({ config, sentCards, generation = 0, onRespond, onChoose }: SopPromptsProps) {
   const t = useTranslation();
   const cards = sopConfirmationsOf(config);
@@ -42,21 +47,21 @@ export function SopPrompts({ config, sentCards, generation = 0, onRespond, onCho
 
   return (
     <>
-      {cards.map((card) => {
+      {cards.map((card, i) => {
         const key = sopCardKey(card);
         return (
           <SopCard
-            key={`${generation}:${key}`}
+            key={`${generation}:${i}:${key}`}
             card={card}
             sent={sentCards?.includes(key) ?? false}
             onRespond={(...response) => onRespond(card, ...response)}
           />
         );
       })}
-      {choices.map((choice) => (
-        <div key={choice.caseId} className="wc-quick-actions" role="group" aria-label={t("group.choices")}>
-          {choice.options.map((o) => (
-            <button key={o.procedureId} type="button" className="wc-action" onClick={() => onChoose(o.label)}>
+      {choices.map((choice, i) => (
+        <div key={`${i}:${choice.caseId}`} className="wc-quick-actions" role="group" aria-label={t("group.choices")}>
+          {choice.options.map((o, j) => (
+            <button key={`${j}:${o.procedureId}`} type="button" className="wc-action" onClick={() => onChoose(o.label)}>
               {o.label}
             </button>
           ))}
@@ -81,7 +86,8 @@ function SopCard({ card, sent, onRespond }: SopCardProps) {
   const editableValues = card.values.filter((v) => v.editable);
   const editing = drafts !== null;
 
-  const changes: Record<string, unknown> = {};
+  // 프로토타입 없는 객체다. 값 이름이 `__proto__` 여도 대입이 프로토타입을 바꾸지 않고 고친 값으로 남는다.
+  const changes: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   if (drafts) {
     for (const v of editableValues) {
       const text = drafts[v.name];
@@ -102,8 +108,8 @@ function SopCard({ card, sent, onRespond }: SopCardProps) {
       {card.values.length > 0 && (
         <table className="wc-sop-values">
           <tbody>
-            {card.values.map((v) => (
-              <tr key={v.name}>
+            {card.values.map((v, i) => (
+              <tr key={`${i}:${v.name}`}>
                 <th scope="row">{v.label}</th>
                 <td>
                   {editing && v.editable ? (

@@ -474,11 +474,11 @@ describe("widgetReducer — 명령 실패(COMMAND_FAILED · COMMAND_SENT)", () =
       { type: "USER_MESSAGE", text: "첫째", localId: "a" },
       { type: "USER_MESSAGE", text: "둘째", localId: "b" },
     ]);
-    const stale = widgetReducer(s0, { type: "COMMAND_FAILED", command: "submit_message", localId: "a" });
+    const stale = widgetReducer(s0, { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "a" } });
     expect(stale.commandFailed).toBe(true);
     expect(stale.messages.map((m) => m.text)).toEqual(["첫째", "둘째"]);
     expect(stale.unconfirmedSend?.localId).toBe("b");
-    const own = widgetReducer(s0, { type: "COMMAND_FAILED", command: "submit_message", localId: "b" });
+    const own = widgetReducer(s0, { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "b" } });
     expect(own.messages.map((m) => m.text)).toEqual(["첫째"]);
     expect(own.composerDraft).toEqual({ text: "둘째" });
   });
@@ -556,7 +556,7 @@ describe("widgetReducer — SOP 카드 응답(SOP_CARD_SENT)", () => {
   it("그 카드의 submit_form 이 실패하면 그 카드만 다시 켠다", () => {
     let s = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
     s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k2" });
-    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", cardKey: "k1" });
+    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", origin: { cardKey: "k1" } });
     expect(s.sopCardsSent).toEqual(["k2"]);
     expect(s.commandFailed).toBe(true);
   });
@@ -566,7 +566,7 @@ describe("widgetReducer — SOP 카드 응답(SOP_CARD_SENT)", () => {
     const gen = s.sopWaitGen;
     expect(gen).toBe(1);
     s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k1" });
-    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", cardKey: "k1" });
+    s = widgetReducer(s, { type: "COMMAND_FAILED", command: "submit_form", origin: { cardKey: "k1" } });
     expect(s.sopWaitGen).toBe(gen);
     s = widgetReducer(s, { type: "WAITING", interaction: SOP_PENDING });
     expect(s.sopWaitGen).toBe(2);
@@ -591,5 +591,32 @@ describe("widgetReducer — SOP 카드 응답(SOP_CARD_SENT)", () => {
   ])("%s 는 보낸 카드 기록을 지운다", (_, action) => {
     const sent = widgetReducer(awaiting, { type: "SOP_CARD_SENT", cardKey: "k1" });
     expect(widgetReducer(sent, action).sopCardsSent).toBeUndefined();
+  });
+
+  // 종료 화면에는 카드가 없어 세대를 올리지 않는다. 새 대화 · 회원 변경은 initialState 로 돌아가 세대도 지운다.
+  it.each<[string, import("./widget-state").WidgetAction]>([
+    ["ENDED", { type: "ENDED" }],
+    ["ERROR", { type: "ERROR", message: "x" }],
+  ])("%s 는 대기 세대를 그대로 둔다", (_, action) => {
+    const waited = widgetReducer(awaiting, { type: "WAITING", interaction: SOP_PENDING });
+    expect(waited.sopWaitGen).toBe(1);
+    expect(widgetReducer(waited, action).sopWaitGen).toBe(1);
+  });
+
+  it.each<[string, import("./widget-state").WidgetAction]>([
+    ["NEW_CHAT", { type: "NEW_CHAT" }],
+    ["IDENTITY_CHANGED", { type: "IDENTITY_CHANGED" }],
+  ])("%s 는 대기 세대를 지운다", (_, action) => {
+    const waited = widgetReducer(awaiting, { type: "WAITING", interaction: SOP_PENDING });
+    expect(widgetReducer(waited, action).sopWaitGen).toBeUndefined();
+  });
+
+  it("보류 카드가 없는 응답 뒤 같은 대기 표면이 다시 와도 버튼을 다시 켜고 세대를 올린다", () => {
+    let s = widgetReducer(awaiting, { type: "WAITING", interaction: SOP_PENDING });
+    s = widgetReducer(s, { type: "SOP_CARD_SENT", cardKey: "k1" });
+    s = widgetReducer(s, { type: "WAITING", interaction: SOP_PENDING });
+    expect(s.sopCardsSent).toBeUndefined();
+    expect(s.sopWaitGen).toBe(2);
+    expect(s.pending).toBe(SOP_PENDING);
   });
 });

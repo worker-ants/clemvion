@@ -209,6 +209,48 @@ describe("SopPrompts — 같은 카드를 다시 그릴 때", () => {
   });
 });
 
+describe("SopPrompts — 서버가 정한 이름이 겹치거나 특별할 때", () => {
+  it("값 이름이 __proto__ 여도 고친 값을 changes 에 싣는다", () => {
+    const card = {
+      ...CARD,
+      values: [{ name: "__proto__", label: "특수", value: "a", source: "user", aiGenerated: false, needsCheck: false, editable: true }],
+    };
+    const { onRespond } = renderPrompts({ pendingConfirmations: [card] });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "특수" }), { target: { value: "b" } });
+    const send = screen.getByRole("button", { name: "변경 내용 보내기" });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+
+    const changes = onRespond.mock.calls[0][2] as Record<string, unknown>;
+    expect(Object.keys(changes)).toEqual(["__proto__"]);
+    expect(Object.getOwnPropertyDescriptor(changes, "__proto__")?.value).toBe("b");
+    expect(JSON.stringify(changes)).toBe('{"__proto__":"b"}');
+  });
+
+  it("카드 키 · 요청 건 · 절차 ID · 값 이름이 겹쳐도 React key 경고 없이 모두 그린다", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const value = CARD.values[0];
+    renderPrompts({
+      pendingConfirmations: [
+        { ...CARD, values: [value, { ...value, label: "주소 2" }] },
+        CARD,
+      ],
+      pendingChoices: [
+        { caseId: "c1", options: [{ procedureId: "p1", label: "가" }, { procedureId: "p1", label: "나" }] },
+        { caseId: "c1", options: [{ procedureId: "p2", label: "다" }] },
+      ],
+    });
+    expect(screen.getAllByRole("group", { name: "확인 요청: 주소 변경" })).toHaveLength(2);
+    expect(screen.getAllByRole("row", { name: /주소/ })).toHaveLength(3);
+    expect(screen.getAllByRole("group", { name: "선택지" })).toHaveLength(2);
+    for (const label of ["가", "나", "다"]) expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+    const keyWarnings = error.mock.calls.filter((args) => String(args[0]).includes("same key"));
+    expect(keyWarnings).toEqual([]);
+    error.mockRestore();
+  });
+});
+
 describe("SopPrompts — 선택지", () => {
   const CHOICES = {
     pendingChoices: [
