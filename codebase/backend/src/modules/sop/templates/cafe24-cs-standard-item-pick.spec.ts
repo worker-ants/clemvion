@@ -28,6 +28,9 @@ import { findProcedureBookTemplate } from './procedure-book-templates';
  * 묻지 않고 품목 목록에서 고르는지, 확인 카드에 품목코드 대신 고른 품목을 보이는지 본다. 근거: NERV
  * `CLE-SOP-BOOK-UI` 「템플릿 · 계약과 operation」, `CLE-SOP-TURN-VALID` 「함께 묻기」, `CLE-SOP-TURN-HITL`
  * 「고른 행 표시」, Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5`.
+ *
+ * 같은 절차의 사유 작성 단계가 분류한 사유 구분을 재료로 받는지도 본다. 근거: NERV `CLE-SOP-BOOK-SCHEMA`
+ * 「필요한 값」의 `compose.from`, Task `CLE-T-MYGAXW`.
  */
 
 const template = findProcedureBookTemplate('cafe24-cs-standard')!;
@@ -236,6 +239,44 @@ describe.each(CLAIM_PROCEDURES)(
       expect(
         JSON.stringify(ports.llm.calls.map((call) => call.request)),
       ).not.toContain(`${ORDER_ID}-0`);
+    });
+  },
+);
+
+/** 청구 절차마다 사유 구분(분류) 값과 그 값을 재료로 쓰는 사유(작성) 값의 이름 */
+const REASON_NEEDS: Record<string, { kind: string; text: string }> = {
+  'model.order.cancel': { kind: '취소사유구분', text: '취소사유' },
+  'model.return.create': { kind: '반품사유구분', text: '반품사유' },
+  'model.exchange.create': { kind: '교환사유구분', text: '교환사유' },
+};
+
+describe.each(CLAIM_PROCEDURES)(
+  '템플릿 cafe24-cs-standard — %s 의 사유 작성',
+  (procedureId) => {
+    it('분류한 사유 구분이 사유 작성 단계의 재료(compose.from 의 collected.<사유구분>)로 들어간다', async () => {
+      const { kind, text } = REASON_NEEDS[procedureId];
+      const ports = setup();
+      ports.llm.classifyBy.need = () => ({ primary: 'A', others: [] });
+      const rt = await runtime(ports, stateWith(claimCase(procedureId)), 1);
+      const item = rt.state.cases[0];
+
+      const result = await acquireNeeds(
+        rt,
+        item,
+        rt.procedure(procedureId)!.needs,
+        { utterance: '마음이 바뀌었어요', allowAsk: true, only: [kind, text] },
+      );
+
+      expect(result).toEqual({ kind: 'filled' });
+      expect(item.values[kind]).toMatchObject({
+        value: 'A',
+        source: 'user-classified',
+      });
+      expect(item.values[text]).toMatchObject({ source: 'llm-composed' });
+      const [needText] = ports.llm.callsOf('compose', 'need_text');
+      const materials = (needText.request as SopComposeRequest).materials;
+      expect(materials['need']).toBe(text);
+      expect(materials['from']).toEqual({ [kind]: 'A' });
     });
   },
 );

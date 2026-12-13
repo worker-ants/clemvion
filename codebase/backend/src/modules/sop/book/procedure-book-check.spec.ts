@@ -1478,6 +1478,102 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
       ['unfillable-need', 'needs.앞출력.acquire'],
     ]);
   });
+
+  it('compose-unknown-source: conversation · 필요한 값 · 앞 절차 출력이 아닌 작성 재료 항목', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].needs = {
+        사유: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['extract'],
+        },
+        메모: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['compose'],
+          compose: {
+            from: [
+              'conversation',
+              '사유',
+              'collected.사유',
+              'collected.취소결과',
+              '없는값',
+              'collected.없는값',
+              'collected.conversation',
+            ],
+            maxLength: 100,
+          },
+        },
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'compose-unknown-source',
+        'procedure',
+        'followup',
+        'needs.메모.compose.from[4]',
+      ),
+      only(
+        'warning',
+        'compose-unknown-source',
+        'procedure',
+        'followup',
+        'needs.메모.compose.from[5]',
+      ),
+      only(
+        'warning',
+        'compose-unknown-source',
+        'procedure',
+        'followup',
+        'needs.메모.compose.from[6]',
+      ),
+    ]);
+    expect(
+      result.issues
+        .filter((issue) => issue.code === 'compose-unknown-source')
+        .map((issue) => issue.message),
+    ).toEqual([
+      expect.stringContaining("('없는값', needs.메모.compose.from[4])"),
+      expect.stringContaining(
+        "('collected.없는값', needs.메모.compose.from[5])",
+      ),
+      expect.stringContaining(
+        "('collected.conversation', needs.메모.compose.from[6])",
+      ),
+    ]);
+  });
+
+  it('compose-unknown-source: 상속받은 필요한 값의 작성 재료는 path 를 싣지 않는다', () => {
+    const result = checkWith((d) => {
+      d.procedures.push(
+        {
+          ...d.procedures[1],
+          id: 'base',
+          needs: {
+            메모: {
+              type: { kind: 'string' },
+              required: true,
+              grounding: 'loose',
+              acquire: ['compose'],
+              compose: { from: ['collected.없는값'], maxLength: 100 },
+            },
+          },
+        },
+        { ...d.procedures[1], id: 'child', extends: 'base', entry: true },
+      );
+    });
+    const found = result.issues.filter(
+      (issue) => issue.code === 'compose-unknown-source',
+    );
+    expect(found.map(({ target, path }) => ({ target, path }))).toEqual([
+      { target: 'base', path: 'needs.메모.compose.from[0]' },
+      { target: 'child', path: undefined },
+    ]);
+    expect(found[1].message).toContain("상속: 'base'");
+  });
 });
 
 describe('checkProcedureBookDefinition — 개념', () => {

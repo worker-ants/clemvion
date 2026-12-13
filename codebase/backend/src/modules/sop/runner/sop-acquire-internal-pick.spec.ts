@@ -705,4 +705,45 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
     });
     expectNoCodeLeak(env, result);
   });
+
+  it('작성 재료 항목은 collected. 를 떼고 값 이름으로 찾는다. conversation · 다시 적은 값 · 없는 값은 재료에 넣지 않는다', async () => {
+    const env = setup(undefined, (input) => {
+      const cancel = (
+        input.procedures as { id: string; needs: Record<string, unknown> }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      editProcedure(input, 'cancel', {
+        needs: {
+          ...cancel.needs,
+          취소사유: {
+            type: { kind: 'string' },
+            description: '취소 사유',
+            acquire: ['compose'],
+            compose: {
+              from: [
+                'conversation',
+                'collected.품목코드',
+                '주문번호',
+                'collected.주문번호',
+                'collected.없는값',
+              ],
+              maxLength: 100,
+            },
+          },
+        },
+      });
+    });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+
+    const [needText] = env.ports.llm.callsOf('compose', 'need_text');
+    const request = needText.request as SopComposeRequest;
+    expect(request.materials['from']).toEqual({
+      품목코드: SOCKS_ROW,
+      주문번호: 'A100',
+    });
+    expectNoCodeLeak(env, result);
+  });
 });

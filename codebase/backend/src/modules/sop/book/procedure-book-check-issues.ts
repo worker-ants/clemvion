@@ -63,6 +63,7 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS = [
   'ask-internal-identifier',
   'condition-unknown-field',
   'escalate-unknown-field',
+  'compose-unknown-source',
   'unfillable-need',
   'unreachable-procedure',
   'concept-to-non-entry',

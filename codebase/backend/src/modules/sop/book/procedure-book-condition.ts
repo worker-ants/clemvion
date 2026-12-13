@@ -4,6 +4,7 @@
  *
  * `condition` · `terminal` · `escalateTo.when` · `outcomeCheck.succeeded` 가 이 문법을 쓴다. 문법이 틀리면
  * 승인 검증 오류다(`bad-condition` · `bad-terminal` · `bad-escalate-condition` · `bad-outcome-condition`).
+ * 작성 재료(`compose.from`) 항목도 조건식 변수와 같은 꼴로 값 이름을 적어서 그 이름 풀기도 여기 둔다.
  */
 
 /** 쓸 수 있는 연산자. 뒤의 셋은 절차집이 더한 연산자다. */
@@ -58,6 +59,26 @@ export function isPrincipalVariable(name: string): boolean {
   return (
     name === PRINCIPAL_VARIABLE || name.startsWith(`${PRINCIPAL_VARIABLE}.`)
   );
+}
+
+/** 이름 앞의 `collected.` 접두어를 뗀다. 조건식 변수와 작성 재료 항목이 같은 꼴을 쓴다. */
+function withoutCollectedPrefix(name: string): string {
+  return name.startsWith(COLLECTED_VARIABLE_PREFIX)
+    ? name.slice(COLLECTED_VARIABLE_PREFIX.length)
+    : name;
+}
+
+/** 작성 단계에 대화 기록을 넘기라는 `compose.from` 예약어. 요청 건 값 이름이 아니다. */
+export const COMPOSE_CONVERSATION_SOURCE = 'conversation';
+
+/**
+ * `compose.from` 항목이 가리키는 요청 건 값 이름. 조건식 변수처럼 `collected.<이름>` 과 `<이름>` 이 같은 값이다.
+ * 예약어 `conversation` 은 값이 아니라서 null 이고, 이름이 `conversation` 인 값은 `collected.conversation` 으로 적는다.
+ * 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「필요한 값」.
+ */
+export function composeSourceValueName(source: string): string | null {
+  if (source === COMPOSE_CONVERSATION_SOURCE) return null;
+  return withoutCollectedPrefix(source);
 }
 
 const OPERATORS: ReadonlySet<string> = new Set(
@@ -164,11 +185,7 @@ export function procedureBookConditionFields(
     typeof first === 'string' &&
     !isPrincipalVariable(first)
   ) {
-    fields.add(
-      first.startsWith(COLLECTED_VARIABLE_PREFIX)
-        ? first.slice(COLLECTED_VARIABLE_PREFIX.length)
-        : first,
-    );
+    fields.add(withoutCollectedPrefix(first));
   }
   for (const arg of args) procedureBookConditionFields(arg, fields);
   return fields;
