@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "8a188ee6218f7ecf6c3ab4f692e19fefc9809ffdfa74fbdd5b1cb75516b3669d"
-read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+content_hash: "6b23f80f3c3ea97ae4521bbd8df83d104619bedc262d78ad3caa7d10656f3d83"
+read_as: "approved"
+task: null
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "df32b8a47d6c2609da4032cb6fc1d6d591f5a47f91e25e1ed84429fc4c2f2c75"
-etag: "sha256-0c355a53187867458093b8c5abd9e591559808e4684703354174ecde4f3d8be6"
+mirror_sha256: "fafeac126c941e8407dd1c609b72b7dac24acf0fc68ea3717af9c09bbcf42e0c"
+etag: "sha256-edbcc366bcf1db1af3315bb102685e61e4da5b18c47f4006ef5d553f064af9b7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -99,7 +99,13 @@ flowchart TB
 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)가 정한다.
 
 - **확인 카드**(`pendingConfirmations`): 마지막 응답 아래에 카드마다 절차 이름, 요약, 값 표를 그린다. AI 가 만든 값(`aiGenerated`)과 확인이 필요한 값(`needsCheck`)에 표시를 붙인다. 카드가 여럿이면 받은 순서대로 그린다.
-- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)이 정한다. 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다. 키가 지금 카드와 다른 응답(옛 카드의 응답 등)에도 서버는 지금 카드를 새 `waiting_for_input` 으로 다시 보이므로([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)) 버튼이 꺼진 채 남지 않는다.
+- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)이 정한다.
+- **응답 뒤 버튼**: 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다. 시간이 지났다고 다시 켜지 않는다. 서버가 카드 응답을 받으면(`202`) 아래 세 경우 모두 대기 표면이 새로 온다.
+  - 턴을 돌리면 그 결과로 다음 대기 표면이나 대화 종료가 온다.
+  - 키가 지금 카드와 다른 응답(옛 카드의 응답 등)이면 지금 카드를 새 `waiting_for_input` 으로 다시 보인다([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).
+  - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않고 지금 대기를 그대로 둔다([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). 이때도 엔진은 같은 대기로 다시 들어가고 그 대기 표면을 새 `waiting_for_input` 으로 보낸다. 턴이 대화를 끝내지 않은 AI 대화 재개와 같은 경로다([AI 응답 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#41-ai-응답-이벤트-executionai_message)).
+
+  위젯은 이 표면을 다른 대기 표면과 똑같이 받는다. 응답한 카드의 버튼을 다시 켜고 카드를 처음 상태로 다시 그린다. 그 이벤트를 SSE 가 끊겨 놓쳐도 [SSE 재연결](CLE-WEBCHAT-WIDGET-STATE.md#sse-재연결) 복구가 대기 표면을 다시 그린다. 메시지 입력도 열려 있어 고객이 막히지 않는다.
 - **응답 실패**: 카드 응답이 실패하면 그 카드의 버튼을 다시 켜고 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)의 공통 처리를 한다. 카드는 Form 이 아니므로 `400 VALIDATION_ERROR` 의 `details[]` 를 입력 칸에 붙이지 않는다.
 - **선택지**(`pendingChoices`): 마지막 응답 아래에 문구 버튼으로 그린다. 누르면 그 문구를 보통 메시지(`submit_message`)로 보낸다.
 - 카드나 선택지가 떠 있어도 메시지 입력은 열어 둔다. 고객이 쓴 메시지는 보통 턴으로 처리된다.
@@ -190,6 +196,15 @@ iframe 은 CSS·JS·전역 변수·storage·쿠키를 완전히 나누고 토큰
 위젯은 외부 브라우저에서 순수 HTTP 로만 EIA 를 부르는 클라이언트다. EIA 사용 시나리오 가운데 "외부 SaaS 가 내장 채팅 위젯 호스팅(인바운드 전용)" 이 이 경우다. 서버 쪽 어댑터로 내부 호출을 쓰는 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)과 대칭이다. 백엔드 변경은 CORS 와 남용 방어([웹채팅 보안](CLE-WEBCHAT-SECURITY.md))로 줄이고 EIA 핵심 표면(웹훅·REST·SSE·토큰)은 바꾸지 않는다. EIA 의 단일 이벤트 출구와 중간 계층에 새 listener 를 붙이지 않는다.
 
 고객 식별과 SOP 확인 카드도 이 원칙 안에 둔다. 고객 식별은 웹훅 수신 단계의 서명 검증과 트리거 API 의 시크릿 교체 엔드포인트만 더한다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)). SOP 확인 카드 · 선택지는 기존 `ai_conversation` 대기 페이로드의 `conversationConfig` 에 필드를 더할 뿐 외부 표면 값을 늘리지 않는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
+
+### 응답한 카드의 버튼은 다음 대기 표면까지 끈다 (시간 제한 기각)
+
+결정일: 2026-12-13
+
+카드 응답을 보낸 뒤 그 카드의 버튼을 다음 `waiting_for_input` 까지 끄고 시간 제한을 두지 않는다. 같은 카드의 응답이 두 번 가지 않게 하려는 것이다. 서버는 카드 응답을 받은 뒤 어느 경우든 대기 표면을 새로 보낸다. 보류 중인 카드가 없어 턴을 돌리지 않을 때도 같은 대기를 다시 보낸다. 그래서 정상 경로에서는 버튼이 꺼진 채 남지 않는다. 이벤트를 놓친 경우는 SSE 재연결 복구가 맡는다.
+
+- 기각: 일정 시간 안에 새 대기 표면이 오지 않으면 버튼을 다시 켠다. 보류 카드가 없을 때 서버가 새 대기를 보내지 않는다는 전제로 CLE-T-FTQNY7 에서 나온 안이다. 조사해 보니 서버는 그때도 같은 대기를 다시 보낸다. 또 턴이 시간 제한보다 늦게 끝나면 고객이 다시 켜진 버튼을 눌러 같은 카드의 응답이 두 번 갈 수 있다.
+- 서버 쪽 문서([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답), [EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답))에 같은 대기를 다시 보낸다는 문장을 더하는 일은 CLE-T-TK1TMJ 가 맡는다.
 
 ### 런처와 패널을 한 iframe 에 둔다 (v1)
 
