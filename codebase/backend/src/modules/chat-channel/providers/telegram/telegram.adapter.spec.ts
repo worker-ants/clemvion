@@ -435,7 +435,7 @@ describe('TelegramAdapter', () => {
       );
     });
 
-    // CLE-CHAT-TELEGRAM-OUTBOUND 「SOP 확인 카드와 선택지」 — SOP 콜백도 일반 버튼과 같은 ack 경로다.
+    // CLE-CHAT-TELEGRAM-UI 「버튼」 · REQ-TGRAM-011 — SOP 콜백도 일반 버튼과 같은 ack 경로다.
     it.each(['sc:c:7:case_1:act_1', 'sp:case_1:proc_refund'])(
       'SOP 콜백 %s → answerCallbackQuery 로 답하고 키보드를 제거한다',
       async (callbackData) => {
