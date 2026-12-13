@@ -1,8 +1,11 @@
+import type { SopPendingActionParam } from './sop-runner.types';
 import {
   acceptsSource,
+  cardActionParams,
   checkNeedSchema,
   hasValue,
   isDerivableFromSpan,
+  llmActionParams,
   readResponsePath,
   visibleReferencedValues,
 } from './sop-values';
@@ -111,5 +114,92 @@ describe('visibleReferencedValues', () => {
       visibleReferencedValues({ 상태: '결제완료', 사유: '단순 변심' }, values),
     ).toEqual({ 상태: '결제완료' });
     expect(visibleReferencedValues({ toString: 'x' }, values)).toEqual({});
+  });
+});
+
+/**
+ * 확인 카드 · LLM 입력에 싣는 보류 action 값. 목록에서 고른 내부용 값은 그 자리에 고른 행을 싣는다.
+ * 근거: NERV `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-SKZ5C5`.
+ */
+describe('cardActionParams · llmActionParams', () => {
+  const param = (
+    value: unknown,
+    extra: Partial<SopPendingActionParam> = {},
+  ): SopPendingActionParam => ({
+    value,
+    source: 'api',
+    label: 'itemCode',
+    aiGenerated: false,
+    needsReview: false,
+    ...extra,
+  });
+
+  it('보이는 값은 그대로 두고 고른 행이 있는 내부용 값은 그 행으로 바꾼다', () => {
+    const params = {
+      orderNo: param('A100', { label: 'orderNo', source: 'user' }),
+      itemCode: param('ITEM-2', {
+        internal: true,
+        pickedRow: { 상품명: '울 양말', 옵션: '블랙', 수량: 2 },
+      }),
+    };
+
+    expect(cardActionParams(params)).toEqual({
+      orderNo: params.orderNo,
+      itemCode: param('울 양말 · 블랙 · 2'),
+    });
+    expect(llmActionParams(params)).toEqual({
+      orderNo: params.orderNo,
+      itemCode: param({ 상품명: '울 양말', 옵션: '블랙', 수량: 2 }),
+    });
+  });
+
+  it('필드 순서대로 잇고 빈 값(null · 빈 문자열)은 건너뛰며 객체는 JSON 으로 쓴다', () => {
+    const params = {
+      itemCode: param('ITEM-2', {
+        internal: true,
+        pickedRow: {
+          상품명: '울 양말',
+          옵션: null,
+          메모: '',
+          수량: 0,
+          선물: false,
+          meta: { size: 'F' },
+        },
+      }),
+    };
+
+    expect(cardActionParams(params).itemCode.value).toBe(
+      '울 양말 · 0 · false · {"size":"F"}',
+    );
+  });
+
+  it('고른 행이 없거나 이을 값이 없는 내부용 값은 뺀다', () => {
+    const params = {
+      noRow: param('ITEM-1', { internal: true }),
+      emptyRow: param('ITEM-2', {
+        internal: true,
+        pickedRow: { 상품명: '', 옵션: null },
+      }),
+    };
+
+    expect(cardActionParams(params)).toEqual({});
+    expect(llmActionParams(params)).toEqual({});
+  });
+
+  it('내부용 값의 원래 값은 어느 쪽에도 남지 않는다', () => {
+    const params = {
+      itemCode: param('ITEM-2', {
+        internal: true,
+        pickedRow: { 상품명: '울 양말' },
+      }),
+    };
+
+    const text = JSON.stringify([
+      cardActionParams(params),
+      llmActionParams(params),
+    ]);
+    expect(text).not.toContain('ITEM-2');
+    expect(text).not.toContain('internal');
+    expect(text).not.toContain('pickedRow');
   });
 });

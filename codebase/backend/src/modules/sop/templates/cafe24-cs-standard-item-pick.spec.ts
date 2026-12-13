@@ -1,7 +1,12 @@
 import { compileProcedureBook } from '../book';
+import { automationStage } from '../runner/sop-action';
 import { acquireNeeds } from '../runner/sop-acquire';
+import { replyPrompts } from '../runner/sop-reply';
 import { resolveSopRunnerLimits } from '../runner/sop-runner-limits';
-import type { SopClassifyRequest } from '../runner/sop-runner.ports';
+import type {
+  SopClassifyRequest,
+  SopComposeRequest,
+} from '../runner/sop-runner.ports';
 import {
   createInitialSopRunnerState,
   readSopRunnerState,
@@ -20,8 +25,9 @@ import { findProcedureBookTemplate } from './procedure-book-templates';
 
 /**
  * 템플릿 `cafe24-cs-standard` 의 취소 · 반품 · 교환 요청 절차가 품목코드(주문 품목 계약의 내부용 행 필드)를 고객에게
- * 묻지 않고 품목 목록에서 고르는지 본다. 근거: NERV `CLE-SOP-BOOK-UI` 「템플릿 · 계약과 operation」,
- * `CLE-SOP-TURN-VALID` 「함께 묻기」, Task `CLE-T-CBCKNT`.
+ * 묻지 않고 품목 목록에서 고르는지, 확인 카드에 품목코드 대신 고른 품목을 보이는지 본다. 근거: NERV
+ * `CLE-SOP-BOOK-UI` 「템플릿 · 계약과 operation」, `CLE-SOP-TURN-VALID` 「함께 묻기」, `CLE-SOP-TURN-HITL`
+ * 「고른 행 표시」, Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5`.
  */
 
 const template = findProcedureBookTemplate('cafe24-cs-standard')!;
@@ -44,6 +50,14 @@ const ROWS = [
     주문상태: '배송준비중',
   },
 ];
+
+/** 울 양말 행에서 내부용 필드(품목코드)를 뺀 행. 고객이 본 목록의 그 행이다. */
+const SOCKS_SHOWN = {
+  상품명: '울 양말',
+  옵션: '블랙',
+  수량: 2,
+  주문상태: '배송준비중',
+};
 
 const CLAIM_PROCEDURES = [
   'model.order.cancel',
@@ -138,6 +152,7 @@ describe.each(CLAIM_PROCEDURES)(
         value: `${ORDER_ID}-02`,
         source: 'api',
         internal: true,
+        pickedRow: SOCKS_SHOWN,
       });
       expect(item.counters.reasks).toEqual({});
       expect(listPickLabels(ports).join('\n')).not.toContain(`${ORDER_ID}-0`);
@@ -175,11 +190,52 @@ describe.each(CLAIM_PROCEDURES)(
         value: `${ORDER_ID}-02`,
         source: 'api',
         internal: true,
+        pickedRow: SOCKS_SHOWN,
       });
       // 처음 목록을 보여 준 한 번만 셌다. 고객에게 품목코드를 다시 묻지 않는다.
       expect(item.counters.reasks).toEqual({ 품목코드: 1 });
       expect(item.asking).toBeNull();
       expect(listPickLabels(ports).join('\n')).not.toContain(`${ORDER_ID}-0`);
+    });
+
+    it('확인 카드에는 품목코드 대신 고른 품목을 보이고, 실행할 품목코드는 보류 action 에 남긴다', async () => {
+      const ports = setup();
+      const claim = claimCase(procedureId);
+      // 절차 조건(배송 전 · 주문 14일 이내)을 맞춘다.
+      claim.values['배송상태'] = { value: 'F', source: 'api' };
+      claim.values['주문일'] = { value: '2026-12-01', source: 'api' };
+      const rt = await runtime(ports, stateWith(claim), 1);
+      const item = rt.state.cases[0];
+      const procedure = rt.procedure(procedureId)!;
+      await acquireNeeds(rt, item, procedure.needs, {
+        utterance: '울 양말을 요청할게요',
+        allowAsk: true,
+        only: ['품목코드'],
+      });
+
+      expect(await automationStage(rt, item, procedure)).toBe('blocked');
+      const [card] = replyPrompts(rt).cards;
+      expect(card.params['품목코드']).toEqual({
+        value: '울 양말 · 블랙 · 2 · 배송준비중',
+        source: 'api',
+        label: '품목코드',
+        aiGenerated: false,
+        needsReview: false,
+      });
+      expect(card.lines).toContain('품목코드: 울 양말 · 블랙 · 2 · 배송준비중');
+      expect(JSON.stringify(card)).not.toContain(`${ORDER_ID}-0`);
+      expect(item.pendingAction?.params['품목코드']).toMatchObject({
+        value: `${ORDER_ID}-02`,
+        internal: true,
+      });
+
+      const [summary] = ports.llm.callsOf('compose', 'card_summary');
+      expect(
+        (summary.request as SopComposeRequest).materials['values'],
+      ).toMatchObject({ 품목코드: { value: SOCKS_SHOWN } });
+      expect(
+        JSON.stringify(ports.llm.calls.map((call) => call.request)),
+      ).not.toContain(`${ORDER_ID}-0`);
     });
   },
 );

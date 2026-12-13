@@ -236,6 +236,38 @@ describe('runner 상태', () => {
   });
 });
 
+describe('pickedRow 읽기', () => {
+  function rawWithPicked(pickedRow?: unknown) {
+    const raw = JSON.parse(JSON.stringify(sampleState())) as {
+      cases: Array<{ values: Record<string, Record<string, unknown>> }>;
+    };
+    if (pickedRow !== undefined) {
+      raw.cases[0].values['주문번호'].pickedRow = pickedRow;
+    }
+    return raw;
+  }
+
+  it('pickedRow 가 없는 옛 상태도 그대로 읽힌다', () => {
+    const read = readSopRunnerState(rawWithPicked());
+    expect(read).toEqual(sampleState());
+    expect(read?.cases[0].values['주문번호']).not.toHaveProperty('pickedRow');
+  });
+
+  it('올바른 pickedRow 는 읽은 뒤에도 남는다', () => {
+    const read = readSopRunnerState(rawWithPicked({ name: '양말', qty: 2 }));
+    expect(read?.cases[0].values['주문번호'].pickedRow).toEqual({
+      name: '양말',
+      qty: 2,
+    });
+  });
+
+  it('pickedRow 가 객체가 아니면 검증이 실패해 상태 전체를 읽지 않는다', () => {
+    expect(readSopRunnerState(rawWithPicked('양말'))).toBeNull();
+    expect(readSopRunnerState(rawWithPicked([1, 2]))).toBeNull();
+    expect(readSopRunnerState(rawWithPicked(null))).toBeNull();
+  });
+});
+
 describe('toJsonValue', () => {
   it('유한하지 않은 수는 null, 배열 안의 undefined 는 null 이다', () => {
     expect(toJsonValue([1, Number.NaN, undefined, 'a'])).toEqual([

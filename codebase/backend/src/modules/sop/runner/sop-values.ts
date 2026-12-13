@@ -11,15 +11,55 @@ import {
 } from './sop-runner.types';
 
 /**
- * 보류 action 값 가운데 고객 화면(확인 카드)과 LLM 입력(카드 요약 · 의도 판정)에 싣는 값. 내부용 값은 뺀다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」.
+ * 보류 action 값 가운데 고객 화면(확인 카드)에 싣는 값. 내부용 값은 싣지 않는다. 목록에서 고른 내부용 값이면
+ * 그 자리에 고른 행의 필드 값을 필드 순서대로 「 · 」로 이은 글을 싣는다. 고른 행이 없거나 이을 값이 없으면 뺀다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
  */
-export function visibleActionParams(
+export function cardActionParams(
   params: Record<string, SopPendingActionParam>,
 ): Record<string, SopPendingActionParam> {
-  return Object.fromEntries(
-    Object.entries(params).filter(([, param]) => param.internal !== true),
-  );
+  return shownActionParams(params, (_row, text) => text);
+}
+
+/**
+ * 보류 action 값 가운데 LLM 입력(카드 요약 · 의도 판정)에 싣는 값. 카드에 싣는 값과 같고, 고른 행의 자리에는
+ * 이은 글 대신 필드 이름이 있는 행을 싣는다.
+ */
+export function llmActionParams(
+  params: Record<string, SopPendingActionParam>,
+): Record<string, SopPendingActionParam> {
+  return shownActionParams(params, (row) => row);
+}
+
+function shownActionParams(
+  params: Record<string, SopPendingActionParam>,
+  shown: (row: Record<string, unknown>, text: string) => unknown,
+): Record<string, SopPendingActionParam> {
+  const result: Record<string, SopPendingActionParam> = {};
+  for (const [name, param] of Object.entries(params)) {
+    if (param.internal !== true) {
+      result[name] = param;
+      continue;
+    }
+    const text = param.pickedRow ? pickedRowText(param.pickedRow) : '';
+    if (!param.pickedRow || text === '') continue;
+    result[name] = {
+      value: shown(param.pickedRow, text),
+      source: param.source,
+      label: param.label,
+      aiGenerated: param.aiGenerated,
+      needsReview: param.needsReview,
+    };
+  }
+  return result;
+}
+
+/** 고른 행의 필드 값을 필드 순서대로 「 · 」로 잇는다. 빈 값(null · 빈 문자열)은 건너뛴다. */
+function pickedRowText(row: Record<string, unknown>): string {
+  return Object.values(row)
+    .map((value) => valueText(value))
+    .filter((text) => text !== '')
+    .join(' · ');
 }
 
 /**
