@@ -449,6 +449,22 @@ describe("Panel — SOP 확인 카드 · 선택지 (CLE-WEBCHAT-ARCH 「SOP 확�
     expect(screen.getByRole("button", { name: "환불" })).toBeEnabled();
   });
 
+  it("state.sopWaitGen 이 바뀌어야 카드를 처음 상태로 다시 그린다(같은 세대면 수정 중인 값이 남는다)", () => {
+    const renderAt = (sopWaitGen: number) => (
+      <Panel state={makeState({ pending: SOP_PENDING, sopWaitGen })} config={BASE_CONFIG} actions={BASE_ACTIONS} />
+    );
+    const { rerender } = render(renderAt(1));
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "주소" }), { target: { value: "부산시" } });
+
+    rerender(renderAt(1));
+    expect(screen.getByRole("textbox", { name: "주소" })).toHaveValue("부산시");
+
+    rerender(renderAt(2));
+    expect(screen.queryByRole("textbox", { name: "주소" })).toBeNull();
+    expect(screen.getByRole("button", { name: "수정" })).toBeInTheDocument();
+  });
+
   it("buttons · form 표면에는 카드를 그리지 않는다", () => {
     render(
       <Panel

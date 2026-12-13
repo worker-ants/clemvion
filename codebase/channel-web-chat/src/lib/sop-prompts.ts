@@ -67,7 +67,7 @@ function parseCard(raw: unknown): SopPendingConfirmation | null {
   if (!isRecord(raw)) return null;
   const { caseId, actionId, version } = raw;
   if (typeof caseId !== "string" || typeof actionId !== "string") return null;
-  if (typeof version !== "number" || !Number.isFinite(version)) return null;
+  if (typeof version !== "number" || !Number.isInteger(version)) return null;
   const values = Array.isArray(raw.values)
     ? raw.values.map(parseValue).filter((v): v is SopCardValue => v !== null)
     : [];
@@ -144,6 +144,9 @@ export function formatSopValue(value: unknown): string {
 /**
  * 「수정」 입력칸의 글을 원래 값의 타입에 맞춰 바꾼다. 바꿀 수 없으면 글을 그대로 보낸다.
  * 값이 맞는지는 서버(runner)가 다시 검증한다.
+ *
+ * 숫자는 JavaScript `Number()` 규칙으로 읽고 유한한 값만 숫자로 바꾼다. 그래서 `0x10` 은 16, `1e3` 은 1000 이
+ * 되고 `Infinity` 는 글 그대로 남는다.
  */
 export function parseEditedSopValue(original: unknown, text: string): unknown {
   if (typeof original === "number") {
