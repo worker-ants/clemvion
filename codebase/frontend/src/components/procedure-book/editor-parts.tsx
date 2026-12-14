@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT, type TranslationKey } from "@/lib/i18n";
+import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import {
   isValidProcedureId,
   newItem,
@@ -12,7 +14,8 @@ import {
   addItem,
   type Collection,
 } from "./definition-edit";
-import type { DefinitionEditor } from "./use-definition-editor";
+import { Empty } from "./definition-views";
+import type { DefinitionUpdate } from "./use-definition-editor";
 
 /** 편집 폼 탭들이 함께 쓰는 조각. */
 
@@ -34,27 +37,75 @@ type Loose = Record<string, unknown>;
 /** 컬렉션 항목 하나의 `path` 를 고치는 함수. 필수 문자열 칸은 `keepEmpty` 로 빈 문자열을 남긴다. */
 export type ItemSetter = (index: number, path: string[], value: unknown, keepEmpty?: boolean) => void;
 
-export function itemSetter(editor: DefinitionEditor, collection: Collection): ItemSetter {
-  return (index, path, value, keepEmpty) =>
-    editor.update((definition) =>
-      updateItem(definition, collection, index, (item: Loose) => setIn(item, path, value, { keepEmpty })),
+/** 컬렉션 항목을 고치는 함수. `update` 가 같으면 같은 함수라 memo 로 감싼 카드에 넘길 수 있다. */
+export function useItemSetter(update: DefinitionUpdate, collection: Collection): ItemSetter {
+  return useMemo<ItemSetter>(
+    () => (index, path, value, keepEmpty) =>
+      update((definition) =>
+        updateItem(definition, collection, index, (item: Loose) => setIn(item, path, value, { keepEmpty })),
+      ),
+    [update, collection],
+  );
+}
+
+/**
+ * 컬렉션 목록 한 묶음(개념 체계의 섹션 · 절차 · 도구 · 안내 문서 탭). 「추가」 버튼과 빈 목록 문구를 두고
+ * 항목 카드는 `children` 으로 받는다. `title` 이 있으면 제목 · 개수 줄 오른쪽에 버튼을 둔다(개념 체계 섹션).
+ */
+export function CollectionSection({
+  title,
+  count,
+  add,
+  emptyText,
+  children,
+}: {
+  title?: string;
+  count: number;
+  add: ReactNode;
+  emptyText: string;
+  children: ReactNode;
+}) {
+  if (title === undefined) {
+    return (
+      <div className="space-y-3">
+        {add}
+        {count === 0 && <Empty>{emptyText}</Empty>}
+        {children}
+      </div>
     );
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">
+          {title} <span className="text-[hsl(var(--muted-foreground))]">{count}</span>
+        </h3>
+        {add}
+      </div>
+      {count === 0 ? (
+        <p className="text-xs text-[hsl(var(--muted-foreground))]">{emptyText}</p>
+      ) : (
+        <div className="space-y-2">{children}</div>
+      )}
+    </div>
+  );
 }
 
 /** 컬렉션 맨 위의 「추가」 버튼. 만들 수 없는 상태면 그 이유를 보이고 버튼을 끈다. */
 export function AddItemButton({
-  editor,
+  definition,
+  update,
   collection,
   label,
   blockedHint,
 }: {
-  editor: DefinitionEditor;
+  definition: ProcedureBookDefinition;
+  update: DefinitionUpdate;
   collection: Collection;
   label: string;
   blockedHint?: string;
 }) {
-  const definition = editor.definition;
-  const candidate = definition ? newItem(definition, collection) : null;
+  const candidate = newItem(definition, collection);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -63,7 +114,7 @@ export function AddItemButton({
         size="sm"
         disabled={!candidate}
         onClick={() => {
-          if (candidate) editor.update((current) => addItem(current, collection, candidate));
+          if (candidate) update((current) => addItem(current, collection, candidate));
         }}
       >
         <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -77,12 +128,12 @@ export function AddItemButton({
 }
 
 export function RemoveItemButton({
-  editor,
+  update,
   collection,
   index,
   name,
 }: {
-  editor: DefinitionEditor;
+  update: DefinitionUpdate;
   collection: Collection;
   index: number;
   name: string;
@@ -95,7 +146,7 @@ export function RemoveItemButton({
       size="sm"
       className="text-[hsl(var(--destructive))]"
       aria-label={t("procedureBooks.editor.removeItem", { name })}
-      onClick={() => editor.update((definition) => removeItem(definition, collection, index))}
+      onClick={() => update((definition) => removeItem(definition, collection, index))}
     >
       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
     </Button>

@@ -130,6 +130,12 @@ export default function ProcedureBookDetailPage({
     );
   }
 
+  // 정의 탭 넷의 편집 폼에 넘길 것. 동작 묶음(`actions`)은 렌더마다 같아 항목 카드의 memo 가 유지된다.
+  const editorProps = {
+    definition: editor.definition ?? book.draft.definition,
+    actions: editor.actions,
+    issues: activeIssues,
+  };
   /** 가져오기 · 옛 버전 불러오기는 초안을 통째로 바꾸므로 고치던 내용을 버리고 새 초안을 싣는다. */
   const replaceDraft = (result: Parameters<typeof applySaveResult>[0]) => {
     editor.discard();
@@ -281,10 +287,10 @@ export default function ProcedureBookDetailPage({
           <FieldErrorContext.Provider value={editor.reportFieldError}>
             {DEFINITION_TABS.map((value) => (
               <TabsContent key={`${value}-${editor.generation}`} value={value} forceMount className="data-[state=inactive]:hidden">
-                {value === "procedures" && <ProceduresEditor editor={editor} issues={activeIssues} />}
-                {value === "ontology" && <OntologyEditor editor={editor} issues={activeIssues} />}
-                {value === "tools" && <ToolsEditor editor={editor} issues={activeIssues} />}
-                {value === "guides" && <GuidesEditor editor={editor} issues={activeIssues} />}
+                {value === "procedures" && <ProceduresEditor {...editorProps} />}
+                {value === "ontology" && <OntologyEditor {...editorProps} />}
+                {value === "tools" && <ToolsEditor {...editorProps} />}
+                {value === "guides" && <GuidesEditor {...editorProps} />}
               </TabsContent>
             ))}
           </FieldErrorContext.Provider>

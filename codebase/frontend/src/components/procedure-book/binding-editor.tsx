@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import { useLocale, useT } from "@/lib/i18n";
 import { readCafe24Extras, resolveCafe24OperationLabel } from "@/lib/node-definitions/cafe24-extras";
 import { readMakeshopExtras, resolveMakeshopOperationLabel } from "@/lib/node-definitions/makeshop-extras";
@@ -44,12 +44,13 @@ import { useFieldLabels } from "./editor-parts";
  * 쓰기 계약의 응답 경로 소유자 확인)만 후보에서 뺀다.
  */
 export function BindingEditor({
-  definition,
+  tools,
   tool,
   issues,
   onChange,
 }: {
-  definition: ProcedureBookDefinition;
+  /** 정의의 계약 목록. 소유자 확인의 사전 조회 계약을 여기서 고른다. */
+  tools: readonly Record<string, unknown>[];
   tool: Record<string, unknown>;
   /** 이 계약의 승인 검증 항목. */
   issues: readonly ProcedureBookCheckIssue[] | undefined;
@@ -127,7 +128,7 @@ export function BindingEditor({
         <>
           <OutputMapping tool={tool} binding={binding} operation={operation} issues={issues} onChange={onChange} />
           <OwnerCheck
-            definition={definition}
+            tools={tools}
             tool={tool}
             binding={binding}
             service={service}

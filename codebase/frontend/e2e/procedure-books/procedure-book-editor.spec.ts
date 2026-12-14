@@ -1,12 +1,15 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mockAuth, PAGE_READY_TIMEOUT, USER, WORKSPACE } from "../helpers/mock-auth";
 
 /**
  * e2e: 절차집 정의를 폼으로 고쳐 저장하면 승인 검증 오류가 사라지고, 다른 곳에서 먼저 저장했으면
- * 저장 충돌 대화상자로 알린다 (CLE-SOP-BOOK-UI 「상세」 · 「ID 필드 드롭다운」).
+ * 저장 충돌 대화상자로 알린다. 대화상자에서 내 변경을 YAML 로 내려받을 수 있고, 저장이 실패하면 고친
+ * 내용을 그대로 둔다 (CLE-SOP-BOOK-UI 「상세」 · 「ID 필드 드롭다운」).
  *
  * 백엔드 응답은 상태를 가진 mock 이다. PATCH 는 expectedRevision 이 지금 revision 과 같을 때만 초안을
- * 바꾸고 revision 을 올린다. 검증은 실행 도구가 없는 계약을 가리키면 오류 하나를 낸다.
+ * 바꾸고 revision 을 올린다. `failPatch` 가 켜져 있으면 500 을 낸다. 검증은 실행 도구가 없는 계약을
+ * 가리키면 오류 하나를 낸다.
  */
 
 const BOOK_ID = "22222222-2222-4222-8222-222222222222";
@@ -38,6 +41,8 @@ interface State {
   revision: number;
   definition: Definition;
   patchBodies: { definition: Definition; expectedRevision: number }[];
+  /** 켜져 있으면 PATCH 가 500 으로 실패한다. */
+  failPatch?: boolean;
 }
 
 const json = (route: Route, status: number, body: unknown) =>
@@ -92,6 +97,7 @@ async function mockProcedureBook(page: Page, state: State) {
     if (method === "PATCH" && path === "") {
       const body = request.postDataJSON() as State["patchBodies"][number];
       state.patchBodies.push(body);
+      if (state.failPatch) return json(route, 500, { error: { code: "INTERNAL_ERROR", message: "boom" } });
       if (body.expectedRevision !== state.revision) {
         return json(route, 409, {
           error: {
@@ -166,5 +172,52 @@ test.describe("절차집 폼 편집 · 저장", () => {
     await expect(dialog).toBeHidden();
     await expect(refundField(page, "label").getByRole("textbox")).toHaveValue("환불");
     await expect(page.getByTestId("procedure-book-unsaved")).toBeHidden();
+  });
+
+  test("충돌 대화상자에서 내 변경을 YAML 로 내려받으면 고친 내용이 파일에 담기고 편집은 그대로예요", async ({ page }) => {
+    const state: State = { revision: 1, definition: brokenDefinition(), patchBodies: [] };
+    await openBook(page, state);
+
+    await refundField(page, "label").getByRole("textbox").fill("환불 요청");
+    state.revision = 2;
+    await page.getByTestId("procedure-book-save").click();
+
+    const dialog = page.getByRole("dialog", { name: "다른 곳에서 초안을 먼저 저장했어요" });
+    await expect(dialog).toBeVisible();
+    const downloading = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "내 변경 내려받기" }).click();
+    const download = await downloading;
+
+    expect(download.suggestedFilename()).toBe("CS 표준-unsaved.yaml");
+    const yaml = await readFile(await download.path(), "utf8");
+    // 따옴표는 YAML 직렬화 방식에 따라 붙는다. 값이 담겼는지만 본다.
+    expect(yaml).toMatch(/^\s*label: "?환불 요청"?$/m);
+    expect(yaml).toMatch(/^\s*toolId: "?refund\.make"?$/m);
+    await expect(page.getByText("CS 표준-unsaved.yaml 파일로 내려받았어요")).toBeVisible();
+
+    // 내려받아도 대화상자와 고친 내용은 그대로다. 다시 불러오기를 고를지는 사용자가 정한다.
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId("procedure-book-unsaved")).toBeVisible();
+    expect(state.patchBodies).toHaveLength(1);
+  });
+
+  test("저장이 서버 오류로 실패하면 알리고 고친 내용을 남겨 다시 저장할 수 있어요", async ({ page }) => {
+    const state: State = { revision: 1, definition: brokenDefinition(), patchBodies: [], failPatch: true };
+    await openBook(page, state);
+
+    await refundField(page, "label").getByRole("textbox").fill("환불 요청");
+    await page.getByTestId("procedure-book-save").click();
+
+    await expect(page.getByText("초안을 저장하지 못했어요")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(refundField(page, "label").getByRole("textbox")).toHaveValue("환불 요청");
+    await expect(page.getByTestId("procedure-book-unsaved")).toBeVisible();
+    expect(state.revision).toBe(1);
+
+    state.failPatch = false;
+    await page.getByTestId("procedure-book-save").click();
+    await expect(page.getByTestId("procedure-book-unsaved")).toBeHidden();
+    expect(state.patchBodies.map((body) => body.expectedRevision)).toEqual([1, 1]);
+    expect(state.definition.procedures[0].label).toBe("환불 요청");
   });
 });

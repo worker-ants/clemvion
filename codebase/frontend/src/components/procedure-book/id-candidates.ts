@@ -74,12 +74,6 @@ export function ownerCheckToolOptions(definition: Definition, selfId: string): I
   return readDataToolOptions(definition).filter((option) => option.value !== selfId);
 }
 
-/** 계약의 `type`. `action.toolId` 를 고르면 `action.type` 을 이 값으로 채운다. */
-export function toolTypeOf(definition: Definition, toolId: string): string | undefined {
-  const tool = collectionItems(definition, "tools").find((item) => item.id === toolId);
-  return tool && typeof tool.type === "string" ? tool.type : undefined;
-}
-
 export function guideOptions(definition: Definition): IdOption[] {
   return options(definition, "guides", "title");
 }
@@ -102,9 +96,14 @@ export function edgeNodeOptions(definition: Definition): IdOption[] {
   });
 }
 
+/** 모든 절차. 편집 폼은 카드마다 자기 자신을 빼서 쓴다(`otherProcedureOptions`). */
+export function procedureOptions(definition: Definition): IdOption[] {
+  return options(definition, "procedures", "label");
+}
+
 /** 절차 `extends` · `next` · `failure.onBusiness` 후보. 자신을 뺀 절차다. */
 export function otherProcedureOptions(definition: Definition, selfId: string): IdOption[] {
-  return options(definition, "procedures", "label", (item) => item.id !== selfId);
+  return procedureOptions(definition).filter((option) => option.value !== selfId);
 }
 
 /**
@@ -154,7 +153,7 @@ export function needNameOptions(definition: Definition, procedureId: string): Id
   return names.map((name) => option(name));
 }
 
-/** `params` 값 후보. 그 절차의 필요한 값 이름과 `$principal.userId` 다. */
-export function paramValueOptions(definition: Definition, procedureId: string): IdOption[] {
-  return [...needNameOptions(definition, procedureId), option(PRINCIPAL_USER_ID)];
+/** `params` 값 후보. 그 절차의 필요한 값 이름(`needNameOptions`) 뒤에 `$principal.userId` 를 붙인다. */
+export function withPrincipalUserId(needNames: readonly IdOption[]): IdOption[] {
+  return [...needNames, option(PRINCIPAL_USER_ID)];
 }

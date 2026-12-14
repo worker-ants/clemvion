@@ -10,11 +10,10 @@ import {
   needNameOptions,
   otherProcedureOptions,
   ownerCheckToolOptions,
-  paramValueOptions,
   readDataToolOptions,
   relationOptions,
   toolInputOptions,
-  toolTypeOf,
+  withPrincipalUserId,
 } from "../id-candidates";
 
 const def = {
@@ -71,11 +70,6 @@ describe("ID 드롭다운 후보(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」)",
     expect(values(guideToolOptions(def))).toEqual(["kb.search"]);
   });
 
-  it("고른 계약의 type 을 action.type 으로 읽어요", () => {
-    expect(toolTypeOf(def, "refund.create")).toBe("create");
-    expect(toolTypeOf(def, "missing")).toBeUndefined();
-  });
-
   it("안내 문서 · 관계 후보", () => {
     expect(guideOptions(def)).toEqual([{ value: "policy", label: "policy · 환불 정책" }]);
     expect(values(relationOptions(def))).toEqual(["hasItem"]);
@@ -96,7 +90,7 @@ describe("ID 드롭다운 후보(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」)",
 
   it("params 값 후보는 상속한 것까지 포함한 필요한 값 이름과 $principal.userId 예요", () => {
     expect(values(needNameOptions(def, "refund"))).toEqual(["orderNo", "memberId"]);
-    expect(values(paramValueOptions(def, "refund"))).toEqual(["orderNo", "memberId", PRINCIPAL_USER_ID]);
+    expect(values(withPrincipalUserId(needNameOptions(def, "refund")))).toEqual(["orderNo", "memberId", PRINCIPAL_USER_ID]);
     expect(PRINCIPAL_USER_ID).toBe("$principal.userId");
   });
 });
