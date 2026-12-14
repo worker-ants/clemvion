@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "6764db9edc9bacadb0cb1e0bbde8560ece8bb310db14edb9e517866c46884e7e"
+content_hash: "6ba806a04b01333e0b4d9beaf12164227030774582aad8b1ecde56025594012f"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "1d5fb31c8a1aa0733101ae51a3c4b9c3d06471967739715e3e789fd968ecffd4"
-etag: "sha256-f9bc36bb5b88e63e689b46a69c5470e49e4ca432e4bcc0d90bf32a82b9779dac"
+mirror_sha256: "59c234887843b458a81b2bc5d400446c4f2d443cc00a3d367955ff29b5023938"
+etag: "sha256-9b3277e8f1a1f14993c65c2ae8eca30c05ffcf22d8598c92e6157bac056fd562"
 ---
 ## 개요
 
@@ -79,7 +79,8 @@ etag: "sha256-f9bc36bb5b88e63e689b46a69c5470e49e4ca432e4bcc0d90bf32a82b9779dac"
 | `ask-internal-identifier` | 절차 | 시스템 식별자(`internal` 출력)에서 오는 값을 고객에게 묻는다 |
 | `condition-unknown-field` | 절차 | 조건이 읽는 항목이 필요한 값 · 앞 절차 출력 · 클래스 속성 어디에도 없다 |
 | `escalate-unknown-field` | 절차 | `escalateTo.when` 이 읽는 항목이 필요한 값 · 앞 절차 출력에 없다. 값이 없으면 늘 올라간다 |
-| `compose-unknown-source` | 절차 | `compose.from` 항목이 `conversation` 도 아니고 필요한 값 · 앞 절차 출력에도 없다. 그 항목은 재료에서 빠진다 |
+| `compose-unknown-source` | 절차 | `compose.from` 항목이 `conversation` 도 아니고 `collected.` 를 뗀 이름이 필요한 값 · 앞 절차 출력에도 없다. 그 항목은 재료에서 빠진다 |
+| `compose-conversation-shadows-need` | 절차 | `compose.from` 에 `conversation` 을 적었는데 이름이 `conversation` 인 필요한 값이나 앞 절차 출력이 있다. 그 항목은 대화 기록으로 읽혀 그 값이 재료에 들어가지 않는다. 값을 재료로 쓰려면 `collected.conversation` 으로 적는다([필요한 값](CLE-SOP-BOOK-SCHEMA.md#필요한-값-needs)). 그 값 자신의 작성 재료에 적은 `conversation` 은 대화 기록으로 보고 걸지 않는다 |
 | `unfillable-need` | 절차 | 필수 값인데 추출 · 조회 · 작성 · 값 있는 분류 · 값 있는 기본값 단계가 없고 앞 절차 출력도 없다 |
 | `unreachable-procedure` | 절차 | 시작 절차가 아니고 어느 절차의 `next` · `failure.onBusiness` 에도 없다. 상속용 절차는 빼고 본다 |
 | `concept-to-non-entry` | 간선 | 개념에서 시작할 수 없는 절차로 가는 탐색 관계다 |
@@ -103,7 +104,7 @@ etag: "sha256-f9bc36bb5b88e63e689b46a69c5470e49e4ca432e4bcc0d90bf32a82b9779dac"
 | 없음 | `outcome-check-*` · `bad-outcome-condition` | 결과 확인 조회가 새 필드다 |
 | 없음 | `reserved-output-name` · `unknown-role` | 도구 실행기의 결과 모양과 역할 표를 정의 안에서 확인한다 |
 | 없음 | `guide-embedding-too-long` | 안내 문서 임베딩을 승인 때 계산한다 |
-| 없음 | `compose-unknown-source` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
+| 없음 | `compose-unknown-source` · `compose-conversation-shadows-need` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
 
 `identifier` 는 요청 건 잠금의 식별자 종류를 정한다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#잠금)). 두 클래스가 같은 이름을 쓰면 잠금 키의 종류가 정해지지 않는다.
 
@@ -144,3 +145,15 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - ASCII 로 묶어야 글자 수와 바이트 수가 같다. 한글은 한 글자가 UTF-8 3바이트라 글자 수 상한만으로는 바이트 길이를 정하지 못한다.
 - 저장은 받고 승인에서 막는다. agent-demo 형식을 가져올 때 ID 를 바꾸지 않으므로 가져온 정의를 저장해 두고 고칠 수 있어야 한다.
 - 기각: 콜백 데이터에 절차 순번만 싣는 안. 채널 규약이 키를 줄이거나 순번으로 바꿔 싣지 않기로 했다.
+
+### 작성 재료 예약어가 값을 가리면 경고한다
+
+결정일: 2026-12-14
+
+`compose.from` 항목 `conversation` 은 대화 기록이다([필요한 값](CLE-SOP-BOOK-SCHEMA.md#필요한-값-needs)). 예약어를 정하기 전 실행기는 이 항목을 요청 건 값 이름으로 찾았다. 그래서 이름이 `conversation` 인 값을 `conversation` 으로 적은 정의는 이제 그 값이 재료에서 조용히 빠진다(NERV Task `CLE-T-JGYZER`).
+
+- 경고로 둔다. 작성 단계는 대화 기록을 늘 받으므로 실행은 되고 재료 하나가 빠질 뿐이다. 오류로 막으면 지금 승인되는 절차집이 다음 승인에서 막힌다.
+- 앞 절차 출력도 본다. 앞 절차 출력은 요청 건 값으로 남아서 `collected.conversation` 으로 적으면 그 값이 재료에 들어간다.
+- 그 값 자신의 작성 재료에 적은 `conversation` 은 걸지 않는다. 만드는 중인 값을 자기 재료로 쓸 일은 없어서 대화 기록을 뜻한다고 본다.
+- `compose-unknown-source` 와 코드를 나눈다. 그 경고는 항목에 맞는 값이 없는 경우이고 이 경고는 항목이 대화 기록으로 읽히는 경우라 고칠 방법이 다르다.
+- 기각: 같은 이름의 값이 있으면 실행기가 `conversation` 을 그 값으로 읽는 안. 같은 정의가 값이 있느냐에 따라 다르게 읽히고 정의 형식이 정한 예약어([필요한 값](CLE-SOP-BOOK-SCHEMA.md#필요한-값-needs))와 어긋난다.
