@@ -3,18 +3,18 @@ id: "CLE-SOP-BOOK-UI-GRAPH"
 title: "절차집 화면과 API — 절차 그래프"
 type: "design"
 version: 1
-status: "approved"
+status: "superseded"
 requirements: []
-basis_superseded: false
+basis_superseded: true
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
 content_hash: "ba124114455343bb03ee67dd94b6a8f6b4174ffc4ef9013413e88719fd81f19c"
-read_as: "approved"
-task: null
+read_as: "task_basis"
+task: "CLE-T-K24S1X"
 source_paths: []
-mirror_sha256: "79eb6a3ffe15e14fde54e543b0b1bb08390bef5ed075d3dea75ff296d591a751"
-etag: "sha256-2d7de6b4b39a67c1ec5eeeaced49a81519c782b10d317cf07bb30a9dd249feec"
+mirror_sha256: "7a1e592f11e535d5a2366f134fb1a58a8991c01a944b5518f04be470c8003455"
+etag: "sha256-cb373732b20ea97170d9919cb3d3fcdda1aceb61eee95c653bf76afb78935ca3"
 ---
 ## 개요
 
