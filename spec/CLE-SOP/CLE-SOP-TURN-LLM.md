@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "29d0dd40bba962260c7177fb64c05dec3476fa3185a103d90e2ba922a76fdcab"
+content_hash: "b3c113c6d2fd7c053a03fb437a9ad14b7b0da2d5220e1706cb7c4cbbcb29bf89"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "818105107378306b479bca126ec3680ce8fe462247a0be31e2cc59965299800c"
-etag: "sha256-ebc360f3ac930ebe53a4b3764afba2ac964f8893d25e525765cd1983f576cfac"
+mirror_sha256: "2a36803eb89b66a37647d6d5ba11cacfc622ac8fddce49649a9d545608b320d6"
+etag: "sha256-7b78f3c45a460b8345d3987828509454190ea278a8ced49ffa8bcd853a630d1f"
 ---
 ## 개요
 
@@ -174,7 +174,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 턴 맥락에 취소 신호가 있고 그 신호가 중단되면 재시도하지 않는다.
 - 재시도 뒤에도 실패하면 턴 결과는 `error` 다. 체크포인트는 턴 전 상태로 둔다. 처리 넘김이 아니다.
 - 확인 카드 요약 호출의 실패만 예외다. 턴을 끝내지 않고 요약 없는 카드를 만든다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)).
-- `error` 포트 출력의 에러 코드와 분류의 대응은 [SOP 에이전트 노드의 실행 규칙](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)이 정한다. AI 에이전트 노드의 에러 코드([AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md))와 맞춘다.
+- `error` 포트 출력의 에러 코드와 분류의 대응은 [SOP 에이전트 노드의 실행 규칙](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)이 정한다. 코드와 `retryable` 은 AI 에이전트 노드([AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md))와 맞춘다.
 
 ### 고정 안내
 
@@ -242,6 +242,18 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 분류마다 재시도 여부를 다르게 정하려면 에러를 분류하는 곳에서 재시도해야 한다.
 - SDK 재전송은 연결 수준의 재전송이라 이 결정 밖에 남는다. 앱 쪽 재시도 층을 하나로 두는 것이 이 결정이다. SDK 재전송을 끌지는 LLM 서비스가 정한다.
 - 기각: `LlmService` 의 기본 재시도에 맡기는 안. 분류별 정책을 줄 수 없다.
+
+### 빈 응답은 어댑터에서만 다시 묻는다
+
+결정일: 2026-12-14
+
+- 어댑터는 `finishReason` 이 `length` 가 아닌 빈 응답을 한 번 다시 묻는다. 두 번 모두 비었으면 안전 필터나 프롬프트처럼 입력 쪽에 원인이 있을 가능성이 높다. 노드 재시도는 같은 체크포인트와 같은 입력으로 턴을 다시 돌리므로 같은 결과가 나오기 쉽다.
+- `length` 로 끝난 빈 응답은 어댑터도 다시 묻지 않는다. 노드 재시도도 같은 생성 한도로 부르므로 같은 곳에서 잘린다.
+- 그래서 `empty_reply` 의 노드 에러 `LLM_RESPONSE_INVALID` 는 `retryable: false` 다. AI 에이전트 노드도 이 코드를 `false` 로 내고, 정보 추출기는 JSON 파싱을 세 번 시도한 뒤 같은 코드를 `false` 로 낸다. 에러 출력을 `retryable` 로 나누는 워크플로우가 노드마다 다르게 다루지 않아도 된다.
+- 빈 응답으로 끝난 턴은 `_retryState` 를 남기지 않는다. 실행 화면에 [다시 시도] 버튼이 없고 `execution.retry_last_turn` 은 `NODE_NOT_RETRYABLE` 이다. 고객 쪽은 그대로다. 채팅 채널의 실패 안내는 코드로 고르고 `retryable` 을 읽지 않는다. 고정 안내도 바꾸지 않는다.
+- 기각: SOP 노드만 `true` 로 두고 두 노드 문서에 이유를 적는 안. 같은 코드의 재시도 여부가 노드마다 달라지고, 다시 돌려서 나아진다는 근거도 없다.
+- 기각: 빈 응답을 재시도할 수 있는 `LLM_CALL_FAILED` 로 내는 안. 호출은 성공했으므로 호출 실패와 뜻이 다르다. 새 코드를 만드는 안은 [LLM 에러는 기존 AI 노드 코드로 낸다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#llm-에러는-기존-ai-노드-코드로-낸다)에서 이미 기각했다.
+- 이력: [SOP 에이전트 노드의 실행 규칙](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md) 승인본 v7 까지는 `true` 였다. CLE-T-TV2VAP 의 초안 검토가 두 노드 문서의 차이를 찾았고 2026-12-14 CLE-T-3AJY22 에서 `false` 로 맞췄다.
 
 ### 모델 설정 기본 파라미터를 채우지 않는다
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행과 확인 카드"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "bd17bb131fdfa19ab55fa3d8cbfb4ef671a972b057224bd139c83c18413f511e"
+content_hash: "8d4f6649fbdf68c2394055ee525c7a8f5eb564a79b5f4a04a34e1968b59f353b"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "b2ce3c66898b10f4ad4248cdaba11f39fc30c787eca8c884f8eab2784437434c"
-etag: "sha256-3e45245e050c1ca2e0547d5f03c7fadb9eafd94ae9629e997b4d0daededa31cb"
+mirror_sha256: "6c617af5cc1a5efae71d05be9584af0b43ea9e7528636bc46352fffb0faf4dfe"
+etag: "sha256-6f3592da9bd2fe5f4e0f8e688ecb63ec9ae6a4688e1d59e8cca47fd54b100018"
 ---
 ## 개요
 
@@ -135,7 +135,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 ## 재시도
 
 - 재개 턴이 재시도할 수 있는 에러로 끝나면 턴 전 상태와 그 턴의 입력을 `_retryState` 로 남긴다. 노드 실행과 실행은 `failed` 로 끝난다. AI 에이전트 노드와 같은 규칙이다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md)).
-- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. `_retryState` 의 만료 시각이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다. 만료 시각은 [WS 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)의 TTL 을 따른다(기본 60분, `AI_RETRY_STATE_TTL_MINUTES`).
+- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. `_retryState` 의 만료 시각이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다. 만료 시각은 [WS 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)의 TTL 을 따른다.
 - 다시 돌린 턴의 생성 · 수정 호출은 같은 실행 키를 쓴다. 중복 실행은 실행기가 막는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 
 ## 에러 코드
@@ -154,7 +154,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | `rate_limit` | `LLM_RATE_LIMIT` | true. 제공자가 알려 주면 `retryAfterSec` |
 | `unavailable` | `LLM_CALL_FAILED` | true |
 | `timeout` | `LLM_CALL_FAILED` | true |
-| `empty_reply` | `LLM_RESPONSE_INVALID` | true |
+| `empty_reply` | `LLM_RESPONSE_INVALID` | false |
 | `quota` | `LLM_CALL_FAILED` | false |
 | `auth` | `LLM_CALL_FAILED` | false |
 | `invalid_request` | `LLM_CALL_FAILED` | false |
@@ -182,7 +182,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 - **턴 시작**: 엔진의 재개 경로는 턴을 돌리기 전에 턴 경계 취소 확인(`assertExecutionNotCancelled`)을 부른다. 실행이 이미 `cancelled` 면 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 이 확인은 턴 실패를 `failed` 로 마감하는 처리 바깥에 둔다. 안에 두면 취소가 실패로 잘못 분류된다([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 12).
 - **도구 호출**: 노드는 `toolTimeoutSec` 을 한도로 넘긴다. runner 는 시한 신호를 만든다. 엔진이 노드 취소 신호를 넘기는 경우에는 둘을 묶어 실행기에 넘긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#실행-6단계)). 시한으로 끊긴 호출의 분류는 [시한과 취소](../CLE-SOP/CLE-SOP-TOOL-CALL.md#시한과-취소)가, 최댓값과 대상 잠금 시간의 관계는 [설정과 포트](CLE-NODE-SOP-CONFIG.md#설정-필드)가 정한다.
-- **LLM 호출**: 호출 하나의 시한은 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS`(기본 60초)다. [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)의 경로별 표에 이 노드의 줄이 있다.
+- **LLM 호출**: 호출 하나의 시한은 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 다. [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)의 경로별 표에 이 노드의 줄이 있다.
 - **실행 시간**: 턴 처리 시간은 실행 활성 시간에 쌓이고 기다리는 시간은 쌓이지 않는다. 한도에 닿으면 실행 엔진이 실행을 실패로 끝내고 노드 포트로는 나가지 않는다([실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md)).
 - **진행 중인 턴**: 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다. 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다. 그 사이 쓰기 도구 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다([진행 중인 턴과 실행 종결](../CLE-SOP/CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
 - **종결 뒤 저장**: 턴 끝의 [턴 처리](#턴-처리) 7단계 저장은 park · 재개 짝 전이의 종결 가드를 거친다([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13). 실행이 이미 종결됐으면 저장은 반영되지 않는다. 노드 실행과 실행의 상태는 엔진 규칙(같은 문서 규칙 10 · 12 · 13, [실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md))을 따른다.
@@ -319,7 +319,7 @@ interface SopPendingChoice {
 결정일: 2026-12-03
 
 - 같은 워크플로우의 AI 에이전트와 SOP 노드가 같은 장애에 같은 코드를 낸다. Switch 로 에러를 나누는 워크플로우가 두 노드를 따로 다루지 않아도 된다.
-- 재시도 여부는 `retryable` 이 이미 나타낸다.
+- 재시도 여부는 `retryable` 이 나타내고 같은 장애면 값도 같다([빈 응답](../CLE-SOP/CLE-SOP-TURN-LLM.md#빈-응답은-어댑터에서만-다시-묻는다)).
 - 기각: `SOP_LLM_*` 코드 일곱 개를 만드는 안. 카탈로그와 번역만 늘고 받는 쪽이 할 수 있는 일은 같다.
 
 ### 도구 실행기 코드는 error 포트 코드로 쓰지 않는다
