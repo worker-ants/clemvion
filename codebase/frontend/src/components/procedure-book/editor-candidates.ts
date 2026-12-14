@@ -31,7 +31,12 @@ import {
 
 type Definition = ProcedureBookDefinition;
 
-/** 내용(JSON 으로 본 구조)이 같으면 이전 값을 그대로 돌려준다. 후보는 문자열만 담은 일반 객체라 JSON 으로 비교한다. */
+/**
+ * 내용(JSON 으로 본 구조)이 같으면 이전 값을 그대로 돌려준다.
+ *
+ * 후보는 서버가 JSON 으로 준 정의에서 뽑은 값(문자열 · 배열 · 일반 객체, 도구 후보의 `input` 스키마 포함)이라
+ * JSON 으로 비교해도 빠지는 값이 없다. 함수 · `undefined` · `Date` 를 담은 값은 넘기지 않는다.
+ */
 function useSameIfEqual<T>(value: T): T {
   const key = JSON.stringify(value);
   return useMemo(() => JSON.parse(key) as T, [key]);
