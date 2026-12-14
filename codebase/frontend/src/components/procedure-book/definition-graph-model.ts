@@ -499,11 +499,12 @@ export function remapNodeKey(key: string, prev: GraphItemIds, next: GraphItemIds
 
 // ── 탭의 화면 상태 ──
 
+/** 전체 보기, 또는 고른 노드에서 간선 `depth` 개 안에 닿는 노드만 그리는 중심 보기. */
+export type GraphViewMode = { mode: "all" } | { mode: "center"; center: string; depth: 1 | 2 | 3 };
+
 /**
  * 그래프 탭의 화면 상태. 끌어 옮긴 위치 · 고른 항목 · 보기는 탭을 보는 동안만 두고 정의에 저장하지 않는다.
  */
-export type GraphViewMode = { mode: "all" } | { mode: "center"; center: string; depth: 1 | 2 | 3 };
-
 export interface GraphViewState {
   /** 끌어 옮긴 노드 위치. 노드 키별이다. */
   dragged: Map<string, { x: number; y: number }>;

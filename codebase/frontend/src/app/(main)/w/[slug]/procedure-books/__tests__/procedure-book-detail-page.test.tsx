@@ -37,7 +37,20 @@ vi.mock("@/lib/api/procedure-books", async (importActual) => {
   );
 });
 
+// 그래프 탭의 캔버스는 jsdom 에서 그리지 못한다. 이 파일은 화면이 그래프 탭에 무엇을 넘기는지만 보므로
+// 받은 검증 항목의 대상을 글자로 보이는 스텁으로 바꾼다. 그래프 탭 자체의 동작은 definition-graph-tab.test.tsx 에 있다.
+vi.mock("@/components/procedure-book/definition-graph-tab", () => ({
+  DefinitionGraphTab: ({ issues }: { issues: { target: string }[] }) => (
+    <div data-testid="graph-tab-issues">{issues.map((issue) => issue.target).join(",")}</div>
+  ),
+}));
+
 import ProcedureBookDetailPage from "../[id]/page";
+
+async function openGraphTab() {
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /Graph/ }));
+  return screen.findByTestId("graph-tab-issues");
+}
 
 async function renderPage() {
   const Wrapper = createWrapper();
@@ -112,6 +125,40 @@ describe("ProcedureBookDetailPage", () => {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    expect(checkMock).not.toHaveBeenCalled();
+  });
+
+  it("그래프 탭에 저장된 초안의 검증 항목을 넘겨요", async () => {
+    await renderPage();
+    await screen.findByTestId("check-tab-counts");
+
+    expect(await openGraphTab()).toHaveTextContent("refund,policy");
+  });
+
+  it("저장하지 않은 변경을 검증했으면 그래프 탭에 그 결과를 넘겨요", async () => {
+    // 인자가 둘이면 편집 중인 정의를 검증하는 요청이다.
+    const localCheck = { ...CHECK_WITH_ISSUES, issues: [{ ...CHECK_WITH_ISSUES.issues[0], target: "base" }] };
+    checkMock.mockImplementation(async (_id: string, definition?: unknown) =>
+      definition === undefined ? CHECK_WITH_ISSUES : localCheck,
+    );
+    await renderPage();
+    await screen.findByTestId("check-tab-counts");
+
+    const refund = document.getElementById("procedure-book-procedure-refund")!;
+    const label = refund.querySelector<HTMLElement>('[data-field-path="label"]')!;
+    fireEvent.change(within(label).getByRole("textbox"), { target: { value: "환불 접수" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await waitFor(() => expect(checkMock).toHaveBeenCalledTimes(2));
+
+    expect(await openGraphTab()).toHaveTextContent(/^base$/);
+  });
+
+  it("뷰어는 검증을 돌리지 않으므로 그래프 탭에 검증 항목을 넘기지 않아요", async () => {
+    setRole("viewer");
+    await renderPage();
+    await screen.findByRole("heading", { name: "CS 표준" });
+
+    expect(await openGraphTab()).toBeEmptyDOMElement();
     expect(checkMock).not.toHaveBeenCalled();
   });
 
