@@ -134,4 +134,23 @@ describe("layoutGraph", () => {
     const spots = new Set([...positions.values()].map((point) => `${point.x},${point.y}`));
     expect(spots.size).toBe(graph.nodes.length);
   });
+
+  it("빈 정의도 배치한다", () => {
+    expect(layoutGraph(buildDefinitionGraph(definition([]))).size).toBe(0);
+  });
+
+  it("클래스 부모가 서로를 가리키는 순환이어도 끝나고 모든 노드에 위치를 정한다", () => {
+    const graph = buildDefinitionGraph(
+      definition([], { classes: [{ id: "a", parent: "b" }, { id: "b", parent: "a" }] }),
+    );
+    const positions = layoutGraph(graph);
+    expect([...positions.keys()].sort()).toEqual(graph.nodes.map((node) => node.key).sort());
+  });
+
+  it("없는 항목이 여럿이어도 같은 자리에 겹치지 않는다", () => {
+    const graph = buildDefinitionGraph(definition([{ id: "a", entry: true, next: ["x", "y", "z"] }]));
+    const positions = layoutGraph(graph);
+    const spots = new Set([...positions.values()].map((point) => `${point.x},${point.y}`));
+    expect(spots.size).toBe(graph.nodes.length);
+  });
 });

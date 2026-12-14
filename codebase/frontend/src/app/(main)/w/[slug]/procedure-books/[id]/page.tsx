@@ -318,7 +318,11 @@ export default function ProcedureBookDetailPage({
               <ProceduresView definition={definition} issues={issues} />
             </TabsContent>
             <TabsContent value="graph">
-              <DefinitionGraphTab definition={book.draft.definition} issues={NO_ISSUES} onOpenInTab={openItem} />
+              <DefinitionGraphTab
+                definition={book.draft.definition}
+                issues={checkQuery.data?.issues ?? NO_ISSUES}
+                onOpenInTab={openItem}
+              />
             </TabsContent>
             <TabsContent value="ontology">
               <OntologyView definition={definition} issues={issues} />

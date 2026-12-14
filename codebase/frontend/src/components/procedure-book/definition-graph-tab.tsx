@@ -166,6 +166,8 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
   const [pendingSelect, setPendingSelect] = useState<string | null>(null);
 
   // 항목을 지우거나 더하면 위치로 정한 노드 키가 밀린다. 고른 노드와 끌어 옮긴 위치를 새 위치로 옮긴다.
+  // 렌더 중에 상태를 맞추는 React 의 "props 가 바뀔 때 상태 조정" 패턴이다. `ids` 를 먼저 갱신하므로
+  // 이 블록은 정의가 바뀐 렌더마다 한 번만 돌고 effect 처럼 한 프레임 낡은 키로 그리지 않는다.
   const [ids, setIds] = useState<GraphItemIds>(() => graphItemIds(definition));
   const nextIds = useMemo(() => graphItemIds(definition), [definition]);
   if (!sameIds(ids, nextIds)) {
@@ -185,7 +187,9 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
     } else if (selection?.type === "node") {
       const moved = remap(selection.key);
       setSelection(moved ? { type: "node", key: moved } : null);
-    } else setSelection(null);
+    } else {
+      setSelection(null);
+    }
     if (view.mode === "center") {
       const moved = remap(view.center);
       setView(moved ? { ...view, center: moved } : { mode: "all" });
@@ -329,6 +333,8 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
 
   const add = (kind: GraphItemKind) => {
     if (!actions) return;
+    // 새 노드 키는 현재 정의에서 결정적으로 정해진다. 미리 한 번 계산해 키를 알아 두고(고를 노드),
+    // 아래 update 의 updater 는 최신 정의에 같은 규칙으로 다시 더한다.
     const added = addNode(definition, kind);
     if (!added) return;
     setPendingSelect(added.key);

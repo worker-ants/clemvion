@@ -192,7 +192,8 @@ test.describe("절차집 그래프 탭", () => {
     await expect(graphNode(page, "missing:lost")).toHaveCount(0);
 
     // 물려받은 간선은 지울 수 없고 목록을 적은 조상을 안내한다. 이 간선은 방금 이은 cancel → base 와
-    // 가운데 점이 겹칠 수 있어 좌표 대신 간선 요소에 클릭을 보낸다.
+    // 가운데 점이 겹칠 수 있어 좌표 대신 간선 요소에 클릭 이벤트를 보낸다(의도적인 hit-test 우회).
+    // 실제 클릭 경로는 유닛 테스트가 아니라 위 `clickEdge` 가 확인한다.
     await graphEdge(page, "inherited:1:0").dispatchEvent("click");
     await expect(panel(page)).toContainText("base 에게 물려받은 다음 절차예요");
     await expect(panel(page).getByRole("button", { name: "간선 지우기" })).toHaveCount(0);
@@ -223,7 +224,14 @@ test.describe("절차집 그래프 탭", () => {
     await expect(page.getByText(/필드 1개는 그대로 남고/)).toBeVisible();
     await page.getByTestId("confirm-modal-confirm-btn").click();
     await expect(graphNode(page, "missing:base")).toBeVisible();
+    // 8 = 클래스 1 + 인스턴스 1 + 절차 4(base 를 지우고 방금 더한 절차가 들어옴) + 없는 항목 2(lost · base).
     await expect(page.locator(".react-flow__node")).toHaveCount(8);
+
+    await page.getByTestId("procedure-book-save").click();
+    await expect(page.getByTestId("procedure-book-unsaved")).toBeHidden();
+    const saved = state.patchBodies[0].definition.procedures;
+    expect(saved.map((procedure) => procedure.id)).not.toContain("base");
+    expect(saved.find((procedure) => procedure.id === "refund")?.extends).toBe("base");
   });
 
   test("「탭에서 열기」는 그 항목을 폼 탭에서 열어요", async ({ page }) => {
