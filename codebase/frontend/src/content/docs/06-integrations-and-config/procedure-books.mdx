@@ -5,8 +5,8 @@ section: "06-integrations-and-config"
 order: 13
 summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요."
 summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history and usage."
-spec: ["CLE-SOP-BOOK-UI"]
-code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx"]
+spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH"]
+code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx"]
 ---
 
 이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요.
@@ -51,6 +51,7 @@ code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "code
 
 <FieldTable rows={[
   { name: "절차", type: "탭", required: "-", description: "진입 절차와 절차별 조건 · 필요한 값 · 실행 도구를 보여줘요. 편집자 이상은 폼으로 고쳐요." },
+  { name: "그래프", type: "탭", required: "-", description: "절차 · 클래스 · 인스턴스를 노드로, 서로 가리키는 값을 간선으로 그려요. 편집자 이상은 연결하고 노드를 더하고 지워요." },
   { name: "개념 체계", type: "탭", required: "-", description: "클래스 · 인스턴스 · 관계 · 간선을 보여줘요. 편집자 이상은 폼으로 고쳐요." },
   { name: "도구", type: "탭", required: "-", description: "절차가 쓰는 도구의 입력 · 출력과 접근 권한을 보여줘요. 편집자 이상은 바인딩까지 폼으로 고쳐요." },
   { name: "안내 문서", type: "탭", required: "-", description: "임베딩할 글자 수와 한도를 함께 보여줘요. 각 항목 옆에 검증 문제 수가 표시돼요. 편집자 이상은 폼으로 고쳐요." },
@@ -163,6 +164,61 @@ MakeShop은 고객을 가리지 않는 읽기 계약에만 써요. 고객 ID와 
 - 앱 안 링크로 떠나거나 새로고침 · 탭 닫기를 하면 확인을 물어요. 브라우저 뒤로 가기는 묻지 않으니 먼저 저장하세요.
 - **가져오기**나 옛 버전 **초안으로 불러오기**를 하면 저장하지 않은 변경은 버리고 새 초안을 불러와요.
 - 안내 문서 탭은 본문을 고치면 임베딩할 글자 수(한도 3,000자)를 바로 다시 세어요.
+
+## 그래프로 보고 고치기
+
+**그래프** 탭은 **절차** 탭 다음에 있어요. 절차집 안의 절차 · 클래스 · 인스턴스가 서로 어떻게 이어지는지 한눈에 보고, 편집자 이상은 여기서 바로 고쳐요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx"
+  symbol="DefinitionGraphTab"
+  describes="절차집 그래프 탭 — 노드와 간선 그리기 · 검색 · 보기 · 잇기 · 노드 더하기와 지우기"
+/>
+
+### 그래프 읽기
+
+- 절차 · 클래스 · 인스턴스가 노드예요.
+- 간선은 **다음 절차** · **상속** · **업무 거절 이동** · **상위 클래스** · **관계 간선**이에요. 상속으로 물려받은 다음 절차는 점선으로 그려요.
+- 정의에 없는 ID를 가리키는 값이 있으면 점선 테두리의 **없는 항목** 노드로 그려요.
+- 오른쪽 아래 **범례**가 간선 모양을 알려줘요.
+- 승인 검증 항목이 있는 노드에는 오류 · 경고 수가 보여요.
+
+노드는 자동으로 배치해요. 왼쪽부터 클래스 · 인스턴스 · 절차 · 없는 항목 구역이에요. 절차 구역에서는 진입 절차를 첫 칸에 두고 다음 절차를 따라 한 칸씩 오른쪽에 놓아요. 노드를 끌어 옮길 수 있지만 위치는 저장하지 않아서, 탭을 떠나면 처음 배치로 돌아가요. **다시 배치** 버튼으로도 처음 배치로 돌려요. 왼쪽 아래 버튼으로 확대 · 축소하고 화면에 맞춰요.
+
+### 찾고 골라 보기
+
+- 검색 칸에 ID나 이름을 적어 노드를 찾아요.
+- **보기**에서 **전체**를 고르면 모두 보여요. **중심 · 단계**를 고르면 고른 노드에서 1~3단계 안의 노드만 보여요.
+- 노드나 간선을 고르면 이웃만 또렷해져요. 오른쪽 옆 패널에 요약이 보이고, **절차** · **개념 체계** 탭과 같은 폼이 열려요.
+  - 요약에는 상속 사슬, 다음 절차와 그 목록을 적은 조상, 업무 거절 이동, 실행 도구가 나와요. 클래스면 상위 클래스와 인스턴스 수가 나와요.
+  - 폼에서 고친 값은 폼 탭과 같은 편집 내용이에요. 상단 **저장**으로 함께 저장해요.
+  - **탭에서 열기**를 누르면 그 항목을 폼 탭에서 열어요.
+  - 없는 항목을 고르면 그 ID를 가리키는 필드 목록이 보여요.
+
+### 간선 잇기
+
+편집자 이상은 노드 오른쪽 연결점을 끌어 다른 노드에 놓아요. 간선 종류를 고르는 메뉴가 나와요.
+
+| 잇는 노드 | 고를 수 있는 종류 |
+| --- | --- |
+| 절차 → 절차 | **다음 절차** · **상속** · **업무 거절 이동** · **관계 간선** |
+| 클래스 → 클래스 | **상위 클래스** · **관계 간선** |
+| 그 밖 | **관계 간선** |
+
+- 이미 있는 값은 고를 수 없어요.
+- 물려받은 다음 절차가 있는 절차에 다음 절차를 더하면, 그 절차의 목록을 새로 만들어요. 물려받은 목록은 더 이상 쓰지 않고, 물려받은 항목은 옮겨 적지 않아요.
+- 관계가 없으면 **개념 체계** 탭에서 관계를 먼저 더해요.
+
+### 지우고 더하기
+
+- **간선 지우기**: 간선을 고르고 **간선 지우기** 버튼이나 Delete 키를 누르면 묻지 않고 지워요. 물려받은 간선은 지울 수 없고, 목록을 적은 조상을 고치라고 안내해요.
+- **노드 더하기**: 클래스 · 인스턴스 · 절차를 더해요. 클래스가 없으면 인스턴스는 더할 수 없어요. 더한 노드가 선택되고 옆 패널에 폼이 열려요. ID는 옆 패널 폼에서 바꿔요.
+- **노드 지우기**: 노드를 고르고 **노드 지우기** 버튼이나 Delete 키를 누르면 확인 대화상자가 떠요. 대화상자에 그 ID를 가리키는 필드 수가 나와요. 가리키던 값은 그대로 남고 승인 검증이 오류로 알려요. 옆 패널 입력 칸에서 누른 Delete는 노드를 지우지 않아요. 없는 항목 노드는 지울 수 없어요.
+
+그래프만의 되돌리기는 없어요. 저장하기 전이면 위의 **변경 취소** 흐름으로 되돌려요. 순환이나 없는 ID는 그래프가 막지 않고, 승인 검증이 알려요.
+
+뷰어는 그래프를 읽기 전용으로 봐요. 잇기 · 지우기 · 더하기 버튼이 보이지 않아요. **버전 이력**에서 옛 버전을 열면 그 버전의 정의도 읽기 전용 그래프로 볼 수 있어요.
 
 ## 가져오기와 내보내기
 

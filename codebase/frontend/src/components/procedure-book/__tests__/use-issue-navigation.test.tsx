@@ -109,4 +109,22 @@ describe("useIssueNavigation", () => {
     flushFrames();
     expect(scroll).not.toHaveBeenCalled();
   });
+  it("openItem 은 그 항목의 탭을 열고 항목 카드로 스크롤한다(그래프 「탭에서 열기」)", () => {
+    const { item } = mountTarget();
+    const scroll = vi.fn();
+    item.scrollIntoView = scroll;
+    const focus = vi.spyOn(item, "focus");
+    const { result } = renderHook(() => useIssueNavigation<string>("graph"));
+    act(() => result.current.openItem("procedure", "refund"));
+    expect(result.current.tab).toBe("procedures");
+    act(() => flushFrames());
+    expect(scroll).toHaveBeenCalledWith({ block: "center" });
+    expect(focus).toHaveBeenCalled();
+  });
+
+  it("openItem 으로 관계 간선을 열면 개념 체계 탭으로 간다", () => {
+    const { result } = renderHook(() => useIssueNavigation<string>("graph"));
+    act(() => result.current.openItem("edge", "order-hasItem->refund"));
+    expect(result.current.tab).toBe("ontology");
+  });
 });

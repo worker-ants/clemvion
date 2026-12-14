@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/procedure-books";
 import { CheckResultsPanel } from "./check-results-panel";
 import { indexIssues, readDefinition } from "./definition-model";
+import { DefinitionGraphTab } from "./definition-graph-tab";
 import { GuidesView, OntologyView, ProceduresView, ToolsView } from "./definition-views";
 import { downloadBlob } from "./download-blob";
 import { useIssueNavigation } from "./use-issue-navigation";
@@ -233,7 +234,7 @@ function VersionView({
   const detail = versionQuery.data;
   const definition = detail ? readDefinition(detail.definition) : null;
   const issues = indexIssues(detail?.warnings);
-  const { tab, setTab, selectIssue } = useIssueNavigation("procedures");
+  const { tab, setTab, selectIssue, openItem } = useIssueNavigation("procedures");
 
   return (
     <div className="space-y-4" data-testid="version-view">
@@ -265,6 +266,7 @@ function VersionView({
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="procedures">{t("procedureBooks.detail.tabs.procedures")}</TabsTrigger>
+            <TabsTrigger value="graph">{t("procedureBooks.detail.tabs.graph")}</TabsTrigger>
             <TabsTrigger value="ontology">{t("procedureBooks.detail.tabs.ontology")}</TabsTrigger>
             <TabsTrigger value="tools">{t("procedureBooks.detail.tabs.tools")}</TabsTrigger>
             <TabsTrigger value="guides">{t("procedureBooks.detail.tabs.guides")}</TabsTrigger>
@@ -274,6 +276,10 @@ function VersionView({
           </TabsList>
           <TabsContent value="procedures">
             <ProceduresView definition={definition} issues={issues} />
+          </TabsContent>
+          <TabsContent value="graph">
+            {/* 옛 버전은 역할과 상관없이 읽기 전용 그래프로 본다(CLE-SOP-BOOK-UI-GRAPH 「그래프 탭」). */}
+            <DefinitionGraphTab definition={detail.definition} issues={detail.warnings} onOpenInTab={openItem} />
           </TabsContent>
           <TabsContent value="ontology">
             <OntologyView definition={definition} issues={issues} />

@@ -40,6 +40,7 @@ Select a procedure book in the list to open its detail screen. The header shows 
 
 <FieldTable rows={[
   { name: "Procedures", type: "Tab", required: "-", description: "Shows the entry procedure and each procedure's conditions, required values, and action tool. Editors and above edit them in a form." },
+  { name: "Graph", type: "Tab", required: "-", description: "Draws procedures, classes, and instances as nodes and the values that point to each other as edges. Editors and above connect, add, and delete nodes." },
   { name: "Ontology", type: "Tab", required: "-", description: "Shows classes, instances, relations, and edges. Editors and above edit them in a form." },
   { name: "Tools", type: "Tab", required: "-", description: "Shows each tool's input, output, and access. Editors and above edit them, bindings included, in a form." },
   { name: "Guides", type: "Tab", required: "-", description: "Shows the text length to embed against the limit. Each item shows its number of check issues. Editors and above edit them in a form." },
@@ -152,6 +153,61 @@ If someone saved the draft elsewhere before you, the "The draft was saved elsewh
 - Leaving through an in-app link, reloading, or closing the tab asks for confirmation. The browser back button does not ask, so save first.
 - **Import** or **Load into draft** from an older version discards unsaved changes and loads the new draft.
 - On the Guides tab, editing the body recounts the text length to embed right away (limit 3,000 characters).
+
+## View and edit as a graph
+
+The **Graph** tab comes right after the **Procedures** tab. It shows how the procedures, classes, and instances in a procedure book connect, and editors and above can edit them here.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx"
+  symbol="DefinitionGraphTab"
+  describes="Procedure book Graph tab — draw nodes and edges, search, view, connect, add and delete nodes"
+/>
+
+### Reading the graph
+
+- Procedures, classes, and instances are nodes.
+- Edges are **Next procedure**, **Extends**, **On business failure**, **Parent class**, and **Relation edge**. A next procedure inherited through extends is drawn as a dashed line.
+- A value that points to an ID missing from the definition is drawn as a **Missing item** node with a dashed border.
+- The **Legend** at the bottom right shows what each edge looks like.
+- A node with approval check items shows its error and warning counts.
+
+Nodes are laid out automatically, in areas from left to right: classes, instances, procedures, and missing items. In the procedure area, entry procedures go in the first column and each next procedure goes one column to the right. You can drag nodes, but positions are not saved, so they return to the original layout when you leave the tab. The **Re-layout** button also restores it. The buttons at the bottom left zoom in, zoom out, and fit the view to the screen.
+
+### Search and focus
+
+- Type an ID or label in the search field to find a node.
+- **View** set to **All** shows everything. **Center · depth** shows only nodes within 1 to 3 steps of the selected node.
+- Select a node or an edge and only its neighbors stay clear. A side panel on the right shows a summary and opens the same form as the **Procedures** and **Ontology** tabs.
+  - The summary shows the inheritance chain, the next procedures and the ancestor that lists them, the on-business-failure move, and the action tool. For a class, it shows the parent classes and the instance count.
+  - Values you change in the form are the same edits as in the form tabs. Save them together with **Save** at the top.
+  - **Open in tab** opens that item in its form tab.
+  - Select a missing item to see the list of fields that point to that ID.
+
+### Connecting edges
+
+Editors and above drag the connection point on the right of a node onto another node. A menu appears to pick the edge kind.
+
+| Connecting | Kinds you can pick |
+| --- | --- |
+| Procedure → procedure | **Next procedure**, **Extends**, **On business failure**, **Relation edge** |
+| Class → class | **Parent class**, **Relation edge** |
+| Anything else | **Relation edge** |
+
+- You cannot pick a value that already exists.
+- If you add a next procedure to a procedure that inherits one, the procedure gets its own new list. The inherited list is no longer used, and inherited items are not copied over.
+- If there is no relation yet, add one on the **Ontology** tab first.
+
+### Deleting and adding
+
+- **Delete edge**: Select an edge and select **Delete edge** or press Delete to remove it without a prompt. You cannot delete an inherited edge. The panel tells you to edit the ancestor that lists it.
+- **Add node**: Adds a class, instance, or procedure. You cannot add an instance when there is no class. The new node is selected and its form opens in the side panel. Change the ID in that form.
+- **Delete node**: Select a node and select **Delete node** or press Delete. A confirmation dialog shows how many fields point to that ID. Those values stay as they are, and the approval check reports them as errors. Delete pressed inside a side panel input does not delete the node. You cannot delete a missing item node.
+
+The graph has no undo of its own. Before saving, use the **Discard changes** flow above. The graph does not block cycles or missing IDs, and the approval check reports them.
+
+Viewers see the graph read-only, with no connect, delete, or add buttons. When you open an old version in **Version history**, that version's definition also shows as a read-only graph.
 
 ## Import and export
 

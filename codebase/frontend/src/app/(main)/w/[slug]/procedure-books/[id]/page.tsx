@@ -33,6 +33,7 @@ import {
   ProceduresView,
   ToolsView,
 } from "@/components/procedure-book/definition-views";
+import { DefinitionGraphTab } from "@/components/procedure-book/definition-graph-tab";
 import { RenameIdDialog, SaveConflictDialog } from "@/components/procedure-book/editor-dialogs";
 import { FieldErrorContext } from "@/components/procedure-book/form-fields";
 import { ImportDialog } from "@/components/procedure-book/import-dialog";
@@ -43,6 +44,7 @@ import { useDefinitionEditor } from "@/components/procedure-book/use-definition-
 import { useProcedureBookDetail } from "@/components/procedure-book/use-procedure-book-detail";
 import { UsagesPanel } from "@/components/procedure-book/usages-panel";
 import { ProcedureBookVersionHistoryPanel } from "@/components/procedure-book/version-history-panel";
+import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import { useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
@@ -52,8 +54,12 @@ import { buildWorkspaceHref } from "@/lib/workspace/href";
 type DefinitionTab = "procedures" | "ontology" | "tools" | "guides";
 const DEFINITION_TABS: readonly DefinitionTab[] = ["procedures", "ontology", "tools", "guides"];
 
+/** 검증 결과가 없을 때 그래프에 넘기는 빈 목록. 렌더마다 같은 배열이라 그래프를 다시 만들지 않는다. */
+const NO_ISSUES: ProcedureBookCheckIssue[] = [];
+
 type DetailTab =
   | "procedures"
+  | "graph"
   | "ontology"
   | "tools"
   | "guides"
@@ -66,6 +72,8 @@ type DetailTab =
  *
  * 편집자는 절차 · 개념 체계 · 도구 · 안내 문서 탭에서 정의를 폼으로 고치고 저장 버튼으로 초안을 저장한다
  * (REQ-SOPBOOK-030). 정의 탭은 탭을 옮겨도 고치던 칸이 남도록 늘 그려 두고 감춘다. 뷰어는 읽기 전용 보기를 본다.
+ * 「그래프」 탭은 같은 편집 상태를 그래프로 그리고 같은 동작 묶음으로 고친다(CLE-SOP-BOOK-UI-GRAPH,
+ * REQ-SOPBOOK-041~046). 끌어 옮긴 위치 · 고른 항목은 탭을 보는 동안만 두므로 감출 때 그리지 않는다.
  * 바인딩 편집기는 따로 붙인다.
  */
 export default function ProcedureBookDetailPage({
@@ -78,7 +86,7 @@ export default function ProcedureBookDetailPage({
   const router = useRouter();
   const slug = useWorkspaceSlug();
   const locale = useLocaleStore((s) => s.locale);
-  const { tab, setTab, selectIssue } = useIssueNavigation<DetailTab>("procedures");
+  const { tab, setTab, selectIssue, openItem } = useIssueNavigation<DetailTab>("procedures");
   const [showApprove, setShowApprove] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -130,7 +138,7 @@ export default function ProcedureBookDetailPage({
     );
   }
 
-  // 정의 탭 넷의 편집 폼에 넘길 것. 동작 묶음(`actions`)은 렌더마다 같아 항목 카드의 memo 가 유지된다.
+  // 정의 탭 넷(절차 · 개념 체계 · 도구 · 안내 문서)의 편집 폼에 넘길 것. 동작 묶음(`actions`)은 렌더마다 같아 항목 카드의 memo 가 유지된다.
   const editorProps = {
     definition: editor.definition ?? book.draft.definition,
     actions: editor.actions,
@@ -263,6 +271,7 @@ export default function ProcedureBookDetailPage({
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="procedures">{t("procedureBooks.detail.tabs.procedures")}</TabsTrigger>
+          <TabsTrigger value="graph">{t("procedureBooks.detail.tabs.graph")}</TabsTrigger>
           <TabsTrigger value="ontology">{t("procedureBooks.detail.tabs.ontology")}</TabsTrigger>
           <TabsTrigger value="tools">{t("procedureBooks.detail.tabs.tools")}</TabsTrigger>
           <TabsTrigger value="guides">{t("procedureBooks.detail.tabs.guides")}</TabsTrigger>
@@ -293,11 +302,23 @@ export default function ProcedureBookDetailPage({
                 {value === "guides" && <GuidesEditor {...editorProps} />}
               </TabsContent>
             ))}
+            <TabsContent value="graph">
+              <DefinitionGraphTab
+                definition={editorProps.definition}
+                issues={check?.issues ?? NO_ISSUES}
+                actions={editor.actions}
+                formKey={editor.generation}
+                onOpenInTab={openItem}
+              />
+            </TabsContent>
           </FieldErrorContext.Provider>
         ) : (
           <>
             <TabsContent value="procedures">
               <ProceduresView definition={definition} issues={issues} />
+            </TabsContent>
+            <TabsContent value="graph">
+              <DefinitionGraphTab definition={book.draft.definition} issues={NO_ISSUES} onOpenInTab={openItem} />
             </TabsContent>
             <TabsContent value="ontology">
               <OntologyView definition={definition} issues={issues} />
