@@ -67,6 +67,12 @@ export function guideToolOptions(definition: Definition): IdOption[] {
 }
 
 /**
+ * 소유자 확인(`binding-owner.tsx` 의 `OwnerCheck`)과 그 후보가 계약에서 읽는 키. 편집 폼은 계약을 이 키만 남겨
+ * 넘기므로(`editor-candidates.ts` 의 `useToolCandidates`) 두 쪽이 다른 키를 읽게 되면 여기에 더한다.
+ */
+export const OWNER_CHECK_KEYS = ["id", "type", "returns", "input"] as const;
+
+/**
  * 바인딩 `owner.check` 후보. `returns: data` 인 `read` 계약 가운데 자기 자신을 뺀 것이다. 그 계약의 바인딩
  * 조건(`owner.path` 가 있고 다시 사전 조회하지 않는다)은 승인 검증이 본다.
  */

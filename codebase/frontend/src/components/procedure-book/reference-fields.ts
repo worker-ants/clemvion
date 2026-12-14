@@ -8,7 +8,7 @@ import type { Collection, ReferenceKind } from "./definition-edit";
  * `CANDIDATE_RULES` 가 구현한다. 두 쪽이 같은 테이블을 보므로 필드를 더할 때 한 줄만 고친다.
  * `reference-fields.test.ts` 가 후보 규칙이 내놓는 항목 종류와 `targets` 를 맞춰 본다.
  *
- * `path` 의 `*` 는 객체의 모든 값, `[]` 는 배열의 모든 원소다.
+ * `path` 의 `WILDCARD`(`*`)는 객체의 모든 값, `EACH`(`[]`)는 배열의 모든 원소다.
  */
 
 /** 드롭다운 후보 규칙 이름. 구현은 `id-candidates.ts` 의 `CANDIDATE_RULES` 다. */

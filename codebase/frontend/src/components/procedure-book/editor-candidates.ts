@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
-import { OWNER_CHECK_KEYS } from "./binding-owner";
 import { collectionItems } from "./definition-edit";
 import {
   actionToolOptions,
@@ -12,6 +11,7 @@ import {
   guideOptions,
   guideToolOptions,
   needNameOptions,
+  OWNER_CHECK_KEYS,
   procedureOptions,
   readDataToolOptions,
   relationOptions,

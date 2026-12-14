@@ -55,7 +55,7 @@ function kindOf(id: string): ReferenceKind {
   return found[0];
 }
 
-/** 테이블 경로대로 값을 넣은 항목. `*` 는 객체의 값 하나, `[]` 는 원소 하나로 만든다. */
+/** 테이블 경로대로 값을 넣은 항목. `WILDCARD` 는 객체의 값 하나, `EACH` 는 원소 하나로 만든다. */
 function build(path: readonly string[], value: string): unknown {
   const [segment, ...rest] = path;
   if (segment === undefined) return value;
