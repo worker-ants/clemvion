@@ -8,9 +8,12 @@ import {
   neighborhood,
   procedureSummary,
   referringFields,
+  remapGraphState,
   remapIndexes,
   remapNodeKey,
   searchNodes,
+  type GraphItemIds,
+  type GraphViewState,
 } from "../definition-graph-model";
 
 /** 절차 그래프 모델(CLE-SOP-BOOK-UI-GRAPH 「그래프 노드」 · 「간선」 · 「고르기와 옆 패널」 · 「중심 · 단계 보기」). */
@@ -304,5 +307,93 @@ describe("편집 뒤 노드 키 다시 맞추기", () => {
     expect(remapNodeKey("procedure:1", prev, next)).toBeNull();
     expect(remapNodeKey("class:1", prev, next)).toBe("class:1");
     expect(remapNodeKey("missing:lost", prev, next)).toBe("missing:lost");
+  });
+});
+
+// 항목을 지우거나 더해 노드 키가 밀렸을 때 화면 상태(끌어 옮긴 위치 · 고른 항목 · 보기)를 옮기는 규칙.
+const viewBefore: GraphItemIds = { classes: ["order", "member"], instances: ["vip"], procedures: ["a", "b", "c"] };
+const withoutB: GraphItemIds = { ...viewBefore, procedures: ["a", "c"] };
+const withD: GraphItemIds = { ...viewBefore, procedures: ["a", "b", "c", "d"] };
+
+function viewState(overrides: Partial<GraphViewState> = {}): GraphViewState {
+  return { dragged: new Map(), selection: null, view: { mode: "all" }, pendingSelect: null, ...overrides };
+}
+
+describe("remapGraphState", () => {
+  it("끌어 옮긴 위치를 새 키로 옮기고 지운 노드의 위치는 버린다", () => {
+    const dragged = new Map([
+      ["procedure:0", { x: 1, y: 1 }],
+      ["procedure:1", { x: 2, y: 2 }],
+      ["procedure:2", { x: 3, y: 3 }],
+      ["class:1", { x: 4, y: 4 }],
+      ["missing:lost", { x: 5, y: 5 }],
+    ]);
+    const next = remapGraphState(viewState({ dragged }), viewBefore, withoutB);
+    expect([...next.dragged]).toEqual([
+      ["procedure:0", { x: 1, y: 1 }],
+      ["procedure:1", { x: 3, y: 3 }],
+      ["class:1", { x: 4, y: 4 }],
+      ["missing:lost", { x: 5, y: 5 }],
+    ]);
+  });
+
+  it("고른 노드를 새 키로 옮긴다", () => {
+    const next = remapGraphState(viewState({ selection: { type: "node", key: "procedure:2" } }), viewBefore, withoutB);
+    expect(next.selection).toEqual({ type: "node", key: "procedure:1" });
+  });
+
+  it("고른 노드를 지웠으면 고르지 않는다", () => {
+    const next = remapGraphState(viewState({ selection: { type: "node", key: "procedure:1" } }), viewBefore, withoutB);
+    expect(next.selection).toBeNull();
+  });
+
+  it("고른 간선은 풀어 둔다", () => {
+    const next = remapGraphState(
+      viewState({ selection: { type: "edge", key: "next:procedure:0->procedure:1" } }),
+      viewBefore,
+      withD,
+    );
+    expect(next.selection).toBeNull();
+  });
+
+  it("「노드 더하기」를 기다리던 키가 있으면 그 노드를 고르고 기다림을 지운다", () => {
+    const next = remapGraphState(
+      viewState({ selection: { type: "node", key: "procedure:0" }, pendingSelect: "procedure:3" }),
+      viewBefore,
+      withD,
+    );
+    expect(next.selection).toEqual({ type: "node", key: "procedure:3" });
+    expect(next.pendingSelect).toBeNull();
+  });
+
+  it("중심 보기의 중심을 새 키로 옮기고 깊이는 그대로 둔다", () => {
+    const next = remapGraphState(
+      viewState({ view: { mode: "center", center: "procedure:2", depth: 2 } }),
+      viewBefore,
+      withoutB,
+    );
+    expect(next.view).toEqual({ mode: "center", center: "procedure:1", depth: 2 });
+  });
+
+  it("중심 노드를 지웠으면 전체 보기로 돌린다", () => {
+    const next = remapGraphState(
+      viewState({ view: { mode: "center", center: "procedure:1", depth: 3 } }),
+      viewBefore,
+      withoutB,
+    );
+    expect(next.view).toEqual({ mode: "all" });
+  });
+
+  it("전체 보기는 같은 객체로 둔다", () => {
+    const current = viewState();
+    expect(remapGraphState(current, viewBefore, withoutB).view).toBe(current.view);
+  });
+
+  it("받은 상태는 바꾸지 않는다", () => {
+    const dragged = new Map([["procedure:2", { x: 3, y: 3 }]]);
+    const current = viewState({ dragged, selection: { type: "node", key: "procedure:2" }, pendingSelect: null });
+    remapGraphState(current, viewBefore, withoutB);
+    expect([...dragged]).toEqual([["procedure:2", { x: 3, y: 3 }]]);
+    expect(current.selection).toEqual({ type: "node", key: "procedure:2" });
   });
 });

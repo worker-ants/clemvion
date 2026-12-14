@@ -496,3 +496,53 @@ export function remapNodeKey(key: string, prev: GraphItemIds, next: GraphItemIds
   const index = remapIndexes(prev[collection], next[collection])(parsed.index);
   return index === null ? null : nodeKey(parsed.kind, index);
 }
+
+// ── 탭의 화면 상태 ──
+
+/**
+ * 그래프 탭의 화면 상태. 끌어 옮긴 위치 · 고른 항목 · 보기는 탭을 보는 동안만 두고 정의에 저장하지 않는다.
+ */
+export type GraphViewMode = { mode: "all" } | { mode: "center"; center: string; depth: 1 | 2 | 3 };
+
+export interface GraphViewState {
+  /** 끌어 옮긴 노드 위치. 노드 키별이다. */
+  dragged: Map<string, { x: number; y: number }>;
+  selection: GraphSelection | null;
+  view: GraphViewMode;
+  /** 「노드 더하기」로 만든 노드의 키. 정의에 그 노드가 생기면 고른다. */
+  pendingSelect: string | null;
+}
+
+/**
+ * 항목을 지우거나 더해 노드 키(`<종류>:<위치>`)가 밀렸을 때 화면 상태를 새 키로 옮긴다. 받은 상태는 바꾸지 않는다.
+ *
+ * - 끌어 옮긴 위치는 새 키로 옮기고 지운 노드의 위치는 버린다.
+ * - 「노드 더하기」를 기다리던 키가 있으면 그 노드를 고르고 기다림을 지운다. 없으면 고른 노드를 새 키로 옮긴다.
+ *   고른 노드를 지웠으면 고르지 않는다. 고른 간선은 키가 노드 키로 되어 있어 풀어 둔다.
+ * - 중심 보기는 중심 노드를 새 키로 옮긴다. 중심 노드를 지웠으면 전체 보기로 돌린다.
+ */
+export function remapGraphState(state: GraphViewState, before: GraphItemIds, after: GraphItemIds): GraphViewState {
+  const remap = (key: string) => remapNodeKey(key, before, after);
+
+  const dragged = new Map<string, { x: number; y: number }>();
+  for (const [key, point] of state.dragged) {
+    const moved = remap(key);
+    if (moved) dragged.set(moved, point);
+  }
+
+  let selection: GraphSelection | null = null;
+  if (state.pendingSelect) {
+    selection = { type: "node", key: state.pendingSelect };
+  } else if (state.selection?.type === "node") {
+    const moved = remap(state.selection.key);
+    selection = moved ? { type: "node", key: moved } : null;
+  }
+
+  let view = state.view;
+  if (view.mode === "center") {
+    const moved = remap(view.center);
+    view = moved ? { ...view, center: moved } : { mode: "all" };
+  }
+
+  return { dragged, selection, view, pendingSelect: null };
+}

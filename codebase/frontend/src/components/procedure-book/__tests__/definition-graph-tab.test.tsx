@@ -425,3 +425,37 @@ describe("그래프 탭 — 읽기 전용(뷰어 · 옛 버전)", () => {
     expect(screen.queryByTestId("graph-connect-menu")).toBeNull();
   });
 });
+
+describe("그래프 탭 — 폼에서 고칠 때 다시 그리는 범위", () => {
+  // React Flow 는 객체가 같은 노드 · 간선과 같은 클릭 핸들러면 그 노드를 다시 그리지 않는다.
+  function typeIn(path: string, value: string) {
+    const field = within(panel()).getByTestId("graph-panel-form").querySelector<HTMLElement>(`[data-field-path="${path}"]`);
+    expect(field).toBeTruthy();
+    act(() => {
+      fireEvent.change(within(field!).getByRole("textbox"), { target: { value } });
+    });
+  }
+
+  it("그래프에 보이지 않는 칸을 고치면 노드 · 간선 목록과 클릭 핸들러가 그대로다", () => {
+    renderTab();
+    clickNode("procedure:2");
+    const { nodes, edges, onNodeClick, onEdgeClick, onPaneClick } = flowProps!;
+    typeIn("semanticCondition", "환불을 원할 때");
+    expect(procedures()[2].semanticCondition).toBe("환불을 원할 때");
+    expect(flowProps!.nodes).toBe(nodes);
+    expect(flowProps!.edges).toBe(edges);
+    expect(flowProps!.onNodeClick).toBe(onNodeClick);
+    expect(flowProps!.onEdgeClick).toBe(onEdgeClick);
+    expect(flowProps!.onPaneClick).toBe(onPaneClick);
+  });
+
+  it("이름을 고치면 그 노드만 새 객체이고 간선 목록은 그대로다", () => {
+    renderTab();
+    clickNode("procedure:2");
+    const before = new Map(flowProps!.nodes.map((n) => [n.id, n]));
+    const edges = flowProps!.edges;
+    typeIn("label", "환불 처리");
+    expect(flowProps!.nodes.filter((n) => n !== before.get(n.id)).map((n) => n.id)).toEqual(["procedure:2"]);
+    expect(flowProps!.edges).toBe(edges);
+  });
+});

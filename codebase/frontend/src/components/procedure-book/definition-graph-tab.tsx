@@ -15,7 +15,9 @@ import {
   ReactFlowProvider,
   useReactFlow,
   type Edge,
+  type EdgeMouseHandler,
   type NodeChange,
+  type NodeMouseHandler,
   type OnConnectEnd,
 } from "@xyflow/react";
 import { LayoutGrid, Plus, Search } from "lucide-react";
@@ -31,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM, ZoomControls } from "@/components/editor/canvas/zoom-controls";
+import { useStableItems } from "@/lib/hooks/use-stable-items";
 import { useT } from "@/lib/i18n";
 import { isEditableTarget } from "@/lib/utils/is-editable-target";
 import type {
@@ -54,7 +57,7 @@ import {
   centerView,
   graphItemIds,
   neighborhood,
-  remapNodeKey,
+  remapGraphState,
   searchNodes,
   type GraphEdge,
   type GraphEdgeKind,
@@ -62,6 +65,7 @@ import {
   type GraphItemKind,
   type GraphNode,
   type GraphSelection,
+  type GraphViewMode,
 } from "./definition-graph-model";
 import { DefinitionGraphNode, type GraphFlowNode } from "./definition-graph-node";
 import { DefinitionGraphPanel } from "./definition-graph-panel";
@@ -110,8 +114,6 @@ const LEGEND_ORDER: (GraphEdgeKind | "inherited")[] = [
 const NODE_TYPES = { item: DefinitionGraphNode };
 const ADDABLE: GraphItemKind[] = ["class", "instance", "procedure"];
 
-type ViewMode = { mode: "all" } | { mode: "center"; center: string; depth: 1 | 2 | 3 };
-
 interface OpenConnect {
   menu: ConnectMenu;
   x: number;
@@ -158,42 +160,26 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
 
   const [selection, setSelection] = useState<GraphSelection | null>(null);
   const [dragged, setDragged] = useState<Map<string, Point>>(() => new Map());
-  const [view, setView] = useState<ViewMode>({ mode: "all" });
+  const [view, setView] = useState<GraphViewMode>({ mode: "all" });
   const [connect, setConnect] = useState<OpenConnect | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ node: GraphNode; count: number } | null>(null);
   const [query, setQuery] = useState("");
   // 「노드 더하기」로 만든 노드. 정의가 바뀌어 그 노드가 생기면 고른다.
   const [pendingSelect, setPendingSelect] = useState<string | null>(null);
 
-  // 항목을 지우거나 더하면 위치로 정한 노드 키가 밀린다. 고른 노드와 끌어 옮긴 위치를 새 위치로 옮긴다.
+  // 항목을 지우거나 더하면 위치로 정한 노드 키가 밀린다. 화면 상태를 `remapGraphState` 로 새 키에 옮긴다.
   // 렌더 중에 상태를 맞추는 React 의 "props 가 바뀔 때 상태 조정" 패턴이다. `ids` 를 먼저 갱신하므로
   // 이 블록은 정의가 바뀐 렌더마다 한 번만 돌고 effect 처럼 한 프레임 낡은 키로 그리지 않는다.
+  // 새 상태는 이번 렌더의 상태 하나에서 한꺼번에 계산하므로 아래 setter 의 순서는 결과에 영향이 없다.
   const [ids, setIds] = useState<GraphItemIds>(() => graphItemIds(definition));
   const nextIds = useMemo(() => graphItemIds(definition), [definition]);
   if (!sameIds(ids, nextIds)) {
+    const next = remapGraphState({ dragged, selection, view, pendingSelect }, ids, nextIds);
     setIds(nextIds);
-    const remap = (key: string) => remapNodeKey(key, ids, nextIds);
-    setDragged((prev) => {
-      const out = new Map<string, Point>();
-      for (const [key, point] of prev) {
-        const moved = remap(key);
-        if (moved) out.set(moved, point);
-      }
-      return out;
-    });
-    if (pendingSelect) {
-      setSelection({ type: "node", key: pendingSelect });
-      setPendingSelect(null);
-    } else if (selection?.type === "node") {
-      const moved = remap(selection.key);
-      setSelection(moved ? { type: "node", key: moved } : null);
-    } else {
-      setSelection(null);
-    }
-    if (view.mode === "center") {
-      const moved = remap(view.center);
-      setView(moved ? { ...view, center: moved } : { mode: "all" });
-    }
+    setDragged(next.dragged);
+    setSelection(next.selection);
+    setView(next.view);
+    setPendingSelect(next.pendingSelect);
   }
 
   const active: GraphSelection | null =
@@ -213,7 +199,9 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
   const focus = useMemo(() => (active ? neighborhood(graph, active) : null), [graph, active]);
   const visible = useMemo(() => (center ? centerView(graph, center.center, center.depth) : null), [graph, center]);
 
-  const nodes = useMemo<GraphFlowNode[]>(
+  // 노드 · 간선 목록은 정의가 바뀔 때마다 새로 만들지만 내용이 같은 항목은 이전 객체를 쓴다(`useStableItems`).
+  // 그래서 옆 패널 폼에 한 글자를 칠 때 React Flow 가 바뀐 노드만 다시 그린다.
+  const builtNodes = useMemo<GraphFlowNode[]>(
     () =>
       graph.nodes
         .filter((node) => !visible || visible.nodes.has(node.key))
@@ -236,8 +224,9 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
         })),
     [graph, visible, dragged, auto, active, focus, editable, t],
   );
+  const nodes = useStableItems(builtNodes);
 
-  const edges = useMemo<Edge[]>(
+  const builtEdges = useMemo<Edge[]>(
     () =>
       graph.edges
         .filter((edge) => !visible || visible.edges.has(edge.key))
@@ -276,6 +265,21 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
         }),
     [graph, visible, active, focus, t],
   );
+  const edges = useStableItems(builtEdges);
+
+  // React Flow 는 클릭 핸들러를 노드 · 간선마다 넘긴다. 렌더마다 새 함수를 넘기면 노드 전부를 다시 그린다.
+  const onNodeClick = useCallback<NodeMouseHandler<GraphFlowNode>>(
+    (_, node) => select({ type: "node", key: node.id }),
+    [select],
+  );
+  const onEdgeClick = useCallback<EdgeMouseHandler<Edge>>(
+    (_, edge) => select({ type: "edge", key: edge.id }),
+    [select],
+  );
+  const onPaneClick = useCallback(() => {
+    setSelection(null);
+    setConnect(null);
+  }, []);
 
   const onNodesChange = useCallback((changes: NodeChange<GraphFlowNode>[]) => {
     const moves = changes.filter(
@@ -510,12 +514,9 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
             edges={edges}
             nodeTypes={NODE_TYPES}
             onNodesChange={onNodesChange}
-            onNodeClick={(_, node) => select({ type: "node", key: node.id })}
-            onEdgeClick={(_, edge) => select({ type: "edge", key: edge.id })}
-            onPaneClick={() => {
-              setSelection(null);
-              setConnect(null);
-            }}
+            onNodeClick={onNodeClick}
+            onEdgeClick={onEdgeClick}
+            onPaneClick={onPaneClick}
             onConnectEnd={onConnectEnd}
             nodesConnectable={editable}
             nodesDraggable
