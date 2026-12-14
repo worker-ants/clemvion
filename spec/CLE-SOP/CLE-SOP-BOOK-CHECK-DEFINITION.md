@@ -1,0 +1,146 @@
+---
+id: "CLE-SOP-BOOK-CHECK-DEFINITION"
+title: "절차집 승인 검증 — 정의 검사"
+type: "design"
+version: 1
+status: "approved"
+requirements: []
+basis_superseded: false
+parent: "CLE-SOP-BOOK-CHECK"
+ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
+area: "CLE-SOP"
+content_hash: "6764db9edc9bacadb0cb1e0bbde8560ece8bb310db14edb9e517866c46884e7e"
+read_as: "approved"
+task: null
+source_paths: []
+mirror_sha256: "1d5fb31c8a1aa0733101ae51a3c4b9c3d06471967739715e3e789fd968ecffd4"
+etag: "sha256-f9bc36bb5b88e63e689b46a69c5470e49e4ca432e4bcc0d90bf32a82b9779dac"
+---
+## 개요
+
+[절차집 승인 검증](CLE-SOP-BOOK-CHECK.md)의 하위 문서다. 정의 검사의 오류 · 경고 코드와 agent-demo 와 다른 점을 정한다. 이 문서에는 요구사항 번호가 없다. 맡는 범위는 부모 문서의 [하위 문서](CLE-SOP-BOOK-CHECK.md#하위-문서) 절에 있다.
+
+- 언제 도는지, 입력과 범위, 결과 형식은 부모 문서에 있다. 「오류」 · 「경고」는 [결과 형식](CLE-SOP-BOOK-CHECK.md#결과-형식)의 수준 이름이다.
+- 바인딩은 부모 문서의 [바인딩 검사](CLE-SOP-BOOK-CHECK.md#바인딩-검사)가 본다.
+- 검사 대상 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md)에 있다.
+
+## 오류
+
+| 코드 | 대상 | 걸리는 것 |
+| --- | --- | --- |
+| `duplicate-id` | 전부 | 같은 ID 공간에 같은 ID 가 둘 이상 있다 |
+| `reserved-id` | 클래스 · 인스턴스 · 절차 | ID 가 `NONE` · `ASK` · `END` · `HUMAN` 이다 |
+| `bad-procedure-id` | 절차 | ID 가 32자를 넘거나 ASCII 인쇄 가능 문자(U+0020~U+007E) 밖의 글자를 담았다. 채팅 채널 선택지 버튼의 콜백 데이터에 절차 ID 가 들어간다([SOP 확인 카드와 선택지](../CLE-CHAT/CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지)) |
+| `identifier-ambiguous` | 클래스 | 두 클래스의 `identifier` 이름이 같다 |
+| `dangling-parent` | 클래스 | `parent` 클래스가 없다 |
+| `parent-cycle` | 클래스 | 상위 클래스 관계가 순환한다 |
+| `bad-identifier` · `bad-owner` | 클래스 | `identifier` · `owner` 가 `properties` 에 없다(`properties` 가 비어 있지 않을 때) |
+| `dangling-tool` | 클래스 · 절차 | `verifyTool` · `action.toolId` · 조회 단계 `api` · `outcomeCheck.toolId` · `guides.search.toolId` 가 가리키는 계약이 없다 |
+| `verify-not-read` | 클래스 | `verifyTool` 이 `read` 계약이 아니다 |
+| `dangling-class` | 인스턴스 | `classId` 클래스가 없다 |
+| `dangling-guide` | 인스턴스 · 절차 | 미리 넣을 안내 문서가 없다 |
+| `dangling-relation` | 간선 | 관계 이름이 선언되지 않았다 |
+| `dangling-edge` | 간선 | `from` · `to` 가 클래스 · 인스턴스 · 절차에 없다 |
+| `guide-embedding-too-long` | 안내 문서 | 제목 · 빈 줄 · 본문을 이은 글이 3,000자를 넘는다. 승인 때 문서 하나를 벡터 하나로 임베딩하고 글을 자르지 않는다([임베딩 저장](CLE-SOP-BOOK.md#임베딩-저장)) |
+| `missing-owner` | 계약 | `access: owner` 인데 `owner` 가 없다 |
+| `dangling-owner-class` · `bad-owner-via` | 계약 | `owner.class` 가 없거나 `owner.via` 가 그 클래스의 속성이 아니다 |
+| `missing-roles` | 계약 | `access: role` 인데 `requiredRoles` 가 비었다 |
+| `reserved-output-name` | 계약 | `output` 필드 이름이 `rows` 다. 목록 계약의 행이 실행 결과의 `output.rows` 에 실린다 |
+| `dangling-extends` · `extends-cycle` | 절차 | 상속할 절차가 없거나 상속이 순환한다 |
+| `dangling-next` · `next-cycle` | 절차 | 다음 절차가 없거나 다음 절차 연결이 순환한다 |
+| `dangling-fallback` | 절차 | `failure.onBusiness` 절차가 없다 |
+| `bad-condition` · `bad-terminal` · `bad-escalate-condition` | 절차 | `condition` · `terminal` · `escalateTo.when` 의 문법이 틀렸다 |
+| `action-type-mismatch` | 절차 | `action.type` 이 계약의 `type` 과 다르다 |
+| `cud-without-hitl` | 절차 | 상태를 바꾸는 action 인데 `automation: auto` 다 |
+| `retry-without-idempotency` | 절차 | 상태를 바꾸는 action 을 다시 시도하는데(`retries` > 0) `idempotencyKey` 가 비었다 |
+| `search-without-tool` | 절차 | `guides.search` 에 `toolId` 가 없거나 그 계약이 `returns: guides` 계약이 아니다 |
+| `search-tool-misplaced` | 클래스 · 절차 | `action.toolId` · 조회 단계 `api` · `outcomeCheck.toolId` · `verifyTool` 이 `returns: guides` 계약을 가리킨다. 안내 문서 검색은 `guides.search` 로만 한다. 실행기 입력에는 어느 자리에서 불렀는지가 없어 실행 때 다시 막지 못한다 |
+| `escalate-not-stricter` | 절차 | `escalateTo.level` 이 지금 수준보다 높지 않다 |
+| `unknown-param-source` | 절차 | `action.params` · 조회 단계 `params` · `outcomeCheck.params` 의 값이 필요한 값 이름도 `$principal.userId` 도 아니다 |
+| `unknown-tool-field` | 절차 | `params` 키가 계약 입력에 없다 |
+| `unknown-idempotency-field` | 절차 | `idempotencyKey` 항목이 필요한 값에 없다 |
+| `acquire-not-read` | 절차 | 조회 단계의 계약이 `read` 가 아니다 |
+| `select-not-owner` | 절차 | 목록에서 고르는 조회 단계의 계약이 `access: owner` 가 아니다 |
+| `enum-without-values` | 절차 | `kind: enum` 인데 `values` 가 없다 |
+| `strict-with-llm-acquire` | 절차 | `grounding: strict` 값에 `classify` · `compose` 단계가 있다 |
+| `strict-default` | 절차 | `grounding: strict` 값에 `default` 단계가 있다 |
+| `outcome-check-on-read` | 절차 | `read` action 에 `outcomeCheck` 가 있다 |
+| `outcome-check-not-read` | 절차 | `outcomeCheck.toolId` 가 `read` 계약이 아니다 |
+| `bad-outcome-condition` | 절차 | `outcomeCheck.succeeded` 의 문법이 틀렸다 |
+
+## 경고
+
+| 코드 | 대상 | 걸리는 것 |
+| --- | --- | --- |
+| `guide-long` | 안내 문서 | 본문이 2,000자를 넘는다. 문서 하나가 검색 한 단위라 길면 검색이 흐려진다 |
+| `guide-boundary-tag` | 안내 문서 | 제목 · 본문에 LLM 입력의 데이터 경계 태그 이름이 있다. 전달할 때 표시용 문자로 바뀐다 |
+| `output-unspecified` | 계약 | `returns: data` 인데 `output` 과 `rows` 가 모두 없다 |
+| `unknown-role` | 계약 · 안내 문서 | `requiredRoles` · `acl.roles` 에 [역할](CLE-SOP-TOOL-OWNER.md#역할) 표에 없는 이름이 있다. 그 이름은 어떤 principal 과도 맞지 않는다 |
+| `ask-internal-identifier` | 절차 | 시스템 식별자(`internal` 출력)에서 오는 값을 고객에게 묻는다 |
+| `condition-unknown-field` | 절차 | 조건이 읽는 항목이 필요한 값 · 앞 절차 출력 · 클래스 속성 어디에도 없다 |
+| `escalate-unknown-field` | 절차 | `escalateTo.when` 이 읽는 항목이 필요한 값 · 앞 절차 출력에 없다. 값이 없으면 늘 올라간다 |
+| `compose-unknown-source` | 절차 | `compose.from` 항목이 `conversation` 도 아니고 필요한 값 · 앞 절차 출력에도 없다. 그 항목은 재료에서 빠진다 |
+| `unfillable-need` | 절차 | 필수 값인데 추출 · 조회 · 작성 · 값 있는 분류 · 값 있는 기본값 단계가 없고 앞 절차 출력도 없다 |
+| `unreachable-procedure` | 절차 | 시작 절차가 아니고 어느 절차의 `next` · `failure.onBusiness` 에도 없다. 상속용 절차는 빼고 본다 |
+| `concept-to-non-entry` | 간선 | 개념에서 시작할 수 없는 절차로 가는 탐색 관계다 |
+| `concept-untraversable` | 인스턴스 | 개념이 탐색하지 않는 관계로만 절차에 이어진다 |
+| `concept-without-procedure` | 인스턴스 | 개념에서 관계로 닿는 절차가 없다 |
+| `terminal-before-next` | 절차 | 다음 절차가 있는데 종료 조건이 실행에 성공하면 늘 참이다 |
+| `missing-unavailable` | 절차 | `condition` 이 있는데 `unavailable` 이 없다. 상속용 절차는 빼고 본다 |
+
+## agent-demo 와 다른 점
+
+| agent-demo | clemvion | 이유 |
+| --- | --- | --- |
+| `duplicate-model` | `duplicate-id` | 절차뿐 아니라 모든 ID 공간을 본다 |
+| `dangling-knowledge` · `knowledge-long` · `knowledge-boundary-tag` | `dangling-guide` · `guide-long` · `guide-boundary-tag` | 필드 이름 `guides` 를 따른다 |
+| `unreachable-model` | `unreachable-procedure` | 「모델」을 쓰지 않는다 |
+| `anchor-to-non-entry` · `anchor-untraversable` · `anchor-without-procedure` | `concept-*` | 「개념」으로 부른다 |
+| `search-without-tool`(action 이 검색 계약이 아니다) | `search-without-tool`(`guides.search.toolId` 가 없거나 검색 계약이 아니다) | 검색할 계약을 절차가 직접 적는다([정의 형식](CLE-SOP-BOOK-SCHEMA.md)) |
+| `search-undeclared`(경고. action 이 검색 계약을 부르는데 검색 선언이 없다) | `search-tool-misplaced`(오류) | 안내 문서 검색은 `guides.search` 로만 한다 |
+| 없음 | `reserved-id` · `identifier-ambiguous` | 예약어와 잠금 키를 정의 안에서 막는다 |
+| 없음 | `bad-procedure-id` | 채팅 채널 콜백 데이터의 길이 한도 |
+| 없음 | `outcome-check-*` · `bad-outcome-condition` | 결과 확인 조회가 새 필드다 |
+| 없음 | `reserved-output-name` · `unknown-role` | 도구 실행기의 결과 모양과 역할 표를 정의 안에서 확인한다 |
+| 없음 | `guide-embedding-too-long` | 안내 문서 임베딩을 승인 때 계산한다 |
+| 없음 | `compose-unknown-source` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
+
+`identifier` 는 요청 건 잠금의 식별자 종류를 정한다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#잠금)). 두 클래스가 같은 이름을 쓰면 잠금 키의 종류가 정해지지 않는다.
+
+`idempotencyKey` 는 도구 실행기의 대상 키가 된다([실행 키와 대상 키](CLE-SOP-TOOL-CALL.md#실행-키와-대상-키)). 같은 action 의 재시도는 실행 키가 두 번 보내지 않게 막는다. `retry-without-idempotency` 는 다시 시도하는 쓰기에 대상 잠금도 걸게 하려고 agent-demo 그대로 둔다.
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/book/procedure-book-check-{definitions,procedures,graph,compiled,context}.ts` 정의 검사
+
+## Rationale
+
+### agent-demo 검사를 모두 옮기고 코드 이름만 바꾼다
+
+결정일: 2026-12-03
+
+- agent-demo 의 검사는 agent-demo 골든셋을 만들며 실제로 걸린 정의 실수에서 나왔다. 하나라도 빼면 그 실수가 승인을 지나 runner 에서 드러난다.
+- 코드 이름은 필드 이름 대응표(`procedures` · `guides`)와 용어(개념)에 맞춰 바꿨다. 화면에 보이는 코드가 정의의 필드 이름과 다르면 운영자가 어디를 고칠지 헷갈린다.
+- `search-without-tool` 은 이름을 그대로 두고 조건만 바꿨다. 검색을 선언했는데 부를 검색 계약이 없다는 뜻은 같고 그 계약을 적는 자리가 action 에서 `guides.search.toolId` 로 옮겨 갔다.
+- `search-undeclared` 경고는 `search-tool-misplaced` 오류로 바꿨다(아래 「안내 문서 검색 계약은 `guides.search` 에서만 부른다」).
+- 기각: agent-demo 코드 이름을 그대로 두는 안. 「model」 「knowledge」 가 clemvion 의 다른 기능 이름으로 읽힌다.
+
+### 안내 문서 검색 계약은 `guides.search` 에서만 부른다
+
+결정일: 2026-12-03
+
+action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: guides` 계약을 가리키면 승인 검증 오류다. 안내 문서 검색은 `guides.search` 단계로만 한다는 조율 결정을 따른다.
+
+- 검색 결과는 응답을 쓸 때 넣는 안내 문서다. 확인 카드 · 자동화 수준 · 결과 확인을 거치는 action 호출이 아니다.
+- 조회 단계 · 결과 확인 · `verifyTool` 은 계약 출력에서 값을 읽는다. 검색 계약의 출력은 안내 문서 목록이라 이 자리에서 읽을 값이 없다.
+- 도구 실행기의 입력에는 어느 자리에서 불렀는지가 없다. 실행기가 다시 확인하지 못하므로 승인 검증이 막는 유일한 곳이다.
+- 기각: agent-demo 처럼 action 이 검색 계약을 부르는 것을 경고(`search-undeclared`)로 두는 안. 검색이 action 자리를 차지해 같은 절차에서 다른 도구를 부르지 못하고 runner 에 검색 경로가 둘이 된다.
+
+### 절차 ID 는 32자 이하 ASCII 다
+
+결정일: 2026-12-03
+
+- 채팅 채널은 선택지 버튼의 콜백 데이터에 `sp:<caseId>:<procedureId>` 를 싣는다([SOP 확인 카드와 선택지](../CLE-CHAT/CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지)). Telegram `callback_data` 는 64바이트다. 요청 건 ID 가 16자 이하라([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)) 절차 ID 가 32바이트 이하면 52바이트 안에 든다.
+- ASCII 로 묶어야 글자 수와 바이트 수가 같다. 한글은 한 글자가 UTF-8 3바이트라 글자 수 상한만으로는 바이트 길이를 정하지 못한다.
+- 저장은 받고 승인에서 막는다. agent-demo 형식을 가져올 때 ID 를 바꾸지 않으므로 가져온 정의를 저장해 두고 고칠 수 있어야 한다.
+- 기각: 콜백 데이터에 절차 순번만 싣는 안. 채널 규약이 키를 줄이거나 순번으로 바꿔 싣지 않기로 했다.
