@@ -232,8 +232,15 @@ function checkFieldReferences(
       collected(COMPOSE_CONVERSATION_SOURCE);
     (need.compose?.from ?? []).forEach((source, index) => {
       const valueName = composeSourceValueName(source);
-      const shadowed = valueName === null && shadowsValue;
-      if (!shadowed && (valueName === null || collected(valueName))) return;
+      const kind: 'shadowed' | 'unknown' | 'ok' =
+        valueName === null
+          ? shadowsValue
+            ? 'shadowed'
+            : 'ok'
+          : collected(valueName)
+            ? 'ok'
+            : 'unknown';
+      if (kind === 'ok') return;
       const path = formatDefinitionPath([
         'needs',
         name,
@@ -243,7 +250,7 @@ function checkFieldReferences(
       ]);
       const where = origin === undefined ? path : `${path}, 상속: '${origin}'`;
       const issuePath = origin === undefined ? path : undefined;
-      if (shadowed) {
+      if (kind === 'shadowed') {
         ctx.issues.warning(
           'compose-conversation-shadows-need',
           at,
