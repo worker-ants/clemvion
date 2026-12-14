@@ -1,6 +1,7 @@
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { collectionItems } from "./definition-edit";
 import { extendsChain, isRecord } from "./definition-model";
+import type { CandidateRule } from "./reference-fields";
 
 /**
  * 다른 항목의 ID 를 고르는 필드의 드롭다운 후보(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」).
@@ -66,17 +67,17 @@ export function guideToolOptions(definition: Definition): IdOption[] {
 }
 
 /**
+ * 소유자 확인(`binding-owner.tsx` 의 `OwnerCheck`)과 그 후보가 계약에서 읽는 키. 편집 폼은 계약을 이 키만 남겨
+ * 넘기므로(`editor-candidates.ts` 의 `useToolCandidates`) 두 쪽이 다른 키를 읽게 되면 여기에 더한다.
+ */
+export const OWNER_CHECK_KEYS = ["id", "type", "returns", "input"] as const;
+
+/**
  * 바인딩 `owner.check` 후보. `returns: data` 인 `read` 계약 가운데 자기 자신을 뺀 것이다. 그 계약의 바인딩
  * 조건(`owner.path` 가 있고 다시 사전 조회하지 않는다)은 승인 검증이 본다.
  */
 export function ownerCheckToolOptions(definition: Definition, selfId: string): IdOption[] {
   return readDataToolOptions(definition).filter((option) => option.value !== selfId);
-}
-
-/** 계약의 `type`. `action.toolId` 를 고르면 `action.type` 을 이 값으로 채운다. */
-export function toolTypeOf(definition: Definition, toolId: string): string | undefined {
-  const tool = collectionItems(definition, "tools").find((item) => item.id === toolId);
-  return tool && typeof tool.type === "string" ? tool.type : undefined;
 }
 
 export function guideOptions(definition: Definition): IdOption[] {
@@ -101,10 +102,31 @@ export function edgeNodeOptions(definition: Definition): IdOption[] {
   });
 }
 
+/** 모든 절차. 편집 폼은 카드마다 자기 자신을 빼서 쓴다(`otherProcedureOptions`). */
+export function procedureOptions(definition: Definition): IdOption[] {
+  return options(definition, "procedures", "label");
+}
+
 /** 절차 `extends` · `next` · `failure.onBusiness` 후보. 자신을 뺀 절차다. */
 export function otherProcedureOptions(definition: Definition, selfId: string): IdOption[] {
-  return options(definition, "procedures", "label", (item) => item.id !== selfId);
+  return procedureOptions(definition).filter((option) => option.value !== selfId);
 }
+
+/**
+ * 참조 선언 테이블(`reference-fields.ts`)의 후보 규칙 이름별 구현. `selfId` 는 그 필드를 가진 항목의 ID 이고
+ * 자기 자신을 빼는 규칙만 쓴다.
+ */
+export const CANDIDATE_RULES: Record<CandidateRule, (definition: Definition, selfId: string) => IdOption[]> = {
+  classes: classOptions,
+  relations: relationOptions,
+  edgeNodes: edgeNodeOptions,
+  otherProcedures: otherProcedureOptions,
+  readDataTools: readDataToolOptions,
+  actionTools: actionToolOptions,
+  guideTools: guideToolOptions,
+  ownerCheckTools: ownerCheckToolOptions,
+  guides: guideOptions,
+};
 
 /** `params` 키 후보. 그 계약의 입력 필드다. */
 export function toolInputOptions(definition: Definition, toolId: string | undefined): IdOption[] {
@@ -137,7 +159,7 @@ export function needNameOptions(definition: Definition, procedureId: string): Id
   return names.map((name) => option(name));
 }
 
-/** `params` 값 후보. 그 절차의 필요한 값 이름과 `$principal.userId` 다. */
-export function paramValueOptions(definition: Definition, procedureId: string): IdOption[] {
-  return [...needNameOptions(definition, procedureId), option(PRINCIPAL_USER_ID)];
+/** `params` 값 후보. 그 절차의 필요한 값 이름(`needNameOptions`) 뒤에 `$principal.userId` 를 붙인다. */
+export function withPrincipalUserId(needNames: readonly IdOption[]): IdOption[] {
+  return [...needNames, option(PRINCIPAL_USER_ID)];
 }

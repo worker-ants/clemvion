@@ -16,6 +16,10 @@ import type { IdOption } from "./id-candidates";
  * 칸마다 `data-field-path` 로 대상 안 경로를 달아 승인 검증 항목을 눌렀을 때 그 칸으로 옮겨 간다
  * (`locateIssue`). 다른 항목의 ID 를 고르는 칸은 드롭다운이고, 목록에 없는 값은 지우지 않고 에러 표시와
  * 함께 보인다. 저장은 되고 승인 검증이 「오류」로 알린다.
+ *
+ * `SelectField` · `NumberField` · `CheckboxField` 는 워크플로 편집기 설정 패널
+ * (`components/editor/settings-panel/node-configs/shared.tsx`)에도 같은 이름이 있다. 그쪽은 노드 설정 칸이고
+ * 경로 표시 · 승인 검증 연결이 없어 서로 바꿔 쓸 수 없다. 가져올 때 경로를 확인한다.
  */
 
 /**

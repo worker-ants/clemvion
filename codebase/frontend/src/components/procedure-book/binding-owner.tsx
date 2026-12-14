@@ -1,9 +1,8 @@
 "use client";
 
 import { NativeSelect } from "@/components/ui/native-select";
-import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import { useT } from "@/lib/i18n";
-import { collectionItems } from "./definition-edit";
 import { isRecord } from "./definition-model";
 import {
   contractFieldNames,
@@ -29,7 +28,7 @@ import { ownerCheckToolOptions } from "./id-candidates";
  * 있고(이미 적힌 경우는 그대로 보이고 승인 검증이 오류로 알린다), MakeShop 은 1단계에 쓸 수 없어 빼는 것만 된다.
  */
 export function OwnerCheck({
-  definition,
+  tools,
   tool,
   binding,
   service,
@@ -38,7 +37,8 @@ export function OwnerCheck({
   issues,
   onChange,
 }: {
-  definition: ProcedureBookDefinition;
+  /** 정의의 계약 목록. 사전 조회 계약 후보와 그 입력을 여기서 찾는다. */
+  tools: readonly Record<string, unknown>[];
   tool: Record<string, unknown>;
   binding: Binding;
   service: BindingService;
@@ -57,7 +57,7 @@ export function OwnerCheck({
   const methods = ownerMethods(service, isRead, method);
   const candidates = pathCandidates(binding, operation);
   const rowsPresent = isRecord(binding.rows);
-  const checkTool = typeof owner?.check === "string" ? collectionItems(definition, "tools").find((item) => item.id === owner.check) : undefined;
+  const checkTool = typeof owner?.check === "string" ? tools.find((item) => item.id === owner.check) : undefined;
   const checkInputs = contractFieldNames(checkTool?.input);
   const checkRequired = (name: string) => {
     const field = isRecord(checkTool?.input) ? checkTool.input[name] : undefined;
@@ -105,11 +105,11 @@ export function OwnerCheck({
             label={t("procedureBooks.binding.ownerCheck")}
             path="binding.owner.check"
             value={owner?.check}
-            options={ownerCheckToolOptions(definition, selfId)}
+            options={ownerCheckToolOptions({ tools }, selfId)}
             allowEmpty
             notes={<IssueNotes issues={issuesAt(issues, "binding.owner.check")} />}
             onChange={(next) => {
-              const target = collectionItems(definition, "tools").find((item) => item.id === next);
+              const target = tools.find((item) => item.id === next);
               onChange(
                 putKey(binding, "owner", {
                   check: next ?? "",

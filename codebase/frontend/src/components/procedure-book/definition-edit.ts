@@ -1,5 +1,6 @@
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { isRecord } from "./definition-model";
+import { EACH, REFERENCE_FIELDS, WILDCARD } from "./reference-fields";
 
 /**
  * 절차집 초안을 폼으로 고칠 때 쓰는 순수 함수 모음(CLE-SOP-BOOK-UI 「상세」 폼 편집).
@@ -169,30 +170,34 @@ export type ReferenceKind = "class" | "instance" | "procedure" | "tool" | "guide
 
 type Rename = (value: unknown) => unknown;
 
-function renameAt(item: Loose, path: string[], rename: Rename): Loose {
-  const [key, ...rest] = path;
-  if (!(key in item)) return item;
-  if (rest.length === 0) {
-    const next = rename(item[key]);
-    return next === item[key] ? item : { ...item, [key]: next };
-  }
-  const child = item[key];
-  if (!isRecord(child)) return item;
-  const next = renameAt(child, rest, rename);
-  return next === child ? item : { ...item, [key]: next };
-}
-
-function renameList(rename: Rename): Rename {
-  return (value) => {
+/** `path` 의 값을 `rename` 으로 바꾼 값. 바뀐 것이 없으면 같은 객체를 돌려준다. 없는 키는 건너뛴다. */
+function renamePath(value: unknown, path: readonly string[], rename: Rename): unknown {
+  const [segment, ...rest] = path;
+  if (segment === undefined) return rename(value);
+  if (segment === EACH) {
     if (!Array.isArray(value)) return value;
     let changed = false;
     const next = value.map((entry) => {
-      const renamed = rename(entry);
+      const renamed = renamePath(entry, rest, rename);
       if (renamed !== entry) changed = true;
       return renamed;
     });
     return changed ? next : value;
-  };
+  }
+  if (!isRecord(value)) return value;
+  if (segment === WILDCARD) {
+    let changed = false;
+    const next: Loose = {};
+    for (const [key, entry] of Object.entries(value)) {
+      next[key] = renamePath(entry, rest, rename);
+      if (next[key] !== entry) changed = true;
+    }
+    return changed ? next : value;
+  }
+  if (!(segment in value)) return value;
+  const child = value[segment];
+  const next = renamePath(child, rest, rename);
+  return next === child ? value : { ...value, [segment]: next };
 }
 
 function mapItems(
@@ -211,58 +216,19 @@ function mapItems(
   return changed ? withCollection(definition, collection, next) : definition;
 }
 
-function renameNeedsApi(rename: Rename): Rename {
-  const renameStep: Rename = (step) => (isRecord(step) ? renameAt(step, ["api"], rename) : step);
-  return (needs) => {
-    if (!isRecord(needs)) return needs;
-    let changed = false;
-    const next: Loose = {};
-    for (const [name, need] of Object.entries(needs)) {
-      const updated = isRecord(need) ? renameAt(need, ["acquire"], renameList(renameStep)) : need;
-      if (updated !== need) changed = true;
-      next[name] = updated;
-    }
-    return changed ? next : needs;
-  };
-}
-
-/** 대상 종류마다 그 ID 를 가리키는 필드를 고친다(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」 표와 같은 필드). */
+/** 대상 종류마다 그 ID 를 가리키는 필드를 고친다. 필드 목록은 `REFERENCE_FIELDS` 다. */
 function rewrite(definition: Definition, kind: ReferenceKind, rename: Rename): Definition {
-  const list = renameList(rename);
-  const edgeEnds = (item: Loose) => renameAt(renameAt(item, ["from"], rename), ["to"], rename);
-  let next = definition;
-  switch (kind) {
-    case "class":
-      next = mapItems(next, "classes", (item) => renameAt(item, ["parent"], rename));
-      next = mapItems(next, "instances", (item) => renameAt(item, ["classId"], rename));
-      next = mapItems(next, "tools", (item) => renameAt(item, ["owner", "class"], rename));
-      return mapItems(next, "edges", edgeEnds);
-    case "instance":
-      return mapItems(next, "edges", edgeEnds);
-    case "procedure":
-      next = mapItems(next, "procedures", (item) =>
-        renameAt(
-          renameAt(renameAt(item, ["extends"], rename), ["next"], list),
-          ["failure", "onBusiness"],
-          rename,
-        ),
-      );
-      return mapItems(next, "edges", edgeEnds);
-    case "tool":
-      next = mapItems(next, "classes", (item) => renameAt(item, ["verifyTool"], rename));
-      next = mapItems(next, "procedures", (item) => {
-        let updated = renameAt(item, ["action", "toolId"], rename);
-        updated = renameAt(updated, ["action", "outcomeCheck", "toolId"], rename);
-        updated = renameAt(updated, ["guides", "search", "toolId"], rename);
-        return renameAt(updated, ["needs"], renameNeedsApi(rename));
-      });
-      return mapItems(next, "tools", (item) => renameAt(item, ["binding", "owner", "check"], rename));
-    case "guide":
-      next = mapItems(next, "instances", (item) => renameAt(item, ["guides"], list));
-      return mapItems(next, "procedures", (item) => renameAt(item, ["guides", "inject"], list));
-    case "relation":
-      return mapItems(next, "edges", (item) => renameAt(item, ["name"], rename));
-  }
+  const fields = REFERENCE_FIELDS.filter((field) => field.targets.includes(kind));
+  const collections = [...new Set(fields.map((field) => field.collection))];
+  return collections.reduce(
+    (next, collection) =>
+      mapItems(next, collection, (item) =>
+        fields
+          .filter((field) => field.collection === collection)
+          .reduce((updated, field) => renamePath(updated, field.path, rename) as Loose, item),
+      ),
+    definition,
+  );
 }
 
 /** `id` 를 가리키는 필드 수. 항목 자신의 ID 칸은 세지 않는다. */

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import type { Cafe24NodeExtras, MakeshopNodeExtras, NodeDefinition } from "@/lib/node-definitions/types";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
@@ -110,10 +110,9 @@ function Harness({
   onBinding?: (binding: unknown) => void;
 }) {
   const [tool, setTool] = useState(initial);
-  const definition: ProcedureBookDefinition = { tools: [tool, READ_ORDER] };
   return (
     <BindingEditor
-      definition={definition}
+      tools={[tool, READ_ORDER]}
       tool={tool}
       issues={issues}
       onChange={(binding) => {
