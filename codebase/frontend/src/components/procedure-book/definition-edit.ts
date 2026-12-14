@@ -1,6 +1,6 @@
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { isRecord } from "./definition-model";
-import { REFERENCE_FIELDS } from "./reference-fields";
+import { EACH, REFERENCE_FIELDS, WILDCARD } from "./reference-fields";
 
 /**
  * 절차집 초안을 폼으로 고칠 때 쓰는 순수 함수 모음(CLE-SOP-BOOK-UI 「상세」 폼 편집).
@@ -174,7 +174,7 @@ type Rename = (value: unknown) => unknown;
 function renamePath(value: unknown, path: readonly string[], rename: Rename): unknown {
   const [segment, ...rest] = path;
   if (segment === undefined) return rename(value);
-  if (segment === "[]") {
+  if (segment === EACH) {
     if (!Array.isArray(value)) return value;
     let changed = false;
     const next = value.map((entry) => {
@@ -185,7 +185,7 @@ function renamePath(value: unknown, path: readonly string[], rename: Rename): un
     return changed ? next : value;
   }
   if (!isRecord(value)) return value;
-  if (segment === "*") {
+  if (segment === WILDCARD) {
     let changed = false;
     const next: Loose = {};
     for (const [key, entry] of Object.entries(value)) {

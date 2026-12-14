@@ -23,6 +23,9 @@ import { BindingSection, IssueNotes, ParamMappingRows, ResponsePathField } from 
 import { FieldRow, IdSelectField } from "./form-fields";
 import { ownerCheckToolOptions } from "./id-candidates";
 
+/** 소유자 확인이 계약에서 읽는 키. `editor-candidates` 가 이 키만 남겨 넘기므로 아래 코드가 다른 키를 읽으면 여기에 더한다. */
+export const OWNER_CHECK_KEYS = ["id", "type", "returns", "input"] as const;
+
 /**
  * 소유자 확인. `access: owner` 계약이거나 이미 `owner` 가 적힌 바인딩에 보인다. 응답 경로는 읽기 계약만 고를 수
  * 있고(이미 적힌 경우는 그대로 보이고 승인 검증이 오류로 알린다), MakeShop 은 1단계에 쓸 수 없어 빼는 것만 된다.

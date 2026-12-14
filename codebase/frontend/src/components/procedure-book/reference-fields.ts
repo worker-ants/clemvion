@@ -23,6 +23,11 @@ export type CandidateRule =
   | "ownerCheckTools"
   | "guides";
 
+/** 경로 세그먼트: 배열의 각 원소. */
+export const EACH = "[]";
+/** 경로 세그먼트: 객체의 각 값(키는 무엇이든). */
+export const WILDCARD = "*";
+
 export interface ReferenceField {
   collection: Collection;
   path: readonly string[];
@@ -36,12 +41,12 @@ export const REFERENCE_FIELDS: readonly ReferenceField[] = [
   { collection: "classes", path: ["parent"], targets: ["class"], candidates: "classes" },
   { collection: "classes", path: ["verifyTool"], targets: ["tool"], candidates: "readDataTools" },
   { collection: "instances", path: ["classId"], targets: ["class"], candidates: "classes" },
-  { collection: "instances", path: ["guides", "[]"], targets: ["guide"], candidates: "guides" },
+  { collection: "instances", path: ["guides", EACH], targets: ["guide"], candidates: "guides" },
   { collection: "edges", path: ["from"], targets: EDGE_NODE, candidates: "edgeNodes" },
   { collection: "edges", path: ["to"], targets: EDGE_NODE, candidates: "edgeNodes" },
   { collection: "edges", path: ["name"], targets: ["relation"], candidates: "relations" },
   { collection: "procedures", path: ["extends"], targets: ["procedure"], candidates: "otherProcedures" },
-  { collection: "procedures", path: ["next", "[]"], targets: ["procedure"], candidates: "otherProcedures" },
+  { collection: "procedures", path: ["next", EACH], targets: ["procedure"], candidates: "otherProcedures" },
   {
     collection: "procedures",
     path: ["failure", "onBusiness"],
@@ -57,7 +62,7 @@ export const REFERENCE_FIELDS: readonly ReferenceField[] = [
   },
   {
     collection: "procedures",
-    path: ["needs", "*", "acquire", "[]", "api"],
+    path: ["needs", WILDCARD, "acquire", EACH, "api"],
     targets: ["tool"],
     candidates: "readDataTools",
   },
@@ -67,7 +72,7 @@ export const REFERENCE_FIELDS: readonly ReferenceField[] = [
     targets: ["tool"],
     candidates: "guideTools",
   },
-  { collection: "procedures", path: ["guides", "inject", "[]"], targets: ["guide"], candidates: "guides" },
+  { collection: "procedures", path: ["guides", "inject", EACH], targets: ["guide"], candidates: "guides" },
   { collection: "tools", path: ["owner", "class"], targets: ["class"], candidates: "classes" },
   {
     collection: "tools",

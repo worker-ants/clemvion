@@ -288,6 +288,30 @@ describe("useDefinitionEditor", () => {
     expect(collectionItems(result.current.definition!, "procedures")[1].id).toBe("refund");
   });
 
+  it("ID 만 바꾸기를 고르면 가리키는 필드는 그대로 두고 ID 칸만 바꿔요", () => {
+    const { result } = setup();
+    const revert = vi.fn();
+    act(() => result.current.actions.renameItem("procedure", "procedures", 0, "root", revert));
+    act(() => result.current.resolveRename("only"));
+    const procedures = collectionItems(result.current.definition!, "procedures");
+    expect(procedures[0].id).toBe("root");
+    expect(procedures[1]).toMatchObject({ extends: "base" });
+    expect(revert).not.toHaveBeenCalled();
+  });
+
+  it("같은 값을 다시 넣으면 아무것도 묻거나 바꾸지 않고, 변경을 버리면 묻는 중인 요청도 지워요", () => {
+    const { result } = setup();
+    act(() => result.current.actions.renameItem("procedure", "procedures", 0, "base", vi.fn()));
+    expect(result.current.pendingRename).toBeNull();
+    expect(result.current.dirty).toBe(false);
+
+    act(() => result.current.actions.renameItem("procedure", "procedures", 0, "root", vi.fn()));
+    expect(result.current.pendingRename).not.toBeNull();
+    act(() => result.current.discard());
+    expect(result.current.pendingRename).toBeNull();
+    expect(collectionItems(result.current.definition!, "procedures")[0].id).toBe("base");
+  });
+
   it("409 면 저장 충돌을 알리고 그 밖의 실패는 토스트를 보여요. 둘 다 편집은 남아요", async () => {
     const { result } = setup();
     act(() => result.current.update(relabel("첫째")));

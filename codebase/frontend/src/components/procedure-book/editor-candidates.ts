@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import { OWNER_CHECK_KEYS } from "./binding-owner";
 import { collectionItems } from "./definition-edit";
 import {
   actionToolOptions,
@@ -141,8 +142,6 @@ export interface ToolCandidates {
    */
   tools: Record<string, unknown>[];
 }
-
-const OWNER_CHECK_KEYS = ["id", "type", "returns", "input"] as const;
 
 export function useToolCandidates(definition: Definition): ToolCandidates {
   const classes = useSameIfEqual(classOptions(definition));

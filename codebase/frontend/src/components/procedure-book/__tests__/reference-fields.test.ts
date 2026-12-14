@@ -8,7 +8,7 @@ import {
   type ReferenceKind,
 } from "../definition-edit";
 import { CANDIDATE_RULES } from "../id-candidates";
-import { REFERENCE_FIELDS, type ReferenceField } from "../reference-fields";
+import { EACH, REFERENCE_FIELDS, WILDCARD, type ReferenceField } from "../reference-fields";
 
 /**
  * 참조 선언 테이블(`REFERENCE_FIELDS`)과 ID 드롭다운 후보 규칙(`CANDIDATE_RULES`)의 대조 테스트.
@@ -59,8 +59,8 @@ function kindOf(id: string): ReferenceKind {
 function build(path: readonly string[], value: string): unknown {
   const [segment, ...rest] = path;
   if (segment === undefined) return value;
-  if (segment === "*") return { key: build(rest, value) };
-  if (segment === "[]") return [build(rest, value)];
+  if (segment === WILDCARD) return { key: build(rest, value) };
+  if (segment === EACH) return [build(rest, value)];
   return { [segment]: build(rest, value) };
 }
 
@@ -77,8 +77,8 @@ function definitionWith(field: ReferenceField, value: string): ProcedureBookDefi
 function read(value: unknown, path: readonly string[]): unknown {
   const [segment, ...rest] = path;
   if (segment === undefined) return value;
-  if (segment === "*") return read(Object.values(value as object)[0], rest);
-  if (segment === "[]") return read((value as unknown[])[0], rest);
+  if (segment === WILDCARD) return read(Object.values(value as object)[0], rest);
+  if (segment === EACH) return read((value as unknown[])[0], rest);
   return read((value as Record<string, unknown>)[segment], rest);
 }
 

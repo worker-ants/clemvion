@@ -140,6 +140,18 @@ describe("정의 편집 폼의 카드 재렌더", () => {
     expect(rerendered()).toEqual(["instance/vip"]);
   });
 
+  it("관계 설명을 고치면 그 관계 카드만 다시 그려요", () => {
+    type("relation", "placedBy", "description", "주문한 회원");
+    expect(rerendered()).toEqual(["relation/placedBy"]);
+  });
+
+  it("클래스 이름을 고치면 그 클래스 카드를 다시 그려요", () => {
+    type("class", "member", "label", "고객");
+    expect(rerendered()).toContain("class/member");
+    // 안내 문서 · 절차 카드는 클래스 이름과 무관하다(도구 계약은 클래스 후보를 쓴다).
+    expect(rerendered().filter((key) => /^(guide|procedure)\//.test(key))).toEqual([]);
+  });
+
   it("같은 카드를 여러 번 고쳐도 다른 카드는 다시 그리지 않아요", () => {
     for (const body of ["1", "12", "123"]) type("guide", "faq", "body", body);
     expect(rerendered()).toEqual(["guide/faq"]);
