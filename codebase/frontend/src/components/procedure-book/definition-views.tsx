@@ -245,6 +245,31 @@ function NeedsTable({ needs }: { needs: Record<string, unknown> }) {
   );
 }
 
+/**
+ * 절차 항목 하나의 읽기 전용 칸(상속 사슬 · 다음 절차 제외). 「절차」 탭 카드와 그래프 옆 패널이 같이 쓴다.
+ * `<dl>` 안에 둔다.
+ */
+export function ProcedureFieldList({ procedure }: { procedure: Record<string, unknown> }) {
+  return (
+    <>
+      <Field field="semanticCondition" value={procedure.semanticCondition} />
+      <Field field="condition" value={procedure.condition} />
+      <Field field="unavailable" value={procedure.unavailable} />
+      {isRecord(procedure.needs) && !isEmptyValue(procedure.needs) && (
+        <Field field="needs">
+          <NeedsTable needs={procedure.needs} />
+        </Field>
+      )}
+      <Field field="escalateTo" value={procedure.escalateTo} />
+      <Field field="action" value={procedure.action} />
+      <Field field="outputs" value={procedure.outputs} />
+      <Field field="failure" value={procedure.failure} />
+      <Field field="terminal" value={procedure.terminal} />
+      <Field field="guides" value={procedure.guides} />
+    </>
+  );
+}
+
 export function ProceduresView({
   definition,
   issues,
@@ -321,20 +346,7 @@ export function ProceduresView({
                 ))}
               </div>
             )}
-            <Field field="semanticCondition" value={procedure.semanticCondition} />
-            <Field field="condition" value={procedure.condition} />
-            <Field field="unavailable" value={procedure.unavailable} />
-            {isRecord(procedure.needs) && !isEmptyValue(procedure.needs) && (
-              <Field field="needs">
-                <NeedsTable needs={procedure.needs} />
-              </Field>
-            )}
-            <Field field="escalateTo" value={procedure.escalateTo} />
-            <Field field="action" value={procedure.action} />
-            <Field field="outputs" value={procedure.outputs} />
-            <Field field="failure" value={procedure.failure} />
-            <Field field="terminal" value={procedure.terminal} />
-            <Field field="guides" value={procedure.guides} />
+            <ProcedureFieldList procedure={procedure} />
           </ItemCard>
         );
       })}
@@ -362,6 +374,31 @@ function OntologySection({ title, children, count }: { title: string; children: 
   );
 }
 
+/** 클래스 하나의 읽기 전용 칸. `<dl>` 안에 둔다. */
+export function ClassFieldList({ item }: { item: Record<string, unknown> }) {
+  return (
+    <>
+      <Field field="parent" value={item.parent} />
+      <Field field="anchorable" value={item.anchorable} />
+      <Field field="identifier" value={item.identifier} />
+      <Field field="owner" value={item.owner} />
+      <Field field="verifyTool" value={item.verifyTool} />
+      <Field field="properties" value={item.properties} />
+    </>
+  );
+}
+
+/** 인스턴스 하나의 읽기 전용 칸. `<dl>` 안에 둔다. */
+export function InstanceFieldList({ item }: { item: Record<string, unknown> }) {
+  return (
+    <>
+      <Field field="classId" value={item.classId} />
+      <Field field="description" value={item.description} />
+      <Field field="guides" value={item.guides} />
+    </>
+  );
+}
+
 export function OntologyView({
   definition,
   issues,
@@ -386,12 +423,7 @@ export function OntologyView({
               </>
             }
           >
-            <Field field="parent" value={item.parent} />
-            <Field field="anchorable" value={item.anchorable} />
-            <Field field="identifier" value={item.identifier} />
-            <Field field="owner" value={item.owner} />
-            <Field field="verifyTool" value={item.verifyTool} />
-            <Field field="properties" value={item.properties} />
+            <ClassFieldList item={item} />
           </ItemCard>
         ))}
       </OntologySection>
@@ -409,9 +441,7 @@ export function OntologyView({
               </>
             }
           >
-            <Field field="classId" value={item.classId} />
-            <Field field="description" value={item.description} />
-            <Field field="guides" value={item.guides} />
+            <InstanceFieldList item={item} />
           </ItemCard>
         ))}
       </OntologySection>

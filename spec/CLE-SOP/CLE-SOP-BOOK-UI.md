@@ -2,25 +2,34 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "522265a83a7ff478113eefc7cde137384d516b2091297b3d3637d3abaf43da0f"
+content_hash: "935d31f655336e9c6b7331f1fb3d76ecdfb6672ca3a6e77ab4af98d823866108"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "99e6334f27f1f6e4e37e801ef1dbc0d8a580b379f42e70a3b563c00828c79124"
-etag: "sha256-706f0b6aa9e7f30c50a8fecc10a2b85e27ce275249070871c6dc6d4a57c6eb02"
+mirror_sha256: "a3157cf15c8bd9bc8f602462ca6673ad92a2b67a9005d00020399597f04b2750"
+etag: "sha256-6f27e64041dd5c0afd0fa52ab088894910e95d2bb357aa17f3bf441e2b2d7017"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 REST API 를 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 · 본문 한도 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
 보강함 · 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+
+## 하위 문서
+
+| 문서 | 다루는 것 | 자세히 적는 요구사항 |
+| --- | --- | --- |
+| 이 문서 | 그래프를 뺀 화면, 템플릿, REST API, 에러 | 권한, 목록, ID 드롭다운, 바인딩 편집기, 검증 결과, 버전 이력, 템플릿, 본문 한도 |
+| [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md) | 상세의 「그래프」 탭. 클래스 · 인스턴스 · 절차와 간선 그리기, 중심 · 단계 보기, 그래프에서 간선 · 노드 고치기 | 절차 그래프 |
+
+요구사항 번호는 [절차집 「하위 문서」](CLE-SOP-BOOK.md#하위-문서)에 있다.
 
 ## 화면
 
@@ -47,6 +56,7 @@ etag: "sha256-706f0b6aa9e7f30c50a8fecc10a2b85e27ce275249070871c6dc6d4a57c6eb02"
 | 탭 | 내용 |
 | --- | --- |
 | 절차 | 절차 목록과 폼. 상속 사슬과 다음 절차를 함께 보여 준다 |
+| 그래프 | 클래스 · 인스턴스 · 절차와 그 사이 연결을 그린 그래프. 그래프에서 간선과 노드를 고친다([절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)) |
 | 개념 체계 | 클래스 · 인스턴스 · 관계 · 간선 폼 |
 | 도구 | 도구 계약 폼과 바인딩 편집기 |
 | 안내 문서 | 제목 · 본문 · 검색 역할. 임베딩할 글(제목 · 빈 줄 · 본문)의 글자 수와 한도 3,000자를 편집 칸 아래에 보인다 |
@@ -55,12 +65,12 @@ etag: "sha256-706f0b6aa9e7f30c50a8fecc10a2b85e27ce275249070871c6dc6d4a57c6eb02"
 | 사용처 | 이 절차집을 쓰는 워크플로우 |
 
 - 뷰어는 모든 탭을 읽기 전용으로 본다. 쓰기 버튼은 보이지 않는다.
-- 편집은 폼으로 한다. 조건식(JSONLogic)은 JSON 편집기로 고치고 문법 에러를 그 자리에서 표시한다.
+- 편집은 폼과 「그래프」 탭에서 한다. 두 곳은 같은 편집 상태를 고친다. 조건식(JSONLogic)은 JSON 편집기로 고치고 문법 에러를 그 자리에서 표시한다.
 - 절차 ID 칸 아래에 상한(32자, ASCII 인쇄 가능 문자)을 보이고 어기면 그 자리에서 에러 표시를 붙인다([정의 형식](CLE-SOP-BOOK-SCHEMA.md)).
 - 저장 버튼을 눌러야 저장한다. 자동 저장은 없다. 저장하지 않은 변경이 있으면 화면을 떠날 때 묻는다.
 - 저장이 409 `PROCEDURE_BOOK_REVISION_CONFLICT` 면 대화상자로 알린다. 「다시 불러오기」와 「내 변경 내려받기」(YAML) 가운데 고른다. 내 변경을 말없이 덮어쓰지 않는다.
 - 저장 응답에 실린 검증 결과로 승인 검증 탭과 항목 옆 표시를 바꾼다.
-- 「다시 승인 필요」 배지에는 워크스페이스 기본 임베딩 설정이 바뀌었다는 설명을 붙인다. 실행은 버전에 적힌 설정을 계속 쓰고 다시 승인해야 지금 설정으로 바뀐다. 버전에 적힌 설정이 지워졌거나 모델이 바뀌었으면 다시 승인하기 전까지 임베딩으로 후보를 추리지 못하고 안내 문서를 검색하지 못한다는 것도 알린다([임베딩 저장](CLE-SOP-BOOK.md#임베딩-저장)).
+- 「다시 승인 필요」 배지에는 워크스페이스 기본 임베딩 설정이 바뀌었다는 설명을 붙인다. 실행은 버전에 적힌 설정을 계속 쓰고 다시 승인해야 지금 설정으로 바뀐다. 버전에 적힌 설정이 지워졌거나 모델이 바뀌었으면 다시 승인하기 전까지 임베딩으로 후보를 추리지 못하고 안내 문서를 검색하지 못한다는 것도 알린다([임베딩 저장](CLE-SOP-BOOK-DATA.md#임베딩-저장)).
 
 ### ID 필드 드롭다운
 
@@ -254,22 +264,21 @@ etag: "sha256-706f0b6aa9e7f30c50a8fecc10a2b85e27ce275249070871c6dc6d4a57c6eb02"
 ## 구현 위치
 
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx`: 목록(이름 검색 · 정렬 · 페이지 · 새 절차집)
-- `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 저장 · 변경 취소 · 삭제). 편집자 이상은 정의 탭 넷을 편집 폼으로, 뷰어는 읽기 전용 보기로 본다
-- `codebase/frontend/src/components/procedure-book/use-definition-editor.ts`: 편집 상태와 초안 저장. 고치기 시작할 때 읽은 revision 을 `expectedRevision` 으로 보낸다. 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기를 맡는다
-- `codebase/frontend/src/components/procedure-book/procedure-editor.tsx` · `definition-editors.tsx` · `form-fields.tsx` · `editor-parts.tsx`: 절차 · 개념 체계 · 도구 · 안내 문서 편집 폼과 칸 부품(ID 드롭다운 · JSON 칸 · 입력 매핑)
-- `codebase/frontend/src/components/procedure-book/id-candidates.ts`: 「ID 필드 드롭다운」 표의 후보 모으기
+- `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 저장 · 변경 취소 · 삭제). 편집자 이상은 절차 · 개념 체계 · 도구 · 안내 문서 탭을 편집 폼으로, 뷰어는 읽기 전용 보기로 본다
+- `codebase/frontend/src/components/procedure-book/use-definition-editor.ts` · `use-rename-item.ts`: 편집 상태와 초안 저장. 고치기 시작할 때 읽은 revision 을 `expectedRevision` 으로 보낸다. 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기를 맡는다
+- `codebase/frontend/src/components/procedure-book/procedure-editor.tsx` · `procedure-needs-editor.tsx` · `procedure-action-editor.tsx` · `ontology-editor.tsx` · `definition-editors.tsx` · `form-fields.tsx` · `editor-parts.tsx`: 절차(`needs` · `action`) · 개념 체계 · 도구 · 안내 문서 편집 폼과 칸 부품(ID 드롭다운 · JSON 칸 · 입력 매핑)
 - `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
-- `codebase/frontend/src/components/procedure-book/definition-edit.ts`: 정의 고치기 도우미(항목 추가 · 삭제 · ID 를 가리키는 필드 세기 · 함께 바꾸기 · ID 형식)
-- `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML)와 ID 바꾸기 확인 대화상자
+- `codebase/frontend/src/components/procedure-book/definition-edit.ts` · `reference-fields.ts` · `id-candidates.ts` · `editor-candidates.ts`: 정의 고치기 도우미(항목 추가 · 삭제 · ID 를 가리키는 필드 세기 · 함께 바꾸기 · ID 형식), 「ID 필드 드롭다운」 표의 선언 테이블과 후보 모으기
+- `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML 파일 `<절차집 이름>-unsaved.yaml`)와 ID 바꾸기 확인 대화상자
 - `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 앱 안 링크 · 새로고침 · 탭 닫기에서 묻는다. 브라우저 뒤로 가기는 묻지 않는다
 - `codebase/frontend/src/components/procedure-book/**` 의 나머지: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자
 - `codebase/frontend/src/lib/api/procedure-books.ts`: 절차집 API 클라이언트
 - `codebase/frontend/src/lib/i18n/dict/ko/procedureBooks.ts` · `codebase/frontend/src/lib/i18n/dict/en/procedureBooks.ts`: 화면 문구
 - `codebase/frontend/e2e/procedure-books/procedure-book-lifecycle.spec.ts`: 가져오기 → 검증 → 승인 → 버전 이력 e2e
-- `codebase/frontend/e2e/procedure-books/procedure-book-editor.spec.ts`: 편집 → 저장 → 검증 오류가 사라짐, 저장 충돌 → 다시 불러오기 e2e
+- `codebase/frontend/e2e/procedure-books/procedure-book-editor.spec.ts`: 편집 → 저장 → 검증 오류가 사라짐, 저장 충돌 → 다시 불러오기 · 내 변경 내려받기, 저장 실패 → 편집 유지 · 다시 저장 e2e
 - `codebase/frontend/e2e/procedure-books/procedure-book-binding-editor.spec.ts`: 바인딩 검증 오류 → 오류 위치로 옮김 → operation · 입력 매핑 · 사전 조회 고치기 → 저장 → 오류가 사라짐 e2e
 - `codebase/frontend/e2e/procedure-books/procedure-book-create-template.spec.ts`: 목록 → 새 절차집 → 템플릿으로 만들기 → 상세 e2e
-- 서버 API 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에 있다.
+- 서버 API 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치), 「그래프」 탭은 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md#구현-위치)에 있다.
 - 아직 없는 것: 바인딩 편집기의 조건부 필수 묶음 표시(노드 정의 API 의 operation 부가 정보에 묶음이 없어 승인 검증의 `binding.params` 오류로만 보인다). 응답 필드 트리(지금은 응답 경로 칸의 자동 완성 후보 목록에서 고른다).
 
 ## Rationale
