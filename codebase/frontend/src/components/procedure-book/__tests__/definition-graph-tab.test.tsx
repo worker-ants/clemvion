@@ -190,7 +190,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("그래프 탭 — 그리기(REQ-SOPBOOK-041 · 042)", () => {
+describe("그래프 탭 — 그리기(REQ-SOPBOOK-041)", () => {
   it("절차 · 클래스 · 인스턴스와 정의에 없는 ID 를 노드로 그린다", () => {
     renderTab();
     for (const key of ["class:0", "class:1", "instance:0", "procedure:0", "procedure:3", "missing:lost"]) {
@@ -223,7 +223,7 @@ describe("그래프 탭 — 그리기(REQ-SOPBOOK-041 · 042)", () => {
   });
 });
 
-describe("그래프 탭 — 고르기와 옆 패널(REQ-SOPBOOK-043)", () => {
+describe("그래프 탭 — 고르기와 옆 패널 · 중심 보기(REQ-SOPBOOK-042 · 043)", () => {
   it("고른 노드와 이웃만 또렷하고 나머지는 흐리게 그린다", () => {
     renderTab();
     clickNode("procedure:3");
@@ -291,7 +291,7 @@ describe("그래프 탭 — 고르기와 옆 패널(REQ-SOPBOOK-043)", () => {
   });
 });
 
-describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045)", () => {
+describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)", () => {
   function connect(from: string, to: string) {
     act(() => {
       flowProps!.onConnectEnd!(
