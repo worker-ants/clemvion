@@ -1,6 +1,7 @@
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { collectionItems } from "./definition-edit";
 import { extendsChain, isRecord } from "./definition-model";
+import type { CandidateRule } from "./reference-fields";
 
 /**
  * 다른 항목의 ID 를 고르는 필드의 드롭다운 후보(CLE-SOP-BOOK-UI 「ID 필드 드롭다운」).
@@ -105,6 +106,22 @@ export function edgeNodeOptions(definition: Definition): IdOption[] {
 export function otherProcedureOptions(definition: Definition, selfId: string): IdOption[] {
   return options(definition, "procedures", "label", (item) => item.id !== selfId);
 }
+
+/**
+ * 참조 선언 테이블(`reference-fields.ts`)의 후보 규칙 이름별 구현. `selfId` 는 그 필드를 가진 항목의 ID 이고
+ * 자기 자신을 빼는 규칙만 쓴다.
+ */
+export const CANDIDATE_RULES: Record<CandidateRule, (definition: Definition, selfId: string) => IdOption[]> = {
+  classes: classOptions,
+  relations: relationOptions,
+  edgeNodes: edgeNodeOptions,
+  otherProcedures: otherProcedureOptions,
+  readDataTools: readDataToolOptions,
+  actionTools: actionToolOptions,
+  guideTools: guideToolOptions,
+  ownerCheckTools: ownerCheckToolOptions,
+  guides: guideOptions,
+};
 
 /** `params` 키 후보. 그 계약의 입력 필드다. */
 export function toolInputOptions(definition: Definition, toolId: string | undefined): IdOption[] {
