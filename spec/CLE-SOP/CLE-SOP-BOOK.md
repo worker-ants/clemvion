@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
-requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040"]
+requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "8a7edb8c701467704d6d3c3b557e3462ab8e570697a208175c2fc4d61c27b928"
+content_hash: "e08f6b499082629e59f4fd3cb631373125098e3442e9e32193b2d93f2b85b12d"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "29b81e23d12746bb427460b0d3a5cda0bdd7c7be90c3a4ca88f99f233ecc05fd"
-etag: "sha256-800c93ae11bbefcf61ef9b114b4077f9a5edf1e04622b4cdbf8ae29f873dfc4d"
+mirror_sha256: "e1443f26dbbaacd9dfd39347240e92690659abce719c1235f1888d1fdc53d192"
+etag: "sha256-947daaf6a15e1043bd243f67dc79bf52ac78c9054c729f8f3855ca3cad69d90a"
 ---
 ## 개요
 
 절차집은 [SOP 에이전트](CLE-SOP.md) 영역의 워크스페이스 자원이다. 고객 요청을 처리하는 절차와 그 절차가 쓰는 개념 · 도구 계약 · 바인딩 · 안내 문서를 한 묶음으로 정의하고 승인한다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 절차집을 골라 그 최신 승인 버전으로 대화를 진행한다.
 
-이 문서는 절차집 자원과 권한, 저장 구조, 초안에서 승인 버전까지의 생애를 정하고 요구사항을 모은다. 정의 형식 · 승인 검증 항목 · 화면과 API 는 「하위 문서」 절의 세 문서가 정한다. 아래 내용은 다른 문서가 정한다.
+이 문서는 절차집 자원과 권한, 초안에서 승인 버전까지의 생애를 정하고 요구사항을 모은다. 저장 구조 · 정의 형식 · 승인 검증 항목 · 화면과 API 는 「하위 문서」 절의 네 문서가 정한다. 아래 내용은 다른 문서가 정한다.
 
 - 진행 중인 대화가 새 승인 버전을 쓰기 시작하는 시점, 옛 버전에서 받은 확인의 처리, 개념 · 절차 임베딩으로 후보를 추리는 규칙: [SOP 턴 처리 — 요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)
 - 바인딩을 실행하는 규칙(입력 · 출력 매핑, 소유자 대조, 에러 분류): [SOP 도구 실행기](CLE-SOP-TOOL.md)
@@ -34,7 +34,7 @@ etag: "sha256-800c93ae11bbefcf61ef9b114b4077f9a5edf1e04622b4cdbf8ae29f873dfc4d"
 | 절차집 (`ProcedureBook`) | 아래 정의를 담는 워크스페이스 자원. 초안 한 벌과 승인 버전 여러 개로 이뤄진다 |
 | 절차 (`procedure`) | 고객 요청 하나를 처리하는 단위. 필요한 값, 값을 얻는 단계, 실행할 도구, 자동화 수준, 종료 조건, 이어지는 절차를 적는다. agent-demo 의 DAG 모델에 해당한다 |
 | 개념 (`concept`) | 고객 발화를 분류하는 후보. 개념 체계(`ontology`)에서 분류용 클래스에 속한 인스턴스다. 「해당 없음」은 시스템이 늘 더한다 |
-| 개념 · 절차 · 안내 문서 임베딩 | 승인 때 계산해 승인 버전에 둔 벡터([임베딩 저장](#임베딩-저장)) |
+| 개념 · 절차 · 안내 문서 임베딩 | 승인 때 계산해 승인 버전에 둔 벡터([임베딩 저장](CLE-SOP-BOOK-DATA.md#임베딩-저장)) |
 | 도구 계약 (`tool contract`) | 절차가 부르는 도구의 입력 · 출력 규격, 접근 권한, 부수효과 종류 |
 | 바인딩 (`binding`) | 도구 계약을 Cafe24 · MakeShop operation 이나 HTTP 요청에 잇는 구현 |
 | 안내 문서 (`guide`) | 응답을 쓸 때 넣거나 검색하는 정책 · 안내 글. 1단계에는 절차집 안에 둔다 |
@@ -56,59 +56,15 @@ etag: "sha256-800c93ae11bbefcf61ef9b114b4077f9a5edf1e04622b4cdbf8ae29f873dfc4d"
 
 ## 저장 구조
 
-### `procedure_book`
-
-| 컬럼 | 타입 | 설명 |
-| --- | --- | --- |
-| `id` | uuid | 절차집 ID |
-| `workspace_id` | uuid | 소속 워크스페이스. DB FK CASCADE 라 워크스페이스를 지우면 함께 지운다 |
-| `name` | varchar(100) | 표시 이름. 1~100자 |
-| `description` | text, null | 설명 |
-| `draft` | jsonb | 초안 정의. 형식은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md) |
-| `draft_revision` | integer | 초안을 바꿀 때마다 1씩 오른다. 만들 때 1 |
-| `template_key` | varchar(64), null | 템플릿으로 만들었으면 그 키 |
-| `created_by` · `updated_by` | uuid | 만든 사람 · 마지막으로 고친 사람. FK NO ACTION |
-| `created_at` · `updated_at` | timestamptz | 만든 시각 · 고친 시각 |
+절차집 테이블(`procedure_book`), 승인 버전 테이블(`procedure_book_version`), 승인 때 계산하는 임베딩은 [절차집 — 저장 구조](CLE-SOP-BOOK-DATA.md)가 정한다.
 
 ### `procedure_book_version`
 
-| 컬럼 | 타입 | 설명 |
-| --- | --- | --- |
-| `id` | uuid | 승인 버전 ID. 노드 실행과 절차 추적이 기록한다 |
-| `procedure_book_id` | uuid | 절차집. DB FK CASCADE 라 절차집을 지우면 함께 지운다 |
-| `version` | integer | 1부터. (`procedure_book_id`, `version`) 유일 |
-| `definition` | jsonb | 승인한 정의 원본. 옛 버전 보기 · 내보내기 · 불러오기에 쓴다 |
-| `compiled` | jsonb | 상속을 풀고 시스템 개념을 더한 실행용 정의. 턴 처리와 도구 실행기는 이것을 읽는다 |
-| `services` | text[] | 바인딩이 쓰는 서비스 유형(`cafe24` · `makeshop` · `http`). 노드 설정이 연결 칸을 그릴 때 쓴다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)) |
-| `warnings` | jsonb | 승인 때 남은 경고 |
-| `embedding_config_id` | uuid | 아래 세 임베딩을 계산한 모델 설정. 승인 때의 워크스페이스 기본 임베딩 설정이다. FK 를 걸지 않아 설정을 지워도 값이 남는다 |
-| `embedding_model` | varchar(200) | 그 임베딩 모델 ID |
-| `concept_embeddings` | jsonb | 개념 ID → 벡터. 시스템 개념 `NONE` 은 분류 후보 끝에 늘 붙으므로 넣지 않는다([LLM 연산](CLE-SOP-TURN-LLM.md#연산)) |
-| `procedure_embeddings` | jsonb | 진입 절차 ID → 벡터 |
-| `guide_embeddings` | jsonb | 안내 문서 ID → 벡터 |
-| `source_revision` | integer | 승인한 초안의 `draft_revision`. 최신 승인 버전의 이 값과 `draft_revision` 이 다르면 승인 뒤 초안이 바뀐 것이다 |
-| `note` | varchar(500), null | 승인 메모 |
-| `approved_by` · `approved_at` | uuid · timestamptz | 승인한 사람(FK NO ACTION)과 시각 |
-
-- 최신 승인 버전은 그 절차집에서 `version` 이 가장 큰 행이다. 따로 포인터를 두지 않는다.
-- `compiled` 의 모양은 runner 가 읽는 형태라 [SOP 턴 처리](CLE-SOP-TURN.md)와 맞춘다. 상속을 푸는 규칙은 [정의 형식 「상속」](CLE-SOP-BOOK-SCHEMA.md#상속)이 정한다.
-- 목록 인덱스는 `procedure_book (workspace_id, updated_at DESC)` 다. 임베딩은 jsonb 라 벡터 인덱스를 두지 않는다. FK 와 인덱스는 [FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작) · [인덱스 전략](../CLE-PLAT/CLE-PLAT-DATA-INDEX.md) 목록에도 있다.
+승인 버전 행의 컬럼은 [저장 구조 「`procedure_book_version`」](CLE-SOP-BOOK-DATA.md#procedure_book_version)에 있다.
 
 ### 임베딩 저장
 
-승인할 때 워크스페이스 기본 임베딩 설정([모델 설정](../CLE-AI/CLE-AI-MODELS.md)) 하나로 개념 · 진입 절차 · 안내 문서의 임베딩을 계산한다. 결과는 그 설정 ID · 모델 ID 와 함께 승인 버전 행에 둔다. 대상 하나에 벡터가 하나씩이다.
-
-| 대상 | 임베딩할 글 | 저장 컬럼 |
-| --- | --- | --- |
-| 개념(인스턴스) | `label` 과 `description` 을 줄바꿈으로 이은 글 | `concept_embeddings` |
-| 진입 절차(컴파일 결과의 `entry: true`) | `label`, 공백 하나, `semanticCondition` 을 이어 앞뒤 공백을 뗀 글 | `procedure_embeddings` |
-| 안내 문서 | `title`, 빈 줄, `body` 를 차례로 이은 글 | `guide_embeddings` |
-
-- 세 대상 모두 문서 쪽 입력 유형(`document`)으로 부른다([LLM 인터페이스](../CLE-AI/CLE-AI-LLM-IFACE.md)).
-- 안내 문서의 임베딩할 글은 3,000자(코드 포인트) 이하다. 넘는 문서는 승인 검증이 오류로 막는다([승인 검증](CLE-SOP-BOOK-CHECK.md)). 서버는 글을 자르거나 나누지 않는다.
-- 안내 문서는 검색 역할(`acl.roles`)과 상관없이 모두 계산한다. 역할로 거르는 일은 검색할 때 한다([안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)).
-- 실행 중에는 고객 발화와 검색어를 버전에 적힌 임베딩 설정으로만 임베딩한다. 그 설정이 지워졌거나 모델이 `embedding_model` 과 다를 때의 동작은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)과 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
-- 지금 기본 설정과는 승인 2단계의 같은 버전 판정과 「다시 승인 필요」 표시([화면과 API](CLE-SOP-BOOK-UI.md#승인-대화상자))만 설정 ID · 모델 ID 로 견준다.
+개념 · 진입 절차 · 안내 문서 임베딩의 대상 · 글 · 저장 위치는 [저장 구조 「임베딩 저장」](CLE-SOP-BOOK-DATA.md#임베딩-저장)에 있다.
 
 ## 생애
 
@@ -140,8 +96,8 @@ flowchart LR
 2. 최신 승인 버전이 그 revision 을 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 새 버전을 만들지 않고 그 승인 버전을 돌려준다. 같은 요청을 두 번 보내도 버전은 하나다.
 3. [승인 검증](CLE-SOP-BOOK-CHECK.md)의 모든 항목을 돌린다. 오류가 하나라도 있으면 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과를 돌려주고 아무것도 저장하지 않는다.
 4. 상속을 풀어 컴파일하고 「해당 없음」 개념을 더한다.
-5. 워크스페이스 기본 임베딩 설정으로 개념 · 진입 절차 · 안내 문서의 임베딩을 계산한다([임베딩 저장](#임베딩-저장)). 설정이 없으면 404 `MODEL_CONFIG_NOT_FOUND` 로 거절한다. 임베딩 호출이 하나라도 실패하면 502 `PROCEDURE_BOOK_EMBEDDING_FAILED` 로 거절한다. 두 경우 모두 아무것도 저장하지 않는다. 이 계산은 절차집 행을 잠그기 전에 한다. 외부 호출 동안 다른 저장을 막지 않기 위해서다.
-6. 절차집 행을 잠그고 revision 을 다시 견준다. 그 사이 초안이 바뀌었으면 409 다. 최신 승인 버전이 그 사이 같은 revision 과 같은 임베딩 설정 · 모델로 생겼으면 그 버전을 돌려준다. 둘 다 아니면 다음 번호의 승인 버전 행([`procedure_book_version`](#procedure_book_version))을 저장한다. 경고는 승인을 막지 않는다.
+5. 워크스페이스 기본 임베딩 설정으로 개념 · 진입 절차 · 안내 문서의 임베딩을 계산한다([임베딩 저장](CLE-SOP-BOOK-DATA.md#임베딩-저장)). 설정이 없으면 404 `MODEL_CONFIG_NOT_FOUND` 로 거절한다. 임베딩 호출이 하나라도 실패하면 502 `PROCEDURE_BOOK_EMBEDDING_FAILED` 로 거절한다. 두 경우 모두 아무것도 저장하지 않는다. 이 계산은 절차집 행을 잠그기 전에 한다. 외부 호출 동안 다른 저장을 막지 않기 위해서다.
+6. 절차집 행을 잠그고 revision 을 다시 견준다. 그 사이 초안이 바뀌었으면 409 다. 최신 승인 버전이 그 사이 같은 revision 과 같은 임베딩 설정 · 모델로 생겼으면 그 버전을 돌려준다. 둘 다 아니면 다음 번호의 승인 버전 행([`procedure_book_version`](CLE-SOP-BOOK-DATA.md#procedure_book_version))을 저장한다. 경고는 승인을 막지 않는다.
 
 ### 실행이 읽는 버전
 
@@ -169,10 +125,6 @@ flowchart LR
 - 노드에는 그 쇼핑몰의 Cafe24 연결을 고른다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
 - 템플릿 정의는 서버 TS 모듈이다. 모듈을 읽을 때 정의를 정규화하고 구조가 틀리면 예외를 내서 서버가 틀린 템플릿으로 뜨지 않는다.
 - 계약과 operation 의 대응, 목록과 화면은 [화면과 API 「템플릿」](CLE-SOP-BOOK-UI.md#템플릿)이 정한다.
-
-## 남은 결정
-
-- 임베딩을 승인 때 계산해 임베딩 설정 ID 와 함께 승인 버전에 저장하는 방식. 사람 확인 필요. 이 문서는 이 방식으로 적었다(Rationale 「개념 · 안내 문서 임베딩은 승인 때 계산해 버전에 둔다」).
 
 ## 요구사항
 
@@ -216,26 +168,31 @@ flowchart LR
 - REQ-SOPBOOK-038 WHEN 안내 문서의 제목 · 빈 줄 · 본문을 이은 글이 3,000자를 넘으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막고 그 글을 잘라 임베딩하지 않는다.
 - REQ-SOPBOOK-039 WHEN action · 조회 단계 · 결과 확인 조회 · 클래스 `verifyTool` 이 `returns: guides` 계약을 가리키면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
 - REQ-SOPBOOK-040 WHEN Cafe24 · MakeShop 바인딩에서 배열 · 객체 종류 입력에 JSON 배열 · 객체가 아닌 값을 적거나 스칼라 입력에 JSON 배열 · 객체를 적거나 그 JSON 값의 잎 값이 올바른 값 식이 아니면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
+- REQ-SOPBOOK-041 WHEN 멤버가 절차집 상세나 옛 버전 보기의 「그래프」 탭을 열면 THE SYSTEM SHALL 그 화면의 정의(상세는 저장하지 않은 변경 포함)의 클래스 · 인스턴스 · 절차를 종류별 구역에 자동으로 배치하고 다음 절차 · 상속 · 업무 거절 이동 · 상위 클래스 · 관계 간선을 서로 구분해 그리며 노드 위치는 저장하지 않는다.
+- REQ-SOPBOOK-042 WHEN 그래프에서 노드를 고르면 THE SYSTEM SHALL 그 노드와 바로 이어진 노드 · 간선을 강조하고 옆 패널에 그 항목의 폼을 편집자 이상의 초안 편집에서는 고칠 수 있게, 뷰어와 옛 버전 보기에서는 읽기 전용으로 보여 준다.
+- REQ-SOPBOOK-043 WHEN 그래프에서 중심 노드와 단계 수(1 · 2 · 3)를 고르면 THE SYSTEM SHALL 간선 방향과 상관없이 중심 노드에서 그 수 이하의 간선으로 닿는 노드와 그 노드들 사이의 간선만 그린다.
+- REQ-SOPBOOK-044 WHEN 편집자 이상이 그래프에서 두 노드를 이으면 THE SYSTEM SHALL 두 노드의 종류에 맞는 간선 종류만 고르게 하고 고른 종류에 따라 편집 상태의 `next` · `extends` · `failure.onBusiness` · `parent` · `ontology.edges` 를 바꾸며 「저장」 전에는 초안을 바꾸지 않는다.
+- REQ-SOPBOOK-045 WHEN 편집자 이상이 그래프에서 간선을 지우면 THE SYSTEM SHALL 그 간선에 해당하는 값 하나만 편집 상태에서 지우고 조상 절차에서 물려받은 다음 절차 간선은 지우지 못하게 한다.
+- REQ-SOPBOOK-046 WHEN 편집자 이상이 그래프에서 클래스 · 인스턴스 · 절차 노드를 더하거나 지우면 THE SYSTEM SHALL 더할 때는 폼의 「추가」와 같은 기본값을 쓰고, 지울 때는 그 ID 를 가리키는 필드 수를 보여 확인을 받은 뒤 그 항목만 지우고 가리키던 값은 남긴다.
 
 ## 하위 문서
 
 | 문서 | 내용 | 맡는 요구사항 |
 | --- | --- | --- |
+| [절차집 — 저장 구조](CLE-SOP-BOOK-DATA.md) | `procedure_book` · `procedure_book_version` 테이블, 승인 때 계산하는 개념 · 진입 절차 · 안내 문서 임베딩 | REQ-SOPBOOK-014, 016 |
 | [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md) | 개념 체계 · 절차 · 도구 계약 · 바인딩 · 안내 문서의 형식, 상속, YAML 가져오기 · 내보내기, agent-demo 형식 변환 | REQ-SOPBOOK-007 ~ 009, 011, 040 |
 | [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) | 정의 검사 · 바인딩 검사 항목과 결과 형식 | REQ-SOPBOOK-010, 012, 013, 017 ~ 024, 036, 038 ~ 040 |
-| [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면, REST API, 에러 코드 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035 |
+| [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 절차 그래프 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면, REST API, 에러 코드 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035, 041 ~ 046 |
 
-나머지 요구사항(001, 005, 006, 014 ~ 016, 025 ~ 028, 037)은 이 문서가 맡는다.
+절차 그래프 요구사항(041 ~ 046)은 화면과 API 의 하위 문서 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)가 자세히 적는다. 나머지 요구사항(001, 005, 006, 015, 025 ~ 028, 037)은 이 문서가 맡는다.
 
 ## 구현 위치
 
-- `codebase/backend/migrations/V159__procedure_book.sql`: `procedure_book` · `procedure_book_version` 테이블
 - `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티와 저장 API(만들기 · 템플릿으로 만들기 · 조회 · 초안 저장 · 가져오기 · 내보내기 · 버전 조회 · 버전 불러오기 · 사용처 · 삭제 · 승인 검증 요청 · 승인)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts`: 승인 검증 요청과 승인(「승인」 1~6단계)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts`: 저장 응답 · 검증 요청 · 승인이 함께 쓰는 승인 검증(정의 검사 + 바인딩 검사)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-port.ts`: SOP 에이전트 노드가 쓰는 절차집 포트. 최신 승인 버전의 컴파일 결과와 벡터를 버전 ID 로 캐시한다(REQ-SOPBOOK-025)
 - `codebase/backend/src/modules/sop/templates/**`: 템플릿 정의(`cafe24-cs-standard.ts`) · 목록과 찾기(`procedure-book-templates.ts`, 복사본을 준다) · 목록 API(`procedure-book-templates.controller.ts`)
-- `codebase/backend/src/modules/sop/book/procedure-book-approval-inputs.ts`: 임베딩할 글 · 서비스 유형 · 벡터 검사(「임베딩 저장」)
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수
 - `codebase/backend/test/procedure-book.e2e-spec.ts`: 저장 API e2e
@@ -291,45 +248,6 @@ flowchart LR
 - 분류 후보에 늘 빠져나갈 자리가 있어야 LLM 이 맞지 않는 개념을 억지로 고르지 않는다. 작성자에게 맡기면 빠뜨린 절차집에서만 잘못 분류된다.
 - agent-demo 도 이 후보를 정의 묶음 밖의 상수로 둔다.
 
-### 승인 버전에 정의 원본과 컴파일 결과를 함께 둔다
-
-결정일: 2026-12-03
-
-- 컴파일은 승인 때 한 번 한다. 턴마다 상속을 다시 풀지 않는다.
-- 내보내기와 불러오기는 상속을 풀기 전 모양으로 돌아와야 해서 원본도 둔다. agent-demo 도 승인한 원본 모델을 스냅샷에 둔다.
-- `services` 를 따로 두면 노드 설정 화면이 버전 전체를 읽지 않고 연결 칸을 그린다.
-
-### 개념 · 안내 문서 임베딩은 승인 때 계산해 버전에 둔다
-
-결정일: 2026-12-03
-
-진입 절차 임베딩도 같은 설정으로 함께 계산한다. 사람 확인 전이다(「남은 결정」).
-
-- SOP 골든셋 재생은 같은 승인 버전이면 같은 후보와 같은 검색 결과를 내야 한다. 벡터가 버전에 있으면 재생이 문서 쪽 임베딩을 다시 부르지 않는다.
-- 승인한 것만 실행한다. 턴 처리나 도구 실행기가 문서 쪽 임베딩을 그때그때 계산하면 임베딩 모델이 바뀔 때 승인 없이 분류와 검색이 달라진다.
-- 모든 대상을 한 설정으로 계산하면 다시 승인할지를 설정 ID · 모델 한 쌍으로 판정한다.
-- 턴은 고객 발화와 검색어만 임베딩한다. 개념 · 절차 · 문서 수만큼 임베딩을 부르지 않는다.
-- 진입 절차의 임베딩할 글은 agent-demo 의 절차 선택과 같은 `label` 과 `semanticCondition` 이다.
-- 발화와 검색어를 버전과 다른 설정으로 임베딩하면 다른 모델의 벡터와 견주게 되어 후보와 검색 결과가 틀린다.
-- 설정이 없을 때의 404 `MODEL_CONFIG_NOT_FOUND` 는 워크스페이스 기본 임베딩 설정을 찾는 다른 경로와 같은 코드다([에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증)). 호출 실패는 외부 제공자의 실패라 502 다([응답 규약](../CLE-API/CLE-API-CONV-RESP.md)).
-- 기각: 턴 처리가 처음 쓸 때 계산해 캐시하는 안. 위 첫째 · 둘째 이유로 받지 않는다.
-- 기각: 안내 문서 임베딩만 도구 실행기가 처음 검색할 때 (버전 ID, 임베딩 모델) 단위로 만들어 다시 쓰는 안. 도구 실행기 초안이 처음 적은 방식이다. 첫 검색 때 문서 수만큼 임베딩을 부르는 동안 고객이 기다리고 그 호출이 실패하면 승인한 버전이 검색하지 못한다.
-- 기각: 워크스페이스 임베딩 설정이 바뀌면 서버가 모든 승인 버전을 다시 계산하는 안. 승인한 사람이 모르는 사이 분류와 검색이 바뀐다. 다시 승인하면 새 버전으로 남는다.
-- 기각: 실행 때 지금 기본 설정과 견줘 다르면 임베딩을 쓰지 않는 안. 이 문서의 앞 초안이 그 판단을 턴 처리와 검색에 맡겼다. 기본 설정을 바꾸기만 해도 승인한 모든 버전의 후보 추리기와 검색이 멈춘다.
-- 기각: 임베딩 설정이 없으면 벡터 없이 승인하는 안. 그 버전으로는 분류 후보를 고르지 못하고 안내 문서를 찾지 못한다.
-
-### 안내 문서는 3,000자를 넘으면 승인하지 않는다
-
-결정일: 2026-12-03
-
-- 문서 하나가 검색 한 단위다. 잘라서 임베딩하면 뒷부분은 검색에 걸리지 않는다. 그런데 응답에는 문서 전체가 들어가서 운영자는 어느 부분이 검색되지 않는지 알 수 없다.
-- 승인 검증은 임베딩 모델을 부르지 않고 결과가 결정적이어야 한다. 그래서 모델마다 다른 토큰 한도 대신 글자 수 하나로 정한다.
-- 3,000자는 지식 저장소 기본 청크 크기와 같다. 그 크기는 추정 1,000 토큰이고 추정은 글자 수를 3으로 나눈 값이다([문서 임베딩](../CLE-KB/CLE-KB-EMBED.md)). 지식 저장소가 기본 설정으로 이미 이 크기의 임베딩을 부르므로 새 한도를 따로 재지 않았다.
-- 글자 수 추정은 실제 토큰 수와 다르다. 모델의 실제 한도가 더 작아 호출이 실패하면 승인은 502 로 끝나고 버전은 생기지 않는다. 잘린 벡터가 조용히 저장되지는 않는다.
-- 본문이 2,000자를 넘을 때 내는 `guide-long` 경고는 검색 품질을 위한 것이다. 이 한도와 따로 둔다.
-- 기각: 긴 문서를 조각으로 나눠 조각마다 임베딩하는 안. 검색 결과가 문서가 아니라 조각이 되어 문서 하나를 검색 한 단위로 쓰는 agent-demo 방식과 갈린다. 지식 저장소 연결(2단계)에서 다시 본다.
-- 기각: 모델 한도까지 잘라 임베딩하는 안. 위 첫째 이유로 받지 않는다.
-
 ### 1단계 템플릿은 Cafe24 쇼핑몰 CS 절차집이다
 
 결정일: 2026-12-04
@@ -356,3 +274,10 @@ flowchart LR
 
 - 백엔드 실행 이미지에는 빌드 결과(`dist`)만 들어간다.
 - 기각: 저장소의 YAML 파일을 서버가 읽는 안. 빌드에 파일 복사 단계를 더해야 한다.
+
+### 저장 구조는 하위 문서로 나눈다
+
+결정일: 2026-12-14
+
+- 절차 그래프 요구사항(041 ~ 046)을 더하면 본문이 20,000자 한도를 넘는다. 승인된 요구사항 줄은 옮기지 않으므로 한 주제로 떼어 낼 수 있는 테이블 정의 · 임베딩 저장과 그 Rationale 을 [저장 구조](CLE-SOP-BOOK-DATA.md)로 옮겼다.
+- 다른 문서가 가리키는 앵커(저장 구조 · `procedure_book_version` · 임베딩 저장)는 같은 제목의 짧은 절로 남겼다.
