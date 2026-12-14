@@ -80,7 +80,7 @@ describe('SOP 에러 재시도 가능 여부', () => {
     ['rate_limit', 'LLM_RATE_LIMIT', true],
     ['unavailable', 'LLM_CALL_FAILED', true],
     ['timeout', 'LLM_CALL_FAILED', true],
-    ['empty_reply', 'LLM_RESPONSE_INVALID', true],
+    ['empty_reply', 'LLM_RESPONSE_INVALID', false],
     ['quota', 'LLM_CALL_FAILED', false],
     ['auth', 'LLM_CALL_FAILED', false],
     ['invalid_request', 'LLM_CALL_FAILED', false],

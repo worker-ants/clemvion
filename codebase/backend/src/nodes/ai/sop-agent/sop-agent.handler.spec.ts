@@ -1353,7 +1353,7 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
   /** runner 가 LLM 에러로 끝낸 턴. 상태는 턴 전 상태 그대로다(sop-run-turn `finishError`). */
   function failWithLlmError(
     runtime: jest.Mocked<SopNodeRuntimePort>,
-    kind: 'rate_limit' | 'auth' | 'timeout',
+    kind: 'rate_limit' | 'auth' | 'timeout' | 'empty_reply',
     before: SopRunnerState,
   ): void {
     runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
@@ -1590,24 +1590,31 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
     );
   });
 
-  it('재시도할 수 없는 LLM 에러는 _retryState 를 싣지 않는다', async () => {
-    const { runtime, handler, state } = await afterOneTurn();
-    failWithLlmError(runtime, 'auth', readSopCheckpoint(state)!.state);
+  // 빈 응답은 어댑터가 이미 다시 물었다. AI 에이전트 노드와 같이 LLM_RESPONSE_INVALID 를 재시도할 수 없게 낸다.
+  it.each([
+    ['auth', 'LLM_CALL_FAILED'],
+    ['empty_reply', 'LLM_RESPONSE_INVALID'],
+  ] as const)(
+    '재시도할 수 없는 LLM 에러(%s)는 _retryState 를 싣지 않는다',
+    async (kind, code) => {
+      const { runtime, handler, state } = await afterOneTurn();
+      failWithLlmError(runtime, kind, readSopCheckpoint(state)!.state);
 
-    const { err, turn } = await turnErrorOf(
-      handler.processMultiTurnMessage('x', state, { source: 'ai_message' }),
-    );
+      const { err, turn } = await turnErrorOf(
+        handler.processMultiTurnMessage('x', state, { source: 'ai_message' }),
+      );
 
-    expect(err.code).toBe('LLM_CALL_FAILED');
-    expect(turn.output._retryState).toBeUndefined();
-    expect(
-      (
-        (turn.output.output as Record<string, unknown>).error as {
-          details: Record<string, unknown>;
-        }
-      ).details,
-    ).toEqual({ llmErrorClass: 'auth', retryable: false });
-  });
+      expect(err.code).toBe(code);
+      expect(turn.output._retryState).toBeUndefined();
+      expect(
+        (
+          (turn.output.output as Record<string, unknown>).error as {
+            details: Record<string, unknown>;
+          }
+        ).details,
+      ).toEqual({ llmErrorClass: kind, retryable: false });
+    },
+  );
 
   it('LLM 에러 턴은 고객 입력과 고정 안내를 대화 스레드에 쌓는다', async () => {
     const threadService = {

@@ -22,7 +22,10 @@ export class SopNodeError extends Error {
   }
 }
 
-/** LLM 에러 분류마다의 코드와 재시도 가능 여부 */
+/**
+ * LLM 에러 분류마다의 코드와 재시도 가능 여부. 같은 코드는 AI 에이전트 노드와 같은 값이다. 빈 응답은 어댑터가 이미
+ * 다시 물었으므로 노드 재시도 대상이 아니다([SOP 턴 처리 — LLM 연산 「Rationale」](CLE-SOP-TURN-LLM#rationale)).
+ */
 const LLM_ERROR_TABLE: Record<
   SopLlmErrorKind,
   { code: string; retryable: boolean }
@@ -30,7 +33,7 @@ const LLM_ERROR_TABLE: Record<
   rate_limit: { code: ErrorCode.LLM_RATE_LIMIT, retryable: true },
   unavailable: { code: ErrorCode.LLM_CALL_FAILED, retryable: true },
   timeout: { code: ErrorCode.LLM_CALL_FAILED, retryable: true },
-  empty_reply: { code: ErrorCode.LLM_RESPONSE_INVALID, retryable: true },
+  empty_reply: { code: ErrorCode.LLM_RESPONSE_INVALID, retryable: false },
   quota: { code: ErrorCode.LLM_CALL_FAILED, retryable: false },
   auth: { code: ErrorCode.LLM_CALL_FAILED, retryable: false },
   invalid_request: { code: ErrorCode.LLM_CALL_FAILED, retryable: false },
