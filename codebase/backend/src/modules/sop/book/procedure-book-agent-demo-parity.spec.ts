@@ -213,4 +213,14 @@ describe('agent-demo builder 결과와 같은 정의 검사', () => {
     ).toEqual([...fromBuilder, ...clemvionOnly]);
     expect(result).toMatchObject({ ok: true, errorCount: 0, warningCount: 5 });
   });
+
+  // 작성 재료 예약어 `conversation` 이 같은 이름의 값을 가리지 않는다(CLE-T-JGYZER). 위 전체 비교도 막지만 의도를 따로 적는다.
+  it('작성 재료의 conversation 항목이 같은 이름의 값을 가리지 않는다', () => {
+    const { definition } = loadFixtures();
+    expect(
+      checkProcedureBookDefinition(definition).issues.filter(
+        (issue) => issue.code === 'compose-conversation-shadows-need',
+      ),
+    ).toEqual([]);
+  });
 });

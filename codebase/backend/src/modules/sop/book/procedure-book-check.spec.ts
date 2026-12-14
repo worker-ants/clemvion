@@ -1576,6 +1576,118 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
   });
 });
 
+// 근거: NERV `CLE-SOP-BOOK-CHECK-DEFINITION` 「경고」, `CLE-SOP-BOOK-SCHEMA` 「필요한 값」(이름이 `conversation` 인 값은
+// `collected.conversation` 으로 적는다).
+describe('checkProcedureBookDefinition — 작성 재료 예약어가 값을 가린다', () => {
+  const text = (
+    acquire: ProcedureBookProcedure['needs'][string]['acquire'],
+    from?: string[],
+  ): ProcedureBookProcedure['needs'][string] => ({
+    type: { kind: 'string' },
+    required: true,
+    grounding: 'loose',
+    acquire,
+    ...(from === undefined ? {} : { compose: { from, maxLength: 100 } }),
+  });
+  const shadows = (result: ProcedureBookCheckResult) =>
+    result.issues.filter(
+      (issue) => issue.code === 'compose-conversation-shadows-need',
+    );
+
+  it('compose-conversation-shadows-need: 이름이 conversation 인 필요한 값이 있으면 접두 없는 conversation 항목에 경고한다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].needs = {
+        conversation: text(['extract']),
+        메모: text(
+          ['compose'],
+          ['conversation', 'collected.conversation', 'conversation'],
+        ),
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'compose-conversation-shadows-need',
+        'procedure',
+        'followup',
+        'needs.메모.compose.from[0]',
+      ),
+      only(
+        'warning',
+        'compose-conversation-shadows-need',
+        'procedure',
+        'followup',
+        'needs.메모.compose.from[2]',
+      ),
+    ]);
+    expect(shadows(result)[0].message).toContain('collected.conversation');
+    expect(shadows(result)[0].message).toContain('needs.메모.compose.from[0]');
+  });
+
+  it('compose-conversation-shadows-need: 이름이 conversation 인 앞 절차 출력도 가린다', () => {
+    const result = checkWith((d) => {
+      d.procedures[0].outputs = { conversation: 'result' };
+      d.procedures[1].needs = { 메모: text(['compose'], ['conversation']) };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'warning',
+        'compose-conversation-shadows-need',
+        'procedure',
+        'followup',
+        'needs.메모.compose.from[0]',
+      ),
+    ]);
+  });
+
+  it('compose-conversation-shadows-need: 같은 이름의 값이 없거나 그 값 자신의 작성 재료면 걸지 않는다', () => {
+    const withoutValue = checkWith((d) => {
+      d.procedures[1].needs = {
+        메모: text(['compose'], ['conversation']),
+      };
+    });
+    expect(withoutValue.issues).toEqual([]);
+    const selfMaterial = checkWith((d) => {
+      d.procedures[1].needs = {
+        conversation: text(['compose'], ['conversation']),
+      };
+    });
+    expect(selfMaterial.issues).toEqual([]);
+  });
+
+  it('compose-conversation-shadows-need: 상속받은 작성 재료는 path 를 싣지 않고, 이 절차에 적은 작성 재료는 path 를 싣는다', () => {
+    const result = checkWith((d) => {
+      d.procedures.push(
+        {
+          ...d.procedures[1],
+          id: 'base',
+          needs: {
+            conversation: text(['extract']),
+            메모: text(['compose'], ['conversation']),
+          },
+        },
+        { ...d.procedures[1], id: 'child', extends: 'base', entry: true },
+        {
+          ...d.procedures[1],
+          id: 'own',
+          extends: 'base',
+          entry: true,
+          needs: { 요약: text(['compose'], ['conversation']) },
+        },
+      );
+    });
+    const found = shadows(result);
+    expect(found.map(({ target, path }) => ({ target, path }))).toEqual([
+      { target: 'base', path: 'needs.메모.compose.from[0]' },
+      { target: 'child', path: undefined },
+      { target: 'own', path: undefined },
+      { target: 'own', path: 'needs.요약.compose.from[0]' },
+    ]);
+    expect(found[1].message).toContain("상속: 'base'");
+    expect(found[3].message).not.toContain('상속');
+  });
+});
+
 describe('checkProcedureBookDefinition — 개념', () => {
   it('concept-to-non-entry: 개념에서 시작할 수 없는 절차로 가는 탐색 관계', () => {
     const result = checkWith((d) => {

@@ -64,6 +64,7 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS = [
   'condition-unknown-field',
   'escalate-unknown-field',
   'compose-unknown-source',
+  'compose-conversation-shadows-need',
   'unfillable-need',
   'unreachable-procedure',
   'concept-to-non-entry',
