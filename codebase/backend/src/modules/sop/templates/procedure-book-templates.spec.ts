@@ -68,6 +68,18 @@ describe('cafe24-cs-standard', () => {
     ).toEqual([]);
   });
 
+  // 작성 재료 예약어 `conversation` 이 같은 이름의 값을 가리지 않는다(CLE-T-JGYZER).
+  it('has no value that the compose.from conversation item hides', () => {
+    const result = checkProcedureBook(template.definition, {
+      operations: createBindingOperationLookup(),
+    });
+    expect(
+      result.issues.filter(
+        (issue) => issue.code === 'compose-conversation-shadows-need',
+      ),
+    ).toEqual([]);
+  });
+
   // 「계약과 operation」 표가 정본이다. 계약 ID 는 agent-demo 도구 카탈로그의 ID 이고 주문 품목만 새 ID 다.
   it.each([
     ['orders.listByCustomer', 'read', 'owner', 'order_list'],

@@ -8,6 +8,7 @@ import {
 import type { CheckTarget } from './procedure-book-check-issues';
 import {
   COLLECTED_VARIABLE_PREFIX,
+  COMPOSE_CONVERSATION_SOURCE,
   composeSourceValueName,
   PRINCIPAL_VARIABLE,
   procedureBookConditionFields,
@@ -225,9 +226,14 @@ function checkFieldReferences(
   }
   for (const [name, need] of Object.entries(procedure.needs)) {
     const origin = needOrigin(ctx, entry, name);
+    // 예약어 `conversation` 은 대화 기록이라 같은 이름의 값을 가린다. 그 값 자신의 작성 재료는 대화 기록으로 읽는다.
+    const shadowsValue =
+      name !== COMPOSE_CONVERSATION_SOURCE &&
+      collected(COMPOSE_CONVERSATION_SOURCE);
     (need.compose?.from ?? []).forEach((source, index) => {
       const valueName = composeSourceValueName(source);
-      if (valueName === null || collected(valueName)) return;
+      const shadowed = valueName === null && shadowsValue;
+      if (!shadowed && (valueName === null || collected(valueName))) return;
       const path = formatDefinitionPath([
         'needs',
         name,
@@ -235,13 +241,22 @@ function checkFieldReferences(
         'from',
         index,
       ]);
+      const where = origin === undefined ? path : `${path}, 상속: '${origin}'`;
+      const issuePath = origin === undefined ? path : undefined;
+      if (shadowed) {
+        ctx.issues.warning(
+          'compose-conversation-shadows-need',
+          at,
+          `작성 재료 항목 '${COMPOSE_CONVERSATION_SOURCE}' 은 대화 기록이라 이름이 ${COMPOSE_CONVERSATION_SOURCE} 인 값이 재료에 들어가지 않습니다. 그 값을 재료로 쓰려면 '${COLLECTED_VARIABLE_PREFIX}${COMPOSE_CONVERSATION_SOURCE}' 으로 적으세요 (${where})`,
+          issuePath,
+        );
+        return;
+      }
       ctx.issues.warning(
         'compose-unknown-source',
         at,
-        `작성 재료 항목이 대화 기록(conversation)도 아니고 필요한 값 · 앞 절차 출력에도 없어서 재료에서 빠집니다 ('${source}', ${
-          origin === undefined ? path : `${path}, 상속: '${origin}'`
-        })`,
-        origin === undefined ? path : undefined,
+        `작성 재료 항목이 대화 기록(conversation)도 아니고 필요한 값 · 앞 절차 출력에도 없어서 재료에서 빠집니다 ('${source}', ${where})`,
+        issuePath,
       );
     });
   }

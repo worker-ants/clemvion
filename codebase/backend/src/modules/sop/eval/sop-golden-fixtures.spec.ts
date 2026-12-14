@@ -296,6 +296,18 @@ describe('SOP 골든셋 픽스처 절차집', () => {
     );
   });
 
+  // 작성 재료 예약어 `conversation` 이 같은 이름의 값을 가리지 않는다(CLE-T-JGYZER).
+  it('작성 재료의 conversation 항목이 같은 이름의 값을 가리지 않는다', () => {
+    const result = checkProcedureBook(importGoldenBook(), {
+      operations: { describe: () => null },
+    });
+    expect(
+      result.issues.filter(
+        (issue) => issue.code === 'compose-conversation-shadows-need',
+      ),
+    ).toEqual([]);
+  });
+
   it('바인딩 · 목록 선택 단계의 행 경로 · 승인자 역할 이름만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
     const book = importGoldenBook();
     const agentDemo = importProcedureBookYaml(
