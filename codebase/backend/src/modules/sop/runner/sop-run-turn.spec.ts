@@ -1949,6 +1949,47 @@ describe('runTurn — retryAfterMs 대기', () => {
     expect(env.ports.tools.callsTo('orders.get')).toHaveLength(2);
   });
 
+  it('다시 부르는 턴도 매 시도의 검증 시간을 verify 단계에 쌓고 시도 횟수를 늘린다', async () => {
+    const env = retrying();
+    env.ports.tools.handlers['orders.get'] = (_call, attempt) =>
+      attempt === 1
+        ? toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 20 })
+        : toolOk({ status: '배송중' });
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(
+      eventsOf(result, 'tool_call').map((event) => event.data.attempt),
+    ).toEqual([1, 2]);
+    const { stages } = eventsOf(result, 'turn_end')[0].data.timings as {
+      stages: Record<string, number>;
+    };
+    expect(stages.verify).toBeGreaterThan(0);
+  });
+
+  it('재시도를 다 써서 넘긴 턴에도 verify 단계 시간이 남는다', async () => {
+    const env = retrying();
+    env.ports.tools.handlers['orders.get'] = () =>
+      toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 5 });
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(result.handoff).toMatchObject({ reason: 'tool_failed' });
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(2);
+    const { stages } = eventsOf(result, 'turn_end')[0].data.timings as {
+      stages: Record<string, number>;
+    };
+    expect(stages.verify).toBeGreaterThan(0);
+  });
+
   it('대기 중에 취소되면 기다리지 않고 SopTurnAbortedError 로 멈춘다', async () => {
     const env = retrying();
     const controller = new AbortController();
@@ -2276,6 +2317,34 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
       expect(eventsOf(second, 'unmatched')).toEqual([]);
     });
 
+    it('선택지 글 답을 분류하지 못하면 답으로 보지 않아 claimed 여도 concept unmatched 를 남긴다(대조)', async () => {
+      const env = setup();
+      env.ports.llm.classifyBy.procedure = () => ({
+        primary: 'ASK',
+        others: [],
+      });
+      env.ports.llm.classifyBy.choice_answer = () => ({
+        primary: null,
+        others: [],
+      });
+      const first = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('교환이나 반품 하고 싶어요'),
+      );
+
+      const second = await turn(env, first.state, message('두 번째 걸로요'));
+
+      // claimed 는 선택을 기다리던 요청 건이 메시지를 읽었다는 표시일 뿐이고 답으로 받았다는 뜻이 아니다.
+      expect(eventsOf(second, 'concept')[0].data).toMatchObject({
+        primary: null,
+        claimed: true,
+      });
+      expect(eventsOf(second, 'unmatched').map((event) => event.data)).toEqual([
+        { kind: 'concept' },
+      ]);
+    });
+
     it('개념은 정했지만 맞는 절차가 없어 되물었으면 그 요청 건으로 procedure 를 남긴다', async () => {
       const env = setup();
       env.ports.llm.classifyBy.procedure = () => ({
@@ -2300,6 +2369,44 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
         'reply',
         'turn_end',
       ]);
+    });
+
+    describe('호출 한도로 턴이 끊긴 경우', () => {
+      /** 주문번호를 되묻는 중에 개념이 「해당 없음」인 답이 온다. 값을 뽑는 호출이 한도에 걸리면 처리가 끊긴다. */
+      const answerWhileAsking = async (env: Setup) => {
+        const first = await turn(
+          env,
+          createInitialSopRunnerState(),
+          message('주문 조회해 주세요'),
+        );
+        expect(first.outcome).toBe('asking');
+        env.limits = { maxLlmCallsPerTurn: 1 };
+        return turn(env, first.state, message('A100'));
+      };
+
+      it('처리가 끊기면 누가 메시지를 받았는지 알 수 없어 남기지 않는다', async () => {
+        const result = await answerWhileAsking(setup());
+
+        expect(result.handoff).toMatchObject({ reason: 'limit' });
+        expect(eventsOf(result, 'concept')[0].data).toMatchObject({
+          primary: null,
+        });
+        expect(eventsOf(result, 'unmatched')).toEqual([]);
+      });
+
+      it('한도에 닿지 않고 같은 답으로 끝나면 되묻던 요청 건이 받은 것이라 남기지 않는다(대조)', async () => {
+        const env = setup();
+        const first = await turn(
+          env,
+          createInitialSopRunnerState(),
+          message('주문 조회해 주세요'),
+        );
+
+        const second = await turn(env, first.state, message('A100'));
+
+        expect(second.handoff).toBeNull();
+        expect(eventsOf(second, 'unmatched')).toEqual([]);
+      });
     });
 
     it('확인 카드 응답 턴에는 남기지 않는다', async () => {

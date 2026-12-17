@@ -9,6 +9,7 @@ import type {
   ProcedureBookTool,
 } from '../book';
 import type { SopTraceLlmData } from '../trace/sop-trace-event.types';
+import type { SopRouteResult } from './sop-select';
 import type { SopConditionInput } from './sop-condition';
 import type {
   SopBookVersion,
@@ -147,13 +148,13 @@ export interface SopCaseTurnState {
   heardMessage: boolean;
 }
 
-/** 이 턴 메시지의 개념 라우팅 결과. 턴 끝의 받지 못한 발화 판정(`recordUnmatched`)이 쓴다. */
-export interface SopMessageRoute {
-  /** 개념 분류가 「해당 없음」이다. 임베딩으로 추리지 못한 메시지는 넣지 않는다. */
-  conceptNone: boolean;
-  /** 개념 라우팅으로 메시지를 받은 요청 건. 대기열에 넣은 요청 건도 들어간다. */
+/**
+ * 이 턴 메시지의 개념 라우팅 결과. 턴 끝의 받지 못한 발화 판정(`recordUnmatched`)이 쓴다.
+ * 필드의 뜻은 `SopRouteResult` 의 같은 이름 필드와 같다. `routed` 는 판정에서 찾기 쉽게 집합으로 둔다.
+ */
+export type SopMessageRoute = Pick<SopRouteResult, 'conceptNone'> & {
   routed: ReadonlySet<string>;
-}
+};
 
 /**
  * `llm` 이벤트의 data. 어댑터 메타에서 CLE-SOP-EVAL-TRACE 「LLM 호출」이 정한 필드만 골라 싣는다.

@@ -84,10 +84,13 @@ export interface SopTraceVersionData {
   cases: { caseId: string; rules?: SopTraceVersionRule[] }[];
 }
 
+/** 임베딩으로 추리지 못한 이유. `concept.narrowFailed` · `candidates.narrowFailed` 가 같이 쓴다. */
+export type SopTraceNarrowFailure = 'embedding_mismatch' | 'embedding_failed';
+
 export interface SopTraceConceptData {
   shortlist?: string[];
   narrowed?: { from: number; to: number };
-  narrowFailed?: 'embedding_mismatch' | 'embedding_failed';
+  narrowFailed?: SopTraceNarrowFailure;
   primary: string | null;
   others?: { conceptId: string; dependsOn?: string | null }[];
   routed: 'new_case' | 'existing_case' | 'pending' | 'none';
@@ -107,7 +110,7 @@ export interface SopTraceCandidatesData {
   selected: string | null;
   method: 'single' | 'classify' | 'resolved' | 'ask_user' | 'declined' | 'none';
   /** 진입 절차를 임베딩으로 추리지 못한 이유. 이때 `method` 는 `none` 이다. */
-  narrowFailed?: 'embedding_mismatch' | 'embedding_failed';
+  narrowFailed?: SopTraceNarrowFailure;
 }
 
 export interface SopTraceDeclinedData {

@@ -11,7 +11,7 @@ import {
 } from '../book';
 import type {
   SopTraceCandidatesData,
-  SopTraceConceptData,
+  SopTraceNarrowFailure,
 } from '../trace/sop-trace-event.types';
 import { acquireNeeds } from './sop-acquire';
 import { isInProgress, isLive, setStatus } from './sop-case-state';
@@ -1085,7 +1085,7 @@ function traceCandidates(
 }
 
 /** 임베딩으로 추리지 못한 이유. `concept.narrowFailed` · `candidates.narrowFailed` 에 싣는다. */
-type SopNarrowFailure = NonNullable<SopTraceConceptData['narrowFailed']>;
+type SopNarrowFailure = SopTraceNarrowFailure;
 type SopNarrowResult =
   { ok: true; ids: string[] } | { ok: false; code: SopNarrowFailure };
 

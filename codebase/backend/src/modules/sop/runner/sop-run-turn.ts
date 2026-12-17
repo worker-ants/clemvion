@@ -130,18 +130,18 @@ export async function runTurn(
   const touched = new Set<string>();
   let handoff: SopHandoffResult | null = null;
   let userEnded = false;
-  // 한도로 처리가 끊기지 않고 끝났는가. 끊긴 턴은 누가 메시지를 받았는지 알 수 없어 받지 못한 발화를 남기지 않는다.
-  let processed = false;
+  // 한도로 처리가 끊기지 않고 끝났는가(`finishedWithinLimits`). 끊긴 턴은 누가 메시지를 받았는지 알 수 없어 받지 못한 발화를 남기지 않는다.
+  let finishedWithinLimits = false;
   let replyText: string;
   let outcome: SopTurnOutcome;
   try {
     try {
       userEnded = await processTurn(rt, input, touched);
-      processed = true;
+      finishedWithinLimits = true;
     } catch (err) {
       if (!(err instanceof SopHandoffSignal)) throw err;
       handoff = buildHandoff(rt, err, input);
-      processed = err.reason !== 'limit';
+      finishedWithinLimits = !isLimitHandoff(err);
     }
     replyText = await trace.stage('reply', () =>
       composeReplyText(rt, {
@@ -185,7 +185,7 @@ export async function runTurn(
   work.history = appendHistory(rt, input, reply.text);
   work.counters.turns = turnIndex;
   work.lastVersion = version.version;
-  if (processed) recordUnmatched(rt);
+  if (finishedWithinLimits) recordUnmatched(rt);
   trace.emit('reply', null, { text: reply.text });
   const timings = trace.timings(ports.clock.monotonicMs() - startedAt);
   trace.emit('turn_end', null, { reason: outcome, timings });
@@ -289,6 +289,8 @@ async function processTurn(
         pending.set(item.id, { kind: 'resume' });
       }
     }
+    // `dropStatedDuplicate` 가 순회 중에 요청 건을 지울 수 있어 매 반복마다 `rt.state.cases` 를 다시 읽는다.
+    // 지운 요청 건을 가리키는 앞선 이벤트의 caseId 는 추적에만 남는다(CLE-SOP-EVAL-TRACE `case.dropped`).
     const next = rt.state.cases.find((item) => pending.has(item.id));
     if (!next) break;
     const job = pending.get(next.id)!;
@@ -487,6 +489,11 @@ async function runProcedure(
     if (ended !== 'forward') return;
     message = null;
   }
+}
+
+/** 턴 LLM 호출 한도 등으로 처리가 끊긴 넘김인가. 이때는 누가 메시지를 받았는지 알 수 없다. */
+function isLimitHandoff(signal: SopHandoffSignal): boolean {
+  return signal.reason === 'limit';
 }
 
 /**
