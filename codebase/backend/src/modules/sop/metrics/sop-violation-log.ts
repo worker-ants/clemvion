@@ -3,6 +3,9 @@
  *
  * 판정은 `sop-violations` 의 순수 함수가 하고 이 파일은 그 결과를 로그로 남긴다. `@nestjs/common` 의 `Logger` 는
  * 이 파일만 쓴다. 그래서 판정과 리포트 계산(`sop-product-metrics` · `sop-metrics-report`)은 Nest 를 불러오지 않는다.
+ *
+ * 이 파일은 `metrics` 배럴(`index.ts`)에 넣지 않는다. 실행 엔진은 이 파일을 직접 가져온다. 배럴로 가져오는 리포트
+ * 스크립트가 로그 때문에 `@nestjs/common` 을 불러오지 않고, 실행 엔진도 로그 때문에 지표 · 리포트를 불러오지 않는다.
  */
 import { Logger } from '@nestjs/common';
 import {
