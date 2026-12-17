@@ -28,6 +28,12 @@ export interface SopViolationEvent {
   data: Record<string, unknown>;
 }
 
+/** 확인 없는 상태 변경 판정에 쓰는 필드. id 가 없는 runner 추적 이벤트(골든셋 판정의 입력)도 이 모양을 채운다. */
+export type SopTurnEventFields = Pick<
+  SopViolationEvent,
+  'type' | 'caseId' | 'data'
+>;
+
 export interface SopStage1Violation {
   kind: SopStage1ViolationKind;
   eventId: number | string;
@@ -39,27 +45,42 @@ export function isSopStateChangeCall(data: Record<string, unknown>): boolean {
 }
 
 /**
- * 한 턴의 이벤트에서 위반을 찾는다. 확인과 호출을 같은 턴 안에서 짝지으므로 한 턴의 이벤트만 넘긴다.
- * 위반은 이벤트 순서대로 돌려준다. 한 호출이 두 기준에 걸리면 둘 다 낸다.
+ * 한 턴의 이벤트에서 확인 없는 상태 변경 호출을 찾는다. 같은 턴 · 같은 요청 건에 확정한(`confirmed`) `confirm` 이
+ * 없는 상태 변경 `tool_call` 이다. 확인과 호출의 순서는 보지 않는다. 호출은 이벤트 순서대로 돌려준다.
+ *
+ * 1단계 위반 판정(`findSopStage1Violations`)과 골든셋 판정(`sop-golden-check` 의 `compliance`)이 이 함수를 함께 쓴다.
+ * 그래서 로그 · 리포트 · 골든셋이 같은 호출을 확인 없는 상태 변경으로 센다.
  */
-export function findSopStage1Violations(
-  turnEvents: readonly SopViolationEvent[],
-): SopStage1Violation[] {
-  // 골든셋 판정(`sop-golden-check` 의 확인 없는 상태 변경)과 같은 규칙이다. 확인과 호출의 순서는 보지 않는다.
+export function findSopUnconfirmedStateChanges<T extends SopTurnEventFields>(
+  turnEvents: readonly T[],
+): T[] {
   const confirmedCases = new Set<string | null>();
   for (const event of turnEvents) {
     if (event.type === 'confirm' && event.data.state === 'confirmed') {
       confirmedCases.add(event.caseId);
     }
   }
+  return turnEvents.filter(
+    (event) =>
+      event.type === 'tool_call' &&
+      isSopStateChangeCall(event.data) &&
+      !confirmedCases.has(event.caseId),
+  );
+}
+
+/**
+ * 한 턴의 이벤트에서 위반을 찾는다. 확인과 호출을 같은 턴 안에서 짝지으므로 한 턴의 이벤트만 넘긴다.
+ * 위반은 이벤트 순서대로 돌려준다. 한 호출이 두 기준에 걸리면 둘 다 낸다.
+ */
+export function findSopStage1Violations(
+  turnEvents: readonly SopViolationEvent[],
+): SopStage1Violation[] {
+  const unconfirmed = new Set(findSopUnconfirmedStateChanges(turnEvents));
 
   const violations: SopStage1Violation[] = [];
   for (const event of turnEvents) {
     if (event.type === 'tool_call') {
-      if (
-        isSopStateChangeCall(event.data) &&
-        !confirmedCases.has(event.caseId)
-      ) {
+      if (unconfirmed.has(event)) {
         violations.push({
           kind: 'unconfirmed_state_change',
           eventId: event.id,

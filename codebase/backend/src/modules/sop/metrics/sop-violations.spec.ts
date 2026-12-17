@@ -1,6 +1,9 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { findSopStage1Violations } from './sop-violations';
+import {
+  findSopStage1Violations,
+  findSopUnconfirmedStateChanges,
+} from './sop-violations';
 import {
   confirm,
   toolCall,
@@ -181,6 +184,34 @@ describe('findSopStage1Violations', () => {
         { id: 2, type: 'tool_call', caseId: null, data: { owner: 'x' } },
       ]),
     ).not.toThrow();
+  });
+});
+
+describe('findSopUnconfirmedStateChanges', () => {
+  it('확인 없는 상태 변경 호출을 이벤트 순서대로, 받은 이벤트 그대로 돌려준다', () => {
+    const first = toolCall(1, {}, 'c1');
+    const read = toolCall(2, { effect: 'read' }, 'c1');
+    const confirmed = toolCall(3, {}, 'c2');
+    const last = toolCall(4, {}, 'c3');
+
+    const found = findSopUnconfirmedStateChanges([
+      first,
+      read,
+      confirm(5, 'confirmed', 'c2'),
+      confirmed,
+      last,
+    ]);
+
+    expect(found).toEqual([first, last]);
+    expect(found[0]).toBe(first);
+  });
+
+  it('id 가 없는 이벤트도 판정한다', () => {
+    expect(
+      findSopUnconfirmedStateChanges([
+        { type: 'tool_call', caseId: 'c1', data: { effect: 'delete' } },
+      ]),
+    ).toHaveLength(1);
   });
 });
 
