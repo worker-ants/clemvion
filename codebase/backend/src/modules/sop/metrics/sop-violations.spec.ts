@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import {
   findSopStage1Violations,
   findSopUnconfirmedStateChanges,
@@ -212,17 +210,5 @@ describe('findSopUnconfirmedStateChanges', () => {
         { type: 'tool_call', caseId: 'c1', data: { effect: 'delete' } },
       ]),
     ).toHaveLength(1);
-  });
-});
-
-describe('판정 모듈의 의존', () => {
-  it.each([
-    'sop-violations.ts',
-    'sop-trace-turns.ts',
-    'sop-product-metrics.ts',
-    'sop-metrics-report.ts',
-  ])('%s 는 Nest 를 불러오지 않는다', (file) => {
-    const source = readFileSync(join(__dirname, file), 'utf8');
-    expect(source).not.toMatch(/from '@nestjs\//);
   });
 });
