@@ -88,8 +88,8 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 | `sop-golden-run.ts` | 묶음 재생(`replaySopGoldenSet`)과 기록(`recordSopGoldenSet`) |
 | `sop-template-world.ts` | 템플릿 절차집(`cafe24-cs-standard`) · Cafe24 응답 픽스처 · principal 을 읽는다. principal 의 출처는 픽스처 쇼핑몰이고 시각은 `2026-12-12T03:00:00Z` 로 고정한다 |
 | `sop-template-tools.ts` | 템플릿용 가짜 도구 실행기. 실행기와 같은 순서로 회원 ID 출처 · 역할, 사전 조회 소유권, 입력 규격, 멱등 재실행, 클레임 상태를 확인하고 operation 자리에서 픽스처 응답을 돌려준다. `sop-template-tools-parity.spec.ts` 가 실제 실행기와 결과를 견준다 |
-| `sop-eval-sets.ts` | `--live` 시나리오 묶음 이름과 세계 로더의 표. 인자 검사와 세계 선택이 이 표 하나를 읽는다 |
-| `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`). 통과율 · 실패 내역 · 모델 · 프롬프트 버전 · 턴 지연을 모은다. 출력 줄(`formatSopLiveReport`)과 종료 코드(`sopLiveExitCode`)도 여기서 정한다 |
+| `sop-eval-sets.ts` | `--live` 시나리오 묶음 이름 목록과 그 타입. import 가 없어서 인자 읽기가 픽스처 세계 모듈을 끌어오지 않는다. 묶음을 더할 때 고칠 곳은 이 파일 머리 주석에 있다 |
+| `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`)와 묶음 이름 → 픽스처 세계 로더 표(`SOP_LIVE_SCENARIO_WORLDS`). 통과율 · 실패 내역 · 모델 · 프롬프트 버전 · 턴 지연을 모은다. 출력 줄(`formatSopLiveReport`)과 종료 코드(`sopLiveExitCode`)도 여기서 정한다 |
 | `__tests__/sop-model-like.ts` | 기록 · 실제 모델 평가 단위 테스트가 실제 모델 자리에 두는 가짜 LLM |
 | `sop-eval-args.ts` · `sop-eval-cli.module.ts` | `eval:sop` 인자 읽기와 DB · `LlmModule` 만 올리는 경량 모듈 |
 | `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 본다 |
