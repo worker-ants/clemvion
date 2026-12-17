@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "6a9385527a65387cac2212f4fd81246d3699fa64460ea4dd5504c7d79fa5f054"
+content_hash: "fff9d5a7502c6d8cbe8bd3265845ad9fe1bfc647868551caaebe2e12b9f060e2"
 read_as: "approved_fallback"
-task: "CLE-T-R74C1C"
+task: "CLE-T-SBXK9T"
 source_paths: []
-mirror_sha256: "378230864e867a07dd18941af028ef777d45d6b4310bf90837f6d1341dbbfdd1"
-etag: "sha256-d66948336933ffec7289095bdc22b3efb52ddcb66b001700af447f8ccec5fbc9"
+mirror_sha256: "e8d19e2e6f164da548cadd49bfaed210fac0d51c23f7f1e901d994d3d1ba0583"
+etag: "sha256-d1414763b4f9fe3e82ac2f51a07e7fcbbfc00d1083286bf662988a8b7aec768e"
 ---
 ## 개요
 
@@ -297,7 +297,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 결정일: 2026-12-04
 
-템플릿이 Cafe24 바인딩을 쓰게 됐어도 실제 모델 평가에서 실제 쇼핑몰을 부르지 않는다는 결정은 그대로다. Cafe24 템플릿 시나리오도 도구 자리에 고정 응답 픽스처를 쓴다. 템플릿의 Cafe24 바인딩은 템플릿 승인 검증 테스트와 실행기 테스트로 확인한다([실제 모델 평가](#실제-모델-평가)).
+템플릿이 Cafe24 바인딩을 쓰게 됐어도 실제 모델 평가에서 실제 쇼핑몰을 부르지 않는다는 결정은 그대로다. Cafe24 템플릿 시나리오도 도구 자리에 고정 응답 픽스처를 쓴다. 그 픽스처 도구는 실행기의 판정 차례를 복제한다([템플릿 픽스처 도구는 실행기 판정 차례를 복제한다](CLE-SOP-EVAL-GOLDEN.md#템플릿-픽스처-도구는-실행기-판정-차례를-복제한다)). 템플릿의 Cafe24 바인딩은 템플릿 승인 검증 테스트와 실행기 테스트로 확인한다([실제 모델 평가](#실제-모델-평가)).
 
 - 실제 Cafe24 호출은 1단계 작업에서 첫 쇼핑몰을 연결할 때 확인한다. 서명한 회원 ID 와 주문 `member_id` 의 일치, 요청 접수 뒤의 클레임 상태가 그 대상이다([남은 결정](CLE-SOP.md#남은-결정)).
 - 0단계 완료 기준은 HTTP 바인딩으로 둔다. [단계 표](CLE-SOP.md#단계와-범위)에서 Cafe24 소유자 확인 · 쓰기 계약과 회원 ID 출처는 1단계 내용이다. 0단계는 가짜 HTTP 쇼핑몰 서버와 실제 실행 층으로 실행기를 확인한다([0단계 완료 확인](CLE-SOP-TOOL.md#0단계-완료-확인)).
