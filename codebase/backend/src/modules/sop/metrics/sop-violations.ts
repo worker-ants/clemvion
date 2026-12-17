@@ -6,6 +6,8 @@
  * 그래서 같은 이벤트에서 로그에 남은 위반 수와 리포트의 위반 수가 같다.
  */
 import { Logger } from '@nestjs/common';
+import { isPlainRecord } from '../../../common/utils/plain-record';
+import { groupSopEventsByTurn } from './sop-trace-turns';
 
 export const SOP_STAGE1_VIOLATION_KINDS = [
   /** 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 `tool_call` */
@@ -78,9 +80,9 @@ export function findSopStage1Violations(
 }
 
 function isUncheckedOwnerCall(data: Record<string, unknown>): boolean {
-  const owner = asRecord(data.owner);
+  const owner = data.owner;
   return (
-    owner !== null &&
+    isPlainRecord(owner) &&
     owner.required === true &&
     data.ok === true &&
     owner.result !== 'matched'
@@ -90,14 +92,12 @@ function isUncheckedOwnerCall(data: Record<string, unknown>): boolean {
 function isUnverifiedPrincipal(data: Record<string, unknown>): boolean {
   const principal = data.principal;
   if (principal === null || principal === undefined) return false;
-  const identity = asRecord(data.identity);
-  return identity?.verified !== true || principal !== identity.userId;
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  const identity = data.identity;
+  return (
+    !isPlainRecord(identity) ||
+    identity.verified !== true ||
+    principal !== identity.userId
+  );
 }
 
 /** 저장이 커밋된 한 노드 실행의 추적 묶음. `SopTracePayload` 가 이 모양을 채운다. */
@@ -122,7 +122,7 @@ export function logSopTraceViolations(
 ): number {
   try {
     let count = 0;
-    for (const turnEvents of groupByTurn(source.events)) {
+    for (const turnEvents of groupSopEventsByTurn(source.events)) {
       for (const violation of findSopStage1Violations(turnEvents)) {
         logger.error(
           `SOP stage-1 violation kind=${violation.kind} executionId=${executionId} nodeExecutionId=${source.nodeExecutionId} eventId=${violation.eventId}`,
@@ -138,16 +138,4 @@ export function logSopTraceViolations(
     );
     return 0;
   }
-}
-
-function groupByTurn<T extends { turnIndex: number }>(
-  events: readonly T[],
-): T[][] {
-  const turns = new Map<number, T[]>();
-  for (const event of events) {
-    const turn = turns.get(event.turnIndex);
-    if (turn) turn.push(event);
-    else turns.set(event.turnIndex, [event]);
-  }
-  return [...turns.values()];
 }

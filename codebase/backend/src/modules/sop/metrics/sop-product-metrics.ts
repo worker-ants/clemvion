@@ -8,6 +8,7 @@
  * (대화 종료 명령)은 `node_end` 의 `at` 이다. 고른 턴의 이벤트는 각자의 시각과 상관없이 모두 센다. 한 턴의 확인과
  * 호출이 기간 경계 양쪽에 기록돼도 위반으로 잘못 세지 않기 위해서다.
  */
+import { isPlainRecord } from '../../../common/utils/plain-record';
 import { sopTraceIdToNumber } from '../trace/sop-trace-event.view';
 import {
   findSopStage1Violations,
@@ -15,6 +16,7 @@ import {
   SOP_STAGE1_VIOLATION_KINDS,
   type SopStage1ViolationKind,
 } from './sop-violations';
+import { groupSopEventsByTurn } from './sop-trace-turns';
 
 /**
  * 제품 지표 정의의 버전. 계산 규칙이 바뀌면 올린다. 골든셋 리포트의 `SOP_GOLDEN_METRICS_VERSION` 과는 다른 번호다.
@@ -167,16 +169,9 @@ export class SopProductMetricsAccumulator {
   /** 한 대화(같은 `sessionId`)의 이벤트를 id 순서로 넣는다. */
   addConversation(events: readonly SopMetricsEventRow[]): void {
     if (events.length === 0) return;
-    const byTurn = new Map<number, SopMetricsEventRow[]>();
-    for (const event of events) {
-      const turn = byTurn.get(event.turnIndex);
-      if (turn) turn.push(event);
-      else byTurn.set(event.turnIndex, [event]);
-    }
-
     let included = false;
     let endedHere = false;
-    for (const turnEvents of byTurn.values()) {
+    for (const turnEvents of groupSopEventsByTurn(events)) {
       if (!this.inWindow(turnEvents)) continue;
       included = true;
       endedHere = this.addTurn(turnEvents, endedHere);
@@ -314,12 +309,14 @@ export class SopProductMetricsAccumulator {
     let outOfScope = false;
     for (const event of turnEvents) {
       switch (event.type) {
-        case 'turn_start':
+        case 'turn_start': {
           this.turns++;
-          if (asRecord(event.data.input)?.kind === 'message') {
+          const input = event.data.input;
+          if (isPlainRecord(input) && input.kind === 'message') {
             this.messageTurns++;
           }
           break;
+        }
         case 'unmatched':
           if (event.data.kind === 'concept') outOfScope = true;
           break;
@@ -395,11 +392,13 @@ export class SopProductMetricsAccumulator {
       tool.durations.push(data.durationMs);
     }
 
-    const args = asRecord(data.args);
-    if (args) {
+    const args = data.args;
+    if (isPlainRecord(args)) {
       for (const arg of Object.values(args)) {
         this.totalArgs++;
-        if (asRecord(arg)?.source === 'llm-composed') this.composedArgs++;
+        if (isPlainRecord(arg) && arg.source === 'llm-composed') {
+          this.composedArgs++;
+        }
       }
     }
   }
@@ -446,10 +445,4 @@ function compareNullableText(a: string | null, b: string | null): number {
   if (a === null) return -1;
   if (b === null) return 1;
   return a.localeCompare(b);
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }
