@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "dd44d6e7ec483e4eb7ed4a7efdaca50211331df9d648f00981c9f34f3513d7f2"
+content_hash: "246453e49422957e353fb935bb2ba32ba4ff2f101276fffbc55614fd1bfd7b6f"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "8f1808ed7d7966f88dbe3de41d438c998d126dfa77b3ace524f303ad0c715fcb"
-etag: "sha256-35a36bf86af31fbf4dcc4804de4fa27d7923f8298d8000ae1efb209124fe0ec4"
+mirror_sha256: "1d60a588228906bb6ca3101b1575df40b440880ff6a0ef923d066c09dbdf0e86"
+etag: "sha256-59bd74ffdc6f160020ad82539b29220243430be3fde95f5b37e94075ea174d50"
 ---
 ## 개요
 
@@ -175,7 +175,7 @@ flowchart TD
 - Form 입력 대기: 미리보기 탭에 인터랙티브 폼 UI. 입력·출력 탭도 열 수 있다.
 - 버튼 대기: 미리보기 탭에 렌더된 콘텐츠와 버튼 바. 입력·출력 탭도 열 수 있다.
 - AI 멀티턴 대기: 미리보기 탭에 대화 미리보기(메시지 입력 포함). 다른 탭은 일반 AI 노드와 같다.
-- SOP 에이전트 대기: 미리보기 탭에 대화 미리보기(메시지 입력 포함). 확인 카드 대기(`sop_confirmation`)면 마지막 응답 말풍선 아래에 카드(값 표, AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼)를 보인다. 채팅 채널의 카드에는 1단계에 수정 버튼이 없다([표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)). 선택지는 버튼으로 보인다. 응답 경로는 [SOP 에이전트 노드 — 실행과 확인 카드 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) 가 정한다.
+- SOP 에이전트 대기: 미리보기 탭에 대화 미리보기(메시지 입력 포함). 확인 카드 대기(`sop_confirmation`)면 마지막 응답 말풍선 아래에 카드(값 표, AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼)를 보인다. 채팅 채널의 카드에는 1단계에 수정 버튼이 없다([표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답)). 선택지는 버튼으로 보인다. 응답 경로는 [SOP 에이전트 노드 — 확인 카드와 선택지 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) 가 정한다.
 - 기본 탭은 미리보기다. 인터랙티브 콘텐츠가 있기 때문이다.
 
 **탭이 없는 경우**: running·pending 상태의 비대화형 노드는 탭 없이 평면 배치로 표시한다.

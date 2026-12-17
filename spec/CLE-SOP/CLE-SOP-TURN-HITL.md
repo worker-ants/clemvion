@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "3e64f5ca375bd571c762a3f58bcee890471affc9f8835ed16e162530da09d9ac"
-read_as: "approved"
-task: null
+content_hash: "ecd7dd91da47b64f2b8fa0c6f566c35f755294d15c2217448e68b72d54513c93"
+read_as: "approved_fallback"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "777a8f058b32b2f7924a6eefc48744b050f7763ad6007b2be34f7f18bf13d8a7"
-etag: "sha256-91d5e2f66c028723ee93b24f7df8debf1af04f6f381c0767169eec7149f73cb9"
+mirror_sha256: "2505a63c382a2978ec4cafe351678e0b75d79ca76b3480fd1bbed5181d0f9453"
+etag: "sha256-ce0052584b032c91d80eaa944f7cfb84f47d38945b3346edf70f9a87f0ae90c6"
 ---
 ## 개요
 
@@ -280,7 +280,7 @@ agent-demo(`AGE-VALIDATION`)의 세 갈래(`transient` · `business` · `schema`
 - 템플릿 `cafe24-cs-standard` 의 취소 · 반품 · 교환 카드에서 품목을 가리키는 값은 품목코드 하나뿐이다. 품목코드는 내부용이라 카드에서 빠진다. 그래서 고객은 어느 품목을 요청하는지 카드에서 볼 수 없었다.
 - 고른 행은 고객이 목록에서 본 행이다. 목록 카드와 LLM 후보에 이미 넣은 값이고 내부용 필드가 없다. 고객 화면과 LLM 입력에 넣어도 내부용 값을 내보내지 않는다.
 - 「고객이 본 값과 실행한 값이 같아야 한다」를 고른 행 단위로 읽는 앞 결정과도 맞는다. 고객은 자기가 고른 행을 카드에서 다시 보고 확정한다.
-- 카드 값은 글로 만든다. 노드는 카드 값을 그대로 옮기고([실행과 확인 카드 「대기 출력」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#대기-출력)) 웹채팅 · 편집기는 객체 값을 JSON 으로 표시한다. 글로 만들면 표면을 고치지 않아도 고객이 읽을 수 있다.
+- 카드 값은 글로 만든다. 노드는 카드 값을 그대로 옮기고([확인 카드와 선택지 「대기 출력」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#대기-출력)) 웹채팅 · 편집기는 객체 값을 JSON 으로 표시한다. 글로 만들면 표면을 고치지 않아도 고객이 읽을 수 있다.
 - 값만 잇는 꼴은 agent-demo 가 목록 후보를 화면에 보여 줄 때 쓰는 한 줄(`optionLabel`)과 같다. 필드 이름을 붙이면 품목 행의 「수량」(주문한 수량)이 요청 수량 줄과 같은 이름으로 보인다.
 - 카드 요약 재료와 의도 부합 검증 입력에는 필드 이름이 있는 행을 넣는다. 그래야 LLM 이 어느 값이 상품명인지 안다.
 - 고른 행은 상태에만 두고 노드 출력에는 싣지 않는다. 노드 출력의 값 모양(값과 출처)은 그대로다. 담당자가 받는 넘김 출력에는 내부용 값이 이미 실려 있어서 그 값으로 품목을 찾을 수 있다.

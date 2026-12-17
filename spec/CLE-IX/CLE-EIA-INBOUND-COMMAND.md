@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-COMMAND"
 title: "EIA 수신 API — 명령 제출과 에러"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "7d6c2fcb1e6e2426876604eaacb6e5b728d7c8cf8e413d0169f6e58bf2630e91"
-read_as: "approved"
-task: null
+content_hash: "7549209e3b065869f375b60bb8b8272193238325a5f89066cc2725b03df3d147"
+read_as: "approved_fallback"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "823109d276b489305363560cbccd3f1cfe94fbaf34a7e2088dedfc256f529447"
-etag: "sha256-3373406efc77d753a390d60ec54c003c9f67a80b4dc8150bdceb4ff03a94dd63"
+mirror_sha256: "88cd45fb4700036a709092d9bf7e5772f3a4097662ead94143dcd96e6773c2bc"
+etag: "sha256-028dd60da2a67c0dd979fd5b010dd29d1dc572e78f72da4c3e65c02391164a34"
 ---
 ## 개요
 
@@ -79,7 +79,7 @@ POST /api/external/executions/550e8400-.../interact
 }
 ```
 
-- `data` 는 `{ decision, caseId, actionId, version, changes? }` 다. `decision` 은 `confirm` · `cancel` · `modify` 가운데 하나다. `caseId` · `actionId` · `version` 은 답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받는다. 기준은 [SOP 에이전트 노드 — 실행과 확인 카드 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답) 이다.
+- `data` 는 `{ decision, caseId, actionId, version, changes? }` 다. `decision` 은 `confirm` · `cancel` · `modify` 가운데 하나다. `caseId` · `actionId` · `version` 은 답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받는다. 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답) 이다.
 - 서버는 대기 중인 카드에서 빠진 키를 채우지 않는다. 키가 빠졌거나 `decision` 이 세 값 밖이거나 타입이 맞지 않으면(`version` 은 정수) `400 VALIDATION_ERROR` 다. `details[].field` 가 그 키다.
 - 키가 지금 보류 중인 카드와 다른 응답(옛 카드의 응답 등)도 `202` 로 받는다. 노드는 그 응답으로 실행하지 않고 지금 카드를 다시 보인다. 보류 중인 카드가 없으면 턴을 돌리지 않고 대기를 그대로 둔다. 응답이 없으므로 `execution.ai_message` 는 나가지 않고 같은 대기를 알리는 `execution.waiting_for_input` 이 다시 나간다.
 - `submit_message` 로 보낸 「네, 진행해 주세요」 같은 글은 카드를 확정하지 않는다([확인 · 실행 · 처리 넘김 「카드 응답」](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)).
@@ -236,7 +236,7 @@ ack 본문을 돌려주는 이유는 셋이다. (1) 명령 직후 관측한 `cur
 확인 카드 응답의 `data` 가 카드 응답 모양에 맞지 않으면 `400 VALIDATION_ERROR` 와 `details[]` 로 답한다. 키가 지금 카드와 다르기만 한 응답은 에러로 답하지 않고 `202` 로 받는다.
 
 - 카드 응답도 `submit_form` 이고 실행은 입력 대기 그대로다. 폼 검증 실패와 같은 코드를 쓰면 멱등 캐시에 들어가지 않아 고쳐서 같은 키로 다시 보낼 수 있다. EIA · WS · UI 세 경로의 코드도 같아진다.
-- 옛 카드의 응답은 형식이 맞는 응답이다. 어느 카드를 다시 보일지는 노드가 정하므로 명령 경계에서 거부하지 않는다([SOP 에이전트 노드 — 실행과 확인 카드 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)).
+- 옛 카드의 응답은 형식이 맞는 응답이다. 어느 카드를 다시 보일지는 노드가 정하므로 명령 경계에서 거부하지 않는다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)).
 - 옛 카드의 응답은 대기 표면(`ai_conversation`)과 `nodeId` 가 맞고 카드 키만 다르다. 그래서 [`STATE_MISMATCH` 를 구현에 강제했다](#state_mismatch-를-구현에-강제했다)가 막는 두 불일치(대기 표면 · `nodeId`)에 들지 않는다. 이 `202` 는 그 결정이 결함이라고 본 `202` 와 다르다.
 - 기각: `400 INVALID_COMMAND`. 이 코드는 명령 봉투의 필수 필드를 검사한다. `data` 는 노드마다 모양이 다른 자유 객체라 봉투 검사에서 볼 수 없다.
 - 기각: 대기 중인 카드에서 빠진 키를 채워 받는 안. 카드가 여럿이면 어느 카드인지 정할 수 없다. `render_form` 응답은 보류가 하나뿐이라 서버가 보관한 `pendingFormToolCall` 로 맞춘다([WebSocket 이벤트와 명령 — 실행 제어 명령과 ack](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md#submit_formclick_button-payload-와-ack-를-구현에-맞춘-이유)). SOP 카드는 여럿이 함께 보류될 수 있어 응답이 키를 싣는다.

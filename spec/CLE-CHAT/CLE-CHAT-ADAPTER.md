@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER"
 title: "채팅 채널 어댑터 규약"
 type: "convention"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "0db96114f6e38606be1e54526327971622a9f5874acf9d4134e1166b39930b20"
-read_as: "approved"
-task: null
+content_hash: "88c56a59b02c55075fe704ef23ee3f25505f54f312c8cfc401dceec08426887a"
+read_as: "approved_fallback"
+task: "CLE-T-CZBP9M"
 source_paths: ["spec/conventions/chat-channel-adapter.md"]
-mirror_sha256: "d62f21cfb733bb643eeaa32a2e205fa74801a7ec40c00278b280c590ba7470c3"
-etag: "sha256-1095735b2fd5170a4e136e6ca4f44165e151163cc8556991d183a363aa631185"
+mirror_sha256: "f9becf836a110cd29a1cc893aa322d668e9cfb181f1c2695a5f49d690c658457"
+etag: "sha256-4f1c1d77e70ee6151563933630dc02d598b9bea0691020975b3c26cafa9365c3"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/chat-channel-adapter.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -82,7 +82,7 @@ etag: "sha256-1095735b2fd5170a4e136e6ca4f44165e151163cc8556991d183a363aa631185"
 
 ## SOP 확인 카드와 선택지
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 확인 카드와 선택지를 입력 대기 출력에 싣는다. 카드 · 선택지의 모양과 응답 계약은 [실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드)가 정한다. 채팅 채널은 대기 표면을 `ai_conversation` 으로 합치지 않고 받는다([인터랙션 타입 레지스트리 — 서버 안 소비자](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). [이벤트별 렌더 매핑](CLE-CHAT-ADAPTER-RENDER.md#이벤트별-렌더-매핑)의 입력 대기 행과 [이벤트와 데이터 타입](CLE-CHAT-ADAPTER-TYPES.md)의 `interactionType` 에도 아래 두 경우를 더한다.
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 확인 카드와 선택지를 입력 대기 출력에 싣는다. 카드 · 선택지의 모양과 응답 계약은 [확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)가 정한다. 채팅 채널은 대기 표면을 `ai_conversation` 으로 합치지 않고 받는다([인터랙션 타입 레지스트리 — 서버 안 소비자](../CLE-IX/CLE-IX-TYPES.md#서버-안-소비자-채팅-채널)). [이벤트별 렌더 매핑](CLE-CHAT-ADAPTER-RENDER.md#이벤트별-렌더-매핑)의 입력 대기 행과 [이벤트와 데이터 타입](CLE-CHAT-ADAPTER-TYPES.md)의 `interactionType` 에도 아래 두 경우를 더한다.
 
 ### 확인 카드
 
@@ -104,7 +104,7 @@ etag: "sha256-1095735b2fd5170a4e136e6ca4f44165e151163cc8556991d183a363aa631185"
 - `HooksService` 는 `button_callback` 의 콜백 데이터가 `sc:` 로 시작하면 EIA 명령 `submit_form` 을 부른다. 명령의 `data`(노드가 받는 `formData`)는 `{ decision: 'confirm' | 'cancel', caseId, actionId, version }` 이고 값은 콜백 데이터에서 옮긴다.
 - 명령을 부르기 전에 그 실행의 지금 대기 출력에 `conversationConfig.pendingConfirmations` 가 있는지 본다. 없으면(Form 노드처럼 다른 노드가 기다리는 중이거나 카드를 이미 처리함) 명령을 부르지 않고 버린 update 의 수신 확인만 한다. 있으면 카드 키가 지금 카드와 달라도 그대로 보낸다(아래 옛 카드 항목).
 - 콜백 데이터를 해석할 수 없으면 명령을 부르지 않고 버린 update 의 수신 확인(`ackDroppedUpdate`)만 한다.
-- 옛 카드의 응답처럼 요청 건 · 보류 action · 버전이 지금과 다른 응답은 노드가 실행하지 않고 지금 카드를 다시 보낸다([실행과 확인 카드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). 채널은 카드 키를 지금 카드와 대조하지 않는다. EIA 가 명령을 거부하면(실행이 대기 중이 아님 등) 다른 버튼 클릭이 거부될 때와 같게 처리한다.
+- 옛 카드의 응답처럼 요청 건 · 보류 action · 버전이 지금과 다른 응답은 노드가 실행하지 않고 지금 카드를 다시 보낸다([확인 카드와 선택지 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). 채널은 카드 키를 지금 카드와 대조하지 않는다. EIA 가 명령을 거부하면(실행이 대기 중이 아님 등) 다른 버튼 클릭이 거부될 때와 같게 처리한다.
 - 콜백 데이터는 가장 좁은 한도인 Telegram `callback_data` 64바이트 안에 든다. 요청 건 ID · 보류 action ID · 절차 ID 의 길이와 문자는 [SOP 턴 처리 — 요청 건과 절차 진행 「ID 형식」](../CLE-SOP/CLE-SOP-TURN-CASE.md#id-형식)이 정한다(앞의 둘은 16자 이하, 절차 ID 는 32자 이하 ASCII). 승인 버전을 10자리로 잡아도 `sc:` 는 49바이트(접두 3 + 결정 1 + 구분자 3 + 버전 10 + ID 16 × 2), `sp:` 는 52바이트(접두 3 + 구분자 1 + 16 + 32)다. ASCII 라 글자 수가 곧 바이트 수다.
 - 형식을 어긴 ID 등으로 콜백 데이터가 프로바이더 한도에 들지 않으면 그 카드를 [버튼을 달 수 없을 때](#버튼을-달-수-없을-때)처럼 그린다. 키를 줄이거나 순번으로 바꿔 싣지 않는다.
 - 콜백 데이터 접두(`sc:` · `sp:`)의 목록과 형식은 이 절과 [선택지](#선택지)가 정본이다. [이벤트와 데이터 타입 「버튼 콜백 데이터」](CLE-CHAT-ADAPTER-TYPES.md#버튼-콜백-데이터)의 표는 이것을 옮겨 적은 것이다. 접두를 새로 둘 때는 여기에 더하고 Presentation 버튼 id(UUID)와 겹치지 않는 글자로 시작하게 한다.
@@ -114,7 +114,7 @@ etag: "sha256-1095735b2fd5170a4e136e6ca4f44165e151163cc8556991d183a363aa631185"
 `ai_conversation` 대기나 `sop_confirmation` 대기에 `conversationConfig.pendingChoices` 가 있으면 요청 건마다 메시지 하나를 보낸다. 본문은 `sopChoicePrompt` 이고 선택지마다 `label` 버튼 하나를 단다. `ai_conversation` 대기에서는 R-CCA-6 의 예외로 이 메시지만 보낸다. SOP 에이전트 노드는 카드와 선택지가 한 턴에 함께 있으면 `sop_confirmation` 으로 기다린다([입력 대기 이벤트 상세](../CLE-API/CLE-API-WS-EVENTS-WAITING.md#4-입력-대기-이벤트-상세-executionwaiting_for_input)). 이때는 확인 카드 메시지들을 먼저 보내고 선택지 메시지를 그 뒤에 보낸다.
 
 - 버튼의 콜백 데이터는 `sp:<caseId>:<procedureId>` 다.
-- `HooksService` 는 그 실행의 지금 대기에 실린 `pendingChoices` 에서 같은 `caseId` · `procedureId` 의 `label` 을 찾아 EIA 명령 `submit_message` 로 그 문구를 보낸다. 대기 표면이 `sop_confirmation` 이어도 같다. 엔진은 `sop_confirmation` 대기를 `ai_conversation` 과 같은 표면으로 묶어 메시지 명령도 받는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). 노드는 문구가 보여 준 선택지와 같으면 고른 절차로 받는다([실행과 확인 카드 — 선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)).
+- `HooksService` 는 그 실행의 지금 대기에 실린 `pendingChoices` 에서 같은 `caseId` · `procedureId` 의 `label` 을 찾아 EIA 명령 `submit_message` 로 그 문구를 보낸다. 대기 표면이 `sop_confirmation` 이어도 같다. 엔진은 `sop_confirmation` 대기를 `ai_conversation` 과 같은 표면으로 묶어 메시지 명령도 받는다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). 노드는 문구가 보여 준 선택지와 같으면 고른 절차로 받는다([확인 카드와 선택지 — 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#선택지)).
 - 찾지 못하면(이미 다음 턴으로 넘어감 등) 명령을 부르지 않고 버린 update 의 수신 확인만 한다.
 - 콜백 데이터가 한도에 들지 않으면(계산은 [카드 응답](#카드-응답)) 그 요청 건의 선택지는 버튼 없이 그린다.
 
@@ -217,7 +217,7 @@ interface ChannelAdapterRegistry {
 
 확인 카드 버튼의 콜백 데이터에 그 카드의 요청 건 ID · 보류 action ID · 승인 버전을 모두 싣고, 응답 `formData` 는 그 값으로만 만든다. 콜백 데이터가 프로바이더 한도를 넘으면 버튼을 달지 않는다.
 
-- `execution.submit_form` 은 `formData` 로만 카드를 가리킨다([실행과 확인 카드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). 채널이 대기 중인 카드에서 키를 채우면 카드가 여럿이거나 바뀐 뒤 누른 버튼이 다른 카드에 적용된다. 고객이 보지 않은 값으로 실행될 수 있다.
+- `execution.submit_form` 은 `formData` 로만 카드를 가리킨다([확인 카드와 선택지 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). 채널이 대기 중인 카드에서 키를 채우면 카드가 여럿이거나 바뀐 뒤 누른 버튼이 다른 카드에 적용된다. 고객이 보지 않은 값으로 실행될 수 있다.
 - 선택지 문구는 길어서 콜백 데이터에 싣지 않는다. 대신 `caseId` · `procedureId` 쌍이 지금 대기와 정확히 맞을 때만 그 문구를 보낸다. 다른 선택지로 바뀌지 않고, 문구를 받은 노드가 한 번 더 대조한다.
 - 키를 그대로 실을 수 있는 것은 ID 형식에 길이 상한이 있어서다([SOP 턴 처리 — 요청 건과 절차 진행 「ID 형식」](../CLE-SOP/CLE-SOP-TURN-CASE.md#id-형식)). 계산은 [카드 응답](#카드-응답)에 있다.
 - 기각: 버튼에 카드 순번만 싣고 서버가 지금 카드 목록에서 찾는 안. 위 첫째 이유로 받지 않는다.
