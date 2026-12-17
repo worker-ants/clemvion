@@ -2,7 +2,11 @@ import type { NodeRef } from '../../../modules/execution-engine/conversation-thr
 import { SOP_NODE_CONNECTION_KEYS } from '../../../modules/sop/node/sop-node-connection-keys';
 import type { SopNodeConnectionKey } from '../../../modules/sop/node/sop-node-connection-keys';
 import type { ExecutionContext } from '../../core/node-handler.interface';
-import type { VerifiedPrincipal } from '../../core/trigger-identity';
+import {
+  triggerIdentityOf,
+  type TriggerIdentity,
+  type VerifiedPrincipal,
+} from '../../core/trigger-identity';
 
 /** 노드 설정의 한도 기본값([출력 「설정 에코」](CLE-NODE-SOP-OUTPUT#설정-에코)) */
 export const DEFAULT_MAX_TRANSITIONS_PER_TURN = 10;
@@ -87,6 +91,16 @@ export function principalOf(
     method: 'hmac',
     source: value.source ?? null,
   };
+}
+
+/**
+ * 재개 상태의 `identity`. 엔진이 넘긴 실행 입력의 `identity` 사본이고 모양이 맞지 않거나 없으면 `null` 이다. 체크포인트에는
+ * 없고 메모리에만 있다. runner 가 `turn_start` 추적에만 싣는다(CLE-NODE-SOP-EXEC 「턴 맥락」).
+ */
+export function identityOf(
+  state: Record<string, unknown>,
+): TriggerIdentity | null {
+  return triggerIdentityOf(state.identity);
 }
 
 export function messagesOf(state: Record<string, unknown>): SopChatMessage[] {

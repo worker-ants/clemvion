@@ -40,6 +40,23 @@ const PRINCIPAL = {
   source: { service: 'cafe24' as const, mallId: 'shop1' },
 };
 
+/** 엔진이 실행 입력의 최상위 `identity` 를 바꾸지 않고 넘긴 값(CLE-NODE-SOP-EXEC 「턴 맥락」). */
+const IDENTITY = {
+  userId: 'member-1',
+  verified: true,
+  method: 'hmac' as const,
+  source: { service: 'cafe24' as const, mallId: 'shop1' },
+};
+
+/** 서명 검증에 실패한 identity. principal 은 없지만 identity 는 사유까지 그대로 넘어온다. */
+const FAILED_IDENTITY = {
+  userId: null,
+  verified: false,
+  method: null,
+  source: null,
+  reason: 'bad_signature' as const,
+};
+
 const CONFIG = {
   procedureBookId: BOOK_ID,
   connections: { cafe24: CAFE24_ID },
@@ -157,6 +174,7 @@ function context(overrides: Partial<ExecutionContext> = {}): ExecutionContext {
     nodeOutputs: {},
     rawConfig: { ...CONFIG, unrelated: 'x' },
     principal: PRINCIPAL,
+    identity: IDENTITY,
     ...overrides,
   } as unknown as ExecutionContext;
 }
@@ -372,6 +390,26 @@ describe('SopAgentHandler 첫 진입', () => {
     expect(resultOf(out).principal).toBeNull();
   });
 
+  // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」 · 「재개 체크포인트」. identity 는 추적 전용이라 출력과 체크포인트에 싣지 않는다.
+  it('엔진이 넘긴 identity 를 재개 상태에만 싣고 출력 · 체크포인트 필드에는 싣지 않는다', async () => {
+    const out = await firstEntry(new SopAgentHandler(fakeRuntime()));
+    const resume = out._resumeState as Record<string, unknown>;
+    expect(resume.identity).toEqual(IDENTITY);
+    expect(resultOf(out)).not.toHaveProperty('identity');
+    expect(SOP_CHECKPOINT_KEYS).not.toContain('identity');
+  });
+
+  it('identity 가 없으면 재개 상태의 identity 는 null 이다', async () => {
+    const out = await firstEntry(
+      new SopAgentHandler(fakeRuntime()),
+      context({
+        principal: null,
+        identity: undefined,
+      } as Partial<ExecutionContext>),
+    );
+    expect((out._resumeState as Record<string, unknown>).identity).toBeNull();
+  });
+
   it.each([
     ['SOP_BOOK_NOT_FOUND', { code: 'SOP_BOOK_NOT_FOUND' as const }, {}],
     ['SOP_BOOK_NOT_APPROVED', { code: 'SOP_BOOK_NOT_APPROVED' as const }, {}],
@@ -417,6 +455,51 @@ describe('SopAgentHandler 재개 턴', () => {
     return out._resumeState as Record<string, unknown>;
   }
 
+  // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」, CLE-SOP-EVAL-TRACE 「turn_start」. runner 는 ctx.identity 를 turn_start 에 싣는다.
+  describe('턴 맥락의 identity', () => {
+    async function ctxIdentityFor(identity: unknown): Promise<unknown> {
+      const runtime = fakeRuntime();
+      const state = { ...(await waitingState(runtime)), identity };
+      await new SopAgentHandler(runtime).processMultiTurnMessage(
+        '안녕',
+        state,
+        {
+          source: 'ai_message',
+        },
+      );
+      return runtime.runTurn.mock.calls[0][0].ctx.identity;
+    }
+
+    it('검증된 identity 는 값을 바꾸지 않은 사본으로 넘긴다', async () => {
+      const runtime = fakeRuntime();
+      const state = await waitingState(runtime);
+      await new SopAgentHandler(runtime).processMultiTurnMessage(
+        '안녕',
+        state,
+        {
+          source: 'ai_message',
+        },
+      );
+      const passed = runtime.runTurn.mock.calls[0][0].ctx.identity;
+      expect(passed).toEqual(IDENTITY);
+      expect(passed).not.toBe(state.identity);
+    });
+
+    it('검증에 실패한 identity 도 사유까지 그대로 넘긴다', async () => {
+      await expect(ctxIdentityFor(FAILED_IDENTITY)).resolves.toEqual(
+        FAILED_IDENTITY,
+      );
+    });
+
+    it.each([
+      ['없음', undefined],
+      ['null', null],
+      ['모양이 아님', { userId: 'member-1', verified: 'true' }],
+    ])('identity 가 %s 이면 null 로 넘긴다', async (_name, identity) => {
+      await expect(ctxIdentityFor(identity)).resolves.toBeNull();
+    });
+  });
+
   it('메시지 턴은 체크포인트 상태 · 턴 맥락으로 runner 를 한 번 부르고 대기로 돌아간다', async () => {
     const runtime = fakeRuntime();
     const state = await waitingState(runtime);
@@ -461,6 +544,7 @@ describe('SopAgentHandler 재개 턴', () => {
       workspaceId: 'ws-1',
       dryRun: false,
       principal: PRINCIPAL,
+      identity: IDENTITY,
       connections: OK_CHECK.ok ? OK_CHECK.connections : {},
       limits: { maxTransitionsPerTurn: 10, maxTurns: 30, toolTimeoutSec: 30 },
     });
@@ -1546,9 +1630,10 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
     const expiresAt = Date.parse(retry.expiresAt as string);
     expect(expiresAt).toBeGreaterThanOrEqual(now + 60 * 60_000 - 1_000);
     expect(expiresAt).toBeLessThanOrEqual(Date.now() + 60 * 60_000 + 1_000);
-    // 자격 증명 · 실행 식별 · principal · 평가한 설정은 싣지 않는다(허용 목록).
+    // 자격 증명 · 실행 식별 · principal · identity · 평가한 설정은 싣지 않는다(허용 목록).
     for (const key of [
       'principal',
+      'identity',
       'llmConfigId',
       'executionId',
       'nodeExecutionId',

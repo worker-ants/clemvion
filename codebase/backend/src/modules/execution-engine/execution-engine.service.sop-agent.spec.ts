@@ -37,7 +37,7 @@ import {
 import { FormValidationError } from './workflow-errors';
 
 /**
- * ExecutionEngineService 단위 테스트: SOP 에이전트 노드의 principal 전달 · 재개 체크포인트 · 재개 재구성.
+ * ExecutionEngineService 단위 테스트: SOP 에이전트 노드의 principal · identity 전달 · 재개 체크포인트 · 재개 재구성.
  *
  * 근거: [실행 맥락 「노드 핸들러 맥락」](CLE-EXEC-CONTEXT), [SOP 노드 「재개 체크포인트」 · 「턴 처리」](CLE-NODE-SOP-EXEC).
  * 서비스 구성과 mock 레포지토리는 `__test-utils__/engine-service-harness.ts` 공용 하네스가 만든다.
@@ -56,6 +56,14 @@ const PRINCIPAL = {
   userId: 'member-1',
   method: 'hmac',
   source: { service: 'cafe24', mallId: 'shop1' },
+};
+/** 서명 검증에 실패한 결과. principal 은 없고 identity 는 사유까지 그대로 넘어간다. */
+const FAILED_IDENTITY = {
+  userId: null,
+  verified: false,
+  method: null,
+  source: null,
+  reason: 'bad_signature',
 };
 /** 웹채팅 시작처럼 웹훅 어댑터가 검증 결과를 실은 실행 입력 */
 const WEBHOOK_INPUT = {
@@ -209,6 +217,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       });
       expect(resume).toMatchObject({
         principal: PRINCIPAL,
+        identity: VERIFIED_IDENTITY,
         sopNodeConfig: { procedureBookId: BOOK_ID, maxTurns: 5 },
         sopStateVersion: SOP_RUNNER_STATE_VERSION,
         sessionId: 'sess-1',
@@ -216,6 +225,24 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
         nodeExecutionId: 'ne-sop',
         executionId: 'exec-sop-1',
       });
+    });
+
+    // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」. identity 는 실행 입력의 값을 바꾸지 않고 넘긴다.
+    it('검증에 실패한 identity 도 사유까지 그대로 넘기고 principal 은 null 이다', () => {
+      const resume = reenter(sopCheckpointFields(), {
+        identity: FAILED_IDENTITY,
+      });
+      expect(resume.identity).toEqual(FAILED_IDENTITY);
+      expect(resume.principal).toBeNull();
+    });
+
+    it('실행 입력에 identity 가 없거나 모양이 아니면 identity 는 null 이다', () => {
+      expect(reenter(sopCheckpointFields()).identity).toBeNull();
+      expect(
+        reenter(sopCheckpointFields(), {
+          identity: { userId: 'member-1', verified: 'yes' },
+        }).identity,
+      ).toBeNull();
     });
 
     it('검증된 고객이 없으면 principal 은 null 이다', () => {
@@ -240,6 +267,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
     it('다른 노드 타입에는 principal 을 넣지 않는다', () => {
       const resume = reenter({}, { identity: VERIFIED_IDENTITY }, 'ai_agent');
       expect(resume).not.toHaveProperty('principal');
+      expect(resume).not.toHaveProperty('identity');
       expect(resume).not.toHaveProperty('sopNodeConfig');
     });
   });
@@ -290,10 +318,9 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       mockNodeRepo.findBy.mockResolvedValue([sopNode]);
       mockEdgeRepo.findBy.mockResolvedValue([]);
       const runtime = fakeRuntime();
-      handlerRegistry.register(
-        'sop_agent',
-        new SopAgentHandler(runtime) as unknown as NodeHandler,
-      );
+      const handler = new SopAgentHandler(runtime);
+      const execute = jest.spyOn(handler, 'execute');
+      handlerRegistry.register('sop_agent', handler as unknown as NodeHandler);
 
       await service.execute(workflowId, WEBHOOK_INPUT, {
         workspaceId: 'ws-1',
@@ -318,6 +345,17 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
         (outputData.output as { result: Record<string, unknown> }).result
           .principal,
       ).toEqual(PRINCIPAL);
+      // 핸들러 맥락에는 실행 입력의 identity 를 바꾸지 않은 사본이 들어간다(CLE-NODE-SOP-EXEC 「턴 맥락」).
+      const entryCtx = execute.mock.calls[0][2] as unknown as Record<
+        string,
+        unknown
+      >;
+      expect(entryCtx.principal).toEqual(PRINCIPAL);
+      expect(entryCtx.identity).toEqual(VERIFIED_IDENTITY);
+      expect(entryCtx.identity).not.toBe(WEBHOOK_INPUT.identity);
+      expect(
+        (outputData.output as { result: Record<string, unknown> }).result,
+      ).not.toHaveProperty('identity');
       const checkpoint = outputData._resumeCheckpoint as Record<
         string,
         unknown
@@ -326,6 +364,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
         expect(checkpoint).toHaveProperty(key);
       }
       expect(checkpoint).not.toHaveProperty('principal');
+      expect(checkpoint).not.toHaveProperty('identity');
       expect(checkpoint).not.toHaveProperty('sopNodeConfig');
       expect(
         resumeCheckpointSchema.strict().safeParse(checkpoint).success,
@@ -333,7 +372,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       expect(outputData).not.toHaveProperty('_resumeState');
     });
 
-    it('재개 턴은 실행 입력에서 principal 을 다시 만들어 runner 턴 맥락에 넣는다', async () => {
+    it('재개 턴은 실행 입력에서 principal · identity 를 다시 만들어 runner 턴 맥락에 넣는다', async () => {
       useWebhookInput();
       mockNodeRepo.findBy.mockResolvedValue([sopNode]);
       mockEdgeRepo.findBy.mockResolvedValue([]);
@@ -362,6 +401,8 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       const request = runtime.runTurn.mock.calls[0][0] as SopNodeTurnRequest;
       expect(request.input).toEqual({ kind: 'message', text: '안녕하세요' });
       expect(request.ctx.principal).toEqual(PRINCIPAL);
+      // runner 는 이 값을 turn_start.identity 에 싣는다(CLE-SOP-EVAL-TRACE 「이벤트 종류와 필드」).
+      expect(request.ctx.identity).toEqual(VERIFIED_IDENTITY);
       expect(request.ctx.workspaceId).toBe('ws-1');
       const rows = savedRows(SOP_NODE_ID);
       const last = rows[rows.length - 1];
@@ -373,9 +414,10 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
         sessionId: expect.any(String),
       });
       expect(checkpoint).not.toHaveProperty('principal');
+      expect(checkpoint).not.toHaveProperty('identity');
     });
 
-    it('다른 노드 타입의 핸들러 맥락에는 principal 이 없다', async () => {
+    it('다른 노드 타입의 핸들러 맥락에는 principal · identity 가 없다', async () => {
       useWebhookInput();
       const plainNode: Partial<Node> = {
         ...sopNode,
@@ -405,6 +447,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       expect(seen).toHaveLength(1);
       expect(seen[0].triggerData?.identity).toEqual(VERIFIED_IDENTITY);
       expect(seen[0]).not.toHaveProperty('principal');
+      expect(seen[0]).not.toHaveProperty('identity');
     });
 
     describe('확인 카드 · 선택지 대기 (CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」)', () => {
