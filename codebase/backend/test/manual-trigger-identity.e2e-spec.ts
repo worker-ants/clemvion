@@ -10,9 +10,10 @@
 // 원본 입력 그대로의 재실행(`useOriginalInput`)이 `identity` 를 옮기는지는 NERV Task `CLE-T-GXGSNX` 가 정할 정책이라
 // 여기서 고정하지 않는다.
 //
-// 공개 웹훅 시작 한도(IP 당 분당 10건)에 걸리지 않게 요청마다 다른 `X-Forwarded-For` 를 붙인다. 이 파일도
+// 공개 웹훅 시작 한도(IP 당 분당 10건)에 걸리지 않게 요청마다 다른 `X-Forwarded-For` 를 붙인다. `trigger-workflow-ref.e2e-spec.ts` 처럼 이 파일도
 // `secret_store` 행을 만들고 raw `DELETE FROM trigger` 로는 지워지지 않는다. 그 고아 행이 무해한 이유는
-// `trigger-workflow-ref.e2e-spec.ts` 의 `afterAll` 주석이 정본이다.
+// 그 파일의 `afterAll` 주석이 정본이다. `randomClientIp` · `createWebhook` · `waitTerminal` 같은 헬퍼도 그 파일의 것을 옮겨 왔다.
+// 공용 모듈로 옮기면 다른 e2e 파일을 함께 고쳐야 해서 이 Task 범위 밖이다.
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { Client } from 'pg';
@@ -26,6 +27,11 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const WEBCHAT_ON = { enabled: true, tokenStrategy: 'per_execution' };
 const USER_ID = 'member.01';
 const TERMINAL = ['completed', 'failed', 'cancelled'];
+/** 실행 종료 폴링: 최대 100회 × 200ms = 20초. */
+const TERMINAL_POLL_MAX_ATTEMPTS = 100;
+const TERMINAL_POLL_INTERVAL_MS = 200;
+const BEFORE_ALL_TIMEOUT_MS = 60_000;
+const TEST_TIMEOUT_MS = 30_000;
 
 type Mode = 'off' | 'optional' | 'required';
 
@@ -118,13 +124,15 @@ describe('수동 트리거 output.identity (e2e)', () => {
   }
 
   async function waitTerminal(executionId: string): Promise<void> {
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < TERMINAL_POLL_MAX_ATTEMPTS; i++) {
       const r = await db.query<{ status: string }>(
         'SELECT status FROM execution WHERE id = $1',
         [executionId],
       );
       if (TERMINAL.includes(r.rows[0]?.status)) return;
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) =>
+        setTimeout(resolve, TERMINAL_POLL_INTERVAL_MS),
+      );
     }
     throw new Error(`execution ${executionId} 가 끝나지 않았다`);
   }
@@ -177,7 +185,7 @@ describe('수동 트리거 output.identity (e2e)', () => {
     );
     expect(node.rows).toHaveLength(1);
     triggerNodeId = node.rows[0].id;
-  }, 60_000);
+  }, BEFORE_ALL_TIMEOUT_MS);
 
   afterAll(async () => {
     for (const id of createdTriggerIds) {
@@ -188,78 +196,96 @@ describe('수동 트리거 output.identity (e2e)', () => {
     await db.end();
   });
 
-  it('웹채팅 · 서명이 맞으면 검증한 identity 를 output.identity 로 싣는다', async () => {
-    const chat = await createWebChat('optional');
-    const executionId = await start(chat.path, {
-      message: 'hi',
-      identity: signedIdentity(chat.secret),
-    });
+  it(
+    '웹채팅 · 서명이 맞으면 검증한 identity 를 output.identity 로 싣는다',
+    async () => {
+      const chat = await createWebChat('optional');
+      const executionId = await start(chat.path, {
+        message: 'hi',
+        identity: signedIdentity(chat.secret),
+      });
 
-    const { output, meta } = await triggerNodeOutputOf(executionId);
+      const { output, meta } = await triggerNodeOutputOf(executionId);
 
-    expect(meta?.source).toBe('webhook');
-    expect(output?.identity).toEqual({
-      userId: USER_ID,
-      verified: true,
-      method: 'hmac',
-      source: null,
-    });
-    expect(output?.identity).toEqual((await inputDataOf(executionId)).identity);
-    // 서명 원문은 본문에서 지워져 출력에도 남지 않는다.
-    expect(output?.request).toMatchObject({ body: { message: 'hi' } });
-  }, 30_000);
+      expect(meta?.source).toBe('webhook');
+      expect(output?.identity).toEqual({
+        userId: USER_ID,
+        verified: true,
+        method: 'hmac',
+        source: null,
+      });
+      expect(output?.identity).toEqual(
+        (await inputDataOf(executionId)).identity,
+      );
+      // 서명 원문은 본문에서 지워져 출력에도 남지 않는다.
+      expect(output?.request).toMatchObject({ body: { message: 'hi' } });
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('웹채팅 · off 모드의 disabled 결과도 바꾸지 않고 싣는다', async () => {
-    const chat = await createWebChat('off');
-    const executionId = await start(chat.path, {
-      message: 'hi',
-      identity: signedIdentity(chat.secret),
-    });
+  it(
+    '웹채팅 · off 모드의 disabled 결과도 바꾸지 않고 싣는다',
+    async () => {
+      const chat = await createWebChat('off');
+      const executionId = await start(chat.path, {
+        message: 'hi',
+        identity: signedIdentity(chat.secret),
+      });
 
-    const { output } = await triggerNodeOutputOf(executionId);
+      const { output } = await triggerNodeOutputOf(executionId);
 
-    expect(output?.identity).toEqual({
-      userId: null,
-      verified: false,
-      method: null,
-      source: null,
-      reason: 'disabled',
-    });
-  }, 30_000);
+      expect(output?.identity).toEqual({
+        userId: null,
+        verified: false,
+        method: null,
+        source: null,
+        reason: 'disabled',
+      });
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('웹채팅이 아닌 공개 웹훅은 본문에 identity 가 있어도 output.identity 가 없다', async () => {
-    const { path } = await createWebhook();
-    const callerIdentity = { userId: 'spoofed', verified: true };
-    const executionId = await start(path, { identity: callerIdentity });
+  it(
+    '웹채팅이 아닌 공개 웹훅은 본문에 identity 가 있어도 output.identity 가 없다',
+    async () => {
+      const { path } = await createWebhook();
+      const callerIdentity = { userId: 'spoofed', verified: true };
+      const executionId = await start(path, { identity: callerIdentity });
 
-    const { output, meta } = await triggerNodeOutputOf(executionId);
+      const { output, meta } = await triggerNodeOutputOf(executionId);
 
-    expect(meta?.source).toBe('webhook');
-    expect(output).not.toHaveProperty('identity');
-    expect(output?.request).toMatchObject({
-      body: { identity: callerIdentity },
-    });
-  }, 30_000);
+      expect(meta?.source).toBe('webhook');
+      expect(output).not.toHaveProperty('identity');
+      expect(output?.request).toMatchObject({
+        body: { identity: callerIdentity },
+      });
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it('입력을 바꾼 재실행(inputOverride)은 원본이 웹채팅 실행이어도 output.identity 가 없다', async () => {
-    const chat = await createWebChat('optional');
-    const originalId = await start(chat.path, {
-      message: 'hi',
-      identity: signedIdentity(chat.secret),
-    });
-    await waitTerminal(originalId);
+  it(
+    '입력을 바꾼 재실행(inputOverride)은 원본이 웹채팅 실행이어도 output.identity 가 없다',
+    async () => {
+      const chat = await createWebChat('optional');
+      const originalId = await start(chat.path, {
+        message: 'hi',
+        identity: signedIdentity(chat.secret),
+      });
+      await waitTerminal(originalId);
 
-    const res = await api().post(`/api/executions/${originalId}/re-run`, {
-      useOriginalInput: false,
-      inputOverride: {},
-    });
-    expect(res.status).toBe(201);
-    const rerunId = (res.body.data as { id: string }).id;
+      const res = await api().post(`/api/executions/${originalId}/re-run`, {
+        useOriginalInput: false,
+        inputOverride: {},
+      });
+      expect(res.status).toBe(201);
+      const rerunId = (res.body.data as { id: string }).id;
 
-    const { output, meta } = await triggerNodeOutputOf(rerunId);
+      const { output, meta } = await triggerNodeOutputOf(rerunId);
 
-    expect(meta?.source).toBe('manual');
-    expect(output).not.toHaveProperty('identity');
-    expect(await inputDataOf(rerunId)).not.toHaveProperty('identity');
-  }, 30_000);
+      expect(meta?.source).toBe('manual');
+      expect(output).not.toHaveProperty('identity');
+      expect(await inputDataOf(rerunId)).not.toHaveProperty('identity');
+    },
+    TEST_TIMEOUT_MS,
+  );
 });

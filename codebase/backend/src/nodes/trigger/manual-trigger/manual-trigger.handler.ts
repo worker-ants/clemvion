@@ -147,6 +147,7 @@ export class ManualTriggerHandler implements NodeHandler {
     // `$trigger.identity` 와 같다. `extractTriggerData` 처럼 웹훅 경로에서 정본
     // 형태(`isTriggerIdentity`)를 통과한 값만 싣는다. `triggerDataOf` 처럼 서브
     // 워크플로우 안(`recursionDepth > 0`)에서는 싣지 않는다.
+    // 이 조건을 고치면 `extractTriggerData` 와 `triggerDataOf` 도 함께 고친다(handler.spec 의 대조 테스트).
     if (
       source === 'webhook' &&
       typedInput &&

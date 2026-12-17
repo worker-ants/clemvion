@@ -1,5 +1,6 @@
 import { ManualTriggerHandler } from './manual-trigger.handler';
 import type { ExecutionContext } from '../../core/node-handler.interface';
+import { extractTriggerData } from '../../../modules/execution-engine/expression/trigger-data.util';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 
 function makeContext(rawConfig?: Record<string, unknown>): ExecutionContext {
@@ -392,6 +393,54 @@ describe('ManualTriggerHandler', () => {
 
         expect(result.meta.source).toBe('webhook');
         expect(result.output).not.toHaveProperty('identity');
+      },
+    );
+
+    // 선택 규칙은 핸들러 · `extractTriggerData` · `triggerDataOf` 세 곳에 따로 있다. 같은 입력에서
+    // 핸들러의 `output.identity` 가 `$trigger.identity` 와 어긋나지 않게 고정한다(깊이 0).
+    it.each<[string, Record<string, unknown>]>([
+      ['검증 성공 identity', webchatInput(verified())],
+      [
+        '검증 실패 identity',
+        webchatInput({
+          userId: null,
+          verified: false,
+          method: null,
+          source: null,
+          reason: 'bad_signature',
+        }),
+      ],
+      [
+        '모양이 틀린 identity',
+        webchatInput({ ...verified(), verified: 'yes' }),
+      ],
+      [
+        '마커 없이 전송 필드만 있는 웹훅',
+        {
+          parameters: {},
+          body: {},
+          headers: {},
+          query: {},
+          method: 'POST',
+          identity: verified(),
+        },
+      ],
+      [
+        'manual 마커',
+        { __triggerSource: 'manual', parameters: {}, identity: verified() },
+      ],
+      [
+        'schedule 마커',
+        { __triggerSource: 'schedule', parameters: {}, identity: verified() },
+      ],
+    ])(
+      '깊이 0 에서 output.identity 가 $trigger.identity 와 같다(%s)',
+      async (_label, input) => {
+        const result = await run(input);
+
+        expect(result.output.identity).toEqual(
+          extractTriggerData(input)?.identity,
+        );
       },
     );
 
