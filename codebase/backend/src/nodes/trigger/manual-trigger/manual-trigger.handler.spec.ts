@@ -243,4 +243,168 @@ describe('ManualTriggerHandler', () => {
       expect(result.config.parameters).toEqual(rawSchema);
     });
   });
+
+  // REQ-MANUAL-026 — 웹훅 진입 입력의 최상위 `identity` 를 바꾸지 않고 `output.identity` 로 싣는다.
+  // 수동 · 스케줄 · 수동 재실행(`inputOverride`) 경로에는 싣지 않는다.
+  describe('execute — output.identity (REQ-MANUAL-026)', () => {
+    type IdentityResult = {
+      output: Record<string, unknown> & { identity?: unknown };
+      meta: { source: string };
+    };
+
+    const verified = () => ({
+      userId: '10293',
+      verified: true,
+      method: 'hmac',
+      source: { service: 'cafe24', mallId: 'mall-1' },
+    });
+
+    const webchatInput = (identity: unknown): Record<string, unknown> => ({
+      __triggerSource: 'webhook',
+      parameters: {},
+      body: { profile: { name: '홍길동' } },
+      headers: { 'content-type': 'application/json' },
+      query: {},
+      method: 'POST',
+      identity,
+    });
+
+    async function run(
+      input: unknown,
+      context: ExecutionContext = mockContext,
+    ): Promise<IdentityResult> {
+      return (await handler.execute(
+        input,
+        {},
+        context,
+      )) as unknown as IdentityResult;
+    }
+
+    it('웹훅 입력의 검증 성공 identity 를 같은 값 그대로 싣는다', async () => {
+      const identity = verified();
+      const result = await run(webchatInput(identity));
+
+      expect(result.output.identity).toBe(identity);
+      expect(result.output.identity).toEqual({
+        userId: '10293',
+        verified: true,
+        method: 'hmac',
+        source: { service: 'cafe24', mallId: 'mall-1' },
+      });
+      expect(result.meta.source).toBe('webhook');
+    });
+
+    it('검증 실패 identity 도 reason 까지 그대로 싣는다', async () => {
+      const identity = {
+        userId: null,
+        verified: false,
+        method: null,
+        source: null,
+        reason: 'bad_signature',
+      };
+      const result = await run(webchatInput(identity));
+
+      expect(result.output.identity).toBe(identity);
+      expect(result.output.identity).toEqual({
+        userId: null,
+        verified: false,
+        method: null,
+        source: null,
+        reason: 'bad_signature',
+      });
+    });
+
+    it('받은 identity 객체를 바꾸지 않는다', async () => {
+      const identity = Object.freeze({
+        ...verified(),
+        source: Object.freeze({ service: 'cafe24', mallId: 'mall-1' }),
+      });
+      const result = await run(webchatInput(identity));
+
+      expect(result.output.identity).toBe(identity);
+    });
+
+    it('마커 없이 전송 필드로 웹훅을 판정한 입력에도 싣는다', async () => {
+      const identity = verified();
+      const { __triggerSource: _marker, ...input } = webchatInput(identity);
+      void _marker;
+      const result = await run(input);
+
+      expect(result.meta.source).toBe('webhook');
+      expect(result.output.identity).toBe(identity);
+    });
+
+    it('웹채팅이 아닌 웹훅 입력(identity 없음)에는 identity 키가 없다', async () => {
+      const { identity: _identity, ...input } = webchatInput(verified());
+      void _identity;
+      const result = await run(input);
+
+      expect(result.meta.source).toBe('webhook');
+      expect(result.output).not.toHaveProperty('identity');
+    });
+
+    it('수동 경로 입력에 identity 가 있어도 싣지 않는다', async () => {
+      const result = await run({
+        __triggerSource: 'manual',
+        parameters: {},
+        identity: verified(),
+      });
+
+      expect(result.meta.source).toBe('manual');
+      expect(result.output).not.toHaveProperty('identity');
+    });
+
+    it('스케줄 경로 입력에 identity 가 있어도 싣지 않는다', async () => {
+      const result = await run({
+        __triggerSource: 'schedule',
+        parameters: {},
+        identity: verified(),
+      });
+
+      expect(result.meta.source).toBe('schedule');
+      expect(result.output).not.toHaveProperty('identity');
+    });
+
+    // 수동 재실행(`inputOverride`)은 `{ __triggerSource: 'manual', parameters }` 를 새로 만든다
+    // (`ExecutionsService.resolveManualOverrideInput`). 원래 실행이 웹채팅이어도 그 모양이다.
+    it('수동 재실행(inputOverride) 입력 모양이면 싣지 않는다', async () => {
+      const result = await run({
+        __triggerSource: 'manual',
+        parameters: { orderId: 'A-1' },
+        identity: verified(),
+      });
+
+      expect(result.output).toEqual({ parameters: { orderId: 'A-1' } });
+      expect(result.meta.source).toBe('manual');
+    });
+
+    // `$trigger.identity`(`extractTriggerData`)와 같은 모양 확인을 거친다. 두 값이 어긋나지 않게 한다.
+    it.each([
+      ['문자열', 'forged'],
+      ['null', null],
+      ['verified 가 boolean 이 아님', { ...verified(), verified: 'true' }],
+      ['method 가 규격 밖', { ...verified(), method: 'cafe24' }],
+      ['reason 이 규격 밖', { ...verified(), reason: 'nope' }],
+    ])(
+      'TriggerIdentity 모양이 아니면(%s) 싣지 않는다',
+      async (_label, identity) => {
+        const result = await run(webchatInput(identity));
+
+        expect(result.meta.source).toBe('webhook');
+        expect(result.output).not.toHaveProperty('identity');
+      },
+    );
+
+    // 서브 워크플로우 안(깊이 1 이상)에서는 `$trigger.identity` · SOP 고객 식별이 identity 를 보지 않는다
+    // (`triggerDataOf`). 트리거 출력도 같은 규칙을 따른다.
+    it('서브 워크플로우 깊이(recursionDepth 1 이상)에서는 싣지 않는다', async () => {
+      const result = await run(webchatInput(verified()), {
+        ...makeContext(),
+        recursionDepth: 1,
+      });
+
+      expect(result.meta.source).toBe('webhook');
+      expect(result.output).not.toHaveProperty('identity');
+    });
+  });
 });

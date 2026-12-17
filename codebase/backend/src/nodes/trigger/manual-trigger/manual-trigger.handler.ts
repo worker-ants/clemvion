@@ -6,6 +6,7 @@ import {
   type NodeHandlerOutput,
 } from '../../core/node-handler.interface';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
+import { isTriggerIdentity } from '../../core/trigger-identity';
 import type { TriggerParameterDefinition } from '../../../modules/execution-engine/types/trigger-parameter.types';
 import { validateTriggerParameterSchema } from '../../../modules/execution-engine/utils/resolve-trigger-parameters';
 import { manualTriggerMetadata } from './manual-trigger.schema';
@@ -75,6 +76,12 @@ function detectTriggerSource(
  *    names at the top level.
  * 3. Tag `meta.source: 'manual' | 'webhook' | 'schedule'` (CONVENTIONS
  *    Principle 2 — execution metadata) for debugging/branching downstream.
+ * 4. Surface the webhook entry input's top-level `identity` unchanged on
+ *    `output.identity` (REQ-MANUAL-026). Selection matches `$trigger.identity`:
+ *    webhook source only, canonical shape only (`isTriggerIdentity`), and never
+ *    inside a sub-workflow (`recursionDepth > 0`). Manual / schedule inputs —
+ *    including a manual re-run with `inputOverride`, which carries the
+ *    `manual` marker — never get it.
  *
  * Source detection prefers the explicit `__triggerSource` marker stamped by
  * the adapter, with HTTP transport-shape detection as a fallback.
@@ -133,6 +140,20 @@ export class ManualTriggerHandler implements NodeHandler {
         query: typedInput.query,
         body: typedInput.body,
       };
+    }
+
+    // [수동 트리거 노드](CLE-NODE-MANUAL) REQ-MANUAL-026: 웹훅 진입 입력의 최상위
+    // `identity` 를 바꾸지 않고 `output.identity` 로 싣는다. 값을 고르는 기준은
+    // `$trigger.identity` 와 같다. `extractTriggerData` 처럼 웹훅 경로에서 정본
+    // 형태(`isTriggerIdentity`)를 통과한 값만 싣는다. `triggerDataOf` 처럼 서브
+    // 워크플로우 안(`recursionDepth > 0`)에서는 싣지 않는다.
+    if (
+      source === 'webhook' &&
+      typedInput &&
+      !(context.recursionDepth > 0) &&
+      isTriggerIdentity(typedInput.identity)
+    ) {
+      output.identity = typedInput.identity;
     }
 
     return Promise.resolve({
