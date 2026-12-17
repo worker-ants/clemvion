@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-COMMANDS"
 title: "WebSocket 이벤트와 명령 — 실행 제어 명령과 ack"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "c8cc0aaf7b9c664ee7bad86c5bf221aef16d5c79de32f773cd5e570764488aa2"
+content_hash: "f8fc958c74dd82d9e510cb19de24f484f32db15dabf6be279314f7671fa7d912"
 read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "50f3582dab646f28263c7d376d760b4f77dd50e1febaf7ded324515e06388315"
-etag: "sha256-d672288aefdc00e1ca1d18cfc02308823120ae2740496e33918fb5c530f89c92"
+mirror_sha256: "36c8bd587bd172116e6ef30bd49c4a8043a56035d07bb89d0fc24b7363ce246d"
+etag: "sha256-edf8b2c17c5b3f7cabed91c507f90d14c5bb7f42c5b53d46372d7ac3d599715e"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -32,7 +32,7 @@ etag: "sha256-d672288aefdc00e1ca1d18cfc02308823120ae2740496e33918fb5c530f89c92"
 | `execution.stop` _(비채택, REST 대체)_ | `{ executionId, force? }` | 실행 중단 요청. 정식 경로는 REST `POST /api/executions/:id/stop` |
 | `execution.continue` _(계획, 미구현)_ | `{ executionId }` | 브레이크포인트 뒤 계속([에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 의 브레이크포인트 로드맵) |
 | `execution.step` _(계획, 미구현)_ | `{ executionId }` | 노드 하나만 실행하고 다시 정지(같은 로드맵) |
-| `execution.submit_form` | `{ executionId, formData }` | Form 노드에 사용자 입력 제출. SOP 에이전트 노드의 확인 카드 응답도 이 명령이다. `formData` 는 `{ decision, caseId, actionId, version, changes? }` 이다([SOP 에이전트 노드 — 실행과 확인 카드 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). `nodeId`·`toolCallId` 는 **클라이언트가 보내는 필드가 아니다.** 대기 노드는 서버가 조회하고([큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증)), AI 에이전트 `render_form` 응답의 `toolCallId` 는 서버가 보관한 `pendingFormToolCall` 재개 상태로 맞춘다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). 외부 wire 는 이 형태를 유지하고 내부 재개 버스만 `{type:'form_submitted', formData}` 로 감싼다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
+| `execution.submit_form` | `{ executionId, formData }` | Form 노드에 사용자 입력 제출. SOP 에이전트 노드의 확인 카드 응답도 이 명령이다. `formData` 는 `{ decision, caseId, actionId, version, changes? }` 이다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `nodeId`·`toolCallId` 는 **클라이언트가 보내는 필드가 아니다.** 대기 노드는 서버가 조회하고([큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증)), AI 에이전트 `render_form` 응답의 `toolCallId` 는 서버가 보관한 `pendingFormToolCall` 재개 상태로 맞춘다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). 외부 wire 는 이 형태를 유지하고 내부 재개 버스만 `{type:'form_submitted', formData}` 로 감싼다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
 | `execution.click_button` | `{ executionId, nodeId?, buttonId }` | 버튼이 설정된 Presentation 노드의 버튼 클릭. `buttonId` 는 port 타입 버튼의 UUID 또는 `__continue__`(link 전용일 때 Continue 동작). `nodeId` 는 선택이다. **보내면** 발행 쪽이 실제 대기 노드와 대조하고 보내지 않으면 `executionId` 와 상태 조회만으로 대기 노드를 찾는다(프론트엔드는 보내지 않아 실제로는 쓰이지 않는다) |
 | `execution.submit_message` | `{ executionId, nodeId, message }` | AI 에이전트 멀티턴의 사용자 메시지 전송. **폼 우회**: `interactionType: 'ai_form_render'` 로 대기 중에 이 명령이 오면 서버가 `pendingFormToolCall.toolCallId` 와 맞는 `render_form` 도구의 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채우고 `pendingFormToolCall` 을 비운 뒤 일반 `ai_user` 턴을 진행한다. LLM 의 다음 추론을 자유롭게 둔다. 화면의 메시지 입력은 늘 활성이다(폼 우회 허용) |
 | `execution.end_conversation` | `{ executionId, nodeId }` | AI 에이전트 멀티턴 대화 종료 요청 |

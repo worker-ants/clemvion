@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STATUS"
 title: "EIA 수신 API — 상태 조회와 토큰 갱신"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "5376f0bc47f3d1d3b71d942af576d27c30bc4cee516bbd8ffb412ccc4f89b4f2"
+content_hash: "33a81d930babf42c9e6edfe4166bebd0a4fcbf4f14bbbc881a79f4c5e34129f2"
 read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "8243c11feefdc09452f19d771aba01a48b1ea1490f90f5e2b5dba5eca7232eba"
-etag: "sha256-c7f34d4cd0350f560c66bc90bc48c264fff87c31aad492c25747878a657df8ed"
+mirror_sha256: "019389e4cd8706774ec57c8059ecf1f8c5f80a3fa0610cda7b6652553c65c993"
+etag: "sha256-b8000fa7484564842cdf16571e6eb5af4b09c32bfc425dfe30aa0c6fc9265bd7"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-c7f34d4cd0350f560c66bc90bc48c264fff87c31aad492c25747878a657df8ed"
 - `id`·`workflowId`·`status`·`result`·`error`·`updatedAt` 는 실제 값으로 채운다.
 - `result` 는 실행이 `completed` 일 때 실행 결과(`Execution.outputData`)를 싣고 그 밖에는 `null` 이다. 값은 마지막으로 실행한 노드의 핸들러 `output` 그대로라 객체 · 배열 · 문자열 · 숫자 · 불리언일 수 있고, 마지막 노드가 출력 없이 끝나면 `{}` 다. 규칙의 정본은 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 7번이다.
 - 입력 대기 상태에서는 `currentNode`(id·type·interactionType)와 `context` 도 채운다. 지금 대기 중인 노드 실행 출력(`NodeExecution.outputData` 의 `meta.interactionType` 과 구조화된 `config.buttonConfig`)에서 복원한다. 버튼은 `context.buttonConfig{ buttons, nodeOutput }`, 폼·AI 대화는 `context.nodeOutput` 에 싣는다. SSE `waiting_for_input` 과 같은 형식이라 위젯이 `parseWaitingForInput` 으로 그대로 시드할 수 있다. 빠른 첫 노드(버튼·캐러셀)가 SSE 구독 전에 발행되는 경쟁에서 현재 대기 표면을 되살리는 1차 경로다(`interaction.service.ts` 의 `getStatus()`).
-- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 기다릴 때는 `context.nodeOutput.conversationConfig` 에 확인 카드 목록 `pendingConfirmations` 와 선택지 `pendingChoices` 가 함께 실린다. SSE `waiting_for_input` 과 같은 자리이고 모양은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드)가 정한다. 입력 대기 `nodeOutput` 의 키 허용 목록과 마스킹은 두 키를 빼지 않고 통과시켜야 한다([응답 자격 증명 마스킹 — 실행 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)).
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 기다릴 때는 `context.nodeOutput.conversationConfig` 에 확인 카드 목록 `pendingConfirmations` 와 선택지 `pendingChoices` 가 함께 실린다. SSE `waiting_for_input` 과 같은 자리이고 모양은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)가 정한다. 입력 대기 `nodeOutput` 의 키 허용 목록과 마스킹은 두 키를 빼지 않고 통과시켜야 한다([응답 자격 증명 마스킹 — 실행 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)).
 - `context.conversationThread` 에는 영속 대화 스레드 스냅샷(`Execution.conversation_thread`, [대화 스레드](CLE-IX-THREAD.md))을 SSE `waiting_for_input` 과 같은 형식으로 싣는다. 새로고침 복원이 5분 버퍼에 기대지 않고, 버퍼 만료·서버 재시작·인스턴스 전환과 관계없이 전체 기록을 되살리게 하려는 것이다.
 - 스냅샷이 없으면(배포 전 행, park 이력 없음) `context.conversationThread` 키를 생략한다. 형제 필드가 `null` 을 쓰는 것과 다르다. SSE 도 있을 때만 싣고, 위젯은 부재를 빈 기록으로 처리한다. 두 부재 표현의 선택 기준은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 의 부재 표현 규칙이고, 이 필드는 다른 경로와의 형식 일치 사례다.
 - `seq` 는 항상 `0` 이다. 단발 응답은 순번 카운터를 읽지 않으므로 순번은 SSE 재전송(`Last-Event-Id`, 첫 연결 `lastEventId=0`)이 권위다.

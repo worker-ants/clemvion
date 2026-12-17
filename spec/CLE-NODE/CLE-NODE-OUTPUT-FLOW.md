@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "000b40cd1b6311a1a3786d5e27c8d73a00b03d9428e0781bf2ddae9128c3895d"
+content_hash: "e5d40b28a1985d1de4ecff839e3e4a9456353b9a1a81a8d94c80c77a7ee309a3"
 read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "e8b7b390cc77cdafc2db6bb5bf2bc9bb2576d721ee7432190adf1eb24b7eb98f"
-etag: "sha256-7c5d1cbf50ea3cfded33d123f8abfec76e2f0020b2e25cb1250a97db6b436b38"
+mirror_sha256: "1c1b70f1a0e3e9cbbddfa062f58910fe075cc8e7fb7148f925abdfd0b51856f3"
+etag: "sha256-a8e56ed926381232237489a517352c5766d4006b7d47d5a06742e126b62da25c"
 ---
 ## 개요
 
@@ -176,7 +176,7 @@ stateDiagram-v2
 
 | `interaction.type` | `data` 형태 | 적용 노드 |
 | --- | --- | --- |
-| `form_submitted` | `{ [fieldName]: value, via?: 'ai_render' }`. 제출한 필드 값이다. `via: 'ai_render'` 는 AI 에이전트의 `render_form` 도구 응답([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md))일 때만 붙는다. SOP 에이전트의 확인 카드 응답은 필드 값 대신 카드 응답 `{ decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }` 을 싣는다([실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). `version` 과 `changes` 도 싣는 것은 재개 출력만 보고 고객이 어느 판의 카드에 답했는지와 카드에서 고친 값을 알 수 있게 하려는 것이다. | `form`, `ai_agent`(`render_form`), `sop_agent`(확인 카드) |
+| `form_submitted` | `{ [fieldName]: value, via?: 'ai_render' }`. 제출한 필드 값이다. `via: 'ai_render'` 는 AI 에이전트의 `render_form` 도구 응답([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md))일 때만 붙는다. SOP 에이전트의 확인 카드 응답은 필드 값 대신 카드 응답 `{ decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }` 을 싣는다([확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `version` 과 `changes` 도 싣는 것은 재개 출력만 보고 고객이 어느 판의 카드에 답했는지와 카드에서 고친 값을 알 수 있게 하려는 것이다. | `form`, `ai_agent`(`render_form`), `sop_agent`(확인 카드) |
 | `button_click` | `{ buttonId, buttonLabel, selectedItem? }` | `carousel`, `table`, `chart`, `template` |
 | `button_continue` | `{ buttonId, buttonLabel, url?, selectedItem? }`. `url` 은 링크 버튼 URL 이 있을 때, `selectedItem` 은 Carousel 항목 버튼일 때만 싣는다(`ButtonInteractionService`). | Presentation 노드 링크 버튼의 계속 포트 |
 | `message_received` | `{ content, role: "user" }` | `ai_agent`, `information_extractor` 멀티턴, `sop_agent`. 재개 스냅샷은 다음 턴 LLM 호출 전에 한 번 내고 노드 실행 행에도 저장한다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)다. |
