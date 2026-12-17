@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN"
 title: "재실행"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
-requirements: ["REQ-RERUN-001", "REQ-RERUN-002", "REQ-RERUN-003", "REQ-RERUN-004", "REQ-RERUN-005", "REQ-RERUN-006", "REQ-RERUN-007", "REQ-RERUN-008", "REQ-RERUN-009", "REQ-RERUN-010", "REQ-RERUN-011", "REQ-RERUN-012", "REQ-RERUN-013", "REQ-RERUN-014", "REQ-RERUN-015", "REQ-RERUN-016", "REQ-RERUN-017", "REQ-RERUN-018", "REQ-RERUN-019", "REQ-RERUN-020", "REQ-RERUN-021", "REQ-RERUN-022", "REQ-RERUN-023", "REQ-RERUN-024", "REQ-RERUN-025", "REQ-RERUN-026", "REQ-RERUN-027", "REQ-RERUN-028", "REQ-RERUN-029", "REQ-RERUN-030", "REQ-RERUN-031", "REQ-RERUN-032", "REQ-RERUN-033", "REQ-RERUN-034", "REQ-RERUN-035", "REQ-RERUN-036", "REQ-RERUN-037", "REQ-RERUN-038", "REQ-RERUN-039", "REQ-RERUN-040", "REQ-RERUN-041", "REQ-RERUN-042", "REQ-RERUN-047", "REQ-RERUN-048", "REQ-RERUN-049", "REQ-RERUN-050", "REQ-RERUN-051", "REQ-RERUN-052", "REQ-RERUN-053", "REQ-RERUN-054", "REQ-RERUN-055"]
+requirements: ["REQ-RERUN-001", "REQ-RERUN-002", "REQ-RERUN-003", "REQ-RERUN-004", "REQ-RERUN-005", "REQ-RERUN-006", "REQ-RERUN-007", "REQ-RERUN-008", "REQ-RERUN-009", "REQ-RERUN-010", "REQ-RERUN-011", "REQ-RERUN-012", "REQ-RERUN-013", "REQ-RERUN-014", "REQ-RERUN-015", "REQ-RERUN-016", "REQ-RERUN-017", "REQ-RERUN-018", "REQ-RERUN-019", "REQ-RERUN-020", "REQ-RERUN-021", "REQ-RERUN-022", "REQ-RERUN-023", "REQ-RERUN-024", "REQ-RERUN-025", "REQ-RERUN-026", "REQ-RERUN-027", "REQ-RERUN-028", "REQ-RERUN-029", "REQ-RERUN-030", "REQ-RERUN-031", "REQ-RERUN-032", "REQ-RERUN-033", "REQ-RERUN-034", "REQ-RERUN-035", "REQ-RERUN-036", "REQ-RERUN-037", "REQ-RERUN-038", "REQ-RERUN-039", "REQ-RERUN-040", "REQ-RERUN-041", "REQ-RERUN-042", "REQ-RERUN-047", "REQ-RERUN-048", "REQ-RERUN-049", "REQ-RERUN-050", "REQ-RERUN-051", "REQ-RERUN-052", "REQ-RERUN-053", "REQ-RERUN-054", "REQ-RERUN-055", "REQ-RERUN-056"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "cd6e940a3d0d535bb8d47c94c46e38e2a7e724947e44ddc8b2ac38de1a7fd54b"
+content_hash: "012f29c3a76b7afaccf4f580b6e63c6211f6b5000ce53c978991256a44129220"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-GXGSNX"
 source_paths: ["spec/5-system/13-replay-rerun.md"]
-mirror_sha256: "cbed73a37e297368d3d5c3294831619e2b9c4e4114453abaa23a679f57d6a9d0"
-etag: "sha256-7cc7d63f84458c04afe80e1a74d562fe3103ce05a4cc192e267e98eaa43ebbcf"
+mirror_sha256: "0b9628bf0970ed9d87ac4d230707983c301c82e8832554bd20cf27aa34da0c13"
+etag: "sha256-b0883247739324fa7acc24a8eae6db868fc0e77cc52521381ea24dbbad7394a2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/13-replay-rerun.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -46,7 +46,7 @@ etag: "sha256-7cc7d63f84458c04afe80e1a74d562fe3103ce05a4cc192e267e98eaa43ebbcf"
 - REQ-RERUN-002 WHILE dry-run 토글이 켜진 동안 THE SYSTEM SHALL 부수효과 노드가 외부 호출을 건너뛰고 모의 출력을 돌려주게 한다. (원본: RR-PL-01)
 - REQ-RERUN-003 IF dry-run 토글이 꺼져 있으면 THE SYSTEM SHALL 외부 호출을 그대로 다시 일으킨다. (원본: RR-PL-01)
 - REQ-RERUN-004 WHEN 모달이 열리면 THE SYSTEM SHALL 원본 실행의 `inputData.parameters` 를 수동 트리거 파라미터 스키마 기반 폼에 미리 채운다. (원본: RR-PL-02)
-- REQ-RERUN-005 WHEN 사용자가 "원본 입력 그대로 사용" 토글을 켜면 THE SYSTEM SHALL 폼을 읽기 전용으로 바꾸고 원본 입력으로 재실행한다. (원본: RR-PL-02)
+- REQ-RERUN-005 WHEN 사용자가 "원본 입력 그대로 사용" 토글을 켜면 THE SYSTEM SHALL 폼을 읽기 전용으로 바꾸고 원본 입력(최상위 `identity` 제외, REQ-RERUN-056)으로 재실행한다. (원본: RR-PL-02)
 - REQ-RERUN-006 IF 수동 트리거 파라미터 스키마가 없으면 THE SYSTEM SHALL 원본 `inputData.parameters` 키를 타입 없는 텍스트 필드로 보여 준다.
 - REQ-RERUN-007 IF 원본 입력 값이 마스킹 마커면 THE SYSTEM SHALL 그 필드를 비워 두고 사용자가 채울 때까지 제출을 막는다.
 - REQ-RERUN-008 IF 구조(object·array) 필드의 값이 JSON 으로 파싱되지 않으면 THE SYSTEM SHALL 재실행 제출을 막는다.
@@ -93,6 +93,7 @@ etag: "sha256-7cc7d63f84458c04afe80e1a74d562fe3103ce05a4cc192e267e98eaa43ebbcf"
 - REQ-RERUN-053 WHEN dry-run 이 부수효과 노드의 호출을 모의 출력으로, 부수효과 도구의 호출을 모의 응답으로 대신하면 THE SYSTEM SHALL 통합 활동 로그를 남기지 않고, 도구 호출이면 `mcpDiagnostics.errors[]` 도 남기지 않는다.
 - REQ-RERUN-054 WHEN dry-run 실행이 비동기 서브 워크플로우를 시작하면 THE SYSTEM SHALL 자식 실행 행의 `dry_run` 을 true 로 남기고 자식 실행도 dry-run 으로 실행한다.
 - REQ-RERUN-055 WHEN dry-run 실행이 동기 서브 워크플로우나 Background 본문을 실행하면 THE SYSTEM SHALL 부모의 `variables.__dryRun` 을 이어받아 그 안의 노드도 dry-run 으로 실행한다.
+- REQ-RERUN-056 WHEN 재실행 실행의 입력을 만들면 THE SYSTEM SHALL 원본 실행이 어느 경로로 시작됐든 원본 입력의 최상위 `identity` 를 새 실행 입력에 옮기지 않는다.
 
 2026-10-10 임시 가드의 요구사항 네 개(REQ-RERUN-043 ~ REQ-RERUN-046)는 2026-10-23 에 폐기했고 번호를 다시 쓰지 않는다. REQ-RERUN-048 ~ REQ-RERUN-053 이 그 자리를 대신한다. 근거는 [Rationale](#dry-run-에서-부수효과-도구만-모의-응답으로-대신한다) 에 있다.
 
@@ -114,7 +115,7 @@ etag: "sha256-7cc7d63f84458c04afe80e1a74d562fe3103ce05a4cc192e267e98eaa43ebbcf"
 
 | 문서 | 맡는 내용 | 요구사항 |
 | --- | --- | --- |
-| [재실행 — 정책](CLE-EXEC-RERUN-POLICY.md) | RR-PL-01 ~ RR-PL-07, 체인 조회 권한, 다른 정책과의 관계, 향후 확장 | REQ-RERUN-001, REQ-RERUN-003, REQ-RERUN-010, REQ-RERUN-011, REQ-RERUN-014 ~ REQ-RERUN-018, REQ-RERUN-021, REQ-RERUN-039, REQ-RERUN-040, REQ-RERUN-047 |
+| [재실행 — 정책](CLE-EXEC-RERUN-POLICY.md) | RR-PL-01 ~ RR-PL-07, 체인 조회 권한, 다른 정책과의 관계, 향후 확장 | REQ-RERUN-001, REQ-RERUN-003, REQ-RERUN-010, REQ-RERUN-011, REQ-RERUN-014 ~ REQ-RERUN-018, REQ-RERUN-021, REQ-RERUN-039, REQ-RERUN-040, REQ-RERUN-047, REQ-RERUN-056 |
 | [재실행 — dry-run](CLE-EXEC-RERUN-DRYRUN.md) | 부수효과 분류 · 판정, 엔진 동작과 사전 점검, 서브 워크플로우 상속, 결과 표시 | REQ-RERUN-002, REQ-RERUN-022 ~ REQ-RERUN-025, REQ-RERUN-029, REQ-RERUN-030, REQ-RERUN-053 ~ REQ-RERUN-055 |
 | [재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md) | LLM 호출, AI 에이전트 도구의 모의 응답 | REQ-RERUN-027, REQ-RERUN-028, REQ-RERUN-048 ~ REQ-RERUN-052 |
 | [재실행 — API 와 데이터 모델](CLE-EXEC-RERUN-API.md) | API, 에러 코드, 체인 · dry-run 컬럼, 감사 로그, rate limit | REQ-RERUN-009, REQ-RERUN-012, REQ-RERUN-013, REQ-RERUN-031 ~ REQ-RERUN-038 |
@@ -148,7 +149,7 @@ etag: "sha256-7cc7d63f84458c04afe80e1a74d562fe3103ce05a4cc192e267e98eaa43ebbcf"
 | 감사 로그 | `execution.re_run` 이벤트([감사 로그](CLE-EXEC-RERUN-API.md#감사-로그)) |
 | rate limit | [rate limit](CLE-EXEC-RERUN-API.md#rate-limit) 절(REQ-RERUN-038) |
 | 관측 | 노드 실행의 dry-run 표시와 체인 배지로 재실행 트래픽을 일반 수동 실행과 구분할 수 있다 |
-| 회귀 방지 | 단위·통합·e2e 테스트가 다음을 지킨다. 입력 같음·수정·dry-run 경우, 재실행 권한 거부(`NOT_A_MEMBER`, `EDITOR_REQUIRED`, `RERUN_PERMISSION_DENIED`), 체인 조회의 뷰어 허용(남이 시작한 실행도 200), 삭제된 워크플로우(`RERUN_WORKFLOW_DELETED`), 체인 깊이 32 초과(`RERUN_CHAIN_DEPTH_EXCEEDED`), 멀티턴 노드 새 세션(RR-PL-04), AI 어시스턴트 비트리거(RR-PL-07), dry-run 에서 AI 에이전트의 부수효과 도구는 모의 응답을 받고 읽기 도구는 실제로 호출됨(단일 턴 · 재개 턴 · 마지막 턴 재시도 재진입), 상태를 바꾸는 GET 예외 목록의 누락 감지, 서브 워크플로우와 Background 본문의 dry-run 상속(REQ-RERUN-054 · REQ-RERUN-055), 서브 워크플로우까지 보는 사전 점검 |
+| 회귀 방지 | 단위·통합·e2e 테스트가 다음을 지킨다. 입력 같음·수정·dry-run 경우, 재실행 권한 거부(`NOT_A_MEMBER`, `EDITOR_REQUIRED`, `RERUN_PERMISSION_DENIED`), 체인 조회의 뷰어 허용(남이 시작한 실행도 200), 삭제된 워크플로우(`RERUN_WORKFLOW_DELETED`), 체인 깊이 32 초과(`RERUN_CHAIN_DEPTH_EXCEEDED`), 멀티턴 노드 새 세션(RR-PL-04), AI 어시스턴트 비트리거(RR-PL-07), dry-run 에서 AI 에이전트의 부수효과 도구는 모의 응답을 받고 읽기 도구는 실제로 호출됨(단일 턴 · 재개 턴 · 마지막 턴 재시도 재진입), 상태를 바꾸는 GET 예외 목록의 누락 감지, 서브 워크플로우와 Background 본문의 dry-run 상속(REQ-RERUN-054 · REQ-RERUN-055), 서브 워크플로우까지 보는 사전 점검, 웹채팅으로 시작한 실행과 입력에 `identity` 가 든 자식 실행을 원본 입력 그대로 재실행해도 새 실행 입력 · `$trigger` · SOP 에이전트 노드의 고객 식별에 `identity` 가 없음(REQ-RERUN-056) |
 
 ## 미결 사항
 

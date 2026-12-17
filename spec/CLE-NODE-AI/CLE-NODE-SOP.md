@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 13
+version: 15
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "94ca93157ed9dce9198905f3061514cb1a1db795af62b56c3eb565bc42941e73"
+content_hash: "1c1266c8e2e1d5d0add9b053cb3a24d2e633c979985d147f5a88bd395a331c1d"
 read_as: "approved_fallback"
-task: "CLE-T-WNGVST"
+task: "CLE-T-GXGSNX"
 source_paths: []
-mirror_sha256: "c54051d0a959dc05952bf0a04685adda02c5b177953b523cc1190d9b637a81f8"
-etag: "sha256-67d84940de6e4d3f7229479c06df9550f32e6ba6421e72582e728a88350ed9ae"
+mirror_sha256: "0504a7f58d0a99a6f13d61f026bd82ba6dd58d10e1b5cd8d6c87e97040062ab6"
+etag: "sha256-1d45bf13c52f40c6e355b9e879548022bda53b921c8a3e1c74e0b49497b363f1"
 ---
 > 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지(서버 대기 · 외부 경로 합치기 · 편집기 · 웹채팅 · 채팅 채널) 구현)
 
@@ -66,7 +66,7 @@ flowchart TD
 | 부제 | 「정해 둔 절차대로 응대하고 처리합니다」, 영문 `Handles requests by your approved procedures` |
 | 핸들러 | `ResumableNodeHandler` 를 구현하는 멀티턴 노드. 재개 · 대기 · 채널 · 웹채팅 경로는 [AI 에이전트 노드](CLE-NODE-AGENT.md)와 같은 것을 쓴다 |
 | 포트 | 입력 `in`, 출력 `completed` · `handoff` · `user_ended` · `max_turns` · `error`. 도구 포트는 없다 |
-| dry-run | 노드는 dry-run 에서도 그대로 돈다. 쓰기 호출만 도구 실행기가 모의 응답으로 대신한다([실행과 확인 카드 — dry-run](CLE-NODE-SOP-EXEC.md#dry-run)) |
+| dry-run | 노드는 dry-run 에서도 그대로 돈다. 쓰기 호출만 도구 실행기가 모의 응답으로 대신한다([실행 — dry-run](CLE-NODE-SOP-EXEC.md#dry-run)) |
 
 - 부제와 영문 설명은 노드 설명 사전(`codebase/frontend/src/lib/i18n/backend-labels.ts`, `dict/{ko,en}`)에 함께 올린다.
 - 팔레트의 노드 도움말과 사용자 가이드에 [영역 문서의 질문 네 개](../CLE-SOP/CLE-SOP.md#어느-노드로-시작할까)를 싣는다. 하나라도 「예」면 SOP 에이전트로, 모두 「아니요」면 AI 에이전트로 시작하라고 안내한다.
@@ -79,10 +79,10 @@ flowchart TD
 
 ## 고객 식별
 
-- 노드는 턴마다 엔진이 노드 핸들러 맥락의 `principal` 필드로 넘긴 값을 턴 처리에 넘긴다. 엔진은 이 실행의 실행 입력에서 최상위 `identity` 를 읽어 이 값을 만든다. 만드는 규칙의 정본은 [실행과 확인 카드 — 턴 맥락](CLE-NODE-SOP-EXEC.md#턴-맥락)이고 `identity` 의 모양과 채우는 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 정한다.
+- 노드는 턴마다 엔진이 노드 핸들러 맥락의 `principal` 필드로 넘긴 값을 턴 처리에 넘긴다. 엔진은 이 실행의 실행 입력에서 최상위 `identity` 를 읽어 이 값을 만든다. 만드는 규칙의 정본은 [실행 — 턴 맥락](CLE-NODE-SOP-EXEC.md#턴-맥락)이고 `identity` 의 모양과 채우는 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 정한다.
 - 노드 핸들러는 `$trigger` · triggerData 를 직접 읽지 않는다. 표현식이나 노드 입력으로도 받지 않는다.
 - `verified` 가 `true` 인 고객만 principal(서버가 검증한 고객)이 된다. principal 에는 `userId` 와 회원 ID 출처 `source` 가 실린다. Cafe24 바인딩의 출처 대조는 도구 실행기가 한다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
-- `identity` 가 없거나 `verified` 가 `false` 면 principal 없이 넘긴다. 이때 턴 처리는 공개 도구만 쓴다. 채팅 채널 · 수동 실행 · 인증 웹훅으로 시작한 실행에는 `identity` 가 없다.
+- `identity` 가 없거나 `verified` 가 `false` 면 principal 없이 넘긴다. 이때 턴 처리는 공개 도구만 쓴다. 채팅 채널 · 수동 실행 · 인증 웹훅으로 시작한 실행에는 `identity` 가 없다. 재실행은 원본이 웹채팅 실행이어도 `identity` 를 옮기지 않는다([재실행 — 정책](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다)). 서브 워크플로우 안의 노드는 동기 호출이어도 바깥 실행의 `identity` 를 보지 않는다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)).
 - 웹채팅 트리거의 출처 설정이 노드의 Cafe24 연결과 맞지 않을 때의 그래프 경고는 [설정과 포트 — 그래프 경고](CLE-NODE-SOP-CONFIG.md#그래프-경고)가 정한다.
 
 ## 턴 결과와 포트
@@ -102,7 +102,7 @@ flowchart TD
 
 - 대화 종료 명령(`execution.end_conversation`)은 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다. AI 에이전트 노드와 같다.
 - 노드가 끝나도 대화 스레드는 이어진다. 다음 노드는 SOP 노드가 남긴 고객 발화와 응답을 같은 대화로 읽는다.
-- 처음 들어올 때의 설정 확인 실패는 `error` 포트로 간다. LLM 장애 같은 재개 턴의 에러도 출력은 `error` 포트 모양이다. 다만 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 가지 않는다([출력 케이스](CLE-NODE-SOP-OUTPUT.md#출력-케이스)). 도구 호출 실패는 `error` 포트로 가지 않는다. 턴 처리가 다시 묻거나 처리를 넘긴다. 도구 실행기 코드(`SOP_TOOL_*`)는 처리 넘김 출력의 `detail` 과 추적 이벤트에 남는다([실행과 확인 카드](CLE-NODE-SOP-EXEC.md#에러-코드)).
+- 처음 들어올 때의 설정 확인 실패는 `error` 포트로 간다. LLM 장애 같은 재개 턴의 에러도 출력은 `error` 포트 모양이다. 다만 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 가지 않는다([출력 케이스](CLE-NODE-SOP-OUTPUT.md#출력-케이스)). 도구 호출 실패는 `error` 포트로 가지 않는다. 턴 처리가 다시 묻거나 처리를 넘긴다. 도구 실행기 코드(`SOP_TOOL_*`)는 처리 넘김 출력의 `detail` 과 추적 이벤트에 남는다([실행 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
 
 ## 처리 넘김 출력
 
@@ -189,13 +189,13 @@ flowchart TD
 | --- | --- | --- |
 | 이 문서 | 범위, 흐름, 등록, 고객 식별, 턴 결과와 포트, 처리 넘김 표기 | REQ-SOPNODE-001 ~ 003 |
 | [설정과 포트](CLE-NODE-SOP-CONFIG.md) | 설정 필드, 저장 · 그래프 경고 검증, 1단계 연결의 제약, 통합 참조, 설정 화면, 포트, 캔버스 요약 | REQ-SOPNODE-004 ~ 012, 043 |
-| [실행과 확인 카드](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록 | REQ-SOPNODE-013 ~ 027, 042 |
+| [실행](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록 | REQ-SOPNODE-013 ~ 027, 042 |
 | [확인 카드와 선택지](CLE-NODE-SOP-CARD.md) | 확인 카드의 대기 출력과 응답, 표면별 표시와 응답, 선택지 | REQ-SOPNODE-028 ~ 035 |
 | [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md) | 출력 케이스, `output.result` 구조, 처리 넘김 출력, AI 노드 공통과 다른 점, 종료 사유 도메인, LLM 호출 기록, 「절차 추적」 탭 | REQ-SOPNODE-036 ~ 041 |
 
 ## 미결 사항
 
-- **서브 워크플로우 안의 노드**: 바깥 실행의 `identity` 를 이어받을지 정하지 않았다. 정하기 전까지 그 노드의 실행 입력에 `identity` 가 없으면 엔진이 principal 을 넘기지 않고 검증된 고객이 없는 것으로 본다.
+- **서브 워크플로우 안의 노드**: 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)에서 정한다. 정하기 전까지는 동기 호출이어도 엔진이 principal 을 넘기지 않고 검증된 고객이 없는 것으로 본다.
 - **편집기 시험 실행의 고객**: 수동 실행에는 `identity` 가 없어 소유자 확인이 필요한 도구를 시험할 수 없다. 방법은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 - **대화 도중 바뀐 승인 버전의 연결**: 새 승인 버전이 연결이 없는 서비스 유형을 쓰면 1단계는 그 턴을 `SOP_CONNECTION_MISSING` 으로 끝낸다. 절차집 승인 검증에서 이런 노드를 미리 알릴지 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)과 정한다.
 - **확인 카드와 선택지**: 버튼을 보낼 수 없는 채널, 채팅 채널의 수정 응답, 위젯 안의 말투 섞임은 [확인 카드와 선택지 「미결 사항」](CLE-NODE-SOP-CARD.md#미결-사항)에 있다.
@@ -260,7 +260,7 @@ flowchart TD
 
 결정일: 2026-12-03
 
-노드 설정에 고객 ID 필드를 두지 않는다. 엔진이 실행 입력의 `identity` 로 만든 principal 을 노드 핸들러 맥락으로 받는다([실행과 확인 카드 — 턴 맥락](CLE-NODE-SOP-EXEC.md#턴-맥락)). 핸들러가 이 값을 받는 방식은 2026-12-04 에 정했다. principal 에 회원 ID 출처 `source` 를 싣는 것도 2026-12-04 에 정했다. 첫 적용 대상이 Cafe24 쇼핑몰로 바뀌면서 실행기가 서명한 회원 ID 가 어느 쇼핑몰의 것인지 알아야 하기 때문이다([SOP 에이전트](../CLE-SOP/CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
+노드 설정에 고객 ID 필드를 두지 않는다. 엔진이 실행 입력의 `identity` 로 만든 principal 을 노드 핸들러 맥락으로 받는다([실행 — 턴 맥락](CLE-NODE-SOP-EXEC.md#턴-맥락)). 핸들러가 이 값을 받는 방식은 2026-12-04 에 정했다. principal 에 회원 ID 출처 `source` 를 싣는 것도 2026-12-04 에 정했다. 첫 적용 대상이 Cafe24 쇼핑몰로 바뀌면서 실행기가 서명한 회원 ID 가 어느 쇼핑몰의 것인지 알아야 하기 때문이다([SOP 에이전트](../CLE-SOP/CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
 
 - 표현식 필드를 두면 작성자가 `profile.memberId` 같은 검증되지 않은 값을 이을 수 있다. 그러면 다른 회원 행세를 막지 못한다.
 - `identity` 는 웹채팅 시작 검증만 채우고 요청 페이로드로 덮을 수 없다. 이 값만 쓰면 권한 판단의 근거가 하나로 정해진다.
