@@ -26,21 +26,21 @@ const turnsOf = (scenarios: SopGoldenScenario[]) =>
   scenarios.reduce((sum, s) => sum + s.turns.length, 0);
 
 /**
- * `cancel-only-before-shipping` 의 두 번째 실행에서만 영문 응답을 쓰는 가짜 모델. 응답 검사(`language`)에 걸려 그
- * 실행만 실패한다. 실제 모델 평가는 반복마다 시나리오를 차례로 돌리므로 작성 호출의 실행 id 가 바뀔 때마다 그
- * 시나리오의 실행 하나가 새로 시작한 것이다. 시나리오가 둘 이상일 때만 쓴다.
+ * 네 번째 실행(시나리오 둘을 두 번 돌린 마지막 실행)에서만 영문 응답을 쓰는 가짜 모델. 응답 검사(`language`)에 걸려 그
+ * 실행만 실패한다. 실제 모델 평가는 반복마다 시나리오를 차례로 돌리므로 작성 호출의 실행 id 가 바뀔 때마다 실행 하나가
+ * 새로 시작한 것이다. 시나리오 id 나 실행 id 의 이름 규칙은 보지 않고 실행 순서만 센다. 시나리오가 둘이고 `repeat`
+ * 가 2 일 때만 쓴다.
  */
 function flakyModel() {
-  const runs = new Map<string, number>();
+  let runs = 0;
   let lastExecution = '';
   return sopModelLike({
     composeText: (_request, scope) => {
       if (scope.executionId !== lastExecution) {
-        runs.set(scope.executionId, (runs.get(scope.executionId) ?? 0) + 1);
+        runs += 1;
         lastExecution = scope.executionId;
       }
-      return scope.executionId === 'sop-golden-cancel-only-before-shipping' &&
-        runs.get(scope.executionId) === 2
+      return runs === 4
         ? 'Sorry, we cannot cancel this order right now.'
         : '확인했습니다. 요청하신 내용을 바로 처리해 드릴게요.';
     },
@@ -237,6 +237,85 @@ describe('SOP 실제 모델 평가', () => {
       { id: 'tpl-delivery-track', passed: 2, failures: [], replyIssues: [] },
     ]);
     expect(report).toMatchObject({ scenarioSet: 'template', failed: false });
+  });
+});
+
+describe('쓰기 시나리오 반복', () => {
+  /**
+   * 취소 시나리오(`tpl-cancel-before-shipping`)를 끝까지 따라가는 가짜 모델. 취소 사유는 고객 변심(A)으로 분류하고
+   * 품목 목록에서는 발화에 이름이 나온 품목을 고른다.
+   */
+  function cancelModel() {
+    const base = sopModelLike({
+      concepts: [[/취소/, 'inq.cancel']],
+      extractPatterns: { 주문번호: /(\d{8}-\d{7})/ },
+    });
+    return {
+      ...base,
+      classify: async (...args: Parameters<typeof base.classify>) => {
+        const [request] = args;
+        const response = await base.classify(...args);
+        if (request.purpose === 'need') {
+          return { ...response, result: { primary: 'A', others: [] } };
+        }
+        if (request.purpose === 'list_pick') {
+          const hit = request.candidates.find(
+            (c) =>
+              request.utterance.includes('니트 가디건') &&
+              c.label.includes('니트 가디건'),
+          );
+          return {
+            ...response,
+            result: { primary: hit?.id ?? null, others: [] },
+          };
+        }
+        return response;
+      },
+    };
+  }
+
+  const cancel = pick(template, 'tpl-cancel-before-shipping');
+  const run = (world: ReturnType<typeof loadSopTemplateWorld>) =>
+    runSopLiveEval({
+      scenarioSet: 'template',
+      world,
+      workspaceId: 'ws',
+      scenarios: cancel,
+      llm: cancelModel(),
+      repeat: 2,
+      passRate: 0.95,
+    });
+
+  it('반복마다 픽스처 세계를 새로 만들어 쓰기 시나리오가 두 번 다 통과한다', async () => {
+    const report = await run(loadSopTemplateWorld());
+    expect(report.scenarios[0]).toMatchObject({
+      id: 'tpl-cancel-before-shipping',
+      runs: 2,
+      passed: 2,
+      failures: [],
+    });
+    expect(report.failed).toBe(false);
+  });
+
+  it('반복마다 픽스처 도구를 새로 만들어 서로의 접수 상태를 보지 않는다', async () => {
+    // 같은 실행 키는 호출 기록이 재생해 통과하므로 통과 수로는 공유를 가리지 못한다. 도구가 새로 만들어지는지 직접 본다.
+    const world = loadSopTemplateWorld();
+    const made: unknown[] = [];
+    await run({
+      ...world,
+      createTools: (options) => {
+        const tools = world.createTools(options);
+        made.push(tools);
+        return tools;
+      },
+    });
+    expect(made).toHaveLength(2);
+    expect(made[0]).not.toBe(made[1]);
+    // 두 반복이 같은 대본을 같은 상태에서 시작해 도구 호출 수가 같다
+    const first = made[0] as { log: { ok: boolean }[] };
+    const second = made[1] as { log: { ok: boolean }[] };
+    expect(second.log).not.toBe(first.log);
+    expect(second.log.length).toBe(first.log.length);
   });
 });
 
