@@ -321,7 +321,10 @@ export interface SopTurnContext {
   principal: SopPrincipal | null;
   connections: SopConnections;
   limits?: Partial<SopRunnerLimits>;
-  /** 트리거가 넘긴 고객 식별 원본. `turn_start` 추적에만 싣는다. */
+  /**
+   * 엔진이 트리거 identity 의 검증 결과 필드만 복사해 넘긴 값. `turn_start` 추적에만 싣고 권한 판단에는 쓰지 않는다
+   * (CLE-NODE-SOP-EXEC 「턴 맥락」).
+   */
   identity?: Record<string, unknown> | null;
 }
 

@@ -67,8 +67,8 @@ import {
   type SopPendingPrompts,
 } from './sop-agent-prompts';
 import {
-  lastAssistantText,
   identityOf,
+  lastAssistantText,
   messagesOf,
   nodeRefOf,
   principalOf,
@@ -301,8 +301,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           dryRun: state.dryRun === true,
           ...(options?.signal ? { signal: options.signal } : {}),
           principal,
-          // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다.
-          identity: identity ? { ...identity } : null,
+          // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다. identityOf 가 턴마다 새 사본을 만든다.
+          identity,
           connections: check.connections,
           limits: {
             maxTransitionsPerTurn: settings.maxTransitionsPerTurn,
