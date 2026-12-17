@@ -1925,9 +1925,13 @@ describe('IntegrationsService', () => {
       );
       expect(sql).toContain("n.config ->> 'integrationId' = :integrationId");
       expect(sql).toContain("n.config -> 'mcpServers' @> :mcpProbe::jsonb");
-      expect(sql).toContain('n.type IN (:...connectionNodeTypes)');
-      expect(sql.match(/ OR /g)?.length ?? 0).toBeGreaterThanOrEqual(
-        2 + probeParams.length - 1,
+      // 키별 containment 는 연결 참조 노드 유형 조건 안에서만 OR 로 묶인다.
+      expect(sql).toContain(
+        ' OR (n.type IN (:...connectionNodeTypes) AND (' +
+          probeParams
+            .map((name) => `n.config @> :${name}::jsonb`)
+            .join(' OR ') +
+          '))',
       );
       expect(params.connectionNodeTypes).toEqual(['sop_agent']);
       // 키 목록의 정본은 CONNECTION_REF_KEYS 다. 키가 늘면 이 기대값도 따라간다(e2e 키별 케이스는 따로 갱신한다).

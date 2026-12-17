@@ -545,8 +545,8 @@ const USAGE_MCP_SQL = "n.config -> 'mcpServers' @> :mcpProbe::jsonb";
 
 /**
  * SOP 에이전트 연결 참조(`config.connections.<키>`) 조건. 연결 참조 노드 유형에서만, 키마다 containment 로 찾는다.
- * 파라미터 이름은 고정 키 목록(`CONNECTION_REF_KEYS`)에서만 만든다. 참고로 `usageKind` 의 `connection` 은 direct · mcp ·
- * connection 세 값이고 노드 참조 종류(`NodeIntegrationRefKind`)와는 다른 집합이다.
+ * 파라미터 이름은 고정 키 목록(`CONNECTION_REF_KEYS`)에서만 만든다. 사용처의 `usageKind`(`direct` · `mcp` · `connection`)는
+ * 노드 참조 종류(`NodeIntegrationRefKind`)와 다른 집합이다.
  */
 function buildConnectionRefCondition(id: string): Brackets {
   return new Brackets((qb) => {
