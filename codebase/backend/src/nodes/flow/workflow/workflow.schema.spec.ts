@@ -3,6 +3,8 @@ import {
   renderSummaryTemplate,
 } from '@workflow/node-summary';
 import {
+  RESERVED_INPUT_MAPPING_PARAM_MESSAGE,
+  collectWorkflowConfigSaveIssues,
   workflowNodeMetadata,
   validateWorkflowConfig,
 } from './workflow.schema';
@@ -156,5 +158,91 @@ describe('evaluateMetadataBlockingErrors integration (workflow)', () => {
     expect(errors).toContain(
       'timeout must be a non-negative number (0 = no timeout)',
     );
+  });
+});
+
+// REQ-SUBWF-033: 저장 때 `identity` 입력 매핑을 찾는다. 실행 때 검사(validateWorkflowConfig)는 그대로다.
+describe('collectWorkflowConfigSaveIssues', () => {
+  it('paramName 이 정확히 identity 인 항목을 그 paramName 경로로 낸다', () => {
+    expect(
+      collectWorkflowConfigSaveIssues({
+        workflowId: 'wf-1',
+        inputMapping: [
+          { paramName: 'orderId', expression: '{{ $input.orderId }}' },
+          { paramName: 'identity', expression: '{{ $identity }}' },
+        ],
+      }),
+    ).toEqual([
+      {
+        field: 'config.inputMapping[1].paramName',
+        message: RESERVED_INPUT_MAPPING_PARAM_MESSAGE,
+      },
+    ]);
+  });
+
+  it('identity 항목이 여럿이면 하나씩 모두 낸다', () => {
+    expect(
+      collectWorkflowConfigSaveIssues({
+        inputMapping: [
+          { paramName: 'identity', expression: 'a' },
+          { paramName: 'p', expression: 'b' },
+          { paramName: 'identity', expression: 'c' },
+        ],
+      }).map((issue) => issue.field),
+    ).toEqual([
+      'config.inputMapping[0].paramName',
+      'config.inputMapping[2].paramName',
+    ]);
+  });
+
+  it('대소문자 · 앞뒤 공백 · 접미어가 다른 이름은 거부하지 않는다', () => {
+    expect(
+      collectWorkflowConfigSaveIssues({
+        inputMapping: [
+          { paramName: 'Identity', expression: 'a' },
+          { paramName: ' identity', expression: 'b' },
+          { paramName: 'identity ', expression: 'c' },
+          { paramName: 'identity2', expression: 'd' },
+          { paramName: 'IDENTITY', expression: 'e' },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['config 가 객체가 아님', 'not-an-object'],
+    ['config 가 null', null],
+    ['config 가 배열', [{ paramName: 'identity' }]],
+    ['inputMapping 이 없음', { workflowId: 'wf-1' }],
+    ['inputMapping 이 배열이 아님', { inputMapping: { identity: 'x' } }],
+  ])('%s 이면 아무것도 내지 않는다', (_label, config) => {
+    expect(collectWorkflowConfigSaveIssues(config)).toEqual([]);
+  });
+
+  it('객체가 아닌 매핑 항목은 건너뛰고 나머지 위치는 원래 인덱스로 낸다', () => {
+    expect(
+      collectWorkflowConfigSaveIssues({
+        inputMapping: [
+          null,
+          'identity',
+          ['identity'],
+          { paramName: 'identity' },
+        ],
+      }),
+    ).toEqual([
+      {
+        field: 'config.inputMapping[3].paramName',
+        message: RESERVED_INPUT_MAPPING_PARAM_MESSAGE,
+      },
+    ]);
+  });
+
+  it('실행 때 검사(validateWorkflowConfig)는 identity 매핑을 거부하지 않는다', () => {
+    expect(
+      validateWorkflowConfig({
+        workflowId: 'wf-1',
+        inputMapping: [{ paramName: 'identity', expression: 'x' }],
+      }),
+    ).toEqual([]);
   });
 });
