@@ -20,7 +20,8 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  *   재실행에서는 서브 워크플로우 규칙이 걸리지 않아 서명을 거치지 않은 principal 이 생겼다. 지금 엔진은 그런 행을
  *   만들지 않으므로 자식 실행을 만든 뒤 저장 입력에 `identity` 를 넣어 옛 모양을 만든다.
  *
- * 두 경우 모두 재실행한 실행의 저장 입력, SOP 노드의 `turn_start.identity` · `principal` 이 비는지 저장된 행으로 본다.
+ * 두 경우 모두 재실행한 실행의 저장 입력, 수동 트리거 노드의 `output.identity`(REQ-MANUAL-026), SOP 노드의
+ * `turn_start.identity` · `principal` 이 비는지 저장된 행으로 본다.
  * e2e 의 LLM 스텁은 판단 응답을 만들지 못하므로 `sop-turn-identity.e2e-spec.ts` 처럼 대기에 들어간 뒤 모델 설정을 지워
  * 판단 호출을 실패하게 한다. 실제 모델 · 실제 쇼핑몰은 부르지 않는다.
  *
@@ -214,7 +215,7 @@ describe('재실행의 고객 식별 (e2e)', () => {
   /** manual_trigger → sop_agent 워크플로우. */
   async function createSopWorkflow(
     llmConfigId: string,
-  ): Promise<{ workflowId: string; sopId: string }> {
+  ): Promise<{ workflowId: string; sopId: string; triggerId: string }> {
     const sop: SaveNode = {
       id: randomUUID(),
       type: 'sop_agent',
@@ -222,8 +223,9 @@ describe('재실행의 고객 식별 (e2e)', () => {
       label: 'Support',
       config: { procedureBookId: await createApprovedBook(), llmConfigId },
     };
-    const workflowId = await saveChain('rerun-ident-sop', [trigger(), sop]);
-    return { workflowId, sopId: sop.id };
+    const start = trigger();
+    const workflowId = await saveChain('rerun-ident-sop', [start, sop]);
+    return { workflowId, sopId: sop.id, triggerId: start.id };
   }
 
   /** 워크플로우에 웹채팅 웹훅 트리거(고객 식별 required)를 붙이고 서명한 identity 로 시작한다. */
@@ -335,6 +337,20 @@ describe('재실행의 고객 식별 (e2e)', () => {
     return newId;
   }
 
+  /** 수동 트리거 노드가 그 실행에서 낸 저장된 출력. */
+  async function triggerOutputOf(
+    executionId: string,
+    triggerId: string,
+  ): Promise<Record<string, unknown>> {
+    const r = await db.query<{ output_data: Record<string, unknown> }>(
+      `SELECT output_data FROM node_execution
+        WHERE execution_id = $1 AND node_id = $2 AND status = 'completed'`,
+      [executionId, triggerId],
+    );
+    expect(r.rows).toHaveLength(1);
+    return r.rows[0].output_data;
+  }
+
   /**
    * SOP 노드가 대기하는 실행에서 모델 설정을 지우고 메시지를 보내 한 턴을 돌린다. 실행의 저장 입력과 그 턴의
    * `turn_start` 데이터를 돌려준다.
@@ -411,14 +427,17 @@ describe('재실행의 고객 식별 (e2e)', () => {
     // 전제: 원본 실행 입력에는 서명을 검증한 고객이 있다.
     const originalInput = await inputDataOf(originalId);
     expect(originalInput.identity).toEqual(SIGNED_IDENTITY);
-
-    const turn = await runOneTurn(
-      await requestRerun(originalId),
-      sop.sopId,
-      llmId,
+    expect((await triggerOutputOf(originalId, sop.triggerId)).identity).toEqual(
+      SIGNED_IDENTITY,
     );
 
+    const rerunId = await requestRerun(originalId);
+    const turn = await runOneTurn(rerunId, sop.sopId, llmId);
+
     expectNoIdentity(turn);
+    expect(await triggerOutputOf(rerunId, sop.triggerId)).not.toHaveProperty(
+      'identity',
+    );
     // identity 밖의 원본 입력(본문 · 웹훅 표시 등)은 그대로 옮긴다.
     expect(turn.inputData).toEqual(
       Object.fromEntries(
@@ -475,14 +494,14 @@ describe('재실행의 고객 식별 (e2e)', () => {
       body: { message: 'hi' },
     });
 
-    const turn = await runOneTurn(
-      await requestRerun(childId),
-      child.sopId,
-      llmId,
-    );
+    const rerunId = await requestRerun(childId);
+    const turn = await runOneTurn(rerunId, child.sopId, llmId);
 
     expectNoIdentity(turn);
     expect(turn.inputData).not.toHaveProperty('identity');
+    expect(await triggerOutputOf(rerunId, child.triggerId)).not.toHaveProperty(
+      'identity',
+    );
     expect(turn.inputData.body).toEqual({ message: 'hi' });
   }, 90_000);
 });

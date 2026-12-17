@@ -7,8 +7,8 @@
 // 2. 웹채팅이 아닌 공개 웹훅: 본문에 `identity` 를 넣어도 `output.identity` 가 없다.
 // 3. 입력을 바꾼 재실행(`inputOverride`): 원본이 웹채팅 실행이어도 `output.identity` 가 없다.
 //
-// 원본 입력 그대로의 재실행(`useOriginalInput`)이 `identity` 를 옮기는지는 NERV Task `CLE-T-GXGSNX` 가 정할 정책이라
-// 여기서 고정하지 않는다.
+// 원본 입력 그대로의 재실행(`useOriginalInput`)도 `identity` 를 옮기지 않아 `output.identity` 가 없다. 그 경로는
+// `rerun-identity.e2e-spec.ts` 가 고정한다(NERV Task `CLE-T-GXGSNX`).
 //
 // 공개 웹훅 시작 한도(IP 당 분당 10건)에 걸리지 않게 요청마다 다른 `X-Forwarded-For` 를 붙인다. `trigger-workflow-ref.e2e-spec.ts` 처럼 이 파일도
 // `secret_store` 행을 만들고 raw `DELETE FROM trigger` 로는 지워지지 않는다. 그 고아 행이 무해한 이유는
