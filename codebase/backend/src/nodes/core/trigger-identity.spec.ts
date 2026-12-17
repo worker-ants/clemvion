@@ -1,4 +1,8 @@
-import { isTriggerIdentity, verifiedPrincipalOf } from './trigger-identity';
+import {
+  isTriggerIdentity,
+  triggerIdentityOf,
+  verifiedPrincipalOf,
+} from './trigger-identity';
 
 // 근거: [웹채팅 고객 식별 「트리거 출력 identity」](CLE-WEBCHAT-IDENTITY#트리거-출력-identity)
 
@@ -88,5 +92,43 @@ describe('verifiedPrincipalOf', () => {
     ['모양이 아님', { userId: 'member.01', verified: 'true' }],
   ])('검증된 고객이 아니면 null 이다: %s', (_name, value) => {
     expect(verifiedPrincipalOf(value)).toBeNull();
+  });
+});
+
+// 근거: [SOP 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락), [추적 이벤트 「turn_start」](CLE-SOP-EVAL-TRACE#이벤트-종류와-필드)
+describe('triggerIdentityOf', () => {
+  const verified = {
+    userId: 'member.01',
+    verified: true,
+    method: 'hmac',
+    source: { service: 'cafe24', mallId: 'shop1' },
+  };
+
+  it('검증된 identity 는 값을 바꾸지 않은 사본을 돌려준다', () => {
+    const copy = triggerIdentityOf(verified);
+    expect(copy).toEqual(verified);
+    expect(copy).not.toBe(verified);
+    expect(copy?.source).not.toBe(verified.source);
+  });
+
+  it('검증에 실패한 identity 는 reason 까지 그대로 옮긴다', () => {
+    expect(triggerIdentityOf(failure)).toEqual(failure);
+  });
+
+  it('성공한 identity 에는 reason 키를 만들지 않는다', () => {
+    expect(triggerIdentityOf(verified)).not.toHaveProperty('reason');
+  });
+
+  it('규격 밖 키는 옮기지 않는다', () => {
+    expect(triggerIdentityOf({ ...verified, extra: 'x' })).toEqual(verified);
+  });
+
+  it.each([
+    ['identity 없음', undefined],
+    ['null', null],
+    ['모양이 아님', { userId: 'member.01', verified: 'true' }],
+    ['허용하지 않는 reason', { ...failure, reason: 'other' }],
+  ])('identity 모양이 아니면 null 이다: %s', (_name, value) => {
+    expect(triggerIdentityOf(value)).toBeNull();
   });
 });

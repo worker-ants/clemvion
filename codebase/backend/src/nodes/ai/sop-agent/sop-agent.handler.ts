@@ -68,6 +68,7 @@ import {
 } from './sop-agent-prompts';
 import {
   lastAssistantText,
+  identityOf,
   messagesOf,
   nodeRefOf,
   principalOf,
@@ -118,8 +119,9 @@ const PORT_OUTCOMES: Readonly<
  * 재개 턴의 runner 이벤트와 포트로 나갈 때의 `node_end` 는 저장 행으로 바꿔 반환의 내부 필드에 싣는다. 엔진이
  * 체크포인트나 마지막 노드 출력과 같은 트랜잭션에 넣는다(`sop-agent-trace.ts`).
  *
- * principal 은 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 `principal`, 재개는 엔진이 재개 상태에 다시 넣은
- * `principal` 이다. 둘 다 메모리에만 있고 체크포인트에 넣지 않는다.
+ * principal · identity 는 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 같은 이름 필드, 재개는 엔진이 재개 상태에
+ * 다시 넣은 값이다. 둘 다 메모리에만 있고 체크포인트에 넣지 않는다. 권한 판단은 principal 로만 하고 identity 는 runner 가
+ * `turn_start` 추적에 싣는 데만 쓴다(CLE-NODE-SOP-EXEC 「턴 맥락」).
  */
 export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> {
   metadata = sopAgentNodeMetadata;
@@ -144,7 +146,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const runtime = this.requireRuntime();
     const settings = readSettings(config);
     const rawConfig = { ...(context.rawConfig ?? config) };
-    const principal = (context as Partial<SopAgentExecutionContext>).principal;
+    const { principal, identity } =
+      context as Partial<SopAgentExecutionContext>;
     const workspaceId = workspaceIdOf(context);
     const check = await runtime.check({
       workspaceId,
@@ -197,6 +200,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         rawConfig: Object.freeze({ ...rawConfig }),
         sopNodeConfig: { ...config },
         principal: principal ?? null,
+        identity: identity ?? null,
         conversationThreadRef: context.conversationThread,
       },
     });
@@ -219,6 +223,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const settings = readSettings(sopNodeConfigOf(state));
     const rawConfig = rawConfigOf(state);
     const principal = principalOf(state);
+    const identity = identityOf(state);
     const session: SopSession = {
       nodeExecutionId: stringOf(state.nodeExecutionId) ?? '',
       checkpoint,
@@ -296,6 +301,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           dryRun: state.dryRun === true,
           ...(options?.signal ? { signal: options.signal } : {}),
           principal,
+          // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다.
+          identity: identity ? { ...identity } : null,
           connections: check.connections,
           limits: {
             maxTransitionsPerTurn: settings.maxTransitionsPerTurn,
