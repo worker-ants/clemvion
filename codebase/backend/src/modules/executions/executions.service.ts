@@ -196,6 +196,22 @@ function countNodeExecutions(
   return { total: nodeExecutions.length, completed, failed };
 }
 
+/**
+ * 재실행이 "원본 입력 그대로" 쓸 입력. 최상위 `identity` 만 빼고 나머지 키는 값 그대로 새 객체에 옮긴다(REQ-RERUN-056).
+ *
+ * `identity` 는 웹채팅 시작 검증의 결과라 새 실행에서 다시 확인할 수 없다. 옮기면 오래된 고객 principal 로 SOP 에이전트
+ * 노드가 소유자 도구를 다시 부를 수 있다. 원본이 웹채팅으로 시작한 실행이든, 입력 매핑으로 `identity` 가 저장된 옛
+ * 자식 실행이든 똑같이 뺀다. 근거: [재실행 — 정책 「고객 식별을 이어받지 않는다」](CLE-EXEC-RERUN-POLICY#고객-식별을-이어받지-않는다).
+ * 원본 행의 값은 바꾸지 않는다.
+ */
+function reRunOriginalInput(
+  inputData: Record<string, unknown> | null,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(inputData ?? {}).filter(([key]) => key !== 'identity'),
+  );
+}
+
 @Injectable()
 export class ExecutionsService {
   // 종결 상태 execution detail 의 인스턴스 LRU 캐시 (W-27).
@@ -445,10 +461,10 @@ export class ExecutionsService {
       });
     }
 
-    // 입력 — 원본 그대로 / inputOverride (Manual Trigger 스키마 검증).
+    // 입력 — 원본 그대로(최상위 `identity` 제외, REQ-RERUN-056) / inputOverride (Manual Trigger 스키마 검증).
     const useOriginal = dto.useOriginalInput ?? true;
     const executionInput: Record<string, unknown> = useOriginal
-      ? (original.inputData ?? {})
+      ? reRunOriginalInput(original.inputData)
       : await this.resolveManualOverrideInput(
           original.workflowId,
           workspaceId,
