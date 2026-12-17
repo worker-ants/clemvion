@@ -2,26 +2,26 @@
 id: "CLE-GLOSSARY"
 title: "용어 사전"
 type: "convention"
-version: 14
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "9b24464ec10a814e0bf0cf31b0c82bb28ee50ba78f0c101b4489c783149122bd"
+content_hash: "3930da8a426c17b3f3f9e32ee0f653f023e5a37d351553300a11e83ff3aefb37"
 read_as: "approved_fallback"
-task: "CLE-T-F7PNB8"
+task: "CLE-T-SYTHXE"
 source_paths: []
-mirror_sha256: "487c769e361298d54ff8c696e462c7c7256fbcac82147dcb9a539b79849335c7"
-etag: "sha256-9ed66601cd7934bde6a5563d4deb317a4bf62998cad589f31d7049cbe4a38821"
+mirror_sha256: "4340669d99eef3b65989add185004bc91e3d86f873b7b511185b63f277e98209"
+etag: "sha256-37d20c8f68d65a7ce5bc7a933e6a044dd77593e831c771d882907f50fae82598"
 ---
 ## 개요
 
 이 문서는 Clemvion 스펙 문서 전체가 따르는 표준 용어 사전이다. 같은 개념을 모든 문서가 같은 말로 부르게 하는 것이 목적이다.
 
 - **적용 범위**: NERV 에 올라가는 모든 스펙 문서(`CLE-*`)에 적용한다. 새 문서를 쓸 때와 옛 스펙 문서를 옮겨 쓸 때 모두 이 사전을 따른다.
-- **두 가지 쓰임**: 사람이 읽는 기준이자 문서 작성 에이전트가 표기를 치환하는 기준이다. 용어 표는 [하위 문서](#문서)에만 있다.
+- **두 가지 쓰임**: 사람이 읽는 기준이자 문서 작성 에이전트가 표기를 치환하는 기준이다.
 - **사용자 가이드 용어집과의 관계**: 화면 용어는 [사용자 가이드](CLE-UI/CLE-UI-GUIDE.md) 의 용어집(`codebase/frontend/src/content/docs/_glossary.md`)과 화면 문구를 따른다(원칙 1). 차이는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md)에 적는다.
 - **이 문서가 정하지 않는 것**: 개념의 동작과 규칙은 각 표의 "기준 문서" 가 정한다. 이 사전은 이름과 한 줄 정의만 정한다.
 
@@ -36,7 +36,7 @@ etag: "sha256-9ed66601cd7934bde6a5563d4deb317a4bf62998cad589f31d7049cbe4a38821"
 3. **코드 식별자·API 필드·enum 값·에러 코드는 원문 그대로 백틱으로 적는다.** 이것들을 본문 용어로 쓰지 않는다. "`ModelConfig` 를 저장한다" 가 아니라 "모델 설정(`ModelConfig`)을 저장한다" 로 쓴다. 이 사전 표에 용어로 등재된 이름(예: 원시 `config`)은 예외다.
 4. **처음 나올 때 병기한다.** 문서에서 한 용어가 처음 나올 때는 `한국어(English, code_id)` 형식으로 쓴다. 예: 지식 저장소(Knowledge Base, `KnowledgeBase`). 그다음부터는 한국어 표준 용어만 쓴다. 영문이 표준인 용어는 `영문(code_id)` 로 쓴다. 예: Graph RAG(`rag_mode=graph`).
 5. **다의어는 구분 표기를 쓴다.** 한 단어가 여러 뜻이면 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 표의 구분 표기를 쓴다. 예: "실행" 은 워크플로우 실행(`Execution`) 전용이고, 노드 한 번 실행은 "노드 실행(`NodeExecution`)" 이다. 구분 표기가 없으면 한정어를 붙인다. 예: "알림" 대신 "인앱 알림" 또는 "EIA(External Interaction API) 알림 웹훅".
-6. **같은 뜻의 다른 말은 하나만 쓴다.** 각 표의 "쓰지 않는 표기" 열에 적힌 말은 본문에 쓰지 않는다. 인용문·화면 문구를 그대로 옮길 때만 예외로 두고, 그때는 따옴표로 감싼다.
+6. **같은 뜻의 다른 말은 하나만 쓴다.** 각 표의 "쓰지 않는 표기" 열에 적힌 말은 본문에 쓰지 않는다. 예외는 그대로 옮긴 인용문·화면 문구(따옴표로 감싼다)와 [스펙 문서 제목과 앵커 규약](CLE-ENG/CLE-ENG-SPECHEADING.md) 규칙 5 의 바꿀 수 없는 문서 제목이다.
 7. **역할과 권한 하한은 한국어 역할명으로 쓴다.** "관리자 이상", "편집자 이상" 처럼 쓴다. `Admin+`, `editor+`, `@Roles('editor')` 는 표 칸이나 코드 설명에서만 쓴다.
 8. **"에러" 와 "오류"를 나눈다.** 본문은 "에러" 를 쓴다(에러 코드, 에러 포트, 에러 처리 정책). 화면 문구를 인용할 때만 "오류" 를 쓴다. 상태 이름이 화면에서 "오류" 인 값(통합 상태 `error`)은 원칙 1 에 따라 "오류" 로 쓴다.
 9. **띄어쓰기를 고정한다.** 자격 증명, 지식 저장소, 검색 불가, 입력 대기, 실행 내역, 버전 기록처럼 이 사전의 표기대로 띄어 쓴다.
@@ -98,6 +98,7 @@ etag: "sha256-9ed66601cd7934bde6a5563d4deb317a4bf62998cad589f31d7049cbe4a38821"
 | RAG | Retrieval-Augmented Generation | 어디서나 |
 | RBAC | Role-Based Access Control | 권한 매트릭스 설명 |
 | SDK | Software Development Kit | 웹채팅 SDK, EIA 클라이언트 SDK 처럼 한정어와 함께 |
+| SOP | Standard Operating Procedure | SOP 에이전트, SOP 골든셋 처럼 한정어와 함께 |
 | SPA | Single Page Application | 웹채팅 위젯 구조 |
 | SSE | Server-Sent Events | 어디서나 |
 | SSRF | Server-Side Request Forgery | 사설망 차단 설명 |
@@ -194,7 +195,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | `status_reason`(설치 대기) | `oauth_*` 콜백 실패 사유 | 사유별 안내 문구 | 값 그대로 |
 | 응답 전용 | `credentials_unreadable` | 없음 | DB 에 없는 응답 전용 값으로 밝혀 적는다. |
 
-통합 목록 배지는 영문 라벨을 코드에 직접 적어 두었다. 대응표는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md) 의 「통합 상태 배지는 영문 문구를 코드에 직접 적었다」 항목(D30)에 있다.
+통합 목록 배지는 영문 라벨을 코드에 직접 적어 두었다. 대응표는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md) 의 「통합 상태 배지」 항목(D30)에 있다.
 
 ### 지식 저장소
 
@@ -218,7 +219,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | `memoryStrategy` | `manual`, `summary_buffer`, `persistent` | 없음 | 값 그대로(설명은 "수동·요약 버퍼·영속"). 노드마다 쓸 수 있는 값이 다르다([AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트](CLE-NODE-AI/CLE-NODE-AI-COMMON-CONTEXT.md)) |
 | `ModelConfig.kind` | `chat`, `embedding`, `rerank` | Chat, Embedding, Rerank | 같음 |
 | 에이전트 메모리 `kind` | `fact`, `preference`, `entity` | 사실, 선호, 엔티티 | 사실, 선호, 엔티티(메모리 종류) |
-| 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render` | 없음 | 값 그대로. EIA 경로(상태 조회 · SSE · 알림 웹훅)의 `interactionType` 값과 경로별로 나가는 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
+| 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로(상태 조회 · SSE · 알림 웹훅)의 `interactionType` 값과 경로별로 나가는 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
 | 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로 |
 | 항목 출처 | `presentation_user`, `ai_user`, `ai_assistant`, `ai_tool`, `system`(+화면 `system_error`, `rag`) | 없음 | 값 그대로 |
 
@@ -344,8 +345,8 @@ NERV Task `CLE-T-V22XN8` 의 정의 보정이다. 하위 문서마다 고친 행
 결정일: 2026-11-20
 
 - `pull.py` 가 이 경로를 미러 frontmatter `source_paths` 로 옮겨 옛 경로 → NERV 키 역색인을 만든다. 저장소 쓰기 가드와 `legacy-path-ratchet.test.ts` 가 이 색인으로 키를 안내한다. 지우면 그 문서가 색인에서 빠진다.
-- 기각한 대안: 고칠 때마다 지우는 안, 한 번에 지우는 안(미러 164편). 둘 다 색인을 비우는데 대신할 곳이 없다. [Slack 어댑터](CLE-CHAT/CLE-CHAT-SLACK.md) · [Telegram 어댑터](CLE-CHAT/CLE-CHAT-TELEGRAM.md) 는 이 결정 전에 지웠고 되살리지 않았다.
-- 예외가 아니라던 앞 기록을 NERV Task `CLE-T-649054` 가 뒤집었다. 노드 문서의 경로를 걷으려던 `CLE-T-ZK8D9Z` 는 이 결정으로 닫았다.
+- 기각한 대안: 고칠 때마다 지우는 안, 노드 문서만 지우는 안, 한 번에 지우는 안(미러 164편). 모두 색인을 비우는데 대신할 곳이 없다. [Slack 어댑터](CLE-CHAT/CLE-CHAT-SLACK.md) · [Telegram 어댑터](CLE-CHAT/CLE-CHAT-TELEGRAM.md) 는 이 결정 전에 지웠고 되살리지 않았다.
+- 예외가 아니라던 앞 기록을 NERV Task `CLE-T-649054` 가 뒤집었다.
 
 ### 원칙 3 예외와 흐름 지시 상태 `ended`
 
