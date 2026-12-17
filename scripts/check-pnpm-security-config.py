@@ -51,7 +51,7 @@ EXPECTED_OVERRIDES = {
     "nanoid": "^3.3.18",
     "eslint-plugin-react-hooks": "7.0.1",
     "undici@>=8.0.0 <8.10.2": "^8.10.2",
-    "vite": "^8.1.6",
+    "vite": "^8.3.7",
     "@babel/core": "^7.29.7",
     "@hono/node-server": "^2.1.6",
     "qs": "^6.16.0",
