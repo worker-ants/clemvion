@@ -169,7 +169,20 @@ describe('서브 워크플로우 안의 SOP 노드 identity (e2e)', () => {
     return bookId;
   }
 
-  /** 노드를 일렬로 잇는 워크플로우를 만든다. `ports[i]` 는 i 번째 노드에서 나가는 포트다(기본 `out`). */
+  const isIdentityMapping = (m: InputMapping) => m.paramName === 'identity';
+  const identityMappingsOf = (n: SaveNode): InputMapping[] | null => {
+    if (n.type !== 'workflow') return null;
+    const mapping = n.config.inputMapping as InputMapping[] | undefined;
+    return mapping?.some(isIdentityMapping) ? mapping : null;
+  };
+
+  /**
+   * 노드를 일렬로 잇는 워크플로우를 만든다. `ports[i]` 는 i 번째 노드에서 나가는 포트다(기본 `out`).
+   *
+   * 저장은 워크플로우 호출 노드의 `identity` 입력 매핑을 거부한다(REQ-SUBWF-033). 이 파일은 그 거부가 생기기 전에
+   * 저장된 매핑에서도 실행이 identity 를 넘기지 않는지 본다. 그래서 그 항목을 뺀 설정으로 저장한 뒤 원래 설정을
+   * `node` 행에 직접 쓴다.
+   */
   async function saveChain(
     prefix: string,
     nodes: SaveNode[],
@@ -181,12 +194,22 @@ describe('서브 워크플로우 안의 SOP 노드 identity (e2e)', () => {
     });
     expect(wf.status).toBe(201);
     const workflowId = wf.body.data.id as string;
+    const legacy = nodes.filter((n) => identityMappingsOf(n) !== null);
     const saved = await api.post(`/api/workflows/${workflowId}/save`, {
-      nodes: nodes.map((n, i) => ({
-        ...n,
-        positionX: i * 240,
-        positionY: 0,
-      })),
+      nodes: nodes.map((n, i) => {
+        const mapping = identityMappingsOf(n);
+        return {
+          ...n,
+          config: mapping
+            ? {
+                ...n.config,
+                inputMapping: mapping.filter((m) => !isIdentityMapping(m)),
+              }
+            : n.config,
+          positionX: i * 240,
+          positionY: 0,
+        };
+      }),
       edges: nodes.slice(1).map((n, i) => ({
         sourceNodeId: nodes[i].id,
         sourcePort: ports[i] ?? 'out',
@@ -195,6 +218,13 @@ describe('서브 워크플로우 안의 SOP 노드 identity (e2e)', () => {
       })),
     });
     expect(saved.status).toBe(200);
+    for (const n of legacy) {
+      const r = await db.query(
+        'UPDATE node SET config = $2::jsonb WHERE id = $1',
+        [n.id, JSON.stringify(n.config)],
+      );
+      expect(r.rowCount).toBe(1);
+    }
     return workflowId;
   }
 

@@ -209,8 +209,9 @@ describe('워크플로우 호출 노드의 identity 입력 매핑 저장 거부 
       await create(mappingConfig('orderId', 'identity')),
       'config.inputMapping[1].paramName',
     );
+    // 워크플로우를 만들 때 생긴 수동 트리거 노드는 세지 않는다.
     const count = await db.query<{ n: string }>(
-      'SELECT COUNT(*)::text AS n FROM node WHERE workflow_id = $1',
+      "SELECT COUNT(*)::text AS n FROM node WHERE workflow_id = $1 AND type = 'workflow'",
       [scratch],
     );
     expect(count.rows[0].n).toBe('0');
