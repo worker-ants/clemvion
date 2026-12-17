@@ -20,7 +20,7 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 
 - 절차 · 개념 · 도구 계약 id 는 템플릿 정의의 id 다. 고객 이름은 골든셋과 같은 `fixtures/principals.yaml` 을 쓴다.
 - 도구 픽스처는 `fixtures/template/cafe24.yaml` 의 Cafe24 응답이다. 값은 Cafe24 API 카탈로그의 응답 필드 이름과 형식을 따르고, 응답을 만드는 규칙은 그 파일 머리말에 있다.
-- 실제 모델 평가는 `eval:sop --live --scenarios template` 로 사용자가 직접 돌린다(아래 「실제 모델 평가」). 템플릿 시나리오의 재생 기록은 없다. CI 에서는 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
+- 실제 모델 평가는 `eval:sop --live --scenarios template` 로 운영자가 직접 돌리거나 예약해서 돌린다(아래 「실제 모델 평가」). 템플릿 시나리오의 재생 기록은 없다. CI 에서는 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
 
 ## 재생과 기록
 
@@ -56,7 +56,7 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 
 ### 실제 모델 평가
 
-묶음을 실제 모델로 정한 횟수만큼 돌려 통과율을 잰다. CI 게이트가 아니고 사용자가 직접 돈다. 모델 설정 인자와 `.env` 는 기록과 같다.
+묶음을 실제 모델로 정한 횟수만큼 돌려 통과율을 잰다. CI 게이트가 아니고 운영자가 명령으로 직접 돌리거나 예약해서 돌린다. 모델 설정 인자와 `.env` 는 기록과 같다.
 
 ```bash
 pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-config-id <uuid> \
