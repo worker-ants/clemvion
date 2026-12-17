@@ -37,6 +37,14 @@ const JWT_SECRET =
 const WEBCHAT_ON = { enabled: true, tokenStrategy: 'per_execution' };
 const USER_ID = 'member.01';
 
+/** 서명을 검증한 웹채팅 시작이 실행 입력에 남기는 고객 식별. */
+const SIGNED_IDENTITY = {
+  userId: USER_ID,
+  verified: true,
+  method: 'hmac',
+  source: null,
+};
+
 /** 서명 검증을 거치지 않았는데 검증된 모양을 한 값. CLE-T-T632E3 이전 자식 실행 입력에 남아 있을 수 있다. */
 const FORGED_IDENTITY = {
   userId: 'forged.member',
@@ -312,7 +320,7 @@ describe('재실행의 고객 식별 (e2e)', () => {
   }
 
   /** 원본 입력 그대로 재실행하고 새 실행 id 를 돌려준다. 새 실행은 최상위 실행(부모 없음)이다. */
-  async function reRunOriginalInput(executionId: string): Promise<string> {
+  async function requestRerun(executionId: string): Promise<string> {
     const res = await api.post(`/api/executions/${executionId}/re-run`, {
       useOriginalInput: true,
     });
@@ -402,24 +410,21 @@ describe('재실행의 고객 식별 (e2e)', () => {
 
     // 전제: 원본 실행 입력에는 서명을 검증한 고객이 있다.
     const originalInput = await inputDataOf(originalId);
-    expect(originalInput.identity).toEqual({
-      userId: USER_ID,
-      verified: true,
-      method: 'hmac',
-      source: null,
-    });
+    expect(originalInput.identity).toEqual(SIGNED_IDENTITY);
 
     const turn = await runOneTurn(
-      await reRunOriginalInput(originalId),
+      await requestRerun(originalId),
       sop.sopId,
       llmId,
     );
 
     expectNoIdentity(turn);
     // identity 밖의 원본 입력(본문 · 웹훅 표시 등)은 그대로 옮긴다.
-    const { identity: _identity, ...rest } = originalInput;
-    void _identity;
-    expect(turn.inputData).toEqual(rest);
+    expect(turn.inputData).toEqual(
+      Object.fromEntries(
+        Object.entries(originalInput).filter(([key]) => key !== 'identity'),
+      ),
+    );
   }, 90_000);
 
   it('입력에 identity 가 저장된 옛 자식 실행을 재실행해도 새 실행에는 identity 가 없다', async () => {
@@ -471,7 +476,7 @@ describe('재실행의 고객 식별 (e2e)', () => {
     });
 
     const turn = await runOneTurn(
-      await reRunOriginalInput(childId),
+      await requestRerun(childId),
       child.sopId,
       llmId,
     );
