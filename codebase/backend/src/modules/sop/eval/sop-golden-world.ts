@@ -16,12 +16,9 @@ import {
   type CompiledProcedureBook,
 } from '../book/procedure-book-compile';
 import { importProcedureBookYaml } from '../book/procedure-book-yaml';
-import type { SopToolPort } from '../runner/sop-runner.ports';
 import { SOP_GOLDEN_EVAL_DIR } from './sop-golden-scenario';
-import {
-  SopGoldenTools,
-  type SopGoldenInjectedFailure,
-} from './sop-golden-tools';
+import { loadSopGoldenPrincipals, type SopEvalWorld } from './sop-eval-shared';
+import { SopGoldenTools } from './sop-golden-tools';
 
 /** 하네스의 「오늘」. agent-demo `createHarness` 의 기준 시각과 같다. */
 export const SOP_GOLDEN_NOW = new Date('2026-09-08T09:00:00.000Z');
@@ -71,19 +68,6 @@ const customersFileSchema = z.object({
   orders: z.array(orderSchema),
 });
 
-const principalsFileSchema = z.object({
-  principals: z.record(
-    z.string(),
-    z.object({
-      userId: z.string(),
-      verified: z.boolean(),
-      method: z.string(),
-      source: z.null(),
-      roles: z.array(z.string()).min(1),
-    }),
-  ),
-});
-
 export type SopGoldenCustomer = z.infer<typeof customerSchema>;
 export type SopGoldenProduct = z.infer<typeof productSchema>;
 
@@ -112,42 +96,6 @@ export interface SopGoldenData {
 
 /** 픽스처 원본. 날짜 오프셋을 펴기 전이다. */
 export type SopGoldenRawData = z.infer<typeof customersFileSchema>;
-
-/** 대본 고객 이름 하나의 identity 와 픽스처 역할 */
-export interface SopGoldenPrincipal {
-  /** 트리거 identity. 역할은 싣지 않는다 */
-  identity: Record<string, unknown>;
-  /** 픽스처 도구가 실행기 자리에서 돌려주는 역할(CLE-SOP-EVAL-GOLDEN 「픽스처 역할」) */
-  roles: readonly string[];
-}
-
-/** 하네스가 시나리오마다 새로 만드는 픽스처 도구. 실행기 자리에서 대본 `failures` 도 받는다 */
-export interface SopEvalTools extends SopToolPort {
-  inject(failure: SopGoldenInjectedFailure): void;
-}
-
-export interface SopEvalToolsOptions {
-  /** 「오늘」. 픽스처 날짜 오프셋을 이 시각으로 편다 */
-  now: Date;
-  /** 승인 버전 id → 절차집. 모르는 버전이면 `null` */
-  bookOf: (versionId: string) => CompiledProcedureBook | null;
-  /** 시나리오 principal 의 픽스처 역할 */
-  roles: readonly string[];
-}
-
-/**
- * 하네스가 시나리오를 돌리는 픽스처 세계. 골든셋 세계와 템플릿 세계(`sop-template-world.ts`)가 이 모양이다.
- * 하네스는 세계마다 다른 것(절차집 · 오늘 · 픽스처 도구)을 여기서 받는다.
- */
-export interface SopEvalWorld {
-  /** 대본 고객 이름 → identity · 픽스처 역할 */
-  principals: Record<string, SopGoldenPrincipal>;
-  book: CompiledProcedureBook;
-  /** 하네스의 「오늘」. 날짜 조건과 픽스처 날짜가 이 시각을 기준으로 한다 */
-  now: Date;
-  /** 시나리오 하나의 픽스처 도구. 행을 제자리에서 바꾸므로 시나리오마다 새로 만든다 */
-  createTools(options: SopEvalToolsOptions): SopEvalTools;
-}
 
 /** 시나리오가 함께 쓰는 읽기 전용 골든셋 픽스처 */
 export interface SopGoldenWorld extends SopEvalWorld {
@@ -196,30 +144,6 @@ export function loadSopGoldenBook(
     );
   }
   return compileProcedureBook(result.definition);
-}
-
-/**
- * 대본 고객 이름 → identity · 픽스처 역할 표(`principals.yaml`)를 읽는다.
- *
- * @param source identity 의 회원 ID 출처(`source`)를 이 값으로 바꾼다. 템플릿 세계가 픽스처 쇼핑몰을 넣는다.
- *   주지 않으면 파일 값(`null`) 그대로다
- */
-export function loadSopGoldenPrincipals(
-  dir = SOP_GOLDEN_EVAL_DIR,
-  source?: { service: 'cafe24'; mallId: string },
-): Record<string, SopGoldenPrincipal> {
-  const principals = principalsFileSchema.parse(
-    parse(readFileSync(join(dir, 'fixtures/principals.yaml'), 'utf8')),
-  ).principals;
-  return Object.fromEntries(
-    Object.entries(principals).map(([name, { roles, ...identity }]) => [
-      name,
-      {
-        identity: source === undefined ? identity : { ...identity, source },
-        roles,
-      },
-    ]),
-  );
 }
 
 export function loadSopGoldenWorld(dir = SOP_GOLDEN_EVAL_DIR): SopGoldenWorld {

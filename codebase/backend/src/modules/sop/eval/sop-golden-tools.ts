@@ -10,16 +10,9 @@
  * - 결과는 계약 출력 규격에 있는 필드만 담는다. 목록 계약은 실행기처럼 `rows` 에 담는다.
  * - 안내 문서 검색은 운영 승인 경로의 문서 글(`guideEmbeddingText`)을 agent-demo 의 결정적 가짜 임베딩으로 견준다.
  */
-import { guideEmbeddingText } from '../book/procedure-book-approval-inputs';
 import type { CompiledProcedureBook } from '../book/procedure-book-compile';
 import type { ProcedureBookTool } from '../book';
 import { checkToolInput, referenceFieldNames } from '../tool/field-spec';
-import {
-  canSeeGuide,
-  rankGuides,
-  readGuideSearchInput,
-  truncateQuery,
-} from '../tool/sop-guide-search';
 import { sopToolFailure, type SopToolCode } from '../tool/sop-tool-codes';
 import { actionKeyString } from '../tool/sop-tool-keys';
 import { effectivePrincipal } from '../tool/sop-tool-owner';
@@ -32,70 +25,17 @@ import type {
   SopToolResult,
 } from '../tool/sop-tool.types';
 import type { SopToolPort } from '../runner/sop-runner.ports';
+import {
+  searchFixtureGuides,
+  SopInjectedFailureQueue,
+  type SopGoldenInjectedFailure,
+  type SopGoldenToolCallLog,
+} from './sop-eval-shared';
 import type {
   SopGoldenCustomer,
   SopGoldenData,
   SopGoldenOrder,
 } from './sop-golden-world';
-
-/** 대본 `failures` 한 줄. 그 도구의 다음 호출 `times` 번을 실패시킨다. */
-export interface SopGoldenInjectedFailure {
-  tool: string;
-  kind: 'transient' | 'business';
-  message: string;
-  times: number;
-}
-
-/** 대본 `failures` 를 도구마다 쌓아 두는 차례. 골든셋 · 템플릿 픽스처 도구가 함께 쓴다. */
-export class SopInjectedFailureQueue {
-  private readonly queues = new Map<string, SopGoldenInjectedFailure[]>();
-
-  /** 같은 도구에 여러 번 넣으면 넣은 순서대로 쓴다. */
-  inject(failure: SopGoldenInjectedFailure): void {
-    const queue = this.queues.get(failure.tool) ?? [];
-    for (let i = 0; i < failure.times; i++) queue.push(failure);
-    this.queues.set(failure.tool, queue);
-  }
-
-  /** 그 도구의 다음 실패. 없으면 `null` 이다. 주입 종류는 「변환 규칙」대로 실행기 실패 코드로 바꾼다. */
-  next(toolId: string): SopToolFailure | null {
-    const injected = this.queues.get(toolId)?.shift();
-    if (!injected) return null;
-    return sopToolFailure(
-      injected.kind === 'transient'
-        ? 'SOP_TOOL_UNAVAILABLE'
-        : 'SOP_TOOL_REJECTED',
-    );
-  }
-}
-
-/**
- * 픽스처 안내 문서 검색. 운영 승인 경로의 문서 글(`guideEmbeddingText`)을 결정적 가짜 임베딩으로 견준다.
- * 안내 문서 `acl.roles` 는 principal 의 픽스처 역할로 본다.
- */
-export function searchFixtureGuides(
-  args: SopToolCall['args'],
-  book: CompiledProcedureBook,
-  roles: readonly string[],
-):
-  | { ok: true; output: Record<string, unknown>; replayed: boolean }
-  | SopToolFailure {
-  const input = readGuideSearchInput(args);
-  if (input === null) return sopToolFailure('SOP_TOOL_INVALID_INPUT');
-  const candidates = book.guides
-    .map((guide, order) => ({
-      guide,
-      order,
-      vector: sopGoldenFakeEmbedding(guideEmbeddingText(guide)),
-    }))
-    .filter((candidate) => canSeeGuide(candidate.guide, roles));
-  const rows = rankGuides(
-    candidates,
-    sopGoldenFakeEmbedding(truncateQuery(input.query)),
-    input.topK,
-  );
-  return { ok: true, output: { rows }, replayed: false };
-}
 
 /** 처리기 안에서 던지는 실패. 호출 경계에서 실행기 실패 결과로 바뀐다. */
 class FixtureFailure extends Error {
@@ -116,40 +56,6 @@ type Handler = (
   input: Record<string, unknown>,
   principal: SopPrincipal | null,
 ) => Record<string, unknown> | Record<string, unknown>[];
-
-/** 도구 호출 기록. 판정에는 쓰지 않고 테스트와 리포트가 읽는다. */
-export interface SopGoldenToolCallLog {
-  contractId: string;
-  input: Record<string, unknown>;
-  ok: boolean;
-  code?: string;
-}
-
-/** 결정적 가짜 임베딩. agent-demo `FakeEmbedding`(64차원, 문자 unigram · bigram 해시)과 같은 벡터를 낸다. */
-export function sopGoldenFakeEmbedding(
-  text: string,
-  dimensions = 64,
-): number[] {
-  const vector = new Array<number>(dimensions).fill(0);
-  const s = text.toLowerCase().replace(/\s+/g, ' ');
-  for (let i = 0; i < s.length; i++) {
-    const uni = s.slice(i, i + 1);
-    const bi = s.slice(i, i + 2);
-    vector[fnv1a(uni) % dimensions] += 0.5;
-    if (bi.length === 2) vector[fnv1a(bi) % dimensions] += 1;
-  }
-  const norm = Math.sqrt(vector.reduce((sum, x) => sum + x * x, 0)) || 1;
-  return vector.map((x) => x / norm);
-}
-
-function fnv1a(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
 
 /**
  * 시나리오 하나의 픽스처 도구. 행을 제자리에서 바꾸므로 시나리오마다 새로 만든다.

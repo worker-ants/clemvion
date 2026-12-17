@@ -33,7 +33,7 @@ import {
   type SopReplyIssue,
 } from './sop-golden-reply';
 import type { SopGoldenScenario } from './sop-golden-scenario';
-import type { SopEvalTools, SopEvalWorld } from './sop-golden-world';
+import type { SopEvalTools, SopEvalWorld } from './sop-eval-shared';
 import { isSopReplayProbe } from './sop-replay-llm';
 
 /** 지표 계산식이 바뀌면 올린다. 앞 버전 수치와 나란히 놓고 읽지 않게 한다. agent-demo v2 를 옮겨 1부터 센다. */

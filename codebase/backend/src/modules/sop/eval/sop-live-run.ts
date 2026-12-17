@@ -19,7 +19,8 @@ import {
 } from './sop-golden-harness';
 import { sopPromptName } from './sop-golden-recording';
 import type { SopGoldenScenario } from './sop-golden-scenario';
-import { loadSopGoldenWorld, type SopEvalWorld } from './sop-golden-world';
+import type { SopEvalWorld } from './sop-eval-shared';
+import { loadSopGoldenWorld } from './sop-golden-world';
 import { loadSopTemplateWorld } from './sop-template-world';
 
 /** 실제 모델 평가 묶음의 픽스처 세계. 템플릿 묶음은 템플릿 세계, 골든셋 묶음은 골든셋 세계다 */

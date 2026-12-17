@@ -19,7 +19,7 @@ import {
 import { createBindingOperationLookup } from '../book/procedure-book-binding-metadata';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { SOP_GOLDEN_EVAL_DIR } from './sop-golden-scenario';
-import { loadSopGoldenPrincipals, type SopEvalWorld } from './sop-golden-world';
+import { loadSopGoldenPrincipals, type SopEvalWorld } from './sop-eval-shared';
 import { SopTemplateTools } from './sop-template-tools';
 
 /** 템플릿 시나리오가 쓰는 절차집 템플릿 */

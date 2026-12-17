@@ -1,5 +1,6 @@
 import type { SopToolCall } from '../tool/sop-tool.types';
-import { SopGoldenTools, sopGoldenFakeEmbedding } from './sop-golden-tools';
+import { sopGoldenFakeEmbedding } from './sop-eval-shared';
+import { SopGoldenTools } from './sop-golden-tools';
 import {
   loadSopGoldenWorld,
   resolveSopGoldenData,

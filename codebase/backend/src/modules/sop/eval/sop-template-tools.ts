@@ -76,7 +76,7 @@ import {
   SopInjectedFailureQueue,
   type SopGoldenInjectedFailure,
   type SopGoldenToolCallLog,
-} from './sop-golden-tools';
+} from './sop-eval-shared';
 import type { SopTemplateData, SopTemplateOrder } from './sop-template-world';
 
 /** 클레임 요청 operation → 응답 배열 키 */
@@ -102,6 +102,17 @@ type FixtureResponse =
 interface OwnerLookup {
   compiled: CompiledProcedureBook;
   trusted: Set<string>;
+}
+
+/** 단계 하나의 결과. 멈추면 그 결과가 호출의 결과다 */
+type Step<T> = { ok: true; value: T } | { ok: false; result: SopToolResult };
+
+function go<T>(value: T): Step<T> {
+  return { ok: true, value };
+}
+
+function stop(result: SopToolResult): { ok: false; result: SopToolResult } {
+  return { ok: false, result };
 }
 
 /** 호출 하나의 결과 공통 부분. 실행기의 `ToolRun` 자리다 */
@@ -201,16 +212,92 @@ export class SopTemplateTools implements SopToolPort {
     return Promise.resolve(result);
   }
 
+  /**
+   * 실행기 차례와 같은 이름의 단계로 나눈다(`SopToolExecutor.execute`). 판정 순서와 결과는 실행기 패리티 테스트
+   * (`sop-template-tools-parity.spec.ts`)가 지킨다. `lookup` 이 있으면 사전 조회로 부른 조회 계약이다.
+   */
   private execute(
     call: SopToolCall,
     run: FixtureRun,
     lookup: OwnerLookup | null,
   ): SopToolResult {
-    // ── 계약 찾기 ──
+    // 1단계 계약 찾기
+    const contract = this.findContract(call, run, lookup);
+    if (!contract.ok) return contract.result;
+    const { compiled, tool, binding, write, referenceFields } = contract.value;
+
+    // 2단계 역할 · 소유권
+    const principal = effectivePrincipal(call.principal);
+    const refusedAccess = this.checkAccess(run, tool, binding, principal);
+    if (refusedAccess) return refusedAccess;
+    const described = this.describeOperation(run, binding);
+    if (!described.ok) return described.result;
+    if (binding.owner?.check !== undefined) {
+      const refusedOwner = this.preLookup(
+        call,
+        run,
+        { tool, compiled, check: binding.owner.check },
+        binding.owner.params ?? {},
+        lookup,
+      );
+      if (refusedOwner) return refusedOwner;
+    }
+
+    // 3단계 입력 매핑과 규격 검사
+    const mapped = this.mapInput(run, tool, binding, described.value, {
+      call,
+      principal,
+      referenceFields,
+    });
+    if (!mapped.ok) return mapped.result;
+    const params = mapped.value;
+
+    // 실행기와 같이 쓰기 계약의 dry-run 아닌 호출만 실행 키로 재생한다. 성공한 결과만 남긴다.
+    const key =
+      write && !call.dryRun && call.actionKey
+        ? actionKeyString(call.actionKey)
+        : null;
+    const replayed = key !== null ? this.ledger.get(key) : undefined;
+    if (replayed !== undefined) return run.succeed(replayed, true);
+
+    // 클레임 상태 확인과 주 호출
+    const refusedClaim = this.checkClaimState(call, run, tool, binding, {
+      params,
+      write,
+    });
+    if (refusedClaim) return refusedClaim;
+    const main = this.callMain(run, tool, binding, { params, write });
+    if (!main.ok) return main.result;
+
+    // 6단계 `owner.path` 대조와 출력 매핑
+    const output = this.mapOwnedOutput(
+      run,
+      tool,
+      binding,
+      main.value,
+      principal,
+    );
+    if (!output.ok) return output.result;
+    if (key !== null) this.ledger.set(key, output.output);
+    return run.succeed(output.output, false, output.droppedRows);
+  }
+
+  /** 1단계. 계약을 찾고 안내 문서 · 쓰기의 실행 키 · 바인딩 종류를 본다 */
+  private findContract(
+    call: SopToolCall,
+    run: FixtureRun,
+    lookup: OwnerLookup | null,
+  ): Step<{
+    compiled: CompiledProcedureBook;
+    tool: ProcedureBookTool;
+    binding: OperationBinding;
+    write: boolean;
+    referenceFields: Set<string>;
+  }> {
     const compiled = lookup?.compiled ?? this.bookOf(call.bookVersionId);
     const tool = compiled?.tools.find((t) => t.id === call.contractId);
     if (!compiled || !tool) {
-      return run.fail(sopToolFailure('SOP_TOOL_CONTRACT_NOT_FOUND'));
+      return stop(run.fail(sopToolFailure('SOP_TOOL_CONTRACT_NOT_FOUND')));
     }
     if (tool.returns === 'guides') {
       const found = searchFixtureGuides(
@@ -218,23 +305,32 @@ export class SopTemplateTools implements SopToolPort {
         compiled,
         this.principalRoles(call.principal),
       );
-      return found.ok ? run.succeed(found.output, false) : run.fail(found);
+      return stop(
+        found.ok ? run.succeed(found.output, false) : run.fail(found),
+      );
     }
     const referenceFields = referenceFieldNames(compiled.ontology);
     for (const name of lookup?.trusted ?? []) referenceFields.delete(name);
     run.effect = tool.type;
     const write = tool.type !== 'read';
     if (write && !call.actionKey) {
-      return run.fail(sopToolFailure('SOP_TOOL_CALL_INVALID'));
+      return stop(run.fail(sopToolFailure('SOP_TOOL_CALL_INVALID')));
     }
     const binding = tool.binding;
     // 템플릿 픽스처는 Cafe24 operation 응답만 갖고 있다.
     if (!binding || !isOperationBinding(binding)) {
-      return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
+      return stop(run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID')));
     }
+    return go({ compiled, tool, binding, write, referenceFields });
+  }
 
-    // ── 역할 · 소유권. 실행기와 같은 차례다 ──
-    const principal = effectivePrincipal(call.principal);
+  /** 2단계 앞부분. principal 유무 · 회원 ID 출처 · 역할을 본다. 거절이면 그 결과를 돌려준다 */
+  private checkAccess(
+    run: FixtureRun,
+    tool: ProcedureBookTool,
+    binding: OperationBinding,
+    principal: SopPrincipal | null,
+  ): SopToolResult | null {
     run.owner.required = tool.access === 'owner';
     run.owner.method =
       binding.owner?.check !== undefined
@@ -262,64 +358,112 @@ export class SopTemplateTools implements SopToolPort {
         return run.fail(sopToolFailure('SOP_TOOL_ROLE_DENIED'));
       }
     }
+    return null;
+  }
+
+  /** 2단계 가운데. operation 메타데이터를 얻는다. 모르는 operation 이면 바인딩 결함이다 */
+  private describeOperation(
+    run: FixtureRun,
+    binding: OperationBinding,
+  ): Step<BindingOperationInfo> {
     const info = this.operations.describe(binding.service, binding.operation);
-    if (info === null) {
+    return info === null
+      ? stop(run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID')))
+      : go(info);
+  }
+
+  /** 2단계 뒷부분. 사전 조회(`owner.check`). 조회 계약이 다시 사전 조회를 걸면 막는다 */
+  private preLookup(
+    call: SopToolCall,
+    run: FixtureRun,
+    contract: {
+      tool: ProcedureBookTool;
+      compiled: CompiledProcedureBook;
+      check: string;
+    },
+    params: Parameters<typeof ownerCheckArgs>[0],
+    lookup: OwnerLookup | null,
+  ): SopToolResult | null {
+    if (lookup !== null) {
       return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
     }
-    if (binding.owner?.check !== undefined) {
-      if (lookup !== null) {
-        return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
-      }
-      const refused = this.checkOwner(call, run, tool, compiled, {
-        check: binding.owner.check,
-        params: binding.owner.params ?? {},
-      });
-      if (refused) return refused;
-    }
+    return this.checkOwner(call, run, contract.tool, contract.compiled, {
+      check: contract.check,
+      params,
+    });
+  }
 
-    // ── 입력 규격과 operation 입력 ──
-    const checked = checkToolInput(tool, call.args, referenceFields);
-    if (!checked.ok) return run.fail(sopToolFailure('SOP_TOOL_INVALID_INPUT'));
+  /** 3단계. 입력 규격을 검사하고 바인딩 입력을 operation 입력으로 푼다 */
+  private mapInput(
+    run: FixtureRun,
+    tool: ProcedureBookTool,
+    binding: OperationBinding,
+    info: BindingOperationInfo,
+    ctx: {
+      call: SopToolCall;
+      principal: SopPrincipal | null;
+      referenceFields: Set<string>;
+    },
+  ): Step<Record<string, unknown>> {
+    const checked = checkToolInput(tool, ctx.call.args, ctx.referenceFields);
+    if (!checked.ok) {
+      return stop(run.fail(sopToolFailure('SOP_TOOL_INVALID_INPUT')));
+    }
     const params = this.operationParams(binding, info, {
       inputFields: new Set(Object.keys(tool.input)),
       input: checked.input,
-      principalUserId: principal?.userId ?? null,
+      principalUserId: ctx.principal?.userId ?? null,
     });
-    if (params === null) {
-      return run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID'));
-    }
+    return params === null
+      ? stop(run.fail(sopToolFailure('SOP_TOOL_BINDING_INVALID')))
+      : go(params);
+  }
 
-    // 실행기와 같이 쓰기 계약의 dry-run 아닌 호출만 실행 키로 재생한다. 성공한 결과만 남긴다.
-    const key =
-      write && !call.dryRun && call.actionKey
-        ? actionKeyString(call.actionKey)
-        : null;
-    const replayed = key !== null ? this.ledger.get(key) : undefined;
-    if (replayed !== undefined) return run.succeed(replayed, true);
-
-    // ── 클레임 상태 확인(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」). dry-run 은 보지 않는다 ──
+  /**
+   * 클레임 상태 확인(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」). dry-run 은 보지 않는다. 막히면 그 결과를
+   * 돌려준다.
+   */
+  private checkClaimState(
+    call: SopToolCall,
+    run: FixtureRun,
+    tool: ProcedureBookTool,
+    binding: OperationBinding,
+    input: { params: Record<string, unknown>; write: boolean },
+  ): SopToolResult | null {
+    const { params, write } = input;
     if (
-      !call.dryRun &&
-      isCafe24ClaimCreate(operationTarget(binding, params, write))
+      call.dryRun ||
+      !isCafe24ClaimCreate(operationTarget(binding, params, write))
     ) {
-      const checkParams = claimStateCheckParams(params);
-      const state = this.respond(CLAIM_STATE_CHECK_OPERATION, checkParams);
-      run.record('state_check', tool.id, CLAIM_STATE_CHECK_OPERATION, state);
-      if (state.kind === 'failed') {
-        return run.fail(
-          classifyOpFailure(state, { write: false, acquireFailed: false }),
-        );
-      }
-      const verdict = judgeClaimState(state.body, claimTargetItemCodes(params));
-      if (verdict === 'already_applied') {
-        return run.fail(sopToolFailure('SOP_TOOL_ALREADY_APPLIED'));
-      }
-      if (verdict === 'malformed') {
-        return run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
-      }
+      return null;
     }
+    const state = this.respond(
+      CLAIM_STATE_CHECK_OPERATION,
+      claimStateCheckParams(params),
+    );
+    run.record('state_check', tool.id, CLAIM_STATE_CHECK_OPERATION, state);
+    if (state.kind === 'failed') {
+      return run.fail(
+        classifyOpFailure(state, { write: false, acquireFailed: false }),
+      );
+    }
+    const verdict = judgeClaimState(state.body, claimTargetItemCodes(params));
+    if (verdict === 'already_applied') {
+      return run.fail(sopToolFailure('SOP_TOOL_ALREADY_APPLIED'));
+    }
+    if (verdict === 'malformed') {
+      return run.fail(sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'));
+    }
+    return null;
+  }
 
-    // ── 주 호출 ──
+  /** 5단계 주 호출. 대본 `failures` 가 있으면 그 실패를, 아니면 픽스처 응답을 돌려준다 */
+  private callMain(
+    run: FixtureRun,
+    tool: ProcedureBookTool,
+    binding: OperationBinding,
+    input: { params: Record<string, unknown>; write: boolean },
+  ): Step<unknown> {
     const injected = this.failures.next(tool.id);
     if (injected) {
       run.calls.push({
@@ -331,27 +475,21 @@ export class SopTemplateTools implements SopToolPort {
         code: injected.code,
         durationMs: 0,
       });
-      return run.fail(injected);
+      return stop(run.fail(injected));
     }
-    const response = this.respond(binding.operation, params);
+    const response = this.respond(binding.operation, input.params);
     run.record('main', tool.id, binding.operation, response);
     if (response.kind === 'failed') {
-      return run.fail(
-        classifyOpFailure(response, { write, acquireFailed: false }),
+      return stop(
+        run.fail(
+          classifyOpFailure(response, {
+            write: input.write,
+            acquireFailed: false,
+          }),
+        ),
       );
     }
-
-    // ── `owner.path` 대조와 출력 매핑 ──
-    const mapped = this.mapOwnedOutput(
-      run,
-      tool,
-      binding,
-      response.body,
-      principal,
-    );
-    if (!mapped.ok) return mapped.result;
-    if (key !== null) this.ledger.set(key, mapped.output);
-    return run.succeed(mapped.output, false, mapped.droppedRows);
+    return go(response.body);
   }
 
   /** 바인딩 입력을 operation 입력으로 푼다. 승인 검사가 거르는 결함이면 `null` 이다 */

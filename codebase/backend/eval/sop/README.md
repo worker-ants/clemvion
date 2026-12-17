@@ -79,6 +79,7 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 | `sop-replay-llm.ts` | 기록 재생 LLM(`ReplaySopLlm`). 판단 연산 기록이 없으면 던지고 응답 작성 기록이 없으면 「(기록 없는 응답)」을 돌려준다 |
 | `sop-recording-llm.ts` | 기록용 LLM(`RecordingSopLlm`). 실제 포트를 감싸 같은 키로 응답을 쌓는다 |
 | `sop-golden-scenario.ts` | 대본 형식과 읽기 검증 |
+| `sop-eval-shared.ts` | 골든셋 · 템플릿 두 세계가 함께 쓰는 중립 모듈. 세계 계약(`SopEvalWorld` · `SopEvalTools` · `SopEvalToolsOptions`) · 대본 `failures` 차례(`SopInjectedFailureQueue`) · 도구 호출 기록 · 픽스처 안내 문서 검색(`searchFixtureGuides`) · principal 표 읽기를 둔다. 두 세계의 모듈은 서로를 부르지 않는다 |
 | `sop-golden-world.ts` | 픽스처 절차집 · 고객 데이터 · principal 을 읽는다. 재생 시각은 `2026-09-08T09:00:00Z` 로 고정한다 |
 | `sop-golden-tools.ts` | 가짜 도구 실행기. 도구 계약마다 `customers.yaml` 데이터로 답하고 소유권 · 역할 · 입력 규격 · 멱등 재실행 · 대본의 실패 주입을 흉내 낸다. 실행기 자리에서 runner 에 픽스처 역할을 돌려준다 |
 | `sop-golden-harness.ts` | 시나리오 한 개를 `runTurn` 으로 돌리고 판정 · 지표를 모은다. `summarizeSopGolden` 이 리포트 지표(지표 버전 1)를 낸다 |

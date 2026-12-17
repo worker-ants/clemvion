@@ -144,6 +144,9 @@ interface OwnerLookup {
  * 시작 기록 뒤 주 호출 전에 품목 상태를 확인한다(`checkClaimState`).
  *
  * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
+ *
+ * 평가 하네스의 템플릿 픽스처 도구(`eval/sop-template-tools.ts`)가 이 판정 차례를 복제하고, 패리티 테스트
+ * (`eval/sop-template-tools-parity.spec.ts`)가 두 쪽의 결과를 견줘 어긋남을 잡는다.
  */
 @Injectable()
 export class SopToolExecutor {
