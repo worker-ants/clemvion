@@ -129,6 +129,8 @@ export async function runTurn(
   let userEnded = false;
   // 한도로 처리가 끊기지 않고 끝났는가. 끊긴 턴은 누가 메시지를 받았는지 알 수 없어 받지 못한 발화를 남기지 않는다.
   let finishedWithinLimits = false;
+  // 처리(0~8단계)를 마치고 응답 작성에 들어갔는가. 이 뒤에 닿은 LLM 호출 한도는 응답 작성에서 닿은 것이다.
+  let processed = false;
   let replyText: string;
   let outcome: SopTurnOutcome;
   try {
@@ -140,6 +142,7 @@ export async function runTurn(
       handoff = buildHandoff(rt, err, input);
       finishedWithinLimits = !isLimitHandoff(err);
     }
+    processed = true;
     replyText = await trace.stage('reply', () =>
       composeReplyText(rt, {
         input,
@@ -155,16 +158,26 @@ export async function runTurn(
     if (err instanceof SopLlmProviderError) {
       return finishError(rt, state, err.kind, startedAt);
     }
-    if (err instanceof SopSessionLimitSignal) {
+    if (
+      !(err instanceof SopSessionLimitSignal) &&
+      !(err instanceof SopHandoffSignal)
+    ) {
+      throw err;
+    }
+    const settled = processed ? settledOutcome(rt, handoff, userEnded) : null;
+    if (settled !== null) {
+      // 응답 작성에서 LLM 호출 한도에 닿았다. 처리가 정한 넘김 · 대화 끝 · 모두 끝남과 넘김 사유는 그대로 둔다.
+      outcome = settled;
+      replyText =
+        settled === 'handoff' ? SOP_LIMIT_HANDOFF_TEXT : SOP_SESSION_LIMIT_TEXT;
+    } else if (err instanceof SopSessionLimitSignal) {
       replyText = SOP_SESSION_LIMIT_TEXT;
       outcome = 'max_turns';
-    } else if (err instanceof SopHandoffSignal && handoff === null) {
-      // 응답 작성에서 턴 LLM 호출 한도에 닿았다.
+    } else {
+      // 응답 작성에서 턴 LLM 호출 한도에 닿았다. 처리 중의 넘김 신호는 안쪽에서 받으므로 여기 오는 것은 응답 작성뿐이다.
       handoff = buildHandoff(rt, err, input);
       replyText = SOP_LIMIT_HANDOFF_TEXT;
       outcome = 'handoff';
-    } else {
-      throw err;
     }
   }
 
@@ -564,6 +577,28 @@ function heldActions(cases: readonly SopCase[]): SopTraceHeldAction[] {
   return held;
 }
 
+/** 요청 건이 하나 이상 있고 모두 끝났는가 */
+function allCasesTerminal(cases: readonly SopCase[]): boolean {
+  return (
+    cases.length > 0 &&
+    cases.every((item) => SOP_TERMINAL_CASE_STATUSES.includes(item.status))
+  );
+}
+
+/**
+ * 처리가 정한 턴 결과 가운데 노드를 끝내는 넘김 · 대화 끝 · 모두 끝남. 그 밖이면 null 이다.
+ * 응답 작성에서 LLM 호출 한도에 닿아도 이 결과는 바꾸지 않는다. 추적을 남기지 않는다.
+ */
+function settledOutcome(
+  rt: SopTurnRuntime,
+  handoff: SopHandoffResult | null,
+  userEnded: boolean,
+): Extract<SopTurnOutcome, 'handoff' | 'user_ended' | 'completed'> | null {
+  if (handoff) return 'handoff';
+  if (userEnded) return 'user_ended';
+  return allCasesTerminal(rt.state.cases) ? 'completed' : null;
+}
+
 /** 턴 결과. 넘김 · 대화 끝 · 우선순위 · 최대 턴 순서로 정한다. */
 function decideOutcome(
   rt: SopTurnRuntime,
@@ -577,10 +612,7 @@ function decideOutcome(
   for (const candidate of SOP_OUTCOME_PRIORITY) {
     if (candidate === 'handoff' || candidate === 'answered') continue;
     if (candidate === 'completed') {
-      if (
-        cases.length > 0 &&
-        cases.every((item) => SOP_TERMINAL_CASE_STATUSES.includes(item.status))
-      ) {
+      if (allCasesTerminal(cases)) {
         outcome = 'completed';
         break;
       }

@@ -1540,6 +1540,134 @@ describe('runTurn — 승인 버전 이행', () => {
   });
 });
 
+describe('runTurn — 응답 작성에서 LLM 호출 한도에 닿은 턴', () => {
+  const LIMITS = [
+    ['턴당', 'maxLlmCallsPerTurn', 'llm_calls_per_turn'],
+    ['세션', 'maxLlmCallsPerSession', 'llm_calls_per_session'],
+  ] as const;
+  type LlmLimit = (typeof LIMITS)[number][1];
+
+  /** 한도 없이 돌려 응답 작성 앞의 LLM 호출 수를 센다. 응답 작성이 마지막 호출이어야 한다. */
+  async function callsBeforeReply(text: string): Promise<number> {
+    const env = setup();
+    await turn(env, createInitialSopRunnerState(), message(text));
+    const { calls } = env.ports.llm;
+    expect(env.ports.llm.callsOf('compose', 'reply')).toHaveLength(1);
+    expect(calls[calls.length - 1]).toMatchObject({
+      op: 'compose',
+      purpose: 'reply',
+    });
+    return calls.length - 1;
+  }
+
+  /** 처리는 한도 안에서 끝나고 응답 작성 호출에서 한도에 닿게 한다. */
+  async function turnHittingReplyLimit(text: string, limit: LlmLimit) {
+    const before = await callsBeforeReply(text);
+    const env = setup();
+    env.limits = { [limit]: before };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message(text),
+    );
+    expect(env.ports.llm.calls).toHaveLength(before);
+    expect(env.ports.llm.callsOf('compose', 'reply')).toEqual([]);
+    return result;
+  }
+
+  const expectNoPrompts = (result: SopTurnResult) => {
+    expect(result.reply.cards).toEqual([]);
+    expect(result.reply.choices).toEqual([]);
+    expect(result.reply.asking).toEqual([]);
+    expect(result.state.pendingInput).toBeNull();
+  };
+
+  it.each(LIMITS)(
+    '%s 한도에 닿아도 다른 사유로 정한 넘김은 사유와 넘김 결과를 바꾸지 않는다',
+    async (_label, limit, counter) => {
+      const result = await turnHittingReplyLimit('상담원 연결해 주세요', limit);
+
+      expect(result.outcome).toBe('handoff');
+      expect(result.handoff).toMatchObject({
+        reason: 'customer_request',
+        caseId: 'c1',
+      });
+      expect(result.state.cases.map((item) => item.id)).toEqual(['c1']);
+      expect(result.state.cases[0].handoff?.reason).toBe('customer_request');
+      expect(result.reply.text).toBe(SOP_LIMIT_HANDOFF_TEXT);
+      expectNoPrompts(result);
+      expect(eventsOf(result, 'handoff')).toHaveLength(1);
+      expect(eventsOf(result, 'limit').map((event) => event.data)).toEqual([
+        expect.objectContaining({ counter }),
+      ]);
+    },
+  );
+
+  it.each(LIMITS)(
+    '%s 한도에 닿아도 모두 끝남은 그대로 두고 세션 한도의 고정 안내로 답한다',
+    async (_label, limit, counter) => {
+      const result = await turnHittingReplyLimit(
+        'A100 주문 조회해 주세요',
+        limit,
+      );
+
+      expect(result.outcome).toBe('completed');
+      expect(result.handoff).toBeNull();
+      expect(result.state.cases.map((item) => item.status)).toEqual(['done']);
+      expect(result.reply.text).toBe(SOP_SESSION_LIMIT_TEXT);
+      expectNoPrompts(result);
+      expect(eventsOf(result, 'handoff')).toEqual([]);
+      expect(eventsOf(result, 'limit').map((event) => event.data)).toEqual([
+        expect.objectContaining({ counter }),
+      ]);
+    },
+  );
+
+  it.each(LIMITS)(
+    '%s 한도에 닿아도 user_ended 는 그대로 두고 세션 한도의 고정 안내로 답한다',
+    async (_label, limit, counter) => {
+      const result = await turnHittingReplyLimit('이제 그만할게요', limit);
+
+      expect(result.outcome).toBe('user_ended');
+      expect(result.handoff).toBeNull();
+      expect(result.state.cases).toEqual([]);
+      expect(result.reply.text).toBe(SOP_SESSION_LIMIT_TEXT);
+      expectNoPrompts(result);
+      expect(eventsOf(result, 'limit').map((event) => event.data)).toEqual([
+        expect.objectContaining({ counter }),
+      ]);
+    },
+  );
+
+  it('추가 질문 턴이 턴당 한도에 닿으면 limit 으로 넘긴다', async () => {
+    const result = await turnHittingReplyLimit(
+      '주문 조회해 주세요',
+      'maxLlmCallsPerTurn',
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'limit',
+      caseId: 'c1',
+      detail: { limit: 'maxLlmCallsPerTurn' },
+    });
+    expect(result.reply.text).toBe(SOP_LIMIT_HANDOFF_TEXT);
+    expectNoPrompts(result);
+  });
+
+  it('추가 질문 턴이 세션 한도에 닿으면 max_turns 로 끝낸다', async () => {
+    const result = await turnHittingReplyLimit(
+      '주문 조회해 주세요',
+      'maxLlmCallsPerSession',
+    );
+
+    expect(result.outcome).toBe('max_turns');
+    expect(result.handoff).toBeNull();
+    expect(result.reply.text).toBe(SOP_SESSION_LIMIT_TEXT);
+    expectNoPrompts(result);
+  });
+});
+
 describe('runTurn — 제공자 에러와 한도', () => {
   it('제공자 에러가 남으면 턴 전 상태를 그대로 두고 분류별 고정 안내로 error 를 낸다', async () => {
     const env = setup();
