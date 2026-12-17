@@ -134,7 +134,7 @@ Access the raw data provided by Webhook, Schedule, or Manual triggers.
 ```
 </Example>
 
-Executions started from the web chat widget also carry `$trigger.identity`, the customer identity the server verified. Its shape is `{ userId, verified, method, source, reason }`. Use `userId` for permission checks only when `verified` is `true`. `identity.method` is the verification method (`hmac`), not the HTTP method. Executions that did not start from web chat have no `identity`, so read it with `?.`.
+Executions started from the web chat widget also carry `$trigger.identity`, the customer identity the server verified. Its shape is `{ userId, verified, method, source, reason }`. Use `userId` for permission checks only when `verified` is `true`. `identity.method` is the verification method (`hmac`), not the HTTP method. Executions that did not start from web chat have no `identity`, so read it with `?.`. It holds the same value as the Manual Trigger node's `output.identity`.
 
 <Example title="Check whether the customer identity was verified">
 ```ts
