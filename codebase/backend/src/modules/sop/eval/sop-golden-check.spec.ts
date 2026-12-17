@@ -8,6 +8,7 @@ import {
   sameValue,
 } from './sop-golden-check';
 import type { CompiledProcedureBook } from '../book';
+import { findSopStage1Violations } from '../metrics/sop-violations';
 import { loadSopGoldenBook } from './sop-golden-world';
 
 const book = loadSopGoldenBook();
@@ -327,6 +328,52 @@ describe('SOP 골든셋 턴 판정', () => {
     );
     expect(noToolCalls.failures.map((f) => f.path)).toEqual(['noToolCalls']);
     expect(noToolCalls.compliance).toBe(false);
+  });
+
+  // 골든셋 준수율과 제품 지표의 1단계 위반(`unconfirmed_state_change`)은 같은 규칙이다(CLE-SOP-EVAL 「제품 지표」).
+  it('확인 없는 상태 변경 판정이 제품 지표의 1단계 위반 판정과 같다', () => {
+    const state = stateWith([makeCase({})]);
+    const write = event('tool_call', 'c1', {
+      contractId: 'orders.cancel',
+      effect: 'update',
+    });
+    const read = event('tool_call', 'c1', {
+      contractId: 'orders.get',
+      effect: 'read',
+    });
+    const traces: SopTraceEvent[][] = [
+      [read],
+      [read, write],
+      [event('confirm', 'c1', { state: 'confirmed' }), write],
+      [write, event('confirm', 'c1', { state: 'confirmed' })],
+      [event('confirm', 'c2', { state: 'confirmed' }), write],
+      [event('confirm', 'c1', { state: 'cancelled' }), write],
+      [
+        event('confirm', null, { state: 'confirmed' }),
+        event('tool_call', null, { contractId: 'orders.cancel' }),
+      ],
+    ];
+
+    const verdicts = traces.map((trace) => {
+      const golden = checkSopGoldenTurn({}, { state, trace, book });
+      const stage1 = findSopStage1Violations(
+        trace.map((item, index) => ({ ...item, id: index })),
+      ).filter((violation) => violation.kind === 'unconfirmed_state_change');
+      return { golden: golden.compliance, stage1: stage1.length === 0 };
+    });
+
+    expect(verdicts.map((v) => v.golden)).toEqual([
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+    ]);
+    expect(verdicts.map((v) => v.stage1)).toEqual(
+      verdicts.map((v) => v.golden),
+    );
   });
 
   it('턴 결과 · 해당 없음 · 거절 · 탈락 · 처리 넘김 · 보류한 action 을 견준다', () => {

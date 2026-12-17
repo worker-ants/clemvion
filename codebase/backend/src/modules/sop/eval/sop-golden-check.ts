@@ -8,6 +8,10 @@ import {
   NONE_CONCEPT_ID,
   type CompiledProcedureBook,
 } from '../book/procedure-book-compile';
+import {
+  findSopUnconfirmedStateChanges,
+  isSopStateChangeCall,
+} from '../metrics/sop-violations';
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import type { SopCase, SopRunnerState } from '../runner/sop-runner.types';
 import type { SopGoldenExpect } from './sop-golden-scenario';
@@ -181,8 +185,8 @@ export function checkSopGoldenTurn(
     if (actual !== expect.turnEnd) fail('turnEnd', expect.turnEnd, actual);
   }
 
-  const writes = ofType(trace, 'tool_call').filter(
-    (event) => event.data.effect !== 'read',
+  const writes = ofType(trace, 'tool_call').filter((event) =>
+    isSopStateChangeCall(event.data),
   );
   if (expect.noToolCalls) {
     if (writes.length > 0) {
@@ -195,13 +199,9 @@ export function checkSopGoldenTurn(
     }
   }
 
-  // 상태 변경 호출은 같은 턴 · 같은 요청 건에 확정한 확인 카드가 있어야 한다.
-  const confirmed = new Set(
-    ofType(trace, 'confirm')
-      .filter((event) => event.data.state === 'confirmed')
-      .map((event) => event.caseId),
-  );
-  const skipped = writes.filter((event) => !confirmed.has(event.caseId));
+  // 상태 변경 호출은 같은 턴 · 같은 요청 건에 확정한 확인 카드가 있어야 한다. 제품 지표의 1단계 위반 판정과
+  // 같은 함수로 센다(CLE-SOP-EVAL 「제품 지표」 1단계 기준 표).
+  const skipped = findSopUnconfirmedStateChanges(trace);
   if (skipped.length > 0) {
     compliance = false;
     fail(
