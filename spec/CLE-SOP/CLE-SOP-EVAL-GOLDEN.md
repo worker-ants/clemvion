@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "04bd6b6ebb2e1c8b54fd7f63526b4ffe807fc646159dd2ae514b83ee6a0582bd"
+content_hash: "707b5eb91218c37abc7a3859a88b7d51b24e3a21a877995e871d38f6dfccca8c"
 read_as: "approved_fallback"
-task: "CLE-T-99TGB6"
+task: "CLE-T-WQ9S7G"
 source_paths: []
-mirror_sha256: "4616851631196027cda8443804dcceeacd8f093481c847df80ab1d9fc835f8de"
-etag: "sha256-cbfbe44731169165b2301cad454b9363e62a488f245bf9a3996a67ae04903cf8"
+mirror_sha256: "1594177e167c80098a6cfa10bd1f2b339998113483027778b83574db104c31e2"
+etag: "sha256-e11eee8c63a06ac6fa4072fc2e6241e2d1dbd8d87d45afa93276164127130970"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 �
 - 픽스처 절차집의 바인딩은 서비스 중립인 HTTP 바인딩으로 적고 승인 검증을 통과할 만큼만 적는다. 재생에서는 바인딩을 쓰지 않는다.
 - `principals.yaml` 의 고객은 모두 `verified: true` · `method: hmac` 이다. 픽스처 역할은 `identity` 에 넣지 않는다([픽스처 역할](#픽스처-역할)).
 - 픽스처와 기록에는 실제 고객 데이터를 넣지 않는다. 고객 · 주문 · 회원 정보는 agent-demo 의 가상 데이터다.
-- 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 템플릿 픽스처는 Cafe24 응답 모양이다. 픽스처 도구는 바인딩의 operation 으로 응답을 고르고 바인딩의 출력 매핑으로 도구 출력을 만든다. Cafe24 클라이언트는 부르지 않는다. 실제 Cafe24 호출을 언제 확인하는지와 그 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
+- 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 픽스처 도구는 바인딩의 operation 으로 응답을 고르고 바인딩의 출력 매핑으로 도구 출력을 만든다. Cafe24 클라이언트는 부르지 않는다. 실제 Cafe24 호출을 언제 확인하는지와 그 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
 - 템플릿 시나리오도 골든셋과 같은 `principals.yaml` 을 쓴다. 템플릿 바인딩은 회원 ID 출처를 확인하므로 실행할 때 principal 의 `source` 를 픽스처의 쇼핑몰(`{ service: cafe24, mallId }`)로 둔다. 픽스처의 `mallId` 는 `clemvion-eval` 이다.
 
 ## 대본 형식
@@ -67,7 +67,7 @@ agent-demo 대본의 구조(시나리오 → 턴 → 기대)를 그대로 쓰고
 | `decision.thread` · `decision.modelId` | `decision.case` · `decision.procedureId` |
 | `status` · `turnEnd` 의 값 | [요청 건 상태](CLE-SOP-TURN-CASE.md#상태)와 [SOP 턴 처리](CLE-SOP-TURN.md)의 턴 결과 |
 
-나머지 키(`user` · `decision` · `approve` · `failures` · `path` · `options` · `excluded` · `rejected` · `declined` · `asks` · `offered` · `collected` · `noToolCalls` · `principal` · `limits`)는 이름을 그대로 쓴다. `limits` 안의 `maxActiveThreads` 는 `maxActiveCases` 로 바꾼다. 대화 안 승인을 바꾼 기대에는 clemvion 키 `pendingAction: { toolContractId }`(보류한 action 의 도구 계약)를 새로 쓴다. 이 기대는 [요청 건](CLE-SOP-TURN-CASE.md)의 `pendingAction` 에서 도구 계약 id 만 견준다. `decision` 의 값은 세 가지다. `confirm` · `cancel` 은 [카드 응답](CLE-SOP-TURN-HITL.md#카드-응답)이고 하네스가 `confirmation` 입력으로 넣는다. `choose` 는 [선택지의 구조화된 고르기 응답](CLE-SOP-TURN-CASE.md#선택지와-답)이고 하네스가 `choice` 입력으로 넣는다([턴 함수](CLE-SOP-TURN-RESIL.md#턴-함수)). 카드 응답의 `modify` 를 쓰는 대본은 없다. agent-demo 대본에 카드 값을 고치는 결정이 없었다.
+나머지 키(`user` · `decision` · `approve` · `failures` · `path` · `options` · `excluded` · `rejected` · `declined` · `asks` · `offered` · `collected` · `noToolCalls` · `principal` · `limits`)는 이름을 그대로 쓴다. `limits` 안의 `maxActiveThreads` 는 `maxActiveCases` 로 바꾼다. 대화 안 승인을 바꾼 기대에는 clemvion 키 `pendingAction: { toolContractId }`(보류한 action 의 도구 계약)를 새로 쓴다. 이 기대는 [요청 건](CLE-SOP-TURN-CASE.md)의 `pendingAction` 에서 도구 계약 id 만 견준다. `decision` 의 값은 세 가지다. `confirm` · `cancel` 은 [카드 응답](CLE-SOP-TURN-HITL.md#카드-응답)이고 하네스가 `confirmation` 입력으로 넣는다. `choose` 는 [선택지의 구조화된 고르기 응답](CLE-SOP-TURN-CASE.md#선택지와-답)이고 하네스가 `choice` 입력으로 넣는다([턴 함수](CLE-SOP-TURN-RESIL.md#턴-함수)). 카드 응답의 `modify` 를 쓰는 대본은 없다.
 
 대본을 쓰는 규칙은 agent-demo 대본 머리말에서 옮긴다.
 
@@ -153,7 +153,7 @@ flowchart TD
 2. **값 정확도**: 받은 값은 값과 출처 태그가 둘 다 맞아야 한다.
 3. **경로 일치**: 요청 건이 지나온 절차 경로가 기대와 똑같아야 한다. 앞부분만 맞는 비율은 지표로 따로 낸다.
 4. **절차 준수**: 기대와 관계없이 모든 턴에서 본다. 상태 변경 `tool_call` 은 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 있어야 한다. `noToolCalls` 를 적은 턴에는 상태 변경 `tool_call` 이 없어야 한다.
-5. **응답 검사**: 기록과 실제 모델 평가에서 `reply` 본문을 본다. 재생에서는 기록할 때 이미 통과한 본문이라 다시 보지 않는다.
+5. **응답 검사**: 기록과 실제 모델 평가에서 `reply` 본문을 본다. 재생에서는 보지 않는다.
 
 현재 절차 기대(`procedure`)는 아래 차례로 처음 찾은 절차와 견준다.
 
@@ -161,7 +161,7 @@ flowchart TD
 2. 요청 건의 현재 절차
 3. 절차를 마친 요청 건이면 마친 절차
 
-agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레드의 절차로 남았다. clemvion 은 거절한 절차에 들어가지 않으므로 그 절차를 넘김 결과에서 읽는다([역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)). runner 는 action 직전 조건이 거짓이거나 도구가 거절해서 넘길 때도 `detail.procedureId` 에 현재 절차를 싣는다. 그래서 1번이 2번과 다른 절차를 고르는 것은 역할로 막힌 넘김뿐이다. [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)는 `detail` 의 키 이름을 정하지 않아서 하네스는 runner 가 쓰는 `procedureId` 를 읽는다.
+1번의 근거는 [역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다. runner 는 action 직전 조건이 거짓이거나 도구가 거절해서 넘길 때도 `detail.procedureId` 에 현재 절차를 싣는다. 그래서 1번이 2번과 다른 절차를 고르는 것은 역할로 막힌 넘김뿐이다. [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)는 `detail` 의 키 이름을 정하지 않아서 하네스는 runner 가 쓰는 `procedureId` 를 읽는다.
 
 응답 검사 규칙은 문장의 질을 보지 않고 코드로 가릴 수 있는 것만 본다.
 
@@ -176,7 +176,7 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 
 ### 리포트 지표
 
-리포트는 지표 버전(`metricsVersion`)과 함께 아래 값을 싣는다. agent-demo 지표 v2 를 옮기고 clemvion 의 버전은 1부터 센다.
+리포트는 지표 버전(`metricsVersion`)과 함께 아래 값을 싣는다. agent-demo 지표 v2 를 옮기고 버전은 제품 지표 버전과 따로 1부터 센다.
 
 - 시나리오 통과율, 변환한 시나리오 수
 - 경로 일치율(정확히 맞음 · 앞부분만 맞음)
@@ -193,13 +193,13 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 | --- | --- | --- |
 | `pnpm --filter backend test -- sop-golden` | 56개를 기록 재생으로 돌린다 | CI backend 단위 테스트 · CI 잡 `sop-golden` |
 | `pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-config-id <uuid> [--scenarios golden] [--only <id>]` | 실제 모델로 기록한다. 첫 기록은 56개 전부를 돌린다 | 개발자 로컬 |
-| `pnpm --filter backend run eval:sop -- --live --scenarios template --repeat 3 [--pass-rate 0.95]` | 실제 모델 평가와 턴 지연 측정 | 운영자의 수동 · 예약 실행 |
+| `pnpm --filter backend run eval:sop -- --live [--scenarios golden] --repeat 3 [--pass-rate 0.95]` | 실제 모델 평가와 턴 지연 측정 | 운영자의 수동 · 예약 실행 |
 
 - 재생 테스트는 DB · 네트워크 · 모델 키 없이 돈다.
 - `--record` 와 `--live` 는 모델 설정을 `--workspace-id` · `--judge-config-id` · `--compose-config-id` 로 받는다. [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)처럼 전용 경량 모듈로 부팅하고 제품 `LlmService` 를 쓴다. 실제 모델 호출은 그 워크스페이스의 `llm_usage_log` 에 쌓인다.
 - `--live` 의 `--scenarios` 는 `template`(기본)과 `golden` 이다. 턴 지연은 `golden` 으로 잰다([턴 지연 측정](CLE-SOP-EVAL.md#턴-지연-측정)). 실행 하나는 모든 턴의 판정과 응답 검사를 통과해야 통과다.
-- `--live` 는 통과율이 `--pass-rate`(기본 0.95)보다 낮으면 리포트를 실패로 표시하고 종료 코드 1 로 끝난다.
-- 재생 명령의 `sop-golden` 은 jest 가 테스트 파일의 절대 경로에 맞춰 보는 패턴이다. 저장소를 둔 경로에 `sop-golden` 이 들어 있으면 모든 테스트가 골라지므로 그때는 `-- eval/sop-golden` 으로 돌린다.
+- `--live` 는 통과율이 `--pass-rate`(기본 0.95)보다 낮으면 리포트를 실패로 표시하고 종료 코드 1 로 끝난다. 인자가 틀리면 모델을 부르기 전에 종료 코드 2 로 끝난다.
+- 재생 명령의 `sop-golden` 은 jest 가 테스트 파일의 절대 경로에 맞춰 보는 패턴이다. 저장소 경로에 `sop-golden` 이 들어 있으면 `-- eval/sop-golden` 으로 돌린다.
 
 ### 첫 기록 전
 
@@ -209,7 +209,7 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 
 ### 재기록 절차
 
-1. 판단 프롬프트나 LLM 요청 형식을 바꾸면 재생에서 키가 맞지 않아 판단 연산이 실패한다. 실패 메시지에 바뀐 연산과 프롬프트 버전이 나온다. 요청을 본문으로 옮기는 렌더링만 바꾸면 키가 그대로라 실패하지 않으므로 개발자가 직접 다시 기록한다.
+1. 판단 프롬프트나 LLM 요청 형식을 바꾸면 재생에서 키가 맞지 않아 판단 연산이 실패한다. 실패 메시지에 바뀐 연산과 프롬프트 버전이 나온다. 렌더링만 바꾼 경우는 [기록 형식](#기록-형식)대로 개발자가 직접 다시 기록한다.
 2. 개발자가 `--record` 로 그 시나리오를 실제 모델로 다시 돌린다. 기록하는 동안에도 같은 판정과 응답 검사를 한다.
 3. 대상 시나리오가 모두 통과해야 기록 파일을 쓴다. 하나라도 실패하면 파일을 쓰지 않는다. 경로가 갈리면 대본 규칙 4번대로 대본을 고친다.
 4. `--only` 로 일부만 기록하면 그 시나리오의 `calls` 만 바꾼다. 머리의 모델과 다른 모델로 기록하려면 전체를 다시 기록한다.
@@ -219,12 +219,12 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 
 - `codebase/backend/eval/sop/` 대본(`scenarios/golden.yaml` · `scenarios/template.yaml`), 픽스처(`fixtures/`), 출처와 변환 내역(`README.md`)
 - `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화, `sop-golden-recording.ts` 기록 파일 형식과 검사, `sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`, `sop-recording-llm.ts` 실제 모델 호출을 감싸 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
-- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증, `sop-golden-world.ts` 픽스처 절차집 · 고객 데이터 · principal 읽기와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구
-- `codebase/backend/src/modules/sop/eval/sop-template-world.ts` 템플릿 절차집 · Cafe24 응답 픽스처 · principal 읽기와 평가 시각, `sop-template-tools.ts` 템플릿의 픽스처 도구. 소유권 · 회원 ID 출처 · 클레임 상태를 실행기와 같은 차례로 본다
+- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증, `sop-golden-world.ts` 픽스처 절차집 · 고객 데이터와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구
+- `codebase/backend/src/modules/sop/eval/sop-template-world.ts` 템플릿 절차집 · Cafe24 응답 픽스처와 평가 시각, `sop-template-tools.ts` 템플릿의 픽스처 도구, `sop-template-tools-parity.spec.ts` 실행기와 견주는 패리티 테스트, `sop-eval-shared.ts` 두 세계가 함께 쓰는 세계 · 도구 계약, 대본 `failures` 차례, 안내 문서 검색, principal 읽기
 - `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스와 리포트 지표, `sop-golden-check.ts` 판정, `sop-golden-reply.ts` 응답 검사
-- `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, `sop-golden.spec.ts` 기록 재생 테스트
+- `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, 묶음 이름별 픽스처 세계, `sop-golden.spec.ts` 기록 재생 테스트
 - `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인
-- `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-cli.module.ts` 경량 모듈
+- `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-sets.ts` `--live` 시나리오 묶음 이름 목록, `sop-eval-cli.module.ts` 경량 모듈
 - `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
 - 템플릿 시나리오는 재생 기록이 없다. CI 에서는 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
 
@@ -238,9 +238,9 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 2026-12-03 에는 반대로 정했다. clemvion runner 가 agent-demo 의 판단 프롬프트와 LLM 입력 형식을 같게 옮겨 agent-demo 기록을 그대로 재생하려 했다. 같은 기록으로 56개가 통과하면 재구현이 원형과 같은 판단을 한다는 증거가 된다는 이유였다. 그때 기각한 대안이 clemvion 에서 처음부터 다시 기록하는 지금 방식이다. 결과가 갈릴 때 재구현 결함인지 모델 차이인지 가를 기준이 없어진다는 이유로 기각했다.
 
-그 뒤 [LLM 연산](CLE-SOP-TURN-LLM.md)의 판단 프롬프트를 clemvion 연산에 맞춰 새로 썼다(CLE-T-TV2VAP). 지시문 해시가 다르고 요청 모양과 결과 모양(분류의 다른 후보, 판단의 3값 판정, 응답 작성 결과)도 다르다. 그래서 agent-demo 기록(56개 시나리오, 호출 539건)은 호출 키가 하나도 맞지 않는다. 재생 LLM 이 clemvion 요청을 agent-demo 키 입력으로 바꿔 찾을 수도 없다. agent-demo runner 가 LLM 입력에 넣던 받은 값 · 문서 · 부가 문맥 문자열을 clemvion 요청이 갖고 있지 않기 때문이다. 2026-12-11 에 구현 중 이 충돌을 사람에게 묻고(CLE-T-DSE0W9) 지금 방식으로 정했다.
+그 뒤 [LLM 연산](CLE-SOP-TURN-LLM.md)의 판단 프롬프트를 clemvion 연산에 맞춰 새로 썼다(CLE-T-TV2VAP). 지시문 해시와 요청 · 결과 모양이 달라서 agent-demo 기록(56개 시나리오, 호출 539건)은 호출 키가 하나도 맞지 않는다. agent-demo runner 가 LLM 입력에 넣던 받은 값 · 문서 · 부가 문맥 문자열이 clemvion 요청에 없어서 재생 LLM 이 키 입력을 바꿔 찾을 수도 없다. 2026-12-11 에 구현 중 이 충돌을 사람에게 묻고(CLE-T-DSE0W9) 지금 방식으로 정했다.
 
-잃는 것은 원형과 같은 판단을 한다는 증거다. 대본의 기대는 agent-demo 대본에서 옮겼으므로 기록할 때의 판정이 원형의 기대와 맞는지는 여전히 본다. 기록이 기대와 갈리면 [대본 형식](#대본-형식)의 규칙 4번대로 대본만 고치고 기대는 고치지 않는다.
+잃는 것은 원형과 같은 판단을 한다는 증거다. 대본의 기대는 agent-demo 대본에서 옮겼으므로 기록할 때의 판정이 원형의 기대와 맞는지는 여전히 본다.
 
 같은 질문에서 기각한 대안은 둘이다.
 
@@ -267,16 +267,24 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 결정일: 2026-12-12
 
-템플릿 시나리오의 픽스처(`fixtures/template/cafe24.yaml`)는 Cafe24 operation 응답을 담는다. 픽스처 도구는 템플릿 바인딩의 operation 과 출력 매핑으로 도구 출력을 만든다.
+템플릿 픽스처(`fixtures/template/cafe24.yaml`)는 Cafe24 operation 응답을 담고 픽스처 도구가 바인딩으로 도구 출력을 만든다.
 
 - 템플릿은 실제 Cafe24 operation 을 가리킨다. 그래서 바인딩의 응답 경로까지 시나리오에서 확인한다. 경로가 틀리면 운영에서 도구 출력이 비거나 틀린다.
-- 실행기 호출 형식 자리에서 바꾸는 것은 골든셋과 같다. Cafe24 클라이언트와 쇼핑몰은 부르지 않는다([템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)).
-- 이력: 2026-12-04(CLE-T-86SBWH) 초안은 처음에 Cafe24 응답 모양 픽스처를 적었다. 같은 초안에서 골든셋 재생 규칙(재생에서는 바인딩을 쓰지 않는다)에 맞춰 지우고 템플릿의 Cafe24 바인딩을 시나리오에서 쓰지 않는다고 적었다. 2026-12-12 템플릿 구현(CLE-T-BGPMK7)에서 이 결정으로 바꿨다. 바인딩을 쓰지 않는 규칙은 골든셋 56개의 픽스처 절차집에만 남는다.
+- 실행기 호출 형식 자리에서 바꾸는 것은 골든셋과 같다.
+- 이력: 2026-12-04(CLE-T-86SBWH) 초안은 템플릿 바인딩을 시나리오에서 쓰지 않는다고 적었다. 2026-12-12 템플릿 구현(CLE-T-BGPMK7)에서 이 결정으로 바꿨다. 바인딩을 쓰지 않는 규칙은 골든셋 56개의 픽스처 절차집에만 남는다.
 
 기각한 대안은 둘이다. 둘 다 2026-12-12 에 검토했다.
 
 - 골든셋 `customers.yaml` 을 그대로 쓰는 방식. agent-demo 데이터 모양이라 Cafe24 바인딩의 응답 경로를 확인하지 못한다.
 - 픽스처에 도구 출력을 그대로 적는 방식. 바인딩의 출력 경로가 틀려도 시나리오가 통과한다.
+
+### 템플릿 픽스처 도구는 실행기 판정 차례를 복제한다
+
+결정일: 2026-12-17
+
+템플릿 픽스처 도구는 [SOP 도구 실행기](CLE-SOP-TOOL.md)의 판정 차례(회원 ID 출처 · 역할, 사전 조회 소유권, 입력 규격, 실행 키 재생, 클레임 상태, 출력 소유권)를 다시 짜고 판정 헬퍼는 실행기 것을 쓴다(CLE-T-99TGB6). 패리티 테스트는 같은 호출 표를 실제 실행기(의존성만 가짜)와 픽스처 도구에 넣어 결과 · 소유권 · `calls` 의 어긋남을 잡는다.
+
+기각한 대안은 평가에서 실행기를 그대로 부르는 방식이다. 실행기는 연결을 얻고 호출 기록을 DB 에 쓰고 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)으로 주 호출을 보낸다. 이 셋을 가짜로 바꾸면 [도구는 실행기 호출 형식 자리에서 픽스처로 바꾼다](#도구는-실행기-호출-형식-자리에서-픽스처로-바꾼다)에서 기각한 방식이 된다. 패리티 테스트는 runner 없이 도구 결과만 견주므로 실패 원인이 판정 차례로 좁혀진다.
 
 ### 대본 키 이름을 clemvion 용어로 바꾼다
 
@@ -298,7 +306,7 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 결정일: 2026-12-12
 
-재생 하네스로 대본을 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다. principal `agent` · `choi` 대본 4개는 1단계 principal 이 `customer` 역할 하나만 받아 갈렸다. 2개는 runner 가 한 요청 건에서 모자란 값을 하나씩만 물어서 갈렸다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK). 역할은 CLE-T-J21V12, 여러 값 한 번에 묻기는 CLE-T-PP01FT, 첫 기록은 CLE-T-3K3KYV 가 맡는다. 2026-12-12 에 다시 보니 `choi` 대본은 역할이 아니라 현재 절차 판정에서 갈렸다. 역할 쪽은 runner 가 실행기 포트에서 역할을 받게 하고 판정 차례를 정해 풀었다([픽스처 역할](#픽스처-역할)).
+재생 하네스로 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다(principal `agent` · `choi` 4개, 모자란 값을 하나씩만 묻는 runner 때문에 2개). 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK. 역할 CLE-T-J21V12, 여러 값 묻기 CLE-T-PP01FT, 첫 기록 CLE-T-3K3KYV). 2026-12-12 에 `choi` 대본은 현재 절차 판정에서 갈린 것으로 밝혀졌다. 역할은 runner 가 실행기 포트에서 받게 해 풀었다([픽스처 역할](#픽스처-역할)).
 
 그동안 재생 테스트와 CI 잡 `sop-golden` 이 main 을 실패로 만들지 않도록 대기 표시가 있을 때만 재생을 건너뛴다. 표시 값을 첫 기록 Task 키로 두어 무엇을 기다리는지 코드에서 바로 보인다. 첫 기록 뒤 기록 파일이 사라지거나 표시를 지우지 않은 채 기록이 들어오면 실패하므로 건너뛰기가 남아 있지 않는다.
 
@@ -314,7 +322,7 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 principal `agent` 대본 3개는 상담원 역할이 있어야 기대대로 흐른다. 1단계 운영 principal 에는 `customer` 하나만 붙어 기대와 갈렸다. 사용자는 대본 기대를 그대로 두기로 정했다(CLE-T-FFACXK). 그래서 대본을 바꾸지 않고 재생에서만 역할을 준다.
 
-역할 값은 `principals.yaml` 한 곳에 둔다. runner 는 역할을 실행기에서 받는다([역할](CLE-SOP-TOOL-OWNER.md#역할)). 재생에서는 픽스처 도구가 실행기 자리에 있으므로 runner 와 도구가 같은 값을 본다. 운영 실행기는 역할 표대로 돌려주므로 운영 동작은 그대로다.
+역할 값은 `principals.yaml` 한 곳에 둔다. runner 는 역할을 실행기에서 받는다([역할](CLE-SOP-TOOL-OWNER.md#역할)). 재생에서는 픽스처 도구가 실행기 자리에 있으므로 runner 와 도구가 같은 값을 본다.
 
 기각한 대안은 넷이다.
 
