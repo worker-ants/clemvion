@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-RUN"
 title: "통합 관리 — 사용처 · 연결 테스트 · 실행 연동"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "b5869ac6407bfc27ce0b30882ceb4a113ecea79ca1cf942e6233053c19916784"
+content_hash: "d6d8b2f1a4afe3463eac1d356cb4d6cdf96a9d28d94bb8f29a7f000e143c34d1"
 read_as: "approved_fallback"
-task: "CLE-T-S25D5H"
+task: "CLE-T-JQ8X85"
 source_paths: []
-mirror_sha256: "caa85a66d8eef26312d24d916e9466bba060ca3a1f8b8672b3d038f69213ca48"
-etag: "sha256-7b13ef23bcda223fed7bc35828780e76ebf485a6fe367af2e3be758a37654b58"
+mirror_sha256: "8d69b5e37d29f8e9e8a1e7ed69c109f7d1eb91c83e9d3228d1b36479406ab678"
+etag: "sha256-ba1e1908ee5eeb321e9f12450e73eb24bbb40e618c7848b7a1231e7043a6913f"
 ---
 ## 개요
 
@@ -22,14 +22,15 @@ etag: "sha256-7b13ef23bcda223fed7bc35828780e76ebf485a6fe367af2e3be758a37654b58"
 
 ## 사용처 추적과 삭제 차단
 
-`GET /api/integrations/:id/usages` 는 모든 워크플로우의 `Node.config` 를 JSONB 로 조회해 두 참조 경로의 합집합을 돌려준다.
+`GET /api/integrations/:id/usages` 는 모든 워크플로우의 `Node.config` 를 JSONB 로 조회해 세 참조 경로의 합집합을 돌려준다. 세 경로는 [노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 목록의 통합 자리다. 그 목록의 절차집 자리(`config.procedureBookId`)는 통합이 아니라서 보지 않는다. 절차집의 사용처는 [절차집 「삭제」](../CLE-SOP/CLE-SOP-BOOK.md#삭제)가 정한다.
 
-- 직접 참조: 최상위 `config->>'integrationId' = :id`. HTTP·Database·Send Email·Cafe24·MakeShop 등 통합 노드다.
+- 직접 참조: 최상위 `config->>'integrationId' = :id`. HTTP·Database·Send Email·Cafe24·MakeShop 등 통합 노드다. 목록의 «조건» 열은 보지 않는다. HTTP Request 노드는 `authentication` 이 `integration` 이 아니어도 남아 있는 `integrationId` 가 사용처로 잡힌다.
 - MCP 참조: AI 에이전트 노드 `config->'mcpServers'` 배열 안 객체의 `integrationId`. JSONB containment 로 찾는다: `config->'mcpServers' @> '[{"integrationId":"<id>"}]'::jsonb`.
+- 연결 참조: SOP 에이전트 노드(`sop_agent`)의 `config.connections` 안 서비스 유형 키(`http`·`cafe24`·`makeshop`)의 값. 키마다 JSONB containment 로 찾는다: `config @> '{"connections":{"<키>":"<id>"}}'::jsonb`. 다른 유형의 노드는 `connections` 가 있어도 보지 않는다.
 
 결과는 워크플로우 단위로 묶는다: `{ workflowId, workflowName, isActive, authorIsIntegrationOwner, nodes: [{ id, label, type, usageKind }] }[]`.
 
-- `usageKind: 'direct' | 'mcp'` 는 노드가 통합을 참조하는 방식이다. 일반 노드에는 `mcpServers` 가 없고 AI 에이전트 노드는 최상위 `integrationId` 를 쓰지 않아 두 경로는 실제로 겹치지 않는다. 한 노드가 양쪽에 걸리면 `direct` 로 둔다.
+- `usageKind: 'direct' | 'mcp' | 'connection'` 는 노드가 통합을 참조하는 방식이다. 세 경로는 실제로 겹치지 않는다. 통합 노드에는 `mcpServers` · `connections` 가 없고 AI 에이전트 · SOP 에이전트 노드는 최상위 `integrationId` 를 쓰지 않는다. 한 노드가 여러 경로에 걸리면 `direct`, `mcp`, `connection` 순으로 앞의 것을 둔다.
 - `authorIsIntegrationOwner` 는 그 워크플로우의 작성자(`workflow.created_by`)가 통합 소유자(`integration.created_by`)와 같은지다. 공개 범위 전환 다이얼로그([위험 영역 탭](CLE-INT-MANAGE-DETAIL.md#위험-영역-탭))가 쓴다. 워크플로우 작성자 id 는 싣지 않는다.
 - 응답에는 요청자가 볼 수 있는 워크스페이스의 워크플로우만 넣는다.
 
@@ -48,8 +49,9 @@ etag: "sha256-7b13ef23bcda223fed7bc35828780e76ebf485a6fe367af2e3be758a37654b58"
 
 - 서버의 `DELETE /api/integrations/:id` 도 같은 조건을 확인해 409 `INTEGRATION_IN_USE` 를 돌려준다. 사용처 목록은 에러 봉투의 `details.usages` 에 싣는다. 사전 조회와 삭제 사이에 사용처가 생겨 409 가 오면 화면은 그 목록으로 같은 차단 다이얼로그를 띄우고 목록이 없으면 토스트로 알린다. 현재 구현은 이 목록을 응답에 싣지 못한다([미결 사항](CLE-INT-MANAGE.md#미결-사항)).
 - 통합을 MCP 도구로 참조하는 AI 에이전트 노드도 차단 대상이다. 쓰이고 있는 MCP 통합을 실수로 지워 AI 에이전트가 실행 중에 깨지는 것을 막는다. 다이얼로그의 MCP 노드 행에도 `MCP` 배지를 붙인다.
+- 통합을 연결로 고른 SOP 에이전트 노드도 차단 대상이다. 그 연결을 쓰는 절차 도구가 실행 중에 연결을 얻지 못하는 것을 막는다. 다이얼로그의 연결 노드 행에는 `SOP` 배지를 붙인다.
 - 삭제 후 재등록으로 복구하는 통합(MakeShop, 설치 토큰 보존 전에 연결된 옛 Cafe24 Private)은 이 차단 때문에 노드의 통합 참조를 먼저 비우거나 바꿔야 지울 수 있다. 다시 등록한 뒤에는 노드에서 새 통합을 다시 고른다. 순서와 이유는 [OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#makeshop-은-삭제-후-재등록으로만-복구한다) 이 정한다. 24시간 설치 기한을 넘겨 만료된 설치 대기 행(`install_timeout`)은 서비스와 관계없이 지우지 않고 같은 상점을 새로 등록하므로 삭제 전에 참조를 먼저 비우는 단계가 없다. 이 행을 쓰던 노드와 AI 에이전트가 있으면 새로 등록한 통합을 다시 고른다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#만료된-설치-대기-행은-상점-자리를-놓는다)).
-- 멤버가 나가거나 제거될 때 그 사람의 개인 통합을 지우는 경로는 이 차단을 거치지 않는다([멤버가 나가거나 제거될 때](CLE-INT-MANAGE-PERM.md#멤버가-나가거나-제거될-때)). 그 통합을 참조하던 노드는 삭제된 통합과 같다. 에디터의 선택기에는 `(missing)` 옵션이 보이고 캔버스에는 [삭제된 통합 표시](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#삭제된-통합-표시) 배지가 붙는다. 통합 노드는 실행에서 실패한다. AI 에이전트의 MCP 서버 항목은 도구 목록에서 빠진다([MCP 클라이언트](CLE-INT-MCP.md)).
+- 멤버가 나가거나 제거될 때 그 사람의 개인 통합을 지우는 경로는 이 차단을 거치지 않는다([멤버가 나가거나 제거될 때](CLE-INT-MANAGE-PERM.md#멤버가-나가거나-제거될-때)). 그 통합을 참조하던 노드는 삭제된 통합과 같다. 에디터의 선택기에는 `(missing)` 옵션이 보이고 캔버스에는 [삭제된 통합 표시](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#삭제된-통합-표시) 배지가 붙는다. 통합 노드는 실행에서 실패한다. AI 에이전트의 MCP 서버 항목은 도구 목록에서 빠진다([MCP 클라이언트](CLE-INT-MCP.md)). SOP 에이전트는 그 연결을 쓰는 도구 호출이 연결 얻기에서 실패한다([SOP 도구 실행기 — 바인딩 해석 「연결 얻기」](../CLE-SOP/CLE-SOP-TOOL-STEPS.md#연결-얻기)).
 
 통합이 만료됨이나 오류가 되면 그 통합을 참조하는 모든 노드는 워크플로우 에디터에서 경고 배지(🟡·🔴)와 tooltip "Integration needs attention — open settings" 를 보인다. 노드 설정 패널에는 통합 상세로 가는 바로가기 링크를 둔다.
 
@@ -118,10 +120,10 @@ Cafe24 Private 의 재설치 대기 경로도 같은 빈틈에 들어간다. 통
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/integrations/**` (`integrations.service.ts`: `getForExecution`·`logUsage`·`testConnection`)
+- `codebase/backend/src/modules/integrations/**` (`integrations.service.ts`: `getForExecution`·`logUsage`·`testConnection`, 사용처 조회 `queryUsageNodes`. 연결 참조의 노드 유형과 키는 `node-integration-refs.ts` 의 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` 에서 가져온다)
 - `codebase/backend/src/modules/integrations/integrations.controller.ts` (`preview-test` · `:id/test` 의 `@Throttle`)
 - `codebase/backend/src/modules/integrations/integrations.controller.throttle.spec.ts` (두 경로의 한도 메타데이터를 확인하는 단위 테스트. 테스트 환경은 요청 빈도 제한을 건너뛰어 e2e 로는 확인하지 않는다)
-- e2e: `codebase/backend/test/integration-connection-test.e2e-spec.ts`(연결 테스트 세 경로와 교체 실패의 `details.testCode`)
+- e2e: `codebase/backend/test/integration-connection-test.e2e-spec.ts`(연결 테스트 세 경로와 교체 실패의 `details.testCode`), `codebase/backend/test/integration-usage-mcp.e2e-spec.ts`(사용처 세 경로의 `usageKind` 와 삭제 차단)
 
 ## Rationale
 
@@ -175,3 +177,19 @@ Cafe24 Private 의 재설치 대기 경로도 같은 빈틈에 들어간다. 통
 - **사용자 신뢰**: MCP 도 정당한 사용 형태라 추적되는 편이 기대와 맞다.
 
 `usageKind` 로 `direct`·`mcp` 를 나눠 배지로 보인다. 한 통합이 일반 노드와 MCP 양쪽에서 쓰일 때 사용자가 맥락을 구분하게 한다. 두 경로는 노드 유형상 실제로 겹치지 않지만 방어적으로 `direct` 우선 규칙을 둔다. 쿼리는 직접 참조는 `->>` 비교, MCP 참조는 JSONB containment(`@>`)로 배열 안 객체를 찾는다. `@>` 는 GIN 인덱스를 탈 수 있어 워크플로우가 늘어도 확장된다.
+
+### 사용처 추적에 SOP 에이전트 연결 참조를 넣는다
+
+결정일: 2026-12-17
+
+SOP 에이전트 노드는 서비스 유형마다 고른 통합을 `config.connections` 에 둔다. [노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 목록은 이 자리를 통합 참조로 올려 저장 검사와 비우기를 받게 했다. 그런데 사용처 조회는 직접 참조와 MCP 참조만 훑었다. 그래서 SOP 에이전트가 쓰는 통합도 막힘 없이 지워졌다. MCP 참조를 넣은 [위 결정](#사용처-추적에-ai-에이전트-mcp-참조를-넣는다)의 이유가 그대로 맞아 합집합에 넣는다(NERV Task `CLE-T-JQ8X85`).
+
+- **삭제 안전**: 지운 통합을 가리키는 연결은 도구 호출의 연결 얻기에서 실패한다. 그래프 경고 `sop_agent:connection-missing` 은 지운 통합도 잡지만 워크플로우를 저장 · 복원하거나 편집기로 열 때 판정한다. 통합을 지우는 순간에는 아무 경고도 없고 아무도 편집기를 열지 않는 활성 워크플로우는 실행에서야 드러난다.
+- **스펙 정합**: SOP 도구의 통합 호출도 통합 노드와 같은 공용 ops 층을 거쳐 활동 로그를 남긴다([SOP 도구 실행기 — 연동별 규칙 「활동 로그」](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#활동-로그)). 사용 탭에서만 빠지면 MCP 때와 같은 모순이 생긴다.
+- **목록 하나**: 통합 참조의 자리는 [노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 목록 하나가 정한다. 사용처 조회도 그 목록의 통합 자리를 다 본다.
+
+`usageKind` 에는 새 값 `connection` 을 더한다. 화면은 이 값에 `SOP` 배지를 붙인다.
+
+- 기존 값 `direct` 에 넣는 안은 쓰지 않았다. `direct` 는 최상위 `integrationId` 라는 뜻으로 정해 두었다. 같은 값에 넣으면 응답만 보고는 노드의 어느 자리를 고쳐야 하는지 알 수 없다. 새 값은 응답 enum 이 늘어나는 변경이고 화면은 모르는 값을 배지 없이 보인다.
+- 넣지 않는 안도 기각했다. [웹채팅 고객 식별 — secret 발급과 설치 「출처 통합의 삭제는 막지 않는다」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#출처-통합의-삭제는-막지-않는다)는 트리거의 회원 ID 출처 참조를 사용처에서 뺐다. 그 결정의 이유는 사용처 응답에 트리거 설정을 실을 자리가 없다는 것과 출처가 사라져도 남의 데이터가 보이지 않는다는 것이었다. SOP 에이전트의 연결 참조는 노드 설정 안에 있어 응답의 노드 목록에 그대로 실린다. 그 통합을 지우면 연결을 쓰는 절차 도구가 모두 실패한다.
+- 절차집 자리는 넣지 않는다. 절차집은 통합이 아니고 절차집 삭제는 절차집 사용처가 따로 막는다([절차집 「삭제」](../CLE-SOP/CLE-SOP-BOOK.md#삭제)).

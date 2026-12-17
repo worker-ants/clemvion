@@ -435,7 +435,6 @@
     "codebase/backend/test/integration-makeshop-precheck.e2e-spec.ts": 1,
     "codebase/backend/test/integration-personal-owner.e2e-spec.ts": 1,
     "codebase/backend/test/integration-rotate-concurrency.e2e-spec.ts": 1,
-    "codebase/backend/test/integration-usage-mcp.e2e-spec.ts": 1,
     "codebase/backend/test/knowledge-base.e2e-spec.ts": 2,
     "codebase/backend/test/manual-trigger-default-param.e2e-spec.ts": 1,
     "codebase/backend/test/node-cancellation-propagation.e2e-spec.ts": 1,

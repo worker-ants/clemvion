@@ -140,6 +140,7 @@ export const integrations = {
   usageEmpty: "현재 이 통합을 사용 중인 워크플로우 노드가 없어요.",
   usageSummary: "{{workflows}}개 워크플로우의 {{nodes}}개 노드에서 사용 중이에요.",
   usageMcpBadge: "MCP",
+  usageSopBadge: "SOP",
   usageOpenWorkflow: "워크플로우 열기",
   // 삭제 차단 다이얼로그 (§7.2)
   deleteBlockedTitle: '"{{name}}" 통합을 삭제할 수 없어요',

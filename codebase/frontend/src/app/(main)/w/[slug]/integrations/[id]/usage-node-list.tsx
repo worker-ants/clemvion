@@ -5,14 +5,22 @@ import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildEditorHref } from "@/lib/workspace/href";
-import type { UsageWorkflow } from "@/lib/api/integrations";
-import type { TFunction } from "@/lib/i18n";
+import type { UsageKind, UsageWorkflow } from "@/lib/api/integrations";
+import type { TFunction, TranslationKey } from "@/lib/i18n";
+
+/**
+ * 참조 방식별 배지. `direct` 와 모르는 값은 배지가 없다(CLE-INT-MANAGE-DETAIL 「사용 탭」).
+ */
+const USAGE_KIND_BADGE: Partial<Record<UsageKind, TranslationKey>> = {
+  mcp: "integrations.usageMcpBadge",
+  connection: "integrations.usageSopBadge",
+};
 
 /**
  * 통합 사용처(워크플로우 → 노드) 목록 렌더.
  *
  * Usage 탭(§4.5)과 삭제 차단 다이얼로그(§7.2) 두 곳이 같은 워크플로우-노드
- * 목록 + `usageKind==='mcp'` 배지를 그리므로 한 컴포넌트로 추출해 중복을
+ * 목록 + `usageKind` 배지(`mcp` → MCP, `connection` → SOP)를 그리므로 한 컴포넌트로 추출해 중복을
  * 막는다. SoT: spec/2-navigation/4-integration.md §7.1 / §7.2.
  *
  * - `variant`: 워크플로우 이름을 `/workflows/<id>` 링크로 (Usage 탭처럼)
@@ -62,17 +70,20 @@ export function UsageNodeList({
             </span>
           </div>
           <ul className="mt-2 space-y-1 text-sm">
-            {w.nodes.map((n) => (
-              <li key={n.id} className="text-[hsl(var(--muted-foreground))]">
-                ├─ {n.label}{" "}
-                {n.usageKind === "mcp" && (
-                  <span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-xs text-[hsl(var(--muted-foreground))]">
-                    {t("integrations.usageMcpBadge")}
-                  </span>
-                )}{" "}
-                <span className="text-xs">({n.type})</span>
-              </li>
-            ))}
+            {w.nodes.map((n) => {
+              const badgeKey = USAGE_KIND_BADGE[n.usageKind];
+              return (
+                <li key={n.id} className="text-[hsl(var(--muted-foreground))]">
+                  ├─ {n.label}{" "}
+                  {badgeKey && (
+                    <span className="rounded-full bg-[hsl(var(--muted))] px-2 py-0.5 text-xs text-[hsl(var(--muted-foreground))]">
+                      {t(badgeKey)}
+                    </span>
+                  )}{" "}
+                  <span className="text-xs">({n.type})</span>
+                </li>
+              );
+            })}
           </ul>
           {variant === "dialog" && (
             <Link
