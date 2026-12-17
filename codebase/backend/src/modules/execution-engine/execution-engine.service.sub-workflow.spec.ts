@@ -32,6 +32,10 @@ import {
   workflowId,
 } from './__test-utils__/engine-service-harness';
 import { findExecutionStatusUpdate } from './__test-utils__/raw-update-params';
+import {
+  SOP_AGENT_NODE_TYPE,
+  sopEntryContextFields,
+} from './utils/sop-agent-engine';
 
 /**
  * ExecutionEngineService 단위 테스트: Sub-Workflow 호출(executeInline · executeSync/Async · executeBackgroundSubgraph · callStack push/pop).
@@ -420,6 +424,78 @@ describe('ExecutionEngineService', () => {
           },
         ),
       ).resolves.toEqual({ passed: 'through' });
+    });
+
+    // CLE-T-T632E3 — 동기 호출은 부모 실행 안에서 돌고 부모 context 를 같이 쓴다. 부모가 웹채팅 검증 실행이어도
+    // 서브 워크플로우 안의 노드에는 identity 가 없다(CLE-WEBCHAT-IDENTITY 「미결 사항」, 동기 호출 포함은 질문의 답).
+    it('동기 호출 안의 노드는 부모의 identity 를 $trigger 와 SOP 고객 식별로 받지 않는다', async () => {
+      mockNodeRepo.findBy.mockResolvedValue(mockNodes);
+      mockEdgeRepo.findBy.mockResolvedValue(mockEdges);
+      // 컨텍스트는 호출 뒤 되돌아가므로 노드가 돌 때 본 값을 그때 적어 둔다.
+      const seen: Array<{
+        input: unknown;
+        trigger: unknown;
+        sop: unknown;
+      }> = [];
+      (mockHandler.execute as jest.Mock).mockImplementation(
+        async (input: unknown, _config: unknown, ctx: ExecutionContext) => {
+          seen.push({
+            input,
+            trigger: service['expressionResolver'].buildExpressionContext(
+              input,
+              ctx,
+              new Map(),
+            ).$trigger,
+            sop: sopEntryContextFields(SOP_AGENT_NODE_TYPE, ctx),
+          });
+          return mockOutput({ processed: true });
+        },
+      );
+      const verified = {
+        userId: 'member-1',
+        verified: true,
+        method: 'hmac' as const,
+        source: null,
+      };
+      const context = withWorkspace(
+        contextService.createContext(executionId, workflowId, {
+          triggerData: { body: { message: 'hi' }, identity: verified },
+        }),
+      );
+      // 대조군: 최상위(깊이 0)의 SOP 노드는 검증된 고객을 받는다.
+      expect(sopEntryContextFields(SOP_AGENT_NODE_TYPE, context)).toEqual({
+        principal: { userId: 'member-1', method: 'hmac', source: null },
+        identity: verified,
+      });
+
+      await service.executeInline(
+        workflowId,
+        {
+          identity: { ...verified, userId: 'forged-user' },
+          body: { message: 'forged' },
+          __triggerSource: 'webhook',
+        },
+        {
+          executionId,
+          context,
+          executedNodes: new Set<string>(),
+          recursionDepth: 1,
+          parentNodeExecutionId: 'parent-y',
+          invokerNodeId: 'workflow-node-1',
+        },
+      );
+
+      expect(seen.length).toBeGreaterThan(0);
+      for (const { trigger, sop } of seen) {
+        expect(trigger).toEqual({ body: { message: 'hi' } });
+        expect(sop).toEqual({ principal: null, identity: null });
+      }
+      expect(seen[0].input).not.toHaveProperty('identity');
+      // 호출이 끝나면 부모 노드는 다시 검증된 고객을 받는다.
+      expect(sopEntryContextFields(SOP_AGENT_NODE_TYPE, context)).toEqual({
+        principal: { userId: 'member-1', method: 'hmac', source: null },
+        identity: verified,
+      });
     });
   });
 
@@ -877,6 +953,142 @@ describe('ExecutionEngineService', () => {
         runSpy.mockRestore();
         failSpy.mockRestore();
         errorSpy.mockRestore();
+      });
+    });
+
+    // CLE-T-T632E3 — 서브 워크플로우 자식 실행에는 최상위 identity 가 없다(REQ-WCIDENT-025,
+    // CLE-WEBCHAT-IDENTITY 「미결 사항」). extractTriggerData 는 body · __triggerSource 가 있는 입력의
+    // 최상위 identity 를 모양만 보고 $trigger.identity 로 옮긴다. 자식 실행 입력에서 빼지 않으면 자식
+    // 실행의 SOP 에이전트 노드가 서명 검증을 거치지 않은 principal 을 받는다.
+    describe('자식 실행 입력의 identity', () => {
+      const FORGED_IDENTITY = {
+        verified: true,
+        userId: 'forged-user',
+        method: 'hmac',
+        source: null,
+      };
+
+      // 워크플로우 노드 핸들러가 `subInput[paramName] = value` 로 입력을 만들 때와 같다.
+      const protoForgedInput = (): Record<string, unknown> => {
+        const input: Record<string, unknown> = {};
+        input['__proto__'] = {
+          identity: FORGED_IDENTITY,
+          body: { message: 'hi' },
+        };
+        return input;
+      };
+
+      const cases: Array<[string, () => Record<string, unknown>]> = [
+        [
+          '매핑이 identity 와 body 를 넘긴 입력',
+          () => ({ identity: FORGED_IDENTITY, body: { message: 'hi' } }),
+        ],
+        [
+          '매핑 없이 넘어온 앞 노드 출력(identity 모양 + 전송 키)',
+          () => ({
+            identity: FORGED_IDENTITY,
+            body: {},
+            method: 'POST',
+            orderId: 'o-1',
+          }),
+        ],
+        [
+          "__triggerSource: 'webhook' 를 함께 넘긴 입력",
+          () => ({
+            identity: FORGED_IDENTITY,
+            __triggerSource: 'webhook',
+            orderId: 'o-1',
+          }),
+        ],
+        ['__proto__ 매핑으로 프로토타입에 올린 identity', protoForgedInput],
+      ];
+
+      let seenInputs: unknown[];
+      let seenContexts: ExecutionContext[];
+
+      beforeEach(() => {
+        // 이 describe 는 노드 0개로 줄여 두었다. 자식 노드의 입력과 context 를 보려고 기본
+        // 그래프(test_node)로 되돌린다.
+        mockNodeRepo.findBy.mockResolvedValue(mockNodes);
+        mockEdgeRepo.findBy.mockResolvedValue(mockEdges);
+        const base = mockExecutionRepo.create() as Partial<Execution>;
+        mockExecutionRepo.create.mockClear();
+        mockExecutionRepo.create.mockImplementationOnce(
+          (entity: Partial<Execution>) => ({ ...base, ...entity }),
+        );
+        seenInputs = [];
+        seenContexts = [];
+        (mockHandler.execute as jest.Mock).mockImplementation(
+          async (
+            input: unknown,
+            _config: unknown,
+            context: ExecutionContext,
+          ) => {
+            seenInputs.push(input);
+            seenContexts.push(context);
+            return mockOutput({ processed: true });
+          },
+        );
+      });
+
+      const expectNoIdentityInChild = (raw: Record<string, unknown>) => {
+        const created = mockExecutionRepo.create.mock
+          .calls[0][0] as Partial<Execution>;
+        const stored = created.inputData as Record<string, unknown>;
+        expect('identity' in stored).toBe(false);
+        // identity 밖의 자기 키는 값 그대로 남는다.
+        expect(stored).toEqual(
+          Object.fromEntries(
+            Object.entries(raw).filter(([key]) => key !== 'identity'),
+          ),
+        );
+
+        expect(seenContexts.length).toBeGreaterThan(0);
+        for (const ctx of seenContexts) {
+          expect(ctx.triggerData?.identity).toBeUndefined();
+          expect(sopEntryContextFields(SOP_AGENT_NODE_TYPE, ctx)).toEqual({
+            principal: null,
+            identity: null,
+          });
+        }
+        expect('identity' in (seenInputs[0] as Record<string, unknown>)).toBe(
+          false,
+        );
+      };
+
+      it.each(cases)('executeAsync — %s', async (_label, makeInput) => {
+        const raw = makeInput();
+        await service.executeAsync(workflowId, raw, {
+          parentWorkspaceId: 'ws-1',
+          parentExecutionId: 'parent-1',
+        });
+        await flushPromises();
+
+        expectNoIdentityInChild(raw);
+      });
+
+      it.each(cases)('executeSync — %s', async (_label, makeInput) => {
+        const raw = makeInput();
+        await service.executeSync(workflowId, raw, {
+          timeoutMs: 0,
+          parentWorkspaceId: 'ws-1',
+        });
+
+        expectNoIdentityInChild(raw);
+      });
+
+      it('identity 밖의 body 는 자식 실행의 $trigger.body 로 그대로 간다', async () => {
+        await service.executeAsync(
+          workflowId,
+          { identity: FORGED_IDENTITY, body: { message: 'hi' } },
+          { parentWorkspaceId: 'ws-1', parentExecutionId: 'parent-1' },
+        );
+        await flushPromises();
+
+        expect(seenContexts.length).toBeGreaterThan(0);
+        for (const ctx of seenContexts) {
+          expect(ctx.triggerData).toEqual({ body: { message: 'hi' } });
+        }
       });
     });
   });

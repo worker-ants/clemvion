@@ -14,6 +14,7 @@ import {
 } from '../../../nodes/ai/sop-agent/sop-agent-prompts';
 import { SOP_TRACE_ROWS_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-trace';
 import { sopAgentNodeMetadata } from '../../../nodes/ai/sop-agent/sop-agent.schema';
+import { triggerDataOf } from './sub-workflow-identity';
 import type {
   ExecutionContext,
   SopAgentExecutionContext,
@@ -47,10 +48,11 @@ type SopIdentityFields = Pick<
 /**
  * 실행 입력의 최상위 `identity` 로 SOP 노드 핸들러에 넘길 두 필드를 만든다. `principal` 은 검증된 고객이고, `identity` 는
  * 검증 결과를 바꾸지 않은 사본이다(runner 가 `turn_start` 추적에만 싣는다). 실행 입력은 엔진이 읽고 핸들러는 triggerData 를
- * 직접 읽지 않는다(CLE-EXEC-CONTEXT 규칙 3, CLE-NODE-SOP-EXEC 「턴 맥락」).
+ * 직접 읽지 않는다(CLE-EXEC-CONTEXT 규칙 3, CLE-NODE-SOP-EXEC 「턴 맥락」). 서브 워크플로우 안의 노드는 두 필드가 모두
+ * `null` 이다({@link triggerDataOf}).
  */
 function sopIdentityFieldsOf(context: ExecutionContext): SopIdentityFields {
-  const identity: unknown = context.triggerData?.identity;
+  const identity: unknown = triggerDataOf(context)?.identity;
   return {
     principal: verifiedPrincipalOf(identity),
     identity: triggerIdentityOf(identity),

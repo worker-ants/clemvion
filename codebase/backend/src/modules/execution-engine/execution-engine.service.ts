@@ -132,6 +132,7 @@ import {
 } from './error/error-policy.handler';
 import { ExpressionResolverService } from './expression/expression-resolver.service';
 import { extractTriggerData } from './expression/trigger-data.util';
+import { subWorkflowChildInput } from './utils/sub-workflow-identity';
 import { evaluate } from '@workflow/expression-engine';
 import {
   coerceContainerNumber,
@@ -4357,6 +4358,11 @@ export class ExecutionEngineService
       void _selectedPort;
       cleanInput = rest;
     }
+    // 워크플로우 노드의 동기 호출이면 별도 자식 실행과 같이 최상위 identity 를 뺀다(`subWorkflowChildInput`).
+    // 안쪽 노드의 $trigger · SOP 고객 식별은 깊이로 가른다(`triggerDataOf`).
+    if (options.invokerNodeId !== undefined) {
+      cleanInput = subWorkflowChildInput(cleanInput);
+    }
 
     this.logger.log(
       `[executeInline] Starting inline execution of workflow ${workflowId} within execution ${executionId}`,
@@ -4773,10 +4779,13 @@ export class ExecutionEngineService
     }
     this.assertSameWorkspace(workflow.workspaceId, options?.parentWorkspaceId);
 
+    // 서브 워크플로우 실행에는 최상위 identity 가 없다(REQ-WCIDENT-025, CLE-WEBCHAT-IDENTITY 「미결 사항」).
+    // 입력 매핑이나 앞 노드 출력에 같은 이름의 값이 있어도 자식 실행 입력과 $trigger 로 옮기지 않는다.
+    const subInput = subWorkflowChildInput(input);
     const execution = this.executionRepository.create({
       workflowId,
       status: ExecutionStatus.PENDING,
-      inputData: (input as Record<string, unknown>) ?? {},
+      inputData: (subInput as Record<string, unknown>) ?? {},
       parentExecutionId: options?.parentExecutionId ?? undefined,
       recursionDepth: depth,
     });
@@ -4797,11 +4806,11 @@ export class ExecutionEngineService
     try {
       if (timeoutPromise) {
         await Promise.race([
-          this.runExecution(savedExecution, input),
+          this.runExecution(savedExecution, subInput),
           timeoutPromise,
         ]);
       } else {
-        await this.runExecution(savedExecution, input);
+        await this.runExecution(savedExecution, subInput);
       }
     } catch (err: unknown) {
       // On timeout, mark the sub-execution as failed
@@ -4914,10 +4923,13 @@ export class ExecutionEngineService
     }
     this.assertSameWorkspace(workflow.workspaceId, options?.parentWorkspaceId);
 
+    // 서브 워크플로우 실행에는 최상위 identity 가 없다(REQ-WCIDENT-025, CLE-WEBCHAT-IDENTITY 「미결 사항」).
+    // 입력 매핑이나 앞 노드 출력에 같은 이름의 값이 있어도 자식 실행 입력과 $trigger 로 옮기지 않는다.
+    const subInput = subWorkflowChildInput(input);
     const execution = this.executionRepository.create({
       workflowId,
       status: ExecutionStatus.PENDING,
-      inputData: (input as Record<string, unknown>) ?? {},
+      inputData: (subInput as Record<string, unknown>) ?? {},
       parentExecutionId: options?.parentExecutionId ?? undefined,
       recursionDepth: depth,
       // CLE-T-Y2F1NG — 부모가 dry-run 이면 자식 실행 행에도 남긴다. runExecution 과
@@ -4928,7 +4940,7 @@ export class ExecutionEngineService
     const savedExecution = await this.executionRepository.save(execution);
     const executionId = savedExecution.id;
 
-    this.runExecution(savedExecution, input).catch(async (err: unknown) => {
+    this.runExecution(savedExecution, subInput).catch(async (err: unknown) => {
       this.logger.error(
         `Background sub-workflow execution failed for ${executionId}: ${
           err instanceof Error ? err.message : String(err)
