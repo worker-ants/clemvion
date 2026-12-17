@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "66d9668b1a75153a62cb548780ed882d57f83f17eff92bc53ff02d1bfb02fa73"
+content_hash: "6a9385527a65387cac2212f4fd81246d3699fa64460ea4dd5504c7d79fa5f054"
 read_as: "approved_fallback"
-task: "CLE-T-WQ9S7G"
+task: "CLE-T-R74C1C"
 source_paths: []
-mirror_sha256: "89436bbbe6c9d3c0579e3306db82ad9cbb68ea4ea7da7165ef2b11626df42bca"
-etag: "sha256-f529c4e707c0e74048c2489c00a668da8ef2c7f2b985e419abb9f9ce80410b01"
+mirror_sha256: "378230864e867a07dd18941af028ef777d45d6b4310bf90837f6d1341dbbfdd1"
+etag: "sha256-d66948336933ffec7289095bdc22b3efb52ddcb66b001700af447f8ccec5fbc9"
 ---
 ## 개요
 
@@ -177,7 +177,6 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 ## 미결 사항
 
 - 에디터 수동 실행과 단일 노드 실행을 지표에서 뺄지. 지금 리포트는 dry-run 만 빼고 둘 다 센다.
-- 추적 이벤트를 실행보다 짧게 보존할지.
 - 턴 안의 진행을 탭에 보여 줄지. 추적은 턴 끝에만 저장되므로 긴 턴 동안 탭에 새 이벤트가 오지 않는다. 저장하지 않는 진행 신호를 따로 둘지는 0단계 턴 지연 측정 결과를 보고 정한다.
 
 ## 요구사항
