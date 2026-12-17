@@ -78,6 +78,7 @@ import {
   withSopConversationPrompts,
   type SopTraceTurnRecord,
 } from './utils/sop-agent-engine';
+import { logSopTraceViolations } from '../sop/metrics/sop-violations';
 
 /**
  * 재개 턴 하나를 저장할 때 함께 할 일. 노드 실행을 저장하는 상태 전이(재대기 · 노드 마감)에 넘긴다.
@@ -507,6 +508,9 @@ export class AiTurnOrchestrator {
    * 커밋된 그 턴의 추적 묶음을 내부 WebSocket 으로 보낸다(CLE-SOP-EVAL-TRACE 「실시간 전달」). 저장 전이가 적용된 뒤에만
    * 부른다. 추적 쓰기가 돌지 않았으면(기록 없음, 노드 실행 행 없음) 보낼 것이 없다. 발행이 던져도 턴은 이미 커밋됐으므로
    * 로그만 남긴다. 저장한 이벤트는 그대로이고 탭은 조회 API 의 `afterId` 로 빠진 이벤트를 채운다.
+   *
+   * 보내기 전에 커밋된 묶음의 1단계 위반을 error 로그로 남긴다(CLE-SOP-EVAL 「제품 지표」, REQ-SOPEVAL-027). 저장이
+   * 커밋된 뒤라서 기록되지 않은 이벤트로는 남기지 않는다. 위반 판정은 던지지 않는다.
    */
   private emitSopTrace(
     executionId: string,
@@ -515,6 +519,7 @@ export class AiTurnOrchestrator {
   ): void {
     const payload = trace?.payloadAfterCommit();
     if (!payload) return;
+    logSopTraceViolations(executionId, payload);
     try {
       this.eventEmitter.emitSopTrace(executionId, payload);
     } catch (err) {

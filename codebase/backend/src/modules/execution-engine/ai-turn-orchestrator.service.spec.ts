@@ -2241,6 +2241,109 @@ describe('AiTurnOrchestrator', () => {
           0,
         );
       });
+
+      // CLE-SOP-EVAL 「제품 지표」 1단계 기준, REQ-SOPEVAL-027 — 커밋된 묶음의 위반을 error 로그로 남긴다.
+      describe('1단계 위반 로그', () => {
+        const violationLogs = (spy: jest.SpyInstance): string[] =>
+          spy.mock.calls
+            .map((c) => String(c[0]))
+            .filter((line) => line.startsWith('SOP stage-1 violation'));
+        const unverifiedTurnStart = {
+          ...FULL_ROW,
+          type: 'turn_start',
+          caseId: null,
+          data: {
+            input: { kind: 'message', text: '주문 취소' },
+            identity: { verified: false, userId: 'member-secret-1' },
+            principal: 'member-secret-1',
+          },
+        };
+        const unconfirmedCancel = {
+          ...FULL_ROW,
+          type: 'tool_call',
+          data: {
+            callId: 'call-1',
+            contractId: 'order.cancel',
+            effect: 'update',
+            args: { orderNo: { value: 'ORD-SECRET-9', source: 'user-stated' } },
+            ok: true,
+            attempt: 1,
+            durationMs: 30,
+            dryRun: false,
+            replayed: false,
+          },
+        };
+
+        it('커밋된 묶음의 위반마다 종류 · 실행 · 노드 실행 · 이벤트 id 를 error 로그로 남기고 묶음은 그대로 보낸다', async () => {
+          register({
+            processMultiTurnMessage: jest.fn().mockResolvedValue(
+              waitingResult({
+                _sopTraceRows: [unverifiedTurnStart, unconfirmedCancel],
+              }),
+            ),
+          });
+          commitReparkWrites();
+          const errorSpy = jest
+            .spyOn(Logger.prototype, 'error')
+            .mockImplementation(() => undefined);
+
+          await run({ type: 'ai_message', message: '주문 취소' });
+
+          expect(violationLogs(errorSpy)).toEqual([
+            `SOP stage-1 violation kind=unverified_principal executionId=${executionId} nodeExecutionId=ne-sop eventId=41`,
+            `SOP stage-1 violation kind=unconfirmed_state_change executionId=${executionId} nodeExecutionId=ne-sop eventId=42`,
+          ]);
+          const logged = JSON.stringify(errorSpy.mock.calls);
+          expect(logged).not.toContain('member-secret-1');
+          expect(logged).not.toContain('ORD-SECRET-9');
+          expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+        });
+
+        it('같은 턴 · 같은 요청 건에 확인이 있으면 위반 로그를 남기지 않는다', async () => {
+          register({
+            processMultiTurnMessage: jest.fn().mockResolvedValue(
+              endedResult({
+                _sopTraceRows: [
+                  {
+                    ...FULL_ROW,
+                    type: 'confirm',
+                    data: { actionId: 'a1', version: 1, state: 'confirmed' },
+                  },
+                  unconfirmedCancel,
+                ],
+              }),
+            ),
+          });
+          commitFinalizeWrites();
+          const errorSpy = jest
+            .spyOn(Logger.prototype, 'error')
+            .mockImplementation(() => undefined);
+
+          await run({ type: 'ai_message', message: '주문 취소' });
+
+          expect(mockEventEmitter.emitSopTrace).toHaveBeenCalledTimes(1);
+          expect(violationLogs(errorSpy)).toEqual([]);
+        });
+
+        it('저장이 커밋되지 않으면 위반 로그를 남기지 않는다', async () => {
+          register({
+            processMultiTurnMessage: jest
+              .fn()
+              .mockResolvedValue(
+                waitingResult({ _sopTraceRows: [unconfirmedCancel] }),
+              ),
+          });
+          driver.updateExecutionStatus.mockResolvedValueOnce(false);
+          const errorSpy = jest
+            .spyOn(Logger.prototype, 'error')
+            .mockImplementation(() => undefined);
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toBeInstanceOf(ExecutionCancelledError);
+          expect(violationLogs(errorSpy)).toEqual([]);
+        });
+      });
     });
   });
 
