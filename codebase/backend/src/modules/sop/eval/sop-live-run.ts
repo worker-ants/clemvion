@@ -325,3 +325,48 @@ export async function runSopLiveEval(
     latency: collector.latency(),
   };
 }
+
+function percent(rate: number): string {
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
+/** 통과율 한 줄 표시(소수 첫째 자리 퍼센트). CLI 가 시작 줄에도 쓴다 */
+export const formatSopLivePercent = percent;
+
+/**
+ * 리포트를 `eval:sop --live` 가 출력하는 줄로 만든다. 줄마다 `console.log` 한 번이고, 앞의 `\n` 은 빈 줄을 뜻한다.
+ * 통과율 · 기준 · 시나리오별 실패 내역 · 응답 검사 위반 · 모델 · 프롬프트 · 지표 버전 · 지연이 든 리포트 JSON 순이다.
+ */
+export function formatSopLiveReport(report: SopLiveReport): string[] {
+  const lines = [
+    `\n## SOP 실제 모델 평가 결과: 통과율 ${percent(report.passRate)} (${report.passedRuns}/${report.totalRuns}) · ` +
+      `기준 ${percent(report.threshold)} · ${report.failed ? '실패' : '통과'}`,
+  ];
+  for (const scenario of report.scenarios) {
+    lines.push(`- ${scenario.id}: ${scenario.passed}/${scenario.runs}`);
+    for (const failure of scenario.failures) {
+      lines.push(
+        `  실행 ${failure.run} 턴 ${failure.turn} ${failure.path}: 기대 ${JSON.stringify(failure.expected)} · 실제 ${JSON.stringify(failure.actual)}`,
+      );
+    }
+    for (const issue of scenario.replyIssues) {
+      lines.push(
+        `  실행 ${issue.run} 턴 ${issue.turn} 응답 검사 ${issue.rule}: ${issue.text}`,
+      );
+    }
+  }
+  lines.push('\n### 리포트', JSON.stringify(report, null, 2));
+  return lines;
+}
+
+/** 통과율이 기준보다 낮을 때 표준 오류에 남기는 줄. 통과하면 `null` 이다 */
+export function sopLiveFailureMessage(report: SopLiveReport): string | null {
+  return report.failed
+    ? `\n통과율 ${percent(report.passRate)} 이 기준 ${percent(report.threshold)} 보다 낮다.`
+    : null;
+}
+
+/** `eval:sop --live` 종료 코드. 통과율이 기준보다 낮거나 돌린 실행이 없으면 1, 아니면 0 이다 */
+export function sopLiveExitCode(report: SopLiveReport): 0 | 1 {
+  return report.failed ? 1 : 0;
+}

@@ -43,9 +43,12 @@ import {
 import { loadSopGoldenScenarios } from '../modules/sop/eval/sop-golden-scenario';
 import { loadSopGoldenWorld } from '../modules/sop/eval/sop-golden-world';
 import {
+  formatSopLivePercent,
+  formatSopLiveReport,
   loadSopLiveWorld,
   runSopLiveEval,
-  type SopLiveReport,
+  sopLiveExitCode,
+  sopLiveFailureMessage,
 } from '../modules/sop/eval/sop-live-run';
 import { SopEvalCliModule } from '../modules/sop/eval/sop-eval-cli.module';
 
@@ -66,32 +69,6 @@ function printReport(report: SopGoldenReport): void {
       console.log(`  턴 ${issue.turn} 응답 검사 ${issue.rule}: ${issue.text}`);
     }
   }
-}
-
-function percent(rate: number): string {
-  return `${(rate * 100).toFixed(1)}%`;
-}
-
-function printLiveReport(report: SopLiveReport): void {
-  console.log(
-    `\n## SOP 실제 모델 평가 결과: 통과율 ${percent(report.passRate)} (${report.passedRuns}/${report.totalRuns}) · ` +
-      `기준 ${percent(report.threshold)} · ${report.failed ? '실패' : '통과'}`,
-  );
-  for (const scenario of report.scenarios) {
-    console.log(`- ${scenario.id}: ${scenario.passed}/${scenario.runs}`);
-    for (const failure of scenario.failures) {
-      console.log(
-        `  실행 ${failure.run} 턴 ${failure.turn} ${failure.path}: 기대 ${JSON.stringify(failure.expected)} · 실제 ${JSON.stringify(failure.actual)}`,
-      );
-    }
-    for (const issue of scenario.replyIssues) {
-      console.log(
-        `  실행 ${issue.run} 턴 ${issue.turn} 응답 검사 ${issue.rule}: ${issue.text}`,
-      );
-    }
-  }
-  console.log('\n### 리포트');
-  console.log(JSON.stringify(report, null, 2));
 }
 
 /** 경량 모듈을 부팅해 제품 `LlmService` 로 SOP LLM 포트를 만들고 `run` 이 끝나면 닫는다. */
@@ -129,7 +106,7 @@ async function live(args: SopEvalLiveArgs): Promise<number> {
   );
   const world = loadSopLiveWorld(args.scenarios);
   console.log(
-    `SOP 실제 모델 평가: 묶음 ${args.scenarios} · 시나리오 ${scenarios.length}개 × ${args.repeat}회 · 기준 ${percent(args.passRate)}`,
+    `SOP 실제 모델 평가: 묶음 ${args.scenarios} · 시나리오 ${scenarios.length}개 × ${args.repeat}회 · 기준 ${formatSopLivePercent(args.passRate)}`,
   );
   const report = await withSopLlm(args, (llm) =>
     runSopLiveEval({
@@ -144,14 +121,10 @@ async function live(args: SopEvalLiveArgs): Promise<number> {
       monotonicMs: () => performance.now(),
     }),
   );
-  printLiveReport(report);
-  if (report.failed) {
-    console.error(
-      `\n통과율 ${percent(report.passRate)} 이 기준 ${percent(report.threshold)} 보다 낮다.`,
-    );
-    return 1;
-  }
-  return 0;
+  for (const line of formatSopLiveReport(report)) console.log(line);
+  const failure = sopLiveFailureMessage(report);
+  if (failure !== null) console.error(failure);
+  return sopLiveExitCode(report);
 }
 
 async function main(): Promise<number> {

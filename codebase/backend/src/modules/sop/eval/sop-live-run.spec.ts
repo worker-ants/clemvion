@@ -8,9 +8,13 @@ import {
 } from './sop-golden-scenario';
 import { loadSopGoldenWorld } from './sop-golden-world';
 import {
+  formatSopLivePercent,
+  formatSopLiveReport,
   loadSopLiveWorld,
   nearestRankPercentile,
   runSopLiveEval,
+  sopLiveExitCode,
+  sopLiveFailureMessage,
   SopLiveTraceCollector,
 } from './sop-live-run';
 import { loadSopTemplateWorld } from './sop-template-world';
@@ -237,6 +241,91 @@ describe('SOP 실제 모델 평가', () => {
       { id: 'tpl-delivery-track', passed: 2, failures: [], replyIssues: [] },
     ]);
     expect(report).toMatchObject({ scenarioSet: 'template', failed: false });
+  });
+});
+
+describe('실제 모델 평가 CLI 출력과 종료 코드', () => {
+  const run = (llm: ReturnType<typeof sopModelLike>, passRate = 0.95) =>
+    runSopLiveEval({
+      ...liveOptions,
+      scenarios: twoGolden,
+      llm,
+      repeat: 2,
+      passRate,
+      monotonicMs: (() => {
+        let now = 0;
+        return () => (now += 10);
+      })(),
+    });
+
+  it('실패 리포트는 통과율 · 기준 · 실패 내역 · 응답 검사 위반을 줄로 내고 종료 코드는 1 이다', async () => {
+    const report = await run(flakyModel());
+    const lines = formatSopLiveReport(report);
+    expect(lines[0]).toBe(
+      '\n## SOP 실제 모델 평가 결과: 통과율 75.0% (3/4) · 기준 95.0% · 실패',
+    );
+    expect(lines).toContain('- delivery-track: 2/2');
+    expect(lines).toContain('- cancel-only-before-shipping: 1/2');
+    // 응답 검사 위반은 몇 번째 실행 · 턴 · 규칙 · 글을 싣는다
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^ {2}실행 2 턴 \d+ 응답 검사 language: Sorry/),
+    );
+    expect(sopLiveExitCode(report)).toBe(1);
+    expect(sopLiveFailureMessage(report)).toBe(
+      '\n통과율 75.0% 이 기준 95.0% 보다 낮다.',
+    );
+  });
+
+  it('판정 실패 내역은 실행 · 턴 · 경로 · 기대 · 실제를 줄로 낸다', async () => {
+    const report = await runSopLiveEval({
+      ...liveOptions,
+      scenarios: pick(golden, 'delivery-track'),
+      llm: sopModelLike({ concepts: [] }),
+      repeat: 1,
+      passRate: 0.95,
+    });
+    const failure = report.scenarios[0].failures[0];
+    expect(formatSopLiveReport(report)).toContain(
+      `  실행 1 턴 ${failure.turn} ${failure.path}: 기대 ${JSON.stringify(failure.expected)} · 실제 ${JSON.stringify(failure.actual)}`,
+    );
+    expect(sopLiveExitCode(report)).toBe(1);
+  });
+
+  it('통과 리포트는 리포트 JSON 에 모델 · 프롬프트 · 지표 버전 · 지연을 싣고 종료 코드는 0 이다', async () => {
+    const report = await run(sopModelLike({ model: 'judge-model' }));
+    const lines = formatSopLiveReport(report);
+    expect(lines[0]).toBe(
+      '\n## SOP 실제 모델 평가 결과: 통과율 100.0% (4/4) · 기준 95.0% · 통과',
+    );
+    expect(lines.filter((l) => l.startsWith('  실행 '))).toEqual([]);
+    expect(lines.at(-2)).toBe('\n### 리포트');
+    const printed = JSON.parse(lines.at(-1)!) as typeof report;
+    expect(printed.metricsVersion).toBe(SOP_GOLDEN_METRICS_VERSION);
+    expect(printed.models.judgment).toEqual([
+      { provider: 'test-provider', model: 'judge-model' },
+    ]);
+    expect(Object.keys(printed.prompts).length).toBeGreaterThan(1);
+    expect(printed.latency.turnTotalMs.count).toBe(turnsOf(twoGolden) * 2);
+    expect(printed.latency.turnTotalMs.p95).toBeGreaterThan(0);
+    expect(sopLiveExitCode(report)).toBe(0);
+    expect(sopLiveFailureMessage(report)).toBeNull();
+  });
+
+  it('기준과 같은 통과율은 통과(0)이고 돌린 실행이 없으면 1 이다', async () => {
+    expect(sopLiveExitCode(await run(flakyModel(), 0.75))).toBe(0);
+    const empty = await runSopLiveEval({
+      ...liveOptions,
+      scenarios: [],
+      llm: sopModelLike(),
+      repeat: 2,
+      passRate: 0,
+    });
+    expect(sopLiveExitCode(empty)).toBe(1);
+  });
+
+  it('통과율은 소수 첫째 자리 퍼센트로 쓴다', () => {
+    expect(formatSopLivePercent(0.95)).toBe('95.0%');
+    expect(formatSopLivePercent(2 / 3)).toBe('66.7%');
   });
 });
 
