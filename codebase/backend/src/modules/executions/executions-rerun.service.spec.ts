@@ -491,7 +491,7 @@ describe('ExecutionsService — reRun (decision F2)', () => {
     };
 
     async function reRunWith(
-      inputData: Record<string, unknown>,
+      inputData: Record<string, unknown> | null,
       body: { useOriginalInput?: boolean } = dto,
     ): Promise<unknown> {
       getOneQueue = [
@@ -548,6 +548,18 @@ describe('ExecutionsService — reRun (decision F2)', () => {
       });
 
       expect(input).toEqual({ body: { message: 'hi' } });
+    });
+
+    it('원본 inputData 가 null 이면 빈 객체로 재실행한다', async () => {
+      expect(await reRunWith(null)).toEqual({});
+    });
+
+    it('원본 inputData 가 빈 객체이면 빈 객체로 재실행한다', async () => {
+      expect(await reRunWith({})).toEqual({});
+    });
+
+    it('원본 inputData 에 identity 만 있으면 빈 객체로 재실행한다', async () => {
+      expect(await reRunWith({ identity: VERIFIED_IDENTITY })).toEqual({});
     });
 
     it('최상위가 아닌 identity 키는 값 그대로 둔다', async () => {
