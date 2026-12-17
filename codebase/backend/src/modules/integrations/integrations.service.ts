@@ -104,6 +104,11 @@ import { listAllCafe24Operations } from '../../nodes/integration/cafe24/metadata
 import { listAllMakeshopOperations } from '../../nodes/integration/makeshop/metadata';
 import { OperationCatalogDto } from './dto/responses/integration-response.dto';
 import {
+  CONNECTION_REF_KEYS,
+  CONNECTION_REF_NODE_TYPES,
+  connectionRefContainment,
+} from './node-integration-refs';
+import {
   STORE_IDENTIFIER_UNIQUE_CONSTRAINT,
   ALREADY_CONNECTED_BY_SERVICE,
   GENERIC_ALREADY_CONNECTED,
@@ -236,12 +241,17 @@ export const API_LABEL_MAX = 128;
 export const API_METHOD_MAX = 8;
 export const API_PATH_MAX = 256;
 
+/**
+ * 노드가 통합을 참조하는 방식. `direct` 는 노드 `config.integrationId`, `mcp` 는 AI 에이전트 `config.mcpServers[].integrationId`,
+ * `connection` 은 SOP 에이전트 `config.connections.<서비스 유형>` 이다. 여러 경로에 걸리면 이 순서로 앞의 값이다(REQ-INTMGMT-018).
+ */
+export type IntegrationUsageKind = 'direct' | 'mcp' | 'connection';
+
 export interface IntegrationUsageNode {
   id: string;
   label: string;
   type: string;
-  /** 통합 참조 방식 — 'direct'=노드 config.integrationId, 'mcp'=AI Agent config.mcpServers[].integrationId */
-  usageKind: 'direct' | 'mcp';
+  usageKind: IntegrationUsageKind;
 }
 
 export interface IntegrationUsageWorkflow {
@@ -526,6 +536,44 @@ export class IntegrationCredentialsUnreadableError extends BadRequestException {
       integrationId,
     });
   }
+}
+
+/** 사용처 조회의 direct 판정. WHERE 와 `usage_kind` CASE 가 같은 조각을 쓴다. */
+const USAGE_DIRECT_SQL = "n.config ->> 'integrationId' = :integrationId";
+/** 사용처 조회의 mcp 판정. WHERE 와 `usage_kind` CASE 가 같은 조각을 쓴다. */
+const USAGE_MCP_SQL = "n.config -> 'mcpServers' @> :mcpProbe::jsonb";
+
+/**
+ * SOP 에이전트 연결 참조(`config.connections.<키>`) 조건. 연결 참조 노드 유형에서만, 키마다 containment 로 찾는다.
+ * 파라미터 이름은 고정 키 목록(`CONNECTION_REF_KEYS`)에서만 만든다. 사용처의 `usageKind`(`direct` · `mcp` · `connection`)는
+ * 노드 참조 종류(`NodeIntegrationRefKind`)와 다른 집합이다.
+ */
+function buildConnectionRefCondition(id: string): Brackets {
+  return new Brackets((qb) => {
+    qb.where('n.type IN (:...connectionNodeTypes)', {
+      connectionNodeTypes: [...CONNECTION_REF_NODE_TYPES],
+    }).andWhere(
+      new Brackets((keyQb) => {
+        for (const key of CONNECTION_REF_KEYS) {
+          const param = `connectionProbe_${key}`;
+          keyQb.orWhere(`n.config @> :${param}::jsonb`, {
+            [param]: JSON.stringify(connectionRefContainment(key, id)),
+          });
+        }
+      }),
+    );
+  });
+}
+
+/** 사용처 조회 WHERE 의 참조 합집합: direct ∪ mcp ∪ 연결 참조. */
+function buildUsageRefCondition(id: string): Brackets {
+  return new Brackets((qb) => {
+    qb.where(USAGE_DIRECT_SQL, { integrationId: id })
+      .orWhere(USAGE_MCP_SQL, {
+        mcpProbe: JSON.stringify([{ integrationId: id }]),
+      })
+      .orWhere(buildConnectionRefCondition(id));
+  });
 }
 
 @Injectable()
@@ -1169,8 +1217,9 @@ export class IntegrationsService {
    * directly because it has already loaded the row (avoids a duplicate
    * integration-row read — PR #633 후속 ⑦).
    *
-   * Reference union (PR #633): direct (`config.integrationId`) ∪ MCP
-   * (`config.mcpServers[].integrationId`). `usageKind` discriminates them.
+   * Reference union: direct (`config.integrationId`) ∪ MCP
+   * (`config.mcpServers[].integrationId`) ∪ SOP 에이전트 연결 참조(`sop_agent` 노드의 `config.connections.<키>`, 키마다
+   * containment). `usageKind` discriminates them (REQ-INTMGMT-017 · 018).
    *
    * 워크플로우 작성자는 `authorIsIntegrationOwner` 를 정하는 데만 읽고 응답에 싣지 않는다(CLE-INT-MANAGE 「사용처 추적과 삭제 차단」).
    */
@@ -1187,20 +1236,12 @@ export class IntegrationsService {
       workflow_name: string;
       is_active: boolean;
       workflow_author_id: string | null;
-      usage_kind: 'direct' | 'mcp';
+      usage_kind: IntegrationUsageKind;
     }> = await this.nodeRepository
       .createQueryBuilder('n')
       .innerJoin(Workflow, 'w', 'w.id = n.workflow_id')
       .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere(
-        new Brackets((qb) => {
-          qb.where("n.config ->> 'integrationId' = :integrationId", {
-            integrationId: id,
-          }).orWhere("n.config -> 'mcpServers' @> :mcpProbe::jsonb", {
-            mcpProbe: JSON.stringify([{ integrationId: id }]),
-          });
-        }),
-      )
+      .andWhere(buildUsageRefCondition(id))
       .select('n.id', 'node_id')
       .addSelect('n.label', 'node_label')
       .addSelect('n.type', 'node_type')
@@ -1209,7 +1250,9 @@ export class IntegrationsService {
       .addSelect('w.is_active', 'is_active')
       .addSelect('w.created_by', 'workflow_author_id')
       .addSelect(
-        "CASE WHEN n.config ->> 'integrationId' = :integrationId THEN 'direct' ELSE 'mcp' END",
+        `CASE WHEN ${USAGE_DIRECT_SQL} THEN 'direct'` +
+          ` WHEN ${USAGE_MCP_SQL} THEN 'mcp'` +
+          " ELSE 'connection' END",
         'usage_kind',
       )
       .orderBy('w.name', 'ASC')

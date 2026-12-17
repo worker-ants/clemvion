@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "6b23f80f3c3ea97ae4521bbd8df83d104619bedc262d78ad3caa7d10656f3d83"
-read_as: "approved"
-task: null
+content_hash: "d4c43cabd410ef9282588986b13791747c99b81bae63561d3f2ebc793710cebf"
+read_as: "approved_fallback"
+task: "CLE-T-CZBP9M"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "fafeac126c941e8407dd1c609b72b7dac24acf0fc68ea3717af9c09bbcf42e0c"
-etag: "sha256-edbcc366bcf1db1af3315bb102685e61e4da5b18c47f4006ef5d553f064af9b7"
+mirror_sha256: "d8ad292473d158a9fc67210804c92436a4a55b0a66cb4688135eeaf9df2f383b"
+etag: "sha256-6ac9e8af6f7ddf07104d517cdc076301a8407a02f3c544465b5dca24981a8941"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -75,7 +75,7 @@ flowchart TB
 | 표시 메시지(버튼 없이 넘어가는 Presentation 노드) | SSE 표시 메시지 이벤트(`execution.message`, + `presentations[]`). 표시 전용 Presentation 노드가 버튼 없이 자동으로 완료할 때 나온다. AI 가 만든 텍스트가 아니라 노드가 그린 정적 표시물이며 노드 출력 형태(`{config, output}`)로 온다. 렌더 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md), [External Interaction API](../CLE-IX/CLE-EIA.md) (도입 결정) |
 | 입력 대기 진입 | SSE `execution.waiting_for_input`. EIA 밖으로 나가는 `interactionType` 은 `form`·`buttons`·`ai_conversation` 세 값이다. `render_form` 블로킹과 SOP 노드의 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합쳐 나간다 | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드), [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
 | AI 폼 렌더(`render_form` 블로킹) | `ai_conversation` 페이로드의 `conversationConfig.pendingFormToolCall.formConfig` 를 그리고 `submit_form` 으로 제출한다. 위젯은 `ai_conversation` 과 같은 경로로 처리한다. 내부 대기 표면 `ai_form_render` 와의 매핑은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
-| SOP 확인 카드 · 선택지 | `ai_conversation` 페이로드의 `conversationConfig.pendingConfirmations` 를 카드로 그리고 `submit_form` 으로 응답한다. `conversationConfig.pendingChoices` 는 문구 버튼으로 그리고 누르면 그 문구를 `submit_message` 로 보낸다. 아래 [SOP 확인 카드와 선택지](#sop-확인-카드와-선택지) | [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드) |
+| SOP 확인 카드 · 선택지 | `ai_conversation` 페이로드의 `conversationConfig.pendingConfirmations` 를 카드로 그리고 `submit_form` 으로 응답한다. `conversationConfig.pendingChoices` 는 문구 버튼으로 그리고 누르면 그 문구를 `submit_message` 로 보낸다. 아래 [SOP 확인 카드와 선택지](#sop-확인-카드와-선택지) | [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 | 사용자 메시지 | `POST .../interact { command: "submit_message" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | 버튼 탭 | `POST .../interact { command: "click_button" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | Form 제출 | `POST .../interact { command: "submit_form" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
@@ -96,14 +96,14 @@ flowchart TB
 
 ### SOP 확인 카드와 선택지
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#선택지)가 정한다.
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#선택지)가 정한다.
 
 - **확인 카드**(`pendingConfirmations`): 마지막 응답 아래에 카드마다 절차 이름, 요약, 값 표를 그린다. AI 가 만든 값(`aiGenerated`)과 확인이 필요한 값(`needsCheck`)에 표시를 붙인다. 카드가 여럿이면 받은 순서대로 그린다.
-- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)이 정한다.
+- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)이 정한다.
 - **응답 뒤 버튼**: 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다. 시간이 지났다고 다시 켜지 않는다. 서버가 카드 응답을 받으면(`202`) 아래 세 경우 모두 대기 표면이 새로 온다.
   - 턴을 돌리면 그 결과로 다음 대기 표면이나 대화 종료가 온다.
   - 키가 지금 카드와 다른 응답(옛 카드의 응답 등)이면 지금 카드를 새 `waiting_for_input` 으로 다시 보인다([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).
-  - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않고 지금 대기를 그대로 둔다([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답)). 이때도 엔진은 같은 대기로 다시 들어가고 그 대기 표면을 새 `waiting_for_input` 으로 보낸다. 턴이 대화를 끝내지 않은 AI 대화 재개와 같은 경로다([AI 응답 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#41-ai-응답-이벤트-executionai_message)).
+  - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않고 지금 대기를 그대로 둔다([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). 이때도 엔진은 같은 대기로 다시 들어가고 그 대기 표면을 새 `waiting_for_input` 으로 보낸다. 턴이 대화를 끝내지 않은 AI 대화 재개와 같은 경로다([AI 응답 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#41-ai-응답-이벤트-executionai_message)).
 
   위젯은 이 표면을 다른 대기 표면과 똑같이 받는다. 응답한 카드의 버튼을 다시 켜고 카드를 처음 상태로 다시 그린다. 그 이벤트를 SSE 가 끊겨 놓쳐도 [SSE 재연결](CLE-WEBCHAT-WIDGET-STATE.md#sse-재연결) 복구가 대기 표면을 다시 그린다. 메시지 입력도 열려 있어 고객이 막히지 않는다.
 - **응답 실패**: 카드 응답이 실패하면 그 카드의 버튼을 다시 켜고 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)의 공통 처리를 한다. 카드는 Form 이 아니므로 `400 VALIDATION_ERROR` 의 `details[]` 를 입력 칸에 붙이지 않는다.
@@ -204,7 +204,7 @@ iframe 은 CSS·JS·전역 변수·storage·쿠키를 완전히 나누고 토큰
 카드 응답을 보낸 뒤 그 카드의 버튼을 다음 `waiting_for_input` 까지 끄고 시간 제한을 두지 않는다. 같은 카드의 응답이 두 번 가지 않게 하려는 것이다. 서버는 카드 응답을 받은 뒤 어느 경우든 대기 표면을 새로 보낸다. 보류 중인 카드가 없어 턴을 돌리지 않을 때도 같은 대기를 다시 보낸다. 그래서 정상 경로에서는 버튼이 꺼진 채 남지 않는다. 이벤트를 놓친 경우는 SSE 재연결 복구가 맡는다.
 
 - 기각: 일정 시간 안에 새 대기 표면이 오지 않으면 버튼을 다시 켠다. 보류 카드가 없을 때 서버가 새 대기를 보내지 않는다는 전제로 CLE-T-FTQNY7 에서 나온 안이다. 조사해 보니 서버는 그때도 같은 대기를 다시 보낸다. 또 턴이 시간 제한보다 늦게 끝나면 고객이 다시 켜진 버튼을 눌러 같은 카드의 응답이 두 번 갈 수 있다.
-- 서버 쪽 문서([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답), [EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답))에 같은 대기를 다시 보낸다는 문장을 더하는 일은 CLE-T-TK1TMJ 가 맡는다.
+- 서버 쪽 문서([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답), [EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답))에 같은 대기를 다시 보낸다는 문장을 더하는 일은 CLE-T-TK1TMJ 가 맡는다.
 
 ### 런처와 패널을 한 iframe 에 둔다 (v1)
 

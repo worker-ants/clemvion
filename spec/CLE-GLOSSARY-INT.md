@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-INT"
 title: "용어 사전 — 통합"
 type: "convention"
-version: 13
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "7b5aca5cf7ce05f8f8c22e98e54a8b101be3121309eb61a8d60f80b0d604cab8"
+content_hash: "feeb280897917cd9bfc853cafb79aae912beffa39cbcbeb350c9633dd7b3b1d1"
 read_as: "approved_fallback"
-task: "CLE-T-KD2AZ2"
+task: "CLE-T-JQ8X85"
 source_paths: []
-mirror_sha256: "b9b8ada57b1b64305fd8f9928d3ca25eb98c2ed1e600745735da3ed4ca5db55b"
-etag: "sha256-e2bc662d51ecd9dbc70bd157be9118cbe860d04f09c9735390f73247286629f0"
+mirror_sha256: "29dbdd72a057cd174cb688cc4d90cabac2a864c9cdad6b92f49c04a9b85220fe"
+etag: "sha256-8b81907835167b97184f758d2b2cb9b8c07058f5726ba0abeb289e1fe213b12b"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-e2bc662d51ecd9dbc70bd157be9118cbe860d04f09c9735390f73247286629f0"
 
 | 표준 용어 | 영문 · 코드 식별자 | 정의 | 쓰지 않는 표기 | 기준 문서 |
 | --- | --- | --- | --- | --- |
-| 통합 | Integration, `integration` | 외부 서비스 자격 증명과 연결 상태를 워크스페이스에 저장한 것. 노드와 AI 에이전트가 참조한다. | 연동, 외부 통합, Integration(본문) | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
+| 통합 | Integration, `integration` | 외부 서비스 자격 증명과 연결 상태를 워크스페이스에 저장한 것. 노드와 AI 에이전트가 참조한다. | 연동(고유 이름 「연동 operation 실행 층」 은 예외), 외부 통합, Integration(본문) | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
 | 서비스 유형 | `service_type` | 통합이 연결하는 외부 서비스의 유형(google, github, http, database, email, webhook, mcp, cafe24, makeshop). 화면 라벨은 "서비스" 다. | serviceType(본문), 서비스 종류 | [서비스별 인증 방식과 자격 증명](CLE-INT/CLE-INT-AUTH.md) |
 | 통합 인증 유형 | `auth_type` | 서비스별 인증 방식(oauth2, api_key, bearer_token, basic, connection_string, smtp, webhook_outbound, none). 화면 라벨은 "인증 유형" 이다. | 인증 방식(이 뜻으로) | [서비스별 인증 방식과 자격 증명](CLE-INT/CLE-INT-AUTH.md) |
 | 자격 증명 | credentials | 외부 시스템에 접근하는 비밀 값 묶음. 통합은 이를 암호화해 저장하고 응답에서 가린다. | 자격증명, 인증 정보, credential(s)(본문) | [서비스별 인증 방식과 자격 증명](CLE-INT/CLE-INT-AUTH.md) |
@@ -42,7 +42,7 @@ etag: "sha256-e2bc662d51ecd9dbc70bd157be9118cbe860d04f09c9735390f73247286629f0"
 | 통합 재인증 | reauthorize | OAuth 통합의 토큰을 새로 받아 되살리는 동작. OAuth 가 아닌 통합은 바로 연결됨으로 되돌린다. | 재인가, Reauthorize(본문), 재연결, 재인증(단독) | [OAuth 연결과 토큰 갱신](CLE-INT/CLE-INT-OAUTH.md) |
 | 자격 증명 교체 | rotate credentials, `rotate` | OAuth 가 아닌 통합의 자격 증명을 새 값으로 바꾸는 동작. 연결 테스트를 통과해야 저장한다. | 자격 증명 회전, Rotate credentials, 회전(이 뜻으로) | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
 | 추가 권한 요청 | request scopes, `request-scopes` | 이미 있는 통합에 OAuth 권한을 더 받는 흐름. | Scope 추가 요청 | [OAuth 연결과 토큰 갱신](CLE-INT/CLE-INT-OAUTH.md) |
-| 사용처 | usages, `usageKind` | 통합을 참조하는 워크플로우 노드 목록. 직접 참조(`direct`)와 MCP 참조(`mcp`)를 합친다. 화면 탭 이름은 "사용" 이다. | Usage 탭(개념 이름으로) | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
+| 사용처 | usages, `usageKind` | 통합을 참조하는 워크플로우 노드 목록. 직접 참조(`direct`), MCP 참조(`mcp`), SOP 에이전트 연결 참조(`connection`, 노드 `config.connections` 에 서비스 유형마다 고른 통합)를 합친다. 화면 탭 이름은 "사용" 이다. | Usage 탭(개념 이름으로) | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
 | 삭제 차단 | delete blocked | 사용처가 남은 통합을 지우지 못하게 막는 규칙. | 없음 | [통합 관리](CLE-INT/CLE-INT-MANAGE.md) |
 | 활동 로그 | activity log, `IntegrationUsageLog` | 노드가 통합을 부를 때마다 남기는 성공·실패·소요 시간 기록. 보존 기간이 있다. 화면 탭 이름은 "활동" 이다. dry-run 재실행의 모의 출력 · 모의 응답은 활동 로그를 남기지 않는다([재실행](CLE-EXEC/CLE-EXEC-RERUN.md) 의 REQ-RERUN-053, [부수효과 판정](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)). | 사용 로그, usage log, Recent activity, 최근 호출 이력 | [통합 데이터와 흐름](CLE-INT/CLE-INT-DATA.md) |
 | 호출 API 라벨 | `api_label` | 활동 로그에 남기는 호출 대상 식별자. Cafe24·MakeShop 은 카탈로그 키를 쓴다. | 없음 | [통합 데이터와 흐름](CLE-INT/CLE-INT-DATA.md) |
@@ -90,6 +90,7 @@ etag: "sha256-e2bc662d51ecd9dbc70bd157be9118cbe860d04f09c9735390f73247286629f0"
 | MakeShop 섹션 | `MakeshopResource` | MakeShop Shop API 의 최상위 분류. 노드 설정에서는 resource 값이다. | 없음 | [MakeShop operation 메타데이터](CLE-MKS-META) |
 | operation | operation, `Cafe24OperationMetadata` | 외부 API 호출 하나(메서드와 경로). 노드의 Operation 드롭다운 값이자 MCP 도구 하나다. | endpoint(같은 뜻으로), op(약어로) | [Cafe24 operation 메타데이터](CLE-C24-META) |
 | operation ID | `id`, `operationId` | operation 식별자. Cafe24 는 우리가 정한 snake_case, MakeShop 은 공식 원형을 쓴다. | 없음 | [Cafe24 operation 메타데이터](CLE-C24-META) |
+| 연동 operation 실행 층 | `IntegrationOps`, `_ops/` | 통합의 operation 하나를 부르는 일을 한 곳에 모은 서버 내부 호출 층. 통합 노드 · 내부 MCP 브리지 · SOP 도구 실행기 · HTTP Request 노드가 함께 쓴다. dry-run 에서 호출을 모의로 대신할지도 이 층이 판정한다. 노드는 모의 출력을, 내부 MCP 브리지와 SOP 도구 실행기는 모의 응답을 받는다. 이름의 「연동」 은 기준 문서 제목을 따른 고유 이름이라 「통합」 행의 쓰지 않는 표기에서 뺀다. | 없음 | [통합 노드 공통 — 연동 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) |
 | 카탈로그 키 | catalog key, `cafe24.<resource>.<operation>` | 활동 로그와 드롭다운 라벨 조회에 쓰는 operation 문자열. | labelKey(본문) | [Cafe24 operation 메타데이터](CLE-C24-META) |
 | API 카탈로그 | API catalog | 외부 쇼핑몰 API 의 operation 을 전부 적은 참조 문서 묶음. 행 목록 파일과 필드 수준 파일 두 층이다. | API 레퍼런스 카탈로그 | [Cafe24](CLE-C24) |
 | 카탈로그 상태 | catalog status | 카탈로그 행의 구현 상태. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. 스펙 문서 상태와 다른 값이다. | 없음 | [Cafe24 operation 메타데이터](CLE-C24-META) |
@@ -191,3 +192,15 @@ NERV Task `CLE-T-M6W7RE` 가 고쳤다. 기준은 [재실행](CLE-EXEC/CLE-EXEC-
 NERV Task `CLE-T-2JG0HW` 8번 항목이다. 이 키의 규범은 기준 문서 칸의 [통합 데이터와 흐름 「암호화」](CLE-INT/CLE-INT-DATA.md#암호화) 에 있다. 운영 환경 가드가 기동을 막는 기준은 거기에 없고 [세션과 토큰 — 운영 환경 가드 「암호화 키 검사」](CLE-ACCT/CLE-ACCT-SESSION-GUARD.md#암호화-키-검사) 한 곳에 있다. 그래서 정의에 그 절을 가리키는 한 줄을 더했다.
 
 같은 차례에 NERV Task `CLE-T-SCFC83` 이 날짜 제목을 `결정일:` 줄로 옮겼다. 그러면서 제목이 같아진 「용어 추가」 두 절은 더한 용어 이름으로 제목을 나눴다.
+
+### 「연동 operation 실행 층」 을 더했다
+
+결정일: 2026-12-03
+
+[SOP 에이전트](CLE-SOP/CLE-SOP.md) 영역과 [통합 노드 공통 — 연동 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 새로 쓰는 말이라 올렸다. 표준 용어는 기준 문서 제목을 따랐다.
+
+- 「연동」 은 「통합」 행의 쓰지 않는 표기다. 그래도 이 이름은 기준 문서 제목을 따른 고유 이름으로 남긴다(2026-12-04 결정). 기준 문서 본문의 다른 「연동」 은 뜻에 따라 「통합」 · 「서비스」 로 쓰고 「연동 종류」 는 「서비스 유형」 으로 쓴다.
+- 이 예외는 두 행에 함께 적었다. 「통합」 행의 쓰지 않는 표기에 괄호 조건을 달고 이 행의 정의에도 같은 조건을 적었다. 사전을 치환 기준으로 읽는 에이전트가 Rationale 까지 읽지 않아도 두 행이 부딪치지 않게 하려는 것이다.
+- dry-run 판정을 정의에 적은 이유: SOP 도구 실행기와 SOP 에이전트 노드가 호출을 모의로 대신할지 판정하는 일을 이 층에 맡긴다고 적는다. 판정 위치를 모르면 두 곳에 같은 판정을 만들기 쉽다.
+- 정의의 모의 용어는 [용어 사전 — 실행](CLE-GLOSSARY-EXEC.md) 을 따른다. 「모의 출력」 은 노드 출력에만 쓰고 도구 결과는 「모의 응답」 이다(2026-12-04 결정). 그래서 정의에서 호출자에 따라 둘을 나눴다.
+- 정의의 노드 이름은 표기 원칙 13 에 따라 문서 제목 표기인 「HTTP Request 노드」 로 쓴다.

@@ -462,11 +462,12 @@ export class IntegrationUsageNodeDto {
 
   /**
    * 통합 참조 방식 — 'direct'=노드 config.integrationId,
-   * 'mcp'=AI Agent config.mcpServers[].integrationId.
-   * 한 노드가 양쪽에 해당하면 'direct' 우선.
+   * 'mcp'=AI Agent config.mcpServers[].integrationId,
+   * 'connection'=SOP 에이전트 config.connections.<서비스 유형>.
+   * 한 노드가 여러 경로에 해당하면 direct, mcp, connection 순으로 앞의 값이다.
    */
-  @ApiProperty({ enum: ['direct', 'mcp'] })
-  usageKind: 'direct' | 'mcp';
+  @ApiProperty({ enum: ['direct', 'mcp', 'connection'] })
+  usageKind: 'direct' | 'mcp' | 'connection';
 }
 
 /** 사용처 조회 응답 */

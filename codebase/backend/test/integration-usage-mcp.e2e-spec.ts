@@ -8,9 +8,11 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 /**
  * e2e: 통합(Integration) 사용처 추적이 직접 참조(node.config.integrationId) ∪
- * MCP 참조(AI Agent node.config.mcpServers[].integrationId) 합집합을 실 PostgreSQL
+ * MCP 참조(AI Agent node.config.mcpServers[].integrationId) ∪ SOP 에이전트 연결 참조
+ * (sop_agent node.config.connections.<서비스 유형>) 합집합을 실 PostgreSQL
  * 의 jsonb `@>` containment + CASE 분기로 정확히 산출하는지 검증한다.
- * (spec/2-navigation/4-integration.md §7 사용처 추적 — usageKind 'direct'|'mcp').
+ * (CLE-INT-MANAGE-RUN 「사용처 추적과 삭제 차단」 — usageKind 'direct'|'mcp'|'connection',
+ * REQ-INTMGMT-017 · 018).
  *
  * 단위테스트(integrations.service.spec.ts)는 QueryBuilder mock 이라 `@>` containment
  * 와 CASE 식 자체를 실행하지 못한다. 이 핵심 SQL 동작은 실 PG 에서만 검증 가능하므로
@@ -36,7 +38,7 @@ interface UsageNode {
   id: string;
   label: string;
   type: string;
-  usageKind: 'direct' | 'mcp';
+  usageKind: 'direct' | 'mcp' | 'connection';
 }
 interface UsageWorkflow {
   workflowId: string;
@@ -45,7 +47,7 @@ interface UsageWorkflow {
   nodes: UsageNode[];
 }
 
-describe('Integration usage tracking — direct ∪ MCP (e2e)', () => {
+describe('Integration usage tracking — direct ∪ MCP ∪ SOP connection (e2e)', () => {
   let db: Client;
   let token: string;
   let workspaceId: string;
@@ -235,6 +237,101 @@ describe('Integration usage tracking — direct ∪ MCP (e2e)', () => {
     expect(byId.get(nodeMulti)?.usageKind).toBe('mcp');
 
     expect(allNodes).toHaveLength(2);
+  }, 30_000);
+
+  it('G. tracks SOP agent config.connections references as connection, per service-type key, on sop_agent nodes only (REQ-INTMGMT-017 · 018)', async () => {
+    const intId = await createIntegration(uniqueName('usage-sop'));
+    const otherIntId = await createIntegration(uniqueName('usage-sop-other'));
+    const workflowId = await insertWorkflow(uniqueName('WF-sop'));
+
+    // 노드 S1: http 키로 대상 통합을 고른 SOP 에이전트 → 'connection'
+    const nodeHttp = await insertNode(
+      workflowId,
+      'sop_agent',
+      'ai',
+      'SOP (http)',
+      {
+        connections: { http: intId },
+      },
+    );
+    // 노드 S2: 첫 키가 아닌 makeshop 키가 대상이다. 키마다 containment 로 찾는지 본다 → 'connection'
+    const nodeMakeshop = await insertNode(
+      workflowId,
+      'sop_agent',
+      'ai',
+      'SOP (makeshop)',
+      { connections: { cafe24: otherIntId, makeshop: intId } },
+    );
+    // 노드 S3: MCP 참조와 연결 참조에 함께 걸리면 'mcp' 가 앞선다(REQ-INTMGMT-018)
+    const nodeMcpFirst = await insertNode(
+      workflowId,
+      'sop_agent',
+      'ai',
+      'SOP (mcp + connection)',
+      {
+        mcpServers: [{ integrationId: intId, enabledTools: [] }],
+        connections: { http: intId },
+      },
+    );
+    // 노드 X: sop_agent 가 아닌 노드의 connections 는 보지 않는다
+    const nodeOtherType = await insertNode(
+      workflowId,
+      'http_request',
+      'integration',
+      'HTTP with stray connections',
+      { connections: { http: intId } },
+    );
+    // 노드 S4: 다른 통합만 고른 SOP 에이전트는 잡히지 않는다
+    const nodeUnrelated = await insertNode(
+      workflowId,
+      'sop_agent',
+      'ai',
+      'SOP (other)',
+      { connections: { http: otherIntId } },
+    );
+
+    // 노드 S5: 서로 다른 키가 같은 통합을 가리켜도 노드는 한 행으로만 나온다
+    const nodeMultiKey = await insertNode(
+      workflowId,
+      'sop_agent',
+      'ai',
+      'SOP (multi key)',
+      { connections: { http: intId, makeshop: intId } },
+    );
+    // 참고: sop_agent 스키마에는 `config.integrationId` 가 없어서 direct + connection 조합은 만들지 않는다.
+
+    const usages = await getUsages(intId);
+    const allNodes = usages.flatMap((w) => w.nodes);
+    const byId = new Map(allNodes.map((n) => [n.id, n]));
+
+    expect(byId.get(nodeMultiKey)?.usageKind).toBe('connection');
+    expect(allNodes.filter((n) => n.id === nodeMultiKey)).toHaveLength(1);
+    expect(byId.get(nodeHttp)?.usageKind).toBe('connection');
+    expect(byId.get(nodeMakeshop)?.usageKind).toBe('connection');
+    expect(byId.get(nodeMcpFirst)?.usageKind).toBe('mcp');
+    expect(byId.has(nodeOtherType)).toBe(false);
+    expect(byId.has(nodeUnrelated)).toBe(false);
+    expect(allNodes).toHaveLength(4);
+  }, 30_000);
+
+  it('H. blocks DELETE with 409 INTEGRATION_IN_USE when only an SOP agent connection reference exists (REQ-INTMGMT-017)', async () => {
+    const intId = await createIntegration(uniqueName('usage-sop-only'));
+    const workflowId = await insertWorkflow(uniqueName('WF-sop-only'));
+    await insertNode(workflowId, 'sop_agent', 'ai', 'SOP only', {
+      connections: { cafe24: intId },
+    });
+
+    const usages = await getUsages(intId);
+    const nodes = usages.flatMap((w) => w.nodes);
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].usageKind).toBe('connection');
+
+    const del = await request(BASE_URL)
+      .delete(`/api/integrations/${intId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Workspace-Id', workspaceId);
+    expect(del.status).toBe(409);
+    expect(del.body.error?.code).toBe('INTEGRATION_IN_USE');
   }, 30_000);
 
   describe('MCP 인증 실패 기록과 조치 필요 알림 (CLE-T-184JJD)', () => {

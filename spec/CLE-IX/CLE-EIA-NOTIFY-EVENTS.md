@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "855fcf915061b8f2e4aee7b36d7b2f689f0af2cb850c06d4c5cdd0eeb64b3e81"
+content_hash: "c810942657747df53ebf8c7168afec2a2bb8f1193e1d0b60b4fce5f578ea772d"
 read_as: "approved_fallback"
-task: "CLE-T-1P8H31"
+task: "CLE-T-CZBP9M"
 source_paths: []
-mirror_sha256: "57a3593c0bfc66d6c9616d0b5d3e69420f4fea93b122b2cdf27f4a1867a0e488"
-etag: "sha256-cce93e8a407cf7bf2a88bef71241a96a17535a3ce263180da441a1e6af5f0915"
+mirror_sha256: "6d12288956712afedbf8c519609af7d8ef44010497d611d3fd19f08c3c08e3f1"
+etag: "sha256-44174040d866311a65930c4d5b2751c9e65b8fbf2715c8b4a5476b089d171b62"
 ---
 ## 개요
 
@@ -126,7 +126,7 @@ etag: "sha256-cce93e8a407cf7bf2a88bef71241a96a17535a3ce263180da441a1e6af5f0915"
 - `expectedCommands` 는 "다음에 보낼 만한" 명령을 알려 주는 권장 힌트다. 서버가 강제하는 대기 표면별 허용 명령과 다를 수 있다. `ai_conversation`·`ai_form_render` 대기 중에는 서버가 네 명령을 모두 받지만(`render_form` 응답을 `submit_form` 으로, 낡은 `button_click` 은 다시 park, [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)), `expectedCommands` 는 그중 권장 명령만 나열한다. 서버 강제 매트릭스는 [큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증) 이 정한다(불일치는 `409 STATE_MISMATCH`). 값은 `interactionType` 으로 정한다. `form` 은 `["submit_form"]`, `buttons` 는 `["click_button"]`, `ai_conversation` 은 `["submit_message", "end_conversation"]` 이고 엔진 내부의 `ai_form_render` 대기도 `ai_conversation` 과 같다. 모르는 값이면 빈 배열이다.
 - 엔진의 SOP 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합친 뒤의 값으로 정하므로 `expectedCommands` 도 `ai_conversation` 과 같다. 카드 응답의 `submit_form` 은 이 목록에 없어도 서버가 받는다([EIA 수신 API — 명령 제출과 에러 「SOP 확인 카드 응답」](CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).
 - `formConfig`·`buttonConfig`·`conversationConfig`·`conversationThread` 의 모양은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 입력 대기 이벤트와 같다. `conversationConfig.messages[].source` 가 없으면 `live` 로 보는 폴백도 그 문서가 정한다. 대화 스레드의 매핑 근거는 [대화 스레드](CLE-IX-THREAD.md) 다.
-- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 `conversationConfig` 에 확인 카드 목록 `pendingConfirmations` 와 선택지 `pendingChoices` 를 함께 싣는다. 모양은 [SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#확인-카드)가 정한다.
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 `conversationConfig` 에 확인 카드 목록 `pendingConfirmations` 와 선택지 `pendingChoices` 를 함께 싣는다. 모양은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)가 정한다.
 - 디버그 전용 필드(`nodeOutput.meta.turnDebug[].llmCalls` 등 원본 LLM 요청·응답)는 필드 이름 기준으로 깊이와 관계없이 빠진다. 입력 대기 `nodeOutput` 의 키 허용 목록과 값 가리기는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다. 이 허용 목록은 `pendingConfirmations` · `pendingChoices` 를 빼지 않고 통과시켜야 한다([응답 자격 증명 마스킹 — 실행 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)).
 
 **실제 필드 이름.** 필드 이름은 채널과 관계없이 같다. 알림 웹훅도 SSE 도 아래 오른쪽 이름을 싣는다. 두 채널의 차이는 둘이다. 알림 웹훅에만 `payload` 래퍼가 있고, 알림 웹훅의 입력 대기에만 `interaction` 블록이 있다. fanout 은 받은 payload 의 필드 이름을 바꾸지 않는다. 입력 대기 알림이면 그 payload 의 복사본에 `interaction` 만 더한다(`notification-fanout.service.ts`). SSE 가 받는 원본 이벤트는 그대로다. 위젯과 SDK 는 어느 채널에서든 오른쪽을 읽는다.

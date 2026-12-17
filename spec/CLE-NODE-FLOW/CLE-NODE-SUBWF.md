@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW"]
 area: "CLE-NODE-FLOW"
 content_hash: "ed57af4d37d7f058d961d4bfbc04fa7bff1081a3c525790bca86f7fa9fde25f9"
 read_as: "approved_fallback"
-task: "CLE-T-GXGSNX"
+task: "CLE-T-WG54QQ"
 source_paths: ["spec/4-nodes/2-flow/1-workflow.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "521192ed8cdf437bdf1ba965a93975638c569e381283a802bc7caca5edfc4865"
-etag: "sha256-ec20940c97de5df5382af82183753547ff34b3ef451391ce9ac10cf39a0b42c7"
+mirror_sha256: "3cb898629f084b5b1804d84abf06935f75806629a81f0dc24c718eaa89028a5d"
+etag: "sha256-d36be52486fa8501cf6e4f83f382e7c35d54fc1386e3fe3b14cc0c52edf361d4"
 ---
 > 구현 상태: 부분 구현(메타 노출 일부 미구현) · 원문: `spec/4-nodes/2-flow/1-workflow.md`, `spec/4-nodes/_product-overview.md` (§5.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
