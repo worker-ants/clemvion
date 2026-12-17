@@ -524,4 +524,11 @@ describe('실제 모델 평가 세계', () => {
     expect(loadSopLiveWorld('golden').now).toEqual(goldenWorld.now);
     expect(() => loadSopLiveWorld('other')).toThrow('시나리오 묶음');
   });
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    '프로토타입 키 %j 는 묶음이 아니다',
+    (name) => {
+      expect(() => loadSopLiveWorld(name)).toThrow('시나리오 묶음');
+    },
+  );
 });

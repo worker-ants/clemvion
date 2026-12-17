@@ -5,11 +5,14 @@
  * `--judge-config-id` · `--compose-config-id` 로 받는다. 모르는 인자나 그 모드에 없는 인자는 오타일 수 있으므로 모델을
  * 부르기 전에 막는다.
  */
-import { SOP_LIVE_SCENARIO_SETS } from './sop-eval-sets';
+import {
+  isSopLiveScenarioSet,
+  SOP_LIVE_DEFAULT_SCENARIO_SET,
+  SOP_LIVE_SCENARIO_SETS,
+  type SopLiveScenarioSet,
+} from './sop-eval-sets';
 
 interface SopEvalModelArgs {
-  /** 시나리오 묶음 이름(`scenarios/<이름>.yaml`) */
-  scenarios: string;
   workspaceId: string;
   /** 판단용(분류 · 추출 · 판정) 모델 설정 */
   judgeConfigId: string;
@@ -19,12 +22,16 @@ interface SopEvalModelArgs {
 
 export interface SopEvalRecordArgs extends SopEvalModelArgs {
   mode: 'record';
+  /** 시나리오 묶음 이름(`scenarios/<이름>.yaml`) */
+  scenarios: string;
   /** 다시 기록할 시나리오. null 이면 전부 */
   only: string[] | null;
 }
 
 export interface SopEvalLiveArgs extends SopEvalModelArgs {
   mode: 'live';
+  /** 시나리오 묶음 이름(`scenarios/<이름>.yaml`). 묶음 목록은 `sop-eval-sets.ts` 가 정본이다 */
+  scenarios: SopLiveScenarioSet;
   /** 시나리오마다 돌릴 횟수 */
   repeat: number;
   /** 통과율 기준(0 ~ 1). 통과율이 이보다 낮으면 리포트를 실패로 표시한다 */
@@ -48,7 +55,7 @@ export const SOP_EVAL_USAGE = [
   '사용법: pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-config-id <uuid>',
   '          [--compose-config-id <uuid>] [--scenarios golden] [--only <id>[,<id>...]]',
   '        pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-config-id <uuid>',
-  '          [--compose-config-id <uuid>] [--scenarios template|golden] [--repeat 3] [--pass-rate 0.95]',
+  `          [--compose-config-id <uuid>] [--scenarios ${SOP_LIVE_SCENARIO_SETS.join('|')}] [--repeat 3] [--pass-rate 0.95]`,
 ].join('\n');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -148,9 +155,9 @@ function onlyIds(only: string | undefined): string[] | null {
   return [...new Set(ids)];
 }
 
-function liveScenarioSet(value: string | undefined): string {
-  if (value === undefined) return 'template';
-  if (!SOP_LIVE_SCENARIO_SETS.includes(value)) {
+function liveScenarioSet(value: string | undefined): SopLiveScenarioSet {
+  if (value === undefined) return SOP_LIVE_DEFAULT_SCENARIO_SET;
+  if (!isSopLiveScenarioSet(value)) {
     throw new SopEvalArgsError(
       `--live 의 --scenarios 는 ${SOP_LIVE_SCENARIO_SETS.join(' · ')} 가운데 하나다: ${value}`,
     );

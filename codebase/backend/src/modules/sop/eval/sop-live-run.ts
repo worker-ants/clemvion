@@ -20,11 +20,24 @@ import {
 import { sopPromptName } from './sop-golden-recording';
 import type { SopGoldenScenario } from './sop-golden-scenario';
 import type { SopEvalWorld } from './sop-eval-shared';
-import { SOP_LIVE_SCENARIO_WORLDS } from './sop-eval-sets';
+import { isSopLiveScenarioSet, type SopLiveScenarioSet } from './sop-eval-sets';
+import { loadSopGoldenWorld } from './sop-golden-world';
+import { loadSopTemplateWorld } from './sop-template-world';
 
-/** 실제 모델 평가 묶음의 픽스처 세계. 묶음 표는 `sop-eval-sets.ts` 가 정본이다 */
+/**
+ * 묶음 이름 → 픽스처 세계 로더. 템플릿 묶음은 템플릿 세계, 골든셋 묶음은 골든셋 세계다. 묶음 이름 목록은
+ * `sop-eval-sets.ts` 가 정본이고, 키 타입이 그 목록이라 목록과 이 표가 어긋나면 컴파일되지 않는다.
+ */
+export const SOP_LIVE_SCENARIO_WORLDS: Readonly<
+  Record<SopLiveScenarioSet, () => SopEvalWorld>
+> = {
+  template: () => loadSopTemplateWorld(),
+  golden: () => loadSopGoldenWorld(),
+};
+
+/** 실제 모델 평가 묶음의 픽스처 세계. 목록에 없는 이름(프로토타입 키 포함)은 던진다 */
 export function loadSopLiveWorld(scenarioSet: string): SopEvalWorld {
-  if (!Object.hasOwn(SOP_LIVE_SCENARIO_WORLDS, scenarioSet)) {
+  if (!isSopLiveScenarioSet(scenarioSet)) {
     throw new Error(`실제 모델 평가에 없는 시나리오 묶음이다: ${scenarioSet}`);
   }
   return SOP_LIVE_SCENARIO_WORLDS[scenarioSet]();
