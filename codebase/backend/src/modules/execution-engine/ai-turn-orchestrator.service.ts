@@ -78,7 +78,7 @@ import {
   withSopConversationPrompts,
   type SopTraceTurnRecord,
 } from './utils/sop-agent-engine';
-import { logSopTraceViolations } from '../sop/metrics/sop-violations';
+import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 
 /**
  * 재개 턴 하나를 저장할 때 함께 할 일. 노드 실행을 저장하는 상태 전이(재대기 · 노드 마감)에 넘긴다.
