@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "e01ab5676bcaf010475742042b77a64a989bf782af7dbe78cc5537c59311dc67"
+content_hash: "684e6927df951cbe7ce6de1c6673f6049a28270250aa0126f9a739f397f5a103"
 read_as: "approved_fallback"
-task: "CLE-T-EGV30Q"
+task: "CLE-T-5XADFF"
 source_paths: []
-mirror_sha256: "3bf748c009b9160e2f81201fe27bc3993bcee470081b4f748e9bc470b34a582e"
-etag: "sha256-374a66e533e1942266ec5bc89394d0b5e3c7715654ef01e4b4a82a55a4f65e57"
+mirror_sha256: "8aa90d6879487762f1dbcad34fa05a857fcc32b51c0c88a18010f01f2be1a4ad"
+etag: "sha256-393c0d6947fae237eb10ed2f70e6cdd96cea2ddf8959861845d3b6cbe861e89a"
 ---
 ## 개요
 
@@ -121,8 +121,8 @@ etag: "sha256-374a66e533e1942266ec5bc89394d0b5e3c7715654ef01e4b4a82a55a4f65e57"
 - `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`extractTriggerData`: 실행 입력에서 트리거 데이터와 `identity` 를 꺼낸다)
 - `codebase/backend/src/modules/execution-engine/expression/expression-resolver.service.ts` (`buildTriggerView`: `$trigger` 뷰 구성 · 헤더 가림 · `identity` 노출)
 - `$trigger`·`$env` 를 넣는 컨텍스트 빌더(`expression-resolver.service.ts`)는 [에디터와 실행 엔진 통합](CLE-WF-EXPR-ENGINE.md#구현-위치) 에 있다.
-- `codebase/backend/src/nodes/core/node-handler.interface.ts` (`SopAgentExecutionContext`: SOP 에이전트 노드 핸들러가 받는 `principal` 필드)
-- `codebase/backend/src/nodes/core/trigger-identity.ts` (`verifiedPrincipalOf`: 실행 입력의 `identity` 로 `principal` 을 만든다. 검증된 HMAC 신원이 아니면 `null`)
+- `codebase/backend/src/nodes/core/node-handler.interface.ts` (`SopAgentExecutionContext`: SOP 에이전트 노드 핸들러가 받는 `principal` · `identity` 필드)
+- `codebase/backend/src/nodes/core/trigger-identity.ts` (`verifiedPrincipalOf`: 실행 입력의 `identity` 로 `principal` 을 만든다. 검증된 HMAC 신원이 아니면 `null`. `triggerIdentityOf`: 실행 입력의 `identity` 를 모양만 확인해 복사한다. 없거나 모양이 다르면 `null`)
 - `codebase/frontend/src/components/editor/expression/expression-constants.ts` (`TRIGGER_VIEW_SCHEMA`: 에디터 자동완성의 `$trigger` 하위 키) · `use-expression-suggestions.ts`
 
 ## Rationale
@@ -133,7 +133,7 @@ etag: "sha256-374a66e533e1942266ec5bc89394d0b5e3c7715654ef01e4b4a82a55a4f65e57"
 
 평가기, 에디터 자동완성, 변수 목록은 이미 `$trigger`·`$env` 를 노출했는데 실행 엔진 컨텍스트 빌더(`ExpressionResolverService.buildExpressionContext`)가 넣지 않았다. 사용자가 입력하면 실행 때 `EXPR_REFERENCE_ERROR` 로 깨지는, "광고했지만 실패하는" 함정이었다. 두 변수를 넣는 계층을 구현해 없앴다.
 
-- **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 어떤 노드 핸들러도 직접 읽지 않고 **`execution-context.service`(넣기)와 `expression-resolver.service`(쓰기)만 접근하는 resolver 전용 파생 출처**이기 때문이다. 핸들러 맥락에 따로 넘기는 한 필드 예외는 [SOP 노드의 principal 은 엔진이 넘긴다](#sop-노드의-principal-은-엔진이-넘긴다) 에 적었다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
+- **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 어떤 노드 핸들러도 직접 읽지 않고 **`execution-context.service`(넣기)와 `expression-resolver.service`(쓰기)만 접근하는 resolver 전용 파생 출처**이기 때문이다. 핸들러 맥락에 따로 넘기는 필드 예외는 [SOP 노드의 principal 은 엔진이 넘긴다](#sop-노드의-principal-은-엔진이-넘긴다) · [SOP 노드의 identity 도 엔진이 넘긴다](#sop-노드의-identity-도-엔진이-넘긴다) 에 적었다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
 - **헤더 가림은 기존 목록을 다시 쓴다**: `$trigger.headers` 의 민감 헤더 가림은 통합 노드가 이미 쓰는 `sanitizeResponseHeaders`(정확 일치와 부분 일치 차단 목록)를 다시 쓴다. 새 가림 목록을 만들지 않아 목록이 서로 어긋나는 것을 막는다.
 - **빈 payload 는 `{}` 로 대신한다**: 수동·스케줄·Background 는 웹훅 요청이 없으므로 `$trigger = {}` 다. `undefined` 자체를 넣으면 평가기가 `EXPR_REFERENCE_ERROR` 를 던지므로 빈 객체를 넣어 `$trigger.body` 가 `undefined` 로 조용히 떨어지게 한다(optional chaining 과 잘 맞는다).
 - **`$env` 는 허용 목록으로 연다(별도 모드 축을 만들지 않음)**: 결정 4A 는 "셀프 호스팅에서만 열기" 를 요구했다. 전역 `DEPLOYMENT_MODE` 축을 새로 만드는 대신 `EXPRESSION_ENV_ALLOWLIST`(배포 운영자만 설정하는 환경 변수)로 이룬다. SaaS 멀티테넌트는 이 값을 비워 `$env={}` 를 유지하고(비밀 노출 없음), 셀프 호스팅 운영자는 비밀이 아닌 키만 적는다. 운영자 단계의 허용이 곧 셀프 호스팅 게이트다(테넌트나 작성자는 환경 변수를 설정할 수 없다. 동작은 [`$env` 절](#env-환경-변수셀프-호스팅-전용-허용-목록)). "설정만으로 배포 방식 전환" 을 가장 작은 표면으로 만족한다. 허용 목록이라 비밀이 자동으로 노출될 위험이 없어 모드 축을 새로 만들어 얻을 이득이 적다.
@@ -153,10 +153,24 @@ etag: "sha256-374a66e533e1942266ec5bc89394d0b5e3c7715654ef01e4b4a82a55a4f65e57"
 
 결정일: 2026-12-04
 
-노드 핸들러가 `triggerData` 를 읽지 않는다는 원칙에 예외가 한 필드 있다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 검증된 고객 ID(principal)로 쓸 수 있는 도구를 정한다. 필드의 정본 문장은 [SOP 에이전트 노드 — 턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다.
+노드 핸들러가 `triggerData` 를 읽지 않는다는 원칙에 예외가 있다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 검증된 고객 ID(principal)로 쓸 수 있는 도구를 정한다. 필드의 정본 문장은 [SOP 에이전트 노드 — 턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다.
 
-- 엔진이 `Execution.inputData` 최상위 `identity` 로 principal 을 만들어 노드 핸들러 맥락의 좁은 필드 하나(`principal`)로 넘긴다. SOP 노드 핸들러는 이 필드를 턴 맥락에 넣고 `$trigger` · `triggerData` 는 읽지 않는다.
+- 엔진이 `Execution.inputData` 최상위 `identity` 로 principal 을 만들어 노드 핸들러 맥락의 좁은 필드 `principal` 로 넘긴다. SOP 노드 핸들러는 이 필드를 턴 맥락에 넣고 `$trigger` · `triggerData` 는 읽지 않는다.
 - 이 필드는 SOP 에이전트 노드 전용 확장 인터페이스 `SopAgentExecutionContext` 에 둔다. 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)가 정한다.
 - 예외로 둔 이유: 이 필드에는 서버가 서명을 검증한 결과와 트리거 설정에서 읽은 회원 ID 출처만 담긴다. 고객이 보낸 요청 원문은 담기지 않으므로 핸들러가 읽는 표면을 최소로 둔다는 경계가 넓어지지 않는다.
 - 기각: 핸들러가 `triggerData` 를 직접 읽는다. 요청 본문과 헤더까지 핸들러에 열리고 `triggerData` 가 resolver 전용 출처라는 경계가 무너진다.
 - 2026-12-04: principal 에 트리거 설정에서 읽은 회원 ID 출처가 더해져 예외로 둔 이유의 문장을 고쳤다.
+- 2026-12-17: 같은 길로 `identity` 도 넘기게 되어 예외가 두 필드가 됐다. 「한 필드」라고 적은 문장을 고쳤고 근거는 아래 절에 있다.
+
+### SOP 노드의 identity 도 엔진이 넘긴다
+
+결정일: 2026-12-17
+
+SOP 추적의 `turn_start` 는 트리거가 넘긴 `identity` 를 바꾸지 않고 싣는다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)). 1단계 기준 「서명 검증을 거치지 않은 principal 0건」은 이 값과 runner 가 쓴 principal 을 대조해 센다. 엔진이 principal 만 넘기던 동안 이 값은 늘 null 이었고 서명 검증을 거친 고객의 턴도 모두 위반으로 셌다(NERV Task `CLE-T-5XADFF`).
+
+- 엔진이 `Execution.inputData` 최상위 `identity` 를 바꾸지 않고 SOP 노드 핸들러 맥락의 `identity` 필드로도 넘긴다. 검증에 실패한 값도 그대로 넘기고 없으면 `null` 이다. 핸들러는 이 값을 턴 맥락에 넣기만 하고 runner 는 추적에만 싣는다. 권한 판단은 여전히 principal 로만 한다.
+- 예외로 둔 이유는 principal 과 같다. 이 값은 서버가 검증 결과로만 채우고 실패하면 `userId` 도 `null` 이라([트리거 출력 identity](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)) 고객이 보낸 원문이 담기지 않는다. 검증에 실패한 결과도 담으므로 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md) 규칙 3 은 이 갈래를 「서버의 검증 결과로 채우는 필드」로 적는다.
+- 재개 체크포인트에는 넣지 않고 재개할 때마다 실행 입력에서 다시 읽는다. principal 과 같은 이유다([값 출처와 검증](../CLE-SOP/CLE-SOP-TURN-VALID.md#principal-은-턴-맥락으로만-받는다)).
+- 기각: 핸들러가 principal 에서 `identity` 를 다시 만드는 안. 트리거가 넘긴 값이 아니라서 대조가 늘 맞고 기준이 아무것도 세지 못한다.
+- 기각: 위반 판정이 principal 만 보게 바꾸는 안. 서명 검증을 거쳤는지 확인할 근거가 추적에서 사라진다.
+- 기각: 핸들러가 `triggerData` 에서 `identity` 를 읽는 안. 위 절에서 기각한 길과 같다.

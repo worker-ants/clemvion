@@ -89,6 +89,25 @@ export function isTriggerIdentity(value: unknown): value is TriggerIdentity {
 }
 
 /**
+ * 실행 입력의 최상위 `identity` 를 모양만 확인해 복사한다. {@link isTriggerIdentity} 를 통과하지 못하면 `null` 이다.
+ * 검증 성공 · 실패를 가리지 않고 규격 키(`userId` · `verified` · `method` · `source`, 실패면 `reason`)를 값 그대로
+ * 옮기고 다른 키는 옮기지 않는다. 엔진이 SOP 에이전트 노드 핸들러 맥락의 `identity` 필드로 넘길 때 쓴다. runner 는 이
+ * 값을 `turn_start` 추적에만 싣고 권한 판단에는 쓰지 않는다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
+ */
+export function triggerIdentityOf(identity: unknown): TriggerIdentity | null {
+  if (!isTriggerIdentity(identity)) return null;
+  return {
+    userId: identity.userId,
+    verified: identity.verified,
+    method: identity.method,
+    source: identity.source
+      ? { service: identity.source.service, mallId: identity.source.mallId }
+      : null,
+    ...(identity.reason !== undefined ? { reason: identity.reason } : {}),
+  };
+}
+
+/**
  * 검증된 고객. 엔진이 SOP 에이전트 노드 핸들러 맥락의 `principal` 필드로 넘긴다
  * ([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
  */

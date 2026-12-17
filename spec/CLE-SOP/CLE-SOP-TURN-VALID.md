@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "b6614079824c6c2ed011a0964b7aa9acbed9e02d0ea873e7295c07bcac7342ca"
-read_as: "approved"
-task: null
+content_hash: "c914e479a67018b15f513a4ac0c6658b9d44d54e1c8739722f467db4193494ff"
+read_as: "approved_fallback"
+task: "CLE-T-5XADFF"
 source_paths: []
-mirror_sha256: "e5e4d51341a173774d0fd06f4008f87adcefd09c7396472cbfc73500882387f1"
-etag: "sha256-d08481e1d1d711c2efd9eb1a0062de6e7dcf4514951fece538cb9c5c35ac2a0a"
+mirror_sha256: "d5adc60927514174d7a5363fd1d584b7857f4470bd9c064e0afa3eec16ae801c"
+etag: "sha256-d49dd45bf9f579c8b6bed0e05e0bebf47a8feb3f5323a5aef4df6abc3d9e5e13"
 ---
 ## 개요
 
@@ -220,9 +220,10 @@ etag: "sha256-d08481e1d1d711c2efd9eb1a0062de6e7dcf4514951fece538cb9c5c35ac2a0a"
 결정일: 2026-12-03
 
 - principal 은 서버가 검증한 값이어야 한다. 체크포인트에 넣으면 상태 형식이 바뀌거나 재처리될 때 검증을 거치지 않은 값이 끼어들 여지가 생긴다.
-- 엔진이 검증된 `identity` 에서 만든 값을 노드가 턴마다 턴 맥락으로 넘기면 검증 경로가 하나로 남는다. 노드가 트리거 데이터를 직접 읽지 않으므로 고객이 보낸 원문이 principal 로 들어갈 길도 없다. 핸들러가 트리거 데이터를 읽지 않는 원칙에서 이 한 필드만 엔진이 따로 넘기는 예외다([표현식 변수 「Rationale」](../CLE-WF/CLE-WF-EXPR-VARS.md#rationale)).
+- 엔진이 검증된 `identity` 에서 만든 값을 노드가 턴마다 턴 맥락으로 넘기면 검증 경로가 하나로 남는다. 노드가 트리거 데이터를 직접 읽지 않으므로 고객이 보낸 원문이 principal 로 들어갈 길도 없다. 핸들러가 트리거 데이터를 읽지 않는 원칙에서 엔진이 따로 넘기는 예외다([표현식 변수 「Rationale」](../CLE-WF/CLE-WF-EXPR-VARS.md#rationale)).
 - 기각: 첫 턴의 principal 을 상태에 저장해 다음 턴부터 쓰는 안.
 - 기각: 노드 핸들러가 트리거 데이터에서 `identity` 를 직접 읽는 안. 핸들러가 트리거 데이터를 읽지 않는 원칙이 깨지고 검증하지 않은 필드를 읽을 길이 열린다.
+- 2026-12-17: 엔진이 추적용 `identity` 도 같은 길로 넘기게 되어 둘째 항목의 「이 한 필드만」을 지웠다. 그 값은 추적에만 싣고 principal 을 만들거나 바꾸지 않는다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)).
 
 ### 조회 입력의 principal 값은 `userId` 하나다
 
