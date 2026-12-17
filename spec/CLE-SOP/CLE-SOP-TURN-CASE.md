@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "d3d2d29a960098cb7eab4af17d86731ca6250b5755c31e4a4924fdbd1982cd5c"
-read_as: "approved"
-task: null
+content_hash: "946d68309e027f5797014cd7553cdb68d7534aa8e50c546171a23c2b0c5b251f"
+read_as: "approved_fallback"
+task: "CLE-T-CMBNHW"
 source_paths: []
-mirror_sha256: "fa4a2ab6f9fc7aed6f7ae1e13c2afd823dba881515efec9893c1a1141e0c4752"
-etag: "sha256-244ea7bb550043da8cb6dfb6b8a2ffab95ba366fd7437f803a51fc17c6459f8e"
+mirror_sha256: "90f50854a6572f4e02f980259499d2d67f2703c73226791684425c8b645d5f9f"
+etag: "sha256-b2efc9996f7c29966594f64a45f1c93e19fc5e479bc52524200b5063abc7cd31"
 ---
 ## 개요
 
@@ -261,6 +261,17 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 - 이행한 요청 건과 해당한 경우를 추적에 남긴다.
 - 옛 카드에 대한 응답이 나중에 오면 승인 버전이 맞지 않으므로 실행하지 않는다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)).
 - 쓸 수 있는 승인 버전이 하나도 없으면 턴을 돌리지 않는다. 노드가 `error` 로 끝낸다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopCase` · `SopCaseStatus` · `SopLock`(요청 건 모양과 상태, 잠금)
+- `codebase/backend/src/modules/sop/runner/sop-case-state.ts` `isLive` · `isInProgress` · `isSelecting` · `setStatus`(상태 판정과 전이)
+- `codebase/backend/src/modules/sop/runner/sop-select.ts` `routeMessage` · `openCase` · `promotePending`(한 메시지의 여러 요청, 대기열과 올리기), `selectProcedure` · `answerChoice`(절차 선택과 선택지), `transitionKind` · `enterProcedure`(이동과 재진입)
+- `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `collectCandidates` · `narrowBySimilarity`(후보 절차 검색과 추리기)
+- `codebase/backend/src/modules/sop/runner/sop-condition.ts` `evaluateSopCondition`(조건식 변수)
+- `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopTurnRuntime.nextCaseId`(요청 건 ID) · `acquireLock` · `releaseLocks`(잠금), 이동 · 재진입 수 세기
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `terminalStage`(종료 판단), `lockKeyFor`(잠금 키), 보류 action ID
+- `codebase/backend/src/modules/sop/runner/sop-migrate.ts` `migrateCases`(승인 버전 이행)
 
 ## Rationale
 

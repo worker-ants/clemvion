@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "c914e479a67018b15f513a4ac0c6658b9d44d54e1c8739722f467db4193494ff"
+content_hash: "715dc254bd8ae23050a87f475f2d723e9d0cecdcff507b69c1a9f8b061101d84"
 read_as: "approved_fallback"
-task: "CLE-T-5XADFF"
+task: "CLE-T-CMBNHW"
 source_paths: []
-mirror_sha256: "d5adc60927514174d7a5363fd1d584b7857f4470bd9c064e0afa3eec16ae801c"
-etag: "sha256-d49dd45bf9f579c8b6bed0e05e0bebf47a8feb3f5323a5aef4df6abc3d9e5e13"
+mirror_sha256: "0226770e2c7acd51b9834696a9ea2c41d940ce0bff84841b60b43c039a2494e4"
+etag: "sha256-64516f6b641290646788555fada7d5221e24f265161a1dff7ec037abe3addeb5"
 ---
 ## 개요
 
@@ -185,6 +185,14 @@ etag: "sha256-d49dd45bf9f579c8b6bed0e05e0bebf47a8feb3f5323a5aef4df6abc3d9e5e13"
 - 내부용 값은 값 획득 추적(`acquire`)의 값과 고객에게 보이는 [확인 카드](CLE-SOP-TURN-HITL.md#내용)에 넣지 않는다. 보류 action 에는 남기고 실행은 그 값으로 한다. 실행 인자를 싣는 `tool_call` · `handoff` 추적에는 내부용 값도 그대로 실린다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)).
 - 실행기 결과의 `owner` · `calls` 는 추적에만 쓴다. LLM 입력과 응답 작성 재료에 넣지 않는다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
 - 시스템 식별자는 위 「근거 확인」 규칙대로 뺀다.
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopValueSource` · `STRICT_VALUE_SOURCES`(값 출처 태그)
+- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(값 획득, 함께 묻기, 목록에서 고르기, 근거 확인, 되묻기 한도, 참조값 확인) · `buildArgs`(조회 입력의 `$principal.userId`)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema` · `acceptsSource` · `isDerivableFromSpan`(스키마 계층, 출처 허용, 근거 확인), `llmCaseValue` · `llmActionParams` · `visibleReferencedValues`(LLM 에 넘기는 데이터)
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(action 직전의 의미 검증)
+- `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `procedureAccess`(principal 이 없을 때 고를 수 있는 절차)
 
 ## Rationale
 
