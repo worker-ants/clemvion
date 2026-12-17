@@ -198,25 +198,12 @@ export class SopProductMetricsAccumulator {
   }
 
   finish(usage: ReadonlyMap<string, SopNodeExecutionUsage>): SopProductMetrics {
-    let totalUsd = 0;
-    let llmCalls = 0;
-    let nullCostRows = 0;
-    for (const nodes of this.conversationNodes.values()) {
-      for (const id of nodes) {
-        const row = usage.get(id);
-        if (!row) continue;
-        totalUsd += row.costUsd;
-        llmCalls += row.calls;
-        nullCostRows += row.nullCostRows;
-      }
-    }
-    const conversations = this.conversationNodes.size;
     const tools = [...this.tools.values()].sort(compareTools);
 
     return {
       metricsVersion: SOP_PRODUCT_METRICS_VERSION,
       counts: {
-        conversations,
+        conversations: this.conversationNodes.size,
         endedConversations: this.ended,
         turns: this.turns,
         messageTurns: this.messageTurns,
@@ -238,57 +225,60 @@ export class SopProductMetricsAccumulator {
           ended: this.ended,
           rate: ratio(this.completed, this.ended),
         },
-        handoffByReason: [...this.handoffs.entries()]
-          .sort(([a], [b]) => compareNullableText(a, b))
-          .map(([reason, count]) => ({
-            reason,
-            conversations: count,
-            rate: ratio(count, this.ended),
-          })),
+        handoffByReason: this.handoffByReason(),
         outOfScope: {
           unmatchedConceptTurns: this.unmatchedConceptTurns,
           messageTurns: this.messageTurns,
           rate: ratio(this.unmatchedConceptTurns, this.messageTurns),
         },
-        toolCallFailure: tools.map((tool) => ({
-          contractId: tool.contractId,
-          operation: tool.operation,
-          calls: tool.calls,
-          failed: tool.failed,
-          rate: ratio(tool.failed, tool.calls),
-          byErrorClass: Object.fromEntries(
-            [...tool.byErrorClass.entries()].sort(([a], [b]) =>
-              a.localeCompare(b),
-            ),
-          ),
-        })),
-        toolCallLatency: tools.map((tool) => ({
-          contractId: tool.contractId,
-          operation: tool.operation,
-          samples: tool.durations.length,
-          p95Ms: percentile95(tool.durations),
-        })),
+        toolCallFailure: tools.map(toolFailureRow),
+        toolCallLatency: tools.map(toolLatencyRow),
         aiComposedArgs: {
           composed: this.composedArgs,
           total: this.totalArgs,
           rate: ratio(this.composedArgs, this.totalArgs),
         },
-        costPerConversation: {
-          conversations,
-          totalUsd: round(totalUsd),
-          averageUsd:
-            conversations === 0 ? null : round(totalUsd / conversations),
-          llmCalls,
-          nullCostRows,
-        },
+        costPerConversation: this.costPerConversation(usage),
       },
-      violations: {
-        counts: { ...this.violationCounts },
-        items: [...this.violationItems],
-        itemsTruncated:
-          this.violationItems.length <
-          Object.values(this.violationCounts).reduce((a, b) => a + b, 0),
-      },
+      violations: this.violationSummary(),
+    };
+  }
+
+  private handoffByReason(): SopProductMetrics['metrics']['handoffByReason'] {
+    return [...this.handoffs.entries()]
+      .sort(([a], [b]) => compareNullableText(a, b))
+      .map(([reason, count]) => ({
+        reason,
+        conversations: count,
+        rate: ratio(count, this.ended),
+      }));
+  }
+
+  /** 기간에 든 대화의 노드 실행 사용량을 더해 대화당 비용을 낸다. 노드 실행은 대화 하나에만 속한다. */
+  private costPerConversation(
+    usage: ReadonlyMap<string, SopNodeExecutionUsage>,
+  ): SopProductMetrics['metrics']['costPerConversation'] {
+    const conversations = this.conversationNodes.size;
+    const total = sumUsage(this.nodeExecutionIds(), usage);
+    return {
+      conversations,
+      totalUsd: round(total.costUsd),
+      averageUsd:
+        conversations === 0 ? null : round(total.costUsd / conversations),
+      llmCalls: total.calls,
+      nullCostRows: total.nullCostRows,
+    };
+  }
+
+  private violationSummary(): SopProductMetrics['violations'] {
+    const total = Object.values(this.violationCounts).reduce(
+      (a, b) => a + b,
+      0,
+    );
+    return {
+      counts: { ...this.violationCounts },
+      items: [...this.violationItems],
+      itemsTruncated: this.violationItems.length < total,
     };
   }
 
@@ -422,6 +412,48 @@ export class SopProductMetricsAccumulator {
       this.handoffs.set(reason, (this.handoffs.get(reason) ?? 0) + 1);
     }
   }
+}
+
+/** 노드 실행 id 마다 사용량을 더한다. 사용량 행이 없는 노드 실행은 건너뛴다. */
+function sumUsage(
+  nodeExecutionIds: readonly string[],
+  usage: ReadonlyMap<string, SopNodeExecutionUsage>,
+): SopNodeExecutionUsage {
+  const total: SopNodeExecutionUsage = {
+    calls: 0,
+    nullCostRows: 0,
+    costUsd: 0,
+  };
+  for (const id of nodeExecutionIds) {
+    const row = usage.get(id);
+    if (!row) continue;
+    total.costUsd += row.costUsd;
+    total.calls += row.calls;
+    total.nullCostRows += row.nullCostRows;
+  }
+  return total;
+}
+
+function toolFailureRow(tool: ToolStats): SopToolCallFailureRow {
+  return {
+    contractId: tool.contractId,
+    operation: tool.operation,
+    calls: tool.calls,
+    failed: tool.failed,
+    rate: ratio(tool.failed, tool.calls),
+    byErrorClass: Object.fromEntries(
+      [...tool.byErrorClass.entries()].sort(([a], [b]) => a.localeCompare(b)),
+    ),
+  };
+}
+
+function toolLatencyRow(tool: ToolStats): SopToolCallLatencyRow {
+  return {
+    contractId: tool.contractId,
+    operation: tool.operation,
+    samples: tool.durations.length,
+    p95Ms: percentile95(tool.durations),
+  };
 }
 
 function ratio(numerator: number, denominator: number): number | null {
