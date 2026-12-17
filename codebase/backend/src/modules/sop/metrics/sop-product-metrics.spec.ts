@@ -5,6 +5,16 @@ import {
   type SopNodeExecutionUsage,
 } from './sop-product-metrics';
 import { SOP_GOLDEN_METRICS_VERSION } from '../eval/sop-golden-harness';
+import { findSopStage1Violations } from './sop-violations';
+
+// 판정은 실물 그대로 쓴다. `jest.fn` 으로 감싸기만 해 한 테스트에서만 그 턴에 없는 이벤트 id 를 돌려준다.
+jest.mock('./sop-violations', () => {
+  const actual = jest.requireActual('./sop-violations');
+  return {
+    ...actual,
+    findSopStage1Violations: jest.fn(actual.findSopStage1Violations),
+  };
+});
 
 /** 근거: NERV `CLE-SOP-EVAL` 「제품 지표」 표와 공통 규칙. */
 
@@ -563,6 +573,19 @@ describe('SopProductMetricsAccumulator', () => {
       expect(report.violations.counts.unconfirmed_state_change).toBe(205);
       expect(report.violations.items).toHaveLength(200);
       expect(report.violations.itemsTruncated).toBe(true);
+    });
+
+    it('판정이 그 턴에 없는 이벤트 id 를 돌려주면 실행 id 가 빈 항목을 싣지 않고 에러를 던진다', () => {
+      const a = conversation('s1').turn(1).call(1, { effect: 'update' });
+      jest
+        .mocked(findSopStage1Violations)
+        .mockReturnValueOnce([
+          { kind: 'unconfirmed_state_change', eventId: 'missing' },
+        ]);
+
+      expect(() => accumulate([a.rows])).toThrow(
+        'SOP violation event not found in turn: eventId=missing',
+      );
     });
   });
 });

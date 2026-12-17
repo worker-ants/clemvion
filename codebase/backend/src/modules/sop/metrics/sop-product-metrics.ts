@@ -318,7 +318,17 @@ export class SopProductMetricsAccumulator {
     if (outOfScope) this.unmatchedConceptTurns++;
   }
 
-  /** 기간에 든 턴 하나의 1단계 위반을 종류별로 세고 항목은 한도까지만 싣는다. */
+  /**
+   * 기간에 든 턴 하나의 1단계 위반을 종류별로 세고 항목은 한도까지만 싣는다.
+   *
+   * 항목의 실행 · 노드 실행 id 는 판정이 돌려준 이벤트 id 로 그 턴의 이벤트에서 찾는다. id 가 같은 이벤트가 여럿이면
+   * 첫 이벤트를 쓴다. 추적 이벤트 id 는 `sop_trace_event` 의 기본 키라 실제로는 겹치지 않는다.
+   *
+   * 판정은 넘긴 이벤트의 id 만 돌려주므로 이벤트를 못 찾는 경우는 판정 함수의 계약이 깨졌을 때뿐이다. 그때는
+   * 실행 id 가 빈 항목을 싣지 않고 에러를 던진다. 빈 id 항목은 어느 실행의 위반인지 알 수 없어 리포트를 믿을 수
+   * 없게 만든다. 이 계산기는 `report:sop-metrics` 만 쓰므로 리포트가 종료 코드 1 로 끝난다. 실행 엔진의 위반
+   * 로그(`sop-violation-log`)는 이 계산기를 쓰지 않아 영향이 없다.
+   */
   private collectViolations(turnEvents: readonly SopMetricsEventRow[]): void {
     const violations = findSopStage1Violations(turnEvents);
     if (violations.length === 0) return;
