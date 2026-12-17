@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "206e23099e45a68d661c81ce44c430423b2dbf587fa96bb387b1f078ec951d57"
-read_as: "approved"
-task: null
+content_hash: "94ca93157ed9dce9198905f3061514cb1a1db795af62b56c3eb565bc42941e73"
+read_as: "approved_fallback"
+task: "CLE-T-WNGVST"
 source_paths: []
-mirror_sha256: "d4cff704a90ce9fc5914fd446166625deeaaf944d5e3df978e95440a2b8161f4"
-etag: "sha256-c33744a44aafa71d9b7e25c356f55c20fa338e9e98e3dbca37b23b88b5bd5c68"
+mirror_sha256: "c54051d0a959dc05952bf0a04685adda02c5b177953b523cc1190d9b637a81f8"
+etag: "sha256-67d84940de6e4d3f7229479c06df9550f32e6ba6421e72582e728a88350ed9ae"
 ---
-> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지는 채팅 채널만 구현)
+> 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지(서버 대기 · 외부 경로 합치기 · 편집기 · 웹채팅 · 채팅 채널) 구현)
 
 ## 개요
 
@@ -161,14 +161,14 @@ flowchart TD
 
 ### 확인 카드와 선택지
 
-- REQ-SOPNODE-028 WHEN 턴 결과가 확인 대기이면 THE SYSTEM SHALL 대기 표면 `sop_confirmation` 으로 입력 대기에 들어가고 카드를 보여 준 요청 건마다 카드 내용을 `conversationConfig.pendingConfirmations` 에 싣는다 (미구현)
-- REQ-SOPNODE-029 WHILE 확인 카드를 기다리는 동안 THE SYSTEM SHALL 메시지 입력을 막지 않고 고객 메시지도 턴으로 처리한다 (미구현)
-- REQ-SOPNODE-030 WHEN 확인 카드 응답이 오면 THE SYSTEM SHALL `execution.submit_form` 의 `formData` 에서 `decision`(`confirm` · `cancel` · `modify`) · 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) · 고친 값(`changes`)을 받아 턴 처리에 넘기고 형식이 맞지 않으면 받지 않는다 (미구현)
+- REQ-SOPNODE-028 WHEN 턴 결과가 확인 대기이면 THE SYSTEM SHALL 대기 표면 `sop_confirmation` 으로 입력 대기에 들어가고 카드를 보여 준 요청 건마다 카드 내용을 `conversationConfig.pendingConfirmations` 에 싣는다
+- REQ-SOPNODE-029 WHILE 확인 카드를 기다리는 동안 THE SYSTEM SHALL 메시지 입력을 막지 않고 고객 메시지도 턴으로 처리한다
+- REQ-SOPNODE-030 WHEN 확인 카드 응답이 오면 THE SYSTEM SHALL `execution.submit_form` 의 `formData` 에서 `decision`(`confirm` · `cancel` · `modify`) · 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) · 고친 값(`changes`)을 받아 턴 처리에 넘기고 형식이 맞지 않으면 받지 않는다
 - REQ-SOPNODE-031 IF 보류 중인 확인 카드가 없을 때 확인 카드 응답이 오면 THE SYSTEM SHALL 턴을 돌리지 않고 지금 대기를 그대로 둔다
-- REQ-SOPNODE-032 WHEN 확인 카드 대기를 EIA 상태 조회 · SSE · 알림 웹훅으로 내보내면 THE SYSTEM SHALL 대기 표면을 `ai_conversation` 으로 합치고 카드를 `pendingConfirmations` 로 함께 싣는다 (미구현)
+- REQ-SOPNODE-032 WHEN 확인 카드 대기를 EIA 상태 조회 · SSE · 알림 웹훅으로 내보내면 THE SYSTEM SHALL 대기 표면을 `ai_conversation` 으로 합치고 카드를 `pendingConfirmations` 로 함께 싣는다
 - REQ-SOPNODE-033 WHEN 버튼을 보낼 수 있는 채팅 채널이 확인 카드 대기를 받으면 THE SYSTEM SHALL 카드 내용과 확정 · 취소 버튼을 보내고 누른 버튼을 확인 카드 응답으로 바꿔 보낸다
-- REQ-SOPNODE-034 WHEN 고객이 확인 카드나 선택지 버튼으로 답하면 THE SYSTEM SHALL 고른 버튼의 문구를 `ai_user` 항목으로 대화 스레드에 남긴다 (미구현)
-- REQ-SOPNODE-035 WHEN 턴 결과가 선택 대기이면 THE SYSTEM SHALL 선택지를 `conversationConfig.pendingChoices` 에 실어 버튼으로 보이고 고객 메시지가 보여 준 선택지 문구 하나와 같으면 그 메시지를 구조화된 고르기 응답으로 넘긴다 (미구현)
+- REQ-SOPNODE-034 WHEN 고객이 확인 카드나 선택지 버튼으로 답하면 THE SYSTEM SHALL 고른 버튼의 문구를 `ai_user` 항목으로 대화 스레드에 남긴다
+- REQ-SOPNODE-035 WHEN 턴 결과가 선택 대기이면 THE SYSTEM SHALL 선택지를 `conversationConfig.pendingChoices` 에 실어 버튼으로 보이고 고객 메시지가 보여 준 선택지 문구 하나와 같으면 그 메시지를 구조화된 고르기 응답으로 넘긴다
 
 ### 출력과 절차 추적
 
@@ -189,7 +189,8 @@ flowchart TD
 | --- | --- | --- |
 | 이 문서 | 범위, 흐름, 등록, 고객 식별, 턴 결과와 포트, 처리 넘김 표기 | REQ-SOPNODE-001 ~ 003 |
 | [설정과 포트](CLE-NODE-SOP-CONFIG.md) | 설정 필드, 저장 · 그래프 경고 검증, 1단계 연결의 제약, 통합 참조, 설정 화면, 포트, 캔버스 요약 | REQ-SOPNODE-004 ~ 012, 043 |
-| [실행과 확인 카드](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록, 확인 카드 · 선택지 대기와 표면별 응답 경로 | REQ-SOPNODE-013 ~ 035, 042 |
+| [실행과 확인 카드](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록 | REQ-SOPNODE-013 ~ 027, 042 |
+| [확인 카드와 선택지](CLE-NODE-SOP-CARD.md) | 확인 카드의 대기 출력과 응답, 표면별 표시와 응답, 선택지 | REQ-SOPNODE-028 ~ 035 |
 | [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md) | 출력 케이스, `output.result` 구조, 처리 넘김 출력, AI 노드 공통과 다른 점, 종료 사유 도메인, LLM 호출 기록, 「절차 추적」 탭 | REQ-SOPNODE-036 ~ 041 |
 
 ## 미결 사항
@@ -197,8 +198,7 @@ flowchart TD
 - **서브 워크플로우 안의 노드**: 바깥 실행의 `identity` 를 이어받을지 정하지 않았다. 정하기 전까지 그 노드의 실행 입력에 `identity` 가 없으면 엔진이 principal 을 넘기지 않고 검증된 고객이 없는 것으로 본다.
 - **편집기 시험 실행의 고객**: 수동 실행에는 `identity` 가 없어 소유자 확인이 필요한 도구를 시험할 수 없다. 방법은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 - **대화 도중 바뀐 승인 버전의 연결**: 새 승인 버전이 연결이 없는 서비스 유형을 쓰면 1단계는 그 턴을 `SOP_CONNECTION_MISSING` 으로 끝낸다. 절차집 승인 검증에서 이런 노드를 미리 알릴지 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)과 정한다.
-- **버튼을 보낼 수 없는 채널**: 텍스트 답은 확정이 아니다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)). 그런 채널에서는 상태를 바꾸는 절차를 끝낼 수 없다. 저장할 때 경고할지 정한다.
-- **채팅 채널의 수정 응답**: 1단계 채팅 채널 카드에는 수정 버튼이 없다. 값을 고치는 네이티브 폼을 쓸지 정한다.
+- **확인 카드와 선택지**: 버튼을 보낼 수 없는 채널, 채팅 채널의 수정 응답, 위젯 안의 말투 섞임은 [확인 카드와 선택지 「미결 사항」](CLE-NODE-SOP-CARD.md#미결-사항)에 있다.
 - **부제 문체**: 부제는 합쇼체로 정했다. 화면 문구 규칙([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md))의 해요체와 맞출지 사람이 정한다.
 - **한도 범위**: 1~50 · 0~200 · 5~120초는 제안값이다. 0단계 턴 지연 측정 뒤 다시 본다.
 
@@ -207,7 +207,8 @@ flowchart TD
 - `codebase/backend/src/nodes/ai/sop-agent/`
   - `sop-agent.schema.ts` 설정 스키마, 노드 경고 `sop_agent:no-procedure-book`, 출력 포트, 캔버스 요약
   - `sop-agent.component.ts` · `index.ts` 노드 컴포넌트
-  - `sop-agent.handler.ts` `SopAgentHandler` 설정 검증, 첫 진입 확인, 턴 실행, 대기 · 포트 결정, 대화 종료(`user_ended`). 재개 턴 에러는 고정 안내 · 에러 블록 · `error` 추적 · `node_end(error)` · `_retryState` 를 실은 에러 출력을 턴 에러에 붙여 던진다. 노드 취소 신호가 끊긴 뒤 멈춘 턴은 `AbortError` 로 던진다(`rethrowIfNodeCancelled`). 확인 카드 · 선택지 대기(`awaiting_confirm` · `awaiting_choice`)도 `ai_conversation` 으로 기다린다 (미구현)
+  - `sop-agent.handler.ts` `SopAgentHandler` 설정 검증, 첫 진입 확인, 턴 실행, 대기 · 포트 결정, 대화 종료(`user_ended`). 재개 턴 에러는 고정 안내 · 에러 블록 · `error` 추적 · `node_end(error)` · `_retryState` 를 실은 에러 출력을 턴 에러에 붙여 던진다. 노드 취소 신호가 끊긴 뒤 멈춘 턴은 `AbortError` 로 던진다(`rethrowIfNodeCancelled`)
+  - `sop-agent-prompts.ts` 턴 결과의 확인 카드 · 선택지를 대기 출력으로 바꾼다. `sop-agent-card-response.ts` 확인 카드 응답의 형식 검증
   - `sop-agent-output.ts` 출력 빌더(`output.result` · `meta` · 설정 에코). 요청 건 `actions[]`(`callId` 는 runner 의 `sopToolCallId`)와 처리 넘김 `pendingAction.api` 를 채운다
   - `sop-agent-trace.ts` 턴 추적 저장 행을 핸들러 결과에 싣는 `attachTraceRows`, `node_end` 를 남기는 `recordNodeEnd`, runner 예외 · 대화 종료 에러의 `error` 이벤트를 남기는 `recordTurnError`, 턴 이벤트의 승인 버전 `turnBookVersion`
   - `sop-agent-state.ts` 설정 읽기와 기본값, runner 상태의 대화 · 노드 위치
@@ -225,13 +226,9 @@ flowchart TD
   - `utils/sop-agent-engine.ts` principal 채우기 `sopEntryContextFields`, 재시도 재구성 `prepareSopResumeState`, 체크포인트 필드 선별 `sopCheckpointFieldsOf`, 추적 저장 행을 트랜잭션 쓰기로 바꾸는 `sopTraceWriteOf`. `utils/resume-state.schema.ts` 체크포인트 허용 목록 `sopCheckpointShape`
   - `ai-turn-orchestrator.service.ts` 종료 턴 답 본문 `finalReplyText`, 턴 기록을 재대기 · 노드 마감 저장과 같은 트랜잭션에 쓰기, 커밋 뒤 응답 이벤트. 재개 턴 에러 마감(`handleAiTurnError` 가 준비된 에러 출력을 쓰고 `finalizeAiNode` 가 추적을 실패 마감 트랜잭션에 쓰고 커밋 뒤에 고정 안내 `execution.ai_message`, 추적 `execution.sop_trace`, 이어서 `execution.node.failed` 를 보낸다). 커밋 뒤 응답 → 추적 순서 발행은 `emitReplyThenTrace` 가 한다
   - `engine-driver.interface.ts` 같은 트랜잭션 쓰기 계약 `LinkedTransactionWrite`
-  - 대기 표면 `sop_confirmation`, park registry (미구현)
-- `codebase/backend/src/modules/external-interaction/` 외부 경로의 대기 표면 합치기 (미구현)
-- `codebase/backend/src/modules/chat-channel/shared/sop-card.ts` 확인 카드 · 선택지 버튼
+- 확인 카드와 선택지의 엔진 · 외부 경로 · 채팅 채널 · 편집기 · 웹채팅 코드는 [확인 카드와 선택지 「구현 위치」](CLE-NODE-SOP-CARD.md#구현-위치)에 있다
 - `codebase/packages/ai-end-reason/` `SopAgentEndReason`
-- `codebase/frontend/src/lib/stores/execution-store.ts` 대기 표면, 확인 카드 (미구현)
 - `codebase/frontend/src/components/editor/run-results/sop-trace/` 「절차 추적」 탭, `codebase/frontend/src/lib/stores/sop-trace-store.ts` 추적 이벤트, `codebase/frontend/src/lib/api/sop-trace.ts` 조회
-- `codebase/channel-web-chat/` 확인 카드 · 선택지 버튼 (미구현)
 - `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨 · 노드 경고 문구 · 그래프 경고 네 종의 한국어 문구(`GRAPH_WARNING_KO`)
 - `codebase/frontend/src/components/editor/palette/sop-agent-palette-help.tsx` · `palette-help-registry.ts` · `node-palette.tsx` 팔레트 도움말
 - 설정 화면은 수작업 폼 트랙이고 경로는 [트랙 배정 현황](../CLE-WF/CLE-WF-NODEPANEL-AUTOFORM.md#트랙-배정-현황)이 모은다. 절차집 목록은 `codebase/frontend/src/lib/api/procedure-books.ts` 로 읽는다

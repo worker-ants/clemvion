@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
 content_hash: "164a35e3948c847f850f48a01ea0104828e7b9a7aafc11e21d1c21215c13b39e"
 read_as: "approved_fallback"
-task: "CLE-T-5XADFF"
+task: "CLE-T-T632E3"
 source_paths: []
-mirror_sha256: "8e8e2b34872e67235c69d4c23b5fd4b639293a9f69d486e0d43481518cdc213d"
-etag: "sha256-3166569604b922866b23f75e17f29c38d7f837292c66ab76c3763942701624be"
+mirror_sha256: "a67366958afff9ebd37b4b79e8b2b6d7b56e634bdd161a8331c6a7bb4d94e764"
+etag: "sha256-b21733d47037fe0a7aed04b3082b9e592a8339e7099776a939e41062a4f848bc"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 

@@ -503,6 +503,26 @@ describe('ExpressionResolverService', () => {
       expect(resolved.value).toBe('member.01');
     });
 
+    // CLE-T-T632E3 — 서브 워크플로우 안의 노드(동기 호출 · 비동기 자식 실행, recursionDepth 1 이상)에는
+    // identity 를 보이지 않는다([웹채팅 고객 식별 「미결 사항」](CLE-WEBCHAT-IDENTITY#미결-사항)).
+    it('$trigger.identity — 서브 워크플로우 깊이에서는 키가 없고 다른 전송 값은 그대로다', () => {
+      const identity = {
+        userId: 'member.01',
+        verified: true,
+        method: 'hmac' as const,
+        source: null,
+      };
+      const triggerData = { body: { message: 'hi' }, method: 'POST', identity };
+      const ctx = service.buildExpressionContext(
+        null,
+        baseExec({ triggerData, recursionDepth: 1 }),
+        new Map<string, Node>(),
+      );
+      expect(ctx.$trigger).toEqual({ body: { message: 'hi' }, method: 'POST' });
+      // 부모 실행의 triggerData 는 바뀌지 않는다.
+      expect(triggerData.identity).toBe(identity);
+    });
+
     it('$trigger.identity — 웹채팅이 아닌 웹훅 실행에는 키가 없다', () => {
       const ctx = service.buildExpressionContext(
         null,

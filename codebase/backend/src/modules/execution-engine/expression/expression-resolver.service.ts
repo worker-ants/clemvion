@@ -13,6 +13,7 @@ import { Node } from '../../nodes/entities/node.entity';
 import { EXPRESSION_EXCLUSIONS } from './expression-exclusions';
 import { renderThreadAsSystemText } from '../../../shared/conversation-thread/thread-renderer';
 import { sanitizeResponseHeaders } from '../../../nodes/integration/_base/sanitize-response-headers.util';
+import { triggerDataOf } from '../utils/sub-workflow-identity';
 
 const FULL_EXPRESSION_PATTERN = /^\s*\{\{(.+)\}\}\s*$/s;
 const MAX_DEPTH = 10;
@@ -116,7 +117,8 @@ export class ExpressionResolverService {
       // (spec/5-system/5-expression-language §4.5). Empty objects (not undefined)
       // so `$trigger.body` / `$env.KEY` resolve to undefined instead of throwing
       // EXPR_REFERENCE_ERROR (§6.2).
-      $trigger: this.buildTriggerView(executionContext.triggerData),
+      // 서브 워크플로우 안의 노드에는 `identity` 를 보이지 않는다(`triggerDataOf`).
+      $trigger: this.buildTriggerView(triggerDataOf(executionContext)),
       $env: this.buildEnvView(),
     };
   }
