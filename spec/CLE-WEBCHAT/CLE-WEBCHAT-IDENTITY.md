@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "0dec4ef05a7f34b6d07b560d1a6bfbfe810b572641691abad70c6126d49831d0"
+content_hash: "164a35e3948c847f850f48a01ea0104828e7b9a7aafc11e21d1c21215c13b39e"
 read_as: "approved_fallback"
-task: "CLE-T-YY1VMH"
+task: "CLE-T-5XADFF"
 source_paths: []
-mirror_sha256: "4e9e9bc30bd5160f4f696b955dbee74ade9b2a00ff5a1a9ba844fdd1c4c7c1d8"
-etag: "sha256-efbb7cfac5740b3bb16afe2f4e433f19ce77a35a1d489feb31f73db0ae2bfd03"
+mirror_sha256: "8e8e2b34872e67235c69d4c23b5fd4b639293a9f69d486e0d43481518cdc213d"
+etag: "sha256-3166569604b922866b23f75e17f29c38d7f837292c66ab76c3763942701624be"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 
@@ -158,7 +158,7 @@ interface TriggerIdentity {
 - 요청 페이로드로 덮어쓸 수 없다. `body.identity` 는 저장 전에 지운다. `profile` 안에 같은 이름의 키가 있어도 `profile` 의 값으로 남을 뿐이다.
 - 웹채팅이 아닌 경로(인증 웹훅 · 스케줄 · 채팅 채널 · 수동 실행)로 시작한 실행에는 `identity` 가 없다. 하류는 이때 검증된 고객이 없는 것으로 본다.
 - 권한 판단(소유권 확인, 본인만 할 수 있는 조회 · 변경)에는 `verified` 가 `true` 인 `userId` 만 쓴다. `profile` 의 값은 어떤 것도 권한 판단에 쓰지 않는다. 권한 판단에 `source` 를 쓰는 곳은 SOP 도구 실행기다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
-- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 실행 입력을 직접 읽지 않고 엔진이 이 값으로 만들어 넘긴 principal 만 받는다. 규칙은 [SOP 에이전트 노드 — 실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다. 소유자 대조는 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 한다.
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 실행 입력을 직접 읽지 않는다. 권한 판단에는 엔진이 이 값으로 만들어 넘긴 principal 만 쓰고 엔진이 그대로 넘긴 이 값은 추적에만 싣는다. 규칙은 [SOP 에이전트 노드 — 실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다. 소유자 대조는 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 한다.
 
 ## 위젯 처리
 
