@@ -46,6 +46,57 @@ export interface SopGoldenInjectedFailure {
   times: number;
 }
 
+/** 대본 `failures` 를 도구마다 쌓아 두는 차례. 골든셋 · 템플릿 픽스처 도구가 함께 쓴다. */
+export class SopInjectedFailureQueue {
+  private readonly queues = new Map<string, SopGoldenInjectedFailure[]>();
+
+  /** 같은 도구에 여러 번 넣으면 넣은 순서대로 쓴다. */
+  inject(failure: SopGoldenInjectedFailure): void {
+    const queue = this.queues.get(failure.tool) ?? [];
+    for (let i = 0; i < failure.times; i++) queue.push(failure);
+    this.queues.set(failure.tool, queue);
+  }
+
+  /** 그 도구의 다음 실패. 없으면 `null` 이다. 주입 종류는 「변환 규칙」대로 실행기 실패 코드로 바꾼다. */
+  next(toolId: string): SopToolFailure | null {
+    const injected = this.queues.get(toolId)?.shift();
+    if (!injected) return null;
+    return sopToolFailure(
+      injected.kind === 'transient'
+        ? 'SOP_TOOL_UNAVAILABLE'
+        : 'SOP_TOOL_REJECTED',
+    );
+  }
+}
+
+/**
+ * 픽스처 안내 문서 검색. 운영 승인 경로의 문서 글(`guideEmbeddingText`)을 결정적 가짜 임베딩으로 견준다.
+ * 안내 문서 `acl.roles` 는 principal 의 픽스처 역할로 본다.
+ */
+export function searchFixtureGuides(
+  args: SopToolCall['args'],
+  book: CompiledProcedureBook,
+  roles: readonly string[],
+):
+  | { ok: true; output: Record<string, unknown>; replayed: boolean }
+  | SopToolFailure {
+  const input = readGuideSearchInput(args);
+  if (input === null) return sopToolFailure('SOP_TOOL_INVALID_INPUT');
+  const candidates = book.guides
+    .map((guide, order) => ({
+      guide,
+      order,
+      vector: sopGoldenFakeEmbedding(guideEmbeddingText(guide)),
+    }))
+    .filter((candidate) => canSeeGuide(candidate.guide, roles));
+  const rows = rankGuides(
+    candidates,
+    sopGoldenFakeEmbedding(truncateQuery(input.query)),
+    input.topK,
+  );
+  return { ok: true, output: { rows }, replayed: false };
+}
+
 /** 처리기 안에서 던지는 실패. 호출 경계에서 실행기 실패 결과로 바뀐다. */
 class FixtureFailure extends Error {
   constructor(
@@ -108,7 +159,7 @@ function fnv1a(s: string): number {
  */
 export class SopGoldenTools implements SopToolPort {
   readonly log: SopGoldenToolCallLog[] = [];
-  private readonly failures = new Map<string, SopGoldenInjectedFailure[]>();
+  private readonly failures = new SopInjectedFailureQueue();
   private readonly ledger = new Map<string, Record<string, unknown>>();
   private readonly handlers = new Map<string, Handler>();
   private seq = 0;
@@ -125,9 +176,7 @@ export class SopGoldenTools implements SopToolPort {
 
   /** 대본 `failures` 를 넣는다. 같은 도구에 여러 번 넣으면 넣은 순서대로 쓴다. */
   inject(failure: SopGoldenInjectedFailure): void {
-    const queue = this.failures.get(failure.tool) ?? [];
-    for (let i = 0; i < failure.times; i++) queue.push(failure);
-    this.failures.set(failure.tool, queue);
+    this.failures.inject(failure);
   }
 
   /**
@@ -204,7 +253,9 @@ export class SopGoldenTools implements SopToolPort {
     }
 
     if (tool.returns === 'guides') {
-      return finish(this.searchGuides(call, book, principal));
+      return finish(
+        searchFixtureGuides(call.args, book, this.principalRoles(principal)),
+      );
     }
 
     const checked = checkToolInput(
@@ -241,15 +292,10 @@ export class SopGoldenTools implements SopToolPort {
       });
     };
 
-    const injected = this.failures.get(tool.id)?.shift();
+    const injected = this.failures.next(tool.id);
     if (injected) {
-      const failure = sopToolFailure(
-        injected.kind === 'transient'
-          ? 'SOP_TOOL_UNAVAILABLE'
-          : 'SOP_TOOL_REJECTED',
-      );
-      record('failed', failure.code);
-      return finish(failure, input);
+      record('failed', injected.code);
+      return finish(injected, input);
     }
 
     const handler = this.handlers.get(tool.id);
@@ -276,31 +322,6 @@ export class SopGoldenTools implements SopToolPort {
     const output = mapOutput(tool, raw);
     if (key !== null) this.ledger.set(key, output);
     return finish({ ok: true, output, replayed: false }, input);
-  }
-
-  private searchGuides(
-    call: SopToolCall,
-    book: CompiledProcedureBook,
-    principal: SopPrincipal | null,
-  ):
-    | { ok: true; output: Record<string, unknown>; replayed: boolean }
-    | SopToolFailure {
-    const input = readGuideSearchInput(call.args);
-    if (input === null) return sopToolFailure('SOP_TOOL_INVALID_INPUT');
-    const roles = this.principalRoles(principal);
-    const candidates = book.guides
-      .map((guide, order) => ({
-        guide,
-        order,
-        vector: sopGoldenFakeEmbedding(guideEmbeddingText(guide)),
-      }))
-      .filter((candidate) => canSeeGuide(candidate.guide, roles));
-    const rows = rankGuides(
-      candidates,
-      sopGoldenFakeEmbedding(truncateQuery(input.query)),
-      input.topK,
-    );
-    return { ok: true, output: { rows }, replayed: false };
   }
 
   private nextId(prefix: string): string {

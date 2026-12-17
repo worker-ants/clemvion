@@ -20,7 +20,7 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 
 - 절차 · 개념 · 도구 계약 id 는 템플릿 정의의 id 다. 고객 이름은 골든셋과 같은 `fixtures/principals.yaml` 을 쓴다.
 - 도구 픽스처는 `fixtures/template/cafe24.yaml` 의 Cafe24 응답이다. 값은 Cafe24 API 카탈로그의 응답 필드 이름과 형식을 따르고, 응답을 만드는 규칙은 그 파일 머리말에 있다.
-- 실제 모델 평가(`eval:sop --live --scenarios template`)와 재생 기록은 아직 없다. 지금은 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
+- 실제 모델 평가는 `eval:sop --live --scenarios template` 로 사용자가 직접 돌린다(아래 「실제 모델 평가」). 템플릿 시나리오의 재생 기록은 없다. CI 에서는 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
 
 ## 재생과 기록
 
@@ -53,7 +53,20 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 - `--compose-config-id` 를 빼면 응답 작성도 판단용 설정으로 한다.
 - 대상 시나리오가 모두 통과해야 기록 파일을 쓴다. 하나라도 실패하면 실패 목록을 찍고 파일은 그대로 둔다. 기록할 때는 재생과 같은 판정에 더해 응답 검사(언어 · 꺾쇠 괄호 · 내부 id · 절차집 열거형 코드)도 한다.
 - `--only` 는 그 시나리오의 호출만 바꾼다. 첫 기록에는 쓸 수 없다. 머리의 모델과 다른 모델로는 `--only` 를 쓸 수 없고 56개를 다시 기록한다.
-- 실제 모델 평가(`--live` · `--repeat` · `--pass-rate`)는 턴 지연 측정 Task 가 더한다.
+
+### 실제 모델 평가
+
+묶음을 실제 모델로 정한 횟수만큼 돌려 통과율을 잰다. CI 게이트가 아니고 사용자가 직접 돈다. 모델 설정 인자와 `.env` 는 기록과 같다.
+
+```bash
+pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-config-id <uuid> \
+  [--compose-config-id <uuid>] [--scenarios template|golden] [--repeat 3] [--pass-rate 0.95]
+```
+
+- `--scenarios` 기본은 `template` 이다. 템플릿 묶음은 `fixtures/template/cafe24.yaml` 로, 골든셋 묶음은 `fixtures/customers.yaml` 로 도구를 흉내 낸다. 실제 쇼핑몰은 부르지 않는다.
+- 판정은 기록과 같다. 응답 검사도 켠다. 시나리오 실행 하나가 모든 턴 기대와 응답 검사를 통과하면 통과다.
+- 리포트는 통과율(통과한 실행 / 시나리오 수 × `--repeat`), 시나리오별 실패 내역 · 응답 검사 위반(몇 번째 실행인지 함께), 판단 · 응답 작성 모델, 프롬프트 버전, 지표 버전, 리포트 지표, 턴 지연(턴 전체 · 단계별 · LLM 연산별 p50 · p95, 턴당 LLM 호출 수)이다.
+- 통과율이 `--pass-rate`(기본 0.95)보다 낮으면 리포트를 실패로 표시하고 1 로 끝난다. 인자 오류는 모델을 부르기 전에 2 로 끝난다. 파일은 쓰지 않는다.
 
 ### 코드
 
@@ -72,6 +85,10 @@ pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-con
 | `sop-golden-check.ts` | 턴 기대와 runner 상태 · 추적을 견준다 |
 | `sop-golden-reply.ts` | 기록할 때만 쓰는 응답 검사 |
 | `sop-golden-run.ts` | 묶음 재생(`replaySopGoldenSet`)과 기록(`recordSopGoldenSet`) |
+| `sop-template-world.ts` | 템플릿 절차집(`cafe24-cs-standard`) · Cafe24 응답 픽스처 · principal 을 읽는다. principal 의 출처는 픽스처 쇼핑몰이고 시각은 `2026-12-12T03:00:00Z` 로 고정한다 |
+| `sop-template-tools.ts` | 템플릿용 가짜 도구 실행기. 실행기와 같은 순서로 소유권 · 회원 ID 출처 · 역할 · 입력 규격 · 멱등 재실행 · 클레임 상태를 확인하고 operation 자리에서 픽스처 응답을 돌려준다 |
+| `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`). 통과율 · 실패 내역 · 모델 · 프롬프트 버전 · 턴 지연을 모은다 |
+| `__tests__/sop-model-like.ts` | 기록 · 실제 모델 평가 단위 테스트가 실제 모델 자리에 두는 가짜 LLM |
 | `sop-eval-args.ts` · `sop-eval-cli.module.ts` | `eval:sop` 인자 읽기와 DB · `LlmModule` 만 올리는 경량 모듈 |
 | `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 본다 |
 | `sop-golden.spec.ts` | 기록 재생 테스트 |

@@ -5,8 +5,8 @@
 # - 도구는 실행기 호출 형식 자리에서 ../fixtures/template/cafe24.yaml 의 Cafe24 응답으로 바꾼다. 실제 쇼핑몰은 부르지 않는다.
 # - 고객 이름(principal)은 골든셋과 같은 표(../fixtures/principals.yaml)를 쓴다. 템플릿의 Cafe24 바인딩은 회원 ID 출처를
 #   확인하므로 실행할 때 principal 의 source 를 픽스처의 쇼핑몰({ service: cafe24, mallId })로 둔다.
-# - 실제 모델 평가(eval:sop --live --scenarios template)와 재생 기록은 아직 없다. 이 파일은 대본 읽기 검증만 통과한다
-#   (src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts).
+# - 실제 모델 평가(eval:sop --live --scenarios template)는 사용자가 직접 돌린다. 재생 기록은 없어서 CI 에서는 대본 읽기
+#   검증만 통과한다(src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts).
 #
 # 대본 작성 규칙은 golden.yaml 머리말과 같다.
 #  1. 고객의 말은 바로 앞 에이전트 말에 대한 답이다.

@@ -3,6 +3,7 @@
  *
  * 운영 runner(`runTurn`)를 NestJS 앱 없이 부른다. LLM · 도구 · 문서 · 시계 자리만 바꾼다. 대본 턴을 runner 입력으로
  * 바꿔 넣고, 돌려받은 상태와 추적 묶음을 판정에 넘긴다. DB 가 없으므로 추적 이벤트는 저장하지 않는다.
+ * 골든셋과 템플릿 시나리오가 같은 하네스를 쓴다. 절차집 · 「오늘」 · 픽스처 도구는 세계(`SopEvalWorld`)에서 받는다.
  * 지표는 agent-demo `eval/evaluate.ts`(지표 v2, 커밋 2bf41b0)를 옮겼다.
  */
 import { verifiedPrincipalOf } from '../../../nodes/core/trigger-identity';
@@ -32,12 +33,7 @@ import {
   type SopReplyIssue,
 } from './sop-golden-reply';
 import type { SopGoldenScenario } from './sop-golden-scenario';
-import { SopGoldenTools } from './sop-golden-tools';
-import {
-  resolveSopGoldenData,
-  SOP_GOLDEN_NOW,
-  type SopGoldenWorld,
-} from './sop-golden-world';
+import type { SopEvalTools, SopEvalWorld } from './sop-golden-world';
 import { isSopReplayProbe } from './sop-replay-llm';
 
 /** 지표 계산식이 바뀌면 올린다. 앞 버전 수치와 나란히 놓고 읽지 않게 한다. agent-demo v2 를 옮겨 1부터 센다. */
@@ -114,15 +110,23 @@ export interface SopGoldenReport {
 }
 
 export interface SopGoldenRunOptions {
-  world: SopGoldenWorld;
+  /** 골든셋 세계(`loadSopGoldenWorld`) 또는 템플릿 세계(`loadSopTemplateWorld`) */
+  world: SopEvalWorld;
   /** 시나리오의 LLM 포트. 재생은 시나리오마다 `ReplaySopLlm` 을, 기록은 시나리오를 시작한 `RecordingSopLlm` 을 준다 */
   llm: SopLlmPort;
   /** 응답 검사. 기록과 실제 모델 평가에서 켠다(「판정」 5번) */
   replyChecks?: boolean;
-  /** 「오늘」. 기본은 {@link SOP_GOLDEN_NOW} */
+  /** 「오늘」. 기본은 세계의 `now` */
   now?: Date;
   /** 워크스페이스 id. 기록 · 실제 모델 평가는 그 워크스페이스의 LLM 설정을 쓴다 */
   workspaceId?: string;
+  /**
+   * runner 시계의 단조 시각(밀리초). 턴 지연 측정(`CLE-SOP-EVAL` 「턴 지연 측정」)이 실제 시계를 준다.
+   * 기본은 늘 0 이라 재생 · 기록의 추적 시간이 모두 0 이다
+   */
+  monotonicMs?: () => number;
+  /** 턴이 끝날 때마다 추적 묶음을 받는다. 실제 모델 평가가 턴 지연과 모델 · 프롬프트 버전을 모은다 */
+  onTurn?: (turn: number, trace: readonly SopTraceEvent[]) => void;
 }
 
 type SopGoldenMetrics = SopGoldenScenarioResult['metrics'];
@@ -163,18 +167,19 @@ function emptyScenarioResult(
  * @param roles 시나리오 principal 의 픽스처 역할. 픽스처 도구가 실행기 자리에서 runner 에 돌려준다
  */
 function buildPorts(
-  world: SopGoldenWorld,
+  world: SopEvalWorld,
   llm: SopLlmPort,
-  now: Date,
+  clock: { now: Date; monotonicMs: () => number },
   versions: SopBookVersion[],
   roles: readonly string[],
-): { ports: SopRunnerPorts; tools: SopGoldenTools } {
-  const tools = new SopGoldenTools(
-    resolveSopGoldenData(world.raw, now),
-    (versionId) =>
+): { ports: SopRunnerPorts; tools: SopEvalTools } {
+  const { now, monotonicMs } = clock;
+  const tools = world.createTools({
+    now,
+    bookOf: (versionId) =>
       versions.find((v) => v.versionId === versionId)?.book ?? null,
     roles,
-  );
+  });
   const ports: SopRunnerPorts = {
     llm,
     tools,
@@ -187,14 +192,14 @@ function buildPorts(
     embedding: {
       embed: () => Promise.resolve({ ok: false, reason: 'mismatch' }),
     },
-    clock: { now: () => now, monotonicMs: () => 0 },
+    clock: { now: () => now, monotonicMs },
   };
   return { ports, tools };
 }
 
 function buildTurnContext(
   scenario: SopGoldenScenario,
-  world: SopGoldenWorld,
+  world: SopEvalWorld,
   workspaceId: string | undefined,
 ): SopTurnContext {
   const { identity } = world.principals[scenario.principal];
@@ -277,7 +282,7 @@ export async function runSopGoldenScenario(
   options: SopGoldenRunOptions,
 ): Promise<SopGoldenScenarioResult> {
   const { world, llm } = options;
-  const now = options.now ?? SOP_GOLDEN_NOW;
+  const now = options.now ?? world.now;
   const versions: SopBookVersion[] = [
     {
       bookId: 'golden',
@@ -290,7 +295,7 @@ export async function runSopGoldenScenario(
   const { ports, tools } = buildPorts(
     world,
     llm,
-    now,
+    { now, monotonicMs: options.monotonicMs ?? (() => 0) },
     versions,
     world.principals[scenario.principal].roles,
   );
@@ -344,6 +349,7 @@ export async function runSopGoldenScenario(
     }
     state = turnResult.state;
     const trace = turnResult.trace;
+    options.onTurn?.(index, trace);
     if (composeMisses(llm) > composeMissesBefore) {
       result.placeholders += 1;
       for (const event of ofType(trace, 'reply')) event.data.placeholder = true;
