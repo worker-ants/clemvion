@@ -10,12 +10,12 @@ import * as dotenv from 'dotenv';
 import { DataSource } from 'typeorm';
 import { databaseConfig } from '../common/config/database.config';
 import {
+  buildSopMetricsReport,
   parseSopMetricsArgs,
   SOP_METRICS_USAGE,
   SopMetricsArgsError,
   type SopMetricsArgs,
-} from '../modules/sop/metrics/sop-metrics-args';
-import { buildSopMetricsReport } from '../modules/sop/metrics/sop-metrics-report';
+} from '../modules/sop/metrics';
 
 // `codebase/backend/.env` 를 읽는다. 이미 있는 환경 변수는 덮지 않는다.
 dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
