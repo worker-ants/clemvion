@@ -28,8 +28,8 @@ import type { SopToolPort } from '../runner/sop-runner.ports';
 import {
   searchFixtureGuides,
   SopInjectedFailureQueue,
-  type SopGoldenInjectedFailure,
-  type SopGoldenToolCallLog,
+  type SopEvalInjectedFailure,
+  type SopEvalToolCallLog,
 } from './sop-eval-shared';
 import type {
   SopGoldenCustomer,
@@ -64,7 +64,7 @@ type Handler = (
  * @param roles 시나리오 principal 의 픽스처 역할(`principals.yaml`). 운영 실행기의 역할 표 자리를 대신한다
  */
 export class SopGoldenTools implements SopToolPort {
-  readonly log: SopGoldenToolCallLog[] = [];
+  readonly log: SopEvalToolCallLog[] = [];
   private readonly failures = new SopInjectedFailureQueue();
   private readonly ledger = new Map<string, Record<string, unknown>>();
   private readonly handlers = new Map<string, Handler>();
@@ -81,7 +81,7 @@ export class SopGoldenTools implements SopToolPort {
   }
 
   /** 대본 `failures` 를 넣는다. 같은 도구에 여러 번 넣으면 넣은 순서대로 쓴다. */
-  inject(failure: SopGoldenInjectedFailure): void {
+  inject(failure: SopEvalInjectedFailure): void {
     this.failures.inject(failure);
   }
 

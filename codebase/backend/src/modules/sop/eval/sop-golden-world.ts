@@ -17,7 +17,7 @@ import {
 } from '../book/procedure-book-compile';
 import { importProcedureBookYaml } from '../book/procedure-book-yaml';
 import { SOP_GOLDEN_EVAL_DIR } from './sop-golden-scenario';
-import { loadSopGoldenPrincipals, type SopEvalWorld } from './sop-eval-shared';
+import { loadSopEvalPrincipals, type SopEvalWorld } from './sop-eval-shared';
 import { SopGoldenTools } from './sop-golden-tools';
 
 /** 하네스의 「오늘」. agent-demo `createHarness` 의 기준 시각과 같다. */
@@ -152,7 +152,7 @@ export function loadSopGoldenWorld(dir = SOP_GOLDEN_EVAL_DIR): SopGoldenWorld {
   );
   return {
     raw,
-    principals: loadSopGoldenPrincipals(dir),
+    principals: loadSopEvalPrincipals(dir),
     book: loadSopGoldenBook(dir),
     now: SOP_GOLDEN_NOW,
     createTools: ({ now, bookOf, roles }) =>

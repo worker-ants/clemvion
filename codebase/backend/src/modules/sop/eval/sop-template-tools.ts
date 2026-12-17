@@ -7,9 +7,9 @@
  *
  * 검사 순서와 판정은 실행기(`SopToolExecutor`)를 따르고 실행기와 같은 헬퍼를 그대로 쓴다. 헬퍼 동작은 바꾸지 않는다.
  *
- * - 계약 찾기 → 안내 문서 검색 → 쓰기의 실행 키 → principal · 회원 ID 출처 · 역할 → operation 메타데이터 → 사전 조회
- *   (`owner.check`) → 입력 규격 → operation 입력 풀기 → 실행 키 재생 → 클레임 상태 확인 → 주 호출 → `owner.path` 대조와
- *   출력 매핑.
+ * - 실행기 단계 번호(`SopToolExecutor.execute`)로 적는다. 1단계 계약 찾기(안내 문서 검색 · 쓰기의 실행 키 · 바인딩
+ *   종류), 2단계 principal · 회원 ID 출처 · 역할 → operation 메타데이터 → 사전 조회(`owner.check`), 3단계 입력 규격 ·
+ *   operation 입력 풀기, 4 · 5단계 실행 키 재생 → 클레임 상태 확인 → 주 호출, 6단계 `owner.path` 대조와 출력 매핑.
  * - 회원 ID 출처는 연결 맵 대신 픽스처 쇼핑몰(`mallId`)과 견준다.
  * - 바인딩 충돌 검사 · 연결 얻기 · 호출 기록(ledger 테이블) · 대상 잠금 · 시한은 하지 않는다. 바인딩 충돌은 템플릿 승인
  *   검증 테스트가, 나머지는 실행기 테스트가 본다.
@@ -25,7 +25,10 @@ import type {
   BindingOperationLookup,
 } from '../book/procedure-book-binding-operations';
 import type { ProcedureBookTool } from '../book';
-import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
+import {
+  isOpFailure,
+  type OpFailure,
+} from '../../../nodes/integration/_ops/integration-ops.types';
 import { classifyOpFailure } from '../tool/classify';
 import {
   checkToolInput,
@@ -74,8 +77,8 @@ import type { SopToolPort } from '../runner/sop-runner.ports';
 import {
   searchFixtureGuides,
   SopInjectedFailureQueue,
-  type SopGoldenInjectedFailure,
-  type SopGoldenToolCallLog,
+  type SopEvalInjectedFailure,
+  type SopEvalToolCallLog,
 } from './sop-eval-shared';
 import type { SopTemplateData, SopTemplateOrder } from './sop-template-world';
 
@@ -176,7 +179,7 @@ class FixtureRun {
  * @param operations Cafe24 operation 메타데이터. 실행기와 같이 바인딩 입력을 operation 입력으로 풀 때 쓴다
  */
 export class SopTemplateTools implements SopToolPort {
-  readonly log: SopGoldenToolCallLog[] = [];
+  readonly log: SopEvalToolCallLog[] = [];
   private readonly failures = new SopInjectedFailureQueue();
   private readonly ledger = new Map<string, Record<string, unknown>>();
   private claimSeq = 0;
@@ -190,7 +193,7 @@ export class SopTemplateTools implements SopToolPort {
     private readonly operations: BindingOperationLookup,
   ) {}
 
-  inject(failure: SopGoldenInjectedFailure): void {
+  inject(failure: SopEvalInjectedFailure): void {
     this.failures.inject(failure);
   }
 
@@ -260,7 +263,7 @@ export class SopTemplateTools implements SopToolPort {
     const replayed = key !== null ? this.ledger.get(key) : undefined;
     if (replayed !== undefined) return run.succeed(replayed, true);
 
-    // 클레임 상태 확인과 주 호출
+    // 4 · 5단계 클레임 상태 확인과 주 호출
     const refusedClaim = this.checkClaimState(call, run, tool, binding, {
       params,
       write,
@@ -420,7 +423,7 @@ export class SopTemplateTools implements SopToolPort {
   }
 
   /**
-   * 클레임 상태 확인(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」). dry-run 은 보지 않는다. 막히면 그 결과를
+   * 4 · 5단계 클레임 상태 확인(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」). dry-run 은 보지 않는다. 막히면 그 결과를
    * 돌려준다.
    */
   private checkClaimState(
@@ -457,7 +460,7 @@ export class SopTemplateTools implements SopToolPort {
     return null;
   }
 
-  /** 5단계 주 호출. 대본 `failures` 가 있으면 그 실패를, 아니면 픽스처 응답을 돌려준다 */
+  /** 4 · 5단계 주 호출. 대본 `failures` 가 있으면 그 실패를, 아니면 픽스처 응답을 돌려준다 */
   private callMain(
     run: FixtureRun,
     tool: ProcedureBookTool,
@@ -619,11 +622,11 @@ export class SopTemplateTools implements SopToolPort {
     return { ok: true, output: mapped.output, droppedRows: mapped.droppedRows };
   }
 
-  /** operation 하나의 픽스처 응답. 규칙은 픽스처 머리말이 정본이다 */
-  private respond(
-    operation: string,
-    params: Record<string, unknown>,
-  ): FixtureResponse {
+  /**
+   * operation 하나의 픽스처 응답. 규칙은 픽스처 머리말이 정본이다. 실행기 패리티 테스트가 실행 층 자리에서 같은 응답을
+   * 돌려주려고 직접 부르므로 공개한다.
+   */
+  respond(operation: string, params: Record<string, unknown>): FixtureResponse {
     switch (operation) {
       case 'order_list':
         return ok({ orders: this.listOrders(params) });
@@ -744,12 +747,4 @@ function failed(status: number, message: string): OpFailure {
     requestSent: true,
     status,
   };
-}
-
-function isOpFailure(value: unknown): value is OpFailure {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { kind?: unknown }).kind === 'failed'
-  );
 }

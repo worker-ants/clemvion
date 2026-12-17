@@ -20,21 +20,14 @@ import {
 import { sopPromptName } from './sop-golden-recording';
 import type { SopGoldenScenario } from './sop-golden-scenario';
 import type { SopEvalWorld } from './sop-eval-shared';
-import { loadSopGoldenWorld } from './sop-golden-world';
-import { loadSopTemplateWorld } from './sop-template-world';
+import { SOP_LIVE_SCENARIO_WORLDS } from './sop-eval-sets';
 
-/** 실제 모델 평가 묶음의 픽스처 세계. 템플릿 묶음은 템플릿 세계, 골든셋 묶음은 골든셋 세계다 */
+/** 실제 모델 평가 묶음의 픽스처 세계. 묶음 표는 `sop-eval-sets.ts` 가 정본이다 */
 export function loadSopLiveWorld(scenarioSet: string): SopEvalWorld {
-  switch (scenarioSet) {
-    case 'template':
-      return loadSopTemplateWorld();
-    case 'golden':
-      return loadSopGoldenWorld();
-    default:
-      throw new Error(
-        `실제 모델 평가에 없는 시나리오 묶음이다: ${scenarioSet}`,
-      );
+  if (!Object.hasOwn(SOP_LIVE_SCENARIO_WORLDS, scenarioSet)) {
+    throw new Error(`실제 모델 평가에 없는 시나리오 묶음이다: ${scenarioSet}`);
   }
+  return SOP_LIVE_SCENARIO_WORLDS[scenarioSet]();
 }
 
 export interface SopLiveRunOptions {

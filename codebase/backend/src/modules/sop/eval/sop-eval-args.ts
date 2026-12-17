@@ -5,6 +5,7 @@
  * `--judge-config-id` · `--compose-config-id` 로 받는다. 모르는 인자나 그 모드에 없는 인자는 오타일 수 있으므로 모델을
  * 부르기 전에 막는다.
  */
+import { SOP_LIVE_SCENARIO_SETS } from './sop-eval-sets';
 
 interface SopEvalModelArgs {
   /** 시나리오 묶음 이름(`scenarios/<이름>.yaml`) */
@@ -43,9 +44,6 @@ export class SopEvalArgsError extends Error {
 export const SOP_LIVE_DEFAULT_REPEAT = 3;
 /** `--live` 통과율 기준 기본값. 1단계 기준이 95% 다 */
 export const SOP_LIVE_DEFAULT_PASS_RATE = 0.95;
-/** `--live` 가 돌리는 시나리오 묶음. 묶음마다 픽스처 세계가 다르다 */
-export const SOP_LIVE_SCENARIO_SETS = ['template', 'golden'] as const;
-
 export const SOP_EVAL_USAGE = [
   '사용법: pnpm --filter backend run eval:sop -- --record --workspace-id <uuid> --judge-config-id <uuid>',
   '          [--compose-config-id <uuid>] [--scenarios golden] [--only <id>[,<id>...]]',
@@ -152,7 +150,7 @@ function onlyIds(only: string | undefined): string[] | null {
 
 function liveScenarioSet(value: string | undefined): string {
   if (value === undefined) return 'template';
-  if (!(SOP_LIVE_SCENARIO_SETS as readonly string[]).includes(value)) {
+  if (!SOP_LIVE_SCENARIO_SETS.includes(value)) {
     throw new SopEvalArgsError(
       `--live 의 --scenarios 는 ${SOP_LIVE_SCENARIO_SETS.join(' · ')} 가운데 하나다: ${value}`,
     );

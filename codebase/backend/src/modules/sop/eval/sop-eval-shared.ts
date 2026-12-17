@@ -21,10 +21,9 @@ import {
 import { sopToolFailure } from '../tool/sop-tool-codes';
 import type { SopToolCall, SopToolFailure } from '../tool/sop-tool.types';
 import type { SopToolPort } from '../runner/sop-runner.ports';
-import { SOP_GOLDEN_EVAL_DIR } from './sop-golden-scenario';
 
 /** 대본 `failures` 한 줄. 그 도구의 다음 호출 `times` 번을 실패시킨다. */
-export interface SopGoldenInjectedFailure {
+export interface SopEvalInjectedFailure {
   tool: string;
   kind: 'transient' | 'business';
   message: string;
@@ -33,10 +32,10 @@ export interface SopGoldenInjectedFailure {
 
 /** 대본 `failures` 를 도구마다 쌓아 두는 차례. 골든셋 · 템플릿 픽스처 도구가 함께 쓴다. */
 export class SopInjectedFailureQueue {
-  private readonly queues = new Map<string, SopGoldenInjectedFailure[]>();
+  private readonly queues = new Map<string, SopEvalInjectedFailure[]>();
 
   /** 같은 도구에 여러 번 넣으면 넣은 순서대로 쓴다. */
-  inject(failure: SopGoldenInjectedFailure): void {
+  inject(failure: SopEvalInjectedFailure): void {
     const queue = this.queues.get(failure.tool) ?? [];
     for (let i = 0; i < failure.times; i++) queue.push(failure);
     this.queues.set(failure.tool, queue);
@@ -71,19 +70,19 @@ export function searchFixtureGuides(
     .map((guide, order) => ({
       guide,
       order,
-      vector: sopGoldenFakeEmbedding(guideEmbeddingText(guide)),
+      vector: sopEvalFakeEmbedding(guideEmbeddingText(guide)),
     }))
     .filter((candidate) => canSeeGuide(candidate.guide, roles));
   const rows = rankGuides(
     candidates,
-    sopGoldenFakeEmbedding(truncateQuery(input.query)),
+    sopEvalFakeEmbedding(truncateQuery(input.query)),
     input.topK,
   );
   return { ok: true, output: { rows }, replayed: false };
 }
 
 /** 도구 호출 기록. 판정에는 쓰지 않고 테스트와 리포트가 읽는다. */
-export interface SopGoldenToolCallLog {
+export interface SopEvalToolCallLog {
   contractId: string;
   input: Record<string, unknown>;
   ok: boolean;
@@ -91,10 +90,7 @@ export interface SopGoldenToolCallLog {
 }
 
 /** 결정적 가짜 임베딩. agent-demo `FakeEmbedding`(64차원, 문자 unigram · bigram 해시)과 같은 벡터를 낸다. */
-export function sopGoldenFakeEmbedding(
-  text: string,
-  dimensions = 64,
-): number[] {
+export function sopEvalFakeEmbedding(text: string, dimensions = 64): number[] {
   const vector = new Array<number>(dimensions).fill(0);
   const s = text.toLowerCase().replace(/\s+/g, ' ');
   for (let i = 0; i < s.length; i++) {
@@ -130,7 +126,7 @@ const principalsFileSchema = z.object({
 });
 
 /** 대본 고객 이름 하나의 identity 와 픽스처 역할 */
-export interface SopGoldenPrincipal {
+export interface SopEvalPrincipal {
   /** 트리거 identity. 역할은 싣지 않는다 */
   identity: Record<string, unknown>;
   /** 픽스처 도구가 실행기 자리에서 돌려주는 역할(CLE-SOP-EVAL-GOLDEN 「픽스처 역할」) */
@@ -139,7 +135,7 @@ export interface SopGoldenPrincipal {
 
 /** 하네스가 시나리오마다 새로 만드는 픽스처 도구. 실행기 자리에서 대본 `failures` 도 받는다 */
 export interface SopEvalTools extends SopToolPort {
-  inject(failure: SopGoldenInjectedFailure): void;
+  inject(failure: SopEvalInjectedFailure): void;
 }
 
 export interface SopEvalToolsOptions {
@@ -157,7 +153,7 @@ export interface SopEvalToolsOptions {
  */
 export interface SopEvalWorld {
   /** 대본 고객 이름 → identity · 픽스처 역할 */
-  principals: Record<string, SopGoldenPrincipal>;
+  principals: Record<string, SopEvalPrincipal>;
   book: CompiledProcedureBook;
   /** 하네스의 「오늘」. 날짜 조건과 픽스처 날짜가 이 시각을 기준으로 한다 */
   now: Date;
@@ -168,13 +164,14 @@ export interface SopEvalWorld {
 /**
  * 대본 고객 이름 → identity · 픽스처 역할 표(`principals.yaml`)를 읽는다.
  *
+ * @param dir 픽스처 디렉터리(`fixtures/principals.yaml` 이 있는 곳). 세계마다 자기 기본 경로를 넘긴다
  * @param source identity 의 회원 ID 출처(`source`)를 이 값으로 바꾼다. 템플릿 세계가 픽스처 쇼핑몰을 넣는다.
  *   주지 않으면 파일 값(`null`) 그대로다
  */
-export function loadSopGoldenPrincipals(
-  dir = SOP_GOLDEN_EVAL_DIR,
+export function loadSopEvalPrincipals(
+  dir: string,
   source?: { service: 'cafe24'; mallId: string },
-): Record<string, SopGoldenPrincipal> {
+): Record<string, SopEvalPrincipal> {
   const principals = principalsFileSchema.parse(
     parse(readFileSync(join(dir, 'fixtures/principals.yaml'), 'utf8')),
   ).principals;

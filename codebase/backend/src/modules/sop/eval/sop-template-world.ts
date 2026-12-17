@@ -19,7 +19,11 @@ import {
 import { createBindingOperationLookup } from '../book/procedure-book-binding-metadata';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { SOP_GOLDEN_EVAL_DIR } from './sop-golden-scenario';
-import { loadSopGoldenPrincipals, type SopEvalWorld } from './sop-eval-shared';
+import {
+  loadSopEvalPrincipals,
+  type SopEvalToolsOptions,
+  type SopEvalWorld,
+} from './sop-eval-shared';
 import { SopTemplateTools } from './sop-template-tools';
 
 /** 템플릿 시나리오가 쓰는 절차집 템플릿 */
@@ -67,6 +71,8 @@ export interface SopTemplateData {
 
 export interface SopTemplateWorld extends SopEvalWorld {
   raw: SopTemplateRawData;
+  /** 템플릿 세계의 픽스처 도구는 `SopTemplateTools` 다. 패리티 테스트가 응답 생성(`respond`)을 직접 쓴다 */
+  createTools(options: SopEvalToolsOptions): SopTemplateTools;
 }
 
 /** `now` 의 KST 날짜에 `offsetDays` 를 더한 날의 KST 자정. Cafe24 `order_date` 형식이다. */
@@ -115,7 +121,7 @@ export function loadSopTemplateWorld(
   const operations = createBindingOperationLookup();
   return {
     raw,
-    principals: loadSopGoldenPrincipals(dir, {
+    principals: loadSopEvalPrincipals(dir, {
       service: 'cafe24',
       mallId: raw.mallId,
     }),

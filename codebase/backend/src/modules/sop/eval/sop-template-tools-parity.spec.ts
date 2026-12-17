@@ -210,7 +210,7 @@ function templateSide(row: Row): SopTemplateTools {
     now: world.now,
     bookOf: () => book,
     roles: ['customer'],
-  }) as SopTemplateTools;
+  });
 }
 
 /** 실제 실행기. 실행 층 `run` 만 같은 픽스처 응답을 돌려주는 가짜다 */
@@ -220,12 +220,7 @@ function executorSide(row: Row): SopToolExecutor {
     now: world.now,
     bookOf: () => book,
     roles: ['customer'],
-  }) as unknown as {
-    respond(
-      operation: string,
-      params: Record<string, unknown>,
-    ): { kind: string; status?: number; body?: unknown };
-  };
+  });
   const integration = {
     id: 'int-c',
     name: 'Mall',
