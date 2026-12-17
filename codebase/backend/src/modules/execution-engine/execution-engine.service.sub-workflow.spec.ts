@@ -497,6 +497,43 @@ describe('ExecutionEngineService', () => {
         identity: verified,
       });
     });
+
+    // invokerNodeId 가 없으면 워크플로우 노드의 동기 호출이 아니다(background body 등). 입력은 그대로 둔다.
+    it('invokerNodeId 없는 인라인 실행은 입력의 identity 를 거르지 않는다', async () => {
+      mockNodeRepo.findBy.mockResolvedValue(mockNodes);
+      mockEdgeRepo.findBy.mockResolvedValue(mockEdges);
+      const seenInputs: unknown[] = [];
+      (mockHandler.execute as jest.Mock).mockImplementation(
+        async (input: unknown) => {
+          seenInputs.push(input);
+          return mockOutput({ processed: true });
+        },
+      );
+      const identity = {
+        userId: 'member-1',
+        verified: true,
+        method: 'hmac' as const,
+        source: null,
+      };
+      const context = withWorkspace(
+        contextService.createContext(executionId, workflowId),
+      );
+
+      await service.executeInline(
+        workflowId,
+        { identity, body: { message: 'hi' } },
+        {
+          executionId,
+          context,
+          executedNodes: new Set<string>(),
+          recursionDepth: 1,
+          parentNodeExecutionId: 'parent-y',
+        },
+      );
+
+      expect(seenInputs.length).toBeGreaterThan(0);
+      expect(seenInputs[0]).toHaveProperty('identity', identity);
+    });
   });
 
   // CRIT #5 — executeSync / executeAsync 가 Sub-Workflow handler 가 직접
