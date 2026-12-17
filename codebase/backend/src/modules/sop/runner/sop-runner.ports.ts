@@ -115,7 +115,7 @@ export interface SopComposeResult {
   text: string;
 }
 
-/** 호출 기록. 추적의 `llm` 이벤트에 그대로 싣는다. */
+/** 호출 기록. 추적의 `llm` 이벤트는 이 필드만 골라 싣는다(어댑터가 더한 다른 키는 버린다). */
 export interface SopLlmCallMeta {
   promptVersion: string;
   promptHash: string;

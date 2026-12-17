@@ -9,6 +9,10 @@ import {
   PRINCIPAL_USER_ID_PARAM,
   type ProcedureBookNeed,
 } from '../book';
+import type {
+  SopTraceCandidatesData,
+  SopTraceConceptData,
+} from '../trace/sop-trace-event.types';
 import { acquireNeeds } from './sop-acquire';
 import { isInProgress, isLive, setStatus } from './sop-case-state';
 import {
@@ -41,8 +45,13 @@ export interface SopRouteResult {
   targets: string[];
   /** 대화 끝(`END`)을 골랐다 */
   ended: boolean;
-  /** 개념 분류가 아무 개념도 고르지 못했다 */
-  unmatched: boolean;
+  /**
+   * 개념 분류가 「해당 없음」이다. 임베딩으로 추리지 못한 메시지는 분류가 에러로 끝난 것으로 보아 넣지 않는다.
+   * 턴 끝의 받지 못한 발화 판정(`recordUnmatched`)이 쓴다.
+   */
+  conceptNone: boolean;
+  /** 개념 라우팅으로 이 메시지를 받은 요청 건 ID. 대기열에 넣은 요청 건도 들어간다. */
+  routed: string[];
 }
 
 /**
@@ -59,10 +68,12 @@ export async function routeMessage(
     (item) => item.status === 'awaiting_choice' && item.pendingChoice,
   );
   const suppressed = suppressedConcepts(rt, waiting);
+  // 선택을 기다리던 요청 건이 있으면 이 메시지를 그 선택지의 답으로도 판정한다. 글은 확인 카드의 답이 되지 않는다.
+  const claimed = waiting.length > 0;
   const concepts = rt.book.concepts.filter((concept) => !concept.system);
   let shortlist = concepts.map((concept) => concept.id);
   let narrowed: { from: number; to: number } | undefined;
-  let narrowFailed: string | undefined;
+  let narrowFailed: SopNarrowFailure | undefined;
   if (shortlist.length > rt.limits.candidateClassifyLimit) {
     const narrowedIds = await narrowIds(
       rt,
@@ -91,13 +102,14 @@ export async function routeMessage(
       others: [],
       routed: 'none',
       suppressed: [],
+      claimed,
     });
-    rt.trace.emit('unmatched', null, { kind: 'concept' });
     routeNoneToIdle(rt, targets);
     return {
       targets: orderTargets(rt, targets),
       ended: false,
-      unmatched: true,
+      conceptNone: false,
+      routed: [],
     };
   }
   const byId = new Map(concepts.map((concept) => [concept.id, concept]));
@@ -166,6 +178,7 @@ export async function routeMessage(
       ...conceptTrace,
       routed: 'existing_case',
       suppressed: [],
+      claimed,
     });
     throw new SopHandoffSignal('customer_request', holder.id, {});
   }
@@ -174,8 +187,9 @@ export async function routeMessage(
       ...conceptTrace,
       routed: 'none',
       suppressed: [],
+      claimed,
     });
-    return { targets: [], ended: true, unmatched: false };
+    return { targets: [], ended: true, conceptNone: false, routed: [] };
   }
   const requests = [
     ...(primary !== null
@@ -224,13 +238,16 @@ export async function routeMessage(
     ...conceptTrace,
     routed: primaryRouted,
     suppressed: suppressedHits,
+    claimed,
   });
-  const unmatched = requests.length === 0;
-  if (unmatched) {
-    rt.trace.emit('unmatched', null, { kind: 'concept' });
-    routeNoneToIdle(rt, targets);
-  }
-  return { targets: orderTargets(rt, targets), ended: false, unmatched };
+  const conceptNone = requests.length === 0;
+  if (conceptNone) routeNoneToIdle(rt, targets);
+  return {
+    targets: orderTargets(rt, targets),
+    ended: false,
+    conceptNone,
+    routed: [...new Set(caseByConcept.values())],
+  };
 }
 
 /** 「해당 없음」이면 지금 절차가 있는 `idle` 요청 건이 그 메시지를 다음 절차 후보로 본다. */
@@ -356,6 +373,49 @@ export function promotePending(rt: SopTurnRuntime): SopCase[] {
   return promoted;
 }
 
+/**
+ * 증상과 처리 방법을 함께 말한 발화의 안전망. 같은 메시지에서 연 다른 요청 건이 고객이 말로 고른 방법(`stated`)에
+ * 이 요청 건의 개념이 닿으면 절차 선택 전에 이 요청 건을 지우고 참을 돌려준다. 지운 요청 건은 응답 · 노드 출력에
+ * 싣지 않고 추적의 `case.dropped` 에만 남긴다.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「한 메시지의 여러 요청 (1단계)」, `CLE-SOP-EVAL-TRACE` 「이벤트 종류와 필드」의 `case`.
+ */
+export function dropStatedDuplicate(
+  rt: SopTurnRuntime,
+  item: SopCase,
+): boolean {
+  if (
+    item.concept === NONE_CONCEPT_ID ||
+    item.procedureId !== null ||
+    item.path.length > 0 ||
+    !isLive(item)
+  ) {
+    return false;
+  }
+  const siblings = rt.state.cases.filter(
+    (other) =>
+      other.id !== item.id &&
+      other.origin.turn === item.origin.turn &&
+      other.stated !== null,
+  );
+  if (siblings.length === 0) return false;
+  const reach = new Set(
+    proceduresReachableFromConcept(
+      rt.book,
+      item.concept,
+      rt.limits.relationMaxHops,
+    ).map((reached) => reached.procedureId),
+  );
+  if (!siblings.some((other) => reach.has(other.stated!))) return false;
+  rt.releaseLocks(item.id);
+  rt.state.cases.splice(rt.state.cases.indexOf(item), 1);
+  rt.trace.emit('case', item.id, {
+    prev: item.status,
+    concept: item.concept,
+    dropped: 'stated',
+  });
+  return true;
+}
+
 /* ─────────── 2 · 3단계 ─────────── */
 
 interface EvaluatedCandidate {
@@ -386,9 +446,13 @@ export async function selectProcedure(
   utterance: string | null,
   options: SopSelectOptions,
 ): Promise<SopSelectResult> {
-  const gathered = await gatherCandidates(rt, item, utterance);
-  if (gathered.failed) {
-    traceCandidates(rt, item, gathered.items, [], null, 'none');
+  const gathered = await rt.trace.stage('candidates', () =>
+    gatherCandidates(rt, item, utterance),
+  );
+  if (gathered.narrowFailed) {
+    traceCandidates(rt, item, gathered.items, [], null, 'none', {
+      narrowFailed: gathered.narrowFailed,
+    });
     return noneResult(rt, item);
   }
   const { remaining, conditionFalse } = gathered;
@@ -459,7 +523,6 @@ export async function selectProcedure(
     return resolveBeforeAsking(rt, item, utterance, gathered);
   }
   traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
-  rt.trace.emit('unmatched', item.id, { kind: 'procedure' });
   return noneResult(rt, item);
 }
 
@@ -469,9 +532,13 @@ export async function answerResolution(
   item: SopCase,
   utterance: string,
 ): Promise<SopSelectResult> {
-  const gathered = await gatherCandidates(rt, item, utterance);
-  if (gathered.failed) {
-    traceCandidates(rt, item, gathered.items, [], null, 'none');
+  const gathered = await rt.trace.stage('candidates', () =>
+    gatherCandidates(rt, item, utterance),
+  );
+  if (gathered.narrowFailed) {
+    traceCandidates(rt, item, gathered.items, [], null, 'none', {
+      narrowFailed: gathered.narrowFailed,
+    });
     return noneResult(rt, item);
   }
   return resolveBeforeAsking(rt, item, utterance, gathered);
@@ -481,7 +548,8 @@ interface Gathered {
   items: SopCandidate[];
   remaining: EvaluatedCandidate[];
   conditionFalse: EvaluatedCandidate[];
-  failed: boolean;
+  /** 진입 절차를 임베딩으로 추리지 못한 이유. 있으면 남은 후보가 없다. 호출자가 `candidates` 에 싣는다. */
+  narrowFailed: SopNarrowFailure | null;
 }
 
 async function gatherCandidates(
@@ -501,9 +569,9 @@ async function gatherCandidates(
     .filter((candidate) => !candidate.nextLinked)
     .map((candidate) => candidate.procedureId);
   if (entryIds.length > rt.limits.candidateClassifyLimit) {
-    const narrowed =
+    const narrowed: SopNarrowResult =
       utterance === null
-        ? { ok: false as const, code: 'embedding_failed' }
+        ? { ok: false, code: 'embedding_failed' }
         : await narrowIds(
             rt,
             utterance,
@@ -511,14 +579,12 @@ async function gatherCandidates(
             rt.version.embeddings?.entryProcedures,
           );
     if (!narrowed.ok) {
-      rt.trace.emit('candidates', item.id, {
-        items: items.map(candidateTrace),
+      return {
+        items,
+        remaining: [],
         conditionFalse: [],
-        selected: null,
-        method: 'none',
         narrowFailed: narrowed.code,
-      });
-      return { items, remaining: [], conditionFalse: [], failed: true };
+      };
     }
     const kept = new Set(narrowed.ids);
     usable = usable.filter(
@@ -534,7 +600,7 @@ async function gatherCandidates(
       evaluated,
     );
   }
-  return { items, remaining, conditionFalse, failed: false };
+  return { items, remaining, conditionFalse, narrowFailed: null };
 }
 
 function evaluateCandidate(
@@ -985,7 +1051,9 @@ function order(rt: SopTurnRuntime, id: string): number {
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
-function candidateTrace(candidate: SopCandidate): Record<string, unknown> {
+function candidateTrace(
+  candidate: SopCandidate,
+): SopTraceCandidatesData['items'][number] {
   return {
     procedureId: candidate.procedureId,
     origin: candidate.origin,
@@ -1000,18 +1068,26 @@ function traceCandidates(
   items: SopCandidate[],
   conditionFalse: EvaluatedCandidate[],
   selected: string | null,
-  method: 'single' | 'classify' | 'resolved' | 'ask_user' | 'declined' | 'none',
+  method: SopTraceCandidatesData['method'],
+  extra: Pick<SopTraceCandidatesData, 'narrowFailed'> = {},
 ): void {
   rt.trace.emit('candidates', item.id, {
     items: items.map(candidateTrace),
     conditionFalse: conditionFalse.map((entry) => ({
       procedureId: entry.procedure.id,
-      reason: entry.reason,
+      // 조건이 거짓인 후보에는 늘 이유가 있다(`evaluateCandidate`).
+      reason: entry.reason ?? 'condition',
     })),
     selected,
     method,
+    ...extra,
   });
 }
+
+/** 임베딩으로 추리지 못한 이유. `concept.narrowFailed` · `candidates.narrowFailed` 에 싣는다. */
+type SopNarrowFailure = NonNullable<SopTraceConceptData['narrowFailed']>;
+type SopNarrowResult =
+  { ok: true; ids: string[] } | { ok: false; code: SopNarrowFailure };
 
 /** 메시지 임베딩으로 ID 를 추린다. 설정을 쓸 수 없거나 호출이 실패하면 추리지 못한다. */
 async function narrowIds(
@@ -1019,7 +1095,7 @@ async function narrowIds(
   text: string,
   ids: string[],
   vectors: Record<string, number[]> | undefined,
-): Promise<{ ok: true; ids: string[] } | { ok: false; code: string }> {
+): Promise<SopNarrowResult> {
   const embeddings = rt.version.embeddings;
   if (!embeddings || !vectors) return { ok: false, code: 'embedding_mismatch' };
   rt.assertNotAborted();

@@ -4,6 +4,10 @@
  * `CLE-SOP-TURN-HITL` 「넘김 결과」, `CLE-SOP-TURN-LLM` 「제공자 에러」 「대화 기록」.
  */
 import { NONE_CONCEPT_ID } from '../book';
+import type {
+  SopTraceHeldAction,
+  SopTraceTurnInput,
+} from '../trace/sop-trace-event.types';
 import {
   automationStage,
   executeStage,
@@ -42,6 +46,7 @@ import { isInProgress, isLive, isSelecting } from './sop-case-state';
 import {
   answerChoice,
   answerResolution,
+  dropStatedDuplicate,
   openCase,
   promotePending,
   routeMessage,
@@ -49,6 +54,7 @@ import {
   type SopSelectResult,
 } from './sop-select';
 import { SopTraceRecorder, type SopTurnTimings } from './sop-trace';
+import { recordUnmatched } from './sop-unmatched';
 import {
   SopHandoffSignal,
   SopNoApprovedVersionError,
@@ -124,14 +130,18 @@ export async function runTurn(
   const touched = new Set<string>();
   let handoff: SopHandoffResult | null = null;
   let userEnded = false;
+  // 한도로 처리가 끊기지 않고 끝났는가. 끊긴 턴은 누가 메시지를 받았는지 알 수 없어 받지 못한 발화를 남기지 않는다.
+  let processed = false;
   let replyText: string;
   let outcome: SopTurnOutcome;
   try {
     try {
       userEnded = await processTurn(rt, input, touched);
+      processed = true;
     } catch (err) {
       if (!(err instanceof SopHandoffSignal)) throw err;
       handoff = buildHandoff(rt, err, input);
+      processed = err.reason !== 'limit';
     }
     replyText = await trace.stage('reply', () =>
       composeReplyText(rt, {
@@ -175,6 +185,7 @@ export async function runTurn(
   work.history = appendHistory(rt, input, reply.text);
   work.counters.turns = turnIndex;
   work.lastVersion = version.version;
+  if (processed) recordUnmatched(rt);
   trace.emit('reply', null, { text: reply.text });
   const timings = trace.timings(ports.clock.monotonicMs() - startedAt);
   trace.emit('turn_end', null, { reason: outcome, timings });
@@ -220,6 +231,10 @@ async function processTurn(
       routeMessage(rt, input.text),
     );
     if (routed.ended) return true;
+    rt.messageRoute = {
+      conceptNone: routed.conceptNone,
+      routed: new Set(routed.routed),
+    };
     const targets = new Set(routed.targets);
     for (const caseId of rerun) {
       if (waitingMessage.has(caseId)) targets.add(caseId);
@@ -234,23 +249,23 @@ async function processTurn(
     }
   } else if (pending.has(input.caseId)) {
     // 승인 버전이 바뀌어 카드 · 선택지를 새 버전으로 다시 만든다. 옛 카드 · 선택지에 대한 응답은 쓰지 않는다.
-    rt.trace.emit(
-      input.kind === 'confirmation' ? 'confirm' : 'choice',
-      input.caseId,
-      {
-        ...(input.kind === 'confirmation'
-          ? {
-              // 이행이 보류 action 을 지웠으면 요청 건의 지금 절차를 싣는다.
-              procedureId:
-                rt.findCase(input.caseId)?.pendingAction?.procedureId ??
-                rt.findCase(input.caseId)?.procedureId,
-              actionId: input.actionId,
-              version: input.version,
-            }
-          : { procedureId: input.procedureId, via: 'choice' }),
-        state: input.kind === 'confirmation' ? 'stale' : 'unmatched',
-      },
-    );
+    if (input.kind === 'confirmation') {
+      const item = rt.findCase(input.caseId);
+      rt.trace.emit('confirm', input.caseId, {
+        // 이행이 보류 action 을 지웠으면 요청 건의 지금 절차를 싣는다.
+        procedureId:
+          item?.pendingAction?.procedureId ?? item?.procedureId ?? undefined,
+        actionId: input.actionId,
+        version: input.version,
+        state: 'stale',
+      });
+    } else {
+      rt.trace.emit('choice', input.caseId, {
+        procedureId: input.procedureId,
+        via: 'choice',
+        state: 'unmatched',
+      });
+    }
   } else if (input.kind === 'confirmation') {
     pending.set(input.caseId, { kind: 'confirmation', input });
   } else {
@@ -279,6 +294,12 @@ async function processTurn(
     const job = pending.get(next.id)!;
     pending.delete(next.id);
     if (!isLive(next)) continue;
+    if (
+      (job.kind === 'message' || job.kind === 'origin') &&
+      dropStatedDuplicate(rt, next)
+    ) {
+      continue;
+    }
     rt.currentCaseId = next.id;
     touched.add(next.id);
     await processCase(rt, next, job);
@@ -299,6 +320,12 @@ async function processCase(
       : job.kind === 'origin'
         ? item.origin.text
         : null;
+  if (
+    job.kind === 'message' ||
+    (job.kind === 'origin' && item.origin.turn === rt.turnIndex)
+  ) {
+    rt.caseTurn(item.id).heardMessage = true;
+  }
   const entry = await enterCase(rt, item, job, utterance);
   if (entry === 'stop') return;
   await runProcedure(
@@ -514,8 +541,8 @@ function buildHandoff(
  * `handoff.heldActions[]`. 넘김을 일으킨 요청 건만이 아니라 모든 요청 건의 보류 action 을 모은다.
  * 인자는 `tool_call.args` 와 같은 모양(인자 이름마다 `{ value, source }`)이다.
  */
-function heldActions(cases: readonly SopCase[]): Record<string, unknown>[] {
-  const held: Record<string, unknown>[] = [];
+function heldActions(cases: readonly SopCase[]): SopTraceHeldAction[] {
+  const held: SopTraceHeldAction[] = [];
   for (const item of cases) {
     const pending = item.pendingAction;
     if (!pending) continue;
@@ -649,7 +676,7 @@ function appendHistory(
  * `turn_start.input`. runner 입력을 그대로 옮긴다. 고객 메시지 본문과 확인 카드의 고친 값은 그 시점의 값을 싣는
  * 예외다(`CLE-SOP-EVAL-TRACE` 「id 만 담는 규칙」). 자르기와 자격 증명 가림은 저장할 때 수집기가 건다.
  */
-function describeInput(input: SopTurnInput): Record<string, unknown> {
+function describeInput(input: SopTurnInput): SopTraceTurnInput {
   switch (input.kind) {
     case 'message':
       return { kind: 'message', text: input.text };

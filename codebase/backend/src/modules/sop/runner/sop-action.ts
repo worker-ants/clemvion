@@ -520,7 +520,6 @@ export async function executeStage(
   const inputs = Object.values(action.params).filter(
     (ref) => procedure.needs[ref] !== undefined,
   );
-  const failure = procedure.failure ?? { retries: 0 };
   let attempt = 1;
   for (;;) {
     const result = await rt.callTool({
@@ -535,52 +534,78 @@ export async function executeStage(
           }
         : {}),
     });
-    if (result.ok) {
-      finishAction(rt, item, procedure, result, procedure.outputs, false);
-      return 'verified';
-    }
-    recordAction(rt, item, procedure, result, [], false);
-    const detail = {
-      procedureId: procedure.id,
-      contractId: action.toolId,
-      errorClass: result.errorClass,
-      code: result.code,
-      ...(result.sourceCode ? { sourceCode: result.sourceCode } : {}),
-    };
-    switch (result.errorClass) {
-      case 'not_found':
-      case 'invalid_input':
-        item.pendingAction = null;
-        rt.releaseLocks(item.id);
-        discardInputs(rt, item, inputs);
-        setStatus(rt, item, 'active');
-        return 'reacquire';
-      case 'rejected': {
-        item.pendingAction = null;
-        rt.releaseLocks(item.id);
-        const target = failure.onBusiness;
-        if (!target || !rt.procedure(target)) {
-          throw new SopHandoffSignal('unavailable', item.id, detail);
-        }
-        const kind = transitionKind(rt, item, target);
-        rt.enter(item, target, kind === 'forward' ? 'forward' : 'reentry');
-        setStatus(rt, item, 'active');
-        return 'moved';
+    const reaction = await rt.trace.stage('verify', () =>
+      verifyResult(rt, item, procedure, result, inputs),
+    );
+    if (reaction.kind === 'done') return reaction.result;
+    attempt += 1;
+    await waitBeforeRetry(rt, reaction.retryAfterMs);
+  }
+}
+
+/** 7단계 결과. 다시 부를 때는 6단계가 기다린 뒤 다시 부른다. */
+type SopVerifyReaction =
+  | { kind: 'done'; result: SopExecuteResult }
+  | { kind: 'retry'; retryAfterMs: number | undefined };
+
+/**
+ * 7단계. 실행기 결과의 에러 분류로 반응을 정하고 성공이면 출력을 요청 건의 값으로 넣는다. 결과가 불확실하면 결과 확인
+ * 조회를 부른다. 처리를 넘기면 `SopHandoffSignal` 을 던진다.
+ */
+async function verifyResult(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  procedure: CompiledProcedure,
+  result: SopRuntimeToolResult,
+  inputs: string[],
+): Promise<SopVerifyReaction> {
+  const action = procedure.action!;
+  const failure = procedure.failure ?? { retries: 0 };
+  if (result.ok) {
+    finishAction(rt, item, procedure, result, procedure.outputs, false);
+    return { kind: 'done', result: 'verified' };
+  }
+  recordAction(rt, item, procedure, result, [], false);
+  const detail = {
+    procedureId: procedure.id,
+    contractId: action.toolId,
+    errorClass: result.errorClass,
+    code: result.code,
+    ...(result.sourceCode ? { sourceCode: result.sourceCode } : {}),
+  };
+  switch (result.errorClass) {
+    case 'not_found':
+    case 'invalid_input':
+      item.pendingAction = null;
+      rt.releaseLocks(item.id);
+      discardInputs(rt, item, inputs);
+      setStatus(rt, item, 'active');
+      return { kind: 'done', result: 'reacquire' };
+    case 'rejected': {
+      item.pendingAction = null;
+      rt.releaseLocks(item.id);
+      const target = failure.onBusiness;
+      if (!target || !rt.procedure(target)) {
+        throw new SopHandoffSignal('unavailable', item.id, detail);
       }
-      case 'unavailable':
-        if (item.counters.retries < failure.retries) {
-          rt.retry(item);
-          attempt += 1;
-          await waitBeforeRetry(rt, result.retryAfterMs);
-          continue;
-        }
-        throw new SopHandoffSignal('tool_failed', item.id, detail);
-      case 'unknown_outcome':
-        if (await confirmOutcome(rt, item, procedure)) return 'verified';
-        throw new SopHandoffSignal('tool_failed', item.id, detail);
-      default:
-        throw new SopHandoffSignal('tool_failed', item.id, detail);
+      const kind = transitionKind(rt, item, target);
+      rt.enter(item, target, kind === 'forward' ? 'forward' : 'reentry');
+      setStatus(rt, item, 'active');
+      return { kind: 'done', result: 'moved' };
     }
+    case 'unavailable':
+      if (item.counters.retries < failure.retries) {
+        rt.retry(item);
+        return { kind: 'retry', retryAfterMs: result.retryAfterMs };
+      }
+      throw new SopHandoffSignal('tool_failed', item.id, detail);
+    case 'unknown_outcome':
+      if (await confirmOutcome(rt, item, procedure)) {
+        return { kind: 'done', result: 'verified' };
+      }
+      throw new SopHandoffSignal('tool_failed', item.id, detail);
+    default:
+      throw new SopHandoffSignal('tool_failed', item.id, detail);
   }
 }
 

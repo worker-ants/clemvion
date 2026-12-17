@@ -2,6 +2,7 @@
  * 턴 동안 추적 이벤트를 쌓고 턴 소요 시간을 잰다. 저장은 노드가 한다.
  * 근거: NERV `CLE-SOP-EVAL-TRACE` 「공통 필드」 「턴 소요 시간」, `CLE-SOP-TURN-RESIL` 「저장 시점」.
  */
+import type { SopTraceDataMap } from '../trace/sop-trace-event.types';
 import type {
   SopClock,
   SopTraceEvent,
@@ -57,11 +58,14 @@ export class SopTraceRecorder {
     this.bookVersion = version;
   }
 
-  /** 이벤트 하나를 쌓는다. 값이 없는 필드(undefined)는 싣지 않는다. */
-  emit(
-    type: SopTraceEventType,
+  /**
+   * 이벤트 하나를 쌓는다. 값이 없는 필드(undefined)는 싣지 않는다. `data` 는 종류별 모양(`SopTraceDataMap`)으로
+   * 컴파일 때 맞춘다. 포트로 내보내는 이벤트의 `data` 는 그대로 `Record<string, unknown>` 이다.
+   */
+  emit<K extends SopTraceEventType>(
+    type: K,
     caseId: string | null,
-    data: Record<string, unknown>,
+    data: SopTraceDataMap[K],
   ): SopTraceEvent {
     const event: SopTraceEvent = {
       type,

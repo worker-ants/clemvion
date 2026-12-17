@@ -3,10 +3,14 @@
  * 정본은 NERV `CLE-SOP-EVAL-TRACE` 「공통 필드」 「이벤트 종류와 필드」 「저장 테이블」이다.
  *
  * runner 는 22종을 추적 포트(`SopTracePort`)로 내고, 노드가 끝날 때의 `node_end` 는 노드가 수집기에 더한다.
- * runner 포트의 `data` 는 `Record<string, unknown>` 이라 아래 타입은 저장 · 조회 쪽이 읽을 모양을 적는다.
+ * runner 의 `SopTraceRecorder.emit` 은 종류별 `data` 를 아래 타입(`SopTraceDataMap`)으로 컴파일 때 맞춘다. 포트로 나가는
+ * `data` 는 `Record<string, unknown>` 이라 저장 · 조회 쪽도 이 모양으로 읽는다.
  * 값이 없는 필드는 싣지 않으므로 대부분 선택 필드다.
  */
-import type { SopTraceEventType } from '../runner/sop-runner.ports';
+import type {
+  SopToolCallRecord,
+  SopTraceEventType,
+} from '../runner/sop-runner.ports';
 
 /** 노드가 끝날 때 남기는 이벤트. runner 는 내지 않는다. */
 export type SopNodeEndEventType = 'node_end';
@@ -88,7 +92,8 @@ export interface SopTraceConceptData {
   others?: { conceptId: string; dependsOn?: string | null }[];
   routed: 'new_case' | 'existing_case' | 'pending' | 'none';
   suppressed?: string[];
-  claimed?: boolean;
+  /** 선택을 기다리던 요청 건이 있어 이 메시지를 선택지의 답으로도 판정했는가. 답이 됐는지는 같은 턴 `choice` 에 있다. */
+  claimed: boolean;
 }
 
 export interface SopTraceCandidatesData {
@@ -101,6 +106,8 @@ export interface SopTraceCandidatesData {
   conditionFalse: { procedureId: string; reason: string }[];
   selected: string | null;
   method: 'single' | 'classify' | 'resolved' | 'ask_user' | 'declined' | 'none';
+  /** 진입 절차를 임베딩으로 추리지 못한 이유. 이때 `method` 는 `none` 이다. */
+  narrowFailed?: 'embedding_mismatch' | 'embedding_failed';
 }
 
 export interface SopTraceDeclinedData {
@@ -177,7 +184,8 @@ export interface SopTraceLockData {
 export interface SopTraceToolCallData {
   callId: string;
   contractId: string;
-  service?: 'cafe24' | 'makeshop' | 'http';
+  /** 실행 기록 · 도구 바인딩의 서비스 이름(`cafe24` · `makeshop` · `http`) */
+  service?: string;
   operation?: string;
   effect: 'read' | 'create' | 'update' | 'delete';
   args: Record<string, { value: unknown; source: string }>;
@@ -193,7 +201,7 @@ export interface SopTraceToolCallData {
     method: 'path' | 'check' | null;
     result: 'matched' | 'mismatched' | 'no_principal' | null;
   };
-  calls?: Record<string, unknown>[];
+  calls?: SopToolCallRecord[];
   droppedRows?: number;
   outputFields?: string[];
 }
@@ -253,8 +261,12 @@ export interface SopTraceLimitData {
   limit: number;
 }
 
+/**
+ * `error`. runner 는 LLM 제공자 에러(`llm`)만 남긴다. runner 예외와 재개 턴 에러(`runner`)는 노드가 남긴다.
+ * 도구 실패는 실행기가 결과로 돌려주므로(REQ-SOPTOOL-003) `tool_call` 에만 남는다.
+ */
 export interface SopTraceErrorData {
-  scope: 'llm' | 'runner' | 'tool';
+  scope: 'llm' | 'runner';
   kind: string;
   message: string;
   retryable: boolean;

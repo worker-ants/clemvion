@@ -8,6 +8,7 @@ import type {
   CompiledProcedureBook,
   ProcedureBookTool,
 } from '../book';
+import type { SopTraceLlmData } from '../trace/sop-trace-event.types';
 import type { SopConditionInput } from './sop-condition';
 import type {
   SopBookVersion,
@@ -19,6 +20,7 @@ import type {
   SopExtractResult,
   SopJudgeRequest,
   SopJudgeResult,
+  SopLlmCallMeta,
   SopLlmFocus,
   SopLlmResponse,
   SopLlmScope,
@@ -141,6 +143,44 @@ export interface SopCaseTurnState {
   resolved: boolean;
   /** 무엇을 원하는지 되물었다 */
   askedWhat: boolean;
+  /** 이 턴 고객 메시지를 받아 처리했다. 턴 끝의 받지 못한 발화 판정(`recordUnmatched`)이 쓴다. */
+  heardMessage: boolean;
+}
+
+/** 이 턴 메시지의 개념 라우팅 결과. 턴 끝의 받지 못한 발화 판정(`recordUnmatched`)이 쓴다. */
+export interface SopMessageRoute {
+  /** 개념 분류가 「해당 없음」이다. 임베딩으로 추리지 못한 메시지는 넣지 않는다. */
+  conceptNone: boolean;
+  /** 개념 라우팅으로 메시지를 받은 요청 건. 대기열에 넣은 요청 건도 들어간다. */
+  routed: ReadonlySet<string>;
+}
+
+/**
+ * `llm` 이벤트의 data. 어댑터 메타에서 CLE-SOP-EVAL-TRACE 「LLM 호출」이 정한 필드만 골라 싣는다.
+ * 어댑터가 메타에 다른 키를 더해도 추적에는 들어가지 않는다.
+ */
+function llmTraceData(
+  op: string,
+  role: SopTraceLlmData['role'],
+  meta: SopLlmCallMeta,
+  callIndex: number,
+): SopTraceLlmData {
+  return {
+    op,
+    role,
+    promptVersion: meta.promptVersion,
+    promptHash: meta.promptHash,
+    provider: meta.provider,
+    model: meta.model,
+    params: meta.params,
+    usage: meta.usage,
+    durationMs: meta.durationMs,
+    finish: meta.finish,
+    schemaViolation: meta.schemaViolation,
+    reasoningChars: meta.reasoningChars,
+    callIndex: meta.callIndex ?? callIndex,
+    replayed: meta.replayed,
+  };
 }
 
 const LLM_ROLE: Record<string, 'judgment' | 'compose'> = {
@@ -159,6 +199,8 @@ export class SopTurnRuntime {
   readonly toolResults = new Map<string, SopTurnToolResult[]>();
   /** 지금 진행 중인 요청 건. 한도 넘김의 요청 건이 된다. */
   currentCaseId: string | null = null;
+  /** 메시지 턴의 개념 라우팅 결과. 메시지 턴이 아니거나 대화 끝(`END`)을 골랐으면 null */
+  messageRoute: SopMessageRoute | null = null;
   private readonly caseTurns = new Map<string, SopCaseTurnState>();
   /** 도구 실행기 포트가 이 턴의 principal 에 붙인 역할. 절차에 들어갈 때 본다. */
   readonly principalRoles: readonly string[];
@@ -211,6 +253,7 @@ export class SopTurnRuntime {
         excludedPick: null,
         resolved: false,
         askedWhat: false,
+        heardMessage: false,
       };
       this.caseTurns.set(caseId, found);
     }
@@ -334,23 +377,21 @@ export class SopTurnRuntime {
     try {
       const response = await run(this.llmScope());
       this.trace.recordLlm(response.meta.durationMs);
-      this.trace.emit('llm', caseId, {
-        op,
-        role,
-        ...response.meta,
-        callIndex: response.meta.callIndex ?? callIndex,
-      });
+      this.trace.emit(
+        'llm',
+        caseId,
+        llmTraceData(op, role, response.meta, callIndex),
+      );
       return response.result;
     } catch (err) {
       if (err instanceof SopLlmProviderError) {
         if (err.meta) {
           this.trace.recordLlm(err.meta.durationMs);
-          this.trace.emit('llm', caseId, {
-            op,
-            role,
-            ...err.meta,
-            callIndex: err.meta.callIndex ?? callIndex,
-          });
+          this.trace.emit(
+            'llm',
+            caseId,
+            llmTraceData(op, role, err.meta, callIndex),
+          );
         }
         this.trace.emit('error', caseId, {
           scope: 'llm',

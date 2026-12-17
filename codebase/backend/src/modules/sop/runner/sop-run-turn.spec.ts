@@ -2435,9 +2435,9 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
     const llm = eventsOf(result, 'llm');
     expect(llm.length).toBeGreaterThan(0);
     for (const event of llm) {
-      expect(Object.keys(event.data).filter((key) => !allowed.has(key))).toEqual(
-        [],
-      );
+      expect(
+        Object.keys(event.data).filter((key) => !allowed.has(key)),
+      ).toEqual([]);
     }
     expect(llm[0].data).toMatchObject({
       op: 'classify',
@@ -2498,12 +2498,12 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
 
   describe('고객이 말로 고른 방법(stated) 안전망', () => {
     /** 취소 문의 개념도 반품 절차에 닿는다. */
-    const reachReturnFromCancel = (input: Parameters<
-      NonNullable<Parameters<typeof runnerBook>[0]>
-    >[0]) => {
-      (input.ontology.edges as { from: string; name: string; to: string }[]).push(
-        { from: 'inq.cancel', name: 'handled-by', to: 'return' },
-      );
+    const reachReturnFromCancel: Parameters<typeof runnerBook>[0] = (input) => {
+      (input.ontology!.edges as Record<string, unknown>[]).push({
+        from: 'inq.cancel',
+        name: 'handled-by',
+        to: 'return',
+      });
     };
 
     it('같은 메시지에서 연 다른 요청 건이 고른 방법에 닿으면 절차 선택 전에 지우고 추적에만 남긴다', async () => {
