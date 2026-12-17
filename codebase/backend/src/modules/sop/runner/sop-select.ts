@@ -73,7 +73,7 @@ export async function routeMessage(
   const concepts = rt.book.concepts.filter((concept) => !concept.system);
   let shortlist = concepts.map((concept) => concept.id);
   let narrowed: { from: number; to: number } | undefined;
-  let narrowFailed: SopNarrowFailure | undefined;
+  let narrowFailed: SopTraceNarrowFailure | undefined;
   if (shortlist.length > rt.limits.candidateClassifyLimit) {
     const narrowedIds = await narrowIds(
       rt,
@@ -549,7 +549,7 @@ interface Gathered {
   remaining: EvaluatedCandidate[];
   conditionFalse: EvaluatedCandidate[];
   /** 진입 절차를 임베딩으로 추리지 못한 이유. 있으면 남은 후보가 없다. 호출자가 `candidates` 에 싣는다. */
-  narrowFailed: SopNarrowFailure | null;
+  narrowFailed: SopTraceNarrowFailure | null;
 }
 
 async function gatherCandidates(
@@ -1084,10 +1084,9 @@ function traceCandidates(
   });
 }
 
-/** 임베딩으로 추리지 못한 이유. `concept.narrowFailed` · `candidates.narrowFailed` 에 싣는다. */
-type SopNarrowFailure = SopTraceNarrowFailure;
+/** 임베딩으로 추리지 못했을 때의 결과. 이유는 `concept.narrowFailed` · `candidates.narrowFailed` 에 싣는다. */
 type SopNarrowResult =
-  { ok: true; ids: string[] } | { ok: false; code: SopNarrowFailure };
+  { ok: true; ids: string[] } | { ok: false; code: SopTraceNarrowFailure };
 
 /** 메시지 임베딩으로 ID 를 추린다. 설정을 쓸 수 없거나 호출이 실패하면 추리지 못한다. */
 async function narrowIds(

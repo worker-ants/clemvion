@@ -130,7 +130,7 @@ export async function runTurn(
   const touched = new Set<string>();
   let handoff: SopHandoffResult | null = null;
   let userEnded = false;
-  // 한도로 처리가 끊기지 않고 끝났는가(`finishedWithinLimits`). 끊긴 턴은 누가 메시지를 받았는지 알 수 없어 받지 못한 발화를 남기지 않는다.
+  // 한도로 처리가 끊기지 않고 끝났는가. 끊긴 턴은 누가 메시지를 받았는지 알 수 없어 받지 못한 발화를 남기지 않는다.
   let finishedWithinLimits = false;
   let replyText: string;
   let outcome: SopTurnOutcome;

@@ -1949,7 +1949,28 @@ describe('runTurn — retryAfterMs 대기', () => {
     expect(env.ports.tools.callsTo('orders.get')).toHaveLength(2);
   });
 
+  // 가짜 시계는 호출마다 5ms 씩 늘어서 시도가 한 번 늘 때마다 verify 시간도 늘어난다. 기준은 시도 1회짜리 턴이다.
+  const verifyOf = (result: SopTurnResult): number =>
+    (
+      eventsOf(result, 'turn_end')[0].data.timings as {
+        stages: Record<string, number>;
+      }
+    ).stages.verify;
+
+  const baselineVerify = async (): Promise<number> => {
+    const env = setup();
+    env.ports.tools.handlers['orders.get'] = () => toolOk({ status: '배송중' });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+    expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
+    return verifyOf(result);
+  };
+
   it('다시 부르는 턴도 매 시도의 검증 시간을 verify 단계에 쌓고 시도 횟수를 늘린다', async () => {
+    const baseline = await baselineVerify();
     const env = retrying();
     env.ports.tools.handlers['orders.get'] = (_call, attempt) =>
       attempt === 1
@@ -1965,13 +1986,12 @@ describe('runTurn — retryAfterMs 대기', () => {
     expect(
       eventsOf(result, 'tool_call').map((event) => event.data.attempt),
     ).toEqual([1, 2]);
-    const { stages } = eventsOf(result, 'turn_end')[0].data.timings as {
-      stages: Record<string, number>;
-    };
-    expect(stages.verify).toBeGreaterThan(0);
+    expect(baseline).toBeGreaterThan(0);
+    expect(verifyOf(result)).toBeGreaterThan(baseline);
   });
 
-  it('재시도를 다 써서 넘긴 턴에도 verify 단계 시간이 남는다', async () => {
+  it('재시도를 다 써서 넘긴 턴에도 verify 단계 시간이 시도마다 쌓인다', async () => {
+    const baseline = await baselineVerify();
     const env = retrying();
     env.ports.tools.handlers['orders.get'] = () =>
       toolFail('unavailable', 'UPSTREAM_DOWN', { retryAfterMs: 5 });
@@ -1984,10 +2004,7 @@ describe('runTurn — retryAfterMs 대기', () => {
 
     expect(result.handoff).toMatchObject({ reason: 'tool_failed' });
     expect(env.ports.tools.callsTo('orders.get')).toHaveLength(2);
-    const { stages } = eventsOf(result, 'turn_end')[0].data.timings as {
-      stages: Record<string, number>;
-    };
-    expect(stages.verify).toBeGreaterThan(0);
+    expect(verifyOf(result)).toBeGreaterThan(baseline);
   });
 
   it('대기 중에 취소되면 기다리지 않고 SopTurnAbortedError 로 멈춘다', async () => {
@@ -2270,6 +2287,22 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
         'reply',
         'turn_end',
       ]);
+    });
+
+    it('limit 이 아닌 넘김(tool_failed)으로 끝난 턴도 판정하며 메시지를 받은 요청 건이 있으면 남기지 않는다', async () => {
+      const env = setup();
+      env.ports.tools.handlers['orders.get'] = () =>
+        toolFail('unavailable', 'UPSTREAM_DOWN');
+
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 조회'),
+      );
+
+      expect(result.handoff).toMatchObject({ reason: 'tool_failed' });
+      expect(eventsOf(result, 'transition').length).toBeGreaterThan(0);
+      expect(eventsOf(result, 'unmatched')).toEqual([]);
     });
 
     it('개념이 해당 없어도 되묻던 요청 건이 답을 받았으면 남기지 않는다', async () => {
