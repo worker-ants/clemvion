@@ -326,8 +326,9 @@ export class SopProductMetricsAccumulator {
    *
    * 판정은 넘긴 이벤트의 id 만 돌려주므로 이벤트를 못 찾는 경우는 판정 함수의 계약이 깨졌을 때뿐이다. 그때는
    * 실행 id 가 빈 항목을 싣지 않고 에러를 던진다. 빈 id 항목은 어느 실행의 위반인지 알 수 없어 리포트를 믿을 수
-   * 없게 만든다. 이 계산기는 `report:sop-metrics` 만 쓰므로 리포트가 종료 코드 1 로 끝난다. 실행 엔진의 위반
-   * 로그(`sop-violation-log`)는 이 계산기를 쓰지 않아 영향이 없다.
+   * 없게 만든다. 이 검사는 항목 한도와 상관없이 모든 위반에 한다. 한도를 채운 뒤의 위반은 항목에 싣지 않지만
+   * 계약이 깨진 것은 똑같기 때문이다. 이 계산기는 `report:sop-metrics` 만 쓰므로 리포트가 종료 코드 1 로 끝난다.
+   * 실행 엔진의 위반 로그(`sop-violation-log`)는 이 계산기를 쓰지 않아 영향이 없다.
    */
   private collectViolations(turnEvents: readonly SopMetricsEventRow[]): void {
     const violations = findSopStage1Violations(turnEvents);
@@ -339,15 +340,16 @@ export class SopProductMetricsAccumulator {
     }
     for (const violation of violations) {
       this.violationCounts[violation.kind]++;
-      if (this.violationItems.length >= SOP_METRICS_VIOLATION_ITEM_LIMIT) {
-        continue;
-      }
+      // 판정은 넘긴 이벤트의 id 만 돌려준다. 못 찾으면 빈 id 로 싣지 않고 리포트를 멈춘다.
+      // 한도를 채운 뒤에도 같은 검사를 하도록 한도 검사보다 먼저 찾는다.
       const event = eventsById.get(violation.eventId);
       if (!event) {
-        // 판정은 넘긴 이벤트의 id 만 돌려준다. 못 찾으면 빈 id 로 싣지 않고 리포트를 멈춘다.
         throw new Error(
           `SOP violation event not found in turn: eventId=${violation.eventId}`,
         );
+      }
+      if (this.violationItems.length >= SOP_METRICS_VIOLATION_ITEM_LIMIT) {
+        continue;
       }
       this.violationItems.push({
         kind: violation.kind,

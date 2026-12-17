@@ -1,4 +1,5 @@
 import {
+  SOP_METRICS_VIOLATION_ITEM_LIMIT,
   SOP_PRODUCT_METRICS_VERSION,
   SopProductMetricsAccumulator,
   type SopMetricsEventRow,
@@ -7,7 +8,7 @@ import {
 import { SOP_GOLDEN_METRICS_VERSION } from '../eval/sop-golden-harness';
 import { findSopStage1Violations } from './sop-violations';
 
-// 판정은 실물 그대로 쓴다. `jest.fn` 으로 감싸기만 해 한 테스트에서만 그 턴에 없는 이벤트 id 를 돌려준다.
+// 판정은 실물 그대로 쓴다. `jest.fn` 으로 감싸기만 해 몇몇 테스트에서만 그 턴에 없는 이벤트 id 를 돌려준다.
 jest.mock('./sop-violations', () => {
   const actual = jest.requireActual('./sop-violations');
   return {
@@ -15,6 +16,12 @@ jest.mock('./sop-violations', () => {
     findSopStage1Violations: jest.fn(actual.findSopStage1Violations),
   };
 });
+
+const actualFindSopStage1Violations = (
+  jest.requireActual('./sop-violations') as {
+    findSopStage1Violations: typeof findSopStage1Violations;
+  }
+).findSopStage1Violations;
 
 /** 근거: NERV `CLE-SOP-EVAL` 「제품 지표」 표와 공통 규칙. */
 
@@ -136,6 +143,14 @@ function accumulate(
 describe('SopProductMetricsAccumulator', () => {
   beforeEach(() => {
     nextId = 1;
+  });
+
+  afterEach(() => {
+    // 한 번만 바꾼 판정 응답이 쓰이지 않고 남으면 다음 테스트로 넘어간다. 남은 응답과 호출 기록을 지우고 실물로 되돌린다.
+    jest
+      .mocked(findSopStage1Violations)
+      .mockReset()
+      .mockImplementation(actualFindSopStage1Violations);
   });
 
   it('지표 정의 버전을 싣고 골든셋 지표 버전과 다른 상수다', () => {
@@ -586,6 +601,29 @@ describe('SopProductMetricsAccumulator', () => {
       expect(() => accumulate([a.rows])).toThrow(
         'SOP violation event not found in turn: eventId=missing',
       );
+      expect(findSopStage1Violations).toHaveBeenCalledTimes(1);
+    });
+
+    it('항목 한도를 채운 뒤에 판정이 그 턴에 없는 이벤트 id 를 돌려줘도 에러를 던진다', () => {
+      const a = conversation('s1').turn(1);
+      for (let i = 0; i <= SOP_METRICS_VIOLATION_ITEM_LIMIT; i++) {
+        a.call(1, { effect: 'update' }, `c${i}`);
+      }
+      // 실물 판정만으로 한도를 넘긴다. 없는 id 는 그 뒤에 오므로 한도를 채운 다음에 검사된다.
+      expect(actualFindSopStage1Violations(a.rows).length).toBeGreaterThan(
+        SOP_METRICS_VIOLATION_ITEM_LIMIT,
+      );
+      jest
+        .mocked(findSopStage1Violations)
+        .mockImplementationOnce((events) => [
+          ...actualFindSopStage1Violations(events),
+          { kind: 'unconfirmed_state_change', eventId: 'missing' },
+        ]);
+
+      expect(() => accumulate([a.rows])).toThrow(
+        'SOP violation event not found in turn: eventId=missing',
+      );
+      expect(findSopStage1Violations).toHaveBeenCalledTimes(1);
     });
   });
 });
