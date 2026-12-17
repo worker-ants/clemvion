@@ -158,7 +158,7 @@ Cafe24 Private 과 MakeShop 의 설치 대기 통합은 설치 토큰을 발급�
   { name: "Scope & Permissions", type: "탭", required: "OAuth", description: "현재 scope를 확인하고 추가 scope를 요청해요. `insufficient_scope` 에러일 때 누락 항목이 빨간 배지로 표시돼요. 현재 scope 는 누구나 볼 수 있고, 추가 scope 요청 영역은 바꿀 수 있는 사람에게만 보여요." },
   { name: "Usage", type: "탭", required: "항상", description: "연동을 참조하는 워크플로우·노드 목록이 나와요. `Open in editor` 링크로 바로 이동해요." },
   { name: "Activity", type: "탭", required: "항상", description: "최근 7일간 호출 기록을 API · 상태 · 소요 · 오류 열로 확인해요. `API` 열에는 어떤 endpoint 가 호출됐는지 표시돼요. Cafe24 · MakeShop 통합은 operation 라벨을, MCP 서버 통합은 호출한 도구 이름을, 그 외 서비스는 HTTP 메서드와 경로를 그대로 보여줘요. 두 값이 모두 없으면 `—` 로 표시해요. 연동이 연결 안 됨(`error` · `expired` · `pending_install`) 상태면 새 호출이 기록되지 않아 목록 위에 경고 배너가 뜨고, `상태 확인` 버튼으로 Overview 탭에서 상태 확인·재연결할 수 있어요." },
-  { name: "Danger zone", type: "탭", required: "Admin · 본인", description: "삭제와 Personal ↔ Organization 범위 전환을 해요. 둘 중 하나라도 할 수 있을 때만 이 탭이 보이고, 할 수 없는 쪽은 영역 자체가 보이지 않아요. Organization 통합은 Admin 이상이 삭제와 범위 전환을 모두 할 수 있어요. 자신이 만든 Personal 통합은 Viewer 를 포함해 누구나 삭제할 수 있고, 범위 전환은 Admin 이상만 할 수 있어요. 그래서 Viewer 나 Editor 가 자신의 Personal 통합을 열면 삭제만 보이고, Organization 통합을 열면 이 탭이 보이지 않아요. Organization 에서 Personal 로 바꿀 때는 먼저 사용처를 확인하고, 통합을 만든 사람이 만들지 않은 워크플로우가 있으면 경고 대화상자로 알려줘요. 삭제는 사용처가 있으면 차단되고, 삭제 차단 다이얼로그가 열려 사용 중인 워크플로우·노드 목록과 각 워크플로우로 가는 바로가기 링크를 보여줘요. AI Agent의 MCP 서버로 참조되는 노드는 `MCP` 배지로 표시돼요." }
+  { name: "Danger zone", type: "탭", required: "Admin · 본인", description: "삭제와 Personal ↔ Organization 범위 전환을 해요. 둘 중 하나라도 할 수 있을 때만 이 탭이 보이고, 할 수 없는 쪽은 영역 자체가 보이지 않아요. Organization 통합은 Admin 이상이 삭제와 범위 전환을 모두 할 수 있어요. 자신이 만든 Personal 통합은 Viewer 를 포함해 누구나 삭제할 수 있고, 범위 전환은 Admin 이상만 할 수 있어요. 그래서 Viewer 나 Editor 가 자신의 Personal 통합을 열면 삭제만 보이고, Organization 통합을 열면 이 탭이 보이지 않아요. Organization 에서 Personal 로 바꿀 때는 먼저 사용처를 확인하고, 통합을 만든 사람이 만들지 않은 워크플로우가 있으면 경고 대화상자로 알려줘요. 삭제는 사용처가 있으면 차단되고, 삭제 차단 다이얼로그가 열려 사용 중인 워크플로우·노드 목록과 각 워크플로우로 가는 바로가기 링크를 보여줘요. AI Agent의 MCP 서버로 참조되는 노드는 `MCP` 배지로, SOP 에이전트의 연결로 고른 노드는 `SOP` 배지로 표시돼요." }
 ]} />
 
 <ImplAnchor
@@ -229,6 +229,6 @@ Send Email 노드도 같은 방식이에요. SMTP 연동의 `default_from` 값�
 - 자격 증명은 AES-256-GCM으로 암호화돼 저장되고, API 응답에서는 `****4f2a` 처럼 마스킹된 프리뷰만 돌아와요.
 - 비OAuth 연동의 `Rotate credentials` 는 새 값의 테스트가 통과해야 기존 값을 덮어써요. 실패하면 기존 자격 증명은 그대로 유지되고, 토스트에 연결 테스트가 실패한 이유가 표시돼요.
 - 하나의 서비스에 여러 계정을 등록하려면 별칭을 다르게 해서 반복 추가하면 돼요. 워크스페이스 내에서 별칭은 유일해야 해요.
-- 사용처가 있는 연동은 삭제할 수 없어요. 다만 멤버가 나가거나 제거될 때 그 멤버의 Personal 통합이 함께 삭제되는 경우는 사용처가 있어도 막히지 않아요. `Delete integration` 을 누르면 먼저 사용처를 조회해서, 사용 중이면 삭제 차단 다이얼로그에 어떤 워크플로우·노드가 참조 중인지(AI Agent의 MCP 서버 참조는 `MCP` 배지로 구분) 보여줘요. 다이얼로그의 워크플로우 링크로 이동해 노드의 `integrationId` 를 다른 연동으로 바꾸거나 해당 노드를 제거한 뒤 다시 삭제해요.
+- 사용처가 있는 연동은 삭제할 수 없어요. 다만 멤버가 나가거나 제거될 때 그 멤버의 Personal 통합이 함께 삭제되는 경우는 사용처가 있어도 막히지 않아요. `Delete integration` 을 누르면 먼저 사용처를 조회해서, 사용 중이면 삭제 차단 다이얼로그에 어떤 워크플로우·노드가 참조 중인지(AI Agent의 MCP 서버 참조는 `MCP` 배지, SOP 에이전트의 연결 참조는 `SOP` 배지로 구분) 보여줘요. 다이얼로그의 워크플로우 링크로 이동해 노드에서 이 통합을 다른 연동으로 바꾸거나 해당 노드를 제거한 뒤 다시 삭제해요.
 - AI Agent에서 외부 도구·리소스를 LLM에게 노출하려면 MCP 서버 통합을 등록하고 AI Agent 노드의 `MCP Servers` 필드에 연결해요. 자세한 흐름은 [MCP 서버 통합](/docs/06-integrations-and-config/mcp-servers)에서 확인해요.
 - 다른 사람이 만든 워크플로우에서 내 Personal 통합이 비활성으로 보인다면 [자주 묻는 질문](/docs/99-faq/faq)의 답을 참고해요.

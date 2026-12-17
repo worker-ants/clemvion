@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-DETAIL"
 title: "통합 관리 — 상세 화면"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "464fc267ce249479a220f44e640af5a8be2e4a41299c9c5e8065ce07be771eff"
+content_hash: "e5048f1b3256c407db9860b9d6af256abe2ff616fce74b2fb6cdc607b4c443b7"
 read_as: "approved_fallback"
-task: "CLE-T-22PSME"
+task: "CLE-T-JQ8X85"
 source_paths: []
-mirror_sha256: "a1c44390d0b49ebfccb01b071bdea3e1d073a2af3a0a07118f2ccfaccca21421"
-etag: "sha256-b0b725f5085c4d3b1641a326b89749f8c10a6a3d61d97ec30a9d8c48255a6ef3"
+mirror_sha256: "8e2cdf510d1840eca036b79597be4c19aec1da4e9deb0cd9253ba7d37af5b83f"
+etag: "sha256-3e95815d808cc9c3bf8ff301d68c419d1766cb1c03214f33ecd740b3594f06ef"
 ---
 ## 개요
 
@@ -86,7 +86,7 @@ OAuth 통합에서만 보인다. 요소와 추가 권한 요청 응답 처리는
 - 데이터는 `GET /api/integrations/:id/usages` 에서 온다([사용처 추적과 삭제 차단](CLE-INT-MANAGE-RUN.md#사용처-추적과-삭제-차단)).
 - 워크플로우 활성 여부와 상관없이 모두 보인다. 워크플로우 이름 옆에 `(Active)`·`(Inactive)` 를 붙인다.
 - «Open in editor» 는 워크플로우 에디터 URL 로 가서 그 노드를 선택한 상태로 연다.
-- `usageKind='mcp'` 노드는 라벨 옆에 보조 톤의 `MCP` 배지를 붙인다. 통합을 직결 노드가 아니라 AI 에이전트의 MCP 도구로 쓴다는 뜻이다. `direct` 는 배지가 없다.
+- `usageKind='mcp'` 노드는 라벨 옆에 보조 톤의 `MCP` 배지를 붙인다. 통합을 직결 노드가 아니라 AI 에이전트의 MCP 도구로 쓴다는 뜻이다. `usageKind='connection'` 노드는 같은 톤의 `SOP` 배지를 붙인다. 통합을 SOP 에이전트의 연결로 쓴다는 뜻이다. `direct` 는 배지가 없다.
 
 ### 활동 탭
 

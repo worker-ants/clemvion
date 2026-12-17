@@ -2,7 +2,7 @@
  * SOP 에이전트 노드의 확인 카드 · 선택지를 채팅 채널 메시지로 바꾸는 공용 규칙.
  *
  * SoT: [채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER#sop-확인-카드와-선택지),
- * 카드 · 선택지의 모양은 [SOP 에이전트 노드 — 실행과 확인 카드](CLE-NODE-SOP-EXEC#확인-카드) 다.
+ * 카드 · 선택지의 모양은 [SOP 에이전트 노드 — 확인 카드와 선택지](CLE-NODE-SOP-CARD#확인-카드) 다.
  *
  * - 입력(`conversationConfig.pendingConfirmations` · `pendingChoices`)은 `unknown` 이라 모양이 맞는 항목만 받는다
  *   (채널 어댑터는 노드 타입을 import 하지 않는다, R3).
@@ -498,7 +498,7 @@ function renderChoice(
  * 선택지 메시지 하나를 뒤에 보낸다.
  *
  * - `sop_confirmation`: 카드와 선택지. 둘은 한 대기에 함께 실릴 수 있다
- *   ([SOP 에이전트 노드 — 실행과 확인 카드 「선택지」](CLE-NODE-SOP-EXEC#선택지)).
+ *   ([SOP 에이전트 노드 — 확인 카드와 선택지 「선택지」](CLE-NODE-SOP-CARD#선택지)).
  * - `ai_conversation`: 선택지만. 없으면 R-CCA-6 대로 빈 배열이다.
  * - 그 밖의 대기: 빈 배열.
  */

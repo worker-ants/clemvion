@@ -22,6 +22,7 @@ import {
   TestConnectionResultDto,
 } from './dto/responses/integration-response.dto';
 import { Integration } from './entities/integration.entity';
+import { CONNECTION_REF_KEYS } from './node-integration-refs';
 import { ExecutionLookupScope } from './execution-lookup-scope';
 import {
   INTEGRATION_USER_PARAM,
@@ -118,6 +119,47 @@ function makeQueryBuilder(result: {
     getRawMany: jest.fn().mockResolvedValue(result.raw ?? []),
   };
   return qb;
+}
+
+function isBrackets(value: unknown): value is Brackets {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { whereFactory?: unknown }).whereFactory === 'function'
+  );
+}
+
+/**
+ * QueryBuilder mock 이 받은 `Brackets` 를 펼쳐 조건 SQL 과 파라미터로 돌려준다. SQL 을 실행하지 않고 조건의 모양만 본다.
+ * 실제 PostgreSQL 에서 맞는 행은 `integration-usage-mcp.e2e-spec.ts` 가 본다.
+ */
+function expandBrackets(brackets: Brackets): {
+  sql: string;
+  params: Record<string, unknown>;
+} {
+  const parts: string[] = [];
+  const params: Record<string, unknown> = {};
+  const builder: Record<string, unknown> = {};
+  const add =
+    (glue: string) =>
+    (condition: string | Brackets, values?: Record<string, unknown>) => {
+      let piece: string;
+      if (typeof condition === 'string') {
+        piece = condition;
+      } else {
+        const inner = expandBrackets(condition);
+        piece = `(${inner.sql})`;
+        Object.assign(params, inner.params);
+      }
+      parts.push(parts.length > 0 ? `${glue} ${piece}` : piece);
+      Object.assign(params, values);
+      return builder;
+    };
+  builder.where = add('');
+  builder.orWhere = add('OR');
+  builder.andWhere = add('AND');
+  brackets.whereFactory(builder as never);
+  return { sql: parts.join(' '), params };
 }
 
 describe('IntegrationsService', () => {
@@ -1863,6 +1905,57 @@ describe('IntegrationsService', () => {
       expect(usages).toHaveLength(1);
       expect(usages[0].nodes).toHaveLength(1);
       expect(usages[0].nodes[0].usageKind).toBe('direct');
+    });
+
+    it('matches SOP agent connection refs per service-type key on sop_agent nodes only (REQ-INTMGMT-017)', async () => {
+      const qb = makeQueryBuilder({ raw: [] });
+      nodeRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getUsages('int-1', 'ws-1', 'user-1');
+
+      const refCondition = qb.andWhere.mock.calls
+        .map((c) => c[0] as unknown)
+        .find(isBrackets);
+      expect(refCondition).toBeDefined();
+      const { sql, params } = expandBrackets(refCondition as Brackets);
+
+      // 세 경로의 합집합이다. 연결 참조는 sop_agent 노드에서만, 서비스 유형 키마다 containment 로 찾는다.
+      const probeParams = Object.keys(params).filter((name) =>
+        sql.includes(`n.config @> :${name}::jsonb`),
+      );
+      expect(sql).toContain("n.config ->> 'integrationId' = :integrationId");
+      expect(sql).toContain("n.config -> 'mcpServers' @> :mcpProbe::jsonb");
+      // 키별 containment 는 연결 참조 노드 유형 조건 안에서만 OR 로 묶인다.
+      expect(sql).toContain(
+        ' OR (n.type IN (:...connectionNodeTypes) AND (' +
+          probeParams
+            .map((name) => `n.config @> :${name}::jsonb`)
+            .join(' OR ') +
+          '))',
+      );
+      expect(params.connectionNodeTypes).toEqual(['sop_agent']);
+      // 키 목록의 정본은 CONNECTION_REF_KEYS 다. 키가 늘면 이 기대값도 따라간다(e2e 키별 케이스는 따로 갱신한다).
+      expect(
+        probeParams.map((name) => JSON.parse(params[name] as string)),
+      ).toEqual(
+        CONNECTION_REF_KEYS.map((key) => ({
+          connections: { [key]: 'int-1' },
+        })),
+      );
+    });
+
+    it('orders usageKind precedence as direct, mcp, connection (REQ-INTMGMT-018)', async () => {
+      const qb = makeQueryBuilder({ raw: [] });
+      nodeRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getUsages('int-1', 'ws-1', 'user-1');
+
+      expect(qb.addSelect).toHaveBeenCalledWith(
+        "CASE WHEN n.config ->> 'integrationId' = :integrationId THEN 'direct'" +
+          " WHEN n.config -> 'mcpServers' @> :mcpProbe::jsonb THEN 'mcp'" +
+          " ELSE 'connection' END",
+        'usage_kind',
+      );
     });
   });
 
