@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "a65f4cfb8b226e3bbf8fb06e095ef3433466b4677d95bffcb2447d0d4f5075c5"
-read_as: "approved"
-task: null
+content_hash: "66d9668b1a75153a62cb548780ed882d57f83f17eff92bc53ff02d1bfb02fa73"
+read_as: "approved_fallback"
+task: "CLE-T-WQ9S7G"
 source_paths: []
-mirror_sha256: "87e2cd8f1665da6169a7a33293e44f77b9c6dc394ee7d76924d7f67d65329227"
-etag: "sha256-3eee58e8a5463ad05556e5a399f8db14a6133d60a779a7e42114f813d63abf74"
+mirror_sha256: "89436bbbe6c9d3c0579e3306db82ad9cbb68ea4ea7da7165ef2b11626df42bca"
+etag: "sha256-f529c4e707c0e74048c2489c00a668da8ef2c7f2b985e419abb9f9ce80410b01"
 ---
 ## 개요
 
@@ -230,7 +230,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - `codebase/backend/src/modules/sop/metrics/index.ts` 판정 · 지표 계산 · 리포트를 `sop/` 밖에서 가져오는 진입점. 위반 로그는 Nest 로거를 써서 이 진입점에 넣지 않고 실행 엔진이 직접 가져온다
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` `emitSopTrace`(턴 끝 저장이 커밋된 뒤 발행 전에 위반 로그를 남긴다)
 
-실제 모델 평가와 턴 지연 측정(REQ-SOPEVAL-024 · 025 · 028)은 아직 구현 위치가 없다.
+실제 모델 평가와 턴 지연 측정(REQ-SOPEVAL-024 · 025 · 028)은 명령 `eval:sop --live` 가 맡는다. 구현 위치는 [골든셋](CLE-SOP-EVAL-GOLDEN.md#구현-위치)에 있다.
 
 ## Rationale
 

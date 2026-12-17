@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "4dd87b3a6b560dccd0b1264543bed84abd43ce18ec10c251a770373ce9777a28"
-read_as: "approved"
-task: null
+content_hash: "04bd6b6ebb2e1c8b54fd7f63526b4ffe807fc646159dd2ae514b83ee6a0582bd"
+read_as: "approved_fallback"
+task: "CLE-T-99TGB6"
 source_paths: []
-mirror_sha256: "8333621cb7cac3bc0210061d9a84aa4261f076fc7c0ec31e6e8642abfc78de07"
-etag: "sha256-e248b11423afdd8447b37382d842337436033e2be841bba521273634a573e281"
+mirror_sha256: "4616851631196027cda8443804dcceeacd8f093481c847df80ab1d9fc835f8de"
+etag: "sha256-cbfbe44731169165b2301cad454b9363e62a488f245bf9a3996a67ae04903cf8"
 ---
 ## 개요
 
@@ -197,7 +197,8 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 
 - 재생 테스트는 DB · 네트워크 · 모델 키 없이 돈다.
 - `--record` 와 `--live` 는 모델 설정을 `--workspace-id` · `--judge-config-id` · `--compose-config-id` 로 받는다. [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)처럼 전용 경량 모듈로 부팅하고 제품 `LlmService` 를 쓴다. 실제 모델 호출은 그 워크스페이스의 `llm_usage_log` 에 쌓인다.
-- `--live` 는 통과율이 `--pass-rate` 보다 낮으면 0 이 아닌 종료 코드로 끝난다.
+- `--live` 의 `--scenarios` 는 `template`(기본)과 `golden` 이다. 턴 지연은 `golden` 으로 잰다([턴 지연 측정](CLE-SOP-EVAL.md#턴-지연-측정)). 실행 하나는 모든 턴의 판정과 응답 검사를 통과해야 통과다.
+- `--live` 는 통과율이 `--pass-rate`(기본 0.95)보다 낮으면 리포트를 실패로 표시하고 종료 코드 1 로 끝난다.
 - 재생 명령의 `sop-golden` 은 jest 가 테스트 파일의 절대 경로에 맞춰 보는 패턴이다. 저장소를 둔 경로에 `sop-golden` 이 들어 있으면 모든 테스트가 골라지므로 그때는 `-- eval/sop-golden` 으로 돌린다.
 
 ### 첫 기록 전
@@ -217,22 +218,15 @@ agent-demo 는 절차에 들어간 뒤 역할을 봐서 막힌 절차가 스레�
 ## 구현 위치
 
 - `codebase/backend/eval/sop/` 대본(`scenarios/golden.yaml` · `scenarios/template.yaml`), 픽스처(`fixtures/`), 출처와 변환 내역(`README.md`)
-- `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화
-- `codebase/backend/src/modules/sop/eval/sop-golden-recording.ts` 기록 파일 형식과 검사
-- `codebase/backend/src/modules/sop/eval/sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`
-- `codebase/backend/src/modules/sop/eval/sop-recording-llm.ts` 실제 모델 호출을 감싸 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
-- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증
-- `codebase/backend/src/modules/sop/eval/sop-golden-world.ts` 픽스처 절차집 · 고객 데이터 · principal 읽기와 재생 시각
-- `codebase/backend/src/modules/sop/eval/sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구
-- `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스와 리포트 지표
-- `codebase/backend/src/modules/sop/eval/sop-golden-check.ts` 판정
-- `codebase/backend/src/modules/sop/eval/sop-golden-reply.ts` 응답 검사
-- `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록
-- `codebase/backend/src/modules/sop/eval/sop-golden.spec.ts` 기록 재생 테스트
+- `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화, `sop-golden-recording.ts` 기록 파일 형식과 검사, `sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`, `sop-recording-llm.ts` 실제 모델 호출을 감싸 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
+- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증, `sop-golden-world.ts` 픽스처 절차집 · 고객 데이터 · principal 읽기와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구
+- `codebase/backend/src/modules/sop/eval/sop-template-world.ts` 템플릿 절차집 · Cafe24 응답 픽스처 · principal 읽기와 평가 시각, `sop-template-tools.ts` 템플릿의 픽스처 도구. 소유권 · 회원 ID 출처 · 클레임 상태를 실행기와 같은 차례로 본다
+- `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스와 리포트 지표, `sop-golden-check.ts` 판정, `sop-golden-reply.ts` 응답 검사
+- `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, `sop-golden.spec.ts` 기록 재생 테스트
 - `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인
-- `codebase/backend/src/scripts/eval-sop.ts` · `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` · `codebase/backend/src/modules/sop/eval/sop-eval-cli.module.ts` 기록 명령 `eval:sop` 와 그 경량 모듈
+- `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-cli.module.ts` 경량 모듈
 - `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
-- 실제 모델 평가(`--live`)와 템플릿 기록은 아직 없다. 템플릿 시나리오는 지금 대본 읽기 검증과 템플릿 · 픽스처 대조 단위 테스트만 거친다.
+- 템플릿 시나리오는 재생 기록이 없다. CI 에서는 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
 
 ## Rationale
 
