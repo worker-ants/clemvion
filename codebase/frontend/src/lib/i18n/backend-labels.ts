@@ -655,6 +655,17 @@ export const ERROR_KO: Record<string, string> = {
   // A-1 typed-error — submit_message 길이 초과 (MessageTooLongError §7.5.2).
   EXECUTION_MESSAGE_TOO_LONG:
     "메시지가 너무 길어요. 더 짧게 작성해 주세요.",
+  // SOP 에이전트 노드의 error 포트 코드 넷 (CLE-NODE-SOP-EXEC 「에러 코드」). 넷 다 retryable: false.
+  SOP_BOOK_NOT_FOUND:
+    "절차집을 찾을 수 없어요. 지워졌거나 이 워크스페이스에 없는 절차집이에요. 설정 패널에서 절차집을 다시 골라 주세요.",
+  SOP_BOOK_NOT_APPROVED:
+    "절차집에 승인된 버전이 없어요. 절차집을 승인한 뒤 다시 실행해 주세요.",
+  // 보간 없는 고정 문구다. 보간 값은 백엔드가 `params` 로 보낸 것만 쓰는데(CLE-UI-I18N-BACKEND
+  // 규칙 5 「끼워 넣기 계약」) 이 코드는 빠진 서비스를 `details.service` · `details.cause` 로만 싣는다.
+  SOP_CONNECTION_MISSING:
+    "절차집이 쓰는 서비스의 연결이 없거나 쓸 수 없어요. 설정 패널의 연결 묶음에서 고른 통합을 확인해 주세요.",
+  SOP_TURN_FAILED:
+    "대화 턴을 처리하다 예상하지 못한 문제가 생겼어요. 문제가 계속되면 관리자에게 문의해 주세요.",
 };
 
 /**
