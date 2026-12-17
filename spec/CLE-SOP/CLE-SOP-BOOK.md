@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "e08f6b499082629e59f4fd3cb631373125098e3442e9e32193b2d93f2b85b12d"
-read_as: "approved"
-task: null
+content_hash: "ada46c0d23ae9604cea92b88d354c0fd4bb640484ecffa492df052eb5d20d816"
+read_as: "approved_fallback"
+task: "CLE-T-DFNW0W"
 source_paths: []
-mirror_sha256: "e1443f26dbbaacd9dfd39347240e92690659abce719c1235f1888d1fdc53d192"
-etag: "sha256-947daaf6a15e1043bd243f67dc79bf52ac78c9054c729f8f3855ca3cad69d90a"
+mirror_sha256: "525d528fdb0db95404edc4016b6d83e57063870f2812cc059b114587bfefedf3"
+etag: "sha256-c5764c9c0cbf249a39deda9bd3c0c24ea9d863c9437f2161b36d6b9930282563"
 ---
 ## 개요
 
@@ -177,14 +177,14 @@ flowchart LR
 
 ## 하위 문서
 
-| 문서 | 내용 | 맡는 요구사항 |
+| 문서 | 내용 | 상세를 적는 요구사항 |
 | --- | --- | --- |
 | [절차집 — 저장 구조](CLE-SOP-BOOK-DATA.md) | `procedure_book` · `procedure_book_version` 테이블, 승인 때 계산하는 개념 · 진입 절차 · 안내 문서 임베딩 | REQ-SOPBOOK-014, 016 |
 | [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md) | 개념 체계 · 절차 · 도구 계약 · 바인딩 · 안내 문서의 형식, 상속, YAML 가져오기 · 내보내기, agent-demo 형식 변환 | REQ-SOPBOOK-007 ~ 009, 011, 040 |
 | [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) | 정의 검사 · 바인딩 검사 항목과 결과 형식 | REQ-SOPBOOK-010, 012, 013, 017 ~ 024, 036, 038 ~ 040 |
 | [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 절차 그래프 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면, REST API, 에러 코드 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035, 041 ~ 046 |
 
-절차 그래프 요구사항(041 ~ 046)은 화면과 API 의 하위 문서 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)가 자세히 적는다. 나머지 요구사항(001, 005, 006, 015, 025 ~ 028, 037)은 이 문서가 맡는다.
+요구사항 줄은 모두 이 문서에 있고 하위 문서는 표의 요구사항을 어떻게 지키는지 자세히 적는다. 그래서 하위 문서의 frontmatter `requirements` 는 비어 있다. 절차 그래프 요구사항(041 ~ 046)은 화면과 API 의 하위 문서 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)가 자세히 적는다. 나머지 요구사항(001, 005, 006, 015, 025 ~ 028, 037)은 이 문서가 자세히 적는다.
 
 ## 구현 위치
 

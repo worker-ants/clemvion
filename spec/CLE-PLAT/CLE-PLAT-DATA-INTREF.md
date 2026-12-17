@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INTREF"
 title: "데이터 모델 개요 — 노드의 통합 참조"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "93536b48890e6bd9a3dcea3c039d33c816d3ca914d428650da736fdd78ce6d13"
+content_hash: "bd2ddc19074b474c1331aa27a931c003204c1413c2701fd9f9e95fb9dd5b4e3a"
 read_as: "approved_fallback"
-task: "CLE-T-5HQCNT"
+task: "CLE-T-DFNW0W"
 source_paths: []
-mirror_sha256: "f911bdbc1f88d90a8b6191650bcfa6e7b3ef1d665739d9785e40c605e9796bca"
-etag: "sha256-89e13feed88208f5c5ed6b17826e1d3163be2e38d82d7d87194c25dfe9e53e0b"
+mirror_sha256: "a93c2cbcd4117fd7f64f818689a2ef1b4256dcee32590a885e341ada3f76c971"
+etag: "sha256-4242c3109ea8c5f52c70cc93f948156364a16ea37ee930e5cfb5fb30f8ac6c4f"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-89e13feed88208f5c5ed6b17826e1d3163be2e38d82d7d87194c25dfe9e53e0b"
 
 노드 `config` 안의 통합 참조는 [참조의 소속](CLE-PLAT-DATA-REFSCOPE.md#참조의-소속) 표의 다른 참조와 다르다. 이 절은 [용어 사전](../CLE-GLOSSARY-WS.md) 의 「참조의 소속」(요청 본문으로 받아 컬럼에 저장하는 참조)을 노드 JSONB `config` 안에 저장하는 통합 참조로 넓힌다. JSONB 안의 값이라 DB 제약이 없고, 어긴 참조는 경로에 따라 거절하거나 비운다.
 
-통합 참조의 위치는 이 목록 하나가 정한다. 저장 검사와 참조 비우기는 이 목록의 자리만 보고 백엔드는 참조를 꺼내는 코드를 한 곳(`codebase/backend/src/modules/integrations/node-integration-refs.ts`)에 둔다. 다른 문서는 위치를 다시 적지 않고 이 목록을 링크한다. 노드가 통합을 참조하는 자리가 새로 생기면 이 목록에 더한다.
+통합 참조의 위치는 이 목록 하나가 정한다. 저장 검사와 참조 비우기는 이 목록의 자리만 보고 백엔드는 참조를 꺼내는 코드를 한 곳(`codebase/backend/src/modules/integrations/node-integration-refs.ts`)에 둔다. 다른 문서는 위치를 다시 적지 않고 이 목록을 링크한다. 노드가 통합을 참조하는 자리가 새로 생기면 이 목록에 더한다. 통합의 사용처 조회와 삭제 막기도 이 목록의 통합 자리 셋을 본다([사용처 추적과 삭제 차단](../CLE-INT/CLE-INT-MANAGE-RUN.md#사용처-추적과-삭제-차단)). 절차집 자리는 절차집의 사용처가 본다([절차집 「삭제」](../CLE-SOP/CLE-SOP-BOOK.md#삭제)).
 
 이 목록은 손으로 관리하므로 테스트 셋으로 지킨다.
 
@@ -58,7 +58,7 @@ etag: "sha256-89e13feed88208f5c5ed6b17826e1d3163be2e38d82d7d87194c25dfe9e53e0b"
 - 비운 참조는 응답 `data` 의 `clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 로 알린다. `data` 는 작업 결과(복제·가져오기는 새 워크플로우, 버전 복원은 `{ workflow, nodes, edges, graphWarnings }`)에 이 필드를 더한 것이고 응답 봉투는 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 규칙 5 를 따른다. 이 필드는 세 작업의 응답에만 있고 워크플로우 조회 응답에는 없다. `nodeId` 는 작업 뒤 노드의 id 이고 `field` 는 그 노드 안의 경로(위 목록의 자리에 첨자를 채운 것이고 `j` 는 비우기 전 순서)다. 절차집 참조를 비우면 `field` 가 `config.procedureBookId` 인 항목 하나만 싣고 `procedureBookName` 은 따로 싣지 않는다. 비운 것이 없으면 빈 배열이다. 비운 이유는 싣지 않는다. 이유를 실으면 없는 통합과 남의 개인 통합이 구분된다.
 - OpenAPI 에서는 세 작업이 각자 전용 응답 DTO(`DuplicateWorkflowResultDto` · `ImportWorkflowResultDto` · `RestoreVersionResultDto`, `workflow-response.dto.ts`)를 두고 `clearedIntegrationRefs` 를 늘 있는 배열로 선언한다. DTO 설명에는 이 `field` 가 노드 안의 상대 경로라서 400 `VALIDATION_ERROR` 의 `details[].field`(캔버스 저장은 `nodes[i].` 로 시작한다)와 기준이 다르다고 적는다.
 - 복제와 가져오기에서는 요청 사용자가 새 워크플로우의 작성자이자 저장자다. 그래서 요청 사용자 자신의 개인 통합 참조만 남고 남의 개인 통합 참조는 모두 비워진다.
-- 버전 복원은 워크플로우 작성자가 그대로이고 저장자 조건을 보지 않는다. 실행 시점 판정과 같이 워크플로우 작성자가 통합 소유자인지와 통합 소유자가 지금 워크스페이스 멤버인지만 본다. 그래서 워크플로우 작성자가 아닌 사용자가 복원해도 워크플로우 작성자의 개인 통합 참조는 남는다. 비우는 대상은 지금 노드와 다른 참조 가운데 실행하면 실패할 것뿐이다. 없는 통합, 다른 워크스페이스 통합, 위 두 조건을 통과하지 못한 개인 통합이 해당한다. 표현식 참조는 위처럼 판정하지 않고 둔다.
+- 버전 복원은 워크플로우 작성자가 그대로이고 저장자 조건을 보지 않는다. 실행 시점 판정과 같이 워크플로우 작성자가 통합 소유자인지와 통합 소유자가 지금 워크스페이스 멤버인지만 본다. 그래서 워크플로우 작성자가 아닌 사용자가 복원해도 워크플로우 작성자의 개인 통합 참조는 남는다. 비우는 대상은 지금 노드와 다른 참조 가운데 실행하면 실패할 것뿐이다. 없는 통합, 다른 워크스페이스 통합, 위 두 조건을 통과하지 못한 개인 통합이 해당한다. 절차집 참조는 없는 절차집(지워진 절차집 포함)과 다른 워크스페이스 절차집을 비운다. 절차집 삭제 막기는 워크플로우의 현재 정의만 보므로 옛 버전이 가리키던 절차집은 이미 지워졌을 수 있다([절차집 「삭제」](../CLE-SOP/CLE-SOP-BOOK.md#삭제)). 복원은 노드의 참조만 비우고 절차집의 초안과 승인 버전은 바꾸지 않는다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) · [절차집](../CLE-SOP/CLE-SOP-BOOK.md) 요구사항). 표현식 참조는 위처럼 판정하지 않고 둔다.
 
 ## 구현 위치
 
