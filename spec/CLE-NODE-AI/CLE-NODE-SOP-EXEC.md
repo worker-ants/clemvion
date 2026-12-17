@@ -1,20 +1,20 @@
 ---
 id: "CLE-NODE-SOP-EXEC"
-title: "SOP 에이전트 노드 — 실행과 확인 카드"
+title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "cf15f323bfef2b22134cdb292e7d0be4950df6bd91f9c34acbb2896a8e9f5267"
+content_hash: "4c2d21bab5b4e343dddba62ffc6c8cc5322cd750ac13a25fa896237da6997e94"
 read_as: "approved_fallback"
-task: "CLE-T-WNGVST"
+task: "CLE-T-SYTHXE"
 source_paths: []
-mirror_sha256: "84a56c1deeea05248c87cd8dbad2829dbea6e2d5c4db8f4ab1c2563ef8d89635"
-etag: "sha256-d1bbb30d21672cda8b0967932bb3c87b4c52a2f08b93dad4b657d4a450279619"
+mirror_sha256: "73ebedf3ac3dfd26cca19b2206e8b7140a7f9984be808dbbe5625378b83c66d0"
+etag: "sha256-c123cac95f194b6d6231b10f3248e4ff88bc335511a184c374fb5a7ecc5c9c21"
 ---
 ## 개요
 
@@ -245,6 +245,20 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 - 기각: `auth` 분류만 `error` 포트로 보내는 안. 실행기가 구성 문제도 결과로 돌려주기로 한 까닭([구성 문제도 결과로 돌려준다](../CLE-SOP/CLE-SOP-TOOL.md#구성-문제도-결과로-돌려준다))과 어긋난다.
 - 기각: 노드가 코드를 새 이름으로 바꿔 싣는 안. 실행기 코드표와 이름이 둘이 된다.
 
+### 도구 실행기 코드 이름은 분류 이름을 따르고 바꾸지 않는다
+
+결정일: 2026-12-17
+
+SOP 에이전트 0단계 스펙의 일관성 검토(2026-12-04)에서 `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` 의 이름이 맡는 범위와 다르다는 지적이 나왔다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md#규칙) 규칙 1 · 4 · 6). 코드마다 맡는 범위는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 표와 그 아래 문장이 적는다. 카탈로그 등록은 이 노드가 맡으므로 이름도 여기서 정한다. NERV Task `CLE-T-SYTHXE` 에서 이름을 그대로 두기로 했다.
+
+- 분류마다 따로 이름을 둔 조건에 들지 않는 실패는 분류 이름의 코드가 받는다(`SOP_TOOL_NOT_FOUND` · `SOP_TOOL_INVALID_INPUT` · `SOP_TOOL_REJECTED` · `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_UNAVAILABLE` · `SOP_TOOL_UNKNOWN_OUTCOME` · `SOP_TOOL_OUTPUT_MISMATCH`). `SOP_TOOL_AUTH_FAILED` 는 `auth` 분류(연결 · 권한 · 역할 · 바인딩 · 실행기 구성 문제)의 나머지를 받고 원인은 `sourceCode` 가 가른다. runner 는 분류를 보고 반응을 고른다.
+- `SOP_TOOL_BINDING_INVALID` 의 세 조건(바인딩 에러, 쓸 수 없는 조합, 없는 operation)은 모두 승인 버전의 도구 바인딩을 고쳐야 풀린다. 고칠 곳이 같아 코드 하나로 둔다.
+- `SOP_TOOL_CALL_INVALID` 는 REQ-SOPTOOL-018(쓰기 계약을 실행 키 없이 부름)이 이름으로 부른다.
+- 받는 쪽은 표의 정의로 판단한다(규칙 4). 이름을 더 정확하게 하려는 목적만으로 바꾸지 않는다(규칙 5). 뜻이 갈리는 새 조건이 생기면 규칙 6 대로 새 코드를 만든다.
+- 이 결정은 이름 규칙을 다 따르지 못하는 이름을 유지하는 결정이다. 그래서 세 코드를 카탈로그에 올릴 때 [에러 코드 — 예외 · 내부 분류 · 은퇴 코드](../CLE-API/CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에도 올린다(규칙 7).
+- 기각: `SOP_TOOL_AUTH_FAILED` 를 원인별 코드로 나누는 안. runner 반응은 분류 하나로 같아 얻는 것이 운영자 쪽 구분뿐이고 그 구분은 `sourceCode` 가 이미 준다. 코드가 늘면 카탈로그 등재 · 화면 표기 · 평가 픽스처도 함께 는다.
+- 기각: 카탈로그에 올리기 전이니 지금 이름을 바꾸는 안. 요구사항 줄 · 실행기 코드 표 · 평가 픽스처 도구 · 테스트를 함께 고쳐야 하고 얻는 것은 이름의 정확성뿐이다(규칙 5).
+
 ### 추적은 턴 끝 저장과 같은 트랜잭션에 넣는다
 
 결정일: 2026-12-03
@@ -273,6 +287,7 @@ SOP 재개 턴은 AI 노드의 멀티턴 재개와 같이 다룬다. 엔진이 �
 - 사용자 실행 중지는 첫 턴에도 신호를 만들지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 7). 생산자를 새로 둬도 이 경로는 턴 경계에서 멈춘다.
 - 대가로 실행이 끝난 뒤에도 진행 중인 턴은 끝까지 돌고 쓰기 요청이 나갈 수 있다. 길어야 LLM 호출 시한과 도구 호출 시한을 더한 만큼이다. 그 턴의 저장은 종결 가드에 막혀 반영되지 않는다.
 - 기각: SOP 노드만 재개 턴 신호 생산자를 두는 안. 생산자 도입은 AI 노드와 함께 따로 다룬다.
+- 재개 턴 신호의 생산자를 도입하는 작업이 신호가 중단될 때의 동작(본문 「취소 신호」 줄)을 요구사항으로 올린다. 그때 REQ-SOPNODE-023 을 고칠지 끝번호로 새 요구사항을 더할지 함께 정한다. 그때까지 REQ-SOPNODE-023 은 이 결정을 따른다.
 
 ### 핸들러는 엔진이 넘긴 값만 받는다
 

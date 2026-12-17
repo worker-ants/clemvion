@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SDK"
 title: "웹채팅 SDK"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-WCSDK-001", "REQ-WCSDK-002", "REQ-WCSDK-003", "REQ-WCSDK-004", "REQ-WCSDK-005", "REQ-WCSDK-006", "REQ-WCSDK-007", "REQ-WCSDK-008", "REQ-WCSDK-009", "REQ-WCSDK-010", "REQ-WCSDK-011", "REQ-WCSDK-012", "REQ-WCSDK-013", "REQ-WCSDK-014", "REQ-WCSDK-015", "REQ-WCSDK-016", "REQ-WCSDK-017", "REQ-WCSDK-018", "REQ-WCSDK-019", "REQ-WCSDK-020", "REQ-WCSDK-021", "REQ-WCSDK-022", "REQ-WCSDK-023", "REQ-WCSDK-024", "REQ-WCSDK-025", "REQ-WCSDK-026", "REQ-WCSDK-027", "REQ-WCSDK-028"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "6e47041d8334b27380a5a22607e24299afa30d89db00d844b0cc6e3453780db5"
+content_hash: "af6c3677f79ff3f1b510d25d328a992611047b56a73e78ac52b3e56e6eb914cd"
 read_as: "approved_fallback"
-task: "CLE-T-1825BB"
+task: "CLE-T-SYTHXE"
 source_paths: ["spec/7-channel-web-chat/2-sdk.md"]
-mirror_sha256: "c253a626451eb9852702f0ab51f58d736892627afee897247c1891362d7c59b3"
-etag: "sha256-8438f56f61ee421f7ba7966c8721b6936700f30e9b3e0b4a42036c5b4c740142"
+mirror_sha256: "7c34556d245e73d1b281ed52d0d8d3f294b040f83a90536b24600251ed602bb2"
+etag: "sha256-21adf05c21f3252ba0f24453ef86eaf6eae6f6d104f0f80aae49074d2e9963a7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/2-sdk.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -189,7 +189,6 @@ interface ChatInstance {
 
 - **API 기준 주소(`apiBase`)의 정의**: 이 문서의 부팅 설정 스키마와 [웹채팅 구조](CLE-WEBCHAT-ARCH.md)는 `apiBase` 를 EIA 가 서빙되는 API origin 으로 적는다. [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)은 `NEXT_PUBLIC_API_URL` 에서 `/api` 를 떼어 값을 만든다. [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)은 위젯 세션을 발급 주소와 비교할 때 "`apiBase` 는 `/api` 같은 경로를 포함하는 것이 정상" 이라며 경로를 보존한다. 현재 구현은 위젯 `eia-client.ts` 가 `apiBase` 뒤에 `/api/hooks/…`·`/api/external/…` 를 붙인다(`joinUrl(apiBase, '/api/hooks/${endpointPath}')`). 그래서 `/api` 를 넣으면 `/api/api/…` 가 된다. 한편 `api-base.ts` 주석은 경로 포함이 정상이라고 적는다. origin(리버스 프록시 prefix 는 허용, `/api` 는 제외)으로 정의를 하나로 할지, 세션 문서의 예시를 "`/api` 가 아닌 경로 prefix" 로 바꿀지 결정 필요. 끝 슬래시만 정규화하는 규칙은 어느 쪽이든 유지할 수 있다.
 - **EIA 클라이언트 SDK(`@workflow/sdk`) 재사용과 BYO-UI 모드**: [웹채팅](CLE-WEBCHAT.md)의 구성 요소 표는 웹채팅 SDK 의 EIA 호출이 `@workflow/sdk` 를 재사용한다고 적는다. 원문 개요와 [웹채팅 구조](CLE-WEBCHAT-ARCH.md)의 BYO-UI 모드 절은 웹채팅 SDK 가 headless client primitive 를 노출해 BYO-UI 를 가능하게 한다고 적는다. 반면 이 문서의 npm 패키지 절 원문은 웹채팅 SDK 코어가 `@workflow/sdk` 를 import 하지 않으며 BYO-UI headless client 는 `@workflow/sdk` 를 직접 쓰는 경로로 이미 충족되고 웹채팅 SDK 코어에 `@workflow/sdk` 를 배선(triggerWebhook·SSE)하는 것은 현 시점 비목표이고 필요하면 별도 계획으로 착수한다고 적는다. [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)은 이 "미배선" 을 BYO-UI headless 에 한정된 것으로 설명한다. 현재 구현은 위젯이 자체 `eia-client.ts` 로 EIA 를 부르고 웹채팅 SDK 는 `@workflow/sdk` 를 쓰지 않는다. 어느 서술을 기준으로 할지 결정 필요.
-- **REQ-WCSDK-023 과 회원 변경 재부팅**: REQ-WCSDK-023 은 같은 `triggerEndpointPath` 의 `wc:boot` 재전송이 진행 중인 실행을 다시 시작하지 않는다고 정한다. `identity.userId` 가 바뀐 재전송은 같은 경로여도 세션을 버리고 새로 시작한다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때)). 지금은 본문의 예외로만 적었고 이 예외를 REQ-WCSDK-023 문구에 넣을지는 정하지 않았다.
 
 ## 구현 위치
 
@@ -223,3 +222,13 @@ CDN 설치 스크립트와 npm 을 모두 주되 코어는 하나다(`loader.js`
 ### `locale` 을 예약해 두었다가 켰다
 
 `BootConfig.locale` 은 v1 에서 예약 필드였다. 쿼리·`wc:boot`·설정 상태로 실려 다니지만 렌더에는 쓰지 않았다(한국어 전용). 운영 콘솔 폼 필드이자 공개 SDK 계약이라 지우지 않고 "영어 위젯 지원을 시작하면 UI 언어 선택자로 켠다" 고 예약했다. 2026-07-12 결정으로 그 활성화를 실행했다. 위젯이 부팅 때 `locale` 을 한 번 정해(명시 → 브라우저 자동 감지 → `ko`) 위젯 고유 문구를 위젯 로컬 catalog(ko·en)로 그린다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). v1 의 "예약" 은 처음부터 영구 결정이 아닌 범위 경계였으므로 예약된 경로의 실행이지 결정 번복이 아니다. 필드를 지우지 않은 판단은 이제 "이미 활성인 계약" 으로 자연스럽게 이어진다. 번역 범위는 위젯 고유 문구뿐이다.
+
+### 세션을 버리는 재부팅은 REQ-WCSDK-023 문구에 넣지 않는다
+
+결정일: 2026-12-17
+
+요구사항 REQ-WCSDK-023 은 같은 `triggerEndpointPath` 의 `wc:boot` 재전송이 진행 중인 실행을 다시 시작하지 않는다고 정한다. `apiBase` 나 `identity.userId` 가 바뀐 재부팅은 같은 경로여도 위젯 세션을 버리고 새로 시작한다(「postMessage 프로토콜」의 `wc:boot` 재전송 예외 중 `apiBase` · `identity.userId` 두 줄). 2026-12-04 에는 이 예외를 요구사항 문구에 넣을지 정하지 않고 미결로 남겼다. NERV Task `CLE-T-SYTHXE` 에서 문구는 그대로 두고 예외는 본문에 두기로 했다.
+
+- 이 요구사항이 막으려는 것은 같은 위젯 세션에서 실행이 두 번 시작되는 것이다. 두 예외는 세션을 먼저 버리므로 이어서 다시 시작할 실행이 없다. 회원이 바뀌면 이전 실행에 best-effort `cancel` 을 보낸다.
+- 세션을 버리는 조건은 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) 과 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md#회원이-바뀔-때) 이 정한다. 요구사항 문구에 조건을 넣으면 조건이 늘 때마다 요구사항을 고쳐야 한다.
+- 기각: REQ-WCSDK-023 에 「세션을 버리는 재부팅은 빼고」를 넣는 안. 동작은 같고 위 이유로 요구사항만 자주 바뀐다.
