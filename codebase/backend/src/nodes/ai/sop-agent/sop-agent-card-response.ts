@@ -1,5 +1,5 @@
 /**
- * SOP 확인 카드 응답(`submit_form` 의 `formData`) 형식 검사([실행과 확인 카드 「응답」](CLE-NODE-SOP-EXEC#응답)).
+ * SOP 확인 카드 응답(`submit_form` 의 `formData`) 형식 검사([확인 카드와 선택지 「응답」](CLE-NODE-SOP-CARD#응답)).
  *
  * 명령 경계(엔진의 `submit_form` 사전 검증)와 핸들러의 runner 입력 변환이 같은 규칙을 쓴다. 형식이 틀리면 명령 경계가
  * `VALIDATION_ERROR` 로 거부한다(EIA `400`, WS ack `errorCode`). 키가 지금 보류 중인 카드와 다르기만 한 응답은 형식이

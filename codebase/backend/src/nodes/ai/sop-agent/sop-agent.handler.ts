@@ -244,7 +244,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         !hasPendingConfirmation(checkpoint.state))
     ) {
       // 형식이 맞지 않는 카드 응답(명령 경계가 먼저 거부한다)이거나 보류 중인 카드가 없는데 온 카드 응답이다.
-      // 턴을 돌리지 않고 지금 대기를 그대로 둔다([응답](CLE-NODE-SOP-EXEC#응답)). 응답이 없으므로 표지를 달아
+      // 턴을 돌리지 않고 지금 대기를 그대로 둔다([응답](CLE-NODE-SOP-CARD#응답)). 응답이 없으므로 표지를 달아
       // 엔진이 응답 이벤트 없이 같은 대기만 다시 보내게 한다.
       return {
         ...this.waitingOutput(session, {
@@ -786,7 +786,7 @@ function checkFailureError(failure: SopNodeCheckFailure): SopNodeError {
 /**
  * 재개 입력을 runner 입력으로 바꾼다([턴 처리](CLE-NODE-SOP-EXEC#턴-처리)). 카드 응답은 `formData` 의 키를 그대로
  * 옮기고 형식이 맞지 않으면 null 이다. 메시지는 직전 대기에 보인 선택지 문구와 정확히 같으면 고르기 응답이다
- * ([선택지](CLE-NODE-SOP-EXEC#선택지)).
+ * ([선택지](CLE-NODE-SOP-CARD#선택지)).
  */
 export function toTurnInput(
   userMessage: string,

@@ -6,7 +6,7 @@ import type {
 } from '../../../modules/sop/runner';
 
 /**
- * SOP 에이전트 노드가 대기할 때 보이는 확인 카드와 선택지([실행과 확인 카드 「확인 카드」 · 「선택지」](CLE-NODE-SOP-EXEC#확인-카드)).
+ * SOP 에이전트 노드가 대기할 때 보이는 확인 카드와 선택지([확인 카드와 선택지 「확인 카드」 · 「선택지」](CLE-NODE-SOP-CARD#확인-카드)).
  *
  * 핸들러는 턴 결과의 카드 · 선택지를 이 모양으로 바꿔 재개 상태(`_resumeState`)의 두 키에 싣는다. 엔진이 대기 이벤트의
  * `nodeOutput.conversationConfig` 와 노드 실행 출력의 `conversationConfig` 로 옮긴다. 다음 턴에는 엔진이 직전 대기 출력에서
@@ -24,7 +24,7 @@ export const SOP_PENDING_CHOICES_KEY = 'pendingChoices' as const;
 /**
  * 핸들러 반환의 최상위 내부 필드. 재개 입력으로 턴을 돌리지 않고 지금 대기를 그대로 둔 대기 출력에만 `true` 로 싣는다
  * (보류 카드가 없는 카드 응답, 형식이 맞지 않는 카드 응답). 이런 재개에는 응답이 없어서 엔진은 `execution.ai_message` 를
- * 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다([응답](CLE-NODE-SOP-EXEC#응답)). 엔진의 출력
+ * 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다([응답](CLE-NODE-SOP-CARD#응답)). 엔진의 출력
  * 정규화(`adaptHandlerReturn`)는 모르는 최상위 필드를 버리므로 노드 출력 · 캐시 · DB 에 남지 않는다.
  */
 export const SOP_TURN_SKIPPED_FIELD = '_sopTurnSkipped';
@@ -156,7 +156,7 @@ export function hasPendingConfirmation(state: SopRunnerState): boolean {
 }
 
 /**
- * 메시지 원문을 보여 준 선택지와 견준다([선택지](CLE-NODE-SOP-EXEC#선택지)). 앞뒤 공백을 지운 값이 선택지 문구 하나와
+ * 메시지 원문을 보여 준 선택지와 견준다([선택지](CLE-NODE-SOP-CARD#선택지)). 앞뒤 공백을 지운 값이 선택지 문구 하나와
  * 같으면 그 요청 건과 절차를 돌려준다. 같은 문구가 두 요청 건에 있거나 맞는 문구가 없으면 null 이고, 노드는 메시지로
  * 넘긴다.
  */
