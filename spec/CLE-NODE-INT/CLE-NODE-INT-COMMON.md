@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 24
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "da30a0c998ef2fd626085f181dac33c328a59592b0e1ff3c49eee260e9f94d1a"
+content_hash: "067c283d7b73e881d3dc9cd9a065f2f351156e043793c309cc98f4cefccb3559"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-SYTHXE"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "7e7dd7788d74edfc64080bf26f2d43beabc7f3d7433147439651aa596da564df"
-etag: "sha256-6fb7e0d7d6154bd45a6e6ca40c96013e363ecb54ec8409bbaada31289ba267dd"
+mirror_sha256: "1a4c390a24cc358347383246ca5dcc1ff88e55be21074cbefa83545133d86086"
+etag: "sha256-d0ee2505324a591566e239b9c703b8b91336b933cf79677901fa7ea18713538c"
 ---
-> 구현 상태: 구현됨(통합 operation 실행 층은 1~4단계까지 구현. 5 · 6단계는 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨(통합 operation 실행 층은 1~5단계까지 구현. 6단계는 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -162,7 +162,7 @@ etag: "sha256-6fb7e0d7d6154bd45a6e6ca40c96013e363ecb54ec8409bbaada31289ba267dd"
 |-----------|-----------|----------|
 | [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) | 6단계 계약, `IntegrationsService` API(`getForExecution` 의 `use` 인자, `logUsage`), `IntegrationHandlerBase`, 호출 순서, 서비스 미주입과 워크스페이스 누락 | 없음(따르는 외부 요구사항: REQ-INTMGMT-053 · REQ-INTMGMT-055 · REQ-INTMGMT-059, REQ-EXPR-008, «매 호출 활동 로그» 범위의 REQ-CAFENODE-031 · REQ-DBQ-027 · REQ-EMAIL-024 · REQ-HTTP-029 · REQ-MKSNODE-029) |
 | [통합 노드 공통 — 에러 코드와 사설망 차단](CLE-NODE-INT-COMMON-ERROR.md) | 공통 에러 코드, 통합을 얻기 전 실패의 기록 규칙, 노드별 코드 색인, 사설망 차단 | 없음(따르는 외부 요구사항: REQ-INTMGMT-052 · REQ-INTMGMT-053 · REQ-INTMGMT-062) |
-| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서(5 · 6단계는 미구현). 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) | 없음 |
+| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서(6단계는 미구현). 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) | 없음 |
 
 ## 구현 위치
 
@@ -269,3 +269,14 @@ Database Query 의 "쿼리 첫 줄" 과 Send Email 의 "to: {수신자} +N" 은 
 결정일: 2026-11-26
 
 미결이던 «사설망 차단 원본 상세를 남기는 위치» 를 HTTP Request 노드가 따르던 규칙으로 닫았다(NERV Task `CLE-T-R8GDTY`). 활동 로그는 `GET /integrations/:id/activity` 로 워크스페이스 사용자에게 나간다. 그래서 차단된 host · IP 원문은 서버 경고 로그에만 남기고 노드 에러와 활동 로그에는 싣지 않는다. 규칙은 [에러 코드와 사설망 차단 「사설망 차단」](CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 과 REQ-DBQ-032 · REQ-EMAIL-030 에 있다. 활동 로그에 원문을 남기는 안은 클라이언트 메시지를 일반화한 이유(정찰 면 축소)와 맞지 않아 기각했다.
+
+### 하위 문서 「통합 operation 실행 층」의 타입은 design 이다
+
+결정일: 2026-12-17
+
+[통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) 은 `design` 타입으로 만들어졌다. 부모가 `convention` 이면 하위 문서도 `convention` 으로 둔다는 기획 규칙(project-planner SKILL 「트리 규칙」)과 다르다. NERV 에서는 문서의 제목 · 부모 · 타입을 만든 뒤 바꿀 수 없다(`meta_change_not_allowed`). NERV Task `CLE-T-SYTHXE` 에서 타입을 그대로 두기로 했다.
+
+- 그 문서는 Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서를 정한다. 노드가 지킬 규칙보다 설계에 가까워 내용으로도 `design` 이 맞다.
+- 타입이 `design` 이라 일관성 검토의 정식 규약 코퍼스(`convention` 타입 문서)에는 들지 않는다. 다른 문서와 어긋나는지는 cross-spec 검토에서 관련 스펙 코퍼스로 확인한다.
+- 기각: `convention` 타입의 새 키로 다시 만들어 옮기는 안. NERV 에는 승인된 문서를 지우는 수단이 없어 옛 문서가 남는다. 들어오는 링크도 같은 변경에서 고쳐야 한다. 2026-12-17 미러와 코드를 grep 하면 그 문서를 가리키는 스펙이 26편, 코드 · 하네스 파일이 34개다.
+- 그 문서를 나눌 일이 생기면 규약에 해당하는 문장은 새 `convention` 하위 문서로 옮긴다.

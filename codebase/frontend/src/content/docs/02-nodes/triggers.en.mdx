@@ -161,6 +161,9 @@ Webhook-driven executions populate the Manual Trigger's `output` with the transp
 {{ $node["Manual Trigger"].output.request.query.source }}
 {{ $node["Manual Trigger"].output.request.body.raw }}                // parsed body
 
+// Customer identity, only on executions started from the web chat widget (read with ?.)
+{{ $node["Manual Trigger"].output.identity?.userId }}
+
 // Branch on trigger source
 {{ $node["Manual Trigger"].meta.source }}        // "manual" | "webhook" | "schedule"
 ```
@@ -168,6 +171,10 @@ Webhook-driven executions populate the Manual Trigger's `output` with the transp
 
 <Callout type="note">
 `output.request` is absent for Manual and Schedule executions — only the webhook adapter populates it. If you reuse the same workflow across trigger types, branch on `meta.source` or use optional chaining like `output.request?.method`.
+</Callout>
+
+<Callout type="note">
+`output.identity` is present only on executions started from the web chat widget. It is absent for authenticated and public webhooks, Manual and Schedule executions, re-runs with overridden input, and nodes inside a sub-workflow, so read it with `?.` such as `output.identity?.userId`. It holds the same value as `$trigger.identity`; see [Variables and context](/docs/04-expression-language/variables-and-context) for its shape and usage.
 </Callout>
 
 ## External interaction channels (webhook + Form / AI conversation)
