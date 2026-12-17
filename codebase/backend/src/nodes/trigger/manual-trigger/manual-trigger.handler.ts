@@ -6,9 +6,9 @@ import {
   type NodeHandlerOutput,
 } from '../../core/node-handler.interface';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
-import { isTriggerIdentity } from '../../core/trigger-identity';
 import type { TriggerParameterDefinition } from '../../../modules/execution-engine/types/trigger-parameter.types';
 import { validateTriggerParameterSchema } from '../../../modules/execution-engine/utils/resolve-trigger-parameters';
+import { visibleTriggerIdentityOf } from '../../../modules/execution-engine/utils/sub-workflow-identity';
 import { manualTriggerMetadata } from './manual-trigger.schema';
 
 interface ManualTriggerConfig {
@@ -77,9 +77,11 @@ function detectTriggerSource(
  * 3. Tag `meta.source: 'manual' | 'webhook' | 'schedule'` (CONVENTIONS
  *    Principle 2 — execution metadata) for debugging/branching downstream.
  * 4. Surface the webhook entry input's top-level `identity` unchanged on
- *    `output.identity` (REQ-MANUAL-026). Selection matches `$trigger.identity`:
- *    webhook source only, canonical shape only (`isTriggerIdentity`), and never
- *    inside a sub-workflow (`recursionDepth > 0`). Manual / schedule inputs —
+ *    `output.identity` (REQ-MANUAL-026). The value is picked by
+ *    `visibleTriggerIdentityOf`, the same two steps that build
+ *    `$trigger.identity`: webhook input with the canonical shape
+ *    (`extractTriggerData`), and never inside a sub-workflow
+ *    (`triggerDataOf`, `recursionDepth > 0`). Manual / schedule inputs —
  *    including a manual re-run with `inputOverride`, which carries the
  *    `manual` marker — never get it.
  *
@@ -143,19 +145,15 @@ export class ManualTriggerHandler implements NodeHandler {
     }
 
     // [수동 트리거 노드](CLE-NODE-MANUAL) REQ-MANUAL-026: 웹훅 진입 입력의 최상위
-    // `identity` 를 바꾸지 않고 `output.identity` 로 싣는다. 값을 고르는 기준은
-    // `$trigger.identity` 와 같다. `extractTriggerData` 처럼 웹훅 경로에서 정본
-    // 형태(`isTriggerIdentity`)를 통과한 값만 싣는다. `triggerDataOf` 처럼 서브
-    // 워크플로우 안(`recursionDepth > 0`)에서는 싣지 않는다.
-    // 이 조건을 고치면 `extractTriggerData` 와 `triggerDataOf` 도 함께 고친다(handler.spec 의 대조 테스트).
-    if (
-      source === 'webhook' &&
-      typedInput &&
-      !(context.recursionDepth > 0) &&
-      isTriggerIdentity(typedInput.identity)
-    ) {
-      output.identity = typedInput.identity;
-    }
+    // `identity` 를 바꾸지 않고 `output.identity` 로 싣는다. `$trigger.identity` 와 같은
+    // 함수로 고른다(`visibleTriggerIdentityOf`). 웹훅 경로에서 정본 형태를 통과했고
+    // 서브 워크플로우 밖(`recursionDepth` 0)일 때만 값이 있다. 세 소비처 대조는
+    // `sub-workflow-identity.spec.ts` 에 있다.
+    const identity = visibleTriggerIdentityOf(
+      typedInput,
+      context.recursionDepth,
+    );
+    if (identity !== undefined) output.identity = identity;
 
     return Promise.resolve({
       config: { parameters: rawParameters },
