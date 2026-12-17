@@ -89,7 +89,10 @@ overrides:
   # 2026-10-22(NERV Task `CLE-T-BJ334Q`): GHSA-587h-7wmj-h5pm (high) · GHSA-698v-4r3x-3vcv ·
   # GHSA-r825-w8mm-5pxw · GHSA-rq7h-c2jc-7f22 (moderate). 취약 범위가 `>=8.0.0 <=8.1.5` 라 바닥을
   # 8.1.6 으로 올렸다. 경로는 frontend · channel-web-chat > `@vitejs/plugin-react` · vitest > vite 다.
-  vite: ^8.1.6
+  # 2026-12-17(NERV Task `CLE-T-JXBF22`): GHSA-p4f5-76q4-ffq7 (critical, 네트워크에 연 개발 서버의 원격 코드 실행).
+  # 취약 범위가 `>=8.3.0 <8.3.7` 이라 바닥을 8.3.7 로 올렸다. 두 소비처의 peer 선언(`@vitejs/plugin-react` `^8.0.0`,
+  # vitest `^6.4.0 || ^7.0.0 || ^8.0.0`) 안이다. 두 앱 모두 vite 를 vitest 로만 쓴다(빌드는 Next.js).
+  vite: ^8.3.7
   "@babel/core": ^7.29.7
   # 2026-11-14(NERV Task `CLE-T-JVNZ30`): GHSA-qv5m-9pm6-hqp3 · GHSA-jpvv-r467-5p4w (moderate).
   # 패치가 `>=2.1.6` 이다. 경로는 hono 와 같고 sdk 선언 `^1.19.9 || ^2.0.5` 안이다.
