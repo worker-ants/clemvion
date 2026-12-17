@@ -6,7 +6,8 @@
  * `@nestjs/config` 를 불러온다.
  *
  * 위반 로그(`sop-violation-log`)는 `@nestjs/common` 의 `Logger` 를 써서 이 배럴에 넣지 않는다. 실행 엔진은
- * `sop-violation-log` 를 직접 가져오므로 지표 · 인자 파서 · 리포트를 불러오지 않는다.
+ * `sop-violation-log` 를 직접 가져오므로 지표 · 인자 파서 · 리포트를 불러오지 않는다. 이 배럴을 가져오는 곳이
+ * `src/scripts` 뿐인지는 `sop-metrics-nest-boundary.spec.ts` 가 검사한다.
  */
 export * from './sop-violations';
 export * from './sop-product-metrics';
