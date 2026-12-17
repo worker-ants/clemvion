@@ -164,21 +164,15 @@ export async function runTurn(
     ) {
       throw err;
     }
-    const settled = processed ? settledOutcome(rt, handoff, userEnded) : null;
-    if (settled !== null) {
-      // 응답 작성에서 LLM 호출 한도에 닿았다. 처리가 정한 넘김 · 대화 끝 · 모두 끝남과 넘김 사유는 그대로 둔다.
-      outcome = settled;
-      replyText =
-        settled === 'handoff' ? SOP_LIMIT_HANDOFF_TEXT : SOP_SESSION_LIMIT_TEXT;
-    } else if (err instanceof SopSessionLimitSignal) {
-      replyText = SOP_SESSION_LIMIT_TEXT;
-      outcome = 'max_turns';
-    } else {
-      // 응답 작성에서 턴 LLM 호출 한도에 닿았다. 처리 중의 넘김 신호는 안쪽에서 받으므로 여기 오는 것은 응답 작성뿐이다.
-      handoff = buildHandoff(rt, err, input);
-      replyText = SOP_LIMIT_HANDOFF_TEXT;
-      outcome = 'handoff';
-    }
+    const limited = outcomeOnReplyLimit(
+      rt,
+      err,
+      input,
+      processed ? { handoff, userEnded } : null,
+    );
+    outcome = limited.outcome;
+    replyText = limited.replyText;
+    handoff = limited.handoff;
   }
 
   const reply: SopReply = { text: replyText, ...replyPrompts(rt) };
@@ -586,17 +580,69 @@ function allCasesTerminal(cases: readonly SopCase[]): boolean {
 }
 
 /**
+ * LLM 호출 한도 신호가 턴 바깥으로 올라온 경우의 결과 · 응답 · 넘김.
+ * 처리를 마친 뒤(`settled` 가 있을 때)이고 처리가 넘김 · 대화 끝 · 모두 끝남을 정했으면 그 결과를 그대로 둔다.
+ * 그 밖에는 세션 한도면 max_turns, 턴 한도면 limit 넘김이다.
+ */
+function outcomeOnReplyLimit(
+  rt: SopTurnRuntime,
+  err: SopSessionLimitSignal | SopHandoffSignal,
+  input: SopTurnInput,
+  settled: { handoff: SopHandoffResult | null; userEnded: boolean } | null,
+): {
+  outcome: SopTurnOutcome;
+  replyText: string;
+  handoff: SopHandoffResult | null;
+} {
+  const decided = settled
+    ? settledOutcome(rt, settled.handoff, settled.userEnded)
+    : null;
+  if (decided !== null) {
+    // 응답 작성에서 LLM 호출 한도에 닿았다. 처리가 정한 넘김 · 대화 끝 · 모두 끝남과 넘김 사유는 그대로 둔다.
+    return {
+      outcome: decided,
+      replyText:
+        decided === 'handoff' ? SOP_LIMIT_HANDOFF_TEXT : SOP_SESSION_LIMIT_TEXT,
+      handoff: settled?.handoff ?? null,
+    };
+  }
+  if (err instanceof SopSessionLimitSignal) {
+    return {
+      outcome: 'max_turns',
+      replyText: SOP_SESSION_LIMIT_TEXT,
+      handoff: settled?.handoff ?? null,
+    };
+  }
+  // 응답 작성에서 턴 LLM 호출 한도에 닿았다. 처리 중의 넘김 신호는 안쪽에서 받으므로 여기 오는 것은 응답 작성뿐이다.
+  return {
+    outcome: 'handoff',
+    replyText: SOP_LIMIT_HANDOFF_TEXT,
+    handoff: buildHandoff(rt, err, input),
+  };
+}
+
+/** 처리가 정한 넘김 · 대화 끝. 그 밖이면 null 이다. */
+function endedOutcome(
+  handoff: SopHandoffResult | null,
+  userEnded: boolean,
+): Extract<SopTurnOutcome, 'handoff' | 'user_ended'> | null {
+  if (handoff) return 'handoff';
+  return userEnded ? 'user_ended' : null;
+}
+
+/**
  * 처리가 정한 턴 결과 가운데 노드를 끝내는 넘김 · 대화 끝 · 모두 끝남. 그 밖이면 null 이다.
- * 응답 작성에서 LLM 호출 한도에 닿아도 이 결과는 바꾸지 않는다. 추적을 남기지 않는다.
+ * 응답 작성에서 LLM 호출 한도에 닿아도 이 결과는 바꾸지 않는다. 별도 추적 이벤트는 더하지 않는다.
  */
 function settledOutcome(
   rt: SopTurnRuntime,
   handoff: SopHandoffResult | null,
   userEnded: boolean,
 ): Extract<SopTurnOutcome, 'handoff' | 'user_ended' | 'completed'> | null {
-  if (handoff) return 'handoff';
-  if (userEnded) return 'user_ended';
-  return allCasesTerminal(rt.state.cases) ? 'completed' : null;
+  return (
+    endedOutcome(handoff, userEnded) ??
+    (allCasesTerminal(rt.state.cases) ? 'completed' : null)
+  );
 }
 
 /** 턴 결과. 넘김 · 대화 끝 · 우선순위 · 최대 턴 순서로 정한다. */
@@ -605,8 +651,8 @@ function decideOutcome(
   handoff: SopHandoffResult | null,
   userEnded: boolean,
 ): SopTurnOutcome {
-  if (handoff) return 'handoff';
-  if (userEnded) return 'user_ended';
+  const ended = endedOutcome(handoff, userEnded);
+  if (ended !== null) return ended;
   const cases = rt.state.cases;
   let outcome: SopTurnOutcome = 'answered';
   for (const candidate of SOP_OUTCOME_PRIORITY) {

@@ -1710,6 +1710,23 @@ describe('runTurn — 제공자 에러와 한도', () => {
     expect(env.ports.llm.calls).toHaveLength(1);
   });
 
+  it('처리 중 턴당 한도로 넘기면 응답 작성 LLM 을 부르지 않고 넘김 이벤트는 한 번이다', async () => {
+    const env = setup();
+    env.limits = { maxLlmCallsPerTurn: 1 };
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({ reason: 'limit' });
+    expect(result.reply.text).toBe(SOP_LIMIT_HANDOFF_TEXT);
+    expect(env.ports.llm.callsOf('compose', 'reply')).toEqual([]);
+    expect(eventsOf(result, 'handoff')).toHaveLength(1);
+    expect(eventsOf(result, 'unmatched')).toEqual([]);
+  });
+
   it('세션 LLM 호출 한도에 닿으면 max_turns 로 끝낸다', async () => {
     const env = setup();
     env.limits = { maxLlmCallsPerSession: 1 };
