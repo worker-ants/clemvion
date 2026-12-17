@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "ecd7dd91da47b64f2b8fa0c6f566c35f755294d15c2217448e68b72d54513c93"
+content_hash: "3ae17a3bddfff3177f6dcb2450cf2f72b6012378ca8b15ab48beaf4a361a68bd"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-CMBNHW"
 source_paths: []
-mirror_sha256: "2505a63c382a2978ec4cafe351678e0b75d79ca76b3480fd1bbed5181d0f9453"
-etag: "sha256-ce0052584b032c91d80eaa944f7cfb84f47d38945b3346edf70f9a87f0ae90c6"
+mirror_sha256: "87fc9baac963e9cedc63f3080e6375d521f647cfff63b72f797fea4bb11b192a"
+etag: "sha256-1921c5354d2d4986ce136c556de7698b4b1b0666bb411f7e8f78fce351c1e9a7"
 ---
 ## 개요
 
@@ -210,8 +210,25 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 - 다른 요청 건에 남은 확인 카드의 보류 action 은 `cases` 의 그 요청 건에 함께 실린다. `pendingAction` 은 넘김을 일으킨 요청 건의 것 하나다.
 - 넘김 결과는 담당자에게 가는 출력이다. `values` · `pendingAction` 에는 내부용 값도 싣는다.
 - 잠금은 넘김 결과에 요청 건을 담은 뒤에 푼다.
-- 넘김 턴의 응답은 넘긴 사실을 말한다. `limit` 이면 LLM 을 더 부르지 않고 고정 안내를 쓴다([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙)).
+- 넘김 턴의 응답은 넘긴 사실을 말한다. `limit` 이면 LLM 을 더 부르지 않고 아래 고정 안내를 쓴다. 응답을 작성하다 턴당 LLM 호출 한도에 닿아 `limit` 으로 넘긴 턴도 같다.
+
+| `limit` 넘김의 고정 안내 |
+| --- |
+| 이 상담은 담당자가 이어서 도와드리겠습니다. 잠시만 기다려 주세요. |
+
+- 이 안내는 고객에게 보내는 고정 문구라 합쇼체로 쓴다([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙)). 1단계에서는 한국어만 둔다([LLM 연산 「응답 작성」](CLE-SOP-TURN-LLM.md#응답-작성)).
 - 노드가 넘김 결과를 `handoff` 포트 출력으로 바꾸는 규칙은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다. `detail` 의 `code` 를 담당자가 읽는 방법은 [출력과 절차 추적 「처리 넘김 출력」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#처리-넘김-출력)에 있다.
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(자동화 수준과 승인 수준, 확인 카드와 보류 action 만들기) · `respondToCard`(카드 응답) · `executeStage`(실행기 입력, 결과 검증, 결과 확인 조회, 도구 에러 분류별 반응)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `cardActionParams`(카드에 싣는 값과 고른 행 표시)
+- `codebase/backend/src/modules/sop/runner/sop-reply.ts` `cardLines`(코드가 만든 카드 항목 줄) · `SOP_LIMIT_HANDOFF_TEXT`(`limit` 넘김의 고정 안내)
+- `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopHandoffSignal`(처리 넘김 사유와 `detail`) · `SopTurnRuntime.callTool`(실행 키를 실은 실행기 호출)
+- `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn`(넘김 결과 만들기, 다른 요청 건 끝내기, 넘김 턴의 응답)
+- `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopAutomationLevel` · `SopPendingAction` · `SopHandoffReason` · `SopHandoffResult`
+
+넘김 결과를 `handoff` 포트 출력으로 바꾸는 구현 위치는 [SOP 에이전트 노드 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP.md#구현-위치)에 있다.
 
 ## Rationale
 

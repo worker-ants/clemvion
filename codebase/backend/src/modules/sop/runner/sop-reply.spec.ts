@@ -1,4 +1,8 @@
-import { cardLines } from './sop-reply';
+import {
+  cardLines,
+  SOP_LIMIT_HANDOFF_TEXT,
+  SOP_SESSION_LIMIT_TEXT,
+} from './sop-reply';
 import type { SopConfirmCard } from './sop-runner.types';
 
 const param = (
@@ -36,5 +40,20 @@ describe('cardLines', () => {
 
   it('항목이 없으면 빈 목록이다', () => {
     expect(cardLines({})).toEqual([]);
+  });
+});
+
+describe('고정 안내 문구', () => {
+  // 문구의 정본은 `CLE-SOP-TURN-HITL` 「넘김 결과」와 `CLE-SOP-TURN-RESIL` 「세션 LLM 호출 한도에 닿은 턴」이다.
+  it('limit 넘김의 고정 안내는 스펙 문구다', () => {
+    expect(SOP_LIMIT_HANDOFF_TEXT).toBe(
+      '이 상담은 담당자가 이어서 도와드리겠습니다. 잠시만 기다려 주세요.',
+    );
+  });
+
+  it('세션 LLM 호출 한도의 고정 안내는 스펙 문구다', () => {
+    expect(SOP_SESSION_LIMIT_TEXT).toBe(
+      '이 대화에서는 더 답변드릴 수 없습니다.',
+    );
   });
 });

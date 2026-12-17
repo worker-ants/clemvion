@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "b17e4f39c369d68dd2a478bc0a181e2c2ffd10bbc1f6087a16ea9913516b8304"
-read_as: "approved"
-task: null
+content_hash: "4ae34f311e6bc7d551e53461dbe933a33b1973a381f559c9f1a105650589e7d2"
+read_as: "approved_fallback"
+task: "CLE-T-CMBNHW"
 source_paths: []
-mirror_sha256: "279a739459ece924d4750ef70f513c18227ae88092004d1cd66171a2c8f93835"
-etag: "sha256-ace96853f41b13c8953fe930175ea06949ebd5a0942323d3bce893df8a467fc7"
+mirror_sha256: "b1147e2b9dc26536c2f760a4178a860b585113fbf57084f223a2e6d6cc100842"
+etag: "sha256-f7e6b41dbf4c46fee750dca9b22cf84e86a45c76300543dfa8915e9302611105"
 ---
 ## 개요
 
@@ -103,7 +103,7 @@ flowchart TD
 순위 밖의 턴 결과가 셋 있다.
 
 - `user_ended`: 진행 중인 요청 건이 없을 때 고객이 대화를 끝내겠다고 했다. 채널의 대화 종료 명령은 노드가 받는다.
-- `max_turns`: 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김도 모두 끝남도 아니다. 세션 LLM 호출 한도에 닿아도 같다.
+- `max_turns`: 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김도 모두 끝남도 아니다. 세션 LLM 호출 한도에 닿아도 같다. 세션 LLM 호출 한도로 끝난 턴은 LLM 없이 고정 안내로 답한다([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)).
 - `error`: LLM 제공자 에러가 재시도 뒤에도 남았다. 분류별 고정 안내를 함께 돌려준다. 확인 카드 요약 호출의 에러만은 턴을 끝내지 않고 요약 없는 카드로 대신한다.
 
 실행 시간 한도 · 실행 취소 · 안전 종료로 실행을 끝내는 것은 실행 엔진의 일이고 턴 결과가 아니다. 노드와 실행의 상태는 엔진 규칙을 따른다([실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md), [실행 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 엔진은 SOP 턴에 취소 신호를 넘기지 않아서 진행 중인 턴은 끝까지 돈다. 그 사이 실행이 끝났으면 턴 끝 저장은 적용되지 않는다([진행 중인 턴과 실행 종결](CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
@@ -204,9 +204,18 @@ flowchart TD
 | 이 문서 | 루프 단계와 단계 코드 · 같은 턴 이어 가기 · 턴 결과와 결과 코드 | REQ-SOPTURN-001 ~ 008 |
 | [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) | 요청 건 모양과 상태, 한 메시지의 여러 요청, 대기열, 후보 검색과 선택, 조건식 변수, 이동과 재진입, 잠금, 승인 버전 이행 | REQ-SOPTURN-009 ~ 021 |
 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) | 값 획득, 출처 태그 정본, 근거 확인, 3계층 검증, 되묻기 한도, principal 과 권한 경계 | REQ-SOPTURN-022 ~ 030 |
-| [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) | 자동화 수준, 확인 카드와 응답, 승인 수준, 실행기 입력, 결과 검증과 결과 확인 조회, 도구 에러 분류별 반응, 처리 넘김 사유와 넘김 결과 | REQ-SOPTURN-031 ~ 045 |
+| [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) | 자동화 수준, 확인 카드와 응답, 승인 수준, 실행기 입력, 결과 검증과 결과 확인 조회, 도구 에러 분류별 반응, 처리 넘김 사유와 넘김 결과, `limit` 넘김의 고정 안내 | REQ-SOPTURN-031 ~ 045 |
 | [LLM 연산](CLE-SOP-TURN-LLM.md) | 네 연산의 입력 · 출력, 구조화 출력, 모델 설정, 프롬프트 언어와 관리, 응답 작성과 안내 문서, 제공자 에러와 고정 안내, 사용량 | REQ-SOPTURN-046 ~ 053 |
-| [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md) | 한도 표와 세는 법, 실행 시간 한도와의 관계, 진행 중인 턴과 실행 종결, 재개 체크포인트와 저장 시점, 턴 재처리와 실행 키, runner 포트와 턴 맥락, 직렬화 | REQ-SOPTURN-054 ~ 063 |
+| [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md) | 한도 표와 세는 법, 세션 LLM 호출 한도의 고정 안내, 실행 시간 한도와의 관계, 진행 중인 턴과 실행 종결, 재개 체크포인트와 저장 시점, 턴 재처리와 실행 키, runner 포트 · 턴 함수와 결과 필드 · 턴 맥락, 직렬화 | REQ-SOPTURN-054 ~ 063 |
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn`(턴 처리 루프, 같은 턴 이어 가기, 턴 결과 정하기)
+- `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopTurnOutcome` · `SOP_OUTCOME_PRIORITY`(턴 결과와 순위)
+- `codebase/backend/src/modules/sop/runner/sop-trace.ts` `SopTurnStage`(단계 코드)
+- `codebase/backend/src/modules/sop/runner/index.ts` runner 모듈의 공개 면
+
+단계별 구현 위치는 하위 문서의 「구현 위치」 절에 있다. 노드가 턴 함수를 부르고 턴 결과를 포트로 바꾸는 구현 위치는 [SOP 에이전트 노드 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP.md#구현-위치)에 있다.
 
 ## Rationale
 

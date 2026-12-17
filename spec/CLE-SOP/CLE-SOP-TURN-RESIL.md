@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "bce381fb685afa9b0ace7b1f7ae4eb0515a57993c074fc78dec3dec6d2d3d0c7"
+content_hash: "94cf775e964b40ca14e8b73ff6c81e20c9a935adcc655fac5a2d52921c4fbeaa"
 read_as: "approved_fallback"
-task: "CLE-T-8EA1TA"
+task: "CLE-T-CMBNHW"
 source_paths: []
-mirror_sha256: "7ae13c9fdf012f7216fa0df1129d059042ff8ecfa4fd95d9f907280830fb3a3c"
-etag: "sha256-51f409ad23ba5bb40a9fedfc10de3daef936b7ddc5b8e17773941a13ba69ec70"
+mirror_sha256: "eae64642790ad873dede48e52427fa42067dbdbc716246b24860ee44dda14a9a"
+etag: "sha256-05d86245a162aa78e6165213bc500990269d61b81a63147d96660080cc58e8d1"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 | 같은 값 되묻기 수 | 2 | `SOP_MAX_REASKS` | `validation_failed` 넘김 |
 | 동시에 진행하는 요청 건 수 | 3 | `SOP_MAX_ACTIVE_CASES` | 새 요청 건을 대기열에 둔다 |
 | 최대 턴 수 | 30 | 노드 설정 `maxTurns` | `max_turns` 로 끝난다 |
-| 세션 LLM 호출 수 | 없음 | `SOP_MAX_LLM_CALLS_PER_SESSION` | `max_turns` 로 끝난다 |
+| 세션 LLM 호출 수 | 없음 | `SOP_MAX_LLM_CALLS_PER_SESSION` | `max_turns` 로 끝난다. 응답은 아래 고정 안내다 |
 | 도구 호출 시한 | 30초 | 노드 설정 `toolTimeoutSec` | 실행기가 분류한다 |
 | LLM 호출 시한 | 60초 | `SOP_LLM_CALL_TIMEOUT_MS` | `timeout` 분류 |
 | 개념 · 절차 후보 수 | 20 | `SOP_CANDIDATE_CLASSIFY_LIMIT` | 넘으면 임베딩 유사도로 추린다 |
@@ -52,6 +52,21 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 - 한도에 실제로 닿아 멈췄을 때만 `limit` 으로 넘긴다. 마지막 허용 행동으로 일이 끝났으면 넘기지 않는다.
 - 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수와 되묻기 수는 요청 건이 끝날 때까지 센다. 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다.
 - 최대 턴 수 0 은 제한 없음이다.
+
+### 세션 LLM 호출 한도에 닿은 턴
+
+세션 LLM 호출 수가 한도에 닿으면 runner 는 다음 LLM 호출을 하기 전에 멈추고 추적에 `limit` 이벤트를 남긴다([추적 이벤트](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)). 턴당 한도와 달리 처리 넘김이 아니다.
+
+- 그 턴이 `max_turns` 로 끝나면 LLM 을 더 부르지 않고 아래 고정 안내로 답한다. 확인 카드 · 선택지 · 함께 묻는 값 목록은 싣지 않는다.
+- 멈추기 전까지 진행한 요청 건의 값과 실행 기록은 상태에 남는다.
+- 최대 턴 수로 `max_turns` 가 된 턴은 LLM 이 쓴 응답을 그대로 쓴다.
+
+| 고정 안내 |
+| --- |
+| 이 대화에서는 더 답변드릴 수 없습니다. |
+
+- 고객에게 보내는 고정 문구라 합쇼체로 쓴다([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙)). 1단계에서는 한국어만 둔다([LLM 연산 「응답 작성」](CLE-SOP-TURN-LLM.md#응답-작성)).
+- 이 노드 뒤의 흐름은 `max_turns` 포트에 이은 노드가 정한다. 그래서 안내에는 다음에 할 일을 넣지 않는다.
 
 ### 실행 활성 시간 한도와의 관계
 
@@ -96,6 +111,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 - 실행 식별 필드. 재개할 때 실행 엔진이 다시 만든다([식별 필드 불변식](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#식별-필드-불변식)).
 - principal. 엔진이 실행 입력의 검증된 고객 식별로 만들어 노드 핸들러 맥락의 `principal` 로 넘기고 노드가 턴마다 턴 맥락에 넣는다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)).
+- identity. principal 과 같은 길로 엔진이 실행 입력의 `identity` 를 넘기고 노드가 턴마다 턴 맥락에 넣는다([실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
 - 연결 맵 · 모델 설정. 노드 설정과 워크스페이스 설정에서 다시 읽는다.
 - 절차집 본문과 개념 · 진입 절차 벡터. 승인 버전 번호만 남기고 본문과 벡터는 캐시에서 읽는다.
 
@@ -169,7 +185,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 ### 턴 함수
 
-`runTurn(state, input, ctx, ports)` 가 `{ state, reply, outcome, trace }` 를 돌려준다.
+`runTurn(state, input, ctx, ports)` 가 `{ state, reply, outcome, trace, handoff, error, timings }` 를 돌려준다.
 
 | 입력 종류 | 모양 |
 | --- | --- |
@@ -179,8 +195,16 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 - 채널의 대화 종료 명령은 노드가 받아 runner 를 부르지 않고 `user_ended` 로 끝낸다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
 - `outcome` 은 턴 결과다. 종류와 우선순위는 부모 문서의 [턴 결과](CLE-SOP-TURN.md#턴-결과)에 있다.
-- `state` 는 다음 체크포인트에 들어갈 상태다. runner 가 저장하지 않는다.
+- `state` 는 다음 체크포인트에 들어갈 상태다. runner 가 저장하지 않는다. `error` 턴이면 턴 전 상태를 그대로 돌려준다([LLM 연산 「제공자 에러」](CLE-SOP-TURN-LLM.md#제공자-에러)).
 - `trace` 는 턴 동안 쌓인 추적 이벤트다. 이벤트 이름과 필드는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한다.
+
+노드가 출력 포트를 만들 때 쓰는 필드 셋이 더 있다. 노드가 이 값을 추적에서 다시 뽑지 않게 하려는 것이다.
+
+| 필드 | 내용 |
+| --- | --- |
+| `handoff` | `handoff` 턴의 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과). 다른 턴이면 null. 노드가 `handoff` 포트 출력으로 바꾼다 |
+| `error` | `error` 턴의 제공자 에러 분류 `{ kind }`. 다른 턴이면 null. 노드가 에러 코드로 바꾼다([실행과 확인 카드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드)) |
+| `timings` | 턴 소요 시간. 모양은 [추적 이벤트 필드 「턴 소요 시간」](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)이고 `turn_end` 이벤트에 실린 값과 같다. 노드는 `turnDebug` 항목의 턴 시간으로 쓴다 |
 
 ### 턴 맥락
 
@@ -191,6 +215,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | dryRun | 실행기에 그대로 넘긴다 |
 | signal | 엔진이 넘긴 노드 취소 신호. 지금은 넘기는 쪽이 없다. 있으면 시한과 묶어 모든 포트 호출에 넘기고 중단되면 새 호출을 시작하지 않는다 |
 | principal | 조회 입력의 `$principal.userId`, 공개 도구 판정, 실행기 입력 |
+| identity | [`turn_start` 추적](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다. 권한 판단에는 쓰지 않는다. 엔진이 넘긴 실행 입력의 `identity` 사본으로 검증 실패의 `reason` 까지 그대로다. 없거나 모양이 맞지 않으면 null 이다([실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |
 | connections | 실행기에 넘기는 연결 맵 |
 | limits | 위 한도표의 값 |
 
@@ -198,6 +223,21 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 - 한 세션의 턴은 한 번에 하나만 돈다. 재개는 `execution-continuation` 큐로 들어오고 실행 엔진이 실행마다 세그먼트를 하나씩 돌린다([세그먼트 직렬화 불변식](../CLE-EXEC/CLE-EXEC-WORKER.md#세그먼트-직렬화-불변식)).
 - runner 는 잠금이나 lease 를 따로 두지 않는다. 턴 처리 중에 들어온 메시지는 다음 재개로 처리된다([재개 처리](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md)).
+
+## 구현 위치
+
+- `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn` · `SopTurnResult`(턴 함수와 결과 필드, 세션 LLM 호출 한도로 끝난 턴의 마감, 제공자 에러 턴의 턴 전 상태)
+- `codebase/backend/src/modules/sop/runner/sop-runner-limits.ts` `SOP_RUNNER_DEFAULT_LIMITS` · `resolveSopRunnerLimits`(한도 기본값과 설정 값)
+- `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopTurnRuntime`(이동 · 재진입 · LLM 호출 한도 세기, 취소 신호 확인), `SopHandoffSignal` · `SopSessionLimitSignal`
+- `codebase/backend/src/modules/sop/runner/sop-reply.ts` `SOP_SESSION_LIMIT_TEXT`(세션 LLM 호출 한도의 고정 안내)
+- `codebase/backend/src/modules/sop/runner/sop-runner-state.ts` `sopRunnerStateSchema` · `readSopRunnerState` · `serializeSopRunnerState`(runner `state` 형식)
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `executeStage`(쓰기 action 의 실행 키 · 대상 키)
+- `codebase/backend/src/modules/sop/runner/sop-runner.ports.ts` runner 포트
+- `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopTurnInput` · `SopTurnContext`(턴 입력과 턴 맥락)
+- `codebase/backend/src/modules/sop/runner/sop-trace.ts` `SopTraceRecorder` · `SopTurnTimings`(턴 동안 쌓는 추적, 턴 소요 시간)
+- `codebase/backend/src/modules/sop/runner/index.ts` runner 모듈의 공개 면
+
+노드가 체크포인트를 저장하고 턴 맥락을 만드는 구현 위치는 [SOP 에이전트 노드 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP.md#구현-위치)에 있다.
 
 ## Rationale
 
@@ -253,3 +293,32 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 - 멀티턴 AI 노드의 재생 결정([재개 턴 중 크래시한 멀티턴 AI 노드는 그 턴을 다시 돌린다](../CLE-EXEC/CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다))은 그 턴의 사용자 메시지가 스냅샷 대화 끝에 이미 있다고 보고 메시지를 두 번 더하지 않게 한다. SOP 의 확인 카드 응답은 메시지가 아니라 `formData` 로 온다. 그래서 메시지 목록이 아니라 재개 입력에서 다시 만든다.
 - runner 의 대화 기록은 체크포인트의 `history` 이고 스냅샷의 체크포인트는 턴 이전 상태다. 재생 턴도 입력을 한 번만 더하므로 「두 번 더하지 않는다」는 불변식이 세 입력 모두에 성립한다.
 - 기각: 재생용 입력을 체크포인트에 따로 남기는 안. 턴을 시작할 때 저장이 하나 늘고 같은 입력이 재개 입력과 두 곳에 생긴다.
+
+### 세션 LLM 호출 한도에 닿은 턴은 고정 안내로 답한다
+
+결정일: 2026-12-18
+
+- 이 한도는 LLM 호출 수의 상한이다. 응답을 쓰려고 LLM 을 한 번 더 부르면 한도를 넘는다. [세는 법](#세는-법)의 「N+1 번째를 하기 전에 멈춘다」와도 어긋난다.
+- 최대 턴 수에 닿은 턴은 LLM 을 부를 수 있어 응답을 그대로 쓴다. 두 경우 모두 `max_turns` 로 끝나지만 응답을 만드는 방법은 다르다.
+- 기각: 한도에 닿아도 응답 작성 호출 하나는 더 허용하는 안. 운영자가 정한 상한을 넘는다.
+
+### 세션 한도 안내의 문구와 문체
+
+결정일: 2026-12-18 (사람 결정)
+
+runner 는 임시 문구 "이 대화에서 더 답할 수 없습니다. 새 대화로 다시 문의해 주세요." 를 써 왔다. 문구를 "이 대화에서는 더 답변드릴 수 없습니다." 로 정하고 합쇼체로 둔다.
+
+- 합쇼체로 쓴다. 같은 대화에 나가는 확인 카드와 `limit` 넘김의 고정 안내가 합쇼체이고, 채팅 채널의 봇 안내 문구도 합쇼체다. 문체 규칙의 예외 범위에도 이 안내를 넣었다([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙)).
+- "답변드릴" 로 써서 `limit` 넘김 안내의 "도와드리겠습니다" 와 높임 정도를 맞춘다.
+- 다음 할 일을 넣지 않는다. `max_turns` 포트 뒤에 담당자 연결 같은 노드를 이을 수 있어서 "새 대화로 다시 문의해 주세요" 가 틀린 안내가 될 수 있다.
+- 기각: 이 안내만 해요체로 쓰는 안. 한 대화 안에서 합쇼체 카드 · 넘김 안내와 말투가 갈린다.
+- 기각: 문체 규칙의 예외 범위를 넓히는 일을 후속 작업으로 미루는 안. 그동안 이 문서와 문체 규칙이 서로 다른 문체를 말한다.
+- 기각: 임시 문구를 그대로 두는 안. 높임 정도가 넘김 안내와 다르고, 다음 할 일을 넣어 위 셋째 이유와 맞지 않는다.
+
+### 턴 결과에 노드용 필드를 둔다
+
+결정일: 2026-12-18
+
+- 노드는 `handoff` 포트 출력에 넘김 결과를, `error` 출력에 에러 분류를, `turnDebug` 에 턴 시간을 싣는다. 이 값을 턴 결과로 받으면 노드가 추적 이벤트 형식에 기대지 않는다.
+- 추적의 `handoff` 이벤트에는 사유와 보류 action 만 있다. 넘김 결과의 `cases` · `values` · `detail` 은 없다([추적 이벤트 「이벤트 종류와 필드」](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)).
+- 기각: 노드가 `trace` 에서 `handoff` · `turn_end` 이벤트를 찾아 읽는 안. 위 둘째 이유로 넘김 결과를 다시 만들 수 없다.
