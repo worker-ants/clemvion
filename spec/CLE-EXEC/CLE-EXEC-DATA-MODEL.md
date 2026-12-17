@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "040b92c9516ac283ad7910a92f17d5e22614564f30b024833a2c789da8b471e7"
+content_hash: "e26270e384f32d1a057736693a0cdf740edc1cddb53bf7fb19a348af773115bf"
 read_as: "approved_fallback"
-task: "CLE-T-NNR2FB"
+task: "CLE-T-R74C1C"
 source_paths: []
-mirror_sha256: "7236c0c21d7e1b27523c7e85a476f1e6b8da4ab6bafbae030f3aaee9354a45cc"
-etag: "sha256-7b60a315bc9f4baa09aebb6cb17f51920ad7bdf440c19df7eadc21d7612db8c3"
+mirror_sha256: "317780432a8fdd831d0e4c9482376d05218387a843e4068d5a5f69568fc2b775"
+etag: "sha256-4f62904af0e018b017cdf7bd368edc05e09206e3cc75167574773223b59e9c4f"
 ---
 ## 개요
 
@@ -119,7 +119,7 @@ etag: "sha256-7b60a315bc9f4baa09aebb6cb17f51920ad7bdf440c19df7eadc21d7612db8c3"
 - **응답의 `executionPath`**: 외부 API 응답의 `executionPath: string[]` 모양은 유지한다. `findById` 가 이 테이블의 정렬 쿼리(`(execution_id, id) ASC`)로 채운다. 목록 조회 응답은 N+1 을 피하려고 빈 배열을 돌려준다.
 - **옛 컬럼 없음**: `execution_path` 컬럼은 V036 에서 DROP 했다([Rationale](#execution_path-배열-대신-노드-실행-순서-로그-v035--v036)).
 
-**SOP 에이전트의 실행 하위 테이블(계획)**: [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드는 실행에 딸린 테이블 둘을 더한다. 절차 추적 이벤트 `sop_trace_event` 는 [SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)가, 도구 호출 기록 `sop_tool_call` 은 [SOP 도구 실행기 — 호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)이 정한다. 둘 다 실행을 지우면 함께 지워진다. 컬럼과 인덱스는 소유 문서에만 둔다.
+**SOP 에이전트의 실행 하위 테이블**: [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드는 실행에 딸린 테이블 둘을 쓴다. 절차 추적 이벤트 `sop_trace_event` 는 [SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)가, 도구 호출 기록 `sop_tool_call` 은 [SOP 도구 실행기 — 호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)이 정한다. 둘 다 `execution_id` FK 가 CASCADE 라 실행을 지우면 함께 지워지고 따로 보존 기간을 두지 않는다([추적 저장 규칙](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)). 컬럼과 인덱스는 소유 문서에만 둔다.
 
 ## 테스트 데이터셋
 
@@ -147,6 +147,7 @@ etag: "sha256-7b60a315bc9f4baa09aebb6cb17f51920ad7bdf440c19df7eadc21d7612db8c3"
 - `codebase/backend/src/modules/node-executions/entities/node-execution.entity.ts` (노드 실행 엔티티)
 - `codebase/backend/src/modules/execution-engine/entities/execution-node-log.entity.ts` (노드 실행 순서 로그)
 - `codebase/backend/src/modules/workflow-test-datasets/entities/workflow-test-dataset.entity.ts` (테스트 데이터셋)
+- `codebase/backend/migrations/V160__sop_tool_call.sql` · `V161__sop_trace_event.sql` (SOP 에이전트의 실행 하위 테이블. 컬럼과 인덱스는 소유 문서가 정한다)
 
 ## Rationale
 
