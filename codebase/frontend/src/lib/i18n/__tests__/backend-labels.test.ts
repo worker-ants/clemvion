@@ -286,6 +286,15 @@ describe.runIf(hasBackend)("backend-labels parity (영문 SoT → ko 매핑)", (
   });
 });
 
+// SOP 에이전트 노드가 `output.error.code` 로 내는 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
+// 도구 실행기 코드(`SOP_TOOL_*`)는 error 포트 코드가 아니라 여기에 넣지 않는다.
+const SOP_NODE_ERROR_CODES = [
+  "SOP_BOOK_NOT_FOUND",
+  "SOP_BOOK_NOT_APPROVED",
+  "SOP_CONNECTION_MISSING",
+  "SOP_TURN_FAILED",
+];
+
 /**
  * i18n Principle 3-C 자동 가드 — 코드/동적 backend 메시지 localization parity.
  *
@@ -356,6 +365,8 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       // setupChannel(봇 토큰 회전) 실패 코드 (spec §5.4).
       "BOT_TOKEN_INVALID",
       "CHAT_CHANNEL_SETUP_FAILED",
+      // SOP 에이전트 노드의 error 포트 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
+      ...SOP_NODE_ERROR_CODES,
     ];
     const koKeys = new Set(Object.keys(ERROR_KO));
     const missing = LOCALIZED_ERROR_CODES.filter((c) => !koKeys.has(c));
@@ -587,5 +598,38 @@ describe("translateBackendError — 직접 단위 테스트", () => {
     const translated = translateBackendError("WORKSPACE_ID_REQUIRED", undefined, "ko", fallback);
     expect(translated).toBe(ERROR_KO["WORKSPACE_ID_REQUIRED"]);
     expect(translated).not.toBe(fallback);
+  });
+
+  it("(10) ko + SOP 에이전트 노드 에러 코드 넷 → 각 ERROR_KO 한국어 문구 반환 (영문 fallback 아님)", () => {
+    for (const code of SOP_NODE_ERROR_CODES) {
+      const fallback = `english fallback for ${code}`;
+      const translated = translateBackendError(code, undefined, "ko", fallback);
+      expect(translated, code).toBe(ERROR_KO[code]);
+      expect(translated, code).not.toBe(fallback);
+      expect(translated, code).toMatch(/[가-힣]/);
+      expect(translated, code).not.toContain("{{");
+    }
+  });
+
+  it("(11) en + SOP 에이전트 노드 에러 코드 → 영문 fallback 반환", () => {
+    for (const code of SOP_NODE_ERROR_CODES) {
+      const fallback = `english fallback for ${code}`;
+      expect(translateBackendError(code, undefined, "en", fallback), code).toBe(fallback);
+    }
+  });
+
+  it("(12) SOP_CONNECTION_MISSING 은 details 를 보간하지 않는 고정 문구예요", () => {
+    // ERROR_KO 의 보간 값은 백엔드가 `params` 로 보낸 것뿐이다(CLE-UI-I18N-BACKEND 규칙 5
+    // 「끼워 넣기 계약」). 이 코드에는 `details.service` · `details.cause` 만 있고 `params` 는
+    // 없어서 템플릿에 보간 자리를 두지 않는다. 누가 details 를 params 로 넘겨도 문구는 같다.
+    const template = ERROR_KO["SOP_CONNECTION_MISSING"];
+    expect(template).not.toMatch(/\{\{/);
+    const withDetails = translateBackendError(
+      "SOP_CONNECTION_MISSING",
+      { service: "cafe24", cause: "not_found" },
+      "ko",
+      "Connection for cafe24 is missing or unusable (not_found).",
+    );
+    expect(withDetails).toBe(template);
   });
 });
