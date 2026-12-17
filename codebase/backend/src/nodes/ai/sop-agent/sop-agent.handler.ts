@@ -301,8 +301,9 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           dryRun: state.dryRun === true,
           ...(options?.signal ? { signal: options.signal } : {}),
           principal,
-          // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다. identityOf 가 턴마다 새 사본을 만든다.
-          identity,
+          // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다. 펼친 객체로 넘겨 runner 맥락의
+          // `Record<string, unknown>` 타입에 맞춘다.
+          identity: identity ? { ...identity } : null,
           connections: check.connections,
           limits: {
             maxTransitionsPerTurn: settings.maxTransitionsPerTurn,
