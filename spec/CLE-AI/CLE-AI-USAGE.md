@@ -2,21 +2,21 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "82be2edac24ecc8fcea18595f5edff3d76a17d7e3ee249f8135a0a5eb1592b76"
-read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+content_hash: "635ff0f5eb371f28159550dc5f1b3524b2f2b4d7082200de2496d5e440056d9d"
+read_as: "approved"
+task: null
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "d7334da4505f3049ec2257a15abe7f8c6a495fd304065eeb474d1af16b47ce83"
-etag: "sha256-7574db8a4aa3e1bec07319b56f178e224c74b93a2c0150d99a782b71c6f1f84d"
+mirror_sha256: "13654d5032ba79797cf2ad14a569caf3033846becd552f711e17aa07edf6c65d"
+etag: "sha256-aba02ac746b9c0bd22cb1468fbe0f69d3827922a6ad79454b3dc31403d27727f"
 ---
-> 구현 상태: 구현됨 (SOP 대화 단위 LLM 비용 합산은 미구현) · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -226,7 +226,7 @@ Chat 계열(사용량 적재):
 | 에이전트 메모리 | 양쪽 참조 | 추출 processor chat(워크플로우 밖, 귀속 NULL)과 롤링 요약 압축 chat(노드에서 나온 호출, 귀속 채움)은 사용량을 쌓는다. 저장·회수 임베딩은 쌓지 않는다([에이전트 메모리](CLE-AI-MEMORY.md)) |
 | 실행 | 양쪽 참조 | AI 노드 호출 진입점. 노드 핸들러(AI 에이전트, 텍스트 분류기, 정보 추출기, SOP 에이전트)가 사용량 귀속으로 워크플로우·실행·노드 실행을 채운다. 첫 턴은 `ExecutionContext`, 재개 턴은 재구성 `state` 를 쓴다. SOP 에이전트는 매 턴 실행 맥락을 쓴다 |
 | 워크플로우 AI 어시스턴트 | 양쪽 참조 | 턴이 끝날 때 사용량을 메시지 행과 로그에 쌓고 `workflow_id` 를 채운다([워크플로우 AI 어시스턴트 스트리밍과 세션 API](../CLE-WF/CLE-WF-ASSIST-PROTO.md)) |
-| SOP 추적과 평가 | 하류 | 한 대화의 노드 실행 ID 를 모아 그 대화의 LLM 비용을 더한다(미구현, [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)) |
+| SOP 추적과 평가 | 하류 | 한 대화의 노드 실행 ID 를 모아 그 대화의 LLM 비용을 더한다. 리포트 명령 `report:sop-metrics` 가 계산한다([SOP 추적과 평가 「제품 지표」](../CLE-SOP/CLE-SOP-EVAL.md#제품-지표)) |
 | 통계 | 하류 | `llm_usage_log` 를 프로바이더·모델별, 일자별 SUM 으로 집계한다(`statistics.service.ts`). `workflowId` 필터는 노드와 어시스턴트 사용량을 잡는다([통계](../CLE-OBS/CLE-OBS-STATS.md)) |
 | 알림 규칙 | 하류 | `llm_cost` 규칙이 기간 안 `SUM(cost_usd)` 를 임계치와 비교한다(`alerts-evaluator.service.ts`). 워크플로우 범위 규칙은 노드 사용량을 반영하고 노드 밖 호출만 빠진다([알림](../CLE-OBS/CLE-OBS-NOTIFY.md)) |
 
