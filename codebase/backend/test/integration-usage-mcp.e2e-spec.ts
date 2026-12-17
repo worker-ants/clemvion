@@ -290,16 +290,28 @@ describe('Integration usage tracking — direct ∪ MCP ∪ SOP connection (e2e)
       { connections: { http: otherIntId } },
     );
 
+    // 노드 S5: 서로 다른 키가 같은 통합을 가리켜도 노드는 한 행으로만 나온다
+    const nodeMultiKey = await insertNode(
+      workflowId,
+      'sop_agent',
+      'ai',
+      'SOP (multi key)',
+      { connections: { http: intId, makeshop: intId } },
+    );
+    // 참고: sop_agent 스키마에는 `config.integrationId` 가 없어서 direct + connection 조합은 만들지 않는다.
+
     const usages = await getUsages(intId);
     const allNodes = usages.flatMap((w) => w.nodes);
     const byId = new Map(allNodes.map((n) => [n.id, n]));
 
+    expect(byId.get(nodeMultiKey)?.usageKind).toBe('connection');
+    expect(allNodes.filter((n) => n.id === nodeMultiKey)).toHaveLength(1);
     expect(byId.get(nodeHttp)?.usageKind).toBe('connection');
     expect(byId.get(nodeMakeshop)?.usageKind).toBe('connection');
     expect(byId.get(nodeMcpFirst)?.usageKind).toBe('mcp');
     expect(byId.has(nodeOtherType)).toBe(false);
     expect(byId.has(nodeUnrelated)).toBe(false);
-    expect(allNodes).toHaveLength(3);
+    expect(allNodes).toHaveLength(4);
   }, 30_000);
 
   it('H. blocks DELETE with 409 INTEGRATION_IN_USE when only an SOP agent connection reference exists (REQ-INTMGMT-017)', async () => {

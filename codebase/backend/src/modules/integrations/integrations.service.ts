@@ -538,6 +538,44 @@ export class IntegrationCredentialsUnreadableError extends BadRequestException {
   }
 }
 
+/** 사용처 조회의 direct 판정. WHERE 와 `usage_kind` CASE 가 같은 조각을 쓴다. */
+const USAGE_DIRECT_SQL = "n.config ->> 'integrationId' = :integrationId";
+/** 사용처 조회의 mcp 판정. WHERE 와 `usage_kind` CASE 가 같은 조각을 쓴다. */
+const USAGE_MCP_SQL = "n.config -> 'mcpServers' @> :mcpProbe::jsonb";
+
+/**
+ * SOP 에이전트 연결 참조(`config.connections.<키>`) 조건. 연결 참조 노드 유형에서만, 키마다 containment 로 찾는다.
+ * 파라미터 이름은 고정 키 목록(`CONNECTION_REF_KEYS`)에서만 만든다. 참고로 `usageKind` 의 `connection` 은 direct · mcp ·
+ * connection 세 값이고 노드 참조 종류(`NodeIntegrationRefKind`)와는 다른 집합이다.
+ */
+function buildConnectionRefCondition(id: string): Brackets {
+  return new Brackets((qb) => {
+    qb.where('n.type IN (:...connectionNodeTypes)', {
+      connectionNodeTypes: [...CONNECTION_REF_NODE_TYPES],
+    }).andWhere(
+      new Brackets((keyQb) => {
+        for (const key of CONNECTION_REF_KEYS) {
+          const param = `connectionProbe_${key}`;
+          keyQb.orWhere(`n.config @> :${param}::jsonb`, {
+            [param]: JSON.stringify(connectionRefContainment(key, id)),
+          });
+        }
+      }),
+    );
+  });
+}
+
+/** 사용처 조회 WHERE 의 참조 합집합: direct ∪ mcp ∪ 연결 참조. */
+function buildUsageRefCondition(id: string): Brackets {
+  return new Brackets((qb) => {
+    qb.where(USAGE_DIRECT_SQL, { integrationId: id })
+      .orWhere(USAGE_MCP_SQL, {
+        mcpProbe: JSON.stringify([{ integrationId: id }]),
+      })
+      .orWhere(buildConnectionRefCondition(id));
+  });
+}
+
 @Injectable()
 export class IntegrationsService {
   private readonly logger = new Logger(IntegrationsService.name);
@@ -1203,37 +1241,7 @@ export class IntegrationsService {
       .createQueryBuilder('n')
       .innerJoin(Workflow, 'w', 'w.id = n.workflow_id')
       .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere(
-        new Brackets((qb) => {
-          qb.where("n.config ->> 'integrationId' = :integrationId", {
-            integrationId: id,
-          })
-            .orWhere("n.config -> 'mcpServers' @> :mcpProbe::jsonb", {
-              mcpProbe: JSON.stringify([{ integrationId: id }]),
-            })
-            .orWhere(
-              new Brackets((connectionQb) => {
-                connectionQb
-                  .where('n.type IN (:...connectionNodeTypes)', {
-                    connectionNodeTypes: [...CONNECTION_REF_NODE_TYPES],
-                  })
-                  .andWhere(
-                    new Brackets((keyQb) => {
-                      for (const key of CONNECTION_REF_KEYS) {
-                        // 파라미터 이름은 고정 키 목록(`CONNECTION_REF_KEYS`)에서만 만든다.
-                        const param = `connectionProbe_${key}`;
-                        keyQb.orWhere(`n.config @> :${param}::jsonb`, {
-                          [param]: JSON.stringify(
-                            connectionRefContainment(key, id),
-                          ),
-                        });
-                      }
-                    }),
-                  );
-              }),
-            );
-        }),
-      )
+      .andWhere(buildUsageRefCondition(id))
       .select('n.id', 'node_id')
       .addSelect('n.label', 'node_label')
       .addSelect('n.type', 'node_type')
@@ -1242,8 +1250,8 @@ export class IntegrationsService {
       .addSelect('w.is_active', 'is_active')
       .addSelect('w.created_by', 'workflow_author_id')
       .addSelect(
-        "CASE WHEN n.config ->> 'integrationId' = :integrationId THEN 'direct'" +
-          " WHEN n.config -> 'mcpServers' @> :mcpProbe::jsonb THEN 'mcp'" +
+        `CASE WHEN ${USAGE_DIRECT_SQL} THEN 'direct'` +
+          ` WHEN ${USAGE_MCP_SQL} THEN 'mcp'` +
           " ELSE 'connection' END",
         'usage_kind',
       )

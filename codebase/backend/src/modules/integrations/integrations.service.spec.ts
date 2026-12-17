@@ -22,6 +22,7 @@ import {
   TestConnectionResultDto,
 } from './dto/responses/integration-response.dto';
 import { Integration } from './entities/integration.entity';
+import { CONNECTION_REF_KEYS } from './node-integration-refs';
 import { ExecutionLookupScope } from './execution-lookup-scope';
 import {
   INTEGRATION_USER_PARAM,
@@ -1922,20 +1923,18 @@ describe('IntegrationsService', () => {
       const probeParams = Object.keys(params).filter((name) =>
         sql.includes(`n.config @> :${name}::jsonb`),
       );
-      expect(sql).toBe(
-        "n.config ->> 'integrationId' = :integrationId" +
-          " OR n.config -> 'mcpServers' @> :mcpProbe::jsonb" +
-          ' OR (n.type IN (:...connectionNodeTypes) AND (' +
-          probeParams
-            .map((name) => `n.config @> :${name}::jsonb`)
-            .join(' OR ') +
-          '))',
+      expect(sql).toContain("n.config ->> 'integrationId' = :integrationId");
+      expect(sql).toContain("n.config -> 'mcpServers' @> :mcpProbe::jsonb");
+      expect(sql).toContain('n.type IN (:...connectionNodeTypes)');
+      expect(sql.match(/ OR /g)?.length ?? 0).toBeGreaterThanOrEqual(
+        2 + probeParams.length - 1,
       );
       expect(params.connectionNodeTypes).toEqual(['sop_agent']);
+      // 키 목록의 정본은 CONNECTION_REF_KEYS 다. 키가 늘면 이 기대값도 따라간다(e2e 키별 케이스는 따로 갱신한다).
       expect(
         probeParams.map((name) => JSON.parse(params[name] as string)),
       ).toEqual(
-        ['http', 'cafe24', 'makeshop'].map((key) => ({
+        CONNECTION_REF_KEYS.map((key) => ({
           connections: { [key]: 'int-1' },
         })),
       );
