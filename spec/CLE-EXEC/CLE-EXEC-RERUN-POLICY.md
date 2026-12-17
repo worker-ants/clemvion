@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-POLICY"
 title: "재실행 — 정책"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "b2e795e011739cbd23d063fc5b13b1bbbcc95b0e85777869a37a5fb83a74ff3b"
+content_hash: "14d7f4cc050fcad92b1fd800a731e01fb78e85950714c744b2f618d996766692"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-GXGSNX"
 source_paths: []
-mirror_sha256: "4e4da1fb3ec367a9d7ac7ccc31da7d49284658e3d22fe8805868a2cba56cb045"
-etag: "sha256-3cab45fc8244f4294e7a72149cd9b2fec2091fe902742cfe178c253263b6931f"
+mirror_sha256: "ad53971e133e98c524fea39b8b8780efb2cff2296f322dac5e10dcd1de53f296"
+etag: "sha256-ce58c407b1c046bf32df6d19abc009f8c6e220f3adae5605c57e6a779ac22bca"
 ---
 ## 개요
 
@@ -41,7 +41,7 @@ dry-run 을 끈 일반 재실행은 외부 호출을 그대로 다시 일으킨�
 
 - 원본 실행의 입력 데이터를 폼에 미리 채워 보여 준다. 폼은 수동 트리거 노드의 `parameters` 스키마로 만든다. 검증은 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) 의 트리거 입력 파라미터 처리(`resolveTriggerParameters`)를 그대로 쓴다.
 - 사용자는 필드를 고쳐 다른 입력으로 재실행할 수 있다.
-- 모달 위쪽의 **"원본 입력 그대로 사용"** 토글(기본 꺼짐, 편집 가능 상태)을 켜면 폼이 읽기 전용이 되고 "재실행" 버튼 한 번으로 끝난다.
+- 모달 위쪽의 **"원본 입력 그대로 사용"** 토글(기본 꺼짐, 편집 가능 상태)을 켜면 폼이 읽기 전용이 되고 "재실행" 버튼 한 번으로 끝난다. 이때도 원본 입력의 최상위 `identity` 는 옮기지 않는다([고객 식별을 이어받지 않는다](#고객-식별을-이어받지-않는다)).
 
 **예외: 마스킹된 값은 미리 채우지 않는다.** 원본 값이 응답 마스킹 마커면 그 필드는 비워 두고 다시 입력받으며 채워지기 전까지 제출을 막는다. 토글을 켠 경로는 서버가 원본을 직접 읽으므로 영향이 없다. 자세한 규칙은 [마스킹된 입력 처리](CLE-EXEC-RERUN-UI.md#마스킹된-입력-처리) 에 있다.
 
@@ -128,6 +128,16 @@ G2 는 사용자가 "AI 에게 재실행 권한 부여" 를 명시적으로 켜�
 
 재실행은 **트리거를 다시 발사하지 않는다.** 원본 실행이 웹훅으로 시작됐어도 재실행은 웹훅 발사 없이 수동 경로로 진행한다. 새 실행 행은 `executed_by = <재실행 호출자>`, `trigger_id = NULL` 로 채워진다([실행 컨텍스트](CLE-EXEC-CONTEXT.md) 의 수동 경로와 같다). 실행 출처 분류([실행 내역](CLE-EXEC-HISTORY.md))는 이 실행을 `manual` 로 표시하고 체인 배지가 함께 보여 출처가 재실행임을 따로 알린다.
 
+### 고객 식별을 이어받지 않는다
+
+재실행은 원본 실행 입력의 최상위 `identity`([웹채팅 고객 식별 「트리거 출력 identity」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity))를 새 실행 입력에 옮기지 않는다. "원본 입력 그대로 사용" 토글을 켠 경로는 원본 입력을 복사한 뒤 이 키를 지운다. 토글을 끈 경로는 수동 실행 입력(`{ parameters }`)을 새로 만들므로 처음부터 이 키가 없다.
+
+- 원본이 웹채팅 인스턴스로 시작한 실행이어도 지운다. 재실행한 실행에는 검증된 고객이 없다. 수동 트리거 노드는 `output.identity` 를 싣지 않고 `$trigger.identity` 도 없다. SOP 에이전트 노드는 principal 없이 턴을 처리한다([SOP 에이전트 노드 「고객 식별」](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)).
+- 원본이 웹채팅이 아닌 경로로 시작한 실행이어도 지운다. 서브 워크플로우 입력 매핑의 `identity` 키가 저장 입력에 남은 예전 자식 실행([워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별))을 재실행해도 그 값은 새 실행에 들어가지 않는다.
+- 입력의 다른 키(`body` · `headers` · `parameters` 등)는 그대로 옮긴다. 검증된 고객으로 다시 돌리려면 고객이 위젯에서 새 대화를 시작해야 한다.
+
+근거는 [Rationale](#재실행은-원본의-고객-식별을-옮기지-않는다) 에 있다.
+
 ## 향후 확장
 
 이 문서 범위 밖이다. 별도 계획으로 추적한다.
@@ -145,7 +155,7 @@ C3(single-node debug, 단일 노드만 실행)는 2026-06-15 에 재실행 체�
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/executions/executions.service.ts` (reRun 의 재실행 권한 판정)
+- `codebase/backend/src/modules/executions/executions.service.ts` (reRun 의 재실행 권한 판정, 재실행 입력의 `identity` 제거)
 
 ## Rationale
 
@@ -196,3 +206,14 @@ AI 어시스턴트의 읽기 전용 정책([AI 어시스턴트 도구](../CLE-WF
 결정일: 2026-11-20
 
 dry-run 은 2026-11-19 부터 읽기로 판정한 호출을 실제로 실행한다. 그래서 RR-PL-01 2단계의 서술을 [부수효과 판정](CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)에 맞췄다(NERV Task `CLE-T-M6W7RE`).
+
+### 재실행은 원본의 고객 식별을 옮기지 않는다
+
+결정일: 2026-12-18
+
+원본 입력의 `identity` 는 웹채팅 시작 요청의 서명을 그때 검증한 결과다. 재실행은 그 서명을 다시 받지 않는다. 그대로 옮기면 서명 허용 시간(24시간)이 지난 뒤에도 옛 고객 principal 로 SOP 소유자 도구를 다시 부를 수 있다. 웹훅으로 시작한 실행은 `executed_by` 가 NULL 이라 편집자 이상이면 누구나 재실행할 수 있다([RR-PL-06](#rr-pl-06-권한-f)). 그 고객과 상관없는 사람이 고객 권한으로 흐름을 다시 돌리게 된다. 재실행한 SOP 턴이 비회원으로 돌아도 디버그 · 재현에서 잃는 것은 작다고 봤다. 그래서 "원본 입력 그대로 사용"(`useOriginalInput=true`)도 이 키 하나는 옮기지 않는다. 2026-12-18 에 사람이 이 안을 골랐다.
+
+기각한 대안:
+
+- 남기되 원본 서명 시각으로 만료를 다시 확인한다: 웹채팅으로 시작하지 않은 실행(입력 매핑으로 `identity` 가 들어간 자식 실행 등)을 어떻게 다룰지 따로 정해야 한다. 실행 입력에 남은 원래 서명 시각도 믿어야 한다. 만료 전의 재실행은 여전히 다른 사람이 고객 권한을 쓰게 한다.
+- 지금처럼 복사하고 문서에 적는다: 오래된 고객 principal 로 소유자 도구를 다시 부르는 위험이 그대로 남는다.

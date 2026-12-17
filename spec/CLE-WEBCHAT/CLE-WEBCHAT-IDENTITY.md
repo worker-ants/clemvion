@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "b5bd9113173544fcde5eb22915edde3f2c92ed8ae9f0fcb087efe1dceac88ecc"
+content_hash: "1a40bbfaefadd85bb8cb15e555c4e62a496ac5de3d3af78d2257919e28e51b9d"
 read_as: "approved_fallback"
-task: "CLE-T-WG54QQ"
+task: "CLE-T-GXGSNX"
 source_paths: []
-mirror_sha256: "5b643447552b2b66c94f53f66af8ee91d3912f354b3e0d68ea89dba92b6e3142"
-etag: "sha256-00fe298bbbf5709c3d93540c0c2c3d412aebd99fa0e513c44ee3be1f94eca75b"
+mirror_sha256: "8c7039eb8e8b0c99e992b9d1c4a0d811ad379f5c662dac35e14a14e8b8bcd5b9"
+etag: "sha256-e0d5857e979dd2242e2a836dff9834704b7b61aa57d967a234f7d4028155e9c1"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 
@@ -22,9 +22,7 @@ etag: "sha256-00fe298bbbf5709c3d93540c0c2c3d412aebd99fa0e513c44ee3be1f94eca75b"
 
 이 문서는 [웹채팅](CLE-WEBCHAT.md) 영역의 기능 문서로 호스트 사이트가 로그인한 회원을 위젯에 알리는 고객 식별(identity)을 정한다. 호스트 서버가 회원 ID 와 발급 시각에 서명하고 clemvion 서버가 대화를 시작할 때 그 서명을 검증한다. 결과는 트리거 출력 `identity` 로 워크플로우에 들어간다. [SOP 에이전트](../CLE-SOP/CLE-SOP.md)는 이 값으로 고객 본인의 주문 같은 데이터를 다룰지 정한다.
 
-위젯은 웹훅 인증 없이 `profile` 을 실어 대화를 시작한다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md#공개-웹훅)). `profile` 은 브라우저에서 넘기는 값이라 방문자 누구나 바꿀 수 있다. `profile.memberId` 를 남의 회원 ID 로 바꿔 보내도 워크플로우는 알아채지 못한다. 고객 식별은 고객 식별 시크릿을 아는 서버만 만들 수 있는 서명으로 회원 ID 를 보증한다.
-
-고객 식별 시크릿의 발급 · 교체 · 보관, 콘솔 화면, 호스트 서버 예시 코드와 설치 안내는 [하위 문서](#하위-문서)가 정한다.
+위젯은 웹훅 인증 없이 `profile` 을 실어 대화를 시작한다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md#공개-웹훅)). `profile` 은 브라우저에서 넘기는 값이라 방문자 누구나 바꿀 수 있다. 고객 식별은 고객 식별 시크릿을 아는 서버만 만들 수 있는 서명으로 회원 ID 를 보증한다.
 
 범위 밖:
 
@@ -60,7 +58,7 @@ sequenceDiagram
   W->>API: 이후 턴은 실행 토큰만 쓴다
 ```
 
-호스트 서버는 로그인한 회원이 보는 페이지를 그릴 때 서명을 만든다. 호스트 페이지는 그 값을 부팅 설정 `identity` 로 위젯에 넘긴다([웹채팅 SDK](CLE-WEBCHAT-SDK.md#부팅-설정-스키마)). 위젯은 대화를 시작할 때 `profile` 과 함께 `identity` 를 보낸다. 서버는 인스턴스 모드에 따라 검증하고 결과를 실행 입력에 묶는다.
+호스트 서버는 로그인한 회원이 보는 페이지를 그릴 때 서명을 만든다. 호스트 페이지는 그 값을 부팅 설정 `identity` 로 위젯에 넘긴다([웹채팅 SDK](CLE-WEBCHAT-SDK.md#부팅-설정-스키마)).
 
 Cafe24 쇼핑몰에서는 설치된 서드파티 Cafe24 앱의 서버가 호스트 서버 자리에서 서명한다([플랫폼 회원 확인](#플랫폼-회원-확인)).
 
@@ -125,7 +123,7 @@ Cafe24 쇼핑몰에서는 설치된 서드파티 Cafe24 앱의 서버가 호스�
 
 | 모드 | 처리 | 응답 |
 |---|---|---|
-| `optional` | 익명으로 실행을 시작하고 입력 `identity` 에 사유를 남긴다 | `202`(지금과 같다) |
+| `optional` | 익명으로 실행을 시작하고 입력 `identity` 에 사유를 남긴다 | `202` |
 | `required` | 실행을 만들지 않는다 | `401 WEBCHAT_IDENTITY_INVALID`, `details.reason` 에 사유 |
 
 - 따로 세는 실패 횟수 한도는 없다. 시작 한도가 실패한 시도에도 걸린다.
@@ -156,7 +154,7 @@ interface TriggerIdentity {
 - `identity.method` 는 검증 방식이다. 같은 입력의 최상위 `method`(웹훅 요청의 HTTP 메서드)와 이름만 같다. 채팅 채널 어댑터의 `SetupResult.identity`(봇 계정 정보)와도 다른 값이다.
 - 트리거 노드는 이 값을 출력 `identity` 로 내보낸다([수동 트리거 노드](../CLE-NODE-TRIG/CLE-NODE-MANUAL.md)). 표현식에서는 `$trigger.identity` 로 읽는다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md)).
 - 요청 페이로드로 덮어쓸 수 없다. `body.identity` 는 저장 전에 지운다. `profile` 안에 같은 이름의 키가 있어도 `profile` 의 값으로 남을 뿐이다.
-- 웹채팅이 아닌 경로(인증 웹훅 · 스케줄 · 채팅 채널 · 수동 실행)로 시작한 실행에는 `identity` 가 없다. 서브 워크플로우 안의 노드는 동기 호출이어도 바깥 실행의 `identity` 를 보지 않는다([고객 식별](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)). 하류는 이때 검증된 고객이 없는 것으로 본다.
+- 웹채팅이 아닌 경로(인증 웹훅 · 스케줄 · 채팅 채널 · 수동 실행 · [재실행](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다))로 시작한 실행에는 `identity` 가 없다. 서브 워크플로우 안의 노드는 동기 호출이어도 바깥 실행의 `identity` 를 보지 않는다([고객 식별](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)). 하류는 이때 검증된 고객이 없는 것으로 본다.
 - 권한 판단(소유권 확인, 본인만 할 수 있는 조회 · 변경)에는 `verified` 가 `true` 인 `userId` 만 쓴다. `profile` 의 값은 어떤 것도 권한 판단에 쓰지 않는다. 권한 판단에 `source` 를 쓰는 곳은 SOP 도구 실행기다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 실행 입력을 직접 읽지 않고 엔진이 이 값으로 만든 principal 만 권한 판단에 쓴다. 이 값은 추적에만 싣는다([턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)). 소유자 대조는 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 한다.
 
@@ -205,7 +203,7 @@ interface TriggerIdentity {
 - `codebase/backend/src/modules/hooks/`: `webchat-identity.service.ts`(서명 · 사유 판정 · `source`), `hooks.service.ts`(`verifyWebChatIdentity`), `embed-config.service.ts`(`identityRequired`)
 - `codebase/backend/src/nodes/core/trigger-identity.ts`(입력 `identity` 타입)
 - `codebase/backend/src/modules/execution-engine/`: `expression/trigger-data.util.ts` · `expression/expression-resolver.service.ts`(`$trigger.identity`), `utils/sub-workflow-identity.ts`(서브 워크플로우 안의 `identity` 제거)
-- `codebase/backend/src/modules/workflows/workflows.controller.ts`(수동 실행 입력의 `identity` 제거)
+- `codebase/backend/src/modules/`: `workflows/workflows.controller.ts`(수동 실행 입력의 `identity` 제거), `executions/executions.service.ts`(재실행 입력의 `identity` 제거)
 - `codebase/channel-web-chat/src/lib/`: `eia-client.ts`(시작 본문 · `isIdentityInvalidError`), `session-store.ts`(위젯 세션 `userId`), `widget-state.ts`(`blocked` 사유 · `IDENTITY_CHANGED`)
 - `codebase/channel-web-chat/src/widget/`: `use-eia-session.ts`(회원 비교 · 차단), `eia-session-helpers.ts`(`checkEmbed`), `use-widget.ts`(부팅 출처), `host-bridge.ts`
 - `codebase/packages/web-chat-sdk/src/types.ts`(`BootIdentity`)
@@ -236,7 +234,7 @@ interface TriggerIdentity {
 - REQ-WCIDENT-022 IF 모드가 `required` 이고 검증에 실패하면 THE SYSTEM SHALL 실행을 만들지 않고 `401 WEBCHAT_IDENTITY_INVALID` 와 `details.reason` 으로 응답한다.
 - REQ-WCIDENT-023 WHEN 웹채팅 시작 요청을 실행 입력으로 저장하면 THE SYSTEM SHALL 모드와 검증 결과에 상관없이 `body.identity` 를 지운 뒤 저장한다.
 - REQ-WCIDENT-024 WHEN 검증에 실패하면 THE SYSTEM SHALL 트리거 ID 와 사유를 로그로 남기고 서명 값 · 시크릿 · `userId` 는 남기지 않는다.
-- REQ-WCIDENT-025 WHEN 실행 입력을 만들면 THE SYSTEM SHALL 최상위 `identity` 를 웹채팅 시작 검증의 결과로만 채우고 요청 페이로드 · `profile` · 다른 실행 생성 경로의 값으로 채우지 않는다.
+- REQ-WCIDENT-025 WHEN 실행 입력을 만들면 THE SYSTEM SHALL 최상위 `identity` 를 웹채팅 시작 검증의 결과로만 채우고 요청 페이로드 · `profile` · 재실행을 비롯한 다른 실행 생성 경로의 값으로 채우지 않는다.
 - REQ-WCIDENT-026 WHEN 시작한 실행의 턴이나 새로고침 복원이 이어지면 THE SYSTEM SHALL 서명을 다시 검증하지 않고 시작 때의 `identity` 를 실행이 끝날 때까지 유지한다.
 - REQ-WCIDENT-027 WHEN 하류가 고객 본인만 할 수 있는 조회 · 변경을 허락할지 판단하면 THE SYSTEM SHALL `identity.verified` 가 `true` 인 `identity.userId` 만 쓰고 `profile` 값은 쓰지 않는다.
 - REQ-WCIDENT-028 WHEN 위젯이 대화를 시작하면 THE SYSTEM SHALL 부팅 설정의 마지막 `identity` 를 시작 요청 본문에 `profile` 과 함께 싣고 다른 요청에는 싣지 않는다.
@@ -330,6 +328,12 @@ HMAC-SHA256 서명은 추측으로 맞힐 수 없다. 한도는 서버 비용을
 결정일: 2026-12-03
 
 웹훅 인증은 모든 실패를 `401 AUTH_FAILED` 하나로 답한다. 위젯은 `WEBCHAT_IDENTITY_INVALID` 로 차단할 실패와 다른 시작 실패를 가른다. 필수 모드에서는 실행이 남지 않아 호스트 개발자가 원인을 볼 곳이 응답뿐이다. 사유는 형식 · 서명 · 시각 가운데 무엇이 틀렸는지만 알리고 시크릿은 드러내지 않는다. `AUTH_FAILED` 를 그대로 쓰는 안은 위젯이 다른 401 과 구분하지 못해 기각했다.
+
+### 재실행은 고객 식별을 옮기지 않는다
+
+결정일: 2026-12-18
+
+재실행은 서명을 다시 받지 않는다. 옮기면 허용 시간이 지난 고객으로 소유자 도구를 부를 수 있다. 근거와 기각한 대안(서명 시각으로 다시 확인 · 그대로 복사)은 [재실행 — 정책](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#재실행은-원본의-고객-식별을-옮기지-않는다)에 있다.
 
 ### 임베드 설정에 필수 여부를 싣는다
 

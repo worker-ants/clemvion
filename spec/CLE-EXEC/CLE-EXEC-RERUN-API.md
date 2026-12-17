@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-API"
 title: "재실행 — API 와 데이터 모델"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "2beb7514bf97689985ebc73756c8fc3df49639b01a07f83407049ce223e2df04"
+content_hash: "4a2ad6e8f99c8b39246213b6e30d8f8e38385ccb15da8e72aa4c0b7e0049be34"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-GXGSNX"
 source_paths: []
-mirror_sha256: "72750789022ab040f6ad4f7cada6ea7cee30af9f234b60fa9404f6f14ba03afc"
-etag: "sha256-2bc1b8dbcaf564f5cdf421f297bee1c71b2af94192ed7f8dcb20196a3b3590f3"
+mirror_sha256: "1cb341f5896d02bcd098acea363023a96f8c8a80a3d1bf492c4d2078b7772aa2"
+etag: "sha256-d26ec25782427769ab63a92da588afbcffb966535f969472dc2d529f38725be6"
 ---
 ## 개요
 
@@ -47,6 +47,8 @@ API 는 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 의 응답 봉투와 [에�
   dryRun?: boolean;
 }
 ```
+
+`useOriginalInput` 이 `true` 여도 원본 입력의 최상위 `identity` 는 새 실행 입력에 옮기지 않는다([재실행 — 정책](CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다)).
 
 화면은 토글 상태로 `useOriginalInput` 을 **늘 명시해서 보낸다.** 그래서 API 기본값 `true` 는 필드를 빼고 API 를 직접 부르는 호출자를 위한 안전한 기본값일 뿐이고 UI 기본값(꺼짐, `false`)과 모순되지 않는다.
 

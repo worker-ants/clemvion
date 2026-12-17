@@ -2,21 +2,21 @@
 id: "CLE-NODE-MANUAL"
 title: "수동 트리거 노드"
 type: "feature"
-version: 3
-status: "superseded"
+version: 6
+status: "approved"
 requirements: ["REQ-MANUAL-001", "REQ-MANUAL-002", "REQ-MANUAL-003", "REQ-MANUAL-004", "REQ-MANUAL-005", "REQ-MANUAL-006", "REQ-MANUAL-007", "REQ-MANUAL-008", "REQ-MANUAL-009", "REQ-MANUAL-010", "REQ-MANUAL-011", "REQ-MANUAL-012", "REQ-MANUAL-013", "REQ-MANUAL-014", "REQ-MANUAL-015", "REQ-MANUAL-016", "REQ-MANUAL-017", "REQ-MANUAL-018", "REQ-MANUAL-019", "REQ-MANUAL-020", "REQ-MANUAL-021", "REQ-MANUAL-022", "REQ-MANUAL-023", "REQ-MANUAL-024", "REQ-MANUAL-025", "REQ-MANUAL-026"]
-basis_superseded: true
+basis_superseded: false
 parent: "CLE-NODE-TRIG"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-TRIG"]
 area: "CLE-NODE-TRIG"
-content_hash: "21465bf6b1ca193d45a2c75395f978fe7983bb849589b3eac157a825163463a4"
-read_as: "task_basis"
-task: "CLE-T-XJ5EDG"
+content_hash: "8751081b6b85ec726a9d95ee0944981a4afa70610d81308e94ddf8179ce33f26"
+read_as: "approved_fallback"
+task: "CLE-T-GXGSNX"
 source_paths: ["spec/4-nodes/7-trigger/1-manual-trigger.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3eda7ea4207504fce26b9a57bb050ffba70f3eac990b6e501d724b32e357fe9d"
-etag: "sha256-2df0a3ce3809003c1726d2a482185f8757aca24182490c8168114fcd9030fc69"
+mirror_sha256: "f3bedf19fb2ae1d0c5b3698e3120c12985e2a6ed54a57a92d666cc2c008cfb9a"
+etag: "sha256-4a78486cf536d60d206d647b4482e1b4016a7d743dc1bf0ed0c79cd6cf9c9c75"
 ---
-> 구현 상태: 부분 구현(설정 요약 · 웹채팅 `identity` 출력은 미구현) · 원문: `spec/4-nodes/7-trigger/1-manual-trigger.md`, `spec/4-nodes/_product-overview.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현(설정 요약은 미구현) · 원문: `spec/4-nodes/7-trigger/1-manual-trigger.md`, `spec/4-nodes/_product-overview.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-2df0a3ce3809003c1726d2a482185f8757aca24182490c8168114fcd9030fc69"
 - REQ-MANUAL-023 WHILE 웹훅·스케줄 진입 경로인 동안 THE SYSTEM SHALL 마스킹 표시 재제출 검사를 하지 않는다.
 - REQ-MANUAL-024 WHEN 파라미터 검증 실패로 400 을 응답하면 THE SYSTEM SHALL `{ error: { code, message, requestId, details } }` 에러 응답 봉투로 보내고 내부 사유를 `details[]` 의 `UPPER_SNAKE_CASE` 필드 코드로 바꿔 싣는다.
 - REQ-MANUAL-025 WHEN 캔버스에 수동 트리거 노드를 그리면 THE SYSTEM SHALL 파라미터 개수를 `Parameters: N` 또는 `(none)` 으로 요약해 보인다. (미구현)
-- REQ-MANUAL-026 WHEN 웹훅 진입 입력에 최상위 `identity` 가 있으면 THE SYSTEM SHALL 그 값을 바꾸지 않고 `output.identity` 로 싣고 수동 · 스케줄 · 수동 재실행 경로에서는 `output.identity` 를 싣지 않는다. (미구현)
+- REQ-MANUAL-026 WHEN 웹훅 진입 입력에 최상위 `identity` 가 있으면 THE SYSTEM SHALL 그 값을 바꾸지 않고 `output.identity` 로 싣고 수동 · 스케줄 · 수동 재실행 경로에서는 `output.identity` 를 싣지 않는다.
 
 ## 설정
 
@@ -113,9 +113,9 @@ flowchart TD
 
 1. 어댑터 단계에서 미리 해석한다. 엔진의 진입 어댑터(`resolveTriggerParameters`)가 경로별 원시 값을 `config.parameters` 스키마로 검증하고, 기본값을 적용하고, 타입을 강제로 바꿔 `input.parameters` 로 넘긴다. 필수 값이 빠지면 이 단계에서 400 또는 경로별 처리로 끝난다([검증과 에러](#검증과-에러)). 어댑터는 `input.__triggerSource` 마커도 함께 넣는다.
 2. 핸들러에 들어온다. `input.parameters` 가 객체면 그대로 쓰고, 아니면 `{}` 로 대체한다.
-3. 설정을 다시 싣는다. `context.rawConfig?.parameters ?? []` 를 `config.parameters` 에 싣는다. `defaultValue` 의 `{{ }}` 템플릿은 그대로 둔다([노드 출력 규약 Principle 7](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-7-설정-에코-원칙)).
+3. 설정을 다시 싣는다. `context.rawConfig?.parameters ?? []` 를 `config.parameters` 에 싣는다. `defaultValue` 의 `{{ }}` 템플릿은 그대로 둔다([노드 출력 규약 Principle 7](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#principle-7-설정-에코-원칙)).
 4. 진입 경로를 정한다. `input.__triggerSource` 마커를 먼저 쓴다. 마커가 없으면 `body`·`headers`·`query`·`method` 가운데 하나라도 있을 때 `webhook`, 아니면 `manual` 로 정한다.
-5. 출력 값을 만든다. `output.parameters = resolvedParameters` 다. 웹훅 경로일 때만 `output.request: { method, headers, query, body }` 로 전송 정보를 묶어 싣는다. 웹훅 경로의 입력에 최상위 `identity` 가 있으면 `output.identity` 로 그대로 싣는다. 수동·스케줄 경로에서는 `output.request` 와 `output.identity` 를 빼고, 마커(`__triggerSource`)가 출력으로 새지 않도록 지운다.
+5. 출력 값을 만든다. `output.parameters = resolvedParameters` 다. 웹훅 경로일 때만 `output.request: { method, headers, query, body }` 로 전송 정보를 묶어 싣는다. 웹훅 경로의 입력에 최상위 `identity` 가 정한 모양으로 있으면 값을 바꾸지 않고 `output.identity` 로 싣는다. 모양이 다르거나 서브 워크플로우 안(`recursionDepth` 1 이상)이면 싣지 않는다. 수동·스케줄 경로에서는 `output.request` 와 `output.identity` 를 빼고, 마커(`__triggerSource`)가 출력으로 새지 않도록 지운다.
 6. `meta.source: 'manual' | 'webhook' | 'schedule'` 을 채운다([노드 출력 규약 Principle 2](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-2-실행-메트릭에는-관측-값만-둔다)). `port`·`status` 는 비워 둔다. 엔진이 기본 포트 `out` 으로 보낸다.
 
 ## 출력 구조
@@ -205,7 +205,7 @@ flowchart TD
       "query":   {},
       "body":    { "profile": { "name": "홍길동" } }
     },
-    "identity": { "userId": "10293", "verified": true, "method": "hmac" }
+    "identity": { "userId": "10293", "verified": true, "method": "hmac", "source": null }
   },
   "meta": { "source": "webhook" }
 }
@@ -213,10 +213,11 @@ flowchart TD
 
 | 필드 | 타입 | 출처 | 설명 |
 | --- | --- | --- | --- |
-| `output.identity` | object | 런타임, 웹채팅 시작 검증 | 웹채팅 인스턴스로 시작한 실행에만 있다. 인증 웹훅 · 수동 · 스케줄 · 수동 재실행 경로에는 없다. |
+| `output.identity` | object | 런타임, 웹채팅 시작 검증 | 웹채팅 인스턴스로 시작한 실행에만 있다. 고객 식별 모드와 관계없이 있고, 모드가 `off` 면 사유 `disabled` 인 미검증 값이다. 인증 웹훅 · 공개 웹훅 · 수동 · 스케줄 · 재실행 경로와 서브 워크플로우 안에는 없다. 원래 입력 재실행도 `identity` 를 지운 입력으로 돈다([재실행 — 정책](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다)). |
 | `output.identity.userId` | string / null | 런타임, 웹채팅 시작 검증 | 서명으로 검증한 회원 ID. `verified` 가 `true` 일 때만 값이 있다. |
 | `output.identity.verified` | boolean | 런타임, 웹채팅 시작 검증 | 서명 검증에 성공했는지. |
-| `output.identity.method` | `'hmac'` / null | 런타임, 웹채팅 시작 검증 | 검증 방식. 검증하지 않았거나 실패했으면 null 이다. |
+| `output.identity.method` | `'hmac'` / null | 런타임, 웹채팅 시작 검증 | 검증 방식. 검증하지 않았거나 실패했으면 null 이다. HTTP 메서드(`output.request.method`)와 이름만 같다. |
+| `output.identity.source` | `{ service: 'cafe24', mallId }` / null | 런타임, 웹채팅 시작 검증 | 회원 ID 출처. 검증에 성공했고 인스턴스에 회원 ID 출처가 있을 때만 값이 있고 그 밖에는 null 이다. 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)에 있다. |
 | `output.identity.reason` | string | 런타임, 웹채팅 시작 검증 | `verified` 가 `false` 일 때만 있다. 사유 목록은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)에 있다. |
 
 - `$node["Manual Trigger"].output.identity.userId` → `"10293"`
@@ -226,7 +227,7 @@ flowchart TD
 
 ## 검증과 에러
 
-수동 트리거 노드 핸들러에는 런타임 에러 포트가 없다. 모든 검증 실패는 핸들러에 들어오기 전, 어댑터나 설정 검증의 사전 검증 단계에서 처리한다([노드 출력 규약 Principle 3](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-3-에러-계약)).
+수동 트리거 노드 핸들러에는 런타임 에러 포트가 없다. 모든 검증 실패는 핸들러에 들어오기 전, 어댑터나 설정 검증의 사전 검증 단계에서 처리한다([노드 출력 규약 Principle 3](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#principle-3-에러-계약)).
 
 ### 검증 사유 코드
 
@@ -288,10 +289,15 @@ flowchart TD
 | --- | --- | --- |
 | 수동 트리거 노드 | 파라미터 개수 | `Parameters: 2` 또는 `(none)` |
 
+## 미결 사항
+
+- **서브 워크플로우**: 이어받을지는 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)의 미결 사항이다. 정하기 전까지 싣지 않는다.
+
 ## 구현 위치
 
-- `codebase/backend/src/nodes/trigger/manual-trigger/manual-trigger.handler.ts`: 핸들러
+- `codebase/backend/src/nodes/trigger/manual-trigger/manual-trigger.handler.ts`: 핸들러(`output.identity` 포함)
 - `codebase/backend/src/nodes/trigger/manual-trigger/manual-trigger.schema.ts`: 설정 스키마, 메타데이터
+- `codebase/backend/src/nodes/core/trigger-identity.ts`: `identity` 모양 확인(`isTriggerIdentity`)
 - `codebase/backend/src/modules/execution-engine/utils/resolve-trigger-parameters.ts`: 파라미터 해석과 사유 코드
 - `codebase/backend/src/modules/execution-engine/utils/reject-masked-resubmission.ts`: 마스킹 표시 재제출 거부 wrapper
 - `codebase/backend/src/modules/workflows/workflows.service.ts`: 저장할 때의 스키마 검증
@@ -341,7 +347,15 @@ flowchart TD
 
 결정일: 2026-12-03
 
-`output.request` 는 호출자가 보낸 전송 정보를 그대로 묶은 값이다. `identity` 는 호출자가 보낸 값이 아니라 서버가 서명을 검증해 만든 결과다. 같은 묶음에 두면 작성자가 요청 페이로드처럼 다루기 쉽고 `body.profile` 과 같은 신뢰 수준으로 보인다. 그래서 `output.identity` 로 따로 둔다. 수동 재실행은 새 실행 생성 경로라서 원래 실행의 `identity` 를 이어받지 않는다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)의 「다른 실행 생성 경로의 값으로 채우지 않는다」).
+`output.request` 는 호출자가 보낸 전송 정보를 그대로 묶은 값이다. `identity` 는 호출자가 보낸 값이 아니라 서버가 서명을 검증해 만든 결과다. 같은 묶음에 두면 작성자가 요청 페이로드처럼 다루기 쉽고 `body.profile` 과 같은 신뢰 수준으로 보인다. 그래서 `output.identity` 로 따로 둔다. 수동 재실행은 새 실행 생성 경로라서 원래 실행의 `identity` 를 이어받지 않는다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)).
 
 - 기각: `output.request.identity`. 위 이유로 받지 않는다.
 - 기각: `output.parameters.identity`. 사용자가 정의한 파라미터 이름과 겹칠 수 있고 파라미터 스키마로 해석한 값처럼 보인다.
+
+### `output.identity` 는 `$trigger.identity` 와 같은 기준으로 고른다
+
+결정일: 2026-12-17
+
+`output.identity` 와 `$trigger.identity` 는 같은 실행 입력 `identity` 에서 나온다. 기준이 다르면 한쪽에만 값이 보이므로 핸들러도 표현식 변수처럼 웹훅 경로이고 정한 모양이고 서브 워크플로우 밖일 때만 싣는다. 엔진이 서브 워크플로우 입력에서 `identity` 를 이미 지우지만 핸들러도 깊이를 다시 본다. 지우는 경로를 하나 빠뜨려도 자식 워크플로우에 부모의 고객 식별이 보이지 않게 하려는 것이다.
+
+- 기각: 모양을 보지 않고 싣는다. 실행 입력을 만드는 경로가 늘면 검증하지 않은 값이 검증 결과처럼 실릴 수 있다.

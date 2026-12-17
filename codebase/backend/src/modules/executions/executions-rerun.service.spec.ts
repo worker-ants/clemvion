@@ -479,6 +479,100 @@ describe('ExecutionsService — reRun (decision F2)', () => {
     expect(options).not.toHaveProperty('triggerId');
   });
 
+  // NERV Task CLE-T-GXGSNX · REQ-RERUN-056: 최상위 `identity` 는 웹채팅 시작 검증의 결과라 새 실행에서 다시 확인할 수
+  // 없다. 원본 입력 그대로 재실행해도 이 키는 옮기지 않는다. 옮기면 오래된 고객 principal 로 SOP 노드가 소유자 도구를
+  // 다시 부를 수 있다. 근거: CLE-EXEC-RERUN-POLICY 「고객 식별을 이어받지 않는다」.
+  describe('[회귀] 원본 입력 그대로 재실행해도 최상위 identity 를 옮기지 않는다 (REQ-RERUN-056)', () => {
+    const VERIFIED_IDENTITY = {
+      userId: 'member.01',
+      verified: true,
+      method: 'hmac',
+      source: null,
+    };
+
+    async function reRunWith(
+      inputData: Record<string, unknown> | null,
+      body: { useOriginalInput?: boolean } = dto,
+    ): Promise<unknown> {
+      getOneQueue = [
+        {
+          id: 'e1',
+          workflowId: 'wf-1',
+          workflow: { workspaceId: 'ws-1' },
+          executedBy: null,
+          inputData,
+          chainId: null,
+        },
+      ];
+      jest
+        .spyOn(service, 'findById')
+        .mockResolvedValue({ id: 'new-exec-id' } as never);
+      await service.reRun('e1', 'ws-1', user, body);
+      expect(engine.execute).toHaveBeenCalledTimes(1);
+      return engine.execute.mock.calls[0][1];
+    }
+
+    it('웹채팅으로 시작한 실행이면 identity 만 빼고 나머지 입력은 그대로 넘긴다', async () => {
+      const webChatInput = {
+        __triggerSource: 'webhook',
+        method: 'POST',
+        body: { message: 'hi' },
+        identity: VERIFIED_IDENTITY,
+      };
+
+      const input = await reRunWith(webChatInput);
+
+      expect(input).toEqual({
+        __triggerSource: 'webhook',
+        method: 'POST',
+        body: { message: 'hi' },
+      });
+      expect(input).not.toHaveProperty('identity');
+      // 원본 행의 입력은 바꾸지 않는다.
+      expect(webChatInput.identity).toBe(VERIFIED_IDENTITY);
+    });
+
+    it('useOriginalInput 을 생략해도(기본 true) identity 를 옮기지 않는다', async () => {
+      const input = await reRunWith(
+        { body: { message: 'hi' }, identity: VERIFIED_IDENTITY },
+        {},
+      );
+
+      expect(input).toEqual({ body: { message: 'hi' } });
+    });
+
+    it('T632E3 이전 모양의 자식 실행 입력(입력 매핑의 identity · body)이어도 identity 를 옮기지 않는다', async () => {
+      const input = await reRunWith({
+        identity: { ...VERIFIED_IDENTITY, userId: 'forged.member' },
+        body: { message: 'hi' },
+      });
+
+      expect(input).toEqual({ body: { message: 'hi' } });
+    });
+
+    it('원본 inputData 가 null 이면 빈 객체로 재실행한다', async () => {
+      expect(await reRunWith(null)).toEqual({});
+    });
+
+    it('원본 inputData 가 빈 객체이면 빈 객체로 재실행한다', async () => {
+      expect(await reRunWith({})).toEqual({});
+    });
+
+    it('원본 inputData 에 identity 만 있으면 빈 객체로 재실행한다', async () => {
+      expect(await reRunWith({ identity: VERIFIED_IDENTITY })).toEqual({});
+    });
+
+    it('최상위가 아닌 identity 키는 값 그대로 둔다', async () => {
+      const input = await reRunWith({
+        body: { message: 'hi', identity: { userId: 'in-body' } },
+      });
+
+      expect(input).toEqual({
+        body: { message: 'hi', identity: { userId: 'in-body' } },
+      });
+    });
+  });
+
   it('uses inputOverride path when useOriginalInput=false (no trigger schema → {})', async () => {
     getOneQueue = [
       {
