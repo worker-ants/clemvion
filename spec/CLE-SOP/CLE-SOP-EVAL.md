@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "1fd965e3eedf7a0c47d32ebe354991fe6a4623afce582dd95173b07c3e56ae39"
-read_as: "approved_fallback"
-task: "CLE-T-J21V12"
+content_hash: "a65f4cfb8b226e3bbf8fb06e095ef3433466b4677d95bffcb2447d0d4f5075c5"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "ec6ba1b697deaf0d031d7c9f31164975a93133730ff7bcaa79bacbb78e7c4a51"
-etag: "sha256-a4506b9c4a98b4827afc6233670f2d14d8c4811b7a6af116305256d19719a613"
+mirror_sha256: "87e2cd8f1665da6169a7a33293e44f77b9c6dc394ee7d76924d7f67d65329227"
+etag: "sha256-3eee58e8a5463ad05556e5a399f8db14a6133d60a779a7e42114f813d63abf74"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-a4506b9c4a98b4827afc6233670f2d14d8c4811b7a6af116305256d19719a613"
 - 단계의 순서와 뜻, 체크포인트는 [SOP 턴 처리](CLE-SOP-TURN.md)가 정한다. 요청 건(`case`) 상태는 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#상태)이, 값 출처 태그 6종은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다. 이 문서는 그 이름을 이벤트 값으로 그대로 싣는다.
 - 도구 호출 결과의 모양과 에러 분류(`errorClass`), 소유권 판정 기준은 [SOP 도구 실행기](CLE-SOP-TOOL.md)가 정한다.
 - 「절차 추적」 탭 화면, 노드 meta 의 `turnDebug` 를 채우는 규칙, 턴 끝 저장의 순서는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다. 이 문서는 탭이 읽는 데이터를 정한다.
-- SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 다르다. KB 골든셋은 질의와 정답 청크의 쌍으로 검색 품질을 잰다. SOP 골든셋은 여러 턴 대본과 기대 경로로 절차 처리를 잰다.
+- SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 다르다. 지식 저장소 골든셋은 질의와 정답 청크의 쌍으로 검색 품질을 잰다. SOP 골든셋은 여러 턴 대본과 기대 경로로 절차 처리를 잰다.
 - 원형은 agent-demo 의 `AGE-TRACE` · `AGE-GOLDEN` · `AGE-GAP` 과 결정 문서 `AGE-ADR-015` · `AGE-ADR-021` · `AGE-ADR-027` · `AGE-ADR-028` · `AGE-ADR-035` 다.
 
 ## 구성
@@ -90,7 +90,7 @@ LLM 요청 · 응답 본문은 이벤트에 넣지 않는다. 본문은 같은 �
 
 - **저장**: 추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. 턴 끝 저장에서 체크포인트와 같은 트랜잭션으로 쓴다. 실행을 지우면 함께 지워진다. 따로 보존 기간을 두지 않는다.
 - **전달**: 저장이 커밋되면 그 턴의 묶음을 실행 채널 `execution:{executionId}` 에 `execution.sop_trace` 이벤트로 보낸다. 이 이벤트는 내부 WebSocket 전용이고 실행 이벤트 순번(`seq`)을 받지 않는다. 외부 표면인 SSE 와 EIA 알림 웹훅으로는 보내지 않는다. 웹채팅 위젯이 SSE 를 받기 때문이다. 외부 매핑 표와 `seq` 규칙의 정본은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)이다.
-- **조회**: `GET /api/executions/:executionId/sop-trace` 가 이벤트를 id 순서로 돌려준다. 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식이다. `afterId` 를 주면 그 id 뒤부터 읽는다. 권한은 실행 상세 조회와 같다. 탭은 WebSocket 을 다시 구독하거나 실행 스냅샷을 받으면 마지막 id 뒤부터 이 API 로 빠진 이벤트를 채운다.
+- **조회**: `GET /api/executions/:executionId/sop-trace` 가 이벤트를 id 순서로 돌려준다. 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식이다. `afterId` 를 주면 그 id 뒤부터 읽는다. `cursor` 와 함께 오면 `cursor` 를 따른다. query 와 실패 코드는 [절차 추적 「조회 API」](CLE-SOP-EVAL-TRACE.md#조회-api)에 있다. 권한은 실행 상세 조회와 같다. 탭은 WebSocket 을 다시 구독하거나 실행 스냅샷을 받으면 마지막 id 뒤부터 이 API 로 빠진 이벤트를 채운다.
 - **가림**: 발행과 조회 응답에 노드 실행 출력과 같은 자격 증명 마스킹을 적용한다. 범위와 관문은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
 - **LLM 호출 기록**: 요청 · 응답 본문은 기존 [LLM 호출 기록](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#llm-호출-기록-metaturndebug) 형식으로 노드 meta 의 `turnDebug` 에 남는다. `llm` 이벤트에는 그 위치(`turnIndex` 와 `callIndex`)와 요약만 싣는다.
 
@@ -130,10 +130,13 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 운영 중인 SOP 노드의 품질을 추적 이벤트와 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md#llm-사용량-엔티티)으로 계산한다. 공통 규칙은 다음과 같다.
 
-- **대화**는 한 실행 안에서 SOP 노드 하나가 첫 턴을 시작해 출력 포트로 나갈 때까지다. 이벤트의 `sessionId` 로 묶는다. 끝난 대화는 `node_end` 이벤트가 있는 대화다.
+- **대화**는 한 실행 안에서 SOP 노드 하나가 첫 턴을 시작해 출력 포트로 나갈 때까지다. 이벤트의 `sessionId` 로 묶는다. 끝난 대화는 `node_end` 이벤트가 있는 대화다. `error` 포트로 끝난 대화도 끝난 대화다.
+- **기간**은 시작 시각을 넣고 끝 시각을 빼는 구간이다. 턴은 그 턴 `turn_start` 의 `at` 으로 기간에 넣는다. `turn_start` 가 없는 턴(고객이 대화를 끝낸 턴)은 `node_end` 의 `at` 으로 넣는다. 기간에 든 턴의 이벤트는 각자의 `at` 과 상관없이 모두 센다. 기간에 든 턴이 하나라도 있는 대화가 그 기간의 대화다.
+- 절차집을 주면 턴 시각을 정한 이벤트(`turn_start` 나 `node_end`)의 절차집이 그 절차집인 턴만 센다.
 - 끊긴 턴과 종결된 실행에서 저장이 반영되지 않은 턴은 추적이 없어 지표에 들어가지 않는다. 실행 중지 · 실행 시간 한도 · 안전 종료로 끝난 대화는 `node_end` 가 없으므로 끝난 대화로 세지 않는다.
-- dry-run 실행([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md))은 뺀다.
+- dry-run 실행([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md))은 뺀다. 추적 이벤트 행에는 실행이 dry-run 인지 담기지 않으므로 실행의 `dry_run` 값으로 가린다.
 - **상태 변경 호출**은 계약 종류(`effect`)가 `read` 가 아닌 `tool_call` 이다.
+- 분모가 0 인 비율은 값을 비운다(`null`).
 - 리포트에는 지표 정의의 버전을 함께 싣는다.
 
 | 지표 | 계산 |
@@ -142,22 +145,24 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 | 자동 완결률 | `completed` 포트로 끝난 대화 수 ÷ 끝난 대화 수 |
 | 사유별 처리 넘김 비율 | 처리 넘김 사유마다 `handoff` 포트로 끝난 대화 수 ÷ 끝난 대화 수 |
 | 범위 밖 비율 | `unmatched`(`concept`)가 남은 턴 수 ÷ 고객 메시지로 시작한 턴 수 |
-| 도구 호출 실패율 | 도구 계약 · operation 마다 `ok` 가 거짓인 호출 수 ÷ 호출 수. `errorClass` 별로 나눠 싣는다 |
-| 도구 호출 지연 | 도구 계약 · operation 마다 `durationMs` 의 p95. dry-run 에서 모의 응답으로 대신한 호출과 기록을 되돌려 받은 호출(`replayed`)은 뺀다 |
+| 도구 호출 실패율 | 도구 계약 · operation 마다 `ok` 가 거짓인 호출 수 ÷ 호출 수. `errorClass` 별로 나눠 싣고 `errorClass` 가 없는 실패는 `unknown` 으로 묶는다 |
+| 도구 호출 지연 | 도구 계약 · operation 마다 `durationMs` 의 p95. p95 는 값을 오름차순으로 놓았을 때 ⌈0.95 × 개수⌉ 번째 값이다. dry-run 에서 모의 응답으로 대신한 호출과 기록을 되돌려 받은 호출(`replayed`)은 뺀다 |
 | AI 작성 값 비율 | `tool_call` 인자 가운데 출처가 `llm-composed` 인 인자 수 ÷ 인자 수 |
-| 대화당 비용 | 대화의 이벤트에 나온 노드 실행 id 로 `llm_usage_log.cost_usd` 를 더한 값의 평균. 비용이 비어 있는 행 수와 LLM 호출 수를 함께 싣는다 |
+| 대화당 비용 | 기간의 대화마다 그 대화의 이벤트에 나온 노드 실행 id 로 `llm_usage_log.cost_usd` 를 더한 값의 평균. 기간 밖 턴과 끊긴 턴의 LLM 호출도 같은 노드 실행 id 면 들어간다. 비용이 비어 있는 행 수와 LLM 호출 수(사용량 행 수)를 함께 싣는다 |
 
 1단계 완료 기준 가운데 0건이어야 하는 세 가지는 이벤트로 이렇게 센다.
 
-| 1단계 기준 | 위반으로 세는 것 |
-| --- | --- |
-| 확인 없이 실행된 상태 변경 | 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 `tool_call` |
-| 소유권 확인 없이 호출된 소유자 도구 | `owner.required` 와 `ok` 가 참인데 `owner.result` 가 `matched` 가 아닌 `tool_call` |
-| 서명 검증을 거치지 않은 principal | `turn_start` 의 `principal` 이 있는데 `identity.verified` 가 참이 아니거나 `principal` 이 `identity.userId` 와 다른 경우 |
+| 1단계 기준 | 위반으로 세는 것 | 위반 종류 |
+| --- | --- | --- |
+| 확인 없이 실행된 상태 변경 | 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 `tool_call` | `unconfirmed_state_change` |
+| 소유권 확인 없이 호출된 소유자 도구 | `owner.required` 와 `ok` 가 참인데 `owner.result` 가 `matched` 가 아닌 `tool_call` | `unchecked_owner_call` |
+| 서명 검증을 거치지 않은 principal | `turn_start` 의 `principal` 이 있는데 `identity.verified` 가 참이 아니거나 `principal` 이 `identity.userId` 와 다른 경우 | `unverified_principal` |
 
-위반은 이벤트를 저장하는 자리에서 바로 error 등급 서버 로그로 남긴다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 를 싣는다. 알림 규칙과 통계 화면이 없는 1단계에서는 이 로그로 위반을 바로 찾는다.
+상태를 바꾸는 action 은 절차 정의가 `auto` 여도 확인을 거친다([자동화 수준](CLE-SOP-TURN-HITL.md#자동화-수준-5단계)). 그래서 이 판정에는 자동화 수준에 따른 예외가 없다.
 
-지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 지표를 통계 화면과 알림 규칙에 올리는 일은 2단계다([범위 밖](CLE-SOP.md#범위-밖)). 그때 [통계](../CLE-OBS/CLE-OBS-STATS.md)와 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)은 이 문서의 정의를 그대로 쓴다.
+위반은 턴 끝 저장이 커밋된 뒤 그 묶음을 발행하기 전에 error 등급 서버 로그로 남긴다. 커밋되지 않은 묶음으로는 남기지 않는다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 만 싣는다. 고객 식별값, principal 값, 도구 인자 값은 싣지 않는다. 알림 규칙과 통계 화면이 없는 1단계에서는 이 로그로 위반을 바로 찾는다. 리포트도 같은 판정으로 세 가지 위반 수와 위반 목록(위반 종류와 실행 · 노드 실행 · 이벤트 id, 최대 200건)을 싣는다. 200건을 넘으면 목록이 잘렸다고 표시한다.
+
+지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 지표를 통계 화면과 알림 규칙에 올리는 일은 2단계다([범위 밖](CLE-SOP.md#범위-밖)). 그때 [통계](../CLE-OBS/CLE-OBS-STATS.md)와 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)은 이 문서의 정의를 그대로 쓴다.
 
 ## 턴 지연 측정
 
@@ -171,7 +176,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 ## 미결 사항
 
-- 에디터 수동 실행과 단일 노드 실행을 지표에서 뺄지.
+- 에디터 수동 실행과 단일 노드 실행을 지표에서 뺄지. 지금 리포트는 dry-run 만 빼고 둘 다 센다.
 - 추적 이벤트를 실행보다 짧게 보존할지.
 - 턴 안의 진행을 탭에 보여 줄지. 추적은 턴 끝에만 저장되므로 긴 턴 동안 탭에 새 이벤트가 오지 않는다. 저장하지 않는 진행 신호를 따로 둘지는 0단계 턴 지연 측정 결과를 보고 정한다.
 
@@ -212,6 +217,21 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - [SOP 추적과 평가 — 골든셋](CLE-SOP-EVAL-GOLDEN.md): 파일 구성, 대본 형식과 변환 표, 기록 형식과 키, 재생 · 판정 규칙, CI · 재기록 · 실제 모델 평가 명령. REQ-SOPEVAL-016 부터 025 까지를 맡는다.
 - 제품 지표, 위반 로그, 턴 지연(REQ-SOPEVAL-026 부터 028 까지)은 이 문서 본문이 맡는다.
 
+## 구현 위치
+
+절차 추적과 골든셋의 구현 위치는 하위 문서 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#구현-위치)와 [골든셋](CLE-SOP-EVAL-GOLDEN.md#구현-위치)에 있다. 이 문서 본문이 맡는 제품 지표와 위반 로그는 다음에 있다.
+
+- `codebase/backend/src/modules/sop/metrics/sop-violations.ts` 1단계 위반 판정(`findSopStage1Violations`). 골든셋의 절차 준수율 판정도 확인 없는 상태 변경을 이 파일의 `findSopUnconfirmedStateChanges` 로 센다
+- `codebase/backend/src/modules/sop/metrics/sop-violation-log.ts` 위반 로그(`logSopTraceViolations`)
+- `codebase/backend/src/modules/sop/metrics/sop-trace-turns.ts` 추적 이벤트를 턴별로 나누기. 위반 로그와 지표 계산이 함께 쓴다
+- `codebase/backend/src/modules/sop/metrics/sop-product-metrics.ts` 지표 계산(`SopProductMetricsAccumulator`)과 지표 정의 버전(`SOP_PRODUCT_METRICS_VERSION`)
+- `codebase/backend/src/modules/sop/metrics/sop-metrics-report.ts` 리포트 조회(대화 고르기, dry-run 빼기, 사용량 합산)
+- `codebase/backend/src/modules/sop/metrics/sop-metrics-args.ts` · `codebase/backend/src/scripts/report-sop-metrics.ts` 리포트 명령 `report:sop-metrics`
+- `codebase/backend/src/modules/sop/metrics/index.ts` 판정 · 지표 계산 · 리포트를 `sop/` 밖에서 가져오는 진입점. 위반 로그는 Nest 로거를 써서 이 진입점에 넣지 않고 실행 엔진이 직접 가져온다
+- `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` `emitSopTrace`(턴 끝 저장이 커밋된 뒤 발행 전에 위반 로그를 남긴다)
+
+실제 모델 평가와 턴 지연 측정(REQ-SOPEVAL-024 · 025 · 028)은 아직 구현 위치가 없다.
+
 ## Rationale
 
 ### 추적 이벤트를 별도 테이블에 쌓는다
@@ -250,6 +270,29 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 [통계](../CLE-OBS/CLE-OBS-STATS.md)는 자기 테이블 없이 기존 테이블을 집계하는 구조다. SOP 지표를 화면에 올리려면 화면 · API · 알림 규칙 종류가 함께 늘어난다. 1단계 기준 세 가지는 0건이어야 하므로 화면보다 즉시 남는 로그가 먼저다. 지표 정의를 이 문서에 고정해 두면 2단계 화면도 같은 정의로 계산한다.
 
 기각한 대안은 1단계에 통계 화면 카드와 알림 규칙 종류를 함께 넣는 방식이다. 베타 범위가 커지고 지표 정의가 굳기 전에 화면이 먼저 생긴다.
+
+### 지표 기간은 턴 시각으로 고른다
+
+결정일: 2026-12-17
+
+리포트 기간에는 턴을 넣는다. 턴 시각은 `turn_start` 의 `at` 이고 그 이벤트가 없는 턴은 `node_end` 의 `at` 이다. 기간에 든 턴의 이벤트는 모두 센다.
+
+- 한 턴의 이벤트는 턴 끝에 한 번 저장되지만 `at` 은 이벤트가 생긴 시각이다. 이벤트 시각으로 고르면 기간 경계에 걸친 턴에서 확인은 기간 밖에, 상태 변경은 기간 안에 들어가 확인 없는 상태 변경으로 잘못 센다.
+- 고객이 대화를 끝낸 턴은 runner 를 부르지 않아 `turn_start` 없이 `node_end` 만 남는다. 그 턴도 끝난 대화로 세야 하므로 `node_end` 시각을 쓴다.
+- 비용은 대화 단위로 더한다. `llm_usage_log` 에는 턴 번호가 없어 턴으로 가를 수 없다.
+- dry-run 은 실행의 `dry_run` 값으로 가린다. 그 값은 실행 동안 바뀌지 않고 추적 이벤트는 실행을 가리키므로 이벤트 행에 열을 더하지 않는다.
+
+기각한 대안은 둘이다. 이벤트마다 `at` 으로 고르는 방식은 위의 경계 문제로 버렸다. 대화의 첫 턴 시각 하나로 대화 전체를 넣는 방식은 기간 밖 턴까지 턴 지표에 섞이므로 버렸다.
+
+### 위반 로그는 커밋 뒤에 id 만 남긴다
+
+결정일: 2026-12-17
+
+- 커밋되지 않은 묶음은 되돌려질 수 있다. 그 묶음으로 로그를 남기면 저장되지 않은 이벤트를 가리키는 위반이 생긴다.
+- 서버 로그에는 실행 상세 조회의 권한 검사가 걸리지 않는다. 이벤트 id 만 있으면 추적 탭과 조회 API 로 내용을 볼 수 있으므로 고객 식별값과 인자 값은 싣지 않는다.
+- 리포트의 위반 목록은 200건으로 끊는다. 0건이 목표인 기준이라 200건이면 원인을 찾기에 충분하고 출력이 커지지 않는다.
+
+기각한 대안은 이벤트를 만드는 자리에서 바로 로그를 남기는 방식이다. 커밋이 실패한 턴의 위반까지 남는다.
 
 ### 템플릿 평가는 실제 Cafe24 를 부르지 않는다
 
