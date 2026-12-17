@@ -802,6 +802,31 @@ describe('WorkflowsService', () => {
       expect(result.name).toBe('Test Workflow (Copy)');
     });
 
+    it('워크플로우 호출 노드의 identity 입력 매핑을 검사 없이 사본에 복사한다 (REQ-SUBWF-033 결정 ①)', async () => {
+      const callNode = {
+        ...origNodes[0],
+        id: 'n-call',
+        type: 'workflow',
+        category: NodeCategory.FLOW,
+        label: 'Call',
+        config: {
+          workflowId: 'wf-child',
+          inputMapping: [
+            { paramName: 'identity', expression: '{{ $identity }}' },
+          ],
+        },
+      };
+      mockTransactionManager.find = jest
+        .fn()
+        .mockImplementation((entity: unknown) =>
+          Promise.resolve(entity === Node ? [callNode] : []),
+        );
+
+      await service.duplicate('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1');
+
+      expect(insertedRows(Node)![0].config).toEqual(callNode.config);
+    });
+
     describe('통합 참조 비우기 (REQ-WFLIST-055)', () => {
       const PERSONAL = '7c000000-0000-4000-8000-000000000001';
       const mailNode = {
@@ -2618,6 +2643,74 @@ describe('WorkflowsService', () => {
       ]);
     });
 
+    describe('워크플로우 호출 노드의 identity 입력 매핑 (REQ-SUBWF-033)', () => {
+      const trig = {
+        type: 'manual_trigger',
+        category: NodeCategory.TRIGGER,
+        label: 'Trig',
+        positionX: 0,
+        positionY: 0,
+      };
+      const callNode = (label: string, paramName: string) => ({
+        type: 'workflow',
+        category: NodeCategory.FLOW,
+        label,
+        positionX: 0,
+        positionY: 0,
+        config: {
+          workflowId: 'wf-child',
+          inputMapping: [{ paramName, expression: 'x' }],
+        },
+      });
+
+      it('가져오기를 400 으로 거부하고 트랜잭션에 들어가지 않는다', async () => {
+        await expect(
+          service.importWorkflow('ws-uuid-1', 'user-uuid-1', {
+            name: 'Imported',
+            nodes: [trig, callNode('Call', 'identity')],
+            edges: [],
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              {
+                field: 'nodes[1].config.inputMapping[0].paramName',
+                code: 'INVALID_FIELD',
+              },
+            ],
+          },
+        });
+        expect(mockDataSource.transaction).not.toHaveBeenCalled();
+      });
+
+      it('중복 라벨 409 보다 먼저 거부한다', async () => {
+        await expect(
+          service.importWorkflow('ws-uuid-1', 'user-uuid-1', {
+            name: 'Imported',
+            nodes: [trig, callNode('Call', 'identity'), callNode('Call', 'p')],
+            edges: [],
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'VALIDATION_ERROR' },
+        });
+      });
+
+      it('다른 이름의 매핑은 그대로 가져온다', async () => {
+        await service.importWorkflow('ws-uuid-1', 'user-uuid-1', {
+          name: 'Imported',
+          nodes: [trig, callNode('Call', 'identityId')],
+          edges: [],
+        });
+
+        expect(
+          insertedNodes()!.find((n) => n.label === 'Call')!.config,
+        ).toMatchObject({
+          inputMapping: [{ paramName: 'identityId', expression: 'x' }],
+        });
+      });
+    });
+
     it('remaps containerIndex to the new node UUID', async () => {
       const dto = {
         name: 'Imported',
@@ -3484,6 +3577,115 @@ describe('WorkflowsService', () => {
         const savedConfig = savedNodes.find((n) => n.id === 'sop-1')?.config;
         expect(savedConfig).toMatchObject({ maxTurns: 999, connections: {} });
         expect(savedConfig).not.toHaveProperty('procedureBookId');
+      });
+    });
+
+    describe('워크플로우 호출 노드의 identity 입력 매핑 (REQ-SUBWF-033)', () => {
+      const IDENTITY_CONFIG = {
+        workflowId: 'wf-child',
+        inputMapping: [
+          { paramName: 'orderId', expression: '{{ $input.orderId }}' },
+          { paramName: 'identity', expression: '{{ $identity }}' },
+        ],
+      };
+      const callNode = (config: Record<string, unknown>) => ({
+        id: 'call-1',
+        type: 'workflow',
+        category: NodeCategory.FLOW,
+        label: '하위 호출',
+        positionX: 100,
+        positionY: 0,
+        config,
+      });
+      const identityRejection = {
+        response: {
+          code: 'VALIDATION_ERROR',
+          details: [
+            {
+              field: 'nodes[1].config.inputMapping[1].paramName',
+              code: 'INVALID_FIELD',
+            },
+          ],
+        },
+      };
+
+      it('saveCanvas 는 identity 입력 매핑을 새로 넣으면 노드 경로를 붙여 400 으로 거부한다', async () => {
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, callNode(IDENTITY_CONFIG)],
+            edges: [],
+          }),
+        ).rejects.toMatchObject(identityRejection);
+        expect(
+          mockWorkflowVersionsService.createVersion,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('saveCanvas 는 이미 저장된 identity 매핑도 다음 저장에서 거부한다', async () => {
+        storeNodes([trigger, callNode(IDENTITY_CONFIG)]);
+
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [
+              { ...trigger, positionX: 50 },
+              { ...callNode(IDENTITY_CONFIG), label: '하위 호출 2' },
+            ],
+            edges: [],
+          }),
+        ).rejects.toMatchObject(identityRejection);
+        expect(
+          mockWorkflowVersionsService.createVersion,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('saveCanvas 는 요청의 유형이 달라도 저장된 노드 유형이 워크플로우 호출이면 거부한다', async () => {
+        storeNodes([trigger, callNode({ workflowId: 'wf-child' })]);
+
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, { ...callNode(IDENTITY_CONFIG), type: 'code' }],
+            edges: [],
+          }),
+        ).rejects.toMatchObject(identityRejection);
+      });
+
+      it('saveCanvas 는 대소문자가 다른 이름이나 다른 노드 유형의 같은 모양 설정은 저장한다', async () => {
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [
+              trigger,
+              callNode({
+                workflowId: 'wf-child',
+                inputMapping: [{ paramName: 'Identity', expression: 'x' }],
+              }),
+              { ...mailNode({}), config: IDENTITY_CONFIG },
+            ],
+            edges: [],
+          }),
+        ).resolves.toBeDefined();
+        expect(mockWorkflowVersionsService.createVersion).toHaveBeenCalled();
+      });
+
+      it('restoreVersion 은 identity 입력 매핑을 거부하지 않고 스냅샷 그대로 쓴다', async () => {
+        restoreSnapshot([trigger, callNode(IDENTITY_CONFIG)]);
+
+        await expect(
+          service.restoreVersion(
+            'wf-uuid-1',
+            'ws-uuid-1',
+            'v-uuid-1',
+            'user-uuid-1',
+          ),
+        ).resolves.toMatchObject({ clearedIntegrationRefs: [] });
+        const savedNodes = (
+          mockTransactionManager.save.mock.calls as unknown[][]
+        ).find(([entity]) => entity === Node)?.[1] as Array<{
+          id: string;
+          config: Record<string, unknown>;
+        }>;
+        expect(savedNodes.find((n) => n.id === 'call-1')?.config).toEqual(
+          IDENTITY_CONFIG,
+        );
       });
     });
 

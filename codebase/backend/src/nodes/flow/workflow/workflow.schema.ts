@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPlainRecord } from '../../../common/utils/plain-record';
 import {
   NodeComponentMetadata,
   NodePorts,
@@ -169,6 +170,42 @@ export function validateWorkflowConfig(config: unknown): string[] {
   }
 
   return errors;
+}
+
+/**
+ * 입력 매핑에 쓸 수 없는 `paramName`(CLE-NODE-SUBWF REQ-SUBWF-033 「고객 식별」). 엔진은 실행 때 이 키를 서브 워크플로우 입력에서
+ * 뺀다(REQ-SUBWF-005). 말없이 빠지면 작성자가 원인을 찾기 어려워 저장 때 거부한다.
+ */
+export const RESERVED_INPUT_MAPPING_PARAM_NAME = 'identity';
+
+export const RESERVED_INPUT_MAPPING_PARAM_MESSAGE = `Parameter name "${RESERVED_INPUT_MAPPING_PARAM_NAME}" is reserved. Use a different name.`;
+
+/** 저장을 거부할 설정 문제 하나. `field` 는 노드 기준 경로(`config.…`)다. */
+export interface WorkflowConfigSaveIssue {
+  field: string;
+  message: string;
+}
+
+/**
+ * 저장 때 거부할 설정 문제를 모은다(REQ-SUBWF-033). `paramName` 이 정확히 `identity` 인 매핑마다 하나다. 대소문자나 앞뒤 공백이
+ * 다른 이름은 엔진이 빼는 키가 아니라 거부하지 않는다. 배열이 아닌 `inputMapping` · 객체가 아닌 항목은 핸들러 검증
+ * (`validateWorkflowConfig`)이 실행 때 맡는다. 실행 때는 이 검사를 하지 않는다.
+ */
+export function collectWorkflowConfigSaveIssues(
+  config: unknown,
+): WorkflowConfigSaveIssue[] {
+  if (!isPlainRecord(config) || !Array.isArray(config.inputMapping)) return [];
+  return config.inputMapping.flatMap((mapping: unknown, index) =>
+    isPlainRecord(mapping) &&
+    mapping.paramName === RESERVED_INPUT_MAPPING_PARAM_NAME
+      ? [
+          {
+            field: `config.inputMapping[${index}].paramName`,
+            message: RESERVED_INPUT_MAPPING_PARAM_MESSAGE,
+          },
+        ]
+      : [],
+  );
 }
 
 export const workflowNodeMetadata: NodeComponentMetadata = {

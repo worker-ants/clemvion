@@ -54,6 +54,10 @@ import { filterExecutionUsableIntegrations } from '../integrations/personal-inte
 import { isUnreadableCredentials } from '../integrations/services/credentials-transformer';
 import { evaluateAiAgentToolPayloadWarnings } from '../../nodes/ai/ai-agent/tool-payload-save-warning';
 import { evaluateSopAgentGraphWarnings } from '../../nodes/ai/sop-agent/sop-agent-graph-warnings';
+import {
+  type WorkflowNodeSaveCheckNode,
+  assertWorkflowNodeConfigsSavable,
+} from './workflow-node-save-check';
 import { createSopAgentGraphWarningDeps } from './sop-agent-graph-warning-facts';
 import { toolBudgetStrictSave } from '../../nodes/ai/ai-agent/tool-payload-budget';
 import { ModelConfigService } from '../model-config/model-config.service';
@@ -578,13 +582,16 @@ export class WorkflowsService {
     // workspace — the legacy-data escape that `restoreVersion` gets does not
     // apply, so the reserved-name gate is always on here.
     this.validateReservedVariableNames(dto.nodes);
-    assertSopAgentConfigShapes(
-      dto.nodes.map((node, i) => ({
+    const checkedNodes: WorkflowNodeSaveCheckNode[] = dto.nodes.map(
+      (node, i) => ({
         type: node.type,
         config: node.config,
         fieldPrefix: `nodes[${i}].`,
-      })),
+      }),
     );
+    assertSopAgentConfigShapes(checkedNodes);
+    // 가져온 JSON 은 새 데이터라 워크플로우 호출 노드의 `identity` 입력 매핑도 거부한다(REQ-SUBWF-033).
+    assertWorkflowNodeConfigsSavable(checkedNodes);
 
     // Validate unique labels in imported nodes
     const seen = new Set<string>();
@@ -756,7 +763,8 @@ export class WorkflowsService {
   /**
    * 캔버스 저장과 버전 복원이 함께 쓰는 쓰기(CLE-WF-DATA 저장 흐름). 둘은 노드 `config` 의 통합 참조에서만 갈린다. 저장은 바뀐
    * 참조가 쓸 수 없으면 거절하고(REQ-INTMGMT-054), 복원은 지금 노드와 다른 참조 가운데 실행하면 실패할 것을 비운다(REQ-WFVER-026).
-   * SOP 에이전트 노드의 저장 검증(설정 모양 · 연결의 서비스 유형 · 기준 URL)도 저장에서만 건다.
+   * SOP 에이전트 노드의 저장 검증(설정 모양 · 연결의 서비스 유형 · 기준 URL)과 워크플로우 호출 노드의 `identity` 입력 매핑
+   * 거부(REQ-SUBWF-033)도 저장에서만 건다. 복원은 스냅샷의 매핑을 그대로 쓰고 그다음 저장에서 거부된다.
    * 저장은 늘 빈 `clearedIntegrationRefs` 를 돌려준다. `versionId` 는 이번 쓰기로 생긴 버전의 ID 이고 응답에는 싣지 않는다.
    */
   private async writeCanvas(
@@ -899,6 +907,7 @@ export class WorkflowsService {
   /**
    * 캔버스 노드의 통합 참조를 저장된 노드와 비교해 경로 규칙대로 다룬다(CLE-PLAT-DATA 「참조의 소속」). 워크플로우 행을 잠근 뒤
    * 같은 트랜잭션에서 부른다. 저장된 노드의 유형이 기준이다(`syncNodes` 는 저장된 노드의 유형을 바꾸지 않는다).
+   * 저장(`save`)에서는 SOP 에이전트 노드의 저장 검증과 워크플로우 호출 노드의 `identity` 입력 매핑 거부도 여기서 건다.
    */
   private async applyIntegrationRefRules(
     manager: EntityManager,
@@ -939,6 +948,8 @@ export class WorkflowsService {
         workspaceId,
         nodes: refNodes,
       });
+      // 이미 저장된 매핑도 다음 저장에서 거부한다(REQ-SUBWF-033, CLE-NODE-SUBWF 「고객 식별」).
+      assertWorkflowNodeConfigsSavable(refNodes);
       return { nodes, clearedIntegrationRefs: [] };
     }
     const { configs, cleared } = await clearUnusableNodeIntegrationRefs(

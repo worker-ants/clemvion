@@ -19,6 +19,7 @@ import {
 } from '../workflows/workflow-ownership.util';
 import { assertNodeIntegrationRefsUsable } from '../integrations/node-integration-ref-check';
 import { assertSopAgentConfigsSavable } from '../integrations/sop-agent-config-check';
+import { assertWorkflowNodeConfigsSavable } from '../workflows/workflow-node-save-check';
 import { CreateNodeDto } from './dto/create-node.dto';
 import { UpdateNodeDto } from './dto/update-node.dto';
 
@@ -51,7 +52,8 @@ export class NodesService {
   /**
    * 노드 `config` 를 쓰는 생성 · 수정은 워크플로우 행을 잠근 트랜잭션에서 통합 참조를 검사하고 저장한다(CLE-WF-DATA 저장 3단계,
    * REQ-INTMGMT-054). 새로 넣거나 바꾼 참조만 보고, 생성은 모든 참조가 새 참조다. SOP 에이전트 노드는 통합 참조 검사 뒤에 설정
-   * 모양과 바꾼 연결의 서비스 유형 · 기준 URL 을 본다(CLE-NODE-SOP-CONFIG 「저장 검증」).
+   * 모양과 바꾼 연결의 서비스 유형 · 기준 URL 을 본다(CLE-NODE-SOP-CONFIG 「저장 검증」). 워크플로우 호출 노드는 그다음
+   * `identity` 입력 매핑을 거부한다(REQ-SUBWF-033). 수정은 `config` 를 보낸 요청만 검사하고, 저장된 매핑을 그대로 다시 보내도 거부한다.
    */
   async create(
     workflowId: string,
@@ -87,6 +89,7 @@ export class NodesService {
         workspaceId,
         nodes: checked,
       });
+      assertWorkflowNodeConfigsSavable(checked);
       const node = nodes.create({ ...dto, workflowId });
       return this.saveWithUniqueConstraint(nodes, node);
     });
@@ -144,6 +147,7 @@ export class NodesService {
           workspaceId,
           nodes: checked,
         });
+        assertWorkflowNodeConfigsSavable(checked);
       }
       // 보내지 않은 필드는 뺀다(이유는 `omitUndefined` JSDoc). 빼지 않으면 응답에 `description` · `containerId` 가
       // null 로 실리고 위치 · 설정 · 비활성 여부가 빠졌다 — `test/patch-partial-body.e2e-spec.ts` 가 고정한다.
