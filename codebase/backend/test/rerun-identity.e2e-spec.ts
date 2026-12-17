@@ -337,18 +337,25 @@ describe('재실행의 고객 식별 (e2e)', () => {
     return newId;
   }
 
-  /** 수동 트리거 노드가 그 실행에서 낸 저장된 출력. */
+  /**
+   * 수동 트리거 노드가 그 실행에서 낸 `output`. 저장된 노드 출력은 `{ output, meta }` 모양이라 `output` 을 꺼낸다.
+   * `output` 이 없으면 여기서 실패한다. 그래야 호출한 쪽의 `identity` 부재 단언이 빈 값에 대고 통과하지 않는다.
+   */
   async function triggerOutputOf(
     executionId: string,
     triggerId: string,
   ): Promise<Record<string, unknown>> {
-    const r = await db.query<{ output_data: Record<string, unknown> }>(
+    const r = await db.query<{
+      output_data: { output?: Record<string, unknown> } | null;
+    }>(
       `SELECT output_data FROM node_execution
         WHERE execution_id = $1 AND node_id = $2 AND status = 'completed'`,
       [executionId, triggerId],
     );
     expect(r.rows).toHaveLength(1);
-    return r.rows[0].output_data;
+    const output = r.rows[0].output_data?.output;
+    expect(output).toEqual(expect.any(Object));
+    return output as Record<string, unknown>;
   }
 
   /**
