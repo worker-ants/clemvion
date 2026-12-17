@@ -141,6 +141,7 @@ export const integrations: Dict["integrations"] = {
   usageEmpty: "No workflow nodes currently use this integration.",
   usageSummary: "Used by {{nodes}} nodes across {{workflows}} workflows.",
   usageMcpBadge: "MCP",
+  usageSopBadge: "SOP",
   usageOpenWorkflow: "Open workflow",
   // Delete-blocked dialog (§7.2)
   deleteBlockedTitle: 'Cannot delete "{{name}}"',

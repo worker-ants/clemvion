@@ -59,6 +59,17 @@ export function connectionRefField(key: ConnectionRefKey): string {
   return `config.${CONNECTIONS_FIELD}.${key}`;
 }
 
+/**
+ * `config.connections.<key>` 가 `integrationId` 인 노드 `config` 가 담는 JSONB 조각. 사용처 조회가 `config @> <조각>` 으로
+ * 이 자리를 찾는다(CLE-INT-MANAGE 「사용처 추적과 삭제 차단」).
+ */
+export function connectionRefContainment(
+  key: ConnectionRefKey,
+  integrationId: string,
+): Record<string, Record<string, string>> {
+  return { [CONNECTIONS_FIELD]: { [key]: integrationId } };
+}
+
 /** `config.procedureBookId` 의 경로. 이 자리를 비우면 표시용 `procedureBookName` 도 함께 지운다. */
 export const PROCEDURE_BOOK_ID_FIELD = 'config.procedureBookId';
 

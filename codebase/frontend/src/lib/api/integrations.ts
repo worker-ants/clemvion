@@ -176,6 +176,12 @@ export interface ServiceDefinition {
   meta?: { publicAppAvailable?: boolean };
 }
 
+/**
+ * 노드가 통합을 참조하는 방식. `direct` 는 노드 `config.integrationId`, `mcp` 는 AI 에이전트 `config.mcpServers[]`,
+ * `connection` 은 SOP 에이전트 `config.connections.<서비스 유형>` 이다(REQ-INTMGMT-018).
+ */
+export type UsageKind = "direct" | "mcp" | "connection";
+
 export interface UsageWorkflow {
   workflowId: string;
   workflowName: string;
@@ -184,7 +190,7 @@ export interface UsageWorkflow {
    * 워크플로우 작성자가 통합 소유자인지. 조직 통합을 개인으로 바꾸면 `false` 인 워크플로우의 노드가 이 통합을 쓰지 못한다.
    */
   authorIsIntegrationOwner: boolean;
-  nodes: { id: string; label: string; type: string; usageKind: "direct" | "mcp" }[];
+  nodes: { id: string; label: string; type: string; usageKind: UsageKind }[];
 }
 
 export interface ActivityItem {
