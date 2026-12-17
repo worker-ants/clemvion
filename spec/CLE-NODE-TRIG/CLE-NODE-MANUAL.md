@@ -2,27 +2,27 @@
 id: "CLE-NODE-MANUAL"
 title: "수동 트리거 노드"
 type: "feature"
-version: 2
-status: "approved"
-requirements: ["REQ-MANUAL-001", "REQ-MANUAL-002", "REQ-MANUAL-003", "REQ-MANUAL-004", "REQ-MANUAL-005", "REQ-MANUAL-006", "REQ-MANUAL-007", "REQ-MANUAL-008", "REQ-MANUAL-009", "REQ-MANUAL-010", "REQ-MANUAL-011", "REQ-MANUAL-012", "REQ-MANUAL-013", "REQ-MANUAL-014", "REQ-MANUAL-015", "REQ-MANUAL-016", "REQ-MANUAL-017", "REQ-MANUAL-018", "REQ-MANUAL-019", "REQ-MANUAL-020", "REQ-MANUAL-021", "REQ-MANUAL-022", "REQ-MANUAL-023", "REQ-MANUAL-024", "REQ-MANUAL-025"]
-basis_superseded: false
+version: 3
+status: "superseded"
+requirements: ["REQ-MANUAL-001", "REQ-MANUAL-002", "REQ-MANUAL-003", "REQ-MANUAL-004", "REQ-MANUAL-005", "REQ-MANUAL-006", "REQ-MANUAL-007", "REQ-MANUAL-008", "REQ-MANUAL-009", "REQ-MANUAL-010", "REQ-MANUAL-011", "REQ-MANUAL-012", "REQ-MANUAL-013", "REQ-MANUAL-014", "REQ-MANUAL-015", "REQ-MANUAL-016", "REQ-MANUAL-017", "REQ-MANUAL-018", "REQ-MANUAL-019", "REQ-MANUAL-020", "REQ-MANUAL-021", "REQ-MANUAL-022", "REQ-MANUAL-023", "REQ-MANUAL-024", "REQ-MANUAL-025", "REQ-MANUAL-026"]
+basis_superseded: true
 parent: "CLE-NODE-TRIG"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-TRIG"]
 area: "CLE-NODE-TRIG"
-content_hash: "5976098f50aee767e5826fbf1367a12b07195f4b28fd8b15d28faf158bea98a0"
-read_as: "approved_fallback"
-task: "CLE-T-1GJKB2"
+content_hash: "21465bf6b1ca193d45a2c75395f978fe7983bb849589b3eac157a825163463a4"
+read_as: "task_basis"
+task: "CLE-T-XJ5EDG"
 source_paths: ["spec/4-nodes/7-trigger/1-manual-trigger.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3f7acb9b6211ea7ffc7e51e5878329cf3d55bc65fd3130b299f499ed5a5613b3"
-etag: "sha256-821069d6c906414f9aa8a8a28ad898d6b8186d79118da4ccecd30a7a4242e0a0"
+mirror_sha256: "3eda7ea4207504fce26b9a57bb050ffba70f3eac990b6e501d724b32e357fe9d"
+etag: "sha256-2df0a3ce3809003c1726d2a482185f8757aca24182490c8168114fcd9030fc69"
 ---
-> 구현 상태: 구현됨(설정 요약은 미구현) · 원문: `spec/4-nodes/7-trigger/1-manual-trigger.md`, `spec/4-nodes/_product-overview.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현(설정 요약 · 웹채팅 `identity` 출력은 미구현) · 원문: `spec/4-nodes/7-trigger/1-manual-trigger.md`, `spec/4-nodes/_product-overview.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
 수동 트리거 노드(Manual Trigger, `manual_trigger`)는 워크플로우의 진입점이다. 캔버스 표시 이름은 "Manual Trigger" 다. 워크플로우마다 정확히 하나 있고, 워크플로우를 만들 때 자동으로 생기며 지울 수 없다. 입력 포트가 없고, 입력을 기다리지 않고 바로 끝난다.
 
-이름과 달리 수동 실행만 받지 않는다. 수동·웹훅·스케줄 실행이 모두 이 노드에서 시작한다. 노드는 사용자가 정의한 트리거 파라미터 스키마(`config.parameters`)로 진입 어댑터가 넘긴 원시 입력을 해석·검증하고, 그 결과를 `output.parameters` 로 내보낸다.
+이름과 달리 수동 실행만 받지 않는다. 수동·웹훅·스케줄 실행이 모두 이 노드에서 시작한다. 노드는 사용자가 정의한 트리거 파라미터 스키마(`config.parameters`)로 진입 어댑터가 넘긴 원시 입력을 해석·검증하고, 그 결과를 `output.parameters` 로 내보낸다. 웹채팅 인스턴스로 시작한 실행이면 서버가 검증한 고객 식별을 `output.identity` 로 함께 내보낸다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)).
 
 이 문서는 노드 설정, 설정 화면, 포트, 실행 로직, 출력 형태, 파라미터 검증과 에러, 설정 요약을 정한다. 세 진입 경로가 공유하는 파라미터 계약과 스키마 정의는 [트리거 노드 공통](CLE-NODE-TRIG-COMMON.md), 노드 출력 필드 규칙은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md)이 정한다. 캔버스에서 이 노드를 자동으로 만들고 지울 수 없게 하는 편집 제약은 [워크플로우 에디터와 캔버스](../CLE-WF/CLE-WF-EDITOR.md)가 다룬다.
 
@@ -53,6 +53,7 @@ etag: "sha256-821069d6c906414f9aa8a8a28ad898d6b8186d79118da4ccecd30a7a4242e0a0"
 - REQ-MANUAL-023 WHILE 웹훅·스케줄 진입 경로인 동안 THE SYSTEM SHALL 마스킹 표시 재제출 검사를 하지 않는다.
 - REQ-MANUAL-024 WHEN 파라미터 검증 실패로 400 을 응답하면 THE SYSTEM SHALL `{ error: { code, message, requestId, details } }` 에러 응답 봉투로 보내고 내부 사유를 `details[]` 의 `UPPER_SNAKE_CASE` 필드 코드로 바꿔 싣는다.
 - REQ-MANUAL-025 WHEN 캔버스에 수동 트리거 노드를 그리면 THE SYSTEM SHALL 파라미터 개수를 `Parameters: N` 또는 `(none)` 으로 요약해 보인다. (미구현)
+- REQ-MANUAL-026 WHEN 웹훅 진입 입력에 최상위 `identity` 가 있으면 THE SYSTEM SHALL 그 값을 바꾸지 않고 `output.identity` 로 싣고 수동 · 스케줄 · 수동 재실행 경로에서는 `output.identity` 를 싣지 않는다. (미구현)
 
 ## 설정
 
@@ -82,7 +83,7 @@ etag: "sha256-821069d6c906414f9aa8a8a28ad898d6b8186d79118da4ccecd30a7a4242e0a0"
 
 입력 포트는 없다(`inputs: []`). 워크플로우 진입점이기 때문이다([트리거 노드 공통](CLE-NODE-TRIG-COMMON.md#31-입력-포트가-없다)).
 
-`execute(input, config, context)` 에 들어오는 `input` 은 진입 어댑터가 넘기는 외부 진입 데이터다. 수동은 `{ parameters }`, 웹훅은 `{ parameters, body, headers, query, method }`, 스케줄은 `{ parameters }` 이고, 어댑터가 `__triggerSource: 'manual' | 'webhook' | 'schedule'` 마커를 함께 넣는다. 핸들러는 이 마커로 `meta.source` 를 채우고 출력 전에 지운다.
+`execute(input, config, context)` 에 들어오는 `input` 은 진입 어댑터가 넘기는 외부 진입 데이터다. 수동은 `{ parameters }`, 웹훅은 `{ parameters, body, headers, query, method }`, 스케줄은 `{ parameters }` 이고, 어댑터가 `__triggerSource: 'manual' | 'webhook' | 'schedule'` 마커를 함께 넣는다. 웹채팅 인스턴스로 시작한 웹훅은 여기에 서버가 검증 결과로 채운 `identity` 가 더해진다. 핸들러는 이 마커로 `meta.source` 를 채우고 출력 전에 지운다.
 
 출력 포트는 다음과 같다.
 
@@ -114,14 +115,14 @@ flowchart TD
 2. 핸들러에 들어온다. `input.parameters` 가 객체면 그대로 쓰고, 아니면 `{}` 로 대체한다.
 3. 설정을 다시 싣는다. `context.rawConfig?.parameters ?? []` 를 `config.parameters` 에 싣는다. `defaultValue` 의 `{{ }}` 템플릿은 그대로 둔다([노드 출력 규약 Principle 7](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-7-설정-에코-원칙)).
 4. 진입 경로를 정한다. `input.__triggerSource` 마커를 먼저 쓴다. 마커가 없으면 `body`·`headers`·`query`·`method` 가운데 하나라도 있을 때 `webhook`, 아니면 `manual` 로 정한다.
-5. 출력 값을 만든다. `output.parameters = resolvedParameters` 다. 웹훅 경로일 때만 `output.request: { method, headers, query, body }` 로 전송 정보를 묶어 싣는다. 수동·스케줄 경로에서는 `output.request` 자체를 빼고, 마커(`__triggerSource`)가 출력으로 새지 않도록 지운다.
+5. 출력 값을 만든다. `output.parameters = resolvedParameters` 다. 웹훅 경로일 때만 `output.request: { method, headers, query, body }` 로 전송 정보를 묶어 싣는다. 웹훅 경로의 입력에 최상위 `identity` 가 있으면 `output.identity` 로 그대로 싣는다. 수동·스케줄 경로에서는 `output.request` 와 `output.identity` 를 빼고, 마커(`__triggerSource`)가 출력으로 새지 않도록 지운다.
 6. `meta.source: 'manual' | 'webhook' | 'schedule'` 을 채운다([노드 출력 규약 Principle 2](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-2-실행-메트릭에는-관측-값만-둔다)). `port`·`status` 는 비워 둔다. 엔진이 기본 포트 `out` 으로 보낸다.
 
 ## 출력 구조
 
 [노드 출력 규약 Principle 11](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-출력-예시-작성-규칙) 형식을 따른다. JSON 예시에서 `undefined` 필드는 빼고, 다섯 필드 밖 최상위 키는 쓰지 않는다.
 
-수동 트리거 노드는 입력을 기다리지 않고 바로 끝난다. 핸들러 단계에는 에러 포트가 없다. 검증 실패는 어댑터 단계의 사전 검증에서 끝난다. 정상 출력은 진입 경로에 따라 두 형태다. 수동·스케줄은 `output: { parameters }`, 웹훅은 여기에 `output.request` 가 더해진다. 두 경우 모두 `meta.source` 로 진입 경로를 알 수 있다.
+수동 트리거 노드는 입력을 기다리지 않고 바로 끝난다. 핸들러 단계에는 에러 포트가 없다. 검증 실패는 어댑터 단계의 사전 검증에서 끝난다. 정상 출력은 진입 경로에 따라 두 형태다. 수동·스케줄은 `output: { parameters }`, 웹훅은 여기에 `output.request` 가 더해진다. 웹채팅 인스턴스로 시작한 웹훅에는 `output.identity` 도 더해진다. 모든 경우에 `meta.source` 로 진입 경로를 알 수 있다.
 
 ### 수동·스케줄 경로 (port `out`)
 
@@ -188,6 +189,40 @@ flowchart TD
 - `$node["Manual Trigger"].config.parameters[0].name` → `"orderId"`(스키마 정의)
 - `$node["Manual Trigger"].output.request.method` → `"POST"`(웹훅 경로만)
 - `$node["Manual Trigger"].meta.source` → `"manual"`, `"webhook"`, `"schedule"`
+
+### 웹채팅 경로의 `identity` (port `out`)
+
+웹채팅 인스턴스로 시작한 실행은 웹훅 경로로 들어온다. 웹훅 어댑터는 서버가 시작 요청을 검증해 채운 최상위 `identity` 를 입력에 함께 넘기고 핸들러는 그 값을 `output.identity` 로 싣는다. 값의 모양과 채우는 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)이 정한다. 시작 요청 본문의 `identity` 는 저장 전에 지워지므로 `output.request.body` 에는 없다.
+
+```json
+{
+  "config": { "parameters": [] },
+  "output": {
+    "parameters": {},
+    "request": {
+      "method":  "POST",
+      "headers": { "content-type": "application/json" },
+      "query":   {},
+      "body":    { "profile": { "name": "홍길동" } }
+    },
+    "identity": { "userId": "10293", "verified": true, "method": "hmac" }
+  },
+  "meta": { "source": "webhook" }
+}
+```
+
+| 필드 | 타입 | 출처 | 설명 |
+| --- | --- | --- | --- |
+| `output.identity` | object | 런타임, 웹채팅 시작 검증 | 웹채팅 인스턴스로 시작한 실행에만 있다. 인증 웹훅 · 수동 · 스케줄 · 수동 재실행 경로에는 없다. |
+| `output.identity.userId` | string / null | 런타임, 웹채팅 시작 검증 | 서명으로 검증한 회원 ID. `verified` 가 `true` 일 때만 값이 있다. |
+| `output.identity.verified` | boolean | 런타임, 웹채팅 시작 검증 | 서명 검증에 성공했는지. |
+| `output.identity.method` | `'hmac'` / null | 런타임, 웹채팅 시작 검증 | 검증 방식. 검증하지 않았거나 실패했으면 null 이다. |
+| `output.identity.reason` | string | 런타임, 웹채팅 시작 검증 | `verified` 가 `false` 일 때만 있다. 사유 목록은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)에 있다. |
+
+- `$node["Manual Trigger"].output.identity.userId` → `"10293"`
+- `$trigger.identity.verified` → `true`([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md))
+
+권한 판단에는 `verified` 가 `true` 인 `userId` 만 쓴다. `output.request.body.profile` 의 값은 호스트 페이지가 브라우저에서 넘긴 값이라 권한 판단에 쓰지 않는다.
 
 ## 검증과 에러
 
@@ -273,7 +308,7 @@ flowchart TD
 
 | 한 시점에서만 볼 때 | 새는 것 |
 | --- | --- |
-| 해석한 직후만 | `coerceToType('***', 'boolean')` 은 `Boolean('***')` → `true` 라서 검사할 때 원본 문자열이 이미 없다. boolean 파라미터가 통째로 빠져나간다. number 는 `coerce_failed` 가 먼저 나서 사용자가 "타입 오류" 를 본다. 안내가 틀린다. `defaultValue` 가 마스킹 표시면 손대지 않은 필드까지 실행할 때마다 거부된다. |
+| 해석한 직후만 | `coerceToType('***', 'boolean')` 은 `Boolean('***')` → `true` 라서 검사할 때 원본 문자열이 이미 없다. boolean 파라미터가 통째로 빠져나간다. number 는 `coerce_failed` 가 먼저 나서 사용자가 "타입 에러" 를 본다. 안내가 틀린다. `defaultValue` 가 마스킹 표시면 손대지 않은 필드까지 실행할 때마다 거부된다. |
 | 원본만 | object·array 파라미터를 JSON 문자열(`'{"apiKey":"***"}'`)로 보내면 그 문자열은 마스킹 표시와 정확히 같지 않다. 마스킹 표시는 파싱한 뒤에야 끝 값으로 드러난다. |
 
 그래서 문자열이 살아 있는 원본을 먼저 보고, 해석한 뒤 한 번 더 본다. 두 검사 모두 대상 키를 원본 기준으로 잡는다. 그래야 `defaultValue` 로 채운 값을 막지 않는다.
@@ -301,3 +336,12 @@ flowchart TD
 ### 수동 트리거 노드를 패스스루로 보지 않는 이유
 
 옛 노드 요구사항과 일부 문서는 이 노드를 "워크플로우 입력 데이터를 그대로 출력 포트로 넘기는 패스스루" 로 적었다. 실제 노드는 `config.parameters` 스키마로 입력을 검증·기본값 적용·타입 변환한 `output.parameters` 를 내고, 웹훅 경로에서는 `output.request` 로 전송 정보를 다시 묶으며, 엔진 마커를 지운다. 그래서 요구와 카탈로그 설명을 이 문서 기준으로 맞췄다.
+
+### 웹채팅 `identity` 는 `output.request` 밖에 둔다
+
+결정일: 2026-12-03
+
+`output.request` 는 호출자가 보낸 전송 정보를 그대로 묶은 값이다. `identity` 는 호출자가 보낸 값이 아니라 서버가 서명을 검증해 만든 결과다. 같은 묶음에 두면 작성자가 요청 페이로드처럼 다루기 쉽고 `body.profile` 과 같은 신뢰 수준으로 보인다. 그래서 `output.identity` 로 따로 둔다. 수동 재실행은 새 실행 생성 경로라서 원래 실행의 `identity` 를 이어받지 않는다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)의 「다른 실행 생성 경로의 값으로 채우지 않는다」).
+
+- 기각: `output.request.identity`. 위 이유로 받지 않는다.
+- 기각: `output.parameters.identity`. 사용자가 정의한 파라미터 이름과 겹칠 수 있고 파라미터 스키마로 해석한 값처럼 보인다.
