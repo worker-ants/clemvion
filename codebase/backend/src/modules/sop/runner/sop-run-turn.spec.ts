@@ -24,6 +24,7 @@ import type {
   SopTurnInput,
 } from './sop-runner.types';
 import { SopTraceRecorder } from './sop-trace';
+import * as unmatchedModule from './sop-unmatched';
 import {
   SopNoApprovedVersionError,
   SopTurnAbortedError,
@@ -2289,20 +2290,28 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
       ]);
     });
 
-    it('limit 이 아닌 넘김(tool_failed)으로 끝난 턴도 판정하며 메시지를 받은 요청 건이 있으면 남기지 않는다', async () => {
-      const env = setup();
-      env.ports.tools.handlers['orders.get'] = () =>
-        toolFail('unavailable', 'UPSTREAM_DOWN');
+    it('limit 이 아닌 넘김(tool_failed)으로 끝난 턴도 판정을 부른다', async () => {
+      // 메시지를 받은 요청 건이 도구를 부르다 넘기는 턴에서는 unmatched 가 남을 수 없어(받은 건이 있다) 이벤트로는
+      // 판정 호출 여부가 갈리지 않는다. 그래서 판정 함수 호출을 직접 센다.
+      const judge = jest.spyOn(unmatchedModule, 'recordUnmatched');
+      try {
+        const env = setup();
+        env.ports.tools.handlers['orders.get'] = () =>
+          toolFail('unavailable', 'UPSTREAM_DOWN');
 
-      const result = await turn(
-        env,
-        createInitialSopRunnerState(),
-        message('A100 주문 조회'),
-      );
+        const result = await turn(
+          env,
+          createInitialSopRunnerState(),
+          message('A100 주문 조회'),
+        );
 
-      expect(result.handoff).toMatchObject({ reason: 'tool_failed' });
-      expect(eventsOf(result, 'transition').length).toBeGreaterThan(0);
-      expect(eventsOf(result, 'unmatched')).toEqual([]);
+        expect(result.handoff).toMatchObject({ reason: 'tool_failed' });
+        expect(eventsOf(result, 'transition').length).toBeGreaterThan(0);
+        expect(eventsOf(result, 'unmatched')).toEqual([]);
+        expect(judge).toHaveBeenCalledTimes(1);
+      } finally {
+        judge.mockRestore();
+      }
     });
 
     it('개념이 해당 없어도 되묻던 요청 건이 답을 받았으면 남기지 않는다', async () => {
