@@ -24,6 +24,8 @@ import { logSopTraceViolations } from '../src/modules/sop/metrics/sop-violation-
  *   실제 모델 · 실제 쇼핑몰은 부르지 않는다.
  * - 판정을 약하게 바꾸지 않았는지도 같은 행으로 본다. 저장된 `turn_start` 의 identity 를 검증 실패 · 다른 회원으로
  *   바꾸면 여전히 `unverified_principal` 이다.
+ * - 서명을 거치지 않은 시작(서명 없음 · 서명 없이 검증 결과 모양만 보냄 · 모드 off)도 같은 경로로 돌려 SOP 노드에
+ *   principal 이 생기지 않는지 본다(SOP 1단계 완료 기준 3, NERV Task `CLE-T-240DAP`).
  *
  * 공개 웹훅 시작 한도(IP 당 분당 10건)에 걸리지 않게 요청마다 다른 `X-Forwarded-For` 를 붙인다.
  * 이 파일도 `secret_store` 행을 만들고 raw `DELETE FROM trigger` 로는 지워지지 않는다. 그 고아 행이 무해한 이유는
@@ -37,6 +39,8 @@ const JWT_SECRET =
   process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
 const WEBCHAT_ON = { enabled: true, tokenStrategy: 'per_execution' };
 const USER_ID = 'member.01';
+
+type IdentityMode = 'off' | 'optional' | 'required';
 
 /** 고객 개념 하나만 있는 컴파일 결과. 메시지가 오면 runner 가 개념 분류(판단 LLM 호출)를 한 번 한다. */
 const ROUTABLE_COMPILED = {
@@ -162,7 +166,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
    * manual_trigger → sop_agent 워크플로우와 웹채팅 웹훅 트리거를 만든다. 시크릿을 발급하고 고객 식별 모드를 저장한다.
    */
   async function createWebChatSop(
-    mode: 'optional' | 'required',
+    mode: IdentityMode,
     llmConfigId: string,
   ): Promise<{ path: string; secret: string; sopId: string }> {
     const wf = await api.post('/api/workflows', {
@@ -251,15 +255,17 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
    * 웹훅으로 시작해 대기에 들어간 뒤 모델 설정을 지우고 메시지를 보낸다. 판단 호출이 실패한 턴의 추적 행을 돌려준다.
    */
   async function runOneTurn(
-    mode: 'optional' | 'required',
-    identityOf: (secret: string) => Record<string, unknown>,
+    mode: IdentityMode,
+    identityOf: (secret: string) => Record<string, unknown> | undefined,
   ): Promise<{ inputIdentity: unknown; rows: TraceRow[] }> {
     const llmId = await createLlm();
     const chat = await createWebChatSop(mode, llmId);
+    // undefined 면 identity 키 없이 보낸다(서명 없이 시작).
+    const identity = identityOf(chat.secret);
     const started = await request(BASE_URL)
       .post(`/api/hooks/${chat.path}`)
       .set('X-Forwarded-For', randomClientIp())
-      .send({ message: 'hi', identity: identityOf(chat.secret) });
+      .send({ message: 'hi', ...(identity ? { identity } : {}) });
     expect(started.status).toBe(202);
     const executionId = started.body.data.executionId as string;
     expect(
@@ -412,4 +418,55 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
     expect(start.data.principal).toBeNull();
     expect(findSopStage1Violations(asEvents(rows))).toEqual([]);
   }, 60_000);
+
+  // 서명 검증을 거치지 않은 시작은 SOP 노드에 principal 을 만들지 않는다(SOP 1단계 완료 기준 3).
+  // `required` 에서 서명이 없거나 틀린 시작은 실행을 만들지 않는다(`webchat-identity-start.e2e-spec.ts`).
+  it.each<{
+    name: string;
+    mode: IdentityMode;
+    identityOf: (secret: string) => Record<string, unknown> | undefined;
+    reason: string;
+  }>([
+    {
+      name: 'optional · 서명 없이 시작',
+      mode: 'optional',
+      identityOf: () => undefined,
+      reason: 'missing',
+    },
+    {
+      name: 'optional · 서명 없이 검증 결과 모양(verified: true)만 보냄',
+      mode: 'optional',
+      identityOf: () => ({
+        userId: USER_ID,
+        verified: true,
+        method: 'hmac',
+        source: null,
+      }),
+      reason: 'malformed',
+    },
+    {
+      name: 'off · 맞는 서명을 보냄',
+      mode: 'off',
+      identityOf: (secret) => signedIdentity(secret),
+      reason: 'disabled',
+    },
+  ])(
+    '$name — turn_start 에 사유를 싣고 principal 이 없어 위반이 아니다',
+    async ({ mode, identityOf, reason }) => {
+      const { inputIdentity, rows } = await runOneTurn(mode, identityOf);
+      expect(inputIdentity).toEqual({
+        userId: null,
+        verified: false,
+        method: null,
+        source: null,
+        reason,
+      });
+
+      const start = turnStartOf(rows);
+      expect(start.data.identity).toEqual(inputIdentity);
+      expect(start.data.principal).toBeNull();
+      expect(findSopStage1Violations(asEvents(rows))).toEqual([]);
+    },
+    60_000,
+  );
 });
