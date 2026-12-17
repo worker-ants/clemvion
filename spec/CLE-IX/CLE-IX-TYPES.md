@@ -2,21 +2,21 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "a5402fabaae2cd9f043226bf8a969bc779977b493896089795b6a68284443b58"
-read_as: "approved"
-task: null
+content_hash: "f5638875c970e027f5212e250dbe13c5bc646d5bdbc241561035e77505c99bca"
+read_as: "approved_fallback"
+task: "CLE-T-WNGVST"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "e3c9fa0592536004cc7c04aa61b4a6ea7256a256e5f3c211b42b94350a0d3a20"
-etag: "sha256-61b2e5569ed518ddc1593a6f5403a013ec225b2826d75b1477fea401fdaf2d17"
+mirror_sha256: "d7cd4adb86864e64baca82a233cc0305f7bb6d10031e7f0b4f89040e3cdd4515"
+etag: "sha256-4b900892e894c3e85a25d6a7b33d3a199744e02738bf680b7a3231b13d54c4e2"
 ---
-> 구현 상태: 부분 구현 (웹채팅의 확인 카드 처리는 미구현) · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -82,7 +82,7 @@ etag: "sha256-61b2e5569ed518ddc1593a6f5403a013ec225b2826d75b1477fea401fdaf2d17"
 
 - AST 가드의 `REGISTRY_SITES` 는 세 파일이다. `use-execution-events.ts`((a)·(b)), `apply-execution-snapshot.ts`((c)), `use-result-detail-waiting.ts`((d), 에디터 drawer 와 실행 상세 페이지가 공유하는 `deriveFlags` 파생 위치).
 - (e) `result-detail.tsx` formPreview 와 `AssistantPresentationsBlock` 은 AST 가드 대신 TS exhaustive `default: never`(switch)로만 덮인다. 동작은 같고 가드 종류만 다르다.
-- drawer 에 남은 `isLiveConversation`(`ai_conversation`·`ai_form_render`·`sop_confirmation` 세 값만 구분)은 exhaustive 분기와 달리 부분집합 소비처다(`||` 비교, switch·`assertNever` 아님). 두 가드 어느 쪽에도 걸리지 않고, 새 값은 여기서 자동으로 "실시간 아님" 으로 처리된다. `isLiveConversation` 이 일부러 "실시간 AI 턴" 값만 가르는 이진 판정이라 허용한다. 새 blocking AI 종류를 더할 때 함께 점검한다.
+- drawer 의 `isLiveConversation` 은 대기 유형이 multi-turn 대화(`ai_conversation`·`ai_form_render`·`sop_confirmation`)인지를 레지스트리 술어 `isMultiTurnInteractionType` 으로 판정한다. 그 술어가 읽는 표는 `Record<WaitingInteractionType, boolean>` 이라 새 값을 더하면 그 값을 분류하기 전까지 컴파일이 실패한다. 부분집합 판정이라 AST 가드의 `REGISTRY_SITES` 에는 넣지 않는다.
 - switch 누락은 규칙 3 의 컴파일러 단계에서 따로 실패한다.
 
 ### 서버 안 소비자: 채팅 채널
@@ -167,10 +167,11 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 ## 구현 위치
 
 - `codebase/frontend/src/lib/__tests__/interaction-type-exhaustiveness.test.ts` (AST 가드)
-- `codebase/frontend/src/lib/conversation/interaction-type-registry.ts` (가드 값 목록, 양방향 잠금)
+- `codebase/frontend/src/lib/conversation/interaction-type-registry.ts` (가드 값 목록, 양방향 잠금, multi-turn 분류 `isMultiTurnInteractionType`)
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (`ConversationTurnSource`·`PresentationType`·`threadTurnsToConversationItems`·`mergeRagRetrievalItems`)
 - `codebase/frontend/src/lib/utils/exhaustive.ts` (`assertNever`)
 - `codebase/frontend/src/lib/conversation/sop-prompts.ts`, `codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx` (`sop_confirmation` 의 확인 카드와 `pendingChoices` 선택지 버튼, (e))
+- `codebase/channel-web-chat/src/lib/sop-prompts.ts` (웹채팅이 `ai_conversation` 맥락의 `pendingConfirmations` · `pendingChoices` 를 읽는다)
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`WaitingInteractionType`)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts`, `button-interaction.service.ts`
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts`, `park-entry-dispatch.ts`, `waiting-surface-guard.ts`
