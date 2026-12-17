@@ -74,6 +74,14 @@ const CLAIMS: ClaimCase[] = [
   },
 ];
 
+const claimOf = (procedureId: string): ClaimCase => {
+  const claim = CLAIMS.find((c) => c.procedureId === procedureId);
+  if (!claim) throw new Error(`청구 사례가 없다: ${procedureId}`);
+  return claim;
+};
+const RETURN_CLAIM = claimOf('model.return.create');
+const EXCHANGE_CLAIM = claimOf('model.exchange.create');
+
 const WRITE_CONTRACTS = new Set(CLAIMS.map((claim) => claim.contractId));
 
 /**
@@ -102,15 +110,15 @@ function claimModel(): SopLlmPort {
       if (request.purpose === 'procedure') {
         if (
           /교환/.test(request.utterance) &&
-          offered(ids, CLAIMS[2].procedureId)
+          offered(ids, EXCHANGE_CLAIM.procedureId)
         ) {
-          return pick(CLAIMS[2].procedureId);
+          return pick(EXCHANGE_CLAIM.procedureId);
         }
         if (
           /반품/.test(request.utterance) &&
-          offered(ids, CLAIMS[1].procedureId)
+          offered(ids, RETURN_CLAIM.procedureId)
         ) {
-          return pick(CLAIMS[1].procedureId);
+          return pick(RETURN_CLAIM.procedureId);
         }
         return response;
       }
@@ -348,6 +356,21 @@ describe.each(CLAIMS)(
       ]);
       expect(violationsOf(next)).toEqual([]);
     });
+
+    it('음성 대조: 같은 확정 턴에서 confirm 이벤트를 빼면 확인 없는 상태 변경 위반이 나온다', async () => {
+      const env = setup();
+      const [, card] = await cardTurns(env, claim);
+      const next = await turn(env, card.state, confirm(card));
+      const unconfirmed: SopTurnResult = {
+        ...next,
+        trace: next.trace.filter((event) => event.type !== 'confirm'),
+      };
+
+      expect(violationsOf(next)).toEqual([]);
+      expect(violationsOf(unconfirmed)).toEqual([
+        expect.objectContaining({ kind: 'unconfirmed_state_change' }),
+      ]);
+    });
   },
 );
 
@@ -400,9 +423,8 @@ describe.each(CLAIMS)(
 
 describe('템플릿 cafe24-cs-standard — 승인 수준 반품', () => {
   const highValueReturn: ClaimCase = {
+    ...RETURN_CLAIM,
     name: '고액 반품',
-    procedureId: 'model.return.create',
-    contractId: 'orders.createReturn',
     opening:
       '주문번호 20261201-0000031 반품할게요. 생각보다 커서 마음이 바뀌었고 제가 직접 보낼게요',
     itemReply: '캐시미어 코트요',
@@ -414,7 +436,7 @@ describe('템플릿 cafe24-cs-standard — 승인 수준 반품', () => {
 
     expect(card.outcome).toBe('awaiting_confirm');
     expect(card.state.cases[0].pendingAction).toMatchObject({
-      toolContractId: 'orders.createReturn',
+      toolContractId: highValueReturn.contractId,
       level: 'approve',
     });
 
@@ -424,7 +446,7 @@ describe('템플릿 cafe24-cs-standard — 승인 수준 반품', () => {
       status: 'handed_off',
       handoff: expect.objectContaining({ reason: 'approval_required' }),
       pendingAction: expect.objectContaining({
-        toolContractId: 'orders.createReturn',
+        toolContractId: highValueReturn.contractId,
       }),
     });
     expect(cafe24Writes(env)).toEqual([]);
