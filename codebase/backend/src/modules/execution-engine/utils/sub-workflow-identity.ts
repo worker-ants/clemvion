@@ -6,12 +6,17 @@ import type {
   ExecutionContext,
   TriggerExpressionData,
 } from '../../../nodes/core/node-handler.interface';
+import type { TriggerIdentity } from '../../../nodes/core/trigger-identity';
+import { extractTriggerData } from '../expression/trigger-data.util';
 
 /*
  * 서브 워크플로우 실행에는 최상위 `identity` 가 없다. `identity` 는 웹훅 어댑터가 웹채팅 시작 검증 결과로만 채우는 칸이고
  * (REQ-WCIDENT-025), 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 아직 정하지 않았다. 정하기 전까지는 별도
  * 자식 실행과 부모 실행 안의 동기 호출 모두 서브 워크플로우 안의 노드에 `identity` 를 보이지 않는다(동기 호출 포함은
- * CLE-T-T632E3 질문의 답이다). 이 파일의 두 함수가 그 규칙을 맡는다.
+ * CLE-T-T632E3 질문의 답이다). 이 파일의 함수들이 그 규칙을 맡는다.
+ *
+ * `ExecutionContext.triggerData` 는 {@link triggerDataOf} 로만 읽는다. 다른 곳에서 직접 읽으면 저장소 가드
+ * `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다(CLE-T-8Y9B9S).
  */
 
 /**
@@ -52,4 +57,22 @@ export function triggerDataOf(
   const { identity: _identity, ...rest } = data;
   void _identity;
   return rest;
+}
+
+/**
+ * 실행 입력 하나에서 지금 깊이의 노드가 볼 고객 식별(`identity`). 없으면 `undefined` 다.
+ *
+ * `$trigger.identity` 를 만드는 두 단계를 그대로 거친다. 실행 입력에서 웹훅 경로와 모양을 보는 `extractTriggerData` 와
+ * 서브 워크플로우 깊이를 보는 {@link triggerDataOf} 다. 수동 트리거 노드의 `output.identity`(REQ-MANUAL-026)가 이
+ * 함수로 고르므로 `$trigger.identity` · SOP 고객 식별과 기준이 갈라지지 않는다. 고른 값은 입력의 `identity` 객체
+ * 그대로이고 받은 값은 바꾸지 않는다.
+ */
+export function visibleTriggerIdentityOf(
+  input: unknown,
+  recursionDepth: number,
+): TriggerIdentity | undefined {
+  return triggerDataOf({
+    triggerData: extractTriggerData(input),
+    recursionDepth,
+  })?.identity;
 }

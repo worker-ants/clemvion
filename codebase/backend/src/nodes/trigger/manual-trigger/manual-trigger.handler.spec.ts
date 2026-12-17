@@ -396,8 +396,9 @@ describe('ManualTriggerHandler', () => {
       },
     );
 
-    // 선택 규칙은 핸들러 · `extractTriggerData` · `triggerDataOf` 세 곳에 따로 있다. 같은 입력에서
-    // 핸들러의 `output.identity` 가 `$trigger.identity` 와 어긋나지 않게 고정한다(깊이 0).
+    // 핸들러는 `$trigger.identity` 와 같은 함수(`visibleTriggerIdentityOf`)로 고른다. 같은 입력에서
+    // `output.identity` 가 `extractTriggerData` 의 `identity` 와 어긋나지 않게 고정한다(깊이 0).
+    // 깊이 1 이상과 `$trigger` · SOP 고객 식별까지 맞춘 대조는 `sub-workflow-identity.spec.ts` 에 있다.
     it.each<[string, Record<string, unknown>]>([
       ['검증 성공 identity', webchatInput(verified())],
       [
@@ -432,6 +433,16 @@ describe('ManualTriggerHandler', () => {
       [
         'schedule 마커',
         { __triggerSource: 'schedule', parameters: {}, identity: verified() },
+      ],
+      // 규격 밖 마커는 `meta.source` 를 전송 필드로 'webhook' 이라 판정하지만 `$trigger` 는 비운다.
+      // `output.identity` 도 `$trigger.identity` 를 따라 싣지 않는다.
+      [
+        '규격 밖 마커와 전송 필드',
+        { ...webchatInput(verified()), __triggerSource: 'other' },
+      ],
+      [
+        'null 마커와 전송 필드',
+        { ...webchatInput(verified()), __triggerSource: null },
       ],
     ])(
       '깊이 0 에서 output.identity 가 $trigger.identity 와 같다(%s)',

@@ -1,6 +1,16 @@
+import type { ConfigService } from '@nestjs/config';
+import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
 import type { TriggerIdentity } from '../../../nodes/core/trigger-identity';
+import { ManualTriggerHandler } from '../../../nodes/trigger/manual-trigger/manual-trigger.handler';
+import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
+import { ExpressionResolverService } from '../expression/expression-resolver.service';
 import { extractTriggerData } from '../expression/trigger-data.util';
-import { subWorkflowChildInput, triggerDataOf } from './sub-workflow-identity';
+import { SOP_AGENT_NODE_TYPE, sopEntryContextFields } from './sop-agent-engine';
+import {
+  subWorkflowChildInput,
+  triggerDataOf,
+  visibleTriggerIdentityOf,
+} from './sub-workflow-identity';
 
 const FORGED_IDENTITY: TriggerIdentity = {
   verified: true,
@@ -127,5 +137,196 @@ describe('triggerDataOf', () => {
     expect(
       triggerDataOf({ triggerData: undefined, recursionDepth: 1 }),
     ).toBeUndefined();
+  });
+});
+
+describe('visibleTriggerIdentityOf', () => {
+  const webchat = {
+    __triggerSource: 'webhook',
+    body: {},
+    identity: FORGED_IDENTITY,
+  };
+
+  it('최상위 실행(깊이 0)의 웹훅 입력이면 입력의 identity 객체를 그대로 돌려준다', () => {
+    expect(visibleTriggerIdentityOf(webchat, 0)).toBe(FORGED_IDENTITY);
+  });
+
+  it.each([1, 2])('서브 워크플로우 깊이(%i)에서는 undefined 다', (depth) => {
+    expect(visibleTriggerIdentityOf(webchat, depth)).toBeUndefined();
+  });
+
+  it('받은 입력을 바꾸지 않는다', () => {
+    visibleTriggerIdentityOf(webchat, 1);
+    expect(webchat.identity).toBe(FORGED_IDENTITY);
+  });
+});
+
+/**
+ * 같은 실행 입력과 깊이에서 세 소비처가 같은 identity 를 본다(NERV Task `CLE-T-8Y9B9S`).
+ * - 수동 트리거 노드 `output.identity`(REQ-MANUAL-026)
+ * - 표현식 `$trigger.identity`(`ExpressionResolverService`)
+ * - SOP 에이전트 노드 핸들러 맥락의 `identity`(`sopEntryContextFields`)
+ *
+ * context 의 `triggerData` 는 엔진처럼 실행 입력에서 뽑는다(`extractTriggerData`). 깊이 1 이상은 서브 워크플로우 안이다.
+ */
+describe('세 소비처의 identity 대조', () => {
+  const verified: TriggerIdentity = {
+    userId: '10293',
+    verified: true,
+    method: 'hmac',
+    source: { service: 'cafe24', mallId: 'mall-1' },
+  };
+  const failed: TriggerIdentity = {
+    userId: null,
+    verified: false,
+    method: null,
+    source: null,
+    reason: 'bad_signature',
+  };
+  const transport = {
+    parameters: {},
+    body: { message: 'hi' },
+    headers: { 'content-type': 'application/json' },
+    query: {},
+    method: 'POST',
+  };
+
+  const resolver = new ExpressionResolverService({
+    get: () => undefined,
+  } as unknown as ConfigService);
+  const handler = new ManualTriggerHandler();
+
+  function contextFor(
+    input: unknown,
+    recursionDepth: number,
+  ): ExecutionContext {
+    const triggerData = extractTriggerData(input);
+    return {
+      executionId: 'exec-1',
+      workflowId: 'wf-1',
+      variables: {},
+      nodeOutputCache: {},
+      structuredOutputCache: {},
+      engineResolvedConfigCache: {},
+      conversationThread: createEmptyConversationThread(),
+      recursionDepth,
+      ...(triggerData ? { triggerData } : {}),
+    };
+  }
+
+  async function identitiesSeenBy(
+    input: unknown,
+    context: ExecutionContext,
+  ): Promise<{ trigger: unknown; expression: unknown; sop: unknown }> {
+    const result = (await handler.execute(input, {}, context)) as unknown as {
+      output: Record<string, unknown>;
+    };
+    const expression = resolver.buildExpressionContext(
+      input,
+      context,
+      new Map(),
+    ).$trigger as Record<string, unknown>;
+    return {
+      trigger: result.output.identity,
+      expression: expression.identity,
+      // SOP 쪽은 값이 없으면 `null` 이다. 다른 둘과 맞춰 `undefined` 로 읽는다.
+      sop:
+        sopEntryContextFields(SOP_AGENT_NODE_TYPE, context).identity ??
+        undefined,
+    };
+  }
+
+  const inputs: Array<[string, unknown]> = [
+    [
+      '검증 성공 웹채팅',
+      { __triggerSource: 'webhook', ...transport, identity: verified },
+    ],
+    [
+      '검증 실패 웹채팅',
+      { __triggerSource: 'webhook', ...transport, identity: failed },
+    ],
+    [
+      '모양이 틀린 identity',
+      {
+        __triggerSource: 'webhook',
+        ...transport,
+        identity: { ...verified, verified: 'yes' },
+      },
+    ],
+    ['identity 없는 웹훅', { __triggerSource: 'webhook', ...transport }],
+    ['마커 없이 전송 필드만 있는 웹훅', { ...transport, identity: verified }],
+    [
+      'manual 마커',
+      { __triggerSource: 'manual', parameters: {}, identity: verified },
+    ],
+    [
+      'schedule 마커',
+      { __triggerSource: 'schedule', parameters: {}, identity: verified },
+    ],
+    [
+      '규격 밖 마커와 전송 필드',
+      { __triggerSource: 'other', ...transport, identity: verified },
+    ],
+    [
+      'null 마커와 전송 필드',
+      { __triggerSource: null, ...transport, identity: verified },
+    ],
+    ['객체가 아닌 입력', null],
+  ];
+  const cases = [0, 1, 2].flatMap((depth) =>
+    inputs.map(([label, input]) => [label, depth, input] as const),
+  );
+
+  it.each(cases)(
+    '%s · 깊이 %i 에서 세 값이 같다',
+    async (_label, depth, input) => {
+      const seen = await identitiesSeenBy(input, contextFor(input, depth));
+      const expected = visibleTriggerIdentityOf(input, depth);
+
+      expect(seen).toEqual({
+        trigger: expected,
+        expression: expected,
+        sop: expected,
+      });
+      if (depth > 0) expect(expected).toBeUndefined();
+    },
+  );
+
+  it('[전제] 깊이 0 의 웹채팅 입력은 세 값 모두 identity 를 본다', async () => {
+    const input = {
+      __triggerSource: 'webhook',
+      ...transport,
+      identity: verified,
+    };
+    const seen = await identitiesSeenBy(input, contextFor(input, 0));
+
+    expect(seen).toEqual({
+      trigger: verified,
+      expression: verified,
+      sop: verified,
+    });
+  });
+
+  it('부모의 검증된 identity 가 context 에 남고 자식 입력에 위조 identity 가 있어도 깊이 1 에서는 셋 다 보지 않는다', async () => {
+    const parentInput = {
+      __triggerSource: 'webhook',
+      ...transport,
+      identity: verified,
+    };
+    const childInput = {
+      __triggerSource: 'webhook',
+      ...transport,
+      identity: FORGED_IDENTITY,
+    };
+    const context = { ...contextFor(parentInput, 1) };
+    expect(context.triggerData?.identity).toBe(verified);
+
+    const seen = await identitiesSeenBy(childInput, context);
+
+    expect(seen).toEqual({
+      trigger: undefined,
+      expression: undefined,
+      sop: undefined,
+    });
   });
 });
