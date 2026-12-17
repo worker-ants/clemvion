@@ -172,6 +172,9 @@ HMAC을 쓰면 서버가 본문 원본 바이트로 서명을 검증해요. 외�
 {{ $node["Manual Trigger"].output.request.query.source }}
 {{ $node["Manual Trigger"].output.request.body.raw }}              // 파싱된 원본 본문
 
+// 웹채팅 위젯으로 시작한 실행에만 있는 고객 식별 결과 (없을 수 있으니 ?. 로 읽어요)
+{{ $node["Manual Trigger"].output.identity?.userId }}
+
 // 실행 출처 분기
 {{ $node["Manual Trigger"].meta.source }}        // "manual" | "webhook" | "schedule"
 ```
@@ -179,6 +182,10 @@ HMAC을 쓰면 서버가 본문 원본 바이트로 서명을 검증해요. 외�
 
 <Callout type="note">
 Manual / Schedule 어댑터로 실행된 경우에는 `output.request`가 아예 존재하지 않아요. 같은 워크플로우를 여러 트리거로 재사용한다면 `meta.source`로 분기하거나, `output.request?.method`처럼 옵셔널 체이닝을 써요.
+</Callout>
+
+<Callout type="note">
+`output.identity`는 웹채팅 위젯으로 시작한 실행에만 있어요. 인증 웹훅·공개 웹훅, Manual·Schedule 실행, 입력을 바꿔 다시 실행한 실행, 서브 워크플로우 안에는 없으니 `output.identity?.userId`처럼 `?.`로 읽어요. 값은 `$trigger.identity`와 같고, 모양과 쓰는 법은 [표현식 변수와 컨텍스트](/docs/04-expression-language/variables-and-context)에서 설명해요.
 </Callout>
 
 ## 외부 인터랙션 채널 (웹훅 + Form/AI 대화)
