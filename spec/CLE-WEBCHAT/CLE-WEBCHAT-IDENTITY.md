@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "164a35e3948c847f850f48a01ea0104828e7b9a7aafc11e21d1c21215c13b39e"
+content_hash: "b5bd9113173544fcde5eb22915edde3f2c92ed8ae9f0fcb087efe1dceac88ecc"
 read_as: "approved_fallback"
-task: "CLE-T-T632E3"
+task: "CLE-T-WG54QQ"
 source_paths: []
-mirror_sha256: "a67366958afff9ebd37b4b79e8b2b6d7b56e634bdd161a8331c6a7bb4d94e764"
-etag: "sha256-b21733d47037fe0a7aed04b3082b9e592a8339e7099776a939e41062a4f848bc"
+mirror_sha256: "5b643447552b2b66c94f53f66af8ee91d3912f354b3e0d68ea89dba92b6e3142"
+etag: "sha256-00fe298bbbf5709c3d93540c0c2c3d412aebd99fa0e513c44ee3be1f94eca75b"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 
@@ -156,9 +156,9 @@ interface TriggerIdentity {
 - `identity.method` 는 검증 방식이다. 같은 입력의 최상위 `method`(웹훅 요청의 HTTP 메서드)와 이름만 같다. 채팅 채널 어댑터의 `SetupResult.identity`(봇 계정 정보)와도 다른 값이다.
 - 트리거 노드는 이 값을 출력 `identity` 로 내보낸다([수동 트리거 노드](../CLE-NODE-TRIG/CLE-NODE-MANUAL.md)). 표현식에서는 `$trigger.identity` 로 읽는다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md)).
 - 요청 페이로드로 덮어쓸 수 없다. `body.identity` 는 저장 전에 지운다. `profile` 안에 같은 이름의 키가 있어도 `profile` 의 값으로 남을 뿐이다.
-- 웹채팅이 아닌 경로(인증 웹훅 · 스케줄 · 채팅 채널 · 수동 실행)로 시작한 실행에는 `identity` 가 없다. 하류는 이때 검증된 고객이 없는 것으로 본다.
+- 웹채팅이 아닌 경로(인증 웹훅 · 스케줄 · 채팅 채널 · 수동 실행)로 시작한 실행에는 `identity` 가 없다. 서브 워크플로우 안의 노드는 동기 호출이어도 바깥 실행의 `identity` 를 보지 않는다([고객 식별](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)). 하류는 이때 검증된 고객이 없는 것으로 본다.
 - 권한 판단(소유권 확인, 본인만 할 수 있는 조회 · 변경)에는 `verified` 가 `true` 인 `userId` 만 쓴다. `profile` 의 값은 어떤 것도 권한 판단에 쓰지 않는다. 권한 판단에 `source` 를 쓰는 곳은 SOP 도구 실행기다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
-- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 실행 입력을 직접 읽지 않는다. 권한 판단에는 엔진이 이 값으로 만들어 넘긴 principal 만 쓰고 엔진이 그대로 넘긴 이 값은 추적에만 싣는다. 규칙은 [SOP 에이전트 노드 — 실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)에 있다. 소유자 대조는 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 한다.
+- [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)는 실행 입력을 직접 읽지 않고 엔진이 이 값으로 만든 principal 만 권한 판단에 쓴다. 이 값은 추적에만 싣는다([턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)). 소유자 대조는 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 한다.
 
 ## 위젯 처리
 
@@ -194,7 +194,7 @@ interface TriggerIdentity {
 - **미래 허용 300초**: 제안값이다. 운영하며 시계 차이 실패가 보이면 다시 정한다.
 - **호스트 알림**: 필수 모드 거부를 호스트가 알 수 있게 `wc:event` 에 이벤트를 더할지 정한다. 지금 이벤트 목록은 닫혀 있다.
 - **`method: 'cafe24'`**: Front SDK JWT 의 만료(`exp`) · 대상(`aud`) 클레임이 있는지, JWT 의 회원 아이디가 주문 API 의 `member_id` 와 같은지, 공개 앱에 App Store 심사가 필요한지를 확인한 뒤 2단계에서 정한다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)).
-- **서브 워크플로우**: 서브 워크플로우 실행이 바깥 실행의 `identity` 를 이어받을지 정하지 않았다. 정하기 전까지 서브 워크플로우 실행에는 `identity` 가 없다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#미결-사항)의 같은 항목과 함께 정한다.
+- **서브 워크플로우**: 안쪽 노드가 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)에서 정한다. 정하기 전까지는 동기 호출이어도 보이지 않는다.
 - **편집기 시험 실행의 고객**: 검증된 고객이 있어야 하는 흐름을 편집기에서 시험하는 방법은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md#미결-사항) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 
 ## 구현 위치
@@ -204,7 +204,7 @@ interface TriggerIdentity {
 - `codebase/backend/src/modules/triggers/webchat-identity-secret.ts`
 - `codebase/backend/src/modules/hooks/`: `webchat-identity.service.ts`(서명 · 사유 판정 · `source`), `hooks.service.ts`(`verifyWebChatIdentity`), `embed-config.service.ts`(`identityRequired`)
 - `codebase/backend/src/nodes/core/trigger-identity.ts`(입력 `identity` 타입)
-- `codebase/backend/src/modules/execution-engine/expression/`: `trigger-data.util.ts` · `expression-resolver.service.ts`(`$trigger.identity`)
+- `codebase/backend/src/modules/execution-engine/`: `expression/trigger-data.util.ts` · `expression/expression-resolver.service.ts`(`$trigger.identity`), `utils/sub-workflow-identity.ts`(서브 워크플로우 안의 `identity` 제거)
 - `codebase/backend/src/modules/workflows/workflows.controller.ts`(수동 실행 입력의 `identity` 제거)
 - `codebase/channel-web-chat/src/lib/`: `eia-client.ts`(시작 본문 · `isIdentityInvalidError`), `session-store.ts`(위젯 세션 `userId`), `widget-state.ts`(`blocked` 사유 · `IDENTITY_CHANGED`)
 - `codebase/channel-web-chat/src/widget/`: `use-eia-session.ts`(회원 비교 · 차단), `eia-session-helpers.ts`(`checkEmbed`), `use-widget.ts`(부팅 출처), `host-bridge.ts`
@@ -280,7 +280,7 @@ interface TriggerIdentity {
 
 첫 적용 대상은 Cafe24 쇼핑몰 CS 다([SOP 에이전트](../CLE-SOP/CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 서버 코드를 돌릴 수 있는 사이트는 HMAC 서명 하나로 1단계를 열 수 있고 검증 규칙도 단순하다.
 
-Cafe24 호스팅 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없다. 2026-12-03 에는 이 때문에 Cafe24 를 2단계 후보로 미뤘다. 2026-12-04 에는 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 회원의 `member_id` 로 서명하는 경우를 1단계에 더했다. 서명하는 서버만 다르고 서명 규격 · 시크릿 · 검증은 같다. clemvion 은 Cafe24 앱을 만들지 않는다.
+Cafe24 호스팅 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없어 2026-12-03 에는 2단계 후보로 미뤘다. 2026-12-04 에 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 회원의 `member_id` 로 서명하는 경우를 1단계에 더했다. 서명 규격 · 시크릿 · 검증은 같다. clemvion 은 Cafe24 앱을 만들지 않는다.
 
 기각한 대안:
 
