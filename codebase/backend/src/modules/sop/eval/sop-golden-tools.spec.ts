@@ -1,5 +1,6 @@
 import type { SopToolCall } from '../tool/sop-tool.types';
-import { SopGoldenTools, sopGoldenFakeEmbedding } from './sop-golden-tools';
+import { sopEvalFakeEmbedding } from './sop-eval-shared';
+import { SopGoldenTools } from './sop-golden-tools';
 import {
   loadSopGoldenWorld,
   resolveSopGoldenData,
@@ -300,12 +301,10 @@ describe('SOP 골든셋 픽스처 도구', () => {
   });
 
   it('가짜 임베딩은 agent-demo 와 같은 벡터를 낸다', () => {
-    const vector = sopGoldenFakeEmbedding('반품');
+    const vector = sopEvalFakeEmbedding('반품');
     expect(vector).toHaveLength(64);
     expect(Math.hypot(...vector)).toBeCloseTo(1, 10);
-    expect(sopGoldenFakeEmbedding('  반품 ')).not.toEqual(vector);
-    expect(sopGoldenFakeEmbedding('ABC')).toEqual(
-      sopGoldenFakeEmbedding('abc'),
-    );
+    expect(sopEvalFakeEmbedding('  반품 ')).not.toEqual(vector);
+    expect(sopEvalFakeEmbedding('ABC')).toEqual(sopEvalFakeEmbedding('abc'));
   });
 });

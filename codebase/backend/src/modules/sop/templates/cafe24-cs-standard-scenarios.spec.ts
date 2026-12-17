@@ -21,7 +21,8 @@ import { findProcedureBookTemplate } from './procedure-book-templates';
  * 템플릿 시나리오(`eval/sop/scenarios/template.yaml`)와 그 Cafe24 응답 픽스처(`eval/sop/fixtures/template/cafe24.yaml`)가
  * 템플릿 정의와 맞는지 본다. 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「파일 구성」, `CLE-SOP-BOOK-UI` 「템플릿」.
  *
- * 실제 모델 평가(`eval:sop --live --scenarios template`)는 아직 없다. 그래서 여기서는 대본을 돌리지 않고 다음만 확인한다.
+ * 대본을 돌리는 실제 모델 평가(`eval:sop --live --scenarios template`)는 사용자가 직접 돌리고 재생 기록은 없다. 그래서
+ * 여기서는 대본을 돌리지 않고 다음만 확인한다.
  *
  * - 대본이 골든셋과 같은 형식 검증을 통과하고, 결정 · 거절 · 실패 주입 · 기대가 가리키는 절차 · 개념 · 도구 계약 · 필드가
  *   템플릿에 있는지.

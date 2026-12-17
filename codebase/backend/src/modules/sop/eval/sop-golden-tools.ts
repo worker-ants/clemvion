@@ -10,16 +10,9 @@
  * - 결과는 계약 출력 규격에 있는 필드만 담는다. 목록 계약은 실행기처럼 `rows` 에 담는다.
  * - 안내 문서 검색은 운영 승인 경로의 문서 글(`guideEmbeddingText`)을 agent-demo 의 결정적 가짜 임베딩으로 견준다.
  */
-import { guideEmbeddingText } from '../book/procedure-book-approval-inputs';
 import type { CompiledProcedureBook } from '../book/procedure-book-compile';
 import type { ProcedureBookTool } from '../book';
 import { checkToolInput, referenceFieldNames } from '../tool/field-spec';
-import {
-  canSeeGuide,
-  rankGuides,
-  readGuideSearchInput,
-  truncateQuery,
-} from '../tool/sop-guide-search';
 import { sopToolFailure, type SopToolCode } from '../tool/sop-tool-codes';
 import { actionKeyString } from '../tool/sop-tool-keys';
 import { effectivePrincipal } from '../tool/sop-tool-owner';
@@ -32,19 +25,17 @@ import type {
   SopToolResult,
 } from '../tool/sop-tool.types';
 import type { SopToolPort } from '../runner/sop-runner.ports';
+import {
+  searchFixtureGuides,
+  SopInjectedFailureQueue,
+  type SopEvalInjectedFailure,
+  type SopEvalToolCallLog,
+} from './sop-eval-shared';
 import type {
   SopGoldenCustomer,
   SopGoldenData,
   SopGoldenOrder,
 } from './sop-golden-world';
-
-/** 대본 `failures` 한 줄. 그 도구의 다음 호출 `times` 번을 실패시킨다. */
-export interface SopGoldenInjectedFailure {
-  tool: string;
-  kind: 'transient' | 'business';
-  message: string;
-  times: number;
-}
 
 /** 처리기 안에서 던지는 실패. 호출 경계에서 실행기 실패 결과로 바뀐다. */
 class FixtureFailure extends Error {
@@ -66,40 +57,6 @@ type Handler = (
   principal: SopPrincipal | null,
 ) => Record<string, unknown> | Record<string, unknown>[];
 
-/** 도구 호출 기록. 판정에는 쓰지 않고 테스트와 리포트가 읽는다. */
-export interface SopGoldenToolCallLog {
-  contractId: string;
-  input: Record<string, unknown>;
-  ok: boolean;
-  code?: string;
-}
-
-/** 결정적 가짜 임베딩. agent-demo `FakeEmbedding`(64차원, 문자 unigram · bigram 해시)과 같은 벡터를 낸다. */
-export function sopGoldenFakeEmbedding(
-  text: string,
-  dimensions = 64,
-): number[] {
-  const vector = new Array<number>(dimensions).fill(0);
-  const s = text.toLowerCase().replace(/\s+/g, ' ');
-  for (let i = 0; i < s.length; i++) {
-    const uni = s.slice(i, i + 1);
-    const bi = s.slice(i, i + 2);
-    vector[fnv1a(uni) % dimensions] += 0.5;
-    if (bi.length === 2) vector[fnv1a(bi) % dimensions] += 1;
-  }
-  const norm = Math.sqrt(vector.reduce((sum, x) => sum + x * x, 0)) || 1;
-  return vector.map((x) => x / norm);
-}
-
-function fnv1a(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
 /**
  * 시나리오 하나의 픽스처 도구. 행을 제자리에서 바꾸므로 시나리오마다 새로 만든다.
  *
@@ -107,8 +64,8 @@ function fnv1a(s: string): number {
  * @param roles 시나리오 principal 의 픽스처 역할(`principals.yaml`). 운영 실행기의 역할 표 자리를 대신한다
  */
 export class SopGoldenTools implements SopToolPort {
-  readonly log: SopGoldenToolCallLog[] = [];
-  private readonly failures = new Map<string, SopGoldenInjectedFailure[]>();
+  readonly log: SopEvalToolCallLog[] = [];
+  private readonly failures = new SopInjectedFailureQueue();
   private readonly ledger = new Map<string, Record<string, unknown>>();
   private readonly handlers = new Map<string, Handler>();
   private seq = 0;
@@ -124,10 +81,8 @@ export class SopGoldenTools implements SopToolPort {
   }
 
   /** 대본 `failures` 를 넣는다. 같은 도구에 여러 번 넣으면 넣은 순서대로 쓴다. */
-  inject(failure: SopGoldenInjectedFailure): void {
-    const queue = this.failures.get(failure.tool) ?? [];
-    for (let i = 0; i < failure.times; i++) queue.push(failure);
-    this.failures.set(failure.tool, queue);
+  inject(failure: SopEvalInjectedFailure): void {
+    this.failures.inject(failure);
   }
 
   /**
@@ -204,7 +159,9 @@ export class SopGoldenTools implements SopToolPort {
     }
 
     if (tool.returns === 'guides') {
-      return finish(this.searchGuides(call, book, principal));
+      return finish(
+        searchFixtureGuides(call.args, book, this.principalRoles(principal)),
+      );
     }
 
     const checked = checkToolInput(
@@ -241,15 +198,10 @@ export class SopGoldenTools implements SopToolPort {
       });
     };
 
-    const injected = this.failures.get(tool.id)?.shift();
+    const injected = this.failures.next(tool.id);
     if (injected) {
-      const failure = sopToolFailure(
-        injected.kind === 'transient'
-          ? 'SOP_TOOL_UNAVAILABLE'
-          : 'SOP_TOOL_REJECTED',
-      );
-      record('failed', failure.code);
-      return finish(failure, input);
+      record('failed', injected.code);
+      return finish(injected, input);
     }
 
     const handler = this.handlers.get(tool.id);
@@ -276,31 +228,6 @@ export class SopGoldenTools implements SopToolPort {
     const output = mapOutput(tool, raw);
     if (key !== null) this.ledger.set(key, output);
     return finish({ ok: true, output, replayed: false }, input);
-  }
-
-  private searchGuides(
-    call: SopToolCall,
-    book: CompiledProcedureBook,
-    principal: SopPrincipal | null,
-  ):
-    | { ok: true; output: Record<string, unknown>; replayed: boolean }
-    | SopToolFailure {
-    const input = readGuideSearchInput(call.args);
-    if (input === null) return sopToolFailure('SOP_TOOL_INVALID_INPUT');
-    const roles = this.principalRoles(principal);
-    const candidates = book.guides
-      .map((guide, order) => ({
-        guide,
-        order,
-        vector: sopGoldenFakeEmbedding(guideEmbeddingText(guide)),
-      }))
-      .filter((candidate) => canSeeGuide(candidate.guide, roles));
-    const rows = rankGuides(
-      candidates,
-      sopGoldenFakeEmbedding(truncateQuery(input.query)),
-      input.topK,
-    );
-    return { ok: true, output: { rows }, replayed: false };
   }
 
   private nextId(prefix: string): string {

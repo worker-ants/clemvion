@@ -2,12 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FakeLlm } from '../runner/__tests__/sop-fakes';
-import type {
-  SopClassifyRequest,
-  SopLlmPort,
-  SopLlmResponse,
-} from '../runner/sop-runner.ports';
-import { sopCallKeyFor, type SopLlmOp } from './sop-call-key';
+import { sopModelLike } from './__tests__/sop-model-like';
 import {
   loadSopGoldenRecording,
   recordSopGoldenSet,
@@ -29,58 +24,7 @@ const golden = loadSopGoldenScenarios();
 const pick = (...ids: string[]): SopGoldenScenario[] =>
   ids.map((id) => golden.find((s) => s.id === id)!);
 
-/**
- * 실제 모델 자리에 두는 가짜. 응답 meta 의 지시문은 호출 키 계산과 같게 채운다(기록 LLM 이 둘을 대조한다).
- * 개념 · 절차는 발화의 낱말로 고르고 주문번호는 정규식으로 찾는다.
- */
-function modelLike(model = 'test-model'): SopLlmPort {
-  const fake = new FakeLlm();
-  const choose = (request: SopClassifyRequest, id: string) =>
-    request.candidates.some((c) => c.id === id) ? id : null;
-  fake.classifyBy.concept = (request) => ({
-    primary: /취소/.test(request.utterance)
-      ? choose(request, 'inq.cancel')
-      : /어디/.test(request.utterance)
-        ? choose(request, 'inq.delivery')
-        : null,
-    others: [],
-  });
-  fake.classifyBy.procedure = (request) => ({
-    primary: request.candidates[0]?.id ?? null,
-    others: [],
-  });
-  fake.extractPatterns = { 주문번호: /\b([A-Z]\d{4})\b/ };
-  // 기록은 응답 검사를 켜므로 작성 글이 한국어여야 한다.
-  fake.composeBy = () => ({
-    text: '확인했습니다. 요청하신 내용을 바로 처리해 드릴게요.',
-  });
-  const wrap =
-    <Op extends SopLlmOp>(op: Op) =>
-    async (request: never, scope: never): Promise<SopLlmResponse<unknown>> => {
-      const response = await (
-        fake[op] as (r: never, s: never) => Promise<SopLlmResponse<unknown>>
-      )(request, scope);
-      const { prompt } = sopCallKeyFor(op, request);
-      return {
-        result: response.result,
-        meta: {
-          promptVersion: prompt.version,
-          promptHash: prompt.hash,
-          provider: 'test-provider',
-          model: op === 'compose' ? `${model}-compose` : model,
-          params: { temperature: 0 },
-          durationMs: 5,
-          callIndex: 0,
-        },
-      };
-    };
-  return {
-    classify: wrap('classify'),
-    extract: wrap('extract'),
-    judge: wrap('judge'),
-    compose: wrap('compose'),
-  } as SopLlmPort;
-}
+const modelLike = (model = 'test-model') => sopModelLike({ model });
 
 const recordOptions = {
   world,
