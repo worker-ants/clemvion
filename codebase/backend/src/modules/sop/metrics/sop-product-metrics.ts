@@ -170,13 +170,17 @@ export class SopProductMetricsAccumulator {
   addConversation(events: readonly SopMetricsEventRow[]): void {
     if (events.length === 0) return;
     let included = false;
-    let endedHere = false;
+    let nodeEnd: SopMetricsEventRow | undefined;
     for (const turnEvents of groupSopEventsByTurn(events)) {
       if (!this.inWindow(turnEvents)) continue;
       included = true;
-      endedHere = this.addTurn(turnEvents, endedHere);
+      this.addTurn(turnEvents);
+      this.collectViolations(turnEvents);
+      nodeEnd ??= turnEvents.find((event) => event.type === 'node_end');
     }
     if (!included) return;
+    // 대화는 출력 포트로 한 번 나간다. 그래도 끝난 대화는 기간에 든 턴의 첫 node_end 하나로 한 번만 센다.
+    if (nodeEnd) this.addNodeEnd(nodeEnd.data);
 
     const sessionId = events[0].sessionId;
     const nodes = this.conversationNodes.get(sessionId) ?? new Set<string>();
@@ -300,12 +304,8 @@ export class SopProductMetricsAccumulator {
     return at >= this.window.from.getTime() && at < this.window.to.getTime();
   }
 
-  /** 기간에 든 턴 하나를 센다. 대화가 이미 끝난 것으로 셌는지를 받아 갱신해 돌려준다. */
-  private addTurn(
-    turnEvents: readonly SopMetricsEventRow[],
-    alreadyEnded: boolean,
-  ): boolean {
-    let ended = alreadyEnded;
+  /** 기간에 든 턴 하나의 턴 · 메시지 턴 · 범위 밖 턴 수와 도구 호출을 센다. 대화 종료와 위반은 따로 센다. */
+  private addTurn(turnEvents: readonly SopMetricsEventRow[]): void {
     let outOfScope = false;
     for (const event of turnEvents) {
       switch (event.type) {
@@ -323,31 +323,39 @@ export class SopProductMetricsAccumulator {
         case 'tool_call':
           this.addToolCall(event.data);
           break;
-        case 'node_end':
-          // 대화는 출력 포트로 한 번 나간다. 그래도 끝난 대화는 대화마다 한 번만 센다.
-          if (!ended) {
-            ended = true;
-            this.addNodeEnd(event.data);
-          }
-          break;
       }
     }
     if (outOfScope) this.unmatchedConceptTurns++;
+  }
 
-    for (const violation of findSopStage1Violations(turnEvents)) {
+  /** 기간에 든 턴 하나의 1단계 위반을 종류별로 세고 항목은 한도까지만 싣는다. */
+  private collectViolations(turnEvents: readonly SopMetricsEventRow[]): void {
+    const violations = findSopStage1Violations(turnEvents);
+    if (violations.length === 0) return;
+
+    const eventsById = new Map<number | string, SopMetricsEventRow>();
+    for (const event of turnEvents) {
+      if (!eventsById.has(event.id)) eventsById.set(event.id, event);
+    }
+    for (const violation of violations) {
       this.violationCounts[violation.kind]++;
       if (this.violationItems.length >= SOP_METRICS_VIOLATION_ITEM_LIMIT) {
         continue;
       }
-      const event = turnEvents.find((e) => e.id === violation.eventId);
+      const event = eventsById.get(violation.eventId);
+      if (!event) {
+        // 판정은 넘긴 이벤트의 id 만 돌려준다. 못 찾으면 빈 id 로 싣지 않고 리포트를 멈춘다.
+        throw new Error(
+          `SOP violation event not found in turn: eventId=${violation.eventId}`,
+        );
+      }
       this.violationItems.push({
         kind: violation.kind,
-        executionId: event?.executionId ?? '',
-        nodeExecutionId: event?.nodeExecutionId ?? '',
+        executionId: event.executionId,
+        nodeExecutionId: event.nodeExecutionId,
         eventId: sopTraceIdToNumber(String(violation.eventId)),
       });
     }
-    return ended;
   }
 
   private addToolCall(data: Record<string, unknown>): void {

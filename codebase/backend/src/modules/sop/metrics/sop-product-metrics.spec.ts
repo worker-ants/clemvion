@@ -205,6 +205,32 @@ describe('SopProductMetricsAccumulator', () => {
       ]);
     });
 
+    it('기간에 든 턴의 node_end 가 여럿이면 첫 node_end 하나로 대화를 한 번만 센다', () => {
+      const twice = conversation('s1')
+        .turn(1)
+        .end(1, 'handoff', 'customer_request')
+        .turn(2)
+        .end(2, 'completed');
+      const outside = conversation('s2')
+        .turn(1, undefined, { at: BEFORE })
+        .end(1, 'completed')
+        .turn(2)
+        .end(2, 'handoff');
+
+      const { report } = accumulate([twice.rows, outside.rows]);
+
+      expect(report.counts.endedConversations).toBe(2);
+      expect(report.metrics.autoCompletion).toEqual({
+        completed: 0,
+        ended: 2,
+        rate: 0,
+      });
+      expect(report.metrics.handoffByReason).toEqual([
+        { reason: null, conversations: 1, rate: 0.5 },
+        { reason: 'customer_request', conversations: 1, rate: 0.5 },
+      ]);
+    });
+
     it('runner 를 부르지 않은 턴의 node_end 도 그 턴의 시각으로 기간에 든다', () => {
       const ended = conversation('s1')
         .turn(1, undefined, { at: BEFORE })
@@ -469,6 +495,36 @@ describe('SopProductMetricsAccumulator', () => {
       expect(report.metrics.procedureCompliance.unconfirmedStateChanges).toBe(
         1,
       );
+    });
+
+    it('항목에는 위반한 이벤트의 실행 · 노드 실행 id 를 싣는다', () => {
+      const first = conversation('s1', 'ne-a').turn(1).call(1, {
+        effect: 'update',
+      });
+      const second = conversation('s1', 'ne-b').turn(2).call(2, {
+        effect: 'delete',
+      });
+      const rows = [
+        ...first.rows,
+        ...second.rows.map((row) => ({ ...row, executionId: 'exec-b' })),
+      ];
+
+      const { report } = accumulate([rows]);
+
+      expect(report.violations.items).toEqual([
+        {
+          kind: 'unconfirmed_state_change',
+          executionId: 'exec-s1',
+          nodeExecutionId: 'ne-a',
+          eventId: 2,
+        },
+        {
+          kind: 'unconfirmed_state_change',
+          executionId: 'exec-b',
+          nodeExecutionId: 'ne-b',
+          eventId: 4,
+        },
+      ]);
     });
 
     it('정상 대화에서는 위반이 없다', () => {
