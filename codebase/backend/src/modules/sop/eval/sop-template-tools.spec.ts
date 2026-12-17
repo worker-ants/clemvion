@@ -437,6 +437,167 @@ describe('SOP 템플릿 픽스처 도구', () => {
     });
   });
 
+  describe('실행기와 같이 가르는 분기', () => {
+    const cancelArgs = claimArgs('20261201-0000012', '20261201-0000012-01');
+
+    it('필수 필드 누락 · 규격에 맞지 않는 값은 INVALID_INPUT 이고 주 호출을 하지 않는다', async () => {
+      const missing = await freshTools().call(call('orders.get', {}));
+      expect(missing).toMatchObject({
+        ok: false,
+        code: 'SOP_TOOL_INVALID_INPUT',
+      });
+      expect(missing.calls).toEqual([]);
+
+      // 사전 조회는 통과하고 주 계약의 입력 규격에서 걸린다(수량은 숫자여야 한다)
+      const wrongType = await freshTools().call(
+        call(
+          'orders.cancel',
+          { ...cancelArgs, 수량: '하나' },
+          { actionKey: actionKey('p1') },
+        ),
+      );
+      expect(wrongType).toMatchObject({
+        ok: false,
+        code: 'SOP_TOOL_INVALID_INPUT',
+      });
+      expect(wrongType.calls.map((c) => c.purpose)).toEqual(['owner_check']);
+    });
+
+    it('dry-run 은 상태 확인과 실행 키 재생을 하지 않는다', async () => {
+      const tools = freshTools();
+      const dry = () =>
+        tools.call(
+          call('orders.cancel', cancelArgs, {
+            actionKey: actionKey('p1'),
+            dryRun: true,
+          }),
+        );
+      const first = await dry();
+      expect(first).toMatchObject({ ok: true, replayed: false, dryRun: true });
+      expect(first.calls.map((c) => c.purpose)).toEqual([
+        'owner_check',
+        'main',
+      ]);
+      // 실행 키를 남기지 않으므로 같은 키로 다시 불러도 재생이 아니다. 상태 확인이 없으니 막히지도 않는다
+      const second = await dry();
+      expect(second).toMatchObject({ ok: true, replayed: false });
+      expect(second.calls.map((c) => c.purpose)).toEqual([
+        'owner_check',
+        'main',
+      ]);
+    });
+
+    it('클레임 상태 확인이 실패하면 주 호출을 하지 않고 읽기 분류로 끝난다', async () => {
+      // 사전 조회가 없는 변형 절차집이라 없는 주문이 상태 확인까지 간다
+      const book = structuredClone(world.book);
+      delete book.tools.find((t) => t.id === 'orders.cancel')!.binding!.owner;
+      const tools = world.createTools({
+        now: world.now,
+        bookOf: () => book,
+        roles: ['customer'],
+      });
+      const result = await tools.call(
+        call(
+          'orders.cancel',
+          claimArgs('20261201-9999999', '20261201-9999999-01'),
+          { actionKey: actionKey('p1') },
+        ),
+      );
+      expect(result).toMatchObject({ ok: false, code: 'SOP_TOOL_NOT_FOUND' });
+      expect(result.calls).toEqual([
+        expect.objectContaining({
+          purpose: 'state_check',
+          operation: 'order_items_list',
+          outcome: 'failed',
+          status: 404,
+        }),
+      ]);
+    });
+
+    it('같은 실행 키에 다른 인자를 보내면 첫 결과를 재생하고 두 번째 클레임은 만들지 않는다', async () => {
+      const tools = freshTools();
+      const first = await tools.call(
+        call('orders.cancel', cancelArgs, { actionKey: actionKey('p1') }),
+      );
+      expect(first).toMatchObject({ ok: true, replayed: false });
+      const other = await tools.call(
+        call(
+          'orders.cancel',
+          claimArgs('20261201-0000012', '20261201-0000012-02'),
+          { actionKey: actionKey('p1') },
+        ),
+      );
+      expect(other).toMatchObject({ ok: true, replayed: true });
+      expect(other.calls.map((c) => c.purpose)).toEqual(['owner_check']);
+      // 두 번째 품목은 접수되지 않았으므로 다른 실행 키로 요청하면 통과한다
+      const next = await tools.call(
+        call(
+          'orders.cancel',
+          claimArgs('20261201-0000012', '20261201-0000012-02'),
+          { actionKey: actionKey('p2') },
+        ),
+      );
+      expect(next).toMatchObject({ ok: true, replayed: false });
+    });
+
+    it.each([
+      ['cancellationrequests_create', 'cancellationrequests', 'C', false],
+      ['returnrequests_create', 'returnrequests', 'R', false],
+      ['exchangerequests_create_bulk', 'exchangerequests', 'E', true],
+    ])(
+      '%s 는 %s 클레임 번호를 %s 로 시작해 품목에 적는다(교환 요청 번호 %s)',
+      (operation, key, prefix, withRequestNo) => {
+        const tools = freshTools() as unknown as {
+          respond(
+            operation: string,
+            params: Record<string, unknown>,
+          ): { kind: string; body: Record<string, unknown> };
+        };
+        const orderId = '20261201-0000012';
+        const created = tools.respond(operation, {
+          order_id: orderId,
+          items: [{ order_item_code: `${orderId}-01`, quantity: 1 }],
+        });
+        expect(created.kind).toBe('response');
+        const [claim] = created.body[key] as Record<string, unknown>[];
+        const items = tools.respond('order_items_list', { order_id: orderId })
+          .body.items as Record<string, unknown>[];
+        const claimed = items.find(
+          (item) => item.order_item_code === `${orderId}-01`,
+        );
+        expect(claimed?.claim_code).toMatch(new RegExp(`^${prefix}`));
+        expect(
+          items.find((i) => i.order_item_code === `${orderId}-02`),
+        ).toMatchObject({ claim_code: '' });
+        if (withRequestNo) {
+          expect(claim.exchange_request_no).toBe(claimed?.claim_code);
+        } else {
+          expect(claim).not.toHaveProperty('exchange_request_no');
+        }
+      },
+    );
+
+    it('교환을 접수한 품목은 다른 실행 키로 다시 요청하면 상태 확인이 막는다', async () => {
+      const tools = freshTools();
+      const exchange = (pendingActionId: string) =>
+        tools.call(
+          call(
+            'orders.createExchange',
+            claimArgs('20261201-0000011', '20261201-0000011-02', {
+              사유구분: 'E',
+              수거신청: 'T',
+            }),
+            { actionKey: actionKey(pendingActionId) },
+          ),
+        );
+      expect(await exchange('p1')).toMatchObject({ ok: true });
+      expect(await exchange('p2')).toMatchObject({
+        ok: false,
+        code: 'SOP_TOOL_ALREADY_APPLIED',
+      });
+    });
+  });
+
   describe('대본 실패 주입', () => {
     it('주 호출 자리에서 주입한 횟수만큼 실패하고 그 뒤로는 성공한다', async () => {
       const tools = freshTools();
