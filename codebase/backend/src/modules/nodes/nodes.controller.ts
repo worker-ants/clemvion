@@ -104,7 +104,8 @@ export class NodesController {
   })
   @ApiCreatedWrappedResponse(NodeDto, { description: '생성된 노드' })
   @ApiBadRequestResponse({
-    description: '입력값 검증 실패 또는 쓸 수 없는 통합 참조(config)',
+    description:
+      '입력값 검증 실패, 쓸 수 없는 통합 참조(config) 또는 워크플로우 호출 노드의 identity 입력 매핑 이름',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -130,7 +131,8 @@ export class NodesController {
   @ApiParam({ name: 'id', description: '노드 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(NodeDto, { description: '수정된 노드' })
   @ApiBadRequestResponse({
-    description: '입력값 검증 실패 또는 쓸 수 없는 통합 참조(config)',
+    description:
+      '입력값 검증 실패, 쓸 수 없는 통합 참조(config) 또는 워크플로우 호출 노드의 identity 입력 매핑 이름',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })

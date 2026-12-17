@@ -469,7 +469,7 @@ export class WorkflowsController {
   })
   @ApiBadRequestResponse({
     description:
-      'Manual Trigger 누락/중복, 입력값 검증 실패 또는 새로 넣거나 바꾼 통합 참조를 쓸 수 없음',
+      'Manual Trigger 누락/중복, 입력값 검증 실패, 새로 넣거나 바꾼 통합 참조를 쓸 수 없음 또는 워크플로우 호출 노드의 identity 입력 매핑 이름(이미 저장된 것도 거부)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -546,7 +546,10 @@ export class WorkflowsController {
   @ApiCreatedWrappedResponse(ImportWorkflowResultDto, {
     description: '생성된 워크플로우 정보와 비운 통합 참조',
   })
-  @ApiBadRequestResponse({ description: '입력값 검증 실패' })
+  @ApiBadRequestResponse({
+    description:
+      '입력값 검증 실패 또는 워크플로우 호출 노드의 identity 입력 매핑 이름',
+  })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
   @ApiConflictResponse({ description: '페이로드 내 노드 라벨 중복' })
