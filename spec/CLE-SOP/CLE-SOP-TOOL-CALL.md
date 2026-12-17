@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "52f78c51fa45cca3c7724d71a7ed7050ec29e3c35e8504b36213480839a87eb8"
+content_hash: "87e04b68f35e9e9754448ccc8c263bda8483baaaf91a3ed7adfb9430739dd180"
 read_as: "approved_fallback"
-task: "CLE-T-R9X1TJ"
+task: "CLE-T-SBXK9T"
 source_paths: []
-mirror_sha256: "e37141903f3a00bba5642f2375147a66c446621ef7d2070620bd15d29a5efe78"
-etag: "sha256-10bec1fd19ddb4c972e594a1268dbeb860cc7486af33405a0bd51a39ced1d130"
+mirror_sha256: "b7931ee9361c3a8257d35792d5413fd4e1a15069cd8fc137177d3ff8b41609e1"
+etag: "sha256-3d4e71d025572a4b2bb83e16a62743836e767284aebcedf5e5b887d738e6f59e"
 ---
 ## 개요
 
@@ -90,6 +90,7 @@ sequenceDiagram
 - 상태 확인에서 이미 접수된 품목이 나오거나 확인이 실패하면 주 호출을 보내지 않는다. 판정 기준과 결과는 [클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)이 정한다.
 - 쓰기 계약은 실행 키가 없으면 계약을 찾은 바로 뒤에서 `auth`(`SOP_TOOL_CALL_INVALID`)로 끝난다. 실행 키는 runner 가 보류 action 마다 만든다.
 - dry-run 의 쓰기 계약은 호출 기록과 상태 확인을 건너뛴다. 주 호출은 실행 층에 넘기고 실행 층이 모의로 대신한다.
+- 평가의 템플릿 픽스처 도구는 이 차례를 복제한다. 호출 기록 테이블 · 대상 잠금 · 시한은 하지 않는다. 실행기와 결과가 같은지는 패리티 테스트가 견준다([템플릿 픽스처 도구는 실행기 판정 차례를 복제한다](CLE-SOP-EVAL-GOLDEN.md#템플릿-픽스처-도구는-실행기-판정-차례를-복제한다)).
 
 ## 중복 실행 방지
 
@@ -176,6 +177,7 @@ stateDiagram-v2
 | 결과 | 기록 |
 | --- | --- |
 | 성공 | `succeeded`, 계약 출력 저장 |
+| 주 호출이 성공 응답을 받은 뒤의 실패 | `unknown`. 분류와 상관없다. 응답 매핑의 바인딩 오류(`SOP_TOOL_BINDING_INVALID`)가 그 예다. 상대가 처리했으므로 같은 실행 키로 다시 보내지 않는다 |
 | 상태 확인에서 끝남 | `not_executed`. 이미 접수됐거나(`rejected`, `SOP_TOOL_ALREADY_APPLIED`) 확인이 실패했다. 확인 실패의 분류와 상관없이 주 호출을 보내지 않았다 |
 | `unknown_outcome` | `unknown` |
 | `output_mismatch` | `unknown`. 상대 서버가 처리했을 수 있다 |
@@ -197,7 +199,7 @@ stateDiagram-v2
 
 ### 대상 잠금
 
-대상 잠금은 1단계 범위다. 대상 키가 있는 쓰기 계약에만 건다.
+대상 잠금은 1단계 범위다. 대상 키가 있는 쓰기 계약에만 건다. 실행기 코어와 나눠 들였다([대상 잠금 전에는 쓰기 계약을 열지 않는다](#대상-잠금-전에는-쓰기-계약을-열지-않는다)).
 
 - 시작 기록을 넣기 전에 같은 워크스페이스에서 잠금 키가 같고 실행 키가 다른 `started` · `unknown` 기록을 찾는다.
 - 그 기록이 잠금 시간 안에 시작됐으면 보내지 않고 `unavailable`(`SOP_TOOL_TARGET_BUSY`)이다. 이때는 기록을 만들지 않는다.
@@ -360,3 +362,12 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - API 요청이 잠금 대기 상한을 넘기면 전역 예외 필터가 503 `SERVICE_UNAVAILABLE` 로 답한다([잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 도구 호출은 HTTP 응답이 아니라 도구 결과로 답하므로 그 경로를 타지 않고 `SOP_TOOL_TARGET_BUSY` 로 분류한다. 상한 5초는 그 경로들(멤버 나가기 · 패스키 로그인 등)과 같은 값이다.
 - 기각: 기다리지 않고 바로 잠금을 시도하는 안. 같은 대상의 확인이 겹치기만 해도 곧바로 막혀 잠깐 기다리면 보낼 수 있는 호출까지 막는다.
 - 기각: 도구 호출 시한까지 기다리는 안. 실행기는 시한 신호를 DB 쿼리에 넘기지 못해 그동안 연결을 쥔다.
+
+### 대상 잠금 전에는 쓰기 계약을 열지 않는다
+
+결정일: 2026-12-04
+
+1단계 Task 를 나눌 때 대상 잠금과 오래 남은 `started` 기록의 만료를 실행기 코어(NERV Task `CLE-T-M8YBBM`)와 따로 두었다(`CLE-T-VXAXDN`).
+
+- 코어만 있으면 실행 키가 다른 두 쓰기가 같은 대상에 겹쳐도 막지 못한다. 그래서 잠금이 들어오기 전에는 HTTP 쓰기 계약을 운영에 열지 않는다는 조건을 두었다.
+- 코어와 잠금은 2026-12-10 에 차례로 main 에 들어왔다. 실행기를 부르는 노드 턴 처리(`CLE-T-EGV30Q`)와 Cafe24 쓰기 계약(`CLE-T-99BJD3`)은 그 뒤에 들어왔으므로 조건은 지켜졌다.
