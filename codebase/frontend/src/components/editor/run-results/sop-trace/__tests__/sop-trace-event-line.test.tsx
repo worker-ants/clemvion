@@ -4,6 +4,7 @@ import { translate, type TFunction } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import type { SopTraceEvent } from "@/lib/sop-trace/sop-trace-events";
 import { EventLine, highlightText } from "../sop-trace-event-line";
+import { errorClassLabel, toolCodeLabel } from "../sop-trace-labels";
 
 const t: TFunction = (key, params) => translate("ko", key, params);
 
@@ -93,10 +94,43 @@ describe("EventLine", () => {
     expect(out).not.toContain("기록 재사용");
   });
 
-  it("실행기 코드의 짧은 표기가 분류 표기와 같으면 한 번만 보인다", () => {
-    const out = text(event("tool_call", { contractId: "c", ok: false, errorClass: "unknown_outcome", code: "SOP_TOOL_UNKNOWN_OUTCOME" }));
-    expect(out.split("처리 결과 모름").length - 1).toBe(1);
-    expect(out).toContain("SOP_TOOL_UNKNOWN_OUTCOME");
+  it("실행기 코드의 짧은 표기가 분류 표기와 같으면 칩 밖에 한 번 더 보이지 않는다", () => {
+    const cls = errorClassLabel(t, "unknown_outcome");
+    const code = toolCodeLabel(t, "SOP_TOOL_UNKNOWN_OUTCOME");
+    expect(code).toBe(cls);
+    const { container } = render(
+      <EventLine t={t} event={event("tool_call", { contractId: "c", ok: false, errorClass: "unknown_outcome", code: "SOP_TOOL_UNKNOWN_OUTCOME" })} />,
+    );
+    const chip = container.querySelector('[data-testid="sop-trace-error-class"]');
+    expect(chip?.textContent).toBe(cls);
+    const outside = (container.textContent ?? "").replace(cls, "");
+    expect(outside).not.toContain(cls);
+    expect(outside).toContain("SOP_TOOL_UNKNOWN_OUTCOME");
+  });
+
+  it("짧은 표기가 분류 표기와 다르면 칩 밖에도 따로 보인다", () => {
+    const cls = errorClassLabel(t, "auth");
+    const code = toolCodeLabel(t, "SOP_TOOL_SCOPE_MISSING");
+    expect(code).not.toBe(cls);
+    const { container } = render(
+      <EventLine t={t} event={event("tool_call", { contractId: "c", ok: false, errorClass: "auth", code: "SOP_TOOL_SCOPE_MISSING" })} />,
+    );
+    const outside = (container.textContent ?? "").replace(cls, "");
+    expect(outside).toContain(code as string);
+  });
+
+  it("분류와 코드가 모두 없는 실패에는 분류 칩과 설명문이 없다", () => {
+    const { container } = render(<EventLine t={t} event={event("tool_call", { contractId: "c", ok: false })} />);
+    expect(container.querySelector('[data-testid="sop-trace-error-class"]')).toBeNull();
+    expect(container.querySelector('[data-testid="sop-trace-error-message"]')).toBeNull();
+  });
+
+  it("사전에 없는 코드는 원문만 보이고 설명문이 없다", () => {
+    const { container } = render(
+      <EventLine t={t} event={event("tool_call", { contractId: "c", ok: false, errorClass: "brand_new", code: "SOP_TOOL_BRAND_NEW" })} />,
+    );
+    expect(container.textContent).toContain("SOP_TOOL_BRAND_NEW");
+    expect(container.querySelector('[data-testid="sop-trace-error-message"]')).toBeNull();
   });
 
   it("분류만 있고 코드가 없으면 분류 표기만 보인다", () => {
