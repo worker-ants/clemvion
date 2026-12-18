@@ -159,7 +159,9 @@ Text Classifier is a single-call node, so the timeline has no assistant messages
 
 ### Retrying after an error in multi-turn conversations
 
-When a multi-turn AI Agent node ends due to an LLM error (rate limit, server error, timeout), the **conversation is preserved**. A **[Retry]** button appears next to the `system_error` entry in the conversation inspector. Clicking it resends the last user message to the LLM.
+When a multi-turn AI Agent node or an SOP Agent node ends due to an LLM error (rate limit, server error, timeout), the **conversation is preserved**. A `system_error` entry is added at the end of the conversation inspector, and a **[Retry]** button appears next to it. Clicking it resends the last user message to the LLM.
+
+A multi-turn Information Extractor also gets the `system_error` entry, but it does not support retrying the last turn, so there is no **[Retry]** button. Even for a retryable error, you need to run the workflow again from the start. Single-turn nodes get no `system_error` entry, so check the Error tab and the node result for failures.
 
 <Callout type="note">
 Whether a retry is available depends on the error type.
