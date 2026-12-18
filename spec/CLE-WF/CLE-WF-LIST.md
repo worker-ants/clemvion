@@ -2,19 +2,19 @@
 id: "CLE-WF-LIST"
 title: "워크플로우 목록과 폴더"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-WFLIST-001", "REQ-WFLIST-002", "REQ-WFLIST-003", "REQ-WFLIST-004", "REQ-WFLIST-005", "REQ-WFLIST-006", "REQ-WFLIST-007", "REQ-WFLIST-008", "REQ-WFLIST-009", "REQ-WFLIST-010", "REQ-WFLIST-011", "REQ-WFLIST-012", "REQ-WFLIST-013", "REQ-WFLIST-014", "REQ-WFLIST-015", "REQ-WFLIST-016", "REQ-WFLIST-017", "REQ-WFLIST-018", "REQ-WFLIST-019", "REQ-WFLIST-020", "REQ-WFLIST-021", "REQ-WFLIST-022", "REQ-WFLIST-023", "REQ-WFLIST-024", "REQ-WFLIST-025", "REQ-WFLIST-026", "REQ-WFLIST-027", "REQ-WFLIST-028", "REQ-WFLIST-029", "REQ-WFLIST-030", "REQ-WFLIST-031", "REQ-WFLIST-032", "REQ-WFLIST-033", "REQ-WFLIST-034", "REQ-WFLIST-035", "REQ-WFLIST-036", "REQ-WFLIST-037", "REQ-WFLIST-038", "REQ-WFLIST-039", "REQ-WFLIST-040", "REQ-WFLIST-041", "REQ-WFLIST-042", "REQ-WFLIST-043", "REQ-WFLIST-044", "REQ-WFLIST-045", "REQ-WFLIST-046", "REQ-WFLIST-047", "REQ-WFLIST-048", "REQ-WFLIST-049", "REQ-WFLIST-050", "REQ-WFLIST-051", "REQ-WFLIST-052", "REQ-WFLIST-053", "REQ-WFLIST-054", "REQ-WFLIST-055", "REQ-WFLIST-056"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "6b462d5d049649f2650349bbc7b416aacd01212a95d63b494cb55cc580b3a17e"
+content_hash: "a71e7a76baab283f9885110bffe406dad491f951c01571b8f7e84852bbee9b56"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-2P8P1M"
 source_paths: ["spec/2-navigation/1-workflow-list.md", "spec/2-navigation/_product-overview.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "8a907fd88214cd59aa307b533141f53670cacfd20b77fbc08cdf2a5eab2f8207"
-etag: "sha256-6524568d842782dfaef186002d7112cd66542787ab6076571aa0584f90bc5386"
+mirror_sha256: "e51f1a54dec24d909d42916d170a757a35e9077d697cd94dc890782e46a5acbb"
+etag: "sha256-d1c65dc2829ab82ee6c51b0c3c67aa8a28a38fd7a3d73d52d6578fef3500d698"
 ---
 > 구현 상태: 부분 구현 (마켓플레이스 템플릿 추천, 폴더 관리 화면, 파일 형식 버전, 목록 표의 마지막 실행 시각 · 생성일 열은 미구현) · 원문: `spec/2-navigation/1-workflow-list.md`, `spec/2-navigation/_product-overview.md` (§3.1), `spec/3-workflow-editor/_product-overview.md` (§6 ED-SV-05·06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -76,7 +76,7 @@ etag: "sha256-6524568d842782dfaef186002d7112cd66542787ab6076571aa0584f90bc5386"
 - REQ-WFLIST-040 IF 가져온 파일의 노드 `type` 이 허용 목록에 없으면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다.
 - REQ-WFLIST-041 IF 가져온 파일에 같은 노드 레이블이 둘 이상 있으면 THE SYSTEM SHALL 409 `DUPLICATE_NODE_LABEL` 로 거부한다.
 - REQ-WFLIST-042 WHEN 노드 설정을 가져오면 THE SYSTEM SHALL 노드 스키마의 기본값을 채운다.
-- REQ-WFLIST-043 IF 가져온 노드 설정이 노드 스키마 검사에 실패하면 THE SYSTEM SHALL 가져오기를 거부하지 않고 원래 설정을 그대로 보존한다. 단 통합 참조는 REQ-WFLIST-054 에 따라 비운다.
+- REQ-WFLIST-043 IF 가져온 노드 설정이 노드 스키마 검사에 실패하면 THE SYSTEM SHALL 가져오기를 거부하지 않고 원래 설정을 그대로 보존한다. 단 통합 참조는 REQ-WFLIST-054 에 따라 비운다. 워크플로우 호출 노드에 `paramName` 이 `identity` 인 입력 매핑이 있으면 [워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별) 에 따라 가져오기를 거부한다.
 - REQ-WFLIST-044 IF 가져온 AI 노드에 `llmConfigId` 가 없으면 THE SYSTEM SHALL 워크스페이스 기본 모델 설정을 채운다.
 - REQ-WFLIST-045 WHEN 가져오기가 끝나면 THE SYSTEM SHALL 배열 인덱스로 된 노드 참조를 새로 발급한 UUID 로 바꿔 저장한다.
 - REQ-WFLIST-046 IF 가져온 `settings` 에 모르는 키나 양의 정수가 아닌 값이 있으면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다. 단 `maxConcurrentExecutions: null` 은 거부하지 않고 상한 해제로 받아 키를 지운다([가져오기](CLE-WF-LIST-IMPORT.md) 7단계).
@@ -93,7 +93,7 @@ etag: "sha256-6524568d842782dfaef186002d7112cd66542787ab6076571aa0584f90bc5386"
 
 ## 하위 문서
 
-- [워크플로우 목록 — 내보내기 · 가져오기 형식](CLE-WF-LIST-IMPORT.md) — 내보내기 JSON 형식, 가져오기 검사 · 저장 순서, 가져오기 · 복제의 통합 참조 비우기와 경고. 요구사항: REQ-WFLIST-026 · 027 · 040 ~ 048 · 054 ~ 056. 대응은 내보내기 형식 026 · 047 · 048, 가져오기 단계 027 · 040(1단계) · 041(2단계) · 042 · 043(3단계) · 044(4단계) · 045(6단계) · 046(7단계), 「통합 참조 비우기」 054 ~ 056 이다 (복제 액션 REQ-WFLIST-024 · 025 는 이 부모 문서의 요구사항이고 복제 범위와 재매핑은 [워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 이 정한다)
+- [워크플로우 목록 — 내보내기 · 가져오기 형식](CLE-WF-LIST-IMPORT.md) — 내보내기 JSON 형식, 가져오기 검사 · 저장 순서, 가져오기 · 복제의 통합 참조 비우기와 경고. 요구사항: REQ-WFLIST-026 · 027 · 040 ~ 048 · 054 ~ 056. 대응은 내보내기 형식 026 · 047 · 048, 가져오기 단계 027 · 040(1단계) · 041(2단계) · 042 · 043(3단계) · 044(4단계) · 045(6단계) · 046(7단계), 「통합 참조 비우기」 054 ~ 056 이다 (복제 액션 REQ-WFLIST-024 · 025 는 이 부모 문서의 요구사항이고 복제 범위와 재매핑은 [워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 이 정한다). 1단계의 워크플로우 호출 노드 `identity` 입력 매핑 거부(043 의 예외)는 [워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별) 의 REQ-SUBWF-033 이 정한다.
 
 ## 화면 구성
 
