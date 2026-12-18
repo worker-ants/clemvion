@@ -584,15 +584,33 @@ describe("useExecutionStore", () => {
         );
       });
 
-      it("옛 배열과 옛 행을 제자리에서 고치지 않는다", () => {
+      it("같은 메시지로 실패한 노드가 여럿이면 모두 채운다", () => {
+        seedFailedNode();
+        seedFailedNode({ nodeId: "n2", nodeExecutionId: "ne-2" });
+        useExecutionStore.getState().failExecution(MESSAGE, CODE);
+
+        const state = useExecutionStore.getState();
+        expect(state.nodeResults).toHaveLength(2);
+        expect(state.nodeResults.map((row) => row.errorCode)).toEqual([
+          CODE,
+          CODE,
+        ]);
+        expect(state.nodeStatuses.get("n1")?.errorCode).toBe(CODE);
+        expect(state.nodeStatuses.get("n2")?.errorCode).toBe(CODE);
+      });
+
+      it("옛 배열 · 옛 행 · 옛 상태 Map 을 제자리에서 고치지 않는다", () => {
         seedFailedNode();
         const before = useExecutionStore.getState().nodeResults;
         const beforeRow = before[0];
+        const beforeStatuses = useExecutionStore.getState().nodeStatuses;
         useExecutionStore.getState().failExecution(MESSAGE, CODE);
 
         expect(useExecutionStore.getState().nodeResults).not.toBe(before);
         expect(before[0]).toBe(beforeRow);
         expect(beforeRow.errorCode).toBeUndefined();
+        expect(beforeStatuses.get("n1")?.errorCode).toBeUndefined();
+        expect(beforeStatuses.has("__execution__")).toBe(false);
         // 인덱스로 찾는 조회도 새 행을 돌려준다.
         expect(
           useExecutionStore.getState().findNodeResult("ne-1", "n1")?.errorCode,
