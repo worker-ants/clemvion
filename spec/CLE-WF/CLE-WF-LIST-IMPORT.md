@@ -2,19 +2,19 @@
 id: "CLE-WF-LIST-IMPORT"
 title: "워크플로우 목록 — 내보내기 · 가져오기 형식"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-LIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-LIST"]
 area: "CLE-WF"
-content_hash: "2d9553b7ea262e960d4f2e4b5cf52277c6646c00fc4d213afbbc7e702968480d"
+content_hash: "5b9dc01c07306d5f49ac7be90c8bd902a6a6bc7e501acf3bea12f5894690ce0d"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-2P8P1M"
 source_paths: []
-mirror_sha256: "823c6d0189f2cbe5faec020db0d3d0455a6d07b95d0033d3f485ef3f9c28d347"
-etag: "sha256-d6bd64f158ddc5806e70bb0a1076467e911ee245fb60f1ee127ce4c7a8ceca32"
+mirror_sha256: "cac2dd0a5471a1f6ab10547b66e57dfb20115e11215488ae803a9ae0afafb918"
+etag: "sha256-19a64d802d72e67c84144c6bd608df3a726ff2aea10447171cf3d666a19b79d5"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ Swagger 응답 DTO(`ExportWorkflowDto`)는 `formatVersion` 필드를 선언하�
 
 **가져오기**(`POST /api/workflows/import`)는 아래 순서로 검사하고 저장한다.
 
-1. 노드 `type` 을 허용 노드 유형 목록(`@IsIn(ALL_NODE_TYPES)`)으로 DTO 검사한다. 모르는 유형이면 400 `VALIDATION_ERROR` 다.
+1. 노드 `type` 을 허용 노드 유형 목록(`@IsIn(ALL_NODE_TYPES)`)으로 DTO 검사한다. 모르는 유형이면 400 `VALIDATION_ERROR` 다. 이어서 워크플로우 호출 노드의 입력 매핑을 3단계 기본값 채우기 전의 원본 `config` 로 본다. `inputMapping` 에 `paramName` 이 정확히 `identity` 인 항목이 있으면 400 `VALIDATION_ERROR`(`details[].field` 예: `nodes[2].config.inputMapping[0].paramName`, `code='INVALID_FIELD'`)로 거부하고 아무것도 만들지 않는다. 2단계 레이블 검사보다 먼저고, 3단계에서 parse 에 실패할 설정에도 걸린다. 복제는 이 검사를 하지 않는다([저장 흐름과 복제](CLE-WF-DATA-SAVE.md#복제내보내기가져오기)). `inputMapping` 이 배열이 아니거나 항목이 객체가 아니면 이 검사는 그 값을 건너뛴다. 규칙은 [워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별) 의 REQ-SUBWF-033 이 정한다([Rationale](#rationale) 1번).
 2. 노드 레이블은 워크플로우 안에서 유일해야 한다. 겹치면 409 `DUPLICATE_NODE_LABEL` 이다.
 3. 노드 `config` 를 그 노드의 zod 스키마로 parse 해 `.default(...)` 기본값을 덮어 채운다(`applyConfigDefaults`). 캔버스에서 노드를 새로 만들 때와 같은 기본값이다. parse 에 실패하면(손으로 고친 JSON, 타입 불일치 등) 원래 설정을 그대로 보존한다. 사용자는 에디터에서 그 노드를 고칠 수 있다([Rationale](#rationale) 1번). 보존한 설정의 통합 참조도 5단계에서 비운다.
 4. AI 노드에 `llmConfigId` 가 없으면 워크스페이스 기본 모델 설정을 채운다.
@@ -60,6 +60,7 @@ Swagger 응답 DTO(`ExportWorkflowDto`)는 `formatVersion` 필드를 선언하�
 - `codebase/backend/src/modules/workflows/dto/workflow-settings.dto.ts`, `codebase/backend/src/modules/workflows/workflows.service.ts` (`settings` 검사와 `dropNullSettingKeys` 의 null 키 삭제)
 - `codebase/backend/src/modules/integrations/node-integration-refs.ts`, `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` (복제 · 가져오기의 통합 참조 비우기)
 - `codebase/backend/test/integration-personal-use.e2e-spec.ts` (복제 · 가져오기가 쓸 수 없는 참조를 비우고 응답으로 알리는 e2e)
+- `codebase/backend/src/modules/workflows/workflow-node-save-check.ts` (워크플로우 호출 노드의 `identity` 입력 매핑 거부), `codebase/backend/test/sub-workflow-identity-mapping-save.e2e-spec.ts` (가져오기 거부 e2e)
 
 ## Rationale
 
@@ -69,6 +70,7 @@ Swagger 응답 DTO(`ExportWorkflowDto`)는 `formatVersion` 필드를 선언하�
 
 - 가져오기 JSON 은 사용자가 손으로 고칠 수 있는 파일이다. 사소한 타입 불일치로 가져오기 전체를 400 으로 거부하면 복구할 길이 없다. 노드 단위로 원래 값을 보존하면 사용자가 에디터에서 그 노드만 고쳐 복구할 수 있다.
 - 노드 `type` 허용 목록과 레이블 유일성은 워크플로우 구조 자체의 무결성이다. 그래서 DTO 단계에서 400·409 로 거부한다. 설정 내용(느슨함)과 구조(엄격함)를 나눈 결정이다.
+- 워크플로우 호출 노드의 `identity` 입력 매핑은 이 느슨한 예외에 들지 않는다(2026-12-18 결정). 그 항목은 실행 때 말없이 빠지므로 가져오면 원인을 찾기 어려운 누락이 남는다. 캔버스 저장도 같은 매핑을 거부하므로 가져오기만 받으면 경로마다 기준이 갈린다. 거부해도 사용자는 파일의 키 이름만 바꿔 다시 가져오면 된다. 근거는 [워크플로우 호출 노드 Rationale](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#identity-입력-매핑은-저장-때-거부한다) 에 있다.
 - `applyConfigDefaults` 가 모르는 노드 유형의 설정을 그대로 통과시키는 분기는 앞으로 올 유형에 대비한 방어 코드다. 실제로는 1단계 허용 목록 검사가 먼저 막는다.
 - 워크플로우 `settings` 는 이 느슨한 예외에 들지 않는다. 느슨한 정책은 사용자가 손으로 고친 뒤 에디터에서 복구할 수 있는 노드 `config` 에만 쓴다. `settings.maxConcurrentExecutions` 는 동시 실행 상한이라 잘못된 값을 조용히 무시하면 상한 정책이 어긋난다. 그래서 쓰기 경계에서 엄격한 중첩 DTO(`WorkflowSettingsDto`)로 거부한다. 가져오기와 PATCH(`UpdateWorkflowDto`)가 같은 규칙을 쓰고 데이터 모델도 `Workflow.settings` 를 이 키로 한정한다(2026-07-04 결정).
 - `maxConcurrentExecutions: null` 은 받는다. 숫자 키라서 `null` 말고는 상한을 지울 방법이 없기 때문이다(2026-11-20, NERV Task `CLE-T-9Q304H`). 같은 규칙을 쓰는 워크스페이스 설정의 근거는 [생성 · 전환 · 설정](../CLE-ACCT/CLE-ACCT-WS-SPACE.md) 의 Rationale 에 있다.

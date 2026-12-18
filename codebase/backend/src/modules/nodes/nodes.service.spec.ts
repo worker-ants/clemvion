@@ -583,4 +583,113 @@ describe('NodesService', () => {
       expect(mockRepo.save).toHaveBeenCalled();
     });
   });
+
+  describe('워크플로우 호출 노드의 identity 입력 매핑 (REQ-SUBWF-033)', () => {
+    const IDENTITY_CONFIG = {
+      workflowId: 'wf-child',
+      inputMapping: [
+        { paramName: 'orderId', expression: '{{ $input.orderId }}' },
+        { paramName: 'identity', expression: '{{ $identity }}' },
+      ],
+    };
+
+    function workflowNode(config: Record<string, unknown>): Node {
+      const node = makeNode('n1', '하위 호출', 'wf-1');
+      node.type = 'workflow';
+      node.category = NodeCategory.FLOW;
+      node.config = config;
+      return node;
+    }
+
+    it('create 는 identity 입력 매핑을 400 VALIDATION_ERROR 로 거부한다', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      const err = await service
+        .create('wf-1', WS, USER, {
+          type: 'workflow',
+          category: NodeCategory.FLOW,
+          label: '하위 호출',
+          config: IDENTITY_CONFIG,
+        })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(BadRequestException);
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [
+          {
+            field: 'config.inputMapping[1].paramName',
+            code: 'INVALID_FIELD',
+          },
+        ],
+      });
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('create 는 다른 이름의 매핑이면 저장한다', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      await service.create('wf-1', WS, USER, {
+        type: 'workflow',
+        category: NodeCategory.FLOW,
+        label: '하위 호출',
+        config: {
+          workflowId: 'wf-child',
+          inputMapping: [{ paramName: 'Identity', expression: 'x' }],
+        },
+      });
+
+      expect(mockRepo.save).toHaveBeenCalled();
+    });
+
+    it('update 는 config 에 identity 입력 매핑을 새로 넣으면 거부한다', async () => {
+      mockRepo.findOne.mockResolvedValue(
+        workflowNode({ workflowId: 'wf-child' }),
+      );
+
+      const err = await service
+        .update('n1', WS, USER, { config: IDENTITY_CONFIG })
+        .catch((err_: unknown) => err_);
+
+      expect((err as BadRequestException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [
+          {
+            field: 'config.inputMapping[1].paramName',
+            code: 'INVALID_FIELD',
+          },
+        ],
+      });
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('update 는 이미 저장된 identity 매핑을 그대로 다시 보내도 거부한다', async () => {
+      mockRepo.findOne.mockResolvedValue(workflowNode(IDENTITY_CONFIG));
+
+      const err = await service
+        .update('n1', WS, USER, {
+          config: { ...IDENTITY_CONFIG, timeout: 30 },
+        })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(BadRequestException);
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('update 는 config 를 보내지 않으면 저장된 identity 매핑이 있어도 저장한다', async () => {
+      mockRepo.findOne.mockResolvedValue(workflowNode(IDENTITY_CONFIG));
+
+      await service.update('n1', WS, USER, { positionX: 10 });
+
+      expect(mockRepo.save).toHaveBeenCalled();
+    });
+
+    it('update 는 저장된 노드 유형이 워크플로우 호출이 아니면 같은 모양의 config 를 거부하지 않는다', async () => {
+      mockRepo.findOne.mockResolvedValue(makeNode('n1', 'HTTP', 'wf-1'));
+
+      await service.update('n1', WS, USER, { config: IDENTITY_CONFIG });
+
+      expect(mockRepo.save).toHaveBeenCalled();
+    });
+  });
 });

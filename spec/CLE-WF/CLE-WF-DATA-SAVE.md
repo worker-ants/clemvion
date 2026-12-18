@@ -2,19 +2,19 @@
 id: "CLE-WF-DATA-SAVE"
 title: "워크플로우 데이터 — 저장 흐름과 복제"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-DATA"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-DATA"]
 area: "CLE-WF"
-content_hash: "52f917456efa19236fec85ab9eeb3717ed5cde515d80d18a20633be9e82340fc"
+content_hash: "e7d723ed9ce4dce66a101decf05a40a8f5901479819dff5a85bcbbb6c50c37a1"
 read_as: "approved_fallback"
-task: "CLE-T-5HQCNT"
+task: "CLE-T-2P8P1M"
 source_paths: []
-mirror_sha256: "a4ff1b9b633850d96458ad447cfb665bcdf2dad41d70d8cf0201df842cd45214"
-etag: "sha256-08918938aea826a260600dedea02d30d691cf4c9e93bf1da42e97873bb4ba4fd"
+mirror_sha256: "a2051419bf2cc5ee590287405743a530d0ffa2c697b2daf9e05d73ca7e00fe11"
+etag: "sha256-44aaf46a3b405f7e10ed09b9d3ef2ce8a3c4dbaba6c97290afb159ff970d0470"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-08918938aea826a260600dedea02d30d691cf4c9e93bf1da42e97873bb4ba4fd"
 
 ## 생성과 저장 흐름
 
-에디터의 주 편집 경로는 캔버스 전체를 한 번에 맞추는 저장(`POST /:id/save`)이다. 개별 노드·연결선 CRUD 엔드포인트(`POST /:id/nodes`, `POST /:id/edges` 등)도 있다. 노드 생성·수정의 `containerId`·`toolOwnerId` 와 연결선 생성의 `sourceNodeId`·`targetNodeId` 도 같은 워크플로우의 노드만 받는다. 아니면 400 `VALIDATION_ERROR` 다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 노드 생성·수정의 `config` 통합 참조도 캔버스 저장과 같은 검사를 받는다. 이 두 경로도 한 트랜잭션에서 먼저 워크플로우 행을 잠근 뒤(아래 3단계와 같은 `SELECT … FOR NO KEY UPDATE`) 저장된 노드를 읽고 검사한다. 노드 생성은 참조가 모두 새 참조다. 노드 수정은 `config` 를 보낸 요청만 검사한다. 서버 쪽 저장은 사용자의 수동 저장과 실행 직전 저장 두 경로로만 일어난다([워크플로우 에디터와 캔버스](CLE-WF-EDITOR.md)).
+에디터의 주 편집 경로는 캔버스 전체를 한 번에 맞추는 저장(`POST /:id/save`)이다. 개별 노드·연결선 CRUD 엔드포인트(`POST /:id/nodes`, `POST /:id/edges` 등)도 있다. 노드 생성·수정의 `containerId`·`toolOwnerId` 와 연결선 생성의 `sourceNodeId`·`targetNodeId` 도 같은 워크플로우의 노드만 받는다. 아니면 400 `VALIDATION_ERROR` 다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 노드 생성·수정의 `config` 통합 참조도 캔버스 저장과 같은 검사를 받는다. 이 두 경로도 한 트랜잭션에서 먼저 워크플로우 행을 잠근 뒤(아래 3단계와 같은 `SELECT … FOR NO KEY UPDATE`) 저장된 노드를 읽고 검사한다. 노드 생성은 참조가 모두 새 참조다. 노드 수정은 `config` 를 보낸 요청만 검사한다. 워크플로우 호출 노드의 `identity` 입력 매핑 거부(아래 3단계)도 두 경로에 같은 조건으로 걸린다. 노드 수정은 저장된 매핑을 그대로 다시 보내도 거부한다. 두 경로의 `details[].field` 는 노드 기준 경로(예: `config.inputMapping[0].paramName`)이고 `code` 는 `INVALID_FIELD` 다. 서버 쪽 저장은 사용자의 수동 저장과 실행 직전 저장 두 경로로만 일어난다([워크플로우 에디터와 캔버스](CLE-WF-EDITOR.md)).
 
 ```mermaid
 sequenceDiagram
@@ -59,8 +59,9 @@ sequenceDiagram
 3. 트랜잭션 안에서 워크플로우 행을 잠그고 `current_version` 을 1 올린다. 이어서 통합 참조를 검사하고, 노드 전체를 동기화하고, 연결선을 전부 교체한다. 노드를 동기화할 때 이 워크플로우에 없는 노드 id 는 새 노드로 본다. 그 id 를 다른 행이 이미 쓰면 400 `VALIDATION_ERROR`(`details[].field` 예: `nodes[1].id`)로 거부하고 그 행을 덮어쓰지 않는다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 이 단계가 거부하는 400 `VALIDATION_ERROR` 는 `details[]` 마다 `field` 와 `code='INVALID_FIELD'` 를 싣는다.
    - 워크플로우 행 잠금은 트랜잭션의 첫 문장이다. 이 워크스페이스의 워크플로우 행을 `SELECT … FOR NO KEY UPDATE` 로 잠그고(`lockWorkflowInWorkspace`) 잠근 행의 값에 1 을 더해 `current_version` 을 쓴다. 값을 잠근 뒤에 읽으므로 이 UPDATE 는 늘 나간다. 잠근 행이 없으면(그 사이 지워졌거나 다른 워크스페이스) 404 `RESOURCE_NOT_FOUND` 다.
    - 통합 참조 검사는 이 잠금 뒤에 한다. 잠근 뒤 저장된 노드를 읽고 같은 id 의 노드와 비교해 새로 넣거나 바꾼 참조만 가린다. 그 참조가 워크스페이스에 없는 통합이거나 저장자 또는 워크플로우 작성자가 통합 소유자가 아닌 개인 통합이면 400 `VALIDATION_ERROR`(`details[].field` 예: `nodes[3].config.integrationId`)로 트랜잭션을 되돌린다. 참조 값이 표현식이면 판정하지 않는다. 고르지 않은 자리가 아닌데 문자열도 아닌 값은 없는 통합과 같이 거절한다. 어떤 값이 참조인지는 [참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다.
+   - 통합 참조 검사 다음에 워크플로우 호출 노드의 입력 매핑을 본다. `inputMapping` 에 `paramName` 이 정확히 `identity` 인 항목이 있으면 400 `VALIDATION_ERROR`(`details[].field` 예: `nodes[2].config.inputMapping[0].paramName`)로 트랜잭션을 되돌린다. 노드 유형은 같은 id 로 저장된 노드가 있으면 그 노드의 유형을 본다. 이미 저장된 매핑도 거부하므로 매핑과 관계없는 수정이어도 그 노드가 남아 있으면 저장되지 않는다. 대소문자나 앞뒤 공백이 다른 이름은 거부하지 않는다. 규칙은 [워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별) 의 REQ-SUBWF-033 이 정하고, 이미 저장된 매핑도 거부하는 근거는 [그 문서의 Rationale](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#identity-입력-매핑은-저장-때-거부한다) 에 있다.
    - 잠금을 쥔 동안의 읽기는 좁게 한다. 바뀐 참조가 없으면 통합을 조회하지 않는다. 바뀐 참조의 통합은 한 번에 읽고(`WHERE id = ANY($1) AND workspace_id = $2`) 읽는 컬럼은 `id`·`scope`·`created_by` 다. UUID 모양이 아닌 값은 조회하지 않고 없는 통합으로 본다. 버전 복원은 읽은 통합 가운데 개인 통합이 있으면 그 소유자가 지금 워크스페이스 멤버인지 보려고 `workspace_member` 를 한 번 더 읽는다(`loadWorkspaceMemberIds`). 자격 증명 컬럼은 읽지 않는다. 잠금을 쥔 동안 외부 호출을 하지 않는다.
-   - 버전 복원은 캔버스 저장과 같은 쓰기 경로(`writeCanvas`)를 쓰므로 같은 자리에서 검사한다. 복원은 거절하지 않고 실행 시점 판정을 통과하지 못하는 참조만 비운다([버전 기록](CLE-WF-VERSION.md) 의 복원 요구사항). 판정은 [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정), 참조 자리와 비우는 방법은 [참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다.
+   - 버전 복원은 캔버스 저장과 같은 쓰기 경로(`writeCanvas`)를 쓰므로 통합 참조도 같은 자리에서 검사한다. 복원은 거절하지 않고 실행 시점 판정을 통과하지 못하는 참조만 비운다([버전 기록](CLE-WF-VERSION.md) 의 복원 요구사항). 워크플로우 호출 노드의 `identity` 입력 매핑은 거부하지 않고 스냅샷 그대로 쓴다. 그 매핑은 복원 뒤 첫 저장에서 거부된다. 판정은 [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정), 참조 자리와 비우는 방법은 [참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다.
 4. 노드 사이 그래프 경고 규칙을 평가한다. 심각도 `error` 가 있으면 `GRAPH_VALIDATION_FAILED` 를 던져 트랜잭션을 되돌린다(저장 차단). 규칙은 [그래프 경고 규칙](CLE-WF-WARN.md) 이 정한다.
 5. `createVersion` 이 최신 버전 번호를 `pessimistic_write` 잠금으로 읽고(`ORDER BY version DESC`) 다음 번호로 `workflow_version` 을 넣는다. 같은 워크플로우의 동시 저장은 3단계의 행 잠금에서 이미 줄을 서고 이 잠금은 버전 번호가 겹치지 않게 한다([Rationale](#통합-참조-검사는-워크플로우-행을-잠근-뒤에-한다)). 스냅샷 구성은 [WorkflowVersion](CLE-WF-DATA-MODEL.md#workflowversion) 이 정한다. 원문은 이 단계를 "같은 트랜잭션 안" 이라고 적어 버전 기록 원문과 정의가 갈린다. [미결 사항](CLE-WF-DATA.md#미결-사항) 참조.
 6. 트랜잭션이 커밋된 뒤 SOP 에이전트 노드의 백엔드 전용 그래프 경고를 평가해 응답 `data.graphWarnings` 에 싣는다. 이 경고는 심각도가 모두 `warning` 이라 저장을 막지 않는다. 워크플로우 행 잠금을 놓은 뒤에 절차집 승인 버전 · 연결 · 웹채팅 트리거를 읽는다. 조회가 실패해도 저장은 성공하고 `graphWarnings` 는 빈 배열이다. 규칙은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고), 응답 모양과 커밋 뒤에 평가하는 근거는 [그래프 경고 규칙 「평가 시점과 3중 가드」](CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 버전 복원 응답도 같은 값을 싣는다.
@@ -81,9 +82,9 @@ AI 어시스턴트의 편집 도구 호출은 **DB 를 직접 건드리지 않�
 
 | 엔드포인트 | 데이터 흐름 |
 | --- | --- |
-| `POST /api/workflows/:id/duplicate` | 메타와 **노드·연결선 전체**를 한 트랜잭션으로 복제한다. 이름 끝에 `" (Copy)"` 를 붙이고 `is_active=false` 로 두며 description·tags·folder_id·settings 는 물려받는다. 노드는 새 UUID 로 다시 발급하고 노드 사이 참조(`container_id`, `tool_owner_id`, 연결선 양 끝)도 새 UUID 로 바꾼다. AI 노드의 `llmConfigId` 는 같은 워크스페이스 안 복사라 원래 값을 그대로 둔다(가져오기와 달리 기본 모델 설정을 채우지 않는다). 노드 `config` 의 통합 참조 가운데 요청 사용자가 쓸 수 없는 것은 비우고 응답 `data.clearedIntegrationRefs` 로 알린다. 비우는 것은 없는 통합, 고르지 않은 자리가 아닌데 문자열도 아닌 값, 요청 사용자가 통합 소유자가 아닌 개인 통합이다. 규칙은 [참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다. 복제는 실패하지 않는다. **복제하지 않는 것**: 버전 기록(`workflow_version`, 사본은 `current_version=1` 로 새로 시작), 트리거(`trigger`, 웹훅·스케줄), 테스트 데이터셋(`workflow_test_dataset`), 실행 내역. 내보내기·가져오기와 같은 경계다. |
+| `POST /api/workflows/:id/duplicate` | 메타와 **노드·연결선 전체**를 한 트랜잭션으로 복제한다. 이름 끝에 `" (Copy)"` 를 붙이고 `is_active=false` 로 두며 description·tags·folder_id·settings 는 물려받는다. 노드는 새 UUID 로 다시 발급하고 노드 사이 참조(`container_id`, `tool_owner_id`, 연결선 양 끝)도 새 UUID 로 바꾼다. AI 노드의 `llmConfigId` 는 같은 워크스페이스 안 복사라 원래 값을 그대로 둔다(가져오기와 달리 기본 모델 설정을 채우지 않는다). 노드 `config` 의 통합 참조 가운데 요청 사용자가 쓸 수 없는 것은 비우고 응답 `data.clearedIntegrationRefs` 로 알린다. 비우는 것은 없는 통합, 고르지 않은 자리가 아닌데 문자열도 아닌 값, 요청 사용자가 통합 소유자가 아닌 개인 통합이다. 규칙은 [참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다. 복제는 실패하지 않는다. 워크플로우 호출 노드의 `identity` 입력 매핑도 검사하지 않고 복사한다. 사본도 다음 저장에서 거부된다([고객 식별](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)). **복제하지 않는 것**: 버전 기록(`workflow_version`, 사본은 `current_version=1` 로 새로 시작), 트리거(`trigger`, 웹훅·스케줄), 테스트 데이터셋(`workflow_test_dataset`), 실행 내역. 내보내기·가져오기와 같은 경계다. |
 | `GET /api/workflows/:id/export` | 워크플로우 메타(name, description, tags, settings)와 노드·연결선 전체를 JSON 으로 직렬화한다. 노드 사이 참조(`container_id`, `tool_owner_id`, 연결선 양 끝)는 UUID 대신 **nodes 배열 인덱스**로 바꿔 다른 환경으로 옮길 수 있게 한다. |
-| `POST /api/workflows/import` | 내보낸 JSON 을 받아 새 워크플로우·노드·연결선을 한 트랜잭션으로 만든다. 인덱스 참조를 새 UUID 로 바꾸고, AI 노드에 `llmConfigId` 가 없으면 워크스페이스 기본 모델 설정을 채운다. 페이로드 안에 노드 레이블이 겹치면 409(`DUPLICATE_NODE_LABEL`)다. 노드 `config` 의 통합 참조는 복제와 같은 규칙으로 비우고 응답 `data.clearedIntegrationRefs` 로 알린다. 다른 워크스페이스에서 내보낸 파일의 통합과 지워진 통합은 이 워크스페이스에 없는 통합이라 비운다. |
+| `POST /api/workflows/import` | 내보낸 JSON 을 받아 새 워크플로우·노드·연결선을 한 트랜잭션으로 만든다. 인덱스 참조를 새 UUID 로 바꾸고, AI 노드에 `llmConfigId` 가 없으면 워크스페이스 기본 모델 설정을 채운다. 페이로드 안에 노드 레이블이 겹치면 409(`DUPLICATE_NODE_LABEL`)다. 워크플로우 호출 노드에 `paramName` 이 `identity` 인 입력 매핑이 있으면 레이블 검사보다 먼저 400 `VALIDATION_ERROR`(`details[].code='INVALID_FIELD'`)로 거부하고 아무것도 만들지 않는다([고객 식별](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)). 노드 `config` 의 통합 참조는 복제와 같은 규칙으로 비우고 응답 `data.clearedIntegrationRefs` 로 알린다. 다른 워크스페이스에서 내보낸 파일의 통합과 지워진 통합은 이 워크스페이스에 없는 통합이라 비운다. |
 
 파일 형식과 가져오기 검사 순서는 [워크플로우 목록과 폴더](CLE-WF-LIST.md) 가 정한다.
 
@@ -115,7 +116,7 @@ AI 어시스턴트의 편집 도구 호출은 **DB 를 직접 건드리지 않�
 
 ### 복제는 내보내기·가져오기를 다시 쓰지 않는다
 
-`exportWorkflow` 다음 `importWorkflow` 를 안에서 부르면 UUID → 인덱스 → UUID 왕복 직렬화가 낭비다. 무엇보다 가져오기 전용 관문(레이블 중복 409, 예약 변수명 검사, 워크스페이스 기본 모델 설정 채우기, `applyConfigDefaults`)이 사본에 적용돼 **원본과 다른 사본**이 나온다. 특히 기본 모델 설정 채우기는 원본이 일부러 비워 둔 `llmConfigId` 를 채워 복제가 설정을 바꾸게 만든다. 원본은 이미 그 관문을 통과해 저장된 데이터라 다시 검사할 필요도 없다. 그래서 UUID 를 바꿔 넣는 공통 알고리즘만 같은 모양으로 쓰고 관문은 공유하지 않는다.
+`exportWorkflow` 다음 `importWorkflow` 를 안에서 부르면 UUID → 인덱스 → UUID 왕복 직렬화가 낭비다. 무엇보다 가져오기 전용 관문(레이블 중복 409, 예약 변수명 검사, 워크스페이스 기본 모델 설정 채우기, `applyConfigDefaults`)이 사본에 적용돼 **원본과 다른 사본**이 나온다. 특히 기본 모델 설정 채우기는 원본이 일부러 비워 둔 `llmConfigId` 를 채워 복제가 설정을 바꾸게 만든다. 원본은 이미 그 관문을 통과해 저장된 데이터라 다시 검사할 필요도 없다. 워크플로우 호출 노드의 `identity` 입력 매핑 거부도 가져오기에만 건다. 그 거부가 생기기 전에 저장된 원본에는 그 매핑이 남아 있을 수 있지만 사본도 다음 저장에서 거부되므로 복제에서 다시 검사하지 않는다([고객 식별](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별)). 그래서 UUID 를 바꿔 넣는 공통 알고리즘만 같은 모양으로 쓰고 관문은 공유하지 않는다.
 
 ### 복제는 버전 기록·트리거·테스트 데이터셋을 물려받지 않는다
 

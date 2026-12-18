@@ -14,7 +14,7 @@ This page explains how to call another workflow as a sub-workflow using the **Wo
   {name: "workflowId", required: true, type: "UUID or expression", description: "ID of the target workflow. Auto-filled when picked from the dropdown; you can also type a UUID or expression.", default: "-"},
   {name: "workflowName", required: false, type: "string", description: "The name picked from the dropdown. Shown in the canvas summary. Cleared automatically if you type a UUID directly.", default: "-"},
   {name: "mode", required: true, type: "`sync` / `async`", description: "Synchronous or asynchronous invocation.", default: "sync"},
-  {name: "inputMapping", required: false, type: "MappingDef[]", description: "Input-parameter mapping. When empty, the parent input passes through as-is. Each entry has `paramName` (parameter name) and `expression` (the expression to evaluate).", default: "[]"},
+  {name: "inputMapping", required: false, type: "MappingDef[]", description: "Input-parameter mapping. When empty, the parent input passes through as-is. Each entry has `paramName` (parameter name) and `expression` (the expression to evaluate). A `paramName` of exactly `identity` is rejected on save, because customer identity data is never passed to the sub-workflow. Rename it to something else. If a save fails, check this name first.", default: "[]"},
   {name: "timeout", required: false, type: "integer (seconds)", description: "Timeout for synchronous calls. `0` means wait forever. Only meaningful when `mode=sync`.", default: "300"}
 ]} />
 

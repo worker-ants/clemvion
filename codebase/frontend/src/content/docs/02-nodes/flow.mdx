@@ -25,7 +25,7 @@ code: ["codebase/backend/src/nodes/flow/workflow/workflow.schema.ts"]
   {name: "workflowId", required: true, type: "UUID 또는 expression", description: "호출할 대상 워크플로우 ID예요. 드롭다운으로 선택하면 자동 입력되고, 직접 UUID나 표현식으로 넣을 수도 있어요.", default: "-"},
   {name: "workflowName", required: false, type: "string", description: "드롭다운에서 선택한 이름이에요. 캔버스 요약에 표시돼요. 직접 UUID를 입력하면 자동으로 비워져요.", default: "-"},
   {name: "mode", required: true, type: "`sync` / `async`", description: "동기 또는 비동기 호출 방식이에요.", default: "sync"},
-  {name: "inputMapping", required: false, type: "MappingDef[]", description: "입력 파라미터 매핑이에요. 미지정 시 부모 입력을 그대로 전달해요. 각 항목은 `paramName`(파라미터 이름)과 `expression`(표현식)을 포함해요.", default: "[]"},
+  {name: "inputMapping", required: false, type: "MappingDef[]", description: "입력 파라미터 매핑이에요. 미지정 시 부모 입력을 그대로 전달해요. 각 항목은 `paramName`(파라미터 이름)과 `expression`(표현식)을 포함해요. `paramName`을 `identity`로 정확히 쓰면 저장되지 않아요. 고객 식별 정보는 서브 워크플로우로 넘기지 않으므로 다른 이름으로 바꿔 주세요. 저장이 안 되면 이 이름부터 확인해 보세요.", default: "[]"},
   {name: "timeout", required: false, type: "integer(초)", description: "동기 호출 시 타임아웃이에요. `0`은 무제한 대기예요. `mode=sync`일 때만 의미가 있어요.", default: "300"}
 ]} />
 
