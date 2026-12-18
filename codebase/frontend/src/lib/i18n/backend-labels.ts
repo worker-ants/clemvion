@@ -666,6 +666,48 @@ export const ERROR_KO: Record<string, string> = {
     "절차집이 쓰는 서비스의 연결이 없거나 쓸 수 없어요. 설정 패널의 연결 묶음에서 고른 통합을 확인해 주세요.",
   SOP_TURN_FAILED:
     "대화 턴을 처리하다 예상하지 못한 문제가 생겼어요. 문제가 계속되면 관리자에게 문의해 주세요.",
+  // SOP 도구 실행기 코드 21개 (CLE-SOP-TOOL-OWNER 「실행기 코드」, 카탈로그 CLE-API-ERRCODES-SOP §6.27).
+  // 노드 error 포트가 아니라 처리 넘김 출력 `detail.code` 와 추적 이벤트 `tool_call` 에 실린다.
+  // 백엔드가 `params` 를 보내지 않으므로 보간 없는 고정 문장이다. 분류 7개와 코드별 짧은 표기는
+  // 「절차 추적」 탭 사전(`editor.sopTrace.errorClass` · `editor.sopTrace.toolCode`)에 있다.
+  // 백엔드 `sop/tool/sop-tool-codes.ts` 와 키가 어긋나면 `backend-labels.test.ts` 대조가 잡는다.
+  SOP_TOOL_NOT_FOUND: "요청한 대상을 찾을 수 없어요.",
+  SOP_TOOL_INVALID_INPUT:
+    "도구에 넘긴 값이 도구 계약의 입력 규격과 맞지 않아요.",
+  SOP_TOOL_REJECTED: "연결된 서비스가 요청을 거절했어요.",
+  SOP_TOOL_ALREADY_APPLIED:
+    "대상이 이미 접수된 상태라 요청을 보내지 않았어요.",
+  SOP_TOOL_AUTH_FAILED:
+    "연결이나 설정에 문제가 있어 도구를 쓸 수 없어요. 통합 연결과 도구 설정을 확인해 주세요.",
+  SOP_TOOL_SCOPE_MISSING:
+    "연결에 이 도구가 쓰는 권한 범위가 없어요. 연결 설정에서 권한 범위를 확인해 주세요.",
+  SOP_TOOL_ROLE_DENIED: "호출한 쪽의 역할로는 이 도구를 쓸 수 없어요.",
+  SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH:
+    "고객이 연결된 쇼핑몰의 회원인지 확인할 수 없어요. 고객 식별 정보와 통합 연결의 쇼핑몰 ID 를 확인해 주세요.",
+  SOP_TOOL_CONTRACT_NOT_FOUND:
+    "승인된 절차집 버전이나 그 안의 도구 계약을 찾을 수 없어요.",
+  SOP_TOOL_NO_CONNECTION:
+    "이 도구가 쓰는 서비스의 연결이 없어요. 설정 패널의 연결 묶음에서 그 서비스의 통합을 골라 주세요.",
+  SOP_TOOL_BINDING_INVALID:
+    "도구 바인딩이 올바르지 않거나 쓸 수 없는 조합이에요. 절차집의 도구 바인딩을 고친 뒤 다시 승인해 주세요.",
+  SOP_TOOL_CALL_INVALID:
+    "쓰기 도구 계약에 실행 키가 없어 요청을 보내지 않았어요.",
+  SOP_TOOL_SEARCH_NOT_CONFIGURED:
+    "이 절차집 버전에서는 안내 문서 검색을 쓸 수 없어요. 임베딩 설정을 확인해 주세요.",
+  SOP_TOOL_UNAVAILABLE:
+    "연결된 서비스를 잠시 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요.",
+  SOP_TOOL_TIMEOUT: "도구 호출이 제한 시간 안에 끝나지 않았어요.",
+  SOP_TOOL_TARGET_BUSY:
+    "다른 요청이 같은 대상을 처리하는 중이에요. 잠시 뒤 다시 시도해 주세요.",
+  SOP_TOOL_LEDGER_UNAVAILABLE:
+    "호출 기록을 남기지 못해 요청을 보내지 않았어요. 잠시 뒤 다시 시도해 주세요.",
+  SOP_TOOL_SEARCH_UNAVAILABLE: "안내 문서 검색을 잠시 쓸 수 없어요.",
+  SOP_TOOL_UNKNOWN_OUTCOME:
+    "요청이 처리됐는지 알 수 없어요. 다시 보내기 전에 서비스에서 실제 상태를 확인해 주세요.",
+  SOP_TOOL_ALREADY_STARTED:
+    "같은 실행 키의 요청이 이미 시작됐고 결과를 알 수 없어요. 서비스에서 실제 상태를 확인해 주세요.",
+  SOP_TOOL_OUTPUT_MISMATCH:
+    "서비스 응답이 도구 계약의 출력 규격과 맞지 않아요.",
 };
 
 /**

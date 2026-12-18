@@ -3,15 +3,18 @@
 import { useState } from "react";
 import type { ConversationItem } from "@/lib/stores/execution-store";
 import type { SopTraceEvent } from "@/lib/sop-trace/sop-trace-events";
-import type { TFunction } from "@/lib/i18n";
+import { useLocale, type TFunction } from "@/lib/i18n";
+import { translateBackendError } from "@/lib/i18n/backend-labels";
 import { cn } from "@/lib/utils/cn";
 import { JsonContent } from "../renderers/presentation-renderers";
 import { findSopLlmCallRecord, isAiMadeSource } from "./sop-trace-view-model";
 import {
   caseStatusLabel,
   endReasonLabel,
+  errorClassLabel,
   formatTraceValue,
   handoffReasonLabel,
+  toolCodeLabel,
   valueSourceLabel,
 } from "./sop-trace-labels";
 
@@ -126,9 +129,14 @@ export function EventLine({ t, event }: { t: TFunction; event: SopTraceEvent }) 
         return (
           <Line label={t("editor.sopTrace.event.knowledgeSearch")}>
             {s(d.toolId)}
-            {d.ok === false
-              ? ` · ${t("editor.sopTrace.failed")} ${s(d.errorClass)} ${s(d.code)}`
-              : ` · ${t("editor.sopTrace.count", { count: results.length })}`}
+            {d.ok === false ? (
+              <>
+                {` · ${t("editor.sopTrace.failed")}`}
+                <ToolFailure t={t} errorClass={d.errorClass} code={d.code} />
+              </>
+            ) : (
+              ` · ${t("editor.sopTrace.count", { count: results.length })}`
+            )}
           </Line>
         );
       }
@@ -206,6 +214,54 @@ function AcquireLine({ t, data }: { t: TFunction; data: Record<string, unknown> 
   );
 }
 
+/**
+ * 도구 호출 · 안내 문서 검색 실패의 분류와 실행기 코드(CLE-SOP-TOOL-OWNER 「실행기 코드」).
+ * 분류 칩, 코드의 짧은 표기(분류 표기와 같으면 뺀다), 코드 원문을 보이고 한국어 화면이면 코드의 설명 문장
+ * (`ERROR_KO`)을 한 줄 더 보인다. 영어 화면에는 설명 문장이 없다. 추적 이벤트에는 백엔드 영문 메시지가
+ * 실리지 않아(CLE-SOP-EVAL-TRACE 「도구 호출」) 보일 원문이 없다.
+ */
+function ToolFailure({
+  t,
+  errorClass,
+  code,
+}: {
+  t: TFunction;
+  errorClass: unknown;
+  code: unknown;
+}) {
+  const locale = useLocale();
+  const cls = s(errorClass);
+  const raw = s(code);
+  if (!cls && !raw) return null;
+  const classText = cls ? errorClassLabel(t, cls) : "";
+  const codeText = raw ? toolCodeLabel(t, raw) : null;
+  const message = raw ? translateBackendError(raw, undefined, locale, "") : "";
+  return (
+    <>
+      {classText ? (
+        <>
+          {" "}
+          <span className={chip} data-testid="sop-trace-error-class">
+            {classText}
+          </span>
+        </>
+      ) : null}
+      {codeText && codeText !== classText ? ` ${codeText}` : null}
+      {raw ? (
+        <>
+          {" "}
+          <span className={cn(muted, "font-mono text-[11px]")}>{raw}</span>
+        </>
+      ) : null}
+      {message ? (
+        <span className={cn(muted, "block")} data-testid="sop-trace-error-message">
+          {message}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function ToolCallLine({ t, data }: { t: TFunction; data: Record<string, unknown> }) {
   const owner = rec(data.owner);
   const ok = data.ok === true;
@@ -215,9 +271,7 @@ function ToolCallLine({ t, data }: { t: TFunction; data: Record<string, unknown>
       {data.operation ? <span className={muted}> · {s(data.operation)}</span> : null}
       {" · "}
       <OkText t={t} ok={ok} />
-      {!ok && (data.errorClass || data.code) ? (
-        <span className={muted}> ({[data.errorClass, data.code].filter(Boolean).map(s).join(" · ")})</span>
-      ) : null}
+      {!ok ? <ToolFailure t={t} errorClass={data.errorClass} code={data.code} /> : null}
       {typeof data.durationMs === "number" && (
         <span className={muted}> · {t("editor.sopTrace.durationMs", { ms: data.durationMs })}</span>
       )}

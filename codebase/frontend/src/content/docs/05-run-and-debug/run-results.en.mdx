@@ -132,7 +132,19 @@ Each turn shows the customer input and the response. Select **Show steps** to se
 
 The source chip in **Values and sources** is one of customer input, customer input classified, API, previous output, AI-written, or default. Values made by the AI (AI-written, customer input classified) carry an **AI-made value** label.
 
-**Tool calls** show the contract, the operation, success or failure, the elapsed time, and the ownership check result. A failed call also shows the error category and code. Mock responses from a dry-run carry a **Mocked** label.
+**Tool calls** show the contract, the operation, success or failure, the elapsed time, and the ownership check result. Mock responses from a dry-run carry a **Mocked** label.
+
+A failed call shows an error category chip, a short name for the executor code, and the raw code (for example `SOP_TOOL_SCOPE_MISSING`). In the Korean UI, one more line below explains what to check. A failed guide search is shown the same way. There are seven error categories.
+
+<FieldTable rows={[
+  { name: "Not found", type: "Category", description: "The target does not exist or does not belong to this customer." },
+  { name: "Invalid input", type: "Category", description: "The values passed to the tool do not match the tool contract's input schema." },
+  { name: "Rejected", type: "Category", description: "The connected service refused the request. A target that was already applied also falls here." },
+  { name: "Connection or configuration problem", type: "Category", description: "Check settings such as the connection, its permission scope, the tool binding, or the approved procedure book version." },
+  { name: "Temporarily unavailable", type: "Category", description: "The service is briefly unavailable or another request is working on the same target. Try again shortly." },
+  { name: "Unknown outcome", type: "Category", description: "The request was sent but its result is unknown. Check the actual state in the service before sending it again." },
+  { name: "Output mismatch", type: "Category", description: "The service response does not match the tool contract's output schema." }
+]} />
 
 LLM calls (classify, extract, judge, compose response) appear inside their group with the op, model, tokens, and elapsed time. Select **Show call record** to see that call's request and response.
 
