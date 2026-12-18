@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "457c49484a1aff494d8f8ff76fa85d2d64d9d3a7e6c865ee9c18ff455c6831c2"
+content_hash: "a58c7b3e9cff15c4b35f6a96fc9f95c0b7c6a3fd5de45301ea5ae604d8239368"
 read_as: "approved_fallback"
 task: "CLE-T-C4494H"
 source_paths: []
-mirror_sha256: "6fd1e4094f15486d870d19975d178bbb89de16cb322708b371b3a428d18456c3"
-etag: "sha256-729a9b7503c5c5d5b4f94bddef39c9aa125780ce66d575f247a6a7d3035b2774"
+mirror_sha256: "08a3af8f3756619b56c930a568151ae657bf60ae21077c19cd6c01155c080b68"
+etag: "sha256-49c1311c463dd9d07ae790c561da2aec5da634d8122c1d49f002f691755e1b4a"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-729a9b7503c5c5d5b4f94bddef39c9aa125780ce66d575f247a6a7d3035b2774"
 
 | 때 | 대상 | 결과 |
 | --- | --- | --- |
-| 초안 저장 · 가져오기 | 저장한 초안 | 응답에 싣는다. 저장을 막지 않는다 |
+| 초안 저장 · 가져오기 · 버전 불러오기 | 저장한 초안 | 응답에 싣는다. 저장을 막지 않는다 |
 | 검증 요청 | 요청 본문의 정의. 본문이 없으면 지금 초안 | 결과만 돌려주고 저장하지 않는다 |
 | 승인 | 지금 초안 | 오류가 있으면 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 결과로 거절한다 |
 
@@ -149,10 +149,15 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/book/procedure-book-check.ts` `checkProcedureBookDefinition` · `checkProcedureBook`(정의 검사 다음 바인딩 검사)
-- `codebase/backend/src/modules/sop/book/procedure-book-check-bindings.ts` 바인딩 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-bindings.ts` 바인딩 검사 진입점(`checkProcedureBookBindings`)
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-context.ts` 바인딩 검사 코드 목록과 공용 타입
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-common.ts` 값 식 · 부수효과 · 출력 매핑 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-operation.ts` Cafe24 · MakeShop 바인딩 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-http.ts` HTTP 바인딩 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-owner.ts` 소유자 확인 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-operations.ts` 검사가 보는 operation 메타데이터 인터페이스
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-metadata.ts` 서버 메타데이터로 만든 구현
-- `codebase/backend/src/modules/sop/book/procedure-book-response-path.ts` `responseExample` 경로 찾기
+- `codebase/backend/src/modules/sop/book/procedure-book-response-path.ts` `responseExample` 경로 찾기와 바인딩이 응답에서 읽는 경로 모으기
 - `codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts` 결과 형식
 
 ## Rationale
