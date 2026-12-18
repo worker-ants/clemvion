@@ -72,8 +72,11 @@ export interface SopTurnResult {
   trace: SopTraceEvent[];
   /** `handoff` 턴의 넘김 결과. 노드가 `handoff` 포트 출력으로 바꾼다. */
   handoff: SopHandoffResult | null;
-  /** `error` 턴의 제공자 에러 분류. 노드가 `error` 포트 코드로 바꾼다. */
-  error: { kind: SopLlmErrorKind } | null;
+  /**
+   * `error` 턴의 제공자 에러 분류와, 제공자가 알렸으면 대기 시간(밀리초, `rate_limit` 만). 노드가 `error` 포트 코드와
+   * `retryAfterSec` 으로 바꾼다.
+   */
+  error: { kind: SopLlmErrorKind; retryAfterMs?: number } | null;
   timings: SopTurnTimings;
 }
 
@@ -156,7 +159,7 @@ export async function runTurn(
     outcome = decideOutcome(rt, handoff, userEnded);
   } catch (err) {
     if (err instanceof SopLlmProviderError) {
-      return finishError(rt, state, err.kind, startedAt);
+      return finishError(rt, state, err, startedAt);
     }
     if (
       !(err instanceof SopSessionLimitSignal) &&
@@ -705,9 +708,10 @@ function pendingInputFor(
 function finishError(
   rt: SopTurnRuntime,
   before: SopRunnerState,
-  kind: SopLlmErrorKind,
+  err: SopLlmProviderError,
   startedAt: number,
 ): SopTurnResult {
+  const { kind, retryAfterMs } = err;
   const reply: SopReply = {
     text: SOP_PROVIDER_ERROR_TEXT[kind],
     cards: [],
@@ -723,7 +727,7 @@ function finishError(
     outcome: 'error',
     trace: rt.trace.events,
     handoff: null,
-    error: { kind },
+    error: { kind, ...(retryAfterMs !== null ? { retryAfterMs } : {}) },
     timings,
   };
 }

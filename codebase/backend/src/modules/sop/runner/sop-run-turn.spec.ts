@@ -2771,10 +2771,34 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
     expect(eventsOf(result, 'error')[0].data).toMatchObject({ scope: 'llm' });
   });
 
+  it.each([
+    ['알린 대기 시간이 있으면', 45_000, { retryAfterMs: 45_000 }],
+    ['알린 대기 시간이 0 이어도', 0, { retryAfterMs: 0 }],
+    ['알린 대기 시간이 없으면', undefined, {}],
+  ])(
+    '제공자 에러 턴의 error 는 %s 받은 그대로 싣는다',
+    async (_label, retryAfterMs, extra) => {
+      const env = setup();
+      env.ports.llm.failOn = {
+        op: 'classify',
+        kind: 'rate_limit',
+        ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      };
+
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 조회해 주세요'),
+      );
+
+      expect(result.error).toEqual({ kind: 'rate_limit', ...extra });
+    },
+  );
+
   it('도구 실행기가 실패를 결과로 돌려주면 error 이벤트 없이 tool_call 로만 남긴다', async () => {
     const env = setup();
     env.ports.tools.handlers['orders.get'] = () =>
-      toolFail('unavailable', 'UPSTREAM_DOWN');
+      toolFail('unavailable', 'UPSTREAM_DOWN', { sourceCode: 'HTTP_5XX' });
 
     const result = await turn(
       env,

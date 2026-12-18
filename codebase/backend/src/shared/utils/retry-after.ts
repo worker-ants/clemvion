@@ -1,7 +1,8 @@
 /**
  * Provider SDK 가 throw 한 에러에서 RFC 7231 Retry-After 헤더를 추출해 ms 로
  * 정규화. Anthropic / OpenAI SDK 의 APIError 류는 `headers` 또는
- * `response.headers` 에서 헤더를 노출한다.
+ * `response.headers` 에서 헤더를 노출한다. 두 SDK 가 주는 값은 Fetch `Headers` 라서 `get()` 으로 읽고, 헤더를 일반
+ * 객체로 주는 클라이언트는 이름으로 꺼낸다.
  *
  * RFC 7231 §7.1.3:
  *  - delta-seconds: `30`
@@ -30,9 +31,7 @@ export function extractRetryAfterMs(err: unknown): number | null {
       ? errObj.response.headers
       : undefined);
   if (!rawHeaders || typeof rawHeaders !== 'object') return null;
-  const headers = rawHeaders as Record<string, unknown>;
-  const rawValue =
-    headers['retry-after'] ?? headers['Retry-After'] ?? headers['RETRY-AFTER'];
+  const rawValue = readRetryAfter(rawHeaders);
   if (rawValue === undefined || rawValue === null) return null;
   // 헤더 값은 보통 string 이지만 일부 클라이언트가 number / array 로 wrap 해서 반환할 수 있다.
   // string / number 가 아니면 의미 있는 변환이 불가능하므로 null.
@@ -56,6 +55,18 @@ export function extractRetryAfterMs(err: unknown): number | null {
     return delta > 0 ? delta : 0;
   }
   return null;
+}
+
+/** `Headers` 는 `get()` 으로, 일반 객체는 이름(소문자 · 표준 · 대문자 표기)으로 읽는다. */
+function readRetryAfter(headers: object): unknown {
+  const { get } = headers as { get?: unknown };
+  if (typeof get === 'function') {
+    return (get as (name: string) => unknown).call(headers, 'retry-after');
+  }
+  const record = headers as Record<string, unknown>;
+  return (
+    record['retry-after'] ?? record['Retry-After'] ?? record['RETRY-AFTER']
+  );
 }
 
 /**

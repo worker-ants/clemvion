@@ -1,3 +1,5 @@
+import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import { extractRetryAfterMs, parseRetryAfterHeader } from './retry-after';
 
 describe('extractRetryAfterMs', () => {
@@ -71,6 +73,49 @@ describe('extractRetryAfterMs', () => {
     expect(extractRetryAfterMs({ headers: { 'retry-after': 15 } })).toBe(
       15_000,
     );
+  });
+
+  // SDK 의 `APIError.headers` 는 Fetch `Headers` 다. 이름으로 꺼내면(`headers['retry-after']`) 늘 undefined 다.
+  describe('Fetch Headers 객체', () => {
+    it('headers 와 response.headers 에서 읽는다', () => {
+      const headers = new Headers({ 'Retry-After': '30' });
+      expect(extractRetryAfterMs({ headers })).toBe(30_000);
+      expect(extractRetryAfterMs({ response: { headers } })).toBe(30_000);
+    });
+
+    it('HTTP 날짜도 읽고 값이 없거나 음수면 null 이다', () => {
+      const past = new Date(Date.now() - 5_000).toUTCString();
+      expect(
+        extractRetryAfterMs({ headers: new Headers({ 'retry-after': past }) }),
+      ).toBe(0);
+      expect(extractRetryAfterMs({ headers: new Headers() })).toBeNull();
+      expect(
+        extractRetryAfterMs({ headers: new Headers({ 'retry-after': '-5' }) }),
+      ).toBeNull();
+    });
+
+    it.each([
+      [
+        'OpenAI',
+        OpenAI.APIError.generate(
+          429,
+          { error: { message: 'rate limit' } },
+          undefined,
+          new Headers({ 'retry-after': '7' }),
+        ),
+      ],
+      [
+        'Anthropic',
+        Anthropic.APIError.generate(
+          429,
+          { type: 'error', error: { type: 'rate_limit_error', message: 'x' } },
+          undefined,
+          new Headers({ 'retry-after': '7' }),
+        ),
+      ],
+    ])('%s SDK 가 만든 429 에러에서 읽는다', (_label, err) => {
+      expect(extractRetryAfterMs(err)).toBe(7_000);
+    });
   });
 });
 

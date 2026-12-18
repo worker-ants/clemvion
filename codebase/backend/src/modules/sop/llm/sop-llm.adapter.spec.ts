@@ -349,6 +349,36 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
     expect(env.sleeps).toEqual([]);
   });
 
+  it('rate_limit 으로 던지면 마지막 응답이 알린 대기 시간을 싣는다', async () => {
+    const limited = (seconds: string) =>
+      providerError(429, 'rate limit', {
+        headers: new Headers({ 'retry-after': seconds }),
+      });
+    const once = setup();
+    once.llm.replies = [limited('45')];
+    expect(await failure(once)).toMatchObject({
+      kind: 'rate_limit',
+      retryAfterMs: 45_000,
+    });
+
+    const twice = setup();
+    twice.llm.replies = [limited('2'), limited('30')];
+    expect(await failure(twice)).toMatchObject({ retryAfterMs: 30_000 });
+    expect(twice.sleeps).toEqual([2000]);
+  });
+
+  it.each([
+    ['알린 대기가 없는 rate_limit', providerError(429, 'rate limit')],
+    [
+      '대기 시간을 알린 다른 분류',
+      providerError(401, 'x', { headers: { 'retry-after': '3' } }),
+    ],
+  ])('%s 는 retryAfterMs 가 null 이다', async (_label, err) => {
+    const env = setup();
+    env.llm.replies = [err];
+    expect(await failure(env)).toMatchObject({ retryAfterMs: null });
+  });
+
   it('unavailable 은 지수 대기로 두 번 다시 한다', async () => {
     const env = setup();
     env.llm.replies = [
