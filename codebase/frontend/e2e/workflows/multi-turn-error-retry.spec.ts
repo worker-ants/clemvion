@@ -247,6 +247,11 @@ function visibleText(page: Page, text: string, exact = false) {
   return page.getByText(text, { exact }).filter({ visible: true }).first();
 }
 
+/** 에러 줄의 [다시 시도] 버튼. 재시도 대기 시간이 없는 에러라 이름에 카운트다운이 붙지 않는다. */
+function retryButton(page: Page) {
+  return page.getByRole("button", { name: "다시 시도", exact: true }).filter({ visible: true });
+}
+
 /** 대기 중인 대화 노드의 실행 상세 화면을 열고 실시간 구독까지 기다린다. */
 async function openWaitingConversation(page: Page, node: NodeCase) {
   await mockAuth(page);
@@ -295,7 +300,8 @@ test.describe("실행 상세 — 대화 노드 재개 턴의 에러 종료", () 
 
     await expect(visibleText(page, FIXED_REPLY)).toBeVisible();
     await expect(visibleText(page, `${SOP.label} · LLM_CALL_FAILED`, true)).toBeVisible();
-    const retry = page.getByRole("button", { name: /다시 시도/ }).filter({ visible: true });
+    // 에러 줄 자체도 클릭할 수 있는 행(role=button)이라 이름에 안쪽 버튼 글자가 섞인다. 버튼만 정확한 이름으로 찾는다.
+    const retry = retryButton(page);
     await expect(retry).toHaveCount(1);
 
     await retry.click();
@@ -323,7 +329,7 @@ test.describe("실행 상세 — 대화 노드 재개 턴의 에러 종료", () 
     });
 
     await expect(visibleText(page, `${EXTRACTOR.label} · LLM_CALL_FAILED`, true)).toBeVisible();
-    await expect(page.getByRole("button", { name: /다시 시도/ }).filter({ visible: true })).toHaveCount(0);
+    await expect(retryButton(page)).toHaveCount(0);
     expect(realtime.commands.some((c) => c.event === "execution.retry_last_turn")).toBe(false);
   });
 });
