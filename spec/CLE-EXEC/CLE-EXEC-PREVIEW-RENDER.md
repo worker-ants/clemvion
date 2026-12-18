@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-RENDER"
 title: "대화 미리보기 — 시각 매핑과 데이터 소스"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "9a952c6fd0f060e1e7b5b1f30a29b37e7fbb46dbe252005b2884b996c0131228"
-read_as: "approved"
-task: null
+content_hash: "a51424fc054268fed85f9bf85c8c46c1bbea8d3260c0f631fd8a787e61a9e916"
+read_as: "approved_fallback"
+task: "CLE-T-WJ0JP8"
 source_paths: []
-mirror_sha256: "cd3d2f4a82c3ddc458554536edd5b57163dbba361ef5018c94729b8e3525268f"
-etag: "sha256-5b2e34097877581a872ce4e112ff4674e57ae284e552d5909e21cdcb9096196e"
+mirror_sha256: "07f33ac8ac77dd1f44aa6a82fc6b70636cf97149fbabd34621bd5b9d001f46f5"
+etag: "sha256-5dbdfe144a75d236136cf18ba3f9850cfa168c9ebdb9d0016e4908e078eed10f"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-5b2e34097877581a872ce4e112ff4674e57ae284e552d5909e21cdcb9096196e"
 | `ai_tool` | 🔧 도구 호출 카드(`mcp_*` 카드와 같은 모양). 부모 묶음의 자식이든 단독이든 같은 행 배치다(Inv-1) | 도구 이름과 상태 배지(`pending`, `success`, `error`). 단계와 상관없이 배치는 같고 상태만 바뀐다 | 결과 미리보기(JSON 또는 텍스트, 토글) |
 | `rag` | 🔎 **점선 테두리 전체 폭 줄**. 말풍선도 실선 카드도 아니다(`ai_tool` 과 컨테이너로 구분). 세 가지 구분 신호를 모두 적용한다. 도구 호출 묶음 분류 **대상이 아니다** | `KB · <N> chunk(s)` 칩 | 중복을 뺀 문서 이름 목록(📚 칩과 같은 규칙, `MAX_VISIBLE_DOC_NAMES` 를 넘으면 `+N`). 누르면 참조 탭의 해당 턴 그룹으로 이동 |
 | `system` | ℹ️ 가운데 정렬 알림 줄(얇은 회색 텍스트). **v1 은 자동으로 쌓지 않는다**(예약 값). 수동으로 쌓거나 v2 에서 자동으로 쌓을 때 쓰이며 UI 는 이 형식을 미리 구현해 둔다 | "System note" | `text` |
-| `system_error` | ❌ 가운데 정렬 얇은 빨간 전체 폭 줄. system 알림과 같은 급의 컨테이너지만 빨간 강조다. 말풍선이 아니다. 세 가지 구분 신호를 모두 적용한다. 오른쪽 액션 영역은 `data.retryable === true` 면 `[다시 시도]` 버튼과 `data.retryAfterSec` 카운트다운, `false` 면 비어 있다 | `<nodeLabel> · <code>` 칩(예: `CS Bot · LLM_RATE_LIMIT`) | `data.message`(LLM 프로바이더의 에러 텍스트). markdown 으로 렌더하지 않는다 |
+| `system_error` | ❌ 가운데 정렬 얇은 빨간 전체 폭 줄. system 알림과 같은 급의 컨테이너지만 빨간 강조다. 말풍선이 아니다. 세 가지 구분 신호를 모두 적용한다. 오른쪽 액션 영역은 [[다시 시도] 버튼 조건](#다시-시도-버튼-조건)을 만족하면 `[다시 시도]` 버튼과 `data.retryAfterSec` 카운트다운, 만족하지 않으면 비어 있다 | `<nodeLabel> · <code>` 칩(예: `CS Bot · LLM_RATE_LIMIT`) | `data.message`(LLM 프로바이더의 에러 텍스트). markdown 으로 렌더하지 않는다 |
 
 `system_error` 와 `rag` 는 백엔드가 쌓는 값이 아니라 프런트가 합성하는 출처다. `system_error` 는 노드 출력의 `output.error` 로부터, `rag` 는 `meta.turnDebug[].ragSources` 로부터 만든다. `system_error` 의 `data` 형태는 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 가 정한다.
 
@@ -45,7 +45,9 @@ etag: "sha256-5b2e34097877581a872ce4e112ff4674e57ae284e552d5909e21cdcb9096196e"
 1. `data.retryable === true` 다.
 2. 항목에 `nodeExecutionId` 가 있다. 이 값은 마지막 턴 재시도 명령(`execution.retry_last_turn`)의 payload 키다([대화 스레드 §`system_error` 데이터](../CLE-IX/CLE-IX-THREAD.md#system_error-데이터)). 실시간 이벤트로 만든 store 항목에만 있고 내역 화면이 `output.error` 로 합성한 항목에는 없다([데이터 소스](#데이터-소스)). 실시간 항목이어도 마지막 턴 재시도를 받지 않는 노드(정보 추출기)의 항목에는 없다.
 
-현재 구현(`conversation-inspector.tsx`)은 이 두 조건에 더해 재시도 명령 콜백(`onRetry`)이 연결돼 있는지도 확인한다. 실시간 `system_error` 는 대화 노드이고 store 에 대화가 이미 있을 때만 붙인다(`use-execution-events.ts` 의 `isMultiTurnConversationContext`). 대화 노드는 `inferInteractionTypeFromNodeType` 이 `ai_conversation` 을 돌려주는 AI 에이전트 · 정보 추출기 · SOP 에이전트 세 종류다. AI 에이전트와 정보 추출기의 단일 턴 실패(출력의 설정 에코 `config.mode` 가 `single_turn`)에는 store 에 앞선 대화가 있어도 붙이지 않는다. 근거는 [Rationale](#단일-턴-실패에는-system_error-를-붙이지-않는다) 에 있다. SOP 에이전트의 설정 에코에는 `mode` 가 없어 이 제외에 들지 않는다. 정보 추출기는 멀티턴 실패를 `retryable=true` 로 내지만 마지막 턴 재시도 상태(`_retryState`)를 만들지 않는다. 그래서 실시간 항목의 `nodeExecutionId` 는 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)에만 싣는다(`execution-event-payload.ts` 의 `lastTurnRetryKey`). 정보 추출기 실패에는 에러 줄은 보이지만 버튼은 없다. 이 노드 유형 조건이 없으면 버튼을 눌렀을 때 `RETRY_STATE_NOT_FOUND` 가 난다. 정보 추출기에 마지막 턴 재시도를 들일지는 [정보 추출기 §미결 사항](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md#미결-사항) 에서 다룬다.
+대화 줄을 골랐을 때 보이는 상세 패널의 재시도 대기 문구("N초 후 재시도 가능", `data.retryAfterSec`)도 이 두 조건을 모두 만족할 때만 보인다. 근거는 [Rationale](#재시도할-수-없는-항목에는-대기-시간을-보이지-않는다) 에 있다.
+
+현재 구현(`conversation-inspector.tsx`)은 이 두 조건에 더해 재시도 명령 콜백(`onRetry`)이 연결돼 있는지도 확인한다. 대화 줄의 버튼과 상세 패널의 대기 문구는 이 세 조건을 묶은 `canRetrySystemError` 하나를 같이 쓴다. 대화 줄의 카운트다운은 [다시 시도] 버튼 글자 안에 있어서 버튼과 함께만 보인다. 그래서 정보 추출기 항목과 내역 화면 항목은 `retryable=true` 여도 상세에 대기 문구가 없다. 실시간 `system_error` 는 대화 노드이고 store 에 대화가 이미 있을 때만 붙인다(`use-execution-events.ts` 의 `isMultiTurnConversationContext`). 대화 노드는 `inferInteractionTypeFromNodeType` 이 `ai_conversation` 을 돌려주는 AI 에이전트 · 정보 추출기 · SOP 에이전트 세 종류다. AI 에이전트와 정보 추출기의 단일 턴 실패(출력의 설정 에코 `config.mode` 가 `single_turn`)에는 store 에 앞선 대화가 있어도 붙이지 않는다. 근거는 [Rationale](#단일-턴-실패에는-system_error-를-붙이지-않는다) 에 있다. SOP 에이전트의 설정 에코에는 `mode` 가 없어 이 제외에 들지 않는다. 정보 추출기는 멀티턴 실패를 `retryable=true` 로 내지만 마지막 턴 재시도 상태(`_retryState`)를 만들지 않는다. 그래서 실시간 항목의 `nodeExecutionId` 는 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)에만 싣는다(`execution-event-payload.ts` 의 `lastTurnRetryKey`). 정보 추출기 실패에는 에러 줄은 보이지만 버튼은 없다. 이 노드 유형 조건이 없으면 버튼을 눌렀을 때 `RETRY_STATE_NOT_FOUND` 가 난다. 정보 추출기에 마지막 턴 재시도를 들일지는 [정보 추출기 §미결 사항](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md#미결-사항) 에서 다룬다.
 
 ## 세 가지 구분 신호
 
@@ -190,6 +192,14 @@ AI 에이전트 단일 턴이 실패하면 대화 미리보기 목록에 `system
 - **Inv-8 과의 관계**: [보존과 도달성을 나눈다 (Inv-8)](CLE-EXEC-PREVIEW.md#보존과-도달성을-나눈다-inv-8) 는 멀티턴 대화 안의 실패 줄을 retryable 과 상관없이 남기고 버튼만 비우는 결정이다. **기각: 단일 턴에도 `system_error` 줄은 두고 버튼만 숨기는 안.** 단일 턴은 대화 미리보기 목록을 스스로 채우지 않으므로 줄을 두면 목록에 있는 앞선 다른 노드의 대화 끝에 붙는다. 그 줄이 보여 줄 정보는 오류 탭과 노드 결과의 `output.error` 에 이미 있다.
 - **내역 화면도 합성하지 않는다**: 내역 화면 재구성도 단일 턴 실패에는 `system_error` 를 합성하지 않는다. 단일 턴 실패 출력에는 `output.result.messages` 가 없어 대화형 출력으로 보지 않기 때문이다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md#system_error)).
 - **알려진 한계**: 단일 턴은 LLM 호출 전에 백엔드 스레드에 `ai_user` 항목을 쌓는다. 실패하면 최종 `ai_assistant` 항목 없이 `ai_user` 항목이 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 실행이 다른 노드의 입력 대기로 이어지면 그 스냅샷에 이 항목들이 에러 표시 없이 보일 수 있다. 노드가 취소된 단일 턴도 같은 항목이 남는다. 이 `ai_user` 잔존은 [대화 스레드 §미결 사항](../CLE-IX/CLE-IX-THREAD.md#미결-사항) 에 있다.
+
+### 재시도할 수 없는 항목에는 대기 시간을 보이지 않는다
+
+결정일: 2026-12-18
+
+재시도할 수 없는 항목에 대기 시간을 보이면 사용자는 그 시간만 기다리면 재시도할 수 있다고 읽는다. 정보 추출기 항목과 내역 화면 항목은 `retryable=true` 여도 [다시 시도] 버튼이 없다. 그래서 상세 패널의 대기 문구도 버튼과 같은 조건에서만 보인다(NERV Task `CLE-T-WJ0JP8`).
+
+- **기각: 상세 패널은 `retryable` 만 보고 대기 문구를 띄우는 안.** 이전 구현이 이렇게 동작해서 정보 추출기 항목과 내역 화면 항목의 상세에도 대기 문구가 보였다.
 
 ### `rag` 줄을 보조 관찰성 레인으로 둔다
 
