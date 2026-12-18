@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { translate, type Locale, type TFunction } from "@/lib/i18n";
 import {
+  ERROR_CLASS,
+  TOOL_CODE,
   caseStatusLabel,
   endReasonLabel,
+  errorClassLabel,
   formatTraceValue,
   handoffReasonLabel,
+  toolCodeLabel,
   valueSourceLabel,
 } from "../sop-trace-labels";
+import {
+  backendSopToolSourceAvailable,
+  readBackendSopErrorClasses,
+  readBackendSopToolCodeKeys,
+  readBackendSopToolCodes,
+} from "@/lib/i18n/__tests__/sop-tool-codes-source";
 
 const tFor = (locale: Locale): TFunction => (key, params) =>
   translate(locale, key, params);
@@ -47,6 +57,19 @@ const TABLES: Array<{
       "done",
       "cancelled",
       "handed_off",
+    ],
+  },
+  {
+    name: "errorClass",
+    fn: errorClassLabel,
+    values: [
+      "not_found",
+      "invalid_input",
+      "rejected",
+      "auth",
+      "unavailable",
+      "unknown_outcome",
+      "output_mismatch",
     ],
   },
   {
@@ -91,6 +114,89 @@ describe("sop-trace-labels 사전", () => {
     }
   });
 });
+
+// 도구 실행기 코드 21개(CLE-SOP-TOOL-OWNER 「실행기 코드」). 백엔드 표와의 대조는 아래 describe.runIf 가 한다.
+const TOOL_CODES = [
+  "SOP_TOOL_NOT_FOUND",
+  "SOP_TOOL_INVALID_INPUT",
+  "SOP_TOOL_REJECTED",
+  "SOP_TOOL_ALREADY_APPLIED",
+  "SOP_TOOL_AUTH_FAILED",
+  "SOP_TOOL_SCOPE_MISSING",
+  "SOP_TOOL_ROLE_DENIED",
+  "SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH",
+  "SOP_TOOL_CONTRACT_NOT_FOUND",
+  "SOP_TOOL_NO_CONNECTION",
+  "SOP_TOOL_BINDING_INVALID",
+  "SOP_TOOL_CALL_INVALID",
+  "SOP_TOOL_SEARCH_NOT_CONFIGURED",
+  "SOP_TOOL_UNAVAILABLE",
+  "SOP_TOOL_TIMEOUT",
+  "SOP_TOOL_TARGET_BUSY",
+  "SOP_TOOL_LEDGER_UNAVAILABLE",
+  "SOP_TOOL_SEARCH_UNAVAILABLE",
+  "SOP_TOOL_UNKNOWN_OUTCOME",
+  "SOP_TOOL_ALREADY_STARTED",
+  "SOP_TOOL_OUTPUT_MISMATCH",
+];
+
+describe("도구 실행기 코드의 짧은 표기", () => {
+  for (const locale of ["ko", "en"] as const) {
+    it(`21개 코드가 모두 ${locale} 짧은 표기를 가진다`, () => {
+      const t = tFor(locale);
+      for (const code of TOOL_CODES) {
+        const text = toolCodeLabel(t, code);
+        expect(text, code).not.toBeNull();
+        expect(text, code).not.toMatch(/^editor\.sopTrace\./);
+      }
+    });
+  }
+
+  it("코드마다 짧은 표기가 서로 다르다", () => {
+    for (const locale of ["ko", "en"] as const) {
+      const t = tFor(locale);
+      const labels = TOOL_CODES.map((c) => toolCodeLabel(t, c));
+      expect(new Set(labels).size, locale).toBe(TOOL_CODES.length);
+    }
+  });
+
+  it("사전에 없는 코드와 Object.prototype 의 키는 null 이다", () => {
+    const t = tFor("ko");
+    for (const v of ["SOP_TOOL_BRAND_NEW", "E1", "__proto__", "toString", "constructor"]) {
+      expect(toolCodeLabel(t, v), v).toBeNull();
+    }
+  });
+
+  it("사전에 없는 분류는 원래 값을 그대로 보인다", () => {
+    expect(errorClassLabel(tFor("ko"), "brand_new")).toBe("brand_new");
+  });
+});
+
+describe.runIf(backendSopToolSourceAvailable)(
+  "도구 실행기 사전 ↔ 백엔드 코드 표 대조",
+  () => {
+    it("짧은 표기 사전의 키는 백엔드 SOP_TOOL_CODES 키와 같다", () => {
+      expect(Object.keys(TOOL_CODE).sort()).toEqual(
+        [...readBackendSopToolCodeKeys()].sort(),
+      );
+      expect([...TOOL_CODES].sort()).toEqual(
+        [...readBackendSopToolCodeKeys()].sort(),
+      );
+    });
+
+    it("분류 사전의 키는 백엔드 SopErrorClass 유니온과 같다", () => {
+      const classes = readBackendSopErrorClasses();
+      expect(classes.length).toBeGreaterThan(0);
+      expect(Object.keys(ERROR_CLASS).sort()).toEqual([...classes].sort());
+    });
+
+    it("백엔드 코드 표의 분류는 모두 분류 사전에 있다", () => {
+      for (const { code, errorClass } of readBackendSopToolCodes()) {
+        expect(Object.keys(ERROR_CLASS), code).toContain(errorClass);
+      }
+    });
+  },
+);
 
 describe("formatTraceValue", () => {
   it("undefined 는 빈 문자열이다", () => {

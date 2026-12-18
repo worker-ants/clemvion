@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { translate, type TFunction } from "@/lib/i18n";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import type { SopTraceEvent } from "@/lib/sop-trace/sop-trace-events";
 import { EventLine, highlightText } from "../sop-trace-event-line";
+import { errorClassLabel, toolCodeLabel } from "../sop-trace-labels";
 
 const t: TFunction = (key, params) => translate("ko", key, params);
 
@@ -47,7 +49,12 @@ const ROWS: Array<{ name: string; event: SopTraceEvent; expected: string[] }> = 
   { name: "acquire 성공", event: event("acquire", { ok: true, field: "orderId", value: "A1", source: "llm-composed" }), expected: ["값 받기", "orderId = A1", "AI 작성", "AI 가 만든 값"] },
   { name: "acquire 실패", event: event("acquire", { ok: false, field: "orderId", reason: "missing" }), expected: ["값 받지 못함", "orderId", "(missing)"] },
   { name: "knowledge search", event: event("knowledge", { mode: "search", toolId: "kb", results: [1, 2, 3] }), expected: ["안내 문서 검색", "kb", "3건"] },
-  { name: "knowledge search 실패", event: event("knowledge", { mode: "search", toolId: "kb", ok: false, errorClass: "net", code: "E1" }), expected: ["안내 문서 검색", "실패 net E1"] },
+  { name: "knowledge search 실패", event: event("knowledge", { mode: "search", toolId: "kb", ok: false, errorClass: "net", code: "E1" }), expected: ["안내 문서 검색", "실패", "net", "E1"] },
+  {
+    name: "knowledge search 실패 (실행기 코드)",
+    event: event("knowledge", { mode: "search", toolId: "kb", ok: false, errorClass: "unavailable", code: "SOP_TOOL_SEARCH_UNAVAILABLE" }),
+    expected: ["안내 문서 검색", "실패", "일시적으로 쓸 수 없음", "안내 검색 일시 장애", "SOP_TOOL_SEARCH_UNAVAILABLE", "안내 문서 검색을 잠시 쓸 수 없어요."],
+  },
   { name: "knowledge inject", event: event("knowledge", { mode: "inject", docIds: ["d1", "d2"] }), expected: ["안내 문서 넣음", "d1, d2"] },
   { name: "validation 성공", event: event("validation", { layer: "schema", target: "orderId", ok: true }), expected: ["검증 (schema)", "orderId", "성공"] },
   { name: "validation 실패", event: event("validation", { layer: "api", target: "orderId", ok: false, reason: "bad" }), expected: ["검증 (api)", "실패", "bad"] },
@@ -59,12 +66,21 @@ const ROWS: Array<{ name: string; event: SopTraceEvent; expected: string[] }> = 
       contractId: "c24.get", operation: "get", ok: false, errorClass: "timeout", code: "T1",
       durationMs: 120, attempt: 2, owner: { result: "won" }, dryRun: true, replayed: true,
     }),
-    expected: ["도구 호출", "c24.get", "· get", "실패", "(timeout · T1)", "120ms", "2번째 시도", "소유권 won", "모의 응답", "기록 재사용"],
+    expected: ["도구 호출", "c24.get", "· get", "실패", "timeout", "T1", "120ms", "2번째 시도", "소유권 won", "모의 응답", "기록 재사용"],
+  },
+  {
+    name: "tool_call 실패 (실행기 코드)",
+    event: event("tool_call", { contractId: "c24.get", ok: false, errorClass: "auth", code: "SOP_TOOL_SCOPE_MISSING" }),
+    expected: ["도구 호출", "실패", "연결 · 설정 문제", "권한 범위 부족", "SOP_TOOL_SCOPE_MISSING", "연결에 이 도구가 쓰는 권한 범위가 없어요."],
   },
   { name: "알 수 없는 type", event: event("brand_new", { x: 1 }), expected: ["brand_new"] },
 ];
 
 describe("EventLine", () => {
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: "ko" });
+  });
+
   it.each(ROWS)("$name 줄에 type 별 문구를 보인다", ({ event: e, expected }) => {
     const out = text(e);
     for (const piece of expected) expect(out).toContain(piece);
@@ -76,6 +92,64 @@ describe("EventLine", () => {
     expect(out).not.toContain("번째 시도");
     expect(out).not.toContain("모의 응답");
     expect(out).not.toContain("기록 재사용");
+  });
+
+  it("실행기 코드의 짧은 표기가 분류 표기와 같으면 칩 밖에 한 번 더 보이지 않는다", () => {
+    const cls = errorClassLabel(t, "unknown_outcome");
+    const code = toolCodeLabel(t, "SOP_TOOL_UNKNOWN_OUTCOME");
+    expect(code).toBe(cls);
+    const { container } = render(
+      <EventLine t={t} event={event("tool_call", { contractId: "c", ok: false, errorClass: "unknown_outcome", code: "SOP_TOOL_UNKNOWN_OUTCOME" })} />,
+    );
+    const chip = container.querySelector('[data-testid="sop-trace-error-class"]');
+    expect(chip?.textContent).toBe(cls);
+    const outside = (container.textContent ?? "").replace(cls, "");
+    expect(outside).not.toContain(cls);
+    expect(outside).toContain("SOP_TOOL_UNKNOWN_OUTCOME");
+  });
+
+  it("짧은 표기가 분류 표기와 다르면 칩 밖에도 따로 보인다", () => {
+    const cls = errorClassLabel(t, "auth");
+    const code = toolCodeLabel(t, "SOP_TOOL_SCOPE_MISSING");
+    expect(code).not.toBe(cls);
+    const { container } = render(
+      <EventLine t={t} event={event("tool_call", { contractId: "c", ok: false, errorClass: "auth", code: "SOP_TOOL_SCOPE_MISSING" })} />,
+    );
+    const outside = (container.textContent ?? "").replace(cls, "");
+    expect(outside).toContain(code as string);
+  });
+
+  it("분류와 코드가 모두 없는 실패에는 분류 칩과 설명문이 없다", () => {
+    const { container } = render(<EventLine t={t} event={event("tool_call", { contractId: "c", ok: false })} />);
+    expect(container.querySelector('[data-testid="sop-trace-error-class"]')).toBeNull();
+    expect(container.querySelector('[data-testid="sop-trace-error-message"]')).toBeNull();
+  });
+
+  it("사전에 없는 코드는 원문만 보이고 설명문이 없다", () => {
+    const { container } = render(
+      <EventLine t={t} event={event("tool_call", { contractId: "c", ok: false, errorClass: "brand_new", code: "SOP_TOOL_BRAND_NEW" })} />,
+    );
+    expect(container.textContent).toContain("SOP_TOOL_BRAND_NEW");
+    expect(container.querySelector('[data-testid="sop-trace-error-message"]')).toBeNull();
+  });
+
+  it("분류만 있고 코드가 없으면 분류 표기만 보인다", () => {
+    const out = text(event("tool_call", { contractId: "c", ok: false, errorClass: "rejected" }));
+    expect(out).toContain("요청 거절");
+    expect(out).not.toContain("SOP_TOOL_");
+  });
+
+  it("영어 화면에서는 분류 · 짧은 표기를 영어로 보이고 한국어 설명 문장은 없다", () => {
+    useLocaleStore.setState({ locale: "en" });
+    const tEn: TFunction = (key, params) => translate("en", key, params);
+    const { container } = render(
+      <EventLine t={tEn} event={event("tool_call", { contractId: "c24.get", ok: false, errorClass: "auth", code: "SOP_TOOL_SCOPE_MISSING" })} />,
+    );
+    const out = container.textContent ?? "";
+    expect(out).toContain("Connection or configuration problem");
+    expect(out).toContain("Missing permission scope");
+    expect(out).toContain("SOP_TOOL_SCOPE_MISSING");
+    expect(out).not.toMatch(/[가-힣]/);
   });
 
   it("AI 가 만들지 않은 값에는 AI 표식이 없다", () => {

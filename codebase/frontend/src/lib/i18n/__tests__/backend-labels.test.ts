@@ -14,6 +14,11 @@ import {
   GRAPH_WARNING_RULES_BY_TYPE,
   UNESCAPABLE_CYCLE_RULE_ID,
 } from "@workflow/graph-warning-rules";
+import {
+  backendSopToolSourceAvailable,
+  readBackendSopToolCodeKeys,
+  readBackendSopToolCodes,
+} from "./sop-tool-codes-source";
 
 /**
  * Backend ↔ frontend i18n parity guard.
@@ -287,12 +292,39 @@ describe.runIf(hasBackend)("backend-labels parity (영문 SoT → ko 매핑)", (
 });
 
 // SOP 에이전트 노드가 `output.error.code` 로 내는 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
-// 도구 실행기 코드(`SOP_TOOL_*`)는 error 포트 코드가 아니라 여기에 넣지 않는다.
+// 도구 실행기 코드(`SOP_TOOL_*`)는 error 포트 코드가 아니라서 아래 SOP_TOOL_ERROR_CODES 에 따로 둔다.
 const SOP_NODE_ERROR_CODES = [
   "SOP_BOOK_NOT_FOUND",
   "SOP_BOOK_NOT_APPROVED",
   "SOP_CONNECTION_MISSING",
   "SOP_TURN_FAILED",
+];
+
+// SOP 도구 실행기 코드 21개(CLE-SOP-TOOL-OWNER 「실행기 코드」, CLE-API-ERRCODES-SOP §6.27).
+// 처리 넘김 출력 `detail.code` 와 추적 이벤트 `tool_call` 에 실린다. 이 목록이 백엔드
+// `sop/tool/sop-tool-codes.ts` 와 어긋나면 아래 「SOP 도구 실행기 코드 대조」가 잡는다.
+const SOP_TOOL_ERROR_CODES = [
+  "SOP_TOOL_NOT_FOUND",
+  "SOP_TOOL_INVALID_INPUT",
+  "SOP_TOOL_REJECTED",
+  "SOP_TOOL_ALREADY_APPLIED",
+  "SOP_TOOL_AUTH_FAILED",
+  "SOP_TOOL_SCOPE_MISSING",
+  "SOP_TOOL_ROLE_DENIED",
+  "SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH",
+  "SOP_TOOL_CONTRACT_NOT_FOUND",
+  "SOP_TOOL_NO_CONNECTION",
+  "SOP_TOOL_BINDING_INVALID",
+  "SOP_TOOL_CALL_INVALID",
+  "SOP_TOOL_SEARCH_NOT_CONFIGURED",
+  "SOP_TOOL_UNAVAILABLE",
+  "SOP_TOOL_TIMEOUT",
+  "SOP_TOOL_TARGET_BUSY",
+  "SOP_TOOL_LEDGER_UNAVAILABLE",
+  "SOP_TOOL_SEARCH_UNAVAILABLE",
+  "SOP_TOOL_UNKNOWN_OUTCOME",
+  "SOP_TOOL_ALREADY_STARTED",
+  "SOP_TOOL_OUTPUT_MISMATCH",
 ];
 
 /**
@@ -367,6 +399,8 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       "CHAT_CHANNEL_SETUP_FAILED",
       // SOP 에이전트 노드의 error 포트 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
       ...SOP_NODE_ERROR_CODES,
+      // SOP 도구 실행기 코드 21개(CLE-NODE-SOP-EXEC 「도구 실행기 코드」).
+      ...SOP_TOOL_ERROR_CODES,
     ];
     const koKeys = new Set(Object.keys(ERROR_KO));
     const missing = LOCALIZED_ERROR_CODES.filter((c) => !koKeys.has(c));
@@ -631,5 +665,52 @@ describe("translateBackendError — 직접 단위 테스트", () => {
       "Connection for cafe24 is missing or unusable (not_found).",
     );
     expect(withDetails).toBe(template);
+  });
+});
+
+/**
+ * SOP 도구 실행기 코드 대조. 코드의 정본은 백엔드 `sop/tool/sop-tool-codes.ts` 의 `SOP_TOOL_CODES` 다.
+ * 그 표와 이 파일의 목록, `ERROR_KO` 의 `SOP_TOOL_*` 키가 같아야 한다. 백엔드에 코드가 생기거나
+ * 빠지면 이 대조가 실패하고 ERROR_KO 문장과 「절차 추적」 탭 사전(`sop-trace-labels.ts`)을 함께 고친다.
+ */
+describe.runIf(backendSopToolSourceAvailable)("SOP 도구 실행기 코드 대조", () => {
+  it("백엔드 코드 표의 키마다 분류를 읽어요 (표 형식이 바뀌면 여기서 멈춰요)", () => {
+    const keys = readBackendSopToolCodeKeys();
+    expect(keys.length).toBeGreaterThan(0);
+    expect(readBackendSopToolCodes().map((c) => c.code)).toEqual(keys);
+  });
+
+  it("백엔드 코드 표와 SOP_TOOL_ERROR_CODES 목록이 같아요", () => {
+    expect([...readBackendSopToolCodeKeys()].sort()).toEqual(
+      [...SOP_TOOL_ERROR_CODES].sort(),
+    );
+  });
+
+  it("ERROR_KO 의 SOP_TOOL_* 키는 백엔드 코드 표의 키와 같아요 (빠진 키도 남는 키도 없어요)", () => {
+    const koKeys = Object.keys(ERROR_KO)
+      .filter((k) => k.startsWith("SOP_TOOL_"))
+      .sort();
+    expect(koKeys).toEqual([...readBackendSopToolCodeKeys()].sort());
+  });
+});
+
+describe("SOP 도구 실행기 코드 문장", () => {
+  it("ko 에서 한국어 해요체 고정 문장을 돌려줘요", () => {
+    for (const code of SOP_TOOL_ERROR_CODES) {
+      const fallback = `english fallback for ${code}`;
+      const translated = translateBackendError(code, undefined, "ko", fallback);
+      expect(translated, code).toBe(ERROR_KO[code]);
+      expect(translated, code).toMatch(/[가-힣]/);
+      // 백엔드가 `params` 를 보내지 않는 코드라 보간 자리를 두지 않는다(CLE-UI-I18N-BACKEND 규칙 5).
+      expect(translated, code).not.toContain("{{");
+      // 운영자가 보는 편집기 화면 문구는 해요체다(CLE-UI-I18N 규칙 7).
+      expect(translated, code).not.toMatch(/습니다|합니다/);
+    }
+  });
+
+  it("en 에서는 fallback 을 그대로 돌려줘요 (영문 문장은 백엔드 메시지가 정본이에요)", () => {
+    for (const code of SOP_TOOL_ERROR_CODES) {
+      expect(translateBackendError(code, undefined, "en", ""), code).toBe("");
+    }
   });
 });

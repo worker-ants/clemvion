@@ -3,7 +3,8 @@ import type { TFunction, TranslationKey } from "@/lib/i18n";
 /**
  * 「절차 추적」 탭의 값 → 화면 문구. 사전에 없는 값(서버가 새 값을 더한 경우)은 원래 값을 그대로 보인다.
  * 처리 넘김 사유의 표기는 NERV `CLE-NODE-SOP` 「처리 넘김 출력」, 요청 건 상태는 `CLE-SOP-TURN-CASE`,
- * 값 출처 태그는 `CLE-SOP-TURN-VALID` 「값 출처 태그」를 따른다.
+ * 값 출처 태그는 `CLE-SOP-TURN-VALID` 「값 출처 태그」, 도구 실행기의 에러 분류와 코드는
+ * `CLE-SOP-TOOL-OWNER` 「실행기 코드」를 따른다.
  */
 
 const END_REASON: Readonly<Record<string, TranslationKey>> = {
@@ -45,14 +46,64 @@ const VALUE_SOURCE: Readonly<Record<string, TranslationKey>> = {
   default: "editor.sopTrace.source.default",
 };
 
+/**
+ * 도구 실행기 에러 분류 7개(백엔드 `SopErrorClass`).
+ * @internal — exported for parity guard (`__tests__/sop-trace-labels.test.ts`).
+ */
+export const ERROR_CLASS: Readonly<Record<string, TranslationKey>> = {
+  not_found: "editor.sopTrace.errorClass.not_found",
+  invalid_input: "editor.sopTrace.errorClass.invalid_input",
+  rejected: "editor.sopTrace.errorClass.rejected",
+  auth: "editor.sopTrace.errorClass.auth",
+  unavailable: "editor.sopTrace.errorClass.unavailable",
+  unknown_outcome: "editor.sopTrace.errorClass.unknown_outcome",
+  output_mismatch: "editor.sopTrace.errorClass.output_mismatch",
+};
+
+/**
+ * 도구 실행기 코드 21개(백엔드 `SOP_TOOL_CODES`)의 짧은 표기. 설명 문장은 `ERROR_KO` 에 있다.
+ * @internal — exported for parity guard (`__tests__/sop-trace-labels.test.ts`).
+ */
+export const TOOL_CODE: Readonly<Record<string, TranslationKey>> = {
+  SOP_TOOL_NOT_FOUND: "editor.sopTrace.toolCode.notFound",
+  SOP_TOOL_INVALID_INPUT: "editor.sopTrace.toolCode.invalidInput",
+  SOP_TOOL_REJECTED: "editor.sopTrace.toolCode.rejected",
+  SOP_TOOL_ALREADY_APPLIED: "editor.sopTrace.toolCode.alreadyApplied",
+  SOP_TOOL_AUTH_FAILED: "editor.sopTrace.toolCode.authFailed",
+  SOP_TOOL_SCOPE_MISSING: "editor.sopTrace.toolCode.scopeMissing",
+  SOP_TOOL_ROLE_DENIED: "editor.sopTrace.toolCode.roleDenied",
+  SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH:
+    "editor.sopTrace.toolCode.principalSourceMismatch",
+  SOP_TOOL_CONTRACT_NOT_FOUND: "editor.sopTrace.toolCode.contractNotFound",
+  SOP_TOOL_NO_CONNECTION: "editor.sopTrace.toolCode.noConnection",
+  SOP_TOOL_BINDING_INVALID: "editor.sopTrace.toolCode.bindingInvalid",
+  SOP_TOOL_CALL_INVALID: "editor.sopTrace.toolCode.callInvalid",
+  SOP_TOOL_SEARCH_NOT_CONFIGURED: "editor.sopTrace.toolCode.searchNotConfigured",
+  SOP_TOOL_UNAVAILABLE: "editor.sopTrace.toolCode.unavailable",
+  SOP_TOOL_TIMEOUT: "editor.sopTrace.toolCode.timeout",
+  SOP_TOOL_TARGET_BUSY: "editor.sopTrace.toolCode.targetBusy",
+  SOP_TOOL_LEDGER_UNAVAILABLE: "editor.sopTrace.toolCode.ledgerUnavailable",
+  SOP_TOOL_SEARCH_UNAVAILABLE: "editor.sopTrace.toolCode.searchUnavailable",
+  SOP_TOOL_UNKNOWN_OUTCOME: "editor.sopTrace.toolCode.unknownOutcome",
+  SOP_TOOL_ALREADY_STARTED: "editor.sopTrace.toolCode.alreadyStarted",
+  SOP_TOOL_OUTPUT_MISMATCH: "editor.sopTrace.toolCode.outputMismatch",
+};
+
+function lookup(
+  table: Readonly<Record<string, TranslationKey>>,
+  value: string,
+): TranslationKey | undefined {
+  return Object.prototype.hasOwnProperty.call(table, value)
+    ? table[value]
+    : undefined;
+}
+
 function label(
   t: TFunction,
   table: Readonly<Record<string, TranslationKey>>,
   value: string,
 ): string {
-  const key = Object.prototype.hasOwnProperty.call(table, value)
-    ? table[value]
-    : undefined;
+  const key = lookup(table, value);
   return key ? t(key) : value;
 }
 
@@ -64,6 +115,14 @@ export const caseStatusLabel = (t: TFunction, v: string) =>
   label(t, CASE_STATUS, v);
 export const valueSourceLabel = (t: TFunction, v: string) =>
   label(t, VALUE_SOURCE, v);
+export const errorClassLabel = (t: TFunction, v: string) =>
+  label(t, ERROR_CLASS, v);
+
+/** 실행기 코드의 짧은 표기. 사전에 없는 코드는 null 이다(코드는 화면에 따로 보이므로 원래 값을 되풀이하지 않는다). */
+export function toolCodeLabel(t: TFunction, code: string): string | null {
+  const key = lookup(TOOL_CODE, code);
+  return key ? t(key) : null;
+}
 
 /** 값 한 개를 한 줄로 줄여 보인다. 객체는 JSON 으로 쓰고 길면 자른다. */
 export function formatTraceValue(value: unknown, max = 120): string {
