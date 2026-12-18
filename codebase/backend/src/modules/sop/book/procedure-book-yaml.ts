@@ -90,7 +90,8 @@ const CORE_SCHEMA_TAGS = new Set([
  * 가져오기의 YAML 읽기 옵션. 한 맵 안의 같은 키(`uniqueKeys`)는 `parseProcedureBookYamlDocument` 가 따로 본다.
  * yaml 의 판정은 키마다 앞 키를 모두 훑어서 키 3만 개짜리 맵 하나에 몇 초가 걸린다.
  */
-const YAML_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
+/** @internal 테스트가 같은 옵션으로 기준 결과를 만든다. */
+export const YAML_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
   version: '1.2',
   schema: 'core',
   merge: false,
@@ -197,7 +198,8 @@ function collectYamlProblems(
 
 /**
  * 한 맵 안에 같은 키가 있는지. yaml 의 `uniqueKeys` 판정과 같은 기준이다. 스칼라 키끼리 값이 `===` 로 같으면 같은 키이고
- * 컬렉션 · 별칭 키는 어떤 키와도 같지 않다. `Set` 은 NaN 끼리 같다고 보지만 `===` 는 다르다고 보므로 NaN 키는 건너뛴다.
+ * 컬렉션 · 별칭 키는 어떤 키와도 같지 않다.
+ * yaml 라이브러리의 내부 규칙을 따라 한 것이라 yaml 버전을 올릴 때 `procedure-book-yaml-duplicate-keys.spec.ts` 의 동치 테스트가 통과해야 한다. `Set` 은 NaN 끼리 같다고 보지만 `===` 는 다르다고 보므로 NaN 키는 건너뛴다.
  */
 function hasDuplicateKey(doc: Document.Parsed): boolean {
   let found = false;

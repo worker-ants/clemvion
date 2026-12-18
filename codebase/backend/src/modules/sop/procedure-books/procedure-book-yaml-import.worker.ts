@@ -3,7 +3,7 @@ import { importProcedureBookYaml } from '../book/procedure-book-yaml';
 import type {
   ProcedureBookYamlImportReply,
   ProcedureBookYamlImportRequest,
-} from './procedure-book-yaml-importer';
+} from './procedure-book-yaml-import.protocol';
 
 /**
  * 절차집 YAML 가져오기를 요청 스레드 밖에서 돌리는 워커. `ProcedureBookYamlImporter` 가 띄운다.

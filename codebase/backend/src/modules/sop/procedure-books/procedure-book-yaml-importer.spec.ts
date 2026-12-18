@@ -14,13 +14,30 @@ import {
  * 실제 워커를 띄운다. 테스트에서는 워커가 `.ts` 진입 파일을 ts-node 로 읽는다.
  */
 
+/** 가져오기 본문 한도(1MB). 최악 입력은 이 안에서 만든다. */
+const BODY_LIMIT_BYTES = 1_000_000;
+/** 본문 JSON 에서 파일 하나의 이름 · 내용 말고 차지하는 크기(따옴표 · 키 이름 · 쉼표)의 어림값. */
+const FILE_JSON_OVERHEAD_BYTES = 24;
+/** 이벤트 루프 점검의 같은 키 맵 크기. 판정을 켜고 다시 읽어서 1초 넘게 걸리게 하는 크기다. */
+const LOOP_PROBE_BYTES = 280_000;
+/** 이벤트 루프 점검의 타이머 간격. */
+const LOOP_TICK_MS = 10;
+/** 요청 스레드에서 돌렸을 때 이 시간보다 짧으면 점검 입력이 너무 가벼워 의미가 없다. */
+const LOOP_PROBE_MIN_INLINE_MS = 100;
+/** 최대 타이머 간격이 요청 스레드로 돌렸을 때 걸리는 시간의 이 비율보다 작아야 한다. */
+const LOOP_MAX_GAP_RATIO = 0.5;
+/** 타이머가 돌아야 하는 횟수의 하한 비율(이상적인 횟수 대비). */
+const LOOP_MIN_TICK_RATIO = 0.25;
+/** 최악 입력 한 건의 시간 예산. CI 가 느리면 환경 변수로 늘린다. 실측값은 NERV Task `CLE-T-11MVZX` 본문에 있다. */
+const BUDGET_MS = Number(process.env.PROCEDURE_BOOK_IMPORT_BUDGET_MS ?? 8_000);
+
 const pad = (index: number) => String(index).padStart(6, '0');
 
 /** `head` 뒤에 `item(i)` 를 이어 붙여 `maxBytes` 를 넘지 않는 YAML 을 만든다. 가져오기 본문 한도(1MB) 안의 최악 입력을 만든다. */
 function fill(
   head: string,
   item: (index: number) => string,
-  maxBytes = 1_000_000,
+  maxBytes = BODY_LIMIT_BYTES,
 ): { content: string; count: number } {
   const parts = [head];
   let bytes = head.length;
@@ -60,14 +77,14 @@ function flatMap(): { files: ProcedureBookYamlFile[]; count: number } {
 function manySmallFiles(): ProcedureBookYamlFile[] {
   const files: ProcedureBookYamlFile[] = [];
   let bytes = 0;
-  for (let index = 0; bytes < 1_000_000; index += 1) {
+  for (let index = 0; bytes < BODY_LIMIT_BYTES; index += 1) {
     const file = {
       name: `f${pad(index)}.yaml`,
       content: `k${pad(index)}: 1\n`,
     };
     files.push(file);
     // 본문 JSON 에서 파일 하나가 차지하는 크기와 비슷하게 센다.
-    bytes += file.name.length + file.content.length + 24;
+    bytes += file.name.length + file.content.length + FILE_JSON_OVERHEAD_BYTES;
   }
   return files;
 }
@@ -202,10 +219,14 @@ describe('ProcedureBookYamlImporter', () => {
     const { content } = fill(
       'formatVersion: 1\nx:\n',
       (index) => `  k${pad(index)}: 1\n`,
-      280_000,
+      LOOP_PROBE_BYTES,
     );
     const files = [{ name: 'dup.yaml', content: `${content}  k000000: 2\n` }];
     await importer.import([okFile]); // 워커를 미리 띄운다
+    // 같은 입력을 요청 스레드에서 돌린 시간이 기준이다. 장비 속도에 따라 같이 변한다.
+    const inlineStarted = performance.now();
+    importProcedureBookYaml(files);
+    const inlineMs = performance.now() - inlineStarted;
 
     let last = performance.now();
     let maxGapMs = 0;
@@ -215,7 +236,7 @@ describe('ProcedureBookYamlImporter', () => {
       maxGapMs = Math.max(maxGapMs, now - last);
       last = now;
       ticks += 1;
-    }, 10);
+    }, LOOP_TICK_MS);
     const started = performance.now();
     try {
       const result = await importer.import(files);
@@ -230,9 +251,11 @@ describe('ProcedureBookYamlImporter', () => {
     const elapsedMs = performance.now() - started;
 
     // 입력이 충분히 무거워야 이 테스트가 의미 있다. 요청 스레드에서 돌렸다면 그동안 타이머가 멈춘다.
-    expect(elapsedMs).toBeGreaterThan(500);
-    expect(ticks).toBeGreaterThan(elapsedMs / 10 / 4);
-    expect(maxGapMs).toBeLessThan(250);
+    expect(inlineMs).toBeGreaterThan(LOOP_PROBE_MIN_INLINE_MS);
+    expect(ticks).toBeGreaterThan(
+      (elapsedMs / LOOP_TICK_MS) * LOOP_MIN_TICK_RATIO,
+    );
+    expect(maxGapMs).toBeLessThan(inlineMs * LOOP_MAX_GAP_RATIO);
   }, 60_000);
 
   it('가져오기가 예외를 던지면 그 가져오기만 거절하고 워커는 계속 쓴다', async () => {
@@ -243,6 +266,32 @@ describe('ProcedureBookYamlImporter', () => {
     await expect(importer.import(invalid)).rejects.toBeInstanceOf(
       ProcedureBookYamlImportFailedError,
     );
+    await expect(importer.import([okFile])).resolves.toStrictEqual(
+      importProcedureBookYaml([okFile]),
+    );
+  });
+
+  it('워커로 보낼 수 없는 값이 들어 있으면 그 가져오기만 거절하고 워커는 계속 쓴다', async () => {
+    const unclonable = [
+      { name: 'a.yaml', content: (() => 'x') as unknown as string },
+    ];
+
+    await expect(importer.import(unclonable)).rejects.toThrow();
+    await expect(importer.import([okFile])).resolves.toStrictEqual(
+      importProcedureBookYaml([okFile]),
+    );
+  });
+
+  it('워커의 답을 읽을 수 없으면 맡긴 가져오기를 모두 거절하고 다음 가져오기는 새 워커로 한다', async () => {
+    await importer.import([okFile]);
+    const slot = (importer as unknown as { slot: { worker: Worker } }).slot;
+    const pending = expect(
+      importer.import(needsMapWithErrors().files),
+    ).rejects.toThrow('procedure book import worker reply unreadable: bad');
+
+    slot.worker.emit('messageerror', new Error('bad'));
+
+    await pending;
     await expect(importer.import([okFile])).resolves.toStrictEqual(
       importProcedureBookYaml([okFile]),
     );
@@ -327,7 +376,6 @@ describe('ProcedureBookYamlImporter — 워커가 죽을 때', () => {
  * 작은 파일 · 별칭 폭탄은 고치기 전에도 빨랐다. 파일 수에 제곱으로 늘거나 별칭을 펼치는 회귀를 막으려고 둔다.
  */
 describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
-  const BUDGET_MS = 8_000;
   let importer: ProcedureBookYamlImporter;
 
   // 테스트마다 워커를 새로 띄운다. 예산을 넘긴 가져오기가 워커를 계속 잡고 있어도 다음 테스트에 번지지 않는다.

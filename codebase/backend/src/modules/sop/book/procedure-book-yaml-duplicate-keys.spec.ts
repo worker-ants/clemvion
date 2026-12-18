@@ -1,5 +1,8 @@
 import { type Document, LineCounter, parseDocument } from 'yaml';
-import { parseProcedureBookYamlDocument } from './procedure-book-yaml';
+import {
+  parseProcedureBookYamlDocument,
+  YAML_OPTIONS,
+} from './procedure-book-yaml';
 
 /**
  * 가져오기는 yaml 의 같은 키 판정(`uniqueKeys`)을 끄고 읽은 뒤 같은 키가 있는지 따로 본다. 같은 키가 있을 때만
@@ -14,12 +17,8 @@ function parseStrict(content: string): {
 } {
   const lineCounter = new LineCounter();
   const doc = parseDocument(content, {
-    version: '1.2',
-    schema: 'core',
-    merge: false,
+    ...YAML_OPTIONS,
     uniqueKeys: true,
-    prettyErrors: false,
-    customTags: [],
     lineCounter,
   });
   return { doc, lineCounter };

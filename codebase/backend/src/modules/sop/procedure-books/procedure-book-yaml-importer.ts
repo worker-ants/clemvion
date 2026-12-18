@@ -5,17 +5,10 @@ import type {
   ProcedureBookImportResult,
   ProcedureBookYamlFile,
 } from '../book/procedure-book-yaml';
-
-/** 워커에 보내는 가져오기 요청. */
-export interface ProcedureBookYamlImportRequest {
-  id: number;
-  files: readonly ProcedureBookYamlFile[];
-}
-
-/** 워커가 돌려주는 답. 가져오기가 예외를 던지면 `error` 에 메시지를 담는다. */
-export type ProcedureBookYamlImportReply =
-  | { id: number; result: ProcedureBookImportResult }
-  | { id: number; error: string };
+import type {
+  ProcedureBookYamlImportReply,
+  ProcedureBookYamlImportRequest,
+} from './procedure-book-yaml-import.protocol';
 
 /** 워커가 죽었거나 가져오기가 예외를 던졌을 때 낸다. 요청은 500 으로 끝난다. */
 export class ProcedureBookYamlImportFailedError extends Error {
