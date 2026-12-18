@@ -5,7 +5,7 @@ import type { SopErrorClass, SopToolFailure } from './sop-tool.types';
  *
  * 이 코드는 노드 `output.error.code` 로 나가지 않는다. 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 실린다
  * (`CLE-NODE-SOP-EXEC` 「도구 실행기 코드」). 그래서 노드 에러 코드 목록(`nodes/core/error-codes.ts`)에 두지 않고
- * 실행기 모듈에 둔다. 에러 코드 카탈로그(`CLE-API-ERRCODES`)는 아직 발행하지 않은 목록으로 같은 코드를 적는다.
+ * 실행기 모듈에 둔다. 에러 코드 카탈로그는 `CLE-API-ERRCODES-SOP` §6.27 표에 같은 코드와 분류를 등재한다.
  * `sop-tool-codes.spec.ts` 가 두 스펙 미러와 이 표를 견준다.
  *
  * 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값을 넣지 않는다.

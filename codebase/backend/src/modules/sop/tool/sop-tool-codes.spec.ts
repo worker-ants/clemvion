@@ -4,7 +4,7 @@ import { SOP_TOOL_CODES, sopToolFailure } from './sop-tool-codes';
 
 /**
  * 실행기 코드 표를 두 스펙 미러와 견준다. 정본은 NERV `CLE-SOP-TOOL-OWNER` 「실행기 코드」이고 에러 코드 카탈로그
- * `CLE-API-ERRCODES` 는 아직 발행하지 않은 목록으로 같은 코드를 분류별로 적는다. 셋 중 하나만 바뀌면 여기서 걸린다.
+ * `CLE-API-ERRCODES-SOP` §6.27 은 같은 코드와 분류를 표로 등재한다. 셋 중 하나만 바뀌면 여기서 걸린다.
  */
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../..');
@@ -25,37 +25,29 @@ function section(doc: string, heading: string): string {
   return lines.slice(start + 1, end < 0 ? undefined : end).join('\n');
 }
 
-function ownerTable(): Map<string, string> {
-  const body = section(
-    readMirror('spec/CLE-SOP/CLE-SOP-TOOL-OWNER.md'),
-    '### 실행기 코드',
-  );
+/** 미러 문서 `heading` 절의 표에서 코드 열과 분류 열을 코드 → 분류 맵으로 읽는다. */
+function codeClassRows(relative: string, heading: string): Map<string, string> {
+  const body = section(readMirror(relative), heading);
   const rows = new Map<string, string>();
   for (const match of body.matchAll(
     /^\| `(SOP_TOOL_[A-Z_]+)` \| `([a-z_]+)` \|/gm,
   )) {
     rows.set(match[1], match[2]);
   }
-  if (rows.size === 0) throw new Error('no executor code rows in OWNER mirror');
+  if (rows.size === 0)
+    throw new Error(`no executor code rows in ${relative} ${heading}`);
   return rows;
 }
 
-function catalogList(): Map<string, string> {
-  const doc = readMirror('spec/CLE-API/CLE-API-ERRCODES.md');
-  const anchor = doc.indexOf('[SOP 도구 실행기]');
-  if (anchor < 0)
-    throw new Error('SOP tool executor entry not found in catalog');
-  const rows = new Map<string, string>();
-  const tail = doc.slice(anchor).split('\n').slice(1);
-  for (const line of tail) {
-    const match = /^ {2}- `([a-z_]+)`: (.+)$/.exec(line);
-    if (!match) break;
-    for (const code of match[2].matchAll(/`(SOP_TOOL_[A-Z_]+)`/g)) {
-      rows.set(code[1], match[1]);
-    }
-  }
-  if (rows.size === 0) throw new Error('no executor codes in catalog mirror');
-  return rows;
+function ownerTable(): Map<string, string> {
+  return codeClassRows('spec/CLE-SOP/CLE-SOP-TOOL-OWNER.md', '### 실행기 코드');
+}
+
+function catalogTable(): Map<string, string> {
+  return codeClassRows(
+    'spec/CLE-API/CLE-API-ERRCODES-SOP.md',
+    '## 6.27 SOP 도구 실행기',
+  );
 }
 
 function codeTable(): Map<string, string> {
@@ -72,8 +64,8 @@ describe('SOP_TOOL_CODES', () => {
     expect(codeTable()).toEqual(ownerTable());
   });
 
-  it('matches the unpublished SOP tool list of CLE-API-ERRCODES', () => {
-    expect(codeTable()).toEqual(catalogList());
+  it('matches the §6.27 table of CLE-API-ERRCODES-SOP', () => {
+    expect(codeTable()).toEqual(catalogTable());
   });
 
   it('gives every code a fixed English sentence', () => {

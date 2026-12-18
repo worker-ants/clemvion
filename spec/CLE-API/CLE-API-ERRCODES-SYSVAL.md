@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SYSVAL"
 title: "에러 코드 카탈로그 — 시스템 · 유효성 검증"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "6736acdb5e5c4c7e57e9a7edf1328621ea6700703acefeb37c407ea84dd56dea"
+content_hash: "7bd1763e43fe15cd892bd8185be054597dc7993985e2c6685719b8f3b418ef98"
 read_as: "approved_fallback"
-task: "CLE-T-NNR2FB"
+task: "CLE-T-60X6AS"
 source_paths: []
-mirror_sha256: "3cfa0d1de54d754264f693886b05d07850e2006ab5205b74edc3c313c2a58941"
-etag: "sha256-95be68aba7a938696c426e63a05afd2005910e93d7253e3c18411e75c55d79e9"
+mirror_sha256: "efabecb455121f024e69e673f8fdb72b9c947dda7d626e9f9c21e5170c2ea65a"
+etag: "sha256-47d9bebf7b3ea1d909f5aab95ec304b6efac2b1cd4e90f992421afe72d0c6b21"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-95be68aba7a938696c426e63a05afd2005910e93d7253e3c18411e75c55d79e9"
 | `MODEL_CONFIG_INVALID` | 모델 설정 입력 검증 실패. 알 수 없는 `kind`, 필수 프로바이더의 apiKey 누락, 사설망·loopback baseUrl(사설망 차단, tei·local 제외) 등. `model-config.service.ts`, `model-config.controller.ts`, `llm-preview.service.ts`(preview-models) 발행 | 400 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | `RESOURCE_NOT_FOUND` | 리소스 없음. 404 기본 코드 | 404 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
 | `ALERT_RULE_NOT_FOUND` | 알림 규칙 없음. 워크스페이스 범위 안에서 규칙 id 를 찾지 못함. `alerts.service.ts` 가 `where: { id, workspaceId }` 로 조회하므로 다른 워크스페이스 규칙에 접근해도 같은 404 다(존재 누설 방지, `MODEL_CONFIG_NOT_FOUND` 의 종류 간 차단과 같은 형태) | 404 | [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
-| `MODEL_CONFIG_NOT_FOUND` | 지정한 id 의 모델 설정이 없거나 다른 종류(kind)에 접근해 차단됨(존재 누설 방지). id 지정 경로와 `resolveEmbedding` 의 워크스페이스 기본값 부재(지식 저장소 임베딩 설정 부재 = 리소스 부재)에 쓴다. `RESOURCE_NOT_FOUND` 의 모델 설정 특화 코드(`model-config.service.ts` 발행). 계획된 발행처는 표 아래 「계획된 조건」에 적는다 | 404 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md), [문서 임베딩 「임베딩 모델 해석」](../CLE-KB/CLE-KB-EMBED.md#임베딩-모델-해석) |
+| `MODEL_CONFIG_NOT_FOUND` | 지정한 id 의 모델 설정이 없거나 다른 종류(kind)에 접근해 차단됨(존재 누설 방지). id 지정 경로와 `resolveEmbedding` 의 워크스페이스 기본값 부재(지식 저장소 임베딩 설정 부재 = 리소스 부재)에 쓴다. `RESOURCE_NOT_FOUND` 의 모델 설정 특화 코드(`model-config.service.ts` 발행). 절차집 승인(`POST /api/procedure-books/:id/approve`)도 기본 임베딩 설정이 없으면 같은 `resolveEmbedding` 기본값 부재로 이 코드를 낸다 | 404 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md), [문서 임베딩 「임베딩 모델 해석」](../CLE-KB/CLE-KB-EMBED.md#임베딩-모델-해석), [절차집 「승인」](../CLE-SOP/CLE-SOP-BOOK.md#승인) |
 | `MODEL_CONFIG_DEFAULT_MISSING` | id 를 지정하지 않았는데 워크스페이스 기본 설정이 없음(설정 안내용). `resolveConfig` 의 chat/LLM 기본값 경로 전용이다. `resolveEmbedding` 의 기본값 부재는 `MODEL_CONFIG_NOT_FOUND`(404)를 쓴다(사용자 결정 2026-06-12) | 400 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md). 이 코드는 도메인 문서에 적혀 있지 않다. [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 는 임베딩 기본값 부재(404)와 구분할 때만 이름을 든다 |
 | `USER_NOT_FOUND` | 대상 사용자가 없음. `RESOURCE_NOT_FOUND` 의 사용자 특화 코드다. 사용자 API(`users.service.ts`, `users.controller.ts`), 알림 설정(`notifications.service.ts`), TOTP · Passkey(`totp.service.ts`, `webauthn.service.ts`), 멤버 직접 추가의 가입하지 않은 이메일(`workspaces.service.ts`)이 발행한다. 초대 모듈의 소문자 `user_not_found`(§3)와 별개 코드다. 로그인 감사값 `failure_reason='USER_NOT_FOUND'` 와는 문자열만 같다(§6.3) | 404 | [내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md), [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md), [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) |
 | `WORKSPACE_NOT_FOUND` | 멤버 · 관리자 · 소유자 검사를 통과한 뒤 대상 워크스페이스 행이 없음(`workspaces.service.ts`). 사실상 동시 삭제 경합에서만 난다. `RESOURCE_NOT_FOUND` 의 워크스페이스 특화 코드다. 초대 모듈의 소문자 `workspace_not_found`(§3)와 별개 코드다 | 404 | [워크스페이스와 멤버 「워크스페이스를 찾지 못할 때」](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스를-찾지-못할-때) |
@@ -60,10 +60,6 @@ etag: "sha256-95be68aba7a938696c426e63a05afd2005910e93d7253e3c18411e75c55d79e9"
 | `INVALID_STATE` | 상태 전이 불가(이미 실행 중인 워크플로우 삭제 등). 422 기본 코드. 표면별 같은 뜻 코드는 §6 머리말. 로그인 OAuth 콜백의 소문자 URL 값 `invalid_state`(§3, state 불일치)와 별개 코드다 | 422 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md), [큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증), [실행 데이터와 흐름 「입력으로 재개」](../CLE-EXEC/CLE-EXEC-DATA.md#입력으로-재개) |
 | `INVALID_FIELD` | 응답의 최상위 코드가 아니다. 400 응답의 `details` 안에서 문제 필드를 가리키는 필드 단위 표시다. `details` 가 배열이면 원소마다, 객체이면 그 객체에 `field` 와 `code: 'INVALID_FIELD'` 를 싣는다. 최상위 코드는 `VALIDATION_ERROR` 이고 트리거 인증 설정 연결만 `AUTH_CONFIG_NOT_FOUND`(§6.14)다. 클라이언트는 최상위 코드로 분기한다 | 없음 (400 응답 `details` 안의 `code`) | [에러 응답과 클라이언트 처리 「2.4 `details` 의 형태」](CLE-API-ERROR.md#24-details-의-형태), [에러 응답과 클라이언트 처리 「2.5 `field` 를 실으면 `code` 도 싣는다」](CLE-API-ERROR.md#25-field-를-실으면-code-도-싣는다) |
 | `INVALID_NOTIFICATION_URL` | 트리거 생성(`POST /api/triggers`)이나 수정(`PATCH /api/triggers/:id`) 본문의 `notification.url` 이 알림 URL 안전 검사를 통과하지 못함. `message` 에 거절 사유를 싣는다. 보내기 직전 검사에 걸린 알림은 이 코드를 내지 않는다. 보내지 않고 발송 건강도를 `degraded` 로 둔다 | 400 | [EIA 알림 웹훅 「SSRF 방지」](../CLE-IX/CLE-EIA-NOTIFY.md#ssrf-방지) |
-
-**계획된 조건(미구현)**: SOP 에이전트 0단계가 위 표의 `MODEL_CONFIG_NOT_FOUND` 에 발행 경로를 더한다. 새 코드는 만들지 않는다(근거는 Rationale 「절차집의 두 거절에 새 코드를 만들지 않는다」).
-
-- 절차집 승인(`POST /api/procedure-books/:id/approve`)에서 워크스페이스 기본 임베딩 설정이 없으면 `MODEL_CONFIG_NOT_FOUND`(404)로 거절한다. `resolveEmbedding` 의 기본값 부재와 같은 조건이다([절차집 「승인」](../CLE-SOP/CLE-SOP-BOOK.md#승인)).
 
 **`X-Workspace-Id` 세 갈래**: 같은 헤더 하나가 세 갈래로 갈린다.
 
@@ -139,4 +135,4 @@ NERV Task `CLE-T-KCZGP6` 에서 행만 더했다. 백엔드가 409 로 내는데
 
 절차집 승인은 워크스페이스 기본 임베딩 설정으로 절차를 임베딩한다. 그 설정이 없는 경우는 지식 저장소의 `resolveEmbedding` 기본값 부재와 조건이 같다. 클라이언트가 할 일(기본 임베딩 설정 만들기)도 같아서 같은 `MODEL_CONFIG_NOT_FOUND`(404)를 쓴다. 절차집 본문 1MB 한도도 같은 판단이다. 한도 값만 경로별로 다르고 클라이언트가 할 일(본문 줄이기)은 같아서 `PAYLOAD_TOO_LARGE` 를 쓴다. 공개 웹훅의 `PUBLIC_WEBHOOK_BODY_TOO_LARGE` 처럼 파싱 뒤 따로 거는 도메인 한도가 아니다.
 
-- 절차집 본문 1MB 한도는 구현됐으므로 `PAYLOAD_TOO_LARGE`(요청 본문) 행의 설명과 정의 문서 열로 옮겼다. 승인의 `MODEL_CONFIG_NOT_FOUND` 는 구현 전이라 표 아래 「계획된 조건」에 둔다. 구현되면 그 행의 설명과 정의 문서 열로 옮긴다.
+- 절차집 본문 1MB 한도는 구현됐으므로 `PAYLOAD_TOO_LARGE`(요청 본문) 행의 설명과 정의 문서 열로 옮겼다. 승인의 `MODEL_CONFIG_NOT_FOUND` 는 구현 전이라 처음에는 표 아래 「계획된 조건」에 두었다. 2026-12-18 에 발행을 확인하고(`procedure-book-approval.service.ts`) 그 행의 설명과 정의 문서 열로 옮겼다(NERV Task `CLE-T-60X6AS`).

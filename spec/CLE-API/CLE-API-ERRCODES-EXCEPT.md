@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXCEPT"
 title: "에러 코드 — 예외 · 내부 분류 · 은퇴 코드"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "1917dc8f92b0ce423d821aeee7ca8610391eab9cbfbe072dee547bf26e8aee06"
+content_hash: "f4b9886254c20244837faebc599113eab824a63e0e8cc1620ae4f241670c9a05"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-60X6AS"
 source_paths: []
-mirror_sha256: "1d6afe69d83330e40ee2ffaf008a7202559423e883b00ba64015c822c3ed91c0"
-etag: "sha256-a4c4fe05ed5660fe569680eb58a096602d84b0b94a96101f0fd9e3a428e921ba"
+mirror_sha256: "4cee08b46e23f712d4d9ce7e6bd2abc1edd77d8dcb0411e57ef420d7e3d8e71a"
+etag: "sha256-2db4df21d3ecd578ac4e2d7e4f55077a1559808fe721c1d7792b664c33555ad4"
 ---
 ## 개요
 
@@ -40,6 +40,7 @@ etag: "sha256-a4c4fe05ed5660fe569680eb58a096602d84b0b94a96101f0fd9e3a428e921ba"
 | `invalid_state` · `token_exchange_failed` · `email_required` · `server_error` (OAuth 콜백 `?error=`) | 없음 (302 리다이렉트) | `lower_snake_case`. 봉투의 `error.code` 가 아니라 로그인 OAuth 콜백이 `{frontend_url}/callback?error=<값>` 으로 보내는 **URL query 값**이다. v1 에서 굳었고 콜백 페이지가 이 값으로 분기한다(§2) | 소셜 로그인 콜백 실패 사유(state 불일치 / 코드 교환 실패 / 이메일 미제공 / 서버 에러 · 연결할 계정을 정하지 못함). 연결할 계정을 정하지 못한 경우는 이메일이 대소문자만 다른 기존 계정 여럿과 맞고 대소문자까지 같은 계정이 없을 때다([가입과 로그인 — 가입 · 재설정 · 이메일 변경 「이메일 비교 규칙」](../CLE-ACCT/CLE-ACCT-SIGNIN-SIGNUP.md#이메일-비교-규칙)). 새 값을 두지 않고 `server_error` 를 쓴다. **로그인 OAuth 콜백 URL 한정**이다. 통합 OAuth 콜백의 실패 사유는 봉투에 실리지 않고 팝업 HTML 과 `last_error` 로 남는다. `invalid_state` 는 §6.4 의 봉투 코드 `INVALID_STATE`(422, 상태 전이 불가)와 대소문자만 같고 뜻이 다른 별개 값이다 | [가입과 로그인 — 로그인과 소셜 로그인 「에러 처리」](../CLE-ACCT/CLE-ACCT-SIGNIN-LOGIN.md#에러-처리) |
 | `WORKER_HEARTBEAT_TIMEOUT` | 없음 (HTTP 무관. 엔진 수준 `error.code`, 실행 `failed`) | "HEARTBEAT" 는 워커가 주기적으로 보내는 별도 heartbeat 채널을 암시하지만 그런 채널은 만들지 않는다. 처음에는 부팅 때 30분 넘게 멈춘 `running` 실행을 실패 처리했다. 2026-07-04 에 부팅 경로는 rehydration 재구동(`recoverStuckExecutions`, 이 코드를 쓰지 않음)으로 바꾸고 이 코드는 BullMQ stalled 재배달(`maxStalledCount=1`)을 다 쓸 때 `finalizeStalledExhausted` 가 내도록 뜻을 다시 정의했다. 코드와 여러 문서가 값으로 참조하므로 바꾸면 호환이 깨진다(§2) | 활성 세그먼트 워커의 최종 실패로 실행이 `failed` 가 된다 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | `AbortError` | 없음 (HTTP 무관. 노드 실행의 `error.code`, 노드 실행 `cancelled`) | PascalCase 다. 우리가 정한 코드가 아니라 웹 표준 `AbortSignal` 의 `DOMException.name` 을 그대로 옮긴 값이다. fetch 는 이 이름으로 던진다. DB 드라이버는 쿼리 취소 코드(PostgreSQL `57014` · MySQL `ER_QUERY_INTERRUPTED`)로 끝나고 Database Query 노드가 이 이름의 에러로 바꾼다. Anthropic · OpenAI SDK 는 `name` 이 `'Error'` 인 `APIUserAbortError` 를 던지고 AI 노드가 이를 메시지 `LLM call was aborted` 로 고정한 이 이름의 에러로 감싼다. 정규화하면 엔진 분류 키(`error.name === 'AbortError'`)와 `code` 가 갈라진다. 여러 핸들러와 테스트가 값으로 참조한다(§2) | 노드의 외부 I/O 가 노드 취소 신호(`context.abortSignal`)로 중단돼 노드 실행이 `cancelled` 가 된다. 엔진은 이 값을 노드 실행의 `error.code` 에 남기고 `output.error` 는 쓰지 않는다. 엔진의 `ExecutionCancelledError`(DB 관측 취소 가드)는 같은 상태로 끝나지만 `code` 를 싣지 않는 별개 신호다. ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과에 담을 때도 `name` 이 `AbortError` 인 에러는 이 값이다([Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#반복-결과-출력-구조)) | [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md), [노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) |
+| `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` | 없음 (처리 넘김 출력 `detail.code` · 추적 이벤트 `tool_call`) | 이름과 맡는 범위가 다르다(규칙 1). `AUTH_FAILED` 는 401 · 403 밖의 `auth` 분류도 받는다. `BINDING_INVALID` 는 쓸 수 없는 조합과 없는 operation 에도 난다. `CALL_INVALID` 는 쓰기 계약에 실행 키가 없을 때만 난다. 받는 쪽은 분류로 반응을 고르므로 이름만 고치려고 바꾸지 않는다(규칙 5) | 실행기의 `auth` 분류 코드다. 뜻은 §6.27 표에 있고 `AUTH_FAILED` 의 원인은 `sourceCode` 로 가른다 | [SOP 도구 실행기 「실행기 코드」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드), [SOP 에이전트 노드 — 실행 「도구 실행기 코드 이름은 분류 이름을 따르고 바꾸지 않는다」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드-이름은-분류-이름을-따르고-바꾸지-않는다) |
 
 ## 4. 내부 분류 코드의 정규화
 
@@ -172,3 +173,9 @@ NERV Task `CLE-T-DDN3MS` 가 MCP 서버의 주소 차단을 새 코드 `MCP_HOST
 
 - `MCP_HOST_BLOCKED` 는 이 등록부에 올리지 않는다. 이름이 조건의 뜻을 적고(규칙 1) `MCP_` 도메인 접두를 쓰며(규칙 3) `DB_HOST_BLOCKED` · `EMAIL_HOST_BLOCKED` 와 같은 꼴이라 이름 규칙을 따른다. 카탈로그 행은 [통합 노드 · MCP](CLE-API-ERRCODES-INTNODE.md) §6.23 에 있다.
 - 코드를 가른 근거와 파싱 실패용 새 코드를 두지 않은 이유는 [MCP 클라이언트 — 연결과 URL 검증](../CLE-INT/CLE-INT-MCP-CONN.md) Rationale 「주소 차단을 `MCP_HOST_BLOCKED` 로 가른다 (2026-11-20)」 에 있다.
+
+### SOP 도구 실행기 코드 세 개를 등록했다
+
+결정일: 2026-12-18
+
+NERV Task `CLE-T-60X6AS` 다. 세 이름을 그대로 두는 결정은 [SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드-이름은-분류-이름을-따르고-바꾸지-않는다) 이 했고 카탈로그에 올릴 때 이 등록부에도 올리라고 적었다(규칙 7). 실행기 코드를 §6.27 에 올리면서 함께 등록했다. 나머지 `SOP_TOOL_*` 는 이름이 조건을 적거나(규칙 1) 분류 이름 그대로 그 분류의 나머지를 받아 올리지 않았다.
