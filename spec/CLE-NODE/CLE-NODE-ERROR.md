@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "40196e73e37979ae48b7bfc93dc44ac287408736304eb662cd1bb776243c2b74"
+content_hash: "d37c3e352dc11ab62fd94c18d1406d56f86fb566d4731b3a850aa904b6353b5d"
 read_as: "approved_fallback"
 task: "CLE-T-84KEYG"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "e83b3bfae6dbd1a97fac12ee958c87bbaa1c457516d9cc3c64de1e3c25a28afa"
-etag: "sha256-445baba26c75a0780ef06fb111998c07a9d505131cff5b095a8ef5f4116cccb7"
+mirror_sha256: "6b4c8db11784526501d6647ecf8ccd6bcdd7c04d52d2a0a14a5716032adcfe93"
+etag: "sha256-45fc66731153b2a543832eec3d9b965c89a09d276c84590a9e9c0b65e06430ea"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -123,7 +123,7 @@ flowchart TD
 4. 에러 포트로 보낸 노드의 노드 실행 상태는 `failed` 로 기록한다. 실행은 계속 진행한다.
 5. 다음 노드는 `$node["X"].output.error?.code` 로 분기하거나 `$node["X"].port === 'error'` 로 판단한다.
 6. 멀티턴 AI 노드가 `max_retries` 같은 사유로 에러 종료하면 `output.error` 와 `output.result` 가 함께 있을 수 있다. 에러 여부는 `output.error` 가 있는지로 판단하고 부분 수집한 결과는 `output.result` 에서 읽는다.
-7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다.
+7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패 · 수집 재시도 초과를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 이 턴은 규칙 2 를 따르고 규칙 3 · 4 는 적용하지 않는다. 노드 실행은 `completed` 이고 연결선이 없어도 실행은 `failed` 가 되지 않는다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다.
 
 핸들러가 실패를 throw 하고 이 정책이 걸리면 엔진이 출력을 만든다(`error-policy.handler.ts`). `output` 은 `{ error: { code, message } }` 이고 `details` 는 싣지 않는다. 엔진은 이 출력에 `error` 포트를 고르므로 위 규칙 2 · 3 · 4 가 `port: 'error'` 출력과 똑같이 걸린다.
 
