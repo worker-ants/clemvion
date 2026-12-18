@@ -263,6 +263,30 @@ describe('sanitizeSopTraceData — data 크기 상한', () => {
     expect(out).toEqual({ t: data.t, u: data.u, truncated: ['s'] });
   });
 
+  it('입력에 truncated 키가 있어도 버리고 이 함수가 줄인 자리만 싣는다', () => {
+    const none = sanitizeSopTraceData({ truncated: 'x', a: 1 });
+    expect(none).toEqual({ a: 1 });
+
+    const cut = sanitizeSopTraceData({
+      truncated: ['남의 값'],
+      text: 'x'.repeat(SOP_TRACE_STRING_LIMIT + 1),
+    });
+    expect(cut).toEqual({
+      text: 'x'.repeat(SOP_TRACE_STRING_LIMIT),
+      truncated: ['text'],
+    });
+  });
+
+  it('입력의 큰 truncated 값이 크기 상한을 우회하지 못한다', () => {
+    const out = sanitizeSopTraceData({
+      truncated: 'x'.repeat(SOP_TRACE_DATA_BYTE_LIMIT * 2),
+      big: filler(SOP_TRACE_DATA_BYTE_LIMIT + 100),
+    });
+
+    expect(out).toEqual({ truncated: ['big'] });
+    expect(bytesOf(out)).toBeLessThanOrEqual(SOP_TRACE_DATA_BYTE_LIMIT);
+  });
+
   it('지울 최상위 필드가 없으면 상한을 넘어도 멈춘다', () => {
     // 긴 키 20개의 값을 모두 자르면 truncated[] 만으로 상한을 넘는다.
     const data: Record<string, string> = {};

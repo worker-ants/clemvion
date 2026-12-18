@@ -17,7 +17,7 @@ import {
 const TRUNCATED_KEY = 'truncated';
 
 /**
- * 「행 크기 상한」을 건 새 `data` 를 돌려준다. 입력은 바꾸지 않는다.
+ * 「행 크기 상한」을 건 새 `data` 를 돌려준다. 입력은 바꾸지 않는다. 입력의 `truncated` 키는 버린다.
  *
  * 순서는 스펙 표 그대로다.
  * 1. 자격 증명을 가린다. 먼저 자르면 비밀 값이 경계에서 잘려 가림 패턴에 걸리지 않을 수 있다.
@@ -29,7 +29,10 @@ const TRUNCATED_KEY = 'truncated';
 export function sanitizeSopTraceData(
   data: Record<string, unknown>,
 ): Record<string, unknown> {
-  const redacted = deepRedactSecrets(data);
+  // `truncated` 는 이 함수가 줄인 자리만 담는다. 입력에 같은 이름의 키가 있으면 먼저 버린다(크기 셈과 반환 값이 어긋나지 않게).
+  const { [TRUNCATED_KEY]: _ignored, ...input } = data;
+  void _ignored;
+  const redacted = deepRedactSecrets(input);
   const truncated: string[] = [];
   const out = limitValues(redacted, '', truncated);
   const record =
@@ -45,7 +48,7 @@ export function sanitizeSopTraceData(
 /**
  * 문자열과 배열의 상한(표의 2 · 3)을 건다.
  *
- * 배열은 앞 50개를 먼저 남기고 남은 항목 안으로 내려간다. 남길 `data` 는 문자열을 먼저 자르는 순서와 같고, 잘라 낸
+ * 배열은 앞 50개를 먼저 남기고 남은 항목 안으로 내려간다. 남은 항목 안의 문자열은 문자열 상한대로 자른다. 잘라 낸
  * 항목 안의 자리는 저장 값에 없으므로 `truncated` 에 적지 않는다.
  */
 function limitValues(
