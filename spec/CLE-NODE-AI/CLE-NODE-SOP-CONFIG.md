@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "dedf27703697b006c9c1d3a6b7a96f5ea490019429a152dcecaae34c16630050"
+content_hash: "5e0bad22a3fadf01ae807b35f71a53c5ad7524615d0db3ee19245c71e0e24779"
 read_as: "approved_fallback"
-task: "CLE-T-610C0P"
+task: "CLE-T-VYFGJ1"
 source_paths: []
-mirror_sha256: "be4052a47326470d86c7a0b32aa17996c06d62718cb8c9a06b2fa9fcdf48dcb6"
-etag: "sha256-6fc3ca39288fabe4a8780cf0f07693709a5b75e98c73341792a348e291eb5963"
+mirror_sha256: "06db43e161ada8d764b4507f17cb8ee3531c72655cf420c860b990f2f170ffd6"
+etag: "sha256-4f24f9e28678dbc80b6e01aaa0b6264dedb7c66ff98600f1a88449a159578794"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -153,7 +153,7 @@ etag: "sha256-6fc3ca39288fabe4a8780cf0f07693709a5b75e98c73341792a348e291eb5963"
 | `completed` | 출력 | 시스템 | 요청 건이 하나 이상 있고 모두 끝났다 |
 | `handoff` | 출력 | 시스템 | 처리 넘김 사유가 생겼다 |
 | `user_ended` | 출력 | 시스템 | 고객이 대화를 끝냈거나 대화 종료 명령이 왔다 |
-| `max_turns` | 출력 | 시스템 | 최대 턴이나 세션 LLM 호출 한도에 닿았다 |
+| `max_turns` | 출력 | 시스템 | 최대 턴이나 세션 LLM 호출 한도에 닿았다. 다만 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · 대화 끝이 이미 정해진 턴은 `max_turns` 가 아니라 정해진 대로 `handoff` · `completed` · `user_ended` 로 나간다([한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
 | `error` | 출력 | 에러 | 설정 확인 실패, LLM 장애, 분류되지 않은 예외 |
 
 - 출력 포트 다섯 개는 늘 보인다. 설정에 따라 늘거나 줄지 않는다. 조건 포트와 도구 포트는 없다.
