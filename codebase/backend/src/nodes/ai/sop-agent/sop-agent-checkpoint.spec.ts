@@ -8,7 +8,11 @@ import {
   pickSopCheckpointFields,
   readSopCheckpoint,
 } from './sop-agent-checkpoint';
-import { sopErrorRetryable, sopLlmTurnError } from './sop-agent-errors';
+import {
+  sopErrorBlock,
+  sopErrorRetryable,
+  sopLlmTurnError,
+} from './sop-agent-errors';
 
 // 근거: [SOP 노드 「재개 체크포인트」 · 「에러 코드」](CLE-NODE-SOP-EXEC)
 describe('SOP 체크포인트 필드', () => {
@@ -98,6 +102,31 @@ describe('SOP 에러 재시도 가능 여부', () => {
     'SOP_TURN_FAILED',
   ])('%s 는 재시도할 수 없다', (code) => {
     expect(sopErrorRetryable(code, {})).toBe(false);
+  });
+
+  describe('sopErrorBlock 의 retryAfterSec', () => {
+    it('재시도할 수 없는 코드면 details 의 retryAfterSec 을 뺀다', () => {
+      const block = sopErrorBlock('SOP_TURN_FAILED', 'm', {
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+      });
+      expect(block.details).toEqual({
+        llmErrorClass: 'rate_limit',
+        retryable: false,
+      });
+    });
+
+    it('재시도할 수 있으면 retryAfterSec 을 유지한다', () => {
+      const block = sopErrorBlock('LLM_RATE_LIMIT', 'm', {
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+      });
+      expect(block.details).toEqual({
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+        retryable: true,
+      });
+    });
   });
 
   describe('retryAfterSec', () => {

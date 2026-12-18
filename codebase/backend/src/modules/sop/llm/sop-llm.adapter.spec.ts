@@ -367,6 +367,21 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
     expect(twice.sleeps).toEqual([2000]);
   });
 
+  it('앞 응답에만 retry-after 가 있고 마지막 429 에 없으면 retryAfterMs 는 null 이다', async () => {
+    const env = setup();
+    env.llm.replies = [
+      providerError(429, 'rate limit', {
+        headers: new Headers({ 'retry-after': '2' }),
+      }),
+      providerError(429, 'rate limit'),
+    ];
+    expect(await failure(env)).toMatchObject({
+      kind: 'rate_limit',
+      retryAfterMs: null,
+    });
+    expect(env.sleeps).toEqual([2000]);
+  });
+
   it.each([
     ['알린 대기가 없는 rate_limit', providerError(429, 'rate limit')],
     [
