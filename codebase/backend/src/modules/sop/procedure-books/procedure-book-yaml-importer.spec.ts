@@ -209,14 +209,18 @@ describe('ProcedureBookYamlImporter', () => {
 
     let last = performance.now();
     let maxGapMs = 0;
+    let ticks = 0;
     const ticker = setInterval(() => {
       const now = performance.now();
       maxGapMs = Math.max(maxGapMs, now - last);
       last = now;
+      ticks += 1;
     }, 10);
     const started = performance.now();
     try {
       const result = await importer.import(files);
+      // 마지막 틱 뒤의 간격도 센다. 가져오기가 요청 스레드를 잡고 끝나면 타이머가 한 번도 돌지 못해서다.
+      maxGapMs = Math.max(maxGapMs, performance.now() - last);
       expect(errorsOf(result)).toEqual([
         expect.objectContaining({ message: '같은 키가 두 번 나옵니다' }),
       ]);
@@ -227,6 +231,7 @@ describe('ProcedureBookYamlImporter', () => {
 
     // 입력이 충분히 무거워야 이 테스트가 의미 있다. 요청 스레드에서 돌렸다면 그동안 타이머가 멈춘다.
     expect(elapsedMs).toBeGreaterThan(500);
+    expect(ticks).toBeGreaterThan(elapsedMs / 10 / 4);
     expect(maxGapMs).toBeLessThan(250);
   }, 60_000);
 
@@ -325,12 +330,13 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
   const BUDGET_MS = 8_000;
   let importer: ProcedureBookYamlImporter;
 
-  beforeAll(async () => {
+  // 테스트마다 워커를 새로 띄운다. 예산을 넘긴 가져오기가 워커를 계속 잡고 있어도 다음 테스트에 번지지 않는다.
+  beforeEach(async () => {
     importer = new ProcedureBookYamlImporter();
     await importer.import([okFile]); // 워커 시작 시간은 예산에 넣지 않는다
   }, 60_000);
 
-  afterAll(async () => {
+  afterEach(async () => {
     await importer.onModuleDestroy();
   });
 
