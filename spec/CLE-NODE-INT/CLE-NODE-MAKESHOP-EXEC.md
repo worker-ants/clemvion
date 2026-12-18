@@ -2,19 +2,19 @@
 id: "CLE-NODE-MAKESHOP-EXEC"
 title: "MakeShop 노드 — 실행 로직"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-MAKESHOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-MAKESHOP"]
 area: "CLE-NODE-INT"
-content_hash: "fa61c401b85bb2063d478f6b5d03c3b1dfb78b0a5609f8011dcdbf523da1ee6e"
+content_hash: "bb05b2e8f70226e36bb26efa84d3a47dcefbdcef3b48e88640b39ac0dcc8b125"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "60946068e22704f071438cd7db0abf9d2a861c125f58352273d53162f4cc686c"
-etag: "sha256-6f3fc3b06ee5326de82b55d5da1ae436d6a6b41cf6bf87566489c58bc1b7c774"
+mirror_sha256: "b5e16ea63ac407256ece4590bbd71edbbfd8315cecc1f85163f0987b2063af2a"
+etag: "sha256-ec05347cc2baddce0970f780ce4dda7b522b1ea2aa02872af94a68263b39532c"
 ---
 ## 개요
 
@@ -40,9 +40,9 @@ etag: "sha256-6f3fc3b06ee5326de82b55d5da1ae436d6a6b41cf6bf87566489c58bc1b7c774"
 9. **호출**: `MakeshopApiClient` 가 `Authorization: Bearer {access_token}` 을 붙여 보낸다.
    - 401 을 받으면 토큰을 갱신하고 같은 요청을 한 번 재시도한다(Cafe24 와 같은 정책). 403 은 즉시 격하한다([인증 실패 처리](CLE-NODE-MAKESHOP-OUTPUT.md#인증-실패-처리)).
    - MakeShop 은 데이터 호출의 호출 제한 헤더·정책을 공개 문서로 밝히지 않았다. 429 를 받으면 `Retry-After` 헤더가 있으면 그 값만큼, 없으면 고정 간격만큼 기다려 최대 2회 재시도하고, 다 쓰면 `MAKESHOP_RATE_LIMITED` 다.
-   - 현재 구현은 상위 취소 신호(`context.abortSignal`)를 API 클라이언트에 넘긴다. 그 때문에 생긴 `AbortError` 는 에러 포트로 바꾸지 않고 다시 던져 노드 실행이 `cancelled` 로 분류되게 한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 이 `AbortError` 는 연속 전송 실패 카운터에도 넣지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)). 요청 자체 타임아웃은 노드 취소가 아니고 전송 실패다. 신호 연쇄와 두 `AbortError` 를 가르는 방법은 [노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)이 정한다.
+   - 현재 구현은 상위 취소 신호(`context.abortSignal`)를 API 클라이언트에 넘긴다. 그 때문에 생긴 `AbortError` 는 에러 포트로 바꾸지 않고 다시 던진다. 엔진은 중단 이유에 따라 노드 실행을 기록한다. 노드 취소면 `cancelled` 이고 워크플로우 시간 한도 · 안전 종료 같은 서버 쪽 중단이면 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 · 23). 호출자가 건 시한(`TimeoutError`)으로 끊긴 호출은 취소가 아니고 `timedOut: true` 를 붙인 실패 결과다([통합 operation 실행 층 — 결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러)). 노드 경로의 신호는 이 시한을 싣지 않으므로 노드 실행에서는 이 결과가 생기지 않는다. 이 `AbortError` 는 연속 전송 실패 카운터에도 넣지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)). 요청 자체 타임아웃은 노드 취소가 아니고 전송 실패다. 신호 연쇄와 두 `AbortError` 를 가르는 방법은 [노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)이 정한다.
 10. **응답 파싱**: JSON 본문을 `output.response` 에 둔다. `meta.statusCode`, `meta.durationMs` 를 채운다.
-11. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤) 끝난 실행마다 성공·실패 1건을 남긴다. 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). dry-run 모의 출력은 통합을 얻기 전(1단계 직후)에 끝나 이 단계에 닿지 않는다. 실행 취소(`AbortError`)로 끝난 호출은 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). API 식별 정보는 다음과 같다(통합별 전체 표와 요구사항은 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md)).
+11. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤) 끝난 실행마다 성공·실패 1건을 남긴다. 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). dry-run 모의 출력은 통합을 얻기 전(1단계 직후)에 끝나 이 단계에 닿지 않는다. 중단(`AbortError`)으로 끝난 호출은 노드 취소든 서버 쪽 중단이든 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). API 식별 정보는 다음과 같다(통합별 전체 표와 요구사항은 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md)).
     - `api_label` = 카탈로그 키 `makeshop.<resource>.<operation>`(예: `makeshop.product.get-product`). 프론트엔드가 `GET /api/integrations/services/makeshop/catalog` 응답의 `labelKey` 와 i18n 사전으로 렌더한다.
     - `api_method` = operation 의 `method`(`GET`·`POST`).
     - `api_path` = operation 의 path 템플릿(placeholder 그대로).

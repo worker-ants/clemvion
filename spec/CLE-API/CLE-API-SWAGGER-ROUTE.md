@@ -2,19 +2,19 @@
 id: "CLE-API-SWAGGER-ROUTE"
 title: "OpenAPI 문서화 — 컨트롤러와 응답 DTO"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-SWAGGER"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-SWAGGER"]
 area: "CLE-API"
-content_hash: "50a85d18634bf63ef4e7bda278b6e70bb200c611a312d332872fe73bb5685aec"
+content_hash: "885bac95946f00ce722a404a5f1d39db6403cc459bb78a3f8ab4271af06bbcf2"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "61570e66825b9d1a10e88be5d8103de570db78404e7fe1299c798ae215119d13"
-etag: "sha256-171c804c2c5e7312543429e818517c984de21a871300364b5e747114744344c0"
+mirror_sha256: "946727c7745e87060ca1fbc440d8d4fecca99fceeddd4e0f2e10e9199a4e5d20"
+etag: "sha256-dbefd1ff1b222b32e38b13c020aa245751c89b0ceb8cd6706c7221189430942e"
 ---
 ## 개요
 
@@ -111,7 +111,7 @@ async findAll(@Query() query: QueryWorkflowDto) { ... }
 - 리다이렉트만 광고한 라우트는 위 짝을 대조하지 않는다. `res.redirect(url)` 는 Nest 가 미리 실은 상태를 명시적으로 덮어쓴다. 앞의 SSE 가 면제되지 않는 것(핸들러가 상태를 건드리지 않아 Nest 기본값이 그대로 나간다)과 반대 경우이고 이 예외는 리다이렉트만 광고한 라우트에 한한다.
 - `@ApiExcludeEndpoint()` 핸들러는 OpenAPI 밖이라 묻지 않는다.
 - 저장소 가드 `http-status-advertised` 가 강제한다.
-- 이 규칙은 광고와 실제의 짝만 강제하고 어느 코드가 맞는지는 정하지 않는다. 자원을 만들지 않는 POST 액션의 성공 코드 기준은 아직 없다([HTTP API 규약](CLE-API-CONV.md) 의 미결 사항).
+- 이 규칙은 광고와 실제의 짝만 강제하고 어느 코드가 맞는지는 정하지 않는다. 그 기준은 [HTTP API 규약](CLE-API-CONV.md#규칙) 규칙 9 다. 자원을 만들지 않는 액션 POST 는 `200` 이다.
 
 보호된 엔드포인트에는 기본으로 `@ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })` 를 단다.
 
@@ -291,7 +291,7 @@ async create(...) { ... }
 - **`@Res()` 를 면제하지 않는다.** Nest 는 핸들러를 부르기 전에 기본 상태를 싣는다(`@nestjs/core` `router-execution-context`). 가드 spec 의 캐너리가 이 동작을 실제 요청으로 고정한다. Nest 가 동작을 바꾸면 그 캐너리가 먼저 RED 가 되고 그때 면제를 다시 판단한다.
 - **이름 → 코드 표를 손으로 쓰지 않는다.** `@nestjs/swagger` 는 2xx 데코레이터만 해도 일곱을 내보낸다(203·205·206 포함). 손으로 쓴 표는 새 이름을 쓰는 날 그 핸들러의 광고가 빈 집합이 되어 대조에서 조용히 빠진다. 그래서 팩토리를 적용해 메타데이터에서 읽고 저장소 래퍼는 이름 접두사가 아니라 내부 호출로 옮긴다. 표에 없는 `Api*Response` 는 실패다.
 - **"광고가 있어야 한다" 는 광고를 채운 뒤 조였다.** 광고 없던 핸들러 15곳 중 11곳을 채웠고(응답 DTO 가 없던 워크플로우 AI 어시스턴트 세션 6곳 포함) 남은 넷은 OpenAPI 밖(`@ApiExcludeEndpoint()` 2)이거나 302 를 광고하던 OAuth 리다이렉트 2 였다(전수 조사가 2xx 만 셌다). 그래서 3xx 도 성공 광고로 친다. 새 라우트가 광고 없이 들어오면 가드가 실패한다.
-- **어느 코드가 맞는지는 이 규칙이 정하지 않는다.** 고친 14곳은 광고(200)에 실제를 맞췄다. 액션이고 `@HttpCode(200)` 을 단 POST 42곳 중 광고가 있는 40곳이 모두 200 을 광고하기 때문이다. 두 자리는 행이 생긴다. OAuth 시작은 Cafe24 Private·MakeShop 분기에서 설치 대기 통합 행을 만들고(§5-2 래퍼 표가 그 분기 응답을 200 으로 적는다), 초대 수락은 멤버십 행을 만든다(1차 자원은 소비되는 초대이고 응답은 기존 워크스페이스다). 둘 다 설치·합류 흐름의 부수 효과로 보고 200 을 유지했다. 그러나 §2-4 와 [HTTP API 규약](CLE-API-CONV.md) 의 상태 코드 표에는 "자원을 만들지 않는 POST" 칸이 없다. 그 명문화는 별도 결정이다.
+- **어느 코드가 맞는지는 이 규칙이 정하지 않는다.** 고친 14곳은 광고(200)에 실제를 맞췄다. 액션이고 `@HttpCode(200)` 을 단 POST 42곳 중 광고가 있는 40곳이 모두 200 을 광고하기 때문이다. 두 자리는 행이 생긴다. OAuth 시작은 Cafe24 Private·MakeShop 분기에서 설치 대기 통합 행을 만들고(§5-2 래퍼 표가 그 분기 응답을 200 으로 적는다), 초대 수락은 멤버십 행을 만든다(1차 자원은 소비되는 초대이고 응답은 기존 워크스페이스다). 둘 다 설치·합류 흐름의 부수 효과로 보고 200 을 유지했다. 그러나 §2-4 와 [HTTP API 규약](CLE-API-CONV.md) 의 상태 코드 표에는 "자원을 만들지 않는 POST" 칸이 없다. 그 명문화는 별도 결정이었고 2026-12-18 에 [HTTP API 규약](CLE-API-CONV.md#규칙) 규칙 9 로 적었다.
 
 ### 403 설명의 거부 코드: 왜 두 코드이고 왜 가드로 세는가 (§5-4)
 

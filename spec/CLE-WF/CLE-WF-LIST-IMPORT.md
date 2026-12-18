@@ -2,19 +2,19 @@
 id: "CLE-WF-LIST-IMPORT"
 title: "워크플로우 목록 — 내보내기 · 가져오기 형식"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-LIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-LIST"]
 area: "CLE-WF"
-content_hash: "5b9dc01c07306d5f49ac7be90c8bd902a6a6bc7e501acf3bea12f5894690ce0d"
+content_hash: "0f781ec200e87f583735a1a8d0d72048080d19c28104710f72211be6d4bfabf8"
 read_as: "approved_fallback"
-task: "CLE-T-2P8P1M"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "cac2dd0a5471a1f6ab10547b66e57dfb20115e11215488ae803a9ae0afafb918"
-etag: "sha256-19a64d802d72e67c84144c6bd608df3a726ff2aea10447171cf3d666a19b79d5"
+mirror_sha256: "157f5c642bd05c79b3cfd5c4b2ee6f34d094264a25c6f711c80ff1e8d5491efc"
+etag: "sha256-ef9e64e8d6e49120260b03f5f1aac7f4b088fd4e9c1a904c6749fa77e695e919"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ Swagger 응답 DTO(`ExportWorkflowDto`)는 `formatVersion` 필드를 선언하�
 2. 노드 레이블은 워크플로우 안에서 유일해야 한다. 겹치면 409 `DUPLICATE_NODE_LABEL` 이다.
 3. 노드 `config` 를 그 노드의 zod 스키마로 parse 해 `.default(...)` 기본값을 덮어 채운다(`applyConfigDefaults`). 캔버스에서 노드를 새로 만들 때와 같은 기본값이다. parse 에 실패하면(손으로 고친 JSON, 타입 불일치 등) 원래 설정을 그대로 보존한다. 사용자는 에디터에서 그 노드를 고칠 수 있다([Rationale](#rationale) 1번). 보존한 설정의 통합 참조도 5단계에서 비운다.
 4. AI 노드에 `llmConfigId` 가 없으면 워크스페이스 기본 모델 설정을 채운다.
-5. 노드 `config` 의 통합 참조 가운데 이 워크스페이스에 없는 통합(지워진 통합 · 다른 워크스페이스의 통합)이나 요청 사용자가 통합 소유자가 아닌 개인 통합을 가리키는 것을 비운다. 그래서 다른 워크스페이스에서 내보낸 파일이면 조직 통합을 포함해 그 워크스페이스의 통합 ID 는 모두 비워진다. 3단계에서 parse 에 실패해 보존한 설정도 같은 위치에서 비운다. 고르지 않은 자리(키 없음 · `null` · 빈 문자열)는 대상이 아니다. 고르지 않은 자리가 아닌데 문자열도 아닌 값은 없는 통합과 같이 비우고 표현식 값은 판정하지 않고 둔다. 어떤 값이 참조인지는 [데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다. 거부하지 않는다([통합 참조 비우기](#통합-참조-비우기)). 응답에 싣는 비운 노드의 `nodeId` 는 6단계에서 발급한 id 다.
+5. 노드 `config` 의 통합 참조 가운데 이 워크스페이스에 없는 통합(지워진 통합 · 다른 워크스페이스의 통합)이나 요청 사용자가 통합 소유자가 아닌 개인 통합을 가리키는 것을 비운다. 그래서 다른 워크스페이스에서 내보낸 파일이면 조직 통합을 포함해 그 워크스페이스의 통합 ID 는 모두 비워진다. 3단계에서 parse 에 실패해 보존한 설정도 같은 위치에서 비운다. 고르지 않은 자리(키 없음 · `null` · 빈 문자열)는 대상이 아니다. 고르지 않은 자리가 아닌데 문자열도 아닌 값은 없는 통합과 같이 비우고 표현식 값은 판정하지 않고 둔다. 어떤 값이 참조인지는 [데이터 모델 개요 — 노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 의 목록이 정한다. 거부하지 않는다([통합 참조 비우기](#통합-참조-비우기)). 응답에 싣는 비운 노드의 `nodeId` 는 6단계에서 발급한 id 다.
 6. 인덱스 참조(`containerIndex`·`toolOwnerIndex`·`sourceNodeIndex`·`targetNodeIndex`)를 새로 발급한 UUID 로 바꿔 저장한다.
 7. 워크플로우 `settings` 는 엄격한 중첩 DTO(`WorkflowSettingsDto`)로 검사한다. 지금 허용하는 키는 `maxConcurrentExecutions`(양의 정수, 워크플로우당 동시 실행 상한) 하나다. 모르는 키, 양수가 아닌 값, 정수가 아닌 값은 400 `VALIDATION_ERROR` 다. `maxConcurrentExecutions: null` 은 거부하지 않고 상한 해제로 받는다. 서버는 `null` 을 저장하지 않고 키를 지운다. 그래서 조회 응답에서 키가 빠지고 상한은 기본값 3 으로 돌아간다. 가져오기에서는 키를 두지 않은 것과 같고 PATCH 에서는 저장된 상한을 지운다. OpenAPI 는 이 키를 `nullable: true` 로 적는다. `UpdateWorkflowDto.settings`(PATCH)도 같은 규칙을 쓴다. 동시 실행 상한의 동작은 [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) 에 있다.
 
@@ -45,11 +45,11 @@ Swagger 응답 DTO(`ExportWorkflowDto`)는 `formatVersion` 필드를 선언하�
 
 ## 통합 참조 비우기
 
-가져오기와 복제는 노드 `config` 의 통합 참조에 같은 규칙을 각자 적용한다. 복제가 가져오기 경로를 거치지는 않는다.
+가져오기와 복제는 노드 `config` 의 통합 참조에 같은 규칙을 각자 적용한다. 복제가 가져오기 경로를 거치지는 않는다. 통합 참조의 자리는 [데이터 모델 개요 — 노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 의 목록이 정한다. 통합 id 자리 말고도 SOP 에이전트 노드의 서비스별 연결(`config.connections.<서비스>`)과 절차집 참조(`config.procedureBookId`)가 이 목록에 있다.
 
-- 요청 사용자가 새 워크플로우의 작성자이자 저장자다. 판정은 [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 쓴다. 그래서 조직 통합과 요청 사용자 자신의 개인 통합 참조만 남는다. 없는 통합, 다른 워크스페이스 통합, 남의 개인 통합 참조는 비운다. 고르지 않은 자리가 아닌데 문자열도 아닌 값도 없는 통합과 같이 비운다. 응답은 어느 경우로 비웠는지 구분하지 않는다.
-- 비우는 방법은 [데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 「통합 참조」 목록의 «비울 때» 를 따른다. 참조 값이 표현식이면 비우지 않는다.
-- 응답 `data.clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 로 알린다. `nodeId` 는 저장된 노드의 id 다(가져오기는 6단계에서 발급한 id). 비운 것이 없으면 빈 배열이다. 비운 이유는 싣지 않는다. 필드 표기와 규칙 전체는 [데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다.
+- 요청 사용자가 새 워크플로우의 작성자이자 저장자다. 판정은 [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 쓴다. 그래서 조직 통합과 요청 사용자 자신의 개인 통합 참조만 남는다. 없는 통합, 다른 워크스페이스 통합, 남의 개인 통합 참조는 비운다. 고르지 않은 자리가 아닌데 문자열도 아닌 값도 없는 통합과 같이 비운다. 응답은 어느 경우로 비웠는지 구분하지 않는다. 절차집 참조는 통합이 아니라서 이 워크스페이스의 절차집인지만 본다. 없는 절차집과 다른 워크스페이스의 절차집을 비운다.
+- 비우는 방법은 [데이터 모델 개요 — 노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 목록의 «비울 때» 를 따른다. 참조 값이 표현식이면 비우지 않는다.
+- 응답 `data.clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 로 알린다. `nodeId` 는 저장된 노드의 id 다(가져오기는 6단계에서 발급한 id). 비운 것이 없으면 빈 배열이다. 비운 이유는 싣지 않는다. 비운 절차집 참조도 이 배열로 알린다. 필드 표기와 규칙 전체는 [데이터 모델 개요 — 노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 가 정한다.
 - 화면은 `data.clearedIntegrationRefs` 가 비어 있지 않으면 성공 토스트와 함께 경고 토스트를 하나 더 띄운다. 경고에는 비운 노드의 레이블을 적고 에디터에서 통합을 다시 고르라고 안내한다. 목록 화면의 복제와 가져오기(헤더 `⤓ Import`)가 같은 경고를 띄운다.
 
 ## 구현 위치

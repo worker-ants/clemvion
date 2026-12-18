@@ -2,19 +2,19 @@
 id: "CLE-NODE-DBQUERY"
 title: "Database Query 노드"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-DBQ-001", "REQ-DBQ-002", "REQ-DBQ-003", "REQ-DBQ-004", "REQ-DBQ-005", "REQ-DBQ-006", "REQ-DBQ-007", "REQ-DBQ-008", "REQ-DBQ-009", "REQ-DBQ-010", "REQ-DBQ-011", "REQ-DBQ-012", "REQ-DBQ-013", "REQ-DBQ-014", "REQ-DBQ-015", "REQ-DBQ-016", "REQ-DBQ-017", "REQ-DBQ-018", "REQ-DBQ-019", "REQ-DBQ-020", "REQ-DBQ-021", "REQ-DBQ-022", "REQ-DBQ-023", "REQ-DBQ-024", "REQ-DBQ-025", "REQ-DBQ-026", "REQ-DBQ-027", "REQ-DBQ-028", "REQ-DBQ-029", "REQ-DBQ-030", "REQ-DBQ-031", "REQ-DBQ-032"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "0fad5e21032796275a508822f46281eb0e8c1a651b3b7fe86622c84e201aa7a8"
+content_hash: "57c047ed65e545f4726b28e3348eb625b839e789f04fa49f58d1c2585b786e1b"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-84KEYG"
 source_paths: ["spec/4-nodes/4-integration/2-database-query.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "afaeb96777b5fd81b1927f8c8acdc0a0b51116ac6c553e91572d729dbca2071b"
-etag: "sha256-a713ca6d1d947c01e102ecd81058bca39e2330c5b083701e6c390255f46c4d5e"
+mirror_sha256: "743b281700dd05381595fb4d937dbe52e67dadb2b114fd93ccf699d62ab66fd1"
+etag: "sha256-f04613db482e206e076aa1d86097bff70bc19725c3a93319b1feed3d56a8fc62"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/2-database-query.md`, `spec/4-nodes/_product-overview.md` (§7.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -46,13 +46,13 @@ Database Query 노드(`database_query`)는 외부 데이터베이스에 SQL 을 
 - REQ-DBQ-018 IF 사설망 차단 가드가 차단 판정이 아닌 오류를 던지면 THE SYSTEM SHALL `INTEGRATION_CALL_FAILED` 와 고정 문구 `The outbound address check failed.` 로 에러 포트에 내보내고 원문은 서버 경고 로그에만 남긴다.
 - REQ-DBQ-019 WHEN 실행에 들어올 때 `context.abortSignal` 이 이미 취소 상태면 THE SYSTEM SHALL 즉시 `AbortError` 를 던진다.
 - REQ-DBQ-020 WHEN 쿼리가 도는 중에 취소 신호가 오면 THE SYSTEM SHALL 별도 연결로 PostgreSQL `pg_cancel_backend` 나 MySQL `KILL QUERY` 를 보내 진행 중인 쿼리만 끊는다.
-- REQ-DBQ-021 WHEN 취소 때문에 드라이버 에러(PostgreSQL `57014`, MySQL `ER_QUERY_INTERRUPTED`)가 나면 THE SYSTEM SHALL 이를 `AbortError` 로 다시 던져 노드 실행이 `cancelled` 로 분류되게 한다.
+- REQ-DBQ-021 WHEN 취소 때문에 드라이버 에러(PostgreSQL `57014`, MySQL `ER_QUERY_INTERRUPTED`)가 나면 THE SYSTEM SHALL 이를 `AbortError` 로 다시 던져 엔진이 중단 이유대로 노드 실행을 `cancelled` 나 `failed` 로 기록하게 한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)).
 - REQ-DBQ-022 WHEN 쿼리가 실패하면 THE SYSTEM SHALL 드라이버 코드를 `DB_QUERY_FAILED`·`DB_CONNECTION_ERROR`·`DB_CONSTRAINT_VIOLATION`·`DB_PERMISSION_DENIED` 중 하나로 분류해 에러 포트에 내보낸다.
 - REQ-DBQ-023 WHEN 드라이버가 native 에러 코드를 주면 THE SYSTEM SHALL 그 값을 `output.error.details.driverCode` 에 담는다.
 - REQ-DBQ-024 WHEN 에러 메시지를 내보내거나 활동 로그에 남기면 THE SYSTEM SHALL 비밀번호·Bearer·긴 토큰 패턴을 가린다.
 - REQ-DBQ-025 WHEN dry-run 으로 실행되고 쿼리가 쓰기 작업이거나 쓰기 여부를 판정할 수 없으면 THE SYSTEM SHALL DB 에 연결하지 않고 mock 결과로 `success` 포트에 보낸다.
 - REQ-DBQ-026 WHEN dry-run 으로 실행되고 쿼리가 읽기 작업이면 THE SYSTEM SHALL 쿼리를 실제로 실행한다.
-- REQ-DBQ-027 WHEN 통합을 얻은 뒤 실행이 끝나면 THE SYSTEM SHALL 성공·실패와 관계없이 활동 로그를 1건 남긴다. 실행 취소로 끝난 호출은 활동 로그를 남기지 않고 `AbortError` 를 그대로 던져 노드가 `cancelled` 로 끝난다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). dry-run 재실행의 모의 출력은 활동 로그를 남기지 않는다([부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
+- REQ-DBQ-027 WHEN 통합을 얻은 뒤 실행이 끝나면 THE SYSTEM SHALL 성공·실패와 관계없이 활동 로그를 1건 남긴다. 중단(`AbortError`)으로 끝난 호출은 활동 로그를 남기지 않고 `AbortError` 를 그대로 던진다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). dry-run 재실행의 모의 출력은 활동 로그를 남기지 않는다([부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 - REQ-DBQ-028 WHEN 활동 로그를 남기면 THE SYSTEM SHALL `api_label` 을 NULL, `api_method` 를 SQL 동사, `api_path` 를 드라이버 토큰으로 채운다.
 - REQ-DBQ-029 IF 설정 형식이 잘못되면 THE SYSTEM SHALL 사전 검증 에러로 실행을 실패시킨다.
 - REQ-DBQ-030 WHEN 노드 실행의 풀이나 진행 중 쿼리를 끊는 일회성 연결이 데이터베이스에 새 연결을 맺으면 THE SYSTEM SHALL 연결할 때 푼 주소를 사설망 차단 대역표로 다시 판정하고 통과한 주소로만 연결한다.
@@ -93,13 +93,13 @@ Database Query 노드(`database_query`)는 외부 데이터베이스에 SQL 을 
 | 출력 | `success` | Success | data | false | 쿼리 실행 성공 |
 | 출력 | `error` | Error | error | false | 런타임 실패(구문 에러·연결 끊김·제약 위반·권한 부족 등). 노드 출력 규약 Principle 3.1 |
 
-동적 포트는 없다. 자격 증명 누락, `INVALID_PARAMETERS`, 통합 해소 실패를 포함한 모든 실행 중 실패가 `error` 포트로 간다. 실행 취소로 생긴 `AbortError` 는 예외다. 어느 포트로도 나가지 않고 노드가 `cancelled` 로 끝난다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)).
+동적 포트는 없다. 자격 증명 누락, `INVALID_PARAMETERS`, 통합 해소 실패를 포함한 모든 실행 중 실패가 `error` 포트로 간다. 상위 취소 신호로 생긴 `AbortError` 는 예외다. 어느 포트로도 나가지 않는다(REQ-DBQ-021).
 
 ## 실행 로직
 
 [통합 노드 공통](CLE-NODE-INT-COMMON.md)의 6단계 계약을 따른다. 노드 고유 동작은 다음과 같다.
 
-0. **취소 확인**: 실행에 들어올 때 `context.abortSignal?.aborted` 면 즉시 `AbortError`(`err.name='AbortError'`)를 던진다. `cancel-others-on-fail` 등으로 이미 취소된 뒤 dispatch 된 경우다. 진행 중 abort 가 오면 **별도 풀 연결**로 PostgreSQL `SELECT pg_cancel_backend(<pid>)` 나 MySQL `KILL QUERY <threadId>` 를 보내 진행 중인 쿼리만 끊는다(연결은 유지). 취소로 생긴 드라이버 에러(PostgreSQL `57014`, MySQL `ER_QUERY_INTERRUPTED`)는 catch 에서 `AbortError` 로 다시 던져 `cancelled` 로 분류되게 한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). best-effort 다. 취소 권한과 타이밍에 따라 실패해도 해는 없다. 정상 완료되면 리스너를 해제한다.
+0. **취소 확인**: 실행에 들어올 때 `context.abortSignal?.aborted` 면 즉시 `AbortError`(`err.name='AbortError'`)를 던진다. `cancel-others-on-fail` 등으로 이미 취소된 뒤 dispatch 된 경우다. 진행 중 abort 가 오면 **별도 풀 연결**로 PostgreSQL `SELECT pg_cancel_backend(<pid>)` 나 MySQL `KILL QUERY <threadId>` 를 보내 진행 중인 쿼리만 끊는다(연결은 유지). 취소로 생긴 드라이버 에러(PostgreSQL `57014`, MySQL `ER_QUERY_INTERRUPTED`)는 catch 에서 `AbortError` 로 다시 던진다(엔진의 기록은 REQ-DBQ-021). best-effort 다. 취소 권한과 타이밍에 따라 실패해도 해는 없다. 정상 완료되면 리스너를 해제한다.
 1. **드라이버 선택**: `Integration.credentials.driver` 가 `'mysql'` 이면 `mysql2/promise` 풀, 그 밖(기본 `'postgres'`)은 `pg` 풀을 쓴다.
 2. **풀 캐시**: integrationId 와 자격 증명 SHA-256 해시를 키로 풀을 재사용한다(`POOL_MAX_CONNECTIONS=5`, `POOL_IDLE_TIMEOUT_MS=30000`). 자격 증명이 바뀌면 옛 풀을 버리고 새 풀을 만든다. 여러 인스턴스 사이의 무효화는 아래 "풀 캐시 무효화" 에서 정한다.
 3. **파라미터 정규화**(`config.parameters`, 통합을 얻기 전):
@@ -119,11 +119,11 @@ Database Query 노드(`database_query`)는 외부 데이터베이스에 SQL 을 
    | `verify-full` | `ssl: { rejectUnauthorized: true }` | `ssl: { rejectUnauthorized: true }` |
 
    `require` 도 인증서 검증을 강제한다(MITM 방어). self-signed 인증서를 쓰려면 별도 `require-trust` 모드를 새로 도입해야 한다.
-8. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 `logUsage` 를 부른다(인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). 실행 취소로 끝난 호출도 남기지 않는다. catch 첫머리에서 `isAbortErrorLike` 로 `AbortError` 인지 보고, 맞으면 `logUsage` 를 부르지 않고 그대로 다시 던진다. 0단계에서 드라이버 에러를 바꾼 `AbortError` 도 같다. 엔진이 노드를 `cancelled` 로 기록한다. API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 데이터와 흐름 「호출 API 식별 채우기 규칙」](../CLE-INT/CLE-INT-DATA.md#호출-api-식별-채우기-규칙)).
+8. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 `logUsage` 를 부른다(인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). 중단(`AbortError`)으로 끝난 호출도 남기지 않는다. catch 첫머리에서 `isAbortErrorLike` 로 확인해 맞으면 `logUsage` 를 부르지 않고 다시 던진다. 0단계에서 드라이버 에러를 바꾼 `AbortError` 도 같다. 노드 실행 상태는 엔진이 정한다(REQ-DBQ-021). API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 데이터와 흐름 「호출 API 식별 채우기 규칙」](../CLE-INT/CLE-INT-DATA.md#호출-api-식별-채우기-규칙)).
    - `api_label` = NULL. 임의 SQL 을 부르므로 엔드포인트 카탈로그가 없다.
    - `api_method` = 평가된 SQL 의 첫 동사(`SELECT`·`INSERT`·`UPDATE`·`DELETE` 등). `queryType` 과 관계없이 앞 공백을 뺀 첫 영문 단어를 대문자로 쓴다. 첫 글자가 영문이 아니면(맨 앞 주석 포함) NULL 이다. 근거는 [엔티티 「채우기 규칙」 Rationale](../CLE-INT/CLE-INT-DATA-ENTITY.md#database-query-의-api_method-는-실행한-sql-의-첫-동사다).
    - `api_path` = 드라이버 토큰(`postgres`·`mysql`). SQL 본문 파싱을 피하고 개인정보가 드러나지 않게 한다. 드라이버가 늘면 토큰 목록을 넓힌다.
-9. **포트 라우팅**: 정상 종료는 `port: 'success'`, 그 밖의 모든 실패(쿼리 throw·자격 증명 누락·통합 해소 실패 등)는 `port: 'error'` 다. 실행 취소로 생긴 `AbortError` 는 포트로 보내지 않고 다시 던진다(8단계).
+9. **포트 라우팅**: 정상 종료는 `port: 'success'`, 그 밖의 모든 실패(쿼리 throw·자격 증명 누락·통합 해소 실패 등)는 `port: 'error'` 다. 중단으로 생긴 `AbortError` 는 포트로 보내지 않고 다시 던진다(8단계).
 
 ### 풀 캐시 무효화
 
@@ -193,11 +193,11 @@ Database Query 노드(`database_query`)는 외부 데이터베이스에 SQL 을 
 
 결정일: 2026-06-11
 
-refactor 04 m-4 에서 정했다. 단일 프로세스에서는 자격 증명이 바뀌면 다음 쿼리가 해시 불일치를 감지해 옛 풀을 교체하므로 충분하다. 여러 인스턴스로 배포하면 다른 인스턴스의 풀에 교체된 자격 증명의 유휴 연결이 `POOL_IDLE_TIMEOUT_MS`(30초) 또는 다음 쿼리까지 남는다. 침해 대응에서는 이 창이 MTTR 공백이다.
+단일 프로세스에서는 자격 증명이 바뀌면 다음 쿼리가 해시 불일치를 감지해 옛 풀을 교체하므로 충분하다. 여러 인스턴스로 배포하면 다른 인스턴스의 풀에 교체된 자격 증명의 유휴 연결이 `POOL_IDLE_TIMEOUT_MS`(30초) 또는 다음 쿼리까지 남는다. 침해 대응에서는 이 창이 MTTR 공백이다.
 
-채택안(옵션 A)은 `IntegrationsService` 가 자격 증명이 바뀐 통합 id 를 `integration:cache:invalidate` 로 publish 하고 모든 인스턴스가 즉시 풀을 버리는 방식이다(채널 정의는 [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md#자격-증명-캐시-무효화)). 교체 즉시 모든 인스턴스에서 옛 연결이 사라져 MTTR 이 가장 짧다. 방송은 즉시성 보강 층일 뿐이라 유실돼도 해시 비교가 정합성을 지킨다.
+채택안은 `IntegrationsService` 가 자격 증명이 바뀐 통합 id 를 `integration:cache:invalidate` 로 publish 하고 모든 인스턴스가 즉시 풀을 버리는 방식이다(채널 정의는 [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md#자격-증명-캐시-무효화)). 교체 즉시 모든 인스턴스에서 옛 연결이 사라져 MTTR 이 가장 짧다. 방송은 즉시성 보강 층일 뿐이라 유실돼도 해시 비교가 정합성을 지킨다.
 
-기각한 대안(옵션 B, `POOL_IDLE_TIMEOUT_MS` 낮추기): 시간 기반 완화일 뿐 즉시성이 없고, 낮출수록 연결 churn 이 늘어 풀 캐시의 존재 이유(연결 재사용)와 부딪힌다. 활성 사용 중인 연결은 유휴 타이머에 걸리지도 않는다.
+기각한 대안(`POOL_IDLE_TIMEOUT_MS` 낮추기): 시간 기반 완화일 뿐 즉시성이 없고, 낮출수록 연결 churn 이 늘어 풀 캐시의 존재 이유(연결 재사용)와 부딪힌다. 활성 사용 중인 연결은 유휴 타이머에 걸리지도 않는다.
 
 실행 엔진이 재개 신호를 Redis pub/sub 에서 BullMQ 영속 큐로 옮긴 결정([실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md) Rationale)과 이 채널은 부딪히지 않는다. 재개 신호는 유실되면 실행이 멈춰 내구성이 필요하고, 캐시 무효화는 유실돼도 해시 비교가 정합성을 지키는 best-effort 라 pub/sub 로 충분하다.
 
@@ -224,7 +224,7 @@ refactor 04 m-4 에서 정했다. 단일 프로세스에서는 자격 증명이 
 
 이전에는 이 노드만 실행 취소 때도 `failed` 활동 로그 1건을 남겼다. catch 가 취소 여부를 보기 전에 `logUsage` 를 불렀기 때문이다. HTTP Request · Cafe24 · MakeShop 노드는 취소된 호출을 남기지 않아 네 노드의 규칙이 달랐다. 취소로 끝난 호출은 끝난 호출이 아니므로 활동 로그를 남기지 않는다. 2026-11-19 에 catch 첫머리에서 취소를 먼저 가려 활동 로그 없이 다시 던지게 고쳤다(NERV Task `CLE-T-GZRYQ3` · `CLE-T-WMH3EK`). 활동 로그 `status` 에 `cancelled` 값은 새로 두지 않았다. 근거 전체는 [노드 취소 Rationale](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-취소로-끝난-호출은-활동-로그를-남기지-않는다)에 있다.
 
-- 요구사항 변경: REQ-DBQ-027 에 «실행 취소로 끝난 호출은 활동 로그를 남기지 않고 `AbortError` 를 그대로 던져 노드가 `cancelled` 로 끝난다» 를 더했다.
+- 요구사항 변경: REQ-DBQ-027 에 «실행 취소로 끝난 호출은 활동 로그를 남기지 않고 `AbortError` 를 그대로 던져 노드가 `cancelled` 로 끝난다» 를 더했다. 2026-12-18 에 서버 쪽 중단(`failed`)을 반영해 REQ-DBQ-021 · REQ-DBQ-027 의 «`cancelled` 로 끝난다» 를 고쳤다.
 
 ### dry-run 에서 판정할 수 없는 쿼리는 mock 으로 끝낸다
 
