@@ -8,12 +8,14 @@ import {
   isScalar,
   isSeq,
   LineCounter,
+  type Pair,
   parseDocument,
   type ParseOptions,
   type SchemaOptions,
   stringify,
   visit,
   type YAMLError,
+  type YAMLMap,
 } from 'yaml';
 import {
   AGENT_DEMO_ONLY_TOP_KEYS,
@@ -84,11 +86,15 @@ const CORE_SCHEMA_TAGS = new Set([
   'tag:yaml.org,2002:null',
 ]);
 
+/**
+ * 가져오기의 YAML 읽기 옵션. 한 맵 안의 같은 키(`uniqueKeys`)는 `parseProcedureBookYamlDocument` 가 따로 본다.
+ * yaml 의 판정은 키마다 앞 키를 모두 훑어서 키 3만 개짜리 맵 하나에 몇 초가 걸린다.
+ */
 const YAML_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
   version: '1.2',
   schema: 'core',
   merge: false,
-  uniqueKeys: true,
+  uniqueKeys: false,
   prettyErrors: false,
   customTags: [],
 };
@@ -189,12 +195,63 @@ function collectYamlProblems(
   return errors;
 }
 
+/**
+ * 한 맵 안에 같은 키가 있는지. yaml 의 `uniqueKeys` 판정과 같은 기준이다. 스칼라 키끼리 값이 `===` 로 같으면 같은 키이고
+ * 컬렉션 · 별칭 키는 어떤 키와도 같지 않다. `Set` 은 NaN 끼리 같다고 보지만 `===` 는 다르다고 보므로 NaN 키는 건너뛴다.
+ */
+function hasDuplicateKey(doc: Document.Parsed): boolean {
+  let found = false;
+  visit(doc, {
+    Map(_key, map) {
+      const seen = new Set<unknown>();
+      for (const pair of map.items) {
+        if (!isScalar(pair.key)) continue;
+        const value = pair.key.value;
+        if (typeof value === 'number' && Number.isNaN(value)) continue;
+        if (seen.has(value)) {
+          found = true;
+          return visit.BREAK;
+        }
+        seen.add(value);
+      }
+      return undefined;
+    },
+  });
+  return found;
+}
+
+/**
+ * YAML 문서 하나를 읽는다. 결과(에러 · 경고의 코드 · 위치 · 문구와 값)는 yaml 의 같은 키 판정을 켜고 읽은 결과와 같다.
+ * 판정을 끄고 읽은 뒤 같은 키가 있을 때만 판정을 켜고 다시 읽는다. 같은 키가 있는 파일은 가져오기가 거절하므로
+ * 다시 읽는 비용은 거절할 파일에만 든다.
+ *
+ * @internal 가져오기 안에서만 쓴다. 테스트가 판정을 켜고 읽은 결과와 견주려고 내보낸다.
+ */
+export function parseProcedureBookYamlDocument(content: string): {
+  doc: Document.Parsed;
+  lineCounter: LineCounter;
+} {
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(content, { ...YAML_OPTIONS, lineCounter });
+  if (!hasDuplicateKey(doc)) {
+    return { doc, lineCounter };
+  }
+  const strictLineCounter = new LineCounter();
+  return {
+    doc: parseDocument(content, {
+      ...YAML_OPTIONS,
+      uniqueKeys: true,
+      lineCounter: strictLineCounter,
+    }),
+    lineCounter: strictLineCounter,
+  };
+}
+
 function parseYamlFile(file: ProcedureBookYamlFile): {
   parsed?: ParsedYamlFile;
   errors: ProcedureBookDefinitionErrorItem[];
 } {
-  const lineCounter = new LineCounter();
-  const doc = parseDocument(file.content, { ...YAML_OPTIONS, lineCounter });
+  const { doc, lineCounter } = parseProcedureBookYamlDocument(file.content);
   const where = { name: file.name, lineCounter };
 
   const problems = collectYamlProblems(where, doc);
@@ -243,6 +300,30 @@ function parseYamlFile(file: ProcedureBookYamlFile): {
   };
 }
 
+/** 맵마다 키 문자열에서 그 키의 첫 쌍으로 가는 색인. 에러마다 맵을 처음부터 훑지 않게 한다. */
+const mapKeyIndexes = new WeakMap<
+  YAMLMap<unknown, unknown>,
+  Map<string, Pair<unknown, unknown>>
+>();
+
+/** 키를 문자열로 바꿔 `segment` 와 같은 첫 쌍. 스칼라가 아닌 키는 보지 않는다. */
+function findPair(
+  map: YAMLMap<unknown, unknown>,
+  segment: string | number,
+): Pair<unknown, unknown> | undefined {
+  let index = mapKeyIndexes.get(map);
+  if (index === undefined) {
+    index = new Map();
+    for (const item of map.items) {
+      if (!isScalar(item.key)) continue;
+      const key = String(item.key.value);
+      if (!index.has(key)) index.set(key, item);
+    }
+    mapKeyIndexes.set(map, index);
+  }
+  return index.get(String(segment));
+}
+
 /**
  * 파일 안에서 경로가 가리키는 자리의 시작 오프셋. 경로 끝까지 가지 못하면 닿은 가장 깊은 자리를 준다.
  * `atKey` 면 마지막 조각의 값이 아니라 키를 가리킨다.
@@ -261,10 +342,7 @@ function findOffset(
     const segment = path[index];
     const isLast = index === path.length - 1;
     if (isMap(node)) {
-      const pair = node.items.find(
-        (item) =>
-          isScalar(item.key) && String(item.key.value) === String(segment),
-      );
+      const pair = findPair(node, segment);
       if (pair === undefined) break;
       const keyStart = nodeStart(pair.key);
       if (isLast && atKey && keyStart !== undefined) return keyStart;
