@@ -2810,8 +2810,28 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
     expect(eventsOf(result, 'tool_call')[0].data).toMatchObject({
       ok: false,
       errorClass: 'unavailable',
+      code: 'UPSTREAM_DOWN',
+      sourceCode: 'HTTP_5XX',
     });
     expect(eventsOf(result, 'error')).toEqual([]);
+  });
+
+  it('tool_call 의 sourceCode 는 실행기가 준 실패에만 싣는다', async () => {
+    const failed = setup();
+    failed.ports.tools.handlers['orders.get'] = () =>
+      toolFail('not_found', 'SOP_TOOL_NOT_FOUND');
+    const ok = setup();
+
+    for (const env of [failed, ok]) {
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 조회해 주세요'),
+      );
+      const [call] = eventsOf(result, 'tool_call');
+      expect(call.data.ok).toBe(env === ok);
+      expect(call.data).not.toHaveProperty('sourceCode');
+    }
   });
 
   describe('고객이 말로 고른 방법(stated) 안전망', () => {

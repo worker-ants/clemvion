@@ -325,6 +325,23 @@ describe('sanitizeSopTraceData — 자격 증명 가림', () => {
     );
   });
 
+  it('도구 실패의 코드 이름은 그대로 두고 자격 증명 모양 값이 오면 가린다', () => {
+    const codes = {
+      code: 'SOP_TOOL_AUTH_FAILED',
+      sourceCode: 'INTEGRATION_NOT_CONNECTED',
+    };
+    expect(sanitizeSopTraceData({ ok: false, ...codes })).toEqual({
+      ok: false,
+      ...codes,
+    });
+
+    const leaked = sanitizeSopTraceData({
+      ok: false,
+      sourceCode: 'Bearer sk-live-abc123.DEF-456',
+    });
+    expect(JSON.stringify(leaked)).not.toContain('sk-live-abc123.DEF-456');
+  });
+
   it('가린 뒤에 자르므로 한도 경계에 걸친 JWT 도 남지 않는다', () => {
     const header = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
     const jwt = `${header}.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U`;

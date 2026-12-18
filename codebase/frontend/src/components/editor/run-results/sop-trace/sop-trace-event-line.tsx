@@ -219,20 +219,24 @@ function AcquireLine({ t, data }: { t: TFunction; data: Record<string, unknown> 
  * 분류 칩, 코드의 짧은 표기(분류 표기와 같으면 뺀다), 코드 원문을 보이고 한국어 화면이면 코드의 설명 문장
  * (`ERROR_KO`)을 한 줄 더 보인다. 영어 화면에는 설명 문장이 없다. 추적 이벤트에는 백엔드 영문 메시지가
  * 실리지 않아(CLE-SOP-EVAL-TRACE 「도구 호출」) 보일 원문이 없다.
+ * 도구 호출에는 분류의 근거가 된 실행 층 코드(`sourceCode`, 예: `HTTP_4XX`)가 있으면 코드 원문 뒤에 보인다.
  */
 function ToolFailure({
   t,
   errorClass,
   code,
+  sourceCode,
 }: {
   t: TFunction;
   errorClass: unknown;
   code: unknown;
+  sourceCode?: unknown;
 }) {
   const locale = useLocale();
   const cls = s(errorClass);
   const raw = s(code);
-  if (!cls && !raw) return null;
+  const source = s(sourceCode);
+  if (!cls && !raw && !source) return null;
   const classText = cls ? errorClassLabel(t, cls) : "";
   const codeText = raw ? toolCodeLabel(t, raw) : null;
   const message = raw ? translateBackendError(raw, undefined, locale, "") : "";
@@ -253,6 +257,15 @@ function ToolFailure({
           <span className={cn(muted, "font-mono text-[11px]")}>{raw}</span>
         </>
       ) : null}
+      {source ? (
+        <>
+          {" · "}
+          <span className={muted} data-testid="sop-trace-source-code">
+            {t("editor.sopTrace.sourceCode")}{" "}
+            <span className="font-mono text-[11px]">{source}</span>
+          </span>
+        </>
+      ) : null}
       {message ? (
         <span className={cn(muted, "block")} data-testid="sop-trace-error-message">
           {message}
@@ -271,7 +284,14 @@ function ToolCallLine({ t, data }: { t: TFunction; data: Record<string, unknown>
       {data.operation ? <span className={muted}> · {s(data.operation)}</span> : null}
       {" · "}
       <OkText t={t} ok={ok} />
-      {!ok ? <ToolFailure t={t} errorClass={data.errorClass} code={data.code} /> : null}
+      {!ok ? (
+        <ToolFailure
+          t={t}
+          errorClass={data.errorClass}
+          code={data.code}
+          sourceCode={data.sourceCode}
+        />
+      ) : null}
       {typeof data.durationMs === "number" && (
         <span className={muted}> · {t("editor.sopTrace.durationMs", { ms: data.durationMs })}</span>
       )}

@@ -73,6 +73,11 @@ const ROWS: Array<{ name: string; event: SopTraceEvent; expected: string[] }> = 
     event: event("tool_call", { contractId: "c24.get", ok: false, errorClass: "auth", code: "SOP_TOOL_SCOPE_MISSING" }),
     expected: ["도구 호출", "실패", "연결 · 설정 문제", "권한 범위 부족", "SOP_TOOL_SCOPE_MISSING", "연결에 이 도구가 쓰는 권한 범위가 없어요."],
   },
+  {
+    name: "tool_call 실패 (근거 코드)",
+    event: event("tool_call", { contractId: "c24.get", ok: false, errorClass: "auth", code: "SOP_TOOL_AUTH_FAILED", sourceCode: "INTEGRATION_NOT_CONNECTED", durationMs: 12 }),
+    expected: ["도구 호출", "실패", "SOP_TOOL_AUTH_FAILED · 원인 INTEGRATION_NOT_CONNECTED", "12ms"],
+  },
   { name: "알 수 없는 type", event: event("brand_new", { x: 1 }), expected: ["brand_new"] },
 ];
 
@@ -131,6 +136,25 @@ describe("EventLine", () => {
     );
     expect(container.textContent).toContain("SOP_TOOL_BRAND_NEW");
     expect(container.querySelector('[data-testid="sop-trace-error-message"]')).toBeNull();
+  });
+
+  it.each([
+    ["근거 코드가 없는 실패", { ok: false, errorClass: "not_found", code: "SOP_TOOL_NOT_FOUND" }],
+    ["근거 코드가 빈 문자열인 실패", { ok: false, errorClass: "auth", code: "SOP_TOOL_AUTH_FAILED", sourceCode: "" }],
+    ["성공한 호출", { ok: true, sourceCode: "HTTP_4XX" }],
+  ])("%s에는 원인을 보이지 않는다", (_name, data) => {
+    const { container } = render(<EventLine t={t} event={event("tool_call", { contractId: "c", ...data })} />);
+    expect(container.querySelector('[data-testid="sop-trace-source-code"]')).toBeNull();
+    expect(container.textContent).not.toContain("원인");
+  });
+
+  it("영어 화면에는 근거 코드의 표기를 영어로 보인다", () => {
+    useLocaleStore.setState({ locale: "en" });
+    const en: TFunction = (key, params) => translate("en", key, params);
+    const { container } = render(
+      <EventLine t={en} event={event("tool_call", { contractId: "c", ok: false, errorClass: "rejected", code: "SOP_TOOL_REJECTED", sourceCode: "HTTP_4XX" })} />,
+    );
+    expect(container.querySelector('[data-testid="sop-trace-source-code"]')?.textContent).toBe("Cause HTTP_4XX");
   });
 
   it("분류만 있고 코드가 없으면 분류 표기만 보인다", () => {
