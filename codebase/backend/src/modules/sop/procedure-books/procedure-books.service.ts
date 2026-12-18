@@ -12,7 +12,6 @@ import { ModelConfigService } from '../../model-config/model-config.service';
 import { User } from '../../users/entities/user.entity';
 import {
   createEmptyProcedureBookDefinition,
-  importProcedureBookYaml,
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_IN_USE,
   type ProcedureBookDefinition,
@@ -48,6 +47,7 @@ import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { findProcedureBookUserNames } from './procedure-book-user-names';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
+import { ProcedureBookYamlImporter } from './procedure-book-yaml-importer';
 
 /** 초안 저장 UPDATE 가 바꾸는 열. `draftRevision` 은 SQL 식(`draft_revision + 1`)으로만 올린다. */
 interface DraftUpdateSet {
@@ -102,39 +102,6 @@ function assertExpectedRevision(
   }
 }
 
-/** YAML 파일들을 가져와 정규형 정의를 만든다. 읽지 못하거나 구조가 틀리면 400 이다. */
-function importDefinitionOrThrow(
-  files: readonly ProcedureBookYamlFile[],
-): ProcedureBookDefinition {
-  const imported = importProcedureBookYaml(files);
-  if (!imported.ok) throw definitionInvalid(imported.errors);
-  return imported.definition;
-}
-
-/**
- * 만들기 요청의 첫 초안과 `template_key`. 템플릿 · YAML 파일 · 빈 정의 순으로 본다.
- * 템플릿 키가 없으면 404, YAML 을 읽지 못하면 400 이다.
- */
-function initialDraft(dto: CreateProcedureBookDto): {
-  draft: ProcedureBookDefinition;
-  templateKey: string | null;
-} {
-  if (dto.templateKey !== undefined) {
-    const template = findProcedureBookTemplate(dto.templateKey);
-    if (!template) {
-      throw new NotFoundException({
-        code: 'RESOURCE_NOT_FOUND',
-        message: 'Procedure book template not found',
-      });
-    }
-    return { draft: template.definition, templateKey: template.key };
-  }
-  if (dto.files !== undefined) {
-    return { draft: importDefinitionOrThrow(dto.files), templateKey: null };
-  }
-  return { draft: createEmptyProcedureBookDefinition(), templateKey: null };
-}
-
 /**
  * 초안 전체를 바꾸는 열. 읽어서 더하지 않고 SQL 식으로 revision 을 올린다. 조건(`draft_revision = expected`)과 한 문장이라
  * 동시 저장에도 한 번씩만 오른다.
@@ -180,6 +147,7 @@ export class ProcedureBooksService {
     private readonly versionsService: ProcedureBookVersionsService,
     private readonly modelConfigService: ModelConfigService,
     private readonly checker: ProcedureBookChecker,
+    private readonly yamlImporter: ProcedureBookYamlImporter,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -239,7 +207,7 @@ export class ProcedureBooksService {
     userId: string,
     dto: CreateProcedureBookDto,
   ): Promise<ProcedureBookDetailDto> {
-    const { draft, templateKey } = initialDraft(dto);
+    const { draft, templateKey } = await this.initialDraft(dto);
     const entity = this.bookRepository.create({
       workspaceId,
       name: dto.name,
@@ -291,7 +259,7 @@ export class ProcedureBooksService {
     userId: string,
     dto: ImportProcedureBookDto,
   ): Promise<ProcedureBookSaveResultDto> {
-    const definition = importDefinitionOrThrow(dto.files);
+    const definition = await this.importDefinitionOrThrow(dto.files);
     return this.writeDraft(
       id,
       workspaceId,
@@ -366,6 +334,45 @@ export class ProcedureBooksService {
       }
       await manager.delete(ProcedureBook, { id, workspaceId });
     });
+  }
+
+  /**
+   * YAML 파일들을 가져와 정규형 정의를 만든다. 읽지 못하거나 구조가 틀리면 400 이다.
+   * 가져오기는 워커 스레드에서 돈다(`ProcedureBookYamlImporter`).
+   */
+  private async importDefinitionOrThrow(
+    files: readonly ProcedureBookYamlFile[],
+  ): Promise<ProcedureBookDefinition> {
+    const imported = await this.yamlImporter.import(files);
+    if (!imported.ok) throw definitionInvalid(imported.errors);
+    return imported.definition;
+  }
+
+  /**
+   * 만들기 요청의 첫 초안과 `template_key`. 템플릿 · YAML 파일 · 빈 정의 순으로 본다.
+   * 템플릿 키가 없으면 404, YAML 을 읽지 못하면 400 이다.
+   */
+  private async initialDraft(dto: CreateProcedureBookDto): Promise<{
+    draft: ProcedureBookDefinition;
+    templateKey: string | null;
+  }> {
+    if (dto.templateKey !== undefined) {
+      const template = findProcedureBookTemplate(dto.templateKey);
+      if (!template) {
+        throw new NotFoundException({
+          code: 'RESOURCE_NOT_FOUND',
+          message: 'Procedure book template not found',
+        });
+      }
+      return { draft: template.definition, templateKey: template.key };
+    }
+    if (dto.files !== undefined) {
+      return {
+        draft: await this.importDefinitionOrThrow(dto.files),
+        templateKey: null,
+      };
+    }
+    return { draft: createEmptyProcedureBookDefinition(), templateKey: null };
   }
 
   /**

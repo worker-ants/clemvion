@@ -22,6 +22,7 @@ import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
+import { ProcedureBookYamlImporter } from './procedure-book-yaml-importer';
 import { ProcedureBooksService } from './procedure-books.service';
 
 const WS = '00000000-0000-4000-8000-000000000001';
@@ -98,8 +99,14 @@ describe('ProcedureBooksService', () => {
   let lockedBookQb: ReturnType<typeof queryBuilderMock>;
   let usageQb: ReturnType<typeof queryBuilderMock>;
   let dataSource: { transaction: jest.Mock };
+  let yamlImporter: { import: jest.Mock };
 
   beforeEach(async () => {
+    yamlImporter = {
+      import: jest.fn(async (files: Array<{ name: string; content: string }>) =>
+        importProcedureBookYaml(files),
+      ),
+    };
     bookRepo = {
       findOne: jest.fn(),
       create: jest.fn((partial: Partial<ProcedureBook>) => ({ ...partial })),
@@ -152,6 +159,11 @@ describe('ProcedureBooksService', () => {
         { provide: getRepositoryToken(Node), useValue: nodeRepo },
         { provide: ModelConfigService, useValue: modelConfigService },
         { provide: getDataSourceToken(), useValue: dataSource },
+        // 워커 스레드 대신 같은 스레드에서 가져온다. 워커 경로는 procedure-book-yaml-importer.spec.ts 가 본다.
+        {
+          provide: ProcedureBookYamlImporter,
+          useValue: yamlImporter,
+        },
       ],
     }).compile();
     service = module.get(ProcedureBooksService);
@@ -785,6 +797,21 @@ describe('ProcedureBooksService', () => {
       expect(details.errors[0]).toMatchObject({ file: 'broken.yaml' });
       expect(bookRepo.save).not.toHaveBeenCalled();
     });
+
+    it('파일은 ProcedureBookYamlImporter 가 가져온다', async () => {
+      await service.create(WS, USER, {
+        name: 'CS',
+        files: [duplicateGuideFile],
+      });
+
+      expect(yamlImporter.import).toHaveBeenCalledWith([duplicateGuideFile]);
+    });
+
+    it('템플릿이나 빈 정의로 만들면 가져오기를 부르지 않는다', async () => {
+      await service.create(WS, USER, { name: 'CS' });
+
+      expect(yamlImporter.import).not.toHaveBeenCalled();
+    });
   });
 
   describe('importYaml — 가져오기 (REQ-SOPBOOK-005 · 006 · 007)', () => {
@@ -875,6 +902,45 @@ describe('ProcedureBooksService', () => {
 
       expect(error).toBeInstanceOf(NotFoundException);
       expect(exceptionBody(error).code).toBe('RESOURCE_NOT_FOUND');
+    });
+
+    it('파일은 ProcedureBookYamlImporter 가 가져오고 그 결과로 초안을 바꾼다', async () => {
+      const definition = importedDefinition([duplicateGuideFile]);
+      yamlImporter.import.mockResolvedValueOnce({
+        ok: true,
+        definition,
+        format: 'clemvion',
+      });
+      const updateQb = queryBuilderMock({
+        execute: { raw: [{ id: BOOK }], affected: 1 },
+      });
+      bookRepo.createQueryBuilder.mockReturnValue(updateQb);
+      bookRepo.findOne.mockResolvedValue(
+        makeBook({ draftRevision: 2, draft: definition }),
+      );
+
+      await service.importYaml(BOOK, WS, USER, {
+        files: [brokenFile],
+        expectedRevision: 1,
+      });
+
+      expect(yamlImporter.import).toHaveBeenCalledWith([brokenFile]);
+      expect(setCallOf(updateQb)).toMatchObject({ draft: definition });
+    });
+
+    it('가져오기가 실패하면 그 에러를 그대로 던지고 DB 를 건드리지 않는다', async () => {
+      const failure = new Error('procedure book import worker exited');
+      yamlImporter.import.mockRejectedValueOnce(failure);
+
+      const error = await service
+        .importYaml(BOOK, WS, USER, {
+          files: [duplicateGuideFile],
+          expectedRevision: 1,
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).toBe(failure);
+      expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 

@@ -12,6 +12,7 @@ import { ProcedureBookPortFactory } from './procedure-book-port';
 import { ProcedureBookTemplatesController } from './procedure-book-templates.controller';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
+import { ProcedureBookYamlImporter } from './procedure-book-yaml-importer';
 import { ProcedureBooksController } from './procedure-books.controller';
 import { ProcedureBooksService } from './procedure-books.service';
 
@@ -30,6 +31,7 @@ import { ProcedureBooksService } from './procedure-books.service';
     ProcedureBookChecker,
     ProcedureBookApprovalService,
     ProcedureBookPortFactory,
+    ProcedureBookYamlImporter,
   ],
   exports: [ProcedureBooksService, ProcedureBookPortFactory],
 })
