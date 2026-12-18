@@ -17,6 +17,7 @@ import {
 import { ResultDetail } from "../result-detail";
 import { useExecutionEvents } from "@/lib/websocket/use-execution-events";
 import { useExecutionStore } from "@/lib/stores/execution-store";
+import { parseHistoryMessages } from "@/lib/conversation/conversation-utils";
 
 const { wsClient } = vi.hoisted(() => ({
   wsClient: {
@@ -95,7 +96,11 @@ function seedConversation() {
 }
 
 /** 대화 노드의 error 포트 출력(`NodeHandlerOutput`). 세 노드 모두 `output.result` 와 `output.error` 를 싣는다. */
-function errorPortOutput(nodeType: string, retryable: boolean) {
+function errorPortOutput(
+  nodeType: string,
+  retryable: boolean,
+  retryAfterSec?: number,
+) {
   return {
     config: CONFIG_ECHO[nodeType],
     output: {
@@ -111,7 +116,10 @@ function errorPortOutput(nodeType: string, retryable: boolean) {
       error: {
         code: retryable ? "LLM_CALL_FAILED" : "LLM_AUTH_FAILED",
         message: ERROR_MESSAGE,
-        details: { retryable },
+        details:
+          retryAfterSec === undefined
+            ? { retryable }
+            : { retryable, retryAfterSec },
       },
     },
     meta: { interactionType: "ai_conversation" },
@@ -125,6 +133,7 @@ function dispatchNodeEnd(
   event: "failed" | "completed",
   nodeType: string,
   retryable: boolean,
+  retryAfterSec?: number,
 ) {
   renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
   const handler = (wsClient.on as Mock).mock.calls.find(
@@ -138,7 +147,7 @@ function dispatchNodeEnd(
       nodeLabel: "Conversation Node",
       nodeExecutionId: NODE_EXECUTION_ID,
       error: ERROR_MESSAGE,
-      output: errorPortOutput(nodeType, retryable),
+      output: errorPortOutput(nodeType, retryable, retryAfterSec),
     });
   });
 }
@@ -212,4 +221,75 @@ describe("대화 노드 에러 종료의 에러 줄과 [다시 시도] (CLE-EXEC
       nodeExecutionId: NODE_EXECUTION_ID,
     });
   });
+});
+
+describe("에러 줄 상세의 재시도 대기 문구 (CLE-EXEC-PREVIEW-RENDER 「[다시 시도] 버튼 조건」)", () => {
+  const RETRY_AFTER_SEC = 30;
+  const RETRY_AFTER_TEXT = "30초 후 재시도 가능";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    wsClient.isConnected.mockReturnValue(true);
+    wsClient.waitForConnect.mockResolvedValue(undefined);
+    useExecutionStore.getState().reset();
+    useExecutionStore.getState().startExecution("exec-1");
+    seedConversation();
+  });
+
+  /** 대화 목록에서 `system_error` 항목을 고른 채로 결과 상세를 그린다. 상세 패널이 열린다. */
+  function renderSelectedSystemError(source: "live" | "history") {
+    const state = useExecutionStore.getState();
+    const result = state.nodeResults.find((r) => r.nodeId === NODE_ID);
+    expect(result).toBeDefined();
+    // 실시간은 store 대화를, 내역은 출력 재구성을 쓴다. 결과 상세는 store 에 그 노드의 `system_error` 가
+    // 없으면 내역 재구성으로 그린다.
+    const conversationMessages = source === "live" ? state.conversationMessages : [];
+    const items =
+      source === "live"
+        ? conversationMessages
+        : parseHistoryMessages(result?.outputData);
+    const index = items.findIndex((m) => m.type === "system_error");
+    expect(index).toBeGreaterThanOrEqual(0);
+    render(
+      <ResultDetail
+        result={result ?? null}
+        {...defaultProps}
+        conversationMessages={conversationMessages}
+        selectedConversationItemIndex={index}
+      />,
+    );
+  }
+
+  it.each(["ai_agent", "sop_agent"])(
+    "%s 실시간 항목: 상세에 재시도 대기 문구가 보인다",
+    (nodeType) => {
+      dispatchNodeEnd("failed", nodeType, true, RETRY_AFTER_SEC);
+      renderSelectedSystemError("live");
+
+      expect(screen.getByText(ERROR_MESSAGE)).toBeDefined();
+      expect(screen.getByText(RETRY_AFTER_TEXT)).toBeDefined();
+    },
+  );
+
+  it.each(["failed", "completed"] as const)(
+    "information_extractor 실시간 항목(node.%s): retryable 이어도 상세에 재시도 대기 문구가 없다",
+    (event) => {
+      dispatchNodeEnd(event, "information_extractor", true, RETRY_AFTER_SEC);
+      renderSelectedSystemError("live");
+
+      expect(screen.getByText(ERROR_MESSAGE)).toBeDefined();
+      expect(screen.queryByText(RETRY_AFTER_TEXT)).toBeNull();
+    },
+  );
+
+  it.each(["ai_agent", "sop_agent", "information_extractor"])(
+    "%s 내역 항목: 상세에 재시도 대기 문구가 없다",
+    (nodeType) => {
+      dispatchNodeEnd("failed", nodeType, true, RETRY_AFTER_SEC);
+      renderSelectedSystemError("history");
+
+      expect(screen.getByText(ERROR_MESSAGE)).toBeDefined();
+      expect(screen.queryByText(RETRY_AFTER_TEXT)).toBeNull();
+    },
+  );
 });
