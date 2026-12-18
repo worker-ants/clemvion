@@ -1,0 +1,97 @@
+---
+id: "CLE-API-ERRCODES-SOP"
+title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
+type: "convention"
+version: 1
+status: "approved"
+requirements: []
+basis_superseded: false
+parent: "CLE-API-ERRCODES"
+ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
+area: "CLE-API"
+content_hash: "e07500d26505fd31f6fb2cf7e0c7f2ae2cf56ab9be092617761e588653d61310"
+read_as: "approved_fallback"
+task: "CLE-T-60X6AS"
+source_paths: []
+mirror_sha256: "cd4c2ddc612d20edc7ef49b1ab1cffe22763831b37f18aaf2d4afd27b0664c81"
+etag: "sha256-69c4713621bb8748a1296a06c5f56c0d2f5de2435ad5d4707f12bef7d6e6bdb8"
+---
+## 개요
+
+이 문서는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 하위 문서로 카탈로그 가운데 [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 영역의 절차집 HTTP API 코드(§6.26)와 SOP 도구 실행기 코드(§6.27)를 정한다. 절 번호(§)와 「규칙 n」 은 부모 문서의 번호를 그대로 쓴다. 이 문서가 소유한 요구사항 줄은 없다.
+
+SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
+
+| 접두 | 나가는 곳 | 등재한 절 |
+| --- | --- | --- |
+| `PROCEDURE_BOOK_*` | 절차집 HTTP API 에러 응답의 `error.code` | §6.26 |
+| `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call` | §6.27 |
+| 그 밖의 `SOP_*` | SOP 에이전트 노드의 `output.error.code`(error 포트) | [워크플로우 실행](CLE-API-ERRCODES-EXEC.md) §6.6 |
+
+## 6.26 SOP 에이전트 · 절차집
+
+절차집 HTTP API 가 내는 코드다. 조건과 `details` 의 정본은 행마다 링크한 정의 문서다. SOP 에이전트 노드의 error 포트 코드 4개(`SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED`)는 §6.6 표에 있다.
+
+| 코드 | HTTP | 설명 | 정의 문서 |
+| --- | --- | --- | --- |
+| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 절차집 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않음. `details.errors` 에 틀린 위치 목록 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 초안 revision 과 다름. `details.currentRevision` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_IN_USE` | 409 | 워크플로우의 SOP 에이전트 노드가 참조하는 절차집이라 지우지 못함. `details.usages` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패하거나 쓸 수 없는 벡터가 옴. 승인 버전은 만들지 않음. 기본 임베딩 설정이 없으면 이 코드가 아니라 404 `MODEL_CONFIG_NOT_FOUND`(§6.4) | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+
+## 6.27 SOP 도구 실행기
+
+SOP 도구 실행기가 도구 호출 결과로 돌려주는 코드다. HTTP 응답과 `output.error.code` 로는 나가지 않는다. 도구 호출이 실패해도 노드는 error 포트로 가지 않기 때문이다. 코드는 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 남는다([SOP 에이전트 노드 — 실행 「도구 실행기 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
+
+- 이 절의 표는 HTTP 열 대신 `분류` 열을 둔다. 분류는 실행기 결과의 `errorClass` 다. 턴 처리는 코드가 아니라 분류를 보고 반응을 고른다.
+- 코드 · 분류 · 나는 때의 정본은 [SOP 도구 실행기 — 역할 · 소유권 · 오류 분류 「실행기 코드」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 다. 이 표는 그 표의 코드와 분류를 그대로 등재한다.
+- 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값은 넣지 않는다.
+- `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패와 `not_found` 에는 없다.
+- `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` 는 이름과 맡는 범위가 달라 §3 예외 등록부에도 있다. `SOP_TOOL_AUTH_FAILED` 의 원인은 `sourceCode` 로 가른다.
+
+| 코드 | 분류 | 설명 | 정의 문서 |
+| --- | --- | --- | --- |
+| `SOP_TOOL_NOT_FOUND` | `not_found` | 404, 소유자 불일치, principal 없음, 사전 조회의 `not_found` | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 검색 인자 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_ALREADY_APPLIED` | `rejected` | Cafe24 클레임 생성 전 상태 확인에서 대상 품목이 이미 접수됨([클레임 상태 확인](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH`. 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_SCOPE_MISSING` | `auth` | Cafe24 권한 범위 부족(1단계 범위). 연결 얻기에서 실행 층 `scopeStatus` 가 `missing` | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_ROLE_DENIED` | `auth` | 역할이 겹치지 않음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` | `auth` | Cafe24 바인딩의 소유자 확인 · `$principal.userId` 에서 principal 출처가 없거나 연결의 쇼핑몰과 다름, 연결 맵의 `mallId` 가 없음([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_CONTRACT_NOT_FOUND` | `auth` | 승인 버전이나 계약이 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_NO_CONNECTION` | `auth` | 서비스 유형의 연결이 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기 포함), 없는 operation | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_CALL_INVALID` | `auth` | 쓰기 계약에 실행 키가 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_TIMEOUT` | `unavailable` | 시한. 요청을 보낸 쓰기 주 호출은 빼고 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_TARGET_BUSY` | `unavailable` | 대상 잠금 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_LEDGER_UNAVAILABLE` | `unavailable` | 호출 기록을 쓰지 못함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드 없이 끝난 쓰기(보낸 뒤 시한 포함) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_ALREADY_STARTED` | `unknown_outcome` | 같은 실행 키의 기록이 시작됨이나 결과 모름 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 의 JSON 아닌 응답 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+
+## Rationale
+
+### SOP 도구 실행기 코드를 카탈로그 표에 올렸다
+
+결정일: 2026-12-18
+
+NERV Task `CLE-T-60X6AS` 다. v52 까지 부모 문서 §6.26 은 `SOP_TOOL_*` 를 표 아래 「아직 발행하지 않은 목록」 으로 적었다. 그런데 실행기는 SOP 에이전트 노드에 붙어 있고 실패한 호출의 코드를 처리 넘김 출력 `detail` 과 추적 이벤트에 이미 싣는다. 그래서 표에 올렸다.
+
+- **규칙 8 을 따랐다.** 발행하는 코드는 모두 카탈로그에 올린다. 적용 범위는 프로젝트의 에러 코드 문자열 전체이고 HTTP 응답과 `output.error.code` 로 좁히지 않는다. 처리를 이어 받는 담당자는 이 값을 보고 무엇을 고칠지 정하므로(규칙 4) 제품 전체 목록에서 찾을 수 있어야 한다.
+- **다른 곳으로 나가는 코드를 올린 선례가 있다.** §6.23 의 `INVALID_TOOL_ARGUMENTS` 는 LLM 의 `tool_result.error`, §6.25 는 SSE `error` 이벤트, §3 의 `HTTP_{status}` 는 통합 활동 로그로 나간다.
+- **§6.26 과 절을 나눴다.** §6.26 은 HTTP 응답 코드라 열이 다르다. 한 절에 두면 「발행할 때 표로 옮긴다」 같은 문장이 두 표면에 함께 걸려 읽힌다. 그러면 처리 넘김 값을 error 포트 코드로 쓰지 않는다는 결정([SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드는-error-포트-코드로-쓰지-않는다))과 어긋나 보인다.
+- **표는 정본을 옮긴다.** 코드 · 분류 · 나는 때는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 가 정하고 이 절은 등재만 한다. 백엔드 테스트(`sop-tool-codes.spec.ts`)가 코드 표, 정본 표, 이 절의 표를 견준다.
+- 기각: 카탈로그에 올리지 않고 정본 표만 두는 안. 규칙 8 에 처리 넘김 값의 예외를 새로 만들어야 하고 제품 전체 목록이라는 카탈로그의 선언과 어긋난다.
+- 기각: §6.22 통합 노드 절에 표면으로 더하는 안. §6.22 는 통합 노드의 `output.error.code` 다. 실행기 코드는 나가는 곳과 받는 쪽이 다르다. 통합 실행 층 코드를 분류로 다시 묶은 값이라 원래 코드는 `sourceCode` 로 따로 실린다.
+- 기각: 표 아래 목록으로 그대로 두는 안. 규칙 9 단서는 아직 발행하지 않은 코드의 자리이고 이 코드는 이미 나간다.
+
+### SOP 에이전트 영역의 두 절을 이 하위 문서로 옮겼다
+
+결정일: 2026-12-18
+
+부모 문서는 본문이 20,000자 한도에 붙어 있어 §6.27 표를 더할 자리가 없었다. 다른 영역처럼 카탈로그 표를 하위 문서로 옮기고 부모 문서에는 규칙과 공통 결정만 남겼다. 절 번호는 부모 문서의 번호를 그대로 쓴다. §6.26 을 절 앵커로 가리키는 문서가 없어 부모 문서에 제목을 남기지 않았다.
