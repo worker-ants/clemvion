@@ -2213,7 +2213,7 @@ describe("useExecutionEvents", () => {
         .nodeResults.find((r) => r.nodeId === "http-1");
       expect(result?.status).toBe("failed");
       expect(result?.outputData).toEqual(httpOutput);
-      // 비AI 노드는 conversation thread 를 건드리지 않는다 (isMultiTurnAiContext).
+      // 비AI 노드는 conversation thread 를 건드리지 않는다 (isMultiTurnConversationContext).
       expect(
         useExecutionStore
           .getState()
@@ -2255,6 +2255,120 @@ describe("useExecutionEvents", () => {
         const items = useExecutionStore.getState().conversationMessages;
         expect(items).toHaveLength(3);
         expect(items.every((i) => i.type !== "system_error")).toBe(true);
+      },
+    );
+
+    // 정보 추출기 단일 턴도 같은 이유로 붙이지 않는다. 설정 에코의 `mode` 가 `single_turn` 이다.
+    it.each(["failed", "completed"] as const)(
+      "node.%s for a single-turn information_extractor error does NOT append system_error",
+      (event) => {
+        useExecutionStore.getState().startExecution("exec-1");
+        seedConversation();
+        const handlers = bindNodeHandlers();
+
+        handlers[event]?.({
+          nodeId: "extractor-2",
+          nodeType: "information_extractor",
+          nodeLabel: "Order Extractor",
+          nodeExecutionId: "55555555-5555-4555-8555-555555555555",
+          error: "503 Service Unavailable",
+          output: {
+            config: { mode: "single_turn", model: "gpt-4o" },
+            output: {
+              error: {
+                code: "LLM_CALL_FAILED",
+                message: "503 Service Unavailable",
+                details: { retryable: true },
+              },
+            },
+            meta: {},
+            port: "error",
+            status: "ended",
+          },
+        });
+
+        const items = useExecutionStore.getState().conversationMessages;
+        expect(items).toHaveLength(3);
+        expect(items.every((i) => i.type !== "system_error")).toBe(true);
+      },
+    );
+
+    // CLE-EXEC-RUN-DRAWER 「멀티턴 에러 종료」: 대화 노드 세 종류(AI 에이전트 멀티턴 · 정보 추출기 멀티턴 ·
+    // SOP 에이전트)는 에러로 끝나면 이벤트 종류와 상관없이 대화에 에러 줄을 붙인다. 정보 추출기의 재개 턴 LLM
+    // 실패는 error 포트 출력을 정상 턴 결과로 내서 `node.completed` 로 오고, SOP 에이전트의 재개 턴 실패는
+    // `node.failed` 로 온다. `[다시 시도]` 는 `execution.retry_last_turn` 을 받는 노드(AI 에이전트 · SOP
+    // 에이전트)에만 뜬다. 그래서 그 두 노드의 항목에만 재시도 명령의 키(`nodeExecutionId`)를 싣는다.
+    // 키가 없는 정보 추출기 항목은 REQ-CONVPV-047 에 따라 버튼이 숨는다.
+    describe.each([
+      {
+        nodeType: "ai_agent",
+        config: { mode: "multi_turn", model: "gpt-4o" },
+        acceptsRetry: true,
+      },
+      {
+        nodeType: "sop_agent",
+        // SOP 에이전트의 설정 에코에는 `mode` 가 없다(`buildConfigEcho`).
+        config: { procedureBookId: "book-1", model: "gpt-4o" },
+        acceptsRetry: true,
+      },
+      {
+        nodeType: "information_extractor",
+        config: { mode: "multi_turn", model: "gpt-4o" },
+        acceptsRetry: false,
+      },
+    ] as const)(
+      "multi-turn error end of $nodeType",
+      ({ nodeType, config, acceptsRetry }) => {
+        const nodeExecutionId = "44444444-4444-4444-8444-444444444444";
+
+        it.each(["failed", "completed"] as const)(
+          "node.%s appends the error line, retry key only if the node takes retry_last_turn",
+          (event) => {
+            useExecutionStore.getState().startExecution("exec-1");
+            seedConversation();
+            const handlers = bindNodeHandlers();
+
+            handlers[event]?.({
+              nodeId: "conv-1",
+              nodeType,
+              nodeLabel: "Conversation Node",
+              nodeExecutionId,
+              error: "Request timed out.",
+              output: {
+                config,
+                output: {
+                  result: { messages: [], turnCount: 2, endReason: "error" },
+                  error: {
+                    code: "LLM_CALL_FAILED",
+                    message: "Request timed out.",
+                    details: { retryable: true, retryAfterSec: 12 },
+                  },
+                },
+                meta: { interactionType: "ai_conversation" },
+                port: "error",
+                status: "ended",
+              },
+            });
+
+            const items = useExecutionStore.getState().conversationMessages;
+            expect(items).toHaveLength(4);
+            const last = items[3];
+            expect(last.type).toBe("system_error");
+            expect(last.content).toBe("Request timed out.");
+            // `retryable` · `retryAfterSec` 는 노드 종류와 상관없이 `output.error.details` 를 그대로 옮긴다.
+            expect(last.systemError).toMatchObject({
+              code: "LLM_CALL_FAILED",
+              message: "Request timed out.",
+              retryable: true,
+              retryAfterSec: 12,
+              nodeId: "conv-1",
+              nodeLabel: "Conversation Node",
+            });
+            expect(last.systemError?.nodeExecutionId).toBe(
+              acceptsRetry ? nodeExecutionId : undefined,
+            );
+          },
+        );
       },
     );
 
@@ -2495,7 +2609,7 @@ describe("useExecutionEvents", () => {
 
     /**
      * `handleNodeCompleted` 쪽 **대칭 케이스** (`02_21_19` INFO 8) — 공유 함수라 간접
-     * 방어는 되지만, 두 핸들러가 각자 `isMultiTurnAiContext` 를 부르므로 한쪽 배선이
+     * 방어는 되지만, 두 핸들러가 각자 `isMultiTurnConversationContext` 를 부르므로 한쪽 배선이
      * 끊겨도 다른 쪽 테스트로는 안 잡힌다.
      */
     it("completed 도 이전 대화가 없으면 배너를 안 띄운다 (single-turn 대칭)", () => {
@@ -2581,10 +2695,10 @@ describe("useExecutionEvents", () => {
     });
 
     /**
-     * **`isMultiTurnAiContext` 의 "이전 대화 없음" 분기를 실제로 태운다** (`02_02_18` W1).
+     * **`isMultiTurnConversationContext` 의 "이전 대화 없음" 분기를 실제로 태운다** (`02_02_18` W1).
      *
      * 종전 fixture 는 `output` 이 없어 `errorPayload` 가 `null` 이었고, `&&` 단락 평가로
-     * **`isMultiTurnAiContext` 를 호출하기도 전에** 차단됐다. 그래서 그 함수를
+     * **`isMultiTurnConversationContext` 를 호출하기도 전에** 차단됐다. 그래서 그 함수를
      * `return true` 로 뮤테이션해도 89/89 GREEN — 이 테스트가 검증한다고 믿은 분기가
      * 실은 무검증이었다.
      *
