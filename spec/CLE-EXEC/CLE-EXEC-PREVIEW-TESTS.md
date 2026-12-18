@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-TESTS"
 title: "대화 미리보기 — 회귀 차단 시나리오"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "284d7f85ce155085158cbfd2b23df3d19bc4dc75332ce08244cd1d4b3588af64"
-read_as: "approved"
-task: null
+content_hash: "519d2b93bcdadfee01ed5c23e90450c7687879ff192d47b5dfc402c316d434e1"
+read_as: "approved_fallback"
+task: "CLE-T-WJ0JP8"
 source_paths: []
-mirror_sha256: "40f75ba4730447b0e5ae4b4cccbbfa2002736870fb7ee7fce8184ddafeeebb4a"
-etag: "sha256-1635fd7623f5626a50cbf111daa3cdd3de2af1534cf83135c818223d6c4eadb9"
+mirror_sha256: "8e6d5c16a31e1a9c933a68c0c4c5411cf012733ebf5e36bc136fe604df58cb9c"
+etag: "sha256-bac9459f9750ba35d2fff81a9b0984f7a448340dfc2dfb31939764db1d94509f"
 ---
 ## 개요
 
@@ -40,7 +40,7 @@ etag: "sha256-1635fd7623f5626a50cbf111daa3cdd3de2af1534cf83135c818223d6c4eadb9"
 | CT-S12 | AI 에이전트 멀티턴의 `render_form` 활성 폼 제출 뒤 LLM 다음 응답까지 | (a) `resumeFromAiRenderForm` 뒤 `waitingNodeId`·`waitingInteractionType: 'ai_form_render'`·`waitingConversationConfig`(`pendingFormToolCall` 만 null)·`isWaitingAiResponse: true` 보존(Inv-7) (b) 대화 미리보기가 라이브 분기를 유지해 타임라인이 비지 않음 (c) 응답이 오면 새 `ai_assistant` 턴이 자연스럽게 붙음 | `execution-store.test.ts`, `assistant-presentations-block.test.tsx` |
 | CT-S13 | 한 스레드에서 여러 턴에 걸쳐 `render_form` 활성·제출·재활성 | (a) `pendingFormToolCall.toolCallId` 와 맞는 턴 하나의 폼만 인터랙티브 `DynamicFormUI` (b) 나머지 폼(이미 제출됐거나 다른 도구 호출)은 `FormSubmittedContent` (c) `pendingFormToolCall` 이 null 이면 모든 폼이 `FormSubmittedContent` | `assistant-presentations-block.test.tsx` |
 | CT-S14 | `render_form` 활성 중 사용자가 일반 텍스트 메시지를 보냄(폼 건너뜀) | (a) 백엔드 `processMultiTurnMessage` 가 `pendingFormToolCall` 과 맞는 도구의 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채움 (b) `_resumeState.pendingFormToolCall` 비움 (c) 받은 텍스트가 `ai_user` 항목으로 쌓임 (d) 다음 LLM 응답에서 폼이 `FormSubmittedContent`(cancelled)로 바뀜 | `ai-agent.handler.test`, 통합 테스트 |
-| CT-S15 | 대화 노드(멀티턴 AI 에이전트 · SOP 에이전트 · 멀티턴 정보 추출기)가 `details.retryable === true` 인 에러로 끝나 `node.failed` 나 `node.completed` 가 옴 | (a) Inv-6 (b) **미리보기 탭 표시**(Inv-8), 대화 전체와 마지막 `system_error` (c) AI 에이전트 · SOP 에이전트는 `nodeExecutionId` 가 있어 `[다시 시도]` 표시. SOP 에이전트의 버튼은 그 노드 실행으로 `execution.retry_last_turn` 을 보냄 (d) 정보 추출기는 `nodeExecutionId` 를 싣지 않아 `[다시 시도]` **없음**(REQ-CONVPV-047). 이벤트의 `output` 이 `NodeResult.outputData` 로 전달되는지도 함께 검증(엔진이 `node.failed` 에 대화 출력을 함께 싣는다, [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) | `use-execution-events.test.ts`, `result-detail.test.tsx`, `multi-turn-error-retry.test.tsx` |
+| CT-S15 | 대화 노드(멀티턴 AI 에이전트 · SOP 에이전트 · 멀티턴 정보 추출기)가 `details.retryable === true` 인 에러로 끝나 `node.failed` 나 `node.completed` 가 옴 | (a) Inv-6 (b) **미리보기 탭 표시**(Inv-8), 대화 전체와 마지막 `system_error` (c) AI 에이전트 · SOP 에이전트는 `nodeExecutionId` 가 있어 `[다시 시도]` 표시. SOP 에이전트의 버튼은 그 노드 실행으로 `execution.retry_last_turn` 을 보냄 (d) 정보 추출기는 `nodeExecutionId` 를 싣지 않아 `[다시 시도]` **없음**(REQ-CONVPV-047) (e) 상세 패널의 재시도 대기 문구는 AI 에이전트 · SOP 에이전트 실시간 항목에만 있고 정보 추출기 항목과 내역 항목에는 없음([[다시 시도] 버튼 조건](CLE-EXEC-PREVIEW-RENDER.md#다시-시도-버튼-조건)). 이벤트의 `output` 이 `NodeResult.outputData` 로 전달되는지도 함께 검증(엔진이 `node.failed` 에 대화 출력을 함께 싣는다, [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) | `use-execution-events.test.ts`, `result-detail.test.tsx`, `multi-turn-error-retry.test.tsx`, `execution-event-payload.test.ts`(재시도 키 `lastTurnRetryKey` 경계 입력) |
 | CT-S16 | 멀티턴 AI 에이전트가 `node.failed` 와 `details.retryable === false` 로 종료(CT-S10 과 같은 조건) | (a) Inv-8 탭 표시 (b) **기본 탭이 미리보기**(retryable 무관 예외, [에디터 실행과 디버깅](CLE-EXEC-RUN.md)) (c) `[다시 시도]` 없음 (d) **대화형이 아닌 노드(`http_request` 등)는 여전히 오류 탭이 기본**. 일반 원칙 ED-EX-13 보존 회귀 | `result-detail.test.tsx` |
 | CT-S17 | 오류로 끝난 대화 노드를 **새로고침 뒤 내역 화면**(`/executions/:id`, store 비어 있음)에서 조회 | (a) `outputData`(REST 스냅샷)로 미리보기 재구성, `status: 'failed'` 는 게이트가 아님(Inv-8) (b) `parseHistoryMessages` 가 `output.error` 로 `system_error` 합성 (c) `nodeExecutionId` 가 없어 `[다시 시도]` 자동 숨김 | `result-detail.test.tsx`, `conversation-utils.test.ts` |
 | CT-S18 | 한 턴에 **지식 저장소 도구(`kb_*`) 호출**이 청크를 가져옴(`turnDebug[].ragSources` 가 비어 있지 않음). 같은 호출이 🔧 `ai_tool` 줄로도 보임 | (a) 🔎 `rag` 줄과 🔧 `ai_tool` 줄이 **각각 독립 행** (b) 세 가지 구분 신호가 모두 다름 (c) `groupToolCallItems` 가 `rag` 를 묶지 않아 도구 자식이 밀려나지 않음 (d) 📚 칩 병존 (e) **대화 미리보기와 실행 트리 두 화면에 동시에 표시** (f) **Inv-9**, 같은 turnIndex 에서 🔎 줄·📚 칩·참조 탭의 `sources[]` 가 같음 | `conversation-utils.test.ts`, `result-detail.test.tsx`, `result-timeline.test.tsx` |
