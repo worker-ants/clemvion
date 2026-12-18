@@ -89,8 +89,9 @@ const CORE_SCHEMA_TAGS = new Set([
 /**
  * 가져오기의 YAML 읽기 옵션. 한 맵 안의 같은 키(`uniqueKeys`)는 `parseProcedureBookYamlDocument` 가 따로 본다.
  * yaml 의 판정은 키마다 앞 키를 모두 훑어서 키 3만 개짜리 맵 하나에 몇 초가 걸린다.
+ *
+ * @internal 같은 키 동치 테스트가 이 옵션으로 기준 결과를 만든다.
  */
-/** @internal 테스트가 같은 옵션으로 기준 결과를 만든다. */
 export const YAML_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
   version: '1.2',
   schema: 'core',

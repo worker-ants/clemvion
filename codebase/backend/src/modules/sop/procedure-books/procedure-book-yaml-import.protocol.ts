@@ -4,8 +4,8 @@ import type {
 } from '../book/procedure-book-yaml';
 
 /**
- * `ProcedureBookYamlImporter` 와 가져오기 워커가 주고받는 메시지 형식. Nest 에 의존하지 않아서 워커 진입 파일이
- * 이 파일만 불러온다(NERV Task `CLE-T-11MVZX`).
+ * `ProcedureBookYamlImporter` 와 가져오기 워커가 주고받는 메시지 형식. 워커 진입 파일은 Nest 클래스 파일
+ * (`procedure-book-yaml-importer.ts`) 대신 이 파일에서 형식을 가져온다(NERV Task `CLE-T-11MVZX`).
  */
 
 /** 워커에 보내는 가져오기 요청. */
