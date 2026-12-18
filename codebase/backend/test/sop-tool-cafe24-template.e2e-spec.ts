@@ -47,7 +47,8 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * - 소유자 확인: 주문 목록은 행 `member_id`, 주문 조회는 `order.member_id`, 나머지는 주문 조회로 먼저 대조한다.
  *   남의 주문은 주 요청 없이 `not_found` 다.
  * - 이미 접수된 품목에 다시 요청하면 주 요청 없이 `SOP_TOOL_ALREADY_APPLIED` 다(「클레임 상태 확인」).
- * - 회원 ID 출처가 연결의 쇼핑몰과 다르면 아무 요청도 보내지 않는다.
+ * - 회원 ID 출처가 없거나 연결의 쇼핑몰과 다르면 아무 요청도 보내지 않는다. principal 이 없을 때도 같다.
+ *   조회 계약과 클레임 요청 셋을 함께 본다(SOP 1단계 완료 기준, Task CLE-T-240DAP).
  *
  * Cafe24 서버 대신 클라이언트의 `fetch` 를 바꿔 낀다. 실제 Cafe24 와 자격 증명은 쓰지 않는다. 토큰은 만료가 먼 값이라
  * 갱신 요청이 나가지 않는다.
@@ -587,6 +588,76 @@ describe('SOP tool executor — cafe24-cs-standard template contracts (e2e)', ()
         errorClass: 'auth',
         code: 'SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH',
       });
+    }
+    expect(hits).toHaveLength(0);
+  });
+
+  /** 클레임 요청 셋과 MEMBER 의 배송 전 주문 T-1 에 맞는 입력. 남의 주문이 아니어도 막히는지 본다. */
+  const CLAIM_CONTRACTS = [
+    'orders.cancel',
+    'orders.createReturn',
+    'orders.createExchange',
+  ] as const;
+  const OWN_CLAIM_VALUES = {
+    주문번호: 'T-1',
+    품목코드: 'T-1-01',
+    수량: 1,
+    사유구분: 'A',
+    사유: '단순 변심',
+    수거신청: 'F',
+  };
+
+  // SOP 1단계 완료 기준 「소유자 확인 없이 부른 소유자 도구 0건」의 반대 사례(Task CLE-T-240DAP).
+  it.each<[string, Partial<SopToolCall>]>([
+    [
+      'the principal has no member ID source',
+      { principal: { userId: MEMBER, source: null } },
+    ],
+    [
+      'the member ID comes from another mall',
+      {
+        principal: {
+          userId: MEMBER,
+          source: { service: 'cafe24', mallId: 'othermall' },
+        },
+      },
+    ],
+  ])(
+    'sends no claim request and starts no ledger row when %s',
+    async (_label, overrides) => {
+      for (const contractId of CLAIM_CONTRACTS) {
+        const caseId = randomUUID();
+        const result = await call(contractId, OWN_CLAIM_VALUES, {
+          ...actionKey(caseId),
+          ...overrides,
+        });
+        expect(result).toMatchObject({
+          ok: false,
+          errorClass: 'auth',
+          code: 'SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH',
+          owner: { required: true, result: null },
+          calls: [],
+        });
+        expect(await ledgerRows(caseId)).toEqual([]);
+      }
+      expect(hits).toHaveLength(0);
+    },
+  );
+
+  it('sends no claim request without a principal', async () => {
+    for (const contractId of CLAIM_CONTRACTS) {
+      const caseId = randomUUID();
+      const result = await call(contractId, OWN_CLAIM_VALUES, {
+        ...actionKey(caseId),
+        principal: null,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'SOP_TOOL_NOT_FOUND',
+        owner: { required: true, result: 'no_principal' },
+        calls: [],
+      });
+      expect(await ledgerRows(caseId)).toEqual([]);
     }
     expect(hits).toHaveLength(0);
   });
