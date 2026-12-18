@@ -38,7 +38,8 @@ import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
 import { formatDate } from "@/lib/utils/date";
 import { formatDuration } from "./utils";
 import { parseButtonConfig, openExternalLink } from "./button-config";
-import { useT, type TFunction } from "@/lib/i18n";
+import { useLocale, useT, type TFunction } from "@/lib/i18n";
+import { translateNodeError } from "@/lib/i18n/backend-labels";
 
 /**
  * `outputData.meta.backgroundRunId` 추출 — Background 핸들러가 발급한 UUID v4.
@@ -443,7 +444,7 @@ function NodeDetailTabs({
           />
         )}
         {effectiveActiveTab === "error" && (
-          <JsonContent data={result.error} />
+          <ErrorTabContent error={result.error} errorCode={result.errorCode} />
         )}
         {effectiveActiveTab === "sop_trace" && (
           <SopTraceTab
@@ -543,6 +544,36 @@ function SingleValueTab({
         </code>
       </div>
       <p className="text-[10px] text-[hsl(var(--muted-foreground))]">{hint}</p>
+    </div>
+  );
+}
+
+/**
+ * 오류 탭의 본문. 문구를 한국어로 바꿨으면 백엔드의 원문 메시지도 아래에 보인다. 한국어 문구는 코드마다
+ * 하나라서 이번 실행의 원인(쿼리의 어느 자리가 틀렸는지, 코드가 던진 메시지)은 원문에만 있다.
+ */
+function ErrorTabContent({
+  error,
+  errorCode,
+}: {
+  error: string | undefined;
+  errorCode: string | undefined;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  if (!error) return null;
+  const text = translateNodeError(errorCode, error, locale);
+  return (
+    <div className="space-y-3">
+      <JsonContent data={text} />
+      {text !== error && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-[hsl(var(--muted-foreground))]">
+            {t("editor.runResults.errorOriginalMessage")}
+          </p>
+          <JsonContent data={error} />
+        </div>
+      )}
     </div>
   );
 }

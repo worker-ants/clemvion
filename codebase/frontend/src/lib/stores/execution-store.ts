@@ -22,6 +22,8 @@ export interface NodeStatusInfo {
   status: NodeExecutionStatus;
   duration?: number;
   error?: string;
+  /** `error` 의 코드. {@link NodeResult.errorCode} 와 같은 값이다. */
+  errorCode?: string;
 }
 
 export interface NodeResult {
@@ -42,7 +44,13 @@ export interface NodeResult {
   nodeCategory: string;
   status: NodeExecutionStatus;
   duration?: number;
+  /** 백엔드가 보낸 영문 에러 메시지. 화면에는 `translateNodeError` 를 거쳐 보인다. */
   error?: string;
+  /**
+   * `error` 의 코드(`extractNodeErrorCode`). 화면이 한국어 문구를 고르는 키다. `error` 를 쓰는 경로는
+   * 이 값도 함께 쓴다. 빠뜨리면 그 경로로 온 에러만 영문으로 보인다.
+   */
+  errorCode?: string;
   outputData: unknown;
   inputData?: unknown;
   /** ISO timestamp when this node started executing (for chronological sorting) */
@@ -345,7 +353,11 @@ interface ExecutionState {
    */
   findLatestResultByNodeId: (nodeId: string) => NodeResult | undefined;
   completeExecution: () => void;
-  failExecution: (error?: string) => void;
+  /**
+   * 실행을 실패로 마감한다. `errorCode` 는 실행 에러(`Execution.error.code`)의 코드다. 받으면 같은 문구로
+   * 실패한 노드에도 채운다({@link fillInterruptedNodeErrorCode}).
+   */
+  failExecution: (error?: string, errorCode?: string) => void;
   pauseForForm: (nodeId: string, formConfig: unknown) => void;
   resumeFromForm: () => void;
   pauseForButtons: (nodeId: string, buttonConfig: unknown) => void;
@@ -591,6 +603,51 @@ const CLEAR_CONVERSATION_SNAPSHOT = {
   conversationMessages: [] as ConversationItem[],
 };
 
+/**
+ * 에러 포트에 연결선이 없어 실행을 멈췄다는 코드(`Execution.error.code`). 실행 정책의 코드이고 노드가 낸
+ * 코드가 아니라서 노드에 채우지 않는다. 메시지는 노드 메시지와 같다.
+ */
+const ERROR_PORT_FALLBACK_CODE = "ERROR_PORT_FALLBACK";
+
+/**
+ * 실행이 실패로 끝날 때 코드 없이 실패한 노드에 실행 에러의 코드를 채운다.
+ *
+ * 서버가 실행을 끊으면(시간 한도 · 안전 종료) 돌던 노드의 `execution.node.failed` 에는 메시지만 있고 코드가
+ * 없다. 코드는 뒤이어 오는 `execution.failed` 에 같은 메시지와 함께 온다. 저장된 노드 행에는 코드가 있어서,
+ * 채우지 않으면 같은 노드가 실행 중에는 영문으로, 새로고침한 뒤에는 한국어로 보인다.
+ *
+ * 메시지가 실행 에러와 같고 코드가 없는 `failed` 행만 채운다. 같은 메시지로 실패한 노드가 여럿이면 모두 채운다.
+ * 받은 인자는 바꾸지 않고, 바뀐 컬렉션만 새 값으로 돌려준다. 바뀐 행이 없으면 받은 참조를 그대로 돌려준다.
+ */
+function fillInterruptedNodeErrorCode(
+  nodeResults: NodeResult[],
+  nodeStatuses: Map<string, NodeStatusInfo>,
+  error: string,
+  errorCode: string | undefined,
+): { nodeResults: NodeResult[]; nodeStatuses: Map<string, NodeStatusInfo> } {
+  if (!errorCode || errorCode === ERROR_PORT_FALLBACK_CODE) {
+    return { nodeResults, nodeStatuses };
+  }
+  const lacksCode = (entry: {
+    status?: string;
+    error?: string;
+    errorCode?: string;
+  }) => entry.status === "failed" && entry.error === error && !entry.errorCode;
+
+  let nextStatuses = nodeStatuses;
+  for (const [nodeId, info] of nodeStatuses) {
+    if (!lacksCode(info)) continue;
+    if (nextStatuses === nodeStatuses) nextStatuses = new Map(nodeStatuses);
+    nextStatuses.set(nodeId, { ...info, errorCode });
+  }
+  return {
+    nodeResults: nodeResults.some(lacksCode)
+      ? nodeResults.map((row) => (lacksCode(row) ? { ...row, errorCode } : row))
+      : nodeResults,
+    nodeStatuses: nextStatuses,
+  };
+}
+
 export const useExecutionStore = create<ExecutionState>((set, get) => ({
   executionId: null,
   status: "idle",
@@ -822,17 +879,26 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 
   // §9.7.1 + §9.9 Inv-6 — failExecution 은 입력 affordance 만 클리어, conversation 은 보존
   // (2026-05-23 사용자 보고 — Gemini 429 quota 시 대화 전체 소실 회귀 차단)
-  failExecution: (error?: string) =>
+  failExecution: (error?: string, errorCode?: string) =>
     set((state) => {
       if (error && state.executionId) {
-        const updated = new Map(state.nodeStatuses);
+        const filled = fillInterruptedNodeErrorCode(
+          state.nodeResults,
+          state.nodeStatuses,
+          error,
+          errorCode,
+        );
+        const nodeResults = filled.nodeResults;
+        const updated = new Map(filled.nodeStatuses);
         updated.set("__execution__", {
           status: "failed",
           error,
+          errorCode,
         });
         return {
           status: "failed" as ExecutionStatus,
           nodeStatuses: updated,
+          nodeResults,
           ...CLEAR_INPUT_AFFORDANCE,
         };
       }

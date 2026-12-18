@@ -50,7 +50,9 @@ import {
   getStatusLabel,
   formatDuration,
 } from "@/lib/utils/execution-status";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { translateNodeError } from "@/lib/i18n/backend-labels";
+import { extractNodeErrorCode } from "@/lib/websocket/execution-event-payload";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildExecutionHref } from "@/lib/workspace/href";
 import { getNodeDefinition, loadNodeDefinitions } from "@/lib/node-definitions";
@@ -92,6 +94,7 @@ export default function ExecutionDetailPage({
   params: Promise<{ id: string; executionId: string }>;
 }) {
   const t = useT();
+  const locale = useLocale();
   const slug = useWorkspaceSlug();
   const { id: workflowId, executionId } = use(params);
   const router = useRouter();
@@ -389,7 +392,8 @@ export default function ExecutionDetailPage({
         </div>
         {execution.status === "failed" && execution.error?.message && (
           <div className="mt-3 rounded-md bg-[hsl(var(--destructive))/0.1] p-3 text-sm text-[hsl(var(--destructive))]">
-            <strong>{t("executions.errorHeading")}</strong> {execution.error.message}
+            <strong>{t("executions.errorHeading")}</strong>{" "}
+            {translateNodeError(execution.error.code, execution.error.message, locale)}
           </div>
         )}
 
@@ -488,6 +492,7 @@ function toNodeResult(ne: NodeExecutionData): NodeResult {
     // placeholder 로만 뜨고 헤더 시작 시각이 사라진다(§3.3 Input 서브탭 위반).
     startedAt: ne.startedAt,
     error: ne.error?.message,
+    errorCode: extractNodeErrorCode(ne.error, ne.outputData),
     inputData: ne.inputData,
     outputData: ne.outputData,
   };

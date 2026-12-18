@@ -65,7 +65,7 @@ For completed, failed, cancelled, or waiting nodes, the detail pane exposes sub-
   { name: "Output", type: "Node-level", description: "The node's output JSON. AI nodes show a summary grid (Model · Tokens · Turn Count · Tool Calls) at the top. Values detected as credentials (tokens, passwords) are shown as `***` — the stored value itself is not lost." },
   { name: "LLM Usage", type: "AI nodes", description: "At the node level: whole-run aggregates (Model · Total/Request/Response/Thinking Tokens · Turn Count · Tool Calls · LLM Calls). At the message level: tokens and latency for the selected call." },
   { name: "Config", type: "Node-level", description: "Echo of the node's config actually used at run time. Nodes that don't yet support the new output shape show an explanatory message." },
-  { name: "Error", type: "On failure", description: "Detailed error info as JSON. As with Input and Output, values detected as credentials are shown as `***`." }
+  { name: "Error", type: "On failure", description: "The error message as a single string. When the language is Korean and the error code has a Korean guidance text, that text is shown, with the English original under an \"Original message\" heading. As with Input and Output, values detected as credentials are shown as `***`." }
 ]} />
 
 Default tab priority is `Error → Preview → Output`. If there's an error, the Error tab opens first.
@@ -277,22 +277,24 @@ Calls handled with a mock result, whether from a node or a tool, are not recorde
 
 ## Interpreting error messages
 
-A failed node's Error tab is shaped like this:
+A failed node's Error tab shows a single message string, not a JSON object with fields such as the code or nodeId. When the language is Korean and the error code has a Korean guidance text, that text is shown, with the English original below it under an "Original message" heading. For codes without guidance text (for example `LLM_CALL_FAILED`) and in English, the English message is shown as is.
 
-<Example title="Execution error response example">
+The conversation error line and its detail in the preview, conversation error items in the timeline, the Info tab of the editor's node settings panel, and the summary card of the execution detail screen choose between the Korean text and the English message in the same way. Only the Error tab shows the English original alongside the Korean text.
+
+When a node leaves an error output, you can find the error code in `error.code` on the Output tab. Conversational nodes also show the code on the error item in the preview. A node that stopped without leaving an error output has no code on the Output tab.
+
+<Example title="Error output on the Output tab">
 ```json
 {
   "error": {
-    "code": "LLM_CALL_FAILED",
-    "message": "Node 'AI Agent' failed: LLM connection timeout",
-    "nodeId": "uuid-of-node",
-    "nodeLabel": "AI Agent",
-    "nodeType": "ai_agent",
-    "executionId": "uuid-of-execution"
+    "code": "CODE_EXECUTION_FAILED",
+    "message": "foo is not defined"
   }
 }
 ```
 </Example>
+
+This code has a Korean guidance text, so with the language set to Korean the Error tab shows that text first, with the original message below it.
 
 **A failing node's code follows the node's kind** — there is no single catch-all code for "a node threw". The kind of node that failed is right there in the code's prefix.
 

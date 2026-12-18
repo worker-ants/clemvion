@@ -38,7 +38,7 @@ export interface NodeExecutionData {
   durationMs: number | null;
   inputData: Record<string, unknown>;
   outputData: Record<string, unknown> | null;
-  error: { message?: string } | null;
+  error: { code?: string; message?: string } | null;
   retryCount: number;
   /**
    * NodeExecution.id of the Sub-Workflow node that invoked this node via
@@ -65,7 +65,7 @@ export interface ExecutionData {
   status: ExecutionStatus;
   inputData: Record<string, unknown>;
   outputData: ExecutionResultValue | null;
-  error: { message?: string } | null;
+  error: { code?: string; message?: string } | null;
   startedAt: string;
   finishedAt: string | null;
   /** 전체 경과(ms). 시작부터 종료까지의 시간이라 입력 대기 시간이 들어간다. 끝나지 않았으면 null. */

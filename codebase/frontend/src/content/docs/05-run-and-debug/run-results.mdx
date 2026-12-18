@@ -76,7 +76,7 @@ code: ["codebase/frontend/src/components/editor/run-results", "codebase/frontend
   { name: "Output", type: "노드 레벨", description: "노드의 출력 JSON이에요. AI 노드는 Model·Tokens·Turn Count·Tool Calls 요약 그리드가 상단에 함께 나와요. 토큰·비밀번호처럼 자격증명으로 판별된 값은 `***`로 가려져 표시돼요 — 저장된 값이 사라진 건 아니에요." },
   { name: "LLM Usage", type: "AI 노드", description: "노드 레벨에선 전체 실행 집계(Model·Total/Request/Response/Thinking Tokens·Turn Count·Tool Calls·LLM Calls). 메시지 레벨에선 선택한 LLM 호출의 토큰·레이턴시예요." },
   { name: "Config", type: "노드 레벨", description: "노드가 실제 실행에 사용한 설정 echo 값이에요. 아직 새 출력 shape을 지원하지 않는 노드는 안내 메시지가 나와요." },
-  { name: "Error", type: "실패 시", description: "에러 상세 정보를 JSON으로 표시해요. Input·Output과 마찬가지로 자격증명으로 판별된 값은 `***`로 가려져요." }
+  { name: "Error", type: "실패 시", description: "에러 메시지를 문자열 하나로 보여줘요. 언어가 한국어이고 그 에러 코드에 한국어 안내 문구가 있으면 한국어로 보이고, 그 아래 「원문 메시지」 제목으로 영문 원문도 함께 나와요. Input·Output과 마찬가지로 자격증명으로 판별된 값은 `***`로 가려져요." }
 ]} />
 
 기본 선택 우선순위는 `Error → Preview → Output` 순이에요. 즉 에러가 있으면 Error 탭부터 열려요.
@@ -287,22 +287,24 @@ dry-run 은 서브 워크플로우(동기·비동기) 안까지 이어져요. �
 
 ## 에러 메시지 해석
 
-실패한 노드의 Error 탭은 다음 구조로 표시돼요.
+실패한 노드의 Error 탭에는 코드나 nodeId 같은 필드가 있는 JSON 대신 메시지 문자열 하나만 나와요. 언어 설정이 한국어이고 그 에러 코드에 한국어 안내 문구가 있으면 한국어 문구가 보이고, 그 아래 「원문 메시지」 제목으로 영문 원문도 함께 나와요. 안내 문구가 없는 코드(예: `LLM_CALL_FAILED`)나 영어 설정에서는 영문 메시지가 그대로 보여요.
 
-<Example title="실행 에러 응답 예시">
+미리보기의 대화 에러 줄과 상세, 타임라인의 대화 에러 항목, 에디터 노드 설정 패널의 정보 탭, 실행 상세 화면 요약 카드도 같은 기준으로 한국어 문구나 영문 메시지를 보여줘요. 영문 원문을 함께 보여 주는 곳은 Error 탭뿐이에요.
+
+에러 코드는 노드가 에러 출력을 남긴 경우 Output 탭의 `error.code`에서 볼 수 있어요. 대화형 노드는 미리보기의 에러 항목에도 코드가 보여요. 에러 출력을 남기지 않고 중단된 노드는 Output 탭에 코드가 없어요.
+
+<Example title="Output 탭의 에러 출력 예시">
 ```json
 {
   "error": {
-    "code": "LLM_CALL_FAILED",
-    "message": "Node 'AI Agent' failed: LLM connection timeout",
-    "nodeId": "uuid-of-node",
-    "nodeLabel": "AI Agent",
-    "nodeType": "ai_agent",
-    "executionId": "uuid-of-execution"
+    "code": "CODE_EXECUTION_FAILED",
+    "message": "foo is not defined"
   }
 }
 ```
 </Example>
+
+이 코드에는 한국어 안내 문구("코드 실행 중 오류가 발생했어요. 에러 메시지와 스택을 확인해 주세요.")가 있어서, 한국어 설정의 Error 탭에는 이 문구가 먼저 보이고 아래에 원문 메시지가 함께 나와요.
 
 **노드가 실패했을 때의 코드는 노드 종류를 따라가요** — "노드가 실패했다" 를 뭉뚱그리는 대표 코드는 없어요. 어떤 종류의 노드가 실패했는지가 코드의 앞머리에 그대로 드러나요.
 

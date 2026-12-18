@@ -13,7 +13,8 @@ import {
   Search,
 } from "lucide-react";
 import { formatDuration } from "./utils";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { translateNodeError } from "@/lib/i18n/backend-labels";
 import { uniqueDocumentNames } from "@/lib/conversation/rag-types";
 
 interface ConversationTimelineItemProps {
@@ -28,6 +29,7 @@ export function ConversationTimelineItem({
   onClick,
 }: ConversationTimelineItemProps) {
   const t = useT();
+  const locale = useLocale();
   return (
     <button
       type="button"
@@ -95,7 +97,7 @@ export function ConversationTimelineItem({
             {item.systemError?.code ?? "ERROR"}
           </span>
           <span className="truncate text-[11px] text-[hsl(var(--muted-foreground))]">
-            {item.content}
+            {translateNodeError(item.systemError?.code, item.content, locale)}
           </span>
         </div>
       ) : (
