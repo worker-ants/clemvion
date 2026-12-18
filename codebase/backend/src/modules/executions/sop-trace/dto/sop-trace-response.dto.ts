@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SOP_TRACE_KINDS } from '../../../sop/trace';
 
 // 근거: [SOP 판단 추적 「공통 필드」 「조회 API」](CLE-SOP-EVAL-TRACE#조회-api)
 /** SOP 추적 이벤트 한 건. */
@@ -10,8 +11,8 @@ export class SopTraceEventDto {
   id: number;
 
   @ApiProperty({
-    description:
-      '이벤트 종류(node_start · llm · plan · acquire · tool_call · reply · node_end 등)',
+    description: '이벤트 종류. 종류마다 `data` 필드가 다르다',
+    enum: SOP_TRACE_KINDS,
     example: 'acquire',
   })
   type: string;
@@ -32,17 +33,17 @@ export class SopTraceEventDto {
   turnIndex: number;
 
   @ApiProperty({
-    description: '케이스 id. 케이스에 묶이지 않은 이벤트는 null',
+    description: '요청 건 id. 요청 건이 정해지기 전의 이벤트는 null',
     nullable: true,
     type: String,
     example: 'c1',
   })
   caseId: string | null;
 
-  @ApiProperty({ description: '안내 문서(북) UUID', format: 'uuid' })
+  @ApiProperty({ description: '이 판단에 쓴 절차집 UUID', format: 'uuid' })
   bookId: string;
 
-  @ApiProperty({ description: '안내 문서 버전', example: 4 })
+  @ApiProperty({ description: '이 판단에 쓴 절차집의 승인 버전', example: 4 })
   bookVersion: number;
 
   @ApiProperty({

@@ -391,6 +391,40 @@ describe('SopProductMetricsAccumulator', () => {
     });
   });
 
+  describe('행 크기 상한으로 지운 필드', () => {
+    // 근거: NERV `CLE-SOP-EVAL-TRACE-STORE` 「행 크기 상한」. 16 KiB 를 넘은 행은 큰 최상위 필드부터 지우고 그 키를 `truncated[]` 에 적는다.
+    it('최상위 필드가 지워진 행도 던지지 않고 남은 필드로 센다', () => {
+      const a = conversation('s1')
+        .turn(1)
+        .call(1, {
+          args: { memo: { value: '취소 요청', source: 'llm-composed' } },
+        })
+        .end(1, 'completed');
+      const [turnStart, toolCall] = a.rows;
+      turnStart.data = {
+        identity: null,
+        principal: null,
+        truncated: ['input'],
+      };
+      const { args: _args, ...callData } = toolCall.data;
+      void _args;
+      toolCall.data = { ...callData, truncated: ['args'] };
+
+      const { report } = accumulate([a.rows]);
+
+      expect(report.counts.turns).toBe(1);
+      // 입력이 지워진 턴은 고객 메시지 턴으로 세지 않는다
+      expect(report.counts.messageTurns).toBe(0);
+      expect(report.metrics.aiComposedArgs).toEqual({
+        composed: 0,
+        total: 0,
+        rate: null,
+      });
+      expect(report.metrics.toolCallFailure[0].calls).toBe(1);
+      expect(report.metrics.autoCompletion.rate).toBe(1);
+    });
+  });
+
   describe('대화당 비용', () => {
     it('대화의 노드 실행 id 로 비용을 더한 값의 평균이고 비어 있는 비용 행 수와 LLM 호출 수를 싣는다', () => {
       const a = conversation('s1', 'ne-a').turn(1);

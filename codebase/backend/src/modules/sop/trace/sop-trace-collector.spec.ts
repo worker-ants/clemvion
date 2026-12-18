@@ -1,6 +1,10 @@
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import { SopTraceCollector } from './sop-trace-collector';
-import { SOP_TRACE_STRING_LIMIT } from './sop-trace-event.types';
+import {
+  SOP_TRACE_ARRAY_LIMIT,
+  SOP_TRACE_DATA_BYTE_LIMIT,
+  SOP_TRACE_STRING_LIMIT,
+} from './sop-trace-event.types';
 
 const CTX = {
   workspaceId: '00000000-0000-4000-8000-0000000000a1',
@@ -105,6 +109,25 @@ describe('SopTraceCollector', () => {
     expect(text).not.toContain('sk-live-abc123.DEF-456');
     expect(Array.from(text)).toHaveLength(SOP_TRACE_STRING_LIMIT);
     expect(row.data.truncated).toEqual(['text']);
+  });
+
+  it('저장 행의 data 에는 배열 50개 상한과 16 KiB 상한도 걸린다', () => {
+    const collector = new SopTraceCollector();
+    const rows = Array.from(
+      { length: SOP_TRACE_ARRAY_LIMIT + 10 },
+      (_, i) => i,
+    );
+    const parts = Array.from({ length: 10 }, (_, i) => 'x'.repeat(1_900 + i));
+    collector.emit(event('candidates', { rows, parts, note: 'keep' }));
+
+    const [row] = collector.takeRows(CTX);
+    expect(row.data.rows).toHaveLength(SOP_TRACE_ARRAY_LIMIT);
+    expect(row.data.parts).toBeUndefined();
+    expect(row.data.note).toBe('keep');
+    expect(row.data.truncated).toEqual(['rows', 'parts']);
+    expect(
+      Buffer.byteLength(JSON.stringify(row.data), 'utf8'),
+    ).toBeLessThanOrEqual(SOP_TRACE_DATA_BYTE_LIMIT);
   });
 
   it('절차집 승인 버전이 없는 이벤트가 있으면 행을 만들지 않고 던진다', () => {

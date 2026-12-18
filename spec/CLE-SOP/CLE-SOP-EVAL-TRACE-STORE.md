@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "42ed45ca1923a2cbc24fca49e91bf47821f84916de2373b39aaaca8c232459a3"
+content_hash: "300e4807486b2aa4f51dc999786d4a3d56ada893f5448f358dc91b3fee3d60e4"
 read_as: "approved_fallback"
-task: "CLE-T-R74C1C"
+task: "CLE-T-SSDKAT"
 source_paths: []
-mirror_sha256: "0caf61632808cd6252c943e0b7298bcf83c5893b59608d31ce2f0195799587d7"
-etag: "sha256-a1fa876a0746e32b309a3e0c61ec89b8ac553412902e0a767b2d4eeaa725eab7"
+mirror_sha256: "12266cf6a6ddf526c8c6bb7051b665427cd2c78b890c56d79fb7a11b7a4f33d3"
+etag: "sha256-515da44e447fe36cd5a112b14dc77f42691afc1f21d11db6b620f0f95ff7e202"
 ---
 ## 개요
 
@@ -38,8 +38,8 @@ etag: "sha256-a1fa876a0746e32b309a3e0c61ec89b8ac553412902e0a767b2d4eeaa725eab7"
 | 4 | `data` 전체 | UTF-8 JSON 으로 16 KiB | 최상위 필드를 하나씩 지운다 |
 
 - 문자열과 배열은 깊이와 상관없이 모든 자리에 건다. 배열을 자른 뒤 남은 항목 안의 문자열도 2,000자 상한을 지킨다.
-- 4 의 크기는 `truncated[]` 까지 넣어 직렬화한 크기다. 넘으면 직렬화 크기가 가장 큰 최상위 필드부터 지운다. 크기가 같으면 키 이름 순서로 먼저 오는 필드를 지운다. 상한 아래로 내려갈 때까지 되풀이한다.
-- `truncated[]` 자신은 지우지 않는다.
+- 4 의 크기는 `truncated[]` 까지 넣어 직렬화한 크기다. 넘으면 값을 직렬화한 크기가 가장 큰 최상위 필드부터 지운다. 크기가 같으면 키 이름을 UTF-16 코드 단위로 견주어 먼저 오는 필드를 지운다. 상한 아래로 내려갈 때까지 되풀이한다.
+- `truncated[]` 자신은 지우지 않는다. 지울 최상위 필드가 남지 않으면 상한을 넘어도 그대로 저장한다.
 - `data` 밖의 공통 필드(`type` · `turnIndex` · `caseId` · `bookId` · `bookVersion` · `at` 등)는 자기 컬럼에 있어 상한과 상관없이 남는다.
 
 ### 줄인 자리 표시
@@ -52,7 +52,8 @@ etag: "sha256-a1fa876a0746e32b309a3e0c61ec89b8ac553412902e0a767b2d4eeaa725eab7"
 | 배열 | 앞 50개만 남긴 배열 |
 | 없음 | 크기 상한 때문에 지운 최상위 필드 |
 
-- 한 자리는 한 번만 적는다. 같은 경로가 두 번 줄어들 수는 없다.
+- 한 자리는 한 번만 적는다. 2 · 3 에서 자른 최상위 필드를 4 에서 지워도 경로는 하나만 남는다. 가리키는 값이 없으므로 「없음」으로 읽는다.
+- 배열에서 잘라 낸 항목 안의 자리는 적지 않는다. 그 항목은 저장 값에 없다.
 - 줄인 자리가 없으면 `truncated` 키를 싣지 않는다.
 - 지운 필드 안에서 먼저 자른 자리의 경로는 지우지 않고 남긴다. 그 경로는 가리키는 값이 없으므로 「없음」으로 읽어도 결과가 같다.
 
@@ -75,12 +76,10 @@ etag: "sha256-a1fa876a0746e32b309a3e0c61ec89b8ac553412902e0a767b2d4eeaa725eab7"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(자격 증명 가림, 문자열 2,000자 자르기와 `truncated`)
-- `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` `SOP_TRACE_STRING_LIMIT`
+- `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(자격 증명 가림, 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한과 `truncated`)
+- `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` `SOP_TRACE_STRING_LIMIT` · `SOP_TRACE_ARRAY_LIMIT` · `SOP_TRACE_DATA_BYTE_LIMIT`
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` 범위 컬럼을 실행 컨텍스트에서 채운다
 - `codebase/backend/migrations/V161__sop_trace_event.sql` FK 와 인덱스
-
-배열 50개 상한과 `data` 16 KiB 상한은 아직 구현 위치가 없다.
 
 ## Rationale
 
@@ -96,6 +95,17 @@ etag: "sha256-a1fa876a0746e32b309a3e0c61ec89b8ac553412902e0a767b2d4eeaa725eab7"
 - 최상위 필드를 지우는 것은 판단 근거가 일부 사라지는 대신 행이 남게 하려는 것이다. 어떤 필드가 빠졌는지는 `truncated[]` 에 남는다.
 - 기각: 상한을 넘은 이벤트를 저장하지 않는 안. 그 이벤트가 있었다는 사실과 공통 필드까지 사라져 탭에서 단계가 빈다.
 - 기각: 넘은 `data` 를 문자열로 바꿔 앞부분만 남기는 안. 지표 리포트와 탭이 JSON 필드로 읽지 못한다.
+
+### 상한 규칙의 빈 자리를 정한다
+
+결정일: 2026-12-18
+
+상한을 구현하면서 규칙이 답하지 않던 경우 넷을 정했다. 넷 다 저장 값과 `truncated[]` 가 같은 입력에 늘 같게 나오게 하려는 것이다.
+
+- 배열에서 잘라 낸 항목 안의 자리는 적지 않는다. 저장 값에 없는 항목의 경로를 적으면 「없음」이 지운 최상위 필드라는 표의 뜻과 어긋난다. 배열 경로 하나로 뒤쪽 항목이 빠졌다는 것은 드러난다.
+- 자른 최상위 필드를 다시 지우면 경로를 한 번만 적는다. 같은 경로를 두 번 적어도 더 알려 주는 것이 없고, 값이 없으므로 「없음」으로 읽힌다.
+- `truncated[]` 만으로 상한을 넘으면 그대로 저장한다. 경로를 지우면 어느 자리가 줄었는지 알 수 없다. 기각: `truncated[]` 도 앞부분만 남기는 안. 빠진 경로가 있다는 표시를 또 두어야 한다.
+- 크기가 같은 필드의 순서는 키 이름의 UTF-16 코드 단위 순서다. 로케일 정렬은 실행 환경에 따라 결과가 달라질 수 있다.
 
 ### 추적 행은 실행과 같은 수명이다
 

@@ -8,6 +8,8 @@ import { ROOT_ENTITIES } from '../src/database/root-entities';
 import { SopTraceEventEntry } from '../src/modules/sop/trace/sop-trace-event.entity';
 import type { SopTraceEvent } from '../src/modules/sop/runner/sop-runner.ports';
 import {
+  SOP_TRACE_ARRAY_LIMIT,
+  SOP_TRACE_DATA_BYTE_LIMIT,
   SOP_TRACE_STRING_LIMIT,
   SopTraceCollector,
   insertSopTraceEvents,
@@ -255,6 +257,37 @@ describe('sop_trace_event 저장 (e2e)', () => {
       data: { status: 'active', prev: null },
       at: new Date('2026-12-10T09:00:00.250Z'),
     });
+  });
+
+  it('행 크기 상한을 건 data 가 남는다: 배열은 앞 50개, 16 KiB 를 넘기는 최상위 필드는 지우고 truncated 에 적는다', async () => {
+    const executionId = await newExecution();
+    const offered = Array.from(
+      { length: SOP_TRACE_ARRAY_LIMIT + 10 },
+      (_, i) => `A${i}`,
+    );
+    const notes = Array.from({ length: 10 }, (_, i) => 'x'.repeat(1_900 + i));
+    const collector = new SopTraceCollector();
+    collector.emit(
+      runnerEvent(
+        executionId,
+        'candidates',
+        { offered, notes, field: 'orderNo' },
+        '2026-12-10T09:00:00.500Z',
+      ),
+    );
+    await ds.transaction((manager) =>
+      insertSopTraceEvents(manager, collector.takeRows(saveContext())),
+    );
+
+    const [row] = await storedOf(executionId);
+    expect(row.data).toEqual({
+      offered: offered.slice(0, SOP_TRACE_ARRAY_LIMIT),
+      field: 'orderNo',
+      truncated: ['offered', 'notes'],
+    });
+    expect(
+      Buffer.byteLength(JSON.stringify(row.data), 'utf8'),
+    ).toBeLessThanOrEqual(SOP_TRACE_DATA_BYTE_LIMIT);
   });
 
   it('트랜잭션이 롤백되면 그 턴의 이벤트도 남지 않는다', async () => {
