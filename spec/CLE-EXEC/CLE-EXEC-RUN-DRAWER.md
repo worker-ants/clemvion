@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "246453e49422957e353fb935bb2ba32ba4ff2f101276fffbc55614fd1bfd7b6f"
+content_hash: "95476e18994df2c87dbdee4560bba979477f7bf92fdde9dfaca83a3000ace6d4"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "1d60a588228906bb6ca3101b1575df40b440880ff6a0ef923d066c09dbdf0e86"
-etag: "sha256-59bd74ffdc6f160020ad82539b29220243430be3fde95f5b37e94075ea174d50"
+mirror_sha256: "cc79581ac4f124a81adfaec431dc1793e0cb46f36307feeaf71a6afb4d91a9d2"
+etag: "sha256-92a2b3d6e52a628078109ca7757c65a959f920b9e23890f246d104cb6965d82e"
 ---
 ## 개요
 
@@ -153,7 +153,7 @@ flowchart TD
 
 예외가 하나 있다. 멀티턴 AI 노드나 SOP 에이전트 노드가 대화 출력(`output.result.messages`)을 남기고 **에러로 끝났으면**(`output.error` 가 채워짐, retryable 여부와 상관없음) 미리보기 탭이 먼저다. 근거는 [Rationale](#rationale) 에 있다.
 
-이 예외는 `execution.node.failed` 로 판정한다. 엔진은 멀티턴 AI 노드의 턴 에러를 예외 없이 `finalizeAiNode(finalStatus: 'FAILED')` 로 FAILED 처리하므로([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) 실제로 오는 경로는 `execution.node.failed` 뿐이다. 핸들러 출력의 `port: 'error'`·`status: 'ended'` 만으로는 `node.completed` 가 발생하지 않는다. 그래서 `port: 'error'` 를 기본 탭 판정 조건으로 쓰지 않는다.
+이 예외는 받은 이벤트 종류나 `port: 'error'` 로 판정하지 않고 결과에 대화 출력이 있는지로 판정한다. 에러로 끝난 멀티턴 노드가 보내는 이벤트가 노드와 턴마다 다르기 때문이다. 첫 턴의 에러는 [에러 포트](../CLE-NODE/CLE-NODE-ERROR.md) 규칙 4 대로 노드 실행이 `failed` 가 되어 `execution.node.failed` 로 온다. 입력 대기에서 재개된 턴의 에러도 AI 에이전트와 SOP 에이전트는 엔진이 노드 실행을 `failed` 로 마감하므로([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) `execution.node.failed` 로 온다. 정보 추출기는 재개된 턴의 LLM 호출 실패를 핸들러가 `error` 포트 출력(`port: 'error'`·`status: 'ended'`)으로 돌려준다([정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) REQ-EXTRACT-009). 엔진은 이 출력을 정상 턴 결과로 받아 노드 실행을 `completed` 로 마감하므로 이때는 `execution.node.completed` 로 온다.
 
 단일 턴 AI 에이전트의 LLM 호출 실패는 이 예외에 들지 않고 오류 탭이 기본 탭이다. 단일 턴 출력에는 대화 기록(`output.result.messages`)이 없고 대화 스레드에 `system_error` 항목도 생기지 않는다. 엔진은 `error` 포트로 돌려준 이 실패도 노드 실행을 `failed` 로 마감하므로 오류 탭에 에러가 표시된다.
 
@@ -263,7 +263,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | SOP 확인 카드 응답 | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣고 수정이면 고친 값 `changes` 도 싣는다. 보낸 뒤에는 카드를 내리고 누른 버튼 이름을 사용자 메시지로 optimistic 으로 추가하며 입력을 비활성화한다. store 변화는 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 `resumeFromSopConfirmation` 행이 정한다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
 | SOP 추적 수신(`execution.sop_trace`) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
 | 멀티턴 대화 종료(종료 버튼·maxTurns) | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
-| 멀티턴 에러 종료(`output.error` 채워짐, 엔진이 `node.failed` 발생) | 노드 상태를 `failed` 로 바꾸고 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
+| 멀티턴 에러 종료(`output.error` 채워짐) | 노드 상태를 받은 이벤트대로 바꾼다. 대부분 `node.failed` 로 와서 `failed` 가 되고, 정보 추출기 재개 턴의 LLM 호출 실패는 `node.completed` 로 와서 `completed` 가 된다([결과 상세 탭](#결과-상세-탭) 「기본 탭 고르기」의 예외 판정 참조). 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 정보 추출기는 마지막 턴 재시도를 받지 않으므로 `retryable` 이어도 `[다시 시도]` 를 띄우지 않는다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
 | 멀티턴 재시도 클릭(`execution.retry_last_turn`) | 노드 상태를 `running` 으로 바꾼다. 화면 변화는 [AI 멀티턴 콘텐츠](#ai-멀티턴-콘텐츠) 의 재시도 순서를 따른다 |
 | 끝난 멀티턴 노드 클릭(내역) | 접힘·펼침을 바꾸고 대화 기록 미리보기를 표시한다. 입력 영역은 없다 |
 | 실행 완료 | 드로어를 유지한다. 실행 트리에서 노드를 눌러 결과를 살펴본다. **대화 스냅샷을 보존한다** |
@@ -295,7 +295,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 
 대화 스레드 안에 `system_error` 항목이 인라인으로 표시되므로 사용자는 대화 흐름 안에서 에러를 그 자리에서 보고 retryable 이면 [다시 시도] 를 바로 쓸 수 있다. 오류 탭은 명시적으로 골라 계속 열 수 있어 에러 정보에 닿는 길은 줄지 않는다. 이 예외를 retryable 여부와 상관없이 넓힌 근거와, 판정에 `status` 를 쓰지 않는 근거는 [대화 미리보기](CLE-EXEC-PREVIEW.md) 의 Rationale(Inv-8)에 있다.
 
-이 예외는 대화 출력을 남기는 멀티턴 노드(AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트)에만 둔다. 셋 다 에러 종료 출력에 대화 기록(`output.result.messages`)을 남긴다. SOP 에이전트 노드는 2026-12-04 에 넣었다. 에러 출력에 `output.result` 를 함께 남기고 마지막 턴 재시도도 AI 에이전트와 같은 규칙이라 대화 흐름 안에서 에러를 보여 줄 수 있다([SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스), [재시도](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)). 단일 턴 AI 에이전트는 대화 스레드에 대화를 쌓지 않고 [다시 시도] 로 되돌릴 마지막 턴 재시도 상태(`_retryState`)도 남기지 않는다. 미리보기 탭을 먼저 열어도 대화 흐름 안에서 보여 줄 에러가 없으므로 일반 규칙대로 오류 탭을 연다.
+이 예외는 대화 출력을 남기는 멀티턴 노드(AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트)에만 둔다. 셋 다 에러 종료 출력에 대화 기록(`output.result.messages`)을 남긴다. 판정을 이벤트 종류에 두지 않는 이유는 정보 추출기의 재개 턴 LLM 호출 실패가 `execution.node.completed` 로 오기 때문이다. 2026-12-18 전까지 이 문서는 멀티턴 노드의 턴 에러가 늘 `execution.node.failed` 로 온다고 적었지만 정보 추출기 핸들러와 달랐다. SOP 에이전트 노드는 2026-12-04 에 넣었다. 에러 출력에 `output.result` 를 함께 남기고 마지막 턴 재시도도 AI 에이전트와 같은 규칙이라 대화 흐름 안에서 에러를 보여 줄 수 있다([SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스), [재시도](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)). 단일 턴 AI 에이전트는 대화 스레드에 대화를 쌓지 않고 [다시 시도] 로 되돌릴 마지막 턴 재시도 상태(`_retryState`)도 남기지 않는다. 미리보기 탭을 먼저 열어도 대화 흐름 안에서 보여 줄 에러가 없으므로 일반 규칙대로 오류 탭을 연다.
 
 ### LLM 탭은 하나의 탭 아래에 두지 않고 최상위로 편다
 

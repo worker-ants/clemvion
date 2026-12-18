@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "ea48c30da201eb3081cd9fbaade059b4b559a3aa28a0dafdf68017635e82a859"
+content_hash: "ae383cce6120c82e1b65ccafcad846cf019e85652b281a672229e4793733a8de"
 read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "978fa40beac43900aa68698a31d8c5713eeaadd6a5fed8e5525afba77a543a71"
-etag: "sha256-5cfcd800e6ef56f5f51ce2981c5e420ca56a63854e99b046e7555903482b186f"
+mirror_sha256: "05b5874e5e344c978892e4e426a171cd02455deced0428b6cdbd9d2dc3dfa489"
+etag: "sha256-8a29f88f98961bcc5a262d8b003d670107bcb1b97b5340cb4cc231ec1192f2ef"
 ---
 ## 개요
 
@@ -26,11 +26,12 @@ etag: "sha256-5cfcd800e6ef56f5f51ce2981c5e420ca56a63854e99b046e7555903482b186f"
 
 ## 적용 범위
 
-입력 대기에서 재개된 멀티턴 AI 노드(AI 에이전트, 정보 추출기, SOP 에이전트)의 턴이 에러로 끝날 때다. 핸들러는 그 턴의 에러 출력을 정상 턴 결과로 돌려주지 않고 엔진의 턴 에러 처리에 넘긴다.
+입력 대기에서 재개된 멀티턴 AI 노드(AI 에이전트, 정보 추출기, SOP 에이전트)의 턴이 에러로 끝나고 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘길 때다. 이때 핸들러는 그 턴의 에러 출력을 정상 턴 결과로 돌려주지 않는다. AI 에이전트와 SOP 에이전트는 턴 에러를 모두 넘긴다. 정보 추출기는 턴 루프에 들어가기 전의 예외(상태 복원 · LLM 설정 조회 실패)만 넘긴다.
 
 - 에러 출력의 `port` 는 `error` 다. 그래도 엔진은 `error` 포트로 라우팅하지 않는다. 연결선이 있어도 다음 노드는 돌지 않고 실행이 `failed` 로 끝난다. [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) 규칙 2 ~ 4 의 예외다.
 - 재개 턴은 claim 으로 실행이 이미 `running` 인 상태에서 끝나므로 `running → failed` 로 마감한다. 입력 대기에서 바로 `failed` 로 가는 마감([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 2)과 다르다. 이렇게 나뉜 경위는 [실행 상태 머신 — Rationale](CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정에 있다.
 - 첫 진입의 에러는 대기에 들어가기 전이라 대상이 아니다. 일반 노드처럼 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)을 따른다.
+- 정보 추출기는 재개 턴의 LLM 호출 실패(`LLM_CALL_FAILED`)와 수집 재시도 초과(`max_retries`)를 핸들러 안에서 에러 출력(`port: 'error'`)으로 만들어 정상 턴 결과로 돌려준다([정보 추출기 — 실행 흐름 「멀티턴」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-EXEC.md#멀티턴)). 이 턴은 이 마감을 거치지 않는다. 엔진은 노드 실행을 `completed` 로 마감하고 `error` 연결선만 연다. 연결선이 없으면 다음 노드 없이 실행이 `completed` 로 끝난다. 이렇게 나눈 이유는 [정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다](#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다) 에 있다.
 - 턴을 시작하기 전에 실행이 이미 `cancelled` 면 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 이 마감을 거치지 않는다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 12).
 - 체크포인트를 읽지 못한 재개도 대상이 아니다. 실행은 `cancelled`, 노드 실행은 `failed` 로 정리한다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 3).
 
@@ -112,6 +113,17 @@ sequenceDiagram
 - 편집기가 `execution.node.failed` 로 `system_error` 항목을 붙이는 경우에도 안내가 먼저 와야 대화 화면에서 안내 뒤에 에러 항목이 놓인다.
 - 기각: 노드가 턴 에러를 넘기기 전에 안내를 직접 보내는 안. 저장 전에 나가므로 규칙 1 을 어긴다. 동시에 들어온 중지로 마감이 적용되지 않으면 저장되지 않은 턴의 안내가 고객에게 보인다.
 - 기각: 지금처럼 `execution.node.failed` 만 보내는 안. 고객 표면에 안내 문구가 닿을 길이 없다.
+
+### 정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다
+
+결정일: 2026-12-18
+
+정보 추출기의 재개 턴 LLM 호출 실패와 수집 재시도 초과는 이 마감의 대상이 아니다. 엔진은 핸들러가 만든 에러 출력을 정상 턴 결과로 받아 노드 실행을 `completed` 로 마감한다.
+
+- 정보 추출기의 `retryable` 은 에러 코드로 정한다(`LLM_CALL_FAILED` 면 늘 `true`, [정보 추출기 노드 출력 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error)). 엔진의 턴 에러 처리가 넘기는 에러 정보는 HTTP 상태로 `retryable` 을 정한다. 그 값을 그대로 쓰면 이 규칙과 어긋나므로 핸들러가 에러 출력을 직접 만든다.
+- 정보 추출기는 마지막 턴 재시도(`execution.retry_last_turn`)를 지원하지 않는다. 실행을 `failed` 로 마감해 재시도할 길을 열어 둘 이유가 없다.
+- 2026-12-04 에 적용 범위를 정할 때 정보 추출기를 AI 에이전트와 함께 적었지만 핸들러는 그 전부터 이렇게 동작했다. 2026-12-18 에 문서를 핸들러에 맞췄다. 핸들러 쪽 근거는 `information-extractor.handler.ts` 의 `endMultiTurnConversation` 주석에 있다.
+- 기각: 정보 추출기도 LLM 호출 실패를 엔진의 턴 에러 처리에 넘기는 안. 코드로 정한 `retryable` 규칙을 바꿔야 하고, 재시도를 지원하지 않는 노드의 실행까지 `failed` 로 끝난다.
 
 ### 턴 끝 기록은 실패한 노드 실행과 같은 트랜잭션에 넣는다
 

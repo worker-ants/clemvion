@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP-EXEC"
 title: "HTTP Request 노드 — 실행 로직"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-HTTP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-HTTP"]
 area: "CLE-NODE-INT"
-content_hash: "0e23ffb42111deb99f0e89024857a7287a8d3e4861e3b12abb453f70824c297c"
+content_hash: "cbe11da3ccbc523bacd8165dfc5a58fc26a3c3e87d6f79ca013a98c98395021a"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "327f4a31bd097de42c4b328d8ba48ce7e527f7317356fd4f5c2b394bc9d7442d"
-etag: "sha256-163ff73cd40b6648ba235c1a744872d1befd1c1ebccb64680c672682eecbb66b"
+mirror_sha256: "2bc974287e5665bdf1b0ae4d440734d93ca5a3d2198732112b80ffc93b2f9c43"
+etag: "sha256-0f9647e62187fb14d0af5567dbc7e534d6f7644bc888690d27e4095fcfbea6f0"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ API 식별 정보는 다음처럼 채운다. 통합별 채우기 정책의 전�
 - 선택지 1(채택): Cafe24·MakeShop 핸들러처럼 노드 취소 신호로 생긴 `AbortError` 를 다시 던진다. 엔진이 노드 실행을 `cancelled` 로 기록한다.
 - 선택지 2(기각): 지금 동작을 노드 취소 규약의 예외로 적는다. 이렇게 하면 취소된 분기가 에러 포트를 따라 다음 노드를 실행하므로 기각했다.
 
-노드 자체 타임아웃은 이 결정의 범위 밖이다. 그대로 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 두 `AbortError` 는 노드 취소 신호가 취소됐는지로 가른다. 실행 안의 실패는 에러 포트로 보낸다는 원칙은 그대로다. 노드 취소는 실패가 아니어서 그 원칙의 대상이 아니다. 이 예외를 통합 노드 공통 규약에 적는 일은 NERV Task `CLE-T-GZRYQ3` 가 맡는다.
+노드 자체 타임아웃은 이 결정의 범위 밖이다. 그대로 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 간다. 두 `AbortError` 는 노드 취소 신호가 취소됐는지로 가른다. 실행 안의 실패는 에러 포트로 보낸다는 원칙은 그대로다. 노드 취소는 실패가 아니어서 그 원칙의 대상이 아니다. 이 예외는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#규칙) 규칙 6 에 있다. 워크플로우 시간 한도 · 안전 종료로 끊긴 요청도 같은 신호로 오므로 노드는 똑같이 다시 던진다. 엔진은 이런 서버 쪽 중단을 `cancelled` 가 아닌 `failed` 로 기록한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23).
 
 리스너 정리를 `finally` 에서 하는 이유는 실행 로직 13단계에 적었다.
 
@@ -127,7 +127,7 @@ API 식별 정보는 다음처럼 채운다. 통합별 채우기 정책의 전�
 
 결정일: 2026-10-10
 
-신호를 잇기 전 단계(통합 조회와 자격 증명 해소, 사설망 차단 검사와 DNS 해석)는 노드 취소 신호를 받지 않는다. 그 사이에 신호가 취소되면 요청 직전에 신호를 잇는 순간 요청이 끊긴다. `linkUpstreamAbort` 가 이미 취소된 신호를 보면 `controller.abort()` 를 바로 부르기 때문이다. 그래서 노드 실행은 취소됨(`cancelled`)으로 끝난다. 다만 대상이 차단 주소면 그 전에 `HTTP_BLOCKED` 로 에러 포트에 간다. 차단 주소는 취소와 상관없이 실패할 요청이므로 진입 확인을 더하지 않았다. dispatch 전에 신호가 이미 취소된 노드는 엔진이 핸들러를 부르기 전에 거른다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19).
+신호를 잇기 전 단계(통합 조회와 자격 증명 해소, 사설망 차단 검사와 DNS 해석)는 노드 취소 신호를 받지 않는다. 그 사이에 신호가 취소되면 요청 직전에 신호를 잇는 순간 요청이 끊긴다. `linkUpstreamAbort` 가 이미 취소된 신호를 보면 `controller.abort()` 를 바로 부르기 때문이다. 그래서 노드 실행은 신호로 끊긴 요청과 같게 끝난다([출력 구조](CLE-NODE-HTTP-OUTPUT.md#출력-구조) 서두). 다만 대상이 차단 주소면 그 전에 `HTTP_BLOCKED` 로 에러 포트에 간다. 차단 주소는 취소와 상관없이 실패할 요청이므로 진입 확인을 더하지 않았다. dispatch 전에 신호가 이미 취소된 노드는 엔진이 핸들러를 부르기 전에 거른다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19).
 
 ### 출처가 바뀐 리다이렉트 홉에는 자격 증명을 싣지 않는다
 

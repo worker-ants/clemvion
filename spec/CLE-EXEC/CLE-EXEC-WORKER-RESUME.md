@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-RESUME"
 title: "큐 워커 — 재개 큐와 사전 검증"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "65bea3f21d0877f88bab9487a35fae5268c0b3c3ca07b753d56db9e68519a74e"
+content_hash: "ac6f05451b71dcb10091115607c73d10d6f228292e0e838cc29945e328fe6aba"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "6fff6da7ee53f6f8cc8e4728105b3157624bfb4e0853a4efc7d4cccb7aa54994"
-etag: "sha256-3a308a732d444f8f93111c2bae7d8c23f32527c1531cbe33cae4e6ffc822a02b"
+mirror_sha256: "185eb7697e54fc238cd5c4d10c5c0ba2d5cc5aa438182be6083da395b7a89f99"
+etag: "sha256-637a887ca7fa7a5ca91ca62841b02e57d325e38fb623ce77801d168f817140ab"
 ---
 ## 개요
 
@@ -104,7 +104,7 @@ sequenceDiagram
 | 일치하는 행 0건 | `INVALID_EXECUTION_STATE` | 실행이 다른 상태(`running` / `completed` / `cancelled` / `failed`)라 입력 대기 노드 실행이 없다. |
 | 일치하는 행 2건 이상(불변식 위반) | `INVALID_EXECUTION_STATE` + `logger.warn` | 정상이라면 일어나지 않는다. race 나 데이터 손상을 의심한다. |
 | nodeId 불일치 | `INVALID_EXECUTION_STATE` | 명령이 지정한 `nodeId` 가 실제 대기 노드와 다르다. 낡거나 잘못 지정한 제출을 현재 대기 노드에 적용하지 않고 거부한다. 호출자가 nodeId 를 지정할 때만 적용한다. 근거는 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) 의 `STATE_MISMATCH`("다른 nodeId") 와 `InteractDto.nodeId` 계약이다. |
-| 대기 표면(`interactionType`) 불일치 | `INVALID_EXECUTION_STATE` | 대기 노드의 대기 표면이 도착 명령을 받지 않는다. `form` 대기는 `submit_form` 만, `buttons` 대기는 `click_button` 만 받는다. `ai_conversation` / `ai_form_render` 대기는 네 명령을 모두 받는다. 표면을 판정할 수 없는 행(`form` 이 아니면서 `interactionType` 이 없는 행)도 거부한다(fail-closed). |
+| 대기 표면(`interactionType`) 불일치 | `INVALID_EXECUTION_STATE` | 대기 노드의 대기 표면이 도착 명령을 받지 않는다. `form` 대기는 `submit_form` 만, `buttons` 대기는 `click_button` 만 받는다. `ai_conversation` / `ai_form_render` / `sop_confirmation` 대기는 네 명령을 모두 받는다. 뒤의 두 값은 `ai_conversation` 의 하위 상태라 `ai_conversation` 으로 합쳐 판정한다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)). 표면을 판정할 수 없는 행(`form` 이 아니면서 `interactionType` 이 없는 행)도 거부한다(fail-closed). |
 
 대기 표면(`WaitingInteractionType`) 값의 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 다.
 
@@ -148,7 +148,7 @@ nodeId 불일치 검사는 `resolveWaitingNodeExecutionId(executionId, expectedC
 
 실행이 `waiting_for_input` 인지(`assertWaiting`)만 보면 다른 종류의 명령을 막지 못한다. 재개 처리기(`dispatchResumeTurn`)는 도착 메시지의 `type` 이 아니라 **대기 노드의 표면**으로 골라진다. 그래서 표면과 맞지 않는 명령이 통과하면 조용히 잘못 처리됐다. `form` 대기는 sentinel 불일치 폴백으로 **빈 폼이 제출된 것처럼** 완료됐다. `buttons` 대기는 `resolveButtonInteraction` 의 else(d) 폴백으로 **엉뚱한 `continue` 포트로 분기**했다. 그래서 `resolveWaitingNodeExecutionId` 가 대기 노드의 표면을 판정해 도착 명령의 허용 여부를 발행 전에 검사한다.
 
-- **`form`/`buttons` 는 자기 명령만, `ai_conversation`/`ai_form_render` 는 넷 다 받는 이유**: AI 표면은 이미 다른 종류의 명령을 정상적으로 받도록 설계됐다. `render_form` 응답(`form_submitted`)과 낡은 `button_click` 을 다시 park 하는 불변식이 그것이다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 와 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md) 에 있다. 여기서 넷을 좁히면 두 계약이 깨진다. `form`/`buttons` 는 한 가지 목적의 표면이라 자기 명령만 받는 것이 자연스럽다.
+- **`form`/`buttons` 는 자기 명령만, `ai_conversation`/`ai_form_render`/`sop_confirmation` 은 넷 다 받는 이유**: AI 표면은 이미 다른 종류의 명령을 정상적으로 받도록 설계됐다. `render_form` 응답(`form_submitted`)과 낡은 `button_click` 을 다시 park 하는 불변식이 그것이다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 와 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md) 에 있다. 여기서 넷을 좁히면 두 계약이 깨진다. `form`/`buttons` 는 한 가지 목적의 표면이라 자기 명령만 받는 것이 자연스럽다. `sop_confirmation` 은 `ai_conversation` 의 하위 상태라 같은 대화 흐름의 명령을 받는다([입력 대기 이벤트](../CLE-API/CLE-API-WS-EVENTS-WAITING.md#sop-확인-카드와-선택지는-conversationconfig-안에-싣는다)).
 - **새 코드를 만들지 않는 이유**: 기존 `InvalidExecutionStateError` 를 다시 쓰면 진입점별 매핑(WS ack `INVALID_EXECUTION_STATE` / REST `/continue` 422 `INVALID_STATE` / EIA 409 `STATE_MISMATCH`)이 저절로 따라온다. 이 거부는 EIA-IN-13 필수 요구사항과 EIA `STATE_MISMATCH` 행이 이미 약속한 동작이다. 코드가 그 미이행 틈을 메운 것이지 새 계약이 아니다.
 - **판정할 수 없어도 거부(fail-closed)하는 이유**: 짝이 되는 `dispatchResumeTurn` 도 맞는 처리기를 못 찾으면 거부(`RESUME_CHECKPOINT_MISSING`)한다. 표면을 판정할 수 없는 행은 어차피 워커에서 그 에러로 실행이 끝난다(`form` 은 정적 handler metadata 로 항상 판정되므로 이 경우에 오지 않는다). 발행 전에 동기로 거부하면 실행이 `waiting_for_input` 으로 남아 복구 가능성이 높다. 이 프로젝트의 fail-open 선례는 인프라 가용성(Redis/DB) 상황에 한정된다. 데이터 정합성 검사는 fail-closed 가 원칙이다. 서브 워크플로우 워크스페이스 격리를 fail-closed 로 바꾼 선례와 같은 방향이다.
 

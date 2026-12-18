@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 14
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "b20a7531cb99a7e4d7492c623295a558914219c60ea81928c7fbe716311ffcd9"
+content_hash: "40196e73e37979ae48b7bfc93dc44ac287408736304eb662cd1bb776243c2b74"
 read_as: "approved_fallback"
-task: "CLE-T-P0W82J"
+task: "CLE-T-84KEYG"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "429392fc8bc1a9ff3934ad3637e154565a657aec37998576ce9dd3113f83105f"
-etag: "sha256-d949516bf5fe9a8c138849ae4bed3931eda0f4aa1cc37709114f415d8ce62abf"
+mirror_sha256: "e83b3bfae6dbd1a97fac12ee958c87bbaa1c457516d9cc3c64de1e3c25a28afa"
+etag: "sha256-445baba26c75a0780ef06fb111998c07a9d505131cff5b095a8ef5f4116cccb7"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -115,7 +115,7 @@ flowchart TD
 
 노드 핸들러는 런타임 실패를 `port: 'error'` 출력으로 보낸다. `output.error`(`code`, `message`, `details`)의 형태는 [노드 출력 규약 3.2](CLE-NODE-OUTPUT.md#32-outputerror-표준-형태)가 정하고 `details` 의 공통 필드와 노드별 스키마는 [3.2.1](CLE-NODE-OUTPUT.md#321-details-의-공통-표준-필드) · [3.2.2](CLE-NODE-OUTPUT.md#322-details-의-노드별-선택-스키마)가 정한다.
 
-동작 규칙은 다음과 같다.
+동작 규칙은 다음과 같다. 규칙 2 ~ 4 의 예외는 규칙 7 에 있다.
 
 1. 사전 검증 에러(설정 오류)는 이 형태로 감싸지 않는다. 그대로 throw 해서 실행 전체를 `failed` 로 바꾼다.
 2. `error` 포트에 연결선이 있으면 `output.error` 를 포함한 `output` 전체를 그 연결선으로 보내고 다음 노드를 실행한다.
@@ -123,6 +123,7 @@ flowchart TD
 4. 에러 포트로 보낸 노드의 노드 실행 상태는 `failed` 로 기록한다. 실행은 계속 진행한다.
 5. 다음 노드는 `$node["X"].output.error?.code` 로 분기하거나 `$node["X"].port === 'error'` 로 판단한다.
 6. 멀티턴 AI 노드가 `max_retries` 같은 사유로 에러 종료하면 `output.error` 와 `output.result` 가 함께 있을 수 있다. 에러 여부는 `output.error` 가 있는지로 판단하고 부분 수집한 결과는 `output.result` 에서 읽는다.
+7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다.
 
 핸들러가 실패를 throw 하고 이 정책이 걸리면 엔진이 출력을 만든다(`error-policy.handler.ts`). `output` 은 `{ error: { code, message } }` 이고 `details` 는 싣지 않는다. 엔진은 이 출력에 `error` 포트를 고르므로 위 규칙 2 · 3 · 4 가 `port: 'error'` 출력과 똑같이 걸린다.
 
@@ -197,7 +198,7 @@ flowchart TD
 
 ### 런타임 에러만 에러 포트로 보내는 이유
 
-통합 노드의 사설망 차단과 자격 증명 해석 실패를 런타임 에러 포트로 보내기로 한 결정(D4)의 근거는 [노드 출력 규약](CLE-NODE-OUTPUT.md#rationale)에 있다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 결정이다.
+통합 노드의 사설망 차단과 자격 증명 해석 실패를 런타임 에러 포트로 보내기로 한 결정의 근거는 [노드 출력 규약](CLE-NODE-OUTPUT.md#rationale)에 있다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 결정이다.
 
 ### 두 키가 함께 있는 이유
 
@@ -294,3 +295,14 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 - (b) `route_to_error_port` 노드만 막는다: 정책을 바꾼 뒤에도 남은 `error` 연결선이 성공할 때 열리는 경로가 남는다.
 - (c) 지금 동작을 둔다: 동적 에러 포트에 이은 노드가 성공할 때도 실행된다.
+
+### 재개 턴의 에러는 에러 포트로 보내지 않는다
+
+결정일: 2026-12-04
+
+입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나면 `port` 가 `error` 여도 규칙 2 ~ 4 로 라우팅하지 않고 노드 실행과 실행을 `failed` 로 마감한다(§2 규칙 7). `port: 'error'` 출력을 경로와 무관하게 같은 규칙으로 다룬다는 앞선 결정([throw 한 실패도 `error` 포트를 고른다](#throw-한-실패도-error-포트를-고른다) 등)의 예외이고 재개 턴 하나로 좁힌다.
+
+- 입력 대기 중인 멀티턴 AI 턴의 에러는 실행을 `failed` 로 마감한다는 결정이 이미 있다([실행 상태 머신 — Rationale](../CLE-EXEC/CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정). 규칙 7 은 그 결정을 에러 포트 규칙 쪽에 적은 것이다.
+- 마지막 턴 재시도는 실행이 `failed` 일 때만 받는다([재시도 전제와 재시도 턴 시작](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)). 에러 포트로 흐름을 이으면 실행이 `failed` 로 끝나지 않아 재시도할 수 없다.
+- 기각: 재개 턴도 첫 진입 턴처럼 규칙 2 ~ 4 로 라우팅하는 안. 위 두 결정과 어긋난다.
+- 기각: 첫 진입 턴까지 예외를 넓히는 안. 첫 진입 턴은 입력 대기 전이라 `waiting_for_input → failed` 결정이 걸리지 않는다. 다른 노드처럼 에러 포트로 흐름을 잇고, 그때는 실행이 `failed` 가 아니라 재시도하지 않는다.

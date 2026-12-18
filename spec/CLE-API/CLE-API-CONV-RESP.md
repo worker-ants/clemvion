@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "91a9ee5b8a333442286105e90e111c17f7be167a17c66acf34b3b8e60d0f5413"
+content_hash: "f8fc9f0af53618bf5815cf5ca27ea5a0d00229c6875b72e1d0ec8a1c3e6a0d9a"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "de4f83e4a0ca5ff9821f826e09b52ed8076af340c039f1288c7e97f0eb4638e4"
-etag: "sha256-da0c25ad72caffa0741664e7f08e52ce42fe3e7436216089fdcb4d61ec42abfc"
+mirror_sha256: "a4b34873a961575f8d2d7f6c9e6127d79e9c9ac7a43cbf3ca35acd45890d4453"
+etag: "sha256-ec0bcfec7158703f008e56f2a99f934cd0b9a3a5f1b520baea79d7309f7150f0"
 ---
 ## 개요
 
@@ -121,7 +121,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 
 | 코드 | 의미 | 사용 상황 |
 |------|------|-----------|
-| 200 | OK | 조회, 수정 성공 |
+| 200 | OK | 조회, 수정 성공. 자원을 만들지 않는 액션 POST(로그인 · 연결 테스트 등)도 `200` 이다. 흐름의 부수 효과로 행을 만드는 액션(OAuth 시작 · 초대 수락)도 같다([HTTP API 규약](CLE-API-CONV.md#규칙) 규칙 9) |
 | 201 | Created | 생성 성공 |
 | 202 | Accepted | **비동기 수락.** 큐에 넣고 바로 돌아오며 결과는 별도 채널(실행 상세·WebSocket·SSE)로 전한다. 웹훅 수신([§11](CLE-API-CONV-HOOK.md#11-웹훅-수신-엔드포인트))·실행 트리거·재임베딩 같은 긴 작업에 쓴다. no-content 가 아니다. `{ data: { executionId, ... } }` ack 본문을 싣는다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md), [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 채팅 채널 수신이 실행을 시작하지 않고 버린 update 도 `202`·`executionId: 'ignored'` 다. 큐에 넣지 않는 예외이고 인터랙션은 `200` 기본 응답이다([채팅 채널 「인바운드 관문 순서」](../CLE-CHAT/CLE-CHAT-CORE-GATE.md#인바운드-관문-순서)) |
 | 204 | No Content | 삭제 성공 |
@@ -137,8 +137,6 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 | 500 | Internal Server Error | 서버 에러 |
 | 502 | Bad Gateway | **외부 제3자 API**(채팅 채널 provider 등) 호출 실패. 다시 시도할 수 있다. 코드: `CHAT_CHANNEL_SETUP_FAILED`(채팅 채널 `setupChannel` 실패, [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 아래 `503` 과 구분한다. `502` 는 외부 제3자, `503` 은 우리 인프라다. `WEBAUTHN_DISABLED` 의 `503` 예외는 `503` 행에 있다. 노드 출력 안의 `statusCode` 와는 다른 축이다. 그쪽은 HTTP Request 노드가 받은 응답 상태이고 이 표는 우리 API 가 클라이언트에 주는 상태다 |
 | 503 | Service Unavailable | 상위 의존성(Redis 등)의 일시 장애로 요청을 받을 수 없다. 다시 시도할 수 있다. 코드: `SERVER_SHUTTING_DOWN`(SIGTERM 뒤 수동 실행 진입점의 새 실행 거부)·`EXECUTION_ENQUEUE_FAILED`(재개 메시지 발행 실패로 취소·재개 명령 미수락)·`SERVICE_UNAVAILABLE`(로그인 2단계 Passkey 인증 검증에서 Passkey 인증 챌린지를 기록하지 못함, [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름)). 채팅 채널 인바운드의 `/start` 도 기존 실행 취소가 `EXECUTION_ENQUEUE_FAILED` 로 실패하면 `202` 대신 이 `503` 을 그대로 돌려주고 새 실행을 시작하지 않는다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 채팅 채널 인바운드의 `/cancel` 과 진행 중인 대화의 입력(재개 명령)은 큐에 넣지 못해도 이 `503` 을 돌려주지 않는다. `202` 로 답하고 채널 건강도를 `degraded` 로 둔다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). 코드 정의는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 WebSocket 명령 절이고 `SERVICE_UNAVAILABLE` 은 시스템 절이다. 예외로 `WEBAUTHN_DISABLED`(Passkey 환경 변수 미설정, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수))도 이 상태를 쓴다. 일시 장애가 아니라 서버 설정으로 꺼진 기능의 응답이다. 이 코드는 운영자가 설정을 바꿀 때까지 회복되지 않는다. 로그인(`POST /api/auth/login`)도 Passkey 만 등록하고 TOTP 가 꺼진 계정을 이 코드로 거부한다. 클라이언트는 다시 시도하지 않는다. Passkey 설정 화면은 가용성 조회 결과로 기능을 숨긴다. 로그인 화면은 이 코드를 받으면 안내 문구를 보여 준다 |
-
-자원을 만들지 않는 POST 액션의 성공 코드를 정하는 행은 아직 없다. [미결 사항](CLE-API-CONV.md#미결-사항) 참조.
 
 ## 8. 페이지네이션
 
@@ -159,9 +157,9 @@ Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으�
 
 | 목록 | 경로 | 응답 `data` 안의 페이지 |
 | --- | --- | --- |
-| Background Runs([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) | `GET /api/executions/{executionId}/background-runs/{backgroundRunId}` | `nodeExecutions.{ data, nextCursor, hasMore }` |
+| Background Runs([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) | `GET /api/executions/:executionId/background-runs/:backgroundRunId` | `nodeExecutions.{ data, nextCursor, hasMore }` |
 | [로그인 이력](../CLE-OBS/CLE-OBS-AUDIT-LOGIN.md#조회-api) | `GET /api/users/me/login-history` | `items` · `nextCursor`. `hasMore` 는 없다 |
-| [SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) | `GET /api/executions/{executionId}/sop-trace` | `items` · `nextCursor` · `hasMore` |
+| [SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) | `GET /api/executions/:executionId/sop-trace` | `items` · `nextCursor` · `hasMore` |
 
 워크플로우별 실행 목록(`GET /api/executions/workflow/:workflowId`)은 cursor 방식이 아니라 §8.1 offset 방식(`{ page, limit, totalItems, totalPages }`)이다.
 

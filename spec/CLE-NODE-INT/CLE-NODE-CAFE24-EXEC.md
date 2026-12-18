@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-EXEC"
 title: "Cafe24 노드 — 실행 로직"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "3c901a535cadf6d83f0f2fc7a9893065d257686c3909521b490b32af51dc4883"
+content_hash: "a4b805d5a69f849a5dfa886f20aa39cc7405530a935e00465a5dbe6ee328e8a4"
 read_as: "approved_fallback"
-task: "CLE-T-99BJD3"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "25020ea7dd35e20215856ed79b990b795db5150ebe133d00dd8fa4c227935b4f"
-etag: "sha256-d58485e2d94c2949330dce04bd56e75f0627cd8724a9cf8be7d39f5bc58aad49"
+mirror_sha256: "a36dc9f6dc8b20fc5312e7b63ed9a141a401e94857c83135e3a6f7e16b240bab"
+etag: "sha256-144308530534b948d19330a0b49b077f95ab565c448d568010686cd9b178e0c2"
 ---
 ## 개요
 
@@ -26,11 +26,11 @@ etag: "sha256-d58485e2d94c2949330dce04bd56e75f0627cd8724a9cf8be7d39f5bc58aad49"
 
 단계 번호와 실행 순서는 다르다. 노드는 1단계 뒤에 dry-run 판정(아래 「dry-run」)을 하고 5단계 검사를 3단계 통합 해소보다 먼저 한다. 3단계 뒤에는 `mall_id` 형식을 확인한다. 형식이 어긋나거나 `mall_id` 가 없으면 4단계에 닿기 전에 `CAFE24_INVALID_MALL_ID` 로 끝난다([에러 코드](CLE-NODE-CAFE24-CONFIG.md#에러-코드)). 4단계와 6단계는 9단계의 API 클라이언트가 요청을 보내기 전에 한다. 순서의 기준은 [통합 operation 실행 층 「호출자별 순서」](CLE-NODE-INT-COMMON-OPS.md#호출자별-순서)다.
 
-1. **설정 정규화**: `resource`·`operation` 으로 메타데이터를 찾아 `{ method, path, requiredFields, optionalFields, paginated, responseShape }` 를 얻는다. 없으면 `CAFE24_UNKNOWN_OPERATION` 으로 에러 포트에 보낸다(D4).
+1. **설정 정규화**: `resource`·`operation` 으로 메타데이터를 찾아 `{ method, path, requiredFields, optionalFields, paginated, responseShape }` 를 얻는다. 없으면 `CAFE24_UNKNOWN_OPERATION` 으로 에러 포트에 보낸다.
 2. **설정 에코 만들기**: `integrationId`·`resource`·`operation`·`fields`·`pagination` 을 원본 설정에서 하나씩 명시적으로 읽어 에코한다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 D1). `fields`·`pagination` 의 `{{ }}` 표현식은 그대로 남는다. 자격 증명은 싣지 않는다.
-3. **통합 자격 증명 해소**: `getForExecution` 으로 통합을 읽고 `serviceType='cafe24'`·`status='connected'` 를 확인한다. 넘기는 인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용) 이 정한다. 실패하면 `INTEGRATION_TYPE_MISMATCH`·`INTEGRATION_NOT_CONNECTED` 로 에러 포트에 보낸다(D4). 통합이 없거나 다른 워크스페이스 소속이면 공통 규칙대로 `INTEGRATION_CALL_FAILED` 가 된다.
-4. **자격 증명 충족 검증**: `mall_id`·`app_type`·`access_token`·`refresh_token` 이 없으면 `INTEGRATION_INCOMPLETE` 다. `app_type='private'` 인데 `client_id`·`client_secret` 이 없어도 같다(D4).
-5. **필수 필드·조건부 필수 제약 검증**: 메타데이터의 `requiredFields`(모두 필수)가 `config.fields` 에 다 있는지, 조건부 필수 제약(`constraints`)을 만족하는지 확인한다. 제약 종류와 의미는 [Cafe24 operation 메타데이터](CLE-C24-META)가 정한다. 어기면 `CAFE24_MISSING_FIELDS` 로 에러 포트에 보내고, `details` 에 어느 필드나 어느 제약 종류가 어긋났는지 적는다(D4).
+3. **통합 자격 증명 해소**: `getForExecution` 으로 통합을 읽고 `serviceType='cafe24'`·`status='connected'` 를 확인한다. 넘기는 인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용) 이 정한다. 실패하면 `INTEGRATION_TYPE_MISMATCH`·`INTEGRATION_NOT_CONNECTED` 로 에러 포트에 보낸다. 통합이 없거나 다른 워크스페이스 소속이면 공통 규칙대로 `INTEGRATION_CALL_FAILED` 가 된다.
+4. **자격 증명 충족 검증**: `mall_id`·`app_type`·`access_token`·`refresh_token` 이 없으면 `INTEGRATION_INCOMPLETE` 다. `app_type='private'` 인데 `client_id`·`client_secret` 이 없어도 같다.
+5. **필수 필드·조건부 필수 제약 검증**: 메타데이터의 `requiredFields`(모두 필수)가 `config.fields` 에 다 있는지, 조건부 필수 제약(`constraints`)을 만족하는지 확인한다. 제약 종류와 의미는 [Cafe24 operation 메타데이터](CLE-C24-META)가 정한다. 어기면 `CAFE24_MISSING_FIELDS` 로 에러 포트에 보내고, `details` 에 어느 필드나 어느 제약 종류가 어긋났는지 적는다.
 6. **토큰 만료 확인과 갱신**: `Integration.token_expires_at` 이 지났거나 60초 안에 만료되면 호출 전에 자동 갱신한다. 갱신 실패의 상태 전이(리프레시 토큰 `invalid_grant` 면 `error(auth_failed)`, 전송 3회 연속 실패면 `error(network)`)와 갱신 요청의 여러 인스턴스 사이 직렬화는 [OAuth 연결과 토큰 갱신](../CLE-INT/CLE-INT-OAUTH.md)과 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)에서 정한다. 갱신 요청이 401 · 403 으로 거절되거나 400 `invalid_grant` 로 실패하면 이번 실행은 `CAFE24_AUTH_FAILED` 로 끝난다. 그 밖의 상태로 실패하면 `CAFE24_TRANSPORT_FAILED` 로 끝나고 연속 전송 실패 횟수에 세지 않는다. 통합이 `error` 로 바뀐 뒤의 실행은 `INTEGRATION_NOT_CONNECTED` 로 끝난다. 기준은 [Cafe24 노드 설정 「토큰 갱신 실패」](CLE-NODE-CAFE24-CONFIG.md#토큰-갱신-실패)이다.
 7. **URL 만들기**: `https://{credentials.mall_id}.cafe24api.com/api/v2/admin/{operation.path}`. `{path}` 는 메타데이터의 path 템플릿(예: `products/{product_no}`)이고 path 파라미터는 `fields` 에서 채운다.
 8. **query·본문 만들기**: 메타데이터의 `fields[*].location`(path·query·body)에 따라 나눈다. `pagination.{limit, offset}` 은 언제나 query 다. 본문을 Cafe24 요청 봉투로 감싸는 일은 9단계의 API 클라이언트가 혼자 맡는다.
@@ -39,9 +39,9 @@ etag: "sha256-d58485e2d94c2949330dce04bd56e75f0627cd8724a9cf8be7d39f5bc58aad49"
    - POST·PUT 본문을 Cafe24 요청 봉투(`{ shop_no?, request: { ...payload } }`)로 감싼다. 직렬화 규칙은 [Cafe24 operation 메타데이터](CLE-C24-META) wire format 절이 단일 기준이다. DELETE·GET 에는 감싸지 않는다. 호출자가 이미 `{request: ...}` 로 감싼 본문을 넘기면 즉시 throw 해 이중 감싸기를 막는다(개발 단계 가드).
    - 응답 헤더 `X-Cafe24-Call-Remain` 을 지켜보고 429 를 받으면 기다렸다 재시도한다([호출 제한](#호출-제한)).
    - 401 을 받으면 액세스 토큰을 한 번 갱신하고 같은 요청을 한 번 재시도한다. 6단계의 사전 갱신이 경쟁 구간에서 빗나간 경우를 되살리는 장치다. 403 은 갱신 없이 즉시 격하한다. 절차는 [인증 실패 처리](CLE-NODE-CAFE24-CONFIG.md#인증-실패-처리)가 정한다.
-   - 현재 구현은 상위 취소 신호(`context.abortSignal`)를 API 클라이언트에 넘긴다. 그 때문에 생긴 `AbortError` 는 에러 포트로 바꾸지 않고 다시 던져 노드 실행이 `cancelled` 로 분류되게 한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 이 `AbortError` 는 연속 전송 실패 카운터에도 넣지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)). 요청 자체 타임아웃은 노드 취소가 아니고 전송 실패다. 신호 연쇄와 두 `AbortError` 를 가르는 방법은 [노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)이 정한다.
+   - 현재 구현은 상위 취소 신호(`context.abortSignal`)를 API 클라이언트에 넘긴다. 그 때문에 생긴 `AbortError` 는 에러 포트로 바꾸지 않고 다시 던진다. 엔진은 중단 이유에 따라 노드 실행을 기록한다. 노드 취소면 `cancelled` 이고 워크플로우 시간 한도 · 안전 종료 같은 서버 쪽 중단이면 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 · 23). 호출자가 건 시한(`TimeoutError`)으로 끊긴 호출은 취소가 아니고 `timedOut: true` 를 붙인 실패 결과다([통합 operation 실행 층 — 결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러)). 노드 경로의 신호는 이 시한을 싣지 않으므로 노드 실행에서는 이 결과가 생기지 않는다. 이 `AbortError` 는 연속 전송 실패 카운터에도 넣지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)). 요청 자체 타임아웃은 노드 취소가 아니고 전송 실패다. 신호 연쇄와 두 `AbortError` 를 가르는 방법은 [노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)이 정한다.
 10. **응답 파싱**: JSON 본문을 그대로 `output.response` 에 둔다. `meta.statusCode`, `meta.durationMs`, `meta.callUsage`(헤더 `X-Cafe24-Call-Usage`), `meta.callRemain`(헤더 `X-Cafe24-Call-Remain`)을 채운다.
-11. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 1건 남긴다. 실행 취소(`AbortError`)로 끝난 호출은 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). operation 조회(1단계)와 필수 필드 검사(5단계)의 실패도 통합을 얻기 전에 끝나므로 남기지 않는다. dry-run 모의 출력은 1단계 직후에 끝나 이 단계에 닿지 않는다. `error.code` 는 [에러 코드](CLE-NODE-CAFE24-CONFIG.md#에러-코드) 표의 값이다. API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) INT-US-05).
+11. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 1건 남긴다. 중단(`AbortError`)으로 끝난 호출은 노드 취소든 서버 쪽 중단이든 남기지 않는다([통합 노드 공통 규칙 7](CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). operation 조회(1단계)와 필수 필드 검사(5단계)의 실패도 통합을 얻기 전에 끝나므로 남기지 않는다. dry-run 모의 출력은 1단계 직후에 끝나 이 단계에 닿지 않는다. `error.code` 는 [에러 코드](CLE-NODE-CAFE24-CONFIG.md#에러-코드) 표의 값이다. API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) INT-US-05).
     - `api_label` = 카탈로그 키 `cafe24.<resource>.<operation>`(예: `cafe24.product.product_list`). DB 에는 언어 정보가 없는 카탈로그 키만 저장하고 사람이 읽는 라벨은 프론트엔드 i18n 사전이 만든다([Cafe24 operation 메타데이터](CLE-C24-META) 카탈로그 키 절).
     - `api_method` = 메타데이터 행의 `method`(`GET`·`POST`·`PUT`·`DELETE`).
     - `api_path` = 메타데이터 행의 `path` 템플릿. placeholder 를 그대로 둔다(예: `products/{product_no}`). 실제 호출 URL 의 치환값을 넣지 않는다. 엔드포인트 단위로 묶고 path 안 ID 에 담긴 개인정보가 새지 않게 하기 위해서다.

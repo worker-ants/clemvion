@@ -2,19 +2,19 @@
 id: "CLE-API-CONV"
 title: "HTTP API 규약"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "a96bb2f22fcfafb058b54f54ac5a226558e0009d2eb1ffaf765d992adc83ef2e"
+content_hash: "4da02fed54fff661449546b12a2921e694f81394f9a5ce4d81f495f068af07ed"
 read_as: "approved_fallback"
-task: "CLE-T-VWC60Z"
+task: "CLE-T-84KEYG"
 source_paths: ["spec/5-system/2-api-convention.md"]
-mirror_sha256: "788cab9f86171c24f3064b45723065582cbe3ec36fbb3a04eb2fa4644a5caec3"
-etag: "sha256-a6ba7389fba33adb45ec48ea0b5eaa08bbffb2ec11da0c3fcd73a8c1c42af0e6"
+mirror_sha256: "fc80abc18f7a70872500c7f35e96f347c2c7a07a80d3ae4fb2a1c2cb123d286d"
+etag: "sha256-b21868cc663dc29cf0add75af732dc193e08be454c6f05cb655409f6e6d4c6ad"
 ---
 > 구현 상태: 부분 구현 (WebSocket `execution.continue` 는 미구현) · 원문: `spec/5-system/2-api-convention.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -45,7 +45,7 @@ API 를 읽는 쪽은 웹 프론트엔드 하나가 아니다. External Interact
 6. 응답에서 값이 없을 때 기본 표현은 `null` 이다. 키를 빼는 것은 [§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 의 두 기준 중 하나에 해당할 때만이고 그 필드를 문서화하는 절에 사유를 적는다.
 7. DTO 선언은 wire 를 그대로 반영한다. TS 타입이 `| null` 이면 OpenAPI 에 `nullable: true` 를 반드시 선언한다.
 8. 요청 PATCH 는 키 생략·`null`·값이 각각 다른 뜻인 PATCH 삼중 상태(tri-state)다. `null` 에 줄 뜻이 없는 필드는 `null` 을 거부하고 `null` 말고는 지울 방법이 없는 필드만 `null` 을 해제로 받는다([§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)). 응답의 부재 표현 규칙(규칙 6 · 7)을 요청 DTO 에 적용하지 않는다.
-9. 큐에 넣고 바로 돌아오는 요청은 `202 Accepted` 와 ack 본문을 돌려준다. `202` 는 no-content 가 아니다.
+9. POST 는 자원을 만들면 `201`, 자원을 만들지 않는 액션이면 `200` 으로 답한다. 액션이 흐름의 부수 효과로 행을 만들어도(OAuth 시작의 설치 대기 통합, 초대 수락의 멤버십) `200` 이다. 큐에 넣고 바로 돌아오는 요청은 `202 Accepted` 와 ack 본문을 돌려준다. `202` 는 no-content 가 아니다.
 10. `410 Gone` 은 존재했으나 사라졌거나 비활성인 리소스에 쓴다. 처음부터 없던 리소스는 `404` 다. 예외는 [§6](CLE-API-CONV-RESP.md#6-http-상태-코드) 의 `404` · `410` 행에 있다.
 11. `502` 는 외부 제3자 API 호출 실패에, `503` 은 우리 인프라 의존성의 일시 장애에 쓴다. 예외로 Passkey 환경 변수가 없을 때의 `WEBAUTHN_DISABLED` 도 `503` 이다. 이 응답은 다시 시도해도 회복되지 않는다([§6](CLE-API-CONV-RESP.md#6-http-상태-코드)). 언제 나는지는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수) 이 정한다.
 12. 요청 빈도 제한 수치의 단일 기준(single source of truth)은 [§7](CLE-API-CONV-RATE.md#7-요청-빈도-제한) 표다. 한도를 넘은 HTTP 요청에는 `429` 를 돌려준다. `Retry-After` 헤더를 함께 싣는지는 행마다 다르다. 어느 행이 싣는지는 §7 표 아래에 적는다. 예외가 있다. 서명 참조가 있는 채팅 채널 트리거의 인바운드는 전역 한도를 받지 않는다. 채팅 채널 인바운드는 대화 단위 한도를 넘어도 `202` 를 받는다([§7 머리 콜아웃](CLE-API-CONV-RATE.md#7-요청-빈도-제한)). WebSocket 명령은 HTTP 응답이 없고 소켓 `exception` 이벤트(`RATE_LIMITED`)로 알린다.
@@ -97,7 +97,6 @@ API 를 읽는 쪽은 웹 프론트엔드 하나가 아니다. External Interact
 ## 미결 사항
 
 - **`204` 삭제 응답의 건수 헤더**: [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 의 범위 삭제(`DELETE /api/agent-memories?scopeKey=`)가 프로젝트 첫 커스텀 응답 헤더 `X-Deleted-Count` 를 쓴다. `204` 라 본문이 없어 실제 삭제 행 수를 헤더로 싣고(0 가능, 멱등 삭제) cross-origin 에서 읽히도록 CORS `exposedHeaders` 에 넣는다. 그 문서는 이 방식을 이 규약의 공통 규칙(멱등 DELETE 와 커스텀 건수 헤더)으로 올리는 일을 별도 작업으로 넘겼다. 공통 규칙으로 올릴지 결정이 필요하다.
-- **자원을 만들지 않는 POST 의 성공 코드**: [§6](CLE-API-CONV-RESP.md#6-http-상태-코드) 은 `200` 을 조회·수정에, `201` 을 생성에 배정한다. 저장소에는 `@HttpCode(200)` 을 단 액션 POST 가 여럿 있고 OAuth 시작(설치 대기 통합 행 생성)이나 초대 수락(멤버십 행 생성)처럼 부수적으로 행을 만드는 POST 도 `200` 이다. [OpenAPI 문서화](CLE-API-SWAGGER.md) 는 광고한 코드와 실제 코드의 짝만 강제하고 어느 코드가 맞는지는 정하지 않는다고 스스로 적는다. §6 에 "액션 POST(자원 생성 없음 또는 부수 생성) = `200`" 행을 둘지 결정이 필요하다.
 - **서버 설정으로 꺼진 기능의 상태 코드**: `WEBAUTHN_DISABLED` 는 503 이고 같은 부류인 `OAUTH_CONFIG_MISSING`(서버 OAuth 설정 없음)은 500 이다([통합 관리](../CLE-INT/CLE-INT-MANAGE.md)). 두 코드를 한 상태로 맞출지, 맞춘다면 어느 쪽으로 맞출지 결정이 필요하다. 배경은 [응답 형식과 상태 코드](CLE-API-CONV-RESP.md#passkey-기능이-꺼졌을-때의-503-을-예외로-적었다) 의 Rationale 에 있다.
 
 ## 구현 위치
@@ -134,3 +133,12 @@ API 를 읽는 쪽은 웹 프론트엔드 하나가 아니다. External Interact
 규칙 5 는 페이지 목록과 작은 본인 목록만 적어서 여러 컨트롤러가 `ApiOkWrappedArrayResponse` 로 돌려주는 `{ data: [...] }` 형식이 규칙에 없었다. 작은 본인 목록을 이 형식으로 바꾸는 결정은 [응답 형식과 상태 코드](CLE-API-CONV-RESP.md) 의 Rationale 이 미뤄 두었다. 그래서 새 형식을 정하지 않고 지금 쓰는 형식만 적었다(NERV Task `CLE-T-GGDQSJ`).
 
 규칙 8 에는 요청 `null` 을 언제 거부하고 언제 해제로 받는지가 없었다. [§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 의 요청 PATCH 기준을 한 문장으로 줄여 옮겼다(NERV Task `CLE-T-WT4MBY`). 규칙 8 은 그 기준을 요약할 뿐이라 §5.5 의 기준이 바뀌면 이 문장도 함께 고친다.
+
+### 규칙 9 에 액션 POST 의 `200` 을 적었다
+
+결정일: 2026-12-18
+
+자원을 만들지 않는 POST 의 성공 코드는 미결 사항이었다. [OpenAPI 문서화 — 컨트롤러와 응답 DTO](CLE-API-SWAGGER-ROUTE.md) 는 광고한 코드와 실제 코드의 짝만 강제하고 어느 코드가 맞는지는 정하지 않았다. 2026-12-18 에 `codebase/backend` 컨트롤러의 POST 라우트를 모두 확인했다(NERV Task `CLE-T-84KEYG`). 자원을 만들지 않는 액션은 모두 `@HttpCode(200)` 을 달았고 Nest 기본값 `201` 로 남은 액션은 없었다. 그래서 지금 동작을 규칙 9 와 [§6](CLE-API-CONV-RESP.md#6-http-상태-코드) 의 `200` 행에 적었다.
+
+- 부수 효과로 행을 만드는 액션: OAuth 시작과 초대 수락은 행을 만들지만 요청의 목적은 설치 · 합류 흐름이고 만든 행을 새 자원으로 돌려주지 않는다. 그래서 `200` 에 넣었다. 같은 POST 가 경우에 따라 새 자원을 만들 때만 `201` 이다(예: [절차집 — 화면과 API 「자원을 만들지 않는 POST 는 200 이다」](../CLE-SOP/CLE-SOP-BOOK-UI.md#자원을-만들지-않는-post-는-200-이다) 의 승인).
+- 기각: 액션 POST 도 `201` 로 맞춘다. 이미 `200` 으로 답하는 액션의 응답 코드가 모두 바뀌어 클라이언트와의 계약이 깨진다.

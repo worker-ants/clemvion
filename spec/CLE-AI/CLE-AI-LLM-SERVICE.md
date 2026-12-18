@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-SERVICE"
 title: "LLM 클라이언트 — 서비스 계층과 모델 목록"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "27b26a3add309525f279f04c5ef68ee90900cce2f6621313ca5d3ba56baf1981"
+content_hash: "955bf9ed62d2a8b2e576e15adc33059abb36675611e7e4c235711a89fd6054a3"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "6b68703e227db819ddf8f50a6ae2d199114f0a17153a8e40bc2f9a47c6a2d20c"
-etag: "sha256-7e83a41f142e3deb441b29ab4ae361a74b93162a99d231f77a6baa1f94d63353"
+mirror_sha256: "d918929b1bf5d28bcccb18731bb7a1b0efd1e56960af6aa0e5c293d283ce224c"
+etag: "sha256-634e23ce864193b268837934dfbc8bbca5d18313171e41db6b90cd21ca381cc1"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ class LlmService {
 - Chat 종류 설정만 읽는다.
 - 프로바이더 매핑은 그대로다. Anthropic 클라이언트는 채운 temperature 도 보내지 않는다([인터페이스와 프로바이더 매핑 「Anthropic」](CLE-AI-LLM-IFACE.md#anthropic)).
 
-옵션은 사용자가 모델 설정을 골라 쓰는 호출에서 켠다. 내부 호출은 필요한 값을 직접 정하므로 켜지 않는다([Rationale](#모델-설정-기본-파라미터는-호출-옵션을-켠-곳에만-채운다)).
+옵션은 사용자가 모델 설정을 골라 쓰는 호출에서 켠다. 내부 호출은 필요한 값을 직접 정하므로 켜지 않는다([Rationale](#모델-설정-기본-파라미터는-호출-옵션을-켠-곳에만-채운다)). 예외로 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 는 사용자가 고른 모델 설정을 쓰지만 켜지 않는다([SOP 턴 처리 — LLM 연산 「모델 설정 기본 파라미터를 채우지 않는다」](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다)).
 
 | 호출 | `applyModelDefaults` |
 |------|----------------------|
@@ -98,6 +98,7 @@ class LlmService {
 | [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) 의 `chatStream` | 켠다 |
 | 지식 저장소 검색의 LLM 채점 리랭킹([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md)) | 켜지 않는다 |
 | 메모리 추출 · 롤링 요약([에이전트 메모리](CLE-AI-MEMORY.md)), 지식 저장소 그래프 추출 | 켜지 않는다 |
+| [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 의 판단 · 응답 작성 chat([SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)) | 켜지 않는다 |
 
 노드 디버그 기록 `meta.llmCalls[].requestPayload` 에는 채우기 전의 호출 값이 남는다. 채우기는 노드 핸들러가 아니라 `LlmService` 안에서 하기 때문이다.
 
@@ -200,6 +201,8 @@ AI 제품 요구사항 NF-AI-01 은 LLM 호출 타임아웃을 120초(스트리�
 - **노드 핸들러마다 병합**: AI 노드 셋과 어시스턴트가 같은 규칙을 따로 가진다. 한 곳만 고치면 규칙이 갈라진다.
 
 알고 받아들인 영향도 있다. OpenAI · Google 은 max_tokens 를 보내지 않으면 모델 상한까지 출력한다. 이제 설정의 max_tokens(폼 기본값 4096)가 들어가므로 그보다 긴 출력은 잘릴 수 있다. 사람이 이 점을 알고 이 안을 골랐다. 긴 출력이 필요하면 노드의 Max Tokens 나 모델 설정의 값을 올린다.
+
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 는 사용자가 모델 설정을 고르는 노드지만 이 옵션을 켜지 않는다. 채운 값이 호출 기록에 남지 않아 기록으로 호출을 재현할 수 없고, 대화형 노드에 맞춘 `max_tokens` 가 판단 연산의 JSON 출력을 자를 수 있어서다. 2026-12-03 에 정했고 근거는 [SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다) 에 있다.
 
 ### 없는 설정의 연결 테스트는 404 로 거절한다
 

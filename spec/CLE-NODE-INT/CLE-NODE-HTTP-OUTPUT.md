@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP-OUTPUT"
 title: "HTTP Request 노드 — 출력과 에러"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-HTTP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-HTTP"]
 area: "CLE-NODE-INT"
-content_hash: "fc658c7305cc930d8bdc1ee845afce03e0f5243a426e456c4a718f0f8afe229e"
+content_hash: "f5934dcc946e48175ab390e693bf1610092e8f6a9e0d567c44954d0561424e24"
 read_as: "approved_fallback"
-task: "CLE-T-649NR2"
+task: "CLE-T-84KEYG"
 source_paths: []
-mirror_sha256: "adb05194fba553bc3a7e33ded06e264f42d4769636a473decd8d38db486d45af"
-etag: "sha256-de1f563cfc0611f3c25b46f5610ff0f6e57c676694bf7f63a8f9c8a9bfb2d534"
+mirror_sha256: "c7facbc4bb63b67721f6913ba0dd750595d5c0c7e5ea77bdd07bcb498357bffb"
+etag: "sha256-4993b306b49b637325709292bc80fea6f0e399bad5f72ca777c95d62659b1a8e"
 ---
 ## 개요
 
@@ -22,7 +22,10 @@ etag: "sha256-de1f563cfc0611f3c25b46f5610ff0f6e57c676694bf7f63a8f9c8a9bfb2d534"
 
 ## 출력 구조
 
-노드 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 11 형식을 따른다. JSON 예시는 `undefined` 필드를 생략하고, 다섯 필드 밖의 최상위 키는 두지 않는다. `output.response` 는 Principle 8.2 의 1차 명명을 따른다. `status` 는 비블로킹 노드이므로 항상 생략한다. 케이스는 성공과 에러 둘뿐이다. 취소는 엔진이 기록하는 별도 종결이다. 노드 취소 신호로 요청이 끝나면 핸들러는 출력을 돌려주지 않는다. 엔진이 노드 실행을 취소됨(`cancelled`)으로 끝내고 취소 에러(`AbortError`)를 노드 실행의 `error` 에 남긴다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19).
+노드 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 11 형식을 따른다. JSON 예시는 `undefined` 필드를 생략하고, 다섯 필드 밖의 최상위 키는 두지 않는다. `output.response` 는 Principle 8.2 의 1차 명명을 따른다. `status` 는 비블로킹 노드이므로 항상 생략한다. 케이스는 성공과 에러 둘뿐이다. 중단은 엔진이 기록하는 별도 종결이다. 노드 취소 신호로 요청이 끝나면 핸들러는 출력을 돌려주지 않는다. 엔진은 중단 이유에 따라 노드 실행을 끝낸다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)).
+
+- 노드 취소(사용자 실행 중지, cancel-others-on-fail 등): 취소됨(`cancelled`)으로 끝내고 취소 에러(`AbortError`)를 노드 실행의 `error` 에 남긴다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
+- 워크플로우 시간 한도 · 안전 종료 같은 서버 쪽 중단: 실패(`failed`)로 끝낸다. 에러 코드는 `EXECUTION_TIME_LIMIT_EXCEEDED` · `SERVER_INTERRUPTED` 이고 노드 에러 처리 정책은 쓰지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 23).
 
 ### 2xx 성공 (`success`)
 
@@ -197,7 +200,7 @@ etag: "sha256-de1f563cfc0611f3c25b46f5610ff0f6e57c676694bf7f63a8f9c8a9bfb2d534"
 
 ### 런타임 에러 (`port: 'error'`)
 
-`execute()` 안의 실패는 모두 에러 포트로 간다([Rationale 「실패를 에러 포트로 통일」](CLE-NODE-HTTP.md#실패를-에러-포트로-통일)). 노드 취소 신호로 생긴 `AbortError` 는 실패가 아니라서 이 표에 없다([출력 구조](#출력-구조) 서두).
+`execute()` 안의 실패는 모두 에러 포트로 간다([Rationale 「실패를 에러 포트로 통일」](CLE-NODE-HTTP.md#실패를-에러-포트로-통일)). 노드 취소 신호로 생긴 `AbortError` 는 핸들러가 출력으로 돌려주지 않아 이 표에 없다([출력 구조](#출력-구조) 서두).
 
 | 코드 | 조건 | `output.error.details` | `output.response` | `output.responseHeaders` | `meta.statusCode` |
 |------|------|------------------------|-------------------|--------------------------|-------------------|
