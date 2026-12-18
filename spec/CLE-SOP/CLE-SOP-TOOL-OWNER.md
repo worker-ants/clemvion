@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 오류 분류"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "fc727fcfd8b249ec82558449087b0a07774e72af0a8e0e7924da15b5cbb477d7"
-read_as: "approved_fallback"
-task: "CLE-T-R9X1TJ"
+content_hash: "bddfdbaf3ba7dbe05357aa6c43ba5c58e2c0cc805e91d431c7f1d500e2340b5b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "e5290c1d52583503b9d01ff24eda4c9124894f2209c88278b0497950116f0f93"
-etag: "sha256-b6c18fe7a9ef807a461540511de8dc94ed2759e8fd253a876650d0d815ee86ed"
+mirror_sha256: "2ee0fa0b5699bbf51e1ab16a7088ce21fb45fa993d2c6108aa2d1bf05e47fdbc"
+etag: "sha256-8bac7a4babcf00e38d7a2ee73bf9ec81e63a8483a36a3eb40e88191431073fb0"
 ---
 ## 개요
 
@@ -276,9 +276,9 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 의 JSON 아닌 응답 |
 
 - 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값을 넣지 않는다.
-- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 이름과 달리 인증 실패(401 · 403)만 뜻하지 않는다. 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
-- `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패와 `not_found` 에는 없다. 권한 범위 부족처럼 실행기가 `acquire` 에서 낸 실패에도 없다.
-- 코드를 에러 코드 카탈로그에 올릴지와 노드 출력에 어떻게 실을지는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 인증 실패(401 · 403)뿐 아니라 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
+- `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패, `not_found`, 권한 범위 부족처럼 실행기가 `acquire` 에서 낸 실패에는 없다.
+- 카탈로그 등재는 [§6.27](../CLE-API/CLE-API-ERRCODES-SOP.md#627-sop-도구-실행기)이, 노드 출력과 화면 표기는 [SOP 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)가 정한다.
 
 ## Rationale
 

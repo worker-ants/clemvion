@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N-BACKEND"
 title: "다국어와 화면 문구 — 백엔드 문구 매핑"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI-I18N"
 ancestors: ["CLE-VISION", "CLE-UI", "CLE-UI-I18N"]
 area: "CLE-UI"
-content_hash: "e09b282f159ab36cfd0b680a7afee15236c14c3541bb08e6ce9187abe94aa591"
-read_as: "approved_fallback"
-task: "CLE-T-7QQPK7"
+content_hash: "f22900f9fc2841ada438178b436bdbf5ed0fe2ea975603e3458685bdc078c688"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "77fcdff570bb9a17d185ef02f014fb10744eb57861c355a46928a7daf6cac0e5"
-etag: "sha256-da236baa7b04f988a09dcfd060c643c61fea452a60cb72e18af2217b6426efab"
+mirror_sha256: "7431bb639b262715222f32326a55e02660a5b4d030b9ee71f319c860b6b3c3ee"
+etag: "sha256-85939400c9f7b2e08da4ed6ac46a9b89b57f8ade2a007f994305e9215d3af636"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ etag: "sha256-da236baa7b04f988a09dcfd060c643c61fea452a60cb72e18af2217b6426efab"
 
 | 원천(영문 원문) | 키 | 프론트엔드 매핑 표 | 번역 함수 |
 | --- | --- | --- | --- |
-| API 에러 응답 봉투 코드(`GRAPH_VALIDATION_FAILED` 등), 노드 `output.error.code`(`ErrorCode` enum) | 에러 코드(UPPER_SNAKE) | `ERROR_KO` | `translateBackendError(code, params, locale, fallback)` |
+| API 에러 응답 봉투 코드(`GRAPH_VALIDATION_FAILED` 등), 노드 `output.error.code`(`ErrorCode` enum), SOP 도구 실행기 코드(`SOP_TOOL_*`, 처리 넘김 출력 `detail.code` · 추적 이벤트 `tool_call` · `knowledge` 의 `code`, [SOP 에이전트 노드 — 실행 「도구 실행기 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)) | 에러 코드(UPPER_SNAKE) | `ERROR_KO` | `translateBackendError(code, params, locale, fallback)` |
 | `graphWarningRules[].message`(노드를 넘는 동적 경고) | 규칙 ID(`ruleId`, 예: `parallel:nested-depth-exceeded`) | `GRAPH_WARNING_KO` | `translateGraphWarning(result, locale)` |
 | AI 어시스턴트 SSE `error` 이벤트의 `code`: `ASSISTANT_NO_LLM_CONFIG` · `ASSISTANT_STREAM_FAILED` · `ASSISTANT_TOO_MANY_TOOL_CALLS` · `LLM_RATE_LIMIT` · `LLM_CONNECTION_ERROR` · `LLM_OUTPUT_MALFORMED` · `LLM_STREAMING_UNSUPPORTED`([에러 코드 규약과 카탈로그 §6.25](../CLE-API/CLE-API-ERRCODES.md#625-ai-어시스턴트-스트림-도메인-문서-참조)) | 에러 코드(UPPER_SNAKE) | 어시스턴트 패널 모듈의 `ERROR_MESSAGE_KEYS`(`ReadonlyMap`, 코드 → `assistant.*` 사전 키). 사전 키에는 ko/en 짝이 있다. `ERROR_KO` 에는 올리지 않는다 | `t(key)` |
 | 통합 화면 에러 응답 코드(REST 봉투): `CAFE24_PRIVATE_APP_ALREADY_CONNECTED` · `CAFE24_PRIVATE_APP_INSTALL_PENDING` · `MAKESHOP_INSTALL_PENDING` · `EDITOR_REQUIRED` · `ADMIN_REQUIRED` · `INTEGRATION_NAME_TAKEN` · `INTEGRATION_OWNER_NOT_MEMBER`([통합 관리 「에러 코드」](../CLE-INT/CLE-INT-MANAGE.md#에러-코드)) | 에러 코드(UPPER_SNAKE) | `integration-error-codes.ts` 의 `INTEGRATION_ERROR_CODE_TO_I18N`(코드 → `integrations.*` 사전 키). 사전 키에는 ko/en 짝이 있다. `ERROR_KO` 에는 올리지 않는다 | `formatIntegrationErrorToast(err, t, fallbackKey)` |
@@ -58,6 +58,7 @@ etag: "sha256-da236baa7b04f988a09dcfd060c643c61fea452a60cb72e18af2217b6426efab"
 
 - **끼워 넣기 계약**: 1행 · 2행의 백엔드는 영문 `message`(원문이자 폴백)와 함께 동적 값을 `params: Record<string, string | number>` 로 보낸다. 그래프 경고는 `GraphWarningRule.evaluate` 의 반환 타입 `{ message, params? }` 가 그 계약이다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)). 프론트엔드 템플릿은 기존 `core.ts` 의 `interpolate()` 와 `{{name}}` 이중 중괄호를 그대로 쓴다. 새 끼워 넣기 문법을 만들지 않는다. `ERROR_KO` · `GRAPH_WARNING_KO` 에 매핑이 없거나 한국어가 아닌 로케일이면 영문 `message` 로 폴백한다. 3행(어시스턴트)은 `params` 를 쓰지 않는다. 3행에서는 표에 없는 코드만 서버가 보낸 영문 `message` 로 폴백한다. 그 `message` 는 백엔드 문구 표에 있는 코드면 코드별 고정 영문이고 없는 코드면 공통 폴백 문구다([워크플로우 AI 어시스턴트 §에러 처리](../CLE-WF/CLE-WF-ASSIST.md#에러-처리)). 4행(통합 화면)도 `params` 를 쓰지 않는다. 4행이 끼워 넣는 값은 설치 대기 409 의 `details.pendingInstallExpiresAt` 하나다. 그 값이 있으면 화면 시각으로 바꿔 `integrations.retryAfterPendingInstallExpiry` 문구의 `{{expiresAt}}` 에 넣고 사전 문구 뒤에 붙인다. 5행도 `params` 를 쓰지 않는다. 코드로 문구를 고르는 일은 `resolveServerError` 하나가 맡는다. 화면은 자기 표(`overrides`, 코드 → 사전 키)와 실패 문구(`fallback`)를 넘긴다. 순서는 화면 표, 5행 표, 서버 `message`, 실패 문구다. 응답 본문이 없으면(네트워크 에러 포함) 실패 문구다. 표는 자기 키만 본다. `constructor` 같은 객체 기본 속성 이름은 코드로 보지 않는다. 코드는 대소문자를 그대로 맞춘다. 5행은 서버 `message` 를 괄호에 붙이지 않는다. 4행도 같은 해석을 쓴다. `INTEGRATION_ERROR_CODE_TO_I18N` 이 화면 표다. 두 표에 다 있는 코드(`EDITOR_REQUIRED` · `ADMIN_REQUIRED`)는 통합 화면에서 4행 문구를, 그 밖의 화면에서 5행 문구를 쓴다. 화면 표에서 고른 코드면 사전 문구 뒤 괄호에 서버 `message` 를 붙이고 5행 표에서 고른 코드면 사전 문구만 보인다.
 - **세션 REST 코드**: 어시스턴트 세션 REST API 의 에러 코드(`ASSISTANT_SESSION_*`)는 1행을 따른다. 3행은 SSE `error` 이벤트만 다룬다.
+- **SOP 도구 실행기 코드**: 1행을 따른다. `ERROR_KO` 의 문장은 `params` 가 없는 고정 문장이다. 추적 이벤트에 영문 메시지가 실리지 않아 「절차 추적」 탭의 영어 화면에는 설명 문장 없이 분류와 짧은 표기만 보인다. 분류 7개와 짧은 표기는 탭에 보이는 값의 표기라 `editor.sopTrace.*` 사전 키(ko/en 짝)로 둔다. 근거는 [SOP 도구 실행기 코드의 설명 문장은 `ERROR_KO` 에 두고 영어 문장을 따로 두지 않는다](#sop-도구-실행기-코드의-설명-문장은-error_ko-에-두고-영어-문장을-따로-두지-않는다) 에 있다.
 - **도메인별로 표를 나눈다**: 에러 코드(UPPER_SNAKE)와 규칙 ID(`domain:kebab`)는 네임스페이스가 다르다. 한 표에 섞으면 출처 구분과 동등성 가드가 흐려진다. 표시 면이 다른 어시스턴트 SSE 코드도 같은 이유로 따로 둔다. 도메인별로 표를 나눈 기존 방식(`LABEL_KO`, `HINT_KO` …)과 같다.
 - **어시스턴트 에러 코드는 `ERROR_KO` 밖에 둔다(2026-10-24)**: 어시스턴트 에러 안내에는 ko/en 문구가 모두 있어야 해서 ko/en 짝이 있는 `assistant.*` 사전 키를 쓴다. 문구는 표시 면마다 하나다. 코드 문자열이 같아도 면이 다르면 표도 다르다. 어시스턴트 코드 가운데 노드 `output.error.code` 와 같은 문자열은 `LLM_RATE_LIMIT` 하나다. 노드 화면용으로 이 코드를 `ERROR_KO` 에 등록하는 것은 따로 허용한다. 그 등록은 어시스턴트 에러 버블의 문구를 바꾸지 않는다. 코드와 사전 키의 대응은 [워크플로우 AI 어시스턴트 §에러 처리](../CLE-WF/CLE-WF-ASSIST.md#에러-처리) 가 정본이다. 근거는 [어시스턴트 에러 코드를 컴포넌트 지역 표로 매핑하는 이유](#어시스턴트-에러-코드를-컴포넌트-지역-표로-매핑하는-이유) 에 있다.
 - **통합 화면 에러 코드도 `ERROR_KO` 밖에 둔다(2026-10-30)**: 통합 화면의 에러 토스트에는 ko/en 문구가 모두 있어야 해서 ko/en 짝이 있는 `integrations.*` 사전 키를 쓴다. 이 표를 읽는 곳은 통합 화면뿐이다. 코드의 뜻과 화면 동작은 [통합 관리 「에러 코드」](../CLE-INT/CLE-INT-MANAGE.md#에러-코드) 가 정본이다. 근거는 [통합 화면 에러 코드를 통합 화면 모듈의 표로 매핑하는 이유](#통합-화면-에러-코드를-통합-화면-모듈의-표로-매핑하는-이유) 에 있다.
@@ -66,7 +67,7 @@ etag: "sha256-da236baa7b04f988a09dcfd060c643c61fea452a60cb72e18af2217b6426efab"
 - **4행 괄호에 붙는 서버 `message`**: 4행 표에 올리는 코드의 서버 `message` 는 코드별 고정 문구여야 한다. 예외 원문, 다른 사용자의 식별자, 통합 ID 를 넣지 않는다. 서버 `message` 에 넣어도 되는 값은 요청자가 그 요청에 넣은 값뿐이고 지금은 `CAFE24_PRIVATE_APP_ALREADY_CONNECTED` 의 상점 식별자 하나다. 표에 코드를 더할 때 리뷰에서 이 조건을 확인한다. 가드는 없다. 근거는 [통합 화면 에러 토스트는 표에 있는 코드도 서버 `message` 를 괄호에 붙인다](#통합-화면-에러-토스트는-표에-있는-코드도-서버-message-를-괄호에-붙인다) 에 있다.
 - 금지: 백엔드 응답에 한국어를 직접 넣는 것, `Accept-Language` 로 서버에서 지역화하는 것. 규칙 3 의 영문 원문 원칙을 어기고 사전이 둘로 갈린다.
 - **영문으로 옮긴 범위**: 인증 · 트리거 모듈, 가드 거부 본문(NERV Task `CLE-T-CHP94Z`, [워크스페이스 가드 「가드 거부 에러 코드」](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md#가드-거부-에러-코드)), `modules/workspaces`(워크스페이스 · 초대 서비스)와 `modules/users` 의 응답 문구(2026-11-28, NERV Task `CLE-T-MBMPX5`)가 코드별 고정 영문이다. 초대 서비스의 소문자 코드는 화면이 `code` 로 분기해 바꾸지 않았고 5행 표에도 그 철자로 올린다. 새 코드의 선례가 아니다. 백엔드 테스트(`server-message-language.spec.ts`)가 이 범위의 한국어 응답 문구를 막는다. 초대 서비스의 `notify(…)` 인앱 알림 본문은 응답이 아니라 저장되는 알림이라 가드에서 빼고 아직 한국어다(NERV Task `CLE-T-18ZV7W`).
-- **의무와 점진의 경계**: 등록된 모든 `GraphWarningRule.id` 는 `GRAPH_WARNING_KO` 매핑과 동적 값 `params` 노출이 의무다(새 규칙을 더하면 같은 변경 안에서). `GRAPH_VALIDATION_FAILED` 의 `ERROR_KO` 매핑도 의무다. `ErrorCode` enum 전체의 `ERROR_KO` 매핑은 한꺼번에 강제하지 않는다. 영문 폴백 상태에서 사용자에게 자주 보이는 순서로 늘린다. 동등성을 강제하는 집합은 셋이다. 그래프 경고 규칙 전체, 사용자 노출용으로 명시 등록한 API 에러 코드 집합, 어시스턴트 SSE `error` 코드 집합(백엔드 문구 표와 `ERROR_MESSAGE_KEYS` 가 같은 코드를 가진다)이다. 통합 화면 에러 코드는 백엔드 코드 집합과의 동등성이 아니라 매핑 완결성만 강제한다. `INTEGRATION_ERROR_CODE_TO_I18N` 에 올린 코드마다 사전 키가 있어야 한다. 백엔드가 통합 화면에 보일 코드를 새로 내도 이 표에 저절로 들어오지 않는다. 5행 공용 코드 매핑은 두 가지를 강제한다. 표에 올린 코드마다 ko/en 사전 키가 있어야 하고, 위 가드가 보는 모듈(가드 모듈의 `SCANNED_PATHS`)이 내는 코드는 표에 있거나 매핑하지 않는 코드 목록에 있어야 한다(`server-error-messages.test.ts`). 대조 범위는 그 목록을 읽어 정한다. 그 밖의 코드는 점진 대상이다. `ERROR_KO` 는 `backend-labels.ts` 에 구현돼 있다.
+- **의무와 점진의 경계**: 등록된 모든 `GraphWarningRule.id` 는 `GRAPH_WARNING_KO` 매핑과 동적 값 `params` 노출이 의무다(새 규칙을 더하면 같은 변경 안에서). `GRAPH_VALIDATION_FAILED` 의 `ERROR_KO` 매핑도 의무다. `ErrorCode` enum 전체의 `ERROR_KO` 매핑은 한꺼번에 강제하지 않는다. 영문 폴백 상태에서 사용자에게 자주 보이는 순서로 늘린다. 동등성을 강제하는 집합은 넷이다. 그래프 경고 규칙 전체, 사용자 노출용으로 명시 등록한 API 에러 코드 집합, 어시스턴트 SSE `error` 코드 집합(백엔드 문구 표와 `ERROR_MESSAGE_KEYS` 가 같은 코드를 가진다), SOP 도구 실행기 코드 집합이다. SOP 도구 실행기 코드는 백엔드 `SOP_TOOL_CODES` 의 키, `ERROR_KO` 의 `SOP_TOOL_*` 키, 탭 짧은 표기 표 `TOOL_CODE` 의 키가 같아야 한다. 분류 표 `ERROR_CLASS` 의 키는 백엔드 `SopErrorClass` 의 값과 같아야 한다. 그래서 백엔드에 코드나 분류를 더하면 같은 변경에서 설명 문장과 짧은 표기도 더한다. 통합 화면 에러 코드는 백엔드 코드 집합과의 동등성이 아니라 매핑 완결성만 강제한다. `INTEGRATION_ERROR_CODE_TO_I18N` 에 올린 코드마다 사전 키가 있어야 한다. 백엔드가 통합 화면에 보일 코드를 새로 내도 이 표에 저절로 들어오지 않는다. 5행 공용 코드 매핑은 두 가지를 강제한다. 표에 올린 코드마다 ko/en 사전 키가 있어야 하고, 위 가드가 보는 모듈(가드 모듈의 `SCANNED_PATHS`)이 내는 코드는 표에 있거나 매핑하지 않는 코드 목록에 있어야 한다(`server-error-messages.test.ts`). 대조 범위는 그 목록을 읽어 정한다. 그 밖의 코드는 점진 대상이다. `ERROR_KO` 는 `backend-labels.ts` 에 구현돼 있다.
 - **정적 매핑 가드와의 경계**: 규칙 3 의 가드(P1-B)는 `*.schema.ts` 의 정적 `warningRules[].message` 만 본다. 동적 `graphWarningRules` 메시지와 에러 코드는 그 가드 밖이다. 이것은 규칙 5 의 가드(P3-C-1, P3-C-2)가 맡는다. 어시스턴트 SSE 코드와 통합 화면 에러 코드를 보는 테스트는 [자동 가드 요약](CLE-UI-I18N.md#자동-가드-요약) 의 5 행에 있다.
 
 ## 구현 위치
@@ -82,6 +83,9 @@ etag: "sha256-da236baa7b04f988a09dcfd060c643c61fea452a60cb72e18af2217b6426efab"
 - `codebase/backend/src/modules/auth/auth-error-bodies.ts` (인증 모듈 에러 본문의 코드별 고정 영문 `AUTH_ERROR_BODIES`)
 - `codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.ts` (어시스턴트 SSE `error` 이벤트의 코드별 고정 영문)
 - `codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.spec.ts`
+- `codebase/frontend/src/lib/i18n/__tests__/backend-labels.test.ts` (SOP 도구 실행기 코드 대조 · 문장 검사)
+- `codebase/frontend/src/lib/i18n/__tests__/sop-tool-codes-source.ts` (백엔드 코드 표와 분류 유니온을 원문에서 읽는 테스트 도우미)
+- `codebase/frontend/src/components/editor/run-results/sop-trace/sop-trace-labels.ts` (분류 · 짧은 표기 표 `ERROR_CLASS` · `TOOL_CODE`)
 
 ## Rationale
 
@@ -144,3 +148,14 @@ etag: "sha256-da236baa7b04f988a09dcfd060c643c61fea452a60cb72e18af2217b6426efab"
 - **기각: 5행 코드를 `ERROR_KO` 에 더한다.** `ERROR_KO` 에는 한국어 템플릿만 있어 영어 로케일에서는 서버 영문이 보인다. 어시스턴트(3행) · 통합 화면(4행)을 `ERROR_KO` 밖에 둔 이유와 같다.
 - **2026-11-28 에 넓혔다.** 워크스페이스 · 초대 · 사용자 서비스의 문구를 영문으로 옮기면서(NERV Task `CLE-T-MBMPX5`) 그 코드를 5행 표에 더하고 대조 범위를 가드 범위와 같게 했다. 해석 함수도 하나로 모았다(NERV Task `CLE-T-7QQPK7`). 화면마다 우선 문구를 고르던 방식이 제각각이라 4행과 5행의 순서가 어긋날 수 있었다.
 - **받아들인 한계.** 백엔드 대조 테스트는 가드의 `SCANNED_PATHS` 모듈이 내는 코드만 본다. 그 밖의 모듈 코드는 5행 표에 저절로 들어오지 않고 서버 문구로 폴백한다. 모듈의 문구를 영문으로 옮기는 Task 가 `SCANNED_PATHS` 를 넓히면 대조 범위도 함께 넓어진다. 가드는 `throw new …Exception(…)` 의 인자와 응답 문구 상수만 본다. 변수에 담아 던지거나 헬퍼 함수를 거친 문구는 잡지 못하며 테스트가 이 한계를 픽스처로 고정한다. 그래서 인증 모듈의 에러 본문은 상수(`AUTH_ERROR_BODIES`)로 모아 테스트가 같은 값을 본다.
+
+### SOP 도구 실행기 코드의 설명 문장은 `ERROR_KO` 에 두고 영어 문장을 따로 두지 않는다
+
+결정일: 2026-12-18
+
+「절차 추적」 탭에는 도구 실행기 코드(`SOP_TOOL_*`)마다 분류와 짧은 표기가 보이고 한국어 화면에는 설명 문장이 한 줄 더 보인다. NERV Task `CLE-T-K9KN9R` 에서 정했다.
+
+- **설명 문장은 백엔드 고정 영문 메시지의 한국어판이다.** 규칙 3 의 영문 원문 원칙대로 영문 정본은 백엔드 `SOP_TOOL_CODES` 한 곳이고 프론트엔드는 한국어만 더한다.
+- **기각: 문장을 ko/en 짝 사전 키로 둔다.** 3 · 4 · 5행의 방식이다. 영문 문장이 백엔드와 사전 두 곳에 생겨 어긋날 수 있다. 3 · 4 · 5행은 영어 화면에도 문장이 보여야 해서 사전을 썼다. 이 탭의 영어 화면에서는 분류와 짧은 표기로 실패 종류를 알 수 있다.
+- **분류와 짧은 표기는 탭 사전에 둔다.** 종료 사유 · 처리 넘김 사유처럼 탭에 보이는 값의 표기다. 코드를 사전 키로 그대로 쓰지 않고 camelCase 키로 옮긴 표(`TOOL_CODE`)를 둔다. 가드는 이 표의 키를 백엔드 코드 표와 견준다.
+- **대조 가드는 백엔드 원문을 정규식으로 읽는다.** 프론트엔드 테스트가 백엔드 모듈을 import 하지 않는 기존 방식(`backend-labels parity` 의 `*.schema.ts` 정적 파싱)과 같다. 표 형식이 바뀌어 읽지 못하면 읽은 키 수가 테스트의 코드 목록과 달라져 테스트가 실패한다.

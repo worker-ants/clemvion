@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "4c2d21bab5b4e343dddba62ffc6c8cc5322cd750ac13a25fa896237da6997e94"
-read_as: "approved_fallback"
-task: "CLE-T-SYTHXE"
+content_hash: "69ad6f80e7072e6423b11dfe172564e3b34a8be302f04a9a8a36fe80db4ad2c8"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "73ebedf3ac3dfd26cca19b2206e8b7140a7f9984be808dbbe5625378b83c66d0"
-etag: "sha256-c123cac95f194b6d6231b10f3248e4ff88bc335511a184c374fb5a7ecc5c9c21"
+mirror_sha256: "1de8592da0dfff57dd38eca194f6bad0d3a8a49cc800638bad83e12d5fd9a99c"
+etag: "sha256-f4ef1ce4c6d8ce0419ca97fcc25a8388fa1913a6f882436714dde35862214088"
 ---
 ## 개요
 
@@ -173,7 +173,9 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | 추적 이벤트 `tool_call` | 호출마다 분류 · 코드 · 소유자 확인 · 외부 호출 기록. 「절차 추적」 탭이 보여 준다 |
 
 - 코드 목록과 분류는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드)가 정본이다. 메시지는 코드마다 정한 고정 문장이고 외부 응답 원문은 싣지 않는다.
-- 코드별 한국어 화면 표기는 아직 없다(미구현).
+- 코드는 [에러 코드 카탈로그 — SOP 에이전트 · 절차집 「6.27 SOP 도구 실행기」](../CLE-API/CLE-API-ERRCODES-SOP.md#627-sop-도구-실행기)에 올라 있다.
+- 코드마다 화면에 보일 한국어 설명 문장을 백엔드 문구 매핑의 `ERROR_KO` 에 둔다([백엔드 문구 매핑 규칙 5](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)). 분류 7개와 코드별 짧은 표기는 「절차 추적」 탭 사전에 ko/en 짝으로 둔다. 도구 호출이나 안내 문서 검색이 실패하면 탭에 분류 · 짧은 표기 · 코드가 표시된다. 한국어 화면에는 설명 문장이 한 줄 더 표시된다. 영어 화면에는 설명 문장이 표시되지 않는다. 추적 이벤트에는 영문 메시지가 실리지 않기 때문이다.
+- 코드나 분류를 더하거나 바꾸면 카탈로그 §6.27 과 화면 표기(`ERROR_KO`, 탭 사전)를 같은 변경에서 고친다. 백엔드 코드 표와 두 화면 표의 키가 어긋나면 프런트엔드 테스트가 실패한다.
 - `not_found` 는 없는 대상과 남의 대상을 가리지 않는다. 처리 넘김 출력에도 `owner` · `calls` 는 싣지 않는다. 둘은 추적 이벤트에만 있다.
 
 ## 시간 한도와 취소
