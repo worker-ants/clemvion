@@ -1,7 +1,7 @@
 /**
  * 승인 검증 결과의 모양과 정의 검사 코드. 근거: NERV `CLE-SOP-BOOK-CHECK` 「결과 형식」 · 「정의 검사」.
  *
- * 바인딩 검사(`binding-*`)는 같은 결과 형식을 쓰지만 코드 목록은 `procedure-book-check-bindings.ts` 에 따로 둔다.
+ * 바인딩 검사(`binding-*`)는 같은 결과 형식을 쓰지만 코드 목록은 `procedure-book-check-binding-context.ts` 에 따로 둔다.
  * 바인딩 검사 결과는 정의 검사 결과 뒤에 이어 붙인다(「결과 형식」 「순서는 정의 검사 다음 바인딩 검사다」).
  */
 

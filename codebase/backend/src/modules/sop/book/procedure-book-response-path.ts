@@ -1,3 +1,5 @@
+import type { ProcedureBookBinding } from './procedure-book-definition.schema';
+
 /**
  * 바인딩 응답 경로(`a.b[0].c`)를 다루는 도우미. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「응답 경로」,
  * `CLE-SOP-BOOK-CHECK` 「바인딩 검사」의 `binding-path-not-in-example` · `binding-path-unverified`.
@@ -66,4 +68,46 @@ export function joinResponsePath(base: string, relative: string): string {
   if (base === '') return relative;
   if (relative === '') return base;
   return `${base}.${relative}`;
+}
+
+/** 바인딩이 응답에서 읽는 경로 하나 */
+export interface BindingResponsePath {
+  /** 바인딩 안에서 이 경로를 적은 자리. 발견의 `path` 로 쓴다. */
+  at: string;
+  /** 바인딩에 적은 응답 경로 */
+  path: string;
+  /** 경로의 기준. `response` 는 응답 본문, `list` 는 행 목록 경로(`rows.path`), `item` 은 그 목록의 항목이다. */
+  base: 'response' | 'list' | 'item';
+}
+
+/**
+ * 바인딩이 응답에서 읽는 경로를 모은다. 순서는 `output` · `rows.path` · `rows.fields` · `owner.path` 이고 `list` 는
+ * 늘 `item` 보다 앞이다. 행이 있으면 소유자 경로도 목록 항목 기준이다(`CLE-SOP-BOOK-CHECK` `binding-path-not-in-example`).
+ * 바인딩 검사의 응답 예시 대조(HTTP)와 응답 필드 목록 대조(Cafe24 · MakeShop)가 같은 목록을 쓴다.
+ */
+export function collectBindingResponsePaths(
+  binding: Pick<ProcedureBookBinding, 'output' | 'rows' | 'owner'>,
+): BindingResponsePath[] {
+  const { output, rows, owner } = binding;
+  const paths: BindingResponsePath[] = Object.entries(output ?? {}).map(
+    ([name, path]) => ({
+      at: `binding.output.${name}`,
+      path,
+      base: 'response',
+    }),
+  );
+  if (rows) {
+    paths.push({ at: 'binding.rows.path', path: rows.path, base: 'list' });
+    for (const [name, path] of Object.entries(rows.fields)) {
+      paths.push({ at: `binding.rows.fields.${name}`, path, base: 'item' });
+    }
+  }
+  if (owner?.path !== undefined) {
+    paths.push({
+      at: 'binding.owner.path',
+      path: owner.path,
+      base: rows ? 'item' : 'response',
+    });
+  }
+  return paths;
 }
