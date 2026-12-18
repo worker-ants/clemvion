@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "28b5f3de90a3f82206dc4c3726a5eca5c72146d55fd8084b7ded0ad235247f36"
+content_hash: "bce5466125a93df2a87d94c6cc6d7502385c61d1add8b9f16271986a55ede804"
 read_as: "approved_fallback"
-task: "CLE-T-R74C1C"
+task: "CLE-T-J6EH8S"
 source_paths: []
-mirror_sha256: "6a1ba1bebbfafc2e8ac78d8ffc18dd79b57f552fe6399d2101bb3fecd709b475"
-etag: "sha256-23f319f22cc86a60d0888afa69ba58269a4a9a0eb716da9cf082af1a30847b2b"
+mirror_sha256: "f5fa9f419f5ef36b78875bda85b7fab90d934944334ffc81635987a46da66791"
+etag: "sha256-846ba682e8c1021145cc26681968766e9fda5fd2bfbd77f7ab2d42cc25c6f2bf"
 ---
 ## 개요
 
@@ -112,7 +112,7 @@ etag: "sha256-23f319f22cc86a60d0888afa69ba58269a4a9a0eb716da9cf082af1a30847b2b"
 | `dryRun` | 모의 응답을 받았는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
 | `replayed` | 같은 실행 키로 성공한 기록의 출력을 돌려받았는가 |
 | `owner` | `required`(소유자 도구인가), `method`(`path` · `check` · null), `result`(`matched` · `mismatched` · `no_principal` · null) |
-| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs`([외부 호출 기록](CLE-SOP-TOOL.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check` 와 주 호출 `main` 둘 가운데 하나다 |
+| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs`([외부 호출 기록](CLE-SOP-TOOL.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
 | `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
 | `outputFields[]` | 응답 매핑으로 얻은 출력 필드 이름. 값은 싣지 않는다 |
 
@@ -267,15 +267,13 @@ sequenceDiagram
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/trace/` `sop-trace-event.types.ts`(`SOP_TRACE_KINDS`, 종류별 `data` 타입), `sop-trace-event.entity.ts`(`SopTraceEventEntry`), `sop-trace-event.store.ts`(`insertSopTraceEvents`, 호출자 트랜잭션에서만 쓴다, 같은 턴의 `id` 는 버퍼 순서), `sop-trace-collector.ts`(`SopTraceCollector`, 턴 버퍼 · `node_end` · 저장 행 변환), `sop-trace-sanitize.ts`(`sanitizeSopTraceData`, 2,000자 자르기와 `truncated`, 저장 전 자격 증명 가림), `sop-trace-event.view.ts`(발행 묶음과 조회 이벤트 모양)
+- `codebase/backend/src/modules/sop/trace/` `sop-trace-event.types.ts`(`SOP_TRACE_KINDS`, 종류별 `data` 타입), `sop-trace-event.entity.ts`(`SopTraceEventEntry`), `sop-trace-event.store.ts`(`insertSopTraceEvents`, 호출자 트랜잭션에서만 쓴다, 같은 턴의 `id` 는 버퍼 순서), `sop-trace-collector.ts`(`SopTraceCollector`, 턴 버퍼 · `node_end` · 저장 행 변환), `sop-trace-sanitize.ts`(`sanitizeSopTraceData`, 저장 전 자격 증명 가림, 행 크기 상한과 `truncated`), `sop-trace-event.view.ts`(발행 묶음과 조회 이벤트 모양)
 - `codebase/backend/migrations/V161__sop_trace_event.sql` 저장 테이블
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` · `sop-action.ts` · `sop-select.ts` · `sop-turn-runtime.ts` runner 가 내는 이벤트, `sop-trace.ts`(`SopTraceRecorder`, 종류별 `data` 타입으로 이벤트를 낸다)
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` `attachTraceRows`(턴의 저장 행을 핸들러 결과에 싣는다), `recordNodeEnd`(`node_end`)
-- `codebase/backend/src/modules/execution-engine/` `utils/sop-agent-engine.ts` `sopTraceRecordOf`(저장 쓰기와 발행 묶음), `ai-turn-orchestrator.service.ts`(저장 트랜잭션에서 쓰고 커밋 뒤 발행)
+- `codebase/backend/src/nodes/ai/sop-agent/` `sop-agent-trace.ts` `attachTraceRows`(턴의 저장 행을 핸들러 결과에 싣는다), `recordNodeEnd`(`node_end`), `sop-agent.handler.ts` `turnErrorOutput`(재개 턴 에러의 행)
+- `codebase/backend/src/modules/execution-engine/` `utils/sop-agent-engine.ts` `sopTraceRecordOf`(저장 쓰기와 발행 묶음), `ai-turn-orchestrator.service.ts`(저장 트랜잭션에서 쓰고 커밋 뒤 발행, 재개 턴 에러는 `handleAiTurnError`)
 - 「실시간 전달」 `codebase/backend/src/modules/websocket/websocket.service.ts` `emitSopTraceEvent`
 - 「조회 API」 `codebase/backend/src/modules/executions/sop-trace/`, `codebase/backend/src/common/utils/keyset-cursor.ts` `decodeIdCursor`
-
-재개 턴 에러의 저장은 아직 구현 위치가 없다.
 
 ## Rationale
 
