@@ -1,14 +1,52 @@
 import { sanitizeSopTraceData } from './sop-trace-sanitize';
-import { SOP_TRACE_STRING_LIMIT } from './sop-trace-event.types';
+import {
+  SOP_TRACE_ARRAY_LIMIT,
+  SOP_TRACE_DATA_BYTE_LIMIT,
+  SOP_TRACE_STRING_LIMIT,
+} from './sop-trace-event.types';
+
+/** 저장 크기. 「행 크기 상한」 4 는 UTF-8 JSON 으로 잰다. */
+function bytesOf(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value), 'utf8');
+}
+
+/** 문자열 상한에 걸리지 않는 ASCII 문자열 여러 개로 대략 `bytes` 바이트가 되는 객체 */
+function filler(bytes: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  let left = bytes;
+  for (let index = 0; left > 0; index += 1) {
+    const size = Math.min(left, 1500);
+    out[`p${index}`] = 'x'.repeat(size);
+    left -= size;
+  }
+  return out;
+}
+
+/** `data` 에 ASCII 문자열 필드 `pad` 를 더해 직렬화 크기를 정확히 `bytes` 로 맞춘다. */
+function padTo(
+  data: Record<string, unknown>,
+  bytes: number,
+): Record<string, unknown> {
+  const base = bytesOf({ ...data, pad: '' });
+  const size = bytes - base;
+  if (size < 0 || size > SOP_TRACE_STRING_LIMIT) {
+    throw new Error(`pad 길이 ${size} 로는 ${bytes} 바이트를 맞출 수 없다`);
+  }
+  return { ...data, pad: 'x'.repeat(size) };
+}
 
 describe('sanitizeSopTraceData — 자르기', () => {
   it('2,000자를 넘는 문자열만 자르고 그 경로를 truncated 에 적는다', () => {
+    // 자른 뒤에도 data 가 16 KiB 를 넘지 않게 한글은 한 자리에만 쓴다.
     const long = 'ㄱ'.repeat(SOP_TRACE_STRING_LIMIT + 5);
-    const exact = 'ㄴ'.repeat(SOP_TRACE_STRING_LIMIT);
+    const exact = 'n'.repeat(SOP_TRACE_STRING_LIMIT);
     const out = sanitizeSopTraceData({
       input: { kind: 'message', text: long },
       args: { memo: { value: exact, source: 'user' } },
-      calls: [{ operation: 'GET /a' }, { operation: long }],
+      calls: [
+        { operation: 'GET /a' },
+        { operation: 'x'.repeat(SOP_TRACE_STRING_LIMIT + 5) },
+      ],
     });
 
     expect((out.input as { text: string }).text).toBe(
@@ -54,6 +92,194 @@ describe('sanitizeSopTraceData — 자르기', () => {
     sanitizeSopTraceData(data);
 
     expect(data.text).toHaveLength(SOP_TRACE_STRING_LIMIT + 1);
+  });
+});
+
+describe('sanitizeSopTraceData — 배열 상한', () => {
+  it('항목 50개는 그대로 두고 51개면 앞 50개만 남기고 그 경로를 적는다', () => {
+    const fifty = Array.from({ length: SOP_TRACE_ARRAY_LIMIT }, (_, i) => i);
+    const fiftyOne = Array.from(
+      { length: SOP_TRACE_ARRAY_LIMIT + 1 },
+      (_, i) => `v${i}`,
+    );
+    const out = sanitizeSopTraceData({ shortlist: fifty, offered: fiftyOne });
+
+    expect(out.shortlist).toEqual(fifty);
+    expect(out.offered).toEqual(fiftyOne.slice(0, SOP_TRACE_ARRAY_LIMIT));
+    expect(out.truncated).toEqual(['offered']);
+  });
+
+  it('깊이와 상관없이 모든 배열에 걸고 배열 항목은 [번호] 로 적는다', () => {
+    const long = Array.from(
+      { length: SOP_TRACE_ARRAY_LIMIT + 10 },
+      (_, i) => i,
+    );
+    const out = sanitizeSopTraceData({
+      calls: [{ rows: long }],
+      grid: [[1], long],
+    });
+
+    expect((out.calls as { rows: number[] }[])[0].rows).toEqual(
+      long.slice(0, SOP_TRACE_ARRAY_LIMIT),
+    );
+    expect((out.grid as number[][])[0]).toEqual([1]);
+    expect((out.grid as number[][])[1]).toHaveLength(SOP_TRACE_ARRAY_LIMIT);
+    expect(out.truncated).toEqual(['calls[0].rows', 'grid[1]']);
+  });
+
+  it('남은 항목 안의 문자열은 자르고 잘라 낸 항목 안의 자리는 적지 않는다', () => {
+    const long = 'ㄱ'.repeat(SOP_TRACE_STRING_LIMIT + 1);
+    const items = Array.from({ length: SOP_TRACE_ARRAY_LIMIT + 2 }, () => 'a');
+    items[1] = long;
+    items[SOP_TRACE_ARRAY_LIMIT + 1] = long;
+    const out = sanitizeSopTraceData({ items });
+
+    const kept = out.items as string[];
+    expect(kept).toHaveLength(SOP_TRACE_ARRAY_LIMIT);
+    expect(Array.from(kept[1])).toHaveLength(SOP_TRACE_STRING_LIMIT);
+    expect(out.truncated).toEqual(['items', 'items[1]']);
+  });
+
+  it('배열을 잘라도 입력 배열은 그대로 둔다', () => {
+    const offered = Array.from(
+      { length: SOP_TRACE_ARRAY_LIMIT + 1 },
+      (_, i) => i,
+    );
+    sanitizeSopTraceData({ offered });
+
+    expect(offered).toHaveLength(SOP_TRACE_ARRAY_LIMIT + 1);
+  });
+
+  it('다른 realm 에서 만든 일반 객체(structuredClone 사본)에도 건다', () => {
+    const long = Array.from({ length: SOP_TRACE_ARRAY_LIMIT + 1 }, (_, i) => i);
+    const data = structuredClone({ nested: { long } });
+    const out = sanitizeSopTraceData(data);
+
+    expect((out.nested as { long: number[] }).long).toHaveLength(
+      SOP_TRACE_ARRAY_LIMIT,
+    );
+    expect(out.truncated).toEqual(['nested.long']);
+  });
+
+  it('Date 같은 일반 객체가 아닌 값은 내려가지 않고 그대로 둔다', () => {
+    const at = new Date('2026-12-18T00:00:00.000Z');
+    const out = sanitizeSopTraceData({ at });
+
+    expect(out.at).toBe(at);
+    expect(out).not.toHaveProperty('truncated');
+  });
+});
+
+describe('sanitizeSopTraceData — data 크기 상한', () => {
+  it('직렬화 크기가 정확히 16 KiB 면 지우지 않는다', () => {
+    const data = padTo({ a: filler(14_500) }, SOP_TRACE_DATA_BYTE_LIMIT);
+    expect(bytesOf(data)).toBe(SOP_TRACE_DATA_BYTE_LIMIT);
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual(data);
+    expect(out).not.toHaveProperty('truncated');
+  });
+
+  it('1바이트라도 넘으면 가장 큰 최상위 필드를 지우고 그 키를 적는다', () => {
+    const data = padTo({ a: filler(14_500) }, SOP_TRACE_DATA_BYTE_LIMIT + 1);
+    const before = structuredClone(data);
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual({ pad: data.pad, truncated: ['a'] });
+    expect(data).toEqual(before);
+  });
+
+  it('상한 아래로 내려갈 때까지 큰 필드부터 되풀이해 지운다', () => {
+    // 크기는 z > y > b > a 이고 키 이름 순서와 반대다. 하나만 지우면 아직 상한을 넘는다.
+    const data = {
+      a: filler(5_700),
+      b: filler(5_800),
+      y: filler(5_900),
+      z: filler(6_000),
+    };
+    expect(bytesOf({ a: data.a, b: data.b, y: data.y })).toBeGreaterThan(
+      SOP_TRACE_DATA_BYTE_LIMIT,
+    );
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual({ a: data.a, b: data.b, truncated: ['z', 'y'] });
+    expect(bytesOf(out)).toBeLessThanOrEqual(SOP_TRACE_DATA_BYTE_LIMIT);
+  });
+
+  it('크기가 같은 필드는 키 이름 순서로 먼저 오는 필드를 지운다', () => {
+    const data = { b: filler(9_000), a: filler(9_000), c: 'small' };
+    expect(bytesOf(data.a)).toBe(bytesOf(data.b));
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual({ b: data.b, c: 'small', truncated: ['a'] });
+  });
+
+  it('크기는 truncated[] 까지 넣어 잰다', () => {
+    const cut = 'y'.repeat(SOP_TRACE_STRING_LIMIT);
+    // 문자열을 자른 뒤의 data 가 truncated 없이 정확히 상한이 되게 맞춘다.
+    const afterCut = padTo(
+      { f: filler(12_600), long: cut },
+      SOP_TRACE_DATA_BYTE_LIMIT,
+    );
+    const data = { ...afterCut, long: `${cut}y` };
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual({
+      long: cut,
+      pad: afterCut.pad,
+      truncated: ['long', 'f'],
+    });
+  });
+
+  it('지운 필드 안에서 자른 자리의 경로는 남기고 truncated[] 는 지우지 않는다', () => {
+    const data = {
+      big: {
+        text: 'z'.repeat(SOP_TRACE_STRING_LIMIT + 1),
+        ...filler(16_000),
+      },
+      small: 'ok',
+    };
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual({ small: 'ok', truncated: ['big.text', 'big'] });
+  });
+
+  it('최상위 문자열을 자른 뒤 그 필드를 지우면 경로를 한 번만 적는다', () => {
+    // 자른 뒤 세 필드는 크기가 같다(6,002바이트). 키 이름 순서로 s 를 지운다.
+    const data = {
+      s: 'ㄱ'.repeat(SOP_TRACE_STRING_LIMIT + 1),
+      t: 'ㄴ'.repeat(SOP_TRACE_STRING_LIMIT),
+      u: 'ㄷ'.repeat(SOP_TRACE_STRING_LIMIT),
+    };
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(out).toEqual({ t: data.t, u: data.u, truncated: ['s'] });
+  });
+
+  it('지울 최상위 필드가 없으면 상한을 넘어도 멈춘다', () => {
+    // 긴 키 20개의 값을 모두 자르면 truncated[] 만으로 상한을 넘는다.
+    const data: Record<string, string> = {};
+    for (let index = 0; index < 20; index += 1) {
+      data[`${'k'.repeat(1000)}${index}`] = 'x'.repeat(
+        SOP_TRACE_STRING_LIMIT + 1,
+      );
+    }
+
+    const out = sanitizeSopTraceData(data);
+
+    expect(Object.keys(out)).toEqual(['truncated']);
+    expect(new Set(out.truncated as string[])).toEqual(
+      new Set(Object.keys(data)),
+    );
+    expect(out.truncated).toHaveLength(20);
+    expect(bytesOf(out)).toBeGreaterThan(SOP_TRACE_DATA_BYTE_LIMIT);
   });
 });
 

@@ -70,7 +70,7 @@ export class SopTraceCollector implements SopTracePort {
 
   /**
    * 버퍼를 저장 행으로 바꾸고 비운다. 행 순서는 버퍼 순서다.
-   * `data` 는 자격 증명을 가리고 2,000자에서 자른 값이다.
+   * `data` 는 자격 증명을 가리고 행 크기 상한(문자열 2,000자 · 배열 50개 · 16 KiB)을 건 값이다.
    * 절차집을 정하기 전의 이벤트가 있으면 던진다. runner 는 이벤트를 내기 전에 승인 버전을 정한다.
    * 던지면 버퍼는 그대로 남는다. 부른 쪽이 이어서 {@link SopTraceCollector.discard} 로 버리거나 처리한다.
    */

@@ -49,8 +49,19 @@ type MissingKind = Exclude<SopTraceKind, (typeof SOP_TRACE_KINDS)[number]>;
 const _allKindsListed: MissingKind extends never ? true : never = true;
 void _allKindsListed;
 
-/** 문자열 값을 자르는 길이(코드 포인트). 자른 필드의 경로는 `data.truncated[]` 에 적는다. */
+/*
+ * 저장 행 `data` 의 크기 상한. 정본은 NERV `CLE-SOP-EVAL-TRACE-STORE` 「행 크기 상한」이고 수치는 승인본 그대로다.
+ * 줄인 자리는 `data.truncated[]` 에 경로로 적는다(같은 문서 「줄인 자리 표시」).
+ */
+
+/** 문자열 값을 자르는 길이(코드 포인트). 넘으면 앞 2,000자만 남긴다. */
 export const SOP_TRACE_STRING_LIMIT = 2000;
+
+/** 배열 항목 수 상한. 넘으면 앞 50개만 남긴다. */
+export const SOP_TRACE_ARRAY_LIMIT = 50;
+
+/** `data` 전체를 UTF-8 JSON 으로 직렬화한 크기 상한(16 KiB). 넘으면 최상위 필드를 큰 것부터 지운다. */
+export const SOP_TRACE_DATA_BYTE_LIMIT = 16 * 1024;
 
 /* ─────────── 종류별 data ─────────── */
 
