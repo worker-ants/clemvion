@@ -1,4 +1,5 @@
 import {
+  collectBindingResponsePaths,
   findResponsePath,
   joinResponsePath,
   stripResponsePathIndexes,
@@ -63,5 +64,51 @@ describe('joinResponsePath', () => {
     expect(joinResponsePath('a', '')).toBe('a');
     expect(joinResponsePath('', '')).toBe('');
     expect(joinResponsePath('a[0]', 'b')).toBe('a[0].b');
+  });
+});
+
+describe('collectBindingResponsePaths', () => {
+  it('행이 없으면 출력 경로 뒤에 소유자 경로를 응답 기준으로 둔다', () => {
+    expect(
+      collectBindingResponsePaths({
+        output: { 주문번호: 'order.order_id', 주문일: 'order.order_date' },
+        owner: { path: 'order.member_id' },
+      }),
+    ).toEqual([
+      {
+        at: 'binding.output.주문번호',
+        path: 'order.order_id',
+        base: 'response',
+      },
+      {
+        at: 'binding.output.주문일',
+        path: 'order.order_date',
+        base: 'response',
+      },
+      { at: 'binding.owner.path', path: 'order.member_id', base: 'response' },
+    ]);
+  });
+
+  it('행이 있으면 목록 경로 · 행 필드 · 소유자 경로 순이고 소유자 경로는 항목 기준이다', () => {
+    expect(
+      collectBindingResponsePaths({
+        output: { 합계: 'total' },
+        rows: { path: 'orders', fields: { 번호: 'order_id', 날짜: 'date' } },
+        owner: { path: 'member_id' },
+      }),
+    ).toEqual([
+      { at: 'binding.output.합계', path: 'total', base: 'response' },
+      { at: 'binding.rows.path', path: 'orders', base: 'list' },
+      { at: 'binding.rows.fields.번호', path: 'order_id', base: 'item' },
+      { at: 'binding.rows.fields.날짜', path: 'date', base: 'item' },
+      { at: 'binding.owner.path', path: 'member_id', base: 'item' },
+    ]);
+  });
+
+  it('사전 조회 소유자 확인과 빈 바인딩은 경로를 더하지 않는다', () => {
+    expect(
+      collectBindingResponsePaths({ owner: { check: 'orders.get' } }),
+    ).toEqual([]);
+    expect(collectBindingResponsePaths({})).toEqual([]);
   });
 });
