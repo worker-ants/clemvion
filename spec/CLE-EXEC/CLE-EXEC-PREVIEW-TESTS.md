@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-TESTS"
 title: "대화 미리보기 — 회귀 차단 시나리오"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "91be9002ff9925216668f4f83c84733f5a6517f2c64472794108051160905cb3"
-read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+content_hash: "284d7f85ce155085158cbfd2b23df3d19bc4dc75332ce08244cd1d4b3588af64"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "2624e511b2583f07b9308e41c8b51bb4ff1eb1cffb49408430d1eee6687dfa50"
-etag: "sha256-ef9a4dffc24a83087cfca27800aa9cf4b9f82c8c344f31454fabed9105997cc9"
+mirror_sha256: "40f75ba4730447b0e5ae4b4cccbbfa2002736870fb7ee7fce8184ddafeeebb4a"
+etag: "sha256-1635fd7623f5626a50cbf111daa3cdd3de2af1534cf83135c818223d6c4eadb9"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-ef9a4dffc24a83087cfca27800aa9cf4b9f82c8c344f31454fabed9105997cc9"
 
 ## 회귀 차단 시나리오
 
-[대화 미리보기](CLE-EXEC-PREVIEW.md) 와 하위 문서의 규칙이나 대화 타임라인 관련 코드(`conversation-inspector.tsx`, `conversation-utils.ts`, `use-execution-events.ts`, `result-timeline.tsx`, `conversation-timeline-item.tsx`, 그리고 탭 가시성·데이터 소스 선택의 렌더 게이트가 있는 **`result-detail.tsx`**)를 고치는 PR 은 아래 시나리오의 **단위 테스트 통과가 의무**다. 사용자가 눈으로 확인하는 것에 기대지 않는다. `CT-S*` ID 는 이 절 안에서만 쓴다. 두 화면의 시각 일관성 시나리오(CT-S8)도 의무다.
+[대화 미리보기](CLE-EXEC-PREVIEW.md) 와 하위 문서의 규칙이나 대화 타임라인 관련 코드(`conversation-inspector.tsx`, `conversation-utils.ts`, `use-execution-events.ts`, `execution-event-payload.ts`, `result-timeline.tsx`, `conversation-timeline-item.tsx`, 그리고 탭 가시성·데이터 소스 선택의 렌더 게이트가 있는 **`result-detail.tsx`**)를 고치는 PR 은 아래 시나리오의 **단위 테스트 통과가 의무**다. 사용자가 눈으로 확인하는 것에 기대지 않는다. `CT-S*` ID 는 이 절 안에서만 쓴다. 두 화면의 시각 일관성 시나리오(CT-S8)도 의무다.
 
 | ID | 시나리오 | 검증 | 1차 테스트 파일 |
 | --- | --- | --- | --- |
@@ -40,13 +40,13 @@ etag: "sha256-ef9a4dffc24a83087cfca27800aa9cf4b9f82c8c344f31454fabed9105997cc9"
 | CT-S12 | AI 에이전트 멀티턴의 `render_form` 활성 폼 제출 뒤 LLM 다음 응답까지 | (a) `resumeFromAiRenderForm` 뒤 `waitingNodeId`·`waitingInteractionType: 'ai_form_render'`·`waitingConversationConfig`(`pendingFormToolCall` 만 null)·`isWaitingAiResponse: true` 보존(Inv-7) (b) 대화 미리보기가 라이브 분기를 유지해 타임라인이 비지 않음 (c) 응답이 오면 새 `ai_assistant` 턴이 자연스럽게 붙음 | `execution-store.test.ts`, `assistant-presentations-block.test.tsx` |
 | CT-S13 | 한 스레드에서 여러 턴에 걸쳐 `render_form` 활성·제출·재활성 | (a) `pendingFormToolCall.toolCallId` 와 맞는 턴 하나의 폼만 인터랙티브 `DynamicFormUI` (b) 나머지 폼(이미 제출됐거나 다른 도구 호출)은 `FormSubmittedContent` (c) `pendingFormToolCall` 이 null 이면 모든 폼이 `FormSubmittedContent` | `assistant-presentations-block.test.tsx` |
 | CT-S14 | `render_form` 활성 중 사용자가 일반 텍스트 메시지를 보냄(폼 건너뜀) | (a) 백엔드 `processMultiTurnMessage` 가 `pendingFormToolCall` 과 맞는 도구의 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채움 (b) `_resumeState.pendingFormToolCall` 비움 (c) 받은 텍스트가 `ai_user` 항목으로 쌓임 (d) 다음 LLM 응답에서 폼이 `FormSubmittedContent`(cancelled)로 바뀜 | `ai-agent.handler.test`, 통합 테스트 |
-| CT-S15 | 멀티턴 AI 에이전트가 `node.failed` 와 `details.retryable === true` 로 종료 | (a) Inv-6 (b) **미리보기 탭 표시**(Inv-8), 대화 전체와 마지막 `system_error` (c) `nodeExecutionId` 가 있어 `[다시 시도]` 표시. 이벤트의 `output` 이 `NodeResult.outputData` 로 전달되는지도 함께 검증(엔진이 `node.failed` 에 대화 출력을 함께 싣는다, [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) | `use-execution-events.test.ts`, `result-detail.test.tsx` |
+| CT-S15 | 대화 노드(멀티턴 AI 에이전트 · SOP 에이전트 · 멀티턴 정보 추출기)가 `details.retryable === true` 인 에러로 끝나 `node.failed` 나 `node.completed` 가 옴 | (a) Inv-6 (b) **미리보기 탭 표시**(Inv-8), 대화 전체와 마지막 `system_error` (c) AI 에이전트 · SOP 에이전트는 `nodeExecutionId` 가 있어 `[다시 시도]` 표시. SOP 에이전트의 버튼은 그 노드 실행으로 `execution.retry_last_turn` 을 보냄 (d) 정보 추출기는 `nodeExecutionId` 를 싣지 않아 `[다시 시도]` **없음**(REQ-CONVPV-047). 이벤트의 `output` 이 `NodeResult.outputData` 로 전달되는지도 함께 검증(엔진이 `node.failed` 에 대화 출력을 함께 싣는다, [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)) | `use-execution-events.test.ts`, `result-detail.test.tsx`, `multi-turn-error-retry.test.tsx` |
 | CT-S16 | 멀티턴 AI 에이전트가 `node.failed` 와 `details.retryable === false` 로 종료(CT-S10 과 같은 조건) | (a) Inv-8 탭 표시 (b) **기본 탭이 미리보기**(retryable 무관 예외, [에디터 실행과 디버깅](CLE-EXEC-RUN.md)) (c) `[다시 시도]` 없음 (d) **대화형이 아닌 노드(`http_request` 등)는 여전히 오류 탭이 기본**. 일반 원칙 ED-EX-13 보존 회귀 | `result-detail.test.tsx` |
 | CT-S17 | 오류로 끝난 대화 노드를 **새로고침 뒤 내역 화면**(`/executions/:id`, store 비어 있음)에서 조회 | (a) `outputData`(REST 스냅샷)로 미리보기 재구성, `status: 'failed'` 는 게이트가 아님(Inv-8) (b) `parseHistoryMessages` 가 `output.error` 로 `system_error` 합성 (c) `nodeExecutionId` 가 없어 `[다시 시도]` 자동 숨김 | `result-detail.test.tsx`, `conversation-utils.test.ts` |
 | CT-S18 | 한 턴에 **지식 저장소 도구(`kb_*`) 호출**이 청크를 가져옴(`turnDebug[].ragSources` 가 비어 있지 않음). 같은 호출이 🔧 `ai_tool` 줄로도 보임 | (a) 🔎 `rag` 줄과 🔧 `ai_tool` 줄이 **각각 독립 행** (b) 세 가지 구분 신호가 모두 다름 (c) `groupToolCallItems` 가 `rag` 를 묶지 않아 도구 자식이 밀려나지 않음 (d) 📚 칩 병존 (e) **대화 미리보기와 실행 트리 두 화면에 동시에 표시** (f) **Inv-9**, 같은 turnIndex 에서 🔎 줄·📚 칩·참조 탭의 `sources[]` 가 같음 | `conversation-utils.test.ts`, `result-detail.test.tsx`, `result-timeline.test.tsx` |
 | CT-S19 | `meta.turnDebug` 없음(옛 실행, legacy payload) | 🔎 줄 **생략**, 배치 손상 없음([요소별 시각과 소요 시간](CLE-EXEC-PREVIEW-RENDER.md#요소별-시각과-소요-시간) 의 결측 허용). 나머지 턴 렌더는 영향 없음 | `conversation-utils.test.ts`, `result-detail.test.tsx` |
 | CT-S20 | **여러 노드가 공유하는 스레드**: 다른 노드(Presentation, 다른 AI 노드)의 턴이 섞인 스레드에서 선택한 노드의 `meta.turnDebug` 만 있음 | 선택한 노드가 만들지 않은 턴 앞에는 🔎 줄이 **붙지 않는다**. 스레드는 실행 범위지만 `meta` 는 노드 범위라 두 데이터의 범위가 다름을 고정한다. "노드 필터 없음" 원칙의 **예외가 아니다** | `conversation-utils.test.ts` |
-| CT-S21 | AI 에이전트 단일 턴(설정 에코 `config.mode: 'single_turn'`)의 LLM 호출이 실패해 `port: 'error'` 와 `output.error` 를 실은 `node.failed` 나 `node.completed` 가 옴. store 에는 앞선 노드의 대화가 있음 | (a) 대화 미리보기 목록에 `system_error` 줄이 붙지 않음. `details.retryable === true` 여도 같음 (b) `[다시 시도]` **없음** (c) 실패는 오류 탭과 노드 결과 `output.error` 로 보임 | `use-execution-events.test.ts` |
+| CT-S21 | AI 에이전트 · 정보 추출기 단일 턴(설정 에코 `config.mode: 'single_turn'`)의 LLM 호출이 실패해 `port: 'error'` 와 `output.error` 를 실은 `node.failed` 나 `node.completed` 가 옴. store 에는 앞선 노드의 대화가 있음 | (a) 대화 미리보기 목록에 `system_error` 줄이 붙지 않음. `details.retryable === true` 여도 같음 (b) `[다시 시도]` **없음** (c) 실패는 오류 탭과 노드 결과 `output.error` 로 보임 | `use-execution-events.test.ts` |
 
 시나리오의 **입력 fixture** 는 `codebase/frontend/src/components/editor/run-results/__tests__/fixtures/conversation-scenarios.ts` 에 한 export 로 둔다. 새 시나리오를 찾으면 이 표, fixture, 해당 테스트를 함께 추가하는 것이 PR 리뷰의 의무다.
 

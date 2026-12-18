@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "ce1f87e36db78b26321fae610b1b8ef4f8a08ce8b4ff6e37c3027001815cdbb1"
-read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+content_hash: "1f9f4a7d86f5c1b8904cb45bc34561f18801537b140ea30d52351815f230fea4"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "a18d3cc845c8446aebb60b3ea5f4c1dcff0f276ce95d5ed4397335896556a1bc"
-etag: "sha256-333e6cc6e31334e823f191dfaaccbcdd3d78dea7af7738692ac89760e31f499a"
+mirror_sha256: "d3e9805d71fbd9fb14fbc8b529a3db5407f3165a28c39f2a2ad046d807f0ef33"
+etag: "sha256-7bbccb37ee0ebdf77cc8634ccdb9b724e9e275a78ab6261239fdb571aa1d9da7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -65,7 +65,7 @@ etag: "sha256-333e6cc6e31334e823f191dfaaccbcdd3d78dea7af7738692ac89760e31f499a"
 - REQ-CONVPV-027 WHEN `interactionType` 이 `ai_conversation` 인 입력 대기 이벤트를 받으면 THE SYSTEM SHALL 스레드 스냅샷으로 교체하고 스냅샷에 없는 도구·중간 assistant 항목을 합친다. (원본: CT §9.7)
 - REQ-CONVPV-028 IF 이미 적용한 `nextSeq` 의 스냅샷이 다시 오면 THE SYSTEM SHALL 그 스냅샷을 적용하지 않는다. (원본: CT §9.7)
 - REQ-CONVPV-029 WHEN `interactionType` 이 `ai_form_render` 인 입력 대기 이벤트를 받으면 THE SYSTEM SHALL `ai_conversation` 과 같이 적용하고 `pendingFormToolCall` 을 store 에 저장한다. (원본: CT §9.7)
-- REQ-CONVPV-030 WHEN 멀티턴 AI 에이전트 노드가 `node.failed` 로 끝나거나 `port: 'error'` 와 `output.error` 를 실은 `node.completed` 가 오면 THE SYSTEM SHALL `payload.output.output.error` 로 `system_error` 항목을 만들어 대화 끝에 붙인다. (원본: CT §9.7)
+- REQ-CONVPV-030 WHEN 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)가 `node.failed` 로 끝나거나 `port: 'error'` 와 `output.error` 를 실은 `node.completed` 가 오면 THE SYSTEM SHALL `payload.output.output.error` 로 `system_error` 항목을 만들어 대화 끝에 붙인다. (원본: CT §9.7)
 - REQ-CONVPV-031 WHEN 새 실행이 시작되면 THE SYSTEM SHALL 입력 대기 UI 상태와 대화 스냅샷을 모두 초기화한다. (원본: CT §9.7.1)
 - REQ-CONVPV-032 WHEN 실행이 정상 종료되거나 실패하면 THE SYSTEM SHALL 입력 대기 UI 상태만 초기화하고 대화 스냅샷은 보존한다. (원본: CT §9.7.1, Inv-6)
 - REQ-CONVPV-033 WHEN `render_form` 활성 폼이 제출되면 THE SYSTEM SHALL `pendingFormToolCall` 만 비우고 나머지 멀티턴 대기 상태를 보존한다. (원본: Inv-7)

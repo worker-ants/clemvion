@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "ae383cce6120c82e1b65ccafcad846cf019e85652b281a672229e4793733a8de"
-read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+content_hash: "d494f864a2afda1d13cb14544ccf7960ece1ec2e6e2182d7b8e7f9f8f25ddf8e"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "05b5874e5e344c978892e4e426a171cd02455deced0428b6cdbd9d2dc3dfa489"
-etag: "sha256-8a29f88f98961bcc5a262d8b003d670107bcb1b97b5340cb4cc231ec1192f2ef"
+mirror_sha256: "44f3b8b040270ba4c693022cf9c8383d19e0b8c59d35f971b47d4f0e3d496b72"
+etag: "sha256-b407d5f972870088cbbff4439f1c1177fc0b3334c6508776a63e629a31527554"
 ---
 ## 개요
 
@@ -75,7 +75,8 @@ sequenceDiagram
 | 4 | `execution.failed` | 실행 마감이 적용됐을 때 | 실행의 에러 |
 
 - 응답이 있는 턴 에러는 핸들러가 턴 에러에 고객에게 보일 응답을 실어 넘긴 경우다. 지금은 SOP 에이전트 노드만 싣는다. 응답은 턴 처리가 만든 고정 안내이고 에러 출력의 `output.result.message` 와 같다. 값은 [SOP 에이전트 노드 — 실시간 이벤트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)를 따른다.
-- AI 에이전트와 정보 추출기는 응답을 싣지 않는다. 그 마감은 `execution.ai_message` 없이 `execution.node.failed` 부터 보낸다. AI 에이전트 멀티턴이면 편집기가 `execution.node.failed` 를 받아 대화 끝에 `system_error` 항목을 붙인다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)).
+- AI 에이전트와 정보 추출기는 응답을 싣지 않는다. 그 마감은 `execution.ai_message` 없이 `execution.node.failed` 부터 보낸다.
+- 편집기는 `execution.node.failed` 를 받으면 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)의 대화 끝에 `system_error` 항목을 붙인다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md), [실행 결과 드로어 「멀티턴 에러 종료」](CLE-EXEC-RUN-DRAWER.md#라이프사이클)). 정보 추출기 재개 턴의 LLM 호출 실패로 `output.error` 를 실은 `execution.node.completed` 가 와도 같다([정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다](#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). [다시 시도] 는 AI 에이전트 · SOP 에이전트 항목에만 나온다.
 - 이 `execution.ai_message` 는 [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) 가 정한 두 발행 분기(입력 대기로 이어지는 발행, 대화 종료 뒤 발행) 밖의 경우다. 뒤에 `execution.waiting_for_input` 은 오지 않고 `execution.node.failed` 와 `execution.failed` 가 온다.
 - `execution.ai_message` 의 필드는 [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md), `execution.node.failed` 의 `error` 와 `output` 은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) §1.2 가 정한다. 외부 표면으로 보낼 때의 필드 제외도 그 문서들을 따른다.
 - 고정 안내를 대화 스레드의 마지막 `ai_assistant` 항목으로 쌓는 일은 핸들러가 턴 처리에서 한다. 엔진은 실패 마감에서 대화 스레드를 고치지 않는다.
