@@ -616,25 +616,36 @@ const ERROR_PORT_FALLBACK_CODE = "ERROR_PORT_FALLBACK";
  * 없다. 코드는 뒤이어 오는 `execution.failed` 에 같은 메시지와 함께 온다. 저장된 노드 행에는 코드가 있어서,
  * 채우지 않으면 같은 노드가 실행 중에는 영문으로, 새로고침한 뒤에는 한국어로 보인다.
  *
- * 메시지가 실행 에러와 같고 코드가 없는 `failed` 행만 채운다. `nodeStatuses` 는 호출자가 새로 만든 Map 이라
- * 여기서 쓴다. `nodeResults` 는 바뀐 행이 있을 때만 새 배열을 돌려준다.
+ * 메시지가 실행 에러와 같고 코드가 없는 `failed` 행만 채운다. 같은 메시지로 실패한 노드가 여럿이면 모두 채운다.
+ * 받은 인자는 바꾸지 않고, 바뀐 컬렉션만 새 값으로 돌려준다. 바뀐 행이 없으면 받은 참조를 그대로 돌려준다.
  */
 function fillInterruptedNodeErrorCode(
   nodeResults: NodeResult[],
   nodeStatuses: Map<string, NodeStatusInfo>,
   error: string,
   errorCode: string | undefined,
-): NodeResult[] {
-  if (!errorCode || errorCode === ERROR_PORT_FALLBACK_CODE) return nodeResults;
-  const lacksCode = (entry: NodeStatusInfo) =>
-    entry.status === "failed" && entry.error === error && !entry.errorCode;
-
-  for (const [nodeId, info] of nodeStatuses) {
-    if (lacksCode(info)) nodeStatuses.set(nodeId, { ...info, errorCode });
+): { nodeResults: NodeResult[]; nodeStatuses: Map<string, NodeStatusInfo> } {
+  if (!errorCode || errorCode === ERROR_PORT_FALLBACK_CODE) {
+    return { nodeResults, nodeStatuses };
   }
-  return nodeResults.some(lacksCode)
-    ? nodeResults.map((row) => (lacksCode(row) ? { ...row, errorCode } : row))
-    : nodeResults;
+  const lacksCode = (entry: {
+    status?: string;
+    error?: string;
+    errorCode?: string;
+  }) => entry.status === "failed" && entry.error === error && !entry.errorCode;
+
+  let nextStatuses = nodeStatuses;
+  for (const [nodeId, info] of nodeStatuses) {
+    if (!lacksCode(info)) continue;
+    if (nextStatuses === nodeStatuses) nextStatuses = new Map(nodeStatuses);
+    nextStatuses.set(nodeId, { ...info, errorCode });
+  }
+  return {
+    nodeResults: nodeResults.some(lacksCode)
+      ? nodeResults.map((row) => (lacksCode(row) ? { ...row, errorCode } : row))
+      : nodeResults,
+    nodeStatuses: nextStatuses,
+  };
 }
 
 export const useExecutionStore = create<ExecutionState>((set, get) => ({
@@ -871,13 +882,14 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   failExecution: (error?: string, errorCode?: string) =>
     set((state) => {
       if (error && state.executionId) {
-        const updated = new Map(state.nodeStatuses);
-        const nodeResults = fillInterruptedNodeErrorCode(
+        const filled = fillInterruptedNodeErrorCode(
           state.nodeResults,
-          updated,
+          state.nodeStatuses,
           error,
           errorCode,
         );
+        const nodeResults = filled.nodeResults;
+        const updated = new Map(filled.nodeStatuses);
         updated.set("__execution__", {
           status: "failed",
           error,

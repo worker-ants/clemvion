@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -302,6 +302,10 @@ describe("ExecutionDetailPage - 에러 문구", () => {
     message: "Execution active-running time limit exceeded.",
   };
 
+  afterEach(() => {
+    useLocaleStore.setState({ locale: "en" });
+  });
+
   async function renderFailed(
     locale: "ko" | "en",
     executionError: { code?: string; message: string },
@@ -350,7 +354,7 @@ describe("ExecutionDetailPage - 에러 문구", () => {
 
   it.each([
     ["영어 로케일", "en", TIME_LIMIT],
-    ["매핑이 없는 코드", "ko", { code: "ERROR_PORT_FALLBACK", message: TIME_LIMIT.message }],
+    ["매핑이 없는 코드", "ko", { code: "UNMAPPED_TEST_CODE", message: TIME_LIMIT.message }],
     ["코드가 없는 에러", "ko", { message: TIME_LIMIT.message }],
   ] as const)("요약 카드: %s 이면 영문 메시지를 보인다", async (_name, locale, error) => {
     await renderFailed(locale, error, { error: TIME_LIMIT, outputData: null });

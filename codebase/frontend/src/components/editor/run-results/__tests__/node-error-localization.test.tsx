@@ -27,7 +27,8 @@ vi.mock("@/lib/node-definitions", () => ({
 
 const MESSAGE = "Backend message for this run.";
 const MAPPED_CODE = "SOP_TURN_FAILED";
-const UNMAPPED_CODE = "LLM_CALL_FAILED";
+// ERROR_KO 에 없는 합성 코드. 실제 코드를 쓰면 그 코드에 문구를 추가할 때 이 테스트가 깨진다.
+const UNMAPPED_CODE = "UNMAPPED_TEST_CODE";
 
 const detailProps = {
   isWaitingForm: false,

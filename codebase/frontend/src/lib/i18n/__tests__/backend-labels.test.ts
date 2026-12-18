@@ -733,7 +733,10 @@ describe("translateNodeError — 노드 에러 표시 문구", () => {
   });
 
   it("ko + 매핑이 없는 코드면 영문 message", () => {
-    expect(translateNodeError("LLM_CALL_FAILED", MESSAGE, "ko")).toBe(MESSAGE);
+    // 실제 코드를 쓰면 그 코드에 문구를 추가할 때 이 테스트가 깨지므로 합성 코드를 쓴다.
+    const UNMAPPED_CODE = "UNMAPPED_TEST_CODE";
+    expect(Object.hasOwn(ERROR_KO, UNMAPPED_CODE)).toBe(false);
+    expect(translateNodeError(UNMAPPED_CODE, MESSAGE, "ko")).toBe(MESSAGE);
   });
 
   it("ko + 코드가 없으면 영문 message", () => {
