@@ -257,6 +257,7 @@ export function ConversationInspector({
               turnRefIndex={turnRefIndex}
               onJumpToReferences={onJumpToReferences}
               onSendMessage={onSendMessage}
+              onRetryLastTurn={onRetryLastTurn}
               pendingFormToolCallId={pendingFormToolCallId}
               onSubmitForm={onSubmitForm}
             />
@@ -360,6 +361,7 @@ function SelectedItemDetail({
   turnRefIndex,
   onJumpToReferences,
   onSendMessage,
+  onRetryLastTurn,
   pendingFormToolCallId,
   onSubmitForm,
 }: {
@@ -372,6 +374,8 @@ function SelectedItemDetail({
    * onSendMessage 를 그대로 prop drill.
    */
   onSendMessage?: (message: string) => void;
+  /** `system_error` 상세가 재시도 대기 문구를 보일지 정할 때 쓴다(`canRetrySystemError`). */
+  onRetryLastTurn?: (nodeExecutionId: string) => void;
   /**
    * spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii — render_form active 분기용
    * store selector 값. 본 컴포넌트는 AssistantPresentationsBlock 에 그대로
@@ -393,7 +397,7 @@ function SelectedItemDetail({
     return <SystemDetail item={item} />;
   }
   if (item.type === "system_error") {
-    return <SystemErrorDetail item={item} />;
+    return <SystemErrorDetail item={item} onRetry={onRetryLastTurn} />;
   }
   if (item.type === "rag") {
     // §9.1 — 선택 시에도 같은 정보를 보여준다. 별도 detail 뷰를 두지 않는 이유:
@@ -661,6 +665,18 @@ function SystemDetail({ item }: { item: ConversationItem }) {
 }
 
 /**
+ * `system_error` 항목에 마지막 턴 재시도를 걸 수 있는가. 대화 줄의 [다시 시도] 버튼과 상세의 재시도 대기
+ * 문구가 이 조건 하나를 쓴다([대화 미리보기](CLE-EXEC-PREVIEW-RENDER) 「[다시 시도] 버튼 조건」).
+ * 내역 화면이 합성한 항목과 정보 추출기 항목에는 `nodeExecutionId` 가 없어 걸리지 않는다.
+ */
+function canRetrySystemError(
+  se: NonNullable<ConversationItem["systemError"]>,
+  onRetry: ((nodeExecutionId: string) => void) | undefined,
+): boolean {
+  return se.retryable && !!onRetry && !!se.nodeExecutionId;
+}
+
+/**
  * SelectedItemDetail variant for a `system_error` turn.
  *
  * spec/conventions/conversation-thread.md §9.1 매핑표:
@@ -671,11 +687,20 @@ function SystemDetail({ item }: { item: ConversationItem }) {
  * - 우측 액션 영역: `retryable === true` 시 `[다시 시도]` 버튼 + 카운트다운
  *
  * 본 detail panel 은 selected 상태에서 같은 정보 + 더 자세한 메타를 표시.
+ * 재시도 대기 문구("N초 후 재시도 가능")는 대화 줄에 [다시 시도] 버튼이 보이는 항목에만 붙인다.
+ * 그래서 버튼과 같은 조건(`canRetrySystemError`)을 쓴다.
  */
-function SystemErrorDetail({ item }: { item: ConversationItem }) {
+function SystemErrorDetail({
+  item,
+  onRetry,
+}: {
+  item: ConversationItem;
+  onRetry?: (nodeExecutionId: string) => void;
+}) {
   const t = useT();
   const se = item.systemError;
   if (!se) return null;
+  const canRetry = canRetrySystemError(se, onRetry);
   return (
     <div className="flex flex-col gap-3 p-3">
       <div className="flex items-center gap-2">
@@ -698,7 +723,7 @@ function SystemErrorDetail({ item }: { item: ConversationItem }) {
             {t("editor.conversation.systemErrorNonRetryable")}
           </div>
         )}
-        {se.retryable && se.retryAfterSec !== undefined && (
+        {canRetry && se.retryAfterSec !== undefined && (
           <div className="mt-2 text-[10px] text-red-700/70 dark:text-red-400/70">
             {t("editor.conversation.systemErrorRetryAfter", {
               seconds: se.retryAfterSec,
@@ -809,8 +834,7 @@ function SystemErrorRow({
   // `nodeExecutionId` 가 있어야 retry_last_turn 호출 가능. live view 는 WS
   // payload 의 nodeExecutionId 를 받고, history view 는 빈 fallback 으로 button
   // 자동 suppress (Inv-6 fallback 정책 — §9.1).
-  const showRetry =
-    se.retryable && !!onRetry && !!se.nodeExecutionId;
+  const showRetry = canRetrySystemError(se, onRetry);
   return (
     <div
       role={isClickable ? "button" : undefined}

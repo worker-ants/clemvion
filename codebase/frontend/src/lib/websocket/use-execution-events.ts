@@ -36,6 +36,7 @@ import {
   asRecord,
   extractNodeErrorPayload,
   isSnapshotFor,
+  lastTurnRetryKey,
   makeSystemErrorItem,
   sanitizeUuid,
 } from "./execution-event-payload";
@@ -63,27 +64,27 @@ interface UseExecutionEventsReturn {
 }
 
 /**
- * Decide whether the node event's host node is currently running an AI
- * Agent multi-turn conversation that needs an inline `system_error` item
- * appended to the timeline (spec §9.7 contract). Heuristic:
+ * 노드 종료 이벤트의 에러를 대화 끝에 에러 줄(`system_error`)로 붙일지 정한다
+ * ([실행 드로어](CLE-EXEC-RUN-DRAWER) 「멀티턴 에러 종료」). 세 조건을 다 만족해야 붙인다.
  *
- * - Host node is a multi-turn `ai_agent`. A single-turn run never feeds this
- *   store itself (it emits no waiting / AI message event), so any messages
- *   here belong to an earlier node, and it keeps no retry state for
- *   `[다시 시도]` to roll back. It is told apart by its config echo
- *   (`output.config.mode === "single_turn"`), since its error-port output
- *   carries the same `output.output.error` as a multi-turn one.
- * - The store already holds conversation messages — i.e. at least one turn
- *   was emitted before the failure. Without prior turns there's no thread
- *   to mark, and the standalone Error tab handles plain failures.
+ * - 대화 노드다. 대화 노드는 AI 에이전트 · 정보 추출기 · SOP 에이전트이고 판정에는
+ *   {@link inferInteractionTypeFromNodeType} 를 쓴다. 정보 추출기의 재개 턴 LLM 실패는
+ *   `node.completed` 로, SOP 에이전트의 재개 턴 실패는 `node.failed` 로 온다. 그래서 두 핸들러가
+ *   모두 이 판정을 부른다.
+ * - 멀티턴이다. 단일 턴(AI 에이전트 · 정보 추출기)도 error 포트 출력(`output.output.error`)을
+ *   싣지만 이 store 에 대화를 쌓지 않는다. store 에 남은 대화는 앞선 다른 노드의 것이고 되돌릴
+ *   턴도 없다. 설정 에코의 `mode` 가 `single_turn` 인지로 가른다. SOP 에이전트의 설정 에코에는
+ *   `mode` 가 없다.
+ * - store 에 이미 대화가 있다. 실패 전에 턴이 하나도 없으면 붙일 대화가 없고, 일반 실패처럼
+ *   오류 탭이 보여 준다.
  */
-function isMultiTurnAiContext(
+function isMultiTurnConversationContext(
   nodeType?: string,
   rawOutput?: unknown,
 ): boolean {
-  if (nodeType !== "ai_agent") return false;
-  // 단일 턴 실패도 error 포트 출력(`output.output.error`)을 싣는다. 앞선 다른 노드의 대화가
-  // store 에 남아 있어도 단일 턴은 이어 붙일 대화도 `[다시 시도]` 로 되돌릴 턴도 없다.
+  if (inferInteractionTypeFromNodeType(nodeType) !== "ai_conversation") {
+    return false;
+  }
   const mode = asRecord(asRecord(rawOutput)?.config)?.mode;
   if (mode === "single_turn") return false;
   return useExecutionStore.getState().conversationMessages.length > 0;
@@ -748,16 +749,15 @@ export function useExecutionEvents({
           startedAt: payload.startedAt ?? existing?.startedAt,
         });
 
-        // spec/conventions/conversation-thread.md §9.7 — multi-turn AI Agent
-        // 가 `port: 'error'` 로 종결되면 구조화 에러를 운반한다 (AI Agent §7.9).
-        // 자리는 **`output.output.error`** 다 — `output` 이 `NodeHandlerOutput`
-        // 래퍼이기 때문 (§4.1-a · node-output.md Principle 0). 이 케이스에서
-        // conversation thread 마지막에 system_error item 을 APPEND 해 사용자가
-        // 어디서 끊겼는지 인지할 수 있게 한다.
+        // 대화 노드가 `port: 'error'` 로 끝나면 구조화 에러를 싣는다([실행 드로어](CLE-EXEC-RUN-DRAWER)
+        // 「멀티턴 에러 종료」). 정보 추출기의 재개 턴 LLM 실패는 error 포트 출력을 정상 턴 결과로
+        // 내므로 `node.failed` 가 아니라 여기로 온다. 자리는 **`output.output.error`** 다. `output` 이
+        // `NodeHandlerOutput` 래퍼이기 때문이다(§4.1-a · node-output.md Principle 0). 대화 끝에
+        // system_error item 을 APPEND 해 사용자가 어디서 끊겼는지 알 수 있게 한다.
         const errorPayload = extractNodeErrorPayload(payload.output);
         if (
           errorPayload &&
-          isMultiTurnAiContext(payload.nodeType, payload.output)
+          isMultiTurnConversationContext(payload.nodeType, payload.output)
         ) {
           const retryable =
             typeof errorPayload.details?.retryable === "boolean"
@@ -775,7 +775,10 @@ export function useExecutionEvents({
               retryAfterSec,
               nodeId: payload.nodeId,
               nodeLabel: payload.nodeLabel ?? payload.nodeId,
-              nodeExecutionId: sanitizeUuid(payload.nodeExecutionId),
+              nodeExecutionId: lastTurnRetryKey(
+                payload.nodeType,
+                payload.nodeExecutionId,
+              ),
               timestamp: payload.finishedAt ?? payload.timestamp,
             }),
           );
@@ -848,15 +851,15 @@ export function useExecutionEvents({
           startedAt: payload.startedAt ?? existing?.startedAt,
         });
 
-        // spec/conventions/conversation-thread.md §9.7 — multi-turn AI Agent
-        // 가 retryable error 로 종결 시 (또는 일반 LLM 실패) conversation
-        // thread 마지막에 system_error item APPEND.
+        // 대화 노드(AI 에이전트 · 정보 추출기 · SOP 에이전트)가 에러로 끝나면 대화 끝에
+        // system_error item 을 APPEND 한다([실행 드로어](CLE-EXEC-RUN-DRAWER) 「멀티턴 에러 종료」).
+        // SOP 에이전트의 재개 턴 실패는 고정 안내(`execution.ai_message`) 뒤에 이 이벤트로 온다.
         // `payload.output` 을 **반드시 넘긴다** — top-level `error` 는 문자열이라
         // 구조화 객체는 여기에만 있다. 종전 `undefined` 가 이 배너를 죽여 놨다.
         const errorPayload = extractNodeErrorPayload(payload.output);
         if (
           errorPayload &&
-          isMultiTurnAiContext(payload.nodeType, payload.output)
+          isMultiTurnConversationContext(payload.nodeType, payload.output)
         ) {
           const retryable =
             typeof errorPayload.details?.retryable === "boolean"
@@ -874,7 +877,10 @@ export function useExecutionEvents({
               retryAfterSec,
               nodeId: payload.nodeId,
               nodeLabel: payload.nodeLabel ?? payload.nodeId,
-              nodeExecutionId: sanitizeUuid(payload.nodeExecutionId),
+              nodeExecutionId: lastTurnRetryKey(
+                payload.nodeType,
+                payload.nodeExecutionId,
+              ),
               timestamp: payload.finishedAt ?? payload.timestamp,
             }),
           );

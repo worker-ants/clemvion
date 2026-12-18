@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "95476e18994df2c87dbdee4560bba979477f7bf92fdde9dfaca83a3000ace6d4"
-read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+content_hash: "6e483c545ad12b20b802cb4a4de89b6d1c78e7d541df3c8eda0493b2dfbe1b73"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "cc79581ac4f124a81adfaec431dc1793e0cb46f36307feeaf71a6afb4d91a9d2"
-etag: "sha256-92a2b3d6e52a628078109ca7757c65a959f920b9e23890f246d104cb6965d82e"
+mirror_sha256: "0224d3d968b22f0dee711879f6ac90dbc2158b912d1ea9d0bb70d86f2301cae6"
+etag: "sha256-49c3ce373073fb5091d1282410c693b1bd9a1256069693404426e06825388532"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ etag: "sha256-92a2b3d6e52a628078109ca7757c65a959f920b9e23890f246d104cb6965d82e"
 | 사용자 메시지 | 👤 | 메시지 앞 두 줄 | 없음 |
 | AI 응답 | 🤖 | 응답 앞 두 줄 | `📚 N`, `🔧 N` (있을 때만) |
 | 도구 호출 | 🔧 | 도구 이름 | 🔄 pending, ✓ success, ✗ error |
-| 시스템 에러(`system_error`) | ❌ | `<code>`(예: `LLM_RATE_LIMIT`)와 메시지 첫 줄 | retryable 이면 `[다시 시도]`, 아니면 없음 |
+| 시스템 에러(`system_error`) | ❌ | `<code>`(예: `LLM_RATE_LIMIT`)와 메시지 첫 줄 | retryable 이면 `[다시 시도]`(정보 추출기 항목은 제외), 아니면 없음 |
 
 대화가 진행 중일 때(Live)는 자동으로 펼치고 새 메시지가 오면 자동으로 스크롤한다. 대화가 끝난 뒤(History)에는 접힌 상태가 기본이고 눌러서 편다. 항목별 시각 규칙과 도구 호출 묶음은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다.
 
@@ -217,12 +217,12 @@ flowchart TD
 
 대화가 진행 중일 때는 결과 상세 아래쪽에 메시지 입력 UI(textarea, 보내기, 종료)가 고정된다. AI 응답을 기다리는 동안 입력은 비활성이고 로딩이 표시된다. 실행 트리의 어느 항목을 눌러도 입력 영역은 남는다.
 
-**재시도 가능한 에러로 끝났을 때 입력 영역**: 대화 스레드의 마지막 항목이 `system_error` 이고 `data.retryable === true` 면 textarea 와 보내기 버튼 자리에 `[다시 시도]` 버튼과 `data.retryAfterSec` 카운트다운이 나온다.
+**재시도 가능한 에러로 끝났을 때 입력 영역**: 대화 스레드의 마지막 항목이 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)의 `system_error` 항목이고 `data.retryable === true` 면 textarea 와 보내기 버튼 자리에 `[다시 시도]` 버튼과 `data.retryAfterSec` 카운트다운이 나온다.
 
 1. 누르면 `execution.retry_last_turn` 명령을 보낸다. 노드 상태가 `running` 으로 바뀌고 버튼 자리가 스피너로 바뀐다.
 2. 새 `ai_assistant` 턴이 오면 스레드에 자연 순서로 추가되고 입력 영역이 일반 textarea 로 돌아온다.
 3. 서버가 재시도 턴을 들이지 않으면(같은 실행의 다른 재시도 턴이 먼저 들어갔거나 실행이 더는 `failed` 가 아님) ack 는 성공이어도 그 노드의 새 노드 실행 행에 `node.failed` 만 온다. 이때 스피너와 응답 대기 표시를 끝낸다. 새 행은 실행 트리에 `failed` 로 남는다. 서버 규칙은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작) 에 있다.
-4. `retryable === false` 이거나 `system_error` 가 스레드 마지막이 아니면 일반 입력 영역을 표시한다.
+4. `retryable === false` 이거나 `system_error` 가 스레드 마지막이 아니면 일반 입력 영역을 표시한다. 정보 추출기 항목은 `retryable` 이어도 일반 입력 영역을 표시한다(마지막 턴 재시도를 받지 않는다).
 
 이 매핑의 시각 규칙과 회귀 시나리오(CT-S9~S11)는 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다.
 
@@ -246,7 +246,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | --- | --- |
 | 실행 시작 | 드로어를 표시하고 실행 트리를 비운다. "Waiting for nodes..." 를 표시한다 |
 | 노드 실행 시작 | 실행 트리에 running 항목을 추가하고 자동으로 스크롤한다 |
-| 노드 실행 완료 | 항목 상태를 completed·failed·skipped 로 바꾼다. `output.error` 가 채워진 멀티턴 AI 에이전트 종료면 대화 스레드 마지막에 `system_error` 항목을 붙인다 |
+| 노드 실행 완료 | 항목 상태를 completed·failed·skipped 로 바꾼다. `output.error` 가 채워진 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기) 종료면 대화 스레드 마지막에 `system_error` 항목을 붙인다. 정보 추출기 재개 턴의 LLM 호출 실패가 이 경로로 온다 |
 | 노드 취소(`execution.node.cancelled`) | 멈춘 노드를 종료 상태(`cancelled`)로 처리한다. 항목이 running 에 남지 않는다. 취소 경로는 둘이다. 외부 `abortSignal`(AbortError)로 멈춘 노드는 행의 `error` 가 `{ code: 'AbortError', message }` 이고 이벤트에도 같은 `error` 가 실린다. 엔진이 DB 에서 실행 취소를 관측해 `ExecutionCancelledError` 로 멈춘 노드(Sub-Workflow 노드, 동시 중지와 겹친 Form·버튼·AI 대화 노드)는 행의 `outputData` 와 `error` 가 모두 비고 이벤트에도 `error` 가 없다. 이 에러의 메시지에는 실행 ID 가 들어 있어 클라이언트에 보내지 않는다([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md), [노드 취소 — DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)) |
 | Form 노드 입력 대기 진입 | 그 노드를 자동으로 고르고 결과 상세에 폼 UI 를 표시한다 |
 | Form 제출 | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |

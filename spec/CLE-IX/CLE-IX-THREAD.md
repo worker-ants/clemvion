@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "2631f85dae2f50821cab98e236473ca87336937e123b2939401454b3a9b6abef"
-read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+content_hash: "1384d7bd83cddf746f1b6624631846b71861beeacdd785af049420f09b5bb14e"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "17dfe3736ec4a8878d783a073a38103fedf2d673203ac6868acba3275cc176f0"
-etag: "sha256-c065a3c47f061a778f9833d7c8f0f18eef3b9f3b6a6ef58f0458afb503c95e0b"
+mirror_sha256: "061b70e1641e8f09182d0eb5a1a24da7890f38c73f380b1f17c169d111bf35ad"
+etag: "sha256-f54f9512cbf5fb4ba492b5606dadcfcd4c95060d80d8d5b2b2dbcff515eb1c35"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -77,9 +77,9 @@ etag: "sha256-c065a3c47f061a778f9833d7c8f0f18eef3b9f3b6a6ef58f0458afb503c95e0b"
 
 #### `system_error`
 
-`system_error` 는 프런트엔드 store 와 내역 화면 전용 출처다. 멀티턴 AI Agent 가 `output.error` 와 함께 끝나면 store 가 대화 끝에 인라인 `system_error` 항목을 붙인다. 실시간 경로는 WS `execution.node.failed` 나 `output.error` 가 설정된 `execution.node.completed` 를 받을 때 붙인다(`use-execution-events.ts`). 내역 화면은 영속된 대화 메시지(`output.result.messages`) 끝에 `output.error` 로 같은 항목을 합성한다(`parseHistoryMessages`).
+`system_error` 는 프런트엔드 store 와 내역 화면 전용 출처다. 대화 노드(멀티턴 AI Agent · 멀티턴 정보 추출기 · SOP 에이전트)가 `output.error` 와 함께 끝나면 store 가 대화 끝에 인라인 `system_error` 항목을 붙인다. 실시간 경로는 WS `execution.node.failed` 나 `output.error` 가 설정된 `execution.node.completed` 를 받을 때 붙인다(`use-execution-events.ts`). 내역 화면은 영속된 대화 메시지(`output.result.messages`) 끝에 `output.error` 로 같은 항목을 합성한다(`parseHistoryMessages`).
 
-단일 턴 AI Agent 의 실패 출력에도 `output.error` 가 있지만 실시간 `system_error` 는 붙이지 않는다. 조건은 [대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건), 이유는 [대화 미리보기 §단일 턴 실패에는 `system_error` 를 붙이지 않는다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#단일-턴-실패에는-system_error-를-붙이지-않는다) 에 있다. 단일 턴 실패 출력에는 `output.result.messages` 가 없어서 대화형 출력(`isConversationOutput`)으로 보지 않고 내역 화면도 이 항목을 합성하지 않는다(`parseHistoryMessages` 가 빈 목록을 돌려준다). 데이터 형태는 아래 [`system_error` 데이터](#system_error-데이터), 시각 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
+단일 턴 AI Agent · 단일 턴 정보 추출기(설정 에코 `config.mode: 'single_turn'`)의 실패 출력에도 `output.error` 가 있지만 실시간 `system_error` 는 붙이지 않는다. 조건은 [대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건), 이유는 [대화 미리보기 §단일 턴 실패에는 `system_error` 를 붙이지 않는다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#단일-턴-실패에는-system_error-를-붙이지-않는다) 에 있다. 단일 턴 실패 출력에는 `output.result.messages` 가 없어서 대화형 출력(`isConversationOutput`)으로 보지 않고 내역 화면도 이 항목을 합성하지 않는다(`parseHistoryMessages` 가 빈 목록을 돌려준다). 데이터 형태는 아래 [`system_error` 데이터](#system_error-데이터), 시각 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
 
 #### `rag`
 
@@ -115,7 +115,7 @@ etag: "sha256-c065a3c47f061a778f9833d7c8f0f18eef3b9f3b6a6ef58f0458afb503c95e0b"
 | `retryAfterSec?` | number | `output.error.details.retryAfterSec` 과 같다. `retryable === true` 일 때만 |
 | `nodeId` | UUID | `system_error` 를 낸 노드 식별자 스냅샷 |
 | `nodeLabel` | string | 그 노드 라벨 스냅샷 |
-| `nodeExecutionId?` | UUID | 노드 실행 행 PK. 마지막 턴 재시도(`execution.retry_last_turn`) 명령의 payload 키다. 실시간 화면의 WS payload 에는 있고, 내역 화면의 합성(`parseHistoryMessages`)에는 없다(UI 가 재시도 버튼을 자동으로 숨긴다) |
+| `nodeExecutionId?` | UUID | 노드 실행 행 PK. 마지막 턴 재시도(`execution.retry_last_turn`) 명령의 payload 키다. 실시간 화면에서는 마지막 턴 재시도를 받는 노드(AI Agent · SOP 에이전트)의 항목에만 있다. 정보 추출기 항목과 내역 화면의 합성(`parseHistoryMessages`)에는 없다(UI 가 재시도 버튼을 자동으로 숨긴다) |
 
 #### `rag` 데이터
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "afbf28ab4595651042684da166331e99a75ffa3f9b59514f3941be565c1412e8"
-read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+content_hash: "f2b26630499d42ff3745648eb9befa9def28ac8965557a5c26e25994bce8593d"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "90fe8ec7e630258c77f60244290256abd2a29fb89c727fe732e555024eb76230"
-etag: "sha256-e31e8cfc2a6c1697688e7895a5cda4570b46a9fb6c415f156a2977018f2012b1"
+mirror_sha256: "db372bd155e2c089214e588de1992d99e3a36c19a477b0aa785074b75ec42415"
+etag: "sha256-17b63571ea01d17808a335d5232eb61926cc873fbf1d9e49a749e2c285845694"
 ---
 ## 개요
 
@@ -156,7 +156,7 @@ etag: "sha256-e31e8cfc2a6c1697688e7895a5cda4570b46a9fb6c415f156a2977018f2012b1"
 
 후속 노드는 `output.error` 가 있는지로 판단하고 부분 결과는 `output.result.extracted` 에서 가져온다. 표현식 접근 예: `$node["X"].output.error.code`, `$node["X"].output.error.details.originalInput`, `$node["X"].output.result?.extracted`(단일 턴 에러면 `undefined`).
 
-정보 추출기는 마지막 턴 재시도(`execution.retry_last_turn`)를 지원하지 않는다. 재시도 가능 에러여도 `_retryState` 를 만들지 않으므로 실패 사용자 메시지(`failedUserMessage`)도 담지 않는다(근거: `information-extractor.handler.ts` 주석). 화면은 실시간 `system_error` 를 `ai_agent` 에만 붙이므로 [다시 시도] 버튼이 보이지 않는다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). 이 상태가 버튼 노출 규약과 어긋나는 문제는 [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항), [노드 출력 규약 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT.md#미결-사항) 참조.
+정보 추출기는 마지막 턴 재시도(`execution.retry_last_turn`)를 지원하지 않는다. 재시도 가능 에러여도 `_retryState` 를 만들지 않으므로 실패 사용자 메시지(`failedUserMessage`)도 담지 않는다(근거: `information-extractor.handler.ts` 주석). 멀티턴 대화가 에러로 끝나면 편집기는 대화 끝에 실시간 `system_error` 항목을 붙인다. 재개 턴의 LLM 호출 실패는 노드 실행이 `completed` 로 끝나 `execution.node.completed` 로 온다. 이때도 같은 항목을 붙인다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). 이 노드는 마지막 턴 재시도를 받지 않으므로 편집기는 그 항목에 `nodeExecutionId` 를 싣지 않는다. 그래서 `retryable` 이 `true` 여도 [다시 시도] 버튼이 보이지 않는다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). 이 상태가 버튼 노출 규약과 어긋나는 문제는 [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항), [노드 출력 규약 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT.md#미결-사항) 참조.
 
 ### 멀티턴 입력 대기 (`status: 'waiting_for_input'`)
 

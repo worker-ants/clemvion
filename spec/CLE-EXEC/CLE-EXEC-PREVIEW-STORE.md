@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "bbfff2355ff84900ad8689b55e7838c54ed5dc67919cd560c4598bc3e6956d7f"
-read_as: "approved_fallback"
-task: "CLE-T-NVSCA6"
+content_hash: "52c7f8241aaa88aa4d49fec5bbcc5136726284165874447cf5d7b831d3493d98"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b553d61beb680a695014eeefb4b710949a4a38b1031273e5856971f7b40c28cf"
-etag: "sha256-34a5e4f3e30de2a93338587b7dc4da15f237bc36c8b272119a9d590386cb6466"
+mirror_sha256: "e8e59f1fae2ea91e72a0ec47c91505a8418613861c9792325185f7efd6e67e95"
+etag: "sha256-db7148852c960bbde3fb6cfb0b81deac1fbbaefe1140eabda070f62baead4738"
 ---
 ## 개요
 
@@ -64,8 +64,8 @@ sequenceDiagram
 | `waiting_for_input`(`ai_form_render`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 를 store 의 `waitingConversationConfig.pendingFormToolCall` 에 저장한다. 이 값이 있는 동안 `SummaryView`·`SelectedItemDetail` 의 `AssistantPresentationsBlock` 은 `payload.toolCallId` 가 맞는 폼을 인터랙티브로 렌더한다 | AI 에이전트 멀티턴의 `render_form` 블로킹 |
 | `waiting_for_input`(`sop_confirmation`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingConfirmations`(확인 카드)를 store 의 `waitingConversationConfig.pendingConfirmations` 에 저장한다. 이 값이 있는 동안 라이브 대화 미리보기는 마지막 응답 아래에 카드를 보인다. 선택지가 함께 실리면 `ai_conversation` 행처럼 저장한다 | SOP 에이전트의 확인 카드 대기 |
 | `waiting_for_input`(`form`·`buttons`) | `conversationThread` 가 함께 실려 왔을 때만 위 `ai_conversation` 행과 같이 적용한다. 라이브 도구 행 보존 의무도 같다(Inv-4) | Form·버튼 노드 |
-| `node.failed`(`ai_conversation` 맥락의 AI 에이전트 멀티턴) | `system_error` 항목을 `conversationMessages` 끝에 APPEND 한다. **전송 데이터 최상위 `error` 는 문자열(메시지만)이다**([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 구조화된 에러 객체는 **`payload.output.output.error`** 에만 있고 `output` 이 함께 실리는 두 경로(에러 포트 종료, AI 턴 종료)에서만 닿는다. 그것을 `system_error` 의 `data` 모양으로 옮긴다. 기존 항목은 바꾸지 않는다(Inv-6) | 에러 인라인 표시 |
-| `node.completed`(멀티턴 `port: 'error'` 와 `output.error` 있음) | 위 `node.failed` 와 같다. `system_error` 를 APPEND 하고 에러 정보는 **`output.output.error`** 에서 꺼낸다. 전송 데이터의 `output` 은 노드 출력(`NodeHandlerOutput`) 전체라 도메인 값이 한 겹 아래에 있다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 `buildMultiTurnFinalOutput` 에러 종료 형태) | 에러 인라인 표시 |
+| `node.failed`(`ai_conversation` 맥락의 대화 노드: AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트) | `system_error` 항목을 `conversationMessages` 끝에 APPEND 한다. 단일 턴(설정 에코 `config.mode: 'single_turn'`)에는 붙이지 않는다. 항목의 `nodeExecutionId` 는 마지막 턴 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)일 때만 싣는다. **전송 데이터 최상위 `error` 는 문자열(메시지만)이다**([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 구조화된 에러 객체는 **`payload.output.output.error`** 에만 있고 `output` 이 함께 실리는 두 경로(에러 포트 종료, AI 턴 종료)에서만 닿는다. 그것을 `system_error` 의 `data` 모양으로 옮긴다. 정보 추출기와 SOP 에이전트의 에러 출력 모양은 [정보 추출기 노드 — 출력 구조와 에러 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error) 와 [SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스) 에 있다. 기존 항목은 바꾸지 않는다(Inv-6) | 에러 인라인 표시 |
+| `node.completed`(멀티턴 `port: 'error'` 와 `output.error` 있음) | 위 `node.failed` 와 같다. `system_error` 를 APPEND 하고 에러 정보는 **`output.output.error`** 에서 꺼낸다. 전송 데이터의 `output` 은 노드 출력(`NodeHandlerOutput`) 전체라 도메인 값이 한 겹 아래에 있다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 `buildMultiTurnFinalOutput` 에러 종료 형태). 정보 추출기 재개 턴의 LLM 호출 실패는 이 경로로 온다. 엔진이 그 노드 실행을 `completed` 로 마감하기 때문이다([재개 턴 에러 마감 §정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다), [정보 추출기 노드 — 출력 구조와 에러 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error)). SOP 에이전트의 재개 턴 에러는 `node.failed` 로 온다([SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스)) | 에러 인라인 표시 |
 
 REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이 정해진 교체**다. Inv-1·Inv-4 를 깨지 않도록 이전 목록의 일부 상태를 보존한다. 이어받는 필드(`toolStatus`, `durationMs`, `error`)는 store 안 `ConversationItem` 의 런타임 필드(`codebase/frontend/src/lib/stores/execution-store.ts`)이고 대화 기록 항목 전송 스키마를 넓힌 것이 아니다. 이어받기는 먼저 도착한 라이브 이벤트 정보를 빈 스냅샷이 덮어쓰지 않게 하려는 규칙이다.
 

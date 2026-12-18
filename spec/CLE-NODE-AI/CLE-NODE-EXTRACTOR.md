@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR"
 title: "정보 추출기 노드"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-EXTRACT-001", "REQ-EXTRACT-002", "REQ-EXTRACT-003", "REQ-EXTRACT-004", "REQ-EXTRACT-005", "REQ-EXTRACT-006", "REQ-EXTRACT-007", "REQ-EXTRACT-008", "REQ-EXTRACT-009", "REQ-EXTRACT-010", "REQ-EXTRACT-011", "REQ-EXTRACT-012", "REQ-EXTRACT-013", "REQ-EXTRACT-014", "REQ-EXTRACT-015", "REQ-EXTRACT-016", "REQ-EXTRACT-017", "REQ-EXTRACT-018", "REQ-EXTRACT-019", "REQ-EXTRACT-020", "REQ-EXTRACT-021", "REQ-EXTRACT-022", "REQ-EXTRACT-023", "REQ-EXTRACT-024", "REQ-EXTRACT-025", "REQ-EXTRACT-026", "REQ-EXTRACT-027", "REQ-EXTRACT-028", "REQ-EXTRACT-029", "REQ-EXTRACT-030"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "0245a2d07e93f697561b93b79d2a6828113c09121221dbd33c1f44e2b5f0a0e6"
-read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+content_hash: "0515abab27b2d21b01c530f05596c03d3ef6af186d5cdec925d84b2d1edbc5d0"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/3-ai/3-information-extractor.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "9ce7abd8d6d9da3bfe68f34c60d23d483805dc3c6a6ad9a84ca0245890ee048c"
-etag: "sha256-37943bcb81e65c09d4dfce447eeddb620a15a0e93843930b2e1a3cf710028362"
+mirror_sha256: "ea46327c7bf9db8120186030916ea7cec55fc2144301018b8ff13234b2efac75"
+etag: "sha256-e7bf29037ec892ccecf176424f9cd88165713eb4b68d0fe1c07c04bcb86b0cba"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/3-information-extractor.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.4), `spec/4-nodes/_product-overview.md` (§6.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -175,7 +175,7 @@ etag: "sha256-37943bcb81e65c09d4dfce447eeddb620a15a0e93843930b2e1a3cf710028362"
 ## 미결 사항
 
 - **설정 에코의 출력 스키마 키**: [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 은 설정 에코가 원본 필드명을 그대로 쓴다고 정한다. 이 노드는 `outputSchema` 를 `schema` 로 에코한다. 원문은 이를 알려진 결함(W-1)으로 적고, 문서 약 15곳과 표현식 예시에 걸쳐 있어 일괄 이름 변경을 뒤로 미뤘다. 표현식 작성자는 설정 화면과 다른 키를 써야 한다. 이름을 바꿀지(하위 호환 영향 있음), 이 노드를 Principle 7 예외로 등재할지 결정 필요.
-- **재시도 가능 에러와 마지막 턴 재시도**: [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 `retryable=true` 면 화면이 [다시 시도] 버튼을 보인다고 정한다. 이 노드는 멀티턴 LLM 실패를 `retryable=true` 로 내지만 `_retryState` 를 만들지 않는다(현재 핸들러 주석: 정보 추출기는 `execution.retry_last_turn` 미지원). 현재 화면은 노드 유형으로 버튼을 막는다. 실시간 `system_error` 는 노드 유형이 `ai_agent` 이고 store 에 대화가 있을 때만 만든다(`use-execution-events.ts` 의 `isMultiTurnAiContext`). 내역 화면이 `output.error` 로 합성한 항목에는 `nodeExecutionId` 가 없어 버튼을 숨긴다. 그래서 정보 추출기에는 버튼이 보이지 않는다. 게이트 조건은 [대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건) 이 정한다. 게이트가 없으면 버튼을 눌러도 `RETRY_STATE_NOT_FOUND` 가 난다. 이 노드에 마지막 턴 재시도를 들일지, `retryable=true` 인데 버튼이 없는 지금 상태를 규약의 예외로 적을지 결정 필요. 같은 문제가 [노드 출력 규약 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT.md#미결-사항) 의 인증 실패 재시도 분류 항목에도 올라 있다.
+- **재시도 가능 에러와 마지막 턴 재시도**: [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 `retryable=true` 면 화면이 [다시 시도] 버튼을 보인다고 정한다. 이 노드는 멀티턴 LLM 실패를 `retryable=true` 로 내지만 `_retryState` 를 만들지 않는다(현재 핸들러 주석: 정보 추출기는 `execution.retry_last_turn` 미지원). 현재 화면은 노드 유형으로 버튼을 막는다. 실시간 `system_error` 는 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)가 에러로 끝나고 store 에 대화가 있을 때 만든다(`use-execution-events.ts` 의 `isMultiTurnConversationContext`). 그 항목의 `nodeExecutionId` 는 마지막 턴 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)일 때만 싣는다(`execution-event-payload.ts` 의 `lastTurnRetryKey`). 내역 화면이 `output.error` 로 합성한 항목에도 `nodeExecutionId` 가 없다. `nodeExecutionId` 가 없는 항목에는 버튼이 나오지 않으므로 정보 추출기에는 에러 줄만 보인다. 게이트 조건은 [대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건) 이 정한다. 게이트가 없으면 버튼을 눌러도 `RETRY_STATE_NOT_FOUND` 가 난다. 이 노드에 마지막 턴 재시도를 들일지, `retryable=true` 인데 버튼이 없는 지금 상태를 규약의 예외로 적을지 결정 필요. 같은 문제가 [노드 출력 규약 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT.md#미결-사항) 의 인증 실패 재시도 분류 항목에도 올라 있다.
 - **인증 실패(401·403)의 재시도 가능 분류**: 이 노드는 `LLM_CALL_FAILED` 면 늘 `retryable: true` 로 고정한다. AI 에이전트·텍스트 분류기 문서와 규약은 `false` 로 정한다. [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항 참조.
 
 ## 구현 위치
