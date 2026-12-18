@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "3ae17a3bddfff3177f6dcb2450cf2f72b6012378ca8b15ab48beaf4a361a68bd"
+content_hash: "c7f74cb1a044cf3d50df5af1c2d5efd00223d505ac51b51a98984b33a87cf7bc"
 read_as: "approved_fallback"
-task: "CLE-T-CMBNHW"
+task: "CLE-T-VYFGJ1"
 source_paths: []
-mirror_sha256: "87fc9baac963e9cedc63f3080e6375d521f647cfff63b72f797fea4bb11b192a"
-etag: "sha256-1921c5354d2d4986ce136c556de7698b4b1b0666bb411f7e8f78fce351c1e9a7"
+mirror_sha256: "7e1785111101a8c4ec8e8843f80ee69c99d3f807bc1c15671972e00ecd2ede16"
+etag: "sha256-eb1c1bd4bf5dcb537aea3e15362f9237d4d4c61fc33c02108e4cb5055fef45d6"
 ---
 ## 개요
 
@@ -191,7 +191,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | `tool_failed` | 외부 서비스 호출이 실패한다 | `unavailable` 이 재시도 뒤에도 남았다. `auth` · `output_mismatch` 를 받았다. `unknown_outcome` 을 확인하지 못했다 |
 | `limit` | 턴 한도에 닿았다 | 턴당 이동 수 · 턴당 LLM 호출 수에 닿았다. 요청 건의 재진입이 한도를 넘었다 |
 
-- 최대 턴과 세션 LLM 호출 한도는 처리 넘김이 아니다. `max_turns` 턴 결과로 끝난다.
+- 최대 턴과 세션 LLM 호출 한도는 처리 넘김이 아니다. `max_turns` 턴 결과로 끝난다. 넘김이 정해진 뒤 응답 작성에서 세션 한도에 닿은 턴은 넘김 그대로다(아래 「넘김 결과」).
 - LLM 제공자 에러도 처리 넘김이 아니다. `error` 턴 결과로 끝난다([LLM 연산](CLE-SOP-TURN-LLM.md)).
 
 ### 넘김 결과
@@ -211,6 +211,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 - 넘김 결과는 담당자에게 가는 출력이다. `values` · `pendingAction` 에는 내부용 값도 싣는다.
 - 잠금은 넘김 결과에 요청 건을 담은 뒤에 푼다.
 - 넘김 턴의 응답은 넘긴 사실을 말한다. `limit` 이면 LLM 을 더 부르지 않고 아래 고정 안내를 쓴다. 응답을 작성하다 턴당 LLM 호출 한도에 닿아 `limit` 으로 넘긴 턴도 같다.
+- 다른 사유로 넘긴 턴이 응답을 작성하다 턴당 · 세션 LLM 호출 한도에 닿으면 사유와 넘김 결과를 바꾸지 않고 아래 고정 안내로 답한다. 응답 작성에서 닿은 한도는 새 사유가 되지 않는다. 어느 턴이 `limit` 으로 넘어가는지는 [한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)에 있다.
 
 | `limit` 넘김의 고정 안내 |
 | --- |

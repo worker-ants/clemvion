@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "94cf775e964b40ca14e8b73ff6c81e20c9a935adcc655fac5a2d52921c4fbeaa"
+content_hash: "0b535916e6b8d50488f29194d8447e6e44e1bae5f6f27594c34eca6a96009d84"
 read_as: "approved_fallback"
-task: "CLE-T-CMBNHW"
+task: "CLE-T-VYFGJ1"
 source_paths: []
-mirror_sha256: "eae64642790ad873dede48e52427fa42067dbdbc716246b24860ee44dda14a9a"
-etag: "sha256-05d86245a162aa78e6165213bc500990269d61b81a63147d96660080cc58e8d1"
+mirror_sha256: "b2126d5334a4e44f87f647107d25a7cfd764f83963957ace0b8671240125ba92"
+etag: "sha256-d54ade8c6e30276141fab515669fda86b9695a17a84042f3dc9c3ce0e3b0cb9e"
 ---
 ## 개요
 
@@ -27,12 +27,12 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 | 한도 | 기본값 | 설정 위치 | 닿으면 |
 | --- | --- | --- | --- |
 | 턴당 이동 수 | 10 | 노드 설정 `maxTransitionsPerTurn` | `limit` 넘김 |
-| 턴당 LLM 호출 수 | 30 | `SOP_MAX_LLM_CALLS_PER_TURN` | `limit` 넘김 |
+| 턴당 LLM 호출 수 | 30 | `SOP_MAX_LLM_CALLS_PER_TURN` | `limit` 넘김. 응답 작성에서 닿으면 아래 「응답 작성에서 LLM 호출 한도에 닿은 턴」을 따른다 |
 | 요청 건 재진입 수 | 5 | `SOP_MAX_REENTRIES` | `limit` 넘김 |
 | 같은 값 되묻기 수 | 2 | `SOP_MAX_REASKS` | `validation_failed` 넘김 |
 | 동시에 진행하는 요청 건 수 | 3 | `SOP_MAX_ACTIVE_CASES` | 새 요청 건을 대기열에 둔다 |
 | 최대 턴 수 | 30 | 노드 설정 `maxTurns` | `max_turns` 로 끝난다 |
-| 세션 LLM 호출 수 | 없음 | `SOP_MAX_LLM_CALLS_PER_SESSION` | `max_turns` 로 끝난다. 응답은 아래 고정 안내다 |
+| 세션 LLM 호출 수 | 없음 | `SOP_MAX_LLM_CALLS_PER_SESSION` | `max_turns` 로 끝난다. 응답은 아래 고정 안내다. 응답 작성에서 닿으면 아래 「응답 작성에서 LLM 호출 한도에 닿은 턴」을 따른다 |
 | 도구 호출 시한 | 30초 | 노드 설정 `toolTimeoutSec` | 실행기가 분류한다 |
 | LLM 호출 시한 | 60초 | `SOP_LLM_CALL_TIMEOUT_MS` | `timeout` 분류 |
 | 개념 · 절차 후보 수 | 20 | `SOP_CANDIDATE_CLASSIFY_LIMIT` | 넘으면 임베딩 유사도로 추린다 |
@@ -58,6 +58,7 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 세션 LLM 호출 수가 한도에 닿으면 runner 는 다음 LLM 호출을 하기 전에 멈추고 추적에 `limit` 이벤트를 남긴다([추적 이벤트](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)). 턴당 한도와 달리 처리 넘김이 아니다.
 
 - 그 턴이 `max_turns` 로 끝나면 LLM 을 더 부르지 않고 아래 고정 안내로 답한다. 확인 카드 · 선택지 · 함께 묻는 값 목록은 싣지 않는다.
+- 처리 넘김 · 모두 끝남 · `user_ended` 가 정해진 뒤 응답 작성에서 이 한도에 닿으면 `max_turns` 로 바꾸지 않는다. 아래 「응답 작성에서 LLM 호출 한도에 닿은 턴」을 따른다.
 - 멈추기 전까지 진행한 요청 건의 값과 실행 기록은 상태에 남는다.
 - 최대 턴 수로 `max_turns` 가 된 턴은 LLM 이 쓴 응답을 그대로 쓴다.
 
@@ -67,6 +68,24 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 
 - 고객에게 보내는 고정 문구라 합쇼체로 쓴다([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙)). 1단계에서는 한국어만 둔다([LLM 연산 「응답 작성」](CLE-SOP-TURN-LLM.md#응답-작성)).
 - 이 노드 뒤의 흐름은 `max_turns` 포트에 이은 노드가 정한다. 그래서 안내에는 다음에 할 일을 넣지 않는다.
+
+### 응답 작성에서 LLM 호출 한도에 닿은 턴
+
+응답 작성은 처리(0~8단계)를 마친 뒤 부르는 턴의 마지막 LLM 호출이다([LLM 연산 「응답 작성」](CLE-SOP-TURN-LLM.md#응답-작성)). 이 호출을 하기 전에 턴당 LLM 호출 한도나 세션 LLM 호출 한도에 닿으면 처리가 정한 턴 결과에 따라 아래처럼 끝낸다. 어느 경우든 LLM 을 더 부르지 않고 고정 안내로 답한다. 추적에는 닿은 한도의 `limit` 이벤트가 남는다.
+
+| 처리가 정한 턴 결과 | 닿은 한도 | 턴 결과 | 응답 |
+| --- | --- | --- | --- |
+| 처리 넘김 | 턴당 · 세션 | 처리 넘김. 사유와 넘김 결과를 바꾸지 않는다 | `limit` 넘김의 고정 안내 |
+| 모두 끝남 · `user_ended` | 턴당 · 세션 | 처리가 정한 결과 그대로 | 세션 한도의 고정 안내 |
+| 그 밖 | 턴당 | `limit` 으로 처리 넘김 | `limit` 넘김의 고정 안내 |
+| 그 밖 | 세션 | `max_turns` | 세션 한도의 고정 안내 |
+
+- `limit` 넘김의 고정 안내는 [확인 · 실행 · 처리 넘김 「넘김 결과」](CLE-SOP-TURN-HITL.md#넘김-결과)에, 세션 한도의 고정 안내는 위 「세션 LLM 호출 한도에 닿은 턴」에 있다. 새 문구는 두지 않고 같은 문구를 다른 턴에도 쓸 뿐이라 문체 규칙의 예외 대상 문구([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙))는 늘지 않는다.
+- `limit` 으로 넘긴 턴은 응답 작성에서 LLM 을 부르지 않으므로 이 표에 오지 않는다.
+- 「그 밖」은 확인 대기 · 선택 대기 · 추가 질문 · 잠금 대기 · 답변이다. 최대 턴 수로 `max_turns` 가 될 턴도 여기에 든다. 다음 입력을 기다리는 턴은 고객에게 무엇을 할지 알리는 응답이 있어야 이어 갈 수 있다.
+- 처리 넘김 · 모두 끝남 · `user_ended` 턴에는 확인 카드 · 선택지 · 함께 묻는 값 목록을 싣지 않는다.
+- 처리 넘김의 사유는 처음 생긴 하나를 쓴다([확인 · 실행 · 처리 넘김 「넘김 결과」](CLE-SOP-TURN-HITL.md#넘김-결과)). 응답 작성에서 닿은 턴당 한도는 새 사유가 되지 않는다.
+- 근거는 아래 「응답 작성에서 한도에 닿아도 정해진 턴 결과는 바꾸지 않는다」에 있다.
 
 ### 실행 활성 시간 한도와의 관계
 
@@ -226,7 +245,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn` · `SopTurnResult`(턴 함수와 결과 필드, 세션 LLM 호출 한도로 끝난 턴의 마감, 제공자 에러 턴의 턴 전 상태)
+- `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn` · `SopTurnResult`(턴 함수와 결과 필드, 세션 LLM 호출 한도로 끝난 턴의 마감, 응답 작성에서 LLM 호출 한도에 닿은 턴의 마감, 제공자 에러 턴의 턴 전 상태)
 - `codebase/backend/src/modules/sop/runner/sop-runner-limits.ts` `SOP_RUNNER_DEFAULT_LIMITS` · `resolveSopRunnerLimits`(한도 기본값과 설정 값)
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopTurnRuntime`(이동 · 재진입 · LLM 호출 한도 세기, 취소 신호 확인), `SopHandoffSignal` · `SopSessionLimitSignal`
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `SOP_SESSION_LIMIT_TEXT`(세션 LLM 호출 한도의 고정 안내)
@@ -299,7 +318,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 결정일: 2026-12-18
 
 - 이 한도는 LLM 호출 수의 상한이다. 응답을 쓰려고 LLM 을 한 번 더 부르면 한도를 넘는다. [세는 법](#세는-법)의 「N+1 번째를 하기 전에 멈춘다」와도 어긋난다.
-- 최대 턴 수에 닿은 턴은 LLM 을 부를 수 있어 응답을 그대로 쓴다. 두 경우 모두 `max_turns` 로 끝나지만 응답을 만드는 방법은 다르다.
+- 최대 턴 수에 닿은 턴은 LLM 을 부를 수 있어 응답을 그대로 쓴다. 두 경우 모두 `max_turns` 로 끝나지만 응답을 만드는 방법은 다르다. 2026-12-18 부터 처리 넘김 · 모두 끝남 · `user_ended` 가 정해진 뒤 응답 작성에서 세션 한도에 닿은 턴은 `max_turns` 가 아니다(아래 「응답 작성에서 한도에 닿아도 정해진 턴 결과는 바꾸지 않는다」).
 - 기각: 한도에 닿아도 응답 작성 호출 하나는 더 허용하는 안. 운영자가 정한 상한을 넘는다.
 
 ### 세션 한도 안내의 문구와 문체
@@ -322,3 +341,18 @@ runner 는 임시 문구 "이 대화에서 더 답할 수 없습니다. 새 대�
 - 노드는 `handoff` 포트 출력에 넘김 결과를, `error` 출력에 에러 분류를, `turnDebug` 에 턴 시간을 싣는다. 이 값을 턴 결과로 받으면 노드가 추적 이벤트 형식에 기대지 않는다.
 - 추적의 `handoff` 이벤트에는 사유와 보류 action 만 있다. 넘김 결과의 `cases` · `values` · `detail` 은 없다([추적 이벤트 「이벤트 종류와 필드」](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)).
 - 기각: 노드가 `trace` 에서 `handoff` · `turn_end` 이벤트를 찾아 읽는 안. 위 둘째 이유로 넘김 결과를 다시 만들 수 없다.
+
+### 응답 작성에서 한도에 닿아도 정해진 턴 결과는 바꾸지 않는다
+
+결정일: 2026-12-18
+
+처리 넘김 · 모두 끝남 · `user_ended` 가 정해진 뒤 응답 작성에서 턴당 · 세션 LLM 호출 한도에 닿으면 그 턴 결과와 넘김 사유를 그대로 두고 고정 안내로 답한다(NERV Task `CLE-T-VYFGJ1`). 그 전 구현은 세션 한도면 넘김 결과를 남긴 채 `max_turns` 를 돌려줬고, 넘김 뒤 턴당 한도면 처리하지 않은 예외를 노드로 던졌다.
+
+- 응답 작성은 처리가 정한 결과를 고객에게 알리는 단계다. 세 결과는 노드를 끝내고 다음 입력을 받지 않아서 응답이 고정 안내여도 대화가 끊기지 않는다.
+- 넘김 사유를 `limit` 으로 바꾸면 워크플로우가 사유로 나눠 받는 처리가 다른 갈래로 간다. `approval_required` 넘김이 승인 요청 갈래를 벗어나는 것이 그 예다. 넘김 결과의 `detail` 도 원래 사유의 사실을 잃는다. 한도에 닿은 사실은 추적의 `limit` 이벤트에 남는다.
+- 모두 끝남 · `user_ended` 를 `limit` 넘김이나 `max_turns` 로 바꾸면 끝난 요청을 담당자에게 넘기거나 워크플로우가 완료를 한도 종료로 받는다.
+- 다음 입력을 기다리는 턴은 응답 없이 이어 갈 수 없어서 지금 규칙을 그대로 둔다.
+- 고정 안내는 있는 것을 쓴다. 넘김 턴에는 담당자가 이어 돕는다는 `limit` 넘김 안내가 맞고, 노드를 끝내는 다른 두 결과에는 다음 할 일을 넣지 않은 세션 한도 안내가 맞다.
+- 기각: 응답 작성에서 닿은 한도를 처리 중에 닿은 한도와 똑같이 다루는 안(턴당 한도는 늘 `limit` 넘김, 세션 한도는 늘 `max_turns`). 위 둘째 · 셋째 이유로 받지 않는다. 세션 한도에서는 넘김 결과가 있는데 `max_turns` 포트로 나가는 모순도 생긴다.
+- 기각: 넘김 사유를 `limit` 으로 바꾸고 원래 사유를 `detail` 에 남기는 안. Switch 노드는 사유로 나눠 받으므로 갈래가 바뀌는 것은 같다.
+- 기각: 모두 끝남 · `user_ended` 에 쓸 고정 안내를 새로 만드는 안. 세션 한도 안내는 다음 할 일을 넣지 않아 노드를 끝내는 턴에 그대로 맞는다. 새 문구는 문체 규칙의 예외 범위([문체: 다국어와 화면 문구 「규칙」 7](../CLE-UI/CLE-UI-I18N.md#규칙))까지 고쳐야 한다.
