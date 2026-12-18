@@ -34,6 +34,7 @@ import {
 } from "./realtime-phase";
 import {
   asRecord,
+  extractNodeErrorCode,
   extractNodeErrorPayload,
   isSnapshotFor,
   lastTurnRetryKey,
@@ -209,7 +210,7 @@ export function useExecutionEvents({
       // 같은 파일 `node.failed` 핸들러가 이미 쓰는 관용구로 통일한다. 레거시 문자열
       // (배포 경계에서 재생되는 이벤트)도 계속 받는다.
       const payload = data as {
-        error?: string | { message?: string } | null;
+        error?: string | { code?: string | null; message?: string } | null;
       };
       const errorMessage =
         typeof payload.error === "string"
@@ -220,7 +221,7 @@ export function useExecutionEvents({
       flushPendingToolItemsAsError(
         errorMessage ?? "Execution failed before the tool completed",
       );
-      failExecution(errorMessage);
+      failExecution(errorMessage, extractNodeErrorCode(payload.error, undefined));
     },
     [failExecution, flushPendingToolItemsAsError],
   );
@@ -826,9 +827,11 @@ export function useExecutionEvents({
           typeof payload.error === "string"
             ? payload.error
             : payload.error?.message;
+        const errorCode = extractNodeErrorCode(payload.error, payload.output);
         updateNodeStatus(payload.nodeId, {
           status: "failed",
           error: errorMessage,
+          errorCode,
         });
 
         const existing = useExecutionStore
@@ -846,6 +849,7 @@ export function useExecutionEvents({
           nodeCategory: getCategoryForType(payload.nodeType ?? "unknown"),
           status: "failed",
           error: errorMessage,
+          errorCode,
           outputData: payload.output ?? null,
           inputData: payload.input ?? existing?.inputData,
           startedAt: payload.startedAt ?? existing?.startedAt,
@@ -932,7 +936,7 @@ export function useExecutionEvents({
         nodeId?: string;
         nodeType?: string;
         nodeLabel?: string;
-        error?: string | { message?: string };
+        error?: string | { code?: string; message?: string };
         input?: unknown;
         startedAt?: string;
       };
@@ -941,9 +945,11 @@ export function useExecutionEvents({
           typeof payload.error === "string"
             ? payload.error
             : payload.error?.message;
+        const errorCode = extractNodeErrorCode(payload.error, undefined);
         updateNodeStatus(payload.nodeId, {
           status: "cancelled",
           error: errorMessage,
+          errorCode,
         });
         const existing = useExecutionStore
           .getState()
@@ -959,6 +965,7 @@ export function useExecutionEvents({
           nodeCategory: getCategoryForType(payload.nodeType ?? "unknown"),
           status: "cancelled",
           error: errorMessage,
+          errorCode,
           outputData: null,
           inputData: payload.input ?? existing?.inputData,
           startedAt: payload.startedAt ?? existing?.startedAt,

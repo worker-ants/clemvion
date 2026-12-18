@@ -301,6 +301,7 @@ export const editor: Dict["editor"] = {
     tabStatus: "Status",
     tabError: "Error",
     tabSopTrace: "Trace",
+    errorOriginalMessage: "Original message",
     loadingInput: "Loading input data...",
     portHint:
       "Emitted output port id. Downstream edges attached to this port will fire.",

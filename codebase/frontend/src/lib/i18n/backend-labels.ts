@@ -815,9 +815,22 @@ export function translateBackendError(
   fallback: string,
 ): string {
   if (locale !== "ko") return fallback;
-  const template = ERROR_KO[code];
-  if (template == null) return fallback;
-  return interpolate(template, params);
+  // 코드는 서버가 준 문자열이라 `constructor` 처럼 객체의 기본 속성 이름일 수 있다.
+  if (!Object.hasOwn(ERROR_KO, code)) return fallback;
+  return interpolate(ERROR_KO[code], params);
+}
+
+/**
+ * 노드 에러 · 실행 에러를 화면에 보일 문구로 바꾼다. 에러 코드가 `ERROR_KO` 에 있으면 ko 로케일에서 한국어
+ * 문구를, 그 밖에는 백엔드가 보낸 영문 `message` 를 돌려준다(CLE-UI-I18N-BACKEND 규칙 5). 백엔드가 노드
+ * 에러에 문구에 넣을 값(`params`)을 보내지 않으므로 보간하지 않는다.
+ */
+export function translateNodeError(
+  code: string | undefined,
+  message: string,
+  locale: Locale,
+): string {
+  return code ? translateBackendError(code, undefined, locale, message) : message;
 }
 
 /**

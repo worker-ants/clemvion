@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils/cn";
 import { NodeIcon } from "../canvas/node-icon";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import { useT, type TranslationKey } from "@/lib/i18n";
+import { useLocale, useT, type TranslationKey } from "@/lib/i18n";
+import { translateNodeError } from "@/lib/i18n/backend-labels";
 
 type Tab = "settings" | "code" | "info";
 
@@ -533,6 +534,7 @@ function InfoTab({
   nodeId: string;
 }) {
   const t = useT();
+  const locale = useLocale();
   const definition = getNodeDefinition(nodeType);
 
   // 단일 노드 실행(§1.3) 등 최근 실행 결과를 Info 탭에 표시한다. nodeResults 는
@@ -617,7 +619,11 @@ function InfoTab({
                   {t("editor.nodeResultError")}
                 </span>
                 <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-[hsl(var(--muted))] p-2 text-xs text-[hsl(var(--destructive))]">
-                  {latestResult.error}
+                  {translateNodeError(
+                    latestResult.errorCode,
+                    latestResult.error,
+                    locale,
+                  )}
                 </pre>
               </div>
             ) : null}

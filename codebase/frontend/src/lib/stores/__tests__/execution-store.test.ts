@@ -506,6 +506,100 @@ describe("useExecutionStore", () => {
       });
     });
 
+    it("코드를 받으면 __execution__ 에 함께 남긴다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      useExecutionStore
+        .getState()
+        .failExecution("time limit", "EXECUTION_TIME_LIMIT_EXCEEDED");
+
+      expect(
+        useExecutionStore.getState().nodeStatuses.get("__execution__"),
+      ).toEqual({
+        status: "failed",
+        error: "time limit",
+        errorCode: "EXECUTION_TIME_LIMIT_EXCEEDED",
+      });
+    });
+
+    describe("서버 쪽 중단 코드를 노드에 채운다", () => {
+      const MESSAGE = "Execution active-running time limit exceeded.";
+      const CODE = "EXECUTION_TIME_LIMIT_EXCEEDED";
+
+      function seedFailedNode(over: Partial<NodeResult> = {}) {
+        const store = useExecutionStore.getState();
+        const row = makeResult({
+          nodeId: "n1",
+          nodeExecutionId: "ne-1",
+          status: "failed",
+          error: MESSAGE,
+          ...over,
+        });
+        store.updateNodeStatus(row.nodeId, {
+          status: row.status,
+          error: row.error,
+          ...(row.errorCode ? { errorCode: row.errorCode } : {}),
+        });
+        store.addNodeResult(row);
+      }
+
+      beforeEach(() => {
+        useExecutionStore.getState().reset();
+        useExecutionStore.getState().startExecution("exec-1");
+      });
+
+      it("문구가 같고 코드가 없는 실패 노드에 채운다", () => {
+        seedFailedNode();
+        useExecutionStore.getState().failExecution(MESSAGE, CODE);
+
+        const state = useExecutionStore.getState();
+        expect(state.nodeResults[0].errorCode).toBe(CODE);
+        expect(state.nodeResults[0].error).toBe(MESSAGE);
+        expect(state.nodeStatuses.get("n1")?.errorCode).toBe(CODE);
+      });
+
+      it.each([
+        ["문구가 다른 노드", { error: "Other failure" }, undefined],
+        ["이미 코드가 있는 노드", { errorCode: "HTTP_TIMEOUT" }, "HTTP_TIMEOUT"],
+        ["실패가 아닌 노드", { status: "cancelled" as const }, undefined],
+      ])("%s 는 그대로 둔다", (_name, over, expected) => {
+        seedFailedNode(over);
+        const before = useExecutionStore.getState().nodeResults;
+        useExecutionStore.getState().failExecution(MESSAGE, CODE);
+
+        const state = useExecutionStore.getState();
+        expect(state.nodeResults[0].errorCode).toBe(expected);
+        expect(state.nodeStatuses.get("n1")?.errorCode).toBe(expected);
+        expect(state.nodeResults).toBe(before);
+      });
+
+      it("에러 포트 폴백 코드는 노드에 채우지 않는다(실행 정책의 코드다)", () => {
+        seedFailedNode();
+        useExecutionStore.getState().failExecution(MESSAGE, "ERROR_PORT_FALLBACK");
+
+        const state = useExecutionStore.getState();
+        expect(state.nodeResults[0].errorCode).toBeUndefined();
+        expect(state.nodeStatuses.get("n1")?.errorCode).toBeUndefined();
+        expect(state.nodeStatuses.get("__execution__")?.errorCode).toBe(
+          "ERROR_PORT_FALLBACK",
+        );
+      });
+
+      it("옛 배열과 옛 행을 제자리에서 고치지 않는다", () => {
+        seedFailedNode();
+        const before = useExecutionStore.getState().nodeResults;
+        const beforeRow = before[0];
+        useExecutionStore.getState().failExecution(MESSAGE, CODE);
+
+        expect(useExecutionStore.getState().nodeResults).not.toBe(before);
+        expect(before[0]).toBe(beforeRow);
+        expect(beforeRow.errorCode).toBeUndefined();
+        // 인덱스로 찾는 조회도 새 행을 돌려준다.
+        expect(
+          useExecutionStore.getState().findNodeResult("ne-1", "n1")?.errorCode,
+        ).toBe(CODE);
+      });
+    });
+
     it("clears waiting state on failure", () => {
       useExecutionStore.getState().startExecution("exec-1");
       useExecutionStore.getState().pauseForForm("node-form", { fields: [] });

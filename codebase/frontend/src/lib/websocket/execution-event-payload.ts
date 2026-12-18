@@ -112,6 +112,32 @@ export function extractNodeErrorPayload(rawOutput: unknown): {
 }
 
 /**
+ * 노드 에러의 코드를 꺼낸다. 화면은 이 코드로 한국어 문구를 고른다([i18n 백엔드 문구](CLE-UI-I18N-BACKEND)
+ * 규칙 5). 실시간 이벤트 · REST 스냅샷 · 실행 상세 화면이 모두 이 함수를 써서 같은 코드를 얻는다.
+ *
+ * 코드가 있는 자리는 경로마다 다르다. 앞에서부터 처음 찾은 값을 쓴다.
+ *
+ * 1. `error.code`: REST 의 노드 실행 행과 `execution.node.cancelled` 이벤트
+ * 2. `outputData.output.error.code`: 노드가 에러 포트로 낸 출력과 AI 턴 실패. `execution.node.failed` 의
+ *    `error` 는 문자열이라 여기서 읽는다([WS 이벤트](CLE-API-WS-EVENTS))
+ * 3. `outputData.error.code`: 에러 처리 정책 「에러 포트로 보내기」가 만든 평면 출력
+ *
+ * `error` 가 없으면 `undefined` 다. 성공한 노드의 출력에 `error` 필드가 있어도 노드 에러로 보지 않는다.
+ */
+export function extractNodeErrorCode(
+  error: unknown,
+  outputData: unknown,
+): string | undefined {
+  if (error == null) return undefined;
+  const wrapper = asRecord(outputData);
+  return [
+    asRecord(error)?.code,
+    asRecord(asRecord(wrapper?.output)?.error)?.code,
+    asRecord(wrapper?.error)?.code,
+  ].find((code): code is string => typeof code === "string" && code !== "");
+}
+
+/**
  * Build a `system_error` ConversationItem from a node lifecycle event's
  * error payload. Applied to the conversation thread when the host node is a
  * multi-turn conversation node (AI Agent, Information Extractor, SOP Agent)

@@ -10,6 +10,7 @@ import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
 import { SOP_AGENT_NODE_TYPE } from "../node-definitions/node-types";
 import { parseHistoryMessages } from "../conversation/conversation-utils";
+import { extractNodeErrorCode } from "./execution-event-payload";
 
 /**
  * 서버 실행 상태 중 종결 상태(completed · failed · cancelled, CLE-EXEC-STATE).
@@ -104,11 +105,13 @@ export function applyExecutionSnapshot(
       const currentStatus = useExecutionStore
         .getState()
         .nodeStatuses.get(ne.nodeId)?.status;
+      const errorCode = extractNodeErrorCode(ne.error, ne.outputData);
       if (shouldUpdateStatus(currentStatus, incomingStatus)) {
         updateNodeStatus(ne.nodeId, {
           status: incomingStatus,
           duration: ne.durationMs ?? undefined,
           error: ne.error?.message,
+          errorCode,
         });
       }
 
@@ -122,6 +125,7 @@ export function applyExecutionSnapshot(
         status: incomingStatus,
         duration: ne.durationMs ?? undefined,
         error: ne.error?.message,
+        errorCode,
         outputData: ne.outputData,
         inputData: ne.inputData,
         startedAt: ne.startedAt,
@@ -167,7 +171,10 @@ export function applyExecutionSnapshot(
     return;
   }
   if (execution.status === "failed") {
-    failExecution(execution.error?.message);
+    failExecution(
+      execution.error?.message,
+      extractNodeErrorCode(execution.error, undefined),
+    );
     return;
   }
   if (execution.status === "cancelled") {

@@ -24,7 +24,8 @@ import { MarkdownRenderer } from "@/components/editor/assistant-panel/markdown-r
 import { AssistantPresentationsBlock } from "./renderers/assistant-presentations-block";
 import { SopPendingPrompts } from "./sop-pending-prompts";
 import { formatDate } from "@/lib/utils/date";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { translateNodeError } from "@/lib/i18n/backend-labels";
 import {
   groupToolCallItems,
   isAssistantContentBlank,
@@ -698,8 +699,10 @@ function SystemErrorDetail({
   onRetry?: (nodeExecutionId: string) => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const se = item.systemError;
   if (!se) return null;
+  const errorText = translateNodeError(se.code, se.message, locale);
   const canRetry = canRetrySystemError(se, onRetry);
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -717,7 +720,7 @@ function SystemErrorDetail({
         )}
       </div>
       <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
-        <div className="whitespace-pre-wrap">{se.message}</div>
+        <div className="whitespace-pre-wrap">{errorText}</div>
         {!se.retryable && (
           <div className="mt-2 text-[10px] uppercase tracking-wide text-red-700/70 dark:text-red-400/70">
             {t("editor.conversation.systemErrorNonRetryable")}
@@ -829,8 +832,10 @@ function SystemErrorRow({
   onKeyDown?: (e: React.KeyboardEvent) => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const se = item.systemError;
   if (!se) return null;
+  const errorText = translateNodeError(se.code, se.message, locale);
   // `nodeExecutionId` 가 있어야 retry_last_turn 호출 가능. live view 는 WS
   // payload 의 nodeExecutionId 를 받고, history view 는 빈 fallback 으로 button
   // 자동 suppress (Inv-6 fallback 정책 — §9.1).
@@ -851,8 +856,8 @@ function SystemErrorRow({
       <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900 dark:text-red-200">
         {se.nodeLabel ? `${se.nodeLabel} · ${se.code}` : se.code}
       </span>
-      <span className="min-w-0 flex-1 truncate" title={se.message}>
-        {se.message}
+      <span className="min-w-0 flex-1 truncate" title={errorText}>
+        {errorText}
       </span>
       {showRetry && (
         <button

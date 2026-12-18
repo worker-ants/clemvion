@@ -300,6 +300,7 @@ export const editor = {
     tabStatus: "상태",
     tabError: "오류",
     tabSopTrace: "절차 추적",
+    errorOriginalMessage: "원문 메시지",
     loadingInput: "입력 데이터 로드 중...",
     portHint: "방출된 출력 포트 id. 이 포트에 연결된 다운스트림 엣지가 발화돼요.",
     statusHint: "핸들러가 반환한 엔진 디렉티브 (예: waiting_for_input, requires_integration).",

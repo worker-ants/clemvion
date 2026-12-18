@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
+import { ERROR_KO } from "@/lib/i18n/backend-labels";
 
 const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -291,6 +292,91 @@ describe("ExecutionDetailPage - Failed Execution", () => {
 
     expect(await screen.findByText("Failed")).toBeDefined();
     expect(screen.getAllByText(/Connection timeout/).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// 실행 에러와 노드 에러는 한국어 로케일에서 에러 코드로 고른 한국어 문구를 보인다(CLE-UI-I18N-BACKEND 규칙 5).
+describe("ExecutionDetailPage - 에러 문구", () => {
+  const TIME_LIMIT = {
+    code: "EXECUTION_TIME_LIMIT_EXCEEDED",
+    message: "Execution active-running time limit exceeded.",
+  };
+
+  async function renderFailed(
+    locale: "ko" | "en",
+    executionError: { code?: string; message: string },
+    node: { error: { code?: string; message: string }; outputData: unknown },
+  ) {
+    vi.clearAllMocks();
+    setupAuth("editor");
+    useLocaleStore.setState({ locale });
+    const exec = makeExecution({
+      status: "failed",
+      executedBy: "user-me",
+      error: executionError,
+      nodeExecutions: [
+        {
+          id: "ne-1",
+          executionId: "exec-1",
+          nodeId: "n1",
+          status: "failed",
+          startedAt: "2024-01-15T14:02:30Z",
+          finishedAt: "2024-01-15T14:02:31Z",
+          durationMs: 800,
+          inputData: {},
+          retryCount: 0,
+          node: { id: "n1", type: "code", label: "My Code" },
+          ...node,
+        },
+      ],
+    });
+    mockGetById.mockResolvedValue(exec);
+    mockGetByWorkflow.mockResolvedValue({
+      data: [exec],
+      pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 },
+    });
+    mockGetChain.mockResolvedValue([]);
+    await renderPage();
+    await screen.findByText("My Code");
+  }
+
+  it("요약 카드: 한국어 로케일이면 실행 에러를 한국어 문구로 보인다", async () => {
+    await renderFailed("ko", TIME_LIMIT, { error: TIME_LIMIT, outputData: null });
+    expect(
+      screen.getByText(ERROR_KO.EXECUTION_TIME_LIMIT_EXCEEDED, { exact: false }),
+    ).toBeDefined();
+    expect(screen.queryByText(TIME_LIMIT.message, { exact: false })).toBeNull();
+  });
+
+  it.each([
+    ["영어 로케일", "en", TIME_LIMIT],
+    ["매핑이 없는 코드", "ko", { code: "ERROR_PORT_FALLBACK", message: TIME_LIMIT.message }],
+    ["코드가 없는 에러", "ko", { message: TIME_LIMIT.message }],
+  ] as const)("요약 카드: %s 이면 영문 메시지를 보인다", async (_name, locale, error) => {
+    await renderFailed(locale, error, { error: TIME_LIMIT, outputData: null });
+    expect(screen.getByText(TIME_LIMIT.message, { exact: false })).toBeDefined();
+  });
+
+  it.each([
+    [
+      "행의 error.code",
+      { error: { code: "CODE_EXECUTION_FAILED", message: "boom" }, outputData: null },
+    ],
+    [
+      "출력의 output.error.code",
+      {
+        error: { message: "boom" },
+        outputData: {
+          output: { error: { code: "CODE_EXECUTION_FAILED", message: "boom" } },
+        },
+      },
+    ],
+  ])("노드 결과의 오류 탭: %s 로 한국어 문구를 고른다", async (_name, node) => {
+    await renderFailed("ko", { message: "stopped" }, node);
+    fireEvent.click(screen.getByText("My Code"));
+    expect(
+      await screen.findByText(JSON.stringify(ERROR_KO.CODE_EXECUTION_FAILED)),
+    ).toBeDefined();
   });
 });
 

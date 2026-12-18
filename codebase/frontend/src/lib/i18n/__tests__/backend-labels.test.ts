@@ -9,6 +9,7 @@ import {
   GRAPH_WARNING_KO,
   translateGraphWarning,
   translateBackendError,
+  translateNodeError,
 } from "../backend-labels";
 import {
   GRAPH_WARNING_RULES_BY_TYPE,
@@ -576,6 +577,13 @@ describe("translateBackendError — 직접 단위 테스트", () => {
     expect(translated).toBe(FALLBACK);
   });
 
+  it.each(["constructor", "toString", "__proto__"])(
+    "ko + 객체 기본 속성 이름(%s)을 코드로 받아도 fallback 을 반환한다",
+    (code) => {
+      expect(translateBackendError(code, undefined, "ko", FALLBACK)).toBe(FALLBACK);
+    },
+  );
+
   it("(4) params undefined → graceful (template 에 placeholder 없으면 그대로 반환)", () => {
     const translated = translateBackendError(KNOWN_CODE, undefined, "ko", FALLBACK);
     expect(typeof translated).toBe("string");
@@ -712,5 +720,27 @@ describe("SOP 도구 실행기 코드 문장", () => {
     for (const code of SOP_TOOL_ERROR_CODES) {
       expect(translateBackendError(code, undefined, "en", ""), code).toBe("");
     }
+  });
+});
+
+describe("translateNodeError — 노드 에러 표시 문구", () => {
+  const MESSAGE = "boom";
+
+  it("ko + ERROR_KO 에 있는 코드면 한국어 문구", () => {
+    expect(translateNodeError("CODE_EXECUTION_FAILED", MESSAGE, "ko")).toBe(
+      ERROR_KO.CODE_EXECUTION_FAILED,
+    );
+  });
+
+  it("ko + 매핑이 없는 코드면 영문 message", () => {
+    expect(translateNodeError("LLM_CALL_FAILED", MESSAGE, "ko")).toBe(MESSAGE);
+  });
+
+  it("ko + 코드가 없으면 영문 message", () => {
+    expect(translateNodeError(undefined, MESSAGE, "ko")).toBe(MESSAGE);
+  });
+
+  it("en 이면 코드와 무관하게 영문 message", () => {
+    expect(translateNodeError("CODE_EXECUTION_FAILED", MESSAGE, "en")).toBe(MESSAGE);
   });
 });
