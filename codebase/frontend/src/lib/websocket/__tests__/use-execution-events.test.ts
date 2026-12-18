@@ -2369,6 +2369,40 @@ describe("useExecutionEvents", () => {
             );
           },
         );
+
+        // 이전 대화(seed)가 없으면 에러 줄을 붙일 자리가 없다. 노드 종류와 상관없이 `system_error` 가 생기지 않는다.
+        it.each(["failed", "completed"] as const)(
+          "node.%s without a prior conversation does not append the error line",
+          (event) => {
+            useExecutionStore.getState().startExecution("exec-1");
+            const handlers = bindNodeHandlers();
+
+            handlers[event]?.({
+              nodeId: "conv-1",
+              nodeType,
+              nodeLabel: "Conversation Node",
+              nodeExecutionId,
+              error: "Request timed out.",
+              output: {
+                config,
+                output: {
+                  result: { messages: [], turnCount: 2, endReason: "error" },
+                  error: {
+                    code: "LLM_CALL_FAILED",
+                    message: "Request timed out.",
+                    details: { retryable: true, retryAfterSec: 12 },
+                  },
+                },
+                meta: { interactionType: "ai_conversation" },
+                port: "error",
+                status: "ended",
+              },
+            });
+
+            const items = useExecutionStore.getState().conversationMessages;
+            expect(items.every((i) => i.type !== "system_error")).toBe(true);
+          },
+        );
       },
     );
 

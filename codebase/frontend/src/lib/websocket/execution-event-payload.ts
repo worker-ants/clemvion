@@ -34,7 +34,9 @@ export function sanitizeUuid(v: unknown): string | undefined {
 /**
  * `execution.retry_last_turn` 을 받는 노드 종류. 서버는 실패한 턴의 재시도 상태(`_retryState`)가 있는
  * 노드 실행만 다시 돌린다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY)). AI 에이전트와 SOP 에이전트는 그 상태를
- * 남기고, 정보 추출기는 남기지 않는다.
+ * 남기고, 정보 추출기는 남기지 않는다(CLE-EXEC-STATE-TURNFAIL · CLE-NODE-EXTRACTOR-OUTPUT).
+ * 이 목록은 백엔드가 `_retryState` 를 남기는 노드의 복제다. 백엔드에서 노드 능력을 내려받는 레지스트리가
+ * 없어서 손으로 맞춘다. 백엔드 목록이 바뀌면 여기도 고친다. `"ai_agent"` 는 상수가 없어 리터럴이다.
  */
 const LAST_TURN_RETRY_NODE_TYPES: ReadonlySet<string> = new Set([
   "ai_agent",
