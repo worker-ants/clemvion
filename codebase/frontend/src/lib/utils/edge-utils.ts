@@ -1,4 +1,5 @@
 import { getNodeDefinition } from "@/lib/node-definitions";
+import { AI_AGENT_NODE_TYPE } from "@/lib/node-definitions/node-types";
 import { resolveDynamicPorts } from "@/lib/node-definitions/resolve-dynamic-ports";
 import type { Node, Edge } from "@xyflow/react";
 import type { CSSProperties } from "react";
@@ -35,7 +36,7 @@ export function resolvePortType(
   if (sourceHandle === "error") return "error";
 
   // AI Agent system ports
-  if (sourceNodeType === "ai_agent") {
+  if (sourceNodeType === AI_AGENT_NODE_TYPE) {
     if (sourceHandle === "out" || sourceHandle === "user_ended" || sourceHandle === "max_turns") {
       return "system";
     }

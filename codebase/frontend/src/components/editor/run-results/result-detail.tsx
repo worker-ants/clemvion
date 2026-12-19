@@ -10,6 +10,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
 import { getCategoryColor, getNodeDefinition } from "@/lib/node-definitions";
+import {
+  AI_AGENT_NODE_TYPE,
+  INFORMATION_EXTRACTOR_NODE_TYPE,
+  SOP_AGENT_NODE_TYPE,
+  TEXT_CLASSIFIER_NODE_TYPE,
+} from "@/lib/node-definitions/node-types";
 import type {
   NodeResult,
   ConversationItem,
@@ -170,10 +176,10 @@ type DetailTab =
   | "error"
   | "sop_trace";
 
-const AI_NODE_TYPES = new Set([
-  "ai_agent",
-  "information_extractor",
-  "text_classifier",
+const AI_NODE_TYPES: ReadonlySet<string> = new Set([
+  AI_AGENT_NODE_TYPE,
+  INFORMATION_EXTRACTOR_NODE_TYPE,
+  TEXT_CLASSIFIER_NODE_TYPE,
 ]);
 
 function isAiNode(nodeType: string): boolean {
@@ -291,7 +297,7 @@ function NodeDetailTabs({
     {
       id: "sop_trace",
       label: t("editor.runResults.tabSopTrace"),
-      show: !messageLevel && result.nodeType === "sop_agent",
+      show: !messageLevel && result.nodeType === SOP_AGENT_NODE_TYPE,
     },
   ];
   const visibleIds = new Set(

@@ -8,7 +8,7 @@ import {
 import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
-import { SOP_AGENT_NODE_TYPE } from "../node-definitions/node-types";
+import { isConversationNodeType } from "../node-definitions/node-types";
 import { parseHistoryMessages } from "../conversation/conversation-utils";
 import { extractNodeErrorCode } from "./execution-event-payload";
 
@@ -667,13 +667,7 @@ export function inferInteractionTypeFromNodeType(
   ) {
     return "buttons";
   }
-  if (
-    nodeType === "ai_agent" ||
-    nodeType === "information_extractor" ||
-    nodeType === SOP_AGENT_NODE_TYPE
-  ) {
-    return "ai_conversation";
-  }
+  if (isConversationNodeType(nodeType)) return "ai_conversation";
   return undefined;
 }
 
