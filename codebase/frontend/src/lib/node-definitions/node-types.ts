@@ -1,7 +1,7 @@
 /**
  * 노드 타입 이름과, 노드 타입만 보고 정하는 능력 목록.
  *
- * 노드 능력을 백엔드에서 내려받는 API 가 없어 백엔드 목록의 사본을 둔다. 백엔드와 어긋나면 백엔드 테스트
+ * 노드 정의 API 의 메타데이터에 이 능력이 없어 백엔드 목록의 사본을 둔다. 백엔드와 어긋나면 백엔드 테스트
  * `nodes/ai/shared/node-capability-frontend-copy.spec.ts` 가 실패한다. 그 테스트가 이 파일을 글자로 읽으므로 타입은
  * `const X = "x"` 로, 목록은 `new Set([...])` 리터럴로 둔다.
  */
@@ -31,7 +31,7 @@ const CONVERSATION_NODE_TYPES: ReadonlySet<string> = new Set([
 /**
  * 마지막 턴 재시도(`execution.retry_last_turn`)를 받는 노드. 서버는 실패한 턴의 재시도 상태(`_retryState`)가 있는
  * 노드 실행만 다시 돌린다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY)). 그 상태를 남기는 곳은 백엔드
- * `nodes/ai/ai-agent/ai-turn-executor.ts` 와 `nodes/ai/sop-agent/sop-agent-retry.ts` 다. 정보 추출기는 대화
+ * `nodes/ai/ai-agent/ai-turn-executor.ts` 와 `nodes/ai/sop-agent/sop-agent.handler.ts` 다. 정보 추출기는 대화
  * 노드지만 남기지 않는다(CLE-NODE-EXTRACTOR-OUTPUT).
  */
 const LAST_TURN_RETRY_NODE_TYPES: ReadonlySet<string> = new Set([

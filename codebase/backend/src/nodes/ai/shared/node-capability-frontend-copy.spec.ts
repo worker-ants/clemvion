@@ -11,10 +11,13 @@ import { ALL_NODE_COMPONENTS } from '../..';
 /**
  * 편집기가 노드 종류만 보고 판단하는 능력 두 가지를 백엔드와 맞춘다. 대화 노드인지와 마지막 턴 재시도를 받는지다.
  *
- * 프런트엔드는 노드 능력을 API 로 받지 않아 `codebase/frontend/src/lib/node-definitions/node-types.ts` 에 사본을
- * 둔다. 백엔드에만 노드를 더하면 그 사본이 조용히 낡는다. 그러면 새 노드의 에러 줄에 [다시 시도] 가 뜨지 않는다.
- * 반대로 재시도 상태를 남기지 않는 노드에 뜨면 명령이 거절된다(CLE-EXEC-STATE-RETRY). 프런트 소스를 글자로 읽는
- * 방식은 `modules/integrations/node-integration-refs.spec.ts` 와 같다.
+ * 노드 정의 API 의 메타데이터에 이 두 능력이 없어 프런트엔드가 `codebase/frontend/src/lib/node-definitions/
+ * node-types.ts` 에 사본을 둔다(메타데이터로 옮기는 일은 CLE-T-2CV3J1). 백엔드에만 노드를 더하면 그 사본이 조용히
+ * 낡는다. 그러면 새 노드의 에러 줄에 [다시 시도] 가 뜨지 않는다. 반대로 재시도 상태를 남기지 않는 노드에 뜨면 명령이
+ * 거절된다(CLE-EXEC-STATE-RETRY). 프런트 소스를 글자로 읽는 방식은 `modules/integrations/node-integration-refs.spec.ts`
+ * 와 같다.
+ *
+ * `_retryState` 는 `_retryState: …` 로 쓴 자리만 찾는다. 계산된 키나 스프레드로 실으면 찾지 못한다.
  */
 const SRC_ROOT = join(__dirname, '../../..');
 const NODES_ROOT = join(SRC_ROOT, 'nodes');
@@ -51,15 +54,23 @@ function nodeTypeSet(
 function nodeTypesWritingRetryState(): string[] {
   const folders = collectTsFiles(NODES_ROOT)
     .filter((file) => /\b_retryState\s*:/.test(read(file)))
-    .map((file) => toPosixRelative(NODES_ROOT, file).split('/')[1]);
+    .map((file) => {
+      const [, folder] = toPosixRelative(NODES_ROOT, file).split('/');
+      return folder;
+    });
   return [...new Set(folders)]
     .map((folder) => folder.replace(/-/g, '_'))
     .sort();
 }
 
 describe('노드 능력 목록 ↔ 프런트엔드 사본', () => {
+  // CI 가 이 파일만 바꾼 PR 에서도 이 테스트를 돌리는지 `.claude/tests/test_node_capability_ci_coverage.py` 가
+  // 아래 경로를 읽어 확인한다.
   const frontend = read(
-    join(SRC_ROOT, '../../frontend/src/lib/node-definitions/node-types.ts'),
+    join(
+      __dirname,
+      '../../../../../frontend/src/lib/node-definitions/node-types.ts',
+    ),
   );
   const frontendConstants = Object.fromEntries(
     [...frontend.matchAll(/const (\w+) = "(\w+)"/g)].map((m) => [m[1], m[2]]),
