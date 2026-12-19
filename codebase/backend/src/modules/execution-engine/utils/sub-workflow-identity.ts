@@ -68,6 +68,10 @@ export function triggerDataOf(
  * 서브 워크플로우 깊이를 보는 {@link triggerDataOf} 다. 수동 트리거 노드의 `output.identity`(REQ-MANUAL-026)가 이
  * 함수로 고르므로 `$trigger.identity` · SOP 고객 식별과 기준이 갈라지지 않는다. 고른 값은 입력의 `identity` 객체
  * 그대로이고 받은 값은 바꾸지 않는다.
+ *
+ * 수동 · 스케줄 실행은 마커가 `webhook` 이 아니라서 값이 없다. 재실행도 값이 없다. 입력을 고쳐 재실행하면
+ * (`inputOverride`) 마커가 `manual` 이고, 원본 입력 그대로 재실행하면 원본의 마커는 남지만 새 실행을 만들 때 최상위
+ * `identity` 를 지운다(REQ-RERUN-056).
  */
 export function visibleTriggerIdentityOf(
   input: unknown,
