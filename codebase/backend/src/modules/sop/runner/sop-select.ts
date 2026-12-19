@@ -17,6 +17,7 @@ import { acquireNeeds } from './sop-acquire';
 import { isInProgress, isLive, setStatus } from './sop-case-state';
 import {
   collectCandidates,
+  hasComparableVectors,
   narrowBySimilarity,
   proceduresReachableFromConcept,
   procedureAccess,
@@ -1088,7 +1089,10 @@ function traceCandidates(
 type SopNarrowResult =
   { ok: true; ids: string[] } | { ok: false; code: SopTraceNarrowFailure };
 
-/** 메시지 임베딩으로 ID 를 추린다. 설정을 쓸 수 없거나 호출이 실패하면 추리지 못한다. */
+/**
+ * 메시지 임베딩으로 ID 를 추린다. 설정을 쓸 수 없거나, 호출이 실패했거나, 돌아온 벡터의 길이가 `ids` 의 저장된 벡터와
+ * 다르면 추리지 못한다.
+ */
 async function narrowIds(
   rt: SopTurnRuntime,
   text: string,
@@ -1113,6 +1117,9 @@ async function narrowIds(
           ? 'embedding_mismatch'
           : 'embedding_failed',
     };
+  }
+  if (!hasComparableVectors(ids, vectors, embedded.vector)) {
+    return { ok: false, code: 'embedding_mismatch' };
   }
   return {
     ok: true,

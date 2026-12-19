@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "1fb3eea0da0b36104d473392e06d9aec7e5b5f9e8b3a2309afdbc37293af0c26"
+content_hash: "b2b49eb5a0b10971cbe7697ba354d7e73776c431fefa684a2578bf065f42a0af"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "de7143cf413f4b0e55a581f70406a5b68d48a2dea31febf89c6a696a17a60222"
-etag: "sha256-a0d029384edea183e17af56354b45f6f8512c0609a71b91d45b523246fa44373"
+mirror_sha256: "6fcf6358fad2ff7966863dc357e50f4f234abf1c2645f7baa5aae37fb7235e3a"
+etag: "sha256-1bce385db3eca6a0ca197ec440bd9a50fd61022c14139e4aa7d3c93c1da4e348"
 ---
 ## 개요
 
@@ -142,7 +142,8 @@ stateDiagram-v2
 - 개념 분류의 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT`(기본 20)보다 많으면 메시지와의 임베딩 유사도로 그 수 이하로 추린 뒤 분류한다. 한도 이하면 추리지 않는다.
 - 개념 임베딩과 진입 절차 임베딩은 절차집을 승인할 때 입력 유형(`inputType`) `document` 로 계산해 승인 버전에 임베딩 설정 ID · 모델과 함께 저장한다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)). runner 는 승인 버전을 캐시에 올릴 때 이 벡터도 함께 올리고 턴마다 DB 를 읽지 않는다.
 - 메시지는 승인 버전에 기록한 임베딩 설정과 입력 유형 `query` 로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과는 견주지 않는다. 기본 설정과의 비교는 절차집 화면의 「다시 승인 필요」 표시에만 쓴다.
-- 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르면 벡터를 쓸 수 없다. 돌아온 벡터의 길이가 저장된 벡터와 달라도 쓸 수 없다(미구현). 이때나 임베딩 호출이 실패했을 때는 추리지 못하고 「해당 없음」과 같은 길로 되묻는다.
+- 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르면 벡터를 쓸 수 없다. 돌아온 벡터의 길이가 저장된 벡터와 달라도 쓸 수 없다. 이때나 임베딩 호출이 실패했을 때는 추리지 못하고 「해당 없음」과 같은 길로 되묻는다.
+- 길이는 추릴 후보마다 저장된 벡터와 견준다. 하나라도 다르면 쓸 수 없는 것으로 본다. 벡터가 저장되지 않은 후보는 길이를 견주지 않고 유사도 순서의 맨 뒤에 놓는다. 추릴 후보에 저장된 벡터가 하나도 없으면 쓸 수 없는 것으로 본다. 승인할 때 모든 개념과 진입 절차의 벡터를 같은 길이로 저장하므로 벡터가 빠지거나 길이가 섞이는 것은 저장된 값이 잘못됐을 때뿐이다.
 - 추적에는 추리지 못한 이유를 코드로 남긴다. 설정이나 벡터를 쓸 수 없으면 `embedding_mismatch`, 호출이 실패했거나 시한을 넘겼으면 `embedding_failed` 다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)). 같은 상황에서 안내 문서 검색이 어떻게 되는지는 [LLM 연산 「임베딩을 쓸 수 없을 때」](CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)에 함께 적었다.
 - 구조 조건은 코드가 판정한다. 값이 없어 판정할 수 없는 조건은 미확정으로 두고 후보를 빼지 않는다. 미확정은 거짓이 아니다.
 - 조건이 거짓인 후보도 3단계 분류에 함께 보여 준다. 고객이 그것을 원했으면 이유를 말해야 해서다. principal 이 없어 공개가 아닌 도구를 쓸 수 없는 절차도 조건이 거짓인 후보로 다룬다([값 출처와 검증](CLE-SOP-TURN-VALID.md)).
@@ -267,7 +268,7 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopCase` · `SopCaseStatus` · `SopLock`(요청 건 모양과 상태, 잠금)
 - `codebase/backend/src/modules/sop/runner/sop-case-state.ts` `isLive` · `isInProgress` · `isSelecting` · `setStatus`(상태 판정과 전이)
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` `routeMessage` · `openCase` · `promotePending`(한 메시지의 여러 요청, 대기열과 올리기), `selectProcedure` · `answerChoice`(절차 선택과 선택지), `transitionKind` · `enterProcedure`(이동과 재진입)
-- `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `collectCandidates` · `narrowBySimilarity`(후보 절차 검색과 추리기)
+- `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `collectCandidates` · `hasComparableVectors` · `narrowBySimilarity`(후보 절차 검색, 벡터 길이 비교, 추리기)
 - `codebase/backend/src/modules/sop/runner/sop-condition.ts` `evaluateSopCondition`(조건식 변수)
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopTurnRuntime.nextCaseId`(요청 건 ID) · `acquireLock` · `releaseLocks`(잠금), 이동 · 재진입 수 세기
 - `codebase/backend/src/modules/sop/runner/sop-action.ts` `terminalStage`(종료 판단), `lockKeyFor`(잠금 키), 보류 action ID
@@ -334,6 +335,8 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 - agent-demo 의 후보 검색(`select.ts` 의 flatSearch)과 같은 방식이다. SOP 골든셋을 옮겨 돌릴 때 같은 후보가 같은 순서로 나와야 한다.
 - 한도 이하면 후보를 모두 보여 줄 수 있다. 유사도로 순서를 바꾸면 같은 후보 묶음이 메시지마다 다른 순서로 나간다.
 - 다음 절차로 이어진 후보는 지금 절차가 직접 가리킨 것이라 추리지 않는다. 진입 절차가 아니면 임베딩도 없다.
+- 벡터가 빠진 후보는 맨 뒤에 놓고 나머지로 추린다. 후보 하나의 벡터가 빠졌다고 메시지마다 되묻지 않으려는 것이다. [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)은 벡터가 하나라도 빠지면 찾지 않는다. 안내 문서를 찾지 못해도 응답은 나가지만 후보를 추리지 못하면 고객에게 되물어야 해서 기준이 다르다.
+- 저장된 벡터가 하나도 없으면 견줄 수 없으므로 추리지 않는다. 그대로 추리면 정의 순서로 앞의 후보만 남는다.
 - 기각: 모든 절차 후보를 메시지와의 유사도 순으로 놓는 안. 앞 초안이 적은 방식이다. 진입 절차가 아닌 후보에는 벡터가 없고 위 첫째 이유와 맞지 않는다.
 
 ### 조건을 풀 값은 조회 입력까지 따라가 모은다
