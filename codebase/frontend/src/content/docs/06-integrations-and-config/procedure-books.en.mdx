@@ -18,7 +18,7 @@ Open the **Procedure Books** item in the sidebar.
 - Editors and above see the **New procedure book** button. Enter a name and description, then pick how to start.
   - **Empty definition**: start with no procedures.
   - **Template**: start from a copy of a prepared procedure book. See [Cafe24 store CS standard template](#cafe24-store-cs-standard-template).
-  - **YAML files**: start from an exported procedure book or a YAML file you wrote.
+  - **YAML files**: start from an exported procedure book or a YAML file you wrote. You can pick up to 20 files at a time, and the same processing limits as [Import](#import-and-export) apply.
 
 There are two status badges.
 
@@ -215,11 +215,11 @@ Viewers see the graph read-only, with no connect, delete, or add buttons. When y
 
 <Steps>
 <Step>Select **Import** on the detail screen.</Step>
-<Step>Select **Choose files** and pick `.yaml` or `.yml` files. You can pick several files, up to 1MB in total per import.</Step>
+<Step>Select **Choose files** and pick `.yaml` or `.yml` files. You can pick several files, up to 20 at a time. If you pick more, the extra files are left out and their names are shown. The total size limit is 1MB.</Step>
 <Step>Select **Import** to confirm. The whole draft is replaced with the imported definition, and the approved versions stay as they are. Unsaved changes are discarded.</Step>
 </Steps>
 
-If the format is wrong, the errors show the file, line, and position, and the draft stays unchanged. **Export** downloads the current draft as a single YAML file.
+If the format is wrong, the errors show the file, line, and position, and the draft stays unchanged. If processing the files takes more than 10 seconds, it is stopped and nothing is saved. Check for repeated keys or shorten the content. If many imports arrive at once, you see "The service is temporarily unavailable. Try again in a moment." Wait a moment and try again. **Export** downloads the current draft as a single YAML file.
 
 <Callout type="warn">Import replaces the whole draft, and the current draft and unsaved changes are not kept. Export it first if you still need it.</Callout>
 
