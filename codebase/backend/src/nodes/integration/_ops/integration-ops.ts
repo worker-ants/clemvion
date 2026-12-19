@@ -474,8 +474,8 @@ class ServiceOpCall implements OpCall {
           deadlineFailure(this.adapter, true, identity),
         );
       }
-      // 취소는 결과가 아니다. 엔진이 노드를 `cancelled` 로 끝내도록 그대로 던지고 활동 로그를 남기지 않는다
-      // ([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류)).
+      // 취소는 결과가 아니다. 엔진이 노드 실행의 상태(`cancelled` · `failed`)를 정하도록 그대로 던지고 활동 로그를 남기지
+      // 않는다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23).
       if (isAbortErrorLike(err)) throw err;
       const classified = this.adapter.classifyClientError(
         err,

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 16
+version: 17
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "1fb35de9ddd1b9f2e7153c3535012dfa5ebf9c3dcb00d4bbddafa7f8306d2ebf"
+content_hash: "fa13fcb719571bcc03c733ff1fa1fb710129ab326edb6759309527b99f1906b0"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "da256e224b95d14bf42e2ffb8200c82841f181b6b2a5bc5bcacec86b81cfaddb"
-etag: "sha256-bafd7397eedef64d90fbfbb6c1c696068152db0f5821054c41f9b044eef6376d"
+mirror_sha256: "4c98b3b6b08eb1b40a684356d5499c2ad901a3aac672354e0ad010fc62d2b3a3"
+etag: "sha256-04a04426e2e444cb51d1fddad80c304a66bb20c32a8d8a3bcfa98b10b01fa3dc"
 ---
 > 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지(서버 대기 · 외부 경로 합치기 · 편집기 · 웹채팅 · 채팅 채널) 구현)
 
@@ -215,7 +215,7 @@ flowchart TD
   - `sop-agent-checkpoint.ts` 재개 체크포인트(`sopStateVersion` 판정, `turnDebugHistory` 50턴 상한)
   - `sop-agent-errors.ts` 노드 에러 코드와 LLM 에러 분류 매핑, 에러 출력 블록 `sopErrorBlock`(`details.retryable` 을 늘 싣고 `retryAfterSec` 은 재시도할 수 있을 때만 싣는다)
   - `sop-agent-retry.ts` 재시도 상태 `buildSopRetryState`(턴 전 runner 상태 · 대화 · 마지막 고객 입력 · 만료 시각. principal · 실행 ID · 설정은 싣지 않는다)
-  - `sop-agent-graph-warnings.ts` 그래프 경고 판정, `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts` 판정용 조회
+  - `sop-agent-graph-warnings.ts` 그래프 경고 판정. 평가기 · 등록부 · 판정용 값 조회는 [그래프 경고 규칙 「구현 위치」](../CLE-WF/CLE-WF-WARN.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/node/` `sop-node-runtime.ts` `SopNodeRuntime` 첫 진입 확인(승인 버전 · 연결 맵)과 runner 턴 실행, `sop-embedding.adapter.ts` 질의 임베딩, `sop-node-connection-keys.ts` 연결 키, `sop-node.module.ts` 모듈
 - `codebase/backend/src/nodes/core/trigger-identity.ts` `verifiedPrincipalOf`, `node-handler.interface.ts` `SopAgentExecutionContext`
 - `codebase/backend/src/nodes/core/turn-error-output.ts` `attachTurnErrorOutput` · `turnErrorOutputOf` 핸들러가 준비한 턴 에러 출력을 엔진에 넘긴다

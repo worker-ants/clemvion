@@ -212,7 +212,8 @@ export class HttpRequestHandler
       };
     }
 
-    // 노드 취소 신호로 끊긴 요청은 실행 층이 다시 던진다. 엔진이 노드를 cancelled 로 기록한다.
+    // 노드 취소 신호로 끊긴 요청은 실행 층이 다시 던진다. 노드 실행의 상태는 엔진이 정한다. 서버가 끊은 중단이면 `failed`
+    // 이고 그 밖에는 `cancelled` 다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23).
     const result = await call.send();
     if (result.kind === 'failed') return failed(result);
     return {

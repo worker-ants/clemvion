@@ -24,7 +24,7 @@ import {
 
 /**
  * e2e: 개인 통합 사용 판정 — 노드는 워크플로우 작성자 본인의 개인 통합만 쓴다(CLE-INT-MANAGE 「개인 통합 사용 판정」,
- * CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」, NERV Task `CLE-T-1BQZ10`).
+ * CLE-PLAT-DATA-INTREF 「통합 참조」, NERV Task `CLE-T-1BQZ10`).
  *
  * 판정 함수와 경로별 규칙은 unit 이 덮는다. 여기서는 unit 이 mock 으로 건너뛰는 것을 실제 Postgres 로 본다.
  *

@@ -77,7 +77,10 @@ const CANCEL_CONNECT_TIMEOUT_MS = 2_000;
 const CANCEL_QUERY_TIMEOUT_MS = 2_000;
 const logger = new Logger('DatabaseQueryHandler');
 
-/** `AbortError` (name 기반) — 엔진이 `cancelled` 로 분류하는 표준 취소 에러. */
+/**
+ * 이름이 `AbortError` 인 표준 취소 에러. 노드 실행의 상태는 이 에러를 받은 엔진이 정한다. 서버가 끊은 중단(안전 종료 · 워크플로우
+ * 시간 한도)이면 `failed` 이고 그 밖에는 `cancelled` 다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23).
+ */
 function makeAbortError(): Error {
   const err = new Error('Operation aborted');
   err.name = 'AbortError';
@@ -186,7 +189,7 @@ export class DatabaseQueryHandler
     // 후 dispatch 된 케이스) 즉시 throw. 진행 중(in-flight) abort 는 driver 별
     // cancel(§2.1)로 처리한다 — PG `pg_cancel_backend(pid)` / MySQL `KILL QUERY
     // <threadId>` 를 **일회성 별도 연결**로 발행(executePostgres/executeMysql). 취소로
-    // 인한 driver 에러(57014/ER_QUERY_INTERRUPTED)만 `AbortError` 로 재throw 해 `cancelled` 분류.
+    // 인한 driver 에러(57014/ER_QUERY_INTERRUPTED)만 `AbortError` 로 재throw 하고 상태는 엔진이 정한다.
     if (context.abortSignal?.aborted) {
       const err = new Error('Operation was aborted before database query');
       err.name = 'AbortError';
@@ -334,7 +337,7 @@ export class DatabaseQueryHandler
       // [노드 취소](CLE-EXEC-CANCEL#노드-핸들러-의무) — in-flight 취소로
       // `executePostgres`/`executeMysql` 이 던진 `AbortError` (쿼리 취소로 driver 가
       // reject → AbortError 승격)는 D4 error-포트 매핑을 우회해 그대로 재throw →
-      // 엔진이 노드를 `cancelled` 로 분류(규칙 19). 취소된 호출은 활동 로그를 남기지
+      // 엔진이 노드 실행의 상태를 정한다(규칙 19 · 23). 취소된 호출은 활동 로그를 남기지
       // 않으므로(규칙 3) `logUsage` 보다 먼저 판정한다. `abortSignal.aborted` 광의
       // 판정이 아니라 **실제 AbortError 만** 재throw 해, 취소와 무관한 실패
       // (resolve/SSRF/파라미터 파싱 등)를 오분류하지 않는다.
@@ -426,7 +429,7 @@ export class DatabaseQueryHandler
       };
     } catch (err) {
       // 우리가 발행한 `KILL QUERY` 로 인한 취소(ER_QUERY_INTERRUPTED)만 `AbortError`
-      // 로 승격(→ cancelled, §5). abort 중 우연히 겹친 무관한 실패는 원래 에러 그대로
+      // 로 승격(상태는 엔진이 정한다). abort 중 우연히 겹친 무관한 실패는 원래 에러 그대로
       // 보존(오분류 방지, ai-review WARNING).
       if (abortSignal?.aborted && isMysqlQueryInterrupted(err)) {
         throw makeAbortError();
@@ -477,7 +480,7 @@ export class DatabaseQueryHandler
       };
     } catch (err) {
       // 우리가 발행한 `pg_cancel_backend` 로 인한 취소(57014)만 `AbortError` 로 승격
-      // (→ cancelled, §5). 무관한 실패는 원래 에러 보존(오분류 방지).
+      // (상태는 엔진이 정한다). 무관한 실패는 원래 에러 보존(오분류 방지).
       if (abortSignal?.aborted && isPgQueryCanceled(err)) {
         throw makeAbortError();
       }

@@ -25,8 +25,9 @@ export interface GraphWarningResultData {
 }
 
 /**
- * 복제 · 가져오기 · 버전 복원이 비운 노드 통합 참조 하나(CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」). 비운 이유는 없다.
- * `field` 는 노드 안의 경로(`config.integrationId` · `config.mcpServers[j].integrationId`)다.
+ * 복제 · 가져오기 · 버전 복원이 비운 노드 통합 참조 하나(CLE-PLAT-DATA-INTREF 「통합 참조」). 비운 이유는 없다.
+ * `field` 는 노드 안의 경로(`config.integrationId` · `config.mcpServers[j].integrationId` · `config.connections.<키>` ·
+ * `config.procedureBookId`)다.
  */
 export interface ClearedIntegrationRef {
   nodeId: string;

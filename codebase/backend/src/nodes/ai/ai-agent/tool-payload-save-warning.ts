@@ -77,8 +77,8 @@ interface McpServerRef {
 
 /**
  * graph 의 모든 AI Agent 노드에 대해 도구 정의 payload 예산 경고를 평가한다.
- * backend-only async rule — `WorkflowsService.getGraphWarnings`(조회) 가 결과
- * 배열에 append 하고, `saveCanvas`(저장) 가 severity `error` 시 차단한다.
+ * 백엔드 전용 규칙이다. `AiAgentToolBudgetWarningEvaluator` 가 부르고 그래프 경고 조회가 결과를
+ * 덧붙인다. 저장은 severity `error` 일 때 막힌다.
  *
  * 통합은 **한 번의 배치 쿼리**로 스냅샷 로드한 뒤 per-node 재현은 동기적으로
  * 수행하므로, 결과는 그 스냅샷에 대해 결정적이다(per-node 최대 1건). 조회 사이
