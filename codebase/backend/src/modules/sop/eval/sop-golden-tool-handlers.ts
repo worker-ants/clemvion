@@ -239,6 +239,7 @@ export function createSopGoldenToolHandlers(
 
   return handlers;
 }
+
 /** 입력 규격 검사를 지난 글자 · 숫자 값. 값이 없으면 기본값이다. */
 function textOf(value: unknown, fallback: string): string {
   if (typeof value === 'string') return value;

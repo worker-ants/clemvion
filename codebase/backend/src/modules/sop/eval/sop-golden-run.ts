@@ -103,7 +103,10 @@ export function sopGoldenReplayGate(
     : { kind: 'awaiting', task: awaitingTask };
 }
 
-/** 시나리오를 차례로 돌린다. 시나리오마다 쓸 LLM 포트와 옵션은 `optionsFor` 가 정한다. */
+/**
+ * 시나리오를 차례로 돌린다. 시나리오마다 쓸 LLM 포트와 옵션은 `optionsFor` 가 정하고, 앞 시나리오가 끝난 뒤에 부른다.
+ * 기록용 LLM 은 지금 돌리는 시나리오 하나만 알고 있어서 여러 개를 함께 돌리면 응답이 다른 시나리오에 쌓인다.
+ */
 async function runInOrder(
   scenarios: readonly SopGoldenScenario[],
   optionsFor: (scenario: SopGoldenScenario) => SopGoldenRunOptions,
