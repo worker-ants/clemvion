@@ -132,7 +132,7 @@ Embedding configs share the same provider structure as Chat configs (OpenAI · G
 
 ### When you delete or change a config a procedure book uses
 
-If the latest approved version of an SOP procedure book uses an embedding config, a confirmation dialog appears in two cases.
+If the latest approved version of an SOP procedure book uses an embedding config, a confirmation dialog lists the affected procedure books in two cases.
 
 - Before you delete the embedding config
 - Before you save a change to the provider, Base URL, or Default Model
@@ -146,7 +146,7 @@ The dialog shows the procedure book name and version, the impact, and how to rec
   describes="Confirmation dialog before saving an embedding config — procedure books using it, impact, and recovery"
 />
 
-The dialog does not appear when you change only the name, API Key, or dimension, or when no procedure book uses the config. If the procedure book list can't be loaded, the dialog says so and you can still go ahead. Knowledge Bases that use the config are not checked.
+If you change only the name, API Key, or dimension, or if no procedure book uses the config, your changes are saved without a dialog. Deleting always asks you to confirm. If no procedure book uses the config, that dialog leaves out the procedure book details. If the procedure book list can't be loaded, the dialog says so and you can still go ahead. Knowledge Bases that use the config are not checked.
 
 The impact and recovery depend on what you changed.
 
