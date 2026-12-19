@@ -301,10 +301,7 @@ const toolInputFieldSchema = z.strictObject({
   optional: z.boolean().optional(),
 });
 
-const toolOutputFieldSchema = z.strictObject({
-  kind: fieldKindSchema,
-  values: z.array(z.string()).optional(),
-  labels: valueLabelsSchema.optional(),
+const toolOutputFieldSchema = fieldTypeSchema.extend({
   optional: z.boolean().optional(),
   internal: z.boolean().optional(),
 });

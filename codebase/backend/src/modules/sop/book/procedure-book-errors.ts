@@ -219,6 +219,7 @@ function issueToDefinitionIssues(
         atKey: true,
       }));
     case 'too_small':
+      // 글자 수 한도(origin 이 string)일 때만 단위 「자」를 붙인다. 개수 한도에는 붙이지 않는다.
       return [
         {
           path,

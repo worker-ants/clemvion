@@ -345,7 +345,12 @@ function checkGuideSearch(
   }
 }
 
-/** 선택형 값의 이름(`labels`). 이름으로 값을 되찾을 수 있어야 한다. 이름이 없는 선택지는 걸지 않는다. */
+/**
+ * 선택형 값의 이름(`labels`) 검사. 이름이 없는 선택지는 걸지 않는다.
+ * `label-without-value`: 선택지(values)에 없는 값에 이름을 붙였다.
+ * `ambiguous-value-label`: 이름이 다른 선택지의 값이나 다른 선택지의 이름과 같다.
+ * 런타임의 `enumValueOf` 가 이름을 값으로 되돌릴 때 값이 하나로 정해지게 하려는 검사다.
+ */
 function checkValueLabels(
   ctx: DefinitionCheckContext,
   at: CheckTarget,
@@ -364,12 +369,18 @@ function checkValueLabels(
       path,
     );
   }
+  // 이름 → 그 이름을 붙인 값 목록.
+  const valuesByLabel = new Map<string, string[]>();
+  for (const [value, label] of labels) {
+    valuesByLabel.set(label, [...(valuesByLabel.get(label) ?? []), value]);
+  }
+  const sameAsOtherValue = (value: string, label: string): boolean =>
+    values.some((other) => other !== value && other === label);
+  const sameAsOtherLabel = (value: string, label: string): boolean =>
+    (valuesByLabel.get(label) ?? []).some((other) => other !== value);
   const ambiguous = labels.filter(
     ([value, label]) =>
-      values.some((other) => other !== value && other === label) ||
-      labels.some(
-        ([other, otherLabel]) => other !== value && otherLabel === label,
-      ),
+      sameAsOtherValue(value, label) || sameAsOtherLabel(value, label),
   );
   if (ambiguous.length > 0) {
     ctx.issues.error(

@@ -15,7 +15,10 @@ export interface SopNamedValueType {
   labels?: Record<string, string>;
 }
 
-/** 이름을 쓰는 값 종류. 다른 종류에 적은 이름은 쓰지 않는다. */
+/**
+ * 이름을 쓰는 값 종류. 다른 종류에 적은 이름은 쓰지 않는다.
+ * `string` 이름은 값으로 되돌리지 않으므로 승인 검증(`enumValueOf`)은 보지 않는다.
+ */
 const NAMED_KINDS: ReadonlySet<string> = new Set(['enum', 'string']);
 
 /** 값의 이름. 이름이 없으면 값 그대로다. */
