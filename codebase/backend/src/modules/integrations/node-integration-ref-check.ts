@@ -22,7 +22,7 @@ import {
 } from './personal-integration-use-facts';
 
 /*
- * 저장 · 복제 · 가져오기 · 버전 복원에서 노드 `config` 의 통합 참조를 판정한다(CLE-PLAT-DATA 「참조의 소속」, CLE-INT-MANAGE
+ * 저장 · 복제 · 가져오기 · 버전 복원에서 노드 `config` 의 통합 참조를 판정한다(CLE-PLAT-DATA-INTREF 「통합 참조」, CLE-INT-MANAGE
  * 「개인 통합 사용 판정」). 통과하지 못한 참조를 돌려주고, 거절할지 비울지는 부르는 쪽이 경로에 따라 정한다.
  *
  * 통과하지 못하는 참조는 워크스페이스에 없는 통합(다른 워크스페이스 통합 포함), 문자열이 아닌 값, 판정을 통과하지 못한 개인 통합이다.

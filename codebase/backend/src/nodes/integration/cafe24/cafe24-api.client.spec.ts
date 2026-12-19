@@ -162,7 +162,8 @@ describe('Cafe24ApiClient', () => {
 
     it('rethrows AbortError and does NOT count a network failure when the execution was cancelled', async () => {
       // Two contracts in one place, both broken by the naive cascade:
-      //  · §5.1 — the engine classifies a node `cancelled` only if AbortError
+      //  · [노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) rules 19 and 23 — the engine decides the node status
+      //    (`cancelled`, or `failed` for a server-side abort) only if AbortError
       //    reaches it. Wrapping it in a transport error routes to `port:'error'`
       //    with `*_TRANSPORT_FAILED` instead.
       //  · a cancellation is NOT a network fault. Counting it lets three
@@ -1027,7 +1028,7 @@ describe('Cafe24ApiClient', () => {
     });
 
     // CLE-T-PBBFHJ — 429 대기 중에 노드가 취소되면 대기를 다 채우지 않고 바로 `AbortError` 로 끝난다.
-    // 엔진은 `AbortError` 를 받아야 노드를 cancelled 로 분류한다.
+    // 엔진은 `AbortError` 를 받아야 노드 실행을 취소로 보고 상태를 정한다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23).
     it('ends the 429 wait with an AbortError when the node is cancelled mid-wait', async () => {
       const upstream = new AbortController();
       let sleepStarted!: () => void;

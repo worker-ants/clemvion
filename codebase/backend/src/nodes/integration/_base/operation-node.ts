@@ -36,8 +36,8 @@ export interface OperationNodeRun {
  * `begin` → `shouldMock` 이면 모의 출력 → `validate` → 통합 얻기 · `attach` → `send`. 그래서 필수 필드가 빠진 쓰기
  * operation 도 dry-run 에서는 모의 출력을 낸다. 모의 출력은 통합을 얻지 않고 활동 로그도 남기지 않는다.
  *
- * 취소(`AbortError`)는 노드 출력으로 바꾸지 않고 그대로 던진다. 엔진이 노드를 `cancelled` 로 끝낸다
- * ([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류)).
+ * 취소(`AbortError`)는 노드 출력으로 바꾸지 않고 그대로 던진다. 노드 실행의 상태는 엔진이 정한다. 서버가 끊은 중단(안전 종료 ·
+ * 워크플로우 시간 한도)이면 `failed` 이고 그 밖에는 `cancelled` 다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23).
  */
 export async function runOperationNode(
   run: OperationNodeRun,

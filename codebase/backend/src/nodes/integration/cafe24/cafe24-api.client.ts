@@ -1357,8 +1357,9 @@ export class Cafe24ApiClient {
         // 실패하더라도 본 throw 는 그대로 진행 — caller 가 transport 오류로
         // 처리. 카운터 갱신 실패는 best-effort.
         // A cancelled execution is not a transport fault. Two things follow, and
-        // both were wrong before: (1) rule 19 — the engine only classifies a node
-        // `cancelled` if AbortError reaches it, so wrapping it here would surface
+        // both were wrong before: (1) rules 19 and 23 — the engine decides the node
+        // status (`cancelled`, or `failed` for a server-side abort) only if
+        // AbortError reaches it, so wrapping it here would surface
         // `*_TRANSPORT_FAILED` on `port:'error'` instead; (2) counting it would
         // let three cancelled sibling branches demote a healthy integration to
         // `error(network)`. `upstream.aborted` is what separates a cancellation
@@ -1523,8 +1524,9 @@ export class Cafe24ApiClient {
   /**
    * Reads the response body while this request's controller is still armed
    * ([노드 취소](CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄)).
-   * A node cancellation rethrows its AbortError so the engine marks the node
-   * `cancelled` without counting a transport fault. The local `timeoutMs`
+   * A node cancellation rethrows its AbortError without counting a transport
+   * fault, and the engine decides the node status
+   * ([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) rules 19 and 23). The local `timeoutMs`
    * abort is a real fault: it counts and becomes `Cafe24TransportFailedError`.
    * Any other read failure keeps the old best-effort `null`.
    */

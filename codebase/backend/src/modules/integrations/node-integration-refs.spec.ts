@@ -485,7 +485,7 @@ describe('clearNodeIntegrationRefs — 비울 때', () => {
 });
 
 /**
- * 목록은 손으로 관리하므로 노드 스키마의 위젯 표시와 대조한다(CLE-PLAT-DATA 「참조의 소속」). 새 노드가 `integration-selector`
+ * 목록은 손으로 관리하므로 노드 스키마의 위젯 표시와 대조한다(CLE-PLAT-DATA-INTREF 「통합 참조」). 새 노드가 `integration-selector`
  * 나 `mcp-server-selector` 를 달면 이 테스트가 실패하고, 그때 `node-integration-refs.ts` 와 스펙 목록에 그 자리를 더한다.
  */
 describe('통합 참조 목록 ↔ 노드 스키마 위젯', () => {

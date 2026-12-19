@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT"
 title: "AI 에이전트 노드 출력과 디버그"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "f091073d5479195252608eb36bb97d364a2c9f45985344802c2e4fe7a39cb627"
-read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+content_hash: "baa3c0f87776488a7bd195b1a2351175d7c2edc79e9ab198993f3c9872e69454"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md"]
-mirror_sha256: "ce9188505c7c11f7aeb3d8966c4f45cfbad9c11e8af22c47de0016589bc094bf"
-etag: "sha256-f61b64daccc1abce58980fb9bc0f247610037046948c09e66e53176923eb714c"
+mirror_sha256: "1f13722f6df387a752c7cd426d1ef0c479bf189e4945ba96ed0215ba9f31e271"
+etag: "sha256-ec0afbc9fa609b87a34c7b87e572b560e86ca0df1f7fe7d48830ffe8b09f9968"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§7 출력 구조, §8 디버그 데이터) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,7 +22,7 @@ etag: "sha256-f61b64daccc1abce58980fb9bc0f247610037046948c09e66e53176923eb714c"
 
 이 문서는 [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 출력 구조를 케이스별로 정한다. 단일 턴·멀티턴 종결 출력, 멀티턴 입력 대기·재개 스냅샷, 표시 도구 페이로드 운반, LLM 호출 기록(`meta.turnDebug`)이 여기에 속한다.
 
-노드 동작(도구·조건·실행 단계)은 [AI 에이전트 노드](CLE-NODE-AGENT.md) 가 정한다. 세 AI 노드가 함께 쓰는 출력 묶음(`output.result`·`output.error`·`output.interaction`)과 토큰 회계는 [AI 노드 공통](CLE-NODE-AI-COMMON.md), 노드 출력 5필드의 일반 규칙은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md), 입력 대기·재개·마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 가 정한다.
+노드 동작(도구·조건·실행 단계)은 [AI 에이전트 노드](CLE-NODE-AGENT.md) 가 정한다. AI 노드가 함께 쓰는 출력 묶음(`output.result`·`output.error`·`output.interaction`)과 토큰 회계는 [AI 노드 공통](CLE-NODE-AI-COMMON.md), 노드 출력 5필드의 일반 규칙은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md), 입력 대기·재개·마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 가 정한다.
 
 ## 출력 케이스
 
