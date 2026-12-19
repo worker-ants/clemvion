@@ -208,6 +208,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("그래프 탭 — 그리기(REQ-SOPBOOK-041)", () => {
@@ -311,7 +312,7 @@ describe("그래프 탭 — 고르기와 옆 패널 · 중심 보기(REQ-SOPBOOK
   });
 
   it("보기나 단계를 바꾸고 「다시 배치」를 누르면 화면에 맞춘다", () => {
-    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
       run(0);
       return 0;
     });
@@ -326,7 +327,6 @@ describe("그래프 탭 — 고르기와 옆 패널 · 중심 보기(REQ-SOPBOOK
     expect(flowProps!.nodes.length).toBeGreaterThan(shown);
     fireEvent.click(screen.getByRole("button", { name: "다시 배치" }));
     expect(flow.fitView).toHaveBeenCalledTimes(3);
-    frame.mockRestore();
   });
 });
 
