@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "684e6927df951cbe7ce6de1c6673f6049a28270250aa0126f9a739f397f5a103"
-read_as: "approved_fallback"
-task: "CLE-T-5XADFF"
+content_hash: "8cb49b87c696af2ea465f0be7255d3c0d67cdb6e204ab2bb1fefd4f172e8c652"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8aa90d6879487762f1dbcad34fa05a857fcc32b51c0c88a18010f01f2be1a4ad"
-etag: "sha256-393c0d6947fae237eb10ed2f70e6cdd96cea2ddf8959861845d3b6cbe861e89a"
+mirror_sha256: "15a6c038307ec24d594e5184f181536a519400570fad44034877a12e47e8838d"
+etag: "sha256-b45e4ffacf3f24181f1d85c00a045f234cc616327fa870ff9e6d4f8924311004"
 ---
 ## 개요
 
@@ -105,7 +105,7 @@ etag: "sha256-393c0d6947fae237eb10ed2f70e6cdd96cea2ddf8959861845d3b6cbe861e89a"
 - **데이터 출처와 재구동**: 웹훅 어댑터(`HooksService`)가 `execute()` 에 `{ parameters, body, headers, query, method }` 와 `{ __triggerSource: 'webhook' }` 을 넘겨 `Execution.inputData` 에 저장한다. 웹채팅 인스턴스면 최상위 `identity` 도 함께 넘긴다. 컨텍스트를 만들 때 이 payload 의 요청 필드와 `identity` 로 `$trigger` 를 구성한다. 대기 뒤 재개나 장애 뒤 재구동([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) 때도 durable 한 `Execution.inputData` 에서 똑같이 복원한다. `$trigger` 는 메모리 컨텍스트가 아니라 `inputData` 에서 파생한 값이라 복원 뒤에도 `{}` 로 비지 않는다.
 - **민감 헤더 가림**: `$trigger.headers` 는 `Authorization`·`Cookie`·`X-Api-Key`·`X-Auth-Token` 같은 인증·비밀 헤더의 **값을 `[REDACTED]` 로 가려** 보여 준다. 키는 남긴다. 통합 노드의 `sanitizeResponseHeaders` 차단 목록을 다시 쓴다(정확히 일치하는 이름과 `auth`·`token`·`secret`·`cookie`·`credential`·`password`·`api-key`·`signature` 부분 일치). **첫 가림은 웹훅을 받는 시점**(`Execution.inputData` 저장 전)이라 `Execution.inputData`, `output.request.headers`, `$trigger.headers` 가 모두 가려져 있다. 그 뒤 `buildTriggerView` 가 다시 가리는 것은 여러 번 해도 같은 결과인 이중 방어다. 웹훅이 아닌 경로가 원본 헤더를 넣더라도 표현식으로 새지 않게 한다.
 - **빈 payload 대체**: 수동 실행, 스케줄 실행, 웹훅이 아닌 진입 경로에는 요청 payload 가 없으므로 **`$trigger = {}`** 를 넣는다. 그러면 `{{ $trigger.body.event }}` 는 `EXPR_REFERENCE_ERROR` 대신 `undefined` 로 조용히 떨어진다(optional chaining 과 잘 맞는다).
-- **1차 범위**: Background 본문(별도 작업 컨텍스트)은 부모 실행의 payload 를 물려받지 않고 `$trigger = {}` 로 둔다. 물려받는 것은 후속 과제다. 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#미결-사항)의 미결 사항이다.
+- **1차 범위**: Background 본문(별도 작업 컨텍스트)은 부모 실행의 payload 를 물려받지 않고 `$trigger = {}` 로 둔다. 물려받는 것은 후속 과제다. 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)의 미결 사항이다.
 
 #### `$env`: 환경 변수(셀프 호스팅 전용, 허용 목록)
 
@@ -119,6 +119,8 @@ etag: "sha256-393c0d6947fae237eb10ed2f70e6cdd96cea2ddf8959861845d3b6cbe861e89a"
 ## 구현 위치
 
 - `codebase/backend/src/modules/execution-engine/expression/trigger-data.util.ts` (`extractTriggerData`: 실행 입력에서 트리거 데이터와 `identity` 를 꺼낸다)
+- `codebase/backend/src/modules/execution-engine/utils/sub-workflow-identity.ts` (`triggerDataOf`: 컨텍스트의 `triggerData` 를 읽는 함수. 서브 워크플로우 안에서는 `identity` 를 뺀다)
+- `codebase/backend/src/repo-guards/__tests__/trigger-data-readers.spec.ts` (`triggerData` 를 직접 읽는 코드를 막는 저장소 가드)
 - `codebase/backend/src/modules/execution-engine/expression/expression-resolver.service.ts` (`buildTriggerView`: `$trigger` 뷰 구성 · 헤더 가림 · `identity` 노출)
 - `$trigger`·`$env` 를 넣는 컨텍스트 빌더(`expression-resolver.service.ts`)는 [에디터와 실행 엔진 통합](CLE-WF-EXPR-ENGINE.md#구현-위치) 에 있다.
 - `codebase/backend/src/nodes/core/node-handler.interface.ts` (`SopAgentExecutionContext`: SOP 에이전트 노드 핸들러가 받는 `principal` · `identity` 필드)
@@ -133,7 +135,7 @@ etag: "sha256-393c0d6947fae237eb10ed2f70e6cdd96cea2ddf8959861845d3b6cbe861e89a"
 
 평가기, 에디터 자동완성, 변수 목록은 이미 `$trigger`·`$env` 를 노출했는데 실행 엔진 컨텍스트 빌더(`ExpressionResolverService.buildExpressionContext`)가 넣지 않았다. 사용자가 입력하면 실행 때 `EXPR_REFERENCE_ERROR` 로 깨지는, "광고했지만 실패하는" 함정이었다. 두 변수를 넣는 계층을 구현해 없앴다.
 
-- **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 어떤 노드 핸들러도 직접 읽지 않고 **`execution-context.service`(넣기)와 `expression-resolver.service`(쓰기)만 접근하는 resolver 전용 파생 출처**이기 때문이다. 핸들러 맥락에 따로 넘기는 필드 예외는 [SOP 노드의 principal 은 엔진이 넘긴다](#sop-노드의-principal-은-엔진이-넘긴다) · [SOP 노드의 identity 도 엔진이 넘긴다](#sop-노드의-identity-도-엔진이-넘긴다) 에 적었다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
+- **`$trigger` 는 실행 컨텍스트에서 파생한 평평한 형태다**: 트리거 payload 는 이미 durable 한 `Execution.inputData`(`TriggerExecutionInput`)에 저장돼 있다. 그래서 `$trigger` 는 그 웹훅 요청 필드(`body`·`headers`·`query`·`method`)의 파생 뷰다. `ExecutionContext.triggerData` 필드를 두어 새 실행(`runExecution`)과 재구동 뒤 복원(`rehydrateContext`) 두 경로가 각각 `inputData` 에서 뽑아 넣는다. 모든 노드는 트리거 노드를 이름으로 참조하지 않고 `$trigger` 로 읽는다. `ExecutionContext` 필드 추가는 실행 컨텍스트 규약의 경계(핸들러가 읽는 표면을 최소로)와 부딪히지 않는다고 판단했다. `triggerData` 는 **어떤 노드 핸들러도 직접 읽지 않는 resolver 전용 파생 출처**이기 때문이다. 넣기는 `execution-context.service` 가 하고 읽기는 `triggerDataOf` 를 거친다. 표현식 resolver 말고는 엔진이 SOP 고객 식별을 꺼낼 때만 이 함수로 읽는다. 저장소 가드가 다른 곳의 직접 읽기를 막는다(2026-12-18, NERV Task `CLE-T-8Y9B9S`). 핸들러 맥락에 따로 넘기는 필드 예외는 [SOP 노드의 principal 은 엔진이 넘긴다](#sop-노드의-principal-은-엔진이-넘긴다) · [SOP 노드의 identity 도 엔진이 넘긴다](#sop-노드의-identity-도-엔진이-넘긴다) 에 적었다. resolver 가 채우고 일부 핸들러가 골라 쓰는 `ExecutionContext.expressionContext` 와 같은 계열의 최소 표면 필드이고, `$loop`·`$item` 처럼 실행 범위 데이터를 표현식에 노출하는 목적과도 맞는다(다만 `$loop`·`$item` 은 컨테이너 핸들러가 직접 쓴다). `parameters` 는 `$params`·`$input.parameters` 로 이미 노출하므로 `$trigger` 에 중복해 넣지 않는다. 이 필드가 규약의 `_` 접두 규칙을 따르는지는 [미결 사항](CLE-WF-EXPR.md#미결-사항) 에서 다룬다.
 - **헤더 가림은 기존 목록을 다시 쓴다**: `$trigger.headers` 의 민감 헤더 가림은 통합 노드가 이미 쓰는 `sanitizeResponseHeaders`(정확 일치와 부분 일치 차단 목록)를 다시 쓴다. 새 가림 목록을 만들지 않아 목록이 서로 어긋나는 것을 막는다.
 - **빈 payload 는 `{}` 로 대신한다**: 수동·스케줄·Background 는 웹훅 요청이 없으므로 `$trigger = {}` 다. `undefined` 자체를 넣으면 평가기가 `EXPR_REFERENCE_ERROR` 를 던지므로 빈 객체를 넣어 `$trigger.body` 가 `undefined` 로 조용히 떨어지게 한다(optional chaining 과 잘 맞는다).
 - **`$env` 는 허용 목록으로 연다(별도 모드 축을 만들지 않음)**: 결정 4A 는 "셀프 호스팅에서만 열기" 를 요구했다. 전역 `DEPLOYMENT_MODE` 축을 새로 만드는 대신 `EXPRESSION_ENV_ALLOWLIST`(배포 운영자만 설정하는 환경 변수)로 이룬다. SaaS 멀티테넌트는 이 값을 비워 `$env={}` 를 유지하고(비밀 노출 없음), 셀프 호스팅 운영자는 비밀이 아닌 키만 적는다. 운영자 단계의 허용이 곧 셀프 호스팅 게이트다(테넌트나 작성자는 환경 변수를 설정할 수 없다. 동작은 [`$env` 절](#env-환경-변수셀프-호스팅-전용-허용-목록)). "설정만으로 배포 방식 전환" 을 가장 작은 표면으로 만족한다. 허용 목록이라 비밀이 자동으로 노출될 위험이 없어 모드 축을 새로 만들어 얻을 이득이 적다.

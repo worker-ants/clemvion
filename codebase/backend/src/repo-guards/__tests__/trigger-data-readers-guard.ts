@@ -29,7 +29,8 @@ export type TriggerDataReadForm =
  *
  * 노드가 보는 트리거 데이터는 `triggerDataOf`(`modules/execution-engine/utils/sub-workflow-identity.ts`) 한 곳에서만
  * 꺼낸다. 서브 워크플로우 깊이(1 이상)에서 부모 실행의 `identity` 를 빼는 곳이 거기다. 새 지점이 걸리면 `triggerDataOf`
- * 를 거치게 고친다. 넣는 쪽처럼 `ExecutionContext` 를 읽지 않는 지점만 이유를 적어 올린다.
+ * 를 거치게 고친다. `createContext` 처럼 옵션에서 꺼내 넣기만 하고 `ExecutionContext` 를 읽지 않는 지점만 이유를 적어
+ * 올린다.
  */
 export const TRIGGER_DATA_READERS: Readonly<Record<string, string>> = {
   'codebase/backend/src/modules/execution-engine/utils/sub-workflow-identity.ts::triggerDataOf::property':
@@ -38,21 +39,22 @@ export const TRIGGER_DATA_READERS: Readonly<Record<string, string>> = {
     'createContext 옵션에서 꺼내 새 context 에 넣는다. ExecutionContext 를 읽지 않는다',
 };
 
-function isFieldName(node: ts.Node | undefined): boolean {
+/** 필드 이름을 값으로 적은 문자열(`'triggerData'` · 치환 없는 템플릿)인가. */
+function isFieldLiteral(node: ts.Node | undefined): boolean {
   return (
     node !== undefined &&
-    (ts.isIdentifier(node) ||
-      ts.isStringLiteral(node) ||
-      ts.isNoSubstitutionTemplateLiteral(node)) &&
+    ts.isStringLiteralLike(node) &&
     node.text === TRIGGER_DATA_FIELD
   );
 }
 
-function isFieldLiteral(node: ts.Node | undefined): boolean {
+/** 속성 이름 자리에 적은 필드 이름(`triggerData` · `'triggerData'`)인가. 값 자리의 식별자에는 쓰지 않는다. */
+function isFieldName(node: ts.Node | undefined): boolean {
   return (
-    node !== undefined &&
-    (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-    node.text === TRIGGER_DATA_FIELD
+    isFieldLiteral(node) ||
+    (node !== undefined &&
+      ts.isIdentifier(node) &&
+      node.text === TRIGGER_DATA_FIELD)
   );
 }
 
@@ -116,46 +118,75 @@ function isAssignmentPattern(literal: ts.ObjectLiteralExpression): boolean {
   }
 }
 
-function readFormOf(node: ts.Node): TriggerDataReadForm | null {
-  if (ts.isPropertyAccessExpression(node) && isFieldName(node.name)) {
-    return isWriteOnly(node) ? null : 'property';
-  }
-  if (
+/** `x.triggerData` · `x?.triggerData`. */
+function isPropertyRead(node: ts.Node): boolean {
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    isFieldName(node.name) &&
+    !isWriteOnly(node)
+  );
+}
+
+/** `x['triggerData']`. */
+function isElementRead(node: ts.Node): boolean {
+  return (
     ts.isElementAccessExpression(node) &&
-    isFieldLiteral(node.argumentExpression)
-  ) {
-    return isWriteOnly(node) ? null : 'element';
-  }
-  if (
+    isFieldLiteral(node.argumentExpression) &&
+    !isWriteOnly(node)
+  );
+}
+
+/** 선언 · 매개변수의 구조 분해(`const { triggerData } = x`). 나머지 요소(`...triggerData`)는 이름만 같은 새 변수다. */
+function isBindingRead(node: ts.Node): boolean {
+  return (
     ts.isBindingElement(node) &&
     ts.isObjectBindingPattern(node.parent) &&
     node.dotDotDotToken === undefined &&
     isFieldName(node.propertyName ?? node.name)
-  ) {
-    return 'destructure';
-  }
-  if (
+  );
+}
+
+/** 구조 분해 대입(`({ triggerData } = x)`). */
+function isAssignmentPatternRead(node: ts.Node): boolean {
+  return (
     (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
     isFieldName(node.name) &&
     ts.isObjectLiteralExpression(node.parent) &&
     isAssignmentPattern(node.parent)
-  ) {
-    return 'destructure';
-  }
-  if (
+  );
+}
+
+/** `'triggerData' in x`. */
+function isInCheck(node: ts.Node): boolean {
+  return (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind === ts.SyntaxKind.InKeyword &&
     isFieldLiteral(node.left)
-  ) {
-    return 'in';
-  }
-  if (
+  );
+}
+
+/** 호출 · 생성 인자로 넘긴 이름(`Reflect.get(x, 'triggerData')`). */
+function isNameArgument(node: ts.Node): boolean {
+  return (
     (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
-    (node.arguments ?? []).some((arg) => isFieldLiteral(arg))
-  ) {
-    return 'argument';
-  }
-  return null;
+    (node.arguments ?? []).some(isFieldLiteral)
+  );
+}
+
+/** 모양별 판정. 노드 하나는 많아야 한 모양이라 순서는 결과에 영향이 없다. */
+const READ_FORMS: ReadonlyArray<
+  readonly [TriggerDataReadForm, (node: ts.Node) => boolean]
+> = [
+  ['property', isPropertyRead],
+  ['element', isElementRead],
+  ['destructure', isBindingRead],
+  ['destructure', isAssignmentPatternRead],
+  ['in', isInCheck],
+  ['argument', isNameArgument],
+];
+
+function readFormOf(node: ts.Node): TriggerDataReadForm | null {
+  return READ_FORMS.find(([, matches]) => matches(node))?.[0] ?? null;
 }
 
 /**
@@ -198,4 +229,15 @@ export function listTriggerDataReaders(
       ),
     )
     .sort();
+}
+
+/** 찾은 지점과 허용 목록의 차이. `added` 는 목록에 없는 새 읽기, `missing` 은 목록에 있는데 코드에 없는 지점이다. */
+export function diffTriggerDataReaders(
+  found: readonly string[],
+  allowed: readonly string[],
+): { added: string[]; missing: string[] } {
+  return {
+    added: found.filter((reader) => !allowed.includes(reader)),
+    missing: allowed.filter((reader) => !found.includes(reader)),
+  };
 }

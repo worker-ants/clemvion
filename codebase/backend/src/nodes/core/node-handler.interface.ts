@@ -144,14 +144,13 @@ export interface ExecutionContext {
    * 소스 (spec/5-system/5-expression-language.md §4.5). `rehydrateContext`(신규+resume
    * 공통 진입점)가 durable 한 `Execution.inputData`(`__triggerSource='webhook'`)에서 1회
    * 추출해 주입한다 — 재수화 후에도 `{}` 로 비지 않도록 in-memory 가 아니라 inputData 파생.
-   * expression resolver 전용 파생 소스이며 (핸들러는 소비하지 않는다), `buildExpressionContext`
-   * 가 `$trigger.{body,headers,query,method}` 로 노출한다 (headers 값은 주입 시점 마스킹).
+   * 엔진만 쓰는 파생 소스다. `buildExpressionContext` 가 `$trigger.{body,headers,query,method,identity}` 로
+   * 노출하고(headers 값은 주입 시점 마스킹), SOP 에이전트 노드의 고객 식별도 이 값에서 읽는다.
    * manual/schedule/background 등 transport 가 없는 경로는 미설정 → `$trigger = {}`.
    *
-   * 읽을 때는 `triggerDataOf`(`modules/execution-engine/utils/sub-workflow-identity.ts`)를 거친다. 동기 호출한
-   * 서브 워크플로우도 이 context 를 같이 써서 여기에는 부모 실행의 `identity` 가 남아 있다. `triggerDataOf` 가
-   * 서브 워크플로우 깊이(1 이상)에서 그 값을 뺀다. 표현식 `$trigger` 와 SOP 고객 식별이 모두 그 함수를 쓴다. 다른
-   * 곳에서 이 필드를 직접 읽으면 저장소 가드 `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다.
+   * 직접 읽지 않는다. 엔진 쪽 코드는 `triggerDataOf` 로 읽고, 노드 핸들러는 `visibleTriggerIdentityOf` 만 쓴다.
+   * 이유와 규칙은 두 함수의 JSDoc(`modules/execution-engine/utils/sub-workflow-identity.ts`)에 있다. 다른 곳에서
+   * 직접 읽으면 저장소 가드 `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다.
    */
   triggerData?: TriggerExpressionData;
   expressionContext?: Record<string, unknown>;

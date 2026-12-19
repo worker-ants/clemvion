@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-UI"
 title: "재실행 — 화면"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "8929b9c12742e2e1bab997d163458d515aa940dcb66918db6744e7bfed79b82e"
-read_as: "approved_fallback"
-task: "CLE-T-JYXQTF"
+content_hash: "e9a60169251dd78d6b02bab2610833e1658be522cab8a7f92bf52fe8a42198fd"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "d335fa781280869c1783ac0026494d136647fdacee432c13a104135037867f25"
-etag: "sha256-f6f01da063ee5cf011aa2a3524bed355cc6bad2dfe90edf8a8bccddad9946f90"
+mirror_sha256: "5ac390c4ec824222fd3b30bf753200d080515f78ff8b14371704e24b487c5d85"
+etag: "sha256-4546ebb43c6bb78cf713d9afd08815d91cf0b9b24de7f80c6e470878b8e34295"
 ---
 ## 개요
 
@@ -47,7 +47,7 @@ etag: "sha256-f6f01da063ee5cf011aa2a3524bed355cc6bad2dfe90edf8a8bccddad9946f90"
 | 부수효과 노드 안내 | 없음 | 워크플로우의 `supportsDryRun: true` 노드 수를 노드 유형별로 모아 보여 준다(`grouped by node.type`) |
 | MCP 서버를 연결한 AI 에이전트 노드 안내 | 없음 | 노드 타입이 `ai_agent` 이고 config 의 `mcpServers` 가 비지 않은 배열이거나 비지 않은 표현식 문자열인 노드를 1개로 센다. 표현식은 평가하지 않고 연결된 것으로 본다. Cafe24 · MakeShop 도구도 `mcpServers` 로 연결하므로(service_type 이 `cafe24` · `makeshop` 인 내부 MCP 도구 제공자) 외부 MCP 서버와 구분하지 않고 센다. 노드 타입이 `sop_agent` 인 노드도 설정과 상관없이 같은 줄에 1개로 센다. 수가 0 이면 이 줄을 보이지 않는다. 부수효과 노드 안내의 수에는 더하지 않는다. 근거는 [Rationale](#재실행-창은-mcp-서버를-연결한-ai-에이전트-노드를-따로-센다) 과 [SOP 에이전트 노드도 같은 줄에 센다](#sop-에이전트-노드도-같은-줄에-센다) 에 있다 |
 | 입력 데이터 폼 | 원본의 `inputData.parameters` | 수동 트리거 parameters 스키마 기반 동적 폼. 필드 라벨과 타입은 워크플로우의 수동 트리거 노드 설정에서 가져온다. **스키마가 없으면**(수동 트리거 노드를 지운 경우 등) 원본 `inputData.parameters` 키를 타입 없는 텍스트 필드로 보여 줘 데이터가 숨지 않게 한다. 타입별 위젯은 string 텍스트, number 숫자, boolean 체크박스, object·array JSON 이다 |
-| "원본 입력 그대로 사용" 토글 | 꺼짐(편집 가능) | 켜면 폼이 읽기 전용이 되고 "재실행" 버튼 한 번으로 끝난다. 화면은 토글 상태로 `useOriginalInput` 을 늘 명시해서 보낸다 |
+| "원본 입력 그대로 사용" 토글 | 꺼짐(편집 가능) | 켜면 폼이 읽기 전용이 되고 "재실행" 버튼 한 번으로 끝난다. 화면은 토글 상태로 `useOriginalInput` 을 늘 명시해서 보낸다. 켜도 원본 입력의 최상위 `identity` 는 새 실행에 옮기지 않는다([고객 식별을 이어받지 않는다](CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다)) |
 | "dry-run 모드" 토글 | 꺼짐 | 워크플로우에 `supportsDryRun: false` 노드가 있으면 비활성화하고 툴팁 "이 워크플로우에는 dry-run 미지원 노드가 있어요" 를 단다([동작](CLE-EXEC-RERUN-DRYRUN.md#동작)) |
 | "재실행" 버튼 | 없음 | 누르면 권한을 확인하고 `POST /api/executions/:id/re-run` 을 부른다. 실행 상세 화면에서는 응답의 새 실행 ID 로 `/w/<slug>/workflows/:workflowId/executions/:newId` 로 이동한다(현재 워크스페이스 slug 기준, [레이아웃과 내비게이션](../CLE-UI/CLE-UI-LAYOUT.md)). 드로어에서는 이동하지 않고 에디터 안에서 새 실행을 지켜본다([에디터 실행과 디버깅](CLE-EXEC-RUN.md)) |
 | "취소" 버튼 | 없음 | 모달을 닫고 바꾼 입력을 버린다 |

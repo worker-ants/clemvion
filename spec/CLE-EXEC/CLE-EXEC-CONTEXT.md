@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT"
 title: "실행 컨텍스트"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "596f6db474c83aa081397c6d9827323dbcd4f269bc5ad27ab3eab84df237b995"
-read_as: "approved_fallback"
-task: "CLE-T-5XADFF"
+content_hash: "b8c3f5df12480e1a399b7343cd6aaa9ce529562fb701a7e244671eddf3d2d94b"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "3bc58f0fe3fcbf052c41235ff0d26d636d538322cd0e0404305ccd4f59044601"
-etag: "sha256-d6f6041b193e0b9e3b7b404391d35b1a2483a7da7e0e51b57c40fb9c8d172462"
+mirror_sha256: "a347785b1558a8556329012651ae57c0fa1161c6cadeb1912d9dfa9cb0b07687"
+etag: "sha256-28926f7675e5f2e2af67bd739dd0fc4116fe43fb96f9390fa7fd9db1b49f4240"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -170,12 +170,14 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 
 ## 미결 사항
 
-- **`ExecutionContext.triggerData` 의 분류**: [표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 의 Rationale 은 `triggerData` 를 어떤 노드 핸들러도 직접 읽지 않는 resolver 전용 원천이라고 설명한다. 이 규약의 규칙 4 와 결정 표는 핸들러가 읽지 않는 필드를 `_` 접두 엔진 내부 필드로 두라고 하고 규칙 3 은 새 필드의 분류 근거를 이 문서에 적으라고 한다. 현재 코드의 필드 이름은 접두 없는 `triggerData` 이고 이 규약과 컨텍스트 구조 표 어디에도 기록이 없다. `triggerData` 를 규칙 4 의 예외로 등재할지, `_triggerData` 로 바꿀지 결정해야 한다. 같은 결정이 [표현식 언어](../CLE-WF/CLE-WF-EXPR.md#미결-사항) 의 미결 사항에도 올라 있다. 결정하면 분류 근거는 규칙 3 에 따라 이 문서에 적는다. SOP 에이전트 노드의 `principal` · `identity`(규칙 3)는 `triggerData` 를 핸들러에 여는 필드가 아니어서 「어떤 핸들러도 `triggerData` 를 읽지 않는다」는 이 항목의 전제는 그대로다.
+- **`ExecutionContext.triggerData` 의 분류**: [표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 의 Rationale 은 `triggerData` 를 어떤 노드 핸들러도 직접 읽지 않는 resolver 전용 원천이라고 설명한다. 이 규약의 규칙 4 와 결정 표는 핸들러가 읽지 않는 필드를 `_` 접두 엔진 내부 필드로 두라고 하고 규칙 3 은 새 필드의 분류 근거를 이 문서에 적으라고 한다. 현재 코드의 필드 이름은 접두 없는 `triggerData` 이고 규칙과 컨텍스트 구조 표에 이 필드가 없다. `triggerData` 를 규칙 4 의 예외로 등재할지, `_triggerData` 로 바꿀지 결정해야 한다. 같은 결정이 [표현식 언어](../CLE-WF/CLE-WF-EXPR.md#미결-사항) 의 미결 사항에도 올라 있다. 결정하면 분류 근거는 규칙 3 에 따라 이 문서에 적는다. SOP 에이전트 노드의 `principal` · `identity`(규칙 3)는 `triggerData` 를 핸들러에 여는 필드가 아니어서 「어떤 핸들러도 `triggerData` 를 읽지 않는다」는 이 항목의 전제는 그대로다.
 
 ## 구현 위치
 
 - `codebase/backend/src/nodes/core/node-handler.interface.ts` (`ExecutionContext`, `ParallelBranchContext`, `SopAgentExecutionContext`)
-- `codebase/backend/src/nodes/core/trigger-identity.ts` (`VerifiedPrincipal`, `verifiedPrincipalOf`, `triggerIdentityOf`. 실행 입력의 `identity` 가 검증된 HMAC 신원이 아니면 `verifiedPrincipalOf` 는 `null` 이다. 엔진(`execution-engine.service.ts`)이 `sop_agent` 노드를 실행하거나 재개할 때만 이 두 값으로 `principal` · `identity` 를 채운다)
+- `codebase/backend/src/nodes/core/trigger-identity.ts` (`VerifiedPrincipal`, `verifiedPrincipalOf`, `triggerIdentityOf`)
+- `codebase/backend/src/modules/execution-engine/utils/sub-workflow-identity.ts` (`triggerDataOf`, `visibleTriggerIdentityOf`. `triggerData` 는 `triggerDataOf` 로만 읽는다)
+- `codebase/backend/src/repo-guards/__tests__/trigger-data-readers.spec.ts` (`triggerData` 를 직접 읽는 코드를 막는 저장소 가드)
 - `codebase/backend/src/modules/execution-engine/context/execution-context.service.ts`
 - `codebase/backend/src/nodes/logic/_shared/reserved-variable-name.util.ts`
 - `codebase/backend/src/modules/integrations/personal-integration-use-facts.ts` (`loadExecutionUseFacts`. `nodeId` 로 노드가 속한 워크플로우의 작성자를 구한다)
@@ -244,5 +246,4 @@ Code 노드는 `$vars` 를 통째로 바꿔 넣으므로 사용자 코드가 `$v
 - 엔진은 `Execution.inputData` 최상위 `identity` 에서 `verified` 가 `true` 일 때만 `{ userId, method, source }` 를 만들어 넣는다. `source` 의 뜻은 [트리거 출력 identity](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)가 정한다. 재개 체크포인트에는 넣지 않고 재개할 때마다 다시 만든다.
 - 이 필드로 `triggerData` 가 핸들러에 열리지는 않는다. 서버가 서명을 검증한 결과만 담고 요청 본문과 헤더는 담지 않는다. 핸들러가 `triggerData` 를 읽지 않는 원칙과 이 예외의 근거는 [표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-principal-은-엔진이-넘긴다)에 있다.
 - 기각: `ExecutionContext` 의 선택 필드 `principal?`. 모든 노드 핸들러에 상관없는 고객 식별 값이 보이고 규칙 3 이 막는 선택 필드 늘리기가 된다.
-- SOP 에이전트 노드 구현에서 `node-handler.interface.ts` 에 `SopAgentExecutionContext` 를 더했다.
 - 2026-12-17: SOP 추적의 `turn_start` 에 실을 `identity` 를 같은 인터페이스의 두 번째 필드로 더했다. 분류는 `principal` 과 같다. 더한 이유는 [표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)에 있다. 검증에 실패한 결과도 담아서 규칙 3 과 결정 표의 「서버가 검증한 값」을 「서버의 검증 결과」로 고쳤다. 요청 원문을 넣지 않는 조건은 그대로다.

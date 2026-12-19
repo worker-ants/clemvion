@@ -292,20 +292,25 @@ describe('세 소비처의 identity 대조', () => {
     },
   );
 
-  it('[전제] 깊이 0 의 웹채팅 입력은 세 값 모두 identity 를 본다', async () => {
-    const input = {
-      __triggerSource: 'webhook',
-      ...transport,
-      identity: verified,
-    };
-    const seen = await identitiesSeenBy(input, contextFor(input, 0));
+  // 위 대조의 기대값은 구현과 같은 함수에서 나온다. 세 소비처가 함께 거치는 `extractTriggerData` 가 검증 실패 결과를
+  // 잘못 버려도 대조는 통과한다. 그래서 값이 보여야 하는 두 입력은 기대값을 직접 적어 고정한다.
+  it.each([
+    ['검증 성공', verified],
+    ['검증 실패', failed],
+  ])(
+    '[전제] 깊이 0 의 웹채팅 입력(%s)은 세 값 모두 identity 를 본다',
+    async (_label, identity) => {
+      const input = { __triggerSource: 'webhook', ...transport, identity };
+      const seen = await identitiesSeenBy(input, contextFor(input, 0));
 
-    expect(seen).toEqual({
-      trigger: verified,
-      expression: verified,
-      sop: verified,
-    });
-  });
+      expect(visibleTriggerIdentityOf(input, 0)).toBe(identity);
+      expect(seen).toEqual({
+        trigger: identity,
+        expression: identity,
+        sop: identity,
+      });
+    },
+  );
 
   it('부모의 검증된 identity 가 context 에 남고 자식 입력에 위조 identity 가 있어도 깊이 1 에서는 셋 다 보지 않는다', async () => {
     const parentInput = {

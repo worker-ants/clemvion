@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN"
 title: "재실행"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-RERUN-001", "REQ-RERUN-002", "REQ-RERUN-003", "REQ-RERUN-004", "REQ-RERUN-005", "REQ-RERUN-006", "REQ-RERUN-007", "REQ-RERUN-008", "REQ-RERUN-009", "REQ-RERUN-010", "REQ-RERUN-011", "REQ-RERUN-012", "REQ-RERUN-013", "REQ-RERUN-014", "REQ-RERUN-015", "REQ-RERUN-016", "REQ-RERUN-017", "REQ-RERUN-018", "REQ-RERUN-019", "REQ-RERUN-020", "REQ-RERUN-021", "REQ-RERUN-022", "REQ-RERUN-023", "REQ-RERUN-024", "REQ-RERUN-025", "REQ-RERUN-026", "REQ-RERUN-027", "REQ-RERUN-028", "REQ-RERUN-029", "REQ-RERUN-030", "REQ-RERUN-031", "REQ-RERUN-032", "REQ-RERUN-033", "REQ-RERUN-034", "REQ-RERUN-035", "REQ-RERUN-036", "REQ-RERUN-037", "REQ-RERUN-038", "REQ-RERUN-039", "REQ-RERUN-040", "REQ-RERUN-041", "REQ-RERUN-042", "REQ-RERUN-047", "REQ-RERUN-048", "REQ-RERUN-049", "REQ-RERUN-050", "REQ-RERUN-051", "REQ-RERUN-052", "REQ-RERUN-053", "REQ-RERUN-054", "REQ-RERUN-055", "REQ-RERUN-056"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "012f29c3a76b7afaccf4f580b6e63c6211f6b5000ce53c978991256a44129220"
-read_as: "approved_fallback"
-task: "CLE-T-GXGSNX"
+content_hash: "274c948b14d51ebf30f24a7a3babcbdbb969a94d73be30f843c84aa327ed63c9"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/13-replay-rerun.md"]
-mirror_sha256: "0b9628bf0970ed9d87ac4d230707983c301c82e8832554bd20cf27aa34da0c13"
-etag: "sha256-b0883247739324fa7acc24a8eae6db868fc0e77cc52521381ea24dbbad7394a2"
+mirror_sha256: "5c4c73783619fec57f1795b24865c622ecca719c2cf65b271812dae2c03c617d"
+etag: "sha256-2ef5b3fa07d3e12b7b3cb2165461a4c745733dc6ea44c38c27f391e41439adf9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/13-replay-rerun.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -102,7 +102,7 @@ etag: "sha256-b0883247739324fa7acc24a8eae6db868fc0e77cc52521381ea24dbbad7394a2"
 | 항목 | 결정 | 정책 ID |
 | --- | --- | --- |
 | A. 외부 부수효과 안전장치 | **A5**: 확인 모달과 dry-run 토글(기본 꺼짐). 부수효과 노드는 노드 메타로 분류한다 | `RR-PL-01` |
-| B. 입력 데이터 방식 | **B2**: 원본 미리보기와 편집 모달이 기본. "원본 입력 그대로 사용" 토글로 B1 도 된다 | `RR-PL-02` |
+| B. 입력 데이터 방식 | **B2**: 원본 미리보기와 편집 모달이 기본. "원본 입력 그대로 사용" 토글로 B1 도 된다(최상위 `identity` 제외, REQ-RERUN-056) | `RR-PL-02` |
 | C. 부분 재실행 | **C1**: v1 은 워크플로우 전체만 | `RR-PL-03` |
 | D. 멀티턴 노드 처리 | **D1**: 사용자가 새로 입력(새 멀티턴 세션) | `RR-PL-04` |
 | E. 체인 추적 모델 | **E3**: `re_run_of` 자기 참조 FK 와 `chain_id` UUID 둘 다. 체인 깊이 32 제한 | `RR-PL-05` |
@@ -186,3 +186,9 @@ etag: "sha256-b0883247739324fa7acc24a8eae6db868fc0e77cc52521381ea24dbbad7394a2"
 결정일: 2026-10-10
 
 → [재실행 — 정책](CLE-EXEC-RERUN-POLICY.md#체인-조회-권한은-실행-상세-조회와-같다)
+
+### 재실행은 원본의 고객 식별을 옮기지 않는다
+
+결정일: 2026-12-18
+
+→ [재실행 — 정책](CLE-EXEC-RERUN-POLICY.md#재실행은-원본의-고객-식별을-옮기지-않는다)

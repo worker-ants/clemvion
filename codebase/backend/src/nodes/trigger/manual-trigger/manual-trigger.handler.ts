@@ -77,13 +77,10 @@ function detectTriggerSource(
  * 3. Tag `meta.source: 'manual' | 'webhook' | 'schedule'` (CONVENTIONS
  *    Principle 2 — execution metadata) for debugging/branching downstream.
  * 4. Surface the webhook entry input's top-level `identity` unchanged on
- *    `output.identity` (REQ-MANUAL-026). The value is picked by
- *    `visibleTriggerIdentityOf`, the same two steps that build
- *    `$trigger.identity`: webhook input with the canonical shape
- *    (`extractTriggerData`), and never inside a sub-workflow
- *    (`triggerDataOf`, `recursionDepth > 0`). Manual / schedule inputs —
- *    including a manual re-run with `inputOverride`, which carries the
- *    `manual` marker — never get it.
+ *    `output.identity` (REQ-MANUAL-026). Which inputs qualify is decided by
+ *    {@link visibleTriggerIdentityOf}, shared with `$trigger.identity`; see
+ *    its JSDoc for the rule. Manual, schedule and re-run executions never
+ *    get it.
  *
  * Source detection prefers the explicit `__triggerSource` marker stamped by
  * the adapter, with HTTP transport-shape detection as a fallback.
@@ -144,11 +141,8 @@ export class ManualTriggerHandler implements NodeHandler {
       };
     }
 
-    // [수동 트리거 노드](CLE-NODE-MANUAL) REQ-MANUAL-026: 웹훅 진입 입력의 최상위
-    // `identity` 를 바꾸지 않고 `output.identity` 로 싣는다. `$trigger.identity` 와 같은
-    // 함수로 고른다(`visibleTriggerIdentityOf`). 웹훅 경로에서 정본 형태를 통과했고
-    // 서브 워크플로우 밖(`recursionDepth` 0)일 때만 값이 있다. 세 소비처 대조는
-    // `sub-workflow-identity.spec.ts` 에 있다.
+    // [수동 트리거 노드](CLE-NODE-MANUAL) REQ-MANUAL-026. 싣는 조건은
+    // `visibleTriggerIdentityOf` 의 JSDoc 에 있다.
     const identity = visibleTriggerIdentityOf(
       typedInput,
       context.recursionDepth,

@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N"
 title: "다국어와 화면 문구"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "c8b8d76ffea0e3cdf2f401942c06f28dbf0666393456a6242962ad7589b1a310"
-read_as: "approved_fallback"
-task: "CLE-T-3K7VSA"
+content_hash: "03ada8fcb2a9488a15f124254f4a18a26bc4197c70f616d2c7a47c0f9b559aa9"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/_product-overview.md", "spec/conventions/i18n-userguide.md"]
-mirror_sha256: "f87a0876e795beafed0e92d482005582582ac8ffeac9e4526b4cc96b7afc1336"
-etag: "sha256-11bc940c7ece6361e1334c7c6c43a0fd002cf580eca5bb57a4221267f90ced1f"
+mirror_sha256: "0cc3bf134bc6865a5044527df43b6da1f0540e8d223ec43cd66d78452cb5c2d4"
+etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/i18n-userguide.md` (전체), `spec/5-system/_product-overview.md` (§6 국제화 및 접근성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -96,7 +96,7 @@ etag: "sha256-11bc940c7ece6361e1334c7c6c43a0fd002cf580eca5bb57a4221267f90ced1f"
    - 영문 고유명사는 화면 표기와 맞춘다. 예: `Manual Trigger` → "수동 트리거".
    - 이 문체 규칙의 대상은 화면 문구와 사용자 가이드다. OpenAPI 설명의 문체는 [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 가 정한다.
    - 메신저 봇 안내 문구는 이 규칙의 대상이 아니다. 그 문구의 기준은 [채팅 채널 데이터와 흐름 「안내 문구 기본값」](../CLE-CHAT/CLE-CHAT-DATA.md#안내-문구-기본값) 이 정한다. 한국어 기본 문구는 합쇼체로 쓴다. 근거는 [메신저 봇 안내 문구를 규칙 7 밖에 두는 이유](#메신저-봇-안내-문구를-규칙-7-밖에-두는-이유) 에 있다.
-   - SOP 에이전트 노드가 고객에게 보내는 고정 문구도 이 규칙의 대상이 아니다. 범위는 확인 카드 본문, 확정 · 취소 · 수정 버튼, 버튼을 보낼 수 없는 채널의 안내, 한도로 처리를 넘길 때의 고정 안내([확인 · 실행 · 처리 넘김 「넘김 결과」](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)), 세션 LLM 호출 한도로 끝날 때의 고정 안내([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)), LLM 제공자 에러의 고정 안내([LLM 연산 「고정 안내」](../CLE-SOP/CLE-SOP-TURN-LLM.md#고정-안내))뿐이다. 이 문구는 합쇼체로 쓴다. 다만 편집기 실행 패널이 그리는 확인 카드는 워크스페이스 사용자가 보는 화면이라 예외에서 빠진다. 그 카드의 안내 문장은 해요체로 쓰고 버튼 이름은 위젯과 같은 문구를 쓴다. 노드 설정 패널 · 실행 결과 같은 편집기 화면 문구와 그 밖의 위젯 화면 틀도 해요체다. 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지 「표면별 표시와 응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답) 이다. 근거는 [SOP 확인 카드 문구를 규칙 7 밖에 두는 이유](#sop-확인-카드-문구를-규칙-7-밖에-두는-이유) 에 있다.
+   - SOP 에이전트 노드가 고객에게 보내는 고정 문구도 이 규칙의 대상이 아니다. 범위는 확인 카드 본문, 확정 · 취소 · 수정 버튼, 버튼을 보낼 수 없는 채널의 안내, 한도로 처리를 넘길 때의 고정 안내([확인 · 실행 · 처리 넘김 「넘김 결과」](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)), 세션 LLM 호출 한도로 끝날 때의 고정 안내([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)), LLM 제공자 에러의 고정 안내([LLM 연산 「고정 안내」](../CLE-SOP/CLE-SOP-TURN-LLM.md#고정-안내))뿐이다. 두 한도 안내는 처리를 마친 턴이 응답 작성에서 LLM 호출 한도에 닿을 때도 나간다([「응답 작성에서 LLM 호출 한도에 닿은 턴」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)). 이 문구는 합쇼체로 쓴다. 다만 편집기 실행 패널이 그리는 확인 카드는 워크스페이스 사용자가 보는 화면이라 예외에서 빠진다. 그 카드의 안내 문장은 해요체로 쓰고 버튼 이름은 위젯과 같은 문구를 쓴다. 노드 설정 패널 · 실행 결과 같은 편집기 화면 문구와 그 밖의 위젯 화면 틀도 해요체다. 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지 「표면별 표시와 응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답) 이다. 근거는 [SOP 확인 카드 문구를 규칙 7 밖에 두는 이유](#sop-확인-카드-문구를-규칙-7-밖에-두는-이유) 에 있다.
 
 8. **가이드에 내부 기준 문서를 드러내지 않는다(원본: Principle 6-B).** 사용자 가이드는 사용자가 열어 볼 수 있는 화면만 가리킨다. 다음은 사용자가 열 수 없으므로 본문에 쓰지 않고, 같은 사실을 사용자가 보는 표현으로 다시 쓴다.
    - `spec/<area>/...`·`/spec/...` 경로와 NERV 스펙 키(`CLE-...`). 프론트매터의 `spec:` 필드(NERV 키 목록)는 빌드 검증용 메타데이터이고, 렌더되지 않는 부분(MDX · HTML 주석, `<ImplAnchor>`)도 화면에 나오지 않으므로 별개다. `spec:` 키가 실제로 있는지는 [사용자 가이드](CLE-UI-GUIDE.md) 의 빌드 검증이 본다(미러에 넣지 않는 카탈로그 영역 키는 이름 목록으로만 확인한다).
