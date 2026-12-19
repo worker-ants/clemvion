@@ -392,6 +392,28 @@ describe('runTurn — 값 이름', () => {
     expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
   });
 
+  it.each([
+    ['필요 값 이름', '사유구분'],
+    ['객체 프로토타입의 키', 'constructor'],
+    ['없는 입력 이름', '없는입력'],
+  ])('카드에서 %s을 키로 보내면 값을 바꾸지 않는다', async (_, key) => {
+    const env = setup();
+    const first = await start(env, CANCEL);
+    const second = await turn(
+      env,
+      first.state,
+      answer(first, 'modify', { [key]: 'B' }),
+    );
+
+    expect(second.state.cases[0].values['사유구분']).toEqual(
+      first.state.cases[0].values['사유구분'],
+    );
+    expect(second.state.cases[0].values['사유구분']?.value).toBe('A');
+    expect(Object.hasOwn(second.state.cases[0].values, 'constructor')).toBe(
+      false,
+    );
+  });
+
   it('추출한 코드값은 고객이 이름으로 말해도 근거가 있다', async () => {
     const env = setup((input) => {
       const cancel = (
