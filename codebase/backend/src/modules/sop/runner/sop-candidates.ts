@@ -180,9 +180,37 @@ export function procedureMap(
   return map;
 }
 
+/** ID 로 저장된 벡터. 상속 속성(`toString` 등)은 저장된 벡터로 보지 않는다. */
+function storedVector(
+  vectors: Readonly<Record<string, readonly number[]>>,
+  id: string,
+): readonly number[] | undefined {
+  return Object.prototype.hasOwnProperty.call(vectors, id)
+    ? vectors[id]
+    : undefined;
+}
+
+/**
+ * 저장된 벡터를 질의 벡터와 견줄 수 있는가. `ids` 에 저장된 벡터가 하나라도 있고 그 길이가 모두 질의와 같아야 한다.
+ * 길이가 다르면 다른 모델이나 다른 출력 설정으로 만든 벡터다. 벡터가 없는 ID 는 건너뛴다(`narrowBySimilarity` 가 뒤로 민다).
+ */
+export function hasComparableVectors(
+  ids: readonly string[],
+  vectors: Readonly<Record<string, readonly number[]>>,
+  query: readonly number[],
+): boolean {
+  const stored = ids
+    .map((id) => storedVector(vectors, id))
+    .filter((vector) => vector !== undefined);
+  return (
+    stored.length > 0 &&
+    stored.every((vector) => vector.length === query.length)
+  );
+}
+
 /**
  * 임베딩 유사도로 ID 를 `limit` 개 이하로 추린다. 결과는 입력 순서(정의 순서)를 지킨다. 벡터가 없는 ID 는
- * 가장 뒤로 민다. 점수가 같으면 앞의 것을 남긴다.
+ * 가장 뒤로 민다. 점수가 같으면 앞의 것을 남긴다. 길이가 같은지는 부르는 쪽이 `hasComparableVectors` 로 먼저 본다.
  */
 export function narrowBySimilarity(
   ids: readonly string[],
@@ -192,9 +220,7 @@ export function narrowBySimilarity(
 ): string[] {
   if (ids.length <= limit) return [...ids];
   const scored = ids.map((id, index) => {
-    const vector = Object.prototype.hasOwnProperty.call(vectors, id)
-      ? vectors[id]
-      : undefined;
+    const vector = storedVector(vectors, id);
     return {
       id,
       index,

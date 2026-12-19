@@ -13,6 +13,7 @@ import { runTurn, type SopTurnResult } from './sop-run-turn';
 import { resolveSopRunnerLimits } from './sop-runner-limits';
 import {
   SopLlmProviderError,
+  type SopBookEmbeddings,
   type SopClassifyRequest,
   type SopComposeRequest,
   type SopLlmCallMeta,
@@ -1857,15 +1858,18 @@ describe('runTurn — 임베딩으로 추리기', () => {
     },
   };
 
-  function embedSetup(withEmbeddings: boolean): Setup {
+  function embedSetup(
+    stored: SopBookEmbeddings | null,
+    candidateClassifyLimit = 1,
+  ): Setup {
     const env = setup();
-    env.limits = { candidateClassifyLimit: 1 };
-    env.ports.book.add(runnerBook(), 1, withEmbeddings ? embeddings : null);
+    env.limits = { candidateClassifyLimit };
+    env.ports.book.add(runnerBook(), 1, stored);
     return env;
   }
 
   it('후보가 한도를 넘으면 메시지 임베딩으로 개념과 진입 절차를 추려 고른다', async () => {
-    const env = embedSetup(true);
+    const env = embedSetup(embeddings);
     env.ports.embedding.result = { ok: true, vector: [1, 0] };
 
     const result = await turn(
@@ -1897,7 +1901,7 @@ describe('runTurn — 임베딩으로 추리기', () => {
   ] as const)(
     '임베딩이 %s 로 실패하면 개념을 고르지 않고 일치하는 개념 없음으로 답한다',
     async (reason, code) => {
-      const env = embedSetup(true);
+      const env = embedSetup(embeddings);
       env.ports.embedding.result = { ok: false, reason };
 
       const result = await turn(
@@ -1917,7 +1921,7 @@ describe('runTurn — 임베딩으로 추리기', () => {
   );
 
   it('승인 버전에 임베딩이 없으면 호출 없이 embedding_mismatch 로 추리기를 포기한다', async () => {
-    const env = embedSetup(false);
+    const env = embedSetup(null);
     env.ports.embedding.result = { ok: true, vector: [1, 0] };
 
     const result = await turn(
@@ -1930,6 +1934,115 @@ describe('runTurn — 임베딩으로 추리기', () => {
       narrowFailed: 'embedding_mismatch',
     });
     expect(env.ports.embedding.calls).toEqual([]);
+  });
+
+  it.each([
+    ['길다', [1, 0, 0]],
+    ['짧다', [1]],
+  ])(
+    '메시지 벡터가 저장된 개념 벡터보다 %s 면 추리지 않고 embedding_mismatch 로 되묻는다',
+    async (_label, vector) => {
+      const env = embedSetup(embeddings);
+      env.ports.embedding.result = { ok: true, vector };
+
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('교환하고 싶어요'),
+      );
+
+      const concepts = eventsOf(result, 'concept');
+      expect(concepts).toHaveLength(1);
+      expect(concepts[0].data).toMatchObject({
+        narrowFailed: 'embedding_mismatch',
+        primary: null,
+        routed: 'none',
+      });
+      expect(concepts[0].data).not.toHaveProperty('narrowed');
+      expect(env.ports.embedding.calls).toHaveLength(1);
+      expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
+      expect(eventsOf(result, 'unmatched')).toEqual([]);
+      expect(result.state.cases).toEqual([]);
+      expect(result.outcome).not.toBe('error');
+    },
+  );
+
+  it('메시지 벡터의 길이가 저장된 진입 절차 벡터와 다르면 절차를 추리지 않고 embedding_mismatch 로 되묻는다', async () => {
+    // 개념 벡터와는 길이가 같고 진입 절차 벡터와만 다르다. 견주는 쪽은 지금 추릴 후보의 벡터다.
+    const env = embedSetup({
+      ...embeddings,
+      entryProcedures: {
+        status: [0, 1, 0],
+        cancel: [0, 1, 0],
+        address: [0, 1, 0],
+        exchange: [1, 0, 0],
+        return: [0, 1, 0],
+      },
+    });
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    expect(eventsOf(result, 'concept')[0].data).toMatchObject({
+      shortlist: ['inq.change'],
+      narrowed: { from: 4, to: 1 },
+    });
+    const candidates = eventsOf(result, 'candidates');
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].data).toMatchObject({
+      selected: null,
+      method: 'none',
+      narrowFailed: 'embedding_mismatch',
+    });
+    expect(env.ports.llm.callsOf('classify', 'procedure')).toHaveLength(0);
+    expect(result.state.cases[0]).toMatchObject({
+      status: 'asking',
+      procedureId: null,
+    });
+    expect(eventsOf(result, 'unmatched')).toEqual([]);
+  });
+
+  it('저장된 벡터의 길이가 후보마다 섞였으면 메시지 벡터와 같은 것이 있어도 추리지 않는다', async () => {
+    const env = embedSetup({
+      ...embeddings,
+      concepts: { ...embeddings.concepts, 'inq.status': [0, 1, 0] },
+    });
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    expect(eventsOf(result, 'concept')[0].data).toMatchObject({
+      narrowFailed: 'embedding_mismatch',
+    });
+  });
+
+  it('후보 수가 한도와 같으면 저장된 벡터의 길이와 상관없이 임베딩을 부르지 않고 그대로 분류한다', async () => {
+    // 개념 넷, 한도 넷이다.
+    const env = embedSetup(embeddings, 4);
+    env.ports.embedding.result = { ok: true, vector: [1, 0, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회'),
+    );
+
+    expect(result.outcome).toBe('completed');
+    expect(env.ports.embedding.calls).toEqual([]);
+    expect(eventsOf(result, 'concept')[0].data).not.toHaveProperty(
+      'narrowFailed',
+    );
+    expect(eventsOf(result, 'candidates')[0].data).not.toHaveProperty(
+      'narrowFailed',
+    );
   });
 
   it('후보 수가 한도 이하면 임베딩을 부르지 않는다', async () => {
