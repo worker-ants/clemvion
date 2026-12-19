@@ -204,7 +204,7 @@ describe('findTriggerDataReads', () => {
   it.each<[string, string]>([
     [
       '펼친 사본의 값을 돌며 읽기',
-      `function a(context) { for (const v of Object.values({ ...context })) use(v); }`,
+      `function a(context) { const triggerDataLabel = 1; for (const v of Object.values({ ...context })) use(v); }`,
     ],
     [
       '이름을 변수에 담은 동적 접근',
@@ -212,13 +212,15 @@ describe('findTriggerDataReads', () => {
     ],
     [
       '이름을 이어 붙인 동적 접근',
-      `function a(context) { return context['trigger' + 'Data']; }`,
+      `function a(context) { const triggerDataLabel = 1; return context['trigger' + 'Data']; }`,
     ],
     [
       'for-of 머리의 구조 분해 대입',
       `function a(list) { let triggerData; for ({ triggerData } of list) use(triggerData); }`,
     ],
   ])('[한계] %s 는 잡지 못한다', (_label, source) => {
+    // 소스에 이름이 없으면 AST 판정 전에 빈 배열이 돌아오므로, 판정까지 갔는지 확인한다.
+    expect(source).toContain('triggerData');
     expect(findTriggerDataReads(source)).toEqual([]);
   });
 
