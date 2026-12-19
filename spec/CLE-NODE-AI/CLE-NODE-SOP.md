@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "1c1266c8e2e1d5d0add9b053cb3a24d2e633c979985d147f5a88bd395a331c1d"
-read_as: "approved_fallback"
-task: "CLE-T-GXGSNX"
+content_hash: "1fb35de9ddd1b9f2e7153c3535012dfa5ebf9c3dcb00d4bbddafa7f8306d2ebf"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "0504a7f58d0a99a6f13d61f026bd82ba6dd58d10e1b5cd8d6c87e97040062ab6"
-etag: "sha256-1d45bf13c52f40c6e355b9e879548022bda53b921c8a3e1c74e0b49497b363f1"
+mirror_sha256: "da256e224b95d14bf42e2ffb8200c82841f181b6b2a5bc5bcacec86b81cfaddb"
+etag: "sha256-bafd7397eedef64d90fbfbb6c1c696068152db0f5821054c41f9b044eef6376d"
 ---
 > 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지(서버 대기 · 외부 경로 합치기 · 편집기 · 웹채팅 · 채팅 채널) 구현)
 
@@ -118,7 +118,7 @@ flowchart TD
 | `limit` | 한도 도달 | Limit reached |
 
 - 출력에는 코드를 그대로 싣는다. 워크플로우는 Switch 노드로 `output.result.handoff.reason` 을 나눠 받는다.
-- 최대 턴과 세션 LLM 호출 한도에 닿은 것은 처리 넘김이 아니라 `max_turns` 포트다. 턴당 한도(`limit`)와 대화 전체 한도(`max_turns`)를 나눈다.
+- 최대 턴과 세션 LLM 호출 한도에 닿은 것은 처리 넘김이 아니라 `max_turns` 포트다. 턴당 한도(`limit`)와 대화 전체 한도(`max_turns`)를 나눈다. 다만 처리 넘김 · 모두 끝남 · `user_ended` 가 정해진 턴은 응답 작성에서 한도에 닿아도 정해진 포트로 나간다([응답 작성에서 LLM 호출 한도에 닿은 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
 
 ## 요구사항
 
@@ -195,7 +195,7 @@ flowchart TD
 
 ## 미결 사항
 
-- **서브 워크플로우 안의 노드**: 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)에서 정한다. 정하기 전까지는 동기 호출이어도 엔진이 principal 을 넘기지 않고 검증된 고객이 없는 것으로 본다.
+- **서브 워크플로우 안의 노드**: 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)에서 정한다.
 - **편집기 시험 실행의 고객**: 수동 실행에는 `identity` 가 없어 소유자 확인이 필요한 도구를 시험할 수 없다. 방법은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 - **대화 도중 바뀐 승인 버전의 연결**: 새 승인 버전이 연결이 없는 서비스 유형을 쓰면 1단계는 그 턴을 `SOP_CONNECTION_MISSING` 으로 끝낸다. 절차집 승인 검증에서 이런 노드를 미리 알릴지 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)과 정한다.
 - **확인 카드와 선택지**: 버튼을 보낼 수 없는 채널, 채팅 채널의 수정 응답, 위젯 안의 말투 섞임은 [확인 카드와 선택지 「미결 사항」](CLE-NODE-SOP-CARD.md#미결-사항)에 있다.
