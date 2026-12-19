@@ -70,9 +70,9 @@ function setup(): {
 const failure = (fn: () => unknown): SopFixtureFailure => {
   try {
     fn();
-  } catch (error) {
-    expect(error).toBeInstanceOf(SopFixtureFailure);
-    return error as SopFixtureFailure;
+  } catch (err) {
+    expect(err).toBeInstanceOf(SopFixtureFailure);
+    return err as SopFixtureFailure;
   }
   throw new Error('실패가 던져지지 않았다');
 };
