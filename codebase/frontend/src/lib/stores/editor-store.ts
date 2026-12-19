@@ -1365,13 +1365,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return true;
     } catch (error) {
       console.error("Save failed:", error);
+      // 저장되지 않았으니 변경 사항 표시를 되돌린다. 저장하는 사이에 다른 워크플로우를 열었으면 그쪽을 건드리지 않는다.
+      // 알림이 던져도 표시는 남도록 알림보다 먼저 되돌린다(저장 중 편집이 이미 true 로 만들었어도 무해하다).
+      if (get().workflowId === workflowId) set({ isDirty: true });
       // 헤더 Save · Ctrl+S · 실행 직전 저장이 모두 이 액션을 거치므로 알림도 여기서 한 번만 낸다(REQ-EDITOR-060 ~ 062).
+      // 다른 워크플로우를 열었어도 알림은 낸다. 닫기 버튼으로 닫을 수 있고, 안 내면 실패가 콘솔에만 남는다.
       notifySaveFailure(error, sent, (nodeId) => {
         if (get().workflowId === workflowId) focusCanvasNode(nodeId);
       });
-      // Snapshot was not persisted — restore the dirty flag so the user keeps
-      // the unsaved-changes signal (harmless if an in-flight edit already set it).
-      set({ isDirty: true });
       return false;
     } finally {
       set({ isSaving: false });

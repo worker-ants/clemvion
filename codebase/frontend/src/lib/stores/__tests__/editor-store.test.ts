@@ -1011,6 +1011,33 @@ describe("useEditorStore", () => {
       expect(focusNode).not.toHaveBeenCalled();
     });
 
+    it("저장하는 사이 다른 워크플로우를 열었으면 알림은 띄우되 새 워크플로우를 변경됨으로 만들지 않는다", async () => {
+      let reject: (error: unknown) => void = () => {};
+      saveCanvasMock.mockReturnValue(
+        new Promise((_, rej) => {
+          reject = rej;
+        }) as never,
+      );
+      const saving = useEditorStore.getState().saveWorkflow();
+      useEditorStore.setState({ workflowId: "wf-2", isDirty: false });
+      reject(rejectedNode(1));
+      await saving;
+
+      expect(useEditorStore.getState().isDirty).toBe(false);
+      expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("알림이 던져도 변경됨 표시는 남고 저장 중 표시는 풀린다", async () => {
+      saveCanvasMock.mockRejectedValue(rejectedNode(1));
+      toastErrorMock.mockImplementation(() => {
+        throw new Error("toast boom");
+      });
+      await useEditorStore.getState().saveWorkflow().catch(() => {});
+
+      expect(useEditorStore.getState().isDirty).toBe(true);
+      expect(useEditorStore.getState().isSaving).toBe(false);
+    });
+
     it("저장이 성공하면 앞에 띄운 알림을 닫는다", async () => {
       saveCanvasMock.mockResolvedValue(undefined as never);
       await useEditorStore.getState().saveWorkflow();
