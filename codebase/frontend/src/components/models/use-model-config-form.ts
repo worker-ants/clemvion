@@ -6,9 +6,14 @@ import {
   modelConfigsApi,
   type ModelConfigData,
   type ModelConfigKind,
+  type ModelConfigUsage,
 } from "@/lib/api/model-configs";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n";
+import {
+  detectEmbeddingConfigChange,
+  type EmbeddingConfigChange,
+} from "./model-config-usage-impact";
 import { validateModelConfigForm } from "./validate-model-config-form";
 
 export const DEFAULT_TEMPERATURE = 0.7;
@@ -23,6 +28,15 @@ export interface ModelConfigUpdatePayload {
   apiKey?: string;
   defaultParams?: { temperature: number; max_tokens: number };
   dimension?: number;
+}
+
+/** 절차집이 쓰는 임베딩 설정이라 사용자의 확인을 기다리는 저장. */
+export interface PendingConfigUpdate {
+  id: string;
+  data: ModelConfigUpdatePayload;
+  change: Exclude<EmbeddingConfigChange, "delete">;
+  /** 이 설정을 쓰는 절차집. null 이면 목록을 받지 못한 것이다. */
+  usages: ModelConfigUsage[] | null;
 }
 
 /** Public return type of useModelConfigForm. */
@@ -65,8 +79,14 @@ export interface UseModelConfigFormReturn {
   openFor: (config: import("@/lib/api/model-configs").ModelConfigData | null) => void;
   /** Validate and submit (create or update). */
   handleSave: () => void;
-  /** True while a mutation is in-flight. */
+  /** True while a mutation or the procedure book lookup before saving is in-flight. */
   isPending: boolean;
+  /** 확인 창에서 답을 기다리는 저장. 없으면 null 이다. */
+  pendingUpdate: PendingConfigUpdate | null;
+  /** 확인 창에서 확인했을 때 잡아 둔 값을 저장한다. */
+  confirmPendingUpdate: () => void;
+  /** 저장 전 조회와 확인을 그만둔다. 늦게 온 조회 결과도 버린다. 입력한 값은 그대로 둔다. */
+  discardPendingUpdate: () => void;
 }
 
 interface UseModelConfigFormArgs {
@@ -161,6 +181,45 @@ export function useModelConfigForm({
     onError: () => toast.error(t("models.providerUpdateFailed")),
   });
 
+  const [pendingUpdate, setPendingUpdate] =
+    useState<PendingConfigUpdate | null>(null);
+
+  // 저장을 눌렀을 때만 조회하므로 query 가 아니라 mutation 으로 부른다.
+  const usageCheck = useMutation({
+    mutationFn: (id: string) => modelConfigsApi.usages(id),
+  });
+
+  /**
+   * 절차집이 쓰는 설정이면 확인 창을 띄우고 아니면 바로 저장한다. 목록을 받지 못해도 저장을 막지 않고 확인 창에서
+   * 그 사실을 알린다. 근거: NERV `CLE-AI-MODELS` REQ-MODELS-039.
+   */
+  function updateAfterUsageCheck(
+    update: Omit<PendingConfigUpdate, "usages">,
+  ) {
+    usageCheck.mutate(update.id, {
+      onSuccess: (usages) => {
+        if (usages.length > 0) {
+          setPendingUpdate({ ...update, usages });
+        } else {
+          updateMutation.mutate({ id: update.id, data: update.data });
+        }
+      },
+      onError: () => setPendingUpdate({ ...update, usages: null }),
+    });
+  }
+
+  function confirmPendingUpdate() {
+    if (!pendingUpdate) return;
+    updateMutation.mutate({ id: pendingUpdate.id, data: pendingUpdate.data });
+    setPendingUpdate(null);
+  }
+
+  function discardPendingUpdate() {
+    // reset 하면 진행 중이던 조회의 콜백이 불리지 않는다.
+    usageCheck.reset();
+    setPendingUpdate(null);
+  }
+
   /** config 로 폼을 채운다 (null = 신규 빈 폼). */
   function openFor(config: ModelConfigData | null) {
     setProvider(config?.provider ?? "");
@@ -201,13 +260,24 @@ export function useModelConfigForm({
         payload.dimension = parseInt(dimension) || undefined;
       }
       if (apiKey.trim()) payload.apiKey = apiKey;
-      updateMutation.mutate({ id: editId, data: payload });
+      const change =
+        editConfig?.kind === "embedding"
+          ? detectEmbeddingConfigChange(editConfig, payload)
+          : null;
+      if (change) {
+        updateAfterUsageCheck({ id: editId, data: payload, change });
+      } else {
+        updateMutation.mutate({ id: editId, data: payload });
+      }
     } else {
       createMutation.mutate();
     }
   }
 
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const isPending =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    usageCheck.isPending;
 
   return {
     editId,
@@ -235,5 +305,8 @@ export function useModelConfigForm({
     openFor,
     handleSave,
     isPending,
+    pendingUpdate,
+    confirmPendingUpdate,
+    discardPendingUpdate,
   };
 }

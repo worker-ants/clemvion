@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -13,6 +14,8 @@ interface ConfirmModalProps {
   onCancel: () => void;
   pending?: boolean;
   destructive?: boolean;
+  /** 메시지와 버튼 사이에 보일 안내. 아래 여백은 안내 쪽에서 준다. */
+  children?: ReactNode;
 }
 
 // 단순 확인/취소 다이얼로그. 폼 입력이 들어가는 모달은 본 컴포넌트 대신 별도로 둔다.
@@ -26,6 +29,7 @@ export function ConfirmModal({
   onCancel,
   pending,
   destructive,
+  children,
 }: ConfirmModalProps) {
   if (!open) return null;
   return (
@@ -35,6 +39,7 @@ export function ConfirmModal({
         <p className="mb-4 text-sm text-[hsl(var(--muted-foreground))]">
           {message}
         </p>
+        {children}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onCancel}>
             {cancelLabel}

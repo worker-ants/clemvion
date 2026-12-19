@@ -33,7 +33,7 @@ export function ModelConfigManager({ kind }: { kind: ModelConfigKind }) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editConfig, setEditConfig] = useState<ModelConfigData | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ModelConfigData | null>(null);
 
   // rerank 는 연결 테스트 미제공.
   const showTest = kind !== "rerank";
@@ -133,10 +133,10 @@ export function ModelConfigManager({ kind }: { kind: ModelConfigKind }) {
       />
 
       <ModelConfigDeleteDialog
-        open={deleteTarget !== null}
+        target={deleteTarget}
         pending={deleteMutation.isPending}
         onConfirm={() => {
-          if (deleteTarget) deleteMutation.mutate(deleteTarget);
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
         onCancel={() => setDeleteTarget(null)}
       />
@@ -246,7 +246,7 @@ export function ModelConfigManager({ kind }: { kind: ModelConfigKind }) {
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-[hsl(var(--destructive))]"
-                            onClick={() => setDeleteTarget(config.id)}
+                            onClick={() => setDeleteTarget(config)}
                             aria-label={t("common.delete")}
                           >
                             <Trash2 className="h-3 w-3" aria-hidden="true" />

@@ -6,6 +6,8 @@ import { Node } from '../../nodes/entities/node.entity';
 import { User } from '../../users/entities/user.entity';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
+import { ModelConfigUsagesController } from './model-config-usages.controller';
+import { ModelConfigUsagesService } from './model-config-usages.service';
 import { ProcedureBookApprovalService } from './procedure-book-approval.service';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookPortFactory } from './procedure-book-port';
@@ -23,11 +25,16 @@ import { ProcedureBooksService } from './procedure-books.service';
     ModelConfigModule,
     LlmModule,
   ],
-  controllers: [ProcedureBooksController, ProcedureBookTemplatesController],
+  controllers: [
+    ProcedureBooksController,
+    ProcedureBookTemplatesController,
+    ModelConfigUsagesController,
+  ],
   providers: [
     ProcedureBooksService,
     ProcedureBookVersionsService,
     ProcedureBookUsageQuery,
+    ModelConfigUsagesService,
     ProcedureBookChecker,
     ProcedureBookApprovalService,
     ProcedureBookPortFactory,
