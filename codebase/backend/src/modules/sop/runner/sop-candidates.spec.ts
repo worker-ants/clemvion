@@ -15,6 +15,7 @@ import {
 import {
   collectCandidates,
   cosine,
+  hasComparableVectors,
   narrowBySimilarity,
   procedureAccess,
   proceduresReachableFromConcept,
@@ -170,6 +171,28 @@ describe('narrowBySimilarity', () => {
 
   it('영벡터의 유사도는 0 이다', () => {
     expect(cosine([0, 0], [1, 0])).toBe(0);
+  });
+});
+
+describe('hasComparableVectors', () => {
+  const vectors = { a: [0, 1], b: [1, 0], c: [1, 0, 0] };
+
+  it('저장된 벡터가 모두 질의와 같은 길이일 때만 참이다', () => {
+    expect(hasComparableVectors(['a', 'b'], vectors, [1, 0])).toBe(true);
+    expect(hasComparableVectors(['a', 'b'], vectors, [1, 0, 0])).toBe(false);
+    expect(hasComparableVectors(['a', 'b'], vectors, [1])).toBe(false);
+  });
+
+  it('길이가 섞였으면 거짓이고 추릴 후보가 아닌 벡터는 보지 않는다', () => {
+    expect(hasComparableVectors(['a', 'c'], vectors, [1, 0])).toBe(false);
+    expect(hasComparableVectors(['c'], vectors, [1, 0, 0])).toBe(true);
+  });
+
+  it('벡터가 없는 후보는 건너뛰고 하나도 없으면 거짓이다', () => {
+    expect(hasComparableVectors(['a', 'none'], vectors, [1, 0])).toBe(true);
+    expect(hasComparableVectors(['none'], vectors, [1, 0])).toBe(false);
+    // 상속 속성은 저장된 벡터가 아니다.
+    expect(hasComparableVectors(['toString'], vectors, [1, 0])).toBe(false);
   });
 });
 

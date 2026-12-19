@@ -20,6 +20,7 @@ import {
 import { ModelCombobox } from "@/components/llm-config/model-combobox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useT } from "@/lib/i18n";
+import { ModelConfigSaveConfirmDialog } from "./model-config-save-confirm-dialog";
 import { useModelConfigForm } from "./use-model-config-form";
 import { needsBaseUrl } from "./validate-model-config-form";
 import { PROVIDERS_BY_KIND } from "./provider-registry";
@@ -56,6 +57,12 @@ export function ModelConfigFormDialog({
     // openFor 는 stable closure 가 아니므로 deps 에서 제외 — open/editConfig 전이로만 시드.
   }, [open, editConfig]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  function handleOpenChange(next: boolean) {
+    // 닫은 뒤에 절차집 조회가 끝나 저장되거나 확인 창이 뜨지 않게 한다.
+    if (!next) form.discardPendingUpdate();
+    onOpenChange(next);
+  }
+
   const showParams = kind === "chat";
   const showDimension = kind === "embedding";
   // 차원은 연결 테스트(probe embed)로 자동 감지·저장된다. 저장된 설정에 차원이
@@ -75,7 +82,7 @@ export function ModelConfigFormDialog({
   const providers = PROVIDERS_BY_KIND[kind];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -215,7 +222,7 @@ export function ModelConfigFormDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>
             {t("common.cancel")}
           </Button>
           <Button
@@ -226,6 +233,11 @@ export function ModelConfigFormDialog({
             {form.editId ? t("models.updateBtn") : t("common.create")}
           </Button>
         </DialogFooter>
+        <ModelConfigSaveConfirmDialog
+          pendingUpdate={form.pendingUpdate}
+          onConfirm={form.confirmPendingUpdate}
+          onCancel={form.discardPendingUpdate}
+        />
       </DialogContent>
     </Dialog>
   );
