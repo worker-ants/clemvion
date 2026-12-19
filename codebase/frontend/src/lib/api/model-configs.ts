@@ -64,6 +64,13 @@ export interface ModelConfigData {
   updatedAt: string;
 }
 
+/** 최신 승인 버전이 이 설정으로 임베딩한 SOP 절차집 하나. */
+export interface ModelConfigUsage {
+  procedureBookId: string;
+  procedureBookName: string;
+  version: number;
+}
+
 export interface ModelInfo {
   id: string;
   name: string;
@@ -118,6 +125,12 @@ export const modelConfigsApi = {
   async getById(id: string) {
     const { data } = await apiClient.get(`/model-configs/${id}`);
     return data;
+  },
+
+  /** 이 설정을 쓰는 SOP 절차집. 임베딩이 아닌 설정이면 늘 빈 목록이다. */
+  async usages(id: string): Promise<ModelConfigUsage[]> {
+    const response = await apiClient.get(`/model-configs/${id}/usages`);
+    return unwrap<{ items: ModelConfigUsage[] }>(response).items;
   },
 
   async create(payload: CreateModelConfigPayload) {

@@ -150,6 +150,28 @@ describe("modelConfigsApi.listModels(id)", () => {
   });
 });
 
+describe("modelConfigsApi.usages(id)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("calls GET /model-configs/:id/usages and returns the items", async () => {
+    const items = [
+      { procedureBookId: "book-1", procedureBookName: "Refunds", version: 3 },
+    ];
+    getMock.mockResolvedValue(fakeAxios({ data: { items } }));
+
+    await expect(modelConfigsApi.usages("cfg-1")).resolves.toEqual(items);
+    expect(getMock).toHaveBeenCalledWith("/model-configs/cfg-1/usages");
+  });
+
+  it("propagates errors so callers can tell a failure from an empty list", async () => {
+    getMock.mockRejectedValue(new Error("network error"));
+
+    await expect(modelConfigsApi.usages("cfg-1")).rejects.toThrow(
+      "network error",
+    );
+  });
+});
+
 describe("modelConfigsApi.previewModels", () => {
   beforeEach(() => vi.clearAllMocks());
 
