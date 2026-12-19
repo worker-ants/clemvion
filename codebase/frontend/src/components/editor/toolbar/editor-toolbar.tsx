@@ -395,7 +395,11 @@ export function EditorToolbar() {
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3">
+      {/* data-editor-toolbar: globals.css 가 토스트를 이 헤더 아래로 내릴 때 쓴다. */}
+      <div
+        data-editor-toolbar
+        className="flex h-12 shrink-0 items-center border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3"
+      >
         {/* Left section: back + breadcrumb */}
         <div className="flex items-center gap-1.5">
           <Link href={buildWorkspaceHref(slug, "/workflows")}>

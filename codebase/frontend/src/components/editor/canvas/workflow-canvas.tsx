@@ -68,6 +68,7 @@ import { useEdgeHighlighting } from "./use-edge-highlighting";
 import { useEdgeReconnect } from "./use-edge-reconnect";
 import { useEdgeExecutionState } from "./use-edge-execution-state";
 import { useEdgeHoverPreview } from "./use-edge-hover-preview";
+import { useCanvasNodeFocus } from "./use-canvas-node-focus";
 import {
   EdgeDataPreviewTooltip,
   EdgeDataModal,
@@ -699,6 +700,9 @@ export function WorkflowCanvas() {
     registerPaletteCanvasBridge(handleAddNodeAtCenter);
     return () => registerPaletteCanvasBridge(null);
   }, [handleAddNodeAtCenter]);
+
+  // 저장 실패 토스트의 「노드 보기」가 이 캔버스를 옮길 수 있게 한다.
+  useCanvasNodeFocus(reactFlowInstance);
 
   const closeAllMenus = useCallback(() => {
     setNodeContextMenu(null);
