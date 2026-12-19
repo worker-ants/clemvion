@@ -10,7 +10,8 @@ import type {
   SopExtractRequest,
   SopJudgeRequest,
 } from './sop-runner.ports';
-import type { SopRunnerState, SopTurnInput } from './sop-runner.types';
+import type { SopCase, SopRunnerState, SopTurnInput } from './sop-runner.types';
+import type { SopTurnRuntime } from './sop-turn-runtime';
 import {
   fakePorts,
   type FakePorts,
@@ -24,6 +25,7 @@ import {
   enumValueOf,
   namedRow,
   namedToolValue,
+  namedValue,
   nameOfValue,
 } from './sop-value-names';
 
@@ -107,6 +109,58 @@ describe('도구 결과의 값 이름', () => {
     const row = { no: 'A100', status: 'T' };
     expect(namedRow(tool, row)).toEqual({ no: 'A100', status: '배송 완료' });
     expect(row).toEqual({ no: 'A100', status: 'T' });
+  });
+});
+
+describe('출력 매핑으로 저장한 값의 이름', () => {
+  const toolWith = (label: string): ProcedureBookTool =>
+    ({
+      output: { out: { kind: 'string', labels: { A: label } } },
+    }) as unknown as ProcedureBookTool;
+  const tools: Record<string, ProcedureBookTool> = {
+    write: toolWith('쓰기 도구'),
+    check: toolWith('확인 조회'),
+    other: toolWith('다른 도구'),
+  };
+  const procedures: Record<string, unknown> = {
+    cancel: {
+      outputs: { x: 'out' },
+      action: {
+        toolId: 'write',
+        outcomeCheck: { toolId: 'check', outputs: { x: 'out' } },
+      },
+    },
+    redo: { outputs: { x: 'out' }, action: { toolId: 'other' } },
+  };
+  const rt = {
+    book: { procedures: [] },
+    procedure: (id: string | null) => (id ? procedures[id] : undefined),
+    tool: (id: string) => tools[id],
+  } as unknown as SopTurnRuntime;
+  const record = (procedureId: string, confirmed?: boolean) => ({
+    procedureId,
+    outputNames: ['x'],
+    ...(confirmed ? { confirmedByOutcomeCheck: true } : {}),
+  });
+  const itemOf = (...actions: ReturnType<typeof record>[]): SopCase =>
+    ({ procedureId: null, actions }) as unknown as SopCase;
+
+  it('결과 확인 조회로 성공한 action 이면 그 조회 계약의 출력 이름을 쓴다', () => {
+    expect(namedValue(rt, itemOf(record('cancel', true)), 'x', 'A')).toBe(
+      '확인 조회',
+    );
+    expect(namedValue(rt, itemOf(record('cancel')), 'x', 'A')).toBe(
+      '쓰기 도구',
+    );
+  });
+
+  it('같은 이름을 두 action 이 저장했으면 나중 action 의 매핑을 쓴다', () => {
+    expect(
+      namedValue(rt, itemOf(record('cancel'), record('redo')), 'x', 'A'),
+    ).toBe('다른 도구');
+    expect(
+      namedValue(rt, itemOf(record('redo'), record('cancel')), 'x', 'A'),
+    ).toBe('쓰기 도구');
   });
 });
 
@@ -456,6 +510,104 @@ describe('runTurn — 값 이름', () => {
       value: 'A',
       source: 'user',
     });
+  });
+});
+
+/** 코드값을 눈에 띄는 글로 바꾼 절차집. 이름이 있는 자리에 코드가 새면 이 글이 보인다. */
+const CODE_REASON = {
+  kind: 'enum',
+  values: ['CODE_A', 'CODE_B', 'CODE_I'],
+  labels: { CODE_A: '고객 변심', CODE_B: '배송 지연', CODE_I: '기타' },
+};
+const CODE_STATUS = {
+  kind: 'string',
+  labels: { CODE_F: '배송 전', CODE_T: '배송 완료' },
+};
+
+function setupCodes(): Env {
+  const env = setup((input) => {
+    const tools = input.tools as Record<string, unknown>[];
+    (tools.find((tool) => tool.id === 'orders.get')!.output as object) = {
+      status: CODE_STATUS,
+    };
+    (
+      tools.find((tool) => tool.id === 'orders.cancel')!.input as {
+        reasonType: unknown;
+      }
+    ).reasonType = { kind: 'enum', values: CODE_REASON.values };
+    const cancel = (
+      input.procedures as {
+        id: string;
+        needs: Record<string, Record<string, unknown>>;
+      }[]
+    ).find((procedure) => procedure.id === 'cancel')!;
+    editProcedure(input, 'cancel', {
+      condition: { '==': [{ var: '상태' }, 'CODE_F'] },
+      needs: {
+        ...cancel.needs,
+        상태: { ...cancel.needs['상태'], type: CODE_STATUS },
+        사유구분: { ...cancel.needs['사유구분'], type: CODE_REASON },
+      },
+    });
+  });
+  env.ports.tools.handlers['orders.get'] = () => toolOk({ status: 'CODE_F' });
+  return env;
+}
+
+/**
+ * LLM 에 보낸 요청을 글로 펴 낸다. 분류 후보의 `id` 와 추출 필드의 선택지 목록은 값이 들어가는 자리라 뺀다.
+ */
+function llmRequestTexts(env: Env): string[] {
+  return env.ports.llm.calls.map((call) => {
+    const request = JSON.parse(JSON.stringify(call.request)) as {
+      candidates?: { id?: string }[];
+      fields?: { type?: { values?: unknown; labels?: unknown } }[];
+    };
+    for (const candidate of request.candidates ?? []) delete candidate.id;
+    for (const field of request.fields ?? []) {
+      delete field.type?.values;
+      delete field.type?.labels;
+    }
+    return JSON.stringify(request);
+  });
+}
+
+describe('runTurn — 코드값이 이름 자리에 새지 않는다', () => {
+  it('취소 흐름의 분류 · 의미 검증 · 작성 · 카드 · 응답 어디에도 코드가 보이지 않는다', async () => {
+    const env = setupCodes();
+    const shown: string[] = [];
+    const first = await start(env, CANCEL);
+    shown.push(JSON.stringify(first.reply));
+    const second = await turn(
+      env,
+      first.state,
+      answer(first, 'modify', { reasonType: '배송 지연' }),
+    );
+    shown.push(JSON.stringify(second.reply));
+    expect(second.state.cases[0].values['사유구분']?.value).toBe('CODE_B');
+    // 선택지에 없는 값으로 고치면 되묻는다.
+    const third = await turn(
+      env,
+      second.state,
+      answer(second, 'modify', { reasonType: '그냥' }),
+    );
+    shown.push(JSON.stringify(third.reply));
+    expect(third.outcome).toBe('asking');
+    const fourth = await turn(env, third.state, {
+      kind: 'message',
+      text: '배송이 너무 지연돼서요',
+    });
+    shown.push(JSON.stringify(fourth.reply));
+    const last = fourth.outcome === 'awaiting_confirm' ? fourth : second;
+    const done = await turn(env, last.state, answer(last, 'confirm'));
+    shown.push(JSON.stringify(done.reply));
+
+    const texts = [...llmRequestTexts(env), ...shown];
+    expect(env.ports.llm.calls.length).toBeGreaterThan(5);
+    expect(texts.filter((text) => text.includes('CODE_'))).toEqual([]);
+    expect(
+      env.ports.tools.callsTo('orders.cancel')[0].args['reasonType'].value,
+    ).toMatch(/^CODE_/);
   });
 });
 
