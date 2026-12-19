@@ -302,6 +302,10 @@ export function applyExecutionSnapshot(
           // 정확한 값으로 override 한다. submitForm dispatch 분기 (use-
           // execution-events.handleExecutionResumed) 가 이 값으로 분기.
           // SOP 확인 카드 대기도 대기 유형을 그대로 남긴다.
+          //
+          // `use-execution-events.ts` 의 같은 조건과 헬퍼로 합치지 않는다. 이 파일은 IX 레지스트리
+          // 가드(`interaction-type-exhaustiveness.test.ts` 의 REGISTRY_SITES)가 덮는 사이트인데 두 값의
+          // 리터럴이 이 조건에만 있다. 헬퍼로 옮기면 가드가 값 누락으로 본다.
           useExecutionStore.setState({
             waitingInteractionType: interactionType,
           });
