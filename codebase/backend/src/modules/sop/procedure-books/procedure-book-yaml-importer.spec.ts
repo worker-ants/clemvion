@@ -84,7 +84,10 @@ function flatMap(): { files: ProcedureBookYamlFile[]; count: number } {
   return { files: [{ name: 'book.yaml', content }], count };
 }
 
-/** 같은 키가 한 번 되풀이되는 평평한 맵. 같은 키가 있으면 yaml 의 판정을 켜고 다시 읽어서 키 수의 제곱으로 느려진다. */
+/**
+ * 같은 키가 한 번 되풀이되는 평평한 맵. 같은 키가 있으면 yaml 의 판정을 켜고 다시 읽어서 키 수의 제곱으로 느려진다.
+ * e2e 는 크기가 정해진 `procedure-book.e2e-spec.ts` 의 `slowYaml` 을 쓴다.
+ */
 function duplicateKeyMap(maxBytes: number): ProcedureBookYamlFile[] {
   const { content } = fill(
     'formatVersion: 1\nx:\n',

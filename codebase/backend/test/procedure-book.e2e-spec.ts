@@ -167,15 +167,23 @@ describe('Procedure books (e2e)', () => {
     }));
 
   /**
-   * 요청 본문 한도(1MB) 안에서 처리 시간 상한(10초)을 넘기는 YAML. 같은 키가 되풀이된 맵은 파서가 키를 하나씩
-   * 비교해서 키 수의 제곱으로 느려진다. 개발 장비에서 1MB 가 28.8초였다.
+   * `slowYaml` 의 키 수. 요청 JSON 이 990,097바이트라 본문 한도(1,048,576바이트) 안이다.
+   * 2026-12-19 에 개발 장비에서 `importProcedureBookYaml` 을 직접 불러 재니 키 2만 개가 1.8초, 4만 개가 6.6초,
+   * 11만 개가 63.2초였다. 처리 시간 상한(10초)의 여섯 배쯤이라 장비가 몇 배 빨라도 상한을 넘긴다.
+   */
+  const SLOW_KEY_COUNT = 110_000;
+
+  /**
+   * 요청 본문 한도 안에서 처리 시간 상한을 넘기는 YAML. 같은 키가 되풀이된 맵은 파서가 키를 하나씩 비교해서 키 수의
+   * 제곱으로 느려진다. 키를 많이 넣으려고 줄을 짧게 쓴다.
+   * 크기를 바꿔 쓰는 단위 테스트용 생성기는 `procedure-book-yaml-importer.spec.ts` 의 `duplicateKeyMap` 이다.
    */
   const slowYaml = (): string => {
     const keys = Array.from(
-      { length: 72_000 },
-      (_, index) => `  k${String(index).padStart(6, '0')}: 1\n`,
+      { length: SLOW_KEY_COUNT },
+      (_, index) => ` k${index.toString(36).padStart(4, '0')}:\n`,
     );
-    return `formatVersion: 1\nx:\n${keys.join('')}  k000000: 2\n`;
+    return `formatVersion: 1\nx:\n${keys.join('')} k0000:\n`;
   };
 
   /** 내보내기 응답 본문을 문자열로 받는다. application/yaml 은 supertest 가 기본으로 문자열로 읽지 않는다. */
@@ -1341,7 +1349,12 @@ describe('Procedure books (e2e)', () => {
       ]);
       if (!answered) firstWaiting = probe;
     }
-    if (firstWaiting === null) throw new Error('slow import ended too early');
+    if (firstWaiting === null) {
+      throw new Error(
+        `느린 가져오기가 먼저 끝나 대기열을 확인하지 못했다(응답: ${answerOf(await slow)}). ` +
+          '장비가 빨라 10초 안에 끝났으면 SLOW_KEY_COUNT 를 늘린다.',
+      );
+    }
 
     // 네 건이 더 오면 세 건이 자리를 채우고 남은 한 건은 바로 거절된다.
     const rest = await Promise.all(
@@ -1359,6 +1372,7 @@ describe('Procedure books (e2e)', () => {
     const refused = rest.find((item) => item.answer.startsWith('503'));
     expect(refused?.beforeSlow).toBe(true);
 
+    // 400 PROCEDURE_BOOK_DEFINITION_INVALID 가 오면 10초 안에 다 읽은 것이다. SLOW_KEY_COUNT 를 늘린다.
     expect(answerOf(await slow)).toBe('422 PROCEDURE_BOOK_IMPORT_TIMEOUT');
     expect(await readBookRow(slowBook)).toEqual(before);
     expect([200, 409]).toContain((await firstWaiting).status);
