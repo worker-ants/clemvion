@@ -2,23 +2,23 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "9b13bb31d0f836e6bab06abe9d33ff013d1505bedf16ef719ee0c46cf72868ab"
+content_hash: "0e06561efc27fefa3e80f6ef95f93df6942c12c037625586167e4fceb1696fb9"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "1329983c09b517c2fa3cd4ef4aafedff102847389099460312e49b7263128563"
-etag: "sha256-383c0f8c05d199725350f158cfd841788b565e7bdff629e7561698daaa74dfcb"
+mirror_sha256: "269d889745626627e57f631f679bbfdd4e39538e38155cbe3ebf2e8827af21ff"
+etag: "sha256-9e41cd5172577bcd7f760d45de8a557bd4966862b156373e0c9b3dd568505015"
 ---
 ## 개요
 
-SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 `ToolPort` 를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 상위 영역은 [SOP 에이전트](CLE-SOP.md)다.
+SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 [`ToolPort`](CLE-SOP-TURN-RESIL.md#포트)를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 상위 영역은 [SOP 에이전트](CLE-SOP.md)다.
 
 이 문서는 runner 가 보는 실행기 인터페이스의 정본이다. 입력과 결과의 모양, 에러 분류 일곱 가지, 실행 순서를 이 문서와 하위 문서가 정한다. runner 가 결과에 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
 
@@ -235,7 +235,7 @@ tools:
 - REQ-SOPTOOL-024 WHEN 입력 신호가 시한으로 끊기면 THE SYSTEM SHALL 읽기 계약과 주 호출 요청을 보내기 전에 끊긴 쓰기 계약은 `unavailable` 로, 실행 층이 주 호출 요청을 보냈다고 알린(`requestSent: true`) 쓰기 계약은 `unknown_outcome` 으로 돌려준다
 - REQ-SOPTOOL-025 WHEN 입력 신호가 시한이 아닌 이유로 끊기면 THE SYSTEM SHALL 결과를 만들지 않고 취소 예외를 다시 던지며 주 호출을 시작한 쓰기의 기록은 시작됨으로 둔다
 - REQ-SOPTOOL-026 WHEN 실행 층이 통합을 받은 뒤 사전 조회 · 주 호출이 끝나면 THE SYSTEM SHALL 실행 층이 호출마다 그 노드 실행으로 귀속한 활동 로그를 남기게 하고 시한으로 끊긴 호출은 요청을 보냈을 때만 남기며 모의 응답으로 대신한 호출과 시한이 아닌 중단으로 끊긴 호출에는 남기지 않는다
-- REQ-SOPTOOL-027 WHEN 계약에 `requiredRoles` 가 있으면 THE SYSTEM SHALL principal 의 역할과 하나라도 겹칠 때만 부르고 겹치지 않으면 외부 호출 없이 `auth`(`SOP_TOOL_ROLE_DENIED`)를 돌려주며 1단계 범위의 principal 에는 `customer` 역할 하나만 붙인다
+- REQ-SOPTOOL-027 WHEN 계약에 `requiredRoles` 가 있으면 THE SYSTEM SHALL principal 의 역할과 하나라도 겹칠 때만 부르고 겹치지 않으면 외부 호출 없이 `auth`(`SOP_TOOL_ROLE_DENIED`)를 돌려주며 1단계 범위의 운영 실행기는 principal 에 `customer` 역할 하나만 붙인다
 - REQ-SOPTOOL-028 WHEN `access: owner` 계약이나 `$principal.userId` 를 쓰는 바인딩을 principal 없이 부르면 THE SYSTEM SHALL 외부 호출 없이 `not_found` 를 돌려준다
 - REQ-SOPTOOL-029 WHEN 바인딩에 `owner.check` 가 있으면 THE SYSTEM SHALL 주 계약의 입력 매핑 전에 그 조회 계약을 같은 principal · 연결 · dry-run 여부 · 신호로 부르고 조회가 성공하지 않으면 주 호출을 보내지 않고 조회 결과의 분류를 돌려준다
 - REQ-SOPTOOL-030 WHEN `owner.path` 값을 principal 과 견주면 THE SYSTEM SHALL 문자열은 그대로, 안전 범위의 정수는 10진 문자열로 바꿔 회원 ID 와 정확히 같을 때만 맞다고 보고 그 밖의 값은 불일치로 본다

@@ -54,7 +54,8 @@ const CHOICE = {
 function renderPrompts(
   overrides: Partial<React.ComponentProps<typeof SopPendingPrompts>> = {},
 ) {
-  const onRespond = vi.fn();
+  // 부모처럼 보냈으면 `true` 를 돌려준다.
+  const onRespond = vi.fn(() => true);
   const onChoose = vi.fn(() => true);
   const utils = render(
     <SopPendingPrompts
@@ -157,6 +158,34 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
       "수정",
     );
     // 보낸 뒤에는 수정 칸을 닫는다.
+    expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
+  });
+
+  it("보내지 못하면(false) 수정 칸과 고치던 글을 남기고, 다시 눌러 보낼 수 있다", () => {
+    const onRespond = vi.fn(() => false);
+    renderPrompts({ onRespond });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "배송 지연" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
+
+    expect(onRespond).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox", { name: "취소 사유" })).toHaveValue("배송 지연");
+
+    onRespond.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
+    expect(onRespond).toHaveBeenCalledTimes(2);
+    expect(onRespond).toHaveBeenLastCalledWith(
+      {
+        decision: "modify",
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 2,
+        changes: { reason: "배송 지연" },
+      },
+      "수정",
+    );
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
   });
 
@@ -382,7 +411,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
       <SopPendingPrompts
         conversationConfig={{ pendingConfirmations: [{ ...CARD, version: 3 }] }}
         isDisabled={false}
-        onRespond={vi.fn()}
+        onRespond={vi.fn(() => true)}
         onChoose={vi.fn(() => true)}
       />,
     );
@@ -391,7 +420,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
   });
 
   it("수정 중에 AI 응답을 기다리게 되면 변경 내용 보내기를 잠근다", () => {
-    const onRespond = vi.fn();
+    const onRespond = vi.fn(() => true);
     const props = {
       conversationConfig: { pendingConfirmations: [CARD] },
       onRespond,
