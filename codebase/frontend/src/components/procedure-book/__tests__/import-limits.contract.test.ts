@@ -27,9 +27,16 @@ function backendLimit(source: string, name: string): number {
   return Number(match[1].replaceAll("_", ""));
 }
 
-/** `pattern` 의 첫 묶음이 잡은 숫자를 겹치지 않게 모은다. 문구가 바뀌어 하나도 찾지 못하면 빈 목록이라 비교에서 실패한다. */
-function numbersIn(text: string, pattern: RegExp): number[] {
-  return [...new Set([...text.matchAll(pattern)].map((match) => Number(match[1])))];
+/**
+ * `pattern` 의 첫 묶음이 잡은 숫자를 겹치지 않게 모은다. 하나도 찾지 못하면 값이 다른 것이 아니라 문구가 바뀐 것이라
+ * 패턴을 고치라고 알리며 실패한다. `where` 는 그 문구가 있는 곳이다.
+ */
+function numbersIn(where: string, text: string, pattern: RegExp): number[] {
+  const numbers = [...text.matchAll(pattern)].map((match) => Number(match[1]));
+  if (numbers.length === 0) {
+    throw new Error(`${where} 에서 ${pattern} 에 맞는 문구를 찾지 못했다. 문구가 바뀌었으면 이 테스트의 패턴을 고친다`);
+  }
+  return [...new Set(numbers)];
 }
 
 const readGuide = (file: string) => fs.readFileSync(path.join(GUIDE_DIR, file), "utf8");
@@ -48,8 +55,8 @@ describe("절차집 가져오기 한도 백엔드 정의 대조", () => {
   });
 
   it("시간 초과 안내 문구의 초가 같다", () => {
-    expect(numbersIn(ko.files.timedOut, /(\d+)초/g)).toEqual([limitSeconds]);
-    expect(numbersIn(en.files.timedOut, /(\d+) seconds/g)).toEqual([limitSeconds]);
+    expect(numbersIn("ko 사전 files.timedOut", ko.files.timedOut, /(\d+)초/g)).toEqual([limitSeconds]);
+    expect(numbersIn("en 사전 files.timedOut", en.files.timedOut, /(\d+) seconds/g)).toEqual([limitSeconds]);
   });
 
   it.each([
@@ -58,7 +65,7 @@ describe("절차집 가져오기 한도 백엔드 정의 대조", () => {
   ])("가이드 %s 의 파일 수와 초가 같다", (file, filesPattern, secondsPattern) => {
     const guide = readGuide(file);
 
-    expect(numbersIn(guide, filesPattern)).toEqual([maxFiles]);
-    expect(numbersIn(guide, secondsPattern)).toEqual([limitSeconds]);
+    expect(numbersIn(file, guide, filesPattern)).toEqual([maxFiles]);
+    expect(numbersIn(file, guide, secondsPattern)).toEqual([limitSeconds]);
   });
 });

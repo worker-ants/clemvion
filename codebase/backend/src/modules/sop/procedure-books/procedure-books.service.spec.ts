@@ -817,6 +817,18 @@ describe('ProcedureBooksService', () => {
       expect(yamlImporter.import).toHaveBeenCalledWith([duplicateGuideFile]);
     });
 
+    it('가져오기가 실패하면 그 에러를 그대로 던지고 저장하지 않는다', async () => {
+      const failure = new Error('procedure book import worker exited');
+      yamlImporter.import.mockRejectedValueOnce(failure);
+
+      const error = await service
+        .create(WS, USER, { name: 'CS', files: [duplicateGuideFile] })
+        .catch((err: unknown) => err);
+
+      expect(error).toBe(failure);
+      expect(bookRepo.save).not.toHaveBeenCalled();
+    });
+
     it('템플릿이나 빈 정의로 만들면 가져오기를 부르지 않는다', async () => {
       await service.create(WS, USER, { name: 'CS' });
 

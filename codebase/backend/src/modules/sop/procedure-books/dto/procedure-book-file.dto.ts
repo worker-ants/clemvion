@@ -29,7 +29,8 @@ export class ProcedureBookFileDto {
 }
 
 /**
- * `files` 속성에 거는 검증 묶음. 배열이고 1~20개이며 항목마다 `ProcedureBookFileDto` 다.
+ * `files` 속성에 거는 검증 묶음. 배열이고 1개부터 `PROCEDURE_BOOK_IMPORT_MAX_FILES` 개까지이며 항목마다
+ * `ProcedureBookFileDto` 다.
  * 만들기와 가져오기가 같은 모양을 받는다.
  *
  * 개수가 틀려도 class-validator 는 항목을 모두 검사한다. 작은 파일 2만 개면 그 검사에 수십 ms 가 들어서

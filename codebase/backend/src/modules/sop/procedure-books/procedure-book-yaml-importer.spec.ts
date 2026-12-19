@@ -4,7 +4,10 @@ import {
   type ProcedureBookImportResult,
   type ProcedureBookYamlFile,
 } from '../book/procedure-book-yaml';
-import { PROCEDURE_BOOK_IMPORT_MAX_WAITING } from './procedure-book-import-limits';
+import {
+  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+  PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
+} from './procedure-book-import-limits';
 import {
   ProcedureBookYamlImportFailedError,
   ProcedureBookYamlImportQueueFullError,
@@ -437,6 +440,11 @@ describe('ProcedureBookYamlImporter — 워커가 죽을 때', () => {
 });
 
 describe('ProcedureBookYamlImporter — 시간 상한과 대기열', () => {
+  it('한 건은 10초까지 처리하고 4건까지 기다린다 (REQ-SOPBOOK-048 · 049)', () => {
+    expect(PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS).toBe(10_000);
+    expect(PROCEDURE_BOOK_IMPORT_MAX_WAITING).toBe(4);
+  });
+
   it('끝나지 않는 가져오기는 시간 상한에서 거절하고 기다리던 가져오기는 새 워커가 온 순서대로 처리한다', async () => {
     const importer = new FirstWorkerReplacedImporter(
       ENDLESS_WORKER,
