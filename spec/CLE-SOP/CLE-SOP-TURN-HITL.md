@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "c7f74cb1a044cf3d50df5af1c2d5efd00223d505ac51b51a98984b33a87cf7bc"
+content_hash: "00bf25a56c58896c722df4f1eb0cb6ecf3a1cbc461c2977124a5bf2ed1e77900"
 read_as: "approved_fallback"
-task: "CLE-T-VYFGJ1"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "7e1785111101a8c4ec8e8843f80ee69c99d3f807bc1c15671972e00ecd2ede16"
-etag: "sha256-eb1c1bd4bf5dcb537aea3e15362f9237d4d4c61fc33c02108e4cb5055fef45d6"
+mirror_sha256: "703ecb31bb8668303801b46c2ddddc9d2ee9f1069a028330a2d3117ac8df11f9"
+etag: "sha256-9c827a39359f9dfa2664c246a67c200c0de5e9d9672af4dbece6c68ffec297da"
 ---
 ## 개요
 
@@ -203,8 +203,12 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | `cases` | 세션의 모든 요청 건. 상태 · 절차 · 실행한 action · 값과 출처 |
 | `values` | 넘김을 일으킨 요청 건의 수집한 값과 출처 |
 | `pendingAction` | 보류한 action. `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었을 때만 있다 |
-| `detail` | 사유를 만든 사실. 도구 실패면 실행기 결과의 `errorClass` 와 `code`. 그 밖에 닿은 한도 이름, 거절한 절차와 판정 값 등 |
+| `detail` | 사유를 만든 사실. 도구 실패면 실행기 결과의 `errorClass` 와 `code`. 절차나 action 때문에 넘겼으면 그 절차 ID 인 `procedureId`. 그 밖에 닿은 한도 이름, 판정 값 등 |
 
+- `detail.procedureId` 가 가리키는 절차는 넘김을 만든 일에 따라 다르다.
+  - 역할이나 조건 때문에 거절했는데 내놓을 다른 절차가 없으면 거절한 절차다. action 직전에 다시 판정해 거절한 때도 같다. 그때 거절한 절차는 요청 건의 현재 절차다.
+  - 승인이 필요하거나 action 입력을 만들지 못했거나 action 의 도구 호출이 실패했으면 그 action 의 절차다.
+  - 값 획득 조회의 실패, 되묻기, 한도, 고객 요청으로 넘기면 싣지 않는다.
 - 한 요청 건이 넘기면 그 턴의 진행을 멈춘다. 처음 생긴 사유 하나를 쓴다. 진행을 멈추므로 다른 사유는 생기지 않는다.
 - 진행 중인 다른 요청 건은 `handed_off` 로 끝내고 `idle` 요청 건은 `done` 으로 끝낸다. 이미 끝난 요청 건은 그대로 둔다.
 - 다른 요청 건에 남은 확인 카드의 보류 action 은 `cases` 의 그 요청 건에 함께 실린다. `pendingAction` 은 넘김을 일으킨 요청 건의 것 하나다.

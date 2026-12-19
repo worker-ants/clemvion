@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "715dc254bd8ae23050a87f475f2d723e9d0cecdcff507b69c1a9f8b061101d84"
+content_hash: "15f743b13d1fc5747a3ce61da201c896fa3e28d0e0e23acb0c442e8deb3d68b6"
 read_as: "approved_fallback"
-task: "CLE-T-CMBNHW"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "0226770e2c7acd51b9834696a9ea2c41d940ce0bff84841b60b43c039a2494e4"
-etag: "sha256-64516f6b641290646788555fada7d5221e24f265161a1dff7ec037abe3addeb5"
+mirror_sha256: "5b8adf772fc1b50f897d6a5627389ce6d2418e452b1e2bf795b5b4e4d2a82aa6"
+etag: "sha256-61f422c0fb7469688d2deb393aa50c7cd8e5334ae0d518719a09a30f60254bfe"
 ---
 ## 개요
 
@@ -112,7 +112,7 @@ etag: "sha256-64516f6b641290646788555fada7d5221e24f265161a1dff7ec037abe3addeb5"
 | 계층 | 누가 | 무엇을 |
 | --- | --- | --- |
 | 스키마 | 코드 | 필요 값 규격의 형식. 선언한 필드의 유무와 형식만 느슨하게 본다. 선언 밖 필드는 받는다. null 은 위반이 아니라 찾지 못한 것이다 |
-| 규칙 | 코드 | 절차의 구조 조건 · 역할 · 값 범위. 절차에 들어갈 때 역할을 보고 action 직전에 조건을 다시 판정한다 |
+| 규칙 | 코드 | 절차의 구조 조건 · [역할](CLE-SOP-TOOL-OWNER.md#역할) · 값 범위. 역할과 조건은 절차에 들어갈 때 보고 action 직전에 다시 판정한다 |
 | 의미 | LLM 판정 | AI 가 만든 값이 고객의 말과 맞는지 |
 
 자동화 수준이 검증의 깊이를 정한다. 수준을 정하는 규칙은 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)에 있다.

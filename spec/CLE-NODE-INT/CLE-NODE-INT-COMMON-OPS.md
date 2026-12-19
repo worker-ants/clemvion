@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "2cfdc12dca673c85e79d54127c51beb84fe53c99ed03406c79a9e6e1fa2a4932"
+content_hash: "8718801aa2e9a7d3e9df83cac3c0c4c3da434601fd44b2ec40537697b6ee175b"
 read_as: "approved_fallback"
-task: "CLE-T-RMBVSE"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "2637cb00d0e207542b289ee41bc0311e4b44dddd2f717a7e00de152e5100dd7c"
-etag: "sha256-415eda169679a38647144b22b05ffc6a6ca7dff875fa7f833bb40d61c5051c97"
+mirror_sha256: "9d179b235ac66443dd1924d93dc33fd99d893fb0f7f5ee76eeb5f45c09b6512a"
+etag: "sha256-54f1e21fa6381bebc9ccce00ce44c058532fff161ff18d7dc1ef58cedc99441b"
 ---
-> 구현 상태: 부분 구현 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터가 있다. 6단계는 미구현)
+> 구현 상태: 구현됨 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터, 6단계 SOP 실행기 연결)
 
 ## 개요
 
@@ -105,7 +105,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ## 인터페이스
 
-위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. Nest provider 로 등록하고 노드 핸들러 의존성(`HandlerDependencies.integrationOps`)으로 브리지에 넘긴다. 노드 핸들러는 같은 클래스의 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 어느 인스턴스로 불러도 동작이 같다.
+위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. `IntegrationOpsModule` 이 Nest provider 로 한 번 등록해 내보낸다. 실행 층을 주입받는 모듈은 provider 를 따로 등록하지 않고 이 모듈을 import 한다. 지금은 실행 엔진 모듈과 SOP 도구 실행기 모듈 둘이다. 그래서 AI 에이전트 브리지와 SOP 도구 실행기가 같은 인스턴스를 쓴다. 브리지에는 노드 핸들러 의존성(`HandlerDependencies.integrationOps`)으로 넘긴다. 노드 핸들러는 같은 클래스의 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 어느 인스턴스로 불러도 동작이 같다.
 
 ```ts
 type OpTarget =
@@ -270,6 +270,7 @@ flowchart LR
 
 - `codebase/backend/src/nodes/integration/ops-pin/` (1단계 고정 테스트와 공용 입력)
 - `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider, 4단계 HTTP 전송 경로 `http-operation.ts` · `http-credentials.ts` · `http-redirect.ts`, 5단계 `describe` 의 `responseFields`)
+- `codebase/backend/src/nodes/integration/_ops/integration-ops.module.ts` (실행 층 provider 를 등록하고 내보내는 `IntegrationOpsModule`)
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (4단계 HTTP Request 노드의 설정 해석과 출력 조립)
 - `codebase/backend/src/nodes/integration/_base/operation-node.ts` (노드 쪽 호출 순서와 출력 모양)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (3단계 브리지 쪽 호출 순서와 도구 결과 모양)
@@ -279,6 +280,7 @@ flowchart LR
 - `codebase/backend/src/nodes/integration/cafe24/metadata/response-fields.generated.ts` (5단계 생성한 응답 필드 표)
 - `codebase/backend/src/nodes/integration/cafe24/metadata/public-meta.ts` (5단계 노드 정의 API 부가 정보의 `effect` · `responseFields`)
 - `codebase/backend/src/nodes/integration/makeshop/metadata/public-meta.ts` (5단계 노드 정의 API 부가 정보의 `effect`)
+- `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` · `codebase/backend/src/modules/sop/tool/sop-tool.module.ts` (6단계 `run` 을 부르는 SOP 도구 실행기와 실행 층 모듈 import)
 
 ## Rationale
 
@@ -377,4 +379,6 @@ Cafe24 · MakeShop 은 자격 증명 완전성을 `send` 에서 보지만 HTTP �
 브리지는 노드 핸들러 의존성에서 실행 층을 받는다. 브리지를 만드는 AI 에이전트 노드는 의존성 묶음(`HandlerDependencies`)만 받고 Nest 컨테이너를 직접 보지 않는다. 실행 층을 provider 로 두면 브리지 테스트가 실행 층 대역을 넣을 수 있고 API 클라이언트 주입도 한 곳에서 한다.
 
 - 노드 핸들러는 지금처럼 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 인스턴스가 둘이어도 동작이 같고, 노드까지 바꾸면 2단계에서 고정한 노드 테스트의 조립 코드가 함께 바뀐다.
+- 2026-12-19: SOP 도구 실행기가 붙으면서 provider 등록을 `IntegrationOpsModule` 한 곳에 모았다. API 클라이언트를 잇는 코드가 한 벌로 남는다.
+- 기각한 안: 실행 층을 쓰는 모듈마다 provider 를 등록한다. 인스턴스와 클라이언트를 잇는 코드가 모듈 수만큼 생긴다.
 - 기각한 안: 브리지가 실행 층 인스턴스를 직접 만든다. 클라이언트 주입이 브리지 생성자마다 흩어지고 SOP 실행기가 붙을 때 같은 일을 또 한다.

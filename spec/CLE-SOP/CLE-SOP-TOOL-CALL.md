@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "87e04b68f35e9e9754448ccc8c263bda8483baaaf91a3ed7adfb9430739dd180"
+content_hash: "7dd8e463cb8285c3e854a4504b333e1b8f5f128e6586e067dc5a2b4845f123ba"
 read_as: "approved_fallback"
-task: "CLE-T-SBXK9T"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "b7931ee9361c3a8257d35792d5413fd4e1a15069cd8fc137177d3ff8b41609e1"
-etag: "sha256-3d4e71d025572a4b2bb83e16a62743836e767284aebcedf5e5b887d738e6f59e"
+mirror_sha256: "eacde1a77ca4134bdd5020b319e0c2caa3c49e9b1db24188a91f1de423cd9b8b"
+etag: "sha256-d76547048784e40de14a4606e3f8fc2b0c21f3cfc39bbdfc4f9bef8da2de0387"
 ---
 ## 개요
 
@@ -263,6 +263,9 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - `codebase/backend/src/modules/sop/tool/sop-tool-ledger.ts` (실행 키 확인 · 시작 기록 · 끝맺기, 대상 잠금과 잠금 대기 상한)
 - `codebase/backend/src/modules/sop/tool/sop-tool.config.ts` (잠금 시간 `SOP_TOOL_TARGET_LOCK_MS` 와 도구 호출 시한 최댓값 검사)
 - `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (5단계 실행 층 호출, 호출 기록 결과를 결과 코드로 바꾸기)
+- `codebase/backend/src/modules/sop/tool/sop-tool-run.ts` (호출 하나의 외부 호출 기록과 결과 재료 `ToolRun`, 시한과 중단을 가르는 `checkSignal`)
+- `codebase/backend/src/modules/sop/tool/binding-adapter.ts` (실행 층에 넘길 값을 서비스마다 만드는 어댑터의 모양 `BindingAdapter` · `ResolvedBinding`)
+- `codebase/backend/src/modules/sop/tool/binding-adapters.ts` (서비스마다 어댑터를 고르는 `createBindingResolver`)
 - `codebase/backend/test/sop-tool-executor.e2e-spec.ts` (실행 키 · 대상 잠금 · 같은 대상에 동시에 닿은 두 호출)
 
 ## Rationale
