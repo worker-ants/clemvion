@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "799902a1d386c036338de42102ded0f15745e90f35e545c85221794f83a46d66"
-read_as: "approved_fallback"
-task: "CLE-T-5HQCNT"
+content_hash: "e6e502d290ab0651a8eee38c50b61a0217bdf732c0831e369ef515d91e1a8767"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "c9276ff9d3215cb8e86c35bd9cd0bc7ec9e3ad141d0179af740412ca43a52b83"
-etag: "sha256-f22e986affbe4fd198643e18f533e4312bbfe6eeb0d851703084545162a04ad6"
+mirror_sha256: "40e4db78e6ba7c22ac6735bcaeda5a2bdade6adfa2a405714f325111e6badb41"
+etag: "sha256-fff88f9f2e608ce56df111892e0904e50e06cb4729a571ed35db87501f4cbb3c"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-f22e986affbe4fd198643e18f533e4312bbfe6eeb0d851703084545162a04ad6"
 |------|-----------|-------------|
 | 조건 도구 | `cond_` + 정제한 조건 id (예: `cond_def9012_3456_...`) | "조건" 절 |
 | 지식 저장소 도구 | `kb_` + 정제한 지식 저장소 id | [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) |
-| MCP 도구 | `mcp_<sid>__<toolName>`. `<sid>` 는 통합 UUID 를 정제한 8자. 메타도구는 `mcp_<sid>__list_resources`·`__read_resource`·`__list_prompts`·`__get_prompt` | [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md) |
+| MCP 도구 | `mcp_<sid>__<toolName>`. `<sid>` 는 통합 UUID 앞자리를 정제한 값이고 길이는 [도구 이름 규칙](../CLE-INT/CLE-INT-MCP-TOOLS.md#도구-이름-규칙)이 정한다. 메타도구는 `mcp_<sid>__list_resources`·`__read_resource`·`__list_prompts`·`__get_prompt` | [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md) |
 | 표시 도구 | `render_` + Presentation type(`render_table`·`render_chart`·`render_carousel`·`render_template`·`render_form`) | "표시 도구" 절 |
 
 - 정제는 UUID 의 `-` 같은 영숫자가 아닌 문자를 `_` 로 바꿔 LLM API 호환을 보장한다.
@@ -84,10 +84,10 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 
 **저장 시점 경고**: `mcpServers`·`presentationTools` 로 다시 만든 추정치가 예산을 넘으면 그래프 경고(rule id `ai_agent:tool-payload-budget`, 기본 severity `warning`)로 알린다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
 
-- 경고는 `GET /workflows/:id/graph-warnings`(`getGraphWarnings`)가 결과 배열에 덧붙인다. 캔버스 저장 응답의 `graphWarnings` 에는 싣지 않는다([평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)).
+- 경고는 `GET /workflows/:id/graph-warnings`(`getGraphWarnings`)가 결과 배열에 덧붙인다. 캔버스 저장 · 버전 복원 응답의 `graphWarnings` 에는 싣지 않는다([평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)).
 - 저장(`POST /workflows/:id/save`)은 기본이면 통과하고, strict 옵션이면 hard 초과를 `GRAPH_VALIDATION_FAILED`(400)로 막는다.
-- 연결된 cafe24·makeshop 정적 카탈로그와 표시 도구만 센다. 외부 MCP 와 연결되지 않은 통합은 실시간 연결 없이 재현할 수 없어 건너뛴다. 개인 통합은 실행 시점과 같은 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과한 것만 센다(`WorkflowsService.loadIntegrationsForBudget`). 실행이 건너뛸 서버를 예산에 넣지 않으려는 것이다.
-- 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`WorkflowsService`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 실질 안전망은 실행 시점 실패와 저장 가드다.
+- 연결된 cafe24·makeshop 정적 카탈로그와 표시 도구만 센다. 외부 MCP 와 연결되지 않은 통합은 실시간 연결 없이 재현할 수 없어 건너뛴다. 개인 통합은 실행 시점과 같은 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과한 것만 센다(`AiAgentToolBudgetWarningEvaluator`). 실행이 건너뛸 서버를 예산에 넣지 않으려는 것이다.
+- 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`AiAgentToolBudgetWarningEvaluator`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 실질 안전망은 실행 시점 실패와 저장 가드다.
 
 ## 조건
 
