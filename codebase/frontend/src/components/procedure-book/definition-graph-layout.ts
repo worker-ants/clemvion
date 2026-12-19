@@ -13,7 +13,7 @@ const COLUMN_GAP = 64;
 const ROW_GAP = 20;
 const LANE_GAP = 112;
 
-export interface Point {
+export interface GraphPoint {
   x: number;
   y: number;
 }
@@ -93,12 +93,12 @@ function instanceOrder(graph: DefinitionGraph, classes: GraphNode[]): GraphNode[
     .map(({ node }) => node);
 }
 
-function stack(nodes: GraphNode[], x: number, out: Map<string, Point>) {
+function stack(nodes: GraphNode[], x: number, out: Map<string, GraphPoint>) {
   nodes.forEach((node, row) => out.set(node.key, { x, y: row * (GRAPH_NODE_HEIGHT + ROW_GAP) }));
 }
 
-export function layoutGraph(graph: DefinitionGraph): Map<string, Point> {
-  const out = new Map<string, Point>();
+export function layoutGraph(graph: DefinitionGraph): Map<string, GraphPoint> {
+  const out = new Map<string, GraphPoint>();
   let x = 0;
   const lane = (nodes: GraphNode[]) => {
     if (nodes.length === 0) return;

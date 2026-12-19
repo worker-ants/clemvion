@@ -13,6 +13,7 @@ import type {
 import { collectionItems } from "./definition-edit";
 import {
   classSummary,
+  itemOf,
   procedureSummary,
   referringFields,
   type DefinitionGraph,
@@ -55,13 +56,6 @@ const OWNER_KIND: Record<GraphEdgeOwner["collection"], "procedure" | "class" | "
   classes: "class",
   edges: "edge",
 };
-
-function itemAt(definition: Definition, node: GraphNode): Record<string, unknown> {
-  if (node.kind === "missing") return {};
-  const collection = node.kind === "class" ? "classes" : node.kind === "instance" ? "instances" : "procedures";
-  const item = collectionItems(definition, collection)[node.index];
-  return isRecord(item) ? item : {};
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -211,7 +205,7 @@ function NodeForm({
 }) {
   const procedureCandidates = useProcedureCandidates(definition);
   const ontologyCandidates = useOntologyCandidates(definition);
-  const item = itemAt(definition, node);
+  const item = itemOf(definition, node);
   if (!actions) {
     return (
       <dl className="space-y-0.5">

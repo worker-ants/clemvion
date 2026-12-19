@@ -123,6 +123,18 @@ async function clickEdge(page: Page, key: string) {
   await page.mouse.click(point.x, point.y);
 }
 
+/** 노드를 세로로 끌어 옮긴다. */
+async function dragNode(page: Page, key: string, dy: number) {
+  const box = await graphNode(page, key).boundingBox();
+  if (!box) throw new Error("node not on screen");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + dy, { steps: 12 });
+  await page.mouse.up();
+}
+
 /** 노드의 시작 연결점에서 다른 노드의 몸통까지 끌어 놓는다. */
 async function dragConnect(page: Page, from: string, to: string) {
   const handle = graphNode(page, from).locator(".react-flow__handle.source");
@@ -175,6 +187,13 @@ test.describe("절차집 그래프 탭", () => {
     const state: State = { revision: 1, definition: graphDefinition(), patchBodies: [] };
     await openGraph(page, state);
 
+    // 물려받은 간선은 지울 수 없고 목록을 적은 조상을 안내한다. 자동 배치에서는 refund · exchange · base 가 한 줄이라
+    // refund → exchange 가 refund → base(상속)와 겹친다. exchange 를 위로 끌어 두 선을 떼어 놓고 누른다.
+    await dragNode(page, "procedure:2", -180);
+    await clickEdge(page, "inherited:1:0");
+    await expect(panel(page)).toContainText("base 에게 물려받은 다음 절차예요");
+    await expect(panel(page).getByRole("button", { name: "간선 지우기" })).toHaveCount(0);
+
     // cancel 의 연결점을 base 몸통에 놓으면 간선 종류를 고르는 메뉴가 열린다.
     await dragConnect(page, "procedure:3", "procedure:0");
     const menu = page.getByTestId("graph-connect-menu");
@@ -184,19 +203,21 @@ test.describe("절차집 그래프 탭", () => {
     await expect(menu).toBeHidden();
     await expect(graphEdge(page, "next:3:0")).toHaveCount(1);
 
+    // 이미 이어진 쌍을 다시 끌면 그 종류는 고를 수 없고 다른 종류는 고를 수 있다.
+    await dragConnect(page, "procedure:3", "procedure:0");
+    const existing = menu.getByRole("menuitem", { name: /^다음 절차/ });
+    await expect(existing).toBeDisabled();
+    await expect(existing).toContainText("이미 있어요");
+    await expect(menu.getByRole("menuitem", { name: /^상속/ })).toBeEnabled();
+    await menu.getByRole("button", { name: "취소" }).click();
+    await expect(menu).toBeHidden();
+
     // exchange → lost 간선을 고르고 지우면 없는 항목 노드도 사라진다.
     await clickEdge(page, "next:2:0");
     await expect(panel(page)).toContainText("next[0]");
     await panel(page).getByRole("button", { name: "간선 지우기" }).click();
     await expect(graphEdge(page, "next:2:0")).toHaveCount(0);
     await expect(graphNode(page, "missing:lost")).toHaveCount(0);
-
-    // 물려받은 간선은 지울 수 없고 목록을 적은 조상을 안내한다. 이 간선은 방금 이은 cancel → base 와
-    // 가운데 점이 겹칠 수 있어 좌표 대신 간선 요소에 클릭 이벤트를 보낸다(의도적인 hit-test 우회).
-    // 실제 클릭 경로는 유닛 테스트가 아니라 위 `clickEdge` 가 확인한다.
-    await graphEdge(page, "inherited:1:0").dispatchEvent("click");
-    await expect(panel(page)).toContainText("base 에게 물려받은 다음 절차예요");
-    await expect(panel(page).getByRole("button", { name: "간선 지우기" })).toHaveCount(0);
 
     await page.getByTestId("procedure-book-save").click();
     await expect(page.getByTestId("procedure-book-unsaved")).toBeHidden();

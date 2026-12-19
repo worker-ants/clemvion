@@ -289,6 +289,25 @@ describe("그래프 탭 — 고르기와 옆 패널 · 중심 보기(REQ-SOPBOOK
     fireEvent.change(view, { target: { value: "all" } });
     expect(flowProps!.nodes.length).toBeGreaterThan(1);
   });
+
+  it("보기나 단계를 바꾸고 「다시 배치」를 누르면 화면에 맞춘다", () => {
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+      run(0);
+      return 0;
+    });
+    renderTab();
+    clickNode("procedure:1");
+    flow.fitView.mockClear();
+    fireEvent.change(screen.getByRole("combobox", { name: "보기" }), { target: { value: "center" } });
+    expect(flow.fitView).toHaveBeenCalledTimes(1);
+    const shown = flowProps!.nodes.length;
+    fireEvent.change(screen.getByRole("combobox", { name: "단계 수" }), { target: { value: "2" } });
+    expect(flow.fitView).toHaveBeenCalledTimes(2);
+    expect(flowProps!.nodes.length).toBeGreaterThan(shown);
+    fireEvent.click(screen.getByRole("button", { name: "다시 배치" }));
+    expect(flow.fitView).toHaveBeenCalledTimes(3);
+    frame.mockRestore();
+  });
 });
 
 describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)", () => {
@@ -376,6 +395,17 @@ describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)",
     expect(procedures().map((p) => p.id)).toEqual(["start", "refund", "exchange"]);
     // 남은 extends: base 는 없는 항목으로 그린다.
     expect(node("missing:base")).toBeTruthy();
+  });
+
+  it("Delete 키로 없는 항목이나 물려받은 간선은 지우지 못한다", () => {
+    renderTab();
+    clickNode("missing:lost");
+    fireEvent.keyDown(screen.getByTestId("flow"), { key: "Delete" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId("edge-inherited:2:0"));
+    fireEvent.keyDown(screen.getByTestId("flow"), { key: "Delete" });
+    expect(current).toBe(definition);
+    expect(screen.getByTestId("edge-inherited:2:0").dataset.selected).toBe("true");
   });
 
   it("옆 패널의 입력 칸에서 누른 Delete 는 노드를 지우지 않는다", () => {
