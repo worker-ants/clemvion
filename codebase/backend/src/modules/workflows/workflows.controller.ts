@@ -131,7 +131,7 @@ export class WorkflowsController {
   @ApiOperation({
     summary: '워크플로우 graph-level warnings 평가',
     description:
-      'NodeComponentMetadata 의 graphWarningRules (cross-node) 를 워크플로우 nodes/edges 전체에 대해 평가해 위반 목록을 반환합니다. severity `error` 가 하나라도 있으면 frontend canvas 가 저장 버튼을 disable 하고, `warning` 은 노란 배지로 표시합니다.',
+      'NodeComponentMetadata 의 graphWarningRules (cross-node) 를 워크플로우 nodes/edges 전체에 대해 평가해 위반 목록을 반환합니다. severity `error` 가 하나라도 있으면 frontend canvas 가 저장 버튼을 disable 하고, `warning` 은 노란 배지로 표시합니다. 백엔드 전용 규칙(AI 에이전트 도구 예산, SOP 에이전트)의 결과도 함께 싣습니다.',
   })
   @ApiParam({ name: 'id', description: '워크플로우 UUID', format: 'uuid' })
   @ApiResponse({
@@ -148,8 +148,7 @@ export class WorkflowsController {
   ) {
     // SUMMARY#1/2 — Repository 직접 접근 제거. 서비스 메서드로 위임해 레이어 책임 분리.
     await this.workflowsService.findById(id, workspaceId);
-    // workspaceId 는 AI Agent 도구 payload 예산 경고(backend-only)가 통합을
-    // 테넌트 경계 안에서 조회하는 데 필요하다 (cross-node-warning-rules §5).
+    // workspaceId 는 백엔드 전용 규칙의 평가기가 테넌트 경계 안에서 조회하는 데 필요하다(CLE-WF-WARN).
     return this.workflowsService.getGraphWarnings(id, workspaceId);
   }
 
@@ -461,7 +460,7 @@ export class WorkflowsController {
   @ApiOperation({
     summary: '캔버스 저장',
     description:
-      '캔버스의 노드/엣지 전체 상태를 서버와 동기화합니다. 제출되지 않은 노드는 삭제되고 엣지는 전부 교체되며, Manual Trigger는 정확히 하나 존재해야 합니다.',
+      '캔버스의 노드/엣지 전체 상태를 서버와 동기화합니다. 제출되지 않은 노드는 삭제되고 엣지는 전부 교체되며, Manual Trigger는 정확히 하나 존재해야 합니다. 저장한 뒤 판정한 백엔드 전용 그래프 경고(SOP 에이전트 규칙)를 `data.graphWarnings` 로 알리며, 이 경고는 저장을 막지 않습니다.',
   })
   @ApiParam({ name: 'id', description: '워크플로우 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(CanvasSaveResultDto, {
@@ -490,7 +489,7 @@ export class WorkflowsController {
   @ApiOperation({
     summary: '워크플로우 버전 복원',
     description:
-      '지정한 버전의 스냅샷으로 현재 워크플로우를 덮어쓰고 새 버전으로 기록합니다. 쓸 수 없는 통합 참조는 비우고 `data.clearedIntegrationRefs` 로 알립니다.',
+      '지정한 버전의 스냅샷으로 현재 워크플로우를 덮어쓰고 새 버전으로 기록합니다. 쓸 수 없는 통합 참조는 비우고 `data.clearedIntegrationRefs` 로 알립니다. 복원한 뒤 판정한 백엔드 전용 그래프 경고(SOP 에이전트 규칙)를 `data.graphWarnings` 로 알리며, 이 경고는 복원을 막지 않습니다.',
   })
   @ApiParam({ name: 'id', description: '워크플로우 UUID', format: 'uuid' })
   @ApiParam({ name: 'versionId', description: '버전 UUID', format: 'uuid' })

@@ -18,7 +18,7 @@ import { IntegrationDto } from '../src/modules/integrations/dto/responses/integr
  *
  * 단위/통합 테스트(tool-payload-save-warning.spec.ts, workflows.service.spec.ts)는
  * integration repository 를 mock 하므로 실제 DB 조회·credentials 복호화·Nest DI
- * 배선(Integration repo → WorkflowsModule)을 실행하지 못한다. 본 e2e 가 그 책임을
+ * 배선(WorkflowsModule 의 평가기 등록부)을 실행하지 못한다. 본 e2e 가 그 책임을
  * 진다. SoT: spec/4-nodes/3-ai/1-ai-agent.md §4.2·§10, cross-node-warning-rules §5·§8.
  *
  * 결정성: makeshop 정적 카탈로그(163 operation)는 기본 개수 상한(128, 별도 컨테이너

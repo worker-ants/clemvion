@@ -21,6 +21,7 @@ import {
 } from './integrations-test-hooks.controller';
 import { IntegrationsService } from './integrations.service';
 import { MemberPersonalIntegrationsPurgerService } from './member-personal-integrations-purger.service';
+import { IntegrationGrantedScopesQuery } from './integration-granted-scopes.query';
 import { IntegrationOAuthService } from './integration-oauth.service';
 import { PendingInstallWriter } from './pending-install-writer';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
@@ -71,6 +72,7 @@ import { CAFE24_REFRESH_QUEUE } from './cafe24-token-refresh.constants';
     IntegrationActionRequiredNotifier,
     Cafe24InstallNonceCache,
     Cafe24InstallRateLimitService,
+    IntegrationGrantedScopesQuery,
     // 멤버가 나가거나 제거될 때 그 사람의 개인 통합을 지운다(REQ-INTMGMT-065). **토큰 별칭**은 워크스페이스 서비스가
     // 모듈 import 없이 `ModuleRef.get(TOKEN, { strict: false })` 로 찾는 입구다. 이 모듈이 WorkspacesModule 을 import
     // 하므로 반대로 import 하면 순환이 닫힌다(`member-personal-integrations.port.ts`).
@@ -84,6 +86,7 @@ import { CAFE24_REFRESH_QUEUE } from './cafe24-token-refresh.constants';
     IntegrationsService,
     IntegrationActionRequiredNotifier,
     Cafe24InstallNonceCache,
+    IntegrationGrantedScopesQuery,
   ],
 })
 export class IntegrationsModule {}
