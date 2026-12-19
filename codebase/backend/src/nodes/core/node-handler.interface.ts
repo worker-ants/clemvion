@@ -144,8 +144,8 @@ export interface ExecutionContext {
    * 소스 (spec/5-system/5-expression-language.md §4.5). `rehydrateContext`(신규+resume
    * 공통 진입점)가 durable 한 `Execution.inputData`(`__triggerSource='webhook'`)에서 1회
    * 추출해 주입한다 — 재수화 후에도 `{}` 로 비지 않도록 in-memory 가 아니라 inputData 파생.
-   * expression resolver 전용 파생 소스이며 (핸들러는 소비하지 않는다), `buildExpressionContext`
-   * 가 `$trigger.{body,headers,query,method}` 로 노출한다 (headers 값은 주입 시점 마스킹).
+   * 엔진만 쓰는 파생 소스다. `buildExpressionContext` 가 `$trigger.{body,headers,query,method,identity}` 로
+   * 노출하고(headers 값은 주입 시점 마스킹), SOP 에이전트 노드의 고객 식별도 이 값에서 읽는다.
    * manual/schedule/background 등 transport 가 없는 경로는 미설정 → `$trigger = {}`.
    *
    * 직접 읽지 않는다. 엔진 쪽 코드는 `triggerDataOf` 로 읽고, 노드 핸들러는 `visibleTriggerIdentityOf` 만 쓴다.
