@@ -9,6 +9,7 @@ import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ModelConfigUsagesController } from './model-config-usages.controller';
 import { ModelConfigUsagesService } from './model-config-usages.service';
 import { ProcedureBookApprovalService } from './procedure-book-approval.service';
+import { ProcedureBookApprovedFactsQuery } from './procedure-book-approved-facts.query';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookPortFactory } from './procedure-book-port';
 import { ProcedureBookTemplatesController } from './procedure-book-templates.controller';
@@ -39,7 +40,12 @@ import { ProcedureBooksService } from './procedure-books.service';
     ProcedureBookApprovalService,
     ProcedureBookPortFactory,
     ProcedureBookYamlImporter,
+    ProcedureBookApprovedFactsQuery,
   ],
-  exports: [ProcedureBooksService, ProcedureBookPortFactory],
+  exports: [
+    ProcedureBooksService,
+    ProcedureBookPortFactory,
+    ProcedureBookApprovedFactsQuery,
+  ],
 })
 export class ProcedureBooksModule {}
