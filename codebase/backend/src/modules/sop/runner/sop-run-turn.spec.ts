@@ -1301,7 +1301,7 @@ describe('runTurn — 확인 카드', () => {
     const second = await turn(
       env,
       first.state,
-      confirm(first, 'modify', { 주소: '부산' }),
+      confirm(first, 'modify', { address: '부산' }),
     );
     expect(second.outcome).toBe('awaiting_confirm');
     expect(second.reply.cards[0]).toMatchObject({
@@ -1334,7 +1334,7 @@ describe('runTurn — 확인 카드', () => {
       const second = await turn(
         env,
         state,
-        confirm(first, 'modify', { 주문번호: 'A999', 주소: '부산' }),
+        confirm(first, 'modify', { orderNo: 'A999', address: '부산' }),
       );
 
       expect(second.state.cases[0].values['주문번호']).toEqual({
@@ -2801,7 +2801,7 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
     const second = await turn(
       env,
       first.state,
-      confirm(first, 'modify', { 주소: '부산' }),
+      confirm(first, 'modify', { address: '부산' }),
     );
 
     expect(eventsOf(second, 'turn_start')[0].data.input).toEqual({
@@ -2810,7 +2810,7 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
       actionId: first.reply.cards[0].actionId,
       version: first.reply.cards[0].version,
       decision: 'modify',
-      changes: { 주소: '부산' },
+      changes: { address: '부산' },
     });
   });
 

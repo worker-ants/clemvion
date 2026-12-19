@@ -2,19 +2,19 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "e1e6e6c09920fc7cdd8c4a46d26e9ca87de4f9f1900abbea880380bd973b14e1"
-read_as: "approved_fallback"
-task: "CLE-T-HXRXZH"
+content_hash: "ecf34409d4bdef13f2fdc34e263e60d054607b39714699abb5d68c4554db2d13"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "b7fc23cb9e75213213a7f21a0fc257008c8baaace1f9132cc10488673eb67b9f"
-etag: "sha256-addba928d83f8565641b29fcaaffd76f65265b5c6b4ae53c0a8bcf431eec5b56"
+mirror_sha256: "b0c0f5a04c1f0c4b87155cb8c59ad6f7bdb81f3b80a8614081d4cdccfe897caf"
+etag: "sha256-5a9ebabee0ad50fe0fda60af27baefa134e1d8a8a1cd06cd3455b78ad2abb8b5"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,7 +22,7 @@ etag: "sha256-addba928d83f8565641b29fcaaffd76f65265b5c6b4ae53c0a8bcf431eec5b56"
 
 노드 경고 규칙(`warningRules`)은 노드 하나의 설정만 평가하는 mini-DSL 이다(예: `branchCount < 2 || branchCount > 16`). 문법 정의는 `@workflow/node-summary` 패키지에 있다. 이 방식으로는 부모와 자식을 함께 봐야 하는 조건을 표현할 수 없다. 예를 들어 바깥 Parallel 의 `maxConcurrency` 와 안쪽 Parallel 의 `maxConcurrency` 를 곱한 값, 바깥 Parallel 병렬 분기 본문 안에 또 Parallel 이 있는지 같은 조건이다.
 
-이 규약은 그래프 전체를 함수 인자로 받아 평가하는 그래프 경고 규칙(`graphWarningRules`) 메커니즘을 정한다. Parallel 후속 작업의 결정 D(동시성 상한 조정의 캔버스 사전 경고), 결정 E(중첩 깊이 검사의 3중 가드: 저장 거부, 캔버스 사전 경고, 실행 시 거부), 결정 I(인프라를 별도 계획으로 분리)의 기준이다.
+이 규약은 그래프 전체를 함수 인자로 받아 평가하는 그래프 경고 규칙(`graphWarningRules`) 메커니즘을 정한다. Parallel 노드의 동시성 상한 조정 경고와 중첩 깊이 검사의 3중 가드(저장 거부, 캔버스 사전 경고, 실행 시 거부)가 이 규약을 따른다.
 
 범위 밖:
 
@@ -38,10 +38,10 @@ etag: "sha256-addba928d83f8565641b29fcaaffd76f65265b5c6b4ae53c0a8bcf431eec5b56"
 3. 패키지는 TypeORM 이나 앱에 기대지 않는 순수 형태(`GraphRuleNode`, `GraphRuleEdge`)로 정의한다. 백엔드는 얇은 어댑터로 엔티티를 이 형태로 바꾸고, 프론트엔드는 store·캔버스의 노드와 연결선을 같은 형태로 바꿔 같은 함수를 실행한다.
 4. 결과의 `message` 는 영문이 기준이자 대체 문구다. 노드 레이블이나 수치처럼 동적인 값은 `params` 로 분리해 내보낸다. 새 그래프 경고 규칙을 추가할 때는 `params` 노출과 한국어 템플릿(`GRAPH_WARNING_KO`) 매핑을 같은 PR 에서 한다.
 5. 특정 노드 유형에 속한 규칙은 `NodeComponentMetadata.graphWarningRules` 에 두고 패키지의 `GRAPH_WARNING_RULES_BY_TYPE` 맵에 올린다.
-6. 특정 노드 유형에 속하지 않고 그래프 전체를 한 번 돌아 평가하는 그래프 수준 규칙은 독립 함수 `(GraphRuleGraph) => GraphWarningRuleResult[]` 로 내보낸다. 호출하는 쪽이 유형별 결과 배열과 펼쳐 합쳐 같은 `GraphWarningRuleResult[]` 로 내보낸다. 이 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖에 있으므로 다국어 가드(P3-C-1)가 그 `ruleId` 를 따로 열거해 매핑을 강제한다.
+6. 특정 노드 유형에 속하지 않고 그래프 전체를 한 번 돌아 평가하는 그래프 수준 규칙은 독립 함수 `(GraphRuleGraph) => GraphWarningRuleResult[]` 로 내보낸다. 호출하는 쪽이 유형별 결과 배열에 이어 붙여 같은 `GraphWarningRuleResult[]` 로 만든다. 이 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖에 있으므로 다국어 매핑 자동 검사가 그 `ruleId` 를 따로 열거해 매핑을 강제한다.
 7. 그래프 경고 규칙 중 심각도 `error` 규칙은 저장 요청을 거부하고 캔버스에서 저장 버튼을 막는다. `warning` 규칙은 저장을 통과시키고 캔버스에 노란 배지만 붙인다([심각도 정책](#심각도-정책)). 백엔드 전용 규칙의 표시는 [평가 시점과 3중 가드](#평가-시점과-3중-가드)의 예외를 따른다. 노드 경고 규칙의 `blocking` · `advisory` 는 [노드 경고 규칙의 심각도](#노드-경고-규칙의-심각도) 가 정한다.
 8. 그래프 경고 규칙 중 심각도 `error` 규칙이 지키는 불변식은 저장 요청, 프론트엔드 캔버스, 실행 세 시점에서 모두 지킨다([평가 시점과 3중 가드](#평가-시점과-3중-가드)).
-9. 평가에 비동기 외부 조회가 필요한 규칙은 공유 패키지에 넣지 않고 백엔드 전용 규칙으로 둔다. 이때 캔버스 사전 평가는 생략하고 저장 요청 가드와 강한 실행 시 가드를 반드시 함께 둔다.
+9. 평가에 비동기 외부 조회가 필요한 규칙은 공유 패키지에 넣지 않고 백엔드 전용 규칙으로 둔다. 이때 캔버스 사전 평가는 생략하고 강한 실행 시 가드를 반드시 둔다. 심각도가 `error` 일 수 있는 규칙은 저장 요청 가드도 함께 둔다.
 10. 평가 유틸은 같은 그래프에 늘 같은 결과를 내는 순수 함수다. debounce 와 memoization 은 호출하는 쪽이 책임진다.
 11. 메타데이터 API 로 규칙 함수를 직렬화해 프론트엔드에서 eval 하지 않는다(보안).
 
@@ -99,7 +99,7 @@ export interface GraphWarningRuleResult {
 - 백엔드는 얇은 어댑터(`graph-warning-rule.ts`)가 TypeORM `Node`·`Edge` 엔티티를 `GraphRuleNode`·`GraphRuleEdge` 로 바꾼 뒤(`toRuleNode`, `toRuleEdge`) 패키지 유틸에 넘긴다.
 - 프론트엔드는 캔버스·store 의 노드와 연결선을 같은 순수 형태로 바꿔(`mapToRuleGraph`) 패키지 유틸을 **로컬에서 실행**한다.
 - 프론트엔드가 규칙을 노드 유형으로 찾도록 패키지가 `GRAPH_WARNING_RULES_BY_TYPE: Readonly<Record<string, readonly GraphWarningRule[]>>` 맵을 내보낸다.
-- 그래프 수준 규칙(예: 탈출 불가 순환을 찾는 `evaluateGraphCycleWarnings`, `rules/cycle.ts`)은 [규칙](#규칙) 6번대로 독립 함수로 내보낸다. 호출하는 쪽(백엔드 `getGraphWarnings`, 프론트엔드 `evaluateGraphWarningsLocal`)이 유형별 결과와 합친다. 결과 형태·심각도·번역 규약은 유형별 규칙과 같다.
+- 그래프 수준 규칙(예: 탈출 불가 순환을 찾는 `evaluateGraphCycleWarnings`, `rules/cycle.ts`)은 [규칙](#규칙) 6에 따라 독립 함수로 내보낸다. 호출하는 쪽(백엔드 `getGraphWarnings`, 프론트엔드 `evaluateGraphWarningsLocal`)이 유형별 결과와 합친다. 결과 형태·심각도·번역 규약은 유형별 규칙과 같다.
 
 ## 심각도 정책
 
@@ -140,18 +140,19 @@ flowchart LR
   X[실행] --> H[핸들러·엔진 검사]
 ```
 
-**보조 조회 API**: `GET /workflows/:id/graph-warnings`(REST, `viewer` 이상). `WorkflowsService.getGraphWarnings` 가 저장된 노드와 연결선을 불러 `evaluateGraphWarningRulesForGraph` 로 서버 기준 평가를 하고 `{ results, hasError, hasWarning }` 를 돌려준다(`workflows.controller.ts`, `workflows.service.ts`). 이 API 는 3중 가드에 들지 않는 **조회 전용 보조 API**다. 편집기는 열 때 이 API 를 한 번 부르고 그 결과에서 백엔드 전용 경고만 쓴다([편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)). 디버그 도구와 외부 클라이언트도 이 API 를 쓴다. 공유 패키지 규칙의 경고는 이 API 결과에서 쓰지 않고 가드 ②의 로컬 평가 결과로 표시한다.
+**보조 조회 API**: `GET /workflows/:id/graph-warnings`(REST, 뷰어 이상). `WorkflowsService.getGraphWarnings` 가 저장된 노드와 연결선을 불러 `evaluateGraphWarningRulesForGraph` 로 서버 기준 평가를 하고 `{ results, hasError, hasWarning }` 를 돌려준다(`workflows.controller.ts`, `workflows.service.ts`). 이 API 는 3중 가드에 들지 않는 **조회 전용 보조 API**다. 편집기는 열 때 이 API 를 한 번 부르고 그 결과에서 백엔드 전용 경고만 쓴다([편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)). 디버그 도구와 외부 클라이언트도 이 API 를 쓴다. 공유 패키지 규칙의 경고는 이 API 결과에서 쓰지 않고 가드 ②의 로컬 평가 결과로 표시한다.
 
 **예외: 백엔드 전용 비동기 규칙(가드 ② 생략)**: 평가에 **비동기 외부 조회**(예: 통합에 허용된 권한 범위, 지금의 MCP 도구 목록)가 필요한 규칙은 순수·동기이고 프론트엔드와 백엔드가 함께 쓰는 공유 패키지로 표현할 수 없다.
 
-- 이런 규칙은 공유 패키지에 넣지 않는다. 백엔드 `WorkflowsService` 가 `evaluateGraphWarnings` 결과 배열에 **덧붙이는** 백엔드 전용 평가로 둔다.
+- 이런 규칙은 공유 패키지에 넣지 않는다. 규칙 묶음마다 백엔드 전용 평가기를 만들어 `WorkflowsModule` 의 등록부(`BACKEND_GRAPH_WARNING_EVALUATORS`)에 등록한다. `WorkflowsService` 는 등록부의 평가기를 등록 순서대로 불러 결과 배열 끝에 **덧붙인다**.
+- 평가기는 저장 · 복원 응답에 실을지(`inSaveResponse`)와 저장을 막을지(`evaluateInSaveTransaction`)를 선언한다. SOP 에이전트 노드 평가기는 다른 도메인의 값을 그 도메인 모듈의 읽기 포트로 받는다.
 - 프론트엔드는 비동기 조회를 할 수 없으므로 가드 ②(캔버스 사전 평가)는 구조적으로 **생략**한다. 가드 ①(`saveCanvas`)과 노드별 **실행 시 가드 ③**(자기 노드를 실행할 때 사전 검증 에러를 던짐)이 안전망이다.
 - 심각도 `error` 규칙에도 이 예외를 적용할 수 있다. 그때는 반드시 강한 실행 시 가드 ③을 함께 둔다.
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
-- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 그래프 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 노드 경고 `sop_agent:no-procedure-book` 은 공유 패키지가 평가하는 규칙이라 이 예외에 들지 않는다.
+- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 그래프 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
 - 저장을 막지 않는 SOP 에이전트 노드 경고(`sop_agent:*`, 심각도 `warning`)는 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 싣는다. 항목 모양은 `GraphWarningRuleResult`(`ruleId` · `severity` · `nodeId` · `message` · `params?`)이고 경고가 없으면 빈 배열이다. 저장 트랜잭션이 커밋된 뒤에 평가하고 조회가 실패하면 빈 배열을 싣는다. 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)는 같은 결과를 `ai_agent:tool-payload-budget` 뒤에 덧붙인다.
 - `graphWarnings` 에는 공유 패키지 규칙 결과와 `ai_agent:tool-payload-budget` 을 싣지 않는다. 공유 패키지 규칙은 프론트엔드가 로컬로 평가하고, 도구 예산 경고는 그래프 경고 조회로만 돌려주는 지금 계약을 그대로 둔다([AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)). 편집기가 이 값을 보이는 규칙은 [편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)가 정한다. 근거는 [Rationale](#rationale) 에 있다.
-- 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 P3-C-1 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다. SOP 에이전트 노드의 네 규칙도 두 곳에 등록돼 있다.
+- 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 다국어 매핑 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다. SOP 에이전트 노드의 네 규칙도 두 곳에 등록돼 있다.
 
 ### 편집기의 백엔드 전용 경고 표시
 
@@ -184,11 +185,11 @@ flowchart LR
 
 ## 단일 기준 보장
 
-그래프 경고 규칙의 `evaluate` 는 JS 함수라서 프론트엔드와 백엔드가 같은 함수 정의를 실행해야 평가 결과가 일치한다. 그래서 **공유 패키지 `@workflow/graph-warning-rules`** 를 단일 기준으로 골랐다(옵션 A).
+그래프 경고 규칙의 `evaluate` 는 JS 함수라서 프론트엔드와 백엔드가 같은 함수 정의를 실행해야 평가 결과가 일치한다. 그래서 **공유 패키지 `@workflow/graph-warning-rules`** 를 단일 기준으로 골랐다.
 
 - 규칙 정의(타입, 평가 유틸, Parallel 규칙, `GRAPH_WARNING_RULES_BY_TYPE` 맵)가 패키지에 있다. 백엔드와 프론트엔드가 모두 `file:` 의존으로 import 하므로 어긋남이 없다.
 - 패키지는 TypeORM 과 백엔드에 기대지 않는 순수 형태(`GraphRuleNode {id,type,config,label}`, `GraphRuleEdge {source,sourceHandle,target,targetHandle}`)로 정의한다. 백엔드는 Edge 엔티티를 이 형태로 바꾸는 얇은 어댑터를, 프론트엔드는 store·캔버스의 노드와 연결선을 바꾸는 매핑을 두고 같은 함수를 실행한다.
-- 메타데이터 API 가 규칙 함수를 직렬화하고 프론트엔드에서 eval 하는 안(옵션 B)은 보안 우려로 고르지 않았다.
+- 메타데이터 API 가 규칙 함수를 직렬화하고 프론트엔드에서 eval 하는 안은 보안 우려로 고르지 않았다.
 
 ## 평가 유틸
 
@@ -208,8 +209,8 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 
 | 노드 | 규칙 id | 심각도 | 뜻 |
 | --- | --- | --- | --- |
-| Parallel | `parallel:nested-depth-exceeded` | `error` | 바깥 Parallel 의 병렬 분기 본문에 안쪽 Parallel 이 있고 그 분기 본문에 또 Parallel 이 있으면 깊이 3이라 거부한다(Parallel 후속 결정 3). Background 의 `background` 연결선 뒤 본문은 병렬 분기 본문으로 세지 않는다. 그 본문의 Parallel 은 깊이 1 부터 검사한다([Parallel 노드 — 놓인 위치와 중첩 §저장 규칙과 실행 검사의 범위](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL-NEST.md#저장-규칙과-실행-검사의-범위)). |
-| Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다(Parallel 후속 결정 3, D). 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
+| Parallel | `parallel:nested-depth-exceeded` | `error` | 바깥 Parallel 의 병렬 분기 본문에 안쪽 Parallel 이 있고 그 분기 본문에 또 Parallel 이 있으면 깊이 3이라 거부한다. Background 의 `background` 연결선 뒤 본문은 병렬 분기 본문으로 세지 않는다. 그 본문의 Parallel 은 깊이 1 부터 검사한다([Parallel 노드 — 놓인 위치와 중첩 §저장 규칙과 실행 검사의 범위](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL-NEST.md#저장-규칙과-실행-검사의-범위)). |
+| Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다. 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
 | 그래프 수준 | `graph:unescapable-cycle` | `warning` | 분기 노드 없이 탈출할 수 없는 순환(통과형 노드에서 되돌아가는 연결선)을 그 출발 노드에 경고한다. 컨테이너가 모으는 연결선(`targetHandle==='emit'`)과 컨테이너 진입 연결선(`sourceHandle==='body'`)은 예외다. 에디터는 경고만 하고 막지 않는다([연결선](CLE-WF-EDGE.md)). |
 | AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 초과분을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). `WorkflowsService` 가 `getGraphWarnings`(조회) 결과에 덧붙이고 `saveCanvas`(저장)는 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 다. |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
@@ -228,7 +229,7 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 
 이 규약의 범위 밖이다.
 
-- Loop·ForEach 의 중첩 깊이 정책: **도입하지 않기로 확정했다**(2026-07-08). 컨테이너 중첩은 허용하되 깊이 상한과 레벨별 시각 표시를 두지 않는다([워크플로우 에디터와 캔버스](CLE-WF-EDITOR.md) 의 컨테이너 중첩, Rationale R-4). 순환만 실행 때 거부한다(에러 메시지 접두 `CONTAINER_CYCLE: `).
+- Loop·ForEach 의 중첩 깊이 정책: **도입하지 않기로 확정했다**(2026-07-08). 컨테이너 중첩은 허용하되 깊이 상한과 레벨별 시각 표시를 두지 않는다([컨테이너 편집 §Rationale](CLE-WF-EDITOR-CONTAINER.md#rationale)). 순환만 실행 때 거부한다(에러 메시지 접두 `CONTAINER_CYCLE: `).
 - Map·Filter 의 부모 컨테이너 맥락 검사
 - 워크플로우 수준 그래프 검사: 순환은 `graph:unescapable-cycle` 로 **구현했다**(에디터는 경고만 하고 막지 않음). 도달할 수 없는 노드 탐지(`unreachable`)는 도입하지 않았다.
 
@@ -240,9 +241,16 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 - `codebase/backend/src/nodes/core/node-component.interface.ts`
 - `codebase/backend/src/nodes/logic/parallel/parallel.schema.ts`
 - `codebase/backend/src/modules/workflows/workflows.service.ts`
+- `codebase/backend/src/modules/workflows/workflows.module.ts` (평가기 등록부)
+- `codebase/backend/src/modules/workflows/backend-graph-warning-evaluator.ts`
+- `codebase/backend/src/modules/workflows/ai-agent-tool-budget-warning.evaluator.ts`
+- `codebase/backend/src/modules/workflows/sop-agent-graph-warning.evaluator.ts`
 - `codebase/backend/src/nodes/ai/ai-agent/tool-payload-save-warning.ts`
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts`
 - `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts`
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-approved-facts.query.ts`
+- `codebase/backend/src/modules/integrations/integration-granted-scopes.query.ts`
+- `codebase/backend/src/modules/triggers/webchat-identity-triggers.*.ts`
 - `codebase/frontend/src/components/editor/workflow-editor.tsx`
 - `codebase/frontend/src/lib/stores/editor-store.ts`
 - `codebase/frontend/src/lib/stores/backend-graph-warnings.ts`
@@ -255,11 +263,11 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 
 ### 함수형 규칙을 새로 만든 이유
 
-이 메커니즘은 Parallel 후속 작업의 결정 D 와 E 가 노드 사이 평가를 요구해서 만들었다. mini-DSL 을 넓히는 안(옵션 1) 대신 함수형 규칙(옵션 2)을 고른 근거는 다음과 같다.
+이 메커니즘은 Parallel 노드의 동시성 상한 경고와 중첩 깊이 검사에 노드 사이 평가가 필요해서 만들었다. mini-DSL 을 넓히는 안 대신 함수형 규칙을 고른 근거는 다음과 같다.
 
 - **표현력**: 부모 노드 접근자만 더하는 mini-DSL 확장으로는 순환, 형제, 깊이처럼 그래프 구조에 기대는 불변식을 표현하기 어렵다. 함수형은 그래프 전체를 자유롭게 돌 수 있다.
 - **확장성**: 앞으로 Loop·ForEach 등에 노드 사이 정책이 더해질 때마다 mini-DSL 표현력을 다시 넓혀야 하는 부담을 피한다.
-- **단일 기준 비용**: 옵션 1 도 프론트엔드와 백엔드 양쪽에 같은 평가 엔진이 필요하다(지금은 `@workflow/node-summary` 가 맡는다). 옵션 2 는 함수 정의 자체를 공유 패키지로 빼면 평가 엔진을 중복으로 만들 필요가 없다.
+- **단일 기준 비용**: mini-DSL 을 넓혀도 프론트엔드와 백엔드 양쪽에 같은 평가 엔진이 필요하다(지금은 `@workflow/node-summary` 가 맡는다). 함수형 규칙은 함수 정의 자체를 공유 패키지로 빼면 평가 엔진을 중복으로 만들 필요가 없다.
 
 노드 하나를 평가하는 mini-DSL 은 쓰임이 압도적으로 많고 표현이 간결하므로 그대로 둔다. 그래프 경고 규칙은 노드 사이 평가가 필요한 경우에만 쓴다.
 
@@ -284,6 +292,19 @@ SOP 에이전트 노드의 그래프 경고 네 종은 절차집의 최신 승�
 - 남은 한계: 커밋과 평가 사이에 다른 요청이 절차집 승인이나 연결을 바꾸면 경고가 그 변경을 놓칠 수 있다. 다음 저장이나 그래프 경고 조회가 다시 판정한다.
 
 편집기에 보이는 규칙은 아래 [편집기는 백엔드 전용 경고를 따로 두고 설정을 바꾼 노드의 경고만 숨긴다](#편집기는-백엔드-전용-경고를-따로-두고-설정을-바꾼-노드의-경고만-숨긴다)가 정한다.
+
+### 백엔드 전용 평가기는 등록부로 받고 SOP 경고의 사실은 읽기 포트로 받는다
+
+결정일: 2026-12-19
+
+처음에는 `WorkflowsService` 가 두 규칙 묶음을 직접 불렀고 SOP 에이전트 노드의 사실 조회가 절차집 · 통합 · 트리거 테이블을 직접 읽었다. 그러면 규칙 묶음이 늘 때마다 서비스가 바뀌고 다른 도메인의 테이블 구조에 묶인다.
+
+- 규칙 묶음을 더할 때 평가기와 등록 한 줄만 더한다.
+- 읽기 포트는 워크스페이스를 필수 인자로 받는다.
+- 도구 예산 평가기는 저장 트랜잭션의 커넥션으로도 읽어야 해서 통합 저장소를 직접 쓴다.
+- 트리거의 읽기 포트는 별도 모듈에 둔다.
+- 기각: `TriggersModule` 을 import 하는 안. 채팅 채널 · WebSocket 모듈을 거쳐 `WorkflowsModule` 로 돌아오는 순환이 생긴다.
+- 기각: SOP 에이전트 노드 평가기가 세 도메인의 저장소를 주입받는 안. 테이블 구조에 묶이는 문제가 남는다.
 
 ### 편집기는 백엔드 전용 경고를 따로 두고 설정을 바꾼 노드의 경고만 숨긴다
 

@@ -271,6 +271,25 @@ describe.each(CLAIMS)(
       }
     });
 
+    it('카드에는 사유 구분과 수거 방법의 이름을 보이고 보류 action 에는 Cafe24 코드를 둔다', async () => {
+      const env = setup();
+      const [, card] = await cardTurns(env, claim);
+      const named: Record<string, [code: string, name: string]> = {
+        사유구분: ['A', '고객 변심'],
+        ...(claim.procedureId === 'model.order.cancel'
+          ? {}
+          : { 수거신청: ['T', '택배 기사 방문 수거 신청'] }),
+      };
+      const pending = card.state.cases[0].pendingAction!;
+      for (const [field, [code, name]] of Object.entries(named)) {
+        expect(pending.params[field].value).toBe(code);
+        expect(card.reply.cards[0].params[field].value).toBe(name);
+        expect(card.reply.cards[0].lines).toContain(
+          `${field}: ${name} (AI 작성)`,
+        );
+      }
+    });
+
     it('글로 「네」라고 답해도 확정이 아니다. 카드를 그대로 두고 쓰지 않는다', async () => {
       const env = setup();
       const [, card] = await cardTurns(env, claim);

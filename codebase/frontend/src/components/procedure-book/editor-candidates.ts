@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { collectionItems } from "./definition-edit";
 import {
@@ -24,7 +24,8 @@ import {
  *
  * 후보는 지금 정의에서 뽑으므로 입력할 때마다 다시 계산한다. 내용이 같으면 이전과 같은 객체를 돌려준다.
  * 그래서 `React.memo` 로 감싼 카드는 후보가 실제로 바뀔 때만 다시 그린다. 안내 문서 본문을 고쳐도 절차
- * 카드는 그대로이고, 절차 표시 이름을 고치면 그 이름이 후보로 보이는 칸만 다시 그린다.
+ * 카드는 그대로이고, 절차 표시 이름을 고치면 그 이름이 후보로 보이는 칸만 다시 그린다. 이름이 보이는 후보는
+ * 입력보다 한발 늦게 바꾼다(`useNamedOptions`).
  *
  * 그래프 탭의 옆 패널처럼 같은 폼을 다른 화면에 둘 때도 이 훅으로 후보를 만든다.
  */
@@ -40,6 +41,25 @@ type Definition = ProcedureBookDefinition;
 function useSameIfEqual<T>(value: T): T {
   const key = JSON.stringify(value);
   return useMemo(() => JSON.parse(key) as T, [key]);
+}
+
+/** ID 와 순서가 같은지 본다. 같으면 두 목록은 보이는 글(`label`)만 다를 수 있다. */
+function sameOptionIds(a: IdOption[], b: IdOption[]): boolean {
+  return a.length === b.length && a.every((option, index) => option.value === b[index].value);
+}
+
+/**
+ * 표시 이름이 함께 보이는 후보(절차 · 클래스 · 인스턴스 · 안내 문서). 이름만 바뀌었으면 입력을 먼저 화면에
+ * 반영하고 후보는 뒤이은 렌더에서 바꾼다.
+ *
+ * 이름 한 글자가 바뀌면 그 이름을 후보로 보여 주는 카드를 모두 다시 그려야 한다. 입력과 같은 렌더에서 그리면
+ * 노드가 200개일 때 글자가 보이기까지 45ms 쯤 걸린다. ID 나 순서가 바뀌면 미루지 않는다. 바꾼 ID 가 후보에 아직
+ * 없으면 그 ID 를 고른 칸에 「목록에 없음」 오류가 잠깐 보인다.
+ */
+function useNamedOptions(options: IdOption[]): IdOption[] {
+  const current = useSameIfEqual(options);
+  const deferred = useDeferredValue(current);
+  return sameOptionIds(deferred, current) ? deferred : current;
 }
 
 /** 아무 후보도 없을 때 넘길 빈 목록. 렌더마다 새 배열을 만들지 않으려고 하나를 같이 쓴다. */
@@ -84,8 +104,8 @@ export interface ProcedureCandidates {
 }
 
 export function useProcedureCandidates(definition: Definition): ProcedureCandidates {
-  const procedures = useSameIfEqual(procedureOptions(definition));
-  const guides = useSameIfEqual(guideOptions(definition));
+  const procedures = useNamedOptions(procedureOptions(definition));
+  const guides = useNamedOptions(guideOptions(definition));
   const guideTools = useSameIfEqual(guideToolOptions(definition));
   const toolCalls = useSameIfEqual<ToolCallCandidates>({
     actionTools: actionToolOptions(definition),
@@ -123,11 +143,11 @@ function classPropertiesOf(definition: Definition): Record<string, IdOption[]> {
 
 /** 개념 체계 탭의 섹션별 후보. 섹션마다 따로 두어 한 섹션의 후보가 바뀌어도 다른 섹션 카드는 그대로다. */
 export function useOntologyCandidates(definition: Definition) {
-  const classes = useSameIfEqual(classOptions(definition));
+  const classes = useNamedOptions(classOptions(definition));
   const classProperties = useSameIfEqual(classPropertiesOf(definition));
   const readDataTools = useSameIfEqual(readDataToolOptions(definition));
-  const guides = useSameIfEqual(guideOptions(definition));
-  const edgeNodes = useSameIfEqual(edgeNodeOptions(definition));
+  const guides = useNamedOptions(guideOptions(definition));
+  const edgeNodes = useNamedOptions(edgeNodeOptions(definition));
   const relations = useSameIfEqual(relationOptions(definition));
   const classCandidates = useMemo<ClassCandidates>(
     () => ({ classes, classProperties, readDataTools }),
@@ -149,7 +169,7 @@ export interface ToolCandidates {
 }
 
 export function useToolCandidates(definition: Definition): ToolCandidates {
-  const classes = useSameIfEqual(classOptions(definition));
+  const classes = useNamedOptions(classOptions(definition));
   const classProperties = useSameIfEqual(classPropertiesOf(definition));
   const tools = useSameIfEqual(
     collectionItems(definition, "tools").map((tool) =>

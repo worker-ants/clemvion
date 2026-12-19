@@ -219,7 +219,13 @@ function issueToDefinitionIssues(
         atKey: true,
       }));
     case 'too_small':
-      return [{ path, message: `${String(issue.minimum)} 이상이어야 합니다` }];
+      // 글자 수 한도(origin 이 string)일 때만 단위 「자」를 붙인다. 개수 한도에는 붙이지 않는다.
+      return [
+        {
+          path,
+          message: `${String(issue.minimum)}${issue.origin === 'string' ? '자' : ''} 이상이어야 합니다`,
+        },
+      ];
     case 'too_big':
       return [{ path, message: `${String(issue.maximum)} 이하여야 합니다` }];
     case 'invalid_key':

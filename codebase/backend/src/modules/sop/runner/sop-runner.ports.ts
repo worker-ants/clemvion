@@ -10,6 +10,7 @@ import type {
   SopPrincipal,
   SopValueSource,
 } from './sop-runner.types';
+import type { SopNamedValueType } from './sop-value-names';
 
 /* ─────────── LLM ─────────── */
 
@@ -62,7 +63,8 @@ export interface SopClassifyResult {
 
 export interface SopExtractField {
   name: string;
-  type: { kind: string; values?: string[] };
+  /** `labels` 는 절차집이 값에 붙인 이름이다. 선택지를 이름과 함께 보이고 이름으로 온 답을 값으로 바꾼다. */
+  type: SopNamedValueType;
   description?: string;
 }
 

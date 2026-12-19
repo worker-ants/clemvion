@@ -57,6 +57,19 @@ const extractRequest: SopExtractRequest = {
   focus: FOCUS,
 };
 
+/** 값 이름이 있는 선택형 필드 하나. `I` 에는 이름이 없다. */
+const reasonExtractRequest = (utterance: string): SopExtractRequest => ({
+  utterance,
+  history: [],
+  fields: [
+    {
+      name: '사유',
+      type: { kind: 'enum', values: ['A', 'I'], labels: { A: '고객 변심' } },
+    },
+  ],
+  focus: FOCUS,
+});
+
 const judgeRequest: SopJudgeRequest = {
   purpose: 'semantic_value',
   question: '국내 주소인가?',
@@ -284,6 +297,39 @@ describe('SopLlmAdapter — 출력 형식', () => {
       value: 'A100',
       evidence: [5, 9],
     });
+  });
+
+  it.each([
+    ['값', 'A', 'A'],
+    ['이름', '고객 변심', 'A'],
+    ['이름 없는 값', 'I', 'I'],
+  ])('선택형 추출은 %s으로 답해도 값으로 받는다', async (_, given, value) => {
+    const env = setup();
+    env.llm.replies = [
+      chatResult(
+        JSON.stringify({ values: { 사유: { value: given, quote: '변심' } } }),
+      ),
+    ];
+    const response = await env.adapter.extract(
+      reasonExtractRequest('변심이에요'),
+      scope(),
+    );
+    expect(response.result.values['사유']).toEqual({
+      value,
+      evidence: [0, 2],
+    });
+  });
+
+  it('선택지의 값도 이름도 아닌 답은 버린다', async () => {
+    const env = setup();
+    env.llm.replies = [
+      chatResult('{"values":{"사유":{"value":"단순 변심","quote":"변심"}}}'),
+    ];
+    const response = await env.adapter.extract(
+      reasonExtractRequest('변심이에요'),
+      scope(),
+    );
+    expect(response.result.values).toEqual({});
   });
 
   it('판정 결과를 읽는다', async () => {
@@ -739,8 +785,37 @@ describe('SopLlmAdapter — 프롬프트', () => {
     expect(replySystem).toMatch(/several values to ask.*all of them/s);
     expect(replySystem).toMatch(/order the materials list them/);
     expect(cardSystem).not.toMatch(/several values to ask/);
-    expect(reply.meta.promptVersion).toBe('sop.compose.reply@2');
+    expect(reply.meta.promptVersion).toBe('sop.compose.reply@3');
   });
+
+  it('추출 입력은 선택지를 값과 이름으로 적는다', async () => {
+    const env = setup();
+    env.llm.replies = [chatResult('{"values":{}}')];
+    await env.adapter.extract(reasonExtractRequest('변심이에요'), scope());
+    expect(env.llm.calls[0].params.messages[1].content).toContain(
+      '- 사유: enum (one of: A = 고객 변심, I)',
+    );
+  });
+
+  it.each([
+    ['reply', 'sop.compose.reply@3'],
+    ['card_summary', 'sop.compose.card_summary@2'],
+    ['need_text', 'sop.compose.need_text@2'],
+  ] as const)(
+    '%s 작성 지시문은 내부 코드를 쓰지 않게 한다',
+    async (purpose, version) => {
+      const env = setup();
+      env.llm.replies = [chatResult('답')];
+      const response = await env.adapter.compose(
+        { ...composeRequest, purpose },
+        scope(),
+      );
+      expect(env.llm.calls[0].params.messages[0].content).toMatch(
+        /Do not write internal codes/,
+      );
+      expect(response.meta.promptVersion).toBe(version);
+    },
+  );
 
   it('작성 다시 쓰기 이유와 길이 한도를 넣는다', async () => {
     const env = setup();

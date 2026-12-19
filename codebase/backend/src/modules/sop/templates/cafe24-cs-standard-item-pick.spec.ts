@@ -276,7 +276,7 @@ describe.each(CLAIM_PROCEDURES)(
       const [needText] = ports.llm.callsOf('compose', 'need_text');
       const materials = (needText.request as SopComposeRequest).materials;
       expect(materials['need']).toBe(text);
-      expect(materials['from']).toEqual({ [kind]: 'A' });
+      expect(materials['from']).toEqual({ [kind]: '고객 변심' });
     });
   },
 );

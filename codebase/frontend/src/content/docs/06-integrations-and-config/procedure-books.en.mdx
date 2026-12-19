@@ -84,6 +84,16 @@ When you change an item's ID and other fields point to it, a dialog asks you to 
 
 Free-form values such as conditions (JSONLogic), outputs, end conditions, and tool input/output are edited in a JSON field. A syntax error shows in place, and "Fix the invalid fields before saving" appears until you fix it. You cannot save in the meantime. Text you were editing stays when you switch tabs.
 
+### Value names
+
+Give a needed value a "Value names" entry and that name replaces the value when the AI picks a value, in replies to the customer, and on the confirmation card. Conditions, tool calls, and run results (node output) keep the value itself. Leave a name blank to show the value itself.
+
+- For an `enum` type, the "Value names" field on the procedure card shows one name input per allowed value.
+- For a `string` type, write the values and names as JSON, like `{ "T": "Delivered" }`.
+- Other types have no such field.
+- In a tool contract, write `labels` inside the JSON of the `output` and `rows` fields. The `input` field cannot have it.
+- Approval validation reports an error when a name is set on a value that is not an allowed `enum` value, or when two values share a name or a name matches another value.
+
 ### Edit a binding
 
 On the **Tools** tab, editors and above edit a tool's binding in a form on its tool card. The binding decides which service call the tool makes. The connection is not part of the binding. You pick it on the SOP Agent node.

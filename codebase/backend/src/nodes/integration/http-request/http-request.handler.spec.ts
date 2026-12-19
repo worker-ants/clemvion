@@ -2085,10 +2085,11 @@ describe('HttpRequestHandler', () => {
     });
 
     describe('cancellation — context.abortSignal cascade (CLE-EXEC-CANCEL 「fetch 자체 타임아웃과의 연쇄」)', () => {
-      // [노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) rule 19 (finding 01a0e599-78b6-7714-a5c1-ba2c658d1888):
-      // an AbortError caused by the execution being cancelled is rethrown so the
-      // engine records the node as `cancelled`. It never reaches the error port,
-      // and the node's own timeout keeps HTTP_TRANSPORT_FAILED.
+      // [노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) rules 19 and 23 (finding 01a0e599-78b6-7714-a5c1-ba2c658d1888):
+      // an AbortError caused by the execution's signal aborting is rethrown and the
+      // engine decides the node status (`cancelled`, or `failed` for a server-side
+      // abort). It never reaches the error port, and the node's own timeout keeps
+      // HTTP_TRANSPORT_FAILED.
       const abortError = () =>
         Object.assign(new Error('aborted'), { name: 'AbortError' });
       const okResponse = (overrides: Record<string, unknown> = {}) => ({
@@ -2197,7 +2198,7 @@ describe('HttpRequestHandler', () => {
       });
 
       it('a non-abort failure keeps its transport mapping even after cancellation', async () => {
-        // Only an AbortError marks the node cancelled. Anything else that lands
+        // Only an AbortError counts as a cancellation. Anything else that lands
         // after the cancel keeps the mapping it would have had.
         global.fetch = jest
           .fn()

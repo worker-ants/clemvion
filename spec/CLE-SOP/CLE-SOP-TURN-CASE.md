@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "b2b49eb5a0b10971cbe7697ba354d7e73776c431fefa684a2578bf065f42a0af"
-read_as: "approved"
-task: null
+content_hash: "0f1c37a7c85a6a160451c43c3546e1f6b02bc998cf303aaf8eb43ccca7d2a35e"
+read_as: "approved_fallback"
+task: "CLE-T-1CJNP4"
 source_paths: []
-mirror_sha256: "6fcf6358fad2ff7966863dc357e50f4f234abf1c2645f7baa5aae37fb7235e3a"
-etag: "sha256-1bce385db3eca6a0ca197ec440bd9a50fd61022c14139e4aa7d3c93c1da4e348"
+mirror_sha256: "4aa37486161a257a045d15e85940523a19cc1aeffb402fb4956d1cf5ad5b95af"
+etag: "sha256-6bb3d5c71e5306b39cdac571b7a495e78dab1c7d9ce4f6356edc4294549a8e1b"
 ---
 ## 개요
 
@@ -165,6 +165,7 @@ stateDiagram-v2
 | 조건 | 미확정이면 |
 | --- | --- |
 | `condition`(2단계 후보 거르기) | 후보를 빼지 않는다 |
+| `condition`([되묻기 직전 판정](#되묻기-직전에-조건을-판정한다)) | 거절하지 않고 남은 값을 묻는다 |
 | `condition`(action 직전 다시 판정) | 실행하지 않는다. 조건이 맞지 않는 절차로 다룬다 |
 | `terminal`(8단계) | 끝내지 않는다 |
 | `escalateTo.when`(5단계) | 수준을 올린다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md#자동화-수준-5단계)) |
@@ -183,6 +184,7 @@ stateDiagram-v2
 - 대안은 거절한 절차와 같은 출발점에서 같은 관계로 이어진 다른 절차 가운데 이번 후보에 남은 것이다.
 - 처리 방법은 고객이 고른다. 절차 사이의 우선순위와 자동 선택은 없다. 수리 · 교환 · 반품은 고객이 돌려받는 것이 다르다.
 - 고객이 직접 고른 절차(`requested`)가 값을 채운 뒤 조건으로 빠지면 가까운 절차로 대신하지 않는다. 이유와 함께 거절한다.
+- 고객이 직접 고르지 않은 절차가 값을 채운 뒤 조건으로 빠졌고 대안이 하나면 묻지 않고 그 절차로 이동한다. 「묻기 전에 조건을 푼다」에서 남은 후보가 하나일 때와 같다. 고를 것이 하나뿐이라 자동 선택으로 보지 않는다. 대안이 둘 이상이면 선택지로 낸다.
 - 절차 선택과 선택지 답의 후보는 정의 순서로 놓는다. 보조 선택지는 늘 끝이다.
 - 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 이하면 후보를 추리지 않는다. 넘으면 진입 절차 임베딩과 메시지의 유사도로 진입 절차 후보를 한도만큼 추린다. 추린 뒤에도 정의 순서로 놓는다.
 - 지금 절차의 다음 절차로 이어진 후보 가운데 진입 절차가 아닌 것은 임베딩이 없다. 이런 후보는 추리지 않고 늘 남긴다.
@@ -196,6 +198,18 @@ stateDiagram-v2
 - 채울 값은 후보 순서대로 따라가 모은다. 조건이 참조하는 필요 값을 모으고 그 값의 조회 단계가 입력(`params`)으로 기다리는 필요 값도 모은다. 모은 값의 조회 입력도 같은 식으로 따라간다. `$principal.userId` 는 따라가지 않는다. 후보 자신의 정의에 없는 값은 모으지 않는다.
 - 모은 값은 모두 필수로 다룬다. 채우지 못하면 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 규칙으로 되물을 값을 정해 함께 묻는다. 구매일처럼 조회로만 얻는 값은 묻지 않고 그 조회가 기다리는 주문번호를 묻는다.
 - 조건을 푼 뒤 남은 후보가 하나면 묻지 않고 진행한다. 둘 이상이면 선택지를 낸다. 하나도 없으면 이유와 함께 거절한다.
+
+### 되묻기 직전에 조건을 판정한다
+
+절차에 들어간 뒤 값을 획득했는데 되물을 값이 남았으면 묻기 전에 그 절차의 조건을 판정한다. 답을 받아도 실행할 수 없는 절차의 값을 묻지 않으려는 것이다.
+
+- 조건이 거짓이면 묻지 않고 같은 턴에 그 절차를 거절한다. 거절한 뒤의 처리는 위 [절차 선택](#절차-선택-3단계)의 「조건으로 뺀 후보」 행과 목록을 따른다. action 직전에 거절할 때와 같다.
+- 조건이 아직 채우지 못한 필수 값을 읽으면 판정하지 않고 묻는다. 이때는 미확정인지도 따지지 않는다. 값의 유무를 묻는 `missing` · `has` 는 값이 없어도 참이나 거짓을 내지만 그 결과도 쓰지 않는다. 답을 받으면 결과가 바뀔 수 있어서다.
+- 조건이 참이거나 미확정이면 묻는다. action 직전의 판정은 그대로 한 번 더 한다.
+- 되묻기 한도에 닿았거나 되물을 값이 하나도 없어 `validation_failed` 로 넘길 때도 조건을 먼저 판정한다. 조건이 거짓이면 사유는 `unavailable` 이다.
+- action 이 없는 절차에도 적용한다.
+- 한 번 판정한 결과로 거절한다. 거절하면서 조건을 다시 판정하지 않는다.
+- 거절할 때만 추적에 `validation` 이벤트(`layer` 는 `rule`, `ok` 는 false)를 남긴다. 참이거나 미확정이라 묻는 턴에는 남기지 않는다.
 
 ### 선택지와 답
 
@@ -267,11 +281,12 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopCase` · `SopCaseStatus` · `SopLock`(요청 건 모양과 상태, 잠금)
 - `codebase/backend/src/modules/sop/runner/sop-case-state.ts` `isLive` · `isInProgress` · `isSelecting` · `setStatus`(상태 판정과 전이)
-- `codebase/backend/src/modules/sop/runner/sop-select.ts` `routeMessage` · `openCase` · `promotePending`(한 메시지의 여러 요청, 대기열과 올리기), `selectProcedure` · `answerChoice`(절차 선택과 선택지), `transitionKind` · `enterProcedure`(이동과 재진입)
+- `codebase/backend/src/modules/sop/runner/sop-select.ts` `routeMessage` · `openCase` · `promotePending`(한 메시지의 여러 요청, 대기열과 올리기), `selectProcedure` · `answerChoice`(절차 선택과 선택지), `replaceDeclined`(조건으로 빠진 절차의 거절과 대안), `transitionKind` · `enterProcedure`(이동과 재진입)
 - `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `collectCandidates` · `hasComparableVectors` · `narrowBySimilarity`(후보 절차 검색, 벡터 길이 비교, 추리기)
-- `codebase/backend/src/modules/sop/runner/sop-condition.ts` `evaluateSopCondition`(조건식 변수)
+- `codebase/backend/src/modules/sop/runner/sop-condition.ts` `evaluateSopCondition`(조건식 변수) · `conditionReadsAny`(조건이 아직 못 채운 값을 읽는지)
+- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(되묻기 직전의 조건 판정)
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopTurnRuntime.nextCaseId`(요청 건 ID) · `acquireLock` · `releaseLocks`(잠금), 이동 · 재진입 수 세기
-- `codebase/backend/src/modules/sop/runner/sop-action.ts` `terminalStage`(종료 판단), `lockKeyFor`(잠금 키), 보류 action ID
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `terminalStage`(종료 판단), `declineBeforeAsking`(되묻기 직전의 거절), `lockKeyFor`(잠금 키), 보류 action ID
 - `codebase/backend/src/modules/sop/runner/sop-migrate.ts` `migrateCases`(승인 버전 이행)
 
 ## Rationale
@@ -348,6 +363,19 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 - 조건이 참조하는 값은 대개 조회로만 얻는다. 반품 기한의 구매일과 교환 조건의 보증만료일은 주문 조회가 채우고 그 조회는 주문번호를 기다린다. 조건이 참조하는 값만 모으면 되물을 값이 없어 `validation_failed` 로 넘겨진다. 골든셋 `choice-all-three-when-returnable` 을 모델 판단을 흉내 낸 가짜 LLM 으로 돌려 확인했다(2026-12-12, NERV Task `CLE-T-PP01FT`).
 - agent-demo 도 조건 필드에서 출발해 조회 입력을 따라가며 필요 값을 모았다(`select.ts` 의 `conditionNeeds`).
 - 기각: 조건이 참조하는 값만 모으는 안. 승인본 v1 의 「그 값을 기다리는 조회도 함께 부른다」를 그렇게 구현했다. 위 첫째 이유로 받지 않는다.
+
+### 되묻기 전에 조건이 거짓이면 바로 거절한다
+
+결정일: 2026-12-19
+
+절차에 들어간 뒤 조건이 거짓으로 풀리면 남은 값을 묻지 않고 거절한다. 승인본 v6 까지는 값을 모두 모은 뒤 action 직전에만 다시 판정했다(2026-12-19 사용자 결정, NERV Task `CLE-T-1CJNP4`).
+
+- 배송 중인 주문의 취소를 요청한 고객에게 취소 사유를 묻고 답을 받은 뒤 취소할 수 없다고 답했다. 조건이 읽는 배송 상태는 첫 턴의 주문 조회로 이미 알고 있었다. 반품 기한이 지난 주문은 품목 · 사유 · 수거 신청까지 물은 뒤 거절했다.
+- 「묻기 전에 조건을 푼다」와 같은 원칙이다. 방법을 고르지 않은 고객에게는 실행할 수 없는 선택지를 내지 않는다. 방법을 고른 고객에게도 실행할 수 없는 절차의 값을 묻지 않는다.
+- 조건이 아직 못 채운 값을 읽으면 묻는다. `missing` · `has` 는 값이 없어도 거짓을 내서 그대로 거절하면 고객이 답할 기회가 없다.
+- 되묻기 한도에 닿은 때도 조건을 먼저 본다. 고객이 답해도 실행할 수 없는 절차라 사유는 값을 받지 못했다는 `validation_failed` 보다 `unavailable` 이 맞다.
+- action 직전의 판정은 남긴다. 되물을 값이 없던 턴이나 확인 카드를 확정하는 턴에는 되묻기 직전 판정이 없다. 기다리는 사이에 날짜가 바뀔 수도 있다.
+- 기각: 값을 모두 모은 뒤 action 직전에만 판정하는 안. 위 첫째 이유로 받지 않는다.
 
 ### `asking` 은 값 목록이다
 

@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useT } from "@/lib/i18n";
 import { uniqueId } from "./definition-edit";
@@ -11,6 +12,7 @@ import { ToggleButton, asRecord, asString, useFieldLabels, type ItemSetter } fro
 import { NO_OPTIONS, candidatesOf, type ToolCallCandidates } from "./editor-candidates";
 import {
   CheckboxField,
+  FieldRow,
   IdInputField,
   IdSelect,
   JsonField,
@@ -171,11 +173,19 @@ function NeedEditor({
           path={`${path}.type.values`}
           values={type.values}
           onChange={(v) => {
-            const next = { ...type };
+            const next = withValueNames(type, (value) => v.includes(value));
             if (v.length === 0) delete next.values;
             else next.values = v;
             put("type", next);
           }}
+        />
+      )}
+      {(type.kind === "enum" || type.kind === "string" || isRecord(type.labels)) && (
+        <ValueNamesField
+          label={editorLabel("labels")}
+          path={`${path}.type.labels`}
+          type={type}
+          onChange={(v) => put("type", v)}
         />
       )}
       <CheckboxField
@@ -216,6 +226,82 @@ function NeedEditor({
         onChange={(v) => put("compose", v)}
       />
     </div>
+  );
+}
+
+/** 남길 값의 이름만 둔 종류. 허용 값에서 지운 값의 이름이 남으면 승인 검증이 오류로 알린다. */
+function withValueNames(type: Loose, keep: (value: string) => boolean): Loose {
+  const next = { ...type };
+  if (!isRecord(type.labels)) return next;
+  const labels = Object.entries(type.labels).filter(([value]) => keep(value));
+  if (labels.length === 0) delete next.labels;
+  else next.labels = Object.fromEntries(labels);
+  return next;
+}
+
+/**
+ * 값 이름(`type.labels`). 선택형은 허용 값마다 이름 한 칸을 두고, 글자 값은 값이 정해져 있지 않아 JSON 으로 쓴다.
+ * 허용 값에 없는 값의 이름이 있으면 그 칸도 보여 지울 수 있게 한다.
+ */
+function ValueNamesField({
+  label,
+  path,
+  type,
+  onChange,
+}: {
+  label: string;
+  path: string;
+  type: Loose;
+  onChange: (type: Loose) => void;
+}) {
+  const t = useT();
+  const labels = asRecord(type.labels);
+  if (type.kind !== "enum") {
+    return (
+      <JsonField
+        label={label}
+        path={path}
+        value={type.labels}
+        hint={t("procedureBooks.editor.labelsJsonHint")}
+        onChange={(v) => {
+          const next = { ...type };
+          if (v === undefined) delete next.labels;
+          else next.labels = v;
+          onChange(next);
+        }}
+      />
+    );
+  }
+  const values = Array.isArray(type.values) ? type.values.filter((value) => typeof value === "string") : [];
+  const shown = [...new Set([...values, ...Object.keys(labels)])];
+  if (shown.length === 0) return null;
+  return (
+    <FieldRow label={label} path={path} hint={t("procedureBooks.editor.labelsHint")}>
+      {(id, describedBy) => (
+        <div id={id} role="group" aria-label={label} aria-describedby={describedBy} className="space-y-1.5">
+          {shown.map((value) => (
+            <div key={value} className="flex items-center gap-1.5">
+              <code className="w-24 shrink-0 truncate font-mono text-xs" title={value}>
+                {value}
+              </code>
+              <Input
+                aria-label={t("procedureBooks.editor.valueName", { value })}
+                value={asString(labels[value])}
+                onChange={(event) => {
+                  const name = event.target.value;
+                  onChange(
+                    name === ""
+                      ? withValueNames(type, (other) => other !== value)
+                      : { ...type, labels: { ...labels, [value]: name } },
+                  );
+                }}
+                className="h-8 text-sm"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </FieldRow>
   );
 }
 

@@ -2,7 +2,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, type Repository } from 'typeorm';
 import {
   BadRequestException,
   ConflictException,
@@ -25,6 +25,15 @@ import { WorkflowSettingsDto } from './dto/workflow-settings.dto';
 // jest 가 타입을 strip 해서 실행에는 문제가 없었고, `nest build` 는 `*.spec.ts` 를
 // exclude 해서 어떤 게이트에도 안 걸렸다 — 이 PR 의 ratchet 이 막으려는 바로 그 구멍이다.
 import { SaveCanvasDto } from './dto/save-canvas.dto';
+import { AiAgentToolBudgetWarningEvaluator } from './ai-agent-tool-budget-warning.evaluator';
+import {
+  BACKEND_GRAPH_WARNING_EVALUATORS,
+  type BackendGraphWarningEvaluator,
+} from './backend-graph-warning-evaluator';
+import { SopAgentGraphWarningEvaluator } from './sop-agent-graph-warning.evaluator';
+import type { IntegrationGrantedScopesQuery } from '../integrations/integration-granted-scopes.query';
+import type { ProcedureBookApprovedFactsQuery } from '../sop/procedure-books/procedure-book-approved-facts.query';
+import type { WebChatIdentityTriggersQuery } from '../triggers/webchat-identity-triggers.query';
 
 describe('WorkflowsService', () => {
   let service: WorkflowsService;
@@ -133,6 +142,32 @@ describe('WorkflowsService', () => {
     query: jest.fn().mockResolvedValue([]),
   };
 
+  // SOP 에이전트 노드 그래프 경고의 읽기 포트. 기본은 승인 버전이 없는 절차집이고 통합 · 트리거도 없다. 포트마다 따로 둬서
+  // 평가기가 포트를 잘못 배선하면 이 스펙이 잡는다.
+  const mockApprovedBooks = { findLatest: jest.fn() };
+  const mockGrantedScopes = { findByIds: jest.fn() };
+  const mockIdentityTriggers = { findByWorkflow: jest.fn() };
+  const resetSopFactPorts = () => {
+    mockApprovedBooks.findLatest.mockReset().mockResolvedValue(new Map());
+    mockGrantedScopes.findByIds.mockReset().mockResolvedValue(new Map());
+    mockIdentityTriggers.findByWorkflow.mockReset().mockResolvedValue([]);
+  };
+  resetSopFactPorts();
+
+  // 등록부에는 실제 평가기를 `WorkflowsModule` 과 같은 순서로 넣고 조회만 mock 으로 바꾼다. 테스트가 평가기를 더하거나
+  // 바꿀 수 있게 배열을 그대로 주입한다.
+  const defaultEvaluators = (): BackendGraphWarningEvaluator[] => [
+    new AiAgentToolBudgetWarningEvaluator(
+      mockIntegrationRepository as unknown as Repository<Integration>,
+    ),
+    new SopAgentGraphWarningEvaluator(
+      mockApprovedBooks as unknown as ProcedureBookApprovedFactsQuery,
+      mockGrantedScopes as unknown as IntegrationGrantedScopesQuery,
+      mockIdentityTriggers as unknown as WebChatIdentityTriggersQuery,
+    ),
+  ];
+  let evaluators: BackendGraphWarningEvaluator[];
+
   // folderId 소속 검사(spec 1-data-model §1.1) — 기본은 같은 워크스페이스의 폴더.
   const mockFolderRepository = {
     exists: jest.fn().mockResolvedValue(true),
@@ -193,6 +228,7 @@ describe('WorkflowsService', () => {
 
   beforeEach(async () => {
     auditLogs = { record: jest.fn().mockResolvedValue(undefined) };
+    evaluators = defaultEvaluators();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         // 감사 로깅은 부수 효과 — 대상 동작의 단언을 흐리지 않도록 mock 한다.
@@ -202,10 +238,7 @@ describe('WorkflowsService', () => {
         { provide: getRepositoryToken(Workflow), useValue: mockRepository },
         { provide: getRepositoryToken(Node), useValue: mockNodeRepository },
         { provide: getRepositoryToken(Edge), useValue: mockEdgeRepository },
-        {
-          provide: getRepositoryToken(Integration),
-          useValue: mockIntegrationRepository,
-        },
+        { provide: BACKEND_GRAPH_WARNING_EVALUATORS, useValue: evaluators },
         { provide: getRepositoryToken(Folder), useValue: mockFolderRepository },
         { provide: DataSource, useValue: mockDataSource },
         {
@@ -1391,10 +1424,7 @@ describe('WorkflowsService', () => {
           { provide: getRepositoryToken(Workflow), useValue: mockRepository },
           { provide: getRepositoryToken(Node), useValue: mockNodeRepository },
           { provide: getRepositoryToken(Edge), useValue: mockEdgeRepository },
-          {
-            provide: getRepositoryToken(Integration),
-            useValue: mockIntegrationRepository,
-          },
+          { provide: BACKEND_GRAPH_WARNING_EVALUATORS, useValue: evaluators },
           {
             provide: getRepositoryToken(Folder),
             useValue: mockFolderRepository,
@@ -2351,7 +2381,7 @@ describe('WorkflowsService', () => {
       expect(mockIntegrationRepository.find).not.toHaveBeenCalled();
     });
 
-    // W2 parity(ai-review PR#955 항목 A): `loadIntegrationsForBudget` 는 runtime
+    // W2 parity(ai-review PR#955 항목 A): 예산 평가기의 통합 조회는 runtime
     // `IntegrationsService.getForExecution` 판정을 모듈 순환 없이 복제한다. 두 경로가
     // 동치임을 고정한다 — (a) 복호화 실패(unreadable)는 **동일** `isUnreadableCredentials`
     // 술어로 제외, (b) not-found 는 getForExecution 이 throw 하는 것과 달리 저장/조회를
@@ -3305,7 +3335,7 @@ describe('WorkflowsService', () => {
     });
   });
 
-  describe('노드 config 의 통합 참조 (CLE-PLAT-DATA 「참조의 소속」)', () => {
+  describe('노드 config 의 통합 참조 (CLE-PLAT-DATA-INTREF 「통합 참조」)', () => {
     const PERSONAL = '7b000000-0000-4000-8000-000000000001';
     const OTHER_USER = 'user-uuid-2';
     const trigger = {
@@ -3707,102 +3737,60 @@ describe('WorkflowsService', () => {
         message: expect.any(String),
         params: { procedureBookId: BOOK },
       };
-      let queryBuilder: Record<string, jest.Mock>;
-      let outsideManager: {
-        createQueryBuilder: jest.Mock;
-        getRepository: jest.Mock;
+      const otherWarning = {
+        ruleId: 'other:rule',
+        severity: 'warning' as const,
+        nodeId: 'trigger-1',
+        message: 'other',
       };
+      let warn: jest.SpyInstance;
 
       beforeEach(() => {
-        queryBuilder = {};
-        for (const method of [
-          'innerJoin',
-          'select',
-          'addSelect',
-          'distinctOn',
-          'where',
-          'andWhere',
-          'orderBy',
-          'addOrderBy',
-        ]) {
-          queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
-        }
-        // 승인 버전이 없는 절차집이다.
-        queryBuilder.getRawMany = jest.fn().mockResolvedValue([]);
-        outsideManager = {
-          createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
-          getRepository: jest.fn().mockReturnValue({
-            find: jest.fn().mockResolvedValue([]),
-          }),
-        };
-        Object.assign(mockDataSource, { manager: outsideManager });
+        warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        resetSopFactPorts();
         // 저장된 노드와 같은 절차집이라 저장 검증이 다시 조회하지 않는다.
         storeNodes([trigger, sopNode]);
       });
 
       afterEach(() => {
-        delete (mockDataSource as { manager?: unknown }).manager;
+        warn.mockRestore();
       });
 
-      it('saveCanvas 는 커밋한 뒤 판정한 경고를 graphWarnings 에 싣고 저장을 막지 않는다', async () => {
-        const result = await service.saveCanvas(
+      const save = () =>
+        service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+          nodes: [trigger, sopNode],
+          edges: [],
+        });
+      const restore = () => {
+        restoreSnapshot([trigger, sopNode]);
+        return service.restoreVersion(
           'wf-uuid-1',
           'ws-uuid-1',
+          'v-uuid-1',
           'user-uuid-1',
-          { nodes: [trigger, sopNode], edges: [] },
         );
+      };
+      const query = () => {
+        mockNodeRepository.find.mockResolvedValue([sopNode]);
+        mockEdgeRepository.find.mockResolvedValue([]);
+        return service.getGraphWarnings('wf-uuid-1', 'ws-uuid-1');
+      };
+
+      it('saveCanvas 는 커밋한 뒤 판정한 경고를 graphWarnings 에 싣고 저장을 막지 않는다', async () => {
+        const result = await save();
 
         expect(result.graphWarnings).toEqual([bookNotApproved]);
-        expect(queryBuilder.where).toHaveBeenCalledWith(
-          'v.procedure_book_id IN (:...ids)',
-          { ids: [BOOK] },
-        );
-        expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-          'pb.workspace_id = :workspaceId',
-          { workspaceId: 'ws-uuid-1' },
-        );
-        // 트랜잭션 매니저가 아니라 커밋 뒤의 매니저로 조회한다.
+        expect(mockApprovedBooks.findLatest.mock.calls).toEqual([
+          [[BOOK], 'ws-uuid-1'],
+        ]);
+        // 커밋 뒤에 조회한다. 읽기 포트는 트랜잭션 매니저를 받지 않는다.
         expect(
           mockWorkflowVersionsService.createVersion.mock.invocationCallOrder[0],
         ).toBeLessThan(
-          outsideManager.createQueryBuilder.mock.invocationCallOrder[0],
+          mockApprovedBooks.findLatest.mock.invocationCallOrder[0],
         );
-      });
-
-      it('SOP 사실 조회는 저장 트랜잭션의 매니저를 쓰지 않고 커밋 뒤 매니저만 쓴다', async () => {
-        const txCreateQueryBuilder = jest.fn();
-        const txManager = mockTransactionManager as Record<string, unknown>;
-        txManager.createQueryBuilder = txCreateQueryBuilder;
-        try {
-          await service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
-            nodes: [trigger, sopNode],
-            edges: [],
-          });
-        } finally {
-          delete txManager.createQueryBuilder;
-        }
-
-        expect(outsideManager.createQueryBuilder).toHaveBeenCalled();
-        expect(txCreateQueryBuilder).not.toHaveBeenCalled();
-      });
-
-      it('saveCanvas 는 경고 조회가 실패해도 저장 응답을 돌려주고 graphWarnings 를 비운다', async () => {
-        queryBuilder.getRawMany.mockRejectedValue(new Error('db down'));
-        const warn = jest
-          .spyOn(Logger.prototype, 'warn')
-          .mockImplementation(() => undefined);
-
-        const result = await service.saveCanvas(
-          'wf-uuid-1',
-          'ws-uuid-1',
-          'user-uuid-1',
-          { nodes: [trigger, sopNode], edges: [] },
-        );
-
-        expect(result.graphWarnings).toEqual([]);
-        expect(mockWorkflowVersionsService.createVersion).toHaveBeenCalled();
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining('db down'));
-        warn.mockRestore();
       });
 
       it('saveCanvas 는 SOP 에이전트 노드가 없으면 조회하지 않고 빈 graphWarnings 를 돌려준다', async () => {
@@ -3815,30 +3803,19 @@ describe('WorkflowsService', () => {
         );
 
         expect(result.graphWarnings).toEqual([]);
-        expect(outsideManager.createQueryBuilder).not.toHaveBeenCalled();
+        expect(mockApprovedBooks.findLatest).not.toHaveBeenCalled();
       });
 
       it('restoreVersion 응답에도 graphWarnings 를 싣는다', async () => {
-        restoreSnapshot([trigger, sopNode]);
-
-        const result = await service.restoreVersion(
-          'wf-uuid-1',
-          'ws-uuid-1',
-          'v-uuid-1',
-          'user-uuid-1',
-        );
+        const result = await restore();
 
         expect(result.graphWarnings).toEqual([bookNotApproved]);
       });
 
       it('getGraphWarnings 는 SOP 경고를 결과에 덧붙이고 hasError 를 올리지 않는다', async () => {
-        mockNodeRepository.find.mockResolvedValue([sopNode]);
-        mockEdgeRepository.find.mockResolvedValue([]);
+        const { results, hasError, hasWarning } = await query();
 
-        const { results, hasError, hasWarning } =
-          await service.getGraphWarnings('wf-uuid-1', 'ws-uuid-1');
-
-        expect(results).toContainEqual(bookNotApproved);
+        expect(results).toEqual([bookNotApproved]);
         expect(hasError).toBe(false);
         expect(hasWarning).toBe(true);
       });
@@ -3854,7 +3831,185 @@ describe('WorkflowsService', () => {
         );
 
         expect(results).toEqual([]);
-        expect(outsideManager.createQueryBuilder).not.toHaveBeenCalled();
+        expect(mockApprovedBooks.findLatest).not.toHaveBeenCalled();
+      });
+
+      describe('사실 조회 실패 격리', () => {
+        beforeEach(() => {
+          mockApprovedBooks.findLatest.mockRejectedValue(new Error('db down'));
+        });
+        const expectSkipLogged = () =>
+          expect(warn.mock.calls).toEqual([
+            [
+              'SOP agent graph warnings skipped for workflow wf-uuid-1: db down',
+            ],
+          ]);
+
+        it('saveCanvas 는 저장 응답을 돌려주고 graphWarnings 를 비운다', async () => {
+          const result = await save();
+
+          expect(result.graphWarnings).toEqual([]);
+          expect(result.nodes.map((n) => n.id)).toContain('sop-1');
+          expect(mockWorkflowVersionsService.createVersion).toHaveBeenCalled();
+          expectSkipLogged();
+        });
+
+        it('restoreVersion 은 복원 응답을 돌려주고 graphWarnings 를 비운다', async () => {
+          const result = await restore();
+
+          expect(result.graphWarnings).toEqual([]);
+          expect(result.clearedIntegrationRefs).toEqual([]);
+          expect(mockWorkflowVersionsService.createVersion).toHaveBeenCalled();
+          expectSkipLogged();
+        });
+
+        it('getGraphWarnings 는 다른 규칙의 결과를 그대로 돌려준다', async () => {
+          evaluators.unshift({
+            label: 'other',
+            inSaveResponse: false,
+            evaluate: () => Promise.resolve([otherWarning]),
+          });
+
+          const { results, hasError, hasWarning } = await query();
+
+          expect(results).toEqual([otherWarning]);
+          expect(hasError).toBe(false);
+          expect(hasWarning).toBe(true);
+          expectSkipLogged();
+        });
+      });
+    });
+
+    // `WorkflowsService` 는 평가기가 무엇인지 모르고 등록부의 선언(`inSaveResponse` · `evaluateInSaveTransaction`)만 따른다.
+    describe('백엔드 전용 그래프 경고 등록부 (CLE-WF-WARN)', () => {
+      const result = (ruleId: string, severity: 'warning' | 'error') => ({
+        ruleId,
+        severity,
+        nodeId: 'trigger-1',
+        message: `${ruleId} message`,
+      });
+      const evaluate = {
+        queryOnly: jest.fn(),
+        saved: jest.fn(),
+      };
+
+      beforeEach(() => {
+        evaluate.queryOnly
+          .mockReset()
+          .mockResolvedValue([result('query-only', 'warning')]);
+        evaluate.saved
+          .mockReset()
+          .mockResolvedValue([result('saved', 'warning')]);
+        evaluators.splice(
+          0,
+          evaluators.length,
+          {
+            label: 'query only',
+            inSaveResponse: false,
+            evaluate: evaluate.queryOnly,
+          },
+          { label: 'saved', inSaveResponse: true, evaluate: evaluate.saved },
+        );
+        storeNodes([trigger]);
+      });
+
+      const save = () =>
+        service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+          nodes: [trigger],
+          edges: [],
+        });
+      const query = () => {
+        mockNodeRepository.find.mockResolvedValue([trigger]);
+        mockEdgeRepository.find.mockResolvedValue([]);
+        return service.getGraphWarnings('wf-uuid-1', 'ws-uuid-1');
+      };
+
+      it('조회는 모든 평가기의 결과를 등록 순서대로 덧붙인다', async () => {
+        const { results } = await query();
+
+        expect(results.map((r) => r.ruleId)).toEqual(['query-only', 'saved']);
+        expect(evaluate.queryOnly).toHaveBeenCalledWith({
+          workflowId: 'wf-uuid-1',
+          workspaceId: 'ws-uuid-1',
+          workflow: mockWorkflow,
+          nodes: [trigger],
+        });
+      });
+
+      it('평가기가 error 를 내면 hasError 를 올리고 throwOnError 일 때만 던진다', async () => {
+        evaluate.queryOnly.mockResolvedValue([result('blocking', 'error')]);
+
+        await expect(query()).resolves.toMatchObject({ hasError: true });
+        await expect(
+          service.getGraphWarnings('wf-uuid-1', 'ws-uuid-1', {
+            throwOnError: true,
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            code: 'GRAPH_VALIDATION_FAILED',
+            details: { errors: [result('blocking', 'error')] },
+          },
+        });
+      });
+
+      it('저장 응답에는 싣기로 한 평가기의 결과만 싣는다', async () => {
+        const { graphWarnings } = await save();
+
+        expect(graphWarnings.map((r) => r.ruleId)).toEqual(['saved']);
+        expect(evaluate.queryOnly).not.toHaveBeenCalled();
+      });
+
+      it('조회에만 싣는 평가기가 실패하면 조회가 그 오류로 실패한다', async () => {
+        evaluate.queryOnly.mockRejectedValue(new Error('db down'));
+
+        await expect(query()).rejects.toThrow('db down');
+      });
+
+      it('트랜잭션 안의 판정이 error 를 내면 버전을 만들지 않고 저장을 거부한다', async () => {
+        const inTransaction = jest
+          .fn()
+          .mockResolvedValue([result('blocking', 'error')]);
+        evaluators[0].evaluateInSaveTransaction = inTransaction;
+
+        await expect(save()).rejects.toMatchObject({
+          response: {
+            code: 'GRAPH_VALIDATION_FAILED',
+            message: 'Graph validation failed: blocking message',
+            details: { errors: [result('blocking', 'error')] },
+          },
+        });
+        expect(inTransaction).toHaveBeenCalledWith(
+          mockTransactionManager,
+          expect.objectContaining({
+            workflowId: 'wf-uuid-1',
+            workspaceId: 'ws-uuid-1',
+          }),
+        );
+        expect(
+          mockWorkflowVersionsService.createVersion,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('트랜잭션 안의 판정이 실패하면 그 오류로 저장을 거부하고 버전을 만들지 않는다', async () => {
+        evaluators[0].evaluateInSaveTransaction = jest
+          .fn()
+          .mockRejectedValue(new Error('tx evaluator down'));
+
+        await expect(save()).rejects.toThrow('tx evaluator down');
+        expect(
+          mockWorkflowVersionsService.createVersion,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('트랜잭션 안의 판정이 warning 만 내면 저장한다', async () => {
+        evaluators[0].evaluateInSaveTransaction = jest
+          .fn()
+          .mockResolvedValue([result('advisory', 'warning')]);
+
+        const { graphWarnings } = await save();
+
+        expect(graphWarnings.map((r) => r.ruleId)).toEqual(['saved']);
+        expect(mockWorkflowVersionsService.createVersion).toHaveBeenCalled();
       });
     });
 

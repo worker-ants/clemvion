@@ -49,6 +49,29 @@ describe("정의 보기 앵커", () => {
     expect(refund!.querySelector("[data-field-path]")).not.toBeNull();
   });
 
+  it("필요한 값의 허용 값을 값 이름과 함께 적는다", () => {
+    const withNames = readDefinition({
+      formatVersion: 1,
+      procedures: [
+        {
+          id: "refund",
+          label: "환불",
+          needs: {
+            reason: { type: { kind: "enum", values: ["A", "I"], labels: { A: "고객 변심" } } },
+            status: { type: { kind: "string", labels: { T: "배송 완료" } } },
+            orderId: { type: { kind: "string" } },
+          },
+        },
+      ],
+    });
+    render(<ProceduresView definition={withNames} issues={indexIssues([])} />);
+    const kindOf = (name: string) =>
+      document.querySelector(`[data-field-path="needs.${name}"] td:nth-child(2)`)?.textContent;
+    expect(kindOf("reason")).toBe("enum (A = 고객 변심, I)");
+    expect(kindOf("status")).toBe("string (T = 배송 완료)");
+    expect(kindOf("orderId")).toBe("string");
+  });
+
   it("도구 · 안내 항목도 앵커를 단다", () => {
     render(
       <>

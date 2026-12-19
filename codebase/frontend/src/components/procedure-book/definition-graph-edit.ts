@@ -7,11 +7,11 @@ import {
   removeItem,
   setIn,
   updateItem,
-  type Collection,
 } from "./definition-edit";
 import { isRecord } from "./definition-model";
 import {
-  nodeKey,
+  collectionOf,
+  itemOf,
   type DefinitionGraph,
   type GraphEdge,
   type GraphItemKind,
@@ -27,12 +27,6 @@ import {
 
 type Definition = ProcedureBookDefinition;
 type Loose = Record<string, unknown>;
-
-const COLLECTION: Record<GraphItemKind, Collection> = {
-  class: "classes",
-  instance: "instances",
-  procedure: "procedures",
-};
 
 export type SingleValueKind = "extends" | "onBusiness" | "parent";
 
@@ -56,12 +50,6 @@ const SINGLE_VALUE_PATH: Record<SingleValueKind, string[]> = {
   onBusiness: ["failure", "onBusiness"],
   parent: ["parent"],
 };
-
-function itemOf(definition: Definition, node: GraphNode): Loose {
-  if (node.kind === "missing") return {};
-  const item = collectionItems(definition, COLLECTION[node.kind])[node.index];
-  return isRecord(item) ? item : {};
-}
 
 function valueAt(item: Loose, path: string[]): string | undefined {
   let current: unknown = item;
@@ -123,7 +111,7 @@ export function applyConnect(
   if (choice.kind === "relation") {
     return addItem(definition, "edges", { from: source.id, name: choice.relation, to: target.id });
   }
-  const collection = COLLECTION[source.kind];
+  const collection = collectionOf(source.kind);
   if (choice.kind === "next") {
     return updateItem(definition, collection, source.index, (item) => ({
       ...item,
@@ -136,7 +124,7 @@ export function applyConnect(
 }
 
 /** 간선의 값 하나를 지운다. 물려받은 다음 절차 간선은 지우지 못해 `null` 이다. */
-export function deleteEdge(definition: Definition, edge: GraphEdge): Definition | null {
+export function deleteGraphEdge(definition: Definition, edge: GraphEdge): Definition | null {
   if (edge.inherited) return null;
   const { owner } = edge;
   switch (edge.kind) {
@@ -154,22 +142,20 @@ export function deleteEdge(definition: Definition, edge: GraphEdge): Definition 
   }
 }
 
-/** 폼의 「추가」와 같은 기본값으로 노드를 더한다. 클래스가 없으면 인스턴스를 더하지 못해 `null` 이다. */
-export function addNode(
-  definition: Definition,
-  kind: GraphItemKind,
-): { definition: Definition; key: string } | null {
-  const collection = COLLECTION[kind];
+/**
+ * 폼의 「추가」와 같은 기본값으로 노드를 컬렉션 맨 뒤에 더한다. 클래스가 없으면 인스턴스를 더하지 못해
+ * 정의를 그대로 돌려준다.
+ */
+export function addGraphNode(definition: Definition, kind: GraphItemKind): Definition {
+  const collection = collectionOf(kind);
   const item = newItem(definition, collection);
-  if (!item) return null;
-  const index = collectionItems(definition, collection).length;
-  return { definition: addItem(definition, collection, item), key: nodeKey(kind, index) };
+  return item ? addItem(definition, collection, item) : definition;
 }
 
 /** 노드의 항목만 지운다. 없는 항목 노드는 지우지 못해 정의를 그대로 돌려준다. */
-export function deleteNode(definition: Definition, node: GraphNode): Definition {
+export function deleteGraphNode(definition: Definition, node: GraphNode): Definition {
   if (node.kind === "missing") return definition;
-  return removeItem(definition, COLLECTION[node.kind], node.index);
+  return removeItem(definition, collectionOf(node.kind), node.index);
 }
 
 /** 노드 ID 를 가리키는 필드 수. 지우기 확인 대화상자에 보인다. */

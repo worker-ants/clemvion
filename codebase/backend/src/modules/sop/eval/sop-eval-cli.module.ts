@@ -4,8 +4,15 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { appConfig, databaseConfig, llmConfig } from '../../../common/config';
 import { ROOT_ENTITIES } from '../../../database/root-entities';
 import { INVALID_WHERE_VALUES_BEHAVIOR } from '../../../database/typeorm-options';
-import { LlmModule } from '../../llm/llm.module';
-import { ModelConfigModule } from '../../model-config/model-config.module';
+import { AuditLogsService } from '../../audit-logs/audit-logs.service';
+import { AuditLog } from '../../audit-logs/entities/audit-log.entity';
+import { LlmUsageLog } from '../../llm/entities/llm-usage-log.entity';
+import { LLMClientFactory } from '../../llm/llm-client.factory';
+import { LlmUsageLogService } from '../../llm/llm-usage-log.service';
+import { LlmService } from '../../llm/llm.service';
+import { MetricsModule } from '../../metrics/metrics.module';
+import { ModelConfig } from '../../model-config/entities/model-config.entity';
+import { ModelConfigService } from '../../model-config/model-config.service';
 
 /**
  * `eval:sop` 전용 경량 DI 모듈. 근거: NERV `CLE-SOP-EVAL-GOLDEN` 「명령」.
@@ -13,6 +20,14 @@ import { ModelConfigModule } from '../../model-config/model-config.module';
  * [RAG 품질 평가 CLI](../../knowledge-base/eval/eval-cli.module.ts)와 같은 방식이다. `AppModule` 을 부팅하지 않고
  * 제품 `LlmService` 와 모델 설정 조회만 재구성한다. 그래서 큐 · 워커 · 실행 엔진이 깨어나지 않는다.
  * 모델 설정과 사용량 기록이 DB 에 있으므로 DB 연결은 필요하다.
+ *
+ * `LlmModule` · `ModelConfigModule` 은 불러오지 않는다. `ModelConfigModule` 이 불러오는 `AuditLogsModule` 에
+ * BullMQ 큐와 워커가 있어서 부팅이 실패하거나 워커가 뜬다. 필요한 서비스만 직접 등록한다.
+ *
+ * 이 목록은 제품 `LlmModule` · `ModelConfigModule` 의 provider 를 손으로 복제한 것이다. `LlmService` ·
+ * `ModelConfigService` 등의 생성자 의존성이 바뀌면 이 목록과 같은 폴더의 spec 을 함께 고친다. 빠뜨리면
+ * `eval:sop` 부팅 때 DI 오류가 나고, spec 의 `compile` 단계가 그것을 잡는다. 큐 등록을 `AuditLogsModule`
+ * 에서 떼어 내는 구조 분리는 제품 모듈을 건드려야 해서 이 모듈의 범위 밖이다.
  */
 @Module({
   imports: [
@@ -37,9 +52,16 @@ import { ModelConfigModule } from '../../model-config/model-config.module';
         invalidWhereValuesBehavior: INVALID_WHERE_VALUES_BEHAVIOR,
       }),
     }),
-    LlmModule,
-    ModelConfigModule,
+    TypeOrmModule.forFeature([ModelConfig, LlmUsageLog, AuditLog]),
+    MetricsModule,
   ],
-  exports: [LlmModule],
+  providers: [
+    AuditLogsService,
+    ModelConfigService,
+    LLMClientFactory,
+    LlmUsageLogService,
+    LlmService,
+  ],
+  exports: [LlmService],
 })
 export class SopEvalCliModule {}
