@@ -186,6 +186,11 @@ function clickNode(key: string) {
   fireEvent.click(node(key));
 }
 
+/** 그래프에서 키를 누른다. 기본 동작을 막았으면 `false` 다. */
+function pressOnGraph(key: string): boolean {
+  return fireEvent.keyDown(screen.getByRole("region", { name: "절차 그래프" }), { key });
+}
+
 function panel(): HTMLElement {
   return screen.getByTestId("graph-panel");
 }
@@ -385,8 +390,15 @@ describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)",
   it("Delete 키로 고른 간선을 지운다", () => {
     renderTab();
     fireEvent.click(screen.getByTestId("edge-extends:2"));
-    fireEvent.keyDown(screen.getByRole("region", { name: "절차 그래프" }), { key: "Delete" });
+    expect(pressOnGraph("Delete")).toBe(false);
     expect(procedures()[2].extends).toBeUndefined();
+  });
+
+  it("물려받은 간선을 고르고 누른 Delete · Backspace 의 기본 동작은 막지 않는다", () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId("edge-inherited:2:0"));
+    expect(pressOnGraph("Delete")).toBe(true);
+    expect(pressOnGraph("Backspace")).toBe(true);
   });
 
   it("물려받은 간선은 지울 수 없고 목록을 적은 조상을 안내한다", () => {
@@ -478,8 +490,10 @@ describe("그래프 탭 — 읽기 전용(뷰어 · 옛 버전)", () => {
     expect(within(side).getByText(/읽기 전용/)).toBeTruthy();
     expect(within(side).queryByRole("button", { name: "노드 지우기" })).toBeNull();
     expect(within(side).queryAllByRole("textbox")).toHaveLength(0);
-    fireEvent.keyDown(screen.getByRole("region", { name: "절차 그래프" }), { key: "Delete" });
+    expect(pressOnGraph("Delete")).toBe(true);
     expect(screen.queryByText("노드를 지울까요?")).toBeNull();
+    fireEvent.click(screen.getByTestId("edge-extends:2"));
+    expect(pressOnGraph("Backspace")).toBe(true);
     act(() => flowProps!.onConnectEnd!({ clientX: 1, clientY: 1 }, { fromNode: { id: "procedure:3" }, toNode: { id: "procedure:0" } }));
     expect(screen.queryByTestId("graph-connect-menu")).toBeNull();
   });

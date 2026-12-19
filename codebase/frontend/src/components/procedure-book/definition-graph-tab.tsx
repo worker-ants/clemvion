@@ -220,11 +220,12 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Delete" && event.key !== "Backspace") return;
+    if (!actions || (event.key !== "Delete" && event.key !== "Backspace")) return;
     if (event.target instanceof HTMLElement && isEditableTarget(event.target)) return;
     const node = active?.type === "node" ? graph.byKey.get(active.key) : undefined;
     const edge = active?.type === "edge" ? graph.edgeByKey.get(active.key) : undefined;
-    if (!node && !edge) return;
+    // 물려받은 간선은 지울 수 없으니 키의 기본 동작을 막지 않는다.
+    if (!node && (!edge || edge.inherited)) return;
     event.preventDefault();
     if (node) askDeleteNode(node);
     if (edge) removeEdge(edge);
