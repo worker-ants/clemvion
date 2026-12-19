@@ -92,7 +92,7 @@ The Chat config form saves Temperature and Max Tokens as default parameters. AI 
 
 ## Embedding tab — Embedding model setup
 
-The **Embedding** tab manages the embedding models used by Knowledge Bases to convert documents into vectors. You select an embedding config from the embedding model dropdown when creating or editing a Knowledge Base.
+The **Embedding** tab manages the embedding models used by Knowledge Bases to convert documents into vectors. You select an embedding config from the embedding model dropdown when creating or editing a Knowledge Base. Approving an SOP procedure book also embeds its procedures and guides with the workspace default embedding config.
 
 ### Supported providers
 
@@ -122,13 +122,41 @@ Embedding configs share the same provider structure as Chat configs (OpenAI · G
 ### Embedding config field reference
 
 <FieldTable rows={[
-  { name: "Provider type", type: "string", required: "Required", description: "Select a provider that supports embeddings. Cannot be changed after saving." },
+  { name: "Provider type", type: "string", required: "Required", description: "Select a provider that supports embeddings. You can change it after saving." },
   { name: "Name", type: "string", required: "Required", description: "Alias shown in the Knowledge Base embedding model dropdown." },
   { name: "API Key", type: "string (masked)", required: "Varies by provider", description: "For self-hosted Local providers running without auth, leave this empty." },
   { name: "Base URL", type: "string (URL)", required: "Required for Local", description: "Endpoint of your self-hosted server. Example: http://localhost:11434/v1." },
   { name: "Default Model", type: "string", required: "Required", description: "Model ID used for embedding." },
   { name: "Dimension", type: "integer", required: "Required", description: "Embedding vector dimension. Auto-detected and saved when Test Connection succeeds (probe embed). Displayed as read-only once saved. Falls back to manual entry if auto-detection fails." }
 ]} />
+
+### When you delete or change a config a procedure book uses
+
+If the latest approved version of an SOP procedure book uses an embedding config, a confirmation dialog appears in two cases.
+
+- Before you delete the embedding config
+- Before you save a change to the provider, Base URL, or Default Model
+
+The dialog shows the procedure book name and version, the impact, and how to recover. Select `Delete` in the delete dialog or `Save anyway` in the save dialog to go ahead.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/models/model-config-save-confirm-dialog.tsx"
+  symbol="ModelConfigSaveConfirmDialog"
+  describes="Confirmation dialog before saving an embedding config — procedure books using it, impact, and recovery"
+/>
+
+The dialog does not appear when you change only the name, API Key, or dimension, or when no procedure book uses the config. If the procedure book list can't be loaded, the dialog says so and you can still go ahead. Knowledge Bases that use the config are not checked.
+
+The impact and recovery depend on what you changed.
+
+| Change | Impact | Recovery |
+|---|---|---|
+| Delete, or change the Default Model | Stored embeddings can't be used. During conversations, candidate procedures can't be narrowed and guides can't be searched. | Check the default embedding config, then approve the procedure book again. If you changed only the model, you can change it back. |
+| Change the provider or Base URL (same model ID) | No impact if the same model responds. If a different model responds, candidate procedures and guides may not be found, or the wrong ones may be picked. | Change it back to the original value. To use a new model, create a new embedding config, set it as the default, and approve again. If you approve again while this config is still the default, embeddings are not recomputed. |
+| Change the name, API Key, or dimension, or set another config as the default | No impact on versions already approved. | Not needed. |
+
+To learn how to approve a procedure book, see [Procedure books](/docs/06-integrations-and-config/procedure-books).
 
 ---
 
@@ -182,7 +210,7 @@ Key characteristics:
 ### Reranker field reference
 
 <FieldTable rows={[
-  { name: "Provider type", type: "tei / cohere", required: "Required", description: "Provider selection. Cannot be changed after saving." },
+  { name: "Provider type", type: "tei / cohere", required: "Required", description: "Provider selection. You can change it after saving." },
   { name: "Name", type: "string", required: "Required", description: "Alias shown in the Knowledge Base Reranking dropdown." },
   { name: "API Key", type: "string (masked)", required: "Required for Cohere / Optional for TEI", description: "Cohere rejects calls without an API Key. For TEI running without authentication, leave this empty." },
   { name: "Base URL", type: "string (URL)", required: "Required for TEI", description: "Endpoint of your self-hosted TEI server. Example: http://tei:8080. Not used for Cohere (official endpoint is fixed)." },
@@ -212,6 +240,7 @@ Model configs are managed via the `/api/model-configs` endpoint. All types (Chat
   { name: "PATCH /api/model-configs/:id/set-default", type: "Set default", required: "editor+", description: "Designate as the workspace default for the same kind." },
   { name: "POST /api/model-configs/:id/test", type: "Test connection", required: "-", description: "Test the Chat or Embedding provider connection. For Embedding configs, the response includes a `dimension` field with the auto-detected vector length from a probe embed call." },
   { name: "GET /api/model-configs/:id/models", type: "List models", required: "-", description: "Fetch the model list from the provider using the saved credentials." },
+  { name: "GET /api/model-configs/:id/usages", type: "List procedure books in use", required: "-", description: "List the SOP procedure books whose latest approved version uses this config. Returns an empty list if none do." },
   { name: "POST /api/model-configs/preview-models", type: "Preview models", required: "editor+", description: "Fetch the model list using form credentials before saving. The API Key is not persisted." }
 ]} />
 
