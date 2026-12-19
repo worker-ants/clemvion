@@ -3,7 +3,7 @@ This page covers **when a workflow gets saved**, how saving relates to **version
 ## Saving
 
 - **Manual save**: Click the `Save` button in the header, or press `Ctrl+S` (`Cmd+S` on Mac), to save the current canvas immediately. The button is disabled when there's nothing to save.
-- **Auto-save on run**: When you click `Run` (whether running the whole workflow or running from a selected node) and there are unsaved changes, the editor automatically saves them right before the run starts. This means every run always uses the latest state of the canvas.
+- **Auto-save on run**: When you click `Run` (whether running the whole workflow or running from a selected node) and there are unsaved changes, the editor automatically saves them right before the run starts. This means every run always uses the latest state of the canvas. If that save fails, the run doesn't start.
 - The small status text in the header tells you exactly where things stand: **Saving...** → **Unsaved changes** → **Saved**.
 
 <Callout type="tip">
@@ -12,6 +12,21 @@ Get in the habit of checking that the header text has switched to "Saved" after 
 
 <Callout type="note">
 The `Save` button is temporarily disabled while there's an unresolved graph error. Hover over the button to see what's wrong. Error and warning badges are covered in detail in [Validation errors](/docs/05-run-and-debug/validation-errors).
+</Callout>
+
+## When saving fails
+
+If the header's `Save` button, `Ctrl+S` (`Cmd+S` on Mac), or the auto-save before a run fails, a **Failed to save** toast appears in the top-right corner of the screen.
+
+- The toast lists one reason per line. Each line starts with the name of the node at fault, or "start node → end node" when the problem is a connection. Up to 5 lines are shown, and the rest are collapsed into **and N more**.
+- When a reason points to a node, a **View node** button appears. Click it to select the first node named in the reasons, open its settings panel, and move the canvas to that node.
+- Your edits stay as they are. Fix the problem and save again.
+- If the save before a run fails, the run doesn't start.
+- If the editor can't reach the server, you get the same toast telling you to check your connection and save again.
+- The toast doesn't close on its own. It goes away when you close it, when a later save succeeds, or when you leave the editor.
+
+<Callout type="tip">
+After fixing the node named in the reasons, press `Ctrl+S` again. The toast closes as soon as the save succeeds.
 </Callout>
 
 ## How saving relates to versions

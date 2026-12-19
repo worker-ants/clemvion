@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { WorkflowEditor } from "@/components/editor/workflow-editor";
 import { useEditorStore } from "@/lib/stores/editor-store";
+import { dismissSaveFailure } from "@/lib/stores/save-failure";
 import { workflowsApi } from "@/lib/api/workflows";
 import type { Node, Edge } from "@xyflow/react";
 import { getNodeDefinition, loadNodeDefinitions } from "@/lib/node-definitions";
@@ -121,6 +122,7 @@ export function WorkflowEditorLoader({ workflowId }: EditorLoaderProps) {
     return () => {
       cancelled = true;
       controller.abort();
+      dismissSaveFailure();
     };
   }, [workflowId, setWorkflow]);
 

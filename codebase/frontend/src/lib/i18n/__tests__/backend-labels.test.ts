@@ -292,6 +292,67 @@ describe.runIf(hasBackend)("backend-labels parity (영문 SoT → ko 매핑)", (
   });
 });
 
+// 캔버스 저장을 거부하는 고정 영문 문구와 그 문구를 내는 서버 파일(CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」).
+// 저장을 거부하는 문구를 서버에 더하면 여기와 WARNING_KO 에 함께 올린다. 새 문구를 빠뜨린 것은 이 테스트가 잡지 못한다.
+const SAVE_REJECT_MESSAGES: Record<string, string[]> = {
+  "modules/workflows/workflows.service.ts": [
+    "Container node not found in this canvas",
+    "Tool owner node not found in this canvas",
+    "Source node not found in this canvas",
+    "Target node not found in this canvas",
+    "Node id is already used by another workflow",
+    "Workflow must contain a Manual Trigger node",
+    "Workflow cannot contain more than one Manual Trigger node",
+  ],
+  "modules/integrations/integration-visibility.ts": ["Integration not found"],
+  "modules/integrations/node-integration-ref-check.ts": [
+    "Procedure book not found",
+  ],
+  "modules/integrations/sop-agent-config-check.ts": [
+    "Select an HTTP integration for this connection.",
+    "Select a Cafe24 integration for this connection.",
+    "Select a MakeShop integration for this connection.",
+    "Select an HTTP integration that has a base URL.",
+  ],
+  "nodes/ai/sop-agent/sop-agent.schema.ts": [
+    "Expressions are not allowed here. Only the two model ID fields accept expressions.",
+    "Unknown connection key. Use http, cafe24 or makeshop.",
+    "Must be a UUID.",
+  ],
+  "nodes/flow/workflow/workflow.schema.ts": [
+    'Parameter name "identity" is reserved. Use a different name.',
+  ],
+};
+
+describe("저장을 거부하는 고정 문구", () => {
+  it.each(Object.values(SAVE_REJECT_MESSAGES).flat())(
+    "%s 에 한국어 문구가 있다",
+    (message) => {
+      expect(WARNING_KO).toHaveProperty([message], expect.stringMatching(/[가-힣]/));
+    },
+  );
+
+  it.runIf(hasBackend).each(Object.entries(SAVE_REJECT_MESSAGES))(
+    "%s 에 목록의 문구가 따옴표로 묶인 그대로 있다",
+    (file, messages) => {
+      const source = fs
+        .readFileSync(path.join(backendNodesRoot, "..", file), "utf8")
+        // 예약 이름은 서버가 상수로 끼워 넣는다. 상수 값이 바뀌면 문구도 달라지므로 값을 읽어 채운다.
+        .replace(
+          /\$\{RESERVED_INPUT_MAPPING_PARAM_NAME\}/g,
+          (_, offset, whole) =>
+            /RESERVED_INPUT_MAPPING_PARAM_NAME = '([^']+)'/.exec(whole)?.[1] ??
+            "",
+        );
+      const missing = messages.filter(
+        (message) =>
+          !["'", '"', "`"].some((q) => source.includes(`${q}${message}${q}`)),
+      );
+      expect(missing, `${file} 에 없는 문구`).toEqual([]);
+    },
+  );
+});
+
 // SOP 에이전트 노드가 `output.error.code` 로 내는 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
 // 도구 실행기 코드(`SOP_TOOL_*`)는 error 포트 코드가 아니라서 아래 SOP_TOOL_ERROR_CODES 에 따로 둔다.
 const SOP_NODE_ERROR_CODES = [

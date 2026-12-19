@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SYSVAL"
 title: "에러 코드 카탈로그 — 시스템 · 유효성 검증"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "7bd1763e43fe15cd892bd8185be054597dc7993985e2c6685719b8f3b418ef98"
+content_hash: "f3c6c79223efcea42a062039ef74ca796afe521c0b7c664f39ccdd39c6d92022"
 read_as: "approved_fallback"
-task: "CLE-T-60X6AS"
+task: "CLE-T-ZVGKAE"
 source_paths: []
-mirror_sha256: "efabecb455121f024e69e673f8fdb72b9c947dda7d626e9f9c21e5170c2ea65a"
-etag: "sha256-47d9bebf7b3ea1d909f5aab95ec304b6efac2b1cd4e90f992421afe72d0c6b21"
+mirror_sha256: "4e0d9202eced2c9f2dde80eff15c210fc87430c74092a02925bdb5353f896f0d"
+etag: "sha256-2fb74d254425ab36e70a161c24537198ea86ae08532c290283f57bca5f84a3c2"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-47d9bebf7b3ea1d909f5aab95ec304b6efac2b1cd4e90f992421afe72d0c6b21"
 
 | 코드 | 설명 | HTTP | 정의 문서 |
 |------|------|------|-----------|
-| `VALIDATION_ERROR` | 요청 데이터 유효성 실패. 400 기본 코드. 발행 지점이 정해진 경우(`X-Workspace-Id` 형식 에러)는 아래 별도 행이다. 요청 본문의 참조 id 가 요청자의 워크스페이스나 같은 워크플로우 밖을 가리킬 때도 이 코드와 `details[].code='INVALID_FIELD'` 배열(아래 `INVALID_FIELD` 행)을 싣는다. 노드 생성 · 수정과 캔버스 저장에서 노드 `config` 의 통합 참조 자리에 쓸 수 없는 값(문자열이 아닌 값, 없는 통합, 이 워크플로우에서 쓸 수 없는 개인 통합)이 와도 같은 코드와 배열로 거절한다(`node-integration-ref-check.ts`) | 400 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md), [데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속), [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) |
+| `VALIDATION_ERROR` | 요청 데이터 유효성 실패. 400 기본 코드. 발행 지점이 정해진 경우(`X-Workspace-Id` 형식 에러)는 아래 별도 행이다. 요청 본문의 참조 id 가 요청자의 워크스페이스나 같은 워크플로우 밖을 가리킬 때도 이 코드와 `details[].code='INVALID_FIELD'` 배열(아래 `INVALID_FIELD` 행)을 싣는다. 캔버스 저장 · 노드 생성 · 노드 수정 · 가져오기에서 노드 `config` 가 저장 검사에 걸려도 같은 코드와 배열로 거절한다. 다만 가져오기는 쓸 수 없는 통합 참조를 거절하지 않고 비운다. 거절하는 값은 이 표에 나열하지 않는다. 통합 참조는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)가, 노드 유형마다의 검사는 그 노드의 문서가 정한다(예: [워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별), [SOP 에이전트 노드 「저장 검증」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#저장-검증)). 요청마다 어떤 검사를 하는지는 [워크플로우 데이터 — 저장 흐름과 복제](../CLE-WF/CLE-WF-DATA-SAVE.md) 가 정한다 | 400 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md), [데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속), [통합 관리](../CLE-INT/CLE-INT-MANAGE.md), [워크플로우 데이터 — 저장 흐름과 복제](../CLE-WF/CLE-WF-DATA-SAVE.md) |
 | `PAYLOAD_TOO_LARGE` (요청 본문) | 요청 본문이 body-parser 한도를 넘음. 전역 기본 100KB, `/api/hooks/*` 인증 웹훅과 채팅 채널 트리거 1MB(`createHooksBodyParsers`). 절차집 만들기 · 초안 저장 · 가져오기 · 검증 요청(`POST /api/procedure-books`, `PATCH /api/procedure-books/:id`, `POST /api/procedure-books/:id/import`, `POST /api/procedure-books/:id/check`)은 1MB(`createProcedureBookBodyParser`)다([절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#본문-한도는-1mb-다) 의 「본문 한도는 1MB 다」 Rationale). 절차집의 나머지 요청은 전역 기본 100KB 다. 채팅 채널 트리거는 `auth_config_id` 가 없어도 공개 웹훅의 32KB 추가 제한을 받지 않는다([웹훅 「요청 제한과 남용 방어」](../CLE-TRIG/CLE-TRIG-WEBHOOK.md#요청-제한과-남용-방어)). `GlobalExceptionFilter` 가 body-parser 의 413 을 표준 봉투로 바꾼다. `message` 는 내부 원문(`"request entity too large"` 등)을 싣지 않고 고정 문구 `"Request payload too large."` 만 돌려준다. 공개 웹훅의 32KB 추가 제한은 별도 `PUBLIC_WEBHOOK_BODY_TOO_LARGE`(§6.10) | 413 | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [에러 응답과 클라이언트 처리](CLE-API-ERROR.md), [절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md) |
 | `PAYLOAD_TOO_LARGE` (multipart 업로드) | 업로드 파일이 `FileInterceptor` 의 `limits.fileSize` 를 넘음(아바타 2MB, 지식 저장소 문서 50MB). Nest 가 multer 의 `LIMIT_FILE_SIZE` 를 `PayloadTooLargeException` 으로 바꾸고 `GlobalExceptionFilter` 가 상태 코드로 이 코드를 채운다. `message` 는 multer 원문(`"File too large"`)을 싣지 않고 요청 본문 행과 같은 고정 문구 `"Request payload too large."` 를 돌려준다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md) 의 「`message` 에 내부 원문을 싣지 않는다」) | 413 | [내 프로필 「아바타」](../CLE-ACCT/CLE-ACCT-PROFILE.md#아바타), [HTTP API 규약](CLE-API-CONV.md) 의 「9. 파일 업로드」 |
 | `FILE_REQUIRED` | 업로드 요청에 파일이 없거나 내용이 비어 있음(`file?.buffer?.length` 가 0). 확장자 불허(`INVALID_FILE_TYPE`)와 다른 코드다. 클라이언트가 취할 행동이 다르기 때문이다("파일을 고르세요" 와 "다른 형식으로 바꾸세요"). 메시지 문자열 파싱이 금지돼 있으므로 코드로 갈라야 분기할 수 있다. 현재 발행처는 아바타 업로드다 | 400 | [내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md) |
@@ -136,3 +136,11 @@ NERV Task `CLE-T-KCZGP6` 에서 행만 더했다. 백엔드가 409 로 내는데
 절차집 승인은 워크스페이스 기본 임베딩 설정으로 절차를 임베딩한다. 그 설정이 없는 경우는 지식 저장소의 `resolveEmbedding` 기본값 부재와 조건이 같다. 클라이언트가 할 일(기본 임베딩 설정 만들기)도 같아서 같은 `MODEL_CONFIG_NOT_FOUND`(404)를 쓴다. 절차집 본문 1MB 한도도 같은 판단이다. 한도 값만 경로별로 다르고 클라이언트가 할 일(본문 줄이기)은 같아서 `PAYLOAD_TOO_LARGE` 를 쓴다. 공개 웹훅의 `PUBLIC_WEBHOOK_BODY_TOO_LARGE` 처럼 파싱 뒤 따로 거는 도메인 한도가 아니다.
 
 - 절차집 본문 1MB 한도는 구현됐으므로 `PAYLOAD_TOO_LARGE`(요청 본문) 행의 설명과 정의 문서 열로 옮겼다. 승인의 `MODEL_CONFIG_NOT_FOUND` 는 구현 전이라 처음에는 표 아래 「계획된 조건」에 두었다. 2026-12-18 에 발행을 확인하고(`procedure-book-approval.service.ts`) 그 행의 설명과 정의 문서 열로 옮겼다(NERV Task `CLE-T-60X6AS`).
+
+### `VALIDATION_ERROR` 행은 노드 설정의 거절 사유를 나열하지 않는다
+
+결정일: 2026-12-18
+
+이 행은 노드 `config` 가 거절되는 경우로 통합 참조만 적었다. 그 뒤 워크플로우 호출 노드의 `identity` 입력 매핑과 SOP 에이전트 노드의 설정 모양 · 연결 서비스 유형 검사가 더해졌는데 행은 그대로였다. 노드가 검사를 더할 때마다 이 행도 고쳐야 하면 다시 어긋난다. 그래서 행에는 코드와 응답 모양만 두고 거절하는 값은 각 노드 문서에 맡긴다(NERV Task `CLE-T-ZVGKAE`).
+
+- **기각: 사유를 모두 나열한다.** 같은 규칙을 두 문서에 적게 된다. 클라이언트는 최상위 코드와 `details[].field` 로 처리하므로 이 표에 사유 목록이 없어도 된다.

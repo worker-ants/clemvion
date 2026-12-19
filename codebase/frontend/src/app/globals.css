@@ -80,6 +80,12 @@
   cursor: pointer;
 }
 
+/* 에디터 헤더(48px) 오른쪽 끝의 저장 · 실행 버튼을 토스트가 가리지 않게 헤더 아래에 띄운다.
+   저장 실패 토스트는 저절로 닫히지 않아서 가리면 다시 저장할 수 없다. sonner 가 이 값을 인라인으로 넣어 !important 가 필요하다. */
+body:has([data-editor-toolbar]) [data-sonner-toaster] {
+  --offset-top: 56px !important;
+}
+
 /* ===== Base Styles ===== */
 html {
   height: 100%;

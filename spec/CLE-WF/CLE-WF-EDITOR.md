@@ -2,19 +2,19 @@
 id: "CLE-WF-EDITOR"
 title: "워크플로우 에디터와 캔버스"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
-requirements: ["REQ-EDITOR-001", "REQ-EDITOR-002", "REQ-EDITOR-003", "REQ-EDITOR-004", "REQ-EDITOR-005", "REQ-EDITOR-006", "REQ-EDITOR-007", "REQ-EDITOR-008", "REQ-EDITOR-009", "REQ-EDITOR-010", "REQ-EDITOR-011", "REQ-EDITOR-012", "REQ-EDITOR-013", "REQ-EDITOR-014", "REQ-EDITOR-015", "REQ-EDITOR-016", "REQ-EDITOR-017", "REQ-EDITOR-018", "REQ-EDITOR-019", "REQ-EDITOR-020", "REQ-EDITOR-021", "REQ-EDITOR-022", "REQ-EDITOR-023", "REQ-EDITOR-024", "REQ-EDITOR-025", "REQ-EDITOR-026", "REQ-EDITOR-027", "REQ-EDITOR-028", "REQ-EDITOR-029", "REQ-EDITOR-030", "REQ-EDITOR-031", "REQ-EDITOR-032", "REQ-EDITOR-033", "REQ-EDITOR-034", "REQ-EDITOR-035", "REQ-EDITOR-036", "REQ-EDITOR-037", "REQ-EDITOR-038", "REQ-EDITOR-039", "REQ-EDITOR-040", "REQ-EDITOR-041", "REQ-EDITOR-042", "REQ-EDITOR-043", "REQ-EDITOR-044", "REQ-EDITOR-045", "REQ-EDITOR-046", "REQ-EDITOR-047", "REQ-EDITOR-048", "REQ-EDITOR-049", "REQ-EDITOR-050", "REQ-EDITOR-051", "REQ-EDITOR-052", "REQ-EDITOR-053", "REQ-EDITOR-054", "REQ-EDITOR-055", "REQ-EDITOR-056", "REQ-EDITOR-057", "REQ-EDITOR-058", "REQ-EDITOR-059"]
+requirements: ["REQ-EDITOR-001", "REQ-EDITOR-002", "REQ-EDITOR-003", "REQ-EDITOR-004", "REQ-EDITOR-005", "REQ-EDITOR-006", "REQ-EDITOR-007", "REQ-EDITOR-008", "REQ-EDITOR-009", "REQ-EDITOR-010", "REQ-EDITOR-011", "REQ-EDITOR-012", "REQ-EDITOR-013", "REQ-EDITOR-014", "REQ-EDITOR-015", "REQ-EDITOR-016", "REQ-EDITOR-017", "REQ-EDITOR-018", "REQ-EDITOR-019", "REQ-EDITOR-020", "REQ-EDITOR-021", "REQ-EDITOR-022", "REQ-EDITOR-023", "REQ-EDITOR-024", "REQ-EDITOR-025", "REQ-EDITOR-026", "REQ-EDITOR-027", "REQ-EDITOR-028", "REQ-EDITOR-029", "REQ-EDITOR-030", "REQ-EDITOR-031", "REQ-EDITOR-032", "REQ-EDITOR-033", "REQ-EDITOR-034", "REQ-EDITOR-035", "REQ-EDITOR-036", "REQ-EDITOR-037", "REQ-EDITOR-038", "REQ-EDITOR-039", "REQ-EDITOR-040", "REQ-EDITOR-041", "REQ-EDITOR-042", "REQ-EDITOR-043", "REQ-EDITOR-044", "REQ-EDITOR-045", "REQ-EDITOR-046", "REQ-EDITOR-047", "REQ-EDITOR-048", "REQ-EDITOR-049", "REQ-EDITOR-050", "REQ-EDITOR-051", "REQ-EDITOR-052", "REQ-EDITOR-053", "REQ-EDITOR-054", "REQ-EDITOR-055", "REQ-EDITOR-056", "REQ-EDITOR-057", "REQ-EDITOR-058", "REQ-EDITOR-059", "REQ-EDITOR-060", "REQ-EDITOR-061", "REQ-EDITOR-062"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "f77569212e6d90d8d5111e3dacf4d401c6932ca0f8c3f3e56ba904bfb157cc81"
+content_hash: "e656ccc94700e1661446914bd2d62b5109617729ee6987ae4be1f68369c67699"
 read_as: "approved_fallback"
-task: "CLE-T-HXRXZH"
+task: "CLE-T-3K7VSA"
 source_paths: ["spec/3-workflow-editor/0-canvas.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "70cbd53e81391a3facb6add711f8ec3eeac526542e36748f731e6410632fd458"
-etag: "sha256-7771d63b6e0ed6d6ed7b4a0f131c7f55ed4c8c19ee757f174270a416d1aaf561"
+mirror_sha256: "8b32ad1c03a3435661c7754338cd0134c466aac5fb592acf1439d4c40f85c5a4"
+etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
 ---
 > 구현 상태: 부분 구현 (팔레트 Installed 섹션, AI 에이전트 · 정보 추출기 · 수동 트리거 노드의 설정 요약, Undo/Redo 를 줌 오버레이로 합치기는 미구현. 그리드 스냅은 미결 사항) · 원문: `spec/3-workflow-editor/_product-overview.md` (§1~§4, §6 ED-SV-01·02, §9), `spec/3-workflow-editor/0-canvas.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -95,6 +95,9 @@ etag: "sha256-7771d63b6e0ed6d6ed7b4a0f131c7f55ed4c8c19ee757f174270a416d1aaf561"
 - REQ-EDITOR-057 IF 캔버스 저장이 새 노드로 싣는 id 를 다른 워크플로우의 노드가 이미 쓰고 있으면 THE SYSTEM SHALL 저장을 400 `VALIDATION_ERROR` 로 거부하고 그 노드 행을 덮어쓰지 않는다.
 - REQ-EDITOR-058 IF 캔버스 저장의 `containerId`·`toolOwnerId`·연결선 끝점이 이번 페이로드에 없는 노드를 가리키면 THE SYSTEM SHALL 저장을 400 `VALIDATION_ERROR` 로 거부하고 틀린 필드를 모두 `details[]` 에 싣는다.
 - REQ-EDITOR-059 WHEN 사용자가 노드를 붙여넣거나 복제하면 THE SYSTEM SHALL 지금 사용자가 그 워크플로우에서 고를 수 없는 통합 참조를 비우고 비운 노드를 경고로 알린다.
+- REQ-EDITOR-060 IF 서버가 캔버스 저장을 400 으로 거부하면 THE SYSTEM SHALL 거부 이유를 토스트에 보이고 노드를 가리키는 이유에는 그 노드의 이름을 함께 보인다.
+- REQ-EDITOR-061 IF 캔버스 저장이 400 이 아닌 응답을 받거나 응답을 받지 못해 실패하면 THE SYSTEM SHALL 저장하지 못한 사실과 이유를 토스트로 알린다.
+- REQ-EDITOR-062 WHEN 사용자가 저장 실패 토스트의 「노드 보기」를 누르면 THE SYSTEM SHALL 이유에 나온 첫 노드를 선택해 설정 패널을 열고 캔버스를 그 노드가 보이는 위치로 옮긴다.
 
 ## 하위 문서
 
@@ -104,7 +107,7 @@ etag: "sha256-7771d63b6e0ed6d6ed7b4a0f131c7f55ed4c8c19ee757f174270a416d1aaf561"
 | [워크플로우 에디터 — 노드 시각 표현](CLE-WF-EDITOR-NODE.md) | 노드 외형·상태 표시, 설정 요약, 미설정 경고와 경고 배지, `⚠ Missing` 배지, 삭제 버튼, 수동 트리거 노드의 편집 제약 | REQ-EDITOR-022~024, REQ-EDITOR-039~046 |
 | [워크플로우 에디터 — 컨테이너 편집](CLE-WF-EDITOR-CONTAINER.md) | 컨테이너의 시각 표현, 소속(`containerId`) 자동 동기화, 제약, 컨테이너 삭제, 중첩, 제거된 도구 영역 | REQ-EDITOR-047~055, REQ-EDITOR-058 |
 
-에디터 진입(REQ-EDITOR-001~004)과 저장(REQ-EDITOR-031~035, REQ-EDITOR-057)은 이 문서가 맡는다.
+에디터 진입(REQ-EDITOR-001~004)과 저장(REQ-EDITOR-031~035, REQ-EDITOR-057, REQ-EDITOR-060~062)은 이 문서가 맡는다.
 
 ## 화면 레이아웃
 
@@ -150,9 +153,45 @@ flowchart LR
 | 수동 저장 | 헤더 `Save` 버튼 또는 `Ctrl+S`(Mac 은 `Cmd+S`). 바로 저장한다. 저장하지 않은 변경이 없거나 그래프 경고 규칙에 `error` 가 있으면(`hasError`) 버튼이 비활성이다. `hasError` 는 캔버스 로컬 평가 결과만 본다. 저장 응답과 그래프 경고 조회로 받은 백엔드 전용 경고는 버튼을 막지 않는다. |
 | 실행 직전 저장 | 전체 실행·선택 노드부터 실행·단일 노드 실행을 시작할 때 `isDirty` 면 실행 전에 먼저 저장한다. 그래서 실행은 항상 최신 캔버스로 한다. |
 | 저장 표시 | 헤더 상태 텍스트 "저장 중..." / "저장되지 않은 변경 사항" / "저장됨"(`isSaving`·`isDirty` 기준) |
-| 저장 API | store 액션 `saveWorkflow` 가 API client `saveCanvas`(`POST /workflows/:id/save`)를 불러 현재 노드·연결선 전체를 저장한다. 마지막 저장이 서버 상태가 된다. 새 노드 id 는 클라이언트가 발급한 UUID 다. 붙여넣기와 복제도 id 를 새로 발급한다. 다른 워크플로우의 노드가 쓰는 id 를 실으면 저장이 400 이다([데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 새로 넣거나 바꾼 통합 참조가 저장자나 워크플로우 작성자가 쓸 수 없는 통합을 가리켜도 400 이다(같은 절의 「통합 참조」). 서버 처리 흐름은 [워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 에 있다. 저장이 성공하면 응답의 백엔드 전용 그래프 경고(`data.graphWarnings`)로 편집기의 백엔드 전용 경고 목록을 바꾼다([그래프 경고 규칙 §편집기의 백엔드 전용 경고 표시](CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)). `data.graphWarnings` 의 항목 모양과 싣는 규칙은 [그래프 경고 규칙 §평가 시점과 3중 가드](CLE-WF-WARN.md#평가-시점과-3중-가드) 가 정한다. |
+| 저장 API | store 액션 `saveWorkflow` 가 API client `saveCanvas`(`POST /workflows/:id/save`)를 불러 현재 노드·연결선 전체를 저장한다. 마지막 저장이 서버 상태가 된다. 새 노드 id 는 클라이언트가 발급한 UUID 다. 붙여넣기와 복제도 id 를 새로 발급한다. 다른 워크플로우의 노드가 쓰는 id 를 실으면 저장이 400 이다([데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)). 새로 넣거나 바꾼 통합 참조가 저장자나 워크플로우 작성자가 쓸 수 없는 통합을 가리켜도 400 이다(같은 절의 「통합 참조」). 거부된 이유는 토스트로 알린다([저장이 거부되거나 실패할 때](#저장이-거부되거나-실패할-때)). 서버 처리 흐름은 [워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 에 있다. 저장이 성공하면 응답의 백엔드 전용 그래프 경고(`data.graphWarnings`)로 편집기의 백엔드 전용 경고 목록을 바꾼다([그래프 경고 규칙 §편집기의 백엔드 전용 경고 표시](CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)). `data.graphWarnings` 의 항목 모양과 싣는 규칙은 [그래프 경고 규칙 §평가 시점과 3중 가드](CLE-WF-WARN.md#평가-시점과-3중-가드) 가 정한다. |
 
 설정 패널의 변경은 `변경 저장`·`JSON 적용` 을 눌러야 에디터 상태에 들어간다([노드 포트와 설정 패널](CLE-WF-NODEPANEL.md)). AI 어시스턴트의 편집도 에디터 상태에 바로 반영되고 위 두 경로로만 저장된다([워크플로우 AI 어시스턴트](CLE-WF-ASSIST.md)).
+
+### 저장이 거부되거나 실패할 때
+
+헤더 `Save` · `Ctrl+S` · 실행 직전 저장 가운데 어느 경로로 저장했든 실패하면 같은 토스트로 알린다. 편집한 내용과 "저장되지 않은 변경 사항" 표시는 그대로 남고, 실행 직전 저장이 실패하면 실행을 시작하지 않는다. 다른 저장이 진행 중이라 요청을 보내지 않은 경우는 실패가 아니므로 알리지 않는다.
+
+**토스트 모양**
+
+- 제목은 「저장하지 못했어요」이고 그 아래에 이유를 한 줄에 하나씩 보인다. 서버가 보낸 순서로 5개까지 보이고 나머지는 「그 밖에 N건」으로 줄인다. 같은 줄은 한 번만 보인다.
+- 노드를 가리키는 이유가 있으면 「노드 보기」 버튼을 둔다. 저장하는 사이에 그 노드를 지웠거나 다른 워크플로우를 열었으면 버튼을 눌러도 아무 일도 하지 않는다.
+- 시간이 지나도 저절로 닫히지 않는다([에러 토스트의 공용 규칙](../CLE-API/CLE-API-ERROR.md#42-토스트)). 사용자가 닫거나, 저장이 성공하거나, 에디터를 나가면 닫힌다.
+- 저장 실패 토스트는 한 번에 하나만 보인다. 저장이 다시 실패하면 새 이유로 바꾼다.
+
+**이유 줄**
+
+| 서버 응답 | 보이는 이유 |
+| --- | --- |
+| 400 `VALIDATION_ERROR`, `details[]` 있음 | 원소마다 `<위치>: <문구>` 한 줄 |
+| 400 `VALIDATION_ERROR`, `details[]` 없음(수동 트리거 노드가 없거나 둘 이상) | `message` 의 문구 한 줄 |
+| 400 `INVALID_TRIGGER_PARAMETERS` | `details[]` 마다 수동 트리거 노드의 이름과 `details[].field`(파라미터 이름) 한 줄 |
+| 400 `RESERVED_VARIABLE_NAME` | `details.offenders[]` 마다 노드 이름과 쓸 수 없는 변수 이름 한 줄 |
+| 400 `GRAPH_VALIDATION_FAILED` | 캔버스의 오류 배지를 보라는 안내 한 줄. 규칙마다의 문구는 배지 툴팁이 보인다([그래프 경고 규칙](CLE-WF-WARN.md)) |
+| 409 `DUPLICATE_NODE_LABEL` | 보낸 캔버스에서 이름이 겹치는 노드마다 한 줄. 서버처럼 글자가 모두 같을 때만 겹친 것으로 본다 |
+| 그 밖의 에러 응답(409 `WORKFLOW_VERSION_CONFLICT`, 413 `PAYLOAD_TOO_LARGE`, 5xx 등) | 에러 코드로 고른 문구 한 줄. 고를 문구가 없으면 서버 `message` |
+| 응답 없음(네트워크 오류 등) | 연결을 확인하고 다시 저장하라는 안내 한 줄 |
+
+**위치**: `details[].field` 의 배열 번호는 요청에 실어 보낸 순서다. 그래서 편집기의 지금 목록이 아니라 보낸 캔버스에서 이름을 찾는다.
+
+- `nodes[2].containerId` 처럼 노드를 가리키면 그 노드의 이름을 보인다. `nodes[3].config.integrationId` 처럼 설정 값을 가리키면 줄 끝 괄호에 `config.` 뒤의 경로(`integrationId`)를 붙인다.
+- `edges[0].sourceNodeId` 처럼 연결선을 가리키면 「시작 노드 → 끝 노드」 이름을 보인다. 보낸 캔버스에 없는 쪽은 「없는 노드」로 적는다.
+- 그 밖의 경로(예: `name`)는 그대로 보인다.
+
+**문구**: 서버 문구는 영문이고 한국어는 [백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md) 이 고른다. 저장 전용 매핑 체계를 새로 만들지 않는다.
+
+- **`VALIDATION_ERROR` 의 `details[].message` 와 수동 트리거 노드 개수의 `message`**: 서버가 정한 고정 영문이라 원문을 키로 `WARNING_KO` 에서 찾는다(규칙 3). 저장을 거부하는 고정 문구를 서버에 더하면 같은 변경에서 `WARNING_KO` 에도 올린다. 고정 문구 목록은 `backend-labels.test.ts` 가 서버 소스와 `WARNING_KO` 에 대조한다. 새 문구를 그 목록에 올리는 일은 사람이 한다. 요청 검증 라이브러리가 만드는 문구는 고정 문구가 아니라서 올리지 않고 영문 그대로 보인다.
+- **`GRAPH_VALIDATION_FAILED`**: `ERROR_KO` 의 문구를 `translateBackendError` 로 고른다(규칙 5 표 1행).
+- **그 밖의 코드**: `resolveServerError` 로 고른다(규칙 5 표 5행). 저장 화면에서 문구를 따로 정할 코드(`INVALID_TRIGGER_PARAMETERS` · `RESERVED_VARIABLE_NAME` · `DUPLICATE_NODE_LABEL` · `WORKFLOW_VERSION_CONFLICT` · `PAYLOAD_TOO_LARGE`)의 문구는 `save-failure.ts` 의 표가 `overrides` 로 먼저 고른다. 값은 ko/en 짝이 있는 `editor.*` 사전 키다. 표에 올린 코드마다 사전 키가 있는지는 타입(`TranslationKey`)과 단위 테스트가 본다. 백엔드가 내는 코드 집합과의 대조는 강제하지 않는다.
 
 ### 저장과 버전
 
@@ -206,6 +245,7 @@ flowchart LR
 - `codebase/frontend/src/components/editor/workflow-editor.tsx` (에디터 루트와 전역 단축키)
 - `codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx` (헤더 툴바, 저장 버튼, 더보기 메뉴)
 - `codebase/frontend/src/lib/stores/editor-store.ts` (에디터 상태, `saveWorkflow`)
+- `codebase/frontend/src/lib/stores/save-failure.ts` (저장 실패 응답을 이유 줄로 바꾸고 토스트로 알리기)
 - `codebase/frontend/src/lib/stores/backend-graph-warnings.ts` (백엔드 전용 그래프 경고 목록)
 
 ## Rationale
@@ -227,3 +267,15 @@ flowchart LR
 이전 판은 에디터 헤더 더보기(⋮) 메뉴에 가져오기도 있다고 적었지만 구현에는 없다. `editor-toolbar.tsx` 의 더보기 메뉴에는 내보내기(`handleExport`)만 있고, 가져오기(`importWorkflow`)를 부르는 곳은 워크플로우 목록 화면(`page.tsx`) 하나뿐이다. 사용자 가이드도 가져오기를 목록 화면에서만 안내한다. 그래서 명세를 구현에 맞춰 더보기 메뉴에는 내보내기만 적고 가져오기는 목록 화면 헤더의 `⤓ Import` 에만 둔다.
 
 가져오기는 늘 새 워크플로우를 만든다. 지금 열어 둔 워크플로우를 편집하는 에디터 문맥과 맞지 않아서 에디터의 가져오기는 만들지 않았다. 같은 판단이 [워크플로우 목록과 폴더](CLE-WF-LIST.md) 의 Rationale 7 「가져오기는 목록 화면에만 둔다」 에 있다.
+
+### R-7. 저장 실패는 이유를 적은 토스트로 알린다
+
+결정일: 2026-12-18
+
+저장이 거부되면 "저장되지 않은 변경 사항" 표시만 돌아오고 이유는 브라우저 콘솔에만 남았다. 사용자는 어느 노드를 고쳐야 하는지 알 수 없었다(NERV Task `CLE-T-3K7VSA`). 표시 모양은 사용자가 정했다.
+
+- 에디터의 다른 알림도 토스트라서 같은 모양을 쓴다. 캔버스를 고치는 동안 이유를 볼 수 있어야 해서 저절로 닫지 않는다. 네트워크 오류처럼 일시적인 실패도 에러 토스트의 공용 규칙대로 남기고 다음 저장이 성공하면 닫는다.
+- 기각: 캔버스 위에 이유를 모두 적은 띠를 두는 안. 눈에 잘 띄지만 캔버스 자리를 차지하고 이 용도로만 쓰는 화면 요소가 하나 더 생긴다.
+- 기각: 대화상자로 보이는 안. `Ctrl+S` 를 누를 때마다 편집이 끊기고 닫으면 이유가 사라진다.
+- 설정 값의 경로를 괄호에 남긴다. 통합을 여러 개 쓰는 노드에서는 노드 이름과 문구만으로 어느 자리인지 알 수 없다. 경로를 설정 화면의 필드 이름으로 바꾸려면 노드마다 대응표가 필요해서 하지 않는다.
+- `VALIDATION_ERROR` 의 `details[].code` 는 모두 `INVALID_FIELD` 라 코드로 문구를 고를 수 없다. 서버 응답 모양을 바꾸지 않고 영문 문구를 키로 쓰는 기존 매핑(규칙 3)의 대상에 저장 거부 문구를 더했다. `WARNING_KO` 는 이름이 경고지만 영문 문구 전체를 키로 쓰는 표라서 같은 꼴의 표를 하나 더 만들지 않았다.
