@@ -39,6 +39,9 @@ export class ProcedureBookApprovedFactsQuery {
   /**
    * 절차집 ID 별 최신 승인 버전. 다른 워크스페이스의 절차집, 지워졌거나 승인 버전이 없는 절차집은 Map 에 없다. UUID 모양이
    * 아닌 ID 는 조회하지 않는다.
+   *
+   * 컴파일 결과의 `tools` 가 도구 배열이 아니면 절차집 ID 를 담아 던진다. 바인딩 없음으로 읽으면 있어야 할 경고가 조용히
+   * 사라진다.
    */
   async findLatest(
     bookIds: readonly string[],
@@ -60,9 +63,12 @@ export class ProcedureBookApprovedFactsQuery {
       .addOrderBy('v.version', 'DESC')
       .getRawMany<ApprovedBookRow>();
     for (const row of rows) {
-      if (row.tools != null && !Array.isArray(row.tools)) {
+      if (
+        row.tools != null &&
+        (!Array.isArray(row.tools) || row.tools.some((tool) => tool == null))
+      ) {
         throw new Error(
-          `절차집 ${row.bookId} 의 컴파일 결과 tools 가 배열이 아니다`,
+          `절차집 ${row.bookId} 의 컴파일 결과 tools 가 도구 배열이 아니다`,
         );
       }
       map.set(row.bookId, {

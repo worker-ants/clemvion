@@ -105,23 +105,16 @@ describe('ProcedureBookApprovedFactsQuery', () => {
   });
 
   // 컴파일 결과의 모양은 승인할 때 보장된다. 깨진 값은 바인딩 없음으로 넘기지 않고 던진다. 부르는 쪽이 로그를 남긴다.
-  it('tools 가 배열이 아니면 던진다', async () => {
+  it.each([
+    ['배열이 아니면', { 0: {} }],
+    ['원소가 null 이면', [null]],
+  ])('tools 가 %s 절차집 ID 를 담아 던진다', async (_label, tools) => {
     queryBuilder.getRawMany.mockResolvedValue([
-      { bookId: BOOK, services: ['cafe24'], tools: { 0: {} } },
+      { bookId: BOOK, services: ['cafe24'], tools },
     ]);
 
     await expect(query.findLatest([BOOK], WORKSPACE)).rejects.toThrow(
-      `절차집 ${BOOK} 의 컴파일 결과 tools 가 배열이 아니다`,
-    );
-  });
-
-  it('tools 원소가 null 이면 던진다', async () => {
-    queryBuilder.getRawMany.mockResolvedValue([
-      { bookId: BOOK, services: ['cafe24'], tools: [null] },
-    ]);
-
-    await expect(query.findLatest([BOOK], WORKSPACE)).rejects.toThrow(
-      TypeError,
+      `절차집 ${BOOK} 의 컴파일 결과 tools 가 도구 배열이 아니다`,
     );
   });
 
