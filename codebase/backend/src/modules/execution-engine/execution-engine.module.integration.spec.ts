@@ -64,11 +64,14 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
   });
 
   it('SOP 도구 실행기와 AI 에이전트 브리지가 같은 실행 층을 쓴다', () => {
+    const ops = moduleRef.get(IntegrationOps, { strict: false });
+    expect(ops).toBeInstanceOf(IntegrationOps);
+    // `ops` 는 SopToolExecutor 의 private 필드다. 이름이 바뀌어 undefined 가 되면 위 인스턴스 단언과 어긋나 실패한다.
     const executor = moduleRef.get(SopToolExecutor, { strict: false });
-    // `ops` 는 private 이다. 모듈마다 실행 층을 따로 만들면 값은 같은 모양이라 여기서만 드러난다.
-    expect((executor as unknown as { ops: unknown }).ops).toBe(
-      deps.integrationOps,
-    );
+    const executorOps = (executor as unknown as { ops: unknown }).ops;
+    expect(executorOps).toBeInstanceOf(IntegrationOps);
+    expect(executorOps).toBe(ops);
+    expect(deps.integrationOps).toBe(ops);
   });
 
   it('AI 에이전트 provider 조립에 두 브리지가 들어가고 조립 중 경고가 없다', () => {
