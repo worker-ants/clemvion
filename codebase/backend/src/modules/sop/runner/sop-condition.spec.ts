@@ -95,6 +95,27 @@ describe('evaluateSopCondition — 3값 판정 (CLE-SOP-TURN-CASE 「조건식 �
     ).toBe('undecided');
   });
 
+  it('숫자로 적은 이름은 글자로 적은 이름과 같은 필요 값을 읽는다', () => {
+    const filled = input({ 1: '값' });
+    const empty = input();
+    const pairs: [unknown, unknown][] = [
+      [{ '!!': { var: 1 } }, { '!!': { var: '1' } }],
+      [{ has: [1] }, { has: ['1'] }],
+      [{ hasSource: [1, 'user'] }, { hasSource: ['1', 'user'] }],
+      [{ missing: [1] }, { missing: ['1'] }],
+    ];
+    expect(
+      pairs.map(([number]) => evaluateSopCondition(number, filled).verdict),
+    ).toEqual(['true', 'true', 'true', 'false']);
+    for (const [number, text] of pairs) {
+      for (const values of [filled, empty]) {
+        expect(evaluateSopCondition(number, values)).toEqual(
+          evaluateSopCondition(text, values),
+        );
+      }
+    }
+  });
+
   it('daysSince 의 오늘은 넘긴 시각이다', () => {
     const values = input({ 구매일: '2026-11-29' });
     expect(

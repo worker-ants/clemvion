@@ -127,7 +127,8 @@ function directNeedNames(operator: string, raw: unknown): string[] {
 }
 
 /**
- * 조건이 읽는 필요 값을 미리 훑어 없는 이름을 모은다. `missing` · `has` 의 인자는 값의 유무만 묻으므로 세지 않는다.
+ * 조건이 읽는 필요 값을 미리 훑어 없는 이름과 참조한 값을 모은다. `missing` · `has` 는 값의 유무만 묻으므로
+ * 없는 이름으로 세지 않는다. `has` 가 물은 값이 있으면 참조한 값에 넣는다.
  */
 function collectReads(
   rule: unknown,
@@ -200,10 +201,11 @@ function readVariable(name: string, input: SopConditionInput): unknown {
 }
 
 function needEntry(
-  name: unknown,
+  rawName: unknown,
   input: SopConditionInput,
 ): SopCaseValue | undefined {
-  if (typeof name !== 'string') return undefined;
+  const name = nameOf(rawName);
+  if (name === null) return undefined;
   const resolved = resolveVariable(name);
   if (resolved.kind !== 'need') return undefined;
   const entry = Object.hasOwn(input.values, resolved.name)
