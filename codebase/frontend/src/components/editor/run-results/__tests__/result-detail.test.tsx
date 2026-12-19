@@ -23,6 +23,14 @@ vi.mock("@/lib/websocket/ws-client", () => ({
   }),
 }));
 
+// 소켓이 끊기면 submit_form 은 REST 재개로 보낸다.
+const { continueExecutionMock } = vi.hoisted(() => ({
+  continueExecutionMock: vi.fn(),
+}));
+vi.mock("@/lib/api/executions", () => ({
+  executionsApi: { continueExecution: continueExecutionMock },
+}));
+
 // Mock node-definitions
 const { listAllSopTrace } = vi.hoisted(() => ({ listAllSopTrace: vi.fn() }));
 vi.mock("@/lib/api/sop-trace", () => ({
@@ -1224,7 +1232,13 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
 describe("ResultDetail — SOP 확인 카드 응답", () => {
   beforeEach(() => {
     wsEmitMock.mockReset();
+    continueExecutionMock.mockReset();
+    continueExecutionMock.mockResolvedValue(undefined);
     Element.prototype.scrollIntoView = vi.fn() as never;
+  });
+
+  afterEach(() => {
+    wsIsConnectedMock.mockReturnValue(true);
   });
 
   const SOP_CARD = {
@@ -1313,6 +1327,23 @@ describe("ResultDetail — SOP 확인 카드 응답", () => {
       expect(screen.getByRole("button", { name: "확정" })).toBeInTheDocument();
     },
   );
+
+  it("소켓이 끊겨 있으면 REST 재개로 보내고 카드를 내리는 콜백을 부른다", () => {
+    wsIsConnectedMock.mockReturnValue(false);
+    const onSopConfirmationRespond = renderSopCard();
+
+    click("확정");
+
+    expect(wsEmitMock).not.toHaveBeenCalled();
+    expect(continueExecutionMock).toHaveBeenCalledTimes(1);
+    expect(continueExecutionMock).toHaveBeenCalledWith("exec-1", {
+      caseId: "case-1",
+      actionId: "act-1",
+      version: 2,
+      decision: "confirm",
+    });
+    expect(onSopConfirmationRespond).toHaveBeenCalledTimes(1);
+  });
 
   it("실행 ID 가 없으면 카드 버튼을 잠가 눌러도 보내지 않고 카드를 그대로 둔다", () => {
     const onSopConfirmationRespond = renderSopCard({ executionId: null });
