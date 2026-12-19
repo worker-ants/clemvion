@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-RESUME"
 title: "큐 워커 — 재개 큐와 사전 검증"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "ac6f05451b71dcb10091115607c73d10d6f228292e0e838cc29945e328fe6aba"
-read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+content_hash: "c0b524649a36f634c05adb21148027f8a39878450b3f3c85c658a3bfe81da63f"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "185eb7697e54fc238cd5c4d10c5c0ba2d5cc5aa438182be6083da395b7a89f99"
-etag: "sha256-637a887ca7fa7a5ca91ca62841b02e57d325e38fb623ce77801d168f817140ab"
+mirror_sha256: "407f92c7de578a42fa25edf513971972de987704727e16468a1acbde3368a106"
+etag: "sha256-8b48f5b197acb280fb9fa2ca5a6b071561ae879d2b8eda5250d6f0c6384734ec"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-637a887ca7fa7a5ca91ca62841b02e57d325e38fb623ce77801d168f817140ab"
 | DLQ | 모든 시도를 소진하면 실행을 `cancelled` + `error.code='RESUME_FAILED'` 로 마감한다. 처리는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다. |
 | 워커 동시성 | `CONTINUATION_WORKER_CONCURRENCY`(기본 1). 아래 [워커 동작](#워커-동작) 참조. |
 
-`retry_last_turn` 은 AI 에이전트 멀티턴의 마지막 턴 재시도(`retry_last_turn`, WebSocket `execution.retry_last_turn`) 전용이다. 대상 행은 입력 대기 행이 아니라 새로 만든 `running` 행이다. 그래서 입력 대기 사전 검증과 `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이가 적용되지 않는다. 대신 `applyRetryLastTurn` 이 자체 원자 claim 을 한다(2026-07-28). 마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
+`retry_last_turn` 은 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이다. AI 에이전트(멀티턴)와 SOP 에이전트가 이 재시도를 받는다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#보존-예외-_retrystate)). 대상 행은 입력 대기 행이 아니라 새로 만든 `running` 행이다. 그래서 입력 대기 사전 검증과 `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이가 적용되지 않는다. 대신 `applyRetryLastTurn` 이 자체 원자 claim 을 한다(2026-07-28). 마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
 
 ### 발행 흐름
 

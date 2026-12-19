@@ -2,35 +2,43 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "48afd89537eef5c80672979152f5d46058280b603330c794335add155b6dd8e1"
-read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+content_hash: "339a4a96df0d55b36f6a0915527b1a29dbf54bdc351e9923734c687416c039e1"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "380c7cbc31b327c57088490b23657d8a84e5dc92575d1593f3100c24fdfe8472"
-etag: "sha256-9507b5a1f702d657bb0dd9d1417d0f093bfcd50d1290570a7170ad8feb673095"
+mirror_sha256: "244dd96cae72ae757428a020405adfcf5066539899ab50ef81c1ce7f866b0c8e"
+etag: "sha256-40f21502a66bce6a8851c7bf28be4182d434e7424bf1e7e89f40e8ecb0d0ea1b"
 ---
 ## 개요
 
-이 문서는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 하위 문서로 멀티턴 AI 노드의 마지막 턴 재시도(`retry_last_turn`)를 정한다. 재시도용 보존 예외 `_retryState`, 재진입 흐름, 작업 배달 claim, 재시도 전제, 재시도 턴 중 취소를 다룬다. 실행 상태의 `failed → running` · `failed → waiting_for_input` 전이와 `allowRetryReentry` opt-in 의 DB 가드 규칙은 부모 문서의 [허용 전이](CLE-EXEC-STATE.md#허용-전이) 와 [원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 에 있다. 재구성에 쓰는 `buildRetryReentryState` 와 식별 필드 불변식은 [입력 대기와 재개 상태](CLE-EXEC-STATE-RESUME.md#보존-예외-_resumecheckpoint) 에 있다.
+이 문서는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 하위 문서로 AI 에이전트(멀티턴)·SOP 에이전트 노드의 마지막 턴 재시도(`retry_last_turn`)를 정한다. 재시도용 보존 예외 `_retryState`, 재진입 흐름, 작업 배달 claim, 재시도 전제, 재시도 턴 중 취소를 다룬다. 실행 상태의 `failed → running` · `failed → waiting_for_input` 전이와 `allowRetryReentry` opt-in 의 DB 가드 규칙은 부모 문서의 [허용 전이](CLE-EXEC-STATE.md#허용-전이) 와 [원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 에 있다. 재구성에 쓰는 `buildRetryReentryState` 와 식별 필드 불변식은 [입력 대기와 재개 상태](CLE-EXEC-STATE-RESUME.md#보존-예외-_resumecheckpoint) 에 있다.
 
 ## 보존 예외 `_retryState`
 
-- 멀티턴 AI 에이전트가 재시도 가능한 에러(HTTP 429·5xx·네트워크 타임아웃, `output.error.details.retryable === true`)로 끝나면 `buildMultiTurnFinalOutput` 이 `_resumeState` 스냅샷을 `_retryState` 로 옮긴다. 최상위 필드이며 노드 출력 다섯 필드의 예외다.
+노드가 재시도 가능한 에러(`output.error.details.retryable === true`)로 끝나면 실패한 턴을 다시 돌릴 상태를 `_retryState` 로 남긴다. 최상위 필드이며 노드 출력 다섯 필드의 예외다. 재시도를 받는 노드는 AI 에이전트(멀티턴)와 SOP 에이전트다. 만드는 쪽과 담는 값은 노드마다 다르다.
+
+| 노드 | 만드는 쪽 | 재시도 가능한 에러 | 담는 턴 전 상태 | 다시 도는 범위 |
+| --- | --- | --- | --- | --- |
+| AI 에이전트(멀티턴) | `buildMultiTurnFinalOutput` | HTTP 429·5xx·네트워크 타임아웃 | `_resumeState` 의 부분집합 | 마지막 사용자 메시지부터 LLM 을 다시 부른다 |
+| SOP 에이전트 | `buildSopRetryState` | LLM 에러 분류 `rate_limit`·`unavailable`·`timeout`([에러 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드)) | [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 `messages`·`turnCount` | 턴 전 runner 상태와 그 턴의 입력으로 턴 전체를 다시 돌린다 |
+| 정보 추출기 | 없음 | 해당 없음 | 해당 없음 | 재시도를 받지 않는다. `retryable` 이 true 인 에러로 끝나도 `_retryState` 를 만들지 않는다 |
+
+- 명령 처리와 재시도 턴 시작(`RetryTurnService`)은 노드 종류를 가리지 않고 `_retryState` 가 있는지만 본다. 그래서 대상 노드는 이 필드를 만드는 쪽이 정한다.
 - 최종 출력을 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)는 `_resumeState` 만 지우고 `_retryState` 를 남긴다. 그래서 `NodeExecution.outputData._retryState` 로 DB 에 저장된다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 이 필드는 다음 노드 입력에 들어가지 않는다.
-- 모양은 `_resumeState` 의 부분집합에 `expiresAt: ISO 8601` 을 더한 것이다. TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록 전체(`lastUserMessage` 등)는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 보존 예외 절에 있다.
+- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
 - **소비(원자적)**: WebSocket 명령 `execution.retry_last_turn` 이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인한 뒤 **같은 트랜잭션에서 `_retryState` 키를 지우고(소비) 새 노드 실행 행을 만든다**. 이어 재개 큐(`execution-continuation`)에 `retry_last_turn` 작업을 발행하고 워커가 새 행을 `_retryState` 로 채워 멀티턴 루프에 다시 들어간다. 키 삭제가 affected=1 인 쪽만 진행하므로 동시에 온 재시도가 행을 두 번 만들지 않는다. TTL 이 지났거나 이미 소비된 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 다. 재시도 턴을 돌리려면 워커 컨텍스트가 필요해 WebSocket gateway 가 동기로 처리할 수 없으므로 재개 큐로 넘긴다.
-- 사용자 쪽 흐름은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 에러 포트 절에 있다.
+- 사용자 쪽 흐름은 AI 에이전트는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 에러 포트 절, SOP 에이전트는 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
 
 ## 마지막 턴 재시도 재진입
 
-마지막 턴 재시도(`retry_last_turn`)는 재시도 가능한 에러로 끝난 멀티턴 AI 노드의 마지막 LLM 호출을 같은 실행 안에서 다시 돌린다. [재실행](CLE-EXEC-RERUN.md) 과 다르다.
+마지막 턴 재시도(`retry_last_turn`)는 재시도 가능한 에러로 끝난 AI 에이전트(멀티턴)·SOP 에이전트 노드의 마지막 턴을 같은 실행 안에서 다시 돌린다. 턴 안에서 다시 도는 범위는 [위 표](#보존-예외-_retrystate)처럼 노드마다 다르다. [재실행](CLE-EXEC-RERUN.md) 과 다르다.
 
 ```mermaid
 sequenceDiagram
@@ -78,6 +86,7 @@ sequenceDiagram
   - 워커 진입 시점: `applyRetryLastTurn` 이 배달 claim 뒤 실행을 다시 읽는다. 명령과 워커 사이에 실행이 `failed` 에서 벗어났으면 새 행을 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 같은 실행의 다른 재시도 턴이 park 했거나 실행이 취소된 경우다. 실행은 건드리지 않는다. 새 행 마감은 조건부 UPDATE(`status = 'running'`)라 이미 닫힌 행이면 이벤트도 내지 않는다.
 - 이 확인은 재시도 턴이 살아 있는 본 흐름과 같은 실행에서 함께 도는 것을 막는다.
   - 노드가 에러로 끝나도 에러 포트로 흐름이 이어지면 실행은 `failed` 가 아니다(`running`·`waiting_for_input`·`completed`). 이때 [다시 시도] 버튼이 보여도 재시도는 거절된다.
+  - 재개 턴의 에러는 `port: 'error'` 여도 에러 포트로 흐름을 잇지 않고 실행을 `failed` 로 마감하므로 재시도 대상이다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)).
   - [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md) 의 병렬 분기 안에서 실패했고 `errorPolicy` 가 `continue` 면 다른 분기가 도는 동안 실행은 `running` 이라 거절된다. 다른 정책에서는 모든 분기가 끝난 뒤에 실행이 `failed` 가 되므로 재시도 턴이 형제 분기와 겹치지 않는다.
 - **실행 단위 claim**: 워커 진입 확인을 통과하면 같은 실행의 재시도 턴을 하나만 들여보내는 조건부 UPDATE 를 한다. affected=1 인 재시도만 턴에 들어간다.
 
@@ -107,6 +116,8 @@ sequenceDiagram
 ## 구현 위치
 
 - `codebase/backend/src/modules/execution-engine/retry-turn.service.ts`
+- `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (AI 에이전트의 `_retryState`. `buildMultiTurnFinalOutput`)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-retry.ts` (SOP 에이전트의 `_retryState`. `buildSopRetryState`)
 
 ## Rationale
 
@@ -117,6 +128,15 @@ sequenceDiagram
 - **새 상태 `waiting_for_retry` 를 두는 안 기각**: 입력 대기 계열을 넓히는 일이라 흐름 지시 계약이 다른 노드까지 번지고 포트 활성화 모델과의 정합도 다시 따져야 해 스펙 범위가 커진다.
 - 고른 안은 `ended` 와 `port: 'error'` 의 뜻을 그대로 두므로 에러 포트 뒤 노드(알림 등)의 의미가 바뀌지 않는다. 재시도 가능 여부는 `output.error.details.retryable` 하나로 충분히 전달되고 재시도는 에러 라우팅 뒤의 별도 사용자 행동(`execution.retry_last_turn`)으로 들어온다.
 - `_retryState` 는 `_resumeState` 처럼 표현식에 노출하지 않고 자격 증명을 뺀다. TTL(기본 60분)이 사실상 재시도 상한이다.
+
+### 재시도를 받는 노드는 `_retryState` 를 만드는 노드다
+
+결정일: 2026-12-19
+
+명령 처리는 노드 종류를 가리지 않고 `_retryState` 만 본다. 2026-12-11 부터 SOP 에이전트도 재시도 가능한 에러로 재개 턴이 끝나면 이 상태를 남기는데 이 문서는 AI 에이전트만 대상으로 적고 있었다. 그래서 대상을 노드별 표로 적고 앞 결정의 「재시도 가능한 에러」 목록은 AI 에이전트의 기준으로 한정한다(NERV Task `CLE-T-1YZ1K2`).
+
+- **SOP 에이전트는 턴 전체를 다시 돌린다.** 남기는 상태가 턴 전 체크포인트라 턴의 처음부터 다시 시작한다. 다시 도는 생성 · 수정 호출은 같은 실행 키를 써서 실행기가 중복 실행을 막는다([SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)).
+- **정보 추출기는 넣지 않는다.** 재개 턴의 LLM 호출 실패를 턴 결과로 돌려줘 노드 실행이 `completed` 로 끝난다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)).
 
 ### `failed → running` 마지막 턴 재시도 전이를 둔다 (옛 "park 도달 후 발효" 철회)
 
@@ -177,3 +197,9 @@ NERV Task `CLE-T-T9HZX7`.
 ### 재시도 턴의 설정 표현식을 다시 평가하되 설정 에코는 원본으로 둔다
 
 재시도 턴의 조작 필드가 일반 dispatch 와 다르면 같은 노드가 경로에 따라 다른 모델이나 최대 턴 수로 돈다. 그래서 가능한 만큼 다시 평가한다. 설정 에코를 원본으로 두는 것은 [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 의 원본 설정 노출 결정을 따른 것이다. 두 가지를 함께 지켜 같은 입력의 재현성과 설정·출력의 직교성을 모두 보존한다.
+
+### 재개 턴의 에러는 에러 포트로 잇지 않고 재시도 대상으로 둔다
+
+결정일: 2026-12-04
+
+[재시도 가능한 에러로 끝나면 `_retryState` 를 남긴다](#재시도-가능한-에러로-끝나면-_retrystate-를-남긴다) 의 "에러 포트 뒤 노드(알림 등)의 의미가 바뀌지 않는다" 와 "재시도는 에러 라우팅 뒤의 별도 사용자 행동" 은 첫 진입 턴의 에러처럼 에러 포트로 흐름이 이어지는 경우를 말한다. 입력 대기에서 재개된 턴이 에러로 끝나면 엔진은 `port: 'error'` 여도 에러 포트로 흐름을 잇지 않고 실행을 `failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)). 그래서 재개 턴에서는 에러 포트 뒤 노드가 돌지 않고, 실행이 [재시도 전제](#재시도-전제와-재시도-턴-시작)를 채워 재시도 대상이 된다. 앞 결정의 문장은 그때의 서술로 남긴다.
