@@ -174,45 +174,16 @@ function SopConfirmationCard({
         <table className="mt-2 w-full text-xs">
           <tbody>
             {card.values.map((v) => (
-              <tr key={v.name} className="border-t border-[hsl(var(--border))]">
-                <th
-                  scope="row"
-                  className="w-1/3 py-1.5 pr-2 text-left align-top font-medium text-[hsl(var(--muted-foreground))]"
-                >
-                  {v.label}
-                </th>
-                <td className="py-1.5 align-top">
-                  {editing && v.editable ? (
-                    <SopValueEditor
-                      value={v}
-                      draft={drafts[v.name] ?? ""}
-                      invalid={invalid.includes(v.name)}
-                      maskedInput={masked.includes(v.name)}
-                      onChange={(next) =>
-                        setDrafts((prev) => (prev ? { ...prev, [v.name]: next } : prev))
-                      }
-                    />
-                  ) : (
-                    <span className="whitespace-pre-wrap break-words">
-                      {formatSopValue(v.value) || "—"}
-                    </span>
-                  )}
-                  {(v.aiGenerated || v.needsCheck) && (
-                    <span className="mt-1 flex flex-wrap gap-1">
-                      {v.aiGenerated && (
-                        <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                          {t("editor.sopCard.aiGenerated")}
-                        </Badge>
-                      )}
-                      {v.needsCheck && (
-                        <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
-                          {t("editor.sopCard.needsCheck")}
-                        </Badge>
-                      )}
-                    </span>
-                  )}
-                </td>
-              </tr>
+              <SopCardValueRow
+                key={v.name}
+                value={v}
+                draft={drafts && v.editable ? (drafts[v.name] ?? "") : null}
+                invalid={invalid.includes(v.name)}
+                maskedInput={masked.includes(v.name)}
+                onDraftChange={(next) =>
+                  setDrafts((prev) => (prev ? { ...prev, [v.name]: next } : prev))
+                }
+              />
             ))}
           </tbody>
         </table>
@@ -220,61 +191,145 @@ function SopConfirmationCard({
 
       <div className="mt-3 flex flex-wrap gap-2">
         {editing ? (
-          <>
-            <Button
-              type="button"
-              size="sm"
-              disabled={isDisabled || !canSubmitModify}
-              onClick={() => respond("modify", changes)}
-            >
-              {t("editor.sopCard.submitModify")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setDrafts(null)}
-            >
-              {t("editor.sopCard.cancelModify")}
-            </Button>
-          </>
+          <SopCardEditButtons
+            canSubmit={!isDisabled && canSubmitModify}
+            onSubmit={() => respond("modify", changes)}
+            onBack={() => setDrafts(null)}
+          />
         ) : (
-          <>
-            <Button
-              type="button"
-              size="sm"
-              disabled={isDisabled}
-              onClick={() => respond("confirm")}
-            >
-              {t("editor.sopCard.confirm")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isDisabled}
-              onClick={() => respond("cancel")}
-            >
-              {t("editor.sopCard.cancel")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isDisabled || editableValues.length === 0}
-              title={
-                editableValues.length === 0
-                  ? t("editor.sopCard.noEditableValues")
-                  : undefined
-              }
-              onClick={startEditing}
-            >
-              {t("editor.sopCard.modify")}
-            </Button>
-          </>
+          <SopCardDecisionButtons
+            isDisabled={isDisabled}
+            hasEditableValues={editableValues.length > 0}
+            onConfirm={() => respond("confirm")}
+            onCancel={() => respond("cancel")}
+            onModify={startEditing}
+          />
         )}
       </div>
     </section>
+  );
+}
+
+/** 카드의 값 한 줄. 이름과 값(또는 수정 칸), AI 작성 · 확인 필요 표시를 그린다. */
+function SopCardValueRow({
+  value,
+  draft,
+  invalid,
+  maskedInput,
+  onDraftChange,
+}: {
+  value: SopPendingConfirmationValue;
+  /** 수정 칸의 글. `null` 이면 수정 중이 아니거나 고칠 수 없는 값이라 보이던 값을 그린다 */
+  draft: string | null;
+  invalid: boolean;
+  maskedInput: boolean;
+  onDraftChange: (next: string) => void;
+}) {
+  const t = useT();
+  return (
+    <tr className="border-t border-[hsl(var(--border))]">
+      <th
+        scope="row"
+        className="w-1/3 py-1.5 pr-2 text-left align-top font-medium text-[hsl(var(--muted-foreground))]"
+      >
+        {value.label}
+      </th>
+      <td className="py-1.5 align-top">
+        {draft !== null ? (
+          <SopValueEditor
+            value={value}
+            draft={draft}
+            invalid={invalid}
+            maskedInput={maskedInput}
+            onChange={onDraftChange}
+          />
+        ) : (
+          <span className="whitespace-pre-wrap break-words">
+            {formatSopValue(value.value) || "—"}
+          </span>
+        )}
+        {(value.aiGenerated || value.needsCheck) && (
+          <span className="mt-1 flex flex-wrap gap-1">
+            {value.aiGenerated && (
+              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                {t("editor.sopCard.aiGenerated")}
+              </Badge>
+            )}
+            {value.needsCheck && (
+              <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
+                {t("editor.sopCard.needsCheck")}
+              </Badge>
+            )}
+          </span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/** 수정 중이 아닐 때의 확정 · 취소 · 수정 버튼. 고칠 수 있는 값이 없으면 수정만 잠근다. */
+function SopCardDecisionButtons({
+  isDisabled,
+  hasEditableValues,
+  onConfirm,
+  onCancel,
+  onModify,
+}: {
+  isDisabled: boolean;
+  hasEditableValues: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+  onModify: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <Button type="button" size="sm" disabled={isDisabled} onClick={onConfirm}>
+        {t("editor.sopCard.confirm")}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={isDisabled}
+        onClick={onCancel}
+      >
+        {t("editor.sopCard.cancel")}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={isDisabled || !hasEditableValues}
+        title={hasEditableValues ? undefined : t("editor.sopCard.noEditableValues")}
+        onClick={onModify}
+      >
+        {t("editor.sopCard.modify")}
+      </Button>
+    </>
+  );
+}
+
+/** 수정 중일 때의 변경 내용 보내기 · 돌아가기 버튼. 돌아가기는 늘 누를 수 있다. */
+function SopCardEditButtons({
+  canSubmit,
+  onSubmit,
+  onBack,
+}: {
+  canSubmit: boolean;
+  onSubmit: () => void;
+  onBack: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <Button type="button" size="sm" disabled={!canSubmit} onClick={onSubmit}>
+        {t("editor.sopCard.submitModify")}
+      </Button>
+      <Button type="button" size="sm" variant="outline" onClick={onBack}>
+        {t("editor.sopCard.cancelModify")}
+      </Button>
+    </>
   );
 }
 
