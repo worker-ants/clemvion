@@ -4,6 +4,8 @@
  *
  * 서버 문구는 영문이라 한국어는 공용 매핑(`WARNING_KO` · `ERROR_KO` · 서버 에러 코드 표)이 고른다. 저장 화면에서만 다르게
  * 읽어야 하는 코드는 아래 {@link SAVE_FAILURE_ERROR_KEYS} 가 먼저 고른다(NERV CLE-UI-I18N-BACKEND 규칙 3 · 5).
+ *
+ * 구조: `describeSaveFailure` 까지는 순수 해석이고 `notifySaveFailure` · `dismissSaveFailure` 만 토스트를 부른다.
  */
 import axios from "axios";
 import { toast } from "sonner";
@@ -122,14 +124,19 @@ function nodeReason(
   };
 }
 
+/** `detailReasons` 가 이유를 만들 때 쓰는 문구 · 보낸 캔버스 · 언어. */
+interface DetailContext {
+  phrase: string;
+  sent: SentCanvas;
+  locale: Locale;
+  t: TFunction;
+}
+
 /** 코드별로 모양이 다른 `details` 에서 노드 · 연결선마다의 이유를 읽는다. 읽을 것이 없으면 빈 배열이다. */
 function detailReasons(
   code: string | undefined,
   details: unknown,
-  phrase: string,
-  sent: SentCanvas,
-  locale: Locale,
-  t: TFunction,
+  { phrase, sent, locale, t }: DetailContext,
 ): SaveFailureReason[] {
   switch (code) {
     case "VALIDATION_ERROR":
@@ -197,7 +204,7 @@ export function describeSaveFailure(
   const details = axios.isAxiosError<ApiErrorBody>(error)
     ? extractApiDetails(error)
     : undefined;
-  const reasons = detailReasons(code, details, phrase, sent, locale, t);
+  const reasons = detailReasons(code, details, { phrase, sent, locale, t });
   if (reasons.length > 0) return reasons;
 
   if (code === "VALIDATION_ERROR")

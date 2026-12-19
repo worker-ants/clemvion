@@ -395,7 +395,8 @@ export function EditorToolbar() {
 
   return (
     <>
-      {/* data-editor-toolbar: globals.css 가 토스트를 이 헤더 아래로 내릴 때 쓴다. */}
+      {/* data-editor-toolbar: globals.css 가 토스트를 이 헤더 아래로 내릴 때 쓴다.
+          헤더 높이(h-12 = 48px)를 바꾸면 globals.css 의 오프셋(56px)도 함께 바꾼다. */}
       <div
         data-editor-toolbar
         className="flex h-12 shrink-0 items-center border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3"
