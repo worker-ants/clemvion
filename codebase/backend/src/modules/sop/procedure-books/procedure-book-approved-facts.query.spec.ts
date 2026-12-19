@@ -51,6 +51,18 @@ describe('ProcedureBookApprovedFactsQuery', () => {
     );
   });
 
+  it('서비스와 도구 바인딩 열만 읽고 임베딩은 읽지 않는다', async () => {
+    await query.findLatest([BOOK], WORKSPACE);
+
+    expect(queryBuilder.select.mock.calls).toEqual([
+      ['v.procedure_book_id', 'bookId'],
+    ]);
+    expect(queryBuilder.addSelect.mock.calls).toEqual([
+      ['v.services', 'services'],
+      [`v.compiled -> 'tools'`, 'tools'],
+    ]);
+  });
+
   // `DISTINCT ON` 은 정렬의 첫 행만 남긴다. 정렬이 빠지거나 방향이 바뀌면 옛 승인 버전으로 판정한다.
   it('절차집마다 버전 번호가 가장 큰 승인 버전 하나만 읽는다', async () => {
     await query.findLatest([BOOK], WORKSPACE);
@@ -96,6 +108,16 @@ describe('ProcedureBookApprovedFactsQuery', () => {
   it('tools 가 배열이 아니면 던진다', async () => {
     queryBuilder.getRawMany.mockResolvedValue([
       { bookId: BOOK, services: ['cafe24'], tools: { 0: {} } },
+    ]);
+
+    await expect(query.findLatest([BOOK], WORKSPACE)).rejects.toThrow(
+      `절차집 ${BOOK} 의 컴파일 결과 tools 가 배열이 아니다`,
+    );
+  });
+
+  it('tools 원소가 null 이면 던진다', async () => {
+    queryBuilder.getRawMany.mockResolvedValue([
+      { bookId: BOOK, services: ['cafe24'], tools: [null] },
     ]);
 
     await expect(query.findLatest([BOOK], WORKSPACE)).rejects.toThrow(

@@ -60,6 +60,11 @@ export class ProcedureBookApprovedFactsQuery {
       .addOrderBy('v.version', 'DESC')
       .getRawMany<ApprovedBookRow>();
     for (const row of rows) {
+      if (row.tools != null && !Array.isArray(row.tools)) {
+        throw new Error(
+          `절차집 ${row.bookId} 의 컴파일 결과 tools 가 배열이 아니다`,
+        );
+      }
       map.set(row.bookId, {
         services: row.services ?? [],
         bindings: (row.tools ?? []).flatMap((tool) =>

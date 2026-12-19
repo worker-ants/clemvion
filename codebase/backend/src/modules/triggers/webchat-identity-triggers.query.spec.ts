@@ -34,6 +34,7 @@ describe('WebChatIdentityTriggersQuery', () => {
           workspaceId: WORKSPACE,
           type: 'webhook',
         },
+        select: { id: true, type: true, config: true },
       }),
     );
   });

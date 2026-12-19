@@ -37,6 +37,10 @@ describe('IntegrationGrantedScopesQuery', () => {
     };
     expect(options.where.workspaceId).toBe(WORKSPACE);
     expect(inValues(options.where.id)).toEqual([INTEGRATION]);
+    expect((options as { select: unknown }).select).toEqual({
+      id: true,
+      credentials: true,
+    });
     expect(result.get(INTEGRATION)).toEqual({
       grantedScopes: new Set(['mall.read_order']),
     });
