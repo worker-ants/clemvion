@@ -236,8 +236,11 @@ describe('conditionReadsAny — 조건이 그 필요 값을 읽는가', () => {
     ['missing', { '!': { missing: ['주문번호', '상태'] } }],
     ['missing 의 배열 인자', { missing: [['상태']] }],
     ['daysSince 안쪽', { '<=': [{ daysSince: { var: '상태' } }, 7] }],
+    ['숫자 이름', { var: 1 }],
+    ['missing 의 숫자 이름', { missing: [1] }],
+    ['missing 인자 안의 중첩 연산자', { missing: [{ var: '상태' }] }],
   ])('%s 로 읽으면 참이다', (_label, rule) => {
-    expect(conditionReadsAny(rule, ['사유', '상태'])).toBe(true);
+    expect(conditionReadsAny(rule, ['사유', '상태', '1'])).toBe(true);
   });
 
   it.each<[string, unknown]>([
@@ -248,6 +251,12 @@ describe('conditionReadsAny — 조건이 그 필요 값을 읽는가', () => {
     ['principal', { '!!': { var: 'principal.상태' } }],
   ])('%s 이면 거짓이다', (_label, rule) => {
     expect(conditionReadsAny(rule, ['상태'])).toBe(false);
+  });
+
+  it('이름이 빈 글자이면 같은 빈 이름을 찾아도 읽지 않는다', () => {
+    expect(conditionReadsAny({ has: '' }, [''])).toBe(false);
+    expect(conditionReadsAny({ var: '' }, [''])).toBe(false);
+    expect(conditionReadsAny({ missing: [''] }, [''])).toBe(false);
   });
 
   it('이름이 없으면 거짓이다', () => {

@@ -78,11 +78,15 @@ function operands(raw: unknown): unknown[] {
   return Array.isArray(raw) ? raw : [raw];
 }
 
-function variableName(raw: unknown): string | null {
-  const [first] = operands(raw);
-  if (typeof first === 'string') return first;
-  if (typeof first === 'number') return String(first);
+/** 값 이름으로 쓸 수 있는 인자만 글자로 바꿔 돌려준다. 숫자 이름도 글자로 읽는다. */
+function nameOf(raw: unknown): string | null {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'number') return String(raw);
   return null;
+}
+
+function variableName(raw: unknown): string | null {
+  return nameOf(operands(raw)[0]);
 }
 
 function hasValue(entry: SopCaseValue | undefined): entry is SopCaseValue {
@@ -95,6 +99,31 @@ function hasValue(entry: SopCaseValue | undefined): entry is SopCaseValue {
 function truthy(value: unknown): boolean {
   if (Array.isArray(value)) return value.length > 0;
   return Boolean(value);
+}
+
+/**
+ * 연산자 하나가 바로 읽는 필요 값 이름. `var` · `has` · `hasSource` 는 첫 인자이고 `missing` 은 모든 인자다.
+ * 이름이 비었거나 필요 값이 아닌 것은 뺀다.
+ */
+function directNeedNames(operator: string, raw: unknown): string[] {
+  const args = operands(raw);
+  let names: unknown[] = [];
+  if (operator === 'missing') names = args.flat();
+  else if (
+    operator === 'var' ||
+    operator === 'has' ||
+    operator === 'hasSource'
+  ) {
+    names = [args[0]];
+  }
+  const needs: string[] = [];
+  for (const candidate of names) {
+    const name = nameOf(candidate);
+    if (name === null || name === '') continue;
+    const resolved = resolveVariable(name);
+    if (resolved.kind === 'need') needs.push(resolved.name);
+  }
+  return needs;
 }
 
 /**
@@ -113,18 +142,14 @@ function collectReads(
   const operator = operatorOf(rule);
   if (operator === null) return;
   const raw = (rule as Record<string, unknown>)[operator];
-  if (operator === 'var' || operator === 'has' || operator === 'hasSource') {
-    const name = variableName(raw);
-    if (name !== null && name !== '') {
-      const resolved = resolveVariable(name);
-      if (resolved.kind === 'need') {
-        const entry = Object.hasOwn(input.values, resolved.name)
-          ? input.values[resolved.name]
-          : undefined;
-        if (hasValue(entry)) referenced[resolved.name] = entry.value;
-        else if (operator !== 'has') missing.add(resolved.name);
-      }
-    }
+  // `missing` 은 값의 유무만 물어 참조한 값으로도, 없는 값으로도 세지 않는다.
+  const names = operator === 'missing' ? [] : directNeedNames(operator, raw);
+  for (const name of names) {
+    const entry = Object.hasOwn(input.values, name)
+      ? input.values[name]
+      : undefined;
+    if (hasValue(entry)) referenced[name] = entry.value;
+    else if (operator !== 'has') missing.add(name);
   }
   if (operator === 'missing' || operator === 'has') return;
   collectReads(operands(raw), input, missing, referenced);
@@ -143,22 +168,11 @@ export function conditionReadsAny(
   }
   const operator = operatorOf(rule);
   if (operator === null) return false;
-  const args = operands((rule as Record<string, unknown>)[operator]);
-  let read: unknown[] = [];
-  if (operator === 'missing') read = args.flat();
-  else if (
-    operator === 'var' ||
-    operator === 'has' ||
-    operator === 'hasSource'
-  ) {
-    read = [args[0]];
+  const raw = (rule as Record<string, unknown>)[operator];
+  if (directNeedNames(operator, raw).some((name) => names.includes(name))) {
+    return true;
   }
-  const reads = read.some((name) => {
-    if (typeof name !== 'string') return false;
-    const resolved = resolveVariable(name);
-    return resolved.kind === 'need' && names.includes(resolved.name);
-  });
-  return reads || conditionReadsAny(args, names);
+  return conditionReadsAny(operands(raw), names);
 }
 
 function readVariable(name: string, input: SopConditionInput): unknown {
