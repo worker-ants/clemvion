@@ -435,9 +435,15 @@ describe("절차집 편집 폼", () => {
   it("항목을 더하고 지울 수 있고, 이을 관계가 없으면 간선 추가를 끄고 이유를 알려요", async () => {
     await renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Add procedure" }));
+    // 다른 카드의 후보는 뒤이은 렌더에서 바뀐다(`useNamedOptions`). 이 페이지처럼 `use()` 를 부르는 화면에서는 기다리지
+    // 않는 `act` 가 그 렌더를 큐에 남긴 채 끝나고 다음 클릭이 늦게 반영된다. 브라우저에서는 바로 반영된다.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add procedure" }));
+    });
     expect(card("procedure", "new-procedure")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Delete new-procedure" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete new-procedure" }));
+    });
     expect(document.getElementById("procedure-book-procedure-new-procedure")).toBeNull();
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Ontology" }));
