@@ -89,7 +89,7 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 | `sop-golden-reply.ts` | 기록할 때만 쓰는 응답 검사 |
 | `sop-golden-run.ts` | 묶음 재생(`replaySopGoldenSet`)과 기록(`recordSopGoldenSet`) |
 | `sop-template-world.ts` | 템플릿 픽스처(절차집 · Cafe24 응답 · principal) 읽기 |
-| `sop-template-tools.ts` | 템플릿용 가짜 도구 실행기 |
+| `sop-template-tools.ts` | 템플릿용 가짜 도구 실행기. 실제 실행기와 결과가 같은지는 `sop-template-tools-parity.spec.ts` 가 견준다 |
 | `sop-eval-sets.ts` | `--live` 시나리오 묶음 이름 목록. 묶음을 더할 때 고칠 곳은 이 파일 머리 주석에 있다 |
 | `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`)와 리포트 출력 줄 |
 | `sop-eval-args.ts` | `eval:sop` 인자 읽기 |
