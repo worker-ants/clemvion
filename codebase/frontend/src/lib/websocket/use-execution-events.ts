@@ -351,7 +351,8 @@ export function useExecutionEvents({
         pauseForConversation(payload.waitingNodeId, convConfig ?? null);
         // Override the interactionType the store inferred from pauseFor* —
         // ai_form_render needs `submit_form` dispatch on resume. SOP 확인 카드 대기도
-        // 대기 유형을 그대로 남긴다.
+        // 대기 유형을 그대로 남긴다. 값을 바꾸면 `apply-execution-snapshot.ts` 의 같은 조건도 바꾼다
+        // (합치지 않은 이유는 그쪽 주석에 있다).
         if (
           interactionType === "ai_form_render" ||
           interactionType === "sop_confirmation"

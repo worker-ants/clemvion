@@ -5,7 +5,11 @@ import axios from "axios";
 import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import type { WsClient } from "./ws-client";
-import { useExecutionStore } from "../stores/execution-store";
+import {
+  useExecutionStore,
+  type ConversationItem,
+  type NodeResult,
+} from "../stores/execution-store";
 import { executionsApi } from "../api/executions";
 import {
   extractApiCode,
@@ -26,18 +30,61 @@ import {
 export const CONTINUE_BUTTON_ID = "__continue__";
 
 /**
- * W10 (SUMMARY) — `sendMessage` 는 `user` 타입만, `submitForm` 은 `user` 와
- * `presentation` 타입 모두를 turnIndex 기준으로 계산. 두 함수의 비대칭 필터를
- * 명시하는 헬퍼. sendMessage 는 `isUserInitiatedTurn(m)` 으로, submitForm 은
- * 해당 함수 내부에 이미 인라인으로 처리돼 있다 — 그 의도를 타입 레벨에서 표현.
+ * 보낸 직후 넣는 항목의 turnIndex. `countedTypes` 에 든 항목 수 + 1 이다.
  *
- * Note: `sendMessage` 와 `submitForm` 의 turnIndex 필터가 의도적으로 다른 이유:
- * - `sendMessage`: AI 대화의 user 메시지 순번 → user 타입만 카운트.
- * - `submitForm`: presentation_user turn 을 추가하므로 user + presentation 모두
- *   카운트해야 correct turnIndex 를 부여할 수 있다.
+ * 세는 대상은 항목 종류마다 다르고 의도한 차이다.
+ * - 사용자 메시지(`buildOptimisticUserItem`): 대화의 사용자 메시지 순번이라 `user` 만 센다.
+ * - 폼 제출(`buildOptimisticFormItem`): `presentation` 턴을 더하므로 `user` 와 `presentation` 을 함께 센다.
+ *
+ * 호출 시점의 store 스냅샷으로 세므로 연속으로 보내면 어긋날 수 있다. WS 응답이
+ * `setConversationMessages` 로 서버 스냅샷을 덮어써 바로잡으므로 그대로 둔다.
  */
-function isUserInitiatedTurn(m: { type: string }): m is { type: "user" } {
-  return m.type === "user";
+function nextTurnIndex(
+  messages: readonly ConversationItem[],
+  countedTypes: readonly ConversationItem["type"][],
+): number {
+  return messages.filter((m) => countedTypes.includes(m.type)).length + 1;
+}
+
+/**
+ * 보낸 직후 넣는 사용자 메시지 항목. `sendMessage` 와 SOP 확인 카드 응답(`submitForm` 의
+ * `optimisticUserText`)이 쓴다.
+ *
+ * 이 로컬 항목은 backend 의 `execution.user_message` echo(서버 receivedAt)와 dedup 키가 다르다.
+ * `optimisticPending` 으로 표시해 echo 핸들러(`appendOptimisticUserMessage`)가 또 넣지 않고 이
+ * 항목을 맞추게 한다(`ConversationItem.optimisticPending` 주석).
+ */
+function buildOptimisticUserItem(
+  content: string,
+  messages: readonly ConversationItem[],
+): ConversationItem {
+  return {
+    type: "user",
+    content,
+    turnIndex: nextTurnIndex(messages, ["user"]),
+    timestamp: new Date().toISOString(),
+    optimisticPending: true,
+  };
+}
+
+/** 보낸 직후 넣는 폼 제출 항목(presentation_user 턴). 노드 이름과 종류는 기다리던 노드의 것이다. */
+function buildOptimisticFormItem(
+  formData: Record<string, unknown>,
+  messages: readonly ConversationItem[],
+  waitingNode: NodeResult | undefined,
+): ConversationItem {
+  return {
+    type: "presentation",
+    content: "",
+    presentation: {
+      nodeLabel: waitingNode?.nodeLabel ?? "Form",
+      nodeType: waitingNode?.nodeType ?? "form",
+      interactionType: "form_submitted",
+      data: formData,
+    },
+    turnIndex: nextTurnIndex(messages, ["user", "presentation"]),
+    timestamp: new Date().toISOString(),
+  };
 }
 
 /**
@@ -335,33 +382,8 @@ export function useExecutionInteractionCommands(
       const optimisticUserText = options?.optimisticUserText;
       addConversationMessage(
         optimisticUserText !== undefined
-          ? {
-              type: "user",
-              content: optimisticUserText,
-              turnIndex:
-                conversationMessages.filter(isUserInitiatedTurn).length + 1,
-              timestamp: new Date().toISOString(),
-              optimisticPending: true,
-            }
-          : {
-              type: "presentation",
-              content: "",
-              presentation: {
-                nodeLabel: waitingNode?.nodeLabel ?? "Form",
-                nodeType: waitingNode?.nodeType ?? "form",
-                interactionType: "form_submitted",
-                data: formData,
-              },
-              // W4 (SUMMARY): turnIndex 는 getState() 호출 시점의 스냅샷. 연속
-              // submitForm 호출 시 stale 할 수 있으나 sendMessage 와 동일 패턴으로
-              // 의도된 동작 — WS 응답(setConversationMessages)이 authoritative thread
-              // snapshot 으로 덮어쓰므로 optimistic 순번의 정확성은 낮은 우선순위.
-              turnIndex:
-                conversationMessages.filter(
-                  (m) => m.type === "user" || m.type === "presentation",
-                ).length + 1,
-              timestamp: new Date().toISOString(),
-            },
+          ? buildOptimisticUserItem(optimisticUserText, conversationMessages)
+          : buildOptimisticFormItem(formData, conversationMessages, waitingNode),
       );
       setWaitingAiResponse(true);
       if (!target.ws) {
@@ -420,19 +442,9 @@ export function useExecutionInteractionCommands(
       const target = requireRealtime(executionId, t);
       if (!target) return false;
       const { conversationMessages } = useExecutionStore.getState();
-      addConversationMessage({
-        type: "user",
-        content: message,
-        // W10: user 타입만 카운트 (isUserInitiatedTurn). submitForm 의
-        // user|presentation 필터와 의도적 비대칭 — 주석 참고.
-        turnIndex: conversationMessages.filter(isUserInitiatedTurn).length + 1,
-        timestamp: new Date().toISOString(),
-        // 이 로컬 optimistic 버블은 backend 의 `execution.user_message` echo
-        // (서버 receivedAt) 와 dedup 키가 다르다. 플래그로 표시해 echo 핸들러
-        // (appendOptimisticUserMessage) 가 중복 append 대신 reconcile 하게 한다
-        // (ConversationItem.optimisticPending 주석 / 중복 버블 회귀 차단).
-        optimisticPending: true,
-      });
+      addConversationMessage(
+        buildOptimisticUserItem(message, conversationMessages),
+      );
       setWaitingAiResponse(true);
       emitAndAwaitAckEvent(
         target.ws,
