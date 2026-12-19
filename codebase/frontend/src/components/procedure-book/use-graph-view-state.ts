@@ -12,7 +12,7 @@ import {
   type GraphViewMode,
 } from "./definition-graph-model";
 
-function sameIds(a: GraphItemIds, b: GraphItemIds): boolean {
+function sameItemIds(a: GraphItemIds, b: GraphItemIds): boolean {
   return (["classes", "instances", "procedures"] as const).every(
     (key) => a[key].length === b[key].length && a[key].every((id, index) => id === b[key][index]),
   );
@@ -34,7 +34,7 @@ export function useGraphViewState(definition: ProcedureBookDefinition) {
 
   const [ids, setIds] = useState<GraphItemIds>(() => graphItemIds(definition));
   const nextIds = useMemo(() => graphItemIds(definition), [definition]);
-  if (!sameIds(ids, nextIds)) {
+  if (!sameItemIds(ids, nextIds)) {
     const next = remapGraphState({ dragged, selection, view, pendingAdd }, ids, nextIds);
     setIds(nextIds);
     setDragged(next.dragged);

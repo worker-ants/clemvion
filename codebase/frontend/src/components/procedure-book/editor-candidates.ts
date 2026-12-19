@@ -44,7 +44,7 @@ function useSameIfEqual<T>(value: T): T {
 }
 
 /** ID 와 순서가 같은지 본다. 같으면 두 목록은 보이는 글(`label`)만 다를 수 있다. */
-function sameIds(a: IdOption[], b: IdOption[]): boolean {
+function sameOptionIds(a: IdOption[], b: IdOption[]): boolean {
   return a.length === b.length && a.every((option, index) => option.value === b[index].value);
 }
 
@@ -59,7 +59,7 @@ function sameIds(a: IdOption[], b: IdOption[]): boolean {
 function useNamedOptions(options: IdOption[]): IdOption[] {
   const current = useSameIfEqual(options);
   const deferred = useDeferredValue(current);
-  return sameIds(deferred, current) ? deferred : current;
+  return sameOptionIds(deferred, current) ? deferred : current;
 }
 
 /** 아무 후보도 없을 때 넘길 빈 목록. 렌더마다 새 배열을 만들지 않으려고 하나를 같이 쓴다. */
