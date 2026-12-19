@@ -22,6 +22,10 @@ import { findProcedureBookTemplate } from '../templates/procedure-book-templates
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookChecker } from './procedure-book-checker';
+import {
+  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+  PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
+} from './procedure-book-import-limits';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import {
@@ -954,13 +958,17 @@ describe('ProcedureBooksService', () => {
     const limits = [
       {
         label: '처리 시간을 넘기면 422 PROCEDURE_BOOK_IMPORT_TIMEOUT',
-        failure: new ProcedureBookYamlImportTimeoutError(10_000),
+        failure: new ProcedureBookYamlImportTimeoutError(
+          PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
+        ),
         status: 422,
         code: PROCEDURE_BOOK_IMPORT_TIMEOUT,
       },
       {
         label: '기다리는 가져오기가 가득 차면 503 SERVICE_UNAVAILABLE',
-        failure: new ProcedureBookYamlImportQueueFullError(4),
+        failure: new ProcedureBookYamlImportQueueFullError(
+          PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+        ),
         status: 503,
         code: 'SERVICE_UNAVAILABLE',
       },
