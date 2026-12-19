@@ -1,7 +1,12 @@
+import { BullModule, WorkerHost } from '@nestjs/bullmq';
 import { ModulesContainer } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { Queue, Worker } from 'bullmq';
 import { DataSource } from 'typeorm';
+import { AuditLogsModule } from '../../audit-logs/audit-logs.module';
+import { LlmModule } from '../../llm/llm.module';
 import { LlmService } from '../../llm/llm.service';
+import { ModelConfigModule } from '../../model-config/model-config.module';
 import { SopEvalCliModule } from './sop-eval-cli.module';
 
 /** DB 에 붙지 않고 저장소 주입까지만 채우는 `DataSource` 대역 */
@@ -35,12 +40,36 @@ describe('SopEvalCliModule', () => {
     );
   });
 
-  it('BullMQ 큐 · 워커를 등록하는 모듈을 불러오지 않는다', () => {
-    const names = [...moduleRef.get(ModulesContainer).values()].map(
-      (module) => module.metatype.name,
+  it('큐 · 워커를 등록하는 모듈을 불러오지 않는다', () => {
+    const modules = [...moduleRef.get(ModulesContainer).values()];
+    const types = modules.map((module) => module.metatype);
+
+    expect(types).toContain(SopEvalCliModule);
+    // 이름 접두사가 아니라 클래스 참조로 본다. 이 모듈들이 다시 들어오면 큐와 워커가 함께 등록된다.
+    for (const forbidden of [
+      BullModule,
+      AuditLogsModule,
+      LlmModule,
+      ModelConfigModule,
+    ]) {
+      expect(types).not.toContain(forbidden);
+    }
+  });
+
+  it('그래프에 bullmq Queue · Worker 인스턴스가 없다', () => {
+    const instances = [...moduleRef.get(ModulesContainer).values()].flatMap(
+      (module) =>
+        [...module.providers.values()].map((wrapper) => wrapper.instance),
     );
 
-    expect(names).toContain('SopEvalCliModule');
-    expect(names.filter((name) => name.startsWith('Bull'))).toEqual([]);
+    expect(instances.length).toBeGreaterThan(0);
+    expect(
+      instances.filter(
+        (instance) =>
+          instance instanceof Queue ||
+          instance instanceof Worker ||
+          instance instanceof WorkerHost,
+      ),
+    ).toEqual([]);
   });
 });

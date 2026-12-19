@@ -23,6 +23,11 @@ import { ModelConfigService } from '../../model-config/model-config.service';
  *
  * `LlmModule` · `ModelConfigModule` 은 불러오지 않는다. `ModelConfigModule` 이 불러오는 `AuditLogsModule` 에
  * BullMQ 큐와 워커가 있어서 부팅이 실패하거나 워커가 뜬다. 필요한 서비스만 직접 등록한다.
+ *
+ * 이 목록은 제품 `LlmModule` · `ModelConfigModule` 의 provider 를 손으로 복제한 것이다. `LlmService` ·
+ * `ModelConfigService` 등의 생성자 의존성이 바뀌면 이 목록과 같은 폴더의 spec 을 함께 고친다. 빠뜨리면
+ * `eval:sop` 부팅 때 DI 오류가 나고, spec 의 `compile` 단계가 그것을 잡는다. 큐 등록을 `AuditLogsModule`
+ * 에서 떼어 내는 구조 분리는 제품 모듈을 건드려야 해서 이 모듈의 범위 밖이다.
  */
 @Module({
   imports: [
