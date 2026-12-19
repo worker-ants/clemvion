@@ -57,8 +57,9 @@ const config: Config = {
   //
   // Jest compares the worker's heap with this value after each file and starts a
   // fresh worker when it is over. With 1.5 GB the peak was 1.52 GB and the run
-  // was no slower (84 s, against 105-107 s without the limit). Raising the Node
-  // heap limit instead would only postpone the crash as specs are added.
+  // was no slower (84 s, against 105-107 s without the limit). 1 GB and 2 GB took
+  // about the same time (82 s and 87 s). Raising the Node heap limit instead would
+  // only postpone the crash as specs are added.
   //
   // With a limit set jest always uses workers, so a single-file run pays about
   // 0.1 s to start one. `--runInBand` (`test:debug`) still has no worker to
