@@ -155,9 +155,9 @@ describe('GET /api/model-configs/:id/usages (e2e)', () => {
 
   it('최신 승인 버전이 이 설정을 가리키는 절차집만 이름 순으로 돌려주고 뷰어도 조회한다', async () => {
     const oldConfig = await createDefaultEmbedding(owner);
-    const second = await createBook(owner, `나-${uniqueName('book')}`);
-    const first = await createBook(owner, `가-${uniqueName('book')}`);
-    const draftOnly = await createBook(owner, `다-${uniqueName('book')}`);
+    const second = await createBook(owner, `b-${uniqueName('book')}`);
+    const first = await createBook(owner, `a-${uniqueName('book')}`);
+    const draftOnly = await createBook(owner, `c-${uniqueName('book')}`);
     expect(await approve(owner, second, 2)).toBe(1);
     expect(await approve(owner, first, 2)).toBe(1);
 
@@ -176,7 +176,7 @@ describe('GET /api/model-configs/:id/usages (e2e)', () => {
       [first, 1],
       [second, 1],
     ]);
-    expect(items[0].procedureBookName.startsWith('가-')).toBe(true);
+    expect(items[0].procedureBookName.startsWith('a-')).toBe(true);
     expect(items.map((i) => i.procedureBookId)).not.toContain(draftOnly);
 
     // 기본 설정을 바꿔 다시 승인한 절차집은 이전 버전만 옛 설정을 가리킨다. 옛 설정의 목록에서 빠져야 한다.
