@@ -171,6 +171,14 @@ describe('eval:sop 명령', () => {
       };
       expect(report.latency.turnTotalMs.p50).toBeGreaterThan(0);
     });
+
+    it('시계가 늘 같은 값이면 턴 지연의 p50 은 0 이다', async () => {
+      await runEvalSop(liveArgs, { ...deps(), monotonicMs: () => 0 });
+      const report = JSON.parse(out.at(-1)!) as {
+        latency: { turnTotalMs: { p50: number } };
+      };
+      expect(report.latency.turnTotalMs.p50).toBe(0);
+    });
   });
 
   it('예기치 못한 에러는 그대로 내고 1 로 끝난다', async () => {
