@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-RESUME"
 title: "큐 워커 — 재개 큐와 사전 검증"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "ac6f05451b71dcb10091115607c73d10d6f228292e0e838cc29945e328fe6aba"
-read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+content_hash: "8d6ca657689c451c2540714cc1f2e39137ed86b35c2a87272250f569515f1880"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "185eb7697e54fc238cd5c4d10c5c0ba2d5cc5aa438182be6083da395b7a89f99"
-etag: "sha256-637a887ca7fa7a5ca91ca62841b02e57d325e38fb623ce77801d168f817140ab"
+mirror_sha256: "c80dc77ffc9612e5554a4203701cf2052c11051092b6dce1455f0c2b18d7b51d"
+etag: "sha256-e3654f54785b692920ac8c912b4dfc6069a2d8e6b9ef473df09d3e7e5b8a2a76"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-637a887ca7fa7a5ca91ca62841b02e57d325e38fb623ce77801d168f817140ab"
 | DLQ | 모든 시도를 소진하면 실행을 `cancelled` + `error.code='RESUME_FAILED'` 로 마감한다. 처리는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다. |
 | 워커 동시성 | `CONTINUATION_WORKER_CONCURRENCY`(기본 1). 아래 [워커 동작](#워커-동작) 참조. |
 
-`retry_last_turn` 은 AI 에이전트 멀티턴의 마지막 턴 재시도(`retry_last_turn`, WebSocket `execution.retry_last_turn`) 전용이다. 대상 행은 입력 대기 행이 아니라 새로 만든 `running` 행이다. 그래서 입력 대기 사전 검증과 `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이가 적용되지 않는다. 대신 `applyRetryLastTurn` 이 자체 원자 claim 을 한다(2026-07-28). 마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
+`retry_last_turn` 은 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이다. AI 에이전트(멀티턴)와 SOP 에이전트가 이 재시도를 받는다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#보존-예외-_retrystate)). 대상 행은 입력 대기 행이 아니라 새로 만든 `running` 행이다. 그래서 입력 대기 사전 검증과 `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이가 적용되지 않는다. 대신 `applyRetryLastTurn` 이 자체 원자 claim 을 한다(2026-07-28). 마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
 
 ### 발행 흐름
 
@@ -93,7 +93,7 @@ sequenceDiagram
 | `retry_last_turn` | `applyRetryLastTurn` 의 `_retryState` 키 조건부 소비(`status='running'` + `jsonb_exists`) |
 | `cancel` | claim 대상이 아니다. `cancelParkedExecution` 자체가 조건부 UPDATE 다. |
 
-재개 진입 claim 의 결정 근거는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 의 Rationale 에, 마지막 턴 재시도 claim 의 결정 근거는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 Rationale 에 있다.
+재개 진입 claim 의 결정 근거는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 의 Rationale 에, 마지막 턴 재시도 claim 의 결정 근거는 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#마지막-턴-재시도에-배달-단위-claim-을-둔다) 에 있다.
 
 ## 발행 전 사전 검증
 

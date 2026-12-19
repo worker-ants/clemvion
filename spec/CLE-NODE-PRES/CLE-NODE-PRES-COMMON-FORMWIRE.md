@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON-FORMWIRE"
 title: "Presentation 노드 공통 — 폼 제출 wire format"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-PRES-COMMON"]
 area: "CLE-NODE-PRES"
-content_hash: "babb4bcef5c9feb3fd5ee35a0167e9193b4ce5982c7adc61f97e5061b926d28c"
-read_as: "approved_fallback"
-task: "CLE-T-KYPH36"
+content_hash: "d1ff80767f985df413cfc13514bc1216d6ac89c83fdedf5a11215db9b039e71f"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "5afa2ed1409daa4bcf101550dae0368b514e861c6e4d054c345c8b184765128a"
-etag: "sha256-e85d50afa1579c8c38d9607daf4dae85f32df12a2f7dad88362ea9a03369e065"
+mirror_sha256: "aadeb93c929d9d008fbcda06c52482175c6e6cc70e8b996dc9100648bda70fb9"
+etag: "sha256-f4104bc26b66c651e9282dab0e55914afae15789169737546fdcef6c8bbc78c3"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-e85d50afa1579c8c38d9607daf4dae85f32df12a2f7dad88362ea9a03369e065"
 
 재개 큐 메시지 종류 여섯 가지(`continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn`)는 **바뀌지 않는다**. 이 규약이 더하는 것은 `'continue'` 메시지 **payload 안의 `action.type` 표시 값** 한 가지다. 메시지 종류에 `'form_submitted'` 가 추가되지 않는다. 메시지 종류와 payload `action.type` 은 다른 층이다.
 
-`retry_last_turn` 은 이 절의 Presentation 재개 분기 **범위 밖**이다. AI 에이전트 멀티턴 재진입(WebSocket `execution.retry_last_turn`) 전용이고 대상 행이 입력 대기가 아니라 새로 만든 실행 중 행이다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)). 여섯 종은 재개 큐 전체 목록이고 Presentation 이 쓰는 것은 `continue` 와 `button_click` 이다.
+`retry_last_turn` 은 이 절의 Presentation 재개 분기 **범위 밖**이다. 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이고 대상 행이 입력 대기가 아니라 새로 만든 실행 중 행이다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)). 여섯 종은 재개 큐 전체 목록이고 Presentation 이 쓰는 것은 `continue` 와 `button_click` 이다.
 
 ### processAiResumeTurn 분기 네 경우를 명시적으로 맞춘다
 

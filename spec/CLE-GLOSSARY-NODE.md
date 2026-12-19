@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-NODE"
 title: "용어 사전 — 노드"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "75c58d219ada22e3f71029d9270642ba052f0daa26a670a655a431c902353d35"
-read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+content_hash: "cb0cf636ea36ad7d8ff74338d3bedc76d2c79e2ab9ac2dc59b4a851040c7062a"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "09ad78522d0a8327c28426e50c05228e042081737eca80e41121c95d39f2e37d"
-etag: "sha256-49a578271f95f21463c5e4385919e7af60b348acfd7371728e15fce0834c2554"
+mirror_sha256: "a82e87887a743a14fbbfd911bd36fea324d981b14e3a45a3cd7d4ce45779b3a2"
+etag: "sha256-3074d06eb75b19e57eacb49d674556d7ba3f08e17e95d2d4f838fc0e5ef5cfa2"
 ---
 ## 개요
 
@@ -102,7 +102,7 @@ etag: "sha256-49a578271f95f21463c5e4385919e7af60b348acfd7371728e15fce0834c2554"
 | 롤링 요약 | running summary, `runningSummary` | 한 실행 안에서 오래된 대화 턴을 줄여 둔 요약. | working-memory 압축, 요약 블록 | [AI 노드 공통](CLE-NODE-AI/CLE-NODE-AI-COMMON.md) |
 | 시스템 컨텍스트 접두 | `includeSystemContext` | AI 노드 시스템 프롬프트 앞에 현재 시각과 시간대를 자동으로 붙이는 옵션. | System Context Prefix(본문) | [AI 노드 공통](CLE-NODE-AI/CLE-NODE-AI-COMMON.md) |
 | 종료 사유 | `endReason` | AI 노드 대화가 끝난 이유. AI 에이전트와 정보 추출기가 값 집합을 따로 둔다. | 없음 | [AI 노드 공통](CLE-NODE-AI/CLE-NODE-AI-COMMON.md) |
-| 재시도 가능 여부 | `details.retryable` | LLM 계열 에러가 일시적인지 알리는 필수 필드. true 이고 마지막 턴 재시도 상태가 남아 있으면 화면에 다시 시도 버튼이 보인다. 이 상태는 멀티턴 AI 에이전트만 남긴다. | 없음 | [AI 노드 공통](CLE-NODE-AI/CLE-NODE-AI-COMMON.md) |
+| 재시도 가능 여부 | `details.retryable` | LLM 계열 에러가 일시적인지 알리는 필수 필드. true 이고 마지막 턴 재시도 상태가 남아 있으면 화면에 다시 시도 버튼이 보인다. 이 상태는 AI 에이전트(멀티턴)와 SOP 에이전트만 남긴다. | 없음 | [AI 노드 공통](CLE-NODE-AI/CLE-NODE-AI-COMMON.md), [마지막 턴 재시도](CLE-EXEC/CLE-EXEC-STATE-RETRY.md#보존-예외-_retrystate) |
 | LLM 호출 기록 | `meta.turnDebug`, `meta.llmCalls` | 턴마다 남기는 LLM 요청·응답 원문. 결과 상세의 응답·요청 탭이 쓴다. | 없음 | [AI 에이전트 노드 출력과 디버그](CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) |
 | 출력 스키마 | `outputSchema` | 정보 추출기가 뽑을 필드 목록. 설정 에코에서는 `schema` 키로 나온다. | 없음 | [정보 추출기 노드](CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) |
 | 수집 재시도 | `maxCollectionRetries` | 정보 추출기 멀티턴에서 필수 필드가 비었을 때 다시 묻는 횟수. | 없음 | [정보 추출기 노드](CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) |

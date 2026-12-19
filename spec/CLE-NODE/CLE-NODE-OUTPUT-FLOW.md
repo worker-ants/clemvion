@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "e5d40b28a1985d1de4ecff839e3e4a9456353b9a1a81a8d94c80c77a7ee309a3"
-read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+content_hash: "a269b07c4dcad79d1a09a0bc1c2658a0c88b6f5bc3702e29c76962fabd6f586c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "1c1b70f1a0e3e9cbbddfa062f58910fe075cc8e7fb7148f925abdfd0b51856f3"
-etag: "sha256-a8e56ed926381232237489a517352c5766d4006b7d47d5a06742e126b62da25c"
+mirror_sha256: "1a915f156ee1cde283aca89b0689340d52d87b41319bff8cc0c0e151aa77e55a"
+etag: "sha256-a420db5cb837ceec04187aed6d69e8267a717e7a5669909632f371f6de8c7e18"
 ---
 ## 개요
 
@@ -118,7 +118,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | `_resumeState` | DB 저장 때 반드시 지운다. 자격 증명·원본 설정·턴 디버그를 담을 수 있다. | 한 턴을 처리하는 세그먼트 안에서만 메모리에 있다. 입력 대기에 들어가면 세그먼트가 끝나므로 턴 사이에는 남지 않는다. 다음 턴은 `_resumeCheckpoint` 에서 다시 만든다. |
 | `_resumeCheckpoint` | 입력 대기에 들어갈 때와 매 턴 저장할 때 남긴다. `_resumeState` 의 자격 증명 제외 부분집합이다. | `NodeExecution.outputData._resumeCheckpoint`(DB JSONB) |
-| `_retryState` | 재시도 가능 에러로 끝날 때 남긴다. `output.error.details.retryable === true` 일 때만 `buildMultiTurnFinalOutput` 이 싣는다. | `NodeExecution.outputData._retryState`(DB JSONB). 아래 주석 참고. |
+| `_retryState` | 재시도 가능 에러로 끝날 때 남긴다. `output.error.details.retryable === true` 일 때만 AI 에이전트(멀티턴)는 `buildMultiTurnFinalOutput`, SOP 에이전트는 `buildSopRetryState` 가 싣는다. 정보 추출기는 싣지 않는다. | `NodeExecution.outputData._retryState`(DB JSONB). 아래 주석 참고. |
 
 `_retryState` 의 저장 위치는 원본 행 기준이다. 마지막 턴 재시도가 만드는 재진입 행의 `inputData._retryState` 는 보존 대상이 아니라 중복 배달을 막는 표시이고 `applyRetryLastTurn` 이 조건부 UPDATE 로 원자적으로 소비한다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)).
 
@@ -126,11 +126,11 @@ stateDiagram-v2
 
 `_retryState` 의 규칙은 다음과 같다.
 
-1. 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, pendingFormToolCall? 등)에 세 필드를 더한다.
+1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, pendingFormToolCall? 등)에 세 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 세 필드를 더한다.
    - `expiresAt`: ISO 8601. TTL 기본 60분.
    - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. `truncateForErrorDetails(500)` 로 자른다. 재진입할 때 다시 보내는 데 쓴다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
    - `lastUserMessageSource?`: `'ai_message'` 또는 `'form_submitted'`. 다시 보낼 메시지의 출처다.
-2. 자격 증명은 `_resumeState` 와 같은 방식으로 뺀다. 옮길 키를 `buildRetryState`·`buildResumeState` 가 나열하는 allow-list 방식이라 처음부터 들어가지 않는다.
+2. 자격 증명은 `_resumeState` 와 같은 방식으로 뺀다. 옮길 키를 `buildRetryState`·`buildResumeState`·`buildSopRetryState` 가 나열하는 allow-list 방식이라 처음부터 들어가지 않는다.
 3. 표현식 해석기와 자동완성에 노출하지 않는다.
 4. `lastUserMessage` 가 없으면(옛 페이로드) 다시 보내지 않고 대기 루프에 들어간다.
 5. 소비: WebSocket 명령 `execution.retry_last_turn`([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인하고 새 노드 실행 행을 만들어 멀티턴 루프에 다시 들어간다. TTL 이 지났거나 이미 소비한 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 로 응답한다.

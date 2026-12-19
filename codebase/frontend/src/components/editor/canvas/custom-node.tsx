@@ -7,6 +7,11 @@ import { AlertTriangle, Unplug, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { getNodeDefinition, getCategoryColor } from "@/lib/node-definitions";
 import { isNodeDeletable } from "@/lib/node-definitions/is-trigger";
+import {
+  AI_AGENT_NODE_TYPE,
+  INFORMATION_EXTRACTOR_NODE_TYPE,
+  TEXT_CLASSIFIER_NODE_TYPE,
+} from "@/lib/node-definitions/node-types";
 import { resolveDynamicPorts } from "@/lib/node-definitions/resolve-dynamic-ports";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 import { useEditorStore } from "@/lib/stores/editor-store";
@@ -161,7 +166,10 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
       ? "error"
       : "warning";
   }, [graphWarnings]);
-  const isAiNode = data.type === "ai_agent" || data.type === "text_classifier" || data.type === "information_extractor";
+  const isAiNode =
+    data.type === AI_AGENT_NODE_TYPE ||
+    data.type === TEXT_CLASSIFIER_NODE_TYPE ||
+    data.type === INFORMATION_EXTRACTOR_NODE_TYPE;
   // Shared workspace-level flag from context — see has-default-llm-config-context.
   const hasDefaultLlmConfig = useHasDefaultLlmConfig();
   const summaryContext = useMemo<SummaryContext | undefined>(() => {

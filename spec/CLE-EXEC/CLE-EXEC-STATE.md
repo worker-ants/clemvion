@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 19
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "4129d95fb68145c3085291d29c3717266448437034ccad82c38cb69cd45663a7"
-read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+content_hash: "13a013e07942b6f141c964b81587446f2e222705fa11e966fbabcedb5bb2b42c"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "c44a5c16b4b731e47c620909c81b8f4005a03933df4cd042cf626a45864dcd24"
-etag: "sha256-62dbf2aa4955a78e0e44633af7b64dd85f0e0b3561bd440c810e26547a898f1f"
+mirror_sha256: "0fa854ef8f0f95101b13f6b90491b9d0ada887e827f519ff0c31d49c1470f747"
+etag: "sha256-e98e32055fb9a4c3c015c178dec38e64a59cffaa300dbd1cdcd2674a535007be"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -41,6 +41,7 @@ etag: "sha256-62dbf2aa4955a78e0e44633af7b64dd85f0e0b3561bd440c810e26547a898f1f"
 - [실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태](CLE-EXEC-STATE-RESUME.md): 대기 진입 직전 읽기 창 정규화, 입력 대기와 재개의 출력 흐름, `_resumeState`, 보존 예외 `_resumeCheckpoint`(MCP 서버 표현식 여부 제외), 재개·재시도 턴의 식별 필드 불변식. 요구사항 번호: 없음
 - [실행 상태 머신과 대기·재개 — MCP 서버 표현식 여부 보존](CLE-EXEC-STATE-MCPEXPR.md): 재개 상태에 싣는 `mcpServerFromExpression` 배열, 옛 체크포인트 변환, 서버 목록이 없을 때의 재판정, 스키마 버전을 올리지 않는 결정. 요구사항 번호: 없음
 - [실행 상태 머신과 대기·재개 — 마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md): 보존 예외 `_retryState`, `retry_last_turn` 재진입 흐름, 배달 claim, 재시도 전제, 재시도 턴 중 취소. 요구사항 번호: 없음
+- [실행 상태 머신과 대기·재개 — 재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md): 재개 턴이 에러로 끝날 때 노드 실행과 실행을 `failed` 로 마감하는 순서, 실패 마감 트랜잭션에 함께 저장하는 턴 끝 기록, 고정 안내를 포함한 이벤트 순서, 동시 중지와 겹칠 때. 요구사항 번호: 없음
 
 ## 실행 상태
 
@@ -89,7 +90,7 @@ stateDiagram-v2
 | `running` | `cancelled` | 사용자 취소, 재개 진입 claim 뒤 rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). claim 이 실행을 이미 `running` 으로 바꾼 뒤라 이 전이로 마감한다. 실패 경우별 코드와 원자 마감은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#rehydration-실패) 에 있다 |
 | `running` | `waiting_for_input` | Form 노드 도달, 버튼이 설정된 Presentation 노드 도달, 멀티턴 대화 턴 대기 |
 | `waiting_for_input` | `running` | 폼 제출, 버튼 클릭, AI 대화 메시지 수신이나 대화 종료로 재개. 재개 진입은 DB 원자 claim(`… WHERE status='waiting_for_input' RETURNING`)으로 조건부로 일어나고 affected=1 인 워커 하나만 진행한다. 동시 재개 경쟁을 이 조건이 막는다 |
-| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다. 이 행은 claim 을 거치지 않는 경로에만 해당한다 |
+| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
 | `waiting_for_input` | `waiting_for_input` | rehydration 재개. 상태 값은 그대로이고 사용자 입력이 오면 아무 워커나 컨텍스트를 되살려 다음 세그먼트를 시작한다. park 하면 코루틴을 해제하므로 같은 인스턴스가 우연히 받아도 같은 경로를 탄다 |
 | `waiting_for_input` | `cancelled` | 사용자 취소, 공개 웹채팅 유휴 실행 회수(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`, [External Interaction API](../CLE-IX/CLE-EIA.md)), rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). 노드별 입력 대기 타임아웃은 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 규칙 10) |
 | `failed` | `running` | 마지막 턴 재시도 재진입 전용(`allowRetryReentry` opt-in). [마지막 턴 재시도 재진입](CLE-EXEC-STATE-RETRY.md#마지막-턴-재시도-재진입) 참고 |
@@ -102,7 +103,7 @@ stateDiagram-v2
 ### 원자성 보장
 
 1. `running ↔ waiting_for_input` 전이는 짝이 되는 노드 실행 상태 변경(`waiting_for_input` 또는 `completed`)과 **한 DB 트랜잭션**으로 묶어 함께 커밋하거나 함께 되돌린다. 두 저장 사이에 서버가 죽어도 실행과 노드 실행의 상태가 어긋나지 않는다(구현: `ExecutionEngineService.updateExecutionStatus` 의 `linkedNodeExec` 인자). WebSocket 이벤트는 커밋 뒤에 발행한다.
-2. `waiting_for_input → failed` 도 같은 원자성을 따른다. 노드 실행 `FAILED` 저장과 실행 `FAILED` 저장을 한 트랜잭션으로 묶고 이벤트는 `NODE_FAILED` → `EXECUTION_FAILED` 순서로 낸다.
+2. `waiting_for_input → failed` 도 같은 원자성을 따른다. 노드 실행 `FAILED` 저장과 실행 `FAILED` 저장을 한 트랜잭션으로 묶고 이벤트는 `NODE_FAILED` → `EXECUTION_FAILED` 순서로 낸다. 재개 턴의 에러는 claim 으로 이미 `running` 이 된 뒤라 `running → failed` 로 마감한다. 이 마감은 노드 실행 저장과 실행 마감을 두 트랜잭션으로 커밋하므로 이 규칙의 원자성 밖이다. 절차는 [재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md), 두 저장 사이에 프로세스가 죽을 때 남는 상태는 그 문서의 [미결 사항](CLE-EXEC-STATE-TURNFAIL.md#미결-사항)에 있다.
 3. 재개 진입의 `waiting_for_input → running` claim 도 이 원자성에 들어간다. 조건부 UPDATE 가 실행과 노드 실행의 짝 상태를 한 트랜잭션으로 바꾼다. affected=0 이면 어느 쪽도 바꾸지 않고 작업을 받은 뒤 버린다. claim 뒤 rehydration 이 실패하면 `RESUME_*` 종결로 원자 마감해 `running` 이 남지 않게 한다. 절차는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
 4. 짝 없이 `running`·`completed`·`failed`·`cancelled` 로 바로 마감하는 경로(else 분기)의 조건부 UPDATE 도 `dataSource.transaction` 안에서 돈다. 짝 전이와 목적이 다르다. 결과 모양 가드가 예외를 던질 때 그 UPDATE 도 함께 되돌리려는 것이다. 되돌리지 않으면 실행 행은 종결 상태로 커밋된 채 종결 이벤트만 사라진다. 부팅 복구 스캔에서 실행 행을 고르는 단계는 비종결 실행만 보므로 이 행을 고르지 않는다. 같은 스캔의 [종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 는 노드 실행 행만 닫고 이벤트를 내지 않아 사라진 종결 이벤트를 되살리지 못한다.
 5. 짝 전이는 방향과 상관없이 아무것도 하지 않고 끝날 수 있다. 재개 방향 claim 뿐 아니라 park 방향(`running → waiting_for_input`)도 대상 행이 이미 종결 상태면 적용하지 않는다. 짝 전이는 같은 트랜잭션 안에서 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결 상태를 확인한 뒤에만 두 행을 저장한다. 선점이 보이면 아무것도 쓰지 않고 `false` 를 돌려준다. 호출자는 이때 park·종결 이벤트 발행을 건너뛰고 짝 노드 실행을 `cancelled` 로 표시한 뒤 취소 전파 경로로 넘긴다.
@@ -145,7 +146,7 @@ stateDiagram-v2
 | --- | --- |
 | `pending` | 실행 대기(선행 노드 완료 대기). 엔티티 기본값이며 현재 엔진은 쓰지 않는다 |
 | `running` | 실행 중 |
-| `waiting_for_input` | 사용자 입력 대기. Form 노드, 버튼이 설정된 Presentation 노드, 멀티턴 AI 노드. 턴 처리 중 LLM 에러(429·타임아웃·연결 실패)가 나면 `failed` 로 바뀐다(`handleAiTurnError`). rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`)에도 `failed` 로 바뀌고 함께 있는 실행은 `cancelled` 로 마감한다. 재개 진입 claim 뒤의 실패면 노드 실행은 claim 으로 이미 `running` 이라 `running → failed` 로 끝난다. park 한 실행이 취소되면 짝 노드 실행도 `cancelled` 로 표시한다 |
+| `waiting_for_input` | 사용자 입력 대기. Form 노드, 버튼이 설정된 Presentation 노드, 멀티턴 AI 노드. 턴 처리 중 LLM 에러(429·타임아웃·연결 실패)가 나면 `failed` 로 바뀐다(`handleAiTurnError`). 정보 추출기는 예외로 LLM 호출 실패를 턴 결과로 돌려줘 `completed` 로 끝난다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)). rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`)에도 `failed` 로 바뀌고 함께 있는 실행은 `cancelled` 로 마감한다. 재개 진입 claim 뒤의 실패면 노드 실행은 claim 으로 이미 `running` 이라 `running → failed` 로 끝난다. park 한 실행이 취소되면 짝 노드 실행도 `cancelled` 로 표시한다 |
 | `completed` | 정상 완료 |
 | `failed` | 노드 핸들러 에러와 워크플로우 중단 정책 또는 에러 포트로 라우팅 정책, 또는 시스템 에러. rehydration 인프라 실패도 취소가 아닌 결함이므로 `failed` 다 |
 | `cancelled` | 노드가 실패한 것이 아니라 중단된 상태. 신호 경로(핸들러가 던진 `AbortError`, dispatch 직전 이미 취소된 신호 포함)와 DB 관측 경로(엔진이 노드 경계·턴 경계·짝 전이에서 실행 행을 다시 읽고 `ExecutionCancelledError` 를 던짐)가 같은 상태로 끝난다. 사용자 실행 중지는 신호를 만들지 않으므로 선형 경로와 재개 경로에서는 DB 관측이 유일한 수단이다. 끝날 때 `execution.node.cancelled` 이벤트를 낸다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다 |
@@ -196,6 +197,10 @@ stateDiagram-v2
 그래서 `waiting_for_input → failed` 를 한 번에 옮기고 노드 실행 `FAILED` 저장과 `NODE_FAILED` → `EXECUTION_FAILED` 이벤트 순서를 한 트랜잭션으로 묶었다. `running` 을 거쳐 `failed` 로 가는 두 단계 전이는 트랜잭션이 둘로 나뉘어 원자성이 깨지고 복잡해져서 택하지 않았다. 구현은 `state-machine.ts` 의 `ALLOWED_TRANSITIONS` 다.
 
 2026-07-02 에 재개 진입을 DB 원자 claim 으로 바꾸면서 재개 턴에 한해 이 결정을 부분 수정했다. 재개 턴의 LLM 에러는 claim 뒤 `running → failed` 로 마감한다. claim 이 개입하지 않는 마감은 그대로다. 결정 경위는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
+
+정보 추출기의 LLM 호출 실패는 이 결정의 대상이 아니다. 핸들러가 실패를 턴 결과로 돌려주므로 `handleAiTurnError` 를 거치지 않는다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)).
+
+2026-12-04 에 [재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md) 을 정하면서 보니 이 마감은 노드 실행 저장과 실행 마감을 두 트랜잭션으로 커밋한다. 위에서 택하지 않은 두 단계 전이와 같은 형태다. 한 트랜잭션으로 합칠지는 그 문서의 [미결 사항](CLE-EXEC-STATE-TURNFAIL.md#미결-사항)으로 남겼다.
 
 ### 짝 없는 직접 마감도 트랜잭션 안에서 한다
 
