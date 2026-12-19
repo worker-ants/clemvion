@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
+import jestConfig from '../../../jest.config';
 
 // Guard: jest 가 ESM-only 의존성을 **네이티브로** 로드하는 상태가 유지되는지.
 //
@@ -21,6 +22,8 @@ import { v4 as uuidv4 } from 'uuid';
 // 쪽이든 이 스펙은 로드 단계에서 죽는다. 종전에는 이 불변식을 `uuid`·`otplib`·`p-limit` 를
 // 쓰는 비즈니스 스펙들이 **우연히** 지키고 있었고, 리팩터로 그 사용이 사라지면 아무도
 // 지키지 않게 된다(`review/code/2026/09/24/14_24_10` INFO 12). 여기서 이름을 붙여 고정한다.
+//
+// 플래그에 딸린 설정도 여기서 함께 본다(script 의 접두어, 워커 힙 상한).
 describe('repo-guard: ESM-only 의존성 네이티브 로드', () => {
   const requireFromHere = createRequire(__filename);
 
@@ -113,6 +116,21 @@ describe('repo-guard: ESM-only 의존성 네이티브 로드', () => {
         prefix: expectedPrefix,
       });
     }
+  });
+
+  // 이 플래그로 돌면 시험 파일이 불러온 모듈 코드가 파일이 끝난 뒤에도 워커 힙에 남는다.
+  // 상한이 없으면 워커가 힙 한계에 닿아 죽고, 그때 맡고 있던 무관한 파일이 실패로 적힌다.
+  //
+  // 값은 못 박지 않고 재 본 범위(1~2GB)에 있는지만 본다. 힙 한계(약 4GB)에 가까운 값은
+  // 워커를 바꾸기 전에 한계에 닿을 수 있다. 측정값은 `jest.config.ts` 주석에 있다.
+  // 이것도 **설정 대조**다. jest 가 워커를 실제로 새로 띄우는지는 덮지 않는다.
+  it('단위 설정은 워커 힙 상한(`workerIdleMemoryLimit`)을 1~2GB 로 둔다', () => {
+    const limit = String(jestConfig.workerIdleMemoryLimit);
+    expect(limit).toMatch(/^\d+(\.\d+)?GB$/);
+
+    const gigabytes = Number.parseFloat(limit);
+    expect(gigabytes).toBeGreaterThanOrEqual(1);
+    expect(gigabytes).toBeLessThanOrEqual(2);
   });
 
   it('e2e 설정도 `transformIgnorePatterns` 를 기본값으로 둔다', () => {

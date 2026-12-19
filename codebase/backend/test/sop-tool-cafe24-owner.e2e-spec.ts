@@ -9,29 +9,26 @@ import {
 import { randomUUID } from 'crypto';
 import { Client } from 'pg';
 import request from 'supertest';
-import { DataSource, type Repository } from 'typeorm';
+import type { DataSource, Repository } from 'typeorm';
 
-import { ROOT_ENTITIES } from '../src/database/root-entities';
 import { Integration } from '../src/modules/integrations/entities/integration.entity';
-import { IntegrationUsageLog } from '../src/modules/integrations/entities/integration-usage-log.entity';
-import { IntegrationsService } from '../src/modules/integrations/integrations.service';
-import { Node } from '../src/modules/nodes/entities/node.entity';
-import { ProcedureBookVersion } from '../src/modules/sop/procedure-books/entities/procedure-book-version.entity';
-import { SopToolLedgerEntry } from '../src/modules/sop/tool/sop-tool-call.entity';
-import { SopToolContracts } from '../src/modules/sop/tool/sop-tool-contracts';
-import { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
-import { SopToolLedger } from '../src/modules/sop/tool/sop-tool-ledger';
-import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-tool.config';
+import type { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import type {
   SopPrincipal,
   SopToolCall,
 } from '../src/modules/sop/tool/sop-tool.types';
-import { IntegrationOps } from '../src/nodes/integration/_ops/integration-ops';
-import { Cafe24ApiClient } from '../src/nodes/integration/cafe24/cafe24-api.client';
-import { MakeshopApiClient } from '../src/nodes/integration/makeshop/makeshop-api.client';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import {
+  insertNodeExecution,
+  insertRunningExecution,
+} from './helpers/e2e-workflow-rows';
+import {
+  SOP_NODE_ID,
+  buildSopToolExecutor,
+  openSopToolDataSource,
+} from './helpers/sop-tool-executor';
 
 /**
  * SOP 도구 실행기의 Cafe24 소유자 도구와 회원 ID 출처 확인을 실제 Postgres · 실제 실행 층 · 실제 Cafe24 클라이언트로
@@ -230,14 +227,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
     return json({ error: { code: 404 } }, 404);
   }) as typeof fetch;
 
-  async function newNodeExecution(): Promise<string> {
-    const row = await db.query<{ id: string }>(
-      `INSERT INTO node_execution (id, execution_id, node_id, status, started_at)
-       VALUES ($1, $2, $3, 'running', NOW()) RETURNING id`,
-      [randomUUID(), executionId, nodeId],
-    );
-    return row.rows[0].id;
-  }
+  const newNodeExecution = () => insertNodeExecution(db, executionId, nodeId);
 
   async function usageRows(nodeExecutionId: string) {
     const rows = await db.query<{ status: string }>(
@@ -284,7 +274,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
       signal: new AbortController().signal,
       nodeExecutionId,
       workflowId,
-      nodeId: 'sop-node',
+      nodeId: SOP_NODE_ID,
       ...overrides,
     };
   }
@@ -296,17 +286,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
   beforeAll(async () => {
     db = createDbClient();
     await db.connect();
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env.DB_HOST ?? 'postgres',
-      port: Number(process.env.DB_PORT ?? '5432'),
-      username: process.env.DB_USERNAME ?? 'clemvion',
-      password: process.env.DB_PASSWORD ?? 'clemvion-e2e',
-      database: process.env.DB_DATABASE ?? 'clemvion_e2e',
-      entities: [...ROOT_ENTITIES],
-      synchronize: false,
-    });
-    await ds.initialize();
+    ds = await openSopToolDataSource();
 
     const owner = await registerAndLogin(
       BASE_URL,
@@ -326,18 +306,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
       .send({ name: uniqueName('sop-owner-wf') });
     expect(wf.status).toBe(201);
     workflowId = wf.body.data.id as string;
-    executionId = randomUUID();
-    await db.query(
-      `INSERT INTO execution (id, workflow_id, status, started_at) VALUES ($1, $2, 'running', NOW())`,
-      [executionId, workflowId],
-    );
-    // 활동 로그의 node_execution_id 는 FK 다. 실제 SOP 노드처럼 노드와 노드 실행 행을 둔다.
-    const node = await db.query<{ id: string }>(
-      `INSERT INTO node (id, workflow_id, type, category, label, config, position_x, position_y, created_at, updated_at)
-       VALUES ($1, $2, 'manual_trigger', 'trigger', 'sop', '{}'::jsonb, 0, 0, NOW(), NOW()) RETURNING id`,
-      [randomUUID(), workflowId],
-    );
-    nodeId = node.rows[0].id;
+    ({ executionId, nodeId } = await insertRunningExecution(db, workflowId));
 
     const book = await db.query<{ id: string }>(
       `INSERT INTO procedure_book (workspace_id, name, draft, created_by, updated_by)
@@ -383,42 +352,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
     );
     integrationId = saved.id;
 
-    const stub = {} as never;
-    const integrationsService = new IntegrationsService(
-      ds.getRepository(Integration),
-      ds.getRepository(IntegrationUsageLog),
-      ds.getRepository(Node),
-      stub,
-      stub,
-      stub,
-      stub,
-      stub,
-      ds,
-      stub,
-    );
-    const cafe24Client = new Cafe24ApiClient(
-      ds.getRepository(Integration),
-      ds,
-      fakeFetch,
-      async () => undefined,
-    );
-    const makeshopClient = new MakeshopApiClient(
-      ds.getRepository(Integration),
-      ds,
-      fakeFetch,
-      async () => undefined,
-    );
-    executor = new SopToolExecutor(
-      new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
-      new IntegrationOps({ integrationsService, cafe24Client, makeshopClient }),
-      integrationsService,
-      new SopToolLedger(
-        ds.getRepository(SopToolLedgerEntry),
-        SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
-      ),
-      // 이 스펙은 안내 문서 검색을 부르지 않는다.
-      {} as never,
-    );
+    ({ executor } = buildSopToolExecutor(ds, { shopFetch: fakeFetch }));
   }, 60_000);
 
   afterAll(async () => {
@@ -532,7 +466,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
         {
           actionKey: {
             executionId,
-            nodeId: 'sop-node',
+            nodeId: SOP_NODE_ID,
             caseId,
             pendingActionId: 'p-1',
           },
@@ -577,7 +511,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
         {
           actionKey: {
             executionId,
-            nodeId: 'sop-node',
+            nodeId: SOP_NODE_ID,
             caseId,
             pendingActionId: 'p-1',
           },
@@ -681,7 +615,7 @@ describe('SOP tool executor — Cafe24 owner tools (e2e)', () => {
         call(nodeExecutionId, contractId, values, {
           actionKey: {
             executionId,
-            nodeId: 'sop-node',
+            nodeId: SOP_NODE_ID,
             caseId,
             pendingActionId: `p-${contractId}`,
           },

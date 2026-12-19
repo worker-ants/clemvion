@@ -1,7 +1,11 @@
 import type { HttpOpRequest } from '../../../nodes/integration/_ops/integration-ops.types';
 import type { ProcedureBookBinding } from '../book';
+import type {
+  BindingAdapter,
+  BindingBodyRead,
+  BindingTargetOptions,
+} from './binding-adapter';
 import { idempotencyKeyOf } from './sop-tool-keys';
-import type { SopActionKey } from './sop-tool.types';
 import {
   resolveBindingJson,
   resolveValueExpression,
@@ -68,17 +72,12 @@ function buildQuery(
   return Object.keys(query).length > 0 ? query : undefined;
 }
 
-export interface HttpRequestOptions {
-  /** 계약 `type` 이 `read` 가 아니다. */
-  write: boolean;
-  /** 쓰기 계약의 실행 키. 쓰기이고 메서드가 GET · HEAD 가 아니면 `Idempotency-Key` 를 만든다. */
-  actionKey?: SopActionKey;
-}
-
 /**
  * 실행 층에 넘길 HTTP 요청을 만든다. URL 은 경로 · 질의만이고 `base_url` 은 실행 층이 잇는다(`baseUrlOnly`).
  * 응답은 문자열로 받아 실행기가 JSON 으로 읽는다. 실행 층의 `json` 읽기는 읽지 못한 본문을 `null` 로 삼켜서
  * 빈 본문과 JSON 이 아닌 본문을 가르지 못한다.
+ *
+ * 쓰기이고 메서드가 GET · HEAD 가 아니면 실행 키로 `Idempotency-Key` 를 만든다.
  *
  * @throws SopHttpPlaceholderError 경로 자리표시자 값이 없거나 빈 문자열 · `.` · `..`
  * @throws SopBindingInvalidError 승인 검사가 거르는 바인딩 결함
@@ -86,7 +85,7 @@ export interface HttpRequestOptions {
 export function buildHttpRequest(
   binding: HttpBinding,
   ctx: ValueExpressionContext,
-  options: HttpRequestOptions,
+  options: BindingTargetOptions,
 ): HttpOpRequest {
   const method = binding.method;
   const url = buildPath(binding, ctx);
@@ -124,13 +123,11 @@ export function httpOperationLabel(binding: HttpBinding): string {
   return `${binding.method} ${binding.path}`;
 }
 
-export type HttpBodyRead = { ok: true; body: unknown } | { ok: false };
-
 /** 2xx 응답 본문을 JSON 으로 읽는다. 비었거나 HEAD 면 `{}` 이고 읽지 못하면 실패다. */
 export function readHttpResponseBody(
   method: string,
   raw: unknown,
-): HttpBodyRead {
+): BindingBodyRead {
   if (method === 'HEAD') return { ok: true, body: {} };
   if (raw === undefined || raw === null) return { ok: true, body: {} };
   if (typeof raw !== 'string') return { ok: true, body: raw };
@@ -141,3 +138,18 @@ export function readHttpResponseBody(
     return { ok: false };
   }
 }
+
+/** HTTP 바인딩 어댑터. 권한 범위가 없고 실행 층이 HTTP 에서 `rateLimitRetry` 를 보지 않아 더할 값이 없다. */
+export const httpBindingAdapter: BindingAdapter<HttpBinding> = (binding) => ({
+  operation: httpOperationLabel(binding),
+  operationWrite: false,
+  scopeOperation: null,
+  mainWriteContext: {},
+  buildTarget: (ctx, options) => ({
+    service: 'http',
+    request: buildHttpRequest(binding, ctx, options),
+    baseUrlOnly: true,
+    ...(options.write ? { declaredEffect: 'write' as const } : {}),
+  }),
+  readBody: (raw) => readHttpResponseBody(binding.method, raw),
+});

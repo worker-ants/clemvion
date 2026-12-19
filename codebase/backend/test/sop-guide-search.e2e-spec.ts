@@ -10,29 +10,29 @@ import {
 import { randomUUID } from 'crypto';
 import { Client } from 'pg';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 
-import { ROOT_ENTITIES } from '../src/database/root-entities';
 import type { LlmService } from '../src/modules/llm/llm.service';
 import { ModelConfig } from '../src/modules/model-config/entities/model-config.entity';
 import { ModelConfigService } from '../src/modules/model-config/model-config.service';
 import { ProcedureBookVersion } from '../src/modules/sop/procedure-books/entities/procedure-book-version.entity';
-import { SopToolLedgerEntry } from '../src/modules/sop/tool/sop-tool-call.entity';
 import { SopGuideEmbeddings } from '../src/modules/sop/tool/sop-guide-embeddings';
 import { SopGuideSearch } from '../src/modules/sop/tool/sop-guide-search';
 import { SopQueryEmbedder } from '../src/modules/sop/tool/sop-query-embedder';
-import { SopToolContracts } from '../src/modules/sop/tool/sop-tool-contracts';
-import { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
-import { SopToolLedger } from '../src/modules/sop/tool/sop-tool-ledger';
-import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-tool.config';
+import type { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import type {
   SopToolCall,
   SopToolResult,
 } from '../src/modules/sop/tool/sop-tool.types';
-import { IntegrationOps } from '../src/nodes/integration/_ops/integration-ops';
+import type { IntegrationOps } from '../src/nodes/integration/_ops/integration-ops';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import {
+  buildSopToolExecutor,
+  openSopToolDataSource,
+  unusedDependency,
+} from './helpers/sop-tool-executor';
 
 /**
  * SOP 도구 실행기의 안내 문서 검색(`returns: guides`)을 실제 Postgres 의 승인 버전 행과 실제 모델 설정 행으로 확인한다
@@ -239,17 +239,7 @@ describe('SOP guide search (e2e, real Postgres · model config)', () => {
   beforeAll(async () => {
     db = createDbClient();
     await db.connect();
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env.DB_HOST ?? 'postgres',
-      port: Number(process.env.DB_PORT ?? '5432'),
-      username: process.env.DB_USERNAME ?? 'clemvion',
-      password: process.env.DB_PASSWORD ?? 'clemvion-e2e',
-      database: process.env.DB_DATABASE ?? 'clemvion_e2e',
-      entities: [...ROOT_ENTITIES],
-      synchronize: false,
-    });
-    await ds.initialize();
+    ds = await openSopToolDataSource();
 
     const owner = await registerAndLogin(BASE_URL, uniqueEmail('sgs'), db);
     token = owner.accessToken;
@@ -257,29 +247,20 @@ describe('SOP guide search (e2e, real Postgres · model config)', () => {
     workspaceId = await createTeamWorkspace(BASE_URL, token, uniqueName('SGS'));
     configId = await createEmbeddingConfig(true);
 
-    const stub = {} as never;
     const configs = new ModelConfigService(
       ds.getRepository(ModelConfig),
       { get: () => '' } as never,
-      stub,
+      unusedDependency('AuditLogsService'),
     );
-    ops = new IntegrationOps();
-    jest.spyOn(ops, 'run');
-    executor = new SopToolExecutor(
-      new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
-      ops,
-      stub,
-      new SopToolLedger(
-        ds.getRepository(SopToolLedgerEntry),
-        SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
-      ),
-      new SopGuideSearch(
+    ({ executor, ops } = buildSopToolExecutor(ds, {
+      guides: new SopGuideSearch(
         new SopGuideEmbeddings(ds.getRepository(ProcedureBookVersion)),
         new SopQueryEmbedder(configs, {
           embed: llmEmbed,
         } as unknown as LlmService),
       ),
-    );
+    }));
+    jest.spyOn(ops, 'run');
   }, 60_000);
 
   afterAll(async () => {

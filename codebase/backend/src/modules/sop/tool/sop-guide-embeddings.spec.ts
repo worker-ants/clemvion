@@ -61,6 +61,19 @@ describe('SopGuideEmbeddings', () => {
     expect(repo.findOne).toHaveBeenCalledTimes(1);
   });
 
+  it('returns vectors that cannot be replaced or added', async () => {
+    const { store } = setup();
+    const set = await store.find('v-1');
+    const vectors = set?.vectors as Record<string, number[]>;
+    expect(() => {
+      vectors.g = [0, 1];
+    }).toThrow(TypeError);
+    expect(() => {
+      vectors.added = [0, 1];
+    }).toThrow(TypeError);
+    expect((await store.find('v-1'))?.vectors).toEqual({ g: [1, 0] });
+  });
+
   it('propagates a read failure', async () => {
     const { store, repo } = setup();
     repo.findOne.mockRejectedValueOnce(new Error('db down') as never);

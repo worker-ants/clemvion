@@ -1,4 +1,5 @@
 import { Logger, NotFoundException } from '@nestjs/common';
+import { IntegrationError } from '../../../nodes/integration/_base/integration-error';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import {
   isOpFailure,
@@ -291,6 +292,48 @@ describe('SopToolExecutor — step 1 to 3 failures', () => {
     ).toBe('SOP_TOOL_INVALID_INPUT');
     expect(ops.run).not.toHaveBeenCalled();
   });
+
+  describe('order of the checks', () => {
+    const unknownOperation = {
+      binding: { service: 'cafe24', operation: 'no_such_operation' },
+    } as Partial<ProcedureBookTool>;
+    const cafe24 = {
+      cafe24: { integrationId: 'i', fromExpression: false, mallId: 'm' },
+    };
+
+    it('reports a missing action key before a missing binding', async () => {
+      const { executor } = setup([makeTool({ id: 'x', type: 'create' })]);
+      expect(
+        failureOf(await executor.call(call({ contractId: 'x' }))).code,
+      ).toBe('SOP_TOOL_CALL_INVALID');
+    });
+
+    it.each<[string, Partial<ProcedureBookTool>]>([
+      ['an unknown operation', unknownOperation],
+      ['an unusable combination', { access: 'owner' }],
+    ])('reports a denied role before %s', async (_label, overrides) => {
+      const tool = makeTool({
+        ...lookupTool,
+        requiredRoles: ['staff'],
+        ...overrides,
+      });
+      const { executor } = setup([tool]);
+      const result = await executor.call(
+        call({ connections: { ...call().connections, ...cafe24 } }),
+      );
+      expect(failureOf(result).code).toBe('SOP_TOOL_ROLE_DENIED');
+    });
+
+    it('reports an unknown operation before an input that does not match', async () => {
+      const { executor } = setup([
+        makeTool({ ...lookupTool, ...unknownOperation }),
+      ]);
+      const result = await executor.call(
+        call({ args: args({ orderId: 3 }), connections: cafe24 }),
+      );
+      expect(failureOf(result).code).toBe('SOP_TOOL_BINDING_INVALID');
+    });
+  });
 });
 
 describe('SopToolExecutor — read calls', () => {
@@ -365,6 +408,10 @@ describe('SopToolExecutor — read calls', () => {
       'RESOURCE_NOT_FOUND',
     ],
     [new Error('boom'), 'INTEGRATION_CALL_FAILED'],
+    [
+      new IntegrationError('INTEGRATION_NOT_CONNECTED', 'disconnected'),
+      'INTEGRATION_NOT_CONNECTED',
+    ],
     [null, 'INTEGRATION_TYPE_MISMATCH'],
   ])(
     'turns acquire failure %p into auth with sourceCode',
@@ -394,6 +441,28 @@ describe('SopToolExecutor — read calls', () => {
       ]);
     },
   );
+
+  it('rethrows an abort while acquiring so that the exec layer judges it', async () => {
+    const { executor, ops, integrations } = setup();
+    const aborted = new DOMException('cancel', 'AbortError');
+    integrations.getForExecution.mockRejectedValue(aborted);
+    ops.run.mockImplementation(
+      async (_t: unknown, _c: unknown, acquire: () => Promise<unknown>) =>
+        (await acquire()) as OpFailure,
+    );
+    await expect(executor.call(call())).rejects.toBe(aborted);
+  });
+
+  it('reads no body for a HEAD binding', async () => {
+    const tool = makeTool({
+      ...lookupTool,
+      output: {},
+      binding: { ...lookupTool.binding, method: 'HEAD', output: {} },
+    } as Partial<ProcedureBookTool>);
+    const { executor, ops } = setup([tool]);
+    ops.run.mockResolvedValue(respond('<html>'));
+    expect(await executor.call(call())).toMatchObject({ ok: true, output: {} });
+  });
 
   it('maps a 404 to not_found without sourceCode', async () => {
     const { executor, ops } = setup();
@@ -650,6 +719,22 @@ describe('SopToolExecutor — write calls', () => {
     expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
       errorCode: 'SOP_TOOL_TIMEOUT',
     });
+    expect(ops.run).not.toHaveBeenCalled();
+  });
+
+  it('marks not_executed without an error code when an engine cancellation came before sending', async () => {
+    const { executor, ops, ledger } = setup();
+    const controller = new AbortController();
+    const reason = new DOMException('cancel', 'AbortError');
+    ledger.start.mockImplementation(async () => {
+      controller.abort(reason);
+      return { kind: 'started', id: 'l-1' };
+    });
+    await expect(
+      executor.call(writeCall({ signal: controller.signal })),
+    ).rejects.toBe(reason);
+    expect(ledger.finish).toHaveBeenCalledTimes(1);
+    expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {});
     expect(ops.run).not.toHaveBeenCalled();
   });
 
@@ -1277,6 +1362,58 @@ describe('SopToolExecutor — ownership', () => {
       expect(result).toMatchObject({
         effect: 'create',
         calls: [{ purpose: 'owner_check', outcome: 'failed', status: 503 }],
+      });
+      expect(ledger.start).not.toHaveBeenCalled();
+    });
+
+    it('keeps the wait time of a lookup the shop rate-limited', async () => {
+      const { executor, ops } = setup([ownedLookup, returnWithCheck()]);
+      ops.run.mockResolvedValue({
+        kind: 'failed',
+        code: 'HTTP_4XX',
+        message: 'HTTP 429',
+        requestSent: true,
+        status: 429,
+        retryAfterMs: 2000,
+      });
+      expect(await executor.call(returnCall())).toMatchObject({
+        ok: false,
+        errorClass: 'unavailable',
+        retryAfterMs: 2000,
+      });
+    });
+
+    it('reads the version once for the write and its lookup', async () => {
+      const { executor, ops, contracts } = setup([
+        ownedLookup,
+        returnWithCheck(),
+      ]);
+      ops.run
+        .mockResolvedValueOnce(
+          respond({ order: { status: 'paid', member: 'member-1' } }),
+        )
+        .mockResolvedValueOnce(respond({ id: 'r-1' }, 201));
+      expect((await executor.call(returnCall())).ok).toBe(true);
+      expect(contracts.find).toHaveBeenCalledTimes(1);
+    });
+
+    it('looks the owner up before it checks the write input', async () => {
+      const base = returnWithCheck();
+      const withReason = makeTool({
+        ...base,
+        input: { ...base.input, reason: { kind: 'string' } },
+      });
+      const { executor, ops, ledger } = setup([ownedLookup, withReason]);
+      ops.run.mockResolvedValue(
+        respond({ order: { status: 'paid', member: 'member-1' } }),
+      );
+      const result = await executor.call(
+        returnCall({ args: args({ orderNo: 'A-1', reason: 3 }) }),
+      );
+      expect(result).toMatchObject({
+        code: 'SOP_TOOL_INVALID_INPUT',
+        owner: { method: 'check', result: 'matched' },
+        calls: [{ purpose: 'owner_check', outcome: 'response' }],
       });
       expect(ledger.start).not.toHaveBeenCalled();
     });
@@ -2136,6 +2273,40 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
       expect(ledger.start).toHaveBeenCalledTimes(1);
     });
 
+    it('leaves rateLimitRetry unset for a lookup bound to a write operation', async () => {
+      const lookupOnWrite = makeTool({
+        ...orderGet,
+        input: { orderId: { kind: 'string' } },
+        output: {},
+        binding: {
+          service: 'cafe24',
+          operation: 'order_memos_create',
+          params: { order_id: '$input.orderId', content: 'x' },
+          output: {},
+          owner: { path: 'order.member_id' },
+        },
+      } as Partial<ProcedureBookTool>);
+      const { executor, ops } = ownerSetup([lookupOnWrite, memoAdd]);
+      ops.run
+        .mockImplementationOnce(
+          sendAfterAcquire({ order: { member_id: 'member-1' } }),
+        )
+        .mockImplementationOnce(sendAfterAcquire({ memo: { memo_no: 11 } }));
+      const result = await executor.call(
+        orderCall({
+          contractId: 'order_memo_add',
+          args: args({ orderId: 'O-1', content: 'gift wrap' }),
+          actionKey,
+        }),
+      );
+      expect(result.ok).toBe(true);
+      expect(ops.run.mock.calls[0][0]).toMatchObject({
+        operationId: 'order_memos_create',
+      });
+      expect(ops.run.mock.calls[0][1]).not.toHaveProperty('rateLimitRetry');
+      expect(ops.run.mock.calls[1][1]).toMatchObject({ rateLimitRetry: 'off' });
+    });
+
     describe('member ID source check', () => {
       const sourceMismatch = {
         errorClass: 'auth',
@@ -2518,6 +2689,28 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
         });
       });
 
+      it('acquires the same connection for the lookup, the state check and the main call', async () => {
+        const { executor, ops, integrations } = ownerSetup([
+          orderGet,
+          returnRequest,
+        ]);
+        answerInOrder([item1Free, item2Free])(ops);
+        const fromExpression = {
+          cafe24: { ...connections.cafe24, fromExpression: true },
+        };
+        const result = await executor.call(
+          returnCall(undefined, { connections: fromExpression }),
+        );
+        expect(result.ok).toBe(true);
+        expect(integrations.getForExecution.mock.calls).toEqual(
+          Array.from({ length: 3 }, () => [
+            'int-c',
+            'ws-1',
+            { nodeId: 'n-1', fromExpression: true },
+          ]),
+        );
+      });
+
       it('refuses with ALREADY_APPLIED when a target item is already claimed', async () => {
         const { executor, ops, ledger } = ownerSetup([orderGet, returnRequest]);
         answerInOrder([item1Claimed, item2Free])(ops);
@@ -2664,6 +2857,13 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
             expect(result).toMatchObject({
               calls: [{ purpose: 'state_check', outcome: 'failed' }],
             });
+            const { status } = opFailure;
+            expect(result.calls).toEqual([
+              expect.objectContaining({
+                code: opFailure.code,
+                ...(status !== undefined ? { status } : {}),
+              }),
+            ]);
             expect(ops.run).toHaveBeenCalledTimes(1);
             expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
               errorCode: expected.code,
@@ -2730,6 +2930,12 @@ describe('SopToolExecutor — Cafe24 and MakeShop bindings', () => {
 
           expect(failureOf(result).code).toBe('SOP_TOOL_OUTPUT_MISMATCH');
           expect(result.dryRun).toBe(false);
+          expect(result.calls).toEqual([
+            expect.objectContaining({
+              purpose: 'state_check',
+              outcome: 'mocked',
+            }),
+          ]);
           expect(ops.run).toHaveBeenCalledTimes(1);
           expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
             errorCode: 'SOP_TOOL_OUTPUT_MISMATCH',
