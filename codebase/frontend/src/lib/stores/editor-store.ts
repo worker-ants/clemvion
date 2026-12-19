@@ -33,6 +33,12 @@ import {
 } from "@/lib/utils/edge-utils";
 import { useCanvasHoverStore } from "./canvas-hover-store";
 import { registerAssistantEditorBridge } from "./assistant-editor-bridge";
+import { focusCanvasNode } from "./canvas-focus-bridge";
+import {
+  dismissSaveFailure,
+  notifySaveFailure,
+  type SentCanvas,
+} from "./save-failure";
 import { useRecentNodesStore } from "./recent-nodes-store";
 import { useLocaleStore } from "./locale-store";
 import { translate } from "@/lib/i18n/core";
@@ -199,6 +205,10 @@ interface EditorState {
   setDirty: (dirty: boolean) => void;
   setSaving: (saving: boolean) => void;
   setVersionHistoryOpen: (open: boolean) => void;
+  /**
+   * 캔버스를 저장하고 성공 여부를 돌려준다. 실패하면 이유를 토스트로 알리고 성공하면 앞서 띄운 실패 토스트를 닫는다.
+   * 부르는 쪽은 실패를 따로 알리지 않는다. 다른 저장이 진행 중이면 요청도 알림도 없이 `false` 다.
+   */
   saveWorkflow: () => Promise<boolean>;
   /**
    * 현재 canvas 의 nodes/edges 를 `@workflow/graph-warning-rules` 로 **로컬
@@ -1300,6 +1310,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     // isDirty:true through its own mutator, so those edits stay correctly
     // unsaved-dirty — no lost change, O(1), no full-state serialization compare.
     set({ isSaving: true, isDirty: false });
+    let sent: SentCanvas = { nodes: [], edges: [] };
     try {
       const payload = {
         name: workflowName,
@@ -1331,6 +1342,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           targetPort: e.targetHandle || "in",
         })),
       };
+      sent = payload;
 
       const res = await workflowsApi.saveCanvas(workflowId, payload);
       // 저장 응답이 가장 새 판정이다. 진행 중인 그래프 경고 조회의 결과는 버린다.
@@ -1349,12 +1361,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // Do NOT touch isDirty here: it was cleared at save start, and any edit
       // made during the in-flight save already re-set it via that edit's mutator.
       set((state) => ({ saveCount: state.saveCount + 1 }));
+      dismissSaveFailure();
       return true;
     } catch (error) {
       console.error("Save failed:", error);
-      // Snapshot was not persisted — restore the dirty flag so the user keeps
-      // the unsaved-changes signal (harmless if an in-flight edit already set it).
-      set({ isDirty: true });
+      // 저장되지 않았으니 변경 사항 표시를 되돌린다. 저장하는 사이에 다른 워크플로우를 열었으면 그쪽을 건드리지 않는다.
+      // 알림이 던져도 표시는 남도록 알림보다 먼저 되돌린다(저장 중 편집이 이미 true 로 만들었어도 무해하다).
+      if (get().workflowId === workflowId) set({ isDirty: true });
+      // 헤더 Save · Ctrl+S · 실행 직전 저장이 모두 이 액션을 거치므로 알림도 여기서 한 번만 낸다(REQ-EDITOR-060 ~ 062).
+      // 다른 워크플로우를 열었어도 알림은 낸다. 닫기 버튼으로 닫을 수 있고, 안 내면 실패가 콘솔에만 남는다.
+      notifySaveFailure(error, sent, (nodeId) => {
+        if (get().workflowId === workflowId) focusCanvasNode(nodeId);
+      });
       return false;
     } finally {
       set({ isSaving: false });

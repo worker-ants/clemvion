@@ -42,8 +42,12 @@ vi.mock("@/lib/integrations/cleared-integration-refs", () => ({
   takeRestoreClearedIntegrationRefs: vi.fn(() => []),
 }));
 
-vi.mock("sonner", () => ({ toast: { warning: vi.fn() } }));
+const { toastDismissMock } = vi.hoisted(() => ({ toastDismissMock: vi.fn() }));
+vi.mock("sonner", () => ({
+  toast: { warning: vi.fn(), dismiss: toastDismissMock },
+}));
 
+import { SAVE_FAILURE_TOAST_ID } from "@/lib/stores/save-failure";
 import { WorkflowEditorLoader } from "../editor-loader";
 
 describe("WorkflowEditorLoader 백엔드 그래프 경고 조회", () => {
@@ -77,5 +81,21 @@ describe("WorkflowEditorLoader 백엔드 그래프 경고 조회", () => {
     };
     unmount();
     expect(opts.signal.aborted).toBe(true);
+  });
+});
+
+describe("WorkflowEditorLoader 저장 실패 알림", () => {
+  beforeEach(() => toastDismissMock.mockClear());
+  afterEach(cleanup);
+
+  it("에디터를 나가면 저장 실패 토스트를 닫는다", async () => {
+    const { unmount } = render(<WorkflowEditorLoader workflowId="wf-1" />);
+    await waitFor(() => expect(setWorkflow).toHaveBeenCalled());
+    expect(toastDismissMock).not.toHaveBeenCalled();
+
+    unmount();
+    expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
+      SAVE_FAILURE_TOAST_ID,
+    );
   });
 });

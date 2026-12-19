@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { Node, Edge, Connection } from "@xyflow/react";
 import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import type { NodeDefinition } from "@/lib/node-definitions";
@@ -9,12 +17,20 @@ vi.mock("../../api/workflows", () => ({
   },
 }));
 
-const { toastErrorMock, toastWarningMock } = vi.hoisted(() => ({
-  toastErrorMock: vi.fn(),
-  toastWarningMock: vi.fn(),
-}));
+const { toastErrorMock, toastWarningMock, toastDismissMock } = vi.hoisted(
+  () => ({
+    toastErrorMock: vi.fn(),
+    toastWarningMock: vi.fn(),
+    toastDismissMock: vi.fn(),
+  }),
+);
 vi.mock("sonner", () => ({
-  toast: { error: toastErrorMock, success: vi.fn(), warning: toastWarningMock },
+  toast: {
+    error: toastErrorMock,
+    success: vi.fn(),
+    warning: toastWarningMock,
+    dismiss: toastDismissMock,
+  },
 }));
 
 // `@workflow/graph-warning-rules` 는 실제 평가 로직을 그대로 사용하되,
@@ -34,6 +50,9 @@ vi.mock("@workflow/graph-warning-rules", async () => {
   };
 });
 
+import { AxiosError, type AxiosResponse } from "axios";
+import { registerCanvasFocusBridge } from "../canvas-focus-bridge";
+import { SAVE_FAILURE_TOAST_ID } from "../save-failure";
 import { useEditorStore } from "../editor-store";
 import { useRecentNodesStore } from "../recent-nodes-store";
 import { useLocaleStore } from "../locale-store";
@@ -898,6 +917,143 @@ describe("useEditorStore", () => {
 
       expect(ok).toBe(false);
       expect(saveCanvasMock).not.toHaveBeenCalled();
+    });
+  });
+
+  // CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」 — 저장 경로 셋이 모두 이 액션을 거치므로 알림도 여기서 낸다.
+  describe("saveWorkflow 실패 알림", () => {
+    const focusNode = vi.fn();
+    const rejectedNode = (index: number) =>
+      new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 400,
+        data: {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Input validation failed",
+            details: [
+              {
+                field: `nodes[${index}].config.integrationId`,
+                message: "Integration not found",
+                code: "INVALID_FIELD",
+              },
+            ],
+          },
+        },
+      } as AxiosResponse);
+    const viewNode = () => {
+      const { action } = toastErrorMock.mock.calls.at(-1)?.[1] as {
+        action: { onClick: (event: { preventDefault: () => void }) => void };
+      };
+      action.onClick({ preventDefault: () => {} });
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      saveCanvasMock.mockReset();
+      toastErrorMock.mockReset();
+      toastDismissMock.mockReset();
+      focusNode.mockReset();
+      registerCanvasFocusBridge(focusNode);
+      useLocaleStore.setState({ locale: "ko" });
+      useEditorStore.setState({
+        workflowId: "wf-1",
+        nodes: [makeNode("1"), makeNode("2")],
+        edges: [],
+        isDirty: true,
+        isSaving: false,
+        saveCount: 0,
+      });
+    });
+    afterEach(() => {
+      registerCanvasFocusBridge(null);
+      vi.mocked(console.error).mockRestore();
+    });
+
+    it("거부된 이유를 토스트로 보이고 「노드 보기」는 캔버스를 그 노드로 옮긴다", async () => {
+      saveCanvasMock.mockRejectedValue(rejectedNode(1));
+      expect(await useEditorStore.getState().saveWorkflow()).toBe(false);
+
+      expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+        "저장하지 못했어요",
+        expect.objectContaining({
+          id: SAVE_FAILURE_TOAST_ID,
+          description:
+            "Node 2: 쓸 수 없는 통합이에요. 통합을 다시 골라 주세요. (integrationId)",
+        }),
+      );
+      viewNode();
+      expect(focusNode).toHaveBeenCalledExactlyOnceWith("2");
+      expect(toastDismissMock).not.toHaveBeenCalled();
+    });
+
+    it("저장하는 사이에 앞 노드를 지워도 보낸 순서의 노드를 짚는다", async () => {
+      let reject: (error: unknown) => void = () => {};
+      saveCanvasMock.mockReturnValue(
+        new Promise((_, rej) => {
+          reject = rej;
+        }) as never,
+      );
+      const saving = useEditorStore.getState().saveWorkflow();
+      useEditorStore.getState().removeNode("1");
+      reject(rejectedNode(1));
+      await saving;
+
+      viewNode();
+      expect(focusNode).toHaveBeenCalledExactlyOnceWith("2");
+    });
+
+    it("그 사이 다른 워크플로우를 열었으면 「노드 보기」는 아무 일도 하지 않는다", async () => {
+      saveCanvasMock.mockRejectedValue(rejectedNode(1));
+      await useEditorStore.getState().saveWorkflow();
+      useEditorStore.setState({ workflowId: "wf-2" });
+
+      viewNode();
+      expect(focusNode).not.toHaveBeenCalled();
+    });
+
+    it("저장하는 사이 다른 워크플로우를 열었으면 알림은 띄우되 새 워크플로우를 변경됨으로 만들지 않는다", async () => {
+      let reject: (error: unknown) => void = () => {};
+      saveCanvasMock.mockReturnValue(
+        new Promise((_, rej) => {
+          reject = rej;
+        }) as never,
+      );
+      const saving = useEditorStore.getState().saveWorkflow();
+      useEditorStore.setState({ workflowId: "wf-2", isDirty: false });
+      reject(rejectedNode(1));
+      await saving;
+
+      expect(useEditorStore.getState().isDirty).toBe(false);
+      expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("알림이 던져도 변경됨 표시는 남고 저장 중 표시는 풀린다", async () => {
+      saveCanvasMock.mockRejectedValue(rejectedNode(1));
+      toastErrorMock.mockImplementation(() => {
+        throw new Error("toast boom");
+      });
+      await useEditorStore.getState().saveWorkflow().catch(() => {});
+
+      expect(useEditorStore.getState().isDirty).toBe(true);
+      expect(useEditorStore.getState().isSaving).toBe(false);
+    });
+
+    it("저장이 성공하면 앞에 띄운 알림을 닫는다", async () => {
+      saveCanvasMock.mockResolvedValue(undefined as never);
+      await useEditorStore.getState().saveWorkflow();
+
+      expect(toastErrorMock).not.toHaveBeenCalled();
+      expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
+        SAVE_FAILURE_TOAST_ID,
+      );
+    });
+
+    it("다른 저장이 진행 중이면 알리지도 닫지도 않는다", async () => {
+      useEditorStore.setState({ isSaving: true });
+      await useEditorStore.getState().saveWorkflow();
+
+      expect(toastErrorMock).not.toHaveBeenCalled();
+      expect(toastDismissMock).not.toHaveBeenCalled();
     });
   });
 

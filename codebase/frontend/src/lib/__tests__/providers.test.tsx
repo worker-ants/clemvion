@@ -1,9 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, act, cleanup, waitFor } from "@testing-library/react";
+import {
+  render,
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { useQuery, QueryClient } from "@tanstack/react-query";
 
 import { Providers } from "../providers";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
+import { useLocaleStore } from "@/lib/stores/locale-store";
+import { dismissSaveFailure, notifySaveFailure } from "@/lib/stores/save-failure";
 
 // switchWorkspace 는 이제 /switch 로 토큰을 재발급받은 뒤 currentWorkspaceId 를 갱신한다.
 // 그 API 호출을 스텁해 전환이 성공적으로 완료되게 한다(캐시 무효화 구독 트리거).
@@ -148,5 +157,74 @@ describe("Providers workspace switch invalidation", () => {
 
     expect(resetSpy).not.toHaveBeenCalled();
     expect(cancelSpy).not.toHaveBeenCalled();
+  });
+});
+
+// 실제 sonner 로 본다. 토스트를 닫는 길이 sonner 와 `Providers` 두 곳에 있어 mock 으로는 확인할 수 없다.
+describe("Providers 와 저장 실패 토스트", () => {
+  const sent = {
+    nodes: [{ id: "n-1", type: "code", label: "정리" }],
+    edges: [],
+  };
+  const rejected = (field: string) => ({
+    isAxiosError: true,
+    response: {
+      status: 400,
+      data: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Input validation failed",
+          details: [{ field, message: "bad", code: "INVALID_FIELD" }],
+        },
+      },
+    },
+  });
+
+  beforeEach(() => {
+    useLocaleStore.setState({ locale: "ko" });
+    render(
+      <Providers>
+        <p>화면</p>
+      </Providers>,
+    );
+  });
+  afterEach(() => {
+    act(() => dismissSaveFailure());
+    cleanup();
+  });
+
+  it("「노드 보기」를 눌러도 이유가 남고 닫기 버튼으로 닫힌다", async () => {
+    const viewNode = vi.fn();
+    act(() => notifySaveFailure(rejected("nodes[0].type"), sent, viewNode));
+    expect(await screen.findByText("저장하지 못했어요")).toBeInTheDocument();
+    expect(screen.getByText("정리: bad")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "노드 보기" }));
+    expect(viewNode).toHaveBeenCalledExactlyOnceWith("n-1");
+    // 닫히는 토스트는 사라지는 동안에도 글자가 남는다. 그래서 글자가 아니라 닫히는 중인지를 본다.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(
+      screen.getByText("정리: bad").closest("[data-sonner-toast]"),
+    ).toHaveAttribute("data-removed", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    await waitFor(() =>
+      expect(screen.queryByText("정리: bad")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("다시 실패하면 같은 토스트가 새 이유로 바뀌고 앞 이유의 버튼은 사라진다", async () => {
+    act(() => notifySaveFailure(rejected("nodes[0].type"), sent, vi.fn()));
+    expect(
+      await screen.findByRole("button", { name: "노드 보기" }),
+    ).toBeInTheDocument();
+
+    act(() => notifySaveFailure(rejected("name"), sent, vi.fn()));
+    expect(await screen.findByText("name: bad")).toBeInTheDocument();
+    expect(screen.queryByText("정리: bad")).not.toBeInTheDocument();
+    expect(screen.getAllByText("저장하지 못했어요")).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: "노드 보기" }),
+    ).not.toBeInTheDocument();
   });
 });

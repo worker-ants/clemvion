@@ -463,6 +463,30 @@ export const WARNING_KO: Record<string, string> = {
     "maxConcurrency는 0 이상 16 이하의 값이어야 합니다 (0 = 제한 없음).",
   "maxConcurrency must be an integer.": "maxConcurrency는 정수여야 합니다.",
   "waitAll must be a boolean.": "waitAll는 boolean이어야 합니다.",
+  // 캔버스 저장을 거부하는 고정 문구(CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」). 저장 실패 토스트가 보인다.
+  // `backend-labels.test.ts` 가 서버 소스와 대조하는 목록에도 함께 올린다.
+  "Container node not found in this canvas": "이 노드가 들어 있던 컨테이너 노드가 캔버스에 없어요.",
+  "Tool owner node not found in this canvas": "이 노드를 도구로 쓰던 노드가 캔버스에 없어요.",
+  "Source node not found in this canvas": "연결선이 시작하는 노드가 캔버스에 없어요.",
+  "Target node not found in this canvas": "연결선이 끝나는 노드가 캔버스에 없어요.",
+  "Node id is already used by another workflow":
+    "다른 워크플로우의 노드와 ID 가 겹쳐요. 이 노드를 지우고 다시 추가해 주세요.",
+  "Integration not found": "쓸 수 없는 통합이에요. 통합을 다시 골라 주세요.",
+  "Procedure book not found": "절차집을 찾을 수 없어요. 절차집을 다시 골라 주세요.",
+  "Select an HTTP integration for this connection.": "HTTP 통합을 골라 주세요.",
+  "Select a Cafe24 integration for this connection.": "Cafe24 통합을 골라 주세요.",
+  "Select a MakeShop integration for this connection.": "MakeShop 통합을 골라 주세요.",
+  "Select an HTTP integration that has a base URL.": "기준 URL 이 있는 HTTP 통합을 골라 주세요.",
+  "Expressions are not allowed here. Only the two model ID fields accept expressions.":
+    "표현식을 쓸 수 없는 항목이에요. 표현식은 모델 ID 두 항목에만 쓸 수 있어요.",
+  "Unknown connection key. Use http, cafe24 or makeshop.":
+    "알 수 없는 연결 키예요. http, cafe24, makeshop 중 하나를 써 주세요.",
+  "Must be a UUID.": "UUID 형식이어야 해요.",
+  'Parameter name "identity" is reserved. Use a different name.':
+    '"identity" 는 쓸 수 없는 파라미터 이름이에요. 다른 이름을 써 주세요.',
+  "Workflow must contain a Manual Trigger node": "수동 트리거 노드가 있어야 해요.",
+  "Workflow cannot contain more than one Manual Trigger node":
+    "수동 트리거 노드는 하나만 둘 수 있어요.",
 };
 
 // Accepts both the display label (Trigger / Logic / ...) emitted by

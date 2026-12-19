@@ -6,10 +6,11 @@ import { toast, Toaster } from "sonner";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
 import { LocaleSync } from "@/lib/i18n/locale-sync";
 import { ThemeSync } from "@/lib/theme/theme-sync";
-import { translate } from "@/lib/i18n";
+import { translate, useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -24,6 +25,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
+      // 눌러도 남아야 하는 토스트 버튼은 `preventDefault()` 로 알린다. sonner 도 같은 표시를 보고 닫지 않는다.
+      if (e.defaultPrevented) return;
       const toastEl = (e.target as HTMLElement).closest(
         "[data-sonner-toast]",
       ) as HTMLElement | null;
@@ -64,7 +67,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {/* applies the signed-in user's saved theme app-wide (REQ-PROFILE-028) */}
       <ThemeSync />
       {children}
-      <Toaster position="top-right" richColors duration={5000} />
+      <Toaster
+        position="top-right"
+        richColors
+        duration={5000}
+        toastOptions={{ closeButtonAriaLabel: t("common.close") }}
+      />
     </QueryClientProvider>
   );
 }
