@@ -1,41 +1,28 @@
+import type { SopTraceEvent } from '../runner/sop-runner.ports';
+import type { SopRunnerState } from '../runner/sop-runner.types';
 import {
+  collectSopGoldenTurnMetrics,
+  emptySopGoldenResult,
   SOP_GOLDEN_METRICS_VERSION,
   summarizeSopGolden,
   type SopGoldenScenarioResult,
 } from './sop-golden-metrics';
+import type { SopGoldenScenario } from './sop-golden-scenario';
 
 describe('SOP 골든셋 리포트 지표', () => {
   const base = (
     id: string,
     overrides: Partial<SopGoldenScenarioResult> = {},
     metrics: Partial<SopGoldenScenarioResult['metrics']> = {},
-  ): SopGoldenScenarioResult => ({
-    id,
-    ok: true,
-    adapted: false,
-    failures: [],
-    replyIssues: [],
-    placeholders: 0,
-    path: { checked: false, exact: true, prefix: true },
-    compliance: true,
-    ...overrides,
-    metrics: {
-      turns: 1,
-      asks: 0,
-      choices: 0,
-      confirms: 0,
-      handedOff: false,
-      handoffReasons: [],
-      procedureChecks: 0,
-      procedureOk: 0,
-      conceptNone: 0,
-      unmatched: 0,
-      llmComposedParams: 0,
-      totalParams: 0,
-      capacityWaits: [],
-      ...metrics,
-    },
-  });
+  ): SopGoldenScenarioResult => {
+    const empty = emptySopGoldenResult({ id } as SopGoldenScenario);
+    return {
+      ...empty,
+      ok: true,
+      ...overrides,
+      metrics: { ...empty.metrics, turns: 1, ...metrics },
+    };
+  };
 
   it('agent-demo 지표 v2 의 계산식을 옮긴다', () => {
     const report = summarizeSopGolden([
@@ -120,6 +107,139 @@ describe('SOP 골든셋 리포트 지표', () => {
       llmComposedParamRatio: 0,
       procedureSelectionAccuracy: 1,
       capacityWaitMaxTurns: 0,
+    });
+  });
+
+  describe('emptySopGoldenResult', () => {
+    it('한 턴도 돌지 않은 빈 결과를 만든다', () => {
+      const empty = emptySopGoldenResult({
+        id: 's1',
+        adapted: 'x',
+      } as unknown as SopGoldenScenario);
+      expect(empty).toMatchObject({
+        id: 's1',
+        ok: false,
+        adapted: true,
+        failures: [],
+        replyIssues: [],
+        placeholders: 0,
+        path: { checked: false, exact: true, prefix: true },
+        compliance: true,
+      });
+      expect(empty.metrics.turns).toBe(0);
+      expect(empty.metrics.capacityWaits).toEqual([]);
+      expect(empty.metrics.handoffReasons).toEqual([]);
+    });
+
+    it('adapted 가 없으면 false 이고 호출마다 새 배열을 준다', () => {
+      const scenario = { id: 's2' } as SopGoldenScenario;
+      const a = emptySopGoldenResult(scenario);
+      const b = emptySopGoldenResult(scenario);
+      expect(a.adapted).toBe(false);
+      a.metrics.capacityWaits.push(1);
+      expect(b.metrics.capacityWaits).toEqual([]);
+    });
+  });
+
+  describe('collectSopGoldenTurnMetrics', () => {
+    const event = (
+      type: string,
+      data: Record<string, unknown> = {},
+    ): SopTraceEvent => ({ type, data }) as unknown as SopTraceEvent;
+    const state = (cases: Record<string, unknown>[]): SopRunnerState =>
+      ({ cases }) as unknown as SopRunnerState;
+    const fresh = () =>
+      emptySopGoldenResult({ id: 'x' } as SopGoldenScenario).metrics;
+
+    it('턴 수 · 질문 · 선택 · 확인 · 개념 없음 · 미매칭을 센다', () => {
+      const metrics = fresh();
+      collectSopGoldenTurnMetrics(
+        metrics,
+        state([{ status: 'asking' }, { status: 'asking' }, { status: 'open' }]),
+        [
+          event('choice', { state: 'offered' }),
+          event('choice', { state: 'picked' }),
+          event('confirm', { state: 'requested' }),
+          event('confirm', { state: 'accepted' }),
+          event('concept', { primary: null }),
+          event('concept', { primary: 'refund' }),
+          event('unmatched'),
+        ],
+      );
+      expect(metrics).toMatchObject({
+        turns: 1,
+        asks: 2,
+        choices: 1,
+        confirms: 1,
+        conceptNone: 1,
+        unmatched: 1,
+      });
+    });
+
+    it('활성 건 상한 때문에 기다린 턴만 capacityWaits 에 넣는다', () => {
+      const metrics = fresh();
+      collectSopGoldenTurnMetrics(metrics, state([]), [
+        event('case', { waited: { reason: 'active_limit', turns: 2 } }),
+        event('case', { waited: { reason: 'active_limit', turns: 0 } }),
+        event('case', { waited: { reason: 'other', turns: 5 } }),
+        event('case', { waited: { reason: 'active_limit' } }),
+        event('case', {}),
+        event('case', { waited: { reason: 'active_limit', turns: 1 } }),
+      ]);
+      expect(metrics.capacityWaits).toEqual([2, 1]);
+    });
+
+    it('처리 넘김 사유는 턴이 지나도 한 번만 넣고 handedOff 를 올린다', () => {
+      const metrics = fresh();
+      const handedOff = (reason: string) => ({
+        status: 'handed_off',
+        handoff: { reason },
+      });
+      collectSopGoldenTurnMetrics(
+        metrics,
+        state([handedOff('tool_failed'), handedOff('tool_failed')]),
+        [],
+      );
+      collectSopGoldenTurnMetrics(
+        metrics,
+        state([handedOff('tool_failed'), handedOff('customer_request')]),
+        [],
+      );
+      expect(metrics.handedOff).toBe(true);
+      expect(metrics.handoffReasons).toEqual([
+        'tool_failed',
+        'customer_request',
+      ]);
+      expect(metrics.turns).toBe(2);
+    });
+
+    it('넘김이 없으면 handedOff 는 그대로 거짓이다', () => {
+      const metrics = fresh();
+      collectSopGoldenTurnMetrics(metrics, state([{ status: 'open' }]), []);
+      expect(metrics.handedOff).toBe(false);
+      expect(metrics.handoffReasons).toEqual([]);
+    });
+
+    it('보류 action 의 값마다 세고 모델이 만든 값을 따로 센다', () => {
+      const metrics = fresh();
+      collectSopGoldenTurnMetrics(
+        metrics,
+        state([
+          {
+            status: 'open',
+            pendingAction: {
+              params: {
+                a: { source: 'user' },
+                b: { source: 'llm-composed' },
+              },
+            },
+          },
+          { status: 'open', pendingAction: {} },
+        ]),
+        [],
+      );
+      expect(metrics.totalParams).toBe(2);
+      expect(metrics.llmComposedParams).toBe(1);
     });
   });
 });
