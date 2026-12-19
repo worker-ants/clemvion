@@ -1,4 +1,5 @@
 import { Logger, NotFoundException } from '@nestjs/common';
+import { getEventListeners } from 'events';
 import type { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import type { ModelConfigService } from '../../model-config/model-config.service';
@@ -153,5 +154,56 @@ describe('SopQueryEmbedder', () => {
     // 버려진 호출이 나중에 실패해도 처리되지 않은 거절로 남지 않는다.
     rejectCall(new Error('late failure'));
     await Promise.resolve();
+  });
+
+  describe('while the model call is pending', () => {
+    const nextTick = () => new Promise((resolve) => setImmediate(resolve));
+
+    /** 모델 호출이 답을 기다리는 상태까지 나아간 `embed`. `answer` · `fail` 로 모델 호출을 끝낸다. */
+    async function pendingEmbed() {
+      const { embedder, llm } = setup();
+      const controller = new AbortController();
+      let answer: (vectors: number[][]) => void = () => undefined;
+      let fail: (err: Error) => void = () => undefined;
+      llm.embed.mockReturnValue(
+        new Promise<number[][]>((resolve, reject) => {
+          answer = resolve;
+          fail = reject;
+        }),
+      );
+      const result = embedder.embed({ ...request, signal: controller.signal });
+      await nextTick();
+      expect(llm.embed).toHaveBeenCalledTimes(1);
+      const abortListeners = () =>
+        getEventListeners(controller.signal, 'abort').length;
+      return { result, controller, answer, fail, abortListeners };
+    }
+
+    it('answers failed as soon as the signal aborts later', async () => {
+      const { result, controller, abortListeners } = await pendingEmbed();
+      expect(abortListeners()).toBe(1);
+      controller.abort(new DOMException('deadline', 'TimeoutError'));
+      // 모델은 끝내 답하지 않는다. 중단을 듣지 못하면 다음 이벤트 루프까지도 결과가 없다.
+      const stillWaiting = nextTick().then(() => 'still waiting');
+      expect(await Promise.race([result, stillWaiting])).toEqual({
+        ok: false,
+        reason: 'failed',
+      });
+    });
+
+    // 신호는 호출 하나보다 오래 살 수 있다. 떼지 않으면 검색할 때마다 리스너가 쌓인다.
+    it('leaves no abort listener after the model answers', async () => {
+      const { result, answer, abortListeners } = await pendingEmbed();
+      answer([[0.1, 0.2, 0.3]]);
+      expect(await result).toEqual({ ok: true, vector: [0.1, 0.2, 0.3] });
+      expect(abortListeners()).toBe(0);
+    });
+
+    it('leaves no abort listener after the model fails', async () => {
+      const { result, fail, abortListeners } = await pendingEmbed();
+      fail(new Error('provider down'));
+      expect(await result).toEqual({ ok: false, reason: 'failed' });
+      expect(abortListeners()).toBe(0);
+    });
   });
 });
