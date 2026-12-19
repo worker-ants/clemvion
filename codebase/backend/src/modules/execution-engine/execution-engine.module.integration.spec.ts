@@ -12,25 +12,8 @@
 // 모듈 파일 사이의 순환 import 를 운영과 같은 순서로 풀려고 AppModule 파일을 먼저 불러온다.
 // ExecutionEngineModule 파일을 먼저 부르면 ExecutionsModule 의 imports 에 undefined 가 들어간다.
 import '../../app.module';
-import { Global, Logger, Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { BullModule } from '@nestjs/bullmq';
-import { getDataSourceToken } from '@nestjs/typeorm';
+import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import {
-  appConfig,
-  databaseConfig,
-  interactionConfig,
-  jwtConfig,
-  llmConfig,
-  mailConfig,
-  mcpConfig,
-  oauthConfig,
-  redisConfig,
-  s3Config,
-  webauthnConfig,
-} from '../../common/config';
-import { RedisModule } from '../../common/redis/redis.module';
 import type { HandlerDependencies } from '../../nodes/core/node-component.interface';
 import type { WorkflowExecutor } from '../../nodes/core/workflow-executor.interface';
 import { buildAiAgentToolProviders } from '../../nodes/ai/ai-agent/ai-agent.component';
@@ -42,60 +25,18 @@ import { RenderToolProvider } from '../../nodes/ai/ai-agent/tool-providers/rende
 import { Cafe24ApiClient } from '../../nodes/integration/cafe24/cafe24-api.client';
 import { MakeshopApiClient } from '../../nodes/integration/makeshop/makeshop-api.client';
 import { IntegrationOps } from '../../nodes/integration/_ops/integration-ops';
-import { MetricsModule } from '../metrics/metrics.module';
 import { SopToolExecutor } from '../sop/tool/sop-tool-executor';
 import { ExecutionEngineModule } from './execution-engine.module';
+import { externalFreeImports } from './__test-utils__/module-wiring';
 import { NodeHandlerDependenciesProvider } from './handlers/node-handler-dependencies.provider';
 
-// BullMQ 의 Queue · QueueEvents · Worker 는 만들 때 Redis 에 연결한다. 연결하지 않는 가짜로 바꾼다.
-jest.mock('bullmq', () => {
-  const actual = jest.requireActual<Record<string, unknown>>('bullmq');
-  class MockQueueBase {
-    constructor(readonly name: string) {}
-    on(): this {
-      return this;
-    }
-    once(): this {
-      return this;
-    }
-    async close(): Promise<void> {}
-    async disconnect(): Promise<void> {}
-    async waitUntilReady(): Promise<void> {}
-  }
-  return {
-    ...actual,
-    Queue: MockQueueBase,
-    QueueEvents: MockQueueBase,
-    Worker: MockQueueBase,
-  };
-});
-
-/** `TypeOrmModule.forFeature` 의 Repository 팩토리가 부르는 만큼만 있는 DataSource. */
-const fakeDataSource = {
-  options: { type: 'postgres' },
-  entityMetadatas: [],
-  manager: {},
-  getRepository: () => ({}),
-};
-
-@Global()
-@Module({
-  providers: [{ provide: getDataSourceToken(), useValue: fakeDataSource }],
-  exports: [getDataSourceToken()],
-})
-class FakeDataSourceModule {}
-
-/** 운영 설정 로더에 필수 값만 덮는다. Redis 는 닫힌 포트를 가리켜 실수로 연결해도 개발 머신의 Redis 에 닿지 않게 한다. */
-const testConfig = () => ({
-  s3: {
-    bucket: 'test-bucket',
-    endpoint: 'http://127.0.0.1:1',
-    accessKey: 'test',
-    secretKey: 'test',
-    region: 'us-east-1',
-  },
-  redis: { host: '127.0.0.1', port: 1 },
-});
+jest.mock('bullmq', () =>
+  jest
+    .requireActual<
+      typeof import('./__test-utils__/bullmq-without-connections')
+    >('./__test-utils__/bullmq-without-connections')
+    .bullmqWithoutConnections(),
+);
 
 describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리지', () => {
   let moduleRef: TestingModule;
@@ -105,32 +46,7 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
   // 어긋났는지 의심한다. 모듈 컴파일이 오래 걸릴 수 있어 타임아웃을 명시한다.
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [
-        FakeDataSourceModule,
-        ConfigModule.forRoot({
-          isGlobal: true,
-          ignoreEnvFile: true,
-          load: [
-            appConfig,
-            databaseConfig,
-            redisConfig,
-            s3Config,
-            jwtConfig,
-            mailConfig,
-            llmConfig,
-            oauthConfig,
-            mcpConfig,
-            interactionConfig,
-            webauthnConfig,
-            testConfig,
-          ],
-        }),
-        BullModule.forRoot({ connection: { host: '127.0.0.1', port: 1 } }),
-        // AppModule 이 전역으로 두는 모듈. ExecutionEngineModule 의 provider 가 주입받는다.
-        RedisModule,
-        MetricsModule,
-        ExecutionEngineModule,
-      ],
+      imports: [...externalFreeImports(), ExecutionEngineModule],
     }).compile();
     deps = moduleRef
       .get(NodeHandlerDependenciesProvider)
