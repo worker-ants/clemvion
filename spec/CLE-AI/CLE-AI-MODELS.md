@@ -2,25 +2,25 @@
 id: "CLE-AI-MODELS"
 title: "모델 설정"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
-requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038"]
+requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038", "REQ-MODELS-039"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "1f5ee695ec9a58459289edcde5dea260d6c3c2affbbbb62d2974959eb44c42b2"
-read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+content_hash: "31b3092eee8364c3e41509b959a88d01bb09019bb32e41489a7e9f90aa52d37d"
+read_as: "task_basis"
+task: "CLE-T-N7Y6YN"
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "2882dd7f5cf1966b43c003dc81805eeb4beada74cc75db9edbf9698d8185bace"
-etag: "sha256-aec802e6f5d25013dcb147554b877b5dfbcecdbeb33b97ee2f079391833277ce"
+mirror_sha256: "9940b6b9174841fb9dd29811406adb62e075e23b6cfdf94c1395313b11138b8a"
+etag: "sha256-4da31b648d62fccd90b4a3c04d88ecc98e922f13e9a514514c48595ad769778b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-모델 설정(Model settings, `ModelConfig`) 화면은 워크스페이스가 쓰는 AI 모델 연결을 한곳에서 관리한다. 모델 종류(`ModelConfig.kind`)는 세 가지다. Chat 은 AI 노드가 부르는 LLM, Embedding 은 지식 저장소(Knowledge Base, `KnowledgeBase`) 임베딩, Rerank 는 지식 저장소 검색의 리랭킹에 쓴다. 화면은 이 세 종류를 탭으로 나누고, 셋 모두 `kind` 로 구분하는 한 가지 리소스다. 모델 프로바이더(model provider, `provider`) 자격 증명, API 키 마스킹, SSRF 가드를 종류와 상관없이 함께 쓴다.
+모델 설정(Model settings, `ModelConfig`) 화면은 워크스페이스가 쓰는 AI 모델 연결을 한곳에서 관리한다. 모델 종류(`ModelConfig.kind`)는 세 가지다. Chat 은 AI 노드가 부르는 LLM, Embedding 은 지식 저장소(Knowledge Base, `KnowledgeBase`)와 SOP 절차집의 임베딩, Rerank 는 지식 저장소 검색의 리랭킹에 쓴다. 화면은 이 세 종류를 탭으로 나누고, 셋 모두 `kind` 로 구분하는 한 가지 리소스다. 모델 프로바이더(model provider, `provider`) 자격 증명, API 키 마스킹, SSRF 가드를 종류와 상관없이 함께 쓴다.
 
 워크플로우를 편집할 때마다 자격 증명을 입력하지 않도록, 여기서 한 번 등록한 모델 설정을 AI 노드와 지식 저장소가 참조한다. 화면은 사이드바 최상위 메뉴 "모델 설정" 이고 경로는 `/w/<slug>/models` 다. 메뉴 배치는 [레이아웃과 내비게이션](../CLE-UI/CLE-UI-LAYOUT.md) 에서 정한다.
 
@@ -73,6 +73,7 @@ etag: "sha256-aec802e6f5d25013dcb147554b877b5dfbcecdbeb33b97ee2f079391833277ce"
 - REQ-MODELS-036 IF `GET :id/models` 의 `type` 쿼리가 `chat`·`embedding` 밖의 값이면 THE SYSTEM SHALL 400 Bad Request 로 거부한다.
 - REQ-MODELS-037 WHEN 프로바이더가 돌려준 모델 수가 500 을 넘으면 THE SYSTEM SHALL 앞 500개만 응답한다.
 - REQ-MODELS-038 IF 이미 벡터를 적재한 지식 저장소가 참조하는 Embedding 모델 설정의 차원을 바꾸려 하면 THE SYSTEM SHALL 차원 변경을 막는다. (미구현)
+- REQ-MODELS-039 IF 사용자가 SOP 절차집의 최신 승인 버전이 쓰는 Embedding 모델 설정을 지우거나 그 프로바이더 · Base URL · 기본 모델을 바꿔 저장하려 하면 THE SYSTEM SHALL 영향받는 절차집과 복구 방법을 확인 창에 보이고 사용자가 확인하면 그대로 진행한다. (미구현)
 
 ## 화면 구조
 
@@ -96,7 +97,7 @@ etag: "sha256-aec802e6f5d25013dcb147554b877b5dfbcecdbeb33b97ee2f079391833277ce"
 | API Key | 프로바이더 API 키(마스킹 입력). Local 은 선택 |
 | Base URL | 커스텀 엔드포인트(로컬 모델, Azure 등). Azure·Local 은 필수 |
 | 기본 모델 | "모델 불러오기" 버튼으로 프로바이더 모델 조회 API 를 실시간으로 부른 뒤 응답 목록에서 고른다. 자유 입력은 허용하지 않는다 |
-| 기본 파라미터 | Temperature, Max Tokens. 프로바이더가 Anthropic 이면 Temperature 입력을 비활성으로 두고 «Anthropic 모델에는 Temperature 를 보내지 않아요.» 안내를 입력 아래에 보인다. 저장된 값은 지우지 않아서 다른 프로바이더로 바꾸면 그대로 남는다 |
+| 기본 파라미터 | Temperature, Max Tokens. 프로바이더가 Anthropic 이면 Temperature 입력을 비활성으로 두고 «Anthropic 모델에는 Temperature 를 보내지 않아요.» 안내를 입력 아래에 보인다. 저장된 값은 지우지 않는다 |
 | 기본 설정 | ⭐ 로 표시한다. AI 노드를 만들 때 기본으로 선택된다 |
 
 ### 기본 모델 선택
@@ -104,8 +105,8 @@ etag: "sha256-aec802e6f5d25013dcb147554b877b5dfbcecdbeb33b97ee2f079391833277ce"
 - **추가할 때**: 프로바이더·API 키(Local 은 선택)·Base URL(Azure·Local 필수)을 입력하고 "모델 불러오기" 를 누르면 프로바이더 API(`listModels`)로 실시간 조회해 선택 목록에 넣는다. 이때 API 키는 저장하지 않고 요청 범위에서만 쓴다. 모델을 한 번도 불러오지 않았으면 선택 목록이 비활성이고, 옵션을 골라야 저장 버튼이 활성화된다.
 - **수정할 때**: API 키를 비워 두면 DB 에 저장된 암호화 키로 `GET /api/model-configs/:id/models` 를 부른다. API 키를 다시 입력하면 미리보기 엔드포인트를 쓴다. 저장된 모델 ID 가 새 목록에 없으면 "현재 저장값: <id>" 옵션을 함께 보여 준다. 사용자는 모델을 바꾸지 않고 다른 필드만 고칠 수 있다.
 - **목록 필터**: 응답 가운데 `type === 'chat'` 모델만 보여 주고 임베딩 모델은 뺀다.
-- **프로바이더별 구현**: OpenAI·Anthropic·Google·Azure·Local 모두 프로바이더 공식 모델 조회 API 를 실시간으로 부른다. 그래서 preview 모델과 새 모델까지 최신 목록이 나온다.
-- **조회 실패**: 선택 목록은 비활성으로 두고 에러 메시지(프로바이더 에러를 sanitize 한 결과)만 표시한다. 자유 입력 대체 경로는 없다. 잘못된 모델 ID 가 저장돼 런타임 호출 실패로 이어지는 일을 막기 위해서다. 사용자는 자격 증명과 Base URL 을 다시 확인하고 "모델 불러오기" 를 다시 누른다.
+- **프로바이더별 구현**: OpenAI·Anthropic·Google·Azure·Local 모두 프로바이더 공식 모델 조회 API 를 실시간으로 부른다.
+- **조회 실패**: 선택 목록은 비활성으로 두고 에러 메시지(프로바이더 에러를 sanitize 한 결과)만 표시한다. 자유 입력 대체 경로는 없다. 결과가 비어도 다른 값으로 대신 채우지 않는다. 잘못된 모델 ID 가 저장돼 런타임 호출 실패로 이어지는 일을 막기 위해서다. 사용자는 자격 증명과 Base URL 을 다시 확인하고 "모델 불러오기" 를 다시 누른다.
 
 ### 기본 파라미터 기본값
 
@@ -114,7 +115,7 @@ etag: "sha256-aec802e6f5d25013dcb147554b877b5dfbcecdbeb33b97ee2f079391833277ce"
 | temperature | 응답의 창의성·무작위성. Anthropic 모델에는 보내지 않는다 | 0.7 |
 | max_tokens | 최대 출력 토큰 수 | 4096 |
 
-폼에는 이 두 값만 있다. top_p · frequency_penalty · presence_penalty 입력은 없다. Anthropic 클라이언트는 temperature · top_p 를 보내지 않는다([LLM 클라이언트 「Anthropic 에 샘플링 파라미터를 보내지 않는다」](CLE-AI-LLM.md#anthropic-에-샘플링-파라미터를-보내지-않는다)). 폼은 temperature 가 0~2 의 숫자면 0 도 그대로 저장하고 아니면 0.7 을 저장한다. max_tokens 가 양의 정수가 아니면 4096 을 저장한다.
+폼에는 이 두 값만 있다. top_p · frequency_penalty · presence_penalty 입력은 없다. 폼은 temperature 가 0~2 의 숫자면 0 도 그대로 저장하고 아니면 0.7 을 저장한다. max_tokens 가 양의 정수가 아니면 4096 을 저장한다.
 
 AI 노드 셋(AI 에이전트 · 정보 추출기 · 텍스트 분류기)과 워크플로우 AI 어시스턴트는 호출 쪽에서 temperature · max_tokens 를 정하지 않으면 이 값을 쓴다. 둘 다 없으면 보내지 않는다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 와 지식 저장소 · 에이전트 메모리의 내부 호출은 이 값을 쓰지 않는다. SOP 에이전트 노드는 사용자가 고른 모델 설정으로 부르지만 생성 파라미터를 보내지 않는다([SOP 턴 처리 — LLM 연산 「모델 설정 기본 파라미터를 채우지 않는다」](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다)). 규칙은 [LLM 클라이언트 「모델 설정 기본 파라미터 채우기」](CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기) 가 정한다.
 
@@ -135,7 +136,7 @@ Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/mode
 
 ## Embedding 탭
 
-지식 저장소 임베딩에 쓸 모델(`kind=embedding`)을 관리한다. 지식 저장소 추가·수정 폼의 "Embedding model" 선택 목록이 이 목록에서 고른다.
+지식 저장소와 SOP 절차집의 임베딩에 쓸 모델(`kind=embedding`)을 관리한다. 지식 저장소 추가·수정 폼의 "Embedding model" 선택 목록이 이 목록에서 고른다.
 
 | 필드 | 설명 |
 |------|------|
@@ -144,12 +145,27 @@ Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/mode
 | API Key | 프로바이더 API 키(마스킹 입력). 자가호스팅(local)은 선택 |
 | Base URL | 커스텀 엔드포인트. Azure·Local 은 필수이고 SSRF 가드를 거친다 |
 | 기본 모델 | "모델 불러오기" 로 프로바이더 모델을 조회한 뒤 고른다. `type === 'embedding'` 모델만 보여 준다(Chat 탭과 반대 필터) |
-| 차원(dimension) | 모델 출력 차원. 임베딩 모델이 내는 벡터 길이다(예: 1536/3072). 연결 테스트가 자동으로 감지해 저장한다. 저장된 값이 있으면 폼에서 읽기 전용으로 보이고, 감지 전(새로 만들었거나 테스트하지 않음)에는 수동 입력을 허용한다. 현재 구현은 `editConfig.dimension != null` 일 때 읽기 전용이다 |
-| 기본 임베딩 설정 | ⭐ 로 표시한다. 지식 저장소가 `embedding_model_config_id` 를 지정하지 않으면 이것을 쓴다 |
+| 차원(dimension) | 모델 출력 차원. 임베딩 모델이 내는 벡터 길이다(예: 1536/3072). 연결 테스트가 자동으로 감지해 저장한다. 저장된 값이 있으면 폼에서 읽기 전용으로 보이고, 감지 전(새로 만들었거나 테스트하지 않음)에는 수동 입력을 허용한다 |
+| 기본 임베딩 설정 | ⭐ 로 표시한다. 지식 저장소가 `embedding_model_config_id` 를 지정하지 않으면 이것을 쓴다. SOP 절차집을 승인할 때도 이것을 쓴다 |
 
 - **차원 변경 가드**: 이미 벡터를 적재한 지식 저장소가 참조하는 Embedding 모델의 차원은 나중에 바꿀 수 없다(pgvector 컬럼 차원과 묶여 있다). 이 가드의 강제 지점은 정의가 갈린다. [미결 사항](#미결-사항) 참조.
 - **지식 저장소의 임베딩 설정 변경**: 지식 저장소가 임베딩 설정을 바꾸면 저장 청크 차원(`embedding_dimension`)이 NULL 로 초기화되고, 상세 화면의 검색 불가 배너와 "지금 재임베딩" 버튼으로 재임베딩을 안내한다. 자세한 규칙은 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 에서 정한다.
 - **모델 선택**: Chat 탭과 같은 선택 전용 정책이다. 자유 입력 대체 경로가 없다([Rationale](#기본-모델을-목록에서만-고르게-한-이유)).
+
+### SOP 절차집이 쓰는 설정
+
+SOP 절차집을 승인하면 그때의 기본 임베딩 설정으로 벡터를 계산하고 설정 ID 와 모델 ID 를 승인 버전에 함께 저장한다([임베딩 저장](../CLE-SOP/CLE-SOP-BOOK-DATA.md#임베딩-저장)). 대화 중에는 그 설정으로 고객 메시지와 안내 문서 검색어를 임베딩해 저장된 벡터와 견준다. 승인 버전은 설정을 FK 없이 가리킨다. 설정을 지우거나 바꿔도 DB 는 막지 않고 승인 버전에는 예전 ID 가 남는다.
+
+| 바꾼 것 | 승인 버전에 생기는 일 | 복구 방법 |
+| --- | --- | --- |
+| 설정 삭제, 기본 모델 변경 | 저장된 벡터를 쓰지 못한다 | 기본 임베딩 설정을 확인하고 같은 초안을 다시 승인한다. 모델만 바꿨으면 원래 모델로 되돌려도 된다 |
+| 프로바이더 · Base URL 변경(모델 ID 는 그대로) | 같은 모델이 답하면 영향이 없다. 다른 모델이 답하면 벡터 길이가 다를 때는 저장된 벡터를 쓰지 못하고 길이가 같을 때는 에러 없이 엉뚱한 절차와 문서를 고른다 | 원래 값으로 되돌린다. 새 모델을 쓰려면 새 임베딩 설정을 만들어 기본으로 지정하고 다시 승인한다 |
+| 차원 값 · 이름 · API 키 변경, 다른 설정을 기본으로 지정 | 영향이 없다. 저장된 차원 값은 모델 호출에 보내지 않는다 | 필요 없다 |
+
+- 저장된 벡터를 쓰지 못하면 후보 절차를 추리지 못하고 안내 문서도 찾지 못한다([임베딩을 쓸 수 없을 때](../CLE-SOP/CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)). 벡터 길이는 설정의 차원 값이 아니라 모델이 실제로 돌려준 벡터로 잰다.
+- 프로바이더나 Base URL 을 바꾼 설정이 지금도 기본이면 같은 초안을 다시 승인해도 벡터를 다시 계산하지 않는다. 설정 ID 와 모델 ID 가 같으면 기존 승인 버전을 돌려주기 때문이다([승인](../CLE-SOP/CLE-SOP-BOOK.md#승인)).
+- **확인 창**: 최신 승인 버전이 이 설정을 가리키는 절차집이 있으면 삭제하기 전과 프로바이더 · Base URL · 기본 모델을 바꿔 저장하기 전에 확인 창을 띄운다. 절차집 이름과 위 표의 복구 방법을 보이고 확인하면 진행한다. 절차집 목록을 받지 못하면 그 사실을 알리고 확인하면 진행한다. (미구현)
+- 서버는 쓰는 절차집이 있다는 이유로 `PATCH` · `DELETE` 를 거절하지 않는다([Rationale](#sop-절차집이-쓰는-설정의-삭제와-변경은-알리고-허용한다)).
 
 ## Rerank 탭
 
@@ -166,9 +182,7 @@ Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/mode
 | 기본 모델 | 기본 리랭커 모델 ID 를 자유 입력한다(예: `dragonkue/bge-reranker-v2-m3-ko`, `bge-reranker-v2-m3`, `rerank-3.5`). 리랭커 프로바이더에는 표준 모델 목록 API 가 없어 Chat·Embedding 탭과 달리 자유 입력이다 |
 | 기본 리랭커 설정 | ⭐ 로 표시한다. 지식 저장소가 `rerank_config_id` 를 지정하지 않으면 이것을 쓴다 |
 
-- **프로바이더별 필수 필드**: `tei` 는 자가호스팅이라 Base URL 이 필수이고 API 키는 선택이다. `cohere` 는 외부 API 라 API 키가 필수다. Base URL 은 폼에 보이지 않지만 API 에서는 선택적 override 를 허용한다([Rationale](#cohere-base-url-을-폼에서-감추고-api-에서는-받는-이유)). `tei` 의 Base URL 필수는 프런트엔드 폼 검증과 리랭커 사용 시점에 강제하고, 생성 API 자체는 검증하지 않는다.
-- **마스킹**: 저장 뒤 응답의 `api_key` 는 늘 마스킹한다. Chat·Embedding 탭과 같은 정책이다.
-- **연결 테스트 없음**: 리랭커에는 표준 모델 목록·테스트 API 가 없어 연결 테스트를 제공하지 않는다.
+- **프로바이더별 필수 필드**: 위 표를 따른다. Base URL 을 폼과 API 에서 다르게 다루는 이유는 [Rationale](#cohere-base-url-을-폼에서-감추고-api-에서는-받는-이유)에 있다.
 
 ### 기본 리랭커
 
@@ -178,7 +192,7 @@ Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/mode
 
 | 동작 | 최소 역할 |
 |------|-----------|
-| 목록·상세 조회, `GET :id/models` | 뷰어 이상 |
+| 목록·상세 조회, `GET :id/models`, `GET :id/usages` | 뷰어 이상 |
 | 추가·수정·삭제·기본 지정 | 편집자 이상 |
 | 연결 테스트(`POST :id/test`)·모델 목록 미리보기(`POST preview-models`) | 편집자 이상 |
 
@@ -198,11 +212,12 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 | POST | `/api/model-configs/:id/test` | 연결 테스트(Chat·Embedding 만, Rerank 없음). 응답 `data`: 성공은 Chat `{ success }` · Embedding `{ success, dimension? }`, 실패는 `{ success: false, message }`(HTTP 200 결과 객체). 설정은 종류와 상관없이 찾는다(`ModelConfigService.findEntity`) | 편집자 |
 | POST | `/api/model-configs/preview-models` | 저장 전 폼 자격 증명으로 모델 목록 미리보기(Chat·Embedding). 본문 `{ provider, apiKey, baseUrl? }`. 결과 수 상한 500 | 편집자 |
 | GET | `/api/model-configs/:id/models` | 사용 가능한 모델 목록(Chat·Embedding). 쿼리 `?type=chat\|embedding`(선택)으로 거른다. 허용 값 밖의 `type` 은 400 Bad Request(컨트롤러 `ParseEnumPipe`). 결과 수 상한 500 | 뷰어 |
+| GET | `/api/model-configs/:id/usages` | 최신 승인 버전이 이 설정을 가리키는 SOP 절차집 목록. 응답 `data`: `{ items: [{ procedureBookId, procedureBookName, version }] }`. 쓰는 절차집이 없으면 빈 목록, 설정이 없으면 404 `MODEL_CONFIG_NOT_FOUND` 다. 확인 창에 이름을 모두 보이므로 페이지를 나누지 않는다. (미구현) | 뷰어 |
 | DELETE | `/api/model-configs/:id` | 삭제 | 편집자 |
 
 - 미리보기·연결 테스트·`:id/models` 세 probe 는 공통 컨트롤러 상수 `PROVIDER_PROBE_THROTTLE` 로 rate limit 을 건다. 수치와 정책은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 에서 정한다.
 - 미리보기의 동작(임시 클라이언트, 캐시 없음, 30초 타임아웃, 결과 수 상한 500 의 절단 규칙, API 키 로깅 금지)과 에러 코드(`LLM_CREDENTIALS_REQUIRED`, `LLM_MODEL_LIST_FAILED`, `MODEL_CONFIG_INVALID`)는 [LLM 클라이언트](CLE-AI-LLM.md) 에서 정한다.
-- 모든 Chat·Embedding·Rerank 설정은 `/api/model-configs` 한 표면으로만 다룬다. 옛 `/api/llm-configs`·`/api/rerank-configs` 경로는 없다.
+- 모든 Chat·Embedding·Rerank 설정은 `/api/model-configs` 한 표면으로만 다룬다.
 
 ## 미결 사항
 
@@ -224,19 +239,26 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 
 잘못된 모델 ID(오타, 프로바이더가 deprecate 해서 사라진 ID)가 저장되면 실제 호출 시점에 런타임 LLM 호출 에러로 실패한다. 클라이언트 계층의 에러 코드 매핑과 모델 없음 세분화(미구현)는 [LLM 클라이언트](CLE-AI-LLM.md) 에서 정한다. 저장 시점에 자격 증명과 Base URL 로 실제 호출할 수 있는 모델만 고르게 하면 이 회귀를 구조적으로 막는다.
 
-- **동작**: 기본 모델 선택은 자유 입력 대체 경로 없이 `<select>` 만 제공한다. 모델을 불러오지 않았으면 선택 목록이 비활성이다. 조회에 실패하면 자유 입력 없이 에러 메시지만 표시하고, 사용자는 자격 증명을 다시 확인한 뒤 다시 시도한다.
+- **동작**: 조회에 실패하거나 결과가 비어도 자유 입력이나 다른 값으로 대신하지 않는다.
 - **수정 흐름 호환**: 저장된 모델 ID 가 새 목록에 없으면 "현재 저장값: <id>" 옵션을 보여 준다. 사용자가 모델을 다시 고르지 않아도 temperature 같은 다른 필드만 고칠 수 있다. 다른 옵션을 명시적으로 골라야 모델이 바뀐다.
 - **적용 범위**: Chat 탭과 Embedding 탭의 `defaultModel`, 그리고 지식 저장소 폼의 임베딩 모델 선택([지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md))에 적용한다. Rerank 탭은 표준 모델 목록 API 가 없어 자유 입력이다. AI 노드 설정 패널의 `model` 필드는 표현식(`{{ vars.model }}`)을 그대로 허용한다. 노드 모델은 동적 평가가 정상 흐름이고, `defaultModel` 이 가리키는 값의 정합 검증은 별개 책임이다.
-- **미리보기 결과 처리**: 미리보기 결과가 비었거나 실패하면 이 선택 전용 정책을 따른다. 다른 값으로 대신 채우지 않는다.
 
 ### Chat·Embedding·Rerank 를 한 화면으로 합친 이유
 
-이전 결정은 리랭커를 전용 `/rerank` 엔드포인트 때문에 Chat 설정과 떼어 별도 리소스(`RerankConfig`)로 두는 것이었다. 임베딩은 지식 저장소가 Chat 용 설정을 빌려 쓰는 방식이었다. 이 결정을 뒤집어 Chat·Embedding·Rerank 를 한 가지 모델 설정(`kind` 판별)과 한 화면(`/models` 의 탭)으로 합쳤다.
+앞 결정은 전용 `/rerank` 엔드포인트를 이유로 리랭커를 별도 리소스(`RerankConfig`)로 두고 임베딩은 Chat 용 설정을 빌려 쓰는 것이었다. 이 결정을 뒤집어 Chat·Embedding·Rerank 를 한 가지 모델 설정(`kind` 판별)과 한 화면(`/models` 의 탭)으로 합쳤다.
 
-- **뒤집은 근거**: 따로 둘 명분이던 인프라(API 키 마스킹, SSRF 가드, 시크릿 암호화)는 처음부터 함께 쓰였다. API 모양 차이는 실행 층 팩토리(`RerankClientFactory`)가 이미 흡수하고 있었다. 설정을 쪼갠 결과는 CRUD·DTO·컨트롤러·프런트 페이지·i18n 의 통째 중복과 설정 화면 세 곳(LLM, Rerank, 지식 저장소 안의 임베딩) 분산뿐이었다. 엔티티를 합친 근거는 [LLM 사용량 기록](CLE-AI-USAGE.md) 에서 정한다.
+- **뒤집은 근거**: 따로 둘 명분이던 인프라(API 키 마스킹, SSRF 가드, 시크릿 암호화)는 처음부터 함께 쓰였다. API 모양 차이는 실행 층 팩토리(`RerankClientFactory`)가 이미 흡수하고 있었다. 엔티티를 합친 근거는 [LLM 사용량 기록](CLE-AI-USAGE.md) 에서 정한다.
 - **유지하는 것**: 리랭킹 호출 계약(전용 `/rerank`, [LLM 클라이언트](CLE-AI-LLM.md)), 연결 테스트 없음(표준 모델 목록 API 부재), 리랭커 프로바이더 `tei`·`cohere` 는 그대로다. 합친 것은 설정 테이블과 화면이고 실행 층은 합치지 않았다.
-- **API 응답**: `/api/model-configs` 응답 모양은 종류와 상관없이 같다.
-- **옛 경로**: 한때 두었던 `/api/llm-configs`·`/api/rerank-configs`(하위 경로 `:id/test`·`preview-models`·`:id/models`·`:id/set-default` 포함) 호환 경로와 프런트 redirect 라우트 `/llm-configs`·`/rerank-configs` 는 합침 작업의 마지막 단계에서 지웠다.
+
+### SOP 절차집이 쓰는 설정의 삭제와 변경은 알리고 허용한다
+
+결정일: 2026-12-18
+
+- Base URL 은 같은 모델 서버를 옮길 때도 바뀐다. 시스템은 주소 뒤의 모델이 같은지 알 수 없다.
+- 프로바이더 · Base URL 을 바꾼 영향은 에러로 드러나지 않을 수 있다. 그래서 저장하기 전에 알린다.
+- 설정을 지워도 대화가 실패로 끝나지 않는다. 후보가 한도를 넘는 절차집은 고객에게 되묻고 다시 승인하면 풀린다.
+- 기각: 쓰는 절차집이 있으면 막는 안. 서버 주소만 옮겨도 새 설정을 만들고 절차집마다 다시 승인해야 한다.
+- 기각: 알리지 않고 허용하는 안. 운영자는 대화 결과가 나빠진 뒤에야 안다.
 
 ### cohere Base URL 을 폼에서 감추고 API 에서는 받는 이유
 
@@ -252,19 +274,18 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 
 ### max_tokens 기본값을 4096 으로 둔 이유
 
-예전 스펙은 `max_tokens` 기본값을 2048 로 적었지만 구현에 적용된 적이 없다. 옛 `/llm-configs` 폼과 지금의 `/models` 폼(`ModelConfigManager`) 모두 처음부터 4096 을 기본값으로 썼다. 코드가 먼저 4096 으로 자리 잡고 스펙 표기만 낡아 있었으므로 스펙을 실제 동작에 맞췄다. 요즘 LLM 은 4096 출력 토큰을 안전하게 지원하므로 잘림을 덜 겪고 쓰기에 더 실용적이다. AI 에이전트 노드 설정 예시의 `maxTokens` 도 4096 으로 맞췄다. 노드 `maxTokens` 를 비우면 모델 설정의 `max_tokens` 를 쓴다([기본 파라미터 기본값](#기본-파라미터-기본값)).
+요즘 LLM 은 4096 출력 토큰을 안전하게 지원하므로 응답이 덜 잘린다. 앞 스펙의 2048 은 구현에 적용된 적이 없어 실제 동작에 맞췄다. AI 에이전트 노드 설정 예시의 `maxTokens` 도 같은 값이다. 노드 `maxTokens` 를 비우면 모델 설정의 `max_tokens` 를 쓴다([기본 파라미터 기본값](#기본-파라미터-기본값)).
 
 ### Anthropic 에서 Temperature 입력을 잠근다
 
 결정일: 2026-11-13
 
-Anthropic 클라이언트는 temperature · top_p 를 보내지 않는다([LLM 클라이언트](CLE-AI-LLM.md#anthropic-에-샘플링-파라미터를-보내지-않는다)). 그런데 폼은 Anthropic 에서도 Temperature 를 그대로 받아 값이 적용되는 것처럼 보였다. 세 안을 견줬다. 입력을 숨기면 사용자가 왜 없는지 모른다. 그대로 두고 안내만 달면 여전히 적용되는 것처럼 보인다. 그래서 입력을 비활성으로 두고 그 아래에 이유를 보인다. 저장된 값은 지우지 않는다. 프로바이더를 바꾸면 이전 값이 그대로 돌아오고, Anthropic 이 다시 이 값을 받게 되면 폼만 풀면 된다. 폼에 없는 top_p · frequency_penalty · presence_penalty 는 기본값 표에서 뺐다. 예전 표는 이 셋을 적었지만 폼에 입력이 생긴 적이 없다.
+Anthropic 클라이언트는 temperature · top_p 를 보내지 않는다([LLM 클라이언트](CLE-AI-LLM.md#anthropic-에-샘플링-파라미터를-보내지-않는다)). 그런데 폼은 Anthropic 에서도 Temperature 를 그대로 받아 값이 적용되는 것처럼 보였다. 세 안을 견줬다. 입력을 숨기면 사용자가 왜 없는지 모른다. 그대로 두고 안내만 달면 여전히 적용되는 것처럼 보인다. 그래서 입력을 비활성으로 두고 그 아래에 이유를 보인다. 저장된 값은 지우지 않는다. 프로바이더를 바꾸면 이전 값이 그대로 돌아오고, Anthropic 이 다시 이 값을 받게 되면 폼만 풀면 된다.
 
 ### 연결 테스트와 미리보기를 편집자 이상으로 막는 이유
 
 `POST :id/test`·`POST preview-models` 는 HTTP POST 지만 DB 를 바꾸지 않는 동작 호출 POST 다. 권한 매트릭스의 모델 설정 행은 편집자=CRUD, 뷰어=R(읽기 전용)이다. 이 두 엔드포인트는 다음 이유로 읽기가 아니라 변경과 같은 급(편집자 이상)으로 본다.
 
 - **과금 프로바이더 호출**: 두 엔드포인트 모두 외부 LLM·임베딩 프로바이더를 실제로 불러 비용과 rate limit 을 쓴다. `:id/test` 는 Embedding 차원을 감지하면 `ModelConfig.dimension` 을 자동 저장(PATCH)하는 부수 효과도 있다. 이 PATCH 가 편집자 이상 변경이므로 호출 진입도 편집자 이상으로 맞춘다.
-- **미리보기와의 대칭**: `preview-models` 는 원래부터 `@Roles('editor')` 로 막혀 있었다. 같은 성격의 과금 동작 호출 POST 인 `:id/test` 만 막혀 있지 않던 인가 틈을 없앤다.
-- **바뀐 동작의 범위**: 예전 `:id/test` 는 `@Roles` 가 없어 뷰어를 포함한 워크스페이스 멤버 모두가 부를 수 있었다. 이제 뷰어가 직접 부르면 403 이다. 연결 테스트 버튼은 모델 설정 추가·수정 폼(편집자 이상 화면) 안에 있어 뷰어가 UI 로 닿는 경로는 사실상 없다. 실제로 바뀐 것은 직접 API 호출 틈을 막은 것이다. 동작을 유지하는 모듈 정리 리팩터링에서는 일부러 빼고 후속 변경으로 따로 냈다.
+- **화면과의 일치**: 연결 테스트 버튼은 편집자 이상이 여는 추가·수정 폼 안에만 있다. 뷰어가 API 를 직접 부르는 길도 같은 기준으로 막는다.
 - **`:id/models` 는 뷰어 이상 유지**: 모델 목록 조회(GET)는 읽기에 해당하므로 뷰어 이상을 그대로 둔다. 인가 매트릭스를 좁히지 않는다.
