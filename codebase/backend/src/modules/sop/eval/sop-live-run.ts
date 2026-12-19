@@ -9,14 +9,14 @@
  */
 import type { SopTraceEvent, SopLlmPort } from '../runner/sop-runner.ports';
 import type { SopTurnStage, SopTurnTimings } from '../runner/sop-trace';
+import { runSopGoldenScenario } from './sop-golden-harness';
 import {
-  runSopGoldenScenario,
   summarizeSopGolden,
   type SopGoldenReplyFinding,
   type SopGoldenReport,
   type SopGoldenScenarioFailure,
   type SopGoldenScenarioResult,
-} from './sop-golden-harness';
+} from './sop-golden-metrics';
 import { sopPromptName } from './sop-golden-recording';
 import type { SopGoldenScenario } from './sop-golden-scenario';
 import type { SopEvalWorld } from './sop-eval-shared';

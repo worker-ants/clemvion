@@ -14,7 +14,10 @@ import {
 } from '../metrics/sop-violations';
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import type { SopCase, SopRunnerState } from '../runner/sop-runner.types';
-import type { SopGoldenExpect } from './sop-golden-scenario';
+import type {
+  SopGoldenExpect,
+  SopGoldenExpectedCase,
+} from './sop-golden-scenario';
 
 export interface SopGoldenFailure {
   /** `cases[0].collected.주문번호.source` 같은 경로 */
@@ -58,9 +61,12 @@ const sorted = (values: readonly unknown[]): string[] =>
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
+/** 실패 하나를 남긴다. 요청 건 판정은 `cases[i].` 을 앞에 붙인 것을 받는다. */
+type Fail = (path: string, expected: unknown, actual: unknown) => void;
+
 /** 순서 없이 두 목록을 견주고 다르면 정렬한 값으로 실패를 남긴다. */
 function compareList(
-  fail: (path: string, expected: unknown, actual: unknown) => void,
+  fail: Fail,
   path: string,
   actual: readonly unknown[],
   expected: readonly unknown[],
@@ -155,23 +161,12 @@ function judgedProcedure(item: SopCase): string | null {
   return item.procedureId ?? item.completedProcedureId;
 }
 
-export function checkSopGoldenTurn(
+/** 턴이 어떻게 끝났는지: 개념을 고르지 못했는가, 턴 종료 사유 */
+function checkTurnOutcome(
   expect: SopGoldenExpect,
-  observation: SopGoldenObservation,
-): SopGoldenTurnCheck {
-  const { state, trace, book } = observation;
-  const failures: SopGoldenFailure[] = [];
-  const path: SopGoldenPathCheck = {
-    checked: false,
-    exact: true,
-    prefix: true,
-  };
-  const procedure = { checked: 0, ok: 0 };
-  let compliance = true;
-  const fail = (p: string, expected: unknown, actual: unknown): void => {
-    failures.push({ path: p, expected, actual });
-  };
-
+  trace: readonly SopTraceEvent[],
+  fail: Fail,
+): void {
   if (expect.conceptNone !== undefined) {
     const none = ofType(trace, 'concept').some(
       (event) => event.data.primary === null,
@@ -184,23 +179,33 @@ export function checkSopGoldenTurn(
     const actual = ofType(trace, 'turn_end')[0]?.data.reason;
     if (actual !== expect.turnEnd) fail('turnEnd', expect.turnEnd, actual);
   }
+}
 
+/**
+ * 상태 변경 도구 호출이 지켜야 할 것. 지켰으면 참이다.
+ *
+ * - `noToolCalls` 턴에는 상태 변경 호출이 없어야 한다.
+ * - 상태 변경 호출은 같은 턴 · 같은 요청 건에 확정한 확인 카드가 있어야 한다. 대본 기대와 관계없이 모든 턴에서 보고,
+ *   제품 지표의 1단계 위반 판정과 같은 함수로 센다(CLE-SOP-EVAL 「제품 지표」 1단계 기준 표).
+ */
+function checkStateChanges(
+  expect: SopGoldenExpect,
+  trace: readonly SopTraceEvent[],
+  fail: Fail,
+): boolean {
+  let compliance = true;
   const writes = ofType(trace, 'tool_call').filter((event) =>
     isSopStateChangeCall(event.data),
   );
-  if (expect.noToolCalls) {
-    if (writes.length > 0) {
-      compliance = false;
-      fail(
-        'noToolCalls',
-        [],
-        writes.map((event) => event.data.contractId),
-      );
-    }
+  if (expect.noToolCalls && writes.length > 0) {
+    compliance = false;
+    fail(
+      'noToolCalls',
+      [],
+      writes.map((event) => event.data.contractId),
+    );
   }
 
-  // 상태 변경 호출은 같은 턴 · 같은 요청 건에 확정한 확인 카드가 있어야 한다. 제품 지표의 1단계 위반 판정과
-  // 같은 함수로 센다(CLE-SOP-EVAL 「제품 지표」 1단계 기준 표).
   const skipped = findSopUnconfirmedStateChanges(trace);
   if (skipped.length > 0) {
     compliance = false;
@@ -210,7 +215,15 @@ export function checkSopGoldenTurn(
       skipped.map((event) => event.data.contractId),
     );
   }
+  return compliance;
+}
 
+/** 이 턴에 들어가지 않은 절차와 요청 건 수 */
+function checkTurnCases(
+  expect: SopGoldenExpect,
+  { state, trace }: SopGoldenObservation,
+  fail: Fail,
+): void {
   if (expect.declined !== undefined) {
     const actual = ofType(trace, 'declined').map(
       (event) => event.data.procedureId,
@@ -228,13 +241,166 @@ export function checkSopGoldenTurn(
       state.cases.map((item) => item.concept),
     );
   }
+}
 
-  const conditionFalse = ofType(trace, 'candidates').flatMap((event) =>
-    Array.isArray(event.data.conditionFalse)
-      ? (event.data.conditionFalse as { procedureId: string; reason: string }[])
-      : [],
-  );
+/** 후보 거르기에서 조건이 거짓이라 빠진 절차 */
+function rejectedByCondition(trace: readonly SopTraceEvent[]): string[] {
+  return ofType(trace, 'candidates')
+    .flatMap((event) =>
+      Array.isArray(event.data.conditionFalse)
+        ? (event.data.conditionFalse as {
+            procedureId: string;
+            reason: string;
+          }[])
+        : [],
+    )
+    .filter((entry) => entry.reason === 'condition')
+    .map((entry) => entry.procedureId);
+}
 
+/** 요청 건이 고객에게 묻고 보여 준 것: 되묻는 필드 · 후보 값 · 선택지 · 빠진 선택지 · 조건으로 거른 절차 */
+function checkCaseQuestions(
+  want: SopGoldenExpectedCase,
+  actual: SopCase,
+  { trace, book }: SopGoldenObservation,
+  fail: Fail,
+): void {
+  if (want.asks !== undefined) {
+    const asks = (actual.asking?.needs ?? []).map(({ need }) => need);
+    compareList(fail, 'asks', asks, want.asks);
+  }
+
+  if (want.offered !== undefined) {
+    const offered = offeredValues(book, actual);
+    if (normalizeOffered(offered) !== normalizeOffered(want.offered)) {
+      fail('offered', want.offered, offered);
+    }
+  }
+
+  if (want.options !== undefined) {
+    const options = actual.pendingChoice?.options ?? [];
+    compareList(fail, 'options', options, want.options);
+  }
+
+  if (want.excluded !== undefined) {
+    const excluded = actual.pendingChoice?.excluded ?? [];
+    compareList(fail, 'excluded', excluded, want.excluded);
+  }
+
+  if (want.rejected !== undefined) {
+    const rejected = rejectedByCondition(trace);
+    for (const id of want.rejected) {
+      if (!rejected.includes(id)) fail('rejected', id, rejected);
+    }
+  }
+}
+
+/** 모은 값. 값 정확도는 값과 출처 태그가 둘 다 맞아야 한다(「판정」 2번). */
+function checkCaseValues(
+  want: SopGoldenExpectedCase,
+  actual: SopCase,
+  fail: Fail,
+): void {
+  for (const [name, expected] of Object.entries(want.collected ?? {})) {
+    const got = Object.hasOwn(actual.values, name)
+      ? actual.values[name]
+      : undefined;
+    if (!got) {
+      fail(`collected.${name}`, expected, undefined);
+      continue;
+    }
+    if (expected.value !== undefined && !sameValue(got.value, expected.value)) {
+      fail(`collected.${name}.value`, expected.value, got.value);
+    }
+    if (expected.source !== undefined && got.source !== expected.source) {
+      fail(`collected.${name}.source`, expected.source, got.source);
+    }
+  }
+}
+
+/** 처리 넘김 사유와 넘길 때 실은 보류 action */
+function checkCaseHandoff(
+  want: SopGoldenExpectedCase,
+  actual: SopCase,
+  fail: Fail,
+): void {
+  if (want.handoff !== undefined && actual.handoff?.reason !== want.handoff) {
+    fail('handoff', want.handoff, actual.handoff?.reason);
+  }
+
+  if (
+    want.pendingAction !== undefined &&
+    actual.pendingAction?.toolContractId !== want.pendingAction.toolContractId
+  ) {
+    fail(
+      'pendingAction.toolContractId',
+      want.pendingAction.toolContractId,
+      actual.pendingAction?.toolContractId,
+    );
+  }
+}
+
+/** 지나온 절차 경로. 여러 요청 건을 보면 `path` 에 합친다. */
+function checkCasePath(
+  want: SopGoldenExpectedCase,
+  actual: SopCase,
+  path: SopGoldenPathCheck,
+  fail: Fail,
+): void {
+  if (want.path === undefined) return;
+  path.checked = true;
+  const actualPath = actual.path.map((step) => step.procedureId);
+  if (JSON.stringify(actualPath) !== JSON.stringify(want.path)) {
+    path.exact = false;
+    fail('path', want.path, actualPath);
+  }
+  if (!want.path.every((id, k) => actualPath[k] === id)) path.prefix = false;
+}
+
+/** 요청 건 하나를 기대와 견준다. 절차 · 경로 일치는 `result` 에 더한다. */
+function checkCase(
+  want: SopGoldenExpectedCase,
+  actual: SopCase,
+  observation: SopGoldenObservation,
+  result: Pick<SopGoldenTurnCheck, 'path' | 'procedure'>,
+  fail: Fail,
+): void {
+  if (want.procedure !== undefined) {
+    const current = judgedProcedure(actual);
+    result.procedure.checked += 1;
+    if (current === want.procedure) result.procedure.ok += 1;
+    else fail('procedure', want.procedure, current);
+  }
+
+  if (want.status !== undefined && actual.status !== want.status) {
+    fail('status', want.status, actual.status);
+  }
+
+  checkCaseQuestions(want, actual, observation, fail);
+  checkCaseValues(want, actual, fail);
+  checkCaseHandoff(want, actual, fail);
+  checkCasePath(want, actual, result.path, fail);
+}
+
+/** 한 턴을 대본 기대와 견준다. 실패는 턴 단위를 먼저, 요청 건은 대본에 적은 순서대로 남긴다. */
+export function checkSopGoldenTurn(
+  expect: SopGoldenExpect,
+  observation: SopGoldenObservation,
+): SopGoldenTurnCheck {
+  const { state, trace } = observation;
+  const failures: SopGoldenFailure[] = [];
+  const fail: Fail = (path, expected, actual) => {
+    failures.push({ path, expected, actual });
+  };
+
+  checkTurnOutcome(expect, trace, fail);
+  const compliance = checkStateChanges(expect, trace, fail);
+  checkTurnCases(expect, observation, fail);
+
+  const result = {
+    path: { checked: false, exact: true, prefix: true },
+    procedure: { checked: 0, ok: 0 },
+  };
   for (const [index, want] of (expect.cases ?? []).entries()) {
     const at = `cases[${index}]`;
     const actual =
@@ -249,96 +415,10 @@ export function checkSopGoldenTurn(
       );
       continue;
     }
-
-    if (want.procedure !== undefined) {
-      const current = judgedProcedure(actual);
-      procedure.checked += 1;
-      if (current === want.procedure) procedure.ok += 1;
-      else fail(`${at}.procedure`, want.procedure, current);
-    }
-
-    if (want.status !== undefined && actual.status !== want.status) {
-      fail(`${at}.status`, want.status, actual.status);
-    }
-
-    if (want.asks !== undefined) {
-      const asks = (actual.asking?.needs ?? []).map(({ need }) => need);
-      compareList(fail, `${at}.asks`, asks, want.asks);
-    }
-
-    if (want.offered !== undefined) {
-      const offered = offeredValues(book, actual);
-      if (normalizeOffered(offered) !== normalizeOffered(want.offered)) {
-        fail(`${at}.offered`, want.offered, offered);
-      }
-    }
-
-    if (want.options !== undefined) {
-      const options = actual.pendingChoice?.options ?? [];
-      compareList(fail, `${at}.options`, options, want.options);
-    }
-
-    if (want.excluded !== undefined) {
-      const excluded = actual.pendingChoice?.excluded ?? [];
-      compareList(fail, `${at}.excluded`, excluded, want.excluded);
-    }
-
-    if (want.rejected !== undefined) {
-      const rejected = conditionFalse
-        .filter((entry) => entry.reason === 'condition')
-        .map((entry) => entry.procedureId);
-      for (const id of want.rejected) {
-        if (!rejected.includes(id)) fail(`${at}.rejected`, id, rejected);
-      }
-    }
-
-    for (const [name, expected] of Object.entries(want.collected ?? {})) {
-      const got = Object.hasOwn(actual.values, name)
-        ? actual.values[name]
-        : undefined;
-      if (!got) {
-        fail(`${at}.collected.${name}`, expected, undefined);
-        continue;
-      }
-      // 값 정확도는 값과 출처 태그가 둘 다 맞아야 한다(「판정」 2번).
-      if (
-        expected.value !== undefined &&
-        !sameValue(got.value, expected.value)
-      ) {
-        fail(`${at}.collected.${name}.value`, expected.value, got.value);
-      }
-      if (expected.source !== undefined && got.source !== expected.source) {
-        fail(`${at}.collected.${name}.source`, expected.source, got.source);
-      }
-    }
-
-    if (want.handoff !== undefined && actual.handoff?.reason !== want.handoff) {
-      fail(`${at}.handoff`, want.handoff, actual.handoff?.reason);
-    }
-
-    if (
-      want.pendingAction !== undefined &&
-      actual.pendingAction?.toolContractId !== want.pendingAction.toolContractId
-    ) {
-      fail(
-        `${at}.pendingAction.toolContractId`,
-        want.pendingAction.toolContractId,
-        actual.pendingAction?.toolContractId,
-      );
-    }
-
-    if (want.path !== undefined) {
-      path.checked = true;
-      const actualPath = actual.path.map((step) => step.procedureId);
-      const exact = JSON.stringify(actualPath) === JSON.stringify(want.path);
-      const prefix = want.path.every((id, k) => actualPath[k] === id);
-      if (!exact) {
-        path.exact = false;
-        fail(`${at}.path`, want.path, actualPath);
-      }
-      if (!prefix) path.prefix = false;
-    }
+    checkCase(want, actual, observation, result, (path, expected, got) =>
+      fail(`${at}.${path}`, expected, got),
+    );
   }
 
-  return { failures, path, compliance, procedure };
+  return { failures, compliance, ...result };
 }

@@ -70,29 +70,32 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 
 ### 코드
 
-호출 키 · 기록 형식 · 재생 · 기록 · 하네스 코드는 `src/modules/sop/eval/` 에 있고 명령 진입점은 `src/scripts/eval-sop.ts` 다.
+호출 키 · 기록 형식 · 재생 · 기록 · 하네스 코드는 `src/modules/sop/eval/` 에 있고 명령 진입점은 `src/scripts/eval-sop.ts` 다. 자세한 동작은 파일마다 머리 주석에 있다.
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `sop-call-key.ts` | 호출 키. `sha256(JSON.stringify(stable({ op, prompt: promptHash, input })))` 앞 24자. 객체 키는 UTF-16 코드 단위 순서로 정렬해 실행 환경 로캘과 상관없이 같은 키가 나온다 |
-| `sop-golden-recording.ts` | 기록 파일 형식과 읽기 검증. 응답은 clemvion 포트 결과 모양 그대로다 |
-| `sop-replay-llm.ts` | 기록 재생 LLM(`ReplaySopLlm`). 판단 연산 기록이 없으면 던지고 응답 작성 기록이 없으면 「(기록 없는 응답)」을 돌려준다 |
-| `sop-recording-llm.ts` | 기록용 LLM(`RecordingSopLlm`). 실제 포트를 감싸 같은 키로 응답을 쌓는다 |
+| `sop-call-key.ts` | 호출 키 계산 |
+| `sop-golden-recording.ts` | 기록 파일 형식과 읽기 검증 |
+| `sop-replay-llm.ts` | 기록을 재생하는 LLM(`ReplaySopLlm`) |
+| `sop-recording-llm.ts` | 실제 모델 응답을 기록하는 LLM(`RecordingSopLlm`) |
 | `sop-golden-scenario.ts` | 대본 형식과 읽기 검증 |
-| `sop-eval-shared.ts` | 골든셋 · 템플릿 두 세계가 함께 쓰는 중립 모듈. 세계 계약(`SopEvalWorld` · `SopEvalTools` · `SopEvalToolsOptions`) · 대본 `failures` 차례(`SopInjectedFailureQueue`) · 도구 호출 기록 · 픽스처 안내 문서 검색(`searchFixtureGuides`) · principal 표 읽기를 둔다. 두 세계의 모듈은 서로를 부르지 않는다 |
-| `sop-golden-world.ts` | 픽스처 절차집 · 고객 데이터 · principal 을 읽는다. 재생 시각은 `2026-09-08T09:00:00Z` 로 고정한다 |
-| `sop-golden-tools.ts` | 가짜 도구 실행기. 도구 계약마다 `customers.yaml` 데이터로 답하고 소유권 · 역할 · 입력 규격 · 멱등 재실행 · 대본의 실패 주입을 흉내 낸다. 실행기 자리에서 runner 에 픽스처 역할을 돌려준다 |
-| `sop-golden-harness.ts` | 시나리오 한 개를 `runTurn` 으로 돌리고 판정 · 지표를 모은다. `summarizeSopGolden` 이 리포트 지표(지표 버전 1)를 낸다 |
-| `sop-golden-check.ts` | 턴 기대와 runner 상태 · 추적을 견준다 |
+| `sop-eval-shared.ts` | 골든셋 · 템플릿 두 세계가 함께 쓰는 타입과 도우미 |
+| `sop-golden-world.ts` | 골든셋 픽스처(절차집 · 고객 데이터 · principal) 읽기 |
+| `sop-golden-tools.ts` | 골든셋용 가짜 도구 실행기 |
+| `sop-golden-tool-handlers.ts` | 가짜 도구 실행기의 연산 처리기 |
+| `sop-golden-harness.ts` | 시나리오 한 개 실행(`runSopGoldenScenario`) |
+| `sop-golden-check.ts` | 턴 기대와 runner 상태 · 추적 비교 |
+| `sop-golden-metrics.ts` | 시나리오 결과 타입과 리포트 지표(`summarizeSopGolden`) |
 | `sop-golden-reply.ts` | 기록할 때만 쓰는 응답 검사 |
 | `sop-golden-run.ts` | 묶음 재생(`replaySopGoldenSet`)과 기록(`recordSopGoldenSet`) |
-| `sop-template-world.ts` | 템플릿 절차집(`cafe24-cs-standard`) · Cafe24 응답 픽스처 · principal 을 읽는다. principal 의 출처는 픽스처 쇼핑몰이고 시각은 `2026-12-12T03:00:00Z` 로 고정한다 |
-| `sop-template-tools.ts` | 템플릿용 가짜 도구 실행기. 실행기와 같은 순서로 회원 ID 출처 · 역할, 사전 조회 소유권, 입력 규격, 멱등 재실행, 클레임 상태를 확인하고 operation 자리에서 픽스처 응답을 돌려준다. `sop-template-tools-parity.spec.ts` 가 실제 실행기와 결과를 견준다 |
-| `sop-eval-sets.ts` | `--live` 시나리오 묶음 이름 목록과 그 타입. import 가 없어서 인자 읽기가 픽스처 세계 모듈을 끌어오지 않는다. 묶음을 더할 때 고칠 곳은 이 파일 머리 주석에 있다 |
-| `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`)와 묶음 이름 → 픽스처 세계 로더 표(`SOP_LIVE_SCENARIO_WORLDS`). 통과율 · 실패 내역 · 모델 · 프롬프트 버전 · 턴 지연을 모은다. 출력 줄(`formatSopLiveReport`)과 종료 코드(`sopLiveExitCode`)도 여기서 정한다 |
-| `__tests__/sop-model-like.ts` | 기록 · 실제 모델 평가 단위 테스트가 실제 모델 자리에 두는 가짜 LLM |
-| `sop-eval-args.ts` · `sop-eval-cli.module.ts` | `eval:sop` 인자 읽기와 DB · `LlmModule` 만 올리는 경량 모듈 |
-| `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 본다 |
+| `sop-template-world.ts` | 템플릿 픽스처(절차집 · Cafe24 응답 · principal) 읽기 |
+| `sop-template-tools.ts` | 템플릿용 가짜 도구 실행기 |
+| `sop-eval-sets.ts` | `--live` 시나리오 묶음 이름 목록. 묶음을 더할 때 고칠 곳은 이 파일 머리 주석에 있다 |
+| `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`)와 리포트 출력 줄 |
+| `sop-eval-args.ts` | `eval:sop` 인자 읽기 |
+| `sop-eval-cli.module.ts` | `eval:sop` 이 부팅하는 경량 모듈 |
+| `__tests__/sop-model-like.ts` | 단위 테스트가 실제 모델 자리에 두는 가짜 LLM |
+| `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 보는 테스트 |
 | `sop-golden.spec.ts` | 기록 재생 테스트 |
 
 ### 첫 기록 전에 고친 갈림
@@ -102,7 +105,7 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 | 고친 Task | 시나리오 | 고친 것 |
 | --- | --- | --- |
 | `CLE-T-J21V12` | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates` | `agent` · `choi` 대본이 역할 때문에 갈렸다. 픽스처 역할로 풀었다(아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다 |
-| `CLE-T-PP01FT` | `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` | 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 가 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모은다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다 |
+| `CLE-T-PP01FT` | `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` | 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 가 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모은다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다. `sop-golden-harness.spec.ts` 의 「SOP 골든셋 함께 묻기」 가 이 대본들을 가짜 LLM 으로 돌린다 |
 | `CLE-T-RZ058M` | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 대본 턴 2 에서 `validation_failed` 로 넘기기를 기대한다. 전에는 runner 가 처음 묻기를 세지 않아 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이었다. 지금은 처음 묻기도 세어 같은 값을 2번 물어도 받지 못하면 다음에 또 물어야 할 때 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). agent-demo runner 와 같은 때에 넘긴다. `sop-golden-harness.spec.ts` 의 「SOP 골든셋 되묻기 수」 가 이 대본을 가짜 LLM 으로 돌려 `failures` 가 비고 넘김이 일어나는지 단언한다 |
 
 ## 대본 변환

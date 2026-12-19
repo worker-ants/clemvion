@@ -59,7 +59,6 @@ export class SopReplayMissError extends Error {
 
 type SopResultOf<Op extends SopLlmOp> = SopLlmResultOf<Op>;
 
-/** 시나리오 하나를 재생하는 LLM 포트. 시나리오마다 새로 만든다. */
 /** 응답 작성 기록이 없어 자리표시 글을 돌려준 횟수를 밝히는 LLM 포트의 선택 확장. 하네스가 구체 클래스 대신 이 모양을 본다. */
 export interface SopReplayProbe {
   readonly composeMisses: readonly unknown[];
@@ -71,6 +70,7 @@ export function isSopReplayProbe(
   return Array.isArray((llm as Partial<SopReplayProbe>).composeMisses);
 }
 
+/** 시나리오 하나를 재생하는 LLM 포트. 시나리오마다 새로 만든다. */
 export class ReplaySopLlm implements SopLlmPort, SopReplayProbe {
   /** 기록이 없어 던진 판단 연산 */
   readonly misses: SopReplayMiss[] = [];

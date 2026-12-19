@@ -9,10 +9,13 @@ import { join } from 'node:path';
 import type { SopLlmCallMeta, SopLlmPort } from '../runner/sop-runner.ports';
 import {
   runSopGoldenScenario,
+  type SopGoldenRunOptions,
+} from './sop-golden-harness';
+import {
   summarizeSopGolden,
   type SopGoldenReport,
   type SopGoldenScenarioResult,
-} from './sop-golden-harness';
+} from './sop-golden-metrics';
 import {
   parseSopGoldenRecording,
   type SopGoldenCalls,
@@ -100,6 +103,18 @@ export function sopGoldenReplayGate(
     : { kind: 'awaiting', task: awaitingTask };
 }
 
+/** 시나리오를 차례로 돌린다. 시나리오마다 쓸 LLM 포트와 옵션은 `optionsFor` 가 정한다. */
+async function runInOrder(
+  scenarios: readonly SopGoldenScenario[],
+  optionsFor: (scenario: SopGoldenScenario) => SopGoldenRunOptions,
+): Promise<SopGoldenScenarioResult[]> {
+  const results: SopGoldenScenarioResult[] = [];
+  for (const scenario of scenarios) {
+    results.push(await runSopGoldenScenario(scenario, optionsFor(scenario)));
+  }
+  return results;
+}
+
 export interface SopGoldenReplayResult {
   report: SopGoldenReport;
   /** 기록이 없어 시나리오를 멈춘 판단 연산 */
@@ -112,14 +127,16 @@ export async function replaySopGoldenSet(
   recording: SopGoldenRecording,
   world: SopGoldenWorld,
 ): Promise<SopGoldenReplayResult> {
-  const results: SopGoldenScenarioResult[] = [];
-  const misses: SopReplayMiss[] = [];
-  for (const scenario of scenarios) {
+  const llms: ReplaySopLlm[] = [];
+  const results = await runInOrder(scenarios, (scenario) => {
     const llm = new ReplaySopLlm(recording.calls, scenario.id);
-    results.push(await runSopGoldenScenario(scenario, { world, llm }));
-    misses.push(...llm.misses);
-  }
-  return { report: summarizeSopGolden(results), misses };
+    llms.push(llm);
+    return { world, llm };
+  });
+  return {
+    report: summarizeSopGolden(results),
+    misses: llms.flatMap((llm) => llm.misses),
+  };
 }
 
 export interface SopGoldenRecordOptions {
@@ -180,18 +197,15 @@ export async function recordSopGoldenSet(
   const { world, previous, only } = options;
   const targets = sopGoldenRecordTargets(options.scenarios, only, previous);
   const recorder = new RecordingSopLlm(options.llm);
-  const results: SopGoldenScenarioResult[] = [];
-  for (const scenario of targets) {
+  const results = await runInOrder(targets, (scenario) => {
     recorder.beginScenario(scenario.id);
-    results.push(
-      await runSopGoldenScenario(scenario, {
-        world,
-        llm: recorder,
-        replyChecks: true,
-        workspaceId: options.workspaceId,
-      }),
-    );
-  }
+    return {
+      world,
+      llm: recorder,
+      replyChecks: true,
+      workspaceId: options.workspaceId,
+    };
+  });
   const report = summarizeSopGolden(results);
   if (results.some((r) => !r.ok)) return { report, recording: null };
 

@@ -1,6 +1,6 @@
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import { sopModelLike } from './__tests__/sop-model-like';
-import { SOP_GOLDEN_METRICS_VERSION } from './sop-golden-harness';
+import { SOP_GOLDEN_METRICS_VERSION } from './sop-golden-metrics';
 import { sopGoldenScenarioSetPath } from './sop-golden-run';
 import {
   loadSopGoldenScenarios,

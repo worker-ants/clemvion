@@ -1,15 +1,12 @@
 import { FakeLlm } from '../runner/__tests__/sop-fakes';
 import type { SopClassifyRequest } from '../runner/sop-runner.ports';
-import {
-  runSopGoldenScenario,
-  SOP_GOLDEN_METRICS_VERSION,
-  summarizeSopGolden,
-  type SopGoldenScenarioResult,
-} from './sop-golden-harness';
+import { runSopGoldenScenario } from './sop-golden-harness';
+import type { SopGoldenScenarioResult } from './sop-golden-metrics';
 import { ReplaySopLlm } from './sop-replay-llm';
 import {
   loadSopGoldenScenarios,
   parseSopGoldenScenarios,
+  type SopGoldenPrincipalName,
   type SopGoldenScenario,
 } from './sop-golden-scenario';
 import { loadSopGoldenWorld } from './sop-golden-world';
@@ -264,7 +261,24 @@ describe('SOP 골든셋 하네스', () => {
 });
 
 /**
- * 계정 대본을 돌릴 만큼만 답하는 가짜 LLM. 절차는 발화 낱말로, 값을 찾을 필드는 이름이 발화에 있는 것으로 고른다.
+ * 계정 대본의 발화 낱말 → 고를 절차 id. 앞에서부터 처음 맞는 것을 고른다.
+ *
+ * - `잠겼`: 아래 잠금 해제 대본의 첫 발화 「계정이 잠겼어요」
+ * - `풀어`: `approve-account-unlock` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates` · `role-blocks-unlock`
+ * - `변경`: `agent-changes-member-contact`
+ */
+const ACCOUNT_PROCEDURES: readonly (readonly [string, string])[] = [
+  ['잠겼', 'model.account.status'],
+  ['풀어', 'model.account.unlock'],
+  ['변경', 'model.account.info.change'],
+];
+
+/**
+ * 계정 대본을 돌릴 만큼만 답하는 가짜 LLM. 절차는 {@link ACCOUNT_PROCEDURES} 로, 값을 찾을 필드는 이름이 발화에 있는
+ * 것으로 고른다.
+ *
+ * 표에 없는 발화는 던진다. 대본 문구가 바뀌면 역할 판정(`cases[0].status` 등)이 아니라 `runTurn` 실패로 드러나서
+ * 역할이 잘못된 것과 구분된다.
  */
 function accountLlm(): FakeLlm {
   const llm = new FakeLlm();
@@ -274,17 +288,15 @@ function accountLlm(): FakeLlm {
     primary: pick(request, 'inq.account'),
     others: [],
   });
-  llm.classifyBy.procedure = (request) => ({
-    primary: pick(
-      request,
-      /풀어/.test(request.utterance)
-        ? 'model.account.unlock'
-        : /변경/.test(request.utterance)
-          ? 'model.account.info.change'
-          : 'model.account.status',
-    ),
-    others: [],
-  });
+  llm.classifyBy.procedure = (request) => {
+    const row = ACCOUNT_PROCEDURES.find(([word]) =>
+      request.utterance.includes(word),
+    );
+    if (!row) {
+      throw new Error(`ACCOUNT_PROCEDURES 에 없는 발화: ${request.utterance}`);
+    }
+    return { primary: pick(request, row[1]), others: [] };
+  };
   llm.classifyBy.need = (request) => ({
     primary:
       request.candidates.find((c) =>
@@ -297,6 +309,15 @@ function accountLlm(): FakeLlm {
   llm.extractPatterns = { 변경값: /(010-\d{4}-\d{4})/ };
   return llm;
 }
+
+/** 대본 고객 한 명의 픽스처 역할만 바꾼 세계 */
+const worldWithRoles = (name: SopGoldenPrincipalName, roles: string[]) => ({
+  ...world,
+  principals: {
+    ...world.principals,
+    [name]: { ...world.principals[name], roles },
+  },
+});
 
 describe('SOP 골든셋 픽스처 역할', () => {
   it.each([
@@ -328,20 +349,44 @@ describe('SOP 골든셋 픽스처 역할', () => {
   );
 
   it('agent 의 픽스처 역할에서 agent 를 빼면 같은 대본이 담당자 절차에 들어가지 못한다', async () => {
-    const customerOnly = {
-      ...world,
-      principals: {
-        ...world.principals,
-        agent: { ...world.principals.agent, roles: ['customer'] },
-      },
-    };
     const result = await runSopGoldenScenario(
       scenario('approve-account-unlock'),
-      { world: customerOnly, llm: accountLlm() },
+      { world: worldWithRoles('agent', ['customer']), llm: accountLlm() },
     );
     expect(result.failures.map((f) => [f.turn, f.path])).toContainEqual([
       1,
       'cases[0].status',
+    ]);
+  });
+
+  it('choi 에게 agent 역할을 주면 같은 대본이 담당자 절차의 확인 카드까지 가고 unavailable 넘김이 없다', async () => {
+    const result = await runSopGoldenScenario(scenario('role-blocks-unlock'), {
+      world: worldWithRoles('choi', ['customer', 'agent']),
+      llm: accountLlm(),
+    });
+    expect(
+      result.failures.map((f) => [f.turn, f.path, f.expected, f.actual]),
+    ).toEqual([
+      [1, 'cases[0].status', 'handed_off', 'awaiting_confirm'],
+      [1, 'cases[0].handoff', 'unavailable', undefined],
+    ]);
+    expect(result.metrics.handoffReasons).toEqual([]);
+  });
+
+  it('낱말 표에 없는 발화는 역할 판정이 아니라 runTurn 실패로 드러난다', async () => {
+    const original = scenario('role-blocks-unlock');
+    const reworded = {
+      ...original,
+      turns: original.turns.map((turn, index) =>
+        index === 1 ? { ...turn, user: '잠금 해제 부탁드려요' } : turn,
+      ),
+    };
+    const result = await runSopGoldenScenario(reworded, {
+      world,
+      llm: accountLlm(),
+    });
+    expect(result.failures.map((f) => [f.turn, f.path, f.actual])).toEqual([
+      [1, 'runTurn', 'ACCOUNT_PROCEDURES 에 없는 발화: 잠금 해제 부탁드려요'],
     ]);
   });
 });
@@ -360,122 +405,76 @@ describe('SOP 골든셋 되묻기 수', () => {
   });
 });
 
-describe('SOP 골든셋 리포트 지표', () => {
-  const base = (
-    id: string,
-    overrides: Partial<SopGoldenScenarioResult> = {},
-    metrics: Partial<SopGoldenScenarioResult['metrics']> = {},
-  ): SopGoldenScenarioResult => ({
-    id,
-    ok: true,
-    adapted: false,
-    failures: [],
-    replyIssues: [],
-    placeholders: 0,
-    path: { checked: false, exact: true, prefix: true },
-    compliance: true,
-    ...overrides,
-    metrics: {
-      turns: 1,
-      asks: 0,
-      choices: 0,
-      confirms: 0,
-      handedOff: false,
-      handoffReasons: [],
-      procedureChecks: 0,
-      procedureOk: 0,
-      conceptNone: 0,
-      unmatched: 0,
-      llmComposedParams: 0,
-      totalParams: 0,
-      capacityWaits: [],
-      ...metrics,
-    },
-  });
+type WordTable = readonly (readonly [RegExp, string])[];
 
-  it('agent-demo 지표 v2 의 계산식을 옮긴다', () => {
-    const report = summarizeSopGolden([
-      base(
-        'a',
-        { adapted: true, path: { checked: true, exact: true, prefix: true } },
-        {
-          totalParams: 2,
-          llmComposedParams: 1,
-          procedureChecks: 2,
-          procedureOk: 2,
-          choices: 1,
-        },
-      ),
-      base(
-        'b',
-        {
-          ok: false,
-          compliance: false,
-          path: { checked: true, exact: false, prefix: true },
-          failures: [
-            {
-              scenario: 'b',
-              turn: 0,
-              path: 'cases[0].collected.주문번호.value',
-              expected: 'A1',
-              actual: 'A2',
-            },
-          ],
-        },
-        {
-          totalParams: 2,
-          procedureChecks: 2,
-          procedureOk: 1,
-          handedOff: true,
-          handoffReasons: ['tool_failed'],
-          asks: 3,
-          confirms: 2,
-          conceptNone: 1,
-          unmatched: 1,
-          capacityWaits: [2],
-        },
-      ),
-      base(
-        'c',
-        {},
-        {
-          handedOff: true,
-          handoffReasons: ['customer_request', 'tool_failed'],
-        },
-      ),
-      base('d'),
-    ]);
-    expect(report.metricsVersion).toBe(SOP_GOLDEN_METRICS_VERSION);
-    expect(report.metrics).toEqual({
-      scenarioPassRate: 0.75,
-      adaptedCount: 1,
-      pathExactRate: 0.5,
-      pathPrefixRate: 1,
-      procedureComplianceRate: 0.75,
-      parameterAccuracy: 0.75,
-      llmComposedParamRatio: 0.25,
-      procedureSelectionAccuracy: 0.75,
-      handoffRate: 0.5,
-      handoffRateByReason: { customer_request: 0.25, tool_failed: 0.5 },
-      conceptNoneRate: 0.25,
-      unmatchedPerScenario: 0.25,
-      asksPerScenario: 0.75,
-      choicesPerScenario: 0.25,
-      confirmsPerScenario: 0.5,
-      capacityWaitsPerScenario: 0.25,
-      capacityWaitMaxTurns: 2,
-    });
-  });
+/** 함께 묻기 대본의 발화 낱말 → 개념 id. 맞는 것을 모두 고른다. 처음 것이 주 요청이고 나머지는 함께 받은 요청이다. */
+const ASK_TOGETHER_CONCEPTS: WordTable = [
+  [/노트북/, 'sym.power'],
+  [/반품|환불/, 'inq.return'],
+  [/쿠폰/, 'inq.benefit'],
+];
 
-  it('시나리오나 분모가 없으면 0 으로 나누지 않는다', () => {
-    const report = summarizeSopGolden([]);
-    expect(report.metrics).toMatchObject({
-      scenarioPassRate: 0,
-      pathExactRate: 0,
-      parameterAccuracy: 1,
-      llmComposedParamRatio: 0,
-      procedureSelectionAccuracy: 1,
-      capacityWaitMaxTurns: 0,
+/** 함께 묻기 대본의 발화 낱말 → 절차 id. 맞는 것이 없으면 방법을 정하지 않은 발화라서 `ASK` 를 고른다. */
+const ASK_TOGETHER_PROCEDURES: WordTable = [
+  [/반품/, 'model.return.create'],
+  [/쿠폰/, 'model.coupon.list'],
+];
+
+/** 함께 묻기 대본의 발화 낱말 → 열거형 값 */
+const ASK_TOGETHER_NEEDS: WordTable = [[/카드/, 'CARD']];
+
+/**
+ * 한 턴에 여러 값을 함께 묻는 대본 세 개를 돌릴 만큼만 답하는 가짜 LLM. 모델은 대본 기대대로 판단했다고 두고 runner 의
+ * 규칙만 본다.
+ */
+function askTogetherLlm(): FakeLlm {
+  const llm = new FakeLlm();
+  const matching = (request: SopClassifyRequest, table: WordTable) =>
+    table
+      .filter(
+        ([pattern, id]) =>
+          pattern.test(request.utterance) &&
+          request.candidates.some((c) => c.id === id),
+      )
+      .map(([, id]) => id);
+  llm.classifyBy.concept = (request) => {
+    const [primary, ...others] = matching(request, ASK_TOGETHER_CONCEPTS);
+    return {
+      primary: primary ?? null,
+      others: others.map((id) => ({ id, dependsOn: null })),
+    };
+  };
+  llm.classifyBy.procedure = (request) => ({
+    primary: matching(request, ASK_TOGETHER_PROCEDURES)[0] ?? 'ASK',
+    others: [],
+  });
+  llm.classifyBy.need = (request) => ({
+    primary: matching(request, ASK_TOGETHER_NEEDS)[0] ?? null,
+    others: [],
+  });
+  llm.extractPatterns = { 주문번호: /\b([A-Z]\d{4})\b/ };
+  return llm;
+}
+
+/** 모자란 값을 한 턴에 함께 묻기를 기대하는 대본. 전에는 runner 가 하나씩 물어서 갈렸다(README 「첫 기록 전에 고친 갈림」). */
+describe('SOP 골든셋 함께 묻기', () => {
+  it.each<[string, Partial<SopGoldenScenarioResult['metrics']>]>([
+    ['demo-2-two-intents', { asks: 1, confirms: 1, capacityWaits: [] }],
+    [
+      'capacity-wait-across-turns',
+      { asks: 1, confirms: 1, capacityWaits: [2] },
+    ],
+    [
+      'choice-all-three-when-returnable',
+      { asks: 1, choices: 1, confirms: 1, conceptNone: 1 },
+    ],
+  ])('대본 %s 는 한 번만 되묻고 기대대로 끝난다', async (id, metrics) => {
+    const result = await runSopGoldenScenario(scenario(id), {
+      world,
+      llm: askTogetherLlm(),
     });
+    expect(result.failures).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(result.metrics).toMatchObject(metrics);
   });
 });
