@@ -21,7 +21,7 @@ import {
 
 /**
  * SOP 에이전트 노드가 기다릴 때 대화 미리보기의 마지막 응답 아래에 보이는 확인 카드와 선택지.
- * 표시와 응답 규칙은 CLE-NODE-SOP-EXEC 「표면별 표시와 응답」 · 「선택지」가 정한다.
+ * 표시와 응답 규칙은 CLE-NODE-SOP-CARD 「표면별 표시와 응답」 · 「선택지」가 정한다.
  *
  * - 카드: 값 표와 AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼. 수정은 `editable` 값을 그 자리에서 고친다.
  *   세 버튼 모두 `onRespond` 로 `execution.submit_form` 의 `formData` 를 넘긴다.
@@ -37,9 +37,9 @@ export interface SopPendingPromptsProps {
   /**
    * 카드 응답. `decisionText` 는 누른 버튼의 이름이고 호출자가 보낸 직후의 사용자 메시지로 쓴다.
    * 서버도 고른 버튼의 문구를 대화 기록에 남기고 다음 대화 스냅샷이 이 메시지를 덮는다.
-   * 없으면 카드 버튼을 잠근다.
+   * 보냈으면 `true` 다. `false` 면 수정 칸과 고치던 글을 그대로 둔다. 없으면 카드 버튼을 잠근다.
    */
-  onRespond?: (formData: Record<string, unknown>, decisionText: string) => void;
+  onRespond?: (formData: Record<string, unknown>, decisionText: string) => boolean;
   /** 선택지 응답. 보내지 못했으면 `false` 다 */
   onChoose: (label: string) => boolean;
 }
@@ -120,8 +120,12 @@ function SopConfirmationCard({
 
   const respond = (decision: SopCardDecision, edited?: Record<string, unknown>) => {
     if (!onRespond) return;
-    onRespond(buildSopCardFormData(card, decision, edited), decisionLabel(decision));
-    setDrafts(null);
+    const sent = onRespond(
+      buildSopCardFormData(card, decision, edited),
+      decisionLabel(decision),
+    );
+    // 보내지 못했으면 고치던 글을 남겨 다시 보낼 수 있게 한다.
+    if (sent) setDrafts(null);
   };
 
   // 입력 칸의 처음 글은 보이던 값이다. 참거짓은 선택 상자 값(`"true"` · `"false"`)과 같은 글이 된다.

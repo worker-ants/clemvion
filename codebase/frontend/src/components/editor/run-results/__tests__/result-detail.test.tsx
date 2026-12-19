@@ -1256,6 +1256,11 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
       />,
     );
 
+    if (executionId === null) {
+      for (const name of ["확정", "취소"]) {
+        expect(screen.getByRole("button", { name })).toBeDisabled();
+      }
+    }
     fireEvent.click(screen.getByRole("button", { name: "확정" }));
 
     expect(wsEmitMock).toHaveBeenCalledTimes(calls);
