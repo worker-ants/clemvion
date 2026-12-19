@@ -146,6 +146,26 @@ function rejudge(
   return replaceDeclined(rt, item, procedure, result.referenced, 'condition');
 }
 
+/**
+ * 되묻기 직전에 조건이 거짓으로 나온 절차를 거절한다. action 직전에 거절할 때와 같은 규칙을 쓴다. 조건은 다시
+ * 판정하지 않는다. 시각을 다시 읽으면 날이 바뀌는 순간에 앞의 판정과 갈릴 수 있다.
+ */
+export function declineBeforeAsking(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  procedure: CompiledProcedure,
+  referenced: Record<string, unknown>,
+): SopSelectResult {
+  rt.trace.emit('validation', item.id, {
+    layer: 'rule',
+    target: procedure.id,
+    ok: false,
+    reason: 'false',
+  });
+  rt.releaseLocks(item.id);
+  return replaceDeclined(rt, item, procedure, referenced, 'condition');
+}
+
 function decideLevel(
   rt: SopTurnRuntime,
   item: SopCase,

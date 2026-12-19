@@ -10,6 +10,7 @@ import type {
 } from '../trace/sop-trace-event.types';
 import {
   automationStage,
+  declineBeforeAsking,
   executeStage,
   respondToCard,
   terminalStage,
@@ -469,8 +470,19 @@ async function runProcedure(
         acquireNeeds(rt, item, procedure.needs, {
           utterance: message,
           allowAsk: true,
+          condition: procedure.condition,
         }),
       );
+      if (acquired.kind === 'condition_false') {
+        if (item.status !== 'active') rt.setStatus(item, 'active');
+        const declined = await rt.trace.stage('automation', () =>
+          Promise.resolve(
+            declineBeforeAsking(rt, item, procedure, acquired.referenced),
+          ),
+        );
+        if (declined === 'blocked') return;
+        continue;
+      }
       if (acquired.kind !== 'filled') {
         rt.setStatus(item, 'asking');
         return;

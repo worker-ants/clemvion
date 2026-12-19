@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "68afaea70cd35ccb73ec237f615c082fbd2cdbf23777b74a9e49dcb502c64c4a"
+content_hash: "cb0755b709ea6d4b6d5109232edc7d30cb926c357e7fb18fd4c39649aaacdb0c"
 read_as: "approved_fallback"
-task: "CLE-T-X2K23B"
+task: "CLE-T-1CJNP4"
 source_paths: []
-mirror_sha256: "704fa6c21cfeb3ee27480c52974df5b1163fc00389dea89af13de99d323b7f6c"
-etag: "sha256-7c3d95b4581daf21070f09010e75eb8c960749d14712c4f6d5e59b7ffd6c0fee"
+mirror_sha256: "e7cb23798552a45c186b970e5296124aeac0670b7b456878128384dc05c19c33"
+etag: "sha256-db7fd1e1334f6adcdb0e290f3c9045f77046a6d0341257a4605ef8b3836aeda5"
 ---
 ## 개요
 
@@ -187,9 +187,9 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | 사유 | 뜻 | 생기는 조건 |
 | --- | --- | --- |
 | `customer_request` | 고객이 절차 밖 처리를 원한다 | 개념 분류가 사람 상담 요청(`HUMAN`)을 골랐다 |
-| `unavailable` | 절차를 실행할 조건이 맞지 않는다 | 조건이 맞지 않는 절차를 골랐는데 대안이 없다. principal 이 없어 쓸 수 없는 절차를 골랐는데 대안이 없다. 업무 거절(`rejected`)에 대체 절차가 없다 |
+| `unavailable` | 절차를 실행할 조건이 맞지 않는다 | 조건이 맞지 않는 절차를 골랐는데 대안이 없다. 절차에 들어간 뒤 [되묻기 직전](CLE-SOP-TURN-CASE.md#되묻기-직전에-조건을-판정한다)이나 action 직전에 판정한 조건이 맞지 않는데 대안이 없다. principal 이 없어 쓸 수 없는 절차를 골랐는데 대안이 없다. 업무 거절(`rejected`)에 대체 절차가 없다 |
 | `approval_required` | 승인이 필요한 action 이다 | 승인 수준 action 의 확인 카드를 고객이 확정했다 |
-| `validation_failed` | 필요한 값을 받지 못한다 | 같은 값을 되묻기 한도만큼 물어도 받지 못했다. `not_found` · `invalid_input` 뒤의 되묻기도 센다 |
+| `validation_failed` | 필요한 값을 받지 못한다 | 같은 값을 되묻기 한도만큼 물어도 받지 못했다. `not_found` · `invalid_input` 뒤의 되묻기도 센다. 절차의 조건이 거짓이면 이 사유로 넘기지 않고 조건으로 거절한다 |
 | `tool_failed` | 외부 서비스 호출이 실패한다 | `unavailable` 이 재시도 뒤에도 남았다. `auth` · `output_mismatch` 를 받았다. `unknown_outcome` 을 확인하지 못했다 |
 | `limit` | 턴 한도에 닿았다 | 턴당 이동 수 · 턴당 LLM 호출 수에 닿았다. 요청 건의 재진입이 한도를 넘었다 |
 
@@ -208,7 +208,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | `detail` | 사유를 만든 사실. 도구 실패면 실행기 결과의 `errorClass` 와 `code`. 절차나 action 때문에 넘겼으면 그 절차 ID 인 `procedureId`. 그 밖에 닿은 한도 이름, 판정 값 등 |
 
 - `detail.procedureId` 가 가리키는 절차는 넘김을 만든 일에 따라 다르다.
-  - 역할이나 조건 때문에 거절했는데 내놓을 다른 절차가 없으면 거절한 절차다. action 직전에 다시 판정해 거절한 때도 같다. 그때 거절한 절차는 요청 건의 현재 절차다.
+  - 역할이나 조건 때문에 거절했는데 내놓을 다른 절차가 없으면 거절한 절차다. [되묻기 직전](CLE-SOP-TURN-CASE.md#되묻기-직전에-조건을-판정한다)이나 action 직전에 판정해 거절한 때도 같다. 그때 거절한 절차는 요청 건의 현재 절차다.
   - 승인이 필요하거나 action 입력을 만들지 못했거나 action 의 도구 호출이 실패했으면 그 action 의 절차다.
   - 값 획득 조회의 실패, 되묻기, 한도, 고객 요청으로 넘기면 싣지 않는다.
 - 한 요청 건이 넘기면 그 턴의 진행을 멈춘다. 처음 생긴 사유 하나를 쓴다. 진행을 멈추므로 다른 사유는 생기지 않는다.
