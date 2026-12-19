@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "688792437fa903785220efb7dc7567c2e6cdd9cfff932d706cf788f3aa1fa01a"
-read_as: "approved"
-task: null
+content_hash: "ae917491c4b22d4d5e6716239d5d17d2582ba9860808208628f68d1d9e58dd10"
+read_as: "approved_fallback"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "bcdd32781e22060d69b047e8127d99f36e3a913c3b557223d9f030f90638d27c"
-etag: "sha256-624c81b12c2967127ccbb154b48468d972ff4310ed7ba6ff0fefc47412cbe8a6"
+mirror_sha256: "701557f5a2fe6d985d4d0b064f5c9786c15cd66cd1f6832668a19d3d0ce73dba"
+etag: "sha256-627867f48ad38301cd7d02b00f78b03ac75e75ee92a34977d0ed4e6bd9954061"
 ---
 ## 개요
 
@@ -48,6 +48,7 @@ interface SopPendingConfirmation {
 ```
 
 - 카드 내용은 턴 처리가 만든 보류 action 에서 옮긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#확인-카드)). 노드는 값을 더하거나 고치지 않는다.
+- `name` 은 action 입력 이름이고 `label` 은 그 입력의 표시 이름이다. 절차집이 값에 이름을 붙였으면 `value` 에는 코드값 대신 그 이름이 실린다([값 출처와 검증 「값 이름」](../CLE-SOP/CLE-SOP-TURN-VALID.md#값-이름)).
 - `actionId` 는 턴 처리의 보류 action ID 다. 쓰기 action 실행 키의 `pendingActionId` 와 같은 값이다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - `editable` 은 출처가 `user` · `user-classified` · `llm-composed` · `default` 인 값이다. `api` · `previous-output` 값은 고칠 수 없다.
 - 카드를 기다리는 동안 메시지 입력은 열려 있다. 메시지가 오면 보통 턴으로 처리한다.
@@ -57,7 +58,7 @@ interface SopPendingConfirmation {
 | 항목 | 값 |
 | --- | --- |
 | 명령 | `execution.submit_form`. WS 페이로드는 `{ executionId, formData }` 이고 `toolCallId` 는 없다([WebSocket 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)) |
-| `formData` | `{ decision: 'confirm' \| 'cancel' \| 'modify', caseId, actionId, version, changes? }`. `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받고 `editable` 값의 이름과 새 값이다 |
+| `formData` | `{ decision: 'confirm' \| 'cancel' \| 'modify', caseId, actionId, version, changes? }`. `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받고 `editable` 값의 `name` 과 새 값이다. 선택형 값은 값 이름으로 보내도 runner 가 값으로 바꾼다 |
 | 재개 페이로드 | `{ type: 'form_submitted', formData }` |
 | `output.interaction` | `{ type: 'form_submitted', data: { decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }, receivedAt }`. 노드 출력 규약의 폼 제출 형태를 따른다([노드 출력 규약 — 포트 · 흐름 상태 · 에러](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#45-interactiondata-형태)) |
 

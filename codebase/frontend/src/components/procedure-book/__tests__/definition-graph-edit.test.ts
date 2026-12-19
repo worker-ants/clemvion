@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { buildDefinitionGraph, type GraphEdge, type GraphNode } from "../definition-graph-model";
 import {
-  addNode,
+  addGraphNode,
   applyConnect,
   connectMenu,
-  deleteEdge,
-  deleteNode,
+  deleteGraphEdge,
+  deleteGraphNode,
   nodeReferenceCount,
 } from "../definition-graph-edit";
 
@@ -142,51 +142,49 @@ describe("applyConnect", () => {
   });
 });
 
-describe("deleteEdge", () => {
+describe("deleteGraphEdge", () => {
   it("다음 절차는 next 에서 그 항목만 빼고 비면 키를 지운다", () => {
     const definition = sample();
     procedures(definition)[1].next = ["refund", "base"];
-    const next = deleteEdge(definition, edgeOf(definition, "next:1:0"));
+    const next = deleteGraphEdge(definition, edgeOf(definition, "next:1:0"));
     expect(procedures(next!)[1].next).toEqual(["base"]);
-    const empty = deleteEdge(sample(), edgeOf(sample(), "next:1:0"));
+    const empty = deleteGraphEdge(sample(), edgeOf(sample(), "next:1:0"));
     expect(procedures(empty!)[1]).not.toHaveProperty("next");
   });
 
   it("상속 · 업무 거절 이동 · 상위 클래스는 그 필드를 비우고 관계 간선은 항목을 지운다", () => {
     const definition = sample();
-    expect(procedures(deleteEdge(definition, edgeOf(definition, "extends:2"))!)[2]).not.toHaveProperty("extends");
-    expect(procedures(deleteEdge(definition, edgeOf(definition, "onBusiness:2"))!)[2].failure).toEqual({ retries: 1 });
-    expect(ontology(deleteEdge(definition, edgeOf(definition, "parent:1"))!).classes[1]).not.toHaveProperty("parent");
-    expect(ontology(deleteEdge(definition, edgeOf(definition, "relation:0"))!).edges).toEqual([]);
+    expect(procedures(deleteGraphEdge(definition, edgeOf(definition, "extends:2"))!)[2]).not.toHaveProperty("extends");
+    expect(procedures(deleteGraphEdge(definition, edgeOf(definition, "onBusiness:2"))!)[2].failure).toEqual({ retries: 1 });
+    expect(ontology(deleteGraphEdge(definition, edgeOf(definition, "parent:1"))!).classes[1]).not.toHaveProperty("parent");
+    expect(ontology(deleteGraphEdge(definition, edgeOf(definition, "relation:0"))!).edges).toEqual([]);
   });
 
   it("물려받은 다음 절차 간선은 지우지 못한다", () => {
     const definition = sample();
-    expect(deleteEdge(definition, edgeOf(definition, "inherited:2:0"))).toBeNull();
+    expect(deleteGraphEdge(definition, edgeOf(definition, "inherited:2:0"))).toBeNull();
   });
 });
 
 describe("노드 더하기와 지우기", () => {
-  it("폼의 「추가」와 같은 기본값으로 더하고 새 노드 키를 돌려준다", () => {
+  it("폼의 「추가」와 같은 기본값으로 컬렉션 맨 뒤에 더한다", () => {
     const definition = sample();
-    const added = addNode(definition, "procedure");
-    expect(added?.key).toBe("procedure:3");
-    expect(procedures(added!.definition)[3]).toEqual({ id: "new-procedure", label: "" });
-    expect(addNode(definition, "instance")?.definition).toMatchObject({
+    expect(procedures(addGraphNode(definition, "procedure")).slice(3)).toEqual([{ id: "new-procedure", label: "" }]);
+    expect(addGraphNode(definition, "instance")).toMatchObject({
       ontology: { instances: [{ id: "vip" }, { id: "new-instance", classId: "order", label: "" }] },
     });
-    expect(addNode(definition, "class")?.key).toBe("class:2");
+    expect(ontology(addGraphNode(definition, "class")).classes).toHaveLength(3);
   });
 
-  it("클래스가 없으면 인스턴스를 더하지 못한다", () => {
+  it("클래스가 없으면 인스턴스를 더하지 못해 정의를 그대로 돌려준다", () => {
     const definition = sample();
     ontology(definition).classes = [];
-    expect(addNode(definition, "instance")).toBeNull();
+    expect(addGraphNode(definition, "instance")).toBe(definition);
   });
 
   it("지우면 그 항목만 지우고 가리키던 값은 남긴다", () => {
     const definition = sample();
-    const next = deleteNode(definition, nodeOf(definition, "procedure:1"));
+    const next = deleteGraphNode(definition, nodeOf(definition, "procedure:1"));
     expect(procedures(next).map((item) => item.id)).toEqual(["base", "refund"]);
     expect(procedures(next)[0].next).toEqual(["start"]);
     expect(buildDefinitionGraph(next).byKey.has("missing:start")).toBe(true);
@@ -202,7 +200,7 @@ describe("노드 더하기와 지우기", () => {
     const definition = sample();
     procedures(definition)[1].next = ["lost"];
     const missing = nodeOf(definition, "missing:lost");
-    expect(deleteNode(definition, missing)).toBe(definition);
+    expect(deleteGraphNode(definition, missing)).toBe(definition);
     expect(nodeReferenceCount(definition, missing)).toBe(0);
   });
 });

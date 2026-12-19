@@ -437,6 +437,60 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     });
   });
 
+  describe('값 이름(labels)', () => {
+    const withTool = (tool: Record<string, unknown>) => ({
+      formatVersion: 1,
+      tools: [{ id: 'orders.get', type: 'read', ...tool }],
+    });
+
+    it('필요한 값의 type 과 계약 output · rows 에 적은 이름을 그대로 남긴다', () => {
+      const labels = { A: '고객 변심' };
+      const { procedures } = normalizeOk(
+        withProcedure({
+          id: 'p',
+          label: 'P',
+          needs: { 사유: { type: { kind: 'enum', values: ['A'], labels } } },
+        }),
+      );
+      expect(procedures[0].needs['사유'].type.labels).toEqual(labels);
+
+      const { tools } = normalizeOk(
+        withTool({
+          output: { status: { kind: 'string', labels } },
+          rows: { status: { kind: 'string', labels } },
+        }),
+      );
+      expect(tools[0].output['status'].labels).toEqual(labels);
+      expect(tools[0].rows?.['status'].labels).toEqual(labels);
+    });
+
+    it('빈 이름은 에러다', () => {
+      expect(
+        errorsOf(
+          withTool({ output: { s: { kind: 'string', labels: { A: '' } } } }),
+        ),
+      ).toEqual([
+        {
+          path: 'tools[0].output.s.labels.A',
+          message: '1자 이상이어야 합니다',
+        },
+      ]);
+    });
+
+    it('계약 input 에는 적을 수 없다', () => {
+      expect(
+        errorsOf(
+          withTool({ input: { s: { kind: 'string', labels: { A: '가' } } } }),
+        ),
+      ).toEqual([
+        {
+          path: 'tools[0].input.s.labels',
+          message: '정의 형식에 없는 키입니다',
+        },
+      ]);
+    });
+  });
+
   it('필요한 값에 type 이 없으면 에러다', () => {
     expect(
       errorsOf(withProcedure({ id: 'p', label: 'P', needs: { n: {} } })),

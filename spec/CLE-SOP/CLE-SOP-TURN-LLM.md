@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "b753304b7d34b967d5456f6924c174bcf0fc46d2bd3529980cbe6d2fa3982754"
-read_as: "approved"
-task: null
+content_hash: "98365f79c47970558011dee181b4d58e0acbf26d671134bad3121a87f76d083d"
+read_as: "approved_fallback"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "45a634cfda68a9921fd0c524b8406e5d38e6b3a8d218d3ad7315393076c32d70"
-etag: "sha256-129a0d72470293bcfda51ac1e4e9c1c6e16d9f4b2d0e0d62c2201bc463c3eb28"
+mirror_sha256: "7492ce5f9f92d5f56b3d8fd3fe93e83cfc51d20d8af7e16985b656b39a7bef8a"
+etag: "sha256-ca7aff58713e9543d3affaa3e5711e32b34523bee4fd63b645462909ec617077"
 ---
 ## 개요
 
@@ -34,6 +34,7 @@ runner 는 LLM 을 `LlmPort` 로만 부른다. clemvion 쪽 구현은 SOP LLM �
 - 분류와 판정의 출력은 정해진 후보 가운데 하나다. 후보 밖 값이 오면 `NONE` 으로 본다. 후보 목록의 맨 끝에 「해당 없음」(`NONE`)을 늘 글로 적는다. 후보에 없는 선택지를 고르지 않게 한다.
 - 판정의 이유는 한국어로 쓰게 한다. 이유는 추적과 넘김 결과의 `detail` 에 들어가 담당자가 읽는다.
 - 판정과 작성의 입력에는 내부용 값을 넣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행을 넣는다([값 출처와 검증 「LLM 에 넘기는 데이터」](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터), [확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)).
+- 절차집이 값에 이름을 붙였으면 연산의 입력에는 코드값 대신 이름을 넣는다. 분류 후보는 ID 가 값이고 문구가 이름이다. 자리마다 쓰는 것은 [값 출처와 검증 「값 이름」](CLE-SOP-TURN-VALID.md#값-이름)이 정한다.
 - 계산으로 정할 수 있는 것은 LLM 에 묻지 않는다. 조건식, 출처 판정, 한도 계산, 상태 전이는 코드가 한다.
 - 후보를 추릴 때 쓰는 임베딩 유사도는 LLM 연산이 아니다. 개념 후보와 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT`(기본 20)보다 많을 때만 추린다([후보 절차 검색](CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)). 개념 벡터와 진입 절차 벡터는 절차집을 승인할 때 계산해 승인 버전에 넣어 둔 것을 쓴다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)).
 - 고객 메시지는 승인 버전에 기록한 임베딩 설정으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과 견주지 않는다. 입력 유형(`inputType`)은 `query` 다. 승인할 때 계산한 개념 · 진입 절차 · 안내 문서 벡터는 `document` 다. 질의와 문서를 구분하는 모델에서는 두 유형을 맞춰야 유사도가 제대로 나온다([embed 시그니처](../CLE-AI/CLE-AI-LLM-IFACE.md#embed-시그니처)). 그 설정을 쓸 수 없거나 호출이 실패했을 때의 처리는 [임베딩을 쓸 수 없을 때](#임베딩을-쓸-수-없을-때)에 모았다.
@@ -98,12 +99,13 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 | 값 | 고객에게 확인한 값. 출처가 `llm-composed` 이면 그렇게 표시한다. 내부용 값은 넣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행을 넣는다 |
 | 도구 결과 | 실행한 action 의 결과 가운데 출력 매핑에 있는 값. 내부용 필드(`internal`)와 실행기 결과의 `owner` · `calls` 는 넣지 않는다 |
 | 안내 문서 | 요청 건의 개념 · 지금 절차에 붙은 안내 문서와 안내 문서 검색 결과 |
-| 질문 | 요청 건마다 되물을 값과 값마다 함께 보여 줄 목록, 고를 선택지. 되물을 값은 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 순서다 |
+| 질문 | 요청 건마다 되물을 값과 값마다 함께 보여 줄 목록, 고를 선택지. 값 이름이 있는 선택형(`enum`) 값이면 고를 이름도 넣는다. 되물을 값은 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 순서다 |
 | 거절 · 넘김 | 절차를 쓸 수 없는 이유, 넘긴 사실과 사유 |
 | 확인하지 못한 값 | 판정 불가였던 조건과 그 값 |
 | 취소 | 취소한 요청 건 |
 
 - 응답 작성 모델은 재료에 없는 사실을 쓰지 않는다. 접수 번호 · 날짜 · 금액은 재료에 있는 값만 쓴다.
+- 내부 코드(글자 하나로 된 상태 값 등)를 답에 쓰지 않는다. 재료에 있는 이름을 쓰고 이름이 없는 코드는 뺀다. 이 규칙은 작성 연산의 지시문에 넣어서 작성 단계의 글과 카드 요약에도 적용된다.
 - 실행하지 않은 action 을 끝났다고 쓰지 않는다. 취소 · 넘김 · 확인 대기는 그 상태대로 쓴다.
 - 되물을 값이 여럿이면 한 응답에서 모두 묻는다. 값 하나만 묻고 나머지를 다음 턴으로 미루지 않는다.
 - 여러 요청 건이 고객 입력을 기다리면 요청 건을 만든 순서로 쓴다. 대기열에서 올리는 순서와 같다([대기열과 올리기](CLE-SOP-TURN-CASE.md#대기열과-올리기)). 한 요청 건은 되묻기 · 선택지 · 확인 카드 가운데 하나만 기다리므로 같은 요청 건에서 값을 묻고 확인 카드를 함께 내지 않는다([요청 건 상태](CLE-SOP-TURN-CASE.md#상태)).
@@ -215,6 +217,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `callLlm`(턴당 LLM 호출 수, 추적 `llm` 이벤트)
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue`(응답 작성 재료와 작성 단계 재료에 싣는 요청 건 값. 내부용 값은 빼고 목록에서 고른 값이면 고른 행) · `llmActionParams`(카드 요약 · 의도 판정 입력의 보류 action 값)
+- `codebase/backend/src/modules/sop/runner/sop-value-names.ts` 연산 입력에 넣는 값 이름. 싣지 않을 값을 빼는 일은 `sop-values.ts` 가 한다
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` 후보 추리기의 `embedding_mismatch` · `embedding_failed`
 - `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `hasComparableVectors`(후보 추리기의 벡터 길이 비교)
 
@@ -338,3 +341,14 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 안내 문서 검색은 길이가 다르면 찾지 않는다. 후보 추리기도 같은 기준을 써야 한 턴의 두 결과가 갈리지 않는다.
 - 기각: 모델 설정의 차원 값이 바뀌면 다시 승인하게 하는 안. 그 값은 모델 호출에 보내지 않는다. 값만 고치면 벡터는 그대로인데 절차집을 모두 다시 승인해야 한다.
 - 기각: 승인 버전에 차원 값을 따로 저장하는 안. 저장된 벡터의 길이로 알 수 있다.
+
+### 응답에 코드를 쓰지 않는다는 규칙을 지시문에도 둔다
+
+결정일: 2026-12-19
+
+재료의 코드값을 이름으로 바꾸고 작성 지시문에 코드를 쓰지 말라는 규칙도 한 줄 더한다(NERV Task `CLE-T-X2K23B`).
+
+- 이름은 절차집이 적은 값에만 있다. 이름을 적지 않은 코드(택배사 코드 등)는 재료에 그대로 남는다.
+- 고객은 코드의 뜻을 모른다. 빠진 사실은 다시 물을 수 있지만 코드는 읽어도 알 수 없다.
+- 큰 모델이 통과한다는 이유로 프롬프트를 늘리지 않는다는 원칙은 판단 연산에 대한 것이다. 이 규칙은 작성 지시문에만 넣는다. 판단 연산은 지시문을 그대로 두고 입력의 코드 자리에 이름을 더한다.
+- 기각: 이름이 없는 코드를 재료에서 빼는 안. 어느 값이 코드인지 코드로 가릴 수 없다.

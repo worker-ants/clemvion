@@ -74,6 +74,10 @@ export type SopTraceTurnInput =
       actionId: string;
       version: number;
       decision: 'confirm' | 'cancel' | 'modify';
+      /**
+       * 고객이 카드에서 고친 값. 키는 카드 값의 `name`(action 입력 이름)이다.
+       * 선택형 값은 값이나 값 이름을 받는다. 근거: `CLE-SOP-TURN-HITL` 「카드 응답」.
+       */
       changes?: Record<string, unknown>;
     }
   | { kind: 'choice'; caseId: string; procedureId: string };

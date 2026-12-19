@@ -20,6 +20,7 @@ import type {
   SopLlmFocus,
 } from '../runner/sop-runner.ports';
 import type { SopHistoryEntry } from '../runner/sop-runner.types';
+import { nameOfValue, type SopNamedValueType } from '../runner/sop-value-names';
 import { SOP_NONE_OPTION } from './sop-llm.output';
 
 export interface SopPrompt {
@@ -142,10 +143,16 @@ export function sopExtractPrompt(): SopPrompt {
   return EXTRACT_PROMPT;
 }
 
+/** 선택지 하나. 값 이름이 있으면 `값 = 이름` 으로 적는다. */
+function enumOption(type: SopNamedValueType, value: string): string {
+  const name = nameOfValue(type, value);
+  return name === value ? value : `${value} = ${String(name)}`;
+}
+
 export function sopExtractInput(request: SopExtractRequest): string {
   const fields = request.fields.map((field) => {
     const values = field.type.values?.length
-      ? ` (one of: ${field.type.values.join(', ')})`
+      ? ` (one of: ${field.type.values.map((value) => enumOption(field.type, value)).join(', ')})`
       : '';
     const description = field.description ? ` — ${field.description}` : '';
     return `- ${field.name}: ${field.type.kind}${values}${description}`;
@@ -224,15 +231,19 @@ const COMPOSE_RULES = [
   '- Do not say an action is done unless the materials say it was carried out. Describe cancelled, handed-over, and waiting requests as they are.',
   '- A value marked as written by the assistant (source "llm-composed") is not something the customer said. Do not present it as the customer\'s words.',
   '- Use guide documents only for general guidance. Take facts about this customer only from tool results.',
+  '- Do not write internal codes, such as a status given only as a letter. Use the name given in the materials. If there is no name, leave the code out.',
   "- Write in the language of the customer's last message. If there is no such message or its language is unclear, write in Korean.",
   '- Output only the text, with no preface.',
 ];
 
-/** 목적마다 지시문 버전. 지시문 본문을 바꾸면 올린다. reply@2: 함께 묻기(NERV `CLE-SOP-TURN-LLM` 「응답 작성」). */
+/**
+ * 목적마다 지시문 버전. 지시문 본문을 바꾸면 올린다. 근거는 NERV `CLE-SOP-TURN-LLM` 「응답 작성」이다.
+ * reply@2: 함께 묻기. reply@3 · card_summary@2 · need_text@2: 내부 코드를 쓰지 않는다.
+ */
 const COMPOSE_VERSION: Record<SopComposePurpose, number> = {
-  reply: 2,
-  card_summary: 1,
-  need_text: 1,
+  reply: 3,
+  card_summary: 2,
+  need_text: 2,
 };
 
 const COMPOSE_PROMPTS = new Map<SopComposePurpose, SopPrompt>();

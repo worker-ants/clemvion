@@ -11,7 +11,7 @@ import {
   remapGraphState,
   remapIndexes,
   remapNodeKey,
-  searchNodes,
+  searchGraphNodes,
   type GraphItemIds,
   type GraphViewState,
 } from "../definition-graph-model";
@@ -276,9 +276,9 @@ describe("고르기 · 중심 · 단계 보기 · 검색", () => {
 
   it("검색은 ID 나 label 일부로 노드를 찾는다", () => {
     const graph = buildDefinitionGraph(sample());
-    expect(searchNodes(graph, "환불").map((node) => node.key)).toEqual(["class:1", "procedure:2"]);
-    expect(searchNodes(graph, "VIP").map((node) => node.key)).toEqual(["instance:0"]);
-    expect(searchNodes(graph, "  ")).toEqual([]);
+    expect(searchGraphNodes(graph, "환불").map((node) => node.key)).toEqual(["class:1", "procedure:2"]);
+    expect(searchGraphNodes(graph, "VIP").map((node) => node.key)).toEqual(["instance:0"]);
+    expect(searchGraphNodes(graph, "  ")).toEqual([]);
   });
 });
 
@@ -316,7 +316,7 @@ const withoutB: GraphItemIds = { ...viewBefore, procedures: ["a", "c"] };
 const withD: GraphItemIds = { ...viewBefore, procedures: ["a", "b", "c", "d"] };
 
 function viewState(overrides: Partial<GraphViewState> = {}): GraphViewState {
-  return { dragged: new Map(), selection: null, view: { mode: "all" }, pendingSelect: null, ...overrides };
+  return { dragged: new Map(), selection: null, view: { mode: "all" }, pendingAdd: null, ...overrides };
 }
 
 describe("remapGraphState", () => {
@@ -356,14 +356,24 @@ describe("remapGraphState", () => {
     expect(next.selection).toBeNull();
   });
 
-  it("「노드 더하기」를 기다리던 키가 있으면 그 노드를 고르고 기다림을 지운다", () => {
+  it("「노드 더하기」로 그 종류의 노드가 생겼으면 그 노드를 고르고 기다림을 지운다", () => {
     const next = remapGraphState(
-      viewState({ selection: { type: "node", key: "procedure:0" }, pendingSelect: "procedure:3" }),
+      viewState({ selection: { type: "node", key: "procedure:0" }, pendingAdd: "procedure" }),
       viewBefore,
       withD,
     );
     expect(next.selection).toEqual({ type: "node", key: "procedure:3" });
-    expect(next.pendingSelect).toBeNull();
+    expect(next.pendingAdd).toBeNull();
+  });
+
+  it("기다리던 종류가 늘지 않았으면 고른 노드를 새 키로 옮기고 기다림을 지운다", () => {
+    const selection = { type: "node", key: "procedure:2" } as const;
+    const other = remapGraphState(viewState({ selection, pendingAdd: "class" }), viewBefore, withD);
+    expect(other.selection).toEqual(selection);
+    expect(other.pendingAdd).toBeNull();
+    const removed = remapGraphState(viewState({ selection, pendingAdd: "procedure" }), viewBefore, withoutB);
+    expect(removed.selection).toEqual({ type: "node", key: "procedure:1" });
+    expect(removed.pendingAdd).toBeNull();
   });
 
   it("중심 보기의 중심을 새 키로 옮기고 깊이는 그대로 둔다", () => {
@@ -391,7 +401,7 @@ describe("remapGraphState", () => {
 
   it("받은 상태는 바꾸지 않는다", () => {
     const dragged = new Map([["procedure:2", { x: 3, y: 3 }]]);
-    const current = viewState({ dragged, selection: { type: "node", key: "procedure:2" }, pendingSelect: null });
+    const current = viewState({ dragged, selection: { type: "node", key: "procedure:2" } });
     remapGraphState(current, viewBefore, withoutB);
     expect([...dragged]).toEqual([["procedure:2", { x: 3, y: 3 }]]);
     expect(current.selection).toEqual({ type: "node", key: "procedure:2" });

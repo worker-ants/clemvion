@@ -116,6 +116,7 @@ export const sopGoldenTurnSchema = z
         case: z.string().nullable().optional(),
         decision: z.enum(['confirm', 'cancel', 'choose']),
         procedureId: z.string().optional(),
+        /** 카드에서 고친 값. 키는 카드 값의 `name`(action 입력 이름)이다. */
         changes: z.record(z.string(), z.unknown()).optional(),
       })
       .refine((d) => d.decision !== 'choose' || d.procedureId !== undefined, {

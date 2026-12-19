@@ -71,6 +71,24 @@ async function renderPage() {
   await screen.findByTestId("check-tab-counts");
 }
 
+/**
+ * 브라우저에서 누를 때처럼 `act` 없이 누르고 클릭이 바로 그린 화면까지만 기다린다. 뒤이은 렌더로 미룬 일은 남아 있다.
+ *
+ * 후보를 만드는 `useNamedOptions` 는 후보가 바뀔 때마다 미룬 렌더를 예약한다. 이 페이지는 `use(params)` 를 부르므로
+ * `fireEvent` 의 기다리지 않는 `act` 가 그 렌더를 큐에 남긴 채 끝나고, 바로 이은 클릭은 늦게 반영된다.
+ */
+async function clickLikeBrowser(name: string) {
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const button = screen.getByRole("button", { name });
+  env.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    button.click();
+    await Promise.resolve();
+  } finally {
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+  }
+}
+
 function card(kind: string, id: string): HTMLElement {
   const element = document.getElementById(`procedure-book-${kind}-${encodeURIComponent(id)}`);
   if (!element) throw new Error(`card ${kind}/${id} not found`);
@@ -435,9 +453,9 @@ describe("절차집 편집 폼", () => {
   it("항목을 더하고 지울 수 있고, 이을 관계가 없으면 간선 추가를 끄고 이유를 알려요", async () => {
     await renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Add procedure" }));
+    await clickLikeBrowser("Add procedure");
     expect(card("procedure", "new-procedure")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Delete new-procedure" }));
+    await clickLikeBrowser("Delete new-procedure");
     expect(document.getElementById("procedure-book-procedure-new-procedure")).toBeNull();
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Ontology" }));

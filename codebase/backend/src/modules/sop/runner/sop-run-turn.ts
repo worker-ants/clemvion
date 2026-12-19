@@ -335,6 +335,7 @@ async function processCase(
   ) {
     rt.caseTurn(item.id).heardMessage = true;
   }
+  if (utterance !== null) rt.caseTurn(item.id).utterance = utterance;
   const entry = await enterCase(rt, item, job, utterance);
   if (entry === 'stop') return;
   await runProcedure(

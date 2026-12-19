@@ -1,5 +1,5 @@
 import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
-import { collectionItems } from "./definition-edit";
+import { collectionItems, type Collection } from "./definition-edit";
 import { edgeTargetId, isRecord } from "./definition-model";
 
 /**
@@ -74,9 +74,25 @@ export interface DefinitionGraph {
 
 export type GraphSelection = { type: "node"; key: string } | { type: "edge"; key: string };
 
-const ITEM_COLLECTION = { class: "classes", instance: "instances", procedure: "procedures" } as const;
+const ITEM_COLLECTION = {
+  class: "classes",
+  instance: "instances",
+  procedure: "procedures",
+} as const satisfies Record<GraphItemKind, Collection>;
 
-export function nodeKey(kind: GraphItemKind, index: number): string {
+/** 노드 종류의 항목이 들어 있는 컬렉션 */
+export function collectionOf<Kind extends GraphItemKind>(kind: Kind): (typeof ITEM_COLLECTION)[Kind] {
+  return ITEM_COLLECTION[kind];
+}
+
+/** 노드가 나타내는 정의 항목. 없는 항목 노드이거나 그 자리에 항목이 없으면 빈 객체다. */
+export function itemOf(definition: Definition, node: GraphNode): Loose {
+  if (node.kind === "missing") return {};
+  const item = collectionItems(definition, collectionOf(node.kind))[node.index];
+  return isRecord(item) ? item : {};
+}
+
+export function graphNodeKey(kind: GraphItemKind, index: number): string {
   return `${kind}:${index}`;
 }
 
@@ -166,7 +182,7 @@ export function buildDefinitionGraph(
   const nodes: GraphNode[] = [];
   for (const { index, item, id } of classes) {
     nodes.push({
-      key: nodeKey("class", index),
+      key: graphNodeKey("class", index),
       kind: "class",
       id,
       index,
@@ -178,7 +194,7 @@ export function buildDefinitionGraph(
   for (const { index, item, id } of instances) {
     const classId = str(item.classId);
     nodes.push({
-      key: nodeKey("instance", index),
+      key: graphNodeKey("instance", index),
       kind: "instance",
       id,
       index,
@@ -191,7 +207,7 @@ export function buildDefinitionGraph(
   for (const { index, item, id } of procedures) {
     const action = isRecord(item.action) ? item.action : undefined;
     nodes.push({
-      key: nodeKey("procedure", index),
+      key: graphNodeKey("procedure", index),
       kind: "procedure",
       id,
       index,
@@ -214,17 +230,17 @@ export function buildDefinitionGraph(
   };
   const procedureNode = (id: string) => {
     const found = procedureById.get(id);
-    return found ? nodeKey("procedure", found.index) : undefined;
+    return found ? graphNodeKey("procedure", found.index) : undefined;
   };
   const classNode = (id: string) => {
     const found = classById.get(id);
-    return found ? nodeKey("class", found.index) : undefined;
+    return found ? graphNodeKey("class", found.index) : undefined;
   };
   const anyNode = (id: string) => {
     const asClass = classNode(id);
     if (asClass) return asClass;
     const instance = instanceById.get(id);
-    return instance ? nodeKey("instance", instance.index) : procedureNode(id);
+    return instance ? graphNodeKey("instance", instance.index) : procedureNode(id);
   };
 
   const edges: GraphEdge[] = [];
@@ -236,7 +252,7 @@ export function buildDefinitionGraph(
       ...base,
       key: `parent:${index}`,
       kind: "parent",
-      source: nodeKey("class", index),
+      source: graphNodeKey("class", index),
       target: resolve(parent, classNode),
       owner: { collection: "classes", index, id, field: "parent" },
       issues: [],
@@ -244,7 +260,7 @@ export function buildDefinitionGraph(
   }
   for (const procedure of procedures) {
     const { index, item, id } = procedure;
-    const source = nodeKey("procedure", index);
+    const source = graphNodeKey("procedure", index);
     const own = strings(item.next);
     own.forEach((target, position) => {
       edges.push({
@@ -448,7 +464,7 @@ export function centerView(graph: DefinitionGraph, center: string, depth: number
 }
 
 /** ID 나 `label` 에 검색어가 든 노드. 대소문자를 가리지 않는다. */
-export function searchNodes(graph: DefinitionGraph, query: string, limit = 20): GraphNode[] {
+export function searchGraphNodes(graph: DefinitionGraph, query: string, limit = 20): GraphNode[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   return graph.nodes
@@ -492,15 +508,22 @@ export function remapNodeKey(key: string, prev: GraphItemIds, next: GraphItemIds
   const parsed = parseNodeKey(key);
   if (!parsed) return null;
   if (parsed.kind === "missing") return key;
-  const collection = ITEM_COLLECTION[parsed.kind];
+  const collection = collectionOf(parsed.kind);
   const index = remapIndexes(prev[collection], next[collection])(parsed.index);
-  return index === null ? null : nodeKey(parsed.kind, index);
+  return index === null ? null : graphNodeKey(parsed.kind, index);
 }
 
 // ── 탭의 화면 상태 ──
 
-/** 전체 보기, 또는 고른 노드에서 간선 `depth` 개 안에 닿는 노드만 그리는 중심 보기. */
-export type GraphViewMode = { mode: "all" } | { mode: "center"; center: string; depth: 1 | 2 | 3 };
+/** 고른 노드에서 간선 `depth` 개 안에 닿는 노드만 그리는 중심 보기 */
+export interface GraphCenterView {
+  mode: "center";
+  /** 중심 노드 키 */
+  center: string;
+  depth: 1 | 2 | 3;
+}
+
+export type GraphViewMode = { mode: "all" } | GraphCenterView;
 
 /**
  * 그래프 탭의 화면 상태. 끌어 옮긴 위치 · 고른 항목 · 보기는 탭을 보는 동안만 두고 정의에 저장하지 않는다.
@@ -510,16 +533,24 @@ export interface GraphViewState {
   dragged: Map<string, { x: number; y: number }>;
   selection: GraphSelection | null;
   view: GraphViewMode;
-  /** 「노드 더하기」로 만든 노드의 키. 정의에 그 노드가 생기면 고른다. */
-  pendingSelect: string | null;
+  /** 「노드 더하기」로 더하는 중인 노드의 종류. 정의에 그 노드가 생기면 고른다. */
+  pendingAdd: GraphItemKind | null;
+}
+
+/** 컬렉션이 늘었으면 맨 뒤에 더한 노드의 키. 늘지 않았으면 `null` 이다. */
+function addedNodeKey(kind: GraphItemKind, before: GraphItemIds, after: GraphItemIds): string | null {
+  const collection = collectionOf(kind);
+  const count = after[collection].length;
+  return count > before[collection].length ? graphNodeKey(kind, count - 1) : null;
 }
 
 /**
  * 항목을 지우거나 더해 노드 키(`<종류>:<위치>`)가 밀렸을 때 화면 상태를 새 키로 옮긴다. 받은 상태는 바꾸지 않는다.
  *
  * - 끌어 옮긴 위치는 새 키로 옮기고 지운 노드의 위치는 버린다.
- * - 「노드 더하기」를 기다리던 키가 있으면 그 노드를 고르고 기다림을 지운다. 없으면 고른 노드를 새 키로 옮긴다.
+ * - 「노드 더하기」로 그 종류의 노드가 생겼으면 그 노드를 고른다. 아니면 고른 노드를 새 키로 옮긴다.
  *   고른 노드를 지웠으면 고르지 않는다. 고른 간선은 키가 노드 키로 되어 있어 풀어 둔다.
+ *   어느 쪽이든 기다림은 지운다.
  * - 중심 보기는 중심 노드를 새 키로 옮긴다. 중심 노드를 지웠으면 전체 보기로 돌린다.
  */
 export function remapGraphState(state: GraphViewState, before: GraphItemIds, after: GraphItemIds): GraphViewState {
@@ -532,8 +563,9 @@ export function remapGraphState(state: GraphViewState, before: GraphItemIds, aft
   }
 
   let selection: GraphSelection | null = null;
-  if (state.pendingSelect) {
-    selection = { type: "node", key: state.pendingSelect };
+  const added = state.pendingAdd ? addedNodeKey(state.pendingAdd, before, after) : null;
+  if (added) {
+    selection = { type: "node", key: added };
   } else if (state.selection?.type === "node") {
     const moved = remap(state.selection.key);
     selection = moved ? { type: "node", key: moved } : null;
@@ -545,5 +577,5 @@ export function remapGraphState(state: GraphViewState, before: GraphItemIds, aft
     view = moved ? { ...view, center: moved } : { mode: "all" };
   }
 
-  return { dragged, selection, view, pendingSelect: null };
+  return { dragged, selection, view, pendingAdd: null };
 }

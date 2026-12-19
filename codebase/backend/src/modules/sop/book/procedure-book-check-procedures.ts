@@ -345,6 +345,53 @@ function checkGuideSearch(
   }
 }
 
+/**
+ * 선택형 값의 이름(`labels`) 검사. 이름이 없는 선택지는 걸지 않는다.
+ * `label-without-value`: 선택지(values)에 없는 값에 이름을 붙였다.
+ * `ambiguous-value-label`: 이름이 다른 선택지의 값이나 다른 선택지의 이름과 같다.
+ * 런타임의 `enumValueOf` 가 이름을 값으로 되돌릴 때 값이 하나로 정해지게 하려는 검사다.
+ */
+function checkValueLabels(
+  ctx: DefinitionCheckContext,
+  at: CheckTarget,
+  name: string,
+  need: ProcedureBookNeed,
+): void {
+  const labels = Object.entries(need.type.labels ?? {});
+  const values = need.type.values ?? [];
+  const path = formatDefinitionPath(['needs', name, 'type', 'labels']);
+  const unknown = labels.filter(([value]) => !values.includes(value));
+  if (unknown.length > 0) {
+    ctx.issues.error(
+      'label-without-value',
+      at,
+      `선택지(values)에 없는 값에 이름을 붙였습니다 (needs.${name}: ${unknown.map(([value]) => value).join(', ')})`,
+      path,
+    );
+  }
+  // 이름 → 그 이름을 붙인 값 목록.
+  const valuesByLabel = new Map<string, string[]>();
+  for (const [value, label] of labels) {
+    valuesByLabel.set(label, [...(valuesByLabel.get(label) ?? []), value]);
+  }
+  const sameAsOtherValue = (value: string, label: string): boolean =>
+    values.some((other) => other !== value && other === label);
+  const sameAsOtherLabel = (value: string, label: string): boolean =>
+    (valuesByLabel.get(label) ?? []).some((other) => other !== value);
+  const ambiguous = labels.filter(
+    ([value, label]) =>
+      sameAsOtherValue(value, label) || sameAsOtherLabel(value, label),
+  );
+  if (ambiguous.length > 0) {
+    ctx.issues.error(
+      'ambiguous-value-label',
+      at,
+      `이름이 다른 선택지의 값이나 이름과 같습니다 (needs.${name}: ${ambiguous.map(([value, label]) => `${value}=${label}`).join(', ')})`,
+      path,
+    );
+  }
+}
+
 /** 필요한 값 하나에 걸리는 검사. 그 값을 적은 절차에서 한 번만 본다. */
 function checkOwnNeed(
   ctx: DefinitionCheckContext,
@@ -363,6 +410,7 @@ function checkOwnNeed(
       needPath('type'),
     );
   }
+  if (need.type.kind === 'enum') checkValueLabels(ctx, at, name, need);
   if (need.grounding === 'strict') {
     const generated = need.acquire.filter(
       (step) => step === 'classify' || step === 'compose',
