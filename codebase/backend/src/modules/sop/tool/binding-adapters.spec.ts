@@ -4,7 +4,11 @@ import type {
   BindingOperationLookup,
 } from '../book/procedure-book-binding-operations';
 import { createBindingResolver } from './binding-adapters';
-import type { ValueExpressionContext } from './value-expression';
+import { SopHttpPlaceholderError } from './http-binding';
+import {
+  SopBindingInvalidError,
+  type ValueExpressionContext,
+} from './value-expression';
 
 const READ: BindingOperationInfo = {
   fields: { order_id: { type: 'string', location: 'path' } },
@@ -91,6 +95,22 @@ describe('createBindingResolver', () => {
       expect(resolved(post).readBody('<html>')).toEqual({ ok: false });
     });
 
+    it('throws a placeholder error when the placeholder value is absent', () => {
+      // 값이 없는 선택 입력이면 경로를 만들 수 없다. 실행기는 이 오류를 invalid_input 으로 바꾼다.
+      const absent: ValueExpressionContext = { ...ctx, input: {} };
+      const build = () =>
+        resolved(post).buildTarget(absent, { write: true, actionKey });
+      expect(build).toThrow(SopHttpPlaceholderError);
+      expect(build).toThrow(expect.objectContaining({ placeholder: 'id' }));
+    });
+
+    it('throws a binding error when the path placeholder has no param', () => {
+      const noParam = { ...post, params: {} } as ProcedureBookBinding;
+      expect(() =>
+        resolved(noParam).buildTarget(ctx, { write: false }),
+      ).toThrow(SopBindingInvalidError);
+    });
+
     it('reads no body from a HEAD response', () => {
       const head = { ...post, method: 'HEAD' } as ProcedureBookBinding;
       expect(resolved(head).readBody('<html>')).toEqual({ ok: true, body: {} });
@@ -131,6 +151,48 @@ describe('createBindingResolver', () => {
       expect(readBody(null)).toEqual({ ok: true, body: {} });
     });
 
+    it('throws a binding error for an input field the metadata does not define', () => {
+      const binding: ProcedureBookBinding = {
+        service,
+        operation: `${service}_read`,
+        params: { no_such_field: '$input.orderId' },
+      };
+      expect(() =>
+        resolved(binding).buildTarget(ctx, { write: false }),
+      ).toThrow(SopBindingInvalidError);
+    });
+
+    it('throws a binding error when a structured value is written for a single-value input', () => {
+      const binding: ProcedureBookBinding = {
+        service,
+        operation: `${service}_read`,
+        params: { order_id: ['$input.orderId'] },
+      };
+      expect(() =>
+        resolved(binding).buildTarget(ctx, { write: false }),
+      ).toThrow(SopBindingInvalidError);
+    });
+
+    it('throws a binding error when a single expression is written for an array input', () => {
+      const arrayResolve = createBindingResolver({
+        describe: () => ({
+          ...READ,
+          fields: { order_ids: { type: 'array', location: 'body' } },
+          requiredFields: [],
+        }),
+      });
+      const binding: ProcedureBookBinding = {
+        service,
+        operation: `${service}_read`,
+        params: { order_ids: '$input.orderId' },
+      };
+      const found = arrayResolve(binding);
+      if (found === null) throw new Error('binding did not resolve');
+      expect(() => found.buildTarget(ctx, { write: false })).toThrow(
+        SopBindingInvalidError,
+      );
+    });
+
     it('returns null for an operation the metadata does not know', () => {
       expect(resolve(operationBinding(service, 'no_such'))).toBeNull();
     });
@@ -139,6 +201,11 @@ describe('createBindingResolver', () => {
   it('checks the scope and turns off the 429 resend for Cafe24 only', () => {
     expect(resolved(operationBinding('cafe24', 'cafe24_write'))).toMatchObject({
       scopeOperation: 'cafe24_write',
+      mainWriteContext: { rateLimitRetry: 'off' },
+    });
+    // 읽기 operation 도 권한 범위는 operation 이름으로 보고 주 호출 문맥은 어댑터 값 그대로다.
+    expect(resolved(operationBinding('cafe24', 'cafe24_read'))).toMatchObject({
+      scopeOperation: 'cafe24_read',
       mainWriteContext: { rateLimitRetry: 'off' },
     });
     const makeshop = resolved(operationBinding('makeshop', 'makeshop_write'));
