@@ -212,8 +212,9 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
   };
 
   // 새 노드의 키는 여기서 정하지 않는다. 정의에 노드가 생긴 렌더에서 `remapGraphState` 가 찾아 고른다.
+  // 클래스가 없어 인스턴스를 더하지 못하면 정의가 그대로다. 그때 기다림을 걸어 두면 나중에 폼에서 더한 인스턴스가 골라진다.
   const add = (kind: GraphItemKind) => {
-    if (!actions) return;
+    if (!actions || addGraphNode(definition, kind) === definition) return;
     setPendingAdd(kind);
     actions.update((current) => addGraphNode(current, kind));
   };

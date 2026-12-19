@@ -101,7 +101,20 @@ vi.mock("@xyflow/react", () => ({
   useStore: (selector: (state: { transform: number[] }) => unknown) => selector({ transform: [0, 0, 1] }),
 }));
 
+// 툴바는 실제 것을 그린다. 메뉴가 막아 화면에서 누르기 어려운 호출을 확인하려고 받은 값만 남긴다.
+let toolbarProps: DefinitionGraphToolbarProps | null = null;
+vi.mock("../definition-graph-toolbar", async (importActual) => {
+  const { DefinitionGraphToolbar } = await importActual<typeof import("../definition-graph-toolbar")>();
+  return {
+    DefinitionGraphToolbar: (props: DefinitionGraphToolbarProps) => {
+      toolbarProps = props;
+      return <DefinitionGraphToolbar {...props} />;
+    },
+  };
+});
+
 import { DefinitionGraphTab } from "../definition-graph-tab";
+import type { DefinitionGraphToolbarProps } from "../definition-graph-toolbar";
 import { useDefinitionEditor } from "../use-definition-editor";
 
 const definition: ProcedureBookDefinition = {
@@ -128,6 +141,7 @@ const definition: ProcedureBookDefinition = {
 const book = makeBook({ draft: { revision: 7, definition } });
 const onSaved = vi.fn();
 let current: ProcedureBookDefinition = definition;
+let editorActions: ReturnType<typeof useDefinitionEditor>["actions"] | null = null;
 
 function Harness({
   editable = true,
@@ -147,7 +161,8 @@ function Harness({
   const shown = editor.definition ?? initial;
   useEffect(() => {
     current = shown;
-  }, [shown]);
+    editorActions = editor.actions;
+  }, [shown, editor.actions]);
   return (
     <DefinitionGraphTab
       definition={shown}
@@ -436,6 +451,20 @@ describe("그래프 탭 — 노드 더하기(REQ-SOPBOOK-046)", () => {
     await user.click(screen.getByRole("button", { name: "노드 더하기" }));
     const item = await screen.findByRole("menuitem", { name: /인스턴스/ });
     expect(item.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("인스턴스를 더하지 못했으면 나중에 폼에서 더한 인스턴스를 고르지 않는다", () => {
+    renderTab({ initial: { formatVersion: 1, procedures: [{ id: "only" }] } });
+    act(() => toolbarProps!.onAdd!("instance"));
+    expect(flowProps!.nodes.map((n) => n.id)).toEqual(["procedure:0"]);
+    act(() =>
+      editorActions!.update((now) => ({
+        ...now,
+        ontology: { classes: [{ id: "order" }], instances: [{ id: "vip", classId: "order" }] },
+      })),
+    );
+    expect(flowProps!.nodes.map((n) => n.id)).toContain("instance:0");
+    expect(flowProps!.nodes.filter((n) => n.selected)).toEqual([]);
   });
 });
 
