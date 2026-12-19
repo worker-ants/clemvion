@@ -10,11 +10,11 @@ parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
 content_hash: "31b3092eee8364c3e41509b959a88d01bb09019bb32e41489a7e9f90aa52d37d"
-read_as: "task_basis"
-task: "CLE-T-N7Y6YN"
+read_as: "approved"
+task: null
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "9940b6b9174841fb9dd29811406adb62e075e23b6cfdf94c1395313b11138b8a"
-etag: "sha256-4da31b648d62fccd90b4a3c04d88ecc98e922f13e9a514514c48595ad769778b"
+mirror_sha256: "91a6ce12b85b6e40bb2f3289c62dc2ed3fb65588a68d58c2833fbdf9e368ac4e"
+etag: "sha256-6e534eaaeed396b23106e8c60d2823452ee4224bddc19431be029551ae9a3e4a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 

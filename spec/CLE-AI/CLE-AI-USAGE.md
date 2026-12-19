@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "635ff0f5eb371f28159550dc5f1b3524b2f2b4d7082200de2496d5e440056d9d"
+content_hash: "5e7def14548c3bff4f1067e847df54a9532e22c0c02e4edad91c6e02aa9aa00a"
 read_as: "approved"
 task: null
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "13654d5032ba79797cf2ad14a569caf3033846becd552f711e17aa07edf6c65d"
-etag: "sha256-aba02ac746b9c0bd22cb1468fbe0f69d3827922a6ad79454b3dc31403d27727f"
+mirror_sha256: "167f1acbba07f3c6387fe53dfe948d165dd38c2f78d70b29e7d53589ca03b95d"
+etag: "sha256-5bc2189cf18950d0d4c9a6e2e7c33354cd0822a8903e3cf715cc6aa3c6ed9273"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,10 +60,10 @@ etag: "sha256-aba02ac746b9c0bd22cb1468fbe0f69d3827922a6ad79454b3dc31403d27727f"
 | 종류 | 참조하는 필드 |
 |------|---------------|
 | chat | AI 노드 `config.llmConfigId`(JSONB, FK 없음), SOP 에이전트 노드 `config.replyLlmConfigId`(JSONB, FK 없음), `AssistantSession.llm_config_id`, `llm_usage_log.llm_config_id`, `KnowledgeBase.extraction_llm_config_id`, `KnowledgeBase.rerank_llm_config_id` |
-| embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
+| embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(FK 없음, 승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조). 설정을 지우거나 바꿀 때의 영향은 [모델 설정](CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)) |
 | rerank | `KnowledgeBase.rerank_config_id` |
 
-Chat 행은 UUID 를 유지했으므로 노드 `config.llmConfigId`·어시스턴트·사용량·그래프 추출·LLM 그레이딩의 참조는 합침 뒤에도 바뀌지 않았다. 지식 저장소 컬럼의 정의는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 에서 정한다.
+지식 저장소 컬럼의 정의는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 에서 정한다.
 
 ### 인덱스와 제약
 
@@ -200,7 +200,7 @@ Chat 계열(사용량 적재):
 | RAG 검색 query 임베딩(`knowledge-base/search/rag-search.service.ts`, 두 곳) | `query` | 그 지식 저장소(그룹)가 청크 임베딩에 쓴 설정. 차원 불일치를 막는다 |
 | 에이전트 메모리 저장·회수(`agent-memory/agent-memory.service.ts`) | 저장 `document` / 회수 `query` | 정의가 갈린다. [에이전트 메모리 §미결 사항](CLE-AI-MEMORY.md#미결-사항) 참조 |
 | 절차집 승인의 개념 · 진입 절차 · 안내 문서 임베딩 | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
-| SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)) |
+| SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)) |
 | SOP 도구 실행기의 안내 문서 검색어 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
 
 ### 사용량 귀속 현황
