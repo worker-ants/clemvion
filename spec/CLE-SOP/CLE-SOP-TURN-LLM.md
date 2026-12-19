@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "705e313a6e3fc124b93bddaaa4312ed939f6fcc5899a7203fe97dad762951576"
+content_hash: "b753304b7d34b967d5456f6924c174bcf0fc46d2bd3529980cbe6d2fa3982754"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "ff248a6bcd071b37f4d85843e5f4495dcea9158b97c5cd33159cb57cde5d54b8"
-etag: "sha256-55512d451c27cd254b0e107ef4df2d2824cff75292a698c5d3b8f15e9097a8a1"
+mirror_sha256: "45a634cfda68a9921fd0c524b8406e5d38e6b3a8d218d3ad7315393076c32d70"
+etag: "sha256-129a0d72470293bcfda51ac1e4e9c1c6e16d9f4b2d0e0d62c2201bc463c3eb28"
 ---
 ## 개요
 
@@ -141,12 +141,12 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 | --- | --- | --- |
 | 기록한 설정이 남아 있고 그 설정의 모델이 버전에 기록한 모델과 같으며 돌아온 벡터의 길이가 저장된 벡터와 같다 | 추린다 | 찾는다 |
 | 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_mismatch` | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
-| 모델 ID 는 같은데 돌아온 벡터의 길이가 저장된 벡터와 다르다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_mismatch`(미구현) | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
+| 모델 ID 는 같은데 돌아온 벡터의 길이가 저장된 벡터와 다르다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_mismatch` | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
 | 임베딩 호출이 실패했거나 시한을 넘겼다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_failed` | 결과 없이 작성한다. `unavailable`(`SOP_TOOL_SEARCH_UNAVAILABLE` · `SOP_TOOL_TIMEOUT`) |
 
 - runner 쪽 정본은 [후보 절차 검색](CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)과 [절차 선택](CLE-SOP-TURN-CASE.md#절차-선택-3단계)이다. 실행기 쪽 정본은 [안내 문서 임베딩](CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)이다.
 - 워크스페이스 기본 임베딩 설정을 바꿔도 기록한 설정이 남아 있는 버전은 그대로 벡터를 쓴다. 기본 설정과의 비교는 절차집 화면의 「다시 승인 필요」 표시에만 쓴다([실행이 읽는 버전](CLE-SOP-BOOK.md#실행이-읽는-버전)).
-- 길이는 모델이 실제로 돌려준 벡터로 잰다. 모델 설정의 차원 값은 호출에 보내지 않으므로 보지 않는다. 지금 구현의 후보 추리기는 길이를 견주지 않고 짧은 쪽 길이까지만 비교한다.
+- 길이는 모델이 실제로 돌려준 벡터로 잰다. 모델 설정의 차원 값은 호출에 보내지 않으므로 보지 않는다.
 - 프로바이더나 Base URL 이 바뀌어 길이가 같은 다른 모델이 답하면 두 곳 모두 알아채지 못한다. 그래서 모델 설정 화면이 저장하기 전에 알린다([SOP 절차집이 쓰는 설정](../CLE-AI/CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)).
 - 후보 추리기는 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT`(기본 20)보다 많을 때만 임베딩을 부른다. 한도 이하면 위 표와 상관없이 후보가 그대로다.
 - 두 곳은 같은 기준을 쓰므로 설정 때문에 결과가 갈리지 않는다. 임베딩 호출은 두 곳이 따로 부르므로 한쪽만 실패할 수 있다. 두 곳 모두 턴을 실패로 끝내지 않고 처리를 넘기지 않는다.
@@ -216,6 +216,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue`(응답 작성 재료와 작성 단계 재료에 싣는 요청 건 값. 내부용 값은 빼고 목록에서 고른 값이면 고른 행) · `llmActionParams`(카드 요약 · 의도 판정 입력의 보류 action 값)
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` 후보 추리기의 `embedding_mismatch` · `embedding_failed`
+- `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `hasComparableVectors`(후보 추리기의 벡터 길이 비교)
 
 안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있다.
 

@@ -2,19 +2,19 @@
 id: "CLE-AI-MODELS"
 title: "모델 설정"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038", "REQ-MODELS-039"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "31b3092eee8364c3e41509b959a88d01bb09019bb32e41489a7e9f90aa52d37d"
+content_hash: "9f1894de8150144558f07fe5105c7277968eda69ddb8a7c10b410558391010b6"
 read_as: "approved"
 task: null
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "91a6ce12b85b6e40bb2f3289c62dc2ed3fb65588a68d58c2833fbdf9e368ac4e"
-etag: "sha256-6e534eaaeed396b23106e8c60d2823452ee4224bddc19431be029551ae9a3e4a"
+mirror_sha256: "f58f618b597dcce6d42228e02ed9335b75660fe17db7673c3709f8e1c93830a0"
+etag: "sha256-a36d908114aea2fffa20f154086bf673b120862d378789ef9eddf80d3d6e411f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -67,13 +67,13 @@ etag: "sha256-6e534eaaeed396b23106e8c60d2823452ee4224bddc19431be029551ae9a3e4a"
 - REQ-MODELS-030 IF 리랭킹을 켠 지식 저장소가 리랭커를 지정하지 않았으면 THE SYSTEM SHALL 워크스페이스 기본 리랭커를 쓴다.
 - REQ-MODELS-031 IF 워크스페이스 기본 리랭커도 없으면 THE SYSTEM SHALL 그 지식 저장소 검색을 리랭킹 사용 안 함(`off`)으로 강등한다.
 - REQ-MODELS-032 IF 자가호스팅 예외(`local`·`tei`) 밖 프로바이더의 Base URL 이 사설망·loopback 주소이면 THE SYSTEM SHALL 400 `MODEL_CONFIG_INVALID` 로 거부한다.
-- REQ-MODELS-033 WHEN 뷰어 이상이 모델 설정 목록·상세·`:id/models` 를 조회하면 THE SYSTEM SHALL 조회를 허용한다.
+- REQ-MODELS-033 WHEN 뷰어 이상이 모델 설정 목록·상세·`:id/models`·`:id/usages` 를 조회하면 THE SYSTEM SHALL 조회를 허용한다.
 - REQ-MODELS-034 IF 편집자 미만이 모델 설정 추가·수정·삭제·기본 지정을 호출하면 THE SYSTEM SHALL 403 으로 거부한다.
 - REQ-MODELS-035 IF 편집자 미만이 `POST :id/test` 또는 `POST preview-models` 를 호출하면 THE SYSTEM SHALL 403 으로 거부한다.
 - REQ-MODELS-036 IF `GET :id/models` 의 `type` 쿼리가 `chat`·`embedding` 밖의 값이면 THE SYSTEM SHALL 400 Bad Request 로 거부한다.
 - REQ-MODELS-037 WHEN 프로바이더가 돌려준 모델 수가 500 을 넘으면 THE SYSTEM SHALL 앞 500개만 응답한다.
 - REQ-MODELS-038 IF 이미 벡터를 적재한 지식 저장소가 참조하는 Embedding 모델 설정의 차원을 바꾸려 하면 THE SYSTEM SHALL 차원 변경을 막는다. (미구현)
-- REQ-MODELS-039 IF 사용자가 SOP 절차집의 최신 승인 버전이 쓰는 Embedding 모델 설정을 지우거나 그 프로바이더 · Base URL · 기본 모델을 바꿔 저장하려 하면 THE SYSTEM SHALL 영향받는 절차집과 복구 방법을 확인 창에 보이고 사용자가 확인하면 그대로 진행한다. (미구현)
+- REQ-MODELS-039 IF 사용자가 SOP 절차집의 최신 승인 버전이 쓰는 Embedding 모델 설정을 지우거나 그 프로바이더 · Base URL · 기본 모델을 바꿔 저장하려 하면 THE SYSTEM SHALL 영향받는 절차집과 복구 방법을 확인 창에 보이고 사용자가 확인하면 그대로 진행한다.
 
 ## 화면 구조
 
@@ -164,7 +164,7 @@ SOP 절차집을 승인하면 그때의 기본 임베딩 설정으로 벡터를 
 
 - 저장된 벡터를 쓰지 못하면 후보 절차를 추리지 못하고 안내 문서도 찾지 못한다([임베딩을 쓸 수 없을 때](../CLE-SOP/CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)). 벡터 길이는 설정의 차원 값이 아니라 모델이 실제로 돌려준 벡터로 잰다.
 - 프로바이더나 Base URL 을 바꾼 설정이 지금도 기본이면 같은 초안을 다시 승인해도 벡터를 다시 계산하지 않는다. 설정 ID 와 모델 ID 가 같으면 기존 승인 버전을 돌려주기 때문이다([승인](../CLE-SOP/CLE-SOP-BOOK.md#승인)).
-- **확인 창**: 최신 승인 버전이 이 설정을 가리키는 절차집이 있으면 삭제하기 전과 프로바이더 · Base URL · 기본 모델을 바꿔 저장하기 전에 확인 창을 띄운다. 절차집 이름과 위 표의 복구 방법을 보이고 확인하면 진행한다. 절차집 목록을 받지 못하면 그 사실을 알리고 확인하면 진행한다. (미구현)
+- **확인 창**: 최신 승인 버전이 이 설정을 가리키는 절차집이 있으면 삭제하기 전과 프로바이더 · Base URL · 기본 모델을 바꿔 저장하기 전에 확인 창을 띄운다. 절차집 이름과 위 표의 복구 방법을 보이고 확인하면 진행한다. 절차집 목록을 받지 못하면 그 사실을 알리고 확인하면 진행한다.
 - 서버는 쓰는 절차집이 있다는 이유로 `PATCH` · `DELETE` 를 거절하지 않는다([Rationale](#sop-절차집이-쓰는-설정의-삭제와-변경은-알리고-허용한다)).
 
 ## Rerank 탭
@@ -212,12 +212,12 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 | POST | `/api/model-configs/:id/test` | 연결 테스트(Chat·Embedding 만, Rerank 없음). 응답 `data`: 성공은 Chat `{ success }` · Embedding `{ success, dimension? }`, 실패는 `{ success: false, message }`(HTTP 200 결과 객체). 설정은 종류와 상관없이 찾는다(`ModelConfigService.findEntity`) | 편집자 |
 | POST | `/api/model-configs/preview-models` | 저장 전 폼 자격 증명으로 모델 목록 미리보기(Chat·Embedding). 본문 `{ provider, apiKey, baseUrl? }`. 결과 수 상한 500 | 편집자 |
 | GET | `/api/model-configs/:id/models` | 사용 가능한 모델 목록(Chat·Embedding). 쿼리 `?type=chat\|embedding`(선택)으로 거른다. 허용 값 밖의 `type` 은 400 Bad Request(컨트롤러 `ParseEnumPipe`). 결과 수 상한 500 | 뷰어 |
-| GET | `/api/model-configs/:id/usages` | 최신 승인 버전이 이 설정을 가리키는 SOP 절차집 목록. 응답 `data`: `{ items: [{ procedureBookId, procedureBookName, version }] }`. 쓰는 절차집이 없으면 빈 목록, 설정이 없으면 404 `MODEL_CONFIG_NOT_FOUND` 다. 확인 창에 이름을 모두 보이므로 페이지를 나누지 않는다. (미구현) | 뷰어 |
+| GET | `/api/model-configs/:id/usages` | 최신 승인 버전이 이 설정을 가리키는 SOP 절차집 목록. 응답 `data`: `{ items: [{ procedureBookId, procedureBookName, version }] }`. 쓰는 절차집이 없으면 빈 목록, 설정이 없으면 404 `MODEL_CONFIG_NOT_FOUND` 다. 확인 창에 이름을 모두 보이므로 페이지를 나누지 않는다 | 뷰어 |
 | DELETE | `/api/model-configs/:id` | 삭제 | 편집자 |
 
 - 미리보기·연결 테스트·`:id/models` 세 probe 는 공통 컨트롤러 상수 `PROVIDER_PROBE_THROTTLE` 로 rate limit 을 건다. 수치와 정책은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 에서 정한다.
 - 미리보기의 동작(임시 클라이언트, 캐시 없음, 30초 타임아웃, 결과 수 상한 500 의 절단 규칙, API 키 로깅 금지)과 에러 코드(`LLM_CREDENTIALS_REQUIRED`, `LLM_MODEL_LIST_FAILED`, `MODEL_CONFIG_INVALID`)는 [LLM 클라이언트](CLE-AI-LLM.md) 에서 정한다.
-- 모든 Chat·Embedding·Rerank 설정은 `/api/model-configs` 한 표면으로만 다룬다.
+- 모든 Chat·Embedding·Rerank 설정은 `/api/model-configs` 한 표면으로만 다룬다. 옛 `/api/llm-configs` 경로는 없다.
 
 ## 미결 사항
 
@@ -226,10 +226,10 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 ## 구현 위치
 
 - `codebase/frontend/src/app/(main)/w/[slug]/models/page.tsx`
-- `codebase/frontend/src/components/models/model-config-manager.tsx`
-- `codebase/frontend/src/components/models/model-config-form-dialog.tsx`
+- `codebase/frontend/src/components/models/**`
 - `codebase/frontend/src/lib/api/model-configs.ts`
 - `codebase/backend/src/modules/model-config/**`
+- `codebase/backend/src/modules/sop/procedure-books/model-config-usages.*` `:id/usages`(절차집 모듈이 모델 설정 모듈을 쓰므로 여기에 둔다)
 - `codebase/backend/src/modules/llm/llm-preview.service.ts`
 - `codebase/backend/src/modules/llm/llm-model-config.controller.ts`
 
