@@ -465,6 +465,7 @@ export const editor = {
       alreadyStarted: "이미 시작된 요청",
       outputMismatch: "응답 형식 불일치",
     },
+    sourceCode: "원인",
     aiMade: "AI 가 만든 값",
     event: {
       version: "승인 버전 바뀜",

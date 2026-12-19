@@ -352,6 +352,7 @@ export class SopLlmAdapter implements SopLlmPort {
           failure.kind,
           providerErrorMessage(failure),
           meta.build(),
+          failure.kind === 'rate_limit' ? failure.retryAfterMs : null,
         );
       }
       retries.set(failure.kind, used + 1);

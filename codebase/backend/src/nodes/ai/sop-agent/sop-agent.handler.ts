@@ -496,7 +496,10 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     result: SopTurnResult,
     turn: SopFailedTurn,
   ): SopNodeError {
-    const err = sopLlmTurnError(result.error?.kind ?? 'unavailable');
+    const err = sopLlmTurnError(
+      result.error?.kind ?? 'unavailable',
+      result.error?.retryAfterMs,
+    );
     const reply = result.reply.text;
     const next = advanceSession(
       turn.session,

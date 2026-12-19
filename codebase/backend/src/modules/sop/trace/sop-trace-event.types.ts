@@ -206,6 +206,8 @@ export interface SopTraceToolCallData {
   ok: boolean;
   errorClass?: string;
   code?: string;
+  /** 실패 분류의 근거가 된 실행 층 코드(`HTTP_4XX` 등). 실행기가 주지 않은 실패에는 없다 */
+  sourceCode?: string;
   attempt: number;
   durationMs: number;
   dryRun: boolean;

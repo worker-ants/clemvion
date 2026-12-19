@@ -468,6 +468,7 @@ export const editor: Dict["editor"] = {
       alreadyStarted: "Already started",
       outputMismatch: "Output mismatch",
     },
+    sourceCode: "Cause",
     aiMade: "AI-made value",
     event: {
       version: "Version changed",

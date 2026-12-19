@@ -1439,6 +1439,7 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
     runtime: jest.Mocked<SopNodeRuntimePort>,
     kind: 'rate_limit' | 'auth' | 'timeout' | 'empty_reply',
     before: SopRunnerState,
+    retryAfterMs?: number,
   ): void {
     runtime.runTurn.mockImplementation(async (req: SopNodeTurnRequest) => {
       req.onCallRecord?.({
@@ -1468,7 +1469,10 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
       return turnResult({
         state: before,
         outcome: 'error',
-        error: { kind },
+        error: {
+          kind,
+          ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+        },
         reply: {
           text: SOP_PROVIDER_ERROR_TEXT[kind],
           cards: [],
@@ -1700,6 +1704,37 @@ describe('SopAgentHandler 재개 턴 에러 (CLE-EXEC-STATE-TURNFAIL)', () => {
       ).toEqual({ llmErrorClass: kind, retryable: false });
     },
   );
+
+  it('제공자가 대기 시간을 알린 rate_limit 턴은 retryAfterSec 을 에러와 출력에 싣는다', async () => {
+    const { runtime, handler, state } = await afterOneTurn();
+    failWithLlmError(
+      runtime,
+      'rate_limit',
+      readSopCheckpoint(state)!.state,
+      29_500,
+    );
+
+    const { err, turn } = await turnErrorOf(
+      handler.processMultiTurnMessage('환불도 해 주세요', state, {
+        source: 'ai_message',
+      }),
+    );
+
+    expect(err.details).toEqual({
+      llmErrorClass: 'rate_limit',
+      retryAfterSec: 30,
+    });
+    expect((turn.output.output as Record<string, unknown>).error).toEqual({
+      code: 'LLM_RATE_LIMIT',
+      message: 'SOP turn failed: LLM call failed (rate_limit).',
+      details: {
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+        retryable: true,
+      },
+    });
+    expect(turn.output._retryState).toBeDefined();
+  });
 
   it('LLM 에러 턴은 고객 입력과 고정 안내를 대화 스레드에 쌓는다', async () => {
     const threadService = {

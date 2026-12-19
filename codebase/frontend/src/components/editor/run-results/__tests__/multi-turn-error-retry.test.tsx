@@ -261,6 +261,21 @@ describe("에러 줄 상세의 재시도 대기 문구 (CLE-EXEC-PREVIEW-RENDER 
   }
 
   it.each(["ai_agent", "sop_agent"])(
+    "%s: 에러 줄의 [다시 시도] 에 대기 시간을 붙이고 누르면 명령을 보낸다",
+    (nodeType) => {
+      dispatchNodeEnd("failed", nodeType, true, RETRY_AFTER_SEC);
+      renderResultDetail();
+
+      fireEvent.click(screen.getByRole("button", { name: /^다시 시도 · 30초/ }));
+
+      expect(wsClient.emit).toHaveBeenCalledWith("execution.retry_last_turn", {
+        executionId: "exec-1",
+        nodeExecutionId: NODE_EXECUTION_ID,
+      });
+    },
+  );
+
+  it.each(["ai_agent", "sop_agent"])(
     "%s 실시간 항목: 상세에 재시도 대기 문구가 보인다",
     (nodeType) => {
       dispatchNodeEnd("failed", nodeType, true, RETRY_AFTER_SEC);

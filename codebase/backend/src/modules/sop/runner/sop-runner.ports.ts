@@ -166,16 +166,20 @@ export interface SopLlmPort {
 export class SopLlmProviderError extends Error {
   readonly kind: SopLlmErrorKind;
   readonly meta: SopLlmCallMeta | null;
+  /** `rate_limit` 일 때 제공자가 알린 대기 시간(밀리초). 알리지 않았거나 다른 분류면 null */
+  readonly retryAfterMs: number | null;
 
   constructor(
     kind: SopLlmErrorKind,
     message: string,
     meta: SopLlmCallMeta | null = null,
+    retryAfterMs: number | null = null,
   ) {
     super(message);
     this.name = 'SopLlmProviderError';
     this.kind = kind;
     this.meta = meta;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 

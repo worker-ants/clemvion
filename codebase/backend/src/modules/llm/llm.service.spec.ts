@@ -1350,6 +1350,40 @@ describe('LlmService', () => {
         );
       });
 
+      it('honors Retry-After from a Fetch Headers object (real SDK shape) → 2000ms backoff', async () => {
+        const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+        let callCount = 0;
+        mockClient.chat.mockImplementation(() => {
+          callCount++;
+          if (callCount === 1) {
+            throw makeRateLimitError(
+              new Headers({ 'retry-after': '2' }) as unknown as Record<
+                string,
+                unknown
+              >,
+            );
+          }
+          return makeSuccessResponse();
+        });
+
+        const promise = service.chat(
+          retryConfig,
+          retryParams,
+          undefined,
+          NO_APP_TIMEOUT,
+        );
+        await jest.advanceTimersByTimeAsync(2_000);
+        const result = await promise;
+
+        expect(callCount).toBe(2);
+        expect(result.content).toBe('ok');
+        expect(setTimeoutSpy).toHaveBeenNthCalledWith(
+          1,
+          expect.any(Function),
+          2_000,
+        );
+      });
+
       it('falls back to exponential (1000ms on first retry) when Retry-After absent', async () => {
         const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
         let callCount = 0;

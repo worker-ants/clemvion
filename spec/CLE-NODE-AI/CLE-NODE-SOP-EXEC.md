@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "69ad6f80e7072e6423b11dfe172564e3b34a8be302f04a9a8a36fe80db4ad2c8"
+content_hash: "38054c1d9bd1fb5c5ca684a212a9bf27af591d88b60f96543bff87242d6c20e1"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "1de8592da0dfff57dd38eca194f6bad0d3a8a49cc800638bad83e12d5fd9a99c"
-etag: "sha256-f4ef1ce4c6d8ce0419ca97fcc25a8388fa1913a6f882436714dde35862214088"
+mirror_sha256: "9c6179cb07a045bd203c8e2b970b866810578efbc5d90dccd76e836a8c5d761f"
+etag: "sha256-36e33e69d12d49d4f3026359efd69635b3b31259bf1ffeb627424ab9f7ba236a"
 ---
 ## 개요
 
@@ -151,7 +151,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 | LLM 에러 분류 | 코드 | `retryable` |
 | --- | --- | --- |
-| `rate_limit` | `LLM_RATE_LIMIT` | true. 제공자가 알려 주면 `retryAfterSec` |
+| `rate_limit` | `LLM_RATE_LIMIT` | true. 제공자가 알려 주면 `retryAfterSec`. 싣지 않는 값은 [출력 「에러」](CLE-NODE-SOP-OUTPUT.md#case-에러)에 있다 |
 | `unavailable` | `LLM_CALL_FAILED` | true |
 | `timeout` | `LLM_CALL_FAILED` | true |
 | `empty_reply` | `LLM_RESPONSE_INVALID` | false |

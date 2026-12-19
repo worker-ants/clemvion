@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "0b535916e6b8d50488f29194d8447e6e44e1bae5f6f27594c34eca6a96009d84"
-read_as: "approved_fallback"
-task: "CLE-T-VYFGJ1"
+content_hash: "2f26a1fc60f17517913e8943ea6047fce648528f8f1d7e318dd4c422780b27ad"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b2126d5334a4e44f87f647107d25a7cfd764f83963957ace0b8671240125ba92"
-etag: "sha256-d54ade8c6e30276141fab515669fda86b9695a17a84042f3dc9c3ce0e3b0cb9e"
+mirror_sha256: "1f7c8e706fe55dfc6f15af0fac46ae5bea0d7e91cd7e127e819bfce49471b5d8"
+etag: "sha256-7df5f8f66d8706a27f51a2f38ac50dba93be7b7e5a35b128a8a8ed1fae5bf1a9"
 ---
 ## 개요
 
@@ -222,7 +222,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | 필드 | 내용 |
 | --- | --- |
 | `handoff` | `handoff` 턴의 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과). 다른 턴이면 null. 노드가 `handoff` 포트 출력으로 바꾼다 |
-| `error` | `error` 턴의 제공자 에러 분류 `{ kind }`. 다른 턴이면 null. 노드가 에러 코드로 바꾼다([실행과 확인 카드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드)) |
+| `error` | `error` 턴의 제공자 에러 `{ kind, retryAfterMs? }`. 다른 턴이면 null. `kind` 는 [에러 분류](CLE-SOP-TURN-LLM.md#제공자-에러)다. `retryAfterMs` 는 `rate_limit` 이고 제공자가 대기 시간을 알렸을 때만 있는 밀리초 값이고 runner 는 이 값을 해석하지 않는다. 노드가 에러 코드와 `retryAfterSec` 으로 바꾼다([실행과 확인 카드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드), [SOP 에이전트 노드 출력 「에러」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#case-에러)) |
 | `timings` | 턴 소요 시간. 모양은 [추적 이벤트 필드 「턴 소요 시간」](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)이고 `turn_end` 이벤트에 실린 값과 같다. 노드는 `turnDebug` 항목의 턴 시간으로 쓴다 |
 
 ### 턴 맥락

@@ -479,6 +479,7 @@ export class SopTurnRuntime {
       ok: result.ok,
       errorClass: result.ok ? undefined : result.errorClass,
       code: result.ok ? undefined : result.code,
+      sourceCode: result.ok ? undefined : result.sourceCode,
       attempt: options.attempt ?? 1,
       durationMs: result.durationMs,
       dryRun: result.dryRun,

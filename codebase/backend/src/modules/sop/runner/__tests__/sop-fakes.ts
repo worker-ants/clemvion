@@ -68,6 +68,7 @@ export class FakeLlm implements SopLlmPort {
     op: FakeLlmCall['op'];
     purpose?: string;
     kind: SopLlmErrorKind;
+    retryAfterMs?: number;
   } | null = null;
 
   classify(
@@ -144,6 +145,8 @@ export class FakeLlm implements SopLlmPort {
         new SopLlmProviderError(
           this.failOn.kind,
           'provider said no: secret-detail',
+          null,
+          this.failOn.retryAfterMs ?? null,
         ),
       );
     }

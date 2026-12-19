@@ -8,7 +8,11 @@ import {
   pickSopCheckpointFields,
   readSopCheckpoint,
 } from './sop-agent-checkpoint';
-import { sopErrorRetryable, sopLlmTurnError } from './sop-agent-errors';
+import {
+  sopErrorBlock,
+  sopErrorRetryable,
+  sopLlmTurnError,
+} from './sop-agent-errors';
 
 // 근거: [SOP 노드 「재개 체크포인트」 · 「에러 코드」](CLE-NODE-SOP-EXEC)
 describe('SOP 체크포인트 필드', () => {
@@ -98,6 +102,79 @@ describe('SOP 에러 재시도 가능 여부', () => {
     'SOP_TURN_FAILED',
   ])('%s 는 재시도할 수 없다', (code) => {
     expect(sopErrorRetryable(code, {})).toBe(false);
+  });
+
+  describe('sopErrorBlock 의 retryAfterSec', () => {
+    it('재시도할 수 없는 코드면 details 의 retryAfterSec 을 뺀다', () => {
+      const block = sopErrorBlock('SOP_TURN_FAILED', 'm', {
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+      });
+      expect(block.details).toEqual({
+        llmErrorClass: 'rate_limit',
+        retryable: false,
+      });
+    });
+
+    it('재시도할 수 있으면 retryAfterSec 을 유지한다', () => {
+      const block = sopErrorBlock('LLM_RATE_LIMIT', 'm', {
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+      });
+      expect(block.details).toEqual({
+        llmErrorClass: 'rate_limit',
+        retryAfterSec: 30,
+        retryable: true,
+      });
+    });
+  });
+
+  describe('retryAfterSec', () => {
+    const TTL = 'AI_RETRY_STATE_TTL_MINUTES';
+    const before = process.env[TTL];
+
+    beforeEach(() => {
+      delete process.env[TTL];
+    });
+
+    afterEach(() => {
+      if (before === undefined) delete process.env[TTL];
+      else process.env[TTL] = before;
+    });
+
+    const retryAfterSecOf = (ms: number | undefined) =>
+      sopLlmTurnError('rate_limit', ms).details.retryAfterSec;
+
+    it.each([
+      [1, 1],
+      [1_000, 1],
+      [1_001, 2],
+      [45_000, 45],
+      [3_599_000, 3_599],
+    ])('대기 %s ms 는 초로 올려 %s 로 싣는다', (ms, sec) => {
+      expect(retryAfterSecOf(ms)).toBe(sec);
+    });
+
+    it.each([
+      ['알린 값 없음', undefined],
+      ['0', 0],
+      ['음수', -1],
+      ['무한대', Number.POSITIVE_INFINITY],
+      ['NaN', Number.NaN],
+      ['올림하면 만료 시한', 3_599_001],
+      ['만료 시한과 같음', 3_600_000],
+      ['만료 시한보다 김', 86_400_000],
+    ])('%s 이면 싣지 않는다', (_label, ms) => {
+      expect(sopLlmTurnError('rate_limit', ms).details).toEqual({
+        llmErrorClass: 'rate_limit',
+      });
+    });
+
+    it('만료 시한은 AI_RETRY_STATE_TTL_MINUTES 를 따른다', () => {
+      process.env[TTL] = '2';
+      expect(retryAfterSecOf(119_000)).toBe(119);
+      expect(retryAfterSecOf(120_000)).toBeUndefined();
+    });
   });
 
   it('분류와 코드가 어긋나면 재시도할 수 없다', () => {
