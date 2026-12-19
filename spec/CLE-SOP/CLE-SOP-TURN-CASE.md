@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "946d68309e027f5797014cd7553cdb68d7534aa8e50c546171a23c2b0c5b251f"
-read_as: "approved_fallback"
-task: "CLE-T-CMBNHW"
+content_hash: "1fb3eea0da0b36104d473392e06d9aec7e5b5f9e8b3a2309afdbc37293af0c26"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "90f50854a6572f4e02f980259499d2d67f2703c73226791684425c8b645d5f9f"
-etag: "sha256-b2efc9996f7c29966594f64a45f1c93e19fc5e479bc52524200b5063abc7cd31"
+mirror_sha256: "de7143cf413f4b0e55a581f70406a5b68d48a2dea31febf89c6a696a17a60222"
+etag: "sha256-a0d029384edea183e17af56354b45f6f8512c0609a71b91d45b523246fa44373"
 ---
 ## 개요
 
@@ -140,10 +140,10 @@ stateDiagram-v2
 - 후보는 두 곳에서만 온다. 개념에서 닿는 절차와 지금 절차의 다음 절차다. 그 가운데 진입 절차(`entry: true`)이거나 지금 절차의 다음 절차로 이어진 것만 남긴다. 진입 절차 전부를 후보로 두는 경로는 없다.
 - 개념에서 절차까지는 절차집의 개념 관계(`traversable` 관계)를 따라간다. 따라가는 깊이는 `SOP_RELATION_MAX_HOPS`(기본 2)다.
 - 개념 분류의 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT`(기본 20)보다 많으면 메시지와의 임베딩 유사도로 그 수 이하로 추린 뒤 분류한다. 한도 이하면 추리지 않는다.
-- 개념 임베딩과 진입 절차 임베딩은 절차집을 승인할 때 계산해 승인 버전에 임베딩 설정 ID · 모델과 함께 저장한다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)). runner 는 승인 버전을 캐시에 올릴 때 이 벡터도 함께 올리고 턴마다 DB 를 읽지 않는다.
-- 메시지는 승인 버전에 기록한 임베딩 설정으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과는 견주지 않는다. 기본 설정과의 비교는 절차집 화면의 「다시 승인 필요」 표시에만 쓴다.
-- 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르면 벡터를 쓸 수 없다. 이때나 임베딩 호출이 실패했을 때는 추리지 못하고 「해당 없음」과 같은 길로 되묻는다.
-- 추적에는 추리지 못한 이유를 코드로 남긴다. 설정을 쓸 수 없으면 `embedding_mismatch`, 호출이 실패했거나 시한을 넘겼으면 `embedding_failed` 다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)). 같은 상황에서 안내 문서 검색이 어떻게 되는지는 [LLM 연산 「임베딩을 쓸 수 없을 때」](CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)에 함께 적었다.
+- 개념 임베딩과 진입 절차 임베딩은 절차집을 승인할 때 입력 유형(`inputType`) `document` 로 계산해 승인 버전에 임베딩 설정 ID · 모델과 함께 저장한다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)). runner 는 승인 버전을 캐시에 올릴 때 이 벡터도 함께 올리고 턴마다 DB 를 읽지 않는다.
+- 메시지는 승인 버전에 기록한 임베딩 설정과 입력 유형 `query` 로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과는 견주지 않는다. 기본 설정과의 비교는 절차집 화면의 「다시 승인 필요」 표시에만 쓴다.
+- 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르면 벡터를 쓸 수 없다. 돌아온 벡터의 길이가 저장된 벡터와 달라도 쓸 수 없다(미구현). 이때나 임베딩 호출이 실패했을 때는 추리지 못하고 「해당 없음」과 같은 길로 되묻는다.
+- 추적에는 추리지 못한 이유를 코드로 남긴다. 설정이나 벡터를 쓸 수 없으면 `embedding_mismatch`, 호출이 실패했거나 시한을 넘겼으면 `embedding_failed` 다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)). 같은 상황에서 안내 문서 검색이 어떻게 되는지는 [LLM 연산 「임베딩을 쓸 수 없을 때」](CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)에 함께 적었다.
 - 구조 조건은 코드가 판정한다. 값이 없어 판정할 수 없는 조건은 미확정으로 두고 후보를 빼지 않는다. 미확정은 거짓이 아니다.
 - 조건이 거짓인 후보도 3단계 분류에 함께 보여 준다. 고객이 그것을 원했으면 이유를 말해야 해서다. principal 이 없어 공개가 아닌 도구를 쓸 수 없는 절차도 조건이 거짓인 후보로 다룬다([값 출처와 검증](CLE-SOP-TURN-VALID.md)).
 - 후보마다 출처(개념 · 다음 절차)와 따라간 경로, 걸러진 이유를 추적에 남긴다.
