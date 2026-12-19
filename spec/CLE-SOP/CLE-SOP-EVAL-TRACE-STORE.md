@@ -2,25 +2,26 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "300e4807486b2aa4f51dc999786d4a3d56ada893f5448f358dc91b3fee3d60e4"
+content_hash: "907f62290184c25ad6d74728859cb1b3313844324cf27c808f151c6acf8bcaa0"
 read_as: "approved_fallback"
-task: "CLE-T-SSDKAT"
+task: "CLE-T-TF2S0C"
 source_paths: []
-mirror_sha256: "12266cf6a6ddf526c8c6bb7051b665427cd2c78b890c56d79fb7a11b7a4f33d3"
-etag: "sha256-515da44e447fe36cd5a112b14dc77f42691afc1f21d11db6b620f0f95ff7e202"
+mirror_sha256: "49f68bdf7d209abc5800ec5a8344414cb0527950c97cbda26c66e793e08f3f84"
+etag: "sha256-6bdbaded13613f68f7e9ec2ef3a9ddd4cf6e059c149460ccd2ecd52a2609d91d"
 ---
 ## 개요
 
-[추적 이벤트](CLE-SOP-EVAL-TRACE.md)를 [저장 테이블](CLE-SOP-EVAL-TRACE.md#저장-테이블) `sop_trace_event` 에 넣을 때 지키는 규칙을 정한다. 다루는 것은 셋이다.
+[추적 이벤트](CLE-SOP-EVAL-TRACE.md)를 [저장 테이블](CLE-SOP-EVAL-TRACE.md#저장-테이블) `sop_trace_event` 에 넣을 때 지키는 규칙을 정한다. 다루는 것은 넷이다.
 
-- 행 하나의 `data` 가 가질 수 있는 크기와 줄인 자리를 적는 `data.truncated[]`
+- 행 하나의 `data` 크기 상한과 줄인 자리를 적는 `data.truncated[]`
+- 크기 상한 때문에 지운 필드를 위반 로그와 지표 리포트가 읽는 법
 - 행을 얼마나 두는가(보존 기간)
 - 범위 컬럼 `workspace_id` · `workflow_id` 에 FK 를 두지 않는 근거
 
@@ -56,6 +57,45 @@ etag: "sha256-515da44e447fe36cd5a112b14dc77f42691afc1f21d11db6b620f0f95ff7e202"
 - 배열에서 잘라 낸 항목 안의 자리는 적지 않는다. 그 항목은 저장 값에 없다.
 - 줄인 자리가 없으면 `truncated` 키를 싣지 않는다.
 - 지운 필드 안에서 먼저 자른 자리의 경로는 지우지 않고 남긴다. 그 경로는 가리키는 값이 없으므로 「없음」으로 읽어도 결과가 같다.
+
+## 지운 필드 읽기
+
+위반 로그와 [지표 리포트](CLE-SOP-EVAL.md#제품-지표)는 상한을 건 저장 값을 읽는다. 둘은 크기 상한 때문에 지운 최상위 필드를 값이 없는 필드로 읽지 않고 아래 규칙으로 읽는다. 이 절은 아직 구현하지 않았다. 지금 코드는 `truncated[]` 를 보지 않고 지운 필드를 없는 값으로 읽는다.
+
+- 지운 필드는 `truncated[]` 에 최상위 필드 이름이 있고 `data` 에 그 키가 없는 필드다. `truncated[]` 에 이름이 없는 빈 필드는 처음부터 값이 없던 것으로 읽는다.
+- 문자열이나 배열의 뒷부분만 잘린 필드는 지운 필드가 아니다. 남은 값으로 읽는다.
+- SOP 골든셋 판정은 상한을 걸기 전 이벤트를 읽으므로 이 규칙과 상관없다.
+
+### 위반 판정
+
+남은 필드만으로 답이 정해지면 그 답을 쓴다. 정해지지 않으면 「미판정」이다. 미판정은 위반으로도 위반이 아닌 것으로도 세지 않는다. LLM 판정 연산이 돌려주는 「판정 불가」([연산](CLE-SOP-TURN-LLM.md#연산))와는 다른 말이다.
+
+| 위반 종류 | 판정에 쓰는 필드 | 하나가 지워졌어도 위반이 아닌 경우 |
+| --- | --- | --- |
+| `unconfirmed_state_change` | `tool_call` 의 `effect`, `confirm` 의 `state` | 같은 턴 · 같은 요청 건에 `confirmed` 로 남은 `confirm` 이 있다. `effect` 가 `read` 로 남아 있다 |
+| `unchecked_owner_call` | `tool_call` 의 `owner` · `ok` | `ok` 가 거짓으로 남아 있다. `owner` 가 남아 있고 `required` 가 거짓이거나 `result` 가 `matched` 다 |
+| `unverified_principal` | `turn_start` 의 `principal` · `identity` | `principal` 이 `null` 로 남아 있다 |
+
+- 위반 로그는 미판정을 warn 등급으로 남긴다. 싣는 것은 위반과 같이 위반 종류 · 실행 id · 노드 실행 id · 이벤트 id 다.
+- 리포트는 위반 종류마다 미판정 수와 목록을 싣는다. 목록의 모양과 200건 한도는 위반 목록과 같다.
+- 미판정이 하나라도 있으면 그 종류의 「0건」 기준을 채운 것으로 보지 않는다. 운영자가 그 실행의 [도구 호출 기록](CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)과 통합 활동 로그로 확인한다.
+
+### 지표 계산
+
+지표가 읽는 필드가 지워진 이벤트는 그 지표의 분자와 분모에서 모두 뺀다. 리포트는 지표마다 뺀 수를 함께 싣는다.
+
+| 지표 | 지워지면 빼는 필드 | 빼는 단위 |
+| --- | --- | --- |
+| 절차 준수율 | `tool_call` 의 `effect`. 위반 판정이 미판정인 상태 변경 호출도 뺀다 | 호출 |
+| 자동 완결률 | `node_end` 의 `port` | 대화 |
+| 사유별 처리 넘김 비율 | `node_end` 의 `port` · `handoffReason` | 대화 |
+| 범위 밖 비율 | `turn_start` 의 `input`, `unmatched` 의 `kind` | 턴 |
+| 도구 호출 실패율 | `tool_call` 의 `contractId` · `operation` · `ok` | 호출 |
+| 도구 호출 지연 | `tool_call` 의 `contractId` · `operation` · `durationMs` · `dryRun` · `replayed` | 호출 |
+| AI 작성 값 비율 | `tool_call` 의 `args` | 호출 |
+
+- 실패한 호출에서 `errorClass` 만 지워졌으면 빼지 않고 `unknown` 으로 묶는다.
+- 대화당 비용은 `data` 를 읽지 않으므로 바뀌지 않는다.
 
 ## 보존 기간
 
@@ -106,6 +146,28 @@ etag: "sha256-515da44e447fe36cd5a112b14dc77f42691afc1f21d11db6b620f0f95ff7e202"
 - 자른 최상위 필드를 다시 지우면 경로를 한 번만 적는다. 같은 경로를 두 번 적어도 더 알려 주는 것이 없고, 값이 없으므로 「없음」으로 읽힌다.
 - `truncated[]` 만으로 상한을 넘으면 그대로 저장한다. 경로를 지우면 어느 자리가 줄었는지 알 수 없다. 기각: `truncated[]` 도 앞부분만 남기는 안. 빠진 경로가 있다는 표시를 또 두어야 한다.
 - 크기가 같은 필드의 순서는 키 이름의 UTF-16 코드 단위 순서다. 로케일 정렬은 실행 환경에 따라 결과가 달라질 수 있다.
+
+### 크기 상한은 모든 이벤트에 한 번에 건다
+
+결정일: 2026-12-19
+
+저장 전 가림과 크기 상한을 [SOP 추적과 평가](CLE-SOP-EVAL.md#요구사항)의 요구사항으로 올렸다. 상한 수치와 줄이는 순서는 바꾸지 않았다.
+
+- 어느 값을 싣는지 적은 요구사항(받은 값, 도구 인자 등)에는 「상한 안에서」 단서를 붙이지 않는다. 상한은 이벤트 종류와 상관없이 걸린다.
+- 기각: 값을 싣는 요구사항마다 단서를 다는 안. 단서가 빠진 요구사항은 상한을 받지 않는 것으로 읽힌다.
+
+### 지운 필드는 미판정으로 남긴다
+
+결정일: 2026-12-19
+
+상한에 걸린 이벤트는 판정에 쓸 필드가 없을 수 있다. 그 필드를 없는 값으로 읽으면 위반 종류마다 결과가 반대로 틀린다. `effect` · `confirm.state` · `identity` 가 지워지면 없는 위반이 생기고 `owner` · `ok` · `principal` 이 지워지면 있는 위반이 빠진다.
+
+- 위반 세 가지는 0건이 기준이다. 위반이 조용히 빠지는 것이 가장 위험하므로 판정하지 못한 호출이 있다는 사실을 따로 남긴다.
+- 큰 필드부터 지우므로 크기가 작은 판정 필드가 지워지는 일은 드물다. 실제로 지워지기 쉬운 것은 `args` · `calls` 처럼 큰 필드다.
+- 지표에서 빼는 이유도 같다. 지워진 값을 0 이나 거짓으로 세면 비율이 한쪽으로 기운다. 뺀 수를 함께 실으면 비율을 얼마나 믿을 수 있는지 보인다.
+- 지표는 남은 값에서 답을 추측하지 않는다. 예를 들어 `unmatched` 가 남은 턴은 고객 메시지로 시작한 턴이다. 그래도 `turn_start` 의 `input` 이 지워졌으면 뺀다. 분자에 드는 턴만 남기면 비율이 높아진다.
+- 기각: 미판정을 위반으로 세는 안. 위반이 없는 실행에도 error 로그가 남아 진짜 위반과 구분되지 않는다.
+- 기각: 판정 필드를 지울 대상에서 빼는 안. 줄이는 순서가 「큰 것부터」에서 필드 목록으로 바뀌고 판정 기준이 늘 때마다 저장 규칙도 고쳐야 한다. 이미 저장한 행에는 효과가 없다.
 
 ### 추적 행은 실행과 같은 수명이다
 

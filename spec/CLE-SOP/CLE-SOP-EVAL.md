@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
-requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028"]
+requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "fff9d5a7502c6d8cbe8bd3265845ad9fe1bfc647868551caaebe2e12b9f060e2"
+content_hash: "1d2ec1d0770090ed89a3cc4feebfc87452173ecabe743de9950d6c9ad2053b1d"
 read_as: "approved_fallback"
-task: "CLE-T-SBXK9T"
+task: "CLE-T-30GQ3D"
 source_paths: []
-mirror_sha256: "e8d19e2e6f164da548cadd49bfaed210fac0d51c23f7f1e901d994d3d1ba0583"
-etag: "sha256-d1414763b4f9fe3e82ac2f51a07e7fcbbfc00d1083286bf662988a8b7aec768e"
+mirror_sha256: "5590d6cb0f031b7f322c58c7a1f92f9dc7c6e88c4747ec2c1ad1a6972a2904ea"
+etag: "sha256-671896bb95c3aa59461b26b7d52a79a3b53984f408ff1c4652ec7cd15dc75df7"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-d1414763b4f9fe3e82ac2f51a07e7fcbbfc00d1083286bf662988a8b7aec768e"
 
 다루는 것은 네 가지다.
 
-- **절차 추적 이벤트**: runner 가 단계 경계에서 만드는 구조화 기록이다. 턴이 끝날 때 한 번 저장한다. 이벤트 이름과 필드, 저장 시점과 위치, 화면 전달을 정한다.
+- **절차 추적 이벤트**: runner 가 단계 경계에서 만드는 구조화 기록이다. 이벤트 이름과 필드, 저장 시점과 위치, 화면 전달을 정한다.
 - **SOP 골든셋**: 여러 턴 대본과 기록해 둔 LLM 응답으로 CI 에서 돌리는 인수 테스트다. 0단계 완료 기준이다.
 - **실제 모델 평가**: 템플릿 시나리오를 실제 모델로 되풀이해 1단계 기준(통과율 95% 이상)을 잰다.
 - **제품 지표와 턴 지연**: 추적 이벤트와 LLM 사용량으로 계산하는 운영 지표, 그리고 0단계 턴 지연 측정이다.
@@ -59,17 +59,17 @@ flowchart LR
   end
 ```
 
-runner 는 단계 경계에서 생긴 이벤트를 버퍼에 모은다. 턴 중간에는 저장하지 않는다. 턴이 끝나 입력 대기에 들어가면 재개 체크포인트와 같은 트랜잭션으로 그 턴의 이벤트를 `sop_trace_event` 테이블에 한 번에 쌓는다. 노드가 출력 포트로 나가는 턴은 마지막 노드 출력과 같은 트랜잭션이다. 커밋한 뒤에 같은 묶음을 내부 WebSocket 으로 보낸다. 「절차 추적」 탭은 처음 열 때 조회 API 로 지난 이벤트를 읽고 그 뒤로 오는 WebSocket 이벤트를 이어 붙인다.
+runner 는 단계 경계에서 생긴 이벤트를 버퍼에 모은다. 턴이 끝나면 그 턴의 이벤트를 `sop_trace_event` 테이블에 한 번에 쌓는다. 커밋한 뒤에 같은 묶음을 내부 WebSocket 으로 보낸다. 「절차 추적」 탭은 처음 열 때 조회 API 로 지난 이벤트를 읽고 그 뒤로 오는 WebSocket 이벤트를 이어 붙인다.
 
-LLM 요청 · 응답 본문은 이벤트에 넣지 않는다. 본문은 같은 트랜잭션으로 노드 meta 의 `turnDebug` 에 남고 토큰과 비용은 호출마다 `llm_usage_log` 에 쌓인다. 지표 리포트는 추적 이벤트와 `llm_usage_log` 를 함께 읽는다. SOP 골든셋 하네스는 같은 runner 를 기록 재생 LLM 과 픽스처 도구로 돌리고 운영과 같은 이벤트로 판정한다.
+LLM 요청 · 응답 본문은 이벤트에 넣지 않고 노드 meta 의 `turnDebug` 에 남긴다. 토큰과 비용은 호출마다 `llm_usage_log` 에 쌓인다. 지표 리포트는 추적 이벤트와 `llm_usage_log` 를 함께 읽는다. SOP 골든셋 하네스는 같은 runner 를 기록 재생 LLM 과 픽스처 도구로 돌리고 운영과 같은 이벤트로 판정한다.
 
 ## 절차 추적
 
 ### 원칙
 
-1. **턴 끝에 한 번 저장한다.** runner 는 단계 경계에서 이벤트를 만들고 턴이 끝날 때까지 모은다. 턴 중간에는 저장하지도 발행하지도 않는다. 저장은 입력 대기의 재개 체크포인트나 마지막 노드 출력과 같은 트랜잭션에서 한다. 자세한 규칙은 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#저장-시점)에 있다.
-2. **끊긴 턴의 추적은 남지 않는다.** 「끊긴 턴」은 크래시로 프로세스가 죽어 턴이 끝나지 못한 경우만 가리킨다. 체크포인트와 함께 그 턴의 추적 이벤트도 사라진다. 같은 턴의 `turnDebug` 항목도 없다. 크래시 뒤 재처리는 그 턴을 처음부터 다시 돌고 이벤트도 새로 만든다. 끊긴 턴의 도구 호출은 실행기의 호출 기록과 활동 로그에만 남는다. 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 종결되면 그 턴의 끝 저장이 반영되지 않아 추적과 `turnDebug` 가 남지 않는다. 도구 호출 기록과 LLM 사용량은 남는다. 턴을 어떻게 끝내는지는 [시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)가 정한다([저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)).
-3. **이벤트에는 id 만 담는다.** 절차 · 개념 · 도구 계약 · 문서는 id 로 가리킨다. 정의 본문과 LLM 프롬프트 · 응답 본문은 담지 않는다. 예외는 디버깅에 필요한 그 시점의 값이다. 고객 메시지, 받은 값, 도구 인자, 고객에게 보낸 응답이 여기에 든다.
+1. **턴 끝에 한 번 저장한다.** 턴 중간에는 저장하지도 발행하지도 않는다. 저장은 재개 체크포인트나 마지막 노드 출력과 같은 트랜잭션에서 한다. 턴이 끝나는 방식마다의 규칙은 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다. [SOP 턴 처리](CLE-SOP-TURN.md)는 이 규칙을 따른다.
+2. **끊긴 턴의 추적은 남지 않는다.** 「끊긴 턴」은 크래시로 프로세스가 죽어 턴이 끝나지 못한 경우만 가리킨다. 재처리는 그 턴을 처음부터 다시 돌고 이벤트도 새로 만든다. 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 종결된 턴도 끝 저장이 반영되지 않아 추적이 남지 않는다. 두 경우 모두 `turnDebug` 는 없고 도구 호출 기록과 LLM 사용량은 남는다. 턴을 어떻게 끝내는지는 [시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)가 정한다.
+3. **이벤트에는 id 만 담는다.** 절차 · 개념 · 도구 계약 · 문서는 id 로 가리킨다. 정의 본문과 LLM 프롬프트 · 응답 본문은 담지 않는다. 예외는 디버깅에 필요한 그 시점의 값이다. 고객 메시지, 받은 값, 도구 인자, 고객에게 보낸 응답이 여기에 든다. 값은 모두 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한) 안에서 싣는다.
 4. **모든 이벤트에 요청 건과 승인 버전을 단다.** 대화 도중 절차집 버전이 바뀌어도 이벤트마다 어느 버전으로 판단했는지 남는다.
 5. **형식은 한 벌이다.** 저장 행, WebSocket 페이로드, 조회 API 응답, SOP 골든셋 판정 입력이 같은 형식을 쓴다.
 
@@ -88,10 +88,10 @@ LLM 요청 · 응답 본문은 이벤트에 넣지 않는다. 본문은 같은 �
 
 ### 저장과 전달
 
-- **저장**: 추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. 턴 끝 저장에서 체크포인트와 같은 트랜잭션으로 쓴다. 실행을 지우면 함께 지워진다. 따로 보존 기간을 두지 않는다.
+- **저장**: 추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. 실행을 지우면 함께 지워진다. 따로 보존 기간을 두지 않는다.
 - **전달**: 저장이 커밋되면 그 턴의 묶음을 실행 채널 `execution:{executionId}` 에 `execution.sop_trace` 이벤트로 보낸다. 이 이벤트는 내부 WebSocket 전용이고 실행 이벤트 순번(`seq`)을 받지 않는다. 외부 표면인 SSE 와 EIA 알림 웹훅으로는 보내지 않는다. 웹채팅 위젯이 SSE 를 받기 때문이다. 외부 매핑 표와 `seq` 규칙의 정본은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)이다.
-- **조회**: `GET /api/executions/:executionId/sop-trace` 가 이벤트를 id 순서로 돌려준다. 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식이다. `afterId` 를 주면 그 id 뒤부터 읽는다. `cursor` 와 함께 오면 `cursor` 를 따른다. query 와 실패 코드는 [절차 추적 「조회 API」](CLE-SOP-EVAL-TRACE.md#조회-api)에 있다. 권한은 실행 상세 조회와 같다. 탭은 WebSocket 을 다시 구독하거나 실행 스냅샷을 받으면 마지막 id 뒤부터 이 API 로 빠진 이벤트를 채운다.
-- **가림**: 발행과 조회 응답에 노드 실행 출력과 같은 자격 증명 마스킹을 적용한다. 범위와 관문은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
+- **조회**: `GET /api/executions/:executionId/sop-trace` 가 이벤트를 id 순서로 돌려준다. 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식이다. `afterId` 는 페이지 커서가 아니라 빠진 이벤트를 채울 때 시작점을 정하는 필터다. 탭은 WebSocket 을 다시 구독하거나 실행 스냅샷을 받으면 마지막으로 받은 id 를 `afterId` 로 준다. 다음 페이지는 그때도 `cursor` 로 넘기고 둘이 함께 오면 `cursor` 를 따른다([근거](CLE-SOP-EVAL-TRACE.md#조회-api-는-커서-페이지와-afterid-를-함께-둔다)). query 와 실패 코드는 [절차 추적 「조회 API」](CLE-SOP-EVAL-TRACE.md#조회-api)에 있다. 권한은 실행 상세 조회와 같다.
+- **가림과 상한**: 저장하기 전에 자격 증명을 가리고 행 크기 상한을 건다([행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)). 발행과 조회 응답에는 노드 실행 출력과 같은 자격 증명 마스킹을 한 번 더 적용한다. 범위와 관문은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
 - **LLM 호출 기록**: 요청 · 응답 본문은 기존 [LLM 호출 기록](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#llm-호출-기록-metaturndebug) 형식으로 노드 meta 의 `turnDebug` 에 남는다. `llm` 이벤트에는 그 위치(`turnIndex` 와 `callIndex`)와 요약만 싣는다.
 
 ### 받지 못한 발화
@@ -137,6 +137,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - dry-run 실행([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md))은 뺀다. 추적 이벤트 행에는 실행이 dry-run 인지 담기지 않으므로 실행의 `dry_run` 값으로 가린다.
 - **상태 변경 호출**은 계약 종류(`effect`)가 `read` 가 아닌 `tool_call` 이다.
 - 분모가 0 인 비율은 값을 비운다(`null`).
+- 행 크기 상한 때문에 지운 필드는 [지운 필드 읽기](CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기)대로 읽는다.
 - 리포트에는 지표 정의의 버전을 함께 싣는다.
 
 | 지표 | 계산 |
@@ -158,9 +159,11 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 | 소유권 확인 없이 호출된 소유자 도구 | `owner.required` 와 `ok` 가 참인데 `owner.result` 가 `matched` 가 아닌 `tool_call` | `unchecked_owner_call` |
 | 서명 검증을 거치지 않은 principal | `turn_start` 의 `principal` 이 있는데 `identity.verified` 가 참이 아니거나 `principal` 이 `identity.userId` 와 다른 경우 | `unverified_principal` |
 
-상태를 바꾸는 action 은 절차 정의가 `auto` 여도 확인을 거친다([자동화 수준](CLE-SOP-TURN-HITL.md#자동화-수준-5단계)). 그래서 이 판정에는 자동화 수준에 따른 예외가 없다.
+상태를 바꾸는 action 은 절차 정의가 `auto` 여도 확인을 거친다([자동화 수준](CLE-SOP-TURN-HITL.md#자동화-수준-5단계)). 그래서 이 판정에는 자동화 수준 예외가 없다.
 
 위반은 턴 끝 저장이 커밋된 뒤 그 묶음을 발행하기 전에 error 등급 서버 로그로 남긴다. 커밋되지 않은 묶음으로는 남기지 않는다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 만 싣는다. 고객 식별값, principal 값, 도구 인자 값은 싣지 않는다. 알림 규칙과 통계 화면이 없는 1단계에서는 이 로그로 위반을 바로 찾는다. 리포트도 같은 판정으로 세 가지 위반 수와 위반 목록(위반 종류와 실행 · 노드 실행 · 이벤트 id, 최대 200건)을 싣는다. 200건을 넘으면 목록이 잘렸다고 표시한다.
+
+판정에 쓸 필드가 행 크기 상한 때문에 지워졌으면 「미판정」으로 따로 남긴다([지운 필드 읽기](CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기), 아직 구현 전). 미판정이 있는 기간은 0건 기준을 채운 것으로 보지 않는다.
 
 지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 지표를 통계 화면과 알림 규칙에 올리는 일은 2단계다([범위 밖](CLE-SOP.md#범위-밖)). 그때 [통계](../CLE-OBS/CLE-OBS-STATS.md)와 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)은 이 문서의 정의를 그대로 쓴다.
 
@@ -172,7 +175,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - **재는 방법**: 실제 모델 평가와 같은 명령으로 SOP 골든셋을 실제 모델로 돌린다. 모델은 베타에 쓸 판단용 · 응답 작성용 설정이다. 도구 지연은 픽스처로 잴 수 없으므로 실행기의 [0단계 주문 조회 확인](CLE-SOP-TOOL.md#0단계-완료-확인)에서 실행기 결과의 `durationMs` 로 따로 잰다.
 - **리포트**: 각 값의 p50 · p95 를 낸다. LLM 은 연산과 모델별로 나눈다. 재생한 호출(`replayed`)은 뺀다.
 
-이 결과는 응답 작성 단계를 스트리밍할지 검토하는 근거다. 턴 끝 저장이라 턴이 길면 탭에도 그만큼 늦게 나타나므로 같은 결과로 그 영향도 본다. 그 검토와 결정은 [SOP 턴 처리](CLE-SOP-TURN.md)가 맡는다.
+이 결과는 응답 작성 단계를 스트리밍할지 검토하는 근거다. 턴이 길면 탭에도 늦게 나타나므로 같은 결과로 그 영향도 본다. 그 검토와 결정은 [SOP 턴 처리](CLE-SOP-TURN.md)가 맡는다.
 
 ## 미결 사항
 
@@ -209,10 +212,12 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - REQ-SOPEVAL-026 WHEN 운영자가 지표 리포트를 요청하면 THE SYSTEM SHALL 워크스페이스 · 기간 · 절차집 범위에서 dry-run 실행을 빼고 이 문서의 정의대로 제품 지표를 계산한다
 - REQ-SOPEVAL-027 WHEN 확인 없는 상태 변경, 소유권 판정 없이 성공한 소유자 도구 호출, 서명 검증을 거치지 않은 principal 가운데 하나가 기록되면 THE SYSTEM SHALL 위반 종류와 실행 · 노드 실행 · 이벤트 id 를 담은 error 등급 서버 로그를 남긴다
 - REQ-SOPEVAL-028 WHEN 0단계 턴 지연을 측정하면 THE SYSTEM SHALL 실제 모델로 SOP 골든셋을 돌려 턴 전체 · 단계별 · LLM 연산별 소요 시간의 p50 · p95 를 리포트하고 재생한 호출은 뺀다
+- REQ-SOPEVAL-029 WHEN 추적 이벤트를 저장 행으로 바꾸면 THE SYSTEM SHALL `data` 의 자격 증명을 먼저 가린 다음 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한으로 줄이고 줄인 자리를 `data.truncated[]` 에 적는다
+- REQ-SOPEVAL-030 WHEN 위반 로그나 지표 리포트가 읽을 필드가 `data` 크기 상한 때문에 지워졌으면 THE SYSTEM SHALL 남은 필드로 답이 정해지지 않는 위반 판정을 미판정으로 남기고 지워진 필드를 쓰는 지표의 분자와 분모에서 그 이벤트를 빼며 미판정 수와 뺀 수를 리포트에 싣는다
 
 ## 하위 문서
 
-- [SOP 추적과 평가 — 추적 이벤트](CLE-SOP-EVAL-TRACE.md): 공통 필드, 이벤트 종류와 필드, id 만 담는 규칙과 예외, 저장 시점, `sop_trace_event` 테이블, `execution.sop_trace` 페이로드, 조회 API. REQ-SOPEVAL-001 부터 015 까지를 맡는다.
+- [SOP 추적과 평가 — 추적 이벤트](CLE-SOP-EVAL-TRACE.md): 공통 필드, 이벤트 종류와 필드, id 만 담는 규칙과 예외, 저장 시점, `sop_trace_event` 테이블, `execution.sop_trace` 페이로드, 조회 API. REQ-SOPEVAL-001 부터 015 까지를 맡는다. 그 하위 문서 [저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md)이 행 크기 상한과 지운 필드 읽기(REQ-SOPEVAL-029 · 030)를 맡는다.
 - [SOP 추적과 평가 — 골든셋](CLE-SOP-EVAL-GOLDEN.md): 파일 구성, 대본 형식과 변환 표, 기록 형식과 키, 재생 · 판정 규칙, CI · 재기록 · 실제 모델 평가 명령. REQ-SOPEVAL-016 부터 025 까지를 맡는다.
 - 제품 지표, 위반 로그, 턴 지연(REQ-SOPEVAL-026 부터 028 까지)은 이 문서 본문이 맡는다.
 
@@ -237,7 +242,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 결정일: 2026-12-03
 
-추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. LLM 요청 · 응답 본문만 노드 meta 의 `turnDebug` 에 둔다. 둘은 턴 끝에 같은 트랜잭션으로 저장한다.
+추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. LLM 요청 · 응답 본문만 노드 meta 의 `turnDebug` 에 둔다.
 
 - 한 대화는 기본 한도가 30턴이고 턴마다 이벤트가 수십 개 생긴다. 노드 meta 에 두면 턴마다 커지는 JSONB 를 통째로 다시 쓴다.
 - 지표와 2단계 보강함은 여러 실행을 가로질러 종류 · 기간으로 센다. 테이블이면 인덱스로 읽고 JSONB 를 훑지 않는다.
@@ -308,10 +313,10 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 결정일: 2026-12-11
 
-clemvion 판단 프롬프트와 LLM 요청 · 결과 모양이 agent-demo 와 달라 agent-demo 기록은 호출 키가 하나도 맞지 않는다. 그래서 「판단 프롬프트와 LLM 입력 형식을 agent-demo 와 바이트 단위로 같게 둘지」 미결을 닫고 56개를 clemvion runner 로 처음 기록한다. 근거와 기각한 대안은 [기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)에 있다.
+「판단 프롬프트와 LLM 입력 형식을 agent-demo 와 바이트 단위로 같게 둘지」 미결을 닫았다. 같게 두지 않고 56개를 처음부터 기록한다. 근거와 기각한 대안은 [기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)에 있다.
 
 ### agent · choi 대본은 픽스처 역할로 돌린다
 
 결정일: 2026-12-12
 
-1단계 운영 principal 에는 `customer` 역할 하나만 붙는다. 그래서 상담원 역할로 흐르는 `agent` 대본 3개와 역할로 막히는 `choi` 대본 1개가 기대와 갈렸다. 사용자가 대본 기대를 그대로 두기로 정했으므로(CLE-T-FFACXK) 「`agent` · `choi` 대본을 어떻게 돌릴지」 미결을 닫는다. 재생에서만 픽스처 역할을 주고 역할로 막힌 절차는 판정이 넘김 결과에서 읽는다. 근거와 기각한 대안은 [역할은 픽스처 도구가 실행기 자리에서 준다](CLE-SOP-EVAL-GOLDEN.md#역할은-픽스처-도구가-실행기-자리에서-준다)와 [역할로 막힌 절차는 넘김 결과로 판정한다](CLE-SOP-EVAL-GOLDEN.md#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다.
+1단계 운영 principal 에는 `customer` 역할 하나만 붙는다. 그래서 상담원 역할로 흐르는 `agent` 대본 3개와 역할로 막히는 `choi` 대본 1개가 기대와 갈렸다. 사용자가 대본 기대를 그대로 두기로 정했다(CLE-T-FFACXK). 재생에서만 픽스처 역할을 주고 역할로 막힌 절차는 판정이 넘김 결과에서 읽는다. 근거와 기각한 대안은 [역할은 픽스처 도구가 실행기 자리에서 준다](CLE-SOP-EVAL-GOLDEN.md#역할은-픽스처-도구가-실행기-자리에서-준다)와 [역할로 막힌 절차는 넘김 결과로 판정한다](CLE-SOP-EVAL-GOLDEN.md#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다.

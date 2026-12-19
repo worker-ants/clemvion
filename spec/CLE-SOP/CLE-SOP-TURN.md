@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "7c2349cfb4e109f0bfa8e4ca4a6fe05589de79c2dfa213e5fbb295b96de1357d"
+content_hash: "5bd255c11a51cc49607fc9a776558ee7d63cd1f5749072b7c1113b1650ae58b7"
 read_as: "approved_fallback"
-task: "CLE-T-VYFGJ1"
+task: "CLE-T-30GQ3D"
 source_paths: []
-mirror_sha256: "e75f5a61c6eba620885721dc972191bc54e7f862931436e7a54e6a7b0a6b34c0"
-etag: "sha256-10f69a0d526dd460e1089185beed3a58e146e2828a3726dc16ffe128e7d7f758"
+mirror_sha256: "176e198b07dc673677988b64f40733eac3c413875c82375399362e42c99603d6"
+etag: "sha256-228e23511c5836c23b0832423924c436bb4b788ba87b9d184aaee443503de287"
 ---
 ## 개요
 
@@ -83,7 +83,7 @@ flowchart TD
 - 요청 건은 고객 입력이 필요할 때(선택지 · 되묻기 · 확인 카드), 다른 요청 건의 잠금을 기다릴 때, 같은 턴에 다음 절차로 갈 수 없을 때 막힌다.
 - 한 절차를 마친 요청 건이 같은 턴에 다음 절차로 가려면 세 조건을 모두 채워야 한다. 다음 후보가 하나뿐이다. 그 절차의 자동화 수준이 자동이다. 필요 값이 이미 채워져 있다.
 - 모든 요청 건이 막히거나 끝나면 그 턴의 추적을 근거로 응답을 한 번 작성한다. 작성 규칙은 [LLM 연산](CLE-SOP-TURN-LLM.md)에 있다.
-- 단계 경계마다 추적 이벤트를 쌓는다. 턴 중간에는 저장하지 않고 턴이 끝날 때 체크포인트와 같은 트랜잭션으로 저장한다([저장 시점](CLE-SOP-TURN-RESIL.md#저장-시점)). 이벤트 이름과 필드는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정하고 단계 코드는 위 표를 쓴다.
+- 단계 경계마다 추적 이벤트를 쌓아 턴 결과의 `trace` 로 돌려준다. 이벤트 이름과 필드는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가, 저장하는 때는 그 하위 문서의 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다. 단계 코드는 위 표를 쓴다.
 - 한도 · 체크포인트 · 재처리 · 모듈 경계는 [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md)에 있다.
 
 ## 턴 결과
@@ -119,7 +119,7 @@ flowchart TD
 - REQ-SOPTURN-003 WHEN 개념을 분류하면 THE SYSTEM SHALL 발화와 대화 이력만 넣고 값은 절차가 정해진 뒤 그 절차의 필요 값 규격으로만 추출한다
 - REQ-SOPTURN-004 WHEN 진행할 요청 건이 여럿이면 THE SYSTEM SHALL 만든 순서대로 요청 건마다 막히거나 끝날 때까지 진행하고 모두 막히거나 끝난 뒤 응답을 한 번 작성한다
 - REQ-SOPTURN-005 WHEN 한 절차를 마친 요청 건이 다음 절차로 가면 THE SYSTEM SHALL 후보가 하나뿐이고 자동화 수준이 자동이며 필요 값이 채워진 때만 같은 턴에 이어 가고 그 밖에는 고객 입력을 기다린다
-- REQ-SOPTURN-006 WHEN runner 루프의 한 단계가 끝나면 THE SYSTEM SHALL [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한 추적 이벤트를 쌓고 턴 중간에는 저장하지 않으며 턴이 끝날 때 체크포인트와 같은 트랜잭션으로 저장한다
+- REQ-SOPTURN-006 WHEN runner 루프의 한 단계가 끝나면 THE SYSTEM SHALL [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한 추적 이벤트를 쌓아 턴 결과의 `trace` 로 돌려주고 runner 에서 저장하지 않는다
 - REQ-SOPTURN-007 WHEN 턴을 끝내면 THE SYSTEM SHALL 처리 넘김 · 확인 대기 · 선택 대기 · 추가 질문 · 잠금 대기 · 모두 끝남 · 답변 순서로 턴 결과를 하나만 정한다
 - REQ-SOPTURN-008 WHEN 진행 중인 요청 건이 없을 때 고객이 대화를 끝내겠다고 하면 THE SYSTEM SHALL `user_ended` 턴 결과를 돌려준다
 
@@ -262,6 +262,16 @@ flowchart TD
 - 처리 넘김은 절차로 끝낼 수 없는 고객의 일을 넘기는 것이다. 제공자 장애는 고객의 일과 관계없는 바깥 장애다. agent-demo(`AGE-RESILIENCE`)도 제공자 에러를 이관 큐에 넣지 않았다.
 - AI 에이전트 노드도 멀티턴 LLM 에러를 `error` 포트로 보낸다([AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md)). 같은 워크플로우 안의 두 노드가 같은 장애를 같은 포트로 낸다.
 - 기각: agent-demo 처럼 고정 안내만 보내고 같은 노드에서 다음 입력을 기다리는 안. 대화는 이어지지만 워크플로우가 장애를 알 수 없다. 1단계 운영 데이터를 본 뒤 다시 본다.
+
+### 추적을 저장하는 규칙은 SOP 추적과 평가가 정한다
+
+결정일: 2026-12-19
+
+추적 이벤트를 턴 끝에 저장한다는 규칙이 이 문서의 요구사항과 [SOP 추적과 평가](CLE-SOP-EVAL.md#요구사항)의 요구사항에 함께 있었다. 저장 규칙의 정본을 SOP 추적과 평가로 두고 이 문서에는 runner 가 하는 일만 남긴다. 저장 동작은 바뀌지 않는다.
+
+- runner 는 DB 에 닿지 않는다([모듈 경계](CLE-SOP-TURN-RESIL.md#모듈-경계)). 저장은 노드와 실행 엔진이 한다.
+- 저장이 어느 트랜잭션에 묶이는지는 턴이 끝나는 방식마다 다르다. 그 표가 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)에 있다. 이 문서에 있던 「체크포인트와 같은 트랜잭션」은 출력 포트로 나가는 턴과 재개 턴 에러를 빠뜨렸다.
+- 기각: 이 문서를 정본으로 두는 안. 테이블 · 발행 · 조회 규칙이 모두 추적 문서에 있어 저장 시점만 떨어진다.
 
 ### 확인 카드에는 내부용 값을 싣지 않는다
 

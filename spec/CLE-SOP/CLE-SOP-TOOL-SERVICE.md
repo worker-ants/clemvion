@@ -2,25 +2,25 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "7e63e71fd6f0ee56b421ee3996ea78a9029a1ff307163f21a167da7b1c826733"
+content_hash: "d396772d2609a023f38e0b8f8d075d55ba19c02e6bba34dfd8965d10427dc7a2"
 read_as: "approved_fallback"
-task: "CLE-T-R9X1TJ"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "51022de7b82105bbaca860c1fa560c48b23eb483a414d517e25bea8a692aaaa9"
-etag: "sha256-f074f45add018333b1689b2a89ad28e7f982fbaa5a343d47777bba3d1ddb5bba"
+mirror_sha256: "cc7f690838ca12873b32a1e17e1f2d8dec4f01c7172e4f6a9d0a05a8a63a8bb0"
+etag: "sha256-6f5f8ef15869497de4f38e6c940a2f85b91bd53e24200d5fc62b28707af7f21c"
 ---
 ## 개요
 
 [SOP 도구 실행기](CLE-SOP-TOOL.md)에서 서비스 유형마다 다른 규칙과 `returns: guides` 계약의 안내 문서 검색을 정한다. 이 문서가 맡는 요구사항은 부모 문서의 [하위 문서](CLE-SOP-TOOL.md#하위-문서) 절에 있다.
 
-1단계 첫 적용 대상은 Cafe24 쇼핑몰이다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 주문 조회 · 취소 · 반품 · 교환 요청처럼 소유자 확인이 필요한 도구도 Cafe24 바인딩으로 만든다. HTTP 바인딩은 운영자가 자기 API 를 붙일 때 쓴다.
+1단계 첫 적용 대상은 Cafe24 쇼핑몰이다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 주문 조회 · 취소 · 반품 · 교환 요청 도구를 Cafe24 바인딩으로 만든다.
 
 | 종류 | 출시 단계 | 쓰는 도구 | 실행기가 더하는 것 |
 | --- | --- | --- | --- |
@@ -319,8 +319,10 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/tool/http-binding.ts` (HTTP 바인딩)
-- `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 입력 풀이)
+- `codebase/backend/src/modules/sop/tool/binding-adapter.ts` (어댑터의 모양)
+- `codebase/backend/src/modules/sop/tool/binding-adapters.ts` (서비스와 어댑터 짝)
+- `codebase/backend/src/modules/sop/tool/http-binding.ts` (HTTP 어댑터)
+- `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 어댑터)
 - `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 회원 ID 출처 확인, 클레임 상태 확인, 안내 문서 검색 분기)
 - `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (회원 ID 출처 판정, MakeShop 제한)
 - `codebase/backend/src/modules/sop/tool/sop-tool-claim-state.ts` (클레임 상태 판정)
@@ -341,7 +343,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 - 쇼핑몰에 설치된 서드파티 Cafe24 앱의 서버가 회원 `member_id` 에 HMAC 서명을 붙인다. 호스팅 쇼핑몰이어도 서버가 검증한 회원 ID 를 얻는다. 서명 규격과 검증 순서는 바꾸지 않는다.
 - 서명한 `userId` 와 주문의 `member_id` 는 같은 체계라서 기존 회원 ID 대조를 그대로 쓴다.
 - 다른 쇼핑몰의 회원 ID 가 우연히 같으면 남의 주문이 열린다. 그래서 principal 의 출처가 노드의 Cafe24 연결과 같은 쇼핑몰인지 먼저 대조한다.
-- 이력: 2026-12-03 에는 첫 적용 대상이 Cafe24 가 아니었다. 그래서 이 규칙을 요구사항이 아닌 2단계 절로 두었다. 그때 지우지 않고 남긴 소유자 경로 · 비회원 처리 · 품목 상태 기준을 이번에 1단계 절로 옮겼다.
+- 이력: 2026-12-03 에는 첫 적용 대상이 달라 이 규칙을 2단계 절에 두었다.
 - 기각: Cafe24 Front SDK 회원 JWT(`method: 'cafe24'`)로 회원을 확인하는 안. clemvion 공개 앱과 실측 세 건이 필요하다. 방식 이름만 예약해 둔다.
 
 ### Cafe24 쓰기는 429 재전송을 끄고 연다

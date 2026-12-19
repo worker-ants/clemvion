@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "2f26a1fc60f17517913e8943ea6047fce648528f8f1d7e318dd4c422780b27ad"
-read_as: "approved"
-task: null
+content_hash: "bded1bfbc1c2af5fbf7f37bbe4bb33a02f177197b4ed4199b2fd38903a0c8e54"
+read_as: "approved_fallback"
+task: "CLE-T-YGSP3Y"
 source_paths: []
-mirror_sha256: "1f7c8e706fe55dfc6f15af0fac46ae5bea0d7e91cd7e127e819bfce49471b5d8"
-etag: "sha256-7df5f8f66d8706a27f51a2f38ac50dba93be7b7e5a35b128a8a8ed1fae5bf1a9"
+mirror_sha256: "175e521ea1b297e5a5e2bf2281be409eba8ff404a72ac19a133d259a2a447405"
+etag: "sha256-8521df77c85762235eafa228a9341d2f3c851132028ba89837cd5c1a3a6084a1"
 ---
 ## 개요
 
@@ -139,7 +139,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 - 턴 전 상태는 실행 엔진이 재개할 때 남기는 `resumed` 스냅샷이다.
 - 턴이 끝나면 새 상태를 대기 체크포인트로 남긴다.
 - 턴 중간에는 저장하지 않는다. 예외는 실행기가 쓰기(생성 · 수정 · 삭제) 호출을 시작할 때 남기는 시작 기록 하나다. 이 기록은 실행기가 자기 장부에 둔다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
-- 추적 이벤트도 턴 중간에 저장하지 않는다. runner 가 턴 동안 쌓아 `trace` 로 돌려주고 노드가 턴 끝에 체크포인트와 같은 트랜잭션으로 저장한다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)). 노드를 끝내는 턴이면 노드 출력을 남길 때 함께 저장한다.
+- 추적 이벤트도 턴 중간에 저장하지 않는다. runner 는 턴 동안 쌓아 `trace` 로 돌려준다. 노드가 언제 어느 저장과 함께 쓰는지는 [추적 이벤트 「저장 시점」](CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다.
 - 그래서 턴 처리 중 워커가 죽으면 그 턴의 추적은 남지 않는다. 다시 돌린 턴의 추적이 남는다. 턴이 중간에 끊기는 것은 이렇게 워커가 죽은 경우뿐이다([진행 중인 턴과 실행 종결](#진행-중인-턴과-실행-종결)).
 - 체크포인트 허용 목록에 SOP 노드를 올려야 재개할 수 있다. 올리지 않으면 재개는 엔진의 재개 정리(`RESUME_INCOMPATIBLE_STATE`)로 끝난다([rehydration 실패](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#rehydration-실패)). 체크포인트에 기한은 없다.
 
@@ -190,7 +190,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | agent-demo | runner 포트 | clemvion 구현 |
 | --- | --- | --- |
 | `LlmPort` | `LlmPort` | SOP LLM 어댑터([LLM 연산](CLE-SOP-TURN-LLM.md)) |
-| `ToolPort` | `ToolPort` | [SOP 도구 실행기](CLE-SOP-TOOL.md) |
+| `ToolPort` | `ToolPort` | [SOP 도구 실행기](CLE-SOP-TOOL.md). 도구를 부르는 `call` 과 역할을 묻는 `principalRoles` 가 있다 |
 | `GraphIndex` | `BookPort` | 승인 버전 캐시([절차집](CLE-SOP-BOOK.md)). 개념 · 진입 절차 벡터와 그 임베딩 설정 ID · 모델도 함께 준다([승인 버전 저장 구조](CLE-SOP-BOOK.md#procedure_book_version)) |
 | `EmbeddingPort` | `EmbeddingPort` | 승인 버전에 기록한 임베딩 설정으로 메시지 벡터만 만든다([임베딩을 쓸 수 없을 때](CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)) |
 | `EventBus` | `TracePort` | 턴 동안 추적을 쌓는다. 저장은 노드가 한다([SOP 추적과 평가](CLE-SOP-EVAL.md)) |
@@ -201,6 +201,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 - runner 는 포트 밖의 것을 부르지 않는다. DB · 큐 · NestJS 서비스에 직접 닿지 않는다.
 - 평가의 재생은 같은 runner 에 기록 포트를 꽂아 돌린다.
+- `ToolPort.principalRoles(principal)` 는 principal 에 붙는 역할 이름 목록을 돌려준다. principal 이 없으면 빈 목록이다. runner 는 턴을 시작할 때 한 번 받아 그 턴의 역할 판정에 쓴다. 역할 표는 runner 에 두지 않는다. 표의 정본은 [역할](CLE-SOP-TOOL-OWNER.md#역할)이고 골든셋 재생에서는 픽스처 도구가 돌려준다([픽스처 역할](CLE-SOP-EVAL-GOLDEN.md#픽스처-역할)).
 
 ### 턴 함수
 
@@ -289,11 +290,9 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 결정일: 2026-12-03
 
-추적 이벤트는 턴 동안 쌓아 두고 턴 끝 체크포인트와 같은 트랜잭션으로 저장한다. 단계마다 따로 저장하지 않는다.
+단계마다 따로 저장하지 않는다. 이 결정의 정본과 근거는 [추적은 턴 끝에 체크포인트와 같은 트랜잭션으로 저장한다](CLE-SOP-EVAL-TRACE.md#추적은-턴-끝에-체크포인트와-같은-트랜잭션으로-저장한다)에 있다. 이 문서 쪽 이유 하나만 덧붙인다.
 
-- 같은 트랜잭션이면 추적과 상태가 어긋나지 않는다. 추적에는 있는데 상태에는 없는 요청 건이 생기지 않는다.
-- 크래시 재구동은 턴을 처음부터 다시 돌린다. 단계마다 저장하면 죽은 턴의 추적과 다시 돌린 턴의 추적이 함께 남아 같은 턴이 두 번 기록된다.
-- 기각: 단계 경계마다 저장하는 안. 위 둘째 이유와 함께 턴마다 DB 쓰기가 단계 수만큼 늘어난다.
+- 기각: 단계 경계마다 저장하는 안. 재처리한 턴이 두 번 기록되고 턴마다 DB 쓰기가 단계 수만큼 늘어난다.
 
 ### 턴당 LLM 호출 한도는 서버 설정이다
 
