@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "6ba806a04b01333e0b4d9beaf12164227030774582aad8b1ecde56025594012f"
-read_as: "approved"
-task: null
+content_hash: "55854864748c4129fb1be932d1c0dd5c09a25d9d0f956ecda541bda8fa246479"
+read_as: "approved_fallback"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "59c234887843b458a81b2bc5d400446c4f2d443cc00a3d367955ff29b5023938"
-etag: "sha256-9b3277e8f1a1f14993c65c2ae8eca30c05ffcf22d8598c92e6157bac056fd562"
+mirror_sha256: "3845ad31cc4599cbc5500ff47f8b896881fd4d9e1c1eed584c1f5ccec57dcac7"
+etag: "sha256-bb3209b33035503fd1ea6af859b92745e15003ed45beee450a3f60f7089c7d75"
 ---
 ## 개요
 
@@ -62,6 +62,8 @@ etag: "sha256-9b3277e8f1a1f14993c65c2ae8eca30c05ffcf22d8598c92e6157bac056fd562"
 | `acquire-not-read` | 절차 | 조회 단계의 계약이 `read` 가 아니다 |
 | `select-not-owner` | 절차 | 목록에서 고르는 조회 단계의 계약이 `access: owner` 가 아니다 |
 | `enum-without-values` | 절차 | `kind: enum` 인데 `values` 가 없다 |
+| `label-without-value` | 절차 | `kind: enum` 인 필요한 값의 `labels` 에 `values` 에 없는 값이 있다 |
+| `ambiguous-value-label` | 절차 | `kind: enum` 인 필요한 값에서 한 선택지의 이름이 다른 선택지의 값이나 이름과 같다 |
 | `strict-with-llm-acquire` | 절차 | `grounding: strict` 값에 `classify` · `compose` 단계가 있다 |
 | `strict-default` | 절차 | `grounding: strict` 값에 `default` 단계가 있다 |
 | `outcome-check-on-read` | 절차 | `read` action 에 `outcomeCheck` 가 있다 |
@@ -105,6 +107,7 @@ etag: "sha256-9b3277e8f1a1f14993c65c2ae8eca30c05ffcf22d8598c92e6157bac056fd562"
 | 없음 | `reserved-output-name` · `unknown-role` | 도구 실행기의 결과 모양과 역할 표를 정의 안에서 확인한다 |
 | 없음 | `guide-embedding-too-long` | 안내 문서 임베딩을 승인 때 계산한다 |
 | 없음 | `compose-unknown-source` · `compose-conversation-shadows-need` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
+| 없음 | `label-without-value` · `ambiguous-value-label` | 값 이름(`labels`)이 새 필드다 |
 
 `identifier` 는 요청 건 잠금의 식별자 종류를 정한다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#잠금)). 두 클래스가 같은 이름을 쓰면 잠금 키의 종류가 정해지지 않는다.
 
@@ -157,3 +160,14 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - 그 값 자신의 작성 재료에 적은 `conversation` 은 걸지 않는다. 만드는 중인 값을 자기 재료로 쓸 일은 없어서 대화 기록을 뜻한다고 본다.
 - `compose-unknown-source` 와 코드를 나눈다. 그 경고는 항목에 맞는 값이 없는 경우이고 이 경고는 항목이 대화 기록으로 읽히는 경우라 고칠 방법이 다르다.
 - 기각: 같은 이름의 값이 있으면 실행기가 `conversation` 을 그 값으로 읽는 안. 같은 정의가 값이 있느냐에 따라 다르게 읽히고 정의 형식이 정한 예약어([필요한 값](CLE-SOP-BOOK-SCHEMA.md#필요한-값-needs))와 어긋난다.
+
+### 값 이름은 이름으로 값을 찾을 수 있어야 한다
+
+결정일: 2026-12-19
+
+필요한 값의 이름([값 이름](CLE-SOP-BOOK-SCHEMA.md#값-이름-labels))은 고객이 카드에서 고친 이름을 값으로 되돌릴 때도 쓴다([카드 응답](CLE-SOP-TURN-HITL.md#카드-응답)). 이름이 겹치면 어느 값인지 정할 수 없어서 오류로 막는다.
+
+- `values` 에 없는 값의 이름은 선택지를 빠뜨렸거나 값을 잘못 적었다는 뜻이다. 그대로 승인하면 고객이 그 선택지를 고를 수 없거나 코드가 그대로 보인다. 그래서 실행에 영향이 없을 때 경고로 두는 `compose-unknown-source` 와 다르게 오류로 막는다. 새 필드라서 이미 저장한 정의는 걸리지 않는다.
+- 이름이 없거나 일부만 있는 선택지는 걸지 않는다. 값이 이미 사람이 읽을 글인 선택지에는 이름이 필요 없다.
+- `kind: string` 인 값과 계약 출력 필드는 보지 않는다. 이름으로 값을 되찾는 일이 없다.
+- 기각: 경고로 두는 안. 겹친 이름으로 고친 값이 고객이 고른 것과 다른 값으로 실행될 수 있다.

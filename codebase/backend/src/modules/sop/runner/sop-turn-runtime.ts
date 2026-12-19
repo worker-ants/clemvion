@@ -146,6 +146,11 @@ export interface SopCaseTurnState {
   askedWhat: boolean;
   /** 이 턴 고객 메시지를 받아 처리했다. 턴 끝의 받지 못한 발화 판정(`recordUnmatched`)이 쓴다. */
   heardMessage: boolean;
+  /**
+   * 이 턴에 이 요청 건을 진행한 고객 메시지. 대화 기록에는 턴이 끝나야 들어가서 의미 검증과 작성 단계가 여기서 읽는다.
+   * 메시지 없이 진행했으면 null 이다.
+   */
+  utterance: string | null;
 }
 
 /**
@@ -255,6 +260,7 @@ export class SopTurnRuntime {
         resolved: false,
         askedWhat: false,
         heardMessage: false,
+        utterance: null,
       };
       this.caseTurns.set(caseId, found);
     }

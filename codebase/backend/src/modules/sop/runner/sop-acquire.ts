@@ -19,11 +19,16 @@ import type {
   SopValueSource,
 } from './sop-runner.types';
 import {
+  namedCaseValue,
+  namedRow,
+  namedToolValue,
+  nameOfValue,
+} from './sop-value-names';
+import {
   acceptsSource,
   checkNeedSchema,
   hasValue,
   isDerivableFromSpan,
-  llmCaseValue,
   readResponsePath,
 } from './sop-values';
 
@@ -224,7 +229,13 @@ async function pickFromOfferedList(
         typeof candidate !== 'string' && candidate.select === true,
     );
     if (!step) continue;
-    const index = await listPick(rt, item, offered, utterance);
+    const index = await listPick(
+      rt,
+      item,
+      rt.tool(step.api),
+      offered,
+      utterance,
+    );
     if (index === null) continue;
     const value = await pickFromShownRow(rt, item, name, step, offered, index);
     if (value === undefined) continue;
@@ -349,7 +360,11 @@ async function extractStep(
     return null;
   }
   const span = evidenceSpan(utterance, got.evidence);
-  const grounded = span !== null && isDerivableFromSpan(got.value, span.text);
+  // 고객은 코드가 아니라 이름으로 말한다. 값이나 이름 가운데 하나가 근거 구간에 있으면 된다.
+  const grounded =
+    span !== null &&
+    (isDerivableFromSpan(got.value, span.text) ||
+      isDerivableFromSpan(nameOfValue(need.type, got.value), span.text));
   return acceptOutcome(rt, item, name, need, 'extract', {
     value: got.value,
     source: grounded ? 'user' : 'llm-composed',
@@ -389,7 +404,10 @@ async function classifyStep(
       purpose: 'need',
       utterance,
       history: rt.history,
-      candidates: values.map((value) => ({ id: value, label: value })),
+      candidates: values.map((value) => ({
+        id: value,
+        label: String(nameOfValue(need.type, value)),
+      })),
       multi: false,
       focus: rt.focus(item),
     },
@@ -406,8 +424,8 @@ async function classifyStep(
 }
 
 /**
- * 작성 단계. 작성 재료(`compose.from`)에는 LLM 에 싣는 요청 건 값만 넣는다. 목록에서 고른 내부용 값은
- * 그 자리에 고른 행을 넣는다({@link llmCaseValue}). 항목은 `collected.` 를 떼고 값 이름으로 찾아 그 이름으로
+ * 작성 단계. 작성 재료(`compose.from`)에는 LLM 에 싣는 요청 건 값만 넣는다. 값 이름이 있으면 이름을, 목록에서 고른
+ * 내부용 값은 그 자리에 고른 행을 넣는다({@link namedCaseValue}). 항목은 `collected.` 를 떼고 값 이름으로 찾아 그 이름으로
  * 넣는다({@link composeSourceValueName}). 대화 기록은 `conversation` 이 없어도 넘기므로 그 항목은 재료에 넣지 않는다.
  */
 async function composeStep(
@@ -428,7 +446,7 @@ async function composeStep(
     ) {
       continue;
     }
-    const value = llmCaseValue(item.values[valueName]);
+    const value = namedCaseValue(rt, item, valueName);
     if (value !== undefined) from[valueName] = value;
   }
   const result = await rt.compose(
@@ -440,7 +458,8 @@ async function composeStep(
         from,
       },
       history: rt.history,
-      lastCustomerMessage: lastCustomerMessage(rt),
+      lastCustomerMessage:
+        rt.caseTurn(item.id).utterance ?? lastCustomerMessage(rt),
       maxLength,
       ...(rewriteReason ? { rewriteReason } : {}),
     },
@@ -494,7 +513,7 @@ async function apiStep(
     const index =
       options.utterance === null
         ? null
-        : await listPick(rt, item, offered, options.utterance);
+        : await listPick(rt, item, tool, offered, options.utterance);
     const value =
       index === null
         ? undefined
@@ -510,7 +529,9 @@ async function apiStep(
   rt.recordToolResult(item.id, {
     contractId: tool.id,
     ok: true,
-    outputs: internal ? {} : { [name]: read },
+    outputs: internal
+      ? {}
+      : { [name]: namedToolValue(tool, step.path ?? '', read) },
   });
   return acceptOutcome(
     rt,
@@ -568,12 +589,14 @@ async function callReadStep(
 }
 
 /**
- * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했으면 null 이다. 후보는 고객에게 보이는 행이다.
+ * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했으면 null 이다. 후보는 고객에게 보이는 행이고 값 이름이 있는
+ * 필드는 이름으로 바꿔 보인다.
  * 초점을 넘기지 않는다(요청에 맞아 보이는 항목을 추측하지 않게 한다).
  */
 async function listPick(
   rt: SopTurnRuntime,
   item: SopCase,
+  tool: ProcedureBookTool | undefined,
   offered: unknown[],
   utterance: string,
 ): Promise<number | null> {
@@ -584,7 +607,7 @@ async function listPick(
       history: rt.history,
       candidates: offered.map((row, index) => ({
         id: String(index),
-        label: JSON.stringify(row),
+        label: JSON.stringify(namedRow(tool, row)),
       })),
       multi: false,
     },
@@ -600,7 +623,7 @@ async function listPick(
 
 /**
  * 목록의 한 행에서 `pick` 값을 읽는다. `pick` 이 내부용 행 필드면 원본 행에서 읽고 내부용 값으로 표시하며,
- * 고객에게 보여 준 그 행(`shown`, 내부용 필드를 뺀 행)을 고른 행으로 함께 낸다. 아니면 내부용 필드를 뺀 행에서
+ * 고객에게 보여 준 그 행(`shown`, 내부용 필드를 뺀 행)을 값 이름으로 바꿔 고른 행으로 함께 낸다. 아니면 내부용 필드를 뺀 행에서
  * 읽는다(`pick` 이 비면 그 행 전체다). 값이 없으면 undefined 다.
  */
 function pickRowValue(
@@ -615,7 +638,7 @@ function pickRowValue(
   const value = readResponsePath(source, path);
   if (value === undefined || value === null) return undefined;
   return internal && isPlainRow(shown)
-    ? { value, internal, row: shown }
+    ? { value, internal, row: namedRow(tool, shown) as typeof shown }
     : { value, internal };
 }
 

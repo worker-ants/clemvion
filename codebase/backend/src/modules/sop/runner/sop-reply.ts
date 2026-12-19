@@ -4,6 +4,7 @@
  * `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
  */
 import type {
+  SopAskingNeed,
   SopAskingPrompt,
   SopCase,
   SopChoicePrompt,
@@ -15,7 +16,15 @@ import type {
 } from './sop-runner.types';
 import { isLive } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
-import { cardActionParams, llmCaseValue } from './sop-values';
+import {
+  choiceNames,
+  findNeed,
+  namedActionParams,
+  namedCaseValue,
+  namedRow,
+  namedValue,
+} from './sop-value-names';
+import { cardActionParams } from './sop-values';
 
 /** LLM 제공자 에러의 고정 안내. 정본은 `CLE-SOP-TURN-LLM` 「제공자 에러」다. */
 export const SOP_PROVIDER_ERROR_TEXT: Readonly<
@@ -57,8 +66,10 @@ export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
       const pending = item.pendingAction;
       const procedure = rt.procedure(pending.procedureId);
       // 내부용 값은 카드에 보이지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 보인다.
-      // 실행은 보류 action 의 값으로 한다.
-      const params = cardActionParams(pending.params);
+      // 값 이름이 있는 값은 이름을 보인다. 실행은 보류 action 의 값으로 한다.
+      const params = cardActionParams(
+        namedActionParams(rt, item, pending.procedureId, pending.params),
+      );
       cards.push({
         caseId: item.id,
         actionId: pending.id,
@@ -92,8 +103,10 @@ export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
         asking.push({
           caseId: item.id,
           need,
-          description: needDescription(rt, item, need) ?? null,
-          ...(offered ? { offered } : {}),
+          description: findNeed(rt, item, need)?.description ?? null,
+          ...(offered
+            ? { offered: namedOfferedRows(rt, item, need, offered) }
+            : {}),
         });
       }
     }
@@ -116,17 +129,37 @@ export function cardLines(params: SopConfirmCard['params']): string[] {
   });
 }
 
-function needDescription(
+/** 되물을 때 보여 줄 목록의 행. 그 값의 조회 단계가 부른 계약의 이름으로 바꾼다. 되묻기 상태의 행은 그대로 둔다. */
+function namedOfferedRows(
   rt: SopTurnRuntime,
   item: SopCase,
   need: string,
-): string | undefined {
-  const procedure = rt.procedure(item.procedureId);
-  if (procedure?.needs[need]) return procedure.needs[need].description;
-  for (const candidate of rt.book.procedures) {
-    if (candidate.needs[need]) return candidate.needs[need].description;
-  }
-  return undefined;
+  offered: unknown[],
+): unknown[] {
+  const step = findNeed(rt, item, need)?.acquire.find(
+    (candidate) => typeof candidate !== 'string' && candidate.select === true,
+  );
+  const tool = typeof step === 'object' ? rt.tool(step.api) : undefined;
+  return offered.map((row) => namedRow(tool, row));
+}
+
+/**
+ * 되물을 값 하나의 재료. 값 이름이 있는 선택형 값이면 고를 이름(`options`)을, 조회가 목록을 가져왔으면 그 행
+ * (`offered`)을 이름으로 바꿔 함께 넣는다.
+ */
+function questionMaterial(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  { need: name, offered }: SopAskingNeed,
+): Record<string, unknown> {
+  const need = findNeed(rt, item, name);
+  const options = need ? choiceNames(need.type) : undefined;
+  return {
+    need: name,
+    description: need?.description,
+    ...(options ? { options } : {}),
+    ...(offered ? { offered: namedOfferedRows(rt, item, name, offered) } : {}),
+  };
 }
 
 /**
@@ -281,8 +314,8 @@ function injectedGuides(
 
 /**
  * 요청 건 하나의 재료. 그 요청 건의 값과 이 턴에 받은 도구 결과만 넣는다. 내부용 값 · 시스템 식별자 ·
- * 실행기 `owner` · `calls` 는 넣지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 넣는다
- * ({@link llmCaseValue}).
+ * 실행기 `owner` · `calls` 는 넣지 않는다. 값 이름이 있으면 이름을, 목록에서 고른 내부용 값은 그 자리에 고른 행을
+ * 넣는다({@link namedCaseValue}).
  */
 function caseMaterials(
   rt: SopTurnRuntime,
@@ -294,7 +327,7 @@ function caseMaterials(
   const procedure = rt.procedure(item.procedureId);
   const values: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(item.values)) {
-    const shown = llmCaseValue(value);
+    const shown = namedCaseValue(rt, item, name);
     if (shown === undefined) continue;
     values[name] = {
       value: shown,
@@ -307,11 +340,9 @@ function caseMaterials(
       ? item.asking.needs.length === 0
         ? { what: true }
         : {
-            needs: item.asking.needs.map(({ need, offered }) => ({
-              need,
-              description: needDescription(rt, item, need),
-              ...(offered ? { offered } : {}),
-            })),
+            needs: item.asking.needs.map((asked) =>
+              questionMaterial(rt, item, asked),
+            ),
           }
       : undefined;
   const choices =
@@ -344,11 +375,23 @@ function caseMaterials(
           declined: turn.declined.map((entry) => ({
             procedure: entry.label,
             reason: entry.reason,
-            values: entry.values,
+            values: Object.fromEntries(
+              Object.entries(entry.values).map(([name, value]) => [
+                name,
+                namedValue(rt, item, name, value),
+              ]),
+            ),
           })),
         }
       : {}),
-    ...(turn.unconfirmed.length > 0 ? { unconfirmed: turn.unconfirmed } : {}),
+    ...(turn.unconfirmed.length > 0
+      ? {
+          unconfirmed: turn.unconfirmed.map(({ name, value }) => ({
+            name,
+            value: namedValue(rt, item, name, value),
+          })),
+        }
+      : {}),
     ...(item.status === 'cancelled' && touched ? { cancelled: true } : {}),
     ...(item.status === 'handed_off' || context.handoff?.caseId === item.id
       ? { handedOff: true }

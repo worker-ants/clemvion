@@ -34,6 +34,12 @@ import {
   type SopTurnRuntime,
 } from './sop-turn-runtime';
 import {
+  enumValueOf,
+  namedActionParams,
+  namedToolValue,
+  namedValue,
+} from './sop-value-names';
+import {
   hasValue,
   llmActionParams,
   readResponsePath,
@@ -269,8 +275,8 @@ async function judgeOnce(
     {
       purpose: composed ? 'semantic_text' : 'semantic_value',
       question,
-      value,
-      utterance: item.origin.text,
+      value: namedValue(rt, item, target, value),
+      utterance: turn.utterance ?? item.origin.text,
       history: rt.history,
       focus: rt.focus(item),
     },
@@ -352,7 +358,11 @@ async function buildCard(
           level: pending.level,
           raisedBy,
           values: Object.fromEntries(
-            Object.entries(llmActionParams(params)).map(([field, param]) => [
+            Object.entries(
+              llmActionParams(
+                namedActionParams(rt, item, procedure.id, params),
+              ),
+            ).map(([field, param]) => [
               field,
               { value: param.value, aiGenerated: param.aiGenerated },
             ]),
@@ -390,6 +400,33 @@ const CONFIRM_TRACE_STATE = {
 
 export type SopCardResponseResult =
   'execute' | 'blocked' | 'reacquire' | 'moved' | 'ended';
+
+/**
+ * 카드에서 고친 값을 케이스에 반영한다. `changes` 의 키는 카드 값의 `name`(action 입력 이름)이다.
+ * 모르는 키와 읽기 전용 값(API · 앞선 출력)은 버린다.
+ * 선택형 값은 값 이름을 값으로 되돌리고, 선택지에 없으면 값을 지워 다시 얻게 한다.
+ */
+function applyCardChanges(
+  item: SopCase,
+  procedure: CompiledProcedure,
+  changes: Record<string, unknown>,
+): void {
+  const refs = procedure.action?.params ?? {};
+  for (const [field, given] of Object.entries(changes)) {
+    // 고칠 것은 그 action 입력에 넣는 필요 값이다.
+    const name = Object.hasOwn(refs, field) ? refs[field] : undefined;
+    if (name === undefined) continue;
+    const need = procedure.needs[name];
+    if (need === undefined) continue;
+    // 카드가 `editable: false` 로 보인 값(API · 앞선 출력에서 온 값)은 고객 응답으로 덮지 않는다.
+    const shown = item.values[name]?.source;
+    if (shown === 'api' || shown === 'previous-output') continue;
+    const value =
+      need.type.kind === 'enum' ? enumValueOf(need.type, given) : given;
+    if (value === undefined) delete item.values[name];
+    else item.values[name] = { value, source: 'user' };
+  }
+}
 
 /**
  * 확인 카드 응답. 요청 건 · 보류 action · 승인 버전이 하나라도 다르면 실행하지 않고 지금 카드를 다시 보여 준다.
@@ -430,13 +467,7 @@ export async function respondToCard(
     return 'ended';
   }
   if (input.decision === 'modify') {
-    for (const [name, value] of Object.entries(input.changes ?? {})) {
-      if (procedure.needs[name] === undefined) continue;
-      // 카드가 `editable: false` 로 보인 값(API · 앞선 출력에서 온 값)은 고객 응답으로 덮지 않는다.
-      const shown = item.values[name]?.source;
-      if (shown === 'api' || shown === 'previous-output') continue;
-      item.values[name] = { value, source: 'user' };
-    }
+    applyCardChanges(item, procedure, input.changes ?? {});
     item.pendingAction = null;
     setStatus(rt, item, 'active');
     return 'reacquire';
@@ -449,9 +480,11 @@ export async function respondToCard(
         purpose: 'intent',
         question: procedure.semanticCondition ?? procedure.label,
         value: Object.fromEntries(
-          Object.entries(llmActionParams(pending.params)).map(
-            ([field, param]) => [field, param.value],
-          ),
+          Object.entries(
+            llmActionParams(
+              namedActionParams(rt, item, procedure.id, pending.params),
+            ),
+          ).map(([field, param]) => [field, param.value]),
         ),
         utterance: item.origin.text,
         history: rt.history,
@@ -661,7 +694,7 @@ function finishAction(
       ...(internal ? { internal: true } : {}),
     };
     names.push(name);
-    if (!internal) mapped[name] = value;
+    if (!internal) mapped[name] = namedToolValue(tool, path, value);
   }
   recordAction(rt, item, procedure, result, names, confirmedByOutcomeCheck);
   rt.recordToolResult(item.id, {

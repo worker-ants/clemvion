@@ -319,7 +319,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       actionId: card.actionId,
       version: card.version,
       decision: 'modify',
-      changes: { 품목코드: 'ITEM-1' },
+      changes: { itemCode: 'ITEM-1' },
     });
 
     expect(modified.state.cases[0].values['품목코드']).toMatchObject({

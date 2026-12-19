@@ -166,7 +166,7 @@ describe('cafe24-cs-standard', () => {
     },
   );
 
-  it('uses Cafe24 reason_type codes as slot values and explains each code', () => {
+  it('uses Cafe24 reason_type codes as slot values and names each code', () => {
     const procedures = new Map(
       template.definition.procedures.map((p) => [p.id, p]),
     );
@@ -176,12 +176,52 @@ describe('cafe24-cs-standard', () => {
       ['model.exchange.create', '교환사유구분', ['A', 'E', 'K', 'J', 'I']],
     ] as const;
     for (const [procedureId, need, codes] of reasonNeeds) {
-      const spec = procedures.get(procedureId)?.needs[need];
-      expect(spec?.type).toEqual({ kind: 'enum', values: [...codes] });
-      for (const code of codes) {
-        expect(spec?.description).toContain(`${code} `);
+      const type = procedures.get(procedureId)?.needs[need].type;
+      expect(type).toMatchObject({ kind: 'enum', values: [...codes] });
+      expect(Object.keys(type?.labels ?? {}).sort()).toEqual([...codes].sort());
+    }
+  });
+
+  // 설명은 질문 재료로 LLM 에 그대로 들어간다. 코드를 적으면 고객 답변에 코드가 나온다(CLE-T-X2K23B).
+  it('keeps codes out of descriptions and names every value that has codes', () => {
+    const codeInText = /(^|[^A-Za-z])[A-Z] [가-힣]/;
+    for (const procedure of template.definition.procedures) {
+      for (const need of Object.values(procedure.needs)) {
+        expect(need.description ?? '').not.toMatch(codeInText);
+        for (const value of need.type.values ?? []) {
+          expect(need.type.labels?.[value]).toEqual(expect.any(String));
+        }
       }
     }
+    for (const { description } of template.definition.tools) {
+      expect(description ?? '').not.toMatch(codeInText);
+    }
+  });
+
+  it('names the Cafe24 status codes that order and product lookups return', () => {
+    const shipping = {
+      F: '배송 전',
+      M: '배송 중',
+      T: '배송 완료',
+      W: '배송 보류',
+      X: '발주 전',
+    };
+    expect(tool('orders.get').output.배송상태.labels).toEqual(shipping);
+    expect(tool('orders.listByCustomer').rows?.배송상태.labels).toEqual(
+      shipping,
+    );
+    const base = template.definition.procedures.find(
+      (procedure) => procedure.id === 'model.base.order',
+    );
+    expect(base?.needs.배송상태.type.labels).toEqual(shipping);
+    expect(tool('products.get').output.판매여부.labels).toEqual({
+      T: '판매함',
+      F: '판매 안 함',
+    });
+    expect(tool('products.get').output.품절여부.labels).toEqual({
+      T: '품절',
+      F: '품절 아님',
+    });
   });
 
   it('asks the customer how to send back a return or an exchange (request_pickup T · F)', () => {
@@ -193,7 +233,11 @@ describe('cafe24-cs-standard', () => {
       'model.exchange.create',
     ]) {
       const pickup = procedures.get(procedureId)?.needs.수거신청;
-      expect(pickup?.type).toEqual({ kind: 'enum', values: ['T', 'F'] });
+      expect(pickup?.type).toEqual({
+        kind: 'enum',
+        values: ['T', 'F'],
+        labels: { T: '택배 기사 방문 수거 신청', F: '고객이 직접 발송' },
+      });
       expect(pickup?.acquire).toContain('ask');
     }
     expect(cafe24Params('orders.createReturn').request_pickup).toBe(

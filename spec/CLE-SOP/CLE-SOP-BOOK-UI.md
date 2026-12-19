@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "a752bcfc74ac5cfa5997a7f9cc99f0d0a37aa5e90eb587c68776783fb8679232"
+content_hash: "3819229ebd8b0fafd68375e479eaf9347bf533af890df3648cab5c40dc384ca7"
 read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "db29cd4dd5724420713301f59e69f294b490af813fb11501f6e59a29cc2d1156"
-etag: "sha256-42d3a83a5bf2b4d8ca758d111a34f9fa614a4ae706a827a3c2e459acf40a5831"
+mirror_sha256: "1118ce6165f8792988bf65f5834819da21d85feef4214618a6c3824fae5e658e"
+etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 ---
 ## 개요
 
@@ -179,7 +179,7 @@ etag: "sha256-42d3a83a5bf2b4d8ca758d111a34f9fa614a4ae706a827a3c2e459acf40a5831"
 - 주문 목록 계약은 시작일 · 종료일을 입력으로 받는다. Cafe24 `order_list` 의 필수 입력이 `shop_no` · `start_date` · `end_date` 이기 때문이다. 기간은 주문 내역 조회 절차가 고객에게 묻는다. `shop_no` 는 1 로 고정한다. 주문번호로 주문 한 건을 찾을 때는 주문 조회 계약을 쓴다.
 - 소유자 대조 · 사전 조회 · 클레임 상태 확인은 도구 실행기가 한다([Cafe24 소유자 도구](CLE-SOP-TOOL-SERVICE.md#cafe24-소유자-도구) · [클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)).
 - 품목 코드(`order_item_code`)는 주문 품목 계약의 출력에서 `internal: true` 로 받아 요청 계약 입력으로 넘긴다. 요청 계약은 품목 하나와 수량을 받아 `items` 원소 하나로 보낸다. 여러 품목은 요청을 여러 번 한다.
-- 사유 구분(`reason_type`)은 값 변환식이 없어서 슬롯 `values` 에 Cafe24 코드값을 그대로 쓰고 슬롯 `description` 에 코드마다 뜻을 적는다. 반품의 `request_pickup` 은 고객에게 묻는 슬롯이다(T 수거 신청 · F 직접 발송).
+- 사유 구분(`reason_type`)은 값 변환식이 없어서 슬롯 `values` 에 Cafe24 코드값을 쓰고 [값 이름](CLE-SOP-BOOK-SCHEMA.md#값-이름-labels)을 붙인다. 반품의 `request_pickup` 은 고객에게 묻는 슬롯이다(T 수거 신청 · F 직접 발송).
 - 배송지 변경(`order_receivers_update`) · 현금영수증 · 적립금 · 쿠폰은 템플릿에 넣지 않는다. 직접 처리 API 이거나 추가 권한 승인이 필요하다. 운영자는 이런 계약을 직접 더할 수 있다.
 - 필요한 Cafe24 권한 범위는 `mall.read_order` · `mall.write_order` · `mall.read_product` 다. 새 절차집 대화상자의 템플릿 항목 안내와 사용자 가이드의 절차집 문서(「Cafe24 쇼핑몰 CS 표준 템플릿」 절)에 적는다.
 
