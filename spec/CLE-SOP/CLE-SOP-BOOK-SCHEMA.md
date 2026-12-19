@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "49a0f0743b237995adfdc5412e00f02e2eaf5e25da90e364fef88683ef4f48e2"
+content_hash: "526cc3038cad9fe0746b5d3ddeb8af8d6b53f730fbff6387cf900b270a10e481"
 read_as: "approved_fallback"
 task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "c459bcd1c00eee44988292f1c6fe1b119d1d717caa2189f3838c87ae576e912c"
-etag: "sha256-2e9cf4421da00f0d1e82801455a7e5dc5c9fef4fa48acfefb9b334df232ace78"
+mirror_sha256: "4062f8f8237ab45792fe8269dc4020f2ee4a0a6a77efec1b0cb216bd8c70ee5e"
+etag: "sha256-9d2ba8ac7d27cfed9e4ebde9301f8b1a0202a7d8c2c813e56713cea4867618a7"
 ---
 ## 개요
 
@@ -172,11 +172,11 @@ guides: []
 
 - 단계마다 붙는 값 출처 태그는 [값 출처와 검증](CLE-SOP-TURN-VALID.md)이 정한다.
 - 조회 단계 · action · 결과 확인 조회의 `params` 값은 필요한 값 이름이거나 `$principal.userId`(서버가 검증한 고객 ID)다.
-- `compose.from` 의 항목은 예약어 `conversation`(대화 기록)이거나 요청 건 값 이름이다. 값 이름 앞에 [조건식 변수](CLE-SOP-TURN-CASE.md#조건식-변수)처럼 `collected.` 를 붙여도 같은 값이다. 작성 단계는 `conversation` 이 없어도 대화 기록을 받고 요청 건에 없는 값은 재료에서 뺀다. 이름이 `conversation` 인 값은 `collected.conversation` 으로 적는다.
+- `compose.from` 의 항목은 예약어 `conversation`(대화 기록)이거나 요청 건 값 이름이다. 그 이름 앞에 [조건식 변수](CLE-SOP-TURN-CASE.md#조건식-변수)처럼 `collected.` 를 붙여도 같은 값이다. 작성 단계는 `conversation` 이 없어도 대화 기록을 받고 요청 건에 없는 값은 재료에서 뺀다. 이름이 `conversation` 인 값은 `collected.conversation` 으로 적는다.
 
 ### 값 이름 (`labels`)
 
-외부 서비스의 코드값(`A` · `T` 등)에 사람이 읽을 이름을 붙인다. `labels` 는 값 → 이름 맵이고 이름은 1자 이상이다.
+외부 서비스의 코드값(`A` · `T` 등)에 사람이 읽을 이름을 붙인다. `labels` 는 값 → 이름 맵이고 이름은 1자 이상이다. 이 문서에서 「필요한 값 이름」과 「요청 건 값 이름」은 `needs` 의 키를 뜻한다. 「값 이름」만 쓰면 `labels` 에 적은 이름이다.
 
 ```yaml
 취소사유구분:
@@ -186,6 +186,7 @@ guides: []
 - 필요한 값의 `type` 과 도구 계약의 `output` · `rows` 필드에 적는다. 계약 `input` 에는 적지 않는다. 입력에 넣는 값의 이름은 그 값을 얻은 필요한 값에 적는다.
 - `kind` 가 `enum` · `string` 인 값에 쓴다. 다른 종류에 적은 이름은 쓰지 않는다. 값이 더 늘 수 있는 코드(배송 상태 등)는 `string` 으로 두고 이름을 적는다. `enum` 으로 적으면 목록에 없는 코드가 올 때 출력 규격 위반이 된다.
 - 이름은 LLM 입력과 고객 화면에만 쓴다. 조건식 · 도구 입력 · 노드 출력에는 값을 그대로 쓴다. 쓰는 자리는 [값 출처와 검증 「값 이름」](CLE-SOP-TURN-VALID.md#값-이름)이 정한다.
+- 이름을 값으로 되돌리는 일은 `enum` 인 필요한 값에서만 한다. 그래서 승인 검증도 그 값의 이름만 검사한다([승인 검증 「오류」](CLE-SOP-BOOK-CHECK-DEFINITION.md#오류)).
 - 적지 않아도 된다. 이름이 없는 값은 값을 그대로 보인다.
 - 개념 · 절차의 `label` 은 그 항목 하나의 표시 이름이고 `labels` 는 한 필드에 올 수 있는 값마다 붙이는 이름이다.
 
