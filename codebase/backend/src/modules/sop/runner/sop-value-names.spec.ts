@@ -16,6 +16,7 @@ import {
   fakePorts,
   type FakePorts,
   testContext,
+  toolFail,
   toolOk,
 } from './__tests__/sop-fakes';
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
@@ -468,6 +469,39 @@ describe('runTurn — 값 이름', () => {
     );
   });
 
+  it('승인 수준의 의도 판정에도 이름을 넘기고, 넘기는 보류 action 에는 코드를 둔다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'cancel', {
+        escalateTo: {
+          level: 'approve',
+          when: { '==': [{ var: '상태' }, 'F'] },
+          reason: '승인 필요',
+        },
+      }),
+    );
+    const first = await start(env, CANCEL);
+    const second = await turn(env, first.state, answer(first, 'confirm'));
+
+    expect(second.handoff?.reason).toBe('approval_required');
+    const [intent] = env.ports.llm.callsOf('judge', 'intent');
+    expect((intent.request as SopJudgeRequest).value).toMatchObject({
+      reasonType: '고객 변심',
+    });
+    expect(second.handoff?.pendingAction?.params['reasonType'].value).toBe('A');
+  });
+
+  it('실행기가 입력을 거절해 버린 값도 응답 재료에 이름으로 싣는다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('invalid_input', 'INVALID_REASON');
+    const first = await start(env, CANCEL);
+    await turn(env, first.state, answer(first, 'confirm'));
+
+    expect(replyCase(env)['unconfirmed']).toEqual(
+      expect.arrayContaining([{ name: '사유구분', value: '고객 변심' }]),
+    );
+  });
+
   it('추출한 코드값은 고객이 이름으로 말해도 근거가 있다', async () => {
     const env = setup((input) => {
       const cancel = (
@@ -598,8 +632,8 @@ describe('runTurn — 코드값이 이름 자리에 새지 않는다', () => {
       text: '배송이 너무 지연돼서요',
     });
     shown.push(JSON.stringify(fourth.reply));
-    const last = fourth.outcome === 'awaiting_confirm' ? fourth : second;
-    const done = await turn(env, last.state, answer(last, 'confirm'));
+    expect(fourth.outcome).toBe('awaiting_confirm');
+    const done = await turn(env, fourth.state, answer(fourth, 'confirm'));
     shown.push(JSON.stringify(done.reply));
 
     const texts = [...llmRequestTexts(env), ...shown];
@@ -607,7 +641,7 @@ describe('runTurn — 코드값이 이름 자리에 새지 않는다', () => {
     expect(texts.filter((text) => text.includes('CODE_'))).toEqual([]);
     expect(
       env.ports.tools.callsTo('orders.cancel')[0].args['reasonType'].value,
-    ).toMatch(/^CODE_/);
+    ).toBe('CODE_B');
   });
 });
 
