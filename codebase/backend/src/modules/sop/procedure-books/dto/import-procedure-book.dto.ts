@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, Min } from 'class-validator';
+import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from '../procedure-book-import-limits';
 import {
-  PROCEDURE_BOOK_IMPORT_MAX_FILES,
   ProcedureBookFileDto,
   ProcedureBookFiles,
 } from './procedure-book-file.dto';

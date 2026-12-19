@@ -10,8 +10,8 @@ import {
   type ValidatorConstraintInterface,
 } from 'class-validator';
 import { IsOptionalNonNull } from '../../../../common/utils/optional-non-null';
+import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from '../procedure-book-import-limits';
 import {
-  PROCEDURE_BOOK_IMPORT_MAX_FILES,
   ProcedureBookFileDto,
   ProcedureBookFiles,
 } from './procedure-book-file.dto';

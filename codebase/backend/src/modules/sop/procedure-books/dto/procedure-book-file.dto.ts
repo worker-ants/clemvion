@@ -9,11 +9,9 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from '../procedure-book-import-limits';
 
-// 근거: NERV `CLE-SOP-BOOK-UI` 「요청」, `CLE-SOP-BOOK-SCHEMA` 「가져오기」. 파일 수 상한은 `CLE-SOP-BOOK` REQ-SOPBOOK-047.
-/** 만들기 · 가져오기 한 번에 받는 YAML 파일 수. */
-export const PROCEDURE_BOOK_IMPORT_MAX_FILES = 20;
-
+// 근거: NERV `CLE-SOP-BOOK-UI` 「요청」, `CLE-SOP-BOOK-SCHEMA` 「가져오기」.
 /** 가져올 YAML 파일 하나. 구조 에러의 위치를 알릴 때 `name` 을 파일 이름으로 쓴다. */
 export class ProcedureBookFileDto {
   @ApiProperty({ example: 'book.yaml', minLength: 1, maxLength: 255 })

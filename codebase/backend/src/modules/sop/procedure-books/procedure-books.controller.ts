@@ -47,7 +47,6 @@ import { ExportProcedureBookQueryDto } from './dto/export-procedure-book-query.d
 import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';
 import { ListProcedureBookVersionsQueryDto } from './dto/list-procedure-book-versions-query.dto';
 import { ListProcedureBooksQueryDto } from './dto/list-procedure-books-query.dto';
-import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from './dto/procedure-book-file.dto';
 import {
   ProcedureBookCheckResultDto,
   ProcedureBookDetailDto,
@@ -62,16 +61,17 @@ import {
 import { RestoreProcedureBookVersionDto } from './dto/restore-procedure-book-version.dto';
 import { UpdateProcedureBookDto } from './dto/update-procedure-book.dto';
 import { ProcedureBookApprovalService } from './procedure-book-approval.service';
+import {
+  PROCEDURE_BOOK_IMPORT_MAX_FILES,
+  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+  PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
+} from './procedure-book-import-limits';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import {
   ParseProcedureBookVersionPipe,
   parseProcedureBookExportTarget,
   type ProcedureBookExportTarget,
 } from './procedure-book-version-param';
-import {
-  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
-  PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
-} from './procedure-book-yaml-importer';
 import { ProcedureBooksService } from './procedure-books.service';
 
 const UNAUTHORIZED = '인증 실패 또는 토큰 만료';

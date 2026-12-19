@@ -1,10 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { validate, type ValidationError } from 'class-validator';
+import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from '../procedure-book-import-limits';
 import { CreateProcedureBookDto } from './create-procedure-book.dto';
 import { ExportProcedureBookQueryDto } from './export-procedure-book-query.dto';
 import { ImportProcedureBookDto } from './import-procedure-book.dto';
 import { ListProcedureBookVersionsQueryDto } from './list-procedure-book-versions-query.dto';
-import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from './procedure-book-file.dto';
 import { RestoreProcedureBookVersionDto } from './restore-procedure-book-version.dto';
 
 /** 전역 ValidationPipe 와 같은 옵션(whitelist · forbidNonWhitelisted)으로 검사해 실패한 속성 경로를 모은다. */

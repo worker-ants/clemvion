@@ -4,8 +4,8 @@ import {
   type ProcedureBookImportResult,
   type ProcedureBookYamlFile,
 } from '../book/procedure-book-yaml';
+import { PROCEDURE_BOOK_IMPORT_MAX_WAITING } from './procedure-book-import-limits';
 import {
-  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
   ProcedureBookYamlImportFailedError,
   ProcedureBookYamlImportQueueFullError,
   ProcedureBookYamlImportTimeoutError,
@@ -200,9 +200,13 @@ const structureErrorFile: ProcedureBookYamlFile = {
   ].join('\n'),
 };
 
-/** 시간 상한을 넉넉히 잡은 가져오기. 상한이 주제가 아닌 테스트가 쓴다. */
+/** 시간 상한을 넉넉히 잡은 가져오기. 상한이 주제가 아닌 테스트가 쓴다. `limitMs` 를 바꾸면 그 뒤에 맡기는 건부터 쓴다. */
 class RelaxedImporter extends ProcedureBookYamlImporter {
-  protected override timeLimitMs = RELAXED_TIME_LIMIT_MS;
+  limitMs = RELAXED_TIME_LIMIT_MS;
+
+  protected override get timeLimitMs(): number {
+    return this.limitMs;
+  }
 }
 
 /** 처음 띄우는 워커만 `source` 로 바꾼다. 그다음부터는 진짜 워커다. 시간 상한은 처음 워커에만 `firstLimitMs` 를 쓴다. */
@@ -216,13 +220,14 @@ class FirstWorkerReplacedImporter extends ProcedureBookYamlImporter {
     super();
   }
 
+  // `created` 는 지금 몇 번째 워커를 쓰는지 알려 준다. 상한은 워커를 확보한 뒤에 읽는다.
+  protected override get timeLimitMs(): number {
+    return this.created <= 1 ? this.firstLimitMs : RELAXED_TIME_LIMIT_MS;
+  }
+
   protected override createWorker(): Worker {
     this.created += 1;
-    if (this.created === 1) {
-      this.timeLimitMs = this.firstLimitMs;
-      return new Worker(this.source, { eval: true });
-    }
-    this.timeLimitMs = RELAXED_TIME_LIMIT_MS;
+    if (this.created === 1) return new Worker(this.source, { eval: true });
     return super.createWorker();
   }
 }
@@ -296,7 +301,7 @@ describe('ProcedureBookYamlImporter', () => {
       ]);
       // 요청 스레드에서 계산했다면 CPU 시간이 기준과 비슷하게 든다.
       expect(importCpuMs).toBeLessThan(inlineCpuMs * LOOP_MAX_CPU_RATIO);
-      // 결과를 기다리며 스레드를 멈춰 세웠다면 CPU 시간은 적어도 타이머가 한 번도 돌지 못한다.
+      // 요청 스레드가 결과를 기다리며 막혀 있었다면 타이머가 한 번도 돌지 못한다.
       expect(ticks).toBeGreaterThan(0);
     } finally {
       clearInterval(ticker);
@@ -468,8 +473,7 @@ describe('ProcedureBookYamlImporter — 시간 상한과 대기열', () => {
     const importer = new RelaxedImporter();
     try {
       await importer.import([okFile]); // 워커 시작 시간은 상한에 넣지 않는다
-      (importer as unknown as { timeLimitMs: number }).timeLimitMs =
-        SHORT_TIME_LIMIT_MS;
+      importer.limitMs = SHORT_TIME_LIMIT_MS;
 
       await expect(
         importWithin(importer, duplicateKeyMap(BODY_LIMIT_BYTES), BUDGET_MS),

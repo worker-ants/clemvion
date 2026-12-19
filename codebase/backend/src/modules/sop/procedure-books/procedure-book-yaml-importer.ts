@@ -5,16 +5,14 @@ import type {
   ProcedureBookImportResult,
   ProcedureBookYamlFile,
 } from '../book/procedure-book-yaml';
+import {
+  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+  PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
+} from './procedure-book-import-limits';
 import type {
   ProcedureBookYamlImportReply,
   ProcedureBookYamlImportRequest,
 } from './procedure-book-yaml-import.protocol';
-
-/** 가져오기 한 건을 처리하는 시간의 상한. 워커에 맡긴 때부터 잰다. */
-export const PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS = 10_000;
-
-/** 처리 중인 한 건 말고 기다릴 수 있는 가져오기의 수. */
-export const PROCEDURE_BOOK_IMPORT_MAX_WAITING = 4;
 
 /** 워커가 죽었거나, 가져오기가 예외를 던졌거나, 모듈을 닫은 뒤일 때 낸다. 요청은 500 으로 끝난다. */
 export class ProcedureBookYamlImportFailedError extends Error {
@@ -61,18 +59,14 @@ const WORKER_ENTRY = 'procedure-book-yaml-import.worker';
  * 맵은 수십 초가 걸린다(NERV Task `CLE-T-11MVZX` · `CLE-T-17CZN9` 의 실측).
  *
  * - 워커는 하나다. 처음 가져올 때 띄우고 가져오기를 한 건씩만 보낸다. 나머지는 요청 스레드의 대기열에서 온 순서대로 기다린다.
- * - 한 건이 `timeLimitMs` 를 넘기면 워커를 멈추고 그 한 건만 거절한다.
- * - 기다리는 가져오기가 `maxWaiting` 건이면 새 가져오기를 받지 않고 바로 거절한다.
+ * - 한 건이 `PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS` 를 넘기면 워커를 멈추고 그 한 건만 거절한다.
+ * - 기다리는 가져오기가 `PROCEDURE_BOOK_IMPORT_MAX_WAITING` 건이면 새 가져오기를 받지 않고 바로 거절한다.
  * - 워커가 죽으면 처리하던 한 건만 거절한다. 기다리던 가져오기는 새 워커가 이어서 처리한다.
  * - 처리할 가져오기가 없으면 워커가 프로세스 종료를 막지 않는다(`unref`).
  * - 결과는 요청 스레드에서 가져온 것과 같다. 워커와 주고받는 값은 구조화 복제로 옮긴다.
  */
 @Injectable()
 export class ProcedureBookYamlImporter implements OnModuleDestroy {
-  /** 테스트가 바꿔 쓴다. */
-  protected timeLimitMs = PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS;
-  protected readonly maxWaiting = PROCEDURE_BOOK_IMPORT_MAX_WAITING;
-
   private readonly logger = new Logger(ProcedureBookYamlImporter.name);
   private readonly waiting: ImportJob[] = [];
   private worker: Worker | null = null;
@@ -84,9 +78,14 @@ export class ProcedureBookYamlImporter implements OnModuleDestroy {
     files: readonly ProcedureBookYamlFile[],
   ): Promise<ProcedureBookImportResult> {
     if (this.closed) return Promise.reject(stoppedError());
-    if (this.running !== null && this.waiting.length >= this.maxWaiting) {
+    if (
+      this.running !== null &&
+      this.waiting.length >= PROCEDURE_BOOK_IMPORT_MAX_WAITING
+    ) {
       return Promise.reject(
-        new ProcedureBookYamlImportQueueFullError(this.maxWaiting),
+        new ProcedureBookYamlImportQueueFullError(
+          PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+        ),
       );
     }
     const id = this.nextId;
@@ -104,6 +103,14 @@ export class ProcedureBookYamlImporter implements OnModuleDestroy {
     const unfinished = [this.takeRunning(), ...this.waiting.splice(0)];
     for (const job of unfinished) job?.reject(stoppedError());
     await worker?.terminate();
+  }
+
+  /**
+   * 가져오기 한 건의 시간 상한. 워커를 확보한 뒤 한 건을 맡길 때 읽는다. 값은 스펙이 정해서 설정으로 열지 않는다.
+   * 테스트만 재정의한다.
+   */
+  protected get timeLimitMs(): number {
+    return PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS;
   }
 
   /**
