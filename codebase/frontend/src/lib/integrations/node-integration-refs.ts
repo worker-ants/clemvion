@@ -7,7 +7,7 @@ import type { IntegrationScope } from "@/lib/api/integrations";
  * - 통합 선택기는 지금 사용자가 워크플로우 작성자가 아니면 자기 개인 통합을 고를 수 없는 항목으로 보인다(REQ-INTMGMT-056).
  * - 붙여넣기와 복제는 지금 사용자가 그 워크플로우에서 고를 수 없는 참조를 비운다(REQ-EDITOR-059).
  *
- * 둘 다 사용자 편의이고 권위는 서버의 저장 검사다. 참조의 자리는 CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」 목록을 따르고
+ * 둘 다 사용자 편의이고 권위는 서버의 저장 검사다. 참조의 자리는 CLE-PLAT-DATA-INTREF 「통합 참조」 목록을 따르고
  * 백엔드 `modules/integrations/node-integration-refs.ts` 와 같게 둔다. 지금은 두 패키지에 한 벌씩 있어서 백엔드
  * `node-integration-refs.spec.ts` 가 이 파일의 목록을 읽어 백엔드 목록과 맞춰 본다. 노드 유형 목록은 아래 상수의
  * `new Set([...])` 리터럴로, 연결 키는 배열 리터럴로 두어야 그 테스트가 읽는다. 목록과 순수 함수를 `codebase/packages/` 의
@@ -96,7 +96,7 @@ function shouldClear(
 
 /**
  * 노드 하나의 `config` 에서 지금 사용자가 고를 수 없는 통합 참조를 비운다. `config.integrationId` 는 키를 지우고 MCP 서버
- * 항목은 항목째 뺀다. 연결은 그 키를 지운다(CLE-PLAT-DATA 「참조의 소속」 의 «비울 때»). 절차집은 문자열이 아닌 값만
+ * 항목은 항목째 뺀다. 연결은 그 키를 지운다(CLE-PLAT-DATA-INTREF 「통합 참조」 의 «비울 때»). 절차집은 문자열이 아닌 값만
  * `procedureBookName` 과 함께 비운다. 비운 것이 없으면 받은 `config` 를 그대로 돌려준다.
  *
  * 통합 목록 · 지금 사용자 · 워크플로우 작성자 가운데 하나라도 모르면 비우지 않는다. 모르는 참조를 비우면 쓸 수 있는 참조까지

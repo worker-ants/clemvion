@@ -1,5 +1,5 @@
 /*
- * 노드 `config` 안의 통합 참조(CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」). 참조의 자리는 그 목록 하나가 정하고 백엔드는
+ * 노드 `config` 안의 통합 참조(CLE-PLAT-DATA-INTREF 「통합 참조」). 참조의 자리는 그 목록 하나가 정하고 백엔드는
  * 참조를 꺼내는 코드를 이 파일에 둔다. 저장 검사(노드 생성 · 수정, 캔버스 저장)와 참조 비우기(복제 · 가져오기 · 버전 복원)가
  * 모두 이 함수들로 참조를 꺼내고 비운다. 노드가 통합을 참조하는 자리가 새로 생기면 여기와 스펙 목록에 함께 더한다.
  *
@@ -84,7 +84,10 @@ export type NodeIntegrationRefKind =
 /** 노드 안의 통합 참조 하나. */
 export interface NodeIntegrationRef {
   kind: NodeIntegrationRefKind;
-  /** 노드 안의 경로. {@link INTEGRATION_ID_FIELD} 또는 {@link mcpServerRefField}(`j` 는 비우기 전 순서). */
+  /**
+   * 노드 안의 경로. {@link INTEGRATION_ID_FIELD} · {@link mcpServerRefField}(첨자는 비우기 전 순서) ·
+   * {@link connectionRefField} · {@link PROCEDURE_BOOK_ID_FIELD} 넷 중 하나다.
+   */
   field: string;
   /**
    * 참조한 통합 id. `kind` 가 `procedureBook` 이면 절차집 id 다. 값이 문자열이 아니면 `null` 이다. 어느 대상도 가리키지 못하므로
@@ -199,7 +202,7 @@ export function extractNodeIntegrationRefs(
 }
 
 /**
- * 새로 넣거나 바꾼 참조만 돌려준다(CLE-PLAT-DATA 「참조의 소속」). `stored` 가 없으면(새 노드) 모든 참조가 새 참조다.
+ * 새로 넣거나 바꾼 참조만 돌려준다(CLE-PLAT-DATA-INTREF 「통합 참조」). `stored` 가 없으면(새 노드) 모든 참조가 새 참조다.
  *
  * - 값이 하나인 자리(`config.integrationId` · `config.connections.<key>` · `config.procedureBookId`)는 같은 자리의 저장된
  *   값과 다르면 바뀐 참조다. HTTP Request 가 `authentication` 을 `integration` 으로 바꾸면 남아 있던 값이 그때부터 쓰이므로
@@ -235,7 +238,7 @@ export function changedNodeIntegrationRefs(
 }
 
 /**
- * `fields` 에 든 참조를 비운 `config` 사본을 돌려준다(CLE-PLAT-DATA 「참조의 소속」 의 «비울 때»). `config.integrationId` 는
+ * `fields` 에 든 참조를 비운 `config` 사본을 돌려준다(CLE-PLAT-DATA-INTREF 「통합 참조」 의 «비울 때»). `config.integrationId` 는
  * 키를 지우고, MCP 서버 항목은 항목째 뺀다. 그 항목의 노출 도구 목록과 토글도 함께 빠진다. 연결은 그 키를 지우고, 절차집은
  * `procedureBookId` 와 `procedureBookName` 을 함께 지운다. 입력은 바꾸지 않는다.
  */

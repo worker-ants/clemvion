@@ -37,11 +37,13 @@ export function linkUpstreamAbort(
 }
 
 /**
- * True when `err` is an AbortError caused by the execution being cancelled.
- * The caller rethrows it so the engine records the node as `cancelled`
- * ([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) rule 19). An AbortError while `upstream` is still open came
- * from the request's own timeout and keeps the caller's transport-failure
- * mapping.
+ * True when `err` is an AbortError caused by the execution's signal aborting.
+ * The caller rethrows it and the engine decides the node status: `failed` when
+ * the server cut the execution off (shutdown or the workflow time limit,
+ * tagged on `upstream.reason`), `cancelled` otherwise
+ * ([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) rules 19 and 23). An AbortError while `upstream` is still
+ * open came from the request's own timeout and keeps the caller's
+ * transport-failure mapping.
  *
  * Unlike the engine's `isAbortError`, which looks at the error alone, this also
  * requires `upstream` to be aborted. Using `isAbortError` here would classify

@@ -3305,7 +3305,7 @@ describe('WorkflowsService', () => {
     });
   });
 
-  describe('노드 config 의 통합 참조 (CLE-PLAT-DATA 「참조의 소속」)', () => {
+  describe('노드 config 의 통합 참조 (CLE-PLAT-DATA-INTREF 「통합 참조」)', () => {
     const PERSONAL = '7b000000-0000-4000-8000-000000000001';
     const OTHER_USER = 'user-uuid-2';
     const trigger = {
