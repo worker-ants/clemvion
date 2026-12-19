@@ -5,7 +5,7 @@ import {
   type SopMetricsEventRow,
   type SopNodeExecutionUsage,
 } from './sop-product-metrics';
-import { SOP_GOLDEN_METRICS_VERSION } from '../eval/sop-golden-harness';
+import { SOP_GOLDEN_METRICS_VERSION } from '../eval/sop-golden-metrics';
 import { findSopStage1Violations } from './sop-violations';
 
 // 판정은 실물 그대로 쓴다. `jest.fn` 으로 감싸기만 해 몇몇 테스트에서만 그 턴에 없는 이벤트 id 를 돌려준다.

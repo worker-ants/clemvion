@@ -1,11 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { randomUUID } from 'node:crypto';
-import { sign } from 'jsonwebtoken';
 import { Client } from 'pg';
 import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { waitForInput, waitForTerminal } from './helpers/execution-polling';
+import { interactionToken } from './helpers/interaction-token';
+import {
+  createBook as createBookNamed,
+  createSopWorkflow,
+  createStubLlm,
+  insertApprovedVersion,
+  ROUTABLE_COMPILED,
+  startManually,
+} from './helpers/sop-workflow';
+import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
 import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
 
 /**
@@ -37,39 +46,10 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
-const TERMINAL = ['completed', 'failed', 'cancelled'];
-// backend-e2e 의 JWT_SECRET(docker-compose.e2e.yml). 테스트 전용 공개 시크릿이다.
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
-
-/**
- * 고객 개념 하나만 있는 컴파일 결과. 메시지가 오면 runner 가 개념 분류(판단 LLM 호출)를 한 번 한다.
- * 절차 · 도구 · 안내 문서는 없다.
- */
-const ROUTABLE_COMPILED = {
-  formatVersion: 1,
-  ontology: { classes: [], instances: [], relations: [], edges: [] },
-  concepts: [{ id: 'order', label: '주문 조회', guides: [], system: false }],
-  procedures: [],
-  tools: [],
-  guides: [],
-  adjacency: {},
-  entryProcedureIds: [],
-};
 
 /** runner 의 auth 분류 고정 안내(CLE-NODE-SOP-EXEC 「에러」) */
 const AUTH_GUIDANCE =
   '상담 설정에 문제가 있어 답하지 못했습니다. 담당자에게 알려 주세요.';
-
-/** InteractionTokenService.issuePerExecution 과 같은 모양의 iext_* 토큰 */
-function interactionToken(executionId: string): string {
-  const jwt = sign(
-    { sub: executionId, aud: 'interaction', jti: randomUUID() },
-    JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: 3600 },
-  );
-  return `iext_${jwt}`;
-}
 
 interface NodeRow {
   status: string;
@@ -83,57 +63,12 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
   let ownerId: string;
   let ws: string;
   let llmConfigId: string;
+  let api: WorkspaceApi;
 
-  const api = {
-    post: (url: string, body: object = {}) =>
-      request(BASE_URL)
-        .post(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws)
-        .send(body),
-    get: (url: string) =>
-      request(BASE_URL)
-        .get(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws),
-    delete: (url: string) =>
-      request(BASE_URL)
-        .delete(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws),
-  };
+  const createBook = () => createBookNamed(api, 'sop-run-book');
 
-  async function createBook(): Promise<string> {
-    const res = await api.post('/api/procedure-books', {
-      name: uniqueName('sop-run-book').slice(0, 100),
-    });
-    expect(res.status).toBe(201);
-    return res.body.data.id as string;
-  }
-
-  /** 승인 버전 행을 넣는다. 승인 API 는 임베딩 호출이 필요해 `procedure-book-approve.e2e-spec.ts` 가 따로 본다. */
-  async function insertVersion(
-    bookId: string,
-    version: number,
-    compiled: object = { tools: [] },
-  ): Promise<void> {
-    await db.query(
-      `INSERT INTO procedure_book_version
-         (id, procedure_book_id, version, definition, compiled, services, warnings,
-          embedding_config_id, embedding_model, concept_embeddings, procedure_embeddings, guide_embeddings,
-          source_revision, approved_by)
-       VALUES ($1, $2, $3, '{"formatVersion":1}', $6, '{}', '[]',
-               $4, 'text-embedding-3-small', '{}', '{}', '{}', $3, $5)`,
-      [
-        randomUUID(),
-        bookId,
-        version,
-        randomUUID(),
-        ownerId,
-        JSON.stringify(compiled),
-      ],
-    );
-  }
+  const approve = (bookId: string, compiled: object = { tools: [] }) =>
+    insertApprovedVersion(db, { bookId, approvedBy: ownerId, compiled });
 
   /** manual_trigger → sop_agent 워크플로우를 만들고 실행해 executionId 를 돌려준다. */
   async function run(
@@ -143,65 +78,13 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     executionId: string;
     sopId: string;
   }> {
-    const wf = await api.post('/api/workflows', {
-      name: uniqueName('sop-run-wf'),
+    const { workflowId, sopId } = await createSopWorkflow(api, {
+      namePrefix: 'sop-run-wf',
+      procedureBookId: bookId,
+      llmConfigId: llm,
+      isActive: false,
     });
-    expect(wf.status).toBe(201);
-    const workflowId = wf.body.data.id as string;
-    const triggerId = randomUUID();
-    const sopId = randomUUID();
-    const saved = await api.post(`/api/workflows/${workflowId}/save`, {
-      nodes: [
-        {
-          id: triggerId,
-          type: 'manual_trigger',
-          category: 'trigger',
-          label: 'Start',
-          positionX: 0,
-          positionY: 0,
-          config: {},
-        },
-        {
-          id: sopId,
-          type: 'sop_agent',
-          category: 'ai',
-          label: 'Support',
-          positionX: 240,
-          positionY: 0,
-          config: { procedureBookId: bookId, llmConfigId: llm },
-        },
-      ],
-      edges: [
-        {
-          sourceNodeId: triggerId,
-          sourcePort: 'out',
-          targetNodeId: sopId,
-          targetPort: 'in',
-        },
-      ],
-    });
-    expect(saved.status).toBe(200);
-    const exec = await api.post(`/api/workflows/${workflowId}/execute`, {});
-    expect(exec.status).toBe(202);
-    return { executionId: exec.body.data.executionId as string, sopId };
-  }
-
-  async function pollExecution(
-    executionId: string,
-    done: (status: string) => boolean,
-    timeoutMs = 20_000,
-  ): Promise<string> {
-    const start = Date.now();
-    let last = '';
-    while (Date.now() - start < timeoutMs) {
-      const res = await api.get(`/api/executions/${executionId}`);
-      if (res.status === 200) {
-        last = (res.body.data as { status: string }).status;
-        if (done(last)) return last;
-      }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    throw new Error(`poll timed out at status=${last} (${executionId})`);
+    return { executionId: await startManually(api, workflowId), sopId };
   }
 
   async function nodeRow(
@@ -224,17 +107,8 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     token = owner.accessToken;
     ownerId = owner.userId;
     ws = await createTeamWorkspace(BASE_URL, token, uniqueName('SOPRUN'));
-    const llm = await api.post('/api/model-configs', {
-      kind: 'chat',
-      provider: 'openai',
-      name: uniqueName('sop-run-llm'),
-      apiKey: 'stub-not-used',
-      defaultModel: 'stub-model',
-      defaultParams: {},
-      isDefault: false,
-    });
-    expect(llm.status).toBe(201);
-    llmConfigId = llm.body.data.id as string;
+    api = createWorkspaceApi(BASE_URL, token, ws);
+    llmConfigId = await createStubLlm(api, 'sop-run-llm');
   }, 60_000);
 
   afterAll(async () => {
@@ -243,14 +117,10 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
 
   it('승인 버전이 있으면 LLM 없이 대화 대기에 들어가고 대화 종료로 user_ended 포트를 나간다', async () => {
     const book = await createBook();
-    await insertVersion(book, 1);
+    await approve(book);
     const { executionId, sopId } = await run(book);
 
-    const parked = await pollExecution(
-      executionId,
-      (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
-    );
-    expect(parked).toBe('waiting_for_input');
+    await waitForInput(api, executionId);
 
     const waiting = await nodeRow(executionId, sopId);
     expect(waiting.status).toBe('waiting_for_input');
@@ -284,7 +154,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
       .send({ command: 'end_conversation', nodeId: sopId });
     expect(ended.status).toBe(202);
 
-    const final = await pollExecution(executionId, (s) => TERMINAL.includes(s));
+    const final = await waitForTerminal(api, executionId);
     expect(final).toBe('completed');
     const done = await nodeRow(executionId, sopId);
     expect(done.status).toBe('completed');
@@ -301,14 +171,9 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
 
   it('대화를 끝내면 node_end 추적을 마지막 노드 출력과 함께 sop_trace_event 에 남긴다', async () => {
     const book = await createBook();
-    await insertVersion(book, 1);
+    await approve(book);
     const { executionId, sopId } = await run(book);
-    expect(
-      await pollExecution(
-        executionId,
-        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
-      ),
-    ).toBe('waiting_for_input');
+    await waitForInput(api, executionId);
 
     // 턴을 한 번 돈 체크포인트로 만든다. 승인 버전이 없으면 node_end 를 남기지 않는다.
     const marked = await db.query<{ id: string; session_id: string }>(
@@ -358,9 +223,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     } finally {
       socket.close();
     }
-    expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
-      'completed',
-    );
+    expect(await waitForTerminal(api, executionId)).toBe('completed');
 
     const done = await nodeRow(executionId, sopId);
     expect(done.status).toBe('completed');
@@ -431,14 +294,9 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
 
   it('확인 카드 대기는 상태 조회에서 ai_conversation 으로 합쳐 카드 · 선택지를 싣고 카드 응답은 형식을 검사한 뒤 받는다', async () => {
     const book = await createBook();
-    await insertVersion(book, 1);
+    await approve(book);
     const { executionId, sopId } = await run(book);
-    expect(
-      await pollExecution(
-        executionId,
-        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
-      ),
-    ).toBe('waiting_for_input');
+    await waitForInput(api, executionId);
 
     // 카드 턴이 남기는 저장 출력: 대기 표면 sop_confirmation 과 conversationConfig 의 카드 · 선택지.
     const card = {
@@ -596,7 +454,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     const book = await createBook();
     const { executionId, sopId } = await run(book);
 
-    await pollExecution(executionId, (s) => TERMINAL.includes(s));
+    await waitForTerminal(api, executionId);
     const row = await nodeRow(executionId, sopId);
     expect(row.status).toBe('failed');
     const out = row.output_data as Record<string, unknown>;
@@ -614,26 +472,11 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
 
   it('메시지 턴의 LLM 호출이 실패하면 고정 안내 · error 추적과 함께 error 포트로 실패한다', async () => {
     // 이 테스트만 쓰는 모델 설정이다. 대기에 들어간 뒤 지워 판단 호출의 설정 조회를 실패하게 한다.
-    const llm = await api.post('/api/model-configs', {
-      kind: 'chat',
-      provider: 'openai',
-      name: uniqueName('sop-run-gone'),
-      apiKey: 'stub-not-used',
-      defaultModel: 'stub-model',
-      defaultParams: {},
-      isDefault: false,
-    });
-    expect(llm.status).toBe(201);
-    const goneLlmId = llm.body.data.id as string;
+    const goneLlmId = await createStubLlm(api, 'sop-run-gone');
     const book = await createBook();
-    await insertVersion(book, 1, ROUTABLE_COMPILED);
+    await approve(book, ROUTABLE_COMPILED);
     const { executionId, sopId } = await run(book, goneLlmId);
-    expect(
-      await pollExecution(
-        executionId,
-        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
-      ),
-    ).toBe('waiting_for_input');
+    await waitForInput(api, executionId);
     const parked = await db.query<{ id: string }>(
       `SELECT id FROM node_execution
          WHERE execution_id = $1 AND node_id = $2 AND status = 'waiting_for_input'`,
@@ -682,9 +525,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     } finally {
       socket.close();
     }
-    expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
-      'failed',
-    );
+    expect(await waitForTerminal(api, executionId)).toBe('failed');
 
     const row = await nodeRow(executionId, sopId);
     expect(row.status).toBe('failed');

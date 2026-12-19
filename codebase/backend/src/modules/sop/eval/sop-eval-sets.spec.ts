@@ -15,6 +15,7 @@ const WORLD_MODULES = [
   './sop-golden-world',
   './sop-template-world',
   './sop-golden-tools',
+  './sop-golden-tool-handlers',
   './sop-template-tools',
 ];
 

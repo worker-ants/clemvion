@@ -1,11 +1,24 @@
 import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
-import crypto, { randomUUID } from 'node:crypto';
-import { sign } from 'jsonwebtoken';
 import { Client } from 'pg';
-import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { executionInputOf } from './helpers/execution-polling';
+import { runFailedTurn } from './helpers/sop-failed-turn';
+import {
+  createApprovedBook,
+  createSopWorkflow,
+  createStubLlm,
+} from './helpers/sop-workflow';
+import {
+  createWebChatTrigger,
+  deleteTriggers,
+  IDENTITY_USER_ID,
+  signedIdentity,
+  startByWebhook,
+  type IdentityMode,
+} from './helpers/webchat-identity';
+import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
 import { findSopStage1Violations } from '../src/modules/sop/metrics/sop-violations';
 import { logSopTraceViolations } from '../src/modules/sop/metrics/sop-violation-log';
 
@@ -33,36 +46,6 @@ import { logSopTraceViolations } from '../src/modules/sop/metrics/sop-violation-
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
-const TERMINAL = ['completed', 'failed', 'cancelled'];
-// backend-e2e 의 JWT_SECRET(docker-compose.e2e.yml). 테스트 전용 공개 시크릿이다.
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
-const WEBCHAT_ON = { enabled: true, tokenStrategy: 'per_execution' };
-const USER_ID = 'member.01';
-
-type IdentityMode = 'off' | 'optional' | 'required';
-
-/** 고객 개념 하나만 있는 컴파일 결과. 메시지가 오면 runner 가 개념 분류(판단 LLM 호출)를 한 번 한다. */
-const ROUTABLE_COMPILED = {
-  formatVersion: 1,
-  ontology: { classes: [], instances: [], relations: [], edges: [] },
-  concepts: [{ id: 'order', label: '주문 조회', guides: [], system: false }],
-  procedures: [],
-  tools: [],
-  guides: [],
-  adjacency: {},
-  entryProcedureIds: [],
-};
-
-/** InteractionTokenService.issuePerExecution 과 같은 모양의 iext_* 토큰 */
-function interactionToken(executionId: string): string {
-  const jwt = sign(
-    { sub: executionId, aud: 'interaction', jti: randomUUID() },
-    JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: 3600 },
-  );
-  return `iext_${jwt}`;
-}
 
 interface TraceRow {
   id: string;
@@ -75,180 +58,30 @@ interface TraceRow {
 
 describe('SOP 턴 추적의 identity (e2e)', () => {
   let db: Client;
-  let token: string;
+  let api: WorkspaceApi;
   let ownerId: string;
-  let ws: string;
   const createdTriggerIds: string[] = [];
 
-  const api = {
-    post: (url: string, body: object = {}) =>
-      request(BASE_URL)
-        .post(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws)
-        .send(body),
-    patch: (url: string, body: object) =>
-      request(BASE_URL)
-        .patch(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws)
-        .send(body),
-    get: (url: string) =>
-      request(BASE_URL)
-        .get(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws),
-    delete: (url: string) =>
-      request(BASE_URL)
-        .delete(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws),
-  };
-
-  /** 요청마다 다른 문서용 IP(RFC 5737 TEST-NET-3)로 공개 웹훅 시작 한도를 피한다. */
-  function randomClientIp(): string {
-    const b = crypto.randomBytes(2);
-    return `203.0.${b[0]}.${b[1]}`;
-  }
-
-  function signedIdentity(
-    secret: string,
-    userId = USER_ID,
-  ): Record<string, unknown> {
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const signature = crypto
-      .createHmac('sha256', secret)
-      .update(`v1.${userId}.${issuedAt}`, 'utf8')
-      .digest('hex');
-    return { userId, issuedAt, signature };
-  }
-
-  async function createLlm(): Promise<string> {
-    const llm = await api.post('/api/model-configs', {
-      kind: 'chat',
-      provider: 'openai',
-      name: uniqueName('sop-ident-llm'),
-      apiKey: 'stub-not-used',
-      defaultModel: 'stub-model',
-      defaultParams: {},
-      isDefault: false,
-    });
-    expect(llm.status).toBe(201);
-    return llm.body.data.id as string;
-  }
-
-  /** 절차집과 승인 버전 행을 넣는다. 승인 API 는 임베딩 호출이 필요해 행을 직접 넣는다. */
-  async function createApprovedBook(): Promise<string> {
-    const res = await api.post('/api/procedure-books', {
-      name: uniqueName('sop-ident-book').slice(0, 100),
-    });
-    expect(res.status).toBe(201);
-    const bookId = res.body.data.id as string;
-    await db.query(
-      `INSERT INTO procedure_book_version
-         (id, procedure_book_id, version, definition, compiled, services, warnings,
-          embedding_config_id, embedding_model, concept_embeddings, procedure_embeddings, guide_embeddings,
-          source_revision, approved_by)
-       VALUES ($1, $2, 1, '{"formatVersion":1}', $5, '{}', '[]',
-               $3, 'text-embedding-3-small', '{}', '{}', '{}', 1, $4)`,
-      [
-        randomUUID(),
-        bookId,
-        randomUUID(),
-        ownerId,
-        JSON.stringify(ROUTABLE_COMPILED),
-      ],
-    );
-    return bookId;
-  }
-
-  /**
-   * manual_trigger → sop_agent 워크플로우와 웹채팅 웹훅 트리거를 만든다. 시크릿을 발급하고 고객 식별 모드를 저장한다.
-   */
+  /** manual_trigger → sop_agent 워크플로우에 고객 식별 모드를 정한 웹채팅 트리거를 붙인다. */
   async function createWebChatSop(
     mode: IdentityMode,
     llmConfigId: string,
   ): Promise<{ path: string; secret: string; sopId: string }> {
-    const wf = await api.post('/api/workflows', {
-      name: uniqueName('sop-ident-wf'),
-      isActive: true,
+    const { workflowId, sopId } = await createSopWorkflow(api, {
+      namePrefix: 'sop-ident-wf',
+      procedureBookId: await createApprovedBook(api, db, {
+        namePrefix: 'sop-ident-book',
+        approvedBy: ownerId,
+      }),
+      llmConfigId,
     });
-    expect(wf.status).toBe(201);
-    const workflowId = wf.body.data.id as string;
-    const triggerNodeId = randomUUID();
-    const sopId = randomUUID();
-    const bookId = await createApprovedBook();
-    const saved = await api.post(`/api/workflows/${workflowId}/save`, {
-      nodes: [
-        {
-          id: triggerNodeId,
-          type: 'manual_trigger',
-          category: 'trigger',
-          label: 'Start',
-          positionX: 0,
-          positionY: 0,
-          config: {},
-        },
-        {
-          id: sopId,
-          type: 'sop_agent',
-          category: 'ai',
-          label: 'Support',
-          positionX: 240,
-          positionY: 0,
-          config: { procedureBookId: bookId, llmConfigId },
-        },
-      ],
-      edges: [
-        {
-          sourceNodeId: triggerNodeId,
-          sourcePort: 'out',
-          targetNodeId: sopId,
-          targetPort: 'in',
-        },
-      ],
-    });
-    expect(saved.status).toBe(200);
-
-    const path = randomUUID();
-    const created = await api.post('/api/triggers', {
+    const { path, secret } = await createWebChatTrigger(api, {
       workflowId,
-      type: 'webhook',
-      name: uniqueName('sop-ident-hook'),
-      endpointPath: path,
-      isActive: true,
-      interaction: WEBCHAT_ON,
+      namePrefix: 'sop-ident-hook',
+      createdTriggerIds,
+      mode,
     });
-    expect(created.status).toBe(201);
-    const triggerId = created.body.data.id as string;
-    createdTriggerIds.push(triggerId);
-    const rotated = await api.post(
-      `/api/triggers/${triggerId}/identity/rotate-secret`,
-    );
-    expect(rotated.status).toBe(200);
-    const patched = await api.patch(`/api/triggers/${triggerId}`, {
-      interaction: { ...WEBCHAT_ON, identity: { mode } },
-    });
-    expect(patched.status).toBe(200);
-    return { path, secret: rotated.body.data.secret as string, sopId };
-  }
-
-  async function pollExecution(
-    executionId: string,
-    done: (status: string) => boolean,
-    timeoutMs = 20_000,
-  ): Promise<string> {
-    const start = Date.now();
-    let last = '';
-    while (Date.now() - start < timeoutMs) {
-      const res = await api.get(`/api/executions/${executionId}`);
-      if (res.status === 200) {
-        last = (res.body.data as { status: string }).status;
-        if (done(last)) return last;
-      }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    throw new Error(`poll timed out at status=${last} (${executionId})`);
+    return { path, secret, sopId };
   }
 
   /**
@@ -258,48 +91,27 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
     mode: IdentityMode,
     identityOf: (secret: string) => Record<string, unknown> | undefined,
   ): Promise<{ inputIdentity: unknown; rows: TraceRow[] }> {
-    const llmId = await createLlm();
+    const llmId = await createStubLlm(api, 'sop-ident-llm');
     const chat = await createWebChatSop(mode, llmId);
     // undefined 면 identity 키 없이 보낸다(서명 없이 시작).
     const identity = identityOf(chat.secret);
-    const started = await request(BASE_URL)
-      .post(`/api/hooks/${chat.path}`)
-      .set('X-Forwarded-For', randomClientIp())
-      .send({ message: 'hi', ...(identity ? { identity } : {}) });
-    expect(started.status).toBe(202);
-    const executionId = started.body.data.executionId as string;
-    expect(
-      await pollExecution(
-        executionId,
-        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
-      ),
-    ).toBe('waiting_for_input');
+    const executionId = await startByWebhook(BASE_URL, chat.path, {
+      message: 'hi',
+      ...(identity ? { identity } : {}),
+    });
+    await runFailedTurn(BASE_URL, api, {
+      executionId,
+      sopId: chat.sopId,
+      llmId,
+    });
 
-    expect((await api.delete(`/api/model-configs/${llmId}`)).status).toBe(204);
-    const sent = await request(BASE_URL)
-      .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
-      .send({
-        command: 'submit_message',
-        nodeId: chat.sopId,
-        message: '주문 상태가 궁금해요',
-      });
-    expect(sent.status).toBe(202);
-    expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
-      'failed',
-    );
-
-    const input = await db.query<{ input_data: Record<string, unknown> }>(
-      'SELECT input_data FROM execution WHERE id = $1',
-      [executionId],
-    );
     const rows = await db.query<TraceRow>(
       `SELECT id::text, type, case_id, turn_index, node_execution_id::text, data
          FROM sop_trace_event WHERE execution_id = $1 ORDER BY id`,
       [executionId],
     );
     return {
-      inputIdentity: input.rows[0].input_data.identity,
+      inputIdentity: (await executionInputOf(db, executionId)).identity,
       rows: rows.rows,
     };
   }
@@ -328,17 +140,17 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
       uniqueEmail('sop-ident'),
       db,
     );
-    token = owner.accessToken;
     ownerId = owner.userId;
-    ws = await createTeamWorkspace(BASE_URL, token, uniqueName('SOPIDENT'));
+    const ws = await createTeamWorkspace(
+      BASE_URL,
+      owner.accessToken,
+      uniqueName('SOPIDENT'),
+    );
+    api = createWorkspaceApi(BASE_URL, owner.accessToken, ws);
   }, 60_000);
 
   afterAll(async () => {
-    for (const id of createdTriggerIds) {
-      await db
-        .query('DELETE FROM trigger WHERE id = $1', [id])
-        .catch(() => undefined);
-    }
+    await deleteTriggers(db, createdTriggerIds);
     if (db) await db.end();
   });
 
@@ -347,7 +159,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
       signedIdentity(secret),
     );
     expect(inputIdentity).toEqual({
-      userId: USER_ID,
+      userId: IDENTITY_USER_ID,
       verified: true,
       method: 'hmac',
       source: null,
@@ -356,7 +168,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
     const start = turnStartOf(rows);
     // 실행 입력의 identity 를 바꾸지 않고 싣는다(CLE-SOP-EVAL-TRACE 「이벤트 종류와 필드」).
     expect(start.data.identity).toEqual(inputIdentity);
-    expect(start.data.principal).toBe(USER_ID);
+    expect(start.data.principal).toBe(IDENTITY_USER_ID);
     expect(rows.map((r) => r.type)).toEqual(
       expect.arrayContaining(['turn_start', 'error', 'node_end']),
     );
@@ -437,7 +249,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
       name: 'optional · 서명 없이 검증 결과 모양(verified: true)만 보냄',
       mode: 'optional',
       identityOf: () => ({
-        userId: USER_ID,
+        userId: IDENTITY_USER_ID,
         verified: true,
         method: 'hmac',
         source: null,
