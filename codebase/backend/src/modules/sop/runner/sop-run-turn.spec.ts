@@ -2021,7 +2021,98 @@ describe('runTurn — 임베딩으로 추리기', () => {
 
     expect(eventsOf(result, 'concept')[0].data).toMatchObject({
       narrowFailed: 'embedding_mismatch',
+      primary: null,
     });
+    expect(env.ports.embedding.calls).toHaveLength(1);
+    expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
+  });
+
+  it('저장된 진입 절차 벡터의 길이가 후보마다 섞였으면 절차를 추리지 않는다', async () => {
+    const env = embedSetup({
+      ...embeddings,
+      entryProcedures: { ...embeddings.entryProcedures, return: [0, 1, 0] },
+    });
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      selected: null,
+      method: 'none',
+      narrowFailed: 'embedding_mismatch',
+    });
+    expect(env.ports.llm.callsOf('classify', 'procedure')).toHaveLength(0);
+  });
+
+  it('일부 후보에만 저장된 벡터가 없으면 그 후보를 뒤로 두고 추린다', async () => {
+    // 정의 순서로 앞에 오는 개념과 남아야 할 절차의 경쟁 후보에서 벡터를 뺀다.
+    const env = embedSetup({
+      ...embeddings,
+      concepts: {
+        'inq.cancel': [0, 1],
+        'inq.address': [0, 1],
+        'inq.change': [1, 0],
+      },
+      entryProcedures: { exchange: [1, 0] },
+    });
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    const [concept] = eventsOf(result, 'concept');
+    expect(concept.data).toMatchObject({
+      shortlist: ['inq.change'],
+      narrowed: { from: 4, to: 1 },
+    });
+    expect(concept.data).not.toHaveProperty('narrowFailed');
+    const [candidates] = eventsOf(result, 'candidates');
+    expect(candidates.data).toMatchObject({ selected: 'exchange' });
+    expect(candidates.data).not.toHaveProperty('narrowFailed');
+  });
+
+  it('추릴 개념에 저장된 벡터가 하나도 없으면 추리지 않고 embedding_mismatch 로 되묻는다', async () => {
+    const env = embedSetup({ ...embeddings, concepts: {} });
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    const [concept] = eventsOf(result, 'concept');
+    expect(concept.data).toMatchObject({
+      narrowFailed: 'embedding_mismatch',
+      primary: null,
+    });
+    expect(concept.data).not.toHaveProperty('narrowed');
+    expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
+  });
+
+  it('추릴 진입 절차에 저장된 벡터가 하나도 없으면 절차를 추리지 않고 embedding_mismatch 로 되묻는다', async () => {
+    const env = embedSetup({ ...embeddings, entryProcedures: {} });
+    env.ports.embedding.result = { ok: true, vector: [1, 0] };
+
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('교환하고 싶어요'),
+    );
+
+    expect(eventsOf(result, 'candidates')[0].data).toMatchObject({
+      selected: null,
+      method: 'none',
+      narrowFailed: 'embedding_mismatch',
+    });
+    expect(env.ports.llm.callsOf('classify', 'procedure')).toHaveLength(0);
   });
 
   it('후보 수가 한도와 같으면 저장된 벡터의 길이와 상관없이 임베딩을 부르지 않고 그대로 분류한다', async () => {
