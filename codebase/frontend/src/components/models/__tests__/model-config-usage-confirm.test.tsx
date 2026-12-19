@@ -215,6 +215,29 @@ describe("deleting an embedding config", () => {
       expect(usagesMock).not.toHaveBeenCalled();
     },
   );
+
+  it("looks the list up again each time the dialog opens", async () => {
+    await renderManager();
+    await openDelete();
+    await screen.findByText("Exchange steps");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Delete Model Config")).not.toBeInTheDocument(),
+    );
+
+    // 창을 닫은 사이에 Exchange steps 가 다른 설정으로 다시 승인됐다.
+    const list = deferred<ModelConfigUsage[]>();
+    usagesMock.mockReturnValue(list.promise);
+    await openDelete();
+    expect(usagesMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Exchange steps")).not.toBeInTheDocument();
+    expect(confirmButton()).toBeDisabled();
+
+    list.resolve([BOOKS[1]]);
+    expect(await screen.findByText("Refund steps")).toBeInTheDocument();
+    expect(screen.queryByText("Exchange steps")).not.toBeInTheDocument();
+    expect(confirmButton()).toBeEnabled();
+  });
 });
 
 describe("saving an embedding config", () => {
