@@ -285,7 +285,7 @@
     "codebase/backend/src/modules/workflows/workflows.controller.spec.ts": 2,
     "codebase/backend/src/modules/workflows/workflows.controller.ts": 2,
     "codebase/backend/src/modules/workflows/workflows.service.spec.ts": 2,
-    "codebase/backend/src/modules/workflows/workflows.service.ts": 5,
+    "codebase/backend/src/modules/workflows/workflows.service.ts": 4,
     "codebase/backend/src/nodes/ai/ai-agent/ai-agent.component.ts": 1,
     "codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.spec.ts": 7,
     "codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts": 4,
