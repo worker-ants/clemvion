@@ -142,12 +142,17 @@ describe('WorkflowsService', () => {
     query: jest.fn().mockResolvedValue([]),
   };
 
-  // SOP 에이전트 노드 그래프 경고의 읽기 포트. 기본은 승인 버전이 없는 절차집이고 통합 · 트리거도 없다.
-  const mockSopFacts = {
-    findLatest: jest.fn().mockResolvedValue(new Map()),
-    findByIds: jest.fn().mockResolvedValue(new Map()),
-    findByWorkflow: jest.fn().mockResolvedValue([]),
+  // SOP 에이전트 노드 그래프 경고의 읽기 포트. 기본은 승인 버전이 없는 절차집이고 통합 · 트리거도 없다. 포트마다 따로 둬서
+  // 평가기가 포트를 잘못 배선하면 이 스펙이 잡는다.
+  const mockApprovedBooks = { findLatest: jest.fn() };
+  const mockGrantedScopes = { findByIds: jest.fn() };
+  const mockIdentityTriggers = { findByWorkflow: jest.fn() };
+  const resetSopFactPorts = () => {
+    mockApprovedBooks.findLatest.mockReset().mockResolvedValue(new Map());
+    mockGrantedScopes.findByIds.mockReset().mockResolvedValue(new Map());
+    mockIdentityTriggers.findByWorkflow.mockReset().mockResolvedValue([]);
   };
+  resetSopFactPorts();
 
   // 등록부에는 실제 평가기를 `WorkflowsModule` 과 같은 순서로 넣고 조회만 mock 으로 바꾼다. 테스트가 평가기를 더하거나
   // 바꿀 수 있게 배열을 그대로 주입한다.
@@ -156,9 +161,9 @@ describe('WorkflowsService', () => {
       mockIntegrationRepository as unknown as Repository<Integration>,
     ),
     new SopAgentGraphWarningEvaluator(
-      mockSopFacts as unknown as ProcedureBookApprovedFactsQuery,
-      mockSopFacts as unknown as IntegrationGrantedScopesQuery,
-      mockSopFacts as unknown as WebChatIdentityTriggersQuery,
+      mockApprovedBooks as unknown as ProcedureBookApprovedFactsQuery,
+      mockGrantedScopes as unknown as IntegrationGrantedScopesQuery,
+      mockIdentityTriggers as unknown as WebChatIdentityTriggersQuery,
     ),
   ];
   let evaluators: BackendGraphWarningEvaluator[];
@@ -3744,7 +3749,7 @@ describe('WorkflowsService', () => {
         warn = jest
           .spyOn(Logger.prototype, 'warn')
           .mockImplementation(() => undefined);
-        mockSopFacts.findLatest.mockReset().mockResolvedValue(new Map());
+        resetSopFactPorts();
         // 저장된 노드와 같은 절차집이라 저장 검증이 다시 조회하지 않는다.
         storeNodes([trigger, sopNode]);
       });
@@ -3777,13 +3782,15 @@ describe('WorkflowsService', () => {
         const result = await save();
 
         expect(result.graphWarnings).toEqual([bookNotApproved]);
-        expect(mockSopFacts.findLatest.mock.calls).toEqual([
+        expect(mockApprovedBooks.findLatest.mock.calls).toEqual([
           [[BOOK], 'ws-uuid-1'],
         ]);
         // 커밋 뒤에 조회한다. 읽기 포트는 트랜잭션 매니저를 받지 않는다.
         expect(
           mockWorkflowVersionsService.createVersion.mock.invocationCallOrder[0],
-        ).toBeLessThan(mockSopFacts.findLatest.mock.invocationCallOrder[0]);
+        ).toBeLessThan(
+          mockApprovedBooks.findLatest.mock.invocationCallOrder[0],
+        );
       });
 
       it('saveCanvas 는 SOP 에이전트 노드가 없으면 조회하지 않고 빈 graphWarnings 를 돌려준다', async () => {
@@ -3796,7 +3803,7 @@ describe('WorkflowsService', () => {
         );
 
         expect(result.graphWarnings).toEqual([]);
-        expect(mockSopFacts.findLatest).not.toHaveBeenCalled();
+        expect(mockApprovedBooks.findLatest).not.toHaveBeenCalled();
       });
 
       it('restoreVersion 응답에도 graphWarnings 를 싣는다', async () => {
@@ -3824,12 +3831,12 @@ describe('WorkflowsService', () => {
         );
 
         expect(results).toEqual([]);
-        expect(mockSopFacts.findLatest).not.toHaveBeenCalled();
+        expect(mockApprovedBooks.findLatest).not.toHaveBeenCalled();
       });
 
       describe('사실 조회 실패 격리', () => {
         beforeEach(() => {
-          mockSopFacts.findLatest.mockRejectedValue(new Error('db down'));
+          mockApprovedBooks.findLatest.mockRejectedValue(new Error('db down'));
         });
         const expectSkipLogged = () =>
           expect(warn.mock.calls).toEqual([
@@ -3978,6 +3985,17 @@ describe('WorkflowsService', () => {
             workspaceId: 'ws-uuid-1',
           }),
         );
+        expect(
+          mockWorkflowVersionsService.createVersion,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('트랜잭션 안의 판정이 실패하면 그 오류로 저장을 거부하고 버전을 만들지 않는다', async () => {
+        evaluators[0].evaluateInSaveTransaction = jest
+          .fn()
+          .mockRejectedValue(new Error('tx evaluator down'));
+
+        await expect(save()).rejects.toThrow('tx evaluator down');
         expect(
           mockWorkflowVersionsService.createVersion,
         ).not.toHaveBeenCalled();
