@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 53
+version: 54
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "d6ef08abe5984fbc345d0fc72a52315c7c33a09d1bd677890bb10a72f84dddc7"
+content_hash: "fb2f67a3d9b2260f24a5406261a288eb7b090021fc4cc45f6e0e37079a0e3d11"
 read_as: "approved_fallback"
-task: "CLE-T-60X6AS"
+task: "CLE-T-17CZN9"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "3f2fee4d9a9cdab66cb83bc4c5a661766bdd220bd4417b324bf4da87f26f0b39"
-etag: "sha256-677438ebdf758dd460fb75ea622b1085290fcd25cba608cbed88d86ccc6cf228"
+mirror_sha256: "b3b05fa2d0035e6fc226849e66171c4753b81918af93c6571ba6d25ec1e40bda"
+etag: "sha256-88c32c80656762e134250b13efbdecf1d44190594b0eb4f82f8894e7a2a38606"
 ---
 > 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 는 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -170,7 +170,7 @@ etag: "sha256-677438ebdf758dd460fb75ea622b1085290fcd25cba608cbed88d86ccc6cf228"
 - `codebase/backend/src/modules/executions/background-runs/background-runs.service.ts` (Background Runs 의 `EXECUTION_NOT_FOUND` · `BACKGROUND_RUN_NOT_FOUND` 발행. §6.24)
 - `codebase/backend/src/common/utils/keyset-cursor.ts` (keyset 커서 디코더의 `INVALID_CURSOR` 발행. Background Runs 와 로그인 이력 `GET /api/users/me/login-history` 가 함께 쓴다. §6.24)
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts` (`PROCEDURE_BOOK_*` 코드 상수. §6.26)
-- `codebase/backend/src/modules/sop/procedure-books/procedure-book-exceptions.ts` (절차집 API 의 `PROCEDURE_BOOK_DEFINITION_INVALID` · `PROCEDURE_BOOK_REVISION_CONFLICT` · `PROCEDURE_BOOK_CHECK_FAILED` · `PROCEDURE_BOOK_EMBEDDING_FAILED` 예외 생성. §6.26)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-exceptions.ts` (절차집 API 의 `PROCEDURE_BOOK_DEFINITION_INVALID` · `PROCEDURE_BOOK_REVISION_CONFLICT` · `PROCEDURE_BOOK_CHECK_FAILED` · `PROCEDURE_BOOK_IMPORT_TIMEOUT` · `PROCEDURE_BOOK_EMBEDDING_FAILED` 예외 생성. §6.26)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-books.service.ts` · `procedure-book-approval.service.ts` (절차집 저장 · 승인 API 의 발행, `PROCEDURE_BOOK_IN_USE` 포함. §6.26)
 - `codebase/backend/src/modules/sop/tool/sop-tool-codes.ts` (`SOP_TOOL_CODES`. §6.27 의 코드 · 분류 · 고정 메시지)
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` · `sop-agent-errors.ts` (SOP 에이전트 노드 코드 발행, `SopNodeError` 와 LLM 분류 → 코드 표. §6.6)

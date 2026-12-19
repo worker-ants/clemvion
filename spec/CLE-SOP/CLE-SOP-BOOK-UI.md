@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "935d31f655336e9c6b7331f1fb3d76ecdfb6672ca3a6e77ab4af98d823866108"
+content_hash: "a752bcfc74ac5cfa5997a7f9cc99f0d0a37aa5e90eb587c68776783fb8679232"
 read_as: "approved_fallback"
-task: "CLE-T-11MVZX"
+task: "CLE-T-17CZN9"
 source_paths: []
-mirror_sha256: "6c05d86a2dd5ccac978e32d4a5540a325f307b354f8afcfe8817ceb9e97f6244"
-etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
+mirror_sha256: "db29cd4dd5724420713301f59e69f294b490af813fb11501f6e59a29cc2d1156"
+etag: "sha256-42d3a83a5bf2b4d8ca758d111a34f9fa614a4ae706a827a3c2e459acf40a5831"
 ---
 ## 개요
 
@@ -139,8 +139,9 @@ etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
 
 ### 가져오기와 내보내기
 
-- 가져오기 대화상자는 YAML 파일 여러 개(`.yaml` · `.yml`)를 받는다. 초안 전체를 바꾼다는 것을 알리고 확인을 받는다.
+- 가져오기 대화상자는 YAML 파일(`.yaml` · `.yml`)을 20개까지 받는다. 더 고르면 넘는 파일을 빼고 알린다. 새 절차집 대화상자도 같다. 초안 전체를 바꾼다는 것을 알리고 확인을 받는다.
 - 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 면 파일 · 줄 · 열 · 정의 안 경로 목록을 보여 준다. 초안은 그대로다.
+- 가져오기와 새 절차집 만들기가 422 `PROCEDURE_BOOK_IMPORT_TIMEOUT` 이면 같은 키가 되풀이된 곳이 있는지 보거나 내용을 줄이라고 알린다. 503 `SERVICE_UNAVAILABLE` 이면 잠시 뒤 다시 하라고 알린다.
 - 내보내기 파일 이름은 `<절차집 이름>-v<번호>.yaml`, 초안이면 `<절차집 이름>-draft.yaml` 이다. 파일 이름에 쓸 수 없는 글자는 `_` 로 바꾼다.
 
 ### 사용처 탭
@@ -203,7 +204,7 @@ etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
 | GET | `/api/procedure-books/:id/usages` | 멤버 | 사용처 |
 | GET | `/api/procedure-book-templates` | 멤버 | 템플릿 목록 |
 
-- 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다. 구현은 POST 기본값 201 을 `@HttpCode(200)` 으로 바꾼다. 자원을 만들지 않는 POST 의 행은 [응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)에 아직 없어 여기서 정한다.
+- 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다([응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)).
 - `:id` 는 UUID 이고 `:version` 은 1 이상의 정수다([경로 id 파라미터](../CLE-API/CLE-API-CONV-URL.md#43-경로-id-파라미터)).
 
 ### 요청
@@ -217,7 +218,9 @@ etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
 | 승인 | `{ expectedRevision, note? }` |
 | 불러오기 | `{ expectedRevision }` |
 
-`files[].content` 는 YAML 문자열이다. 만들기 · 저장 · 가져오기 · 검증의 본문 한도는 1MB 다. 절차집 경로에만 body-parser 한도를 올린 것이다. 나머지 요청은 서버 기본 한도(100KB)를 따른다. 한도를 넘으면 전역 413 `PAYLOAD_TOO_LARGE` 다([시스템 · 유효성 검증 에러 코드](../CLE-API/CLE-API-ERRCODES-SYSVAL.md)).
+저장의 `description` 은 키를 빼면 그대로 두고 `null` 을 주면 지운다([PATCH 의 `null`](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)).
+
+`files[].content` 는 YAML 문자열이다. `files` 는 20개까지 받는다. 처리 시간과 대기 한도는 [정의 형식 「가져오기 한도」](CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)가 정한다. 만들기 · 저장 · 가져오기 · 검증의 본문 한도는 1MB 다. 절차집 경로에만 body-parser 한도를 올린 것이다. 나머지 요청은 서버 기본 한도(100KB)를 따른다. 한도를 넘으면 전역 413 `PAYLOAD_TOO_LARGE` 다([시스템 · 유효성 검증 에러 코드](../CLE-API/CLE-API-ERRCODES-SYSVAL.md)).
 
 ### 응답
 
@@ -241,13 +244,13 @@ etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
 - 절차집 목록은 [페이지 목록](../CLE-API/CLE-API-CONV-RESP.md#52-목록-응답) `{ data: [...], pagination }` 이고 [offset 방식](../CLE-API/CLE-API-CONV-RESP.md#81-offset-방식-기본)으로 나눈다. 항목은 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다.
 - 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.
 - 사용처와 템플릿 목록은 [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답) `{ data: { items } }` 다. 사용처 항목은 `{ workflowId, workflowName, nodes: [{ nodeId, nodeName }] }`, 템플릿 항목은 `{ key, name, services }` 다.
-- 내보내기는 봉투 없이 `Content-Type: application/yaml` 과 첨부 파일 이름을 담은 `Content-Disposition` 으로 답한다.
+- 내보내기는 [파일 내려받기](../CLE-API/CLE-API-CONV-RESP.md#56-파일-내려받기-응답) 응답이다. `Content-Type` 은 `application/yaml` 이다.
 
 ### 에러
 
 | 코드 | HTTP | 언제 |
 | --- | --- | --- |
-| `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` 와 `files` 를 함께 줌, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
+| `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` 와 `files` 를 함께 줌, `files` 가 20개를 넘음, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
 | `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, message }]` |
 | `EDITOR_REQUIRED` | 403 | 뷰어가 쓰기를 요청했다 |
 | `NOT_A_MEMBER` | 403 | 워크스페이스 멤버가 아니다 |
@@ -257,20 +260,23 @@ etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
 | `PROCEDURE_BOOK_IN_USE` | 409 | 쓰는 워크플로우가 있어 지우지 못한다. `details.usages` |
 | `PAYLOAD_TOO_LARGE` | 413 | 본문이 한도를 넘었다 |
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인 검증에 「오류」가 있다. `details.check` 에 검증 결과 |
+| `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 만들기 · 가져오기의 YAML 처리가 10초를 넘었다. 초안은 그대로다 |
+| `INTERNAL_ERROR` | 500 | 만들기 · 가져오기의 YAML 을 처리하던 워커가 죽었거나 서버가 꺼지는 중이다. 초안은 그대로다 |
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패했다. 같은 요청을 다시 보낼 수 있다 |
+| `SERVICE_UNAVAILABLE` | 503 | 기다리는 가져오기가 한도만큼 있어 만들기 · 가져오기를 받지 못했다. 같은 요청을 다시 보낼 수 있다 |
 
-새 `PROCEDURE_BOOK_*` 코드는 [에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 올린다. `MODEL_CONFIG_NOT_FOUND` 는 이미 있는 코드다.
+새 `PROCEDURE_BOOK_*` 코드는 [에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 올린다. 나머지는 공용 코드다.
 
 ## 구현 위치
 
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx`: 목록(이름 검색 · 정렬 · 페이지 · 새 절차집)
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 저장 · 변경 취소 · 삭제). 편집자 이상은 절차 · 개념 체계 · 도구 · 안내 문서 탭을 편집 폼으로, 뷰어는 읽기 전용 보기로 본다
-- `codebase/frontend/src/components/procedure-book/use-definition-editor.ts` · `use-rename-item.ts`: 편집 상태와 초안 저장. 고치기 시작할 때 읽은 revision 을 `expectedRevision` 으로 보낸다. 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기를 맡는다
+- `codebase/frontend/src/components/procedure-book/use-definition-editor.ts` · `use-rename-item.ts`: 편집 상태와 초안 저장, 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기
 - `codebase/frontend/src/components/procedure-book/procedure-editor.tsx` · `procedure-needs-editor.tsx` · `procedure-action-editor.tsx` · `ontology-editor.tsx` · `definition-editors.tsx` · `form-fields.tsx` · `editor-parts.tsx`: 절차(`needs` · `action`) · 개념 체계 · 도구 · 안내 문서 편집 폼과 칸 부품(ID 드롭다운 · JSON 칸 · 입력 매핑)
 - `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
-- `codebase/frontend/src/components/procedure-book/definition-edit.ts` · `reference-fields.ts` · `id-candidates.ts` · `editor-candidates.ts`: 정의 고치기 도우미(항목 추가 · 삭제 · ID 를 가리키는 필드 세기 · 함께 바꾸기 · ID 형식), 「ID 필드 드롭다운」 표의 선언 테이블과 후보 모으기
+- `codebase/frontend/src/components/procedure-book/definition-edit.ts` · `reference-fields.ts` · `id-candidates.ts` · `editor-candidates.ts`: 정의 고치기 도우미, 「ID 필드 드롭다운」 표의 선언 테이블과 후보 모으기
 - `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML 파일 `<절차집 이름>-unsaved.yaml`)와 ID 바꾸기 확인 대화상자
-- `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 앱 안 링크 · 새로고침 · 탭 닫기에서 묻는다. 브라우저 뒤로 가기는 묻지 않는다
+- `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 떠나기 전에 묻기
 - `codebase/frontend/src/components/procedure-book/**` 의 나머지: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자
 - `codebase/frontend/src/lib/api/procedure-books.ts`: 절차집 API 클라이언트
 - `codebase/frontend/src/lib/i18n/dict/ko/procedureBooks.ts` · `codebase/frontend/src/lib/i18n/dict/en/procedureBooks.ts`: 화면 문구
@@ -330,9 +336,8 @@ etag: "sha256-6c9e6feb403d84b5ea6528a426c96f496a8c7858e0c2d7fa69708937ab3ff819"
 
 결정일: 2026-12-04
 
-- 가져오기 · 검증 · 불러오기는 있는 절차집의 초안을 바꾸거나 결과만 돌려준다. 새 자원이 없으니 [응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)의 201(생성)에 맞지 않고 200(수정 · 조회)에 가깝다.
+- 가져오기 · 검증 · 불러오기는 있는 절차집의 초안을 바꾸거나 결과만 돌려준다. 이 문서가 먼저 정했고 2026-12-18 에 [HTTP API 규약](../CLE-API/CLE-API-CONV.md#규칙) 규칙 9 가 모든 API 의 규칙으로 올렸다.
 - 승인은 새 버전을 만들 때만 201 이다. 이미 있는 버전을 돌려주면 200 이다.
-- 기각: NestJS POST 기본값 201 을 그대로 두는 안. 규약은 201 을 생성에만 쓰므로 새 자원이 없는 응답에 붙이면 규약과 어긋난다.
 
 ### 떠날 때 확인은 앱 안 링크 · 새로고침 · 탭 닫기에서 묻는다
 

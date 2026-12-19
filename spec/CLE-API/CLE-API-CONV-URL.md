@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-URL"
 title: "HTTP API 규약 — URL 과 요청"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "c711a78eaace43607441c5b5f8fea99927feaa1e54ec91fd9f82af862f4bd143"
+content_hash: "5b4259a9a82dd14eb3022b36fb757ed5c7e43db786c8c60a981461f240de1e5c"
 read_as: "approved_fallback"
-task: "CLE-T-1G6VGJ"
+task: "CLE-T-17CZN9"
 source_paths: []
-mirror_sha256: "d8779f153576ce0e1e32e56bb8c7de599f1dba63e97a9f676c2a2bdddbc04353"
-etag: "sha256-1653dbd11b07e09c2730ce026697d0b939eeab8aa08e4b0f842426b1c6199b08"
+mirror_sha256: "44b4fabb7c4a9a986734ad1e8f1cb19f423ea9596bb70c94646a7304a4686010"
+etag: "sha256-7197425a23b21f2a6936ccf815e55db7ec3cd549a84c7b4c727505abc1363ae6"
 ---
 ## 개요
 
@@ -36,7 +36,7 @@ etag: "sha256-1653dbd11b07e09c2730ce026697d0b939eeab8aa08e4b0f842426b1c6199b08"
 |------|------|
 | 리소스는 복수형 명사 | `/api/workflows`, `/api/triggers` |
 | 케밥 케이스 | `/api/knowledge-bases`, `/api/auth-configs` |
-| 중첩은 2단계까지 | `/api/knowledge-bases/:id/documents` |
+| 중첩은 2단계까지. 자원 이름의 수로 센다. 끝에 붙는 자원 액션은 세지 않는다 | `/api/knowledge-bases/:id/documents`, `/api/procedure-books/:id/versions/:version/restore` |
 | 3단계 이상은 최상위로 분리 | `/api/documents/:docId` (필요할 때) |
 | **자원 액션**: `/api/{resource}/{id}/{action}` 의 마지막 세그먼트는 자원이 아니라 동사(구)다. 앞 경로가 가리키는 자원에 가하는 동작이다. 케밥 케이스 복합 동사구도 포함한다(`run-now`, `transfer-ownership`, `set-default`). 목적어는 경로에 두고 액션 이름에 넣지 않는다. `/workflows/:id/nodes/:nodeId/execute` 가 맞고 `/workflows/:id/execute-node` 는 틀리다. Boolean 상태 필드의 단순 토글에는 이 형태를 쓰지 않는다(§12.1) | `/executions/:id/stop`, `/schedules/:id/run-now`, `/workflows/:id/nodes/:nodeId/execute` |
 | **컬렉션 수준 액션**: `/api/{resource}/{action}` 의 마지막 세그먼트는 동사(구)이고 자원 id 가 없다. 저장된 자원 하나가 아니라 컬렉션에 딸린 동작이다. 아직 저장하지 않은 입력을 검사 · 시험 · 미리 보기하거나 외부 흐름을 시작할 때 쓰고, 결과를 자원으로 남기지 않는다. 공급자나 흐름마다 다른 동작은 그 이름을 동사 앞 세그먼트에 둔다(`cafe24/precheck`, `oauth/begin`). 이미 있는 자원의 상태를 바꾸는 동작은 이 행에 들지 않는다. 여러 건을 한꺼번에 바꾸는 일괄 동작도 마찬가지다(아래 「인앱 알림의 일괄 동작」 예외). 예시 가운데 `preview-models` · `embedding-probe` 는 동사에 목적어를 붙인 기존 이름이다. 새 경로는 동사(구)만 쓰고 이 둘을 선례로 삼지 않는다. 근거는 Rationale 「컬렉션 수준 액션 · 벤더 등록 경로 · 관측 뷰를 §2.2 에 적었다」 | `POST /api/integrations/preview-test`, `POST /api/integrations/oauth/begin`, `GET /api/integrations/cafe24/precheck`, `GET /api/integrations/makeshop/precheck`, `POST /api/model-configs/preview-models`, `POST /api/knowledge-bases/embedding-probe` |
@@ -244,3 +244,12 @@ NERV Task `CLE-T-9YZ9BN` 의 정리다. 트리거 목록 정렬을 구현하면�
 - **규칙 3 을 그래프 목록 둘로 줄였다**(2026-11-28): `CLE-T-1G6VGJ` 가 통합 · 모델 설정 · 지식 저장소 · 문서 · 인증 설정 목록에 규칙 2 를 넣었다. 기본 요청(`created_at` `desc`)의 결과는 그대로다. 같은 문제가 있는 그래프 목록 둘은 그 Task 본문의 범위 밖이라 `CLE-T-M1FA32` 로 떼었다. 모델 설정 목록은 기본 설정을 정렬과 무관하게 맨 앞에 둔다. 화면이 기본 설정 카드를 늘 첫 자리에 그리기 때문이다.
 
 기각한 대안은 허용 밖 값을 400 으로 거부하는 안이다. 2026-11-19 에 이미 폴백하던 여섯 목록(트리거 · 스케줄 · 워크플로우 · 실행 · 감사 로그 · 알림)의 동작을 바꿔야 하고, 클라이언트가 목록마다 새 에러를 다뤄야 한다.
+
+### 끝에 붙는 액션은 중첩 단계에 세지 않는다
+
+결정일: 2026-12-19
+
+NERV Task `CLE-T-B52SF3` 다. 절차집의 `POST /api/procedure-books/:id/versions/:version/restore` 가 세그먼트 수로는 2단계를 넘어 규칙 위반으로 읽혔다. 「자원 액션」 행은 전부터 `/workflows/:id/nodes/:nodeId/execute` 를 맞는 예로 들었고 `POST /api/workflows/:id/versions/:versionId/restore` 도 같은 모양이다. 그래서 새 예외를 두지 않고 세는 방법을 적었다. 이 경로들의 자원은 둘(`procedure-books` · `versions`)이다.
+
+- 기각: 경로를 `/api/procedure-book-versions/:id/restore` 처럼 최상위로 옮기는 안. 이미 쓰는 경로가 바뀌고 워크플로우 버전 복원과 모양이 갈린다.
+- 기각: `restore` 를 절차집의 액션으로 두고 버전 번호를 본문으로 받는 안. 어느 버전에 하는 동작인지 URL 에 드러나지 않는다.

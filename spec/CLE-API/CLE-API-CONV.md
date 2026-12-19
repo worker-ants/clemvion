@@ -2,19 +2,19 @@
 id: "CLE-API-CONV"
 title: "HTTP API 규약"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "4da02fed54fff661449546b12a2921e694f81394f9a5ce4d81f495f068af07ed"
+content_hash: "ba2cfcb400ba41a4417a086eda77537dc3cc71463a38b442696485d60e759c4f"
 read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+task: "CLE-T-17CZN9"
 source_paths: ["spec/5-system/2-api-convention.md"]
-mirror_sha256: "fc80abc18f7a70872500c7f35e96f347c2c7a07a80d3ae4fb2a1c2cb123d286d"
-etag: "sha256-b21868cc663dc29cf0add75af732dc193e08be454c6f05cb655409f6e6d4c6ad"
+mirror_sha256: "fb07c18c359cf43a6f00041842908e88b2c51e14feb7a93bf067b00c588ab0a9"
+etag: "sha256-420335eb2d676715f36d86e53380753a73d114d83f155c386ba787dfea1b43bd"
 ---
 > 구현 상태: 부분 구현 (WebSocket `execution.continue` 는 미구현) · 원문: `spec/5-system/2-api-convention.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -37,17 +37,17 @@ API 를 읽는 쪽은 웹 프론트엔드 하나가 아니다. External Interact
 
 ## 규칙
 
-1. 리소스 API 는 `{base_url}/api/{resource}` 아래에 둔다. 리소스 이름은 복수형 명사이고 케밥 케이스로 쓴다. 경로 중첩은 2단계까지다.
+1. 리소스 API 는 `{base_url}/api/{resource}` 아래에 둔다. 리소스 이름은 복수형 명사이고 케밥 케이스로 쓴다. 경로 중첩은 2단계까지다. 끝에 붙는 액션은 단계에 세지 않는다([§2.2](CLE-API-CONV-URL.md#22-명명-규칙)).
 2. 자원 액션 경로 `/api/{resource}/{id}/{action}` 의 마지막 세그먼트는 동사(구)다. 목적어는 경로에 두고 액션 이름에 넣지 않는다.
 3. Boolean 상태 필드를 바꿀 때는 전용 엔드포인트를 만들지 않는다. `PATCH /:id { field: value }` 로 바꾼다. 예외는 [§12.1](CLE-API-CONV-URL.md#121-상태-토글-패턴) 에 등록한다.
 4. 리소스 API 는 현재 워크스페이스 안에서만 동작한다. 현재 워크스페이스는 access token 의 `activeWorkspaceId` 클레임으로 정한다.
-5. 성공 응답은 `{ data: ... }` 로 감싼다. 페이지 목록은 `{ data: [...], pagination }` 이고 작은 본인 목록은 `{ data: { items } }` 다. 페이지를 나누지 않는 배열 응답 가운데 이미 `{ data: [...] }` 로 감싼 경로는 그 형식을 그대로 쓴다([OpenAPI 문서화 — 컨트롤러와 응답 DTO §5-2](CLE-API-SWAGGER-ROUTE.md#5-2-공용-래퍼-헬퍼) 의 `ApiOkWrappedArrayResponse` 를 쓰는 경로다). 작은 본인 목록을 `{ data: [...] }` 로 바꾸는 일은 미뤘다([응답 형식과 상태 코드](CLE-API-CONV-RESP.md) 의 Rationale 「고정 목록 응답을 `{ data: { items } }` 로 유지」). 영역 문서의 API 표와 본문은 봉투를 빼고 `data` 안의 내용만 적는다.
+5. 성공 응답은 `{ data: ... }` 로 감싼다. 페이지 목록은 `{ data: [...], pagination }` 이고 페이지를 나눌 의미가 없는 작은 목록은 `{ data: { items } }` 다([§5.3](CLE-API-CONV-RESP.md#53-고정-목록-응답)). 파일 내려받기는 감싸지 않는다([§5.6](CLE-API-CONV-RESP.md#56-파일-내려받기-응답)). 페이지를 나누지 않는 배열 응답 가운데 이미 `{ data: [...] }` 로 감싼 경로는 그 형식을 그대로 쓴다([OpenAPI 문서화 — 컨트롤러와 응답 DTO §5-2](CLE-API-SWAGGER-ROUTE.md#5-2-공용-래퍼-헬퍼) 의 `ApiOkWrappedArrayResponse` 를 쓰는 경로다). 고정 목록을 `{ data: [...] }` 로 바꾸는 일은 미뤘다([응답 형식과 상태 코드](CLE-API-CONV-RESP.md) 의 Rationale 「고정 목록 응답을 `{ data: { items } }` 로 유지」). 영역 문서의 API 표와 본문은 봉투를 빼고 `data` 안의 내용만 적는다.
 6. 응답에서 값이 없을 때 기본 표현은 `null` 이다. 키를 빼는 것은 [§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 의 두 기준 중 하나에 해당할 때만이고 그 필드를 문서화하는 절에 사유를 적는다.
 7. DTO 선언은 wire 를 그대로 반영한다. TS 타입이 `| null` 이면 OpenAPI 에 `nullable: true` 를 반드시 선언한다.
 8. 요청 PATCH 는 키 생략·`null`·값이 각각 다른 뜻인 PATCH 삼중 상태(tri-state)다. `null` 에 줄 뜻이 없는 필드는 `null` 을 거부하고 `null` 말고는 지울 방법이 없는 필드만 `null` 을 해제로 받는다([§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)). 응답의 부재 표현 규칙(규칙 6 · 7)을 요청 DTO 에 적용하지 않는다.
 9. POST 는 자원을 만들면 `201`, 자원을 만들지 않는 액션이면 `200` 으로 답한다. 액션이 흐름의 부수 효과로 행을 만들어도(OAuth 시작의 설치 대기 통합, 초대 수락의 멤버십) `200` 이다. 큐에 넣고 바로 돌아오는 요청은 `202 Accepted` 와 ack 본문을 돌려준다. `202` 는 no-content 가 아니다.
 10. `410 Gone` 은 존재했으나 사라졌거나 비활성인 리소스에 쓴다. 처음부터 없던 리소스는 `404` 다. 예외는 [§6](CLE-API-CONV-RESP.md#6-http-상태-코드) 의 `404` · `410` 행에 있다.
-11. `502` 는 외부 제3자 API 호출 실패에, `503` 은 우리 인프라 의존성의 일시 장애에 쓴다. 예외로 Passkey 환경 변수가 없을 때의 `WEBAUTHN_DISABLED` 도 `503` 이다. 이 응답은 다시 시도해도 회복되지 않는다([§6](CLE-API-CONV-RESP.md#6-http-상태-코드)). 언제 나는지는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수) 이 정한다.
+11. `502` 는 외부 제3자 API 호출 실패에, `503` 은 우리 인프라 의존성의 일시 장애나 처리 대기열 포화에 쓴다. 예외로 Passkey 환경 변수가 없을 때의 `WEBAUTHN_DISABLED` 도 `503` 이다. 이 응답은 다시 시도해도 회복되지 않는다([§6](CLE-API-CONV-RESP.md#6-http-상태-코드)). 언제 나는지는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수) 이 정한다.
 12. 요청 빈도 제한 수치의 단일 기준(single source of truth)은 [§7](CLE-API-CONV-RATE.md#7-요청-빈도-제한) 표다. 한도를 넘은 HTTP 요청에는 `429` 를 돌려준다. `Retry-After` 헤더를 함께 싣는지는 행마다 다르다. 어느 행이 싣는지는 §7 표 아래에 적는다. 예외가 있다. 서명 참조가 있는 채팅 채널 트리거의 인바운드는 전역 한도를 받지 않는다. 채팅 채널 인바운드는 대화 단위 한도를 넘어도 `202` 를 받는다([§7 머리 콜아웃](CLE-API-CONV-RATE.md#7-요청-빈도-제한)). WebSocket 명령은 HTTP 응답이 없고 소켓 `exception` 이벤트(`RATE_LIMITED`)로 알린다.
 13. 목록 조회의 기본 페이지네이션은 offset 방식이다. 대량으로 쌓이는 데이터는 cursor 방식을 쓴다.
 14. `PUT` 은 쓰지 않는다. 부분 수정은 `PATCH` 로 한다.
@@ -130,7 +130,7 @@ API 를 읽는 쪽은 웹 프론트엔드 하나가 아니다. External Interact
 
 결정일: 2026-11-20
 
-규칙 5 는 페이지 목록과 작은 본인 목록만 적어서 여러 컨트롤러가 `ApiOkWrappedArrayResponse` 로 돌려주는 `{ data: [...] }` 형식이 규칙에 없었다. 작은 본인 목록을 이 형식으로 바꾸는 결정은 [응답 형식과 상태 코드](CLE-API-CONV-RESP.md) 의 Rationale 이 미뤄 두었다. 그래서 새 형식을 정하지 않고 지금 쓰는 형식만 적었다(NERV Task `CLE-T-GGDQSJ`).
+규칙 5 는 페이지 목록과 고정 목록만 적어서 여러 컨트롤러가 `ApiOkWrappedArrayResponse` 로 돌려주는 `{ data: [...] }` 형식이 규칙에 없었다. 고정 목록을 이 형식으로 바꾸는 결정은 [응답 형식과 상태 코드](CLE-API-CONV-RESP.md) 의 Rationale 이 미뤄 두었다. 그래서 새 형식을 정하지 않고 지금 쓰는 형식만 적었다(NERV Task `CLE-T-GGDQSJ`).
 
 규칙 8 에는 요청 `null` 을 언제 거부하고 언제 해제로 받는지가 없었다. [§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 의 요청 PATCH 기준을 한 문장으로 줄여 옮겼다(NERV Task `CLE-T-WT4MBY`). 규칙 8 은 그 기준을 요약할 뿐이라 §5.5 의 기준이 바뀌면 이 문장도 함께 고친다.
 
@@ -142,3 +142,13 @@ API 를 읽는 쪽은 웹 프론트엔드 하나가 아니다. External Interact
 
 - 부수 효과로 행을 만드는 액션: OAuth 시작과 초대 수락은 행을 만들지만 요청의 목적은 설치 · 합류 흐름이고 만든 행을 새 자원으로 돌려주지 않는다. 그래서 `200` 에 넣었다. 같은 POST 가 경우에 따라 새 자원을 만들 때만 `201` 이다(예: [절차집 — 화면과 API 「자원을 만들지 않는 POST 는 200 이다」](../CLE-SOP/CLE-SOP-BOOK-UI.md#자원을-만들지-않는-post-는-200-이다) 의 승인).
 - 기각: 액션 POST 도 `201` 로 맞춘다. 이미 `200` 으로 답하는 액션의 응답 코드가 모두 바뀌어 클라이언트와의 계약이 깨진다.
+
+### 규칙 1 · 5 · 11 에 이미 쓰던 경우를 적었다
+
+결정일: 2026-12-19
+
+절차집 API 가 쓰는 네 가지가 규칙에 없어서 검토할 때마다 어긋난다는 지적이 나왔다(NERV Task `CLE-T-YR4GWN` · `CLE-T-B52SF3` · `CLE-T-17CZN9`). 규칙에는 한 문장씩만 더하고 상세와 근거는 아래 문서에 둔다.
+
+- 규칙 1 의 액션 세그먼트: [URL 과 요청 「끝에 붙는 액션은 중첩 단계에 세지 않는다」](CLE-API-CONV-URL.md#끝에-붙는-액션은-중첩-단계에-세지-않는다)
+- 규칙 5 의 작은 목록과 파일 내려받기: [응답 형식과 상태 코드](CLE-API-CONV-RESP.md#53-고정-목록-응답) §5.3 · §5.6
+- 규칙 11 의 처리 대기열 포화: [시스템 · 유효성 검증 에러 코드](CLE-API-ERRCODES-SYSVAL.md#가져오기-대기-한도-초과에도-service_unavailable-을-쓴다)
