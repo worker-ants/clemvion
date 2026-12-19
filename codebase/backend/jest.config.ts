@@ -47,6 +47,23 @@ const config: Config = {
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
+  // **Pairs with `--experimental-vm-modules`.** Under that flag the module code a
+  // spec file loaded stays on the worker's heap after the file ends, even after a
+  // full GC (the same files without the flag leave nothing behind). Dropping
+  // references inside specs does not release it, so the heap grows with the number
+  // of files a worker has run. Measured 2026-12-19 with 3 workers and a 4 GB heap
+  // limit: every worker peaked at 3.7-3.8 GB, and CI lost one to
+  // "Jest worker ran out of memory and crashed".
+  //
+  // Jest compares the worker's heap with this value after each file and starts a
+  // fresh worker when it is over. With 1.5 GB the peak was 1.52 GB and the run
+  // was no slower (84 s, against 105-107 s without the limit). Raising the Node
+  // heap limit instead would only postpone the crash as specs are added.
+  //
+  // With a limit set jest always uses workers, so a single-file run pays about
+  // 0.1 s to start one. `--runInBand` (`test:debug`) still has no worker to
+  // restart. test/jest-e2e.json is a separate config and does not set this.
+  workerIdleMemoryLimit: '1.5GB',
   // No forceExit: the unit suite exits on its own. The single open handle that
   // forceExit previously masked was a process-lifetime `CustomGC` libuv handle
   // from the native `@napi-rs/canvas` addon, which `pdf-parse` (via pdfjs-dist)

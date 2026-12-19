@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
+import jestConfig from '../../../jest.config';
 
 // Guard: jest 가 ESM-only 의존성을 **네이티브로** 로드하는 상태가 유지되는지.
 //
@@ -113,6 +114,12 @@ describe('repo-guard: ESM-only 의존성 네이티브 로드', () => {
         prefix: expectedPrefix,
       });
     }
+  });
+
+  // 이 플래그로 돌면 시험 파일이 불러온 모듈 코드가 파일이 끝난 뒤에도 워커 힙에 남는다. 상한이 없으면 워커가
+  // 힙 한계에 닿아 죽고, 그때 맡고 있던 무관한 파일이 실패로 적힌다. 측정값은 `jest.config.ts` 주석에 있다.
+  it('단위 설정은 워커 힙 상한(`workerIdleMemoryLimit`)을 둔다', () => {
+    expect(jestConfig.workerIdleMemoryLimit).toBe('1.5GB');
   });
 
   it('e2e 설정도 `transformIgnorePatterns` 를 기본값으로 둔다', () => {
