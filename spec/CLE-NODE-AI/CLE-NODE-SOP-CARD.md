@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 1
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "96b0c55cf4a4c5d75798ab2ead5f9393f230e505ff36b53f93412755b1819af8"
+content_hash: "ae917491c4b22d4d5e6716239d5d17d2582ba9860808208628f68d1d9e58dd10"
 read_as: "approved_fallback"
-task: "CLE-T-WNGVST"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "cb44a0a52ebac6b6667f34d7d3e38885eb588ce9dc6a7cbbd9569d39ff189420"
-etag: "sha256-290c0e96c51f27574716a0ff1407a253df8b928158a44b8e313f0ea12ab275e6"
+mirror_sha256: "701557f5a2fe6d985d4d0b064f5c9786c15cd66cd1f6832668a19d3d0ce73dba"
+etag: "sha256-627867f48ad38301cd7d02b00f78b03ac75e75ee92a34977d0ed4e6bd9954061"
 ---
 ## 개요
 
@@ -48,6 +48,7 @@ interface SopPendingConfirmation {
 ```
 
 - 카드 내용은 턴 처리가 만든 보류 action 에서 옮긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#확인-카드)). 노드는 값을 더하거나 고치지 않는다.
+- `name` 은 action 입력 이름이고 `label` 은 그 입력의 표시 이름이다. 절차집이 값에 이름을 붙였으면 `value` 에는 코드값 대신 그 이름이 실린다([값 출처와 검증 「값 이름」](../CLE-SOP/CLE-SOP-TURN-VALID.md#값-이름)).
 - `actionId` 는 턴 처리의 보류 action ID 다. 쓰기 action 실행 키의 `pendingActionId` 와 같은 값이다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - `editable` 은 출처가 `user` · `user-classified` · `llm-composed` · `default` 인 값이다. `api` · `previous-output` 값은 고칠 수 없다.
 - 카드를 기다리는 동안 메시지 입력은 열려 있다. 메시지가 오면 보통 턴으로 처리한다.
@@ -57,7 +58,7 @@ interface SopPendingConfirmation {
 | 항목 | 값 |
 | --- | --- |
 | 명령 | `execution.submit_form`. WS 페이로드는 `{ executionId, formData }` 이고 `toolCallId` 는 없다([WebSocket 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)) |
-| `formData` | `{ decision: 'confirm' \| 'cancel' \| 'modify', caseId, actionId, version, changes? }`. `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받고 `editable` 값의 이름과 새 값이다 |
+| `formData` | `{ decision: 'confirm' \| 'cancel' \| 'modify', caseId, actionId, version, changes? }`. `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받고 `editable` 값의 `name` 과 새 값이다. 선택형 값은 값 이름으로 보내도 runner 가 값으로 바꾼다 |
 | 재개 페이로드 | `{ type: 'form_submitted', formData }` |
 | `output.interaction` | `{ type: 'form_submitted', data: { decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }, receivedAt }`. 노드 출력 규약의 폼 제출 형태를 따른다([노드 출력 규약 — 포트 · 흐름 상태 · 에러](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#45-interactiondata-형태)) |
 
@@ -165,6 +166,17 @@ interface SopPendingChoice {
 
 - 한 턴에 카드와 선택지가 함께 생길 수 있다. 대기 표면은 하나만 고를 수 있어 카드를 잃지 않도록 `sop_confirmation` 을 고른다. 선택지를 빼면 고객이 고를 수 없어 함께 싣는다(NERV Task `CLE-T-1P8H31`).
 - 재개 스냅샷의 `output.interaction.data` 를 카드 응답 키로 좁혀 클라이언트가 보낸 다른 키가 다음 노드 입력과 실행 기록으로 흘러가지 않게 한다. 크래시 재구동이 만드는 runner 입력과도 같은 값이 남는다.
+
+### 턴을 돌리지 않은 카드 응답은 응답 이벤트 없이 대기만 다시 보낸다
+
+결정일: 2026-12-13
+
+보류 중인 카드가 하나도 없는 카드 응답에는 `execution.ai_message` 를 보내지 않고 같은 대기의 `execution.waiting_for_input` 만 새로 보낸다(NERV Task `CLE-T-TK1TMJ`).
+
+- 턴을 돌리지 않았으므로 새 응답이 없다. `execution.ai_message` 는 응답이 있는 턴마다 한 번 보내는 이벤트다([AI 응답 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#41-ai-응답-이벤트-executionai_message)).
+- 웹채팅 위젯은 응답한 카드의 버튼을 다음 `execution.waiting_for_input` 까지 끈다([SOP 확인 카드와 선택지](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)). 같은 대기라도 새로 보내야 위젯이 대기 표면을 다시 그린다.
+- 기각: 직전 응답 문장을 `execution.ai_message` 로 다시 보내는 안. 고치기 전의 동작이다. 채팅 채널에 같은 본문이 두 번 나간다.
+- 기각: 대기 이벤트도 보내지 않는 안. 위 둘째 이유로 받지 않는다. 위젯은 시간이 지나도 버튼을 다시 켜지 않으므로 응답한 카드가 꺼진 채 남는다.
 
 ### 편집기 카드의 안내 문장은 해요체로 쓴다
 

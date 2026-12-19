@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "b6a271f9b07260304e45dcb7f23aa14faea6082426f3bcc88eb22e149d64f70d"
+content_hash: "49a0f0743b237995adfdc5412e00f02e2eaf5e25da90e364fef88683ef4f48e2"
 read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "fbc04abdd153477ca372ae940a86d8d87c98a73235927fd915851486689fa173"
-etag: "sha256-e84f41a55d1feaa6e7a0afe91617288a51013c468878816915a490372c9bee93"
+mirror_sha256: "c459bcd1c00eee44988292f1c6fe1b119d1d717caa2189f3838c87ae576e912c"
+etag: "sha256-2e9cf4421da00f0d1e82801455a7e5dc5c9fef4fa48acfefb9b334df232ace78"
 ---
 ## 개요
 
@@ -152,7 +152,7 @@ guides: []
 
 | 필드 | 형식 | 기본값 | 뜻 |
 | --- | --- | --- | --- |
-| `type` | `{ kind, values }` | 필수 | `kind` 는 `string` · `number` · `boolean` · `enum` · `text`. `enum` 이면 `values` 를 적는다 |
+| `type` | `{ kind, values, labels }` | 필수 | `kind` 는 `string` · `number` · `boolean` · `enum` · `text`. `enum` 이면 `values` 를 적는다. `labels` 는 [값 이름](#값-이름-labels)이다 |
 | `required` | 불리언 | `true` | 없으면 실행하지 않는가 |
 | `grounding` | `strict` · `loose` | `loose` | `strict` 면 엄격한 참조값이다. 받는 출처는 턴 처리가 정한다 |
 | `description` | 문자열 | 없음 | 추출 · 질문 프롬프트에 보일 설명 |
@@ -173,6 +173,21 @@ guides: []
 - 단계마다 붙는 값 출처 태그는 [값 출처와 검증](CLE-SOP-TURN-VALID.md)이 정한다.
 - 조회 단계 · action · 결과 확인 조회의 `params` 값은 필요한 값 이름이거나 `$principal.userId`(서버가 검증한 고객 ID)다.
 - `compose.from` 의 항목은 예약어 `conversation`(대화 기록)이거나 요청 건 값 이름이다. 값 이름 앞에 [조건식 변수](CLE-SOP-TURN-CASE.md#조건식-변수)처럼 `collected.` 를 붙여도 같은 값이다. 작성 단계는 `conversation` 이 없어도 대화 기록을 받고 요청 건에 없는 값은 재료에서 뺀다. 이름이 `conversation` 인 값은 `collected.conversation` 으로 적는다.
+
+### 값 이름 (`labels`)
+
+외부 서비스의 코드값(`A` · `T` 등)에 사람이 읽을 이름을 붙인다. `labels` 는 값 → 이름 맵이고 이름은 1자 이상이다.
+
+```yaml
+취소사유구분:
+  type: { kind: enum, values: [A, B], labels: { A: 고객 변심, B: 배송 지연 } }
+```
+
+- 필요한 값의 `type` 과 도구 계약의 `output` · `rows` 필드에 적는다. 계약 `input` 에는 적지 않는다. 입력에 넣는 값의 이름은 그 값을 얻은 필요한 값에 적는다.
+- `kind` 가 `enum` · `string` 인 값에 쓴다. 다른 종류에 적은 이름은 쓰지 않는다. 값이 더 늘 수 있는 코드(배송 상태 등)는 `string` 으로 두고 이름을 적는다. `enum` 으로 적으면 목록에 없는 코드가 올 때 출력 규격 위반이 된다.
+- 이름은 LLM 입력과 고객 화면에만 쓴다. 조건식 · 도구 입력 · 노드 출력에는 값을 그대로 쓴다. 쓰는 자리는 [값 출처와 검증 「값 이름」](CLE-SOP-TURN-VALID.md#값-이름)이 정한다.
+- 적지 않아도 된다. 이름이 없는 값은 값을 그대로 보인다.
+- 개념 · 절차의 `label` 은 그 항목 하나의 표시 이름이고 `labels` 는 한 필드에 올 수 있는 값마다 붙이는 이름이다.
 
 ### 실행 (`action`)
 
@@ -218,7 +233,7 @@ guides: []
 | `owner` | `{ class, via }` | 없음 | `access: owner` 일 때 소유자를 정하는 클래스와 속성 |
 | `requiredRoles` | 문자열 배열 | `[]` | 부를 수 있는 역할. 아래 역할 규칙을 따른다 |
 | `input` | 필드 → `{ kind, values, optional }` | `{}` | 입력 규격 |
-| `output` | 필드 → `{ kind, values, optional, internal }` | `{}` | 출력 규격. `internal` 은 시스템 식별자이고 LLM 에 보내지 않는다 |
+| `output` | 필드 → `{ kind, values, labels, optional, internal }` | `{}` | 출력 규격. `labels` 는 [값 이름](#값-이름-labels)이다. `internal` 은 시스템 식별자이고 LLM 에 보내지 않는다 |
 | `rows` | 필드 → 출력 필드 규격 | 없음 | 목록을 돌려주는 계약의 행 규격. 행 필드에도 `internal` 을 쓸 수 있다. 내부용 행 필드는 LLM 입력 · 목록 카드 · 되묻기 상태(`asking`)에 넣지 않는다([값 출처와 검증 「목록에서 고르기」](CLE-SOP-TURN-VALID.md#목록에서-고르기)) |
 | `returns` | `data` · `guides` | `data` | `guides` 면 안내 문서 검색 계약이다 |
 | `binding` | 아래 「바인딩」 | 없음 | 계약을 구현하는 호출. `returns: data` 면 승인에 꼭 있어야 한다 |
@@ -302,6 +317,7 @@ SOP 골든셋 픽스처(`fixtures/book.yaml`)가 이 형식과 action 종류 이
 | 절차 `version` | 버린다 | 승인 버전 번호가 대신한다 |
 | 없음 | `formatVersion` | 형식을 구분한다 |
 | 없음 | 계약 `binding` · action `outcomeCheck` | 실제 호출을 잇고 결과를 모르는 호출을 확인한다 |
+| 없음 | 필요한 값 `type` · 계약 `output` · `rows` 의 `labels` | 코드값에 사람이 읽을 이름을 붙인다 |
 | 검색 계약을 부르는 절차 `action` | 절차 `guides.search.toolId`. action 은 뺀다 | 검색은 `guides.search` 로만 한다 |
 
 ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID 는 그대로이고 `returns` 만 `guides` 가 된다.
@@ -361,6 +377,19 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - agent-demo 정의와 템플릿이 `conversation` · `collected.<이름>` 을 쓴다. 승인 버전은 컴파일 결과를 저장하므로 실행기가 접두를 떼야 이미 승인한 절차집도 고쳐진다.
 - 기각: 접두 없는 이름만 받고 템플릿을 고치는 안. 이미 저장한 절차집과 가져온 agent-demo 정의는 계속 재료를 잃는다.
 - 기각: 없는 이름을 승인 검증 오류로 막는 안. 재료만 빠질 뿐 실행은 되는데 지금 승인되는 절차집이 다음 승인에서 막힌다. 조건식의 없는 항목처럼 경고(`compose-unknown-source`)로 둔다.
+
+### 코드값의 이름은 `values` 옆에 따로 적는다
+
+결정일: 2026-12-19
+
+템플릿 `cafe24-cs-standard` 의 사유 구분 · 수거 신청 · 배송 상태는 Cafe24 코드값이다. 코드의 뜻은 `description` 글에만 있어서 분류 후보에 `A` 만 실렸고 카드와 응답 재료에도 코드가 들어갔다(NERV Task `CLE-T-X2K23B`).
+
+- `labels` 는 선택 필드다. 이미 저장한 정의와 승인 버전은 고치지 않아도 그대로 읽힌다.
+- 값은 외부 서비스에 보내고 조건식이 비교하는 것이라 바꾸지 않는다. 이름만 더한다.
+- 조회로 얻는 값은 `kind` 가 `string` 이어도 코드일 수 있어서 `enum` 에만 두지 않는다.
+- 기각: `values` 를 `[{ value, label }]` 로 바꾸는 안. 이미 저장한 정의와 가져온 agent-demo 정의가 형식 에러가 된다.
+- 기각: `description` 에 적은 뜻을 프롬프트에 넣는 안. 카드 줄은 LLM 없이 코드가 만들어서 글에서 이름을 꺼낼 수 없다.
+- 기각: 계약 `input` 에도 적는 안. 같은 이름을 두 곳에 적게 되고 둘이 어긋날 수 있다.
 
 ### 가져오기는 워커 스레드 하나에서 한 건씩 처리한다
 

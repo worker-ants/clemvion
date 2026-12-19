@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "00bf25a56c58896c722df4f1eb0cb6ecf3a1cbc461c2977124a5bf2ed1e77900"
+content_hash: "68afaea70cd35ccb73ec237f615c082fbd2cdbf23777b74a9e49dcb502c64c4a"
 read_as: "approved_fallback"
-task: "CLE-T-YGSP3Y"
+task: "CLE-T-X2K23B"
 source_paths: []
-mirror_sha256: "703ecb31bb8668303801b46c2ddddc9d2ee9f1069a028330a2d3117ac8df11f9"
-etag: "sha256-9c827a39359f9dfa2664c246a67c200c0de5e9d9672af4dbece6c68ffec297da"
+mirror_sha256: "704fa6c21cfeb3ee27480c52974df5b1163fc00389dea89af13de99d323b7f6c"
+etag: "sha256-7c3d95b4581daf21070f09010e75eb8c960749d14712c4f6d5e59b7ffd6c0fee"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-9c827a39359f9dfa2664c246a67c200c0de5e9d9672af4dbece6c68ffec297da"
 | --- | --- |
 | 요청 건 · 절차 | 무엇을 처리하는지 |
 | action | 도구 계약 이름과 종류(생성 · 수정 · 삭제) |
-| 값 | action 에 넣을 값과 출처. `llm-composed` · `user-classified` 값은 빠짐없이 넣고 AI 가 만든 값으로 표시한다. 의미 검증에서 떨어진 글은 「확인 필요」로 표시한다. 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)은 넣지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 보여 준다([고른 행 표시](#고른-행-표시)) |
+| 값 | action 에 넣을 값과 출처. `llm-composed` · `user-classified` 값은 빠짐없이 넣고 AI 가 만든 값으로 표시한다. 의미 검증에서 떨어진 글은 「확인 필요」로 표시한다. [값 이름](CLE-SOP-TURN-VALID.md#값-이름)이 있으면 값 대신 이름을 싣는다. 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)은 넣지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 보여 준다([고른 행 표시](#고른-행-표시)) |
 | 요약 | 응답 작성 모델이 쓴 짧은 요약 |
 | 수준과 이유 | 확인인지 승인인지, 올렸으면 그 이유 |
 | 키 | 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) |
@@ -58,7 +58,7 @@ etag: "sha256-9c827a39359f9dfa2664c246a67c200c0de5e9d9672af4dbece6c68ffec297da"
 
 내부용 값을 목록에서 골랐으면([목록에서 고르기](CLE-SOP-TURN-VALID.md#목록에서-고르기)) 카드에는 그 값 대신 고객이 고른 행을 보여 준다. 내부용 값을 빼기만 하면 고객은 카드에서 무엇을 골랐는지 알 수 없다.
 
-- 고른 행(`pickedRow`)은 고객이 고른 원본 행에서 내부용 필드를 뺀 행이다. 목록 카드와 LLM 후보에 넣은 행과 같다.
+- 고른 행(`pickedRow`)은 고객이 고른 원본 행에서 내부용 필드를 뺀 행이다. 목록 카드와 LLM 후보에 넣은 행과 같다. 값 이름이 있는 필드는 이름으로 바꿔 남긴다.
 - 내부용 필드를 `pick` 해 값을 고르면 고른 행을 그 값에 함께 남긴다. 같은 턴에 고를 때와 다음 턴에 목록 카드에서 고를 때 모두 남긴다. 보류 action 의 `params` 에도 옮긴다.
 - 고른 행은 요청 건의 값과 함께 체크포인트 상태에 남는다. 내부용 필드가 없어서 상태에 둬도 된다. 노드 출력(`cases` 의 값, 처리 넘김의 `values` · `pendingAction`)과 추적에는 고른 행을 싣지 않는다. 둘 다 요청 건 값을 옮길 때 값과 출처만 옮긴다([출력과 절차 추적](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md), [추적 이벤트](CLE-SOP-EVAL-TRACE.md)).
 - 카드에는 그 값의 자리에 한 줄을 싣는다. 이름과 표시 이름은 다른 값처럼 action 입력 이름이다. 값은 고른 행의 필드 값을 필드 순서대로 「 · 」로 이은 글이다. 빈 값(null · 빈 문자열)은 건너뛴다. 출처는 `api` 라서 고칠 수 없다. 수정 응답(`modify`)의 `changes` 에 이 값이 와도 적용하지 않는다.
@@ -82,7 +82,7 @@ etag: "sha256-9c827a39359f9dfa2664c246a67c200c0de5e9d9672af4dbece6c68ffec297da"
 | `summary` | 카드 요약. 실패했으면 없음 표시 |
 
 - 보류 action ID 는 쓰기(생성 · 수정 · 삭제) action 의 실행 키에 `pendingActionId` 로 들어간다. 실행 키 규칙은 [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md#실행-키)에 있다.
-- 실행에는 보류 action 에 남긴 값을 그대로 쓴다. 카드를 보여 준 뒤 값을 다시 획득하지 않는다. 고객이 본 값과 실행한 값이 같아야 한다.
+- 실행에는 보류 action 에 남긴 값을 그대로 쓴다. 카드를 보여 준 뒤 값을 다시 획득하지 않는다. 고객이 본 값과 실행한 값이 같아야 한다. 카드에 이름으로 보인 값은 `params` 에 남긴 값으로 실행한다.
 - 고객이 목록에서 보는 것은 행의 보이는 필드다. 내부용 값은 고객이 고른 행에 딸린 값이다. 카드는 내부용 값 대신 그 행을 보여 주고 실행은 보류 action 에 남긴 값 그대로 한다.
 
 ### 카드 응답
@@ -95,6 +95,8 @@ etag: "sha256-9c827a39359f9dfa2664c246a67c200c0de5e9d9672af4dbece6c68ffec297da"
 
 - 카드 응답의 `formData` 는 `{ decision, caseId, actionId, version, changes? }` 다. `decision` 은 위 표의 `confirm` · `cancel` · `modify` 가운데 하나이고 `changes` 는 수정일 때 고친 값이다. 노드가 이 값을 턴 입력으로 넘기는 모양은 [턴 함수](CLE-SOP-TURN-RESIL.md#턴-함수)에 있다.
 - `actionId` 는 카드에 실은 `actionId` 이고 보류 action 의 `id` 다. 실행 키의 `pendingActionId` 와 같은 값이다. 이름만 다르고 카드와 카드 응답에서는 늘 `actionId` 로 나간다.
+- `changes` 의 키는 카드 값의 `name` 이다. `name` 은 action 입력 이름이라서 runner 는 절차의 `action.params` 에서 그 입력에 넣는 필요 값을 찾아 고친다.
+- 고친 값이 선택형(`enum`) 필요 값이면 값 이름과 값을 모두 받고 이름은 값으로 바꾼다. 어느 쪽도 아니면 그 값을 버리고 4단계에서 다시 얻는다.
 - 응답은 이 구조화된 응답으로만 받는다. 「네, 진행해 주세요」 같은 텍스트는 확정이 아니다. 텍스트가 오면 보통 턴으로 처리하고 카드는 그대로 둔다. 그 턴의 응답에서 카드를 다시 보여 준다.
 - 응답의 `caseId` · `actionId` · `version` 가운데 하나라도 지금 보류 중인 요청 건 ID · 보류 action 의 `id` · 보류 action 의 `version` 과 다르면 그 응답으로 실행하지 않는다. 지금 카드를 다시 보여 준다. 버전 이행으로 카드를 다시 만든 뒤 옛 카드의 응답이 온 경우가 여기다.
 - 수정한 값이 엄격한 참조값이면 참조값 확인을 다시 거친다. 수정으로 수준 올림 조건이 참이 되면 수준을 다시 정한다.
@@ -228,6 +230,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 
 - `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(자동화 수준과 승인 수준, 확인 카드와 보류 action 만들기) · `respondToCard`(카드 응답) · `executeStage`(실행기 입력, 결과 검증, 결과 확인 조회, 도구 에러 분류별 반응)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `cardActionParams`(카드에 싣는 값과 고른 행 표시)
+- `codebase/backend/src/modules/sop/runner/sop-value-names.ts` 카드에 싣는 값 이름과 고친 이름을 값으로 바꾸기
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `cardLines`(코드가 만든 카드 항목 줄) · `SOP_LIMIT_HANDOFF_TEXT`(`limit` 넘김의 고정 안내)
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopHandoffSignal`(처리 넘김 사유와 `detail`) · `SopTurnRuntime.callTool`(실행 키를 실은 실행기 호출)
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn`(넘김 결과 만들기, 다른 요청 건 끝내기, 넘김 턴의 응답)
@@ -326,3 +329,15 @@ agent-demo(`AGE-VALIDATION`)의 세 갈래(`transient` · `business` · `schema`
 - 고른 행이 없거나 이을 값이 하나도 없는 내부용 값은 카드에서처럼 빼기만 한다.
 - 기각: 응답 작성 재료에만 넣고 작성 단계의 재료는 그대로 두는 안. 절차집이 작성 재료(`compose.from`)에 목록에서 고른 내부용 값을 적으면 그 값이 빠진 채 글을 쓰게 된다. 지금 템플릿에는 그런 절차가 없지만 규칙을 나눌 이유도 없다.
 - 기각: 응답 작성 프롬프트에 고른 행을 설명하는 지시를 더하는 안. 값 자리에 필드 이름이 있는 행이 들어가면 LLM 이 읽을 수 있다. 카드 요약 프롬프트도 고른 행 설명 없이 쓴다.
+
+### 카드의 값 자리에 값 이름을 싣는다
+
+결정일: 2026-12-19
+
+카드 값과 항목 줄에 코드값(`A` · `T` 등) 대신 절차집이 적은 이름을 싣는다(NERV Task `CLE-T-X2K23B`).
+
+- 고객은 코드를 보고 무엇을 확정하는지 알 수 없다. 내부용 값 자리에 고른 행을 글로 싣는 것과 같은 방식이다.
+- 값 자리에 실으면 편집기 · 웹채팅 · 채팅 채널이 고치지 않고도 이름을 보인다.
+- 대가: 카드만 읽는 쪽은 코드를 알 수 없다. 노드 출력의 요청 건 값과 넘김 결과에는 코드가 남는다.
+- 기각: 카드 값에 표시용 필드를 따로 두는 안. 카드를 그리는 세 곳이 모두 새 필드를 읽어야 하고 하나라도 빠지면 코드가 보인다.
+- 기각: 고친 값이 선택지에 없어도 그대로 두는 안. 도구가 거절한 뒤에야 다시 묻는다.
