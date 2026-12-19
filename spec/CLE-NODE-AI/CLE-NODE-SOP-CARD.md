@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "96b0c55cf4a4c5d75798ab2ead5f9393f230e505ff36b53f93412755b1819af8"
-read_as: "approved_fallback"
-task: "CLE-T-WNGVST"
+content_hash: "688792437fa903785220efb7dc7567c2e6cdd9cfff932d706cf788f3aa1fa01a"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "cb44a0a52ebac6b6667f34d7d3e38885eb588ce9dc6a7cbbd9569d39ff189420"
-etag: "sha256-290c0e96c51f27574716a0ff1407a253df8b928158a44b8e313f0ea12ab275e6"
+mirror_sha256: "bcdd32781e22060d69b047e8127d99f36e3a913c3b557223d9f030f90638d27c"
+etag: "sha256-624c81b12c2967127ccbb154b48468d972ff4310ed7ba6ff0fefc47412cbe8a6"
 ---
 ## 개요
 
@@ -165,6 +165,17 @@ interface SopPendingChoice {
 
 - 한 턴에 카드와 선택지가 함께 생길 수 있다. 대기 표면은 하나만 고를 수 있어 카드를 잃지 않도록 `sop_confirmation` 을 고른다. 선택지를 빼면 고객이 고를 수 없어 함께 싣는다(NERV Task `CLE-T-1P8H31`).
 - 재개 스냅샷의 `output.interaction.data` 를 카드 응답 키로 좁혀 클라이언트가 보낸 다른 키가 다음 노드 입력과 실행 기록으로 흘러가지 않게 한다. 크래시 재구동이 만드는 runner 입력과도 같은 값이 남는다.
+
+### 턴을 돌리지 않은 카드 응답은 응답 이벤트 없이 대기만 다시 보낸다
+
+결정일: 2026-12-13
+
+보류 중인 카드가 하나도 없는 카드 응답에는 `execution.ai_message` 를 보내지 않고 같은 대기의 `execution.waiting_for_input` 만 새로 보낸다(NERV Task `CLE-T-TK1TMJ`).
+
+- 턴을 돌리지 않았으므로 새 응답이 없다. `execution.ai_message` 는 응답이 있는 턴마다 한 번 보내는 이벤트다([AI 응답 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#41-ai-응답-이벤트-executionai_message)).
+- 웹채팅 위젯은 응답한 카드의 버튼을 다음 `execution.waiting_for_input` 까지 끈다([SOP 확인 카드와 선택지](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)). 같은 대기라도 새로 보내야 위젯이 대기 표면을 다시 그린다.
+- 기각: 직전 응답 문장을 `execution.ai_message` 로 다시 보내는 안. 고치기 전의 동작이다. 채팅 채널에 같은 본문이 두 번 나간다.
+- 기각: 대기 이벤트도 보내지 않는 안. 위 둘째 이유로 받지 않는다. 위젯은 시간이 지나도 버튼을 다시 켜지 않으므로 응답한 카드가 꺼진 채 남는다.
 
 ### 편집기 카드의 안내 문장은 해요체로 쓴다
 

@@ -14,7 +14,7 @@ import {
  * 노드 행을 쓰는 지점(`<저장소 루트 상대 경로>::<감싸는 함수>`)과 그 지점이 통합 참조를 어떻게 다루는지.
  *
  * 노드 `config` 에 통합 참조를 쓰는 경로는 모두 개인 통합 사용 판정을 거친다(CLE-INT-MANAGE 「개인 통합 사용 판정」).
- * 거절할지 비울지는 CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」 표가 정한다. 새 지점을 여기 올릴 때는 그 표에 경로를 더하거나
+ * 거절할지 비울지는 CLE-PLAT-DATA-INTREF 「통합 참조」 표가 정한다. 새 지점을 여기 올릴 때는 그 표에 경로를 더하거나
  * 통합 참조를 쓰지 않는 이유를 적는다.
  */
 export const NODE_ROW_WRITERS: Readonly<Record<string, string>> = {

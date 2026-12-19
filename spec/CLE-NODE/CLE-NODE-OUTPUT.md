@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 21
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "ba5538390d6ed0aea58983889482e0a4a4af71d0ea74fde1a1cb4e22c85809c8"
-read_as: "approved_fallback"
-task: "CLE-T-ABHBSV"
+content_hash: "0e6c07eda147e530f63bb7786103b8c68f396ae2e91dfe75c018550860bc4c2a"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "978f885fc4b81578f0a9e88eddd6b0761304819ecd5e285a9a1e25f0bb4be7eb"
-etag: "sha256-9a4d42be42163f217203e416a25bb823c82d1431ffc7405958e3d3d1c365c855"
+mirror_sha256: "62da6377116bffa774541436ec4f81e5fb8f2b7833865c05bbbbe31381beb9f4"
+etag: "sha256-d03d5783ed732956ce3432eb1d3e4bb8443bd7f6972f5ad0014de45ebbffa02c"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -211,7 +211,7 @@ AI 노드의 `meta` 필드는 다음과 같다.
 | 코드 실행 결과(사용자 `return` 값) | `output` 최상위. Code·Transform 은 `output.result` 로 감싸지 않는다. 사용자 코드나 연산이 형태를 정하기 때문이다. 배열이나 원시값을 돌려주면 그 값이 `output` 이다([Principle 0](#principle-0-노드-출력의-다섯-필드) 7번). |
 | 표시용 런타임 필드 | `output.items`(Carousel 동적 모드), `output.rows`·`output.totalRows`(Table), `output.data`(Chart), `output.rendered`(Template). 빈 출력(`{}`)은 Form 과 Carousel 정적 모드다. 자세한 형태는 [4.3](CLE-NODE-OUTPUT-FLOW.md#43-입력-대기-상태의-출력-값-노드별)에 있다. |
 
-`output.result` 감싸기는 AI 노드(`ai_agent`, `text_classifier`, `information_extractor`)에만 쓴다. Code·Transform 의 기준은 [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md)와 [Transform 노드](../CLE-NODE-DATA/CLE-NODE-TRANSFORM.md)다.
+`output.result` 감싸기는 AI 노드(`ai_agent`, `text_classifier`, `information_extractor`, `sop_agent`)에만 쓴다. SOP 에이전트의 `output.result` 형태는 [SOP 에이전트 노드 — 출력과 절차 추적](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이 정한다. Code·Transform 의 기준은 [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md)와 [Transform 노드](../CLE-NODE-DATA/CLE-NODE-TRANSFORM.md)다.
 
 ### Principle 9. 컨테이너와 Parallel 의 출력 덮어쓰기
 
@@ -262,13 +262,13 @@ AI 노드의 `meta` 필드는 다음과 같다.
 | --- | --- | --- |
 | [0](#principle-0-노드-출력의-다섯-필드) | 다섯 필드 고정 | 모든 노드 |
 | [1](#principle-1-출력-값에는-비즈니스-결과만-둔다) | `output` 에는 비즈니스 데이터만 | ai_agent |
-| [1.1](#principle-11-설정과-출력-값은-겹치지-않는다) | `config` 와 `output` 은 겹치지 않는다 | form, carousel, chart, template, ai_agent(멀티턴), information_extractor(멀티턴), manual_trigger, loop, parallel, workflow |
+| [1.1](#principle-11-설정과-출력-값은-겹치지-않는다) | `config` 와 `output` 은 겹치지 않는다 | form, carousel, chart, template, ai_agent(멀티턴), information_extractor(멀티턴), sop_agent, manual_trigger, loop, parallel, workflow |
 | [2](#principle-2-실행-메트릭에는-관측-값만-둔다) | `meta` 에는 실행 메트릭만(Merge 의 설정 에코와 트리거의 진입 경로 `meta.source` 는 예외다) | ai_agent, text_classifier, code, loop, foreach, map, parallel, merge, manual_trigger |
 | [3](CLE-NODE-OUTPUT-FLOW.md#principle-3-에러-계약) | 에러 계약 통일 | send_email, code, transform |
-| [4](CLE-NODE-OUTPUT-FLOW.md#principle-4-블로킹과-재개-계약) | 블로킹·재개 구조 통일 | form, carousel, chart, table, template, ai_agent(멀티턴), information_extractor(멀티턴) |
+| [4](CLE-NODE-OUTPUT-FLOW.md#principle-4-블로킹과-재개-계약) | 블로킹·재개 구조 통일 | form, carousel, chart, table, template, ai_agent(멀티턴), information_extractor(멀티턴), sop_agent |
 | [5](CLE-NODE-OUTPUT-FLOW.md#principle-5-출력-포트-선택-모델) | `port` 활성화 모델 | 동적 포트가 있는 모든 노드 |
 | [6](CLE-NODE-OUTPUT-FLOW.md#principle-6-동적-포트-id-이름) | 동적 포트 이름 | carousel, ai_agent, switch, text_classifier |
-| [7](CLE-NODE-OUTPUT-ECHO.md#principle-7-설정-에코-원칙) | 설정 에코 원칙 | http_request, ai_agent, database_query |
+| [7](CLE-NODE-OUTPUT-ECHO.md#principle-7-설정-에코-원칙) | 설정 에코 원칙 | http_request, ai_agent, sop_agent, database_query |
 | [8](#principle-8-불필요한-중첩을-없앤다) | 중첩 제거 | information_extractor, ai_agent |
 | [9](CLE-NODE-OUTPUT-CONTAINER.md#principle-9-컨테이너와-parallel-의-출력-덮어쓰기) | 엔진 덮어쓰기 계약 | loop, foreach, map, parallel |
 | [10](CLE-NODE-OUTPUT-CONTAINER.md#principle-10-비었거나-null-인-입력의-대체-값) | null·빈 입력 대체 값 | foreach, map, split, filter, chart |

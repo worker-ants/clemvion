@@ -98,7 +98,7 @@ export class CanvasSaveResultDto {
   graphWarnings: GraphWarningResultDto[];
 }
 
-// 비우는 규칙: CLE-PLAT-DATA 「참조의 소속」 의 「통합 참조」.
+// 비우는 규칙: CLE-PLAT-DATA-INTREF 「통합 참조」.
 /**
  * 복제 · 가져오기 · 버전 복원이 비운 노드 통합 참조 하나. 비운 이유는 싣지 않는다.
  *
@@ -118,7 +118,7 @@ export class ClearedIntegrationRefDto {
   @ApiProperty({
     example: 'config.mcpServers[0].integrationId',
     description:
-      '노드 안의 상대 경로(`config.integrationId` 또는 `config.mcpServers[j].integrationId`). 400 VALIDATION_ERROR 의 `details[].field` 와 기준이 다르다.',
+      '노드 안의 상대 경로. `config.integrationId` · `config.mcpServers[j].integrationId` · `config.connections.<키>`(키는 `http` · `cafe24` · `makeshop`) · `config.procedureBookId` 중 하나다. `j` 는 비우기 전 순서다. 400 VALIDATION_ERROR 의 `details[].field` 와 기준이 다르다.',
   })
   field: string;
 }

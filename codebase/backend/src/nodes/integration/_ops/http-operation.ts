@@ -614,9 +614,9 @@ export class HttpOperationCall implements HttpOpCall {
       if (isDeadlineInterruption(err, upstream)) {
         return this.deadlineFailure(true);
       }
-      // 취소는 결과가 아니다. 엔진이 노드를 cancelled 로 끝내도록 그대로 던지고 활동 로그를 남기지 않는다
-      // ([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류)). 요청 시간 한도로 끊긴 것은 호출자 신호가 열려 있어서
-      // 아래 전송 실패로 간다.
+      // 취소는 결과가 아니다. 엔진이 노드 실행의 상태(`cancelled` · `failed`)를 정하도록 그대로 던지고 활동 로그를 남기지
+      // 않는다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23). 요청 시간 한도로 끊긴 것은 호출자 신호가 열려
+      // 있어서 아래 전송 실패로 간다.
       if (isUpstreamAbort(err, upstream)) throw err;
       // 연결 시점 판정이 막으면 fetch 는 `TypeError('fetch failed')` 로 끝나고 판정은 `cause` 에 있다.
       const connectBlock = findCause(err, SsrfBlockedError);
