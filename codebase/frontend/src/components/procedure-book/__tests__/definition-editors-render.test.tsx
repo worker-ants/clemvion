@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { useLayoutEffect, type ComponentProps } from "react";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { createWrapper, makeBook } from "./procedure-book-fixtures";
 
@@ -75,8 +75,24 @@ const book = makeBook({ draft: { revision: 7, definition } });
 const NO_ISSUES = indexIssues([]);
 const onSaved = vi.fn();
 
+/**
+ * 입력이 화면에 반영되는 첫 커밋의 모습. `Harness` 가 편집 상태를 들고 있어서 입력마다 커밋되고, 후보의 이름만
+ * 늦게 바꾸는 렌더(`useDeferredValue`)에서는 커밋되지 않는다.
+ */
+interface FirstCommit {
+  /** 그때까지 다시 그린 카드. */
+  cards: string[];
+  /** 그때 절차 `refund` 의 다음 절차 드롭다운에 보인 후보 글. */
+  nextOptions: string[];
+}
+const firstCommits: FirstCommit[] = [];
+
 function Harness() {
   const editor = useDefinitionEditor({ book, onSaved });
+  // 자식을 모두 그린 뒤에 돈다. 의존성을 두지 않아 커밋마다 돈다.
+  useLayoutEffect(() => {
+    firstCommits.push({ cards: rerendered(), nextOptions: optionTexts("procedure", "refund", "next") });
+  });
   const props = { definition: editor.definition ?? definition, actions: editor.actions, issues: NO_ISSUES };
   return (
     <>
@@ -107,6 +123,13 @@ function rerendered(): string[] {
   return [...renders.keys()].sort();
 }
 
+/** 그 카드의 ID 드롭다운(`data-field-path`)에 보이는 후보 글. */
+function optionTexts(kind: string, id: string, path: string): string[] {
+  const field = card(kind, id).querySelector(`[data-field-path="${path}"]`);
+  if (!field) throw new Error(`field ${path} not found`);
+  return [...field.querySelectorAll("option")].map((option) => option.textContent ?? "");
+}
+
 describe("정의 편집 폼의 카드 재렌더", () => {
   beforeEach(() => {
     render(<Harness />, { wrapper: createWrapper() });
@@ -114,10 +137,12 @@ describe("정의 편집 폼의 카드 재렌더", () => {
     expect(renders.get("procedure/base")).toBeGreaterThan(0);
     expect(renders.get("guide/faq")).toBeGreaterThan(0);
     renders.clear();
+    firstCommits.length = 0;
   });
   afterEach(() => {
     cleanup();
     renders.clear();
+    firstCommits.length = 0;
   });
 
   it("안내 문서 본문을 고치면 그 안내 문서 카드만 다시 그려요", () => {
@@ -156,5 +181,43 @@ describe("정의 편집 폼의 카드 재렌더", () => {
     for (const body of ["1", "12", "123"]) type("guide", "faq", "body", body);
     expect(rerendered()).toEqual(["guide/faq"]);
     expect(renders.get("guide/faq")).toBe(3);
+  });
+
+  // 이름은 다른 카드의 ID 드롭다운에 `ID · 이름` 으로 보인다. 그 카드들은 입력을 화면에 반영한 뒤에 다시 그린다.
+  it.each([
+    {
+      name: "절차",
+      edit: ["procedure", "refund", "label", "반품"],
+      shown: ["procedure", "exchange", "next", "refund · 반품"],
+    },
+    {
+      name: "클래스",
+      edit: ["class", "member", "label", "고객"],
+      shown: ["instance", "vip", "classId", "member · 고객"],
+    },
+    {
+      name: "안내 문서",
+      edit: ["guide", "policy", "title", "환불 규정"],
+      shown: ["procedure", "refund", "guides.inject", "policy · 환불 규정"],
+    },
+  ] as const)("$name 이름을 고치면 그 카드부터 그리고 드롭다운의 이름은 뒤에 바꿔요", ({ edit, shown }) => {
+    const [kind, id, path, value] = edit;
+    type(kind, id, path, value);
+
+    expect(firstCommits.map((commit) => commit.cards)).toEqual([[`${kind}/${id}`]]);
+    expect(optionTexts(shown[0], shown[1], shown[2])).toContain(shown[3]);
+    expect(rerendered()).toContain(`${shown[0]}/${shown[1]}`);
+  });
+
+  it("ID 를 고치면 다른 카드의 드롭다운도 같은 커밋에 바꿔요", () => {
+    // `exchange` 를 가리키는 항목이 없어 확인 창 없이 바로 바뀐다. 다른 카드에는 후보로만 보인다.
+    const field = card("procedure", "exchange").querySelector<HTMLElement>('[data-field-path="id"]')!;
+    const input = within(field).getByRole("textbox");
+    fireEvent.change(input, { target: { value: "swap" } });
+    fireEvent.blur(input);
+
+    expect(firstCommits).toHaveLength(1);
+    expect(firstCommits[0].nextOptions).toContain("swap · 교환");
+    expect(firstCommits[0].nextOptions).not.toContain("exchange · 교환");
   });
 });
