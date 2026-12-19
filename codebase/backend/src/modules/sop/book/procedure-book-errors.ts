@@ -31,6 +31,12 @@ export const PROCEDURE_BOOK_EMBEDDING_FAILED =
   'PROCEDURE_BOOK_EMBEDDING_FAILED';
 
 /**
+ * 만들기 · 가져오기의 YAML 처리가 시간 상한을 넘었을 때의 422 코드. 같은 파일을 다시 보내면 또 넘는다.
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-048.
+ */
+export const PROCEDURE_BOOK_IMPORT_TIMEOUT = 'PROCEDURE_BOOK_IMPORT_TIMEOUT';
+
+/**
  * 구조 에러 하나. 400 응답의 `details.errors[]` 항목 모양이다(`CLE-SOP-BOOK-UI` 「에러 코드」).
  *
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.

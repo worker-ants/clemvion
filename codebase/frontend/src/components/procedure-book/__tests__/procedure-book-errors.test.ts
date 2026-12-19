@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readProcedureBookError } from "../procedure-book-errors";
+import { readProcedureBookError, yamlRequestErrorKey } from "../procedure-book-errors";
+import { YamlFileReadError } from "../read-yaml-files";
 import { apiError } from "./procedure-book-fixtures";
 
 describe("readProcedureBookError", () => {
@@ -51,5 +52,24 @@ describe("readProcedureBookError", () => {
     const error = apiError(500, {});
     error.response = undefined;
     expect(readProcedureBookError(error).status).toBeUndefined();
+  });
+});
+
+describe("yamlRequestErrorKey", () => {
+  it.each([
+    ["파일 읽기 실패", new YamlFileReadError("a.yaml"), "procedureBooks.files.readFailed"],
+    ["413", apiError(413, { code: "PAYLOAD_TOO_LARGE" }), "procedureBooks.files.tooLarge"],
+    ["처리 시간 초과", apiError(422, { code: "PROCEDURE_BOOK_IMPORT_TIMEOUT" }), "procedureBooks.files.timedOut"],
+    ["503", apiError(503, { code: "SERVICE_UNAVAILABLE" }), "errors.codes.serviceUnavailable"],
+  ])("%s 는 할 일을 알리는 문구를 고른다", (_label, error, key) => {
+    expect(yamlRequestErrorKey(error)).toBe(key);
+  });
+
+  it.each([
+    ["다른 코드", apiError(409, { code: "PROCEDURE_BOOK_REVISION_CONFLICT" })],
+    ["코드 없는 500", apiError(500, {})],
+    ["일반 Error", new Error("x")],
+  ])("%s 는 고르지 않는다", (_label, error) => {
+    expect(yamlRequestErrorKey(error)).toBeUndefined();
   });
 });

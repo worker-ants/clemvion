@@ -35,9 +35,13 @@ export const procedureBooks = {
   },
   files: {
     choose: "파일 고르기",
-    hint: ".yaml · .yml 파일을 여러 개 고를 수 있어요",
+    hint: ".yaml · .yml 파일을 {{max}}개까지 고를 수 있어요",
     notYaml: "YAML 파일(.yaml · .yml)만 고를 수 있어요: {{names}}",
+    tooMany: "파일은 {{max}}개까지 고를 수 있어요. 넘는 파일은 뺐어요: {{names}}",
     readFailed: "파일을 읽지 못했어요",
+    tooLarge: "파일이 너무 커요. 한 번에 1MB 까지 보낼 수 있어요",
+    timedOut:
+      "파일을 처리하는 데 10초가 넘게 걸려서 멈췄어요. 같은 키가 되풀이된 곳이 있는지 보거나 내용을 줄여 주세요",
     remove: "{{name}} 빼기",
   },
   definitionErrors: {
@@ -391,7 +395,6 @@ export const procedureBooks = {
     submit: "가져오기",
     imported: "가져왔어요. 오류 {{errors}} · 경고 {{warnings}}",
     failed: "가져오지 못했어요",
-    tooLarge: "파일이 너무 커요. 한 번에 1MB 까지 보낼 수 있어요",
   },
   versions: {
     empty: "아직 승인 버전이 없어요",

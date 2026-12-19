@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "e07500d26505fd31f6fb2cf7e0c7f2ae2cf56ab9be092617761e588653d61310"
+content_hash: "0bf6f9a8f69dd2605d063b5f89a0ee0dbfa6c11c48b3ac476f4d9ede2e20a92d"
 read_as: "approved_fallback"
-task: "CLE-T-60X6AS"
+task: "CLE-T-17CZN9"
 source_paths: []
-mirror_sha256: "cd4c2ddc612d20edc7ef49b1ab1cffe22763831b37f18aaf2d4afd27b0664c81"
-etag: "sha256-69c4713621bb8748a1296a06c5f56c0d2f5de2435ad5d4707f12bef7d6e6bdb8"
+mirror_sha256: "059ce4b739b0ad4a9db40cf95b0b536cd6541e7c5cea373d7afe2be778661c6e"
+etag: "sha256-0f04e1cd03619b68b4420afd2859d45bd71485081f73d76d11d373c9a7029816"
 ---
 ## 개요
 
@@ -38,6 +38,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 초안 revision 과 다름. `details.currentRevision` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_IN_USE` | 409 | 워크플로우의 SOP 에이전트 노드가 참조하는 절차집이라 지우지 못함. `details.usages` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 절차집 YAML 을 처리하는 데 [정해진 시간](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)을 넘김. 초안은 바꾸지 않음. 같은 파일을 다시 보내도 다시 넘기기 쉬우므로 파일을 고쳐야 함 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패하거나 쓸 수 없는 벡터가 옴. 승인 버전은 만들지 않음. 기본 임베딩 설정이 없으면 이 코드가 아니라 404 `MODEL_CONFIG_NOT_FOUND`(§6.4) | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 
 ## 6.27 SOP 도구 실행기
@@ -95,3 +96,15 @@ NERV Task `CLE-T-60X6AS` 다. v52 까지 부모 문서 §6.26 은 `SOP_TOOL_*` �
 결정일: 2026-12-18
 
 부모 문서는 본문이 20,000자 한도에 붙어 있어 §6.27 표를 더할 자리가 없었다. 다른 영역처럼 카탈로그 표를 하위 문서로 옮기고 부모 문서에는 규칙과 공통 결정만 남겼다. 절 번호는 부모 문서의 번호를 그대로 쓴다. §6.26 을 절 앵커로 가리키는 문서가 없어 부모 문서에 제목을 남기지 않았다.
+
+### 가져오기 시간 초과에 새 코드를 만들었다
+
+결정일: 2026-12-19
+
+NERV Task `CLE-T-17CZN9` 다. 절차집 YAML 을 처리하는 시간에 상한을 두면서 422 `PROCEDURE_BOOK_IMPORT_TIMEOUT` 을 만들었다. 상한 값과 잰 시간은 [가져오기 한도의 값을 이렇게 정했다](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도의-값을-이렇게-정했다)에 있다.
+
+- **4xx 다.** 올바른 파일은 상한의 10분의 1도 쓰지 않는다. 상한을 넘기는 것은 같은 키가 수만 번 되풀이되는 것 같은 입력이고 고칠 수 있는 사람은 파일을 보낸 편집자다. 이름이 `_TIMEOUT` 으로 끝나도 상대 서버가 늦은 것이 아니다.
+- **새 조건이다(규칙 6).** 클라이언트가 할 일이 「파일을 고쳐 다시 보낸다」라서 기존 코드와 안내가 다르다.
+- 기각: 400 `PROCEDURE_BOOK_DEFINITION_INVALID`. 이 코드는 틀린 위치 목록을 함께 준다. 처리를 멈췄으면 위치를 모르고 정의가 틀렸는지도 확인하지 못했다.
+- 기각: 413 `PAYLOAD_TOO_LARGE`. 본문이 한도보다 작아도 시간을 넘긴다.
+- 기각: 503 · 504. 다시 보내면 된다는 뜻으로 읽혀서 같은 무거운 파일이 되풀이해 들어온다. 5xx 는 서버 장애 경보에도 잡힌다.

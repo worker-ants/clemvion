@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, Min } from 'class-validator';
+import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from '../procedure-book-import-limits';
 import {
   ProcedureBookFileDto,
   ProcedureBookFiles,
@@ -12,7 +13,11 @@ import {
  * clemvion 형식과 agent-demo 형식을 모두 받는다. `formatVersion` 이 없으면 agent-demo 형식으로 읽는다.
  */
 export class ImportProcedureBookDto {
-  @ApiProperty({ type: () => [ProcedureBookFileDto], minItems: 1 })
+  @ApiProperty({
+    type: () => [ProcedureBookFileDto],
+    minItems: 1,
+    maxItems: PROCEDURE_BOOK_IMPORT_MAX_FILES,
+  })
   @ProcedureBookFiles()
   files: ProcedureBookFileDto[];
 

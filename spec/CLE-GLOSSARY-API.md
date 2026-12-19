@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-API"
 title: "용어 사전 — API 와 개발 규약"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "caf5c90802896c54a3dd43bbdd3d49a730180723b07c9e46cdaa0ffe5321b815"
+content_hash: "4b52a5fc62c9c7407ea76074019c2df91c85159516a181d0c905ec901f333ae9"
 read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+task: "CLE-T-17CZN9"
 source_paths: []
-mirror_sha256: "376ca36aa65ab38978a1aaa8433c71eca42ecf4d84c1983cff50d0df007e6f34"
-etag: "sha256-8dc664855106da3443443e181fda6c77cf0b75cbab8619d379c289dc1ad736f3"
+mirror_sha256: "2f313ad98f3c2b4cb98b2eed7674d5eb3432603bf2bc27eb4f11f6ede6f67f30"
+etag: "sha256-cdec312268d94f0b1362b882a1538903b34b5228d388f6d9a6fcf7b32a867f15"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-8dc664855106da3443443e181fda6c77cf0b75cbab8619d379c289dc1ad736f3"
 | 에러 응답 봉투 | error envelope, `{ error: { code, message, requestId, details } }` | 모든 HTTP 에러 응답의 형식. | 에러 봉투, envelope(본문) | [에러 응답과 클라이언트 처리](CLE-API/CLE-API-ERROR.md) |
 | 요청 ID | `requestId` | 에러 응답과 서버 로그를 잇는 요청 식별자. | 없음 | [에러 응답과 클라이언트 처리](CLE-API/CLE-API-ERROR.md) |
 | 에러 상세 | `details` | 에러 응답의 선택 필드. 배열 또는 객체다. | 없음 | [에러 응답과 클라이언트 처리](CLE-API/CLE-API-ERROR.md) |
-| 고정 목록 응답 | non-paginated collection, `{ data: { items } }` | 작은 본인 목록을 페이지 없이 한 번에 돌려주는 형식. | 비-페이징 고정 컬렉션 | [HTTP API 규약](CLE-API/CLE-API-CONV.md) |
+| 고정 목록 응답 | non-paginated collection, `{ data: { items } }` | 페이지를 나눌 의미가 없는 작은 목록을 한 번에 돌려주는 형식. | 비-페이징 고정 컬렉션 | [HTTP API 규약](CLE-API/CLE-API-CONV.md) |
 | 부재 표현 | absence representation | 값이 없음을 응답에서 나타내는 방식. 기본은 null 이고, 정한 경우에만 키를 뺀다. | 없음 | [HTTP API 규약](CLE-API/CLE-API-CONV.md) |
 | PATCH 삼중 상태 | tri-state | PATCH 요청에서 키 생략·null·값이 각각 다른 뜻인 규칙. | 없음 | [HTTP API 규약](CLE-API/CLE-API-CONV.md) |
 | 워크스페이스 스코핑 | workspace scoping | API 가 현재 워크스페이스 안의 리소스만 다루게 하는 규칙. | 없음 | [HTTP API 규약](CLE-API/CLE-API-CONV.md) |

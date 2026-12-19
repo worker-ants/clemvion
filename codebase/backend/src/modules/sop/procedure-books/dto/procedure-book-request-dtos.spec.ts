@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate, type ValidationError } from 'class-validator';
+import { PROCEDURE_BOOK_IMPORT_MAX_FILES } from '../procedure-book-import-limits';
 import { CreateProcedureBookDto } from './create-procedure-book.dto';
 import { ExportProcedureBookQueryDto } from './export-procedure-book-query.dto';
 import { ImportProcedureBookDto } from './import-procedure-book.dto';
@@ -28,6 +29,48 @@ async function failedPaths<T extends object>(
 }
 
 const yamlFile = { name: 'book.yaml', content: 'formatVersion: 1\n' };
+
+function yamlFiles(count: number): Array<{ name: string; content: string }> {
+  return Array.from({ length: count }, (_, index) => ({
+    name: `f${index}.yaml`,
+    content: '',
+  }));
+}
+
+describe('files 상한 (REQ-SOPBOOK-047)', () => {
+  const cases = [
+    ['만들기', CreateProcedureBookDto, { name: 'CS' }],
+    ['가져오기', ImportProcedureBookDto, { expectedRevision: 1 }],
+  ] as const;
+
+  it('한 번에 20개까지 받는다', () => {
+    expect(PROCEDURE_BOOK_IMPORT_MAX_FILES).toBe(20);
+  });
+
+  it.each(cases)('%s — 상한만큼은 받는다', async (_label, cls, rest) => {
+    const files = yamlFiles(PROCEDURE_BOOK_IMPORT_MAX_FILES);
+    expect(await failedPaths<object>(cls, { ...rest, files })).toEqual([]);
+  });
+
+  it.each(cases)('%s — 하나만 넘어도 400 이다', async (_label, cls, rest) => {
+    const files = yamlFiles(PROCEDURE_BOOK_IMPORT_MAX_FILES + 1);
+    expect(await failedPaths<object>(cls, { ...rest, files })).toEqual([
+      'files',
+    ]);
+  });
+
+  it('많이 넘으면 상한 바로 뒤까지만 검사해서 에러 목록이 파일 수만큼 늘지 않는다', async () => {
+    const files = Array.from({ length: 5_000 }, () => ({ name: '' }));
+    const paths = await failedPaths(ImportProcedureBookDto, {
+      files,
+      expectedRevision: 1,
+    });
+
+    expect(paths).toContain('files');
+    // 항목마다 name · content 두 경로가 틀렸다.
+    expect(paths).toHaveLength(1 + (PROCEDURE_BOOK_IMPORT_MAX_FILES + 1) * 2);
+  });
+});
 
 describe('CreateProcedureBookDto — files', () => {
   it('files 만 주면 받는다', async () => {

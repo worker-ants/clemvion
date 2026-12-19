@@ -39,9 +39,13 @@ export const procedureBooks: Dict["procedureBooks"] = {
   },
   files: {
     choose: "Choose files",
-    hint: "You can choose several .yaml or .yml files",
+    hint: "You can choose up to {{max}} .yaml or .yml files",
     notYaml: "Only YAML files (.yaml, .yml) are allowed: {{names}}",
+    tooMany: "You can choose up to {{max}} files. Files over the limit were left out: {{names}}",
     readFailed: "Failed to read the file",
+    tooLarge: "The files are too large. You can send up to 1 MB at once",
+    timedOut:
+      "Processing the files took more than 10 seconds, so it was stopped. Check for repeated keys or shorten the content",
     remove: "Remove {{name}}",
   },
   definitionErrors: {
@@ -396,7 +400,6 @@ export const procedureBooks: Dict["procedureBooks"] = {
     submit: "Import",
     imported: "Imported. {{errors}} errors · {{warnings}} warnings",
     failed: "Failed to import",
-    tooLarge: "The files are too large. You can send up to 1 MB at once",
   },
   versions: {
     empty: "No approved versions yet",

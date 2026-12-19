@@ -25,6 +25,7 @@ import {
   ApiParam,
   ApiPayloadTooLargeResponse,
   ApiProduces,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
@@ -60,6 +61,11 @@ import {
 import { RestoreProcedureBookVersionDto } from './dto/restore-procedure-book-version.dto';
 import { UpdateProcedureBookDto } from './dto/update-procedure-book.dto';
 import { ProcedureBookApprovalService } from './procedure-book-approval.service';
+import {
+  PROCEDURE_BOOK_IMPORT_MAX_FILES,
+  PROCEDURE_BOOK_IMPORT_MAX_WAITING,
+  PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS,
+} from './procedure-book-import-limits';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
 import {
   ParseProcedureBookVersionPipe,
@@ -74,6 +80,9 @@ const NOT_FOUND =
 const VERSION_NOT_FOUND =
   '절차집이나 그 번호의 승인 버전이 없음(RESOURCE_NOT_FOUND). 다른 워크스페이스의 절차집도 404 다';
 const PAYLOAD_TOO_LARGE = '본문이 1MB 를 넘음(PAYLOAD_TOO_LARGE)';
+const IMPORT_TIMEOUT = `YAML 처리가 ${PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS / 1_000}초를 넘어 멈춤(PROCEDURE_BOOK_IMPORT_TIMEOUT). 아무것도 저장하지 않는다`;
+const IMPORT_QUEUE_FULL = `기다리는 가져오기가 ${PROCEDURE_BOOK_IMPORT_MAX_WAITING}건이라 받지 않음(SERVICE_UNAVAILABLE). 같은 요청을 다시 보낼 수 있다`;
+const TOO_MANY_FILES = `files 가 ${PROCEDURE_BOOK_IMPORT_MAX_FILES}개를 넘음`;
 const REVISION_CONFLICT =
   '다른 요청이 먼저 초안을 바꿈(PROCEDURE_BOOK_REVISION_CONFLICT, details.currentRevision)';
 const VERSION_PARAM = {
@@ -83,7 +92,7 @@ const VERSION_PARAM = {
 };
 
 // 근거: NERV `CLE-SOP-BOOK` 「저장」 · 「초안」 · 「승인」 · 「되돌리기」 · 「삭제」 · 「권한」
-// (REQ-SOPBOOK-002 · 003 · 013 · 014 · 026 · 035 · 037), `CLE-SOP-BOOK-UI` 「API」 · 「에러」,
+// (REQ-SOPBOOK-002 · 003 · 013 · 014 · 026 · 035 · 037 · 047 ~ 049), `CLE-SOP-BOOK-UI` 「API」 · 「에러」,
 // `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
 /**
  * 절차집 저장 API.
@@ -133,7 +142,7 @@ export class ProcedureBooksController {
   })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패(VALIDATION_ERROR. templateKey 와 files 를 함께 줌 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림' +
+      `입력값 검증 실패(VALIDATION_ERROR. templateKey 와 files 를 함께 줌, ${TOO_MANY_FILES} 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림` +
       '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로)',
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
@@ -142,6 +151,8 @@ export class ProcedureBooksController {
     description: '템플릿이 없음(RESOURCE_NOT_FOUND)',
   })
   @ApiPayloadTooLargeResponse({ description: PAYLOAD_TOO_LARGE })
+  @ApiUnprocessableEntityResponse({ description: IMPORT_TIMEOUT })
+  @ApiServiceUnavailableResponse({ description: IMPORT_QUEUE_FULL })
   async create(
     @WorkspaceId() workspaceId: string,
     @CurrentUser('sub') userId: string,
@@ -237,7 +248,7 @@ export class ProcedureBooksController {
   })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패(VALIDATION_ERROR) 또는 YAML 을 읽지 못하거나 구조가 틀림' +
+      `입력값 검증 실패(VALIDATION_ERROR. ${TOO_MANY_FILES} 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림` +
       '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로). 초안은 그대로다',
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
@@ -245,6 +256,8 @@ export class ProcedureBooksController {
   @ApiNotFoundResponse({ description: NOT_FOUND })
   @ApiConflictResponse({ description: REVISION_CONFLICT })
   @ApiPayloadTooLargeResponse({ description: PAYLOAD_TOO_LARGE })
+  @ApiUnprocessableEntityResponse({ description: IMPORT_TIMEOUT })
+  @ApiServiceUnavailableResponse({ description: IMPORT_QUEUE_FULL })
   async importYaml(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,

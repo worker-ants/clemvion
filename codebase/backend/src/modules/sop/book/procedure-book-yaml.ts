@@ -88,7 +88,7 @@ const CORE_SCHEMA_TAGS = new Set([
 
 /**
  * 가져오기의 YAML 읽기 옵션. 한 맵 안의 같은 키(`uniqueKeys`)는 `parseProcedureBookYamlDocument` 가 따로 본다.
- * yaml 의 판정은 키마다 앞 키를 모두 훑어서 키 3만 개짜리 맵 하나에 몇 초가 걸린다.
+ * yaml 의 판정은 키마다 앞 키를 모두 훑어서 키 7만 개짜리 맵 하나(약 1MB)에 20초 넘게 걸린다.
  *
  * @internal 같은 키 동치 테스트가 이 옵션으로 기준 결과를 만든다.
  */
@@ -226,7 +226,7 @@ function hasDuplicateKey(doc: Document.Parsed): boolean {
 /**
  * YAML 문서 하나를 읽는다. 결과(에러 · 경고의 코드 · 위치 · 문구와 값)는 yaml 의 같은 키 판정을 켜고 읽은 결과와 같다.
  * 판정을 끄고 읽은 뒤 같은 키가 있을 때만 판정을 켜고 다시 읽는다. 같은 키가 있는 파일은 가져오기가 거절하므로
- * 다시 읽는 비용은 거절할 파일에만 든다.
+ * 다시 읽는 비용은 거절할 파일에만 든다. 오래 걸리면 `ProcedureBookYamlImporter` 가 시간 상한으로 끊는다.
  *
  * @internal 가져오기 안에서만 쓴다. 테스트가 판정을 켜고 읽은 결과와 견주려고 내보낸다.
  */

@@ -28,7 +28,7 @@ import {
 /**
  * e2e: 절차집 저장 API(`/api/procedure-books`) — 만들기(템플릿 포함) · 목록 · 상세 · 초안 저장 · 삭제 · 가져오기 · 내보내기 ·
  * 승인 버전 조회 · 버전 불러오기 · 사용처, 템플릿 목록(`/api/procedure-book-templates`).
- * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-001 ~ 007 · 026 · 027 · 028 · 034 · 035, `CLE-SOP-BOOK-UI` 「API」,
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-001 ~ 007 · 026 · 027 · 028 · 034 · 035 · 047 ~ 049, `CLE-SOP-BOOK-UI` 「API」,
  * `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
  *
  * 단위 테스트(`procedure-books.service.spec.ts`)가 조건부 UPDATE 와 사용처 계산을 mock 으로 본다. 여기서는 실제 DB 와
@@ -158,6 +158,33 @@ describe('Procedure books (e2e)', () => {
   /** 안내 문서 하나짜리 clemvion 형식 YAML. */
   const guideYaml = (id: string, title: string, body = 'x'): string =>
     `formatVersion: 1\nguides:\n  - id: ${id}\n    title: ${title}\n    body: ${body}\n`;
+
+  /** 내용이 빈 YAML 파일 여러 개. */
+  const yamlFiles = (count: number): Array<{ name: string; content: string }> =>
+    Array.from({ length: count }, (_, index) => ({
+      name: `f${index}.yaml`,
+      content: '',
+    }));
+
+  /**
+   * `slowYaml` 의 키 수. 요청 JSON 이 990,097바이트라 본문 한도(1,048,576바이트) 안이다.
+   * 2026-12-19 에 개발 장비에서 `importProcedureBookYaml` 을 직접 불러 재니 키 2만 개가 1.8초, 4만 개가 6.6초,
+   * 11만 개가 63.2초였다. 처리 시간 상한(10초)의 여섯 배쯤이라 장비가 몇 배 빨라도 상한을 넘긴다.
+   */
+  const SLOW_KEY_COUNT = 110_000;
+
+  /**
+   * 요청 본문 한도 안에서 처리 시간 상한을 넘기는 YAML. 같은 키가 되풀이된 맵은 파서가 키를 하나씩 비교해서 키 수의
+   * 제곱으로 느려진다. 키를 많이 넣으려고 줄을 짧게 쓴다.
+   * 크기를 바꿔 쓰는 단위 테스트용 생성기는 `procedure-book-yaml-importer.spec.ts` 의 `duplicateKeyMap` 이다.
+   */
+  const slowYaml = (): string => {
+    const keys = Array.from(
+      { length: SLOW_KEY_COUNT },
+      (_, index) => ` k${index.toString(36).padStart(4, '0')}:\n`,
+    );
+    return `formatVersion: 1\nx:\n${keys.join('')} k0000:\n`;
+  };
 
   /** 내보내기 응답 본문을 문자열로 받는다. application/yaml 은 supertest 가 기본으로 문자열로 읽지 않는다. */
   const exportAs = (actor: Actor, path: string) =>
@@ -855,7 +882,21 @@ describe('Procedure books (e2e)', () => {
       ),
     ).toBe('400 VALIDATION_ERROR');
 
+    // 파일은 20개까지 받는다(REQ-SOPBOOK-047)
+    expect(
+      answerOf(
+        await as(editor)
+          .post(`${PREFIX}/${id}/import`)
+          .send({ files: yamlFiles(21), expectedRevision: 2 }),
+      ),
+    ).toBe('400 VALIDATION_ERROR');
+
     expect(await readBookRow(id)).toEqual(afterImport);
+
+    const twenty = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({ files: yamlFiles(20), expectedRevision: 2 });
+    expect(twenty.status).toBe(200);
   });
 
   it('O. 가져오기 — expectedRevision 이 다르면 409, 뷰어는 403, 다른 워크스페이스는 404, 1MB 를 넘으면 413 (REQ-SOPBOOK-002 · 005 · 035)', async () => {
@@ -1266,5 +1307,78 @@ describe('Procedure books (e2e)', () => {
     expect(
       answerOf(await as(editor).post(PREFIX).send({ name: 'x', files: [] })),
     ).toBe('400 VALIDATION_ERROR');
+    expect(
+      answerOf(
+        await as(editor)
+          .post(PREFIX)
+          .send({ name: 'x', files: yamlFiles(21) }),
+      ),
+    ).toBe('400 VALIDATION_ERROR');
+  });
+
+  it('U. 가져오기 한도 — 처리가 10초를 넘으면 422, 4건이 기다리면 더 받지 않고 503, 기다리던 가져오기는 이어서 끝난다 (REQ-SOPBOOK-048 · 049)', async () => {
+    const importInto = async (
+      id: string,
+      content: string,
+    ): Promise<request.Response> =>
+      as(editor)
+        .post(`${PREFIX}/${id}/import`)
+        .send({ files: [{ name: 'book.yaml', content }], expectedRevision: 1 });
+
+    const slowBook = await createBook();
+    const before = await readBookRow(slowBook);
+    const books: string[] = [];
+    for (let i = 0; i < 5; i += 1) books.push(await createBook());
+
+    let slowDone = false;
+    const slow = importInto(slowBook, slowYaml()).then((res) => {
+      slowDone = true;
+      return res;
+    });
+
+    // 느린 가져오기를 워커가 맡은 것은 다른 가져오기가 바로 끝나지 않는 것으로 안다. 그 한 건이 첫 번째로 기다린다.
+    // 느린 본문보다 먼저 닿아 바로 끝났으면 같은 절차집에 다시 보낸다(revision 이 올라가 409 여도 워커는 지난다).
+    let firstWaiting: Promise<request.Response> | null = null;
+    while (firstWaiting === null && !slowDone) {
+      const probe = importInto(books[0], guideYaml('g.p', 'P'));
+      const answered = await Promise.race([
+        probe.then(() => true),
+        new Promise<false>((resolve) =>
+          setTimeout(() => resolve(false), 2_000),
+        ),
+      ]);
+      if (!answered) firstWaiting = probe;
+    }
+    if (firstWaiting === null) {
+      throw new Error(
+        `느린 가져오기가 먼저 끝나 대기열을 확인하지 못했다(응답: ${answerOf(await slow)}). ` +
+          '장비가 빨라 10초 안에 끝났으면 SLOW_KEY_COUNT 를 늘린다.',
+      );
+    }
+
+    // 네 건이 더 오면 세 건이 자리를 채우고 남은 한 건은 바로 거절된다.
+    const rest = await Promise.all(
+      books.slice(1).map(async (id) => {
+        const res = await importInto(id, guideYaml('g.w', 'W'));
+        return { id, answer: answerOf(res), beforeSlow: !slowDone };
+      }),
+    );
+    expect(rest.map((item) => item.answer).sort()).toEqual([
+      '200',
+      '200',
+      '200',
+      '503 SERVICE_UNAVAILABLE',
+    ]);
+    const refused = rest.find((item) => item.answer.startsWith('503'));
+    expect(refused?.beforeSlow).toBe(true);
+
+    // 400 PROCEDURE_BOOK_DEFINITION_INVALID 가 오면 10초 안에 다 읽은 것이다. SLOW_KEY_COUNT 를 늘린다.
+    expect(answerOf(await slow)).toBe('422 PROCEDURE_BOOK_IMPORT_TIMEOUT');
+    expect(await readBookRow(slowBook)).toEqual(before);
+    expect([200, 409]).toContain((await firstWaiting).status);
+
+    // 거절된 요청은 다시 보내면 된다.
+    const retried = await importInto(refused?.id ?? '', guideYaml('g.w', 'W'));
+    expect(retried.status).toBe(200);
   });
 });

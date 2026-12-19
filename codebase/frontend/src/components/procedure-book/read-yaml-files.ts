@@ -1,5 +1,8 @@
 import type { ProcedureBookFile } from "@/lib/api/procedure-books";
 
+/** 만들기 · 가져오기 한 번에 보내는 파일 수. 서버 `PROCEDURE_BOOK_IMPORT_MAX_FILES` 와 같다(REQ-SOPBOOK-047). */
+export const YAML_FILES_MAX = 20;
+
 const YAML_EXTENSION = /\.ya?ml$/i;
 
 /** 가져오기 · 만들기 대화상자가 받는 파일인지. CLE-SOP-BOOK-UI 「가져오기와 내보내기」는 `.yaml` · `.yml` 만 받는다. */

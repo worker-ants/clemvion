@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SYSVAL"
 title: "에러 코드 카탈로그 — 시스템 · 유효성 검증"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "f3c6c79223efcea42a062039ef74ca796afe521c0b7c664f39ccdd39c6d92022"
+content_hash: "d56551d691751cd543b06bb7695f180131eb4ca129147c3212f7aff02e092234"
 read_as: "approved_fallback"
-task: "CLE-T-ZVGKAE"
+task: "CLE-T-17CZN9"
 source_paths: []
-mirror_sha256: "4e0d9202eced2c9f2dde80eff15c210fc87430c74092a02925bdb5353f896f0d"
-etag: "sha256-2fb74d254425ab36e70a161c24537198ea86ae08532c290283f57bca5f84a3c2"
+mirror_sha256: "af1c817384543b669b3df81c944df105d56dfe8176dbea168547a73b429ce226"
+etag: "sha256-7653cae87e2c24a93608361a6788cab74b7a24280a0026e9c7b5b128012cc847"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-2fb74d254425ab36e70a161c24537198ea86ae08532c290283f57bca5f84a3c2"
 | 코드 | 이름 | 설명 | 사용자 메시지 | 정의 문서 |
 |------|------|------|--------------|-----------|
 | `INTERNAL_ERROR` | 내부 서버 에러 | 예상하지 못한 서버 에러. 5xx 기본 코드. 클라이언트가 분기할 수 없는 예상된 내부 거부도 이 코드로 보낸다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 25 · 27) | "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요." | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
-| `SERVICE_UNAVAILABLE` | 서비스 불가 | 의존 서비스에 접근할 수 없음. 두 경우에 낸다. 1) 로그인 2단계 Passkey 인증 검증(`POST /api/auth/2fa/webauthn/authenticate/verify`)에서 Passkey 인증 챌린지를 기록하지 못할 때 낸다. 기록하지 못하는 조건은 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) 이 정한다. 2) 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청(PostgreSQL `55P03`)에도 낸다([계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)) | "서비스를 일시적으로 사용할 수 없습니다." | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md), [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md) |
+| `SERVICE_UNAVAILABLE` | 서비스 불가 | 의존 서비스에 접근할 수 없거나 처리 대기열이 찼음. 세 경우에 낸다. 1) 로그인 2단계 Passkey 인증 검증(`POST /api/auth/2fa/webauthn/authenticate/verify`)에서 Passkey 인증 챌린지를 기록하지 못할 때 낸다. 기록하지 못하는 조건은 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) 이 정한다. 2) 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청(PostgreSQL `55P03`)에도 낸다([계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 3) 절차집 YAML 가져오기가 [대기 한도](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)를 넘겨 들어올 때도 낸다 | "서비스를 일시적으로 사용할 수 없습니다." | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md), [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md), [절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `RATE_LIMITED` | 요청 빈도 제한 | 요청 빈도 제한 초과. 429 기본 코드 | "요청이 너무 많습니다. {retry_after}초 후 다시 시도해 주세요." | [HTTP API 규약](CLE-API-CONV.md) |
 
 ## 6.4 유효성 검증
@@ -144,3 +144,13 @@ NERV Task `CLE-T-KCZGP6` 에서 행만 더했다. 백엔드가 409 로 내는데
 이 행은 노드 `config` 가 거절되는 경우로 통합 참조만 적었다. 그 뒤 워크플로우 호출 노드의 `identity` 입력 매핑과 SOP 에이전트 노드의 설정 모양 · 연결 서비스 유형 검사가 더해졌는데 행은 그대로였다. 노드가 검사를 더할 때마다 이 행도 고쳐야 하면 다시 어긋난다. 그래서 행에는 코드와 응답 모양만 두고 거절하는 값은 각 노드 문서에 맡긴다(NERV Task `CLE-T-ZVGKAE`).
 
 - **기각: 사유를 모두 나열한다.** 같은 규칙을 두 문서에 적게 된다. 클라이언트는 최상위 코드와 `details[].field` 로 처리하므로 이 표에 사유 목록이 없어도 된다.
+
+### 가져오기 대기 한도 초과에도 `SERVICE_UNAVAILABLE` 을 쓴다
+
+결정일: 2026-12-19
+
+NERV Task `CLE-T-17CZN9` 다. 절차집 YAML 가져오기는 한 건씩 처리하고 기다리는 수에 한도가 있다. 한도를 넘겨 들어온 요청은 503 `SERVICE_UNAVAILABLE` 로 거절한다. 클라이언트가 할 일이 잠금 대기 초과와 같은 「잠시 뒤 다시 시도」라서 새 코드를 만들지 않았다.
+
+같은 가져오기라도 [시간 초과](CLE-API-ERRCODES-SOP.md#가져오기-시간-초과에-새-코드를-만들었다)는 4xx 다. 시간 초과는 보낸 파일 때문이라 다시 보내도 풀리지 않는다. 대기열이 찬 것은 서버의 처리 용량 때문이고 앞 가져오기가 끝나면 풀린다. 되풀이되면 운영자가 알아야 하므로 장애 경보에 잡히는 것도 맞다.
+
+- 기각: 429 `RATE_LIMITED`. 요청한 사람이 정해진 횟수를 넘긴 것이 아니다. 다른 사람의 가져오기로 대기열이 차도 나고 다시 시도할 시각도 줄 수 없다.

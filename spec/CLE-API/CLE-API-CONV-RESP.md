@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "f8fc9f0af53618bf5815cf5ca27ea5a0d00229c6875b72e1d0ec8a1c3e6a0d9a"
+content_hash: "f56486336ac5ac9c133a44f17db711fbfb6bc2de41908f76bd9cb0f0948d4c14"
 read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+task: "CLE-T-17CZN9"
 source_paths: []
-mirror_sha256: "a4b34873a961575f8d2d7f6c9e6127d79e9c9ac7a43cbf3ca35acd45890d4453"
-etag: "sha256-ec0bcfec7158703f008e56f2a99f934cd0b9a3a5f1b520baea79d7309f7150f0"
+mirror_sha256: "85f9f4c7075487fb5d38a0eaefaa41e5745bfed2d890de2ac7cabe6652ec21db"
+etag: "sha256-2980c34de27cc2b88bcdb733270408f662415d56f05ea1971455ed8246b602bc"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-ec0bcfec7158703f008e56f2a99f934cd0b9a3a5f1b520baea79d7309f7150f0"
 
 ### 5.3 고정 목록 응답
 
-페이지를 나누는 의미가 없는 작은 본인 소유 목록(활성 로그인 세션 목록, WebAuthn credential 목록)은 고정 목록 응답(non-paginated collection)을 쓴다. `pagination` 없이 `items` 배열 하나를 `data` 아래에 중첩한 `{ "data": { "items": [ ... ] } }` 형태다.
+페이지를 나누는 의미가 없는 작은 목록은 고정 목록 응답(non-paginated collection)을 쓴다. 본인 소유 목록(활성 로그인 세션, WebAuthn credential)과 워크스페이스의 작은 목록([절차집](../CLE-SOP/CLE-SOP-BOOK-UI.md#응답) 사용처 · 템플릿)이 그렇다. `pagination` 없이 `items` 배열 하나를 `data` 아래에 중첩한 `{ "data": { "items": [ ... ] } }` 형태다.
 
 - 핸들러가 `{ data: { items } }` 를 직접 돌려주면 이미 최상위 `data` 키가 있으므로 `TransformInterceptor` 가 그대로 통과시킨다. §5.2 와 같은 `'data' in data` 통과 경로다.
 - [OpenAPI 문서화](CLE-API-SWAGGER.md) 의 레거시 패턴 절이 버그로 지목한 `{ data: { items, totalItems, page, limit } }`(페이지 메타를 `items` 옆에 섞은 오용)과도 다르다. 이 형태에는 `pagination` 필드가 아예 없다.
@@ -117,6 +117,10 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 - 판정 규칙의 상세 표는 코드 JSDoc 이 단일 기준이다. 여기에 옮겨 적으면 어긋날 원천이 하나 더 생길 뿐이다.
 - `swagger-probe.ts` 는 스키마 생성 자체를 맡으므로 이 절과 무관한 이유로도 바뀔 수 있다. 그 변경이 이 문서를 재검토 대상으로 만드는 것은 의도한 과포함이다(판정 근거가 바뀌기 때문이다).
 
+### 5.6 파일 내려받기 응답
+
+파일을 내려받는 GET 은 봉투 없이 파일 내용을 그대로 보낸다. `Content-Type` 은 파일 형식이고 `Content-Disposition: attachment` 에 파일 이름을 싣는다. 절차집 내보내기(`application/yaml`)와 통계 내보내기(`text/csv` · `application/json`)가 쓴다. 에러는 여기서도 §5.4 의 봉투다. 화면이 JSON 을 받아 파일로 저장하는 워크플로우 내보내기는 봉투를 쓴다.
+
 ## 6. HTTP 상태 코드
 
 | 코드 | 의미 | 사용 상황 |
@@ -136,7 +140,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 | 429 | Too Many Requests | 요청 빈도 제한 초과 |
 | 500 | Internal Server Error | 서버 에러 |
 | 502 | Bad Gateway | **외부 제3자 API**(채팅 채널 provider 등) 호출 실패. 다시 시도할 수 있다. 코드: `CHAT_CHANNEL_SETUP_FAILED`(채팅 채널 `setupChannel` 실패, [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 아래 `503` 과 구분한다. `502` 는 외부 제3자, `503` 은 우리 인프라다. `WEBAUTHN_DISABLED` 의 `503` 예외는 `503` 행에 있다. 노드 출력 안의 `statusCode` 와는 다른 축이다. 그쪽은 HTTP Request 노드가 받은 응답 상태이고 이 표는 우리 API 가 클라이언트에 주는 상태다 |
-| 503 | Service Unavailable | 상위 의존성(Redis 등)의 일시 장애로 요청을 받을 수 없다. 다시 시도할 수 있다. 코드: `SERVER_SHUTTING_DOWN`(SIGTERM 뒤 수동 실행 진입점의 새 실행 거부)·`EXECUTION_ENQUEUE_FAILED`(재개 메시지 발행 실패로 취소·재개 명령 미수락)·`SERVICE_UNAVAILABLE`(로그인 2단계 Passkey 인증 검증에서 Passkey 인증 챌린지를 기록하지 못함, [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름)). 채팅 채널 인바운드의 `/start` 도 기존 실행 취소가 `EXECUTION_ENQUEUE_FAILED` 로 실패하면 `202` 대신 이 `503` 을 그대로 돌려주고 새 실행을 시작하지 않는다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 채팅 채널 인바운드의 `/cancel` 과 진행 중인 대화의 입력(재개 명령)은 큐에 넣지 못해도 이 `503` 을 돌려주지 않는다. `202` 로 답하고 채널 건강도를 `degraded` 로 둔다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). 코드 정의는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 WebSocket 명령 절이고 `SERVICE_UNAVAILABLE` 은 시스템 절이다. 예외로 `WEBAUTHN_DISABLED`(Passkey 환경 변수 미설정, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수))도 이 상태를 쓴다. 일시 장애가 아니라 서버 설정으로 꺼진 기능의 응답이다. 이 코드는 운영자가 설정을 바꿀 때까지 회복되지 않는다. 로그인(`POST /api/auth/login`)도 Passkey 만 등록하고 TOTP 가 꺼진 계정을 이 코드로 거부한다. 클라이언트는 다시 시도하지 않는다. Passkey 설정 화면은 가용성 조회 결과로 기능을 숨긴다. 로그인 화면은 이 코드를 받으면 안내 문구를 보여 준다 |
+| 503 | Service Unavailable | 상위 의존성(Redis 등)의 일시 장애나 처리 대기열 포화로 요청을 받을 수 없다. 다시 시도할 수 있다. 코드: `SERVER_SHUTTING_DOWN`(SIGTERM 뒤 수동 실행 진입점의 새 실행 거부)·`EXECUTION_ENQUEUE_FAILED`(재개 메시지 발행 실패로 취소·재개 명령 미수락)·`SERVICE_UNAVAILABLE`(발생 조건은 [시스템 절](CLE-API-ERRCODES-SYSVAL.md#61-시스템)이 정한다). 채팅 채널 인바운드의 `/start` 도 기존 실행 취소가 `EXECUTION_ENQUEUE_FAILED` 로 실패하면 `202` 대신 이 `503` 을 그대로 돌려주고 새 실행을 시작하지 않는다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 채팅 채널 인바운드의 `/cancel` 과 진행 중인 대화의 입력(재개 명령)은 큐에 넣지 못해도 이 `503` 을 돌려주지 않는다. `202` 로 답하고 채널 건강도를 `degraded` 로 둔다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). 나머지 코드 정의는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 WebSocket 명령 절이다. 예외로 `WEBAUTHN_DISABLED`(Passkey 환경 변수 미설정, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수))도 이 상태를 쓴다. 일시 장애가 아니라 서버 설정으로 꺼진 기능의 응답이다. 이 코드는 운영자가 설정을 바꿀 때까지 회복되지 않는다. 로그인(`POST /api/auth/login`)도 Passkey 만 등록하고 TOTP 가 꺼진 계정을 이 코드로 거부한다. 클라이언트는 다시 시도하지 않는다. Passkey 설정 화면은 가용성 조회 결과로 기능을 숨긴다. 로그인 화면은 이 코드를 받으면 안내 문구를 보여 준다 |
 
 ## 8. 페이지네이션
 
@@ -192,16 +196,18 @@ Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으�
 
 ### 고정 목록 응답을 `{ data: { items } }` 로 유지
 
-활성 로그인 세션과 WebAuthn credential 목록은 페이지를 나눌 의미가 없는 작은 본인 소유 목록이고 `{ data: { items: [...] } }` 를 돌려준다. §5.2 페이지 목록과 중첩 형태가 달라 일관성 면에서 이상적이지 않다. 그래도 이 형태를 유지하는 이유는 두 가지다.
+활성 로그인 세션과 WebAuthn credential 목록은 `{ data: { items: [...] } }` 를 돌려준다. §5.2 페이지 목록과 중첩 형태가 다르지만 유지하는 이유는 두 가지다.
 
-1. 두 엔드포인트의 백엔드(`sessions.controller.ts`, `webauthn.controller.ts`, `WebAuthnCredentialListDto`, `SessionListDto`)와 프론트엔드(`lib/api/sessions.ts`, `passkey-card.tsx` 가 `res.data.data.items` 를 읽음)가 이미 이 계약에 기대고 있다.
+1. 두 엔드포인트의 백엔드와 프론트엔드(`lib/api/sessions.ts`, `passkey-card.tsx` 가 `res.data.data.items` 를 읽음)가 이미 이 계약에 기대고 있다.
 2. 배열 하나로 평탄화하면 백엔드 2곳과 프론트엔드 2곳을 한꺼번에 바꾸는 호환성 파괴 변경이라 얻는 것에 비해 비용이 크다.
 
 고정 목록을 `{ data: [] }` 로 정규화하는 대안은 호환성을 깨므로 별도 결정이 날 때까지 미룬다. 이 형태는 [OpenAPI 문서화](CLE-API-SWAGGER.md) 가 기각한 페이지네이션 이중 래핑 버그(`{ data: { items, totalItems, page, limit } }`)와 무관하다. `pagination` 필드가 전혀 없는 고정 목록에만 해당한다.
 
+2026-12-19 에 §5.3 의 범위를 본인 소유 목록에서 작은 목록 전체로 넓혔다(NERV Task `CLE-T-YR4GWN`). 절차집 사용처 · 템플릿 목록이 이미 이 형태이고 누구의 목록인지는 형태를 고르는 기준이 아니다.
+
 ### `conversationThread` 를 `null` 로 정규화하지 않는 이유 (§5.5)
 
-`GET /api/external/executions/:id` 한 응답 안에서 `currentNode`·`result`·`error` 는 `null` 이고 `context.conversationThread` 는 키를 생략한다. 한 응답에 부재 표현이 섞이면 결함처럼 보이므로 정규화하지 않는 이유를 남긴다.
+`GET /api/external/executions/:id` 한 응답 안에서 `currentNode`·`result`·`error` 는 `null` 이고 `context.conversationThread` 는 키를 생략한다.
 
 SSE `execution.waiting_for_input` 이벤트도 `conversationThread` 를 값이 있을 때만 싣는다. [External Interaction API](../CLE-IX/CLE-EIA.md) 는 REST `context` 를 SSE wire 와 같은 형식으로 유지하는 것을 명시 계약으로 두고 웹채팅 위젯이 두 표면에 같은 파서(`parseWaitingForInput`)를 쓰는 것이 그 계약 위에 서 있다. `conversationThread` 만 REST 에서 `null` 로 정규화하면 두 표면의 형식이 갈려 파서를 함께 쓸 수 없다. 응답 안의 겉보기 일관성을 얻는 대신 표면 사이의 실제 일관성을 잃는 교환이다.
 
@@ -211,22 +217,22 @@ SSE `execution.waiting_for_input` 이벤트도 `conversationThread` 를 값이 �
 
 결정일: 2026-10-10
 
-NERV Task `CLE-T-XRWFMJ` 의 결정이다. 웹훅 트리거가 활성이어도 그 워크플로우가 비활성이면 `410 Gone` 과 `WORKFLOW_INACTIVE` 를 돌려준다. §6 의 `410` 행과 §11.3 의 요약 흐름([WebSocket 과 웹훅 수신](CLE-API-CONV-HOOK.md#113-요청-처리-흐름))에 그 분기를 더했다. 관문 규칙이 여러 문서에 같은 문장으로 풀리지 않게 두 자리에는 이 규약이 다루는 HTTP 응답만 한 줄로 남겼다. 경로별 규칙과 근거, 기각한 대안은 [트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문) 과 그 문서의 Rationale 에 있다.
+NERV Task `CLE-T-XRWFMJ` 의 결정이다. 웹훅 트리거가 활성이어도 그 워크플로우가 비활성이면 `410 Gone` 과 `WORKFLOW_INACTIVE` 를 돌려준다. §6 의 `410` 행과 §11.3 의 요약 흐름([WebSocket 과 웹훅 수신](CLE-API-CONV-HOOK.md#113-요청-처리-흐름))에 그 분기를 더했다. 두 자리에는 이 규약이 다루는 HTTP 응답만 적었다. 경로별 규칙과 근거, 기각한 대안은 [트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문) 과 그 문서의 Rationale 에 있다.
 
 ### `503` 행에 채팅 채널 `/start` 의 취소 실패를 더했다
 
 결정일: 2026-10-10
 
-NERV Task `CLE-T-V4WVF2` 의 결정이다. 채팅 채널 `/start` 는 활성 실행을 취소할 때 `ExecutionsService.stop` 을 직접 부른다. 취소를 큐에 넣지 못하면 `503 EXECUTION_ENQUEUE_FAILED` 를 그대로 돌려주고 새 실행을 시작하지 않는다. 채팅 채널 인바운드는 [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 의 `202` 고정 정책을 따른다. 이 경우는 프로바이더가 요구하지 않는데도 `202` 대신 `503` 을 돌려주는 예외라서 §6 의 `503` 행에 적었다. 프로바이더는 이 응답을 받고 같은 update 를 다시 보낼 수 있다. `5xx` 를 받아들인 이유는 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 의 「R-CC-27 활성 실행 중 /start 는 기존 실행을 취소하고 새로 시작한다」 Rationale 에 있다.
+NERV Task `CLE-T-V4WVF2` 의 결정이다. 채팅 채널 `/start` 는 활성 실행의 취소를 큐에 넣지 못하면 `503 EXECUTION_ENQUEUE_FAILED` 를 그대로 돌려주고 새 실행을 시작하지 않는다. [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 의 `202` 고정 정책에서 벗어나는 예외라서 §6 의 `503` 행에 적었다. 프로바이더는 이 응답을 받고 같은 update 를 다시 보낼 수 있다. `5xx` 를 받아들인 이유는 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 의 「R-CC-27 활성 실행 중 /start 는 기존 실행을 취소하고 새로 시작한다」 Rationale 에 있다.
 
 ### Passkey 기능이 꺼졌을 때의 `503` 을 예외로 적었다
 
 결정일: 2026-10-17
 
-NERV Task `CLE-T-D331TT` 에서 정했다. Passkey 환경 변수가 없으면 가용성 조회와 credential 목록 조회를 뺀 Passkey 엔드포인트는 503 `WEBAUTHN_DISABLED` 를 돌려준다([가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수)). 규칙 11 은 `503` 을 인프라 의존성의 일시 장애에 쓴다고만 적어 이 응답이 규칙 밖에 있었다. 같은 날 사람 결정으로 Passkey 만 등록하고 TOTP 가 꺼진 계정의 로그인(`POST /api/auth/login`)도 이 응답으로 막게 됐다([로그인과 소셜 로그인 「Passkey 기능이 꺼지면 Passkey 만 등록한 계정의 로그인을 막는다」](../CLE-ACCT/CLE-ACCT-SIGNIN-LOGIN.md#passkey-기능이-꺼지면-passkey-만-등록한-계정의-로그인을-막는다)). 예외의 범위는 코드 하나 그대로다.
+NERV Task `CLE-T-D331TT` 에서 정했다. Passkey 환경 변수가 없으면 가용성 조회와 credential 목록 조회를 뺀 Passkey 엔드포인트는 503 `WEBAUTHN_DISABLED` 를 돌려준다([가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수)). 규칙 11 은 `503` 을 인프라 의존성의 일시 장애에 쓴다고만 적어 이 응답이 규칙 밖에 있었다. 같은 날 Passkey 만 등록하고 TOTP 가 꺼진 계정의 로그인(`POST /api/auth/login`)도 이 응답으로 막게 됐다([로그인과 소셜 로그인 「Passkey 기능이 꺼지면 Passkey 만 등록한 계정의 로그인을 막는다」](../CLE-ACCT/CLE-ACCT-SIGNIN-LOGIN.md#passkey-기능이-꺼지면-passkey-만-등록한-계정의-로그인을-막는다)). 예외의 범위는 코드 하나 그대로다.
 
 - 상태 코드는 그대로 두고 규칙 11 과 §6 의 `503` 행에 예외로 적었다. [채팅 채널 「setupChannel 실패는 전송 방식이 아니라 원인으로 분류한다」](../CLE-CHAT/CLE-CHAT-CORE.md#r-cc-23-setupchannel-실패는-전송-방식이-아니라-원인으로-분류한다) 는 4xx · 5xx 경계를 누가 고칠 수 있는가로 정했다. 같은 결정은 `503` 사용처에 `WEBAUTHN_DISABLED` 를 이미 들었다. 서버 설정은 운영자만 고칠 수 있으므로 5xx 가 맞다.
-- 저장소 안에서는 로그인 화면만 이 코드로 분기해 안내 문구를 고른다(`codebase/frontend/src/components/auth/login-form.tsx`). Passkey 설정 화면은 가용성 조회로 기능을 미리 숨기고 이 코드로 분기하지 않는다. 저장소 밖 호출자가 이 상태에 기대는지는 배제할 수 없어 상태 코드를 바꾸지 않았다.
+- 저장소 안에서는 로그인 화면만 이 코드로 분기해 안내 문구를 고른다(`codebase/frontend/src/components/auth/login-form.tsx`). 저장소 밖 호출자가 이 상태에 기대는지는 배제할 수 없어 상태 코드를 바꾸지 않았다.
 - 클라이언트는 이 응답을 다시 시도하지 않는다. Passkey 엔드포인트의 이 응답은 설정이 바뀐 직후의 요청에서만 난다. 화면이 가용성 조회(`GET /api/auth/2fa/webauthn/availability`)로 기능을 미리 숨기기 때문이다. 로그인의 이 응답은 기능이 꺼져 있는 동안 계속 난다.
 - 예외는 `WEBAUTHN_DISABLED` 하나로 한정했다. 같은 부류인 `OAUTH_CONFIG_MISSING`(서버 OAuth 설정 없음)은 500 이다([통합 관리](../CLE-INT/CLE-INT-MANAGE.md)). "서버 설정으로 꺼진 기능은 `503`" 을 일반 규칙으로 적으면 이 코드와 부딪친다. 두 코드를 한 상태로 맞출지는 이번에 정하지 않았다([미결 사항](CLE-API-CONV.md#미결-사항)).
 - **기각: 다른 상태 코드로 바꾼다.** 403 은 권한 부족으로 읽혀 사용자가 고칠 수 있는 것처럼 보이지만 사용자는 고칠 수 없다. 409 는 요청과 자원 상태의 충돌이라 서버 설정 상태와 맞지 않는다. 500 은 `OAUTH_CONFIG_MISSING` 과 맞출 수 있지만 발행 중인 상태를 바꾸는 일이라 위 불릿의 이유로 하지 않았다.
@@ -237,17 +243,15 @@ NERV Task `CLE-T-D331TT` 에서 정했다. Passkey 환경 변수가 없으면 �
 
 결정일: 2026-10-17
 
-NERV Task `CLE-T-EQDYC1` 의 사람 결정이다. 채팅 채널 인바운드의 `/cancel` 은 `ExecutionsService.stop` 을 바로 부른다. 취소를 큐에 넣지 못하면 `stop` 이 `503 EXECUTION_ENQUEUE_FAILED` 를 던진다. 그전에는 이 응답이 채널 프로바이더에 그대로 나가 [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 의 `202` 고정 정책과 어긋났다.
+NERV Task `CLE-T-EQDYC1` 의 사람 결정이다. 채팅 채널 인바운드의 `/cancel` 이 취소를 큐에 넣지 못하면 `202` 로 답하고 채널 건강도를 `degraded` 로 둔다. 진행 중인 대화의 입력이 재개 큐에 들어가지 못한 경우도 같다. 그전에는 `503 EXECUTION_ENQUEUE_FAILED` 가 채널 프로바이더에 그대로 나가 [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 의 `202` 고정 정책과 어긋났다. 채팅 채널 인바운드가 `503` 을 돌려주는 경우는 `/start` 의 기존 실행 취소 실패 하나로 남는다. 처리 규칙과 근거의 기준은 채팅 채널 문서다.
 
-이제 `/cancel` 은 `202` 로 답하고 채널 건강도를 `degraded` 로 둔다. 진행 중인 대화의 입력이 재개 큐에 들어가지 못한 경우도 같다. 사람은 분당 한도 초과 · 워크스페이스 불일치 때와 같은 처리를 골랐다. 실패는 채널 건강도와 경고 로그로 운영자에게 보인다. §6 의 `503` 행에는 이 사실을 한 줄로 적었다. 채팅 채널 인바운드가 `503` 을 돌려주는 경우는 `/start` 의 기존 실행 취소 실패 하나로 남는다. 처리 규칙과 근거의 기준은 채팅 채널 문서다.
-
-기각한 대안: `/start` 처럼 `/cancel` 도 `503` 을 돌려주는 안. non-2xx 가 이어지면 프로바이더가 웹훅을 끌 수 있다([채팅 채널 「R-CC-12」](../CLE-CHAT/CLE-CHAT-CORE.md#r-cc-12-인바운드-응답은-202-로-고정하고-401404-만-예외로-둔다)). `/start` 는 실패를 숨기면 사용자의 새 시작 요청이 사라져서 이 위험을 받아들였다. `/cancel` 은 그 사정이 없다.
+기각한 대안: `/start` 처럼 `/cancel` 도 `503` 을 돌려주는 안. non-2xx 가 이어지면 프로바이더가 웹훅을 끌 수 있다([채팅 채널 「R-CC-12」](../CLE-CHAT/CLE-CHAT-CORE.md#r-cc-12-인바운드-응답은-202-로-고정하고-401404-만-예외로-둔다)). `/start` 는 실패를 숨기면 사용자의 새 시작 요청이 사라져서 이 위험을 받아들였다.
 
 ### `503` 행의 `SERVICE_UNAVAILABLE` 은 규칙 11 의 일시 장애다
 
 결정일: 2026-11-01
 
-NERV Task `CLE-T-H9QJTA` 에서 더했다. §6 `503` 행은 로그인 2단계 Passkey 인증 검증의 `SERVICE_UNAVAILABLE` 을 적는다. 그 검증은 Passkey 인증 챌린지를 기록하지 못하면 이 코드로 거부한다(NERV Task `CLE-T-GK9J2B`). 기록을 두는 Redis 는 우리 인프라라서 이 응답은 규칙 11 의 일시 장애에 든다. 새 코드를 만들지 않은 이유와 상태 코드를 고른 근거는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 「구현 반영 (NERV Task `CLE-T-GK9J2B`)」 Rationale 에 있다.
+NERV Task `CLE-T-H9QJTA` 에서 더했다. 로그인 2단계 Passkey 인증 검증은 Passkey 인증 챌린지를 기록하지 못하면 이 코드로 거부한다(NERV Task `CLE-T-GK9J2B`). 조건은 시스템 절로 모았다. 기록을 두는 Redis 는 우리 인프라라서 이 응답은 규칙 11 의 일시 장애에 든다. 새 코드를 만들지 않은 이유와 상태 코드를 고른 근거는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 「구현 반영 (NERV Task `CLE-T-GK9J2B`)」 Rationale 에 있다.
 
 - 그래서 `WEBAUTHN_DISABLED` 처럼 규칙 11 의 예외로 적지 않았다. `WEBAUTHN_DISABLED` 는 장애가 아니라 서버 설정으로 기능이 꺼진 상태라서 예외로 적었다([Passkey 기능이 꺼졌을 때의 `503` 을 예외로 적었다](#passkey-기능이-꺼졌을-때의-503-을-예외로-적었다)).
 
@@ -255,7 +259,7 @@ NERV Task `CLE-T-H9QJTA` 에서 더했다. §6 `503` 행은 로그인 2단계 Pa
 
 결정일: 2026-11-05
 
-NERV Task `CLE-T-VJQZSW` 다. [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) 승인본에는 근거와 함께 있는 예외 세 가지가 이 규약에는 없었다. 그래서 그 문서를 검토할 때마다 이 규약과 어긋난다는 경고가 다시 나왔다. 동작은 바꾸지 않았다. 지금 구현과 그 문서의 내용을 이 규약에 옮겨 적었다.
+NERV Task `CLE-T-VJQZSW` 다. [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) 승인본에는 근거와 함께 있는 예외 세 가지가 이 규약에는 없었다. 동작은 바꾸지 않고 지금 구현과 그 문서의 내용을 옮겨 적었다.
 
 - **트리거 단위 토큰 경로의 `401 EXECUTION_NOT_FOUND`**: 규칙 10 과 `404` 행만 보면 없는 실행은 `404` 다. 트리거 단위 토큰 경로에서는 가드가 핸들러 전에 실행과 그 트리거를 찾아 토큰을 견준다. 그래서 부재도 다른 토큰 검증 실패와 같은 `401` 로 거부한다. 코드의 뜻과 두 상태를 하나로 맞추지 않은 이유는 [에러 코드 규약과 카탈로그 「트리거 단위 토큰 경로의 부재는 401 `EXECUTION_NOT_FOUND` 로 적는다」](CLE-API-ERRCODES.md#트리거-단위-토큰-경로의-부재는-401-execution_not_found-로-적는다) 에 있다. 이 문서의 `401` · `404` 행은 그쪽을 가리키기만 한다.
 - **토큰 갱신의 `410`**: 토큰 갱신은 없는 실행에도 `410 EXECUTION_TERMINATED` 를 돌려준다. 규칙 10 대로라면 처음부터 없던 실행은 `404` 다. 클라이언트에게는 어느 쪽이든 그 실행을 더 이을 수 없다는 같은 결론이다. 있고 없음을 가르지 않는 편이 정보 노출도 줄인다. 그래서 `410` 행의 예외 목록에 더했다.
@@ -278,3 +282,11 @@ NERV Task `CLE-T-VJQZSW` 다. [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.
 결정일: 2026-12-04
 
 [SOP 절차 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#조회-api) 조회가 세 번째 커서 목록이 되어 §8.2 의 목록을 표로 바꿨다. 목록 개수를 문장에 적으면 목록이 늘 때 낡는다. 목록마다 같은 것은 `nextCursor` 와 400 `INVALID_CURSOR` 이고 페이지를 담는 키와 `hasMore` 는 달라서 표에 함께 적었다. 기존 목록은 클라이언트가 지금 모양을 읽고 있어 맞추지 않았다.
+
+### 파일 내려받기는 봉투를 쓰지 않는다
+
+결정일: 2026-12-19
+
+NERV Task `CLE-T-YR4GWN` 다. 절차집 내보내기와 통계 내보내기가 이미 파일 내용을 그대로 보내는데 규약에는 예외가 없었다. §5.6 에 지금 동작을 적었다.
+
+- 기각: 파일 내용을 `{ data }` 로 감싸는 안. 브라우저가 받은 본문을 그대로 파일로 저장하지 못하고 YAML · CSV 를 JSON 문자열로 옮겨 적어야 한다.

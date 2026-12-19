@@ -157,6 +157,7 @@ export const PROCEDURE_BOOK_ERROR_CODES = {
   inUse: "PROCEDURE_BOOK_IN_USE",
   checkFailed: "PROCEDURE_BOOK_CHECK_FAILED",
   embeddingFailed: "PROCEDURE_BOOK_EMBEDDING_FAILED",
+  importTimeout: "PROCEDURE_BOOK_IMPORT_TIMEOUT",
   modelConfigNotFound: "MODEL_CONFIG_NOT_FOUND",
 } as const;
 

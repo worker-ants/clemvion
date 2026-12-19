@@ -15,6 +15,7 @@ import {
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_IN_USE,
   type ProcedureBookDefinition,
+  type ProcedureBookImportResult,
   type ProcedureBookYamlFile,
 } from '../book';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
@@ -39,6 +40,8 @@ import {
 } from './procedure-book-presenter';
 import {
   definitionInvalid,
+  importQueueFull,
+  importTimeout,
   procedureBookNotFound,
   revisionConflict,
 } from './procedure-book-exceptions';
@@ -47,7 +50,11 @@ import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { findProcedureBookUserNames } from './procedure-book-user-names';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
-import { ProcedureBookYamlImporter } from './procedure-book-yaml-importer';
+import {
+  ProcedureBookYamlImporter,
+  ProcedureBookYamlImportQueueFullError,
+  ProcedureBookYamlImportTimeoutError,
+} from './procedure-book-yaml-importer';
 
 /** 초안 저장 UPDATE 가 바꾸는 열. `draftRevision` 은 SQL 식(`draft_revision + 1`)으로만 올린다. */
 interface DraftUpdateSet {
@@ -337,20 +344,31 @@ export class ProcedureBooksService {
   }
 
   /**
-   * YAML 파일들을 가져와 정규형 정의를 만든다. 읽지 못하거나 구조가 틀리면 400 이다.
-   * 가져오기는 워커 스레드에서 돈다(`ProcedureBookYamlImporter`).
+   * YAML 파일들을 가져와 정규형 정의를 만든다. 읽지 못하거나 구조가 틀리면 400, 처리 시간이 상한을 넘으면 422,
+   * 기다리는 가져오기가 한도만큼 있으면 503 이다. 가져오기는 워커 스레드에서 돈다(`ProcedureBookYamlImporter`).
    */
   private async importDefinitionOrThrow(
     files: readonly ProcedureBookYamlFile[],
   ): Promise<ProcedureBookDefinition> {
-    const imported = await this.yamlImporter.import(files);
+    let imported: ProcedureBookImportResult;
+    try {
+      imported = await this.yamlImporter.import(files);
+    } catch (err) {
+      if (err instanceof ProcedureBookYamlImportTimeoutError) {
+        throw importTimeout();
+      }
+      if (err instanceof ProcedureBookYamlImportQueueFullError) {
+        throw importQueueFull();
+      }
+      throw err;
+    }
     if (!imported.ok) throw definitionInvalid(imported.errors);
     return imported.definition;
   }
 
   /**
    * 만들기 요청의 첫 초안과 `template_key`. 템플릿 · YAML 파일 · 빈 정의 순으로 본다.
-   * 템플릿 키가 없으면 404, YAML 을 읽지 못하면 400 이다.
+   * 템플릿 키가 없으면 404 다. YAML 가져오기의 거절은 `importDefinitionOrThrow` 와 같다.
    */
   private async initialDraft(dto: CreateProcedureBookDto): Promise<{
     draft: ProcedureBookDefinition;
