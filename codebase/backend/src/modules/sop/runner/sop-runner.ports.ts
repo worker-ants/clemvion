@@ -62,7 +62,8 @@ export interface SopClassifyResult {
 
 export interface SopExtractField {
   name: string;
-  type: { kind: string; values?: string[] };
+  /** `labels` 는 절차집이 값에 붙인 이름이다. 선택지를 이름과 함께 보이고 이름으로 온 답을 값으로 바꾼다. */
+  type: { kind: string; values?: string[]; labels?: Record<string, string> };
   description?: string;
 }
 

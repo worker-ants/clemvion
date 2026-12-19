@@ -47,6 +47,8 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS = [
   'acquire-not-read',
   'select-not-owner',
   'enum-without-values',
+  'label-without-value',
+  'ambiguous-value-label',
   'strict-with-llm-acquire',
   'strict-default',
   'outcome-check-on-read',

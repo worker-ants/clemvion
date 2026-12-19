@@ -17,6 +17,7 @@ type ProcedureInput = NonNullable<
 type NeedInput = NonNullable<ProcedureInput['needs']>[string];
 type AcquireStepInput = NonNullable<NeedInput['acquire']>[number];
 type ToolInput = NonNullable<ProcedureBookDefinitionInput['tools']>[number];
+type ToolOutputInput = NonNullable<ToolInput['output']>[string];
 type BindingOwnerInput = NonNullable<
   NonNullable<ToolInput['binding']>['owner']
 >;
@@ -70,24 +71,48 @@ const CLAIM_ITEM_NEEDS: Record<string, NeedInput> = {
   },
 };
 
-/** 반품 · 교환의 사유 구분. Cafe24 `reason_type` 코드값을 그대로 쓴다. */
+/** 반품 · 교환의 사유 구분. 값은 Cafe24 `reason_type` 코드이고 뜻은 값 이름(`labels`)에 적는다. */
 const RETURN_REASON_TYPE: NeedInput = {
-  type: { kind: 'enum', values: ['A', 'E', 'K', 'J', 'I'] },
+  type: {
+    kind: 'enum',
+    values: ['A', 'E', 'K', 'J', 'I'],
+    labels: {
+      A: '고객 변심',
+      E: '상품 불만족',
+      K: '상품 불량',
+      J: '배송 오류(다른 상품이 옴)',
+      I: '기타',
+    },
+  },
   required: true,
   grounding: 'loose',
-  description:
-    '사유 구분. A 고객 변심 · E 상품 불만족 · K 상품 불량 · J 배송 오류(다른 상품이 옴) · I 기타',
+  description: '사유 구분',
   acquire: ['classify', 'ask'],
 };
 
-/** 반품 · 교환 상품을 돌려보내는 방법. Cafe24 `request_pickup` 코드값을 그대로 쓴다. */
+/** 반품 · 교환 상품을 돌려보내는 방법. 값은 Cafe24 `request_pickup` 코드다. */
 const PICKUP_REQUEST: NeedInput = {
-  type: { kind: 'enum', values: ['T', 'F'] },
+  type: {
+    kind: 'enum',
+    values: ['T', 'F'],
+    labels: { T: '택배 기사 방문 수거 신청', F: '고객이 직접 발송' },
+  },
   required: true,
   grounding: 'loose',
-  description:
-    '상품을 돌려보내는 방법. T 택배 기사 방문 수거 신청 · F 고객이 직접 발송',
+  description: '상품을 돌려보내는 방법',
   acquire: ['classify', 'ask'],
+};
+
+/** Cafe24 배송 상태(`shipping_status`) 코드의 이름. 주문 조회 계약과 그 값을 받는 필요한 값이 함께 쓴다. */
+const SHIPPING_STATUS: ToolOutputInput = {
+  kind: 'string',
+  labels: {
+    F: '배송 전',
+    M: '배송 중',
+    T: '배송 완료',
+    W: '배송 보류',
+    X: '발주 전',
+  },
 };
 
 /** 반품 · 교환을 받는 기한(주문일로부터 일수). 정책 기본값이다. */
@@ -227,10 +252,9 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
           acquire: ['previous-output', orderLookup('결제금액')],
         },
         배송상태: {
-          type: { kind: 'string' },
+          type: SHIPPING_STATUS,
           required: false,
-          description:
-            'Cafe24 배송 상태. F 배송 전 · M 배송 중 · T 배송 완료 · W 배송 보류 · X 발주 전',
+          description: '배송 상태',
           acquire: ['previous-output', orderLookup('배송상태')],
         },
       },
@@ -305,10 +329,18 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
       needs: {
         ...CLAIM_ITEM_NEEDS,
         취소사유구분: {
-          type: { kind: 'enum', values: ['A', 'B', 'G', 'I'] },
+          type: {
+            kind: 'enum',
+            values: ['A', 'B', 'G', 'I'],
+            labels: {
+              A: '고객 변심',
+              B: '배송 지연',
+              G: '서비스 불만족',
+              I: '기타',
+            },
+          },
           required: true,
-          description:
-            '취소 사유 구분. A 고객 변심 · B 배송 지연 · G 서비스 불만족 · I 기타',
+          description: '취소 사유 구분',
           acquire: ['classify', 'ask'],
         },
         취소사유: {
@@ -514,7 +546,7 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
         주문번호: { kind: 'string' },
         주문일: { kind: 'string' },
         결제금액: { kind: 'string' },
-        배송상태: { kind: 'string' },
+        배송상태: SHIPPING_STATUS,
       },
       binding: {
         service: 'cafe24',
@@ -541,7 +573,7 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
       id: 'orders.get',
       type: 'read',
       description:
-        '주문번호로 주문을 조회한다. 다른 회원의 주문은 찾을 수 없다고 답한다. 배송상태는 F 배송 전 · M 배송 중 · T 배송 완료 · W 배송 보류 · X 발주 전이다',
+        '주문번호로 주문을 조회한다. 다른 회원의 주문은 찾을 수 없다고 답한다',
       access: 'owner',
       owner: { class: '주문', via: '회원ID' },
       requiredRoles: ['customer'],
@@ -550,7 +582,7 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
         주문번호: { kind: 'string' },
         주문일: { kind: 'string' },
         결제금액: { kind: 'string' },
-        배송상태: { kind: 'string' },
+        배송상태: SHIPPING_STATUS,
       },
       binding: {
         service: 'cafe24',
@@ -715,13 +747,21 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
       id: 'products.get',
       type: 'read',
       description:
-        '상품 번호로 상품의 판매 여부와 품절 여부를 조회한다. 판매여부는 T 판매함 · F 판매 안 함, 품절여부는 T 품절 · F 품절 아님이다. 개인 데이터가 아니라 누구나 볼 수 있다',
+        '상품 번호로 상품의 판매 여부와 품절 여부를 조회한다. 개인 데이터가 아니라 누구나 볼 수 있다',
       access: 'public',
       input: { 상품번호: { kind: 'number' } },
       output: {
         상품명: { kind: 'string' },
-        판매여부: { kind: 'string', optional: true },
-        품절여부: { kind: 'string', optional: true },
+        판매여부: {
+          kind: 'string',
+          labels: { T: '판매함', F: '판매 안 함' },
+          optional: true,
+        },
+        품절여부: {
+          kind: 'string',
+          labels: { T: '품절', F: '품절 아님' },
+          optional: true,
+        },
       },
       binding: {
         service: 'cafe24',

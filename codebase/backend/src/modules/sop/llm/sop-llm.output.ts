@@ -13,6 +13,7 @@ import type {
   SopExtractResult,
   SopJudgeResult,
 } from '../runner/sop-runner.ports';
+import { enumValueOf } from '../runner/sop-value-names';
 
 /** 「해당 없음」 후보 ID. 후보 목록 끝에 늘 적는다. */
 export const SOP_NONE_OPTION = 'NONE';
@@ -169,7 +170,8 @@ export const SOP_EXTRACT_NONE: SopExtractResult = { values: {} };
 /**
  * 필드마다 값과 인용을 읽는다. 근거 구간은 모델이 준 인용을 고객 메시지에서 찾아 코드가 계산한다.
  * 위치 계산은 LLM 에 맡기지 않는다(「계산으로 정할 수 있는 것은 LLM 에 묻지 않는다」).
- * 메시지에 없는 인용은 근거 구간이 null 이다. 값이 없거나 목록 밖 enum 값이면 그 필드를 결과에서 뺀다.
+ * 메시지에 없는 인용은 근거 구간이 null 이다. enum 은 값 이름으로 답해도 값으로 바꿔 받는다. 값이 없거나 목록 밖
+ * enum 값이면 그 필드를 결과에서 뺀다.
  */
 export function readExtract(
   content: string,
@@ -222,7 +224,7 @@ function readValue(field: SopExtractField, raw: unknown): unknown {
     }
     case 'enum': {
       if (typeof raw !== 'string') return INVALID;
-      return (field.type.values ?? []).includes(raw) ? raw : ABSENT;
+      return enumValueOf(field.type, raw) ?? ABSENT;
     }
     default:
       return raw;

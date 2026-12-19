@@ -219,7 +219,12 @@ function issueToDefinitionIssues(
         atKey: true,
       }));
     case 'too_small':
-      return [{ path, message: `${String(issue.minimum)} 이상이어야 합니다` }];
+      return [
+        {
+          path,
+          message: `${String(issue.minimum)}${issue.origin === 'string' ? '자' : ''} 이상이어야 합니다`,
+        },
+      ];
     case 'too_big':
       return [{ path, message: `${String(issue.maximum)} 이하여야 합니다` }];
     case 'invalid_key':

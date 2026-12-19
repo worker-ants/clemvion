@@ -97,9 +97,13 @@ const ontologySchema = z.strictObject({
 
 // ── 절차 ──
 
+/** 값 이름. 코드값(키)에 사람이 읽을 이름(값)을 붙인다. LLM 입력과 고객 화면에만 쓴다. 정의 형식 「값 이름」. */
+const valueLabelsSchema = z.record(z.string(), z.string().min(1));
+
 const fieldTypeSchema = z.strictObject({
   kind: fieldKindSchema,
   values: z.array(z.string()).optional(),
+  labels: valueLabelsSchema.optional(),
 });
 
 /** 값을 얻는 단계 가운데 이름으로 적는 것. */
@@ -300,6 +304,7 @@ const toolInputFieldSchema = z.strictObject({
 const toolOutputFieldSchema = z.strictObject({
   kind: fieldKindSchema,
   values: z.array(z.string()).optional(),
+  labels: valueLabelsSchema.optional(),
   optional: z.boolean().optional(),
   internal: z.boolean().optional(),
 });

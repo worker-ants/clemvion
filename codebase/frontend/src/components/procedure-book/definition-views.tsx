@@ -192,6 +192,14 @@ export function Empty({ children }: { children: ReactNode }) {
 
 // ── 절차 ──
 
+/** 허용 값과 값 이름. 이름이 있으면 `A = 고객 변심` 으로 쓴다. 글자 값은 허용 값이 없어 이름을 붙인 값만 쓴다. */
+function valuesText(type: Record<string, unknown>): string {
+  const labels = isRecord(type.labels) ? type.labels : {};
+  const values = Array.isArray(type.values) ? type.values.map(String) : Object.keys(labels);
+  if (values.length === 0) return "";
+  return ` (${values.map((value) => (typeof labels[value] === "string" ? `${value} = ${labels[value]}` : value)).join(", ")})`;
+}
+
 function NeedsTable({ needs }: { needs: Record<string, unknown> }) {
   const t = useT();
   const rows = Object.entries(needs);
@@ -220,7 +228,7 @@ function NeedsTable({ needs }: { needs: Record<string, unknown> }) {
               <td className="py-1 pr-2 font-mono">{name}</td>
               <td className="py-1 pr-2 font-mono">
                 {typeof type.kind === "string" ? type.kind : "—"}
-                {Array.isArray(type.values) && ` (${type.values.join(", ")})`}
+                {valuesText(type)}
               </td>
               <td className="py-1 pr-2">
                 {need.required === false

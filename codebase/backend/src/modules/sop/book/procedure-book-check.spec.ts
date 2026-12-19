@@ -1336,6 +1336,68 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     ]);
   });
 
+  it('값 이름은 일부 값에만 적어도 된다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').needs.상태.type = {
+        kind: 'enum',
+        values: ['A', 'B'],
+        labels: { A: '고객 변심' },
+      };
+    });
+    expect(brief(result)).toEqual([]);
+  });
+
+  it('label-without-value: 선택지에 없는 값에 이름을 붙였다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').needs.상태.type = {
+        kind: 'enum',
+        values: ['A'],
+        labels: { A: '고객 변심', E: '상품 불만족' },
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'label-without-value',
+        'procedure',
+        'cancel',
+        'needs.상태.type.labels',
+      ),
+    ]);
+  });
+
+  it.each([
+    ['다른 값의 이름과 같다', { A: '기타', B: '기타' }],
+    ['다른 값과 같다', { A: 'B' }],
+  ])('ambiguous-value-label: 이름이 %s', (_, labels) => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').needs.상태.type = {
+        kind: 'enum',
+        values: ['A', 'B'],
+        labels: labels as Record<string, string>,
+      };
+    });
+    expect(brief(result)).toEqual([
+      only(
+        'error',
+        'ambiguous-value-label',
+        'procedure',
+        'cancel',
+        'needs.상태.type.labels',
+      ),
+    ]);
+  });
+
+  it('선택형이 아닌 값의 이름은 보지 않는다', () => {
+    const result = checkWith((d) => {
+      procedure(d, 'cancel').needs.상태.type = {
+        kind: 'string',
+        labels: { T: '배송 완료', D: '배송 완료' },
+      };
+    });
+    expect(brief(result)).toEqual([]);
+  });
+
   it('필요한 값에 걸리는 검사는 그 값을 적은 절차에서 한 번만 낸다 (agent-demo 는 자손마다 다시 냈다)', () => {
     const result = checkWith((d) => {
       d.procedures.push(

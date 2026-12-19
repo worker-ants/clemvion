@@ -34,6 +34,12 @@ import {
   type SopTurnRuntime,
 } from './sop-turn-runtime';
 import {
+  enumValueOf,
+  namedActionParams,
+  namedToolValue,
+  namedValue,
+} from './sop-value-names';
+import {
   hasValue,
   llmActionParams,
   readResponsePath,
@@ -269,8 +275,8 @@ async function judgeOnce(
     {
       purpose: composed ? 'semantic_text' : 'semantic_value',
       question,
-      value,
-      utterance: item.origin.text,
+      value: namedValue(rt, item, target, value),
+      utterance: turn.utterance ?? item.origin.text,
       history: rt.history,
       focus: rt.focus(item),
     },
@@ -352,7 +358,11 @@ async function buildCard(
           level: pending.level,
           raisedBy,
           values: Object.fromEntries(
-            Object.entries(llmActionParams(params)).map(([field, param]) => [
+            Object.entries(
+              llmActionParams(
+                namedActionParams(rt, item, procedure.id, params),
+              ),
+            ).map(([field, param]) => [
               field,
               { value: param.value, aiGenerated: param.aiGenerated },
             ]),
@@ -430,12 +440,20 @@ export async function respondToCard(
     return 'ended';
   }
   if (input.decision === 'modify') {
-    for (const [name, value] of Object.entries(input.changes ?? {})) {
-      if (procedure.needs[name] === undefined) continue;
+    const refs = procedure.action?.params ?? {};
+    for (const [field, given] of Object.entries(input.changes ?? {})) {
+      // 카드 값의 이름은 action 입력 이름이다. 고칠 것은 그 입력에 넣는 필요 값이다.
+      const name = Object.hasOwn(refs, field) ? refs[field] : undefined;
+      const need = name === undefined ? undefined : procedure.needs[name];
+      if (name === undefined || need === undefined) continue;
       // 카드가 `editable: false` 로 보인 값(API · 앞선 출력에서 온 값)은 고객 응답으로 덮지 않는다.
       const shown = item.values[name]?.source;
       if (shown === 'api' || shown === 'previous-output') continue;
-      item.values[name] = { value, source: 'user' };
+      // 카드에는 값 이름이 보인다. 선택형 값은 이름을 값으로 되돌리고, 선택지에 없으면 버려서 다시 얻는다.
+      const value =
+        need.type.kind === 'enum' ? enumValueOf(need.type, given) : given;
+      if (value === undefined) delete item.values[name];
+      else item.values[name] = { value, source: 'user' };
     }
     item.pendingAction = null;
     setStatus(rt, item, 'active');
@@ -449,9 +467,11 @@ export async function respondToCard(
         purpose: 'intent',
         question: procedure.semanticCondition ?? procedure.label,
         value: Object.fromEntries(
-          Object.entries(llmActionParams(pending.params)).map(
-            ([field, param]) => [field, param.value],
-          ),
+          Object.entries(
+            llmActionParams(
+              namedActionParams(rt, item, procedure.id, pending.params),
+            ),
+          ).map(([field, param]) => [field, param.value]),
         ),
         utterance: item.origin.text,
         history: rt.history,
@@ -661,7 +681,7 @@ function finishAction(
       ...(internal ? { internal: true } : {}),
     };
     names.push(name);
-    if (!internal) mapped[name] = value;
+    if (!internal) mapped[name] = namedToolValue(tool, path, value);
   }
   recordAction(rt, item, procedure, result, names, confirmedByOutcomeCheck);
   rt.recordToolResult(item.id, {

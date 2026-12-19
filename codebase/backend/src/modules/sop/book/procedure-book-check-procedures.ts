@@ -345,6 +345,42 @@ function checkGuideSearch(
   }
 }
 
+/** 선택형 값의 이름(`labels`). 이름으로 값을 되찾을 수 있어야 한다. 이름이 없는 선택지는 걸지 않는다. */
+function checkValueLabels(
+  ctx: DefinitionCheckContext,
+  at: CheckTarget,
+  name: string,
+  need: ProcedureBookNeed,
+): void {
+  const labels = Object.entries(need.type.labels ?? {});
+  const values = need.type.values ?? [];
+  const path = formatDefinitionPath(['needs', name, 'type', 'labels']);
+  const unknown = labels.filter(([value]) => !values.includes(value));
+  if (unknown.length > 0) {
+    ctx.issues.error(
+      'label-without-value',
+      at,
+      `선택지(values)에 없는 값에 이름을 붙였습니다 (needs.${name}: ${unknown.map(([value]) => value).join(', ')})`,
+      path,
+    );
+  }
+  const ambiguous = labels.filter(
+    ([value, label]) =>
+      values.some((other) => other !== value && other === label) ||
+      labels.some(
+        ([other, otherLabel]) => other !== value && otherLabel === label,
+      ),
+  );
+  if (ambiguous.length > 0) {
+    ctx.issues.error(
+      'ambiguous-value-label',
+      at,
+      `이름이 다른 선택지의 값이나 이름과 같습니다 (needs.${name}: ${ambiguous.map(([value, label]) => `${value}=${label}`).join(', ')})`,
+      path,
+    );
+  }
+}
+
 /** 필요한 값 하나에 걸리는 검사. 그 값을 적은 절차에서 한 번만 본다. */
 function checkOwnNeed(
   ctx: DefinitionCheckContext,
@@ -363,6 +399,7 @@ function checkOwnNeed(
       needPath('type'),
     );
   }
+  if (need.type.kind === 'enum') checkValueLabels(ctx, at, name, need);
   if (need.grounding === 'strict') {
     const generated = need.acquire.filter(
       (step) => step === 'classify' || step === 'compose',
