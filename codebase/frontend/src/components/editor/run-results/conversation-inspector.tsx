@@ -685,7 +685,8 @@ function canRetrySystemError(
  * - 컨테이너 형식: 가운데정렬 얇은 빨간 full-width 라인 (chat bubble 아님)
  * - chip 헤더: `<nodeLabel> · <code>` (§9.2 3중 시각 신호)
  * - 본문: `data.message`
- * - 우측 액션 영역: `retryable === true` 시 `[다시 시도]` 버튼 + 카운트다운
+ * - 우측 액션 영역: 재시도를 걸 수 있는 항목(`canRetrySystemError`. `retryable` 이고 `onRetry` 가 연결됐고
+ *   `nodeExecutionId` 가 있음)에 `[다시 시도]` 버튼 + 카운트다운
  *
  * 본 detail panel 은 selected 상태에서 같은 정보 + 더 자세한 메타를 표시.
  * 재시도 대기 문구("N초 후 재시도 가능")는 대화 줄에 [다시 시도] 버튼이 보이는 항목에만 붙인다.

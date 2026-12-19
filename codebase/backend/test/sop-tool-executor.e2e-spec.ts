@@ -7,32 +7,40 @@ import {
   beforeEach,
 } from '@jest/globals';
 import { randomUUID } from 'crypto';
-import { createServer, type IncomingMessage, type Server } from 'http';
-import type { AddressInfo } from 'net';
 import { Client } from 'pg';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 
-import { ROOT_ENTITIES } from '../src/database/root-entities';
 import { Integration } from '../src/modules/integrations/entities/integration.entity';
-import { IntegrationUsageLog } from '../src/modules/integrations/entities/integration-usage-log.entity';
-import { IntegrationsService } from '../src/modules/integrations/integrations.service';
-import { Node } from '../src/modules/nodes/entities/node.entity';
-import { ProcedureBookVersion } from '../src/modules/sop/procedure-books/entities/procedure-book-version.entity';
-import { SopToolLedgerEntry } from '../src/modules/sop/tool/sop-tool-call.entity';
-import { SopToolContracts } from '../src/modules/sop/tool/sop-tool-contracts';
-import { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
+import type { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import { idempotencyKeyOf } from '../src/modules/sop/tool/sop-tool-keys';
-import { SopToolLedger } from '../src/modules/sop/tool/sop-tool-ledger';
 import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-tool.config';
 import type {
   SopToolCall,
   SopToolResult,
 } from '../src/modules/sop/tool/sop-tool.types';
-import { IntegrationOps } from '../src/nodes/integration/_ops/integration-ops';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import {
+  insertNodeExecution,
+  insertRunningExecution,
+} from './helpers/e2e-workflow-rows';
+import {
+  type FakeShop,
+  orderLookupId,
+  returnRequestId,
+  type ShopReply,
+  type ShopRoute,
+  startFakeShop,
+} from './helpers/fake-shop-server';
+import {
+  SOP_CASE_ID,
+  SOP_NODE_ID,
+  buildSopToolExecutor,
+  openSopToolDataSource,
+  sopActionKey,
+} from './helpers/sop-tool-executor';
 
 /**
  * SOP 도구 실행기 0 · 1단계를 실제 Postgres · 실제 실행 층 · 가짜 HTTP 쇼핑몰 서버로 확인한다(NERV Task CLE-T-M8YBBM ·
@@ -52,108 +60,64 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 
-interface Hit {
-  method: string;
-  url: string;
-  authorization: string | undefined;
-  idempotencyKey: string | undefined;
-  body: string;
-}
+const ORDERS: Record<string, { member: string; status: string }> = {
+  'A-1': { member: 'member-1', status: 'paid' },
+  'A/100': { member: 'member-1', status: 'shipped' },
+  'B-1': { member: 'member-2', status: 'paid' },
+};
 
 /**
- * 가짜 쇼핑몰. 주문 조회에 `member` 쿼리가 있으면 회원으로 걸러 남의 주문을 없는 주문과 같은 404 로 답한다.
+ * 가짜 쇼핑몰의 답. 주문 조회에 `member` 쿼리가 있으면 회원으로 걸러 남의 주문을 없는 주문과 같은 404 로 답한다.
  * 쿼리가 없으면 서버 자격 증명만 보는 API 처럼 누구의 주문이든 돌려준다. 그때 소유자는 실행기가 확인한다.
  */
-function startShop(): Promise<{ server: Server; hits: Hit[]; origin: string }> {
-  const hits: Hit[] = [];
+function createShopRoute(): ShopRoute {
   // `ONCE-409` 는 처음 한 번만 409 로 거절하고 그 뒤로는 늦게 받는다.
   let once409Seen = false;
-  const orders: Record<string, { member: string; status: string }> = {
-    'A-1': { member: 'member-1', status: 'paid' },
-    'A/100': { member: 'member-1', status: 'shipped' },
-    'B-1': { member: 'member-2', status: 'paid' },
+
+  const list = (): ShopReply => ({
+    status: 200,
+    payload: {
+      orders: Object.entries(ORDERS).map(([id, o]) => ({ id, ...o })),
+    },
+  });
+
+  const lookup = (id: string, member: string | null): ShopReply => {
+    const order = ORDERS[id];
+    if (!order || (member !== null && order.member !== member)) {
+      return { status: 404, payload: { error: 'order not found' } };
+    }
+    return {
+      status: 200,
+      payload: { order: { id, ...order, card: '4111-xxxx' } },
+    };
   };
-  const readBody = (req: IncomingMessage) =>
-    new Promise<string>((resolve) => {
-      let data = '';
-      req.on('data', (chunk: Buffer) => (data += chunk.toString()));
-      req.on('end', () => resolve(data));
-    });
-  const server = createServer((req, res) => {
-    void (async () => {
-      const body = await readBody(req);
-      hits.push({
-        method: req.method ?? '',
-        url: req.url ?? '',
-        authorization: req.headers.authorization,
-        idempotencyKey: req.headers['idempotency-key'] as string | undefined,
-        body,
-      });
-      const url = new URL(req.url ?? '/', 'http://shop.local');
-      const send = (status: number, payload: unknown) => {
-        res.writeHead(status, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(payload));
-      };
-      if (req.method === 'GET' && url.pathname === '/orders') {
-        send(200, {
-          orders: Object.entries(orders).map(([id, o]) => ({
-            id,
-            member: o.member,
-            status: o.status,
-          })),
-        });
-        return;
-      }
-      const lookup = /^\/orders\/([^/]+)$/.exec(url.pathname);
-      if (req.method === 'GET' && lookup) {
-        const id = decodeURIComponent(lookup[1]);
-        const order = orders[id];
-        const member = url.searchParams.get('member');
-        if (!order || (member !== null && order.member !== member)) {
-          send(404, { error: 'order not found' });
-          return;
-        }
-        send(200, {
-          order: {
-            id,
-            status: order.status,
-            member: order.member,
-            card: '4111-xxxx',
-          },
-        });
-        return;
-      }
-      const returns = /^\/orders\/([^/]+)\/returns$/.exec(url.pathname);
-      if (req.method === 'POST' && returns) {
-        const id = decodeURIComponent(returns[1]);
-        if (id === 'FAIL-5XX') {
-          send(502, { error: 'upstream' });
-          return;
-        }
-        if (id === 'FAIL-409') {
-          send(409, { error: 'conflict' });
-          return;
-        }
-        if (id === 'ONCE-409' && !once409Seen) {
-          once409Seen = true;
-          send(409, { error: 'conflict' });
-          return;
-        }
-        if (id === 'SLOW' || id === 'ONCE-409') {
-          await new Promise((r) => setTimeout(r, 300));
-        }
-        send(201, { id: `R-${id}`, internal: 'not copied' });
-        return;
-      }
-      send(404, { error: 'no route' });
-    })();
-  });
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as AddressInfo;
-      resolve({ server, hits, origin: `http://127.0.0.1:${port}` });
-    });
-  });
+
+  const createReturn = async (id: string): Promise<ShopReply> => {
+    if (id === 'FAIL-5XX')
+      return { status: 502, payload: { error: 'upstream' } };
+    const conflict = { status: 409, payload: { error: 'conflict' } };
+    if (id === 'FAIL-409') return conflict;
+    if (id === 'ONCE-409' && !once409Seen) {
+      once409Seen = true;
+      return conflict;
+    }
+    if (id === 'SLOW' || id === 'ONCE-409') {
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return { status: 201, payload: { id: `R-${id}`, internal: 'not copied' } };
+  };
+
+  return (request) => {
+    if (request.method === 'GET' && request.url.pathname === '/orders') {
+      return list();
+    }
+    const lookedUp = orderLookupId(request);
+    if (lookedUp !== undefined) {
+      return lookup(lookedUp, request.url.searchParams.get('member'));
+    }
+    const returned = returnRequestId(request);
+    return returned === undefined ? undefined : createReturn(returned);
+  };
 }
 
 const TOOLS = [
@@ -277,7 +241,7 @@ const TOOLS = [
 describe('SOP tool executor — stage 0 (e2e)', () => {
   let db: Client;
   let ds: DataSource;
-  let shop: { server: Server; hits: Hit[]; origin: string };
+  let shop: FakeShop;
   let executor: SopToolExecutor;
   let workspaceId: string;
   let otherWorkspaceVersionId: string;
@@ -287,7 +251,6 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
   let executionId: string;
   let nodeId: string;
   let sharedNodeExecutionId: string;
-  const previousAllow = process.env.ALLOW_PRIVATE_HOST_TARGETS;
 
   async function insertBookVersion(
     wsId: string,
@@ -318,21 +281,10 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
   }
 
   beforeAll(async () => {
-    process.env.ALLOW_PRIVATE_HOST_TARGETS = 'true';
-    shop = await startShop();
+    shop = await startFakeShop(createShopRoute());
     db = createDbClient();
     await db.connect();
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env.DB_HOST ?? 'postgres',
-      port: Number(process.env.DB_PORT ?? '5432'),
-      username: process.env.DB_USERNAME ?? 'clemvion',
-      password: process.env.DB_PASSWORD ?? 'clemvion-e2e',
-      database: process.env.DB_DATABASE ?? 'clemvion_e2e',
-      entities: [...ROOT_ENTITIES],
-      synchronize: false,
-    });
-    await ds.initialize();
+    ds = await openSopToolDataSource();
 
     const owner = await registerAndLogin(BASE_URL, uniqueEmail('sop-tool'), db);
     workspaceId = await createTeamWorkspace(
@@ -352,18 +304,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       .send({ name: uniqueName('sop-tool-wf') });
     expect(wf.status).toBe(201);
     workflowId = wf.body.data.id as string;
-    executionId = randomUUID();
-    await db.query(
-      `INSERT INTO execution (id, workflow_id, status, started_at) VALUES ($1, $2, 'running', NOW())`,
-      [executionId, workflowId],
-    );
-    // 활동 로그의 node_execution_id 는 FK 다. 실제 SOP 노드처럼 노드와 노드 실행 행을 둔다.
-    const node = await db.query<{ id: string }>(
-      `INSERT INTO node (id, workflow_id, type, category, label, config, position_x, position_y, created_at, updated_at)
-       VALUES ($1, $2, 'manual_trigger', 'trigger', 'sop', '{}'::jsonb, 0, 0, NOW(), NOW()) RETURNING id`,
-      [randomUUID(), workflowId],
-    );
-    nodeId = node.rows[0].id;
+    ({ executionId, nodeId } = await insertRunningExecution(db, workflowId));
     sharedNodeExecutionId = await newNodeExecution();
 
     bookVersionId = await insertBookVersion(workspaceId, owner.userId);
@@ -387,55 +328,20 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
     );
     integrationId = saved.id;
 
-    const stub = {} as never;
-    const integrationsService = new IntegrationsService(
-      integrationRepo,
-      ds.getRepository(IntegrationUsageLog),
-      ds.getRepository(Node),
-      stub,
-      stub,
-      stub,
-      stub,
-      stub,
-      ds,
-      stub,
-    );
-    executor = new SopToolExecutor(
-      new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
-      new IntegrationOps({ integrationsService }),
-      integrationsService,
-      new SopToolLedger(
-        ds.getRepository(SopToolLedgerEntry),
-        SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
-      ),
-      // 이 스펙은 안내 문서 검색을 부르지 않는다. 검색은 sop-guide-search.e2e-spec.ts 가 본다.
-      {} as never,
-    );
+    ({ executor } = buildSopToolExecutor(ds));
   }, 60_000);
 
   afterAll(async () => {
-    if (previousAllow === undefined) {
-      delete process.env.ALLOW_PRIVATE_HOST_TARGETS;
-    } else {
-      process.env.ALLOW_PRIVATE_HOST_TARGETS = previousAllow;
-    }
-    await new Promise((r) => shop.server.close(r));
+    await shop?.close();
     await ds.destroy();
     await db.end();
   });
 
   beforeEach(() => {
-    shop.hits.length = 0;
+    shop.reset();
   });
 
-  async function newNodeExecution(): Promise<string> {
-    const row = await db.query<{ id: string }>(
-      `INSERT INTO node_execution (id, execution_id, node_id, status, started_at)
-       VALUES ($1, $2, $3, 'running', NOW()) RETURNING id`,
-      [randomUUID(), executionId, nodeId],
-    );
-    return row.rows[0].id;
-  }
+  const newNodeExecution = () => insertNodeExecution(db, executionId, nodeId);
 
   function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
     return {
@@ -449,7 +355,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       signal: new AbortController().signal,
       nodeExecutionId: sharedNodeExecutionId,
       workflowId,
-      nodeId: 'sop-node',
+      nodeId: SOP_NODE_ID,
       ...overrides,
     };
   }
@@ -465,23 +371,19 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
         orderId: { value: orderId, source: 'user' },
         reason: { value: 'broken', source: 'user-classified' },
       },
-      actionKey: {
-        executionId,
-        nodeId: 'sop-node',
-        caseId: 'case-1',
-        pendingActionId,
-      },
+      actionKey: sopActionKey(executionId, pendingActionId),
       ...overrides,
     });
   }
 
+  /** 호출 기록 행의 `action_key` 값. 실행기의 함수를 쓰지 않고 스펙이 정한 순서대로 적는다. */
+  const actionKeyText = (pendingActionId: string) =>
+    JSON.stringify([executionId, SOP_NODE_ID, SOP_CASE_ID, pendingActionId]);
+
   async function ledgerRows(pendingActionId: string) {
     const rows = await db.query<{ state: string; output: unknown }>(
       `SELECT state, output FROM sop_tool_call WHERE workspace_id = $1 AND action_key = $2`,
-      [
-        workspaceId,
-        JSON.stringify([executionId, 'sop-node', 'case-1', pendingActionId]),
-      ],
+      [workspaceId, actionKeyText(pendingActionId)],
     );
     return rows.rows;
   }
@@ -678,12 +580,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
               orderId: { value: 'B-1', source: 'user' },
               reason: { value: 'broken', source: 'user-classified' },
             },
-            actionKey: {
-              executionId,
-              nodeId: 'sop-node',
-              caseId: 'case-1',
-              pendingActionId: 'p-owner-other',
-            },
+            actionKey: sopActionKey(executionId, 'p-owner-other'),
           }),
         ),
       );
@@ -707,12 +604,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
               orderId: { value: 'A-1', source: 'user' },
               reason: { value: 'broken', source: 'user-classified' },
             },
-            actionKey: {
-              executionId,
-              nodeId: 'sop-node',
-              caseId: 'case-1',
-              pendingActionId: 'p-owner-own',
-            },
+            actionKey: sopActionKey(executionId, 'p-owner-own'),
           }),
         );
       const first = await ownReturn();
@@ -755,12 +647,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
               orderId: { value: 'A-1', source: 'user' },
               reason: { value: 'broken', source: 'user-classified' },
             },
-            actionKey: {
-              executionId,
-              nodeId: 'sop-node',
-              caseId: 'case-1',
-              pendingActionId: 'p-owner-anon',
-            },
+            actionKey: sopActionKey(executionId, 'p-owner-anon'),
           }),
         ),
       );
@@ -790,12 +677,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
     });
     expect(shop.hits).toHaveLength(1);
     expect(shop.hits[0].idempotencyKey).toBe(
-      idempotencyKeyOf({
-        executionId,
-        nodeId: 'sop-node',
-        caseId: 'case-1',
-        pendingActionId: 'p-replay',
-      }),
+      idempotencyKeyOf(sopActionKey(executionId, 'p-replay')),
     );
     expect(JSON.parse(shop.hits[0].body)).toEqual({
       reason: 'broken',
@@ -821,12 +703,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       `INSERT INTO sop_tool_call
          (workspace_id, execution_id, action_key, contract_id, service, operation, integration_id, state)
        VALUES ($1, $2, $3, 'return_request', 'http', 'POST /orders/{id}/returns', $4, 'started')`,
-      [
-        workspaceId,
-        executionId,
-        JSON.stringify([executionId, 'sop-node', 'case-1', 'p-stuck']),
-        integrationId,
-      ],
+      [workspaceId, executionId, actionKeyText('p-stuck'), integrationId],
     );
     const result = failure(await executor.call(returnCall('A-1', 'p-stuck')));
     expect(result).toMatchObject({
@@ -948,7 +825,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
         [
           workspaceId,
           executionId,
-          JSON.stringify([executionId, 'sop-node', 'case-1', pendingActionId]),
+          actionKeyText(pendingActionId),
           lockKey(target),
           operation,
           integrationId,
@@ -986,10 +863,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       expect(result.ok).toBe(true);
       const rows = await db.query<{ target_key: string; state: string }>(
         `SELECT target_key, state FROM sop_tool_call WHERE workspace_id = $1 AND action_key = $2`,
-        [
-          workspaceId,
-          JSON.stringify([executionId, 'sop-node', 'case-1', 'p-lock-key']),
-        ],
+        [workspaceId, actionKeyText('p-lock-key')],
       );
       expect(rows.rows).toEqual([
         { target_key: lockKey('lock-key'), state: 'succeeded' },

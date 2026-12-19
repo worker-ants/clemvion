@@ -132,8 +132,8 @@ const HTTP_DEADLINE = {
  * 분류하고 활동 로그를 남긴다. HTTP 요청 하나도 같은 계약으로 보낸다(`service: 'http'`, `http-operation.ts`).
  * 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
  *
- * Nest provider(`integration-ops.provider.ts`)로 등록해 AI 에이전트 브리지가 주입받는다. Cafe24 · MakeShop ·
- * HTTP Request 노드 핸들러는 아직 저마다 만들어 쓴다.
+ * `IntegrationOpsModule`(`integration-ops.module.ts`)이 Nest provider 로 등록해 AI 에이전트 브리지와 SOP 도구 실행기가
+ * 주입받는다. Cafe24 · MakeShop · HTTP Request 노드 핸들러는 아직 저마다 만들어 쓴다.
  */
 export class IntegrationOps {
   private readonly adapters: Record<

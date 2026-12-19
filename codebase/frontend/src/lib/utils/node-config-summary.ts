@@ -3,6 +3,12 @@ import {
   renderSummaryTemplate,
   type EvaluatedWarning,
 } from "@workflow/node-summary";
+import {
+  AI_AGENT_NODE_TYPE,
+  INFORMATION_EXTRACTOR_NODE_TYPE,
+  SOP_AGENT_NODE_TYPE,
+  TEXT_CLASSIFIER_NODE_TYPE,
+} from "@/lib/node-definitions/node-types";
 import { getNodeDefinition } from "@/lib/stores/node-definitions-store";
 import { translateBackendWarning } from "@/lib/i18n/backend-labels";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/types";
@@ -37,10 +43,10 @@ export type SummaryContext = {
  *   default when the node is added (CLE-NODE-SOP-CONFIG for `sop_agent`).
  */
 export const LLM_PROVIDER_NODES: ReadonlySet<string> = new Set([
-  "ai_agent",
-  "text_classifier",
-  "information_extractor",
-  "sop_agent",
+  AI_AGENT_NODE_TYPE,
+  TEXT_CLASSIFIER_NODE_TYPE,
+  INFORMATION_EXTRACTOR_NODE_TYPE,
+  SOP_AGENT_NODE_TYPE,
 ]);
 
 function isLlmProviderRule(warning: EvaluatedWarning): boolean {

@@ -2,12 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { errorMessage } from '../../../common/utils/error-message';
 import { isDeadlineSignal } from '../../../nodes/integration/_ops/op-deadline';
 import type { ProcedureBookGuide } from '../book';
-import type { ProcedureBookEmbeddingMap } from '../procedure-books/entities/procedure-book-version.entity';
 import { cosine } from '../runner/sop-candidates';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
 import {
   SopGuideEmbeddings,
   type SopGuideEmbeddingSet,
+  type SopGuideVectors,
 } from './sop-guide-embeddings';
 import { effectivePrincipal, principalRoles } from './sop-tool-owner';
 import { SopQueryEmbedder } from './sop-query-embedder';
@@ -99,19 +99,20 @@ export function canSeeGuide(
   return required.length === 0 || required.some((role) => roles.includes(role));
 }
 
+/** 벡터 객체 → 검증을 통과한 벡터. 객체가 캐시에서 빠지면 함께 사라진다. */
 const usableVectorsMemo = new WeakMap<
-  object,
+  SopGuideVectors,
   ReadonlyMap<string, readonly number[]>
 >();
 
 /**
  * 안내 문서 ID → 쓸 수 있는 벡터. 비었거나 숫자가 아니거나 유한하지 않은 값이 있는 벡터는 뺀다.
  *
- * 같은 `vectors` 객체에는 한 번만 계산하고 결과를 그 객체에 묶어 기억한다. 승인 버전의 임베딩은 읽은 뒤 고치지
- * 않는다는 가정이다(`SopGuideEmbeddings` 가 캐시한 객체를 그대로 돌려준다). 객체를 고쳐 쓰면 기억한 결과가 낡는다.
+ * 같은 `vectors` 객체에는 한 번만 계산하고 결과를 그 객체에 묶어 기억한다. 객체를 고치면 기억한 결과가 낡는다.
+ * 그래서 `SopGuideEmbeddings` 가 객체를 얼려서 주고 `SopGuideVectors` 가 벡터 배열의 쓰기를 타입으로 막는다.
  */
 export function usableGuideVectors(
-  vectors: Readonly<ProcedureBookEmbeddingMap>,
+  vectors: SopGuideVectors,
 ): ReadonlyMap<string, readonly number[]> {
   if (vectors === null || typeof vectors !== 'object') return new Map();
   const memo = usableVectorsMemo.get(vectors);
@@ -138,7 +139,7 @@ function isUsableVector(value: unknown): value is number[] {
  */
 export function guideCandidates(
   guides: readonly ProcedureBookGuide[],
-  vectors: ProcedureBookEmbeddingMap,
+  vectors: SopGuideVectors,
 ): SopGuideCandidate[] | null {
   if (vectors === null || typeof vectors !== 'object') return null;
   // 값 검증은 벡터 객체마다 한 번만 한다. 여기서는 문서 수만큼만 훑는다.

@@ -1,15 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import type { ProcedureBookEmbeddingMap } from '../procedure-books/entities/procedure-book-version.entity';
 import { ProcedureBookVersion } from '../procedure-books/entities/procedure-book-version.entity';
+
+/**
+ * 안내 문서 ID → 벡터. 읽은 뒤에는 고치지 않는다. 검색이 벡터 검증 결과를 이 객체에 묶어 기억하기 때문이다
+ * (`sop-guide-search.ts` 의 `usableGuideVectors`).
+ */
+export type SopGuideVectors = Readonly<Record<string, readonly number[]>>;
 
 /** 승인 버전 하나의 안내 문서 임베딩과 그것을 계산한 설정. */
 export interface SopGuideEmbeddingSet {
   configId: string;
   model: string;
-  /** 안내 문서 ID → 벡터. 승인 때 저장한 값 그대로다. */
-  vectors: ProcedureBookEmbeddingMap;
+  /** 승인 때 저장한 값 그대로다. 같은 버전이 캐시에 있는 동안은 같은 객체다. */
+  vectors: SopGuideVectors;
 }
 
 /** 캐시에 둘 버전 수. 넘치면 가장 오래 쓰지 않은 것부터 버린다. */
@@ -65,7 +70,9 @@ export class SopGuideEmbeddings {
     const set: SopGuideEmbeddingSet = {
       configId: row.embeddingConfigId,
       model: row.embeddingModel,
-      vectors: row.guideEmbeddings,
+      // 벡터 배열은 타입(`readonly`)으로만 막는다. 배열까지 얼리면 V8 이 숫자를 따로 담아 메모리가 세 배가 된다
+      // (Node 26, 문서 400개 · 1,536차원에서 5MB → 15MB).
+      vectors: Object.freeze(row.guideEmbeddings),
     };
     this.remember(bookVersionId, set);
     return set;
@@ -99,7 +106,7 @@ export class SopGuideEmbeddings {
 }
 
 /** 저장된 값이 배열이 아니어도 세다가 멈추지 않는다. 쓸 수 있는지는 검색이 따로 본다. */
-function countVectorValues(vectors: ProcedureBookEmbeddingMap): number {
+function countVectorValues(vectors: SopGuideVectors): number {
   if (vectors === null || typeof vectors !== 'object') return 0;
   let count = 0;
   for (const vector of Object.values(vectors)) {

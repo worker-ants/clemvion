@@ -6,34 +6,38 @@ import {
   afterAll,
   beforeEach,
 } from '@jest/globals';
-import { randomUUID } from 'crypto';
-import { createServer, type IncomingMessage, type Server } from 'http';
-import type { AddressInfo } from 'net';
 import { Client } from 'pg';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 
-import { ROOT_ENTITIES } from '../src/database/root-entities';
 import { Integration } from '../src/modules/integrations/entities/integration.entity';
-import { IntegrationUsageLog } from '../src/modules/integrations/entities/integration-usage-log.entity';
-import { IntegrationsService } from '../src/modules/integrations/integrations.service';
-import { Node } from '../src/modules/nodes/entities/node.entity';
-import { ProcedureBookVersion } from '../src/modules/sop/procedure-books/entities/procedure-book-version.entity';
-import { SopToolLedgerEntry } from '../src/modules/sop/tool/sop-tool-call.entity';
-import { SopToolContracts } from '../src/modules/sop/tool/sop-tool-contracts';
-import { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
+import type { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import { idempotencyKeyOf } from '../src/modules/sop/tool/sop-tool-keys';
-import { SopToolLedger } from '../src/modules/sop/tool/sop-tool-ledger';
-import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../src/modules/sop/tool/sop-tool.config';
 import type {
   SopActionKey,
   SopToolCall,
   SopToolResult,
 } from '../src/modules/sop/tool/sop-tool.types';
-import { IntegrationOps } from '../src/nodes/integration/_ops/integration-ops';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import {
+  insertNodeExecution,
+  insertRunningExecution,
+} from './helpers/e2e-workflow-rows';
+import {
+  type FakeShop,
+  orderLookupId,
+  returnRequestId,
+  type ShopRoute,
+  startFakeShop,
+} from './helpers/fake-shop-server';
+import {
+  SOP_NODE_ID,
+  buildSopToolExecutor,
+  openSopToolDataSource,
+  sopActionKey,
+} from './helpers/sop-tool-executor';
 
 /**
  * SOP 0단계 완료 확인(NERV Task CLE-T-S6CN57, 스펙 `CLE-SOP-TOOL` 「0단계 완료 확인」, REQ-SOPTOOL-004 · 005).
@@ -102,88 +106,33 @@ tools:
       owner: { check: orders.get, params: { 주문번호: $input.주문번호 } }
 `;
 
-interface Hit {
-  method: string;
-  url: string;
-  authorization: string | undefined;
-  idempotencyKey: string | undefined;
-  body: string;
-}
+/** 절차집 계약이 확인하는 소유 회원. `A-100` 의 주인이고 시험의 principal 이다. */
+const CUSTOMER = 'c-1';
 
-interface FakeShop {
-  server: Server;
-  hits: Hit[];
-  origin: string;
-}
+const ORDERS: Record<
+  string,
+  { customerId: string; status: string; amount: number }
+> = {
+  'A-100': { customerId: CUSTOMER, status: 'delivered', amount: 32000 },
+  'B-200': { customerId: 'c-2', status: 'shipped', amount: 15000 },
+};
 
 /**
- * 가짜 HTTP 쇼핑몰. 서버 자격 증명만 보는 API 처럼 누구의 주문이든 돌려준다. 소유자는 실행기가 응답의 `customerId` 로
+ * 가짜 쇼핑몰의 답. 서버 자격 증명만 보는 API 처럼 누구의 주문이든 돌려준다. 소유자는 실행기가 응답의 `customerId` 로
  * 확인한다. 반품 접수는 받을 때마다 새 접수번호(`R-1`, `R-2` …)를 준다. 그래서 같은 접수번호가 다시 오면 다시 보낸 것이
  * 아니라 기록을 재생한 것이다.
  */
-function startFakeShop(): Promise<FakeShop> {
-  const hits: Hit[] = [];
-  const orders: Record<
-    string,
-    { customerId: string; status: string; amount: number }
-  > = {
-    'A-100': { customerId: 'c-1', status: 'delivered', amount: 32000 },
-    'B-200': { customerId: 'c-2', status: 'shipped', amount: 15000 },
-  };
-  let returnSeq = 0;
-  const readBody = (req: IncomingMessage) =>
-    new Promise<string>((resolve) => {
-      let data = '';
-      req.on('data', (chunk: Buffer) => (data += chunk.toString()));
-      req.on('end', () => resolve(data));
-    });
-  const server = createServer((req, res) => {
-    void (async () => {
-      const body = await readBody(req);
-      hits.push({
-        method: req.method ?? '',
-        url: req.url ?? '',
-        authorization: req.headers.authorization,
-        idempotencyKey: req.headers['idempotency-key'] as string | undefined,
-        body,
-      });
-      const { pathname } = new URL(req.url ?? '/', 'http://shop.local');
-      const send = (status: number, payload: unknown) => {
-        res.writeHead(status, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(payload));
-      };
-      const lookup = /^\/orders\/([^/]+)$/.exec(pathname);
-      if (req.method === 'GET' && lookup) {
-        const orderNo = decodeURIComponent(lookup[1]);
-        const order = orders[orderNo];
-        if (!order) {
-          send(404, { error: 'order not found' });
-          return;
-        }
-        send(200, { orderNo, ...order });
-        return;
-      }
-      const returns = /^\/orders\/([^/]+)\/returns$/.exec(pathname);
-      if (req.method === 'POST' && returns) {
-        const orderNo = decodeURIComponent(returns[1]);
-        if (!orders[orderNo]) {
-          send(404, { error: 'order not found' });
-          return;
-        }
-        returnSeq += 1;
-        send(201, { returnId: `R-${returnSeq}` });
-        return;
-      }
-      send(404, { error: 'no route' });
-    })();
-  });
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as AddressInfo;
-      resolve({ server, hits, origin: `http://127.0.0.1:${port}` });
-    });
-  });
-}
+const shopRoute: ShopRoute = (request) => {
+  const orderNo = orderLookupId(request);
+  const returnOrderNo = returnRequestId(request);
+  const requested = orderNo ?? returnOrderNo;
+  if (requested === undefined) return undefined;
+  const order = ORDERS[requested];
+  if (!order) return { status: 404, payload: { error: 'order not found' } };
+  return orderNo === undefined
+    ? { status: 201, payload: { returnId: request.nextReceiptNo() } }
+    : { status: 200, payload: { orderNo, ...order } };
+};
 
 /** 결과에서 runner 가 고객 응답을 고를 때 보는 실패 필드만 남긴다. 「없는 주문과 같은 결과」를 견줄 때 쓴다. */
 function visibleFailure(result: SopToolResult) {
@@ -211,7 +160,6 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
   let workflowId: string;
   let executionId: string;
   let nodeId: string;
-  const previousAllow = process.env.ALLOW_PRIVATE_HOST_TARGETS;
 
   /** 스펙 절의 YAML 로 절차집을 만들고 승인 API 로 승인한다. 승인 버전 ID 를 돌려준다. */
   async function approveStage0Book(token: string): Promise<string> {
@@ -259,21 +207,10 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
   }
 
   beforeAll(async () => {
-    process.env.ALLOW_PRIVATE_HOST_TARGETS = 'true';
-    shop = await startFakeShop();
+    shop = await startFakeShop(shopRoute);
     db = createDbClient();
     await db.connect();
-    ds = new DataSource({
-      type: 'postgres',
-      host: process.env.DB_HOST ?? 'postgres',
-      port: Number(process.env.DB_PORT ?? '5432'),
-      username: process.env.DB_USERNAME ?? 'clemvion',
-      password: process.env.DB_PASSWORD ?? 'clemvion-e2e',
-      database: process.env.DB_DATABASE ?? 'clemvion_e2e',
-      entities: [...ROOT_ENTITIES],
-      synchronize: false,
-    });
-    await ds.initialize();
+    ds = await openSopToolDataSource();
 
     const owner = await registerAndLogin(
       BASE_URL,
@@ -294,18 +231,7 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
       .send({ name: uniqueName('sop-stage0-wf') });
     expect(wf.status).toBe(201);
     workflowId = wf.body.data.id as string;
-    executionId = randomUUID();
-    await db.query(
-      `INSERT INTO execution (id, workflow_id, status, started_at) VALUES ($1, $2, 'running', NOW())`,
-      [executionId, workflowId],
-    );
-    // 활동 로그의 node_execution_id 는 FK 다. 실제 SOP 노드처럼 노드 행을 두고 호출마다 노드 실행 행을 만든다.
-    const node = await db.query<{ id: string }>(
-      `INSERT INTO node (id, workflow_id, type, category, label, config, position_x, position_y, created_at, updated_at)
-       VALUES ($1, $2, 'manual_trigger', 'trigger', 'sop', '{}'::jsonb, 0, 0, NOW(), NOW()) RETURNING id`,
-      [randomUUID(), workflowId],
-    );
-    nodeId = node.rows[0].id;
+    ({ executionId, nodeId } = await insertRunningExecution(db, workflowId));
 
     // 통합 행은 이 프로세스가 넣고 이 프로세스의 실행 층이 읽는다. 자격 증명 암호화 키가 서버와 달라도 맞는다.
     const integrationRepo = ds.getRepository(Integration);
@@ -323,73 +249,23 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
     );
     integrationId = saved.id;
 
-    // 이 시험이 쓰는 경로(통합 조회 · 자격 증명 복호화)는 저장소 셋과 DataSource 만 쓴다.
-    // 나머지 의존성은 호출되지 않으므로 이름을 붙인 빈 객체로 둔다. 생성자 인자 순서:
-    // integrationRepository, usageLogRepository, nodeRepository, workspacesService, oauthService,
-    // auditLogsService, mcpTestConnection, integrationCacheBus, dataSource, actionRequiredNotifier
-    const unusedWorkspacesService = {} as never;
-    const unusedOauthService = {} as never;
-    const unusedAuditLogsService = {} as never;
-    const unusedMcpTestConnection = {} as never;
-    const unusedIntegrationCacheBus = {} as never;
-    const unusedActionRequiredNotifier = {} as never;
-    const integrationsService = new IntegrationsService(
-      integrationRepo,
-      ds.getRepository(IntegrationUsageLog),
-      ds.getRepository(Node),
-      unusedWorkspacesService,
-      unusedOauthService,
-      unusedAuditLogsService,
-      unusedMcpTestConnection,
-      unusedIntegrationCacheBus,
-      ds,
-      unusedActionRequiredNotifier,
-    );
-    executor = new SopToolExecutor(
-      new SopToolContracts(ds.getRepository(ProcedureBookVersion)),
-      new IntegrationOps({ integrationsService }),
-      integrationsService,
-      new SopToolLedger(
-        ds.getRepository(SopToolLedgerEntry),
-        SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
-      ),
-      // 이 스펙은 안내 문서 검색을 부르지 않는다. 검색은 sop-guide-search.e2e-spec.ts 가 본다.
-      {} as never,
-    );
+    ({ executor } = buildSopToolExecutor(ds));
   }, 120_000);
 
   afterAll(async () => {
-    if (previousAllow === undefined) {
-      delete process.env.ALLOW_PRIVATE_HOST_TARGETS;
-    } else {
-      process.env.ALLOW_PRIVATE_HOST_TARGETS = previousAllow;
-    }
-    if (shop?.server) await new Promise((r) => shop.server.close(r));
+    await shop?.close();
     if (ds?.isInitialized) await ds.destroy();
     if (db) await db.end();
   });
 
   beforeEach(() => {
-    shop.hits.length = 0;
+    shop.reset();
   });
 
-  async function newNodeExecution(): Promise<string> {
-    const row = await db.query<{ id: string }>(
-      `INSERT INTO node_execution (id, execution_id, node_id, status, started_at)
-       VALUES ($1, $2, $3, 'running', NOW()) RETURNING id`,
-      [randomUUID(), executionId, nodeId],
-    );
-    return row.rows[0].id;
-  }
+  const newNodeExecution = () => insertNodeExecution(db, executionId, nodeId);
 
-  function actionKey(pendingActionId: string): SopActionKey {
-    return {
-      executionId,
-      nodeId: 'sop-node',
-      caseId: 'case-1',
-      pendingActionId,
-    };
-  }
+  const actionKey = (pendingActionId: string) =>
+    sopActionKey(executionId, pendingActionId);
 
   /** principal `c-1`(또는 준 값)이 주문번호 하나로 계약을 부르는 호출. */
   async function call(
@@ -402,13 +278,13 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
       bookVersionId,
       contractId,
       args: { 주문번호: { value: orderNo, source: 'user' } },
-      principal: { userId: 'c-1', source: null },
+      principal: { userId: CUSTOMER, source: null },
       connections: { http: { integrationId, fromExpression: false } },
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: await newNodeExecution(),
       workflowId,
-      nodeId: 'sop-node',
+      nodeId: SOP_NODE_ID,
       ...overrides,
     };
   }

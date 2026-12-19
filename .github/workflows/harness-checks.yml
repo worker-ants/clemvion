@@ -187,6 +187,9 @@ jobs:
         # 프런트엔드 파일 경로를 읽어 backend-checks 의 pathspecs 와 대조한다. 위 항목과 같은 이유로
         # 등재하고, 그 테스트의 SpecTriggersHarnessChecksTest 가 등재를 강제한다.
         codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.spec.ts
+        # 노드 능력 사본 대조 spec. test_node_capability_ci_coverage.py 가 위 항목과 같은 방식으로
+        # 이 spec 의 프런트엔드 파일 경로를 읽고 등재도 강제한다.
+        codebase/backend/src/nodes/ai/shared/node-capability-frontend-copy.spec.ts
 
   unittest:
     needs: changes

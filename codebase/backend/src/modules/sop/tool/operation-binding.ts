@@ -3,7 +3,11 @@ import type {
   OperationService,
 } from '../../../nodes/integration/_ops/integration-ops.types';
 import type { ProcedureBookBinding } from '../book';
-import type { BindingOperationInfo } from '../book/procedure-book-binding-operations';
+import type {
+  BindingOperationInfo,
+  BindingOperationLookup,
+} from '../book/procedure-book-binding-operations';
+import type { BindingAdapter, ResolvedBinding } from './binding-adapter';
 import {
   resolveBindingJson,
   resolveValueExpression,
@@ -87,4 +91,35 @@ export function operationTarget(
  */
 export function operationResponseRoot(body: unknown): unknown {
   return body === undefined || body === null ? {} : body;
+}
+
+/** Cafe24 와 MakeShop 어댑터가 서로 다른 점. */
+export interface OperationAdapterRules {
+  /** 연결을 얻을 때 operation 의 권한 범위를 본다. */
+  checksScope: boolean;
+  mainWriteContext: ResolvedBinding['mainWriteContext'];
+}
+
+/** Cafe24 · MakeShop 바인딩 어댑터. 메타데이터에 없는 operation 이면 null 을 돌려준다. */
+export function operationBindingAdapter(
+  operations: BindingOperationLookup,
+  rules: OperationAdapterRules,
+): BindingAdapter<OperationBinding> {
+  return (binding) => {
+    const info = operations.describe(binding.service, binding.operation);
+    if (info === null) return null;
+    return {
+      operation: binding.operation,
+      operationWrite: info.effect === 'write',
+      scopeOperation: rules.checksScope ? binding.operation : null,
+      mainWriteContext: rules.mainWriteContext,
+      buildTarget: (ctx, { write }) =>
+        operationTarget(
+          binding,
+          resolveOperationParams(binding, info, ctx),
+          write,
+        ),
+      readBody: (raw) => ({ ok: true, body: operationResponseRoot(raw) }),
+    };
+  };
 }

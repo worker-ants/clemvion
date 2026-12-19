@@ -1,6 +1,6 @@
 import type { ConversationItem } from "../stores/execution-store";
 import type { ExecutionData } from "../api/executions";
-import { SOP_AGENT_NODE_TYPE } from "../node-definitions/node-types";
+import { acceptsLastTurnRetry } from "../node-definitions/node-types";
 
 /**
  * 실행 WS 이벤트 payload 를 읽는 순수 헬퍼. `useExecutionEvents` 가 이벤트를 store 에 넣기 전에
@@ -32,18 +32,6 @@ export function sanitizeUuid(v: unknown): string | undefined {
 }
 
 /**
- * `execution.retry_last_turn` 을 받는 노드 종류. 서버는 실패한 턴의 재시도 상태(`_retryState`)가 있는
- * 노드 실행만 다시 돌린다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY)). AI 에이전트와 SOP 에이전트는 그 상태를
- * 남기고, 정보 추출기는 남기지 않는다(CLE-EXEC-STATE-TURNFAIL · CLE-NODE-EXTRACTOR-OUTPUT).
- * 이 목록은 백엔드가 `_retryState` 를 남기는 노드의 복제다. 백엔드에서 노드 능력을 내려받는 레지스트리가
- * 없어서 손으로 맞춘다. 백엔드 목록이 바뀌면 여기도 고친다. `"ai_agent"` 는 상수가 없어 리터럴이다.
- */
-const LAST_TURN_RETRY_NODE_TYPES: ReadonlySet<string> = new Set([
-  "ai_agent",
-  SOP_AGENT_NODE_TYPE,
-]);
-
-/**
  * 대화 에러 줄(`system_error`)에 실을 재시도 명령의 키(`nodeExecutionId`). 재시도를 받지 않는 노드에는
  * `undefined` 를 돌려준다. 키가 없는 에러 줄에는 `[다시 시도]` 가 뜨지 않는다(REQ-CONVPV-047). 그래서
  * 정보 추출기의 에러 줄은 `retryable` 이어도 버튼 없이 보인다([실행 드로어](CLE-EXEC-RUN-DRAWER)
@@ -53,10 +41,9 @@ export function lastTurnRetryKey(
   nodeType: string | undefined,
   nodeExecutionId: unknown,
 ): string | undefined {
-  if (nodeType === undefined || !LAST_TURN_RETRY_NODE_TYPES.has(nodeType)) {
-    return undefined;
-  }
-  return sanitizeUuid(nodeExecutionId);
+  return acceptsLastTurnRetry(nodeType)
+    ? sanitizeUuid(nodeExecutionId)
+    : undefined;
 }
 
 /** 객체(배열 아님)면 레코드로, 아니면 `null`. 아래 중첩 접근을 읽을 만하게 만든다. */

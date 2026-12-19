@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "902227d05e24bd96642eb73a855eb73206a734a57270b9410de9fedd19282019"
-read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+content_hash: "d18b031a2d9d408cb4c6a55715ef07023fcc80cab2a08ebce264903de515af27"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b247138c859e169089be7245210b0c76f1e24576baeb7d87759042d8d7fdce29"
-etag: "sha256-56d46319798994cacdc5a800e168d0e4dc993f8484b7560e5a59221bedbe50a5"
+mirror_sha256: "8032c2ac2b00650155453dcf0b7f6267b84d46e76517a8d1a50a6f3c2a62f452"
+etag: "sha256-dbd5b0aa3b94709e4a88deda5e89ae57a5ee97172805537e0baea24b8b2f433f"
 ---
 ## 개요
 
@@ -51,13 +51,13 @@ etag: "sha256-56d46319798994cacdc5a800e168d0e4dc993f8484b7560e5a59221bedbe50a5"
 | 재실행 | Re-run | 끝난 실행을 바탕으로 새 실행을 만드는 기능. 원본 실행과 재실행 체인으로 묶인다. | Re-run(본문), 리플레이, replay(이 뜻으로), 다시 실행(기능 이름으로) | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
 | 원본 실행 | `re_run_of` | 재실행이 가리키는 바로 앞 실행. | 없음 | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
 | 재실행 체인 | re-run chain, `chain_id` | 재실행으로 이어진 실행 묶음. 깊이에 상한이 있다. | chain(본문) | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
-| dry-run | dry-run, `dry_run` | 부수효과로 판정된 노드 호출과 AI 에이전트 도구 호출을 외부로 보내지 않는 재실행 모드. 노드는 모의 출력을, 도구는 모의 응답을 받는다. 판정 기준은 [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 에 있다. | dryRun(본문), 드라이런 | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
+| dry-run | dry-run, `dry_run` | 부수효과로 판정된 노드 호출과 도구 호출을 외부로 보내지 않는 재실행 모드. 도구 호출에는 AI 에이전트 도구 호출과 SOP 도구 실행기의 호출이 든다. 노드는 모의 출력을, 도구는 모의 응답을 받는다. 판정 기준은 [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 에 있다. | dryRun(본문), 드라이런 | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
 | 부수효과 노드 | `supportsDryRun` | 외부 시스템 상태를 바꿀 수 있어 dry-run 때 외부 호출을 모의 출력으로 대신하는 노드. Database Query 노드는 읽기 동사로 확인된 한 문장만 실제로 실행한다. Cafe24 · MakeShop 노드는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 대신할 호출을 고른다. | 외부 호출 노드 | [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) |
-| 부수효과 도구 | side-effect tool | dry-run 때 외부로 보내지 않고 모의 응답으로 대신하는 AI 에이전트 도구. 외부 MCP 서버의 도구는 늘 부수효과 도구다. Cafe24 · MakeShop 내부 MCP 브리지 도구는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 가린다. | 쓰기 도구, 외부 호출 도구 | [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) |
+| 부수효과 도구 | side-effect tool | dry-run 때 외부로 보내지 않고 모의 응답으로 대신하는 도구. AI 에이전트 도구 가운데 외부 MCP 서버의 도구는 늘 부수효과 도구다. Cafe24 · MakeShop 내부 MCP 브리지 도구는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 가린다. SOP 도구 실행기의 호출은 [연동 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 가린다. | 쓰기 도구, 외부 호출 도구 | [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정), [SOP 에이전트 노드 — 실행과 확인 카드 「dry-run」](CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) |
 | 모의 출력 | dry-run mock, `buildDryRunMock` | dry-run 에서 부수효과 노드가 외부 호출 대신 돌려주는 노드 출력. `output._dryRun` 이 `true` 다. | 없음 | [재실행 — dry-run 「동작」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#동작) |
-| 모의 응답 | `buildDryRunMockedToolResult` | dry-run 에서 부수효과 도구를 부르는 대신 LLM 에 돌려주는 도구 결과. status 는 `success` 이고 본문에 `executed: false` 가 있다. | 없음 | [MCP 클라이언트 — dry-run 재실행](CLE-INT/CLE-INT-MCP-DRYRUN.md) |
-| 모의 응답으로 대신한 호출 | mocked tool call | 모의 응답을 받고 외부로 나가지 않은 AI 에이전트 도구 호출. | 건너뛴 호출(이 뜻으로), 모의 처리한 호출 | [MCP 클라이언트 — dry-run 재실행](CLE-INT/CLE-INT-MCP-DRYRUN.md) |
-| 마지막 턴 재시도 | `retry_last_turn` | 재시도 가능한 에러로 끝난 멀티턴 AI 노드의 마지막 LLM 호출을 같은 실행 안에서 다시 돌리는 명령. 재실행과 다르다. | 재진입(단독), replay(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
+| 모의 응답 | `buildDryRunMockedToolResult` | dry-run 에서 부수효과 도구를 부르는 대신 돌려주는 도구 결과. AI 에이전트 도구는 LLM 에 돌려준다. status 는 `success` 이고 본문에 `executed: false` 가 있다. SOP 도구 실행기는 계약 출력 규격으로 만들어 runner 에 돌려주고 `dryRun: true` 를 싣는다. | 모의 결과 | [MCP 클라이언트 — dry-run 재실행](CLE-INT/CLE-INT-MCP-DRYRUN.md), [SOP 도구 실행기 — 바인딩 해석 · 매핑 · 드라이런 「모의 응답」](CLE-SOP/CLE-SOP-TOOL-STEPS.md#모의-응답) |
+| 모의 응답으로 대신한 호출 | mocked tool call | 모의 응답을 받고 외부로 나가지 않은 도구 호출. AI 에이전트 도구 호출과 SOP 도구 실행기의 호출이 든다. | 건너뛴 호출(이 뜻으로), 모의 처리한 호출 | [MCP 클라이언트 — dry-run 재실행](CLE-INT/CLE-INT-MCP-DRYRUN.md), [SOP 에이전트 노드 — 실행과 확인 카드 「dry-run」](CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) |
+| 마지막 턴 재시도 | `retry_last_turn` | 재시도 가능한 에러로 끝난 AI 에이전트(멀티턴)·SOP 에이전트 노드의 마지막 턴을 같은 실행 안에서 다시 돌리는 명령. 재실행과 다르다. | 재진입(단독), replay(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 전체 실행 | Run | 에디터에서 워크플로우 전체를 실행하는 기본 방식. | 없음 | [에디터 실행과 디버깅](CLE-EXEC/CLE-EXEC-RUN.md) |
 | 입력과 함께 실행 | Run with Input | 테스트 입력 JSON 을 넣어 실행하는 방식. | Run with Input(본문) | [에디터 실행과 디버깅](CLE-EXEC/CLE-EXEC-RUN.md) |
 | 선택 노드부터 실행 | run from selected, `input.fromNodeId` | 고른 노드부터 뒤쪽 끝까지만 실행하는 방식. | 부분 실행, 여기서부터 실행, Run from Selected | [에디터 실행과 디버깅](CLE-EXEC/CLE-EXEC-RUN.md) |
@@ -109,3 +109,15 @@ NERV Task `CLE-T-M6W7RE` 가 고쳤다. 2026-10-23 부터 AI 에이전트 도구
 - «쓰기 도구» 는 쓰지 않는다. 판정은 HTTP 메서드와 예외 목록으로 한다. 그래서 상태를 바꾸는 GET 도 부수효과 도구이고 읽기 의도인 POST 도 모의 응답을 받는다.
 - «외부 호출 도구» 도 쓰지 않는다. 읽기로 판정된 도구도 외부를 부른다.
 - 판정 기준은 정의에 줄여 적고 세부는 기준 문서 칸이 가리킨다. 기준이 바뀌면 사전이 뒤처지는 것을 막으려는 것이다(색인 표기 원칙 14 와 같은 이유).
+
+### dry-run 도구 용어를 SOP 도구 실행기까지 넓혔다
+
+결정일: 2026-12-04
+
+[SOP 에이전트 노드 — 실행과 확인 카드 「dry-run」](CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) 의 SOP 도구 실행기도 dry-run 에서 쓰기 호출을 외부로 보내지 않고 모의 응답으로 대신한다. 옛 「dry-run」 · 「부수효과 도구」 · 「모의 응답」 · 「모의 응답으로 대신한 호출」 정의는 AI 에이전트 도구로 한정해서 이 호출을 부를 이름이 없었다. 네 행을 함께 넓혔다.
+
+- 「모의 출력」 은 노드 출력에만 쓰고 도구 결과는 「모의 응답」 으로 쓴다는 2026-11-20 의 구분을 그대로 따른다(2026-12-04 결정). SOP 노드 자체는 dry-run 에서도 그대로 돌아 노드 출력이 모의 출력이 되는 경우가 없다.
+- SOP 도구 실행기의 모의 응답은 LLM 이 아니라 runner 에 돌아간다. 계약 출력 규격으로 만들어야 runner 가 다음 절차로 넘어가기 때문이다. 받는 쪽과 모양은 다르지만 외부 호출 대신 돌려주는 도구 결과라는 점이 같아 같은 말을 쓴다.
+- 쓰기 판정은 [연동 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 한다. 사전에는 판정 주체만 적고 판정 규칙은 그 문서가 맡는다(색인 표기 원칙 14).
+- «모의 결과» 는 쓰지 않는다. 노드 출력과 도구 결과 어느 쪽인지 드러나지 않아 두 말의 경계가 흐려진다. 그래서 「모의 응답」 의 쓰지 않는 표기에 올렸다.
+- 정의 칸에 구현 상태를 적지 않는다. 구현이 끝나면 정의가 낡기 때문이다. SOP 도구 실행기의 구현 상태는 기준 문서가 맡는다.

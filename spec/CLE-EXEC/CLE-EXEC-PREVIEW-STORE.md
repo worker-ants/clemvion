@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "52c7f8241aaa88aa4d49fec5bbcc5136726284165874447cf5d7b831d3493d98"
+content_hash: "b58beceb79b3fdf6873eccfdcf233a347dacd7bc1cd83285aae55f76986288db"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "e8e59f1fae2ea91e72a0ec47c91505a8418613861c9792325185f7efd6e67e95"
-etag: "sha256-db7148852c960bbde3fb6cfb0b81deac1fbbaefe1140eabda070f62baead4738"
+mirror_sha256: "387b80ccb1ab05104664e29b5b484cd4dd16af4cf4ceef2b081ba3e35622a5b2"
+etag: "sha256-48e8604cd3fc62488dd5d3dd713d2dfd4a481737251720e96907c77ce04498e0"
 ---
 ## 개요
 
@@ -71,6 +71,13 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 
 노드 출력 래퍼와 도메인 값의 구분은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다. 위 두 에러 행은 그 계약을 다시 적지 않고 인용한다. 현재 구현의 `use-execution-events.ts` `extractNodeErrorPayload` 는 문자열 `error` 를 보지 않고 `output.output.error` 만 읽는다.
 
+### 노드 에러 코드
+
+노드 결과(`NodeResult`)와 노드 상태(`NodeStatusInfo`)에는 에러 메시지 `error` 와 그 코드 `errorCode` 가 있다. `errorCode` 는 화면이 한국어 문구를 고르는 키다. 문구를 고르는 규칙은 [백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 의 「노드 에러 문구」가 정한다.
+
+- 실시간 노드 이벤트와 REST 스냅샷은 `error` 를 쓸 때 `extractNodeErrorCode` 로 꺼낸 코드를 `errorCode` 에 함께 쓴다. 코드가 없으면 비워 둔다.
+- `execution.failed` 를 받으면 `failed` 노드 가운데 `errorCode` 가 비어 있고 `error` 가 실행 에러 메시지와 같은 노드에 실행 에러의 코드를 채운다. 여럿이면 모두 채운다. 실행 에러의 코드가 `ERROR_PORT_FALLBACK` 이면 채우지 않는다. 노드가 낸 코드가 아니라 실행 정책의 코드이기 때문이다.
+
 ### store 초기화 정책
 
 `useExecutionStore` 의 실행 단계 액션마다 두 묶음을 따로 초기화한다.
@@ -121,8 +128,10 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 ## 구현 위치
 
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (`isAssistantContentBlank`, `groupToolCallItems`, 변환 함수)
-- `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, 단계 액션과 초기화)
+- `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, 노드 결과의 `errorCode`, 단계 액션과 초기화)
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (이벤트별 store 변환)
+- `codebase/frontend/src/lib/websocket/execution-event-payload.ts` (`extractNodeErrorCode`, `system_error` 항목)
+- `codebase/frontend/src/lib/node-definitions/node-types.ts` (대화 노드 · 마지막 턴 재시도를 받는 노드 판정)
 
 ## Rationale
 
