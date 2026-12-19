@@ -43,6 +43,7 @@ import { Cafe24ApiClient } from '../../nodes/integration/cafe24/cafe24-api.clien
 import { MakeshopApiClient } from '../../nodes/integration/makeshop/makeshop-api.client';
 import { IntegrationOps } from '../../nodes/integration/_ops/integration-ops';
 import { MetricsModule } from '../metrics/metrics.module';
+import { SopToolExecutor } from '../sop/tool/sop-tool-executor';
 import { ExecutionEngineModule } from './execution-engine.module';
 import { NodeHandlerDependenciesProvider } from './handlers/node-handler-dependencies.provider';
 
@@ -144,6 +145,14 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
     expect(deps.integrationOps).toBeInstanceOf(IntegrationOps);
     expect(deps.cafe24ApiClient).toBeInstanceOf(Cafe24ApiClient);
     expect(deps.makeshopApiClient).toBeInstanceOf(MakeshopApiClient);
+  });
+
+  it('SOP 도구 실행기와 AI 에이전트 브리지가 같은 실행 층을 쓴다', () => {
+    const executor = moduleRef.get(SopToolExecutor, { strict: false });
+    // `ops` 는 private 이다. 모듈마다 실행 층을 따로 만들면 값은 같은 모양이라 여기서만 드러난다.
+    expect((executor as unknown as { ops: unknown }).ops).toBe(
+      deps.integrationOps,
+    );
   });
 
   it('AI 에이전트 provider 조립에 두 브리지가 들어가고 조립 중 경고가 없다', () => {

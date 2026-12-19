@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { integrationOpsProvider } from '../../../nodes/integration/_ops/integration-ops.provider';
-import { Cafe24Module } from '../../../nodes/integration/cafe24/cafe24.module';
-import { MakeshopModule } from '../../../nodes/integration/makeshop/makeshop.module';
+import { IntegrationOpsModule } from '../../../nodes/integration/_ops/integration-ops.module';
 import { IntegrationsModule } from '../../integrations/integrations.module';
 import { LlmModule } from '../../llm/llm.module';
 import { ModelConfigModule } from '../../model-config/model-config.module';
@@ -22,7 +20,7 @@ import {
 /**
  * SOP 도구 실행기. 근거: NERV `CLE-SOP-TOOL`. SOP 노드 runner 가 `SopToolExecutor` 를 받아 쓴다.
  *
- * 실행 층(`IntegrationOps`)은 상태가 없는 객체라 엔진 모듈과 따로 만들어도 같은 규칙으로 돈다.
+ * 실행 층(`IntegrationOps`)은 `IntegrationOpsModule` 이 만든 것을 실행 엔진과 함께 쓴다.
  * 안내 문서 검색(`SopGuideSearch`)은 실행 층 대신 모델 설정과 LLM 서비스로 검색어를 임베딩한다.
  * 대상 잠금 시간(`SOP_TOOL_TARGET_LOCK_MS`)은 모듈을 만들 때 읽는다. 값이 잘못되면 서버 시작이 설정 에러로 멈춘다.
  */
@@ -32,11 +30,9 @@ import {
     IntegrationsModule,
     ModelConfigModule,
     LlmModule,
-    Cafe24Module,
-    MakeshopModule,
+    IntegrationOpsModule,
   ],
   providers: [
-    integrationOpsProvider,
     {
       provide: SOP_TOOL_TARGET_LOCK_MS,
       useFactory: () => sopToolTargetLockMs(),
