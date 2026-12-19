@@ -86,6 +86,7 @@ import { CAFE24_REFRESH_QUEUE } from './cafe24-token-refresh.constants';
     IntegrationsService,
     IntegrationActionRequiredNotifier,
     Cafe24InstallNonceCache,
+    // 워크플로우 모듈의 SOP 에이전트 그래프 경고 평가기가 읽는다.
     IntegrationGrantedScopesQuery,
   ],
 })

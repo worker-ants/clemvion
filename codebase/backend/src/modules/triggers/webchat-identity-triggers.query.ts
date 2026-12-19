@@ -26,6 +26,7 @@ export class WebChatIdentityTriggersQuery {
     private readonly triggerRepository: Repository<Trigger>,
   ) {}
 
+  /** 워크플로우의 웹채팅 트리거 가운데 고객 식별 모드가 `off` 가 아닌 것의 회원 ID 출처. 워크스페이스로 한정한다. */
   async findByWorkflow(
     workflowId: string,
     workspaceId: string,

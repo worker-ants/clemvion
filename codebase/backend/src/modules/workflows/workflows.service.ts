@@ -1066,7 +1066,7 @@ export class WorkflowsService {
    * `workspaceId` 는 백엔드 전용 규칙의 평가기가 테넌트 경계 안에서 조회하는 데 필요하다. 등록부의 모든 평가기 결과를
    * 등록 순서대로 결과 배열 끝에 덧붙인다(CLE-WF-WARN 「백엔드 전용 비동기 규칙」).
    *
-   * SoT: spec/conventions/cross-node-warning-rules.md.
+   * SoT: CLE-WF-WARN.
    */
   async getGraphWarnings(
     workflowId: string,

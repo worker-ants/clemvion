@@ -23,7 +23,8 @@ export class IntegrationGrantedScopesQuery {
   ) {}
 
   /**
-   * 통합 ID 별 권한 범위. 다른 워크스페이스의 통합과 지워진 통합은 Map 에 없다. UUID 모양이 아닌 ID 는 조회하지 않는다.
+   * 통합 ID 별 권한 범위. 개인 통합을 거르지 않는다. 실행 가능 여부는 실행할 때 판정한다.
+   * 다른 워크스페이스의 통합과 지워진 통합은 Map 에 없다. UUID 모양이 아닌 ID 는 조회하지 않는다.
    */
   async findByIds(
     integrationIds: readonly string[],

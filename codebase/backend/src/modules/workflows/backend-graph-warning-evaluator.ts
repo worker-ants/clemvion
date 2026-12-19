@@ -26,7 +26,8 @@ export interface BackendGraphWarningEvaluator {
   readonly label: string;
 
   /**
-   * 저장 · 복원 응답의 `graphWarnings` 에도 싣는가. 그래프 경고 조회에는 모든 평가기의 결과를 싣는다.
+   * 저장 · 복원 응답의 `graphWarnings` 에도 결과를 싣는가이고 {@link evaluate} 의 실패를 경고 없음으로 다루는가도 정한다.
+   * 그래프 경고 조회에는 모든 평가기의 결과를 싣는다.
    *
    * `true` 면 {@link evaluate} 의 실패를 경고 없음으로 다루고 로그만 남긴다. 저장은 이미 커밋됐으므로 실패가 응답을 깨면 안
    * 되고 조회도 같은 결과를 준다. `false` 면 조회에서 실패를 그대로 던진다.
