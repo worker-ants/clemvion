@@ -20,7 +20,8 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 
 - 절차 · 개념 · 도구 계약 id 는 템플릿 정의의 id 다. 고객 이름은 골든셋과 같은 `fixtures/principals.yaml` 을 쓴다.
 - 도구 픽스처는 `fixtures/template/cafe24.yaml` 의 Cafe24 응답이다. 값은 Cafe24 API 카탈로그의 응답 필드 이름과 형식을 따르고, 응답을 만드는 규칙은 그 파일 머리말에 있다.
-- 실제 모델 평가는 `eval:sop --live --scenarios template` 로 운영자가 직접 돌리거나 예약해서 돌린다(아래 「실제 모델 평가」). 템플릿 시나리오의 재생 기록은 없다. CI 에서는 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
+- 실제 모델 평가는 `eval:sop --live --scenarios template` 로 운영자가 직접 돌리거나 예약해서 돌린다(아래 「실제 모델 평가」). 템플릿 시나리오의 재생 기록은 없다.
+- CI 에서는 `src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 가 대본 읽기 검증과 템플릿 · 픽스처 대조를 한다. `cafe24-cs-standard-scenarios-run.spec.ts` 는 고객의 말을 바르게 읽는 가짜 모델로 대본을 모두 돌려 기대가 지금 runner 에서 나오는지 본다. 여기서 실패하는 대본은 어떤 모델로도 통과할 수 없다. 대본에 고객의 말을 더하거나 고치면 그 파일의 표(`READINGS`)도 고친다.
 
 ## 재생과 기록
 

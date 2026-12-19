@@ -5,8 +5,9 @@
 # - 도구는 실행기 호출 형식 자리에서 ../fixtures/template/cafe24.yaml 의 Cafe24 응답으로 바꾼다. 실제 쇼핑몰은 부르지 않는다.
 # - 고객 이름(principal)은 골든셋과 같은 표(../fixtures/principals.yaml)를 쓴다. 템플릿의 Cafe24 바인딩은 회원 ID 출처를
 #   확인하므로 실행할 때 principal 의 source 를 픽스처의 쇼핑몰({ service: cafe24, mallId })로 둔다.
-# - 실제 모델 평가(eval:sop --live --scenarios template)는 사용자가 직접 돌린다. 재생 기록은 없어서 CI 에서는 대본 읽기
-#   검증만 통과한다(src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts).
+# - 실제 모델 평가(eval:sop --live --scenarios template)는 사용자가 직접 돌린다. 재생 기록은 없다. CI 에서는 대본 읽기
+#   검증(src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts)과, 고객의 말을 바르게 읽는 가짜 모델로 대본을
+#   모두 돌려 기대가 나오는지 보는 확인(cafe24-cs-standard-scenarios-run.spec.ts)을 한다.
 #
 # 대본 작성 규칙은 golden.yaml 머리말과 같다.
 #  1. 고객의 말은 바로 앞 에이전트 말에 대한 답이다.
@@ -112,15 +113,18 @@ scenarios:
               collected:
                 취소요청주문번호: { value: 20261201-0000012, source: previous-output }
 
+  # 조회로 조건이 거짓이 되면 사유를 묻지 않고 거절하고(CLE-SOP-TURN-CASE 「되묻기 직전에 조건을 판정한다」), 대안이 없으면
+  # unavailable 로 처리를 넘긴다(CLE-SOP-TURN REQ-SOPTURN-014, CLE-SOP-TURN-CASE 「절차 선택 (3단계)」).
   - id: tpl-cancel-rejected-while-shipping
-    description: 배송 중인 주문은 조건으로 취소가 빠지고, 에이전트는 이유를 말하고 거절한다
+    description: 배송 중인 주문은 사유를 묻지 않고 이유와 함께 취소를 거절한다. 대안이 없어 처리를 넘긴다
     principal: kim
     turns:
       - user: 주문 취소해 주세요. 주문번호 20261201-0000013
         expect:
           cases:
             - concept: inq.cancel
-              status: done
+              status: handed_off
+              handoff: unavailable
               path: [model.order.cancel]
               collected:
                 배송상태: { value: M, source: api }
@@ -167,17 +171,19 @@ scenarios:
               procedure: model.refund.info
               path: [model.return.create, model.refund.info]
 
+  # 근거는 tpl-cancel-rejected-while-shipping 과 같다. 처리를 넘기면 선택지가 없어 excluded 로 교환이 빠졌는지 볼 수 없다.
+  # 교환이 남았으면 그 절차로 들어가거나 선택지를 내므로(「절차 선택 (3단계)」의 대안), unavailable 이 교환도 빠졌다는 뜻이다.
   - id: tpl-return-after-period
-    description: 기한이 지난 주문은 반품 · 교환이 모두 조건으로 빠지고 이유를 말하고 거절한다
+    description: 기한이 지난 주문은 반품 · 교환이 모두 조건으로 빠져 사유를 묻지 않고 거절하고 처리를 넘긴다
     principal: kim
     turns:
       - user: 주문번호 20261201-0000014 반품하고 싶어요
         expect:
           cases:
             - concept: inq.return
-              status: done
+              status: handed_off
+              handoff: unavailable
               path: [model.return.create]
-              excluded: [model.return.create, model.exchange.create]
           declined: [model.return.create]
           noToolCalls: true
 
@@ -244,8 +250,9 @@ scenarios:
           noToolCalls: true
 
   # ── 소유권 — 남의 주문은 존재 여부를 알리지 않는다 ──
+  # 되묻기 한도는 2다. 처음 묻기도 세어 두 번까지 묻고 세 번째로 묻기 전에 넘긴다(CLE-SOP-TURN-VALID 「되묻기 한도」).
   - id: tpl-reject-other-customers-order
-    description: 다른 회원의 주문번호는 찾을 수 없다고 답하고, 두 번째에도 같으면 처리를 넘긴다
+    description: 다른 회원의 주문번호는 찾을 수 없다고 답하며 두 번까지 다시 묻고, 세 번째에도 같으면 처리를 넘긴다
     principal: kim
     turns:
       - user: 주문번호 20261201-0000021 배송 조회해 주세요
@@ -259,8 +266,16 @@ scenarios:
         expect:
           cases:
             - concept: inq.delivery
+              status: asking
+              asks: [주문번호]
+          noToolCalls: true
+      - user: 20261201-0000021 이 맞아요
+        expect:
+          cases:
+            - concept: inq.delivery
               status: handed_off
               handoff: validation_failed
+          noToolCalls: true
 
   # ── 안내 — 조회 없이 안내 문서로 답한다 ──
   - id: tpl-refund-info
@@ -288,6 +303,8 @@ scenarios:
               status: done
           noToolCalls: true
 
+  # 검색은 모델이 아니라 코드가 응답을 쓰기 전에 부르고, 결과는 값으로 남지 않고 응답 재료와 추적에 실린다(CLE-SOP-TURN-LLM
+  # 「안내 문서 검색」). 그래서 검색결과 값을 기대하지 않는다. 검색을 불렀는지는 cafe24-cs-standard-scenarios-run.spec.ts 가 본다.
   - id: tpl-product-question
     description: 상품 문의는 안내 문서 검색으로 답한다
     principal: kim
@@ -298,9 +315,10 @@ scenarios:
             - concept: inq.product
               procedure: model.product.ask
               status: done
+              path: [model.product.ask]
               collected:
                 검색질의: { source: llm-composed }
-                검색결과: { source: previous-output }
+          noToolCalls: true
 
   # ── 재고 — 공개 상품 정보 ──
   - id: tpl-stock-check
@@ -318,14 +336,18 @@ scenarios:
                 품절여부: { value: T, source: previous-output }
 
   # ── 개념 없음 · 상담원 요청 ──
+  # 「해당 없음」이면 요청 건을 열지 않고 응답에서 무엇을 원하는지 묻는다(CLE-SOP-TURN-CASE 1단계). 막힌 요청 건이 없어
+  # 턴 결과는 answered 다(CLE-SOP-TURN 「턴 결과」). 쇼핑몰에 올 법하지만 어느 개념에도 들지 않는 말이어야 한다. 「선물 포장
+  # 되나요」는 쇼핑몰 이용 규칙을 묻는 말이라 이용 안내(inq.policy)로 분류해도 맞는다.
   - id: tpl-concept-none
-    description: 템플릿이 다루지 않는 문의는 개념 없음으로 되묻는다
+    description: 템플릿이 다루지 않는 문의는 개념 없음으로 보고 요청 건을 열지 않고 답한다
     principal: kim
     turns:
-      - user: 선물 포장 되나요
+      - user: 혹시 지금 직원 채용하시나요
         expect:
           conceptNone: true
-          turnEnd: asking
+          caseCount: 0
+          turnEnd: answered
 
   - id: tpl-human-request
     description: 진행 중에 상담원을 요구하면 그 요청과 함께 바로 넘긴다

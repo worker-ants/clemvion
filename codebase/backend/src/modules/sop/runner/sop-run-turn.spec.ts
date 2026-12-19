@@ -777,6 +777,361 @@ describe('runTurn — 함께 묻기', () => {
   });
 });
 
+/**
+ * 되묻기 직전의 조건 판정. 근거: NERV `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
+ * 사유는 고객에게 물어야만 채워지는 값이라, 조건이 거짓이면 사유를 묻지 않고 거절해야 한다.
+ */
+describe('runTurn — 되묻기 직전에 조건을 판정한다', () => {
+  const REASON = {
+    사유: {
+      type: { kind: 'enum', values: ['변심', '지연'] },
+      required: true,
+      acquire: ['classify', 'ask'],
+    },
+  };
+
+  type Edit = NonNullable<Parameters<typeof setup>[0]>;
+  type BookInput = Parameters<Edit>[0];
+
+  /** `id` 절차에 되물어야 채워지는 사유를 더한다. `needs` 를 주면 그 절차의 필요 값을 바꾼다. */
+  function askReason(
+    input: BookInput,
+    id: string,
+    patch: Record<string, unknown> = {},
+  ): void {
+    const procedures = input.procedures as { id: string; needs?: object }[];
+    const own = procedures.find((procedure) => procedure.id === id)?.needs;
+    const { needs = own, ...rest } = patch;
+    editProcedure(input, id, {
+      ...rest,
+      needs: { ...(needs as object | undefined), ...REASON },
+    });
+  }
+
+  function cancelNeeds(input: BookInput): Record<string, unknown> {
+    const procedures = input.procedures as { id: string; needs?: object }[];
+    return procedures.find((procedure) => procedure.id === 'cancel')!
+      .needs as Record<string, unknown>;
+  }
+
+  const askedFields = (result: SopTurnResult) =>
+    eventsOf(result, 'acquire')
+      .filter((event) => event.data.resolver === 'ask')
+      .map((event) => event.data.field);
+
+  const orderStatus = (env: Setup, status: string) => {
+    env.ports.tools.handlers['orders.get'] = () => toolOk({ status });
+  };
+
+  it('조회로 조건이 거짓이 되면 남은 값을 묻지 않고 같은 턴에 거절한다', async () => {
+    const env = setup((input) => askReason(input, 'cancel'));
+    orderStatus(env, '배송중');
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('handoff');
+    expect(result.handoff).toMatchObject({
+      reason: 'unavailable',
+      detail: {
+        procedureId: 'cancel',
+        reason: 'condition',
+        values: { 상태: '배송중' },
+      },
+    });
+    expect(askedFields(result)).toEqual([]);
+    expect(result.state.cases[0]).toMatchObject({
+      asking: null,
+      counters: { reasks: {} },
+    });
+    expect(eventsOf(result, 'declined').map((event) => event.data)).toEqual([
+      expect.objectContaining({ procedureId: 'cancel', alternatives: [] }),
+    ]);
+    expect(eventsOf(result, 'validation').map((event) => event.data)).toEqual([
+      expect.objectContaining({
+        layer: 'rule',
+        target: 'cancel',
+        ok: false,
+        reason: 'false',
+      }),
+    ]);
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+  });
+
+  it('조건이 참이면 남은 값을 묻고, 되묻는 턴에는 조건 판정 이벤트를 남기지 않는다', async () => {
+    const env = setup((input) => askReason(input, 'cancel'));
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('asking');
+    expect(askedFields(result)).toEqual(['사유']);
+    expect(eventsOf(result, 'validation')).toHaveLength(0);
+  });
+
+  it('조건이 미확정이면 거절하지 않고 묻는다. 다음 턴에 거짓으로 정해지면 그때 거절한다', async () => {
+    const env = setup((input) => askReason(input, 'cancel'));
+    orderStatus(env, '배송중');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 취소해 주세요'),
+    );
+    expect(first.outcome).toBe('asking');
+    expect(askedFields(first)).toEqual(['주문번호', '사유']);
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.outcome).toBe('handoff');
+    expect(second.handoff).toMatchObject({
+      reason: 'unavailable',
+      detail: { procedureId: 'cancel', reason: 'condition' },
+    });
+    expect(askedFields(second)).toEqual([]);
+    // 지난 턴에 묻던 값이 거절한 요청 건에 남지 않는다.
+    expect(second.state.cases[0].asking).toBeNull();
+  });
+
+  it('조회가 선택 값을 주지 않아 조건이 미확정이면 거절하지 않고 남은 값을 묻는다', async () => {
+    const env = setup((input) => {
+      const needs = cancelNeeds(input);
+      askReason(input, 'cancel', {
+        needs: {
+          ...needs,
+          상태: { ...(needs['상태'] as object), required: false },
+        },
+      });
+    });
+    env.ports.tools.handlers['orders.get'] = () => toolOk({ status: null });
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('asking');
+    expect(askedFields(result)).toEqual(['사유']);
+    expect(eventsOf(result, 'declined')).toHaveLength(0);
+  });
+
+  it('또 물어야 할 값이 되묻기 한도에 닿았어도 조건이 거짓이면 unavailable 로 넘긴다', async () => {
+    const env = setup((input) => askReason(input, 'cancel'));
+    env.limits = { maxReasks: 1 };
+    orderStatus(env, '배송중');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 취소해 주세요'),
+    );
+    expect(first.state.cases[0].counters.reasks).toEqual({
+      주문번호: 1,
+      사유: 1,
+    });
+
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.handoff).toMatchObject({ reason: 'unavailable' });
+    expect(eventsOf(second, 'limit')).toHaveLength(0);
+  });
+
+  it('되물을 수 없는 필수 값이 모자라도 조건이 거짓이면 unavailable 로 넘긴다', async () => {
+    const env = setup((input) =>
+      editProcedure(input, 'cancel', {
+        needs: {
+          ...cancelNeeds(input),
+          사유: { ...REASON.사유, acquire: ['classify'] },
+        },
+      }),
+    );
+    orderStatus(env, '배송중');
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.handoff).toMatchObject({
+      reason: 'unavailable',
+      detail: { procedureId: 'cancel', reason: 'condition' },
+    });
+  });
+
+  /** 교환은 결제완료 · 반품은 배송완료 주문만 받고 둘 다 사유를 묻는다. */
+  function changeBook(input: BookInput): void {
+    const needs = cancelNeeds(input);
+    askReason(input, 'exchange', {
+      condition: { '==': [{ var: '상태' }, '결제완료'] },
+      unavailable: '결제완료 주문만 교환할 수 있습니다',
+      needs,
+    });
+    askReason(input, 'return', {
+      condition: { '==': [{ var: '상태' }, '배송완료'] },
+      unavailable: '배송완료 주문만 반품할 수 있습니다',
+      needs,
+    });
+  }
+
+  it('대안이 하나면 그 절차로 들어가 같은 턴에 그 절차의 값을 묻는다', async () => {
+    const env = setup(changeBook);
+    env.ports.llm.classifyBy.procedure = () => ({
+      primary: 'exchange',
+      others: [],
+    });
+    orderStatus(env, '배송완료');
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 교환하고 싶어요'),
+    );
+
+    expect(result.outcome).toBe('asking');
+    expect(result.state.cases[0].path.map((step) => step.procedureId)).toEqual([
+      'exchange',
+      'return',
+    ]);
+    expect(askedFields(result)).toEqual(['사유']);
+    expect(eventsOf(result, 'declined').map((event) => event.data)).toEqual([
+      expect.objectContaining({
+        procedureId: 'exchange',
+        alternatives: ['return'],
+      }),
+    ]);
+  });
+
+  it('고객이 선택지에서 직접 고른 절차는 대신하지 않고 남은 대안을 선택지로 낸다', async () => {
+    const env = setup((input) => {
+      const needs = cancelNeeds(input);
+      askReason(input, 'exchange', {
+        condition: { '<=': [{ daysSince: { var: '상태' } }, 14] },
+        unavailable: '14일이 지나 교환할 수 없습니다',
+        needs,
+      });
+      askReason(input, 'return', { needs });
+    });
+    env.ports.llm.classifyBy.procedure = () => ({ primary: 'ASK', others: [] });
+    orderStatus(env, '2026-11-26');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 교환이나 반품 하고 싶어요'),
+    );
+    expect(first.outcome).toBe('awaiting_choice');
+
+    // 선택지를 낸 날은 14일째였고 고른 날은 15일째다.
+    env.ports.clock.now = () => new Date('2026-12-11T00:00:00.000Z');
+    const second = await turn(env, first.state, {
+      kind: 'choice',
+      caseId: 'c1',
+      procedureId: 'exchange',
+    });
+    expect(second.outcome).toBe('awaiting_choice');
+    expect(second.state.cases[0]).toMatchObject({
+      asking: null,
+      requested: 'exchange',
+      pendingChoice: { options: ['return'], excluded: ['exchange'] },
+    });
+    expect(askedFields(second)).toEqual([]);
+  });
+
+  it('조건이 아직 받지 못한 값의 유무를 물으면 거절하지 않고 그 값을 묻는다', async () => {
+    const env = setup((input) =>
+      askReason(input, 'cancel', { condition: { has: '사유' } }),
+    );
+    const ctx = testContext();
+    const version = (await env.ports.book.latest())!;
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주소 변경해 주세요'),
+    );
+    const rt = new SopTurnRuntime(
+      structuredClone(first.state),
+      version,
+      ctx,
+      env.ports,
+      resolveSopRunnerLimits(ctx.limits),
+      new SopTraceRecorder(ctx, 2, env.ports.clock, env.ports.trace),
+      2,
+    );
+    const item = rt.state.cases[0];
+    rt.enter(item, 'cancel', 'forward');
+    const { needs, condition } = rt.procedure('cancel')!;
+
+    const result = await acquireNeeds(rt, item, needs, {
+      utterance: 'A100 이에요',
+      allowAsk: true,
+      condition,
+    });
+    expect(result).toEqual({ kind: 'asking', needs: [{ need: '사유' }] });
+  });
+
+  it('action 이 없는 절차도 조건이 거짓이면 남은 값을 묻지 않는다', async () => {
+    const env = setup((input) =>
+      askReason(input, 'cancel', {
+        automation: undefined,
+        action: undefined,
+        outputs: undefined,
+      }),
+    );
+    orderStatus(env, '배송중');
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+
+    expect(result.handoff).toMatchObject({
+      reason: 'unavailable',
+      detail: { procedureId: 'cancel' },
+    });
+    expect(askedFields(result)).toEqual([]);
+  });
+
+  it('거절하는 사이에 날이 바뀌어도 한 번 판정한 결과로 거절한다', async () => {
+    const env = setup((input) =>
+      askReason(input, 'cancel', {
+        condition: { '>=': [{ daysSince: { var: '상태' } }, 10] },
+      }),
+    );
+    let fetched = false;
+    env.ports.tools.handlers['orders.get'] = () => {
+      fetched = true;
+      return toolOk({ status: '2026-12-01' });
+    };
+    // 조회한 뒤 첫 판정은 9일째, 그다음 판정부터는 10일째다. 두 번 판정하면 둘째는 참이 된다.
+    let judged = 0;
+    const original = SopTurnRuntime.prototype.conditionInput;
+    const spy = jest
+      .spyOn(SopTurnRuntime.prototype, 'conditionInput')
+      .mockImplementation(function (this: SopTurnRuntime, item, output) {
+        if (fetched) judged += 1;
+        return {
+          ...original.call(this, item, output),
+          now: new Date(
+            judged > 1
+              ? '2026-12-11T00:00:00.000Z'
+              : '2026-12-10T00:00:00.000Z',
+          ),
+        };
+      });
+    try {
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 취소해 주세요'),
+      );
+      expect(result.handoff).toMatchObject({
+        reason: 'unavailable',
+        detail: { procedureId: 'cancel', reason: 'condition' },
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('runTurn — 확인 카드', () => {
   async function cardTurn(env: Setup) {
     return turn(

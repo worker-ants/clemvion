@@ -1,15 +1,18 @@
 /**
  * 4단계 값 획득. 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마를 검증한다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「근거 확인」 「되묻기 한도」 「참조값 확인」.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「근거 확인」 「되묻기 한도」 「참조값 확인」,
+ * `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
  */
 import { isDeepStrictEqual } from 'node:util';
 import {
+  type CompiledProcedure,
   composeSourceValueName,
   PRINCIPAL_USER_ID_PARAM,
   type ProcedureBookAcquireStep,
   type ProcedureBookNeed,
   type ProcedureBookTool,
 } from '../book';
+import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
 import { toJsonValue } from './sop-runner-state';
 import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
 import type {
@@ -30,7 +33,9 @@ import {
 export type SopAcquireResult =
   | { kind: 'filled' }
   | { kind: 'asking'; needs: SopAskingNeed[] }
-  | { kind: 'missing'; need: string };
+  | { kind: 'missing'; need: string }
+  /** 물을 값이 남았지만 조건이 거짓이라 묻지 않았다. `referenced` 는 조건이 참조한 값이다. */
+  | { kind: 'condition_false'; referenced: Record<string, unknown> };
 
 export interface SopAcquireOptions {
   /** 추출 · 분류 · 목록 고르기가 읽는 고객 메시지. 없으면 그 단계는 값을 내지 못한다. */
@@ -39,6 +44,8 @@ export interface SopAcquireOptions {
   only?: readonly string[];
   /** 값을 받지 못하면 되묻는가 */
   allowAsk: boolean;
+  /** 되묻기 직전에 판정할 절차의 조건. 거짓이면 묻지 않는다. 없으면 판정하지 않는다. */
+  condition?: CompiledProcedure['condition'];
 }
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
@@ -69,7 +76,8 @@ export function isNeedFilled(
 /**
  * 필요 값을 채운다. 단계는 왼쪽부터 시도해 처음 값을 낸 단계를 쓰고, 새로 채워지는 값이 없을 때까지 반복한다.
  * 그 뒤에도 못 채운 필수 값이 있으면 그 가운데 획득 순서에 `ask` 가 있는 값을 모두 한 턴에 함께 묻는다. 순서는
- * 필요 값 순서다. 되물을 값이 하나도 없으면 `validation_failed` 로 넘긴다.
+ * 필요 값 순서다. 되물을 값이 하나도 없으면 `validation_failed` 로 넘긴다. `condition` 을 주면 묻거나 넘기기 전에
+ * 그 조건을 판정하고, 거짓이면 묻지 않고 `condition_false` 를 돌려준다.
  */
 export async function acquireNeeds(
   rt: SopTurnRuntime,
@@ -112,6 +120,11 @@ export async function acquireNeeds(
     return { kind: 'filled' };
   }
   if (!options.allowAsk) return { kind: 'missing', need: unfilled[0] };
+  const referenced = falseBeforeAsking(rt, item, options.condition, unfilled);
+  if (referenced !== null) {
+    item.asking = null;
+    return { kind: 'condition_false', referenced };
+  }
   // 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값만 묻는다. 조회 등으로만 얻는 값은 묻지 않고 건너뛴다.
   // 고객 답으로 묻는 값이 채워지면 그 값이 조회 입력이 되어 다음 턴에 채워진다.
   // 되물을 값이 하나도 없을 때만 막힌 것이다.
@@ -132,6 +145,23 @@ export async function acquireNeeds(
       return { need: name, ...(offered ? { offered } : {}) };
     }),
   );
+}
+
+/**
+ * 되묻기 직전의 조건 판정. 남은 값을 받아도 거짓이면 조건이 참조한 값을, 아니면 null 을 돌려준다. 조건이 아직 받지
+ * 못한 값을 읽으면 결과를 정하지 않는다. 그 값을 받아야 판정할 수 있다.
+ */
+function falseBeforeAsking(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  condition: SopAcquireOptions['condition'],
+  unfilled: readonly string[],
+): Record<string, unknown> | null {
+  if (condition === undefined || conditionReadsAny(condition, unfilled)) {
+    return null;
+  }
+  const result = evaluateSopCondition(condition, rt.conditionInput(item));
+  return result.verdict === 'false' ? result.referenced : null;
 }
 
 /**

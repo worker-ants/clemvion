@@ -130,6 +130,37 @@ function collectReads(
   collectReads(operands(raw), input, missing, referenced);
 }
 
+/**
+ * 조건이 `names` 가운데 하나라도 읽는가. 값을 읽는 `var` · `hasSource` 와 유무를 묻는 `has` · `missing` 을 모두 본다.
+ * 유무를 묻는 조건은 값이 없어도 거짓을 내므로, 아직 받지 못한 값을 읽는지 따로 봐야 한다.
+ */
+export function conditionReadsAny(
+  rule: unknown,
+  names: readonly string[],
+): boolean {
+  if (Array.isArray(rule)) {
+    return rule.some((item) => conditionReadsAny(item, names));
+  }
+  const operator = operatorOf(rule);
+  if (operator === null) return false;
+  const args = operands((rule as Record<string, unknown>)[operator]);
+  let read: unknown[] = [];
+  if (operator === 'missing') read = args.flat();
+  else if (
+    operator === 'var' ||
+    operator === 'has' ||
+    operator === 'hasSource'
+  ) {
+    read = [args[0]];
+  }
+  const reads = read.some((name) => {
+    if (typeof name !== 'string') return false;
+    const resolved = resolveVariable(name);
+    return resolved.kind === 'need' && names.includes(resolved.name);
+  });
+  return reads || conditionReadsAny(args, names);
+}
+
 function readVariable(name: string, input: SopConditionInput): unknown {
   const resolved = resolveVariable(name);
   if (resolved.kind === 'need') {
