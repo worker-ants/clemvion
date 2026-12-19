@@ -117,6 +117,27 @@ describe("CreateProcedureBookDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [413, "PAYLOAD_TOO_LARGE", /up to 1 MB at once/],
+    [422, "PROCEDURE_BOOK_IMPORT_TIMEOUT", /Check for repeated keys or shorten the content/],
+    [503, "SERVICE_UNAVAILABLE", /Try again in a moment/],
+  ])("YAML 로 만들 때 %i %s 면 다음에 할 일을 알려요", async (status, code, text) => {
+    createMock.mockRejectedValue(apiError(status, { error: { code } }));
+    const { onOpenChange } = await renderDialog();
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "CS 표준" } });
+    fireEvent.click(screen.getByRole("radio", { name: /YAML files/ }));
+    fireEvent.change(screen.getByTestId("yaml-file-input"), {
+      target: { files: [new File(["procedures: []\n"], "book.yaml")] },
+    });
+    await submit();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
   async function chooseTemplateStart() {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "CS 표준" } });
     await act(async () => {

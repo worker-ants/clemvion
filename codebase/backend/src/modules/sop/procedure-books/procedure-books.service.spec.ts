@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -13,6 +14,7 @@ import {
   importProcedureBookYaml,
   normalizeProcedureBookDefinition,
   PROCEDURE_BOOK_DEFINITION_INVALID,
+  PROCEDURE_BOOK_IMPORT_TIMEOUT,
   PROCEDURE_BOOK_IN_USE,
   PROCEDURE_BOOK_REVISION_CONFLICT,
 } from '../book';
@@ -22,7 +24,11 @@ import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
-import { ProcedureBookYamlImporter } from './procedure-book-yaml-importer';
+import {
+  ProcedureBookYamlImporter,
+  ProcedureBookYamlImportQueueFullError,
+  ProcedureBookYamlImportTimeoutError,
+} from './procedure-book-yaml-importer';
 import { ProcedureBooksService } from './procedure-books.service';
 
 const WS = '00000000-0000-4000-8000-000000000001';
@@ -942,6 +948,61 @@ describe('ProcedureBooksService', () => {
       expect(error).toBe(failure);
       expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
+  });
+
+  describe('가져오기 한도를 넘었을 때 (REQ-SOPBOOK-048 · 049)', () => {
+    const limits = [
+      {
+        label: '처리 시간을 넘기면 422 PROCEDURE_BOOK_IMPORT_TIMEOUT',
+        failure: new ProcedureBookYamlImportTimeoutError(10_000),
+        status: 422,
+        code: PROCEDURE_BOOK_IMPORT_TIMEOUT,
+      },
+      {
+        label: '기다리는 가져오기가 가득 차면 503 SERVICE_UNAVAILABLE',
+        failure: new ProcedureBookYamlImportQueueFullError(4),
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+      },
+    ];
+
+    function answerOf(error: unknown): { status: number; code: unknown } {
+      if (!(error instanceof HttpException)) throw error;
+      const { code } = error.getResponse() as { code: unknown };
+      return { status: error.getStatus(), code };
+    }
+
+    it.each(limits)(
+      '가져오기 — $label 로 거절하고 DB 를 건드리지 않는다',
+      async ({ failure, status, code }) => {
+        yamlImporter.import.mockRejectedValueOnce(failure);
+
+        const error = await service
+          .importYaml(BOOK, WS, USER, {
+            files: [duplicateGuideFile],
+            expectedRevision: 1,
+          })
+          .catch((err: unknown) => err);
+
+        expect(answerOf(error)).toEqual({ status, code });
+        expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
+        expect(bookRepo.findOne).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(limits)(
+      '만들기 — $label 로 거절하고 저장하지 않는다',
+      async ({ failure, status, code }) => {
+        yamlImporter.import.mockRejectedValueOnce(failure);
+
+        const error = await service
+          .create(WS, USER, { name: 'CS', files: [duplicateGuideFile] })
+          .catch((err: unknown) => err);
+
+        expect(answerOf(error)).toEqual({ status, code });
+        expect(bookRepo.save).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('restoreVersion — 옛 버전 불러오기 (REQ-SOPBOOK-005 · 026)', () => {

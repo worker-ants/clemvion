@@ -27,8 +27,8 @@ import {
   type ProcedureBookTemplate,
 } from "@/lib/api/procedure-books";
 import { DefinitionErrorList } from "./definition-error-list";
-import { readProcedureBookError } from "./procedure-book-errors";
-import { readYamlFiles, YamlFileReadError } from "./read-yaml-files";
+import { readProcedureBookError, yamlRequestErrorKey } from "./procedure-book-errors";
+import { readYamlFiles } from "./read-yaml-files";
 import { YamlFilePicker } from "./yaml-file-picker";
 
 /** 이름 상한. 서버 `CreateProcedureBookDto.name` 의 maxLength 와 같다. */
@@ -116,15 +116,13 @@ function CreateBody({
       const { code, definitionErrors: errors } = readProcedureBookError(error);
       if (code === PROCEDURE_BOOK_ERROR_CODES.definitionInvalid && errors) {
         setDefinitionErrors(errors);
-      } else if (error instanceof YamlFileReadError) {
-        setMessage(t("procedureBooks.files.readFailed"));
       } else if (code === "RESOURCE_NOT_FOUND" && startFrom === "template") {
         // 배포가 바뀌어 고른 템플릿이 사라졌다. 목록을 다시 받아 다시 고르게 한다.
         setTemplateKey(null);
         void queryClient.invalidateQueries({ queryKey: procedureBookTemplatesQueryKey() });
         setMessage(t("procedureBooks.create.templateNotFound"));
       } else {
-        setMessage(t("procedureBooks.create.failed"));
+        setMessage(t(yamlRequestErrorKey(error) ?? "procedureBooks.create.failed"));
       }
     },
   });

@@ -3,12 +3,14 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   PROCEDURE_BOOK_CHECK_FAILED,
   PROCEDURE_BOOK_DEFINITION_INVALID,
   PROCEDURE_BOOK_EMBEDDING_FAILED,
+  PROCEDURE_BOOK_IMPORT_TIMEOUT,
   PROCEDURE_BOOK_REVISION_CONFLICT,
   type ProcedureBookCheckResult,
   type ProcedureBookDefinitionErrorItem,
@@ -72,5 +74,24 @@ export function embeddingFailed(): BadGatewayException {
   return new BadGatewayException({
     code: PROCEDURE_BOOK_EMBEDDING_FAILED,
     message: 'Embedding the procedure book failed. Try again.',
+  });
+}
+
+/** 422 `PROCEDURE_BOOK_IMPORT_TIMEOUT`. YAML 처리가 시간 상한을 넘었다. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-048. */
+export function importTimeout(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: PROCEDURE_BOOK_IMPORT_TIMEOUT,
+    message: 'Processing the YAML files took too long and was stopped',
+  });
+}
+
+/**
+ * 503 `SERVICE_UNAVAILABLE`. 기다리는 가져오기가 한도만큼 있어 받지 않았다. 같은 요청을 다시 보낼 수 있다.
+ * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-049.
+ */
+export function importQueueFull(): ServiceUnavailableException {
+  return new ServiceUnavailableException({
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'Too many procedure book imports are waiting. Try again.',
   });
 }

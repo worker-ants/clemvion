@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { IsOptionalNonNull } from '../../../../common/utils/optional-non-null';
 import {
+  PROCEDURE_BOOK_IMPORT_MAX_FILES,
   ProcedureBookFileDto,
   ProcedureBookFiles,
 } from './procedure-book-file.dto';
@@ -63,6 +64,7 @@ export class CreateProcedureBookDto {
   @ApiPropertyOptional({
     type: () => [ProcedureBookFileDto],
     minItems: 1,
+    maxItems: PROCEDURE_BOOK_IMPORT_MAX_FILES,
     description:
       'YAML 파일들. 가져오기와 같은 규칙으로 읽어 초안을 채운다. templateKey 와 함께 줄 수 없다',
   })

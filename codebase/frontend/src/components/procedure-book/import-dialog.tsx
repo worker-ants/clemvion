@@ -22,8 +22,8 @@ import {
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
 import { DefinitionErrorList } from "./definition-error-list";
-import { readProcedureBookError } from "./procedure-book-errors";
-import { readYamlFiles, YamlFileReadError } from "./read-yaml-files";
+import { readProcedureBookError, yamlRequestErrorKey } from "./procedure-book-errors";
+import { readYamlFiles } from "./read-yaml-files";
 import { YamlFilePicker } from "./yaml-file-picker";
 
 interface ImportDialogProps {
@@ -93,17 +93,13 @@ function ImportDialogBody({
       onOpenChange(false);
     },
     onError: (error) => {
-      const { status, code, definitionErrors: errors } = readProcedureBookError(error);
+      const { code, definitionErrors: errors } = readProcedureBookError(error);
       if (code === PROCEDURE_BOOK_ERROR_CODES.definitionInvalid && errors) {
         setDefinitionErrors(errors);
       } else if (code === PROCEDURE_BOOK_ERROR_CODES.revisionConflict) {
         setConflict(true);
-      } else if (status === 413) {
-        setMessage(t("procedureBooks.import.tooLarge"));
-      } else if (error instanceof YamlFileReadError) {
-        setMessage(t("procedureBooks.files.readFailed"));
       } else {
-        setMessage(t("procedureBooks.import.failed"));
+        setMessage(t(yamlRequestErrorKey(error) ?? "procedureBooks.import.failed"));
       }
     },
   });
