@@ -207,11 +207,11 @@ interface ConversationInspectorProps {
    */
   onSubmitForm?: (data: Record<string, unknown>) => void;
   /**
-   * SOP 확인 카드 응답 콜백(CLE-NODE-SOP-EXEC 「표면별 표시와 응답」). 부모가 `commands.submitForm`
-   * 과 `resumeFromSopConfirmation()` 을 부른다. 미전달 시 카드 버튼을 잠근다. 카드 · 선택지는 live
-   * 대화의 `conversationConfig` 에 있을 때만 마지막 응답 아래에 보인다.
+   * SOP 확인 카드 응답 콜백(CLE-NODE-SOP-CARD 「표면별 표시와 응답」). 부모가 `commands.submitForm`
+   * 과 `resumeFromSopConfirmation()` 을 부르고 보냈으면 `true` 를 돌려준다. 미전달 시 카드 버튼을 잠근다.
+   * 카드 · 선택지는 live 대화의 `conversationConfig` 에 있을 때만 마지막 응답 아래에 보인다.
    */
-  onRespondSopCard?: (formData: Record<string, unknown>, decisionText: string) => void;
+  onRespondSopCard?: (formData: Record<string, unknown>, decisionText: string) => boolean;
 }
 
 export function ConversationInspector({

@@ -191,6 +191,35 @@ describe("useExecutionInteractionCommands", () => {
     });
   });
 
+  // 폼 제출 항목은 user · presentation 을 함께 세고, 사용자 메시지로 넣는 카드 응답은 sendMessage 처럼
+  // user 만 센다. 앞선 폼 제출 항목이 하나 있으면 두 기준의 값이 갈린다.
+  it("submitForm — optimisticUserText 항목의 turnIndex 는 사용자 메시지만 센다", () => {
+    const { result } = renderHook(() =>
+      useExecutionInteractionCommands("exec-1"),
+    );
+    act(() => {
+      result.current.submitForm({ name: "A" });
+    });
+    act(() => {
+      result.current.submitForm(
+        { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 1 },
+        { optimisticUserText: "확정" },
+      );
+    });
+    act(() => {
+      result.current.submitForm({ name: "B" });
+    });
+    expect(
+      useExecutionStore
+        .getState()
+        .conversationMessages.map((m) => [m.type, m.turnIndex]),
+    ).toEqual([
+      ["presentation", 1],
+      ["user", 1],
+      ["presentation", 3],
+    ]);
+  });
+
   it("clickButton emits execution.click_button with buttonId", () => {
     const { result } = renderHook(() =>
       useExecutionInteractionCommands("exec-1"),

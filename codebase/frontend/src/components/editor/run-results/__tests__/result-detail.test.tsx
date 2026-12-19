@@ -23,6 +23,14 @@ vi.mock("@/lib/websocket/ws-client", () => ({
   }),
 }));
 
+// 소켓이 끊기면 submit_form 은 REST 재개로 보낸다.
+const { continueExecutionMock } = vi.hoisted(() => ({
+  continueExecutionMock: vi.fn(),
+}));
+vi.mock("@/lib/api/executions", () => ({
+  executionsApi: { continueExecution: continueExecutionMock },
+}));
+
 // Mock node-definitions
 const { listAllSopTrace } = vi.hoisted(() => ({ listAllSopTrace: vi.fn() }));
 vi.mock("@/lib/api/sop-trace", () => ({
@@ -1217,14 +1225,36 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
     expect(wsEmitMock).toHaveBeenCalledTimes(calls);
     expect(textbox).toHaveValue(expected);
   });
+});
 
-  // CLE-EXEC-RUN-DRAWER 「SOP 확인 카드 응답」 — 확정 · 취소 · 수정은 `execution.submit_form` 으로 보낸다.
-  // 폼 제출이라 소켓이 끊기면 REST 재개로 보낸다. 보내지 못하는 경우는 실행 ID 가 없을 때뿐이다.
-  it.each([
-    ["실행 ID 가 있으면 submit_form 을 보내고 카드를 내린다", "exec-1", 1],
-    ["실행 ID 가 없으면 보내지 않고 카드를 그대로 둔다", null, 0],
-  ])("SOP 확인 카드 확정: %s", (_name, executionId, calls) => {
+// CLE-EXEC-RUN-DRAWER 「SOP 확인 카드 응답」 — 확정 · 취소 · 수정은 `execution.submit_form` 으로 보낸다.
+// 폼 제출이라 소켓이 끊기면 REST 재개로 보낸다. 보내지 못하는 경우는 실행 ID 가 없을 때뿐이다.
+describe("ResultDetail — SOP 확인 카드 응답", () => {
+  beforeEach(() => {
+    wsEmitMock.mockReset();
+    continueExecutionMock.mockReset();
+    continueExecutionMock.mockResolvedValue(undefined);
     Element.prototype.scrollIntoView = vi.fn() as never;
+  });
+
+  afterEach(() => {
+    wsIsConnectedMock.mockReturnValue(true);
+  });
+
+  const SOP_CARD = {
+    caseId: "case-1",
+    actionId: "act-1",
+    version: 2,
+    procedureName: "주문 취소",
+    values: [
+      { name: "orderId", label: "주문 번호", value: "O-1" },
+      { name: "reason", label: "취소 사유", value: "단순 변심", editable: true },
+    ],
+  };
+
+  function renderSopCard(
+    overrides: Partial<React.ComponentProps<typeof ResultDetail>> = {},
+  ) {
     const onSopConfirmationRespond = vi.fn();
     render(
       <ResultDetail
@@ -1236,125 +1266,99 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
           outputData: null,
         })}
         {...defaultProps}
-        executionId={executionId}
         isWaitingConversation
         conversationConfig={{
           messages: [],
           turnCount: 1,
           maxTurns: 20,
-          pendingConfirmations: [
-            {
-              caseId: "case-1",
-              actionId: "act-1",
-              version: 2,
-              procedureName: "주문 취소",
-              values: [{ name: "orderId", label: "주문 번호", value: "O-1" }],
-            },
-          ],
+          pendingConfirmations: [SOP_CARD],
         }}
         onSopConfirmationRespond={onSopConfirmationRespond}
+        {...overrides}
       />,
     );
+    return onSopConfirmationRespond;
+  }
 
-    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+  const click = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
 
-    expect(wsEmitMock).toHaveBeenCalledTimes(calls);
-    if (calls > 0) {
+  it.each([
+    {
+      name: "확정",
+      respond: () => click("확정"),
+      decided: { decision: "confirm" },
+    },
+    {
+      name: "취소",
+      respond: () => click("취소"),
+      decided: { decision: "cancel" },
+    },
+    {
+      name: "수정",
+      respond: () => {
+        click("수정");
+        fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+          target: { value: "배송 지연" },
+        });
+        click("변경 내용 보내기");
+      },
+      decided: { decision: "modify", changes: { reason: "배송 지연" } },
+    },
+  ])(
+    "$name: decision 을 실어 submit_form 을 보내고 카드를 내리는 콜백을 부른다",
+    ({ respond, decided }) => {
+      const onSopConfirmationRespond = renderSopCard();
+
+      respond();
+
+      expect(wsEmitMock).toHaveBeenCalledTimes(1);
       expect(wsEmitMock).toHaveBeenCalledWith("execution.submit_form", {
         executionId: "exec-1",
         formData: {
-          decision: "confirm",
           caseId: "case-1",
           actionId: "act-1",
           version: 2,
+          ...decided,
         },
       });
-    }
-    expect(onSopConfirmationRespond).toHaveBeenCalledTimes(calls);
-  });
+      expect(onSopConfirmationRespond).toHaveBeenCalledTimes(1);
+      // 보냈다고 카드에 알려 수정 칸이 닫힌다. 이 테스트의 부모는 카드를 내리지 않으므로 카드는 남아 있다.
+      expect(screen.getByRole("button", { name: "확정" })).toBeInTheDocument();
+    },
+  );
 
-  it.each([
-    ["취소", "cancel"],
-    ["수정", "modify"],
-  ] as const)("SOP 확인 카드 %s 도 decision 을 실어 submit_form 으로 보낸다", (_label, decision) => {
-    Element.prototype.scrollIntoView = vi.fn() as never;
-    const onSopConfirmationRespond = vi.fn();
-    render(
-      <ResultDetail
-        result={makeResult({
-          nodeId: "sop-node",
-          nodeType: "sop_agent",
-          nodeCategory: "ai",
-          status: "waiting_for_input",
-          outputData: null,
-        })}
-        {...defaultProps}
-        executionId="exec-1"
-        isWaitingConversation
-        conversationConfig={{
-          messages: [],
-          pendingConfirmations: [
-            {
-              caseId: "case-1",
-              actionId: "act-1",
-              version: 2,
-              values: [{ name: "reason", label: "취소 사유", value: "단순 변심", editable: true }],
-            },
-          ],
-        }}
-        onSopConfirmationRespond={onSopConfirmationRespond}
-      />,
-    );
+  it("소켓이 끊겨 있으면 REST 재개로 보내고 카드를 내리는 콜백을 부른다", () => {
+    wsIsConnectedMock.mockReturnValue(false);
+    const onSopConfirmationRespond = renderSopCard();
 
-    if (decision === "cancel") {
-      fireEvent.click(screen.getByRole("button", { name: "취소" }));
-    } else {
-      fireEvent.click(screen.getByRole("button", { name: "수정" }));
-      fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
-        target: { value: "배송 지연" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
-    }
+    click("확정");
 
-    expect(wsEmitMock).toHaveBeenCalledWith("execution.submit_form", {
-      executionId: "exec-1",
-      formData: {
-        decision,
-        caseId: "case-1",
-        actionId: "act-1",
-        version: 2,
-        ...(decision === "modify" ? { changes: { reason: "배송 지연" } } : {}),
-      },
+    expect(wsEmitMock).not.toHaveBeenCalled();
+    expect(continueExecutionMock).toHaveBeenCalledTimes(1);
+    expect(continueExecutionMock).toHaveBeenCalledWith("exec-1", {
+      caseId: "case-1",
+      actionId: "act-1",
+      version: 2,
+      decision: "confirm",
     });
     expect(onSopConfirmationRespond).toHaveBeenCalledTimes(1);
   });
 
+  it("실행 ID 가 없으면 카드 버튼을 잠가 눌러도 보내지 않고 카드를 그대로 둔다", () => {
+    const onSopConfirmationRespond = renderSopCard({ executionId: null });
+
+    for (const name of ["확정", "취소", "수정"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    click("확정");
+
+    expect(wsEmitMock).not.toHaveBeenCalled();
+    expect(onSopConfirmationRespond).not.toHaveBeenCalled();
+  });
+
   it("onSopConfirmationRespond 를 넘기지 않으면 카드 버튼을 잠근다", () => {
-    Element.prototype.scrollIntoView = vi.fn() as never;
-    render(
-      <ResultDetail
-        result={makeResult({
-          nodeId: "sop-node",
-          nodeType: "sop_agent",
-          nodeCategory: "ai",
-          status: "waiting_for_input",
-          outputData: null,
-        })}
-        {...defaultProps}
-        isWaitingConversation
-        conversationConfig={{
-          messages: [],
-          pendingConfirmations: [
-            {
-              caseId: "case-1",
-              actionId: "act-1",
-              version: 1,
-              values: [],
-            },
-          ],
-        }}
-      />,
-    );
+    renderSopCard({ onSopConfirmationRespond: undefined });
 
     expect(screen.getByRole("button", { name: "확정" })).toBeDisabled();
   });

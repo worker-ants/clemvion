@@ -928,7 +928,8 @@ interface ResultDetailProps {
   onAiRenderFormSubmit?: () => void;
   /**
    * SOP 확인 카드 응답 resume — `resumeFromSopConfirmation` 매핑. 카드만 내리고 나머지 대화 대기
-   * 맥락은 보존한다(CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f)). 미전달 시 카드 버튼을 잠근다.
+   * 맥락은 보존한다(CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f)). 미전달이거나 `executionId` 가
+   * 없으면 카드 버튼을 잠근다.
    */
   onSopConfirmationRespond?: () => void;
   /**
@@ -1004,15 +1005,16 @@ export function ResultDetail({
     [executionId, commands, onAiRenderFormSubmit],
   );
 
-  // SOP 확인 카드 응답(CLE-NODE-SOP-EXEC 「응답」). `submit_form` 으로 보내고 화면에는 서버가 대화 기록에
-  // 남기는 버튼 문구를 사용자 메시지로 넣는다. 보낸 뒤 카드만 내린다.
+  // SOP 확인 카드 응답(CLE-NODE-SOP-CARD 「표면별 표시와 응답」). `submit_form` 으로 보내고 화면에는 서버가
+  // 대화 기록에 남기는 버튼 문구를 사용자 메시지로 넣는다. 보낸 뒤 카드만 내린다.
+  // 실행 ID 가 없으면 보낼 곳이 없으므로 콜백을 넘기지 않아 카드 버튼을 잠근다.
   const handleSopCardRespond = useMemo(
     () =>
-      onSopConfirmationRespond
+      executionId && onSopConfirmationRespond
         ? (formData: Record<string, unknown>, decisionText: string) => {
-            if (!executionId) return;
-            if (!commands.submitForm(formData, { optimisticUserText: decisionText })) return;
-            onSopConfirmationRespond();
+            const sent = commands.submitForm(formData, { optimisticUserText: decisionText });
+            if (sent) onSopConfirmationRespond();
+            return sent;
           }
         : undefined,
     [executionId, commands, onSopConfirmationRespond],
