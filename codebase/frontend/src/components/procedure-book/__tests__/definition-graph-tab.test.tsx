@@ -101,7 +101,20 @@ vi.mock("@xyflow/react", () => ({
   useStore: (selector: (state: { transform: number[] }) => unknown) => selector({ transform: [0, 0, 1] }),
 }));
 
+// 툴바는 실제 것을 그린다. 메뉴가 막아 화면에서 누르기 어려운 호출을 확인하려고 받은 값만 남긴다.
+let toolbarProps: DefinitionGraphToolbarProps | null = null;
+vi.mock("../definition-graph-toolbar", async (importActual) => {
+  const { DefinitionGraphToolbar } = await importActual<typeof import("../definition-graph-toolbar")>();
+  return {
+    DefinitionGraphToolbar: (props: DefinitionGraphToolbarProps) => {
+      toolbarProps = props;
+      return <DefinitionGraphToolbar {...props} />;
+    },
+  };
+});
+
 import { DefinitionGraphTab } from "../definition-graph-tab";
+import type { DefinitionGraphToolbarProps } from "../definition-graph-toolbar";
 import { useDefinitionEditor } from "../use-definition-editor";
 
 const definition: ProcedureBookDefinition = {
@@ -128,6 +141,7 @@ const definition: ProcedureBookDefinition = {
 const book = makeBook({ draft: { revision: 7, definition } });
 const onSaved = vi.fn();
 let current: ProcedureBookDefinition = definition;
+let editorActions: ReturnType<typeof useDefinitionEditor>["actions"] | null = null;
 
 function Harness({
   editable = true,
@@ -147,7 +161,8 @@ function Harness({
   const shown = editor.definition ?? initial;
   useEffect(() => {
     current = shown;
-  }, [shown]);
+    editorActions = editor.actions;
+  }, [shown, editor.actions]);
   return (
     <DefinitionGraphTab
       definition={shown}
@@ -171,6 +186,11 @@ function clickNode(key: string) {
   fireEvent.click(node(key));
 }
 
+/** 그래프에서 키를 누른다. 기본 동작을 막았으면 `false` 다. */
+function pressOnGraph(key: string): boolean {
+  return fireEvent.keyDown(screen.getByRole("region", { name: "절차 그래프" }), { key });
+}
+
 function panel(): HTMLElement {
   return screen.getByTestId("graph-panel");
 }
@@ -188,6 +208,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("그래프 탭 — 그리기(REQ-SOPBOOK-041)", () => {
@@ -289,6 +310,24 @@ describe("그래프 탭 — 고르기와 옆 패널 · 중심 보기(REQ-SOPBOOK
     fireEvent.change(view, { target: { value: "all" } });
     expect(flowProps!.nodes.length).toBeGreaterThan(1);
   });
+
+  it("보기나 단계를 바꾸고 「다시 배치」를 누르면 화면에 맞춘다", () => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+      run(0);
+      return 0;
+    });
+    renderTab();
+    clickNode("procedure:1");
+    flow.fitView.mockClear();
+    fireEvent.change(screen.getByRole("combobox", { name: "보기" }), { target: { value: "center" } });
+    expect(flow.fitView).toHaveBeenCalledTimes(1);
+    const shown = flowProps!.nodes.length;
+    fireEvent.change(screen.getByRole("combobox", { name: "단계 수" }), { target: { value: "2" } });
+    expect(flow.fitView).toHaveBeenCalledTimes(2);
+    expect(flowProps!.nodes.length).toBeGreaterThan(shown);
+    fireEvent.click(screen.getByRole("button", { name: "다시 배치" }));
+    expect(flow.fitView).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)", () => {
@@ -351,8 +390,15 @@ describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)",
   it("Delete 키로 고른 간선을 지운다", () => {
     renderTab();
     fireEvent.click(screen.getByTestId("edge-extends:2"));
-    fireEvent.keyDown(screen.getByRole("region", { name: "절차 그래프" }), { key: "Delete" });
+    expect(pressOnGraph("Delete")).toBe(false);
     expect(procedures()[2].extends).toBeUndefined();
+  });
+
+  it("물려받은 간선을 고르고 누른 Delete · Backspace 의 기본 동작은 막지 않는다", () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId("edge-inherited:2:0"));
+    expect(pressOnGraph("Delete")).toBe(true);
+    expect(pressOnGraph("Backspace")).toBe(true);
   });
 
   it("물려받은 간선은 지울 수 없고 목록을 적은 조상을 안내한다", () => {
@@ -376,6 +422,17 @@ describe("그래프 탭 — 잇기 · 지우기(REQ-SOPBOOK-044 · 045 · 046)",
     expect(procedures().map((p) => p.id)).toEqual(["start", "refund", "exchange"]);
     // 남은 extends: base 는 없는 항목으로 그린다.
     expect(node("missing:base")).toBeTruthy();
+  });
+
+  it("Delete 키로 없는 항목이나 물려받은 간선은 지우지 못한다", () => {
+    renderTab();
+    clickNode("missing:lost");
+    fireEvent.keyDown(screen.getByTestId("flow"), { key: "Delete" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId("edge-inherited:2:0"));
+    fireEvent.keyDown(screen.getByTestId("flow"), { key: "Delete" });
+    expect(current).toBe(definition);
+    expect(screen.getByTestId("edge-inherited:2:0").dataset.selected).toBe("true");
   });
 
   it("옆 패널의 입력 칸에서 누른 Delete 는 노드를 지우지 않는다", () => {
@@ -407,6 +464,20 @@ describe("그래프 탭 — 노드 더하기(REQ-SOPBOOK-046)", () => {
     const item = await screen.findByRole("menuitem", { name: /인스턴스/ });
     expect(item.getAttribute("aria-disabled")).toBe("true");
   });
+
+  it("인스턴스를 더하지 못했으면 나중에 폼에서 더한 인스턴스를 고르지 않는다", () => {
+    renderTab({ initial: { formatVersion: 1, procedures: [{ id: "only" }] } });
+    act(() => toolbarProps!.onAdd!("instance"));
+    expect(flowProps!.nodes.map((n) => n.id)).toEqual(["procedure:0"]);
+    act(() =>
+      editorActions!.update((now) => ({
+        ...now,
+        ontology: { classes: [{ id: "order" }], instances: [{ id: "vip", classId: "order" }] },
+      })),
+    );
+    expect(flowProps!.nodes.map((n) => n.id)).toContain("instance:0");
+    expect(flowProps!.nodes.filter((n) => n.selected)).toEqual([]);
+  });
 });
 
 describe("그래프 탭 — 읽기 전용(뷰어 · 옛 버전)", () => {
@@ -419,8 +490,10 @@ describe("그래프 탭 — 읽기 전용(뷰어 · 옛 버전)", () => {
     expect(within(side).getByText(/읽기 전용/)).toBeTruthy();
     expect(within(side).queryByRole("button", { name: "노드 지우기" })).toBeNull();
     expect(within(side).queryAllByRole("textbox")).toHaveLength(0);
-    fireEvent.keyDown(screen.getByRole("region", { name: "절차 그래프" }), { key: "Delete" });
+    expect(pressOnGraph("Delete")).toBe(true);
     expect(screen.queryByText("노드를 지울까요?")).toBeNull();
+    fireEvent.click(screen.getByTestId("edge-extends:2"));
+    expect(pressOnGraph("Backspace")).toBe(true);
     act(() => flowProps!.onConnectEnd!({ clientX: 1, clientY: 1 }, { fromNode: { id: "procedure:3" }, toNode: { id: "procedure:0" } }));
     expect(screen.queryByTestId("graph-connect-menu")).toBeNull();
   });

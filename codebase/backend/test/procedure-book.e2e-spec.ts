@@ -13,6 +13,7 @@ import {
   assertMatchesContract,
   contractForDto,
 } from '../src/shared/testing/response-contract';
+import { PROCEDURE_BOOK_MAX_BODY_BYTES } from '../src/bootstrap/procedure-book-body-parser';
 import {
   ProcedureBookDetailDto,
   ProcedureBookSaveResultDto,
@@ -167,11 +168,13 @@ describe('Procedure books (e2e)', () => {
     }));
 
   /**
-   * `slowYaml` 의 키 수. 요청 JSON 이 990,097바이트라 본문 한도(1,048,576바이트) 안이다.
+   * `slowYaml` 의 키 수. 키를 늘리면 요청 본문 한도에 먼저 걸리므로 테스트 U 가 요청 크기를 한도와 견준다.
    * 2026-12-19 에 개발 장비에서 `importProcedureBookYaml` 을 직접 불러 재니 키 2만 개가 1.8초, 4만 개가 6.6초,
    * 11만 개가 63.2초였다. 처리 시간 상한(10초)의 여섯 배쯤이라 장비가 몇 배 빨라도 상한을 넘긴다.
    */
   const SLOW_KEY_COUNT = 110_000;
+  /** 키 하나가 요청 JSON 에서 차지하는 바이트 수(` k0000:` 일곱 글자와 `\n` 두 글자). */
+  const SLOW_KEY_JSON_BYTES = 9;
 
   /**
    * 요청 본문 한도 안에서 처리 시간 상한을 넘기는 YAML. 같은 키가 되풀이된 맵은 파서가 키를 하나씩 비교해서 키 수의
@@ -1317,13 +1320,23 @@ describe('Procedure books (e2e)', () => {
   });
 
   it('U. 가져오기 한도 — 처리가 10초를 넘으면 422, 4건이 기다리면 더 받지 않고 503, 기다리던 가져오기는 이어서 끝난다 (REQ-SOPBOOK-048 · 049)', async () => {
+    const importBody = (content: string) => ({
+      files: [{ name: 'book.yaml', content }],
+      expectedRevision: 1,
+    });
     const importInto = async (
       id: string,
       content: string,
     ): Promise<request.Response> =>
-      as(editor)
-        .post(`${PREFIX}/${id}/import`)
-        .send({ files: [{ name: 'book.yaml', content }], expectedRevision: 1 });
+      as(editor).post(`${PREFIX}/${id}/import`).send(importBody(content));
+
+    // 본문 한도를 넘으면 413 이라 시간 상한까지 가지 못한다.
+    const slowContent = slowYaml();
+    const spareBytes =
+      PROCEDURE_BOOK_MAX_BODY_BYTES -
+      Buffer.byteLength(JSON.stringify(importBody(slowContent)));
+    expect(spareBytes).toBeGreaterThanOrEqual(0);
+    const spareKeys = Math.floor(spareBytes / SLOW_KEY_JSON_BYTES);
 
     const slowBook = await createBook();
     const before = await readBookRow(slowBook);
@@ -1331,7 +1344,7 @@ describe('Procedure books (e2e)', () => {
     for (let i = 0; i < 5; i += 1) books.push(await createBook());
 
     let slowDone = false;
-    const slow = importInto(slowBook, slowYaml()).then((res) => {
+    const slow = importInto(slowBook, slowContent).then((res) => {
       slowDone = true;
       return res;
     });
@@ -1352,7 +1365,7 @@ describe('Procedure books (e2e)', () => {
     if (firstWaiting === null) {
       throw new Error(
         `느린 가져오기가 먼저 끝나 대기열을 확인하지 못했다(응답: ${answerOf(await slow)}). ` +
-          '장비가 빨라 10초 안에 끝났으면 SLOW_KEY_COUNT 를 늘린다.',
+          `장비가 빨라 10초 안에 끝났으면 SLOW_KEY_COUNT 를 늘린다. 본문 한도까지 ${spareKeys}개를 더 넣을 수 있다.`,
       );
     }
 
@@ -1372,7 +1385,7 @@ describe('Procedure books (e2e)', () => {
     const refused = rest.find((item) => item.answer.startsWith('503'));
     expect(refused?.beforeSlow).toBe(true);
 
-    // 400 PROCEDURE_BOOK_DEFINITION_INVALID 가 오면 10초 안에 다 읽은 것이다. SLOW_KEY_COUNT 를 늘린다.
+    // 400 PROCEDURE_BOOK_DEFINITION_INVALID 가 오면 10초 안에 다 읽은 것이다. SLOW_KEY_COUNT 를 본문 한도 안에서 늘린다.
     expect(answerOf(await slow)).toBe('422 PROCEDURE_BOOK_IMPORT_TIMEOUT');
     expect(await readBookRow(slowBook)).toEqual(before);
     expect([200, 409]).toContain((await firstWaiting).status);

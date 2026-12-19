@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "6d91eb0edf9ddfacbade40b9ae00f95f971eda6a1ed563479b490d29b1316048"
+content_hash: "e0ecf3c2c9c6dcae4df2f1d5439f74edc2713240894105dc2c6b94a104f9e567"
 read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+task: "CLE-T-YWFFDE"
 source_paths: []
-mirror_sha256: "e11fbb207439b5483f0781ca98ba57496bda81ca99eaa089ab210587e3d38488"
-etag: "sha256-b82ab93f30cd9b3513dca1692afffdfc89cd0df6cda12de96fcd64d508129558"
+mirror_sha256: "e5fcc47e14dcb0afa9cb2f3ef15a032acfc943a4dd7cafb26fd7adc4789c2303"
+etag: "sha256-e254376c91ebdd93b5d6a6df0efce8b0b54b0a19e359dd21e8f35078cebecbc7"
 ---
 ## 개요
 
@@ -72,7 +72,7 @@ etag: "sha256-b82ab93f30cd9b3513dca1692afffdfc89cd0df6cda12de96fcd64d508129558"
 | 검색 인용 메타 | `meta.ragSources`, `meta.ragDiagnostics` | AI 노드 출력에 남는 인용 청크 목록과 검색 진단. | 없음 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
 | 입력 유형 | `inputType`: query, document | 비대칭 임베딩 모델에서 검색문과 문서를 다르게 인코딩하는 힌트. | passage(이 값 이름으로) | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
 | RAG 품질 평가 | RAG evaluation | 골든셋으로 검색 지표를 재는 오프라인 평가. | 없음 | [RAG 품질 평가](CLE-KB/CLE-KB-EVAL.md) |
-| 골든셋 | golden set, `GoldenSet` | 질의와 정답 청크를 묶은 평가 데이터. 검수 전은 silver, 검수 후는 gold 다. | 없음 | [RAG 품질 평가](CLE-KB/CLE-KB-EVAL.md) |
+| 골든셋 | golden set, `GoldenSet` | 질의와 정답 청크를 묶은 평가 데이터. 검수 전은 silver, 검수 후는 gold 다. SOP 골든셋과 다르다. | 없음 | [RAG 품질 평가](CLE-KB/CLE-KB-EVAL.md) |
 | 평가 하네스 | evaluation harness | 골든셋 생성과 지표 계산을 하는 CLI 묶음. | 하베스 | [RAG 품질 평가](CLE-KB/CLE-KB-EVAL.md) |
 | 에이전트 메모리 | Agent Memory, `AgentMemory` | AI 노드가 실행을 넘어 사실·선호를 기억하는 영속 메모리. 메모리 전략이 `persistent` 일 때만 쓴다. AI 에이전트와 정보 추출기가 함께 쓴다. | Agent Memory(본문), 장기 메모리, 영속 메모리, persistent 메모리, 세션 간 메모리 | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
 | 메모리 범위 키 | `scope_key`, `memoryKey` | 메모리가 쌓이는 네임스페이스. 노드 설정 `memoryKey` 의 평가값을 정리한 값이고 없으면 실행 ID 를 쓴다. 화면 라벨은 "scope" 다. | 스코프 키, scope(단독) | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
@@ -82,6 +82,23 @@ etag: "sha256-b82ab93f30cd9b3513dca1692afffdfc89cd0df6cda12de96fcd64d508129558"
 | 추출 기준점 | `lastExtractionTurnSeq` | 직전 추출이 다룬 마지막 대화 기록 항목 번호. | watermark | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
 | 메모리 주입 경계 | data-fence | 회수한 메모리를 지시가 아닌 데이터로 감싸는 표시. | 없음 | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
 | 메모리 정리 | memory eviction | 만료된 행을 지우고 범위마다 정한 건수의 최신 행만 남기는 정리. 기준은 만든 시각이다. | LRU, FIFO/LRU | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
+| SOP 에이전트 | SOP agent | 정해 둔 절차대로 고객과 대화하고 업무를 처리하는 에이전트. 워크플로우에서는 SOP 에이전트 노드(`sop_agent`)로 쓴다. AI 에이전트와 다르다. | 없음 | [SOP 에이전트](CLE-SOP/CLE-SOP.md) |
+| 절차집 | ProcedureBook, `procedure_book` | 절차와 그 절차가 쓰는 개념 · 도구 계약 · 바인딩 · 안내 문서를 한 묶음으로 정의하고 승인하는 워크스페이스 자원. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 절차 | procedure, `procedure` | 고객 요청 하나를 처리하는 절차집의 단위. 필요 값 · action · 다음 절차를 적고 절차끼리 이어져 그래프가 된다. | 모델(이 뜻으로) | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 개념 | concept, `concept` | 고객 발화를 분류하는 후보. 시스템이 「해당 없음」(`NONE`)을 늘 더한다. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 그래프 노드 | graph node | 절차집 「그래프」 탭이 그리는 클래스 · 인스턴스 · 절차 하나. 워크플로우 캔버스의 「노드」 와 다르다. 이 탭을 다루는 문서와 화면 문구는 「노드」 로 줄여 쓸 수 있다. | 없음 | [절차집 화면과 API — 절차 그래프](CLE-SOP/CLE-SOP-BOOK-UI-GRAPH.md) |
+| 간선 | edge, 화면 문구 `Edge` · `Delete edge` | 절차집 「그래프」 탭에서 그래프 노드 둘을 잇는 선. 절차의 `next` · `extends` 나 클래스의 `parent` 같은 정의의 필드 값 하나에 해당한다. 영문 화면 문구는 워크플로우의 「연결선」 과 같은 Edge 지만 다른 말이다. | 연결선(이 뜻으로), 엣지 | [절차집 화면과 API — 절차 그래프](CLE-SOP/CLE-SOP-BOOK-UI-GRAPH.md) |
+| 관계 간선 | `ontology.edges`, 화면 문구 `Relation edge` | 개념 체계의 관계 하나로 두 항목을 잇는 `ontology.edges` 항목과 그것을 그린 간선. Graph RAG 의 Relation 과 다르다. 정의 형식 · 승인 검증 문서와 「개념 체계」 폼은 「간선」 으로 줄여 쓴다. | 없음 | [절차집 — 정의 형식](CLE-SOP/CLE-SOP-BOOK-SCHEMA.md) |
+| 도구 계약 | tool contract | 절차가 부르는 도구의 입력 · 출력 규격, 접근 권한, 부수효과 종류를 정한 것. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 바인딩 | binding, `binding` | 도구 계약을 Cafe24 · MakeShop operation 이나 HTTP 요청에 잇는 구현. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 승인 검증 | approval check | 절차집을 승인하기 전에 도는 검사. 찾은 문제를 「오류」 · 「경고」 등급으로 나눈다(등급 이름은 화면 표기). | 없음 | [승인 검증](CLE-SOP/CLE-SOP-BOOK-CHECK.md) |
+| 승인 버전 | approved version, `vN` | 승인 검증을 통과해 저장한 절차집의 불변 정의. 워크플로우 버전과 따로 움직인다. | 스냅샷(이 뜻으로) | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 요청 건 | case, `case` | SOP 에이전트에서 고객이 요청한 일 하나. 한 메시지에 요청이 여럿이면 요청 건도 여럿이다. 대화 스레드와 다르다. | 스레드(이 뜻으로), thread(본문) | [SOP 턴 처리](CLE-SOP/CLE-SOP-TURN.md) |
+| 확인 카드 | confirmation card, `sop_confirmation` | 상태를 바꾸는 action 을 실행하기 전에 고객에게 보여 주고 확정이나 취소를 받는 대기 화면. | 없음 | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
+| 처리 넘김 | handoff, `handoff` | 절차로 끝낼 수 없는 일을 사유 코드와 함께 SOP 에이전트 노드의 `handoff` 포트로 내보내는 것. 사유 코드와 화면 표기는 [SOP 에이전트 노드 「처리 넘김 출력」](CLE-NODE-AI/CLE-NODE-SOP.md#처리-넘김-출력) 에 있다. | escalation(본문) | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
+| SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
+| 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
+| SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 
 ## Rationale
 
@@ -95,3 +112,29 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 
 - 「모델 종류」 · 「재처리 잠금」 · 「임베딩 상태」 · 「검색 모드」 · 「리랭킹」 · 「메모리 종류」: 값 목록을 지우고 색인 「상태값과 enum 표기」 를 가리킨다. 값의 정본은 색인이다. 「모델 설정」 의 종류 열거도 「모델 종류」 행을 가리킨다.
 - 「처리 중 문서 회수」 · 「유사도 임계값」 · 「메모리 정리」: 정의에서 기준 문서의 수치(시간 · 기본값 · 건수)를 뺐다(색인 표기 원칙 14).
+
+### SOP 에이전트 용어를 더했다
+
+결정일: 2026-12-03
+
+[SOP 에이전트](CLE-SOP/CLE-SOP.md) 영역이 새로 쓰는 말을 올렸다. 정의는 기준 문서 칸의 문서에서 한 줄로 가져왔다. SOP 에이전트 노드는 AI 노드라 이 문서에 둔다. 고객 식별은 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md), 연동 operation 실행 층은 [용어 사전 — 통합](CLE-GLOSSARY-INT.md) 에 있다.
+
+- 「요청 건」: SOP 에이전트의 원형 프로토타입은 이 단위를 thread 로 불렀다. 대화 스레드와 글자가 겹쳐 「스레드」 를 이 뜻으로 쓰지 않는다.
+- 「절차」: 원형 프로토타입은 이 단위를 model 로 불렀다. 이 제품의 「모델」 은 모델 설정 쪽 뜻이라 쓰지 않는 표기에 올렸다.
+- 「골든셋」 · 「SOP 골든셋」: 지식 저장소 평가의 골든셋은 질의와 정답 청크 묶음이고 SOP 골든셋은 여러 턴 대본이다. 먼저 있던 지식 저장소 쪽이 단독 「골든셋」 을 쓴다. 두 행에 서로 다르다고 적었다.
+- 「SOP 도구 실행기」: 영역 문서가 「실행기」 로 줄여 쓰므로 「채널 프로바이더」 행처럼 줄여 쓰는 조건을 정의 칸에 적었다.
+- 「승인 검증」: 본문은 「에러」 로 쓰지만 승인 검증 결과의 「오류」 · 「경고」 는 화면에 보이는 등급 이름이라 그대로 인용한다(표기 원칙 8 의 화면 문구 예외, 2026-12-04 결정).
+- 함께 고친 문서: [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 「골든셋」 · 「스레드」 · 「모델」 행을 더했다. 근거는 위 세 항목이다. 색인에는 약어 SOP 와 대기 표면 `sop_confirmation` 을 더했다.
+- 「처리 넘김」 사유 값과 화면 표기는 색인 「상태값과 enum 표기」 에 올리지 않고 [SOP 에이전트 노드](CLE-NODE-AI/CLE-NODE-SOP.md) 를 가리킨다. 색인 본문이 문서 크기 한도에 닿아 있다. 종료 사유처럼 색인에 없는 다른 AI 노드 enum 과 같은 방식이다.
+- 기각: 용어 사전 하위 문서를 SOP 전용으로 새로 두는 안. 색인 「문서」 목록이 늘고 AI 노드 용어가 두 문서로 갈린다.
+
+### 절차집 그래프 용어를 더했다
+
+결정일: 2026-12-19
+
+[절차집 화면과 API — 절차 그래프](CLE-SOP/CLE-SOP-BOOK-UI-GRAPH.md) 「용어」 절에만 있던 「그래프 노드」 · 「간선」 · 「관계 간선」 을 올렸다. [사용자 가이드](CLE-UI/CLE-UI-GUIDE.md) 용어집에는 「간선」 이 먼저 올라 있었다.
+
+- 「간선」: 워크플로우의 「연결선」 과 영문이 같아 정의에 서로 다르다고 적었다. 연결선은 포트 둘을 잇는 실행 경로이고 간선은 절차집 정의의 값 하나다. 「엣지」 는 [용어 사전 — 워크플로우 작성](CLE-GLOSSARY-WF.md) 의 「연결선」 행처럼 쓰지 않는다.
+- 「그래프 노드」 · 「관계 간선」: 절차집 문서와 화면 문구가 이미 「노드」 · 「간선」 으로 줄여 쓴다. 「SOP 도구 실행기」 행처럼 줄여 쓰는 범위를 정의 칸에 적었다.
+- 기각: 「연결선」 을 절차집 그래프에도 쓰는 안. 이미 쓰는 화면 문구와 매뉴얼을 바꿔야 하고 워크플로우 캔버스의 선과 구분되지 않는다.
+- 기각: [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 「노드」 행을 더하는 안. 그 표의 단독 사용 금지는 표에 있는 단어에만 걸리고 「노드」 는 그 표에 없다. 단독 「노드」 는 워크플로우 캔버스의 노드이고, 절차집 그래프 문서와 화면 안에서 줄여 쓰는 조건은 「SOP 도구 실행기」 의 「실행기」 처럼 정의 칸에 적는다.
