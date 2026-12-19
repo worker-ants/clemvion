@@ -24,75 +24,30 @@ import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { executionInputOf } from './helpers/execution-polling';
+import {
+  createWebChatTrigger,
+  createWebhookTrigger,
+  deleteTriggers,
+  IDENTITY_USER_ID,
+  postWebhook,
+  rotateIdentitySecret,
+  signedIdentity,
+  startByWebhook,
+  type IdentityMode,
+} from './helpers/webchat-identity';
+import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
-const WEBCHAT_ON = { enabled: true, tokenStrategy: 'per_execution' };
-const USER_ID = 'member.01';
-
-type Mode = 'off' | 'optional' | 'required';
-
-interface WebChat {
-  triggerId: string;
-  path: string;
-  secret: string;
-}
 
 describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
   let db: Client;
-  let ownerToken: string;
+  let api: WorkspaceApi;
   let ownerId: string;
   let workspaceId: string;
   let workflowId: string;
   const createdTriggerIds: string[] = [];
   const createdIntegrationIds: string[] = [];
-
-  function api() {
-    return {
-      post: (path: string, body: object = {}) =>
-        request(BASE_URL)
-          .post(path)
-          .set('Authorization', `Bearer ${ownerToken}`)
-          .set('X-Workspace-Id', workspaceId)
-          .send(body),
-      patch: (path: string, body: object) =>
-        request(BASE_URL)
-          .patch(path)
-          .set('Authorization', `Bearer ${ownerToken}`)
-          .set('X-Workspace-Id', workspaceId)
-          .send(body),
-    };
-  }
-
-  /** 요청마다 다른 문서용 IP(RFC 5737 TEST-NET-3)로 공개 웹훅 시작 한도를 피한다. */
-  function randomClientIp(): string {
-    const b = crypto.randomBytes(2);
-    return `203.0.${b[0]}.${b[1]}`;
-  }
-
-  function start(path: string, body: object) {
-    return request(BASE_URL)
-      .post(`/api/hooks/${path}`)
-      .set('X-Forwarded-For', randomClientIp())
-      .send(body);
-  }
-
-  function sign(secret: string, userId: string, issuedAt: number): string {
-    return crypto
-      .createHmac('sha256', secret)
-      .update(`v1.${userId}.${issuedAt}`, 'utf8')
-      .digest('hex');
-  }
-
-  function signedIdentity(
-    secret: string,
-    issuedAt = Math.floor(Date.now() / 1000),
-  ): Record<string, unknown> {
-    return {
-      userId: USER_ID,
-      issuedAt,
-      signature: sign(secret, USER_ID, issuedAt),
-    };
-  }
 
   async function insertIntegration(
     scope: 'personal' | 'organization',
@@ -110,72 +65,27 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
     return { id: r.rows[0].id, mallId };
   }
 
-  /** 웹채팅 인스턴스를 만들고 시크릿을 발급한 뒤 모드(와 출처)를 저장한다. */
-  async function createWebChat(
-    mode: Mode,
+  const triggerOptions = (namePrefix: string) => ({
+    workflowId,
+    namePrefix,
+    createdTriggerIds,
+  });
+
+  const createWebChat = (
+    mode: IdentityMode,
     memberSourceIntegrationId?: string,
-  ): Promise<WebChat> {
-    const path = crypto.randomUUID();
-    const created = await api().post('/api/triggers', {
-      workflowId,
-      type: 'webhook',
-      name: uniqueName('wc-start'),
-      endpointPath: path,
-      isActive: true,
-      interaction: WEBCHAT_ON,
+  ) =>
+    createWebChatTrigger(api, {
+      ...triggerOptions('wc-start'),
+      mode,
+      memberSourceIntegrationId,
     });
-    expect(created.status).toBe(201);
-    const triggerId = created.body.data.id as string;
-    createdTriggerIds.push(triggerId);
-
-    const rotated = await api().post(
-      `/api/triggers/${triggerId}/identity/rotate-secret`,
-    );
-    expect(rotated.status).toBe(200);
-    const secret = rotated.body.data.secret as string;
-
-    const patched = await api().patch(`/api/triggers/${triggerId}`, {
-      interaction: {
-        ...WEBCHAT_ON,
-        identity: {
-          mode,
-          ...(memberSourceIntegrationId
-            ? {
-                memberSource: {
-                  service: 'cafe24',
-                  integrationId: memberSourceIntegrationId,
-                },
-              }
-            : {}),
-        },
-      },
-    });
-    expect(patched.status).toBe(200);
-    return { triggerId, path, secret };
-  }
-
-  /** execute() 가 inputData 와 함께 행을 저장한다. 짧게 폴링한다. */
-  async function inputDataOf(
-    executionId: string,
-  ): Promise<Record<string, unknown>> {
-    for (let i = 0; i < 15; i++) {
-      const r = await db.query<{ input_data: Record<string, unknown> }>(
-        'SELECT input_data FROM execution WHERE id = $1',
-        [executionId],
-      );
-      if (r.rows[0]?.input_data) return r.rows[0].input_data;
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    throw new Error(`execution ${executionId} 의 input_data 가 없다`);
-  }
 
   async function startedInput(
     path: string,
     body: object,
   ): Promise<Record<string, unknown>> {
-    const res = await start(path, body);
-    expect(res.status).toBe(202);
-    return inputDataOf(res.body.data.executionId as string);
+    return executionInputOf(db, await startByWebhook(BASE_URL, path, body));
   }
 
   async function executionCount(triggerId: string): Promise<number> {
@@ -190,14 +100,14 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
     db = createDbClient();
     await db.connect();
     const owner = await registerAndLogin(BASE_URL, uniqueEmail('wc-start'), db);
-    ownerToken = owner.accessToken;
     ownerId = owner.userId;
     workspaceId = await createTeamWorkspace(
       BASE_URL,
-      ownerToken,
+      owner.accessToken,
       uniqueName('WCSTART'),
     );
-    const wf = await api().post('/api/workflows', {
+    api = createWorkspaceApi(BASE_URL, owner.accessToken, workspaceId);
+    const wf = await api.post('/api/workflows', {
       name: uniqueName('wc-start-wf'),
       isActive: true,
     });
@@ -206,11 +116,7 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
   }, 60_000);
 
   afterAll(async () => {
-    for (const id of createdTriggerIds) {
-      await db
-        .query('DELETE FROM trigger WHERE id = $1', [id])
-        .catch(() => undefined);
-    }
+    await deleteTriggers(db, createdTriggerIds);
     for (const id of createdIntegrationIds) {
       await db
         .query('DELETE FROM integration WHERE id = $1', [id])
@@ -261,7 +167,7 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
       const input = await startedInput(chat.path, { message: 'hi', identity });
 
       expect(input.identity).toEqual({
-        userId: USER_ID,
+        userId: IDENTITY_USER_ID,
         verified: true,
         method: 'hmac',
         source: null,
@@ -274,7 +180,7 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
       ['missing', () => undefined],
       [
         'malformed',
-        () => ({ userId: USER_ID, issuedAt: 'now', signature: 'x' }),
+        () => ({ userId: IDENTITY_USER_ID, issuedAt: 'now', signature: 'x' }),
       ],
       [
         'expired',
@@ -291,7 +197,7 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
       async (reason, makeIdentity) => {
         const chat = await createWebChat('required');
         const identity = makeIdentity(chat.secret);
-        const res = await start(chat.path, {
+        const res = await postWebhook(BASE_URL, chat.path, {
           message: 'hi',
           ...(identity ? { identity } : {}),
         });
@@ -307,11 +213,7 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
 
     it('교체 유예 중에는 직전 시크릿으로 서명한 요청도 검증된다', async () => {
       const chat = await createWebChat('required');
-      const rotated = await api().post(
-        `/api/triggers/${chat.triggerId}/identity/rotate-secret`,
-      );
-      expect(rotated.status).toBe(200);
-      const current = rotated.body.data.secret as string;
+      const current = await rotateIdentitySecret(api, chat.triggerId);
 
       for (const secret of [chat.secret, current]) {
         const input = await startedInput(chat.path, {
@@ -319,22 +221,16 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
         });
         expect(input.identity).toMatchObject({
           verified: true,
-          userId: USER_ID,
+          userId: IDENTITY_USER_ID,
         });
       }
     });
 
     it('웹채팅이 아닌 공개 웹훅은 body.identity 를 그대로 두고 identity 가 없다', async () => {
-      const path = crypto.randomUUID();
-      const created = await api().post('/api/triggers', {
-        workflowId,
-        type: 'webhook',
-        name: uniqueName('wc-start-plain'),
-        endpointPath: path,
-        isActive: true,
-      });
-      expect(created.status).toBe(201);
-      createdTriggerIds.push(created.body.data.id as string);
+      const { path } = await createWebhookTrigger(
+        api,
+        triggerOptions('wc-start-plain'),
+      );
       const callerIdentity = { userId: 'spoofed', verified: true };
 
       const input = await startedInput(path, { identity: callerIdentity });
@@ -354,7 +250,7 @@ describe('웹채팅 시작 요청 고객 식별 (e2e)', () => {
       });
 
       expect(input.identity).toEqual({
-        userId: USER_ID,
+        userId: IDENTITY_USER_ID,
         verified: true,
         method: 'hmac',
         source: { service: 'cafe24', mallId: integration.mallId },

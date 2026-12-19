@@ -19,16 +19,20 @@
  *     .send(body);
  *
  * IP 대역: RFC 5737 TEST-NET-3 (`203.0.113.0/24`) — 문서·테스트 전용으로 예약돼 실제 호스트와
- * 충돌하지 않는다. jest 는 테스트 파일마다 모듈 레지스트리를 새로 구성하므로 카운터는 파일별로
- * 리셋된다(파일당 호출 수 « 254). 방어적으로 254 에서 wraparound 시킨다.
+ * 충돌하지 않는다. 254 에서 1 로 돌아간다(파일당 호출 수 « 254).
+ *
+ * jest 는 테스트 파일마다 모듈을 새로 불러와서 카운터도 파일마다 다시 시작한다. 시작 값이 늘 1 이면 모든 파일이
+ * 앞 번호 IP 를 같이 써서 파일이 늘수록 그 IP 의 시간당 한도(20)에 가까워진다. 그래서 시작 값을 임의로 정한다.
  *
  * 정책 SoT: [spec/7-channel-web-chat/4-security.md §4·R6],
  *   `src/modules/hooks/public-webhook-quota.service.ts` (`UNIDENTIFIED_IP_BUCKET`).
  */
-let clientIpSeq = 0;
+const HOST_COUNT = 254;
+
+let clientIpSeq = Math.floor(Math.random() * HOST_COUNT);
 
 /** 호출마다 `203.0.113.<n>` (n = 1..254 순환) 고유 IP 를 반환한다. */
 export function nextE2eClientIp(): string {
-  clientIpSeq = (clientIpSeq % 254) + 1;
+  clientIpSeq = (clientIpSeq % HOST_COUNT) + 1;
   return `203.0.113.${clientIpSeq}`;
 }

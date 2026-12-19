@@ -1,11 +1,33 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import crypto, { randomUUID } from 'node:crypto';
-import { sign } from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
-import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import {
+  childExecutionOf,
+  executionInputOf,
+  waitForInput,
+} from './helpers/execution-polling';
+import {
+  expectNoIdentity,
+  runFailedTurn,
+  turnIdentityOf,
+} from './helpers/sop-failed-turn';
+import {
+  createApprovedBook,
+  createSopWorkflow,
+  createStubLlm,
+  manualTriggerNode,
+  saveChain,
+  startManually,
+} from './helpers/sop-workflow';
+import {
+  deleteTriggers,
+  IDENTITY_USER_ID,
+  startSignedWebChat,
+} from './helpers/webchat-identity';
+import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
 
 /**
  * e2e: 재실행은 원본 실행 입력의 최상위 `identity` 를 새 실행에 옮기지 않는다(NERV Task `CLE-T-GXGSNX`, REQ-RERUN-056).
@@ -31,16 +53,10 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
-const TERMINAL = ['completed', 'failed', 'cancelled'];
-// backend-e2e 의 JWT_SECRET(docker-compose.e2e.yml). 테스트 전용 공개 시크릿이다.
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
-const WEBCHAT_ON = { enabled: true, tokenStrategy: 'per_execution' };
-const USER_ID = 'member.01';
 
 /** 서명을 검증한 웹채팅 시작이 실행 입력에 남기는 고객 식별. */
 const SIGNED_IDENTITY = {
-  userId: USER_ID,
+  userId: IDENTITY_USER_ID,
   verified: true,
   method: 'hmac',
   source: null,
@@ -54,271 +70,24 @@ const FORGED_IDENTITY = {
   source: null,
 };
 
-/** 고객 개념 하나만 있는 컴파일 결과. 메시지가 오면 runner 가 개념 분류(판단 LLM 호출)를 한 번 한다. */
-const ROUTABLE_COMPILED = {
-  formatVersion: 1,
-  ontology: { classes: [], instances: [], relations: [], edges: [] },
-  concepts: [{ id: 'order', label: '주문 조회', guides: [], system: false }],
-  procedures: [],
-  tools: [],
-  guides: [],
-  adjacency: {},
-  entryProcedureIds: [],
-};
-
-/** InteractionTokenService.issuePerExecution 과 같은 모양의 iext_* 토큰 */
-function interactionToken(executionId: string): string {
-  const jwt = sign(
-    { sub: executionId, aud: 'interaction', jti: randomUUID() },
-    JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: 3600 },
-  );
-  return `iext_${jwt}`;
-}
-
-interface SaveNode {
-  id: string;
-  type: string;
-  category: string;
-  label: string;
-  config: Record<string, unknown>;
-}
-
-interface TurnResult {
-  inputData: Record<string, unknown>;
-  turnStart: Record<string, unknown>;
-}
-
 describe('재실행의 고객 식별 (e2e)', () => {
   let db: Client;
-  let token: string;
+  let api: WorkspaceApi;
   let ownerId: string;
-  let ws: string;
   const createdTriggerIds: string[] = [];
 
-  const api = {
-    post: (url: string, body: object = {}) =>
-      request(BASE_URL)
-        .post(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws)
-        .send(body),
-    patch: (url: string, body: object) =>
-      request(BASE_URL)
-        .patch(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws)
-        .send(body),
-    get: (url: string) =>
-      request(BASE_URL)
-        .get(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws),
-    delete: (url: string) =>
-      request(BASE_URL)
-        .delete(url)
-        .set('Authorization', `Bearer ${token}`)
-        .set('X-Workspace-Id', ws),
-  };
-
-  /** 요청마다 다른 문서용 IP(RFC 5737 TEST-NET-3)로 공개 웹훅 시작 한도를 피한다. */
-  function randomClientIp(): string {
-    const b = crypto.randomBytes(2);
-    return `203.0.${b[0]}.${b[1]}`;
-  }
-
-  function signedIdentity(secret: string): Record<string, unknown> {
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const signature = crypto
-      .createHmac('sha256', secret)
-      .update(`v1.${USER_ID}.${issuedAt}`, 'utf8')
-      .digest('hex');
-    return { userId: USER_ID, issuedAt, signature };
-  }
-
-  async function createLlm(): Promise<string> {
-    const llm = await api.post('/api/model-configs', {
-      kind: 'chat',
-      provider: 'openai',
-      name: uniqueName('rerun-ident-llm'),
-      apiKey: 'stub-not-used',
-      defaultModel: 'stub-model',
-      defaultParams: {},
-      isDefault: false,
-    });
-    expect(llm.status).toBe(201);
-    return llm.body.data.id as string;
-  }
-
-  /** 절차집과 승인 버전 행을 넣는다. 승인 API 는 임베딩 호출이 필요해 행을 직접 넣는다. */
-  async function createApprovedBook(): Promise<string> {
-    const res = await api.post('/api/procedure-books', {
-      name: uniqueName('rerun-ident-book').slice(0, 100),
-    });
-    expect(res.status).toBe(201);
-    const bookId = res.body.data.id as string;
-    await db.query(
-      `INSERT INTO procedure_book_version
-         (id, procedure_book_id, version, definition, compiled, services, warnings,
-          embedding_config_id, embedding_model, concept_embeddings, procedure_embeddings, guide_embeddings,
-          source_revision, approved_by)
-       VALUES ($1, $2, 1, '{"formatVersion":1}', $5, '{}', '[]',
-               $3, 'text-embedding-3-small', '{}', '{}', '{}', 1, $4)`,
-      [
-        randomUUID(),
-        bookId,
-        randomUUID(),
-        ownerId,
-        JSON.stringify(ROUTABLE_COMPILED),
-      ],
-    );
-    return bookId;
-  }
-
-  /** 노드를 일렬로 잇는 워크플로우를 만든다. `ports[i]` 는 i 번째 노드에서 나가는 포트다(기본 `out`). */
-  async function saveChain(
-    prefix: string,
-    nodes: SaveNode[],
-    ports: Record<number, string> = {},
-  ): Promise<string> {
-    const wf = await api.post('/api/workflows', {
-      name: uniqueName(prefix),
-      isActive: true,
-    });
-    expect(wf.status).toBe(201);
-    const workflowId = wf.body.data.id as string;
-    const saved = await api.post(`/api/workflows/${workflowId}/save`, {
-      nodes: nodes.map((n, i) => ({
-        ...n,
-        positionX: i * 240,
-        positionY: 0,
-      })),
-      edges: nodes.slice(1).map((n, i) => ({
-        sourceNodeId: nodes[i].id,
-        sourcePort: ports[i] ?? 'out',
-        targetNodeId: n.id,
-        targetPort: 'in',
-      })),
-    });
-    expect(saved.status).toBe(200);
-    return workflowId;
-  }
-
-  const trigger = (): SaveNode => ({
-    id: randomUUID(),
-    type: 'manual_trigger',
-    category: 'trigger',
-    label: 'Start',
-    config: {},
-  });
+  const createLlm = () => createStubLlm(api, 'rerun-ident-llm');
 
   /** manual_trigger → sop_agent 워크플로우. */
-  async function createSopWorkflow(
-    llmConfigId: string,
-  ): Promise<{ workflowId: string; sopId: string; triggerId: string }> {
-    const sop: SaveNode = {
-      id: randomUUID(),
-      type: 'sop_agent',
-      category: 'ai',
-      label: 'Support',
-      config: { procedureBookId: await createApprovedBook(), llmConfigId },
-    };
-    const start = trigger();
-    const workflowId = await saveChain('rerun-ident-sop', [start, sop]);
-    return { workflowId, sopId: sop.id, triggerId: start.id };
-  }
-
-  /** 워크플로우에 웹채팅 웹훅 트리거(고객 식별 required)를 붙이고 서명한 identity 로 시작한다. */
-  async function startSignedWebChat(workflowId: string): Promise<string> {
-    const path = randomUUID();
-    const created = await api.post('/api/triggers', {
-      workflowId,
-      type: 'webhook',
-      name: uniqueName('rerun-ident-hook'),
-      endpointPath: path,
-      isActive: true,
-      interaction: WEBCHAT_ON,
+  async function createSop(llmConfigId: string) {
+    return createSopWorkflow(api, {
+      namePrefix: 'rerun-ident-sop',
+      procedureBookId: await createApprovedBook(api, db, {
+        namePrefix: 'rerun-ident-book',
+        approvedBy: ownerId,
+      }),
+      llmConfigId,
     });
-    expect(created.status).toBe(201);
-    const triggerId = created.body.data.id as string;
-    createdTriggerIds.push(triggerId);
-    const rotated = await api.post(
-      `/api/triggers/${triggerId}/identity/rotate-secret`,
-    );
-    expect(rotated.status).toBe(200);
-    const patched = await api.patch(`/api/triggers/${triggerId}`, {
-      interaction: { ...WEBCHAT_ON, identity: { mode: 'required' } },
-    });
-    expect(patched.status).toBe(200);
-
-    const started = await request(BASE_URL)
-      .post(`/api/hooks/${path}`)
-      .set('X-Forwarded-For', randomClientIp())
-      .send({
-        message: 'hi',
-        identity: signedIdentity(rotated.body.data.secret as string),
-      });
-    expect(started.status).toBe(202);
-    return started.body.data.executionId as string;
-  }
-
-  async function startManual(workflowId: string): Promise<string> {
-    const exec = await api.post(`/api/workflows/${workflowId}/execute`, {});
-    expect(exec.status).toBe(202);
-    return exec.body.data.executionId as string;
-  }
-
-  async function pollExecution(
-    executionId: string,
-    done: (status: string) => boolean,
-    timeoutMs = 20_000,
-  ): Promise<string> {
-    const start = Date.now();
-    let last = '';
-    while (Date.now() - start < timeoutMs) {
-      const res = await api.get(`/api/executions/${executionId}`);
-      if (res.status === 200) {
-        last = (res.body.data as { status: string }).status;
-        if (done(last)) return last;
-      }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    throw new Error(`poll timed out at status=${last} (${executionId})`);
-  }
-
-  async function waitForInput(executionId: string): Promise<void> {
-    expect(
-      await pollExecution(
-        executionId,
-        (s) => s === 'waiting_for_input' || TERMINAL.includes(s),
-      ),
-    ).toBe('waiting_for_input');
-  }
-
-  async function childExecutionOf(parentExecutionId: string): Promise<string> {
-    const start = Date.now();
-    while (Date.now() - start < 15_000) {
-      const r = await db.query<{ id: string }>(
-        'SELECT id FROM execution WHERE parent_execution_id = $1',
-        [parentExecutionId],
-      );
-      if (r.rows.length > 0) {
-        expect(r.rows).toHaveLength(1);
-        return r.rows[0].id;
-      }
-      await new Promise((res) => setTimeout(res, 200));
-    }
-    throw new Error(`child execution not found for ${parentExecutionId}`);
-  }
-
-  async function inputDataOf(
-    executionId: string,
-  ): Promise<Record<string, unknown>> {
-    const r = await db.query<{ input_data: Record<string, unknown> }>(
-      'SELECT input_data FROM execution WHERE id = $1',
-      [executionId],
-    );
-    return r.rows[0].input_data;
   }
 
   /** 원본 입력 그대로 재실행하고 새 실행 id 를 돌려준다. 새 실행은 최상위 실행(부모 없음)이다. */
@@ -358,51 +127,6 @@ describe('재실행의 고객 식별 (e2e)', () => {
     return output as Record<string, unknown>;
   }
 
-  /**
-   * SOP 노드가 대기하는 실행에서 모델 설정을 지우고 메시지를 보내 한 턴을 돌린다. 실행의 저장 입력과 그 턴의
-   * `turn_start` 데이터를 돌려준다.
-   */
-  async function runOneTurn(
-    executionId: string,
-    sopId: string,
-    llmId: string,
-  ): Promise<TurnResult> {
-    await waitForInput(executionId);
-
-    expect((await api.delete(`/api/model-configs/${llmId}`)).status).toBe(204);
-    const sent = await request(BASE_URL)
-      .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
-      .send({
-        command: 'submit_message',
-        nodeId: sopId,
-        message: '주문 상태가 궁금해요',
-      });
-    expect(sent.status).toBe(202);
-    expect(await pollExecution(executionId, (s) => TERMINAL.includes(s))).toBe(
-      'failed',
-    );
-
-    const rows = await db.query<{ data: Record<string, unknown> }>(
-      `SELECT data FROM sop_trace_event
-        WHERE execution_id = $1 AND type = 'turn_start' ORDER BY id`,
-      [executionId],
-    );
-    expect(rows.rows).toHaveLength(1);
-    return {
-      inputData: await inputDataOf(executionId),
-      turnStart: rows.rows[0].data,
-    };
-  }
-
-  /** SOP 노드가 그 턴에 받은 고객 식별. 두 칸을 한 번에 비교해 실패하면 둘 다 보이게 한다. */
-  function expectNoIdentity({ turnStart }: TurnResult): void {
-    expect({
-      identity: turnStart.identity,
-      principal: turnStart.principal,
-    }).toEqual({ identity: null, principal: null });
-  }
-
   beforeAll(async () => {
     db = createDbClient();
     await db.connect();
@@ -411,40 +135,49 @@ describe('재실행의 고객 식별 (e2e)', () => {
       uniqueEmail('rerun-ident'),
       db,
     );
-    token = owner.accessToken;
     ownerId = owner.userId;
-    ws = await createTeamWorkspace(BASE_URL, token, uniqueName('RERUNIDENT'));
+    const ws = await createTeamWorkspace(
+      BASE_URL,
+      owner.accessToken,
+      uniqueName('RERUNIDENT'),
+    );
+    api = createWorkspaceApi(BASE_URL, owner.accessToken, ws);
   }, 60_000);
 
   afterAll(async () => {
-    for (const id of createdTriggerIds) {
-      await db
-        .query('DELETE FROM trigger WHERE id = $1', [id])
-        .catch(() => undefined);
-    }
+    await deleteTriggers(db, createdTriggerIds);
     if (db) await db.end();
   });
 
   it('웹채팅으로 시작한 실행을 원본 입력 그대로 재실행해도 새 실행에는 identity 가 없다', async () => {
     const llmId = await createLlm();
-    const sop = await createSopWorkflow(llmId);
-    const originalId = await startSignedWebChat(sop.workflowId);
-    await waitForInput(originalId);
+    const sop = await createSop(llmId);
+    const originalId = await startSignedWebChat(BASE_URL, api, {
+      workflowId: sop.workflowId,
+      namePrefix: 'rerun-ident-hook',
+      createdTriggerIds,
+    });
+    await waitForInput(api, originalId);
 
     // 전제: 원본 실행 입력에는 서명을 검증한 고객이 있다.
-    const originalInput = await inputDataOf(originalId);
+    const originalInput = await executionInputOf(db, originalId);
     expect(originalInput.identity).toEqual(SIGNED_IDENTITY);
-    expect((await triggerOutputOf(originalId, sop.triggerId)).identity).toEqual(
-      SIGNED_IDENTITY,
-    );
+    expect(
+      (await triggerOutputOf(originalId, sop.triggerNodeId)).identity,
+    ).toEqual(SIGNED_IDENTITY);
 
     const rerunId = await requestRerun(originalId);
-    const turn = await runOneTurn(rerunId, sop.sopId, llmId);
+    await runFailedTurn(BASE_URL, api, {
+      executionId: rerunId,
+      sopId: sop.sopId,
+      llmId,
+    });
+    const turn = await turnIdentityOf(db, rerunId);
 
     expectNoIdentity(turn);
-    expect(await triggerOutputOf(rerunId, sop.triggerId)).not.toHaveProperty(
-      'identity',
-    );
+    expect(
+      await triggerOutputOf(rerunId, sop.triggerNodeId),
+    ).not.toHaveProperty('identity');
     // identity 밖의 원본 입력(본문 · 웹훅 표시 등)은 그대로 옮긴다.
     expect(turn.inputData).toEqual(
       Object.fromEntries(
@@ -455,11 +188,12 @@ describe('재실행의 고객 식별 (e2e)', () => {
 
   it('입력에 identity 가 저장된 옛 자식 실행을 재실행해도 새 실행에는 identity 가 없다', async () => {
     const llmId = await createLlm();
-    const child = await createSopWorkflow(llmId);
+    const child = await createSop(llmId);
     const parentId = await saveChain(
+      api,
       'rerun-ident-parent',
       [
-        trigger(),
+        manualTriggerNode(),
         {
           id: randomUUID(),
           type: 'code',
@@ -485,30 +219,38 @@ describe('재실행의 고객 식별 (e2e)', () => {
           },
         },
       ],
-      { 1: 'success' },
+      { ports: { 1: 'success' } },
     );
-    const childId = await childExecutionOf(await startManual(parentId));
-    await waitForInput(childId);
+    const childId = await childExecutionOf(
+      db,
+      await startManually(api, parentId),
+    );
+    await waitForInput(api, childId);
 
     // CLE-T-T632E3 이전 엔진은 입력 매핑의 `identity` 를 자식 실행 입력에 그대로 저장했다. 그 모양을 만든다.
     await db.query(
       'UPDATE execution SET input_data = input_data || $2::jsonb WHERE id = $1',
       [childId, JSON.stringify({ identity: FORGED_IDENTITY })],
     );
-    const childInput = await inputDataOf(childId);
+    const childInput = await executionInputOf(db, childId);
     expect(childInput).toMatchObject({
       identity: FORGED_IDENTITY,
       body: { message: 'hi' },
     });
 
     const rerunId = await requestRerun(childId);
-    const turn = await runOneTurn(rerunId, child.sopId, llmId);
+    await runFailedTurn(BASE_URL, api, {
+      executionId: rerunId,
+      sopId: child.sopId,
+      llmId,
+    });
+    const turn = await turnIdentityOf(db, rerunId);
 
     expectNoIdentity(turn);
     expect(turn.inputData).not.toHaveProperty('identity');
-    expect(await triggerOutputOf(rerunId, child.triggerId)).not.toHaveProperty(
-      'identity',
-    );
+    expect(
+      await triggerOutputOf(rerunId, child.triggerNodeId),
+    ).not.toHaveProperty('identity');
     expect(turn.inputData.body).toEqual({ message: 'hi' });
   }, 90_000);
 });
