@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import {
   TRIGGER_DATA_READERS,
+  diffTriggerDataReaders,
   findTriggerDataReads,
   listTriggerDataReaders,
 } from './trigger-data-readers-guard';
@@ -10,15 +11,16 @@ import {
  *
  * 워크플로우 노드의 동기 호출(`executeInline`)은 부모 실행의 context 를 같이 쓴다. 그래서 서브 워크플로우 안에서도
  * `context.triggerData` 에는 부모 실행이 웹채팅 시작 때 검증한 `identity` 가 남아 있다. 서브 워크플로우 안의 노드는
- * `identity` 를 보지 않는다([웹채팅 고객 식별 「미결 사항」](CLE-WEBCHAT-IDENTITY#미결-사항), REQ-WCIDENT-025).
- * 그 규칙은 읽는 쪽의 `triggerDataOf` 가 깊이로 가른다. `$trigger` 와 SOP 고객 식별이 모두 그 함수를 거친다.
+ * `identity` 를 보지 않는다([워크플로우 호출 노드 「고객 식별」](CLE-NODE-SUBWF#고객-식별), REQ-SUBWF-032). 규칙의
+ * 설명은 `triggerDataOf` 의 JSDoc 에 있다.
  *
  * `triggerData` 는 공개 필드라 다른 코드가 직접 읽으면 이 규칙을 건너뛴다. 그래서 운영 코드에서 그 이름을 읽는
  * 지점을 모두 세어 허용 목록과 맞춘다. 노드 핸들러는 `triggerData` 를 읽지 않는다는 원칙
  * ([표현식 변수 「Rationale」](CLE-WF-EXPR-VARS#rationale))도 같이 지킨다.
  *
- * 새 지점이 걸리면 `triggerDataOf` 를 거치게 고친다. `ExecutionContext` 를 읽지 않는 지점(같은 이름의 다른 객체)만
- * 이유를 적어 `TRIGGER_DATA_READERS` 에 올린다.
+ * 새 지점이 걸리면 실패 출력의 `added` 에 나온다. `triggerDataOf` 를 거치게 고친다. `ExecutionContext` 를 읽지 않는
+ * 지점(같은 이름의 다른 객체)만 이유를 적어 `TRIGGER_DATA_READERS` 에 올린다. `missing` 은 코드에서 없어진 지점이니
+ * 목록에서 지운다.
  */
 describe('triggerData 읽기 지점 허용 목록', () => {
   const repoRoot = path.resolve(__dirname, '../../../../..');
@@ -26,13 +28,24 @@ describe('triggerData 읽기 지점 허용 목록', () => {
   const found = listTriggerDataReaders(repoRoot, srcDir);
 
   it('triggerData 를 읽는 지점이 허용 목록과 같다', () => {
-    expect(found).toEqual(Object.keys(TRIGGER_DATA_READERS).sort());
+    expect(
+      diffTriggerDataReaders(found, Object.keys(TRIGGER_DATA_READERS)),
+    ).toEqual({ added: [], missing: [] });
   });
 
   it('[전제] 스캔이 관문의 읽기를 찾는다', () => {
     expect(found).toContain(
       'codebase/backend/src/modules/execution-engine/utils/sub-workflow-identity.ts::triggerDataOf::property',
     );
+  });
+});
+
+describe('diffTriggerDataReaders', () => {
+  it('목록에 없는 지점은 added, 코드에 없는 지점은 missing 으로 나눈다', () => {
+    expect(diffTriggerDataReaders(['a', 'b'], ['b', 'c'])).toEqual({
+      added: ['a'],
+      missing: ['c'],
+    });
   });
 });
 
@@ -185,5 +198,35 @@ describe('findTriggerDataReads', () => {
     ['다른 이름', `function a(context) { return context.triggerDataOf; }`],
   ])('%s 는 잡지 않는다', (_label, source) => {
     expect(findTriggerDataReads(source)).toEqual([]);
+  });
+
+  // 실제로는 읽지만 이름이 그 자리에 없어서 놓치는 모양이다. 가드를 넓혀 잡게 되면 위 「잡는다」 쪽으로 옮긴다.
+  it.each<[string, string]>([
+    [
+      '펼친 사본의 값을 돌며 읽기',
+      `function a(context) { for (const v of Object.values({ ...context })) use(v); }`,
+    ],
+    [
+      '이름을 변수에 담은 동적 접근',
+      `function a(context) { const key = 'triggerData'; return context[key]; }`,
+    ],
+    [
+      '이름을 이어 붙인 동적 접근',
+      `function a(context) { return context['trigger' + 'Data']; }`,
+    ],
+    [
+      'for-of 머리의 구조 분해 대입',
+      `function a(list) { let triggerData; for ({ triggerData } of list) use(triggerData); }`,
+    ],
+  ])('[한계] %s 는 잡지 못한다', (_label, source) => {
+    expect(findTriggerDataReads(source)).toEqual([]);
+  });
+
+  it('펼친 사본에서 이름으로 읽으면 잡는다', () => {
+    expect(
+      findTriggerDataReads(
+        `function a(context) { const copy = { ...context }; return copy.triggerData; }`,
+      ),
+    ).toEqual(['a::property']);
   });
 });

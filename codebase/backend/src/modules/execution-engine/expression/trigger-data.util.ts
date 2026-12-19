@@ -31,7 +31,8 @@ export function extractTriggerData(
   const input = inputData as Record<string, unknown>;
   const source = input.__triggerSource;
   // 명시 마커 우선. 마커 부재 시 transport 필드 존재로 webhook 후방 탐지
-  // (manual/schedule adapter 는 transport 를 절대 싣지 않는다 — manual-trigger.handler 와 동일 규칙).
+  // (manual/schedule adapter 는 transport 를 절대 싣지 않는다). 수동 트리거 노드의 `output.identity` 도
+  // `visibleTriggerIdentityOf`(`utils/sub-workflow-identity.ts`)로 이 판정을 거친다.
   const isWebhook =
     source === 'webhook' ||
     (source === undefined && TRIGGER_TRANSPORT_KEYS.some((k) => k in input));

@@ -1,5 +1,5 @@
-// 근거: [웹채팅 고객 식별 「미결 사항」 서브 워크플로우 · REQ-WCIDENT-025](CLE-WEBCHAT-IDENTITY#미결-사항),
-// [워크플로우 호출 노드](CLE-NODE-SUBWF) REQ-SUBWF-005 · 006 · 007 · 009
+// 근거: [워크플로우 호출 노드 「고객 식별」](CLE-NODE-SUBWF#고객-식별) REQ-SUBWF-005 · 006 · 007 · 009 · 032,
+// [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY#트리거-출력-identity) REQ-WCIDENT-025
 
 import { isPlainRecord } from '../../../common/utils/plain-record';
 import type {
@@ -11,12 +11,13 @@ import { extractTriggerData } from '../expression/trigger-data.util';
 
 /*
  * 서브 워크플로우 실행에는 최상위 `identity` 가 없다. `identity` 는 웹훅 어댑터가 웹채팅 시작 검증 결과로만 채우는 칸이고
- * (REQ-WCIDENT-025), 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 아직 정하지 않았다. 정하기 전까지는 별도
- * 자식 실행과 부모 실행 안의 동기 호출 모두 서브 워크플로우 안의 노드에 `identity` 를 보이지 않는다(동기 호출 포함은
- * CLE-T-T632E3 질문의 답이다). 이 파일의 함수들이 그 규칙을 맡는다.
+ * (REQ-WCIDENT-025), 서브 워크플로우가 바깥 실행의 `identity` 를 이어받을지는 아직 정하지 않았다(CLE-NODE-SUBWF
+ * 「미결 사항」). 정하기 전까지는 별도 자식 실행과 부모 실행 안의 동기 호출 모두 서브 워크플로우 안의 노드에
+ * `identity` 를 보이지 않는다(동기 호출 포함은 CLE-T-T632E3 질문의 답이다). 이 파일의 함수들이 그 규칙을 맡는다.
  *
- * `ExecutionContext.triggerData` 는 {@link triggerDataOf} 로만 읽는다. 다른 곳에서 직접 읽으면 저장소 가드
- * `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다(CLE-T-8Y9B9S).
+ * 읽는 규칙의 설명은 {@link triggerDataOf}(context 에서 읽기)와 {@link visibleTriggerIdentityOf}(실행 입력에서 읽기)
+ * 두 JSDoc 에만 둔다. 다른 파일의 주석은 이 둘을 가리킨다. `ExecutionContext.triggerData` 를 {@link triggerDataOf}
+ * 밖에서 직접 읽으면 저장소 가드 `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다(CLE-T-8Y9B9S).
  */
 
 /**
@@ -40,7 +41,8 @@ export function subWorkflowChildInput(input: unknown): unknown {
 }
 
 /**
- * 지금 도는 노드가 보는 트리거 데이터(`$trigger` 와 SOP 에이전트 노드의 고객 식별이 읽는 값).
+ * 지금 도는 노드가 보는 트리거 데이터(`$trigger` 와 SOP 에이전트 노드의 고객 식별이 읽는 값). 엔진 쪽 코드만 부른다.
+ * 노드 핸들러는 `triggerData` 를 읽지 않으므로 고객 식별이 필요하면 {@link visibleTriggerIdentityOf} 를 쓴다.
  *
  * 서브 워크플로우 깊이(`recursionDepth` 1 이상)에서는 `identity` 를 뺀 사본을 돌려준다. 동기 호출은 부모 실행의
  * context 를 같이 쓰므로 `triggerData` 에 부모의 검증 결과가 남아 있다. 엔진은 동기 호출 동안(`executeInline`), 중첩

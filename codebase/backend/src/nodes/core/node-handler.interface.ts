@@ -148,10 +148,9 @@ export interface ExecutionContext {
    * 가 `$trigger.{body,headers,query,method}` 로 노출한다 (headers 값은 주입 시점 마스킹).
    * manual/schedule/background 등 transport 가 없는 경로는 미설정 → `$trigger = {}`.
    *
-   * 읽을 때는 `triggerDataOf`(`modules/execution-engine/utils/sub-workflow-identity.ts`)를 거친다. 동기 호출한
-   * 서브 워크플로우도 이 context 를 같이 써서 여기에는 부모 실행의 `identity` 가 남아 있다. `triggerDataOf` 가
-   * 서브 워크플로우 깊이(1 이상)에서 그 값을 뺀다. 표현식 `$trigger` 와 SOP 고객 식별이 모두 그 함수를 쓴다. 다른
-   * 곳에서 이 필드를 직접 읽으면 저장소 가드 `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다.
+   * 직접 읽지 않는다. 엔진 쪽 코드는 `triggerDataOf` 로 읽고, 노드 핸들러는 `visibleTriggerIdentityOf` 만 쓴다.
+   * 이유와 규칙은 두 함수의 JSDoc(`modules/execution-engine/utils/sub-workflow-identity.ts`)에 있다. 다른 곳에서
+   * 직접 읽으면 저장소 가드 `repo-guards/__tests__/trigger-data-readers.spec.ts` 가 실패한다.
    */
   triggerData?: TriggerExpressionData;
   expressionContext?: Record<string, unknown>;
