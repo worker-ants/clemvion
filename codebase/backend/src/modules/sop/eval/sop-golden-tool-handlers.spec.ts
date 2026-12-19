@@ -239,9 +239,9 @@ describe('SOP 골든셋 도구 처리기', () => {
 
     it('receipts.issue 는 결제실패 주문에 발급하지 않는다', () => {
       const { run } = setup();
-      expect(
-        failure(() => run('receipts.issue', { orderId: 'A3' })).code,
-      ).toBe('SOP_TOOL_REJECTED');
+      expect(failure(() => run('receipts.issue', { orderId: 'A3' })).code).toBe(
+        'SOP_TOOL_REJECTED',
+      );
       expect(run('receipts.issue', { orderId: 'A1' })).toEqual({
         id: 'RC-0001',
         종류: '소득공제',
