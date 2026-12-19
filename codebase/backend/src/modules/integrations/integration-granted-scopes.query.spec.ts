@@ -34,10 +34,11 @@ describe('IntegrationGrantedScopesQuery', () => {
     expect(find).toHaveBeenCalledTimes(1);
     const options = find.mock.calls[0][0] as {
       where: { id: unknown; workspaceId: string };
+      select: unknown;
     };
     expect(options.where.workspaceId).toBe(WORKSPACE);
     expect(inValues(options.where.id)).toEqual([INTEGRATION]);
-    expect((options as { select: unknown }).select).toEqual({
+    expect(options.select).toEqual({
       id: true,
       credentials: true,
     });
