@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "bce5466125a93df2a87d94c6cc6d7502385c61d1add8b9f16271986a55ede804"
-read_as: "approved_fallback"
-task: "CLE-T-J6EH8S"
+content_hash: "d9b1c28938445ac54ccb3689701eb98df1f6c0c8cc5d1995bf0eb3121217b580"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "f5fa9f419f5ef36b78875bda85b7fab90d934944334ffc81635987a46da66791"
-etag: "sha256-846ba682e8c1021145cc26681968766e9fda5fd2bfbd77f7ab2d42cc25c6f2bf"
+mirror_sha256: "3c114cc7e5c98d510bdc292cf1d222e9cbab1892a8de3d8d4959eefa75585241"
+etag: "sha256-81133c7a5bfb4e9d3988ee4a34a94914daed88392b6bc4e6a0faa9b6e0db83ef"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ etag: "sha256-846ba682e8c1021145cc26681968766e9fda5fd2bfbd77f7ab2d42cc25c6f2bf"
 
 ### 하위 문서
 
-- [추적 이벤트 세부 필드](CLE-SOP-EVAL-TRACE-FIELDS.md): 턴 입력, 안내 문서 검색, 턴 소요 시간, `concept.claimed` · `candidates.narrowFailed` · `unmatched` 판정
+- [추적 이벤트 세부 필드](CLE-SOP-EVAL-TRACE-FIELDS.md): 턴 입력, 안내 문서 검색, 도구 실패의 근거 코드, 턴 소요 시간, `concept.claimed` · `candidates.narrowFailed` · `unmatched` 판정
 - [추적 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md): 행 크기 상한과 `truncated[]`, 보존 기간, 범위 컬럼의 FK
 
 ## 공통 필드
@@ -91,7 +91,7 @@ etag: "sha256-846ba682e8c1021145cc26681968766e9fda5fd2bfbd77f7ab2d42cc25c6f2bf"
 - `confirm` 의 `modified` 는 결정이 아니다. 고객이 값을 고치면 같은 카드의 `requested` 가 다시 온다. `stale` 은 요청 건 · 보류 action · 승인 버전이 맞지 않아 실행하지 않은 응답이다.
 - 1단계는 승인 수준(`approve`)에 닿아도 대화 안에서 승인을 받지 않는다. `automation`(`approve`) 다음에 `handoff`(`approval_required`)가 온다.
 - `lock.key` 는 같은 값이라도 잠금 클래스가 다르면 다른 잠금이다.
-- `error` 는 runner 가 LLM 호출 실패에 `scope: llm` 으로 남기고, runner 예외와 재개 턴 에러는 노드가 `scope: runner` 로 남긴다. 도구 실패는 실행기가 예외 대신 실패 결과로 돌려주므로([SOP 도구 실행기 — 결과](CLE-SOP-TOOL.md#결과)) `tool_call` 의 `ok` · `errorClass` 에만 남는다.
+- `error` 는 runner 가 LLM 호출 실패에 `scope: llm` 으로 남기고, runner 예외와 재개 턴 에러는 노드가 `scope: runner` 로 남긴다. 도구 실패는 실행기가 예외 대신 실패 결과로 돌려주므로([SOP 도구 실행기 — 결과](CLE-SOP-TOOL.md#결과)) `tool_call` 에만 남는다.
 - 턴 처리의 넘김 결과에는 넘김을 일으킨 요청 건의 `pendingAction` 하나만 있고 다른 요청 건의 보류 action 은 `cases` 안에 있다. `handoff.heldActions[]` 는 둘을 모아 한 배열로 싣는다. 보류 action 이 없는 요청 건은 넣지 않는다.
 - `node_end` 의 `port` · `handoffReason` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 이름을 쓴다.
 - 엔진이 재개 턴 에러로 노드 실행을 `failed` 로 마감할 때 `node_end.port` 는 `error` 다. 에러 출력의 `port` 와 같은 값이다. 엔진은 이 포트로 라우팅하지 않으므로 다음 노드로 나간 포트를 뜻하지 않는다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md)).
@@ -106,7 +106,7 @@ etag: "sha256-846ba682e8c1021145cc26681968766e9fda5fd2bfbd77f7ab2d42cc25c6f2bf"
 | `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` 가운데 하나다 |
 | `effect` | 계약 종류(`type`). `read` · `create` · `update` · `delete` 가운데 하나이고 `read` 가 아니면 상태 변경 호출이다 |
 | `args` | 인자 이름마다 `{ value, source }` |
-| `ok` · `errorClass` · `code` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`) |
+| `ok` · `errorClass` · `code` · `sourceCode` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`), [근거 코드](CLE-SOP-EVAL-TRACE-FIELDS.md#도구-실패의-근거-코드) |
 | `attempt` | 같은 action 의 몇 번째 시도인지(1부터) |
 | `durationMs` | 실행기에 들어가서 나올 때까지 걸린 시간 |
 | `dryRun` | 모의 응답을 받았는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
@@ -214,7 +214,7 @@ sequenceDiagram
 - 인덱스는 셋이다. `(execution_id, id)` 는 탭 조회, `(session_id, id)` 는 대화 단위 조회, `(workspace_id, type, at)` 은 지표 리포트가 쓴다.
 - `node_execution_id` · `node_id` · `book_id` 에는 FK 를 두지 않는다. 노드 실행은 실행과 함께 지워지고 절차집을 지워도 추적은 실행이 남아 있는 동안 남는다.
 - `workspace_id` · `workflow_id` 에도 FK 를 두지 않는다. 지표 범위를 실행과 조인하지 않고 거르려고 옮겨 적은 값이다. 워크스페이스나 워크플로우를 지우면 실행이 CASCADE 로 지워지고 이 테이블의 행도 그 연쇄로 함께 지워진다([FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)). 근거는 [범위 컬럼](CLE-SOP-EVAL-TRACE-STORE.md#범위-컬럼)에 있다.
-- 따로 보존 기간을 두지 않는다. 행은 실행과 함께 지워진다([보존 기간](CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)).
+- 따로 보존 기간을 두지 않는다([보존 기간](CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)).
 - 한 턴의 이벤트는 버퍼 순서대로 넣는다. 그래서 같은 턴 안에서는 `id` 순서가 생긴 순서와 같다.
 
 ## 실시간 전달

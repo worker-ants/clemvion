@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "a87006c31c1fde6ecaa76b7468177d466ed76d4c2ce915513f6de2a62bc5f731"
-read_as: "approved_fallback"
-task: "CLE-T-VYFGJ1"
+content_hash: "7615a3116abc6b3ba2db27feba9098700650a25d6b3d87fca15cda87b08db92a"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "ce7a9c3b2a08295f5e5524346fbc24d5256833ac0743e3ee805ee238b5299cd4"
-etag: "sha256-6cf5faa6ed2958bc41ae643eb9601f3a2cdf83fdc93a9b127ab3551f6ceebe1e"
+mirror_sha256: "1f0799eacde75feb2434b6ae3ee7a44398b32d0ccfcce73e8cf86d735650fa3c"
+etag: "sha256-2d5b563e4c343284f714ba2de46e2916ee33de1150e348707e8f508bddda699b"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-6cf5faa6ed2958bc41ae643eb9601f3a2cdf83fdc93a9b127ab3551f6ceebe1e"
 
 이 문서가 맡는 것은 아래와 같다.
 
-- `turn_start.input`(턴 입력), `knowledge`(`mode: search`)의 필드, `turn_end.timings`(턴 소요 시간)
+- `turn_start.input`(턴 입력), `knowledge`(`mode: search`)의 필드, `tool_call.sourceCode`(도구 실패의 근거 코드), `turn_end.timings`(턴 소요 시간)
 - `concept.claimed` 를 정하는 규칙
 - `candidates.narrowFailed` 를 남기는 경우
 - `unmatched` 를 남기는 판정
@@ -57,6 +57,16 @@ etag: "sha256-6cf5faa6ed2958bc41ae643eb9601f3a2cdf83fdc93a9b127ab3551f6ceebe1e"
 - 검색이 실패해도 턴은 결과 없이 답하고 실패로 끝나지 않는다. 그래서 실패 기록은 이 이벤트에만 남는다.
 - 안내 문서 검색은 action 이 아니다. `tool_call` 이벤트를 남기지 않고 도구 호출 지표에도 들지 않는다.
 - `query` 는 `turn_start` 의 고객 메시지와 같은 규칙을 따른다.
+
+## 도구 실패의 근거 코드
+
+`tool_call.sourceCode` 는 실행기가 실패를 분류할 때 근거로 쓴 실행 층 코드다. 실행기 결과의 `sourceCode`([SOP 도구 실행기](CLE-SOP-TOOL.md#결과))를 바꾸지 않고 옮긴다. `SOP_TOOL_AUTH_FAILED` 처럼 여러 원인을 묶은 실행기 코드에서 운영자가 원인을 가를 때 쓴다.
+
+- 실행 층의 실패를 분류한 결과일 때만 값이 있다([실행기 코드](CLE-SOP-TOOL-OWNER.md#실행기-코드)). 성공한 호출, `not_found`, `output_mismatch`, 이미 접수된 클레임(`SOP_TOOL_ALREADY_APPLIED`), 권한 범위 부족, 실행 층을 부르기 전에 끝난 실패에는 없고 그때는 필드를 싣지 않는다.
+- 값은 서버가 정한 코드 이름이다(예: `HTTP_4XX` · `CAFE24_RATE_LIMITED` · `INTEGRATION_NOT_CONNECTED`). 상대 서비스의 응답 본문 · 에러 메시지 · 자체 에러 코드는 들어가지 않는다. 그래서 이 필드만의 길이 상한은 두지 않는다. 다른 필드와 똑같이 저장 전 자격 증명 가림과 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)을 거친다.
+- 안내 문서 검색 실패(`knowledge`)에는 이 필드가 없다. 검색은 실행 층을 부르지 않아 근거로 쓸 코드가 없다.
+- 운영자가 보는 값이다. 다른 추적 필드와 같이 고객 응답과 외부 표면으로 나가지 않는다([실시간 전달](CLE-SOP-EVAL-TRACE.md#실시간-전달)).
+- 이 필드를 싣기 전에 저장된 이벤트에는 값이 없다. 탭은 값이 있을 때만 실행기 코드 뒤에 「원인」 표기를 붙여 보인다.
 
 ## 턴 소요 시간
 
@@ -130,6 +140,7 @@ etag: "sha256-6cf5faa6ed2958bc41ae643eb9601f3a2cdf83fdc93a9b127ab3551f6ceebe1e"
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` `routeMessage`(`concept.claimed`), `selectProcedure` · `answerResolution`(`candidates.narrowFailed`)
 - `codebase/backend/src/modules/sop/runner/sop-trace.ts` `SopTraceRecorder.stage`(단계 시간, 안쪽 단계 시간 빼기)
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` 턴 입력 기록, `reply` 단계, 받지 못한 발화를 판정하는 시점
+- `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `callTool`(`tool_call.sourceCode`)
 
 ## Rationale
 
@@ -178,3 +189,12 @@ runner 코드에서 `candidates` 는 `select` 처리 중에, `verify` 는 `execu
 `concept.claimed` 는 판정했는지만 싣고 답이 됐는지는 `choice` 가 싣는다. 선택지를 기다리던 턴의 메시지는 개념 분류와 선택지 답 분류를 함께 거치므로, 탭에서 개념이 「해당 없음」인 이유가 선택지 때문인지 먼저 알아야 한다. 답이 됐는지는 선택지 답 분류가 끝나야 알고 그 결과는 이미 `choice` 에 있다.
 
 - 기각: `claimed` 를 답이 됐는지로 정의하는 안. `concept` 은 선택지 답 분류보다 먼저 남으므로 그 시점에는 값을 알 수 없다.
+
+### 근거 코드는 실행기가 준 값 그대로 싣는다
+
+결정일: 2026-12-18
+
+근거 코드는 처리 넘김 출력의 `detail` 에만 있었다. 넘김으로 끝나지 않은 도구 실패는 추적에서 원인을 가를 수 없어 `tool_call` 에도 싣는다(NERV Task `CLE-T-Y94ZPA`).
+
+- 처리 넘김 `detail.sourceCode` 와 같은 이름 · 같은 값이다. 두 곳을 견줄 때 바꿔 읽을 것이 없다.
+- 기각: 상대 서비스가 응답에 실은 자체 에러 코드를 함께 싣는 안. 외부 문자열이라 가림과 길이 규칙을 따로 정해야 한다. HTTP 상태 코드는 이미 `calls[].status` 에 있다.

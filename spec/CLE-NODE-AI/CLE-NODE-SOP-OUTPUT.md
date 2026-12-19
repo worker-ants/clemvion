@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "d016c817dbdb7f7419db0ca56196b3f2feb4a2e3173775a2e9c0dfed8ca1c708"
-read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+content_hash: "c8a489eb3d4cabc39d5b7a88a0e8def56753cdf6862e493a89ebe33c62712fe3"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "2c30d52362a790c2cc68a74377c32132e6d18ec7e0a61795ee1edbf8f4921bd0"
-etag: "sha256-0292e41cddc7b19027a9b4e13b6dc10c5b1653ca7a386f829e26fb812911374f"
+mirror_sha256: "512ae920cb00cdd00fc4a9ceb224cdab703e8c890c5c5fd6026580e333025fd7"
+etag: "sha256-dd999d3c5f2ffb13b9b1ecb7187b1074dd75e92e37c874be95c31d729aa2253b"
 ---
 ## 개요
 
@@ -328,7 +328,7 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `output.result.turnCount` | number | 최대 턴에 닿았으면 `config.maxTurns` 와 같다. 세션 LLM 호출 한도에 닿아도 이 케이스이고 그때는 더 작을 수 있다 |
+| `output.result.turnCount` | number | 최대 턴에 닿았으면 `config.maxTurns` 와 같다. 세션 LLM 호출 한도로 이 케이스가 되면 더 작을 수 있다([이 케이스가 아닌 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
 | `port` | `"max_turns"` | 시스템 포트. `maxTurns` 가 0 이면 최대 턴으로는 끝나지 않는다 |
 
 ### Case: 에러
@@ -355,6 +355,7 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 | --- | --- | --- |
 | `output.error.code` | string | [에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)의 코드 |
 | `output.error.details.retryable` | boolean | 늘 싣는다 |
+| `output.error.details.retryAfterSec?` | number | `rate_limit` 이고 제공자가 대기 시간을 알렸을 때의 초 단위 값(올림). 0 이하거나 `_retryState` 만료 시한(기본 60분) 이상이면 싣지 않는다 |
 | `output.error.details.llmErrorClass?` | string | LLM 에러일 때 분류 원문 |
 | `output.result` | SopAgentResult | 그때까지의 결과. 요청 건은 진행 중 상태 그대로다 |
 | `_retryState` | object(최상위) | `retryable` 이 true 일 때만 싣는다([재시도](CLE-NODE-SOP-EXEC.md#재시도)) |
@@ -415,10 +416,10 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 - 턴 하나에 `meta.turnDebug` 항목 하나를 만든다. 모양은 공통 타입 `TurnDebugEntry` 의 `{ turnIndex, llmCalls, totalDurationMs }` 다.
 - `turnIndex` 는 AI 에이전트 멀티턴과 같은 규칙으로 센다. `llmCalls` 에는 그 턴의 LLM 호출을 부른 순서대로 싣는다. 형식은 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT-DEBUG.md)의 LLM 호출 기록이다.
 - 연산 이름(분류 · 추출 · 판정 · 작성)과 프롬프트 버전은 항목에 넣지 않는다. 추적의 `llm` 이벤트가 `turnIndex` 와 `callIndex` 로 이 항목을 가리키며 연산 이름을 싣는다.
-- 저장 시점은 턴 끝이다. 입력 대기면 재개 체크포인트와, 출력 포트로 나가면 마지막 노드 출력과, 재개 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션으로 저장한다. 그 턴의 추적 이벤트도 같은 트랜잭션에 든다. 턴 중간에는 저장하지 않는다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)).
+- 저장 시점은 턴 끝이다. 입력 대기 · 출력 포트 · 재개 턴 에러의 저장과 같은 트랜잭션에 그 턴의 추적 이벤트와 함께 넣는다. 턴 중간에는 저장하지 않는다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)).
 - 대화 종료 명령으로 끝나면 LLM 을 부르지 않으므로 항목을 더하지 않는다. 추적에는 `node_end` 이벤트 하나만 남는다.
 - 턴이 중간에 끊기면(크래시) 그 턴의 항목도 추적 이벤트도 남지 않는다. 그래서 탭에 그 턴의 묶음이 없다.
-- 실행 중지 · 실행 시간 한도 · 안전 종료로 끝난 실행의 마지막 턴은 끝까지 돈다. 그 턴의 저장이 종결 가드에 막히면 항목과 추적 이벤트가 남지 않는다([실행과 확인 카드 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
+- 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 끝나 그 턴의 저장이 종결 가드에 막혀도 같다([실행과 확인 카드 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
 - 최근 50턴만 남긴다. 오래된 항목부터 지운다.
 
 ## 절차 추적 탭
@@ -450,7 +451,7 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 | 거친 절차 | `candidates` · `choice` · `declined` · `transition` · `lock` |
 | 값과 출처 | `acquire` · `knowledge`. 값마다 출처 칩을 붙이고 AI 가 만든 값을 표시한다 |
 | 검증 결과 | `validation` · `automation` · `confirm` |
-| 도구 호출 | `tool_call`. 도구 계약 · operation · 결과나 에러 분류와 실행기 코드 · 소요 시간 · 소유권 판정. 모의 응답으로 대신한 호출을 표시한다 |
+| 도구 호출 | `tool_call`. 도구 계약 · operation · 결과나 에러 분류와 실행기 코드 · [근거 코드](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md#도구-실패의-근거-코드) · 소요 시간 · 소유권 판정. 모의 응답으로 대신한 호출을 표시한다 |
 
 - `llm` 이벤트는 각 묶음 안에 연산 이름 · 모델 · 토큰 · 소요 시간으로 보이고 같은 턴의 LLM 호출 기록으로 이어 준다.
 - `handoff` · `limit` · `error` · `unmatched` · `node_end` 는 턴 끝에 강조해 보인다.
@@ -462,16 +463,24 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 
 결정일: 2026-12-03
 
-제안서 출력의 `threads` 를 `cases` 로 바꿨다. clemvion 에는 이미 대화 스레드(`ConversationThread`)가 있고 노드 출력 옆에 대화 항목이 함께 다닌다. 같은 이름이면 다음 노드 작성자가 표현식에서 둘을 헷갈린다. 기각한 대안은 `threads` 를 그대로 쓰는 안이다. agent-demo 와 이름은 같아지지만 위 혼동이 남는다.
+제안서 출력의 `threads` 를 `cases` 로 바꿨다. 노드 출력 옆에 함께 다니는 대화 스레드(`ConversationThread`)와 이름이 같으면 다음 노드 작성자가 표현식에서 둘을 헷갈린다. `threads` 를 그대로 쓰면 agent-demo 와 이름은 같아지지만 이 혼동이 남아 기각했다.
 
 ### 넘김 결과의 요청 건을 `handoff` 안에 다시 싣지 않는다
 
 결정일: 2026-12-03
 
-턴 처리의 넘김 결과에는 `cases` 가 있다. 노드 출력은 모든 포트가 `output.result.cases` 를 함께 쓰므로 `handoff` 에는 넘김을 일으킨 요청 건 ID 만 둔다. 같은 목록을 두 곳에 두면 다음 노드가 어느 쪽을 읽어야 하는지 모호하다. 기각한 대안은 `handoff.cases` 를 두는 안이다. 출력이 커지고 두 목록이 어긋날 자리가 생긴다.
+모든 포트가 `output.result.cases` 를 함께 쓰므로 `handoff` 에는 넘김을 일으킨 요청 건 ID 만 둔다. `handoff.cases` 도 두는 안은 기각했다. 출력이 커지고 두 목록이 어긋날 수 있으며 다음 노드가 어느 쪽을 읽어야 하는지 모호하다.
 
 ### LLM 호출 기록에 도구 호출을 싣지 않는다
 
 결정일: 2026-12-03
 
-AI 에이전트는 `turnDebug` 항목에 도구 호출을 함께 싣는다. SOP 노드는 도구 호출을 추적 이벤트 `tool_call` 에 남긴다. 그 이벤트에는 인자의 출처와 소유권 판정이 있어 `turnDebug` 보다 자세하다. 두 곳에 남기면 크기만 늘고 어긋날 수 있어 기각했다.
+도구 호출은 추적 이벤트 `tool_call` 에 남긴다. 인자의 출처와 소유권 판정까지 있어 `turnDebug` 보다 자세하다. AI 에이전트처럼 `turnDebug` 에도 남기면 크기만 늘고 어긋날 수 있어 기각했다.
+
+### 재시도할 수 없게 되는 대기 시간은 싣지 않는다
+
+결정일: 2026-12-18
+
+서버는 `retryAfterSec` 이 지나기 전의 마지막 턴 재시도를 거절한다. 대기 시간이 `_retryState` 만료 시한 이상이면 다 기다린 뒤에는 재시도 상태가 없어 [다시 시도]를 한 번도 쓸 수 없다. 값을 빼면 바로 재시도할 수 있고 제한이 풀리지 않았으면 같은 에러로 다시 끝난다. 0 이하는 기다릴 시간이 없다는 뜻이라 싣지 않는다.
+
+- 기각: 만료 시한으로 줄여 싣는 안. 그 시각에는 재시도 상태도 만료된다.
