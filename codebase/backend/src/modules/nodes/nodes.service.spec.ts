@@ -513,6 +513,53 @@ describe('NodesService', () => {
       );
     });
 
+    it('create 는 남의 개인 통합을 다른 서비스 유형의 연결에 넣어도 없는 통합으로 거절한다', async () => {
+      // HTTP 통합을 cafe24 자리에 넣었다. 서비스 유형 검사가 먼저 돌면 남의 개인 통합의 유형이 응답에 드러난다.
+      mockRepo.findOne.mockResolvedValue(null);
+      txManager.query.mockResolvedValue([
+        { id: HTTP, scope: 'personal', created_by: 'someone' },
+      ]);
+
+      const err = await service
+        .create('wf-1', WS, USER, {
+          type: 'sop_agent',
+          category: NodeCategory.AI,
+          label: 'SOP',
+          config: { connections: { cafe24: HTTP } },
+        })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(BadRequestException);
+      expect((err as BadRequestException).getResponse()).toEqual({
+        code: 'VALIDATION_ERROR',
+        message: 'Integration not found',
+        details: [
+          {
+            field: 'config.connections.cafe24',
+            code: 'INVALID_FIELD',
+            message: 'Integration not found',
+          },
+        ],
+      });
+      expect(txManager.find).not.toHaveBeenCalled();
+    });
+
+    it('update 는 남의 개인 통합을 다른 서비스 유형의 연결에 넣어도 없는 통합으로 거절한다', async () => {
+      mockRepo.findOne.mockResolvedValue(sopNode({}));
+      txManager.query.mockResolvedValue([
+        { id: HTTP, scope: 'personal', created_by: 'someone' },
+      ]);
+
+      await expect(
+        service.update('n1', WS, USER, {
+          config: { connections: { cafe24: HTTP } },
+        }),
+      ).rejects.toMatchObject({
+        response: { message: 'Integration not found' },
+      });
+      expect(txManager.find).not.toHaveBeenCalled();
+    });
+
     it('create 는 설정 모양이 틀리면 400 VALIDATION_ERROR 로 거절한다', async () => {
       mockRepo.findOne.mockResolvedValue(null);
 

@@ -3554,6 +3554,43 @@ describe('WorkflowsService', () => {
         });
       });
 
+      it('saveCanvas 는 남의 개인 통합을 다른 서비스 유형의 연결에 넣어도 없는 통합으로 거절한다', async () => {
+        // MakeShop 통합을 cafe24 자리에 넣었다. 서비스 유형 검사가 먼저 돌면 남의 개인 통합의 유형이 응답에 드러난다.
+        mockTransactionManager.query.mockResolvedValueOnce([
+          { id: MAKESHOP, scope: 'personal', created_by: OTHER_USER },
+        ]);
+        mockTransactionManager.find.mockImplementation((entity: unknown) =>
+          Promise.resolve(
+            entity === Integration
+              ? [{ id: MAKESHOP, serviceType: 'makeshop', credentials: {} }]
+              : [],
+          ),
+        );
+
+        await expect(
+          service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', {
+            nodes: [trigger, sopNode({ connections: { cafe24: MAKESHOP } })],
+            edges: [],
+          }),
+        ).rejects.toMatchObject({
+          response: {
+            code: 'VALIDATION_ERROR',
+            message: 'Integration not found',
+            details: [
+              {
+                field: 'nodes[1].config.connections.cafe24',
+                code: 'INVALID_FIELD',
+                message: 'Integration not found',
+              },
+            ],
+          },
+        });
+        expect(mockTransactionManager.find).not.toHaveBeenCalledWith(
+          Integration,
+          expect.anything(),
+        );
+      });
+
       it('restoreVersion 은 SOP 에이전트 설정을 다시 거절하지 않는다', async () => {
         restoreSnapshot([trigger, sopNode({ maxTurns: 999 })]);
 

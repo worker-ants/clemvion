@@ -19,14 +19,11 @@ const OWNER = '44444444-4444-4444-8444-444444444444';
 const OTHER = '55555555-5555-4555-8555-555555555555';
 const BOOK = '66666666-6666-4666-8666-666666666666';
 
-function ref(
-  integrationId: string | null,
-  expression = false,
-): NodeIntegrationRef {
+function ref(targetId: string | null, expression = false): NodeIntegrationRef {
   return {
     kind: 'integrationId',
     field: 'config.integrationId',
-    integrationId,
+    targetId,
     expression,
   };
 }
@@ -35,7 +32,7 @@ function bookRef(bookId: unknown): NodeIntegrationRef {
   return {
     kind: 'procedureBook',
     field: 'config.procedureBookId',
-    integrationId: typeof bookId === 'string' ? bookId : null,
+    targetId: typeof bookId === 'string' ? bookId : null,
     expression: typeof bookId === 'string' && bookId.includes('{{'),
   };
 }
@@ -68,7 +65,7 @@ async function unusable(
     check,
     candidates: refs.map((r, i) => ({ nodeId: `node-${i}`, ref: r })),
   });
-  return out.map((c) => c.ref.integrationId);
+  return out.map((c) => c.ref.targetId);
 }
 
 describe('findUnusableIntegrationRefs', () => {
@@ -501,6 +498,188 @@ describe('절차집 참조 (SOP 에이전트 config.procedureBookId)', () => {
         field: 'config.connections.cafe24',
       },
       { nodeId: 'new-1', nodeLabel: '상담', field: 'config.procedureBookId' },
+    ]);
+  });
+});
+
+describe('통합 참조와 절차집 참조가 섞인 요청', () => {
+  /** 판정이 읽은 표와 그 매개변수. 자원마다 표 하나를 한 번만 읽는다. */
+  function queriedTables(runner: ReturnType<typeof makeRunner>) {
+    return runner.query.mock.calls
+      .map(([sql, params]) => [/FROM (\w+)/.exec(sql)?.[1], params])
+      .sort(([a], [b]) => String(a).localeCompare(String(b)));
+  }
+
+  const nodes = [
+    {
+      nodeId: 'n-1',
+      type: 'sop_agent',
+      config: {
+        procedureBookId: MISSING,
+        connections: { http: PERSONAL, cafe24: ORG },
+      },
+      fieldPrefix: 'nodes[0].',
+    },
+    {
+      nodeId: 'n-2',
+      type: 'send_email',
+      config: { integrationId: MISSING },
+      fieldPrefix: 'nodes[1].',
+    },
+    {
+      nodeId: 'n-3',
+      type: 'sop_agent',
+      config: { procedureBookId: BOOK, connections: {} },
+      fieldPrefix: 'nodes[2].',
+    },
+    {
+      nodeId: 'n-4',
+      type: 'sop_agent',
+      config: { procedureBookId: 7 },
+      fieldPrefix: 'nodes[3].',
+    },
+    {
+      nodeId: 'n-5',
+      type: 'ai_agent',
+      config: {
+        mcpServers: [{ integrationId: ORG }, { integrationId: PERSONAL }],
+      },
+      fieldPrefix: 'nodes[4].',
+    },
+  ];
+
+  it('저장 검사는 자원 종류로 묶지 않고 노드 · 자리 순서대로 모아 거절한다', async () => {
+    const logger = { warn: jest.fn() };
+    const runner = makeRunner();
+    const error = await assertNodeIntegrationRefsUsable(runner, logger, {
+      workspaceId: 'ws-1',
+      workflowAuthorId: OWNER,
+      saverId: OTHER,
+      nodes,
+    }).catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    // 남의 개인 통합(nodes[0] · nodes[4])과 없는 통합(nodes[1])의 항목은 자리만 다르고 나머지가 같다.
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: [
+        'Integration not found',
+        'Procedure book not found',
+        'Integration not found',
+        'Procedure book not found',
+        'Integration not found',
+      ].join('; '),
+      details: [
+        {
+          field: 'nodes[0].config.connections.http',
+          message: 'Integration not found',
+          code: 'INVALID_FIELD',
+        },
+        {
+          field: 'nodes[0].config.procedureBookId',
+          message: 'Procedure book not found',
+          code: 'INVALID_FIELD',
+        },
+        {
+          field: 'nodes[1].config.integrationId',
+          message: 'Integration not found',
+          code: 'INVALID_FIELD',
+        },
+        {
+          field: 'nodes[3].config.procedureBookId',
+          message: 'Procedure book not found',
+          code: 'INVALID_FIELD',
+        },
+        {
+          field: 'nodes[4].config.mcpServers[1].integrationId',
+          message: 'Integration not found',
+          code: 'INVALID_FIELD',
+        },
+      ],
+    });
+    // 거절 이유는 서버 로그에만 남는다. 개인 통합만 남기고 없는 통합 · 절차집은 남기지 않는다.
+    expect(logger.warn.mock.calls).toEqual(
+      ['n-1', 'n-5'].map((nodeId) => [
+        {
+          message: 'Personal integration use rejected',
+          workspaceId: 'ws-1',
+          context: {
+            path: 'save',
+            nodeId,
+            integrationId: PERSONAL,
+            reason: 'saver_not_owner',
+          },
+        },
+      ]),
+    );
+    expect(queriedTables(runner)).toEqual([
+      ['integration', [[PERSONAL, ORG, MISSING], 'ws-1']],
+      ['procedure_book', [[MISSING, BOOK], 'ws-1']],
+    ]);
+  });
+
+  it('복원은 절차집을 존재로만 보고 멤버십은 개인 통합의 소유자만 읽는다', async () => {
+    const logger = { warn: jest.fn() };
+    const runner = makeRunner([]);
+    const { configs, cleared } = await clearUnusableNodeIntegrationRefs(
+      runner,
+      logger,
+      {
+        workspaceId: 'ws-1',
+        workflowAuthorId: OWNER,
+        check: { path: 'restore' },
+        nodes: nodes.map((node) => ({ ...node, nodeLabel: node.nodeId })),
+      },
+    );
+
+    expect(configs).toEqual([
+      { connections: { cafe24: ORG } },
+      {},
+      { procedureBookId: BOOK, connections: {} },
+      {},
+      { mcpServers: [{ integrationId: ORG }] },
+    ]);
+    expect(cleared).toEqual([
+      {
+        nodeId: 'n-1',
+        nodeLabel: 'n-1',
+        field: 'config.connections.http',
+      },
+      {
+        nodeId: 'n-1',
+        nodeLabel: 'n-1',
+        field: 'config.procedureBookId',
+      },
+      { nodeId: 'n-2', nodeLabel: 'n-2', field: 'config.integrationId' },
+      { nodeId: 'n-4', nodeLabel: 'n-4', field: 'config.procedureBookId' },
+      {
+        nodeId: 'n-5',
+        nodeLabel: 'n-5',
+        field: 'config.mcpServers[1].integrationId',
+      },
+    ]);
+    expect(
+      logger.warn.mock.calls.map(([entry]) => entry.context.reason),
+    ).toEqual(['owner_not_member', 'owner_not_member']);
+    expect(queriedTables(runner)).toEqual([
+      ['integration', [[PERSONAL, ORG, MISSING], 'ws-1']],
+      ['procedure_book', [[MISSING, BOOK], 'ws-1']],
+      ['workspace_member', ['ws-1', [OWNER]]],
+    ]);
+  });
+
+  it('복원에 절차집과 조직 통합만 있으면 멤버십을 읽지 않는다', async () => {
+    const runner = makeRunner([]);
+    expect(
+      await unusable(
+        { path: 'restore' },
+        OWNER,
+        [bookRef(BOOK), bookRef(MISSING)],
+        runner,
+      ),
+    ).toEqual([MISSING]);
+    expect(queriedTables(runner)).toEqual([
+      ['procedure_book', [[BOOK, MISSING], 'ws-1']],
     ]);
   });
 });
