@@ -2,19 +2,19 @@
 id: "CLE-WF-DATA-SAVE"
 title: "워크플로우 데이터 — 저장 흐름과 복제"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-DATA"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-DATA"]
 area: "CLE-WF"
-content_hash: "e7d723ed9ce4dce66a101decf05a40a8f5901479819dff5a85bcbbb6c50c37a1"
-read_as: "approved_fallback"
-task: "CLE-T-2P8P1M"
+content_hash: "7bba4933b74a4f1539e246e912c015d34ee697a0accfcb61c4f5543c3bfec008"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "a2051419bf2cc5ee590287405743a530d0ffa2c697b2daf9e05d73ca7e00fe11"
-etag: "sha256-44aaf46a3b405f7e10ed09b9d3ef2ce8a3c4dbaba6c97290afb159ff970d0470"
+mirror_sha256: "1918ece6c68837e9f7d81fea7c56bd78c51c09353582a83874544c814dd6155d"
+etag: "sha256-8d29f38828bc9e368a39d8b4eb4390c345725ba8af559423fdd20ba58d5aeb77"
 ---
 ## 개요
 
@@ -68,7 +68,7 @@ sequenceDiagram
 
 버전 행을 만드는 전용 API(`POST /api/workflows/:id/versions`)는 없다. 버전 조회 API 와 복원 흐름(`POST /:id/versions/:versionId/restore` 가 스냅샷을 검사한 뒤 캔버스 저장과 같은 쓰기 경로로 `Restored from vN` 새 버전을 만듦)은 [버전 기록](CLE-WF-VERSION.md) 이 정한다.
 
-저장과 별개로 `GET /api/workflows/:id/graph-warnings` 는 같은 그래프 경고 규칙 평가를 저장 없이 돌려준다. 프론트엔드는 이 API 대신 500ms debounce 로 로컬 평가를 한다([그래프 경고 규칙](CLE-WF-WARN.md)).
+저장과 별개로 `GET /api/workflows/:id/graph-warnings` 는 같은 그래프 경고 규칙 평가를 저장 없이 돌려준다. 공유 패키지 규칙은 프론트엔드가 500ms debounce 로 로컬에서 평가하고 이 API 결과를 쓰지 않는다. 편집기에 보이는 백엔드 전용 경고(지금은 SOP 에이전트 노드의 그래프 경고)는 편집기를 열 때 이 API 를 한 번 불러 받고 그 뒤로는 저장 응답의 `graphWarnings` 로 바꾼다([편집기의 백엔드 전용 경고 표시](CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
 
 ## 어시스턴트 편집의 저장 경로
 
@@ -89,6 +89,12 @@ AI 어시스턴트의 편집 도구 호출은 **DB 를 직접 건드리지 않�
 파일 형식과 가져오기 검사 순서는 [워크플로우 목록과 폴더](CLE-WF-LIST.md) 가 정한다.
 
 ## Rationale
+
+### 편집기는 열 때만 그래프 경고 조회를 부른다
+
+결정일: 2026-12-20
+
+이 문서는 프론트엔드가 그래프 경고 조회를 쓰지 않는다고 적었다. 지금 편집기는 열 때 한 번 부르므로 문장을 고쳤다(NERV Task `CLE-T-W2K6CR`). 계약은 바꾸지 않았다. 부르는 때와 보이는 규칙은 [그래프 경고 규칙](CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)이 정한다.
 
 ### 통합 참조 검사는 워크플로우 행을 잠근 뒤에 한다
 

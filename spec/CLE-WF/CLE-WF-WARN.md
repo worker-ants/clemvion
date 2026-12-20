@@ -2,19 +2,19 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "ecf34409d4bdef13f2fdc34e263e60d054607b39714699abb5d68c4554db2d13"
+content_hash: "d6e3cd874488bdb66606b4376e10de086802a9a03b075d11888ed4b785c69d23"
 read_as: "approved"
 task: null
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "b0c0f5a04c1f0c4b87155cb8c59ad6f7bdb81f3b80a8614081d4cdccfe897caf"
-etag: "sha256-5a9ebabee0ad50fe0fda60af27baefa134e1d8a8a1cd06cd3455b78ad2abb8b5"
+mirror_sha256: "9c7353ef5a12ae64d3366206ff3c2fec3193ffde2b0b7a92ed2f2a29478d1ca6"
+etag: "sha256-e2817ae4a6cb67e112d2028f328d64136570c871e0acbbee237eba6f3d4a237a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -125,7 +125,7 @@ export interface GraphWarningRuleResult {
 
 같은 불변식을 세 시점에서 지킨다. 특히 심각도 `error` 규칙이 그렇다.
 
-1. **워크플로우 저장 요청**: `WorkflowsService.saveCanvas` 가 노드·연결선 동기화(`syncNodes`, `syncEdges`)와 같은 트랜잭션에서 `evaluateGraphWarnings` 를 부른다. 심각도 `error` 가 있으면 `BadRequestException(GRAPH_VALIDATION_FAILED)` 을 던져 되돌린다. 구현됨.
+1. **워크플로우 저장 요청**: `WorkflowsService.saveCanvas` 가 노드·연결선 동기화(`syncNodes`, `syncEdges`)와 같은 트랜잭션에서 `evaluateGraphWarnings` 를 부른다. 심각도 `error` 가 있으면 `BadRequestException(GRAPH_VALIDATION_FAILED)` 을 던져 되돌린다. 백엔드 전용 규칙은 아래 「예외: 백엔드 전용 비동기 규칙」 문단을 따른다. 구현됨.
 2. **프론트엔드 캔버스**: 그래프가 바뀔 때마다 `evaluateGraphWarningsLocal` 로 로컬에서 평가해 노드별 배지를 붙이고 저장 버튼을 제어한다. 에디터는 500ms debounce 로 평가한다. 구현됨.
 3. **실행 시**: 노드 핸들러나 엔진의 그래프 검사 단계에서 자기 노드를 중심으로 평가한다. 이 규약과 별개로 실행 시 직접 짠 검사(예: `PARALLEL_NESTED_DEPTH_EXCEEDED` 던지기)와 메시지 뜻이 일치해야 한다.
 
