@@ -36,11 +36,13 @@ export const SOP_METRICS_VIOLATION_ITEM_LIMIT = 200;
 /**
  * 지워지면 그 지표에서 이벤트를 빼는 최상위 필드(NERV `CLE-SOP-EVAL-TRACE-STORE` 「지표 계산」 표).
  *
- * 범위 밖 비율은 필드가 두 이벤트(`turn_start` · `unmatched`)에 나뉘어 있어 `addTurn` 이 따로 본다. 절차 준수율은
- * `effect` 말고도 위반 판정이 미판정인 상태 변경 호출을 함께 뺀다.
+ * 이 표 밖에 있는 규칙은 하나다. 절차 준수율은 `effect` 말고도 위반 판정(`findSopStage1Violations`)이 미판정으로 낸
+ * 상태 변경 호출을 함께 뺀다(`addProcedureCompliance`). 판정이 읽는 필드를 늘리면 그쪽도 함께 본다.
+ * 범위 밖 비율은 필드가 두 이벤트에 나뉘어 있어 이벤트 종류별로 적고 `addTurn` 이 읽는다.
  */
 const DROPPABLE_FIELDS = {
   procedureCompliance: ['effect'],
+  outOfScope: { turn_start: ['input'], unmatched: ['kind'] },
   autoCompletion: ['port'],
   handoffByReason: ['port', 'handoffReason'],
   toolCallFailure: ['contractId', 'operation', 'ok'],
@@ -206,11 +208,16 @@ export class SopProductMetricsAccumulator {
   private turns = 0;
   private messageTurns = 0;
   private toolCalls = 0;
+  /** `effect` 가 남은 상태 변경 호출 전체. 지운 필드나 미판정으로 뺀 호출은 분모에서 빠지지만 여기에는 든다 */
   private stateChangeCalls = 0;
+  /** 종료한 대화 전체. 지운 필드로 뺀 대화도 센다 */
   private ended = 0;
+  /** 절차 준수율. `calls` 는 분모(판정할 수 있는 상태 변경 호출), `unconfirmed` 는 분자 */
   private readonly compliance = { unconfirmed: 0, calls: 0 };
+  /** 자동 완결률. `ended` 는 분모(`port` 가 남은 종료 대화), `completed` 는 분자 */
   private readonly completion = { completed: 0, ended: 0 };
   private readonly handoffs = new Map<string | null, number>();
+  /** 이관 사유별 비율의 분모(`port` · `handoffReason` 이 남은 종료 대화) */
   private handoffEnded = 0;
   private readonly outOfScope = { concept: 0, messageTurns: 0 };
   private readonly tools = new Map<string, ToolStats>();
@@ -361,12 +368,18 @@ export class SopProductMetricsAccumulator {
             this.messageTurns++;
             message = true;
           }
-          dropped ||= isSopTraceFieldDropped(data, 'input');
+          dropped ||= hasDroppedField(
+            data,
+            DROPPABLE_FIELDS.outOfScope.turn_start,
+          );
           break;
         }
         case 'unmatched':
           if (data.kind === 'concept') concept = true;
-          dropped ||= isSopTraceFieldDropped(data, 'kind');
+          dropped ||= hasDroppedField(
+            data,
+            DROPPABLE_FIELDS.outOfScope.unmatched,
+          );
           break;
         case 'tool_call':
           this.addToolCall(data);
@@ -386,22 +399,33 @@ export class SopProductMetricsAccumulator {
     const { violations, undecided } = findSopStage1Violations(turnEvents);
     this.violations.add(turnEvents, violations);
     this.undecided.add(turnEvents, undecided);
+    this.addProcedureCompliance(turnEvents, violations, undecided);
+  }
 
-    const unconfirmed = stateChangeEventIds(violations);
-    const unknown = stateChangeEventIds(undecided);
+  /**
+   * 절차 준수율의 분자와 분모를 센다. 분모는 `effect` 가 남은 상태 변경 호출 중 판정이 미판정이 아닌 것이고, 분자는
+   * 그중 확인 없는 상태 변경으로 판정된 것이다. `effect` 가 지워졌거나 위반 판정이 미판정으로 낸 호출은 뺀 수에 센다.
+   */
+  private addProcedureCompliance(
+    turnEvents: readonly SopMetricsEventRow[],
+    violations: readonly SopStage1Finding[],
+    undecided: readonly SopStage1Finding[],
+  ): void {
+    const violatedIds = unconfirmedStateChangeIds(violations);
+    const undecidedIds = unconfirmedStateChangeIds(undecided);
     for (const { id, type, data } of turnEvents) {
       if (type !== 'tool_call') continue;
-      const dropped = hasDroppedField(
+      const effectDropped = hasDroppedField(
         data,
         DROPPABLE_FIELDS.procedureCompliance,
       );
-      const stateChange = !dropped && isSopStateChangeCall(data);
-      if (stateChange) this.stateChangeCalls++;
-      if (dropped || unknown.has(id)) {
+      const isStateChange = !effectDropped && isSopStateChangeCall(data);
+      if (isStateChange) this.stateChangeCalls++;
+      if (effectDropped || undecidedIds.has(id)) {
         this.excluded.procedureCompliance++;
-      } else if (stateChange) {
+      } else if (isStateChange) {
         this.compliance.calls++;
-        if (unconfirmed.has(id)) this.compliance.unconfirmed++;
+        if (violatedIds.has(id)) this.compliance.unconfirmed++;
       }
     }
   }
@@ -469,7 +493,7 @@ export class SopProductMetricsAccumulator {
 
   /** 그 지표가 읽는 필드가 지워졌으면 뺀 수를 올리고 참을 돌려준다. */
   private exclude(
-    metric: keyof typeof DROPPABLE_FIELDS,
+    metric: Exclude<keyof typeof DROPPABLE_FIELDS, 'outOfScope'>,
     data: Record<string, unknown>,
   ): boolean {
     const dropped = hasDroppedField(data, DROPPABLE_FIELDS[metric]);
@@ -545,7 +569,7 @@ function hasDroppedField(
 }
 
 /** 확인 없는 상태 변경으로 나온 호출의 이벤트 id */
-function stateChangeEventIds(
+function unconfirmedStateChangeIds(
   found: readonly SopStage1Finding[],
 ): Set<number | string> {
   return new Set(

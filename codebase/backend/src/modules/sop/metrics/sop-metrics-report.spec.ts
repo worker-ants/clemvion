@@ -4,6 +4,7 @@ import {
   SOP_METRICS_SESSION_CHUNK,
   type SopMetricsDb,
 } from './sop-metrics-report';
+import { dropFields } from './__test-utils__/sop-violation-events';
 import type { SopMetricsEventRow } from './sop-product-metrics';
 
 const WS = '11111111-2222-4333-8444-555555555555';
@@ -195,6 +196,78 @@ describe('buildSopMetricsReport', () => {
     ]);
     expect(report.counts.conversations).toBe(SOP_METRICS_SESSION_CHUNK + 1);
     expect(report.counts.endedConversations).toBe(
+      SOP_METRICS_SESSION_CHUNK + 1,
+    );
+  });
+
+  it('지운 필드가 있는 행을 뺀 수와 미판정으로 싣는다', async () => {
+    const { db } = fakeDb(
+      ['s1'],
+      [
+        row('s1', 1, 'turn_start', {
+          input: { kind: 'message', text: 'x' },
+          identity: null,
+          principal: null,
+        }),
+        dropFields(
+          row('s1', 2, 'tool_call', {
+            contractId: 'order.cancel',
+            effect: 'update',
+            ok: true,
+          }),
+          'effect',
+        ),
+        row('s1', 3, 'node_end', { port: 'completed', cases: [], turns: 1 }),
+      ],
+      {},
+    );
+
+    const report = await buildSopMetricsReport(db, ARGS, NOW);
+
+    expect(report.droppedFieldExclusions.procedureCompliance).toBe(1);
+    expect(report.undecidedViolations.counts.unconfirmed_state_change).toBe(1);
+    expect(report.undecidedViolations.items).toEqual([
+      {
+        kind: 'unconfirmed_state_change',
+        executionId: 'exec-s1',
+        nodeExecutionId: 'ne-s1',
+        eventId: 2,
+      },
+    ]);
+    expect(report.violations.counts.unconfirmed_state_change).toBe(0);
+  });
+
+  it('묶음이 둘로 나뉘어도 지운 필드로 뺀 수와 미판정을 합친다', async () => {
+    const sessions = Array.from(
+      { length: SOP_METRICS_SESSION_CHUNK + 1 },
+      (_, i) => `s${String(i).padStart(4, '0')}`,
+    );
+    const events = sessions.flatMap((s, i) => [
+      row(s, i * 2 + 1, 'turn_start', {
+        input: { kind: 'message', text: 'x' },
+        identity: null,
+        principal: null,
+      }),
+      dropFields(
+        row(s, i * 2 + 2, 'tool_call', {
+          contractId: 'order.cancel',
+          effect: 'update',
+          ok: true,
+        }),
+        'effect',
+      ),
+    ]);
+    const { db, calls } = fakeDb(sessions, events, {});
+
+    const report = await buildSopMetricsReport(db, ARGS, NOW);
+
+    expect(calls.filter((c) => c.sql.includes('ANY($3::text[])'))).toHaveLength(
+      2,
+    );
+    expect(report.droppedFieldExclusions.procedureCompliance).toBe(
+      SOP_METRICS_SESSION_CHUNK + 1,
+    );
+    expect(report.undecidedViolations.counts.unconfirmed_state_change).toBe(
       SOP_METRICS_SESSION_CHUNK + 1,
     );
   });

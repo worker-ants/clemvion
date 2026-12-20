@@ -120,6 +120,10 @@ export function findSopStage1Violations(
  * 확인 없는 상태 변경 판정을 만든다. `confirmed` 로 남은 확인이 있거나 `effect` 가 `read` 로 남은 호출은
  * `findSopUnconfirmedStateChanges` 에서 이미 빠졌다. 남은 호출은 `effect` 가 지워졌거나 같은 요청 건에 `state` 가 지워진
  * `confirm` 이 있으면 미판정이다.
+ *
+ * 남은 호출인지는 `findSopUnconfirmedStateChanges` 가 돌려준 이벤트 객체의 참조로 가른다(그 함수는 입력 객체를 그대로
+ * 돌려준다). 이벤트 id 는 테스트 픽스처에서 겹칠 수 있어 키로 쓰지 않는다. 입력을 복제한 이벤트를 `call` 로 넘기면
+ * `'none'` 이 나오므로 같은 `turnEvents` 의 원소만 넘긴다.
  */
 function stateChangeJudge(
   turnEvents: readonly SopViolationEvent[],
@@ -143,6 +147,12 @@ function stateChangeJudge(
   };
 }
 
+/**
+ * 소유자 확인 없는 호출 판정. 성공(`ok`)한 호출만 대상이다.
+ * - `ok` 가 거짓으로 남았으면 대상이 아니다. 지워졌으면 성공 여부를 몰라 계속 본다.
+ * - `owner` 가 지워졌으면 미판정이다.
+ * - 소유자 확인이 필요한데 `matched` 가 아니면 위반이다. 단 `ok` 가 지워졌으면 성공 여부를 몰라 미판정이다.
+ */
 function judgeOwnerCall(data: Record<string, unknown>): Verdict {
   const okDropped = isSopTraceFieldDropped(data, 'ok');
   if (data.ok !== true && !okDropped) return 'none';
