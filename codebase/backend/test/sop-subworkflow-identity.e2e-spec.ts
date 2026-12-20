@@ -86,7 +86,9 @@ describe('서브 워크플로우 안의 SOP 노드 identity (e2e)', () => {
   });
   const hasIdentityMapping = (n: ChainNode): boolean =>
     n.type === 'workflow' &&
-    (n.config.inputMapping as InputMapping[]).some(isIdentityMapping);
+    ((n.config.inputMapping as InputMapping[] | undefined) ?? []).some(
+      isIdentityMapping,
+    );
 
   /**
    * 부모 워크플로우를 저장한다.

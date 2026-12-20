@@ -23,7 +23,11 @@ import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { NestFactory } from '@nestjs/core';
 import { LlmService } from '../modules/llm/llm.service';
-import { SopLlmAdapter, type SopLlmChatService } from '../modules/sop/llm';
+import {
+  SopLlmAdapter,
+  type SopLlmAdapterOptions,
+  type SopLlmChatService,
+} from '../modules/sop/llm';
 import type { SopLlmPort } from '../modules/sop/runner/sop-runner.ports';
 import { SopEvalCliModule } from '../modules/sop/eval/sop-eval-cli.module';
 import {
@@ -91,8 +95,18 @@ export function evalSopChatService(
   };
 }
 
+/** 명령 인자를 SOP LLM 어댑터 설정으로 옮긴다. 작성 설정을 주지 않으면 어댑터가 판단용으로 응답을 쓴다. */
+export function evalSopAdapterOptions(
+  args: Pick<SopEvalArgs, 'judgeConfigId' | 'composeConfigId'>,
+): SopLlmAdapterOptions {
+  return {
+    judgment: { llmConfigId: args.judgeConfigId },
+    reply: args.composeConfigId ? { llmConfigId: args.composeConfigId } : null,
+  };
+}
+
 /** 경량 모듈을 부팅해 제품 `LlmService` 로 SOP LLM 포트를 만들고 `run` 이 끝나면 닫는다. */
-async function withSopLlm<T>(
+export async function withSopLlm<T>(
   args: SopEvalArgs,
   run: (llm: SopLlmPort) => Promise<T>,
 ): Promise<T> {
@@ -100,12 +114,10 @@ async function withSopLlm<T>(
     logger: ['error', 'warn'],
   });
   try {
-    const adapter = new SopLlmAdapter(evalSopChatService(app.get(LlmService)), {
-      judgment: { llmConfigId: args.judgeConfigId },
-      reply: args.composeConfigId
-        ? { llmConfigId: args.composeConfigId }
-        : null,
-    });
+    const adapter = new SopLlmAdapter(
+      evalSopChatService(app.get(LlmService)),
+      evalSopAdapterOptions(args),
+    );
     return await run(adapter);
   } finally {
     await app.close();

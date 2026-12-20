@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomUUID } from 'crypto';
-import { sign } from 'jsonwebtoken';
 import { Client } from 'pg';
 import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { interactionToken } from './helpers/interaction-token';
 import {
   assertMatchesContract,
   contractForDto,
@@ -37,22 +37,6 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const MANUAL_TRIGGER_TYPE = 'manual_trigger';
 
 const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'] as const;
-
-// backend-e2e 의 JWT_SECRET (docker-compose.e2e.yml) — interaction-token 을 backend 와
-// 동일 키로 mint 하기 위함. runner env 에 미주입이면 compose 값으로 fallback
-// (테스트 전용 시크릿, repo 에 공개됨).
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
-
-/** InteractionTokenService.issuePerExecution 과 동형의 iext_* 토큰을 직접 mint. */
-function mintInteractionToken(executionId: string): string {
-  const jwt = sign(
-    { sub: executionId, aud: 'interaction', jti: randomUUID() },
-    JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: 3600 },
-  );
-  return `iext_${jwt}`;
-}
 
 interface CanvasNode {
   id: string;
@@ -306,7 +290,7 @@ describe('Execution park → cold rehydration resume (e2e, PR-B1)', () => {
     // form 대기 노드에 AI 대화 종료 명령 — publisher 가 동기 거부해야 한다.
     const rejected = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionId)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
       .send({ command: 'end_conversation', nodeId: form.id });
     expect(rejected.status).toBe(409);
     expect(rejected.body.error.code).toBe('STATE_MISMATCH');
@@ -423,7 +407,7 @@ describe('Execution park → cold rehydration resume (e2e, PR-B1)', () => {
 
     const rejected = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionId)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
       .send({ command: 'end_conversation', nodeId: tmpl.id });
     expect(rejected.status).toBe(409);
     expect(rejected.body.error.code).toBe('STATE_MISMATCH');
@@ -438,7 +422,7 @@ describe('Execution park → cold rehydration resume (e2e, PR-B1)', () => {
     // 정상 명령(click_button)은 통과해 선택 포트로 재개된다.
     const accepted = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionId)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
       .send({
         command: 'click_button',
         nodeId: tmpl.id,
@@ -722,9 +706,8 @@ describe('Execution park → cold rehydration resume (e2e, PR-B1)', () => {
  *   - turn 구동 entry point: EIA REST `POST /api/external/executions/:id/interact`
  *     (`submit_message` / `end_conversation`). 본 family 는 interaction-token
  *     (`iext_*` HS256 JWT, aud:'interaction', sub:executionId) 인증을 쓴다.
- *     운영에서는 emitAiWaitingForInput 가 토큰을 발급하지만, e2e 에서는 backend
- *     와 동일한 `JWT_SECRET` 으로 직접 mint 한다 (InteractionTokenService.
- *     issuePerExecution 과 동형 payload). WS `execution.submit_message` 는
+ *     운영에서는 emitAiWaitingForInput 가 토큰을 발급하지만, e2e 에서는 같은
+ *     모양의 토큰을 `helpers/interaction-token.ts` 로 직접 만든다. WS `execution.submit_message` 는
  *     아직 e2e 로 옮기지 않아 제외한다(socket.io-client 는 있고 소켓 e2e 의 기준 예제는
  *     `ws-execution-subscribe.e2e-spec.ts`). REST `/continue` 는 form_submitted
  *     sentinel 전용이라 multi-turn 메시지를 구동하지 않으므로 제외.
@@ -869,7 +852,7 @@ describe('Top-level multi-turn AI turn-park → cold rehydration resume (e2e, PR
   ): Promise<void> {
     const res = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionId)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
       .send({ command: 'submit_message', nodeId, message });
     expect(res.status).toBe(202);
     // TransformInterceptor 가 `{ data: InteractAckDto }` 로 wrap.
@@ -1098,7 +1081,7 @@ describe('Top-level multi-turn AI turn-park → cold rehydration resume (e2e, PR
     // 7. end_conversation → 노드·execution terminal completed.
     const endRes = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionId)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
       .send({ command: 'end_conversation', nodeId: aiNode.id });
     expect(endRes.status).toBe(202);
 

@@ -446,6 +446,38 @@ describe('SOP 골든셋 도구 처리기', () => {
     expect(err.message).toBe('계정을 찾을 수 없습니다');
   });
 
+  describe('글자로 받는 입력', () => {
+    it.each([
+      { value: 1234, text: '1234' },
+      { value: 0, text: '0' },
+      { value: true, text: 'true' },
+      { value: false, text: 'false' },
+    ])('$value 는 글자로 바꿔 쓴다', ({ value, text }) => {
+      const { run, data } = setup();
+      expect(
+        run('orders.changeAddress', { orderId: 'A2', address: value }),
+      ).toEqual({ id: 'AD-0001', 배송지: text });
+      expect(data.orders[1].배송지).toBe(text);
+      expect(run('receipts.issue', { orderId: 'A1', form: value })).toEqual({
+        id: 'RC-0002',
+        종류: text,
+      });
+    });
+
+    it.each([{ value: undefined }, { value: null }, { value: { a: 1 } }])(
+      '$value 는 기본값으로 바꾼다',
+      ({ value }) => {
+        const { run, data } = setup();
+        run('payments.retry', { orderId: 'A3', method: value });
+        expect(data.orders[2].결제수단).toBe('카드');
+        expect(run('receipts.issue', { orderId: 'A1', form: value })).toEqual({
+          id: 'RC-0002',
+          종류: '소득공제',
+        });
+      },
+    );
+  });
+
   it.each(['accounts.get', 'points.get'])(
     '%s 는 principal 의 회원 행이 없으면 NOT_FOUND 다',
     (id) => {

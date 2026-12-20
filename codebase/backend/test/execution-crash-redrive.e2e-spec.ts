@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomUUID } from 'crypto';
-import { sign } from 'jsonwebtoken';
 import { Client } from 'pg';
 import request from 'supertest';
 
 import { ORPHAN_NODE_PARENT_CHAIN_MAX_DEPTH } from '../src/modules/execution-engine/recovery/orphan-running-node-executions.sql';
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { interactionToken } from './helpers/interaction-token';
 
 /**
  * e2e: spec/5-system/4-execution-engine.md §7.1 / §7.2 point 3 / §7.5 case B (PR3,
@@ -28,21 +28,6 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const MANUAL_TRIGGER_TYPE = 'manual_trigger';
 const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'] as const;
-
-// backend-e2e 의 JWT_SECRET(docker-compose.e2e.yml). interaction-token 을 backend 와
-// 같은 키로 만들려고 쓴다. runner env 에 없으면 compose 값(테스트 전용, 공개됨)을 쓴다.
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
-
-/** InteractionTokenService.issuePerExecution 과 같은 모양의 iext_* 토큰. */
-function mintInteractionToken(executionId: string): string {
-  const jwt = sign(
-    { sub: executionId, aud: 'interaction', jti: randomUUID() },
-    JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: 3600 },
-  );
-  return `iext_${jwt}`;
-}
 
 interface CanvasNode {
   id: string;
@@ -138,7 +123,7 @@ describe('Crash/restart RUNNING 세그먼트 제어된 re-drive (e2e, PR3 §7.5 
   ): Promise<void> {
     const res = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionId)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionId)}`)
       .send({ command: 'submit_message', nodeId, message });
     expect(res.status).toBe(202);
   }

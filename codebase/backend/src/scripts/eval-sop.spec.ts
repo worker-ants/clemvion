@@ -8,21 +8,37 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { stringify } from 'yaml';
-import type { LlmService } from '../modules/llm/llm.service';
+import type { ChatResult } from '../modules/llm/interfaces/llm-client.interface';
+import { LlmService } from '../modules/llm/llm.service';
 import { sopModelLike } from '../modules/sop/eval/__tests__/sop-model-like';
 import {
+  parseSopEvalArgs,
   SOP_EVAL_USAGE,
   type SopEvalArgs,
 } from '../modules/sop/eval/sop-eval-args';
+import { SopEvalCliModule } from '../modules/sop/eval/sop-eval-cli.module';
 import { loadSopGoldenRecording } from '../modules/sop/eval/sop-golden-run';
 import { loadSopGoldenScenarios } from '../modules/sop/eval/sop-golden-scenario';
-import type { SopLlmPort } from '../modules/sop/runner/sop-runner.ports';
-import { evalSopChatService, runEvalSop, type EvalSopDeps } from './eval-sop';
+import type {
+  SopLlmPort,
+  SopLlmScope,
+} from '../modules/sop/runner/sop-runner.ports';
+import {
+  evalSopAdapterOptions,
+  evalSopChatService,
+  runEvalSop,
+  withSopLlm,
+  type EvalSopDeps,
+} from './eval-sop';
 
 const WORKSPACE = '11111111-1111-4111-8111-111111111111';
 const JUDGE = '22222222-2222-4222-8222-222222222222';
+const COMPOSE = '33333333-3333-4333-8333-333333333333';
 const MODEL_ARGS = ['--workspace-id', WORKSPACE, '--judge-config-id', JUDGE];
+const COMPOSE_ARGS = ['--compose-config-id', COMPOSE];
 
 /** 가짜 LLM 이 기대대로 답하는 대본 두 개만 둔 묶음 */
 const SCENARIOS = loadSopGoldenScenarios().filter((s) =>
@@ -213,5 +229,165 @@ describe('evalSopChatService', () => {
     expect(llm.chat).toHaveBeenCalledWith(config, params, {}, opts);
     await expect(service.resolveConfig(JUDGE, WORKSPACE)).resolves.toBe('설정');
     expect(llm.resolveConfig).toHaveBeenCalledWith(JUDGE, WORKSPACE);
+  });
+});
+
+describe('evalSopAdapterOptions', () => {
+  it.each(['--record', '--live'])(
+    '%s: 작성 설정이 있으면 판단용과 작성용을 나눠 넘긴다',
+    (mode) => {
+      const args = parseSopEvalArgs([mode, ...MODEL_ARGS, ...COMPOSE_ARGS]);
+      expect(evalSopAdapterOptions(args)).toEqual({
+        judgment: { llmConfigId: JUDGE },
+        reply: { llmConfigId: COMPOSE },
+      });
+    },
+  );
+
+  it.each(['--record', '--live'])(
+    '%s: 작성 설정이 없으면 reply 가 null 이다',
+    (mode) => {
+      const args = parseSopEvalArgs([mode, ...MODEL_ARGS]);
+      expect(evalSopAdapterOptions(args)).toEqual({
+        judgment: { llmConfigId: JUDGE },
+        reply: null,
+      });
+    },
+  );
+});
+
+describe('withSopLlm', () => {
+  const scope: SopLlmScope = {
+    workspaceId: WORKSPACE,
+    workflowId: 'wf',
+    executionId: 'ex',
+    nodeId: 'n',
+    nodeExecutionId: 'ne',
+    turnIndex: 1,
+  };
+  const judge = (llm: SopLlmPort) =>
+    llm.judge(
+      {
+        purpose: 'semantic_value',
+        question: '주문번호가 있는가',
+        value: 'A1',
+        utterance: 'A1 이요',
+        history: [],
+        focus: { conceptLabel: '배송 조회' },
+      },
+      scope,
+    );
+  const compose = (llm: SopLlmPort) =>
+    llm.compose(
+      {
+        purpose: 'reply',
+        materials: {},
+        history: [],
+        lastCustomerMessage: null,
+      },
+      scope,
+    );
+
+  /** 판단 호출의 JSON 형식을 지킨 답. 응답 작성은 글을 그대로 쓴다. */
+  const ANSWER: ChatResult = {
+    content: '{"verdict":"true","reason":"주문번호가 있다"}',
+    usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    model: 'm',
+    finishReason: 'stop',
+  };
+
+  let calls: string[];
+  const llmService = {
+    chat: jest.fn(),
+    resolveConfig: jest.fn(),
+  };
+  const app = { get: jest.fn(), close: jest.fn() };
+  let createApplicationContext: jest.SpyInstance;
+
+  beforeEach(() => {
+    calls = [];
+    llmService.chat.mockReset().mockResolvedValue(ANSWER);
+    llmService.resolveConfig
+      .mockReset()
+      .mockImplementation((id: string) =>
+        Promise.resolve({ id, provider: 'openai', defaultModel: 'm' }),
+      );
+    app.get.mockReset().mockReturnValue(llmService);
+    app.close.mockReset().mockImplementation(() => {
+      calls.push('close');
+      return Promise.resolve();
+    });
+    createApplicationContext = jest
+      .spyOn(NestFactory, 'createApplicationContext')
+      .mockResolvedValue(app as unknown as INestApplicationContext);
+  });
+
+  afterEach(() => createApplicationContext.mockRestore());
+
+  it('경량 모듈을 부팅해 결과를 돌려주고 run 이 끝난 뒤 앱을 닫는다', async () => {
+    const result = await withSopLlm(
+      parseSopEvalArgs(['--record', ...MODEL_ARGS]),
+      async () => {
+        await Promise.resolve();
+        calls.push('run');
+        return '결과';
+      },
+    );
+    expect(result).toBe('결과');
+    expect(createApplicationContext).toHaveBeenCalledWith(
+      SopEvalCliModule,
+      expect.anything(),
+    );
+    expect(app.get).toHaveBeenCalledWith(LlmService);
+    expect(calls).toEqual(['run', 'close']);
+  });
+
+  it('run 이 실패해도 앱을 닫고 그 에러를 그대로 던진다', async () => {
+    const boom = new Error('모델 호출 실패');
+    await expect(
+      withSopLlm(parseSopEvalArgs(['--record', ...MODEL_ARGS]), () =>
+        Promise.reject(boom),
+      ),
+    ).rejects.toBe(boom);
+    expect(app.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('LlmService 를 꺼내지 못해도 앱을 닫는다', async () => {
+    const boom = new Error('제공자를 찾지 못했다');
+    app.get.mockImplementation(() => {
+      throw boom;
+    });
+    const run = jest.fn();
+    await expect(
+      withSopLlm(parseSopEvalArgs(['--record', ...MODEL_ARGS]), run),
+    ).rejects.toBe(boom);
+    expect(run).not.toHaveBeenCalled();
+    expect(app.close).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    {
+      name: '작성 설정이 있으면 작성용으로',
+      extra: COMPOSE_ARGS,
+      want: COMPOSE,
+    },
+    { name: '작성 설정이 없으면 판단용으로', extra: [], want: JUDGE },
+  ])('판단은 판단용 설정으로, 응답 작성은 $name 부른다', async (c) => {
+    await withSopLlm(
+      parseSopEvalArgs(['--live', ...MODEL_ARGS, ...c.extra]),
+      async (llm) => {
+        await judge(llm);
+        expect(llmService.resolveConfig).toHaveBeenLastCalledWith(
+          JUDGE,
+          WORKSPACE,
+        );
+        await compose(llm);
+      },
+    );
+    expect(llmService.resolveConfig).toHaveBeenLastCalledWith(
+      c.want,
+      WORKSPACE,
+    );
+    expect(llmService.resolveConfig).toHaveBeenCalledTimes(2);
   });
 });
