@@ -10,7 +10,11 @@
  *
  * 미확정을 어떻게 다룰지는 조건을 쓰는 자리가 정한다. 이 평가기는 판정만 한다.
  */
-import { isPrincipalVariable } from '../book/procedure-book-condition';
+import {
+  conditionOperatorNames,
+  conditionValueName,
+  isPrincipalVariable,
+} from '../book/procedure-book-condition';
 import type { SopCaseValue, SopPrincipal } from './sop-runner.types';
 import { hasValue, rawValue, valueText } from './sop-values';
 
@@ -78,15 +82,8 @@ function operands(raw: unknown): unknown[] {
   return Array.isArray(raw) ? raw : [raw];
 }
 
-/** 값 이름으로 쓸 수 있는 인자만 글자로 바꿔 돌려준다. 숫자 이름도 글자로 읽는다. */
-function nameOf(raw: unknown): string | null {
-  if (typeof raw === 'string') return raw;
-  if (typeof raw === 'number') return String(raw);
-  return null;
-}
-
 function variableName(raw: unknown): string | null {
-  return nameOf(operands(raw)[0]);
+  return conditionValueName(operands(raw)[0]);
 }
 
 /** JSONLogic 의 참 판정. 빈 배열은 거짓이다. */
@@ -95,25 +92,11 @@ function truthy(value: unknown): boolean {
   return Boolean(value);
 }
 
-/**
- * 연산자 하나가 바로 읽는 필요 값 이름. `var` · `has` · `hasSource` 는 첫 인자이고 `missing` 은 모든 인자다.
- * 이름이 비었거나 필요 값이 아닌 것은 뺀다.
- */
+/** 연산자 하나가 바로 읽는 필요 값 이름. 이름이 비었거나 필요 값이 아닌 것은 뺀다. */
 function directNeedNames(operator: string, raw: unknown): string[] {
-  const args = operands(raw);
-  let names: unknown[] = [];
-  if (operator === 'missing') names = args.flat();
-  else if (
-    operator === 'var' ||
-    operator === 'has' ||
-    operator === 'hasSource'
-  ) {
-    names = [args[0]];
-  }
   const needs: string[] = [];
-  for (const candidate of names) {
-    const name = nameOf(candidate);
-    if (name === null || name === '') continue;
+  for (const name of conditionOperatorNames(operator, raw)) {
+    if (name === '') continue;
     const resolved = resolveVariable(name);
     if (resolved.kind === 'need') needs.push(resolved.name);
   }
@@ -198,7 +181,7 @@ function needEntry(
   rawName: unknown,
   input: SopConditionInput,
 ): SopCaseValue | undefined {
-  const name = nameOf(rawName);
+  const name = conditionValueName(rawName);
   if (name === null) return undefined;
   const resolved = resolveVariable(name);
   if (resolved.kind !== 'need') return undefined;

@@ -107,11 +107,43 @@ describe('procedureBookConditionFields', () => {
     ).toEqual(new Set(['principalName']));
   });
 
-  it('문자열이 아닌 첫 인자와 키가 여럿인 객체는 건너뛴다', () => {
-    expect(procedureBookConditionFields({ var: 1 })).toEqual(new Set());
+  it('숫자로 적은 이름도 글자 이름으로 모은다', () => {
+    expect(
+      procedureBookConditionFields({
+        and: [{ var: 1 }, { has: [2] }, { hasSource: [3, 'user'] }],
+      }),
+    ).toEqual(new Set(['1', '2', '3']));
+  });
+
+  it('missing 은 모든 인자의 이름을 모은다', () => {
+    expect(
+      procedureBookConditionFields({
+        or: [
+          { missing: ['collected.주문번호', 1] },
+          { missing: [['상태', 'principal.userId']] },
+          { missing: '금액' },
+        ],
+      }),
+    ).toEqual(new Set(['주문번호', '1', '상태', '금액']));
+  });
+
+  it('빈 이름도 모은다. 필요한 값에 없어서 경고로 드러난다', () => {
+    expect(procedureBookConditionFields({ var: '' })).toEqual(new Set(['']));
+  });
+
+  it('이름이 아닌 첫 인자와 키가 여럿인 객체는 건너뛴다', () => {
+    expect(procedureBookConditionFields({ var: true })).toEqual(new Set());
+    expect(procedureBookConditionFields({ has: [null] })).toEqual(new Set());
+    expect(procedureBookConditionFields({ missing: [] })).toEqual(new Set());
     expect(procedureBookConditionFields({ var: 'a', has: 'b' })).toEqual(
       new Set(),
     );
     expect(procedureBookConditionFields(undefined)).toEqual(new Set());
+  });
+
+  it('이름을 식으로 적으면 그 식이 읽는 값을 모은다', () => {
+    expect(procedureBookConditionFields({ has: [{ var: '어느값' }] })).toEqual(
+      new Set(['어느값']),
+    );
   });
 });

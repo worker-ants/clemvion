@@ -488,9 +488,7 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
           compose: { from: ['conversation'], maxLength: 120 },
         },
       },
-      outputs: { 검색결과: '' },
       failure: { retries: 1 },
-      terminal: { '!!': { var: 'collected.검색결과' } },
       guides: { search: { toolId: 'knowledge.search', topK: 3 } },
     },
     {
