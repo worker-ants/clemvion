@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INTREF"
 title: "데이터 모델 개요 — 노드의 통합 참조"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "bd2ddc19074b474c1331aa27a931c003204c1413c2701fd9f9e95fb9dd5b4e3a"
+content_hash: "089d40d9f247322ccdbccffbb06d8d63c4d51558d19275fd30074cb6cf8a14a9"
 read_as: "approved_fallback"
-task: "CLE-T-621AFM"
+task: "CLE-T-596XV5"
 source_paths: []
-mirror_sha256: "e843da3f87b0cbfbc2360a3e7bd29653e66ad30b6af69f60b418d329a9d3962c"
-etag: "sha256-0e47c8cd675df4f809a4185481e44bb04c0a2de1981c93252db84f3658bf5ccf"
+mirror_sha256: "4fa89b10758c4806f1f864444ae77a6a5940634dd3a2153456e0671a6d6c9a5c"
+etag: "sha256-7e86d91fceecbecc7549be739848f10a51b003738cf2b6351fcec9dbe828d504"
 ---
 ## 개요
 
@@ -63,7 +63,8 @@ etag: "sha256-0e47c8cd675df4f809a4185481e44bb04c0a2de1981c93252db84f3658bf5ccf"
 ## 구현 위치
 
 - `codebase/backend/src/modules/integrations/node-integration-refs.ts` (참조 목록 `INTEGRATION_ID_REF_NODE_TYPES` · `MCP_SERVER_REF_NODE_TYPES` · `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, 꺼내기 `extractNodeIntegrationRefs`, 바뀐 참조 `changedNodeIntegrationRefs`, 비우기 `clearNodeIntegrationRefs`, 참조 값 모양 판정 `refAt`)
-- `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` (저장 검사 `assertNodeIntegrationRefsUsable`, 복제 · 가져오기 · 복원의 비우기 `clearUnusableNodeIntegrationRefs`)
+- `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` (저장 검사 `assertNodeIntegrationRefsUsable`, 복제 · 가져오기 · 복원의 비우기 `clearUnusableNodeIntegrationRefs`, 참조 자리마다 판정할 해석기를 정하는 표 `REF_RESOLVERS`. 통합 자리 셋은 통합 해석기 하나를 함께 쓰고 절차집 자리는 절차집 해석기를 쓴다)
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-lookup.ts` (절차집 해석기가 부르는 존재 조회 `loadExistingProcedureBookIds`)
 - `codebase/backend/src/modules/workflows/dto/responses/workflow-response.dto.ts` (`clearedIntegrationRefs` 를 싣는 응답 DTO 셋)
 - `codebase/frontend/src/lib/integrations/node-integration-refs.ts` (에디터 쪽 사본과 붙여넣기 · 복제의 비우기)
 - 통합 참조 목록을 지키는 테스트: `codebase/backend/src/modules/integrations/node-integration-refs.spec.ts` (노드 스키마 위젯 대조, 「통합 참조 목록 ↔ 프런트엔드 사본」), `codebase/backend/src/repo-guards/__tests__/node-row-writers-guard.ts` · `node-row-writers.spec.ts` (노드 `config` 를 쓰는 지점의 허용 목록)
@@ -105,3 +106,13 @@ SOP 에이전트 노드의 `config.procedureBookId` 는 통합이 아니다. 그
 - 비운 절차집 참조는 `clearedIntegrationRefs` 로 알린다. 필드 이름에 «Integration» 이 있지만 새 응답 필드는 두지 않는다. 필드를 따로 두면 세 작업의 응답 DTO 와 에디터가 비운 참조를 두 목록에서 읽어야 한다.
 - `procedureBookName` 은 표시용 사본이라 `procedureBookId` 와 함께 지우고 따로 알리지 않는다. 이름만 남으면 에디터가 지워진 절차집을 고른 것처럼 보인다.
 - 없는 절차집도 비운다. 절차집 삭제 막기는 지금 정의만 보므로 옛 버전이 가리키던 절차집은 이미 지워졌을 수 있다. 없는 통합을 비우는 이유와 같이 남기면 그 노드는 실행할 때마다 실패한다. 다른 워크스페이스 절차집과 구분하지 않는 것도 없는 통합과 남의 개인 통합을 구분하지 않는 위 원칙과 같다.
+
+### 참조 판정은 자원마다 해석기로 나눈다
+
+결정일: 2026-12-20
+
+참조 검사는 참조 자리마다 해석기를 정한 표(`REF_RESOLVERS`)를 보고 판정을 맡긴다. 해석기는 대상 id 를 한 번에 모아 조회하고 참조마다 쓸 수 있는지 답한다. 거절 문구도 해석기가 정한다. 통합이 아닌 자원을 가리키는 자리가 늘면 해석기를 더해 표에 올린다. 표의 타입이 모든 자리를 요구하므로 해석기를 빠뜨리면 컴파일되지 않는다.
+
+- 자원이 있는지 조회하는 SQL 은 그 자원의 모듈에 둔다. 절차집 조회는 `sop/procedure-books` 의 함수다. 참조 검사가 절차집 테이블을 직접 읽으면 절차집의 저장 모양이 바뀔 때 통합 모듈도 고쳐야 한다.
+- 조회 함수는 쿼리를 실행할 객체(`query`)만 받고 Nest 프로바이더에 기대지 않는다. 그래서 저장 트랜잭션의 `EntityManager` 를 그대로 넘길 수 있고 통합 모듈이 절차집 모듈을 Nest `imports` 에 넣지 않아도 된다. [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE-USE.md#개인-통합-사용-판정)에는 「판정 때문에 다른 기능 모듈을 import 하지 않는다」는 규칙이 있다. 개인 통합 판정에 필요한 사실을 모으는 방법을 정한 규칙이라 절차집이 있는지 조회하는 이 함수에는 걸리지 않는다.
+- 기각: 참조 검사 안에서 자리 종류마다 분기하는 안. 해석기로 나누기 전의 모양이다(NERV Task `CLE-T-621AFM`). 자원이 늘 때마다 조회 · 판정 · 문구의 분기를 함께 고쳐야 하고 하나를 빠뜨려도 컴파일된다.

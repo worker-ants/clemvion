@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "5e0bad22a3fadf01ae807b35f71a53c5ad7524615d0db3ee19245c71e0e24779"
+content_hash: "9aebb8a30229855a478b5f7fc4f034774bfcb8fcda6c86d3fbc849656e1c3bf0"
 read_as: "approved_fallback"
-task: "CLE-T-VYFGJ1"
+task: "CLE-T-596XV5"
 source_paths: []
-mirror_sha256: "06db43e161ada8d764b4507f17cb8ee3531c72655cf420c860b990f2f170ffd6"
-etag: "sha256-4f24f9e28678dbc80b6e01aaa0b6264dedb7c66ff98600f1a88449a159578794"
+mirror_sha256: "77a63f923f56aefd8b6cd9f1548c30b316087a59dddd873fd166ba3a6bbfc503"
+etag: "sha256-7ee5e0f1adcc64fe81e4d040daa9537ad758a37af7c5d20cbf8c50a25820dbeb"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -69,6 +69,7 @@ etag: "sha256-4f24f9e28678dbc80b6e01aaa0b6264dedb7c66ff98600f1a88449a159578794"
 
 - `connections` 의 세 값과 `procedureBookId` 는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)의 저장 검사를 받는다. 이 워크스페이스의 자원인지 보는 규칙과 거절 응답(400 `VALIDATION_ERROR`, `INVALID_FIELD`)은 그 문서가 정본이다.
 - 연결 검사는 노드 설정 검사로 따로 둔다. 바꾼 연결의 통합 서비스 유형이 키와 다르거나 `connections.http` 의 통합에 기준 URL(`base_url`)이 없으면 같은 `400 VALIDATION_ERROR` 로 거부한다.
+- 통합 참조의 저장 검사를 먼저 하고 통과한 요청만 모양 검사와 연결 검사로 넘긴다. 모양과 연결의 문제는 모아서 한 번에 거부한다. 그래서 연결 검사는 저장자가 쓸 수 있다고 확인된 통합만 본다([「연결 검사는 바꾼 값만 본다」](#연결-검사는-바꾼-값만-본다)).
 - 바꾸지 않은 연결의 통합이 그 뒤에 지워지거나 기준 URL 을 잃은 것은 저장을 막지 않는다. 그래프 경고와 실행 때 확인이 잡는다([실행과 확인 카드](CLE-NODE-SOP-EXEC.md#첫-진입)).
 
 ### 노드 경고
@@ -212,6 +213,7 @@ etag: "sha256-4f24f9e28678dbc80b6e01aaa0b6264dedb7c66ff98600f1a88449a159578794"
 - 통합 참조 문서가 바꾼 참조만 보는 이유와 같다. 캔버스 저장은 노드 전체를 보내므로 모든 값을 보면 그 노드를 건드리지 않은 사용자의 저장도 막힌다.
 - 저장 뒤에 통합이 지워지거나 설정이 바뀌는 것은 저장으로 막을 수 없다. 그래프 경고와 실행 때 확인이 이 경우를 잡는다.
 - 기각: 저장마다 모든 연결을 다시 검사하는 안. 사용자가 고치지 않은 통합 상태 때문에 다른 노드의 편집까지 저장되지 않는다.
+- 연결 검사는 통합 참조의 저장 검사 뒤에 한다. 연결 검사의 거절 문구에는 그 통합의 서비스 유형이 키와 다르거나 기준 URL 이 없다는 사실이 드러난다. 순서를 바꾸면 남의 개인 통합 ID 를 넣어 보고 그 통합의 서비스 유형을 알아낼 수 있다.
 
 ### 회원 ID 출처가 맞지 않아도 경고만 한다
 

@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK-OUTBOUND"
 title: "Slack 어댑터 — Web API 와 노드 UI 매핑"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-SLACK"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-SLACK"]
 area: "CLE-CHAT"
-content_hash: "b32945736c2c62dd53e2dfe89a036368502d88868c7c905f171107518834d8a6"
-read_as: "approved"
-task: null
+content_hash: "8c21c6cfe5b78214c6a494d4e18ac8d7423da1e387672a93f8323e2fb0e2ece9"
+read_as: "approved_fallback"
+task: "CLE-T-JMMXYP"
 source_paths: []
-mirror_sha256: "90cadba5c0c809d53ebea76fb937bbe4857415813d3d32c3b56deba3156fdccb"
-etag: "sha256-96b449e209a336b3bc58462020802877d29c2c3e96411cf996bee93cc3b13840"
+mirror_sha256: "2627e54aec5a497f76e4c73c5d430ea026a094d95caff6c0e72d9d89a02270e1"
+etag: "sha256-6b1a20ea50e5a77ef9fd73823f0e7373d56db7a7f546012234687f249759b56f"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ Slack 식별자(`user_id` `U…`, `bot_id` `B…`)는 문자열인데 `botIdenti
 
 Events API Request URL 은 Slack 앱 manifest 에 미리 등록하는 값이라 어댑터가 API 로 등록·해제하지 않는다(R-S-2). 사용자는 manifest 의 `event_subscriptions.request_url` 을 `${BASE_URL}/api/hooks/${trigger.endpointPath}` 로 설정해 둬야 한다(사용자 가이드가 안내한다).
 
-URL Verification(`type: "url_verification"`)은 Slack 이 Request URL 을 등록할 때 한 번 보낸다. `parseUpdate` 가 `null` 을 돌려주고 호출자가 `{ challenge: <받은 값> }` JSON 을 `200 OK` 로 답한다. `202` 고정 정책의 명시적 예외다([Slack 어댑터 「R-S-8」](CLE-CHAT-SLACK.md#r-s-8-url-verification-과-interactivity-는-200-ok-로-답한다)). 트리거가 활성이면 워크플로우가 비활성이어도 답한다(2026-10-10 사용자 결정). 워크플로우가 비활성인 채로 앱을 연결해도 Request URL 등록이 실패하지 않게 하려는 것이다. 관문은 트리거 활성 관문, 핸드셰이크 응답, …, 워크플로우 활성 관문 순서라 핸드셰이크 단계에서는 워크플로우 상태를 확인하지 않는다. 트리거가 비활성이면 challenge 를 돌려주지 않고 `202`·`{ executionId: 'ignored' }` 다([Slack 어댑터 「인바운드 응답」](CLE-CHAT-SLACK.md#인바운드-응답)).
+URL Verification(`type: "url_verification"`)은 Slack 이 Request URL 을 등록할 때 한 번 보낸다. 답하는 방법과 트리거 · 워크플로우가 비활성일 때의 응답은 [Slack 어댑터 「인바운드 응답」](CLE-CHAT-SLACK.md#인바운드-응답) 이 정한다. 워크플로우가 비활성이어도 답하는 까닭은 그 상태로 앱을 연결해도 Request URL 등록이 실패하지 않게 하려는 것이다(2026-10-10 사용자 결정).
 
 ### teardownChannel
 
@@ -110,7 +110,7 @@ Authorization: Bearer {botToken}
 ### 멀티턴 AI
 
 - `execution.ai_message.message` 를 `chat.postMessage` 로 보낸다(mrkdwn). escape 는 [멘션 무력화](#멘션-무력화) 를 따른다.
-- 3500자에서 나눈다. `chat.postMessage.text` 의 권장 한도 4000자에서 500자 여유를 둔 값이다. 줄바꿈 · 공백 경계로 나누고 마지막 조각 전까지 `\n_(continued…)_` 를 붙인다. 접미사는 3500자 밖에 붙지만 4000자 안이다. 조각 경계가 escape 결과의 가운데를 지나면 그 엔티티 앞에서 자른다. 경계 · 접미사 · 코드 블록 규칙은 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내 「긴 본문 나누기」](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기) 를 따른다.
+- 3500자에서 나눈다. `chat.postMessage.text` 의 권장 한도 4000자에서 500자 여유를 둔 값이라 접미사를 3500자 밖에 붙여도 4000자 안이다. 줄바꿈 · 공백 경계로 나누고 자르는 자리 · 접미사 · 코드 블록 규칙은 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내 「긴 본문 나누기」](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기) 를 따른다.
 - 응답 직전 typing 표시는 보내지 않는다(R-S-5).
 - 사용자 DM 답장(`text_message`)은 EIA `submit_message` 로 보낸다.
 
@@ -133,7 +133,7 @@ SOP 에이전트 노드의 확인 카드와 선택지([채팅 채널 어댑터 �
 - **선택지**: `section` 블록에 `sopChoicePrompt` 를, `actions` 블록에 선택지마다 버튼 하나를 둔다. 블록 하나에 25개까지 넣고 넘으면 다음 `actions` 블록으로 잇는다.
 - **버튼 `value`**: 규약의 콜백 데이터(`sc:` · `sp:`)를 넣는다. 한도 2000자 안이다. 버튼 글자가 Slack 한도 75자를 넘으면 줄여 보이지만 보내는 선택지 문구는 그대로다.
 - **긴 카드**: `section` 블록 글자 한도가 3000자라 카드 문구는 3000자를 조각 한도로 나눈다. 자르는 자리 · 접미사 · 코드 블록 규칙은 [긴 본문 나누기](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기)의 Slack 규칙과 같다. 앞 조각은 일반 텍스트 메시지로 보낸다.
-- **클릭 처리**: [버튼](#버튼)의 (1) · (3) 과 같고 (1) 의 EIA 명령만 다르다([카드 응답](CLE-CHAT-ADAPTER.md#카드-응답) · [선택지](CLE-CHAT-ADAPTER.md#선택지)). (2) 는 SOP 카드만의 예외다. 누른 버튼의 `value` 가 `sc:` · `sp:` 로 시작하면 `ackInteraction` 은 원본 메시지를 «선택 완료» 로 바꾸지 않는다. `block_actions` 페이로드의 `message.blocks`(`ChannelUpdate.messageBlocks`)에서 `actions` 블록만 `<접두> <라벨>` 한 줄의 `context` 블록으로 바꿔 `replace_original: true` 로 보낸다. 이 한 줄은 `plain_text` 요소 하나로 넣어 mrkdwn 으로 해석하지 않는다. 접두는 `languageHints.sopSelectedPrefix` 이고 기본값은 [안내 문구 기본값](CLE-CHAT-DATA-CONFIG.md#안내-문구-기본값)에 있다. 라벨은 누른 버튼의 글자(`ChannelUpdate.clickedLabel`)이고 접두와 라벨 사이 공백 하나는 렌더러가 넣는다. 카드 문구의 `section` 블록은 그대로 남는다. 규약에서 버리는 클릭은 (2) 를 하지 않고 웹훅 HTTP 응답만 같다.
+- **클릭 처리**: [버튼](#버튼)의 (1) · (3) 과 같고 (1) 의 EIA 명령만 다르다([카드 응답](CLE-CHAT-ADAPTER.md#카드-응답) · [선택지](CLE-CHAT-ADAPTER.md#선택지)). (2) 는 SOP 카드만의 예외다. 누른 버튼의 `value` 가 `sc:` · `sp:` 로 시작하면 `ackInteraction` 은 원본 메시지를 «선택 완료» 로 바꾸지 않는다. `ChannelUpdate.messageBlocks`(원본 메시지의 블록)에서 `actions` 블록만 `<접두> <라벨>` 한 줄의 `context` 블록으로 바꿔 `replace_original: true` 로 보낸다. 이 한 줄은 `plain_text` 요소 하나로 넣어 mrkdwn 으로 해석하지 않는다. 접두는 `languageHints.sopSelectedPrefix` 이고 기본값은 [안내 문구 기본값](CLE-CHAT-DATA-CONFIG.md#안내-문구-기본값)에 있다. 라벨은 누른 버튼의 글자(`ChannelUpdate.clickedLabel`)이고 접두와 라벨 사이 공백 하나는 렌더러가 넣는다. 두 값의 Slack 원본은 [「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity) 가 정한다. 카드 문구의 `section` 블록은 그대로 남는다. `messageBlocks` 가 없으면 카드 문구까지 지워지지 않도록 메시지를 바꾸지 않는다. 규약에서 버리는 클릭은 (2) 를 하지 않고 웹훅 HTTP 응답만 같다.
 
 ### Form
 
@@ -170,7 +170,7 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 
 ### Typing
 
-1차 범위는 아무것도 보내지 않는다(`as_user=true` 와 Real Time Messaging 의 `typing` 이벤트는 Socket Mode 전용). `renderNode` 가 typing 메시지를 만들지 않거나 `sendMessage` 가 조용히 건너뛴다. LLM 응답이 수 초에서 수십 초 걸리면 사용자가 "봇이 죽었나" 느낄 수 있어 자리표시 메시지 뒤 `chat.update` 하는 방안을 후속 범위에서 검토한다(R-S-5).
+1차 범위는 아무것도 보내지 않는다. `renderNode` 가 typing 메시지를 만들지 않거나 `sendMessage` 가 조용히 건너뛴다. 이유와 후속 범위는 [R-S-5](#r-s-5-typing-표시는-보내지-않는다) 에 있다.
 
 ### 실행 실패
 
@@ -208,7 +208,7 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 
 ### R-S-5 typing 표시는 보내지 않는다
 
-Slack Web API 에 서버가 보내는 typing 표시가 없다. Socket Mode 의 `typing` 이벤트만 가능한데 1차 범위는 웹훅 모드뿐이다([Slack 어댑터 「R-S-3」](CLE-CHAT-SLACK.md#r-s-3-1차-범위는-웹훅-모드만-socket-mode-는-후속-범위)). 임시 "..." 메시지는 소음이고 갱신·삭제 부담이 있다. "처리 중입니다" 자리표시 메시지를 `chat.update` 로 바꾸는 방식은 UX 는 좋지만 `execution.ai_message` 도착 시점의 message_ts 를 추적해야 해 후속 범위로 나눈다. 프로바이더가 기능을 지원하지 않으면 빈 구현을 허용하는 `ackInteraction` 과 같은 생각이다.
+Slack Web API 에 서버가 보내는 typing 표시가 없다. Socket Mode 의 `typing` 이벤트만 가능한데 1차 범위는 웹훅 모드뿐이다([Slack 어댑터 「R-S-3」](CLE-CHAT-SLACK.md#r-s-3-1차-범위는-웹훅-모드만-socket-mode-는-후속-범위)). 임시 "..." 메시지는 소음이고 갱신·삭제 부담이 있다. LLM 응답이 수십 초 걸리면 사용자가 봇이 멈췄다고 느낄 수 있다. "처리 중입니다" 자리표시 메시지를 `chat.update` 로 바꾸는 방식은 UX 는 좋지만 `execution.ai_message` 도착 시점의 message_ts 를 추적해야 해 후속 범위로 나눈다. 프로바이더가 기능을 지원하지 않으면 빈 구현을 허용하는 `ackInteraction` 과 같은 생각이다.
 
 ### R-S-6 Form 은 필드 5개 이하면 모달, 6개 이상이나 multi_step 이면 다단계
 
@@ -237,12 +237,6 @@ escape 하면 본문이 길어지므로 3500자 분할은 escape 한 뒤에 한�
 - **Template 만 escape 하고 AI 응답은 후속 작업으로 미룬다**: LLM 응답에도 사용자 발화나 도구 결과가 그대로 들어갈 수 있어 같은 위험이 있다. 미루면 Slack 어댑터의 요구사항과 코드가 어긋난 채로 남는다.
 - **`{{ }}` 치환값만 escape 하고 작성자가 쓴 글자는 그대로 둔다**: 렌더러가 받는 값은 완성된 `output.rendered` 라 어느 글자가 치환값인지 알 수 없다. Template 노드나 표현식 해석기가 치환할 때 escape 하거나 치환 경계를 출력에 실어 넘겨야 한다. 이것은 백엔드와 표현식 해석기가 본문을 escape 하지 않고 소비처가 처리한다는 2026-11-12 결정([Presentation 노드 공통 — 표시 표면 「Template 본문은 그리는 쪽이 정화한다 (2026-11-12)」](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON-DISPLAY.md#template-본문은-그리는-쪽이-정화한다), NERV Task `CLE-T-MBGDA4`)과 겹친다. AI 응답에는 치환 경계가 아예 없다.
 - **`mrkdwn: false` 로 서식 해석을 끈다**: 위에 적은 대로 서식까지 사라져 AI 응답의 표현이 바뀐다.
-
-### 나누는 경계를 줄바꿈 · 공백 경계로 적는다
-
-결정일: 2026-11-19
-
-「멀티턴 AI」 의 「단어·문장 경계」를 실제 규칙인 「줄바꿈 · 공백 경계」로 고쳤다(NERV Task `CLE-T-VKNJ4B`). 요구사항 문장을 그대로 두고 뜻만 정했던 결정을 뒤집었고 동작은 같다. 근거는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내](CLE-CHAT-ADAPTER-RENDER.md#rationale) 의 R-CCA-17 다.
 
 ### SOP 카드 문구는 section 블록 한도로 나눈다
 

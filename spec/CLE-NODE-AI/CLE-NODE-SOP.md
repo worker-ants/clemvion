@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 18
+version: 19
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "478a32ad404142c6a9d261eba6797b796bbabb97d22da70c4720806e0d800786"
-read_as: "approved"
-task: null
+content_hash: "6bf38711412559987c5ab508a616062a97ec97be0f8df40a2f5c8fc119b30f1c"
+read_as: "approved_fallback"
+task: "CLE-T-596XV5"
 source_paths: []
-mirror_sha256: "a0252f82cd1cf4e0a24e9dae48be34af1a6c18e3f524574fb8b6bc786e9c6e4a"
-etag: "sha256-ad7c87e6a04a6afa1451576caef3c1056f441ea5b2211328381f10fdb123d190"
+mirror_sha256: "8f78564c354d29f365b822116b6bf8b8527b294e26b7901e4f216c00d7eb4ae3"
+etag: "sha256-81c72b22eb30cc3d8a9720e190f1311a290bf65e04d561c235c8e697b6d0f93e"
 ---
 > 구현 상태: 부분 구현 (노드 등록 · 설정 스키마 · 저장 검증 · 설정 화면 · 팔레트 도움말 · 출력 포트 · 종료 사유 값 · 사용자 가이드 구현. 그래프 경고 네 종 구현. 실행(첫 진입 · 재개 턴 · 체크포인트 · 출력 포트) 구현. 추적 저장(입력 대기 · 출력 포트)과 응답 이벤트 구현. 재개 턴 에러 마감(고정 안내 · 에러 출력 · 추적 저장 · `_retryState`) 구현. 추적 실시간 발행(`execution.sop_trace`)과 조회 API, 「절차 추적」 탭 구현. 확인 카드와 선택지(서버 대기 · 외부 경로 합치기 · 편집기 · 웹채팅 · 채팅 채널) 구현)
 
@@ -221,7 +221,7 @@ flowchart TD
 - `codebase/backend/src/nodes/core/turn-error-output.ts` `attachTurnErrorOutput` · `turnErrorOutputOf` 핸들러가 준비한 턴 에러 출력을 엔진에 넘긴다
 - `codebase/backend/src/nodes/ai/shared/retry-state-ttl.ts` `_retryState` 만료 시각(`AI_RETRY_STATE_TTL_MINUTES`, 기본 60분. AI 에이전트 노드와 함께 쓴다)
 - `codebase/backend/src/nodes/ai/index.ts` `AI_COMPONENTS`
-- `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL), `node-integration-refs.ts` 통합 참조 목록 `CONNECTION_REF_NODE_TYPES` · `CONNECTION_REF_KEYS` · `PROCEDURE_BOOK_REF_NODE_TYPES`, `node-integration-ref-check.ts` 절차집 참조 판정, 프런트 사본 `codebase/frontend/src/lib/integrations/node-integration-refs.ts`
+- `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL), `node-integration-refs.ts` 통합 참조 목록, `node-integration-ref-check.ts` 절차집 참조 판정(절차집 조회 위치는 [통합 참조 「구현 위치」](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#구현-위치)), 프런트 사본 `codebase/frontend/src/lib/integrations/node-integration-refs.ts`
 - `codebase/backend/src/modules/execution-engine/`
   - `utils/sop-agent-engine.ts` principal 채우기 `sopEntryContextFields`, 재시도 재구성 `prepareSopResumeState`, 체크포인트 필드 선별 `sopCheckpointFieldsOf`, 추적 저장 행의 쓰기 · 발행 묶음 `sopTraceRecordOf`. `utils/resume-state.schema.ts` 체크포인트 허용 목록 `sopCheckpointShape`
   - `ai-turn-orchestrator.service.ts` 종료 턴 답 본문 `finalReplyText`, 턴 기록을 재대기 · 노드 마감 저장과 같은 트랜잭션에 쓰기, 커밋 뒤 응답 이벤트. 재개 턴 에러 마감(`handleAiTurnError` 가 준비된 에러 출력을 쓰고 `finalizeAiNode` 가 추적을 실패 마감 트랜잭션에 쓰고 커밋 뒤에 고정 안내 `execution.ai_message`, 추적 `execution.sop_trace`, 이어서 `execution.node.failed` 를 보낸다). 커밋 뒤 응답 → 추적 순서 발행은 `emitReplyThenTrace` 가 한다
