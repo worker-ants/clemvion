@@ -752,3 +752,156 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
     expectNoCodeLeak(env, result);
   });
 });
+
+/**
+ * 확인 카드를 낸 뒤 DB 에 저장된 체크포인트. 키 이름과 구조를 글자 그대로 적는다. `checkpoint()` 처럼 지금 코드로
+ * 저장했다 읽으면 저장과 읽기가 함께 바뀐 것을 찾지 못한다. 이 모양이 바뀌면 답을 기다리던 실행이 배포 뒤에
+ * 이어지지 않는다(Task `CLE-T-3JF029`).
+ */
+function storedAwaitingConfirm(): Record<string, unknown> {
+  const picked = { name: '양말', qty: 2 };
+  return {
+    lastVersion: 1,
+    cases: [
+      {
+        id: 'c1',
+        concept: 'inq.cancel',
+        dependsOn: null,
+        origin: { turn: 1, text: 'A100 주문의 양말 취소해 주세요' },
+        procedureId: 'cancel',
+        completedProcedureId: null,
+        requested: null,
+        stated: 'cancel',
+        values: {
+          주문번호: {
+            value: 'A100',
+            source: 'api',
+            evidence: { start: 0, end: 4 },
+          },
+          상태: { value: '결제완료', source: 'api' },
+          품목코드: {
+            value: 'ITEM-2',
+            source: 'api',
+            internal: true,
+            pickedRow: picked,
+          },
+        },
+        path: [{ procedureId: 'cancel', kind: 'entry', turn: 1 }],
+        status: 'awaiting_confirm',
+        counters: { reentries: 0, reasks: {}, retries: 0, actionSeq: 1 },
+        asking: null,
+        pendingChoice: null,
+        pendingAction: {
+          id: 'a1',
+          procedureId: 'cancel',
+          toolContractId: 'orders.cancel',
+          effect: 'update',
+          params: {
+            orderNo: {
+              value: 'A100',
+              source: 'api',
+              label: 'orderNo',
+              aiGenerated: false,
+              needsReview: false,
+            },
+            itemCode: {
+              value: 'ITEM-2',
+              source: 'api',
+              label: 'itemCode',
+              aiGenerated: false,
+              needsReview: false,
+              internal: true,
+              pickedRow: picked,
+            },
+          },
+          level: 'confirm',
+          raisedBy: null,
+          version: 1,
+          checks: [],
+          summary: '[card_summary]',
+          summaryMissing: false,
+          targetKey: ['A100'],
+          api: null,
+        },
+        actions: [],
+        handoff: null,
+        waitingLock: null,
+      },
+    ],
+    locks: [{ classId: 'Order', value: 'A100', caseId: 'c1' }],
+    counters: { turns: 1, sessionLlmCalls: 5, caseSeq: 1 },
+    history: [
+      { role: 'customer', text: 'A100 주문의 양말 취소해 주세요' },
+      { role: 'agent', text: '[reply]' },
+    ],
+    pendingInput: 'confirmation',
+  };
+}
+
+describe('내부용 값이 든 저장된 체크포인트', () => {
+  const answer = (decision: 'confirm' | 'modify'): SopTurnInput => ({
+    kind: 'confirmation',
+    caseId: 'c1',
+    actionId: 'a1',
+    version: 1,
+    decision,
+  });
+
+  it('확인 카드를 낸 턴은 적어 둔 모양 그대로 저장한다', async () => {
+    const first = await turn(
+      setup(),
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+
+    expect(
+      JSON.parse(JSON.stringify(serializeSopRunnerState(first.state))),
+    ).toEqual(storedAwaitingConfirm());
+  });
+
+  it('이어서 확정하면 저장된 내부용 값으로 조건을 다시 판정하고 실행한다', async () => {
+    const env = setup(undefined, (input) =>
+      editProcedure(input, 'cancel', {
+        condition: { '==': [{ var: '품목코드' }, 'ITEM-2'] },
+      }),
+    );
+    const result = await turn(
+      env,
+      readSopRunnerState(storedAwaitingConfirm())!,
+      answer('confirm'),
+    );
+
+    expect(
+      env.ports.tools.callsTo('orders.cancel').map((call) => call.args),
+    ).toEqual([
+      {
+        orderNo: { value: 'A100', source: 'api' },
+        itemCode: { value: 'ITEM-2', source: 'api' },
+      },
+    ]);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(result.reply)).not.toContain(CODE_MARK);
+  });
+
+  it('이어서 수정하면 저장된 요청 건 값으로 보류 action 을 다시 만들고 카드에는 고른 행을 보인다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      readSopRunnerState(storedAwaitingConfirm())!,
+      answer('modify'),
+    );
+
+    expect(env.ports.tools.callsTo('orders.items')).toHaveLength(0);
+    expect(
+      result.state.cases[0].pendingAction?.params['itemCode'],
+    ).toMatchObject({
+      value: 'ITEM-2',
+      internal: true,
+      pickedRow: { name: '양말', qty: 2 },
+    });
+    expect(result.reply.cards[0].params['itemCode']?.value).toBe('양말 · 2');
+    expectNoCodeLeak(env, result);
+  });
+});
