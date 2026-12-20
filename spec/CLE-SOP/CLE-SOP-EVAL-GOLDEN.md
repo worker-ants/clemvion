@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "707b5eb91218c37abc7a3859a88b7d51b24e3a21a877995e871d38f6dfccca8c"
+content_hash: "d47d7ad54492d58f57b3f773984051ec666849be5f676e4eda851f3d27a01f66"
 read_as: "approved_fallback"
-task: "CLE-T-WQ9S7G"
+task: "CLE-T-4SFKDB"
 source_paths: []
-mirror_sha256: "1594177e167c80098a6cfa10bd1f2b339998113483027778b83574db104c31e2"
-etag: "sha256-e11eee8c63a06ac6fa4072fc2e6241e2d1dbd8d87d45afa93276164127130970"
+mirror_sha256: "1d53b91d13089d65b10654fa027e639cbd6464e1770ce39a2a5003810174c44d"
+etag: "sha256-cd902ab7ddaaaf46ea360744207afe7d2e21adcd02cd46d63df520024aecca8d"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 �
 - 픽스처 절차집의 바인딩은 서비스 중립인 HTTP 바인딩으로 적고 승인 검증을 통과할 만큼만 적는다. 재생에서는 바인딩을 쓰지 않는다.
 - `principals.yaml` 의 고객은 모두 `verified: true` · `method: hmac` 이다. 픽스처 역할은 `identity` 에 넣지 않는다([픽스처 역할](#픽스처-역할)).
 - 픽스처와 기록에는 실제 고객 데이터를 넣지 않는다. 고객 · 주문 · 회원 정보는 agent-demo 의 가상 데이터다.
-- 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 픽스처 도구는 바인딩의 operation 으로 응답을 고르고 바인딩의 출력 매핑으로 도구 출력을 만든다. Cafe24 클라이언트는 부르지 않는다. 실제 Cafe24 호출을 언제 확인하는지와 그 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
+- 템플릿 시나리오도 도구를 실행기 호출 형식 자리에서 픽스처로 바꾼다. 픽스처 도구는 바인딩의 operation 으로 응답을 고르고 바인딩의 출력 매핑으로 도구 출력을 만든다. Cafe24 클라이언트는 부르지 않는다. 실제 Cafe24 호출을 확인하는 때와 이유는 [템플릿 평가는 실제 Cafe24 를 부르지 않는다](CLE-SOP-EVAL.md#템플릿-평가는-실제-cafe24-를-부르지-않는다)에 있다.
 - 템플릿 시나리오도 골든셋과 같은 `principals.yaml` 을 쓴다. 템플릿 바인딩은 회원 ID 출처를 확인하므로 실행할 때 principal 의 `source` 를 픽스처의 쇼핑몰(`{ service: cafe24, mallId }`)로 둔다. 픽스처의 `mallId` 는 `clemvion-eval` 이다.
 
 ## 대본 형식
@@ -78,7 +78,7 @@ agent-demo 대본의 구조(시나리오 → 턴 → 기대)를 그대로 쓰고
 
 ## 변환 규칙
 
-clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 대상 시나리오를 이름으로 적은 행이 그렇다. 바꾼 시나리오에는 `adapted: { reason }` 을 단다. 「해당하는 시나리오 전부」 행은 이름만 바꾸는 변환이라 표시를 달지 않는다. 역할 행은 대본을 바꾸지 않고 픽스처만 맞추므로 표시를 달지 않는다. 평가 리포트에는 변환한 시나리오 수를 따로 싣는다.
+clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 대상 시나리오를 이름으로 적은 행이 그렇다. 바꾼 시나리오에는 `adapted: { reason }` 을 단다. 이름만 바꾸는 「해당하는 시나리오 전부」 행과 픽스처만 맞추는 역할 행에는 표시를 달지 않는다. 평가 리포트에는 변환한 시나리오 수를 따로 싣는다.
 
 | 다른 점 | 변환 | 대상 시나리오 |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ flowchart TD
 2. 요청 건의 현재 절차
 3. 절차를 마친 요청 건이면 마친 절차
 
-1번의 근거는 [역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다. runner 는 action 직전 조건이 거짓이거나 도구가 거절해서 넘길 때도 `detail.procedureId` 에 현재 절차를 싣는다. 그래서 1번이 2번과 다른 절차를 고르는 것은 역할로 막힌 넘김뿐이다. [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)는 `detail` 의 키 이름을 정하지 않아서 하네스는 runner 가 쓰는 `procedureId` 를 읽는다.
+1번의 근거는 [역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다. runner 는 되묻기 직전이나 action 직전에 조건이 거짓이거나 도구가 거절해서 넘길 때도 `detail.procedureId` 에 현재 절차를 싣는다. 그래서 1번이 2번과 다른 절차를 고르는 것은 역할로 막힌 넘김뿐이다. `procedureId` 의 뜻은 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)에 있다.
 
 응답 검사 규칙은 문장의 질을 보지 않고 코드로 가릴 수 있는 것만 본다.
 
@@ -209,7 +209,7 @@ flowchart TD
 
 ### 재기록 절차
 
-1. 판단 프롬프트나 LLM 요청 형식을 바꾸면 재생에서 키가 맞지 않아 판단 연산이 실패한다. 실패 메시지에 바뀐 연산과 프롬프트 버전이 나온다. 렌더링만 바꾼 경우는 [기록 형식](#기록-형식)대로 개발자가 직접 다시 기록한다.
+1. 판단 프롬프트나 LLM 요청 형식을 바꾸면 재생에서 키가 맞지 않아 판단 연산이 실패한다. 렌더링만 바꾼 경우는 [기록 형식](#기록-형식)대로 개발자가 직접 다시 기록한다.
 2. 개발자가 `--record` 로 그 시나리오를 실제 모델로 다시 돌린다. 기록하는 동안에도 같은 판정과 응답 검사를 한다.
 3. 대상 시나리오가 모두 통과해야 기록 파일을 쓴다. 하나라도 실패하면 파일을 쓰지 않는다. 경로가 갈리면 대본 규칙 4번대로 대본을 고친다.
 4. `--only` 로 일부만 기록하면 그 시나리오의 `calls` 만 바꾼다. 머리의 모델과 다른 모델로 기록하려면 전체를 다시 기록한다.
@@ -217,16 +217,18 @@ flowchart TD
 
 ## 구현 위치
 
-- `codebase/backend/eval/sop/` 대본(`scenarios/golden.yaml` · `scenarios/template.yaml`), 픽스처(`fixtures/`), 출처와 변환 내역(`README.md`)
-- `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화, `sop-golden-recording.ts` 기록 파일 형식과 검사, `sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`, `sop-recording-llm.ts` 실제 모델 호출을 감싸 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
-- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증, `sop-golden-world.ts` 픽스처 절차집 · 고객 데이터와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구
-- `codebase/backend/src/modules/sop/eval/sop-template-world.ts` 템플릿 절차집 · Cafe24 응답 픽스처와 평가 시각, `sop-template-tools.ts` 템플릿의 픽스처 도구, `sop-template-tools-parity.spec.ts` 실행기와 견주는 패리티 테스트, `sop-eval-shared.ts` 두 세계가 함께 쓰는 세계 · 도구 계약, 대본 `failures` 차례, 안내 문서 검색, principal 읽기
-- `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스와 리포트 지표, `sop-golden-check.ts` 판정, `sop-golden-reply.ts` 응답 검사
-- `codebase/backend/src/modules/sop/eval/sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, 묶음 이름별 픽스처 세계, `sop-golden.spec.ts` 기록 재생 테스트
-- `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인
-- `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-sets.ts` `--live` 시나리오 묶음 이름 목록, `sop-eval-cli.module.ts` 경량 모듈
+단위 테스트는 이 문서의 규칙을 확인하는 것만 적는다.
+
+- `codebase/backend/eval/sop/` 대본, 픽스처, 출처와 변환 내역([파일 구성](#파일-구성))
+- `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화, `sop-golden-recording.ts` 기록 파일 형식과 검사, `sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`, `sop-recording-llm.ts` 실제 모델 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
+- `codebase/backend/src/modules/sop/eval/sop-golden-scenario.ts` 대본 형식과 읽기 검증, `sop-golden-world.ts` 픽스처 절차집 · 고객 데이터와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구, `sop-golden-tool-handlers.ts` 픽스처 도구의 연산 처리기, `sop-golden-fixtures.spec.ts` 픽스처 형식 · 변환 규칙 테스트
+- `codebase/backend/src/modules/sop/eval/sop-template-world.ts` 템플릿 절차집 · Cafe24 응답 픽스처와 평가 시각, `sop-template-tools.ts` 템플릿의 픽스처 도구, `sop-template-tools-parity.spec.ts` 실행기와 견주는 패리티 테스트, `sop-eval-shared.ts` 두 픽스처 세계가 함께 쓰는 계약과 도우미
+- `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스, `sop-golden-check.ts` 판정, `sop-golden-reply.ts` 응답 검사, `sop-golden-metrics.ts` 시나리오 결과 타입, 턴 지표 수집, 리포트 지표(`summarizeSopGolden`)와 지표 버전, `sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, 묶음 이름별 픽스처 세계, `sop-golden.spec.ts` 기록 재생 테스트
+- `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인, `cafe24-cs-standard-scenarios-run.spec.ts` 템플릿 시나리오의 기대가 지금 runner 에서 나올 수 있는지 확인
+- `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-sets.ts` `--live` 시나리오 묶음 이름 목록, `sop-eval-cli.module.ts` 경량 모듈, `sop-eval-cli.module.spec.ts` 경량 모듈 부팅 테스트
 - `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
-- 템플릿 시나리오는 재생 기록이 없다. CI 에서는 대본 읽기 검증과 템플릿 · 픽스처 대조만 한다.
+- 경량 모듈은 필요한 서비스를 직접 등록한다. 제품의 `ModelConfigModule` 을 불러오면 `AuditLogsModule` 의 BullMQ 큐와 워커까지 들어와 부팅이 실패하거나 워커가 뜬다.
+- 템플릿 시나리오는 재생 기록이 없다. CI 에서는 대본 읽기 검증과 템플릿 · 픽스처 대조를 하고, 고객의 말을 바르게 읽는 가짜 모델로 시나리오를 모두 돌린다.
 
 ## Rationale
 
@@ -236,9 +238,9 @@ flowchart TD
 
 SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner 를 실제 모델로 돌려 56개를 처음 만든다. 호출 키 공식은 그대로 두고 키의 프롬프트 해시와 입력을 clemvion 지시문과 LLM 포트 요청으로 만든다.
 
-2026-12-03 에는 반대로 정했다. clemvion runner 가 agent-demo 의 판단 프롬프트와 LLM 입력 형식을 같게 옮겨 agent-demo 기록을 그대로 재생하려 했다. 같은 기록으로 56개가 통과하면 재구현이 원형과 같은 판단을 한다는 증거가 된다는 이유였다. 그때 기각한 대안이 clemvion 에서 처음부터 다시 기록하는 지금 방식이다. 결과가 갈릴 때 재구현 결함인지 모델 차이인지 가를 기준이 없어진다는 이유로 기각했다.
+2026-12-03 에는 반대로 정했다. 판단 프롬프트와 LLM 입력 형식을 agent-demo 와 같게 옮기고 그 기록을 그대로 재생하려 했다. 56개가 통과하면 재구현이 원형과 같은 판단을 한다는 증거가 되기 때문이다. 지금 방식은 결과가 갈릴 때 재구현 결함인지 모델 차이인지 가를 기준이 없어진다는 이유로 그때 기각했다.
 
-그 뒤 [LLM 연산](CLE-SOP-TURN-LLM.md)의 판단 프롬프트를 clemvion 연산에 맞춰 새로 썼다(CLE-T-TV2VAP). 지시문 해시와 요청 · 결과 모양이 달라서 agent-demo 기록(56개 시나리오, 호출 539건)은 호출 키가 하나도 맞지 않는다. agent-demo runner 가 LLM 입력에 넣던 받은 값 · 문서 · 부가 문맥 문자열이 clemvion 요청에 없어서 재생 LLM 이 키 입력을 바꿔 찾을 수도 없다. 2026-12-11 에 구현 중 이 충돌을 사람에게 묻고(CLE-T-DSE0W9) 지금 방식으로 정했다.
+그 뒤 [LLM 연산](CLE-SOP-TURN-LLM.md)의 판단 프롬프트를 clemvion 연산에 맞춰 새로 썼다(CLE-T-TV2VAP). 지시문 해시와 요청 · 결과 모양이 달라서 agent-demo 기록은 호출 키가 하나도 맞지 않는다. agent-demo 가 LLM 입력에 넣던 받은 값 · 문서 · 부가 문맥이 clemvion 요청에 없어서 키 입력을 바꿔 찾을 수도 없다. 구현 중에 이 충돌을 사람에게 묻고(CLE-T-DSE0W9) 지금 방식으로 정했다.
 
 잃는 것은 원형과 같은 판단을 한다는 증거다. 대본의 기대는 agent-demo 대본에서 옮겼으므로 기록할 때의 판정이 원형의 기대와 맞는지는 여전히 본다.
 
@@ -270,10 +272,9 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 템플릿 픽스처(`fixtures/template/cafe24.yaml`)는 Cafe24 operation 응답을 담고 픽스처 도구가 바인딩으로 도구 출력을 만든다.
 
 - 템플릿은 실제 Cafe24 operation 을 가리킨다. 그래서 바인딩의 응답 경로까지 시나리오에서 확인한다. 경로가 틀리면 운영에서 도구 출력이 비거나 틀린다.
-- 실행기 호출 형식 자리에서 바꾸는 것은 골든셋과 같다.
-- 이력: 2026-12-04(CLE-T-86SBWH) 초안은 템플릿 바인딩을 시나리오에서 쓰지 않는다고 적었다. 2026-12-12 템플릿 구현(CLE-T-BGPMK7)에서 이 결정으로 바꿨다. 바인딩을 쓰지 않는 규칙은 골든셋 56개의 픽스처 절차집에만 남는다.
+- 2026-12-04 초안(CLE-T-86SBWH)은 템플릿 바인딩을 시나리오에서 쓰지 않는다고 적었다. 템플릿을 구현하면서(CLE-T-BGPMK7) 이 결정으로 바꿨다. 바인딩을 쓰지 않는 규칙은 골든셋의 픽스처 절차집에만 남는다.
 
-기각한 대안은 둘이다. 둘 다 2026-12-12 에 검토했다.
+기각한 대안은 둘이다.
 
 - 골든셋 `customers.yaml` 을 그대로 쓰는 방식. agent-demo 데이터 모양이라 Cafe24 바인딩의 응답 경로를 확인하지 못한다.
 - 픽스처에 도구 출력을 그대로 적는 방식. 바인딩의 출력 경로가 틀려도 시나리오가 통과한다.
@@ -306,9 +307,9 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 결정일: 2026-12-12
 
-재생 하네스로 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다(principal `agent` · `choi` 4개, 모자란 값을 하나씩만 묻는 runner 때문에 2개). 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK. 역할 CLE-T-J21V12, 여러 값 묻기 CLE-T-PP01FT, 첫 기록 CLE-T-3K3KYV). 2026-12-12 에 `choi` 대본은 현재 절차 판정에서 갈린 것으로 밝혀졌다. 역할은 runner 가 실행기 포트에서 받게 해 풀었다([픽스처 역할](#픽스처-역할)).
+재생 하네스로 돌려 보니 대본 6개가 모델과 상관없이 기대와 갈렸다. 갈린 대본과 고친 것은 `README.md` 「첫 기록 전에 고친 갈림」에 있다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로 runner 를 고치기 전에는 첫 기록을 만들 수 없다. 사용자가 대본 기대를 그대로 두고 runner 를 고친 뒤 첫 기록을 하기로 정했다(CLE-T-FFACXK, 첫 기록 CLE-T-3K3KYV).
 
-그동안 재생 테스트와 CI 잡 `sop-golden` 이 main 을 실패로 만들지 않도록 대기 표시가 있을 때만 재생을 건너뛴다. 표시 값을 첫 기록 Task 키로 두어 무엇을 기다리는지 코드에서 바로 보인다. 첫 기록 뒤 기록 파일이 사라지거나 표시를 지우지 않은 채 기록이 들어오면 실패하므로 건너뛰기가 남아 있지 않는다.
+그동안 재생 테스트와 CI 잡 `sop-golden` 이 main 을 실패로 만들지 않도록 대기 표시가 있을 때만 재생을 건너뛴다. 기록 파일과 표시가 서로 맞지 않으면 실패하므로([첫 기록 전](#첫-기록-전)) 건너뛰기가 남아 있지 않는다.
 
 기각한 대안은 셋이다.
 
@@ -322,7 +323,7 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 principal `agent` 대본 3개는 상담원 역할이 있어야 기대대로 흐른다. 1단계 운영 principal 에는 `customer` 하나만 붙어 기대와 갈렸다. 사용자는 대본 기대를 그대로 두기로 정했다(CLE-T-FFACXK). 그래서 대본을 바꾸지 않고 재생에서만 역할을 준다.
 
-역할 값은 `principals.yaml` 한 곳에 둔다. runner 는 역할을 실행기에서 받는다([역할](CLE-SOP-TOOL-OWNER.md#역할)). 재생에서는 픽스처 도구가 실행기 자리에 있으므로 runner 와 도구가 같은 값을 본다.
+역할 값은 `principals.yaml` 한 곳에 두고 픽스처 도구가 돌려준다. 그래서 runner 와 도구가 같은 값을 본다.
 
 기각한 대안은 넷이다.
 

@@ -43,15 +43,39 @@ function prompt(name: string, version: number, lines: string[]): SopPrompt {
 
 /* ─────────── 분류 ─────────── */
 
-const CLASSIFY_TASK: Record<SopClassifyPurpose, string> = {
-  concept: "Pick the topic that the customer's latest message is mainly about.",
-  procedure:
+const CLASSIFY_TASK: Record<SopClassifyPurpose, string[]> = {
+  concept: [
+    "Pick the topic that the customer's latest message is mainly about.",
+    'If the latest message only answers a question the agent asked about a request already under way, it is not a new request. Pick the topic that request started with.',
+  ],
+  procedure: [
     "The request in focus is about the topic shown. Pick the way of handling it that the customer's latest message asks for.",
-  choice_answer:
+  ],
+  choice_answer: [
     "The customer was asked to choose between options. Pick the option that the customer's latest message chooses.",
-  need: "Pick the candidate that the customer's latest message gives as the value asked for in the request in focus.",
-  list_pick:
-    "The customer was shown a list. Pick the item that the customer's latest message refers to.",
+  ],
+  need: [
+    "Pick the candidate that the customer's latest message gives as the value asked for in the request in focus.",
+  ],
+  list_pick: [
+    'The candidates are the rows of one list. The customer may not have seen the list yet.',
+    "Pick the row that the customer's latest message points to: by its name or part of its name, by another detail in the row such as an option or a date, or by its position in a list the customer was shown.",
+    'Pick a row only if the message fits that row and no other.',
+    `What the customer wants done, the reason for it, and what the customer thinks of the item do not point to a row. If the message says nothing more than that, answer ${SOP_NONE_OPTION}, even if one row seems more likely.`,
+  ],
+};
+
+/**
+ * 목적마다 지시문 버전. 지시문 본문을 바꾸면 올린다.
+ * concept@2: 문제와 원하는 처리를 요청 하나로 보고, 되묻는 질문의 답은 진행 중인 요청의 주제로 고른다.
+ * list_pick@2: 목록을 조회한 그 턴에도 쓰므로 보여 줬다고 적지 않고, 고객이 가리키지 않은 행은 고르지 않는다.
+ */
+const CLASSIFY_VERSION: Record<SopClassifyPurpose, number> = {
+  concept: 2,
+  procedure: 1,
+  choice_answer: 1,
+  need: 1,
+  list_pick: 2,
 };
 
 const CLASSIFY_RULES = [
@@ -61,7 +85,10 @@ const CLASSIFY_RULES = [
   '- Do not guess what the customer did not say.',
 ];
 
+/** 여러 요청을 함께 받는 분류(`multi`)의 규칙. 개념 분류만 쓴다. */
 const CLASSIFY_OTHERS_RULES = [
+  '- A problem and what the customer wants done about it are one request. Pick the one candidate that fits it best as "primary", and do not put another candidate for the same request in "others".',
+  '- Different things that the customer wants done are separate requests, even in one sentence. Keep all of them.',
   '- "others": the other candidates that the latest message also asks for, in the order they appear. Leave it empty if there are none.',
   '- Candidates marked "primary only" never go in "others".',
   '- "dependsOn": for each entry in "others", the id of another requested candidate that has to be handled first, or null.',
@@ -74,16 +101,20 @@ function classifyPrompt(
   const format = multi
     ? `{"primary": "<candidate id or ${SOP_NONE_OPTION}>", "others": [{"id": "<candidate id>", "dependsOn": "<candidate id or null>"}]}`
     : `{"primary": "<candidate id or ${SOP_NONE_OPTION}>"}`;
-  return prompt(`sop.classify.${purpose}${multi ? '' : '.single'}`, 1, [
-    'You classify messages for a customer-support agent.',
-    CLASSIFY_TASK[purpose],
-    '',
-    ...CLASSIFY_RULES,
-    ...(multi ? CLASSIFY_OTHERS_RULES : []),
-    '',
-    'Output a single JSON object and nothing else:',
-    format,
-  ]);
+  return prompt(
+    `sop.classify.${purpose}${multi ? '' : '.single'}`,
+    CLASSIFY_VERSION[purpose],
+    [
+      'You classify messages for a customer-support agent.',
+      ...CLASSIFY_TASK[purpose],
+      '',
+      ...CLASSIFY_RULES,
+      ...(multi ? CLASSIFY_OTHERS_RULES : []),
+      '',
+      'Output a single JSON object and nothing else:',
+      format,
+    ],
+  );
 }
 
 const CLASSIFY_PROMPTS = new Map<string, SopPrompt>();
@@ -215,6 +246,8 @@ const COMPOSE_TASK: Record<SopComposePurpose, string[]> = {
     'The materials list each request with its state, the values confirmed with the customer, tool results, guide documents, questions to ask, and refusals or handovers.',
     'When a request has several values to ask for, ask for all of them in this one message. Do not leave any of them for a later message.',
     'When several requests wait for the customer, write about them in the order the materials list them.',
+    'A request with "awaitingConfirm": true has not been submitted yet. The customer sees a confirmation card for it with this message, and it goes ahead only after the customer confirms it on the card. Ask the customer to check the card and confirm there.',
+    'For such a request, do not say that it was received or is being processed, or that the store is checking it. If a guide document says the store checks requests, that happens only after the customer confirms.',
   ],
   card_summary: [
     'You write a short summary of the action that the customer is asked to confirm, in one or two sentences.',
@@ -239,9 +272,10 @@ const COMPOSE_RULES = [
 /**
  * 목적마다 지시문 버전. 지시문 본문을 바꾸면 올린다. 근거는 NERV `CLE-SOP-TURN-LLM` 「응답 작성」이다.
  * reply@2: 함께 묻기. reply@3 · card_summary@2 · need_text@2: 내부 코드를 쓰지 않는다.
+ * reply@4: 확인 카드를 기다리는 요청은 아직 접수되지 않았고 고객이 카드에서 확정해야 한다고 쓴다.
  */
 const COMPOSE_VERSION: Record<SopComposePurpose, number> = {
-  reply: 3,
+  reply: 4,
   card_summary: 2,
   need_text: 2,
 };

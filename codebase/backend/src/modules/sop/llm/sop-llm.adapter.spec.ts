@@ -621,7 +621,7 @@ describe('SopLlmAdapter — 호출 기록', () => {
     ];
     const response = await env.adapter.classify(classifyRequest, scope());
     expect(response.meta).toEqual({
-      promptVersion: 'sop.classify.concept@1',
+      promptVersion: 'sop.classify.concept@2',
       promptHash: expect.stringMatching(/^[0-9a-f]{12}$/),
       provider: 'google',
       model: 'gemma-4-it',
@@ -704,7 +704,7 @@ describe('SopLlmAdapter — 호출 기록', () => {
       .classify(classifyRequest, scope())
       .catch((err: unknown) => err)) as SopLlmProviderError;
     expect(thrown.meta).toMatchObject({
-      promptVersion: 'sop.classify.concept@1',
+      promptVersion: 'sop.classify.concept@2',
       provider: 'google',
       callIndex: 2,
     });
@@ -712,6 +712,19 @@ describe('SopLlmAdapter — 호출 기록', () => {
 });
 
 describe('SopLlmAdapter — 프롬프트', () => {
+  async function classifyPromptOf(
+    purpose: SopClassifyRequest['purpose'],
+    multi: boolean,
+  ) {
+    const env = setup();
+    env.llm.replies = [chatResult(NONE_JSON)];
+    const { meta } = await env.adapter.classify(
+      { ...classifyRequest, purpose, multi },
+      scope(),
+    );
+    return { system: env.llm.calls[0].params.messages[0].content, meta };
+  }
+
   it('지시문은 영어이고 입력은 원문 그대로 사용자 메시지에 넣는다', async () => {
     const env = setup();
     env.llm.replies = [chatResult(NONE_JSON)];
@@ -785,7 +798,57 @@ describe('SopLlmAdapter — 프롬프트', () => {
     expect(replySystem).toMatch(/several values to ask.*all of them/s);
     expect(replySystem).toMatch(/order the materials list them/);
     expect(cardSystem).not.toMatch(/several values to ask/);
-    expect(reply.meta.promptVersion).toBe('sop.compose.reply@3');
+    expect(reply.meta.promptVersion).toBe('sop.compose.reply@4');
+  });
+
+  it('응답 작성 지시문은 확인 카드를 기다리는 요청을 아직 접수되지 않은 요청으로 안내하게 한다', async () => {
+    const env = setup();
+    env.llm.replies = [chatResult('답')];
+    await env.adapter.compose(composeRequest, scope());
+    const { content } = env.llm.calls[0].params.messages[0];
+    expect(content).toMatch(/"awaitingConfirm": true has not been submitted/);
+    expect(content).toMatch(/only after the customer confirms it on the card/);
+    expect(content).toMatch(/ask the customer to check the card and confirm/i);
+    expect(content).toMatch(/do not say that it was received/);
+    expect(content).toMatch(/store is checking it/);
+  });
+
+  it.each([
+    ['concept', true, 'sop.classify.concept@2'],
+    ['procedure', false, 'sop.classify.procedure.single@1'],
+    ['choice_answer', false, 'sop.classify.choice_answer.single@1'],
+    ['need', false, 'sop.classify.need.single@1'],
+    ['list_pick', false, 'sop.classify.list_pick.single@2'],
+  ] as const)(
+    '%s 분류 지시문은 영어이고 목적마다 버전이 있다',
+    async (purpose, multi, version) => {
+      const { system, meta } = await classifyPromptOf(purpose, multi);
+      expect(system).not.toMatch(/[가-힣]/);
+      expect(meta.promptVersion).toBe(version);
+    },
+  );
+
+  it('목록에서 고르기 지시문은 고객이 가리킨 행만 고르게 하고 목록을 보여 줬다고 단정하지 않는다', async () => {
+    const { system } = await classifyPromptOf('list_pick', false);
+    // 조회한 그 턴에도, 목록을 보여 준 다음 턴에도 같은 지시문을 쓴다.
+    expect(system).not.toMatch(/was shown a list/);
+    expect(system).toMatch(/may not have seen the list/);
+    expect(system).toMatch(/part of its name/);
+    expect(system).toMatch(/fits that row and no other/);
+    expect(system).toMatch(/reason for it.*do not point to a row.*NONE/s);
+  });
+
+  it('개념 분류 지시문은 문제와 원하는 처리를 요청 하나로 보고 따로 원하는 일만 나누게 한다', async () => {
+    const { system } = await classifyPromptOf('concept', true);
+    expect(system).toMatch(
+      /problem and what the customer wants done about it are one request/,
+    );
+    expect(system).toMatch(/Different things.*separate requests/s);
+    expect(system).toMatch(
+      /only answers a question.*topic that request started with/s,
+    );
+    const { system: single } = await classifyPromptOf('procedure', false);
+    expect(single).not.toMatch(/separate requests|started with/);
   });
 
   it('추출 입력은 선택지를 값과 이름으로 적는다', async () => {
@@ -798,7 +861,7 @@ describe('SopLlmAdapter — 프롬프트', () => {
   });
 
   it.each([
-    ['reply', 'sop.compose.reply@3'],
+    ['reply', 'sop.compose.reply@4'],
     ['card_summary', 'sop.compose.card_summary@2'],
     ['need_text', 'sop.compose.need_text@2'],
   ] as const)(

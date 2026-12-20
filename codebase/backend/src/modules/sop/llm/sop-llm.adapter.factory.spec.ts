@@ -38,7 +38,7 @@ describe('SopLlmAdapterFactory', () => {
       },
     );
     expect(response.result.primary).toBeNull();
-    expect(response.meta.promptVersion).toBe('sop.classify.list_pick.single@1');
+    expect(response.meta.promptVersion).toBe('sop.classify.list_pick.single@2');
     expect(llm.calls).toHaveLength(1);
   });
 
