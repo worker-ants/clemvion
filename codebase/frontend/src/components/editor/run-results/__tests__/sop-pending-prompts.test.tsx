@@ -122,11 +122,13 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenLastCalledWith(
       { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 2 },
       "확정",
+      {},
     );
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(onRespond).toHaveBeenLastCalledWith(
       { decision: "cancel", caseId: "case-1", actionId: "act-1", version: 2 },
       "취소",
+      {},
     );
   });
 
@@ -156,6 +158,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
         changes: { reason: "배송 지연" },
       },
       "수정",
+      expect.any(Object),
     );
     // 보낸 뒤에는 수정 칸을 닫는다.
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
@@ -185,6 +188,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
         changes: { reason: "배송 지연" },
       },
       "수정",
+      expect.any(Object),
     );
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
   });
@@ -225,6 +229,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
         changes: { memo: "문 앞" },
       },
       "수정",
+      expect.any(Object),
     );
   });
 
@@ -272,6 +277,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ decision: "modify", changes: { reason: "배송 지연" } }),
       "수정",
+      expect.any(Object),
     );
   });
 
@@ -335,6 +341,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       { decision: "cancel", caseId: "case-1", actionId: "act-1", version: 2 },
       "Cancel",
+      {},
     );
   });
 
@@ -364,6 +371,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ decision: "modify", changes: { notify: false } }),
       "수정",
+      expect.any(Object),
     );
   });
 
@@ -398,6 +406,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ changes: { address: { city: "부산" } } }),
       "수정",
+      expect.any(Object),
     );
   });
 
@@ -417,6 +426,53 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     );
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "확정" })).toBeInTheDocument();
+  });
+
+  // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」 — 카드가 여럿이면 응답 하나에 모두 내려가므로
+  // 답하지 않은 카드의 열린 수정 칸도 함께 넘겨야 되살릴 수 있다.
+  it("응답할 때 수정 칸을 열어 둔 모든 카드의 글을 함께 넘긴다", () => {
+    const other = { ...CARD, caseId: "case-9", actionId: "act-9", version: 1 };
+    const { onRespond } = renderPrompts({
+      conversationConfig: { pendingConfirmations: [CARD, other] },
+    });
+    const [first, second] = screen.getAllByTestId("sop-confirmation-card");
+    fireEvent.click(within(second).getByRole("button", { name: "수정" }));
+    fireEvent.change(within(second).getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "고치는 중" },
+    });
+
+    fireEvent.click(within(first).getByRole("button", { name: "확정" }));
+
+    expect(onRespond).toHaveBeenCalledWith(
+      { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 2 },
+      "확정",
+      { "case-9:act-9:1": { reason: "고치는 중", qty: "1" } },
+    );
+  });
+
+  it("initialDrafts 에 글이 있는 카드는 수정 칸을 연 채로 그 글을 채우고, 바로 다시 보낼 수 있다", () => {
+    const other = { ...CARD, caseId: "case-9", actionId: "act-9", version: 1 };
+    const { onRespond } = renderPrompts({
+      conversationConfig: { pendingConfirmations: [CARD, other] },
+      initialDrafts: { "case-1:act-1:2": { reason: "배송 지연", qty: "1" } },
+    });
+    const [first, second] = screen.getAllByTestId("sop-confirmation-card");
+    expect(within(first).getByRole("textbox", { name: "취소 사유" })).toHaveValue("배송 지연");
+    // 수정 칸을 열지 않았던 카드는 처음 모습이다.
+    expect(within(second).getByRole("button", { name: "확정" })).toBeInTheDocument();
+
+    fireEvent.click(within(first).getByRole("button", { name: "변경 내용 보내기" }));
+    expect(onRespond).toHaveBeenCalledWith(
+      {
+        decision: "modify",
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 2,
+        changes: { reason: "배송 지연" },
+      },
+      "수정",
+      { "case-1:act-1:2": { reason: "배송 지연", qty: "1" } },
+    );
   });
 
   it("수정 중에 AI 응답을 기다리게 되면 변경 내용 보내기를 잠근다", () => {

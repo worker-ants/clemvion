@@ -16,13 +16,17 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import type { ConversationItem, ToolCallInfo } from "@/lib/stores/execution-store";
+import type {
+  ConversationItem,
+  PromptRender,
+  ToolCallInfo,
+} from "@/lib/stores/execution-store";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import type { RagSource } from "./output-shape";
 import { resolveResultField } from "./resolve-result-field";
 import { MarkdownRenderer } from "@/components/editor/assistant-panel/markdown-renderer";
 import { AssistantPresentationsBlock } from "./renderers/assistant-presentations-block";
-import { SopPendingPrompts } from "./sop-pending-prompts";
+import { SopPendingPrompts, type SopPendingPromptsProps } from "./sop-pending-prompts";
 import { formatDate } from "@/lib/utils/date";
 import { useLocale, useT } from "@/lib/i18n";
 import { translateNodeError } from "@/lib/i18n/backend-labels";
@@ -211,7 +215,9 @@ interface ConversationInspectorProps {
    * 과 `resumeFromSopConfirmation()` 을 부르고 보냈으면 `true` 를 돌려준다. 미전달 시 카드 버튼을 잠근다.
    * 카드 · 선택지는 live 대화의 `conversationConfig` 에 있을 때만 마지막 응답 아래에 보인다.
    */
-  onRespondSopCard?: (formData: Record<string, unknown>, decisionText: string) => boolean;
+  onRespondSopCard?: SopPendingPromptsProps["onRespond"];
+  /** 카드 · `render_form` 폼을 새로 그릴 때와 그때 채울 값. store 의 `promptRender` 다. */
+  promptRender?: PromptRender;
 }
 
 export function ConversationInspector({
@@ -231,6 +237,7 @@ export function ConversationInspector({
   pendingFormToolCallId,
   onSubmitForm,
   onRespondSopCard,
+  promptRender,
 }: ConversationInspectorProps) {
   const t = useT();
   const selectedItem =
@@ -261,6 +268,7 @@ export function ConversationInspector({
               onRetryLastTurn={onRetryLastTurn}
               pendingFormToolCallId={pendingFormToolCallId}
               onSubmitForm={onSubmitForm}
+              promptRender={promptRender}
             />
           </div>
         ) : (
@@ -277,13 +285,16 @@ export function ConversationInspector({
               onRetryLastTurn={onRetryLastTurn}
               pendingFormToolCallId={pendingFormToolCallId}
               onSubmitForm={onSubmitForm}
+              promptRender={promptRender}
             />
             {isLive && (
               <SopPendingPrompts
+                key={promptRender?.epoch}
                 conversationConfig={conversationConfig}
                 isDisabled={isWaitingAiResponse}
                 onRespond={onRespondSopCard}
                 onChoose={onSendMessage}
+                initialDrafts={promptRender?.restoredInputs?.sopCardDrafts}
               />
             )}
           </div>
@@ -365,6 +376,7 @@ function SelectedItemDetail({
   onRetryLastTurn,
   pendingFormToolCallId,
   onSubmitForm,
+  promptRender,
 }: {
   item: ConversationItem;
   turnRefIndex?: Map<number, RagSource[]>;
@@ -384,6 +396,7 @@ function SelectedItemDetail({
    */
   pendingFormToolCallId?: string | null;
   onSubmitForm?: (data: Record<string, unknown>) => void;
+  promptRender?: PromptRender;
 }) {
   if (item.type === "tool") {
     return <ToolDetail item={item} />;
@@ -448,6 +461,7 @@ function SelectedItemDetail({
           onSendMessage={onSendMessage}
           pendingFormToolCallId={pendingFormToolCallId}
           onSubmitForm={onSubmitForm}
+          promptRender={promptRender}
         />
       )}
       {turnSources.length > 0 && onJumpToReferences && (
@@ -914,6 +928,7 @@ function SummaryView({
   onRetryLastTurn,
   pendingFormToolCallId,
   onSubmitForm,
+  promptRender,
 }: {
   result: NodeResult;
   conversationConfig: unknown;
@@ -938,6 +953,7 @@ function SummaryView({
    * AssistantPresentationsBlock 에 pass-through. */
   pendingFormToolCallId?: string | null;
   onSubmitForm?: (data: Record<string, unknown>) => void;
+  promptRender?: PromptRender;
 }) {
   const t = useT();
   const config = conversationConfig as Record<string, unknown> | null;
@@ -1335,6 +1351,7 @@ function SummaryView({
                     onSendMessage={onSendMessage}
                     pendingFormToolCallId={pendingFormToolCallId}
                     onSubmitForm={onSubmitForm}
+                    promptRender={promptRender}
                   />
                 )}
                 {!hasContent && !hasAssistantToolCalls && !item.presentations?.length && (

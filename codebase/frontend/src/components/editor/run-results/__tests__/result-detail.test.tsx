@@ -1366,3 +1366,57 @@ describe("ResultDetail — SOP 확인 카드 응답", () => {
     expect(screen.getByRole("button", { name: "확정" })).toBeDisabled();
   });
 });
+
+// CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」 — 보내지 못한 폼은 낸 값과 함께 그대로 둔다.
+describe("ResultDetail — AI 가 띄운 render_form 폼 제출", () => {
+  beforeEach(() => {
+    wsEmitMock.mockReset();
+    Element.prototype.scrollIntoView = vi.fn() as never;
+  });
+
+  it.each([
+    ["보냈으면 폼을 내리는 콜백을 부른다", "exec-1", 1],
+    ["실행 ID 가 없어 보내지 못하면 부르지 않고 입력한 값을 남긴다", null, 0],
+  ])("%s", (_name, executionId, calls) => {
+    const onAiRenderFormSubmit = vi.fn();
+    render(
+      <ResultDetail
+        result={makeResult({
+          nodeId: "ai-node",
+          nodeType: "ai_agent",
+          nodeCategory: "ai",
+          status: "waiting_for_input",
+          outputData: null,
+        })}
+        {...defaultProps}
+        executionId={executionId}
+        isWaitingConversation
+        conversationConfig={{ messages: [], turnCount: 1, maxTurns: 5 }}
+        conversationMessages={[
+          {
+            type: "assistant",
+            content: "연락처를 알려 주세요.",
+            turnIndex: 1,
+            presentations: [
+              {
+                type: "form",
+                toolCallId: "call-1",
+                renderedAt: "2026-12-20T03:00:00.000Z",
+                payload: { fields: [{ name: "contact", type: "text", label: "연락처" }] },
+              },
+            ],
+          },
+        ]}
+        pendingFormToolCallId="call-1"
+        onAiRenderFormSubmit={onAiRenderFormSubmit}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/연락처/), { target: { value: "010-1234" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(wsEmitMock).toHaveBeenCalledTimes(calls);
+    expect(onAiRenderFormSubmit).toHaveBeenCalledTimes(calls);
+    expect(screen.getByLabelText(/연락처/)).toHaveValue("010-1234");
+  });
+});

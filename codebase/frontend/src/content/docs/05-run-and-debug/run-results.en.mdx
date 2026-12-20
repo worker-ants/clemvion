@@ -87,6 +87,8 @@ Pressing "Edit" turns only the editable values into input fields. Each field mat
 
 When you press a button, the card goes away and the name of the button you pressed stays in the conversation as a user message. Then the run waits for the AI reply.
 
+If sending your answer fails, an error message appears and the card comes back. The values you were editing stay in the edit fields, so you can press the button again right away. A form that an AI agent shows during a conversation works the same way: it comes back with the values you submitted filled in, except file fields, which are empty and need to be picked again. If the run has already finished or is no longer waiting for input, the card and form don't come back and only an error message appears.
+
 At a fork, **choice** buttons appear instead of a card. Pressing one sends its text as a message.
 
 ## SOP Agent Trace tab

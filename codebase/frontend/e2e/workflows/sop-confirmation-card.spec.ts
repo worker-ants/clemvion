@@ -12,6 +12,8 @@ import { mockAuth, PAGE_READY_TIMEOUT, WORKSPACE } from "../helpers/mock-auth";
  *   카드를 내린 뒤 버튼 문구를 사용자 메시지로 남긴다.
  * - 다음 턴의 `execution.ai_message` 와 `execution.waiting_for_input`(선택지만 있는 `ai_conversation`)을
  *   받으면 AI 응답과 선택지 버튼이 보이고, 선택지를 누르면 그 문구를 `execution.submit_message` 로 보낸다.
+ * - 보낸 응답이 실패하면 카드가 고치던 값과 함께 다시 나온다. 실행이 더는 입력 대기가 아니면 나오지 않는다
+ *   (CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」, NERV Task CLE-T-HTCA4X).
  *
  * mock 응답과 Socket.IO 프레임을 흉내 낸 WebSocket 으로 구성하며 실제 backend 에 연결하지 않는다.
  */
@@ -275,5 +277,55 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
     await expect
       .poll(() => realtime.commands.find((c) => c.event === "execution.submit_message")?.payload)
       .toMatchObject({ executionId: EXECUTION_ID, message: "적립금으로 환불" });
+  });
+
+  test("고친 값을 보냈다가 서버가 거절하면 카드가 고치던 값과 함께 다시 나오고, 실행이 끝났으면 나오지 않는다", async ({
+    page,
+  }) => {
+    await mockAuth(page);
+    await mockPage(page);
+    const realtime = await mockRealtime(page);
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}/executions/${EXECUTION_ID}`);
+    const card = page.getByTestId("sop-confirmation-card");
+    await expect(card).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
+    await realtime.subscribed;
+
+    const reason = card.getByRole("textbox", { name: "취소 사유" });
+    const send = card.getByRole("button", { name: "변경 내용 보내기" });
+    const submitted = () =>
+      realtime.commands.filter((c) => c.event === "execution.submit_form").length;
+
+    await card.getByRole("button", { name: "수정", exact: true }).click();
+    await reason.fill("배송 지연");
+    await send.click();
+    await expect.poll(submitted).toBe(1);
+    await expect(card).toHaveCount(0);
+
+    realtime.emit("execution.form_submitted", {
+      success: false,
+      executionId: EXECUTION_ID,
+      errorCode: "EXECUTION_INTERNAL_ERROR",
+    });
+    await expect(reason).toHaveValue("배송 지연");
+    await expect(
+      visibleText(page, "요청을 처리하는 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요."),
+    ).toBeVisible();
+
+    // 되살린 카드에서 바로 다시 보낸다. 이번에는 실행이 더는 입력을 기다리지 않는다.
+    await send.click();
+    await expect.poll(submitted).toBe(2);
+    realtime.emit("execution.form_submitted", {
+      success: false,
+      executionId: EXECUTION_ID,
+      errorCode: "INVALID_EXECUTION_STATE",
+    });
+    await expect(
+      visibleText(
+        page,
+        "이 실행은 더 이상 입력을 기다리고 있지 않아요. 화면을 새로고침해 주세요.",
+      ),
+    ).toBeVisible();
+    await expect(card).toHaveCount(0);
   });
 });

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-SYNC"
 title: "에디터 실행과 디버깅 — 실시간 수신·내역·Background"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "81aa20a691941634f88fb9573b6250ca7c0bb38f872a3c0ceae3a125aefc701d"
+content_hash: "155ffb1efaf4d4954d88c768594f1a01643c2bcaa2532cae239afe0eb50aa49f"
 read_as: "approved_fallback"
-task: "CLE-T-7CX8FM"
+task: "CLE-T-HTCA4X"
 source_paths: []
-mirror_sha256: "aa918d97a12cc8cd923c644f56c628eedaac475088878b7a8b629c0aeda51001"
-etag: "sha256-cb103f7debdde703bff42be7cea035dd6df3e913c959eadf9bea2cadaf617abb"
+mirror_sha256: "40b6f1bca8610475fc705a0e4132b2c07f6aca12604c4f7f87e85463c935ead3"
+etag: "sha256-cf9fc0c47d26979eed56c092fe7a43b8869d2f1d8bd84ba6303eaa2257a264d4"
 ---
 ## 개요
 
@@ -60,7 +60,7 @@ etag: "sha256-cb103f7debdde703bff42be7cea035dd6df3e913c959eadf9bea2cadaf617abb"
 
 | 사용자 동작 | 소켓이 끊겨 있을 때 |
 | --- | --- |
-| Form 폼 제출 | REST `POST /api/executions/:id/continue`(본문 `{ formData? }`)로 보낸다. 제출 항목과 응답 대기 표시는 WebSocket 경로처럼 바로 넣는다. 성공 응답은 접수만 뜻하므로 이어 진행된 결과는 폴링 응답으로 반영한다. 실패하면 토스트를 띄운다. 응답 대기 표시는 store 가 아직 같은 실행과 같은 입력 대기 노드(`waitingNodeId`)를 가리킬 때만 끈다. 422 `INVALID_STATE` 는 입력 대기가 아니라는 문구, 400 `VALIDATION_ERROR` 는 서버가 준 검증 문구(메시지가 비어 있으면 일반 실패 문구), 그 밖의 실패는 일반 실패 문구다. 401 · 403 · 404 · 429 · 5xx 와 네트워크 오류가 모두 일반 실패 문구다. 401 은 공용 HTTP 클라이언트(`client.ts`)가 토큰 갱신을 한 번 시도해 다시 보낸 뒤에도 남은 401 이다. 공용 클라이언트는 갱신에 실패해도 로그인 화면으로 보내지 않는다. 실패했을 때 되돌리는 것은 응답 대기 표시뿐이고 보낸 제출 항목은 남는다. 그래프 Form 노드는 제출할 때 화면이 입력 대기를 먼저 풀고(`resumeFromForm`) 실행 중으로 표시하며 실패해도 되돌리지 않는다. 실행이 아직 입력 대기면 다음 폴링 응답이 폼을 다시 채운다. [에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) §4.1 과 다른 점은 셋이다. 400 검증 오류를 필드별로 표시하지 않고 서버 문구 하나를 토스트로 띄운다. 401 갱신 실패 뒤 로그인 화면으로 가지 않는다. 404 페이지를 띄우지 않고 429 를 다시 보내지 않는다 |
+| Form 폼 제출 | REST `POST /api/executions/:id/continue`(본문 `{ formData? }`)로 보낸다. SOP 확인 카드 응답과 AI 에이전트 `render_form` 폼 제출도 이 경로로 보낸다. 제출 항목과 응답 대기 표시는 WebSocket 경로처럼 바로 넣는다. 성공 응답은 접수만 뜻하므로 이어 진행된 결과는 폴링 응답으로 반영한다. 실패하면 토스트를 띄운다. 응답 대기 표시는 store 가 아직 같은 실행과 같은 입력 대기 노드(`waitingNodeId`)를 가리킬 때만 끈다. 422 `INVALID_STATE` 는 입력 대기가 아니라는 문구, 400 `VALIDATION_ERROR` 는 서버가 준 검증 문구(메시지가 비어 있으면 일반 실패 문구), 그 밖의 실패는 일반 실패 문구다. 401 · 403 · 404 · 429 · 5xx 와 네트워크 오류가 모두 일반 실패 문구다. 401 은 공용 HTTP 클라이언트(`client.ts`)가 토큰 갱신을 한 번 시도해 다시 보낸 뒤에도 남은 401 이다. 공용 클라이언트는 갱신에 실패해도 로그인 화면으로 보내지 않는다. 카드 응답과 `render_form` 폼 제출이 실패했을 때 카드와 폼을 다시 띄우고 보낸 항목을 빼는 규칙은 [보낸 카드 응답과 폼이 실패했을 때](CLE-EXEC-PREVIEW-STORE.md#보낸-카드-응답과-폼이-실패했을-때) 가 정한다. 그래프 Form 노드는 실패했을 때 응답 대기 표시만 끄고 보낸 제출 항목은 남긴다. 제출할 때 화면이 입력 대기를 먼저 풀고(`resumeFromForm`) 실행 중으로 표시하며 실패해도 되돌리지 않는다. 실행이 아직 입력 대기면 다음 폴링 응답이 폼을 다시 채운다. [에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) §4.1 과 다른 점은 셋이다. 400 검증 오류를 필드별로 표시하지 않고 서버 문구 하나를 토스트로 띄운다. 401 갱신 실패 뒤 로그인 화면으로 가지 않는다. 404 페이지를 띄우지 않고 429 를 다시 보내지 않는다 |
 | 버튼 클릭(port 버튼·`__continue__`), 멀티턴 메시지 전송, 멀티턴 대화 종료, [다시 시도] | 보내지 않는다. "실시간 연결이 끊겨 있어 지금은 이 입력을 보낼 수 없어요. 연결이 돌아오면 다시 시도해 주세요." 토스트를 띄우고 입력 대기를 그대로 둔다. 보낸 메시지 항목과 응답 대기 표시를 넣지 않고 입력란의 글도 지우지 않는다 |
 
 ## 에디터 안 실행 내역 패널

@@ -20,6 +20,14 @@ describe("useResultDetailWaiting", () => {
     expect(result.current.waitingFormConfig).toBeNull();
   });
 
+  // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」 — 두 화면이 이 값으로 카드 · 폼을 새로 그린다.
+  it("store 의 promptRender 를 그대로 돌려준다", () => {
+    const promptRender = { epoch: 7, restoredInputs: { formValues: { approval: "승인" } } };
+    useExecutionStore.setState({ promptRender });
+    const { result } = renderHook(() => useResultDetailWaiting());
+    expect(result.current.promptRender).toBe(promptRender);
+  });
+
   it("deriveFlags: interactionType=form → isWaitingForm (isSelectedWaiting 게이팅)", () => {
     useExecutionStore.setState({ waitingInteractionType: "form" });
     const { result } = renderHook(() => useResultDetailWaiting());

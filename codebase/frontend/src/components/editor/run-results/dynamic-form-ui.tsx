@@ -328,7 +328,14 @@ function renderField(
  * import 해야 하는 의존 방향이 생겼기 때문이다. 이 파일은 소비자일 뿐이다.
  */
 
-function initialValueFor(field: FormField): unknown {
+function initialValueFor(
+  field: FormField,
+  initialValues: Record<string, unknown> | undefined,
+): unknown {
+  // 파일 입력은 고른 파일을 다시 넣을 수 없다. 화면에 없는 파일이 제출 값에만 남지 않게 늘 비운다.
+  if (initialValues && field.name in initialValues && field.type !== "file") {
+    return initialValues[field.name];
+  }
   // 마스킹된 기본값은 **프리필하지 않는다** — {@link isMaskedMarker} 참조.
   // 타입별 빈 초기값으로 떨어뜨려 사용자가 직접 입력하게 한다.
   if (field.defaultValue !== undefined && !isMaskedMarker(field.defaultValue)) {
@@ -342,9 +349,15 @@ function initialValueFor(field: FormField): unknown {
 export function DynamicFormUI({
   formConfig,
   onSubmit,
+  initialValues,
 }: {
   formConfig: Record<string, unknown>;
   onSubmit: (data: Record<string, unknown>) => void;
+  /**
+   * 처음 그릴 때 필드 기본값 대신 채울 값(필드 이름 → 값). 제출이 실패해 다시 띄운 `render_form` 폼이 앞서
+   * 제출한 값을 받는다. 파일 필드는 채우지 않는다.
+   */
+  initialValues?: Record<string, unknown>;
 }) {
   const t = useT();
   const fields = (formConfig.fields ?? []) as FormField[];
@@ -360,7 +373,7 @@ export function DynamicFormUI({
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const initial: Record<string, unknown> = {};
     for (const f of fields) {
-      initial[f.name] = initialValueFor(f);
+      initial[f.name] = initialValueFor(f, initialValues);
     }
     return initial;
   });

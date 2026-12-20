@@ -837,3 +837,43 @@ describe("DynamicFormUI — 마스킹된 defaultValue 왕복 차단", () => {
     expect(JSON.stringify(payload)).not.toContain("***");
   });
 });
+
+// CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」 — 다시 띄운 폼은 제출한 값을 채운다.
+describe("DynamicFormUI — initialValues", () => {
+  const formConfig = {
+    fields: [
+      { name: "contact", type: "text", label: "연락처", defaultValue: "기본값" },
+      { name: "agree", type: "checkbox", label: "동의", defaultValue: true },
+      { name: "memo", type: "text", label: "메모", defaultValue: "기본 메모" },
+      { name: "doc", type: "file", label: "첨부" },
+    ],
+  };
+  const submitted = {
+    contact: "010-1234-5678",
+    agree: false,
+    doc: [{ name: "a.pdf", size: 1, type: "application/pdf" }],
+  };
+
+  it("기본값 대신 그 값을 채우고, 값이 없는 필드는 기본값을 쓴다", () => {
+    render(
+      <DynamicFormUI formConfig={formConfig} onSubmit={vi.fn()} initialValues={submitted} />,
+    );
+    expect(screen.getByLabelText(/연락처/)).toHaveValue("010-1234-5678");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByLabelText(/메모/)).toHaveValue("기본 메모");
+  });
+
+  it("파일 필드는 비운다. 브라우저가 고른 파일을 다시 넣어 주지 않아 제출 값에만 남으면 안 된다", () => {
+    const onSubmit = vi.fn();
+    render(
+      <DynamicFormUI formConfig={formConfig} onSubmit={onSubmit} initialValues={submitted} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      contact: "010-1234-5678",
+      agree: false,
+      memo: "기본 메모",
+      doc: [],
+    });
+  });
+});

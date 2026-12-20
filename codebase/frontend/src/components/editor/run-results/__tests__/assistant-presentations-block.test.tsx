@@ -371,6 +371,49 @@ describe("AssistantPresentationsBlock — render_form active vs submitted 분기
     expect(screen.queryByText("Approval Request")).toBeNull();
   });
 
+  // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」
+  it("promptRender.epoch 가 오르면 폼을 새로 그려 restoredInputs.formValues 를 채운다", () => {
+    const props = {
+      presentations: [makeFormPayload("call_form_1")],
+      pendingFormToolCallId: "call_form_1",
+      onSubmitForm: vi.fn(),
+    };
+    const { rerender } = render(
+      <AssistantPresentationsBlock
+        {...props}
+        promptRender={{ epoch: 1, restoredInputs: null }}
+      />,
+    );
+    const field = () => screen.getByLabelText(/승인 여부/);
+    fireEvent.change(field(), { target: { value: "입력 중" } });
+
+    // 같은 입력 대기에서 다시 그려지면 입력 중이던 값이 남는다.
+    rerender(
+      <AssistantPresentationsBlock
+        {...props}
+        promptRender={{ epoch: 1, restoredInputs: null }}
+      />,
+    );
+    expect(field()).toHaveValue("입력 중");
+
+    rerender(
+      <AssistantPresentationsBlock
+        {...props}
+        promptRender={{ epoch: 2, restoredInputs: { formValues: { approval: "승인" } } }}
+      />,
+    );
+    expect(field()).toHaveValue("승인");
+
+    // 새 입력 대기의 폼은 처음 모습으로 그린다.
+    rerender(
+      <AssistantPresentationsBlock
+        {...props}
+        promptRender={{ epoch: 3, restoredInputs: null }}
+      />,
+    );
+    expect(field()).toHaveValue("");
+  });
+
   it("onSubmitForm 미전달 → active 케이스라도 null fallback (defensive)", () => {
     render(
       <AssistantPresentationsBlock

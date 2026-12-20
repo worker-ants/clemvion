@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "6e483c545ad12b20b802cb4a4de89b6d1c78e7d541df3c8eda0493b2dfbe1b73"
-read_as: "approved"
-task: null
+content_hash: "192d27aaa8152661a50abf6135a4a78a65e3cd506ae44b689bfb65b8f20dabde"
+read_as: "approved_fallback"
+task: "CLE-T-HTCA4X"
 source_paths: []
-mirror_sha256: "0224d3d968b22f0dee711879f6ac90dbc2158b912d1ea9d0bb70d86f2301cae6"
-etag: "sha256-49c3ce373073fb5091d1282410c693b1bd9a1256069693404426e06825388532"
+mirror_sha256: "a850949a3dc45841c572a6226968515c9fd29a155a934b9bccb9028cc4350db9"
+etag: "sha256-cab352ae56a5d01a9df9782d3faab271852072a8424296fb723da53b81c24137"
 ---
 ## 개요
 
@@ -273,6 +273,8 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | 노드 없는 실행 | "No nodes executed" 를 표시한다 |
 
 위 표의 명령은 소켓이 연결돼 있을 때의 동작이다. 소켓 연결이 끊겨 있으면 폼 제출은 REST 로 보내고 버튼 클릭·Continue·멀티턴 메시지·대화 종료·[다시 시도] 는 보내지 않고 안내한다([실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」).
+
+SOP 확인 카드 응답과 AI 에이전트 `render_form` 폼 제출은 보낸 뒤 실패하면 카드나 폼을 고치던 값과 함께 다시 띄운다. 다시 띄우는 실패와 조건은 [보낸 카드 응답과 폼이 실패했을 때](CLE-EXEC-PREVIEW-STORE.md#보낸-카드-응답과-폼이-실패했을-때) 가 정한다. 실행 ID 가 없어 보내지 못했으면 카드와 폼을 내리지 않는다.
 
 멀티턴 관련 행(`tool_call_started`·`tool_call_completed`·`ai_message`·`waiting_for_input`)이 대화 UI 에서 store 의 `conversationMessages` 를 어떻게 바꾸는지(UPSERT·UPDATE·REPLACE 와 carry-over), 실행 단계별 store 초기화 정책은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 한 곳에서 정한다. 위 표의 "다시 만든다" 는 그 계약을 따른다.
 

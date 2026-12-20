@@ -53,6 +53,16 @@ export interface SopPendingPrompts {
 /** 카드 응답의 `decision`. 버튼 셋(확정 · 취소 · 수정)에 하나씩 대응한다. */
 export type SopCardDecision = "confirm" | "cancel" | "modify";
 
+/** 수정 칸을 열어 둔 카드의 글. 카드 키({@link sopCardKey}) → 값 이름 → 입력 칸의 글 */
+export type SopCardDrafts = Record<string, Record<string, string>>;
+
+/** 카드 하나를 가리키는 키. 같은 요청 건이 새 카드를 내면 `version` 이 올라 다른 키가 된다. */
+export function sopCardKey(
+  card: Pick<SopPendingConfirmation, "caseId" | "actionId" | "version">,
+): string {
+  return `${card.caseId}:${card.actionId}:${card.version}`;
+}
+
 const ACTION_KINDS: ReadonlySet<string> = new Set(["create", "update", "delete"]);
 const LEVELS: ReadonlySet<string> = new Set(["confirm", "approve"]);
 

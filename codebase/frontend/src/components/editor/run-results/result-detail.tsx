@@ -19,7 +19,9 @@ import {
 import type {
   NodeResult,
   ConversationItem,
+  PromptRender,
 } from "@/lib/stores/execution-store";
+import type { SopCardDrafts } from "@/lib/conversation/sop-prompts";
 import { useExecutionInteractionCommands } from "@/lib/websocket/use-execution-interaction-commands";
 import { PresentationContent, JsonContent } from "./renderers/presentation-renderers";
 import { GenericRenderer } from "./renderers/generic-renderer";
@@ -938,6 +940,11 @@ interface ResultDetailProps {
    * timeline 안에서 매칭 form payload 만 interactive 로 렌더.
    */
   pendingFormToolCallId?: string | null;
+  /**
+   * 확인 카드 · `render_form` 폼을 새로 그릴 때와 그때 채울 값. store 의 `promptRender` 다. 보낸 응답이 실패하면
+   * store 가 카드 · 폼을 되돌리면서 이 값을 바꾼다(CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」).
+   */
+  promptRender?: PromptRender;
   onButtonClick: () => void;
   onConversationEnd: () => void;
   /**
@@ -966,6 +973,7 @@ export function ResultDetail({
   onAiRenderFormSubmit,
   onSopConfirmationRespond,
   pendingFormToolCallId,
+  promptRender,
   onButtonClick,
   onConversationEnd,
   onSelectConversationItem,
@@ -996,14 +1004,12 @@ export function ResultDetail({
   // 그 외 conversationConfig / isWaitingAiResponse: true) 를 보존하고
   // `pendingFormToolCall` 만 nested null patch (`resumeFromAiRenderForm`).
   // ConversationInspector → AssistantPresentationsBlock case "form" active
-  // 분기에서 본 콜백이 호출된다.
+  // 분기에서 본 콜백이 호출된다. 실행 ID 가 없어 보내지 못하면 폼을 내리지 않는다.
   const handleAiRenderFormSubmit = useCallback(
     (data: Record<string, unknown>) => {
-      if (!executionId) return;
-      commands.submitForm(data);
-      onAiRenderFormSubmit?.();
+      if (commands.submitForm(data)) onAiRenderFormSubmit?.();
     },
-    [executionId, commands, onAiRenderFormSubmit],
+    [commands, onAiRenderFormSubmit],
   );
 
   // SOP 확인 카드 응답(CLE-NODE-SOP-CARD 「표면별 표시와 응답」). `submit_form` 으로 보내고 화면에는 서버가
@@ -1012,8 +1018,15 @@ export function ResultDetail({
   const handleSopCardRespond = useMemo(
     () =>
       executionId && onSopConfirmationRespond
-        ? (formData: Record<string, unknown>, decisionText: string) => {
-            const sent = commands.submitForm(formData, { optimisticUserText: decisionText });
+        ? (
+            formData: Record<string, unknown>,
+            decisionText: string,
+            sopCardDrafts: SopCardDrafts,
+          ) => {
+            const sent = commands.submitForm(formData, {
+              optimisticUserText: decisionText,
+              sopCardDrafts,
+            });
             if (sent) onSopConfirmationRespond();
             return sent;
           }
@@ -1207,6 +1220,7 @@ export function ResultDetail({
       pendingFormToolCallId={pendingFormToolCallId}
       onSubmitForm={handleAiRenderFormSubmit}
       onRespondSopCard={handleSopCardRespond}
+      promptRender={promptRender}
     />
   ) : isConversationHistory ? (
     // 정상 종결(completed)과 오류 종결(failed) 모두 여기로 온다 — Inv-8 에 따라
