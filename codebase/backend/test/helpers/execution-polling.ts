@@ -38,15 +38,18 @@ async function pollExecutionStatus(
   done: (status: string) => boolean,
 ): Promise<string> {
   let last = '';
+  let lastHttpStatus: number | undefined;
   return pollUntil(
     async () => {
       const res = await api.get(`/api/executions/${executionId}`);
+      lastHttpStatus = res.status;
       if (res.status !== 200) return undefined;
       last = (res.body.data as { status: string }).status;
       return done(last) ? last : undefined;
     },
     EXECUTION_STATUS_TIMEOUT_MS,
-    () => `poll timed out at status=${last} (${executionId})`,
+    () =>
+      `poll timed out at status=${last}, last response ${lastHttpStatus} (${executionId})`,
   );
 }
 

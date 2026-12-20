@@ -1,5 +1,16 @@
-import type { SopTraceEvent } from '../runner/sop-runner.ports';
-import type { SopRunnerState } from '../runner/sop-runner.types';
+import type {
+  SopTraceEvent,
+  SopTraceEventType,
+} from '../runner/sop-runner.ports';
+import type {
+  SopCase,
+  SopHandoffReason,
+  SopPendingAction,
+  SopPendingActionParam,
+  SopRunnerState,
+  SopValueSource,
+} from '../runner/sop-runner.types';
+import { createInitialSopRunnerState } from '../runner/sop-runner-state';
 import {
   collectSopGoldenTurnMetrics,
   emptySopGoldenResult,
@@ -7,7 +18,18 @@ import {
   summarizeSopGolden,
   type SopGoldenScenarioResult,
 } from './sop-golden-metrics';
-import type { SopGoldenScenario } from './sop-golden-scenario';
+import {
+  sopGoldenScenarioSchema,
+  type SopGoldenScenario,
+} from './sop-golden-scenario';
+
+const scenario = (
+  id: string,
+  overrides: Partial<SopGoldenScenario> = {},
+): SopGoldenScenario => ({
+  ...sopGoldenScenarioSchema.parse({ id, turns: [{ user: '안녕하세요' }] }),
+  ...overrides,
+});
 
 describe('SOP 골든셋 리포트 지표', () => {
   const base = (
@@ -15,7 +37,7 @@ describe('SOP 골든셋 리포트 지표', () => {
     overrides: Partial<SopGoldenScenarioResult> = {},
     metrics: Partial<SopGoldenScenarioResult['metrics']> = {},
   ): SopGoldenScenarioResult => {
-    const empty = emptySopGoldenResult({ id } as SopGoldenScenario);
+    const empty = emptySopGoldenResult(scenario(id));
     return {
       ...empty,
       ok: true,
@@ -112,10 +134,9 @@ describe('SOP 골든셋 리포트 지표', () => {
 
   describe('emptySopGoldenResult', () => {
     it('한 턴도 돌지 않은 빈 결과를 만든다', () => {
-      const empty = emptySopGoldenResult({
-        id: 's1',
-        adapted: 'x',
-      } as unknown as SopGoldenScenario);
+      const empty = emptySopGoldenResult(
+        scenario('s1', { adapted: { reason: '대본을 고쳤다' } }),
+      );
       expect(empty).toMatchObject({
         id: 's1',
         ok: false,
@@ -132,9 +153,9 @@ describe('SOP 골든셋 리포트 지표', () => {
     });
 
     it('adapted 가 없으면 false 이고 호출마다 새 배열을 준다', () => {
-      const scenario = { id: 's2' } as SopGoldenScenario;
-      const a = emptySopGoldenResult(scenario);
-      const b = emptySopGoldenResult(scenario);
+      const source = scenario('s2');
+      const a = emptySopGoldenResult(source);
+      const b = emptySopGoldenResult(source);
       expect(a.adapted).toBe(false);
       a.metrics.capacityWaits.push(1);
       expect(b.metrics.capacityWaits).toEqual([]);
@@ -143,19 +164,78 @@ describe('SOP 골든셋 리포트 지표', () => {
 
   describe('collectSopGoldenTurnMetrics', () => {
     const event = (
-      type: string,
+      type: SopTraceEventType,
       data: Record<string, unknown> = {},
-    ): SopTraceEvent => ({ type, data }) as unknown as SopTraceEvent;
-    const state = (cases: Record<string, unknown>[]): SopRunnerState =>
-      ({ cases }) as unknown as SopRunnerState;
-    const fresh = () =>
-      emptySopGoldenResult({ id: 'x' } as SopGoldenScenario).metrics;
+    ): SopTraceEvent => ({
+      type,
+      executionId: 'ex',
+      nodeId: 'n',
+      nodeExecutionId: 'ne',
+      turnIndex: 1,
+      caseId: null,
+      bookId: 'golden',
+      bookVersion: 1,
+      at: '2026-09-08T09:00:00.000Z',
+      data,
+    });
+    const makeCase = (overrides: Partial<SopCase> = {}): SopCase => ({
+      id: 'c1',
+      concept: 'inq.delivery',
+      dependsOn: null,
+      origin: { turn: 1, text: '배송 언제 와요' },
+      procedureId: null,
+      completedProcedureId: null,
+      requested: null,
+      stated: null,
+      values: {},
+      path: [],
+      status: 'active',
+      counters: { reentries: 0, reasks: {}, retries: 0, actionSeq: 0 },
+      asking: null,
+      pendingChoice: null,
+      pendingAction: null,
+      actions: [],
+      handoff: null,
+      ...overrides,
+    });
+    const param = (source: SopValueSource): SopPendingActionParam => ({
+      value: 'v',
+      source,
+      label: '값',
+      aiGenerated: source === 'llm-composed',
+      needsReview: false,
+    });
+    const pendingAction = (
+      params: SopPendingAction['params'],
+    ): SopPendingAction => ({
+      id: 'a1',
+      procedureId: 'p1',
+      toolContractId: 'orders.cancel',
+      effect: 'update',
+      params,
+      level: 'confirm',
+      raisedBy: null,
+      version: 1,
+      checks: [],
+      summary: null,
+      summaryMissing: false,
+      targetKey: [],
+    });
+    const state = (cases: SopCase[]): SopRunnerState => ({
+      ...createInitialSopRunnerState(),
+      cases,
+    });
+    const fresh = () => emptySopGoldenResult(scenario('x')).metrics;
 
     it('턴 수 · 질문 · 선택 · 확인 · 개념 없음 · 미매칭을 센다', () => {
       const metrics = fresh();
       collectSopGoldenTurnMetrics(
         metrics,
-        state([{ status: 'asking' }, { status: 'asking' }, { status: 'open' }]),
+        state([
+          makeCase({ status: 'asking' }),
+          makeCase({ status: 'asking' }),
+          makeCase(),
+        ]),
         [
           event('choice', { state: 'offered' }),
           event('choice', { state: 'picked' }),
@@ -191,10 +271,8 @@ describe('SOP 골든셋 리포트 지표', () => {
 
     it('처리 넘김 사유는 턴이 지나도 한 번만 넣고 handedOff 를 올린다', () => {
       const metrics = fresh();
-      const handedOff = (reason: string) => ({
-        status: 'handed_off',
-        handoff: { reason },
-      });
+      const handedOff = (reason: SopHandoffReason) =>
+        makeCase({ status: 'handed_off', handoff: { reason, detail: {} } });
       collectSopGoldenTurnMetrics(
         metrics,
         state([handedOff('tool_failed'), handedOff('tool_failed')]),
@@ -215,7 +293,7 @@ describe('SOP 골든셋 리포트 지표', () => {
 
     it('넘김이 없으면 handedOff 는 그대로 거짓이다', () => {
       const metrics = fresh();
-      collectSopGoldenTurnMetrics(metrics, state([{ status: 'open' }]), []);
+      collectSopGoldenTurnMetrics(metrics, state([makeCase()]), []);
       expect(metrics.handedOff).toBe(false);
       expect(metrics.handoffReasons).toEqual([]);
     });
@@ -225,16 +303,14 @@ describe('SOP 골든셋 리포트 지표', () => {
       collectSopGoldenTurnMetrics(
         metrics,
         state([
-          {
-            status: 'open',
-            pendingAction: {
-              params: {
-                a: { source: 'user' },
-                b: { source: 'llm-composed' },
-              },
-            },
-          },
-          { status: 'open', pendingAction: {} },
+          makeCase({
+            pendingAction: pendingAction({
+              a: param('user'),
+              b: param('llm-composed'),
+            }),
+          }),
+          makeCase({ pendingAction: pendingAction({}) }),
+          makeCase(),
         ]),
         [],
       );

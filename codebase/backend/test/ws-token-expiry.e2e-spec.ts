@@ -7,6 +7,7 @@ import type { Socket } from 'socket.io-client';
 import { MSG_AUTH_TOKEN_EXPIRING } from '../src/modules/websocket/websocket-events.types';
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin } from './helpers/auth';
+import { E2E_JWT_SECRET } from './helpers/jwt-secret';
 import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
 
 /**
@@ -21,10 +22,6 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  * 사전 통지는 연결 직후에 온다. 60초 lead 값 자체는 게이트웨이 단위 테스트가 확인한다.
  */
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
-
-// backend-e2e 의 JWT_SECRET(docker-compose.e2e.yml). runner env 에 없으면 compose 값(테스트 전용, 공개됨)을 쓴다.
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
 
 /** 짧은 토큰의 남은 수명(초). 연결 · 통지 확인을 마치기에 넉넉하고 기다리기에 짧은 값이다. */
 const SHORT_TOKEN_TTL_S = 10;
@@ -42,7 +39,7 @@ function signShortLivedToken(accessToken: string, expSeconds: number): string {
     throw new Error('로그인 토큰에서 sub 를 읽지 못했다');
   }
   const { iat: _iat, exp: _exp, ...rest } = claims;
-  return sign({ ...rest, exp: expSeconds }, JWT_SECRET, {
+  return sign({ ...rest, exp: expSeconds }, E2E_JWT_SECRET, {
     algorithm: 'HS256',
   });
 }

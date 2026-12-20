@@ -3,10 +3,10 @@ import { Client } from 'pg';
 import Redis from 'ioredis';
 import request from 'supertest';
 import { createHmac, randomUUID } from 'crypto';
-import { sign } from 'jsonwebtoken';
 
 import { createDbClient } from './helpers/db';
 import { nextE2eClientIp } from './helpers/e2e-client-ip';
+import { interactionToken } from './helpers/interaction-token';
 
 /**
  * e2e: External Interaction API ([Spec EIA §1~§11]).
@@ -114,11 +114,6 @@ async function createTriggerWithInteraction(
   return { triggerId, endpointPath, workspaceId, workflowId };
 }
 
-// backend-e2e 의 JWT_SECRET (docker-compose.e2e.yml) — interaction-token 을
-// backend 와 동일 키로 mint 하기 위함. runner env 에 미주입이면 compose 값으로 fallback.
-const JWT_SECRET =
-  process.env.JWT_SECRET ?? 'clemvion-e2e-jwt-secret-do-not-use-in-prod-x9y8z7';
-
 /**
  * 멱등 캐시 Redis 키 — [Spec EIA §R8 "캐시 키 스코프"].
  *
@@ -132,16 +127,6 @@ function idempotencyCacheKey(
   route: 'interact' | 'cancel' = 'interact',
 ): string {
   return `interaction:idempotency:${executionId}:${route}:${rawKey}`;
-}
-
-/** InteractionTokenService.issuePerExecution 과 동형의 iext_* 토큰을 직접 mint. */
-function mintInteractionToken(executionId: string): string {
-  const jwt = sign(
-    { sub: executionId, aud: 'interaction', jti: randomUUID() },
-    JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: 3600 },
-  );
-  return `iext_${jwt}`;
 }
 
 describe('External Interaction API (e2e)', () => {
@@ -266,7 +251,7 @@ describe('External Interaction API (e2e)', () => {
        ON CONFLICT (id) DO NOTHING`,
       [executionId, workflowId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const longMessage = 'x'.repeat(10_001);
     const res = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
@@ -314,7 +299,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, $3, 'waiting_for_input', NOW())`,
       [randomUUID(), executionId, formNodeId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const res = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
       .set('Authorization', `Bearer ${iextToken}`)
@@ -359,7 +344,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, $3, 'waiting_for_input', NOW())`,
       [randomUUID(), executionId, waitingNodeId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const res = await request(BASE_URL)
       .post(`/api/external/executions/${executionId}/interact`)
       .set('Authorization', `Bearer ${iextToken}`)
@@ -412,7 +397,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, $3, 'waiting_for_input', NOW())`,
       [randomUUID(), executionId, waitingNodeId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const idempotencyKey = `e2e-409-${randomUUID()}`;
     // G-2 와 같은 형태 — 이 nodeId 는 지금 대기 노드가 아니라 409 STATE_MISMATCH 가 된다.
     const laterValidNodeId = randomUUID();
@@ -491,7 +476,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, $3, 'waiting_for_input', NOW())`,
       [randomUUID(), executionId, waitingNodeId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const idempotencyKey = `e2e-400-${randomUUID()}`;
 
     const bad = await request(BASE_URL)
@@ -540,7 +525,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, 'completed', NOW(), NOW())`,
       [executionId, workflowId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const idempotencyKey = `e2e-410-${randomUUID()}`;
     const body = { command: 'cancel' };
 
@@ -612,7 +597,7 @@ describe('External Interaction API (e2e)', () => {
     // A 먼저 — 410 이 캐시에 적재된다.
     const fromA = await request(BASE_URL)
       .post(`/api/external/executions/${executionA}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionA)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionA)}`)
       .set('Idempotency-Key', idempotencyKey)
       .send(body);
     expect(fromA.status).toBe(410);
@@ -626,7 +611,7 @@ describe('External Interaction API (e2e)', () => {
     // 주장이 실증되지 않은 상태였다. 순서를 뒤집어 행동 단언이 먼저 죽게 한다.
     const fromB = await request(BASE_URL)
       .post(`/api/external/executions/${executionB}/interact`)
-      .set('Authorization', `Bearer ${mintInteractionToken(executionB)}`)
+      .set('Authorization', `Bearer ${interactionToken(executionB)}`)
       .set('Idempotency-Key', idempotencyKey)
       .send(body);
     expect(fromB.status).toBe(202);
@@ -661,7 +646,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, 'completed', NOW(), NOW())`,
       [executionId, workflowId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
     const idempotencyKey = `e2e-route-${randomUUID()}`;
     const body = { command: 'cancel' };
 
@@ -704,7 +689,7 @@ describe('External Interaction API (e2e)', () => {
        VALUES ($1, $2, 'waiting_for_input', NOW())`,
       [executionId, workflowId],
     );
-    const iextToken = mintInteractionToken(executionId);
+    const iextToken = interactionToken(executionId);
 
     // 61 요청 병렬 발사 — Redis INCR 은 원자적이라 정확히 60 통과 후 초과분 429.
     const N = 61;
@@ -780,7 +765,7 @@ describe('External Interaction API (e2e)', () => {
       ],
     );
 
-    const token = mintInteractionToken(executionId);
+    const token = interactionToken(executionId);
     const res = await request(BASE_URL)
       .get(`/api/external/executions/${executionId}`)
       .set('x-forwarded-for', nextE2eClientIp())
@@ -830,7 +815,7 @@ describe('External Interaction API (e2e)', () => {
       ],
     );
 
-    const token = mintInteractionToken(executionId);
+    const token = interactionToken(executionId);
     const res = await request(BASE_URL)
       .get(`/api/external/executions/${executionId}`)
       .set('x-forwarded-for', nextE2eClientIp())
@@ -871,7 +856,7 @@ describe('External Interaction API (e2e)', () => {
       ],
     );
 
-    const token = mintInteractionToken(executionId);
+    const token = interactionToken(executionId);
     const res = await request(BASE_URL)
       .get(`/api/external/executions/${executionId}`)
       .set('x-forwarded-for', nextE2eClientIp())
