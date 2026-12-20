@@ -62,9 +62,9 @@ export interface SopAcquireOptions {
 }
 
 /**
- * 값 획득 한 번(`acquireNeeds` 호출 하나)의 설정과, 그 안에서 성공한 조회와 목록 고르기 판단. 고객이 아직 고르지 않은
- * 목록 값은 비어 있어서 다음 바퀴에 같은 조회와 판단을 다시 하게 되고, 여러 값이 한 조회의 다른 경로를 읽기도 한다.
- * 입력이 같으면 앞의 결과를 쓴다.
+ * 값 획득 한 번(`acquireNeeds` 호출 하나)의 설정과, 그 안에서 성공한 조회와 목록 고르기 판단, 부른 추출과 분류. 고객이
+ * 아직 고르지 않은 목록 값은 비어 있어서 다음 바퀴에 같은 조회와 판단을 다시 하게 되고, 여러 값이 한 조회의 다른 경로를
+ * 읽기도 한다. 입력이 같으면 앞의 결과를 쓴다.
  *
  * 값 획득이 끝나면 버린다. 같은 턴에 다시 획득할 때는 그 사이 쓰기 action 이 실행돼 목록이 바뀌었을 수 있다.
  */
@@ -79,6 +79,8 @@ interface AcquireRun extends SopAcquireOptions {
     rows: unknown[];
     index: number | null;
   }[];
+  /** 부른 추출과 분류. {@link startLearning} 이 남긴다. */
+  learned: Set<string>;
 }
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
@@ -121,7 +123,12 @@ export async function acquireNeeds(
   const names = (options.only ?? Object.keys(needs)).filter(
     (name) => needs[name] !== undefined,
   );
-  const run: AcquireRun = { ...options, reads: [], picks: [] };
+  const run: AcquireRun = {
+    ...options,
+    reads: [],
+    picks: [],
+    learned: new Set(),
+  };
   const offeredBy = new Map<string, unknown[]>();
   const listPicked = await pickFromOfferedList(rt, item, needs, run);
   let progress = listPicked;
@@ -371,13 +378,12 @@ async function runStep(
       }
       return acceptOutcome(rt, item, name, need, step, { ...current });
     }
-    case 'extract': {
-      if (run.utterance === null || turn.noRelearn.has(name)) return null;
-      return extractStep(rt, item, name, need, run.utterance);
-    }
+    case 'extract':
     case 'classify': {
       if (run.utterance === null || turn.noRelearn.has(name)) return null;
-      return classifyStep(rt, item, name, need, run.utterance);
+      if (!startLearning(run, step, name)) return null;
+      const learn = step === 'extract' ? extractStep : classifyStep;
+      return learn(rt, item, name, need, run.utterance);
     }
     case 'compose':
       if (turn.noRecompose.has(name)) return null;
@@ -393,6 +399,22 @@ async function runStep(
     default:
       return null;
   }
+}
+
+/**
+ * 이 값 획득에서 그 필요 값을 처음 추출하거나 분류하는가. 처음이면 불렀다고 남긴다. 추출과 분류가 읽는 고객 메시지 ·
+ * 대화 기록 · 필드 규격 · 초점은 값 획득 한 번 안에서 바뀌지 않아서, 값을 내지 못한 단계를 다음 바퀴에 다시 불러도
+ * 입력이 같다.
+ */
+function startLearning(
+  run: AcquireRun,
+  step: 'extract' | 'classify',
+  name: string,
+): boolean {
+  const key = `${step}\u0000${name}`;
+  if (run.learned.has(key)) return false;
+  run.learned.add(key);
+  return true;
 }
 
 /**
