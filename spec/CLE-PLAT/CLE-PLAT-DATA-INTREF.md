@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
 content_hash: "bd2ddc19074b474c1331aa27a931c003204c1413c2701fd9f9e95fb9dd5b4e3a"
 read_as: "approved_fallback"
-task: "CLE-T-DFNW0W"
+task: "CLE-T-621AFM"
 source_paths: []
-mirror_sha256: "a93c2cbcd4117fd7f64f818689a2ef1b4256dcee32590a885e341ada3f76c971"
-etag: "sha256-4242c3109ea8c5f52c70cc93f948156364a16ea37ee930e5cfb5fb30f8ac6c4f"
+mirror_sha256: "e843da3f87b0cbfbc2360a3e7bd29653e66ad30b6af69f60b418d329a9d3962c"
+etag: "sha256-0e47c8cd675df4f809a4185481e44bb04c0a2de1981c93252db84f3658bf5ccf"
 ---
 ## 개요
 
