@@ -3556,9 +3556,13 @@ describe('WorkflowsService', () => {
 
       it('saveCanvas 는 남의 개인 통합을 다른 서비스 유형의 연결에 넣어도 없는 통합으로 거절한다', async () => {
         // MakeShop 통합을 cafe24 자리에 넣었다. 서비스 유형 검사가 먼저 돌면 남의 개인 통합의 유형이 응답에 드러난다.
-        mockTransactionManager.query.mockResolvedValueOnce([
-          { id: MAKESHOP, scope: 'personal', created_by: OTHER_USER },
-        ]);
+        mockTransactionManager.query.mockImplementation((sql: string) =>
+          Promise.resolve(
+            sql.includes('FROM integration')
+              ? [{ id: MAKESHOP, scope: 'personal', created_by: OTHER_USER }]
+              : [],
+          ),
+        );
         mockTransactionManager.find.mockImplementation((entity: unknown) =>
           Promise.resolve(
             entity === Integration

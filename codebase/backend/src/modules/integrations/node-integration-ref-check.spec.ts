@@ -384,6 +384,16 @@ describe('절차집 참조 (SOP 에이전트 config.procedureBookId)', () => {
     expect(runner.query).not.toHaveBeenCalled();
   });
 
+  it('통합 참조만 있으면 절차집을 읽지 않는다', async () => {
+    const runner = makeRunner();
+    await unusable({ path: 'clone' }, OWNER, [ref(ORG)], runner);
+    expect(runner.query).toHaveBeenCalledTimes(1);
+    expect(runner.query).not.toHaveBeenCalledWith(
+      expect.stringContaining('procedure_book'),
+      expect.anything(),
+    );
+  });
+
   it('저장 검사는 절차집 자리를 절차집 문구로, 연결 자리를 통합 문구로 거절한다', async () => {
     const error = await assertNodeIntegrationRefsUsable(
       makeRunner(),

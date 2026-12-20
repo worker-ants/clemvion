@@ -555,7 +555,17 @@ describe('NodesService', () => {
           config: { connections: { cafe24: HTTP } },
         }),
       ).rejects.toMatchObject({
-        response: { message: 'Integration not found' },
+        response: {
+          code: 'VALIDATION_ERROR',
+          message: 'Integration not found',
+          details: [
+            {
+              field: 'config.connections.cafe24',
+              code: 'INVALID_FIELD',
+              message: 'Integration not found',
+            },
+          ],
+        },
       });
       expect(txManager.find).not.toHaveBeenCalled();
     });

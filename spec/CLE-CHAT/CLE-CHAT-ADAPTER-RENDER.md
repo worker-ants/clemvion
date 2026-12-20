@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "546041c22224a505fa074688401751946ba77a4e0f7e51d18abf28bd70b468aa"
-read_as: "approved"
-task: null
+content_hash: "9732e1af4e2b66c676ab6f668b2fa07d5dbdb814c54f65423ec104ceff025c45"
+read_as: "approved_fallback"
+task: "CLE-T-JMMXYP"
 source_paths: []
-mirror_sha256: "3f24a6540490a05d7faecf7e451fc970938313b339be6e74c00de91ba32ca368"
-etag: "sha256-985bb82550a60617b56a9fcc37477dd73b1e5423bd154439b838b76b877ea62c"
+mirror_sha256: "341d76c469e2d5a6a17f3676e20524f9422e12762b023297346a1cc07fa21bd2"
+etag: "sha256-2863d66ac38f6fe104047914f27aa03bf54d5f2760242f340e5adf7deb23433b"
 ---
 ## 개요
 
@@ -138,7 +138,7 @@ function classifyExecutionFailure(event: Extract<EiaEvent, { type: "execution.fa
 
 ### R-CCA-6 ai_conversation·ai_form_render 입력 대기는 채팅 채널에서 조용히 넘긴다
 
-빈 배열을 돌려준다. AI 에이전트 멀티턴은 턴마다 (a) `ai_message` 로 응답 본문을 내고 (b) 바로 뒤 `waiting_for_input(ai_conversation).conversationConfig.message` 가 같은 본문을 되풀이한다(프론트엔드 조정용). 둘 다 보내면 사용자에게 같은 메시지가 두 번 간다. `ai_message` 가 본문을 보내고 입력 대기 이벤트는 다음 입력을 기다린다는 신호로만 쓴다. 메신저에서는 텍스트 입력 자체가 기본 프롬프트라 따로 안내하지 않는다. `conversationConfig.message` 를 그대로 보내면 늘 중복이 된다. dispatcher 에 내용 기반 중복 제거 캐시를 두면 의도한 중복 발송까지 막는다. AI 에이전트가 `conversationConfig.message` 를 비우게 바꾸면 프론트엔드 조정·복원과 EIA SSE(Server-Sent Events) 외부 소비자가 그 값을 다르게 쓰고 있을 수 있어 영향이 크다. `ai_form_render` 입력 대기도 빈 배열을 돌려준다. `render_form` 의 폼은 앞선 `ai_message` 의 표시물로 이미 임시 텍스트가 되어 나갔기 때문이다(R-CCA-13).
+빈 배열을 돌려준다. AI 에이전트 멀티턴은 턴마다 (a) `ai_message` 로 응답 본문을 내고 (b) 바로 뒤 `waiting_for_input(ai_conversation).conversationConfig.message` 가 같은 본문을 되풀이한다(프론트엔드 조정용). 둘 다 보내면 사용자에게 같은 메시지가 두 번 간다. `ai_message` 가 본문을 보내고 입력 대기 이벤트는 다음 입력을 기다린다는 신호로만 쓴다. `conversationConfig.message` 를 그대로 보내면 늘 중복이 된다. dispatcher 에 내용 기반 중복 제거 캐시를 두면 의도한 중복 발송까지 막는다. AI 에이전트가 `conversationConfig.message` 를 비우게 바꾸면 프론트엔드 조정·복원과 EIA SSE(Server-Sent Events) 외부 소비자가 그 값을 다르게 쓰고 있을 수 있어 영향이 크다. `ai_form_render` 입력 대기도 빈 배열을 돌려준다. `render_form` 의 폼은 앞선 `ai_message` 의 표시물로 이미 임시 텍스트가 되어 나갔기 때문이다(R-CCA-13).
 
 - (a) 정상 AI 에이전트 노드는 첫 턴에 `ai_message` 를 내고 입력 대기에 들어간다. `ai_message` 없이 입력 대기 이벤트만 오는 경우는 정상 흐름이 아니고, 생기더라도 사용자가 바로 텍스트를 입력하면 된다.
 - (b) 메신저에서는 텍스트 입력이 기본 프롬프트라 "메시지를 보내 주세요" 같은 안내는 소음이다.
@@ -167,8 +167,6 @@ SOP 에이전트 노드의 확인 카드(`sop_confirmation` 대기)와 선택지
 - (d) 1차 범위의 `photo` fallback 이 채널 건강도를 바꾸지 않는 이유: `degraded` 가 되는 원인은 [채팅 채널 「채널 건강도」](CLE-CHAT-CORE.md#채널-건강도) 가 정하고 fallback 은 그 원인이 아니다. 옛 근거 «`degraded` 는 외부 API 실패 신호다» 는 원인이 늘어 낡아 2026-10-05 에 고쳐 적었다(NERV Task `CLE-T-K9S0TE`). 1차 범위에 인프라가 없는 것은 사용자 에러가 아니라 정상 fallback 이다.
 - (e) `text` 에서 Carousel 이미지 URL 을 무시하는 이유: 사용자가 "텍스트만" 을 명시했으므로 이미지 URL 이 있어도 텍스트만 보낸다. `auto` 는 이미지 URL 이 있으면 이미지로 나눈다.
 
-이 변경은 이 규약, [채팅 채널](CLE-CHAT-CORE.md), 프로바이더 문서를 함께 고쳤다. 카탈로그는 프로바이더 목록이 아니라 enum 필드 하나의 변경이라 고치지 않았다. [채팅 채널](CLE-CHAT-CORE.md) 의 Rationale 에도 이 결정을 가리키는 항목이 있고, 근거는 이 절에 둔다.
-
 ### R-CCA-13 render_form 1차 범위 임시 텍스트와 렌더러 입력 모양
 
 1. Form 표시물: AI 에이전트 `render_form` 도 1차 범위의 임시 텍스트로 보낸다. AI 에이전트가 `render_form` 을 부르고 응답 텍스트가 비어 있는 정상 패턴에서 폼을 건너뛰면, 빈 텍스트가 `isEmptyTextBody` 가드에 걸려 사용자에게 메시지가 0건 간다. 1차 범위의 임시 텍스트와 후속 범위의 네이티브 UI 두 단계로 나눈다.
@@ -180,8 +178,6 @@ AI 에이전트 핸들러가 빈 `ai_message` 를 내지 못하게 막는 안은
 - (b) 사용자는 자연 텍스트로 답하고 그 답은 `submit_message` 로 간다. AI 에이전트는 대기 중인 폼 호출을 `user_sent_message_instead` 사유로 취소하고 텍스트를 일반 사용자 턴으로 처리한다([AI 에이전트 노드 「멀티턴」](../CLE-NODE-AI/CLE-NODE-AGENT.md#멀티턴)). 이 결정은 발송 표면만 다룬다. 안내 문구가 이 취소 경로와 맞는지는 [미결 사항](CLE-CHAT-ADAPTER.md#미결-사항) 에 올렸다.
 - (c) 이 임시 텍스트는 AI 에이전트 `render_form` 표시물(표시 도구 턴) 표면이다. 모달 격상은 블로킹 Form 노드(`execution.waiting_for_input` form) 표면이라 경로가 다르다. 블로킹 Form 노드는 폼 모드 분기(모달 또는 다단계)를 타고, `render_form` 표시물은 이 임시 텍스트를 유지한다. `ai_message` 표시물 경로의 네이티브 UI 격상은 후속 작업이다.
 
-[채팅 채널](CLE-CHAT-CORE.md) 의 Rationale 에도 이 결정을 가리키는 항목이 있고, 근거는 이 절에 둔다.
-
 ### 사용자 입력이 섞이는 본문은 멘션 알림이 울리지 않게 보낸다
 
 결정일: 2026-11-14
@@ -190,7 +186,7 @@ AI 에이전트 핸들러가 빈 `ai_message` 를 내지 못하게 막는 안은
 
 의무는 이 규약에 두고 방법은 프로바이더 문서에 둔다. Slack 멘션은 꺾쇠 문법이라 `&` · `<` · `>` escape 로 막는다. Discord 는 발송 옵션 `allowed_mentions` 가 있어 글자를 바꾸지 않고 알림만 막는다. 방법이 프로바이더마다 달라 규약은 무엇을 막는지만 정한다.
 
-어댑터 인터페이스는 바꾸지 않았다. Slack 은 렌더러 안에서 escape 하고 Discord 는 API 클라이언트와 인터랙션 응답을 만드는 함수 안에서 `allowed_mentions` 를 붙인다. `renderNode` 시그니처와 어댑터 함수 목록은 그대로라 [R2](CLE-CHAT-ADAPTER-IFACE.md#r2-필수-함수에-ack-와-escapecontroltext-를-따로-둔다) 의 인터페이스 최소주의와 [R-CCA-7](#r-cca-7-rendernode-시그니처를-union-으로-넓혀-내부-이벤트를-받는다) 의 union 입력을 그대로 지킨다. 멘션을 막는 함수를 인터페이스에 따로 두면 모든 프로바이더 계약이 바뀐다. 방법이 프로바이더마다 달라 공통 시그니처로 묶을 이득도 없다. R-CCA-5 가 `renderError` 를 기각한 이유와 같다.
+어댑터 인터페이스는 바꾸지 않았다. Slack 은 렌더러 안에서 escape 하고 Discord 는 API 클라이언트와 인터랙션 응답을 만드는 함수 안에서 `allowed_mentions` 를 붙인다. `renderNode` 시그니처와 어댑터 함수 목록은 그대로다. 멘션을 막는 함수를 인터페이스에 따로 두는 안은 [R-CCA-5](#r-cca-5-실행-실패-분류-함수를-규약에-둔다) 가 `renderError` 를 기각한 것과 같은 이유로 기각했다. 방법이 프로바이더마다 달라 공통 시그니처로 묶을 이득도 없다.
 
 escape 한 뒤에 나누는 까닭은 escape 가 본문을 늘리기 때문이다. escape 결과 가운데에서 자르면 받는 쪽에 깨진 글자가 보인다. 규칙은 [긴 본문 나누기](#긴-본문-나누기) 에 있다.
 
@@ -212,7 +208,7 @@ Telegram 은 2026-11-15 사람 결정으로 현행 방식을 유지한다(NERV �
 
 표식은 세 프로바이더 모두 조각 한도 안에 넣는다(NERV Task `CLE-T-RYXCFX`). Slack 은 접미사를 3500자 밖에 붙이지만 표식까지 밖에 두면 프로바이더마다 계산이 갈린다. 그래서 한 함수(`code-fence-chunk.ts`)가 표식 자리를 빼고 경계를 고른다. Telegram 접미사는 괄호를 escape 하지 않으면 `400 can't parse entities` 로 조각이 거절되므로 escape 한 17자를 쓴다(NERV Task `CLE-T-V4GYE4`).
 
-2026-11-19 에 요구사항 문장도 「줄바꿈 · 공백 경계」로 고쳤다(NERV Task `CLE-T-VKNJ4B`). 위에서 요구사항 문장은 그대로 두고 뜻만 정한 결정을 뒤집었다. 그 결정 때문에 프로바이더 문서마다 「단어·문장 경계」를 이 규칙으로 읽으라는 보정 문장이 남았고, 문장 끝 부호를 찾는다고 잘못 읽을 여지도 있었다. 동작은 바뀌지 않는다. 고친 곳은 REQ-SLACK-018 · REQ-DISCORD-010 · REQ-TGRAM-008 과 세 프로바이더의 아웃바운드 문서다.
+2026-11-19 에 요구사항 문장의 「단어·문장 경계」도 「줄바꿈 · 공백 경계」로 고쳤다(NERV Task `CLE-T-VKNJ4B`). 요구사항 문장은 그대로 두고 뜻만 정한 위 결정을 뒤집은 것이다. 문장 끝 부호를 찾는다고 잘못 읽을 여지가 있었다. 동작은 바뀌지 않는다.
 
 ### 실행 엔진이 내지 않는 이름을 분류 표에서 뺐다
 
