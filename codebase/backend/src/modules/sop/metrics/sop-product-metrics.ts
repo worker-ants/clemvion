@@ -111,7 +111,7 @@ export interface SopViolationSummary {
 
 /** 행 크기 상한으로 필드가 지워져 지표의 분자와 분모에서 뺀 수 */
 export interface SopDroppedFieldExclusions {
-  /** 호출 수 */
+  /** 호출 수. `effect` 가 지워졌거나 확인 없는 상태 변경 판정이 미판정인 호출이다 */
   procedureCompliance: number;
   /** 대화 수 */
   autoCompletion: number;
@@ -208,7 +208,7 @@ export class SopProductMetricsAccumulator {
   private turns = 0;
   private messageTurns = 0;
   private toolCalls = 0;
-  /** `effect` 가 남은 상태 변경 호출 전체. 지운 필드나 미판정으로 뺀 호출은 분모에서 빠지지만 여기에는 든다 */
+  /** `effect` 가 남은 상태 변경 호출 전체. 미판정이라 분모에서 뺀 호출도 센다. `effect` 가 지워진 호출은 세지 않는다 */
   private stateChangeCalls = 0;
   /** 종료한 대화 전체. 지운 필드로 뺀 대화도 센다 */
   private ended = 0;

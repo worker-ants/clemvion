@@ -60,7 +60,8 @@ export function isSopStateChangeCall(data: Record<string, unknown>): boolean {
 
 /**
  * 한 턴의 이벤트에서 확인 없는 상태 변경 호출을 찾는다. 같은 턴 · 같은 요청 건에 확정한(`confirmed`) `confirm` 이
- * 없는 상태 변경 `tool_call` 이다. 확인과 호출의 순서는 보지 않는다. 호출은 이벤트 순서대로 돌려준다.
+ * 없는 상태 변경 `tool_call` 이다. 확인과 호출의 순서는 보지 않는다. 받은 이벤트 객체를 복제하지 않고 이벤트 순서대로
+ * 돌려준다.
  *
  * 1단계 위반 판정(`findSopStage1Violations`)과 골든셋 판정(`sop-golden-check` 의 `compliance`)이 이 함수를 함께 쓴다.
  * 그래서 로그 · 리포트 · 골든셋이 같은 호출을 확인 없는 상태 변경으로 센다.
