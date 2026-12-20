@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-GRAPH"
 title: "절차집 화면과 API — 절차 그래프"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "c2a0ef757fdc23c5d0d04207e027cc7d09fb6d174dee57d96074cd771fa1a40f"
+content_hash: "3ea7512f0bbb69a1ea3c8195096ca35aff3249729a893937b667f3a27c442035"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "2821bdbe2ec1f146bf12ce2007dd76b70a1d79f1b6da259724b2fa145ea3e89f"
-etag: "sha256-069cc5a79f096b8b6933d5bbac72550b45d96c56b31a34df2c1ed3036b354d60"
+mirror_sha256: "159063a7045b2c2b95eaef37d7aaf25e2db79bcf48b757c005f8037fe6cea2b2"
+etag: "sha256-4abe2cef2f582905801bc2a1d6f4f7302f1fd5332bf0e1f75f8d3b73aa6292c5"
 ---
 ## 개요
 
@@ -30,9 +30,11 @@ etag: "sha256-069cc5a79f096b8b6933d5bbac72550b45d96c56b31a34df2c1ed3036b354d60"
 | --- | --- |
 | 그래프 노드 | 그래프에 그린 클래스 · 인스턴스 · 절차 하나. 워크플로우 캔버스의 노드와 다르다([워크플로우 작성 용어](../CLE-GLOSSARY-WF.md)) |
 | 간선 | 그래프 노드 둘을 잇는 선. 정의의 필드 값 하나에 해당한다. 워크플로우의 연결선과 다르다 |
-| 관계 간선 | `ontology.edges` 항목 하나를 그린 간선 |
+| 관계 간선 | 개념 체계의 관계 하나로 두 항목을 잇는 `ontology.edges` 항목과 그것을 그린 간선 |
 | 없는 항목 | 간선으로 그리는 값이 가리키지만 정의에 없는 ID. 점선 노드로 그린다 |
 | 중심 · 단계 보기 | 고른 노드에서 간선 몇 개 안에 닿는 노드만 그리는 보기 |
+
+「그래프 노드」 · 「간선」 · 「관계 간선」의 표기는 [AI 와 지식 저장소 용어](../CLE-GLOSSARY-AI.md)가 정한다. 「없는 항목」과 「중심 · 단계 보기」는 「그래프」 탭을 설명할 때만 쓰는 말이라 사전에 올리지 않는다.
 
 ## 탭과 그리는 정의
 
@@ -150,12 +152,18 @@ etag: "sha256-069cc5a79f096b8b6933d5bbac72550b45d96c56b31a34df2c1ed3036b354d60"
 - `codebase/frontend/src/components/procedure-book/definition-graph-model.ts`: 정의에서 노드 · 간선 만들기(물려받은 다음 절차 · 없는 항목 · 승인 검증 표시), 옆 패널 요약, 중심 · 단계 보기, 검색, 항목을 더하거나 지운 뒤 노드 키 옮기기
 - `codebase/frontend/src/components/procedure-book/definition-graph-layout.ts`: 자동 배치(구역 · 절차 칸)
 - `codebase/frontend/src/components/procedure-book/definition-graph-edit.ts`: 연결 메뉴의 간선 목록, 간선 잇기 · 간선 지우기 · 노드 더하기 · 노드 지우기를 정의 값으로 바꾸기
-- `codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx` · `codebase/frontend/src/components/procedure-book/definition-graph-node.tsx` · `codebase/frontend/src/components/procedure-book/definition-graph-panel.tsx`: 탭(검색 · 보기 · 「다시 배치」 · 「노드 더하기」 · 연결 메뉴 · 지우기 확인 · 범례), 노드 모양, 옆 패널(요약 · 폼 · 「탭에서 열기」)
+- `codebase/frontend/src/components/procedure-book/definition-graph-flow.ts`: 그래프를 React Flow 의 노드 · 간선 목록으로 바꾸기, 간선 종류별 선 모양과 색
+- `codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx`: 탭 조립과 고르기 · 끌기 · 잇기 · 지우기 동작
+- `codebase/frontend/src/components/procedure-book/use-graph-view-state.ts`: 탭을 보는 동안의 화면 상태(끌어 옮긴 위치 · 고른 항목 · 보기)
+- `codebase/frontend/src/components/procedure-book/definition-graph-toolbar.tsx`: 검색 · 보기 · 「다시 배치」 · 「노드 더하기」
+- `codebase/frontend/src/components/procedure-book/definition-graph-dialogs.tsx` · `codebase/frontend/src/components/procedure-book/definition-graph-legend.tsx`: 연결 메뉴와 노드 지우기 확인, 범례
+- `codebase/frontend/src/components/procedure-book/definition-graph-node.tsx` · `codebase/frontend/src/components/procedure-book/definition-graph-panel.tsx`: 노드 모양, 옆 패널(요약 · 폼 · 「탭에서 열기」)
+- `codebase/frontend/src/lib/hooks/use-stable-items.ts`: 내용이 바뀐 노드 · 간선만 다시 그리기
 - `codebase/frontend/src/components/procedure-book/definition-views.tsx`: 읽기 전용 옆 패널이 쓰는 항목 칸 목록(`ProcedureFieldList` · `ClassFieldList` · `InstanceFieldList`)
 - `codebase/frontend/src/components/procedure-book/use-issue-navigation.ts`: 「탭에서 열기」(`openItem`)
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx` · `codebase/frontend/src/components/procedure-book/version-history-panel.tsx`: 상세의 「그래프」 탭과 옛 버전 보기의 읽기 전용 그래프
 - `codebase/frontend/src/lib/i18n/dict/ko/procedureBooks.ts` · `codebase/frontend/src/lib/i18n/dict/en/procedureBooks.ts`: 화면 문구(`graph`)
-- `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-model.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-layout.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-edit.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-tab.test.tsx`: 단위 테스트
+- `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-model.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-layout.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-edit.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-flow.test.ts` · `codebase/frontend/src/components/procedure-book/__tests__/definition-graph-tab.test.tsx` · `codebase/frontend/src/lib/hooks/__tests__/use-stable-items.test.ts`: 단위 테스트
 - `codebase/frontend/e2e/procedure-books/procedure-book-graph.spec.ts`: 그리기 · 옆 패널 폼 → 저장, 끌어 잇기 · 간선 지우기 · 물려받은 간선 안내 → 저장, 노드 더하기 · 지우기 확인, 「탭에서 열기」, 뷰어 읽기 전용 e2e
 
 ## Rationale
