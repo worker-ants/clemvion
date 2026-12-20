@@ -79,7 +79,7 @@ interface AcquireRun extends SopAcquireOptions {
     rows: unknown[];
     index: number | null;
   }[];
-  /** 부른 추출과 분류. {@link startLearning} 이 남긴다. */
+  /** 부른 추출과 분류. {@link markLearned} 이 남긴다. */
   learned: Set<string>;
 }
 
@@ -381,7 +381,7 @@ async function runStep(
     case 'extract':
     case 'classify': {
       if (run.utterance === null || turn.noRelearn.has(name)) return null;
-      if (!startLearning(run, step, name)) return null;
+      if (!markLearned(run, step, name)) return null;
       const learn = step === 'extract' ? extractStep : classifyStep;
       return learn(rt, item, name, need, run.utterance);
     }
@@ -406,7 +406,7 @@ async function runStep(
  * 대화 기록 · 필드 규격 · 초점은 값 획득 한 번 안에서 바뀌지 않아서, 값을 내지 못한 단계를 다음 바퀴에 다시 불러도
  * 입력이 같다.
  */
-function startLearning(
+function markLearned(
   run: AcquireRun,
   step: 'extract' | 'classify',
   name: string,
@@ -691,8 +691,9 @@ async function callReadStep(
  * 읽기 계약을 부른다. 이 값 획득에서 같은 계약을 같은 인자 값으로 불러 성공했으면 그 결과를 돌려준다. 인자의 출처는
  * 비교하지 않는다. 조회가 성공하면 고객이 준 입력의 출처가 `user` 에서 `api` 로 올라가서 값이 같아도 달라진다.
  *
- * 실패한 결과는 다시 쓰지 않는다. 실패하면 버릴 수 있는 입력을 버려서 같은 인자로 또 부르는 것은 입력이 모두 조회 ·
- * 앞 절차로 얻은 값이나 principal 일 때뿐이다. 드문 경우라 줄일 호출은 거의 없고 추적에 남는 호출 수만 달라진다.
+ * 실패한 결과는 다시 쓰지 않는다. 실패하면 버릴 수 있는 입력을 버리므로 같은 인자로 다시 부르는 경우는 입력이 모두
+ * 조회 · 앞 절차로 얻은 값이나 principal 일 때뿐이다. 이런 경우는 드물어서 줄일 호출이 거의 없고 달라지는 것은
+ * 추적에 남는 호출 수뿐이다.
  */
 async function readOnce(
   rt: SopTurnRuntime,
