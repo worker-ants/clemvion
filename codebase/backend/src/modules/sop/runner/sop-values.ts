@@ -226,6 +226,16 @@ export function acceptsSource(
   return need.grounding !== 'strict' || STRICT_VALUE_SOURCES.includes(source);
 }
 
+/**
+ * 작성 단계가 쓴 글인가. 추출한 값도 근거와 맞지 않으면 출처가 `llm-composed` 로 내려가는데, 그 값에는 근거 구간
+ * 칸(`evidence`)이 있다.
+ */
+export function isComposedText(
+  value: Pick<SopCaseValue, 'source' | 'evidence'>,
+): boolean {
+  return value.source === 'llm-composed' && value.evidence === undefined;
+}
+
 declare const FILLED: unique symbol;
 
 /** 채워진 요청 건 값. 표시는 타입에만 있다. */

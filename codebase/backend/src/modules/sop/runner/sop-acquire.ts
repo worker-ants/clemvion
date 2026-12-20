@@ -15,6 +15,7 @@ import {
 import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
 import { toJsonValue } from './sop-runner-state';
 import {
+  type SopCaseTurnState,
   SopHandoffSignal,
   type SopRuntimeToolResult,
   type SopTurnRuntime,
@@ -36,6 +37,7 @@ import {
   acceptsSource,
   checkNeedSchema,
   hasValue,
+  isComposedText,
   isDerivableFromSpan,
   rawValue,
   readResponsePath,
@@ -378,9 +380,12 @@ async function runStep(
       return classifyStep(rt, item, name, need, run.utterance);
     }
     case 'compose':
+      if (turn.noRecompose.has(name)) return null;
       return composeStep(rt, item, name, need);
     case 'default':
-      if (need.default === undefined) return null;
+      if (need.default === undefined || isRejectedDefault(turn, name, need)) {
+        return null;
+      }
       return acceptOutcome(rt, item, name, need, step, {
         value: need.default,
         source: 'default',
@@ -388,6 +393,26 @@ async function runStep(
     default:
       return null;
   }
+}
+
+/**
+ * 실행기가 이 턴에 거절해 버린 값과 기본값이 같은가. 버린 값은 스키마 계층이 바꾼 값이라 기본값도 같은 모양으로 바꿔
+ * 견준다.
+ */
+function isRejectedDefault(
+  turn: SopCaseTurnState,
+  name: string,
+  need: ProcedureBookNeed,
+): boolean {
+  const checked = checkNeedSchema(need, need.default);
+  return (
+    checked.ok &&
+    turn.unconfirmed.some(
+      (rejected) =>
+        rejected.name === name &&
+        isDeepStrictEqual(rejected.value, checked.value),
+    )
+  );
 }
 
 async function extractStep(
@@ -644,8 +669,8 @@ async function callReadStep(
  * 읽기 계약을 부른다. 이 값 획득에서 같은 계약을 같은 인자 값으로 불러 성공했으면 그 결과를 돌려준다. 인자의 출처는
  * 비교하지 않는다. 조회가 성공하면 고객이 준 입력의 출처가 `user` 에서 `api` 로 올라가서 값이 같아도 달라진다.
  *
- * 실패한 결과는 다시 쓰지 않는다. 실패하면 입력 값을 버리는데 그 값이 기본값으로 곧바로 다시 채워지면 바퀴가 이어진다.
- * 이때 실제 호출이 없으면 중단 신호를 받을 틈 없이 돈다.
+ * 실패한 결과는 다시 쓰지 않는다. 실패하면 버릴 수 있는 입력을 버려서 같은 인자로 또 부르는 것은 입력이 모두 조회 ·
+ * 앞 절차로 얻은 값이나 principal 일 때뿐이다. 드문 경우라 줄일 호출은 거의 없고 추적에 남는 호출 수만 달라진다.
  */
 async function readOnce(
   rt: SopTurnRuntime,
@@ -781,9 +806,12 @@ export function buildArgs(
 }
 
 /**
- * 실행기가 `not_found` · `invalid_input` 을 돌려주면 고객이 준 입력 값을 버린다. 대상이 없는 것과 남의 것을
- * 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘긴다. 그 값을 다시 묻는 것도 다른 묻기처럼
+ * 실행기가 `not_found` · `invalid_input` 을 돌려주면 조회나 앞 절차에서 얻지 않은 입력 값을 버린다. 대상이 없는 것과
+ * 남의 것을 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘긴다. 그 값을 다시 묻는 것도 다른 묻기처럼
  * 되묻기 수에 들어간다.
+ *
+ * 버린 값은 이 턴에 다시 만들지 않는다. 추출 · 분류 · 작성은 그 필요 값에 다시 쓰지 않고, 기본값은 버린 값과 같으면
+ * 채우지 않는다. 다시 채우면 같은 값으로 같은 호출이 이어진다.
  */
 export function discardInputs(
   rt: SopTurnRuntime,
@@ -804,6 +832,7 @@ export function discardInputs(
     }
     turn.unconfirmed.push({ name, value: value.value });
     turn.noRelearn.add(name);
+    if (isComposedText(value)) turn.noRecompose.add(name);
     delete item.values[name];
   }
 }

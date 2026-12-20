@@ -124,13 +124,18 @@ export interface SopToolCallOptions {
 export interface SopCaseTurnState {
   /** 이 턴에 물은 필요 값. 한 턴에 같은 질문을 두 번 하지 않는다. */
   asked: Set<string>;
-  /** 의미 검증에서 떨어져 이 턴에 다시 추출 · 분류하지 않는 필요 값 */
+  /** 의미 검증에서 떨어졌거나 실행기가 거절해 이 턴에 다시 추출 · 분류하지 않는 필요 값 */
   noRelearn: Set<string>;
+  /** 작성 글을 실행기가 거절해 이 턴에 다시 쓰지 않는 필요 값 */
+  noRecompose: Set<string>;
   /** 의미 검증 결과. 같은 값과 질문은 다시 판정하지 않는다. */
   judged: Map<string, SopJudgeResult>;
   /** 버전 이행의 `reselect` 로 절차를 비웠다. 다음 진입은 재진입 경로를 쓰되 재진입 수에 넣지 않는다. */
   reselect: boolean;
-  /** 응답 재료의 「확인하지 못한 값」 */
+  /**
+   * 실행기가 거절해 버린 값. 응답 재료의 「확인하지 못한 값」이 된다. 값 획득은 같은 기본값을 이 턴에 다시 채우지 않으려고
+   * 읽는다.
+   */
   unconfirmed: { name: string; value: unknown }[];
   /** 응답 재료의 거절. `values` 에는 내부용 값을 넣지 않는다. */
   declined: {
@@ -253,6 +258,7 @@ export class SopTurnRuntime {
       found = {
         asked: new Set(),
         noRelearn: new Set(),
+        noRecompose: new Set(),
         judged: new Map(),
         reselect: false,
         unconfirmed: [],

@@ -41,6 +41,7 @@ import {
 } from './sop-value-names';
 import {
   hasValue,
+  isComposedText,
   llmActionParams,
   rawValue,
   rawValues,
@@ -238,8 +239,7 @@ async function semanticChecks(
     if (value.source !== 'user-classified' && value.source !== 'llm-composed') {
       continue;
     }
-    const composed =
-      value.source === 'llm-composed' && value.evidence === undefined;
+    const composed = isComposedText(value);
     const verdict = await judgeOnce(
       rt,
       item,
