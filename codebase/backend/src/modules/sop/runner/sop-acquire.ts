@@ -15,6 +15,7 @@ import {
 import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
 import { toJsonValue } from './sop-runner-state';
 import {
+  type SopCaseTurnState,
   SopHandoffSignal,
   type SopRuntimeToolResult,
   type SopTurnRuntime,
@@ -36,6 +37,7 @@ import {
   acceptsSource,
   checkNeedSchema,
   hasValue,
+  isComposedText,
   isDerivableFromSpan,
   rawValue,
   readResponsePath,
@@ -60,9 +62,9 @@ export interface SopAcquireOptions {
 }
 
 /**
- * 값 획득 한 번(`acquireNeeds` 호출 하나)의 설정과, 그 안에서 성공한 조회와 목록 고르기 판단. 고객이 아직 고르지 않은
- * 목록 값은 비어 있어서 다음 바퀴에 같은 조회와 판단을 다시 하게 되고, 여러 값이 한 조회의 다른 경로를 읽기도 한다.
- * 입력이 같으면 앞의 결과를 쓴다.
+ * 값 획득 한 번(`acquireNeeds` 호출 하나)의 설정과, 그 안에서 성공한 조회와 목록 고르기 판단, 부른 추출과 분류. 고객이
+ * 아직 고르지 않은 목록 값은 비어 있어서 다음 바퀴에 같은 조회와 판단을 다시 하게 되고, 여러 값이 한 조회의 다른 경로를
+ * 읽기도 한다. 입력이 같으면 앞의 결과를 쓴다.
  *
  * 값 획득이 끝나면 버린다. 같은 턴에 다시 획득할 때는 그 사이 쓰기 action 이 실행돼 목록이 바뀌었을 수 있다.
  */
@@ -77,6 +79,8 @@ interface AcquireRun extends SopAcquireOptions {
     rows: unknown[];
     index: number | null;
   }[];
+  /** 부른 추출과 분류. {@link markLearned} 이 남긴다. */
+  learned: Set<string>;
 }
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
@@ -119,7 +123,12 @@ export async function acquireNeeds(
   const names = (options.only ?? Object.keys(needs)).filter(
     (name) => needs[name] !== undefined,
   );
-  const run: AcquireRun = { ...options, reads: [], picks: [] };
+  const run: AcquireRun = {
+    ...options,
+    reads: [],
+    picks: [],
+    learned: new Set(),
+  };
   const offeredBy = new Map<string, unknown[]>();
   const listPicked = await pickFromOfferedList(rt, item, needs, run);
   let progress = listPicked;
@@ -369,18 +378,20 @@ async function runStep(
       }
       return acceptOutcome(rt, item, name, need, step, { ...current });
     }
-    case 'extract': {
-      if (run.utterance === null || turn.noRelearn.has(name)) return null;
-      return extractStep(rt, item, name, need, run.utterance);
-    }
+    case 'extract':
     case 'classify': {
       if (run.utterance === null || turn.noRelearn.has(name)) return null;
-      return classifyStep(rt, item, name, need, run.utterance);
+      if (!markLearned(run, step, name)) return null;
+      const learn = step === 'extract' ? extractStep : classifyStep;
+      return learn(rt, item, name, need, run.utterance);
     }
     case 'compose':
+      if (turn.noRecompose.has(name)) return null;
       return composeStep(rt, item, name, need);
     case 'default':
-      if (need.default === undefined) return null;
+      if (need.default === undefined || isRejectedDefault(turn, name, need)) {
+        return null;
+      }
       return acceptOutcome(rt, item, name, need, step, {
         value: need.default,
         source: 'default',
@@ -388,6 +399,42 @@ async function runStep(
     default:
       return null;
   }
+}
+
+/**
+ * 이 값 획득에서 그 필요 값을 처음 추출하거나 분류하는가. 처음이면 불렀다고 남긴다. 추출과 분류가 읽는 고객 메시지 ·
+ * 대화 기록 · 필드 규격 · 초점은 값 획득 한 번 안에서 바뀌지 않아서, 값을 내지 못한 단계를 다음 바퀴에 다시 불러도
+ * 입력이 같다.
+ */
+function markLearned(
+  run: AcquireRun,
+  step: 'extract' | 'classify',
+  name: string,
+): boolean {
+  const key = `${step}\u0000${name}`;
+  if (run.learned.has(key)) return false;
+  run.learned.add(key);
+  return true;
+}
+
+/**
+ * 실행기가 이 턴에 거절해 버린 값과 기본값이 같은가. 버린 값은 스키마 계층이 바꾼 값이라 기본값도 같은 모양으로 바꿔
+ * 견준다.
+ */
+function isRejectedDefault(
+  turn: SopCaseTurnState,
+  name: string,
+  need: ProcedureBookNeed,
+): boolean {
+  const checked = checkNeedSchema(need, need.default);
+  return (
+    checked.ok &&
+    turn.unconfirmed.some(
+      (rejected) =>
+        rejected.name === name &&
+        isDeepStrictEqual(rejected.value, checked.value),
+    )
+  );
 }
 
 async function extractStep(
@@ -644,8 +691,9 @@ async function callReadStep(
  * 읽기 계약을 부른다. 이 값 획득에서 같은 계약을 같은 인자 값으로 불러 성공했으면 그 결과를 돌려준다. 인자의 출처는
  * 비교하지 않는다. 조회가 성공하면 고객이 준 입력의 출처가 `user` 에서 `api` 로 올라가서 값이 같아도 달라진다.
  *
- * 실패한 결과는 다시 쓰지 않는다. 실패하면 입력 값을 버리는데 그 값이 기본값으로 곧바로 다시 채워지면 바퀴가 이어진다.
- * 이때 실제 호출이 없으면 중단 신호를 받을 틈 없이 돈다.
+ * 실패한 결과는 다시 쓰지 않는다. 실패하면 버릴 수 있는 입력을 버리므로 같은 인자로 다시 부르는 경우는 입력이 모두
+ * 조회 · 앞 절차로 얻은 값이나 principal 일 때뿐이다. 이런 경우는 드물어서 줄일 호출이 거의 없고 달라지는 것은
+ * 추적에 남는 호출 수뿐이다.
  */
 async function readOnce(
   rt: SopTurnRuntime,
@@ -781,9 +829,12 @@ export function buildArgs(
 }
 
 /**
- * 실행기가 `not_found` · `invalid_input` 을 돌려주면 고객이 준 입력 값을 버린다. 대상이 없는 것과 남의 것을
- * 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘긴다. 그 값을 다시 묻는 것도 다른 묻기처럼
+ * 실행기가 `not_found` · `invalid_input` 을 돌려주면 조회나 앞 절차에서 얻지 않은 입력 값을 버린다. 대상이 없는 것과
+ * 남의 것을 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘긴다. 그 값을 다시 묻는 것도 다른 묻기처럼
  * 되묻기 수에 들어간다.
+ *
+ * 버린 값은 이 턴에 다시 만들지 않는다. 추출 · 분류 · 작성은 그 필요 값에 다시 쓰지 않고, 기본값은 버린 값과 같으면
+ * 채우지 않는다. 다시 채우면 같은 값으로 같은 호출이 이어진다.
  */
 export function discardInputs(
   rt: SopTurnRuntime,
@@ -804,6 +855,7 @@ export function discardInputs(
     }
     turn.unconfirmed.push({ name, value: value.value });
     turn.noRelearn.add(name);
+    if (isComposedText(value)) turn.noRecompose.add(name);
     delete item.values[name];
   }
 }

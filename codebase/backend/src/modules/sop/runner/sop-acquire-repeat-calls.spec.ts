@@ -1,8 +1,8 @@
 /**
- * 값 획득 한 번 안에서 같은 조회와 같은 목록 고르기 판단을 되풀이하지 않는다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」 「목록에서 고르기」, Task `CLE-T-WMT2PC`.
+ * 값 획득 한 번 안에서 같은 조회 · 목록 고르기 판단 · 추출 · 분류를 되풀이하지 않는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」 「목록에서 고르기」, Task `CLE-T-WMT2PC` · `CLE-T-RBGATQ`.
  *
- * 획득은 새로 채워지는 값이 없을 때까지 반복한다. 고르지 못한 목록은 비어 있는 채로 다음 바퀴에 다시 온다.
+ * 획득은 새로 채워지는 값이 없을 때까지 반복한다. 값을 내지 못한 필요 값은 비어 있는 채로 다음 바퀴에 다시 온다.
  */
 import { acquireNeeds } from './sop-acquire';
 import {
@@ -11,7 +11,7 @@ import {
   serializeSopRunnerState,
 } from './sop-runner-state';
 import { runTurn, type SopTurnResult } from './sop-run-turn';
-import type { SopClassifyRequest } from './sop-runner.ports';
+import type { SopClassifyRequest, SopExtractRequest } from './sop-runner.ports';
 import { resolveSopRunnerLimits } from './sop-runner-limits';
 import type { SopCase, SopRunnerState } from './sop-runner.types';
 import { SopTraceRecorder } from './sop-trace';
@@ -515,5 +515,90 @@ describe('값 획득 한 번 안에서 여러 값이 같은 조회를 쓰는 경
       ['상태', 'not_found'],
       ['메모', 'not_found'],
     ]);
+  });
+});
+
+describe('값을 내지 못한 추출과 분류', () => {
+  /** 첫 바퀴에 주문번호와 상태가 채워져 바퀴가 이어진다. `needs` 는 고객 메시지에 없는 값이다. */
+  const missing = (needs: Record<string, unknown>) =>
+    setup('followup', () => ({
+      ...needs,
+      주문번호: { type: { kind: 'string' }, acquire: ['extract', 'ask'] },
+      상태: {
+        type: { kind: 'string' },
+        acquire: [
+          {
+            api: 'orders.get',
+            params: { orderNo: '주문번호' },
+            path: 'status',
+          },
+        ],
+      },
+    }));
+  const reason = (acquire: string[]) => ({
+    type: { kind: 'enum', values: ['변심', '불량'] },
+    acquire,
+  });
+
+  /** 추출을 부른 필드 이름과 필요 값 분류 호출 수 */
+  const learned = (env: Env) => ({
+    extracted: env.ports.llm
+      .callsOf('extract')
+      .flatMap((call) =>
+        (call.request as SopExtractRequest).fields.map(({ name }) => name),
+      ),
+    classified: env.ports.llm.callsOf('classify', 'need').length,
+  });
+
+  it('바퀴가 이어져도 값마다 추출과 분류를 한 번씩만 부르고 되묻는다', async () => {
+    const env = missing({
+      수량: { type: { kind: 'number' }, acquire: ['extract', 'ask'] },
+      사유: reason(['classify', 'ask']),
+      구분: reason(['extract', 'classify', 'ask']),
+    });
+    const { item, acquire } = await followupRuntime(env);
+
+    expect(await acquire('A100 주문이요')).toEqual({
+      kind: 'asking',
+      needs: [{ need: '수량' }, { need: '사유' }, { need: '구분' }],
+    });
+    expect(item.values['상태']).toMatchObject({ value: '결제완료' });
+    expect(learned(env)).toEqual({
+      extracted: ['수량', '구분', '주문번호'],
+      classified: 2,
+    });
+    expect(
+      env.ports.trace.events
+        .filter(({ type, data }) => type === 'acquire' && data.field === '사유')
+        .map(({ data }) => [data.resolver, data.reason]),
+    ).toEqual([
+      ['classify', 'none'],
+      ['ask', 'asked'],
+    ]);
+  });
+
+  it('뽑은 값이 형식에 맞지 않아 떨어져도 다시 뽑지 않는다', async () => {
+    const env = missing({
+      사유: reason(['extract', 'ask']),
+    });
+    env.ports.llm.extractPatterns = { 주문번호: /A\d{3}/, 사유: /주문/ };
+    const { acquire } = await followupRuntime(env);
+
+    expect(await acquire('A100 주문이요')).toEqual({
+      kind: 'asking',
+      needs: [{ need: '사유' }],
+    });
+    expect(learned(env).extracted).toEqual(['사유', '주문번호']);
+  });
+
+  it('값 획득을 다시 시작하면 다시 부른다', async () => {
+    const env = missing({ 사유: reason(['classify', 'ask']) });
+    const { acquire } = await followupRuntime(env);
+
+    await acquire('A100 주문이요');
+    env.ports.llm.classifyBy.need = () => ({ primary: '불량', others: [] });
+
+    expect(await acquire('불량이에요')).toEqual({ kind: 'filled' });
+    expect(learned(env).classified).toBe(2);
   });
 });
