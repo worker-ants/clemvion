@@ -613,9 +613,8 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
 });
 
 /**
- * 응답 작성 재료의 요청 건 값과 작성 단계의 재료에도 내부용 값 대신 고른 행을 넣는다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-LLM` 「응답 작성」,
- * `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ * 고른 내부용 값은 잠금 키 · 대상 키를 만들 때 그대로 쓰고, 실행기가 `not_found` 를 주어도 버리지 않는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, Task `CLE-T-3JF029`.
  */
 describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
   /** 품목코드가 식별자인 클래스를 두고, 취소 절차가 품목코드로 잠금과 대상 키를 만들게 한다. */
@@ -693,6 +692,11 @@ describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
   });
 });
 
+/**
+ * 응답 작성 재료의 요청 건 값과 작성 단계의 재료에도 내부용 값 대신 고른 행을 넣는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-LLM` 「응답 작성」,
+ * `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ */
 describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 행', () => {
   const SOCKS_ROW = { name: '양말', qty: 2 };
 
