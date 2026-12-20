@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "5bd255c11a51cc49607fc9a776558ee7d63cd1f5749072b7c1113b1650ae58b7"
+content_hash: "164e1a41a2e7fdc783e995325b511e7b3d799e12c0dc6d7d21f69d83d2d33942"
 read_as: "approved_fallback"
-task: "CLE-T-30GQ3D"
+task: "CLE-T-KXG0N2"
 source_paths: []
-mirror_sha256: "176e198b07dc673677988b64f40733eac3c413875c82375399362e42c99603d6"
-etag: "sha256-228e23511c5836c23b0832423924c436bb4b788ba87b9d184aaee443503de287"
+mirror_sha256: "f47448da3d4f09380804fc312edf43fe74e54d3c68ecc7bebb50507769396ae7"
+etag: "sha256-cfcc595dd3d913adcafa4eea38991607c85a3e18dde580bac713bd2fab4a39c8"
 ---
 ## 개요
 
@@ -60,7 +60,8 @@ flowchart TD
   S5 -->|확인 카드| BLOCK
   BLOCK --> PICK
   S3 -->|대안 없는 거절| HO[처리 넘김]
-  S5 -->|승인 수준| HO
+  S4 -->|대안 없는 거절 · 되묻기 한도| HO
+  S5 -->|승인 수준 · 대안 없는 거절| HO
   S7 -->|복구할 수 없는 에러| HO
   PICK -->|모두 막히거나 끝남| OUT[응답 작성 · 턴 결과]
   HO --> OUT
@@ -72,7 +73,7 @@ flowchart TD
 | 1 개념 분류 | `concept` | 발화를 개념 후보로 분류해 주 요청과 다른 요청을 받고 새 요청은 요청 건으로 연다 | 분류 | 같은 문서 |
 | 2 후보 절차 검색 | `candidates` | 개념이 닿는 절차와 지금 절차의 다음 절차를 모아 구조 조건으로 거른다 | 없음 | 같은 문서 |
 | 3 선택 · 검증 | `select` | 후보 가운데 하나를 고르고 역할 · 조건을 검사한다. 방법이 여럿이면 고객에게 묻는다 | 분류 | 같은 문서 |
-| 4 값 획득 | `acquire` | 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마 · 규칙 검증을 한다 | 추출 · 분류 · 작성 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) |
+| 4 값 획득 | `acquire` | 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마 · 규칙 검증을 한다. 되묻기 직전에 절차의 조건을 판정한다 | 추출 · 분류 · 작성 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) |
 | 5 자동화 수준 | `automation` | 수준을 정하고 확인 이상이면 의미 검증 뒤 확인 카드를 만든다 | 판정 · 작성 | [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) |
 | 6 실행 | `execute` | 확정받은 action 을 [SOP 도구 실행기](CLE-SOP-TOOL.md)로 부른다 | 없음 | 같은 문서 |
 | 7 결과 검증 | `verify` | 에러 분류로 반응을 정하고 출력을 요청 건의 값으로 넣는다 | 없음 | 같은 문서 |
@@ -247,10 +248,11 @@ flowchart TD
 
 결정일: 2026-12-03
 
-한 요청 건이 처리를 넘기면 그 턴의 진행을 멈추고 진행 중인 다른 요청 건도 `handed_off` 로 함께 내보낸다. 조건이 맞지 않는 절차를 골랐는데 대안이 없을 때도 `unavailable` 로 넘긴다.
+한 요청 건이 처리를 넘기면 그 턴의 진행을 멈추고 진행 중인 다른 요청 건도 `handed_off` 로 함께 내보낸다. 조건이 맞지 않는 절차를 골랐거나 절차에 들어간 뒤 판정한 조건이 맞지 않는데 대안이 없을 때도 `unavailable` 로 넘긴다. 들어간 뒤 판정하는 때는 [요청 건과 절차 진행 「되묻기 직전에 조건을 판정한다」](CLE-SOP-TURN-CASE.md#되묻기-직전에-조건을-판정한다)에 있다.
 
 - 노드가 `handoff` 포트로 끝나야 같은 고객을 SOP 노드와 다음 노드가 함께 응대하지 않는다. agent-demo(`AGE-HITL`)도 이관하면 세션을 닫았다.
 - agent-demo 는 대안 없는 거절에서 스레드만 끝냈다. clemvion 의 끝난 상태에는 「거절됨」이 없다. 워크플로우가 사유별로 다음 처리(유상 수리 안내 등)를 그릴 수 있게 `unavailable` 로 넘긴다.
+- 2026-12-19: 절차에 들어간 뒤 거짓으로 풀린 조건도 대안이 없으면 `unavailable` 로 넘긴다(NERV Task `CLE-T-1CJNP4`).
 - 기각: 넘긴 요청 건만 끝내고 나머지를 계속 진행하는 안. 노드가 끝나지 않은 채로 넘김 결과를 다음 노드에 보낼 방법이 없다.
 
 ### LLM 제공자 에러는 처리 넘김이 아니다
