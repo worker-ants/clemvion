@@ -171,6 +171,22 @@ describe('거절된 값과 기본값의 비교', () => {
     expect(lookups(ports)).toEqual([1]);
   });
 
+  it('기본값이 스키마에 맞지 않으면 채우지 않고 다음 단계로 되묻는다', async () => {
+    const ports = lookupPorts({
+      구분: kindNeed(['classify', 'default', 'ask'], { default: '다' }),
+      상태: statusNeed('구분'),
+    });
+    ports.llm.classifyBy.need = () => ({ primary: '나', others: [] });
+    ports.tools.handlers['orders.get'] = rejectAll;
+
+    const result = await send(ports, '취소해 주세요');
+
+    expect(lookups(ports)).toEqual(['나']);
+    expect(result.outcome).toBe('asking');
+    expect(result.state.cases[0].asking?.needs).toEqual([{ need: '구분' }]);
+    expect(result.state.cases[0].values['구분']).toBeUndefined();
+  });
+
   it('다른 필요 값이 거절된 것은 기본값을 막지 않는다', async () => {
     const ports = lookupPorts({
       앞구분: kindNeed(['default']),

@@ -9,6 +9,7 @@ import {
   cardActionParams,
   checkNeedSchema,
   hasValue,
+  isComposedText,
   isDerivableFromSpan,
   llmActionParams,
   llmCaseValue,
@@ -350,4 +351,31 @@ describe('내부용 값을 읽는 길', () => {
     expect(judge).toHaveBeenCalledTimes(2);
     expect(compose).toHaveBeenCalledTimes(3);
   });
+});
+
+describe('isComposedText', () => {
+  const SOURCES: SopCaseValue['source'][] = [
+    'user',
+    'user-classified',
+    'api',
+    'previous-output',
+    'llm-composed',
+    'default',
+  ];
+
+  it.each(SOURCES)(
+    '출처가 %s 이고 근거 칸이 없으면 작성 글인지는 출처만 본다',
+    (source) => {
+      expect(isComposedText({ source })).toBe(source === 'llm-composed');
+    },
+  );
+
+  it.each(SOURCES)(
+    '출처가 %s 이고 근거 칸이 있으면 작성 글이 아니다',
+    (source) => {
+      expect(isComposedText({ source, evidence: { start: 0, end: 4 } })).toBe(
+        false,
+      );
+    },
+  );
 });
