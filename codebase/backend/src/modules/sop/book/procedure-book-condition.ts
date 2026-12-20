@@ -162,8 +162,38 @@ export function validateProcedureBookCondition(
   );
 }
 
+/** 값 이름으로 쓸 수 있는 인자만 글자로 바꿔 돌려준다. 숫자 이름도 글자로 읽는다. */
+export function conditionValueName(raw: unknown): string | null {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'number') return String(raw);
+  return null;
+}
+
 /**
- * 조건식이 읽는 필요 값 이름을 모은다. `var` · `has` · `hasSource` 의 첫 인자가 문자열일 때 그 이름을 쓴다.
+ * 연산자 하나가 바로 읽는 이름. `var` · `has` · `hasSource` 는 첫 인자이고 `missing` 은 모든 인자다. 적은 그대로
+ * 돌려주므로 `collected.` · `principal` · `output.` 을 가리는 일은 부른 쪽이 한다. 승인 검증과 runner 가 같이 쓴다.
+ */
+export function conditionOperatorNames(
+  operator: string,
+  raw: unknown,
+): string[] {
+  const args = operands(raw);
+  let names: unknown[] = [];
+  if (operator === 'missing') names = args.flat();
+  else if (
+    operator === 'var' ||
+    operator === 'has' ||
+    operator === 'hasSource'
+  ) {
+    names = [args[0]];
+  }
+  return names
+    .map((name) => conditionValueName(name))
+    .filter((name) => name !== null);
+}
+
+/**
+ * 조건식이 읽는 필요 값 이름을 모은다. 이름은 runner 와 같은 규칙({@link conditionOperatorNames})으로 읽는다.
  * `collected.` 접두어는 떼고, `principal` · `principal.<필드>` 변수는 필요 값이 아니라서 뺀다.
  */
 export function procedureBookConditionFields(
@@ -178,15 +208,11 @@ export function procedureBookConditionFields(
   const keys = Object.keys(rule);
   if (keys.length !== 1) return fields;
   const [operator] = keys;
-  const args = operands(rule[operator]);
-  const [first] = args;
-  if (
-    (operator === 'var' || operator === 'has' || operator === 'hasSource') &&
-    typeof first === 'string' &&
-    !isPrincipalVariable(first)
-  ) {
-    fields.add(withoutCollectedPrefix(first));
+  for (const name of conditionOperatorNames(operator, rule[operator])) {
+    if (!isPrincipalVariable(name)) fields.add(withoutCollectedPrefix(name));
   }
-  for (const arg of args) procedureBookConditionFields(arg, fields);
+  for (const arg of operands(rule[operator])) {
+    procedureBookConditionFields(arg, fields);
+  }
   return fields;
 }

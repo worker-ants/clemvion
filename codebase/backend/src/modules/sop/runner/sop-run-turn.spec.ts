@@ -42,6 +42,7 @@ import {
   toolOk,
 } from './__tests__/sop-fakes';
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+import { rawValue } from './sop-values';
 
 const KEYWORDS: [RegExp, string][] = [
   [/조회/, 'inq.status'],
@@ -3015,7 +3016,7 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
           args: Object.fromEntries(
             Object.entries(params).map(([name, param]) => [
               name,
-              { value: param.value, source: param.source },
+              { value: rawValue(param), source: param.source },
             ]),
           ),
         },
@@ -3815,6 +3816,190 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
     expect(
       JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
     ).not.toContain(INTERNAL_MEMO);
+  });
+
+  /**
+   * 조건으로 거절하는 두 경로: 절차를 고르는 턴과, 선택지를 기다리다 뺀 후보를 말로 고르는 턴. 어느 쪽이든 거절 설명
+   * (없으면 고정 문구)과 판정에 쓴 값을 싣는다. 근거: NERV `CLE-SOP-TURN` REQ-SOPTURN-014, `CLE-SOP-TURN-CASE`
+   * 「절차 선택 (3단계)」 · 「선택지와 답」.
+   */
+  describe('거절 재료: 절차를 고를 때와 선택지에서 뺀 후보를 고를 때', () => {
+    /** 대안 절차 둘을 더한다. 취소를 거절하면 둘을 선택지로 낸다. */
+    const addAlternatives: Parameters<typeof setup>[0] = (input) => {
+      for (const id of ['hold', 'later']) {
+        (input.procedures as object[]).push({
+          id,
+          label: id === 'hold' ? '주문 보류' : '나중에 처리',
+          entry: true,
+        });
+        (input.ontology!.edges as object[]).push({
+          from: 'inq.cancel',
+          name: 'handled-by',
+          to: id,
+        });
+      }
+    };
+
+    /** 취소를 고른 턴과, 선택지를 받고도 다시 취소를 말한 턴을 차례로 돌린다. */
+    async function declineTwice(env: Setup, between?: () => void) {
+      env.ports.llm.classifyBy.procedure = () => ({
+        primary: 'cancel',
+        others: [],
+      });
+      env.ports.llm.classifyBy.choice_answer = () => ({
+        primary: 'cancel',
+        others: [],
+      });
+      const first = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 취소해 주세요'),
+      );
+      const onSelect = replyMaterials(env).cases[0].declined;
+      between?.();
+      const second = await turn(
+        env,
+        first.state,
+        message('그래도 취소로 할래요'),
+      );
+      const onChoice = replyMaterials(env).cases[0].declined;
+      // 뺀 후보를 골라도 선택지는 그대로 두고 기다린다.
+      expect([first.outcome, second.outcome]).toEqual([
+        'awaiting_choice',
+        'awaiting_choice',
+      ]);
+      expect(second.state.cases[0].pendingChoice).toEqual(
+        first.state.cases[0].pendingChoice,
+      );
+      expect(first.state.cases[0].pendingChoice).toMatchObject({
+        options: ['hold', 'later'],
+        excluded: ['cancel'],
+      });
+      expect(eventsOf(second, 'choice').map((event) => event.data)).toEqual([
+        {
+          state: 'unmatched',
+          options: ['hold', 'later'],
+          excluded: ['cancel'],
+          procedureId: 'cancel',
+          via: 'message',
+        },
+      ]);
+      expect(eventsOf(second, 'declined')).toEqual([]);
+      return { onSelect, onChoice };
+    }
+
+    it.each([
+      {
+        name: '거절 설명이 있으면 그 설명',
+        unavailable: '배송이 시작돼 취소할 수 없습니다',
+        reason: '배송이 시작돼 취소할 수 없습니다',
+      },
+      {
+        name: '거절 설명이 없으면 고정 문구',
+        unavailable: undefined,
+        reason: '조건이 맞지 않습니다',
+      },
+    ])(
+      '$name · 내부용을 뺀 판정 값을 싣는다',
+      async ({ unavailable, reason }) => {
+        const env = setupInternalCondition(INTERNAL_MEMO, (input) => {
+          addAlternatives(input);
+          editProcedure(input, 'cancel', { unavailable });
+        });
+
+        const declined = [
+          { procedure: '주문 취소', reason, values: { 상태: '결제완료' } },
+        ];
+        expect(await declineTwice(env)).toEqual({
+          onSelect: declined,
+          onChoice: declined,
+        });
+        expect(
+          JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+        ).not.toContain(INTERNAL_MEMO);
+      },
+    );
+
+    it('action 직전에 미확정이라 거절한 절차도 읽은 값을 싣는다', async () => {
+      const env = setup((input) => {
+        addAlternatives(input);
+        const cancel = (
+          input.procedures as { id: string; needs?: Record<string, unknown> }[]
+        ).find((procedure) => procedure.id === 'cancel')!;
+        editProcedure(input, 'cancel', {
+          condition: {
+            and: [
+              { '==': [{ var: '상태' }, '결제완료'] },
+              { '==': [{ var: '결과' }, '취소 가능'] },
+            ],
+          },
+          needs: {
+            ...cancel.needs,
+            결과: {
+              type: { kind: 'string' },
+              required: false,
+              acquire: ['previous-output'],
+            },
+          },
+        });
+      });
+
+      const declined = [
+        {
+          procedure: '주문 취소',
+          reason: '배송이 시작돼 취소할 수 없습니다',
+          values: { 상태: '결제완료' },
+        },
+      ];
+      expect(await declineTwice(env)).toEqual({
+        onSelect: declined,
+        onChoice: declined,
+      });
+    });
+
+    it('principal 이 없어 거절한 절차에는 참조한 값이 없다', async () => {
+      const env = setupInternalCondition(INTERNAL_MEMO, addAlternatives);
+      env.context = { principal: null };
+
+      const declined = [
+        {
+          procedure: '주문 취소',
+          reason: '배송이 시작돼 취소할 수 없습니다',
+          values: {},
+        },
+      ];
+      expect(await declineTwice(env)).toEqual({
+        onSelect: declined,
+        onChoice: declined,
+      });
+    });
+
+    it('기다리는 사이 조건이 참이 되면 거절과 선택지는 그대로 두고 값은 싣지 않는다', async () => {
+      const env = setup((input) => {
+        addAlternatives(input);
+        editProcedure(input, 'cancel', {
+          condition: { '>=': [{ daysSince: { var: '상태' } }, 14] },
+          unavailable: '2주가 지나야 취소할 수 있습니다',
+        });
+      });
+      env.ports.tools.handlers['orders.get'] = () =>
+        toolOk({ status: '2026-11-26' });
+      env.ports.clock.now = () => new Date('2026-12-09T00:00:00.000Z');
+
+      const { onSelect, onChoice } = await declineTwice(env, () => {
+        env.ports.clock.now = () => new Date('2026-12-11T00:00:00.000Z');
+      });
+
+      const declined = {
+        procedure: '주문 취소',
+        reason: '2주가 지나야 취소할 수 있습니다',
+      };
+      expect(onSelect).toEqual([
+        { ...declined, values: { 상태: '2026-11-26' } },
+      ]);
+      // 이때 무엇을 말할지는 스펙에 없다. 지금 조건에 맞는 값을 거절 근거로 싣지 않는다.
+      expect(onChoice).toEqual([{ ...declined, values: {} }]);
+    });
   });
 
   it('내부용 값으로 참이 되는 조건은 그대로 참으로 판정한다', async () => {

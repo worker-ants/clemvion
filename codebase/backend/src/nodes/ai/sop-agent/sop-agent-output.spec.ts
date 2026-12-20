@@ -1,4 +1,9 @@
-import { buildConfigEcho } from './sop-agent-output';
+import {
+  createInitialSopRunnerState,
+  type SopCase,
+  type SopPendingAction,
+} from '../../../modules/sop/runner';
+import { buildConfigEcho, buildResult } from './sop-agent-output';
 import { readSettings } from './sop-agent-state';
 
 describe('buildConfigEcho', () => {
@@ -19,5 +24,98 @@ describe('buildConfigEcho', () => {
   it('올바른 한도는 그대로 에코한다', () => {
     const echo = buildConfigEcho({ maxTurns: 5 });
     expect(echo.maxTurns).toBe(5);
+  });
+});
+
+describe('buildResult 의 내부용 값', () => {
+  // 내부용 값의 타입에는 `value` 가 없다. 상태에 저장된 모양대로 적으려고 타입을 붙이지 않은 변수로 둔다.
+  const storedCode = {
+    value: 'ITEM-2',
+    source: 'api' as const,
+    internal: true as const,
+    pickedRow: { name: '양말', qty: 2 },
+  };
+  const storedCodeParam = {
+    ...storedCode,
+    label: 'itemCode',
+    aiGenerated: false,
+    needsReview: false,
+  };
+  const values: SopCase['values'] = {
+    주문번호: { value: 'A100', source: 'user' },
+    품목코드: storedCode,
+  };
+  const pendingAction: SopPendingAction = {
+    id: 'a1',
+    procedureId: 'cancel',
+    toolContractId: 'orders.cancel',
+    effect: 'update',
+    params: { itemCode: storedCodeParam },
+    level: 'approve',
+    raisedBy: null,
+    version: 1,
+    checks: [],
+    summary: null,
+    summaryMissing: false,
+    targetKey: [],
+  };
+  const item: SopCase = {
+    id: 'c1',
+    concept: 'inq.cancel',
+    dependsOn: null,
+    origin: { turn: 1, text: '취소해 주세요' },
+    procedureId: 'cancel',
+    completedProcedureId: null,
+    requested: null,
+    stated: null,
+    values,
+    path: [],
+    status: 'handed_off',
+    counters: { reentries: 0, reasks: {}, retries: 0, actionSeq: 1 },
+    asking: null,
+    pendingChoice: null,
+    pendingAction,
+    actions: [],
+    handoff: null,
+  };
+
+  it('요청 건 값 · 넘김 값 · 보류 인자에 값과 출처만 싣고 내부용 값도 빼지 않는다', () => {
+    const result = buildResult(
+      {
+        nodeExecutionId: 'ne-1',
+        checkpoint: {
+          state: { ...createInitialSopRunnerState(), cases: [item] },
+          sessionId: 's-1',
+          tokens: { input: 0, output: 0, total: 0, thinking: 0 },
+          turnDebugHistory: [],
+        },
+        messages: [],
+        judgmentModel: null,
+      },
+      {
+        endReason: null,
+        message: '',
+        principal: null,
+        portExit: true,
+        handoff: {
+          reason: 'approval_required',
+          caseId: 'c1',
+          cases: [item],
+          values,
+          pendingAction,
+          detail: {},
+        },
+      },
+    );
+
+    const expected = {
+      주문번호: { value: 'A100', source: 'user' },
+      품목코드: { value: 'ITEM-2', source: 'api' },
+    };
+    expect(result.cases[0].values).toEqual(expected);
+    expect(result.handoff?.values).toEqual(expected);
+    expect(result.handoff?.pendingAction?.args).toEqual({
+      itemCode: { value: 'ITEM-2', source: 'api' },
+    });
   });
 });

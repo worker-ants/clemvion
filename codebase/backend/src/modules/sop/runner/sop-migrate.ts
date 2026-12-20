@@ -10,7 +10,7 @@ import type { SopBookVersion } from './sop-runner.ports';
 import type { SopCase } from './sop-runner.types';
 import { isLive, setStatus } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
-import { checkNeedSchema } from './sop-values';
+import { checkNeedSchema, rawValue } from './sop-values';
 
 export type SopMigrationRule =
   'revalidate' | 'reselect' | 'recompute_card' | 'rebuild_choice';
@@ -126,7 +126,7 @@ function revalidate(item: SopCase, procedure: CompiledProcedure): void {
   for (const [name, need] of Object.entries(procedure.needs)) {
     const value = item.values[name];
     if (!value) continue;
-    const checked = checkNeedSchema(need, value.value);
+    const checked = checkNeedSchema(need, rawValue(value));
     if (!checked.ok || !isNeedFilled(item, name, need)) {
       delete item.values[name];
     }

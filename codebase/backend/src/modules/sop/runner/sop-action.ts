@@ -42,6 +42,8 @@ import {
 import {
   hasValue,
   llmActionParams,
+  rawValue,
+  rawValues,
   readResponsePath,
   valueText,
 } from './sop-values';
@@ -81,7 +83,7 @@ export function lockKeyFor(
     );
     const value = item.values[name];
     if (owner && hasValue(value)) {
-      return { classId: owner.id, value: String(value.value) };
+      return { classId: owner.id, value: String(rawValue(value)) };
     }
   }
   return null;
@@ -231,7 +233,8 @@ async function semanticChecks(
   for (const ref of Object.values(procedure.action?.params ?? {})) {
     const value = item.values[ref];
     const need = procedure.needs[ref];
-    if (!value || !need) continue;
+    // 내부용 값은 도구 응답에서 온 값이라 의미 검증 대상이 아니다.
+    if (!value || value.internal || !need) continue;
     if (value.source !== 'user-classified' && value.source !== 'llm-composed') {
       continue;
     }
@@ -362,9 +365,10 @@ async function buildCard(
     checks: [],
     summary: null,
     summaryMissing: false,
-    targetKey: action.idempotencyKey.map((name) =>
-      valueText(item.values[name]?.value),
-    ),
+    targetKey: action.idempotencyKey.map((name) => {
+      const value = item.values[name];
+      return valueText(value && rawValue(value));
+    }),
     api: rt.toolApi(action.toolId),
   };
   try {
@@ -549,17 +553,9 @@ export async function executeStage(
   const action = procedure.action!;
   const pending = item.pendingAction;
   const write = isWrite(procedure);
-  let args: Record<
-    string,
-    { value: unknown; source: SopPendingActionParam['source'] }
-  >;
+  let args: ReturnType<typeof rawValues>;
   if (pending) {
-    args = Object.fromEntries(
-      Object.entries(pending.params).map(([field, param]) => [
-        field,
-        { value: param.value, source: param.source },
-      ]),
-    );
+    args = rawValues(pending.params);
   } else {
     const built = buildArgs(rt, item, action.params);
     if (!built.ok) {

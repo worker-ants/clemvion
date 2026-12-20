@@ -325,7 +325,7 @@ function caseMaterials(
 ): Record<string, unknown> {
   const turn = rt.caseTurn(item.id);
   const procedure = rt.procedure(item.procedureId);
-  const values: Record<string, unknown> = {};
+  const values: Record<string, { value: unknown; aiGenerated?: true }> = {};
   for (const [name, value] of Object.entries(item.values)) {
     const shown = namedCaseValue(rt, item, name);
     if (shown === undefined) continue;

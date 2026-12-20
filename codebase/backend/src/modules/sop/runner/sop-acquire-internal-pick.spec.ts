@@ -18,6 +18,7 @@ import {
   toolOk,
 } from './__tests__/sop-fakes';
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+import { rawValue } from './sop-values';
 
 /**
  * 목록 고르기(`select`)가 내부용(`internal`) 필드를 `pick` 하는 경우.
@@ -247,11 +248,12 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
 
     // 체크포인트에 저장했다 읽어도 고른 행이 남는다.
     const saved = checkpoint(result.state);
-    expect(saved.cases[0].values['품목코드']?.pickedRow).toEqual({
+    expect(saved.cases[0].values['품목코드']).toHaveProperty('pickedRow', {
       name: '양말',
       qty: 2,
     });
-    expect(saved.cases[0].pendingAction?.params['itemCode']?.pickedRow).toEqual(
+    expect(saved.cases[0].pendingAction?.params['itemCode']).toHaveProperty(
+      'pickedRow',
       { name: '양말', qty: 2 },
     );
 
@@ -327,10 +329,13 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       source: 'api',
       internal: true,
     });
-    expect(modified.state.cases[0].values['품목코드']?.pickedRow).toEqual({
-      name: '양말',
-      qty: 2,
-    });
+    expect(modified.state.cases[0].values['품목코드']).toHaveProperty(
+      'pickedRow',
+      {
+        name: '양말',
+        qty: 2,
+      },
+    );
   });
 
   it('다음 턴에 보여 준 목록에서 고르면 같은 조회를 다시 불러 보이는 필드가 같은 원본 행에서 읽는다', async () => {
@@ -483,9 +488,9 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(rowMissingTraced(second)).toBe(true);
     // 어느 행도 정해지지 않았으니 지난 목록의 코드가 값으로 들어가지 않는다.
     expect(['ITEM-1', 'ITEM-2']).not.toContain(
-      second.state.cases[0].values['품목코드']?.value,
+      rawValue(second.state.cases[0].values['품목코드']),
     );
-    expect(second.state.cases[0].values['품목코드']?.value).toBe('ITEM-3');
+    expect(rawValue(second.state.cases[0].values['품목코드'])).toBe('ITEM-3');
     expect(second.outcome).toBe('awaiting_confirm');
   });
 
@@ -608,6 +613,86 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
 });
 
 /**
+ * 고른 내부용 값은 잠금 키 · 대상 키를 만들 때 그대로 쓰고, 실행기가 `not_found` 를 주어도 버리지 않는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, Task `CLE-T-3JF029`.
+ */
+describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
+  /** 품목코드가 식별자인 클래스를 두고, 취소 절차가 품목코드로 잠금과 대상 키를 만들게 한다. */
+  const byItemCode = (input: Parameters<typeof editProcedure>[0]): void => {
+    (input.ontology as { classes: unknown[] }).classes.push({
+      id: 'OrderItem',
+      identifier: '품목코드',
+      properties: ['품목코드'],
+    });
+    const cancel = (
+      input.procedures as {
+        id: string;
+        needs: Record<string, Record<string, unknown>>;
+        action: Record<string, unknown>;
+      }[]
+    ).find((procedure) => procedure.id === 'cancel')!;
+    editProcedure(input, 'cancel', {
+      needs: {
+        ...cancel.needs,
+        주문번호: { ...cancel.needs['주문번호'], grounding: 'loose' },
+        품목코드: { ...cancel.needs['품목코드'], grounding: 'strict' },
+      },
+      action: { ...cancel.action, idempotencyKey: ['주문번호', '품목코드'] },
+    });
+  };
+
+  it('잠금 키와 대상 키는 내부용 값으로 만들고 카드 · LLM 입력에는 싣지 않는다', async () => {
+    const env = setup(undefined, byItemCode);
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('awaiting_confirm');
+    expect(result.state.locks).toEqual([
+      { classId: 'OrderItem', value: 'ITEM-2', caseId: 'c1' },
+    ]);
+    expect(result.state.cases[0].pendingAction?.targetKey).toEqual([
+      'A100',
+      'ITEM-2',
+    ]);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(result.reply)).not.toContain(CODE_MARK);
+  });
+
+  it('실행기가 not_found 를 주어도 내부용 값은 버리지 않고 「확인하지 못한 값」으로도 싣지 않는다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('not_found', 'ORDER_NOT_FOUND');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+    const [card] = first.reply.cards;
+    const second = await turn(env, checkpoint(first.state), {
+      kind: 'confirmation',
+      caseId: card.caseId,
+      actionId: card.actionId,
+      version: card.version,
+      decision: 'confirm',
+    });
+
+    expect(env.ports.tools.callsTo('orders.cancel')).not.toHaveLength(0);
+    expect(second.state.cases[0].values['품목코드']).toEqual(
+      first.state.cases[0].values['품목코드'],
+    );
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(second.reply)).not.toContain(CODE_MARK);
+  });
+});
+
+/**
  * 응답 작성 재료의 요청 건 값과 작성 단계의 재료에도 내부용 값 대신 고른 행을 넣는다.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-LLM` 「응답 작성」,
  * `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
@@ -664,7 +749,7 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
     );
     const state = checkpoint(first.state);
     // 고른 행을 남기기 전에 저장한 체크포인트처럼 고른 행이 없는 내부용 값.
-    delete state.cases[0].values['품목코드']!.pickedRow;
+    Reflect.deleteProperty(state.cases[0].values['품목코드'], 'pickedRow');
     env.ports.llm.calls.length = 0;
 
     await turn(env, state, message('네 그렇게 해 주세요'));
@@ -744,6 +829,159 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
       품목코드: SOCKS_ROW,
       주문번호: 'A100',
     });
+    expectNoCodeLeak(env, result);
+  });
+});
+
+/**
+ * 확인 카드를 낸 뒤 DB 에 저장된 체크포인트. 키 이름과 구조를 글자 그대로 적는다. `checkpoint()` 처럼 지금 코드로
+ * 저장했다 읽으면 저장과 읽기가 함께 바뀐 것을 찾지 못한다. 이 모양이 바뀌면 답을 기다리던 실행이 배포 뒤에
+ * 이어지지 않는다(Task `CLE-T-3JF029`).
+ */
+function storedAwaitingConfirm(): Record<string, unknown> {
+  const picked = { name: '양말', qty: 2 };
+  return {
+    lastVersion: 1,
+    cases: [
+      {
+        id: 'c1',
+        concept: 'inq.cancel',
+        dependsOn: null,
+        origin: { turn: 1, text: 'A100 주문의 양말 취소해 주세요' },
+        procedureId: 'cancel',
+        completedProcedureId: null,
+        requested: null,
+        stated: 'cancel',
+        values: {
+          주문번호: {
+            value: 'A100',
+            source: 'api',
+            evidence: { start: 0, end: 4 },
+          },
+          상태: { value: '결제완료', source: 'api' },
+          품목코드: {
+            value: 'ITEM-2',
+            source: 'api',
+            internal: true,
+            pickedRow: picked,
+          },
+        },
+        path: [{ procedureId: 'cancel', kind: 'entry', turn: 1 }],
+        status: 'awaiting_confirm',
+        counters: { reentries: 0, reasks: {}, retries: 0, actionSeq: 1 },
+        asking: null,
+        pendingChoice: null,
+        pendingAction: {
+          id: 'a1',
+          procedureId: 'cancel',
+          toolContractId: 'orders.cancel',
+          effect: 'update',
+          params: {
+            orderNo: {
+              value: 'A100',
+              source: 'api',
+              label: 'orderNo',
+              aiGenerated: false,
+              needsReview: false,
+            },
+            itemCode: {
+              value: 'ITEM-2',
+              source: 'api',
+              label: 'itemCode',
+              aiGenerated: false,
+              needsReview: false,
+              internal: true,
+              pickedRow: picked,
+            },
+          },
+          level: 'confirm',
+          raisedBy: null,
+          version: 1,
+          checks: [],
+          summary: '[card_summary]',
+          summaryMissing: false,
+          targetKey: ['A100'],
+          api: null,
+        },
+        actions: [],
+        handoff: null,
+        waitingLock: null,
+      },
+    ],
+    locks: [{ classId: 'Order', value: 'A100', caseId: 'c1' }],
+    counters: { turns: 1, sessionLlmCalls: 5, caseSeq: 1 },
+    history: [
+      { role: 'customer', text: 'A100 주문의 양말 취소해 주세요' },
+      { role: 'agent', text: '[reply]' },
+    ],
+    pendingInput: 'confirmation',
+  };
+}
+
+describe('내부용 값이 든 저장된 체크포인트', () => {
+  const answer = (decision: 'confirm' | 'modify'): SopTurnInput => ({
+    kind: 'confirmation',
+    caseId: 'c1',
+    actionId: 'a1',
+    version: 1,
+    decision,
+  });
+
+  it('확인 카드를 낸 턴은 적어 둔 모양 그대로 저장한다', async () => {
+    const first = await turn(
+      setup(),
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+
+    expect(
+      JSON.parse(JSON.stringify(serializeSopRunnerState(first.state))),
+    ).toEqual(storedAwaitingConfirm());
+  });
+
+  it('이어서 확정하면 저장된 내부용 값으로 조건을 다시 판정하고 실행한다', async () => {
+    const env = setup(undefined, (input) =>
+      editProcedure(input, 'cancel', {
+        condition: { '==': [{ var: '품목코드' }, 'ITEM-2'] },
+      }),
+    );
+    const result = await turn(
+      env,
+      readSopRunnerState(storedAwaitingConfirm())!,
+      answer('confirm'),
+    );
+
+    expect(
+      env.ports.tools.callsTo('orders.cancel').map((call) => call.args),
+    ).toEqual([
+      {
+        orderNo: { value: 'A100', source: 'api' },
+        itemCode: { value: 'ITEM-2', source: 'api' },
+      },
+    ]);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(result.reply)).not.toContain(CODE_MARK);
+  });
+
+  it('이어서 수정하면 저장된 요청 건 값으로 보류 action 을 다시 만들고 카드에는 고른 행을 보인다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      readSopRunnerState(storedAwaitingConfirm())!,
+      answer('modify'),
+    );
+
+    expect(env.ports.tools.callsTo('orders.items')).toHaveLength(0);
+    expect(
+      result.state.cases[0].pendingAction?.params['itemCode'],
+    ).toMatchObject({
+      value: 'ITEM-2',
+      internal: true,
+      pickedRow: { name: '양말', qty: 2 },
+    });
+    expect(result.reply.cards[0].params['itemCode']?.value).toBe('양말 · 2');
     expectNoCodeLeak(env, result);
   });
 });

@@ -29,6 +29,7 @@ import {
   namedValue,
   nameOfValue,
 } from './sop-value-names';
+import { rawValue } from './sop-values';
 
 /**
  * 절차집이 코드값에 붙인 이름(`labels`)을 LLM 입력과 고객 화면에 쓰는가.
@@ -320,9 +321,9 @@ describe('runTurn — 값 이름', () => {
     const [card] = first.reply.cards;
     expect(card.params['reasonType'].value).toBe('고객 변심');
     expect(card.lines).toContain('reasonType: 고객 변심 (AI 작성)');
-    expect(first.state.cases[0].pendingAction?.params['reasonType'].value).toBe(
-      'A',
-    );
+    expect(
+      rawValue(first.state.cases[0].pendingAction!.params['reasonType']),
+    ).toBe('A');
 
     const [summary] = composeCalls(env, 'card_summary');
     expect(summary.materials['values']).toMatchObject({
@@ -345,7 +346,7 @@ describe('runTurn — 값 이름', () => {
     env.ports.tools.handlers['orders.get'] = () => toolOk({ status: 'T' });
     const result = await start(env, CANCEL);
 
-    expect(result.state.cases[0].values['상태']?.value).toBe('T');
+    expect(rawValue(result.state.cases[0].values['상태'])).toBe('T');
     const item = replyCase(env);
     expect(JSON.stringify(item)).toContain('배송 완료');
     expect(JSON.stringify(item)).not.toContain('"T"');
@@ -360,7 +361,7 @@ describe('runTurn — 값 이름', () => {
     );
     const result = await start(env, 'A100 주문 조회해 주세요');
 
-    expect(result.state.cases[0].values['주문상태']?.value).toBe('F');
+    expect(rawValue(result.state.cases[0].values['주문상태'])).toBe('F');
     const item = replyCase(env);
     expect(item['values']).toMatchObject({ 주문상태: { value: '배송 전' } });
     expect(JSON.stringify(item)).not.toContain('"F"');
@@ -463,7 +464,7 @@ describe('runTurn — 값 이름', () => {
     expect(second.state.cases[0].values['사유구분']).toEqual(
       first.state.cases[0].values['사유구분'],
     );
-    expect(second.state.cases[0].values['사유구분']?.value).toBe('A');
+    expect(rawValue(second.state.cases[0].values['사유구분'])).toBe('A');
     expect(Object.hasOwn(second.state.cases[0].values, 'constructor')).toBe(
       false,
     );
@@ -487,7 +488,9 @@ describe('runTurn — 값 이름', () => {
     expect((intent.request as SopJudgeRequest).value).toMatchObject({
       reasonType: '고객 변심',
     });
-    expect(second.handoff?.pendingAction?.params['reasonType'].value).toBe('A');
+    expect(rawValue(second.handoff!.pendingAction!.params['reasonType'])).toBe(
+      'A',
+    );
   });
 
   it('실행기가 입력을 거절해 버린 값도 응답 재료에 이름으로 싣는다', async () => {
@@ -618,7 +621,7 @@ describe('runTurn — 코드값이 이름 자리에 새지 않는다', () => {
       answer(first, 'modify', { reasonType: '배송 지연' }),
     );
     shown.push(JSON.stringify(second.reply));
-    expect(second.state.cases[0].values['사유구분']?.value).toBe('CODE_B');
+    expect(rawValue(second.state.cases[0].values['사유구분'])).toBe('CODE_B');
     // 선택지에 없는 값으로 고치면 되묻는다.
     const third = await turn(
       env,

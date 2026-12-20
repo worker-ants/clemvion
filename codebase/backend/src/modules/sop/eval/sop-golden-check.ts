@@ -14,6 +14,7 @@ import {
 } from '../metrics/sop-violations';
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import type { SopCase, SopRunnerState } from '../runner/sop-runner.types';
+import { rawValue } from '../runner/sop-values';
 import type {
   SopGoldenExpect,
   SopGoldenExpectedCase,
@@ -309,8 +310,11 @@ function checkCaseValues(
       fail(`collected.${name}`, expected, undefined);
       continue;
     }
-    if (expected.value !== undefined && !sameValue(got.value, expected.value)) {
-      fail(`collected.${name}.value`, expected.value, got.value);
+    if (
+      expected.value !== undefined &&
+      !sameValue(rawValue(got), expected.value)
+    ) {
+      fail(`collected.${name}.value`, expected.value, rawValue(got));
     }
     if (expected.source !== undefined && got.source !== expected.source) {
       fail(`collected.${name}.source`, expected.source, got.source);

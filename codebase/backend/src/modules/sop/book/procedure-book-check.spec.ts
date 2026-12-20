@@ -855,6 +855,81 @@ describe('checkProcedureBookDefinition — 조건식', () => {
     ]);
   });
 
+  // runner 는 숫자로 적은 이름도 글자 이름으로 읽는다. 없는 이름이면 글자로 적었을 때와 똑같이 알린다.
+  const UNKNOWN_NAME_CONDITIONS: [string, unknown, string][] = [
+    ['has 글자', { has: ['모르는값'] }, '모르는값'],
+    ['has 숫자', { has: [1] }, '1'],
+    ['var 글자', { var: '모르는값' }, '모르는값'],
+    ['var 숫자', { var: 1 }, '1'],
+    ['hasSource 글자', { hasSource: ['모르는값', 'user'] }, '모르는값'],
+    ['hasSource 숫자', { hasSource: [1, 'user'] }, '1'],
+    ['missing 글자', { missing: ['모르는값'] }, '모르는값'],
+    ['missing 숫자', { missing: [1] }, '1'],
+  ];
+
+  it.each(UNKNOWN_NAME_CONDITIONS)(
+    'condition-unknown-field: 없는 이름을 읽는 연산자와 적는 꼴을 가리지 않는다 (%s)',
+    (_label, condition, name) => {
+      const result = checkWith((d) => {
+        procedure(d, 'cancel').condition = condition as never;
+      });
+      expect(brief(result)).toEqual([
+        only(
+          'warning',
+          'condition-unknown-field',
+          'procedure',
+          'cancel',
+          'condition',
+        ),
+      ]);
+      expect(result.issues[0].message).toContain(`'${name}'`);
+    },
+  );
+
+  it.each(UNKNOWN_NAME_CONDITIONS)(
+    'escalate-unknown-field: 없는 이름을 읽는 연산자와 적는 꼴을 가리지 않는다 (%s)',
+    (_label, when, name) => {
+      const result = checkWith((d) => {
+        procedure(d, 'cancel').escalateTo = {
+          level: 'approve',
+          when: when as never,
+          reason: '확인',
+        };
+      });
+      expect(brief(result)).toEqual([
+        only(
+          'warning',
+          'escalate-unknown-field',
+          'procedure',
+          'cancel',
+          'escalateTo.when',
+        ),
+      ]);
+      expect(result.issues[0].message).toContain(`'${name}'`);
+    },
+  );
+
+  it('condition-unknown-field · escalate-unknown-field: 이름이 숫자인 필요한 값은 숫자로 적어도 안다', () => {
+    const result = checkWith((d) => {
+      const cancel = procedure(d, 'cancel');
+      cancel.needs = {
+        ...cancel.needs,
+        '1': {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['extract', 'ask'],
+        },
+      };
+      const reads: ProcedureBookProcedure['condition'] = {
+        and: [{ var: 1 }, { has: [1] }, { '!': { missing: [1] } }],
+      };
+      cancel.condition = reads;
+      cancel.escalateTo = { level: 'approve', when: reads, reason: '확인' };
+    });
+    expect(result.issues).toEqual([]);
+  });
+
   it('missing-unavailable: 조건은 있는데 불가 사유가 없다. 상속용 절차는 빼고 본다', () => {
     const result = checkWith((d) => {
       procedure(d, 'cancel').unavailable = undefined;

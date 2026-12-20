@@ -19,22 +19,52 @@ export const STRICT_VALUE_SOURCES: readonly SopValueSource[] = [
   'previous-output',
 ];
 
-/** 요청 건에 들어간 값 하나 */
-export interface SopCaseValue {
+/**
+ * 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)의 표시. 값 자체는 실행할 때와 상태에 그대로 있고 타입에만
+ * 드러내지 않는다. 그래서 `internal` 을 보지 않고 `value` 를 읽는 코드와, 값을 거르지 않고 화면 · LLM 입력 타입에
+ * 넣는 코드는 컴파일되지 않는다(LLM 재료 검사의 범위는 {@link SopLlmSafe}). 실행 인자처럼 내부용 값까지 써야 하는
+ * 자리는 `rawValue`(`sop-values.ts`)로 읽는다. 값을 만들 때 표시를 빠뜨린 것은 타입으로 찾지 못한다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」.
+ */
+interface SopInternalMark {
+  internal: true;
+  /**
+   * 목록에서 내부용 필드를 `pick` 해 고른 값이면, 고객이 고른 행에서 내부용 필드를 뺀 행. 확인 카드와 LLM 입력에 값
+   * 대신 싣는다. 상태에만 두고 노드 출력에는 싣지 않는다. 정본은 `CLE-SOP-TURN-HITL` 「고른 행 표시」다.
+   */
+  pickedRow?: Record<string, unknown>;
+}
+
+/** 고객 화면과 LLM 입력에 실어도 되는 값의 표시 */
+interface SopVisibleMark {
   value: unknown;
+  internal?: false;
+}
+
+interface SopCaseValueBase {
   source: SopValueSource;
   /** 추출 값의 근거 구간(코드 포인트가 아닌 UTF-16 위치, 끝 제외). 추출이 아니면 없다. */
   evidence?: { start: number; end: number } | null;
   /** 의미 검증에서 두 번 떨어진 작성 글. 확인 카드에 「확인 필요」로 표시한다. */
   needsReview?: boolean;
-  /** 도구 계약 출력의 내부용 필드(`internal`)에서 온 값. LLM 입력에서 뺀다. */
-  internal?: boolean;
-  /**
-   * 목록에서 내부용 필드를 `pick` 해 고른 값이면, 고객이 고른 행에서 내부용 필드를 뺀 행. 확인 카드에 값 대신
-   * 보인다. 상태에만 두고 노드 출력에는 싣지 않는다. 정본은 `CLE-SOP-TURN-HITL` 「고른 행 표시」다.
-   */
-  pickedRow?: Record<string, unknown>;
 }
+
+/** 내부용이 아닌 요청 건 값. 추출 · 분류 · 작성처럼 도구 응답이 아닌 길로 만든 값은 늘 여기 든다. */
+export type SopShownCaseValue = SopCaseValueBase & SopVisibleMark;
+
+/** 요청 건에 들어간 값 하나 */
+export type SopCaseValue =
+  SopShownCaseValue | (SopCaseValueBase & SopInternalMark);
+
+/**
+ * LLM 에 넘기는 재료의 타입 검사. 내부용일 수 있는 값({@link SopCaseValue} · {@link SopPendingActionParam})이 거르지
+ * 않은 채 어느 깊이에든 들어 있으면 그 재료는 컴파일되지 않는다. `unknown` 으로 옮겨 담은 값은 타입이 없어 가려내지 못한다.
+ */
+export type SopLlmSafe<T> = T extends SopInternalMark
+  ? never
+  : T extends object
+    ? { [K in keyof T]: SopLlmSafe<T[K]> }
+    : T;
 
 /** 요청 건 상태. 정본은 `CLE-SOP-TURN-CASE` 「상태」다. */
 export type SopCaseStatus =
@@ -85,9 +115,7 @@ export type SopHandoffReason =
 
 export type SopAutomationLevel = 'auto' | 'confirm' | 'approve';
 
-/** 보류 action 의 값 하나 */
-export interface SopPendingActionParam {
-  value: unknown;
+interface SopActionParamBase {
   source: SopValueSource;
   /** 표시 이름. 계약 입력 필드 이름이다. */
   label: string;
@@ -95,14 +123,14 @@ export interface SopPendingActionParam {
   aiGenerated: boolean;
   /** 의미 검증에서 떨어진 글 */
   needsReview: boolean;
-  /**
-   * 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)인가. 확인 카드 · 카드 요약 · 의도 판정에는 싣지 않고
-   * 보류 action 에만 둔다. 실행은 이 값으로 한다.
-   */
-  internal?: boolean;
-  /** 내부용 값을 고른 행. 확인 카드 · 카드 요약 · 의도 판정에는 값 대신 이 행을 싣는다(`SopCaseValue.pickedRow`). */
-  pickedRow?: Record<string, unknown>;
 }
+
+/** 고객 화면(확인 카드)과 LLM 입력(카드 요약 · 의도 판정)에 싣는 action 값 하나 */
+export type SopShownActionParam = SopActionParamBase & SopVisibleMark;
+
+/** 보류 action 의 값 하나. 내부용 값은 보류 action 에만 두고 실행은 그 값으로 한다. */
+export type SopPendingActionParam =
+  SopShownActionParam | (SopActionParamBase & SopInternalMark);
 
 /** 의미 검증 · 의도 부합 검증 결과 */
 export interface SopActionCheck {
@@ -343,7 +371,7 @@ export interface SopConfirmCard {
   effect: 'read' | 'create' | 'update' | 'delete';
   level: 'confirm' | 'approve';
   raisedBy: string | null;
-  params: Record<string, SopPendingActionParam>;
+  params: Record<string, SopShownActionParam>;
   summary: string | null;
   summaryMissing: boolean;
   /** 코드가 만든 항목 줄 */

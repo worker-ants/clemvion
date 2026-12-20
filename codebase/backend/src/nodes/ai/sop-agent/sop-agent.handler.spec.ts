@@ -22,6 +22,7 @@ import {
   type SopTraceEvent,
   type SopTurnResult,
 } from '../../../modules/sop/runner';
+import { cardActionParams } from '../../../modules/sop/runner/sop-values';
 import type { SopTraceEventInsert } from '../../../modules/sop/trace';
 import { SOP_CHECKPOINT_KEYS, readSopCheckpoint } from './sop-agent-checkpoint';
 import { SopNodeError } from './sop-agent-errors';
@@ -248,7 +249,7 @@ function cardTurnResult(): SopTurnResult {
           effect: 'update',
           level: 'confirm',
           raisedBy: null,
-          params: cardCase().pendingAction!.params,
+          params: cardActionParams(cardCase().pendingAction!.params),
           summary: '주문 O-1 을 취소합니다.',
           summaryMissing: false,
           lines: [],

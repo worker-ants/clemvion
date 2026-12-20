@@ -419,13 +419,18 @@ export function dropStatedDuplicate(
 
 /* ─────────── 2 · 3단계 ─────────── */
 
-interface EvaluatedCandidate {
-  candidate: SopCandidate;
-  procedure: CompiledProcedure;
+/** 절차의 접근 조건과 `condition` 을 지금 값으로 판정한 결과 */
+interface ProcedureVerdict {
   verdict: 'true' | 'false' | 'undecided';
   reason?: 'condition' | 'no_principal' | 'role';
   missing: string[];
+  /** 조건이 참조한 값. 접근 조건에서 걸리면 조건을 읽지 않아 비어 있다. */
   referenced: Record<string, unknown>;
+}
+
+interface EvaluatedCandidate extends ProcedureVerdict {
+  candidate: SopCandidate;
+  procedure: CompiledProcedure;
 }
 
 export interface SopSelectOptions {
@@ -611,6 +616,14 @@ function evaluateCandidate(
 ): EvaluatedCandidate | null {
   const procedure = rt.procedure(candidate.procedureId);
   if (!procedure) return null;
+  return { candidate, procedure, ...judgeProcedure(rt, item, procedure) };
+}
+
+function judgeProcedure(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  procedure: CompiledProcedure,
+): ProcedureVerdict {
   const access = procedureAccess(
     rt.book,
     procedure,
@@ -618,31 +631,16 @@ function evaluateCandidate(
     rt.principalRoles,
   );
   if (access !== 'ok') {
-    return {
-      candidate,
-      procedure,
-      verdict: 'false',
-      reason: access,
-      missing: [],
-      referenced: {},
-    };
+    return { verdict: 'false', reason: access, missing: [], referenced: {} };
   }
   if (procedure.condition === undefined) {
-    return {
-      candidate,
-      procedure,
-      verdict: 'true',
-      missing: [],
-      referenced: {},
-    };
+    return { verdict: 'true', missing: [], referenced: {} };
   }
   const evaluated = evaluateSopCondition(
     procedure.condition,
     rt.conditionInput(item),
   );
   return {
-    candidate,
-    procedure,
     verdict: evaluated.verdict,
     ...(evaluated.verdict === 'false' ? { reason: 'condition' as const } : {}),
     missing: evaluated.missing,
@@ -827,12 +825,7 @@ export function declineAndOffer(
     reason,
     alternatives,
   });
-  rt.caseTurn(item.id).declined.push({
-    procedureId: declined.procedure.id,
-    label: declined.procedure.label,
-    reason: declined.procedure.unavailable ?? '조건이 맞지 않습니다',
-    values: visibleReferencedValues(declined.referenced, item.values),
-  });
+  pushDeclined(rt, item, declined.procedure, declined.referenced);
   if (alternatives.length === 0) {
     throw new SopHandoffSignal('unavailable', item.id, {
       procedureId: declined.procedure.id,
@@ -842,6 +835,38 @@ export function declineAndOffer(
   }
   offerChoice(rt, item, alternatives, [declined.procedure.id]);
   return 'blocked';
+}
+
+/**
+ * 거절 항목을 응답 재료에 남긴다. 절차의 거절 설명이 없으면 조건이 맞지 않는다는 말만 쓴다. 값은 조건이 참조한
+ * 값에서 내부용을 뺀 것이다.
+ */
+function pushDeclined(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  procedure: CompiledProcedure,
+  referenced: Record<string, unknown>,
+): void {
+  rt.caseTurn(item.id).declined.push({
+    procedureId: procedure.id,
+    label: procedure.label,
+    reason: procedure.unavailable ?? '조건이 맞지 않습니다',
+    values: visibleReferencedValues(referenced, item.values),
+  });
+}
+
+/**
+ * 선택지에서 뺀 후보를 거절할 때 쓸 판정 값. 선택지에는 값을 남기지 않아 답을 받은 턴에 조건을 다시 읽는다. 다시 읽은
+ * 결과로 거절을 거두지는 않는다. 그사이 조건이 참이 됐으면(날짜가 넘어간 경우 등) 거절 근거가 아니므로 비워 둔다.
+ * 미확정은 action 직전에 거절한 절차라서 그때처럼 읽은 값을 쓴다.
+ */
+function excludedReferenced(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  procedure: CompiledProcedure,
+): Record<string, unknown> {
+  const judged = judgeProcedure(rt, item, procedure);
+  return judged.verdict === 'true' ? {} : judged.referenced;
 }
 
 function samePrefix(a: readonly string[], b: readonly string[]): boolean {
@@ -980,12 +1005,7 @@ export async function answerChoice(
       procedureId: picked,
       via,
     });
-    rt.caseTurn(item.id).declined.push({
-      procedureId: picked,
-      label: procedure.label,
-      reason: procedure.unavailable ?? '조건이 맞지 않습니다',
-      values: {},
-    });
+    pushDeclined(rt, item, procedure, excludedReferenced(rt, item, procedure));
     rt.caseTurn(item.id).excludedPick = picked;
     return 'blocked';
   }

@@ -1,4 +1,9 @@
-import type { SopCaseValue, SopPendingActionParam } from './sop-runner.types';
+import type {
+  SopCaseValue,
+  SopConfirmCard,
+  SopPendingActionParam,
+} from './sop-runner.types';
+import type { SopTurnRuntime } from './sop-turn-runtime';
 import {
   acceptsSource,
   cardActionParams,
@@ -7,6 +12,8 @@ import {
   isDerivableFromSpan,
   llmActionParams,
   llmCaseValue,
+  rawValue,
+  rawValues,
   readResponsePath,
   visibleReferencedValues,
 } from './sop-values';
@@ -70,6 +77,13 @@ describe('acceptsSource · hasValue', () => {
     expect(hasValue({ value: null, source: 'user' })).toBe(false);
     expect(hasValue(undefined)).toBe(false);
     expect(hasValue({ value: 0, source: 'user' })).toBe(true);
+  });
+
+  it('채워지지 않은 값도 출처를 읽을 수 있다 (타입 — build 의 타입체크 ratchet 이 본다)', () => {
+    const sourceIfEmpty = (entry: SopCaseValue | undefined) =>
+      hasValue(entry) ? null : entry?.source;
+    expect(sourceIfEmpty({ value: null, source: 'user' })).toBe('user');
+    expect(sourceIfEmpty(undefined)).toBeUndefined();
   });
 });
 
@@ -250,5 +264,90 @@ describe('llmCaseValue', () => {
         value(null, { internal: true, pickedRow: { 상품명: '울 양말' } }),
       ),
     ).toBeUndefined();
+  });
+});
+
+/**
+ * 내부용 값은 실행에만 쓰고 화면 · LLM 입력으로 보내지 않는다. 거르지 않고 보내는 코드는 타입이 막는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, Task `CLE-T-3JF029`.
+ *
+ * jest 는 타입을 지우므로 `@ts-expect-error` 단언은 build 단계의 타입체크 ratchet(`tsconfig.json` 이 spec 을 포함한다)이
+ * 본다. 타입이 느슨해지면 그 지시어가 «쓰이지 않는 지시어»(TS2578)가 되어 ratchet 이 늘어난다.
+ */
+describe('내부용 값을 읽는 길', () => {
+  const internal = {
+    value: 'ITEM-2',
+    source: 'api',
+    internal: true,
+    label: 'itemCode',
+    aiGenerated: false,
+    needsReview: false,
+  } as const;
+  const params: Record<string, SopPendingActionParam> = { itemCode: internal };
+  const values: Record<string, SopCaseValue> = { 품목코드: internal };
+
+  it('실행 인자 모양에는 내부용 값도 그대로 싣고 값과 출처만 남긴다', () => {
+    expect(rawValue(params.itemCode)).toBe('ITEM-2');
+    expect(rawValues(params)).toEqual({
+      itemCode: { value: 'ITEM-2', source: 'api' },
+    });
+    expect(rawValues(values)).toEqual({
+      품목코드: { value: 'ITEM-2', source: 'api' },
+    });
+  });
+
+  it('내부용인지 보지 않고 값을 읽을 수 없다 (타입 — build 의 타입체크 ratchet 이 본다)', () => {
+    // @ts-expect-error — 보류 action 값은 내부용일 수 있다
+    expect(params.itemCode.value).toBe('ITEM-2');
+    // @ts-expect-error — 요청 건 값은 내부용일 수 있다
+    expect(values.품목코드.value).toBe('ITEM-2');
+  });
+
+  it('거르지 않은 보류 action 값은 확인 카드에 실을 수 없다 (타입 — build 의 타입체크 ratchet 이 본다)', () => {
+    // @ts-expect-error — `cardActionParams` 로 거른 값만 싣는다
+    const leaked: SopConfirmCard['params'] = params;
+    const shown: SopConfirmCard['params'] = cardActionParams(params);
+    expect(Object.keys(leaked)).toEqual(['itemCode']);
+    expect(shown).toEqual({});
+  });
+
+  it('거르지 않은 값은 LLM 판정 · 작성 재료에 실을 수 없다 (타입 — build 의 타입체크 ratchet 이 본다)', () => {
+    const judge = jest.fn();
+    const compose = jest.fn();
+    const rt = { judge, compose } as unknown as SopTurnRuntime;
+    const asked = {
+      question: '',
+      utterance: '',
+      history: [],
+      focus: {} as Parameters<SopTurnRuntime['judge']>[0]['focus'],
+    };
+    const written = { history: [], lastCustomerMessage: null };
+
+    // @ts-expect-error — `llmActionParams` 로 거른 값만 싣는다
+    void rt.judge({ ...asked, purpose: 'intent', value: params }, null);
+    void rt.judge(
+      { ...asked, purpose: 'intent', value: llmActionParams(params) },
+      null,
+    );
+    void rt.compose(
+      // @ts-expect-error — 재료 안쪽에 있어도 같다
+      { ...written, purpose: 'card_summary', materials: { values: params } },
+      null,
+    );
+    void rt.compose(
+      // @ts-expect-error — 요청 건 값은 `llmCaseValue` 로 거른 값만 싣는다
+      { ...written, purpose: 'need_text', materials: { from: values } },
+      null,
+    );
+    void rt.compose(
+      {
+        ...written,
+        purpose: 'need_text',
+        materials: { from: { 품목코드: llmCaseValue(values.품목코드) } },
+      },
+      null,
+    );
+    expect(judge).toHaveBeenCalledTimes(2);
+    expect(compose).toHaveBeenCalledTimes(3);
   });
 });

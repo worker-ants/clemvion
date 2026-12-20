@@ -7,8 +7,30 @@ import {
   STRICT_VALUE_SOURCES,
   type SopCaseValue,
   type SopPendingActionParam,
+  type SopShownActionParam,
   type SopValueSource,
 } from './sop-runner.types';
+
+/**
+ * 내부용 값까지 그대로 읽는다. 내부용이면 타입에 `value` 가 없어서 이 함수로만 읽을 수 있다. 실행 인자 · 조건 판정 ·
+ * 값 검사 · 담당자에게 가는 출력 · `tool_call` 과 `handoff` 추적에서만 쓴다. 고객 화면과 LLM 입력에는
+ * {@link cardActionParams} · {@link llmActionParams} · {@link llmCaseValue} 를 쓴다.
+ */
+export function rawValue(entry: SopCaseValue | SopPendingActionParam): unknown {
+  return (entry as { value?: unknown }).value;
+}
+
+/** 이름마다 값과 출처. 실행 인자 · 넘김 결과 · 추적의 인자 모양이고 내부용 값도 그대로 싣는다({@link rawValue}). */
+export function rawValues(
+  entries: Record<string, SopCaseValue | SopPendingActionParam>,
+): Record<string, { value: unknown; source: SopValueSource }> {
+  return Object.fromEntries(
+    Object.entries(entries).map(([name, entry]) => [
+      name,
+      { value: rawValue(entry), source: entry.source },
+    ]),
+  );
+}
 
 /**
  * 보류 action 값 가운데 고객 화면(확인 카드)에 싣는 값. 내부용 값은 싣지 않는다. 목록에서 고른 내부용 값이면
@@ -17,7 +39,7 @@ import {
  */
 export function cardActionParams(
   params: Record<string, SopPendingActionParam>,
-): Record<string, SopPendingActionParam> {
+): Record<string, SopShownActionParam> {
   return shownActionParams(params, (_row, text) => text);
 }
 
@@ -27,15 +49,15 @@ export function cardActionParams(
  */
 export function llmActionParams(
   params: Record<string, SopPendingActionParam>,
-): Record<string, SopPendingActionParam> {
+): Record<string, SopShownActionParam> {
   return shownActionParams(params, (row) => row);
 }
 
 function shownActionParams(
   params: Record<string, SopPendingActionParam>,
   shown: (row: Record<string, unknown>, text: string) => unknown,
-): Record<string, SopPendingActionParam> {
-  const result: Record<string, SopPendingActionParam> = {};
+): Record<string, SopShownActionParam> {
+  const result: Record<string, SopShownActionParam> = {};
   for (const [name, param] of Object.entries(params)) {
     if (param.internal !== true) {
       result[name] = param;
@@ -204,11 +226,21 @@ export function acceptsSource(
   return need.grounding !== 'strict' || STRICT_VALUE_SOURCES.includes(source);
 }
 
-/** 값이 채워졌는가. null 은 찾지 못한 것이다. */
-export function hasValue(value: SopCaseValue | undefined): boolean {
-  return (
-    value !== undefined && value.value !== null && value.value !== undefined
-  );
+declare const FILLED: unique symbol;
+
+/** 채워진 요청 건 값. 표시는 타입에만 있다. */
+type SopFilledValue = SopCaseValue & { readonly [FILLED]: true };
+
+/**
+ * 값이 채워졌는가. null 은 찾지 못한 것이다. 거짓이면 값이 없거나 null 이라서 타입을 `undefined` 로 좁히지 않는다
+ * ({@link SopFilledValue} 로 좁히는 이유다).
+ */
+export function hasValue(
+  entry: SopCaseValue | undefined,
+): entry is SopFilledValue {
+  if (entry === undefined) return false;
+  const value = rawValue(entry);
+  return value !== null && value !== undefined;
 }
 
 /**

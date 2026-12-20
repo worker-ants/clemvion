@@ -2,11 +2,10 @@ import type { SopAgentEndReason } from '@workflow/ai-end-reason';
 import type {
   SopActionRecord,
   SopCase,
-  SopCaseValue,
   SopHandoffResult,
   SopTurnResult,
 } from '../../../modules/sop/runner';
-import { sopToolCallId } from '../../../modules/sop/runner';
+import { rawValues, sopToolCallId } from '../../../modules/sop/runner';
 import type {
   LlmCallRecord,
   TurnDebugEntry,
@@ -206,7 +205,7 @@ function caseOutput(
     actions: item.actions.map((record) =>
       actionOutput(record, nodeExecutionId),
     ),
-    values: valuesOutput(item.values),
+    values: rawValues(item.values),
   };
 }
 
@@ -244,34 +243,18 @@ function actionOutput(
   };
 }
 
-function valuesOutput(
-  values: Record<string, SopCaseValue>,
-): Record<string, { value: unknown; source: string }> {
-  return Object.fromEntries(
-    Object.entries(values).map(([name, entry]) => [
-      name,
-      { value: entry.value, source: entry.source },
-    ]),
-  );
-}
-
 /** 넘김 결과를 출력으로 옮긴다. 넘김 결과의 요청 건은 `cases` 에 있으므로 다시 싣지 않는다. */
 function handoffOutput(handoff: SopHandoffResult): SopHandoffOutput {
   const pending = handoff.pendingAction;
   return {
     reason: handoff.reason,
     caseId: handoff.caseId,
-    values: valuesOutput(handoff.values),
+    values: rawValues(handoff.values),
     pendingAction: pending
       ? {
           tool: pending.toolContractId,
           api: pending.api ?? '',
-          args: Object.fromEntries(
-            Object.entries(pending.params).map(([name, param]) => [
-              name,
-              { value: param.value, source: param.source },
-            ]),
-          ),
+          args: rawValues(pending.params),
           level: pending.level,
           ...(pending.raisedBy ? { raisedBy: pending.raisedBy } : {}),
         }
