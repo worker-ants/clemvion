@@ -1,6 +1,5 @@
 import type { Logger } from '@nestjs/common';
 import { throwInvalidReferences } from '../../common/utils/reference-in-scope';
-import { PROCEDURE_BOOK_NOT_FOUND_MESSAGE } from '../sop/procedure-books/procedure-book-exceptions';
 import { loadExistingProcedureBookIds } from '../sop/procedure-books/procedure-book-lookup';
 import { INTEGRATION_NOT_FOUND_MESSAGE } from './integration-visibility';
 import {
@@ -67,8 +66,7 @@ function factsFor(
 export const INTEGRATION_REF_INVALID_MESSAGE = INTEGRATION_NOT_FOUND_MESSAGE;
 
 /** 절차집 자리의 저장 검사 400 문구. 없는 절차집의 404 본문(`procedureBookNotFound`)과 같은 문구다. */
-export const PROCEDURE_BOOK_REF_INVALID_MESSAGE =
-  PROCEDURE_BOOK_NOT_FOUND_MESSAGE;
+export const PROCEDURE_BOOK_REF_INVALID_MESSAGE = 'Procedure book not found';
 
 /** 검사 한 번에서 모든 참조가 함께 쓰는 사실. */
 interface RefCheckContext {
