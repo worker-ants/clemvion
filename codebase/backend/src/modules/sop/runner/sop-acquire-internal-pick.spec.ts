@@ -617,6 +617,82 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
  * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-LLM` 「응답 작성」,
  * `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
  */
+describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
+  /** 품목코드가 식별자인 클래스를 두고, 취소 절차가 품목코드로 잠금과 대상 키를 만들게 한다. */
+  const byItemCode = (input: Parameters<typeof editProcedure>[0]): void => {
+    (input.ontology as { classes: unknown[] }).classes.push({
+      id: 'OrderItem',
+      identifier: '품목코드',
+      properties: ['품목코드'],
+    });
+    const cancel = (
+      input.procedures as {
+        id: string;
+        needs: Record<string, Record<string, unknown>>;
+        action: Record<string, unknown>;
+      }[]
+    ).find((procedure) => procedure.id === 'cancel')!;
+    editProcedure(input, 'cancel', {
+      needs: {
+        ...cancel.needs,
+        주문번호: { ...cancel.needs['주문번호'], grounding: 'loose' },
+        품목코드: { ...cancel.needs['품목코드'], grounding: 'strict' },
+      },
+      action: { ...cancel.action, idempotencyKey: ['주문번호', '품목코드'] },
+    });
+  };
+
+  it('잠금 키와 대상 키는 내부용 값으로 만들고 카드 · LLM 입력에는 싣지 않는다', async () => {
+    const env = setup(undefined, byItemCode);
+    const result = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+
+    expect(result.outcome).toBe('awaiting_confirm');
+    expect(result.state.locks).toEqual([
+      { classId: 'OrderItem', value: 'ITEM-2', caseId: 'c1' },
+    ]);
+    expect(result.state.cases[0].pendingAction?.targetKey).toEqual([
+      'A100',
+      'ITEM-2',
+    ]);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(result.reply)).not.toContain(CODE_MARK);
+  });
+
+  it('실행기가 not_found 를 주어도 내부용 값은 버리지 않고 「확인하지 못한 값」으로도 싣지 않는다', async () => {
+    const env = setup();
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('not_found', 'ORDER_NOT_FOUND');
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문의 양말 취소해 주세요'),
+    );
+    const [card] = first.reply.cards;
+    const second = await turn(env, checkpoint(first.state), {
+      kind: 'confirmation',
+      caseId: card.caseId,
+      actionId: card.actionId,
+      version: card.version,
+      decision: 'confirm',
+    });
+
+    expect(env.ports.tools.callsTo('orders.cancel')).not.toHaveLength(0);
+    expect(second.state.cases[0].values['품목코드']).toEqual(
+      first.state.cases[0].values['품목코드'],
+    );
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(second.reply)).not.toContain(CODE_MARK);
+  });
+});
+
 describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 행', () => {
   const SOCKS_ROW = { name: '양말', qty: 2 };
 
