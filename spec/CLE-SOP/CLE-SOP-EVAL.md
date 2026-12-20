@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "1d2ec1d0770090ed89a3cc4feebfc87452173ecabe743de9950d6c9ad2053b1d"
-read_as: "task_basis"
-task: "CLE-T-T9ZYMJ"
+content_hash: "8878bbadef4433f3efaeb031550b441335705b625a6b55555b8a77cfe83cd54c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "bb7d210a601c2b036d6e569dee794eeb4df4c743c0afbe13a15bd41bd7e77594"
-etag: "sha256-021f439b6b9d90342021b8cb49b8aea64124fd4e9eb326be4a5713348ac22f3d"
+mirror_sha256: "3f5d4e1d1a4333d937fc464b9507a4c48afaded630e1f88c5f2a3ab435a8c031"
+etag: "sha256-7e6e5736c0bfefc521e9c0bc56faa50318f8701883c2450ed59cc0da0bd42e3c"
 ---
 ## 개요
 
@@ -163,7 +163,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 위반은 턴 끝 저장이 커밋된 뒤 그 묶음을 발행하기 전에 error 등급 서버 로그로 남긴다. 커밋되지 않은 묶음으로는 남기지 않는다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 만 싣는다. 고객 식별값, principal 값, 도구 인자 값은 싣지 않는다. 알림 규칙과 통계 화면이 없는 1단계에서는 이 로그로 위반을 바로 찾는다. 리포트도 같은 판정으로 세 가지 위반 수와 위반 목록(위반 종류와 실행 · 노드 실행 · 이벤트 id, 최대 200건)을 싣는다. 200건을 넘으면 목록이 잘렸다고 표시한다.
 
-판정에 쓸 필드가 행 크기 상한 때문에 지워졌으면 「미판정」으로 따로 남긴다([지운 필드 읽기](CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기), 아직 구현 전). 미판정이 있는 기간은 0건 기준을 채운 것으로 보지 않는다.
+판정에 쓸 필드가 행 크기 상한 때문에 지워졌으면 「미판정」으로 따로 남긴다([지운 필드 읽기](CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기)). 미판정이 있는 기간은 0건 기준을 채운 것으로 보지 않는다.
 
 지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 지표를 통계 화면과 알림 규칙에 올리는 일은 2단계다([범위 밖](CLE-SOP.md#범위-밖)). 그때 [통계](../CLE-OBS/CLE-OBS-STATS.md)와 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)은 이 문서의 정의를 그대로 쓴다.
 

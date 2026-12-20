@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "907f62290184c25ad6d74728859cb1b3313844324cf27c808f151c6acf8bcaa0"
-read_as: "approved_fallback"
-task: "CLE-T-T9ZYMJ"
+content_hash: "e48b595fd6b29fb417e5b7fba45492b418ab2013a11d55d84b9c749886325faa"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "db03ba9588b0e2498b73ed90b669650cf90631b09f438f24b700e68f5d11f2b9"
-etag: "sha256-fb510d272c24ef6dfb8b3b57a8fb44be236f5db92b98ad442b21e5023d7b68ca"
+mirror_sha256: "88ae3e9c7cde74f65f2db31a13479afeb40b6fd27426f9c3603880026f47fd4e"
+etag: "sha256-358b7ca628873aba28942eacd1a635b12354d1f2b4d26900bda97675815ca3a9"
 ---
 ## 개요
 
@@ -60,7 +60,7 @@ etag: "sha256-fb510d272c24ef6dfb8b3b57a8fb44be236f5db92b98ad442b21e5023d7b68ca"
 
 ## 지운 필드 읽기
 
-위반 로그와 [지표 리포트](CLE-SOP-EVAL.md#제품-지표)는 상한을 건 저장 값을 읽는다. 둘은 크기 상한 때문에 지운 최상위 필드를 값이 없는 필드로 읽지 않고 아래 규칙으로 읽는다. 이 절은 아직 구현하지 않았다. 지금 코드는 `truncated[]` 를 보지 않고 지운 필드를 없는 값으로 읽는다.
+위반 로그와 [지표 리포트](CLE-SOP-EVAL.md#제품-지표)는 상한을 건 저장 값을 읽는다. 둘은 크기 상한 때문에 지운 최상위 필드를 값이 없는 필드로 읽지 않고 아래 규칙으로 읽는다.
 
 - 지운 필드는 `truncated[]` 에 최상위 필드 이름이 있고 `data` 에 그 키가 없는 필드다. `truncated[]` 에 이름이 없는 빈 필드는 처음부터 값이 없던 것으로 읽는다.
 - 문자열이나 배열의 뒷부분만 잘린 필드는 지운 필드가 아니다. 남은 값으로 읽는다.
@@ -116,7 +116,8 @@ etag: "sha256-fb510d272c24ef6dfb8b3b57a8fb44be236f5db92b98ad442b21e5023d7b68ca"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(자격 증명 가림, 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한과 `truncated`)
+- `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(자격 증명 가림, 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한과 `truncated`) · `isSopTraceFieldDropped`(지운 필드 판정)
+- `codebase/backend/src/modules/sop/metrics/` 위반과 미판정 판정 · 로그 · 지표에서 뺀 수. 파일별 역할은 [제품 지표의 구현 위치](CLE-SOP-EVAL.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` `SOP_TRACE_STRING_LIMIT` · `SOP_TRACE_ARRAY_LIMIT` · `SOP_TRACE_DATA_BYTE_LIMIT`
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` 범위 컬럼을 실행 컨텍스트에서 채운다
 - `codebase/backend/migrations/V161__sop_trace_event.sql` FK 와 인덱스
