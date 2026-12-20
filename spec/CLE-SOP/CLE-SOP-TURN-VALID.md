@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
 content_hash: "2599978d440429d0b4ed97ffbff0870c6b653fb8b2f96501b53f274a33cc3bfe"
 read_as: "approved_fallback"
-task: "CLE-T-X2K23B"
+task: "CLE-T-4SFKDB"
 source_paths: []
-mirror_sha256: "c71628df493b7656f9a602c931d87f8aa0396ba8046bf703b566069a4d83b82c"
-etag: "sha256-7dae72aef697ddb8c2ee0edb31d9ec6d09be30ec998f1b8eeaa9b855ce837be8"
+mirror_sha256: "b176c6d361a433128d23ca5d11c07a978019127bc0d4a3994e2373b2a32fee67"
+etag: "sha256-bca5328f5e5e05e91f344400708b9f2dfe7e6576381ef5371bcf5b0b504a9eec"
 ---
 ## 개요
 

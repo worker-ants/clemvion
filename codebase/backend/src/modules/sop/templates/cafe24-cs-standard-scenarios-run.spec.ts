@@ -8,6 +8,7 @@ import {
 import { loadSopTemplateWorld } from '../eval/sop-template-world';
 import type {
   SopClassifyRequest,
+  SopClassifyResult,
   SopExtractResult,
   SopLlmPort,
   SopTraceEvent,
@@ -29,13 +30,15 @@ import type {
 interface Reading {
   /** 무엇을 원하는가(개념 id). 앞 질문에 답하는 말처럼 새 요청이 아니면 적지 않는다 */
   concept?: string;
+  /** 같은 말에서 함께 읽은 다른 요청 */
+  others?: SopClassifyResult['others'];
   /** 어떻게 처리해 달라는가(절차 id) */
   procedure?: string;
   /** 사유 코드 */
   reason?: string;
   /** 수거 신청 여부 코드 */
   pickup?: 'T' | 'F';
-  /** 목록에서 고른 상품 이름 */
+  /** 말로 가리킨 상품의 이름. 「셔츠」처럼 일부만 말했어도 그 주문에 하나뿐이면 적는다 */
   item?: string;
   /** 말에 글자 그대로 있는 값 */
   stated?: Record<string, string>;
@@ -99,6 +102,7 @@ const READINGS: Record<string, Reading> = {
       concept: 'inq.defect',
       procedure: 'model.exchange.create',
       reason: 'K',
+      item: '린넨 셔츠',
       stated: { 주문번호: '20261201-0000021' },
     },
   '린넨 셔츠요. 제가 직접 택배로 보낼게요': {
@@ -193,8 +197,11 @@ function modelReading(read: (utterance: string) => Reading): SopLlmPort {
     classify: async (...args) => {
       const response = await base.classify(...args);
       const [request] = args;
-      const primary = classifyAs(read(request.utterance), request);
-      return { ...response, result: { primary, others: [] } };
+      const reading = read(request.utterance);
+      const primary = classifyAs(reading, request);
+      const others =
+        request.purpose === 'concept' ? (reading.others ?? []) : [];
+      return { ...response, result: { primary, others } };
     },
     extract: async (...args) => {
       const response = await base.extract(...args);
@@ -299,4 +306,100 @@ describe('대본의 기대로 볼 수 없는 것을 추적으로 확인한다', 
       ]);
     },
   );
+});
+
+/**
+ * 불량품 교환 요청은 요청 건 하나다(NERV `CLE-SOP-TURN-CASE` 「한 메시지의 여러 요청 (1단계)」). 실제 모델이 불량 문의와
+ * 반품 · 교환 요청 둘로 나눈 일이 있어서(Task `CLE-T-4SFKDB`), 그렇게 나누는 모델을 대본의 `caseCount` 가 잡는지 본다.
+ */
+describe('불량품 교환 요청은 요청 건 하나로 처리한다', () => {
+  const scenario = scenarioOf('tpl-exchange-defect');
+  const [request, answer] = scenario.turns.map((turn) => turn.user);
+
+  /** 대본의 말 하나만 다르게 읽는다 */
+  const readingAs =
+    (said: string | undefined, changed: Reading) =>
+    (utterance: string): Reading => ({
+      ...readAsWritten(utterance),
+      ...(utterance === said ? changed : {}),
+    });
+
+  const caseCountFailures = (
+    result: Awaited<ReturnType<typeof play>>['result'],
+  ) =>
+    result.failures
+      .filter((failure) => failure.path === 'caseCount')
+      .map(({ turn, actual }) => ({ turn, actual }));
+
+  const writesOf = (events: readonly SopTraceEvent[]) =>
+    events
+      .filter(
+        (event) => event.type === 'tool_call' && event.data.effect !== 'read',
+      )
+      .map((event) => event.data.contractId);
+
+  it('첫 말을 둘로 나누면 첫 턴에서 실패한다. 남은 요청 건은 지워져 교환을 다시 진행하지 않는다', async () => {
+    const { result, events } = await play(
+      scenario,
+      readingAs(request, {
+        others: [{ id: 'inq.return', dependsOn: 'inq.defect' }],
+      }),
+    );
+
+    expect(caseCountFailures(result)).toEqual([
+      { turn: 0, actual: ['inq.defect', 'inq.return'] },
+    ]);
+    expect(
+      events.filter((event) => event.data.dropped === 'stated'),
+    ).toHaveLength(1);
+    expect(writesOf(events)).toEqual(['orders.createExchange']);
+  });
+
+  it('되묻는 질문의 답을 새 요청으로 읽으면 교환이 끝난 뒤 남은 요청 건으로 실패한다', async () => {
+    const { result } = await play(
+      scenario,
+      readingAs(answer, { concept: 'inq.return' }),
+    );
+
+    expect(caseCountFailures(result)).toEqual([
+      { turn: 2, actual: ['inq.defect', 'inq.return'] },
+    ]);
+  });
+
+  it('두 개념의 설명은 불량품의 반품 · 교환 요청을 불량 · 오배송 하나에 둔다', () => {
+    const conceptOf = (id: string) =>
+      world.book.concepts.find((concept) => concept.id === id)!;
+    const defect = conceptOf('inq.defect');
+
+    expect(defect.description).toMatch(/반품하거나 교환/);
+    expect(conceptOf('inq.return').description).toContain(defect.label);
+  });
+
+  it('요청이 둘인 말은 요청 건 둘로 남는다', async () => {
+    const said =
+      '주문번호 20261201-0000011 반품하고 싶어요. 20261201-0000013 은 어디까지 왔나요';
+    const { result } = await play(
+      {
+        id: 'two-requests',
+        principal: 'kim',
+        turns: [
+          {
+            user: said,
+            expect: {
+              cases: [{ concept: 'inq.return' }, { concept: 'inq.delivery' }],
+              caseCount: 2,
+            },
+          },
+        ],
+      } as SopGoldenScenario,
+      () => ({
+        concept: 'inq.return',
+        others: [{ id: 'inq.delivery', dependsOn: null }],
+        procedure: 'model.return.create',
+        stated: { 주문번호: '20261201-0000011' },
+      }),
+    );
+
+    expect(result.failures).toEqual([]);
+  });
 });

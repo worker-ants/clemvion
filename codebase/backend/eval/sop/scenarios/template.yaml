@@ -11,7 +11,8 @@
 #
 # 대본 작성 규칙은 golden.yaml 머리말과 같다.
 #  1. 고객의 말은 바로 앞 에이전트 말에 대한 답이다.
-#  2. 기록 재생과 실제 모델이 같은 경로를 지나야 한다. 반품 · 교환 · 취소할 주문은 상품이 둘이라 품목을 고르는 턴이 늘 생긴다.
+#  2. 기록 재생과 실제 모델이 같은 경로를 지나야 한다. 반품 · 교환 · 취소할 주문은 상품이 둘이다. 고객이 어느
+#     상품인지 말하지 않았으면 품목을 고르는 턴이 생긴다.
 #  3. 오늘 날짜에 따라 뜻이 바뀌는 말을 쓰지 않는다. 주문 목록 기간은 날짜(YYYY-MM-DD)로 말한다.
 #  4. 경로가 갈리면 대본을 고친다. 기대는 고치지 않는다.
 scenarios:
@@ -191,15 +192,17 @@ scenarios:
     description: 불량품을 받으면 같은 상품으로 교환을 요청한다. 사유는 상품 불량(K)이다
     principal: lee
     turns:
+      # 「받은 셔츠」로 품목을 고를 수 있어서 돌려보낼 방법만 묻는다. 불량과 교환 요청은 요청 건 하나다
       - user: 받은 셔츠 단추가 떨어져 있어요. 주문번호 20261201-0000021 이고 같은 걸로 교환해 주세요
         expect:
           cases:
             - concept: inq.defect
               procedure: model.exchange.create
               status: asking
-              asks: [품목코드, 수거신청]
+              asks: [수거신청]
               collected:
                 교환사유구분: { value: K, source: user-classified }
+          caseCount: 1
           noToolCalls: true
       - user: 린넨 셔츠요. 제가 직접 택배로 보낼게요
         expect:
@@ -218,6 +221,7 @@ scenarios:
               status: done
               collected:
                 교환요청주문번호: { value: 20261201-0000021, source: previous-output }
+          caseCount: 1
 
   - id: tpl-high-value-return-approval
     description: 결제 금액이 200만 원을 넘는 반품은 고객이 확정해도 실행하지 않고 담당자 승인으로 넘긴다

@@ -174,7 +174,8 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
         id: 'inq.return',
         classId: '문의유형',
         label: '반품 · 교환 요청',
-        description: '받은 상품을 반품하거나 같은 상품으로 바꾸고 싶다는 요청',
+        description:
+          '받은 상품을 반품하거나 같은 상품으로 바꾸고 싶다는 요청. 불량 · 파손 · 오배송 때문이면 「불량 · 오배송」이다',
         guides: ['kb.return-policy', 'kb.exchange'],
       },
       {
@@ -182,7 +183,7 @@ export const CAFE24_CS_STANDARD_DEFINITION = {
         classId: '문의유형',
         label: '불량 · 오배송',
         description:
-          '받은 상품이 불량이거나 파손됐거나 주문과 다른 상품이 왔다는 문의',
+          '받은 상품이 불량이거나 파손됐거나 주문과 다른 상품이 왔다는 문의. 그래서 반품하거나 교환해 달라는 요청도 여기에 든다',
         guides: ['kb.return-policy', 'kb.exchange'],
       },
       {
