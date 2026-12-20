@@ -14,7 +14,11 @@ import {
 } from '../book';
 import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
 import { toJsonValue } from './sop-runner-state';
-import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
+import {
+  SopHandoffSignal,
+  type SopRuntimeToolResult,
+  type SopTurnRuntime,
+} from './sop-turn-runtime';
 import type {
   SopAskingNeed,
   SopCase,
@@ -53,6 +57,26 @@ export interface SopAcquireOptions {
   allowAsk: boolean;
   /** 되묻기 직전에 판정할 절차의 조건. 거짓이면 묻지 않는다. 없으면 판정하지 않는다. */
   condition?: CompiledProcedure['condition'];
+}
+
+/**
+ * 값 획득 한 번(`acquireNeeds` 호출 하나)의 설정과, 그 안에서 성공한 조회와 목록 고르기 판단. 고객이 아직 고르지 않은
+ * 목록 값은 비어 있어서 다음 바퀴에 같은 조회와 판단을 다시 하게 되고, 여러 값이 한 조회의 다른 경로를 읽기도 한다.
+ * 입력이 같으면 앞의 결과를 쓴다.
+ *
+ * 값 획득이 끝나면 버린다. 같은 턴에 다시 획득할 때는 그 사이 쓰기 action 이 실행돼 목록이 바뀌었을 수 있다.
+ */
+interface AcquireRun extends SopAcquireOptions {
+  reads: {
+    contractId: string;
+    args: Record<string, unknown>;
+    result: SopRuntimeToolResult;
+  }[];
+  picks: {
+    contractId: string | undefined;
+    rows: unknown[];
+    index: number | null;
+  }[];
 }
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
@@ -95,8 +119,9 @@ export async function acquireNeeds(
   const names = (options.only ?? Object.keys(needs)).filter(
     (name) => needs[name] !== undefined,
   );
+  const run: AcquireRun = { ...options, reads: [], picks: [] };
   const offeredBy = new Map<string, unknown[]>();
-  const listPicked = await pickFromOfferedList(rt, item, needs, options);
+  const listPicked = await pickFromOfferedList(rt, item, needs, run);
   let progress = listPicked;
   let firstPass = true;
   while (progress || firstPass) {
@@ -107,7 +132,7 @@ export async function acquireNeeds(
       if (isNeedFilled(item, name, need)) continue;
       for (const step of need.acquire) {
         if (step === 'ask') break;
-        const outcome = await runStep(rt, item, name, need, step, options);
+        const outcome = await runStep(rt, item, name, need, step, run);
         if (outcome === null) continue;
         if ('offered' in outcome) {
           offeredBy.set(name, outcome.offered);
@@ -248,10 +273,9 @@ async function pickFromOfferedList(
   rt: SopTurnRuntime,
   item: SopCase,
   needs: Record<string, ProcedureBookNeed>,
-  options: SopAcquireOptions,
+  run: AcquireRun,
 ): Promise<boolean> {
-  const utterance = options.utterance;
-  if (!item.asking || utterance === null) return false;
+  if (!item.asking || run.utterance === null) return false;
   let picked = false;
   for (const { need: name, offered } of item.asking.needs) {
     const need = needs[name];
@@ -261,15 +285,17 @@ async function pickFromOfferedList(
         typeof candidate !== 'string' && candidate.select === true,
     );
     if (!step) continue;
-    const index = await listPick(
+    const index = await listPick(rt, item, rt.tool(step.api), offered, run);
+    if (index === null) continue;
+    const value = await pickFromShownRow(
       rt,
       item,
-      rt.tool(step.api),
+      name,
+      step,
       offered,
-      utterance,
+      index,
+      run,
     );
-    if (index === null) continue;
-    const value = await pickFromShownRow(rt, item, name, step, offered, index);
     if (value === undefined) continue;
     if (accept(rt, item, name, need, 'api', apiValue(value))) picked = true;
   }
@@ -289,12 +315,13 @@ async function pickFromShownRow(
   step: ReadStep,
   offered: unknown[],
   index: number,
+  run: AcquireRun,
 ): Promise<PickedValue | undefined> {
   const tool = rt.tool(step.api);
   if (!tool || !isInternalField(tool.rows, step.pick ?? '')) {
     return pickRowValue(tool, offered[index], step.pick);
   }
-  const called = await callReadStep(rt, item, name, step);
+  const called = await callReadStep(rt, item, name, step, run);
   if (called === null) return undefined;
   const row = Array.isArray(called.read)
     ? matchShownRow(called.tool, called.read, offered[index], index)
@@ -330,11 +357,10 @@ async function runStep(
   name: string,
   need: ProcedureBookNeed,
   step: ProcedureBookAcquireStep,
-  options: SopAcquireOptions,
+  run: AcquireRun,
 ): Promise<StepOutcome> {
   const turn = rt.caseTurn(item.id);
-  if (typeof step !== 'string')
-    return apiStep(rt, item, name, need, step, options);
+  if (typeof step !== 'string') return apiStep(rt, item, name, need, step, run);
   switch (step) {
     case 'previous-output': {
       const current = item.values[name];
@@ -344,12 +370,12 @@ async function runStep(
       return acceptOutcome(rt, item, name, need, step, { ...current });
     }
     case 'extract': {
-      if (options.utterance === null || turn.noRelearn.has(name)) return null;
-      return extractStep(rt, item, name, need, options.utterance);
+      if (run.utterance === null || turn.noRelearn.has(name)) return null;
+      return extractStep(rt, item, name, need, run.utterance);
     }
     case 'classify': {
-      if (options.utterance === null || turn.noRelearn.has(name)) return null;
-      return classifyStep(rt, item, name, need, options.utterance);
+      if (run.utterance === null || turn.noRelearn.has(name)) return null;
+      return classifyStep(rt, item, name, need, run.utterance);
     }
     case 'compose':
       return composeStep(rt, item, name, need);
@@ -530,9 +556,9 @@ async function apiStep(
   name: string,
   need: ProcedureBookNeed,
   step: ReadStep,
-  options: SopAcquireOptions,
+  run: AcquireRun,
 ): Promise<StepOutcome> {
-  const called = await callReadStep(rt, item, name, step);
+  const called = await callReadStep(rt, item, name, step, run);
   if (called === null) return null;
   const { tool, read } = called;
   if (step.select) {
@@ -542,10 +568,7 @@ async function apiStep(
     }
     // 고객 화면 · LLM 후보에는 내부용 필드를 뺀 행만 싣는다. 고른 행의 값은 원본 행에서 읽는다.
     const offered = read.map((row) => visibleRow(tool, row));
-    const index =
-      options.utterance === null
-        ? null
-        : await listPick(rt, item, tool, offered, options.utterance);
+    const index = await listPick(rt, item, tool, offered, run);
     const value =
       index === null
         ? undefined
@@ -584,6 +607,7 @@ async function callReadStep(
   item: SopCase,
   name: string,
   step: ReadStep,
+  run: AcquireRun,
 ): Promise<{ tool: ProcedureBookTool; read: unknown } | null> {
   const tool = rt.tool(step.api);
   if (!tool || tool.type !== 'read' || tool.returns === 'guides') {
@@ -595,11 +619,7 @@ async function callReadStep(
     traceAcquire(rt, item, name, 'api', false, args.reason);
     return null;
   }
-  const result = await rt.callTool({
-    caseId: item.id,
-    contractId: tool.id,
-    args: args.args,
-  });
+  const result = await readOnce(rt, item, tool.id, args.args, run);
   if (!result.ok) {
     if (
       result.errorClass === 'not_found' ||
@@ -621,21 +641,59 @@ async function callReadStep(
 }
 
 /**
- * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했으면 null 이다. 후보는 고객에게 보이는 행이고 값 이름이 있는
- * 필드는 이름으로 바꿔 보인다.
- * 초점을 넘기지 않는다(요청에 맞아 보이는 항목을 추측하지 않게 한다).
+ * 읽기 계약을 부른다. 이 값 획득에서 같은 계약을 같은 인자 값으로 불러 성공했으면 그 결과를 돌려준다. 인자의 출처는
+ * 비교하지 않는다. 조회가 성공하면 고객이 준 입력의 출처가 `user` 에서 `api` 로 올라가서 값이 같아도 달라진다.
+ *
+ * 실패한 결과는 다시 쓰지 않는다. 실패하면 입력 값을 버리는데 그 값이 기본값으로 곧바로 다시 채워지면 바퀴가 이어진다.
+ * 이때 실제 호출이 없으면 중단 신호를 받을 틈 없이 돈다.
+ */
+async function readOnce(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  contractId: string,
+  args: Extract<SopArgsResult, { ok: true }>['args'],
+  run: AcquireRun,
+): Promise<SopRuntimeToolResult> {
+  const values = Object.fromEntries(
+    Object.entries(args).map(([field, { value }]) => [field, value]),
+  );
+  const done = run.reads.find(
+    (read) =>
+      read.contractId === contractId && isDeepStrictEqual(read.args, values),
+  );
+  if (done) return done.result;
+  const result = await rt.callTool({ caseId: item.id, contractId, args });
+  if (result.ok) run.reads.push({ contractId, args: values, result });
+  return result;
+}
+
+/**
+ * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했거나 고객 메시지가 없으면 null 이다. 이 값 획득에서 같은
+ * 목록을 이미 판단했으면 그 결과를 쓴다. 고객 메시지와 대화 기록은 값 획득 한 번 안에서 바뀌지 않으므로 목록만
+ * 비교한다. 지난 턴에 보여 준 목록은 저장소가 키 순서를 바꿨을 수 있어 키 순서는 보지 않는다.
+ *
+ * 후보는 고객에게 보이는 행이고 값 이름이 있는 필드는 이름으로 바꿔 보인다. 초점을 넘기지 않는다(요청에 맞아 보이는
+ * 항목을 추측하지 않게 한다).
  */
 async function listPick(
   rt: SopTurnRuntime,
   item: SopCase,
   tool: ProcedureBookTool | undefined,
   offered: unknown[],
-  utterance: string,
+  run: AcquireRun,
 ): Promise<number | null> {
+  if (run.utterance === null) return null;
+  // `map` 은 원본 배열의 생성자를 따라간다. jest 에서는 `structuredClone` 이 만든 배열의 생성자가 달라 비교가 어긋난다.
+  const rows = Array.from(offered, (row) => toJsonValue(row));
+  const done = run.picks.find(
+    (pick) =>
+      pick.contractId === tool?.id && isDeepStrictEqual(pick.rows, rows),
+  );
+  if (done) return done.index;
   const result = await rt.classify(
     {
       purpose: 'list_pick',
-      utterance,
+      utterance: run.utterance,
       history: rt.history,
       candidates: offered.map((row, index) => ({
         id: String(index),
@@ -645,12 +703,16 @@ async function listPick(
     },
     item.id,
   );
-  if (result.primary === null) return null;
-  const index = Number(result.primary);
-  if (!Number.isInteger(index) || index < 0 || index >= offered.length) {
-    return null;
-  }
+  const index = pickedIndex(result.primary, offered.length);
+  run.picks.push({ contractId: tool?.id, rows, index });
   return index;
+}
+
+/** 고른 후보 ID 를 행의 자리로 바꾼다. 없거나 목록 밖이면 null 이다. */
+function pickedIndex(primary: string | null, length: number): number | null {
+  if (primary === null) return null;
+  const index = Number(primary);
+  return Number.isInteger(index) && index >= 0 && index < length ? index : null;
 }
 
 /**
