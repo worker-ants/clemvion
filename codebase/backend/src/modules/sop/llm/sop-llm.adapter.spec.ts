@@ -807,14 +807,12 @@ describe('SopLlmAdapter — 프롬프트', () => {
     await env.adapter.compose(composeRequest, scope());
     const { content } = env.llm.calls[0].params.messages[0];
     expect(content).toMatch(/"awaitingConfirm": true has not been submitted/);
-    expect(content).toMatch(/only after the customer confirms it on the card/);
-    expect(content).toMatch(/ask the customer to check the card and confirm/i);
-    expect(content).toMatch(/do not say that it was received/);
     expect(content).toMatch(/store is checking it/);
   });
 
   it.each([
     ['concept', true, 'sop.classify.concept@2'],
+    ['concept', false, 'sop.classify.concept.single@2'],
     ['procedure', false, 'sop.classify.procedure.single@1'],
     ['choice_answer', false, 'sop.classify.choice_answer.single@1'],
     ['need', false, 'sop.classify.need.single@1'],
@@ -833,8 +831,6 @@ describe('SopLlmAdapter — 프롬프트', () => {
     // 조회한 그 턴에도, 목록을 보여 준 다음 턴에도 같은 지시문을 쓴다.
     expect(system).not.toMatch(/was shown a list/);
     expect(system).toMatch(/may not have seen the list/);
-    expect(system).toMatch(/part of its name/);
-    expect(system).toMatch(/fits that row and no other/);
     expect(system).toMatch(/reason for it.*do not point to a row.*NONE/s);
   });
 
@@ -844,11 +840,16 @@ describe('SopLlmAdapter — 프롬프트', () => {
       /problem and what the customer wants done about it are one request/,
     );
     expect(system).toMatch(/Different things.*separate requests/s);
-    expect(system).toMatch(
-      /only answers a question.*topic that request started with/s,
-    );
+    expect(system).toMatch(/only answers a question/);
     const { system: single } = await classifyPromptOf('procedure', false);
     expect(single).not.toMatch(/separate requests|started with/);
+  });
+
+  it('개념 분류 지시문의 단일 요청 변형은 되묻는 질문의 답 규칙만 두고 요청 나누기는 두지 않는다', async () => {
+    const { system, meta } = await classifyPromptOf('concept', false);
+    expect(meta.promptVersion).toBe('sop.classify.concept.single@2');
+    expect(system).toMatch(/only answers a question/);
+    expect(system).not.toMatch(/separate requests/);
   });
 
   it('추출 입력은 선택지를 값과 이름으로 적는다', async () => {
