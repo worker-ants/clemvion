@@ -28,31 +28,29 @@ describe('buildConfigEcho', () => {
 });
 
 describe('buildResult 의 내부용 값', () => {
+  // 내부용 값의 타입에는 `value` 가 없다. 상태에 저장된 모양대로 적으려고 타입을 붙이지 않은 변수로 둔다.
+  const storedCode = {
+    value: 'ITEM-2',
+    source: 'api' as const,
+    internal: true as const,
+    pickedRow: { name: '양말', qty: 2 },
+  };
+  const storedCodeParam = {
+    ...storedCode,
+    label: 'itemCode',
+    aiGenerated: false,
+    needsReview: false,
+  };
   const values: SopCase['values'] = {
     주문번호: { value: 'A100', source: 'user' },
-    품목코드: {
-      value: 'ITEM-2',
-      source: 'api',
-      internal: true,
-      pickedRow: { name: '양말', qty: 2 },
-    },
+    품목코드: storedCode,
   };
   const pendingAction: SopPendingAction = {
     id: 'a1',
     procedureId: 'cancel',
     toolContractId: 'orders.cancel',
     effect: 'update',
-    params: {
-      itemCode: {
-        value: 'ITEM-2',
-        source: 'api',
-        label: 'itemCode',
-        aiGenerated: false,
-        needsReview: false,
-        internal: true,
-        pickedRow: { name: '양말', qty: 2 },
-      },
-    },
+    params: { itemCode: storedCodeParam },
     level: 'approve',
     raisedBy: null,
     version: 1,
