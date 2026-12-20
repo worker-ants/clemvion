@@ -47,6 +47,9 @@ import { logSopTraceViolations } from '../src/modules/sop/metrics/sop-violation-
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 
+/** 위반도 미판정도 없는 판정 결과 */
+const NO_VIOLATION = { violations: [], undecided: [] };
+
 interface TraceRow {
   id: string;
   type: string;
@@ -174,9 +177,9 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
     );
 
     const events = asEvents(rows);
-    expect(findSopStage1Violations(events)).toEqual([]);
+    expect(findSopStage1Violations(events)).toEqual(NO_VIOLATION);
     // 저장 자리의 위반 로그도 같은 판정이라 남기지 않는다.
-    const logger = { error: jest.fn() };
+    const logger = { error: jest.fn(), warn: jest.fn() };
     expect(
       logSopTraceViolations(
         'exec',
@@ -185,6 +188,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
       ),
     ).toBe(0);
     expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
   }, 60_000);
 
   it('저장된 turn_start 의 identity 가 검증 실패이거나 다른 회원이면 여전히 unverified_principal 이다', async () => {
@@ -206,9 +210,10 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
             : r,
         ),
       );
-      expect(findSopStage1Violations(events)).toEqual([
-        { kind: 'unverified_principal', eventId: start.id },
-      ]);
+      expect(findSopStage1Violations(events)).toEqual({
+        violations: [{ kind: 'unverified_principal', eventId: start.id }],
+        undecided: [],
+      });
     }
   }, 60_000);
 
@@ -228,7 +233,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
     const start = turnStartOf(rows);
     expect(start.data.identity).toEqual(inputIdentity);
     expect(start.data.principal).toBeNull();
-    expect(findSopStage1Violations(asEvents(rows))).toEqual([]);
+    expect(findSopStage1Violations(asEvents(rows))).toEqual(NO_VIOLATION);
   }, 60_000);
 
   // 서명 검증을 거치지 않은 시작은 SOP 노드에 principal 을 만들지 않는다(SOP 1단계 완료 기준 3).
@@ -277,7 +282,7 @@ describe('SOP 턴 추적의 identity (e2e)', () => {
       const start = turnStartOf(rows);
       expect(start.data.identity).toEqual(inputIdentity);
       expect(start.data.principal).toBeNull();
-      expect(findSopStage1Violations(asEvents(rows))).toEqual([]);
+      expect(findSopStage1Violations(asEvents(rows))).toEqual(NO_VIOLATION);
     },
     60_000,
   );

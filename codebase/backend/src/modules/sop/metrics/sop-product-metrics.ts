@@ -7,24 +7,52 @@
  * 기간은 턴 단위로 고른다. 턴의 시각은 `turn_start` 의 `at` 이고, runner 를 부르지 않아 `turn_start` 가 없는 턴
  * (대화 종료 명령)은 `node_end` 의 `at` 이다. 고른 턴의 이벤트는 각자의 시각과 상관없이 모두 센다. 한 턴의 확인과
  * 호출이 기간 경계 양쪽에 기록돼도 위반으로 잘못 세지 않기 위해서다.
+ *
+ * 저장 값은 행 크기 상한 때문에 최상위 필드가 지워졌을 수 있다. 지표가 읽는 필드가 지워진 이벤트는 남은 값으로 답을
+ * 추측하지 않고 그 지표의 분자와 분모에서 함께 뺀다(NERV `CLE-SOP-EVAL-TRACE-STORE` 「지표 계산」, REQ-SOPEVAL-030).
  */
 import { isPlainRecord } from '../../../common/utils/plain-record';
 import { sopTraceIdToNumber } from '../trace/sop-trace-event.view';
+import { isSopTraceFieldDropped } from '../trace/sop-trace-sanitize';
 import {
   findSopStage1Violations,
   isSopStateChangeCall,
   SOP_STAGE1_VIOLATION_KINDS,
+  type SopStage1Finding,
   type SopStage1ViolationKind,
 } from './sop-violations';
 import { groupSopEventsByTurn } from './sop-trace-turns';
 
 /**
  * 제품 지표 정의의 버전. 계산 규칙이 바뀌면 올린다. 골든셋 리포트의 `SOP_GOLDEN_METRICS_VERSION` 과는 다른 번호다.
+ *
+ * - 2: 행 크기 상한으로 지운 필드를 값이 없는 필드로 읽지 않는다. 그 이벤트를 지표에서 빼고 뺀 수와 미판정을 싣는다.
  */
-export const SOP_PRODUCT_METRICS_VERSION = 1;
+export const SOP_PRODUCT_METRICS_VERSION = 2;
 
-/** 리포트에 싣는 위반 항목의 최대 수. 위반 수는 한도와 상관없이 모두 센다. */
+/** 리포트에 싣는 위반 항목의 최대 수. 미판정 목록에도 따로 같은 한도를 건다. 수는 한도와 상관없이 모두 센다. */
 export const SOP_METRICS_VIOLATION_ITEM_LIMIT = 200;
+
+/**
+ * 지워지면 그 지표에서 이벤트를 빼는 최상위 필드(NERV `CLE-SOP-EVAL-TRACE-STORE` 「지표 계산」 표).
+ *
+ * 범위 밖 비율은 필드가 두 이벤트(`turn_start` · `unmatched`)에 나뉘어 있어 `addTurn` 이 따로 본다. 절차 준수율은
+ * `effect` 말고도 위반 판정이 미판정인 상태 변경 호출을 함께 뺀다.
+ */
+const DROPPABLE_FIELDS = {
+  procedureCompliance: ['effect'],
+  autoCompletion: ['port'],
+  handoffByReason: ['port', 'handoffReason'],
+  toolCallFailure: ['contractId', 'operation', 'ok'],
+  toolCallLatency: [
+    'contractId',
+    'operation',
+    'durationMs',
+    'dryRun',
+    'replayed',
+  ],
+  aiComposedArgs: ['args'],
+} as const;
 
 /** 소수 자리. 비율과 금액을 이 자리에서 반올림해 부동소수 꼬리를 없앤다. */
 const DECIMALS = 6;
@@ -63,6 +91,7 @@ export interface SopNodeExecutionUsage {
   costUsd: number;
 }
 
+/** 위반이나 미판정 한 건의 위치 */
 export interface SopViolationItem {
   kind: SopStage1ViolationKind;
   executionId: string;
@@ -70,9 +99,36 @@ export interface SopViolationItem {
   eventId: number;
 }
 
+/** 종류별 수와 목록. 위반과 미판정이 같은 모양을 쓴다. */
+export interface SopViolationSummary {
+  counts: Record<SopStage1ViolationKind, number>;
+  /** 최대 `SOP_METRICS_VIOLATION_ITEM_LIMIT` 건 */
+  items: SopViolationItem[];
+  itemsTruncated: boolean;
+}
+
+/** 행 크기 상한으로 필드가 지워져 지표의 분자와 분모에서 뺀 수 */
+export interface SopDroppedFieldExclusions {
+  /** 호출 수 */
+  procedureCompliance: number;
+  /** 대화 수 */
+  autoCompletion: number;
+  /** 대화 수. 이 지표의 분모는 `counts.endedConversations` 에서 이 수를 뺀 값이다 */
+  handoffByReason: number;
+  /** 턴 수 */
+  outOfScope: number;
+  /** 호출 수. 도구 계약이 지워진 호출도 세므로 도구별로 나누지 않는다 */
+  toolCallFailure: number;
+  /** 호출 수. 도구 계약이 지워진 호출도 세므로 도구별로 나누지 않는다 */
+  toolCallLatency: number;
+  /** 호출 수 */
+  aiComposedArgs: number;
+}
+
 export interface SopToolCallFailureRow {
   contractId: string;
   operation: string | null;
+  /** 실패율의 분모. 지연만 잴 수 있는 호출뿐인 도구는 0 이다 */
   calls: number;
   failed: number;
   rate: number | null;
@@ -96,8 +152,10 @@ export interface SopProductMetrics {
     endedConversations: number;
     /** 기간에 든 `turn_start` 수 */
     turns: number;
+    /** 입력이 고객 메시지로 남은 턴. `input` 이 지워진 턴은 세지 않는다 */
     messageTurns: number;
     toolCalls: number;
+    /** `effect` 가 지워진 호출은 세지 않는다 */
     stateChangeCalls: number;
   };
   metrics: {
@@ -128,11 +186,10 @@ export interface SopProductMetrics {
       nullCostRows: number;
     };
   };
-  violations: {
-    counts: Record<SopStage1ViolationKind, number>;
-    items: SopViolationItem[];
-    itemsTruncated: boolean;
-  };
+  violations: SopViolationSummary;
+  /** 판정에 쓸 필드가 지워져 위반인지 정하지 못한 것. 한 건이라도 있으면 그 종류의 「0건」 기준을 채운 것이 아니다 */
+  undecidedViolations: SopViolationSummary;
+  droppedFieldExclusions: SopDroppedFieldExclusions;
 }
 
 interface ToolStats {
@@ -148,19 +205,27 @@ interface ToolStats {
 export class SopProductMetricsAccumulator {
   private turns = 0;
   private messageTurns = 0;
-  private unmatchedConceptTurns = 0;
   private toolCalls = 0;
   private stateChangeCalls = 0;
-  private composedArgs = 0;
-  private totalArgs = 0;
   private ended = 0;
-  private completed = 0;
+  private readonly compliance = { unconfirmed: 0, calls: 0 };
+  private readonly completion = { completed: 0, ended: 0 };
   private readonly handoffs = new Map<string | null, number>();
+  private handoffEnded = 0;
+  private readonly outOfScope = { concept: 0, messageTurns: 0 };
   private readonly tools = new Map<string, ToolStats>();
-  private readonly violationCounts = Object.fromEntries(
-    SOP_STAGE1_VIOLATION_KINDS.map((kind) => [kind, 0]),
-  ) as Record<SopStage1ViolationKind, number>;
-  private readonly violationItems: SopViolationItem[] = [];
+  private readonly args = { composed: 0, total: 0 };
+  private readonly violations = new ViolationTally();
+  private readonly undecided = new ViolationTally();
+  private readonly excluded: SopDroppedFieldExclusions = {
+    procedureCompliance: 0,
+    autoCompletion: 0,
+    handoffByReason: 0,
+    outOfScope: 0,
+    toolCallFailure: 0,
+    toolCallLatency: 0,
+    aiComposedArgs: 0,
+  };
   /** 기간에 든 대화 → 그 대화의 이벤트에 나온 노드 실행 id */
   private readonly conversationNodes = new Map<string, Set<string>>();
 
@@ -175,7 +240,7 @@ export class SopProductMetricsAccumulator {
       if (!this.inWindow(turnEvents)) continue;
       included = true;
       this.addTurn(turnEvents);
-      this.collectViolations(turnEvents);
+      this.judgeTurn(turnEvents);
       nodeEnd ??= turnEvents.find((event) => event.type === 'node_end');
     }
     if (!included) return;
@@ -212,35 +277,31 @@ export class SopProductMetricsAccumulator {
       },
       metrics: {
         procedureCompliance: {
-          unconfirmedStateChanges:
-            this.violationCounts.unconfirmed_state_change,
-          stateChangeCalls: this.stateChangeCalls,
-          rate: ratio(
-            this.violationCounts.unconfirmed_state_change,
-            this.stateChangeCalls,
-          ),
+          unconfirmedStateChanges: this.compliance.unconfirmed,
+          stateChangeCalls: this.compliance.calls,
+          rate: ratio(this.compliance.unconfirmed, this.compliance.calls),
         },
         autoCompletion: {
-          completed: this.completed,
-          ended: this.ended,
-          rate: ratio(this.completed, this.ended),
+          ...this.completion,
+          rate: ratio(this.completion.completed, this.completion.ended),
         },
         handoffByReason: this.handoffByReason(),
         outOfScope: {
-          unmatchedConceptTurns: this.unmatchedConceptTurns,
-          messageTurns: this.messageTurns,
-          rate: ratio(this.unmatchedConceptTurns, this.messageTurns),
+          unmatchedConceptTurns: this.outOfScope.concept,
+          messageTurns: this.outOfScope.messageTurns,
+          rate: ratio(this.outOfScope.concept, this.outOfScope.messageTurns),
         },
         toolCallFailure: tools.map(toolFailureRow),
         toolCallLatency: tools.map(toolLatencyRow),
         aiComposedArgs: {
-          composed: this.composedArgs,
-          total: this.totalArgs,
-          rate: ratio(this.composedArgs, this.totalArgs),
+          ...this.args,
+          rate: ratio(this.args.composed, this.args.total),
         },
         costPerConversation: this.costPerConversation(usage),
       },
-      violations: this.violationSummary(),
+      violations: this.violations.summary(),
+      undecidedViolations: this.undecided.summary(),
+      droppedFieldExclusions: { ...this.excluded },
     };
   }
 
@@ -250,7 +311,7 @@ export class SopProductMetricsAccumulator {
       .map(([reason, count]) => ({
         reason,
         conversations: count,
-        rate: ratio(count, this.ended),
+        rate: ratio(count, this.handoffEnded),
       }));
   }
 
@@ -270,18 +331,6 @@ export class SopProductMetricsAccumulator {
     };
   }
 
-  private violationSummary(): SopProductMetrics['violations'] {
-    const total = Object.values(this.violationCounts).reduce(
-      (a, b) => a + b,
-      0,
-    );
-    return {
-      counts: { ...this.violationCounts },
-      items: [...this.violationItems],
-      itemsTruncated: this.violationItems.length < total,
-    };
-  }
-
   private inWindow(turnEvents: readonly SopMetricsEventRow[]): boolean {
     const anchor =
       turnEvents.find((event) => event.type === 'turn_start') ??
@@ -294,76 +343,82 @@ export class SopProductMetricsAccumulator {
     return at >= this.window.from.getTime() && at < this.window.to.getTime();
   }
 
-  /** 기간에 든 턴 하나의 턴 · 메시지 턴 · 범위 밖 턴 수와 도구 호출을 센다. 대화 종료와 위반은 따로 센다. */
+  /**
+   * 기간에 든 턴 하나의 턴 · 메시지 턴 · 범위 밖 턴 수와 도구 호출을 센다. 대화 종료와 위반 · 절차 준수율은 따로 센다.
+   *
+   * 범위 밖 비율은 턴 단위로 뺀다. `input` 이나 `unmatched` 의 `kind` 하나라도 지워졌으면 그 턴을 분자와 분모에서 뺀다.
+   */
   private addTurn(turnEvents: readonly SopMetricsEventRow[]): void {
-    let outOfScope = false;
-    for (const event of turnEvents) {
-      switch (event.type) {
+    let message = false;
+    let concept = false;
+    let dropped = false;
+    for (const { type, data } of turnEvents) {
+      switch (type) {
         case 'turn_start': {
           this.turns++;
-          const input = event.data.input;
+          const input = data.input;
           if (isPlainRecord(input) && input.kind === 'message') {
             this.messageTurns++;
+            message = true;
           }
+          dropped ||= isSopTraceFieldDropped(data, 'input');
           break;
         }
         case 'unmatched':
-          if (event.data.kind === 'concept') outOfScope = true;
+          if (data.kind === 'concept') concept = true;
+          dropped ||= isSopTraceFieldDropped(data, 'kind');
           break;
         case 'tool_call':
-          this.addToolCall(event.data);
+          this.addToolCall(data);
           break;
       }
     }
-    if (outOfScope) this.unmatchedConceptTurns++;
+    if (dropped) {
+      this.excluded.outOfScope++;
+      return;
+    }
+    if (message) this.outOfScope.messageTurns++;
+    if (concept) this.outOfScope.concept++;
   }
 
-  /**
-   * 기간에 든 턴 하나의 1단계 위반을 종류별로 세고 항목은 한도까지만 싣는다.
-   *
-   * 항목의 실행 · 노드 실행 id 는 판정이 돌려준 이벤트 id 로 그 턴의 이벤트에서 찾는다. id 가 같은 이벤트가 여럿이면
-   * 첫 이벤트를 쓴다. 추적 이벤트 id 는 `sop_trace_event` 의 기본 키라 실제로는 겹치지 않는다.
-   *
-   * 판정은 넘긴 이벤트의 id 만 돌려주므로 이벤트를 못 찾는 경우는 판정 함수의 계약이 깨졌을 때뿐이다. 그때는
-   * 실행 id 가 빈 항목을 싣지 않고 에러를 던진다. 빈 id 항목은 어느 실행의 위반인지 알 수 없어 리포트를 믿을 수
-   * 없게 만든다. 이 검사는 항목 한도와 상관없이 모든 위반에 한다. 한도를 채운 뒤의 위반은 항목에 싣지 않지만
-   * 계약이 깨진 것은 똑같기 때문이다. 이 계산기는 `report:sop-metrics` 만 쓰므로 리포트가 종료 코드 1 로 끝난다.
-   * 실행 엔진의 위반 로그(`sop-violation-log`)는 이 계산기를 쓰지 않아 영향이 없다.
-   */
-  private collectViolations(turnEvents: readonly SopMetricsEventRow[]): void {
-    const violations = findSopStage1Violations(turnEvents);
-    if (violations.length === 0) return;
+  /** 기간에 든 턴 하나의 위반 · 미판정과 절차 준수율을 센다. 위반 판정은 턴마다 한 번만 한다. */
+  private judgeTurn(turnEvents: readonly SopMetricsEventRow[]): void {
+    const { violations, undecided } = findSopStage1Violations(turnEvents);
+    this.violations.add(turnEvents, violations);
+    this.undecided.add(turnEvents, undecided);
 
-    const eventsById = new Map<number | string, SopMetricsEventRow>();
-    for (const event of turnEvents) {
-      if (!eventsById.has(event.id)) eventsById.set(event.id, event);
-    }
-    for (const violation of violations) {
-      this.violationCounts[violation.kind]++;
-      // 판정은 넘긴 이벤트의 id 만 돌려준다. 못 찾으면 빈 id 로 싣지 않고 리포트를 멈춘다.
-      // 한도를 채운 뒤에도 같은 검사를 하도록 한도 검사보다 먼저 찾는다.
-      const event = eventsById.get(violation.eventId);
-      if (!event) {
-        throw new Error(
-          `SOP violation event not found in turn: eventId=${violation.eventId}`,
-        );
+    const unconfirmed = stateChangeEventIds(violations);
+    const unknown = stateChangeEventIds(undecided);
+    for (const { id, type, data } of turnEvents) {
+      if (type !== 'tool_call') continue;
+      const dropped = hasDroppedField(
+        data,
+        DROPPABLE_FIELDS.procedureCompliance,
+      );
+      const stateChange = !dropped && isSopStateChangeCall(data);
+      if (stateChange) this.stateChangeCalls++;
+      if (dropped || unknown.has(id)) {
+        this.excluded.procedureCompliance++;
+      } else if (stateChange) {
+        this.compliance.calls++;
+        if (unconfirmed.has(id)) this.compliance.unconfirmed++;
       }
-      if (this.violationItems.length >= SOP_METRICS_VIOLATION_ITEM_LIMIT) {
-        continue;
-      }
-      this.violationItems.push({
-        kind: violation.kind,
-        executionId: event.executionId,
-        nodeExecutionId: event.nodeExecutionId,
-        eventId: sopTraceIdToNumber(String(violation.eventId)),
-      });
     }
   }
 
   private addToolCall(data: Record<string, unknown>): void {
     this.toolCalls++;
-    if (isSopStateChangeCall(data)) this.stateChangeCalls++;
+    if (!this.exclude('toolCallFailure', data)) {
+      addFailure(this.toolStats(data), data);
+    }
+    if (!this.exclude('toolCallLatency', data)) {
+      addLatency(this.toolStats(data), data);
+    }
+    if (!this.exclude('aiComposedArgs', data)) this.addArgs(data.args);
+  }
 
+  /** 도구 계약 · operation 의 집계 자리. 두 필드가 남은 호출에만 부른다. */
+  private toolStats(data: Record<string, unknown>): ToolStats {
     const contractId =
       typeof data.contractId === 'string' ? data.contractId : '';
     const operation =
@@ -381,48 +436,149 @@ export class SopProductMetricsAccumulator {
       };
       this.tools.set(key, tool);
     }
-    tool.calls++;
-    if (data.ok !== true) {
-      tool.failed++;
-      const errorClass =
-        typeof data.errorClass === 'string' && data.errorClass !== ''
-          ? data.errorClass
-          : 'unknown';
-      tool.byErrorClass.set(
-        errorClass,
-        (tool.byErrorClass.get(errorClass) ?? 0) + 1,
-      );
-    }
-    if (
-      data.dryRun !== true &&
-      data.replayed !== true &&
-      typeof data.durationMs === 'number' &&
-      Number.isFinite(data.durationMs)
-    ) {
-      tool.durations.push(data.durationMs);
-    }
+    return tool;
+  }
 
-    const args = data.args;
-    if (isPlainRecord(args)) {
-      for (const arg of Object.values(args)) {
-        this.totalArgs++;
-        if (isPlainRecord(arg) && arg.source === 'llm-composed') {
-          this.composedArgs++;
-        }
+  private addArgs(args: unknown): void {
+    if (!isPlainRecord(args)) return;
+    for (const arg of Object.values(args)) {
+      this.args.total++;
+      if (isPlainRecord(arg) && arg.source === 'llm-composed') {
+        this.args.composed++;
       }
     }
   }
 
   private addNodeEnd(data: Record<string, unknown>): void {
     this.ended++;
-    if (data.port === 'completed') this.completed++;
-    if (data.port === 'handoff') {
-      const reason =
-        typeof data.handoffReason === 'string' && data.handoffReason !== ''
-          ? data.handoffReason
-          : null;
-      this.handoffs.set(reason, (this.handoffs.get(reason) ?? 0) + 1);
+    if (!this.exclude('autoCompletion', data)) {
+      this.completion.ended++;
+      if (data.port === 'completed') this.completion.completed++;
     }
+    if (!this.exclude('handoffByReason', data)) {
+      this.handoffEnded++;
+      if (data.port === 'handoff') {
+        const reason =
+          typeof data.handoffReason === 'string' && data.handoffReason !== ''
+            ? data.handoffReason
+            : null;
+        this.handoffs.set(reason, (this.handoffs.get(reason) ?? 0) + 1);
+      }
+    }
+  }
+
+  /** 그 지표가 읽는 필드가 지워졌으면 뺀 수를 올리고 참을 돌려준다. */
+  private exclude(
+    metric: keyof typeof DROPPABLE_FIELDS,
+    data: Record<string, unknown>,
+  ): boolean {
+    const dropped = hasDroppedField(data, DROPPABLE_FIELDS[metric]);
+    if (dropped) this.excluded[metric]++;
+    return dropped;
+  }
+}
+
+/** 위반이나 미판정을 종류별로 세고 항목은 한도까지만 싣는다. */
+class ViolationTally {
+  private readonly counts = Object.fromEntries(
+    SOP_STAGE1_VIOLATION_KINDS.map((kind) => [kind, 0]),
+  ) as Record<SopStage1ViolationKind, number>;
+  private readonly items: SopViolationItem[] = [];
+
+  /**
+   * 한 턴의 판정 결과를 더한다.
+   *
+   * 항목의 실행 · 노드 실행 id 는 판정이 돌려준 이벤트 id 로 그 턴의 이벤트에서 찾는다. id 가 같은 이벤트가 여럿이면
+   * 첫 이벤트를 쓴다. 추적 이벤트 id 는 `sop_trace_event` 의 기본 키라 실제로는 겹치지 않는다.
+   *
+   * 판정은 넘긴 이벤트의 id 만 돌려주므로 이벤트를 못 찾는 경우는 판정 함수의 계약이 깨졌을 때뿐이다. 그때는
+   * 실행 id 가 빈 항목을 싣지 않고 에러를 던진다. 빈 id 항목은 어느 실행의 위반인지 알 수 없어 리포트를 믿을 수
+   * 없게 만든다. 이 검사는 항목 한도와 상관없이 모든 위반에 한다. 한도를 채운 뒤의 위반은 항목에 싣지 않지만
+   * 계약이 깨진 것은 똑같기 때문이다. 이 계산기는 `report:sop-metrics` 만 쓰므로 리포트가 종료 코드 1 로 끝난다.
+   * 실행 엔진의 위반 로그(`sop-violation-log`)는 이 계산기를 쓰지 않아 영향이 없다.
+   */
+  add(
+    turnEvents: readonly SopMetricsEventRow[],
+    found: readonly SopStage1Finding[],
+  ): void {
+    if (found.length === 0) return;
+
+    const eventsById = new Map<number | string, SopMetricsEventRow>();
+    for (const event of turnEvents) {
+      if (!eventsById.has(event.id)) eventsById.set(event.id, event);
+    }
+    for (const { kind, eventId } of found) {
+      this.counts[kind]++;
+      // 판정은 넘긴 이벤트의 id 만 돌려준다. 못 찾으면 빈 id 로 싣지 않고 리포트를 멈춘다.
+      // 한도를 채운 뒤에도 같은 검사를 하도록 한도 검사보다 먼저 찾는다.
+      const event = eventsById.get(eventId);
+      if (!event) {
+        throw new Error(
+          `SOP violation event not found in turn: eventId=${eventId}`,
+        );
+      }
+      if (this.items.length >= SOP_METRICS_VIOLATION_ITEM_LIMIT) continue;
+      this.items.push({
+        kind,
+        executionId: event.executionId,
+        nodeExecutionId: event.nodeExecutionId,
+        eventId: sopTraceIdToNumber(String(eventId)),
+      });
+    }
+  }
+
+  summary(): SopViolationSummary {
+    const total = Object.values(this.counts).reduce((a, b) => a + b, 0);
+    return {
+      counts: { ...this.counts },
+      items: [...this.items],
+      itemsTruncated: this.items.length < total,
+    };
+  }
+}
+
+function hasDroppedField(
+  data: Record<string, unknown>,
+  fields: readonly string[],
+): boolean {
+  return fields.some((field) => isSopTraceFieldDropped(data, field));
+}
+
+/** 확인 없는 상태 변경으로 나온 호출의 이벤트 id */
+function stateChangeEventIds(
+  found: readonly SopStage1Finding[],
+): Set<number | string> {
+  return new Set(
+    found
+      .filter((item) => item.kind === 'unconfirmed_state_change')
+      .map((item) => item.eventId),
+  );
+}
+
+/** 호출 하나를 실패율에 더한다. `errorClass` 만 지워진 실패는 빼지 않고 `unknown` 으로 묶는다. */
+function addFailure(tool: ToolStats, data: Record<string, unknown>): void {
+  tool.calls++;
+  if (data.ok === true) return;
+  tool.failed++;
+  const errorClass =
+    typeof data.errorClass === 'string' && data.errorClass !== ''
+      ? data.errorClass
+      : 'unknown';
+  tool.byErrorClass.set(
+    errorClass,
+    (tool.byErrorClass.get(errorClass) ?? 0) + 1,
+  );
+}
+
+/** 호출 하나를 지연 표본에 더한다. dry-run 모의 응답과 `replayed` 호출은 표본이 아니다. */
+function addLatency(tool: ToolStats, data: Record<string, unknown>): void {
+  if (
+    data.dryRun !== true &&
+    data.replayed !== true &&
+    typeof data.durationMs === 'number' &&
+    Number.isFinite(data.durationMs)
+  ) {
+    tool.durations.push(data.durationMs);
   }
 }
 

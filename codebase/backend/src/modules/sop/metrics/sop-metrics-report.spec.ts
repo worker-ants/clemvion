@@ -127,7 +127,7 @@ describe('buildSopMetricsReport', () => {
     });
     expect(report.excludes).toEqual(['dry_run']);
     expect(report.generatedAt).toBe('2026-12-17T00:00:00.000Z');
-    expect(report.metricsVersion).toBe(1);
+    expect(report.metricsVersion).toBe(2);
     expect(report.counts.conversations).toBe(2);
     expect(report.metrics.autoCompletion).toEqual({
       completed: 1,
@@ -142,6 +142,8 @@ describe('buildSopMetricsReport', () => {
       nullCostRows: 1,
     });
     expect(report.violations.counts.unconfirmed_state_change).toBe(1);
+    expect(report.undecidedViolations.items).toEqual([]);
+    expect(report.droppedFieldExclusions.procedureCompliance).toBe(0);
 
     // 대화 선택: 워크스페이스 · 기간 · 절차집을 넘기고 dry-run 을 조인해 뺀다
     expect(calls[0].params).toEqual([WS, ARGS.from, ARGS.to, null]);

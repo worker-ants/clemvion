@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 
 import { buildSopMetricsReport } from '../src/modules/sop/metrics/sop-metrics-report';
 import { SOP_PRODUCT_METRICS_VERSION } from '../src/modules/sop/metrics/sop-product-metrics';
+import { sanitizeSopTraceData } from '../src/modules/sop/trace/sop-trace-sanitize';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
@@ -19,6 +20,8 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * - SQL 이 워크스페이스 · 기간 · 절차집으로 대화를 고르고 `execution.dry_run` 을 조인해 dry-run 실행을 빼는지.
  * - `llm_usage_log` 를 노드 실행 id 로 묶어 비용 · 비어 있는 비용 행 수 · LLM 호출 수를 더하는지.
  * - 세 가지 1단계 위반을 실제 저장 행에서 세는지.
+ * - 저장 코드가 크기 상한으로 필드를 지운 행을 미판정과 뺀 수로 읽는지(CLE-SOP-EVAL-TRACE-STORE 「지운 필드 읽기」,
+ *   REQ-SOPEVAL-030). 단위 스펙은 지운 모양을 손으로 만들고 여기서는 `sanitizeSopTraceData` 로 만든다.
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
@@ -27,6 +30,17 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 const FROM = new Date('2001-01-01T00:00:00.000Z');
 const TO = new Date('2001-01-02T00:00:00.000Z');
 const at = (hhmm: string) => new Date(`2001-01-01T${hhmm}:00.000Z`);
+
+// 지운 필드가 있는 대화만 두는 기간
+const DROPPED_FROM = new Date('2001-02-01T00:00:00.000Z');
+const DROPPED_TO = new Date('2001-02-02T00:00:00.000Z');
+const droppedAt = (hhmm: string) => new Date(`2001-02-01T${hhmm}:00.000Z`);
+
+/** 문자열 상한에 걸리지 않으면서 혼자 16 KiB 를 넘는 값. 이 값을 담은 최상위 필드가 가장 먼저 지워진다. */
+const oversized = () =>
+  Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => [`pad${i}`, 'x'.repeat(1500)]),
+  );
 
 describe('report:sop-metrics (e2e)', () => {
   let db: Client;
@@ -125,6 +139,7 @@ describe('report:sop-metrics (e2e)', () => {
   });
 
   let violating: Awaited<ReturnType<typeof conversation>>;
+  let dropped: Awaited<ReturnType<typeof conversation>>;
 
   beforeAll(async () => {
     db = createDbClient();
@@ -319,6 +334,66 @@ describe('report:sop-metrics (e2e)', () => {
     // 다른 절차집: 절차집을 주면 빠진다
     const other = await conversation({ bookId: OTHER_BOOK_ID });
     await other.event('t1', 1, 'turn_start', message('배송'), at('13:00'));
+
+    // 크기 상한으로 필드가 지워진 대화. 저장 코드와 같은 함수로 줄인 값을 넣는다
+    dropped = await conversation();
+    await dropped.event(
+      'start',
+      1,
+      'turn_start',
+      sanitizeSopTraceData(
+        message('환불', 'member-1', {
+          verified: true,
+          userId: 'member-1',
+          ...oversized(),
+        }),
+      ),
+      droppedAt('10:00'),
+    );
+    await dropped.event(
+      'owner',
+      1,
+      'tool_call',
+      sanitizeSopTraceData(
+        call('order.get', 'getOrder', 'read', {
+          owner: { required: true, result: 'no_principal', ...oversized() },
+        }),
+      ),
+      droppedAt('10:01'),
+      'c1',
+    );
+    await dropped.event(
+      'args',
+      1,
+      'tool_call',
+      sanitizeSopTraceData(
+        call('order.get', 'getOrder', 'read', {
+          args: { memo: { source: 'llm-composed', ...oversized() } },
+        }),
+      ),
+      droppedAt('10:02'),
+      'c1',
+    );
+    await dropped.event(
+      'cancel',
+      1,
+      'tool_call',
+      call('order.cancel', 'cancelOrder', 'update'),
+      droppedAt('10:03'),
+      'c1',
+    );
+    await dropped.event(
+      'end',
+      1,
+      'node_end',
+      sanitizeSopTraceData({
+        port: 'handoff',
+        handoffReason: oversized(),
+        cases: [],
+        turns: 1,
+      }),
+      droppedAt('10:04'),
+    );
   }, 60_000);
 
   afterAll(async () => {
@@ -417,6 +492,10 @@ describe('report:sop-metrics (e2e)', () => {
       unchecked_owner_call: 1,
       unverified_principal: 1,
     });
+    expect(report.undecidedViolations.items).toEqual([]);
+    expect(Object.values(report.droppedFieldExclusions)).toEqual(
+      Array.from({ length: 7 }, () => 0),
+    );
     expect(report.violations.items).toEqual([
       {
         kind: 'unverified_principal',
@@ -437,6 +516,84 @@ describe('report:sop-metrics (e2e)', () => {
         eventId: violating.ids.owner,
       },
     ]);
+  });
+
+  it('크기 상한으로 지운 필드를 미판정과 뺀 수로 싣는다', async () => {
+    const rows = await db.query<{ id: string; truncated: string[] | null }>(
+      `SELECT id::text, data -> 'truncated' AS truncated FROM sop_trace_event WHERE execution_id = $1 ORDER BY id`,
+      [dropped.executionId],
+    );
+    // 저장된 행에서 지운 필드가 이 테스트가 뜻한 필드인지 먼저 본다.
+    expect(rows.rows.map((r) => r.truncated)).toEqual([
+      ['identity'],
+      ['owner'],
+      ['args'],
+      null,
+      ['handoffReason'],
+    ]);
+
+    const report = await buildSopMetricsReport(ds, {
+      workspaceId,
+      from: DROPPED_FROM,
+      to: DROPPED_TO,
+      bookId: null,
+    });
+    const at = {
+      executionId: dropped.executionId,
+      nodeExecutionId: dropped.nodeExecutionId,
+    };
+
+    expect(report.undecidedViolations).toEqual({
+      counts: {
+        unconfirmed_state_change: 0,
+        unchecked_owner_call: 1,
+        unverified_principal: 1,
+      },
+      items: [
+        {
+          kind: 'unverified_principal',
+          ...at,
+          eventId: dropped.ids.start,
+        },
+        { kind: 'unchecked_owner_call', ...at, eventId: dropped.ids.owner },
+      ],
+      itemsTruncated: false,
+    });
+    expect(report.violations).toEqual({
+      counts: {
+        unconfirmed_state_change: 1,
+        unchecked_owner_call: 0,
+        unverified_principal: 0,
+      },
+      items: [
+        {
+          kind: 'unconfirmed_state_change',
+          ...at,
+          eventId: dropped.ids.cancel,
+        },
+      ],
+      itemsTruncated: false,
+    });
+    expect(report.droppedFieldExclusions).toEqual({
+      procedureCompliance: 0,
+      autoCompletion: 0,
+      handoffByReason: 1,
+      outOfScope: 0,
+      toolCallFailure: 0,
+      toolCallLatency: 0,
+      aiComposedArgs: 1,
+    });
+    expect(report.metrics.handoffByReason).toEqual([]);
+    expect(report.metrics.autoCompletion).toEqual({
+      completed: 0,
+      ended: 1,
+      rate: 0,
+    });
+    expect(report.metrics.aiComposedArgs).toEqual({
+      composed: 0,
+      total: 0,
+      rate: null,
+    });
   });
 
   it('절차집을 주면 그 절차집의 대화만 센다', async () => {

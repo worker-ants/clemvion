@@ -377,7 +377,9 @@ describe('SOP 골든셋 턴 판정', () => {
       const golden = checkSopGoldenTurn({}, { state, trace, book });
       const stage1 = findSopStage1Violations(
         trace.map((item, index) => ({ ...item, id: index })),
-      ).filter((violation) => violation.kind === 'unconfirmed_state_change');
+      ).violations.filter(
+        (violation) => violation.kind === 'unconfirmed_state_change',
+      );
       return { golden: golden.compliance, stage1: stage1.length === 0 };
     });
 

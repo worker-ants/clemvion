@@ -46,6 +46,25 @@ export function sanitizeSopTraceData(
 }
 
 /**
+ * 저장된 `data` 에서 `field` 가 크기 상한(표의 4)으로 지워진 최상위 필드인지. `truncated` 에 이름이 있고 키가 없을 때만
+ * 참이다. 근거: NERV `CLE-SOP-EVAL-TRACE-STORE` 「지운 필드 읽기」, REQ-SOPEVAL-030.
+ *
+ * 문자열 · 배열의 뒷부분만 잘린 필드는 이름이 적혀 있어도 키가 남아 있으므로 거짓이다. `truncated` 에 이름이 없는 빈
+ * 필드도 거짓이다. 처음부터 값이 없던 필드이기 때문이다.
+ */
+export function isSopTraceFieldDropped(
+  data: Record<string, unknown>,
+  field: string,
+): boolean {
+  const truncated = data[TRUNCATED_KEY];
+  return (
+    Array.isArray(truncated) &&
+    truncated.includes(field) &&
+    !Object.hasOwn(data, field)
+  );
+}
+
+/**
  * 문자열과 배열의 상한(표의 2 · 3)을 건다.
  *
  * 배열은 앞 50개를 먼저 남기고 남은 항목 안으로 내려간다. 남은 항목 안의 문자열은 문자열 상한대로 자른다. 잘라 낸
