@@ -30,7 +30,7 @@ describe('extractNodeIntegrationRefs — 통합 참조의 자리', () => {
       {
         kind: 'integrationId',
         field: 'config.integrationId',
-        integrationId: A,
+        targetId: A,
         expression: false,
       },
     ]);
@@ -68,13 +68,13 @@ describe('extractNodeIntegrationRefs — 통합 참조의 자리', () => {
       {
         kind: 'mcpServer',
         field: 'config.mcpServers[0].integrationId',
-        integrationId: A,
+        targetId: A,
         expression: false,
       },
       {
         kind: 'mcpServer',
         field: 'config.mcpServers[2].integrationId',
-        integrationId: '{{ $var.server }}',
+        targetId: '{{ $var.server }}',
         expression: true,
       },
     ]);
@@ -104,7 +104,7 @@ describe('extractNodeIntegrationRefs — 통합 참조의 자리', () => {
         {
           kind: 'integrationId',
           field: 'config.integrationId',
-          integrationId: null,
+          targetId: null,
           expression: false,
         },
       ],
@@ -137,7 +137,7 @@ describe('changedNodeIntegrationRefs — 새로 넣거나 바꾼 참조만', () 
       {
         kind: 'integrationId',
         field: 'config.integrationId',
-        integrationId: B,
+        targetId: B,
         expression: false,
       },
     ]);
@@ -185,7 +185,7 @@ describe('changedNodeIntegrationRefs — 새로 넣거나 바꾼 참조만', () 
       {
         kind: 'mcpServer',
         field: 'config.mcpServers[1].integrationId',
-        integrationId: C,
+        targetId: C,
         expression: false,
       },
     ]);
@@ -271,7 +271,7 @@ describe('changedNodeIntegrationRefs — 새로 넣거나 바꾼 참조만', () 
         {
           kind: 'mcpServer',
           field: 'config.mcpServers[0].integrationId',
-          integrationId: B,
+          targetId: B,
           expression: false,
         },
       ]);
@@ -316,7 +316,7 @@ describe('SOP 에이전트 노드의 연결 · 절차집 참조 (CLE-PLAT-DATA-I
       const field = connectionRefField(key);
 
       expect(extractNodeIntegrationRefs('sop_agent', config)).toEqual([
-        { kind: 'connection', field, integrationId: A, expression: false },
+        { kind: 'connection', field, targetId: A, expression: false },
       ]);
       expect(clearNodeIntegrationRefs(config, new Set([field]))).toEqual({
         connections: {},
@@ -336,19 +336,19 @@ describe('SOP 에이전트 노드의 연결 · 절차집 참조 (CLE-PLAT-DATA-I
       {
         kind: 'connection',
         field: 'config.connections.http',
-        integrationId: A,
+        targetId: A,
         expression: false,
       },
       {
         kind: 'connection',
         field: 'config.connections.cafe24',
-        integrationId: B,
+        targetId: B,
         expression: false,
       },
       {
         kind: 'procedureBook',
         field: 'config.procedureBookId',
-        integrationId: C,
+        targetId: C,
         expression: false,
       },
     ]);
@@ -375,7 +375,7 @@ describe('SOP 에이전트 노드의 연결 · 절차집 참조 (CLE-PLAT-DATA-I
       extractNodeIntegrationRefs('sop_agent', {
         procedureBookId: 7,
         connections: { makeshop: { id: A } },
-      }).map((ref) => [ref.field, ref.integrationId]),
+      }).map((ref) => [ref.field, ref.targetId]),
     ).toEqual([
       ['config.connections.makeshop', null],
       ['config.procedureBookId', null],

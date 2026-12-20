@@ -95,7 +95,7 @@ function changedConnections(
       changedNodeIntegrationRefs(node.type, node.config, node.stored).flatMap(
         (ref) => {
           const key = keyByField.get(ref.field);
-          const id = ref.integrationId;
+          const id = ref.targetId;
           if (ref.kind !== 'connection' || !key || ref.expression) return [];
           if (id === null || !isUuidShaped(id)) return [];
           return [

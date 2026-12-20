@@ -19,14 +19,11 @@ const OWNER = '44444444-4444-4444-8444-444444444444';
 const OTHER = '55555555-5555-4555-8555-555555555555';
 const BOOK = '66666666-6666-4666-8666-666666666666';
 
-function ref(
-  integrationId: string | null,
-  expression = false,
-): NodeIntegrationRef {
+function ref(targetId: string | null, expression = false): NodeIntegrationRef {
   return {
     kind: 'integrationId',
     field: 'config.integrationId',
-    integrationId,
+    targetId,
     expression,
   };
 }
@@ -35,7 +32,7 @@ function bookRef(bookId: unknown): NodeIntegrationRef {
   return {
     kind: 'procedureBook',
     field: 'config.procedureBookId',
-    integrationId: typeof bookId === 'string' ? bookId : null,
+    targetId: typeof bookId === 'string' ? bookId : null,
     expression: typeof bookId === 'string' && bookId.includes('{{'),
   };
 }
@@ -68,7 +65,7 @@ async function unusable(
     check,
     candidates: refs.map((r, i) => ({ nodeId: `node-${i}`, ref: r })),
   });
-  return out.map((c) => c.ref.integrationId);
+  return out.map((c) => c.ref.targetId);
 }
 
 describe('findUnusableIntegrationRefs', () => {

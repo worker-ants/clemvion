@@ -18,11 +18,16 @@ import {
 
 // 절차집 API 가 던지는 예외 팩토리. 응답을 만드는 순수 함수 모음(presenter)과 나눠 둔다.
 
+/**
+ * 없는 절차집의 404 문구. 노드 저장 검사 400 의 `details[].message`(`PROCEDURE_BOOK_REF_INVALID_MESSAGE`)도 이 값을 쓴다.
+ */
+export const PROCEDURE_BOOK_NOT_FOUND_MESSAGE = 'Procedure book not found';
+
 /** 404 `RESOURCE_NOT_FOUND`. 다른 워크스페이스의 절차집도 없는 것으로 본다. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-004. */
 export function procedureBookNotFound(): NotFoundException {
   return new NotFoundException({
     code: 'RESOURCE_NOT_FOUND',
-    message: 'Procedure book not found',
+    message: PROCEDURE_BOOK_NOT_FOUND_MESSAGE,
   });
 }
 

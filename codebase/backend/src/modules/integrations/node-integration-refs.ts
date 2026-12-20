@@ -90,10 +90,10 @@ export interface NodeIntegrationRef {
    */
   field: string;
   /**
-   * 참조한 통합 id. `kind` 가 `procedureBook` 이면 절차집 id 다. 값이 문자열이 아니면 `null` 이다. 어느 대상도 가리키지 못하므로
-   * 부르는 쪽은 없는 대상과 같이 다룬다.
+   * 참조가 가리키는 대상의 id. 어느 자원인지는 `kind` 가 정한다(`procedureBook` 이면 절차집, 나머지는 통합). 값이 문자열이
+   * 아니면 `null` 이다. 어느 대상도 가리키지 못하므로 부르는 쪽은 없는 대상과 같이 다룬다.
    */
-  integrationId: string | null;
+  targetId: string | null;
   /** 참조 값이 표현식(`{{ }}`)이다. 저장할 때는 어떤 통합인지 알 수 없어 판정하지 않는다. */
   expression: boolean;
 }
@@ -116,12 +116,12 @@ function refAt(
 ): NodeIntegrationRef | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string') {
-    return { kind, field, integrationId: null, expression: false };
+    return { kind, field, targetId: null, expression: false };
   }
   return {
     kind,
     field,
-    integrationId: value,
+    targetId: value,
     expression: value.includes('{{'),
   };
 }
@@ -143,7 +143,7 @@ function usesIntegrationIdRef(type: string, config: Record<string, unknown>) {
 /** 참조와 그 자리의 원본 값. 바뀐 참조를 가릴 때 정규화 전의 값을 견주려고 함께 들고 다닌다. */
 interface RefEntry {
   ref: NodeIntegrationRef;
-  /** 저장된 `config` 에 있던 그대로의 값. `ref.integrationId` 는 문자열이 아니면 `null` 로 정규화된 값이다. */
+  /** 저장된 `config` 에 있던 그대로의 값. `ref.targetId` 는 문자열이 아니면 `null` 로 정규화된 값이다. */
   raw: unknown;
 }
 
