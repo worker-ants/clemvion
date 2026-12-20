@@ -154,6 +154,25 @@ describe('SOP 골든셋 턴 판정', () => {
     ]);
   });
 
+  it('내부용 값도 실제 값으로 견주고 틀리면 그 값을 실패에 적는다', () => {
+    const stored = { value: 'ITEM-2', source: 'api', internal: true } as const;
+    const item = makeCase({ values: { 품목코드: stored } });
+    const check = (value: string) =>
+      checkSopGoldenTurn(
+        { cases: [{ collected: { 품목코드: { value, source: 'api' } } }] },
+        { state: stateWith([item]), trace: [], book },
+      ).failures;
+
+    expect(check('ITEM-2')).toEqual([]);
+    expect(check('ITEM-1')).toEqual([
+      {
+        path: 'cases[0].collected.품목코드.value',
+        expected: 'ITEM-1',
+        actual: 'ITEM-2',
+      },
+    ]);
+  });
+
   it('경로는 정확히 맞음과 앞부분만 맞음을 따로 센다', () => {
     const item = makeCase({
       path: [
