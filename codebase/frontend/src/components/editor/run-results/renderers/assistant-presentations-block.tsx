@@ -13,6 +13,7 @@
  */
 
 import type { PresentationPayload } from "@/lib/conversation/conversation-utils";
+import type { PromptRender } from "@/lib/stores/execution-store";
 import {
   TableContent,
   CarouselContent,
@@ -49,6 +50,8 @@ interface AssistantPresentationsBlockProps {
    * `commands.submitForm(data)` + `resumeFromAiRenderForm()` 호출 책임.
    */
   onSubmitForm?: (data: Record<string, unknown>) => void;
+  /** 활성 폼을 새로 그릴 때와 그때 채울 값. store 의 `promptRender` 다. */
+  promptRender?: PromptRender;
 }
 
 /**
@@ -202,12 +205,14 @@ function PresentationItem({
   onLinkButtonClick,
   pendingFormToolCallId,
   onSubmitForm,
+  promptRender,
 }: {
   p: PresentationPayload;
   onPortButtonClick?: (buttonId: string) => void;
   onLinkButtonClick?: (url: string) => void;
   pendingFormToolCallId?: string | null;
   onSubmitForm?: (data: Record<string, unknown>) => void;
+  promptRender?: PromptRender;
 }) {
   const data = p.payload as Record<string, unknown>;
   switch (p.type) {
@@ -243,9 +248,11 @@ function PresentationItem({
       if (isActive) {
         return (
           <DynamicFormUI
-            key={p.toolCallId}
+            // 초기값은 마운트 때만 읽는다. `epoch` 가 오르면 새로 그려 제출했던 값을 채운다.
+            key={`${p.toolCallId}:${promptRender?.epoch}`}
             formConfig={data}
             onSubmit={onSubmitForm!}
+            initialValues={promptRender?.restoredInputs?.formValues}
           />
         );
       }
@@ -262,6 +269,7 @@ export function AssistantPresentationsBlock({
   onSendMessage,
   pendingFormToolCallId,
   onSubmitForm,
+  promptRender,
 }: AssistantPresentationsBlockProps) {
   if (!presentations || presentations.length === 0) return null;
 
@@ -334,6 +342,7 @@ export function AssistantPresentationsBlock({
             onLinkButtonClick={onSendMessage ? handleLinkButtonClick : undefined}
             pendingFormToolCallId={pendingFormToolCallId}
             onSubmitForm={onSubmitForm}
+            promptRender={promptRender}
           />
         </div>
       ))}

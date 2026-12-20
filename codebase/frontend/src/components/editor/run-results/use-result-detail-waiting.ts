@@ -31,6 +31,7 @@ export function useResultDetailWaiting() {
   const conversationMessages = useExecutionStore((s) => s.conversationMessages);
   const isWaitingAiResponse = useExecutionStore((s) => s.isWaitingAiResponse);
   const pendingFormToolCallId = useExecutionStore(selectPendingFormToolCallId);
+  const promptRender = useExecutionStore((s) => s.promptRender);
   const resumeFromForm = useExecutionStore((s) => s.resumeFromForm);
   const resumeFromAiRenderForm = useExecutionStore(
     (s) => s.resumeFromAiRenderForm,
@@ -74,6 +75,7 @@ export function useResultDetailWaiting() {
     conversationMessages,
     isWaitingAiResponse,
     pendingFormToolCallId,
+    promptRender,
     resumeFromForm,
     resumeFromAiRenderForm,
     resumeFromButtons,

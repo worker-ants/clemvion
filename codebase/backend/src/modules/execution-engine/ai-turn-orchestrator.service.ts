@@ -871,7 +871,7 @@ export class AiTurnOrchestrator {
    *  - waiting → AI_MESSAGE + 후속 EXECUTION_WAITING_FOR_INPUT emit, 다음 turn
    *    을 위한 새 resumeState 반환 (`ended: false`). SOP 노드가 턴을 돌리지 않고
    *    대기를 그대로 뒀으면(`sopTurnSkipped`) 응답이 없으므로 AI_MESSAGE 없이 같은
-   *    대기만 다시 보낸다(CLE-NODE-SOP-EXEC 「응답」)
+   *    대기만 다시 보낸다(CLE-NODE-SOP-CARD 「응답」)
    *  - terminal → 종료 AI_MESSAGE emit + structured/flat cache 갱신, 같은
    *    resumeState 반환 (`ended: true`)
    *
@@ -1296,7 +1296,7 @@ export class AiTurnOrchestrator {
         );
 
       // 턴을 돌리지 않은 재개(SOP 보류 카드가 없는 카드 응답 등)에는 응답이 없다. 직전 응답을 다시 보내지 않고 같은
-      // 대기만 새 이벤트로 보낸다(CLE-NODE-SOP-EXEC 「응답」). 웹채팅 위젯은 이 대기로 응답한 카드의 버튼을 다시 켠다.
+      // 대기만 새 이벤트로 보낸다(CLE-NODE-SOP-CARD 「응답」). 웹채팅 위젯은 이 대기로 응답한 카드의 버튼을 다시 켠다.
       const emitReply = sopTurnSkipped(node.type, result)
         ? () => Promise.resolve()
         : emitAiMessage;

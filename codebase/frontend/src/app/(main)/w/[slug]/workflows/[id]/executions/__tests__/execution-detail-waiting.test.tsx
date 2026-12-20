@@ -368,6 +368,48 @@ describe("ExecutionDetailPage - waiting interaction", () => {
       }),
     );
   });
+
+  // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」
+  it("render_form 폼 제출이 실패하면 제출한 값으로 폼을 다시 띄운다", async () => {
+    mockGetById.mockResolvedValue(makeWaitingExecution("ai_conversation"));
+    await renderPage();
+    await screen.findByText("Assistant");
+    const formConfig = {
+      title: "연락처",
+      submitLabel: "보내기",
+      fields: [{ name: "contact", type: "text", label: "연락처 입력" }],
+    };
+
+    act(() => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages([
+        {
+          type: "assistant",
+          content: "연락처를 알려 주세요",
+          turnIndex: 1,
+          presentations: [{ type: "form", toolCallId: "call_form_1", payload: formConfig }],
+        } as never,
+      ]);
+      store.pauseForConversation("n1", {
+        messages: [],
+        turnCount: 1,
+        maxTurns: 5,
+        pendingFormToolCall: { toolCallId: "call_form_1", formConfig },
+      });
+      useExecutionStore.setState({ waitingInteractionType: "ai_form_render" });
+    });
+
+    fireEvent.change(await screen.findByLabelText(/연락처 입력/), {
+      target: { value: "010-1234-5678" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(screen.queryByLabelText(/연락처 입력/)).not.toBeInTheDocument();
+    const [event, listener] = onceMock.mock.lastCall!;
+    expect(event).toBe("execution.form_submitted");
+    act(() => listener({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" }));
+
+    expect(await screen.findByLabelText(/연락처 입력/)).toHaveValue("010-1234-5678");
+  });
 });
 
 // CLE-T-5P1ADY — 소켓이 끊겨 있으면 폼은 REST 로 보내고, 버튼 · 대화 명령은 보내지 않는다.

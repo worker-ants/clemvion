@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import type { WsClient } from "./ws-client";
 import {
+  captureSentPromptReply,
   useExecutionStore,
   type ConversationItem,
   type NodeResult,
+  type PromptInputs,
 } from "../stores/execution-store";
 import { executionsApi } from "../api/executions";
 import {
@@ -155,6 +157,89 @@ function localizeRetryAckError(t: TFunction, ack: RetryLastTurnAck): string {
   return t("editor.conversation.systemErrorRetryFailed");
 }
 
+/** REST 재개 실패의 에러 코드. 응답 본문이 없으면(네트워크 오류) `undefined` 다. */
+function continueRestErrorCode(err: unknown): string | undefined {
+  return axios.isAxiosError<ApiErrorBody>(err) ? extractApiCode(err) : undefined;
+}
+
+/**
+ * 서버가 「지금 입력 대기가 아니다」 라고 거절한 코드. 그 사이 대기가 풀렸다는 뜻이라 되살릴 카드 · 폼이 없다.
+ * 같은 거절을 WS 는 `INVALID_EXECUTION_STATE`, REST 는 422 `INVALID_STATE` 로 낸다.
+ */
+const WS_NOT_WAITING_CODE = "INVALID_EXECUTION_STATE";
+const REST_NOT_WAITING_CODE = "INVALID_STATE";
+
+/** 제출이 실패했을 때 카드 · 폼을 되살릴지. 입력 대기가 아니라는 거절이면 되살리지 않는다. */
+function isRestorableFailure(
+  transport: "ws" | "rest",
+  code: string | null | undefined,
+): boolean {
+  return (
+    code !== (transport === "ws" ? WS_NOT_WAITING_CODE : REST_NOT_WAITING_CODE)
+  );
+}
+
+/**
+ * 보내는 카드 · 폼 응답을 실패 때 되살릴 값으로 담는다. 카드 · 폼을 내리기 전에 부른다.
+ * 떠 있는 카드 · 폼이 없으면(그래프 Form 노드) `null` 이다.
+ */
+function captureFormReply(
+  state: ReturnType<typeof useExecutionStore.getState>,
+  optimisticItem: ConversationItem,
+  formData: Record<string, unknown>,
+  options: SubmitFormOptions | undefined,
+) {
+  return captureSentPromptReply(
+    state,
+    optimisticItem,
+    options?.sopCardDrafts
+      ? { sopCardDrafts: options.sopCardDrafts }
+      : { formValues: formData },
+  );
+}
+
+/** REST 제출이 실패했을 때 store 를 되돌린다. 토스트는 호출자가 띄운다. */
+function settleFailedRestSubmit(
+  promptReply: ReturnType<typeof captureFormReply>,
+  executionId: string,
+  waitingNodeId: string | null,
+  err: unknown,
+): void {
+  const store = useExecutionStore.getState();
+  if (promptReply) {
+    store.settleFailedPromptReply(
+      promptReply,
+      isRestorableFailure("rest", continueRestErrorCode(err)),
+    );
+  } else if (
+    // 그 사이 다른 실행이나 다음 입력 대기로 넘어갔으면 지금 켜진 표시는 이 제출의 것이 아니다.
+    store.executionId === executionId &&
+    store.waitingNodeId === waitingNodeId
+  ) {
+    store.setWaitingAiResponse(false);
+  }
+}
+
+/**
+ * WS ack 실패 때 store 를 되돌린다. 토스트는 호출자가 띄운다.
+ * 그래프 Form 노드(`promptReply` 가 `null`)는 폼이 이미 내려갔고 사용자가 낸 내용이 보이도록 제출 항목은
+ * 남기고 응답 대기 표시만 끈다. REST 와 달리 실행 · 노드 확인이 없다. 이 변경 전부터 그랬고
+ * 그래프 Form 의 실패 처리는 CLE-T-RVMRYB 에서 다룬다.
+ */
+function settleFailedWsSubmit(
+  promptReply: ReturnType<typeof captureFormReply>,
+  ack: { errorCode?: string | null },
+  setWaitingAiResponse: (value: boolean) => void,
+): void {
+  if (promptReply) {
+    useExecutionStore
+      .getState()
+      .settleFailedPromptReply(promptReply, isRestorableFailure("ws", ack.errorCode));
+  } else {
+    setWaitingAiResponse(false);
+  }
+}
+
 /**
  * REST `POST /executions/:id/continue` 실패를 토스트 문구로 바꾼다(CLE-T-5P1ADY).
  * 422 `INVALID_STATE` 는 WS `INVALID_EXECUTION_STATE` 와 같은 뜻이라 같은 지역화 문구를 쓴다.
@@ -164,7 +249,7 @@ function localizeRetryAckError(t: TFunction, ack: RetryLastTurnAck): string {
 function localizeContinueRestError(t: TFunction, err: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(err)) {
     const code = extractApiCode(err);
-    if (code === "INVALID_STATE") {
+    if (code === REST_NOT_WAITING_CODE) {
       return t("executions.interactionError.invalidState");
     }
     if (code === "VALIDATION_ERROR") {
@@ -178,28 +263,18 @@ function localizeContinueRestError(t: TFunction, err: unknown): string {
 /**
  * 실시간 연결이 끊긴 동안 폼 값을 REST 로 보낸다(CLE-T-5P1ADY). 성공 응답은 접수만 뜻하므로
  * store 는 건드리지 않는다. 이어 진행된 상태는 폴링 응답이 `applyExecutionSnapshot` 으로 넣는다.
- * 실패하면 WS ack 실패처럼 응답 대기 표시를 끄고 토스트를 띄운다.
- *
- * 응답 대기 표시는 store 가 제출한 입력 대기(같은 실행 · 같은 `waitingNodeId`)에 그대로 있을
- * 때만 끈다. 그 사이 다른 실행으로 바뀌었거나 같은 실행이 다음 입력 대기로 넘어가 표시가 다시
- * 켜졌으면 그 표시는 이 제출의 것이 아니므로 두고 토스트만 띄운다.
+ * 실패하면 WS ack 실패처럼 `onFailure` 로 store 를 되돌리고 토스트를 띄운다.
  */
 function submitFormOverRest(
   t: TFunction,
   executionId: string,
-  waitingNodeId: string | null,
   formData: Record<string, unknown>,
+  onFailure: (err: unknown) => void,
 ): void {
   executionsApi
     .continueExecution(executionId, formData)
     .catch((err: unknown) => {
-      const store = useExecutionStore.getState();
-      if (
-        store.executionId === executionId &&
-        store.waitingNodeId === waitingNodeId
-      ) {
-        store.setWaitingAiResponse(false);
-      }
+      onFailure(err);
       toast.error(localizeContinueRestError(t, err));
     });
 }
@@ -279,6 +354,8 @@ function emitAndAwaitAckEvent<E extends keyof AckByEvent>(
 export interface SubmitFormOptions {
   /** 폼 제출 항목 대신 넣을 사용자 메시지 문구 */
   optimisticUserText?: string;
+  /** SOP 확인 카드 응답이면 그때 열려 있던 수정 칸의 글. 실패해 카드를 다시 띄울 때 채운다 */
+  sopCardDrafts?: PromptInputs["sopCardDrafts"];
 }
 
 export interface ExecutionInteractionCommands {
@@ -289,20 +366,28 @@ export interface ExecutionInteractionCommands {
    * 1. `addConversationMessage` — presentation_user turn (interactionType:
    *    'form_submitted') 을 chat thread 에 즉시 추가. WS 응답의 authoritative
    *    snapshot 이 도착하면 setConversationMessages 가 덮어씀 (dedup 자연 처리).
-   * 2. `setWaitingAiResponse(true)` — AI 응답 인디케이터 활성. ack 실패 시
-   *    `setWaitingAiResponse(false)` 로 해제 (spinner 만 해제, optimistic turn 유지).
+   * 2. `setWaitingAiResponse(true)` — AI 응답 인디케이터 활성.
    * 3. WS emit `execution.submit_form` → ack event `execution.form_submitted`.
    *    ack 실패 시 `localizeContinuationAckError` 로 지역화한 문구를 `toast.error` 로 표시.
    *
    * 소켓이 끊겨 있으면 3 대신 REST `POST /executions/:id/continue` 로 보낸다(CLE-T-5P1ADY,
    * `submitFormOverRest`). 1 · 2 는 같다.
    *
+   * 실패하면 화면을 이렇게 되돌린다.
+   * - SOP 확인 카드 · `render_form` 폼: `settleFailedPromptReply` 가 1 의 항목을 빼고 카드 · 폼을 고치던 값과
+   *   함께 다시 띄운다. 실행이 더는 입력 대기가 아니라는 실패(WS `INVALID_EXECUTION_STATE` · REST
+   *   `INVALID_STATE`)면 다시 띄우지 않고 2 만 끈다(CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」).
+   * - 그래프 Form 노드: 2 만 끄고 1 의 항목은 남긴다.
+   *
    * 보냈으면 `true`, 실행 ID 가 없어 보내지 않았으면 `false` 다.
+   *
+   * 호출 순서: 호출자는 `true` 를 받은 뒤 카드 · 폼을 내린다. 되살릴 값은 이 함수가 내리기 전에 담는다.
+   * 이미 내린 뒤에 부르면 되살릴 것이 없어 실패해도 응답 대기 표시만 끈다.
    *
    * `options.optimisticUserText` 를 주면 1 의 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다.
    * SOP 확인 카드 응답이 쓴다. 서버는 카드 응답을 버튼 문구(확정 · 취소 · 수정)의 사용자 턴으로 남기고
    * `execution.user_message` 를 보내지 않으므로 이 항목은 다음 대화 스냅샷이 덮을 때까지 낙관적
-   * 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-EXEC 「응답」).
+   * 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-CARD 「응답」).
    */
   submitForm: (
     formData: Record<string, unknown>,
@@ -374,20 +459,34 @@ export function useExecutionInteractionCommands(
       // W9 (SUMMARY): sendMessage 는 `const { conversationMessages }` 만 구조
       // 분해하지만, submitForm 은 waitingNodeId + nodeResults 도 필요 (form 노드
       // 메타를 presentation turn 에 채우기 위해). 의도적 패턴 차이 — 불일치 아님.
-      const { conversationMessages, waitingNodeId, nodeResults } =
-        useExecutionStore.getState();
+      const sentState = useExecutionStore.getState();
+      const { conversationMessages, waitingNodeId, nodeResults } = sentState;
       const waitingNode = waitingNodeId
         ? nodeResults.find((n) => n.nodeId === waitingNodeId)
         : undefined;
       const optimisticUserText = options?.optimisticUserText;
-      addConversationMessage(
+      const optimisticItem =
         optimisticUserText !== undefined
           ? buildOptimisticUserItem(optimisticUserText, conversationMessages)
-          : buildOptimisticFormItem(formData, conversationMessages, waitingNode),
+          : buildOptimisticFormItem(formData, conversationMessages, waitingNode);
+      // 호출자는 이 함수가 `true` 를 돌려준 뒤 카드 · 폼을 내린다. 내리기 전 값을 여기서 담는다.
+      const promptReply = captureFormReply(
+        sentState,
+        optimisticItem,
+        formData,
+        options,
       );
+      addConversationMessage(optimisticItem);
       setWaitingAiResponse(true);
       if (!target.ws) {
-        submitFormOverRest(t, target.executionId, waitingNodeId, formData);
+        submitFormOverRest(t, target.executionId, formData, (err) =>
+          settleFailedRestSubmit(
+            promptReply,
+            target.executionId,
+            waitingNodeId,
+            err,
+          ),
+        );
         return true;
       }
       emitAndAwaitAckEvent(
@@ -396,10 +495,7 @@ export function useExecutionInteractionCommands(
         { executionId: target.executionId, formData },
         "execution.form_submitted",
         (ack) => {
-          // Server rejected. `sendMessage` 와 평행으로 spinner 만 해제 +
-          // toast. optimistic presentation_user 는 유지 (사용자가 제출한
-          // 내용 가시화 — 재시도 안내 차원). spec §Rationale.
-          setWaitingAiResponse(false);
+          settleFailedWsSubmit(promptReply, ack, setWaitingAiResponse);
           toast.error(localizeContinuationAckError(t, ack));
         },
       );

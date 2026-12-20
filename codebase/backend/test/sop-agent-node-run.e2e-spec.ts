@@ -430,7 +430,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
       (rewaited.nodeOutput as Record<string, unknown>).conversationConfig,
     ).toMatchObject(prompts);
     // 턴을 돌리지 않았으니 응답이 없다. 직전 응답을 `execution.ai_message` 로 다시 보내지 않고 같은 대기만 한 번 보낸다
-    // (CLE-NODE-SOP-EXEC 「응답」, NERV Task CLE-T-TK1TMJ). 응답 이벤트는 대기 이벤트보다 먼저 나가므로 대기를 받은 지금
+    // (CLE-NODE-SOP-CARD 「응답」, NERV Task CLE-T-TK1TMJ). 응답 이벤트는 대기 이벤트보다 먼저 나가므로 대기를 받은 지금
     // 없으면 나가지 않은 것이다.
     expect(received).not.toContain('execution.ai_message');
     expect(

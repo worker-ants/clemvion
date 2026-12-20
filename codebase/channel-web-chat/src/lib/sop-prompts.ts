@@ -1,5 +1,5 @@
 // SOP 에이전트 노드의 확인 카드 · 선택지 wire 파싱과 카드 응답 형식.
-// 화면 규칙: CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」. 필드 · 응답 형식: CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」.
+// 화면 규칙: CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」. 필드 · 응답 형식: CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」.
 //
 // SOP 노드는 `ai_conversation` 대기로 오고(엔진 내부 표면 `sop_confirmation` 은 외부에서 `ai_conversation` 으로
 // 합쳐진다) 카드와 선택지는 `conversationConfig.pendingConfirmations` · `pendingChoices` 에 실린다. 위젯은
@@ -25,7 +25,7 @@ export interface SopCardValue {
 
 /**
  * 확인 카드 하나. 위젯이 쓰는 필드만 둔다. 필드 이름은 백엔드 `SopPendingConfirmation` 과 같다
- * (CLE-NODE-SOP-EXEC 「대기 출력」). `actionKind` · `level` · `raisedBy` 는 위젯 화면에 쓰지 않아 받지 않는다.
+ * (CLE-NODE-SOP-CARD 「대기 출력」). `actionKind` · `level` · `raisedBy` 는 위젯 화면에 쓰지 않아 받지 않는다.
  */
 export interface SopPendingConfirmation {
   caseId: string;
@@ -112,7 +112,7 @@ export function sopCardKey(card: SopCardKeyFields): string {
 
 /**
  * 카드 응답 `submit_form` 의 `data`(WS 의 `formData`). `caseId` · `actionId` · `version` 은 누른 카드의 값을
- * 그대로 싣고 `toolCallId` 는 보내지 않는다. `changes` 는 `modify` 일 때만 싣는다(CLE-NODE-SOP-EXEC 「응답」).
+ * 그대로 싣고 `toolCallId` 는 보내지 않는다. `changes` 는 `modify` 일 때만 싣는다(CLE-NODE-SOP-CARD 「응답」).
  */
 export function buildSopCardFormData(
   card: SopCardKeyFields,

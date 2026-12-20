@@ -321,7 +321,7 @@ export type WaitingInteractionType =
   // spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii — AI Agent multi-turn 이
   // `render_form` 도구를 호출해 form 제출 대기 중일 때.
   | 'ai_form_render'
-  // SOP 에이전트 노드가 확인 카드를 보이고 기다릴 때(CLE-NODE-SOP-EXEC 「확인 카드」).
+  // SOP 에이전트 노드가 확인 카드를 보이고 기다릴 때(CLE-NODE-SOP-CARD 「확인 카드」).
   // `ai_form_render` 처럼 `ai_conversation` 의 하위 상태이고 외부 표면에서는 `ai_conversation` 으로 합친다.
   | 'sop_confirmation';
 
@@ -5763,7 +5763,7 @@ export class ExecutionEngineService
     const node = await this.nodeRepository.findOneBy({ id: nodeExec.nodeId });
     if (!node) return;
     // SOP 에이전트 노드의 폼 제출은 확인 카드 응답이다. 형식이 틀리면 노드에 넘기지 않고 거부한다
-    // (CLE-NODE-SOP-EXEC 「응답」). 키가 지금 카드와 다르기만 한 응답은 받고 노드가 지금 카드를 다시 보인다.
+    // (CLE-NODE-SOP-CARD 「응답」). 키가 지금 카드와 다르기만 한 응답은 받고 노드가 지금 카드를 다시 보인다.
     const sopViolation = sopCardResponseViolationOf(node.type, formData);
     if (sopViolation) {
       throw new FormValidationError(sopViolation.field, sopViolation.message);

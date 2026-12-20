@@ -12,8 +12,10 @@ import {
   formatSopValue,
   isSopValueMasked,
   readSopPendingPrompts,
+  sopCardKey,
   sopValueEditKind,
   type SopCardDecision,
+  type SopCardDrafts,
   type SopPendingChoice,
   type SopPendingConfirmation,
   type SopPendingConfirmationValue,
@@ -38,10 +40,22 @@ export interface SopPendingPromptsProps {
    * 카드 응답. `decisionText` 는 누른 버튼의 이름이고 호출자가 보낸 직후의 사용자 메시지로 쓴다.
    * 서버도 고른 버튼의 문구를 대화 기록에 남기고 다음 대화 스냅샷이 이 메시지를 덮는다.
    * 보냈으면 `true` 다. `false` 면 수정 칸과 고치던 글을 그대로 둔다. 없으면 카드 버튼을 잠근다.
+   *
+   * `drafts` 는 보낼 때 수정 칸을 열어 둔 카드 모두의 글이다. 응답 하나에 카드가 모두 내려가므로 실패해 다시
+   * 띄울 때 이 글을 `initialDrafts` 로 받아 채운다(CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」).
    */
-  onRespond?: (formData: Record<string, unknown>, decisionText: string) => boolean;
+  onRespond?: (
+    formData: Record<string, unknown>,
+    decisionText: string,
+    drafts: SopCardDrafts,
+  ) => boolean;
   /** 선택지 응답. 보내지 못했으면 `false` 다 */
   onChoose: (label: string) => boolean;
+  /**
+   * 처음 그릴 때 채울 수정 칸의 글. 글이 있는 카드는 수정 칸을 연 채로 그린다.
+   * 마운트 때만 읽으므로 값을 바꿔 다시 채우려면 호출자가 `key` 를 바꿔 새로 그려야 한다.
+   */
+  initialDrafts?: SopCardDrafts;
 }
 
 export function SopPendingPrompts({
@@ -49,7 +63,9 @@ export function SopPendingPrompts({
   isDisabled,
   onRespond,
   onChoose,
+  initialDrafts,
 }: SopPendingPromptsProps) {
+  const [drafts, setDrafts] = useState<SopCardDrafts>(initialDrafts ?? {});
   const prompts = useMemo(
     () => readSopPendingPrompts(conversationConfig),
     [conversationConfig],
@@ -59,15 +75,28 @@ export function SopPendingPrompts({
   }
   return (
     <div className="mt-3 flex flex-col gap-3" data-testid="sop-pending-prompts">
-      {prompts.confirmations.map((card) => (
-        <SopConfirmationCard
-          // 같은 요청 건이 새 카드를 내면 수정 중이던 글을 버린다.
-          key={`${card.caseId}:${card.actionId}:${card.version}`}
-          card={card}
-          isDisabled={isDisabled || !onRespond}
-          onRespond={onRespond}
-        />
-      ))}
+      {prompts.confirmations.map((card) => {
+        // 같은 요청 건이 새 카드를 내면 키가 달라져 수정 중이던 글을 버린다.
+        const key = sopCardKey(card);
+        return (
+          <SopConfirmationCard
+            key={key}
+            card={card}
+            isDisabled={isDisabled || !onRespond}
+            drafts={drafts[key] ?? null}
+            onDraftsChange={(next) =>
+              setDrafts((prev) => {
+                const others = { ...prev };
+                delete others[key];
+                return next ? { ...others, [key]: next } : others;
+              })
+            }
+            onRespond={(formData, decisionText) =>
+              onRespond?.(formData, decisionText, drafts) ?? false
+            }
+          />
+        );
+      })}
       {prompts.choices.map((choice) => (
         <SopChoiceButtons
           key={choice.caseId}
@@ -83,15 +112,18 @@ export function SopPendingPrompts({
 function SopConfirmationCard({
   card,
   isDisabled,
+  drafts,
+  onDraftsChange,
   onRespond,
 }: {
   card: SopPendingConfirmation;
   isDisabled: boolean;
-  onRespond?: SopPendingPromptsProps["onRespond"];
+  /** 수정 중이면 고칠 수 있는 값마다 입력 칸 글을 둔다. `null` 이면 수정 중이 아니다 */
+  drafts: Record<string, string> | null;
+  onDraftsChange: (next: Record<string, string> | null) => void;
+  onRespond: (formData: Record<string, unknown>, decisionText: string) => boolean;
 }) {
   const t = useT();
-  // 수정 중이면 고칠 수 있는 값마다 입력 칸 글을 둔다. null 이면 수정 중이 아니다.
-  const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
   const editableValues = card.values.filter((v) => v.editable);
   const editing = drafts !== null;
   const { changes, invalid, masked } = useMemo(
@@ -119,19 +151,18 @@ function SopConfirmationCard({
   };
 
   const respond = (decision: SopCardDecision, edited?: Record<string, unknown>) => {
-    if (!onRespond) return;
     const sent = onRespond(
       buildSopCardFormData(card, decision, edited),
       decisionLabel(decision),
     );
     // 보내지 못했으면 고치던 글을 남겨 다시 보낼 수 있게 한다.
-    if (sent) setDrafts(null);
+    if (sent) onDraftsChange(null);
   };
 
   // 입력 칸의 처음 글은 보이던 값이다. 참거짓은 선택 상자 값(`"true"` · `"false"`)과 같은 글이 된다.
   // 가려진 값은 마스킹 마커가 다시 입력이 되지 않게 빈 칸으로 시작한다(CLE-API-EGRESS 규칙 9).
   const startEditing = () => {
-    setDrafts(
+    onDraftsChange(
       Object.fromEntries(
         editableValues.map((v) => [
           v.name,
@@ -180,9 +211,7 @@ function SopConfirmationCard({
                 draft={drafts && v.editable ? (drafts[v.name] ?? "") : null}
                 invalid={invalid.includes(v.name)}
                 maskedInput={masked.includes(v.name)}
-                onDraftChange={(next) =>
-                  setDrafts((prev) => (prev ? { ...prev, [v.name]: next } : prev))
-                }
+                onDraftChange={(next) => onDraftsChange({ ...drafts, [v.name]: next })}
               />
             ))}
           </tbody>
@@ -194,7 +223,7 @@ function SopConfirmationCard({
           <SopCardEditButtons
             canSubmit={!isDisabled && canSubmitModify}
             onSubmit={() => respond("modify", changes)}
-            onBack={() => setDrafts(null)}
+            onBack={() => onDraftsChange(null)}
           />
         ) : (
           <SopCardDecisionButtons

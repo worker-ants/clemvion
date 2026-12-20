@@ -104,7 +104,7 @@ export interface SopConversationPrompts {
 }
 
 /**
- * 재개 상태의 카드 · 선택지를 `conversationConfig` 에 더할 필드로 꺼낸다(CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」).
+ * 재개 상태의 카드 · 선택지를 `conversationConfig` 에 더할 필드로 꺼낸다(CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」).
  * SOP 노드가 아니거나 둘 다 비었으면 빈 객체다. 카드는 확인 카드 대기에만 있고 선택지는 두 대기 표면 모두에 있을 수 있다.
  */
 export function sopConversationPromptsOf(
@@ -185,7 +185,7 @@ export function sopResumedFormData(
 }
 
 /**
- * SOP 노드에 온 `submit_form` 의 카드 응답 형식을 명령 경계에서 검사한다(CLE-NODE-SOP-EXEC 「응답」). 틀리면 걸린 키와
+ * SOP 노드에 온 `submit_form` 의 카드 응답 형식을 명령 경계에서 검사한다(CLE-NODE-SOP-CARD 「응답」). 틀리면 걸린 키와
  * 이유를 돌려준다. SOP 노드가 아니면 null 이다. 키가 지금 보류 중인 카드와 다른 응답은 여기서 거부하지 않는다.
  */
 export function sopCardResponseViolationOf(
@@ -225,7 +225,7 @@ export interface SopTraceTurnRecord {
 /**
  * SOP 에이전트 노드가 재개 입력으로 턴을 돌리지 않고 지금 대기를 그대로 뒀는지 본다. 핸들러가 반환에 싣는 내부 필드
  * `SOP_TURN_SKIPPED_FIELD` 가 `true` 일 때만 참이다. 그런 재개(보류 카드가 없는 카드 응답 등)에는 응답이 없으므로 엔진은
- * `execution.ai_message` 를 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다(CLE-NODE-SOP-EXEC
+ * `execution.ai_message` 를 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다(CLE-NODE-SOP-CARD
  * 「응답」). SOP 노드가 아니면 늘 거짓이라 다른 대화 노드의 재개 경로는 바뀌지 않는다.
  */
 export function sopTurnSkipped(

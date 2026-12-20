@@ -450,7 +450,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       expect(seen[0]).not.toHaveProperty('identity');
     });
 
-    describe('확인 카드 · 선택지 대기 (CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」)', () => {
+    describe('확인 카드 · 선택지 대기 (CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」)', () => {
       const PARAMS = {
         orderId: {
           value: 'O-1',

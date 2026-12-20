@@ -916,6 +916,7 @@ describe("ConversationInspector — SOP 확인 카드 · 선택지", () => {
     expect(onRespondSopCard).toHaveBeenCalledWith(
       { decision: "confirm", caseId: "case-1", actionId: "act-1", version: 1 },
       "확정",
+      {},
     );
     fireEvent.click(screen.getByRole("button", { name: "교환" }));
     expect(props.onSendMessage).toHaveBeenCalledWith("교환");

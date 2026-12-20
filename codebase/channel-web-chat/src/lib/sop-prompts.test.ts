@@ -10,7 +10,7 @@ import {
 } from "./sop-prompts";
 
 // SOP 확인 카드 · 선택지 wire 파싱과 카드 응답 형식(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」,
-// CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」, NERV Task CLE-T-A5ENNW).
+// CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」, NERV Task CLE-T-A5ENNW).
 
 const CARD = {
   caseId: "case-1",

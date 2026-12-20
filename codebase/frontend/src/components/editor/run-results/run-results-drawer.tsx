@@ -133,6 +133,7 @@ export function RunResultsDrawer() {
     conversationMessages,
     isWaitingAiResponse,
     pendingFormToolCallId,
+    promptRender,
     resumeFromForm,
     resumeFromAiRenderForm,
     resumeFromButtons,
@@ -457,6 +458,7 @@ export function RunResultsDrawer() {
               onAiRenderFormSubmit={resumeFromAiRenderForm}
               onSopConfirmationRespond={resumeFromSopConfirmation}
               pendingFormToolCallId={pendingFormToolCallId}
+              promptRender={promptRender}
               onButtonClick={resumeFromButtons}
               onConversationEnd={resumeFromConversation}
               onSelectConversationItem={selectConversationItem}

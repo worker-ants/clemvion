@@ -344,7 +344,7 @@ export const editor = {
     formMaskedDefaultHint:
       "기본값이 자격증명으로 판별되어 가려졌어요. 값을 직접 입력해 주세요.",
   },
-  // SOP 에이전트 노드 대기의 확인 카드 · 선택지(CLE-NODE-SOP-EXEC 「표면별 표시와 응답」).
+  // SOP 에이전트 노드 대기의 확인 카드 · 선택지(CLE-NODE-SOP-CARD 「표면별 표시와 응답」).
   // 편집기 화면 문구라 CLE-UI-I18N 「규칙」 7 에 따라 해요체로 쓰고, 버튼 이름은 웹채팅 위젯과 같은 문구를 쓴다.
   sopCard: {
     ariaLabel: "확인 카드",

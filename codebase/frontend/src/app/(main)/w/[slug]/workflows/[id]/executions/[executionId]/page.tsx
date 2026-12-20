@@ -532,6 +532,7 @@ function NodeResultsTab({
     conversationMessages,
     isWaitingAiResponse,
     pendingFormToolCallId,
+    promptRender,
     resumeFromForm,
     resumeFromAiRenderForm,
     resumeFromButtons,
@@ -636,6 +637,7 @@ function NodeResultsTab({
           onAiRenderFormSubmit={resumeFromAiRenderForm}
           onSopConfirmationRespond={resumeFromSopConfirmation}
           pendingFormToolCallId={pendingFormToolCallId}
+          promptRender={promptRender}
           onButtonClick={resumeFromButtons}
           onConversationEnd={resumeFromConversation}
           onSelectConversationItem={setSelectedMsgIndex}

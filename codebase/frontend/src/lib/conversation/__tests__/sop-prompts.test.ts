@@ -10,7 +10,7 @@ import {
   type SopPendingConfirmationValue,
 } from "@/lib/conversation/sop-prompts";
 
-/** CLE-NODE-SOP-EXEC 「확인 카드」 대기 출력 모양의 카드 하나. */
+/** CLE-NODE-SOP-CARD 「확인 카드」 대기 출력 모양의 카드 하나. */
 const CARD = {
   caseId: "case-1",
   actionId: "act-1",

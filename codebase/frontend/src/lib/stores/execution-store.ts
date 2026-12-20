@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { SopCardDrafts } from "../conversation/sop-prompts";
 
 export type ExecutionStatus =
   | "idle"
@@ -79,7 +80,7 @@ export interface NodeResult {
  * 응답해야 한다 (spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii).
  * `sop_confirmation` 은 SOP 에이전트 노드가 확인 카드(`conversationConfig.pendingConfirmations`)를
  * 보이고 기다리는 `ai_conversation` 의 하위 상태다. 카드 응답도 `submit_form` 이다
- * (CLE-NODE-SOP-EXEC 「확인 카드」).
+ * (CLE-NODE-SOP-CARD 「확인 카드」).
  */
 export type WaitingInteractionType =
   | "form"
@@ -239,6 +240,38 @@ export interface PendingLastTurnRetry {
   nodeExecutionId: string;
 }
 
+/**
+ * 다시 띄운 카드 · 폼에 채울 값(CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」).
+ */
+export interface PromptInputs {
+  /** 보낼 때 수정 칸을 열어 둔 SOP 확인 카드의 글 */
+  sopCardDrafts?: SopCardDrafts;
+  /** 제출한 `render_form` 폼 값. 파일 필드는 폼이 비운다 */
+  formValues?: Record<string, unknown>;
+}
+
+/** 입력 대기의 카드 · 폼을 언제 새로 그리고 무엇을 채울지. */
+export interface PromptRender {
+  /**
+   * 카드 · 폼을 새로 그릴 때마다 1 오른다. 새 입력 대기가 왔을 때, 실패한 응답의 카드 · 폼을 다시 띄울 때,
+   * 실행을 바꾸거나 비울 때다. 화면은 React key 에 넣고 실패 처리는 보낸 뒤 화면이 바뀌었는지 볼 때 쓴다.
+   */
+  epoch: number;
+  /** 이번 `epoch` 의 카드 · 폼에 채울 값. 처음 모습으로 그릴 때는 `null` 이다 */
+  restoredInputs: PromptInputs | null;
+}
+
+/** 보낸 카드 응답 · 폼 제출. 실패하면 이 값으로 되돌린다. `captureSentPromptReply` 가 만든다. */
+export interface SentPromptReply {
+  epoch: number;
+  waitingNodeId: string | null;
+  /** `waitingConversationConfig` 에서 내리기 전의 카드(`pendingConfirmations`) · 폼(`pendingFormToolCall`) */
+  prompts: Record<string, unknown>;
+  /** 보낼 때 `conversationMessages` 에 넣은 항목 */
+  optimisticItem: ConversationItem;
+  inputs: PromptInputs;
+}
+
 interface ExecutionState {
   executionId: string | null;
   status: ExecutionStatus;
@@ -292,6 +325,7 @@ interface ExecutionState {
   waitingConversationConfig: unknown;
   conversationMessages: ConversationItem[];
   isWaitingAiResponse: boolean;
+  promptRender: PromptRender;
   /**
    * 마지막 턴 재시도(`execution.retry_last_turn`) ack 가 성공한 뒤 재시도 턴이 끝나기를
    * 기다리는 중이면 재시도한 노드 실행 ID. 실행은 재시도 턴이 끝날 때까지 `failed` 라서
@@ -383,6 +417,14 @@ interface ExecutionState {
    * 카드 응답은 대화 한복판의 입력 한 건이고 서버는 그 결과로 다음 대기를 다시 보낸다.
    */
   resumeFromSopConfirmation: () => void;
+  /**
+   * 보낸 카드 응답 · 폼 제출이 실패했을 때 부른다(CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」).
+   *
+   * 화면이 보낸 직후 그대로일 때만 응답 대기 표시를 끈다. 같은 실행이 같은 노드에서 기다리고 그 사이 새 입력
+   * 대기가 오지 않았어야 한다. 아니면 아무것도 바꾸지 않는다. `restorable` 이면 카드 · 폼을 보낸 값과 함께 다시
+   * 띄우고 보낼 때 넣은 대화 항목을 뺀다. 토스트는 호출자가 띄운다.
+   */
+  settleFailedPromptReply: (reply: SentPromptReply, restorable: boolean) => void;
   addConversationMessage: (item: ConversationItem) => void;
   /**
    * Replace the entire conversation message list. Used when an authoritative
@@ -571,6 +613,27 @@ const CLEAR_INPUT_AFFORDANCE = {
   pendingLastTurnRetry: null as PendingLastTurnRetry | null,
 };
 
+function replaceConversationMessages(
+  state: Pick<ExecutionState, "selectedConversationItemIndex">,
+  items: ConversationItem[],
+): Pick<ExecutionState, "conversationMessages" | "selectedConversationItemIndex"> {
+  const idx = state.selectedConversationItemIndex;
+  // Preserve the user's selection when the new array is at least as long;
+  // otherwise drop it so the inspector falls back to the node-level view.
+  const nextIndex = idx != null && idx >= 0 && idx < items.length ? idx : null;
+  return {
+    conversationMessages: items,
+    selectedConversationItemIndex: nextIndex,
+  };
+}
+
+/** 카드 · 폼을 처음 모습으로 새로 그리게 한다. */
+function freshPromptRender(
+  state: Pick<ExecutionState, "promptRender">,
+): PromptRender {
+  return { epoch: state.promptRender.epoch + 1, restoredInputs: null };
+}
+
 /**
  * 들어온 노드 결과가 마지막 턴 재시도의 새 행이 끝났다는 뜻인지. 새 행은 재시도한 행과 같은
  * 노드의 다른 노드 실행 행이다. 그 행이 `failed` · `cancelled` 로 들어오면 재시도는 끝났다.
@@ -664,6 +727,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   waitingConversationConfig: null,
   conversationMessages: [],
   isWaitingAiResponse: false,
+  promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
   selectedResultNodeId: null,
   selectedConversationItemIndex: null,
@@ -671,7 +735,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   drawerExpanded: true,
 
   startExecution: (executionId: string) =>
-    set({
+    set((state) => ({
       executionId,
       status: "running",
       nodeStatuses: new Map(),
@@ -681,10 +745,11 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: new Date().toISOString(),
       selectedResultNodeId: null,
+      promptRender: freshPromptRender(state),
       // §9.7.1 — startExecution 만 두 묶음 모두 클리어
       ...CLEAR_INPUT_AFFORDANCE,
       ...CLEAR_CONVERSATION_SNAPSHOT,
-    }),
+    })),
 
   // §7 — 과거 실행 적재용 reset. startExecution 과 동일한 per-execution 클리어를
   // 수행하되 startedAt 은 과거 실행의 실제 시작 시각을 보존하고, status 는
@@ -692,7 +757,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   // `drawerExpanded`(UI 선호)는 의도적으로 유지 — 히스토리 로드가 드로어 펼침
   // 상태를 강제로 바꾸지 않는다(사용자가 접어둔 상태면 접힌 채로 적재).
   startHistoryView: (executionId: string, startedAt: string | null) =>
-    set({
+    set((state) => ({
       executionId,
       status: "running",
       nodeStatuses: new Map(),
@@ -702,9 +767,10 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt,
       selectedResultNodeId: null,
+      promptRender: freshPromptRender(state),
       ...CLEAR_INPUT_AFFORDANCE,
       ...CLEAR_CONVERSATION_SNAPSHOT,
-    }),
+    })),
 
   updateNodeStatus: (nodeId: string, info: NodeStatusInfo) =>
     set((state) => {
@@ -916,6 +982,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingInteractionType: "form",
       waitingButtonConfig: null,
       waitingConversationConfig: null,
+      promptRender: freshPromptRender(state),
       pendingLastTurnRetry: null,
       // Prefer the per-iteration id so the timeline highlights the exact row
       // that's waiting — falling back to nodeId for events that don't carry
@@ -982,6 +1049,33 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       };
     }),
 
+  settleFailedPromptReply: (reply, restorable) =>
+    set((state) => {
+      // 실행이 바뀌면 `epoch` 가 오르고, 대기가 풀리면 `waitingNodeId` 가 빈다.
+      if (
+        state.promptRender.epoch !== reply.epoch ||
+        state.waitingNodeId !== reply.waitingNodeId
+      ) {
+        return {};
+      }
+      if (!restorable) return { isWaitingAiResponse: false };
+      return {
+        ...replaceConversationMessages(
+          state,
+          state.conversationMessages.filter((item) => item !== reply.optimisticItem),
+        ),
+        isWaitingAiResponse: false,
+        waitingConversationConfig: {
+          ...(state.waitingConversationConfig as Record<string, unknown> | null),
+          ...reply.prompts,
+        },
+        promptRender: {
+          ...freshPromptRender(state),
+          restoredInputs: reply.inputs,
+        },
+      };
+    }),
+
   pauseForButtons: (nodeId: string, buttonConfig: unknown) =>
     set((state) => ({
       status: "waiting_for_input",
@@ -990,6 +1084,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingInteractionType: "buttons",
       waitingButtonConfig: buttonConfig,
       waitingConversationConfig: null,
+      promptRender: freshPromptRender(state),
       pendingLastTurnRetry: null,
       selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
     })),
@@ -1005,6 +1100,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingInteractionType: "ai_conversation",
       waitingButtonConfig: null,
       waitingConversationConfig: config,
+      promptRender: freshPromptRender(state),
       isWaitingAiResponse: false,
       pendingLastTurnRetry: null,
       selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
@@ -1019,17 +1115,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     })),
 
   setConversationMessages: (items: ConversationItem[]) =>
-    set((state) => {
-      const idx = state.selectedConversationItemIndex;
-      // Preserve the user's selection when the new array is at least as long;
-      // otherwise drop it so the inspector falls back to the node-level view.
-      const nextIndex =
-        idx != null && idx >= 0 && idx < items.length ? idx : null;
-      return {
-        conversationMessages: items,
-        selectedConversationItemIndex: nextIndex,
-      };
-    }),
+    set((state) => replaceConversationMessages(state, items)),
 
   appendOptimisticUserMessage: ({ content, receivedAt }) =>
     set((state) => {
@@ -1169,7 +1255,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     set((state) => ({ drawerExpanded: !state.drawerExpanded })),
 
   reset: () =>
-    set({
+    set((state) => ({
       executionId: null,
       status: "idle",
       nodeStatuses: new Map(),
@@ -1179,11 +1265,45 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: null,
       selectedResultNodeId: null,
+      promptRender: freshPromptRender(state),
       // reset 은 idle 복귀 — 두 묶음 모두 클리어 (startExecution 과 동일 정책)
       ...CLEAR_INPUT_AFFORDANCE,
       ...CLEAR_CONVERSATION_SNAPSHOT,
-    }),
+    })),
 }));
+
+/** 실패하면 되살릴 카드 · 폼이 `waitingConversationConfig` 에 실리는 키(SOP 확인 카드 · `render_form` 폼) */
+const RESTORABLE_PROMPT_KEYS = ["pendingConfirmations", "pendingFormToolCall"] as const;
+
+/**
+ * 지금 떠 있는 카드 · 폼에 보내는 응답을 {@link SentPromptReply} 로 담는다. 카드 · 폼을 내리기 전에 부른다.
+ * 떠 있는 카드 · 폼이 없으면(그래프 Form 노드) `null` 이다.
+ */
+export function captureSentPromptReply(
+  state: Pick<
+    ExecutionState,
+    "promptRender" | "waitingNodeId" | "waitingConversationConfig"
+  >,
+  optimisticItem: ConversationItem,
+  inputs: PromptInputs,
+): SentPromptReply | null {
+  const config = (state.waitingConversationConfig ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const prompts: Record<string, unknown> = {};
+  for (const key of RESTORABLE_PROMPT_KEYS) {
+    if (config[key]) prompts[key] = config[key];
+  }
+  if (Object.keys(prompts).length === 0) return null;
+  return {
+    epoch: state.promptRender.epoch,
+    waitingNodeId: state.waitingNodeId,
+    prompts,
+    optimisticItem,
+    inputs,
+  };
+}
 
 /**
  * store 가 끝난 실행을 담고 있는지. store 는 서버의 `cancelled` 를 `failed` 로 담으므로

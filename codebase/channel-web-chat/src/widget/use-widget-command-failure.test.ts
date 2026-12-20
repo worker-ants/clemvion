@@ -659,7 +659,7 @@ describe("useWidget — 명령 401 은 갱신을 한 번 시도한 뒤 판정한
   });
 });
 
-// SOP 확인 카드 응답(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」, CLE-NODE-SOP-EXEC 「응답」, NERV Task CLE-T-A5ENNW).
+// SOP 확인 카드 응답(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」, CLE-NODE-SOP-CARD 「응답」, NERV Task CLE-T-A5ENNW).
 // 카드 응답은 EIA `submit_form` 이고 REST 본문 필드는 `data` 다(WS 의 `formData`). `toolCallId` 는 보내지 않는다.
 describe("useWidget — SOP 확인 카드 응답(submit_form)", () => {
   const SOP_CARD = {

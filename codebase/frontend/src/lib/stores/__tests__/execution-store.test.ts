@@ -784,6 +784,95 @@ describe("useExecutionStore", () => {
     });
   });
 
+  // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」 — 새 입력 대기의 카드와 폼은 처음 모습으로 그린다.
+  // 화면은 `promptRender.epoch` 를 React key 에 넣어 새로 그릴 때를 안다.
+  describe("promptRender — 새 입력 대기마다 카드와 폼을 새로 그린다", () => {
+    const epoch = () => useExecutionStore.getState().promptRender.epoch;
+
+    it.each([
+      ["pauseForConversation", () => useExecutionStore.getState().pauseForConversation("n", {})],
+      ["pauseForForm", () => useExecutionStore.getState().pauseForForm("n", {})],
+      ["pauseForButtons", () => useExecutionStore.getState().pauseForButtons("n", {})],
+    ])("%s 는 epoch 를 올리고 채울 값을 비운다", (_name, pause) => {
+      useExecutionStore.setState({
+        promptRender: { epoch: 3, restoredInputs: { formValues: { a: 1 } } },
+      });
+
+      pause();
+
+      expect(useExecutionStore.getState().promptRender).toEqual({
+        epoch: 4,
+        restoredInputs: null,
+      });
+    });
+
+    it("입력 대기가 그대로면(대화 갱신 · 응답 대기 표시) epoch 를 바꾸지 않는다", () => {
+      useExecutionStore.getState().pauseForConversation("n", { message: "a" });
+      const before = epoch();
+
+      useExecutionStore.getState().updateConversationConfig({ turnCount: 2 });
+      useExecutionStore.getState().setConversationMessages([]);
+      useExecutionStore.getState().setWaitingAiResponse(true);
+
+      expect(epoch()).toBe(before);
+    });
+
+    it.each([
+      ["reset", () => useExecutionStore.getState().reset()],
+      ["startExecution", () => useExecutionStore.getState().startExecution("exec-2")],
+      ["startHistoryView", () => useExecutionStore.getState().startHistoryView("exec-1", null)],
+    ])("%s 도 epoch 를 올리고 채울 값을 비운다(앞 실행의 늦은 실패와 겹치지 않는다)", (_name, change) => {
+      useExecutionStore.setState({
+        promptRender: { epoch: 3, restoredInputs: { formValues: { a: 1 } } },
+      });
+
+      change();
+
+      expect(useExecutionStore.getState().promptRender).toEqual({
+        epoch: 4,
+        restoredInputs: null,
+      });
+    });
+  });
+
+  describe("settleFailedPromptReply — 보낸 항목을 뺄 때 고른 대화 항목", () => {
+    const item = (content: string): ConversationItem => ({
+      type: "user",
+      content,
+      turnIndex: 1,
+    });
+
+    function failWithSelection(selected: number) {
+      const store = useExecutionStore.getState();
+      store.startExecution("exec-1");
+      store.pauseForConversation("node-sop", { pendingConfirmations: null });
+      const sentItem = item("확정");
+      store.setConversationMessages([item("a"), item("b"), sentItem]);
+      store.selectConversationItem(selected);
+      store.settleFailedPromptReply(
+        {
+          waitingNodeId: "node-sop",
+          epoch: useExecutionStore.getState().promptRender.epoch,
+          prompts: { pendingConfirmations: [{}] },
+          optimisticItem: sentItem,
+          inputs: {},
+        },
+        true,
+      );
+      return useExecutionStore.getState();
+    }
+
+    it("남은 항목을 골라 두었으면 선택을 그대로 둔다", () => {
+      const state = failWithSelection(1);
+      expect(state.conversationMessages.map((m) => m.content)).toEqual(["a", "b"]);
+      expect(state.selectedConversationItemIndex).toBe(1);
+    });
+
+    it("뺀 항목을 골라 두었으면 선택을 푼다", () => {
+      expect(failWithSelection(2).selectedConversationItemIndex).toBeNull();
+    });
+  });
+
   describe("selectResultNode", () => {
     it("selects and deselects a result node", () => {
       useExecutionStore.getState().selectResultNode("n1");

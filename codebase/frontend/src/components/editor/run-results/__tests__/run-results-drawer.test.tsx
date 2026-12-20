@@ -1,15 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RunResultsDrawer } from "../run-results-drawer";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 
-const { wsEmitMock } = vi.hoisted(() => ({ wsEmitMock: vi.fn() }));
+const { wsEmitMock, wsOnceMock } = vi.hoisted(() => ({
+  wsEmitMock: vi.fn(),
+  wsOnceMock: vi.fn(),
+}));
 vi.mock("@/lib/websocket/ws-client", () => ({
   getWsClient: () => ({
     emit: wsEmitMock,
-    once: vi.fn(),
+    once: wsOnceMock,
     isConnected: () => true,
   }),
 }));
@@ -67,7 +70,10 @@ function pauseForSopConfirmation() {
         actionId: "act-1",
         version: 2,
         procedureName: "주문 취소",
-        values: [{ name: "orderId", label: "주문 번호", value: "O-1" }],
+        values: [
+          { name: "orderId", label: "주문 번호", value: "O-1" },
+          { name: "reason", label: "취소 사유", value: "단순 변심", editable: true },
+        ],
       },
     ],
   });
@@ -94,6 +100,7 @@ describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn() as never;
     wsEmitMock.mockReset();
+    wsOnceMock.mockReset();
     useLocaleStore.setState({ locale: "ko" });
     seedWaitingNode();
   });
@@ -165,5 +172,139 @@ describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
         pendingConfirmations: null,
       },
     });
+  });
+
+  // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」
+  describe("응답을 보낸 뒤 서버가 거절했을 때", () => {
+    const reasonInput = () => screen.getByRole("textbox", { name: "취소 사유" });
+
+    function sendModify(reason: string) {
+      fireEvent.change(reasonInput(), { target: { value: reason } });
+      fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
+    }
+
+    /** 마지막으로 보낸 `submit_form` 의 ack 를 돌려준다. */
+    function ack(payload: Record<string, unknown>) {
+      const [event, listener] = wsOnceMock.mock.lastCall!;
+      expect(event).toBe("execution.form_submitted");
+      act(() => listener(payload));
+    }
+
+    it("고치던 글과 함께 카드를 다시 띄우고, 다시 보내 또 실패해도 마지막 글로 되살린다", () => {
+      pauseForSopConfirmation();
+      renderDrawer();
+      fireEvent.click(screen.getByRole("button", { name: "수정" }));
+      sendModify("배송 지연");
+      expect(screen.queryByTestId("sop-confirmation-card")).not.toBeInTheDocument();
+      expect(runTree().getByText("수정")).toBeInTheDocument();
+
+      ack({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" });
+
+      expect(reasonInput()).toHaveValue("배송 지연");
+      expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeEnabled();
+      // 보낼 때 넣은 사용자 메시지는 뺀다.
+      expect(runTree().queryByText("수정")).not.toBeInTheDocument();
+
+      sendModify("주소 오류");
+      ack({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" });
+      expect(reasonInput()).toHaveValue("주소 오류");
+    });
+
+    it("새 입력 대기로 온 카드는 키가 같아도 처음 모습으로 그린다", () => {
+      pauseForSopConfirmation();
+      renderDrawer();
+      fireEvent.click(screen.getByRole("button", { name: "수정" }));
+      sendModify("배송 지연");
+
+      act(() => pauseForSopConfirmation());
+
+      expect(screen.getByRole("button", { name: "확정" })).toBeEnabled();
+      expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
+    });
+
+    it("실행이 더는 입력 대기가 아니라고 하면 카드를 다시 띄우지 않고 보낸 메시지를 남긴다", () => {
+      pauseForSopConfirmation();
+      renderDrawer();
+      fireEvent.click(screen.getByRole("button", { name: "확정" }));
+
+      ack({ success: false, errorCode: "INVALID_EXECUTION_STATE" });
+
+      expect(screen.queryByTestId("sop-confirmation-card")).not.toBeInTheDocument();
+      expect(runTree().getByText("확정")).toBeInTheDocument();
+      expect(useExecutionStore.getState().isWaitingAiResponse).toBe(false);
+    });
+  });
+});
+
+// CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」: `render_form` 폼.
+// 요약 화면(SummaryView)과 대화 항목을 고른 화면(SelectedItemDetail) 모두 `promptRender` 로 값을 채운다.
+describe("RunResultsDrawer — render_form 폼 제출 실패", () => {
+  const FORM_PRESENTATION = {
+    type: "form",
+    toolCallId: "call_form_1",
+    payload: {
+      title: "연락처",
+      submitLabel: "보내기",
+      fields: [{ name: "contact", type: "text", label: "연락처 입력" }],
+    },
+  };
+
+  function pauseForRenderForm() {
+    useExecutionStore.getState().pauseForConversation(NODE_ID, {
+      messages: [],
+      turnCount: 1,
+      maxTurns: 20,
+      pendingFormToolCall: { toolCallId: "call_form_1", formConfig: FORM_PRESENTATION.payload },
+    });
+    useExecutionStore.setState({ waitingInteractionType: "ai_form_render" });
+  }
+
+  const field = () => screen.getByLabelText(/연락처 입력/);
+
+  /** 폼에 값을 넣어 보내고 서버가 거절한 것으로 ack 한다. */
+  function sendAndFail(value: string) {
+    fireEvent.change(field(), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(screen.queryByLabelText(/연락처 입력/)).not.toBeInTheDocument();
+    const [event, listener] = wsOnceMock.mock.lastCall!;
+    expect(event).toBe("execution.form_submitted");
+    act(() => listener({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" }));
+  }
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn() as never;
+    wsEmitMock.mockReset();
+    wsOnceMock.mockReset();
+    useLocaleStore.setState({ locale: "ko" });
+    seedWaitingNode();
+    useExecutionStore.getState().setConversationMessages([
+      {
+        type: "assistant",
+        content: ASSISTANT_TEXT,
+        turnIndex: 1,
+        timestamp: "2026-12-19T03:00:00.000Z",
+        presentations: [FORM_PRESENTATION],
+      } as never,
+    ]);
+  });
+
+  it("요약 화면: 제출 실패 뒤 폼이 제출한 값으로 다시 나온다", () => {
+    pauseForRenderForm();
+    renderDrawer();
+
+    sendAndFail("010-1234-5678");
+
+    expect(field()).toHaveValue("010-1234-5678");
+  });
+
+  it("대화 항목을 고른 화면: 제출 실패 뒤 폼이 제출한 값으로 다시 나온다", () => {
+    pauseForRenderForm();
+    renderDrawer();
+    fireEvent.click(runTree().getByText(ASSISTANT_TEXT));
+    expect(useExecutionStore.getState().selectedConversationItemIndex).toBe(0);
+
+    sendAndFail("010-1234-5678");
+
+    expect(field()).toHaveValue("010-1234-5678");
   });
 });

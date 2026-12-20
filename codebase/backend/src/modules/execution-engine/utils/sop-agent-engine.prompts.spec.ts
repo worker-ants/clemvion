@@ -23,7 +23,7 @@ const CHOICE = {
   options: [{ procedureId: 'refund', label: '환불' }],
 };
 
-describe('SOP 카드 · 선택지 엔진 helper (CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」)', () => {
+describe('SOP 카드 · 선택지 엔진 helper (CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」)', () => {
   describe('sopConversationPromptsOf', () => {
     it('SOP 노드면 비지 않은 목록만 꺼낸다', () => {
       expect(
@@ -171,7 +171,7 @@ describe('SOP 카드 · 선택지 엔진 helper (CLE-NODE-SOP-EXEC 「확인 카
     });
   });
 
-  describe('sopTurnSkipped (CLE-NODE-SOP-EXEC 「응답」)', () => {
+  describe('sopTurnSkipped (CLE-NODE-SOP-CARD 「응답」)', () => {
     it('SOP 노드가 턴을 돌리지 않았다는 표지를 실었으면 true 다', () => {
       expect(
         sopTurnSkipped('sop_agent', {

@@ -60,7 +60,7 @@ export const WIDGET_STRINGS = deepFreeze({
     "form.selectPlaceholder": "선택",
     "form.submit": "제출",
     // SOP 확인 카드 (CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」). 카드 문구(절차 이름 · 요약 · 값)는 노드가 만든
-    // 그대로 쓰고 버튼 · 표시만 locale 을 따른다. 편집기 카드도 같은 버튼 이름을 쓴다(CLE-NODE-SOP-EXEC).
+    // 그대로 쓰고 버튼 · 표시만 locale 을 따른다. 편집기 카드도 같은 버튼 이름을 쓴다(CLE-NODE-SOP-CARD).
     "sop.cardAria": "확인 요청: {{name}}",
     "sop.noSummary": "요약 없음",
     "sop.aiGenerated": "AI 작성",
