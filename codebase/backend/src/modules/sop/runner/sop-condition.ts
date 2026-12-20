@@ -12,7 +12,7 @@
  */
 import { isPrincipalVariable } from '../book/procedure-book-condition';
 import type { SopCaseValue, SopPrincipal } from './sop-runner.types';
-import { valueText } from './sop-values';
+import { hasValue, rawValue, valueText } from './sop-values';
 
 export type SopConditionVerdict = 'true' | 'false' | 'undecided';
 
@@ -89,12 +89,6 @@ function variableName(raw: unknown): string | null {
   return nameOf(operands(raw)[0]);
 }
 
-function hasValue(entry: SopCaseValue | undefined): entry is SopCaseValue {
-  return (
-    entry !== undefined && entry.value !== null && entry.value !== undefined
-  );
-}
-
 /** JSONLogic 의 참 판정. 빈 배열은 거짓이다. */
 function truthy(value: unknown): boolean {
   if (Array.isArray(value)) return value.length > 0;
@@ -149,7 +143,7 @@ function collectReads(
     const entry = Object.hasOwn(input.values, name)
       ? input.values[name]
       : undefined;
-    if (hasValue(entry)) referenced[name] = entry.value;
+    if (hasValue(entry)) referenced[name] = rawValue(entry);
     else if (operator !== 'has') missing.add(name);
   }
   if (operator === 'missing' || operator === 'has') return;
@@ -182,7 +176,7 @@ function readVariable(name: string, input: SopConditionInput): unknown {
     const entry = Object.hasOwn(input.values, resolved.name)
       ? input.values[resolved.name]
       : undefined;
-    return hasValue(entry) ? entry.value : null;
+    return hasValue(entry) ? rawValue(entry) : null;
   }
   if (resolved.kind === 'output') {
     const output = input.output ?? {};

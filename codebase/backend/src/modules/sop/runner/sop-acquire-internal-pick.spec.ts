@@ -18,6 +18,7 @@ import {
   toolOk,
 } from './__tests__/sop-fakes';
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+import { rawValue } from './sop-values';
 
 /**
  * 목록 고르기(`select`)가 내부용(`internal`) 필드를 `pick` 하는 경우.
@@ -247,11 +248,12 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
 
     // 체크포인트에 저장했다 읽어도 고른 행이 남는다.
     const saved = checkpoint(result.state);
-    expect(saved.cases[0].values['품목코드']?.pickedRow).toEqual({
+    expect(saved.cases[0].values['품목코드']).toHaveProperty('pickedRow', {
       name: '양말',
       qty: 2,
     });
-    expect(saved.cases[0].pendingAction?.params['itemCode']?.pickedRow).toEqual(
+    expect(saved.cases[0].pendingAction?.params['itemCode']).toHaveProperty(
+      'pickedRow',
       { name: '양말', qty: 2 },
     );
 
@@ -327,10 +329,13 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       source: 'api',
       internal: true,
     });
-    expect(modified.state.cases[0].values['품목코드']?.pickedRow).toEqual({
-      name: '양말',
-      qty: 2,
-    });
+    expect(modified.state.cases[0].values['품목코드']).toHaveProperty(
+      'pickedRow',
+      {
+        name: '양말',
+        qty: 2,
+      },
+    );
   });
 
   it('다음 턴에 보여 준 목록에서 고르면 같은 조회를 다시 불러 보이는 필드가 같은 원본 행에서 읽는다', async () => {
@@ -483,9 +488,9 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(rowMissingTraced(second)).toBe(true);
     // 어느 행도 정해지지 않았으니 지난 목록의 코드가 값으로 들어가지 않는다.
     expect(['ITEM-1', 'ITEM-2']).not.toContain(
-      second.state.cases[0].values['품목코드']?.value,
+      rawValue(second.state.cases[0].values['품목코드']),
     );
-    expect(second.state.cases[0].values['품목코드']?.value).toBe('ITEM-3');
+    expect(rawValue(second.state.cases[0].values['품목코드'])).toBe('ITEM-3');
     expect(second.outcome).toBe('awaiting_confirm');
   });
 
@@ -664,7 +669,7 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
     );
     const state = checkpoint(first.state);
     // 고른 행을 남기기 전에 저장한 체크포인트처럼 고른 행이 없는 내부용 값.
-    delete state.cases[0].values['품목코드']!.pickedRow;
+    Reflect.deleteProperty(state.cases[0].values['품목코드'], 'pickedRow');
     env.ports.llm.calls.length = 0;
 
     await turn(env, state, message('네 그렇게 해 주세요'));

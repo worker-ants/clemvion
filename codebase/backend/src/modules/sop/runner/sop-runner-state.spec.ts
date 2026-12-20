@@ -6,6 +6,7 @@ import {
   toJsonValue,
 } from './sop-runner-state';
 import type { SopCase, SopRunnerState } from './sop-runner.types';
+import { rawValue } from './sop-values';
 
 function sampleCase(): SopCase {
   return {
@@ -218,9 +219,9 @@ describe('runner 상태', () => {
       source: 'api',
     };
     const serialized = serializeSopRunnerState(state);
-    expect(serialized.cases[0].values.목록.value).toEqual(nested);
-    expect(serialized.cases[0].values.목록.value).not.toBe(nested);
-    expect(serialized.cases[0].values.함수.value).toEqual({
+    expect(rawValue(serialized.cases[0].values.목록)).toEqual(nested);
+    expect(rawValue(serialized.cases[0].values.목록)).not.toBe(nested);
+    expect(rawValue(serialized.cases[0].values.함수)).toEqual({
       at: '2026-12-06T00:00:00.000Z',
     });
   });
@@ -255,7 +256,7 @@ describe('pickedRow 읽기', () => {
 
   it('올바른 pickedRow 는 읽은 뒤에도 남는다', () => {
     const read = readSopRunnerState(rawWithPicked({ name: '양말', qty: 2 }));
-    expect(read?.cases[0].values['주문번호'].pickedRow).toEqual({
+    expect(read?.cases[0].values['주문번호']).toHaveProperty('pickedRow', {
       name: '양말',
       qty: 2,
     });

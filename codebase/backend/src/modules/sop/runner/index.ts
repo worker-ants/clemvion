@@ -25,6 +25,7 @@ export {
   readSopRunnerState,
   serializeSopRunnerState,
 } from './sop-runner-state';
+export { rawValues } from './sop-values';
 export type { SopTurnStage, SopTurnTimings } from './sop-trace';
 export * from './sop-runner.ports';
 export * from './sop-runner.types';

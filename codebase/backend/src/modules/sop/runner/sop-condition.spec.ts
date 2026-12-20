@@ -226,7 +226,8 @@ describe('evaluateSopCondition — 3값 판정 (CLE-SOP-TURN-CASE 「조건식 �
 
   it('내부용 값도 판정에 쓰고 참조한 값으로 돌려준다', () => {
     const values = input({ 상태: '결제완료' });
-    values.values.메모 = { value: '보류', source: 'api', internal: true };
+    const memo = { value: '보류', source: 'api', internal: true } as const;
+    values.values.메모 = memo;
     const rule = {
       and: [
         { '==': [{ var: '상태' }, '결제완료'] },

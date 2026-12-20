@@ -62,6 +62,7 @@ import {
   SopSessionLimitSignal,
   SopTurnRuntime,
 } from './sop-turn-runtime';
+import { rawValues } from './sop-values';
 
 /** 턴 함수의 결과. 정본은 `CLE-SOP-TURN-RESIL` 「턴 함수」다. */
 export interface SopTurnResult {
@@ -576,12 +577,7 @@ function heldActions(cases: readonly SopCase[]): SopTraceHeldAction[] {
     held.push({
       caseId: item.id,
       contractId: pending.toolContractId,
-      args: Object.fromEntries(
-        Object.entries(pending.params).map(([name, param]) => [
-          name,
-          { value: param.value, source: param.source },
-        ]),
-      ),
+      args: rawValues(pending.params),
     });
   }
   return held;

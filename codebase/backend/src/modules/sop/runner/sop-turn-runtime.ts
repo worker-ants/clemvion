@@ -35,6 +35,7 @@ import type {
   SopCaseStatus,
   SopHandoffReason,
   SopHistoryEntry,
+  SopLlmSafe,
   SopLock,
   SopLockKey,
   SopRunnerLimits,
@@ -323,8 +324,8 @@ export class SopTurnRuntime {
     );
   }
 
-  judge(
-    request: SopJudgeRequest,
+  judge<V>(
+    request: SopJudgeRequest & { value: V & SopLlmSafe<V> },
     caseId: string | null,
   ): Promise<SopJudgeResult> {
     return this.callLlm('judge', caseId, (scope) =>
@@ -332,8 +333,8 @@ export class SopTurnRuntime {
     );
   }
 
-  compose(
-    request: SopComposeRequest,
+  compose<M extends Record<string, unknown>>(
+    request: SopComposeRequest & { materials: M & SopLlmSafe<M> },
     caseId: string | null,
   ): Promise<SopComposeResult> {
     return this.callLlm('compose', caseId, (scope) =>

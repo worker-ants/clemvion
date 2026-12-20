@@ -19,6 +19,7 @@ import type {
   SopAskingNeed,
   SopCase,
   SopCaseValue,
+  SopShownCaseValue,
   SopValueSource,
 } from './sop-runner.types';
 import {
@@ -32,6 +33,7 @@ import {
   checkNeedSchema,
   hasValue,
   isDerivableFromSpan,
+  rawValue,
   readResponsePath,
 } from './sop-values';
 
@@ -464,7 +466,7 @@ async function composeStep(
   name: string,
   need: ProcedureBookNeed,
   rewriteReason?: string,
-): Promise<StepOutcome> {
+): Promise<{ value: SopShownCaseValue } | null> {
   const maxLength = need.compose?.maxLength ?? 200;
   const from: Record<string, unknown> = {};
   for (const source of need.compose?.from ?? []) {
@@ -513,9 +515,9 @@ export async function rewriteComposed(
   name: string,
   need: ProcedureBookNeed,
   reason: string,
-): Promise<SopCaseValue | null> {
+): Promise<SopShownCaseValue | null> {
   const outcome = await composeStep(rt, item, name, need, reason);
-  return outcome && 'value' in outcome ? outcome.value : null;
+  return outcome?.value ?? null;
 }
 
 /**
@@ -710,7 +712,7 @@ export function buildArgs(
     }
     const value = item.values[ref];
     if (!hasValue(value)) return { ok: false, reason: 'waiting_input' };
-    args[field] = { value: value.value, source: value.source };
+    args[field] = { value: rawValue(value), source: value.source };
     inputs.push(ref);
   }
   return { ok: true, args, inputs };
@@ -729,8 +731,10 @@ export function discardInputs(
   const turn = rt.caseTurn(item.id);
   for (const name of inputs) {
     const value = item.values[name];
+    // 내부용 값은 도구 응답에서만 생겨 출처가 늘 `api` 나 `previous-output` 이다.
     if (
       !value ||
+      value.internal ||
       value.source === 'api' ||
       value.source === 'previous-output'
     ) {
@@ -778,15 +782,15 @@ function lastCustomerMessage(rt: SopTurnRuntime): string | null {
 }
 
 /** 값을 스키마와 출처 규칙으로 본다. 떨어지면 그 단계가 값을 내지 못한 것이다. */
-function acceptOutcome(
+function acceptOutcome<T extends SopCaseValue>(
   rt: SopTurnRuntime,
   item: SopCase,
   name: string,
   need: ProcedureBookNeed,
   resolver: string,
-  candidate: SopCaseValue,
-): StepOutcome {
-  const checked = checkNeedSchema(need, candidate.value);
+  candidate: T,
+): { value: T } | null {
+  const checked = checkNeedSchema(need, rawValue(candidate));
   if (!checked.ok) {
     rt.trace.emit('validation', item.id, {
       layer: 'schema',
@@ -815,7 +819,7 @@ function accept(
   candidate: SopCaseValue,
 ): boolean {
   const outcome = acceptOutcome(rt, item, name, need, resolver, candidate);
-  if (outcome === null || !('value' in outcome)) return false;
+  if (outcome === null) return false;
   item.values[name] = outcome.value;
   return true;
 }

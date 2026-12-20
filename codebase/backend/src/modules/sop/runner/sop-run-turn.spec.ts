@@ -42,6 +42,7 @@ import {
   toolOk,
 } from './__tests__/sop-fakes';
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+import { rawValue } from './sop-values';
 
 const KEYWORDS: [RegExp, string][] = [
   [/조회/, 'inq.status'],
@@ -3015,7 +3016,7 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
           args: Object.fromEntries(
             Object.entries(params).map(([name, param]) => [
               name,
-              { value: param.value, source: param.source },
+              { value: rawValue(param), source: param.source },
             ]),
           ),
         },

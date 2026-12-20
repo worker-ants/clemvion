@@ -18,6 +18,7 @@ import type {
   SopTurnContext,
   SopTurnInput,
 } from '../runner/sop-runner.types';
+import { rawValue } from '../runner/sop-values';
 import { findProcedureBookTemplate } from './procedure-book-templates';
 
 /**
@@ -282,7 +283,7 @@ describe.each(CLAIMS)(
       };
       const pending = card.state.cases[0].pendingAction!;
       for (const [field, [code, name]] of Object.entries(named)) {
-        expect(pending.params[field].value).toBe(code);
+        expect(rawValue(pending.params[field])).toBe(code);
         expect(card.reply.cards[0].params[field].value).toBe(name);
         expect(card.reply.cards[0].lines).toContain(
           `${field}: ${name} (AI 작성)`,
