@@ -235,7 +235,7 @@ const violationsOf = (result: SopTurnResult) =>
       caseId: event.caseId,
       data: event.data,
     })),
-  );
+  ).violations;
 
 /** 고객이 청구를 말하고 품목을 고른 뒤 확인 카드가 나온 턴까지 */
 async function cardTurns(env: Env, claim: ClaimCase): Promise<SopTurnResult[]> {

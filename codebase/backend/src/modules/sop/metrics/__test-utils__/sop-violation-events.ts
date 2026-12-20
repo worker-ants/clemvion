@@ -1,5 +1,16 @@
-/** 위반 판정 · 위반 로그 테스트가 함께 쓰는 추적 이벤트 픽스처. */
+/** 위반 판정 · 위반 로그 · 지표 계산 테스트가 함께 쓰는 추적 이벤트 픽스처. */
 import type { SopViolationEvent } from '../sop-violations';
+
+/** 행 크기 상한이 최상위 필드를 지운 이벤트를 만든다. 키를 빼고 이름을 `truncated[]` 에 적는다. */
+export function dropFields<T extends { data: Record<string, unknown> }>(
+  event: T,
+  ...fields: string[]
+): T {
+  const kept = Object.fromEntries(
+    Object.entries(event.data).filter(([key]) => !fields.includes(key)),
+  );
+  return { ...event, data: { ...kept, truncated: fields } };
+}
 
 export function toolCall(
   id: number,

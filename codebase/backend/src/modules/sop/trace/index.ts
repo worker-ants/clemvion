@@ -6,7 +6,10 @@ export {
   type SopNodeEndInput,
   type SopTraceSaveContext,
 } from './sop-trace-collector';
-export { sanitizeSopTraceData } from './sop-trace-sanitize';
+export {
+  isSopTraceFieldDropped,
+  sanitizeSopTraceData,
+} from './sop-trace-sanitize';
 export {
   type SopTraceEventView,
   sopTraceIdToNumber,

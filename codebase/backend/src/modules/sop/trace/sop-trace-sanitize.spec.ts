@@ -1,4 +1,7 @@
-import { sanitizeSopTraceData } from './sop-trace-sanitize';
+import {
+  isSopTraceFieldDropped,
+  sanitizeSopTraceData,
+} from './sop-trace-sanitize';
 import {
   SOP_TRACE_ARRAY_LIMIT,
   SOP_TRACE_DATA_BYTE_LIMIT,
@@ -351,4 +354,53 @@ describe('sanitizeSopTraceData — 자격 증명 가림', () => {
 
     expect(out.text as string).not.toContain(header);
   });
+});
+
+/** 근거: NERV `CLE-SOP-EVAL-TRACE-STORE` 「지운 필드 읽기」, REQ-SOPEVAL-030. */
+describe('isSopTraceFieldDropped', () => {
+  it('크기 상한으로 지운 최상위 필드만 지운 필드로 본다', () => {
+    const out = sanitizeSopTraceData({
+      args: filler(SOP_TRACE_DATA_BYTE_LIMIT),
+      effect: 'update',
+    });
+
+    expect(out.truncated).toEqual(['args']);
+    expect(isSopTraceFieldDropped(out, 'args')).toBe(true);
+    expect(isSopTraceFieldDropped(out, 'effect')).toBe(false);
+    // 지운 표시 없이 없는 필드는 처음부터 값이 없던 것이다.
+    expect(isSopTraceFieldDropped(out, 'owner')).toBe(false);
+  });
+
+  it('뒷부분만 잘린 문자열 · 배열 · 안쪽 값은 지운 필드가 아니다', () => {
+    const out = sanitizeSopTraceData({
+      note: 'x'.repeat(SOP_TRACE_STRING_LIMIT + 1),
+      items: Array.from({ length: SOP_TRACE_ARRAY_LIMIT + 1 }, (_, i) => i),
+      input: { text: 'x'.repeat(SOP_TRACE_STRING_LIMIT + 1) },
+    });
+
+    expect(out.truncated).toEqual(['note', 'items', 'input.text']);
+    for (const field of ['note', 'items', 'input', 'text']) {
+      expect(isSopTraceFieldDropped(out, field)).toBe(false);
+    }
+  });
+
+  it('뒷부분을 자른 뒤 크기 때문에 지운 필드는 지운 필드다', () => {
+    const out = sanitizeSopTraceData({
+      items: Array.from({ length: SOP_TRACE_ARRAY_LIMIT + 1 }, () =>
+        'x'.repeat(500),
+      ),
+      ok: true,
+    });
+
+    expect(out.truncated).toEqual(['items']);
+    expect(out).not.toHaveProperty('items');
+    expect(isSopTraceFieldDropped(out, 'items')).toBe(true);
+  });
+
+  it.each([{}, { truncated: 'args' }, { truncated: null }])(
+    'truncated 가 없거나 배열이 아닌 %j 에서는 지운 필드가 없다',
+    (data) => {
+      expect(isSopTraceFieldDropped(data, 'args')).toBe(false);
+    },
+  );
 });
