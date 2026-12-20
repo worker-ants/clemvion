@@ -56,7 +56,10 @@ export type SopCardDecision = "confirm" | "cancel" | "modify";
 /** 수정 칸을 열어 둔 카드의 글. 카드 키({@link sopCardKey}) → 값 이름 → 입력 칸의 글 */
 export type SopCardDrafts = Record<string, Record<string, string>>;
 
-/** 카드 하나를 가리키는 키. 같은 요청 건이 새 카드를 내면 `version` 이 올라 다른 키가 된다. */
+/**
+ * 카드 하나를 가리키는 키. 같은 요청 건이 새 카드를 내면 `version` 이 올라 다른 키가 된다.
+ * 웹채팅 위젯의 `sopCardKey` 와 같은 필드(`caseId` · `actionId` · `version`)를 쓰고 문자열로 만드는 방식만 다르다.
+ */
 export function sopCardKey(
   card: Pick<SopPendingConfirmation, "caseId" | "actionId" | "version">,
 ): string {

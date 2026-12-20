@@ -158,7 +158,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
         changes: { reason: "배송 지연" },
       },
       "수정",
-      expect.any(Object),
+      { "case-1:act-1:2": { qty: "1", reason: "배송 지연" } },
     );
     // 보낸 뒤에는 수정 칸을 닫는다.
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
@@ -188,7 +188,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
         changes: { reason: "배송 지연" },
       },
       "수정",
-      expect.any(Object),
+      { "case-1:act-1:2": { qty: "1", reason: "배송 지연" } },
     );
     expect(screen.queryByRole("textbox", { name: "취소 사유" })).not.toBeInTheDocument();
   });
@@ -229,7 +229,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
         changes: { memo: "문 앞" },
       },
       "수정",
-      expect.any(Object),
+      { "case-1:act-1:2": { memo: "문 앞" } },
     );
   });
 
@@ -277,7 +277,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ decision: "modify", changes: { reason: "배송 지연" } }),
       "수정",
-      expect.any(Object),
+      { "case-1:act-1:2": { qty: "1", reason: "배송 지연", token: "" } },
     );
   });
 
@@ -371,7 +371,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ decision: "modify", changes: { notify: false } }),
       "수정",
-      expect.any(Object),
+      { "case-1:act-1:2": { notify: "false" } },
     );
   });
 
@@ -406,7 +406,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(onRespond).toHaveBeenCalledWith(
       expect.objectContaining({ changes: { address: { city: "부산" } } }),
       "수정",
-      expect.any(Object),
+      { "case-1:act-1:2": { address: '{"city":"부산"}' } },
     );
   });
 

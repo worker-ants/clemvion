@@ -1070,7 +1070,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
           ...reply.prompts,
         },
         promptRender: {
-          epoch: state.promptRender.epoch + 1,
+          ...freshPromptRender(state),
           restoredInputs: reply.inputs,
         },
       };
@@ -1272,6 +1272,9 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     })),
 }));
 
+/** 실패하면 되살릴 카드 · 폼이 `waitingConversationConfig` 에 실리는 키(SOP 확인 카드 · `render_form` 폼) */
+const RESTORABLE_PROMPT_KEYS = ["pendingConfirmations", "pendingFormToolCall"] as const;
+
 /**
  * 지금 떠 있는 카드 · 폼에 보내는 응답을 {@link SentPromptReply} 로 담는다. 카드 · 폼을 내리기 전에 부른다.
  * 떠 있는 카드 · 폼이 없으면(그래프 Form 노드) `null` 이다.
@@ -1284,12 +1287,14 @@ export function captureSentPromptReply(
   optimisticItem: ConversationItem,
   inputs: PromptInputs,
 ): SentPromptReply | null {
-  const { pendingConfirmations, pendingFormToolCall } =
-    (state.waitingConversationConfig ?? {}) as Record<string, unknown>;
-  const prompts = {
-    ...(pendingConfirmations ? { pendingConfirmations } : {}),
-    ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
-  };
+  const config = (state.waitingConversationConfig ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const prompts: Record<string, unknown> = {};
+  for (const key of RESTORABLE_PROMPT_KEYS) {
+    if (config[key]) prompts[key] = config[key];
+  }
   if (Object.keys(prompts).length === 0) return null;
   return {
     epoch: state.promptRender.epoch,

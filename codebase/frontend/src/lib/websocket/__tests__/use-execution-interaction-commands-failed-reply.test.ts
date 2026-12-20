@@ -315,6 +315,10 @@ describe("실패를 알았을 때 화면이 보낸 직후와 다르면 토스트
     expectUntouchedByLateFailure(() => act(() => state().completeExecution()));
   });
 
+  it("실행이 실패로 끝났다", () => {
+    expectUntouchedByLateFailure(() => act(() => state().failExecution("실패")));
+  });
+
   it("다른 실행으로 바뀌었다", () => {
     expectUntouchedByLateFailure(() => {
       act(() => state().startExecution("exec-2"));
@@ -346,6 +350,51 @@ describe("그 밖의 제출", () => {
 
     expect(config().pendingConfirmations).toBeNull();
     expect(state().isWaitingAiResponse).toBe(true);
+  });
+
+  it("카드를 이미 내린 뒤에 보내면 되살릴 것이 없어 실패해도 응답 대기 표시만 끈다", () => {
+    waitForCards();
+    act(() => state().resumeFromSopConfirmation());
+    submit(CARD_FORM_DATA, { optimisticUserText: "수정", sopCardDrafts: CARD_DRAFTS });
+    const { promptRender } = state();
+    expect(state().isWaitingAiResponse).toBe(true);
+
+    ack({ success: false, error: "거절" });
+
+    expect(config().pendingConfirmations).toBeNull();
+    expect(state().isWaitingAiResponse).toBe(false);
+    expect(state().conversationMessages).toHaveLength(HISTORY.length + 1);
+    expect(state().promptRender).toBe(promptRender);
+    expect(toastErrorMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(REPLIES)("$name 성공 ack 는 내려간 채로 두고 토스트를 띄우지 않는다", (reply) => {
+    reply.wait();
+    reply.send();
+    const { promptRender } = state();
+
+    ack({ success: true });
+
+    expect(config()[reply.promptKey]).toBeNull();
+    expect(state().conversationMessages).toHaveLength(HISTORY.length + 1);
+    expect(state().isWaitingAiResponse).toBe(true);
+    expect(state().promptRender).toBe(promptRender);
+    expect(toastErrorMock).not.toHaveBeenCalled();
+  });
+
+  it.each(REPLIES)("$name REST 성공은 내려간 채로 두고 토스트를 띄우지 않는다", async (reply) => {
+    isConnectedMock.mockReturnValue(false);
+    continueExecutionMock.mockResolvedValue({});
+    reply.wait();
+    reply.send();
+    const { promptRender } = state();
+    await flushRest();
+
+    expect(continueExecutionMock).toHaveBeenCalledTimes(1);
+    expect(config()[reply.promptKey]).toBeNull();
+    expect(state().isWaitingAiResponse).toBe(true);
+    expect(state().promptRender).toBe(promptRender);
+    expect(toastErrorMock).not.toHaveBeenCalled();
   });
 
   it("그래프 Form 노드는 응답 대기 표시만 끄고 보낸 항목과 실행 중 상태를 둔다", () => {

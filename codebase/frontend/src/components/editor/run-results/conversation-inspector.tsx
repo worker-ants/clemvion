@@ -289,6 +289,7 @@ export function ConversationInspector({
             />
             {isLive && (
               <SopPendingPrompts
+                // 초기값은 마운트 때만 읽는다. `epoch` 가 오르면 새로 그려 되살린 글을 채운다.
                 key={promptRender?.epoch}
                 conversationConfig={conversationConfig}
                 isDisabled={isWaitingAiResponse}

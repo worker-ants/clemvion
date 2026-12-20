@@ -235,3 +235,76 @@ describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
     });
   });
 });
+
+// CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」: `render_form` 폼.
+// 요약 화면(SummaryView)과 대화 항목을 고른 화면(SelectedItemDetail) 모두 `promptRender` 로 값을 채운다.
+describe("RunResultsDrawer — render_form 폼 제출 실패", () => {
+  const FORM_PRESENTATION = {
+    type: "form",
+    toolCallId: "call_form_1",
+    payload: {
+      title: "연락처",
+      submitLabel: "보내기",
+      fields: [{ name: "contact", type: "text", label: "연락처 입력" }],
+    },
+  };
+
+  function pauseForRenderForm() {
+    useExecutionStore.getState().pauseForConversation(NODE_ID, {
+      messages: [],
+      turnCount: 1,
+      maxTurns: 20,
+      pendingFormToolCall: { toolCallId: "call_form_1", formConfig: FORM_PRESENTATION.payload },
+    });
+    useExecutionStore.setState({ waitingInteractionType: "ai_form_render" });
+  }
+
+  const field = () => screen.getByLabelText(/연락처 입력/);
+
+  /** 폼에 값을 넣어 보내고 서버가 거절한 것으로 ack 한다. */
+  function sendAndFail(value: string) {
+    fireEvent.change(field(), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(screen.queryByLabelText(/연락처 입력/)).not.toBeInTheDocument();
+    const [event, listener] = wsOnceMock.mock.lastCall!;
+    expect(event).toBe("execution.form_submitted");
+    act(() => listener({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" }));
+  }
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn() as never;
+    wsEmitMock.mockReset();
+    wsOnceMock.mockReset();
+    useLocaleStore.setState({ locale: "ko" });
+    seedWaitingNode();
+    useExecutionStore.getState().setConversationMessages([
+      {
+        type: "assistant",
+        content: ASSISTANT_TEXT,
+        turnIndex: 1,
+        timestamp: "2026-12-19T03:00:00.000Z",
+        presentations: [FORM_PRESENTATION],
+      } as never,
+    ]);
+  });
+
+  it("요약 화면: 제출 실패 뒤 폼이 제출한 값으로 다시 나온다", () => {
+    pauseForRenderForm();
+    renderDrawer();
+
+    sendAndFail("010-1234-5678");
+
+    expect(field()).toHaveValue("010-1234-5678");
+  });
+
+  it("대화 항목을 고른 화면: 제출 실패 뒤 폼이 제출한 값으로 다시 나온다", () => {
+    pauseForRenderForm();
+    renderDrawer();
+    fireEvent.click(runTree().getByText(ASSISTANT_TEXT));
+    expect(useExecutionStore.getState().selectedConversationItemIndex).toBe(0);
+
+    sendAndFail("010-1234-5678");
+
+    expect(field()).toHaveValue("010-1234-5678");
+  });
+});

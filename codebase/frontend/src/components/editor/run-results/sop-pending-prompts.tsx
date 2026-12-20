@@ -51,7 +51,10 @@ export interface SopPendingPromptsProps {
   ) => boolean;
   /** 선택지 응답. 보내지 못했으면 `false` 다 */
   onChoose: (label: string) => boolean;
-  /** 처음 그릴 때 채울 수정 칸의 글. 글이 있는 카드는 수정 칸을 연 채로 그린다 */
+  /**
+   * 처음 그릴 때 채울 수정 칸의 글. 글이 있는 카드는 수정 칸을 연 채로 그린다.
+   * 마운트 때만 읽으므로 값을 바꿔 다시 채우려면 호출자가 `key` 를 바꿔 새로 그려야 한다.
+   */
   initialDrafts?: SopCardDrafts;
 }
 

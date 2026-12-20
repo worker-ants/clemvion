@@ -248,6 +248,7 @@ function PresentationItem({
       if (isActive) {
         return (
           <DynamicFormUI
+            // 초기값은 마운트 때만 읽는다. `epoch` 가 오르면 새로 그려 제출했던 값을 채운다.
             key={`${p.toolCallId}:${promptRender?.epoch}`}
             formConfig={data}
             onSubmit={onSubmitForm!}

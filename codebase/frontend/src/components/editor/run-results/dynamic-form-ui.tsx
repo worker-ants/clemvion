@@ -355,7 +355,8 @@ export function DynamicFormUI({
   onSubmit: (data: Record<string, unknown>) => void;
   /**
    * 처음 그릴 때 필드 기본값 대신 채울 값(필드 이름 → 값). 제출이 실패해 다시 띄운 `render_form` 폼이 앞서
-   * 제출한 값을 받는다. 파일 필드는 채우지 않는다.
+   * 제출한 값을 받는다. 파일 필드는 채우지 않는다. 마운트 때만 읽으므로 값을 바꿔 다시 채우려면 호출자가
+   * `key` 를 바꿔 새로 그려야 한다.
    */
   initialValues?: Record<string, unknown>;
 }) {
