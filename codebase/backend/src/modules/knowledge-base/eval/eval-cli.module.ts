@@ -24,8 +24,8 @@ import { RerankService } from '../search/rerank.service';
  * (document-embedding / graph-extraction / stuck-recovery) 를 등록한다 →
  * `createApplicationContext(AppModule)` 로 부팅하면 워커가 실 작업 job 을
  * 소비한다. 본 모듈은 **큐·프로세서를 제외**하고 검색 경로(`RagSearchService`/
- * `RerankService`)와 `LlmService` 만 재구성해, CLI 스크립트가 운영 워커를
- * 깨우지 않고 DI 를 쓰게 한다(프로젝트의 "스크립트는 AppModule 미부팅" 관례 준수).
+ * `RerankService`)와 `LlmService`, 그리고 이 서비스들이 의존하는 서비스만 재구성해,
+ * CLI 스크립트가 운영 워커를 깨우지 않고 DI 를 쓰게 한다(프로젝트의 "스크립트는 AppModule 미부팅" 관례 준수).
  *
  * `LlmModule` · `ModelConfigModule` 도 불러오지 않는다. `ModelConfigModule` 이 불러오는 `AuditLogsModule` 에
  * BullMQ 큐와 워커가 있어서 부팅이 실패하거나 워커가 뜬다. `RagSearchService`/`RerankService` 는 raw SQL
