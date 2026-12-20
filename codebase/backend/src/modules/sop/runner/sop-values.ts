@@ -226,10 +226,18 @@ export function acceptsSource(
   return need.grounding !== 'strict' || STRICT_VALUE_SOURCES.includes(source);
 }
 
-/** 값이 채워졌는가. null 은 찾지 못한 것이다. */
+declare const FILLED: unique symbol;
+
+/** 채워진 요청 건 값. 표시는 타입에만 있다. */
+type SopFilledValue = SopCaseValue & { readonly [FILLED]: true };
+
+/**
+ * 값이 채워졌는가. null 은 찾지 못한 것이다. 거짓이면 값이 없거나 null 이라서 타입을 `undefined` 로 좁히지 않는다
+ * ({@link SopFilledValue} 로 좁히는 이유다).
+ */
 export function hasValue(
   entry: SopCaseValue | undefined,
-): entry is SopCaseValue {
+): entry is SopFilledValue {
   if (entry === undefined) return false;
   const value = rawValue(entry);
   return value !== null && value !== undefined;

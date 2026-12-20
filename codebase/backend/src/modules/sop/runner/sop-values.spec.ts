@@ -78,6 +78,13 @@ describe('acceptsSource · hasValue', () => {
     expect(hasValue(undefined)).toBe(false);
     expect(hasValue({ value: 0, source: 'user' })).toBe(true);
   });
+
+  it('채워지지 않은 값도 출처를 읽을 수 있다 (타입 — build 의 타입체크 ratchet 이 본다)', () => {
+    const sourceIfEmpty = (entry: SopCaseValue | undefined) =>
+      hasValue(entry) ? null : entry?.source;
+    expect(sourceIfEmpty({ value: null, source: 'user' })).toBe('user');
+    expect(sourceIfEmpty(undefined)).toBeUndefined();
+  });
 });
 
 describe('isDerivableFromSpan', () => {
