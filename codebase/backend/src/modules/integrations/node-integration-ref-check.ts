@@ -177,6 +177,7 @@ export async function findUnusableIntegrationRefs<
   const judged = candidates.filter((c) => !c.ref.expression);
   if (judged.length === 0) return [];
   const judges = new Map<NodeRefResolver, RefTargetJudge>();
+  // 같은 해석기를 쓰는 자리는 대상을 한 번에 모아 조회한다.
   for (const resolver of new Set(Object.values(REF_RESOLVERS))) {
     const targetIds = judged.flatMap(({ ref }) =>
       resolverOf(ref) === resolver && ref.targetId !== null
