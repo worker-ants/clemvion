@@ -302,7 +302,7 @@ export interface ExecutionInteractionCommands {
    * `options.optimisticUserText` 를 주면 1 의 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다.
    * SOP 확인 카드 응답이 쓴다. 서버는 카드 응답을 버튼 문구(확정 · 취소 · 수정)의 사용자 턴으로 남기고
    * `execution.user_message` 를 보내지 않으므로 이 항목은 다음 대화 스냅샷이 덮을 때까지 낙관적
-   * 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-EXEC 「응답」).
+   * 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-CARD 「응답」).
    */
   submitForm: (
     formData: Record<string, unknown>,

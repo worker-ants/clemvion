@@ -3,7 +3,7 @@ import { mockAuth, PAGE_READY_TIMEOUT, WORKSPACE } from "../helpers/mock-auth";
 
 /**
  * e2e: 실행 상세 화면에서 SOP 에이전트 노드의 확인 카드를 확정하고 다음 턴을 받는다
- * (CLE-EXEC-RUN-DRAWER 「SOP 에이전트 대기」 · 「SOP 확인 카드 응답」, CLE-NODE-SOP-EXEC 「표면별 표시와 응답」,
+ * (CLE-EXEC-RUN-DRAWER 「SOP 에이전트 대기」 · 「SOP 확인 카드 응답」, CLE-NODE-SOP-CARD 「표면별 표시와 응답」,
  * NERV Task CLE-T-NVSCA6).
  *
  * - 저장된 대기 출력(`meta.interactionType: 'sop_confirmation'`, 최상위 `conversationConfig.pendingConfirmations`)

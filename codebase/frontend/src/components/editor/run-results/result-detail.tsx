@@ -928,8 +928,9 @@ interface ResultDetailProps {
   onAiRenderFormSubmit?: () => void;
   /**
    * SOP 확인 카드 응답 resume — `resumeFromSopConfirmation` 매핑. 카드만 내리고 나머지 대화 대기
-   * 맥락은 보존한다(CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f)). 미전달이거나 `executionId` 가
-   * 없으면 카드 버튼을 잠근다.
+   * 맥락은 보존한다(CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation` (f)). 응답을 WebSocket 이나 REST 로
+   * 보낸 뒤에만 부른다. 보내지 못했으면 부르지 않아 카드가 남는다. 미전달이거나 `executionId` 가 없으면 카드
+   * 버튼을 잠근다.
    */
   onSopConfirmationRespond?: () => void;
   /**

@@ -79,7 +79,7 @@ export interface NodeResult {
  * 응답해야 한다 (spec/4-nodes/3-ai/1-ai-agent.md §6.1.d.ii).
  * `sop_confirmation` 은 SOP 에이전트 노드가 확인 카드(`conversationConfig.pendingConfirmations`)를
  * 보이고 기다리는 `ai_conversation` 의 하위 상태다. 카드 응답도 `submit_form` 이다
- * (CLE-NODE-SOP-EXEC 「확인 카드」).
+ * (CLE-NODE-SOP-CARD 「확인 카드」).
  */
 export type WaitingInteractionType =
   | "form"

@@ -2347,7 +2347,7 @@ describe('AiTurnOrchestrator', () => {
     });
   });
 
-  // CLE-NODE-SOP-EXEC 「응답」 · 「실시간 이벤트」 — 보류 중인 카드가 없는데 온 카드 응답은 턴을 돌리지 않고 같은 대기로
+  // CLE-NODE-SOP-CARD 「응답」, CLE-NODE-SOP-EXEC 「실시간 이벤트」 — 보류 중인 카드가 없는데 온 카드 응답은 턴을 돌리지 않고 같은 대기로
   // 다시 들어간다. 응답이 없으므로 `execution.ai_message` 는 보내지 않고, re-park 가 커밋된 뒤 그 대기를 새
   // `execution.waiting_for_input` 으로 한 번 보낸다. 웹채팅 위젯은 이 대기로 응답한 카드의 버튼을 다시 켠다
   // (CLE-WEBCHAT-ARCH 「응답 뒤 버튼」). 실제 SOP 핸들러를 등록해 핸들러 표지와 엔진 분기를 함께 본다(NERV Task CLE-T-TK1TMJ).

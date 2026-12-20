@@ -551,7 +551,7 @@ export function buildConvConfigFromStructured(
     if (Array.isArray(result.messages)) merged.messages = result.messages;
   }
   // SOP 에이전트 노드는 대기 저장 출력의 최상위 `conversationConfig` 에 확인 카드 · 선택지를 싣는다
-  // (CLE-NODE-SOP-EXEC 「확인 카드」). 대기 이벤트의 `nodeOutput.conversationConfig` 와 같은 키로 옮긴다.
+  // (CLE-NODE-SOP-CARD 「확인 카드」). 대기 이벤트의 `nodeOutput.conversationConfig` 와 같은 키로 옮긴다.
   const persistedConv = raw.conversationConfig as Record<string, unknown> | undefined;
   if (persistedConv && typeof persistedConv === "object") {
     if ("pendingConfirmations" in persistedConv) {

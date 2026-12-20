@@ -343,7 +343,7 @@ export function useExecutionEvents({
           };
           /**
            * SOP 에이전트 노드만 싣는다. 확인 카드(`sop_confirmation` 대기)와 선택지. 모양은
-           * `@/lib/conversation/sop-prompts` 가 읽을 때 다시 본다(CLE-NODE-SOP-EXEC 「확인 카드」).
+           * `@/lib/conversation/sop-prompts` 가 읽을 때 다시 본다(CLE-NODE-SOP-CARD 「확인 카드」).
            */
           pendingConfirmations?: unknown;
           pendingChoices?: unknown;

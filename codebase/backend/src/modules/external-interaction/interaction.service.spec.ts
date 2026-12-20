@@ -1225,7 +1225,7 @@ describe('InteractionService.getStatus', () => {
     });
   });
 
-  describe('SOP 에이전트 노드 대기 (CLE-EIA-INBOUND-STATUS · CLE-NODE-SOP-EXEC 「표면별 표시와 응답」)', () => {
+  describe('SOP 에이전트 노드 대기 (CLE-EIA-INBOUND-STATUS · CLE-NODE-SOP-CARD 「표면별 표시와 응답」)', () => {
     const CARD = {
       caseId: 'case-1',
       actionId: 'act-1',

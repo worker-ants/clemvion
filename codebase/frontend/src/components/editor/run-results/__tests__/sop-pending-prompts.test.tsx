@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { SopPendingPrompts } from "../sop-pending-prompts";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 
-/** CLE-NODE-SOP-EXEC 「확인 카드」 대기 출력의 카드 하나. */
+/** CLE-NODE-SOP-CARD 「확인 카드」 대기 출력의 카드 하나. */
 const CARD = {
   caseId: "case-1",
   actionId: "act-1",

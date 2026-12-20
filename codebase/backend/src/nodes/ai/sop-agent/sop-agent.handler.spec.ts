@@ -927,7 +927,7 @@ describe('SopAgentHandler 재개 턴', () => {
   });
 });
 
-describe('SopAgentHandler 확인 카드 · 선택지 대기 (CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」)', () => {
+describe('SopAgentHandler 확인 카드 · 선택지 대기 (CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」)', () => {
   const CHOICE_REPLY = '어떤 걸 도와드릴까요?';
 
   function choiceTurnResult(

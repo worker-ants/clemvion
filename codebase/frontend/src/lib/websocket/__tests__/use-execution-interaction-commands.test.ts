@@ -156,7 +156,7 @@ describe("useExecutionInteractionCommands", () => {
     expect(toastErrorMock).not.toHaveBeenCalled();
   });
 
-  // CLE-NODE-SOP-EXEC 「응답」 — SOP 확인 카드 응답도 `submit_form` 으로 보낸다. 서버는 응답을 버튼 문구
+  // CLE-NODE-SOP-CARD 「응답」 — SOP 확인 카드 응답도 `submit_form` 으로 보낸다. 서버는 응답을 버튼 문구
   // (확정 · 취소 · 수정)의 사용자 턴으로 남기므로 화면에도 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다.
   it("submitForm — optimisticUserText 를 주면 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다", () => {
     const { result } = renderHook(() =>

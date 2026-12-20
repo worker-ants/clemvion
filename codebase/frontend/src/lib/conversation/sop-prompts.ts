@@ -3,7 +3,7 @@
  *
  * 카드는 `conversationConfig.pendingConfirmations`, 선택지는 `conversationConfig.pendingChoices` 에 실린다.
  * 대기 이벤트(`execution.waiting_for_input` 의 `nodeOutput.conversationConfig`)와 대기 저장 출력(노드 실행
- * `outputData.conversationConfig`)이 같은 키를 쓴다. 모양의 기준은 CLE-NODE-SOP-EXEC 「확인 카드」 · 「선택지」다.
+ * `outputData.conversationConfig`)이 같은 키를 쓴다. 모양의 기준은 CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」다.
  *
  * 서버가 만든 값이지만 저장된 행과 WebSocket 페이로드를 읽는 값이라 모양을 다시 본다. 모양이 맞지 않는 항목은
  * 버린다(백엔드 `readPendingPrompts` 와 같은 판정).
@@ -137,7 +137,7 @@ export function readSopPendingPrompts(conversationConfig: unknown): SopPendingPr
 }
 
 /**
- * 카드 응답 `execution.submit_form` 의 `formData` 를 만든다(CLE-NODE-SOP-EXEC 「응답」).
+ * 카드 응답 `execution.submit_form` 의 `formData` 를 만든다(CLE-NODE-SOP-CARD 「응답」).
  * `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣고 `changes` 는 `modify` 일 때만 싣는다.
  */
 export function buildSopCardFormData(

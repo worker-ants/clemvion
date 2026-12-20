@@ -7,7 +7,7 @@ import type { ExecutionChannelEvent } from '../websocket/websocket-events.types'
  * 엔진은 대기 표면 값을 다섯 개 쓴다. 외부로는 세 값(`form`·`buttons`·`ai_conversation`)만 내보낸다
  * ([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](CLE-IX-TYPES)). 여기서 합치는 값은 SOP 에이전트
  * 노드의 확인 카드 대기 `sop_confirmation` 하나다. 카드 · 선택지는 `nodeOutput.conversationConfig` 에 그대로
- * 남으므로 값만 바꾼다([SOP 에이전트 노드 「표면별 표시와 응답」](CLE-NODE-SOP-EXEC)).
+ * 남으므로 값만 바꾼다([SOP 에이전트 노드 「표면별 표시와 응답」](CLE-NODE-SOP-CARD)).
  *
  * `ai_form_render` 는 외부에서 어떻게 보일지가 미결이라 여기서 합치지 않는다(CLE-IX-TYPES 「미결 사항」).
  * 내부 WebSocket(에디터)과 채팅 채널 디스패처는 이 함수를 거치지 않고 다섯 값을 받는다. 다만 디스패처는 지금

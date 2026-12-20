@@ -348,7 +348,7 @@ export const editor: Dict["editor"] = {
     formMaskedDefaultHint:
       "The default value was detected as a credential and hidden. Please enter the value yourself.",
   },
-  // Confirmation cards and choices of a waiting SOP agent node (CLE-NODE-SOP-EXEC "표면별 표시와 응답").
+  // Confirmation cards and choices of a waiting SOP agent node (CLE-NODE-SOP-CARD "표면별 표시와 응답").
   sopCard: {
     ariaLabel: "Confirmation card",
     actionKind: {

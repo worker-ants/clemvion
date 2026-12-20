@@ -1,6 +1,6 @@
 import { checkSopCardResponse } from './sop-agent-card-response';
 
-describe('checkSopCardResponse (CLE-NODE-SOP-EXEC 「응답」)', () => {
+describe('checkSopCardResponse (CLE-NODE-SOP-CARD 「응답」)', () => {
   const base = { caseId: 'case-1', actionId: 'act-1', version: 3 };
 
   it.each(['confirm', 'cancel', 'modify'] as const)(

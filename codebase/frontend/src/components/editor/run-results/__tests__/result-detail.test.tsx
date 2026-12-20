@@ -10,7 +10,8 @@ import {
   ctS19NoTurnDebug,
 } from "./fixtures/conversation-scenarios";
 
-// Mock ws-client. 기본은 연결된 소켓이다. 끊긴 소켓은 「명령을 보내지 못했을 때」 묶음만 쓴다.
+// Mock ws-client. 기본은 연결된 소켓이다. 끊긴 소켓이 필요한 테스트가 `mockReturnValue(false)` 로 바꾸고
+// 파일 전체의 `afterEach` 가 되돌린다.
 const { wsEmitMock, wsIsConnectedMock } = vi.hoisted(() => ({
   wsEmitMock: vi.fn(),
   wsIsConnectedMock: vi.fn(() => true),
@@ -22,6 +23,9 @@ vi.mock("@/lib/websocket/ws-client", () => ({
     isConnected: wsIsConnectedMock,
   }),
 }));
+afterEach(() => {
+  wsIsConnectedMock.mockReturnValue(true);
+});
 
 // 소켓이 끊기면 submit_form 은 REST 재개로 보낸다.
 const { continueExecutionMock } = vi.hoisted(() => ({
@@ -1130,9 +1134,6 @@ describe("ResultDetail — 명령을 보내지 못했을 때(false)", () => {
   beforeEach(() => {
     wsEmitMock.mockReset();
   });
-  afterEach(() => {
-    wsIsConnectedMock.mockReturnValue(true);
-  });
 
   function renderButtons(buttons: unknown[]) {
     const onButtonClick = vi.fn();
@@ -1237,10 +1238,6 @@ describe("ResultDetail — SOP 확인 카드 응답", () => {
     Element.prototype.scrollIntoView = vi.fn() as never;
   });
 
-  afterEach(() => {
-    wsIsConnectedMock.mockReturnValue(true);
-  });
-
   const SOP_CARD = {
     caseId: "case-1",
     actionId: "act-1",
@@ -1283,7 +1280,8 @@ describe("ResultDetail — SOP 확인 카드 응답", () => {
   const click = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
 
-  it.each([
+  /** 카드의 세 응답. 소켓이 연결됐을 때와 끊겼을 때를 같은 표로 본다. */
+  const RESPONSES = [
     {
       name: "확정",
       respond: () => click("확정"),
@@ -1305,7 +1303,9 @@ describe("ResultDetail — SOP 확인 카드 응답", () => {
       },
       decided: { decision: "modify", changes: { reason: "배송 지연" } },
     },
-  ])(
+  ];
+
+  it.each(RESPONSES)(
     "$name: decision 을 실어 submit_form 을 보내고 카드를 내리는 콜백을 부른다",
     ({ respond, decided }) => {
       const onSopConfirmationRespond = renderSopCard();
@@ -1328,22 +1328,25 @@ describe("ResultDetail — SOP 확인 카드 응답", () => {
     },
   );
 
-  it("소켓이 끊겨 있으면 REST 재개로 보내고 카드를 내리는 콜백을 부른다", () => {
-    wsIsConnectedMock.mockReturnValue(false);
-    const onSopConfirmationRespond = renderSopCard();
+  it.each(RESPONSES)(
+    "$name: 소켓이 끊겨 있으면 REST 재개로 보내고 카드를 내리는 콜백을 부른다",
+    ({ respond, decided }) => {
+      wsIsConnectedMock.mockReturnValue(false);
+      const onSopConfirmationRespond = renderSopCard();
 
-    click("확정");
+      respond();
 
-    expect(wsEmitMock).not.toHaveBeenCalled();
-    expect(continueExecutionMock).toHaveBeenCalledTimes(1);
-    expect(continueExecutionMock).toHaveBeenCalledWith("exec-1", {
-      caseId: "case-1",
-      actionId: "act-1",
-      version: 2,
-      decision: "confirm",
-    });
-    expect(onSopConfirmationRespond).toHaveBeenCalledTimes(1);
-  });
+      expect(wsEmitMock).not.toHaveBeenCalled();
+      expect(continueExecutionMock).toHaveBeenCalledTimes(1);
+      expect(continueExecutionMock).toHaveBeenCalledWith("exec-1", {
+        caseId: "case-1",
+        actionId: "act-1",
+        version: 2,
+        ...decided,
+      });
+      expect(onSopConfirmationRespond).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("실행 ID 가 없으면 카드 버튼을 잠가 눌러도 보내지 않고 카드를 그대로 둔다", () => {
     const onSopConfirmationRespond = renderSopCard({ executionId: null });
