@@ -830,8 +830,8 @@ export function buildArgs(
 
 /**
  * 실행기가 `not_found` · `invalid_input` 을 돌려주면 조회나 앞 절차에서 얻지 않은 입력 값을 버린다. 대상이 없는 것과
- * 남의 것을 가리지 않는다. 버린 값은 응답 재료의 「확인하지 못한 값」으로만 넘긴다. 그 값을 다시 묻는 것도 다른 묻기처럼
- * 되묻기 수에 들어간다.
+ * 남의 것을 가리지 않는다. 버린 값 가운데 고객의 말에서 읽은 값은 응답 재료의 「확인하지 못한 값」으로만 넘기고 기본값과
+ * 작성 글은 응답 재료에 넣지 않는다. 버린 값을 다시 묻는 것도 다른 묻기처럼 되묻기 수에 들어간다.
  *
  * 버린 값은 이 턴에 다시 만들지 않는다. 추출 · 분류 · 작성은 그 필요 값에 다시 쓰지 않고, 기본값은 버린 값과 같으면
  * 채우지 않는다. 다시 채우면 같은 값으로 같은 호출이 이어진다.
@@ -853,7 +853,12 @@ export function discardInputs(
     ) {
       continue;
     }
-    turn.unconfirmed.push({ name, value: value.value });
+    turn.unconfirmed.push({
+      name,
+      value: value.value,
+      source: value.source,
+      evidence: value.evidence,
+    });
     turn.noRelearn.add(name);
     if (isComposedText(value)) turn.noRecompose.add(name);
     delete item.values[name];

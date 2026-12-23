@@ -236,6 +236,20 @@ export function isComposedText(
   return value.source === 'llm-composed' && value.evidence === undefined;
 }
 
+/**
+ * 고객의 말에서 읽은 값인가. 고객이 말한 값, 고객의 말을 분류한 값, 근거와 맞지 않아 `llm-composed` 로 낮춘 추출
+ * 값이다. 작성 단계가 쓴 글은 여기 들지 않는다({@link isComposedText}).
+ */
+export function isCustomerStated(
+  value: Pick<SopCaseValue, 'source' | 'evidence'>,
+): boolean {
+  return (
+    value.source === 'user' ||
+    value.source === 'user-classified' ||
+    (value.source === 'llm-composed' && !isComposedText(value))
+  );
+}
+
 declare const FILLED: unique symbol;
 
 /** 채워진 요청 건 값. 표시는 타입에만 있다. */

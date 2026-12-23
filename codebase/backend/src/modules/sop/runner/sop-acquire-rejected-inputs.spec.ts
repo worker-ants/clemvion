@@ -1,6 +1,7 @@
 /**
- * 실행기가 거절해 버린 입력을 같은 턴에 다시 채우지 않는다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」, `CLE-SOP-TURN` REQ-SOPTURN-041, Task `CLE-T-62NZMM`.
+ * 실행기가 거절해 버린 입력을 같은 턴에 다시 채우지 않고, 응답 재료에는 그 가운데 고객의 말에서 읽은 값만 싣는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」, `CLE-SOP-TURN-LLM` 「응답 작성」, `CLE-SOP-TURN` REQ-SOPTURN-041, Task
+ * `CLE-T-62NZMM` · `CLE-T-QJCD00`.
  *
  * 기본값과 작성 글은 고객 메시지 없이도 다시 만들 수 있다. 버린 값을 곧바로 다시 채우면 같은 호출이 이어진다.
  */
@@ -419,4 +420,138 @@ describe('action 이 거절해 버린 값', () => {
       expect(ports.tools.callsTo('orders.address')).toHaveLength(1);
     },
   );
+});
+
+describe('응답 재료의 「확인하지 못한 값」', () => {
+  /** 마지막 응답 작성 호출에서 첫 요청 건의 재료 */
+  const replyCase = (ports: FakePorts): Record<string, unknown> => {
+    const calls = ports.llm.callsOf('compose', 'reply');
+    return (
+      (calls[calls.length - 1].request as SopComposeRequest).materials as {
+        cases: Record<string, unknown>[];
+      }
+    ).cases[0];
+  };
+  const textNeed = (acquire: string[]): Need => ({
+    type: { kind: 'string' },
+    acquire,
+    compose: { from: ['conversation'], maxLength: 50 },
+  });
+  /** `주문번호` 와 `kind`(다른 필요 값 하나)를 함께 넣어 조회하고 조회는 늘 거절한다. */
+  const bothInputs = (name: string, need: Need): FakePorts => {
+    const ports = lookupPorts({
+      주문번호: { type: { kind: 'string' }, acquire: ['extract', 'ask'] },
+      [name]: need,
+      상태: {
+        type: { kind: 'string' },
+        acquire: [
+          {
+            api: 'orders.get',
+            params: { orderNo: '주문번호', kind: name },
+            path: 'status',
+          },
+        ],
+      },
+    });
+    ports.llm.extractPatterns = { 주문번호: /A\d{3}/ };
+    ports.tools.handlers['orders.get'] = capped(() =>
+      toolFail('not_found', 'ORDER_NOT_FOUND'),
+    );
+    return ports;
+  };
+
+  it.each([
+    { title: '기본값', name: '구분', need: kindNeed(['default']) },
+    { title: '작성 글', name: '메모', need: textNeed(['compose']) },
+  ])(
+    '고객이 말한 값과 함께 거절된 $title 은 싣지 않는다',
+    async ({ name, need }) => {
+      const ports = bothInputs(name, need);
+
+      const result = await send(ports, 'A100 취소해 주세요');
+
+      expect(result.outcome).toBe('asking');
+      // 두 값을 모두 넣어 조회했고 둘 다 버렸다.
+      expect(
+        Object.keys(ports.tools.callsTo('orders.get')[0].args).sort(),
+      ).toEqual(['kind', 'orderNo']);
+      expect(result.state.cases[0].values).toEqual({});
+      expect(replyCase(ports)['unconfirmed']).toEqual([
+        { name: '주문번호', value: 'A100' },
+      ]);
+    },
+  );
+
+  it.each([
+    { title: '기본값', need: kindNeed(['default', 'ask']) },
+    { title: '작성 글', need: textNeed(['compose', 'ask']) },
+  ])('거절된 값이 $title 뿐이면 항목을 넣지 않는다', async ({ need }) => {
+    const ports = lookupPorts({ 구분: need, 상태: statusNeed('구분') });
+    ports.tools.handlers['orders.get'] = capped(() =>
+      toolFail('invalid_input', 'REJECTED'),
+    );
+
+    const result = await send(ports, '취소해 주세요');
+
+    expect(lookups(ports)).toHaveLength(1);
+    expect(result.outcome).toBe('asking');
+    expect(replyCase(ports)).not.toHaveProperty('unconfirmed');
+    // 되물을 값은 「질문」 재료로 넘어간다.
+    expect(replyCase(ports)).toMatchObject({
+      question: { needs: [{ need: '구분' }] },
+    });
+  });
+
+  it('action 이 거절한 기본값도 싣지 않는다', async () => {
+    const ports = readActionPorts({ acquire: ['default'], default: 'A000' });
+    ports.tools.handlers['orders.get'] = capped(() =>
+      toolFail('not_found', 'REJECTED'),
+    );
+
+    await send(ports, '주문 조회');
+
+    expect(replyCase(ports)).not.toHaveProperty('unconfirmed');
+    expect(JSON.stringify(replyCase(ports))).not.toContain('A000');
+  });
+
+  it('분류한 값은 싣고 이어서 거절된 기본값은 싣지 않는다', async () => {
+    const ports = lookupPorts({
+      구분: kindNeed(['classify', 'default']),
+      상태: statusNeed('구분'),
+    });
+    ports.llm.classifyBy.need = () => ({ primary: '나', others: [] });
+    ports.tools.handlers['orders.get'] = capped(() =>
+      toolFail('not_found', 'REJECTED'),
+    );
+
+    await send(ports, '취소해 주세요');
+
+    expect(lookups(ports)).toEqual(['나', '가']);
+    expect(replyCase(ports)['unconfirmed']).toEqual([
+      { name: '구분', value: '나' },
+    ]);
+  });
+
+  it('근거가 없어 낮춘 추출 값은 AI 가 만든 값으로 표시해 싣고 이어서 쓴 글은 싣지 않는다', async () => {
+    const ports = lookupPorts({
+      검색어: textNeed(['extract', 'compose']),
+      상태: statusNeed('검색어'),
+    });
+    ports.llm.extractBy = () => ({
+      values: { 검색어: { value: 'A100', evidence: null } },
+    });
+    ports.llm.composeBy = (request: SopComposeRequest) => ({
+      text: request.purpose === 'need_text' ? '쓴 글' : '응답',
+    });
+    ports.tools.handlers['orders.get'] = capped(() =>
+      toolFail('not_found', 'REJECTED'),
+    );
+
+    await send(ports, '취소해 주세요');
+
+    expect(lookups(ports)).toEqual(['A100', '쓴 글']);
+    expect(replyCase(ports)['unconfirmed']).toEqual([
+      { name: '검색어', value: 'A100', aiGenerated: true },
+    ]);
+  });
 });

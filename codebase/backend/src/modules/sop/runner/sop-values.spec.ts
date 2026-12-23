@@ -10,6 +10,7 @@ import {
   checkNeedSchema,
   hasValue,
   isComposedText,
+  isCustomerStated,
   isDerivableFromSpan,
   llmActionParams,
   llmCaseValue,
@@ -353,16 +354,16 @@ describe('내부용 값을 읽는 길', () => {
   });
 });
 
-describe('isComposedText', () => {
-  const SOURCES: SopCaseValue['source'][] = [
-    'user',
-    'user-classified',
-    'api',
-    'previous-output',
-    'llm-composed',
-    'default',
-  ];
+const SOURCES: SopCaseValue['source'][] = [
+  'user',
+  'user-classified',
+  'api',
+  'previous-output',
+  'llm-composed',
+  'default',
+];
 
+describe('isComposedText', () => {
   it.each(SOURCES)(
     '출처가 %s 이고 근거 칸이 없으면 작성 글인지는 출처만 본다',
     (source) => {
@@ -376,6 +377,22 @@ describe('isComposedText', () => {
       expect(isComposedText({ source, evidence: { start: 0, end: 4 } })).toBe(
         false,
       );
+    },
+  );
+});
+
+describe('isCustomerStated', () => {
+  it('고객이 말한 값과 고객의 말을 분류한 값만 고객의 말에서 읽은 값이다', () => {
+    expect(SOURCES.filter((source) => isCustomerStated({ source }))).toEqual([
+      'user',
+      'user-classified',
+    ]);
+  });
+
+  it.each([null, { start: 0, end: 4 }])(
+    '근거 칸(%j)이 있는 llm-composed 값은 낮춘 추출 값이라 고객의 말에서 읽은 값이다',
+    (evidence) => {
+      expect(isCustomerStated({ source: 'llm-composed', evidence })).toBe(true);
     },
   );
 });

@@ -13,6 +13,7 @@ import type {
   SopLlmErrorKind,
   SopReply,
   SopTurnInput,
+  SopValueSource,
 } from './sop-runner.types';
 import { isLive } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
@@ -24,7 +25,7 @@ import {
   namedRow,
   namedValue,
 } from './sop-value-names';
-import { cardActionParams } from './sop-values';
+import { cardActionParams, isCustomerStated } from './sop-values';
 
 /** LLM 제공자 에러의 고정 안내. 정본은 `CLE-SOP-TURN-LLM` 「제공자 에러」다. */
 export const SOP_PROVIDER_ERROR_TEXT: Readonly<
@@ -331,9 +332,10 @@ function caseMaterials(
     if (shown === undefined) continue;
     values[name] = {
       value: shown,
-      ...(value.source === 'llm-composed' ? { aiGenerated: true } : {}),
+      ...aiGeneratedMark(value.source),
     };
   }
+  const unconfirmed = unconfirmedMaterial(rt, item);
   const touched = context.touched.has(item.id);
   const question =
     item.status === 'asking' && item.asking
@@ -384,19 +386,36 @@ function caseMaterials(
           })),
         }
       : {}),
-    ...(turn.unconfirmed.length > 0
-      ? {
-          unconfirmed: turn.unconfirmed.map(({ name, value }) => ({
-            name,
-            value: namedValue(rt, item, name, value),
-          })),
-        }
-      : {}),
+    ...(unconfirmed.length > 0 ? { unconfirmed } : {}),
     ...(item.status === 'cancelled' && touched ? { cancelled: true } : {}),
     ...(item.status === 'handed_off' || context.handoff?.caseId === item.id
       ? { handedOff: true }
       : {}),
   };
+}
+
+/**
+ * 「확인하지 못한 값」. 실행기가 이 턴에 거절한 값 가운데 고객의 말에서 읽은 값만 싣는다. 고객이 말하지 않은 기본값과 작성
+ * 글을 실으면 고객이 모르는 값을 두고 찾을 수 없다고 답하게 된다. 기본값에는 내부용 표시가 붙지 않으므로 내부용 필드를 읽는
+ * 필요 값의 기본값도 이 규칙이 막는다.
+ */
+function unconfirmedMaterial(
+  rt: SopTurnRuntime,
+  item: SopCase,
+): { name: string; value: unknown; aiGenerated?: true }[] {
+  return rt
+    .caseTurn(item.id)
+    .unconfirmed.filter(isCustomerStated)
+    .map(({ name, value, source }) => ({
+      name,
+      value: namedValue(rt, item, name, value),
+      ...aiGeneratedMark(source),
+    }));
+}
+
+/** LLM 이 쓴 값이라는 표시. 응답 작성 지시문은 이 값을 고객의 말로 쓰지 않는다. */
+function aiGeneratedMark(source: SopValueSource): { aiGenerated?: true } {
+  return source === 'llm-composed' ? { aiGenerated: true } : {};
 }
 
 function toolMaterial(result: {
