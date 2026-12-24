@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "e9af9bb14f1c7e65730e1103f6e5f7b458e398a5faf7f59d62353ddfe3842876"
-read_as: "approved"
-task: null
+content_hash: "f109f2ec0922fe6dbc623a3e759c462e8f45abccc35186a287b3ca1700f75744"
+read_as: "approved_fallback"
+task: "CLE-T-P0SDY6"
 source_paths: []
-mirror_sha256: "3ad4624370062af77530b071f101995cec626a2962f895f3d6726ba7a0d0ae94"
-etag: "sha256-b8452c75eb5fcc73c36f0cdc054b20f6400d5b02e0dae81de9609e4bfec5dc35"
+mirror_sha256: "86ed00b34a4e66f001cfcd4384a7399c984a15ed3349c059b30b4b1a9183f7a5"
+etag: "sha256-5bdb36a36c97f7049577e9dadf4a7438da866107a696b0e72c0f17a94c4b61b3"
 ---
 ## 개요
 
@@ -189,7 +189,7 @@ etag: "sha256-b8452c75eb5fcc73c36f0cdc054b20f6400d5b02e0dae81de9609e4bfec5dc35"
 
 - 응답 작성에는 요청 건마다 그 요청 건의 값과 그 턴에 그 요청 건이 받은 도구 결과만 묶어 넘긴다. 다른 요청 건의 값이나 앞 턴의 도구 결과는 넘기지 않는다.
 - 도구 계약 출력에서 내부용으로 표시한 필드(`internal`)는 LLM 입력과 목록 카드 후보에서 뺀다.
-- 내부용 필드에서 읽은 값에는 내부용 표시가 붙는다. 목록에서 고른 행의 내부용 필드도 여기 든다([목록에서 고르기](#목록에서-고르기)).
+- 내부용 필드에서 읽은 값에는 내부용 표시가 붙는다. 목록에서 고른 행의 내부용 필드도 여기 든다([목록에서 고르기](#목록에서-고르기)). 그런 필드를 읽는 필요 값이면 [기본값](CLE-SOP-BOOK-CHECK-DEFINITION.md#내부용-필드를-읽는-값의-기본값)에도 붙는다.
 - 내부용 값은 LLM 입력에 넣지 않는다. 응답 작성 재료 · 작성 단계의 재료 · 카드 요약 재료 · 의도 부합 검증 입력이 모두 LLM 입력이다.
 - 목록에서 고른 내부용 값은 그 LLM 입력에서 값 자리에 고른 행(필드 이름과 값)을 넣는다. 고른 행은 고객이 목록에서 본 행이라 내부용 필드가 없다. 고른 행이 없거나 이을 값이 하나도 없으면 빼기만 한다. 응답 작성 재료의 거절 항목에 싣는 조건 값에는 넣지 않는다. 같은 요청 건 값에 이미 들어 있다. 근거는 [확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)에 있다.
 - 내부용 값은 값 획득 추적(`acquire`)의 값과 고객에게 보이는 [확인 카드](CLE-SOP-TURN-HITL.md#내용)에 넣지 않는다. 보류 action 에는 남기고 실행은 그 값으로 한다. 실행 인자를 싣는 `tool_call` · `handoff` 추적에는 내부용 값도 싣는다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)).

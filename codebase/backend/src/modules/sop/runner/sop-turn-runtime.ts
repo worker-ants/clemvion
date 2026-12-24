@@ -11,6 +11,7 @@ import type {
 import type { SopTraceLlmData } from '../trace/sop-trace-event.types';
 import type { SopRouteResult } from './sop-select';
 import type { SopConditionInput } from './sop-condition';
+import { needNamesReadingInternalField } from './sop-internal-values';
 import type {
   SopBookVersion,
   SopClassifyRequest,
@@ -33,6 +34,7 @@ import type { SopTraceRecorder } from './sop-trace';
 import type {
   SopCase,
   SopCaseStatus,
+  SopCaseValue,
   SopHandoffReason,
   SopHistoryEntry,
   SopLlmSafe,
@@ -40,7 +42,6 @@ import type {
   SopLockKey,
   SopRunnerLimits,
   SopRunnerState,
-  SopShownCaseValue,
   SopTransitionKind,
   SopTurnContext,
   SopValueSource,
@@ -122,10 +123,7 @@ export interface SopToolCallOptions {
 }
 
 /** 실행기가 거절해 버린 값 하나. 출처와 근거 구간은 고객의 말에서 읽은 값인지 가를 때 쓴다(`isCustomerStated`). */
-export type SopRejectedValue = { name: string } & Pick<
-  SopShownCaseValue,
-  'value' | 'source' | 'evidence'
->;
+export type SopRejectedValue = { name: string } & SopCaseValue;
 
 /** 요청 건 하나의 이 턴 기록. 체크포인트에 넣지 않는다. */
 export interface SopCaseTurnState {
@@ -223,6 +221,7 @@ export class SopTurnRuntime {
   private readonly caseTurns = new Map<string, SopCaseTurnState>();
   /** 도구 실행기 포트가 이 턴의 principal 에 붙인 역할. 절차에 들어갈 때 본다. */
   readonly principalRoles: readonly string[];
+  private internalFieldNeeds: ReadonlySet<string> | null = null;
   private transitions = 0;
   private llmCalls = 0;
   private callSeq = 0;
@@ -253,6 +252,12 @@ export class SopTurnRuntime {
 
   tool(id: string): ProcedureBookTool | undefined {
     return this.book.tools.find((item) => item.id === id);
+  }
+
+  /** 이름이 `name` 인 값이 내부용 필드를 읽는가. 이런 값은 기본값에도 내부용 표시를 붙인다. */
+  readsInternalField(name: string): boolean {
+    this.internalFieldNeeds ??= needNamesReadingInternalField(this.book);
+    return this.internalFieldNeeds.has(name);
   }
 
   findCase(id: string): SopCase | undefined {

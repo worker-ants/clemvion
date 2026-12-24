@@ -396,21 +396,24 @@ function caseMaterials(
 
 /**
  * 「확인하지 못한 값」. 실행기가 이 턴에 거절한 값 가운데 고객의 말에서 읽은 값만 싣는다. 고객이 말하지 않은 기본값과 작성
- * 글을 실으면 고객이 모르는 값을 두고 찾을 수 없다고 답하게 된다. 기본값에는 내부용 표시가 붙지 않으므로 내부용 필드를 읽는
- * 필요 값의 기본값도 이 규칙이 막는다.
+ * 글을 실으면 고객이 모르는 값을 두고 찾을 수 없다고 답하게 된다. 내부용 값은 도구 응답에서 읽었거나 기본값이라 여기 들지
+ * 않지만 다른 재료처럼 표시로도 거른다.
  */
 function unconfirmedMaterial(
   rt: SopTurnRuntime,
   item: SopCase,
 ): { name: string; value: unknown; aiGenerated?: true }[] {
-  return rt
-    .caseTurn(item.id)
-    .unconfirmed.filter(isCustomerStated)
-    .map(({ name, value, source }) => ({
-      name,
-      value: namedValue(rt, item, name, value),
-      ...aiGeneratedMark(source),
-    }));
+  return rt.caseTurn(item.id).unconfirmed.flatMap((rejected) =>
+    rejected.internal || !isCustomerStated(rejected)
+      ? []
+      : [
+          {
+            name: rejected.name,
+            value: namedValue(rt, item, rejected.name, rejected.value),
+            ...aiGeneratedMark(rejected.source),
+          },
+        ],
+  );
 }
 
 /** LLM 이 쓴 값이라는 표시. 응답 작성 지시문은 이 값을 고객의 말로 쓰지 않는다. 고객의 말을 분류한 값에는 붙이지 않는다. */

@@ -690,11 +690,24 @@ describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
     ).not.toContain(CODE_MARK);
     expect(JSON.stringify(second.reply)).not.toContain(CODE_MARK);
   });
+});
 
-  // 기본값에는 내부용 표시가 붙지 않는다. 거절된 기본값을 「확인하지 못한 값」에서 빼는 규칙이 거절된 뒤의 이 값도
-  // 막는다(Task `CLE-T-QJCD00`). 거절되기 전에는 확인 카드와 `values` 재료에 그대로 실린다(Task `CLE-T-P0SDY6`).
-  it('내부용 필드를 고르는 필요 값의 기본값은 거절된 뒤의 응답 재료에 싣지 않는다', async () => {
-    const env = setup([], (input) => {
+/**
+ * 내부용 필드를 읽는 필요 값의 기본값. 도구가 준 값이 아니어도 runner 가 내부용 표시를 붙인다.
+ * 근거: NERV `CLE-SOP-BOOK-CHECK-DEFINITION` 「내부용 필드를 읽는 값의 기본값」, `CLE-SOP-TURN-HITL` 「확인 카드」, Task
+ * `CLE-T-P0SDY6`.
+ */
+describe('내부용 필드를 읽는 필요 값의 기본값', () => {
+  const DEFAULT_CODE = 'ITEM-ALL';
+
+  /** 품목 목록이 비어 있어 조회로는 채우지 못한다. `acquire` 는 품목 목록 조회 단계를 받아 획득 순서를 만든다. */
+  const withDefault = (
+    acquire: (lookupStep: unknown) => unknown[] = (lookupStep) => [
+      lookupStep,
+      'default',
+    ],
+  ): Env =>
+    setup([], (input) => {
       const cancel = (
         input.procedures as {
           id: string;
@@ -708,35 +721,143 @@ describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
           ...cancel.needs,
           품목코드: {
             ...code,
-            default: 'ITEM-ALL',
-            acquire: [lookupStep, 'default'],
+            default: DEFAULT_CODE,
+            acquire: acquire(lookupStep),
           },
         },
       });
     });
-    env.ports.tools.handlers['orders.cancel'] = () =>
-      toolFail('not_found', 'ORDER_NOT_FOUND');
-    const first = await turn(
+
+  const askCancel = (env: Env): Promise<SopTurnResult> =>
+    turn(
       env,
       createInitialSopRunnerState(),
       message('A100 주문 취소해 주세요'),
     );
-    const [card] = first.reply.cards;
-    await turn(env, checkpoint(first.state), {
+
+  const respond = (
+    env: Env,
+    result: SopTurnResult,
+    answer: { decision: 'confirm' | 'modify'; changes?: Row },
+  ): Promise<SopTurnResult> => {
+    const [card] = result.reply.cards;
+    return turn(env, checkpoint(result.state), {
       kind: 'confirmation',
       caseId: card.caseId,
       actionId: card.actionId,
       version: card.version,
-      decision: 'confirm',
+      ...answer,
+    });
+  };
+
+  const sentCodes = (env: Env): unknown[] =>
+    env.ports.tools
+      .callsTo('orders.cancel')
+      .map((call) => call.args['itemCode']?.value);
+
+  it('확인 카드 · LLM 입력 · 추적에는 싣지 않고 보류 action 에 남겨 그 값으로 실행한다', async () => {
+    const env = withDefault();
+    const asked = await askCancel(env);
+
+    expect(asked.outcome).toBe('awaiting_confirm');
+    expect(asked.state.cases[0].values['품목코드']).toEqual({
+      value: DEFAULT_CODE,
+      source: 'default',
+      internal: true,
+    });
+    expect(asked.state.cases[0].pendingAction?.params['itemCode']).toEqual({
+      value: DEFAULT_CODE,
+      source: 'default',
+      label: 'itemCode',
+      aiGenerated: false,
+      needsReview: false,
+      internal: true,
+    });
+    // 카드에는 주문번호만 남는다. 카드 요약과 응답 재료를 실제로 만든 턴이어야 아래 단언이 뜻을 갖는다.
+    expect(JSON.stringify(asked.reply.cards)).toContain('A100');
+    expect(env.ports.llm.callsOf('compose', 'card_summary')).toHaveLength(1);
+    expect(env.ports.llm.callsOf('compose', 'reply')).toHaveLength(1);
+    expectNoCodeLeak(env, asked);
+
+    await respond(env, asked, { decision: 'confirm' });
+
+    expect(sentCodes(env)).toEqual([DEFAULT_CODE]);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+  });
+
+  it('카드에서 뺀 값이라 수정 응답의 changes 로 바꾸지 않는다', async () => {
+    const env = withDefault();
+    const asked = await askCancel(env);
+
+    const modified = await respond(env, asked, {
+      decision: 'modify',
+      changes: { itemCode: 'ITEM-1' },
     });
 
-    const [call] = env.ports.tools.callsTo('orders.cancel');
-    expect(call.args['itemCode']?.value).toBe('ITEM-ALL');
-    // 첫 턴의 확인 안내와 거절 뒤의 응답이다.
-    const replies = env.ports.llm.callsOf('compose', 'reply');
-    expect(replies).toHaveLength(2);
-    expect(JSON.stringify(replies[1].request)).not.toContain(CODE_MARK);
+    expect(modified.state.cases[0].values['품목코드']).toEqual({
+      value: DEFAULT_CODE,
+      source: 'default',
+      internal: true,
+    });
   });
+
+  it('action 이 거절하면 버려서 같은 턴에 다시 채우지 않고 응답 재료에도 싣지 않는다', async () => {
+    const env = withDefault((lookupStep) => [lookupStep, 'default', 'ask']);
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('not_found', 'ORDER_NOT_FOUND');
+    const asked = await askCancel(env);
+    // 주문번호는 조회로 확인한 값(`api`)이라 남는다. 버릴 값은 기본값 하나다.
+    const rejected = await respond(env, asked, { decision: 'confirm' });
+
+    expect(sentCodes(env)).toEqual([DEFAULT_CODE]);
+    expect(rejected.outcome).toBe('asking');
+    expect(rejected.state.cases[0].asking?.needs).toMatchObject([
+      { need: '품목코드' },
+    ]);
+    expect(rejected.state.cases[0].values).not.toHaveProperty('품목코드');
+    expect(env.ports.llm.callsOf('compose', 'reply')).toHaveLength(2);
+    expect(
+      JSON.stringify(env.ports.llm.calls.map((call) => call.request)),
+    ).not.toContain(CODE_MARK);
+    expect(JSON.stringify(rejected.reply)).not.toContain(CODE_MARK);
+  });
+
+  // 같은 획득 순서에서 고객이 품목코드를 말하지 않으면 기본값이 들어오고 그 값에는 표시가 붙는다.
+  it.each([
+    ['A100 주문의 ITEM-7 취소해 주세요', { value: 'ITEM-7', source: 'user' }],
+    [
+      'A100 주문 취소해 주세요',
+      { value: DEFAULT_CODE, source: 'default', internal: true },
+    ],
+  ])(
+    '고객의 말에서 얻은 값에는 표시를 붙이지 않는다: %s',
+    async (text, expected) => {
+      const env = withDefault((lookupStep) => [
+        'extract',
+        lookupStep,
+        'default',
+      ]);
+      env.ports.llm.extractPatterns = {
+        주문번호: /A\d{3}/,
+        품목코드: /ITEM-\d/,
+      };
+
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message(text),
+      );
+
+      const { evidence: _evidence, ...stored } =
+        result.state.cases[0].values['품목코드'];
+      expect(stored).toEqual(expected);
+      expect(JSON.stringify(result.reply.cards).includes(expected.value)).toBe(
+        !('internal' in expected),
+      );
+    },
+  );
 });
 
 /**
