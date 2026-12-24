@@ -75,6 +75,7 @@ function formRow(patch: Partial<NodeResult> = {}): NodeResult {
     nodeType: "form",
     nodeCategory: "presentation",
     status: "waiting_for_input",
+    outputData: null,
     startedAt: "2026-12-24T01:00:00.000Z",
     ...patch,
   };
