@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "01b04ad9e2462e8b29bb4300a1ef7968b073fd561a5df36004cda8a570c18745"
+content_hash: "548d941e8908fafb1bcdc288e7af0ba0b2848412cbbded6581b99d6faf3ad26a"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "d0ea9f38a3d29b956e8835dc2a1e5dd4e72d317c10d9ebc0c8b0059d5ee3224b"
-etag: "sha256-341eacbad8f0522763d1d638d6437111c377124c8fb7bdc2c1d06f2591c8137a"
+mirror_sha256: "dd1c63747b4421cc62130cf199bc82a1f0657498913786c46fec8987bb17e323"
+etag: "sha256-c7562c65541dd0bbe41d6845317ca45a37d75f6cb1ccb42fcc6ea43b29afbf2f"
 ---
 ## 개요
 
@@ -167,7 +167,7 @@ flowchart TD
 - REQ-SOPTURN-038 WHEN 고객이 사람 상담이나 절차 밖 처리를 요청하면 THE SYSTEM SHALL `customer_request` 로 처리를 넘긴다
 - REQ-SOPTURN-039 WHEN 처리를 넘기면 THE SYSTEM SHALL 사유를 `customer_request` · `unavailable` · `approval_required` · `validation_failed` · `tool_failed` · `limit` 가운데 하나로 정하고 사유 · 요청 건 · 수집한 값 · 보류한 action 을 턴 결과에 싣는다
 - REQ-SOPTURN-040 WHEN 한 요청 건이 처리를 넘기면 THE SYSTEM SHALL 그 턴의 진행을 멈추고 할 일이 남은 다른 요청 건은 `handed_off` 로 끝내고 후속 대기(`idle`) 요청 건은 `done` 으로 끝내며 이미 끝난 요청 건은 그대로 둔다
-- REQ-SOPTURN-041 WHEN 도구 실행기가 `not_found` 나 `invalid_input` 을 돌려주면 THE SYSTEM SHALL 그 값을 버리고 다시 묻되 `not_found` 는 대상이 없는 경우와 남의 것인 경우를 가리지 않고 찾을 수 없다고만 답한다
+- REQ-SOPTURN-041 WHEN 도구 실행기가 `not_found` 나 `invalid_input` 을 돌려주면 THE SYSTEM SHALL 그 값을 버리고 남은 획득 단계로 먼저 채워 보고 그래도 못 채운 필수 값은 되묻거나 `validation_failed` 로 처리를 넘기며 필수가 아닌 값은 비워 두되 `not_found` 는 대상이 없는 경우와 남의 것인 경우를 가리지 않고 찾을 수 없다고만 답한다
 - REQ-SOPTURN-042 WHEN 도구 실행기가 `rejected` 를 돌려주면 THE SYSTEM SHALL 절차에 정한 대체 절차로 이동하고 대체 절차가 없으면 `unavailable` 로 처리를 넘긴다
 - REQ-SOPTURN-043 WHEN 도구 실행기가 `unavailable` 을 돌려주면 THE SYSTEM SHALL 절차에 정한 횟수만큼 다시 부르고 그래도 실패하면 `tool_failed` 로 처리를 넘긴다
 - REQ-SOPTURN-044 WHEN 도구 실행기가 `auth` 나 `output_mismatch` 를 돌려주면 THE SYSTEM SHALL 다시 부르지 않고 `tool_failed` 로 처리를 넘긴다
@@ -265,6 +265,16 @@ flowchart TD
 - 처리 넘김은 절차로 끝낼 수 없는 고객의 일을 넘기는 것이다. 제공자 장애는 고객의 일과 관계없는 바깥 장애다. agent-demo(`AGE-RESILIENCE`)도 제공자 에러를 이관 큐에 넣지 않았다.
 - AI 에이전트 노드도 멀티턴 LLM 에러를 `error` 포트로 보낸다([AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md)). 같은 워크플로우 안의 두 노드가 같은 장애를 같은 포트로 낸다.
 - 기각: agent-demo 처럼 고정 안내만 보내고 같은 노드에서 다음 입력을 기다리는 안. 대화는 이어지지만 워크플로우가 장애를 알 수 없다. 1단계 운영 데이터를 본 뒤 다시 본다.
+
+### 거절된 값은 묻기 전에 남은 단계로 채워 본다
+
+결정일: 2026-12-24
+
+이 문서의 REQ-SOPTURN-041 에는 「그 값을 버리고 다시 묻는다」고 적혀 있었다. 2026-12-20 에 정한 [거절된 값 규칙](CLE-SOP-TURN-VALID.md#거절된-값은-그-턴에-다시-만들지-않는다)에 문구를 맞췄다(NERV Task `CLE-T-S3M0MV`). 동작은 바꾸지 않았다.
+
+- 거절된 값과 다른 기본값처럼 고객에게 묻지 않고 채울 수 있는 값이 있다.
+- 못 채운 필수 값을 되물을 수 없거나 되묻기 한도에 닿으면 묻지 않고 넘긴다.
+- 기각: 거절되면 바로 묻게 구현을 바꾸는 안. 채울 수 있는 값도 고객이 한 번 더 답해야 한다.
 
 ### 추적을 저장하는 규칙은 SOP 추적과 평가가 정한다
 

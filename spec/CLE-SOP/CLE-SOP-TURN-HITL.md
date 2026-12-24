@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "cb0755b709ea6d4b6d5109232edc7d30cb926c357e7fb18fd4c39649aaacdb0c"
-read_as: "approved_fallback"
-task: "CLE-T-4SFKDB"
+content_hash: "e332ec92fae833369153a834ab59e97f275f736e9d9e8d2894a41dc3298a1ac5"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "a1277c7a178fe234d76006fcb5f5c5e851445d36b65ea7eccc80a375f3748764"
-etag: "sha256-ead20bd80a39c7a04db9a6e963a1ed0ab2700b8feba011eb14350da4933f3320"
+mirror_sha256: "03a44d6ff1c122ec2a5ec4e30527f8b798fe018e8d610b11f4e30273328d87b3"
+etag: "sha256-acc4d34f01879bc4501d6924713e22dbee6a373917d549ea0f572ed537097832"
 ---
 ## 개요
 
@@ -154,8 +154,8 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 
 | errorClass | 반응 | 넘김 사유 |
 | --- | --- | --- |
-| `not_found` | 대상이 없는 것과 남의 것을 가리지 않고 찾을 수 없다고 답한다. 그 값을 버리고 다시 묻는다 | 되묻기 한도에서 `validation_failed` |
-| `invalid_input` | 문제가 된 값을 버리고 다시 묻는다. 외부 호출 전에 걸린 것이라 부수효과가 없다 | 되묻기 한도에서 `validation_failed` |
+| `not_found` | 대상이 없는 것과 남의 것을 가리지 않고 찾을 수 없다고 답한다. 그 값을 버리고 4단계에서 [남은 단계로 다시 얻는다](CLE-SOP-TURN-VALID.md#값-획득-4단계) | 못 채운 필수 값을 되물을 수 없거나 되묻기 한도에 닿으면 `validation_failed` |
+| `invalid_input` | `not_found` 와 같이 값을 버리고 다시 얻는다. 외부 호출 전에 걸린 것이라 부수효과가 없다 | `not_found` 와 같다 |
 | `rejected` | 절차의 `failure.onBusiness` 에 정한 대체 절차로 이동한다. 이 이동은 관문을 지나고 다음 절차 연결이 아니면 재진입으로 센다 | 대체 절차가 없으면 `unavailable` |
 | `auth` | 다시 부르지 않는다. 연결의 재인증이나 권한 설정이 필요해서 고객이 풀 수 없다 | `tool_failed` |
 | `unavailable` | 절차의 `failure.retries`(기본 0)만큼 같은 실행 키로 다시 부른다. 실행기가 `retryAfterMs` 를 주면 그 시간이 지난 뒤 부른다. 다시 부르기는 재실행 이동으로 센다 | 재시도 뒤에도 실패하면 `tool_failed` |
@@ -265,7 +265,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 
 agent-demo(`AGE-VALIDATION`)의 세 갈래(`transient` · `business` · `schema`)를 실행기의 일곱 분류에 맞춰 다시 나눴다.
 
-- `not_found` · `invalid_input` 은 고객이 준 값이 원인인 경우가 많아 다시 묻는다. 고객이 고칠 수 있는 일을 바로 넘기지 않는다.
+- `not_found` · `invalid_input` 은 고객이 준 값이 원인인 경우가 많아 남은 단계로 채워 보고 못 채우면 다시 묻는다. 고객이 고칠 수 있는 일을 바로 넘기지 않는다.
 - `rejected` 는 agent-demo 의 업무 에러다. 절차집이 정한 대체 절차가 있으면 따르고 없으면 실행 조건이 맞지 않는 것과 같아 `unavailable` 로 넘긴다.
 - `auth` · `output_mismatch` 는 연결이나 절차집을 고쳐야 한다. 다시 불러도 결과가 같다.
 - `unknown_outcome` 은 다시 부르면 반품이 두 건 접수될 수 있다. 확인할 수 없으면 사람이 확인하도록 넘긴다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "28b4f428e1e54d2da683196a54df1070a950ed046681b3caeb1b9c9f4a78cfd2"
-read_as: "approved_fallback"
-task: "CLE-T-4SFKDB"
+content_hash: "40d0be53abe01a13aba1a246f265ac08b8f357fa6c4b09772d58cb9bd325fe33"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "7e13c28790d925a14a056f48f02cef104653426c87cf716c7d1c7076728269f4"
-etag: "sha256-31dd17b79ed2305069797e581aaba83035f41470ef73fb9a67305c47d278ddf8"
+mirror_sha256: "8bdac45a4d0c233e8cc232a385626139ef35c7269a7b18cdf3cfa1aa0ed7b977"
+etag: "sha256-c9647a9fabaa6796f790818901d6eccbbf7606f4cea5d87d0cf74d738a8faefe"
 ---
 ## 개요
 
@@ -102,10 +102,11 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 | 도구 결과 | 실행한 action 의 결과 가운데 출력 매핑에 있는 값. 내부용 필드(`internal`)와 실행기 결과의 `owner` · `calls` 는 넣지 않는다 |
 | 안내 문서 | 요청 건의 개념 · 지금 절차에 붙은 안내 문서와 안내 문서 검색 결과 |
 | 질문 | 요청 건마다 되물을 값과 값마다 함께 보여 줄 목록, 고를 선택지. 값 이름이 있는 선택형(`enum`) 값이면 고를 이름도 넣는다. 되물을 값은 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 순서다 |
-| 거절 · 넘김 | 절차를 쓸 수 없는 이유, 넘긴 사실과 사유 |
-| 확인하지 못한 값 | 판정 불가였던 조건과 그 값 |
+| 거절 · 넘김 | 절차를 쓸 수 없는 이유와 그렇게 판정한 조건의 값, 넘긴 사실과 사유 |
+| 확인하지 못한 값 | 실행기가 `not_found` · `invalid_input` 으로 거절해 이 턴에 버린 값 가운데 고객의 말에서 읽은 값 |
 | 취소 | 취소한 요청 건 |
 
+- 고객의 말에서 읽은 값은 고객이 말한 값(`user`), 고객의 말을 분류한 값(`user-classified`), 근거로 끌어낼 수 없어 낮춘 추출 값(`llm-composed` 로 표시한다)이다. 거절된 기본값(`default`)과 작성 단계가 쓴 글은 「확인하지 못한 값」에 넣지 않는다([근거](#거절된-기본값과-작성-글은-응답-재료에-넣지-않는다)).
 - 응답 작성 모델은 재료에 없는 사실을 쓰지 않는다. 접수 번호 · 날짜 · 금액은 재료에 있는 값만 쓴다.
 - 내부 코드(글자 하나로 된 상태 값 등)를 답에 쓰지 않는다. 재료에 있는 이름을 쓰고 이름이 없는 코드는 뺀다. 이 규칙은 작성 연산의 지시문에 넣어서 작성 단계의 글과 카드 요약에도 적용된다.
 - 실행하지 않은 action 을 끝났다고 쓰지 않는다. 취소 · 넘김 · 확인 대기는 그 상태대로 쓴다.
@@ -135,7 +136,6 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - runner 는 검색어를 자르지 않는다. 1,000자를 넘으면 실행기가 앞 1,000자만 임베딩한다([안내 문서 검색 「입력」](CLE-SOP-TOOL-SERVICE.md#입력)).
 - 안내 문서 임베딩은 절차집을 승인할 때 개념 임베딩과 같은 설정으로 계산해 승인 버전에 둔다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)). runner 는 안내 문서 임베딩을 계산하지 않는다. 검색어 임베딩과 찾는 법은 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
 - 검색이 실패하면 에러 분류와 관계없이 다시 부르지 않고 검색 결과 없이 작성한다. 처리를 넘기지 않고 턴도 실패로 끝내지 않는다.
-- [결과 검증 (7단계)](CLE-SOP-TURN-HITL.md#결과-검증-7단계)의 에러 반응표는 절차 action 의 결과에만 쓴다. 안내 문서 검색은 action 이 아니므로 그 표를 따르지 않는다.
 - 계약 ID 와 결과 문서 ID · 점수를 추적에 남긴다. 실패하면 에러 분류와 코드를 남긴다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)).
 
 ## 임베딩을 쓸 수 없을 때
@@ -218,7 +218,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/llm/sop-llm.config.ts` `SOP_LLM_CALL_TIMEOUT_MS`
 - `codebase/backend/src/modules/sop/llm/sop-llm.adapter.factory.ts` · `sop-llm.module.ts` Nest 연결
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `callLlm`(턴당 LLM 호출 수, 추적 `llm` 이벤트)
-- `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성)
+- `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성) · `unconfirmedMaterial`(확인하지 못한 값)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue`(응답 작성 재료와 작성 단계 재료에 싣는 요청 건 값. 내부용 값은 빼고 목록에서 고른 값이면 고른 행) · `llmActionParams`(카드 요약 · 의도 판정 입력의 보류 action 값)
 - `codebase/backend/src/modules/sop/runner/sop-value-names.ts` 연산 입력에 넣는 값 이름. 싣지 않을 값을 빼는 일은 `sop-values.ts` 가 한다
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` 후보 추리기의 `embedding_mismatch` · `embedding_failed`
@@ -264,7 +264,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 빈 응답으로 끝난 턴은 `_retryState` 를 남기지 않는다. 실행 화면에 [다시 시도] 버튼이 없고 `execution.retry_last_turn` 은 `NODE_NOT_RETRYABLE` 이다. 고객 쪽은 그대로다. 채팅 채널의 실패 안내는 코드로 고르고 `retryable` 을 읽지 않는다. 고정 안내도 바꾸지 않는다.
 - 기각: SOP 노드만 `true` 로 두고 두 노드 문서에 이유를 적는 안. 같은 코드의 재시도 여부가 노드마다 달라지고, 다시 돌려서 나아진다는 근거도 없다.
 - 기각: 빈 응답을 재시도할 수 있는 `LLM_CALL_FAILED` 로 내는 안. 호출은 성공했으므로 호출 실패와 뜻이 다르다. 새 코드를 만드는 안은 [LLM 에러는 기존 AI 노드 코드로 낸다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#llm-에러는-기존-ai-노드-코드로-낸다)에서 이미 기각했다.
-- 이력: [SOP 에이전트 노드의 실행 규칙](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md) 승인본 v7 까지는 `true` 였다. CLE-T-TV2VAP 의 초안 검토가 두 노드 문서의 차이를 찾았고 2026-12-14 CLE-T-3AJY22 에서 `false` 로 맞췄다.
+- 이력: [SOP 에이전트 노드의 실행 규칙](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md) 승인본 v7 까지는 `true` 였다.
 
 ### 모델 설정 기본 파라미터를 채우지 않는다
 
@@ -274,7 +274,6 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 모델 설정의 `defaultParams` 를 채우면 실제로 보낸 값과 호출 기록의 `requestPayload` · 추적의 `params` 가 달라진다. 채우기는 `LlmService` 안에서 해서 기록에는 채우기 전 값이 남기 때문이다([LLM 서비스 「모델 설정 기본 파라미터 채우기」](../CLE-AI/CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기)). 그러면 평가에서 기록만 보고 호출을 재현할 수 없다.
 - 대화형 노드에 맞춘 `max_tokens` 가 판단 연산의 JSON 출력을 자르면 형식 위반으로 다시 묻게 된다.
 - LLM 서비스 표의 기준(사용자가 모델 설정을 골라 쓰는 호출은 켠다)과 다르다. SOP 노드도 모델 설정을 고르지만 위 이유로 켜지 않는다.
-- 이력: 규칙은 승인본 v1 에 있었다. 근거는 2026-12-10 에 CLE-T-TV2VAP 를 구현하면서 적었다.
 
 ### 에러 안내는 LLM 없이 고정 문장으로 낸다
 
@@ -355,6 +354,20 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 고객은 코드의 뜻을 모른다. 빠진 사실은 다시 물을 수 있지만 코드는 읽어도 알 수 없다.
 - 큰 모델이 통과한다는 이유로 프롬프트를 늘리지 않는다는 원칙은 판단 연산에 대한 것이다. 이 규칙은 작성 지시문에만 넣는다. 판단 연산은 지시문을 그대로 두고 입력의 코드 자리에 이름을 더한다.
 - 기각: 이름이 없는 코드를 재료에서 빼는 안. 어느 값이 코드인지 코드로 가릴 수 없다.
+
+### 거절된 기본값과 작성 글은 응답 재료에 넣지 않는다
+
+결정일: 2026-12-24
+
+실행기가 거절한 값 가운데 고객의 말에서 읽은 값만 「확인하지 못한 값」에 넣는다(NERV Task `CLE-T-QJCD00`). 이전 구현은 기본값과 작성 글도 출처 없이 넣었다. 승인본 v10 의 표에 있던 「판정 불가였던 조건과 그 값」은 구현된 적이 없어 뺐다. 그 조건의 값은 되물으면 「질문」에, 거절하면 「거절 · 넘김」에 실린다.
+
+- 고객이 말하지 않은 값을 두고 「그 값으로는 찾을 수 없다」고 답하면 고객은 무엇을 고쳐야 할지 모른다.
+- 되물을 값과 넘긴 사실은 「질문」과 「거절 · 넘김」 재료에 따로 있다. 거절된 값은 추적의 `tool_call` 에서 볼 수 있다.
+- 내부용 필드를 읽는 필요 값에도 기본값을 적을 수 있다. 기본값에는 내부용 표시가 붙지 않아서 이 재료에 그대로 실렸다.
+- 거절된 값의 기록에는 기본값도 남긴다. [같은 기본값을 다시 채우지 않는 규칙](CLE-SOP-TURN-VALID.md#거절된-값은-그-턴에-다시-만들지-않는다)이 그 기록을 읽는다. 응답 재료를 만들 때만 뺀다.
+- 기각: 출처를 표시해 모두 넘기는 안. 고객에게 필요 없는 값이고, 모델이 표시를 보고 빼는지는 실제 모델로 재야 알 수 있다.
+- 기각: 그대로 두는 안. 위 첫째 · 셋째 이유로 받지 않는다.
+- 기각: 낮춘 추출 값도 빼는 안. 고객이 자기 말을 잘못 읽었다고 알려 줄 수 있는 값이다.
 
 ### 요청을 나누는 기준과 항목을 고르는 기준을 분류 지시문에 적는다
 
