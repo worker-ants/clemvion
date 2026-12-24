@@ -798,7 +798,7 @@ describe('SopLlmAdapter — 프롬프트', () => {
     expect(replySystem).toMatch(/several values to ask.*all of them/s);
     expect(replySystem).toMatch(/order the materials list them/);
     expect(cardSystem).not.toMatch(/several values to ask/);
-    expect(reply.meta.promptVersion).toBe('sop.compose.reply@4');
+    expect(reply.meta.promptVersion).toBe('sop.compose.reply@5');
   });
 
   it('응답 작성 지시문은 확인 카드를 기다리는 요청을 아직 접수되지 않은 요청으로 안내하게 한다', async () => {
@@ -862,9 +862,9 @@ describe('SopLlmAdapter — 프롬프트', () => {
   });
 
   it.each([
-    ['reply', 'sop.compose.reply@4'],
-    ['card_summary', 'sop.compose.card_summary@2'],
-    ['need_text', 'sop.compose.need_text@2'],
+    ['reply', 'sop.compose.reply@5'],
+    ['card_summary', 'sop.compose.card_summary@3'],
+    ['need_text', 'sop.compose.need_text@3'],
   ] as const)(
     '%s 작성 지시문은 내부 코드를 쓰지 않게 한다',
     async (purpose, version) => {

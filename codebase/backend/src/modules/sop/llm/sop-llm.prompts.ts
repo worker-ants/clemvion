@@ -258,11 +258,25 @@ const COMPOSE_TASK: Record<SopComposePurpose, string[]> = {
   ],
 };
 
-const COMPOSE_RULES = [
+/**
+ * AI 가 만든 값의 표시를 읽는 규칙. 목적마다 재료에 실리는 표시가 달라서 따로 둔다. 응답 재료는 작성한 값(`llm-composed`)에만
+ * 붙이고, 카드 요약 재료는 고객의 말을 분류한 값에도 붙인다(`CLE-SOP-TURN` REQ-SOPTURN-034). need_text 재료에는 표시가 없다.
+ */
+const COMPOSE_AI_VALUE_RULE: Record<SopComposePurpose, string[]> = {
+  reply: [
+    '- A value with "aiGenerated": true was written by the assistant. It is not something the customer said. Do not present it as the customer\'s words.',
+  ],
+  card_summary: [
+    '- A value with "aiGenerated": true was written by the assistant, or chosen by the assistant from what the customer said. Do not present it as the customer\'s words.',
+  ],
+  need_text: [],
+};
+
+const composeRules = (purpose: SopComposePurpose): string[] => [
   'Rules:',
   '- Use only facts that are in the materials. Never write order numbers, dates, amounts, or other facts that are not there.',
   '- Do not say an action is done unless the materials say it was carried out. Describe cancelled, handed-over, and waiting requests as they are.',
-  '- A value marked as written by the assistant (source "llm-composed") is not something the customer said. Do not present it as the customer\'s words.',
+  ...COMPOSE_AI_VALUE_RULE[purpose],
   '- Use guide documents only for general guidance. Take facts about this customer only from tool results.',
   '- Do not write internal codes, such as a status given only as a letter. Use the name given in the materials. If there is no name, leave the code out.',
   "- Write in the language of the customer's last message. If there is no such message or its language is unclear, write in Korean.",
@@ -273,11 +287,13 @@ const COMPOSE_RULES = [
  * 목적마다 지시문 버전. 지시문 본문을 바꾸면 올린다. 근거는 NERV `CLE-SOP-TURN-LLM` 「응답 작성」이다.
  * reply@2: 함께 묻기. reply@3 · card_summary@2 · need_text@2: 내부 코드를 쓰지 않는다.
  * reply@4: 확인 카드를 기다리는 요청은 아직 접수되지 않았고 고객이 카드에서 확정해야 한다고 쓴다.
+ * reply@5 · card_summary@3 · need_text@3: AI 가 만든 값을 재료에 실리는 표시(`aiGenerated`)로 설명한다. 표시가 없는
+ * need_text 에서는 그 규칙을 뺀다.
  */
 const COMPOSE_VERSION: Record<SopComposePurpose, number> = {
-  reply: 4,
-  card_summary: 2,
-  need_text: 2,
+  reply: 5,
+  card_summary: 3,
+  need_text: 3,
 };
 
 const COMPOSE_PROMPTS = new Map<SopComposePurpose, SopPrompt>();
@@ -288,7 +304,7 @@ export function sopComposePrompt(request: SopComposeRequest): SopPrompt {
     found = prompt(
       `sop.compose.${request.purpose}`,
       COMPOSE_VERSION[request.purpose],
-      [...COMPOSE_TASK[request.purpose], '', ...COMPOSE_RULES],
+      [...COMPOSE_TASK[request.purpose], '', ...composeRules(request.purpose)],
     );
     COMPOSE_PROMPTS.set(request.purpose, found);
   }
