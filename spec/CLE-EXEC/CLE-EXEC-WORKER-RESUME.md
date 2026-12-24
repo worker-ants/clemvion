@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-RESUME"
 title: "큐 워커 — 재개 큐와 사전 검증"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "8d6ca657689c451c2540714cc1f2e39137ed86b35c2a87272250f569515f1880"
+content_hash: "e57111d5afe8f536d7e26e6f25dfd0c5b1ca8d3e81054e3fa63ead9ac102ba84"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "c80dc77ffc9612e5554a4203701cf2052c11051092b6dce1455f0c2b18d7b51d"
-etag: "sha256-e3654f54785b692920ac8c912b4dfc6069a2d8e6b9ef473df09d3e7e5b8a2a76"
+mirror_sha256: "4b20e9d284350a1ed8198c226616d5388885b82b01df972d1115fdf7a1152e8c"
+etag: "sha256-cc34c29aa5537ca951831cd0f8818e7d026ab9915575040b3c641e392c3843b7"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ etag: "sha256-e3654f54785b692920ac8c912b4dfc6069a2d8e6b9ef473df09d3e7e5b8a2a76"
 
 재개 명령이 들어오는 진입점은 다음과 같다.
 
-- REST `POST /executions/:id/continue`: 본문은 `{ formData? }` 뿐이다(폼 제출 전용).
+- REST `POST /executions/:id/continue`: 본문은 `{ formData? }` 뿐이다. 그래프 Form 노드의 폼, SOP 에이전트의 확인 카드 응답, AI 에이전트의 `render_form` 폼을 받는다. 셋 다 WebSocket `execution.submit_form` 과 같은 제출이다.
 - REST `POST /executions/:id/stop` 의 입력 대기 취소 분기
 - WebSocket `execution.submit_form` / `execution.click_button` / `execution.submit_message` / `execution.end_conversation` / `execution.retry_last_turn`
 - External Interaction API(EIA) `/interact`: 규칙은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) 에 있다.
@@ -115,7 +115,7 @@ nodeId 불일치 검사는 `resolveWaitingNodeExecutionId(executionId, expectedC
 | EIA REST `/interact` | 적용(`InteractDto.nodeId` 전달) | 외부 토큰 호출자는 SSE `waiting_for_input` 의 `waitingNodeId` 를 받으므로 대상 nodeId 를 지정할 수 있다. |
 | 채팅 채널 `scope: 'in_process_trusted'` | 면제 | 신뢰하는 합성 컨텍스트는 scope 단위로 면제한다(진입점 판정이 아니다). `HooksService.forwardToInteractionService` 의 고정 매핑(`text_message → submit_message` 등)은 대기 nodeId 를 모른다. 면제가 scope 전체에 적용되므로 nodeId 를 아는 채팅 채널 폼 제출(`handleFormStep`, `pendingFormModal.nodeId`)도 함께 면제된다. |
 | WebSocket 재개 명령(`execution.*`) | nodeId 를 실었을 때 적용 | `execution.submit_message` / `click_button` / `end_conversation` 은 명령 본문에 `nodeId` 를 실을 수 있다. 실으면 대기 노드와 대조하고 없으면 건너뛴다(하위 호환). `execution.submit_form` 에는 nodeId 필드가 없다. 세 handler 가 `data.nodeId` 를 `expectedNodeId` 로 넘긴다. 프론트엔드는 `submit_message` / `end_conversation` 에 대기 노드 `nodeId` 를 이미 싣는다. |
-| REST `/continue` | 미적용 | 요청 본문에 `nodeId` 파라미터가 없다(폼 제출 전용). |
+| REST `/continue` | 미적용 | 요청 본문에 `nodeId` 파라미터가 없다. 제출한 값(`formData`)만 받는다. |
 
 "면제"와 "미적용"은 결과적으로 둘 다 nodeId 검사를 건너뛴다. 앞의 것은 신뢰 컨텍스트의 의도된 정책이고 뒤의 것은 진입점에 nodeId 계약이 없어서다. 어느 쪽도 대기 표면 검사는 건너뛰지 않는다.
 

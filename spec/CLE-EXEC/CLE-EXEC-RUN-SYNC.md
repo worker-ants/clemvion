@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-SYNC"
 title: "에디터 실행과 디버깅 — 실시간 수신·내역·Background"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "155ffb1efaf4d4954d88c768594f1a01643c2bcaa2532cae239afe0eb50aa49f"
-read_as: "approved_fallback"
-task: "CLE-T-HTCA4X"
+content_hash: "ac448bd64a842624e4b627988e284640ef62654835b74c86da56913512cac201"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "40b6f1bca8610475fc705a0e4132b2c07f6aca12604c4f7f87e85463c935ead3"
-etag: "sha256-cf9fc0c47d26979eed56c092fe7a43b8869d2f1d8bd84ba6303eaa2257a264d4"
+mirror_sha256: "e568de3f020f9c279bf4ade5fc3245e063e8030fd7bc98cf1a18e61c15ac2129"
+etag: "sha256-a2d44983479417ca8ad7fcc37b51b34ed29d571225d4047a5228fbfd452df614"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-cf9fc0c47d26979eed56c092fe7a43b8869d2f1d8bd84ba6303eaa2257a264d4"
 | 멈추는 경우 | 이 실행의 `execution.snapshot` 이나 실행 이벤트가 다시 올 때(WebSocket 복구), 응답 상태가 종결 상태(`completed`·`failed`·`cancelled`, [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md))일 때, store 가 이미 끝난 실행일 때, 위의 회복할 수 없는 에러를 받았을 때. store 는 `cancelled` 를 `failed` 로 담으므로 store 쪽 판정은 `completed`·`failed` 두 값이다. 멈춘 뒤 도착한 응답은 버린다. 응답을 넣기 직전에도 store 의 실행 ID 가 이 실행과 같고 store 가 끝나지 않았는지 확인해 아니면 버린다. 요청을 보낸 뒤 응답이 오기 전에 실행 이벤트나 사용자의 대기 응답으로 store 의 노드 상태·노드 결과·실행 상태가 바뀌었으면 그 응답만 버리고 다음 요청은 그대로 보낸다 |
 | 다시 판단하는 경우 | 실행 ID 가 바뀌면 새 실행 기준으로 처음부터 판단한다. 연결이 끊기면 이 실행의 실시간 데이터를 받았다는 표시를 지우고 10초를 다시 잰다 |
 | 마지막 턴 재시도 | 대체 경로 중에 [다시 시도] 명령(`execution.retry_last_turn`)의 ack 가 성공하면 store 에 재시도 대기 표시(`pendingLastTurnRetry`, 재시도한 노드 실행 ID)를 남긴다. 이 표시가 있는 동안은 store 가 `failed` 여도 폴링을 다시 켜고 종결 응답으로 멈추지 않는다. 재시도는 실행 상태를 바로 바꾸지 않고 같은 노드에 새 노드 실행 행을 만들어 마지막 턴을 다시 돌린다([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md)). 그래서 `failed` 응답에서는 재시도한 행보다 늦게 시작한 같은 노드의 가장 늦은 행을 본다. 그 행이 `failed`·`cancelled` 가 아니면 실행 상태를 그대로 두고 다음 응답을 기다린다. 그 행이 실패했거나 찾지 못하면 실패로 마감한다. 입력 대기 응답이면 대기 노드를 대기로 되돌리고 입력 대기 UI 를 채운다. `running` 응답이면 실행 중으로 돌리고 응답 대기 표시를 끈다. `completed`·`cancelled` 응답은 종결로 마감한다. 마감하거나 실행이 재개·종결·초기화되면 표시를 지운다. 새 입력 대기(form·buttons·conversation)에 들어갈 때도 지운다. [다시 시도] 버튼은 `nodeExecutionId` 가 있는 `system_error` 에만 보이고 그 값은 실시간 이벤트로 만든 항목에만 있다([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 「[다시 시도] 버튼 조건」). 그래서 처음부터 대체 경로로 받은 실행에서는 버튼이 숨는다 |
-| 입력 대기 | 응답이 입력 대기면 실시간 경로와 같이 폼·버튼·AI 대화 입력 UI 를 채운다. AI 대화(`ai_conversation`·`ai_form_render`)는 응답마다 노드 출력에 저장된 대화(`outputData`)를 다시 읽는다(`refreshConversation`). 확정된 사용자·AI 메시지 수가 화면보다 많을 때만 타임라인을 저장된 대화로 바꾸고, 노드가 다시 입력을 기다리는 응답이면 AI 응답 대기 표시도 끈다. 앞서지 않으면 낙관적으로 넣은 사용자 메시지와 응답 대기 표시를 그대로 둔다. 같은 노드가 다음 턴을 처리하는 중인 응답(실행은 `running`, 노드 출력은 `resumed`)도 같은 규칙으로 타임라인만 바꾼다. 복원 규칙은 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md) 이 정한다. 사용자의 입력을 보내는 방식은 [실행 이벤트와 명령](#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 가 정한다 |
+| 입력 대기 | 응답이 입력 대기면 실시간 경로와 같이 폼·버튼·AI 대화 입력 UI 를 채운다. 같은 노드가 턴을 마치고 다시 기다리는 응답이면 확인 카드 · 선택지 · `render_form` 폼을 새 입력 대기의 것으로 바꾼다. 같은 대기를 다시 받은 응답은 이 셋을 바꾸지 않는다. 둘을 가리는 기준은 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#같은-노드의-다음-입력-대기) 에 있다. AI 대화(`ai_conversation`·`ai_form_render`·`sop_confirmation`)는 응답마다 노드 출력에 저장된 대화(`outputData`)를 다시 읽는다(`refreshConversation`). 확정된 사용자·AI 메시지 수가 화면보다 많을 때만 타임라인을 저장된 대화로 바꾸고, 노드가 다시 입력을 기다리는 응답이면 AI 응답 대기 표시도 끈다. 앞서지 않으면 낙관적으로 넣은 사용자 메시지와 응답 대기 표시를 그대로 둔다. 같은 노드가 다음 턴을 처리하는 중인 응답(실행은 `running`, 노드 출력은 `resumed`)도 같은 규칙으로 타임라인만 바꾼다. 복원 규칙은 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md) 이 정한다. 사용자의 입력을 보내는 방식은 [실행 이벤트와 명령](#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 가 정한다 |
 
 현재 구현에서 실행 상세 화면(`executions/[executionId]/page.tsx`)의 상시 폴링과 Background 본문 결과(`use-background-run.ts`)의 폴링은 이 대체 경로와 관계없이 그대로다. 근거는 [Rationale](#rationale) 의 "에디터의 REST 폴링은 실시간 경로가 막혔을 때만 켠다" 항목에 있다.
 
@@ -152,7 +152,7 @@ etag: "sha256-cf9fc0c47d26979eed56c092fe7a43b8869d2f1d8bd84ba6303eaa2257a264d4"
 
 REST 폴링 대체 경로 중 입력 대기 응답을 어떻게 보낼지 정하지 않아, 에디터는 소켓이 끊겨도 WebSocket 명령을 보냈고 폴링 중 AI 응답은 화면에 나오지 않았다. 이 결정은 NERV Task `CLE-T-5P1ADY` 에서 사람이 골랐다.
 
-- **고른 안**: 입력 대기 명령을 소켓 연결 여부로 나눈다. 대체 경로가 켜지는 경우 대부분(구독 실패 응답·10초 무수신)은 소켓이 연결된 채라 WebSocket 명령이 게이트웨이에 닿고 ack 도 온다. 명령이 가지 않는 것은 소켓 연결이 끊긴 경우뿐이다. Socket.IO 는 끊긴 동안 보낸 명령을 버퍼에 두었다가 다시 연결되면 보내므로, 막지 않으면 사용자는 입력이 간 줄 알고 기다린다. 폼은 이미 있는 REST 재개 진입점(`POST /api/executions/:id/continue`, [실행 데이터와 흐름 — 흐름과 저장소 매핑](CLE-EXEC-DATA-FLOW.md#입력으로-재개))으로 보낼 수 있어 그대로 쓴다. 버튼·멀티턴 메시지·대화 종료·재시도는 REST 진입점이 없어서 보내지 않고 안내한다. 백엔드는 바꾸지 않는다.
+- **고른 안**: 입력 대기 명령을 소켓 연결 여부로 나눈다. 대체 경로가 켜지는 경우 대부분(구독 실패 응답·10초 무수신)은 소켓이 연결된 채라 WebSocket 명령이 게이트웨이에 닿고 ack 도 온다. 명령이 가지 않는 것은 소켓 연결이 끊긴 경우뿐이다. Socket.IO 는 끊긴 동안 보낸 명령을 버퍼에 두었다가 다시 연결되면 보내므로, 막지 않으면 사용자는 입력이 간 줄 알고 기다린다. 폼은 이미 있는 REST 재개 진입점(`POST /api/executions/:id/continue`, [실행 데이터와 흐름 — 흐름과 저장소 매핑](CLE-EXEC-DATA-FLOW.md#입력으로-재개))으로 보낼 수 있어 그대로 쓴다. SOP 확인 카드 응답과 AI 에이전트 `render_form` 폼 제출도 폼과 같은 명령(`execution.submit_form`)이라 같은 REST 로 보낸다. [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 요구사항의 「Form 제출」도 이 명령으로 보내는 세 가지를 모두 가리킨다. 이 두 문장은 2026-12-20 NERV Task `CLE-T-XH3QZV` 에서 구현에 맞춰 더했고 동작은 바꾸지 않았다. 버튼·멀티턴 메시지·대화 종료·재시도는 REST 진입점이 없어서 보내지 않고 안내한다. 백엔드는 바꾸지 않는다.
 - **AI 대화는 저장된 대화가 앞설 때만 바꾼다**: 대체 경로에서는 `execution.ai_message` 가 오지 않으므로 폴링 응답의 저장된 대화가 AI 응답을 보여 줄 유일한 길이다. 응답마다 덮으면 사용자가 방금 보낸 낙관적 메시지가 사라졌다가 다시 나타난다. 그래서 확정된 사용자·AI 메시지 수를 견줘 저장된 대화가 앞설 때만 바꾼다. 이 갱신은 에디터 대체 경로에서만 켠다. 실시간 경로와 실행 상세 화면은 WebSocket 이 대화를 채우므로 지금처럼 비어 있을 때만 채운다.
 - **REST 제출이 실패하면 노드까지 맞을 때만 응답 대기 표시를 끈다**: 실패 응답이 오기 전에 같은 실행이 다음 입력 대기로 넘어갔으면 그 대기의 응답 대기 표시를 끄지 않기 위해서다. 실행 ID 만 비교하면 새 대기의 표시까지 꺼진다. 이 조건이 바꾸는 것은 화면 표시뿐이다.
 - **알려진 한계**: REST 성공 응답은 접수만 뜻한다. 워커가 이어 받기 전에 폴링 응답이 오면 실행은 아직 입력 대기라 같은 폼이 잠깐 다시 보인다. 다음 응답에서 바로잡힌다. 실행 상세 화면의 상시 폴링에도 있는 같은 종류의 깜빡임이라 이번에 따로 막지 않았다.

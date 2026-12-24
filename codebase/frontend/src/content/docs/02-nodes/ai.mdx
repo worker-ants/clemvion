@@ -118,7 +118,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
 **렌더링 동작:**
 
 - `render_table` / `render_chart` / `render_carousel` / `render_template` — display-only. LLM 응답에 inline 렌더되며, 워크플로우 실행을 종료시키지 않아요.
-- `render_form` — interactive. Multi Turn 모드에서 LLM 이 호출하면 워크플로우 실행이 `waiting_for_input` 상태로 일시 정지하고 사용자 폼 제출을 대기해요. **활성 폼은 다른 프레젠테이션 도구처럼 AI 응답 카드 안에 인라인으로 표시돼요** — 채팅 입력창 아래에 별도로 떠 있지 않아요. 사용자가 폼을 제출하면 제출 데이터가 LLM 의 다음 turn 에 tool result 로 전달돼 대화가 이어지고, 같은 카드의 폼 영역은 제출 결과 요약으로 바뀌어요. Single Turn 모드에서 호출되면 silent drop 돼요.
+- `render_form` — interactive. Multi Turn 모드에서 LLM 이 호출하면 워크플로우 실행이 `waiting_for_input` 상태로 일시 정지하고 사용자 폼 제출을 대기해요. **활성 폼은 다른 프레젠테이션 도구처럼 AI 응답 카드 안에 인라인으로 표시돼요** — 채팅 입력창 아래에 별도로 떠 있지 않아요. 사용자가 폼을 제출하면 제출 데이터가 LLM 의 다음 turn 에 tool result 로 전달돼 대화가 이어지고, 같은 카드의 폼 영역은 제출 결과 요약으로 바뀌어요. 폼의 답을 기다리는 동안 실행 상세 페이지를 새로 열거나 새로고침해도 폼이 다시 보여요. 입력하던 값은 남지 않아요. Single Turn 모드에서 호출되면 silent drop 돼요.
 
 **폼 활성 중 텍스트 메시지 (form bypass):**
 

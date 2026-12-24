@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "ac14e34b5fb08a7d536a13cc12cd09971713bafef068f3bc8704d4f15437d8f4"
-read_as: "approved_fallback"
-task: "CLE-T-HTCA4X"
+content_hash: "62128eb3c39f92822507450ed7f6cd3ab6d08b60ee03cb752502fa649655601c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "257068e9fd23f4e11bc528d86707d019307ff5bfd09efcbda8838ed2c2a42e61"
-etag: "sha256-cdc90fdfbb89026dd22c5ae5bf49b949c05b334b928d8844acb4df4ecebc79b1"
+mirror_sha256: "1bf25932c5b9301becf62583d8a99657b9c2aa450f867f0204d2eed57e0a48d9"
+etag: "sha256-00fb8d0174c0dbf83da320295a1232ecf76a4c6156a4df581cff7e4c78aa0dfd"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ sequenceDiagram
 | `user_message` | optimistic `ai_user` 항목(`text=payload.message`)을 APPEND 한다. `receivedAt` 으로 중복(재전송·재구독)을 막는다. **단, 같은 발화의 말풍선이 이미 있으면**(클라이언트가 직접 보내 즉시 optimistic 말풍선을 띄운 경우) 새 항목을 붙이지 않고 그 말풍선에 권위 `receivedAt` 을 찍어 맞춘다. 이 찍기는 턴 종료 `ai_message` 교체의 보조 준비 단계다. 말풍선이 없을 때(채널 텍스트 수신 등)만 붙인다 | 사용자 발화를 일찍 보여 주기 |
 | `ai_message` | `messagesToConversationItems(payload.messages, …)` 로 REPLACE 한다. 단 `toolStatus`·`durationMs`·`error` 는 이전 목록의 같은 `toolCallId` 항목에서 이어받는다. 교체는 직전 `user_message` 의 optimistic 말풍선을 권위 스냅샷의 같은 user 메시지로 자연스럽게 대신한다 | 스냅샷 정합 |
 | `waiting_for_input`(`ai_conversation`) | `threadTurnsToConversationItems(payload.conversationThread.turns)` 로 REPLACE 하고 **남은 도구·중간 assistant 항목을 MERGE** 한다([변환 함수 계약](#변환-함수-계약)). `lastAppliedThreadSeqRef` 로 같은 `nextSeq` 재전송은 건너뛴다. SOP 에이전트 노드의 대기에 선택지 `conversationConfig.pendingChoices` 가 실리면 store 의 `waitingConversationConfig.pendingChoices` 에 저장하고, 이 값이 있는 동안 라이브 대화 미리보기는 마지막 응답 아래에 선택지 버튼을 보인다 | lean 스레드 보존 |
-| `waiting_for_input`(`ai_form_render`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 를 store 의 `waitingConversationConfig.pendingFormToolCall` 에 저장한다. 이 값이 있는 동안 `SummaryView`·`SelectedItemDetail` 의 `AssistantPresentationsBlock` 은 `payload.toolCallId` 가 맞는 폼을 인터랙티브로 렌더한다 | AI 에이전트 멀티턴의 `render_form` 블로킹 |
+| `waiting_for_input`(`ai_form_render`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 를 store 의 `waitingConversationConfig.pendingFormToolCall` 에 저장한다. 이 값이 있는 동안 `SummaryView`·`SelectedItemDetail` 의 `AssistantPresentationsBlock` 은 `payload.toolCallId` 가 맞는 폼을 인터랙티브로 렌더한다. 이 이벤트를 받지 못한 화면은 저장된 노드 출력에서 같은 값을 채운다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#출력-필드별-복원-매트릭스)) | AI 에이전트 멀티턴의 `render_form` 블로킹 |
 | `waiting_for_input`(`sop_confirmation`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingConfirmations`(확인 카드)를 store 의 `waitingConversationConfig.pendingConfirmations` 에 저장한다. 이 값이 있는 동안 라이브 대화 미리보기는 마지막 응답 아래에 카드를 보인다. 선택지가 함께 실리면 `ai_conversation` 행처럼 저장한다 | SOP 에이전트의 확인 카드 대기 |
 | `waiting_for_input`(`form`·`buttons`) | `conversationThread` 가 함께 실려 왔을 때만 위 `ai_conversation` 행과 같이 적용한다. 라이브 도구 행 보존 의무도 같다(Inv-4) | Form·버튼 노드 |
 | `node.failed`(`ai_conversation` 맥락의 대화 노드: AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트) | `system_error` 항목을 `conversationMessages` 끝에 APPEND 한다. 단일 턴(설정 에코 `config.mode: 'single_turn'`)에는 붙이지 않는다. 항목의 `nodeExecutionId` 는 마지막 턴 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)일 때만 싣는다. **전송 데이터 최상위 `error` 는 문자열(메시지만)이다**([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 구조화된 에러 객체는 **`payload.output.output.error`** 에만 있고 `output` 이 함께 실리는 두 경로(에러 포트 종료, AI 턴 종료)에서만 닿는다. 그것을 `system_error` 의 `data` 모양으로 옮긴다. 정보 추출기와 SOP 에이전트의 에러 출력 모양은 [정보 추출기 노드 — 출력 구조와 에러 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error) 와 [SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스) 에 있다. 기존 항목은 바꾸지 않는다(Inv-6) | 에러 인라인 표시 |
@@ -84,7 +84,7 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 
 | 묶음 | 대상 필드 |
 | --- | --- |
-| **입력 대기 UI 초기화** | 사용자 입력 대기 UI 상태: `waitingNodeId`, `waitingFormConfig`, `waitingInteractionType`, `waitingButtonConfig`, `waitingConversationConfig`, `isWaitingAiResponse`, `selectedConversationItemIndex` |
+| **입력 대기 UI 초기화** | 사용자 입력 대기 UI 상태: `waitingNodeId`, `waitingFormConfig`, `waitingInteractionType`, `waitingButtonConfig`, `waitingConversationConfig`, `conversationWait`(화면에 띄운 AI 대화 대기의 노드 실행 행과 턴 수), `isWaitingAiResponse`, `selectedConversationItemIndex` |
 | **대화 스냅샷 초기화** | `conversationMessages` 배열(라이브 대화 스레드의 store 쪽 권위 사본) |
 
 | 단계 액션 | 입력 대기 UI 초기화 | 대화 스냅샷 초기화 |
@@ -112,7 +112,7 @@ store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버�
 | --- | --- | --- |
 | 입력 대기가 아니라는 것 말고 다른 이유로 실패했다 | `INVALID_EXECUTION_STATE` 가 아닌 WebSocket 실패 ack(`VALIDATION_ERROR`, `EXECUTION_INTERNAL_ERROR`, 재개 큐 적재 실패처럼 `errorCode` 가 없는 ack). 422 `INVALID_STATE` 가 아닌 REST 실패 응답 | 다시 띄운다 |
 | REST 응답을 받지 못했다(네트워크 오류) | 없음 | 다시 띄운다. 서버가 받았는지는 알 수 없다 |
-| 실행이 입력 대기가 아니다. 이미 끝났거나 다음 턴을 처리하는 중이다 | WebSocket `INVALID_EXECUTION_STATE`, REST 422 `INVALID_STATE` | 다시 띄우지 않는다 |
+| 실행이 입력 대기가 아니다. 이미 끝났거나 다음 턴을 처리하는 중이다 | WebSocket `INVALID_EXECUTION_STATE`, REST 422 `INVALID_STATE`. 같은 코드는 대기 노드나 대기 표면이 명령과 맞지 않을 때도 온다([큐 워커 — 재개 큐와 사전 검증 「발행 전 사전 검증」](CLE-EXEC-WORKER-RESUME.md#발행-전-사전-검증)). 카드 응답과 폼 제출에는 노드 ID 가 실리지 않으므로 대기 표면만 검사한다 | 다시 띄우지 않는다 |
 | 카드가 낡았다. 요청 건 · 보류 action · 승인 버전이 지금 카드와 다르다 | 실패가 아니다. 서버가 응답을 받고 지금 카드를 새 입력 대기로 보낸다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)) | 새 입력 대기의 카드를 그린다 |
 | WebSocket 명령을 보낸 뒤 ack 를 받지 못했다 | 없음 | 다시 띄우지 않는다. 시간 제한도 두지 않는다 |
 
@@ -128,7 +128,7 @@ store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버�
 
 다시 띄우지 않는 실패에서는 보낸 항목을 남긴다. AI 응답 대기 표시를 끄고 실패 토스트를 띄우는 것은 다시 띄울 때와 같다. 토스트 문구는 이 절이 바꾸지 않는다.
 
-새 입력 대기로 온 카드와 폼은 처음 모습으로 그린다. 키가 같은 카드여도 고치던 값을 이어받지 않는다.
+새 입력 대기로 온 카드와 폼은 처음 모습으로 그린다. 키가 같은 카드여도 고치던 값을 이어받지 않는다. 새 입력 대기가 폴링 응답이나 재연결 스냅샷으로 와도 같다. 응답에 실린 대기가 새 입력 대기인지는 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#같은-노드의-다음-입력-대기) 이 가린다.
 
 이 규칙은 Inv-6 · Inv-7 을 바꾸지 않는다. Inv-7 은 제출한 직후의 상태를 정하고 이 절은 그 제출이 실패한 뒤를 정한다. Inv-6 은 노드나 실행이 실패했을 때 대화를 남기는 규칙이다. 여기서 빼는 것은 보낼 때 화면이 넣은 항목 하나뿐이고 대화 스냅샷은 비우지 않는다.
 
@@ -174,11 +174,11 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 
 결정일: 2026-12-20 (NERV Task `CLE-T-HTCA4X`)
 
-전에는 보낸 응답을 서버가 거절해도 토스트만 뜨고 카드와 고치던 값이 사라졌다. 서버는 그 카드를 계속 기다리는데 화면에는 답할 곳이 없었다. 폴링과 재연결 스냅샷은 같은 노드의 입력 대기를 다시 채우지 않아서 기다려도 카드가 돌아오지 않았다.
+전에는 보낸 응답을 서버가 거절해도 토스트만 뜨고 카드와 고치던 값이 사라졌다. 서버는 그 카드를 계속 기다리는데 화면에는 답할 곳이 없었다. 폴링과 재연결 스냅샷은 이미 띄운 입력 대기를 다시 채우지 않아서 기다려도 카드가 돌아오지 않았다.
 
 - **입력 대기가 아니라는 거절만 뺀다**: 실행이 끝났거나 다음 턴을 처리하는 중이면 다시 눌러도 같은 이유로 거절된다. 다음 턴이 카드를 남기면 새 입력 대기로 온다. 그 밖의 실패는 다시 누르면 될 수 있다. 에러 코드를 하나씩 고르지 않고 이 거절 하나만 빼면 코드가 없는 ack 와 나중에 늘어날 코드에도 같은 규칙이 적용된다.
 - **접수 여부를 모르는 네트워크 오류에서도 다시 띄운다**: 서버가 받았다면 곧 새 입력 대기가 와서 카드와 폼을 바꾼다. 그 전에 카드 응답을 다시 보내도 같은 action 이 두 번 실행되지 않는다. 보류 중인 카드가 없거나 키가 다르면 실행하지 않는다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `render_form` 폼은 워커가 첫 제출을 이어 받기 전에 다시 내면 같은 값이 일반 메시지로 한 번 더 들어갈 수 있다. 그래도 입력한 값을 모두 잃는 것보다 낫다고 보았다. 다시 보낼지는 토스트를 본 사용자가 정하고 자동으로 다시 보내지 않는다.
 - **보낸 항목을 뺀다**: 남기면 대화 기록에 없는 「확정」 이 화면에만 남고 다시 누르면 같은 메시지가 두 번 보인다. 웹채팅 위젯이 실패한 메시지의 말풍선을 거두는 것과 같은 이유다([웹채팅 위젯 — 대화 상태](../CLE-WEBCHAT/CLE-WEBCHAT-WIDGET-STATE.md#명령이-실패하면-보낸-입력을-되돌리고-사용자가-다시-보낸다)).
-- **ack 를 받지 못하면 그대로 둔다**: 명령이 서버에 닿았는지 알 수 없다. 재연결 스냅샷이 입력 대기여도 워커가 이어 받기 전의 상태일 수 있어 근거가 되지 않는다. 웹채팅 위젯도 시간이 지났다고 카드 버튼을 다시 켜지 않는다([웹채팅 구조 「SOP 확인 카드와 선택지」](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)). 확인 카드는 실행 상세 화면을 새로 열면 저장된 입력 대기에서 다시 그려진다.
+- **ack 를 받지 못하면 그대로 둔다**: 명령이 서버에 닿았는지 알 수 없다. 재연결 스냅샷이 입력 대기여도 워커가 이어 받기 전의 상태일 수 있어 근거가 되지 않는다. 웹채팅 위젯도 시간이 지났다고 카드 버튼을 다시 켜지 않는다([웹채팅 구조 「SOP 확인 카드와 선택지」](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)). 확인 카드와 `render_form` 폼은 실행 상세 화면을 새로 열면 저장된 입력 대기에서 다시 그려진다.
 - **`render_form` 폼도 같은 규칙을 쓴다**: 카드와 같은 명령(`execution.submit_form`)을 쓰고 보낸 직후 폼을 내리는 구조도 같다. 잃는 값은 폼이 더 많다.
 - **웹채팅 위젯과 다른 점**: 위젯은 카드를 둔 채 버튼만 끈다. 에디터는 카드를 내리는 지금 동작을 유지하고 실패했을 때만 되돌린다. 성공했을 때의 화면은 바뀌지 않는다. 입력 대기가 아니라는 거절(`409 STATE_MISMATCH`)에서 위젯은 상태를 다시 조회해 화면을 맞춘다. 에디터는 카드를 다시 띄우지 않고 다음 실행 이벤트나 폴링 응답을 따른다.

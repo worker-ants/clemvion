@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { useExecutionEvents } from "../use-execution-events";
+import { applyExecutionSnapshot } from "../apply-execution-snapshot";
 import { nextRealtimePhase } from "../realtime-phase";
 import {
   useExecutionStore,
@@ -4080,5 +4081,87 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       seq: 1,
       afterId: 7,
     });
+  });
+
+  // 화면의 대기는 주로 이 이벤트가 만든다. 뒤따르는 스냅샷은 저장 출력(`output.result.turnCount`)으로
+  // 같은 대기인지 가르므로 두 경로가 읽는 값이 맞아야 한다(CLE-EXEC-HYDRATION 「같은 노드의 다음 입력 대기」).
+  describe("waiting_for_input 이 만든 대기 뒤에 온 스냅샷", () => {
+    const NODE_ID = "sop-node";
+    const ROW_ID = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c11";
+    const STARTED_AT = "2026-04-01T00:00:00Z";
+    const card = (actionId: string) => ({
+      caseId: "case-1",
+      actionId,
+      version: 1,
+      values: [],
+    });
+    const state = () => useExecutionStore.getState();
+    const config = () =>
+      state().waitingConversationConfig as Record<string, unknown>;
+
+    function snapshotOf(turnCount: number, actionId: string) {
+      return createMockExecution({
+        status: "waiting_for_input",
+        nodeExecutions: [
+          {
+            id: ROW_ID,
+            executionId: "exec-1",
+            nodeId: NODE_ID,
+            nodeType: "sop_agent",
+            status: "waiting_for_input",
+            startedAt: STARTED_AT,
+            outputData: {
+              config: {},
+              output: { result: { messages: [], turnCount } },
+              status: "waiting_for_input",
+              meta: { interactionType: "sop_confirmation" },
+              conversationConfig: {
+                pendingConfirmations: [card(actionId)],
+              },
+            },
+          },
+        ],
+      }) as unknown as Parameters<typeof applyExecutionSnapshot>[0];
+    }
+
+    it.each([
+      ["nodeExecutionId 가 있는", { nodeExecutionId: ROW_ID, startedAt: STARTED_AT }],
+      ["nodeExecutionId 가 없는", {}],
+    ])(
+      "%s 페이로드: 같은 턴의 스냅샷은 카드를 그대로 두고 다음 턴의 스냅샷은 새 카드를 띄운다",
+      (_label, ids) => {
+        state().startExecution("exec-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        act(() => {
+          getHandler("execution.waiting_for_input")({
+            executionId: "exec-1",
+            waitingNodeId: NODE_ID,
+            waitingNodeType: "sop_agent",
+            interactionType: "sop_confirmation",
+            ...ids,
+            nodeOutput: {
+              conversationConfig: {
+                messages: [],
+                turnCount: 1,
+                pendingConfirmations: [card("act-1")],
+              },
+            },
+          });
+        });
+        const promptRender = state().promptRender;
+        const configBefore = config();
+        expect(configBefore.pendingConfirmations).toEqual([card("act-1")]);
+
+        act(() => applyExecutionSnapshot(snapshotOf(1, "act-1")));
+
+        expect(state().promptRender).toBe(promptRender);
+        expect(config()).toBe(configBefore);
+
+        act(() => applyExecutionSnapshot(snapshotOf(2, "act-2")));
+
+        expect(config().pendingConfirmations).toEqual([card("act-2")]);
+        expect(state().promptRender.epoch).toBeGreaterThan(promptRender.epoch);
+      },
+    );
   });
 });

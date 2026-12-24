@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "7d9f51877bf00ef2be75b32fd5ed05d8b2ecbecf01fb1e7f0451c04ad5a2138f"
-read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+content_hash: "327b8e68a9cc1d98e1dfd9d5fe9469fac0b8d92ad130cd6df461329e1aecdf57"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8f59852b5a30b2676b79389f40560316ed6c3c4d6ca1c3a94198de6c71eb6c24"
-etag: "sha256-72176de83c9823707a8d5c8d78c0423fcda654669e80761dec70112b1ce6d294"
+mirror_sha256: "adfb4b51651122580eb76ea347b8752c10bfc4c7267cc4e33cfd4d24014fc4b9"
+etag: "sha256-2c48d3a83dc985deca4d56c7941cc6c641cb1296012cf1ca86bc2256a64980f8"
 ---
 ## 개요
 
@@ -89,7 +89,8 @@ etag: "sha256-72176de83c9823707a8d5c8d78c0423fcda654669e80761dec70112b1ce6d294"
 | `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 턴은 빈 배열(LLM 호출 전). 후속 턴부터 system 을 뺀 user·assistant·tool 누적 |
 | `output.result.message` | string | 핸들러 반환 | 현재 턴 assistant 응답. 첫 진입 때는 `""` |
 | `output.result.turnCount` | number | 핸들러 반환 | 누적 턴 수(첫 진입 때 `0`). 진행률 분모 `maxTurns` 는 `config.maxTurns` 에서 읽고 출력에는 싣지 않는다(Principle 1.1) |
-| `meta.interactionType` | `"ai_conversation"` | 핸들러 반환 | 실행 결과 화면의 대화 미리보기 탭 식별자. 노드 판별자(Principle 1.1.4)가 아니라 대기 표면 라벨이다. 탭 렌더 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정하며 1차 소스는 내보낸 messages 가 아니라 대화 스레드 스냅샷이다 |
+| `output.interaction` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 이다. `data` 는 `_resumeState.pendingFormToolCall` 과 같은 값이고 `receivedAt` 은 핸들러가 이 출력을 만든 시각이다. 화면이 그릴 폼 요청이고 사용자 입력 기록이 아니다. 재개 때 더하는 `output.interaction` 과 `type` 네 값을 정한 [노드 출력 규약 — 포트 · 흐름 상태 · 에러 「Principle 4. 블로킹과 재개 계약」](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#principle-4-블로킹과-재개-계약)의 예외다. 저장된 대기 출력에도 남는다. 대기 이벤트를 받지 못한 화면은 이 필드로 폼을 복원한다([실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)). `_resumeCheckpoint` 에도 같은 값이 있지만 재개용 내부 필드라 화면은 읽지 않는다 |
+| `meta.interactionType` | `"ai_conversation"` \| `"ai_form_render"` | 핸들러 반환 | `render_form` 폼 제출을 기다리면 `ai_form_render` 다. 엔진은 첫 대기에서만 이 값을 그대로 저장하고 다음 턴부터는 `ai_conversation` 으로 저장한다. 실행 결과 화면의 대화 미리보기 탭 식별자. 노드 판별자(Principle 1.1.4)가 아니라 대기 표면 라벨이다. 탭 렌더 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정하며 1차 소스는 내보낸 messages 가 아니라 대화 스레드 스냅샷이다 |
 | `meta.durationMs`·토큰·`turnDebug` | | 단일 턴과 같은 위치 | 진행 중 누적치를 실어 참조·LLM 사용량 탭이 동작한다. `turnDebug[].ragSources` 는 대화 미리보기의 보조 관찰성 레인(🔎 `rag` 행, 📚 칩)도 쓴다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md), [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md)). `rag` 행은 이 턴의 `kb_*` 도구 호출이 가져온 청크를 턴 단위로 모은 표시다([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md)). `llmCalls` 는 디버그 탭 전용이다 |
 | `status` | `"waiting_for_input"` | 핸들러 반환 | 엔진이 실행을 멈춘다 |
 | `_resumeState` | object(최상위) | 핸들러 반환 | 다음 턴 처리용 내부 상태. 표현식 resolver 에 노출하지 않는다(Principle 4.2). DB 저장 때 지운다. 매 턴 재개를 위해 엔진이 자격 증명을 뺀 부분집합을 `_resumeCheckpoint` 로 `outputData` 에 영속한다 |
@@ -383,3 +384,9 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 - 저장본에는 체크포인트 대상 노드면 `_resumeCheckpoint` 를 싣는다. 직전 대기와 같은 재개 상태로 만들므로 LLM 호출 중 서버가 재시작해도 재개 체크포인트가 남는다.
 - 저장은 행 상태가 `running` 이나 `waiting_for_input` 일 때만 하는 조건부 갱신이다. 엔티티를 통째로 저장하면 메모리에 있던 낡은 상태까지 써서 그사이 들어온 취소를 덮는다.
 - 엔진은 저장을 마친 뒤 LLM 을 부른다. 기다리지 않으면 늦게 끝난 이 저장이 턴 끝의 대기 저장을 덮을 수 있다.
+
+### `render_form` 대기의 `output.interaction` 을 표에 적는다
+
+결정일: 2026-12-20
+
+핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.

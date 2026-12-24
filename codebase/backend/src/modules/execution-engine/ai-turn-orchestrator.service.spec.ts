@@ -2875,6 +2875,42 @@ describe('AiTurnOrchestrator', () => {
       return turn;
     };
 
+    // NERV Task CLE-T-G4RZ2Y — 재대기는 저장 유형을 `ai_conversation` 으로 낮춘다. 프런트가 폼 대기를
+    // 알아볼 값은 `output.interaction` 뿐이다.
+    it('render_form 재대기의 저장 출력에 output.interaction 이 남는다', async () => {
+      const interaction = {
+        type: 'ai_form_render',
+        data: { toolCallId: 'tc-2', formConfig: { fields: [] } },
+        receivedAt: '2026-12-20T00:00:00.000Z',
+      };
+      registerWaitingHandler().mockResolvedValue({
+        config: { mode: 'multi_turn' },
+        output: {
+          result: { message: '', messages: [], turnCount: 1 },
+          interaction,
+        },
+        meta: { interactionType: 'ai_form_render' },
+        status: 'waiting_for_input',
+        _resumeState: {
+          messages: [],
+          turnCount: 1,
+          pendingFormToolCall: interaction.data,
+        },
+      });
+      contextService.createContext(executionId, workflowId);
+      const nodeExec: { id: string; outputData?: Record<string, unknown> } = {
+        id: 'ne-form-repark',
+      };
+
+      await invoke(executionId, nodeExec);
+
+      expect(nodeExec.outputData).toMatchObject({
+        output: { interaction },
+        meta: { interactionType: 'ai_conversation' },
+      });
+      expect(nodeExec.outputData).not.toHaveProperty('_resumeState');
+    });
+
     // ── (B) turn 경계 cancel 가드 (node-cancellation §2.3) ──────────────────
     // AI multi-turn 은 turn 마다 park 로 세그먼트가 끝나 엔진 dispatch 루프의 노드
     // 경계 가드에 닿지 않는다. 취소를 관측할 지점이 turn 경계뿐이다.
@@ -3928,6 +3964,41 @@ describe('AiTurnOrchestrator', () => {
       expect(payload.nodeOutput.conversationConfig.pendingFormToolCall).toEqual(
         pendingFormToolCall,
       );
+    });
+
+    // NERV Task CLE-T-G4RZ2Y — 화면을 새로 열면 대기 이벤트를 받지 못하므로 프런트는 저장 출력의
+    // `output.interaction` 에서 폼을 복원한다. 저장할 때 이 값이 빠지면 폼 자리에 대화 입력만 보인다.
+    it('ai_form_render 첫 대기의 저장 출력에 output.interaction 이 남는다', async () => {
+      const context = contextService.createContext(executionId, workflowId);
+      const interaction = {
+        type: 'ai_form_render',
+        data: { toolCallId: 'tc-1', formConfig: { fields: [] } },
+        receivedAt: '2026-12-20T00:00:00.000Z',
+      };
+      context.structuredOutputCache[aiNode.id as string] = {
+        config: { mode: 'multi_turn' },
+        output: {
+          result: { message: 'fill the form', messages: [], turnCount: 1 },
+          interaction,
+        },
+        meta: { interactionType: 'ai_form_render' },
+        status: 'waiting_for_input',
+      } as never;
+      const nodeExec: { id: string; outputData?: Record<string, unknown> } = {
+        id: 'ne-form-persist',
+      };
+
+      await invoke(context as never, nodeExec, {
+        pendingFormToolCall: interaction.data,
+        messages: [],
+        turnCount: 1,
+      });
+
+      expect(nodeExec.outputData).toMatchObject({
+        output: { result: { turnCount: 1 }, interaction },
+        status: 'waiting_for_input',
+      });
+      expect(nodeExec.outputData).not.toHaveProperty('_resumeState');
     });
 
     // NERV Task CLE-T-3SMSHG — 첫 대기의 Turn 1 디버그는 최상위 `initialTurnDebug` 로 싣는다.

@@ -272,6 +272,20 @@ export interface SentPromptReply {
   inputs: PromptInputs;
 }
 
+/**
+ * 화면에 떠 있는 카드 · 선택지 · 폼이 어느 입력 대기의 것인지. `pauseForConversation` 이 새로 쓴다. 카드나
+ * `render_form` 폼에 응답한 직후에는 비우지 않는다(`resumeFromSopConfirmation` · `resumeFromAiRenderForm` 은 같은
+ * 대화의 다음 대기를 가르려고 남긴다). 대기가 풀릴 때(`CLEAR_INPUT_AFFORDANCE` 를 쓰는 액션)와 폼 · 버튼 대기로
+ * 바뀔 때(`pauseForForm` · `pauseForButtons`) 비운다. 스냅샷이 실어 온 대기가 이보다 새것인지 가를 때 쓴다(`apply-execution-snapshot.ts`
+ * `isNewerConversationWait`). `waitingConversationConfig.turnCount` 로 대신하지 않는다. 그 값은 `execution.ai_message`
+ * 가 새 대기보다 먼저 올린다(`updateConversationConfig`).
+ */
+export interface ConversationWait {
+  nodeExecutionId: string | undefined;
+  startedAt: string | undefined;
+  turnCount: number | undefined;
+}
+
 interface ExecutionState {
   executionId: string | null;
   status: ExecutionStatus;
@@ -323,6 +337,7 @@ interface ExecutionState {
 
   /** AI conversation state */
   waitingConversationConfig: unknown;
+  conversationWait: ConversationWait | null;
   conversationMessages: ConversationItem[];
   isWaitingAiResponse: boolean;
   promptRender: PromptRender;
@@ -507,12 +522,18 @@ function latestResultIdForNode(
   results: NodeResult[],
   nodeId: string,
 ): string {
+  return latestResultForNode(results, nodeId)?.nodeExecutionId ?? nodeId;
+}
+
+function latestResultForNode(
+  results: NodeResult[],
+  nodeId: string,
+): NodeResult | undefined {
   const candidates = results.filter((r) => r.nodeId === nodeId);
-  if (candidates.length === 0) return nodeId;
-  const latest = candidates.reduce((best, r) =>
+  if (candidates.length === 0) return undefined;
+  return candidates.reduce((best, r) =>
     (r.startedAt ?? "") > (best.startedAt ?? "") ? r : best,
   );
-  return latest.nodeExecutionId ?? nodeId;
 }
 
 /**
@@ -607,6 +628,7 @@ const CLEAR_INPUT_AFFORDANCE = {
   waitingInteractionType: null as WaitingInteractionType | null,
   waitingButtonConfig: null,
   waitingConversationConfig: null,
+  conversationWait: null as ConversationWait | null,
   isWaitingAiResponse: false,
   selectedConversationItemIndex: null,
   // 재시도 턴 대기도 응답 대기 표시(`isWaitingAiResponse`)와 같이 지운다(CLE-T-GKVH1B).
@@ -624,6 +646,21 @@ function replaceConversationMessages(
   return {
     conversationMessages: items,
     selectedConversationItemIndex: nextIndex,
+  };
+}
+
+/** `pauseForConversation` 이 띄우는 대기의 표시. 호출자는 그 노드의 결과 행을 먼저 store 에 넣는다. */
+function conversationWaitOf(
+  results: NodeResult[],
+  nodeId: string,
+  config: unknown,
+): ConversationWait {
+  const row = latestResultForNode(results, nodeId);
+  const turnCount = (config as { turnCount?: unknown } | null)?.turnCount;
+  return {
+    nodeExecutionId: row?.nodeExecutionId,
+    startedAt: row?.startedAt,
+    turnCount: typeof turnCount === "number" ? turnCount : undefined,
   };
 }
 
@@ -725,6 +762,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   waitingInteractionType: null,
   waitingButtonConfig: null,
   waitingConversationConfig: null,
+  conversationWait: null,
   conversationMessages: [],
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
@@ -982,6 +1020,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingInteractionType: "form",
       waitingButtonConfig: null,
       waitingConversationConfig: null,
+      conversationWait: null,
       promptRender: freshPromptRender(state),
       pendingLastTurnRetry: null,
       // Prefer the per-iteration id so the timeline highlights the exact row
@@ -1084,6 +1123,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingInteractionType: "buttons",
       waitingButtonConfig: buttonConfig,
       waitingConversationConfig: null,
+      conversationWait: null,
       promptRender: freshPromptRender(state),
       pendingLastTurnRetry: null,
       selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
@@ -1100,6 +1140,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingInteractionType: "ai_conversation",
       waitingButtonConfig: null,
       waitingConversationConfig: config,
+      conversationWait: conversationWaitOf(state.nodeResults, nodeId, config),
       promptRender: freshPromptRender(state),
       isWaitingAiResponse: false,
       pendingLastTurnRetry: null,

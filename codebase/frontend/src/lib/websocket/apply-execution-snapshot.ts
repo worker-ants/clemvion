@@ -55,6 +55,8 @@ export function isTerminalServerExecutionStatus(
  *    WS 가 먼저 채운 경우엔 덮어쓰지 않아 timeline 보호.
  *    에디터 REST 폴링 대체 경로는 `refreshConversation` 을 켜서 저장된 대화가 store 보다
  *    앞서 있으면 바꾼다(`refreshAiConversation`, CLE-T-5P1ADY).
+ *  - 화면에 띄운 대기와 같은 노드의 응답이면 카드 · 선택지 · 폼을 그대로 둔다. 새 입력
+ *    대기일 때만 첫 진입처럼 다시 띄운다(`isNewerConversationWait`, CLE-T-G4RZ2Y).
  *
  * Hook 외부에서 호출 가능 (Zustand 의 `useExecutionStore.getState()` 패턴).
  *
@@ -232,7 +234,12 @@ export function applyExecutionSnapshot(
   if (effectiveExecutionStatus === "waiting_for_input") {
     const { waitingNodeId: currentWaiting } = useExecutionStore.getState();
     const waitingNode = execution.nodeExecutions?.find(isNodeWaitingForInput);
-    if (currentWaiting && currentWaiting === waitingNode?.nodeId) {
+    if (
+      currentWaiting &&
+      currentWaiting === waitingNode?.nodeId &&
+      !isNewerConversationWait(waitingNode)
+    ) {
+      // 같은 노드의 새 입력 대기가 아닐 때만 여기로 온다. 새 대기면 아래에서 첫 진입처럼 띄운다.
       // form/buttons 의 waitingConfig 는 store 가 그대로 보존되므로 재설정
       // 불필요. 다만 AI 대화의 `conversationMessages` 는 별도 슬롯이라,
       // 페이지 재진입·재구독 후 store 가 비어있는 경우 backend 영속
@@ -244,13 +251,7 @@ export function applyExecutionSnapshot(
     if (waitingNode?.outputData) {
       const raw = waitingNode.outputData as Record<string, unknown>;
 
-      // Structured shape: `{ config, output, status, meta: { interactionType } }`
-      // Legacy flat:      `{ type: 'form', formConfig, interactionType, ... }`
-      const isStructured =
-        raw != null &&
-        typeof raw === "object" &&
-        "config" in raw &&
-        "output" in raw;
+      const isStructured = isStructuredEnvelope(raw);
 
       const meta = isStructured
         ? (raw.meta as Record<string, unknown> | undefined)
@@ -289,14 +290,13 @@ export function applyExecutionSnapshot(
         // shape 의 `conversationConfig` 한 객체에 모여있던 필드들과 동등).
         // ai_form_render 는 동일 conversation snapshot 위에 form input
         // overlay 만 추가되는 형태라 같은 hydration 경로를 공유한다.
-        const convConfig = isStructured
-          ? buildConvConfigFromStructured(raw)
-          : (raw.conversationConfig as Record<string, unknown> | undefined);
+        const convConfig = readPersistedConvConfig(raw);
         pauseForConversation(waitingNode.nodeId, convConfig ?? null);
-        if (
-          interactionType === "ai_form_render" ||
-          interactionType === "sop_confirmation"
-        ) {
+        // 폼 재대기의 저장 유형은 `ai_conversation` 이다. 폼 정보가 있으면 폼 대기로 본다.
+        const waitType = convConfig?.pendingFormToolCall
+          ? "ai_form_render"
+          : interactionType;
+        if (waitType === "ai_form_render" || waitType === "sop_confirmation") {
           // pauseForConversation 이 store 의 waitingInteractionType 을
           // 'ai_conversation' 으로 set 하므로, form-render 케이스에서는
           // 정확한 값으로 override 한다. submitForm dispatch 분기 (use-
@@ -304,11 +304,11 @@ export function applyExecutionSnapshot(
           // SOP 확인 카드 대기도 대기 유형을 그대로 남긴다.
           //
           // `use-execution-events.ts` 의 같은 조건과 헬퍼로 합치지 않는다. 이 파일은 IX 레지스트리
-          // 가드(`interaction-type-exhaustiveness.test.ts` 의 REGISTRY_SITES)가 덮는 사이트인데 두 값의
-          // 리터럴이 이 조건에만 있다. 헬퍼로 옮기면 가드가 값 누락으로 본다.
-          useExecutionStore.setState({
-            waitingInteractionType: interactionType,
-          });
+          // 가드(`interaction-type-exhaustiveness.test.ts` 의 REGISTRY_SITES)가 덮는 사이트인데
+          // `sop_confirmation` 리터럴이 이 조건에만 있다. 헬퍼로 옮기면 가드가 값 누락으로 본다.
+          // `ai_form_render` 는 위와 `pendingFormToolCallOf` 에도 있어서 여기서 빠져도 가드가 모른다.
+          // 그 분기는 `apply-execution-snapshot.test.ts` 의 render_form 폼 대기 테스트가 본다.
+          useExecutionStore.setState({ waitingInteractionType: waitType });
         }
 
         // 페이지 재진입 hydration — store.conversationMessages 가 비어있고
@@ -384,7 +384,8 @@ function followLastTurnRetry(
 /**
  * 노드 실행의 `startedAt`(ISO 8601)을 밀리초로 바꾼다. 없거나 파싱하지 못하면(`NaN`) 가장
  * 이른 값(`-Infinity`)으로 둔다. 시각을 알 수 없는 행은 "재시도한 행보다 늦게 시작한 행"이
- * 될 수 없고, 이전의 빈 문자열 비교와 같은 결과다.
+ * 될 수 없고, 이전의 빈 문자열 비교와 같은 결과다. 새 입력 대기 판정(`isNewerConversationWait`)도
+ * 이 값으로 다른 노드 실행 행의 앞뒤를 가른다. 그쪽은 견줄 기준이 되는 화면의 시각을 모르면 비교하지 않는다.
  */
 function startedAtMs(startedAt: string | null | undefined): number {
   const ms = startedAt ? Date.parse(startedAt) : NaN;
@@ -515,6 +516,35 @@ function isAiConversationWaiting(
   return isMultiTurnInteractionType(waitingInteractionType);
 }
 
+/**
+ * 스냅샷이 실어 온 AI 대화 대기가 화면에 떠 있는 대기(`conversationWait`)보다 새것인지. 새것이면 카드 · 선택지 ·
+ * 폼을 첫 진입처럼 새로 띄운다(CLE-EXEC-HYDRATION 「같은 노드의 다음 입력 대기」).
+ *
+ * - 같은 노드 실행 행이면 저장된 턴 수가 더 커야 한다. 다른 행이면(반복 안의 다음 회차) 더 늦게 시작한 행이어야 한다.
+ * - 재개 스냅샷(`resumed`)은 턴을 처리하는 중이라 새 대기가 아니다. 저장된 카드는 이미 답한 것일 수 있다.
+ * - 견줄 값이 없으면 새것으로 보지 않는다. 같은 대기를 새것으로 보면 사용자가 고치던 카드 값이 지워진다.
+ */
+function isNewerConversationWait(waitingNode: NodeExecutionData): boolean {
+  const { conversationWait: shown } = useExecutionStore.getState();
+  if (!shown || !waitingNode.outputData) return false;
+  if (isAiResumedWaitingEnvelope(waitingNode.outputData)) return false;
+  if (shown.nodeExecutionId && shown.nodeExecutionId !== waitingNode.id) {
+    const shownStartedAt = startedAtMs(shown.startedAt);
+    return (
+      Number.isFinite(shownStartedAt) &&
+      startedAtMs(waitingNode.startedAt) > shownStartedAt
+    );
+  }
+  const turnCount = readPersistedConvConfig(
+    waitingNode.outputData as Record<string, unknown>,
+  )?.turnCount;
+  return (
+    typeof turnCount === "number" &&
+    shown.turnCount !== undefined &&
+    turnCount > shown.turnCount
+  );
+}
+
 /** 대화 항목 중 사용자 · AI 메시지 수. 서버 확인을 기다리는 보낸 메시지 항목은 세지 않는다. */
 function countSettledMessages(
   items: ReadonlyArray<{ type: string; optimisticPending?: boolean }>,
@@ -524,6 +554,45 @@ function countSettledMessages(
       (item.type === "user" || item.type === "assistant") &&
       item.optimisticPending !== true,
   ).length;
+}
+
+/**
+ * 저장 출력이 structured envelope(`{ config, output, status, meta: { interactionType } }`)인지.
+ * 아니면 legacy flat(`{ type: 'form', formConfig, interactionType, ... }`)이다.
+ */
+function isStructuredEnvelope(raw: Record<string, unknown>): boolean {
+  return typeof raw === "object" && "config" in raw && "output" in raw;
+}
+
+/** 저장 출력에서 `waitingConversationConfig` 로 쓸 대화 설정을 읽는다. */
+function readPersistedConvConfig(
+  raw: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  return isStructuredEnvelope(raw)
+    ? buildConvConfigFromStructured(raw)
+    : (raw.conversationConfig as Record<string, unknown> | undefined);
+}
+
+/**
+ * 저장 출력의 `output.interaction` 에서 `render_form` 폼 정보를 꺼낸다. 대기 이벤트의
+ * `conversationConfig.pendingFormToolCall` 과 같은 모양이다. 폼 대기가 아니거나(재개 스냅샷은 `form_submitted` ·
+ * `message_received` 를 싣는다) 폼을 그릴 값이 모자라면 `undefined` 다.
+ */
+function pendingFormToolCallOf(
+  interaction: unknown,
+): { toolCallId: string; formConfig: Record<string, unknown> } | undefined {
+  const { type, data } = (interaction ?? {}) as {
+    type?: unknown;
+    data?: { toolCallId?: unknown; formConfig?: unknown } | null;
+  };
+  if (type !== "ai_form_render") return undefined;
+  const toolCallId = data?.toolCallId;
+  const formConfig = data?.formConfig;
+  if (typeof toolCallId !== "string" || !formConfig) return undefined;
+  return {
+    toolCallId,
+    formConfig: formConfig as Record<string, unknown>,
+  };
 }
 
 /**
@@ -550,6 +619,8 @@ export function buildConvConfigFromStructured(
     if (typeof result.maxTurns === "number") merged.maxTurns = result.maxTurns;
     if (Array.isArray(result.messages)) merged.messages = result.messages;
   }
+  const pendingFormToolCall = pendingFormToolCallOf(output?.interaction);
+  if (pendingFormToolCall) merged.pendingFormToolCall = pendingFormToolCall;
   // SOP 에이전트 노드는 대기 저장 출력의 최상위 `conversationConfig` 에 확인 카드 · 선택지를 싣는다
   // (CLE-NODE-SOP-CARD 「확인 카드」). 대기 이벤트의 `nodeOutput.conversationConfig` 와 같은 키로 옮긴다.
   const persistedConv = raw.conversationConfig as Record<string, unknown> | undefined;

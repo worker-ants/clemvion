@@ -37,11 +37,13 @@ vi.mock("../../api/executions", () => ({
   executionsApi: { continueExecution: continueExecutionMock },
 }));
 
+import { applyExecutionSnapshot } from "../apply-execution-snapshot";
 import { useExecutionInteractionCommands } from "../use-execution-interaction-commands";
 import {
   useExecutionStore,
   type ConversationItem,
 } from "../../stores/execution-store";
+import type { ExecutionData } from "../../api/executions";
 
 const EXECUTION_ID = "exec-1";
 const NODE_ID = "node-ai";
@@ -331,6 +333,118 @@ describe("실패를 알았을 때 화면이 보낸 직후와 다르면 토스트
       act(() => state().startHistoryView(EXECUTION_ID, null));
       waitForCards();
     });
+  });
+});
+
+// NERV Task CLE-T-G4RZ2Y — 소켓이 끊긴 동안에는 보낸 응답의 결과와 2초 폴링 응답이 어느 순서로든 온다.
+describe.each(REPLIES)("$name — 보낸 응답의 실패와 폴링 응답이 겹칠 때", (reply) => {
+  /** 폴링이 받은 입력 대기. 카드와 폼이 각자 저장되는 자리에 싣는다. */
+  function poll(turnCount: number, prompt: unknown): void {
+    const isCard = reply.promptKey === "pendingConfirmations";
+    act(() =>
+      applyExecutionSnapshot(
+        {
+          id: EXECUTION_ID,
+          status: "waiting_for_input",
+          startedAt: "2026-04-01T00:00:00Z",
+          nodeExecutions: [
+            {
+              id: "ne-1",
+              executionId: EXECUTION_ID,
+              nodeId: NODE_ID,
+              status: "waiting_for_input",
+              startedAt: "2026-04-01T00:00:00Z",
+              outputData: {
+                config: {},
+                output: {
+                  result: { turnCount, messages: [] },
+                  ...(isCard
+                    ? {}
+                    : { interaction: { type: "ai_form_render", data: prompt } }),
+                },
+                status: "waiting_for_input",
+                meta: {
+                  interactionType: isCard ? "sop_confirmation" : "ai_conversation",
+                },
+                ...(isCard
+                  ? { conversationConfig: { pendingConfirmations: prompt } }
+                  : {}),
+              },
+            },
+          ],
+        } as unknown as ExecutionData,
+        undefined,
+        { refreshConversation: true },
+      ),
+    );
+  }
+
+  const NEXT_PROMPT =
+    reply.promptKey === "pendingConfirmations"
+      ? [{ caseId: "case-1", actionId: "act-9", version: 1, values: [] }]
+      : { toolCallId: "call_form_9", formConfig: { fields: [] } };
+
+  let rejectRest: (error: unknown) => void;
+
+  beforeEach(() => {
+    isConnectedMock.mockReturnValue(false);
+    continueExecutionMock.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectRest = reject;
+        }),
+    );
+    poll(1, reply.prompt);
+    expect(config()[reply.promptKey]).toEqual(reply.prompt);
+  });
+
+  async function failRest(error: unknown): Promise<void> {
+    rejectRest(error);
+    await flushRest();
+  }
+
+  it("실패를 알기 전에 새 입력 대기가 오면 새 카드 · 폼을 그대로 둔다", async () => {
+    reply.send();
+    poll(2, NEXT_PROMPT);
+
+    await failRest(restError(500));
+
+    expect(config()[reply.promptKey]).toEqual(NEXT_PROMPT);
+    expect(state().promptRender.restoredInputs).toBeNull();
+    expect(toastErrorMock).toHaveBeenCalled();
+  });
+
+  it("실패를 알기 전에 같은 입력 대기가 와도 실패하면 고치던 값과 함께 다시 띄운다", async () => {
+    reply.send();
+    poll(1, reply.prompt);
+    expect(config()[reply.promptKey]).toBeNull();
+
+    await failRest(restError(500));
+
+    expect(config()[reply.promptKey]).toEqual(reply.prompt);
+    expect(state().promptRender.restoredInputs).toMatchObject(reply.restoredInputs);
+  });
+
+  it("다시 띄운 뒤 같은 입력 대기를 또 받아도 고치던 값을 지우지 않는다", async () => {
+    reply.send();
+    await failRest(restError(500));
+    const restored = state().promptRender;
+
+    poll(1, reply.prompt);
+
+    expect(state().promptRender).toBe(restored);
+    expect(config()[reply.promptKey]).toEqual(reply.prompt);
+  });
+
+  it("응답을 받지 못했지만 서버가 처리했으면 다시 띄운 것을 새 입력 대기로 바꾼다", async () => {
+    reply.send();
+    await failRest(new AxiosError("Network Error", "ERR_NETWORK"));
+    expect(state().promptRender.restoredInputs).toMatchObject(reply.restoredInputs);
+
+    poll(2, NEXT_PROMPT);
+
+    expect(config()[reply.promptKey]).toEqual(NEXT_PROMPT);
+    expect(state().promptRender.restoredInputs).toBeNull();
   });
 });
 

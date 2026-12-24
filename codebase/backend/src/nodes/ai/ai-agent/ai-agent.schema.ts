@@ -499,7 +499,8 @@ export type AiAgentConfig = z.infer<typeof aiAgentNodeConfigSchema>;
  *  - Single-turn `out` / multi-turn ended / condition / error → `output.result.*`
  *  - Single-turn / multi-turn `error` → `output.error.*`
  *  - Multi-turn waiting / resumed → `output.result.*` (messages/message/turnCount)
- *    + `output.interaction?` (resumed only). D6 (2026-05-17) — waiting 시점
+ *    + `output.interaction?` (resumed, 그리고 `render_form` 대기의
+ *    `ai_form_render`). D6 (2026-05-17) — waiting 시점
  *    의 `messages` / `message` / `turnCount` 가 종결 시점과 단일 경로
  *    (`output.result.*`) 로 통일. `maxTurns` 는 config 전용 (Principle 1.1).
  *
@@ -548,7 +549,8 @@ export const aiAgentNodeOutputSchema = z
       .passthrough()
       .optional(),
     // Multi-turn `resumed` snapshots carry the user interaction payload
-    // under `output.interaction`. D6 — `messages` / `message` /
+    // under `output.interaction`. `render_form` 대기(`ai_form_render`)도
+    // 폼 요청을 여기에 싣는다. D6 — `messages` / `message` /
     // `turnCount` 의 top-level slot 폐기, `output.result.*` 로 이동
     // (위 참조). `maxTurns` 는 config 전용 (Principle 1.1).
     interaction: z
