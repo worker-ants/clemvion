@@ -96,7 +96,7 @@ Great when you want to iterate on a single debug target.
 
 Right-click any node on the canvas and choose **Run this node** to execute that node alone. Unlike a full run or Run from Selected, downstream nodes are not executed.
 
-- **Input**: if a previous run exists, the output of the directly upstream (predecessor) node is automatically injected as input. With no prior run the node executes with empty input.
+- **Input**: if a previous run exists, the output of the directly upstream (predecessor) node is automatically injected as input. With no prior run the node executes with empty input. The injected values come from that previous run, so if it was started from the web chat widget they include its customer identity result, `identity`. `$trigger` is empty.
 - **Output**: results (output data, errors, elapsed time) appear in the **Info** tab of the settings panel. The node also shows up in the Run Results drawer timeline.
 
 <Callout type="tip">Run the full workflow once first, then right-click specific nodes to re-run them individually while debugging — a much faster iteration loop.</Callout>
