@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-FLOW"
 title: "실행 데이터와 흐름 — 흐름과 저장소 매핑"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "a49ff1ff35624eb5ab53f2c813913a07ee4b7962d0393832a8180cf5d337e915"
+content_hash: "7f733d6635812fc5811ee8c4cf93c5936c9049cab40e25f24be02a566a982263"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-HGFV2H"
 source_paths: []
-mirror_sha256: "64fc7ef904abc7fbb2aef3424bdc77141a5bbd573e9a897873ff4a9fa39d3159"
-etag: "sha256-257a90d07100c9f5273eda3f74a9130f5e994503f8dc4b5d161f90b225062b32"
+mirror_sha256: "f5a825d18ecb46113426ab399e0792ba01d74335c36ab36e94f124de6f385e14"
+etag: "sha256-d99d65da161222c7062b7387593aa9c406aa534f12848c6e6b402e8291997add"
 ---
 ## 개요
 
@@ -158,7 +158,7 @@ sequenceDiagram
 
 그림은 입력 대기 실행에 재개 명령이 들어와 다시 진행되기까지 읽고 쓰는 데이터다.
 
-- 재개 진입점은 두 가지다. (1) REST `POST /api/executions/:id/continue` 는 본문 `{ formData? }` 만 받는다. 입력 대기가 아니면 동기 422 `INVALID_STATE`, 폼 필드 검증에 실패하면 동기 400 `VALIDATION_ERROR` 로 응답한다(`executions.controller.ts` `continueExecution`). 에디터가 이 경로를 쓰는 경우는 [실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 가 정한다. (2) WebSocket `execution.submit_form` / `execution.click_button` / `execution.submit_message` / `execution.end_conversation`(`websocket.gateway.ts`). ack 이름과 wire 형식은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이 기준이다.
+- 재개 진입점은 두 가지다. (1) REST `POST /api/executions/:id/continue` 는 본문 `{ formData? }` 만 받는다. 그래프 Form 노드의 폼, AI 에이전트의 `render_form` 폼, SOP 확인 카드 응답을 이 본문으로 보낸다. 입력 대기가 아니거나 대기 표면이 폼 제출을 받지 않으면 동기 422 `INVALID_STATE`, 그래프 Form 노드의 필드 검증에 실패하거나 확인 카드 응답의 형식이 틀리면 동기 400 `VALIDATION_ERROR` 로 응답한다(`executions.controller.ts` `continueExecution`, [에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시 「API」](CLE-EXEC-RUN-START.md#api)). 에디터가 이 경로를 쓰는 경우는 [실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 가 정한다. (2) WebSocket `execution.submit_form` / `execution.click_button` / `execution.submit_message` / `execution.end_conversation`(`websocket.gateway.ts`). ack 이름과 wire 형식은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이 기준이다.
 - `type` / `nodeExecutionId` / `payload` 는 클라이언트가 보내는 필드가 아니다. 발행자가 노드 실행 조회 뒤 구성해 재개 큐에 싣는 내부 메시지 필드다. 사전 검증 규칙은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다.
 - claim 이 affected=0 이면 작업을 ack 하고 버린다. 턴 처리의 LLM throw 는 `running → failed`, rehydration 과정 실패는 `RESUME_*` 종결이다. rehydration 실패는 뒤따르는 `execution.cancelled` 이벤트로 알린다. 절차는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
 - **마지막 턴 재시도(`execution.retry_last_turn`)는 이 흐름과 다르다.** 대상 실행은 `failed` 여야 하고 입력 대기 조회를 거치지 않는다. 새 `running` 노드 실행 행을 만들어 재개 큐로 넘기며 claim 도 `_retryState` 키 조건부 소비로 따로 한다. 규칙은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 와 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다.

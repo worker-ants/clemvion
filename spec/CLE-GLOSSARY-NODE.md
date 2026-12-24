@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-NODE"
 title: "용어 사전 — 노드"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "cb0cf636ea36ad7d8ff74338d3bedc76d2c79e2ab9ac2dc59b4a851040c7062a"
-read_as: "approved"
-task: null
+content_hash: "cf51d3ef9d2aa89f2e4b084e1e37fd6f7aa2c019ed68832adc68a3df36ff0c3f"
+read_as: "approved_fallback"
+task: "CLE-T-HGFV2H"
 source_paths: []
-mirror_sha256: "a82e87887a743a14fbbfd911bd36fea324d981b14e3a45a3cd7d4ce45779b3a2"
-etag: "sha256-3074d06eb75b19e57eacb49d674556d7ba3f08e17e95d2d4f838fc0e5ef5cfa2"
+mirror_sha256: "3d67438b3825d81468a7a302ccce6c88cb7c5047fc9ec3dd0a68af181bfbe353"
+etag: "sha256-711d7f4e067f57c20b52dab81d4c91ac623122897d49c4e6a33ea9001696854e"
 ---
 ## 개요
 
@@ -135,7 +135,7 @@ etag: "sha256-3074d06eb75b19e57eacb49d674556d7ba3f08e17e95d2d4f838fc0e5ef5cfa2"
 | 출력 크기 한도 | output size cap | Presentation 출력 배열이 크기 한도를 넘으면 뒤에서부터 잘라 내는 한도. 잘렸는지는 `*Truncated`, `*TotalCount` 로 알린다. | tail-truncate | [Presentation 노드 공통](CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md) |
 | 폼 필드 | `FormField` | Form 노드 입력 항목 정의. 이름·유형·검증 규칙·파일 제약을 담는다. | 없음 | [Form 노드](CLE-NODE-PRES/CLE-NODE-FORM.md) |
 | 재개 출력 | resumed output, `status: resumed` | 대기 노드가 입력을 받은 뒤 원래 출력에 사용자 입력 기록을 더해 다시 내는 출력. | 없음 | [Presentation 노드 공통](CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md) |
-| 사용자 입력 기록 | `output.interaction` | 재개 출력에 붙는 사용자 행동 내용. `type` 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | interaction payload | [노드 출력 규약](CLE-NODE/CLE-NODE-OUTPUT.md) |
+| 사용자 입력 기록 | `output.interaction` | 재개 출력에 붙는 사용자 행동 내용. `type` 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. AI 에이전트가 `render_form` 폼 제출을 기다리는 출력의 `output.interaction` 은 폼 요청(`type: 'ai_form_render'`)이고 사용자 입력 기록이 아니다. `type` 이나 `status` 로 가린다. | interaction payload | [노드 출력 규약 — 포트 · 흐름 상태 · 에러](CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#44-재개-출력의-출력-값) |
 
 ## Rationale
 
