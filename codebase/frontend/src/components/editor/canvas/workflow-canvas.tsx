@@ -171,7 +171,7 @@ export function WorkflowCanvas() {
   const saveWorkflow = useEditorStore((s) => s.saveWorkflow);
   const startExecution = useExecutionStore((s) => s.startExecution);
   // 서버가 단일 노드 실행에도 editor 역할을 요구한다. 뷰어에게는 메뉴 항목을 감춘다.
-  const canRun = useHasRole("editor");
+  const canEdit = useHasRole("editor");
   const setHoveredNode = useCanvasHoverStore((s) => s.setHoveredNode);
   const setHoveredEdge = useCanvasHoverStore((s) => s.setHoveredEdge);
 
@@ -909,7 +909,7 @@ export function WorkflowCanvas() {
             <Settings className="h-4 w-4" />
             {t("editor.openSettings")}
           </button>
-          {canRun && (
+          {canEdit && (
             <button
               type="button"
               onClick={() => handleNodeMenuAction("run")}

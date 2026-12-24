@@ -160,10 +160,6 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * 주입된 `presentation_user` 턴 앞의 출처 접두(`[from <노드 이름>] `). 노드 이름에 `] ` 가 들어갈 수 있어서
- * 접두 뒤에 아는 글 모양이 오는 자리를 먼저 찾고, 없으면 처음 나오는 `] ` 에서 끊는다.
- */
 const KNOWN_TEXT_STARTS = [
   escapeRegExp(CLICKED_PREFIX),
   escapeRegExp(CONTINUED_PREFIX),
@@ -171,6 +167,11 @@ const KNOWN_TEXT_STARTS = [
   escapeRegExp(USER_INPUT_OPEN),
   "$",
 ].join("|");
+
+/**
+ * 주입된 `presentation_user` 턴 앞의 출처 접두(`[from <노드 이름>] `). 노드 이름에 `] ` 가 들어갈 수 있어서
+ * 접두 뒤에 아는 글 모양이 오는 자리를 먼저 찾고, 없으면 처음 나오는 `] ` 에서 끊는다.
+ */
 const INJECTED_SOURCE_PREFIXES = [
   new RegExp(String.raw`^\[from (.+?)\] (?=${KNOWN_TEXT_STARTS})`),
   /^\[from (.+?)\] /,
