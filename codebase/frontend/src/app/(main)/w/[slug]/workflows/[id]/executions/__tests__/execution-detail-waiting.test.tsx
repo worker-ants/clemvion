@@ -157,14 +157,24 @@ async function renderPage() {
     </QueryClientProvider>
   );
 
+  const page = (executionId: string) => (
+    <ExecutionDetailPage
+      params={Promise.resolve({ id: "wf-1", executionId })}
+    />
+  );
+  let rerender!: ReturnType<typeof render>["rerender"];
   await act(async () => {
-    render(
-      <ExecutionDetailPage
-        params={Promise.resolve({ id: "wf-1", executionId: "exec-w" })}
-      />,
-      { wrapper },
-    );
+    ({ rerender } = render(page("exec-w"), { wrapper }));
   });
+
+  return {
+    /** 같은 화면에서 다른 실행으로 옮긴다(이전 · 다음 실행 이동). */
+    openExecution: async (executionId: string) => {
+      await act(async () => {
+        rerender(page(executionId));
+      });
+    },
+  };
 }
 
 describe("ExecutionDetailPage - waiting interaction", () => {
@@ -693,10 +703,10 @@ describe("ExecutionDetailPage - 상시 REST 폴링", () => {
   });
 });
 
-// CLE-T-D03HBD — 재개 메시지를 큐에 넣지 못하면 `/continue` 가 503 을 답하고 실행은 입력 대기로 남는다. 서버
-// 응답은 제출 전과 내용이 같다. 같은 내용이어도 다음 폴링 응답이 폼을 다시 채워야 다시 낼 수 있다
-// (CLE-EXEC-RUN-SYNC 「소켓이 끊겼을 때」 의 Form 폼 제출 행).
-describe("ExecutionDetailPage - 그래프 폼 제출이 503 으로 실패했을 때", () => {
+// 보낸 명령이 실패하면 서버의 입력 대기는 보내기 전과 내용이 같다. 그때만 다음 폴링 응답이 폼 · 버튼을 다시
+// 띄운다(CLE-T-D03HBD, CLE-EXEC-RUN-SYNC 「소켓이 끊겼을 때」 의 Form 폼 제출 행). 성공한 뒤에 같은 응답이 한 번 더
+// 와도 이미 낸 폼을 다시 띄우지 않는다.
+describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응답", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // `Date` 도 가짜로 둔다. 폴링 응답마다 다른 받은 시각(`dataUpdatedAt`)이 필요하다.
@@ -709,7 +719,6 @@ describe("ExecutionDetailPage - 그래프 폼 제출이 503 으로 실패했을 
         "Date",
       ],
     });
-    isConnectedMock.mockReturnValue(false);
     useExecutionStore.getState().reset();
     mockGetByWorkflow.mockResolvedValue({
       data: [],
@@ -728,54 +737,147 @@ describe("ExecutionDetailPage - 그래프 폼 제출이 503 으로 실패했을 
     });
   }
 
-  /** 서버에 저장된 그래프 Form 노드의 입력 대기. 부를 때마다 내용이 같은 새 객체를 준다. */
-  function makeStoredFormWait() {
-    const exec = makeWaitingExecution("form");
+  /** 서버에 저장된 입력 대기. 부를 때마다 내용이 같은 새 객체를 준다. */
+  function makeStoredWait(
+    interactionType: "form" | "buttons",
+    config: Record<string, unknown>,
+  ) {
+    const exec = makeWaitingExecution(interactionType);
     return {
       ...exec,
       nodeExecutions: [
         {
           ...exec.nodeExecutions[0],
           outputData: {
-            config: {
-              title: "Approval",
-              fields: [{ name: "comment", type: "text", label: "Comment" }],
-            },
+            config,
             output: null,
             status: "waiting_for_input",
-            meta: { interactionType: "form" },
+            meta: { interactionType },
           },
         },
       ],
     };
   }
 
-  it("다음 폴링 응답이 폼을 다시 띄우고 다시 낼 수 있다", async () => {
-    mockGetById.mockImplementation(async () => makeStoredFormWait());
-    mockContinueExecution.mockRejectedValue({
-      response: {
-        status: 503,
-        data: { error: { code: "EXECUTION_ENQUEUE_FAILED" } },
-      },
+  const makeStoredFormWait = () =>
+    makeStoredWait("form", {
+      title: "Approval",
+      fields: [{ name: "comment", type: "text", label: "Comment" }],
     });
-    await renderPage();
-    await advance(0);
-    // 제출하기 전에도 같은 응답을 여러 번 받는다.
-    await advance(EXECUTION_POLL_INTERVAL_MS * 2);
 
-    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+  const makeStoredButtonWait = () =>
+    makeStoredWait("buttons", {
+      buttons: [{ id: "btn-a", label: "Option A", type: "port" }],
+    });
+
+  const enqueueFailed = {
+    response: {
+      status: 503,
+      data: { error: { code: "EXECUTION_ENQUEUE_FAILED" } },
+    },
+  };
+
+  const submitButton = () => screen.queryByRole("button", { name: "Submit" });
+  const optionButton = () => screen.queryByRole("button", { name: "Option A" });
+
+  /** 페이지를 열고, 보내기 전에 같은 응답을 여러 번 받아 둔다. */
+  async function openWaiting(makeExecution: () => unknown) {
+    mockGetById.mockImplementation(async () => makeExecution());
+    const page = await renderPage();
+    await advance(0);
+    await advance(EXECUTION_POLL_INTERVAL_MS * 2);
+    return page;
+  }
+
+  /** 폴링 응답을 하나 더 받아 화면에 넘긴다. */
+  async function pollOnce() {
+    const before = mockGetById.mock.calls.length;
+    await advance(EXECUTION_POLL_INTERVAL_MS);
+    expect(mockGetById).toHaveBeenCalledTimes(before + 1);
+    // React Query 는 받은 응답을 다음 타이머에서 화면에 알린다. 그 타이머까지 돌려야 응답이 반영된 뒤를 본다.
+    await advance(1);
+  }
+
+  it("REST 제출이 503 으로 실패하면 다음 응답이 폼을 다시 띄우고, 다시 내서 성공하면 띄우지 않는다", async () => {
+    isConnectedMock.mockReturnValue(false);
+    mockContinueExecution
+      .mockRejectedValueOnce(enqueueFailed)
+      .mockResolvedValueOnce(undefined);
+    await openWaiting(makeStoredFormWait);
+
+    fireEvent.click(submitButton()!);
     await advance(0);
 
     expect(mockContinueExecution).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
+    expect(submitButton()).toBeNull();
     expect(useExecutionStore.getState().isWaitingAiResponse).toBe(false);
 
-    await advance(EXECUTION_POLL_INTERVAL_MS);
+    await pollOnce();
 
     expect(useExecutionStore.getState().status).toBe("waiting_for_input");
-    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    fireEvent.click(submitButton()!);
     await advance(0);
     expect(mockContinueExecution).toHaveBeenCalledTimes(2);
+
+    // 앞선 실패의 재반영은 한 번으로 끝났다. 성공한 제출 뒤의 같은 응답은 폼을 띄우지 않는다.
+    await pollOnce();
+    expect(submitButton()).toBeNull();
+    expect(useExecutionStore.getState().status).toBe("running");
+  });
+
+  it("제출이 성공한 뒤에는 같은 대기 응답이 다시 와도 폼을 띄우지 않는다", async () => {
+    isConnectedMock.mockReturnValue(true);
+    await openWaiting(makeStoredFormWait);
+
+    fireEvent.click(submitButton()!);
+    const [event, listener] = onceMock.mock.lastCall!;
+    expect(event).toBe("execution.form_submitted");
+    act(() => listener({ success: true }));
+
+    await pollOnce();
+    await pollOnce();
+
+    expect(submitButton()).toBeNull();
+    expect(useExecutionStore.getState().status).toBe("running");
+  });
+
+  it("버튼 명령의 WS ack 가 실패하면 다음 응답이 버튼을 다시 띄운다", async () => {
+    isConnectedMock.mockReturnValue(true);
+    await openWaiting(makeStoredButtonWait);
+
+    fireEvent.click(optionButton()!);
+    expect(optionButton()).toBeNull();
+    // ack 를 받기 전의 같은 응답은 버튼을 띄우지 않는다.
+    await pollOnce();
+    expect(optionButton()).toBeNull();
+
+    const [event, listener] = onceMock.mock.lastCall!;
+    expect(event).toBe("execution.click_button.ack");
+    act(() => listener({ success: false }));
+    await pollOnce();
+
+    expect(useExecutionStore.getState().status).toBe("waiting_for_input");
+    fireEvent.click(optionButton()!);
+    expect(emitMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("앞서 본 실행의 실패 ack 가 늦게 와도 지금 실행의 버튼을 다시 띄우지 않는다", async () => {
+    isConnectedMock.mockReturnValue(true);
+    const page = await openWaiting(makeStoredFormWait);
+    fireEvent.click(submitButton()!);
+    const [event, failPreviousForm] = onceMock.mock.lastCall!;
+    expect(event).toBe("execution.form_submitted");
+
+    mockGetById.mockImplementation(async () => makeStoredButtonWait());
+    await page.openExecution("exec-v");
+    await advance(0);
+    expect(mockGetById).toHaveBeenLastCalledWith("exec-v");
+    fireEvent.click(optionButton()!);
+    act(() => failPreviousForm({ success: false }));
+    await pollOnce();
+
+    expect(optionButton()).toBeNull();
+    expect(useExecutionStore.getState().status).toBe("running");
   });
 });
 

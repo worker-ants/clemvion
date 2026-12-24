@@ -948,6 +948,8 @@ interface ResultDetailProps {
   promptRender?: PromptRender;
   onButtonClick: () => void;
   onConversationEnd: () => void;
+  /** 보낸 명령이 실패했을 때 부른다. 실행 상세 화면이 입력 대기를 되살리는 신호로 쓴다. */
+  onCommandFailed?: () => void;
   /**
    * Dispatches a change to the shared conversation-item selection. Called
    * when the user clicks a message inside the Preview-tab conversation or
@@ -977,10 +979,14 @@ export function ResultDetail({
   promptRender,
   onButtonClick,
   onConversationEnd,
+  onCommandFailed,
   onSelectConversationItem,
 }: ResultDetailProps) {
   const t = useT();
-  const commands = useExecutionInteractionCommands(executionId);
+  const commands = useExecutionInteractionCommands(
+    executionId,
+    onCommandFailed,
+  );
   // 실행을 이어 가는 입력은 편집자 이상만 쓴다(REQ-WSPACE-074 · 075). 서버도 막지만 뷰어가 보내고 거절당하지 않게
   // 여기서 한 번만 판정해 하위 컴포넌트의 입력을 끈다.
   const isReadOnly = !useHasRole("editor");

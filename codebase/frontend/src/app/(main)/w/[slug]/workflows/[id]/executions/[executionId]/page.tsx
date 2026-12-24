@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, use, useMemo, useEffect } from "react";
+import { useState, use, useMemo, useEffect, useCallback, useRef } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -103,9 +103,15 @@ export default function ExecutionDetailPage({
   // state from a previously viewed execution doesn't bleed into this one.
   // 이 페이지의 상시 폴링(아래 executionQuery)과 WS 스냅샷이 다시 채운다.
   const resetStore = useExecutionStore((s) => s.reset);
+  // 보낸 명령이 실패해 다음 응답을 다시 넣어야 하는 실행. 아래 재반영 effect 가 쓰고 비운다.
+  const reapplyExecutionIdRef = useRef<string | null>(null);
   useEffect(() => {
     resetStore();
+    reapplyExecutionIdRef.current = null;
   }, [executionId, resetStore]);
+  const handleCommandFailed = useCallback(() => {
+    reapplyExecutionIdRef.current = executionId;
+  }, [executionId]);
 
   useEffect(() => {
     void loadNodeDefinitions();
@@ -140,13 +146,22 @@ export default function ExecutionDetailPage({
   // REST 응답도 WS 스냅샷과 같은 applyExecutionSnapshot 으로 store 에 넣어 WS 가 끊겨도 대기 UI 가
   // 갱신되게 한다. 에디터 폴링과 달리 늦은 응답을 거르지 않는다. 그 이유는
   // `execution-polling-policy.ts` 모듈 설명에 있다.
-  // 받은 시각도 본다. React Query 는 내용이 같은 응답에 이전 객체를 그대로 주므로 `data` 만 보면 화면이 먼저
-  // 내린 폼을 되살리지 못한다. 폼 제출이 503 으로 실패하면 서버의 입력 대기는 제출 전과 같다(CLE-T-D03HBD).
   useEffect(() => {
     if (executionQuery.data) {
       applyExecutionSnapshot(executionQuery.data);
     }
-  }, [executionQuery.data, executionQuery.dataUpdatedAt]);
+  }, [executionQuery.data]);
+
+  // 명령이 실패하면 서버의 입력 대기는 보내기 전과 같다. React Query 는 내용이 같은 응답에 이전 객체를 그대로 주므로
+  // 위 effect 가 돌지 않아 먼저 내린 폼 · 버튼이 돌아오지 않는다. 그래서 실패한 뒤 처음 받은 응답은 한 번 다시
+  // 넣는다(CLE-T-D03HBD). 응답마다 넣으면 성공한 제출 뒤에 늦게 온 같은 응답이 이미 낸 폼을 다시 띄운다.
+  useEffect(() => {
+    if (!executionQuery.data || reapplyExecutionIdRef.current !== executionId) {
+      return;
+    }
+    reapplyExecutionIdRef.current = null;
+    applyExecutionSnapshot(executionQuery.data);
+  }, [executionId, executionQuery.data, executionQuery.dataUpdatedAt]);
 
   // Fetch adjacent executions for prev/next navigation
   const adjacentQuery = useQuery({
@@ -462,6 +477,7 @@ export default function ExecutionDetailPage({
         executionId={executionId}
         nodeExecutions={sortedNodeExecutions}
         executionDryRun={execution.dryRun === true}
+        onCommandFailed={handleCommandFailed}
       />
 
       {/* Re-run 모달 (spec §10.2) — 두 진입점이 공유한다. */}
@@ -504,10 +520,12 @@ function NodeResultsTab({
   executionId,
   nodeExecutions,
   executionDryRun,
+  onCommandFailed,
 }: {
   executionId: string;
   nodeExecutions: NodeExecutionData[];
   executionDryRun: boolean;
+  onCommandFailed: () => void;
 }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   // Tracks which conversation message (if any) the user drilled into via
@@ -642,6 +660,7 @@ function NodeResultsTab({
           promptRender={promptRender}
           onButtonClick={resumeFromButtons}
           onConversationEnd={resumeFromConversation}
+          onCommandFailed={onCommandFailed}
           onSelectConversationItem={setSelectedMsgIndex}
         />
       </div>
