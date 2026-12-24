@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS"
 title: "워크스페이스와 멤버"
 type: "feature"
-version: 30
+version: 31
 status: "approved"
-requirements: ["REQ-WSPACE-001", "REQ-WSPACE-002", "REQ-WSPACE-003", "REQ-WSPACE-004", "REQ-WSPACE-005", "REQ-WSPACE-006", "REQ-WSPACE-007", "REQ-WSPACE-008", "REQ-WSPACE-009", "REQ-WSPACE-010", "REQ-WSPACE-011", "REQ-WSPACE-012", "REQ-WSPACE-013", "REQ-WSPACE-014", "REQ-WSPACE-015", "REQ-WSPACE-016", "REQ-WSPACE-017", "REQ-WSPACE-018", "REQ-WSPACE-019", "REQ-WSPACE-020", "REQ-WSPACE-021", "REQ-WSPACE-022", "REQ-WSPACE-023", "REQ-WSPACE-024", "REQ-WSPACE-025", "REQ-WSPACE-026", "REQ-WSPACE-027", "REQ-WSPACE-028", "REQ-WSPACE-029", "REQ-WSPACE-030", "REQ-WSPACE-031", "REQ-WSPACE-032", "REQ-WSPACE-033", "REQ-WSPACE-034", "REQ-WSPACE-035", "REQ-WSPACE-036", "REQ-WSPACE-037", "REQ-WSPACE-038", "REQ-WSPACE-039", "REQ-WSPACE-040", "REQ-WSPACE-041", "REQ-WSPACE-042", "REQ-WSPACE-043", "REQ-WSPACE-044", "REQ-WSPACE-045", "REQ-WSPACE-046", "REQ-WSPACE-047", "REQ-WSPACE-048", "REQ-WSPACE-049", "REQ-WSPACE-050", "REQ-WSPACE-051", "REQ-WSPACE-052", "REQ-WSPACE-053", "REQ-WSPACE-054", "REQ-WSPACE-055", "REQ-WSPACE-056", "REQ-WSPACE-057", "REQ-WSPACE-058", "REQ-WSPACE-059", "REQ-WSPACE-060", "REQ-WSPACE-061", "REQ-WSPACE-062", "REQ-WSPACE-063", "REQ-WSPACE-064", "REQ-WSPACE-065", "REQ-WSPACE-066", "REQ-WSPACE-067", "REQ-WSPACE-068", "REQ-WSPACE-069", "REQ-WSPACE-070", "REQ-WSPACE-071", "REQ-WSPACE-072", "REQ-WSPACE-073"]
+requirements: ["REQ-WSPACE-001", "REQ-WSPACE-002", "REQ-WSPACE-003", "REQ-WSPACE-004", "REQ-WSPACE-005", "REQ-WSPACE-006", "REQ-WSPACE-007", "REQ-WSPACE-008", "REQ-WSPACE-009", "REQ-WSPACE-010", "REQ-WSPACE-011", "REQ-WSPACE-012", "REQ-WSPACE-013", "REQ-WSPACE-014", "REQ-WSPACE-015", "REQ-WSPACE-016", "REQ-WSPACE-017", "REQ-WSPACE-018", "REQ-WSPACE-019", "REQ-WSPACE-020", "REQ-WSPACE-021", "REQ-WSPACE-022", "REQ-WSPACE-023", "REQ-WSPACE-024", "REQ-WSPACE-025", "REQ-WSPACE-026", "REQ-WSPACE-027", "REQ-WSPACE-028", "REQ-WSPACE-029", "REQ-WSPACE-030", "REQ-WSPACE-031", "REQ-WSPACE-032", "REQ-WSPACE-033", "REQ-WSPACE-034", "REQ-WSPACE-035", "REQ-WSPACE-036", "REQ-WSPACE-037", "REQ-WSPACE-038", "REQ-WSPACE-039", "REQ-WSPACE-040", "REQ-WSPACE-041", "REQ-WSPACE-042", "REQ-WSPACE-043", "REQ-WSPACE-044", "REQ-WSPACE-045", "REQ-WSPACE-046", "REQ-WSPACE-047", "REQ-WSPACE-048", "REQ-WSPACE-049", "REQ-WSPACE-050", "REQ-WSPACE-051", "REQ-WSPACE-052", "REQ-WSPACE-053", "REQ-WSPACE-054", "REQ-WSPACE-055", "REQ-WSPACE-056", "REQ-WSPACE-057", "REQ-WSPACE-058", "REQ-WSPACE-059", "REQ-WSPACE-060", "REQ-WSPACE-061", "REQ-WSPACE-062", "REQ-WSPACE-063", "REQ-WSPACE-064", "REQ-WSPACE-065", "REQ-WSPACE-066", "REQ-WSPACE-067", "REQ-WSPACE-068", "REQ-WSPACE-069", "REQ-WSPACE-070", "REQ-WSPACE-071", "REQ-WSPACE-072", "REQ-WSPACE-073", "REQ-WSPACE-074", "REQ-WSPACE-075"]
 basis_superseded: false
 parent: "CLE-ACCT"
 ancestors: ["CLE-VISION", "CLE-ACCT"]
 area: "CLE-ACCT"
-content_hash: "af1bcf6d6d7fac4ecd52bab6152a6ba455010c3d555ef37c425cfb3a7184eca1"
-read_as: "approved_fallback"
-task: "CLE-T-VWC60Z"
+content_hash: "24b486573bc60d3250bdbd9fb4c835a6359bb9675b06c2bebb9a692cea44a43a"
+read_as: "approved"
+task: null
 source_paths: ["spec/0-overview.md", "spec/2-navigation/10-auth-flow.md", "spec/2-navigation/9-user-profile.md", "spec/5-system/1-auth.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "ecfeebb3cfc58214a82bfb5636b60552d9e0c4fed7cf444f96537338fc49942c"
-etag: "sha256-0ea221a9fe1ba57a8a89d98f1829b9b298b0c1a7ab430a0f01768c1a512e22a7"
+mirror_sha256: "33484a2903dae4d41cd57eda3231510e35538c64d3dedbb610fd0af33688f6be"
+etag: "sha256-3a536f82cd2f420124530f990cbee80db08d4b6caddbf0a839091f39c01448ba"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/1-auth.md` (§1.5, §3, §5 전환·초대 행, Rationale 1.5.A~D·멤버 관리 정정·부트 캐너리), `spec/2-navigation/9-user-profile.md` (§3, §4, §6.1 워크스페이스 행), `spec/2-navigation/10-auth-flow.md` (§2.6, §6), `spec/0-overview.md` (§4 사용 단위), `spec/data-flow/12-workspace.md` (규칙·Rationale 중 인가와 멤버 관리 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -113,11 +113,13 @@ etag: "sha256-0ea221a9fe1ba57a8a89d98f1829b9b298b0c1a7ab430a0f01768c1a512e22a7"
 - REQ-WSPACE-071 IF 직접 추가 대상 이메일에 대소문자만 다른 계정이 둘 이상 맞고 입력과 대소문자까지 같은 계정이 없으면 THE SYSTEM SHALL 가입하지 않은 이메일과 같은 404 `USER_NOT_FOUND` 로 거부한다.
 - REQ-WSPACE-072 IF 초대 대상 이메일에 대소문자만 다른 계정이 둘 이상 맞고 입력과 대소문자까지 같은 계정이 없으면 THE SYSTEM SHALL 가입하지 않은 이메일처럼 멤버 여부를 확인하지 않고 인앱 알림 `team_invite` 없이 초대 메일만 보낸다.
 - REQ-WSPACE-073 WHEN 사용자가 초대 가입 화면의 가입 폼 아래 «로그인» 링크를 누르면 THE SYSTEM SHALL `/login?redirect=<인코딩한 /invitations/accept?token=…>` 로 보낸다.
+- REQ-WSPACE-074 IF 뷰어가 REST `/continue` 나 WebSocket 명령으로 입력 대기 중인 실행에 응답(폼 · 확인 카드 · 버튼 · 메시지 · 대화 종료)하거나 마지막 턴 재시도를 요청하면 THE SYSTEM SHALL 실행을 이어 가지 않고 REST 는 403 `EDITOR_REQUIRED`, WebSocket 은 `EDITOR_REQUIRED` 실패 ack 로 거부한다. 소켓이 연결된 뒤 뷰어로 내려간 멤버도 같다.
+- REQ-WSPACE-075 WHEN 뷰어가 에디터 실행 결과나 실행 상세에서 입력 대기 중인 실행 또는 재시도할 수 있는 대화를 열면 THE SYSTEM SHALL 내용은 그대로 보여 주고 폼 · 버튼 · 선택지 · 확인 카드 · 메시지 입력 · 대화 종료 · [다시 시도] 를 비활성으로 두고 편집자 이상만 응답할 수 있다는 이유를 보인다.
 
 ## 하위 문서
 
 - [워크스페이스와 멤버 — 생성 · 전환 · 설정 · API](CLE-ACCT-WS-SPACE.md): 워크스페이스 종류와 생성, 전환과 토큰 재발급, 관리 화면, 임베드 허용 도메인, 워크스페이스 설정, API 목록. 요구사항: REQ-WSPACE-001~020, 052
-- [워크스페이스와 멤버 — 멤버 관리와 역할](CLE-ACCT-WS-MEMBER.md): 직접 추가, 역할 변경, 제거, 소유자 이양, 나가기와 삭제, 관리자 역할 규칙, 역할 계층과 권한 매트릭스. 요구사항: REQ-WSPACE-038~050, 061~065, 069~071
+- [워크스페이스와 멤버 — 멤버 관리와 역할](CLE-ACCT-WS-MEMBER.md): 직접 추가, 역할 변경, 제거, 소유자 이양, 나가기와 삭제, 관리자 역할 규칙, 역할 계층과 권한 매트릭스. 요구사항: REQ-WSPACE-038~050, 061~065, 069~071, 074~075
 - [워크스페이스와 멤버 — 초대](CLE-ACCT-WS-INVITE.md): 초대 토큰 정책, 미가입자 가입 경로, 이미 가입한 사용자의 수락 경로, 초대 가입 화면, 초대 에러 코드. 요구사항: REQ-WSPACE-021~037, 060, 066~068, 072, 073
 - [워크스페이스와 멤버 — API 인가](CLE-ACCT-WS-AUTHZ.md): 현재 워크스페이스 판정, 가드의 멤버십 검증, 경로 파라미터 워크스페이스, 가드 거부 에러 코드, `X-Workspace-Id` 형식 검사, 부팅 자가 검사. 요구사항: REQ-WSPACE-051, 053~059
 
@@ -231,6 +233,12 @@ etag: "sha256-0ea221a9fe1ba57a8a89d98f1829b9b298b0c1a7ab430a0f01768c1a512e22a7"
 ### 관리자 역할 판정의 요청자 역할은 잠그지 않고 읽는다
 
 → [멤버 관리와 역할](CLE-ACCT-WS-MEMBER.md#관리자-역할-판정의-요청자-역할은-잠그지-않고-읽는다)
+
+### 입력 대기 응답은 편집자 이상만 한다
+
+결정일: 2026-12-24
+
+→ [멤버 관리와 역할](CLE-ACCT-WS-MEMBER.md#입력-대기-응답은-편집자-이상만-한다)
 
 ### 나가기와 제거는 개인 통합도 지운다
 
