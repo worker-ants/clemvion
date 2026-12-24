@@ -12,7 +12,7 @@
  * SoT: spec/4-nodes/3-ai/1-ai-agent.md §4.2 · §10(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)
  *      · §12.15.
  *
- * estimator(`estimateAgentToolPayload`)는 런타임 판정 · 저장 시점 경고 · 관측 로깅이
+ * estimator(`estimateAgentToolPayload`)는 런타임 판정 · 예산 초과 경고 · 관측 로깅이
  * 모두 공유하는 단일 진실이다.
  */
 
@@ -40,7 +40,10 @@ function readEnvNumber(envName: string, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/** soft 예산 (bytes) — 초과 시 `logger.warn` 로깅만, 실행 계속. 기본 96 KB. */
+/**
+ * soft 예산 (bytes). 초과해도 실행은 계속된다. 실행할 때 `logger.warn` 을 남기고, 예산 초과 경고(`ai_agent:tool-payload-budget`)를
+ * 띄우는 기준으로도 쓴다. 기본 96 KB.
+ */
 export function toolPayloadSoftBytes(): number {
   return readEnvNumber('AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES', 98304);
 }
@@ -142,7 +145,7 @@ export function estimateAgentToolPayload(
 
 /**
  * perProvider 중 bytes 최대 그룹 key ("범인 provider"). 빈 배열이면 undefined.
- * export 는 저장 시점 경고(`tool-payload-save-warning.ts`)가 동일 선정을 공유하기 위함.
+ * export 는 예산 초과 경고(`tool-payload-save-warning.ts`)가 동일 선정을 공유하기 위함.
  */
 export function pickCulpritProvider(
   perProvider: ToolPayloadPerProvider[],
@@ -184,7 +187,7 @@ export class ToolDefinitionPayloadExceededError extends Error {
  * hard(throw)·soft(warn) 두 메시지가 공유하는 본문 — "{subject} serialize to N
  * bytes across M tools, exceeding the {budget label} of B bytes(, largest
  * contributor: "key")." (INFO6, 03 리뷰 — 중복 템플릿 통합). 호출측이 케이스별
- * 안내 suffix 를 붙인다. export 는 저장 시점 경고(`tool-payload-save-warning.ts`)가
+ * 안내 suffix 를 붙인다. export 는 예산 초과 경고(`tool-payload-save-warning.ts`)가
  * 동일 템플릿을 공유하기 위함 — `subject` 로 노드 라벨을 주입한다(기본은 런타임 문구).
  * `countMax` 를 주면 예산 뒤에 "or N tools" 를 붙인다. 주지 않으면 크기 예산만 적는다.
  */

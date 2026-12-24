@@ -130,6 +130,8 @@ describe('tool-payload-budget', () => {
       );
       expect(logger.warn).toHaveBeenCalledTimes(1);
       expect(logger.warn.mock.calls[0][0]).toContain('soft budget');
+      // 개수 상한은 hard 판정에만 쓴다.
+      expect(logger.warn.mock.calls[0][0]).not.toMatch(/or \d+ tools/);
       expect(est.bytes).toBeGreaterThan(10);
     });
 
