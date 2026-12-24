@@ -440,13 +440,20 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
     const saveButton = page.getByRole("button", { name: "저장", exact: true });
     await saveButton.click();
     await expect(badge).toHaveAttribute("data-severity", "warning");
-    await badge.hover();
-    await expect(page.getByRole("tooltip")).toContainText(BUDGET_WARNING_KO);
     await expect(
       page.getByTestId("sop-connection-permission-cafe24"),
     ).toBeVisible();
 
+    // 열린 설정 패널이 배지를 가린다. 빈 캔버스를 눌러 패널을 닫고 배지의 툴팁을 본다.
+    await page
+      .locator(".react-flow__pane")
+      .click({ position: { x: 200, y: 60 } });
+    await expect(maxTurns).toHaveCount(0);
+    await badge.hover();
+    await expect(page.getByRole("tooltip")).toContainText(BUDGET_WARNING_KO);
+
     // 그 노드의 설정을 다시 바꿔 적용하면 저장하기 전에도 경고를 숨긴다.
+    await node.click();
     await maxTurns.fill("25");
     await page.getByRole("button", { name: "변경 저장" }).click();
     await expect(badge).toHaveCount(0);
