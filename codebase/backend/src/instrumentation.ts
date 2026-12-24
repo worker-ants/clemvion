@@ -17,6 +17,8 @@
  *     으로 외부 노출을 막는다(secure-by-default). 컨테이너/원격 scrape 시 `0.0.0.0` 등으로
  *     override 하되, 네트워크 ACL·reverse proxy 로 scraper 만 접근하도록 제한할 것.
  *
+ * Redis 스팬에는 명령 이름과 BullMQ 큐 이름만 남긴다 ({@link serializeRedisCommand}).
+ *
  * Collector 운영 예시: Jaeger / Tempo / Grafana Agent (traces) + Prometheus (metrics scrape).
  */
 import { NodeSDK } from '@opentelemetry/sdk-node';
@@ -50,6 +52,38 @@ export function resolvePrometheusPort(raw: string | undefined): number {
   return parsed;
 }
 
+/** BullMQ 가 쓰는 키(`bull:<큐 이름>:…`)에서 큐 이름까지의 앞부분. */
+const BULLMQ_QUEUE_KEY = /^(bull:[\w-]+):/;
+
+/**
+ * Redis 스팬의 `db.query.text` 를 만든다. 명령 이름만 남기고, BullMQ 키를 쓰는 명령이면 큐 이름을
+ * 붙인다 (`get`, `evalsha bull:execution-run`). 규칙은 CLE-OBS-LOGGING-METRICS 「Redis 스팬에
+ * 남기는 값」.
+ *
+ * 계측의 기본 직렬화는 `EVAL` · `EVALSHA` 의 인자를 모두 적는다. BullMQ 는 작업을 Lua 스크립트로
+ * 넣으므로 실행 입력과 고객 식별값이 트레이스 저장소로 나간다. 키에도 클라이언트 IP · 작업 id 가
+ * 들어 있어서 키 전체도 남기지 않는다.
+ *
+ * 계측은 이 함수를 try 없이 부른다. 여기서 던지면 Redis 명령이 실패한다.
+ * @internal — export 는 단위 테스트 전용.
+ */
+export function serializeRedisCommand(
+  cmdName: string,
+  cmdArgs: unknown[],
+): string {
+  // EVAL · EVALSHA 의 인자는 [스크립트 | sha, numkeys, 키…, 값…] 이다. 값에서 큐 이름을 찾지 않도록
+  // 키 자리만 본다. 그 밖의 명령은 첫 인자가 키다.
+  const keys = /^eval(sha)?$/i.test(cmdName)
+    ? cmdArgs.slice(2, 2 + Number(cmdArgs[1]))
+    : cmdArgs.slice(0, 1);
+  for (const key of keys) {
+    const queue =
+      typeof key === 'string' ? BULLMQ_QUEUE_KEY.exec(key)?.[1] : undefined;
+    if (queue) return `${cmdName} ${queue}`;
+  }
+  return cmdName;
+}
+
 const enabled = process.env.OTEL_ENABLED === 'true';
 
 if (enabled) {
@@ -81,6 +115,14 @@ if (enabled) {
       getNodeAutoInstrumentations({
         // fs 계측은 노이즈가 너무 많아 끔
         '@opentelemetry/instrumentation-fs': { enabled: false },
+        // 서버는 ioredis 만 쓴다. node-redis 계측도 기본으로 켜져 있고 기본 직렬화가 같아서
+        // 그 클라이언트가 들어와도 인자가 남지 않게 함께 준다.
+        '@opentelemetry/instrumentation-ioredis': {
+          dbStatementSerializer: serializeRedisCommand,
+        },
+        '@opentelemetry/instrumentation-redis': {
+          dbStatementSerializer: serializeRedisCommand,
+        },
       }),
     ],
   });
