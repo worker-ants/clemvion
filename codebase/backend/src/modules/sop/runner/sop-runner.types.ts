@@ -43,8 +43,11 @@ interface SopVisibleMark {
 
 interface SopCaseValueBase {
   source: SopValueSource;
-  /** 추출 값의 근거 구간(코드 포인트가 아닌 UTF-16 위치, 끝 제외). 추출이 아니면 없다. */
-  evidence?: { start: number; end: number } | null;
+  /**
+   * 추출 값의 근거 구간(코드 포인트가 아닌 UTF-16 위치, 끝 제외). 추출이 아니면 없다. `from` 이 `origin` 이면 지난 턴에
+   * 요청 건을 연 메시지 안의 위치이고, 없으면 값을 얻은 턴의 메시지 안의 위치다.
+   */
+  evidence?: { start: number; end: number; from?: 'origin' } | null;
   /** 의미 검증에서 두 번 떨어진 작성 글. 확인 카드에 「확인 필요」로 표시한다. */
   needsReview?: boolean;
 }
@@ -202,7 +205,11 @@ export interface SopCase {
   id: string;
   concept: string;
   dependsOn: string | null;
-  origin: { turn: number; text: string };
+  /**
+   * 요청 건을 연 메시지. `discarded` 는 실행기가 거절했거나 의미 검증에서 떨어져 버린 필요 값의 이름이다. 메시지는
+   * 바뀌지 않아 다시 읽으면 버린 값이 또 나오므로 선택지에 답한 턴에 이 이름의 값은 `origin` 에서 읽지 않는다.
+   */
+  origin: { turn: number; text: string; discarded?: string[] };
   procedureId: string | null;
   completedProcedureId: string | null;
   /** 고객이 선택지에서 직접 고른 절차 */

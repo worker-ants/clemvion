@@ -495,12 +495,6 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
   });
 
   describe('다시 부른 조회가 쓸 수 없는 응답을 주면 값을 정하지 않는다', () => {
-    function expectBackToAsking(env: Env, second: SopTurnResult): void {
-      expect(second.outcome).toBe('asking');
-      expect(second.state.cases[0].values['품목코드']).toBeUndefined();
-      expectNoCodeLeak(env, second);
-    }
-
     it('조회가 실패하면 값을 정하지 않는다', async () => {
       const env = setup();
       const second = await askThenRetry(env, () => {
@@ -519,12 +513,17 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
       expectNoCodeLeak(env, second);
     });
 
-    it('응답에 rows 가 없으면 행을 찾지 못한 것으로 본다', async () => {
+    it('응답에 rows 가 없으면 행을 찾지 못한 것으로 보고, 고를 행이 없으니 묻지 않고 넘긴다', async () => {
       const env = setup();
       const second = await askThenRetry(env, () => {
         env.ports.tools.handlers['orders.items'] = () => toolOk({});
       });
-      expectBackToAsking(env, second);
+      expect(second.handoff).toMatchObject({
+        reason: 'validation_failed',
+        detail: { need: '품목코드', reason: 'unanswerable' },
+      });
+      expect(second.state.cases[0].values['품목코드']).toBeUndefined();
+      expectNoCodeLeak(env, second);
       expect(rowMissingTraced(second)).toBe(true);
     });
   });
@@ -657,18 +656,16 @@ describe('목록 고르기 — 고객이 글로 적은 식별자', () => {
     ['목록이 비었을 때', []],
   ];
 
-  it.each(LISTS)(
-    '획득 순서에 extract 가 없으면 값으로 받지 않고 다시 묻는다: %s',
-    async (_label, rows) => {
-      const result = await answerWithCode(rows, (lookupStep) => [
-        lookupStep,
-        'ask',
-      ]);
+  // 목록이 비었으면 묻지 않는다. 그 시험은 `sop-acquire-unanswerable.spec.ts` 에 있다.
+  it('획득 순서에 extract 가 없으면 값으로 받지 않고 보여 준 목록으로 다시 묻는다', async () => {
+    const result = await answerWithCode([SHIRT, SOCKS], (lookupStep) => [
+      lookupStep,
+      'ask',
+    ]);
 
-      expect(result.outcome).toBe('asking');
-      expect(result.state.cases[0].values).not.toHaveProperty('품목코드');
-    },
-  );
+    expect(result.outcome).toBe('asking');
+    expect(result.state.cases[0].values).not.toHaveProperty('품목코드');
+  });
 
   it.each(LISTS)(
     '획득 순서에 extract 가 있으면 고객이 말한 값으로 받는다: %s',
@@ -888,6 +885,8 @@ describe('내부용 필드를 읽는 필요 값의 기본값', () => {
     env.ports.tools.handlers['orders.cancel'] = () =>
       toolFail('not_found', 'ORDER_NOT_FOUND');
     const asked = await askCancel(env);
+    // 확인을 누르는 턴에는 고를 행이 있어서 버린 값을 목록과 함께 묻는다.
+    env.rows = [SHIRT, SOCKS];
     // 주문번호는 조회로 확인한 값(`api`)이라 남는다. 버릴 값은 기본값 하나다.
     const rejected = await respond(env, asked, { decision: 'confirm' });
 

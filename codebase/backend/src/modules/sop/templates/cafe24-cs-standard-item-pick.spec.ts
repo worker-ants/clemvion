@@ -145,7 +145,7 @@ describe.each(CLAIM_PROCEDURES)(
       const needs = rt.procedure(procedureId)!.needs;
 
       const result = await acquireNeeds(rt, item, needs, {
-        utterance: '울 양말을 요청할게요',
+        messages: [{ text: '울 양말을 요청할게요' }],
         allowAsk: true,
         only: ['품목코드'],
       });
@@ -166,7 +166,7 @@ describe.each(CLAIM_PROCEDURES)(
       const first = await runtime(ports, stateWith(claimCase(procedureId)), 1);
       const needs = first.procedure(procedureId)!.needs;
       const asked = await acquireNeeds(first, first.state.cases[0], needs, {
-        utterance: '요청하고 싶어요',
+        messages: [{ text: '요청하고 싶어요' }],
         allowAsk: true,
         only: ['품목코드'],
       });
@@ -183,7 +183,7 @@ describe.each(CLAIM_PROCEDURES)(
       const second = await runtime(ports, saved, 2);
       const item = second.state.cases[0];
       const picked = await acquireNeeds(second, item, needs, {
-        utterance: '울 양말이요',
+        messages: [{ text: '울 양말이요' }],
         allowAsk: true,
         only: ['품목코드'],
       });
@@ -211,7 +211,7 @@ describe.each(CLAIM_PROCEDURES)(
       const item = rt.state.cases[0];
       const procedure = rt.procedure(procedureId)!;
       await acquireNeeds(rt, item, procedure.needs, {
-        utterance: '울 양말을 요청할게요',
+        messages: [{ text: '울 양말을 요청할게요' }],
         allowAsk: true,
         only: ['품목코드'],
       });
@@ -264,7 +264,11 @@ describe.each(CLAIM_PROCEDURES)(
         rt,
         item,
         rt.procedure(procedureId)!.needs,
-        { utterance: '마음이 바뀌었어요', allowAsk: true, only: [kind, text] },
+        {
+          messages: [{ text: '마음이 바뀌었어요' }],
+          allowAsk: true,
+          only: [kind, text],
+        },
       );
 
       expect(result).toEqual({ kind: 'filled' });

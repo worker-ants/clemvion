@@ -15,7 +15,7 @@ import {
   respondToCard,
   terminalStage,
 } from './sop-action';
-import { acquireNeeds } from './sop-acquire';
+import { acquireNeeds, type SopAcquireMessage } from './sop-acquire';
 import { migrateCases } from './sop-migrate';
 import {
   composeReplyText,
@@ -338,14 +338,45 @@ async function processCase(
     rt.caseTurn(item.id).heardMessage = true;
   }
   if (utterance !== null) rt.caseTurn(item.id).utterance = utterance;
-  const entry = await enterCase(rt, item, job, utterance);
+  const messages = messagesToRead(rt, item, job);
+  const entry = await enterCase(rt, item, job, utterance, messages);
   if (entry === 'stop') return;
   await runProcedure(
     rt,
     item,
     entry === 'execute' ? 'execute' : 'acquire',
-    utterance,
+    messages,
   );
+}
+
+/**
+ * 값 획득이 읽을 고객 메시지. 이 턴에 요청 건이 받은 메시지다. 선택지에 답하는 턴이면 요청 건을 연 메시지를 뒤에 더한다.
+ * 고객은 선택지를 받기 전에 주문번호 같은 값을 이미 말했을 수 있고, 카드로 고르면 이 턴의 글이 없다. 요청 건의 상태를
+ * 보므로 선택지 답을 처리하기 전에 부른다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」.
+ */
+function messagesToRead(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  job: SopCaseWork,
+): SopAcquireMessage[] {
+  const { turn, text } = item.origin;
+  const origin: SopAcquireMessage = {
+    text,
+    ...(turn === rt.turnIndex ? {} : { from: 'origin' }),
+  };
+  if (job.kind === 'origin') return [origin];
+  const heard = job.kind === 'message' ? [{ text: job.text }] : [];
+  if (
+    job.kind !== 'choice' &&
+    !(job.kind === 'message' && item.status === 'awaiting_choice')
+  ) {
+    return heard;
+  }
+  const shared = rt.state.cases.some(
+    (other) => other.id !== item.id && other.origin.turn === turn,
+  );
+  return [...heard, { ...origin, skipListPick: shared }];
 }
 
 type SopCaseEntry = 'acquire' | 'execute' | 'stop';
@@ -356,6 +387,7 @@ async function enterCase(
   item: SopCase,
   job: SopCaseWork,
   utterance: string | null,
+  messages: readonly SopAcquireMessage[],
 ): Promise<SopCaseEntry> {
   if (job.kind === 'confirmation') {
     if (item.status !== 'awaiting_confirm') {
@@ -420,12 +452,12 @@ async function enterCase(
         item.asking.needs.length === 0 ||
         isSelecting(item)
       ) {
-        return select(rt, item, utterance, job);
+        return select(rt, item, utterance, job, messages);
       }
       return 'acquire';
     default:
       if (item.status === 'idle' || isSelecting(item)) {
-        return select(rt, item, utterance, job);
+        return select(rt, item, utterance, job, messages);
       }
       return 'acquire';
   }
@@ -436,12 +468,14 @@ async function select(
   item: SopCase,
   utterance: string | null,
   job: SopCaseWork,
+  messages: readonly SopAcquireMessage[],
 ): Promise<SopCaseEntry> {
   const focus = job.kind === 'origin' || (job.kind === 'message' && job.focus);
   const result = await rt.trace.stage('select', () =>
     selectProcedure(rt, item, utterance, {
       focus: focus || utterance === null,
       fromMessage: utterance !== null,
+      messages,
     }),
   );
   return fromSelect(result);
@@ -456,10 +490,10 @@ async function runProcedure(
   rt: SopTurnRuntime,
   item: SopCase,
   start: 'acquire' | 'execute',
-  utterance: string | null,
+  heard: readonly SopAcquireMessage[],
 ): Promise<void> {
   let step: 'acquire' | 'execute' = start;
-  let message = utterance;
+  let messages = heard;
   for (let round = 0; ; round += 1) {
     if (round >= SOP_CASE_LOOP_GUARD) {
       throw new Error(`SOP 요청 건 ${item.id} 의 진행이 끝나지 않습니다`);
@@ -469,7 +503,7 @@ async function runProcedure(
     if (step === 'acquire') {
       const acquired = await rt.trace.stage('acquire', () =>
         acquireNeeds(rt, item, procedure.needs, {
-          utterance: message,
+          messages,
           allowAsk: true,
           condition: procedure.condition,
         }),
@@ -508,7 +542,7 @@ async function runProcedure(
       Promise.resolve(terminalStage(rt, item, procedure)),
     );
     if (ended !== 'forward') return;
-    message = null;
+    messages = [];
   }
 }
 

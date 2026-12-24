@@ -34,7 +34,11 @@ const caseValueSchema = z.object({
   value: jsonValueSchema,
   source: valueSourceSchema,
   evidence: z
-    .object({ start: z.number(), end: z.number() })
+    .object({
+      start: z.number(),
+      end: z.number(),
+      from: z.literal('origin').optional(),
+    })
     .nullable()
     .optional(),
   needsReview: z.boolean().optional(),
@@ -127,7 +131,11 @@ const caseSchema = z.object({
   id: z.string(),
   concept: z.string(),
   dependsOn: z.string().nullable(),
-  origin: z.object({ turn: z.number(), text: z.string() }),
+  origin: z.object({
+    turn: z.number(),
+    text: z.string(),
+    discarded: z.array(z.string()).optional(),
+  }),
   procedureId: z.string().nullable(),
   completedProcedureId: z.string().nullable(),
   requested: z.string().nullable(),

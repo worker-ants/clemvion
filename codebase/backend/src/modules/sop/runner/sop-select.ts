@@ -13,7 +13,7 @@ import type {
   SopTraceCandidatesData,
   SopTraceNarrowFailure,
 } from '../trace/sop-trace-event.types';
-import { acquireNeeds } from './sop-acquire';
+import { acquireNeeds, type SopAcquireMessage } from './sop-acquire';
 import { isInProgress, isLive, setStatus } from './sop-case-state';
 import {
   collectCandidates,
@@ -438,6 +438,8 @@ export interface SopSelectOptions {
   focus: boolean;
   /** 고객이 이 메시지로 처리 방법을 말했는가. 말로 고른 방법(`stated`)을 남긴다. */
   fromMessage: boolean;
+  /** 조건을 풀 때 값 획득이 읽을 고객 메시지 */
+  messages: readonly SopAcquireMessage[];
 }
 
 export type SopSelectResult = 'entered' | 'blocked' | 'waiting';
@@ -526,7 +528,7 @@ export async function selectProcedure(
     return declineAndOffer(rt, item, picked, remaining);
   }
   if (result.primary === SOP_ASK_OPTION) {
-    return resolveBeforeAsking(rt, item, utterance, gathered);
+    return resolveBeforeAsking(rt, item, options.messages, gathered);
   }
   traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
   return noneResult(rt, item);
@@ -547,7 +549,7 @@ export async function answerResolution(
     });
     return noneResult(rt, item);
   }
-  return resolveBeforeAsking(rt, item, utterance, gathered);
+  return resolveBeforeAsking(rt, item, [{ text: utterance }], gathered);
 }
 
 interface Gathered {
@@ -683,7 +685,7 @@ function conditionNeeds(
 async function resolveBeforeAsking(
   rt: SopTurnRuntime,
   item: SopCase,
-  utterance: string | null,
+  messages: readonly SopAcquireMessage[],
   gathered: Gathered,
 ): Promise<SopSelectResult> {
   const turn = rt.caseTurn(item.id);
@@ -699,7 +701,7 @@ async function resolveBeforeAsking(
         ]),
       );
       const acquired = await acquireNeeds(rt, item, required, {
-        utterance,
+        messages,
         allowAsk: true,
       });
       if (acquired.kind === 'asking') {
