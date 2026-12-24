@@ -21,6 +21,7 @@ import {
   type SopRuntimeToolResult,
   type SopTurnRuntime,
 } from './sop-turn-runtime';
+import type { SopToolFailure } from './sop-runner.ports';
 import type {
   SopAskingNeed,
   SopCase,
@@ -98,8 +99,17 @@ interface AcquireRun extends SopAcquireOptions {
   }[];
   /** 부른 추출과 분류. {@link markLearned} 이 남긴다. */
   learned: Set<string>;
-  /** 부른 목록 조회 단계마다 마지막 결과에 고를 행이 있었는가. {@link isUnanswerable} 이 읽는다. */
-  listed: Map<ReadStep, boolean>;
+  /** 부른 목록 조회 단계마다 마지막 결과. {@link isUnanswerable} 이 읽는다. */
+  listed: Map<ReadStep, ListOutcome>;
+}
+
+/**
+ * 목록 조회 단계의 결과. 고를 행이 있었는가와, 실행기가 `not_found` · `invalid_input` 으로 거절했으면 그 분류와 코드다.
+ * 넘김 결과에는 이 둘만 싣는다. 나머지 필드로는 없는 대상과 남의 대상이 갈릴 수 있다.
+ */
+interface ListOutcome {
+  hasRows: boolean;
+  failure?: Pick<SopToolFailure, 'errorClass' | 'code'>;
 }
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
@@ -201,7 +211,11 @@ export async function acquireNeeds(
       'validation_failed',
       item.id,
       unanswerable.length > 0
-        ? { need: unanswerable[0], reason: 'unanswerable' }
+        ? {
+            need: unanswerable[0],
+            reason: 'unanswerable',
+            ...listFailure(needs[unanswerable[0]], run),
+          }
         : { need: unfilled[0], reason: 'no_ask_step' },
     );
   }
@@ -228,19 +242,37 @@ function isUnanswerable(
   need: ProcedureBookNeed,
   run: AcquireRun,
 ): boolean {
-  const askAt = need.acquire.indexOf('ask');
-  if (askAt < 0) return false;
-  const before = need.acquire.slice(0, askAt);
+  if (!need.acquire.includes('ask')) return false;
+  const before = stepsBeforeAsk(need);
   if (before.includes('extract') || before.includes('classify')) return false;
-  const reads = before.filter(
-    (step): step is ReadStep => typeof step !== 'string',
-  );
-  const listed = reads.map((step) => run.listed.get(step));
+  const reads = before.filter(isReadStep);
+  const listed = reads.flatMap((step) => run.listed.get(step) ?? []);
   return (
-    listed.includes(false) &&
-    !listed.includes(true) &&
+    listed.length > 0 &&
+    !listed.some(({ hasRows }) => hasRows) &&
     !reads.some((step) => waitsForInput(item, step))
   );
+}
+
+/** 답할 수 없게 만든 목록 조회의 실패. 실패가 여럿이면 앞 단계의 것이다. 목록이 비었을 뿐이면 undefined 다. */
+function listFailure(
+  need: ProcedureBookNeed,
+  run: AcquireRun,
+): ListOutcome['failure'] {
+  return stepsBeforeAsk(need)
+    .filter(isReadStep)
+    .map((step) => run.listed.get(step)?.failure)
+    .find((failure) => failure !== undefined);
+}
+
+/** `ask` 앞의 획득 단계. `ask` 가 없으면 모든 단계다. */
+function stepsBeforeAsk(need: ProcedureBookNeed): ProcedureBookAcquireStep[] {
+  const askAt = need.acquire.indexOf('ask');
+  return askAt < 0 ? need.acquire : need.acquire.slice(0, askAt);
+}
+
+function isReadStep(step: ProcedureBookAcquireStep): step is ReadStep {
+  return typeof step !== 'string';
 }
 
 /** 조회 단계의 입력으로 쓰는 필요 값 가운데 빈 것이 있는가 */
@@ -686,7 +718,7 @@ async function apiStep(
   const { tool, read } = called;
   if (step.select) {
     const hasRows = Array.isArray(read) && read.length > 0;
-    run.listed.set(step, hasRows);
+    run.listed.set(step, { hasRows });
     if (!hasRows) {
       traceAcquire(rt, item, name, 'api', false, 'empty_list');
       return null;
@@ -750,7 +782,10 @@ async function callReadStep(
       result.errorClass === 'not_found' ||
       result.errorClass === 'invalid_input'
     ) {
-      if (step.select) run.listed.set(step, false);
+      if (step.select) {
+        const { errorClass, code } = result;
+        run.listed.set(step, { hasRows: false, failure: { errorClass, code } });
+      }
       discardInputs(rt, item, args.inputs);
       traceAcquire(rt, item, name, 'api', false, result.errorClass);
       return null;

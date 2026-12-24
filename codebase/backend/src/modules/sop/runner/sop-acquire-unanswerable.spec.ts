@@ -152,6 +152,7 @@ describe('목록에서만 고르는 값인데 고를 행이 없을 때', () => {
     expect(itemCalls(ports)).toBe(1);
     expect(result.outcome).toBe('handoff');
     expect(result.handoff).toMatchObject(UNANSWERABLE);
+    expect(result.handoff?.detail).toEqual(UNANSWERABLE.detail);
     expect(result.state.cases[0].counters.reasks).toEqual({});
   });
 
@@ -172,9 +173,35 @@ describe('목록에서만 고르는 값인데 고를 행이 없을 때', () => {
         value: 'A100',
         source: 'api',
       });
-      expect(result.handoff).toMatchObject(UNANSWERABLE);
+      expect(result.handoff).toMatchObject({
+        reason: 'validation_failed',
+        detail: {
+          need: '품목',
+          reason: 'unanswerable',
+          errorClass,
+          code: 'REJECTED',
+        },
+      });
     },
   );
+
+  it('실패한 조회 뒤에 부른 조회가 빈 목록을 줘도 실패의 errorClass 와 code 를 남긴다', async () => {
+    const ports = setup({
+      주문번호: said(),
+      상태: STATUS,
+      품목: picked(LIST, RECENT, 'ask'),
+    });
+    ports.tools.handlers['orders.items'] = () =>
+      toolFail('not_found', 'REJECTED');
+
+    const result = await send(ports, 'A100 취소해 주세요');
+
+    expect(result.handoff?.detail).toEqual({
+      ...UNANSWERABLE.detail,
+      errorClass: 'not_found',
+      code: 'REJECTED',
+    });
+  });
 
   it('함께 물을 다른 값이 있으면 그 값만 묻고, 답을 받은 턴에 조회를 다시 부른다', async () => {
     const ports = setup({
