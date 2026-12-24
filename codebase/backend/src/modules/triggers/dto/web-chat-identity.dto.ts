@@ -16,7 +16,7 @@ import {
 
 // 근거:
 //   - [웹채팅 고객 식별 「회원 ID 출처」](CLE-WEBCHAT-IDENTITY#회원-id-출처)
-//   - [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)
+//   - [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)
 //   - [트리거 관리 — API 와 PATCH 계약 「PATCH 본문 계약」](CLE-TRIG-MANAGE-API#patch-본문-계약)
 //
 // 소속 검사(REQ-WCIDENT-035)는 `TriggersService` 가 저장 전에 한다. 내부 서사를 `//` 에 두는 이유: JSDoc 은 공개 OpenAPI
@@ -70,7 +70,7 @@ export class WebChatIdentityConfigDto {
   memberSource?: WebChatMemberSourceDto | null;
 }
 
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api)
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api)
 /** `POST /api/triggers/:id/identity/rotate-secret` 요청 본문. 본문을 비워도 된다. */
 export class WebChatIdentityRotateSecretRequestDto {
   /** 직전 시크릿을 바로 지울지. 기본은 `false`(24시간 유예)다. 첫 발급이면 무시한다. */

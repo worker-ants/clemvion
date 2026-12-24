@@ -48,7 +48,7 @@ export const ErrorCode = {
   LLM_RATE_LIMIT: 'LLM_RATE_LIMIT',
   LLM_RESPONSE_INVALID: 'LLM_RESPONSE_INVALID',
   MAX_COLLECTION_RETRIES_EXCEEDED: 'MAX_COLLECTION_RETRIES_EXCEEDED',
-  // SOP 에이전트 노드([실행과 확인 카드 「에러 코드」](CLE-NODE-SOP-EXEC#에러-코드)). 첫 진입 확인과 재개 턴의 다시 확인이
+  // SOP 에이전트 노드([SOP 에이전트 노드 — 실행 「에러 코드」](CLE-NODE-SOP-EXEC#에러-코드)). 첫 진입 확인과 재개 턴의 다시 확인이
   // 내고 모두 `retryable: false` 다. LLM 에러는 위 `LLM_*` 코드로 낸다.
   //  - SOP_BOOK_NOT_FOUND: 절차집이 같은 워크스페이스에 없거나 지워졌다.
   //  - SOP_BOOK_NOT_APPROVED: 승인 버전이 하나도 없다.

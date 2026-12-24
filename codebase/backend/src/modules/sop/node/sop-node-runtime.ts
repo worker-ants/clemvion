@@ -95,7 +95,7 @@ const SYSTEM_CLOCK: SopClock = {
 
 /**
  * SOP 에이전트 노드 런타임. 노드 핸들러가 첫 진입과 턴마다 절차집 · 연결을 확인하고, runner 포트(LLM · 도구 · 승인 버전 ·
- * 임베딩 · 시계)를 만들어 턴 하나를 돌린다([실행과 확인 카드](CLE-NODE-SOP-EXEC)).
+ * 임베딩 · 시계)를 만들어 턴 하나를 돌린다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC)).
  *
  * - 확인은 [첫 진입](CLE-NODE-SOP-EXEC#첫-진입)의 순서를 따른다. 절차집 → 승인 버전 → 최신 승인 버전 `services` 의 연결.
  * - 연결 맵은 턴마다 다시 읽는다. Cafe24 연결에는 평문 `mall_id` 열을 `mallId` 로 더하고 자격 증명은 풀지 않는다. HTTP 연결의

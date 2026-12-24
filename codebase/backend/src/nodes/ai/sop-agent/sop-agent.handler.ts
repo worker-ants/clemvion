@@ -108,7 +108,7 @@ const PORT_OUTCOMES: Readonly<
 };
 
 /**
- * SOP 에이전트 노드 핸들러([실행과 확인 카드](CLE-NODE-SOP-EXEC), [출력과 절차 추적](CLE-NODE-SOP-OUTPUT)).
+ * SOP 에이전트 노드 핸들러([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC), [출력과 절차 추적](CLE-NODE-SOP-OUTPUT)).
  *
  * - 첫 진입: 절차집 · 승인 버전 · 연결을 확인하고 LLM 을 부르지 않은 채 `ai_conversation` 대기에 들어간다. 확인이
  *   실패하면 대기에 들어가지 않고 `error` 포트로 나간다.

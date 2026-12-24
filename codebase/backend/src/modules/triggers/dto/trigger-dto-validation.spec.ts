@@ -1183,7 +1183,7 @@ describe('[9Q304H] JSONB 하위 필드의 null 거부', () => {
   });
 });
 
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
 //       [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064
 describe('InteractionConfigDto.identity — 요청은 mode · memberSource 만 받는다', () => {
   const interactionErrorFor = async (
