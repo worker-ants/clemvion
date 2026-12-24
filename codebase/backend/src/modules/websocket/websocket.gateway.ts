@@ -142,6 +142,8 @@ type AuthenticatedSocket = Socket & {
 // 본 상수를 공유하지 않고 자체 리터럴을 유지한다(경로 간 커플링 차단).
 const MSG_NOT_AUTHENTICATED = 'Not authenticated';
 const MSG_NOT_AUTHORIZED_EXECUTION = 'Not authorized for this execution';
+/** `retry_last_turn` 이 내부 오류로 실패했을 때의 문구. 오류 내용은 서버 로그에만 남긴다. */
+const MSG_RETRY_FAILED = 'Retry failed';
 
 /** 재개 명령과 마지막 턴 재시도에 필요한 최소 역할(CLE-ACCT-WS-MEMBER 「권한 매트릭스」). REST `/continue` 의 `@Roles('editor')` 와 같다. */
 const COMMAND_REQUIRED_ROLES: readonly WorkspaceRoleName[] = ['editor'];
@@ -652,7 +654,7 @@ export class WebsocketGateway
   }
 
   /**
-   * 재개 명령 4종의 역할 거부 ack(평면 모양). 통과면 `null` 이다. `retry_last_turn` 은 중첩 모양이라 핸들러가 직접 조립한다.
+   * 재개 명령 4종의 역할 거부 ack(평면 모양). 통과면 `null` 이다. `retry_last_turn` 은 중첩 모양이라 `buildRetryRoleRejectionAck` 가 만든다.
    */
   private async buildContinuationRoleRejectionAck(
     event: string,
@@ -677,6 +679,46 @@ export class WebsocketGateway
     } catch (err: unknown) {
       return this.buildContinuationErrorAck(event, err, fallbackMessage);
     }
+  }
+
+  /** `retry_last_turn` 의 역할 거부 ack(중첩 모양). 통과면 `null`, 역할 조회가 실패하면 내부 오류로 거부한다. */
+  private async buildRetryRoleRejectionAck(
+    event: string,
+    auth: { userId: string; workspaceId: string },
+    target: { executionId: string; nodeExecutionId: string },
+  ): Promise<{
+    event: string;
+    data: {
+      success: false;
+      executionId: string;
+      nodeExecutionId: string;
+      resumed: false;
+      error: { code: string; message: string };
+    };
+  } | null> {
+    let error: { code: string; message: string } | null;
+    try {
+      error = await this.findCommandRoleRejection(auth);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `[${event}] role lookup failed: ${
+          err instanceof Error ? (err.stack ?? err.message) : String(err)
+        }`,
+      );
+      error = { code: WsErrorCode.INTERNAL_ERROR, message: MSG_RETRY_FAILED };
+    }
+    return (
+      error && {
+        event,
+        data: {
+          success: false,
+          executionId: target.executionId,
+          nodeExecutionId: target.nodeExecutionId,
+          resumed: false,
+          error: { code: error.code, message: error.message },
+        },
+      }
+    );
   }
 
   /**
@@ -1049,32 +1091,12 @@ export class WebsocketGateway
       };
     }
 
-    let roleRejection: WorkspaceRoleRejection | null;
-    try {
-      roleRejection = await this.findCommandRoleRejection(auth);
-    } catch (err: unknown) {
-      this.logger.warn(
-        `[${event}] role lookup failed: ${
-          err instanceof Error ? (err.stack ?? err.message) : String(err)
-        }`,
-      );
-      roleRejection = {
-        code: WsErrorCode.INTERNAL_ERROR,
-        message: 'Retry failed',
-      };
-    }
-    if (roleRejection) {
-      return {
-        event,
-        data: {
-          success: false,
-          executionId: data.executionId,
-          nodeExecutionId: data.nodeExecutionId,
-          resumed: false,
-          error: { code: roleRejection.code, message: roleRejection.message },
-        },
-      };
-    }
+    const roleRejection = await this.buildRetryRoleRejectionAck(
+      event,
+      auth,
+      data,
+    );
+    if (roleRejection) return roleRejection;
 
     // verifyOwnership 은 NotFound 로 통일 — Forbidden 으로 응답하면 attacker 가
     // executionId 의 존재 여부를 추론할 수 있다 (sibling handler 정책 일치, S1).
@@ -1161,7 +1183,7 @@ export class WebsocketGateway
         err instanceof RetryLastTurnError ||
         err instanceof InvalidExecutionStateError
           ? err.message
-          : 'Retry failed';
+          : MSG_RETRY_FAILED;
       return {
         event,
         data: {

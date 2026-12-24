@@ -1939,6 +1939,21 @@ describe('WebsocketGateway', () => {
       expect(RETRY_COMMAND.handler()).not.toHaveBeenCalled();
     });
 
+    it('execution.retry_last_turn 은 역할을 읽지 못하면 중첩 ack 로 INTERNAL_ERROR 를 받는다', async () => {
+      memberRole().mockRejectedValue(new Error('connect 10.0.0.5:5432'));
+
+      expect(await RETRY_COMMAND.send(memberSocket())).toEqual({
+        event: RETRY_COMMAND.ackEvent,
+        data: {
+          success: false,
+          executionId: 'exec-1',
+          nodeExecutionId: 'ne-failed',
+          resumed: false,
+          error: { code: 'INTERNAL_ERROR', message: 'Retry failed' },
+        },
+      });
+    });
+
     describe.each(byCommand(ALL_COMMANDS))('%s', (_name, command) => {
       it.each(['editor', 'admin', 'owner'])(
         '%s 는 보낼 수 있다',
