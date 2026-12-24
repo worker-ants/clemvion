@@ -6,7 +6,15 @@
  * 결과 상세를 그린다. 훅 단위 시험(`use-execution-events.test.ts`)은 store 에 쌓인 항목을 보고, 이 시험은 그
  * 항목이 화면에서 에러 줄 · 버튼 · 보낸 명령으로 이어지는지 본다.
  */
-import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  type Mock,
+} from "vitest";
 import {
   act,
   fireEvent,
@@ -18,6 +26,10 @@ import { ResultDetail } from "../result-detail";
 import { useExecutionEvents } from "@/lib/websocket/use-execution-events";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 import { parseHistoryMessages } from "@/lib/conversation/conversation-utils";
+import {
+  resetWorkspaceViewer,
+  seedWorkspaceViewer,
+} from "@/test/seed-workspace-viewer";
 
 const { wsClient } = vi.hoisted(() => ({
   wsClient: {
@@ -165,6 +177,14 @@ function renderResultDetail() {
     />,
   );
 }
+
+// 실행을 이어 가는 입력은 편집자 이상에게만 열린다(REQ-WSPACE-075). 뷰어 화면은 `result-detail-read-only.test.tsx` 가 본다.
+beforeEach(() => {
+  seedWorkspaceViewer("editor");
+});
+afterEach(() => {
+  resetWorkspaceViewer();
+});
 
 describe("대화 노드 에러 종료의 에러 줄과 [다시 시도] (CLE-EXEC-RUN-DRAWER 「멀티턴 에러 종료」)", () => {
   beforeEach(() => {

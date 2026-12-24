@@ -40,7 +40,7 @@ code: [
 | ---- | --------- |
 | **Owner** | 모든 권한 + Admin 역할 부여·변경 + 워크스페이스 삭제·소유권 이양 |
 | **Admin** | 멤버 초대/제거, 설정 변경, 모든 리소스 CRUD (Admin 역할을 주거나 바꾸는 일은 제외) |
-| **Editor** | 워크플로우·트리거·스케줄 CRUD + 실행 |
+| **Editor** | 워크플로우·트리거·스케줄 CRUD + 실행, 입력을 기다리는 실행에 응답, 오류로 끝난 대화의 마지막 턴 재시도 |
 | **Viewer** | 모든 리소스 읽기 전용 |
 
 통합(Integration)은 이 표에 예외가 있어요. Personal 범위로 만든 통합은 만든 사람에게만 보이고 Owner·Admin 도 볼 수 없어요. 새 통합을 추가하는 일과 Personal 통합의 수정·재인증·scope 추가 요청은 Editor 이상이 해요. Organization 통합을 추가하거나 바꾸는 일과 Personal ↔ Organization 범위 전환은 Admin 이상이 해요. Viewer 는 통합을 조회하고 연결 테스트를 할 수 있고, 자신이 만든 Personal 통합은 삭제할 수 있어요. 자세한 권한은 [통합 관리](/docs/06-integrations-and-config/integration-management)에서 확인해요.

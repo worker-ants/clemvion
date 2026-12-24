@@ -9,6 +9,7 @@ import {
   ROLE_REQUIRED,
   WORKSPACE_ROLE_LEVEL,
   workspaceRoleLevel,
+  workspaceRoleRejection,
 } from './workspace-roles';
 import { WORKSPACE_ROLES } from '../../modules/workspaces/dto/add-member.dto';
 
@@ -40,6 +41,25 @@ describe('workspace-roles — 가드와 서비스가 보는 단일 역할 서열
     expect(lowestRequiredRole(['admin', 'superadmin'])).toBe('superadmin');
     // 빈 요구는 호출자 계약 위반이다 — 조용히 문턱을 지어내지 않고 던진다.
     expect(() => lowestRequiredRole([])).toThrow(TypeError);
+  });
+
+  it('workspaceRoleRejection — 역할이 없으면 비멤버, 문턱에 못 미치면 그 문턱의 본문, 충족하면 null', () => {
+    expect(workspaceRoleRejection(null, ['editor'])).toBe(NOT_A_MEMBER);
+    expect(workspaceRoleRejection(null, [])).toBe(NOT_A_MEMBER);
+    expect(workspaceRoleRejection('viewer', [])).toBeNull();
+    expect(workspaceRoleRejection('viewer', ['editor'])).toBe(
+      ROLE_REQUIRED.editor,
+    );
+    expect(workspaceRoleRejection('editor', ['owner', 'admin'])).toBe(
+      ROLE_REQUIRED.admin,
+    );
+    for (const role of ['editor', 'admin', 'owner']) {
+      expect(workspaceRoleRejection(role, ['editor'])).toBeNull();
+    }
+    // 서열 밖 역할 문자열은 어떤 요구도 충족하지 못한다.
+    expect(workspaceRoleRejection('constructor', ['editor'])).toBe(
+      ROLE_REQUIRED.editor,
+    );
   });
 
   it('ADMIN_ROLES 는 서열에서 파생된다 — admin 이상(admin · owner)', () => {

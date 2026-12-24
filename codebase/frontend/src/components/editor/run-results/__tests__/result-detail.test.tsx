@@ -3,6 +3,10 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { ResultDetail } from "../result-detail";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import {
+  resetWorkspaceViewer,
+  seedWorkspaceViewer,
+} from "@/test/seed-workspace-viewer";
+import {
   ctS15RetryableFailedConversation,
   ctS16NonRetryableFailedConversation,
   ctS17HistoryFailedConversation,
@@ -25,6 +29,14 @@ vi.mock("@/lib/websocket/ws-client", () => ({
 }));
 afterEach(() => {
   wsIsConnectedMock.mockReturnValue(true);
+});
+
+// 실행을 이어 가는 입력은 편집자 이상에게만 열린다(REQ-WSPACE-075). 뷰어 화면은 `result-detail-read-only.test.tsx` 가 본다.
+beforeEach(() => {
+  seedWorkspaceViewer("editor");
+});
+afterEach(() => {
+  resetWorkspaceViewer();
 });
 
 // 소켓이 끊기면 submit_form 은 REST 재개로 보낸다.

@@ -2,19 +2,19 @@
 id: "CLE-API-WS"
 title: "WebSocket 연결과 채널 구독"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "1278b76452d5c957ff5014902e11d752e49ff5d458a869eb2720b62df6afb303"
-read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+content_hash: "2282863532845e084e25eadae5fefa91330ccc1007e923e862ae3d83a53d6f72"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "6f7ce7ead565a9498e0f2b13094313049a959819c7cd1022953cdc16630961fa"
-etag: "sha256-f9f6ea9943f059e637c6ddd11982a75b7526bb18677fada88e10341d8cb893cf"
+mirror_sha256: "82994d3c35f675f1f1789ada30152e09b81294a37cdbfb3243b805ba9a60769e"
+etag: "sha256-ee14045bfd4a62a694598ed4c700061af347411483a7cd906e15a323bf2f47c1"
 ---
 > 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (Overview, §1~§3, §5~§9, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -59,7 +59,7 @@ etag: "sha256-f9f6ea9943f059e637c6ddd11982a75b7526bb18677fada88e10341d8cb893cf"
   - HTTP 요청을 전제한 `LoggingInterceptor`·`TransformInterceptor`·`UserThrottlerGuard` 는 HTTP 요청이 아닌 호출(NestJS `ExecutionContext.getType()` 이 `'http'` 가 아닌 호출. 판정은 `isHttpContext`)을 건너뛴다. 세 enhancer 가 같은 판정 함수(`common/utils/http-context.ts`)를 쓴다. 그래서 전역 요청 빈도 제한은 WebSocket 명령을 세지 않는다([HTTP API 규약 「요청 빈도 제한」](CLE-API-CONV.md#7-요청-빈도-제한)).
   - `CustomValidationPipe` 는 커스텀 데코레이터 인자(`@ConnectedSocket()` 소켓)를 검증하지 않는다. 이 제외(`ArgumentMetadata.type === 'custom'`)는 HTTP 의 커스텀 파라미터 데코레이터에도 걸리는 전역 동작이다(NestJS 기본 `ValidationPipe` 의 `validateCustomDecorators: false` 와 같다). 파이프는 NestJS `ExecutionContext` 를 받지 못해서 `isHttpContext` 대신 인자 종류로 가른다. `@MessageBody()` 는 DTO 클래스 타입이면 검증한다. 지금 게이트웨이 핸들러의 `@MessageBody()` 는 모두 인라인 객체 타입이라 검증 대상이 아니다. DTO 클래스를 쓰는 `@MessageBody()` 의 검증 실패 wire 는 [미결 사항](#미결-사항) 에 있다.
   - `JwtAuthGuard` 는 게이트웨이의 `@Public()` 으로 통과한다. WebSocket 인증은 `handleConnection` 의 JWT 검증이 맡는다([§2.2](CLE-API-WS-CONN.md#22-인증)).
-  - `RolesGuard` 는 `@Public()` 을 보지 않는다. 소켓은 핸드셰이크에서 검증한 사용자 ID 를 소켓 속성 `userId` 에 두고 `request.user` 는 채우지 않는다. 그래서 소켓 요청은 `request.user` 가 없어 `!userId` 분기로 통과한다. 이 분기는 `@Roles()` 가 없는 핸들러만 통과시킨다. 그래서 게이트웨이 핸들러에 `@Roles()` 를 붙이면 모든 요청이 거부된다. 구독 채널 접근 인가는 `handleConnection` 과 구독 채널 인가기(`channelAuthorizers`, [§4.4](CLE-API-WS-MSG.md#44-구독-인가))가 맡는다. 이 동작은 [워크스페이스와 멤버 「멤버십 검증은 가드가 무조건 한다」](../CLE-ACCT/CLE-ACCT-WS.md#멤버십-검증은-가드가-무조건-한다) 의 제외 대상 (a) 가운데 `request.user` 가 없는 미인증 요청의 경우에 준한다. 소켓은 인증된 연결이지만 가드가 보는 자리에 사용자가 없다. 인증 판정은 `handleConnection` 이 맡고 멤버십은 토큰 클레임을 그대로 쓴다([§2.2](CLE-API-WS-CONN.md#22-인증)).
+  - `RolesGuard` 는 `@Public()` 을 보지 않는다. 소켓은 핸드셰이크에서 검증한 사용자 ID 를 소켓 속성 `userId` 에 두고 `request.user` 는 채우지 않는다. 그래서 소켓 요청은 `request.user` 가 없어 `!userId` 분기로 통과한다. 이 분기는 `@Roles()` 가 없는 핸들러만 통과시킨다. 그래서 게이트웨이 핸들러에 `@Roles()` 를 붙이면 모든 요청이 거부된다. 구독 채널 접근 인가는 `handleConnection` 과 구독 채널 인가기(`channelAuthorizers`, [§4.4](CLE-API-WS-MSG.md#44-구독-인가))가 맡는다. 이 동작은 [워크스페이스와 멤버 「멤버십 검증은 가드가 무조건 한다」](../CLE-ACCT/CLE-ACCT-WS.md#멤버십-검증은-가드가-무조건-한다) 의 제외 대상 (a) 가운데 `request.user` 가 없는 미인증 요청의 경우에 준한다. 소켓은 인증된 연결이지만 가드가 보는 자리에 사용자가 없다. 인증 판정은 `handleConnection` 이 맡고 구독의 멤버십은 토큰 클레임을 그대로 쓴다([§2.2](CLE-API-WS-CONN.md#22-인증)). 재개 명령과 마지막 턴 재시도의 역할은 게이트웨이가 명령마다 DB 에서 읽는다([실행 제어 명령과 ack](CLE-API-WS-EVENTS-COMMANDS.md#재개-명령은-명령마다-역할을-다시-읽는다)).
   - 새 전역 enhancer 는 저장소 가드 `global-enhancer-ws-safety.spec.ts` 에 WebSocket 처리 방식을 분류해야 등록할 수 있다. 분류 없이 들어오면 그 가드가 실패한다. 경위는 [「ack 이벤트 wire 와 HTTP 전용 전역 enhancer 를 바로잡은 경위」](#ack-이벤트-wire-와-http-전용-전역-enhancer-를-바로잡은-경위) 에 있다.
 
 raw WebSocket 을 전제했던 초안 항목은 다음 갈래로 처분했다.
@@ -158,7 +158,7 @@ raw WebSocket 을 전제했던 초안 항목은 다음 갈래로 처분했다.
 
 - HTTP 전용 전역 enhancer 는 한 술어로 HTTP 가 아닌 호출을 건너뛴다. 술어는 `isHttpContext`(`common/utils/http-context.ts`) 하나이고 `LoggingInterceptor`·`TransformInterceptor`·`UserThrottlerGuard` 가 이 술어를 쓴다. enhancer 마다 `getType()` 비교를 따로 쓰면 어느 것이 WebSocket 을 거르는지 한눈에 보이지 않는다.
 - 파이프는 NestJS `ExecutionContext` 를 받지 못해 이 술어를 쓰지 못한다. 그래서 `CustomValidationPipe` 는 인자 종류(`ArgumentMetadata.type === 'custom'`)로 가른다. 검증 범위는 §1 에 있다.
-- `JwtAuthGuard` 와 `RolesGuard` 는 고치지 않았다. 두 가드가 소켓 요청을 통과시키는 방식과 `@Roles()` 를 붙이면 모든 요청이 거부되는 이유는 §1 에 있다. 인증 판정은 `handleConnection` 이 맡고 멤버십은 토큰 클레임을 그대로 쓴다.
+- `JwtAuthGuard` 와 `RolesGuard` 는 고치지 않았다. 두 가드가 소켓 요청을 통과시키는 방식과 `@Roles()` 를 붙이면 모든 요청이 거부되는 이유는 §1 에 있다. 인증 판정은 `handleConnection` 이 맡고 멤버십은 토큰 클레임을 그대로 쓴다. 2026-12-24 부터 재개 명령과 마지막 턴 재시도는 명령마다 역할을 다시 읽는다.
 - `JwtAuthGuard` 를 `@Public()` 으로 우회하는 것은 2026-09-02 결정 [「소켓 수명을 토큰 수명에 묶는다」](CLE-API-WS-CONN.md#소켓-수명을-토큰-수명에-묶는다) 와 같은 선이다. 그 결정은 명령마다 다시 검증하는 안을 기각했고 만료 집행은 `armExpiryTimers` 하나다.
 - 그 절의 실측 «게이트웨이에 인증 가드 0건» 은 NestJS 12 상향 전(2026-09-02) 기준이다. 지금은 전역 `JwtAuthGuard` 가 게이트웨이 핸들러에도 붙지만 `@Public()` 으로 통과한다.
 - 저장소 가드 `global-enhancer-ws-safety.spec.ts` 가 이 분류를 고정한다. 전역 enhancer 는 «HTTP 가 아니면 건너뜀»(`skips-non-http`) 이나 «WebSocket 핸들러에서 통과하도록 설계됨»(`ws-safe-by-design`) 중 하나로 분류돼야 한다. 지금은 `JwtAuthGuard`·`RolesGuard` 가 뒤쪽이고 나머지 넷이 앞쪽이다. 분류 없이 새 enhancer 를 등록하면 가드가 실패한다. 분류가 사실인지는 WebSocket 호출 모양으로 enhancer 를 직접 불러 확인한다.

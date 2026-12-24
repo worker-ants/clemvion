@@ -221,6 +221,7 @@ describe.each(REPLIES)("$name — 실패하면 고치던 값과 함께 다시 �
   it.each([
     ["400 VALIDATION_ERROR", () => restError(400, "VALIDATION_ERROR")],
     ["500", () => restError(500)],
+    ["503 EXECUTION_ENQUEUE_FAILED", () => restError(503, "EXECUTION_ENQUEUE_FAILED")],
     ["네트워크 오류", () => new AxiosError("Network Error", "ERR_NETWORK")],
   ])("REST 실패(%s)", async (_name, error) => {
     isConnectedMock.mockReturnValue(false);

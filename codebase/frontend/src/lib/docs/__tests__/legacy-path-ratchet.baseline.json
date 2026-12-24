@@ -171,7 +171,6 @@
     "codebase/backend/src/modules/execution-engine/workflow-errors.spec.ts": 1,
     "codebase/backend/src/modules/execution-engine/workflow-errors.ts": 7,
     "codebase/backend/src/modules/executions/background-runs/background-runs.service.ts": 1,
-    "codebase/backend/src/modules/executions/dto/continue-execution.dto.ts": 1,
     "codebase/backend/src/modules/executions/entities/execution.entity.ts": 1,
     "codebase/backend/src/modules/executions/executions.service.spec.ts": 1,
     "codebase/backend/src/modules/executions/executions.service.ts": 6,
