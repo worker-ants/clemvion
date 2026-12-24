@@ -273,8 +273,10 @@ export interface SentPromptReply {
 }
 
 /**
- * 화면에 떠 있는 카드 · 선택지 · 폼이 어느 입력 대기의 것인지. `pauseForConversation` 이 새로 쓰고 대기가 풀리면
- * 비운다. 스냅샷이 실어 온 대기가 이보다 새것인지 가를 때 쓴다(`apply-execution-snapshot.ts`
+ * 화면에 떠 있는 카드 · 선택지 · 폼이 어느 입력 대기의 것인지. `pauseForConversation` 이 새로 쓴다. 카드나
+ * `render_form` 폼에 응답한 직후에는 비우지 않는다(`resumeFromSopConfirmation` · `resumeFromAiRenderForm` 은 같은
+ * 대화의 다음 대기를 가르려고 남긴다). 대기가 풀릴 때(`CLEAR_INPUT_AFFORDANCE` 를 쓰는 액션)와 폼 · 버튼 대기로
+ * 바뀔 때(`pauseForForm` · `pauseForButtons`) 비운다. 스냅샷이 실어 온 대기가 이보다 새것인지 가를 때 쓴다(`apply-execution-snapshot.ts`
  * `isNewerConversationWait`). `waitingConversationConfig.turnCount` 로 대신하지 않는다. 그 값은 `execution.ai_message`
  * 가 새 대기보다 먼저 올린다(`updateConversationConfig`).
  */

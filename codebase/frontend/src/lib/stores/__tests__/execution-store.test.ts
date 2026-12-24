@@ -835,6 +835,41 @@ describe("useExecutionStore", () => {
     });
   });
 
+  // 스냅샷의 대기가 화면의 대기보다 새것인지 가를 때 쓰는 표시다(`apply-execution-snapshot.ts`).
+  describe("conversationWait — 대화 대기가 끝나면 비운다", () => {
+    const wait = () => useExecutionStore.getState().conversationWait;
+
+    beforeEach(() => {
+      useExecutionStore.getState().startExecution("exec-1");
+      useExecutionStore
+        .getState()
+        .pauseForConversation("ai-node", { turnCount: 2 });
+      expect(wait()).toMatchObject({ turnCount: 2 });
+    });
+
+    it.each([
+      ["pauseForForm", () => useExecutionStore.getState().pauseForForm("node-form", { fields: [] })],
+      ["pauseForButtons", () => useExecutionStore.getState().pauseForButtons("node-btn", { buttons: [] })],
+      ["resumeFromConversation", () => useExecutionStore.getState().resumeFromConversation()],
+      ["completeExecution", () => useExecutionStore.getState().completeExecution()],
+    ])("%s 뒤에는 null 이다", (_name, change) => {
+      change();
+
+      expect(wait()).toBeNull();
+    });
+
+    it.each([
+      ["resumeFromSopConfirmation", () => useExecutionStore.getState().resumeFromSopConfirmation()],
+      ["resumeFromAiRenderForm", () => useExecutionStore.getState().resumeFromAiRenderForm()],
+    ])("%s 는 같은 대화의 다음 대기를 가르려고 남긴다", (_name, reply) => {
+      const before = wait();
+
+      reply();
+
+      expect(wait()).toBe(before);
+    });
+  });
+
   describe("settleFailedPromptReply — 보낸 항목을 뺄 때 고른 대화 항목", () => {
     const item = (content: string): ConversationItem => ({
       type: "user",

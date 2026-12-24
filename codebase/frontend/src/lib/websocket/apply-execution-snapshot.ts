@@ -239,6 +239,7 @@ export function applyExecutionSnapshot(
       currentWaiting === waitingNode?.nodeId &&
       !isNewerConversationWait(waitingNode)
     ) {
+      // 같은 노드의 새 입력 대기가 아닐 때만 여기로 온다. 새 대기면 아래에서 첫 진입처럼 띄운다.
       // form/buttons 의 waitingConfig 는 store 가 그대로 보존되므로 재설정
       // 불필요. 다만 AI 대화의 `conversationMessages` 는 별도 슬롯이라,
       // 페이지 재진입·재구독 후 store 가 비어있는 경우 backend 영속
@@ -381,7 +382,8 @@ function followLastTurnRetry(
 /**
  * 노드 실행의 `startedAt`(ISO 8601)을 밀리초로 바꾼다. 없거나 파싱하지 못하면(`NaN`) 가장
  * 이른 값(`-Infinity`)으로 둔다. 시각을 알 수 없는 행은 "재시도한 행보다 늦게 시작한 행"이
- * 될 수 없고, 이전의 빈 문자열 비교와 같은 결과다.
+ * 될 수 없고, 이전의 빈 문자열 비교와 같은 결과다. 새 입력 대기 판정(`isNewerConversationWait`)도
+ * 이 값으로 다른 노드 실행 행의 앞뒤를 가른다. 그쪽은 견줄 기준이 되는 화면의 시각을 모르면 비교하지 않는다.
  */
 function startedAtMs(startedAt: string | null | undefined): number {
   const ms = startedAt ? Date.parse(startedAt) : NaN;
@@ -525,7 +527,11 @@ function isNewerConversationWait(waitingNode: NodeExecutionData): boolean {
   if (!shown || !waitingNode.outputData) return false;
   if (isAiResumedWaitingEnvelope(waitingNode.outputData)) return false;
   if (shown.nodeExecutionId && shown.nodeExecutionId !== waitingNode.id) {
-    return startedAtMs(waitingNode.startedAt) > startedAtMs(shown.startedAt);
+    const shownStartedAt = startedAtMs(shown.startedAt);
+    return (
+      Number.isFinite(shownStartedAt) &&
+      startedAtMs(waitingNode.startedAt) > shownStartedAt
+    );
   }
   const turnCount = readPersistedConvConfig(
     waitingNode.outputData as Record<string, unknown>,

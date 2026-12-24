@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import ts from "typescript";
 
 /**
  * Hydration coverage guard.
  *
- * spec/conventions/data-hydration-surfaces.md §1 매트릭스 — backend handler
- * 가 영속하는 `output.result.*` field 가 frontend 의 모든 hydration 함수에서
- * picking-up 되는지 grep 검증. PR #271 의 이슈 #1 (실행 내역 페이지에서
- * presentations 안 보임) 와 같은 회귀를 build 단계에서 차단.
+ * CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」 — backend handler 가 저장하는 노드 출력 필드
+ * (`output.result.*` 와 대기 출력의 `output.interaction` · 최상위 `conversationConfig`)를 frontend 의
+ * hydration 함수가 읽는지 소스에서 확인한다. 실행 내역 화면에서 presentations 가 보이지 않던
+ * 회귀(PR #271)와 같은 누락을 막는다. 주석은 걷어내고 대조하므로 주석에만 남은 필드명은 통과하지 않는다.
+ * 읽은 값을 어떻게 쓰는지는 각 함수의 동작 테스트가 본다.
  *
  * 매트릭스 항목 1줄당 한 entry. 추가/삭제는 spec 매트릭스 + 본 테이블 동시
  * 갱신.
@@ -17,6 +19,15 @@ import { resolve } from "node:path";
 const REPO_ROOT = resolve(__dirname, "../../../../../../");
 const F = (rel: string) => readFileSync(resolve(REPO_ROOT, rel), "utf-8");
 
+/** 주석을 뺀 소스. 파서를 거치므로 문자열 안의 `//` 와 정규식 리터럴은 그대로 남는다. */
+function stripComments(fileName: string, source: string): string {
+  return ts
+    .createPrinter({ removeComments: true })
+    .printFile(
+      ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true),
+    );
+}
+
 interface CoverageRow {
   /** Field name as it appears in the persisted node output (`output.result.*` unless noted) */
   field: string;
@@ -24,7 +35,7 @@ interface CoverageRow {
   sites: string[];
 }
 
-// SoT: spec/conventions/data-hydration-surfaces.md §1.1.
+// 정본: NERV CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」.
 const COVERAGE_MATRIX: CoverageRow[] = [
   {
     field: "messages",
@@ -45,7 +56,8 @@ const COVERAGE_MATRIX: CoverageRow[] = [
   {
     field: "turnCount",
     sites: [
-      "codebase/frontend/src/lib/conversation/conversation-utils.ts",
+      // `conversation-utils.ts` 는 저장 턴 수를 읽지 않는다. 메시지를 세어 `turnIndex` 를 매긴다.
+      "codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts",
       // ResultTimeline reads turn count for "Turn N/M" badge.
       "codebase/frontend/src/components/editor/run-results/result-timeline.tsx",
     ],
@@ -67,14 +79,14 @@ const COVERAGE_MATRIX: CoverageRow[] = [
     // `output.error` is surfaced by parseHistoryMessages (conversation-utils.ts)
     // which synthesises a `system_error` ConversationItem for the history view.
     // Live view is covered by use-execution-events.ts (node.failed / node.completed).
-    // SoT: spec/conventions/data-hydration-surfaces.md §1 +
-    //      spec/conventions/conversation-thread.md §9.10 CT-S9.
+    // 정본: CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」 +
+    //       spec/conventions/conversation-thread.md §9.10 CT-S9.
     field: "error",
     sites: [
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
     ],
   },
-  // 아래 셋은 `output.result.*` 밖의 대기 출력 필드다(CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」).
+  // 아래 셋은 `output.result.*` 밖의 대기 출력 필드다.
   {
     // `render_form` 대기의 `output.interaction`(`ai_form_render`).
     field: "interaction",
@@ -91,11 +103,27 @@ const COVERAGE_MATRIX: CoverageRow[] = [
   },
 ];
 
-describe("output.result.* hydration coverage", () => {
+describe("노드 출력 필드 hydration coverage", () => {
+  it("대조하기 전에 주석만 걷어낸다", () => {
+    const stripped = stripComments(
+      "sample.ts",
+      [
+        "// output.interaction",
+        "/** `pendingChoices` */",
+        'const url = "https://example.com"; // .turnCount',
+        "const re = /\\/\\*.maxTurns/;",
+      ].join("\n"),
+    );
+
+    expect(stripped).not.toMatch(/interaction|pendingChoices|turnCount/);
+    expect(stripped).toContain("https://example.com");
+    expect(stripped).toContain("maxTurns");
+  });
+
   for (const row of COVERAGE_MATRIX) {
     for (const site of row.sites) {
       it(`'${row.field}' is referenced in ${site}`, () => {
-        const src = F(site);
+        const src = stripComments(site, F(site));
         // Match the field as either a property key (e.g. `result.messages`,
         // `result["messages"]`) or a destructured / typed identifier.
         const patterns = [
@@ -106,7 +134,7 @@ describe("output.result.* hydration coverage", () => {
         expect(
           hit,
           `Field '${row.field}' missing from ${site}. ` +
-            `SoT: spec/conventions/data-hydration-surfaces.md §1.1`,
+            `정본: CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」`,
         ).toBe(true);
       });
     }

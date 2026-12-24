@@ -2286,6 +2286,23 @@ describe("applyExecutionSnapshot — render_form 폼 대기 hydration", () => {
     );
   });
 
+  it("폼 요청이 아닌 유형이면 data 에 폼 정보가 있어도 폼을 띄우지 않는다", () => {
+    applyExecutionSnapshot(
+      formWaitingExec({
+        output: {
+          result: { messages: [], turnCount: 1 },
+          interaction: { type: "form_submitted", data: FORM_CALL },
+        },
+      }),
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.waitingInteractionType).toBe("ai_conversation");
+    expect(state.waitingConversationConfig).not.toHaveProperty(
+      "pendingFormToolCall",
+    );
+  });
+
   it.each([
     ["data 없음", undefined],
     ["toolCallId 없음", { formConfig: {} }],
@@ -2518,6 +2535,86 @@ describe("applyExecutionSnapshot — 같은 노드의 다음 입력 대기", () 
         expect(state().isWaitingAiResponse).toBe(true);
       }
     });
+
+    it("놓친 대기 뒤의 턴을 처리하는 중이면 저장 턴 수가 더 커도 이미 답한 카드를 띄우지 않는다", () => {
+      replyToCard();
+
+      for (const status of ["running", "waiting_for_input"] as const) {
+        applyExecutionSnapshot(
+          snapshot(
+            { turnCount: 2, cards: [card("act-2")], phase: "resumed" },
+            status,
+          ),
+          undefined,
+          options,
+        );
+        expect(config().pendingConfirmations).toBeNull();
+        expect(state().isWaitingAiResponse).toBe(true);
+      }
+    });
+
+    it("더 늦게 시작한 다른 노드 실행도 턴을 처리하는 중이면 카드를 띄우지 않는다", () => {
+      replyToCard();
+
+      for (const status of ["running", "waiting_for_input"] as const) {
+        applyExecutionSnapshot(
+          snapshot(
+            {
+              turnCount: 1,
+              cards: [card("act-9")],
+              rowId: "ne-2",
+              startedAt: "2026-04-01T00:01:00Z",
+              phase: "resumed",
+            },
+            status,
+          ),
+          undefined,
+          options,
+        );
+        expect(config().pendingConfirmations).toBeNull();
+        expect(state().isWaitingAiResponse).toBe(true);
+      }
+    });
+
+    it("시작 시각이 같은 다른 노드 실행은 새 대기로 보지 않는다", () => {
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 2, cards: [card("act-9")], rowId: "ne-2" }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-1")]);
+    });
+
+    it.each([
+      ["화면의 대기", "", "2026-04-01T00:01:00Z"],
+      ["응답의 행", "2026-04-01T00:00:00Z", ""],
+    ])(
+      "%s의 시작 시각을 모르면 다른 노드 실행을 새 대기로 보지 않는다",
+      (_side, shownStartedAt, incomingStartedAt) => {
+        state().reset();
+        applyExecutionSnapshot(
+          snapshot({
+            turnCount: 1,
+            cards: [card("act-1")],
+            startedAt: shownStartedAt,
+          }),
+        );
+
+        applyExecutionSnapshot(
+          snapshot({
+            turnCount: 2,
+            cards: [card("act-9")],
+            rowId: "ne-2",
+            startedAt: incomingStartedAt,
+          }),
+          undefined,
+          options,
+        );
+
+        expect(config().pendingConfirmations).toEqual([card("act-1")]);
+      },
+    );
 
     it("이미 받은 대기보다 앞선 턴의 늦은 응답은 무시한다", () => {
       state().pauseForConversation(NODE_ID, {
