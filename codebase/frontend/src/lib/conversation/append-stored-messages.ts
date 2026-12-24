@@ -105,15 +105,20 @@ function matchScreenOnlyItems(
     if (found !== -1) matches.set(i, found);
   });
 
+  /** `index` 뒤에서 처음 나오는 짝지은 사용자 메시지의 `fresh` 자리. 없으면 `fresh` 의 끝이다. */
+  const nextMatchedUser = (index: number): number => {
+    for (let j = index + 1; j < screenOnly.length; j++) {
+      const match = matches.get(j);
+      if (screenOnly[j].type === "user" && match !== undefined) return match;
+    }
+    return fresh.length;
+  };
+
   let from = 0;
   screenOnly.forEach((item, i) => {
     if (item.type !== "user") return;
     if (item.viaCard) {
-      const nextMatched = screenOnly.findIndex(
-        (later, j) => j > i && later.type === "user" && matches.has(j),
-      );
-      const to = matches.get(nextMatched) ?? fresh.length;
-      const found = findUser(from, to, () => true);
+      const found = findUser(from, nextMatchedUser(i), () => true);
       if (found !== -1) matches.set(i, found);
     }
     const match = matches.get(i);
@@ -232,6 +237,47 @@ function attachMissingPresentations(
   );
 }
 
+const isInjectedMessage = (message: RawMessage) => message.source === "injected";
+
+/** 저장된 메시지 가운데 새로 붙일 것의 자리. 무엇을 붙이는지는 {@link appendStoredMessages} 에 적었다. */
+function freshIndexes(
+  prev: readonly ConversationItem[],
+  coverage: Partial<Pick<ConversationCoverage, "messages">>,
+  stored: readonly RawMessage[],
+): number[] {
+  const all = stored.map((_, i) => i);
+  if (prev.length === 0) return all;
+  if (coverage.messages) {
+    return all.slice(firstUnappliedIndex(coverage.messages, stored));
+  }
+  return all.filter((i) => !isInjectedMessage(stored[i]));
+}
+
+/** 확인 대기(`optimisticPending`)와 카드 응답(`viaCard`) 표시를 지운다. 없으면 같은 객체로 둔다. */
+function clearPending(item: ConversationItem): ConversationItem {
+  return item.optimisticPending || item.viaCard
+    ? { ...item, optimisticPending: undefined, viaCard: undefined }
+    : item;
+}
+
+/**
+ * 합친 항목의 확인 대기 표시를 정리한다. 저장된 메시지는 서버가 처리한 것이라 확인을 기다리지 않는다.
+ *
+ * `lastUserAwaitsEcho` 면 마지막 사용자 메시지만 확인 대기로 표시한다. 그 메시지의 `execution.user_message` 가
+ * 뒤늦게 오면 `appendOptimisticUserMessage` 가 같은 항목으로 맞춘다. 카드 응답에는 그 이벤트가 오지 않는다.
+ */
+function settlePending(
+  merged: readonly ConversationItem[],
+  lastUserAwaitsEcho: boolean,
+): ConversationItem[] {
+  const lastUser = lastIndexOf(merged, (item) => item.type === "user");
+  return merged.map((item, i) =>
+    lastUserAwaitsEcho && i === lastUser && !item.viaCard
+      ? { ...item, optimisticPending: true }
+      : clearPending(item),
+  );
+}
+
 /**
  * 화면의 대화를 두고 저장된 노드 출력에서 아직 반영하지 않은 메시지만 뒤에 붙인다. 규칙의 정본은
  * CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」이다. 어느 노드 실행 행의 응답인지는 호출자
@@ -256,32 +302,18 @@ export function appendStoredMessages(
 } {
   const { raw, resultNode, messages } = readStoredOutput(outputData);
   const stored = timelineMessages(messages ?? []);
-  const isInjected = (message: RawMessage) => message.source === "injected";
+  // 이 행의 AI 메시지가 아직 없으면 폼을 붙일 자리도 없다. 앞 노드의 메시지에 붙이지 않는다.
   const presentations = stored.some(
-    (message) => message.role === "assistant" && !isInjected(message),
+    (message) => message.role === "assistant" && !isInjectedMessage(message),
   )
     ? ((resultNode?.presentations as PresentationPayload[] | undefined) ?? [])
     : [];
 
-  let isFresh: (index: number) => boolean;
-  if (prev.length === 0) {
-    isFresh = () => true;
-  } else if (coverage.messages) {
-    const start = firstUnappliedIndex(coverage.messages, stored);
-    isFresh = (index) => index >= start;
-  } else {
-    isFresh = (index) => !isInjected(stored[index]);
-  }
-  // 앞의 항목은 `stored` 와 하나씩 맞는다. 저장된 오류가 있으면 끝에 `system_error` 하나가 더 있다.
-  // `presentations` 는 화면에 없는 것만 붙여야 해서 여기서는 떼어 둔다.
-  const parsed = parseHistoryMessages(outputData).map((item) =>
-    item.presentations ? { ...item, presentations: undefined } : item,
-  );
-  const fresh = parsed.slice(0, stored.length).filter((_, i) => isFresh(i));
-
   const applied = prev.slice(0, coverage.itemCount);
   const screenOnly = prev.slice(coverage.itemCount);
-  if (fresh.length === 0) {
+  const freshAt = freshIndexes(prev, coverage, stored);
+  // 폴링은 같은 대화를 거듭 받는다. 붙일 메시지가 없으면 저장된 출력을 항목으로 바꾸지 않는다.
+  if (freshAt.length === 0) {
     const attached = attachMissingPresentations(applied, presentations);
     return {
       items: attached === applied ? prev : [...attached, ...screenOnly],
@@ -291,31 +323,26 @@ export function appendStoredMessages(
     };
   }
 
+  // 앞의 항목은 `stored` 와 하나씩 맞는다. 저장된 오류가 있으면 끝에 `system_error` 하나가 더 있다.
+  // `presentations` 는 화면에 없는 것만 붙여야 해서 여기서는 떼어 둔다.
+  const parsed = parseHistoryMessages(outputData).map((item) =>
+    item.presentations ? { ...item, presentations: undefined } : item,
+  );
+  const fresh = freshAt.map((i) => parsed[i]);
   const { merged, pending } = mergeScreenOnlyItems(screenOnly, [
     ...fresh,
     ...parsed.slice(stored.length),
   ]);
-  // 재개 스냅샷의 마지막 사용자 메시지에는 `execution.user_message` 가 뒤늦게 올 수 있다. 확인 대기로 표시해
-  // 두면 `appendOptimisticUserMessage` 가 같은 항목으로 맞춘다. 카드 응답에는 그 이벤트가 오지 않는다. 그 밖의
-  // 메시지는 턴이 끝나 확인을 기다리지 않는다.
-  const lastUser = lastIndexOf(merged, (item) => item.type === "user");
-  const awaitsEcho =
-    raw?.status === "resumed" &&
-    fresh[fresh.length - 1].type === "user" &&
-    !merged[lastUser].viaCard;
-  const settle = (item: ConversationItem): ConversationItem =>
-    item.optimisticPending || item.viaCard
-      ? { ...item, optimisticPending: undefined, viaCard: undefined }
-      : item;
-  const settled = merged.map((item, i) =>
-    awaitsEcho && i === lastUser
-      ? { ...item, optimisticPending: true }
-      : settle(item),
-  );
 
-  const kept = applied.map(settle);
+  // 재개 스냅샷은 턴을 처리하는 중의 출력이다. 마지막 메시지가 사용자 것이면 그 확인이 아직 오지 않았을 수 있다.
+  const lastUserAwaitsEcho =
+    raw?.status === "resumed" && fresh[fresh.length - 1].type === "user";
+  const kept = applied.map(clearPending);
   const reflected = attachMissingPresentations(
-    [...kept, ...continueTurnIndexes(kept, settled)],
+    [
+      ...kept,
+      ...continueTurnIndexes(kept, settlePending(merged, lastUserAwaitsEcho)),
+    ],
     presentations,
   );
   return {
