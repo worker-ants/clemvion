@@ -95,6 +95,7 @@ Workflow 반환값 (ai-review.js 가 항상 경로+전문을 함께 반환):
 2. 기록 후 `summary_markdown`(또는 상단 30줄)으로 전체 위험도 확인. 이어서 §4 NERV 제출. Critical/Warning > 0 이면 제출 뒤 §6 자동 후속 흐름 진입. 아니면 제출 · 처분 뒤 종료 + 1-2문장 보고.
 3. `forced_missing[]` 가 있으면 **그 reviewer 를 실행하기 전에 종료하지 않는다** — router 도 override 못 하는 화이트리스트다.
 4. `unfinished[]` 가 있으면(rate_limit/network. 실패 사유만 오고 보고서는 확보하지 못함) 해당 reviewer 만 재실행 — loop 결합은 §7.
+5. `needs_file_check[]` 가 있으면 제출하기 전에 그 reviewer 의 `output_file` 을 확인하고 없으면 그 reviewer 만 재실행.
 
 > **재시도 정책 차이**: Workflow 경로는 옛 cross-turn ScheduleWakeup quota 자동 재시도를 갖지 않는다. `unfinished` reviewer 는 main 이 재실행하거나 `/loop` (fallback 경로)로 처리. 한도 상황의 무한 재시도가 꼭 필요하면 아래 fallback 경로 사용.
 
