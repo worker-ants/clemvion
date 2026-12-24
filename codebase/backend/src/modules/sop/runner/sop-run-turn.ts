@@ -350,9 +350,9 @@ async function processCase(
 }
 
 /**
- * 값 획득이 읽을 고객 메시지. 이 턴에 요청 건이 받은 메시지다. 선택지에 답하는 턴이면 요청 건을 연 메시지를 뒤에 더한다.
- * 고객은 선택지를 받기 전에 주문번호 같은 값을 이미 말했을 수 있고, 카드로 고르면 이 턴의 글이 없다. 요청 건의 상태를
- * 보므로 선택지 답을 처리하기 전에 부른다.
+ * 값 획득이 읽을 고객 메시지. 이 턴에 요청 건이 받은 메시지다. 대기열에서 올라온 요청 건은 연 메시지만 읽는다. 선택지에
+ * 답하는 턴이면 요청 건을 연 메시지를 뒤에 더한다. 고객은 선택지를 받기 전에 주문번호 같은 값을 이미 말했을 수 있고,
+ * 카드로 고르면 이 턴의 글이 없다. 요청 건의 상태를 보므로 선택지 답을 처리하기 전에 부른다.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」.
  */
 function messagesToRead(
@@ -367,12 +367,10 @@ function messagesToRead(
   };
   if (job.kind === 'origin') return [origin];
   const heard = job.kind === 'message' ? [{ text: job.text }] : [];
-  if (
-    job.kind !== 'choice' &&
-    !(job.kind === 'message' && item.status === 'awaiting_choice')
-  ) {
-    return heard;
-  }
+  const answersChoice =
+    job.kind === 'choice' ||
+    (job.kind === 'message' && item.status === 'awaiting_choice');
+  if (!answersChoice) return heard;
   const shared = rt.state.cases.some(
     (other) => other.id !== item.id && other.origin.turn === turn,
   );

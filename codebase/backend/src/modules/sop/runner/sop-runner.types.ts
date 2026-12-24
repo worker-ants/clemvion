@@ -207,7 +207,8 @@ export interface SopCase {
   dependsOn: string | null;
   /**
    * 요청 건을 연 메시지. `discarded` 는 실행기가 거절했거나 의미 검증에서 떨어져 버린 필요 값의 이름이다. 메시지는
-   * 바뀌지 않아 다시 읽으면 버린 값이 또 나오므로 선택지에 답한 턴에 이 이름의 값은 `origin` 에서 읽지 않는다.
+   * 바뀌지 않아 다시 읽으면 버린 값이 또 나오므로 다음 턴부터 이 이름의 값은 `origin` 에서 추출하거나 분류하지 않는다.
+   * 목록에서 고르기는 막지 않는다.
    */
   origin: { turn: number; text: string; discarded?: string[] };
   procedureId: string | null;

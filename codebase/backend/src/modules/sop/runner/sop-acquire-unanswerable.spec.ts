@@ -322,6 +322,14 @@ it('획득 순서에 ask 가 없으면 목록이 비었어도 이유는 no_ask_s
   });
 });
 
+it('ask 가 없는 값이 앞에 있어도 답할 수 없는 값을 넘김 이유로 남긴다', async () => {
+  const ports = setup({ 상품: picked(RECENT), 품목: picked(RECENT, 'ask') });
+
+  const result = await send(ports, '취소해 주세요');
+
+  expect(result.handoff?.detail).toEqual(UNANSWERABLE.detail);
+});
+
 describe('고객의 답으로 채울 길이 남아 있으면 지금처럼 묻는다', () => {
   it.each(['extract', 'classify'])(
     '획득 순서에 %s 가 있는 값',

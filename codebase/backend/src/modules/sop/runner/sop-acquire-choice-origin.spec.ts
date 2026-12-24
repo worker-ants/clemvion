@@ -533,6 +533,37 @@ describe('버린 값을 첫 메시지에서 다시 만들지 않는다', () => {
     expect(orderNos(ports)).toEqual([]);
   });
 
+  it('목록 고르기는 막지 않는다. 고른 값은 조회가 준 행에서 읽는다', async () => {
+    const ports = setup((input) =>
+      editProcedure(input, 'return', {
+        automation: 'confirm',
+        needs: {
+          주문번호: {
+            type: { kind: 'enum', values: ITEMS.map(({ name }) => name) },
+            acquire: ['classify', ...ITEM_NEED.acquire],
+          },
+        },
+      }),
+    );
+    ports.llm.classifyBy.need = ({ utterance }) => ({
+      primary: utterance.includes('양말') ? '양말' : null,
+      others: [],
+    });
+    ports.llm.judgeBy = () => ({ verdict: 'false', reason: '근거 없음' });
+    const first = await send(ports, '양말이 고장 났어요');
+
+    const second = await send(ports, pick('return'), first.state);
+
+    const [item] = second.state.cases;
+    expect(item.origin.discarded).toEqual(['주문번호']);
+    expect(ports.llm.callsOf('classify', 'need')).toHaveLength(1);
+    expect(listPicked(ports)).toEqual(['양말이 고장 났어요']);
+    expect(item.values['주문번호']).toMatchObject({
+      value: '양말',
+      source: 'api',
+    });
+  });
+
   it('앞 턴에 실행기가 거절한 값도 같다', async () => {
     const { ports, state } = await rejectedThenChoice();
 
