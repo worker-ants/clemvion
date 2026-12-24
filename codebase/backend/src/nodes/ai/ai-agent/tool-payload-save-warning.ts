@@ -198,15 +198,15 @@ function evaluateNodeToolPayload(
   // Prefix`) 재사용, subject 로 노드 라벨 주입. 노드 라벨·수치는 params 로도 분리해
   // frontend 가 GRAPH_WARNING_KO 로 localize (§3-C).
   const message =
-    buildBudgetExceededPrefix(
-      estimate.bytes,
-      estimate.toolCount,
-      hardExceeded ? 'budget' : 'soft budget',
+    buildBudgetExceededPrefix({
+      totalBytes: estimate.bytes,
+      toolCount: estimate.toolCount,
+      budgetLabel: hardExceeded ? 'budget' : 'soft budget',
       budgetBytes,
-      culprit,
-      `AI Agent "${label}" tool definitions`,
-      hardExceeded ? countMax : undefined,
-    ) +
+      culpritProvider: culprit,
+      subject: `AI Agent "${label}" tool definitions`,
+      countMax: hardExceeded ? countMax : undefined,
+    }) +
     `. Reduce exposed tools via mcpServers[].enabledTools allowlist or disable the server.`;
 
   const params: Record<string, string | number> = {

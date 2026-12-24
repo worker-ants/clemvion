@@ -172,8 +172,9 @@ export class ToolDefinitionPayloadExceededError extends Error {
   readonly code = 'TOOL_DEFINITION_PAYLOAD_EXCEEDED';
   readonly details: ToolDefinitionPayloadExceededDetails;
 
-  constructor(details: ToolDefinitionPayloadExceededDetails) {
-    super(buildExceededMessage(details));
+  /** `countMax` 는 판정에 쓴 도구 개수 상한이다. `details` 에는 싣지 않고 메시지에만 쓴다. */
+  constructor(details: ToolDefinitionPayloadExceededDetails, countMax: number) {
+    super(buildExceededMessage(details, countMax));
     this.name = 'ToolDefinitionPayloadExceededError';
     this.details = details;
   }
@@ -185,16 +186,25 @@ export class ToolDefinitionPayloadExceededError extends Error {
  * contributor: "key")." (INFO6, 03 리뷰 — 중복 템플릿 통합). 호출측이 케이스별
  * 안내 suffix 를 붙인다. export 는 저장 시점 경고(`tool-payload-save-warning.ts`)가
  * 동일 템플릿을 공유하기 위함 — `subject` 로 노드 라벨을 주입한다(기본은 런타임 문구).
+ * `countMax` 를 주면 예산 뒤에 "or N tools" 를 붙인다. 주지 않으면 크기 예산만 적는다.
  */
-export function buildBudgetExceededPrefix(
-  totalBytes: number,
-  toolCount: number,
-  budgetLabel: 'budget' | 'soft budget',
-  budgetBytes: number,
-  culpritProvider: string | undefined,
+export function buildBudgetExceededPrefix({
+  totalBytes,
+  toolCount,
+  budgetLabel,
+  budgetBytes,
+  culpritProvider,
   subject = 'AI Agent tool definitions',
-  countMax?: number,
-): string {
+  countMax,
+}: {
+  totalBytes: number;
+  toolCount: number;
+  budgetLabel: 'budget' | 'soft budget';
+  budgetBytes: number;
+  culpritProvider?: string;
+  subject?: string;
+  countMax?: number;
+}): string {
   const culprit = culpritProvider
     ? ` (largest contributor: "${culpritProvider}")`
     : '';
@@ -208,17 +218,19 @@ export function buildBudgetExceededPrefix(
 }
 
 /** 사람이 읽을 수 있는 실패 메시지 — 총 bytes·예산·범인 provider·해결법 포함. */
-function buildExceededMessage(d: ToolDefinitionPayloadExceededDetails): string {
+function buildExceededMessage(
+  d: ToolDefinitionPayloadExceededDetails,
+  countMax: number,
+): string {
   return (
-    buildBudgetExceededPrefix(
-      d.totalBytes,
-      d.toolCount,
-      'budget',
-      d.budgetBytes,
-      d.culpritProvider,
-      undefined,
-      toolCountMax(),
-    ) +
+    buildBudgetExceededPrefix({
+      totalBytes: d.totalBytes,
+      toolCount: d.toolCount,
+      budgetLabel: 'budget',
+      budgetBytes: d.budgetBytes,
+      culpritProvider: d.culpritProvider,
+      countMax,
+    }) +
     `. Reduce exposed tools via mcpServers[].enabledTools allowlist or disable the server.`
   );
 }
@@ -241,25 +253,28 @@ export function enforceToolPayloadBudget(
   const culpritProvider = pickCulpritProvider(estimate.perProvider);
 
   if (estimate.toolCount > countMax || estimate.bytes > hardBytes) {
-    throw new ToolDefinitionPayloadExceededError({
-      retryable: false,
-      totalBytes: estimate.bytes,
-      // budgetBytes 는 항상 hard 예산으로 통일 (count 초과도 동일 — spec §4.2).
-      budgetBytes: hardBytes,
-      toolCount: estimate.toolCount,
-      ...(culpritProvider ? { culpritProvider } : {}),
-    });
+    throw new ToolDefinitionPayloadExceededError(
+      {
+        retryable: false,
+        totalBytes: estimate.bytes,
+        // budgetBytes 는 항상 hard 예산으로 통일 (count 초과도 동일 — spec §4.2).
+        budgetBytes: hardBytes,
+        toolCount: estimate.toolCount,
+        ...(culpritProvider ? { culpritProvider } : {}),
+      },
+      countMax,
+    );
   }
 
   if (estimate.bytes > softBytes) {
     logger?.warn(
-      buildBudgetExceededPrefix(
-        estimate.bytes,
-        estimate.toolCount,
-        'soft budget',
-        softBytes,
+      buildBudgetExceededPrefix({
+        totalBytes: estimate.bytes,
+        toolCount: estimate.toolCount,
+        budgetLabel: 'soft budget',
+        budgetBytes: softBytes,
         culpritProvider,
-      ) +
+      }) +
         `. Consider trimming mcpServers[].enabledTools before it hits the hard cap.`,
     );
   }
