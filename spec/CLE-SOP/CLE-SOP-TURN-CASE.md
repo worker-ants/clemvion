@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "ed79f2bd3679e3cebf310c5922900d013fa33e82bc3596ba1d847661f87d3e1f"
-read_as: "approved_fallback"
-task: "CLE-T-82VDJP"
+content_hash: "616d5dcc882fb4ad10ff5e0ac18b2857e921079f98a710922f5cfb4a9450eca4"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "0443d9ab9af1f09c5c5c27a626a2fe98b13649d40e5af4fcc79bc93400dfc9ba"
-etag: "sha256-eb5a09831667919a6ece7fdac76d2d1552f21f6eb9ff523aa21bd9d5f76a9a4d"
+mirror_sha256: "c17ff2e403d1317e97d548e50a2bbc89fcf461b1444369e436147c2b64884358"
+etag: "sha256-372b1c2fcf5d6016e4b8dcfd9400a6ef5be6e97ecdc70b201463311b8b650978"
 ---
 ## 개요
 
@@ -31,7 +31,7 @@ etag: "sha256-eb5a09831667919a6ece7fdac76d2d1552f21f6eb9ff523aa21bd9d5f76a9a4d"
 | `id` | 세션 안에서 유일한 ID. 형식은 [ID 형식](#id-형식)을 따른다. 체크포인트에 남아 재처리해도 같다 |
 | `concept` | 요청 건을 연 개념 |
 | `dependsOn` | 먼저 진행해야 하는 요청 건 ID |
-| `origin` | 요청 건을 연 메시지의 턴 번호와 원문 |
+| `origin` | 요청 건을 연 메시지의 턴 번호와 원문. 값 획득에서 버린 필요 값의 이름(`discarded`)도 요청 건이 끝날 때까지 남긴다 |
 | `procedureId` | 지금 절차 |
 | `completedProcedureId` | 마지막으로 마친 절차 |
 | `requested` | 고객이 직접 고른 절차 |
@@ -115,12 +115,12 @@ stateDiagram-v2
 - `idle` 은 세지 않는다. 세면 후속 요청을 기다리는 요청 건이 자리를 차지해 대기열의 요청이 시작하지 못한다.
 - `dependsOn` 이 있는 요청 건은 앞 요청 건이 끝나거나 `idle` 이 될 때까지 `pending` 이다.
 - 올리기는 턴 안에서 다음 요청 건을 고르기 직전 한 곳에서만 한다. 만든 순서대로 올리고 기다린 턴 수와 이유(활성 한도 · 앞 요청 건)를 추적에 남긴다.
-- 활성 한도를 1 로 두면 요청 건을 하나씩 처리한다. 코드는 바뀌지 않는다.
+- 활성 한도를 1 로 두면 요청 건을 하나씩 처리한다.
 
 ### 요청 건 범위의 값과 LLM 입력
 
 - 값은 요청 건의 것이다. 값을 찾을 때 그 요청 건의 `values` 를 먼저 보고 다음에 세션 공통 값을 본다. 1단계의 세션 공통 값은 `$principal.userId` 하나다. 두 요청 건이 다른 주문을 다뤄도 값이 섞이지 않는다.
-- 추출은 요청 건마다 필드마다 한다. 한 턴에 한 번 뽑아 나눠 쓰지 않는다.
+- 추출은 요청 건마다 필드마다 한다.
 - 요청 건 안의 LLM 호출에는 그 요청(개념과 절차)을 초점(`focus`)으로 넘긴다. 섞인 발화에서 자기 부분만 보게 하려는 것이다.
 
 | 호출 | 초점 |
@@ -131,7 +131,7 @@ stateDiagram-v2
 
 - 절차 선택에 늘 초점을 넘기면 요청이 하나뿐인 메시지에서 같은 요청의 처리 방법을 다른 요청으로 읽고 버린다. 「노트북이 안 켜져요. A1001 반품할래요」의 반품이 그렇다. 그러면 이미 말한 방법을 다시 묻는다.
 - 목록에서 고르기에 초점을 넘기면 요청에 맞아 보이는 항목을 추측해 고른다.
-- 나중 턴에 올라온 요청 건은 그 턴의 메시지가 아니라 `origin` 메시지를 읽는다.
+- 나중 턴에 올라온 요청 건은 그 턴의 메시지가 아니라 `origin` 메시지를 읽는다. 선택지에 답해 절차에 들어간 턴의 값 획득은 이 턴의 메시지를 먼저 읽고 `origin` 도 읽는다([값 획득](CLE-SOP-TURN-VALID.md#값-획득-4단계)).
 
 ## 후보 절차 검색 (2단계)
 
@@ -210,7 +210,7 @@ stateDiagram-v2
 - 조건이 참이거나 미확정이면 묻는다. action 직전의 판정은 그대로 한 번 더 한다.
 - 되묻기 한도에 닿았거나 되물을 값이 하나도 없어 `validation_failed` 로 넘길 때도 조건을 먼저 판정한다. 조건이 거짓이면 사유는 `unavailable` 이다.
 - action 이 없는 절차에도 적용한다.
-- 한 번 판정한 결과로 거절한다. 거절하면서 조건을 다시 판정하지 않는다.
+- 거절하면서 조건을 다시 판정하지 않는다.
 - 거절할 때만 추적에 `validation` 이벤트(`layer` 는 `rule`, `ok` 는 false)를 남긴다. 참이거나 미확정이라 묻는 턴에는 남기지 않는다.
 
 ### 선택지와 답
@@ -382,9 +382,7 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 
 결정일: 2026-12-12
 
-요청 건의 `asking` 은 되묻는 값 목록과 값마다 보여 준 목록을 담는다.
-
-- 모자란 값을 한 턴에 함께 묻는다([값 출처와 검증 「모자란 값은 한 턴에 함께 묻는다」](CLE-SOP-TURN-VALID.md#모자란-값은-한-턴에-함께-묻는다)). 목록 카드도 값마다 붙는다.
+- 모자란 값을 한 턴에 함께 묻는다([값 출처와 검증](CLE-SOP-TURN-VALID.md#모자란-값은-한-턴에-함께-묻는다)). 목록 카드도 값마다 붙는다.
 - 기각: 상태 형식 버전(`sopStateVersion`)을 올리는 안. 입력을 기다리던 대화가 재개 정리로 끝난다([체크포인트](CLE-SOP-TURN-RESIL.md#체크포인트)). 옛 모양은 읽을 때 바꾼다.
 
 ### 선택지에서 뺀 후보를 말로 고르면 조건을 다시 판정한다

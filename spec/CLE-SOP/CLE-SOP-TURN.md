@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "548d941e8908fafb1bcdc288e7af0ba0b2848412cbbded6581b99d6faf3ad26a"
+content_hash: "343b0de6994cb60ff634cd8dd378b617b88582209fe884f7ac52365e7dd0e057"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "dd1c63747b4421cc62130cf199bc82a1f0657498913786c46fec8987bb17e323"
-etag: "sha256-c7562c65541dd0bbe41d6845317ca45a37d75f6cb1ccb42fcc6ea43b29afbf2f"
+mirror_sha256: "cb3b78865a664c6a7478c010ccc8429650bdaec8367885ebe64acde677145fca"
+etag: "sha256-7cfadfd26ba2efe78e7895b60722919dd871118cb50a56da19f2659c2ad61ae0"
 ---
 ## 개요
 
@@ -128,7 +128,7 @@ flowchart TD
 
 - REQ-SOPTURN-009 WHEN 한 메시지에 요청이 여럿 있으면 THE SYSTEM SHALL 요청마다 요청 건을 열고 앞 요청에 기대는 요청 건은 앞 건이 끝나거나 후속 대기에 들어갈 때까지 대기열에 둔다
 - REQ-SOPTURN-010 WHEN 할 일이 있는 요청 건이 활성 한도(기본 3)만큼 있을 때 새 요청 건이 생기면 THE SYSTEM SHALL 새 건을 대기열에 두고 자리가 나면 만든 순서대로 올린다
-- REQ-SOPTURN-011 WHEN 대기열에서 올린 요청 건의 값을 추출하면 THE SYSTEM SHALL 그 턴의 메시지가 아니라 그 요청 건을 연 메시지에서 추출한다
+- REQ-SOPTURN-011 WHEN 대기열에서 요청 건을 올린 턴에 그 요청 건의 값을 추출하면 THE SYSTEM SHALL 그 턴의 메시지가 아니라 그 요청 건을 연 메시지에서 추출한다
 - REQ-SOPTURN-012 WHEN 후보 절차를 조건으로 거르면 THE SYSTEM SHALL 값이 없어 판정할 수 없는 조건으로는 후보를 빼지 않는다
 - REQ-SOPTURN-013 WHEN 같은 요청을 처리할 방법이 여럿 남았는데 고객이 방법을 말하지 않았으면 THE SYSTEM SHALL 자동으로 고르지 않고 실행할 수 있는 방법만 선택지로 묻는다
 - REQ-SOPTURN-014 WHEN 고객이 조건이 맞지 않는 절차를 고르거나 절차에 들어간 뒤 되묻기나 action 직전에 판정한 조건이 맞지 않으면 THE SYSTEM SHALL 남은 값을 묻지 않고 절차집에 적힌 설명과 판정에 쓴 값으로 알리고 설명이 없으면 이유를 지어내지 않으며 대안이 없으면 `unavailable` 로 처리를 넘긴다. 들어간 절차가 고객이 직접 고른 것이 아니고 대안이 하나뿐이면 거절을 알리거나 묻지 않고 그 대안으로 이동한다
@@ -150,10 +150,10 @@ flowchart TD
 - REQ-SOPTURN-024 WHEN 엄격한 참조값을 채우면 THE SYSTEM SHALL `user` · `api` · `previous-output` 출처의 값만 받는다
 - REQ-SOPTURN-025 WHEN 값을 검증하면 THE SYSTEM SHALL 스키마 · 규칙 · 의미 순서로 검사하고 의미 검증은 확인 이상 수준에서 `user-classified` · `llm-composed` 값만 확인 카드를 만들기 직전에 값마다 한 번 한다
 - REQ-SOPTURN-026 WHEN 분류 · 추출한 값이 의미 검증에서 떨어지면 THE SYSTEM SHALL 그 값을 버리고 획득 순서의 다음 단계로 넘어가며 작성한 글은 한 번 다시 쓴 뒤에도 떨어지면 확인 카드에 「확인 필요」로 표시한다
-- REQ-SOPTURN-027 WHEN 값을 되물으면 THE SYSTEM SHALL 그 요청 건에서 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값을 한 턴에 함께 묻고 한 턴에 같은 값을 두 번 묻지 않으며 한 절차에서 같은 값을 되묻기 한도(기본 2)만큼 물어도 받지 못하면 `validation_failed` 로 처리를 넘기되 묻거나 넘기기 직전에 판정한 절차 조건이 거짓이면 REQ-SOPTURN-014 를 따른다
+- REQ-SOPTURN-027 WHEN 값을 되물으면 THE SYSTEM SHALL 그 요청 건에서 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값을([답할 수 없는 값](CLE-SOP-TURN-VALID.md#답할-수-없는-값)은 뺀다) 한 턴에 함께 묻고 한 턴에 같은 값을 두 번 묻지 않으며 한 절차에서 같은 값을 되묻기 한도(기본 2)만큼 물어도 받지 못하면 `validation_failed` 로 처리를 넘기되 묻거나 넘기기 직전에 판정한 절차 조건이 거짓이면 REQ-SOPTURN-014 를 따른다
 - REQ-SOPTURN-028 WHEN principal 을 정하면 THE SYSTEM SHALL [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 `verified=true` 로 준 `userId` 만 쓰고 발화나 LLM 출력에서 principal 을 받지 않는다
 - REQ-SOPTURN-029 WHEN 세션에 principal 이 없으면 THE SYSTEM SHALL 공개 도구만 쓰고 공개가 아닌 도구를 쓰는 절차는 조건이 맞지 않는 절차로 다룬다
-- REQ-SOPTURN-030 WHEN LLM 에 데이터를 넘기면 THE SYSTEM SHALL 요청 건마다 그 요청 건의 값과 그 턴의 도구 결과만 넘기고 시스템 식별자 · 내부용 출력 필드 · 실행기 결과의 `owner` · `calls` 는 뺀다
+- REQ-SOPTURN-030 WHEN LLM 에 데이터를 넘기면 THE SYSTEM SHALL 요청 건마다 그 요청 건의 값과 그 턴의 도구 결과만 넘기고 시스템 식별자([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)가 범위를 정한다) · 내부용 출력 필드 · 실행기 결과의 `owner` · `calls` 는 뺀다
 
 ### 확인 · 실행 · 처리 넘김
 

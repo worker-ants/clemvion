@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "40d0be53abe01a13aba1a246f265ac08b8f357fa6c4b09772d58cb9bd325fe33"
+content_hash: "7a9ab41286b6d28b3dfbb914367814c6d94e30ea6c3d3eeb3654527e4f63c06e"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "8bdac45a4d0c233e8cc232a385626139ef35c7269a7b18cdf3cfa1aa0ed7b977"
-etag: "sha256-c9647a9fabaa6796f790818901d6eccbbf7606f4cea5d87d0cf74d738a8faefe"
+mirror_sha256: "4decbfc95a8f079d3c11102c480a3296a8fa4ddad5073a26991630ac9ee1ba0e"
+etag: "sha256-4936af3b94ae51d5afb0ca3c5d2f15d4bcdb2789b123f5c2e55e5bfe28febc87"
 ---
 ## 개요
 
@@ -379,5 +379,5 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - [모델](#모델)의 원칙은 그대로다. 큰 모델이 통과해서 늘린 것이 아니고 잰 모델이 틀린 기준을 적은 것이다.
 - 작은 모델(Gemma 4)에서는 아직 재지 않았다. Gemma 4 측정(NERV Task `CLE-T-AS818R`)에서 분류 정확도가 떨어졌으면 더한 문장을 줄이거나 되돌린다.
 - 응답 작성 지시문(`sop.compose.reply@4`)에는 확인 카드를 기다리는 요청 건을 쓰는 규칙을 더했다. 안내 문서의 「상점이 확인한 뒤 처리한다」를 지금 상태로 읽고 상점의 확인을 기다린다고 답한 일이 있었다.
-- 기각: 지시문은 두고 나뉜 요청 건을 지우는 안전망([한 메시지의 여러 요청](CLE-SOP-TURN-CASE.md#한-메시지의-여러-요청-1단계))에만 맡기는 안. 지우기 전의 응답에는 요청이 둘로 나간다. 고객이 처리 방법을 선택지 카드로 고르면 지워지지 않는다.
+- 기각: 지시문은 두고 나뉜 요청 건을 지우는 안전망([한 메시지의 여러 요청](CLE-SOP-TURN-CASE.md#한-메시지의-여러-요청-1단계))에만 맡기는 안. 지우기 전의 응답에는 요청이 둘로 나간다. 고객이 선택지에 답해 처리 방법을 고르면 지워지지 않는다.
 - 기각: 틀린 사례를 지시문에 예시로 넣는 안. 시나리오의 답을 적는 셈이라 측정 결과를 믿을 수 없게 된다.

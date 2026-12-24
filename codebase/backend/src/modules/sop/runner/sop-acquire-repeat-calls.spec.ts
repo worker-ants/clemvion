@@ -344,7 +344,10 @@ async function followupRuntime(
     rt,
     item,
     acquire: (utterance) =>
-      acquireNeeds(rt, item, needs, { utterance, allowAsk: true }),
+      acquireNeeds(rt, item, needs, {
+        messages: utterance === null ? [] : [{ text: utterance }],
+        allowAsk: true,
+      }),
   };
 }
 

@@ -552,7 +552,7 @@ describe('runTurn — 함께 묻기', () => {
     );
     const item = rt.state.cases[0];
     const needs = rt.procedure(item.procedureId)!.needs;
-    const options = { utterance: '글쎄요', allowAsk: true };
+    const options = { messages: [{ text: '글쎄요' }], allowAsk: true };
 
     expect((await acquireNeeds(rt, item, needs, options)).kind).toBe('asking');
     expect(item.counters.reasks).toEqual({ 주문번호: 2, 주소: 2 });
@@ -589,7 +589,7 @@ describe('runTurn — 함께 묻기', () => {
 
     const needs = rt.procedure('status')!.needs;
     const result = await acquireNeeds(rt, item, needs, {
-      utterance: '글쎄요',
+      messages: [{ text: '글쎄요' }],
       allowAsk: true,
     });
     expect(result.kind).toBe('asking');
@@ -1087,7 +1087,7 @@ describe('runTurn — 되묻기 직전에 조건을 판정한다', () => {
     const { rt, item, needs, condition } = await enterCancel(env);
 
     const result = await acquireNeeds(rt, item, needs, {
-      utterance: 'A100 이에요',
+      messages: [{ text: 'A100 이에요' }],
       allowAsk: true,
       condition,
     });
@@ -1101,7 +1101,7 @@ describe('runTurn — 되묻기 직전에 조건을 판정한다', () => {
     const { rt, item, needs, condition } = await enterCancel(env);
 
     const result = await acquireNeeds(rt, item, needs, {
-      utterance: 'A100 이에요',
+      messages: [{ text: 'A100 이에요' }],
       allowAsk: false,
       condition,
     });
@@ -1115,7 +1115,7 @@ describe('runTurn — 되묻기 직전에 조건을 판정한다', () => {
     const { rt, item, needs } = await enterCancel(env);
 
     const result = await acquireNeeds(rt, item, needs, {
-      utterance: 'A100 이에요',
+      messages: [{ text: 'A100 이에요' }],
       allowAsk: true,
     });
     expect(result).toEqual({ kind: 'asking', needs: [{ need: '사유' }] });
@@ -1129,7 +1129,7 @@ describe('runTurn — 되묻기 직전에 조건을 판정한다', () => {
     item.asking = { needs: [{ need: '사유' }] };
 
     const result = await acquireNeeds(rt, item, needs, {
-      utterance: 'A100 이에요',
+      messages: [{ text: 'A100 이에요' }],
       allowAsk: true,
       condition,
     });

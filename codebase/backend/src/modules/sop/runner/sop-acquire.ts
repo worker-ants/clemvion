@@ -1,6 +1,7 @@
 /**
  * 4단계 값 획득. 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마를 검증한다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「근거 확인」 「되묻기 한도」 「참조값 확인」,
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「답할 수 없는 값」 「근거 확인」 「되묻기 한도」
+ * 「참조값 확인」,
  * `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -21,6 +22,7 @@ import {
   type SopRuntimeToolResult,
   type SopTurnRuntime,
 } from './sop-turn-runtime';
+import type { SopToolFailure } from './sop-runner.ports';
 import type {
   SopAskingNeed,
   SopCase,
@@ -51,9 +53,24 @@ export type SopAcquireResult =
   /** 물을 값이 남았지만 조건이 거짓이라 묻지 않았다. `referenced` 는 조건이 참조한 값이다. */
   | { kind: 'condition_false'; referenced: Record<string, unknown> };
 
+/** 값 획득이 읽는 고객 메시지 하나 */
+export interface SopAcquireMessage {
+  text: string;
+  /** 지난 턴에 요청 건을 연 메시지다. 없으면 이 턴의 메시지다. */
+  from?: 'origin';
+  /**
+   * 이 메시지로는 목록에서 고르지 않는다. 메시지 하나가 여러 요청 건을 열었으면 목록 고르기가 다른 요청의 항목을 고를 수
+   * 있다(초점을 넘기지 않는다).
+   */
+  skipListPick?: boolean;
+}
+
 export interface SopAcquireOptions {
-  /** 추출 · 분류 · 목록 고르기가 읽는 고객 메시지. 없으면 그 단계는 값을 내지 못한다. */
-  utterance: string | null;
+  /**
+   * 추출 · 분류 · 목록 고르기가 읽는 고객 메시지. 단계마다 앞의 것부터 읽고 값을 얻으면 멈춘다. 비면 그 단계는 값을 내지
+   * 못한다.
+   */
+  messages: readonly SopAcquireMessage[];
   /** 이 이름만 채운다(묻기 전에 조건 풀기). 없으면 절차의 모든 필요 값이다. */
   only?: readonly string[];
   /** 값을 받지 못하면 되묻는가 */
@@ -77,11 +94,23 @@ interface AcquireRun extends SopAcquireOptions {
   }[];
   picks: {
     contractId: string | undefined;
+    message: SopAcquireMessage;
     rows: unknown[];
     index: number | null;
   }[];
   /** 부른 추출과 분류. {@link markLearned} 이 남긴다. */
   learned: Set<string>;
+  /** 부른 목록 조회 단계마다 마지막 결과. {@link isUnanswerable} 이 읽는다. */
+  listed: Map<ReadStep, ListOutcome>;
+}
+
+/**
+ * 목록 조회 단계의 결과. 고를 행이 있었는가와, 실행기가 `not_found` · `invalid_input` 으로 거절했으면 그 분류와 코드다.
+ * 넘김 결과에는 실패의 `errorClass` 와 `code` 만 싣는다. 나머지 필드로는 없는 대상과 남의 대상이 갈릴 수 있다.
+ */
+interface ListOutcome {
+  hasRows: boolean;
+  failure?: Pick<SopToolFailure, 'errorClass' | 'code'>;
 }
 
 /** 단계 하나가 낸 것. 값이거나, 조회가 가져온 목록(되묻기에 목록 카드로 붙인다)이다. */
@@ -112,8 +141,8 @@ export function isNeedFilled(
 /**
  * 필요 값을 채운다. 단계는 왼쪽부터 시도해 처음 값을 낸 단계를 쓰고, 새로 채워지는 값이 없을 때까지 반복한다.
  * 그 뒤에도 못 채운 필수 값이 있으면 그 가운데 획득 순서에 `ask` 가 있는 값을 모두 한 턴에 함께 묻는다. 순서는
- * 필요 값 순서다. 되물을 값이 하나도 없으면 `validation_failed` 로 넘긴다. `condition` 을 주면 묻거나 넘기기 전에
- * 그 조건을 판정하고, 거짓이면 묻지 않고 `condition_false` 를 돌려준다.
+ * 필요 값 순서다. 답할 수 없는 값({@link isUnanswerable})은 묻지 않는다. 되물을 값이 하나도 없으면 `validation_failed`
+ * 로 넘긴다. `condition` 을 주면 묻거나 넘기기 전에 그 조건을 판정하고, 거짓이면 묻지 않고 `condition_false` 를 돌려준다.
  */
 export async function acquireNeeds(
   rt: SopTurnRuntime,
@@ -129,6 +158,7 @@ export async function acquireNeeds(
     reads: [],
     picks: [],
     learned: new Set(),
+    listed: new Map(),
   };
   const offeredBy = new Map<string, unknown[]>();
   const listPicked = await pickFromOfferedList(rt, item, needs, run);
@@ -170,14 +200,19 @@ export async function acquireNeeds(
   // 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값만 묻는다. 조회 등으로만 얻는 값은 묻지 않고 건너뛴다.
   // 고객 답으로 묻는 값이 채워지면 그 값이 조회 입력이 되어 다음 턴에 채워진다.
   // 되물을 값이 하나도 없을 때만 막힌 것이다.
-  const askable = unfilled.filter((name) =>
-    needs[name].acquire.includes('ask'),
+  const unanswerable = unfilled.filter((name) =>
+    isUnanswerable(item, needs[name], run),
+  );
+  const askable = unfilled.filter(
+    (name) =>
+      needs[name].acquire.includes('ask') && !unanswerable.includes(name),
   );
   if (askable.length === 0) {
-    throw new SopHandoffSignal('validation_failed', item.id, {
-      need: unfilled[0],
-      reason: 'no_ask_step',
-    });
+    throw new SopHandoffSignal(
+      'validation_failed',
+      item.id,
+      blockedDetail(needs, unfilled, unanswerable, run),
+    );
   }
   return askFor(
     rt,
@@ -186,6 +221,74 @@ export async function acquireNeeds(
       const offered = offeredBy.get(name);
       return { need: name, ...(offered ? { offered } : {}) };
     }),
+  );
+}
+
+/**
+ * 고객이 무엇을 적어도 채워지지 않는 값인가. `ask` 앞에 고객의 말을 읽는 단계가 없고, 이번 값 획득에서 부른 목록 조회에
+ * 고를 행이 없었으면 참이다. 실행기가 `not_found` · `invalid_input` 으로 거절한 조회에도 고를 행이 없다. `ask` 뒤의 단계는
+ * 실행하지 않으므로 보지 않는다.
+ *
+ * `ask` 앞에 입력이 빈 조회 단계가 있으면 거짓이다. 그 입력을 받으면 다시 조회할 수 있다. 실행기가 거절해 버린 입력도
+ * 빈 것으로 본다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「답할 수 없는 값」.
+ */
+function isUnanswerable(
+  item: SopCase,
+  need: ProcedureBookNeed,
+  run: AcquireRun,
+): boolean {
+  if (!need.acquire.includes('ask')) return false;
+  const before = stepsBeforeAsk(need);
+  if (before.includes('extract') || before.includes('classify')) return false;
+  const reads = before.filter(isReadStep);
+  const listed = reads.flatMap((step) => run.listed.get(step) ?? []);
+  return (
+    listed.length > 0 &&
+    !listed.some(({ hasRows }) => hasRows) &&
+    !reads.some((step) => waitsForInput(item, step))
+  );
+}
+
+/** 되물을 값이 없어 넘길 때 넘김 결과에 싣는 상세. 답할 수 없는 값이 있으면 그 가운데 첫 값을 이유로 남긴다. */
+function blockedDetail(
+  needs: Record<string, ProcedureBookNeed>,
+  unfilled: string[],
+  unanswerable: string[],
+  run: AcquireRun,
+): Record<string, unknown> {
+  if (unanswerable.length === 0) {
+    return { need: unfilled[0], reason: 'no_ask_step' };
+  }
+  const [need] = unanswerable;
+  return { need, reason: 'unanswerable', ...listFailure(needs[need], run) };
+}
+
+/** 답할 수 없게 만든 목록 조회의 실패. 실패가 여럿이면 앞 단계의 것이다. 목록이 비었을 뿐이면 undefined 다. */
+function listFailure(
+  need: ProcedureBookNeed,
+  run: AcquireRun,
+): ListOutcome['failure'] {
+  return stepsBeforeAsk(need)
+    .filter(isReadStep)
+    .map((step) => run.listed.get(step)?.failure)
+    .find((failure) => failure !== undefined);
+}
+
+/** `ask` 앞의 획득 단계. `ask` 가 없으면 모든 단계다. */
+function stepsBeforeAsk(need: ProcedureBookNeed): ProcedureBookAcquireStep[] {
+  const askAt = need.acquire.indexOf('ask');
+  return askAt < 0 ? need.acquire : need.acquire.slice(0, askAt);
+}
+
+function isReadStep(step: ProcedureBookAcquireStep): step is ReadStep {
+  return typeof step !== 'string';
+}
+
+/** 조회 단계의 입력으로 쓰는 필요 값 가운데 빈 것이 있는가 */
+function waitsForInput(item: SopCase, step: ReadStep): boolean {
+  return Object.values(step.params ?? {}).some(
+    (ref) => ref !== PRINCIPAL_USER_ID_PARAM && !hasValue(item.values[ref]),
   );
 }
 
@@ -285,7 +388,7 @@ async function pickFromOfferedList(
   needs: Record<string, ProcedureBookNeed>,
   run: AcquireRun,
 ): Promise<boolean> {
-  if (!item.asking || run.utterance === null) return false;
+  if (!item.asking || run.messages.length === 0) return false;
   let picked = false;
   for (const { need: name, offered } of item.asking.needs) {
     const need = needs[name];
@@ -381,10 +484,15 @@ async function runStep(
     }
     case 'extract':
     case 'classify': {
-      if (run.utterance === null || turn.noRelearn.has(name)) return null;
-      if (!markLearned(run, step, name)) return null;
+      if (turn.noRelearn.has(name)) return null;
       const learn = step === 'extract' ? extractStep : classifyStep;
-      return learn(rt, item, name, need, run.utterance);
+      for (const message of run.messages) {
+        if (message.from && item.origin.discarded?.includes(name)) continue;
+        if (!markLearned(run, step, name, message)) continue;
+        const learned = await learn(rt, item, name, need, message);
+        if (learned !== null) return learned;
+      }
+      return null;
     }
     case 'compose':
       if (turn.noRecompose.has(name)) return null;
@@ -404,16 +512,17 @@ async function runStep(
 }
 
 /**
- * 이 값 획득에서 그 필요 값을 처음 추출하거나 분류하는가. 처음이면 불렀다고 남긴다. 추출과 분류가 읽는 고객 메시지 ·
- * 대화 기록 · 필드 규격 · 초점은 값 획득 한 번 안에서 바뀌지 않아서, 값을 내지 못한 단계를 다음 바퀴에 다시 불러도
+ * 이 값 획득에서 그 필요 값을 이 메시지로 처음 추출하거나 분류하는가. 처음이면 불렀다고 남긴다. 추출과 분류가 읽는 대화
+ * 기록 · 필드 규격 · 초점은 값 획득 한 번 안에서 바뀌지 않아서, 값을 내지 못한 단계를 다음 바퀴에 같은 메시지로 다시 불러도
  * 입력이 같다.
  */
 function markLearned(
   run: AcquireRun,
   step: 'extract' | 'classify',
   name: string,
+  message: SopAcquireMessage,
 ): boolean {
-  const key = `${step}\u0000${name}`;
+  const key = `${step}\u0000${name}\u0000${run.messages.indexOf(message)}`;
   if (run.learned.has(key)) return false;
   run.learned.add(key);
   return true;
@@ -444,8 +553,9 @@ async function extractStep(
   item: SopCase,
   name: string,
   need: ProcedureBookNeed,
-  utterance: string,
+  message: SopAcquireMessage,
 ): Promise<StepOutcome> {
+  const utterance = message.text;
   const result = await rt.extract(
     {
       utterance,
@@ -475,7 +585,13 @@ async function extractStep(
   return acceptOutcome(rt, item, name, need, 'extract', {
     value: got.value,
     source: grounded ? 'user' : 'llm-composed',
-    evidence: span ? { start: span.start, end: span.end } : null,
+    evidence: span
+      ? {
+          start: span.start,
+          end: span.end,
+          ...(message.from ? { from: message.from } : {}),
+        }
+      : null,
   });
 }
 
@@ -502,14 +618,14 @@ async function classifyStep(
   item: SopCase,
   name: string,
   need: ProcedureBookNeed,
-  utterance: string,
+  message: SopAcquireMessage,
 ): Promise<StepOutcome> {
   const values = need.type.values ?? [];
   if (need.type.kind !== 'enum' || values.length === 0) return null;
   const result = await rt.classify(
     {
       purpose: 'need',
-      utterance,
+      utterance: message.text,
       history: rt.history,
       candidates: values.map((value) => ({
         id: value,
@@ -611,7 +727,9 @@ async function apiStep(
   if (called === null) return null;
   const { tool, read } = called;
   if (step.select) {
-    if (!Array.isArray(read) || read.length === 0) {
+    const hasRows = Array.isArray(read) && read.length > 0;
+    run.listed.set(step, { hasRows });
+    if (!hasRows) {
       traceAcquire(rt, item, name, 'api', false, 'empty_list');
       return null;
     }
@@ -674,6 +792,10 @@ async function callReadStep(
       result.errorClass === 'not_found' ||
       result.errorClass === 'invalid_input'
     ) {
+      if (step.select) {
+        const { errorClass, code } = result;
+        run.listed.set(step, { hasRows: false, failure: { errorClass, code } });
+      }
       discardInputs(rt, item, args.inputs);
       traceAcquire(rt, item, name, 'api', false, result.errorClass);
       return null;
@@ -718,9 +840,9 @@ async function readOnce(
 }
 
 /**
- * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했거나 고객 메시지가 없으면 null 이다. 이 값 획득에서 같은
- * 목록을 이미 판단했으면 그 결과를 쓴다. 고객 메시지와 대화 기록은 값 획득 한 번 안에서 바뀌지 않으므로 목록만
- * 비교한다. 지난 턴에 보여 준 목록은 저장소가 키 순서를 바꿨을 수 있어 키 순서는 보지 않는다.
+ * 목록에서 고른다. 고른 행의 자리를 돌려주고, 고르지 못했거나 읽을 고객 메시지가 없으면 null 이다. 메시지를 앞의 것부터
+ * 읽고 골랐으면 멈춘다. 이 값 획득에서 같은 목록을 같은 메시지로 이미 판단했으면 그 결과를 쓴다. 대화 기록은 값 획득 한 번
+ * 안에서 바뀌지 않으므로 비교하지 않는다. 지난 턴에 보여 준 목록은 저장소가 키 순서를 바꿨을 수 있어 키 순서는 보지 않는다.
  *
  * 후보는 고객에게 보이는 행이고 값 이름이 있는 필드는 이름으로 바꿔 보인다. 초점을 넘기지 않는다(요청에 맞아 보이는
  * 항목을 추측하지 않게 한다).
@@ -732,18 +854,37 @@ async function listPick(
   offered: unknown[],
   run: AcquireRun,
 ): Promise<number | null> {
-  if (run.utterance === null) return null;
   // `map` 은 원본 배열의 생성자를 따라간다. jest 에서는 `structuredClone` 이 만든 배열의 생성자가 달라 비교가 어긋난다.
   const rows = Array.from(offered, (row) => toJsonValue(row));
-  const done = run.picks.find(
-    (pick) =>
-      pick.contractId === tool?.id && isDeepStrictEqual(pick.rows, rows),
-  );
-  if (done) return done.index;
+  for (const message of run.messages) {
+    if (message.skipListPick) continue;
+    const done = run.picks.find(
+      (pick) =>
+        pick.contractId === tool?.id &&
+        pick.message === message &&
+        isDeepStrictEqual(pick.rows, rows),
+    );
+    const index = done
+      ? done.index
+      : await pickByMessage(rt, item, tool, offered, message);
+    if (!done) run.picks.push({ contractId: tool?.id, message, rows, index });
+    if (index !== null) return index;
+  }
+  return null;
+}
+
+/** 고객 메시지 하나로 목록에서 고른 행의 자리. 고르지 못했으면 null 이다. */
+async function pickByMessage(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  tool: ProcedureBookTool | undefined,
+  offered: unknown[],
+  message: SopAcquireMessage,
+): Promise<number | null> {
   const result = await rt.classify(
     {
       purpose: 'list_pick',
-      utterance: run.utterance,
+      utterance: message.text,
       history: rt.history,
       candidates: offered.map((row, index) => ({
         id: String(index),
@@ -753,9 +894,7 @@ async function listPick(
     },
     item.id,
   );
-  const index = pickedIndex(result.primary, offered.length);
-  run.picks.push({ contractId: tool?.id, rows, index });
-  return index;
+  return pickedIndex(result.primary, offered.length);
 }
 
 /** 고른 후보 ID 를 행의 자리로 바꾼다. 없거나 목록 밖이면 null 이다. */
@@ -836,7 +975,7 @@ export function buildArgs(
  * 작성 글은 응답 재료에 넣지 않는다. 버린 값을 다시 묻는 것도 다른 묻기처럼 되묻기 수에 들어간다.
  *
  * 버린 값은 이 턴에 다시 만들지 않는다. 추출 · 분류 · 작성은 그 필요 값에 다시 쓰지 않고, 기본값은 버린 값과 같으면
- * 채우지 않는다. 다시 채우면 같은 값으로 같은 호출이 이어진다.
+ * 채우지 않는다. 다시 채우면 같은 값으로 같은 호출이 이어진다. 다음 턴부터 막는 범위는 {@link dropValue} 에 있다.
  */
 export function discardInputs(
   rt: SopTurnRuntime,
@@ -855,9 +994,28 @@ export function discardInputs(
       continue;
     }
     turn.unconfirmed.push({ name, ...value });
-    turn.noRelearn.add(name);
     if (isComposedText(value)) turn.noRecompose.add(name);
-    delete item.values[name];
+    dropValue(rt, item, name);
+  }
+}
+
+/**
+ * 필요 값을 버린다. 이 턴에는 다시 추출하거나 분류하지 않고, 다음 턴부터도 지난 턴에 요청 건을 연 메시지로는 다시
+ * 추출하거나 분류하지 않는다. 그 메시지는 바뀌지 않아 다시 읽으면 버린 값이 또 나온다.
+ *
+ * 목록 고르기는 막지 않는다. 고른 값은 조회가 준 행에서 읽어 출처가 `api` 이고, 이 출처의 값은 버리지 않으므로 같은 값을
+ * 되풀이해 고르고 버리는 일이 없다.
+ */
+export function dropValue(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  name: string,
+): void {
+  delete item.values[name];
+  rt.caseTurn(item.id).noRelearn.add(name);
+  const discarded = item.origin.discarded ?? [];
+  if (!discarded.includes(name)) {
+    item.origin.discarded = [...discarded, name];
   }
 }
 

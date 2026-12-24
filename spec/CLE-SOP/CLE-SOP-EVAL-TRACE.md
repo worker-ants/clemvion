@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "d9b1c28938445ac54ccb3689701eb98df1f6c0c8cc5d1995bf0eb3121217b580"
+content_hash: "3cc0b745362f273be47046f2b1b9582d383cde3d9970f6a7b2fe48ba105de0c8"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "3c114cc7e5c98d510bdc292cf1d222e9cbab1892a8de3d8d4959eefa75585241"
-etag: "sha256-81133c7a5bfb4e9d3988ee4a34a94914daed88392b6bc4e6a0faa9b6e0db83ef"
+mirror_sha256: "17bd32c3d95a37ed401bca9b501e3a14c4aa173c18352f2af33c2c5c6eaebc64"
+etag: "sha256-c85bd65d46f95d975b47156eeadf583fc937b0ffcdbc7cd333f250d459d02afa"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ etag: "sha256-81133c7a5bfb4e9d3988ee4a34a94914daed88392b6bc4e6a0faa9b6e0db83ef"
 | `concept` | 개념 분류 뒤 | `shortlist[]`, `narrowed`(임베딩으로 줄였으면 `{ from, to }` 후보 수), `narrowFailed`(줄이지 못한 이유 `embedding_mismatch` · `embedding_failed`), `primary`(개념 ID. null 이면 해당 없음. `HUMAN` · `END` 도 여기에 온다), `others[]`(`conceptId`, `dependsOn`), `routed`(`new_case` · `existing_case` · `pending` · `none`), `suppressed[]`(선택을 기다리던 요청 건이 맡아 새 요청 건으로 열지 않은 개념), `claimed`(선택을 기다리던 요청 건이 있어 이 메시지를 그 선택지의 답으로도 판정하는가. [세부](CLE-SOP-EVAL-TRACE-FIELDS.md#선택지-답-판정)) |
 | `candidates` | 후보 절차를 고른 뒤 | `items[]`(`procedureId`, `origin`(`concept` · `next`), `path[]`(따라간 개념 · 절차 id), `filtered`(걸러진 이유. 남았으면 없음)), `conditionFalse[]`(`procedureId`, `reason`), `selected`, `method`(`single` · `classify` · `resolved` · `ask_user` · `declined` · `none`), `narrowFailed`(진입 절차 후보를 임베딩으로 줄이지 못한 이유. 값은 `concept.narrowFailed` 와 같다) |
 | `declined` | 절차를 이유와 함께 거절할 때 | `procedureId`, `reason`, `alternatives[]` |
-| `choice` | 선택지를 내거나 답을 받을 때 | `state`(`offered` · `chosen` · `unmatched`), `options[]`, `excluded[]`(조건으로 뺀 후보), `procedureId`, `via`(`choice` 입력 · `message` 분류) |
+| `choice` | 선택지를 내거나 답을 받을 때 | `state`(`offered` · `chosen` · `unmatched`), `options[]`, `excluded[]`(조건으로 뺀 후보), `procedureId`(고른 절차. 뺀 후보를 말로 골라 다시 판정한 조건이 참이면 `chosen` 이고 이 값은 `options[]` 가 아니라 `excluded[]` 에 있다), `via`(`choice` 입력 · `message` 분류) |
 | `transition` | 절차를 옮길 때 | `kind`(`entry` · `forward` · `retry` · `reentry`), `from`, `to`, `counted`(재진입 수에 넣었는가) |
 | `knowledge` | 안내 문서를 넣거나 안내 문서 검색을 불렀을 때 | `mode`(`inject` · `search`), `docIds[]`(`inject` 로 넣은 문서). `search` 의 필드는 [안내 문서 검색](CLE-SOP-EVAL-TRACE-FIELDS.md#안내-문서-검색) |
 | `acquire` | 값 하나를 받았거나 받지 못했을 때 | `field`, `resolver`, `ok`, `source`(값 출처 태그 6종 가운데 하나), `value`, `reason`, `offered[]`(보여 준 후보 값) |

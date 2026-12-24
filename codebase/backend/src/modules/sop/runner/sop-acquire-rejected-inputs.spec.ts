@@ -5,19 +5,13 @@
  *
  * 기본값과 작성 글은 고객 메시지 없이도 다시 만들 수 있다. 버린 값을 곧바로 다시 채우면 같은 호출이 이어진다.
  */
-import {
-  createInitialSopRunnerState,
-  readSopRunnerState,
-  serializeSopRunnerState,
-} from './sop-runner-state';
-import { runTurn, type SopTurnResult } from './sop-run-turn';
+import type { SopTurnResult } from './sop-run-turn';
 import type { SopComposeRequest, SopToolErrorClass } from './sop-runner.ports';
-import type { SopRunnerState, SopTurnInput } from './sop-runner.types';
 import {
   fakePorts,
   type FakePorts,
   type FakeToolHandler,
-  testContext,
+  sendViaCheckpoint as send,
   toolFail,
   toolOk,
 } from './__tests__/sop-fakes';
@@ -83,20 +77,6 @@ function lookupPorts(needs: Record<string, Need>): FakePorts {
   });
   return ports;
 }
-
-const send = (
-  ports: FakePorts,
-  input: SopTurnInput | string,
-  state: SopRunnerState = createInitialSopRunnerState(),
-): Promise<SopTurnResult> =>
-  runTurn(
-    readSopRunnerState(
-      JSON.parse(JSON.stringify(serializeSopRunnerState(state))) as unknown,
-    )!,
-    typeof input === 'string' ? { kind: 'message', text: input } : input,
-    testContext(),
-    ports,
-  );
 
 const lookups = (ports: FakePorts): unknown[] =>
   ports.tools.callsTo('orders.get').map((call) => call.args['orderNo']?.value);

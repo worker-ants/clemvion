@@ -7,6 +7,7 @@ import { type CompiledProcedure, isInternalField } from '../book';
 import {
   buildArgs,
   discardInputs,
+  dropValue,
   isNeedFilled,
   rewriteComposed,
 } from './sop-acquire';
@@ -229,7 +230,6 @@ async function semanticChecks(
   item: SopCase,
   procedure: CompiledProcedure,
 ): Promise<'ok' | 'reacquire'> {
-  const turn = rt.caseTurn(item.id);
   let reacquire = false;
   for (const ref of Object.values(procedure.action?.params ?? {})) {
     const value = item.values[ref];
@@ -250,8 +250,7 @@ async function semanticChecks(
     );
     if (verdict.verdict !== 'false') continue;
     if (!composed) {
-      delete item.values[ref];
-      turn.noRelearn.add(ref);
+      dropValue(rt, item, ref);
       reacquire = true;
       continue;
     }
