@@ -2,19 +2,19 @@
 id: "CLE-KB-EVAL"
 title: "RAG 품질 평가"
 type: "convention"
-version: 1
-status: "draft"
+version: 2
+status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "bcf44490b83a9df4edfc3b127ac20ceffdedd2a579e9d6900322f0e443b8445c"
-read_as: "approved"
-task: null
+content_hash: "932d215bcb8396bccafc386226e58cf2dae91ce288c1e6898afbdb5704a73684"
+read_as: "approved_fallback"
+task: "CLE-T-66JD1A"
 source_paths: ["spec/conventions/rag-evaluation.md"]
-mirror_sha256: "9a97cb796108b04dac2c2007d4a77d666f6d357ce70f50fd93f960aeb73856b8"
-etag: "sha256-4d03397e2415ad4d1c45bd2cc4eeb8d3fead763241be02b10cb57386b4e9a447"
+mirror_sha256: "ba4815a902cdbd499388e1cb3dc806fb0d530b385d6a996a81c4f40d8b82c164"
+etag: "sha256-663ee0ffc2c77021b9dc1833e6ca7f278de184b21eb7ab708b9e8ccce32a3bcc"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/rag-evaluation.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -97,11 +97,17 @@ RAG 품질 평가(RAG evaluation)는 [RAG 검색](CLE-KB-SEARCH.md) 의 품질 �
 
 ### 부트스트랩 격리
 
-두 스크립트는 `EvalCliModule` 로 부팅한다. `KnowledgeBaseModule` 에는 BullMQ 큐와 프로세서가 딸려 있어 `AppModule` 로 부팅하면 운영 워커가 실제 작업을 소비한다. `EvalCliModule` 은 큐와 프로세서를 빼고 검색 경로와 `LlmService` 만 다시 구성한다. 엔티티 목록은 `src/database/root-entities.ts` 의 `ROOT_ENTITIES`(`app.module` 과 공유)를 그대로 쓴다.
+두 스크립트는 `EvalCliModule` 로 부팅한다. `KnowledgeBaseModule` 에는 BullMQ 큐와 프로세서가 딸려 있어 `AppModule` 로 부팅하면 운영 워커가 실제 작업을 소비한다. `EvalCliModule` 은 큐와 프로세서를 빼고 검색 경로의 서비스만 직접 등록한다.
+
+설정, DB 연결, `LlmService`, `ModelConfigService` 는 공용 모듈 `LlmEvalCliModule` 에서 가져온다. SOP 골든셋 명령 `eval:sop` 의 경량 모듈([SOP 추적과 평가 — 골든셋](../CLE-SOP/CLE-SOP-EVAL-GOLDEN.md#명령))도 같은 공용 모듈을 쓴다.
+
+- 공용 모듈은 제품의 `LlmModule` 과 `ModelConfigModule` 을 불러오지 않고 필요한 서비스를 직접 등록한다. `ModelConfigModule` 이 불러오는 `AuditLogsModule` 에 BullMQ 큐와 워커가 있다. 불러오면 부팅이 실패하거나 워커가 뜬다.
+- 엔티티 목록은 `src/database/root-entities.ts` 의 `ROOT_ENTITIES`(`app.module` 과 공유)를 그대로 쓴다.
+- 조회 조건의 null · undefined 는 앱 루트와 같이 예외로 던진다.
 
 ## 산출물과 커밋 정책
 
-- 코드: `src/modules/knowledge-base/eval/**`, `src/scripts/{generate-golden-set,eval-retrieval}.ts`
+- 코드: `src/modules/knowledge-base/eval/**`, `src/modules/llm/eval/**`(공용 모듈), `src/scripts/{generate-golden-set,eval-retrieval}.ts`
 - 스키마 예시: `eval/golden.example.json` (커밋한다)
 - 실제 골든셋: `eval/golden.json`. 고객 문서 조각(질문, 정답, 식별자)이 들어갈 수 있어 기본으로 커밋하지 않는다(`.gitignore`).
 
@@ -111,7 +117,8 @@ RAG 품질 평가(RAG evaluation)는 [RAG 검색](CLE-KB-SEARCH.md) 의 품질 �
 - `codebase/backend/src/modules/knowledge-base/eval/retrieval-metrics.ts`
 - `codebase/backend/src/modules/knowledge-base/eval/retrieval-metrics.spec.ts`
 - `codebase/backend/src/modules/knowledge-base/eval/lang-detect.ts`
-- `codebase/backend/src/modules/knowledge-base/eval/eval-cli.module.ts`
+- `codebase/backend/src/modules/knowledge-base/eval/eval-cli.module.ts`, `eval-cli.module.spec.ts` 부팅과 큐 부재 테스트
+- `codebase/backend/src/modules/llm/eval/llm-eval-cli.module.ts` 두 평가 명령의 공용 모듈
 - `codebase/backend/src/scripts/cli-utils.ts`
 - `codebase/backend/src/scripts/generate-golden-set.ts`
 - `codebase/backend/src/scripts/eval-retrieval.ts`
@@ -143,3 +150,10 @@ RAG 품질 평가(RAG evaluation)는 [RAG 검색](CLE-KB-SEARCH.md) 의 품질 �
 ### D-E6: silver·gold 상대 비교
 
 합성 골든셋은 지나치게 깔끔해 실제 한국어 고객지원 표현과 분포가 다르다. 그래서 절대값을 믿지 않고 상대 차이와 SME 표본 검수로 보정한다. 부정 사례는 정답 부정 라벨이 없어 맞고 틀림을 판정하지 않고 참고 지표(`retrievedAnyRate`)로만 집계한다.
+
+### D-E7: 두 평가 명령의 설정을 공용 모듈로 모은다
+
+RAG 평가 명령과 `eval:sop` 의 경량 모듈은 같은 DB 설정과 서비스 목록을 따로 들고 있었다. 두 명령이 같은 원인으로 부팅하지 못했을 때도 두 곳을 따로 고쳤다(NERV Task `CLE-T-W6V9J9` · `CLE-T-C4BHVT`). 그래서 겹치는 부분을 `LlmEvalCliModule` 로 옮겼다(NERV Task `CLE-T-66JD1A`).
+
+- `eval:sop` 이 `EvalCliModule` 을 그대로 쓰는 방법은 쓰지 않는다. 필요 없는 검색 서비스까지 부팅한다.
+- `AuditLogsModule` 에서 큐 등록을 떼어 내는 방법은 쓰지 않는다. 평가 명령 때문에 제품 모듈의 구조를 바꾸게 된다.

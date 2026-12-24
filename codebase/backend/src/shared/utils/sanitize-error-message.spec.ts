@@ -1,4 +1,8 @@
 import {
+  baselineThreadCpuMs,
+  smallestThreadCpuMs,
+} from '../testing/thread-cpu';
+import {
   CONNECTION_STRING_PATTERN,
   deepRedactErrorSecrets,
   deepRedactSecrets,
@@ -15,6 +19,17 @@ import {
   sanitizeLastErrorMessage,
   VALUE_MASK_MARKER,
 } from './sanitize-error-message';
+
+/**
+ * `redactInvalidHeaderValues` 를 함수로 바꾸기 전에 쓰던 정규식. 여는 모양마다 2048자까지 읽고 되짚는다.
+ * 1MB 성능 시험의 비교 기준으로만 쓴다.
+ */
+const LOOKAHEAD_HEADER_VALUE =
+  /(?<=\bHeaders\.[A-Za-z]+: ")[\s\S]{0,2048}(?=" is an invalid header value)/g;
+/** 1MB 를 가리는 CPU 시간은 {@link LOOKAHEAD_HEADER_VALUE} 의 이 비율보다 작아야 한다. */
+const MAX_RATIO_TO_LOOKAHEAD = 0.25;
+/** 옛 구현이 수 초에서 십수 초 걸리던 입력의 CPU 시간 한도. 지금 구현은 수 ms 라 비교 기준 없이 고정 한도를 쓴다. */
+const SLOW_LIMIT_MS = 1_000;
 
 /**
  * **`MASKED_MARKERS` 는 실제로 불변이어야 한다** (`02_04_38` maintainability W3).
@@ -234,23 +249,36 @@ describe('redactSecrets — fetch 헤더 값 검증 오류', () => {
   });
 
   /**
-   * 여는 모양(`Headers.x: "`)이 많고 종결 문구가 없는 입력에서 선형 시간이어야 한다. 이 패턴은
-   * 공유 `SECRET_LEAK_PATTERNS` 라 실행 응답 · 이벤트 · 대화 스레드의 사용자 텍스트도 지난다.
-   * 크기는 옛 · 새 실측으로 정했다(Node 24, 192KB): 상한 없는 `[\s\S]*` 는 4.3초, 상한 2048 은
-   * 77ms 다. 임계값 1초는 새 패턴에 여유가 크고 옛 패턴은 넘는다.
+   * 종결 문구가 끝에 한 번 있고 여는 모양이 많은 입력. 종결 문구 위치를 먼저 모아 한 번에 처리해야 한다.
+   *
+   * 고정된 시간 한도(250ms)를 쓰다가 CI 에서 614ms 로 실패했다(NERV Task `CLE-T-BZVJRP`). 새 구현이 느린 장비에서
+   * 가비지 수집과 겹친 시간과 옛 구현이 빠른 장비에서 쓰는 시간(1MB 0.4초쯤, M3 Pro)이 겹쳐서 고정 한도로는 둘을 가를
+   * 수 없다. 그래서 같은 장비에서 바로 앞에 잰 옛 구현을 기준으로 삼는다. 새 구현은 옛 구현의 0.03배쯤이고 옛 구현으로
+   * 되돌리면 1배가 된다. 입력을 두 배로 늘려 시간 비율을 보는 방법은 옛 구현도 입력 크기에 비례해서 쓸 수 없다.
    */
-  /**
-   * 종결 문구가 끝에 한 번 있고 여는 모양이 많은 입력. 상한 2048 의 정규식은 여는 모양마다 2048자를
-   * 읽고 되짚어 1MB 에 435ms 였다(Node 24, 2차 코드 리뷰 실측). 종결 문구 위치를 먼저 모아 한 번에
-   * 처리하면 선형이다. 임계값 250ms 는 옛 구현이 넘고 새 구현은 여유가 크다.
-   */
-  it('[성능] 종결 문구가 끝에 있는 적대 입력 1MB 를 250ms 안에 처리한다', () => {
+  it('[성능] 종결 문구가 끝에 있는 적대 입력 1MB 를 옛 정규식의 1/4 시간 안에 처리한다', async () => {
     const adversarial =
       'Headers.a: "'.repeat(85_000) + '" is an invalid header value.';
-    const started = performance.now();
-    redactSecrets(adversarial);
-    expect(performance.now() - started).toBeLessThan(250);
-  });
+    let maskedByLookahead = '';
+    const lookaheadCpuMs = await baselineThreadCpuMs(() => {
+      maskedByLookahead = adversarial.replace(
+        LOOKAHEAD_HEADER_VALUE,
+        VALUE_MASK_MARKER,
+      );
+    });
+    const limitMs = lookaheadCpuMs * MAX_RATIO_TO_LOOKAHEAD;
+
+    let masked = '';
+    const cpuMs = await smallestThreadCpuMs(() => {
+      masked = redactSecrets(adversarial);
+    }, limitMs);
+
+    expect(cpuMs).toBeLessThan(limitMs);
+    // 두 구현이 실제로 가리는 일을 했는지 본다. 1MB 문자열이라 실패해도 출력하지 않게 참 · 거짓으로 견준다.
+    expect(maskedByLookahead.includes(VALUE_MASK_MARKER)).toBe(true);
+    expect(masked.includes(VALUE_MASK_MARKER)).toBe(true);
+    // 옛 정규식을 여러 번 돌려 jest 기본 5초에 가까워지므로 시간 제한만 늘린다. 판정은 CPU 시간으로만 한다.
+  }, 60_000);
 
   // 상한은 HEADER_VALUE_ERROR_MAX_LEN(2048)이다. 값 길이가 그 이하면 가리고 넘으면 이 패턴은 걸리지
   // 않는다. 상한을 줄이면 긴 헤더 값이 조용히 새고 늘리면 시간이 늘어난다.
@@ -263,11 +291,18 @@ describe('redactSecrets — fetch 헤더 값 검증 오류', () => {
     expect(redactSecrets(over)).toBe(over);
   });
 
-  it('[성능] 종결 문구 없는 적대 입력 192KB 를 1초 안에 처리한다', () => {
+  /**
+   * 여는 모양(`Headers.x: "`)이 많고 종결 문구가 없는 입력에서 선형 시간이어야 한다. 이 패턴은
+   * 공유 `SECRET_LEAK_PATTERNS` 라 실행 응답 · 이벤트 · 대화 스레드의 사용자 텍스트도 지난다.
+   * 크기는 옛 · 새 실측으로 정했다(Node 24, 192KB): 상한 없는 `[\s\S]*` 는 4.3초, 상한 2048 은
+   * 77ms 다. 임계값 1초는 새 패턴에 여유가 크고 옛 패턴은 넘는다.
+   */
+  it('[성능] 종결 문구 없는 적대 입력 192KB 를 CPU 1초 안에 처리한다', async () => {
     const adversarial = 'Headers.a: "'.repeat(16_000);
-    const started = performance.now();
-    expect(redactSecrets(adversarial)).toBe(adversarial);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    const cpuMs = await smallestThreadCpuMs(() => {
+      expect(redactSecrets(adversarial)).toBe(adversarial);
+    }, SLOW_LIMIT_MS);
+    expect(cpuMs).toBeLessThan(SLOW_LIMIT_MS);
   });
 });
 
@@ -321,13 +356,14 @@ describe('replaceKnownSecret (알려진 비밀 치환)', () => {
    * 런에서 이차 시간이라 `'x' + ' '.repeat(99_990) + 'x'` 한 호출이 17초였다(2차 코드 리뷰 실측).
    * 양끝을 인덱스로 훑으면 선형이다.
    */
-  it('[성능] 가운데 공백이 긴 비밀(100K)도 1초 안에 처리한다', () => {
+  it('[성능] 가운데 공백이 긴 비밀(100K)도 CPU 1초 안에 처리한다', async () => {
     const secret = `x${' '.repeat(100_000)}x`;
-    const started = performance.now();
-    expect(replaceKnownSecret(`[${secret}]`, secret)).toBe(
-      `[${VALUE_MASK_MARKER}]`,
-    );
-    expect(performance.now() - started).toBeLessThan(1_000);
+    const cpuMs = await smallestThreadCpuMs(() => {
+      expect(replaceKnownSecret(`[${secret}]`, secret)).toBe(
+        `[${VALUE_MASK_MARKER}]`,
+      );
+    }, SLOW_LIMIT_MS);
+    expect(cpuMs).toBeLessThan(SLOW_LIMIT_MS);
   });
 
   it('공백뿐인 비밀은 원문을 그대로 돌려준다(쓸 수 있는 자격 증명이 아니다)', () => {

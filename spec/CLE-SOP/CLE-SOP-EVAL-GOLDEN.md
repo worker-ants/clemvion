@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — 골든셋"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "d47d7ad54492d58f57b3f773984051ec666849be5f676e4eda851f3d27a01f66"
+content_hash: "baf32b45e842480e335aeba9a33be73372cd1551bb294226b788c667c1b2ed66"
 read_as: "approved_fallback"
-task: "CLE-T-4SFKDB"
+task: "CLE-T-66JD1A"
 source_paths: []
-mirror_sha256: "1d53b91d13089d65b10654fa027e639cbd6464e1770ce39a2a5003810174c44d"
-etag: "sha256-cd902ab7ddaaaf46ea360744207afe7d2e21adcd02cd46d63df520024aecca8d"
+mirror_sha256: "92036046629477062d01183b620f295660b080fbfd4221dbd2a748e71089b78b"
+etag: "sha256-3ed115e8c6688a97b94d066af8a2d6726b5f21efda0c700252d805dd3620fab1"
 ---
 ## 개요
 
@@ -226,8 +226,8 @@ flowchart TD
 - `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스, `sop-golden-check.ts` 판정, `sop-golden-reply.ts` 응답 검사, `sop-golden-metrics.ts` 시나리오 결과 타입, 턴 지표 수집, 리포트 지표(`summarizeSopGolden`)와 지표 버전, `sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, 묶음 이름별 픽스처 세계, `sop-golden.spec.ts` 기록 재생 테스트
 - `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인, `cafe24-cs-standard-scenarios-run.spec.ts` 템플릿 시나리오의 기대가 지금 runner 에서 나올 수 있는지 확인
 - `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-sets.ts` `--live` 시나리오 묶음 이름 목록, `sop-eval-cli.module.ts` 경량 모듈, `sop-eval-cli.module.spec.ts` 경량 모듈 부팅 테스트
+- `codebase/backend/src/modules/llm/eval/llm-eval-cli.module.ts` 경량 모듈이 불러오는 공용 모듈([부트스트랩 격리](../CLE-KB/CLE-KB-EVAL.md#부트스트랩-격리))
 - `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
-- 경량 모듈은 필요한 서비스를 직접 등록한다. 제품의 `ModelConfigModule` 을 불러오면 `AuditLogsModule` 의 BullMQ 큐와 워커까지 들어와 부팅이 실패하거나 워커가 뜬다.
 - 템플릿 시나리오는 재생 기록이 없다. CI 에서는 대본 읽기 검증과 템플릿 · 픽스처 대조를 하고, 고객의 말을 바르게 읽는 가짜 모델로 시나리오를 모두 돌린다.
 
 ## Rationale

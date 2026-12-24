@@ -1,5 +1,9 @@
 import { Worker } from 'node:worker_threads';
 import {
+  baselineThreadCpuMs,
+  smallestThreadCpuMs,
+} from '../../../shared/testing/thread-cpu';
+import {
   importProcedureBookYaml,
   type ProcedureBookImportResult,
   type ProcedureBookYamlFile,
@@ -153,12 +157,6 @@ async function importWithin(
   }
 }
 
-/** `start` 뒤로 이 스레드가 쓴 CPU 시간(ms). */
-function threadCpuMsSince(start: NodeJS.CpuUsage): number {
-  const used = process.threadCpuUsage(start);
-  return (used.user + used.system) / 1_000;
-}
-
 function errorsOf(result: ProcedureBookImportResult) {
   if (result.ok) throw new Error('expected import errors');
   return result.errors;
@@ -286,27 +284,29 @@ describe('ProcedureBookYamlImporter', () => {
   it('가져오는 동안 요청 스레드의 이벤트 루프를 잡지 않는다', async () => {
     const files = duplicateKeyMap(LOOP_PROBE_BYTES);
     await importer.import([okFile]); // 워커를 미리 띄운다
-    // 벽시계 시간은 다른 프로세스가 CPU 를 쓰는 만큼 늘어난다. 그래서 이 스레드가 쓴 CPU 시간을 견준다.
-    const inlineStart = process.threadCpuUsage();
-    importProcedureBookYaml(files);
-    const inlineCpuMs = threadCpuMsSince(inlineStart);
+    // 요청 스레드에서 계산했을 때의 CPU 시간이 기준이다.
+    const inlineCpuMs = await baselineThreadCpuMs(() =>
+      importProcedureBookYaml(files),
+    );
     // 입력이 충분히 무거워야 이 테스트가 의미 있다.
     expect(inlineCpuMs).toBeGreaterThan(LOOP_PROBE_MIN_INLINE_CPU_MS);
+    const limitMs = inlineCpuMs * LOOP_MAX_CPU_RATIO;
 
     let ticks = 0;
     const ticker = setInterval(() => {
       ticks += 1;
     }, LOOP_TICK_MS);
-    const importStart = process.threadCpuUsage();
     try {
-      const result = await importer.import(files);
-      const importCpuMs = threadCpuMsSince(importStart);
+      // 워커를 기다리는 동안에도 요청 스레드에서 가비지 수집이 돌 수 있어서 한도를 넘으면 다시 잰다
+      // (`shared/testing/thread-cpu.ts`). 요청 스레드에서 계산했다면 잴 때마다 기준과 비슷하게 든다.
+      const importCpuMs = await smallestThreadCpuMs(async () => {
+        const result = await importer.import(files);
+        expect(errorsOf(result)).toEqual([
+          expect.objectContaining({ message: '같은 키가 두 번 나옵니다' }),
+        ]);
+      }, limitMs);
 
-      expect(errorsOf(result)).toEqual([
-        expect.objectContaining({ message: '같은 키가 두 번 나옵니다' }),
-      ]);
-      // 요청 스레드에서 계산했다면 CPU 시간이 기준과 비슷하게 든다.
-      expect(importCpuMs).toBeLessThan(inlineCpuMs * LOOP_MAX_CPU_RATIO);
+      expect(importCpuMs).toBeLessThan(limitMs);
       // 요청 스레드가 결과를 기다리며 막혀 있었다면 타이머가 한 번도 돌지 못한다.
       expect(ticks).toBeGreaterThan(0);
     } finally {

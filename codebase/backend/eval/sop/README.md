@@ -94,7 +94,7 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 | `sop-eval-sets.ts` | `--live` 시나리오 묶음 이름 목록. 묶음을 더할 때 고칠 곳은 이 파일 머리 주석에 있다 |
 | `sop-live-run.ts` | 실제 모델 평가(`runSopLiveEval`)와 리포트 출력 줄 |
 | `sop-eval-args.ts` | `eval:sop` 인자 읽기 |
-| `sop-eval-cli.module.ts` | `eval:sop` 이 부팅하는 경량 모듈 |
+| `sop-eval-cli.module.ts` | `eval:sop` 이 부팅하는 경량 모듈. 설정과 `LlmService` 는 `src/modules/llm/eval/llm-eval-cli.module.ts` 에서 가져온다 |
 | `__tests__/sop-model-like.ts` | 단위 테스트가 실제 모델 자리에 두는 가짜 LLM |
 | `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 보는 테스트 |
 | `sop-golden.spec.ts` | 기록 재생 테스트 |
