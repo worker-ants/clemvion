@@ -55,6 +55,10 @@ This page covers the four AI nodes: calling an LLM to generate answers, classify
 Conditions are exposed to the LLM as special tools (`cond_*`). When the LLM calls only condition tools, the run branches to that port; when it calls them alongside regular tools, regular tools run first and the decision is re-evaluated. Up to 20 conditions allowed.
 </Callout>
 
+### Too many tools
+
+If the definitions of the connected tools exceed 96KB, a warning badge appears on the canvas node. Above 256KB or 128 tools, the node fails with `TOOL_DEFINITION_PAYLOAD_EXCEEDED` (default limits). Expose fewer tools with `enabledTools` in `mcpServers`, or remove servers you don't use. The warning does not count tools from external MCP servers. For details, see [Warnings judged by the server](/docs/05-run-and-debug/validation-errors#warnings-judged-by-the-server).
+
 ### Conversation Context
 
 A workflow run keeps a **Conversation Thread** that accumulates user and AI Agent turns during execution. An AI Agent node can inject that thread into the LLM call automatically — you don't need to splice `{{ $thread.text }}` into the system prompt by hand, just set `contextScope`.
@@ -427,6 +431,7 @@ If nothing receives the handoff, the customer conversation is cut off. Be sure t
 - The tools an AI Agent can call are **connected from its settings panel** — the tools of the **Knowledge Bases** (RAG search) you attach via `knowledgeBases` and the **MCP servers** you attach via `mcpServers` are exposed to the LLM, and the condition branches defined in `conditions` act as tools too. (Registering an arbitrary workflow node as a tool by dragging it onto the canvas isn't currently available.)
 - LLM provider connections are managed under [Model settings](/docs/06-integrations-and-config/models); Knowledge Base setup lives in [Knowledge Base](/docs/06-integrations-and-config/knowledge-base); MCP server registration and tool-exposure policy is in [MCP server integration](/docs/06-integrations-and-config/mcp-servers).
 - Multi Turn execution history is inspectable per turn (request/response/token usage) via the Conversation Inspector. Details: [Run results](/docs/05-run-and-debug/run-results).
+- When an LLM call from AI Agent, Text Classifier, or Information Extractor fails with a rate limit error such as 429, it is retried automatically up to 3 times. Each retry waits for the longer of the provider's requested time (`Retry-After`) and the growing default delay (1, 2, 4 seconds), up to 60 seconds per wait.
 - Power-user tip: when `responseFormat=json`, the LLM returns a structure matching your schema. If you add, remove, or rename fields, also check downstream `{{ $node["AI Agent"].output.result.response.field }}` references.
 - Downstream reference paths (Principle 1.1/8):
   - AI Agent response body: `$node["AI Agent"].output.result.response`

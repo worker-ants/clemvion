@@ -98,7 +98,7 @@ Unlike Cafe24, MakeShop has **no partner-approval markers (⚠)** — every oper
 
 ## Using it from the AI Agent — MCP tools
 
-Add the MakeShop integration under the AI Agent node's **MCP servers** picker, and the LLM can call the Shop API in natural language. After adding it, expand **Operations allowlist** to check which operations are allowed per resource category. With all checked every operation is allowed; check a subset to restrict the LLM to just those.
+Add the MakeShop integration under the AI Agent node's **MCP servers** picker, and the LLM can call the Shop API in natural language. After adding it, expand **Operations allowlist** to check which operations are allowed per resource category. With all checked every operation is allowed; check a subset to restrict the LLM to just those. Allowing all 161 operations exceeds the tool count limit (128 by default) and the node fails, so check only what you need ([tool budget warning](/docs/05-run-and-debug/validation-errors#warnings-judged-by-the-server)).
 
 ## Recommended OAuth scope presets
 

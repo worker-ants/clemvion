@@ -5,8 +5,8 @@ section: "05-run-and-debug"
 order: 5
 summary: "이 페이지에서는 캔버스 저장이 거부되는 경우와 경고가 표시되는 경우를 설명해요. Parallel 노드 중첩 관련 규칙을 중심으로 해결 방법을 안내해요."
 summary_en: "When the canvas save is rejected or a warning badge appears — covering Parallel nesting rules and how to fix them."
-spec: ["CLE-WF-WARN"]
-code: ["codebase/packages/graph-warning-rules/src/rules/parallel.ts", "codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx", "codebase/frontend/src/components/editor/canvas/custom-node.tsx"]
+spec: ["CLE-WF-WARN", "CLE-NODE-AGENT-TOOLS"]
+code: ["codebase/packages/graph-warning-rules/src/rules/parallel.ts", "codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx", "codebase/frontend/src/components/editor/canvas/custom-node.tsx", "codebase/backend/src/nodes/ai/ai-agent/tool-payload-save-warning.ts"]
 ---
 
 이 페이지에서는 워크플로우 캔버스에서 **저장이 거부되거나 경고 배지가 표시되는 경우**를 설명해요. 문제 원인과 해결 방법을 함께 안내해요.
@@ -66,7 +66,30 @@ Parallel 노드는 **최대 2단계 중첩**까지 지원해요. 외부 Parallel
 
 ## 서버가 판정하는 경고
 
-일부 경고는 서버가 판정해요. SOP 에이전트 노드의 절차집 미승인, 연결 없음, 연결 권한 부족, 회원 ID 출처 불일치가 그 예예요. 이 경고도 같은 노란 배지로 보여요. 편집기를 열 때 한 번 받아 오고 저장할 때마다 새로 받아요. 그래서 위의 실시간 갱신과 달리 저장해야 다시 판정돼요. 노드의 설정을 바꾸면 그 노드의 경고는 다음 저장까지 숨어요. 이 경고는 저장을 막지 않아요. 자세한 내용은 [SOP 에이전트 노드](/docs/02-nodes/ai#sop-에이전트)를 보세요.
+일부 경고는 서버가 판정해요. SOP 에이전트 노드의 절차집 미승인, 연결 없음, 연결 권한 부족, 회원 ID 출처 불일치가 그 예예요. 이 경고도 같은 노란 배지로 보여요. 편집기를 열 때 한 번 받아 오고 저장할 때마다 새로 받아요. 그래서 위의 실시간 갱신과 달리 저장해야 다시 판정돼요. 노드의 설정을 바꾸면 그 노드의 경고는 다음 저장까지 숨어요. SOP 에이전트 경고는 저장을 막지 않아요. 자세한 내용은 [SOP 에이전트 노드](/docs/02-nodes/ai#sop-에이전트)를 보세요.
+
+### AI 에이전트의 도구 예산 경고
+
+AI 에이전트 노드에 연결한 도구의 정의가 너무 크거나 많을 때도 서버가 경고를 보내요. 이 경고는 위와 같은 때에 받아 오고, 워크플로우 버전을 복원할 때도 새로 받아요. 저장하지 않은 편집은 판정하지 않아요.
+
+<FieldTable rows={[
+  { name: "도구 정의 크기 96KB 초과", type: "경고", description: "배지만 보이고 노드는 실행돼요." },
+  { name: "도구 정의 크기 256KB 초과", type: "실행 실패", description: "노드 실행이 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 로 실패해요." },
+  { name: "도구 128개 초과", type: "실행 실패", description: "크기와 상관없이 같은 코드로 실패해요." }
+]} />
+
+세 기준값은 서버 운영자가 환경 변수로 바꿀 수 있어요.
+
+- **배지 색**: 기본 설정에서는 노란 배지이고 저장을 막지 않아요. 운영자가 엄격한 저장 옵션(`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`)을 켜면 실행 실패 기준을 넘은 워크플로우는 저장이 거부돼요. 위 표와 달리 저장 버튼은 눌리고 서버가 저장을 거절해요. 이때 편집기를 열어 받은 경고는 빨간 배지로 보여요.
+- **세는 대상**: 연결된 Cafe24 · MakeShop 통합의 도구와 표시 도구(`presentationTools`)만 세요. 외부 MCP 서버의 도구는 세지 않아요. 그래서 경고가 없어도 실행이 실패할 수 있어요.
+- **해결 방법**: AI 에이전트 설정의 **MCP 서버**에서 **작업 허용 목록**을 펼쳐 노출할 도구(`enabledTools`)를 줄이거나 쓰지 않는 서버를 빼요. Cafe24(485개)와 MakeShop(161개)은 전체를 노출하면 항상 개수 기준을 넘어요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/lib/stores/backend-graph-warnings.ts"
+  symbol="ai_agent:tool-payload-budget"
+  describes="서버가 판정한 AI 에이전트 도구 예산 경고를 캔버스 노드 배지로 표시"
+/>
 
 ## 팁 & 참고
 

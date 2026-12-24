@@ -94,6 +94,7 @@ The list for adding MCP servers shows Personal integrations that this workflow c
 ## Tips & notes
 
 - If the LLM keeps picking the wrong tool, narrow the catalog via `enabledTools` or clarify intent in `toolOverrides.description`.
+- If tool definitions are too large or exceed 128 tools (by default), the AI Agent node can fail at run time. The save-time warning does not count tools from external MCP servers, so narrow `enabledTools` in advance. See the [tool budget warning](/docs/05-run-and-debug/validation-errors#warnings-judged-by-the-server) for the limits.
 - `includeResources` and `includePrompts` only have effect when the server actually reports those capabilities. The integration detail page lists what the server supports.
 - To let the agent search your internal documents, attach a **Knowledge Base** to the AI Agent to expose it as a RAG tool. External-system tools go through MCP; internal knowledge search goes through a Knowledge Base.
 - AI Agent condition branching, KB usage, and general tool behavior live in [AI nodes](/docs/02-nodes/ai).
