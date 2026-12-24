@@ -411,7 +411,7 @@ describe("ExecutionDetailPage - waiting interaction", () => {
           turnIndex: 1,
           presentations: [{ type: "form", toolCallId: "call_form_1", payload: formConfig }],
         } as never,
-      ]);
+      ], null);
       store.pauseForConversation("n1", {
         messages: [],
         turnCount: 1,
@@ -700,6 +700,261 @@ describe("ExecutionDetailPage - 상시 REST 폴링", () => {
     await advance(EXECUTION_POLL_INTERVAL_MS * 5);
     expect(mockGetById).toHaveBeenCalledTimes(2);
     expect(useExecutionStore.getState().status).toBe("completed");
+  });
+});
+
+// CLE-T-RSXC52 — 소켓 이벤트를 받지 못해도 폴링 응답의 저장된 대화에서 다음 턴의 답변 글과 폼을 붙인다
+// (CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
+describe("ExecutionDetailPage - 소켓이 끊긴 사이 끝난 턴", () => {
+  const FORM_CONFIG = {
+    title: "연락처",
+    submitLabel: "보내기",
+    fields: [{ name: "contact", type: "text", label: "연락처 입력" }],
+  };
+  const card = (actionId: string) => ({
+    caseId: "case-1",
+    procedureId: "p1",
+    procedureLabel: "환불 접수",
+    actionId,
+    version: 1,
+    values: [],
+  });
+
+  function makeTurnExecution(turn: {
+    messages: { role: string; content: string }[];
+    cards?: unknown[];
+    formCallId?: string;
+  }) {
+    const execution = makeWaitingExecution("ai_conversation");
+    return {
+      ...execution,
+      nodeExecutions: [
+        {
+          ...execution.nodeExecutions[0],
+          outputData: {
+            config: { mode: "multi_turn", maxTurns: 5 },
+            output: {
+              result: {
+                message: "",
+                messages: turn.messages,
+                turnCount: turn.messages.length / 2,
+                ...(turn.formCallId
+                  ? {
+                      presentations: [
+                        {
+                          type: "form",
+                          toolCallId: turn.formCallId,
+                          payload: FORM_CONFIG,
+                        },
+                      ],
+                    }
+                  : {}),
+              },
+              ...(turn.formCallId
+                ? {
+                    interaction: {
+                      type: "ai_form_render",
+                      data: {
+                        toolCallId: turn.formCallId,
+                        formConfig: FORM_CONFIG,
+                      },
+                    },
+                  }
+                : {}),
+            },
+            meta: {
+              interactionType: turn.cards ? "sop_confirmation" : "ai_conversation",
+            },
+            status: "waiting_for_input",
+            ...(turn.cards
+              ? { conversationConfig: { pendingConfirmations: turn.cards } }
+              : {}),
+          },
+        },
+      ],
+    };
+  }
+
+  const firstTurn = [
+    { role: "user", content: "환불해 주세요" },
+    { role: "assistant", content: "내용을 확인해 주세요" },
+  ];
+  const secondTurn = (reply: string, answer: string) => [
+    ...firstTurn,
+    { role: "user", content: reply },
+    { role: "assistant", content: answer },
+  ];
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  /** 다음 폴링 응답을 받고 그 내용을 화면에 그릴 때까지 기다린다. react-query 는 응답을 다음 타이머에서 알린다. */
+  async function receiveNextPoll() {
+    await advance(EXECUTION_POLL_INTERVAL_MS);
+    await advance(1);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // `Date` 도 가짜로 둔다. 명령이 실패한 뒤의 재반영은 폴링 응답마다 받은 시각이 달라야 돈다.
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
+    });
+    isConnectedMock.mockReturnValue(false);
+    // 쓰지 않고 남은 한 번짜리 실패는 `clearAllMocks` 로 지워지지 않는다.
+    mockContinueExecution.mockReset().mockResolvedValue(undefined);
+    useExecutionStore.getState().reset();
+    mockGetByWorkflow.mockResolvedValue({
+      data: [],
+      pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    isConnectedMock.mockReturnValue(true);
+  });
+
+  it("카드에 답한 뒤 다음 턴의 답변 글과 새 카드를 함께 보여 준다", async () => {
+    mockGetById.mockResolvedValue(
+      makeTurnExecution({ messages: firstTurn, cards: [card("act-1")] }),
+    );
+    await renderPage();
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "확정" }));
+    expect(mockContinueExecution).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("sop-pending-prompts")).not.toBeInTheDocument();
+
+    mockGetById.mockResolvedValue(
+      makeTurnExecution({
+        messages: secondTurn("확정", "환불을 접수했어요"),
+        cards: [card("act-2")],
+      }),
+    );
+    await receiveNextPoll();
+
+    expect(screen.getByTestId("sop-pending-prompts")).toBeInTheDocument();
+    expect(screen.getByText("환불을 접수했어요")).toBeInTheDocument();
+    expect(
+      useExecutionStore.getState().conversationMessages.map((m) => m.content),
+    ).toEqual(["환불해 주세요", "내용을 확인해 주세요", "확정", "환불을 접수했어요"]);
+  });
+
+  it("폼을 낸 뒤 다음 턴이 폼을 띄우면 답변 글과 새 폼을 보여 주고 폼을 낼 수 있다", async () => {
+    mockGetById.mockResolvedValue(
+      makeTurnExecution({ messages: firstTurn, formCallId: "call_1" }),
+    );
+    await renderPage();
+    await advance(0);
+    fireEvent.change(screen.getByLabelText(/연락처 입력/), {
+      target: { value: "010" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(screen.queryByLabelText(/연락처 입력/)).not.toBeInTheDocument();
+
+    mockGetById.mockResolvedValue(
+      makeTurnExecution({
+        messages: secondTurn("010", "번호가 짧아요. 다시 적어 주세요"),
+        formCallId: "call_2",
+      }),
+    );
+    await receiveNextPoll();
+
+    expect(screen.getByText("번호가 짧아요. 다시 적어 주세요")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/연락처 입력/), {
+      target: { value: "010-1234-5678" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(mockContinueExecution).toHaveBeenLastCalledWith("exec-w", {
+      contact: "010-1234-5678",
+    });
+  });
+
+  it("같은 대기를 다시 받으면 고치던 폼 값을 지우지 않는다", async () => {
+    mockGetById.mockImplementation(async () =>
+      makeTurnExecution({ messages: firstTurn, formCallId: "call_1" }),
+    );
+    await renderPage();
+    await advance(0);
+    fireEvent.change(screen.getByLabelText(/연락처 입력/), {
+      target: { value: "010" },
+    });
+
+    await advance(EXECUTION_POLL_INTERVAL_MS * 2);
+
+    expect(mockGetById).toHaveBeenCalledTimes(3);
+    expect(screen.getByLabelText(/연락처 입력/)).toHaveValue("010");
+  });
+
+  // 명령이 실패하면 페이지가 다음 폴링 응답을 내용이 같아도 한 번 더 반영한다(CLE-T-D03HBD). 이미 붙인 대화를 또
+  // 붙이거나 되살린 카드 · 폼을 지우면 안 된다.
+  const conversationTexts = () =>
+    useExecutionStore.getState().conversationMessages.map((m) => m.content);
+
+  it.each(["REST", "WS"] as const)(
+    "카드 응답이 %s 로 실패한 뒤 같은 응답을 다시 반영해도 대화가 늘지 않고 카드에 다시 답할 수 있다",
+    async (transport) => {
+      if (transport === "WS") isConnectedMock.mockReturnValue(true);
+      else mockContinueExecution.mockRejectedValueOnce({ response: { status: 503 } });
+      mockGetById.mockImplementation(async () =>
+        makeTurnExecution({ messages: firstTurn, cards: [card("act-1")] }),
+      );
+      await renderPage();
+      await advance(0);
+      const confirm = () => screen.getByRole("button", { name: "확정" });
+
+      fireEvent.click(confirm());
+      expect(conversationTexts()).toEqual([...firstTurn.map((m) => m.content), "확정"]);
+      if (transport === "WS") {
+        const [event, listener] = onceMock.mock.lastCall!;
+        expect(event).toBe("execution.form_submitted");
+        act(() => listener({ success: false }));
+      }
+      await advance(0);
+      await receiveNextPoll();
+
+      expect(conversationTexts()).toEqual(firstTurn.map((m) => m.content));
+      fireEvent.click(confirm());
+      await advance(0);
+
+      const nextTurn = secondTurn("확정", "환불을 접수했어요");
+      mockGetById.mockImplementation(async () =>
+        makeTurnExecution({ messages: nextTurn, cards: [card("act-2")] }),
+      );
+      await receiveNextPoll();
+      expect(conversationTexts()).toEqual(nextTurn.map((m) => m.content));
+      expect(confirm()).toBeInTheDocument();
+    },
+  );
+
+  it("폼 제출이 실패한 뒤 같은 응답을 다시 반영해도 낸 값이 남은 폼 하나만 보인다", async () => {
+    mockContinueExecution.mockRejectedValueOnce({ response: { status: 503 } });
+    mockGetById.mockImplementation(async () =>
+      makeTurnExecution({ messages: firstTurn, formCallId: "call_1" }),
+    );
+    await renderPage();
+    await advance(0);
+    fireEvent.change(screen.getByLabelText(/연락처 입력/), {
+      target: { value: "010" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(useExecutionStore.getState().conversationMessages).toHaveLength(3);
+    await advance(0);
+    await receiveNextPoll();
+
+    expect(conversationTexts()).toEqual(firstTurn.map((m) => m.content));
+    expect(screen.getByLabelText(/연락처 입력/)).toHaveValue("010");
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(mockContinueExecution).toHaveBeenCalledTimes(2);
   });
 });
 

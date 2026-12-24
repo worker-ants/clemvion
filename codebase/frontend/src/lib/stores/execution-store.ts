@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { ConversationCoverage } from "../conversation/append-stored-messages";
 import type { SopCardDrafts } from "../conversation/sop-prompts";
 
 export type ExecutionStatus =
@@ -211,12 +212,20 @@ export interface ConversationItem {
    * reported "한 메시지가 둘로 보이다 합쳐짐" bug.
    *
    * Absent on authoritative `ai_message` snapshots (`messagesToConversationItems`
-   * never sets it), so it self-clears on REPLACE. An echo with no matching
+   * never sets it), so it self-clears on REPLACE. 저장된 대화를 붙일 때는 `appendStoredMessages` 가 저장된 메시지와
+   * 짝지은 항목의 표시를 지운다. 재개 스냅샷의 마지막 사용자 메시지에는 다른 화면에서 보낸 것이어도 이 표시를
+   * 붙인다. 그 메시지의 echo 가 뒤늦게 와도 같은 항목으로 맞추려는 것이다. An echo with no matching
    * local optimistic bubble (channel inbound / observer client) still appends
    * normally (spec/conventions/conversation-thread.md §9.7,
    * spec/5-system/6-websocket-protocol.md §4.4).
    */
   optimisticPending?: boolean;
+  /**
+   * SOP 확인 카드에 답해 넣은 사용자 메시지. 글이 화면 언어의 버튼 이름이라 서버에 저장된 글과 다를 수 있다.
+   * 저장된 대화를 붙일 때 글 대신 순서로 짝을 찾는다(`appendStoredMessages`). 짝을 찾으면 지운다. 응답이
+   * 실패했을 때 아직 처리되지 않은 항목인지도 이 표시로 가른다(`settleFailedPromptReply`).
+   */
+  viaCard?: boolean;
   /** Timestamp when the message was sent/received */
   timestamp?: string;
   /** Duration in ms (for assistant: LLM latency, for tool: provider exec time) */
@@ -286,6 +295,10 @@ export interface ConversationWait {
   turnCount: number | undefined;
 }
 
+/** `setConversationMessages` 에 넘기는 반영 위치. `itemCount` 가 없으면 넘긴 목록 전체다. */
+export type ConversationCoverageInput = Omit<ConversationCoverage, "itemCount"> &
+  Partial<Pick<ConversationCoverage, "itemCount">>;
+
 interface ExecutionState {
   executionId: string | null;
   status: ExecutionStatus;
@@ -339,6 +352,15 @@ interface ExecutionState {
   waitingConversationConfig: unknown;
   conversationWait: ConversationWait | null;
   conversationMessages: ConversationItem[];
+  /**
+   * 저장된 대화를 `conversationMessages` 에 어디까지 반영했는지. 대화를 통째로 바꾸거나 저장된 메시지를 붙이는
+   * `setConversationMessages` 만 새로 적는다. 소켓이 끊긴 사이 끝난 턴을 붙일 때 쓴다
+   * (`apply-execution-snapshot.ts` `syncStoredConversation`). `null` 이면 반영한 것이 없다.
+   *
+   * `itemCount` 는 `conversationMessages` 의 앞에서부터 센 수다. 항목을 빼거나 중간에 끼우는 액션은 `itemCount` 도
+   * 맞춘다. 항목을 뺄 때는 `removeConversationItemAt` 을 쓴다. 뒤에 더하거나 제자리에서 고치는 액션은 맞출 것이 없다.
+   */
+  conversationCoverage: ConversationCoverage | null;
   isWaitingAiResponse: boolean;
   promptRender: PromptRender;
   /**
@@ -446,8 +468,15 @@ interface ExecutionState {
    * snapshot arrives (e.g. `execution.ai_message` payload's `messages` array)
    * so live + history representations stay in sync — including tool items
    * that aren't surfaced via `addConversationMessage`.
+   *
+   * `coverage` 는 이 목록이 어느 노드 실행 행의 메시지를 어디까지 반영한 것인지다. `itemCount` 를 주지 않으면
+   * 목록 전체를 반영한 것으로 적는다. 어느 행의 메시지인지 모르면(폼 · 버튼 노드의 대화 스레드 등) `null` 을 넘긴다.
+   * 그러면 적어 둔 행과 메시지는 그대로 두고 항목 수만 맞춘다. 반영 위치를 빠뜨리지 않도록 생략할 수 없다.
    */
-  setConversationMessages: (items: ConversationItem[]) => void;
+  setConversationMessages: (
+    items: ConversationItem[],
+    coverage: ConversationCoverageInput | null,
+  ) => void;
   /**
    * Append a tool ConversationItem if no item with the same `toolCallId`
    * exists; otherwise no-op. Used by `tool_call_started` to render the
@@ -614,7 +643,7 @@ export function findReconcilableOptimisticIdx(
  *
  * `CLEAR_WAITING` 단일 묶음을 두 개로 분리:
  * - `CLEAR_INPUT_AFFORDANCE`: 입력 대기 UI 상태만 (waitingNodeId 등)
- * - `CLEAR_CONVERSATION_SNAPSHOT`: conversationMessages 만
+ * - `CLEAR_CONVERSATION_SNAPSHOT`: conversationMessages 와 그 반영 위치(conversationCoverage)만
  *
  * `completeExecution` / `failExecution` / `resumeFrom*` 은 INPUT_AFFORDANCE
  * 만 적용해 대화를 보존한다 (Inv-6). `startExecution` 만 두 묶음 모두 적용.
@@ -647,6 +676,52 @@ function replaceConversationMessages(
     conversationMessages: items,
     selectedConversationItemIndex: nextIndex,
   };
+}
+
+/**
+ * 대화에서 항목 하나를 빼고 반영 위치의 항목 수(`conversationCoverage.itemCount`)를 맞춘다. 이미 반영한 자리의
+ * 항목을 빼면 뒤의 항목이 한 칸 당겨진다. 자리가 `-1` 이면 아무것도 바꾸지 않는다.
+ */
+function removeConversationItemAt(
+  state: Pick<
+    ExecutionState,
+    "conversationMessages" | "conversationCoverage" | "selectedConversationItemIndex"
+  >,
+  index: number,
+): Partial<ExecutionState> {
+  if (index === -1) return {};
+  const { conversationCoverage: coverage } = state;
+  return {
+    ...replaceConversationMessages(
+      state,
+      state.conversationMessages.filter((_, i) => i !== index),
+    ),
+    conversationCoverage:
+      coverage && index < coverage.itemCount
+        ? { ...coverage, itemCount: coverage.itemCount - 1 }
+        : coverage,
+  };
+}
+
+/**
+ * 보낸 카드 응답 · 폼 제출로 넣은 항목의 자리. 없으면 `-1` 이다.
+ *
+ * 저장된 대화를 붙이면서 턴 번호를 다시 매기면(`appendStoredMessages`) 카드 응답 항목이 새 객체가 된다. 그래서
+ * 같은 객체가 없으면 보낸 시각이 같은 카드 응답(`viaCard`)을 찾는다. 저장된 메시지와 짝지은 항목은 `viaCard` 가
+ * 지워져 있다. 서버가 이미 처리한 메시지라 찾지 않는다.
+ */
+function sentReplyIndex(
+  items: readonly ConversationItem[],
+  { optimisticItem }: SentPromptReply,
+): number {
+  const sameObject = items.indexOf(optimisticItem);
+  if (sameObject !== -1) return sameObject;
+  return items.findIndex(
+    (item) =>
+      item.type === "user" &&
+      item.viaCard === true &&
+      item.timestamp === optimisticItem.timestamp,
+  );
 }
 
 /** `pauseForConversation` 이 띄우는 대기의 표시. 호출자는 그 노드의 결과 행을 먼저 store 에 넣는다. */
@@ -701,6 +776,7 @@ function isLastTurnRetryClosedBy(
 
 const CLEAR_CONVERSATION_SNAPSHOT = {
   conversationMessages: [] as ConversationItem[],
+  conversationCoverage: null as ConversationCoverage | null,
 };
 
 /**
@@ -764,6 +840,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   waitingConversationConfig: null,
   conversationWait: null,
   conversationMessages: [],
+  conversationCoverage: null,
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
@@ -1099,9 +1176,9 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       }
       if (!restorable) return { isWaitingAiResponse: false };
       return {
-        ...replaceConversationMessages(
+        ...removeConversationItemAt(
           state,
-          state.conversationMessages.filter((item) => item !== reply.optimisticItem),
+          sentReplyIndex(state.conversationMessages, reply),
         ),
         isWaitingAiResponse: false,
         waitingConversationConfig: {
@@ -1155,8 +1232,14 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       conversationMessages: [...state.conversationMessages, item],
     })),
 
-  setConversationMessages: (items: ConversationItem[]) =>
-    set((state) => replaceConversationMessages(state, items)),
+  setConversationMessages: (items, coverage) =>
+    set((state) => ({
+      ...replaceConversationMessages(state, items),
+      conversationCoverage: {
+        ...(coverage ?? state.conversationCoverage ?? { messages: [] }),
+        itemCount: coverage?.itemCount ?? items.length,
+      },
+    })),
 
   appendOptimisticUserMessage: ({ content, receivedAt }) =>
     set((state) => {

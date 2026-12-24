@@ -625,20 +625,13 @@ export function toolStatusMapFromItems(
   return map;
 }
 
-/**
- * Parse conversation messages from a completed AI Agent node's outputData.
- * Maps user / assistant / tool messages to ConversationItem format and
- * attaches per-LLM-call debug data + per-tool status from `meta.turnDebug`.
- *
- * When function calling occurs, a single turn produces multiple assistant
- * messages (one with tool calls, one with the final response) and one or
- * more tool messages between them. Each assistant message is matched to
- * the corresponding LLM call entry; each tool message is linked to the
- * assistant call that produced it via toolCallId.
- */
-export function parseHistoryMessages(
-  outputData: unknown,
-): ConversationItem[] {
+/** 저장된 노드 출력에서 대화 메시지와 그 주변 값이 있는 자리를 읽는다. */
+export function readStoredOutput(outputData: unknown): {
+  raw: Record<string, unknown> | null;
+  wrapper: Record<string, unknown> | null;
+  resultNode: Record<string, unknown> | undefined;
+  messages: RawMessage[] | undefined;
+} {
   const raw = outputData as Record<string, unknown> | null;
   // Support the current unified wrapper, the Stage-5 LLM `result` wrapper
   // (messages live at `output.result.messages`), and the legacy flat shape.
@@ -655,14 +648,30 @@ export function parseHistoryMessages(
       ? (wrapper.result as Record<string, unknown> | undefined)
       : undefined;
   // Prefer the post-Stage-5 `output.result.messages`; fall back to the
-  // legacy flat `output.messages`. Debug trace moved from
-  // `output._turnDebugHistory` to `meta.turnDebug` — check both.
-  const messagesSource =
-    (resultNode?.messages as unknown[] | undefined) ??
-    (wrapper?.messages as unknown[] | undefined);
-  if (!messagesSource) return [];
+  // legacy flat `output.messages`.
+  const messages =
+    (resultNode?.messages as RawMessage[] | undefined) ??
+    (wrapper?.messages as RawMessage[] | undefined);
+  return { raw, wrapper, resultNode, messages };
+}
 
-  const messages = messagesSource as RawMessage[];
+/**
+ * Parse conversation messages from a completed AI Agent node's outputData.
+ * Maps user / assistant / tool messages to ConversationItem format and
+ * attaches per-LLM-call debug data + per-tool status from `meta.turnDebug`.
+ *
+ * When function calling occurs, a single turn produces multiple assistant
+ * messages (one with tool calls, one with the final response) and one or
+ * more tool messages between them. Each assistant message is matched to
+ * the corresponding LLM call entry; each tool message is linked to the
+ * assistant call that produced it via toolCallId.
+ */
+export function parseHistoryMessages(
+  outputData: unknown,
+): ConversationItem[] {
+  // Debug trace moved from `output._turnDebugHistory` to `meta.turnDebug` — check both.
+  const { raw, wrapper, resultNode, messages } = readStoredOutput(outputData);
+  if (!messages) return [];
 
   // Build turnIndex → debug lookup from persisted history. New shape lives
   // under `meta.turnDebug`; legacy under `output._turnDebugHistory`.

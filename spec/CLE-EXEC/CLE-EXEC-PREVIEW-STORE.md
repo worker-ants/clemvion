@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "927c760f224d658825deaac81df6c383faa3d9f4a63613d82c69f447f1f1e513"
-read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+content_hash: "0a5636fda5989cf229ab38944b669d3ec2005b4c4a32264b1289339495203b35"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "139f4049d3f17f5cb6be57c2f97a50264b4d601c4d069cd808dc529a1cb0929b"
-etag: "sha256-eb88fde8c6dbf25fe97d625f280ec6402e7f36bcfe0cdfd44258a34efcf40207"
+mirror_sha256: "6af2a0c98a32a4a60dfc5881384a96fcb03786d197edb7954a96ad5c04eb2d3b"
+etag: "sha256-57d602b88699cdaa410fa8f48975c77f0fb79b231174781bf6b28e6b3a32a08b"
 ---
 ## 개요
 
@@ -69,6 +69,8 @@ sequenceDiagram
 
 REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이 정해진 교체**다. Inv-1·Inv-4 를 깨지 않도록 이전 목록의 일부 상태를 보존한다. 이어받는 필드(`toolStatus`, `durationMs`, `error`)는 store 안 `ConversationItem` 의 런타임 필드(`codebase/frontend/src/lib/stores/execution-store.ts`)이고 대화 기록 항목 전송 스키마를 넓힌 것이 아니다. 이어받기는 먼저 도착한 라이브 이벤트 정보를 빈 스냅샷이 덮어쓰지 않게 하려는 규칙이다.
 
+`ai_message` 와 AI 대화 노드의 `waiting_for_input` 으로 대화를 바꿀 때는 어느 노드 실행 행의 메시지를 어디까지 반영했는지 `conversationCoverage` 에 함께 적는다. 소켓이 끊겨 이벤트를 받지 못한 턴은 폴링 응답이나 재연결 스냅샷의 저장된 대화에서 그 뒤의 메시지만 붙인다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)).
+
 노드 출력 래퍼와 도메인 값의 구분은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다. 위 두 에러 행은 그 계약을 다시 적지 않고 인용한다. 현재 구현의 `use-execution-events.ts` `extractNodeErrorPayload` 는 문자열 `error` 를 보지 않고 `output.output.error` 만 읽는다.
 
 ### 노드 에러 코드
@@ -85,7 +87,7 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 | 묶음 | 대상 필드 |
 | --- | --- |
 | **입력 대기 UI 초기화** | 사용자 입력 대기 UI 상태: `waitingNodeId`, `waitingFormConfig`, `waitingInteractionType`, `waitingButtonConfig`, `waitingConversationConfig`, `conversationWait`(화면에 띄운 AI 대화 대기의 노드 실행 행과 턴 수), `isWaitingAiResponse`, `selectedConversationItemIndex` |
-| **대화 스냅샷 초기화** | `conversationMessages` 배열(라이브 대화 스레드의 store 쪽 권위 사본) |
+| **대화 스냅샷 초기화** | `conversationMessages` 배열(라이브 대화 스레드의 store 쪽 권위 사본), `conversationCoverage`(저장된 대화를 화면에 어디까지 반영했는지) |
 
 | 단계 액션 | 입력 대기 UI 초기화 | 대화 스냅샷 초기화 |
 | --- | --- | --- |
@@ -149,16 +151,20 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 | `messagesToConversationItems(messages, opts)` | `ai_message.messages[]`(전체 대화 기록) | `handleAiMessage`(라이브), `parseHistoryMessages`(내역 재구성) |
 | `threadTurnsToConversationItems(turns)` | `conversationThread.turns` 스냅샷 | `handleWaitingForInput`(라이브 1차 소스), `parseHistoryMessages`(내역 화면의 스레드 재구성) |
 | `mergeOrphanToolItems(threadItems, prev)` | 스레드 항목과 store 이전 목록 → 합친 항목 | `handleWaitingForInput` 안, REPLACE 직전 |
+| `appendStoredMessages(prev, coverage, outputData)` | store 이전 목록, 반영 위치, 저장된 노드 출력 → 새 턴을 뒤에 붙인 항목 | `applyExecutionSnapshot` 의 대기 분기(REST 응답 · `execution.snapshot`) |
 | `mergeRagRetrievalItems(items, ragDeltas)` | 항목과 `meta.turnDebug[]` 의 `TurnRagDelta[]` → 🔎 `rag` 항목을 끼운 항목 | `ResultDetail` 의 항목 배선. 미리보기와 실행 트리 두 화면에 공급하기 직전 |
 
 새 변환 경로를 도입하면 이 표를 갱신하고 위 등가성 정의를 만족하는지 검토한다.
 
 **`mergeRagRetrievalItems` 는 1차 변환이 아니다.** 위 등가성 정의는 같은 턴을 표현하는 두 1차 변환의 관계다. `mergeRagRetrievalItems` 는 `mergeOrphanToolItems` 와 같은 **후처리 병합** 계열이다. 대화 턴을 만들지 않고 보조 관찰성 레인의 🔎 줄을 끼워 넣는다. 그래서 등가성 정의의 양쪽에 들어가지 않고 대신 Inv-9(참조 표면들과 `sources[]` 동일성)가 정합성을 정한다.
 
+**`appendStoredMessages` 도 1차 변환이 아니다.** 저장된 메시지를 항목으로 바꾸는 일은 `parseHistoryMessages` 가 맡고 이 함수는 그 결과에서 새 턴만 골라 붙인다. 화면의 도구 항목을 지우지 않으므로 Inv-2 · Inv-4 를 지킨다.
+
 ## 구현 위치
 
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (`isAssistantContentBlank`, `groupToolCallItems`, 변환 함수)
-- `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, 노드 결과의 `errorCode`, 단계 액션과 초기화)
+- `codebase/frontend/src/lib/conversation/append-stored-messages.ts` (`appendStoredMessages`)
+- `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, `conversationCoverage`, 노드 결과의 `errorCode`, 단계 액션과 초기화)
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (이벤트별 store 변환)
 - `codebase/frontend/src/lib/websocket/use-execution-interaction-commands.ts` (카드 응답 · 폼 제출과 실패 처리)
 - `codebase/frontend/src/lib/websocket/execution-event-payload.ts` (`extractNodeErrorCode`, `system_error` 항목)

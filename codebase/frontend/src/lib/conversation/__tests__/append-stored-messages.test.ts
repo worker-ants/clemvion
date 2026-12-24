@@ -1,0 +1,707 @@
+import { describe, it, expect } from "vitest";
+import {
+  appendStoredMessages,
+  timelineMessages,
+  type AppliedConversation,
+} from "../append-stored-messages";
+import {
+  messagesToConversationItems,
+  type PresentationPayload,
+  type RawMessage,
+} from "../conversation-utils";
+import type { ConversationItem } from "@/lib/stores/execution-store";
+
+/**
+ * CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」. 화면의 대화를 두고 저장된 대화에서 아직 반영하지 않은
+ * 메시지만 뒤에 붙이는 규칙을 표의 행과 합치기 규칙마다 확인한다.
+ */
+
+const u = (content: string): RawMessage => ({ role: "user", content });
+const a = (content: string): RawMessage => ({ role: "assistant", content });
+const call = (id: string, name = "kb_search"): RawMessage => ({
+  role: "assistant",
+  content: "",
+  toolCalls: [{ id, name, arguments: "{}" }],
+});
+const result = (id: string, content = '{"ok":true}'): RawMessage => ({
+  role: "tool",
+  toolCallId: id,
+  content,
+});
+const injected = (message: RawMessage): RawMessage => ({
+  ...message,
+  source: "injected",
+});
+
+function stored(
+  messages: RawMessage[],
+  extra: {
+    status?: string;
+    presentations?: PresentationPayload[];
+    turnDebug?: unknown[];
+    error?: { code: string; message: string; details?: Record<string, unknown> };
+  } = {},
+) {
+  return {
+    config: {},
+    output: {
+      result: {
+        messages,
+        ...(extra.presentations ? { presentations: extra.presentations } : {}),
+      },
+      ...(extra.error ? { error: extra.error } : {}),
+    },
+    meta: {
+      interactionType: "ai_conversation",
+      ...(extra.turnDebug ? { turnDebug: extra.turnDebug } : {}),
+    },
+    status: extra.status ?? "waiting_for_input",
+  };
+}
+
+const user = (
+  content: string,
+  turnIndex: number,
+  extra: Partial<ConversationItem> = {},
+): ConversationItem => ({ type: "user", content, turnIndex, ...extra });
+const ai = (
+  content: string,
+  turnIndex: number,
+  extra: Partial<ConversationItem> = {},
+): ConversationItem => ({ type: "assistant", content, turnIndex, ...extra });
+
+const form = (toolCallId: string): PresentationPayload => ({
+  type: "form",
+  toolCallId,
+  renderedAt: "2026-12-24T00:00:00.000Z",
+  payload: { fields: [] },
+});
+
+/** 항목을 「유형:글:턴 번호」로 줄여 순서와 번호를 한눈에 견준다. */
+const outline = (items: readonly ConversationItem[]) =>
+  items.map((item) => `${item.type}:${item.content}:${item.turnIndex}`);
+
+const TURN1_ITEMS = [user("안녕", 1), ai("반가워요", 1)];
+const TURN1 = [u("안녕"), a("반가워요")];
+const TURN1_APPLIED: AppliedConversation = {
+  kind: "after",
+  messages: TURN1,
+  itemCount: 2,
+};
+
+describe("appendStoredMessages — 붙이는 메시지", () => {
+  it("화면이 비어 있으면 저장된 메시지를 모두 붙인다(주입한 메시지 포함)", () => {
+    const next = appendStoredMessages(
+      [],
+      { kind: "all" },
+      stored([injected(u("앞 노드")), ...TURN1]),
+    );
+
+    expect(outline(next.items)).toEqual([
+      "user:앞 노드:1",
+      "user:안녕:1",
+      "assistant:반가워요:1",
+    ]);
+    expect(next.appended).toBe(true);
+    expect(next.itemCount).toBe(3);
+  });
+
+  it("적어 둔 목록 뒤의 메시지만 붙이고 보이던 항목은 같은 객체로 둔다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(outline(next.items)).toEqual([
+      "user:안녕:1",
+      "assistant:반가워요:1",
+      "user:다음:2",
+      "assistant:답변:2",
+    ]);
+    expect(next.items[0]).toBe(TURN1_ITEMS[0]);
+    expect(next.items[1]).toBe(TURN1_ITEMS[1]);
+    expect(next.messages).toHaveLength(4);
+    expect(next.itemCount).toBe(4);
+  });
+
+  it("같은 대화를 다시 받으면 목록을 그대로 돌려준다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored(TURN1),
+    );
+
+    expect(next.appended).toBe(false);
+    expect(next.items).toBe(TURN1_ITEMS);
+  });
+
+  it("반영한 목록보다 짧은 옛 저장본이면 아무것도 붙이지 않는다", () => {
+    const prev = [...TURN1_ITEMS, user("다음", 2)];
+    const next = appendStoredMessages(
+      prev,
+      { kind: "after", messages: [...TURN1, u("다음")], itemCount: 3 },
+      stored(TURN1),
+    );
+
+    expect(next.appended).toBe(false);
+    expect(next.items).toBe(prev);
+  });
+
+  it("메모리 압축으로 앞쪽이 지워졌어도 이어지는 자리를 찾고 턴 번호를 화면에 이어서 매긴다", () => {
+    const prev = [
+      user("하나", 1),
+      ai("답 하나", 1),
+      user("둘", 2),
+      ai("답 둘", 2),
+    ];
+    const next = appendStoredMessages(
+      prev,
+      {
+        kind: "after",
+        messages: [u("하나"), a("답 하나"), u("둘"), a("답 둘")],
+        itemCount: 4,
+      },
+      stored([u("둘"), a("답 둘"), u("셋"), a("답 셋")]),
+    );
+
+    expect(outline(next.items)).toEqual([
+      ...outline(prev),
+      "user:셋:3",
+      "assistant:답 셋:3",
+    ]);
+  });
+
+  it("압축으로 겹치는 메시지가 하나도 남지 않았으면 전부 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored([u("셋"), a("답 셋")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:셋:2",
+      "assistant:답 셋:2",
+    ]);
+  });
+
+  it("같은 글이 되풀이돼도 가장 길게 겹치는 자리에서 이어 붙인다", () => {
+    const prev = [user("네", 1), ai("좋아요", 1), user("네", 2), ai("좋아요", 2)];
+    const known = [u("네"), a("좋아요"), u("네"), a("좋아요")];
+    const next = appendStoredMessages(
+      prev,
+      { kind: "after", messages: known, itemCount: 4 },
+      stored([...known, u("네"), a("좋아요")]),
+    );
+
+    expect(next.items).toHaveLength(6);
+    expect(outline(next.items).slice(4)).toEqual(["user:네:3", "assistant:좋아요:3"]);
+  });
+
+  it("폼을 제출해 도구 결과가 그 자리에서 바뀌어도 toolCallId 로 같은 메시지로 본다", () => {
+    const before = [u("신청"), call("f1", "render_form"), result("f1", '{"type":"pending"}')];
+    const prev = [
+      user("신청", 1),
+      ai("", 1),
+      { type: "tool", content: "render_form", turnIndex: 1, toolCallId: "f1" },
+    ] as ConversationItem[];
+    const next = appendStoredMessages(
+      prev,
+      { kind: "after", messages: before, itemCount: 3 },
+      stored([
+        before[0],
+        before[1],
+        result("f1", '{"type":"form_submitted"}'),
+        a("접수했어요"),
+      ]),
+    );
+
+    expect(outline(next.items).slice(3)).toEqual(["assistant:접수했어요:1"]);
+  });
+
+  it("시스템 메시지는 항목으로도 목록으로도 옮기지 않는다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored([{ role: "system", content: "지시" }, ...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(next.items).toHaveLength(4);
+    expect(next.messages.map((m) => m.role)).not.toContain("system");
+  });
+
+  it("새 노드 실행 행이면 주입한 메시지를 빼고 모두 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { kind: "newRow", itemCount: 2 },
+      stored([injected(u("안녕")), injected(a("반가워요")), u("둘째 노드"), a("네")]),
+    );
+
+    expect(outline(next.items)).toEqual([
+      ...outline(TURN1_ITEMS),
+      "user:둘째 노드:2",
+      "assistant:네:2",
+    ]);
+    // 목록에는 주입한 메시지도 남겨야 다음 응답에서 이어지는 자리를 찾는다.
+    expect(next.messages).toHaveLength(4);
+  });
+
+  it("저장된 오류는 새 메시지 뒤에 한 번만 붙인다", () => {
+    const failed = stored([...TURN1, u("다음")], {
+      error: { code: "LLM_ERROR", message: "응답 실패", details: { retryable: true } },
+    });
+    const next = appendStoredMessages(TURN1_ITEMS, TURN1_APPLIED, failed);
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다음:2",
+      "system_error:응답 실패:0",
+    ]);
+    expect(next.items[3].systemError).toMatchObject({
+      code: "LLM_ERROR",
+      message: "응답 실패",
+      retryable: true,
+    });
+    expect(next.itemCount).toBe(4);
+
+    const again = appendStoredMessages(
+      next.items,
+      { kind: "after", messages: next.messages, itemCount: next.itemCount },
+      failed,
+    );
+    expect(again.items).toBe(next.items);
+  });
+});
+
+describe("appendStoredMessages — 화면에만 더해진 항목", () => {
+  it("보낸 메시지를 또 붙이지 않고 그 항목 뒤에 응답을 붙인다", () => {
+    const sent = user("다음", 2, { optimisticPending: true, timestamp: "t" });
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, sent],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual(["user:다음:2", "assistant:답변:2"]);
+    expect(next.items[2].timestamp).toBe("t");
+    // 턴이 끝났으므로 뒤늦은 확인을 기다리지 않는다.
+    expect(next.items[2].optimisticPending).toBeUndefined();
+  });
+
+  it("도구 항목은 저장된 항목으로 바꾸고 라이브 상태를 이어받는다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("찾아줘", 2),
+        {
+          type: "tool",
+          content: "kb_search",
+          turnIndex: 2,
+          toolCallId: "t1",
+          toolStatus: "error",
+          durationMs: 12,
+          error: "실패",
+        },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("찾아줘"), call("t1"), result("t1"), a("못 찾았어요")]),
+    );
+
+    expect(next.items.map((item) => item.type)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+      "tool",
+      "assistant",
+    ]);
+    expect(next.items[4]).toMatchObject({
+      toolCallId: "t1",
+      toolResult: { ok: true },
+      toolStatus: "error",
+      durationMs: 12,
+      error: "실패",
+    });
+  });
+
+  it("끝난 도구에 진행 중 표시를 이어받지 않는다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        {
+          type: "tool",
+          content: "kb_search",
+          turnIndex: 2,
+          toolCallId: "t1",
+          toolStatus: "pending",
+        },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("찾아줘"), call("t1"), result("t1"), a("찾았어요")]),
+    );
+
+    const tools = next.items.filter((item) => item.type === "tool");
+    expect(tools).toHaveLength(1);
+    expect(tools[0].toolStatus).toBeUndefined();
+  });
+
+  it("확인 카드에 답한 항목은 글이 달라도 순서로 짝짓고 저장된 글로 바꾼다", () => {
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, user("Confirm", 2, { viaCard: true, timestamp: "t" })],
+      TURN1_APPLIED,
+      stored([...TURN1, u("확인"), a("처리했어요")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual(["user:확인:2", "assistant:처리했어요:2"]);
+    expect(next.items[2].timestamp).toBe("t");
+  });
+
+  it("저장된 도구 상태가 있으면 라이브 상태보다 우선한다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        {
+          type: "tool",
+          content: "kb_search",
+          turnIndex: 2,
+          toolCallId: "t1",
+          toolStatus: "error",
+          durationMs: 1,
+        },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("찾아줘"), call("t1"), result("t1"), a("찾았어요")], {
+        turnDebug: [
+          {
+            turnIndex: 2,
+            toolCalls: [{ toolCallId: "t1", status: "success", durationMs: 30 }],
+          },
+        ],
+      }),
+    );
+
+    expect(next.items.find((item) => item.type === "tool")).toMatchObject({
+      toolStatus: "success",
+      durationMs: 30,
+    });
+  });
+
+  it.each([
+    ["직접 쓴 메시지", {}],
+    ["확인 카드에 답한 항목", { viaCard: true }],
+  ])("같은 글을 두 번 보냈고 하나만 처리됐으면 나머지를 남긴다: %s", (_label, extra) => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("네", 2, { timestamp: "t1", ...extra }),
+        user("네", 3, { timestamp: "t2", ...extra }),
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("네"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:네:2",
+      "assistant:답변:2",
+      "user:네:3",
+    ]);
+    expect(next.items.map((item) => item.timestamp).slice(2)).toEqual([
+      "t1",
+      undefined,
+      "t2",
+    ]);
+  });
+
+  it("확인 카드에 답한 항목은 뒤에 보낸 메시지의 자리와 짝짓지 않는다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("Confirm", 2, { viaCard: true }),
+        user("다음", 3, { timestamp: "t" }),
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다음:2",
+      "assistant:답변:2",
+      "user:Confirm:3",
+    ]);
+    expect(next.items[2].timestamp).toBe("t");
+  });
+
+  it("재개 스냅샷이어도 확인 카드에 답한 항목은 확인을 기다리지 않는다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("Confirm", 2, { viaCard: true, optimisticPending: true }),
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("확인")], { status: "resumed" }),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual(["user:확인:2"]);
+    expect(next.items[2].optimisticPending).toBeUndefined();
+    expect(next.items[2].viaCard).toBeUndefined();
+  });
+
+  it("폼 제출 · 시스템 · 오류 항목은 새 메시지 앞에 둔다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        { type: "presentation", content: "폼 제출", turnIndex: 0 },
+        { type: "system", content: "안내", turnIndex: 0 },
+        { type: "system_error", content: "오류", turnIndex: 0 },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, a("접수했어요")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "presentation:폼 제출:0",
+      "system:안내:0",
+      "system_error:오류:0",
+      "assistant:접수했어요:1",
+    ]);
+    expect(next.itemCount).toBe(6);
+  });
+
+  it("앞에 짝지은 메시지가 있는 오류 항목은 그 메시지 바로 뒤에 둔다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("다음", 2),
+        { type: "system_error", content: "오류", turnIndex: 0 },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다음:2",
+      "system_error:오류:0",
+      "assistant:답변:2",
+    ]);
+  });
+
+  it("아직 처리되지 않은 사용자 메시지는 뒤에 있던 항목과 함께 새 메시지 뒤로 옮긴다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("다음", 2),
+        user("아직", 3, { optimisticPending: true }),
+        {
+          type: "tool",
+          content: "kb_search",
+          turnIndex: 3,
+          toolCallId: "t9",
+          toolStatus: "pending",
+        },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다음:2",
+      "assistant:답변:2",
+      "user:아직:3",
+      "tool:kb_search:3",
+    ]);
+    // 옮긴 항목은 아직 반영한 것이 아니다. 다음 응답에서 다시 짝을 찾는다.
+    expect(next.itemCount).toBe(4);
+    expect(next.items[4].optimisticPending).toBe(true);
+  });
+
+  it("옮긴 사용자 메시지의 턴 번호는 새 메시지 뒤로 다시 매긴다", () => {
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, user("아직", 2)],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다른 탭"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다른 탭:2",
+      "assistant:답변:2",
+      "user:아직:3",
+    ]);
+  });
+
+  it("재개 스냅샷에서는 짝지은 메시지 뒤의 진행 중 도구 항목을 그 뒤에 둔다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("찾아줘", 2, { optimisticPending: true }),
+        {
+          type: "tool",
+          content: "kb_search",
+          turnIndex: 2,
+          toolCallId: "t1",
+          toolStatus: "pending",
+        },
+      ],
+      TURN1_APPLIED,
+      stored([...TURN1, u("찾아줘")], { status: "resumed" }),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual(["user:찾아줘:2", "tool:kb_search:2"]);
+    expect(next.items[2].optimisticPending).toBe(true);
+    expect(next.items[3].toolStatus).toBe("pending");
+  });
+
+  it("재개 스냅샷에서 붙인 사용자 메시지는 뒤늦은 확인과 맞출 수 있게 표시한다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored([...TURN1, u("다른 탭")], { status: "resumed" }),
+    );
+
+    expect(next.items[2]).toMatchObject({
+      type: "user",
+      content: "다른 탭",
+      optimisticPending: true,
+    });
+  });
+
+  it.each([
+    ["도구 호출", [call("t1")]],
+    ["도구 결과", [call("t1"), result("t1")]],
+  ])(
+    "재개 스냅샷이어도 %s까지 저장된 사용자 메시지는 확인을 기다리지 않는다",
+    (_label, handled) => {
+      const next = appendStoredMessages(
+        [...TURN1_ITEMS, user("찾아줘", 2, { optimisticPending: true })],
+        TURN1_APPLIED,
+        stored([...TURN1, u("찾아줘"), ...handled], { status: "resumed" }),
+      );
+
+      expect(next.items).toHaveLength(3 + handled.length);
+      expect(next.items[2].content).toBe("찾아줘");
+      expect(next.items[2].optimisticPending).toBeUndefined();
+    },
+  );
+
+  it("앞서 반영한 항목에 카드 응답 표시만 남아 있어도 지운다", () => {
+    const next = appendStoredMessages(
+      [user("안녕", 1, { viaCard: true }), TURN1_ITEMS[1]],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(next.items[0].viaCard).toBeUndefined();
+  });
+
+  it("턴이 끝난 응답을 붙이면 앞서 반영한 메시지의 확인 대기 표시도 지운다", () => {
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, user("다른 탭", 2, { optimisticPending: true })],
+      { kind: "after", messages: [...TURN1, u("다른 탭")], itemCount: 3 },
+      stored([...TURN1, u("다른 탭"), a("답변")]),
+    );
+
+    expect(next.items[2].optimisticPending).toBeUndefined();
+    expect(outline(next.items).slice(2)).toEqual(["user:다른 탭:2", "assistant:답변:2"]);
+  });
+});
+
+describe("appendStoredMessages — 그 턴의 presentations", () => {
+  it("새로 붙인 마지막 AI 메시지에 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored([...TURN1, u("신청"), a("폼이에요")], { presentations: [form("f1")] }),
+    );
+
+    expect(next.items[3].presentations).toEqual([form("f1")]);
+    expect(next.items[1].presentations).toBeUndefined();
+  });
+
+  it("글은 이미 있고 폼만 없으면 그 AI 메시지에 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored(TURN1, { presentations: [form("f1")] }),
+    );
+
+    expect(next.items[1]).toEqual({ ...TURN1_ITEMS[1], presentations: [form("f1")] });
+    expect(next.items).toHaveLength(2);
+    // 메시지를 더한 것은 아니므로 응답 대기 표시와 반영 위치는 건드리지 않는다.
+    expect(next.appended).toBe(false);
+  });
+
+  it("폼만 붙일 때 화면에만 더해진 항목은 그대로 둔다", () => {
+    const sent = user("다음", 2, { optimisticPending: true });
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, sent],
+      TURN1_APPLIED,
+      stored(TURN1, { presentations: [form("f1")] }),
+    );
+
+    expect(next.items).toHaveLength(3);
+    expect(next.items[1].presentations).toEqual([form("f1")]);
+    expect(next.items[2]).toBe(sent);
+    expect(next.appended).toBe(false);
+  });
+
+  it("새 행에 아직 AI 메시지가 없으면 저장된 폼을 앞 노드의 메시지에 붙이지 않는다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { kind: "newRow", itemCount: 2 },
+      stored([injected(u("안녕")), injected(a("반가워요")), u("둘째 노드")], {
+        presentations: [form("f1")],
+      }),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual(["user:둘째 노드:2"]);
+    expect(next.items.some((item) => item.presentations)).toBe(false);
+  });
+
+  it("화면에 이미 있는 폼은 또 붙이지 않는다", () => {
+    const prev = [
+      TURN1_ITEMS[0],
+      { ...TURN1_ITEMS[1], presentations: [form("f1")] },
+    ];
+    const next = appendStoredMessages(
+      prev,
+      TURN1_APPLIED,
+      stored(TURN1, { presentations: [form("f1")] }),
+    );
+
+    expect(next.items).toBe(prev);
+  });
+});
+
+// 붙이는 쪽은 `timelineMessages` 의 자리로 `messagesToConversationItems` 의 항목을 꺼낸다. 두 함수의 role
+// 필터는 따로 있어서 한쪽만 바뀌면 타입 오류 없이 항목이 밀린다.
+describe("timelineMessages — 항목 변환과 자리가 같다", () => {
+  const messages: RawMessage[] = [
+    { role: "system", content: "지시문" },
+    injected(u("앞 노드 질문")),
+    injected(a("앞 노드 답변")),
+    u("찾아줘"),
+    call("c1"),
+    result("c1"),
+    { role: "developer", content: "모르는 role" },
+    a("찾았어요"),
+    { role: "system", content: "요약" },
+    u("고마워"),
+    a("천만에요"),
+  ];
+
+  it("role 을 섞은 목록에서 길이와 순서(종류)가 같다", () => {
+    const timeline = timelineMessages(messages);
+    const items = messagesToConversationItems(messages);
+
+    expect(items.map((item) => item.type)).toEqual(
+      timeline.map((message) => message.role),
+    );
+    expect(items.map((item) => item.toolCallId)).toEqual(
+      timeline.map((message) => message.toolCallId),
+    );
+    // 도구 항목의 `content` 는 도구 이름이라 글은 사용자 · AI 메시지만 견준다.
+    expect(
+      items.map(({ type, content }) => (type === "tool" ? type : content)),
+    ).toEqual(
+      timeline.map(({ role, content }) => (role === "tool" ? role : content)),
+    );
+  });
+});

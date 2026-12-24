@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "705344567728a20c7cf55860e8d1d50ac3ba12f90b5187a6185d957f790ea051"
+content_hash: "923d6907041fa8fa210ccffec47fc398b854d1bccaa66db1a94f96ef9b19f03a"
 read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+task: "CLE-T-RSXC52"
 source_paths: []
-mirror_sha256: "c428e5aefc66f0ef8751eaad0d9823fe552a74c385b70ad8362f8e54e5d8d86b"
-etag: "sha256-e45f8a352d984ec77c58090175cb72a7b0073bad7d6d50a32377489db99f0900"
+mirror_sha256: "956ed7a1613d6d802f1912570784494bfb5483cfc0070a4e2c0c2967c6929ac4"
+etag: "sha256-700dd4d04da327f9a4de63e44c491f88efc0031c0d4d3adf26b2f856e094fbb3"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -177,7 +177,7 @@ SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구
 
 ### 4.6 `messages[].source` 표시
 
-`waiting_for_input.conversationConfig.messages` 와 `ai_message.messages` 의 각 항목에는 아래 두 값 중 하나의 `source` 표시(전송 출처 표시)가 있다. 이 표시는 WebSocket 페이로드 전용 두 값이고 백엔드 내부의 항목 출처(`ConversationTurnSource`, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))와 다른 개념이다. 내부 값은 발행 단계에서 아래 매핑으로 두 값으로 줄어든다.
+`waiting_for_input.conversationConfig.messages` 와 `ai_message.messages` 의 각 항목에는 아래 두 값 중 하나의 `source` 표시(전송 출처 표시)가 있다. 이 표시는 두 값뿐이고 백엔드 내부의 항목 출처(`ConversationTurnSource`, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))와 다른 개념이다. 내부 값은 발행 단계에서 아래 매핑으로 두 값으로 줄어든다.
 
 | 값 | 뜻 |
 |---|---|
@@ -203,7 +203,9 @@ SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구
 
 - 디버깅 타임라인의 턴 세기(`llmCalls[]` 와 어시스턴트 메시지 매칭)는 `source === 'live'` 인 사용자 메시지만 세야 백엔드 `turnCount` 와 맞는다.
 - 대화 화면(대화 미리보기 탭, 대화 타임라인)은 대화 턴의 1차 출처로 발행 messages 가 아니라 `waiting_for_input.conversationThread.turns` 스냅샷([대화 스레드 스냅샷](CLE-API-WS-EVENTS-WAITING.md#45-대화-스레드-스냅샷-conversationthread))을 쓴다. 보조 관측 레인은 예외다(2026-07-17). 같은 화면이 `nodeOutput.meta.turnDebug[].ragSources` **한정**으로 지식 저장소 검색 표시(🔎 `rag` 행, 📚 참조 칩)를 함께 렌더한다. 턴을 대체하지 않고 더해지는 별개 축이다. 형제 필드 `llmCalls` 는 이 예외에 들지 않는다(디버그 탭 전용). `injected` 표시의 시각 규칙(아이콘, 컨테이너 형식, 칩을 동시에 적용)은 권장이 아니라 필수이며 기준은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 다. LLM 디버그 패널(요청, 응답, LLM 사용량)만 발행 messages 의 원본 payload 를 쓰고 이때도 "Raw payload" 토글로 표시한다.
-- `source` 가 없으면(옛 백엔드, 옛 DB 영속 페이로드 호환) `'live'` 로 본다. 내역 재구성 경로(`parseHistoryMessages`)도 같다.
+- 소켓이 끊겨 입력 대기 이벤트를 받지 못한 턴은 저장된 노드 출력의 메시지로 채운다([실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)).
+- 저장된 노드 출력(`NodeExecution.outputData` 의 `output.result.messages`)에는 `injected` 표시만 있다. 저장할 때 이 표시를 지우지 않는다. 화면 복원이 이 표시로 주입된 메시지를 가려낸다.
+- `source` 가 없으면(저장된 노드 출력에서 노드가 직접 만든 메시지, 옛 백엔드) `'live'` 로 본다. 내역 재구성 경로(`parseHistoryMessages`)도 같다.
 - **라이브 조기 노출**(§4.2, §4.4)은 **라이브 전용 UX 성질**이다. 내역 화면(`parseHistoryMessages(outputData)`)은 턴이 끝난 뒤 질문과 답이 넣은 순서대로 함께 있어 따로 조기 노출이 없다. 턴이 만들어지는 도중 새로고침하면 노드는 `running` 으로 보이고 낙관적 사용자 말풍선은 되살아나지 않는다(스냅샷·`tool_call_started` 진행 신호가 라이브 전용인 것과 같다).
 
 ## Rationale
@@ -212,7 +214,7 @@ SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구
 
 `contextScope` 가 켜진 AI 에이전트는 턴마다 `[system, ...injectedThread, ...selfHistory]` 로 messages 를 다시 만들고 주입된 앞 노드의 항목도 payload 의 `messages` 스냅샷에 들어간다. 프론트엔드가 사용자 메시지 수로 턴 번호를 정하면 백엔드 권위 `turnCount` 와 어긋나 `llmCalls[]` 와 어시스턴트 메시지를 맞출 수 없고 응답·요청·LLM 사용량 탭이 비는 회귀가 났다. 그래서 `source: 'live' | 'injected'` 표시를 붙이고 소비 쪽이 `live` 만 센다. 출처가 늘어도 enum 값만 더하면 된다. 기각한 대안: `injectedContextLength` 만 싣는 안은 주입이 앞에 연속으로 붙는다는 가정이 필요해 중간 주입이나 여러 스레드 병합([대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 v2 로드맵)에서 깨진다. 어시스턴트 메시지에 `turnIndex` 를 싣는 안은 사용자 메시지의 턴 매핑을 풀지 못한다.
 
-**영속 정책(미정)**: 이 표시는 전송 층 정의에 한정한다. `NodeExecution.outputData.messages` 영속 형태에 `source` 를 넣을지는 정하지 않았고 넣지 않아도 "없으면 `live`" 폴백으로 내역 재구성이 안전하다. 대화 스레드는 이미 durable 컬럼(`Execution.conversation_thread`, V084)에 영속된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 그 컬럼이나 노드 출력 영속 형태가 이 표시를 담을지는 따로 정해야 한다.
+**저장된 노드 출력에 `injected` 를 남긴다**: 처음에는 저장 여부를 정하지 않았다. 코드는 주입할 때 메시지에 단 표시를 그대로 저장하고 있었고 2026-12-24 에 이 형태를 규칙으로 정했다(NERV Task `CLE-T-RSXC52`). 표시를 지우면 소켓이 끊긴 사이 끝난 턴을 채울 때 앞 노드의 메시지가 화면에 한 번 더 붙는다. 대화 스레드는 이미 durable 컬럼(`Execution.conversation_thread`, V084)에 영속된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 그 컬럼에 이 표시를 담을지는 정하지 않았다.
 
 ### `user_message` 낙관적 말풍선의 도장 맞춤 분기
 

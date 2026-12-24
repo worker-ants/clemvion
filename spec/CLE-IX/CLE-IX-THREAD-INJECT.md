@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "4646eae3b10b3da44f361bc7923d91352fb61aab1009fb64f6d1f6b618e5e8a5"
+content_hash: "734ce374566c5bb3b4dbd06e54a0d862414bf0a9518aca8259b4a74402c4f04a"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-RSXC52"
 source_paths: []
-mirror_sha256: "1fc7adb30f6d1a48ca7249e4146a063870fd3c0b19f6138054122d343916c0f5"
-etag: "sha256-61185d0a1a25b03b9c22d05200f0310538b67df013f83fff894cb5a7f4827285"
+mirror_sha256: "4b319160ff7905a6f42bfa150acc6527376242eb63dcb2cd00ed9d4642af491b"
+etag: "sha256-63e17708b3531de3615db357ce928de62fdc97ac4851bedd72de4cd7bd9dca11"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-61185d0a1a25b03b9c22d05200f0310538b67df013f83fff894cb5a7f4827285"
 messages 모드의 `[from <nodeLabel>] ` 접두와 system_text 모드의 스레드 렌더 헤더는 LLM payload 빌더(`mapTurnsToChatMessages`, `renderThreadAsSystemText`)가 붙인다. 항목은 다른 프로바이더나 포매터에서도 다시 쓸 수 있는 원문 본문을 보관한다.
 
 - **저장·발행 형태**: 접두는 한 번 붙은 뒤 LLM 호출 메시지 기록의 일부로 쌓여 `output.result.messages` 에 함께 저장되고, WebSocket `ai_message.messages[]`·`waiting_for_input.conversationConfig.messages[]` 에도 그대로 나간다. LLM 이 다음 턴에서도 출처를 알려면 접두가 메시지 기록 안에 있어야 하기 때문이다. 이 발행 메시지에는 전송 출처 표시 `source: 'injected'` 가 함께 붙는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
-- **UI 노출 피하기**: [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md#데이터-소스) 는 접두가 든 발행 메시지 대신 접두 없는 스레드 스냅샷(원문 `turn.text`)을 1차 소스로 써서 사용자 오인을 막는다. 발행 메시지는 LLM 디버그 패널(Request·Response·LLM Usage) 전용이고, 거기서는 "Raw payload" 토글로 원문임을 밝힌다.
+- **UI 노출 피하기**: [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md#데이터-소스) 는 접두가 든 발행 메시지 대신 접두 없는 스레드 스냅샷(원문 `turn.text`)을 1차 소스로 써서 사용자 오인을 막는다. 발행 메시지는 LLM 디버그 패널(Request·Response·LLM Usage) 전용이고, 거기서는 "Raw payload" 토글로 원문임을 밝힌다. 소켓이 끊겨 스레드 스냅샷을 받지 못한 턴은 예외다. 저장된 노드 출력의 메시지로 채우며 규칙은 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴) 이 정한다.
 
 ## 사용자 입력 마커
 
@@ -79,7 +79,7 @@ system_text 모드의 systemPrompt 조립 순서(System Context Prefix → 사�
 | `ai_tool` | `tool` | 없음(`toolCallId` 로 맞춤) |
 | `system` | `system` | 없음. Anthropic API 는 메시지 배열 안의 `role: 'system'` 을 지원하지 않는다. 프로바이더가 Anthropic 이면 system_text 모드나 별도 분기로 돌아가야 한다. v1 은 자동 추가가 없어 지금은 문제가 없고, 손으로 넣기를 도입할 때 프로바이더 분기를 반드시 검증한다 |
 
-이 매핑으로 메시지 배열 앞에 붙은 항목은 발행 때 전송 출처 표시 `source: 'injected'` 를 함께 싣는다. AI Agent 핸들러가 실제 턴 처리 결과로 쌓는 user·assistant·tool 메시지는 `source: 'live'` 다. 이 표시는 WebSocket payload 전용 두 값이고 항목 출처(백엔드 다섯 값, 프런트엔드 일곱 값)와 다르다. 발행 단계에서 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 대응표에 따라 줄여 표시한다. 표시가 없을 때 `live` 로 보는 폴백도 그 문서가 정하며, 대화 기록 항목의 `source` 에는 해당하지 않는다.
+이 매핑으로 메시지 배열 앞에 붙은 항목은 발행 때 전송 출처 표시 `source: 'injected'` 를 함께 싣는다. AI Agent 핸들러가 실제 턴 처리 결과로 쌓는 user·assistant·tool 메시지는 `source: 'live'` 다. 이 표시는 WebSocket payload 와 저장된 노드 출력의 메시지에 쓰는 두 값이고(저장된 출력에는 `injected` 만 있다. [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) §4.6) 항목 출처(백엔드 다섯 값, 프런트엔드 일곱 값)와 다르다. 발행 단계에서 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 대응표에 따라 줄여 표시한다. 표시가 없을 때 `live` 로 보는 폴백도 그 문서가 정하며, 대화 기록 항목의 `source` 에는 해당하지 않는다.
 
 ### system_text 모드
 

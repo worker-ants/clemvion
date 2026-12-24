@@ -2065,7 +2065,7 @@ describe("useExecutionEvents", () => {
         { type: "user", content: "주문 상태 확인", turnIndex: 1 },
         { type: "assistant", content: "주문번호 알려주세요", turnIndex: 1 },
         { type: "user", content: "ORD-12345", turnIndex: 2 },
-      ]);
+      ], null);
     }
 
     it("CT-S9: node.failed (retryable=true) APPENDs system_error with retry signal", () => {
@@ -3838,7 +3838,7 @@ describe("useExecutionEvents", () => {
           toolStatus: "success",
         },
         { type: "assistant", content: "최종 답변", turnIndex: 1 },
-      ]);
+      ], null);
 
       // 그 후 waiting_for_input 이 lean thread (includeToolTurns:false) 로 도착.
       handler({
@@ -4163,5 +4163,273 @@ describe("useExecutionEvents — execution.sop_trace", () => {
         expect(state().promptRender.epoch).toBeGreaterThan(promptRender.epoch);
       },
     );
+  });
+
+  // CLE-T-RSXC52 — 소켓이 끊긴 사이 끝난 턴은 재연결 스냅샷의 저장된 대화에서 붙인다
+  // (CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
+  describe("소켓이 끊긴 사이 끝난 턴", () => {
+    const NODE_ID = "ai-node";
+    const ROW_ID = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c11";
+    const STARTED_AT = "2026-04-01T00:00:00Z";
+    const FORM = { title: "연락처", fields: [] };
+    const state = () => useExecutionStore.getState();
+    const texts = () =>
+      state().conversationMessages.map((m) => `${m.type}:${m.content}`);
+    const formCalls = () =>
+      state()
+        .conversationMessages.flatMap((m) => m.presentations ?? [])
+        .map((p) => p.toolCallId);
+    const messagesOf = (turns: number) =>
+      Array.from({ length: turns }, (_, i) => [
+        { role: "user", content: `질문 ${i + 1}` },
+        { role: "assistant", content: `답 ${i + 1}` },
+      ]).flat();
+
+    /** 라이브 대기 이벤트. 스레드에는 앞 폼 노드의 제출 항목이 하나 더 있다. */
+    function liveWait(turnCount: number, withThread = true) {
+      getHandler("execution.waiting_for_input")({
+        executionId: "exec-1",
+        waitingNodeId: NODE_ID,
+        waitingNodeType: "ai_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: ROW_ID,
+        startedAt: STARTED_AT,
+        nodeOutput: {
+          conversationConfig: { messages: messagesOf(turnCount), turnCount },
+        },
+        ...(withThread
+          ? {
+              conversationThread: {
+                nextSeq: turnCount * 2 + 1,
+                turns: [
+                  {
+                    seq: 0,
+                    nodeId: "form-1",
+                    nodeLabel: "접수",
+                    nodeType: "form",
+                    source: "presentation_user",
+                    text: "이름: 홍길동",
+                  },
+                  ...messagesOf(turnCount).map((m, i) => ({
+                    seq: i + 1,
+                    nodeId: NODE_ID,
+                    nodeLabel: "Agent",
+                    nodeType: "ai_agent",
+                    source: m.role === "user" ? "ai_user" : "ai_assistant",
+                    text: m.content,
+                  })),
+                ],
+              },
+            }
+          : {}),
+      });
+    }
+
+    function snapshotOf(turnCount: number, formCallId?: string) {
+      return createMockExecution({
+        status: "waiting_for_input",
+        nodeExecutions: [
+          {
+            id: ROW_ID,
+            executionId: "exec-1",
+            nodeId: NODE_ID,
+            nodeType: "ai_agent",
+            status: "waiting_for_input",
+            startedAt: STARTED_AT,
+            outputData: {
+              config: {},
+              output: {
+                result: {
+                  messages: messagesOf(turnCount),
+                  turnCount,
+                  ...(formCallId
+                    ? {
+                        presentations: [
+                          { type: "form", toolCallId: formCallId, payload: FORM },
+                        ],
+                      }
+                    : {}),
+                },
+                ...(formCallId
+                  ? {
+                      interaction: {
+                        type: "ai_form_render",
+                        data: { toolCallId: formCallId, formConfig: FORM },
+                      },
+                    }
+                  : {}),
+              },
+              status: "waiting_for_input",
+              meta: { interactionType: "ai_conversation" },
+            },
+          },
+        ],
+      });
+    }
+
+    function sendQuestion2() {
+      state().addConversationMessage({
+        type: "user",
+        content: "질문 2",
+        turnIndex: 2,
+        timestamp: "2026-04-01T00:00:05Z",
+        optimisticPending: true,
+      });
+      state().setWaitingAiResponse(true);
+    }
+
+    beforeEach(() => {
+      state().reset();
+      state().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    });
+
+    it.each([
+      ["대화 스레드가 있는", true],
+      ["대화 스레드가 없는", false],
+    ])("%s 대기 이벤트 뒤의 스냅샷은 놓친 턴만 붙인다", (_label, withThread) => {
+      act(() => liveWait(1, withThread));
+      const shown = texts();
+      act(sendQuestion2);
+
+      act(() => emitSnapshot(snapshotOf(2)));
+
+      expect(texts()).toEqual([...shown, "user:질문 2", "assistant:답 2"]);
+      expect(state().isWaitingAiResponse).toBe(false);
+      expect(state().conversationMessages.some((m) => m.optimisticPending)).toBe(
+        false,
+      );
+    });
+
+    it("놓친 턴이 render_form 폼을 띄웠으면 폼도 대화에 붙인다", () => {
+      act(() => liveWait(1));
+      act(sendQuestion2);
+
+      act(() => emitSnapshot(snapshotOf(2, "call_2")));
+
+      expect(state().waitingInteractionType).toBe("ai_form_render");
+      expect(formCalls()).toEqual(["call_2"]);
+    });
+
+    it("ai_message 만 받고 대기 이벤트를 놓쳤으면 글은 두고 폼만 붙인다", () => {
+      act(() => liveWait(1));
+      act(() =>
+        getHandler("execution.ai_message")({
+          executionId: "exec-1",
+          nodeId: NODE_ID,
+          nodeExecutionId: ROW_ID,
+          message: "답 2",
+          messages: messagesOf(2),
+          turnCount: 2,
+        }),
+      );
+      const shown = texts();
+      expect(formCalls()).toEqual([]);
+
+      act(() => emitSnapshot(snapshotOf(2, "call_2")));
+      expect(texts()).toEqual(shown);
+      expect(formCalls()).toEqual(["call_2"]);
+
+      act(() => emitSnapshot(snapshotOf(3)));
+      expect(texts()).toEqual([...shown, "user:질문 3", "assistant:답 3"]);
+    });
+
+    // 다른 노드의 대화는 `ai_message` 가 적은 행의 시작 시각보다 늦게 시작했을 때만 붙인다.
+    it("ai_message 만 받고 소켓이 끊긴 사이 다음 AI 노드가 시작했으면 그 대화도 붙인다", () => {
+      act(() =>
+        getHandler("execution.node.started")({
+          executionId: "exec-1",
+          nodeId: NODE_ID,
+          nodeExecutionId: ROW_ID,
+          nodeType: "ai_agent",
+          nodeLabel: "Agent",
+          startedAt: STARTED_AT,
+        }),
+      );
+      act(() =>
+        getHandler("execution.ai_message")({
+          executionId: "exec-1",
+          nodeId: NODE_ID,
+          nodeExecutionId: ROW_ID,
+          message: "답 1",
+          messages: messagesOf(1),
+          turnCount: 1,
+        }),
+      );
+      expect(state().conversationCoverage).toMatchObject({
+        nodeExecutionId: ROW_ID,
+        startedAt: STARTED_AT,
+      });
+
+      const next = snapshotOf(1);
+      const [row] = next.nodeExecutions as Array<Record<string, unknown>>;
+      act(() =>
+        emitSnapshot({
+          ...next,
+          nodeExecutions: [
+            {
+              ...row,
+              id: "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c12",
+              nodeId: "ai-node-2",
+              startedAt: "2026-04-01T00:01:00Z",
+            },
+          ],
+        }),
+      );
+
+      expect(texts()).toEqual([
+        "user:질문 1",
+        "assistant:답 1",
+        "user:질문 1",
+        "assistant:답 1",
+      ]);
+    });
+
+    // 압축 뒤의 목록은 옛 저장본과 앞부분이 달라서 글만 견주면 옛 턴을 새 턴으로 잘못 붙인다.
+    it("ai_message 로 받은 턴보다 앞선 턴의 늦은 스냅샷은 붙이지 않는다", () => {
+      act(() => liveWait(2));
+      act(() =>
+        getHandler("execution.ai_message")({
+          executionId: "exec-1",
+          nodeId: NODE_ID,
+          nodeExecutionId: ROW_ID,
+          message: "답 3",
+          messages: messagesOf(3).slice(2),
+          turnCount: 3,
+        }),
+      );
+      const before = state().conversationMessages;
+
+      act(() => emitSnapshot(snapshotOf(2)));
+
+      expect(state().conversationMessages).toBe(before);
+    });
+
+    it("이미 라이브로 받은 턴의 스냅샷은 대화를 바꾸지 않는다", () => {
+      act(() => liveWait(2));
+      const before = state().conversationMessages;
+
+      act(() => emitSnapshot(snapshotOf(2)));
+      act(() => emitSnapshot(snapshotOf(1)));
+
+      expect(state().conversationMessages).toBe(before);
+    });
+
+    it("스냅샷으로 붙인 뒤 다음 라이브 대기 이벤트가 오면 그 스레드로 맞춘다", () => {
+      act(() => liveWait(1));
+      act(() => emitSnapshot(snapshotOf(2)));
+
+      act(() => liveWait(3));
+
+      expect(texts().slice(-6)).toEqual([
+        "user:질문 1",
+        "assistant:답 1",
+        "user:질문 2",
+        "assistant:답 2",
+        "user:질문 3",
+        "assistant:답 3",
+      ]);
+      expect(state().conversationMessages).toHaveLength(7);
+    });
   });
 });

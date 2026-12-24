@@ -40,6 +40,7 @@ const COVERAGE_MATRIX: CoverageRow[] = [
   {
     field: "messages",
     sites: [
+      // 저장된 대화를 붙이는 `append-stored-messages.ts` 도 이 파일의 `readStoredOutput` 으로 읽는다.
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
       "codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts",
     ],
@@ -47,6 +48,8 @@ const COVERAGE_MATRIX: CoverageRow[] = [
   {
     field: "presentations",
     sites: [
+      // 저장된 대화를 붙일 때 화면에 없는 폼을 붙인다(`appendStoredMessages`).
+      "codebase/frontend/src/lib/conversation/append-stored-messages.ts",
       // Last-assistant attach in completed history hydration.
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
       // Live thread snapshot (turn-level) reads turn.presentations.

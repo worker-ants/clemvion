@@ -190,7 +190,7 @@ beforeEach(() => {
   isConnectedMock.mockReturnValue(true);
   state().reset();
   state().startExecution(EXECUTION_ID);
-  state().setConversationMessages(HISTORY);
+  state().setConversationMessages(HISTORY, null);
 });
 
 describe.each(REPLIES)("$name — 실패하면 고치던 값과 함께 다시 띄운다", (reply) => {
@@ -374,8 +374,6 @@ describe.each(REPLIES)("$name — 보낸 응답의 실패와 폴링 응답이 �
             },
           ],
         } as unknown as ExecutionData,
-        undefined,
-        { refreshConversation: true },
       ),
     );
   }

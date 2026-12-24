@@ -179,9 +179,10 @@ describe("useExecutionInteractionCommands", () => {
       type: "user",
       content: "확정",
       turnIndex: 1,
-      // 서버는 카드 응답에 `execution.user_message` 를 보내지 않는다. 폴링 갱신이 이 항목을 확정된
-      // 메시지로 세지 않도록 낙관적 항목으로 둔다.
+      // 서버는 카드 응답에 `execution.user_message` 를 보내지 않는다. 저장된 대화의 같은 턴과 짝지을
+      // 때까지 낙관적 항목으로 두고, 글이 달라도 짝지을 수 있게 카드 응답이라고 표시한다.
       optimisticPending: true,
+      viaCard: true,
     });
     expect(state.conversationMessages[0].presentation).toBeUndefined();
     expect(state.isWaitingAiResponse).toBe(true);
