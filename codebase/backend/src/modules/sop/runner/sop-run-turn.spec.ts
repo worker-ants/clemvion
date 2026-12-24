@@ -3522,6 +3522,97 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
       expect(replyMaterials(env).cases).toHaveLength(1);
     });
 
+    /**
+     * 분류가 요청 하나를 둘로 나누고 고객이 방법을 카드로 고른 경우다. 카드로 고른 방법은 `requested` 에만 남아 안전망이
+     * 걸리지 않는다. 처리는 한 번이고 남은 요청 건이 방법을 한 번 더 묻는다.
+     * 근거: NERV `CLE-SOP-TURN-CASE` Rationale 「안전망은 말로 고른 방법에만 건다」.
+     */
+    it('방법을 선택지 카드로 고르면 나중 요청 건을 지우지 않고, 처리는 한 번만 접수한다', async () => {
+      const env = setup((input) => {
+        // 불량 문의도 교환 · 반품에 닿는다. 분류는 요청 하나를 이 개념과 교환 · 반품 개념으로 나눈다.
+        (input.ontology!.instances as object[]).push({
+          id: 'inq.defect',
+          classId: 'Inquiry',
+          label: '불량 문의',
+        });
+        for (const to of ['exchange', 'return']) {
+          (input.ontology!.edges as object[]).push({
+            from: 'inq.defect',
+            name: 'handled-by',
+            to,
+          });
+        }
+        (input.tools as object[]).push({
+          id: 'orders.return',
+          type: 'update',
+          access: 'owner',
+          owner: { class: 'Order', via: '회원' },
+          input: { orderNo: { kind: 'string' } },
+          output: { result: { kind: 'string' } },
+        });
+        editProcedure(input, 'return', {
+          needs: {
+            주문번호: {
+              type: { kind: 'string' },
+              grounding: 'strict',
+              acquire: ['extract', 'ask'],
+            },
+          },
+          automation: 'confirm',
+          action: {
+            toolId: 'orders.return',
+            type: 'update',
+            params: { orderNo: '주문번호' },
+            idempotencyKey: ['주문번호'],
+          },
+        });
+      });
+      env.ports.tools.handlers['orders.return'] = () =>
+        toolOk({ result: '반품 접수' });
+      env.ports.llm.classifyBy.concept = () => ({
+        primary: 'inq.change',
+        others: [{ id: 'inq.defect', dependsOn: 'inq.change' }],
+      });
+      env.ports.llm.classifyBy.procedure = () => ({
+        primary: 'ASK',
+        others: [],
+      });
+
+      const first = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('상품이 고장 났어요. 어떻게 하면 되나요'),
+      );
+      expect(first.outcome).toBe('awaiting_choice');
+      const picked = await turn(env, first.state, {
+        kind: 'choice',
+        caseId: 'c1',
+        procedureId: 'return',
+      });
+      expect(picked.outcome).toBe('asking');
+      env.ports.llm.classifyBy.concept = () => ({ primary: null, others: [] });
+      const card = await turn(env, picked.state, message('A100 이에요'));
+      expect(card.outcome).toBe('awaiting_confirm');
+      const done = await turn(env, card.state, confirm(card));
+
+      expect(env.ports.tools.callsTo('orders.return')).toHaveLength(1);
+      expect(done.outcome).toBe('awaiting_choice');
+      expect(done.state.cases).toMatchObject([
+        { id: 'c1', status: 'done', requested: 'return', stated: null },
+        {
+          id: 'c2',
+          concept: 'inq.defect',
+          status: 'awaiting_choice',
+          pendingChoice: { options: ['exchange', 'return'] },
+        },
+      ]);
+      expect(
+        [first, picked, card, done]
+          .flatMap((result) => eventsOf(result, 'case'))
+          .some((event) => 'dropped' in event.data),
+      ).toBe(false);
+    });
+
     it('고른 방법에 닿지 않는 요청 건은 지우지 않는다', async () => {
       const env = setup();
       env.ports.llm.classifyBy.concept = () => ({
@@ -3825,7 +3916,9 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
    */
   describe('거절 재료: 절차를 고를 때와 선택지에서 뺀 후보를 고를 때', () => {
     /** 대안 절차 둘을 더한다. 취소를 거절하면 둘을 선택지로 낸다. */
-    const addAlternatives: Parameters<typeof setup>[0] = (input) => {
+    const addAlternatives: NonNullable<Parameters<typeof setup>[0]> = (
+      input,
+    ) => {
       for (const id of ['hold', 'later']) {
         (input.procedures as object[]).push({
           id,
@@ -3885,6 +3978,11 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
         },
       ]);
       expect(eventsOf(second, 'declined')).toEqual([]);
+      // 거절한 절차로 들어가지 않고 고른 절차로도 남기지 않는다.
+      expect(eventsOf(second, 'transition')).toEqual([]);
+      expect(second.state.cases[0].requested).toBe(
+        first.state.cases[0].requested,
+      );
       return { onSelect, onChoice };
     }
 
@@ -3974,31 +4072,96 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
       });
     });
 
-    it('기다리는 사이 조건이 참이 되면 거절과 선택지는 그대로 두고 값은 싣지 않는다', async () => {
-      const env = setup((input) => {
-        addAlternatives(input);
-        editProcedure(input, 'cancel', {
-          condition: { '>=': [{ daysSince: { var: '상태' } }, 14] },
-          unavailable: '2주가 지나야 취소할 수 있습니다',
+    describe('기다리는 사이 조건이 참이 됐을 때', () => {
+      /** 취소는 `상태` 의 날짜에서 14일이 지나야 할 수 있다. 첫 턴은 13일째, 다음 턴은 15일째다. */
+      async function waitUntilAllowed(second: SopTurnInput) {
+        const env = setup((input) => {
+          addAlternatives(input);
+          editProcedure(input, 'cancel', {
+            condition: { '>=': [{ daysSince: { var: '상태' } }, 14] },
+            unavailable: '2주가 지나야 취소할 수 있습니다',
+          });
         });
-      });
-      env.ports.tools.handlers['orders.get'] = () =>
-        toolOk({ status: '2026-11-26' });
-      env.ports.clock.now = () => new Date('2026-12-09T00:00:00.000Z');
-
-      const { onSelect, onChoice } = await declineTwice(env, () => {
+        env.ports.tools.handlers['orders.get'] = () =>
+          toolOk({ status: '2026-11-26' });
+        env.ports.clock.now = () => new Date('2026-12-09T00:00:00.000Z');
+        env.ports.llm.classifyBy.procedure = () => ({
+          primary: 'cancel',
+          others: [],
+        });
+        env.ports.llm.classifyBy.choice_answer = () => ({
+          primary: 'cancel',
+          others: [],
+        });
+        const first = await turn(
+          env,
+          createInitialSopRunnerState(),
+          message('A100 주문 취소해 주세요'),
+        );
+        expect(replyMaterials(env).cases[0].declined).toEqual([
+          {
+            procedure: '주문 취소',
+            reason: '2주가 지나야 취소할 수 있습니다',
+            values: { 상태: '2026-11-26' },
+          },
+        ]);
+        expect(first.state.cases[0].pendingChoice).toMatchObject({
+          options: ['hold', 'later'],
+          excluded: ['cancel'],
+        });
         env.ports.clock.now = () => new Date('2026-12-11T00:00:00.000Z');
+        return { env, first, result: await turn(env, first.state, second) };
+      }
+
+      it('말로 고르면 보여 준 후보를 고른 것처럼 들어가고, 실행은 확인 카드를 거친 뒤 한 번만 한다', async () => {
+        const { env, result } = await waitUntilAllowed(
+          message('그래도 취소로 할래요'),
+        );
+
+        expect(result.outcome).toBe('awaiting_confirm');
+        expect(result.state.cases[0]).toMatchObject({
+          procedureId: 'cancel',
+          requested: 'cancel',
+          pendingChoice: null,
+        });
+        expect(eventsOf(result, 'choice').map((event) => event.data)).toEqual([
+          {
+            state: 'chosen',
+            options: ['hold', 'later'],
+            excluded: ['cancel'],
+            procedureId: 'cancel',
+            via: 'message',
+          },
+        ]);
+        expect(eventsOf(result, 'declined')).toEqual([]);
+        expect(replyMaterials(env).cases[0]).not.toHaveProperty('declined');
+        expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+
+        await turn(env, result.state, confirm(result));
+        expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
       });
 
-      const declined = {
-        procedure: '주문 취소',
-        reason: '2주가 지나야 취소할 수 있습니다',
-      };
-      expect(onSelect).toEqual([
-        { ...declined, values: { 상태: '2026-11-26' } },
-      ]);
-      // 이때 무엇을 말할지는 스펙에 없다. 지금 조건에 맞는 값을 거절 근거로 싣지 않는다.
-      expect(onChoice).toEqual([{ ...declined, values: {} }]);
+      it('구조화된 고르기 응답은 보여 준 후보가 아니므로 받지 않는다', async () => {
+        const { first, result } = await waitUntilAllowed({
+          kind: 'choice',
+          caseId: 'c1',
+          procedureId: 'cancel',
+        });
+
+        expect(result.outcome).toBe('awaiting_choice');
+        expect(result.state.cases[0].pendingChoice).toEqual(
+          first.state.cases[0].pendingChoice,
+        );
+        expect(eventsOf(result, 'choice').map((event) => event.data)).toEqual([
+          {
+            state: 'unmatched',
+            options: ['hold', 'later'],
+            excluded: ['cancel'],
+            via: 'choice',
+          },
+        ]);
+        expect(eventsOf(result, 'transition')).toEqual([]);
+      });
     });
   });
 

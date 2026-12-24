@@ -855,20 +855,6 @@ function pushDeclined(
   });
 }
 
-/**
- * 선택지에서 뺀 후보를 거절할 때 쓸 판정 값. 선택지에는 값을 남기지 않아 답을 받은 턴에 조건을 다시 읽는다. 다시 읽은
- * 결과로 거절을 거두지는 않는다. 그사이 조건이 참이 됐으면(날짜가 넘어간 경우 등) 거절 근거가 아니므로 비워 둔다.
- * 미확정은 action 직전에 거절한 절차라서 그때처럼 읽은 값을 쓴다.
- */
-function excludedReferenced(
-  rt: SopTurnRuntime,
-  item: SopCase,
-  procedure: CompiledProcedure,
-): Record<string, unknown> {
-  const judged = judgeProcedure(rt, item, procedure);
-  return judged.verdict === 'true' ? {} : judged.referenced;
-}
-
 function samePrefix(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;
   for (let index = 0; index < a.length - 1; index += 1) {
@@ -955,7 +941,12 @@ function noneResult(rt: SopTurnRuntime, item: SopCase): SopSelectResult {
   return 'waiting';
 }
 
-/** 선택지 답. 구조화된 응답은 보여 준 후보만, 자유 발화는 보여 준 후보 · 뺀 후보 · `NONE` 으로만 분류한다. */
+/**
+ * 선택지 답. 구조화된 응답은 보여 준 후보만 받는다. 자유 발화는 보여 준 후보 · 뺀 후보 · `NONE` 으로만 분류한다. 말로 뺀
+ * 후보를 고르면 조건을 지금 값으로 다시 판정한다. 참이면 보여 준 후보를 고른 것과 같이 들어가고, 거짓이거나 미확정이면
+ * 거절하고 계속 기다린다.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「선택지와 답」.
+ */
 export async function answerChoice(
   rt: SopTurnRuntime,
   item: SopCase,
@@ -998,16 +989,19 @@ export async function answerChoice(
   }
   if (picked !== null && choice.excluded.includes(picked)) {
     const procedure = rt.procedure(picked)!;
-    rt.trace.emit('choice', item.id, {
-      state: 'unmatched',
-      options: choice.options,
-      excluded: choice.excluded,
-      procedureId: picked,
-      via,
-    });
-    pushDeclined(rt, item, procedure, excludedReferenced(rt, item, procedure));
-    rt.caseTurn(item.id).excludedPick = picked;
-    return 'blocked';
+    const judged = judgeProcedure(rt, item, procedure);
+    if (judged.verdict !== 'true') {
+      rt.trace.emit('choice', item.id, {
+        state: 'unmatched',
+        options: choice.options,
+        excluded: choice.excluded,
+        procedureId: picked,
+        via,
+      });
+      pushDeclined(rt, item, procedure, judged.referenced);
+      rt.caseTurn(item.id).excludedPick = picked;
+      return 'blocked';
+    }
   }
   if (picked === null) {
     rt.trace.emit('choice', item.id, {
