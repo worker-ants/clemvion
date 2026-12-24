@@ -160,6 +160,8 @@ describe('tool-payload-save-warning — evaluateAiAgentToolPayloadWarnings', () 
     expect(res[0].params?.node).toBe('Agent');
     expect(typeof res[0].params?.bytes).toBe('number');
     expect(res[0].params?.culprit).toContain('mcp:');
+    // 개수 상한을 넘지 않았으면 문구에 개수 상한을 붙이지 않는다.
+    expect(res[0].message).not.toMatch(/or \d+ tools/);
     // 통합 조회는 배치(단일 호출, id 배열).
     expect(deps.loadIntegrations).toHaveBeenCalledTimes(1);
     expect(deps.loadIntegrations).toHaveBeenCalledWith(['abcdef1234567890']);
