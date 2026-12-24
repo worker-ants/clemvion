@@ -2,19 +2,19 @@
 id: "CLE-ENG-SPECHEADING"
 title: "스펙 문서 제목과 앵커 규약"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "2d9ac66e4dd486cff21d47daece1d1a09c35682161d8e9ec9ece96510d4f5ae7"
+content_hash: "25a4a1f54614b483c9ccb0340fc7c6b6965bae42825e5a4b9e1d4f7d16446c29"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "e3bc3cef7997a8a850b980b15d7601b9cd44bf892535779a2b70b490380f8b20"
-etag: "sha256-5da6cf87a5c10f8db84989291a66dc447ed69d1fa23c8d208c9ddd133528df69"
+mirror_sha256: "844ab68f6d03972d1f8c550c386164e14d7aa393422fcafc3db97a2a41b4b133"
+etag: "sha256-964f8c52cd796d23fa63d57362c4bf73be0f9772a778c8a467f346b10746e80d"
 ---
 > 구현 상태: 일부 적용(계정 문서 · 초안 저장 가드 · 미러 앵커 래칫) · 원문: 없음 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -116,7 +116,7 @@ etag: "sha256-5da6cf87a5c10f8db84989291a66dc447ed69d1fa23c8d208c9ddd133528df69"
 
 결정일: 2026-12-17
 
-SOP 에이전트 0단계 스펙의 일관성 검토(2026-12-04)에서 새 문서 다섯 편의 제목에 용어 사전의 쓰지 않는 표기가 있다는 지적이 나왔다. 본문은 그때 고쳤다. 제목은 초안 저장 도구로 바꿀 수 없어(`meta_change_not_allowed`) 그대로 남았다. NERV Task `CLE-T-SYTHXE` 에서 제목을 그대로 두고 이 규약의 표에 적기로 했다.
+SOP 에이전트 0단계 스펙의 일관성 검토(2026-12-04)에서 새 문서 다섯 편의 제목에 용어 사전의 쓰지 않는 표기가 있다는 지적이 나왔다. 본문은 그때 고쳤다. 제목은 초안 저장 도구로 바꿀 수 없어(`meta_change_not_allowed`) 그대로 남았다. NERV Task `CLE-T-SYTHXE` 에서 제목을 그대로 두고 이 규약의 표에 적기로 했다. 이 다섯 제목은 뒤에 바꿨다([예외 표에 있던 다섯 제목을 표준 용어로 바꾼다](#예외-표에-있던-다섯-제목을-표준-용어로-바꾼다)).
 
 기각한 대안:
 
@@ -136,7 +136,7 @@ SOP 에이전트 0단계 스펙의 일관성 검토(2026-12-04)에서 새 문서
 - [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md)
 - [SOP 추적과 평가 — SOP 골든셋](../CLE-SOP/CLE-SOP-EVAL-GOLDEN.md)
 
-제목을 바꿔도 키와 앵커는 그대로라 링크는 끊기지 않는다. 링크 텍스트와 코드 주석에 적은 제목은 저절로 바뀌지 않으므로 같은 Task 에서 새 제목으로 고쳤다. 링크가 있는 스펙마다 초안 승인이 한 번씩 드는 비용은 받아들인다.
+문서 제목을 바꿔도 키와 앵커는 그대로라 링크는 끊기지 않는다. 링크 텍스트와 코드 주석에 적은 제목은 저절로 바뀌지 않으므로 같은 Task 에서 새 제목으로 고쳤다. 링크가 있는 스펙마다 초안 승인이 한 번씩 드는 비용은 받아들인다.
 
 기각한 대안:
 

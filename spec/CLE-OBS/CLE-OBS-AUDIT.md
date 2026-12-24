@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDIT"
 title: "감사 로그"
 type: "feature"
-version: 16
+version: 18
 status: "approved"
 requirements: ["REQ-AUDIT-001", "REQ-AUDIT-002", "REQ-AUDIT-003", "REQ-AUDIT-004", "REQ-AUDIT-005", "REQ-AUDIT-006", "REQ-AUDIT-007", "REQ-AUDIT-008", "REQ-AUDIT-009", "REQ-AUDIT-010", "REQ-AUDIT-011", "REQ-AUDIT-012", "REQ-AUDIT-013", "REQ-AUDIT-014", "REQ-AUDIT-015", "REQ-AUDIT-016", "REQ-AUDIT-017", "REQ-AUDIT-019", "REQ-AUDIT-020", "REQ-AUDIT-021", "REQ-AUDIT-022", "REQ-AUDIT-023", "REQ-AUDIT-024", "REQ-AUDIT-025", "REQ-AUDIT-026", "REQ-AUDIT-027", "REQ-AUDIT-028", "REQ-AUDIT-029", "REQ-AUDIT-030", "REQ-AUDIT-031", "REQ-AUDIT-032", "REQ-AUDIT-033"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "4cbc9e130823a01773dbe922dcab8af9aed3cd7e7ea2202739d9e6314f9714e7"
+content_hash: "308ee89997d9736bde42eead8b5ec0df9a6716079f46032dec896cd0fba58feb"
 read_as: "approved_fallback"
-task: "CLE-T-95Q05C"
+task: "CLE-T-S56K6B"
 source_paths: ["spec/1-data-model.md", "spec/5-system/1-auth.md", "spec/conventions/audit-actions.md", "spec/data-flow/1-audit.md"]
-mirror_sha256: "f19286c256ecf43b4a29ab2ed47f2e3acbc8efedb790a5dc9118d08212ce0549"
-etag: "sha256-aec682ee4f4fdaddffbe23d42d0bc341ae136276992eb6a987307672b502e344"
+mirror_sha256: "ff3c5d4d8f7d4b46cbcda8ff6aea9fe90f21d22df8bd29343fecd9e24b2339e3"
+etag: "sha256-263215fb06f5a7a871dc0f3142f9c1caa987386de3fe474f10ad465b739dddcb"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/1-auth.md` (§4, Rationale 4.1.B), `spec/data-flow/1-audit.md`, `spec/1-data-model.md` (§2.18), `spec/conventions/audit-actions.md` (§3 레지스트리의 구현 상태와 기록 규칙) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -192,6 +192,8 @@ NERV Task `CLE-T-N93N9K` 에서 사람이 정했다. 그전에는 보존 정책�
 
 결정일: 2026-12-04
 
-웹채팅 고객 식별 시크릿은 엔드포인트 하나(`POST /api/triggers/:id/identity/rotate-secret`)가 없으면 발급하고 있으면 교체한다([시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#발급과-교체를-한-엔드포인트로-둔다)). 그래서 감사 action 도 `trigger.identity_secret_rotated` 하나로 두고 첫 발급은 `details.firstIssue` 로 가른다. 이름은 같은 트리거의 `trigger.notification_secret_rotated` 와 같은 꼴이다. 첫 발급을 `details` 로 가르는 방식은 WebAuthn 첫 등록을 `details.firstCredential` 로 가르는 REQ-AUDIT-007 과 같다. 유예 없이 직전 시크릿을 지운 교체는 유출 대응일 수 있어 `details.revokePrevious` 로 따로 남긴다.
+웹채팅 고객 식별 시크릿은 엔드포인트 하나(`POST /api/triggers/:id/identity/rotate-secret`)가 없으면 발급하고 있으면 교체한다([웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#발급과-교체를-한-엔드포인트로-둔다)). 그래서 감사 action 도 `trigger.identity_secret_rotated` 하나로 두고 첫 발급은 `details.firstIssue` 로 가른다. 이름은 같은 트리거의 `trigger.notification_secret_rotated` 와 같은 꼴이다. 첫 발급을 `details` 로 가르는 방식은 WebAuthn 첫 등록을 `details.firstCredential` 로 가르는 REQ-AUDIT-007 과 같다. 유예 없이 직전 시크릿을 지운 교체는 유출 대응일 수 있어 `details.revokePrevious` 로 따로 남긴다.
+
+이 시크릿은 2026-10-17 결정([첫 발급 표시는 생성과 수정 기록에 싣는다](CLE-OBS-AUDIT-CATALOG.md#첫-발급-표시는-생성과-수정-기록에-싣는다))의 예외다. 그 결정은 트리거 생성 · 수정 요청이 함께 발급한 비밀을 그 요청 행의 `details.issuedSecrets` 로 표시한다. 고객 식별 시크릿은 생성 · 수정 요청이 발급하지 않으므로 `issuedSecrets` 에 들지 않는다. 첫 발급도 이 action 의 행 하나로 남는다.
 
 기각한 대안은 첫 발급용 `trigger.identity_secret_issued` 를 따로 두는 안이다. 엔드포인트 하나가 결과에 따라 두 action 가운데 하나를 고르게 되고 감사 로그를 거르는 사람도 두 action 을 함께 걸어야 한다.

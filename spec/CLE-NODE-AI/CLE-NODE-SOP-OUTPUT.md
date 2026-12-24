@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "6e96746415ab72c3ee505694f8c9daaaabfa3d5d97a03f22fc1b5cdd23e1ac5d"
+content_hash: "d9bdea2d4cefa4ff65859612325759e8f025398476a34a06c94bc323f2f1a9d4"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "ad57db1b7b9747db37245be4ed83c4d3964e850f4a4f77eb75cc0efe8c255d0e"
-etag: "sha256-9a125825829cd0108498ff731aa3bad156644ad89551763fdb69233ef3e866b5"
+mirror_sha256: "41d13a09fb15ed4d7485b9fa9ce02d8e07f9a546140486e2b81067cc56fc62ea"
+etag: "sha256-1a997486b14e8912537e5c23a739ab06f4136c04695d54524513fd4373a11899"
 ---
 ## 개요
 
@@ -107,258 +107,15 @@ interface SopCaseOutput {
 
 ## 출력 예시
 
-케이스마다 [노드 출력 규약 Principle 11](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-출력-예시-작성-규칙)의 형식으로 쓴다. 첫 케이스 뒤로는 앞 케이스와 같은 부분과 `messages` · `turnDebug` 를 `"..."` 로 줄였다. 재개 체크포인트는 [실행 — 재개 체크포인트](CLE-NODE-SOP-EXEC.md#재개-체크포인트)가 정하고 예시에서 뺐다.
-
-### Case: 입력 대기
-
-```json
-{
-  "config": {
-    "procedureBookId": "01a23b00-0000-7000-8000-0000000000b1",
-    "procedureBookName": "Cafe24 CS 표준",
-    "connections": { "cafe24": "01a23b00-0000-7000-8000-0000000000c1" },
-    "llmConfigId": "01a23b00-0000-7000-8000-0000000000d1",
-    "model": "gpt-4o-mini",
-    "maxTransitionsPerTurn": 10,
-    "maxTurns": 30,
-    "toolTimeoutSec": 30
-  },
-  "output": {
-    "result": {
-      "sessionId": "01a23c00-0000-7000-8000-000000000001",
-      "endReason": null,
-      "definitionVersion": 12,
-      "turnCount": 1,
-      "message": "반품하실 주문번호를 알려 주세요.",
-      "messages": ["..."],
-      "cases": [
-        { "caseId": "c-1", "concept": "return", "procedure": "proc.return.create", "status": "active", "actions": [], "values": {} }
-      ],
-      "handoff": null,
-      "principal": { "userId": "member1029", "method": "hmac", "source": { "service": "cafe24", "mallId": "myshop" } }
-    }
-  },
-  "meta": {
-    "durationMs": 2100,
-    "model": "gpt-4o-mini",
-    "inputTokens": 900,
-    "outputTokens": 60,
-    "totalTokens": 960,
-    "thinkingTokens": 0,
-    "interactionType": "ai_conversation",
-    "turnDebug": [{ "turnIndex": 1, "llmCalls": ["..."], "totalDurationMs": 2100 }]
-  },
-  "status": "waiting_for_input"
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `config.*` | | [설정 에코](#설정-에코) |
-| `output.result` | SopAgentResult | 첫 진입 대기는 `message` 가 `""`, `turnCount` 가 0, `cases` 가 빈 배열이다 |
-| `meta.*` 토큰 · `durationMs` | number | 노드 진입부터 지금까지 성공한 LLM 호출의 합. `meta.model` 은 판단용 모델이다 |
-| `meta.turnDebug` | TurnDebugEntry[] | 최근 50턴([LLM 호출 기록](#llm-호출-기록)) |
-| `conversationConfig.pendingChoices?` | SopPendingChoice[] | 핸들러 출력에는 없다. 핸들러는 선택지를 `_resumeState.pendingChoices` 에 싣는다. 이 키는 엔진이 대기 저장 출력과 대기 이벤트 `nodeOutput` 에 얹는 wire 전용 키다([노드 출력 규약 4.3](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#43-입력-대기-상태의-출력-값-노드별)). 선택지가 있을 때만 있다([선택지](CLE-NODE-SOP-CARD.md#선택지)) |
-| `status` | `"waiting_for_input"` | 엔진이 실행을 멈춘다 |
-
-### Case: 확인 카드 대기
-
-```json
-{
-  "config": { "procedureBookId": "01a23b00-0000-7000-8000-0000000000b1", "...": "(입력 대기와 같은 구조)" },
-  "output": {
-    "result": { "...": "(입력 대기와 같은 구조)", "turnCount": 3, "message": "아래 내용으로 반품을 접수할까요?" }
-  },
-  "meta": { "...": "(입력 대기와 같은 구조)", "interactionType": "sop_confirmation" },
-  "status": "waiting_for_input",
-  "_resumeState": { "pendingConfirmations": [ { "...": "(확인 카드, CLE-NODE-SOP-EXEC 「대기 출력」)" } ], "pendingChoices": [], "...": "(재개 상태의 나머지 필드)" }
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `meta.interactionType` | `"sop_confirmation"` | 확인 카드 대기 표면. 카드 목록은 [대기 출력](CLE-NODE-SOP-CARD.md#대기-출력)의 `conversationConfig.pendingConfirmations` 로 나간다. 외부 표면에서는 `ai_conversation` 으로 합친다 |
-| `_resumeState` | object(최상위) | 재개 상태. 핸들러는 카드를 `pendingConfirmations`, 선택지를 `pendingChoices` 에 싣는다. 엔진은 노드 실행 행에 저장할 때 이 필드를 지운다 |
-| `conversationConfig` | object | 핸들러 출력에는 없다. 엔진이 대기 저장 출력과 대기 이벤트 `nodeOutput` 에 얹는 wire 전용 키다([노드 출력 규약 4.3](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#43-입력-대기-상태의-출력-값-노드별)). 카드 · 선택지가 있을 때만 있다. `pendingConfirmations` 는 카드, `pendingChoices` 는 선택지다. 선택지는 카드와 함께 있을 때도 싣는다. 엔진이 재개 때 직전 대기 저장 출력의 `conversationConfig` 에서 카드 · 선택지를 재개 상태로 되돌려 넣는다. EIA 상태 조회는 `context.nodeOutput.conversationConfig` 로 내보낸다. 재개 체크포인트(`_resumeCheckpoint`)에는 넣지 않는다 |
+케이스마다 [노드 출력 규약 Principle 11](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-출력-예시-작성-규칙)의 형식으로 쓴 예시 JSON 과 필드 표는 [출력 예시](CLE-NODE-SOP-OUTPUT-CASES.md)에 있다.
 
 ### Case: 재개 직후
 
-확인 카드 응답으로 재개한 턴이다. 엔진이 직전 대기 스냅샷을 이어 만들고 턴 처리 전에 한 번 낸다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md)).
-
-```json
-{
-  "config": { "...": "(입력 대기와 같은 구조)" },
-  "output": {
-    "result": { "...": "(직전 대기와 같은 구조)" },
-    "interaction": {
-      "type": "form_submitted",
-      "data": { "decision": "confirm", "caseId": "c-1", "actionId": "a-3", "version": 12, "via": "sop_confirmation" },
-      "receivedAt": "2026-12-04T06:42:01.123Z"
-    }
-  },
-  "meta": { "...": "(직전 대기와 같은 구조)", "interactionType": "ai_conversation", "durationMs": 0 },
-  "status": "resumed"
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `output.interaction.type` | `"message_received"` \| `"form_submitted"` | 메시지와 선택지 버튼은 `message_received`, 확인 카드 응답은 `form_submitted` |
-| `output.interaction.data` | object | 메시지는 `{ content, role: "user" }`. 카드 응답은 `formData` 의 `decision` · `caseId` · `actionId` · `version` · `changes?` 에 `via: "sop_confirmation"` 을 더한 것이다([응답](CLE-NODE-SOP-CARD.md#응답)) |
-| `meta.interactionType` | `"ai_conversation"` | 메시지 · 선택 · 카드 응답 어느 것으로 재개해도 같다. 직전 대기가 `sop_confirmation` 이어도 같다. 크래시 재구동과 대기 판정이 이 값으로 AI 대화 재개 스냅샷을 찾는다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#대기-진입-직전의-읽기-창-정규화)) |
-| `meta.*` 나머지 | | 직전 대기의 값을 잇고 `durationMs` 는 0 이다 |
-| `status` | `"resumed"` | 일시 표지. 턴이 끝나면 대기나 끝난 출력이 덮는다 |
-
-### Case: 모두 끝남
-
-Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청 응답에는 만든 대상 ID 가 없어서 action 에 `id` 가 없다.
-
-```json
-{
-  "config": { "...": "(입력 대기와 같은 구조)" },
-  "output": {
-    "result": {
-      "sessionId": "01a23c00-0000-7000-8000-000000000001",
-      "endReason": "completed",
-      "definitionVersion": 12,
-      "turnCount": 4,
-      "message": "반품 요청을 접수했습니다. 쇼핑몰에서 확인한 뒤 처리됩니다.",
-      "messages": ["..."],
-      "cases": [
-        {
-          "caseId": "c-1",
-          "concept": "return",
-          "procedure": "proc.return.create",
-          "status": "done",
-          "actions": [
-            { "tool": "orders.createReturn", "api": "cafe24 returnrequests_create", "callId": "c-7", "outcome": "ok" }
-          ],
-          "values": {
-            "주문번호": { "value": "20261201-0000011", "source": "api" },
-            "사유구분": { "value": "K", "source": "user-classified" }
-          }
-        }
-      ],
-      "handoff": null,
-      "principal": { "userId": "member1029", "method": "hmac", "source": { "service": "cafe24", "mallId": "myshop" } }
-    }
-  },
-  "meta": { "durationMs": 3400, "model": "gpt-4o-mini", "inputTokens": 5200, "outputTokens": 410, "totalTokens": 5610, "thinkingTokens": 0, "interactionType": "ai_conversation", "turnDebug": ["..."] },
-  "port": "completed",
-  "status": "ended"
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `output.result.cases[].status` | string | 포트로 나갈 때 `idle` 은 `done` 으로 바꾼다 |
-| `output.result.cases[].actions[].outcome` | string | `ok` · `mocked` 또는 실패 분류. 실행 여부는 이 값으로 판단한다 |
-| `output.result.cases[].actions[].id?` | string | 만든 대상 ID. 만든 대상이 없으면 없다 |
-| `output.result.principal.source` | object \| null | 회원 ID 출처. 출처가 없으면 `null` 이다 |
-| `port` | `"completed"` | 시스템 포트 |
-| `status` | `"ended"` | |
-
-### Case: 처리 넘김
-
-```json
-{
-  "config": { "...": "(입력 대기와 같은 구조)" },
-  "output": {
-    "result": {
-      "...": "(모두 끝남과 같은 구조)",
-      "endReason": "handoff",
-      "cases": [
-        { "caseId": "c-1", "concept": "return", "procedure": "proc.return.create", "status": "handed_off", "actions": [], "values": { "주문번호": { "value": "20261201-0000011", "source": "api" } } }
-      ],
-      "handoff": {
-        "reason": "approval_required",
-        "caseId": "c-1",
-        "values": { "주문번호": { "value": "20261201-0000011", "source": "api" } },
-        "pendingAction": {
-          "tool": "orders.createReturn",
-          "api": "cafe24 returnrequests_create",
-          "args": { "orderNo": { "value": "20261201-0000011", "source": "api" } },
-          "level": "approve"
-        },
-        "detail": {}
-      }
-    }
-  },
-  "meta": { "...": "(모두 끝남과 같은 구조)" },
-  "port": "handoff",
-  "status": "ended"
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `output.result.handoff` | SopHandoffOutput | 아래 [처리 넘김 출력](#처리-넘김-출력) |
-| `output.result.cases[].status` | string | 할 일이 남은 다른 요청 건은 `handed_off` 다 |
-| `port` | `"handoff"` | 시스템 포트 |
-
-### Case: 고객 종료
-
-```json
-{
-  "config": { "...": "(입력 대기와 같은 구조)" },
-  "output": { "result": { "...": "(모두 끝남과 같은 구조)", "endReason": "user_ended", "handoff": null } },
-  "meta": { "...": "(모두 끝남과 같은 구조)" },
-  "port": "user_ended",
-  "status": "ended"
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `output.result.cases[].status` | string | 진행 중 상태를 그대로 싣는다 |
-| `meta.turnDebug` | TurnDebugEntry[] | 대화 종료 명령으로 끝나면 LLM 을 부르지 않아 항목이 늘지 않는다 |
-| `port` | `"user_ended"` | 시스템 포트 |
-
-### Case: 최대 턴
-
-```json
-{
-  "config": { "...": "(입력 대기와 같은 구조)", "maxTurns": 30 },
-  "output": { "result": { "...": "(모두 끝남과 같은 구조)", "endReason": "max_turns", "turnCount": 30, "handoff": null } },
-  "meta": { "...": "(모두 끝남과 같은 구조)" },
-  "port": "max_turns",
-  "status": "ended"
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `output.result.turnCount` | number | 최대 턴에 닿았으면 `config.maxTurns` 와 같다. 세션 LLM 호출 한도로 이 케이스가 되면 더 작을 수 있다([이 케이스가 아닌 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
-| `port` | `"max_turns"` | 시스템 포트. `maxTurns` 가 0 이면 최대 턴으로는 끝나지 않는다 |
+확인 카드 응답이나 메시지로 재개한 턴에 엔진이 한 번 내는 출력이다. `output.interaction` 과 `meta.interactionType` 의 값은 [Case: 재개 직후](CLE-NODE-SOP-OUTPUT-CASES.md#case-재개-직후)에 있다.
 
 ### Case: 에러
 
-```json
-{
-  "config": { "...": "(입력 대기와 같은 구조)" },
-  "output": {
-    "result": { "...": "(모두 끝남과 같은 구조)", "endReason": "error", "message": "(턴 처리가 만든 고정 안내)", "handoff": null },
-    "error": {
-      "code": "LLM_RATE_LIMIT",
-      "message": "...",
-      "details": { "retryable": true, "retryAfterSec": 30, "llmErrorClass": "rate_limit" }
-    }
-  },
-  "meta": { "...": "(모두 끝남과 같은 구조)" },
-  "port": "error",
-  "status": "ended",
-  "_retryState": { "...": "(턴 전 상태와 그 턴의 입력, expiresAt)" }
-}
-```
-
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| `output.error.code` | string | [에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)의 코드 |
-| `output.error.details.retryable` | boolean | 늘 싣는다 |
-| `output.error.details.retryAfterSec?` | number | `rate_limit` 이고 제공자가 대기 시간을 알렸을 때의 초 단위 값(올림). 0 이하거나 `_retryState` 만료 시한(기본 60분) 이상이면 싣지 않는다 |
-| `output.error.details.llmErrorClass?` | string | LLM 에러일 때 분류 원문 |
-| `output.result` | SopAgentResult | 그때까지의 결과. 요청 건은 진행 중 상태 그대로다 |
-| `_retryState` | object(최상위) | `retryable` 이 true 일 때만 싣는다([재시도](CLE-NODE-SOP-EXEC.md#재시도)) |
+`output.error` 와 `_retryState` 를 싣는 규칙, `details.retryAfterSec` 을 싣지 않는 값은 [Case: 에러](CLE-NODE-SOP-OUTPUT-CASES.md#case-에러)에 있다.
 
 ## 처리 넘김 출력
 
@@ -380,7 +137,8 @@ interface SopHandoffOutput {
 - 턴 처리의 넘김 결과에서 옮긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)). 넘김 결과의 `cases` 는 `output.result.cases` 로 옮긴다.
 - `pendingAction` 은 `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었을 때만 있다. 받는 쪽은 `args` 의 값과 출처로 사람이 이어서 처리할 내용을 만든다.
 - `detail` 에는 `errorClass`, 닿은 한도 이름, 거절한 절차와 판정 값처럼 사유를 만든 사실이 들어간다. 제공자 원문 에러는 싣지 않는다.
-- 도구 실패가 사유를 만들었으면 `detail` 에 `errorClass` 와 실행기 코드 `code`(`SOP_TOOL_*`)를 함께 싣는다. 담당자는 이 코드로 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다([실행 — 도구 실행기 코드](CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
+- 되물을 값이 없어 `validation_failed` 로 넘겼으면 `detail` 에 그 값의 이름 `need` 와 이유 `reason` 을 싣는다. `reason` 은 `unanswerable`(조회에 고를 행이 없어 고객이 답할 수 없다)이나 `no_ask_step`(절차집에 물을 단계가 없다)이다. 되묻기 한도에 닿았으면 `need` 와 물은 수 `reasks` 를 싣는다([함께 묻기](../CLE-SOP/CLE-SOP-TURN-VALID.md#함께-묻기)). 다른 사유의 `reason` 은 값이 다르다([넘김 결과](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)).
+- 도구 실패가 사유를 만들었으면 `detail` 에 `errorClass` 와 실행기 코드 `code`(`SOP_TOOL_*`)를 함께 싣는다. 값 획득 조회가 실패해 `unanswerable` 로 넘긴 때도 같다. 담당자는 이 코드로 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다([실행 — 도구 실행기 코드](CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
 - 사유의 화면 표기는 부모 문서의 [처리 넘김 출력](CLE-NODE-SOP.md#처리-넘김-출력)에 있다.
 
 ## AI 노드 공통과의 관계
@@ -457,6 +215,24 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 - `handoff` · `limit` · `error` · `unmatched` · `node_end` 는 턴 끝에 강조해 보인다.
 - 이벤트가 없으면 「아직 기록이 없어요」를 보인다.
 
+## 구현 위치
+
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-output.ts` 출력 빌더(`output.result` · `meta` · 설정 에코). 요청 건 `actions[]`(`callId` 는 runner 의 `sopToolCallId`)와 처리 넘김 `pendingAction.api` 를 채운다
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` 턴 추적 저장 행을 핸들러 결과에 싣는 `attachTraceRows`, `node_end` 를 남기는 `recordNodeEnd`, runner 예외 · 대화 종료 에러의 `error` 이벤트를 남기는 `recordTurnError`, 턴 이벤트의 승인 버전 `turnBookVersion`
+- `codebase/backend/src/modules/execution-engine/utils/sop-agent-engine.ts` 추적 저장 행의 쓰기 · 발행 묶음 `sopTraceRecordOf`, `codebase/backend/src/modules/execution-engine/engine-driver.interface.ts` 같은 트랜잭션 쓰기 계약 `LinkedTransactionWrite`
+- `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 턴 기록을 재대기 · 노드 마감 저장과 같은 트랜잭션에 쓰고 커밋 뒤에 응답 이벤트와 추적을 차례로 보낸다(`emitReplyThenTrace`). 종료 턴의 답 본문은 `finalReplyText` 가 정한다. 재개 턴 에러는 `handleAiTurnError` 가 준비된 에러 출력을 쓰고 `finalizeAiNode` 가 추적을 실패 마감 트랜잭션에 쓴다. 커밋 뒤에 고정 안내 `execution.ai_message`, 추적 `execution.sop_trace`, `execution.node.failed` 를 차례로 보낸다
+- `codebase/backend/src/modules/executions/sop-trace/sop-trace.controller.ts` 추적 조회 API
+- `codebase/packages/ai-end-reason/` `SopAgentEndReason`
+- `codebase/frontend/src/components/editor/run-results/sop-trace/` 「절차 추적」 탭, `codebase/frontend/src/lib/stores/sop-trace-store.ts` 추적 이벤트, `codebase/frontend/src/lib/api/sop-trace.ts` 조회
+
+## 하위 문서
+
+| 문서 | 다루는 것 | 다루는 요구 내용 |
+| --- | --- | --- |
+| [출력 예시](CLE-NODE-SOP-OUTPUT-CASES.md) | 입력 대기부터 에러까지 여덟 케이스의 예시 JSON 과 필드 표 | 포트로 나갈 때와 턴이 에러로 끝날 때 싣는 출력 |
+
+요구사항 번호는 [SOP 에이전트 노드 「하위 문서」](CLE-NODE-SOP.md#하위-문서)에 있다.
+
 ## Rationale
 
 ### 요청 건 목록은 `cases` 다
@@ -484,3 +260,11 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 서버는 `retryAfterSec` 이 지나기 전의 마지막 턴 재시도를 거절한다. 대기 시간이 `_retryState` 만료 시한 이상이면 다 기다린 뒤에는 재시도 상태가 없어 [다시 시도]를 한 번도 쓸 수 없다. 값을 빼면 바로 재시도할 수 있고 제한이 풀리지 않았으면 같은 에러로 다시 끝난다. 0 이하는 기다릴 시간이 없다는 뜻이라 싣지 않는다.
 
 - 기각: 만료 시한으로 줄여 싣는 안. 그 시각에는 재시도 상태도 만료된다.
+
+### 출력 예시를 하위 문서로 나눈다
+
+결정일: 2026-12-24
+
+- 본문이 19,947자로 한도(20,000자)에 닿아 예시 JSON 여덟 개와 필드 표를 [출력 예시](CLE-NODE-SOP-OUTPUT-CASES.md)로 옮겼다(NERV Task `CLE-T-S56K6B`).
+- 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
+- 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.

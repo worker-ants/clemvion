@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "ff88442da7a06c75fbfa3979f0cb7ae900e1f1bf7166e6c0a092ef890b6841c4"
+content_hash: "ca65546284a24ec524e23ae8a6a763ff0e7d56bd4e8bb056891a20451c4857e1"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "3d78f442f5c45a790ebc55b57dad852e84a2766cf5800366610463b1fb5f020c"
-etag: "sha256-dde9805fd0b4c7d89129ab2578982f8f2c001e1d1f6d215fa4977b5b56fd14c0"
+mirror_sha256: "2913f732c73b56287084412dc6cbb0ba720a1f48b2e5647ad2d0dccb5f6e224a"
+etag: "sha256-8914a348f761906f0ce8e09e1d2c27917e5cbfe6daea590f0f23b79132e2196d"
 ---
 ## 개요
 
@@ -48,7 +48,7 @@ interface SopPendingConfirmation {
 ```
 
 - 카드 내용은 턴 처리가 만든 보류 action 에서 옮긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#확인-카드)). 노드는 값을 더하거나 고치지 않는다.
-- `name` 은 action 입력 이름이고 `label` 은 그 입력의 표시 이름이다. 절차집이 값에 이름을 붙였으면 `value` 에는 코드값 대신 그 이름이 실린다([값 출처와 검증 「값 이름」](../CLE-SOP/CLE-SOP-TURN-VALID.md#값-이름)).
+- `name` 은 action 입력 이름이고 `label` 은 그 입력의 표시 이름이다. 절차집이 값에 이름을 붙였으면 `value` 에는 코드값 대신 그 이름이 실린다([권한 경계와 LLM 에 넘기는 데이터 「값 이름」](../CLE-SOP/CLE-SOP-TURN-VALID-ACCESS.md#값-이름)).
 - `actionId` 는 턴 처리의 보류 action ID 다. 쓰기 action 실행 키의 `pendingActionId` 와 같은 값이다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - `editable` 은 출처가 `user` · `user-classified` · `llm-composed` · `default` 인 값이다. `api` · `previous-output` 값은 고칠 수 없다.
 - 카드를 기다리는 동안 메시지 입력은 열려 있다. 메시지가 오면 보통 턴으로 처리한다.
@@ -66,7 +66,7 @@ interface SopPendingConfirmation {
 - 어느 카드에 대한 응답인지는 `formData` 의 세 키로만 정한다. 노드와 엔진은 대기 중인 카드에서 빠진 키를 채우지 않는다.
 - `output.interaction.data` 에는 카드 응답 키(`decision` · `caseId` · `actionId` · `version`, `modify` 일 때 `changes`)만 옮긴다. runner 가 받은 입력과 같은 값이다. 다음 노드와 실행 기록에서 고객의 답과 고친 값을 볼 수 있고 크래시 재구동은 이 값으로 runner 입력을 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)).
 - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않는다. 응답이 없으므로 `execution.ai_message` 없이 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다.
-- 카드는 있지만 요청 건 · 보류 action · 승인 버전 가운데 하나라도 다르면 runner 가 실행하지 않고 지금 카드를 다시 보여 준다([확인 · 실행 · 처리 넘김 — 카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)). 노드는 응답을 그대로 넘긴다.
+- 카드는 있지만 요청 건 · 보류 action · 승인 버전 가운데 하나라도 다르면 runner 가 실행하지 않고 지금 카드를 다시 보여 준다([확인 카드 「카드 응답」](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)). 노드는 응답을 그대로 넘긴다.
 - 고객이 고른 버튼의 문구(「확정」 · 「취소」 · 「수정」)를 `ai_user` 항목으로 남긴다.
 
 ### 표면별 표시와 응답
@@ -95,35 +95,30 @@ interface SopPendingChoice {
 
 - 편집기 · 웹채팅 · 버튼을 지원하는 채널은 선택지를 버튼으로 보인다. 버튼을 누르면 그 문구를 보통 메시지로 보낸다.
 - 노드는 메시지 원문의 앞뒤 공백을 지운 값이 보여 준 선택지 문구 하나와 같으면 `{ kind: 'choice', caseId, procedureId }` 로 넘긴다. 같은 문구가 두 요청 건에 있으면 바꾸지 않고 메시지로 넘긴다.
-- 문구가 다르면 메시지로 넘긴다. runner 가 보여 준 후보 안에서만 분류한다([요청 건과 절차 진행](../CLE-SOP/CLE-SOP-TURN-CASE.md#선택지와-답)).
+- 문구가 다르면 메시지로 넘긴다. runner 가 보여 준 후보 안에서만 분류한다([절차 후보와 선택](../CLE-SOP/CLE-SOP-TURN-CASE-SELECT.md#선택지와-답)).
 - 버튼이 없는 채널에서도 고객이 문구를 그대로 쓰면 같은 길로 간다.
 
 ## 미결 사항
 
-- **버튼을 보낼 수 없는 채널**: 텍스트 답은 확정이 아니다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)). 그런 채널에서는 상태를 바꾸는 절차를 끝낼 수 없다. 저장할 때 경고할지 정한다.
+- **버튼을 보낼 수 없는 채널**: 텍스트 답은 확정이 아니다([확인 카드](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)). 그런 채널에서는 상태를 바꾸는 절차를 끝낼 수 없다. 저장할 때 경고할지 정한다.
 - **채팅 채널의 수정 응답**: 1단계 채팅 채널 카드에는 수정 버튼이 없다. 값을 고치는 네이티브 폼을 쓸지 정한다.
 - **위젯 안의 말투 섞임**: 웹채팅 위젯 · 채팅 채널의 카드 문구는 합쇼체로 정해져 있다(2026-12-03 결정, [다국어와 화면 문구 「규칙」](../CLE-UI/CLE-UI-I18N.md#규칙) 7). 위젯 화면 틀은 해요체라 위젯 안에서는 두 말투가 함께 보인다([다국어와 화면 문구 「적용 범위」](../CLE-UI/CLE-UI-I18N.md#적용-범위)). 2026-12-12 결정은 편집기 카드만 다뤘다. 이 조합을 그대로 둘지는 사람이 정한다.
 
 ## 구현 위치
 
-- `codebase/backend/src/nodes/ai/sop-agent/`
-  - `sop-agent-prompts.ts` 턴 결과의 카드 · 선택지를 대기 출력(`pendingConfirmations` · `pendingChoices`)으로 바꾼다. 대기 표면 `SOP_CONFIRMATION_INTERACTION_TYPE`, 보류 카드 판정 `hasPendingConfirmation`, 선택지 문구 일치 `matchChoice`, 턴을 돌리지 않은 재대기 표시 `SOP_TURN_SKIPPED_FIELD`
-  - `sop-agent-card-response.ts` 카드 응답 `formData` 의 형식 검증 `checkSopCardResponse`
-  - `sop-agent.handler.ts` 재개 입력 변환 `toTurnInput`, 누른 버튼 문구 `CONFIRMATION_LABELS`
-- `codebase/backend/src/modules/execution-engine/`
-  - `utils/sop-agent-engine.ts` 대기 저장 출력에 카드 · 선택지를 싣는 `withSopConversationPrompts`, 재개 때 되돌려 넣는 `restoreSopPendingPrompts`, 턴을 돌리지 않은 재대기 판정 `sopTurnSkipped`
-  - `waiting-surface-guard.ts` · `park-entry-dispatch.ts` · `resume-turn-dispatch.ts` `sop_confirmation` 을 `ai_conversation` 표면으로 다룬다
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-prompts.ts` 턴 결과의 카드 · 선택지를 대기 출력(`pendingConfirmations` · `pendingChoices`)으로 바꾼다. 대기 표면 `SOP_CONFIRMATION_INTERACTION_TYPE`, 보류 카드 판정 `hasPendingConfirmation`, 선택지 문구 일치 `matchChoice`, 턴을 돌리지 않은 재대기 표시 `SOP_TURN_SKIPPED_FIELD`
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-card-response.ts` 카드 응답 `formData` 의 형식 검증 `checkSopCardResponse`
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` 재개 입력 변환 `toTurnInput`, 누른 버튼 문구 `CONFIRMATION_LABELS`
+- `codebase/backend/src/modules/execution-engine/utils/sop-agent-engine.ts` 대기 저장 출력에 카드 · 선택지를 싣는 `withSopConversationPrompts`, 재개 때 되돌려 넣는 `restoreSopPendingPrompts`, 턴을 돌리지 않은 재대기 판정 `sopTurnSkipped`
+- `codebase/backend/src/modules/execution-engine/waiting-surface-guard.ts` · `codebase/backend/src/modules/execution-engine/park-entry-dispatch.ts` · `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts` `sop_confirmation` 을 `ai_conversation` 표면으로 다룬다
 - `codebase/backend/src/modules/external-interaction/external-interaction-type.ts` 외부 경로의 `ai_conversation` 합치기
-- `codebase/backend/src/modules/chat-channel/`
-  - `shared/sop-card.ts` 채널 카드 · 선택지 버튼과 버튼 콜백(`sc:` · `sp:`), 버튼을 보낼 수 없는 채널의 안내
-  - `shared/language-hint-defaults.ts` 카드 고정 문구, `providers/*/*-message.renderer.ts` 채널별 렌더링
-- `codebase/frontend/src/`
-  - `lib/conversation/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`
-  - `components/editor/run-results/sop-pending-prompts.tsx` 편집기 카드와 선택지 버튼, `lib/stores/execution-store.ts` 카드 응답 뒤 카드만 내리는 `resumeFromSopConfirmation`
-  - `lib/i18n/dict/ko/editor.ts` · `lib/i18n/dict/en/editor.ts` 편집기 카드 문구 `sopCard`
-- `codebase/channel-web-chat/src/`
-  - `lib/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`, `widget/use-eia-session.ts` 카드 응답 `respondToSopCard`
-  - `widget/components/sop-card.tsx` 위젯 카드, `lib/i18n/catalog.ts` 카드 문구 `sop.*`
+- `codebase/backend/src/modules/chat-channel/shared/sop-card.ts` 채널 카드 · 선택지 버튼과 버튼 콜백(`sc:` · `sp:`), 버튼을 보낼 수 없는 채널의 안내
+- `codebase/backend/src/modules/chat-channel/shared/language-hint-defaults.ts` 카드 고정 문구, `codebase/backend/src/modules/chat-channel/providers/*/*-message.renderer.ts` 채널별 렌더링
+- `codebase/frontend/src/lib/conversation/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`
+- `codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx` 편집기 카드와 선택지 버튼, `codebase/frontend/src/lib/stores/execution-store.ts` 카드 응답 뒤 카드만 내리는 `resumeFromSopConfirmation`
+- `codebase/frontend/src/lib/i18n/dict/ko/editor.ts` · `codebase/frontend/src/lib/i18n/dict/en/editor.ts` 편집기 카드 문구 `sopCard`
+- `codebase/channel-web-chat/src/lib/sop-prompts.ts` 카드 · 선택지 읽기와 카드 응답 `formData`, `codebase/channel-web-chat/src/widget/use-eia-session.ts` 카드 응답 `respondToSopCard`
+- `codebase/channel-web-chat/src/widget/components/sop-card.tsx` 위젯 카드, `codebase/channel-web-chat/src/lib/i18n/catalog.ts` 카드 문구 `sop.*`
 
 ## Rationale
 

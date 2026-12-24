@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "cf655e1743fe848fe5a85344bbacfe65681cf7572c88a58a5b2d7194ab2e3ce3"
+content_hash: "f12f334726da5fa6e155d737ad8edcf90461bb1bd8947b1cba7e09dbf951e7b6"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "38c1318ccc8babd86f62abeda3ec890c713124e0a71b774faf6e8689a3539a77"
-etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
+mirror_sha256: "c3d77b9a93009f2d630bd9d60514cd161395e064b176d3709cd7b11ffd953a24"
+etag: "sha256-fda82a885587712f7a357b06bac1690befe13285da7f9d5f2e247911018de614"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 
 이 문서가 맡는 것은 아래와 같다.
 
-- `turn_start.input`(턴 입력), `knowledge`(`mode: search`)의 필드, `tool_call.sourceCode`(도구 실패의 근거 코드), `turn_end.timings`(턴 소요 시간)
+- `turn_start.input`(턴 입력)과 고객 식별을 싣는 근거, `knowledge`(`mode: search`)의 필드, `tool_call` 과 `llm` 의 필드, `tool_call.sourceCode`(도구 실패의 근거 코드), `turn_end.timings`(턴 소요 시간)
 - `concept.claimed` 를 정하는 규칙
 - `candidates.narrowFailed` 를 남기는 경우
 - `unmatched` 를 남기는 판정
@@ -41,7 +41,7 @@ etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 
 ## 안내 문서 검색
 
-`knowledge`(`mode: search`)는 runner 가 응답 작성 직전에 부른 안내 문서 검색 한 번을 남긴다. 부르는 시점과 계약을 고르는 규칙은 [SOP 턴 처리 — LLM 연산](CLE-SOP-TURN-LLM.md#안내-문서-검색)이 정한다.
+`knowledge`(`mode: search`)는 runner 가 응답 작성 직전에 부른 안내 문서 검색 한 번을 남긴다. 부르는 시점과 계약을 고르는 규칙은 [SOP 턴 처리 — 응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색)이 정한다.
 
 | 필드 | 뜻 |
 | --- | --- |
@@ -51,16 +51,52 @@ etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 | `caseIds[]` | 이 검색 결과를 쓴 요청 건. 계약 ID 와 `topK` 가 같은 요청 건이 여럿이면 검색은 한 번이고 이벤트도 하나다 |
 | `ok` | 검색이 성공했는가 |
 | `results[]` | 결과 문서마다 `docId` 와 `score`. 검색 결과 순서다. 성공했는데 찾은 문서가 없으면 빈 배열이다 |
-| `errorClass` · `code` | 실패했을 때의 에러 분류와 실행기 코드(`SOP_TOOL_*`). 이름은 [SOP 도구 실행기](CLE-SOP-TOOL.md#결과)를 따른다 |
+| `errorClass` · `code` | 실패했을 때의 에러 분류와 실행기 코드(`SOP_TOOL_*`). 이름은 [SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과)를 따른다 |
 
 - 공통 필드 `caseId` 는 결과를 쓴 요청 건이 하나일 때만 단다. 여럿이면 null 이고 `caseIds[]` 로 가린다.
 - 검색이 실패해도 턴은 결과 없이 답하고 실패로 끝나지 않는다. 그래서 실패 기록은 이 이벤트에만 남는다.
 - 안내 문서 검색은 action 이 아니다. `tool_call` 이벤트를 남기지 않고 도구 호출 지표에도 들지 않는다.
 - `query` 는 `turn_start` 의 고객 메시지와 같은 규칙을 따른다.
 
+## 도구 호출
+
+필드는 실행기 결과([SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과))에서 이름을 바꾸지 않고 옮긴다.
+
+| 필드 | 뜻 |
+| --- | --- |
+| `callId` | 실행기 호출 ID. 다시 시도할 때마다 새로 만든다 |
+| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` 가운데 하나다 |
+| `effect` | 계약 종류(`type`). `read` · `create` · `update` · `delete` 가운데 하나이고 `read` 가 아니면 상태 변경 호출이다 |
+| `args` | 인자 이름마다 `{ value, source }` |
+| `ok` · `errorClass` · `code` · `sourceCode` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`), [근거 코드](#도구-실패의-근거-코드) |
+| `attempt` | 같은 action 의 몇 번째 시도인지(1부터) |
+| `durationMs` | 실행기에 들어가서 나올 때까지 걸린 시간 |
+| `dryRun` | 모의 응답을 받았는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
+| `replayed` | 같은 실행 키로 성공한 기록의 출력을 돌려받았는가 |
+| `owner` | `required`(소유자 도구인가), `method`(`path` · `check` · null), `result`(`matched` · `mismatched` · `no_principal` · null) |
+| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs`([외부 호출 기록](CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
+| `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
+| `outputFields[]` | 응답 매핑으로 얻은 출력 필드 이름. 값은 싣지 않는다 |
+
+## LLM 호출
+
+| 필드 | 뜻 |
+| --- | --- |
+| `op` | LLM 연산 이름 |
+| `role` | 쓴 모델 설정. `judgment`(판단용) · `compose`(응답 작성용) |
+| `promptVersion` · `promptHash` | 프롬프트 이름과 버전, 본문 해시(SHA-256 앞 12자) |
+| `provider` · `model` · `params` | 프로바이더, 모델, 생성 설정(온도 · 최대 토큰 등) |
+| `usage` | `input` · `output` · `thinking` 토큰 수 |
+| `durationMs` | 호출 소요 시간. 재생한 호출은 0 이다 |
+| `finish` | `stop` · `length` · `other` |
+| `schemaViolation` | 응답이 JSON 스키마를 어겼는가 |
+| `reasoningChars` | 생각 출력의 길이. 내용은 싣지 않는다 |
+| `callIndex` | 같은 턴 `turnDebug` 항목의 `llmCalls` 안 위치 |
+| `replayed` | SOP 골든셋 재생에서 기록을 돌려준 호출인가 |
+
 ## 도구 실패의 근거 코드
 
-`tool_call.sourceCode` 는 실행기가 실패를 분류할 때 근거로 쓴 실행 층 코드다. 실행기 결과의 `sourceCode`([SOP 도구 실행기](CLE-SOP-TOOL.md#결과))를 바꾸지 않고 옮긴다. `SOP_TOOL_AUTH_FAILED` 처럼 여러 원인을 묶은 실행기 코드에서 운영자가 원인을 가를 때 쓴다.
+`tool_call.sourceCode` 는 실행기가 실패를 분류할 때 근거로 쓴 실행 층 코드다. 실행기 결과의 `sourceCode`([SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과))를 바꾸지 않고 옮긴다. `SOP_TOOL_AUTH_FAILED` 처럼 여러 원인을 묶은 실행기 코드에서 운영자가 원인을 가를 때 쓴다.
 
 - 실행 층의 실패를 분류한 결과일 때만 값이 있다([실행기 코드](CLE-SOP-TOOL-OWNER.md#실행기-코드)). 성공한 호출, `not_found`, `output_mismatch`, 이미 접수된 클레임(`SOP_TOOL_ALREADY_APPLIED`), 권한 범위 부족, 실행 층을 부르기 전에 끝난 실패에는 없고 그때는 필드를 싣지 않는다.
 - 값은 서버가 정한 코드 이름이다(예: `HTTP_4XX` · `CAFE24_RATE_LIMITED` · `INTEGRATION_NOT_CONNECTED`). 상대 서비스의 응답 본문 · 에러 메시지 · 자체 에러 코드는 들어가지 않는다. 그래서 이 필드만의 길이 상한은 두지 않는다. 다른 필드와 똑같이 저장 전 자격 증명 가림과 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)을 거친다.
@@ -87,16 +123,18 @@ etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 
 ## 선택지 답 판정
 
-`concept.claimed` 는 이 메시지를 선택지의 답으로도 판정하는지 알린다. 판정 규칙의 정본은 [선택지와 답](CLE-SOP-TURN-CASE.md#선택지와-답)이다.
+`concept.claimed` 는 이 메시지를 선택지의 답으로도 판정하는지 알린다. 판정 규칙의 정본은 [선택지와 답](CLE-SOP-TURN-CASE-SELECT.md#선택지와-답)이다.
 
 - 메시지 턴에 선택을 기다리는 요청 건(`awaiting_choice` 이고 보여 준 선택지가 남음)이 하나라도 있으면 `true` 다. 없으면 `false` 다.
 - 메시지 턴의 `concept` 이벤트마다 싣는다. `primary` 가 `HUMAN` · `END` 이거나 개념 후보를 추리지 못한 경우도 같다.
 - `true` 는 답으로 판정했다는 뜻이고 답이 됐다는 뜻은 아니다. 답이 됐는지는 같은 턴 `choice` 이벤트의 `state` 로 본다.
+  - `chosen`: 보여 준 후보를 골랐거나, 조건으로 뺀 후보를 골랐고 다시 판정한 조건이 참이다. 그 절차로 들어간다.
+  - `unmatched`: 아무 후보도 고르지 않았거나, 뺀 후보를 골랐고 다시 판정한 조건이 거짓이거나 미확정이다. 뒤의 경우에만 고른 후보의 `procedureId` 를 싣는다.
 - 확인 카드(`awaiting_confirm`)만 기다리는 요청 건은 `true` 로 만들지 않는다. 글은 확인 카드의 답이 되지 않는다. 그 요청 건은 카드를 그대로 두고 다시 보여 준다.
 
 ## 진입 절차를 추리지 못했을 때
 
-진입 절차 후보가 한도를 넘어 임베딩으로 추려야 하는데 추리지 못하면 [후보 절차 검색](CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)대로 「해당 없음」과 같은 길로 간다. 이때 추적은 아래와 같다.
+진입 절차 후보가 한도를 넘어 임베딩으로 추려야 하는데 추리지 못하면 [후보 절차 검색](CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)대로 「해당 없음」과 같은 길로 간다. 이때 추적은 아래와 같다.
 
 - 그 요청 건의 `candidates` 를 한 번 남긴다. `selected` 는 null, `method` 는 `none` 이고 `narrowFailed` 에 이유를 싣는다. 이유 코드는 `concept.narrowFailed` 와 같다(`embedding_mismatch` · `embedding_failed`).
 - 요청 건에 지금 절차가 없으면 무엇을 원하는지 되묻는다. 지금 절차가 있으면 묻지 않고 기다린다.
@@ -111,7 +149,7 @@ etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 - 개념 분류가 메시지를 그 요청 건으로 보냈고(새로 열었거나 살아 있는 요청 건으로 보냄) 그 요청 건이 무엇을 원하는지 되묻지 않았다.
 - 그 요청 건이 이 메시지를 처리하면서 아래 이벤트를 하나라도 남겼다.
   - `transition` 또는 `declined`
-  - `choice` 의 `chosen`, 또는 메시지로 조건으로 뺀 후보를 고른 `unmatched`(`via: message` 이고 `procedureId` 가 있음)
+  - `choice` 의 `chosen`, 또는 메시지로 뺀 후보를 골랐지만 다시 판정한 조건이 참이 아닌 `unmatched`(`via: message` 이고 `procedureId` 가 있음)
   - `acquire` 가운데 고객 값을 받은 것(`ok` 가 참이고 `source` 가 `user` · `user-classified`)
 
 남기는 경우는 둘이다.
@@ -132,7 +170,7 @@ etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 
 [받지 못한 발화](CLE-SOP-EVAL.md#받지-못한-발화)가 세지 않는 「선택지에 답한 메시지」는 선택지 답 분류가 보여 준 후보나 조건으로 뺀 후보를 고른 메시지다. 선택지 답 분류도 「해당 없음」이면 그 메시지는 선택지에 답하지 않았으므로 다른 요청 건이 받지 않았다면 `concept` 으로 센다.
 
-`choice` 의 `state: unmatched` 는 고객의 답이 보여 준 선택지에 없었다는 뜻이다(조건으로 뺀 후보를 골랐으면 `procedureId` 가 있다). 턴 끝에 남기는 `unmatched` 이벤트와는 이름만 같다.
+`choice` 의 `state: unmatched` 는 고객의 답으로 절차를 정하지 못했다는 뜻이다. 두 경우는 「선택지 답 판정」에 있다. 턴 끝에 남기는 `unmatched` 이벤트와는 이름만 같다.
 
 ## 구현 위치
 
@@ -160,6 +198,17 @@ runner 코드에서 `candidates` 는 `select` 처리 중에, `verify` 는 `execu
 
 - 지연 분석은 단계별 몫을 본다. 후보 검색의 임베딩 호출이 느린지 절차 선택의 분류가 느린지는 `candidates` 를 따로 떼어야 보인다.
 - 기각: `select` 에 `candidates` 를 포함해 세는 안. 겹친 시간은 나중에 더할 수 있지만 빼려면 이벤트 순서를 다시 맞춰야 한다.
+
+### 고객 식별은 턴 시작에 그 시점 값으로 싣는다
+
+결정일: 2026-12-17
+
+`turn_start` 는 트리거가 넘긴 고객 식별(`identity`)과 runner 가 쓴 회원 ID(`principal`)를 그 턴의 값 그대로 싣는다. [id 만 담는 규칙](CLE-SOP-EVAL-TRACE.md#id-만-담는-규칙)의 예외 표에 있다.
+
+- 소유자 도구의 판정(`tool_call.owner`)이나 공개 도구만 쓴 턴을 디버깅하려면 runner 가 쓴 회원 ID 와 그 근거(검증 여부 · 방법 · 출처 · 실패 이유)를 같은 턴의 추적에서 함께 봐야 한다.
+- 회원 ID 는 절차집 정의처럼 id 로 다시 읽을 곳이 없다. 값은 실행 입력의 `identity` 에서 오지만 탭의 조회 API 와 지표 리포트는 실행 입력을 읽지 않는다. 턴마다 싣는 것은 턴 하나만 읽어도 판단 근거가 보이게 하려는 것이다.
+- 둘 다 자격 증명이 아니다. 고객 메시지와 같은 개인 정보라 같은 보존 규칙을 따른다([보존 기간](CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)).
+- 기각: 회원 ID 만 남기고 식별 근거는 빼는 안. 검증 실패(`reason`)나 출처 때문에 회원 ID 를 쓰지 않은 턴을 가릴 수 없다.
 
 ### 안내 문서 검색은 `tool_call` 이 아닌 `knowledge` 로 남긴다
 

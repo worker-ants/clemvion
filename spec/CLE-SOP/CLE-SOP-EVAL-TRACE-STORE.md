@@ -2,30 +2,58 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "e48b595fd6b29fb417e5b7fba45492b418ab2013a11d55d84b9c749886325faa"
-read_as: "approved"
-task: null
+content_hash: "eddf3de0192208294193e876c5618f647eb4db7757b9ed44f95ebde9179b22fd"
+read_as: "approved_fallback"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "88ae3e9c7cde74f65f2db31a13479afeb40b6fd27426f9c3603880026f47fd4e"
-etag: "sha256-358b7ca628873aba28942eacd1a635b12354d1f2b4d26900bda97675815ca3a9"
+mirror_sha256: "5f4f728040fda198dfdb731d48e7e8f52471f582bc301094298acefd4e6d0323"
+etag: "sha256-c4d5682d574fe5d349c90ea182bcf904fed232779a06e7cc496b5d5546a959c4"
 ---
 ## 개요
 
-[추적 이벤트](CLE-SOP-EVAL-TRACE.md)를 [저장 테이블](CLE-SOP-EVAL-TRACE.md#저장-테이블) `sop_trace_event` 에 넣을 때 지키는 규칙을 정한다. 다루는 것은 넷이다.
+[추적 이벤트](CLE-SOP-EVAL-TRACE.md)를 [저장 테이블](#저장-테이블) `sop_trace_event` 에 넣을 때 지키는 규칙을 정한다. 다루는 것은 다섯이다.
 
+- 테이블 컬럼과 인덱스
 - 행 하나의 `data` 크기 상한과 줄인 자리를 적는 `data.truncated[]`
 - 크기 상한 때문에 지운 필드를 위반 로그와 지표 리포트가 읽는 법
 - 행을 얼마나 두는가(보존 기간)
 - 범위 컬럼 `workspace_id` · `workflow_id` 에 FK 를 두지 않는 근거
 
-테이블 컬럼과 인덱스, 저장 시점은 부모 문서가 정한다.
+저장 시점은 부모 문서의 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다.
+
+## 저장 테이블
+
+`sop_trace_event` 는 append-only 다. 행을 지우는 경로는 실행 삭제의 연쇄 하나뿐이다.
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| `id` | BIGSERIAL | PK. 이벤트 순서 |
+| `workspace_id` | UUID | 워크스페이스. 지표 범위. FK 없음 |
+| `workflow_id` | UUID | 워크플로우. FK 없음 |
+| `execution_id` | UUID | FK → Execution (ON DELETE CASCADE) |
+| `node_execution_id` | UUID | 노드 실행 |
+| `node_id` | UUID | 노드 |
+| `session_id` | UUID | 대화 |
+| `turn_index` | Integer | 턴 번호 |
+| `case_id` | Varchar? | 요청 건 |
+| `book_id` | UUID | 절차집 |
+| `book_version` | Integer | 승인 버전 |
+| `type` | Varchar(32) | 이벤트 종류 |
+| `data` | JSONB | 종류별 필드 |
+| `at` | TimestampTZ | 이벤트가 생긴 시각 |
+
+- 인덱스는 셋이다. `(execution_id, id)` 는 탭 조회, `(session_id, id)` 는 대화 단위 조회, `(workspace_id, type, at)` 은 지표 리포트가 쓴다.
+- `node_execution_id` · `node_id` · `book_id` 에는 FK 를 두지 않는다. 노드 실행은 실행과 함께 지워지고 절차집을 지워도 추적은 실행이 남아 있는 동안 남는다.
+- `workspace_id` · `workflow_id` 에도 FK 를 두지 않는다. 지표 범위를 실행과 조인하지 않고 거르려고 옮겨 적은 값이다. 워크스페이스나 워크플로우를 지우면 실행이 CASCADE 로 지워지고 이 테이블의 행도 그 연쇄로 함께 지워진다([FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)). 근거는 [범위 컬럼](#범위-컬럼)에 있다.
+- 따로 보존 기간을 두지 않는다([보존 기간](#보존-기간)).
+- 한 턴의 이벤트는 버퍼 순서대로 넣는다. 그래서 같은 턴 안에서는 `id` 순서가 생긴 순서와 같다.
 
 ## 행 크기 상한
 
@@ -60,7 +88,7 @@ etag: "sha256-358b7ca628873aba28942eacd1a635b12354d1f2b4d26900bda97675815ca3a9"
 
 ## 지운 필드 읽기
 
-위반 로그와 [지표 리포트](CLE-SOP-EVAL.md#제품-지표)는 상한을 건 저장 값을 읽는다. 둘은 크기 상한 때문에 지운 최상위 필드를 값이 없는 필드로 읽지 않고 아래 규칙으로 읽는다.
+위반 로그와 [지표 리포트](CLE-SOP-EVAL-METRIC.md#제품-지표)는 상한을 건 저장 값을 읽는다. 둘은 크기 상한 때문에 지운 최상위 필드를 값이 없는 필드로 읽지 않고 아래 규칙으로 읽는다.
 
 - 지운 필드는 `truncated[]` 에 최상위 필드 이름이 있고 `data` 에 그 키가 없는 필드다. `truncated[]` 에 이름이 없는 빈 필드는 처음부터 값이 없던 것으로 읽는다.
 - 문자열이나 배열의 뒷부분만 잘린 필드는 지운 필드가 아니다. 남은 값으로 읽는다.
@@ -117,7 +145,7 @@ etag: "sha256-358b7ca628873aba28942eacd1a635b12354d1f2b4d26900bda97675815ca3a9"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(자격 증명 가림, 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한과 `truncated`) · `isSopTraceFieldDropped`(지운 필드 판정)
-- `codebase/backend/src/modules/sop/metrics/` 위반과 미판정 판정 · 로그 · 지표에서 뺀 수. 파일별 역할은 [제품 지표의 구현 위치](CLE-SOP-EVAL.md#구현-위치)에 있다
+- `codebase/backend/src/modules/sop/metrics/` 위반과 미판정 판정 · 로그 · 지표에서 뺀 수. 파일별 역할은 [제품 지표의 구현 위치](CLE-SOP-EVAL-METRIC.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` `SOP_TRACE_STRING_LIMIT` · `SOP_TRACE_ARRAY_LIMIT` · `SOP_TRACE_DATA_BYTE_LIMIT`
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` 범위 컬럼을 실행 컨텍스트에서 채운다
 - `codebase/backend/migrations/V161__sop_trace_event.sql` FK 와 인덱스

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-DRYRUN"
 title: "재실행 — dry-run"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "644a0099d6337daa256bdfdaa8157dcdad7be8adb005f5049e8c4598e990a3b0"
+content_hash: "3b55f6be53b9254410ed598f7dfb40407c5202e440fdaeb9cfe0fa6944c5bb8f"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "de5ad17ba3f5afe7cad296ccc6f861056cb9315818780acd203fce6c06521305"
-etag: "sha256-044b7a7629179e1fa69c26690de17a3b320658ddfbb924325cc166bfec2abfeb"
+mirror_sha256: "1df559669933d6a9cbfd023d9b7318c1de9f8a44644194a4231feb5a29e5629c"
+etag: "sha256-ed7e058bcd4896354ec5429f448fc3be8cd61e17801b36e34bc686507a24b095"
 ---
 ## 개요
 
@@ -39,11 +39,11 @@ etag: "sha256-044b7a7629179e1fa69c26690de17a3b320658ddfbb924325cc166bfec2abfeb"
 
 AI 에이전트 노드 자체는 그대로 실행한다. 이 노드가 부르는 도구는 부수효과 판정 기준으로 모의 응답을 받거나 그대로 호출된다([재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md)).
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)(미구현)도 노드 자체는 그대로 실행하고 LLM 도 실제로 부른다. 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. 선언이 없어도 사전 점검(`assertDryRunSupported`)의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보기 때문이다. 노드는 `variables.__dryRun` 을 턴 맥락에 넘기고 SOP 도구 실행기가 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 호출마다 판정한다. 읽기는 실제로 부르고 쓰기는 모의 응답으로 대신한다([SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run)).
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)도 노드 자체는 그대로 실행하고 LLM 도 실제로 부른다. 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. 선언이 없어도 사전 점검(`assertDryRunSupported`)의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보기 때문이다. 노드는 `variables.__dryRun` 을 턴 맥락에 넘기고 SOP 도구 실행기가 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 호출마다 판정한다. 읽기는 실제로 부르고 쓰기는 모의 응답으로 대신한다([SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run)).
 
 분류 기준은 노드 메타 `category`([노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md))와 노드별 boolean 메타 `supportsDryRun` 이다. `supportsDryRun` 은 노드가 모의 출력을 낼 수 있는지를 나타내는 노드 단위 값이다(노드 스키마 필드, `nodes/core/node-component.interface.ts`). 모든 부수효과 노드는 v1 에서 `supportsDryRun: true` 를 기본으로 제공하고 각 핸들러가 모의 출력을 돌려줄 수 있어야 한다. 현재 구현에서 `supportsDryRun: true` 를 선언한 노드 스키마는 위 다섯 노드뿐이다(각 노드의 `*.schema.ts`). 위 표의 노드 목록은 이 메타에서 나온다. 부수효과 노드를 새로 더하면 이 표도 함께 고친다.
 
-모달의 부수효과 노드 수(화면 문구 "부수효과 노드 N개")와 사전 점검(`assertDryRunSupported`)도 이 메타만 본다. AI 에이전트 도구의 판정은 호출마다 따로 하고 이 메타와 무관하다. 그래서 AI 에이전트 도구는 부수효과 노드 수에 들지 않는다. 모달은 MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드(미구현)를 따로 한 줄로 센다([재실행 모달](CLE-EXEC-RERUN-UI.md#재실행-모달), [근거](CLE-EXEC-RERUN-UI.md#sop-에이전트-노드도-같은-줄에-센다)).
+모달의 부수효과 노드 수(화면 문구 "부수효과 노드 N개")와 사전 점검(`assertDryRunSupported`)도 이 메타만 본다. AI 에이전트 도구의 판정은 호출마다 따로 하고 이 메타와 무관하다. 그래서 AI 에이전트 도구는 부수효과 노드 수에 들지 않는다. 모달은 MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드를 따로 한 줄로 센다([재실행 모달](CLE-EXEC-RERUN-UI.md#재실행-모달), [근거](CLE-EXEC-RERUN-UI.md#sop-에이전트-노드도-같은-줄에-센다)).
 
 ## 부수효과 판정
 
@@ -54,7 +54,7 @@ dry-run 이 모의 출력 · 응답으로 대신할 호출을 고르는 기준�
 | HTTP Request · Send Email 노드 | 늘 | 노드 종류 |
 | Database Query 노드 | 읽기 작업으로 확인되지 않은 쿼리. 쓰기 작업과 쓰기 여부를 판정할 수 없는 쿼리(다중 문장 포함)가 여기 든다 | 노드 문서의 판정(쿼리 유형과 SQL 첫 동사) |
 | Cafe24 · MakeShop operation(노드와 내부 MCP 브리지 도구) | HTTP 메서드가 GET 이 아니거나, 메서드는 GET 인데 상태를 바꾸는 GET 예외 목록에 있다 | operation 메타데이터의 `method` 와 예외 목록 |
-| SOP 도구 실행기의 통합 호출 | Cafe24 · MakeShop 은 위 줄과 같다. HTTP 바인딩은 메서드가 GET · HEAD 가 아니면 부수효과다. 어느 쪽이든 도구 계약의 부수효과가 쓰기면 부수효과로 본다. 실행기의 Cafe24 · MakeShop 바인딩 실행은 아직 구현되지 않았다(미구현). | operation 메타데이터의 `method` 와 예외 목록, HTTP 메서드, 도구 계약의 부수효과([연동 operation 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)) |
+| SOP 도구 실행기의 통합 호출 | Cafe24 · MakeShop 은 위 줄과 같다. HTTP 바인딩은 메서드가 GET · HEAD 가 아니면 부수효과다. 어느 쪽이든 도구 계약의 부수효과가 쓰기면 부수효과로 본다. | operation 메타데이터의 `method` 와 예외 목록, HTTP 메서드, 도구 계약의 부수효과([통합 operation 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)) |
 | 외부 MCP 서버의 도구(`tools/call`) | 늘 | 무엇을 하는지 판정할 수 없어 부수효과로 본다 |
 | MCP 메타 도구 · `kb_*` · `render_*` · `cond_*` | 보지 않는다(그대로 실행) | 프로토콜상 읽기 전용이거나 외부 시스템에 닿지 않는다. `cond_*` 는 그래프 분기만 고른다 |
 | AI 에이전트의 일반 도구 | 지금은 판정하지 않는다 | 노드를 도구로 연결하는 입력 경로를 없애 일반 도구는 stub 으로만 남았다. 입력 경로를 다시 열 때 이 표에 판정을 더한다([AI 에이전트 노드 「도구 연결 입력 경로 제거」](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-연결-입력-경로-제거)) |
@@ -177,7 +177,7 @@ dry-run 실행이 시작한 서브 워크플로우와 Background 본문도 dry-r
 
 HTTP Request 노드는 dry-run 에서 늘 모의 출력을 낸다. SOP 도구 실행기의 HTTP 바인딩은 메서드가 GET · HEAD 인 호출을 실제로 부르고 나머지만 모의 응답으로 대신한다([부수효과 판정](#부수효과-판정)). 이 결정은 2026-12-04 에 변경 요청 `CLE-C-1J6DCE`(이 문서 v7)로 승인됐다.
 
-- **효과는 메서드로 정한다**: Cafe24 · MakeShop operation 을 `method` 로 판정하는 것과 같은 기준이고 [연동 operation 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)의 규칙 2 와 같다. 도구 계약의 자기 선언은 믿지 않는다. 쓰기 선언은 모의 응답으로 대신할 호출을 늘리기만 하고, 읽기 선언이 쓰기 메서드를 읽기로 바꾸지는 못한다.
+- **효과는 메서드로 정한다**: Cafe24 · MakeShop operation 을 `method` 로 판정하는 것과 같은 기준이고 [통합 operation 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)의 규칙 2 와 같다. 도구 계약의 자기 선언은 믿지 않는다. 쓰기 선언은 모의 응답으로 대신할 호출을 늘리기만 하고, 읽기 선언이 쓰기 메서드를 읽기로 바꾸지는 못한다.
 - **조회는 SOP 도구의 본업이다**: 고객 · 주문 조회까지 모의 응답으로 대신하면 dry-run 으로 절차의 흐름을 확인할 수 없다.
 - **어긋난 묶음은 승인 전에 막는다**: 읽기 계약을 쓰기 메서드에 묶으면 승인 검증이 에러로 막는다(`binding-side-effect`, [절차집 — 승인 검증 「바인딩 검사」](../CLE-SOP/CLE-SOP-BOOK-CHECK.md#바인딩-검사)). 1단계 자체 사이트 조회 API 는 GET 으로 설계하기를 권한다.
 - **남는 위험**: 상태를 바꾸는 GET 은 메서드로 잡지 못하고, Cafe24 · MakeShop 처럼 카탈로그를 전수 확인한 예외 목록도 없다. 그런 바인딩은 도구 계약에 쓰기로 적어야 하고 빠뜨리면 dry-run 에서도 그 호출이 나간다. 「판정할 근거가 없으면 부수효과로 본다」 원칙은 메서드라는 근거가 있는 이 경로에 걸리지 않는다.

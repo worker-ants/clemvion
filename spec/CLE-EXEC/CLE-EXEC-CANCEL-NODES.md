@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "2186f14b3b9f38c558add822c48cf8e7ffed4b98b58d44a8c95f3c018db3fa1f"
+content_hash: "dee87813ec831225e83949313f0f10e751045e19187c1a620ceeefa3d898282e"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "1bda807f74becc78a01094e3f8896495fb87e42d9206b214d9fd737e4573a8cd"
-etag: "sha256-391f7c171d46f6c44f3a8e99144388cbd3103a83522c5c7d3b07ecb23710df95"
+mirror_sha256: "bf29716761538de0976e109755231f435043e79023821b9141f7e6e3f29d9765"
+etag: "sha256-ce341db28d62345faded9d69351c37574f4bd300f82fa8d6c7362a6556fee946"
 ---
 ## 개요
 
@@ -65,11 +65,11 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 
 두 클라이언트의 429 재시도 대기와 BullMQ 토큰 갱신 작업 대기(선제 갱신 · 401 반응 갱신)는 노드 취소 신호가 오면 바로 끝난다. 공용 헬퍼 `waitUnlessAborted` 가 기다림을 그만두고 fetch 와 같은 `AbortError` 를 던진다. 429 대기 중에 취소되면 재시도하지 않는다. 기다리던 갱신 작업은 큐에서 지우지 않는다. 큐가 묶이지 않은 in-process 갱신은 노드가 취소돼도 끝까지 기다린다. 두 결정의 이유는 아래 Rationale 에 있다.
 
-[연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)에서 호출자가 건 시한(`AbortSignal.timeout`)으로 끊긴 호출은 노드 취소가 아니다. 실행 층은 그 `TimeoutError` 를 `OpFailure`(`timedOut: true`)로 바꾼다. `isUpstreamAbort` 는 노드 신호(`context.abortSignal`)가 중단됐는지만 보므로 시한 초과를 상류 중단으로 세지 않는다. 시한 초과는 연속 전송 실패 카운터에도 넣지 않는다([실행 층 — 결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러), [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
+[통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)에서 호출자가 건 시한(`AbortSignal.timeout`)으로 끊긴 호출은 노드 취소가 아니다. 실행 층은 그 `TimeoutError` 를 `OpFailure`(`timedOut: true`)로 바꾼다. `isUpstreamAbort` 는 노드 신호(`context.abortSignal`)가 중단됐는지만 보므로 시한 초과를 상류 중단으로 세지 않는다. 시한 초과는 연속 전송 실패 카운터에도 넣지 않는다([실행 층 — 결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러), [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
 
 ## 구현 현황
 
-2026-07-28 코드 대조 기준이다. 노드별 취소 에러 분류와 공용 연쇄 헬퍼에 관한 행은 2026-10-10, AI 노드 취소 에러 분류 행은 2026-10-31, AI 노드 신호 전파 행은 2026-11-14, DB 노드 행은 2026-11-19, Cafe24 · MakeShop 노드 행은 2026-12-03, HTTP 노드 신호 전파 행, 실행 층 행, AI 에이전트 통합 도구 호출 행은 2026-12-05 코드 대조 기준이다. SOP 에이전트 노드 행은 구현 전 설계 기준이다. 상태 기호는 ✅ 구현됨, 🚧 부분 구현, ⬜ 구현 전이다.
+2026-07-28 코드 대조 기준이다. 노드별 취소 에러 분류와 공용 연쇄 헬퍼에 관한 행은 2026-10-10, AI 노드 취소 에러 분류 행은 2026-10-31, AI 노드 신호 전파 행은 2026-11-14, DB 노드 행은 2026-11-19, Cafe24 · MakeShop 노드 행은 2026-12-03, HTTP 노드 신호 전파 행, 실행 층 행, AI 에이전트 통합 도구 호출 행은 2026-12-05 코드 대조 기준이다. SOP 에이전트 노드 행은 2026-12-24 코드 대조 기준이다. 상태 기호는 ✅ 구현됨, 🚧 부분 구현, ⬜ 구현 전이다.
 
 | 항목 | 상태 | 비고 |
 | --- | --- | --- |
@@ -85,8 +85,8 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 | Email 노드 신호 전파 | 🚧 | 사전 확인만(`send-email.handler.ts`). 진행 중 SMTP 중단은 일부러 택하지 않았다 |
 | MakeShop 노드 신호 전파·취소 에러 분류 | ✅ | `makeshop-api.client.ts` 가 공용 헬퍼로 연쇄하고(이미 취소된 경우 포함) 노드 취소 신호로 생긴 `AbortError` 를 다시 던진다. 타이머와 리스너는 응답 본문까지 유지하고 본문을 읽다 취소된 것도 다시 던진다. 노드 취소는 연속 전송 실패 카운터에 넣지 않는다. `makeshop.handler.ts` 도 그 `AbortError` 를 활동 로그 없이 다시 던진다. 둘 다 있어야 엔진이 `cancelled` 로 분류한다. 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
 | Cafe24 노드 신호 전파·취소 에러 분류 | ✅ | MakeShop 과 같은 구조(`cafe24-api.client.ts`·`cafe24.handler.ts`). 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
-| 연동 operation 실행 층의 중단 분류 | ✅ | `integration-ops.ts` 가 노드 취소(`isAbortErrorLike`)는 결과로 바꾸지 않고 다시 던진다. 활동 로그는 남기지 않는다. 호출자가 건 시한(`TimeoutError`)은 `OpFailure`(`timedOut: true`)로 돌려준다. Cafe24 · MakeShop 노드(2단계)와 AI 에이전트 브리지(3단계)가 이 층을 쓴다. SOP 도구 실행기 연결(6단계)은 구현 전이다. 기준은 [연동 operation 실행 층 — 결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러). 단위 테스트 `integration-ops.spec.ts` |
-| SOP 에이전트 노드 신호 전파·취소 에러 분류 | ⬜ | 신호를 받지 않는다. 턴이 모두 재개 턴이라 재개 경로에 신호가 없다(규칙 9). 진행 중인 턴은 `SOP_LLM_CALL_TIMEOUT_MS` · `toolTimeoutSec` 안에서 끝까지 돌고 종결은 턴 경계에서 엔진이 본다(규칙 12 · 13). 엔진이 신호를 넘기는 경우(지금은 넘기는 쪽이 없다) runner 는 신호를 시한과 묶고 노드는 `AbortError` 를 던진다. 기준은 [SOP 에이전트 노드 — 실행 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소) |
+| 통합 operation 실행 층의 중단 분류 | ✅ | `integration-ops.ts` 가 노드 취소(`isAbortErrorLike`)는 결과로 바꾸지 않고 다시 던진다. 활동 로그는 남기지 않는다. 호출자가 건 시한(`TimeoutError`)은 `OpFailure`(`timedOut: true`)로 돌려준다. Cafe24 · MakeShop 노드(2단계)와 AI 에이전트 브리지(3단계)가 이 층을 쓴다. SOP 도구 실행기(6단계)도 이 층을 쓴다. 기준은 [통합 operation 실행 층 — 결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러). 단위 테스트 `integration-ops.spec.ts` |
+| SOP 에이전트 노드 신호 전파·취소 에러 분류 | ✅ | 핸들러(`sop-agent.handler.ts`)는 받은 `options.signal` 을 runner 에 넘기고 `rethrowIfNodeCancelled` 로 `AbortError` 를 다시 던진다. 턴이 모두 재개 턴이고 재개 경로에는 신호 소스가 없어 이 값은 지금 늘 `undefined` 다(규칙 9). 진행 중인 턴은 `SOP_LLM_CALL_TIMEOUT_MS` · `toolTimeoutSec` 안에서 끝까지 돌고 종결은 턴 경계에서 엔진이 본다(규칙 12 · 13). 신호가 오면 runner 는 그 신호를 시한과 묶는다. 기준은 [SOP 에이전트 노드 — 실행 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소) |
 | 노드 실행 `cancelled` 상태, `AbortError` 분류, dispatch 사전 확인, `execution.node.cancelled` 이벤트 | ✅ | `NodeExecutionStatus.CANCELLED` enum 과 V069 마이그레이션. `markNodeCancelled` 가 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남기고 같은 값을 이벤트 `error` 로 보낸다. 신호 경로 한정이고 실행 중지는 [DB 관측 취소 가드 구현 현황](CLE-EXEC-CANCEL-DBGUARD.md#구현-현황) 이 맡는다 |
 
 dry-run 에서 모의 응답으로 대신한 호출은 외부 I/O 가 없어 진행 중에 끊을 대상이 없다. 이미 취소된 신호는 엔진의 dispatch 직전 확인(규칙 19)이 걸러 낸다.
@@ -148,7 +148,7 @@ chat-channel 은 노드가 아니다. `webhook` 트리거의 `config.chatChannel
 
 결정일: 2026-12-05
 
-Cafe24 · MakeShop 브리지가 실행 층을 거치면서 노드 취소 신호가 도구 호출까지 간다([연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)). 그 전에는 브리지가 신호를 받지 않아 진행 중인 도구 호출이 끊기지 않았고, 취소는 이어지는 LLM 호출의 판정이나 턴 경계가 맡았다. 규칙 3 은 노드 취소를 `AbortError` 로 엔진에 넘기라고 정한다. 그래서 도구 호출이 취소로 끊기면 도구 결과로 바꾸지 않아야 한다.
+Cafe24 · MakeShop 브리지가 실행 층을 거치면서 노드 취소 신호가 도구 호출까지 간다([통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)). 그 전에는 브리지가 신호를 받지 않아 진행 중인 도구 호출이 끊기지 않았고, 취소는 이어지는 LLM 호출의 판정이나 턴 경계가 맡았다. 규칙 3 은 노드 취소를 `AbortError` 로 엔진에 넘기라고 정한다. 그래서 도구 호출이 취소로 끊기면 도구 결과로 바꾸지 않아야 한다.
 
 - 채택: `runProviderTool` 이 노드 취소 신호가 켜져 있고 에러 이름 판정(`isAbortErrorLike`)이 참일 때만 다시 던진다. 실행 층과 Cafe24 · MakeShop API 클라이언트는 노드 취소를 이름이 `AbortError` 인 에러로 던지므로 이름 판정으로 충분하다. 신호가 열려 있을 때의 `AbortError` 는 provider 자신의 시간 한도일 수 있어 도구 실패로 둔다.
 - 기각: LLM 호출처럼 신호가 켜진 뒤 catch 에 닿은 예외를 모두 `AbortError` 로 감싼다(`rethrowIfNodeCancelled`). LLM 호출은 SDK 가 취소를 이름이 `'Error'` 인 에러로 던져서 감싸야 했다(위 「AI 노드는 노드 신호로 취소를 판정한다」). 브리지 쪽은 취소가 이미 `AbortError` 로 온다. 브리지의 호출 실패는 예외가 아니라 도구 결과로 돌아와 catch 에 닿지 않으므로 넓혀도 취소로 잡히는 실패가 늘지 않는다.

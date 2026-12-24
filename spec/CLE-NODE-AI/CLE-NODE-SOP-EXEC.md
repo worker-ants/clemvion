@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "38054c1d9bd1fb5c5ca684a212a9bf27af591d88b60f96543bff87242d6c20e1"
-read_as: "approved"
-task: null
+content_hash: "045c44e80b78bcc556c90de441f3aa0af324a0fbf4316f62341563e2e48eb7ad"
+read_as: "approved_fallback"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "9c6179cb07a045bd203c8e2b970b866810578efbc5d90dccd76e836a8c5d761f"
-etag: "sha256-36e33e69d12d49d4f3026359efd69635b3b31259bf1ffeb627424ab9f7ba236a"
+mirror_sha256: "2a6b64d6b31fd5091f17ee28484318ec699acfc9c95111f41a010706c2a3d466"
+etag: "sha256-6fcd8a6f0628b0bebd999ffd702c3ed569fe0d9f8e79e57ecff4b213e742f4a8"
 ---
 ## 개요
 
@@ -91,7 +91,7 @@ sequenceDiagram
 | `signal` | 엔진이 노드 취소 신호(`context.abortSignal`)를 넘기는 경우에만 싣는다. 지금은 넘기는 쪽이 없다([시간 한도와 취소](#시간-한도와-취소)) |
 | `principal` | 엔진이 같은 이름의 필드로 넘긴 `{ userId, method, source }`. 넘기지 않았으면 없음 |
 | `identity` | 엔진이 같은 이름의 필드로 넘긴 실행 입력의 `identity`. 검증 실패의 `reason` 까지 그대로이고 없으면 `null`. runner 는 [`turn_start` 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다 |
-| `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL.md#입력)이 정한다 |
+| `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#입력)이 정한다 |
 | `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 `SOP_*` |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
 
@@ -151,7 +151,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 | LLM 에러 분류 | 코드 | `retryable` |
 | --- | --- | --- |
-| `rate_limit` | `LLM_RATE_LIMIT` | true. 제공자가 알려 주면 `retryAfterSec`. 싣지 않는 값은 [출력 「에러」](CLE-NODE-SOP-OUTPUT.md#case-에러)에 있다 |
+| `rate_limit` | `LLM_RATE_LIMIT` | true. 제공자가 알려 주면 `retryAfterSec`. 싣지 않는 값은 [출력 예시 「Case: 에러」](CLE-NODE-SOP-OUTPUT-CASES.md#case-에러)에 있다 |
 | `unavailable` | `LLM_CALL_FAILED` | true |
 | `timeout` | `LLM_CALL_FAILED` | true |
 | `empty_reply` | `LLM_RESPONSE_INVALID` | false |
@@ -169,7 +169,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 | 남는 곳 | 내용 |
 | --- | --- |
-| 처리 넘김 출력 | 도구 실패가 넘김 사유를 만들었으면 `output.result.handoff.detail` 에 `errorClass` 와 실행기 `code` 를 싣는다. `tool_failed` 가 대표이고 `rejected` 뒤의 `unavailable`, `not_found` · `invalid_input` 뒤의 `validation_failed` 도 같다 |
+| 처리 넘김 출력 | 도구 실패가 넘김 사유를 만들었으면 `output.result.handoff.detail` 에 `errorClass` 와 실행기 `code` 를 싣는다. `tool_failed` 가 대표이고 `rejected` 뒤의 `unavailable` 도 같다. `validation_failed` 는 값 획득 조회가 `not_found` · `invalid_input` 으로 실패해 [답할 수 없는 값](../CLE-SOP/CLE-SOP-TURN-VALID.md#답할-수-없는-값)이 남았을 때만 둘을 싣는다. 조회 결과가 비었거나, 물을 단계가 없거나, 되묻기 한도에 닿은 넘김에는 싣지 않는다 |
 | 추적 이벤트 `tool_call` | 호출마다 분류 · 코드 · 소유자 확인 · 외부 호출 기록. 「절차 추적」 탭이 보여 준다 |
 
 - 코드 목록과 분류는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드)가 정본이다. 메시지는 코드마다 정한 고정 문장이고 외부 응답 원문은 싣지 않는다.
@@ -195,7 +195,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 용어는 [용어 사전 — 실행](../CLE-GLOSSARY-EXEC.md)을 따른다.
 
 - 노드는 dry-run 실행에서도 대화를 그대로 진행한다. `variables.__dryRun` 을 턴 맥락의 `dryRun` 으로 넘기기만 한다.
-- 실행기는 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL.md#외부-호출-기록)). runner 는 그 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
+- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). runner 는 그 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
 - 모의 응답으로 대신한 호출은 호출 기록과 활동 로그를 남기지 않는다.
 - LLM 은 dry-run 에서도 실제로 부른다. AI 노드와 같다. 그래서 노드는 부수효과 노드 표시(`supportsDryRun`)를 하지 않는다([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 - 재실행 창의 안내에서 SOP 노드는 부수효과 노드 수에 들지 않고 MCP 서버를 연결한 AI 에이전트 노드와 같은 줄에서 센다([재실행 화면](../CLE-EXEC/CLE-EXEC-RERUN-UI.md)). 표시가 없다는 이유로 dry-run 재실행을 거절하지 않는다.
@@ -204,7 +204,20 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 - LLM 호출마다 `llm_usage_log` 에 한 행을 남긴다. `node_execution_id` 는 그 턴의 턴 맥락 `nodeExecutionId` 다. 크래시 재구동으로 행이 바뀌면 그 뒤 호출은 새 행의 ID 로 남는다. 한 대화의 비용은 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)가 대화의 노드 실행 ID 를 모아 더한다.
 - 호출 종류에 SOP 노드 줄을 더한다([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)).
-- 외부 서비스 호출의 사용량은 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 남긴다. 활동 로그는 SOP 노드 실행에 귀속된다([활동 로그](../CLE-SOP/CLE-SOP-TOOL-CALL.md#활동-로그)).
+- 외부 서비스 호출의 사용량은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 남긴다. 활동 로그는 SOP 노드 실행에 귀속된다([활동 로그](../CLE-SOP/CLE-SOP-TOOL-CALL.md#활동-로그)).
+
+## 구현 위치
+
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` `SopAgentHandler` 설정 검증, 첫 진입 확인, 턴 실행, 대기 · 포트 결정, 대화 종료(`user_ended`). 재개 턴 에러는 고정 안내 · 에러 블록 · `error` 추적 · `node_end(error)` · `_retryState` 를 실은 에러 출력을 턴 에러에 붙여 던지고 노드 취소 신호로 멈춘 턴은 `AbortError` 로 던진다(`rethrowIfNodeCancelled`)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-state.ts` 설정 읽기와 기본값, runner 상태의 대화 · 노드 위치
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-checkpoint.ts` 재개 체크포인트(`sopStateVersion` 판정, `turnDebugHistory` 50턴 상한), `codebase/backend/src/modules/execution-engine/utils/resume-state.schema.ts` 체크포인트 허용 목록 `sopCheckpointShape`
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-errors.ts` 노드 에러 코드와 LLM 에러 분류 매핑, 에러 출력 블록 `sopErrorBlock`(`details.retryable` 을 늘 싣고 `retryAfterSec` 은 재시도할 수 있을 때만 싣는다)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-retry.ts` 재시도 상태 `buildSopRetryState`(턴 전 runner 상태 · 대화 · 마지막 고객 입력 · 만료 시각. principal · 실행 ID · 설정은 싣지 않는다), `codebase/backend/src/nodes/ai/shared/retry-state-ttl.ts` 만료 시각(`AI_RETRY_STATE_TTL_MINUTES`, 기본 60분. AI 에이전트 노드와 함께 쓴다)
+- `codebase/backend/src/modules/sop/node/sop-node-runtime.ts` `SopNodeRuntime` 첫 진입 확인과 runner 턴 실행, `codebase/backend/src/modules/sop/node/sop-embedding.adapter.ts` 질의 임베딩, `codebase/backend/src/modules/sop/node/sop-node.module.ts` 모듈
+- `codebase/backend/src/nodes/core/trigger-identity.ts` `verifiedPrincipalOf`, `codebase/backend/src/nodes/core/node-handler.interface.ts` `SopAgentExecutionContext`
+- `codebase/backend/src/nodes/core/turn-error-output.ts` 핸들러가 준비한 턴 에러 출력을 엔진에 넘기는 `attachTurnErrorOutput` · `turnErrorOutputOf`
+- `codebase/backend/src/modules/execution-engine/utils/sop-agent-engine.ts` principal 채우기 `sopEntryContextFields`, 재시도 재구성 `prepareSopResumeState`, 체크포인트 필드 선별 `sopCheckpointFieldsOf`
+- 턴 기록을 저장하고 이벤트를 보내는 엔진 코드는 [출력과 절차 추적 「구현 위치」](CLE-NODE-SOP-OUTPUT.md#구현-위치)에 있다
 
 ## 확인 카드
 
@@ -244,22 +257,13 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 - 도구 실패에 어떻게 반응할지는 턴 처리가 분류로 정한다. 다시 묻거나 대체 절차로 가거나 처리를 넘긴다. 노드가 `error` 포트로 끝내면 고객이 말한 값이 넘김 결과에 남지 않는다.
 - 처리를 이어 받는 담당자는 `detail` 의 코드로 연결 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다.
+- `validation_failed` 는 값 획득 조회가 실패했을 때만 두 값을 싣는다. 물을 단계가 없거나 되묻기 한도에 닿은 넘김은 도구 실패가 사유를 만든 것이 아니다(2026-12-24 에 코드에 맞춰 좁혔다).
 - 기각: `auth` 분류만 `error` 포트로 보내는 안. 실행기가 구성 문제도 결과로 돌려주기로 한 까닭([구성 문제도 결과로 돌려준다](../CLE-SOP/CLE-SOP-TOOL.md#구성-문제도-결과로-돌려준다))과 어긋난다.
 - 기각: 노드가 코드를 새 이름으로 바꿔 싣는 안. 실행기 코드표와 이름이 둘이 된다.
 
 ### 도구 실행기 코드 이름은 분류 이름을 따르고 바꾸지 않는다
 
-결정일: 2026-12-17
-
-SOP 에이전트 0단계 스펙의 일관성 검토(2026-12-04)에서 `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` 의 이름이 맡는 범위와 다르다는 지적이 나왔다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md#규칙) 규칙 1 · 4 · 6). 코드마다 맡는 범위는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 표와 그 아래 문장이 적는다. 카탈로그 등록은 이 노드가 맡으므로 이름도 여기서 정한다. NERV Task `CLE-T-SYTHXE` 에서 이름을 그대로 두기로 했다.
-
-- 분류마다 따로 이름을 둔 조건에 들지 않는 실패는 분류 이름의 코드가 받는다(`SOP_TOOL_NOT_FOUND` · `SOP_TOOL_INVALID_INPUT` · `SOP_TOOL_REJECTED` · `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_UNAVAILABLE` · `SOP_TOOL_UNKNOWN_OUTCOME` · `SOP_TOOL_OUTPUT_MISMATCH`). `SOP_TOOL_AUTH_FAILED` 는 `auth` 분류(연결 · 권한 · 역할 · 바인딩 · 실행기 구성 문제)의 나머지를 받고 원인은 `sourceCode` 가 가른다. runner 는 분류를 보고 반응을 고른다.
-- `SOP_TOOL_BINDING_INVALID` 의 세 조건(바인딩 에러, 쓸 수 없는 조합, 없는 operation)은 모두 승인 버전의 도구 바인딩을 고쳐야 풀린다. 고칠 곳이 같아 코드 하나로 둔다.
-- `SOP_TOOL_CALL_INVALID` 는 REQ-SOPTOOL-018(쓰기 계약을 실행 키 없이 부름)이 이름으로 부른다.
-- 받는 쪽은 표의 정의로 판단한다(규칙 4). 이름을 더 정확하게 하려는 목적만으로 바꾸지 않는다(규칙 5). 뜻이 갈리는 새 조건이 생기면 규칙 6 대로 새 코드를 만든다.
-- 이 결정은 이름 규칙을 다 따르지 못하는 이름을 유지하는 결정이다. 그래서 세 코드를 카탈로그에 올릴 때 [에러 코드 — 예외 · 내부 분류 · 은퇴 코드](../CLE-API/CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에도 올린다(규칙 7).
-- 기각: `SOP_TOOL_AUTH_FAILED` 를 원인별 코드로 나누는 안. runner 반응은 분류 하나로 같아 얻는 것이 운영자 쪽 구분뿐이고 그 구분은 `sourceCode` 가 이미 준다. 코드가 늘면 카탈로그 등재 · 화면 표기 · 평가 픽스처도 함께 는다.
-- 기각: 카탈로그에 올리기 전이니 지금 이름을 바꾸는 안. 요구사항 줄 · 실행기 코드 표 · 평가 픽스처 도구 · 테스트를 함께 고쳐야 하고 얻는 것은 이름의 정확성뿐이다(규칙 5).
+이름이 맡는 범위와 맞지 않아 이름 규칙을 다 따르지 못하는 코드가 셋 있지만 이름을 그대로 두고 카탈로그의 예외 표에 올린다. 근거와 기각한 대안은 [에러 분류 기준](../CLE-SOP/CLE-SOP-TOOL-OWNER-ERROR.md#도구-실행기-코드-이름은-분류-이름을-따르고-바꾸지-않는다)에 있다.
 
 ### 추적은 턴 끝 저장과 같은 트랜잭션에 넣는다
 

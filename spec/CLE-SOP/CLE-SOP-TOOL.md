@@ -2,25 +2,25 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "0e06561efc27fefa3e80f6ef95f93df6942c12c037625586167e4fceb1696fb9"
+content_hash: "36dd8190ae6c3b855669fdea01cbb8f1fe1af2e915335f77ba5756dafc7d5624"
 read_as: "approved_fallback"
-task: "CLE-T-YGSP3Y"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "269d889745626627e57f631f679bbfdd4e39538e38155cbe3ebf2e8827af21ff"
-etag: "sha256-9e41cd5172577bcd7f760d45de8a557bd4966862b156373e0c9b3dd568505015"
+mirror_sha256: "236d167775e5f7457ae257d9dbe6354d848f874de271e7fd4e2d1fa0709ae78a"
+etag: "sha256-6ff12fa2954aad58188ab5e10a13611ba25a694ae580523a606df6667c630f0b"
 ---
 ## 개요
 
 SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 [`ToolPort`](CLE-SOP-TURN-RESIL.md#포트)를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 상위 영역은 [SOP 에이전트](CLE-SOP.md)다.
 
-이 문서는 runner 가 보는 실행기 인터페이스의 정본이다. 입력과 결과의 모양, 에러 분류 일곱 가지, 실행 순서를 이 문서와 하위 문서가 정한다. runner 가 결과에 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
+이 문서와 하위 문서가 runner 가 보는 실행기 인터페이스의 정본이다. 입력과 결과의 모양, 에러 분류 일곱 가지, 실행 순서를 정한다. runner 가 결과에 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
 
 1단계 첫 적용 대상은 Cafe24 쇼핑몰이다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 주문 조회 · 반품 요청처럼 소유자 확인이 필요한 도구도 Cafe24 바인딩으로 부른다. 소유자는 HMAC 고객 식별로 만든 principal 로 확인한다. 그 회원 ID 는 서드파티 Cafe24 앱의 서버가 서명한 `member_id` 다. MakeShop 바인딩은 1단계에서 소유자 확인이 필요 없는 읽기 계약에만 쓴다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
 
@@ -30,8 +30,8 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | 읽기 계약 · 쓰기 계약 | `type` 이 `read` 인 계약과 `create` · `update` · `delete` 인 계약 |
 | 바인딩 | 계약을 HTTP 요청이나 Cafe24 · MakeShop operation 에 잇는 정의. `binding { service, operation, params, output, owner }` |
 | principal | 엔진이 검증된 고객 식별로 만들어 노드가 넘긴 고객. 실행기는 회원 ID(`userId`)와 출처(`source`)를 쓴다 |
-| 실행 층 | [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md). 실행기의 외부 호출은 모두 이 층으로 간다 |
-| 실행 키 | 생성 · 수정 action 한 번을 가리키는 키(`actionKey`). 턴을 다시 처리해도 바뀌지 않는다 |
+| 실행 층 | [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md). 실행기의 외부 호출은 모두 이 층으로 간다 |
+| 실행 키 | 쓰기 action 한 번을 가리키는 키(`actionKey`). 턴을 다시 처리해도 바뀌지 않는다 |
 
 ## 다른 문서와 나눈 일
 
@@ -42,7 +42,7 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | 개념 · 안내 문서 임베딩 저장 | [절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장) |
 | 값 출처 태그, principal 을 정하는 규칙 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) |
 | 실행 키 구성, 분류별 반응, 결과 확인 조회(`outcomeCheck`) | [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md), [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) |
-| operation 찾기, 부수효과 판정, 전송, 자격 증명, 사설망 차단, 활동 로그 쓰기, 시한과 취소 구분, 요청을 보냈는지 표시(`requestSent`), 권한 범위 판정 값 | [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) |
+| operation 찾기, 부수효과 판정, 전송, 자격 증명, 사설망 차단, 활동 로그 쓰기, 시한과 취소 구분, 요청을 보냈는지 표시(`requestSent`), 권한 범위 판정 값 | [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) |
 | 연결 맵 설정, 노드 저장 때 권한 범위 · 회원 ID 출처 경고, 에러 코드 카탈로그 등록 | [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) |
 | 추적 이벤트 `tool_call` 의 필드 | [추적 이벤트](CLE-SOP-EVAL-TRACE.md) |
 | 고객 식별 서명 검증과 회원 ID 출처. 1단계는 `hmac` 하나 | [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) |
@@ -57,88 +57,19 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 
 ## 호출 인터페이스
 
-```ts
-interface SopToolCall {
-  workspaceId: string;
-  bookVersionId: string;
-  contractId: string;
-  args: Record<string, { value: unknown; source: SopValueSource }>;
-  principal: { userId: string; source: { service: 'cafe24'; mallId: string } | null } | null;
-  connections: Partial<Record<'cafe24' | 'makeshop' | 'http',
-    { integrationId: string; fromExpression: boolean; mallId?: string }>>;
-  dryRun: boolean;
-  signal: AbortSignal;
-  actionKey?: { executionId: string; nodeId: string; caseId: string; pendingActionId: string };
-  targetKey?: string[];
-  nodeExecutionId: string;
-  workflowId: string;
-  nodeId: string;
-}
-
-type SopToolResult = (SopToolSuccess | SopToolFailure) & {
-  effect: 'read' | 'create' | 'update' | 'delete';
-  owner: { required: boolean; method: 'path' | 'check' | null;
-           result: 'matched' | 'mismatched' | 'no_principal' | null };
-  dryRun: boolean;
-  durationMs: number;
-  calls: SopToolCallRecord[];
-};
-
-interface SopToolSuccess { ok: true; output: Record<string, unknown>; replayed: boolean; droppedRows: number }
-interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; message: string;
-                           sourceCode?: string; retryAfterMs?: number }
-```
+입력 `SopToolCall` 과 결과 `SopToolResult` 의 모양은 [SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md)가 정한다. 시한과 구성 문제를 포함한 실패는 예외 없이 결과로 돌려준다. 예외는 시한이 아닌 이유로 신호가 끊긴 때 하나다.
 
 ### 입력
 
-| 필드 | 뜻 |
-| --- | --- |
-| `workspaceId` | 실행의 워크스페이스. 승인 버전과 연결이 이 워크스페이스에 속해야 한다 |
-| `bookVersionId` | 턴이 쓰는 승인 버전 ID(`procedure_book_version.id`). 실행기는 그 버전의 `compiled` 를 읽는다 |
-| `contractId` | 부를 도구 계약 ID |
-| `args` | 계약 입력 필드마다 값과 출처 태그. 태그 목록은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다 |
-| `principal` | 엔진이 `verified=true` 인 고객 식별에서만 만들어 노드를 거쳐 넘긴다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)). 실행기는 서명을 다시 검증하지 않는다. 없으면 null. `source` 는 회원 ID 가 속한 쇼핑몰이고 트리거 출력 `identity.source` 그대로다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)). `method` 는 실행기가 쓰지 않는다 |
-| `connections` | 노드 설정의 서비스 유형별 연결. `fromExpression` 은 설정 값이 표현식이었는지이고 개인 통합 사용 판정에 쓴다. `mallId` 는 Cafe24 연결에만 있는 쇼핑몰 ID 다. 노드가 연결 행의 평문 `mall_id` 열([통합 데이터](../CLE-INT/CLE-INT-DATA.md))에서 읽어 넣는다. [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)에 쓰고 `acquire` 전에 대조하므로 dry-run 에서도 같다 |
-| `dryRun` | dry-run 실행인가 |
-| `signal` | runner 가 도구 호출 시한(기본 30초)으로 만든 신호. 엔진이 턴에 신호를 넘기는 경우 그 신호와 묶는다(지금은 넘기는 쪽이 없다). 시한으로 끊기면 중단 이유가 `TimeoutError` 다 |
-| `actionKey` | 실행 키. 쓰기 계약이면 꼭 있어야 하고 읽기 계약에서는 쓰지 않는다. 구성은 [실행 키](CLE-SOP-TURN-RESIL.md#실행-키)가 정한다 |
-| `targetKey` | action 의 `idempotencyKey` 가 가리키는 필요 값을 그 순서대로 문자열로 넣은 목록. 없으면 대상 잠금을 하지 않는다 |
-| `nodeExecutionId` · `workflowId` · `nodeId` | 활동 로그 귀속과 서버 경고 로그 |
+입력 필드의 뜻은 [호출 인터페이스 「입력」](CLE-SOP-TOOL-IFACE.md#입력)에 있다.
 
 ### 결과
 
-| 필드 | 뜻 |
-| --- | --- |
-| `ok` | 성공인가 |
-| `output` | 성공이면 계약 출력 필드만 싣는다. 목록 계약의 행은 `output.rows` 다. `internal` 필드도 싣고 LLM 입력에서 빼는 일은 runner 가 한다 |
-| `replayed` | 같은 실행 키로 성공한 기록의 출력을 다시 돌려줬는가 |
-| `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
-| `errorClass` | `not_found` · `invalid_input` · `rejected` · `auth` · `unavailable` · `unknown_outcome` · `output_mismatch` 가운데 하나 |
-| `code` · `message` | 실행기 코드(`SOP_TOOL_*`)와 코드마다 정한 고정 문장. 외부 응답 원문은 싣지 않는다 |
-| `sourceCode` | 분류의 근거가 된 실행 층 코드. `not_found` 에는 싣지 않는다 |
-| `retryAfterMs` | 429 응답의 `Retry-After` |
-| `effect` | 계약의 `type` |
-| `owner` | [추적 이벤트의 도구 호출](CLE-SOP-EVAL-TRACE.md#도구-호출) `owner` 와 같은 모양. `required` 는 `access: owner` 인가, `method` 는 쓴 확인 방법, `result` 는 대조 결과다 |
-| `dryRun` | 모의 응답인가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
-| `durationMs` | 실행기에 들어가서 나올 때까지 걸린 시간 |
-| `calls` | 아래 「외부 호출 기록」 |
-
-- `owner` 와 `calls` 는 추적용이다. runner 는 이 둘을 LLM 입력과 응답 작성 재료에 넣지 않는다. 남의 대상과 없는 대상이 고객 응답에서 갈리지 않게 하기 위해서다.
-- 예외는 신호의 중단 하나다. 신호가 시한이 아닌 이유로 끊기면 실행 층이 던진 취소 예외를 그대로 다시 던진다. 끝낼 상태는 엔진이 중단 이유로 가른다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)).
-- 그 밖의 실패는 시한과 구성 문제를 포함해 모두 결과로 돌려준다.
+결과 필드의 뜻과 실패를 돌려주는 규칙은 [호출 인터페이스 「결과」](CLE-SOP-TOOL-IFACE.md#결과)에 있다.
 
 ### 외부 호출 기록
 
-| 필드 | 뜻 |
-| --- | --- |
-| `purpose` | `owner_check`(사전 조회) · `state_check`(클레임 상태 확인) · `main`(주 호출) |
-| `contractId` | 그 호출의 계약. 사전 조회면 조회 계약이고 상태 확인이면 그 확인을 부른 쓰기 계약이다(`operation` 은 `order_items_list`) |
-| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이다 |
-| `outcome` | `response`(응답을 받음) · `mocked`(모의 응답으로 대신함) · `failed`(실행 층 실패) |
-| `status` · `code` | 응답 상태 코드와 실행 층 실패 코드 |
-| `durationMs` | 실행 층 호출에 걸린 시간 |
-
-- 주 호출 전에 끝났거나 같은 실행 키의 성공 기록을 되돌려 준 실행기 호출에는 `main` 기록이 없다. 사전 조회나 상태 확인을 보냈으면 그 기록만 있다.
+`calls` 의 필드는 [호출 인터페이스 「외부 호출 기록」](CLE-SOP-TOOL-IFACE.md#외부-호출-기록)에 있다.
 
 ## 실행 7단계
 
@@ -150,7 +81,7 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | 4 dry-run | dry-run 실행에서 실행 층이 쓰기로 판정한 호출을 모의 응답으로 대신한다 | 없음 | [dry-run](CLE-SOP-TOOL-STEPS.md#4단계-dry-run) |
 | 5 실행 층 호출 | 쓰기면 호출 기록을 열고 실행 층 `run` 으로 보낸다. Cafe24 쓰기는 429 재전송을 끄고 클레임 생성이면 먼저 품목 상태를 확인한다 | 실행 층 결과대로, 이미 접수면 `rejected` | [실행 층 호출](CLE-SOP-TOOL-CALL.md#5단계-실행-층-호출) |
 | 6 응답 매핑 · 출력 검증 | `owner.path` 를 대조하고 응답에서 계약 출력만 옮겨 규격을 검사한다 | `not_found` · `output_mismatch` | [응답 매핑](CLE-SOP-TOOL-STEPS.md#6단계-응답-매핑과-출력-검증) |
-| 7 에러 분류 · 활동 로그 | 실패를 일곱 분류로 나누고 호출 기록을 끝맺는다. 활동 로그는 5단계에서 실행 층이 쓴다 | | [에러 분류](CLE-SOP-TOOL-OWNER.md#에러-분류), [활동 로그](CLE-SOP-TOOL-CALL.md#활동-로그) |
+| 7 에러 분류 · 활동 로그 | 실패를 일곱 분류로 나누고 호출 기록을 끝맺는다. 활동 로그는 5단계에서 실행 층이 쓴다 | | [에러 분류](CLE-SOP-TOOL-OWNER-ERROR.md#에러-분류), [활동 로그](CLE-SOP-TOOL-CALL.md#활동-로그) |
 
 - 2단계의 사전 조회는 조회 계약을 같은 7단계로 부른다. 깊이는 한 단계다.
 - 실행기는 실패한 호출을 다시 보내지 않는다. 다시 부를지는 runner 가 분류와 절차의 `failure.retries` 로 정한다.
@@ -260,7 +191,8 @@ tools:
 
 | 문서 | 다루는 것 | 요구사항 |
 | --- | --- | --- |
-| 이 문서 | 인터페이스, 7단계 개요, 0단계 완료 확인 | REQ-SOPTOOL-001 ~ 005 |
+| 이 문서 | 7단계 개요, 0단계 완료 확인 | REQ-SOPTOOL-001, 004, 005 |
+| [호출 인터페이스](CLE-SOP-TOOL-IFACE.md) | 입력과 결과의 모양, 외부 호출 기록 | REQ-SOPTOOL-002, 003 |
 | [바인딩 해석 · 매핑 · dry-run](CLE-SOP-TOOL-STEPS.md) | 1 · 3 · 4 · 6단계. 계약과 연결 찾기, 입력 규격과 참조 필드 출처, 값 식과 배열 · 객체 입력, 모의 응답, 응답 경로, 출력 매핑과 규격 검사 | REQ-SOPTOOL-006 ~ 016 |
 | [외부 호출 · 중복 실행 방지](CLE-SOP-TOOL-CALL.md) | 5단계. 실행 층에 넘기는 값, 실행 키와 대상 키, 호출 기록, 시한과 취소, 활동 로그 | REQ-SOPTOOL-017 ~ 026 |
 | [역할 · 소유권 · 에러 분류](CLE-SOP-TOOL-OWNER.md) | 2 · 7단계. 역할, principal, 회원 ID 대조와 출처 확인, 사전 조회, 쓸 수 없는 조합, 분류 기준과 코드표 | REQ-SOPTOOL-027 ~ 036, 045 |
@@ -299,10 +231,10 @@ tools:
 - 기각: 구성 문제를 예외로 던져 노드를 `error` 포트로 끝내는 안. 고객이 말한 값이 넘김 결과에 남지 않는다.
 - 기각: `config` 분류를 따로 두는 안. 분류 일곱 가지는 영역 전체가 함께 쓰는 고정 이름이고 원인은 코드로 가른다.
 
-### 결과에는 계약 출력만 싣는다
+### 호출 인터페이스를 하위 문서로 나눴다
 
-결정일: 2026-12-03
+결정일: 2026-12-24
 
-- 바인딩 출력 매핑에 적은 필드만 옮긴다. 응답의 다른 필드가 LLM 입력과 추적에 들어갈 길이 없다.
-- runner 가 보는 모양은 계약 출력 규격 하나다. 바인딩을 바꿔도 절차는 그대로다.
-- 기각: 응답 본문을 통째로 돌려주고 runner 가 고르는 안. 계약 밖의 개인 정보가 체크포인트와 추적에 남는다.
+- 본문이 19,963자로 한도(20,000자)에 닿아 「호출 인터페이스」를 [호출 인터페이스](CLE-SOP-TOOL-IFACE.md)로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
+- 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
+- 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.

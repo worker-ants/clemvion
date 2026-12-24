@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-DRYRUN"
 title: "통합 operation 실행 층 — dry-run 과 응답 필드"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "cb8814843a6e842fb980a4a39d3952952179f469a0d708a428bc73c5745405e1"
+content_hash: "4c2e1f3c8d5592c00f49449ca68bb0f95e7bbd42f4f30e3c2a483c494224abcf"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "214fea2230f9d16d24394ff37946162814f4cee382457e99105f825d3182447b"
-etag: "sha256-91b92afd9e37ec652a6e6d57a94121bfa4d552595e8f2b0d648bbaf5050df09b"
+mirror_sha256: "bb6f3fd4e5d0f88918bb20a997f5137e1996a09f13b5366d86da0e26faa7d86a"
+etag: "sha256-0f2aefe477bd5173e58da7d607123660222436a7cb983d6ae0b723724877ed0c"
 ---
-> 구현 상태: 부분 구현 (Cafe24 · MakeShop · HTTP 의 `effect` 판정과 `off` · `writes` · `all` 모드가 있다. 응답 필드 메타데이터(5단계)는 미구현)
+> 구현 상태: 구현됨
 
 ## 개요
 
@@ -43,19 +43,22 @@ etag: "sha256-91b92afd9e37ec652a6e6d57a94121bfa4d552595e8f2b0d648bbaf5050df09b"
 
 ## 응답 필드 메타데이터
 
-지금 런타임 메타데이터(`Cafe24OperationMetadata`)에는 입력 규격과 `responseShape` 만 있다. 응답 필드는 저장소 api-catalogs 의 응답 표에만 있어서 서버가 실행 중에 읽지 못한다.
-
 SOP 에는 응답 필드가 필요하다. 승인 검증은 출력 매핑 경로와 소유권 `owner.path` 가 응답 표에 있는지 본다. 절차집 바인딩 편집기는 출력 경로를 응답 필드 트리에서 고른다([절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md)).
 
-api-catalogs 의 응답 필드 표를 생성기로 런타임 메타데이터에 옮기고 입력 메타데이터와 같은 operation ID 로 묶는다. 필드 형식 · 생성 절차 · 대조 테스트는 [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)가 정한다. MakeShop 응답 필드는 1단계 범위 밖이다([MakeShop operation 메타데이터](CLE-MKS-META)). MakeShop 바인딩의 응답 경로는 승인 검증이 확인하지 못하고 경고만 낸다.
+생성기 `generate-cafe24-response-fields.ts` 가 api-catalogs 의 응답 필드 표를 런타임 표 `cafe24/metadata/response-fields.generated.ts` 로 옮긴다. 표의 키는 카탈로그 키(`cafe24.<resource>.<operation>`)다. 실행 층 `describe` 가 이 표에서 `responseFields` 를 낸다. 표에 그 operation 의 키가 없으면 `responseFields` 도 없다. 필드 형식 · 생성 절차 · 대조 테스트는 [Cafe24 operation 메타데이터 「응답 필드」](CLE-C24-META#9-응답-필드)가 정한다. MakeShop 응답 필드는 SOP 1단계 범위 밖이라 `describe` 가 `responseFields` 를 내지 않는다([MakeShop operation 메타데이터](CLE-MKS-META)). MakeShop 바인딩의 응답 경로는 승인 검증이 확인하지 못하고 경고만 낸다.
 
 노드 정의 API(`GET /nodes/definitions`)의 공개 부가 정보는 operation 마다 `effect` 를 `describe` 에서 받아 싣는다. Cafe24(`operationsByResource`)는 `responseFields` 도 싣고 MakeShop(`PublicMakeshopExtras`)은 `effect` 만 싣는다. `effect` 는 dry-run 판정 규칙 1 의 값이고 `declaredEffect` 는 들어가지 않는다.
 
 ## 구현 위치
 
-- `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` (`effect` 와 `shouldMock` 판정)
+- `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` (`effect` 와 `shouldMock` 판정, `describe` 의 `responseFields`)
+- `codebase/backend/src/nodes/integration/_ops/cafe24-operation.ts` (Cafe24 operation 의 응답 필드 찾기)
 - `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 의 `effect` 판정)
 - `codebase/backend/src/nodes/core/dry-run.util.ts` (공통 부수효과 판정 함수 `isDryRunMockedOperation`)
+- `codebase/backend/src/scripts/generate-cafe24-response-fields.ts` (응답 필드 생성기)
+- `codebase/backend/src/nodes/integration/cafe24/metadata/response-fields.generated.ts` (생성한 응답 필드 표)
+- `codebase/backend/src/nodes/integration/cafe24/metadata/public-meta.ts` (Cafe24 부가 정보의 `effect` · `responseFields`)
+- `codebase/backend/src/nodes/integration/makeshop/metadata/public-meta.ts` (MakeShop 부가 정보의 `effect`)
 
 ## Rationale
 
@@ -71,6 +74,8 @@ api-catalogs 의 응답 필드 표를 생성기로 런타임 메타데이터에 
 ### 응답 필드는 메타데이터 규약을 고쳐 더한다
 
 결정일: 2026-12-03
+
+5단계 전에는 런타임 메타데이터(`Cafe24OperationMetadata`)에 입력 규격과 `responseShape` 만 있었다. 응답 필드는 api-catalogs 의 응답 표에만 있어서 서버가 실행 중에 읽지 못했다.
 
 메타데이터 형식과 카탈로그 동기 규칙의 정본은 Cafe24 operation 메타데이터 규약이다. 이 문서가 형식을 정하면 정본이 둘이 된다. 공개 부가 정보의 `effect` 는 `describe` 에서 받는다. 편집기가 읽기로 보인 operation 을 dry-run 이 모의로 대신하면 운영자가 결과를 잘못 읽는다.
 
