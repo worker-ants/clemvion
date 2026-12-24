@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS"
 title: "워크스페이스와 멤버"
 type: "feature"
-version: 31
+version: 32
 status: "approved"
 requirements: ["REQ-WSPACE-001", "REQ-WSPACE-002", "REQ-WSPACE-003", "REQ-WSPACE-004", "REQ-WSPACE-005", "REQ-WSPACE-006", "REQ-WSPACE-007", "REQ-WSPACE-008", "REQ-WSPACE-009", "REQ-WSPACE-010", "REQ-WSPACE-011", "REQ-WSPACE-012", "REQ-WSPACE-013", "REQ-WSPACE-014", "REQ-WSPACE-015", "REQ-WSPACE-016", "REQ-WSPACE-017", "REQ-WSPACE-018", "REQ-WSPACE-019", "REQ-WSPACE-020", "REQ-WSPACE-021", "REQ-WSPACE-022", "REQ-WSPACE-023", "REQ-WSPACE-024", "REQ-WSPACE-025", "REQ-WSPACE-026", "REQ-WSPACE-027", "REQ-WSPACE-028", "REQ-WSPACE-029", "REQ-WSPACE-030", "REQ-WSPACE-031", "REQ-WSPACE-032", "REQ-WSPACE-033", "REQ-WSPACE-034", "REQ-WSPACE-035", "REQ-WSPACE-036", "REQ-WSPACE-037", "REQ-WSPACE-038", "REQ-WSPACE-039", "REQ-WSPACE-040", "REQ-WSPACE-041", "REQ-WSPACE-042", "REQ-WSPACE-043", "REQ-WSPACE-044", "REQ-WSPACE-045", "REQ-WSPACE-046", "REQ-WSPACE-047", "REQ-WSPACE-048", "REQ-WSPACE-049", "REQ-WSPACE-050", "REQ-WSPACE-051", "REQ-WSPACE-052", "REQ-WSPACE-053", "REQ-WSPACE-054", "REQ-WSPACE-055", "REQ-WSPACE-056", "REQ-WSPACE-057", "REQ-WSPACE-058", "REQ-WSPACE-059", "REQ-WSPACE-060", "REQ-WSPACE-061", "REQ-WSPACE-062", "REQ-WSPACE-063", "REQ-WSPACE-064", "REQ-WSPACE-065", "REQ-WSPACE-066", "REQ-WSPACE-067", "REQ-WSPACE-068", "REQ-WSPACE-069", "REQ-WSPACE-070", "REQ-WSPACE-071", "REQ-WSPACE-072", "REQ-WSPACE-073", "REQ-WSPACE-074", "REQ-WSPACE-075"]
 basis_superseded: false
 parent: "CLE-ACCT"
 ancestors: ["CLE-VISION", "CLE-ACCT"]
 area: "CLE-ACCT"
-content_hash: "24b486573bc60d3250bdbd9fb4c835a6359bb9675b06c2bebb9a692cea44a43a"
+content_hash: "c21da020867dcfd4b100d1e86119b95b42f429e8dd1f5df0ebac86dd5ff5084f"
 read_as: "approved"
 task: null
 source_paths: ["spec/0-overview.md", "spec/2-navigation/10-auth-flow.md", "spec/2-navigation/9-user-profile.md", "spec/5-system/1-auth.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "33484a2903dae4d41cd57eda3231510e35538c64d3dedbb610fd0af33688f6be"
-etag: "sha256-3a536f82cd2f420124530f990cbee80db08d4b6caddbf0a839091f39c01448ba"
+mirror_sha256: "346aa7f4f372fd4463edcf2bf1f8c403d9322e09b580ab313d7e0237bc705e53"
+etag: "sha256-6ac12048e1d8e915e4249a0d0e42de550dbd9109097103214db3949ae0a89c38"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/1-auth.md` (§1.5, §3, §5 전환·초대 행, Rationale 1.5.A~D·멤버 관리 정정·부트 캐너리), `spec/2-navigation/9-user-profile.md` (§3, §4, §6.1 워크스페이스 행), `spec/2-navigation/10-auth-flow.md` (§2.6, §6), `spec/0-overview.md` (§4 사용 단위), `spec/data-flow/12-workspace.md` (규칙·Rationale 중 인가와 멤버 관리 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -114,7 +114,7 @@ etag: "sha256-3a536f82cd2f420124530f990cbee80db08d4b6caddbf0a839091f39c01448ba"
 - REQ-WSPACE-072 IF 초대 대상 이메일에 대소문자만 다른 계정이 둘 이상 맞고 입력과 대소문자까지 같은 계정이 없으면 THE SYSTEM SHALL 가입하지 않은 이메일처럼 멤버 여부를 확인하지 않고 인앱 알림 `team_invite` 없이 초대 메일만 보낸다.
 - REQ-WSPACE-073 WHEN 사용자가 초대 가입 화면의 가입 폼 아래 «로그인» 링크를 누르면 THE SYSTEM SHALL `/login?redirect=<인코딩한 /invitations/accept?token=…>` 로 보낸다.
 - REQ-WSPACE-074 IF 뷰어가 REST `/continue` 나 WebSocket 명령으로 입력 대기 중인 실행에 응답(폼 · 확인 카드 · 버튼 · 메시지 · 대화 종료)하거나 마지막 턴 재시도를 요청하면 THE SYSTEM SHALL 실행을 이어 가지 않고 REST 는 403 `EDITOR_REQUIRED`, WebSocket 은 `EDITOR_REQUIRED` 실패 ack 로 거부한다. 소켓이 연결된 뒤 뷰어로 내려간 멤버도 같다.
-- REQ-WSPACE-075 WHEN 뷰어가 에디터 실행 결과나 실행 상세에서 입력 대기 중인 실행 또는 재시도할 수 있는 대화를 열면 THE SYSTEM SHALL 내용은 그대로 보여 주고 폼 · 버튼 · 선택지 · 확인 카드 · 메시지 입력 · 대화 종료 · [다시 시도] 를 비활성으로 두고 편집자 이상만 응답할 수 있다는 이유를 보인다.
+- REQ-WSPACE-075 WHEN 뷰어가 에디터 실행 결과나 실행 상세에서 입력 대기 중인 실행 또는 재시도할 수 있는 대화를 열면 THE SYSTEM SHALL 내용은 그대로 보여 주고 폼 · 실행을 이어 가는 버튼 · 선택지 · 확인 카드 · 메시지 입력 · 대화 종료 · [다시 시도] 를 비활성으로 두고 편집자 이상만 응답할 수 있다는 이유를 보인다. 외부 주소만 여는 link 버튼은 뷰어도 누를 수 있다.
 
 ## 하위 문서
 
