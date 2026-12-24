@@ -2,19 +2,19 @@
 id: "CLE-WF-EDITOR-CANVAS"
 title: "워크플로우 에디터 — 캔버스 조작과 팔레트"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EDITOR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EDITOR"]
 area: "CLE-WF"
-content_hash: "3a97284b70c3a443a55da7330dcd393343766783368488cb93997e2e221ba038"
+content_hash: "852fe6a3c2c9913ed9140204f527011a196985d5a4d98555edbb9d1e1a7e89e3"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-E0Y1PT"
 source_paths: []
-mirror_sha256: "49d7f816ca09026601658e99c9a9440f076b687cee16d74edbe3ded3d18f012b"
-etag: "sha256-4f65974757b0f71548dd8abae01525328a94daf9cf153eff79e88ff32c0e9e38"
+mirror_sha256: "c9a99681fa54bf6fc0a174ae663a47c2c8ef0fd3d3d0839597f1868ac7040476"
+etag: "sha256-f2d1e8e2336246982487e8fc72fb1cba201e8280e61f1847176110712a22af16"
 ---
 ## 개요
 
@@ -80,7 +80,7 @@ etag: "sha256-4f65974757b0f71548dd8abae01525328a94daf9cf153eff79e88ff32c0e9e38"
 | 항목 | 단축키 | 설명 |
 | --- | --- | --- |
 | 설정 열기 | Enter | 설정 패널을 연다. |
-| 이 노드 실행 | 없음 | 이 노드만 실행한다(단일 노드 실행). 동작은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 이 정한다. |
+| 이 노드 실행 | 없음 | 이 노드만 실행한다(단일 노드 실행). 뷰어에게는 보이지 않는다. 동작은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 이 정한다. |
 | 복제 | Ctrl+D | 노드를 복제한다. |
 | 비활성화·활성화 | 없음 | 노드 비활성화(`isDisabled`)를 켜고 끈다. |
 | 삭제 | Delete | 노드를 지운다. |

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 13
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "639a7595385dca0827733605b56350afd5ed2e9afc82d5144520ae67246d2214"
+content_hash: "cd17fd0fdbba003078155ee7ce2b5ac74a91bfdc77d7c656a060d92a0a049c8b"
 read_as: "approved_fallback"
-task: "CLE-T-KYPH36"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "53471288e608718208108a0a58a5bc2af13e6f42438484c1f03eb1f79cac1689"
-etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
+mirror_sha256: "2b2f4def07d87dc686313a455e67144505aedbef4e246337cca9f97880920c5c"
+etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 
 ## 다의어 구분
 
-한 단어가 여러 뜻으로 쓰이는 경우다. 본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 행(「소유자」 · 「provider」)은 그 조건을 따른다.
+본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 행(「소유자」 · 「provider」)은 그 조건을 따른다.
 
 | 단어 | 뜻 | 구분 표기 |
 | --- | --- | --- |
@@ -48,8 +48,8 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 | 재시도 | BullMQ 작업 재시도(`attempts`). 예: 재개 큐는 정한 횟수만큼 큐 재시도를 한다 | 큐 재시도 |
 | 재시도 | LLM 클라이언트 호출 재시도 | LLM 호출 재시도 |
 | 재시도 | 채널 어댑터가 채널 프로바이더 API 호출(`sendMessage` 등)을 다시 시도하는 것(예: 발송 재시도 뒤에도 실패하면 채널 건강도가 `degraded` 로 바뀐다) | 발송 재시도 |
-| 재시도 | 채널 프로바이더가 같은 update 를 웹훅으로 다시 보내는 것. Clemvion 쪽 재시도가 아니다. SSE 재전송과 다르다(예: 채널 프로바이더는 non-2xx 응답을 받으면 같은 update 를 재전송할 수 있다) | 재전송 |
-| `exponential` | EIA 알림 웹훅의 재시도 간격 설정 값(`notification.retry.backoff: "exponential"`). 사용자 정의 backoff 전략 `exp-base4` 로 간격을 늘리고 간격에 상한을 둔다. BullMQ 내장 `exponential` 과 이름만 같다. 값은 [EIA 알림 웹훅 「재시도와 실패 처리」](CLE-IX/CLE-EIA-NOTIFY.md#재시도와-실패-처리) 에 있다 | EIA 알림 웹훅 재시도 간격(`exp-base4`) |
+| 재시도 | 채널 프로바이더가 같은 update 를 웹훅으로 다시 보내는 것. SSE 재전송과 다르다(예: 채널 프로바이더는 non-2xx 응답을 받으면 같은 update 를 재전송할 수 있다) | 재전송 |
+| `exponential` | EIA 알림 웹훅의 재시도 간격 설정 값(`notification.retry.backoff: "exponential"`). 사용자 정의 backoff 전략 `exp-base4` 로 간격을 늘리고 간격에 상한을 둔다. 값은 [EIA 알림 웹훅 「재시도와 실패 처리」](CLE-IX/CLE-EIA-NOTIFY.md#재시도와-실패-처리) 에 있다 | EIA 알림 웹훅 재시도 간격(`exp-base4`) |
 | `exponential` | 재개 큐(`execution-continuation`)의 큐 재시도 간격. 사용자 정의 backoff 전략 `continuation-exp4` 로 간격을 늘리고 간격에 상한을 두지 않는다. 값은 [큐 워커와 동시 실행 제한 「재개 큐」](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐) 에 있다. 이 전략을 고른 근거는 [큐 워커와 동시 실행 제한의 재개 큐 재시도 간격 결정](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐-재시도-간격을-사용자-정의-전략으로-4배씩-늘린다) 에 있다 | 재개 큐 재시도 간격(`continuation-exp4`) |
 | `exponential` | BullMQ 내장 backoff 전략(`backoff.type: 'exponential'`). 위 두 사용자 정의 전략과 간격을 늘리는 배수가 다르다(예: 만료 스캐너 작업의 큐 재시도) | BullMQ 내장 `exponential` |
 | 대기 | 워커가 아직 시작하지 않은 상태(`pending`) | 대기 중 |
@@ -83,7 +83,7 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 | 재인증 | 비밀번호만으로 본인 확인 | 비밀번호 재확인 |
 | 재인증 | OAuth 통합 토큰 다시 받기(예: 만료된 통합은 통합 재인증으로 되살린다) | 통합 재인증 |
 | source | 대화 기록 항목의 출처(`ConversationTurnSource`) | 항목 출처 |
-| source | WebSocket 메시지의 `live`·`injected` 표시 | 전송 출처 표시 |
+| source | WebSocket 메시지와 저장된 노드 출력 메시지의 `live`·`injected` 표시 | 전송 출처 표시 |
 | source | 수동 트리거 노드의 진입 경로(`meta.source`) | 진입 경로 표시 |
 | source | 실행이 시작된 곳(`triggerSource`) | 실행 출처 |
 | source | 토큰 갱신이 시작된 경로(`proactive` 등) | 갱신 경로 |
@@ -140,6 +140,8 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 | 회수(recall · reclaim) | 버려진 웹채팅 위젯 실행 취소 | 유휴 실행 회수 |
 | 회수(recall · reclaim) | 처리 중에 멈춘 문서 되돌리기(서버가 뜰 때) | 처리 중 문서 회수 |
 | 회수(recall · reclaim) | 서버가 뜰 때 멈춘 실행 처리 | 부팅 복구 스캔 |
+| 골든셋(golden set) | 지식 저장소 검색 평가의 질의 · 정답 청크 묶음 | 골든셋 |
+| 골든셋(golden set) | SOP 에이전트 여러 턴 대본 재생 테스트 묶음 | SOP 골든셋 |
 | 트리거 | 워크플로우 진입점 엔티티 | 트리거 |
 | 트리거 | 노드 카테고리 | 트리거 카테고리 |
 | 트리거 | `manual_trigger` 노드 | 수동 트리거 노드 |
@@ -159,6 +161,8 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 | turn | 대화 스레드의 기록 한 건 | 대화 기록 항목 |
 | turn | 한 번의 LLM 호출 기록(`turnDebug`) | LLM 호출 |
 | turn | AI 어시스턴트 대화 한 차례 | 어시스턴트 턴 |
+| 스레드(thread) | 실행 하나의 대화 기록 | 대화 스레드 |
+| 스레드(thread) | SOP 에이전트에서 고객이 요청한 일 하나(`case`) | 요청 건 |
 | budget | AI 노드 도구 호출 횟수(`maxToolCalls`) | 도구 호출 한도 |
 | budget | 롤링 요약 토큰 한도(`memoryTokenBudget`) | 메모리 토큰 예산 |
 | budget | LLM 요청의 도구 정의 크기 | 도구 정의 크기 예산 |
@@ -199,6 +203,8 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 | provider | 통합 OAuth 동의 서비스 | OAuth 제공자 |
 | provider | 채팅 채널 메신저. 채팅 채널 영역 문서가 개요에서 이 뜻으로 정의하면 단독 「프로바이더」 로 줄여 쓸 수 있다 | 채널 프로바이더 |
 | provider | AI 에이전트 도구 구현(`AgentToolProvider`) | 도구 프로바이더 |
+| 모델(model) | AI 모델 | 모델 |
+| 모델(model) | SOP 에이전트 절차집에서 고객 요청 하나를 처리하는 단위 | 절차 |
 | 관리자 | 워크스페이스 `admin` 역할 | 관리자 |
 | 관리자 | 제품을 배포·운영하는 사람 | 운영자 |
 | 관리자 | 관리용 화면·API(권한은 뷰어 이상일 수 있음). 예: 에이전트 메모리 관리 화면 | 관리 화면 |
@@ -295,14 +301,14 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 | 공유 | 작성자가 내가 아닌 워크플로우 | 공유된 워크플로우 |
 | 공유 | 통합을 워크스페이스 전체가 씀 | 공개 범위 조직 |
 | 자동 저장 | 실행 직전 저장 | 실행 직전 저장 |
-| 자동 저장 | 타이머 자동 저장(없음). 에디터에는 자동 저장이 없다 | 자동 저장 |
+| 자동 저장 | 타이머 자동 저장. 에디터에는 자동 저장이 없다 | 자동 저장 |
 | 호스트 | 위젯을 올리는 고객 페이지 | 호스트 페이지 |
 | 호스트 | 제품을 직접 설치해 운영함 | 셀프 호스팅 |
 | 혜택(benefit) | Cafe24 회원 혜택 프로모션(`benefits`) | Cafe24 혜택 |
 | 혜택(benefit) | MakeShop 쿠폰·적립금 지급 섹션(`benefit`) | MakeShop 혜택 섹션 |
 | 에러 포트 | 노드에 원래 있는 에러 포트 | 고정 에러 포트 |
 | 에러 포트 | 에러 처리 정책으로 생기는 에러 포트 | 동적 에러 포트 |
-| 래칫(ratchet) | 기준값(파일별 개수나 허용 항목 목록)과 달라지면 늘어도 줄어도 실패하는 가드. 줄였으면 기준값을 다시 쓴다(옛 경로 래칫 `legacy-path-ratchet`, 타입체크 래칫, 엔티티 노출 허용 목록). 예: 옛 경로 언급을 줄이면 양방향 래칫이 기준값을 다시 쓰라고 실패한다 | 양방향 래칫 |
+| 래칫(ratchet) | 기준값(파일별 개수나 허용 항목 목록)과 달라지면 늘어도 줄어도 실패하는 가드. 줄였으면 기준값을 다시 쓴다(옛 경로 래칫 `legacy-path-ratchet`, 타입체크 래칫, 엔티티 노출 허용 목록) | 양방향 래칫 |
 | 래칫(ratchet) | 기준값보다 늘면 실패하고 줄면 통과하는 가드. 낡은 기준값에는 경고만 낸다(`hardcoded-korean-ratchet`) | 단방향 래칫 |
 
 ## Rationale
@@ -315,7 +321,7 @@ etag: "sha256-18a2980c3343f1b202eb4df5254833e1300739b16719fbfb2a5bff3204f0bbb3"
 
 결정일: 2026-10-04
 
-- 「마스킹」 · 「임계」 행의 뜻 칸에 남아 있던 수치(보이는 글자 수, 알림 시점)를 뺐다(색인 표기 원칙 14). 보이는 글자 수는 [외부 호출 인증 설정](CLE-TRIG/CLE-TRIG-AUTHCFG.md) · [LLM 클라이언트](CLE-AI/CLE-AI-LLM.md) · [LLM 사용량 기록](CLE-AI/CLE-AI-USAGE.md), 알림 시점은 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md) · [알림](CLE-OBS/CLE-OBS-NOTIFY.md) 에 있다. 「알림」 의 외부 모니터링 행에 있는 PromQL 예 `[5m]` 은 코드 식의 일부라 둔다(색인 원칙 14 의 예외).
+- 「마스킹」 · 「임계」 행의 뜻 칸에 남아 있던 수치(보이는 글자 수, 알림 시점)를 뺐다(색인 표기 원칙 14). 보이는 글자 수는 [외부 호출 인증 설정](CLE-TRIG/CLE-TRIG-AUTHCFG.md) · [LLM 클라이언트](CLE-AI/CLE-AI-LLM.md) · [LLM 사용량 기록](CLE-AI/CLE-AI-USAGE.md), 알림 시점은 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md) · [알림](CLE-OBS/CLE-OBS-NOTIFY.md) 에 있다. 「알림」 행의 PromQL 예 `[5m]` 은 코드 식이라 둔다(색인 원칙 14 의 예외).
 
 ### 정의 보정
 
@@ -345,7 +351,7 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 
 결정일: 2026-10-05
 
-- 「교차 행」: [데이터 모델 개요](CLE-PLAT/CLE-PLAT-DATA.md#저장된-교차-행-점검) 는 다른 워크스페이스의 행을 가리키는 id 참조를, [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 는 다른 트리거의 비밀 참조와 덮어써진 비밀 행을 같은 말로 부른다. 두 문서는 그 절 머리에서 뜻을 밝히므로 본문은 그대로 둔다. 두 뜻이 함께 나오는 문장에서 붙일 구분 표기를 정했다(NERV Task `CLE-T-K9S0TE`). 절 머리에서 뜻을 밝히거나 같은 문장에서 그 절을 링크한 문서 안의 단독 «교차 행» 은 표 머리말의 «단독으로 쓰지 않는다» 의 예외로 적었다.
+- 「교차 행」: [데이터 모델 개요](CLE-PLAT/CLE-PLAT-DATA.md#저장된-교차-행-점검) 는 다른 워크스페이스의 행을 가리키는 id 참조를, [시크릿 저장소](CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 는 다른 트리거의 비밀 참조와 덮어써진 비밀 행을 같은 말로 부른다. 두 문서는 그 절 머리에서 뜻을 밝히므로 본문은 그대로 둔다. 두 뜻이 함께 나오는 문장에서 붙일 구분 표기를 정했다(NERV Task `CLE-T-K9S0TE`). 단독 «교차 행» 을 쓰는 조건은 표 머리말에 예외로 적었다.
 - 「발사」: 트리거 · 스케줄의 실행 시작과 알림 출처의 알림 생성을 행 둘로 갈랐다. 표기 표준은 [용어 사전 — 트리거](CLE-GLOSSARY-TRIG.md) 의 「발사」 가 정한다.
 - 「건강도(health)」 의 세 번째 행: «알림 웹훅·채널 발송 상태» 는 채팅 채널을 발송 상태로 좁혔다. 두 뜻을 행 둘로 나눴다. [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「채널 건강도」 는 2026-10-05 에 채팅 채널의 동작 상태로 넓혔으므로 그 정의에 맞췄다.
 
@@ -358,7 +364,7 @@ NERV Task `CLE-T-6YY7KY` 가 더했다. EIA 알림 웹훅의 설정 값 `backoff
 - 재개 큐는 BullMQ 내장 전략을 쓰고 있어서 [큐 워커와 동시 실행 제한 「재개 큐」](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐) 가 적은 간격과 실제 간격이 달랐다. 2026-10-17 사용자 결정으로 코드를 그 문서의 의도에 맞춘다. 재개 큐는 사용자 정의 전략 `continuation-exp4` 를 쓴다. 이 결정과 기각한 대안은 [큐 워커와 동시 실행 제한의 재개 큐 재시도 간격 결정](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐-재시도-간격을-사용자-정의-전략으로-4배씩-늘린다) 에 있다.
 - EIA 알림 웹훅 재시도 간격에는 2026-10-17 사용자 결정으로 상한을 두었다([EIA 알림 웹훅 「재시도와 실패 처리」](CLE-IX/CLE-EIA-NOTIFY.md#재시도와-실패-처리)). 두 사용자 정의 전략은 이 상한의 유무 때문에 이름을 나눴다.
 - 뜻 칸에는 첫 간격 · 배수 · 상한 시간을 적지 않고 기준 문서를 가리켰다(색인 표기 원칙 14). 두 사용자 정의 전략의 배수와 상한은 우리 기준 문서가 정하는 값이다. 기준 문서가 값을 바꾸면 이 표가 뒤처진다. 전략 이름 `exp-base4` · `continuation-exp4` 에 든 숫자는 원칙 14 가 예외로 둔 «이름에 든 숫자» 라 그대로 적었다.
-- BullMQ 내장 전략의 배수는 라이브러리가 정한 값이다. 우리 기준 문서가 정하는 값이 아니어서 원칙 14 의 대상으로 보지 않을 수도 있다. 그래도 세 행은 «배수가 다르다» 만으로 갈리므로 이 숫자도 적지 않았다.
+- BullMQ 내장 전략의 배수는 라이브러리가 정한 값이라 원칙 14 의 대상으로 보지 않을 수도 있다. 그래도 세 행은 «배수가 다르다» 만으로 갈리므로 이 숫자도 적지 않았다.
 - 기각한 대안: 뜻 칸에 «1초에서 4배씩» · «2배씩» 같은 수치를 적는 안. 위 원칙 14 의 이유로 택하지 않았다.
 - 기각한 대안: 두 사용자 정의 전략을 한 행으로 묶는 안. 간격 상한의 유무와 전략 이름이 달라서 본문이 어느 쪽을 말하는지 구분 표기로 밝혀야 한다.
 

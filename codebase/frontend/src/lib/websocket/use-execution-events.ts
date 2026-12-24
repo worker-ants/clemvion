@@ -111,7 +111,8 @@ export function useExecutionEvents({
   // 뒤 새 waiting tick 이 오면 nextSeq 가 advance 했다면 재적용해 source
   // 별 시각 분기 (spec §9.1) 를 복원한다 — store 의 item 수 비교 (기존
   // 가드) 는 message-derived 결과가 마침 같은 길이가 되면 항상 skip 돼
-  // presentation_user 가 다시 plain user 로 박혀버리는 회귀를 만들었다.
+  // presentation_user 가 저장된 메시지에서 만든 항목으로 남는 회귀를 만들었다.
+  // 저장된 메시지에는 노드 종류와 버튼 ID 가 없다.
   const lastAppliedThreadSeqRef = useRef<number | null>(null);
   if (prevExecutionId !== executionId) {
     setPrevExecutionId(executionId);
@@ -379,8 +380,8 @@ export function useExecutionEvents({
         // `conversationMessages.length` 와 비교했으나, multi-turn 완료 직후
         // `handleAiMessage` 가 thread items 를 message snapshot 으로 덮어쓰면
         // length 가 nextSeq 와 마침 같아져 후속 thread snapshot 이 영구
-        // skip — presentation_user / system turn 의 시각 분기 (spec §9.1)
-        // 가 plain user bubble 로 회귀하는 결과를 낳았다.
+        // skip — presentation_user / system turn 이 저장된 메시지에서 만든 항목으로
+        // 덮인 채 남아 source 별 시각 분기 (spec §9.1) 가 사라지는 결과를 낳았다.
         //
         // 대화를 바꿀 때마다 어느 행의 메시지를 어디까지 반영했는지 함께 적는다. 소켓이 끊긴 사이 끝난 턴은
         // REST 응답이나 재연결 스냅샷에서 그 뒤만 붙인다(CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).

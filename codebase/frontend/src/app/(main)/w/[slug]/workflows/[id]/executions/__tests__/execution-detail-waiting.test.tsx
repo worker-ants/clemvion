@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, AxiosHeaders } from "axios";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
@@ -958,9 +959,10 @@ describe("ExecutionDetailPage - 소켓이 끊긴 사이 끝난 턴", () => {
   });
 });
 
-// 보낸 명령이 실패하면 서버의 입력 대기는 보내기 전과 내용이 같다. 그때만 다음 폴링 응답이 폼 · 버튼을 다시
-// 띄운다(CLE-T-D03HBD, CLE-EXEC-RUN-SYNC 「소켓이 끊겼을 때」 의 Form 폼 제출 행). 성공한 뒤에 같은 응답이 한 번 더
-// 와도 이미 낸 폼을 다시 띄우지 않는다.
+// 보낸 명령이 실패하면 서버의 입력 대기는 보내기 전과 내용이 같다. 폼은 실패를 알았을 때 바로 다시 띄우고
+// (CLE-T-RVMRYB, CLE-EXEC-PREVIEW-STORE 「그래프 Form 노드의 폼」) 버튼은 다음 폴링 응답이 다시 띄운다
+// (CLE-T-D03HBD, CLE-EXEC-RUN-SYNC 「실행 이벤트와 명령」). 성공한 뒤에 같은 응답이 한 번 더 와도 이미 낸 폼을 다시
+// 띄우지 않는다.
 describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응답", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1053,31 +1055,84 @@ describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응
     await advance(1);
   }
 
-  it("REST 제출이 503 으로 실패하면 다음 응답이 폼을 다시 띄우고, 다시 내서 성공하면 띄우지 않는다", async () => {
+  const commentInput = () => screen.getByLabelText("Comment");
+
+  it("REST 제출이 503 으로 실패하면 적은 값과 함께 폼을 바로 다시 띄우고, 바로 다시 내서 성공하면 띄우지 않는다", async () => {
     isConnectedMock.mockReturnValue(false);
     mockContinueExecution
       .mockRejectedValueOnce(enqueueFailed)
       .mockResolvedValueOnce(undefined);
     await openWaiting(makeStoredFormWait);
 
+    fireEvent.change(commentInput(), { target: { value: "문 앞에 두세요" } });
     fireEvent.click(submitButton()!);
+    expect(submitButton()).toBeNull();
     await advance(0);
 
-    expect(mockContinueExecution).toHaveBeenCalledTimes(1);
-    expect(submitButton()).toBeNull();
-    expect(useExecutionStore.getState().isWaitingAiResponse).toBe(false);
-
-    await pollOnce();
-
+    // 다음 폴링 응답을 기다리지 않는다.
+    expect(commentInput()).toHaveValue("문 앞에 두세요");
     expect(useExecutionStore.getState().status).toBe("waiting_for_input");
+
     fireEvent.click(submitButton()!);
     await advance(0);
     expect(mockContinueExecution).toHaveBeenCalledTimes(2);
+    expect(mockContinueExecution).toHaveBeenLastCalledWith("exec-w", {
+      comment: "문 앞에 두세요",
+    });
 
-    // 앞선 실패의 재반영은 한 번으로 끝났다. 성공한 제출 뒤의 같은 응답은 폼을 띄우지 않는다.
+    // 앞선 실패가 재반영을 남기지 않는다. 성공한 제출 뒤의 같은 응답은 폼을 띄우지 않는다.
     await pollOnce();
     expect(submitButton()).toBeNull();
     expect(useExecutionStore.getState().status).toBe("running");
+  });
+
+  it("되살린 폼에 이어 적은 값은 같은 응답이 다시 와도 남는다", async () => {
+    isConnectedMock.mockReturnValue(true);
+    await openWaiting(makeStoredFormWait);
+    fireEvent.change(commentInput(), { target: { value: "문 앞" } });
+    fireEvent.click(submitButton()!);
+    const [, listener] = onceMock.mock.lastCall!;
+    act(() => listener({ success: false }));
+    fireEvent.change(commentInput(), { target: { value: "문 앞에 두세요" } });
+
+    await pollOnce();
+    await pollOnce();
+
+    expect(commentInput()).toHaveValue("문 앞에 두세요");
+  });
+
+  it("400 응답의 필드별 문구를 되살린 폼의 그 필드에 보인다", async () => {
+    isConnectedMock.mockReturnValue(false);
+    const headers = { headers: new AxiosHeaders() };
+    mockContinueExecution.mockRejectedValueOnce(
+      new AxiosError("Request failed", "ERR_BAD_REQUEST", headers, {}, {
+        status: 400,
+        statusText: "",
+        headers: {},
+        config: headers,
+        data: {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "필수 입력 항목입니다.",
+            details: [
+              {
+                field: "comment",
+                message: "필수 입력 항목입니다.",
+                code: "INVALID_FIELD",
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await openWaiting(makeStoredFormWait);
+
+    fireEvent.click(submitButton()!);
+    await advance(0);
+
+    expect(screen.getByText("필수 입력 항목입니다.")).toBeInTheDocument();
+    fireEvent.change(commentInput(), { target: { value: "확인" } });
+    expect(screen.queryByText("필수 입력 항목입니다.")).toBeNull();
   });
 
   it("제출이 성공한 뒤에는 같은 대기 응답이 다시 와도 폼을 띄우지 않는다", async () => {
@@ -1114,6 +1169,24 @@ describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응
     expect(useExecutionStore.getState().status).toBe("waiting_for_input");
     fireEvent.click(optionButton()!);
     expect(emitMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("지금 실행의 버튼 명령이 실패한 뒤 앞서 본 실행의 실패 ack 가 늦게 와도 버튼을 다시 띄운다", async () => {
+    isConnectedMock.mockReturnValue(true);
+    const page = await openWaiting(makeStoredButtonWait);
+    fireEvent.click(optionButton()!);
+    const [, failPreviousButton] = onceMock.mock.lastCall!;
+
+    await page.openExecution("exec-v");
+    await advance(0);
+    fireEvent.click(optionButton()!);
+    const [, failCurrentButton] = onceMock.mock.lastCall!;
+    act(() => failCurrentButton({ success: false }));
+    act(() => failPreviousButton({ success: false }));
+    await pollOnce();
+
+    expect(useExecutionStore.getState().status).toBe("waiting_for_input");
+    expect(optionButton()).not.toBeNull();
   });
 
   it("앞서 본 실행의 실패 ack 가 늦게 와도 지금 실행의 버튼을 다시 띄우지 않는다", async () => {

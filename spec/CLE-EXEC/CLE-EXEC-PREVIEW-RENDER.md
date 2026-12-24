@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-RENDER"
 title: "대화 미리보기 — 시각 매핑과 데이터 소스"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "91039a18830f06de9f87f8341dfce2cde7a2f842cbc7bdbbd3aa560c4f3015e0"
+content_hash: "17884bcf189cf9261ebd0e94051159ecfa65cf87ba18a0dceef09452333b633e"
 read_as: "approved_fallback"
-task: "CLE-T-RSXC52"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "a09414607595e5147c61c4a3c3074c56339be0bcacf434c0e7195f9e170b378c"
-etag: "sha256-39e4dcdb6481bce4812e1ebd7e24cebc641872df5b29db48f6ae879c0b3f5af5"
+mirror_sha256: "cdd9a515c57c2fde740d6c8bfce849e946015b094d19349e47f05b61962ed733"
+etag: "sha256-691ee5291b39605020239ece5665b94f05550c7c2bbd670c41fd86cb61c7ce69"
 ---
 ## 개요
 
@@ -66,11 +66,11 @@ etag: "sha256-39e4dcdb6481bce4812e1ebd7e24cebc641872df5b29db48f6ae879c0b3f5af5"
 | 용도 | 1차 소스 | 비고 |
 | --- | --- | --- |
 | 대화 미리보기 탭(`meta.interactionType: "ai_conversation"`) | `conversationThread.turns` 스냅샷([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 입력 대기 스레드 스냅샷) | source·nodeLabel·data 메타를 바로 쓴다. 언제 어떻게 적용하는지는 [이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환) 이 정한다 |
-| 소켓이 끊긴 동안 끝난 턴의 대화 | 대기 노드 실행의 `output.result.messages`(REST 응답 · `execution.snapshot`) | 위 행의 스레드 스냅샷(`execution.waiting_for_input`)을 받지 못한 턴만 채운다. 화면의 대화는 그대로 두고 아직 없는 메시지만 뒤에 붙인다. 규칙은 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴) 이 정한다 |
+| 소켓이 끊긴 동안 끝난 턴의 대화 | 대기 노드 실행의 `output.result.messages`(REST 응답 · `execution.snapshot`) | 아직 반영하지 않은 턴을 채우고 위 행의 스레드 스냅샷(`execution.waiting_for_input`)이 오면 스냅샷으로 바꾼다. 화면의 대화는 그대로 두고 아직 없는 메시지만 뒤에 붙인다. 규칙은 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴) 이 정한다 |
 | LLM 사용량·요청·응답 탭(디버그) | `ai_message.messages[]` | 전송 출처 표시(`live`·`injected`)와 접두가 LLM 으로 간 모양 그대로 보인다. "Raw payload" 토글로 접두와 마커를 드러낸다 |
 | 대화 미리보기의 **보조 관찰성 레인**: 🔎 `rag` 줄과 📚 참조 칩 | **`meta.turnDebug[].ragSources` 만**(라이브와 내역이 같다) | 위 첫 행을 **대신하지 않고 더하는** 별도 축이다. 대화 턴의 1차 소스는 여전히 스레드 스냅샷이다. `meta.turnDebug` 전체가 아니라 `ragSources` 만이다. 형제 필드 `llmCalls` 는 원문 디버그 페이로드로 정해진 필드라 보호 대상이다. 노출 정책은 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 이 정한다. 라이브 출처는 입력 대기 이벤트의 `nodeOutput.meta.turnDebug`, 내역 출처는 영속된 `outputData.meta` 다 |
-| 실행 내역(`/executions/:id`) 복원 | 노드 실행의 `output.result.messages`(DB 영속)와 `output.interaction` | 두 경로는 각자 기준이다. `output.result.messages` 는 LLM 호출 결과 누적, `output.interaction` 은 Presentation 인터랙션 한 건이다. 화면이 복원할 때 둘을 합쳐 `conversationThread.turns` 와 같은 모양을 다시 만든다. 다만 AI 에이전트가 `render_form` 폼 제출을 기다리는 행의 `output.interaction`(`type: 'ai_form_render'`)은 폼 요청이라 합치지 않고 폼을 복원하는 데 쓴다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md)). 여러 노드를 가로지르는 재구성 정책은 [실행 내역](CLE-EXEC-HISTORY.md) 의 EH-DETAIL-12(v2)로 미룬다. 디버그 탭만 emit 형태로 다시 만든다. **오류로 끝난 노드(`output.error` 있음)도 이 행을 따르고 `status` 로 가르지 않는다.** 엔진은 실패해도 `outputData` 를 저장·전송하고 오류 종료 출력에는 `output.error` 와 일부 `output.result.*` 가 함께 있어 다시 만들 수 있다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). `system_error` 는 `output.error` 로 합성하며 `nodeExecutionId` 를 싣지 않으므로 재시도 버튼이 자동으로 숨는다. Inv-8 참조 |
-| 오류 종료 · **라이브** 세션 | store `conversationMessages`([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 권위 사본) | 위 내역 행과 같은 대화지만 라이브에서는 store 의 `system_error` 에만 `nodeExecutionId` 가 있어 [다시 시도] 를 켤 수 있다. 그래서 store 에 그 노드의 `system_error` 가 있으면 store 를 우선하고 없으면(새로고침·내역) 위 행으로 되돌아간다. 두 소스는 같은 스레드의 다른 매체이지 서로 다른 기준이 아니다 |
+| 실행 내역(`/executions/:id`) 복원 | 노드 실행의 `output.result.messages`(DB 영속)와 `output.interaction` | 두 경로는 각자 기준이다. `output.result.messages` 는 LLM 호출 결과 누적, `output.interaction` 은 Presentation 인터랙션 한 건이다. 화면이 복원할 때 둘을 합쳐 `conversationThread.turns` 와 같은 모양을 다시 만든다. 다만 AI 에이전트가 `render_form` 폼 제출을 기다리는 행의 `output.interaction`(`type: 'ai_form_render'`)은 폼 요청이라 합치지 않고 폼을 복원하는 데 쓴다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md)). 여러 노드를 가로지르는 재구성 정책은 [실행 내역](CLE-EXEC-HISTORY.md) 의 REQ-EXHIST-034(v2)로 미룬다. 디버그 탭만 emit 형태로 다시 만든다. **에러로 끝난 노드(`output.error` 있음)도 이 행을 따르고 `status` 로 가르지 않는다.** 엔진은 실패해도 `outputData` 를 저장·전송하고 에러 종료 출력에는 `output.error` 와 일부 `output.result.*` 가 함께 있어 다시 만들 수 있다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). `system_error` 는 `output.error` 로 합성하며 `nodeExecutionId` 를 싣지 않으므로 재시도 버튼이 자동으로 숨는다. Inv-8 참조 |
+| 에러 종료 · **라이브** 세션 | store `conversationMessages`([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 권위 사본) | 위 내역 행과 같은 대화지만 라이브에서는 store 의 `system_error` 에만 `nodeExecutionId` 가 있어 [다시 시도] 를 켤 수 있다. 그래서 store 에 그 노드의 `system_error` 가 있으면 store 를 우선하고 없으면(새로고침·내역) 위 행으로 되돌아간다. 두 소스는 같은 스레드의 다른 매체이지 서로 다른 기준이 아니다 |
 
 ## 원문 노출 금지와 마커 제거
 
@@ -78,12 +78,27 @@ etag: "sha256-39e4dcdb6481bce4812e1ebd7e24cebc641872df5b29db48f6ae879c0b3f5af5"
 
 **LLM 전용 마커 제거**: 백엔드는 프롬프트 주입 방어용으로 사용자 입력 마커(`[user-input]…[/user-input]`)를 LLM 페이로드에 일부러 넣고 그대로 전송·저장한다. 미리보기 렌더러는 사용자에게 보이기 전에 정규식 `/\[\/?user-input\]/g` 로 마커를 지운다. 안쪽 내용은 남긴다. 마커를 넣는 규칙은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 가 정한다. 지우는 곳은 네 군데다.
 
-- `messagesToConversationItems`: emit 메시지 `user`·`assistant` content
+- `messagesToConversationItems`: emit 메시지와 저장된 메시지의 `user`·`assistant` content. 출처 접두도 여기서만 뗀다([주입된 메시지의 표시](#주입된-메시지의-표시))
 - `threadTurnsToConversationItems`: `conversationThread.turns` 의 프런트 출처 일곱 값 전부(`system_error`·`rag` 포함). switch 에 case 가 일곱 개 있다. 합성 출처 두 값은 전송 데이터에 오지 않지만 `_exhaustive: never` 가 case 를 강제한다
 - `parseHistoryMessages`: 내역 재구성 경로
 - `mergeOrphanToolItems`: 부모-자식 묶음을 다시 만들 때 이전 항목의 제거 결과를 보존한다
 
 원문이 필요한 탭(LLM 요청·응답·LLM 사용량)만 "Raw payload" 토글로 마커가 있는 원문을 보여 준다. 새 인라인 마커를 도입하려면 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 마커 규칙을 먼저 고쳐야 한다.
+
+### 주입된 메시지의 표시
+
+`ai_message.messages[]` 와 저장된 `output.result.messages[]` 에는 앞 노드에서 한 폼 제출과 버튼 클릭이 `source: 'injected'` 인 `role: 'user'` 메시지로 들어 있다. 글 앞에 출처 접두 `[from <nodeLabel>] ` 가 있으면 접두를 떼고 스냅샷의 `presentation_user` 항목과 같은 🧩 카드로 그린다. 머리의 노드 이름은 접두에서 읽는다. 아래 표의 판별은 사용자 입력 마커를 지우기 전에 한다.
+
+| 접두를 뗀 글 | 인터랙션 라벨 | 카드 본문 |
+| --- | --- | --- |
+| `clicked: <라벨>` | `button clicked` | 버튼 라벨 |
+| `continued: <url>`, `continued` | `link continue` | URL |
+| 사용자 입력 마커로 시작하는 글, 빈 글 | `form submitted` | 마커를 지운 한 줄 글(예: `name=John, age=30`). 빈 글이면 필드 없음 표시 |
+| 그 밖의 글 | 없음 | 글 그대로 |
+
+접두가 없는 주입 메시지와 `injected` 가 아닌 메시지는 바꾸지 않는다. 카드로 바꿔도 턴 번호를 올리지 않는 것은 전과 같다. 디버그 탭의 원문도 그대로다.
+
+폼 제출 카드만 스냅샷 카드와 본문이 다르다. 근거는 [Rationale](#저장된-폼-제출은-한-줄-글로-보인다) 에 있다.
 
 ## 도구 호출 묶음
 
@@ -188,7 +203,7 @@ LLM 프로바이더가 content 를 어떤 모양으로 보내든(Anthropic `null
 
 AI 에이전트 단일 턴이 실패하면 대화 미리보기 목록에 `system_error` 줄을 붙이지 않는다. 실패는 오류 탭과 노드 결과의 `output.error` 로 보인다. 단일 턴의 LLM 호출 실패가 `error` 포트 출력으로 바뀌어(NERV Task `CLE-T-ZHBMAC`) 단일 턴 실패 출력에도 `output.error` 가 실리게 되면서 이 경우를 따로 정했다. 2026-12-18 에 실시간 에러 줄 대상을 대화 노드 세 종류로 넓히면서 정보 추출기 단일 턴 실패에도 같은 이유로 붙이지 않기로 했다(NERV Task `CLE-T-WJ0JP8`).
 
-- **목록에 단일 턴 자신의 대화가 없다**: 미리보기의 대화 목록은 입력 대기 이벤트(`waiting_for_input`)의 스레드 스냅샷과 멀티턴 `execution.ai_message` 이벤트로만 채워진다. 단일 턴은 두 이벤트를 모두 내지 않는다. 그래서 단일 턴이 실패할 때 목록에 있는 대화는 앞선 노드의 것이다. 단일 턴 자신의 턴은 그 시점에 목록에 없어서 실패 줄이 들어갈 자리가 없다.
+- **목록에 단일 턴 자신의 대화가 없다**: 단일 턴의 턴은 어느 경로로도 미리보기의 대화 목록에 오지 않는다. 입력 대기 이벤트(`waiting_for_input`)와 멀티턴 `execution.ai_message` 이벤트를 내지 않고 저장된 대화로도 채우지 않는다. 그래서 단일 턴이 실패할 때 목록에 있는 대화는 앞선 노드의 것이다. 단일 턴 자신의 턴은 그 시점에 목록에 없어서 실패 줄이 들어갈 자리가 없다.
 - **[다시 시도] 가 되돌릴 재시도 상태가 없다**: 단일 턴은 마지막 턴 재시도 상태(`_retryState`)를 만들지 않는다. 줄을 붙이면 [다시 시도] 를 눌러도 `RETRY_STATE_NOT_FOUND` 로 끝난다.
 - **Inv-8 과의 관계**: [보존과 도달성을 나눈다 (Inv-8)](CLE-EXEC-PREVIEW.md#보존과-도달성을-나눈다-inv-8) 는 멀티턴 대화 안의 실패 줄을 retryable 과 상관없이 남기고 버튼만 비우는 결정이다. **기각: 단일 턴에도 `system_error` 줄은 두고 버튼만 숨기는 안.** 단일 턴은 대화 미리보기 목록을 스스로 채우지 않으므로 줄을 두면 목록에 있는 앞선 다른 노드의 대화 끝에 붙는다. 그 줄이 보여 줄 정보는 오류 탭과 노드 결과의 `output.error` 에 이미 있다.
 - **내역 화면도 합성하지 않는다**: 내역 화면 재구성도 단일 턴 실패에는 `system_error` 를 합성하지 않는다. 단일 턴 실패 출력에는 `output.result.messages` 가 없어 대화형 출력으로 보지 않기 때문이다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md#system_error)).
@@ -202,14 +217,24 @@ AI 에이전트 단일 턴이 실패하면 대화 미리보기 목록에 `system
 
 - **기각: 상세 패널은 `retryable` 만 보고 대기 문구를 띄우는 안.** 이전 구현이 이렇게 동작해서 정보 추출기 항목과 내역 화면 항목의 상세에도 대기 문구가 보였다.
 
+### 저장된 폼 제출은 한 줄 글로 보인다
+
+결정일: 2026-12-24 (NERV Task `CLE-T-8GAWWA`)
+
+저장된 메시지로 대화를 채우면 앞 노드의 버튼 클릭과 폼 제출이 사용자 말풍선으로 보이고 글 앞에 `[from <nodeLabel>]` 이 그대로 나왔다. 스냅샷과 같은 카드로 바꾸되 폼 제출의 본문은 필드 표가 아니라 한 줄 글로 둔다. 저장된 메시지에는 `data` 가 없고 `text` 만 있다. 이 글은 `key=value` 를 `, ` 로 이어 200자에서 자른 것이라 값에 `, ` 나 `=` 가 있으면 필드로 나눌 수 없다. 버튼 라벨과 URL 은 글에 하나만 있어 스냅샷과 같게 보인다. 글을 읽어 카드로 바꾸는 것은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md#규칙) 규칙 7 의 예외이고 그래서 읽는 자리를 `messagesToConversationItems` 한 곳으로 묶는다.
+
+- **기각: 접두만 떼고 사용자 말풍선으로 두는 안.** 사용자가 대화창에 직접 쓴 말로 읽힌다.
+- **기각: 저장된 메시지에 `data` 를 함께 저장하는 안.** LLM 에 보낸 메시지 기록의 형태가 바뀌고 이미 저장된 실행에는 효과가 없다.
+- **알려진 한계**: 앞 AI 노드의 사용자가 `[from X] ` 로 시작하는 글을 직접 썼으면 그 글도 카드로 보인다. 주입된 메시지에는 원래 출처가 남지 않아 가릴 수 없다.
+
 ### `rag` 줄을 보조 관찰성 레인으로 둔다
 
-그 턴에 지식 저장소 도구(`kb_*`) 호출이 가져온 청크를 대화 타임라인의 일급 이벤트(🔎 `rag` 줄)로 표시하고 같은 호출의 🔧 `ai_tool` 도구 행과 세 신호로 구분한다. 1차 소스는 `meta.turnDebug[].ragSources` 이고 "대화 턴 1차 소스는 스레드" 원칙(D4)을 유지한 채 보조 관찰성 레인으로 정식화한다. 처음 정의("엔진이 LLM 호출 전에 자동으로 한 검색")는 구현된 적이 없고 실행 중 검색은 지식 저장소 도구 경로뿐이라 2026-10-10 에 정의를 코드에 맞췄다. 자동 검색을 새로 만드는 안을 기각한 근거는 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 의 Rationale 에 있다.
+그 턴에 지식 저장소 도구(`kb_*`) 호출이 가져온 청크를 대화 타임라인의 일급 이벤트(🔎 `rag` 줄)로 표시하고 같은 호출의 🔧 `ai_tool` 도구 행과 세 신호로 구분한다. 1차 소스는 `meta.turnDebug[].ragSources` 이고 대화 턴의 1차 출처는 스레드 스냅샷이라는 결정을 유지한 채 보조 관찰성 레인으로 정식화한다. 처음 정의("엔진이 LLM 호출 전에 자동으로 한 검색")는 구현된 적이 없고 실행 중 검색은 지식 저장소 도구 경로뿐이라 2026-10-10 에 정의를 코드에 맞췄다. 자동 검색을 새로 만드는 안을 기각한 근거는 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 의 Rationale 에 있다.
 
 - **기각: `ai_tool` 재사용.** `rag` 줄은 도구 호출 하나가 아니라 그 턴의 호출들이 가져온 청크를 모은 표시다. `ai_tool` 로 표현하면 (a) 맞출 `toolCallId` 가 없고 (b) 묶음 분류가 부모 assistant 의 `toolCalls.length` 로 자식을 순서대로 가져가는데 `rag` 는 그 개수에 없어 실제 도구 자식 하나가 밀려나며 (c) 한 턴에 `kb_*` 를 여러 번 불렀을 때 `chunkId` 중복을 뺀 턴 단위 청크 목록을 보일 자리가 없다. 이 목록은 참조 탭과 같아야 하고(Inv-9) 호출마다의 카드로는 보일 수 없다.
 - **기각: `system` 과 구분 필드.** `system_error` 때 기각한 논리가 그대로 적용된다. 출처의 1:1 시각 매핑을 1:N 으로 나눠 매핑 표가 단순하지 않게 된다.
-- **D4 와 충돌하지 않는 이유**: D4 가 막으려던 것은 출처 접두와 사용자 입력 마커가 든 emit 메시지 원문 노출이다. `ragSources` 는 마커도 접두도 없는 구조화 관찰 데이터(`documentName`, `score`, `content` 미리보기, [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md))라 그 위험 요소가 구조적으로 없다. 또 `rag` 줄은 턴을 대신하지 않고 더해지는 별도 레인이다.
-- **범위를 `ragSources` 로 좁힌 이유**: `meta.turnDebug` 전체를 열면 형제 필드 `llmCalls` 까지 열린다. `llmCalls` 는 원문 디버그 페이로드(에디터 전용)로 정해진 필드라 D4 가 막으려던 바로 그 대상이다. 전체를 열면 D4 보호가 다른 경로로 다시 들어온다.
+- **대화 턴의 1차 출처는 스레드 스냅샷이라는 결정과 충돌하지 않는 이유**: 그 결정이 막으려던 것은 출처 접두와 사용자 입력 마커가 든 emit 메시지 원문 노출이다. `ragSources` 는 마커도 접두도 없는 구조화 관찰 데이터(`documentName`, `score`, `content` 미리보기, [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md))라 그 위험 요소가 구조적으로 없다. 또 `rag` 줄은 턴을 대신하지 않고 더해지는 별도 레인이다.
+- **범위를 `ragSources` 로 좁힌 이유**: `meta.turnDebug` 전체를 열면 형제 필드 `llmCalls` 까지 열린다. `llmCalls` 는 원문 디버그 페이로드(에디터 전용)로 정해진 필드라 그 결정이 막으려던 바로 그 대상이다. 전체를 열면 막아 둔 원문이 다른 경로로 다시 들어온다.
 - **새 예외가 아니라 기존 관행의 정식화**: `ragSources` 는 이미 대화 미리보기의 소스였다. 📚 참조 칩이 그 데이터로 assistant 말풍선 아래에 렌더되고 있었고 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 이 그 표면을 명시적으로 승인해 두었다. 두 문서가 서로를 가리키지 않아 어긋났으므로(2026-07-17) 양방향 링크를 함께 두었다.
 - **소스로 `turnDebug` 를 고른 이유(옛 `### Relevant Knowledge` 마커 대신)**: 옛 프런트 인라인 파서는 `role:'system'` 메시지의 마커로 지식 저장소 줄을 합성했다. 그런데 그 마커를 만드는 `RagSearchService.buildContext` 는 운영 호출부가 없어 새 실행에서 생기지 않는다. `turnDebug` 는 참조·LLM 사용량 탭이 이미 쓰는 현행 데이터이고 라이브(입력 대기 이벤트의 `nodeOutput.meta`)와 내역(영속 `outputData.meta`) 양쪽에 있어 두 표면이 어긋나지 않는다. 그 인라인 파서는 변환 함수 계약에 없는 넷째 경로라 제거했다.
 - **🔎 줄을 턴의 시작 시각에 두는 이유**: 🔎 줄은 그 턴의 `kb_*` 호출들이 가져온 청크를 턴 단위로 모은 표시라 검색 하나의 시각을 갖지 않는다. 그래서 턴의 기준 시각(첫 LLM 호출 시작)에 둔다. 호출마다의 시각은 🔧 `ai_tool` 줄이 가진다.

@@ -48,14 +48,24 @@ const PRESENTATION_ICON = "🧩";
  * Shared between `SummaryView` (timeline card) and `PresentationDetail`
  * (selected-item detail) so adding a new interaction kind only requires
  * touching this function. Returns `TranslationKey` (not generic string) so
- * the `useT()` typed key check at call sites stays sound.
+ * the `useT()` typed key check at call sites stays sound. 무엇을 했는지 모르는 항목이면 `null` 이고 라벨을
+ * 그리지 않는다.
  */
 function getInteractionLabelKey(
-  interactionType?: "button_click" | "form_submitted" | "button_continue",
-): TranslationKey {
-  if (interactionType === "form_submitted") return "editor.conversation.cardFormSubmitted";
-  if (interactionType === "button_continue") return "editor.conversation.cardLinkContinue";
-  return "editor.conversation.cardButtonClicked";
+  interactionType: NonNullable<
+    ConversationItem["presentation"]
+  >["interactionType"],
+): TranslationKey | null {
+  switch (interactionType) {
+    case "form_submitted":
+      return "editor.conversation.cardFormSubmitted";
+    case "button_continue":
+      return "editor.conversation.cardLinkContinue";
+    case "button_click":
+      return "editor.conversation.cardButtonClicked";
+    default:
+      return null;
+  }
 }
 
 /** Chip 한 줄에 inline 으로 보일 최대 문서명 개수 (나머지는 `+N` 으로 축약). */
@@ -566,18 +576,12 @@ function ToolDetail({ item }: { item: ConversationItem }) {
  *   - `button_click` → buttonLabel (fallback buttonId)
  *   - `button_continue` → URL
  *   - `form_submitted` → key-value rows (data is itself the flat field map)
+ *   - 주입된 메시지로 만든 항목은 폼 값이 `data` 에 없다. 이때와 무엇을 했는지 모를 때는 `content` 를 보인다
  */
 function PresentationCardBody({ item }: { item: ConversationItem }) {
   const p = item.presentation;
-  if (!p) {
-    return (
-      <div className="whitespace-pre-wrap text-xs text-[hsl(var(--foreground))]">
-        {item.content || ""}
-      </div>
-    );
-  }
-  const data = p.data ?? {};
-  if (p.interactionType === "button_click") {
+  const data = p?.data ?? {};
+  if (p?.interactionType === "button_click") {
     const label =
       (data.buttonLabel as string | undefined) ??
       (data.buttonId as string | undefined) ??
@@ -586,11 +590,18 @@ function PresentationCardBody({ item }: { item: ConversationItem }) {
       <div className="text-xs text-[hsl(var(--foreground))]">{label}</div>
     );
   }
-  if (p.interactionType === "button_continue") {
+  if (p?.interactionType === "button_continue") {
     const url = (data.url as string | undefined) ?? "";
     return (
       <div className="break-all font-mono text-[11px] text-[hsl(var(--foreground))]">
         {url}
+      </div>
+    );
+  }
+  if (!p || (!p.data && item.content)) {
+    return (
+      <div className="whitespace-pre-wrap break-words text-xs text-[hsl(var(--foreground))]">
+        {item.content || ""}
       </div>
     );
   }
@@ -657,11 +668,14 @@ function CardHeader({
 function PresentationDetail({ item }: { item: ConversationItem }) {
   const t = useT();
   const p = item.presentation;
+  const labelKey = getInteractionLabelKey(p?.interactionType);
   return (
     <div className="flex flex-col gap-3 p-3">
       <CardHeader
         icon={<span>{PRESENTATION_ICON}</span>}
-        label={`${p?.nodeLabel ?? "Presentation"} · ${t(getInteractionLabelKey(p?.interactionType))}`}
+        label={[p?.nodeLabel ?? "Presentation", labelKey && t(labelKey)]
+          .filter(Boolean)
+          .join(" · ")}
         timestamp={item.timestamp}
       />
       <PresentationCardBody item={item} />
@@ -1186,6 +1200,7 @@ function SummaryView({
             // (아이콘 🧩 + full-width 카드 컨테이너 + nodeLabel chip) 동시 적용.
             if (isPresentation) {
               const p = item.presentation;
+              const labelKey = getInteractionLabelKey(p?.interactionType);
               return (
                 <div
                   key={`${item.type}-${i}`}
@@ -1204,7 +1219,7 @@ function SummaryView({
                     <span className="rounded bg-[hsl(var(--background))] px-1.5 py-0.5 font-mono">
                       {p?.nodeLabel ?? "Presentation"}
                     </span>
-                    <span>· {t(getInteractionLabelKey(p?.interactionType))}</span>
+                    {labelKey && <span>· {t(labelKey)}</span>}
                     {/* §9.12 — presentation 발생 시각(절대) */}
                     {item.timestamp && (
                       <span className="ml-auto font-normal">

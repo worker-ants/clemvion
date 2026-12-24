@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "ce2d05512018ddbd51cff6f643e7dfcc06f551ab415dcfe2e4dee5e8d35e1632"
-read_as: "approved"
-task: null
+content_hash: "8893e25cd8e2fa9173f9f5ba6401bdbd6e632c044957c5f60e61817841bbff5a"
+read_as: "approved_fallback"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "0d2ec18a2c4478a016369488085148d2e4e68688dc01b4e7982c16431626f5b6"
-etag: "sha256-dc538c113616b49869b717540d2a6f32859f5e217b2c6652f98d6c1746382f2f"
+mirror_sha256: "86820044765e7e1d18dd6be4d3be061c44471033d4923c0fb9eb2ee2a59d76e8"
+etag: "sha256-611810fbc0eda52bea4b04224b5ece730f34f20e960970a245462462271286ee"
 ---
 ## 개요
 
@@ -23,6 +23,8 @@ etag: "sha256-dc538c113616b49869b717540d2a6f32859f5e217b2c6652f98d6c1746382f2f"
 ## 실행 방식
 
 에디터에는 실행 방식이 세 가지 있다. 셋 모두 실행(`Execution`) 한 건을 새로 만들고 결과는 같은 실행 결과 드로어에 표시된다.
+
+실행은 편집자 이상만 시작할 수 있다. 뷰어에게는 툴바의 실행 버튼과 옵션 메뉴(입력과 함께 실행 · 선택한 노드부터 실행), 캔버스 노드 우클릭 메뉴의 "이 노드 실행" 이 보이지 않는다(프런트 `canEdit` 가드). 서버도 `@Roles('editor')` 로 403 을 낸다. 근거는 [권한 매트릭스](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#권한-매트릭스) 의 "Workflow 실행" 행이고 감추는 이유는 [Rationale](#실행을-시작하는-버튼은-뷰어에게-감춘다) 에 있다.
 
 ### 전체 실행
 
@@ -52,7 +54,7 @@ etag: "sha256-dc538c113616b49869b717540d2a6f32859f5e217b2c6652f98d6c1746382f2f"
 | 엔드포인트 | `POST /api/workflows/:id/nodes/:nodeId/execute` ([API](#api)) |
 | 범위 | 그 노드만 실행한다. 하류로 진행하지 않는다. 선택 노드부터 실행과 다르다 |
 | 입력 데이터 | 직전 실행(`previousExecutionId`)의 직속 상류(predecessor) 노드 출력을 자동으로 넣는다. 엔진이 노드 출력 캐시(`nodeOutputCache`)에 미리 채워 두므로 정상 실행과 같은 방식으로 입력이 재구성된다. `previousExecutionId` 가 없으면 요청 본문 `input` 을 수동 입력으로 쓴다. 2026-08-24 이전에 기록된 실행을 고르면 상류 출력의 `config` 에 저장 당시의 마스킹 값(`****abcd` 형태)이 그대로 들어온다([Rationale](#저장-형식-전환-전-실행의-상류-출력은-마스킹-값-그대로-복원한다)) |
-| 출력 | 새 실행으로 기록한다. 설정 패널 Info 탭에 결과(출력·오류·소요 시간)가 표시되고 드로어 실행 트리에는 대상 노드만 나온다. `GET /api/executions/:id` 로도 조회할 수 있다 |
+| 출력 | 새 실행으로 기록한다. 설정 패널 Info 탭에 결과(출력·에러·소요 시간)가 표시되고 드로어 실행 트리에는 대상 노드만 나온다. `GET /api/executions/:id` 로도 조회할 수 있다 |
 
 **동작 방식**: 엔진(`runExecution`)은 `single_node_id` 가 채워진 실행에서 대상 노드만 도달 가능 노드로 등록하고 하류 전파(`propagateReachability`)·컨테이너 본문·Parallel 분기·되돌아가는 연결선 재진입을 하지 않는다. `previous_execution_id` 의 직속 상류 출력은 `nodeOutputCache`·`structuredOutputCache` 에 복원되므로 `$node['predecessor']` 표현식과 입력 게이트가 정상 실행과 똑같이 동작한다.
 
@@ -73,7 +75,7 @@ etag: "sha256-dc538c113616b49869b717540d2a6f32859f5e217b2c6652f98d6c1746382f2f"
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 | --- | --- | --- | --- |
 | 머리 | 위 | 제목, "히스토리에서 불러오기"(Load from History) 버튼 | 누르면 이전 실행 목록(`GET /api/executions/workflow/:id`)이 펼쳐진다. 고른 실행의 `inputData` 가 입력란에 채워진다 |
-| 입력란 | 가운데 | JSON textarea | 테스트 입력을 JSON 으로 직접 편집한다. 입력할 때마다 JSON 유효성을 검사하고 무효면 빨간 인라인 오류를 표시한다 (`editor-toolbar.tsx`) |
+| 입력란 | 가운데 | JSON textarea | 테스트 입력을 JSON 으로 직접 편집한다. 입력할 때마다 JSON 유효성을 검사하고 무효면 빨간 인라인 에러를 표시한다 (`editor-toolbar.tsx`) |
 | 데이터셋 | 입력란 옆 | "데이터셋으로 저장"(이름 + 워크스페이스 공유 선택), "데이터셋" 목록(불러오기·복제·삭제) | 자주 쓰는 테스트 입력을 이름 붙여 저장하고 다시 쓴다(`WorkflowTestDataset`, V097). [테스트 데이터셋](#테스트-데이터셋) 참조 |
 | 버튼 | 아래 | 취소, 실행 | JSON 이 무효하거나 마스킹 마커가 남아 있으면 실행이 비활성 |
 
@@ -83,7 +85,7 @@ JSON 편집·실시간 검증·히스토리 불러오기·데이터셋 저장 �
 
 마스킹 마커 세 문자열(`***`, `[REDACTED]`, `[REDACTED_DEPTH]`)은 값 자리에서 예약어다. 히스토리에서 왔든 직접 입력했든 에디터가 실행을 막고 서버도 `400` 과 `details[].code = MASKED_VALUE_RESUBMITTED` 로 거부한다. 정확히 일치하는 값만 보므로 `a***b` 처럼 다른 문자와 섞이면 통과한다.
 
-- **히스토리에서 불러온 입력**: 실행의 `inputData` 는 응답 마스킹을 거쳐 내려온다. 그래서 자격 증명 자리에 마커가 실려 온다. 그대로 실행하면 마커가 새 실행의 실제 입력이 되므로 입력에 마커가 남아 있는 동안 실행 버튼이 비활성이다. 마커를 실제 값으로 바꾸면 풀린다. 표시는 실시간 검증과 같은 인라인 오류 자리를 쓴다 (`editor-toolbar.tsx`).
+- **히스토리에서 불러온 입력**: 실행의 `inputData` 는 응답 마스킹을 거쳐 내려온다. 그래서 자격 증명 자리에 마커가 실려 온다. 그대로 실행하면 마커가 새 실행의 실제 입력이 되므로 입력에 마커가 남아 있는 동안 실행 버튼이 비활성이다. 마커를 실제 값으로 바꾸면 풀린다. 표시는 실시간 검증과 같은 인라인 에러 자리를 쓴다 (`editor-toolbar.tsx`).
 - **서버 2층 차단**: 에디터의 차단은 화면 경로에만 있어 API 를 직접 부르면 우회된다. 그래서 서버가 같은 값을 한 번 더 거부한다. 에디터 차단은 어느 필드가 문제인지 그 자리에서 보여 주는 안내로 남는다.
 
 마스킹 범위와 근거는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다. 재실행 모달의 같은 차단은 [재실행](CLE-EXEC-RERUN.md) 에 있다.
@@ -202,6 +204,14 @@ Presentation 노드 결과는 실행 결과 드로어와 설정 패널 Info 탭 
 계획된 실시간 표면은 `execution.paused` 이벤트(브레이크포인트 도달)와 `execution.continue`(다음 브레이크포인트까지 계속)·`execution.step`(한 노드만 실행) 명령이다.
 
 ## Rationale
+
+### 실행을 시작하는 버튼은 뷰어에게 감춘다
+
+결정일: 2026-12-24 (NERV Task `CLE-T-E0Y1PT`)
+
+서버는 전부터 뷰어의 실행을 403 으로 거절했지만 에디터에는 실행 버튼이 그대로 보였다. 뷰어가 누르면 실패 토스트만 떴다. 같은 툴바의 저장 · 중지 버튼은 뷰어에게 보이지 않으므로 실행도 같은 방식으로 감춘다. 백엔드 권한은 바꾸지 않았다.
+
+- **기각: 비활성으로 두고 이유를 안내하는 안.** 입력 대기 화면은 뷰어도 내용을 읽어야 해서 입력만 비활성으로 두고 안내를 붙인다([입력 대기 중 동작](#입력-대기-중-동작)). 실행 버튼에는 뷰어가 읽을 내용이 없고 저장 · 중지 버튼과 방식이 갈린다.
 
 ### 단일 노드 실행은 전용 진입점과 상류 출력 복원으로 만든다
 

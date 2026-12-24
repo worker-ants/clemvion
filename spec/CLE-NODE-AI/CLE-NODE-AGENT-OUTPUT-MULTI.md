@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "1238af7f6ce0ffe68dfe027c4bf5670b7c401b3c664e09550c3f72bda0ecfb4d"
+content_hash: "0fbe1163a610c9212df4d522ea75056b65552a8b2e4bd9b2076dda68dc3937ff"
 read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "2837bd3ef32b3b611e76d702a64854eba8ef9f3278e777c256f71662fe65f40b"
-etag: "sha256-cf69c7100e714de35cebce094c76eab8f415d65d93cfc5fe6dc85c436d88b0ce"
+mirror_sha256: "6f09f0c175d4f858f5b45e0f40889512222e1b6267692e4c1d185119270f6b88"
+etag: "sha256-9abf0f266aa2d061c8be9492bae91548f5451e771ce8e1de129435e906802938"
 ---
 ## 개요
 
@@ -86,7 +86,7 @@ etag: "sha256-cf69c7100e714de35cebce094c76eab8f415d65d93cfc5fe6dc85c436d88b0ce"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.*` | 원본 에코 | Principle 7 | 첫 턴은 `context.rawConfig`, 후속 턴은 `state.rawConfig`. 고정 범위는 한 턴 |
-| `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 턴은 빈 배열(LLM 호출 전). 후속 턴부터 system 을 뺀 user·assistant·tool 누적 |
+| `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 턴은 빈 배열(LLM 호출 전). 후속 턴부터 system 을 뺀 user·assistant·tool 누적. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.message` | string | 핸들러 반환 | 현재 턴 assistant 응답. 첫 진입 때는 `""` |
 | `output.result.turnCount` | number | 핸들러 반환 | 누적 턴 수(첫 진입 때 `0`). 진행률 분모 `maxTurns` 는 `config.maxTurns` 에서 읽고 출력에는 싣지 않는다(Principle 1.1) |
 | `output.interaction` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 이다. `data` 는 `_resumeState.pendingFormToolCall` 과 같은 값이고 `receivedAt` 은 핸들러가 이 출력을 만든 시각이다. 화면이 그릴 폼 요청이고 사용자 입력 기록이 아니다([노드 출력 규약 — 포트 · 흐름 상태 · 에러 「4.4 재개 출력의 출력 값」](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#44-재개-출력의-출력-값)의 예외). 저장된 대기 출력에도 남는다. 대기 이벤트를 받지 못한 화면은 이 필드로 폼을 복원한다([실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)). `_resumeCheckpoint` 에도 같은 값이 있지만 재개용 내부 필드라 화면은 읽지 않는다 |
@@ -249,7 +249,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 |------|------|------|
 | `output.result.endReason` | `"user_ended"` | 종료 사유 |
 | `output.result.response` | string | 마지막 메시지(보통 assistant). 메시지가 없으면 빈 문자열 |
-| `output.result.messages` | ChatMessage[] | 누적 대화 |
+| `output.result.messages` | ChatMessage[] | 누적 대화. `source: 'injected'` 표시도 위와 같이 남는다 |
 | `port` | `"user_ended"` | 시스템 포트 |
 
 ## 멀티턴 최대 턴 도달 (`max_turns`)
@@ -288,7 +288,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 
 ## 멀티턴 에러 (`error`)
 
-타임아웃, rate limit, LLM API 오류 등 모든 오류에 쓴다. 형태는 단일 턴 에러와 같고 `meta` 가 멀티턴 누적치를 싣는다.
+타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다. 형태는 단일 턴 에러와 같고 `meta` 가 멀티턴 누적치를 싣는다.
 
 ```json
 {
@@ -333,7 +333,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 | 필드 | 타입 | 뜻 |
 | --- | --- | --- |
 | `retryable` | boolean (필수) | 일시적이라 같은 호출을 다시 하면 성공할 수 있는지. 분류 규칙은 [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 에러 코드 절 |
-| `retryAfterSec` | number? | provider 가 `Retry-After` 나 같은 뜻의 신호를 준 경우. `retryable === true` 일 때만 싣는다 |
+| `retryAfterSec` | number? | provider 가 `Retry-After` 헤더로 알린 대기 초. `retryable === true` 이고 0 보다 크며 `_retryState` 만료 시한보다 짧을 때만 싣는다([에러와 타임아웃 §대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 
 멀티턴 에러의 `details` 도 단일 턴 에러와 같은 분류 함수(`extractAiTurnErrorPayload`)로 만든다. 에러 객체가 실은 `details`(민감값 제거) 위에 `retryable` 과 `retryAfterSec` 를 얹은 것이라 provider·statusCode 같은 키는 에러 객체에 있을 때만 들어간다.
 

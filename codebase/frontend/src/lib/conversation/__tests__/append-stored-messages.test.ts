@@ -106,6 +106,51 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     expect(next.itemCount).toBe(3);
   });
 
+  // 출처 접두가 붙은 주입 메시지는 카드 항목(`presentation`)이 된다. 턴 번호를 세거나 화면의 사용자 메시지와
+  // 짝지을 때는 주입된 사용자 메시지와 똑같이 빠져야 한다.
+  it("출처 접두가 붙은 주입 메시지가 있어도 턴 번호와 짝짓기가 같다", () => {
+    const merge = (injectedText: string) =>
+      appendStoredMessages(
+        [
+          {
+            type: "user",
+            content: "안녕",
+            turnIndex: 1,
+            timestamp: "2026-12-24T00:00:00.000Z",
+            optimisticPending: true,
+          },
+        ],
+        { kind: "newRow", itemCount: 0 },
+        stored([
+          injected(u(injectedText)),
+          ...TURN1,
+          injected(u(injectedText)),
+          u("둘째"),
+          a("네"),
+        ]),
+      ).items;
+
+    const withPrefix = merge("[from 폼] clicked: 안녕");
+    expect(withPrefix).toEqual(merge("앞 노드"));
+    expect(outline(withPrefix)).toEqual([
+      "user:안녕:1",
+      "assistant:반가워요:1",
+      "user:둘째:2",
+      "assistant:네:2",
+    ]);
+
+    const all = appendStoredMessages(
+      [],
+      { kind: "all" },
+      stored([injected(u("[from 폼] clicked: 안녕")), ...TURN1]),
+    );
+    expect(outline(all.items)).toEqual([
+      "presentation:clicked: 안녕:0",
+      "user:안녕:1",
+      "assistant:반가워요:1",
+    ]);
+  });
+
   it("적어 둔 목록 뒤의 메시지만 붙이고 보이던 항목은 같은 객체로 둔다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,

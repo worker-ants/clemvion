@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "1384d7bd83cddf746f1b6624631846b71861beeacdd785af049420f09b5bb14e"
-read_as: "approved"
-task: null
+content_hash: "e305dd012f2fa9942d8756d241b5c7e01f0495fd789936ef0b143af55f20801a"
+read_as: "approved_fallback"
+task: "CLE-T-ZEB8Y6"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "061b70e1641e8f09182d0eb5a1a24da7890f38c73f380b1f17c169d111bf35ad"
-etag: "sha256-f54f9512cbf5fb4ba492b5606dadcfcd4c95060d80d8d5b2b2dbcff515eb1c35"
+mirror_sha256: "57645699f5590203c19e94eee8dd89bb8559a859ea3b3b2ca44afd490b7ef191"
+etag: "sha256-ae6856bef60725851f5c669db0cf12bee90535150c5a211f534f0c68de40169c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -50,14 +50,14 @@ etag: "sha256-f54f9512cbf5fb4ba492b5606dadcfcd4c95060d80d8d5b2b2dbcff515eb1c35"
 4. Presentation 노드를 거친 사용자 출처 텍스트(폼 제출값·버튼 라벨·URL)는 LLM 쪽 텍스트에서 사용자 입력 마커(`[user-input]…[/user-input]`)로 감싼다. 마커 안에 마커 토큰이 다시 나오면 zero-width separator 로 escape 한다.
 5. `ai_user`(AI 에이전트 멀티턴의 명시적 사용자 메시지와 단일 턴의 사용자 프롬프트)는 사용자 입력 마커로 감싸지 않는다.
 6. 출처 접두와 사용자 입력 마커 말고 다른 인라인 마커(예: BBCode 풍 `[#…]`)를 새로 들이지 않는다. 새 보안 마커가 필요하면 이 규칙을 먼저 고친다.
-7. 라벨·이벤트·메타(버튼 라벨, URL 등)는 `turn.data` 의 일급 필드가 기준이다. UI 와 LLM payload 빌더는 마커가 든 `text` 를 파싱하지 않는다.
-8. UI 는 `turn.text` 를 원문 그대로 보여 주지 않는다. 출처별 렌더와 마커 지우기는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 규칙을 따른다.
+7. 라벨·이벤트·메타(버튼 라벨, URL 등)는 `turn.data` 의 일급 필드가 기준이다. UI 와 LLM payload 빌더는 마커가 든 `text` 를 파싱하지 않는다. 예외는 `data` 가 없는 emit 메시지와 저장된 메시지다. 대화 화면은 `messagesToConversationItems` 한 곳에서만 주입된 사용자 메시지의 출처 접두 · 동사 · 글 앞의 사용자 입력 마커를 읽는다([주입된 메시지의 표시](../CLE-EXEC/CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)).
+8. UI 는 `turn.text` 와 emit 메시지 · 저장된 메시지의 `content` 를 원문 그대로 보여 주지 않는다. 출처별 렌더와 마커 · 출처 접두 지우기는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 규칙을 따른다.
 9. 노드 설정 `excludeFromConversationThread` 가 `true` 면 그 노드의 모든 쌓기를 조용히 건너뛴다. 게이트는 단일 진입점 `appendInternal` 에 있어 노드 종류를 가리지 않는다.
 10. 입력 대기에 들어가기(park) 직전에 스레드 전체를 `Execution.conversation_thread` 에 커밋한다.
 11. 공개 경로(SSE `waiting_for_input`, EIA 상태 조회)로 나가는 스레드는 `redactThreadForPublic` 로 가린다. 내부 소비처(LLM 주입, rehydration)는 원문을 쓴다.
 12. 노드 핸들러는 항목 텍스트에 민감 정보(API 키, Bearer 토큰, Authorization 헤더 등)를 남기지 않는다.
 
-일관성 검토의 규약 준수 검사는 다음을 위반으로 잡는다. (a) 백엔드가 LLM 쪽 텍스트에 마커 없이 사용자 출처 데이터를 넣음(방어 누락), (b) UI 가 emit 메시지의 원문 `content` 를 대화 미리보기에 그대로 보여 줌, (c) 이 문서에 없는 새 인라인 마커를 들임.
+일관성 검토의 규약 준수 검사는 다음을 위반으로 잡는다. (a) 백엔드가 LLM 쪽 텍스트에 마커 없이 사용자 출처 데이터를 넣음(방어 누락), (b) UI 가 emit 메시지나 저장된 메시지의 원문 `content` 를 대화 미리보기에 그대로 보여 줌(출처 접두 `[from <nodeLabel>]` 이 화면에 남는 것도 든다), (c) 이 문서에 없는 새 인라인 마커를 들임.
 
 ## 자료구조
 
@@ -142,7 +142,7 @@ etag: "sha256-f54f9512cbf5fb4ba492b5606dadcfcd4c95060d80d8d5b2b2dbcff515eb1c35"
 
 - **여러 스레드**: 사용자가 정한 키로 실행 하나에서 스레드를 여러 개 운영한다. Presentation 노드가 어느 스레드에 쌓을지 정할 수 있게 한다.
 - **토큰 인식 상한**: AI Agent `memoryStrategy`(`summary_buffer`·`persistent`)의 `memoryTokenBudget` 근사로 일부 이뤘다. 근사 추정은 균일 char/3 에서 스크립트별 가중을 둔 언어 인식 휴리스틱으로 나아졌다(메모리 예산 경로 한정). 프로바이더 tokenizer 기반의 정확한 계산은 v3 로 남고, manual 모드의 글자 수 상한은 유지한다.
-- **실행 내역 화면의 스레드 교차 노드 보기**: 노드 실행에 흩어진 저장에서 파생 보기를 N+1 없이 만드는 일은 실행 내역 상세(EH-DETAIL-12)와 함께 v2 UI 명세로 정한다.
+- **실행 내역 화면의 스레드 교차 노드 보기**: 노드 실행에 흩어진 저장에서 파생 보기를 N+1 없이 만드는 일은 [실행 내역](../CLE-EXEC/CLE-EXEC-HISTORY.md) 의 REQ-EXHIST-034 와 함께 v2 UI 명세로 정한다.
 - **Parallel 컨테이너와 스레드 정책**: [순번 원자성](CLE-IX-THREAD-STORE.md#순번-원자성) 참고. 사용 사례를 정한 뒤 명세한다.
 - **`$thread.text` 지연 평가**: 지금 `buildExpressionContext` 는 호출마다 스레드 전체를 system_text 로 바로 렌더한다(성능 핫패스). 측정해서 비용이 크면 `Object.defineProperty` 지연 getter 나 별도 키로 나눠 요청할 때만 렌더한다.
 - **서비스 모듈 위치**: types·renderer 는 이미 `src/shared/conversation-thread/` 에 있고 서비스는 `modules/execution-engine/conversation-thread/` 에 있다. 앞으로 별도 패키지 `@workflow/conversation-thread` 로 나눠 `nodes/ai` → `execution-engine` 의존을 단순하게 할지 검토한다.
