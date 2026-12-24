@@ -356,14 +356,18 @@ describe("입력 대기가 아니라는 거절이면 되살리지 않는다", ()
 
 describe("실패를 알기 전에 화면이 바뀌었다", () => {
   /** 실패 ack 앞뒤로 store 가 그대로인지 본다. */
-  function expectUntouchedByFailure(change: () => void, index = 0): void {
+  function expectUntouchedByFailure(
+    change: () => void,
+    index = 0,
+    [errorCode, message] = ["EXECUTION_INTERNAL_ERROR", GENERAL],
+  ): void {
     act(change);
     const before = state();
 
-    ack({ success: false, errorCode: "EXECUTION_INTERNAL_ERROR" }, index);
+    ack({ success: false, errorCode }, index);
 
     expect(state()).toEqual(before);
-    expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(GENERAL);
+    expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(message);
   }
 
   beforeEach(() => {
@@ -376,6 +380,17 @@ describe("실패를 알기 전에 화면이 바뀌었다", () => {
       state().pauseForButtons("node-next", { buttons: [] });
       state().setWaitingAiResponse(true);
     });
+  });
+
+  it("다음 노드가 입력을 기다리는데 입력 대기가 아니라는 거절이 왔다", () => {
+    expectUntouchedByFailure(
+      () => {
+        state().pauseForButtons("node-next", { buttons: [] });
+        state().setWaitingAiResponse(true);
+      },
+      0,
+      ["INVALID_EXECUTION_STATE", NOT_WAITING],
+    );
   });
 
   it("같은 노드가 다음 반복에서 폼을 새로 띄웠다", () => {
@@ -391,7 +406,7 @@ describe("실패를 알기 전에 화면이 바뀌었다", () => {
     });
   });
 
-  it.each(["completed", "failed", "cancelled"] as const)(
+  it.each(["completed", "failed", "cancelled", "skipped"] as const)(
     "폼 노드의 실행 행이 끝났다(%s)",
     (status) => {
       expectUntouchedByFailure(() => state().addNodeResult(formRow({ status })));
@@ -473,6 +488,21 @@ describe("성공한 제출", () => {
 
     ack({ success: true });
 
+    expect(state()).toEqual(before);
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(onCommandFailed).not.toHaveBeenCalled();
+  });
+
+  it("REST 성공 응답 뒤에 폼을 다시 띄우지 않는다", async () => {
+    isConnectedMock.mockReturnValue(false);
+    continueExecutionMock.mockResolvedValue({ data: {} });
+    waitForForm();
+    submitForm();
+    const before = state();
+
+    await flushRest();
+
+    expect(continueExecutionMock).toHaveBeenCalledWith(EXECUTION_ID, VALUES);
     expect(state()).toEqual(before);
     expect(toastErrorMock).not.toHaveBeenCalled();
     expect(onCommandFailed).not.toHaveBeenCalled();

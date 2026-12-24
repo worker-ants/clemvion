@@ -233,7 +233,10 @@ describe.each(REPLIES)("$name — 실패하면 고치던 값과 함께 다시 �
 
     expect(continueExecutionMock).toHaveBeenCalledTimes(1);
     expectRestored(reply, epoch);
-    expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    // 400 의 서버 문구도 여기서는 보이지 않는다. 고칠 필드가 있는 것은 그래프 Form 폼뿐이다.
+    expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+      "executions.interactionError.internalError",
+    );
   });
 
   it("다시 띄운 뒤 한 번 더 보내 또 실패해도 다시 띄운다", () => {
