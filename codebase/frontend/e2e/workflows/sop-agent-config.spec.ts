@@ -444,7 +444,7 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
       page.getByTestId("sop-connection-permission-cafe24"),
     ).toBeVisible();
 
-    // 열린 설정 패널이 배지를 가린다. 빈 캔버스를 눌러 패널을 닫고 배지의 툴팁을 본다.
+    // 열린 설정 패널이 배지를 가린다. 노드가 없는 왼쪽 위를 눌러 패널을 닫고 배지의 툴팁을 본다.
     await page
       .locator(".react-flow__pane")
       .click({ position: { x: 200, y: 60 } });

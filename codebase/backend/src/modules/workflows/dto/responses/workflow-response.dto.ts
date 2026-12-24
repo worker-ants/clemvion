@@ -87,7 +87,7 @@ export class CanvasSaveResultDto {
   edges: EdgeDto[];
 
   // 결과 배열 그대로다. 에디터 스토어의 같은 이름 상태는 `{ results, hasError, hasWarning }` 객체라 모양이 다르다.
-  // 편집기가 이 배열을 받아 보이는 방법은 CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」가 정한다.
+  // 편집기가 이 배열을 받아 보이는 방법은 [그래프 경고 규칙](CLE-WF-WARN) 「편집기의 백엔드 전용 경고 표시」가 정한다.
   /**
    * 저장한 뒤 판정한 백엔드 전용 그래프 경고. AI 에이전트 노드의 도구 payload 예산 경고(`ai_agent:tool-payload-budget`)와 SOP
    * 에이전트 노드의 네 규칙(`sop_agent:*`)이다. 저장을 막지 않는다. 없으면 빈 배열이다. 캔버스가 평가하는 규칙은 싣지
