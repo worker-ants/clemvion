@@ -1,6 +1,8 @@
 import {
+  baselineThreadCpuMs,
   smallestThreadCpuMs,
   THREAD_CPU_ATTEMPTS,
+  THREAD_CPU_BASELINE_ATTEMPTS,
   threadCpuMs,
 } from './thread-cpu';
 
@@ -44,6 +46,19 @@ describe('shared/testing/thread-cpu', () => {
       await pending;
 
       expect(usage).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('baselineThreadCpuMs', () => {
+    it('정해진 횟수만큼 재고 가장 작은 값을 돌려준다', async () => {
+      const costs = [900, 400, 650];
+      expect(costs).toHaveLength(THREAD_CPU_BASELINE_ATTEMPTS);
+      mockCpuCosts(costs);
+      const run = jest.fn();
+
+      await expect(baselineThreadCpuMs(run)).resolves.toBe(400);
+
+      expect(run).toHaveBeenCalledTimes(THREAD_CPU_BASELINE_ATTEMPTS);
     });
   });
 

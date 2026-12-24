@@ -10,10 +10,15 @@
  *
  * 수집은 힙이 다시 자라야 또 시작한다. 그래서 여러 번 재서 가장 작은 값을 쓴다. 재려는 코드가 정말 느리면 잴 때마다
  * 느리므로 가장 작은 값도 크다.
+ *
+ * 한도를 만드는 비교 기준도 여러 번 잰다. 한 번만 재면 수집 시간이 겹친 만큼 한도가 커져서 회귀가 통과할 수 있다.
  */
 
 /** {@link smallestThreadCpuMs} 가 다시 재는 최대 횟수. */
 export const THREAD_CPU_ATTEMPTS = 5;
+
+/** {@link baselineThreadCpuMs} 가 기준을 재는 횟수. */
+export const THREAD_CPU_BASELINE_ATTEMPTS = 3;
 
 /** `run` 이 끝날 때까지 이 스레드가 쓴 CPU 시간(ms). `run` 이 promise 를 돌려주면 끝나기를 기다린다. */
 export async function threadCpuMs(run: () => unknown): Promise<number> {
@@ -35,6 +40,15 @@ export async function smallestThreadCpuMs(
   for (let attempt = 0; attempt < THREAD_CPU_ATTEMPTS; attempt += 1) {
     smallest = Math.min(smallest, await threadCpuMs(run));
     if (smallest < limitMs) break;
+  }
+  return smallest;
+}
+
+/** `run` 을 {@link THREAD_CPU_BASELINE_ATTEMPTS} 번 재서 가장 작은 CPU 시간(ms)을 돌려준다. 비교 기준을 잴 때 쓴다. */
+export async function baselineThreadCpuMs(run: () => unknown): Promise<number> {
+  let smallest = Infinity;
+  for (let attempt = 0; attempt < THREAD_CPU_BASELINE_ATTEMPTS; attempt += 1) {
+    smallest = Math.min(smallest, await threadCpuMs(run));
   }
   return smallest;
 }

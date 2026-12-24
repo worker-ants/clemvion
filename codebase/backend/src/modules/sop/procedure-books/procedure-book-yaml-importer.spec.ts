@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import {
+  baselineThreadCpuMs,
   smallestThreadCpuMs,
-  threadCpuMs,
 } from '../../../shared/testing/thread-cpu';
 import {
   importProcedureBookYaml,
@@ -285,7 +285,9 @@ describe('ProcedureBookYamlImporter', () => {
     const files = duplicateKeyMap(LOOP_PROBE_BYTES);
     await importer.import([okFile]); // 워커를 미리 띄운다
     // 요청 스레드에서 계산했을 때의 CPU 시간이 기준이다.
-    const inlineCpuMs = await threadCpuMs(() => importProcedureBookYaml(files));
+    const inlineCpuMs = await baselineThreadCpuMs(() =>
+      importProcedureBookYaml(files),
+    );
     // 입력이 충분히 무거워야 이 테스트가 의미 있다.
     expect(inlineCpuMs).toBeGreaterThan(LOOP_PROBE_MIN_INLINE_CPU_MS);
     const limitMs = inlineCpuMs * LOOP_MAX_CPU_RATIO;

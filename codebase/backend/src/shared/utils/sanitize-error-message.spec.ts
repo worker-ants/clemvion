@@ -1,4 +1,7 @@
-import { smallestThreadCpuMs, threadCpuMs } from '../testing/thread-cpu';
+import {
+  baselineThreadCpuMs,
+  smallestThreadCpuMs,
+} from '../testing/thread-cpu';
 import {
   CONNECTION_STRING_PATTERN,
   deepRedactErrorSecrets,
@@ -257,7 +260,7 @@ describe('redactSecrets — fetch 헤더 값 검증 오류', () => {
     const adversarial =
       'Headers.a: "'.repeat(85_000) + '" is an invalid header value.';
     let maskedByLookahead = '';
-    const lookaheadCpuMs = await threadCpuMs(() => {
+    const lookaheadCpuMs = await baselineThreadCpuMs(() => {
       maskedByLookahead = adversarial.replace(
         LOOKAHEAD_HEADER_VALUE,
         VALUE_MASK_MARKER,
@@ -274,7 +277,8 @@ describe('redactSecrets — fetch 헤더 값 검증 오류', () => {
     // 두 구현이 실제로 가리는 일을 했는지 본다. 1MB 문자열이라 실패해도 출력하지 않게 참 · 거짓으로 견준다.
     expect(maskedByLookahead.includes(VALUE_MASK_MARKER)).toBe(true);
     expect(masked.includes(VALUE_MASK_MARKER)).toBe(true);
-  });
+    // 옛 정규식을 여러 번 돌려 jest 기본 5초에 가까워지므로 시간 제한만 늘린다. 판정은 CPU 시간으로만 한다.
+  }, 60_000);
 
   // 상한은 HEADER_VALUE_ERROR_MAX_LEN(2048)이다. 값 길이가 그 이하면 가리고 넘으면 이 패턴은 걸리지
   // 않는다. 상한을 줄이면 긴 헤더 값이 조용히 새고 늘리면 시간이 늘어난다.
