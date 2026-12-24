@@ -22,7 +22,7 @@ import type {
 
 /**
  * 개념에서 관계를 따라가는 깊이의 기본값. 턴 처리의 `SOP_RELATION_MAX_HOPS`(`CLE-SOP-TURN-RESIL` 「한도」)와
- * 같은 값이어야 승인 검증이 본 개념과 runner 가 찾는 절차가 같다. runner 를 만드는 Task 가 이 상수를 쓴다.
+ * 같은 값이어야 승인 검증이 본 개념과 runner 가 찾는 절차가 같다. runner 한도의 기본값도 이 상수를 쓴다.
  */
 export const SOP_RELATION_MAX_HOPS_DEFAULT = 2;
 
