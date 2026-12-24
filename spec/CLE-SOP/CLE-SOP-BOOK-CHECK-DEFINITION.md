@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "bd9b29006e615ce7d225fd6f11bcac358c4d8739029e742c233b28f5378e1a43"
-read_as: "approved_fallback"
-task: "CLE-T-0AHGNH"
+content_hash: "8b796550dfbc65a27a117d65d914fdcabfe28434eeb66cf5df78584ae30effe4"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "232266788d40e7f4b839558c59627c8a53d2808f817adc66b2076bb463fdcda3"
-etag: "sha256-dab5e8770f0bf11ae923d655ed8f9f2ac9376298c41dbdfe2569755a5e3dd751"
+mirror_sha256: "e6ba40e8d7077c50d8b6052beeea2fce64d6489ee68b3b34a7ad34a6208f4e6b"
+etag: "sha256-1f12ef26341e79e92b8bfeca4fe93ddb3a405f0e073b46d21dc7673d411f73fb"
 ---
 ## 개요
 
@@ -109,7 +109,9 @@ etag: "sha256-dab5e8770f0bf11ae923d655ed8f9f2ac9376298c41dbdfe2569755a5e3dd751"
 
 ## 목록에서 고르는 값
 
-조회 단계가 [목록에서 고르는](CLE-SOP-TURN-VALID.md#목록에서-고르기) 값(`select: true`)을 되물을 때는 보이는 필드만 담은 목록 카드를 붙인다. 고객에게 코드를 적으라고 하지 않으므로 `ask-internal-identifier` 를 내지 않는다. runner 는 획득 순서를 `ask` 에서 멈추므로 `ask` 앞에 적은 단계만 본다. 목록에서 고르는 조회 단계가 있는 값 가운데 다음 세 경우에는 내고, 나머지가 「목록에서만 고르는 값」이다.
+「목록에서만 고르는 값」은 `ask` 앞에 [목록에서 고르는](CLE-SOP-TURN-VALID.md#목록에서-고르기) 조회 단계(`select: true`)가 있고 아래 세 경우에 들지 않는 값이다. 되물을 때 보이는 필드만 담은 목록 카드를 붙이고 고객에게 코드를 적으라고 하지 않으므로 `ask-internal-identifier` 를 내지 않는다.
+
+runner 는 `ask` 뒤의 단계를 실행하지 않으므로 `ask` 앞에 적은 단계만 본다. 목록에서 고르는 조회 단계가 있어도 아래 세 경우에는 경고를 낸다.
 
 - 목록에서 고르는 조회 단계가 `ask` 뒤에만 있다. 그 단계가 실행되지 않아 목록 카드 없이 묻는다.
 - `ask` 앞에 `extract` 가 있다. 고객이 글로 적은 코드가 그대로 값이 되고 내부용 표시 없이 확인 카드에 실린다. `extract` 를 빼면 목록에서 고른 값만 받는다.
@@ -117,7 +119,7 @@ etag: "sha256-dab5e8770f0bf11ae923d655ed8f9f2ac9376298c41dbdfe2569755a5e3dd751"
 
 절차마다 본다. 같은 이름의 값을 다른 절차가 목록 없이 물으면 그 절차에는 낸다.
 
-목록이 비었거나 조회가 대상을 찾지 못하면 목록 카드 없이 묻는다. `extract` 가 없으면 고객이 적은 코드는 값이 되지 않고 [되묻기 한도](CLE-SOP-TURN-VALID.md#되묻기-한도)에서 사람에게 넘어간다. 이때의 질문을 어떻게 할지는 NERV Task `CLE-T-2CTR51` 에서 정한다.
+이 값이 [답할 수 없는 값](CLE-SOP-TURN-VALID.md#답할-수-없는-값)의 조건을 만족하면 runner 는 묻지 않는다. 조회 입력이 남아 있는데 고를 행이 없고 고객이 적은 코드도 값이 되지 않는 경우다. 다른 값도 물을 것이 없으면 사람에게 넘긴다.
 
 ## agent-demo 와 다른 점
 
@@ -227,8 +229,9 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - 이전에는 기준이 둘이었다. 조회 단계에 `path` 와 `pick` 을 함께 적은 목록 고르기는 경고가 나오지 않는데 기본값에는 내부용 표시가 붙었다.
 - 기준만 맞추면 바르게 쓴 정의에 고칠 수 없는 경고가 붙는다. 템플릿 `cafe24-cs-standard` 의 `품목코드` 가 그렇다. 목록에서 고르는 값의 `ask` 는 목록 카드를 보여 주는 단계라 뺄 수 없다.
 - `extract` 가 있으면 고객이 적은 코드가 목록과 맞는지 보지 않고 값이 된다. 가짜 LLM 으로 목록을 보여 준 때와 목록이 빈 때를 확인했다(2026-12-24).
-- `ask` 뒤에 적은 단계는 세지 않는다. 이 문서의 버전 5 는 획득 순서 전체를 보았다. 실행되지 않는 목록 고르기를 세면 코드를 글로 묻는 정의를 놓치고, 실행되지 않는 `extract` 를 세면 고칠 것이 없는 정의에 경고가 붙는다.
+- `ask` 뒤에 적은 단계는 실행되지 않으므로 세지 않는다.
 - `ask` 가 없는 값은 고객에게 묻지 않으므로 `extract` 가 있어도 경고하지 않는다.
 - `ask` 와 `extract` 가 함께 있는 값은 경고로만 알린다. 고객이 직접 적은 글이라 확인 카드와 LLM 입력에 실려도 고객에게 새로 드러나는 값이 없다. 운영자는 획득 순서에서 `extract` 를 빼서 고칠 수 있다. 고객이 적지 않은 기본값에는 표시를 붙인다(위 「내부용 필드를 읽는 값의 기본값은 막지 않고 표시를 붙인다」).
 - 기각: 목록에서 고르는 값에 늘 경고하는 안. 위 둘째 이유로 받지 않는다.
 - 기각: 목록에서 고르는 값에 경고를 아예 내지 않는 안. 위 셋째 이유로 받지 않는다.
+- 기각: 획득 순서 전체를 보는 안(이 문서의 버전 5 규칙). 실행되지 않는 목록 고르기를 세면 코드를 글로 묻는 정의를 놓친다. 실행되지 않는 `extract` 를 세면 고칠 것이 없는 정의에 경고가 붙는다.
