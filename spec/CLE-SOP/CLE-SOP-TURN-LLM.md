@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "7a9ab41286b6d28b3dfbb914367814c6d94e30ea6c3d3eeb3654527e4f63c06e"
-read_as: "approved"
-task: null
+content_hash: "aec661308900c4fb2f091558724f3529ee764590fb99d8c5f909f9bf3f0edcdc"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "4decbfc95a8f079d3c11102c480a3296a8fa4ddad5073a26991630ac9ee1ba0e"
-etag: "sha256-4936af3b94ae51d5afb0ca3c5d2f15d4bcdb2789b123f5c2e55e5bfe28febc87"
+mirror_sha256: "2616d0a7f70e9ebee60bfc02f6702ca35c5e16cc040877fef3b19fe831ac4b4a"
+etag: "sha256-9d04630c1d4f31c2da5180fec74c1b1913bb4948e9cb6f5e534a31c25eaadcb5"
 ---
 ## 개요
 
@@ -224,7 +224,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/runner/sop-select.ts` 후보 추리기의 `embedding_mismatch` · `embedding_failed`
 - `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `hasComparableVectors`(후보 추리기의 벡터 길이 비교)
 
-안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있다.
+안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있다.
 
 ## Rationale
 

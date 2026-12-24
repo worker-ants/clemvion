@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "85a4eceee76ec3c8fb56dda344ce3e3be5cac6f76c65583dc783bddaaf57bb3b"
+content_hash: "8dde41e3091872938ed7f3a2c0c626c164c8658ffee39016db9cafa538b0768b"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "d9a39a31450ee58424533c0e430cc8596075d5474b9a496d28a6b151a02f531f"
-etag: "sha256-ccb0827d05749cb0c2df35cedab6b13d78fab54328dccfdc3502105c4594f9d9"
+mirror_sha256: "b1e83d931debffc64a331c24bf20063bc496d99f30451ae57b375d50c6c2b989"
+etag: "sha256-980ce7dc0d1e3f163ce95d62cfb6fe3c306581ab17985e7d875c7e67d5d646bd"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -30,7 +30,7 @@ etag: "sha256-ccb0827d05749cb0c2df35cedab6b13d78fab54328dccfdc3502105c4594f9d9"
 
 서버가 LLM 응답을 처리한 뒤 보내는 이벤트다. 종료 조건을 채우지 못하면 `execution.waiting_for_input` 이 다시 나간다. 입력 대기로 이어지는 진행 중 발행과 대화 종료 뒤 최종 발행 두 분기가 같은 형태로 직렬화한다. 재개 턴이 에러로 끝나며 고정 안내를 낼 때도 같은 형태로 보낸다. 이때는 `execution.waiting_for_input` 대신 `execution.node.failed` 와 `execution.failed` 가 뒤따른다. 순서와 조건은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#보내는-이벤트)에 있다.
 
-SOP 에이전트 노드는 응답이 있는 턴마다 한 번 보낸다. `presentations` 는 싣지 않는다. `messages[].source` 는 모두 `live` 이고 `metadata.model` 은 판단용 모델이다. 보내는 때와 값의 정본은 [SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)와 [SOP 에이전트 노드 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다.
+SOP 에이전트 노드는 응답이 있는 턴마다 한 번 보낸다. `presentations` 는 싣지 않는다. `messages[].source` 는 모두 `live` 이고 `metadata.model` 은 판단용 모델이다. 보내는 때와 값의 정본은 [SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)와 [SOP 에이전트 노드 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
@@ -86,7 +86,7 @@ SOP 에이전트 노드는 응답이 있는 턴마다 한 번 보낸다. `presen
 
 엔진이 사용자 메시지를 받아 멀티턴 노드를 재개하는 시점([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 `message_received` 재개 tick, **다음 턴 LLM 호출 전**)에 1회 보낸다. 사용자 발화가 AI 응답 생성 전에 라이브 대화 화면에 바로 보이게 하는 것이 목적이다. WebSocket `submit_message` 와 채널 텍스트 인바운드(Telegram 등)가 함께 지나는 재개 관문에서 보내므로 채널에서 온 메시지도 자동으로 덮인다.
 
-SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보낸다. 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다. 정본은 [SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)다.
+SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보낸다. 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다. 정본은 [SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|

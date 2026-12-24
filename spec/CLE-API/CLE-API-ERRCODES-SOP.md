@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "0bf6f9a8f69dd2605d063b5f89a0ee0dbfa6c11c48b3ac476f4d9ede2e20a92d"
+content_hash: "7d6d78688e2bdf3ada23db6b1559643918c00f92a9afb9481efc74edbf4046b9"
 read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "059ce4b739b0ad4a9db40cf95b0b536cd6541e7c5cea373d7afe2be778661c6e"
-etag: "sha256-0f04e1cd03619b68b4420afd2859d45bd71485081f73d76d11d373c9a7029816"
+mirror_sha256: "99e63390064bf181e671b5ff0225c2fac8ad1111985af1e9e46c007fb6897e54"
+etag: "sha256-2cadcf6ba8b190a402091ef3ea66fc3e54e2ccdf68876d7da350bc471a0a03c2"
 ---
 ## 개요
 
@@ -46,7 +46,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 SOP 도구 실행기가 도구 호출 결과로 돌려주는 코드다. HTTP 응답과 `output.error.code` 로는 나가지 않는다. 도구 호출이 실패해도 노드는 error 포트로 가지 않기 때문이다. 코드는 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 남는다([SOP 에이전트 노드 — 실행 「도구 실행기 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
 
 - 이 절의 표는 HTTP 열 대신 `분류` 열을 둔다. 분류는 실행기 결과의 `errorClass` 다. 턴 처리는 코드가 아니라 분류를 보고 반응을 고른다.
-- 코드 · 분류 · 나는 때의 정본은 [SOP 도구 실행기 — 역할 · 소유권 · 오류 분류 「실행기 코드」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 다. 이 표는 그 표의 코드와 분류를 그대로 등재한다.
+- 코드 · 분류 · 나는 때의 정본은 [SOP 도구 실행기 — 역할 · 소유권 · 에러 분류 「실행기 코드」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 다. 이 표는 그 표의 코드와 분류를 그대로 등재한다.
 - 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값은 넣지 않는다.
 - `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패와 `not_found` 에는 없다.
 - `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` 는 이름과 맡는 범위가 달라 §3 예외 등록부에도 있다. `SOP_TOOL_AUTH_FAILED` 의 원인은 `sourceCode` 로 가른다.

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "e0ecf3c2c9c6dcae4df2f1d5439f74edc2713240894105dc2c6b94a104f9e567"
+content_hash: "9b4f29bfe5804cbf31bdbbd955772f06e2577a2ef098ea92d4a663bf1fddcdce"
 read_as: "approved_fallback"
-task: "CLE-T-YWFFDE"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "e5fcc47e14dcb0afa9cb2f3ef15a032acfc943a4dd7cafb26fd7adc4789c2303"
-etag: "sha256-e254376c91ebdd93b5d6a6df0efce8b0b54b0a19e359dd21e8f35078cebecbc7"
+mirror_sha256: "272d6772285f95ca2b369210bbc5e4efac1acd28e3d5d3c1297920dd2d8b0266"
+etag: "sha256-63331df4175cf15b154d2e4ade9b4fd98aed03d9270a84917af478295be3917e"
 ---
 ## 개요
 
@@ -96,7 +96,7 @@ etag: "sha256-e254376c91ebdd93b5d6a6df0efce8b0b54b0a19e359dd21e8f35078cebecbc7"
 | 요청 건 | case, `case` | SOP 에이전트에서 고객이 요청한 일 하나. 한 메시지에 요청이 여럿이면 요청 건도 여럿이다. 대화 스레드와 다르다. | 스레드(이 뜻으로), thread(본문) | [SOP 턴 처리](CLE-SOP/CLE-SOP-TURN.md) |
 | 확인 카드 | confirmation card, `sop_confirmation` | 상태를 바꾸는 action 을 실행하기 전에 고객에게 보여 주고 확정이나 취소를 받는 대기 화면. | 없음 | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
 | 처리 넘김 | handoff, `handoff` | 절차로 끝낼 수 없는 일을 사유 코드와 함께 SOP 에이전트 노드의 `handoff` 포트로 내보내는 것. 사유 코드와 화면 표기는 [SOP 에이전트 노드 「처리 넘김 출력」](CLE-NODE-AI/CLE-NODE-SOP.md#처리-넘김-출력) 에 있다. | escalation(본문) | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
-| SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
+| SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
 | 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
 | SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 

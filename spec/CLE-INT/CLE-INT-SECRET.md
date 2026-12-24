@@ -2,19 +2,19 @@
 id: "CLE-INT-SECRET"
 title: "시크릿 저장소"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "645a7b293444fc9b1cab1ef966a28f2809acb718d52064f0ab78d9bc364e5a14"
+content_hash: "80a3a70d4ebec32cab4f234343394847177af7a7cdd575ffc99000c6930bea2f"
 read_as: "approved_fallback"
-task: "CLE-T-SYTHXE"
+task: "CLE-T-NM50EW"
 source_paths: ["spec/conventions/secret-store.md"]
-mirror_sha256: "6007e35ed3f99da3419dbdae3d2242c1a6162d51a8d88605808f03e6e9064ee2"
-etag: "sha256-0ecab5356b8c84f6ef113097a3dc0f3a7a1aca11302a2b1700965edbbbb1965a"
+mirror_sha256: "a4aef993532c7a2ba885407e552ba846249fb89657a28aa7a045921b3dbd8e87"
+etag: "sha256-7c46aa43d29ed85408052e7c7b58976f2dc58211aa1ed6a8f341060939f18ca6"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/secret-store.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -31,7 +31,7 @@ etag: "sha256-0ecab5356b8c84f6ef113097a3dc0f3a7a1aca11302a2b1700965edbbbb1965a"
 - `secret_store` 테이블 컬럼 정의는 [통합 데이터와 흐름](CLE-INT-DATA.md) 이 소유한다.
 - 사용자 민감 컬럼의 응답 노출 금지는 [계정과 워크스페이스 데이터 흐름 — 사용자 · 인증 엔티티](../CLE-ACCT/CLE-ACCT-DATA-MODEL.md#응답에-싣지-않는-민감-컬럼-7개) 가 소유한다. 같은 금지와 같은 근거가 걸리지만 그 컬럼들은 외부 서비스 비밀이 아니고 `secret://` 에 살지 않는다. 이 규약의 관할을 그쪽으로 넓히지 않는다.
 - 인증 설정(AuthConfig) 응답 마스킹은 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 과 [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) 이 소유한다.
-- 봇 토큰 재발급 동작은 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md), 알림 서명 시크릿 교체 동작은 [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md), 웹채팅 고객 식별 시크릿 발급 · 교체 동작은 [웹채팅 고객 식별 — 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md) 가 소유한다.
+- 봇 토큰 재발급 동작은 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md), 알림 서명 시크릿 교체 동작은 [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md), 웹채팅 고객 식별 시크릿 발급 · 교체 동작은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md) 가 소유한다.
 - 트리거 행이 없어지는 경로 목록은 [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md) 가 소유한다.
 - 운영 환경 가드(`assertProductionConfig`)가 마스터키와 통합 암호화 키를 거부하는 기준은 [세션과 토큰 「암호화 키 검사」](../CLE-ACCT/CLE-ACCT-SESSION.md#암호화-키-검사) 가 소유한다.
 
@@ -53,7 +53,7 @@ etag: "sha256-0ecab5356b8c84f6ef113097a3dc0f3a7a1aca11302a2b1700965edbbbb1965a"
    - 트리거 생성 응답과 PATCH 응답 가운데 서버가 첫 알림 서명 시크릿을 발급한 응답은 그 평문을 `data.secrets.notificationSigningSecret` 에 싣는다([트리거 관리 「API」](../CLE-TRIG/CLE-TRIG-MANAGE.md#api)).
    - 트리거 생성 응답과 PATCH 응답 가운데 서버가 트리거 단위 토큰을 발급한 응답은 `Trigger.config.interaction.triggerToken` 에 들어가는 새 `itk_*` 를 `data.secrets.interactionToken` 에 싣는다([트리거 관리 「API」](../CLE-TRIG/CLE-TRIG-MANAGE.md#api)). 토큰은 지금처럼 `config.interaction.triggerToken` 에 두고 이 응답에만 한 번 싣는다.
    - 시크릿 교체(`rotate-secret`) 응답은 `Trigger.notification_secret_v2` 에 들어가는 새 알림 서명 시크릿을 `data.secret` 에 싣는다.
-   - 고객 식별 시크릿 발급 · 교체(`identity/rotate-secret`) 응답은 `identity-signing` 참조가 가리키는 새 `wci_*` 를 `data.secret` 에 싣는다([웹채팅 고객 식별 — 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#api)).
+   - 고객 식별 시크릿 발급 · 교체(`identity/rotate-secret`) 응답은 `identity-signing` 참조가 가리키는 새 `wci_*` 를 `data.secret` 에 싣는다([웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#api)).
    - 트리거 단위 토큰 재발급(`revoke-token`) 응답은 `Trigger.config.interaction.triggerToken` 에 들어가는 새 `itk_*` 를 `data.token` 에 싣는다.
    - 인증 설정 생성 · 키 재생성 응답은 평문 `config` 를 싣는다([외부 호출 인증 설정 「필드 마스킹과 평문 보기」](../CLE-TRIG/CLE-TRIG-AUTHCFG.md#필드-마스킹과-평문-보기)).
    - 인증 설정 평문 보기(`POST /api/auth-configs/:id/reveal`) 응답은 평문 `config` 를 싣는다. 값을 만든 응답이 아닌 유일한 항목이다. 비밀번호 재확인과 감사 기록을 거친 요청에만 한 번 싣는다([외부 호출 인증 설정 「평문 보기 흐름」](../CLE-TRIG/CLE-TRIG-AUTHCFG.md#평문-보기-흐름)).
@@ -90,7 +90,7 @@ etag: "sha256-0ecab5356b8c84f6ef113097a3dc0f3a7a1aca11302a2b1700965edbbbb1965a"
 | `secret://triggers/{triggerId}/inbound-signing` | 채팅 채널 인바운드 웹훅 출처 검증 자료(채널 프로바이더 공통 슬롯). Telegram 은 서버가 발급한 공유 비밀(`setWebhook.secret_token`, 채널 어댑터가 randomBytes 로 발급), Slack 은 Slack 이 발급한 HMAC-SHA256 Signing Secret(사용자 입력), Discord 는 Discord 가 발급한 ed25519 application public key(사용자 입력)다. 검증 알고리즘 분기는 백엔드의 채널 프로바이더별 책임이고 슬롯은 하나다. 기준은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) |
 | `secret://triggers/{triggerId}/notification-signing` | EIA 알림 웹훅 HMAC 서명 시크릿. 첫 값은 서버가 발급한 `wsk_*` 다(트리거 생성 때, PATCH 가 EIA 알림 웹훅 설정을 처음 붙일 때). 이미 저장된 행에 옛 키 `signing.secret` 의 평문이 있으면 발급하지 않고 그 평문을 옮겨 넣는다. 기준은 [EIA 알림 웹훅 「시크릿 교체」](../CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체) |
 | `secret://triggers/{triggerId}/notification-signing.v2` | 예약만 된 참조다. 현재 구현은 쓰지 않는다. 유예 기간의 새 알림 서명 시크릿은 `Trigger.notification_secret_v2` 컬럼에 평문으로 두고, 승격할 때 기준 참조(`notification-signing`)를 교체한다 |
-| `secret://triggers/{triggerId}/identity-signing` | 웹채팅 고객 식별 시크릿(`wci_*`). 서버가 발급하고 참조는 `config` 에 두지 않는다. 기준은 [웹채팅 고객 식별 — 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#고객-식별-시크릿) |
+| `secret://triggers/{triggerId}/identity-signing` | 웹채팅 고객 식별 시크릿(`wci_*`). 서버가 발급하고 참조는 `config` 에 두지 않는다. 기준은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#고객-식별-시크릿) |
 | `secret://triggers/{triggerId}/identity-signing.v2` | 고객 식별 시크릿 교체 24시간 유예 동안의 직전 시크릿 |
 
 ## 저장소 예외 필드

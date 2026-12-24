@@ -1,6 +1,6 @@
 ---
 id: "CLE-SOP-TOOL-STEPS"
-title: "SOP 도구 실행기 — 바인딩 해석 · 매핑 · 드라이런"
+title: "SOP 도구 실행기 — 바인딩 해석 · 매핑 · dry-run"
 type: "design"
 version: 2
 status: "approved"
@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
 content_hash: "cabcab0cc68df2472cf3be7db566e05e3fa1735903237b60256bbc1210a4f383"
 read_as: "approved_fallback"
-task: "CLE-T-M8YBBM"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "1f49f7ffea3d3ffde7e5393660a69f5d2bd0fc8905e2ec82b627d98790cfd0c6"
-etag: "sha256-bad8a94d3cf2cc038d6fc1d235e16815725eb2b467be0cea7b1d0031ac839f37"
+mirror_sha256: "637e64e9d150e98829b29648029699a05cbadc3136f071f1176dbc82a19d9acf"
+etag: "sha256-e3f15144ec0a9295937f3c036e0f973d206b646a34e9e420e749cd718862de84"
 ---
 ## 개요
 

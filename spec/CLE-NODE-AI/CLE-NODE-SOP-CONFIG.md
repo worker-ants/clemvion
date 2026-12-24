@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "12dfbedab4e2b541a417b9af6703a038a8af5a93d0fe2e273dd5f56ba97f8051"
+content_hash: "1282e234e15de2165e2fefea7ca75734420120b7b7e29b4fe8deeb005cbc701d"
 read_as: "approved_fallback"
-task: "CLE-T-J89K3F"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "3e375bc313a2cdfae02052a9bcdb465d6f699d2f5e2136e0de313261b8a68520"
-etag: "sha256-d8895ced1f573cc4083d1db2530fbbc67ecc038c822775ce7607cf80eda45781"
+mirror_sha256: "8f7cdd0e0bc8e8fb70a6e17632c74a3d81e49568db80475dac482b4ff914bfeb"
+etag: "sha256-766f30cf306af4298df42c911302c7636dfa47bebad0554ac17f2119e07dfdd0"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -70,7 +70,7 @@ etag: "sha256-d8895ced1f573cc4083d1db2530fbbc67ecc038c822775ce7607cf80eda45781"
 - `connections` 의 세 값과 `procedureBookId` 는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)의 저장 검사를 받는다. 이 워크스페이스의 자원인지 보는 규칙과 거절 응답(400 `VALIDATION_ERROR`, `INVALID_FIELD`)은 그 문서가 정본이다.
 - 연결 검사는 노드 설정 검사로 따로 둔다. 바꾼 연결의 통합 서비스 유형이 키와 다르거나 `connections.http` 의 통합에 기준 URL(`base_url`)이 없으면 같은 `400 VALIDATION_ERROR` 로 거부한다.
 - 통합 참조의 저장 검사를 먼저 하고 통과한 요청만 모양 검사와 연결 검사로 넘긴다. 모양과 연결의 문제는 모아서 한 번에 거부한다. 그래서 연결 검사는 저장자가 쓸 수 있다고 확인된 통합만 본다([「연결 검사는 바꾼 값만 본다」](#연결-검사는-바꾼-값만-본다)).
-- 바꾸지 않은 연결의 통합이 그 뒤에 지워지거나 기준 URL 을 잃은 것은 저장을 막지 않는다. 그래프 경고와 실행 때 확인이 잡는다([실행과 확인 카드](CLE-NODE-SOP-EXEC.md#첫-진입)).
+- 바꾸지 않은 연결의 통합이 그 뒤에 지워지거나 기준 URL 을 잃은 것은 저장을 막지 않는다. 그래프 경고와 실행 때 확인이 잡는다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#첫-진입)).
 
 ### 노드 경고
 
@@ -96,7 +96,7 @@ etag: "sha256-d8895ced1f573cc4083d1db2530fbbc67ecc038c822775ce7607cf80eda45781"
 - 판정은 저장 트랜잭션이 커밋된 뒤에 한다. 절차집의 최신 승인 버전, 고른 연결의 자격 증명, 같은 워크플로우의 웹채팅 트리거를 노드 수와 상관없이 종류마다 한 번씩 묶어 읽는다. 연결은 최신 승인 버전이 쓰는 서비스 유형에 고른 연결이 있을 때만, 트리거는 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있을 때만 읽는다.
 - 조회가 실패하면 저장은 그대로 성공하고 `graphWarnings` 에서 이 네 경고가 빠진다. 서버는 로그에 경고를 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인하므로 경고가 빠져도 잘못된 호출은 나가지 않는다.
 - 「절차집이 지워졌다」 · 「통합이 지워졌다」는 이 워크스페이스에 그 id 의 행이 없다는 뜻이다. UUID 모양이 아닌 값은 조회하지 않고 없는 것으로 본다. 개인 통합을 쓸 수 있는지는 이 경고가 보지 않는다. 저장 검증과 실행 때 확인이 본다.
-- 저장한 뒤에 절차집이 새로 승인되면 경고가 달라질 수 있다. 그래서 노드는 처음 들어올 때와 턴마다 같은 조건을 다시 확인한다([실행과 확인 카드](CLE-NODE-SOP-EXEC.md#첫-진입)).
+- 저장한 뒤에 절차집이 새로 승인되면 경고가 달라질 수 있다. 그래서 노드는 처음 들어올 때와 턴마다 같은 조건을 다시 확인한다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#첫-진입)).
 - `connection-permission` 은 도구 실행기가 보내기 전에 하는 권한 범위 확인과 같은 기준을 쓴다. operation 메타데이터의 권한 범위 값이 자격 증명 `scopes` 에 그대로 있어야 한다. `scopes` 목록이 없는 연결은 판정하지 않는다([권한 범위 확인](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#권한-범위-확인)). 1단계에서 권한 범위를 판정하는 서비스는 Cafe24 하나다.
 - 이 경고는 실행을 막지 않는다. 권한이 모자란 호출은 실행기가 보내지 않고 `auth`(`SOP_TOOL_SCOPE_MISSING`)로 돌려주고 턴 처리가 `tool_failed` 로 넘긴다.
 - `member-source-mismatch` 의 대상 트리거는 같은 워크플로우에서 웹채팅 고객 식별 모드(`config.interaction.identity.mode`)가 `off` 가 아닌 웹채팅 트리거다. 모드가 `off` 인 트리거로는 principal 이 생기지 않으므로 출처를 보지 않는다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)).
@@ -247,7 +247,7 @@ etag: "sha256-d8895ced1f573cc4083d1db2530fbbc67ecc038c822775ce7607cf80eda45781"
 - 다른 워크스페이스로 가져오거나 버전을 복원하면 절차집 · 연결 참조를 비운다([통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)). 저장이 빈 값을 거부하면 노드 추가 · 가져오기 · 버전 복원이 모두 실패한다.
 - 기각: 저장할 때 빈 필수 필드를 `400 VALIDATION_ERROR` 로 거부하는 안. 승인본 v2 의 「설정 검증」이 이렇게 적었다. 위 세 경로가 막혀서 받지 않는다.
 - 이력: 2026-12-10 에 CLE-T-A5NM0S 를 구현하면서 정했다.
-- `llmConfigId` 가 비어 있고 워크스페이스 기본 모델 설정도 없으면 그 턴의 첫 LLM 호출이 모델 설정을 읽지 못한다. 노드는 재시도할 수 없는 `LLM_CALL_FAILED`(`details.llmErrorClass` 는 `auth`)로 실패하고 고정 안내를 남긴다([실행과 확인 카드 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)). 2026-12-11 CLE-T-2S9SVW 구현에서 정했다.
+- `llmConfigId` 가 비어 있고 워크스페이스 기본 모델 설정도 없으면 그 턴의 첫 LLM 호출이 모델 설정을 읽지 못한다. 노드는 재시도할 수 없는 `LLM_CALL_FAILED`(`details.llmErrorClass` 는 `auth`)로 실패하고 고정 안내를 남긴다([실행 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)). 2026-12-11 CLE-T-2S9SVW 구현에서 정했다.
 
 ### 절차집을 고를 때 빈 연결 칸만 채운다
 

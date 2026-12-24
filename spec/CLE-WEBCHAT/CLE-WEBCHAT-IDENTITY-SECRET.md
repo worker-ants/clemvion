@@ -1,6 +1,6 @@
 ---
 id: "CLE-WEBCHAT-IDENTITY-SECRET"
-title: "웹채팅 고객 식별 — secret 발급과 설치"
+title: "웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치"
 type: "design"
 version: 4
 status: "approved"
@@ -10,11 +10,11 @@ parent: "CLE-WEBCHAT-IDENTITY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-IDENTITY"]
 area: "CLE-WEBCHAT"
 content_hash: "5a5d251fd42127b57267cd7824579d6f1f5af2b3ba4f71840e2ce66339f78955"
-read_as: "approved"
-task: null
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "06f10bbaa78ab87167043a1d608bf57eede1319c8a24ec09bc144904c70955bf"
-etag: "sha256-bfe83ade6f423d087dab811c49ac1a8e5e572200c37786f516d0c50b0646b25c"
+mirror_sha256: "6f555a12d77ecc6234e5553f0a91486f67c338fea4def98ea4238d872663fd7f"
+etag: "sha256-0c6d450d0780065038489380e3e21bf320fafd286be4a52f9e0be2c05ef55739"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)
 

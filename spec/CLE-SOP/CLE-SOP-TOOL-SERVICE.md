@@ -1,6 +1,6 @@
 ---
 id: "CLE-SOP-TOOL-SERVICE"
-title: "SOP 도구 실행기 — 연동별 규칙 · 안내 문서 검색"
+title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
 version: 10
 status: "approved"
@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
 content_hash: "d396772d2609a023f38e0b8f8d075d55ba19c02e6bba34dfd8965d10427dc7a2"
 read_as: "approved_fallback"
-task: "CLE-T-YGSP3Y"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "cc7f690838ca12873b32a1e17e1f2d8dec4f01c7172e4f6a9d0a05a8a63a8bb0"
-etag: "sha256-6f5f8ef15869497de4f38e6c940a2f85b91bd53e24200d5fc62b28707af7f21c"
+mirror_sha256: "b9c2604473a7beb2bc6bf200ca23cb56419e3428b2b0883914fff974dfa3c0b4"
+etag: "sha256-154a84b07de8fc54d7adabb7f3bfd76ee2f73e4500785b299f943d3b474b7a7a"
 ---
 ## 개요
 

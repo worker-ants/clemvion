@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "4ec68386eb2991e019d72d45f8d0acdf85a318212d07d89bb7e5c825a1883cd0"
+content_hash: "043f4688ffccbf748885bb0a05e89e84b15b8ed66b2b7f38a6df5d7f4df871f1"
 read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+task: "CLE-T-NM50EW"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "1490a4f6c44cbf3002a517fa1c4c690319fc1344e3b06c4900d5c2e050604ca3"
-etag: "sha256-2f5d0fa27679a0025395ac83a64fbdc778a525ad7d20fd82aa81629a9d4de435"
+mirror_sha256: "b44713b3b6470c0525413eb19bc6e1684e7db6264ce4c5b9024d71a0b5aaa456"
+etag: "sha256-bb5ed90591fcd26194b89237fe35c30e321a8f306651ff5f594ad175c098b132"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현. SOP 에이전트 노드는 부분 구현이다. 실행(첫 진입 · 재개 턴 · 에러 · 재시도 마감)은 구현했고 확인 카드 · 선택지와 「절차 추적」 탭은 미구현이다. 자세한 구현 상태는 [SOP 에이전트 노드](CLE-NODE-SOP.md)에 있다) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -130,10 +130,10 @@ SOP 에이전트 노드는 판단과 프롬프트를 [절차집](../CLE-SOP/CLE-
 | 2 · 3 · 10 | 해당 필드가 없다. 지식 저장소 · MCP 같은 provider 도구를 부르지 않는다. 외부 서비스 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡고 진단 누적 대신 추적 이벤트에 남는다 |
 | 6~9 | 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md#ai-노드-공통과의-관계)에 있다 |
 | 11~16 | 따르지 않는다. 대화 맥락 · 메모리 · 시스템 컨텍스트 설정 필드가 없다. 프롬프트에 무엇을 넣는지는 [LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)이 정한다 |
-| 17 | 엔진이 노드 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에 따른다. 턴이 모두 재개 턴이라 진행 중인 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다([실행과 확인 카드 — 시간 한도와 취소](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
+| 17 | 엔진이 노드 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에 따른다. 턴이 모두 재개 턴이라 진행 중인 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다([SOP 에이전트 노드 — 실행 「시간 한도와 취소」](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
 
 - 확인 카드를 기다릴 때는 `interactionType: 'sop_confirmation'` 으로 멈추고 `execution.submit_form` 으로 재개한다. 이 값은 `ai_conversation` 의 하위 상태이고 외부 표면에는 `ai_conversation` 으로 합쳐 보인다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
-- 턴마다 `execution.ai_message` 를 보내고 `execution.tool_call_*` 는 보내지 않는다([실행과 확인 카드 — 실시간 이벤트](CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
+- 턴마다 `execution.ai_message` 를 보내고 `execution.tool_call_*` 는 보내지 않는다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
 
 ## 토큰 회계
 
@@ -175,7 +175,7 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 | AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 실패 분류는 [AI 에이전트 노드의 에러 분류](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 노드가 두 경우의 에러를 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 신호 소스가 없어 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED`. 노드 취소 신호로 끊긴 호출은 여기서 빠진다. `AbortError` 로 던져 노드가 `cancelled` 로 끝난다(규칙 17) | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
-| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성) | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | 턴 처리가 LLM 에러 분류 `timeout` 으로 받는다. 그 에러로 턴이 끝나면 노드는 재시도할 수 있는 `LLM_CALL_FAILED` 를 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 보내지 않는다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행과 확인 카드](CLE-NODE-SOP-EXEC.md#에러-코드) |
+| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성) | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | 턴 처리가 LLM 에러 분류 `timeout` 으로 받는다. 그 에러로 턴이 끝나면 노드는 재시도할 수 있는 `LLM_CALL_FAILED` 를 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 보내지 않는다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#에러-코드) |
 | 워크플로우 AI 어시스턴트 턴 | 없음. 스트리밍 호출(`chatStream`)만 쓴다 | 스트림 에러 코드로 턴이 끝난다 | [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) |
 | 문서 임베딩 배치 | 60초 | 그 호출이 실패하고, 일시 에러로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
 | Graph RAG 추출(청크 하나의 `chat`) | 90초 | 그 호출이 실패하고, 일시 에러로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |

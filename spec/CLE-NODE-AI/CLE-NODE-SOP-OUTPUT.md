@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "c8a489eb3d4cabc39d5b7a88a0e8def56753cdf6862e493a89ebe33c62712fe3"
-read_as: "approved"
-task: null
+content_hash: "6e96746415ab72c3ee505694f8c9daaaabfa3d5d97a03f22fc1b5cdd23e1ac5d"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "512ae920cb00cdd00fc4a9ceb224cdab703e8c890c5c5fd6026580e333025fd7"
-etag: "sha256-dd999d3c5f2ffb13b9b1ecb7187b1074dd75e92e37c874be95c31d729aa2253b"
+mirror_sha256: "ad57db1b7b9747db37245be4ed83c4d3964e850f4a4f77eb75cc0efe8c255d0e"
+etag: "sha256-9a125825829cd0108498ff731aa3bad156644ad89551763fdb69233ef3e866b5"
 ---
 ## 개요
 
@@ -41,8 +41,8 @@ etag: "sha256-dd999d3c5f2ffb13b9b1ecb7187b1074dd75e92e37c874be95c31d729aa2253b"
 - 첫 진입 확인 실패는 대화가 시작되기 전이라 `result` 에 빈 요청 건 목록과 `turnCount: 0` 만 싣는다. 대기에 들어가기 전이므로 일반 노드의 `error` 포트 규칙을 따른다. 연결선이 있으면 다음 노드로 가고 없으면 워크플로우를 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
 - 재개 턴 에러는 AI 에이전트 멀티턴과 같이 실행을 바로 `failed` 로 끝낸다. `error` 포트에 연결선이 있어도 다음 노드는 돌지 않는다. 마지막 턴 재시도는 이렇게 실패한 실행에서 시작한다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)).
 - 핸들러는 재개 턴의 에러 출력을 정상 턴 결과로 돌려주지 않고 엔진의 턴 에러 처리에 넘긴다. 정상 결과로 돌려주면 노드 실행이 `completed` 로 끝난다.
-- 취소는 재개 턴을 시작하기 전에 실행이 이미 중지된 경우다. 엔진이 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 엔진이 노드 취소 신호를 넘기고 그 신호가 중단된 경우도 같다. 이 경우는 앞으로 엔진이 신호를 넘길 때의 계약이다. 실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 턴을 끊지 않는다([실행과 확인 카드 — 시간 한도와 취소](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)).
-- 재개 정리는 체크포인트를 읽을 수 없는 재개다. 노드는 에러 코드를 내지 않고 엔진이 실행을 `cancelled`, 노드 실행을 `failed` 로 정리한다([실행과 확인 카드 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
+- 취소는 재개 턴을 시작하기 전에 실행이 이미 중지된 경우다. 엔진이 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 엔진이 노드 취소 신호를 넘기고 그 신호가 중단된 경우도 같다. 이 경우는 앞으로 엔진이 신호를 넘길 때의 계약이다. 실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 턴을 끊지 않는다([실행 — 시간 한도와 취소](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)).
+- 재개 정리는 체크포인트를 읽을 수 없는 재개다. 노드는 에러 코드를 내지 않고 엔진이 실행을 `cancelled`, 노드 실행을 `failed` 로 정리한다([실행 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
 
 ## 설정 에코
 
@@ -107,7 +107,7 @@ interface SopCaseOutput {
 
 ## 출력 예시
 
-케이스마다 [노드 출력 규약 Principle 11](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-출력-예시-작성-규칙)의 형식으로 쓴다. 첫 케이스 뒤로는 앞 케이스와 같은 부분과 `messages` · `turnDebug` 를 `"..."` 로 줄였다. 재개 체크포인트는 [실행과 확인 카드 — 재개 체크포인트](CLE-NODE-SOP-EXEC.md#재개-체크포인트)가 정하고 예시에서 뺐다.
+케이스마다 [노드 출력 규약 Principle 11](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-출력-예시-작성-규칙)의 형식으로 쓴다. 첫 케이스 뒤로는 앞 케이스와 같은 부분과 `messages` · `turnDebug` 를 `"..."` 로 줄였다. 재개 체크포인트는 [실행 — 재개 체크포인트](CLE-NODE-SOP-EXEC.md#재개-체크포인트)가 정하고 예시에서 뺐다.
 
 ### Case: 입력 대기
 
@@ -380,7 +380,7 @@ interface SopHandoffOutput {
 - 턴 처리의 넘김 결과에서 옮긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)). 넘김 결과의 `cases` 는 `output.result.cases` 로 옮긴다.
 - `pendingAction` 은 `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었을 때만 있다. 받는 쪽은 `args` 의 값과 출처로 사람이 이어서 처리할 내용을 만든다.
 - `detail` 에는 `errorClass`, 닿은 한도 이름, 거절한 절차와 판정 값처럼 사유를 만든 사실이 들어간다. 제공자 원문 에러는 싣지 않는다.
-- 도구 실패가 사유를 만들었으면 `detail` 에 `errorClass` 와 실행기 코드 `code`(`SOP_TOOL_*`)를 함께 싣는다. 담당자는 이 코드로 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다([실행과 확인 카드 — 도구 실행기 코드](CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
+- 도구 실패가 사유를 만들었으면 `detail` 에 `errorClass` 와 실행기 코드 `code`(`SOP_TOOL_*`)를 함께 싣는다. 담당자는 이 코드로 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다([실행 — 도구 실행기 코드](CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
 - 사유의 화면 표기는 부모 문서의 [처리 넘김 출력](CLE-NODE-SOP.md#처리-넘김-출력)에 있다.
 
 ## AI 노드 공통과의 관계
@@ -419,7 +419,7 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 - 저장 시점은 턴 끝이다. 입력 대기 · 출력 포트 · 재개 턴 에러의 저장과 같은 트랜잭션에 그 턴의 추적 이벤트와 함께 넣는다. 턴 중간에는 저장하지 않는다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)).
 - 대화 종료 명령으로 끝나면 LLM 을 부르지 않으므로 항목을 더하지 않는다. 추적에는 `node_end` 이벤트 하나만 남는다.
 - 턴이 중간에 끊기면(크래시) 그 턴의 항목도 추적 이벤트도 남지 않는다. 그래서 탭에 그 턴의 묶음이 없다.
-- 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 끝나 그 턴의 저장이 종결 가드에 막혀도 같다([실행과 확인 카드 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
+- 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 끝나 그 턴의 저장이 종결 가드에 막혀도 같다([실행 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
 - 최근 50턴만 남긴다. 오래된 항목부터 지운다.
 
 ## 절차 추적 탭

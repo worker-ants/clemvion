@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-RUN"
 title: "통합 관리 — 사용처 · 연결 테스트 · 실행 연동"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "d6d8b2f1a4afe3463eac1d356cb4d6cdf96a9d28d94bb8f29a7f000e143c34d1"
+content_hash: "767d87fc81ae910da10c16dffe0f66b1efffd9fd307258d0d0eeb9577568772b"
 read_as: "approved_fallback"
-task: "CLE-T-JQ8X85"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "8d69b5e37d29f8e9e8a1e7ed69c109f7d1eb91c83e9d3228d1b36479406ab678"
-etag: "sha256-ba1e1908ee5eeb321e9f12450e73eb24bbb40e618c7848b7a1231e7043a6913f"
+mirror_sha256: "0b40ae8c025f0137991e240056c518cde043ae9814c75e94ac45dd869f57bebd"
+etag: "sha256-feb7c86718fa6b52075a691118271d5f940dac4ab3471d23f3d92e5a05ab1497"
 ---
 ## 개요
 
@@ -185,11 +185,11 @@ Cafe24 Private 의 재설치 대기 경로도 같은 빈틈에 들어간다. 통
 SOP 에이전트 노드는 서비스 유형마다 고른 통합을 `config.connections` 에 둔다. [노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 목록은 이 자리를 통합 참조로 올려 저장 검사와 비우기를 받게 했다. 그런데 사용처 조회는 직접 참조와 MCP 참조만 훑었다. 그래서 SOP 에이전트가 쓰는 통합도 막힘 없이 지워졌다. MCP 참조를 넣은 [위 결정](#사용처-추적에-ai-에이전트-mcp-참조를-넣는다)의 이유가 그대로 맞아 합집합에 넣는다(NERV Task `CLE-T-JQ8X85`).
 
 - **삭제 안전**: 지운 통합을 가리키는 연결은 도구 호출의 연결 얻기에서 실패한다. 그래프 경고 `sop_agent:connection-missing` 은 지운 통합도 잡지만 워크플로우를 저장 · 복원하거나 편집기로 열 때 판정한다. 통합을 지우는 순간에는 아무 경고도 없고 아무도 편집기를 열지 않는 활성 워크플로우는 실행에서야 드러난다.
-- **스펙 정합**: SOP 도구의 통합 호출도 통합 노드와 같은 공용 ops 층을 거쳐 활동 로그를 남긴다([SOP 도구 실행기 — 연동별 규칙 「활동 로그」](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#활동-로그)). 사용 탭에서만 빠지면 MCP 때와 같은 모순이 생긴다.
+- **스펙 정합**: SOP 도구의 통합 호출도 통합 노드와 같은 공용 ops 층을 거쳐 활동 로그를 남긴다([SOP 도구 실행기 — 통합별 규칙 「활동 로그」](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#활동-로그)). 사용 탭에서만 빠지면 MCP 때와 같은 모순이 생긴다.
 - **목록 하나**: 통합 참조의 자리는 [노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) 목록 하나가 정한다. 사용처 조회도 그 목록의 통합 자리를 다 본다.
 
 `usageKind` 에는 새 값 `connection` 을 더한다. 화면은 이 값에 `SOP` 배지를 붙인다.
 
 - 기존 값 `direct` 에 넣는 안은 쓰지 않았다. `direct` 는 최상위 `integrationId` 라는 뜻으로 정해 두었다. 같은 값에 넣으면 응답만 보고는 노드의 어느 자리를 고쳐야 하는지 알 수 없다. 새 값은 응답 enum 이 늘어나는 변경이고 화면은 모르는 값을 배지 없이 보인다.
-- 넣지 않는 안도 기각했다. [웹채팅 고객 식별 — secret 발급과 설치 「출처 통합의 삭제는 막지 않는다」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#출처-통합의-삭제는-막지-않는다)는 트리거의 회원 ID 출처 참조를 사용처에서 뺐다. 그 결정의 이유는 사용처 응답에 트리거 설정을 실을 자리가 없다는 것과 출처가 사라져도 남의 데이터가 보이지 않는다는 것이었다. SOP 에이전트의 연결 참조는 노드 설정 안에 있어 응답의 노드 목록에 그대로 실린다. 그 통합을 지우면 연결을 쓰는 절차 도구가 모두 실패한다.
+- 넣지 않는 안도 기각했다. [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「출처 통합의 삭제는 막지 않는다」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#출처-통합의-삭제는-막지-않는다)는 트리거의 회원 ID 출처 참조를 사용처에서 뺐다. 그 결정의 이유는 사용처 응답에 트리거 설정을 실을 자리가 없다는 것과 출처가 사라져도 남의 데이터가 보이지 않는다는 것이었다. SOP 에이전트의 연결 참조는 노드 설정 안에 있어 응답의 노드 목록에 그대로 실린다. 그 통합을 지우면 연결을 쓰는 절차 도구가 모두 실패한다.
 - 절차집 자리는 넣지 않는다. 절차집은 통합이 아니고 절차집 삭제는 절차집 사용처가 따로 막는다([절차집 「삭제」](../CLE-SOP/CLE-SOP-BOOK.md#삭제)).

@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "42bb9153a91e01e65d83848aaef51459a74d6db783ff92f4ec970bd09917a533"
+content_hash: "cdbdec1a396898988055a94c83b9b1a9eb2d723bb55bd79c46d03549acf3a99a"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-NM50EW"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "06a1f95d768d44c0492673d3eefcb4476a074eef74a5fe4e3f99784833960643"
-etag: "sha256-085acd4b116ac68517fd5b620d2f2d5dcbcc11373e950749a81ae8bd43ef1add"
+mirror_sha256: "b5fde03176f0362a4358c60c3ad7eb9e32fd5774f28d7103d46c378b5f91b3e5"
+etag: "sha256-4d057f2ae1211d5df49deb2461713649d4d18761d5b9d9e349dcef805d2e5ec0"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -66,7 +66,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.node.skipped` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, reason }` | 노드 건너뜀 |
 | `execution.node.cancelled` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, error? }` | 노드 실행 중단. `NodeExecution.status = cancelled`([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). `error` 는 **선택**이다. 신호 경로(핸들러 `AbortError`)는 `{ code: 'AbortError', message }` 를 싣지만 DB 관측 가드 경로는 싣지 않는다(내부 메시지에 executionId 등이 있을 수 있어 클라이언트 노출을 막는다). 소비자는 `error` 부재를 방어적으로 다룬다. `failed` 와 별도 이벤트라 타임라인이 취소를 실패와 구분하고 `running` 에 남지 않는다. 생산자: Parallel `cancel-others-on-fail`, 사용자 취소, 엔진 DB 관측 가드(노드 경계, AI 턴 경계, park 짝 전이) |
 | `execution.waiting_for_input` | `{ executionId, nodeId, nodeExecutionId, nodeType, interactionType, formConfig?, buttonConfig?, conversationConfig?, conversationThread? }` | Form 노드, 버튼이 설정된 Presentation 노드, AI 에이전트 멀티턴 노드, SOP 에이전트 노드의 입력 대기. 재개 뒤 `execution.node.completed` 도 같은 `nodeExecutionId` 로 나가 타임라인의 같은 행이 갱신된다. SOP 에이전트 노드는 `ai_conversation` 으로 기다리고 확인 카드 대기만 `sop_confirmation` 이다. 카드는 `conversationConfig.pendingConfirmations`, 선택지는 `conversationConfig.pendingChoices` 에 실린다([SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)). 상세는 [입력 대기 이벤트](CLE-API-WS-EVENTS-WAITING.md) |
-| `execution.ai_message` | `{ executionId, nodeId, message, turnCount, messages, metadata?, llmCalls?, durationMs?, presentations? }` | AI 에이전트 멀티턴의 AI 응답. `messages` 는 system 을 뺀 user·assistant·tool 메시지의 권위 스냅샷이고 항목마다 `source` 표시가 있다. SOP 에이전트 노드도 응답이 있는 턴마다 한 번 보낸다. 이때 `presentations` 는 없고 `source` 는 모두 `live` 이며 `metadata.model` 은 판단용 모델이다([SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
+| `execution.ai_message` | `{ executionId, nodeId, message, turnCount, messages, metadata?, llmCalls?, durationMs?, presentations? }` | AI 에이전트 멀티턴의 AI 응답. `messages` 는 system 을 뺀 user·assistant·tool 메시지의 권위 스냅샷이고 항목마다 `source` 표시가 있다. SOP 에이전트 노드도 응답이 있는 턴마다 한 번 보낸다. 이때 `presentations` 는 없고 `source` 는 모두 `live` 이며 `metadata.model` 은 판단용 모델이다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
 | `execution.tool_call_started` | `{ executionId, nodeId, turnIndex, toolCallId, name, arguments }` | AI 에이전트가 도구 프로바이더의 도구(지식 저장소, MCP 등)를 실행하기 시작함. 디버깅 타임라인이 턴이 끝나기 전에 대기 중인 도구 항목을 바로 보일 수 있게 보낸다 |
 | `execution.tool_call_completed` | `{ executionId, nodeId, turnIndex, toolCallId, content, status, error?, durationMs }` | 도구 실행이 끝남. `status` 는 `'success' \| 'error'`. 프로바이더가 throw 하면 핸들러가 잡아 `status: 'error'` 와 `error` 를 채우고 LLM 에는 에러 content 를 그대로 넘겨 다음 턴에 회복할 기회를 준다 |
 | `execution.message` | `{ executionId, nodeId, nodeType, presentations: [{ config, output }], seq?, timestamp? }` | 표시 메시지 이벤트. 표시 전용 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 **버튼 없이 자동 진행**으로 끝날 때 보낸다. `presentations[i]` 는 위젯 `classifyPresentation` 입력인 `{config, output}` 이다. 모든 비차단 노드의 `execution.node.completed` 와 구분하며 EIA SSE 표면(웹채팅 위젯)은 비차단 Presentation 렌더를 이 이벤트에서만 받는다. EIA 알림 웹훅 허용 목록에는 없다. 정의 기준은 [EIA 수신 API — SSE 이벤트 스트림 「표시 메시지 이벤트」](../CLE-IX/CLE-EIA-INBOUND-STREAM.md#표시-메시지-이벤트) 다 |

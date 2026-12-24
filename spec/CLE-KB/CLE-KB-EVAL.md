@@ -2,19 +2,19 @@
 id: "CLE-KB-EVAL"
 title: "RAG 품질 평가"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "932d215bcb8396bccafc386226e58cf2dae91ce288c1e6898afbdb5704a73684"
+content_hash: "d8569b49cf8d856d8a91967630ee79cb31f57a3c76406cdb2b0bd096d08e8026"
 read_as: "approved_fallback"
-task: "CLE-T-66JD1A"
+task: "CLE-T-NM50EW"
 source_paths: ["spec/conventions/rag-evaluation.md"]
-mirror_sha256: "ba4815a902cdbd499388e1cb3dc806fb0d530b385d6a996a81c4f40d8b82c164"
-etag: "sha256-663ee0ffc2c77021b9dc1833e6ca7f278de184b21eb7ab708b9e8ccce32a3bcc"
+mirror_sha256: "28e9b3ff7967413f48f0b8edaf192ecef5566cb02ad4e0a5b590d7085f9de806"
+etag: "sha256-85aaa8531066d4569328f26c56729dd15cd30e4fcf9a6da1b18dcb89069e3f67"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/rag-evaluation.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -99,7 +99,7 @@ RAG 품질 평가(RAG evaluation)는 [RAG 검색](CLE-KB-SEARCH.md) 의 품질 �
 
 두 스크립트는 `EvalCliModule` 로 부팅한다. `KnowledgeBaseModule` 에는 BullMQ 큐와 프로세서가 딸려 있어 `AppModule` 로 부팅하면 운영 워커가 실제 작업을 소비한다. `EvalCliModule` 은 큐와 프로세서를 빼고 검색 경로의 서비스만 직접 등록한다.
 
-설정, DB 연결, `LlmService`, `ModelConfigService` 는 공용 모듈 `LlmEvalCliModule` 에서 가져온다. SOP 골든셋 명령 `eval:sop` 의 경량 모듈([SOP 추적과 평가 — 골든셋](../CLE-SOP/CLE-SOP-EVAL-GOLDEN.md#명령))도 같은 공용 모듈을 쓴다.
+설정, DB 연결, `LlmService`, `ModelConfigService` 는 공용 모듈 `LlmEvalCliModule` 에서 가져온다. SOP 골든셋 명령 `eval:sop` 의 경량 모듈([SOP 추적과 평가 — SOP 골든셋](../CLE-SOP/CLE-SOP-EVAL-GOLDEN.md#명령))도 같은 공용 모듈을 쓴다.
 
 - 공용 모듈은 제품의 `LlmModule` 과 `ModelConfigModule` 을 불러오지 않고 필요한 서비스를 직접 등록한다. `ModelConfigModule` 이 불러오는 `AuditLogsModule` 에 BullMQ 큐와 워커가 있다. 불러오면 부팅이 실패하거나 워커가 뜬다.
 - 엔티티 목록은 `src/database/root-entities.ts` 의 `ROOT_ENTITIES`(`app.module` 과 공유)를 그대로 쓴다.

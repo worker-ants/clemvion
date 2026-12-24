@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "8878bbadef4433f3efaeb031550b441335705b625a6b55555b8a77cfe83cd54c"
-read_as: "approved"
-task: null
+content_hash: "45b234ef3030b300949325baaf51c63c29fca3b563741cc742208a3cd9110033"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "3f5d4e1d1a4333d937fc464b9507a4c48afaded630e1f88c5f2a3ab435a8c031"
-etag: "sha256-7e6e5736c0bfefc521e9c0bc56faa50318f8701883c2450ed59cc0da0bd42e3c"
+mirror_sha256: "d8daa4431bacdd038e8401aee49025ef535bc046d8b0f1d3b1c09d2a13dcb5d7"
+etag: "sha256-d6bd4810bcd0e4c774e8ce66fbad92cfb010a6c5395bac788cd79be108e75f0a"
 ---
 ## 개요
 
@@ -218,7 +218,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 ## 하위 문서
 
 - [SOP 추적과 평가 — 추적 이벤트](CLE-SOP-EVAL-TRACE.md): 공통 필드, 이벤트 종류와 필드, id 만 담는 규칙과 예외, 저장 시점, `sop_trace_event` 테이블, `execution.sop_trace` 페이로드, 조회 API. REQ-SOPEVAL-001 부터 015 까지를 맡는다. 그 하위 문서 [저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md)이 행 크기 상한과 지운 필드 읽기(REQ-SOPEVAL-029 · 030)를 맡는다.
-- [SOP 추적과 평가 — 골든셋](CLE-SOP-EVAL-GOLDEN.md): 파일 구성, 대본 형식과 변환 표, 기록 형식과 키, 재생 · 판정 규칙, CI · 재기록 · 실제 모델 평가 명령. REQ-SOPEVAL-016 부터 025 까지를 맡는다.
+- [SOP 추적과 평가 — SOP 골든셋](CLE-SOP-EVAL-GOLDEN.md): 파일 구성, 대본 형식과 변환 표, 기록 형식과 키, 재생 · 판정 규칙, CI · 재기록 · 실제 모델 평가 명령. REQ-SOPEVAL-016 부터 025 까지를 맡는다.
 - 제품 지표, 위반 로그, 턴 지연(REQ-SOPEVAL-026 부터 028 까지)은 이 문서 본문이 맡는다.
 
 ## 구현 위치
