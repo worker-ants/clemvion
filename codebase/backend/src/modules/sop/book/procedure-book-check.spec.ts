@@ -1599,6 +1599,11 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     ['ask 뒤에 목록 단계가 있다', ['ask', LIST_STEP]],
     ['ask 뒤에 목록 단계와 extract 가 있다', ['ask', LIST_STEP, 'extract']],
     ['목록 단계가 없다', ['ask']],
+    ['목록 단계가 없고 extract 가 있다', ['extract', 'ask']],
+    [
+      '목록 단계와 extract 에 고르지 않는 내부용 조회가 함께 있다',
+      ['extract', LIST_STEP, { api: 'orders.get', path: 'memo' }, 'ask'],
+    ],
   ] as [string, Step[]][])(
     'ask-internal-identifier: 목록 없이 묻는 값은 조회 단계로 채우라고 알린다 (%s)',
     (_label, acquire) => {
@@ -1606,6 +1611,8 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
         // 목록 단계가 없는 정의에서도 내부용 필드를 읽는 값이 되게 다른 절차의 출력으로 받는다.
         d.tools[1].output.result.internal = true;
         procedure(d, 'cancel').outputs = { 품목코드: 'result' };
+        // `path: 'memo'` 조회 단계가 있는 줄은 이 필드를 내부용 출력으로 읽는다.
+        d.tools[0].output.memo = { kind: 'string', internal: true };
       });
       expect(issues.map((issue) => issue.path)).toEqual([
         'needs.품목코드.acquire',

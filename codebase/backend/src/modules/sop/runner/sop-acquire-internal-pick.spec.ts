@@ -613,7 +613,8 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
 });
 
 /**
- * 정의 검사 `ask-internal-identifier` 의 전제. 목록에서 고르는 값은 획득 순서에 `extract` 가 있을 때만 경고한다.
+ * 정의 검사 `ask-internal-identifier` 의 전제 가운데 하나다. 목록에서 고르는 값은 획득 순서에 `extract` 가 있으면 고객이
+ * 글로 적은 코드가 값이 되고 없으면 되지 않는다.
  * 근거: NERV `CLE-SOP-BOOK-CHECK-DEFINITION` 「목록에서 고르는 값」, Task `CLE-T-0AHGNH`.
  */
 describe('목록 고르기 — 고객이 글로 적은 식별자', () => {

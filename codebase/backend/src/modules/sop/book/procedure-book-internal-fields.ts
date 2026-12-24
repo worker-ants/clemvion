@@ -26,7 +26,8 @@ export function isInternalField(
  * 내부용 필드를 읽는 값의 이름. 요청 건의 값은 절차를 옮겨도 이름으로 이어지므로 절차집 전체에서 모은다. 조회 단계와
  * 출력 매핑을 보는 기준은 runner 가 도구 응답에서 읽은 값에 내부용 표시를 붙이는 기준과 같다.
  *
- * 원본 정의와 컴파일 결과를 모두 받는다. 상속은 필요한 값만 잇고 그 값은 상속한 절차에도 있으므로 모은 이름이 같다.
+ * 원본 정의와 컴파일 결과를 모두 받는다. 상속은 필요한 값만 잇고 그 값은 상속한 절차에도 있으므로, 상속이 순환하지
+ * 않으면 모은 이름이 같다. 순환하는 절차는 컴파일 결과에서 빠지고 정의 검사가 `extends-cycle` 오류를 낸다.
  */
 export function needNamesReadingInternalField(book: {
   procedures: readonly Pick<
