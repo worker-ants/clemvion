@@ -526,74 +526,76 @@ export function EditorToolbar() {
             </Button>
           )}
 
-          {/* Run split button */}
-          <div className="relative" ref={runDropdownRef}>
-            <div className="flex">
-              <Button
-                size="sm"
-                className="h-8 gap-1.5 rounded-r-none text-xs"
-                disabled={isRunning || !workflowId}
-                onClick={() => void handleRun()}
-              >
-                {isRunning ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" />
-                    {t("editor.running")}
-                  </>
-                ) : (
-                  <>
+          {/* 실행 버튼과 옵션 메뉴. 서버가 실행에 editor 역할을 요구하므로 저장 · 중지처럼 뷰어에게 감춘다. */}
+          {canEdit && (
+            <div className="relative" ref={runDropdownRef}>
+              <div className="flex">
+                <Button
+                  size="sm"
+                  className="h-8 gap-1.5 rounded-r-none text-xs"
+                  disabled={isRunning || !workflowId}
+                  onClick={() => void handleRun()}
+                >
+                  {isRunning ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      {t("editor.running")}
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} />
+                      {t("editor.runBtn")}
+                    </>
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-8 w-6 rounded-l-none border-l border-l-[hsl(var(--primary-foreground)/0.2)] px-0"
+                  disabled={isRunning || !workflowId}
+                  aria-label={t("editor.runOptions")}
+                  onClick={() => setRunDropdownOpen((prev) => !prev)}
+                >
+                  <ChevronDown size={12} />
+                </Button>
+              </div>
+
+              {runDropdownOpen && (
+                <div className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--popover))] py-1 shadow-md">
+                  <button
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--accent))]"
+                    onClick={() => {
+                      setRunDropdownOpen(false);
+                      void handleRun();
+                    }}
+                  >
                     <Play size={14} />
                     {t("editor.runBtn")}
-                  </>
-                )}
-              </Button>
-              <Button
-                size="sm"
-                className="h-8 w-6 rounded-l-none border-l border-l-[hsl(var(--primary-foreground)/0.2)] px-0"
-                disabled={isRunning || !workflowId}
-                aria-label={t("editor.runOptions")}
-                onClick={() => setRunDropdownOpen((prev) => !prev)}
-              >
-                <ChevronDown size={12} />
-              </Button>
+                  </button>
+                  <button
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--accent))]"
+                    onClick={() => {
+                      setRunDropdownOpen(false);
+                      setRunWithInputOpen(true);
+                    }}
+                  >
+                    <PlayCircle size={14} />
+                    {t("editor.runWithInput")}
+                  </button>
+                  <button
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--accent))] disabled:opacity-50"
+                    disabled={!selectedNodeId}
+                    onClick={() => {
+                      setRunDropdownOpen(false);
+                      void handleRunFromSelected();
+                    }}
+                  >
+                    <ChevronRight size={14} />
+                    {t("editor.runFromSelected")}
+                  </button>
+                </div>
+              )}
             </div>
-
-            {runDropdownOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--popover))] py-1 shadow-md">
-                <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--accent))]"
-                  onClick={() => {
-                    setRunDropdownOpen(false);
-                    void handleRun();
-                  }}
-                >
-                  <Play size={14} />
-                  {t("editor.runBtn")}
-                </button>
-                <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--accent))]"
-                  onClick={() => {
-                    setRunDropdownOpen(false);
-                    setRunWithInputOpen(true);
-                  }}
-                >
-                  <PlayCircle size={14} />
-                  {t("editor.runWithInput")}
-                </button>
-                <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[hsl(var(--popover-foreground))] hover:bg-[hsl(var(--accent))] disabled:opacity-50"
-                  disabled={!selectedNodeId}
-                  onClick={() => {
-                    setRunDropdownOpen(false);
-                    void handleRunFromSelected();
-                  }}
-                >
-                  <ChevronRight size={14} />
-                  {t("editor.runFromSelected")}
-                </button>
-              </div>
-            )}
-          </div>
+          )}
 
           <div className="relative" ref={moreDropdownRef}>
             <Button
@@ -665,7 +667,7 @@ export function EditorToolbar() {
       </div>
 
       {/* Run with Input dialog */}
-      {runWithInputOpen && (
+      {canEdit && runWithInputOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="w-full max-w-md rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-lg">
             <div className="mb-3 flex items-center justify-between">

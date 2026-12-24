@@ -50,6 +50,7 @@ import {
   Play,
 } from "lucide-react";
 
+import { useHasRole } from "@/components/auth/role-gate";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useCanvasHoverStore } from "@/lib/stores/canvas-hover-store";
 import { useExecutionStore } from "@/lib/stores/execution-store";
@@ -169,6 +170,8 @@ export function WorkflowCanvas() {
   const isDirty = useEditorStore((s) => s.isDirty);
   const saveWorkflow = useEditorStore((s) => s.saveWorkflow);
   const startExecution = useExecutionStore((s) => s.startExecution);
+  // 서버가 단일 노드 실행에도 editor 역할을 요구한다. 뷰어에게는 메뉴 항목을 감춘다.
+  const canRun = useHasRole("editor");
   const setHoveredNode = useCanvasHoverStore((s) => s.setHoveredNode);
   const setHoveredEdge = useCanvasHoverStore((s) => s.setHoveredEdge);
 
@@ -906,14 +909,16 @@ export function WorkflowCanvas() {
             <Settings className="h-4 w-4" />
             {t("editor.openSettings")}
           </button>
-          <button
-            type="button"
-            onClick={() => handleNodeMenuAction("run")}
-            className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-[hsl(var(--accent))]"
-          >
-            <Play className="h-4 w-4" />
-            {t("editor.runThisNode")}
-          </button>
+          {canRun && (
+            <button
+              type="button"
+              onClick={() => handleNodeMenuAction("run")}
+              className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-[hsl(var(--accent))]"
+            >
+              <Play className="h-4 w-4" />
+              {t("editor.runThisNode")}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleNodeMenuAction("duplicate")}
