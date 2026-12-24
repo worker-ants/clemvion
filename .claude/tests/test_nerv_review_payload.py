@@ -17,6 +17,12 @@ NERV 정본 전환 단계 2(NERV Task `CLE-T-4ABTG7`)부터 리뷰 결과는 NER
   - ParseReportTest — 리포트 → 발견(심각도 · 제목 · 위치 → file/line · 상세 → body · 제안) · 위험도 · 요약. 발견 0건도
     제출이다. `**[SEV] 제목**` 과 `**[SEV]:** 제목` 은 발견이고 `[CRITICAL/HIGH]` · `[ CRITICAL ]` · `**CRITICAL**` 같은
     근사 표지는 경고다. `[SPEC-DRIFT]` 는 `tags: [spec_drift]` · `area: spec`. 긴 필드는 상한으로 자른다.
+  - BareHeadingTest(NERV Task `CLE-T-JTN3GK`) — 대괄호 없는 심각도 제목. 2026-12-24 에 경고 없이 빠진 리포트를 그대로 넣는다.
+    `### WARNING — 제목` · `#### CRITICAL: 제목` · 번호 · 식별자 · 굵게는 발견이다. 묶음 제목(`## WARNING`)은 아래 항목을 모두
+    읽었을 때만 조용하고, 하나라도 못 읽으면 줄 번호와 함께 경고한다. 「없음」 · 「0건」 · 빈 절 · `### 위험도` 아래의 맨 단어는
+    발견도 경고도 아니다. 코드 펜스 · 인용 안의 제목과 목록 줄(`- WARNING — 제목`)은 경고만 남긴다. 하위 항목은 들여쓰지 않아도 읽고 그 앞의 산문도 남는다.
+  - SummaryCountTest(NERV Task `CLE-T-JTN3GK`) — `SUMMARY.md` 의 심각도별 행 수가 읽은 발견보다 많거나, 0건인데 읽은 발견이
+    있으면 경고한다. 요약이 더 적은 것(중복 합침)과 그 절이 없는 요약은 경고하지 않는다. 요약 정의 셋의 절 제목을 모두 읽는다.
   - BuildTest — 역할 · 강제 역할(`report_paths` 로 푼다. `/` 로 끝나는 `output_file` 도 역할을 낸다) · 빈 리포트 ·
     HIGH 위험도인데 막는 발견이 없으면 오류 · `NERV_REQUIRED_ROLES` 가 router 상수와 같다(소스에서 읽는다) · code 세션의
     상태 파일 없음은 오류이고 다른 kind 는 모든 리포트로 대체 · merge 는 analyzer 마다 제출 · spec_coverage 는 감사기
@@ -53,6 +59,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -180,6 +187,190 @@ class ParseReportTest(unittest.TestCase):
         self.assertLessEqual(len(f["body"]), tool.MAX_BODY)
 
 
+# 2026-12-24 `/consistency-check --impl-done` 의 `convention_compliance` 리포트(NERV Task `CLE-T-JTN3GK`). 세션
+# `.review/consistency/2026/12/24/23_42_32` 의 저널에 남은 원문에서 점검 결과 절만 뺐다. 이 WARNING 이 경고 없이 0건으로 읽혔다.
+DASH_HEADING_REPORT = """# 정식 규약 준수 검토 — impl-done
+
+대상: `CLE-NODE-SOP`, `CLE-GLOSSARY` (diff-base `origin/main`, `codebase/` 변경 없음)
+
+## 발견사항
+
+### WARNING — 바뀐 표준 용어 「통합 operation 실행 층」이 다른 문서에 반영되지 않았다
+- target 위치: `CLE-NODE-SOP` 「개요」(새 용어로 고침). 남은 곳은 target 밖의 `spec/CLE-API/CLE-API-ERRCODES-INTNODE.md` 25 · 30행
+- 위반 규약: `CLE-GLOSSARY` 표기 원칙 6(쓰지 않는 표기)
+- 상세: 두 문서는 본문과 링크 텍스트에 옛 이름을 그대로 쓴다.
+- 제안: 두 문서의 NERV 초안에서 이름과 링크 텍스트를 새 제목으로 고친다.
+
+### INFO — 상태값 표를 가리키는 안내가 한 단계를 더 거친다
+- target 위치: `CLE-GLOSSARY` 「상태값과 enum 표기」(짧은 절만 남음)
+- 제안: 그 문서를 다음에 고칠 때 링크를 `CLE-GLOSSARY-STATUS` 로 바꾼다.
+
+## 요약
+Critical 은 없다. 옛 이름으로 남은 것이 WARNING 1건이고, 간접 참조가 INFO 1건이다.
+
+## 위험도
+LOW
+"""
+
+
+class BareHeadingTest(unittest.TestCase):
+    """대괄호 없는 심각도 제목(NERV Task `CLE-T-JTN3GK`)."""
+
+    def read(self, text):
+        sub, w = tool.parse_report(text, "x")
+        return [(f["severity"], f["title"]) for f in sub["findings"]], w
+
+    def warned_lines(self, text):
+        _, w = self.read(text)
+        return [int(x.split(":")[1]) for x in w]
+
+    def test_the_incident_report_is_read(self):
+        sub, w = tool.parse_report(DASH_HEADING_REPORT, "convention_compliance")
+        self.assertEqual([f["severity"] for f in sub["findings"]], ["warning", "info"])
+        self.assertEqual(w, [])
+        f = sub["findings"][0]
+        self.assertEqual(f["title"], "바뀐 표준 용어 「통합 operation 실행 층」이 다른 문서에 반영되지 않았다")
+        self.assertEqual(f["file"], "spec/CLE-API/CLE-API-ERRCODES-INTNODE.md")
+        self.assertIn("옛 이름을 그대로 쓴다", f["body"])
+        self.assertIn("표기 원칙 6", f["body"])
+        self.assertIn("새 제목으로 고친다", f["suggestion"])
+        self.assertEqual(sub["reviewer"]["risk"], "low")
+
+    def test_heading_shapes_that_are_findings(self):
+        for line, want in (
+            ("### WARNING — 제목", ("warning", "제목")),
+            ("#### CRITICAL: 제목", ("critical", "제목")),
+            ("## Critical： 제목", ("critical", "제목")),
+            ("### 1. WARNING – 제목", ("warning", "제목")),
+            ("### 2) INFO · 제목", ("info", "제목")),
+            ("### WARNING - 제목", ("warning", "제목")),
+            ("### WARNING-1: 제목", ("warning", "제목")),
+            ("### WARNING W-1: 제목", ("warning", "제목")),
+            ("### WARNING 1 — 제목", ("warning", "제목")),
+            ("### WARNING #3 — 제목", ("warning", "제목")),
+            ("### WARNING ① — 제목", ("warning", "제목")),
+            ("### **WARNING** — 제목", ("warning", "제목")),
+            ("### **WARNING — 제목**", ("warning", "제목")),
+            # 「없음」 으로 시작해도 문장이 이어지면 진짜 제목이다.
+            ("### WARNING — 없음 처리 누락", ("warning", "없음 처리 누락")),
+            ("### WARNING — 0건일 때 표가 깨진다", ("warning", "0건일 때 표가 깨진다")),
+            ("### CRITICAL — 2건을 한 번에 지운다", ("critical", "2건을 한 번에 지운다")),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self.read(f"## 발견사항\n\n{line}\n- 상세: 본문\n"), ([want], []))
+
+    def test_spec_drift_info_heading_stays_a_finding(self):
+        sub, _ = tool.parse_report("### INFO — [SPEC-DRIFT] 스펙이 낡았다\n", "requirement")
+        self.assertEqual(sub["findings"][0].get("tags"), ["spec_drift"])
+
+    def test_none_markers_are_silent(self):
+        for text in ("### CRITICAL — 없음\n", "### WARNING: 해당 없음\n", "### CRITICAL/WARNING 0건\n",
+                     "### CRITICAL 없음 (지난 라운드 발견은 닫혔다)\n", "## WARNING\n\n없음.\n",
+                     "## CRITICAL\n\n**새 CRITICAL 없음.** 지난 라운드의 것은 닫혔다.\n", "## CRITICAL\n### (없음)\n",
+                     "## CRITICAL\n\n---\n\n## 요약\n없다\n", "## Warnings\n- 발견 사항 없음\n",
+                     "### INFO (참고)\n- 산문\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.read(text), ([], []))
+
+    def test_risk_words_are_neither_findings_nor_warnings(self):
+        for text in ("### 위험도\nCRITICAL\n", "### 위험도\n**LOW**\n\nWARNING: 한 건\n", "### 위험도\nWARNING — 낮음\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.read(text), ([], []))
+
+    def test_a_group_heading_is_silent_only_when_every_item_was_read(self):
+        read_all = "## WARNING\n\n### [WARNING] 가\n#### 상세\n본문\n\n### WARNING — 나\n본문\n"
+        self.assertEqual(self.read(read_all), ([("warning", "가"), ("warning", "나")], []))
+        self.assertEqual(self.read("## WARNING — 2건\n- **[WARNING]** 가\n- **[WARNING]** 나\n")[1], [])
+        for text in ("## WARNING\n\n### W-1: 가\n본문\n",
+                     "## WARNING\n- 이름이 겹친다\n",
+                     "## WARNING\n\n### [WARNING] 가\n\n### W-2: 나\n본문\n",
+                     # 다른 심각도의 발견은 이 묶음을 설명하지 못한다.
+                     "## CRITICAL\n\n- **[WARNING]** 가\n",
+                     # 다음 절의 발견도 마찬가지다.
+                     "## CRITICAL\n본문\n## 발견사항\n- **[CRITICAL]** 가\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.warned_lines(text), [1])
+
+    def test_other_severity_headings_are_warned_with_the_line_number(self):
+        for line in ("### WARNING (인증) 제목", "### CRITICAL/HIGH — 제목", "### WARNING 제목만 있다", "## WARNING — 2건",
+                     "### WARNING으로 낮춘 발견"):
+            with self.subTest(line=line):
+                findings, w = self.read(f"## 발견사항\n\n{line}\n")
+                self.assertEqual(findings, [])
+                self.assertEqual(len(w), 1, w)
+                self.assertIn(f"x.md:3: 심각도 제목을 발견으로 읽지 못했다 — {line}", w[0])
+
+    def test_quoted_and_fenced_headings_are_warned_not_read(self):
+        text = ("- **[INFO]** 예시\n```markdown\n### WARNING — 예시 제목\n# warning: 셸 주석\n```\n"
+                "> ### CRITICAL: 인용한 제목\n~~~\n```\n### WARNING: 안쪽\n~~~\n### WARNING — 진짜\n")
+        findings, w = self.read(text)
+        self.assertEqual(findings, [("info", "예시"), ("warning", "진짜")])
+        self.assertEqual([x.split(":")[1] for x in w], ["3", "6", "9"])
+
+    def test_unmarked_list_items_are_warned_not_read(self):
+        text = "## 발견사항\n- WARNING — 가\n1. CRITICAL: 나\n- WARNING: 없음\n- CRITICAL 0건\n    - WARNING: 하위 항목\n"
+        findings, w = self.read(text)
+        self.assertEqual(findings, [])
+        self.assertEqual([x.split(":")[1] for x in w], ["2", "3"])
+        for text in ("### 위험도\n- WARNING: 낮음\n", "### 요약\n- WARNING: 한 건\n", "```\n- WARNING — 예시\n```\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.read(text), ([], []))
+
+    def test_words_that_only_start_like_a_severity(self):
+        self.assertEqual(self.read("### INFORMATION — x\n### Informational: y\n### Warningless — z\n"), ([], []))
+
+    def test_prose_before_the_first_field_is_kept(self):
+        """하위 항목이 하나라도 있으면 그 앞의 산문이 사라졌다."""
+        for text in ("### WARNING — 가\n앞의 산문.\n- 상세: 본문\n", "- **[WARNING]** 가\n  앞의 산문.\n  - 상세: 본문\n"):
+            with self.subTest(text=text):
+                sub, _ = tool.parse_report(text, "x")
+                self.assertEqual(sub["findings"][0]["body"], "앞의 산문.\n\n본문")
+
+    def test_long_heading_lines_do_not_backtrack(self):
+        """「없음」 · 제목 정규식은 반복이 겹치지 않아야 한다. 겹쳤을 때 이 입력에 수 초가 걸렸다."""
+        started = time.perf_counter()
+        for tail in ("신규 " * 7000, "해당·" * 7000, "*" * 20000, " " * 20000, "-" * 20000, "발견 사항 " * 3500):
+            self.read(f"### WARNING {tail}끝\n{tail}끝\n")
+        self.assertLess(time.perf_counter() - started, 2)
+
+
+class SummaryCountTest(unittest.TestCase):
+    """통합 보고서의 수와 읽은 발견 수(NERV Task `CLE-T-JTN3GK`)."""
+
+    @staticmethod
+    def summary(critical, warning, *, titles=("Critical 발견사항", "경고 (WARNING)", "참고 (INFO)")):
+        def table(n):
+            return "| # | 발견 |\n|---|---|\n" + "".join(f"| {i + 1} | 발견 {i} |\n" for i in range(n))
+        return (f"# 통합\n\n## {titles[0]}\n\n{table(critical)}\n## {titles[1]}\n\n{table(warning)}\n"
+                f"## {titles[2]}\n\n{table(5)}\n## 권장 조치사항\n\n| 1 | 조치 |\n")
+
+    def test_counts_rows_per_severity_section(self):
+        self.assertEqual(tool.summary_counts(self.summary(2, 3)), {"critical": 2, "warning": 3})
+        self.assertEqual(tool.summary_counts("## 경고 (WARNING)\n### 하위\n| W-1 | a |\n| **2** | b |\n"),
+                         {"critical": None, "warning": 2})
+
+    def test_section_titles_of_every_summary_definition_are_read(self):
+        """세 요약 정의의 절 제목이 바뀌면 이 대조가 조용히 꺼진다."""
+        for name in ("code-review-summary", "consistency-summary", "integration-risk-summary"):
+            with self.subTest(agent=name):
+                text = (_harness.CLAUDE_DIR / "agents" / f"{name}.md").read_text(encoding="utf-8")
+                self.assertNotIn(None, tool.summary_counts(text).values())
+
+    def test_more_in_the_summary_than_read_is_warned(self):
+        w = tool.summary_count_warnings(self.summary(0, 2), {"warning": 1})
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("warning 를 2건으로 셌는데 역할 리포트에서는 1건만 읽었다", w[0])
+
+    def test_a_zero_summary_over_read_findings_is_warned(self):
+        w = tool.summary_count_warnings(self.summary(0, 0), {"warning": 1})
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("warning 가 0건인데 역할 리포트에서는 1건을 읽었다", w[0])
+
+    def test_merged_duplicates_and_missing_sections_are_not_warned(self):
+        self.assertEqual(tool.summary_count_warnings(self.summary(1, 2), {"critical": 1, "warning": 5}), [])
+        self.assertEqual(tool.summary_count_warnings("# 통합\n본문\n", {"critical": 1, "warning": 5}), [])
+
+
 class BuildTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(os.path.realpath(tempfile.mkdtemp()))
@@ -195,6 +386,16 @@ class BuildTest(unittest.TestCase):
             "subagent_invocations": [{"name": "security", "output_file": str(self.sd / "security.md")},
                                      {"name": "scope", "output_file": "scope.md"}],
         }), encoding="utf-8")
+
+    def test_summary_count_mismatch_is_a_warning_of_the_build(self):
+        """역할 리포트(security)는 CRITICAL 1 · WARNING 1 이다. 통합 보고서는 CRITICAL 0 · WARNING 2 라고 적었다."""
+        (self.sd / "SUMMARY.md").write_text(SummaryCountTest.summary(0, 2), encoding="utf-8")
+        w = [x for x in tool.build(str(self.sd))["warnings"] if x.startswith("SUMMARY.md")]
+        self.assertEqual(len(w), 2, w)
+        self.assertIn("critical 가 0건인데", w[0])
+        self.assertIn("warning 를 2건으로 셌는데", w[1])
+        (self.sd / "SUMMARY.md").write_text(SummaryCountTest.summary(1, 1), encoding="utf-8")
+        self.assertEqual([x for x in tool.build(str(self.sd))["warnings"] if x.startswith("SUMMARY.md")], [])
 
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *args],

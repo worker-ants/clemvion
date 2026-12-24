@@ -139,22 +139,43 @@ const REPORT_RETURN_CONTRACT = [
 // `output_file` is probably absent: that is `no_status`, NOT success. The old
 // `: 'success'` default is what produced runs reporting "5/5 success" with four files
 // missing — and SUMMARYs that dropped those findings from the BLOCK decision (measured
-// 2026-07-10: `BLOCK: NO` while a [CRITICAL] sat unread, 3× in one task). Prose without
-// the delimiter is still salvaged as the body.
+// 2026-07-10: `BLOCK: NO` while a [CRITICAL] sat unread, 3× in one task).
+//
+// **The body is whatever surrounds the STATUS line, delimiter or not.** Agents also return
+// `# 제목 / STATUS=success / ## 발견사항 …` with no delimiter. Until 2026-12-24 a STATUS with no
+// delimiter meant "nothing but a header", so the whole report was thrown away: on 2026-12-19
+// a side_effect [WARNING] vanished that way and its run counted 0 warnings (NERV Task
+// `CLE-T-X53Z59`). Journals held about 260 such returns, 200 of them with severity markers.
+// Others put the report BEFORE the delimiter and only "(위 보고서와 동일)" after it, so when
+// both sides carry text the one with more report structure wins, and a tie goes to the
+// contract's side (after the delimiter).
+//
+// The delimiter counts only on a line of its own: a report about this file quotes it inline.
+const DELIM_LINE = new RegExp(`^[ \\t\`*]*${DELIM}[ \\t\`*]*$`, 'm')
+const STATUS_LINE = /^[ \t>*`#-]*STATUS[ \t]*[=:][ \t]*([A-Za-z_]+).*$/m
+const LAST_STATUS_LINE = /(?:^|\n)[ \t>*`#-]*STATUS[ \t]*[=:][^\n]*$/
+// Report structure: headings and `[SEVERITY]` markers. 0 ⇒ a bare note such as "파일에 저장했습니다".
+const reportWeight = md => (md.match(/^ {0,3}#{1,6}[ \t]|\[(?:CRITICAL|WARNING|INFO)\]/gim) || []).length
 function parseAgentReturn(text) {
   const raw = text || ''
-  const i = raw.indexOf(DELIM)
-  const header = (i >= 0 ? raw.slice(0, i) : raw).trim()
-  const m = /STATUS\s*[=:]\s*([A-Za-z_]+)/.exec(header)
+  const d = DELIM_LINE.exec(raw)
+  const lead = d ? raw.slice(0, d.index) : raw
+  const m = STATUS_LINE.exec(lead) || /STATUS\s*[=:]\s*([A-Za-z_]+)/.exec(lead)
   const status = m ? m[1].toLowerCase() : 'no_status'
-  const body = i >= 0 ? raw.slice(i + DELIM.length).replace(/^\n/, '').trim() : ''
-  const markdown = body || (m ? '' : raw.trim())
+  const around = lead.replace(STATUS_LINE, '').trim().replace(LAST_STATUS_LINE, '').trim()
+  const after = d ? raw.slice(d.index + d[0].length).trim() : ''
+  const markdown = after && reportWeight(after) >= reportWeight(around) ? after : around || after
   return { status, markdown }
 }
 
-// True when we hold this agent's findings — it reported success (file on disk) or handed
-// us the body. Only an agent we have NOTHING from can hide a Critical.
-const usable = r => r.status === 'success' || !!r.markdown
+// True when we hold this agent's findings — it reported success (file on disk) or handed us
+// a report. An agent that failed and only said why (`STATUS=fatal` + a sentence) holds none:
+// calling that text a report would drop the agent from `unfinished`.
+const usable = r => r.status === 'success' || reportWeight(r.markdown) > 0
+
+// Success claimed, but no report came back — only a header, or a note without report
+// structure. `usable` counts these on the agent's word, so the file has to be looked at.
+const needsFileCheck = r => r.status === 'success' && !reportWeight(r.markdown)
 
 // Findings travel to the summary agent INLINE, never by path alone: a workflow script has
 // no filesystem access, so handing over only paths makes an agent that skipped its Write
@@ -164,8 +185,9 @@ const inlineReports = rs => rs
   .filter(r => r.markdown)
   .map(r => [`----- BEGIN ${r.name} (${r.output_file}) -----`, r.markdown, `----- END ${r.name} -----`].join('\n'))
   .join('\n\n')
-const needPersistList = rs => rs.filter(r => r.markdown).map(r => `${r.name}\t${r.output_file}`).join('\n')
-const needReadList = rs => rs.filter(r => !r.markdown && r.status === 'success').map(r => r.output_file)
+// Only real reports: a failure note written to a role file would read as a clean report.
+const needPersistList = rs => rs.filter(r => reportWeight(r.markdown)).map(r => `${r.name}\t${r.output_file}`).join('\n')
+const needReadList = rs => rs.filter(needsFileCheck).map(r => r.output_file)
 // <<< SHARED-BLOCK: agent-return
 
 // ---- Route ---------------------------------------------------------------
@@ -220,7 +242,8 @@ const results = await parallel(toRun.map(inv => () =>
     .catch(() => ({ name: inv.name, output_file: inv.output_file, status: 'fatal', markdown: '' }))
 ))
 const reviewers = results.filter(Boolean)
-const recovered = reviewers.filter(r => r.status !== 'success' && r.markdown)
+const recovered = reviewers.filter(r => r.status !== 'success' && usable(r))
+const fileCheck = reviewers.filter(needsFileCheck).map(r => r.name)
 const unfinished = reviewers.filter(r => !usable(r)).map(r => r.name)
 // `agents_forced` is a whitelist the router cannot override (code-review-agents SKILL).
 // The Route phase already unions it into `selected`, so a miss here means a reviewer was
@@ -229,6 +252,7 @@ const forcedMissing = agentsForced.filter(n => !reviewers.some(r => r.name === n
 log(`reviewers: ${reviewers.filter(usable).length}/${reviewers.length} usable` +
   (recovered.length ? ` (${recovered.length} recovered from text: ${recovered.map(r => r.name).join(', ')})` : '') +
   (unfinished.length ? ` — unfinished: ${unfinished.join(', ')}` : '') +
+  (fileCheck.length ? ` — no report in the return, check the file: ${fileCheck.join(', ')}` : '') +
   (forcedMissing.length ? ` — ⚠ FORCED MISSING: ${forcedMissing.join(', ')}` : ''))
 
 // ---- Summary -------------------------------------------------------------
@@ -270,7 +294,7 @@ const summaryReturn = await agent(
     `routing: ${routingNote}`,
     '',
     needRead.length
-      ? `아래 인라인에 없는 reviewer 는 output_file 을 Read 해 보완하세요:\n${needRead.join('\n')}`
+      ? `아래 reviewer 는 반환에 전문이 없었습니다. output_file 을 Read 해 보완하세요:\n${needRead.join('\n')}`
       : '모든 reviewer 결과가 아래 인라인으로 제공됩니다 — 디스크 Read 불요.',
     '',
     '## 각 reviewer 보고서 전문 (authoritative)',
@@ -323,6 +347,9 @@ return {
   // Contract-breaking agents whose body we salvaged from the return text; the summary
   // agent was asked to persist their output_file. Caller: `ls` to confirm.
   recovered: recovered.map(r => r.name),
+  // Success claimed without a report in the return. `has_report` is true on the agent's word
+  // only — Caller: check that output_file exists.
+  needs_file_check: fileCheck,
   skipped,
   unfinished,
   // Non-empty ⇒ a router_safety whitelist reviewer produced nothing. The caller MUST NOT
