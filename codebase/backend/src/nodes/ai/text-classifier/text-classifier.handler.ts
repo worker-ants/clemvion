@@ -241,9 +241,7 @@ export class TextClassifierHandler implements NodeHandler {
       const isRateLimit = isLlmRateLimit(message);
       const code = isRateLimit ? 'LLM_RATE_LIMIT' : 'LLM_CALL_FAILED';
       // This node keeps no `_retryState`, so `retryAfterSec` has no upper bound.
-      const retryAfterSec = isRateLimit
-        ? retryAfterSecOf(extractRetryAfterMs(err))
-        : undefined;
+      const retryAfterSec = retryAfterSecOf(extractRetryAfterMs(err));
       const retryDetails: { retryable: boolean; retryAfterSec?: number } =
         retryAfterSec !== undefined
           ? { retryable: true, retryAfterSec }

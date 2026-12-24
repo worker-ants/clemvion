@@ -488,6 +488,27 @@ describe('TextClassifierHandler', () => {
       expect('retryAfterSec' in details).toBe(expected !== undefined);
     });
 
+    // 429 가 아닌 재시도 가능 에러도 제공자가 알린 대기 시간을 싣는다.
+    it('should carry retryAfterSec on a 503 LLM_CALL_FAILED with Retry-After', async () => {
+      mockLlmService.chat.mockRejectedValueOnce(
+        Object.assign(new Error('503 Service Unavailable'), {
+          headers: { 'retry-after': '30' },
+        }),
+      );
+      const result = (await handler.execute(
+        {},
+        baseConfig,
+        createContext(),
+      )) as unknown as {
+        output: { error: { code: string; details: object } };
+      };
+      expect(result.output.error.code).toBe('LLM_CALL_FAILED');
+      expect(result.output.error.details).toMatchObject({
+        retryable: true,
+        retryAfterSec: 30,
+      });
+    });
+
     it('should classify a "rate limit" message throw as LLM_RATE_LIMIT', async () => {
       mockLlmService.chat.mockRejectedValueOnce(
         new Error('Provider rate limit exceeded'),
