@@ -581,7 +581,7 @@ export function useExecutionEvents({
       });
       const row = findNodeResult(payload.nodeExecutionId, payload.nodeId ?? "");
       setConversationMessages(items, {
-        nodeExecutionId: row?.nodeExecutionId ?? payload.nodeExecutionId,
+        nodeExecutionId: payload.nodeExecutionId,
         startedAt: row?.startedAt,
         turnCount: payload.turnCount,
         messages: timelineMessages(payload.messages),

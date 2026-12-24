@@ -34,6 +34,7 @@ function stored(
     status?: string;
     presentations?: PresentationPayload[];
     turnDebug?: unknown[];
+    error?: { code: string; message: string; details?: Record<string, unknown> };
   } = {},
 ) {
   return {
@@ -43,6 +44,7 @@ function stored(
         messages,
         ...(extra.presentations ? { presentations: extra.presentations } : {}),
       },
+      ...(extra.error ? { error: extra.error } : {}),
     },
     meta: {
       interactionType: "ai_conversation",
@@ -232,6 +234,31 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     ]);
     // 목록에는 주입한 메시지도 남겨야 다음 응답에서 이어지는 자리를 찾는다.
     expect(next.messages).toHaveLength(4);
+  });
+
+  it("저장된 오류는 새 메시지 뒤에 한 번만 붙인다", () => {
+    const failed = stored([...TURN1, u("다음")], {
+      error: { code: "LLM_ERROR", message: "응답 실패", details: { retryable: true } },
+    });
+    const next = appendStoredMessages(TURN1_ITEMS, TURN1_COVERAGE, failed);
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다음:2",
+      "system_error:응답 실패:0",
+    ]);
+    expect(next.items[3].systemError).toMatchObject({
+      code: "LLM_ERROR",
+      message: "응답 실패",
+      retryable: true,
+    });
+    expect(next.itemCount).toBe(4);
+
+    const again = appendStoredMessages(
+      next.items,
+      { messages: next.messages, itemCount: next.itemCount },
+      failed,
+    );
+    expect(again.items).toBe(next.items);
   });
 });
 
@@ -429,6 +456,24 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
     expect(next.itemCount).toBe(6);
   });
 
+  it("앞에 짝지은 메시지가 있는 오류 항목은 그 메시지 바로 뒤에 둔다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        user("다음", 2),
+        { type: "system_error", content: "오류", turnIndex: 0 },
+      ],
+      TURN1_COVERAGE,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:다음:2",
+      "system_error:오류:0",
+      "assistant:답변:2",
+    ]);
+  });
+
   it("아직 처리되지 않은 사용자 메시지는 뒤에 있던 항목과 함께 새 메시지 뒤로 옮긴다", () => {
     const next = appendStoredMessages(
       [
@@ -508,6 +553,24 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
     });
   });
 
+  it.each([
+    ["도구 호출", [call("t1")]],
+    ["도구 결과", [call("t1"), result("t1")]],
+  ])(
+    "재개 스냅샷이어도 %s까지 저장된 사용자 메시지는 확인을 기다리지 않는다",
+    (_label, handled) => {
+      const next = appendStoredMessages(
+        [...TURN1_ITEMS, user("찾아줘", 2, { optimisticPending: true })],
+        TURN1_COVERAGE,
+        stored([...TURN1, u("찾아줘"), ...handled], { status: "resumed" }),
+      );
+
+      expect(next.items).toHaveLength(3 + handled.length);
+      expect(next.items[2].content).toBe("찾아줘");
+      expect(next.items[2].optimisticPending).toBeUndefined();
+    },
+  );
+
   it("턴이 끝난 응답을 붙이면 앞서 반영한 메시지의 확인 대기 표시도 지운다", () => {
     const next = appendStoredMessages(
       [...TURN1_ITEMS, user("다른 탭", 2, { optimisticPending: true })],
@@ -543,6 +606,33 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
     expect(next.items).toHaveLength(2);
     // 메시지를 더한 것은 아니므로 응답 대기 표시와 반영 위치는 건드리지 않는다.
     expect(next.appended).toBe(false);
+  });
+
+  it("폼만 붙일 때 화면에만 더해진 항목은 그대로 둔다", () => {
+    const sent = user("다음", 2, { optimisticPending: true });
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, sent],
+      TURN1_COVERAGE,
+      stored(TURN1, { presentations: [form("f1")] }),
+    );
+
+    expect(next.items).toHaveLength(3);
+    expect(next.items[1].presentations).toEqual([form("f1")]);
+    expect(next.items[2]).toBe(sent);
+    expect(next.appended).toBe(false);
+  });
+
+  it("새 행에 아직 AI 메시지가 없으면 저장된 폼을 앞 노드의 메시지에 붙이지 않는다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { itemCount: 2 },
+      stored([injected(u("안녕")), injected(a("반가워요")), u("둘째 노드")], {
+        presentations: [form("f1")],
+      }),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual(["user:둘째 노드:2"]);
+    expect(next.items.some((item) => item.presentations)).toBe(false);
   });
 
   it("화면에 이미 있는 폼은 또 붙이지 않는다", () => {

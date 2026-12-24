@@ -1890,6 +1890,11 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     );
     const attached = useExecutionStore.getState();
     expect(attached.conversationMessages[1].presentations).toHaveLength(1);
+    expect(attached.conversationMessages).toHaveLength(3);
+    expect(attached.conversationMessages[2]).toMatchObject({
+      content: "날씨 알려줘",
+      optimisticPending: true,
+    });
     expect(attached.isWaitingAiResponse).toBe(true);
 
     applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
@@ -2148,6 +2153,22 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
         "주문 조회",
         "조회했습니다",
       ]);
+    });
+
+    it("반영한 것이 없고 화면에만 더한 항목이 있으면 그 항목과 합쳐 붙인다", () => {
+      // 첫 메시지를 보낸 직후 소켓이 끊겨 대화 이벤트를 한 번도 받지 못했다.
+      useExecutionStore.setState({
+        conversationCoverage: null,
+        conversationMessages: [{ ...optimisticTurn2, turnIndex: 1 }],
+      });
+
+      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2).slice(2)));
+
+      expect(contents()).toEqual(["날씨 알려줘", "맑아요"]);
+      expect(useExecutionStore.getState().conversationCoverage).toMatchObject({
+        nodeExecutionId: "ne-ai-1",
+        itemCount: 2,
+      });
     });
 
     it("마지막 턴 재시도의 새 행은 실패한 행에 반영한 메시지 뒤부터 붙인다", () => {

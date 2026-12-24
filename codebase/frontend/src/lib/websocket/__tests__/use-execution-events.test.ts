@@ -4334,6 +4334,57 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       expect(texts()).toEqual([...shown, "user:질문 3", "assistant:답 3"]);
     });
 
+    // 다른 노드의 대화는 `ai_message` 가 적은 행의 시작 시각보다 늦게 시작했을 때만 붙인다.
+    it("ai_message 만 받고 소켓이 끊긴 사이 다음 AI 노드가 시작했으면 그 대화도 붙인다", () => {
+      act(() =>
+        getHandler("execution.node.started")({
+          executionId: "exec-1",
+          nodeId: NODE_ID,
+          nodeExecutionId: ROW_ID,
+          nodeType: "ai_agent",
+          nodeLabel: "Agent",
+          startedAt: STARTED_AT,
+        }),
+      );
+      act(() =>
+        getHandler("execution.ai_message")({
+          executionId: "exec-1",
+          nodeId: NODE_ID,
+          nodeExecutionId: ROW_ID,
+          message: "답 1",
+          messages: messagesOf(1),
+          turnCount: 1,
+        }),
+      );
+      expect(state().conversationCoverage).toMatchObject({
+        nodeExecutionId: ROW_ID,
+        startedAt: STARTED_AT,
+      });
+
+      const next = snapshotOf(1);
+      const [row] = next.nodeExecutions as Array<Record<string, unknown>>;
+      act(() =>
+        emitSnapshot({
+          ...next,
+          nodeExecutions: [
+            {
+              ...row,
+              id: "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c12",
+              nodeId: "ai-node-2",
+              startedAt: "2026-04-01T00:01:00Z",
+            },
+          ],
+        }),
+      );
+
+      expect(texts()).toEqual([
+        "user:질문 1",
+        "assistant:답 1",
+        "user:질문 1",
+        "assistant:답 1",
+      ]);
+    });
+
     // 압축 뒤의 목록은 옛 저장본과 앞부분이 달라서 글만 견주면 옛 턴을 새 턴으로 잘못 붙인다.
     it("ai_message 로 받은 턴보다 앞선 턴의 늦은 스냅샷은 붙이지 않는다", () => {
       act(() => liveWait(2));
