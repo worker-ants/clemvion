@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "6fcf2f0a751be94bc063257c07890d846fb90644948acfaa08793c251f579039"
-read_as: "approved_fallback"
-task: "CLE-T-62NZMM"
+content_hash: "e9af9bb14f1c7e65730e1103f6e5f7b458e398a5faf7f59d62353ddfe3842876"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "10a2286f54e90fc2917e52dfc61a628333a9d44cb20b4bda017572198903d842"
-etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
+mirror_sha256: "3ad4624370062af77530b071f101995cec626a2962f895f3d6726ba7a0d0ae94"
+etag: "sha256-b8452c75eb5fcc73c36f0cdc054b20f6400d5b02e0dae81de9609e4bfec5dc35"
 ---
 ## 개요
 
@@ -36,7 +36,7 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 | `user` | 고객 발화. 근거 구간을 코드가 확인했다. 확인 카드에서 고객이 직접 고친 값도 여기다 | 받는다 | 하지 않는다 |
 | `user-classified` | 절차집에 등록한 선택지 가운데 LLM 이 고른 값 | 받지 않는다 | 값 검증 |
 | `api` | 조회 도구의 응답. 고객이 말한 참조값을 조회로 확인한 값도 여기로 올린다 | 받는다 | 하지 않는다 |
-| `previous-output` | 같은 요청 건에서 앞서 마친 절차의 action 출력. 절차의 출력 매핑(`outputs`)으로 들어온 값이다 | 받는다 | 하지 않는다 |
+| `previous-output` | 같은 요청 건에서 앞서 마친 절차의 action 출력이나 그 action 의 결과 확인 조회 응답. 출력 매핑(`outputs` · `outcomeCheck.outputs`)으로 들어온 값이다 | 받는다 | 하지 않는다 |
 | `llm-composed` | LLM 이 쓴 글, 또는 근거로 끌어낼 수 없어 낮춘 추출 값 | 받지 않는다 | 낮춘 값은 값 검증, 쓴 글은 글 검증 |
 | `default` | 절차집에 적힌 기본값 | 받지 않는다 | 하지 않는다 |
 
@@ -46,7 +46,7 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 
 ## 값 획득 (4단계)
 
-획득 순서는 절차집이 필요 값마다 `acquire` 로 적는다. 왼쪽부터 실행해 값을 낸 첫 단계가 이긴다.
+제목의 4단계는 [runner 루프](CLE-SOP-TURN.md)의 넷째 단계다. 그 안에서 필요 값마다 아래 표의 획득 단계를 쓴다. 획득 순서는 절차집이 `acquire` 로 적는다. 왼쪽부터 실행해 값을 낸 첫 단계가 이긴다.
 
 | 획득 단계 | 정의 형식 | 하는 일 | 붙는 출처 |
 | --- | --- | --- | --- |
@@ -63,11 +63,12 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 - 한 번의 값 획득 안에서는 같은 도구 계약이 낸 같은 목록을 한 번만 판단한다(`list_pick`). 고르지 못한 결과도 그대로 쓴다. 목록은 내부용 필드를 뺀 행으로 견주고 키 순서는 보지 않는다.
 - 값 획득이 끝나면 위 두 결과를 버린다. 같은 턴에 값 획득을 다시 시작하거나 다음 턴이 되면 다시 부른다. 절차를 고르기 전에 [조건을 풀려고](CLE-SOP-TURN-CASE.md#묻기-전에-조건을-푼다) 하는 획득과 절차에 들어간 뒤의 획득도 서로 다른 값 획득이다([근거](#같은-조회와-판단은-한-번의-값-획득-안에서만-다시-쓴다)).
 - 실행기가 `not_found` · `invalid_input` 을 돌려줘 버린 값은 그 턴에 다시 만들지 않는다. 조회 입력과 action 입력에 같은 규칙을 쓴다([근거](#거절된-값은-그-턴에-다시-만들지-않는다)).
-  - 그 필요 값은 다시 추출하거나 분류하지 않는다.
+  - 조회나 앞 절차로 얻은 값(`api` · `previous-output`)은 버리지 않는다.
+  - 버린 필요 값은 다시 추출하거나 분류하지 않는다.
   - 기본값이 버린 값과 같으면 채우지 않는다. 다르면 채운다.
   - 버린 값이 작성 단계가 쓴 글이면 다시 쓰지 않는다.
   - 남은 단계로도 채우지 못하면 [함께 묻기](#함께-묻기)의 규칙으로 되묻거나 넘긴다. 다음 턴에는 모든 단계를 다시 쓴다.
-- 조회 단계의 입력(`params`)에는 다른 필요 값의 이름이나 `$principal.userId` 만 넣는다. 1단계에서 조회 입력에 쓸 수 있는 principal 값은 `$principal.userId` 하나다. principal 이 없으면 `$principal.userId` 를 쓰는 조회는 부르지 않고 값을 내지 못한 단계로 본다.
+- 조회 단계의 입력(`params`)에는 다른 필요 값의 이름이나 `$principal.userId` 만 넣는다. principal 이 없으면 `$principal.userId` 를 쓰는 조회는 부르지 않고 값을 내지 못한 단계로 본다.
 - 조회는 읽기 도구만 쓴다. 조회도 실행기를 지나므로 소유권 대조가 걸린다.
 - 추출과 분류는 절차가 정해진 뒤 그 절차의 필요 값 규격으로만 부른다. 요청 건마다 필드마다 따로 부른다. 한 번의 값 획득 안에서는 같은 필드를 다시 추출하거나 분류하지 않는다. 값을 내지 못한 결과도 그대로 쓴다.
 - 되묻기는 그 필요 값의 설명으로 묻는다. 조회가 이미 목록을 가져왔으면 목록 카드로 함께 보여 준다. 값 이름이 있는 선택형 값이면 고를 이름도 함께 보여 준다.
@@ -85,10 +86,8 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 - 되물을 값이 하나도 없는데 못 채운 필수 값이 있으면 `validation_failed` 로 처리를 넘긴다.
 - 함께 묻는 값마다 목록 카드를 따로 붙인다. 목록은 그 값의 조회 단계가 가져온 것이다.
 - 다음 턴에는 목록 카드를 붙인 값마다 고객 메시지로 그 목록에서 먼저 고른다. 그다음 획득 순서대로 다시 획득한다. 고객이 답한 값만 채우고 남은 값은 다시 묻는다.
-- 목록에서 고르는 규칙은 [목록에서 고르기](#목록에서-고르기)에 있다.
 - 날짜 · 금액처럼 말로 적은 값은 추출이 값으로 바꾼다. 코드는 그 값이 근거와 맞는지만 보고 값을 새로 만들지 않는다.
 - 날짜 차이 · 금액 비교 같은 결정적인 계산은 LLM 에 맡기지 않고 코드가 한다.
-- 출력 매핑으로 들어오는 값은 응답 객체를 통째로 합치지 않는다. 절차집에 적힌 이름과 경로만 넣는다.
 
 ### 목록에서 고르기
 
@@ -97,7 +96,7 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 - LLM 후보와 목록 카드에는 내부용 필드를 뺀 행을 넣는다. 요청 건의 되묻기 상태(`asking`)에 남기는 목록도 이 행이다. 조회가 가져온 원본 행은 상태에 두지 않는다.
 - `pick` 이 내부용 필드가 아니면 내부용 필드를 뺀 행에서 읽는다.
 - `pick` 이 내부용 필드면 원본 행에서 읽고 값에 내부용 표시를 붙인다. 출처는 `api` 다. 고객이 고른 행(내부용 필드를 뺀 행)도 그 값에 함께 남긴다([확인 · 실행 · 처리 넘김 「고른 행 표시」](CLE-SOP-TURN-HITL.md#고른-행-표시)). 내부용 값을 다루는 규칙은 [LLM 에 넘기는 데이터](#llm-에-넘기는-데이터)에 있다.
-- 같은 턴에 고르면 조회 응답의 원본 행을 바로 쓸 수 있다. 내부용 필드는 고른 행의 원본 행에서 읽는다.
+- 같은 턴에 고르면 조회 응답의 원본 행을 바로 쓸 수 있다.
 
 다음 턴에 고르는 것은 지난 턴 되묻기에 붙인 목록 카드에서 고객 메시지로 고르는 경우다. 이때 되묻기 상태에는 원본 행이 없다.
 
@@ -157,9 +156,8 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 - 한 턴에 같은 값을 두 번 묻지 않는다.
 - 한 요청 건의 한 절차에서 같은 필요 값을 `SOP_MAX_REASKS`(기본 2)번 물어도 받지 못하면 그 값을 또 물어야 할 때 묻지 않고 `validation_failed` 로 처리를 넘긴다. 절차를 옮기면 센 수를 지운다.
 - 되묻기 수는 값마다 그 값을 물은 횟수다. 처음 묻기도 센다. 함께 물은 값은 값마다 한 번씩 센다.
-- 이 수가 [한도](CLE-SOP-TURN-RESIL.md#한도) 표의 「같은 값 되묻기 수」다. 다른 한도처럼 묻기 전에 센다. 한도가 2 면 두 번까지 묻고 세 번째로 묻기 전에 넘긴다([세는 법](CLE-SOP-TURN-RESIL.md#세는-법)).
+- 이 수가 [한도](CLE-SOP-TURN-RESIL.md#한도) 표의 「같은 값 되묻기 수」다. 다른 한도처럼 묻기 전에 센다([세는 법](CLE-SOP-TURN-RESIL.md#세는-법)).
 - 또 물어야 할 값 가운데 하나라도 이미 한도만큼 물었으면 그 요청 건을 `validation_failed` 로 넘긴다. 이 턴에는 어느 값의 수도 늘리지 않는다. 답을 받은 다른 값은 넘김 결과의 수집한 값에 실린다.
-- 한도에 닿아 넘기기 전에 절차의 조건을 먼저 판정한다. 거짓이면 `validation_failed` 로 넘기지 않고 조건으로 거절한다([되묻기 직전에 조건을 판정한다](CLE-SOP-TURN-CASE.md#되묻기-직전에-조건을-판정한다)).
 - 조건을 풀려고 묻는 값도 같은 수로 센다. 절차를 고르기 전이라 고른 뒤 절차에 들어갈 때 센 수를 지운다.
 - 실행기가 `not_found` · `invalid_input` 을 돌려줘 다시 묻는 것도 이 수에 넣는다. 다른 묻기와 같이 한 번에 하나씩 센다.
 - 버전 이행으로 규격이 바뀌어 다시 묻는 것은 새로 센다.
@@ -184,7 +182,7 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 ### 참조값 확인
 
 - 고객이 말한 참조값(`user` 출처의 식별자)은 그 값을 쓰는 action 전에 principal 범위 조회로 확인한다. 절차집은 그 조회를 획득 순서의 조회 단계로 적는다. 확인한 값은 `api` 출처로 올린다.
-- 조회가 `not_found` 면 대상이 없는 경우와 남의 것인 경우를 가리지 않는다. 응답은 그 값으로는 찾을 수 없었다고만 쓴다. 그 값은 응답 작성 재료의 「확인하지 못한 값」으로만 넘긴다.
+- 조회가 `not_found` 면 대상이 없는 경우와 남의 것인 경우를 가리지 않는다. 응답은 그 값으로는 찾을 수 없었다고만 쓴다. 그 값은 응답 작성 재료의 「확인하지 못한 값」으로만 넘긴다. 함께 거절된 기본값과 작성 글은 넘기지 않는다([LLM 연산 「응답 작성」](CLE-SOP-TURN-LLM.md#응답-작성)).
 - 소유권 대조 자체는 실행기가 한다. runner 는 결과의 `errorClass` 만 본다.
 
 ### LLM 에 넘기는 데이터
@@ -220,8 +218,8 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopValueSource` · `STRICT_VALUE_SOURCES`(값 출처 태그)
-- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(값 획득, 함께 묻기, 목록에서 고르기, 근거 확인, 되묻기 한도, 참조값 확인) · `readOnce` · `listPick`(같은 조회와 판단을 다시 쓰기) · `discardInputs`(거절된 값 버리기) · `buildArgs`(조회 입력의 `$principal.userId`)
-- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema` · `acceptsSource` · `isDerivableFromSpan`(스키마 계층, 출처 허용, 근거 확인), `llmCaseValue` · `llmActionParams` · `visibleReferencedValues`(LLM 에 넘기는 데이터)
+- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(값 획득, 함께 묻기, 목록에서 고르기, 근거 확인, 되묻기 한도, 참조값 확인) · `readOnce` · `listPick`(같은 조회와 판단을 다시 쓰기) · `discardInputs` · `isRejectedDefault`(거절된 값 버리기, 같은 기본값 막기) · `markLearned`(추출 · 분류를 한 번만 부르기) · `buildArgs`(조회 입력의 `$principal.userId`)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema` · `acceptsSource` · `isDerivableFromSpan`(스키마 계층, 출처 허용, 근거 확인), `isCustomerStated`(고객의 말에서 읽은 값), `llmCaseValue` · `llmActionParams` · `visibleReferencedValues`(LLM 에 넘기는 데이터)
 - `codebase/backend/src/modules/sop/runner/sop-value-names.ts` 값 이름 찾기와 이름 → 값 바꾸기. 절차집의 `labels` 를 읽는 일만 하고 값의 검증과 선별은 `sop-values.ts` 에 둔다
 - `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(action 직전의 의미 검증)
 - `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `procedureAccess`(principal 이 없을 때 고를 수 있는 절차)
@@ -305,7 +303,6 @@ etag: "sha256-6f81d24cb2ce3f7d838854482020219b111530748614768305ec030df1226a57"
 - agent-demo runner 는 처음 묻기부터 센다. 묻는 턴마다 하나씩 세어 한도를 넘으면 넘긴다. 옮겨 온 골든셋 `reject-other-customers-order` 는 고객이 준 주문번호가 두 번 `not_found` 로 버려지면 셋째 턴에 넘기기를 기대한다. 처음 묻기를 세지 않으면 그 턴에 한 번 더 묻는다. 대본 기대는 그대로 두고 runner 를 고치기로 했다(2026-12-11 · 2026-12-12 사용자 결정, NERV Task `CLE-T-RZ058M`).
 - 한도의 뜻은 「같은 값을 몇 번 물었나」로 그대로 둔다. 그 수에 처음 묻기가 들어가므로 설정값이 곧 같은 값을 묻는 횟수의 상한이다.
 - 다른 한도를 [세는 법](CLE-SOP-TURN-RESIL.md#세는-법)과도 맞는다. 한도가 N 이면 N 번까지 하고 N+1 번째를 하기 전에 멈춘다.
-- 기본값 2 와 [값마다 세는 방식](#되묻기-수는-값마다-센다)은 그대로 둔다.
 - 재개 체크포인트에 남은 옛 수는 그대로 읽는다. 승인본 v3 까지의 구현(`sop-acquire.ts`)은 처음 묻기를 뺐지만 실행기가 버린 값을 처음 물을 때는 처음 묻기도 셌다. 저장된 수만으로는 어느 경우인지 가를 수 없다. 그대로 읽으면 이미 묻던 값은 옛 규칙과 같은 때에 넘기고 옛 규칙보다 일찍 넘기지 않는다.
 - 기각: 대본 기대를 턴 3(넷째 턴)에 넘기도록 바꾸는 안. 옮겨 온 대본이 agent-demo runner 와 다른 때를 기대하게 되고 위 2026-12-11 결정과도 맞지 않는다.
 - 기각: 처음 묻기는 세지 않고 기본값을 1 로 내리는 안. 넘기는 때는 같지만 한도가 1 인데 같은 값을 두 번 묻게 되어 설정값과 묻는 횟수가 어긋난다.

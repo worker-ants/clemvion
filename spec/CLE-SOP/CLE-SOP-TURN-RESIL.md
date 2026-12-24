@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "bded1bfbc1c2af5fbf7f37bbe4bb33a02f177197b4ed4199b2fd38903a0c8e54"
-read_as: "approved_fallback"
-task: "CLE-T-YGSP3Y"
+content_hash: "66d61a60994cd167f87c230135dd76c44976af970a84d3a94f03bea64a6bb86b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "175e521ea1b297e5a5e2bf2281be409eba8ff404a72ac19a133d259a2a447405"
-etag: "sha256-8521df77c85762235eafa228a9341d2f3c851132028ba89837cd5c1a3a6084a1"
+mirror_sha256: "3dfdea0de75bc8234190b657795453bfe9d96ab0dccf7ac20d2035f74c0e3893"
+etag: "sha256-382e45e14bbe5e27c68af0270b3f35f510a3f453dd1274870cda21c474a9dfc1"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 - LLM 호출 수는 `LlmPort` 호출 하나를 한 번으로 센다. 어댑터 안의 재시도는 세지 않는다.
 - 임베딩 호출은 세지 않는다.
 - 한도에 실제로 닿아 멈췄을 때만 `limit` 으로 넘긴다. 마지막 허용 행동으로 일이 끝났으면 넘기지 않는다.
-- 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수와 되묻기 수는 요청 건이 끝날 때까지 센다. 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다.
+- 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수는 요청 건이 끝날 때까지 센다. 되묻기 수는 한 절차 안에서 세고 절차를 옮기면 지운다([되묻기 한도](CLE-SOP-TURN-VALID.md#되묻기-한도)). 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다.
 - 최대 턴 수 0 은 제한 없음이다.
 
 ### 세션 LLM 호출 한도에 닿은 턴

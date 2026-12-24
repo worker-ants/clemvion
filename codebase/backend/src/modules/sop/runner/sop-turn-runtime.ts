@@ -40,6 +40,7 @@ import type {
   SopLockKey,
   SopRunnerLimits,
   SopRunnerState,
+  SopShownCaseValue,
   SopTransitionKind,
   SopTurnContext,
   SopValueSource,
@@ -120,6 +121,12 @@ export interface SopToolCallOptions {
   search?: boolean;
 }
 
+/** 실행기가 거절해 버린 값 하나. 출처와 근거 구간은 고객의 말에서 읽은 값인지 가를 때 쓴다(`isCustomerStated`). */
+export type SopRejectedValue = { name: string } & Pick<
+  SopShownCaseValue,
+  'value' | 'source' | 'evidence'
+>;
+
 /** 요청 건 하나의 이 턴 기록. 체크포인트에 넣지 않는다. */
 export interface SopCaseTurnState {
   /** 이 턴에 물은 필요 값. 한 턴에 같은 질문을 두 번 하지 않는다. */
@@ -133,10 +140,10 @@ export interface SopCaseTurnState {
   /** 버전 이행의 `reselect` 로 절차를 비웠다. 다음 진입은 재진입 경로를 쓰되 재진입 수에 넣지 않는다. */
   reselect: boolean;
   /**
-   * 실행기가 거절해 버린 값. 응답 재료의 「확인하지 못한 값」이 된다. 값 획득은 같은 기본값을 이 턴에 다시 채우지 않으려고
-   * 읽는다.
+   * 실행기가 거절해 버린 값 전부. 값 획득은 같은 기본값을 이 턴에 다시 채우지 않으려고 읽는다. 응답 재료의 「확인하지 못한
+   * 값」에는 이 가운데 고객의 말에서 읽은 값만 싣는다(`sop-reply.ts`).
    */
-  unconfirmed: { name: string; value: unknown }[];
+  unconfirmed: SopRejectedValue[];
   /** 응답 재료의 거절. `values` 에는 내부용 값을 넣지 않는다. */
   declined: {
     procedureId: string;

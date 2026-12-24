@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "0f1c37a7c85a6a160451c43c3546e1f6b02bc998cf303aaf8eb43ccca7d2a35e"
-read_as: "approved_fallback"
-task: "CLE-T-4SFKDB"
+content_hash: "1fd8908794476abdbd35bc506426cf816c77acd6231f8e344daeda18f99d0fa4"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "9a825fde0cecd65b24463c9530cb0409b1462c4afd194cbd5578de6e8202e364"
-etag: "sha256-927d5cc69096f7e9ce4e66de233f583551024a455339b91a049f6d01ef1d0cab"
+mirror_sha256: "9d657eb9a210bca7f84b720c77171581c6d21531dbc0c1c54bc8b512d68707fe"
+etag: "sha256-c3d9274d56ba3ac2ba15c222624aa079651d54548f2ef9a968f80fbe00e641bc"
 ---
 ## 개요
 
@@ -197,6 +197,7 @@ stateDiagram-v2
 - `ASK` 면 미확정 조건이 참조하는 필요 값만 후보 자신의 정의에서 먼저 채운다. 같은 턴에 한 번만 푼다. 되묻기 한도와 참조값 확인은 그대로 적용한다.
 - 채울 값은 후보 순서대로 따라가 모은다. 조건이 참조하는 필요 값을 모으고 그 값의 조회 단계가 입력(`params`)으로 기다리는 필요 값도 모은다. 모은 값의 조회 입력도 같은 식으로 따라간다. `$principal.userId` 는 따라가지 않는다. 후보 자신의 정의에 없는 값은 모으지 않는다.
 - 모은 값은 모두 필수로 다룬다. 채우지 못하면 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 규칙으로 되물을 값을 정해 함께 묻는다. 구매일처럼 조회로만 얻는 값은 묻지 않고 그 조회가 기다리는 주문번호를 묻는다.
+- 조건을 풀려는 값 획득과 절차에 들어간 뒤의 값 획득은 서로 다른 획득이다. 채운 값은 요청 건에 남지만 조회 결과와 목록 판단은 넘기지 않는다([값 획득](CLE-SOP-TURN-VALID.md#값-획득-4단계)).
 - 조건을 푼 뒤 남은 후보가 하나면 묻지 않고 진행한다. 둘 이상이면 선택지를 낸다. 하나도 없으면 이유와 함께 거절한다.
 
 ### 되묻기 직전에 조건을 판정한다
