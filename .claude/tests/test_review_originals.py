@@ -10,8 +10,8 @@
     본문 없는 반환과 다른 세션 · 깨진 기록은 넘긴다. 세션보다 오래된 기록은 열지 않는다. 통합 에이전트의 프롬프트는
     보고서가 `output_file=` 줄을 인용해도 역할로 읽지 않는다.
   - RestoreTest — 없는 파일 · 짧은 파일 · 막는 발견이 원문보다 적은 파일(더 길어도)을 되돌리고 덮을 때마다 직전
-    내용을 새 백업으로 남긴다. 실행이 끝난 뒤에 고친 파일, 발견이 원문보다 많은 파일, 더 긴 파일은 둔다. 한 역할의
-    `OSError` 는 넘기고 나머지를 계속한다.
+    내용을 새 백업으로 남긴다. 실행이 끝난 뒤에 고친 파일, 발견이 원문보다 많은 파일, 발견이 빠지지 않은 더 긴 파일은
+    둔다. 백업을 쓰지 못하면 덮지 않는다. 한 역할의 `OSError` 는 넘기고 나머지를 계속한다.
   - PayloadTest — 제출 도구가 빠진 리포트 · 줄어든 발견 · 짧아진 본문 · 늘어난 발견을 `warnings` 로 알린다. 되돌릴 수
     있는지에 따라 안내가 갈리고 길이 90% 가 경고의 경계다. 원문을 못 찾은 역할은 `originals.unchecked` 에 드러내고
     `--restore-originals` 로 되돌린 내용을 낸다. `--out` 요약에도 `originals` 가 있고, 원문 찾기 · 되돌리기의 `OSError` 는
@@ -192,10 +192,11 @@ class RestoreTest(SessionCase):
     def test_a_file_with_more_findings_is_left_alone(self):
         """덮으면 파일에만 있는 발견을 잃는다. 파일이 더 짧아도, 다른 심각도가 모자라도 둔다."""
         critical_missing = FULL.replace("- **[WARNING]** 토큰", "- **[CRITICAL]** 토큰")
-        for name, original, text in (("shorter", FULL, SHORTER_WITH_EXTRA),
-                                     ("mixed", critical_missing, SHORTER_WITH_EXTRA)):
+        for name, original, text, at in (("shorter", FULL, SHORTER_WITH_EXTRA, 100),
+                                         ("mixed", critical_missing, SHORTER_WITH_EXTRA, 200)):
             with self.subTest(name):
-                self.run_record([("security", original)], run=f"wf_{name}")
+                self.run_record([("security", original)], run=f"wf_{name}", at=at)
+                self.assertEqual(self.find()["security"].markdown, original)  # 나중 실행이 앞 사례의 원문을 이긴다
                 path = self.report("security", text)
                 self.assertLess(len(originals.squash(text)), len(originals.squash(original)))
                 self.assertEqual(self.restore(), [])
@@ -211,6 +212,25 @@ class RestoreTest(SessionCase):
             self.assertEqual(self.restore(), ["security"])
         backups = ["security.md.condensed", "security.md.condensed.2", "security.md.condensed.3"]
         self.assertEqual([(self.sd / n).read_bytes() for n in backups], contents)
+
+    def test_a_blank_file_is_restored_without_a_backup(self):
+        """빈 파일은 잃을 내용이 없다. 실행 뒤에 생겼어도 되돌리고 백업은 만들지 않는다."""
+        self.run_record([("security", FULL)])
+        for text in ("", " \n\n"):
+            with self.subTest(repr(text)):
+                path = self.report("security", text, at=101)
+                self.assertEqual(self.restore(), ["security"])
+                self.assertEqual(path.read_text(encoding="utf-8"), FULL + "\n")
+                self.assertFalse((self.sd / "security.md.condensed").exists())
+
+    def test_a_file_that_cannot_be_backed_up_is_not_overwritten(self):
+        self.run_record([("security", FULL)])
+        path = self.report("security", CONDENSED)
+        errors = []
+        with mock.patch.object(Path, "write_bytes", side_effect=OSError("디스크가 찼다")):
+            self.assertEqual(self.restore(lambda role, exc: errors.append(role)), [])
+        self.assertEqual(errors, ["security"])
+        self.assertEqual(path.read_text(encoding="utf-8"), CONDENSED)
 
     def test_one_role_that_cannot_be_written_does_not_stop_the_others(self):
         self.run_record([("scope", FULL), ("security", FULL)])
@@ -247,12 +267,11 @@ class PayloadTest(SessionCase):
         self.assertEqual(self.original_warnings(out), [])
 
     def test_a_file_that_is_not_restored_says_why(self):
+        self.run_record([("security", FULL)])
         for name, text, at, why in (("edited", DROPPED, 101, "실행 뒤에 고친 파일"),
                                     ("more", EXTRA, 50, "발견이 원문보다 많음"),
                                     ("both", SHORTER_WITH_EXTRA, 101, "실행 뒤에 고친 파일 · 발견이 원문보다 많음")):
             with self.subTest(name):
-                if name == "edited":
-                    self.run_record([("security", FULL)])
                 self.report("security", text, at=at)
                 for args in ((), ("--restore-originals",)):
                     out = self.run_tool(*args)
@@ -260,6 +279,13 @@ class PayloadTest(SessionCase):
                     self.assertIn(f"되돌리지 않는 파일이다({why}). 원문과 직접 대조한다", warning)
                     self.assertNotIn("--restore-originals", warning)
                     self.assertEqual(out["originals"]["restored"], [])
+
+    def test_a_report_that_cannot_be_read_is_warned(self):
+        self.run_record([("security", FULL)])
+        self.report("security", CONDENSED)
+        with mock.patch.object(originals, "assess", side_effect=PermissionError("읽기 거부")):
+            (warning,) = tool.original_warnings(str(self.sd), self.find())
+        self.assertEqual(warning, "security.md: 원문과 비교하지 못했다(읽기 거부) — 원문과 직접 대조한다")
 
     def test_the_length_warning_starts_below_90_percent(self):
         """발견 수는 같고 길이만 다르다. 85% 는 경고하고 95% 는 조용하다. 되돌리기는 둘 다 한다."""
