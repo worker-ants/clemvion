@@ -66,6 +66,7 @@ vi.mock("@/lib/api/folders", () => ({
   },
 }));
 
+import { workflowsApi } from "@/lib/api/workflows";
 import WorkflowsPage from "../page";
 
 function setListResponse(body: unknown) {
@@ -163,6 +164,69 @@ describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
     fireEvent.change(search, { target: { value: "" } });
     await advance(1000);
 
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  function emptyPage(totalItems: number) {
+    return {
+      data: [],
+      pagination: {
+        page: 99,
+        limit: 10,
+        totalItems,
+        totalPages: Math.ceil(totalItems / 10),
+      },
+    };
+  }
+
+  it.each([
+    [25, "/workflows?page=3"],
+    [4, "/workflows"],
+  ])(
+    "범위를 벗어난 ?page= 는 마지막 페이지로 옮긴다 (전체 %i건)",
+    async (totalItems, href) => {
+      currentSearchParams = new URLSearchParams("page=99");
+      setListResponse(emptyPage(totalItems));
+      await renderPage();
+
+      await advance(1000);
+
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith(href);
+    },
+  );
+
+  it("결과가 0건이면 범위 밖 ?page= 여도 빈 상태를 보여 주고 주소를 그대로 둔다", async () => {
+    currentSearchParams = new URLSearchParams("page=99");
+    setListResponse(emptyPage(0));
+    await renderPage();
+
+    await advance(1000);
+
+    expect(screen.getByText("No workflows found")).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  // 캐시에 남은 옛 전체 건수(10건)로는 2페이지가 범위 밖이다. 다시 조회해 확인하기 전에는 옮기지 않는다.
+  it.each([
+    ["아직 끝나지 않았으면", () => new Promise<never>(() => {})],
+    ["실패했으면", () => Promise.reject(new Error("list failed"))],
+  ])("다시 조회가 %s 캐시의 전체 건수로 옮기지 않는다", async (_label, list) => {
+    currentSearchParams = new URLSearchParams("page=2");
+    vi.mocked(workflowsApi.list).mockImplementationOnce(list);
+    const Wrapper = createWrapper();
+    lastQueryClient!.setQueryData(
+      ["workflows", "", "all", "all", "created", "", "", 2],
+      { items: [], total: 10 },
+      { updatedAt: 0 },
+    );
+    await act(async () => {
+      render(<WorkflowsPage />, { wrapper: Wrapper });
+    });
+
+    await advance(1000);
+
+    expect(workflowsApi.list).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });
