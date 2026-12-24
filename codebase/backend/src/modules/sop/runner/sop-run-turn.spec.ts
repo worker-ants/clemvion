@@ -1647,6 +1647,53 @@ describe('runTurn — 실행 결과의 에러 반응', () => {
   });
 });
 
+describe('runTurn — 서버 설정 한도', () => {
+  it('대화 기록은 historyMessages 개만 남긴다', async () => {
+    const env = setup();
+    env.limits = { historyMessages: 3 };
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('주문 조회해 주세요'),
+    );
+    expect(first.state.history).toHaveLength(2);
+    const second = await turn(env, first.state, message('A100 이에요'));
+    expect(second.state.history).toHaveLength(3);
+    expect(second.state.history.slice(1)[0]).toMatchObject({
+      role: 'customer',
+      text: 'A100 이에요',
+    });
+  });
+
+  it.each([
+    [1, []],
+    [2, ['status']],
+  ])(
+    '개념에서 두 걸음 떨어진 절차는 relationMaxHops 가 %i 이면 %j 만 찾는다',
+    async (relationMaxHops, procedures) => {
+      const env = setup((input) => {
+        const ontology = input.ontology!;
+        ontology.classes = ontology.classes!.map((item) =>
+          item.id === 'Inquiry' ? { ...item, parent: 'Topic' } : item,
+        );
+        ontology.classes.push({ id: 'Topic' });
+        ontology.edges = [{ from: 'Topic', name: 'handled-by', to: 'status' }];
+      });
+      env.limits = { relationMaxHops };
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message('A100 주문 조회해 주세요'),
+      );
+      expect(
+        result.state.cases.flatMap((item) =>
+          item.path.map((step) => step.procedureId),
+        ),
+      ).toEqual(procedures);
+    },
+  );
+});
+
 describe('runTurn — 요청 건 여럿', () => {
   it('한 메시지의 두 요청을 만든 순서대로 처리하고, 활성 한도에 걸린 요청 건은 자리가 나면 원 메시지로 이어 간다', async () => {
     const env = setup();
@@ -4141,7 +4188,8 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
         expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
       });
 
-      it('들어갔다가 실행 직전에 거절한 절차를 말로 다시 고르면 재진입이고, 앞 확인으로는 실행하지 않는다', async () => {
+      /** 취소 절차에 들어갔다가 실행 직전 판정에서 거절된 뒤, 조건이 다시 맞는 날에 말로 같은 절차를 고른다. */
+      async function reenterAfterDecline(limits?: Partial<SopRunnerLimits>) {
         const env = setup((input) => {
           addAlternatives(input);
           editProcedure(input, 'cancel', {
@@ -4162,6 +4210,7 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
         const day = (date: string) => {
           env.ports.clock.now = () => new Date(`${date}T00:00:00.000Z`);
         };
+        env.limits = limits;
 
         // 15일째에 확인 카드를 받고, 확인을 누르는 시각은 13일째로 둬서 실행 직전 판정만 거짓이 되게 한다.
         day('2026-12-11');
@@ -4189,6 +4238,11 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
           declined.state,
           message('그래도 취소로 할래요'),
         );
+        return { env, again };
+      }
+
+      it('들어갔다가 실행 직전에 거절한 절차를 말로 다시 고르면 재진입이고, 앞 확인으로는 실행하지 않는다', async () => {
+        const { env, again } = await reenterAfterDecline();
         expect(
           eventsOf(again, 'transition').map((event) => event.data.kind),
         ).toEqual(['reentry']);
@@ -4197,6 +4251,16 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
 
         await turn(env, again.state, confirm(again));
         expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+      });
+
+      it('재진입 한도가 0 이면 첫 재진입에서 limit 으로 넘긴다', async () => {
+        const { env, again } = await reenterAfterDecline({ maxReentries: 0 });
+        expect(again.outcome).toBe('handoff');
+        expect(again.handoff).toMatchObject({
+          reason: 'limit',
+          detail: { limit: 'maxReentries', value: 0 },
+        });
+        expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
       });
 
       it('구조화된 고르기 응답은 보여 준 후보가 아니므로 받지 않는다', async () => {

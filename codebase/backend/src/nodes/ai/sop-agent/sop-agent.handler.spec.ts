@@ -13,6 +13,7 @@ import type {
 } from '../../../modules/sop/node/sop-node-runtime';
 import {
   SOP_PROVIDER_ERROR_TEXT,
+  SOP_RUNNER_DEFAULT_LIMITS,
   SOP_RUNNER_STATE_VERSION,
   SopNoApprovedVersionError,
   SopTurnAbortedError,
@@ -23,6 +24,7 @@ import {
   type SopTurnResult,
 } from '../../../modules/sop/runner';
 import { cardActionParams } from '../../../modules/sop/runner/sop-values';
+import { setEnvForEach } from '../../../shared/testing/env';
 import type { SopTraceEventInsert } from '../../../modules/sop/trace';
 import { SOP_CHECKPOINT_KEYS, readSopCheckpoint } from './sop-agent-checkpoint';
 import { SopNodeError } from './sop-agent-errors';
@@ -643,6 +645,44 @@ describe('SopAgentHandler 재개 턴', () => {
       model: 'reply-model',
     });
     expect(req.ctx.limits).toMatchObject({ maxTurns: 0 });
+  });
+
+  // 근거: CLE-SOP-TURN-RESIL 「서버 설정의 값」. runner 는 환경 변수를 읽지 않으므로 노드가 넘긴 값만 쓴다.
+  describe('턴 맥락의 서버 설정 한도', () => {
+    const SERVER_LIMITS = [
+      ['SOP_MAX_LLM_CALLS_PER_TURN', 'maxLlmCallsPerTurn'],
+      ['SOP_MAX_LLM_CALLS_PER_SESSION', 'maxLlmCallsPerSession'],
+      ['SOP_MAX_REENTRIES', 'maxReentries'],
+      ['SOP_MAX_REASKS', 'maxReasks'],
+      ['SOP_MAX_ACTIVE_CASES', 'maxActiveCases'],
+      ['SOP_CANDIDATE_CLASSIFY_LIMIT', 'candidateClassifyLimit'],
+      ['SOP_RELATION_MAX_HOPS', 'relationMaxHops'],
+      ['SOP_HISTORY_MESSAGES', 'historyMessages'],
+    ] as const;
+    setEnvForEach(
+      Object.fromEntries(SERVER_LIMITS.map(([name]) => [name, undefined])),
+    );
+
+    async function limitsOfTurn() {
+      const runtime = fakeRuntime();
+      const state = await waitingState(runtime);
+      await new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+        source: 'ai_message',
+      });
+      return runtime.runTurn.mock.calls[0][0].ctx.limits;
+    }
+
+    it('환경 변수가 없으면 runner 기본값과 같은 한도를 빠짐없이 넘긴다', async () => {
+      await expect(limitsOfTurn()).resolves.toEqual(SOP_RUNNER_DEFAULT_LIMITS);
+    });
+
+    it.each(SERVER_LIMITS)('%s 를 바꾸면 %s 로 넘긴다', async (name, limit) => {
+      process.env[name] = '7';
+      await expect(limitsOfTurn()).resolves.toEqual({
+        ...SOP_RUNNER_DEFAULT_LIMITS,
+        [limit]: 7,
+      });
+    });
   });
 
   it.each([

@@ -6,8 +6,8 @@ import { SOP_RELATION_MAX_HOPS_DEFAULT } from '../book';
 import type { SopRunnerLimits } from './sop-runner.types';
 
 /**
- * 한도 기본값. 개념 관계 깊이는 승인 검사와 같은 상수를 쓴다. 노드는 같은 설정값을 승인 검사의
- * `relationMaxHops` 와 이 한도에 함께 넘긴다.
+ * 한도 기본값. 서버 설정(환경 변수)은 여기서 읽지 않고 노드가 턴 맥락으로 넘긴다(`../sop-limits.config`). 개념 관계
+ * 깊이의 기본값은 승인 검사와 같은 상수다.
  */
 export const SOP_RUNNER_DEFAULT_LIMITS: Readonly<SopRunnerLimits> = {
   maxTransitionsPerTurn: 10,

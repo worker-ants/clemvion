@@ -20,6 +20,7 @@ import {
   type SopTurnOutcome,
   type SopTurnResult,
 } from '../../../modules/sop/runner';
+import { sopServerLimits } from '../../../modules/sop/sop-limits.config';
 import { SopTraceCollector } from '../../../modules/sop/trace';
 import type { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
 import { isDryRun } from '../../core/dry-run.util';
@@ -306,6 +307,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           identity: identity ? { ...identity } : null,
           connections: check.connections,
           limits: {
+            // 노드 설정에 두지 않는 한도 여덟 개. runner 는 환경 변수를 읽지 않으므로 여기서 읽어 넘긴다.
+            ...sopServerLimits(),
             maxTransitionsPerTurn: settings.maxTransitionsPerTurn,
             maxTurns: settings.maxTurns,
             toolTimeoutSec: settings.toolTimeoutSec,

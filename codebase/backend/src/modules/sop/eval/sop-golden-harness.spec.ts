@@ -1,3 +1,4 @@
+import { withEnv } from '../../../shared/testing/env';
 import { FakeLlm } from '../runner/__tests__/sop-fakes';
 import type { SopClassifyRequest } from '../runner/sop-runner.ports';
 import { runSopGoldenScenario } from './sop-golden-harness';
@@ -476,5 +477,27 @@ describe('SOP 골든셋 함께 묻기', () => {
     expect(result.failures).toEqual([]);
     expect(result.ok).toBe(true);
     expect(result.metrics).toMatchObject(metrics);
+  });
+
+  // 요청 건 둘을 함께 진행하고 되묻는 대본이라 한도가 서버 설정을 따라가면 결과가 갈린다.
+  it('서버 설정 한도를 바꿔 둔 곳에서 돌려도 결과가 같다', async () => {
+    const run = () =>
+      runSopGoldenScenario(scenario('demo-2-two-intents'), {
+        world,
+        llm: askTogetherLlm(),
+      });
+    const smallest = {
+      SOP_MAX_LLM_CALLS_PER_TURN: '1',
+      SOP_MAX_LLM_CALLS_PER_SESSION: '1',
+      SOP_MAX_REENTRIES: '0',
+      SOP_MAX_REASKS: '1',
+      SOP_MAX_ACTIVE_CASES: '1',
+      SOP_CANDIDATE_CLASSIFY_LIMIT: '1',
+      SOP_RELATION_MAX_HOPS: '1',
+      SOP_HISTORY_MESSAGES: '1',
+    };
+    const result = await withEnv(smallest, run);
+    expect(result.failures).toEqual([]);
+    expect(result).toEqual(await run());
   });
 });
