@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Node } from "@xyflow/react";
 import {
-  SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS,
+  BACKEND_ONLY_GRAPH_WARNING_RULE_IDS,
   attachConfigKeys,
   backendGraphWarningsForConfig,
   nodeConfigEntries,
@@ -53,25 +53,21 @@ describe("stableConfigKey", () => {
   });
 });
 
-describe("SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS", () => {
-  it("저장 응답이 싣는 SOP 네 규칙만 담는다", () => {
-    expect([...SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS].sort()).toEqual([
+describe("BACKEND_ONLY_GRAPH_WARNING_RULE_IDS", () => {
+  it("도구 예산 경고와 SOP 네 규칙을 담는다", () => {
+    expect([...BACKEND_ONLY_GRAPH_WARNING_RULE_IDS].sort()).toEqual([
+      "ai_agent:tool-payload-budget",
       "sop_agent:book-not-approved",
       "sop_agent:connection-missing",
       "sop_agent:connection-permission",
       "sop_agent:member-source-mismatch",
     ]);
-    // 도구 payload 예산 경고 · 로컬 평가와 겹치는 규칙은 담지 않는다.
+    // 로컬 평가와 겹치는 규칙은 담지 않는다.
     expect(
-      SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has("ai_agent:tool-payload-budget"),
+      BACKEND_ONLY_GRAPH_WARNING_RULE_IDS.has("graph:unescapable-cycle"),
     ).toBe(false);
     expect(
-      SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has("graph:unescapable-cycle"),
-    ).toBe(false);
-    expect(
-      SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has(
-        "parallel:nested-depth-exceeded",
-      ),
+      BACKEND_ONLY_GRAPH_WARNING_RULE_IDS.has("parallel:nested-depth-exceeded"),
     ).toBe(false);
   });
 });

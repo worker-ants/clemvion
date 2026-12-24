@@ -313,6 +313,25 @@ describe('tool-payload-save-warning — evaluateAiAgentToolPayloadWarnings', () 
     expect(res[0].params?.culprit).toContain('mcp:');
   });
 
+  // MakeShop 전체 카탈로그는 크기 예산 안이고 개수 상한만 넘는다. 문구가 크기를 넘었다고만 적으면 틀린 안내가 된다.
+  it('개수 상한만 넘으면 문구와 params 에 개수 상한을 싣는다', async () => {
+    // 기본 예산(256 KB · 128개)으로 판정한다.
+    for (const k of ENV_KEYS) delete process.env[k];
+    const res = await evaluateAiAgentToolPayloadWarnings(
+      [aiAgentNode({ mcpServers: [{ integrationId: 'fedcba0987654321' }] })],
+      depsOf(makeshopIntegration()),
+    );
+
+    expect(res).toHaveLength(1);
+    const { bytes, budget, toolCount, toolCountMax } = res[0].params ?? {};
+    expect(Number(bytes)).toBeLessThan(Number(budget));
+    expect(toolCountMax).toBe(128);
+    expect(Number(toolCount)).toBeGreaterThan(128);
+    expect(res[0].message).toContain(
+      `exceeding the budget of ${budget} bytes or 128 tools`,
+    );
+  });
+
   it('batches the integration lookup across multiple ai_agent nodes (single call)', async () => {
     process.env.AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES = '10';
     const deps = depsOf(cafe24Integration());

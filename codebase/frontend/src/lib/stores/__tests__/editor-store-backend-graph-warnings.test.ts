@@ -52,6 +52,20 @@ const permission = (nodeId: string) => ({
   params: { service: "cafe24", operations: "order_get" },
 });
 
+const budget = (nodeId: string, severity: "warning" | "error" = "warning") => ({
+  ruleId: "ai_agent:tool-payload-budget",
+  severity,
+  nodeId,
+  message: "tool definitions exceed the budget",
+  params: {
+    node: "Agent",
+    bytes: 498265,
+    budget: 262144,
+    toolCount: 485,
+    toolCountMax: 128,
+  },
+});
+
 const saveResponse = (graphWarnings: unknown) =>
   ({
     data: { data: { workflow: {}, nodes: [], edges: [], graphWarnings } },
@@ -123,6 +137,20 @@ describe("editor-store 백엔드 전용 그래프 경고", () => {
       expect(visibleFor("n2")).toHaveLength(0);
     });
 
+    it("도구 예산 경고는 저장한 뒤에도 남고, 줄여서 저장하면 사라진다", async () => {
+      graphWarningsMock.mockResolvedValue(getResponse([budget("n1")]));
+      await useEditorStore.getState().loadBackendGraphWarnings();
+      expect(visibleFor("n1")).toHaveLength(1);
+
+      saveCanvasMock.mockResolvedValueOnce(saveResponse([budget("n1")]));
+      await useEditorStore.getState().saveWorkflow();
+      expect(visibleFor("n1")).toHaveLength(1);
+
+      saveCanvasMock.mockResolvedValueOnce(saveResponse([]));
+      await useEditorStore.getState().saveWorkflow();
+      expect(visibleFor("n1")).toHaveLength(0);
+    });
+
     it("다음 저장 응답이 경고 없이 오면 목록을 비운다", async () => {
       saveCanvasMock.mockResolvedValueOnce(saveResponse([permission("n1")]));
       await useEditorStore.getState().saveWorkflow();
@@ -184,10 +212,13 @@ describe("editor-store 백엔드 전용 그래프 경고", () => {
 
     it("백엔드 경고는 저장 버튼 판정(graphWarnings.hasError)에 들어가지 않는다", async () => {
       saveCanvasMock.mockResolvedValue(
-        saveResponse([{ ...permission("n1"), severity: "error" }]),
+        saveResponse([budget("n1", "error")]),
       );
       await useEditorStore.getState().saveWorkflow();
 
+      expect(visibleFor("n1")).toEqual([
+        expect.objectContaining({ severity: "error" }),
+      ]);
       expect(useEditorStore.getState().graphWarnings).toEqual({
         results: [],
         hasError: false,
@@ -225,16 +256,11 @@ describe("editor-store 백엔드 전용 그래프 경고", () => {
   });
 
   describe("loadBackendGraphWarnings", () => {
-    it("그래프 경고 조회 결과에서 저장 응답이 싣는 규칙만 넣는다", async () => {
+    it("그래프 경고 조회 결과에서 백엔드 전용 규칙만 넣는다", async () => {
       graphWarningsMock.mockResolvedValue(
         getResponse([
           permission("n1"),
-          {
-            ruleId: "ai_agent:tool-payload-budget",
-            severity: "warning",
-            nodeId: "n2",
-            message: "budget",
-          },
+          budget("n2"),
           {
             ruleId: "graph:unescapable-cycle",
             severity: "warning",
@@ -251,8 +277,12 @@ describe("editor-store 백엔드 전용 그래프 경고", () => {
       });
       expect(
         useEditorStore.getState().backendGraphWarnings.map((w) => w.ruleId),
-      ).toEqual(["sop_agent:connection-permission"]);
+      ).toEqual([
+        "sop_agent:connection-permission",
+        "ai_agent:tool-payload-budget",
+      ]);
       expect(visibleFor("n1")).toHaveLength(1);
+      expect(visibleFor("n2")).toHaveLength(1);
     });
 
     it("판정 config 는 요청한 때의 store config 다", async () => {

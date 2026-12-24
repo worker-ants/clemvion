@@ -14,14 +14,14 @@ import type {
 
 /**
  * AI 에이전트 노드의 도구 payload 예산 경고(`ai_agent:tool-payload-budget`). 각 노드의 `presentationTools` · `mcpServers` 로
- * 도구 정의 payload 를 다시 만들어 예산 초과를 판정한다. 그래프 경고 조회에만 싣고 저장 · 복원 응답에는 싣지 않는다.
+ * 도구 정의 payload 를 다시 만들어 예산 초과를 판정한다. 그래프 경고 조회와 저장 · 복원 응답에 모두 싣는다.
  *
  * 근거: [AI 에이전트 노드 — 도구와 조건](CLE-NODE-AGENT-TOOLS) 「도구 정의 크기 예산」, [그래프 경고 규칙](CLE-WF-WARN).
  */
 @Injectable()
 export class AiAgentToolBudgetWarningEvaluator implements BackendGraphWarningEvaluator {
   readonly label = 'AI agent tool budget';
-  readonly inSaveResponse = false;
+  readonly inSaveResponse = true;
 
   constructor(
     @InjectRepository(Integration)

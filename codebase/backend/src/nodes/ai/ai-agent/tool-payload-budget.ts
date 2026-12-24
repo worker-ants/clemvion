@@ -193,13 +193,16 @@ export function buildBudgetExceededPrefix(
   budgetBytes: number,
   culpritProvider: string | undefined,
   subject = 'AI Agent tool definitions',
+  countMax?: number,
 ): string {
   const culprit = culpritProvider
     ? ` (largest contributor: "${culpritProvider}")`
     : '';
+  const countLimit = countMax === undefined ? '' : ` or ${countMax} tools`;
   return (
     `${subject} serialize to ${totalBytes} bytes across ` +
     `${toolCount} tools, exceeding the ${budgetLabel} of ${budgetBytes} bytes` +
+    countLimit +
     culprit
   );
 }
@@ -213,6 +216,8 @@ function buildExceededMessage(d: ToolDefinitionPayloadExceededDetails): string {
       'budget',
       d.budgetBytes,
       d.culpritProvider,
+      undefined,
+      toolCountMax(),
     ) +
     `. Reduce exposed tools via mcpServers[].enabledTools allowlist or disable the server.`
   );

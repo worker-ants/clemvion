@@ -69,8 +69,8 @@ describe('AiAgentToolBudgetWarningEvaluator', () => {
       context,
     );
 
-  it('저장 · 복원 응답에는 싣지 않는 평가기다', () => {
-    expect(evaluator.inSaveResponse).toBe(false);
+  it('저장 · 복원 응답에도 싣는 평가기다', () => {
+    expect(evaluator.inSaveResponse).toBe(true);
   });
 
   it('트랜잭션 안의 판정은 트랜잭션 매니저의 저장소로만 조회한다', async () => {
@@ -105,5 +105,17 @@ describe('AiAgentToolBudgetWarningEvaluator', () => {
       expect.objectContaining({ ruleId: 'ai_agent:tool-payload-budget' }),
     ]);
     expect(ownRepository.find).toHaveBeenCalledTimes(1);
+  });
+
+  it('AI 에이전트 노드가 없으면 통합을 조회하지 않는다', async () => {
+    process.env.AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES = '10';
+
+    await expect(
+      evaluator.evaluate({
+        ...context,
+        nodes: [{ ...context.nodes[0], type: 'information_extractor' } as Node],
+      }),
+    ).resolves.toEqual([]);
+    expect(ownRepository.find).not.toHaveBeenCalled();
   });
 });

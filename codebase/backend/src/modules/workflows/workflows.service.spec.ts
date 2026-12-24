@@ -2335,7 +2335,8 @@ describe('WorkflowsService', () => {
       });
     });
 
-    it('saveCanvas 는 기본(strict-save off)에서 통합 조회 자체를 skip 하고 통과', async () => {
+    // CLE-WF-WARN 「도구 예산 경고도 저장 · 복원 응답에 싣는다」
+    it('saveCanvas 는 기본(strict-save off)에서 저장하고 커밋한 뒤 판정한 경고를 응답에 싣는다', async () => {
       process.env.AI_AGENT_TOOL_PAYLOAD_HARD_BYTES = '10';
       delete process.env.AI_AGENT_TOOL_BUDGET_STRICT_SAVE;
       mockRepository.findOne.mockResolvedValue(mockWorkflow);
@@ -2343,9 +2344,6 @@ describe('WorkflowsService', () => {
       mockTransactionManager.save.mockImplementation(
         (_entity: unknown, data: unknown) => Promise.resolve(data),
       );
-      // strict-save off 면 saveCanvas 는 도달 불가 차단 분기를 위한 통합 조회를
-      // 아예 하지 않는다 (dead-path 비용 회피). mockResolvedValue 는 설정하되
-      // 호출되지 않음을 아래에서 단정.
       mockIntegrationRepository.find.mockResolvedValue([connectedMakeshop]);
       mockTransactionManager.query.mockResolvedValueOnce([orgIntegrationRow]);
 
@@ -2373,12 +2371,30 @@ describe('WorkflowsService', () => {
         edges: [],
       };
 
-      await expect(
-        service.saveCanvas('wf-uuid-1', 'ws-uuid-1', 'user-uuid-1', dto),
-      ).resolves.toBeDefined();
-      // strict-save off → 통합 조회(트랜잭션 매니저 repository) 미발생.
+      const { graphWarnings } = await service.saveCanvas(
+        'wf-uuid-1',
+        'ws-uuid-1',
+        'user-uuid-1',
+        dto,
+      );
+
+      expect(graphWarnings).toEqual([
+        expect.objectContaining({
+          ruleId: 'ai_agent:tool-payload-budget',
+          severity: 'warning',
+          nodeId: 'ai-1',
+        }),
+      ]);
+      // strict-save off 면 트랜잭션 안에서는 통합을 읽지 않는다. 커밋한 뒤 한 번만 읽는다.
       expect(mockTransactionManager.getRepository).not.toHaveBeenCalled();
-      expect(mockIntegrationRepository.find).not.toHaveBeenCalled();
+      expect(mockIntegrationRepository.find).toHaveBeenCalledTimes(1);
+      expect(
+        mockWorkflowVersionsService.createVersion.mock.invocationCallOrder.at(
+          -1,
+        ),
+      ).toBeLessThan(
+        mockIntegrationRepository.find.mock.invocationCallOrder[0],
+      );
     });
 
     // W2 parity(ai-review PR#955 항목 A): 예산 평가기의 통합 조회는 runtime
@@ -3918,6 +3934,98 @@ describe('WorkflowsService', () => {
           expect(hasWarning).toBe(true);
           expectSkipLogged();
         });
+      });
+    });
+
+    // 전에는 조회가 이 평가기의 오류로 실패했다. 이제 조회 · 저장 · 복원이 모두 그 경고만 빼고 로그를 남긴다.
+    describe('도구 예산 평가기의 실패 격리 (CLE-WF-WARN)', () => {
+      const agent = {
+        id: 'ai-1',
+        type: 'ai_agent',
+        category: NodeCategory.AI,
+        label: 'Agent',
+        positionX: 100,
+        positionY: 0,
+        config: {},
+      };
+      const otherWarning = {
+        ruleId: 'other:rule',
+        severity: 'warning' as const,
+        nodeId: 'ai-1',
+        message: 'other',
+      };
+      let warn: jest.SpyInstance;
+      let budgetEvaluate: jest.SpyInstance;
+
+      beforeEach(() => {
+        warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        const budget = evaluators.find(
+          (e) => e.label === 'AI agent tool budget',
+        );
+        budgetEvaluate = jest
+          .spyOn(budget!, 'evaluate')
+          .mockRejectedValue(new Error('catalog down'));
+        evaluators.push({
+          label: 'other',
+          inSaveResponse: true,
+          evaluate: () => Promise.resolve([otherWarning]),
+        });
+        storeNodes([trigger, agent]);
+      });
+
+      afterEach(() => {
+        warn.mockRestore();
+      });
+
+      it.each([
+        [
+          '조회',
+          async () => {
+            mockNodeRepository.find.mockResolvedValue([agent]);
+            mockEdgeRepository.find.mockResolvedValue([]);
+            return (await service.getGraphWarnings('wf-uuid-1', 'ws-uuid-1'))
+              .results;
+          },
+        ],
+        [
+          '저장',
+          async () =>
+            (
+              await service.saveCanvas(
+                'wf-uuid-1',
+                'ws-uuid-1',
+                'user-uuid-1',
+                {
+                  nodes: [trigger, agent],
+                  edges: [],
+                },
+              )
+            ).graphWarnings,
+        ],
+        [
+          '복원',
+          async () => {
+            restoreSnapshot([trigger, agent]);
+            return (
+              await service.restoreVersion(
+                'wf-uuid-1',
+                'ws-uuid-1',
+                'v-uuid-1',
+                'user-uuid-1',
+              )
+            ).graphWarnings;
+          },
+        ],
+      ])('%s: 그 경고만 빼고 성공한다', async (_path, run) => {
+        await expect(run()).resolves.toEqual([otherWarning]);
+        expect(budgetEvaluate).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls).toEqual([
+          [
+            'AI agent tool budget graph warnings skipped for workflow wf-uuid-1: catalog down',
+          ],
+        ]);
       });
     });
 

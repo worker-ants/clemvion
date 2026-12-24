@@ -18,11 +18,12 @@ export interface BackendGraphWarning extends GraphWarningResult {
 }
 
 /**
- * 저장 응답 `graphWarnings` 가 싣는 규칙. 그래프 경고 조회 결과에서는 이 규칙만 받는다.
- * 조회 결과의 나머지는 로컬 평가와 겹치는 규칙이거나, 편집기에 보이지 않는 AI 에이전트 노드의 도구 payload 예산 경고다.
+ * 백엔드만 판정하는 규칙. 저장 응답 `graphWarnings` 가 싣는 규칙과 같다. 그래프 경고 조회 결과에서는 이 규칙만 받는다.
+ * 조회 결과의 나머지는 로컬 평가와 겹친다.
  */
-export const SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS: ReadonlySet<string> =
+export const BACKEND_ONLY_GRAPH_WARNING_RULE_IDS: ReadonlySet<string> =
   new Set([
+    "ai_agent:tool-payload-budget",
     "sop_agent:book-not-approved",
     "sop_agent:connection-missing",
     "sop_agent:connection-permission",

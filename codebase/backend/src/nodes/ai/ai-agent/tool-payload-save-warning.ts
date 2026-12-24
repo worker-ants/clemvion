@@ -1,26 +1,18 @@
 /**
- * AI Agent 도구 정의 payload 예산 — **저장 시점(config-time) graph warning**.
+ * AI 에이전트 노드의 도구 정의 payload 예산 경고(`ai_agent:tool-payload-budget`).
  *
- * 런타임 fail-fast(`tool-payload-budget.ts` / `TOOL_DEFINITION_PAYLOAD_EXCEEDED`)
- * 는 실제 안전망이지만 노드 실행 시점에야 발동한다. 본 모듈은 워크플로 **저장·
- * 조회** 시점에 각 AI Agent 노드가 노출할 도구 정의 payload 를 정적 재현해
- * 예산 초과를 미리 경고한다 (backend-only graph warning, cross-node-warning-rules
- * §5 예외 — async 통합 조회 필요라 shared pure rule 로 표현 불가).
+ * 실행 시점 판정(`tool-payload-budget.ts` / `TOOL_DEFINITION_PAYLOAD_EXCEEDED`)이 실제 안전망이지만 노드를 실행할 때에야
+ * 알 수 있다. 이 모듈은 각 AI 에이전트 노드가 노출할 도구 정의를 정적으로 다시 만들어 예산 초과를 미리 알린다. 저장 · 복원
+ * 응답과 그래프 경고 조회가 결과를 싣는다. 통합을 비동기로 조회해야 해서 공유 동기 규칙으로 표현할 수 없고 백엔드만 평가한다.
  *
- * SoT: spec/4-nodes/3-ai/1-ai-agent.md §4.2 · §10(저장 시점 경고) ·
- *      spec/conventions/cross-node-warning-rules.md §5 · §8
- *      (`ai_agent:tool-payload-budget`).
+ * 다시 만드는 대상은 `presentationTools`(render_*, `RenderToolProvider` 재사용)와 `mcpServers` 의 **connected**
+ * cafe24 · makeshop 정적 카탈로그(provider 의 순수 추출 함수 재사용)다. 외부 MCP(`service_type='mcp'`), 연결되지 않은 통합,
+ * 조회 실패는 실시간 연결 없이 재현할 수 없어 건너뛴다. 근사값이라 기본 severity 는 `warning` 이다.
  *
- * 재현 대상: `presentationTools`(render_*, `RenderToolProvider` 재사용) +
- * `mcpServers` 의 **connected** cafe24/makeshop 정적 카탈로그(provider 의 pure
- * 추출 함수 재사용, runtime 과 drift 0). generic MCP(`service_type='mcp'`)·
- * 비-connected·lookup 실패는 live connect/side-effect 없이 재현 불가라 best-effort
- * skip — 그래서 기본 severity 는 `warning`(근사 오차단 회피, §12.15).
+ * 통합은 한 번에 조회한다. 그래프의 모든 ai_agent 노드에서 integrationId 를 먼저 모아 호출자가 `In()` 한 번으로 읽는다.
+ * 저장 트랜잭션 안에서 부를 때는 호출자가 그 트랜잭션의 repository 를 넘겨 커넥션을 더 잡지 않는다.
  *
- * **통합 조회는 배치(단일 쿼리)** — graph 전체 ai_agent 노드의 `mcpServers`
- * integrationId 를 먼저 모아 caller 가 `In()` 한 번으로 로드한다(노드 수 만큼의
- * N+1 회피). saveCanvas 쓰기 트랜잭션 경로는 caller 가 트랜잭션 매니저 스코프
- * repository 를 주입해 추가 커넥션을 잡지 않는다.
+ * 근거: [AI 에이전트 노드 — 도구와 조건](CLE-NODE-AGENT-TOOLS) 「도구 정의 크기 예산」, [그래프 경고 규칙](CLE-WF-WARN).
  */
 
 import type { GraphWarningRuleResult } from '../../core/graph-warning-rule';
@@ -77,8 +69,8 @@ interface McpServerRef {
 
 /**
  * graph 의 모든 AI Agent 노드에 대해 도구 정의 payload 예산 경고를 평가한다.
- * 백엔드 전용 규칙이다. `AiAgentToolBudgetWarningEvaluator` 가 부르고 그래프 경고 조회가 결과를
- * 덧붙인다. 저장은 severity `error` 일 때 막힌다.
+ * 백엔드 전용 규칙이다. `AiAgentToolBudgetWarningEvaluator` 가 부른다. 저장 트랜잭션 안에서 severity
+ * `error` 가 나오면 저장이 막힌다.
  *
  * 통합은 **한 번의 배치 쿼리**로 스냅샷 로드한 뒤 per-node 재현은 동기적으로
  * 수행하므로, 결과는 그 스냅샷에 대해 결정적이다(per-node 최대 1건). 조회 사이
@@ -213,6 +205,7 @@ function evaluateNodeToolPayload(
       budgetBytes,
       culprit,
       `AI Agent "${label}" tool definitions`,
+      hardExceeded ? countMax : undefined,
     ) +
     `. Reduce exposed tools via mcpServers[].enabledTools allowlist or disable the server.`;
 
@@ -221,6 +214,7 @@ function evaluateNodeToolPayload(
     bytes: estimate.bytes,
     budget: budgetBytes,
     toolCount: estimate.toolCount,
+    toolCountMax: countMax,
   };
   if (culprit) params.culprit = culprit;
 

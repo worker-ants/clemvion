@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import request from 'supertest';
 
@@ -9,22 +10,20 @@ import {
   contractForDto,
 } from '../src/shared/testing/response-contract';
 import { IntegrationDto } from '../src/modules/integrations/dto/responses/integration-response.dto';
+import {
+  CanvasSaveResultDto,
+  RestoreVersionResultDto,
+} from '../src/modules/workflows/dto/responses/workflow-response.dto';
 
 /**
- * e2e: AI Agent 도구 정의 payload 예산 저장 시점 경고(backend-only graph warning
- * `ai_agent:tool-payload-budget`)가 실 인프라(HTTP → WorkflowsService → PG 통합
- * 조회 → credentials 복호화 transformer → 정적 도구 카탈로그 재현 → 예산 판정)를
- * 통해 `GET /workflows/:id/graph-warnings` 응답에 표면화되는지 검증한다.
+ * e2e: AI 에이전트 노드의 도구 정의 payload 예산 경고(`ai_agent:tool-payload-budget`)가 실 인프라(HTTP → WorkflowsService
+ * → PG 통합 조회 → 자격 증명 복호화 → 정적 도구 카탈로그 재현 → 예산 판정)를 거쳐 그래프 경고 조회와 캔버스 저장 · 버전
+ * 복원 응답에 실리는지 본다. 단위 테스트는 통합 repository 를 mock 하므로 실제 DB 조회와 평가기 등록을 확인하지 못한다.
  *
- * 단위/통합 테스트(tool-payload-save-warning.spec.ts, workflows.service.spec.ts)는
- * integration repository 를 mock 하므로 실제 DB 조회·credentials 복호화·Nest DI
- * 배선(WorkflowsModule 의 평가기 등록부)을 실행하지 못한다. 본 e2e 가 그 책임을
- * 진다. SoT: spec/4-nodes/3-ai/1-ai-agent.md §4.2·§10, CLE-WF-WARN.
+ * 근거: [AI 에이전트 노드 — 도구와 조건](CLE-NODE-AGENT-TOOLS) 「도구 정의 크기 예산」, [그래프 경고 규칙](CLE-WF-WARN).
  *
- * 결정성: makeshop 정적 카탈로그(163 operation)는 기본 개수 상한(128, 별도 컨테이너
- * e2e 라 env override 불가)을 초과하므로 connected makeshop 통합을 참조하는 ai_agent
- * 노드는 기본 예산으로도 warning 을 확정 발화한다 (strict-save off 기본 → severity
- * warning, 저장 차단 없음).
+ * MakeShop 정적 카탈로그는 기본 개수 상한(128)을 넘으므로 연결된 MakeShop 통합을 쓰는 노드에는 기본 예산으로도 늘 경고가
+ * 뜬다. strict 저장은 기본이 꺼짐이라 심각도는 `warning` 이고 저장을 막지 않는다.
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
@@ -160,6 +159,89 @@ describe('AI Agent tool-payload budget — config-time graph warning (e2e)', () 
     expect(hasWarning).toBe(true);
     expect(hasError).toBe(false);
   });
+
+  // CLE-WF-WARN 「도구 예산 경고도 저장 · 복원 응답에 싣는다」
+  it('캔버스 저장과 버전 복원 응답의 graphWarnings 에 실리고 도구를 줄여 저장하면 빠진다', async () => {
+    const intId = await createConnectedMakeshop(uniqueName('toolbudget-save'));
+    const workflowId = await insertWorkflow(uniqueName('wf-toolbudget-save'));
+    const triggerId = randomUUID();
+    const agentId = randomUUID();
+    const post = (path: string, body?: object) =>
+      request(BASE_URL)
+        .post(`/api/workflows/${workflowId}${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Workspace-Id', workspaceId)
+        .send(body);
+    const save = async (config: Record<string, unknown>) => {
+      const res = await post('/save', {
+        nodes: [
+          {
+            id: triggerId,
+            type: 'manual_trigger',
+            category: 'trigger',
+            label: 'Start',
+            positionX: 0,
+            positionY: 0,
+            config: {},
+          },
+          {
+            id: agentId,
+            type: 'ai_agent',
+            category: 'ai',
+            label: 'Agent',
+            positionX: 300,
+            positionY: 0,
+            config,
+          },
+        ],
+        edges: [
+          {
+            sourceNodeId: triggerId,
+            sourcePort: 'out',
+            targetNodeId: agentId,
+            targetPort: 'in',
+          },
+        ],
+      });
+      expect(res.status).toBe(200);
+      assertMatchesContract(
+        res.body.data,
+        await contractForDto(CanvasSaveResultDto),
+      );
+      return (res.body.data as { graphWarnings: GraphWarning[] }).graphWarnings;
+    };
+    const budgetWarning = {
+      ruleId: RULE_ID,
+      severity: 'warning',
+      nodeId: agentId,
+      message: expect.stringContaining('or 128 tools'),
+      params: expect.objectContaining({ node: 'Agent', toolCountMax: 128 }),
+    };
+
+    expect(await save({ mcpServers: [{ integrationId: intId }] })).toEqual([
+      budgetWarning,
+    ]);
+
+    const versions = await request(BASE_URL)
+      .get(`/api/workflows/${workflowId}/versions`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Workspace-Id', workspaceId);
+    expect(versions.status).toBe(200);
+    const withBudgetWarning = (
+      versions.body.data as Array<{ id: string; version: number }>
+    ).reduce((a, b) => (a.version > b.version ? a : b));
+
+    expect(await save({})).toEqual([]);
+
+    const restored = await post(`/versions/${withBudgetWarning.id}/restore`);
+    expect(restored.status).toBe(200);
+    assertMatchesContract(
+      restored.body.data,
+      await contractForDto(RestoreVersionResultDto),
+    );
+    expect(restored.body.data.clearedIntegrationRefs).toEqual([]);
+    expect(restored.body.data.graphWarnings).toEqual([budgetWarning]);
+  }, 30_000);
 
   it('does not warn for an ai_agent node without mcpServers (control)', async () => {
     const workflowId = await insertWorkflow(uniqueName('wf-nowarn'));
