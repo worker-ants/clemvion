@@ -52,6 +52,11 @@ interface AssistantPresentationsBlockProps {
   onSubmitForm?: (data: Record<string, unknown>) => void;
   /** 활성 폼을 새로 그릴 때와 그때 채울 값. store 의 `promptRender` 다. */
   promptRender?: PromptRender;
+  /**
+   * 뷰어 화면이면 폼과 메시지를 보내는 버튼을 끈다(REQ-WSPACE-075). 콜백을 빼서 끄지 않는다. `onSubmitForm` 이
+   * 없으면 활성 폼이 아예 그려지지 않아 무엇을 묻는지도 볼 수 없다.
+   */
+  isReadOnly?: boolean;
 }
 
 /**
@@ -206,6 +211,7 @@ function PresentationItem({
   pendingFormToolCallId,
   onSubmitForm,
   promptRender,
+  isReadOnly,
 }: {
   p: PresentationPayload;
   onPortButtonClick?: (buttonId: string) => void;
@@ -213,6 +219,7 @@ function PresentationItem({
   pendingFormToolCallId?: string | null;
   onSubmitForm?: (data: Record<string, unknown>) => void;
   promptRender?: PromptRender;
+  isReadOnly?: boolean;
 }) {
   const data = p.payload as Record<string, unknown>;
   switch (p.type) {
@@ -227,6 +234,7 @@ function PresentationItem({
           config={data}
           onPortButtonClick={onPortButtonClick}
           onLinkButtonClick={onLinkButtonClick}
+          isReadOnly={isReadOnly}
         />
       );
     case "template":
@@ -253,6 +261,7 @@ function PresentationItem({
             formConfig={data}
             onSubmit={onSubmitForm!}
             initialValues={promptRender?.restoredInputs?.formValues}
+            isReadOnly={isReadOnly}
           />
         );
       }
@@ -270,6 +279,7 @@ export function AssistantPresentationsBlock({
   pendingFormToolCallId,
   onSubmitForm,
   promptRender,
+  isReadOnly,
 }: AssistantPresentationsBlockProps) {
   if (!presentations || presentations.length === 0) return null;
 
@@ -343,6 +353,7 @@ export function AssistantPresentationsBlock({
             pendingFormToolCallId={pendingFormToolCallId}
             onSubmitForm={onSubmitForm}
             promptRender={promptRender}
+            isReadOnly={isReadOnly}
           />
         </div>
       ))}

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "ac4cd0e17f4e8ce04988a0fe7c865e6398a718cd88ea64e5734bd0fcc58eb871"
+content_hash: "ce2d05512018ddbd51cff6f643e7dfcc06f551ab415dcfe2e4dee5e8d35e1632"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "fb8230868eed1001b84dd689e27d61d090cb8990c96952675beed20edb8e623c"
-etag: "sha256-062d63b33ce3e9ca1d04c4578ac989d962ff2284d3dae8bfce1b04c276b0dae8"
+mirror_sha256: "0d2ec18a2c4478a016369488085148d2e4e68688dc01b4e7982c16431626f5b6"
+etag: "sha256-dc538c113616b49869b717540d2a6f32859f5e217b2c6652f98d6c1746382f2f"
 ---
 ## 개요
 
@@ -140,6 +140,8 @@ AI 에이전트 노드가 멀티턴으로 입력을 기다리면 다음처럼 �
 
 버튼이 설정된 Presentation 노드(Carousel·Table·Chart·Template)도 입력 대기로 멈춘다. 이때도 드로어가 펼쳐지고 그 노드가 선택되며 미리보기 탭에 렌더된 콘텐츠와 버튼 바가 표시된다. port 버튼을 누르면 그 포트로 실행이 재개된다. 버튼별 동작은 [라이프사이클](CLE-EXEC-RUN-DRAWER.md#라이프사이클) 의 버튼 행을 따른다.
 
+뷰어에게는 입력 대기 내용만 보인다. 폼 · 버튼 · 선택지 · 확인 카드 · 메시지 입력 · 종료 · [다시 시도] 는 비활성이고 결과 상세 위쪽에 편집자 이상만 응답할 수 있다는 안내가 나온다. 외부 주소를 여는 link 버튼은 실행을 이어 가지 않으므로 뷰어도 누를 수 있다. 서버도 거부한다([권한 매트릭스](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#권한-매트릭스)).
+
 실시간 연결이 막혀 REST 폴링 대체 경로로 받는 동안에도 입력 대기 UI 는 같다. AI 대화 타임라인은 폴링 응답의 저장된 대화로 갱신한다([노드 결과 수집](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 의 「입력 대기」). 소켓 연결이 끊겨 있으면 폼 제출만 REST 로 보내고, 버튼·멀티턴 메시지·대화 종료·[다시 시도] 는 보내지 않고 안내한다([실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」).
 
 ## 실행 중지
@@ -173,7 +175,7 @@ Presentation 노드 결과는 실행 결과 드로어와 설정 패널 Info 탭 
 | --- | --- | --- |
 | POST | `/api/workflows/:id/execute` | 워크플로우 실행. 선택 노드부터 실행은 본문 `input.fromNodeId` 로 시작 노드를 정한다. 단일 노드 실행은 아래 전용 경로를 쓴다. 서버가 종료 중이면 503 `SERVER_SHUTTING_DOWN` 이고 `Retry-After` 헤더(초)를 싣는다([안전 종료](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)) |
 | POST | `/api/workflows/:id/nodes/:nodeId/execute` | 단일 노드 실행. 대상 노드만 실행하고 하류로 진행하지 않는다. 본문 `{ previousExecutionId?, input? }`. `previousExecutionId` 는 상류 출력을 가져올 실행, `input` 은 수동 입력이다. 대상 노드가 워크플로우에 없거나 `previousExecutionId` 가 다른 워크플로우의 실행이면 400. 서버가 종료 중이면 503 `SERVER_SHUTTING_DOWN` 이고 `Retry-After` 헤더(초)를 싣는다([안전 종료](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)). 결과는 `GET /api/executions/:id`. 편집자 이상 |
-| POST | `/api/executions/:id/continue` | 입력 대기(`waiting_for_input`) 실행을 제출한 값으로 이어 간다. 본문 `{ formData? }`. WebSocket `execution.submit_form` 과 같은 제출 세 가지를 받는다. 그래프 Form 노드의 폼, SOP 에이전트의 확인 카드 응답, AI 에이전트의 `render_form` 폼이다. 버튼 클릭과 대화 메시지는 이 경로로 보낼 수 없다. 실행이 입력 대기가 아니거나 대기 표면이 폼 제출을 받지 않으면 422 `INVALID_STATE` 다. 받지 않는 표면은 버튼 대기와 표면을 판정할 수 없는 대기다(보내는 쪽 사전 검증, [큐 워커 — 재개 큐와 사전 검증](CLE-EXEC-WORKER-RESUME.md#발행-전-사전-검증) 의 대기 표면 검사). 폼 필드 검증에 실패하거나 확인 카드 응답의 형식이 틀리면 400 `VALIDATION_ERROR` 이고 입력 대기는 그대로라 다시 보낼 수 있다. 성공 응답은 접수만 뜻한다. 에디터가 이 경로를 쓰는 경우와 실패 문구는 [실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 가 정한다 |
+| POST | `/api/executions/:id/continue` | 입력 대기(`waiting_for_input`) 실행을 제출한 값으로 이어 간다. 본문 `{ formData? }`. WebSocket `execution.submit_form` 과 같은 제출 세 가지를 받는다. 그래프 Form 노드의 폼, SOP 에이전트의 확인 카드 응답, AI 에이전트의 `render_form` 폼이다. 버튼 클릭과 대화 메시지는 이 경로로 보낼 수 없다. 실행이 입력 대기가 아니거나 대기 표면이 폼 제출을 받지 않으면 422 `INVALID_STATE` 다. 받지 않는 표면은 버튼 대기와 표면을 판정할 수 없는 대기다(보내는 쪽 사전 검증, [큐 워커 — 재개 큐와 사전 검증](CLE-EXEC-WORKER-RESUME.md#발행-전-사전-검증) 의 대기 표면 검사). 폼 필드 검증에 실패하거나 확인 카드 응답의 형식이 틀리면 400 `VALIDATION_ERROR` 이고 입력 대기는 그대로라 다시 보낼 수 있다. 성공 응답은 접수만 뜻한다. 에디터가 이 경로를 쓰는 경우와 실패 문구는 [실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 가 정한다. 재개 메시지를 큐에 넣지 못하면 503 `EXECUTION_ENQUEUE_FAILED` 이고 입력 대기는 그대로라 다시 제출한다([발행 결과와 ack 에러 표면](CLE-EXEC-WORKER-ACK.md#발행-결과와-ack-에러-표면)). 편집자 이상 |
 | POST | `/api/executions/:id/stop` | 실행 중지. 편집자 이상 |
 | GET | `/api/workflows/:workflowId/test-datasets` | 데이터셋 목록(내 것과 워크스페이스 공유본, 최근 갱신순). 항목에 `isOwner` 포함. 편집자 이상 |
 | POST | `/api/workflows/:workflowId/test-datasets` | 데이터셋 저장. 본문 `{ name, input, visibility? }`(`input` 은 테스트 입력 JSON, `visibility` 기본 `private`). 같은 이름이면 409 `DUPLICATE_NAME`. 편집자 이상 |

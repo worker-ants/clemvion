@@ -264,6 +264,7 @@ export const editor = {
     turnsEndReason: "{{turns}}턴 — {{reason}}",
     composerWaitingPlaceholder: "AI 응답을 기다리는 중...",
     composerPlaceholder: "메시지를 입력하세요...",
+    composerReadOnlyPlaceholder: "편집자 이상만 메시지를 보낼 수 있어요",
     endConversation: "대화 종료",
     // Source-별 카드 라벨 (spec/conventions/conversation-thread.md §9.1)
     cardButtonClicked: "버튼 클릭",
@@ -299,6 +300,9 @@ export const editor = {
     functions: "함수",
   },
   runResults: {
+    // 뷰어가 입력 대기 · 재시도할 수 있는 대화를 열었을 때(REQ-WSPACE-075)
+    readOnlyInputNotice:
+      "편집자 이상만 응답하거나 다시 시도할 수 있어요. 지금 역할로는 내용만 볼 수 있어요.",
     tabPreview: "미리보기",
     tabInput: "입력",
     tabOutput: "출력",

@@ -350,6 +350,7 @@ export function DynamicFormUI({
   formConfig,
   onSubmit,
   initialValues,
+  isReadOnly = false,
 }: {
   formConfig: Record<string, unknown>;
   onSubmit: (data: Record<string, unknown>) => void;
@@ -359,6 +360,8 @@ export function DynamicFormUI({
    * `key` 를 바꿔 새로 그려야 한다.
    */
   initialValues?: Record<string, unknown>;
+  /** 뷰어 화면이면 내용만 보이고 모든 필드와 제출 버튼을 끈다(REQ-WSPACE-075). */
+  isReadOnly?: boolean;
 }) {
   const t = useT();
   const fields = (formConfig.fields ?? []) as FormField[];
@@ -399,61 +402,64 @@ export function DynamicFormUI({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) return;
     onSubmit(values);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      {title && <p className="text-sm font-medium">{title}</p>}
-      {description && (
-        <p className="text-xs text-[hsl(var(--muted-foreground))]">
-          {description}
-        </p>
-      )}
-      {fields.map((field, idx) => {
-        const id = fieldInputId(field, idx);
-        // Compound key — LLM-emitted form payloads (ai_form_render) may
-        // produce duplicate / undefined `field.name`. Index fallback keeps
-        // React keys unique without changing the semantic field name.
-        return (
-          <div key={`${field.name ?? ""}-${idx}`} className="space-y-1">
-            {/* checkbox 는 input 옆에 label 이 inline 으로 들어가므로 외부
-                Label 은 건너뛴다 (이중 label 회피). */}
-            {field.type !== "checkbox" && (
-              <Label htmlFor={id} className="text-xs">
-                {field.label}
-                {field.required && (
-                  <span className="text-red-500 ml-0.5">*</span>
-                )}
-              </Label>
-            )}
-            {field.type === "file"
-              ? renderFileField(
-                  field,
-                  idx,
-                  (v) => handleChange(field.name, v),
-                  (msg) => handleError(field.name, msg),
-                  t,
-                )
-              : renderField(field, idx, values[field.name], (v) =>
-                  handleChange(field.name, v),
-                )}
-            {/* 기본값이 마스킹돼 프리필을 건너뛴 필드 — 왜 비어 있는지 알려준다.
-                이 안내가 없으면 사용자는 "기본값이 사라졌다" 로 읽는다. */}
-            {isMaskedMarker(field.defaultValue) && (
-              <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                {t("editor.runResults.formMaskedDefaultHint")}
-              </p>
-            )}
-            {errors[field.name] && (
-              <p className="text-xs text-red-500">{errors[field.name]}</p>
-            )}
-          </div>
-        );
-      })}
-      <Button type="submit" size="sm" className="mt-2">
-        {submitLabel}
-      </Button>
+    <form onSubmit={handleSubmit}>
+      <fieldset disabled={isReadOnly} className="min-w-0 space-y-3">
+        {title && <p className="text-sm font-medium">{title}</p>}
+        {description && (
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">
+            {description}
+          </p>
+        )}
+        {fields.map((field, idx) => {
+          const id = fieldInputId(field, idx);
+          // Compound key — LLM-emitted form payloads (ai_form_render) may
+          // produce duplicate / undefined `field.name`. Index fallback keeps
+          // React keys unique without changing the semantic field name.
+          return (
+            <div key={`${field.name ?? ""}-${idx}`} className="space-y-1">
+              {/* checkbox 는 input 옆에 label 이 inline 으로 들어가므로 외부
+                  Label 은 건너뛴다 (이중 label 회피). */}
+              {field.type !== "checkbox" && (
+                <Label htmlFor={id} className="text-xs">
+                  {field.label}
+                  {field.required && (
+                    <span className="text-red-500 ml-0.5">*</span>
+                  )}
+                </Label>
+              )}
+              {field.type === "file"
+                ? renderFileField(
+                    field,
+                    idx,
+                    (v) => handleChange(field.name, v),
+                    (msg) => handleError(field.name, msg),
+                    t,
+                  )
+                : renderField(field, idx, values[field.name], (v) =>
+                    handleChange(field.name, v),
+                  )}
+              {/* 기본값이 마스킹돼 프리필을 건너뛴 필드 — 왜 비어 있는지 알려준다.
+                  이 안내가 없으면 사용자는 "기본값이 사라졌다" 로 읽는다. */}
+              {isMaskedMarker(field.defaultValue) && (
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                  {t("editor.runResults.formMaskedDefaultHint")}
+                </p>
+              )}
+              {errors[field.name] && (
+                <p className="text-xs text-red-500">{errors[field.name]}</p>
+              )}
+            </div>
+          );
+        })}
+        <Button type="submit" size="sm" className="mt-2">
+          {submitLabel}
+        </Button>
+      </fieldset>
     </form>
   );
 }

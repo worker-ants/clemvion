@@ -17,7 +17,8 @@ interface ButtonBarProps {
   onPortButtonClick: (buttonId: string) => void;
   onLinkButtonClick: (url: string) => void;
   onContinueClick: () => void;
-  disabled?: boolean;
+  /** 뷰어 화면이면 실행을 이어 가는 버튼만 끈다. 링크 버튼은 외부 주소만 열어서 남긴다(REQ-WSPACE-075). */
+  isReadOnly?: boolean;
 }
 
 const STYLE_CLASSES: Record<string, string> = {
@@ -44,7 +45,7 @@ export function ButtonBar({
   onPortButtonClick,
   onLinkButtonClick,
   onContinueClick,
-  disabled = false,
+  isReadOnly = false,
 }: ButtonBarProps) {
   const [clicked, setClicked] = useState<{
     buttonId: string;
@@ -59,7 +60,7 @@ export function ButtonBar({
 
   const handleClick = useCallback(
     (btn: ButtonDef) => {
-      if (disabled || clicked) return;
+      if (clicked) return;
 
       if (btn.type === "link") {
         if (btn.url && isSafeUrl(btn.url)) {
@@ -68,6 +69,7 @@ export function ButtonBar({
         return;
       }
 
+      if (isReadOnly) return;
       setClicked({
         buttonId: btn.id,
         label: btn.label,
@@ -75,18 +77,18 @@ export function ButtonBar({
       });
       onPortButtonClick(btn.id);
     },
-    [disabled, clicked, onPortButtonClick, onLinkButtonClick],
+    [isReadOnly, clicked, onPortButtonClick, onLinkButtonClick],
   );
 
   const handleContinue = useCallback(() => {
-    if (disabled || clicked) return;
+    if (isReadOnly || clicked) return;
     setClicked({
       buttonId: "__continue__",
       label: "Continue",
       at: new Date().toISOString(),
     });
     onContinueClick();
-  }, [disabled, clicked, onContinueClick]);
+  }, [isReadOnly, clicked, onContinueClick]);
 
   if (clicked) {
     return (
@@ -113,11 +115,14 @@ export function ButtonBar({
             key={`${btn.id ?? ""}-${bi}`}
             variant="ghost"
             size="sm"
-            disabled={disabled || (btn.type === "link" && (!btn.url || !isSafeUrl(btn.url)))}
+            disabled={
+              btn.type === "link"
+                ? !btn.url || !isSafeUrl(btn.url)
+                : isReadOnly
+            }
             className={cn(
               "h-7 text-xs gap-1.5",
               STYLE_CLASSES[btn.style ?? "secondary"],
-              disabled && "opacity-50 cursor-not-allowed",
             )}
             onClick={() => handleClick(btn)}
           >
@@ -131,7 +136,7 @@ export function ButtonBar({
             variant="outline"
             size="sm"
             className="h-7 text-xs gap-1"
-            disabled={disabled}
+            disabled={isReadOnly}
             onClick={handleContinue}
           >
             Continue <ArrowRight size={10} />

@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS-MEMBER"
 title: "워크스페이스와 멤버 — 멤버 관리와 역할"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-WS"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-WS"]
 area: "CLE-ACCT"
-content_hash: "bdb86414858c1b6c28420f1edd2e8fdf26511ddeb9b2437f6467159a95080502"
-read_as: "approved_fallback"
-task: "CLE-T-MCYD46"
+content_hash: "e4fd6c59f9f2364b0f5101edc014e4671fb1008efc3119388726acd8edfb5a8c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "20ca502350363a75d740e7507796ef1499d5c4eb6e7bbe80702b165cf3f1d2e1"
-etag: "sha256-d659165b0ae241c8a7437782ec28b53af2227415cda29c3ec9e30745f2407aa7"
+mirror_sha256: "e45a6269bba521347650b1d0f366b9d473709a41ed716745561a1b73d1b24e95"
+etag: "sha256-1ec0722ecc062971b4fd7bb626c660148c9c241f109e09a80145cdb34dda0098"
 ---
 ## 개요
 
@@ -112,7 +112,7 @@ etag: "sha256-d659165b0ae241c8a7437782ec28b53af2227415cda29c3ec9e30745f2407aa7"
 | --- | --- |
 | 소유자(Owner, `owner`) | 워크스페이스 소유자. 모든 권한과 워크스페이스 삭제, 소유자 이양, 관리자 역할 부여·회수 |
 | 관리자(Admin, `admin`) | 멤버 관리, 설정 변경, 모든 리소스 CRUD. 관리자 역할을 주거나 빼는 일은 하지 않는다 |
-| 편집자(Editor, `editor`) | 워크플로우·트리거·스케줄 CRUD 와 실행 |
+| 편집자(Editor, `editor`) | 워크플로우·트리거·스케줄 CRUD 와 실행, 입력 대기 응답 |
 | 뷰어(Viewer, `viewer`) | 읽기 전용. 사용처가 없는 자기 개인 통합만은 지울 수 있다(아래 ‡) |
 
 역할은 계층이다(`ROLE_HIERARCHY`, 뷰어 1 < 편집자 2 < 관리자 < 소유자). 위 역할은 아래 역할의 권한을 모두 갖는다. 화면은 `useHasRole("admin")` 처럼 최소 역할로 판정한다.
@@ -131,6 +131,7 @@ etag: "sha256-d659165b0ae241c8a7437782ec28b53af2227415cda29c3ec9e30745f2407aa7"
 | 워크플로우 실행 | ✅ | ✅ | ✅ | — |
 | 실행 내역 · 체인 조회 | R | R | R | R |
 | 재실행 § | ✅ | ✅ | ✅ | — |
+| 입력 대기 응답 · 마지막 턴 재시도 ¶ | ✅ | ✅ | ✅ | — |
 | 폴더 | CRUD | CRUD | CRUD | R |
 | 트리거 | CRUD | CRUD | CRUD | R |
 | 스케줄 | CRUD | CRUD | CRUD | R |
@@ -153,6 +154,7 @@ etag: "sha256-d659165b0ae241c8a7437782ec28b53af2227415cda29c3ec9e30745f2407aa7"
 - 워크스페이스 설정·멤버 관리의 편집자·뷰어 R 은 조회 권한이다. 변경 권한 관점의 요약에서는 편집자·뷰어가 둘 다 변경할 수 없다고 적는다.
 - 뷰어는 워크플로우를 실행할 수 없다. `POST /api/workflows/:id/execute` 가 `@Roles('editor')` 이고 역할 계층상 뷰어(1)가 편집자(2)보다 낮다.
 - § 재실행(`POST /api/executions/:id/re-run`)은 `@Roles('editor')` 다. 편집자는 자기가 시작한 실행과 시작자가 없는 자동 실행만 재실행하고 남이 시작한 실행은 소유자 · 관리자만 재실행한다. 실행 내역(`GET /api/executions/workflow/:workflowId` · `GET /api/executions/:id`)과 체인 조회(`GET /api/executions/:id/chain`)에는 역할 게이트가 없어 뷰어를 포함한 멤버 모두가 읽는다. 기준은 [재실행 정책](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#rr-pl-06-권한-f) 과 [체인 조회 권한](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#체인-조회-권한) 이다.
+- ¶ 입력 대기 응답은 대기 중인 실행에 폼 · 확인 카드 · 버튼 · 메시지를 보내거나 대화를 끝내는 동작이다. REST `POST /api/executions/:id/continue` 는 `@Roles('editor')` 이고 WebSocket 재개 명령 넷과 `execution.retry_last_turn` 은 명령마다 지금 역할을 다시 읽는다([실행 제어 명령과 ack](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md#23-재개-명령의-에러)). 마지막 턴 재시도에는 재실행의 시작자 조건(§)을 적용하지 않는다. 뷰어 화면에서는 이 입력들을 끄고 이유를 보인다. EIA 토큰 · 채팅 채널 · 웹채팅으로 들어오는 응답은 워크스페이스 역할을 보지 않으므로 이 표의 대상이 아니다. 멤버가 [웹채팅 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md) 의 라이브 미리보기에서 대화하는 것도 위젯이 EIA 토큰으로 보내는 응답이라 여기에 든다.
 - 인증 설정의 R(편집자·뷰어)은 마스킹된 응답 조회(`***<last4>`)를 포함한다. 평문 보기(`POST /api/auth-configs/:id/reveal`)는 별도 동작으로 관리자 이상만 할 수 있고 로그인 비밀번호 재확인과 감사 기록이 필요하다. 인증 설정 API 는 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 이 정한다.
 - 폴더·스케줄 지금 실행·에이전트 메모리 행은 각 API 의 권한을 옮긴 것이다([워크플로우 목록과 폴더 §폴더 API](../CLE-WF/CLE-WF-LIST.md#폴더-api), [스케줄 §API](../CLE-TRIG/CLE-TRIG-SCHEDULE.md#api), [에이전트 메모리 §관리 API](../CLE-AI/CLE-AI-MEMORY.md#관리-api)). 에이전트 메모리는 추출이 만들므로 API 에는 조회와 삭제만 있다. 지금 실행 버튼의 화면 노출은 [스케줄의 미결 사항](../CLE-TRIG/CLE-TRIG-SCHEDULE.md#미결-사항) 이다.
 - 이 표에 없는 리소스의 권한은 그 리소스 문서가 정한다.
@@ -219,6 +221,17 @@ etag: "sha256-d659165b0ae241c8a7437782ec28b53af2227415cda29c3ec9e30745f2407aa7"
 ### 인증 설정 평문 보기를 관리자 이상으로 좁힌다
 
 인증 설정의 R(편집자·뷰어)은 마스킹된 응답 조회를 포함한다. 자격 증명의 존재와 식별에는 마스킹으로 충분하고 평문이 새는 위험이 없다. 평문을 보는 동작은 별도로 떼어 관리자 이상으로 제한한다. 평문 보기는 현재 로그인 비밀번호 재확인과 감사 기록이 필요한 민감 동작이기 때문이다.
+
+### 입력 대기 응답은 편집자 이상만 한다
+
+결정일: 2026-12-24
+
+실행 시작 · 중지 · 재실행은 편집자 이상인데 재개에는 역할 검사가 없었다. 그래서 뷰어가 대기 중인 폼과 SOP 확인 카드에 응답해 쇼핑몰 작업까지 실행할 수 있었다. 2026-12-24 에 사용자가 막기로 정했다(NERV Task `CLE-T-65D8GX`).
+
+- 대화 종료와 마지막 턴 재시도도 막는다. 종료는 대기 중인 실행을 다시 진행시키고 재시도는 실패한 턴을 다시 실행한다. 「워크플로우 실행」 · 「재실행」 행이 모두 뷰어에게 닫혀 있다.
+- 화면에서는 입력을 숨기지 않고 비활성으로 둔다. 무엇을 묻고 있는지는 뷰어도 읽어야 한다.
+- 마지막 턴 재시도에는 재실행의 시작자 조건을 두지 않는다. 새 실행을 만들지 않고 같은 실행의 실패한 턴만 다시 돈다. 같은 실행의 다른 응답에도 시작자 조건이 없다.
+- 기각: 뷰어에게 응답을 열어 두고 표에 적는다. 응답은 노드를 실행시키므로 «읽기 전용» 과 맞지 않는다.
 
 ### 개인 통합의 쓰기는 편집자 이상이고 뷰어는 조회·삭제만 한다
 

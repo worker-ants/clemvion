@@ -2,6 +2,7 @@ import {
   BadRequestException,
   UnprocessableEntityException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ExecutionsController } from './executions.controller';
 import { ROLES_KEY } from '../../common/guards/roles.guard';
@@ -31,7 +32,9 @@ describe('ExecutionsController', () => {
     };
 
     mockExecutionEngineService = {
-      continueExecution: jest.fn(),
+      continueExecution: jest
+        .fn()
+        .mockResolvedValue({ queued: true, jobId: 'job-1' }),
       runStuckRecoveryScan: jest.fn().mockResolvedValue(undefined),
       runExecutionFromQueue: jest.fn().mockResolvedValue(undefined),
     };
@@ -120,6 +123,33 @@ describe('ExecutionsController', () => {
         undefined,
       );
       expect(result).toEqual({ success: true });
+    });
+
+    it('편집자 이상만 부를 수 있다(CLE-ACCT-WS-MEMBER 「권한 매트릭스」)', () => {
+      expect(
+        Reflect.getMetadata(
+          ROLES_KEY,
+          ExecutionsController.prototype.continueExecution,
+        ),
+      ).toEqual(['editor']);
+    });
+
+    it('재개 메시지를 큐에 넣지 못하면 503 EXECUTION_ENQUEUE_FAILED 를 답한다(CLE-EXEC-WORKER-ACK)', async () => {
+      mockExecutionEngineService.continueExecution.mockResolvedValueOnce({
+        queued: false,
+        jobId: null,
+      });
+
+      const err: unknown = await controller
+        .continueExecution('exec-1', 'workspace-1', { formData: { a: 1 } })
+        .catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(ServiceUnavailableException);
+      expect((err as ServiceUnavailableException).getResponse()).toEqual({
+        code: 'EXECUTION_ENQUEUE_FAILED',
+        message:
+          'Continuation could not be queued (continuation bus unavailable). Please retry.',
+      });
     });
 
     it('W-2 — FormValidationError → 400 BadRequestException + VALIDATION_ERROR + details[] (spec form §4·§6.2)', async () => {

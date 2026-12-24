@@ -8,6 +8,9 @@
  * ([`nodes/core/error-codes.ts`](../../nodes/core/error-codes.ts)) 및 retry 도메인
  * 코드(`RETRY_STATE_NOT_FOUND` 등, 같은 `ErrorCode` enum)와는 계층이 다르다. 분산돼
  * 있던 코드 문자열을 한 곳에 모아 ack/error 응답 전반의 단일 진실로 둔다.
+ *
+ * 재개 명령의 역할 거부 코드(`EDITOR_REQUIRED` · `NOT_A_MEMBER`)는 여기에 없다. HTTP 가드와 같은 코드라
+ * `common/constants/workspace-roles.ts` 의 `workspaceRoleRejection` 이 준다.
  */
 export const WsErrorCode = {
   /** 인증 안 됨 — socket 에 userId 없음. */

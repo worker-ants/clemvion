@@ -279,6 +279,38 @@ test.describe("실행 상세 — SOP 에이전트 확인 카드", () => {
       .toMatchObject({ executionId: EXECUTION_ID, message: "적립금으로 환불" });
   });
 
+  // REQ-WSPACE-075. 서버의 거부는 codebase/backend/test/viewer-resume-guard.e2e-spec.ts 가 본다.
+  test("뷰어에게는 카드 내용과 이유가 보이고 카드 버튼 · 메시지 입력 · 대화 종료가 꺼진다", async ({
+    page,
+  }) => {
+    await mockAuth(page, { role: "viewer" });
+    await mockPage(page);
+    const realtime = await mockRealtime(page);
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}/executions/${EXECUTION_ID}`);
+    const card = page.getByTestId("sop-confirmation-card");
+    await expect(card).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
+    await realtime.subscribed;
+
+    await expect(card).toContainText("주문 O-1234 를 취소합니다.");
+    await expect(
+      visibleText(page, "편집자 이상만 응답하거나 다시 시도할 수 있어요."),
+    ).toBeVisible();
+    for (const name of ["확정", "취소", "수정"]) {
+      await expect(card.getByRole("button", { name, exact: true })).toBeDisabled();
+    }
+    await expect(
+      page.getByPlaceholder("편집자 이상만 메시지를 보낼 수 있어요"),
+    ).toBeDisabled();
+    await expect(page.getByTitle("대화 종료")).toBeDisabled();
+
+    // 꺼진 버튼을 눌러도 명령이 나가지 않는다.
+    await card.getByRole("button", { name: "확정", exact: true }).click({ force: true });
+    expect(
+      realtime.commands.filter((c) => c.event.startsWith("execution.")),
+    ).toEqual([]);
+  });
+
   test("고친 값을 보냈다가 서버가 거절하면 카드가 고치던 값과 함께 다시 나오고, 실행이 끝났으면 나오지 않는다", async ({
     page,
   }) => {

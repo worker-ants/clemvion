@@ -2,19 +2,19 @@
 id: "CLE-API-WS-MSG"
 title: "WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS"]
 area: "CLE-API"
-content_hash: "8eca44991e5fa7bce9603f8c0fb9a87965a9c1039814975ce02d23d0a49eb5ce"
-read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+content_hash: "fa3f4203a4870a5c780f819fdc2ad75a0dfc30d6fc438ff77f5fbc1afefea407"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "3f23f256d7d2a93997b13ba982b7f95c676232f8c3a986dd6a6ea0a95dca50b9"
-etag: "sha256-ba4b0abcd05d3c79bdaa0109e8cbdcb4f130aafeb8c60baa06013046e54867d2"
+mirror_sha256: "1062821da215a07f4fa03a98b832abe88d32c7d99bb26ecd18ccb9f32934f1ce"
+etag: "sha256-d9185e8850cdd2839cccf18966646831cd82d63b70363ad6069a98ba1a890505"
 ---
 > 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§3 · §4 · §7 · §8, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -176,6 +176,7 @@ socket.emit("unsubscribe", { channel: "execution:550e8400-e29b-41d4-a716-4466554
 |------|------|------|
 | `UNAUTHENTICATED` | ✅ | 소켓에 사용자 ID 가 없음. `retry_last_turn` 의 중첩 `error.code` 로도 쓴다 |
 | `FORBIDDEN` | ✅ (구독 인가 실패) | 권한 없음(일반). IDOR 차단 핸들러는 존재 추론을 막으려고 일부러 `NOT_FOUND` 를 쓴다 |
+| `EDITOR_REQUIRED`·`NOT_A_MEMBER` | ✅ | 재개 명령과 `retry_last_turn` 의 역할 거부. HTTP 가드와 같은 코드이고 `common/constants/workspace-roles.ts` 에 있다([실행 제어 명령과 ack](CLE-API-WS-EVENTS-COMMANDS.md#23-재개-명령의-에러)) |
 | `NOT_FOUND` | ✅ | 리소스가 없거나 소유 검증 실패 (`verifyOwnership` 으로 통일). `retry_last_turn` 의 중첩 `error.code` 로도 쓴다 |
 | `INTERNAL_ERROR` | ✅ | 서버·전송 내부 실패(큐 적재 실패 등). `retry_last_turn` 의 중첩 `error.code` 같은 `WsErrorCode` 전송 수준 코드다. 재개 명령 평면 ack 의 `EXECUTION_INTERNAL_ERROR`(`ErrorCode` enum)와 **별개 범위**다 |
 | `INVALID_EXECUTION_STATE` | ✅ | 재개 명령의 평면 `errorCode`. 발행 쪽 사전 검증 실패 |

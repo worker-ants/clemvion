@@ -99,9 +99,10 @@ export const ErrorCode = {
   //  - EXECUTION_ENQUEUE_FAILED: continuation publish (BullMQ enqueue) failed — Redis
   //    dependency outage. Surfaced synchronously as `queued:false`. It is an HTTP-only code:
   //    the WS continuation ack does NOT carry it (CLE-API-ERRCODES §6.7). The HTTP entry points
-  //    map it to 503 (retryable upstream failure): REST `stop()` WAITING cancel path, and the
-  //    External Interaction API `/interact` resume commands + `/cancel` (token-authenticated
-  //    calls only; the trusted in-process chat-channel inbound call does not throw).
+  //    map it to 503 (retryable upstream failure): REST `POST /executions/:id/continue`, REST
+  //    `stop()` WAITING cancel path, and the External Interaction API `/interact` resume
+  //    commands + `/cancel` (token-authenticated calls only; the trusted in-process
+  //    chat-channel inbound call does not throw).
   //    C-1 (06-concurrency).
   EXECUTION_INTERNAL_ERROR: 'EXECUTION_INTERNAL_ERROR',
   EXECUTION_MESSAGE_TOO_LONG: 'EXECUTION_MESSAGE_TOO_LONG',
