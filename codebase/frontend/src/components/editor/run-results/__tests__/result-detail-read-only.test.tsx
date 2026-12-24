@@ -39,6 +39,7 @@ vi.mock("@/lib/node-definitions", () => ({
       sop_agent: { label: "SOP Agent", category: "ai" },
       carousel: { label: "Carousel", category: "presentation" },
       form: { label: "Form", category: "presentation" },
+      template: { label: "Template", category: "presentation" },
     };
     return defs[type];
   },
@@ -161,6 +162,25 @@ const renderCarousel = () =>
     { isWaitingButtons: true, buttonConfig: { buttons: [] } },
   );
 
+/** 노드 전체에 붙은 버튼(`buttonConfig`). 항목 버튼과 다른 블록이 그린다. */
+const renderTemplate = () =>
+  renderDetail(
+    {
+      nodeType: "template",
+      outputData: {
+        config: {
+          outputFormat: "text",
+          buttonConfig: { buttons: [PORT_BUTTON, LINK_BUTTON] },
+        },
+        output: { rendered: "환불을 승인할까요?" },
+      },
+    },
+    {
+      isWaitingButtons: true,
+      buttonConfig: { buttons: [PORT_BUTTON, LINK_BUTTON] },
+    },
+  );
+
 const renderConversation = (props: Partial<DetailProps> = {}) =>
   renderDetail(AI_NODE, {
     isWaitingConversation: true,
@@ -218,6 +238,45 @@ const renderRenderForm = () =>
     ],
     pendingFormToolCallId: "call-1",
   });
+
+/** AI 가 메시지 안에 띄운 캐러셀을 그리는 두 화면. 상세 보기는 메시지를 고르면 열린다. */
+const AI_CAROUSEL_VIEWS = [
+  ["요약 보기", null],
+  ["항목 상세 보기", 0],
+] as const;
+
+const renderAiCarousel = (selectedConversationItemIndex: number | null) => {
+  renderConversation({
+    conversationMessages: [
+      {
+        type: "assistant",
+        content: "상품을 골라 주세요.",
+        turnIndex: 1,
+        presentations: [
+          {
+            type: "carousel",
+            toolCallId: "call-1",
+            renderedAt: "2026-12-20T03:00:00.000Z",
+            payload: {
+              layout: "card",
+              items: [
+                { title: "슬라이드", buttons: [PORT_BUTTON, LINK_BUTTON] },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+    selectedConversationItemIndex,
+  });
+  // 의도한 화면을 보고 있는지 확인한다. 이 제목은 상세 보기에만 있다.
+  const detailTitle = screen.queryByText("AI Response — Turn 1");
+  if (selectedConversationItemIndex === null) {
+    expect(detailTitle).toBeNull();
+  } else {
+    expect(detailTitle).toBeInTheDocument();
+  }
+};
 
 /** 오류로 끝난 실시간 대화(CT-S15). `retryable` 이면 [다시 시도] 가 보인다. */
 const renderFailedConversation = (retryable: boolean) =>
@@ -303,6 +362,36 @@ describe("ResultDetail — 뷰어 화면", () => {
     fireEvent.click(port);
     expectNothingSent();
   });
+
+  it("템플릿의 노드 버튼도 포트 버튼만 꺼지고 링크 버튼은 남는다", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderTemplate();
+
+    expect(screen.getByText("환불을 승인할까요?")).toBeInTheDocument();
+    const port = screen.getByRole("button", { name: "승인" });
+    expect(port).toBeDisabled();
+    fireEvent.click(port);
+
+    const link = screen.getByRole("button", { name: /문서/ });
+    expect(link).toBeEnabled();
+    fireEvent.click(link);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expectNothingSent();
+  });
+
+  it.each(AI_CAROUSEL_VIEWS)(
+    "AI 메시지 안 캐러셀의 포트 버튼은 %s 에서 꺼지고 링크 버튼은 남는다",
+    (_view, selectedIndex) => {
+      renderAiCarousel(selectedIndex);
+
+      const port = screen.getByRole("button", { name: "승인" });
+      expect(port).toBeDisabled();
+      expect(screen.getByRole("button", { name: "문서" })).toBeEnabled();
+      fireEvent.click(port);
+      expectNothingSent();
+    },
+  );
 
   it("대화는 내용이 보이고 메시지 입력 · 전송 · 대화 종료가 꺼진다", () => {
     renderConversation();
@@ -408,6 +497,35 @@ describe("ResultDetail — 역할별", () => {
 
       expect(wsEmitMock).toHaveBeenCalledTimes(1);
       expect(callbacks.onFormSubmit).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("편집자는 템플릿의 포트 버튼을 누를 수 있다", () => {
+    seedWorkspaceViewer("editor");
+    renderTemplate();
+
+    fireEvent.click(screen.getByRole("button", { name: "승인" }));
+
+    expect(wsEmitMock).toHaveBeenCalledWith("execution.click_button", {
+      executionId: "exec-1",
+      buttonId: "approve",
+    });
+    expect(callbacks.onButtonClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(AI_CAROUSEL_VIEWS)(
+    "편집자는 %s 에서 AI 메시지 안 캐러셀의 포트 버튼을 누를 수 있다",
+    (_view, selectedIndex) => {
+      seedWorkspaceViewer("editor");
+      renderAiCarousel(selectedIndex);
+
+      fireEvent.click(screen.getByRole("button", { name: "승인" }));
+
+      expect(wsEmitMock).toHaveBeenCalledWith("execution.submit_message", {
+        executionId: "exec-1",
+        nodeId: "ai-node",
+        message: "슬라이드 → 승인",
+      });
     },
   );
 
