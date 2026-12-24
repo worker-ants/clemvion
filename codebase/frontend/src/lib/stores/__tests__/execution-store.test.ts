@@ -906,6 +906,38 @@ describe("useExecutionStore", () => {
     it("뺀 항목을 골라 두었으면 선택을 푼다", () => {
       expect(failWithSelection(2).selectedConversationItemIndex).toBeNull();
     });
+
+    // 턴 번호를 다시 매기면 항목이 새 객체가 되므로 보낸 시각으로 찾는다.
+    it("보낸 항목이 새 객체가 됐으면 보낸 시각이 같은 카드 응답만 뺀다", () => {
+      const card = (content: string, timestamp: string): ConversationItem => ({
+        ...item(content),
+        viaCard: true,
+        timestamp,
+      });
+      const sentItem = card("둘째 카드", "2026-04-01T00:00:06Z");
+      const store = useExecutionStore.getState();
+      store.startExecution("exec-1");
+      store.pauseForConversation("node-sop", { pendingConfirmations: null });
+      store.setConversationMessages(
+        [card("첫 카드", "2026-04-01T00:00:05Z"), { ...sentItem, turnIndex: 2 }],
+        null,
+      );
+
+      store.settleFailedPromptReply(
+        {
+          waitingNodeId: "node-sop",
+          epoch: useExecutionStore.getState().promptRender.epoch,
+          prompts: { pendingConfirmations: [{}] },
+          optimisticItem: sentItem,
+          inputs: {},
+        },
+        true,
+      );
+
+      expect(
+        useExecutionStore.getState().conversationMessages.map((m) => m.content),
+      ).toEqual(["첫 카드"]);
+    });
   });
 
   // CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」 — 저장된 대화를 어디까지 반영했는지.

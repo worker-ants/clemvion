@@ -2172,7 +2172,14 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
         conversationMessages: [{ ...optimisticTurn2, turnIndex: 1 }],
       });
 
-      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2).slice(2)));
+      // 화면이 비어 있지 않으므로 새 행으로 본다. 앞 노드에서 주입한 메시지는 붙이지 않는다.
+      applyExecutionSnapshot(
+        waitingSnapshot([
+          { role: "user", content: "앞 노드 질문", source: "injected" },
+          { role: "assistant", content: "앞 노드 답변", source: "injected" },
+          ...persistedMessages(2).slice(2),
+        ] as never),
+      );
 
       expect(contents()).toEqual(["날씨 알려줘", "맑아요"]);
       expect(useExecutionStore.getState().conversationCoverage).toMatchObject({

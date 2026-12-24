@@ -576,6 +576,16 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
     },
   );
 
+  it("앞서 반영한 항목에 카드 응답 표시만 남아 있어도 지운다", () => {
+    const next = appendStoredMessages(
+      [user("안녕", 1, { viaCard: true }), TURN1_ITEMS[1]],
+      TURN1_APPLIED,
+      stored([...TURN1, u("다음"), a("답변")]),
+    );
+
+    expect(next.items[0].viaCard).toBeUndefined();
+  });
+
   it("턴이 끝난 응답을 붙이면 앞서 반영한 메시지의 확인 대기 표시도 지운다", () => {
     const next = appendStoredMessages(
       [...TURN1_ITEMS, user("다른 탭", 2, { optimisticPending: true })],
