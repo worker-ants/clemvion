@@ -343,7 +343,7 @@ return {
   warning_count: warningMatch ? Number(warningMatch[1]) : null,
   // `has_report` = we hold this reviewer's findings (file on disk and/or body returned).
   // Two lists can hide a Critical from the risk verdict: `unfinished` (no report) and
-  // `needs_file_check` (the reviewer says it wrote a file, but the file may not exist).
+  // `needs_file_check` (success claimed, no report in the return, so the file may be missing).
   reviewers: reviewers.map(r => ({ name: r.name, status: r.status, has_report: usable(r) })),
   // Contract-breaking agents whose body we salvaged from the return text; the summary
   // agent was asked to persist their output_file. Caller: `ls` to confirm.

@@ -14,8 +14,8 @@
     둔다. 백업을 쓰지 못하면 덮지 않는다. 한 역할의 `OSError` 는 넘기고 나머지를 계속한다.
   - PayloadTest — 제출 도구가 빠진 리포트 · 줄어든 발견 · 짧아진 본문 · 늘어난 발견을 `warnings` 로 알린다. 되돌릴 수
     있는지에 따라 안내가 갈리고 길이 90% 가 경고의 경계다. 원문을 못 찾은 역할은 `originals.unchecked` 에 드러내고
-    `--restore-originals` 로 되돌린 내용을 낸다. `--out` 요약에도 `originals` 가 있고, 원문 찾기 · 되돌리기의 `OSError` 는
-    경고가 된다.
+    `--restore-originals` 로 되돌린 내용을 낸다. `--out` 요약에도 `originals` 가 있고, 원문 찾기 · 비교 · 되돌리기의
+    `OSError` 는 경고가 된다.
 """
 
 from __future__ import annotations

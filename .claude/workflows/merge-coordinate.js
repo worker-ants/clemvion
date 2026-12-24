@@ -225,8 +225,8 @@ return {
   summary_status: statusLine,
   block: blockMatch ? blockMatch[1].toUpperCase() : null,
   // `has_report` = we hold this analyzer's findings. Two lists can hide a Critical from the
-  // integration BLOCK decision: `unfinished` (no report) and `needs_file_check` (the analyzer
-  // says it wrote a file, but the file may not exist).
+  // integration BLOCK decision: `unfinished` (no report) and `needs_file_check` (success
+  // claimed, no report in the return, so the file may be missing).
   analyzers: analyzers.map(a => ({ name: a.name, status: a.status, has_report: usable(a) })),
   // Contract-breaking agents whose body we salvaged; the summary was asked to persist
   // their output_file. Caller: `ls` to confirm.
