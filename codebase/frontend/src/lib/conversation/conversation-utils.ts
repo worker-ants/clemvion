@@ -150,6 +150,73 @@ export function stripInlineMarkers(s: string | undefined): string {
   return s.replace(USER_INPUT_MARKER_RE, "");
 }
 
+/** 버튼 클릭 · 링크 이동 턴의 글 첫머리. 백엔드 `renderInteractionText` 가 만든다. */
+const CLICKED_PREFIX = "clicked: ";
+const CONTINUED = "continued";
+const CONTINUED_PREFIX = `${CONTINUED}: `;
+const USER_INPUT_OPEN = "[user-input]";
+
+/**
+ * 주입된 `presentation_user` 턴 앞의 출처 접두(`[from <노드 이름>] `). 노드 이름에 `] ` 가 들어갈 수 있어서
+ * 접두 뒤에 아는 글 모양이 오는 자리를 먼저 찾고, 없으면 처음 나오는 `] ` 에서 끊는다.
+ */
+const INJECTED_SOURCE_PREFIXES = [
+  /^\[from (.+?)\] (?=clicked: |continued(?:: |$)|\[user-input\]|$)/,
+  /^\[from (.+?)\] /,
+];
+
+/**
+ * 주입된 사용자 메시지에 출처 접두가 있으면 앞 노드의 `presentation_user` 턴과 같은 카드 항목의 값으로 바꾼다.
+ * 접두가 없으면 `null` 이다(앞 AI 노드에서 사용자가 쓴 글).
+ *
+ * 저장된 메시지와 `execution.ai_message` 의 메시지에는 턴의 `data` 가 없어 글에서 읽는다. 무엇을 했는지는
+ * 사용자 입력 표시(`[user-input]`)를 떼기 전 글의 첫머리로 가린다. 표시를 떼면 폼에 적은 `clicked: …` 와 버튼
+ * 클릭을 가릴 수 없다. 폼 값은 한 줄로 이은 글이라 필드별로 나누지 않는다
+ * (CLE-EXEC-PREVIEW-RENDER 「주입된 메시지의 표시」).
+ */
+function parseInjectedPresentation(
+  content: string | undefined,
+): Pick<ConversationItem, "content" | "presentation"> | null {
+  if (!content) return null;
+  const match = INJECTED_SOURCE_PREFIXES.map((re) => re.exec(content)).find(
+    (m) => m !== null,
+  );
+  if (!match) return null;
+
+  const nodeLabel = match[1];
+  const raw = content.slice(match[0].length);
+  const text = stripInlineMarkers(raw);
+  if (raw.startsWith(CLICKED_PREFIX)) {
+    return {
+      content: text,
+      presentation: {
+        nodeLabel,
+        interactionType: "button_click",
+        data: { buttonLabel: text.slice(CLICKED_PREFIX.length) },
+      },
+    };
+  }
+  if (raw === CONTINUED || raw.startsWith(CONTINUED_PREFIX)) {
+    return {
+      content: text,
+      presentation: {
+        nodeLabel,
+        interactionType: "button_continue",
+        ...(raw !== CONTINUED && {
+          data: { url: text.slice(CONTINUED_PREFIX.length) },
+        }),
+      },
+    };
+  }
+  if (raw === "" || raw.startsWith(USER_INPUT_OPEN)) {
+    return {
+      content: text,
+      presentation: { nodeLabel, interactionType: "form_submitted" },
+    };
+  }
+  return { content: text, presentation: { nodeLabel } };
+}
+
 /**
  * spec/conventions/conversation-thread.md §9.8 — content blank 동치성.
  * Assistant 메시지 본문이 시각적으로 비어있는지 판정하는 **단일 결정 함수**.
@@ -425,6 +492,10 @@ interface ConvertOptions {
  * conversation-thread §9.5 compat). The raw bytes are preserved on
  * `requestPayload` / `responsePayload` so LLM debug panels still see what
  * was actually sent to the model.
+ *
+ * 주입된 사용자 메시지에 출처 접두(`[from <노드 이름>] `)가 있으면 사용자 말풍선 대신
+ * `threadTurnsToConversationItems` 가 `presentation_user` 턴으로 만드는 것과 같은 카드 항목이 된다
+ * ({@link parseInjectedPresentation}). 메시지와 항목의 자리는 그대로 하나씩 맞는다.
  */
 export function messagesToConversationItems(
   messages: RawMessage[],
@@ -457,6 +528,18 @@ export function messagesToConversationItems(
       if (!isInjected) {
         currentTurn++;
         assistantIdxInTurn = 0;
+      }
+      const presentation = isInjected
+        ? parseInjectedPresentation(msg.content)
+        : null;
+      if (presentation) {
+        items.push({
+          type: "presentation",
+          ...presentation,
+          turnIndex: 0,
+          isInjected,
+        });
+        continue;
       }
       items.push({
         type: "user",

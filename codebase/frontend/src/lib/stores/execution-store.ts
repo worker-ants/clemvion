@@ -155,11 +155,15 @@ export interface ConversationItem {
    * `ConversationTurn.{nodeLabel, nodeType, data}` and the originating
    * `interaction.type`. Lets the renderer compose the chip header and body
    * without parsing `content` (spec/conventions/conversation-thread.md §9.1).
+   *
+   * 저장된 메시지나 `execution.ai_message` 의 주입된 메시지로 만든 항목은 글에서 읽은 값만 있다. `nodeType` 이
+   * 없고, 폼 제출이면 `data` 도 없어 본문에 `content` 를 보인다. 무엇을 했는지 글에서 알 수 없으면
+   * `interactionType` 도 없다(CLE-EXEC-PREVIEW-RENDER 「주입된 메시지의 표시」).
    */
   presentation?: {
     nodeLabel: string;
-    nodeType: string;
-    interactionType: "button_click" | "form_submitted" | "button_continue";
+    nodeType?: string;
+    interactionType?: "button_click" | "form_submitted" | "button_continue";
     data?: Record<string, unknown>;
   };
   /** Tool calls made by the assistant in this message (function calling) */
@@ -193,9 +197,10 @@ export interface ConversationItem {
    * §4.4.6).
    *
    * Optional because older persisted data may omit the marker — treat
-   * undefined the same as `false` (i.e. live). Used by the debugging
-   * timeline to skip injected user messages when computing turn indices,
-   * and by UI to render an "injected context" chip.
+   * undefined the same as `false` (i.e. live). Used to skip injected user
+   * messages when computing turn indices and when matching stored messages
+   * to on-screen ones (`appendStoredMessages`). 화면은 이 값을 표시하지 않는다. 앞 노드의 버튼 클릭 · 폼 제출은
+   * 항목 종류(`presentation`)로 구분해 보인다.
    */
   isInjected?: boolean;
   /**

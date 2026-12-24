@@ -515,9 +515,9 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
 
     expect(items).toHaveLength(3);
     expect(items[0]).toMatchObject({
-      type: "user",
-      content: "[from Template] clicked: 시작",
-      turnIndex: 1,
+      type: "presentation",
+      content: "clicked: 시작",
+      turnIndex: 0,
       isInjected: true,
     });
     expect(items[1]).toMatchObject({
@@ -535,6 +535,109 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
     // Debug payload now attaches because debugByTurn.get(1) matches.
     expect(items[2].requestPayload).toEqual({ messages: ["..."] });
     expect(items[2].responsePayload).toMatchObject({ content: "응답" });
+  });
+
+  // CLE-EXEC-PREVIEW-RENDER 「주입된 메시지의 표시」. 화면 비교는 `injected-source-display.test.tsx` 가 한다.
+  describe("출처 접두가 붙은 주입 메시지", () => {
+    const convert = (content: string) =>
+      messagesToConversationItems([
+        { role: "user", content, source: "injected" },
+      ])[0];
+
+    it.each([
+      [
+        "버튼 클릭",
+        "[from A] clicked: [user-input]시작[/user-input]",
+        "clicked: 시작",
+        { interactionType: "button_click", data: { buttonLabel: "시작" } },
+      ],
+      [
+        "링크 이동",
+        "[from A] continued: [user-input]https://example.com[/user-input]",
+        "continued: https://example.com",
+        {
+          interactionType: "button_continue",
+          data: { url: "https://example.com" },
+        },
+      ],
+      [
+        "주소가 없는 링크 이동",
+        "[from A] continued",
+        "continued",
+        { interactionType: "button_continue" },
+      ],
+      [
+        "폼 제출",
+        "[from A] [user-input]name=Alice[/user-input]",
+        "name=Alice",
+        { interactionType: "form_submitted" },
+      ],
+      [
+        "길이 제한에 잘려 닫는 표시가 없는 폼 제출",
+        "[from A] [user-input]name=Ali...",
+        "name=Ali...",
+        { interactionType: "form_submitted" },
+      ],
+      ["빈 폼 제출", "[from A] ", "", { interactionType: "form_submitted" }],
+      ["모르는 글", "[from A] 안녕", "안녕", {}],
+      ["동사로 시작하지 않는 글", "[from A] continued-x", "continued-x", {}],
+    ])("%s", (_name, content, text, presentation) => {
+      expect(convert(content)).toEqual({
+        type: "presentation",
+        content: text,
+        turnIndex: 0,
+        isInjected: true,
+        presentation: { nodeLabel: "A", ...presentation },
+      });
+    });
+
+    it("폼에 적은 값이 동사로 시작해도 폼 제출이다", () => {
+      expect(
+        convert("[from A] [user-input]clicked: x[/user-input]").presentation
+          ?.interactionType,
+      ).toBe("form_submitted");
+    });
+
+    it("노드 이름에 `] ` 가 있어도 이름을 끝까지 읽는다", () => {
+      expect(
+        convert("[from [주문] 확인] clicked: [user-input]예[/user-input]")
+          .presentation,
+      ).toEqual({
+        nodeLabel: "[주문] 확인",
+        interactionType: "button_click",
+        data: { buttonLabel: "예" },
+      });
+    });
+
+    it("접두가 없는 주입 메시지는 사용자 메시지로 둔다", () => {
+      expect(convert("앞 노드에서 한 질문")).toMatchObject({
+        type: "user",
+        content: "앞 노드에서 한 질문",
+        isInjected: true,
+      });
+    });
+
+    it.each(["live", undefined] as const)(
+      "주입되지 않은 메시지(source %s)는 접두처럼 보여도 그대로 둔다",
+      (source) => {
+        const [item] = messagesToConversationItems([
+          { role: "user", content: "[from A] clicked: 시작", source },
+        ]);
+        expect(item).toMatchObject({
+          type: "user",
+          content: "[from A] clicked: 시작",
+          turnIndex: 1,
+          isInjected: false,
+        });
+      },
+    );
+
+    it("주입된 AI 메시지의 글은 건드리지 않는다", () => {
+      const [item] = messagesToConversationItems([
+        { role: "assistant", content: "[from A] 답변", source: "injected" },
+      ]);
+      expect(item).toMatchObject({ type: "assistant", content: "[from A] 답변" });
+    });
   });
 
   it("treats missing source as 'live' for backward compatibility with older payloads", () => {
