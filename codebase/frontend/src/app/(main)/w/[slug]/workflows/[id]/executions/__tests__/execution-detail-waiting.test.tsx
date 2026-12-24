@@ -703,7 +703,6 @@ describe("ExecutionDetailPage - 상시 REST 폴링", () => {
   });
 });
 
-<<<<<<< ours
 // CLE-T-RSXC52 — 소켓 이벤트를 받지 못해도 폴링 응답의 저장된 대화에서 다음 턴의 답변 글과 폼을 붙인다
 // (CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
 describe("ExecutionDetailPage - 소켓이 끊긴 사이 끝난 턴", () => {
@@ -770,65 +769,12 @@ describe("ExecutionDetailPage - 소켓이 끊긴 사이 끝난 턴", () => {
             ...(turn.cards
               ? { conversationConfig: { pendingConfirmations: turn.cards } }
               : {}),
-=======
-// 보낸 명령이 실패하면 서버의 입력 대기는 보내기 전과 내용이 같다. 그때만 다음 폴링 응답이 폼 · 버튼을 다시
-// 띄운다(CLE-T-D03HBD, CLE-EXEC-RUN-SYNC 「소켓이 끊겼을 때」 의 Form 폼 제출 행). 성공한 뒤에 같은 응답이 한 번 더
-// 와도 이미 낸 폼을 다시 띄우지 않는다.
-describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응답", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // `Date` 도 가짜로 둔다. 폴링 응답마다 다른 받은 시각(`dataUpdatedAt`)이 필요하다.
-    vi.useFakeTimers({
-      toFake: [
-        "setTimeout",
-        "clearTimeout",
-        "setInterval",
-        "clearInterval",
-        "Date",
-      ],
-    });
-    useExecutionStore.getState().reset();
-    mockGetByWorkflow.mockResolvedValue({
-      data: [],
-      pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 },
-    });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    isConnectedMock.mockReturnValue(true);
-  });
-
-  async function advance(ms: number) {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ms);
-    });
-  }
-
-  /** 서버에 저장된 입력 대기. 부를 때마다 내용이 같은 새 객체를 준다. */
-  function makeStoredWait(
-    interactionType: "form" | "buttons",
-    config: Record<string, unknown>,
-  ) {
-    const exec = makeWaitingExecution(interactionType);
-    return {
-      ...exec,
-      nodeExecutions: [
-        {
-          ...exec.nodeExecutions[0],
-          outputData: {
-            config,
-            output: null,
-            status: "waiting_for_input",
-            meta: { interactionType },
->>>>>>> theirs
           },
         },
       ],
     };
   }
 
-<<<<<<< ours
   const firstTurn = [
     { role: "user", content: "환불해 주세요" },
     { role: "assistant", content: "내용을 확인해 주세요" },
@@ -853,11 +799,19 @@ describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // `Date` 도 가짜로 둔다. 명령이 실패한 뒤의 재반영은 폴링 응답마다 받은 시각이 달라야 돈다.
     vi.useFakeTimers({
-      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
     });
     isConnectedMock.mockReturnValue(false);
-    mockContinueExecution.mockResolvedValue(undefined);
+    // 쓰지 않고 남은 한 번짜리 실패는 `clearAllMocks` 로 지워지지 않는다.
+    mockContinueExecution.mockReset().mockResolvedValue(undefined);
     useExecutionStore.getState().reset();
     mockGetByWorkflow.mockResolvedValue({
       data: [],
@@ -867,6 +821,7 @@ describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응
 
   afterEach(() => {
     vi.useRealTimers();
+    isConnectedMock.mockReturnValue(true);
   });
 
   it("카드에 답한 뒤 다음 턴의 답변 글과 새 카드를 함께 보여 준다", async () => {
@@ -938,7 +893,127 @@ describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응
 
     expect(mockGetById).toHaveBeenCalledTimes(3);
     expect(screen.getByLabelText(/연락처 입력/)).toHaveValue("010");
-=======
+  });
+
+  // 명령이 실패하면 페이지가 다음 폴링 응답을 내용이 같아도 한 번 더 반영한다(CLE-T-D03HBD). 이미 붙인 대화를 또
+  // 붙이거나 되살린 카드 · 폼을 지우면 안 된다.
+  const conversationTexts = () =>
+    useExecutionStore.getState().conversationMessages.map((m) => m.content);
+
+  it.each(["REST", "WS"] as const)(
+    "카드 응답이 %s 로 실패한 뒤 같은 응답을 다시 반영해도 대화가 늘지 않고 카드에 다시 답할 수 있다",
+    async (transport) => {
+      if (transport === "WS") isConnectedMock.mockReturnValue(true);
+      else mockContinueExecution.mockRejectedValueOnce({ response: { status: 503 } });
+      mockGetById.mockImplementation(async () =>
+        makeTurnExecution({ messages: firstTurn, cards: [card("act-1")] }),
+      );
+      await renderPage();
+      await advance(0);
+      const confirm = () => screen.getByRole("button", { name: "확정" });
+
+      fireEvent.click(confirm());
+      expect(conversationTexts()).toEqual([...firstTurn.map((m) => m.content), "확정"]);
+      if (transport === "WS") {
+        const [event, listener] = onceMock.mock.lastCall!;
+        expect(event).toBe("execution.form_submitted");
+        act(() => listener({ success: false }));
+      }
+      await advance(0);
+      await receiveNextPoll();
+
+      expect(conversationTexts()).toEqual(firstTurn.map((m) => m.content));
+      fireEvent.click(confirm());
+      await advance(0);
+
+      const nextTurn = secondTurn("확정", "환불을 접수했어요");
+      mockGetById.mockImplementation(async () =>
+        makeTurnExecution({ messages: nextTurn, cards: [card("act-2")] }),
+      );
+      await receiveNextPoll();
+      expect(conversationTexts()).toEqual(nextTurn.map((m) => m.content));
+      expect(confirm()).toBeInTheDocument();
+    },
+  );
+
+  it("폼 제출이 실패한 뒤 같은 응답을 다시 반영해도 낸 값이 남은 폼 하나만 보인다", async () => {
+    mockContinueExecution.mockRejectedValueOnce({ response: { status: 503 } });
+    mockGetById.mockImplementation(async () =>
+      makeTurnExecution({ messages: firstTurn, formCallId: "call_1" }),
+    );
+    await renderPage();
+    await advance(0);
+    fireEvent.change(screen.getByLabelText(/연락처 입력/), {
+      target: { value: "010" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(useExecutionStore.getState().conversationMessages).toHaveLength(3);
+    await advance(0);
+    await receiveNextPoll();
+
+    expect(conversationTexts()).toEqual(firstTurn.map((m) => m.content));
+    expect(screen.getByLabelText(/연락처 입력/)).toHaveValue("010");
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(mockContinueExecution).toHaveBeenCalledTimes(2);
+  });
+});
+
+// 보낸 명령이 실패하면 서버의 입력 대기는 보내기 전과 내용이 같다. 그때만 다음 폴링 응답이 폼 · 버튼을 다시
+// 띄운다(CLE-T-D03HBD, CLE-EXEC-RUN-SYNC 「소켓이 끊겼을 때」 의 Form 폼 제출 행). 성공한 뒤에 같은 응답이 한 번 더
+// 와도 이미 낸 폼을 다시 띄우지 않는다.
+describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응답", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // `Date` 도 가짜로 둔다. 폴링 응답마다 다른 받은 시각(`dataUpdatedAt`)이 필요하다.
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
+    });
+    useExecutionStore.getState().reset();
+    mockGetByWorkflow.mockResolvedValue({
+      data: [],
+      pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    isConnectedMock.mockReturnValue(true);
+  });
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  /** 서버에 저장된 입력 대기. 부를 때마다 내용이 같은 새 객체를 준다. */
+  function makeStoredWait(
+    interactionType: "form" | "buttons",
+    config: Record<string, unknown>,
+  ) {
+    const exec = makeWaitingExecution(interactionType);
+    return {
+      ...exec,
+      nodeExecutions: [
+        {
+          ...exec.nodeExecutions[0],
+          outputData: {
+            config,
+            output: null,
+            status: "waiting_for_input",
+            meta: { interactionType },
+          },
+        },
+      ],
+    };
+  }
+
   const makeStoredFormWait = () =>
     makeStoredWait("form", {
       title: "Approval",
@@ -1058,7 +1133,6 @@ describe("ExecutionDetailPage - 명령을 보낸 뒤 내용이 같은 폴링 응
 
     expect(optionButton()).toBeNull();
     expect(useExecutionStore.getState().status).toBe("running");
->>>>>>> theirs
   });
 });
 
