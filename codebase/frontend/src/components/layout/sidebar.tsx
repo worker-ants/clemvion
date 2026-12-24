@@ -711,7 +711,10 @@ export function Sidebar() {
             title={collapsed ? t("sidebar.notifications") : undefined}
           >
             <Bell className="h-5 w-5 shrink-0" />
-            {!collapsed && <span>{t("sidebar.notifications")}</span>}
+            {/* 접힌 상태에서도 이름을 내용에 둔다. `title` 만 두면 배지 숫자가 버튼 이름이 된다. */}
+            <span className={collapsed ? "sr-only" : undefined}>
+              {t("sidebar.notifications")}
+            </span>
             {unreadCount > 0 && (
               <span className="absolute right-2 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[hsl(var(--destructive))] px-1 text-[10px] font-bold text-white">
                 {unreadCount > 99 ? "99+" : unreadCount}

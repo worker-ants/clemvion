@@ -147,22 +147,26 @@ export default function WorkflowsPage() {
   useEffect(() => {
     setPageRef.current = setPage;
   }, [setPage]);
+  // 확정된 값과 다를 때만 타이머를 건다. 입력이 없는데 목록을 연 지 300ms 뒤 setPage(1) 이 돌면
+  // 그 `router.replace` 가 진행 중인 화면 이동을 취소하고 `?page=` 로 연 주소도 1페이지로 돌린다.
   useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPageRef.current(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   // §2.3 태그 필터도 검색과 동일하게 debounce 하고, 확정 시 page 를 리셋한다.
   useEffect(() => {
+    if (tagFilter === debouncedTag) return;
     const timer = setTimeout(() => {
       setDebouncedTag(tagFilter);
       setPageRef.current(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [tagFilter]);
+  }, [tagFilter, debouncedTag]);
 
   // Close menu on outside click
   useEffect(() => {
@@ -382,6 +386,18 @@ export default function WorkflowsPage() {
   const workflows = workflowsQuery.data?.items ?? [];
   const total = workflowsQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // 항목이 줄어든 뒤의 북마크 · 공유 링크처럼 `?page=` 가 범위를 넘으면 마지막 페이지로 옮긴다.
+  // 그대로 두면 빈 상태만 보이고 페이지 이동 버튼이 없다. 캐시의 옛 전체 건수로 옮기지 않도록
+  // 지금 페이지의 조회가 성공으로 끝난 뒤에만 본다.
+  const pageOutOfRange =
+    workflowsQuery.isSuccess &&
+    !workflowsQuery.isFetching &&
+    total > 0 &&
+    page > totalPages;
+  useEffect(() => {
+    if (pageOutOfRange) setPageRef.current(totalPages);
+  }, [pageOutOfRange, totalPages]);
 
   const filterButtons: { labelKey: TranslationKey; value: FilterStatus }[] = [
     { labelKey: "workflows.filter.all", value: "all" },

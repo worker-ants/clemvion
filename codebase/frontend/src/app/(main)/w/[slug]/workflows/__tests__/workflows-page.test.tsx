@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, act, cleanup, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  act,
+  cleanup,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -59,6 +66,7 @@ vi.mock("@/lib/api/folders", () => ({
   },
 }));
 
+import { workflowsApi } from "@/lib/api/workflows";
 import WorkflowsPage from "../page";
 
 function setListResponse(body: unknown) {
@@ -87,6 +95,147 @@ async function renderPage() {
     render(<WorkflowsPage />, { wrapper: createWrapper() });
   });
 }
+
+// 목록을 연 직후 디바운스 타이머가 `router.replace` 를 부르면 진행 중이던 화면 이동이 취소된다
+// (CLE-T-W2GMJH). 초대 알림을 눌러도 수락 페이지가 열리지 않고 목록에 머무는 증상이었다.
+describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    currentSearchParams = new URLSearchParams();
+    useLocaleStore.setState({ locale: "en" });
+    useWorkspaceStore.setState({
+      workspaces: [],
+      currentWorkspaceId: null,
+      loaded: true,
+    });
+    setListResponse({
+      data: [{ id: "wf-0", name: "Doc", isActive: true, tags: [] }],
+      pagination: { page: 1, limit: 10, totalItems: 25, totalPages: 3 },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  // 전체 3페이지. 마지막 페이지(page=3)도 범위 안이다.
+  it.each(["", "page=2", "page=3"])(
+    "입력이 없으면 목록을 열어 두어도 주소를 바꾸지 않는다 (쿼리: '%s')",
+    async (query) => {
+      currentSearchParams = new URLSearchParams(query);
+      await renderPage();
+
+      await advance(1000);
+
+      expect(mockReplace).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["검색어", () => screen.getByPlaceholderText("Search workflows...")],
+    ["태그", () => screen.getByTestId("workflow-tag-filter")],
+  ])("%s를 입력하면 300ms 뒤 첫 페이지로 한 번 돌린다", async (_label, input) => {
+    currentSearchParams = new URLSearchParams("page=2");
+    await renderPage();
+
+    fireEvent.change(input(), { target: { value: "sales" } });
+    await advance(299);
+    expect(mockReplace).not.toHaveBeenCalled();
+    await advance(1000);
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith("/workflows");
+  });
+
+  it("입력했다가 300ms 안에 지우면 주소를 바꾸지 않는다", async () => {
+    currentSearchParams = new URLSearchParams("page=2");
+    await renderPage();
+    const search = screen.getByPlaceholderText("Search workflows...");
+
+    fireEvent.change(search, { target: { value: "s" } });
+    await advance(100);
+    fireEvent.change(search, { target: { value: "" } });
+    await advance(1000);
+
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  function emptyPage(totalItems: number) {
+    return {
+      data: [],
+      pagination: {
+        page: 99,
+        limit: 10,
+        totalItems,
+        totalPages: Math.ceil(totalItems / 10),
+      },
+    };
+  }
+
+  it.each([
+    [99, 25, "/workflows?page=3"],
+    [4, 25, "/workflows?page=3"],
+    [99, 4, "/workflows"],
+  ])(
+    "범위를 벗어난 ?page=%i 는 마지막 페이지로 옮긴다 (전체 %i건)",
+    async (page, totalItems, href) => {
+      currentSearchParams = new URLSearchParams(`page=${page}`);
+      setListResponse(emptyPage(totalItems));
+      await renderPage();
+
+      await advance(1000);
+
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith(href);
+    },
+  );
+
+  it("결과가 0건이면 범위 밖 ?page= 여도 빈 상태를 보여 주고 주소를 그대로 둔다", async () => {
+    currentSearchParams = new URLSearchParams("page=99");
+    setListResponse(emptyPage(0));
+    await renderPage();
+
+    await advance(1000);
+
+    expect(screen.getByText("No workflows found")).toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  // 캐시에 남은 옛 전체 건수(10건)로는 2페이지가 범위 밖이다. 다시 조회해 확인하기 전에는 옮기지 않는다.
+  it.each([
+    ["아직 끝나지 않았으면", () => new Promise<never>(() => {})],
+    ["실패했으면", () => Promise.reject(new Error("list failed"))],
+  ])("다시 조회가 %s 캐시의 전체 건수로 옮기지 않는다", async (_label, list) => {
+    currentSearchParams = new URLSearchParams("page=2");
+    vi.mocked(workflowsApi.list).mockImplementationOnce(list);
+    const Wrapper = createWrapper();
+    lastQueryClient!.setQueryData(
+      ["workflows", "", "all", "all", "created", "", "", 2],
+      { items: [], total: 10 },
+      { updatedAt: 0 },
+    );
+    await act(async () => {
+      render(<WorkflowsPage />, { wrapper: Wrapper });
+    });
+
+    await advance(1000);
+
+    // 항목이 하나여야 화면이 심어 둔 캐시를 쓴 것이다. queryKey 가 바뀌면 여기서 실패한다.
+    expect(
+      lastQueryClient!.getQueryCache().findAll({ queryKey: ["workflows"] }),
+    ).toHaveLength(1);
+    expect(workflowsApi.list).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
 
 describe("WorkflowsPage — pagination", () => {
   beforeEach(() => {

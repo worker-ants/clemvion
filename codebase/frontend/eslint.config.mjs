@@ -80,6 +80,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // co-deployed web-chat widget bundle (built artifact, copy-widget.mjs)
     "public/_widget/**",
+    // Playwright 리포트. 재시도된 테스트의 trace 뷰어가 압축된 JS 를 여기에 남긴다.
+    "playwright-report/**",
   ]),
   {
     // 하위 계층은 `@/components/**` 를 소비하지 않는다 (레이어 역전 금지).
