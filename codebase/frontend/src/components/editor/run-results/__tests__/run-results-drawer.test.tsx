@@ -99,7 +99,6 @@ function runTree() {
   return within(row.parentElement as HTMLElement);
 }
 
-// CLE-EXEC-RUN-DRAWER 「SOP 확인 카드 응답」 · CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation`.
 // 실행을 이어 가는 입력은 편집자 이상에게만 열린다(REQ-WSPACE-075). 뷰어 화면은 `result-detail-read-only.test.tsx` 가 본다.
 beforeEach(() => {
   seedWorkspaceViewer("editor");
@@ -108,6 +107,7 @@ afterEach(() => {
   resetWorkspaceViewer();
 });
 
+// CLE-EXEC-RUN-DRAWER 「SOP 확인 카드 응답」 · CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation`.
 describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn() as never;
