@@ -3742,8 +3742,8 @@ describe("useExecutionEvents", () => {
         useExecutionStore.getState().conversationMessages[0].type,
       ).toBe("presentation");
 
-      // 2) 사용자가 turn 진행 후 ai_message 도착 — emit messages 는 source 별
-      //    분기를 모르므로 첫 항목이 plain user 로 박힌다.
+      // 2) 사용자가 turn 진행 후 ai_message 도착 — 주입된 메시지의 출처 접두를 읽어 첫 항목을 같은 카드로
+      //    그린다. 노드 종류와 버튼 ID 는 메시지에 없다.
       aiMessageHandler({
         nodeId: "ai-1",
         message: "안녕하세요. 무엇을 도와드릴까요?",
@@ -3765,7 +3765,14 @@ describe("useExecutionEvents", () => {
         useExecutionStore.getState().conversationMessages;
       // length 가 새 nextSeq 와 우연히 같아지는 시나리오 재현.
       expect(afterAiMessage).toHaveLength(3);
-      expect(afterAiMessage[0].type).toBe("user");
+      expect(afterAiMessage[0]).toMatchObject({
+        type: "presentation",
+        presentation: {
+          nodeLabel: "Template",
+          interactionType: "button_click",
+          data: { buttonLabel: "AI와 대화하기" },
+        },
+      });
 
       // 3) 후속 waiting_for_input — nextSeq 가 advance 했으므로 thread
       //    snapshot 으로 다시 적용되고 presentation 분기가 복원된다.
@@ -3810,7 +3817,12 @@ describe("useExecutionEvents", () => {
       const restored = useExecutionStore.getState().conversationMessages;
       expect(restored).toHaveLength(3);
       expect(restored[0].type).toBe("presentation");
-      expect(restored[0].presentation?.nodeLabel).toBe("Template");
+      // 버튼 ID 와 노드 종류는 스냅샷에만 있다. 스냅샷이 다시 적용됐다는 표시다.
+      expect(restored[0].presentation).toMatchObject({
+        nodeLabel: "Template",
+        nodeType: "template",
+        data: { buttonId: "open_chat" },
+      });
       expect(restored[1].type).toBe("user");
       expect(restored[2].type).toBe("assistant");
     });

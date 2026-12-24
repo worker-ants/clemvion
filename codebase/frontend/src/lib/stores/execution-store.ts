@@ -155,11 +155,15 @@ export interface ConversationItem {
    * `ConversationTurn.{nodeLabel, nodeType, data}` and the originating
    * `interaction.type`. Lets the renderer compose the chip header and body
    * without parsing `content` (spec/conventions/conversation-thread.md §9.1).
+   *
+   * 저장된 메시지나 `execution.ai_message` 의 주입된 메시지로 만든 항목은 글에서 읽은 값만 있다. `nodeType` 이
+   * 없고, 폼 제출이면 `data` 도 없어 본문에 `content` 를 보인다. 무엇을 했는지 글에서 알 수 없으면
+   * `interactionType` 도 없다(CLE-EXEC-PREVIEW-RENDER 「주입된 메시지의 표시」).
    */
   presentation?: {
     nodeLabel: string;
-    nodeType: string;
-    interactionType: "button_click" | "form_submitted" | "button_continue";
+    nodeType?: string;
+    interactionType?: "button_click" | "form_submitted" | "button_continue";
     data?: Record<string, unknown>;
   };
   /** Tool calls made by the assistant in this message (function calling) */
@@ -193,9 +197,10 @@ export interface ConversationItem {
    * §4.4.6).
    *
    * Optional because older persisted data may omit the marker — treat
-   * undefined the same as `false` (i.e. live). Used by the debugging
-   * timeline to skip injected user messages when computing turn indices,
-   * and by UI to render an "injected context" chip.
+   * undefined the same as `false` (i.e. live). Used to skip injected user
+   * messages when computing turn indices and when matching stored messages
+   * to on-screen ones (`appendStoredMessages`). 화면은 이 값을 표시하지 않는다. 앞 노드의 버튼 클릭 · 폼 제출은
+   * 항목 종류(`presentation`)로 구분해 보인다.
    */
   isInjected?: boolean;
   /**
@@ -255,8 +260,10 @@ export interface PendingLastTurnRetry {
 export interface PromptInputs {
   /** 보낼 때 수정 칸을 열어 둔 SOP 확인 카드의 글 */
   sopCardDrafts?: SopCardDrafts;
-  /** 제출한 `render_form` 폼 값. 파일 필드는 폼이 비운다 */
+  /** 제출한 폼 값(`render_form` · 그래프 Form 노드). 파일 필드는 폼이 비운다 */
   formValues?: Record<string, unknown>;
+  /** 서버가 거절한 그래프 Form 필드의 문구(필드 이름 → 문구). 필드를 고치면 폼이 지운다 */
+  fieldErrors?: Record<string, string>;
 }
 
 /** 입력 대기의 카드 · 폼을 언제 새로 그리고 무엇을 채울지. */
@@ -279,6 +286,22 @@ export interface SentPromptReply {
   /** 보낼 때 `conversationMessages` 에 넣은 항목 */
   optimisticItem: ConversationItem;
   inputs: PromptInputs;
+}
+
+/**
+ * 보낸 그래프 Form 노드의 폼 제출. 실패하면 이 값으로 되돌린다. `captureSentGraphForm` 이 만든다. 제출하면
+ * `resumeFromForm` 이 입력 대기를 모두 비우므로 `SentPromptReply` 와 달리 폼 설정과 대기 노드까지 담는다.
+ */
+export interface SentGraphForm {
+  executionId: string | null;
+  epoch: number;
+  waitingNodeId: string;
+  /** 폼을 띄운 노드 실행 행. 반복에서 같은 노드가 다시 띄운 폼과 가른다 */
+  nodeExecutionId: string | undefined;
+  formConfig: unknown;
+  /** 보낼 때 `conversationMessages` 에 넣은 항목 */
+  optimisticItem: ConversationItem;
+  formValues: Record<string, unknown>;
 }
 
 /**
@@ -459,9 +482,25 @@ interface ExecutionState {
    *
    * 화면이 보낸 직후 그대로일 때만 응답 대기 표시를 끈다. 같은 실행이 같은 노드에서 기다리고 그 사이 새 입력
    * 대기가 오지 않았어야 한다. 아니면 아무것도 바꾸지 않는다. `restorable` 이면 카드 · 폼을 보낸 값과 함께 다시
-   * 띄우고 보낼 때 넣은 대화 항목을 뺀다. 토스트는 호출자가 띄운다.
+   * 띄우고 보낼 때 넣은 대화 항목을 뺀다. 토스트는 호출자가 띄운다. 다시 띄웠으면 `true` 다.
    */
-  settleFailedPromptReply: (reply: SentPromptReply, restorable: boolean) => void;
+  settleFailedPromptReply: (
+    reply: SentPromptReply,
+    restorable: boolean,
+  ) => boolean;
+  /**
+   * 그래프 Form 노드의 폼 제출이 실패했을 때 부른다(CLE-EXEC-PREVIEW-STORE 「그래프 Form 노드의 폼」).
+   *
+   * `restorable` 이고 화면이 제출한 직후 그대로면 폼을 제출한 값과 함께 다시 띄우고 보낼 때 넣은 대화 항목을
+   * 뺀다. 폴링이 같은 노드 실행 행의 폼을 먼저 다시 띄웠으면 그 폼에 값을 채운다. 폼 노드의 행이 끝났거나 다른
+   * 입력 대기 · 다른 실행으로 넘어갔으면 아무것도 바꾸지 않는다. `restorable` 이 아니면 그 사이 새 입력 대기가
+   * 오지 않았을 때 응답 대기 표시만 끈다. 토스트는 호출자가 띄운다. 다시 띄웠으면 `true` 다.
+   */
+  settleFailedGraphForm: (
+    sent: SentGraphForm,
+    restorable: boolean,
+    fieldErrors?: Record<string, string>,
+  ) => boolean;
   addConversationMessage: (item: ConversationItem) => void;
   /**
    * Replace the entire conversation message list. Used when an authoritative
@@ -646,7 +685,8 @@ export function findReconcilableOptimisticIdx(
  * - `CLEAR_CONVERSATION_SNAPSHOT`: conversationMessages 와 그 반영 위치(conversationCoverage)만
  *
  * `completeExecution` / `failExecution` / `resumeFrom*` 은 INPUT_AFFORDANCE
- * 만 적용해 대화를 보존한다 (Inv-6). `startExecution` 만 두 묶음 모두 적용.
+ * 만 적용해 대화를 보존한다 (Inv-6). 실행을 바꾸거나 비우는 `startExecution` · `startHistoryView` ·
+ * `reset` 은 두 묶음을 모두 적용한다.
  *
  * 2026-05-23 사용자 보고 — Gemini 429 quota 시 multi-turn 대화 전체 소실
  * 회귀 차단.
@@ -712,7 +752,7 @@ function removeConversationItemAt(
  */
 function sentReplyIndex(
   items: readonly ConversationItem[],
-  { optimisticItem }: SentPromptReply,
+  optimisticItem: ConversationItem,
 ): number {
   const sameObject = items.indexOf(optimisticItem);
   if (sameObject !== -1) return sameObject;
@@ -737,6 +777,24 @@ function conversationWaitOf(
     startedAt: row?.startedAt,
     turnCount: typeof turnCount === "number" ? turnCount : undefined,
   };
+}
+
+/** 그래프 Form 노드 `nodeId` 의 폼이 지금 화면에 떠 있는지. 제출하면 `resumeFromForm` 이 내린다. */
+function isFormShownFor(
+  state: Pick<ExecutionState, "waitingNodeId" | "waitingInteractionType">,
+  nodeId: string,
+): boolean {
+  return state.waitingNodeId === nodeId && state.waitingInteractionType === "form";
+}
+
+/** 노드 실행 행이 끝났는지. 끝난 Form 노드의 폼은 다시 띄우지 않는다. */
+function isFinishedResult(row: NodeResult | undefined): boolean {
+  return (
+    row?.status === "completed" ||
+    row?.status === "failed" ||
+    row?.status === "cancelled" ||
+    row?.status === "skipped"
+  );
 }
 
 /** 카드 · 폼을 처음 모습으로 새로 그리게 한다. */
@@ -861,7 +919,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       startedAt: new Date().toISOString(),
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
-      // §9.7.1 — startExecution 만 두 묶음 모두 클리어
+      // §9.7.1 — 새 실행은 두 묶음을 모두 비운다
       ...CLEAR_INPUT_AFFORDANCE,
       ...CLEAR_CONVERSATION_SNAPSHOT,
     })),
@@ -1098,7 +1156,10 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       waitingButtonConfig: null,
       waitingConversationConfig: null,
       conversationWait: null,
-      promptRender: freshPromptRender(state),
+      // 이미 떠 있는 폼을 다시 알리는 이벤트면 새로 그리지 않는다. 새로 그리면 적던 값과 되살린 값이 사라진다.
+      promptRender: isFormShownFor(state, nodeId)
+        ? state.promptRender
+        : freshPromptRender(state),
       pendingLastTurnRetry: null,
       // Prefer the per-iteration id so the timeline highlights the exact row
       // that's waiting — falling back to nodeId for events that don't carry
@@ -1165,32 +1226,77 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       };
     }),
 
-  settleFailedPromptReply: (reply, restorable) =>
-    set((state) => {
-      // 실행이 바뀌면 `epoch` 가 오르고, 대기가 풀리면 `waitingNodeId` 가 빈다.
-      if (
-        state.promptRender.epoch !== reply.epoch ||
-        state.waitingNodeId !== reply.waitingNodeId
-      ) {
-        return {};
-      }
-      if (!restorable) return { isWaitingAiResponse: false };
-      return {
-        ...removeConversationItemAt(
-          state,
-          sentReplyIndex(state.conversationMessages, reply),
-        ),
-        isWaitingAiResponse: false,
-        waitingConversationConfig: {
-          ...(state.waitingConversationConfig as Record<string, unknown> | null),
-          ...reply.prompts,
-        },
-        promptRender: {
-          ...freshPromptRender(state),
-          restoredInputs: reply.inputs,
-        },
-      };
-    }),
+  settleFailedPromptReply: (reply, restorable) => {
+    const state = get();
+    // 실행이 바뀌면 `epoch` 가 오르고, 대기가 풀리면 `waitingNodeId` 가 빈다.
+    if (
+      state.promptRender.epoch !== reply.epoch ||
+      state.waitingNodeId !== reply.waitingNodeId
+    ) {
+      return false;
+    }
+    if (!restorable) {
+      set({ isWaitingAiResponse: false });
+      return false;
+    }
+    set({
+      ...removeConversationItemAt(
+        state,
+        sentReplyIndex(state.conversationMessages, reply.optimisticItem),
+      ),
+      isWaitingAiResponse: false,
+      waitingConversationConfig: {
+        ...(state.waitingConversationConfig as Record<string, unknown> | null),
+        ...reply.prompts,
+      },
+      promptRender: {
+        ...freshPromptRender(state),
+        restoredInputs: reply.inputs,
+      },
+    });
+    return true;
+  },
+
+  settleFailedGraphForm: (sent, restorable, fieldErrors) => {
+    const state = get();
+    if (state.executionId !== sent.executionId) return false;
+    // 새 입력 대기가 오거나 실행을 새로 불러오면 `epoch` 가 오른다.
+    const sameRender = state.promptRender.epoch === sent.epoch;
+    if (!restorable) {
+      if (sameRender) set({ isWaitingAiResponse: false });
+      return false;
+    }
+    const hiddenBySubmit =
+      sameRender && state.status === "running" && state.waitingNodeId === null;
+    const row = latestResultForNode(state.nodeResults, sent.waitingNodeId);
+    if (
+      (!hiddenBySubmit && !isFormShownFor(state, sent.waitingNodeId)) ||
+      row?.nodeExecutionId !== sent.nodeExecutionId ||
+      isFinishedResult(row)
+    ) {
+      return false;
+    }
+    set({
+      ...removeConversationItemAt(
+        state,
+        sentReplyIndex(state.conversationMessages, sent.optimisticItem),
+      ),
+      status: "waiting_for_input",
+      waitingNodeId: sent.waitingNodeId,
+      waitingFormConfig: sent.formConfig,
+      waitingInteractionType: "form",
+      isWaitingAiResponse: false,
+      promptRender: {
+        ...freshPromptRender(state),
+        restoredInputs: { formValues: sent.formValues, fieldErrors },
+      },
+      selectedResultNodeId: latestResultIdForNode(
+        state.nodeResults,
+        sent.waitingNodeId,
+      ),
+    });
+    return true;
+  },
 
   pauseForButtons: (nodeId: string, buttonConfig: unknown) =>
     set((state) => ({
@@ -1426,6 +1532,37 @@ export function captureSentPromptReply(
     prompts,
     optimisticItem,
     inputs,
+  };
+}
+
+/**
+ * 지금 떠 있는 그래프 Form 노드의 폼 제출을 {@link SentGraphForm} 으로 담는다. 폼을 내리기 전에 부른다. 그래프
+ * Form 의 입력 대기가 아니면 `null` 이다.
+ */
+export function captureSentGraphForm(
+  state: Pick<
+    ExecutionState,
+    | "executionId"
+    | "promptRender"
+    | "waitingNodeId"
+    | "waitingFormConfig"
+    | "waitingInteractionType"
+    | "nodeResults"
+  >,
+  optimisticItem: ConversationItem,
+  formValues: Record<string, unknown>,
+): SentGraphForm | null {
+  const { waitingNodeId } = state;
+  if (!waitingNodeId || state.waitingInteractionType !== "form") return null;
+  return {
+    executionId: state.executionId,
+    epoch: state.promptRender.epoch,
+    waitingNodeId,
+    nodeExecutionId: latestResultForNode(state.nodeResults, waitingNodeId)
+      ?.nodeExecutionId,
+    formConfig: state.waitingFormConfig,
+    optimisticItem,
+    formValues,
   };
 }
 

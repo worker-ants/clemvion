@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "0a5636fda5989cf229ab38944b669d3ec2005b4c4a32264b1289339495203b35"
-read_as: "approved"
-task: null
+content_hash: "2afb21c1f244fbb97fe7ef532ef325b4b3eb0e93f656334c43494e373492ee15"
+read_as: "approved_fallback"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "6af2a0c98a32a4a60dfc5881384a96fcb03786d197edb7954a96ad5c04eb2d3b"
-etag: "sha256-57d602b88699cdaa410fa8f48975c77f0fb79b231174781bf6b28e6b3a32a08b"
+mirror_sha256: "3a480a38dcaba3895bb582620eef8a61fc35744cda994d33837dd93f31f31bde"
+etag: "sha256-5e52f9779209571fe761076d082cbc17887e2757d66a1ab75307b370d7fdffed"
 ---
 ## 개요
 
@@ -92,6 +92,7 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 | 단계 액션 | 입력 대기 UI 초기화 | 대화 스냅샷 초기화 |
 | --- | --- | --- |
 | `startExecution`(새 실행 시작) | 적용 | 적용(이전 실행의 대화는 의미가 없다) |
+| `startHistoryView`(지난 실행 열기), `reset`(store 초기화) | 적용 | 적용(다른 실행의 대화가 남지 않게 한다) |
 | `completeExecution`(정상 종료) | 적용 | **적용 안 함, 대화 보존** |
 | `failExecution`(실행 실패) | 적용 | **적용 안 함, 대화 보존**(Inv-6) |
 | `resumeFromForm`, `resumeFromButtons`, `resumeFromConversation`(입력 대기 해제) | 적용 | 적용 안 함, 대화 진행 중 |
@@ -102,25 +103,25 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 
 `resumeFromSopConfirmation` 도 같은 이유로 따로 둔다. 확인 카드 응답은 SOP 에이전트 대화 도중의 응답 한 건이고 다음 턴이 끝나면 노드가 다시 입력을 기다린다. `waitingNodeId`, `waitingInteractionType: 'sop_confirmation'`, `isWaitingAiResponse: true` 와 `waitingConversationConfig` 의 나머지 값은 보존하고 `waitingConversationConfig.pendingConfirmations` 만 null 로 비운다(중첩 patch). 그래서 카드는 내려가고 AI 응답 대기 표시는 유지된다.
 
-두 액션이 내린 카드와 폼은 보낸 응답이 실패하면 [보낸 카드 응답과 폼이 실패했을 때](#보낸-카드-응답과-폼이-실패했을-때) 의 규칙으로 다시 띄운다.
+두 액션이 내린 카드와 폼, `resumeFromForm` 이 내린 그래프 Form 노드의 폼은 보낸 응답이 실패하면 [보낸 카드 응답과 폼이 실패했을 때](#보낸-카드-응답과-폼이-실패했을-때) 의 규칙으로 다시 띄운다.
 
 store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 의 라이프사이클 표는 이 정책을 가리킨다. 두 묶음의 프런트 구현 식별자(상수 이름 등)는 구현 세부라 여기 적지 않는다. 스펙과 코드가 어긋나는 것을 피하려는 것이다.
 
 ### 보낸 카드 응답과 폼이 실패했을 때
 
-`resumeFromSopConfirmation` 과 `resumeFromAiRenderForm` 은 서버의 답을 기다리지 않고 카드와 폼을 내린다. 보낸 응답이 실패하면 아래 규칙으로 다시 띄운다. 에디터와 실행 상세 화면이 같게 동작한다. 그래프 Form 노드의 제출(`resumeFromForm`)은 이 절에서 다루지 않는다.
+`resumeFromSopConfirmation` 과 `resumeFromAiRenderForm` 은 서버의 답을 기다리지 않고 카드와 폼을 내린다. 보낸 응답이 실패하면 아래 규칙으로 다시 띄운다. 에디터와 실행 상세 화면이 같게 동작한다. 그래프 Form 노드의 제출(`resumeFromForm`)도 같은 규칙을 쓰고 다른 점은 [그래프 Form 노드의 폼](#그래프-form-노드의-폼) 에 적는다.
 
 | 결과 | 서버 신호 | 카드 · 폼 |
 | --- | --- | --- |
 | 입력 대기가 아니라는 것 말고 다른 이유로 실패했다 | `INVALID_EXECUTION_STATE` 가 아닌 WebSocket 실패 ack(`VALIDATION_ERROR`, `EXECUTION_INTERNAL_ERROR`, 재개 큐 적재 실패처럼 `errorCode` 가 없는 ack). 422 `INVALID_STATE` 가 아닌 REST 실패 응답 | 다시 띄운다 |
-| REST 응답을 받지 못했다(네트워크 오류) | 없음 | 다시 띄운다. 서버가 받았는지는 알 수 없다 |
+| REST 응답을 받지 못했다(네트워크 에러) | 없음 | 다시 띄운다. 서버가 받았는지는 알 수 없다 |
 | 실행이 입력 대기가 아니다. 이미 끝났거나 다음 턴을 처리하는 중이다 | WebSocket `INVALID_EXECUTION_STATE`, REST 422 `INVALID_STATE`. 같은 코드는 대기 노드나 대기 표면이 명령과 맞지 않을 때도 온다([큐 워커 — 재개 큐와 사전 검증 「발행 전 사전 검증」](CLE-EXEC-WORKER-RESUME.md#발행-전-사전-검증)). 카드 응답과 폼 제출에는 노드 ID 가 실리지 않으므로 대기 표면만 검사한다 | 다시 띄우지 않는다 |
 | 카드가 낡았다. 요청 건 · 보류 action · 승인 버전이 지금 카드와 다르다 | 실패가 아니다. 서버가 응답을 받고 지금 카드를 새 입력 대기로 보낸다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)) | 새 입력 대기의 카드를 그린다 |
 | WebSocket 명령을 보낸 뒤 ack 를 받지 못했다 | 없음 | 다시 띄우지 않는다. 시간 제한도 두지 않는다 |
 
 소켓이 끊겨 있을 때 누른 응답은 폼 제출과 같은 명령(`execution.submit_form`)이라 REST 로 보낸다([실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」). 이때는 위 표의 REST 결과를 따른다. 실행 ID 가 없어 보내지 못했으면 카드와 폼을 내리지 않고 고치던 값도 그대로 둔다.
 
-실패를 알았을 때 화면이 응답을 보낸 직후 그대로일 때만 다시 띄운다. 같은 실행이 같은 입력 대기 노드에서 기다리고 있고 그 사이 새 입력 대기가 오지 않았어야 한다. 이 조건이 맞지 않으면 카드 · 폼 · 대화 항목을 바꾸지 않고 실패 토스트만 띄운다.
+카드와 `render_form` 폼은 실패를 알았을 때 화면이 응답을 보낸 직후 그대로일 때만 다시 띄운다. 같은 실행이 같은 입력 대기 노드에서 기다리고 있고 그 사이 새 입력 대기가 오지 않았어야 한다. 이 조건이 맞지 않으면 카드 · 폼 · 대화 항목을 바꾸지 않고 실패 토스트만 띄운다.
 
 다시 띄울 때는 다음과 같이 한다.
 
@@ -128,11 +129,20 @@ store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버�
 - **고치던 값**: 카드는 수정 칸을 열어 두었으면 연 채로, 고치던 글을 채워 그린다. 폼은 제출한 값을 채워 그린다. 폼의 파일 필드만 비운다. 화면에는 파일 정보만 남아 있어서 파일 선택 칸을 다시 채울 수 없다.
 - **보낸 항목**: 보낼 때 대화에 넣은 항목(누른 버튼 이름의 사용자 메시지, 폼 제출 항목)을 뺀다.
 
-다시 띄우지 않는 실패에서는 보낸 항목을 남긴다. AI 응답 대기 표시를 끄고 실패 토스트를 띄우는 것은 다시 띄울 때와 같다. 토스트 문구는 이 절이 바꾸지 않는다.
+다시 띄우지 않는 실패에서는 보낸 항목을 남긴다. AI 응답 대기 표시를 끄고 실패 토스트를 띄우는 것은 다시 띄울 때와 같다. 토스트 문구는 [실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령) 의 「소켓이 끊겼을 때」 와 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이 정한다.
 
 새 입력 대기로 온 카드와 폼은 처음 모습으로 그린다. 키가 같은 카드여도 고치던 값을 이어받지 않는다. 새 입력 대기가 폴링 응답이나 재연결 스냅샷으로 와도 같다. 응답에 실린 대기가 새 입력 대기인지는 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#같은-노드의-다음-입력-대기) 이 가린다.
 
 이 규칙은 Inv-6 · Inv-7 을 바꾸지 않는다. Inv-7 은 제출한 직후의 상태를 정하고 이 절은 그 제출이 실패한 뒤를 정한다. Inv-6 은 노드나 실행이 실패했을 때 대화를 남기는 규칙이다. 여기서 빼는 것은 보낼 때 화면이 넣은 항목 하나뿐이고 대화 스냅샷은 비우지 않는다.
+
+#### 그래프 Form 노드의 폼
+
+그래프 Form 노드의 폼을 제출하면 입력 대기 UI 를 모두 비우고 실행 중으로 표시한다. 그래서 다시 띄우는 조건과 되돌리는 값이 카드 · `render_form` 폼과 다르다.
+
+- **다시 띄우는 조건**: 같은 실행이고, 그 Form 노드의 실행 행이 아직 끝나지 않았고, 제출한 뒤 다른 입력 대기가 오지 않았어야 한다. 폴링 응답이 같은 노드 실행 행의 폼을 먼저 다시 띄웠으면 그 폼에 제출한 값을 채운다.
+- **되돌리는 값**: 실행 상태를 입력 대기로, `waitingNodeId` · `waitingFormConfig` · `waitingInteractionType: 'form'` 을 제출하기 전 값으로 되돌린다. 제출한 값과 보낸 항목은 위와 같게 다룬다.
+- **필드별 에러**: 400 `VALIDATION_ERROR` REST 응답의 `details` 에 이 폼의 필드가 있으면 서버가 준 문구를 그 필드 아래에 보인다. 그 필드를 고치면 지운다. WebSocket ack 에는 필드 정보가 없어 토스트만 띄운다.
+- **다시 띄우지 않을 때**: 입력 대기가 아니라는 거절이면 보낸 항목을 남긴다. 응답 대기 표시는 다른 입력 대기가 오지 않았을 때만 끈다. 조건이 맞지 않으면 화면을 바꾸지 않고 토스트만 띄운다. 이때 실행 상세 화면은 다음 조회 응답을 한 번 다시 반영한다([실행 이벤트와 명령](CLE-EXEC-RUN-SYNC.md#실행-이벤트와-명령)).
 
 ## 변환 함수 계약
 
@@ -151,7 +161,7 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 | `messagesToConversationItems(messages, opts)` | `ai_message.messages[]`(전체 대화 기록) | `handleAiMessage`(라이브), `parseHistoryMessages`(내역 재구성) |
 | `threadTurnsToConversationItems(turns)` | `conversationThread.turns` 스냅샷 | `handleWaitingForInput`(라이브 1차 소스), `parseHistoryMessages`(내역 화면의 스레드 재구성) |
 | `mergeOrphanToolItems(threadItems, prev)` | 스레드 항목과 store 이전 목록 → 합친 항목 | `handleWaitingForInput` 안, REPLACE 직전 |
-| `appendStoredMessages(prev, coverage, outputData)` | store 이전 목록, 반영 위치, 저장된 노드 출력 → 새 턴을 뒤에 붙인 항목 | `applyExecutionSnapshot` 의 대기 분기(REST 응답 · `execution.snapshot`) |
+| `appendStoredMessages(prev, applied, outputData)` | store 이전 목록, 반영 판정, 저장된 노드 출력 → 새 턴을 뒤에 붙인 항목. 반영 판정은 `appliedConversationFor` 가 store 의 `conversationCoverage` 와 응답의 노드 실행 행을 견줘 만든다(`all` · `newRow` · `after`) | `applyExecutionSnapshot` 의 대기 분기(REST 응답 · `execution.snapshot`) |
 | `mergeRagRetrievalItems(items, ragDeltas)` | 항목과 `meta.turnDebug[]` 의 `TurnRagDelta[]` → 🔎 `rag` 항목을 끼운 항목 | `ResultDetail` 의 항목 배선. 미리보기와 실행 트리 두 화면에 공급하기 직전 |
 
 새 변환 경로를 도입하면 이 표를 갱신하고 위 등가성 정의를 만족하는지 검토한다.
@@ -183,8 +193,9 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 전에는 보낸 응답을 서버가 거절해도 토스트만 뜨고 카드와 고치던 값이 사라졌다. 서버는 그 카드를 계속 기다리는데 화면에는 답할 곳이 없었다. 폴링과 재연결 스냅샷은 이미 띄운 입력 대기를 다시 채우지 않아서 기다려도 카드가 돌아오지 않았다.
 
 - **입력 대기가 아니라는 거절만 뺀다**: 실행이 끝났거나 다음 턴을 처리하는 중이면 다시 눌러도 같은 이유로 거절된다. 대기 표면이 명령과 맞지 않는 거절도 같은 코드로 오고 다시 눌러도 결과가 같다. 다음 턴이 카드를 남기면 새 입력 대기로 온다. 그 밖의 실패는 다시 누르면 될 수 있다. 에러 코드를 하나씩 고르지 않고 이 거절 하나만 빼면 코드가 없는 ack 와 나중에 늘어날 코드에도 같은 규칙이 적용된다.
-- **접수 여부를 모르는 네트워크 오류에서도 다시 띄운다**: 서버가 받았다면 곧 새 입력 대기가 와서 카드와 폼을 바꾼다. 그 전에 카드 응답을 다시 보내도 같은 action 이 두 번 실행되지 않는다. 보류 중인 카드가 없거나 키가 다르면 실행하지 않는다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `render_form` 폼은 워커가 첫 제출을 이어 받기 전에 다시 내면 같은 값이 일반 메시지로 한 번 더 들어갈 수 있다. 그래도 입력한 값을 모두 잃는 것보다 낫다고 보았다. 다시 보낼지는 토스트를 본 사용자가 정하고 자동으로 다시 보내지 않는다.
+- **접수 여부를 모르는 네트워크 에러에서도 다시 띄운다**: 서버가 받았다면 곧 새 입력 대기가 와서 카드와 폼을 바꾼다. 그 전에 카드 응답을 다시 보내도 같은 action 이 두 번 실행되지 않는다. 보류 중인 카드가 없거나 키가 다르면 실행하지 않는다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `render_form` 폼은 워커가 첫 제출을 이어 받기 전에 다시 내면 같은 값이 일반 메시지로 한 번 더 들어갈 수 있다. 그래도 입력한 값을 모두 잃는 것보다 낫다고 보았다. 다시 보낼지는 토스트를 본 사용자가 정하고 자동으로 다시 보내지 않는다.
 - **보낸 항목을 뺀다**: 남기면 대화 기록에 없는 「확정」 이 화면에만 남고 다시 누르면 같은 메시지가 두 번 보인다. 웹채팅 위젯이 실패한 메시지의 말풍선을 거두는 것과 같은 이유다([웹채팅 위젯 — 대화 상태](../CLE-WEBCHAT/CLE-WEBCHAT-WIDGET-STATE.md#명령이-실패하면-보낸-입력을-되돌리고-사용자가-다시-보낸다)).
 - **ack 를 받지 못하면 그대로 둔다**: 명령이 서버에 닿았는지 알 수 없다. 재연결 스냅샷이 입력 대기여도 워커가 이어 받기 전의 상태일 수 있어 근거가 되지 않는다. 웹채팅 위젯도 시간이 지났다고 카드 버튼을 다시 켜지 않는다([웹채팅 구조 「SOP 확인 카드와 선택지」](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)). 확인 카드와 `render_form` 폼은 실행 상세 화면을 새로 열면 저장된 입력 대기에서 다시 그려진다.
 - **`render_form` 폼도 같은 규칙을 쓴다**: 카드와 같은 명령(`execution.submit_form`)을 쓰고 보낸 직후 폼을 내리는 구조도 같다. 잃는 값은 폼이 더 많다.
 - **웹채팅 위젯과 다른 점**: 위젯은 카드를 둔 채 버튼만 끈다. 에디터는 카드를 내리는 지금 동작을 유지하고 실패했을 때만 되돌린다. 성공했을 때의 화면은 바뀌지 않는다. 입력 대기가 아니라는 거절(`409 STATE_MISMATCH`)에서 위젯은 상태를 다시 조회해 화면을 맞춘다. 에디터는 카드를 다시 띄우지 않고 다음 실행 이벤트나 폴링 응답을 따른다.
+- **그래프 Form 폼에도 같은 규칙을 쓴다**(2026-12-24, NERV Task `CLE-T-RVMRYB`): 전에는 실패하면 토스트만 뜨고 폼이 내려간 채로 남았다. 폴링이 도는 화면에서는 다음 응답에 빈 폼이 다시 떠서 적은 값을 잃었고, 소켓이 이어진 에디터에서는 폼이 돌아오지 않았다. 네트워크 에러 뒤 다시 제출했는데 서버가 첫 제출을 이미 처리했으면 대개 입력 대기가 아니라는 거절이 온다. 그 사이 다음 노드도 폼을 기다리면 다시 낸 값이 그 폼의 제출이 될 수 있다. 제출 명령에 노드 ID 가 없어 서버가 가리지 못한다. 같은 대화 안에 머무는 `render_form` 폼보다 영향이 크지만 자동으로 다시 보내지 않고 사용자가 실패 토스트를 보고 직접 다시 낼 때만 생기므로 알려진 한계로 받아들인다. **기각: 다음 폴링 응답까지 기다렸다가 값만 채우는 안.** 폴링이 없는 화면에서는 폼이 돌아오지 않는다.

@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STATUS"
 title: "EIA 수신 API — 상태 조회와 토큰 갱신"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "33a81d930babf42c9e6edfe4166bebd0a4fcbf4f14bbbc881a79f4c5e34129f2"
+content_hash: "16bdf5b901015c4f376a90795a86d7940bfa22a75462ae568d31a0ef0457ec9c"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "019389e4cd8706774ec57c8059ecf1f8c5f80a3fa0610cda7b6652553c65c993"
-etag: "sha256-b8000fa7484564842cdf16571e6eb5af4b09c32bfc425dfe30aa0c6fc9265bd7"
+mirror_sha256: "01e87249bad594d359185368c21e2e813c4925fdedfadb88d1e6866f0b3fafc5"
+etag: "sha256-3346fc40540543166522bfd0361ad114846b9595662f83a313e5e287bdad07e1"
 ---
 ## 개요
 
@@ -73,7 +73,7 @@ Authorization: Bearer <iext_jwt | itk_token>
 
 - `context` 는 판별자 없는 닫힌 2-variant union 이다. `interactionType` 은 판별자가 아니다. `buttons` 는 `buttonConfig` 변형과, 복원에 실패해 넘어온 `nodeOutput` 변형 양쪽에 나온다. 소비자는 키 존재(`'buttonConfig' in context`)로 가른다. OpenAPI 스키마는 `discriminator` 없이 `oneOf` 로 적는다([OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md)).
 - `result` 의 OpenAPI 스키마는 객체 · 배열 · 문자열 · 숫자 · 불리언 가운데 하나이고 nullable 이다.
-- `conversationThread.turns[].source` 는 대화 기록 항목의 항목 출처(`ConversationTurnSource`) 값이다. WebSocket 메시지의 전송 출처 표시(`live`·`injected`)와 그 누락 시 `live` 로 보는 폴백은 `nodeOutput.conversationConfig.messages[].source` 에만 해당하고 `turns[]` 에는 해당하지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [대화 스레드](CLE-IX-THREAD.md)).
+- `conversationThread.turns[].source` 는 대화 기록 항목의 항목 출처(`ConversationTurnSource`) 값이다. WebSocket 메시지의 전송 출처 표시(`live`·`injected`)와 그 누락 시 `live` 로 보는 폴백은 `nodeOutput.conversationConfig.messages[].source` 와 저장된 노드 출력의 `output.result.messages[].source` 에만 해당하고 `turns[]` 에는 해당하지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [대화 스레드](CLE-IX-THREAD.md)).
 - `currentNode.interactionType` 과 `context.interactionType` 은 외부로 세 값(`form`·`buttons`·`ai_conversation`)을 싣는다. 엔진 안의 SOP 확인 카드 대기(`sop_confirmation`)는 여기서 `ai_conversation` 으로 합친다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). 엔진 내부의 `ai_form_render` 가 여기서 어떻게 보이는지는 [인터랙션 타입 레지스트리](CLE-IX-TYPES.md#미결-사항) 의 미결 사항이다.
 - 상태 조회와 SSE 는 노드 출력(`nodeOutput`)과 대화 스레드를 공개 경로로 내보낸다. 노드 핸들러는 여기에 민감한 중간 결과(시크릿·내부 토큰 등)를 남기지 않아야 한다. 이 불변식은 출구에서 강제한다. 대화 스레드는 `redactThreadForPublic` 가, 입력 대기 `nodeOutput` 은 고정 키 허용 목록과 값 가리기가, 종결 `result`·`error` 는 디버그 필드 제거와 값 가리기가 맡는다. 적용 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
 

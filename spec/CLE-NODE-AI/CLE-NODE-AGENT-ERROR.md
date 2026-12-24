@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-ERROR"
 title: "AI 에이전트 노드 — 에러와 타임아웃"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "8f027933d0b00f8292c1dbe60903aefc6432fb8e5d27854be50e54293913d0b3"
+content_hash: "dc1bf2edfd4f15821f06a7363e9eae453752a4fb4441a37227a01e4dd61e0bcd"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-EYVHR7"
 source_paths: []
-mirror_sha256: "3a2eb69653e2251edb86de5f13f63e624a1427880c84a373c89338f4cb95f4a6"
-etag: "sha256-2ed21fc927fe6182d304245529e5e998852ab4d061c3d783b2bdac4f249f8e3d"
+mirror_sha256: "75706df426c975e078103ed1d57c957e07002cf612b4e51b31a0d5d1aedf2598"
+etag: "sha256-76ef85abe2b4f81ad5f1a3ea610af7f190569e79a231fcffb1de0206e6064c11"
 ---
 ## 개요
 
@@ -77,7 +77,12 @@ etag: "sha256-2ed21fc927fe6182d304245529e5e998852ab4d061c3d783b2bdac4f249f8e3d"
 
 **분류는 HTTP status 기준이다.** 단일 턴과 멀티턴 재개의 `chat()` 경로는 같은 분류를 쓴다. 두 경로 모두 provider SDK 원시 에러의 최상위 `.status` 를 받는다. 429 는 `LLM_RATE_LIMIT`, 401·403 은 재시도 불가 `LLM_CALL_FAILED`, 5xx·네트워크·타임아웃은 재시도 가능 `LLM_CALL_FAILED` 다. 에러에 명시 `code` 가 있으면 등록 코드든 미등록 벤더 코드(`LLM_PROVIDER_QUOTA`·`LLM_API_ERROR` 등)든 그대로 두고 `retryable=false` 로 한다. `AI_*` 코드로 감싸지 않는다. status·code·네트워크 신호가 모두 없을 때만 재시도 불가 `LLM_CALL_FAILED` fallback 이다. 구현은 `codebase/backend/src/nodes/ai/shared/llm-error-payload.ts` 의 `extractAiTurnErrorPayload` 다.
 
-**`retryAfterSec`**: provider 가 `Retry-After`(Anthropic·OpenAI)나 같은 뜻의 신호(Google Gemini `retryDelay`)를 주면 초 단위로 바꿔 넣는다. `retryable === true` 일 때만 넣는다.
+**`retryAfterSec`**: provider 가 `Retry-After` 응답 헤더(Anthropic·OpenAI 계열)로 대기 시간을 알리면 초 단위로 올려 싣는다. `retryable === true` 일 때만 싣는다. Google Gemini 는 에러 본문의 `retryDelay` 로 알리는데 지금은 읽지 않아 값이 없다. 다음 값은 싣지 않는다.
+
+- **0 이하**: 단일 턴과 멀티턴 모두 싣지 않는다. 기다릴 시간이 없다는 뜻이다.
+- **`_retryState` 만료 시한(기본 60분) 이상**: 멀티턴에서만 싣지 않는다. 값이 없으면 [다시 시도]를 바로 누를 수 있다. 단일 턴에는 [다시 시도]가 없어 상한 없이 싣는다.
+
+값을 정하는 함수는 `codebase/backend/src/nodes/ai/shared/retry-after-sec.ts` 에 있다. AI 노드 네 개가 함께 쓰고, 노드마다 어느 규칙을 쓰는지는 [Rationale](#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다) 의 표에 있다.
 
 **표시 도구 스키마 위반은 `error` 포트로 가지 않는다.** 처리는 [도구와 조건 §표시 도구](CLE-NODE-AGENT-TOOLS.md#표시-도구) 가 정한다.
 
@@ -147,3 +152,22 @@ etag: "sha256-2ed21fc927fe6182d304245529e5e998852ab4d061c3d783b2bdac4f249f8e3d"
 - **토큰 기준은 [AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계) 에 둔다.** 이 문서와 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 는 링크와 한 줄 요약만 둔다. 세 문서가 따로 적으면 기준을 바꿀 때 한 곳이 낡는다.
 - **롤링 요약 · 요약 모델 설정 조회 실패의 처리는 이 문서가 정한다.** [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃) 의 타임아웃 표는 결과만 한 줄로 적고 이 문서를 링크한다.
 - **이웃 문서를 맞췄으므로 미결 항목을 지웠다.** [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) · [용어 사전 — 노드](../CLE-GLOSSARY-NODE.md) · [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) · [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 이 단일 턴의 재시도 버튼 없음, 정책 미적용, `ended` 종료를 적는다.
+
+### 대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다
+
+결정일: 2026-12-24
+
+`retryAfterSec` 에 싣지 않는 값이 AI 노드마다 달랐다. 2026-12-18 까지는 SDK 에러의 응답 헤더를 읽지 못해 이 값이 실리지 않았다(NERV Task `CLE-T-SQ8S7K`). 헤더를 읽게 되면서 차이가 드러나 규칙을 다음과 같이 정했다(NERV Task `CLE-T-EYVHR7`).
+
+| 경로 | 0 이하 | `_retryState` 만료 시한 이상 |
+|------|------|------|
+| [SOP 에이전트](CLE-NODE-SOP-OUTPUT.md#재시도할-수-없게-되는-대기-시간은-싣지-않는다) | 싣지 않는다 | 싣지 않는다 |
+| AI 에이전트 멀티턴 | 싣지 않는다 | 싣지 않는다 |
+| AI 에이전트 단일 턴 | 싣지 않는다 | 그대로 싣는다 |
+| [정보 추출기](CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error) | 싣지 않는다 | 그대로 싣는다 |
+| [텍스트 분류기](CLE-NODE-CLASSIFIER.md#에러-error) | 싣지 않는다 | 그대로 싣는다 |
+
+- **분류는 그대로다.** `code` 와 `retryable` 은 단일 턴과 멀티턴이 계속 같다. 대기 시간의 상한만 다르다.
+- **0 이하는 모두 뺀다.** 0 은 기다릴 시간이 없다는 뜻이라 값이 없을 때와 같다. 정보 추출기와 텍스트 분류기는 이전에 `retryAfterSec: 0` 을 실었다.
+- **멀티턴에 상한을 둔다.** 서버는 `retryAfterSec` 이 지나기 전의 마지막 턴 재시도를 `RETRY_TOO_EARLY` 로 거절하고, `_retryState` 가 만료된 뒤에는 `RETRY_STATE_NOT_FOUND` 로 거절한다. 만료 시한 이상을 실으면 [다시 시도]가 보여도 쓸 수 있는 때가 없다.
+- **나머지 경로에는 상한을 두지 않는다.** `_retryState` 를 만들지 않아 [다시 시도]가 없고 서버가 거절할 재시도도 없다. 이 값은 후속 노드가 표현식으로 읽는 정보다. 상한을 두면 provider 가 오래 기다리라고 알린 사실만 사라진다. 그래서 네 노드에 같은 상한을 두는 안을 기각했다.

@@ -1266,11 +1266,14 @@ export function ResultDetail({
   const formPreview =
     isWaitingForm && formConfig ? (
       // spec/4-nodes/6-presentation/0-common.md §Rationale (form option/state
-      // 안정화) — `formConfig` 는 WS 이벤트마다 새 참조로 재계산되지만
-      // `key={result.nodeId}` 가 같으면 mount 유지 → 사용자 입력 보존.
+      // 안정화) — `formConfig` 는 WS 이벤트마다 새 참조로 재계산되지만 `key` 가 같으면 mount 유지 → 사용자
+      // 입력 보존. `epoch` 는 새 입력 대기가 오거나 제출이 실패해 폼을 되살릴 때만 오른다
+      // (CLE-EXEC-PREVIEW-STORE 「그래프 Form 노드의 폼」).
       <DynamicFormUI
-        key={result.nodeId}
+        key={`${result.nodeId}:${promptRender?.epoch}`}
         formConfig={formConfig as Record<string, unknown>}
+        initialValues={promptRender?.restoredInputs?.formValues}
+        initialErrors={promptRender?.restoredInputs?.fieldErrors}
         onSubmit={handleFormSubmit}
         isReadOnly={isReadOnly}
       />

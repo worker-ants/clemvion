@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "923d6907041fa8fa210ccffec47fc398b854d1bccaa66db1a94f96ef9b19f03a"
+content_hash: "85a4eceee76ec3c8fb56dda344ce3e3be5cac6f76c65583dc783bddaaf57bb3b"
 read_as: "approved_fallback"
-task: "CLE-T-RSXC52"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "956ed7a1613d6d802f1912570784494bfb5483cfc0070a4e2c0c2967c6929ac4"
-etag: "sha256-700dd4d04da327f9a4de63e44c491f88efc0031c0d4d3adf26b2f856e094fbb3"
+mirror_sha256: "d9a39a31450ee58424533c0e430cc8596075d5474b9a496d28a6b151a02f531f"
+etag: "sha256-ccb0827d05749cb0c2df35cedab6b13d78fab54328dccfdc3502105c4594f9d9"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -182,7 +182,7 @@ SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구
 | 값 | 뜻 |
 |---|---|
 | `live` | 이번 발행을 일으킨 AI 노드가 이번 턴에 실제로 처리·생성한 메시지. `processMultiTurnMessageInner` 가 넣은 user·assistant·tool 메시지, 단일 턴의 userPrompt 와 최종 assistant 등이 모두 여기다 |
-| `injected` | 대화 스레드 자동 주입(`contextScope: 'thread' \| 'lastN'`)이나 명시적 `$thread` 사용으로 messages 앞에 붙은 맥락 메시지. 앞 노드의 항목이 대화 스레드의 messages 모드 매핑으로 바뀐 결과다 |
+| `injected` | 대화 스레드 자동 주입(`contextScope: 'thread' \| 'lastN'`)이나 명시적 `$thread` 사용으로 messages 앞에 붙은 맥락 메시지. 앞 노드의 항목이 대화 스레드의 messages 모드 매핑으로 바뀐 결과다. 자동 메모리 전략(`summary_buffer` · `persistent`)이 요약하지 않은 최근 항목을 원문으로 넣은 메시지도 여기에 든다(`mapTailToChatMessages`). 출처 접두 규칙도 같다 |
 
 **항목 출처 → `source` 매핑**
 
@@ -204,6 +204,7 @@ SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구
 - 디버깅 타임라인의 턴 세기(`llmCalls[]` 와 어시스턴트 메시지 매칭)는 `source === 'live'` 인 사용자 메시지만 세야 백엔드 `turnCount` 와 맞는다.
 - 대화 화면(대화 미리보기 탭, 대화 타임라인)은 대화 턴의 1차 출처로 발행 messages 가 아니라 `waiting_for_input.conversationThread.turns` 스냅샷([대화 스레드 스냅샷](CLE-API-WS-EVENTS-WAITING.md#45-대화-스레드-스냅샷-conversationthread))을 쓴다. 보조 관측 레인은 예외다(2026-07-17). 같은 화면이 `nodeOutput.meta.turnDebug[].ragSources` **한정**으로 지식 저장소 검색 표시(🔎 `rag` 행, 📚 참조 칩)를 함께 렌더한다. 턴을 대체하지 않고 더해지는 별개 축이다. 형제 필드 `llmCalls` 는 이 예외에 들지 않는다(디버그 탭 전용). `injected` 표시의 시각 규칙(아이콘, 컨테이너 형식, 칩을 동시에 적용)은 권장이 아니라 필수이며 기준은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 다. LLM 디버그 패널(요청, 응답, LLM 사용량)만 발행 messages 의 원본 payload 를 쓰고 이때도 "Raw payload" 토글로 표시한다.
 - 소켓이 끊겨 입력 대기 이벤트를 받지 못한 턴은 저장된 노드 출력의 메시지로 채운다([실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)).
+- 발행 messages 나 저장된 메시지로 대화를 그릴 때는 `injected` 사용자 메시지의 출처 접두 `[from <nodeLabel>] ` 를 떼고 `presentation_user` 카드로 보인다([주입된 메시지의 표시](../CLE-EXEC/CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)).
 - 저장된 노드 출력(`NodeExecution.outputData` 의 `output.result.messages`)에는 `injected` 표시만 있다. 저장할 때 이 표시를 지우지 않는다. 화면 복원이 이 표시로 주입된 메시지를 가려낸다.
 - `source` 가 없으면(저장된 노드 출력에서 노드가 직접 만든 메시지, 옛 백엔드) `'live'` 로 본다. 내역 재구성 경로(`parseHistoryMessages`)도 같다.
 - **라이브 조기 노출**(§4.2, §4.4)은 **라이브 전용 UX 성질**이다. 내역 화면(`parseHistoryMessages(outputData)`)은 턴이 끝난 뒤 질문과 답이 넣은 순서대로 함께 있어 따로 조기 노출이 없다. 턴이 만들어지는 도중 새로고침하면 노드는 `running` 으로 보이고 낙관적 사용자 말풍선은 되살아나지 않는다(스냅샷·`tool_call_started` 진행 신호가 라이브 전용인 것과 같다).

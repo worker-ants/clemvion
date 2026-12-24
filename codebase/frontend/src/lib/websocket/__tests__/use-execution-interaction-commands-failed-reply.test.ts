@@ -233,7 +233,10 @@ describe.each(REPLIES)("$name — 실패하면 고치던 값과 함께 다시 �
 
     expect(continueExecutionMock).toHaveBeenCalledTimes(1);
     expectRestored(reply, epoch);
-    expect(toastErrorMock).toHaveBeenCalledTimes(1);
+    // 400 의 서버 문구도 여기서는 보이지 않는다. 고칠 필드가 있는 것은 그래프 Form 폼뿐이다.
+    expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+      "executions.interactionError.internalError",
+    );
   });
 
   it("다시 띄운 뒤 한 번 더 보내 또 실패해도 다시 띄운다", () => {
@@ -508,22 +511,5 @@ describe("그 밖의 제출", () => {
     expect(state().isWaitingAiResponse).toBe(true);
     expect(state().promptRender).toBe(promptRender);
     expect(toastErrorMock).not.toHaveBeenCalled();
-  });
-
-  it("그래프 Form 노드는 응답 대기 표시만 끄고 보낸 항목과 실행 중 상태를 둔다", () => {
-    act(() => state().pauseForForm("node-form", { fields: [] }));
-    const { promptRender } = state();
-    submit(FORM_VALUES);
-    act(() => state().resumeFromForm());
-    act(() => state().setWaitingAiResponse(true));
-
-    ack({ success: false, error: "거절" });
-
-    expect(state().status).toBe("running");
-    expect(state().waitingNodeId).toBeNull();
-    expect(state().waitingConversationConfig).toBeNull();
-    expect(state().isWaitingAiResponse).toBe(false);
-    expect(state().conversationMessages).toHaveLength(HISTORY.length + 1);
-    expect(state().promptRender).toBe(promptRender);
   });
 });

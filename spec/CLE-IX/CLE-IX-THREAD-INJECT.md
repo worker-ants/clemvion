@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "734ce374566c5bb3b4dbd06e54a0d862414bf0a9518aca8259b4a74402c4f04a"
+content_hash: "9f78d19f320f93c4522a19810c9b44ecdd2a4004b53d9df19e4be5594d8ae5c6"
 read_as: "approved_fallback"
-task: "CLE-T-RSXC52"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "4b319160ff7905a6f42bfa150acc6527376242eb63dcb2cd00ed9d4642af491b"
-etag: "sha256-63e17708b3531de3615db357ce928de62fdc97ac4851bedd72de4cd7bd9dca11"
+mirror_sha256: "bd4d3a801e6d1c6efc724f30dfd90cf500eada3373c8d125bbd448c49716c1a0"
+etag: "sha256-81900af98c9d85759d93d5d20c51baa4dcd0705a05c5ea553bf32a58d081b77d"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-63e17708b3531de3615db357ce928de62fdc97ac4851bedd72de4cd7bd9dca11"
 messages 모드의 `[from <nodeLabel>] ` 접두와 system_text 모드의 스레드 렌더 헤더는 LLM payload 빌더(`mapTurnsToChatMessages`, `renderThreadAsSystemText`)가 붙인다. 항목은 다른 프로바이더나 포매터에서도 다시 쓸 수 있는 원문 본문을 보관한다.
 
 - **저장·발행 형태**: 접두는 한 번 붙은 뒤 LLM 호출 메시지 기록의 일부로 쌓여 `output.result.messages` 에 함께 저장되고, WebSocket `ai_message.messages[]`·`waiting_for_input.conversationConfig.messages[]` 에도 그대로 나간다. LLM 이 다음 턴에서도 출처를 알려면 접두가 메시지 기록 안에 있어야 하기 때문이다. 이 발행 메시지에는 전송 출처 표시 `source: 'injected'` 가 함께 붙는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
-- **UI 노출 피하기**: [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md#데이터-소스) 는 접두가 든 발행 메시지 대신 접두 없는 스레드 스냅샷(원문 `turn.text`)을 1차 소스로 써서 사용자 오인을 막는다. 발행 메시지는 LLM 디버그 패널(Request·Response·LLM Usage) 전용이고, 거기서는 "Raw payload" 토글로 원문임을 밝힌다. 소켓이 끊겨 스레드 스냅샷을 받지 못한 턴은 예외다. 저장된 노드 출력의 메시지로 채우며 규칙은 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴) 이 정한다.
+- **UI 노출 피하기**: [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md#데이터-소스) 는 접두가 든 발행 메시지 대신 접두 없는 스레드 스냅샷(원문 `turn.text`)을 1차 소스로 써서 사용자 오인을 막는다. 발행 메시지는 LLM 디버그 패널(Request·Response·LLM Usage) 전용이고, 거기서는 "Raw payload" 토글로 원문임을 밝힌다. 소켓이 끊겨 스레드 스냅샷을 받지 못한 턴은 예외다. 저장된 노드 출력의 메시지로 채우며 규칙은 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴) 이 정한다. 발행 메시지나 저장된 메시지로 대화를 그릴 때는 접두를 떼고 `presentation_user` 카드로 바꾼다([주입된 메시지의 표시](../CLE-EXEC/CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)). 접두나 동사(`clicked:` · `continued:`), 폼 값을 감싸는 사용자 입력 마커의 형태를 바꾸면 이 변환도 함께 고친다.
 
 ## 사용자 입력 마커
 
@@ -51,7 +51,7 @@ messages 모드의 `[from <nodeLabel>] ` 접두와 system_text 모드의 스레�
 | 마커가 든 `turn.text`·`output.result.messages[].content` | 그대로 저장·발행 | LLM 기록 보존이 1차 목적 |
 | UI 노출 | 사용자에게 보이기 전에 정규식으로 지운다 | 사용자는 마커를 보지 않는다. 지우는 위치는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) |
 | 출처 접두 밖의 임의 인라인 마커 | 새로 들이지 않는다([규칙](CLE-IX-THREAD.md#규칙) 6) | 필요하면 이 규약을 먼저 고친다 |
-| 라벨·이벤트·메타 | `turn.data` 일급 필드가 기준([규칙](CLE-IX-THREAD.md#규칙) 7) | 카드 본문 렌더 규칙 |
+| 라벨·이벤트·메타 | `turn.data` 일급 필드가 기준([규칙](CLE-IX-THREAD.md#규칙) 7) | 카드 본문 렌더 규칙. `data` 가 없는 저장된 메시지만 글에서 읽는다 |
 
 ## AI 노드 주입
 

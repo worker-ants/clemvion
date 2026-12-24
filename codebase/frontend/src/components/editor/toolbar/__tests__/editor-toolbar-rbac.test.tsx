@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useWorkspaceStore, type WorkspaceRole } from "@/lib/stores/workspace-store";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -86,16 +86,45 @@ describe("EditorToolbar — RBAC", () => {
     expect(screen.getByDisplayValue("My WF")).toBeInTheDocument();
   });
 
-  it("Viewer: Save 버튼·이름 입력 모두 비표시, Run 은 노출", () => {
+  it("Editor: 실행 버튼과 옵션 메뉴의 세 항목을 보인다", () => {
+    setRole("editor");
+    renderToolbar();
+    expect(screen.getByRole("button", { name: /^run$/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /run options/i }));
+    expect(screen.getAllByRole("button", { name: /^run$/i })).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: /run with input/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /run from selected/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("Viewer: 저장 · 이름 입력 · 실행 버튼 · 실행 옵션 버튼을 감춘다", () => {
     setRole("viewer");
     renderToolbar();
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
     expect(screen.queryByDisplayValue("My WF")).toBeNull();
-    // Viewer 도 실행 가능 — Run 버튼은 남아 있어야 함 (정확 일치: "Run options"
-    // aria-label 과 충돌 방지)
+    // 서버도 실행 요청에 editor 역할을 요구한다. 이름이 run 으로 시작하는 버튼이 하나도 없어야 한다.
+    expect(screen.queryByRole("button", { name: /^run/i })).toBeNull();
+    // 뷰어가 쓸 수 있는 메뉴는 그대로 남는다.
+    expect(screen.getByTestId("editor-toolbar-more-menu")).toBeInTheDocument();
+  });
+
+  it("입력과 함께 실행 대화상자를 연 채 뷰어로 바뀌면 대화상자도 감춘다", () => {
+    setRole("editor");
+    renderToolbar();
+    fireEvent.click(screen.getByRole("button", { name: /run options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /run with input/i }));
     expect(
-      screen.getByRole("button", { name: /^run$/i }),
+      screen.getByRole("heading", { name: /run with input/i }),
     ).toBeInTheDocument();
+
+    act(() => setRole("viewer"));
+
+    expect(
+      screen.queryByRole("heading", { name: /run with input/i }),
+    ).toBeNull();
   });
 
   it("Viewer: 워크플로우 이름은 비편집 텍스트로 노출", () => {

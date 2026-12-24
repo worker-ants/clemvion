@@ -97,6 +97,53 @@ describe("DynamicFormUI — select with backfilled option values", () => {
   });
 });
 
+describe("DynamicFormUI — 서버가 거절한 필드의 문구", () => {
+  const formConfig = {
+    fields: [
+      { name: "email", type: "text", label: "이메일" },
+      { name: "phone", type: "text", label: "연락처" },
+    ],
+  };
+
+  it("필드 아래에 보이고 그 필드를 고치면 그 문구만 지운다", () => {
+    render(
+      <DynamicFormUI
+        formConfig={formConfig}
+        initialValues={{ email: "x", phone: "1" }}
+        initialErrors={{
+          email: "이메일 형식이 아니에요.",
+          phone: "연락처 형식이 아니에요.",
+        }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("이메일")).toHaveValue("x");
+    expect(screen.getByText("이메일 형식이 아니에요.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("이메일"), {
+      target: { value: "a@example.com" },
+    });
+
+    expect(screen.queryByText("이메일 형식이 아니에요.")).toBeNull();
+    expect(screen.getByText("연락처 형식이 아니에요.")).toBeInTheDocument();
+  });
+
+  it("문구가 남아 있어도 다시 제출할 수 있다", () => {
+    const onSubmit = vi.fn();
+    render(
+      <DynamicFormUI
+        formConfig={formConfig}
+        initialErrors={{ email: "이메일 형식이 아니에요." }}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("DynamicFormUI — radio value coerce", () => {
   it("radio: numeric option value 도 정상 비교 (String coerce)", () => {
     const onSubmit = vi.fn();
