@@ -2,25 +2,25 @@
 id: "CLE-OBS-LOGGING-METRICS"
 title: "로깅과 헬스 체크 — 메트릭과 트레이싱"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-LOGGING"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-LOGGING"]
 area: "CLE-OBS"
-content_hash: "a428f86699cab5c24573eaf41ab5ebcc3e8cbbbe66b265a17fb5519ed32a9a4a"
+content_hash: "1ca1cc75453263903236b8703c26d9a5e02eefa83a5871b60ea61d51607d39f9"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-FBATXM"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "9eb06100709ecb3df60d6857ae010951a068904072402f1c388e8b1fab983632"
-etag: "sha256-8115a2a48c9a74288ce1848544375f13de2327d87ffa389f1b48fcabeb13e173"
+mirror_sha256: "79c023494da645b2c6533fe9c72c33f2b734b5e1f8c872f2ae2e7292588ddb02"
+etag: "sha256-413af7ef6e6dcc105a7aa0a30f3548951164631d70cd91ac68001a5dd48c7f34"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md`, `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-이 문서는 [로깅과 헬스 체크](CLE-OBS-LOGGING.md) 의 하위 문서로 OTel 메트릭 · 트레이싱 수집, 비즈니스 메트릭(`clemvion.*`) 카탈로그와 라벨 규칙, `clemvion.redis.fail_open` 의 (component, reason) 쌍을 정한다. 부수 기록 실패를 흡수하는 방식은 부모 문서의 「부수 기록 실패 흡수」가 정한다.
+이 문서는 [로깅과 헬스 체크](CLE-OBS-LOGGING.md) 의 하위 문서로 OTel 메트릭 · 트레이싱 수집, Redis 스팬에 남기는 값, 비즈니스 메트릭(`clemvion.*`) 카탈로그와 라벨 규칙, `clemvion.redis.fail_open` 의 (component, reason) 쌍을 정한다. 부수 기록 실패를 흡수하는 방식은 부모 문서의 「부수 기록 실패 흡수」가 정한다.
 
 ## 수집
 
@@ -32,6 +32,21 @@ etag: "sha256-8115a2a48c9a74288ce1848544375f13de2327d87ffa389f1b48fcabeb13e173"
 ## 트레이싱
 
 `OTEL_ENABLED=true` 일 때 분산 트레이싱이 켜진다. OTLP HTTP exporter 의 기본 엔드포인트는 `/v1/traces` 다.
+
+### Redis 스팬에 남기는 값
+
+Redis 스팬의 `db.query.text` 에는 명령 이름과 BullMQ 큐 이름만 남긴다.
+
+| 명령 | `db.query.text` | 예 |
+| --- | --- | --- |
+| [BullMQ 키](../CLE-ENG/CLE-ENG-REDIS.md#라이브러리가-이름을-정하는-것)(`bull:<큐 이름>:…`)를 쓰는 명령 | `<명령 이름> bull:<큐 이름>` | `evalsha bull:execution-run` |
+| 그 밖의 명령 | `<명령 이름>` | `get` |
+
+- 큐 이름은 명령의 첫 인자에서 읽는다. `EVAL` · `EVALSHA` 는 `numkeys` 개의 키(KEYS)에서만 찾는다. `XREAD` 처럼 키가 첫 인자가 아닌 명령에는 큐 이름을 붙이지 않는다.
+- 키의 나머지 부분(BullMQ 작업 id 포함), 인자 값, Lua 스크립트 본문은 남기지 않는다.
+- 자동 계측 묶음에 든 ioredis 계측과 node-redis 계측에 같은 규칙을 쓴다. 서버가 쓰는 클라이언트는 ioredis 다.
+- Redis 가 에러로 답하면 계측은 에러 메시지를 스팬에 그대로 남긴다. Redis 가 모르는 명령이라고 답하는 메시지에는 인자 일부가 들어간다. 이 규칙은 에러 메시지를 다루지 않는다.
+- 이 규칙은 Redis 스팬에만 적용한다. HTTP 스팬의 URL 과 클라이언트 IP 는 정하지 않는다.
 
 ## 비즈니스 메트릭 카탈로그
 
@@ -107,22 +122,20 @@ OTel 메트릭은 운영 관측을 돕는 보조 노출이며 제품 데이터�
 
 ## 구현 위치
 
-모두 `codebase/backend/src/` 아래다.
-
-- `instrumentation.ts` (OTel 메트릭 · 트레이스 수집)
-- `modules/metrics/business-metrics.service.ts` (비즈니스 메트릭 카탈로그, `RedisFailOpenReasonMap`)
+- `codebase/backend/src/instrumentation.ts` (OTel 메트릭 · 트레이스 수집, Redis 스팬의 `db.query.text` 를 만드는 `serializeRedisCommand`)
+- `codebase/backend/src/modules/metrics/business-metrics.service.ts` (비즈니스 메트릭 카탈로그, `RedisFailOpenReasonMap`)
 - Redis fail-open 기록 호출부(`recordRedisFailOpen`):
-  - `modules/external-interaction/`: `idempotency.interceptor.ts` · `interaction-rate-limiter.service.ts` · `interaction-token.service.ts` · `outbound-notification-rate-limiter.service.ts` · `sse-replay-buffer.ts` · `sse-signal-bus.ts` · `sse-connection-slots.ts`
-  - `modules/chat-channel/`: `channel-conversation.service.ts` · `chat-channel-dedup.service.ts` · `chat-channel-rate-limiter.service.ts` · `chat-channel-signature-failure-limiter.service.ts` · `channel-listener.bus.ts`
-  - `modules/hooks/public-webhook-quota.service.ts`
-  - `modules/integrations/`: `cafe24-install-rate-limit.service.ts` · `cafe24-install-nonce-cache.service.ts`
-  - `modules/auth/password-recheck-failure-limiter.service.ts`
-  - `modules/websocket/execution-seq-allocator.service.ts`
-  - `common/redis/integration-cache-bus.service.ts`
-  - `common/throttler/redis-throttler.storage.ts`
+  - `codebase/backend/src/modules/external-interaction/idempotency.interceptor.ts` · `codebase/backend/src/modules/external-interaction/interaction-rate-limiter.service.ts` · `codebase/backend/src/modules/external-interaction/interaction-token.service.ts` · `codebase/backend/src/modules/external-interaction/outbound-notification-rate-limiter.service.ts` · `codebase/backend/src/modules/external-interaction/sse-replay-buffer.ts` · `codebase/backend/src/modules/external-interaction/sse-signal-bus.ts` · `codebase/backend/src/modules/external-interaction/sse-connection-slots.ts`
+  - `codebase/backend/src/modules/chat-channel/channel-conversation.service.ts` · `codebase/backend/src/modules/chat-channel/chat-channel-dedup.service.ts` · `codebase/backend/src/modules/chat-channel/chat-channel-rate-limiter.service.ts` · `codebase/backend/src/modules/chat-channel/chat-channel-signature-failure-limiter.service.ts` · `codebase/backend/src/modules/chat-channel/channel-listener.bus.ts`
+  - `codebase/backend/src/modules/hooks/public-webhook-quota.service.ts`
+  - `codebase/backend/src/modules/integrations/cafe24-install-rate-limit.service.ts` · `codebase/backend/src/modules/integrations/cafe24-install-nonce-cache.service.ts`
+  - `codebase/backend/src/modules/auth/password-recheck-failure-limiter.service.ts`
+  - `codebase/backend/src/modules/websocket/execution-seq-allocator.service.ts`
+  - `codebase/backend/src/common/redis/integration-cache-bus.service.ts`
+  - `codebase/backend/src/common/throttler/redis-throttler.storage.ts`
 - 채팅 채널 인바운드 지표 기록 호출부:
-  - `modules/chat-channel/chat-channel-inbound-authenticator.ts`: `recordChatChannelSignatureFailureLimit`. 한도에 닿았는지는 `chat-channel-signature-failure-limiter.service.ts` 의 `recordFailure` 가 돌려준다
-  - `modules/hooks/hooks.service.ts`: `recordChatChannelInboundErrorAbsorbed`
+  - `codebase/backend/src/modules/chat-channel/chat-channel-inbound-authenticator.ts`: `recordChatChannelSignatureFailureLimit`. 한도에 닿았는지는 `codebase/backend/src/modules/chat-channel/chat-channel-signature-failure-limiter.service.ts` 의 `recordFailure` 가 돌려준다
+  - `codebase/backend/src/modules/hooks/hooks.service.ts`: `recordChatChannelInboundErrorAbsorbed`
 
 ## Rationale
 
@@ -159,3 +172,16 @@ OTel 메트릭은 운영 관측을 돕는 보조 노출이며 제품 데이터�
 14차 4번 묶음(NERV Task `CLE-T-A5T8D6`)은 서명 검증 실패 한도 도달과 `202` 로 흡수한 오류를 로그로만 남겼다. 로그로는 비율 · 추세 경보를 걸 수 없어 카운터 두 개를 더했다(NERV Task `CLE-T-5GVB9N`). 라벨은 `provider` 와 `event` 만 둔다. 트리거 id 는 가짓수가 끝없이 늘고 클라이언트 IP 는 남기지 않기로 했기 때문이다. 어느 트리거인지는 같은 시각의 로그로 찾는다.
 
 `provider` 는 받을 수 있는 값의 목록(`CHAT_CHANNEL_PROVIDERS`)과 대조해 목록 밖의 값을 `other` 로 접는다. 저장값을 그대로 라벨에 넣는 안은 기각했다. `provider` 는 트리거 설정 jsonb 에 문자열로 저장된다. 그래서 DTO 검증을 거치지 않은 옛 행이나 손으로 고친 행이 있으면 가짓수가 열린다. 64자로 자르는 안도 기각했다. 길이만 막고 가짓수는 막지 못한다. 목록이 코드에 있으므로 새 프로바이더를 더하면 목록이 함께 늘고 라벨도 따라간다.
+
+### Redis 스팬에는 명령 이름과 큐 이름만 남긴다
+
+결정일: 2026-12-24
+
+계측 라이브러리의 기본 직렬화는 `EVAL` · `EVALSHA` 의 인자를 모두 적는다. BullMQ 는 작업을 Lua 스크립트로 넣으므로 실행 입력과 웹채팅 고객 식별값이 스팬에 실린다. 2026-12-24 에 Redis 7 과 BullMQ 6 을 띄우고 자동 계측이 만든 스팬을 메모리에 모아 확인했다. 작업 진행률(`updateProgress`)과 작업 데이터 갱신(`updateData`)의 값도 남았다(NERV Task `CLE-T-FBATXM`).
+
+- **키를 남기지 않는다.** 키에도 개인 식별값과 서명이 들어간다. 채팅 채널 서명 검증 실패 한도와 Cafe24 설치 실패 잠금의 키에는 클라이언트 IP 가 있고, Cafe24 설치 nonce 의 키에는 쇼핑몰 id 와 HMAC 앞부분이 있다. BullMQ 작업 키에는 작업 id 가 있다. 인자 값만 빼고 키를 남기는 안은 그래서 기각했다.
+- **큐 이름은 남긴다.** BullMQ 명령은 대부분 `evalsha` 라서 큐 이름이 없으면 어느 큐의 명령인지 구분할 수 없다. 큐 이름은 코드가 정하는 상수라 사용자 값이 섞이지 않는다.
+- **기각: ioredis 계측을 끈다.** Redis 지연과 에러를 트레이스에서 볼 수 없다.
+- **node-redis 계측에도 같은 규칙을 준다.** 지금은 그 클라이언트를 쓰지 않아 스팬이 나오지 않는다. 자동 계측 묶음에서 기본으로 켜져 있고 기본 직렬화도 같아서, 나중에 그 클라이언트가 들어오면 같은 문제가 다시 생긴다.
+- **에러 메시지는 그대로 둔다.** ioredis 계측에는 에러 메시지를 바꾸는 설정이 없다. 확인한 에러 가운데 인자가 들어간 것은 Redis 가 모르는 명령을 받았을 때뿐이다.
+- **HTTP 스팬은 여기서 정하지 않는다.** URL 에 쿼리의 토큰과 인가 코드가 남는 것을 같은 날 확인했다. HTTP 계측은 클라이언트 IP 도 속성으로 남긴다. NERV Task `CLE-T-MS03K7` 이 맡는다.
