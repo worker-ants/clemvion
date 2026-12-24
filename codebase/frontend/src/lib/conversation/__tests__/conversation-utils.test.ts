@@ -591,6 +591,57 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
       });
     });
 
+    // 백엔드의 `renderInteractionText` → `mapTurnsToChatMessages` 를 실행해 얻은 글이다. 백엔드 형식을 바꾸면 다시 만든다.
+    it.each([
+      [
+        "버튼 클릭",
+        "[from 주문 확인] clicked: [user-input]환불할게요[/user-input]",
+        "clicked: 환불할게요",
+        {
+          interactionType: "button_click",
+          data: { buttonLabel: "환불할게요" },
+        },
+      ],
+      [
+        "마커를 적은 버튼 라벨",
+        "[from 주문 확인] clicked: [user-input][/user-input\u200b] 닫기[/user-input]",
+        "clicked: [/user-input\u200b] 닫기",
+        {
+          interactionType: "button_click",
+          data: { buttonLabel: "[/user-input\u200b] 닫기" },
+        },
+      ],
+      [
+        "링크 이동",
+        "[from 주문 확인] continued: [user-input]https://example.com/a?b=1[/user-input]",
+        "continued: https://example.com/a?b=1",
+        {
+          interactionType: "button_continue",
+          data: { url: "https://example.com/a?b=1" },
+        },
+      ],
+      [
+        "여러 필드의 폼 제출",
+        '[from 주문 확인] [user-input]name=김하나, memo=문 앞에 두세요, agree=true, items=["a","b"][/user-input]',
+        'name=김하나, memo=문 앞에 두세요, agree=true, items=["a","b"]',
+        { interactionType: "form_submitted" },
+      ],
+      [
+        "200자에서 잘린 폼 제출",
+        `[from 주문 확인] [user-input]memo=${"가".repeat(195)}...[/user-input]`,
+        `memo=${"가".repeat(195)}...`,
+        { interactionType: "form_submitted" },
+      ],
+    ])("백엔드가 만든 글 그대로 — %s", (_name, content, text, presentation) => {
+      expect(convert(content)).toEqual({
+        type: "presentation",
+        content: text,
+        turnIndex: 0,
+        isInjected: true,
+        presentation: { nodeLabel: "주문 확인", ...presentation },
+      });
+    });
+
     it("폼에 적은 값이 동사로 시작해도 폼 제출이다", () => {
       expect(
         convert("[from A] [user-input]clicked: x[/user-input]").presentation
