@@ -7,8 +7,8 @@ import ts from "typescript";
  * Hydration coverage guard.
  *
  * CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」 — backend handler 가 저장하는 노드 출력 필드
- * (`output.result.*` 와 대기 출력의 `output.interaction` · 최상위 `conversationConfig`)를 frontend 의
- * hydration 함수가 읽는지 소스에서 확인한다. 실행 내역 화면에서 presentations 가 보이지 않던
+ * (`output.result.*` · `output.error` 와 대기 출력의 `output.interaction` · 최상위 `conversationConfig`)를
+ * frontend 의 hydration 함수가 읽는지 소스에서 확인한다. 실행 내역 화면에서 presentations 가 보이지 않던
  * 회귀(PR #271)와 같은 누락을 막는다. 주석은 걷어내고 대조하므로 주석에만 남은 필드명은 통과하지 않는다.
  * 읽은 값을 어떻게 쓰는지는 각 함수의 동작 테스트가 본다.
  *
@@ -80,7 +80,7 @@ const COVERAGE_MATRIX: CoverageRow[] = [
     // which synthesises a `system_error` ConversationItem for the history view.
     // Live view is covered by use-execution-events.ts (node.failed / node.completed).
     // 정본: CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」 +
-    //       spec/conventions/conversation-thread.md §9.10 CT-S9.
+    //       CLE-EXEC-PREVIEW-TESTS 의 CT-S9.
     field: "error",
     sites: [
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",

@@ -582,7 +582,6 @@
     "codebase/frontend/src/lib/api/users.ts": 1,
     "codebase/frontend/src/lib/api/workspaces.ts": 1,
     "codebase/frontend/src/lib/conversation/__tests__/conversation-utils.test.ts": 4,
-    "codebase/frontend/src/lib/conversation/__tests__/hydration-coverage.test.ts": 5,
     "codebase/frontend/src/lib/conversation/conversation-utils.ts": 18,
     "codebase/frontend/src/lib/conversation/interaction-type-registry.ts": 1,
     "codebase/frontend/src/lib/conversation/rag-types.ts": 3,

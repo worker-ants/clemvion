@@ -304,8 +304,10 @@ export function applyExecutionSnapshot(
           // SOP 확인 카드 대기도 대기 유형을 그대로 남긴다.
           //
           // `use-execution-events.ts` 의 같은 조건과 헬퍼로 합치지 않는다. 이 파일은 IX 레지스트리
-          // 가드(`interaction-type-exhaustiveness.test.ts` 의 REGISTRY_SITES)가 덮는 사이트인데 두 값의
-          // 리터럴이 이 조건에만 있다. 헬퍼로 옮기면 가드가 값 누락으로 본다.
+          // 가드(`interaction-type-exhaustiveness.test.ts` 의 REGISTRY_SITES)가 덮는 사이트인데
+          // `sop_confirmation` 리터럴이 이 조건에만 있다. 헬퍼로 옮기면 가드가 값 누락으로 본다.
+          // `ai_form_render` 는 위와 `pendingFormToolCallOf` 에도 있어서 여기서 빠져도 가드가 모른다.
+          // 그 분기는 `apply-execution-snapshot.test.ts` 의 render_form 폼 대기 테스트가 본다.
           useExecutionStore.setState({ waitingInteractionType: waitType });
         }
 
