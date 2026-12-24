@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "49f91362d6da6caa626038ed11a3375fcfd1099c21e080a9e6bac37631422d65"
-read_as: "approved_fallback"
-task: "CLE-T-RSXC52"
+content_hash: "0a5636fda5989cf229ab38944b669d3ec2005b4c4a32264b1289339495203b35"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "90c041f39efa10e52db6b8aec94225679cedbf79be5a714e70828348168744c6"
-etag: "sha256-0523db604adb555a2b99711f9275377a71e691d91db608e0a61fcf954e42c275"
+mirror_sha256: "6af2a0c98a32a4a60dfc5881384a96fcb03786d197edb7954a96ad5c04eb2d3b"
+etag: "sha256-57d602b88699cdaa410fa8f48975c77f0fb79b231174781bf6b28e6b3a32a08b"
 ---
 ## 개요
 
@@ -163,6 +163,7 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 ## 구현 위치
 
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (`isAssistantContentBlank`, `groupToolCallItems`, 변환 함수)
+- `codebase/frontend/src/lib/conversation/append-stored-messages.ts` (`appendStoredMessages`)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, `conversationCoverage`, 노드 결과의 `errorCode`, 단계 액션과 초기화)
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (이벤트별 store 변환)
 - `codebase/frontend/src/lib/websocket/use-execution-interaction-commands.ts` (카드 응답 · 폼 제출과 실패 처리)

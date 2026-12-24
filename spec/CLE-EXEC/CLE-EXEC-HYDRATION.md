@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "a9984b3a8b8279d2c826044a4b5ee6cc1cbdb1f9b974945cfc36507c74ac7f2b"
-read_as: "approved_fallback"
-task: "CLE-T-RSXC52"
+content_hash: "ae32ea003b3c9a9e06ec45c8986e922dd313bde231d9cf4232cf6de1c835e059"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "2a9f043540b99050ff456d1e7924c082cc15d107dfd3cc7ac34a4a1ad7e347a6"
-etag: "sha256-e78ab5fa2824040cb9a9015733ef9946dfb1def716f541ba8eba8fdfa542db91"
+mirror_sha256: "0a19337cc1662c1ff4f308fbb63a136014289bc22ad685feeeeb46f2ba521153"
+etag: "sha256-0a22b8f222e2fdf63ac5ad39f80e09aafc61d5861f10d0c6c685344cc13900d8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -121,7 +121,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 | 화면의 대화가 비어 있다 | 저장된 메시지 전부 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작다 | 없음. 늦게 온 옛 응답이다 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작지 않다 | 적어 둔 메시지 목록의 끝이 저장된 메시지의 어디까지인지 찾아 그 뒤의 메시지. 같은 대기를 다시 받은 응답이면 붙일 것이 없다. 메모리 압축으로 앞쪽 메시지가 지워졌어도 찾을 수 있다. 겹치는 메시지가 하나도 없으면 전부 |
-| 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행과 같다. 재시도한 행의 메시지는 앞 행의 대화로 시작한다 |
+| 같은 노드에서 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행과 같다. 재시도한 행의 메시지는 앞 행의 대화로 시작한다 |
 | 그 밖에 더 늦게 시작한 다른 행이거나 반영한 행이 아직 없다(반복 안의 다음 회차, 다음 AI 노드, 첫 턴) | 앞 노드에서 주입한 메시지(`source: 'injected'`)를 뺀 전부 |
 | 다른 행인데 더 늦게 시작하지 않았거나 견줄 `startedAt` 이 없다 | 없음 |
 
@@ -133,7 +133,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 
 - **도구 항목**: 붙일 메시지에 같은 `toolCallId` 가 있으면 저장된 항목으로 바꾸고 `toolStatus` · `durationMs` · `error` 를 이어받는다.
 - **사용자 메시지**: 붙일 메시지에 글이 같은 것이 있으면 화면의 항목을 두고 또 붙이지 않는다. 확인 카드에 답한 항목은 화면 언어에 따라 저장된 글과 다를 수 있어 글 대신 순서로 짝을 찾고 저장된 글로 바꾼다.
-- **그 밖의 항목**(폼 제출 `presentation` · `system` · `system_error`): 새로 붙인 메시지 앞에 둔다.
+- **그 밖의 항목**(폼 제출 `presentation` · `system` · `system_error`): 앞선 항목 가운데 짝을 찾은 것이 있으면 그 짝 바로 뒤에 두고, 없으면 새로 붙인 메시지 앞에 둔다. 화면에 보이던 순서가 그대로 남는다.
 - **짝이 없는 사용자 메시지**: 아직 처리되지 않은 입력이다. 새로 붙인 메시지 뒤에 두고 그 뒤에 있던 항목도 함께 옮긴다.
 
 붙인 항목의 턴 번호는 화면의 번호에 이어서 매긴다. 메모리 압축 뒤에는 저장된 메시지를 처음부터 센 번호가 화면보다 작다.
@@ -157,7 +157,8 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 ## 구현 위치
 
 - `codebase/frontend/src/lib/conversation/__tests__/hydration-coverage.test.ts` (매트릭스와 코드 비교 가드)
-- `codebase/frontend/src/lib/conversation/conversation-utils.ts` (변환 함수, 저장된 메시지 붙이기)
+- `codebase/frontend/src/lib/conversation/conversation-utils.ts` (변환 함수)
+- `codebase/frontend/src/lib/conversation/append-stored-messages.ts` (저장된 메시지 붙이기: `appendStoredMessages`, `ConversationCoverage`)
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (대기 맞추기, 새 입력 대기 판정, `syncStoredConversation`)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationWait`: 화면에 띄운 대기의 노드 실행 행과 턴 수, `conversationCoverage`: 저장된 대화를 어디까지 반영했는지)
 - `codebase/frontend/src/components/editor/run-results/result-timeline.tsx` ("Turn N/M" 표기)
@@ -182,11 +183,12 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 - **기각: 앞설 때 통째로 바꾸기**: 저장된 메시지에는 폼 제출 항목과 시스템 항목이 없다. 통째로 바꾸면 화면에 있던 이 항목들이 사라진다. 에디터 대체 경로에서 실제로 그랬다.
 - **기각: 화면 항목의 턴 번호로 경계 찾기**: `render_form` 을 제출한 턴은 사용자 메시지를 더하지 않는다. 그래서 화면의 턴 번호와 저장된 턴 수가 어긋난다.
 - **기각: 메시지 수만 견주기**: 메모리 압축이 앞쪽 메시지를 지우면 새 턴이 있어도 저장된 수가 화면보다 적을 수 있다.
-- **스레드 스냅샷이 1차 출처라는 결정(D4)은 그대로다**: 대화 화면은 입력 대기 이벤트의 스레드 스냅샷을 먼저 쓴다([대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다)). 저장된 메시지는 소켓이 끊겨 스냅샷을 받지 못한 턴만 채운다. 사용자 입력 마커는 `messagesToConversationItems` 가 지운다. 주입된 메시지는 화면의 대화가 비었거나 겹치는 메시지가 없을 때만 함께 붙고 대화 미리보기의 `injected` 시각 형식으로 그린다. 내역 화면과 빈 화면 채우기가 전부터 같은 방식이다.
+- **대화 턴의 1차 출처는 스레드 스냅샷이라는 결정은 그대로다**: 대화 화면은 입력 대기 이벤트의 스레드 스냅샷을 먼저 쓴다([대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다)). 저장된 메시지는 소켓이 끊겨 스냅샷을 받지 못한 턴만 채운다. 사용자 입력 마커는 `messagesToConversationItems` 가 지운다. 주입된 메시지는 화면의 대화가 비었거나 겹치는 메시지가 없을 때만 함께 붙고 보통 사용자 · AI 말풍선으로 보인다. 내역 화면과 빈 화면 채우기가 전부터 같은 방식이다.
 - **확인 카드에 답한 항목은 순서로 짝을 찾는다**: 화면에는 화면 언어의 버튼 이름이 보이고 서버는 고정된 한국어 이름을 저장한다. 글로 견주면 영어 화면에서 같은 답이 두 번 보인다. 카드로 답할 때 화면 항목에 카드 응답 표시를 달아 직접 쓴 메시지와 가린다.
 - **저장 형태와 이벤트는 바꾸지 않았다**: 필요한 값이 이미 대기 출력과 이벤트에 있다.
 - **알려진 한계 (a)**: 다른 화면이나 채널에서 답해 소켓이 끊긴 사이 두 턴 이상 지나면 글은 모두 붙지만 `presentations` 는 마지막 턴 것만 그려진다. 대기 출력에는 그 턴 것만 저장된다.
 - **알려진 한계 (b)**: 보낸 메시지에 자격 증명이 있으면 저장된 글은 마스킹돼 화면의 글과 다르다. 이때는 같은 메시지가 두 번 보일 수 있고 다음 실시간 이벤트에서 맞는다.
+- **알려진 한계 (c)**: 저장된 메시지나 `execution.ai_message` 의 메시지 목록으로 채운 대화에서는 앞 노드의 폼 제출 · 버튼 클릭에서 주입된 메시지가 카드가 아닌 사용자 말풍선으로 보인다. 글 앞의 출처 접두(`[from <nodeLabel>]`)도 그대로 보인다. [대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다) 에서 기각한 원문 표시에 해당한다. 전부터 있던 동작이고 표시 방식은 NERV Task `CLE-T-8GAWWA` 에서 정한다.
 
 ### 같은 노드의 다음 입력 대기는 저장된 턴 수로 가린다
 
