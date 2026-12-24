@@ -28,6 +28,12 @@ import {
   type AuthTokenExpiredPayload,
 } from './websocket-events.types';
 import { corsOriginCallback } from '../../common/utils/cors-origins';
+import {
+  type WorkspaceRoleName,
+  type WorkspaceRoleRejection,
+  workspaceRoleRejection,
+} from '../../common/constants/workspace-roles';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { WsErrorCode, type WsErrorCodeValue } from './ws-error-codes';
 import { WsRedisAdapterProvider } from './ws-redis-adapter';
 import { WsRateLimitGuard } from './ws-rate-limit.guard';
@@ -136,6 +142,11 @@ type AuthenticatedSocket = Socket & {
 // 본 상수를 공유하지 않고 자체 리터럴을 유지한다(경로 간 커플링 차단).
 const MSG_NOT_AUTHENTICATED = 'Not authenticated';
 const MSG_NOT_AUTHORIZED_EXECUTION = 'Not authorized for this execution';
+/** `retry_last_turn` 이 내부 오류로 실패했을 때의 문구. 오류 내용은 서버 로그에만 남긴다. */
+const MSG_RETRY_FAILED = 'Retry failed';
+
+/** 재개 명령과 마지막 턴 재시도에 필요한 최소 역할(CLE-ACCT-WS-MEMBER 「권한 매트릭스」). REST `/continue` 의 `@Roles('editor')` 와 같다. */
+const COMMAND_REQUIRED_ROLES: readonly WorkspaceRoleName[] = ['editor'];
 
 // @Public() bypasses the global JwtAuthGuard for WebSocket message handlers.
 // Authentication is handled manually in handleConnection() via JWT verification.
@@ -190,6 +201,8 @@ export class WebsocketGateway
     // CLE-API-WS-MSG §4.6 — 채널 발행을 다른 서버 인스턴스의 구독 소켓에도 전달하는
     // Socket.IO Redis adapter. Redis 미설정이면 메모리 adapter 그대로다.
     private readonly wsRedisAdapter: WsRedisAdapterProvider,
+    // CLE-API-WS-EVENTS-COMMANDS 「역할」 — 명령마다 지금 역할을 읽는다(`WorkspacesModule` 은 전역 모듈이다).
+    private readonly workspacesService: WorkspacesService,
   ) {}
 
   /**
@@ -618,6 +631,97 @@ export class WebsocketGateway
   }
 
   /**
+   * CLE-API-WS-EVENTS-COMMANDS 「역할」 — 명령 핸들러 공통: 편집자 이상인지 판정한다. 거부면 본문을, 통과면 `null` 을 준다.
+   *
+   * 역할은 명령마다 DB 에서 읽는다. 소켓은 연결할 때의 토큰 클레임만 들고 있어서, 연결할 때 읽어 두면 그 뒤 뷰어로 내려가거나
+   * 제거된 멤버가 계속 응답할 수 있다. 판정은 HTTP 의 `RolesGuard` 와 같은 함수가 한다. 핸들러에 `@Roles()` 를 붙이면 안 된다 —
+   * 소켓 요청에는 `request.user` 가 없어 가드가 모든 요청을 거부한다(CLE-API-WS §1).
+   *
+   * 조회가 실패하면 그대로 던진다. 호출부는 자기 ack 모양의 내부 오류로 거부한다(통과시키지 않는다).
+   */
+  private async findCommandRoleRejection(auth: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<WorkspaceRoleRejection | null> {
+    // 워크스페이스를 모르는 소켓('')은 어느 워크스페이스의 멤버도 아니다. uuid 컬럼에 '' 을 조회하지 않는다.
+    const role = auth.workspaceId
+      ? await this.workspacesService.getMemberRole(
+          auth.workspaceId,
+          auth.userId,
+        )
+      : null;
+    return workspaceRoleRejection(role, COMMAND_REQUIRED_ROLES);
+  }
+
+  /**
+   * 재개 명령 4종의 역할 거부 ack(평면 모양). 통과면 `null` 이다. `retry_last_turn` 은 중첩 모양이라 `buildRetryRoleRejectionAck` 가 만든다.
+   */
+  private async buildContinuationRoleRejectionAck(
+    event: string,
+    auth: { userId: string; workspaceId: string },
+    fallbackMessage: string,
+  ): Promise<{
+    event: string;
+    data: { success: false; error: string; errorCode?: string };
+  } | null> {
+    try {
+      const rejection = await this.findCommandRoleRejection(auth);
+      return (
+        rejection && {
+          event,
+          data: {
+            success: false,
+            error: rejection.message,
+            errorCode: rejection.code,
+          },
+        }
+      );
+    } catch (err: unknown) {
+      return this.buildContinuationErrorAck(event, err, fallbackMessage);
+    }
+  }
+
+  /** `retry_last_turn` 의 역할 거부 ack(중첩 모양). 통과면 `null`, 역할 조회가 실패하면 내부 오류로 거부한다. */
+  private async buildRetryRoleRejectionAck(
+    event: string,
+    auth: { userId: string; workspaceId: string },
+    target: { executionId: string; nodeExecutionId: string },
+  ): Promise<{
+    event: string;
+    data: {
+      success: false;
+      executionId: string;
+      nodeExecutionId: string;
+      resumed: false;
+      error: { code: string; message: string };
+    };
+  } | null> {
+    let error: { code: string; message: string } | null;
+    try {
+      error = await this.findCommandRoleRejection(auth);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `[${event}] role lookup failed: ${
+          err instanceof Error ? (err.stack ?? err.message) : String(err)
+        }`,
+      );
+      error = { code: WsErrorCode.INTERNAL_ERROR, message: MSG_RETRY_FAILED };
+    }
+    return (
+      error && {
+        event,
+        data: {
+          success: false,
+          executionId: target.executionId,
+          nodeExecutionId: target.nodeExecutionId,
+          resumed: false,
+          error: { code: error.code, message: error.message },
+        },
+      }
+    );
+  }
+
+  /**
    * CLE-API-WS-EVENTS-COMMANDS — 명령 핸들러 공통: execution 의 workspace 소유 검증.
    * `verifyOwnership` 은 NotFound 로 통일(Forbidden 금지 — executionId 존재 추론
    * 차단, §7.1 IDOR 정책·sibling handler 일치). 소유 불일치·부재·DB 오류는 모두
@@ -656,7 +760,7 @@ export class WebsocketGateway
       errorCode?: string;
     };
   }> {
-    // CLE-API-WS-EVENTS-COMMANDS — 인증 + IDOR(소유권) 가드 공통 helper. 거부 ack 는 본
+    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper. 거부 ack 는 본
     // 핸들러의 flat shape(§7.2)으로 직접 조립한다.
     const auth = this.getCommandAuthContext(client);
     if (!auth) {
@@ -665,6 +769,12 @@ export class WebsocketGateway
         data: { success: false, error: MSG_NOT_AUTHENTICATED },
       };
     }
+    const roleRejection = await this.buildContinuationRoleRejectionAck(
+      'execution.form_submitted',
+      auth,
+      'Form submission failed',
+    );
+    if (roleRejection) return roleRejection;
     if (
       !(await this.verifyExecutionOwnership(data.executionId, auth.workspaceId))
     ) {
@@ -726,7 +836,7 @@ export class WebsocketGateway
       errorCode?: string;
     };
   }> {
-    // CLE-API-WS-EVENTS-COMMANDS — 인증 + IDOR(소유권) 가드 공통 helper (flat ack §7.2).
+    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper (flat ack §7.2).
     const auth = this.getCommandAuthContext(client);
     if (!auth) {
       return {
@@ -734,6 +844,12 @@ export class WebsocketGateway
         data: { success: false, error: MSG_NOT_AUTHENTICATED },
       };
     }
+    const roleRejection = await this.buildContinuationRoleRejectionAck(
+      'execution.click_button.ack',
+      auth,
+      'Button click failed',
+    );
+    if (roleRejection) return roleRejection;
     if (
       !(await this.verifyExecutionOwnership(data.executionId, auth.workspaceId))
     ) {
@@ -795,8 +911,8 @@ export class WebsocketGateway
       errorCode?: string;
     };
   }> {
-    // CLE-API-WS-EVENTS-COMMANDS — 인증 + IDOR(소유권) 가드 공통 helper (flat ack §7.2).
-    // (subscription 체크는 첫 단계 방어, 실제 권한 검증은 verifyOwnership 가 담당.)
+    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper (flat ack §7.2).
+    // (subscription 체크는 첫 단계 방어, 실제 권한 검증은 역할 판정과 verifyOwnership 가 담당.)
     const auth = this.getCommandAuthContext(client);
     if (!auth) {
       return {
@@ -804,6 +920,12 @@ export class WebsocketGateway
         data: { success: false, error: MSG_NOT_AUTHENTICATED },
       };
     }
+    const roleRejection = await this.buildContinuationRoleRejectionAck(
+      'execution.submit_message.ack',
+      auth,
+      'Message submission failed',
+    );
+    if (roleRejection) return roleRejection;
     if (
       !(await this.verifyExecutionOwnership(data.executionId, auth.workspaceId))
     ) {
@@ -862,7 +984,7 @@ export class WebsocketGateway
       errorCode?: string;
     };
   }> {
-    // CLE-API-WS-EVENTS-COMMANDS — 인증 + IDOR(소유권) 가드 공통 helper (flat ack §7.2).
+    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper (flat ack §7.2).
     const auth = this.getCommandAuthContext(client);
     if (!auth) {
       return {
@@ -870,6 +992,12 @@ export class WebsocketGateway
         data: { success: false, error: MSG_NOT_AUTHENTICATED },
       };
     }
+    const roleRejection = await this.buildContinuationRoleRejectionAck(
+      'execution.end_conversation.ack',
+      auth,
+      'End conversation failed',
+    );
+    if (roleRejection) return roleRejection;
     if (
       !(await this.verifyExecutionOwnership(data.executionId, auth.workspaceId))
     ) {
@@ -942,10 +1070,10 @@ export class WebsocketGateway
     };
   }> {
     const event = 'execution.retry_last_turn.ack';
-    // CLE-API-WS-EVENTS-COMMANDS — 인증 + IDOR(소유권) 가드 공통 helper. 거부 ack 는 본
-    // 핸들러의 nested shape(§4.2: { error: { code, message } })으로 직접 조립한다 —
-    // continuation 4종(flat)과 의도적으로 다른 계층이라 UNAUTHENTICATED/NOT_FOUND
-    // 코드와 'Execution not found' 문구를 helper 가 아닌 핸들러가 소유한다.
+    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper. 거부 ack 는
+    // nested shape(§4.2: { error: { code, message } })으로 만든다 — continuation 4종(flat)과
+    // 의도적으로 다른 계층이다. UNAUTHENTICATED/NOT_FOUND 코드와 'Execution not found' 문구는
+    // 이 핸들러가, 역할 거부 ack 는 buildRetryRoleRejectionAck 가 만든다.
     const auth = this.getCommandAuthContext(client);
     if (!auth) {
       return {
@@ -962,6 +1090,13 @@ export class WebsocketGateway
         },
       };
     }
+
+    const roleRejection = await this.buildRetryRoleRejectionAck(
+      event,
+      auth,
+      data,
+    );
+    if (roleRejection) return roleRejection;
 
     // verifyOwnership 은 NotFound 로 통일 — Forbidden 으로 응답하면 attacker 가
     // executionId 의 존재 여부를 추론할 수 있다 (sibling handler 정책 일치, S1).
@@ -1048,7 +1183,7 @@ export class WebsocketGateway
         err instanceof RetryLastTurnError ||
         err instanceof InvalidExecutionStateError
           ? err.message
-          : 'Retry failed';
+          : MSG_RETRY_FAILED;
       return {
         event,
         data: {

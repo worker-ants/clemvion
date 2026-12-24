@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS-AUTHZ"
 title: "워크스페이스와 멤버 — API 인가"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-WS"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-WS"]
 area: "CLE-ACCT"
-content_hash: "180766409ed9b886ffe51a6b5887a1bd2b070febe3f0b1daa572c1cc52e47a62"
-read_as: "approved_fallback"
-task: "CLE-T-22Y9NQ"
+content_hash: "2011c19d3fc5453f32692617f2cc9da8e1c28b9b4c97b0c91c693f892635354b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "29ace65fe970a0a1550baae711a0c7be23bb7105af0d61e22f949119fbdcbf98"
-etag: "sha256-cfbe37ddab7108b8561ed1dff7e333c3b9e3b76b9b353c5fc93fd3c303466b2d"
+mirror_sha256: "ea3f8a3e87c8bd8d4eb2f30eac9645cb52d587cc0409f5c6abe2ed0f8339b0ed"
+etag: "sha256-621ad24c5dc6d6347373684be0379bae3b85698af150c1665da57c2192a59c0b"
 ---
 ## 개요
 
@@ -36,7 +36,7 @@ etag: "sha256-cfbe37ddab7108b8561ed1dff7e333c3b9e3b76b9b353c5fc93fd3c303466b2d"
 - 헤더가 없으면 현재 워크스페이스는 `jwt.strategy` 가 이미 멤버십을 확인한 토큰 클레임 값이라 추가 검사가 필요 없다. 검증이 필요한 경로는 헤더 값이 토큰 클레임 값을 덮을 때다.
 - 가드는 `@WorkspaceId()` 를 소비하는(`handlerConsumesWorkspaceId`) 라우트와 경로 파라미터로 받는 워크스페이스 없이 `@Roles()` 가 붙은 라우트에서 헤더 · 토큰이 가리키는 현재 워크스페이스를 검사한다. `@Roles()` 라우트는 파라미터로 드러내지 않아도 토큰의 `activeWorkspaceId` 클레임이 가리키는 현재 워크스페이스를 쓸 수 있어서다. 경로로 받는 워크스페이스(`@WorkspaceParam(...)`)는 아래 「경로 파라미터로 받는 워크스페이스」 가 다룬다. 그 라우트는 검증에서 빠지는 것이 아니라 인가 대상이 경로 값으로 바뀐다. `@WorkspaceId()` 도 함께 쓸 때만 헤더 · 토큰이 가리키는 현재 워크스페이스의 멤버십을 따로 본다.
 - 제외 대상은 (a) `@Public()` 라우트와 `request.user` 가 없는 미인증 요청(판정은 `JwtAuthGuard` 몫), (b) `@Roles()` · `@WorkspaceId()` · `@WorkspaceParam(...)` 을 하나도 쓰지 않는 라우트다. 시스템 전역 API `GET /api/system-status/overview` 가 (b) 의 예이고 헤더가 와도 멤버십을 확인하지 않는다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
-- WebSocket 게이트웨이는 (a) 에 든다. 게이트웨이는 `@Public()` 이고 소켓 요청에는 `request.user` 가 없다. 핸드셰이크에서 토큰의 서명과 `exp` 만 확인하고 토큰 클레임의 워크스페이스를 그대로 쓴다. 그래서 멤버 제거는 액세스 토큰 만료(최대 15분)까지 소켓에 반영되지 않는다. 이 창은 받아들인 동작이다([WebSocket 연결 「멤버 제거는 …」](../CLE-API/CLE-API-WS-CONN.md#멤버-제거는-액세스-토큰-만료까지-소켓에-전파하지-않는다)).
+- WebSocket 게이트웨이는 (a) 에 든다. 게이트웨이는 `@Public()` 이고 소켓 요청에는 `request.user` 가 없다. 핸드셰이크에서 토큰의 서명과 `exp` 만 확인하고 토큰 클레임의 워크스페이스를 그대로 쓴다. 그래서 멤버 제거는 액세스 토큰 만료(최대 15분)까지 구독에 반영되지 않는다. 이 창은 받아들인 동작이다([WebSocket 연결 「멤버 제거는 …」](../CLE-API/CLE-API-WS-CONN.md#멤버-제거는-액세스-토큰-만료까지-소켓에-전파하지-않는다)). 재개 명령과 마지막 턴 재시도는 명령마다 역할을 DB 에서 읽고 가드와 같은 코드로 거부한다.
 
 ### 경로 파라미터로 받는 워크스페이스
 

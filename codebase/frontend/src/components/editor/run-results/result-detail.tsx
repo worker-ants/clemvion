@@ -38,7 +38,7 @@ import { ExtractedFieldsCard } from "./extracted-fields-card";
 import { LlmInformationTab } from "./llm-information-tab";
 import { DynamicFormUI } from "./dynamic-form-ui";
 import { ButtonBar } from "./button-bar";
-import { ConversationInspector } from "./conversation-inspector";
+import { ConversationInspector, canRetrySystemError } from "./conversation-inspector";
 import { BackgroundRunSection } from "./background-run-section";
 import { SopTraceTab } from "./sop-trace/sop-trace-tab";
 import { parseHistoryMessages } from "./conversation-utils";
@@ -46,6 +46,7 @@ import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
 import { formatDate } from "@/lib/utils/date";
 import { formatDuration } from "./utils";
 import { parseButtonConfig, openExternalLink } from "./button-config";
+import { useHasRole } from "@/components/auth/role-gate";
 import { useLocale, useT, type TFunction } from "@/lib/i18n";
 import { translateNodeError } from "@/lib/i18n/backend-labels";
 
@@ -947,6 +948,8 @@ interface ResultDetailProps {
   promptRender?: PromptRender;
   onButtonClick: () => void;
   onConversationEnd: () => void;
+  /** 보낸 명령이 실패했을 때 부른다. 실행 상세 화면이 입력 대기를 되살리는 신호로 쓴다. */
+  onCommandFailed?: () => void;
   /**
    * Dispatches a change to the shared conversation-item selection. Called
    * when the user clicks a message inside the Preview-tab conversation or
@@ -976,9 +979,17 @@ export function ResultDetail({
   promptRender,
   onButtonClick,
   onConversationEnd,
+  onCommandFailed,
   onSelectConversationItem,
 }: ResultDetailProps) {
-  const commands = useExecutionInteractionCommands(executionId);
+  const t = useT();
+  const commands = useExecutionInteractionCommands(
+    executionId,
+    onCommandFailed,
+  );
+  // 실행을 이어 가는 입력은 편집자 이상만 쓴다(REQ-WSPACE-074 · 075). 서버도 막지만 뷰어가 보내고 거절당하지 않게
+  // 여기서 한 번만 판정해 하위 컴포넌트의 입력을 끈다.
+  const isReadOnly = !useHasRole("editor");
 
   const handleSelectMessage = useCallback(
     (index: number) => onSelectConversationItem?.(index),
@@ -1221,6 +1232,7 @@ export function ResultDetail({
       onSubmitForm={handleAiRenderFormSubmit}
       onRespondSopCard={handleSopCardRespond}
       promptRender={promptRender}
+      isReadOnly={isReadOnly}
     />
   ) : isConversationHistory ? (
     // 정상 종결(completed)과 오류 종결(failed) 모두 여기로 온다 — Inv-8 에 따라
@@ -1242,6 +1254,7 @@ export function ResultDetail({
       turnRefIndex={turnRefIndex}
       onJumpToReferences={handleJumpToReferences}
       onRetryLastTurn={handleRetryLastTurn}
+      isReadOnly={isReadOnly}
     />
   ) : null;
 
@@ -1259,6 +1272,7 @@ export function ResultDetail({
         key={result.nodeId}
         formConfig={formConfig as Record<string, unknown>}
         onSubmit={handleFormSubmit}
+        isReadOnly={isReadOnly}
       />
     ) : null;
 
@@ -1270,6 +1284,7 @@ export function ResultDetail({
             onPortButtonClick={handlePortButtonClick}
             onLinkButtonClick={handleLinkButtonClick}
             previewOnly
+            isReadOnly={isReadOnly}
           />
         )
       : (() => {
@@ -1281,6 +1296,7 @@ export function ResultDetail({
               onPortButtonClick={handlePortButtonClick}
               onLinkButtonClick={handleLinkButtonClick}
               onContinueClick={handleContinueClick}
+              isReadOnly={isReadOnly}
             />
           );
         })()
@@ -1303,6 +1319,19 @@ export function ResultDetail({
     !!formPreview ||
     !!buttonsPreview ||
     (isPresentation && !!result.outputData);
+
+  // 뷰어가 끈 입력을 보게 되는 화면에만 이유를 보인다. 끝난 대화는 재시도할 수 있는 오류가 있을 때만이다.
+  const showReadOnlyNotice =
+    isReadOnly &&
+    (isWaitingForm ||
+      isWaitingButtons ||
+      isWaitingConversation ||
+      (isConversationHistory &&
+        effectiveConversationMessages.some(
+          (m) =>
+            !!m.systemError &&
+            canRetrySystemError(m.systemError, handleRetryLastTurn),
+        )));
 
   return (
     <div className="h-full overflow-hidden flex flex-col">
@@ -1332,6 +1361,15 @@ export function ResultDetail({
           </span>
         )}
       </div>
+
+      {showReadOnlyNotice && (
+        <p
+          role="note"
+          className="mx-3 mb-2 shrink-0 rounded border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))]"
+        >
+          {t("editor.runResults.readOnlyInputNotice")}
+        </p>
+      )}
 
       {/* Content */}
       <div className="flex-1 overflow-hidden flex flex-col">

@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-COMMANDS"
 title: "WebSocket 이벤트와 명령 — 실행 제어 명령과 ack"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "ef6b67ffe26375de3a466b95a9eb81c5f23cd6c86dcc8433a00258e71fd6e8df"
+content_hash: "07354dc1ccad6248a921e0c9070e42e3c42a05b360c818a3fa91e060af3caeae"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "58c939f7dda37cbac25b0f185bf006ee3591917dd17227631a651891bb8fed29"
-etag: "sha256-230bb08cc093ce969a4e12d857440ff4b64adfd80a191f34b0be9d0bd1685da0"
+mirror_sha256: "2f5b07e50754f85ef159aadb25fb5071e331c4103f0da671f65b502204655f1f"
+etag: "sha256-82c8c77d1a978ebc27ec3b3a3db8447c2a2a6eca612cc8e57de623d7c5c626d6"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -34,9 +34,11 @@ etag: "sha256-230bb08cc093ce969a4e12d857440ff4b64adfd80a191f34b0be9d0bd1685da0"
 | `execution.step` _(계획, 미구현)_ | `{ executionId }` | 노드 하나만 실행하고 다시 정지(같은 로드맵) |
 | `execution.submit_form` | `{ executionId, formData }` | Form 노드에 사용자 입력 제출. SOP 에이전트 노드의 확인 카드 응답도 이 명령이다. `formData` 는 `{ decision, caseId, actionId, version, changes? }` 이다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `nodeId`·`toolCallId` 는 **클라이언트가 보내는 필드가 아니다.** 대기 노드는 서버가 조회하고([큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증)), AI 에이전트 `render_form` 응답의 `toolCallId` 는 서버가 보관한 `pendingFormToolCall` 재개 상태로 맞춘다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). 외부 wire 는 이 형태를 유지하고 내부 재개 버스만 `{type:'form_submitted', formData}` 로 감싼다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
 | `execution.click_button` | `{ executionId, nodeId?, buttonId }` | 버튼이 설정된 Presentation 노드의 버튼 클릭. `buttonId` 는 port 타입 버튼의 UUID 또는 `__continue__`(link 전용일 때 Continue 동작). `nodeId` 는 선택이다. **보내면** 발행 쪽이 실제 대기 노드와 대조하고 보내지 않으면 `executionId` 와 상태 조회만으로 대기 노드를 찾는다(프론트엔드는 보내지 않아 실제로는 쓰이지 않는다) |
-| `execution.submit_message` | `{ executionId, nodeId, message }` | AI 에이전트 멀티턴의 사용자 메시지 전송. **폼 우회**: `interactionType: 'ai_form_render'` 로 대기 중에 이 명령이 오면 서버가 `pendingFormToolCall.toolCallId` 와 맞는 `render_form` 도구의 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채우고 `pendingFormToolCall` 을 비운 뒤 일반 `ai_user` 턴을 진행한다. LLM 의 다음 추론을 자유롭게 둔다. 화면의 메시지 입력은 늘 활성이다(폼 우회 허용) |
+| `execution.submit_message` | `{ executionId, nodeId, message }` | AI 에이전트 멀티턴의 사용자 메시지 전송. **폼 우회**: `interactionType: 'ai_form_render'` 로 대기 중에 이 명령이 오면 서버가 `pendingFormToolCall.toolCallId` 와 맞는 `render_form` 도구의 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채우고 `pendingFormToolCall` 을 비운 뒤 일반 `ai_user` 턴을 진행한다. LLM 의 다음 추론을 자유롭게 둔다. 폼 대기 중에도 화면의 메시지 입력은 활성이다(폼 우회 허용. 뷰어에게는 비활성이다) |
 | `execution.end_conversation` | `{ executionId, nodeId }` | AI 에이전트 멀티턴 대화 종료 요청 |
 | `execution.retry_last_turn` | `{ executionId, nodeExecutionId }` | 마지막 턴 재시도. AI 에이전트(멀티턴)나 SOP 에이전트 노드가 재시도 가능한 에러(`outputData.output.error.details.retryable === true`, 래퍼 한 겹 아래)로 끝난 뒤 같은 `nodeId` 의 새 노드 실행 행을 만들어 실패한 턴으로 다시 들어간다. 정보 추출기는 지원하지 않는다. 노드별 대상과 다시 도는 범위는 [마지막 턴 재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#보존-예외-_retrystate) 에 있다. `nodeId` 대신 `nodeExecutionId` 를 쓰는 이유는 같은 `nodeId` 가 노드 실행 행을 여럿 가질 수 있어 행 단위 식별이 필요하기 때문이다. 워크플로우 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) 과 다르다. 같은 실행 안에서 노드 단위로 다시 시도한다 |
+
+**역할**: 재개 명령 넷과 `retry_last_turn` 은 편집자 이상만 쓴다([권한 매트릭스](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#권한-매트릭스)). 게이트웨이는 명령마다 소켓 워크스페이스에서의 역할을 DB 에서 다시 읽는다. 그래서 연결한 뒤 뷰어로 내려가거나 제거된 멤버도 거부한다. 검사 순서는 HTTP 와 같게 인증, 역할, 실행 소유 순이다. 역할을 읽지 못하면 거부한다. EIA 토큰과 채팅 채널로 들어오는 외부 사용자의 응답은 이 명령을 거치지 않아 역할을 보지 않는다.
 
 ### 2.1 ack 형태
 
@@ -103,16 +105,17 @@ etag: "sha256-230bb08cc093ce969a4e12d857440ff4b64adfd80a191f34b0be9d0bd1685da0"
 
 | 코드 | 설명 |
 |------|------|
+| `EDITOR_REQUIRED` · `NOT_A_MEMBER` | 역할이 편집자보다 낮음 · 그 워크스페이스의 멤버가 아님. `error` 는 HTTP 가드 거부와 같은 문장이다([가드 거부 에러 코드](../CLE-ACCT/CLE-ACCT-WS.md#가드-거부-에러-코드)). `retry_last_turn` 은 같은 코드를 중첩 `error.code` 로 싣는다 |
 | `INVALID_BUTTON_ID` | 존재하지 않는 버튼 ID |
 | `INVALID_EXECUTION_STATE` | 실행이 기대한 상태가 아님(네 명령은 입력 대기를, `retry_last_turn` 은 `failed` 를 기대). WebSocket 전용 코드다. REST 진입점은 422 `INVALID_STATE` 로 적는다(의도한 분리) |
 | `EXECUTION_MESSAGE_TOO_LONG` | `submit_message` 메시지가 최대 길이(10000자)를 넘음. 발행 쪽 동기 검증(typed `MessageTooLongError`) |
 | `VALIDATION_ERROR` | `submit_form` 필드 검증 실패(필수, 타입, minLength·maxLength, min·max, 정규식, select·radio 선택지, `type:'file'` MIME·크기·개수). 발행 쪽 `continueExecution` 관문이 노드 설정의 필드 정의로 동기 검증한다(typed `FormValidationError`). EIA REST 의 `400 VALIDATION_ERROR` 와 같은 뜻, 같은 검증 지점이다. SOP 에이전트 노드에 온 `submit_form` 은 필드 정의 대신 카드 응답 형식(`decision` 세 값, `caseId` · `actionId` 문자열, `version` 정수, `changes` 객체)을 같은 관문에서 검사한다. 대기 표면이 `sop_confirmation` 이든 `ai_conversation` 이든 같다. 키가 지금 카드와 다르기만 한 응답은 거부하지 않는다. 실행 상태는 유지되어 다시 제출할 수 있다. ack 는 평면 `{ success:false, error, errorCode:'VALIDATION_ERROR' }` 이고 **필드별 `details[]` 가 없다.** 필드별 상세(`{field,message,code}`)는 EIA REST 경로(`400` body `error.details[]`, [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md))에서만 준다. WebSocket 클라이언트는 사람용 `error` 문자열로 폼을 다시 보인다 |
 | `EXECUTION_INTERNAL_ERROR` | 재개 처리 중 typed `ExecutionError` 가 아닌 내부 에러(DB, 서드파티, 예기치 못한 throw). ack `error` 는 **고정 일반 문자열**이고 내부 `error.message` 는 클라이언트에 보내지 않는다(서버 로그 전용) |
 
-**큐 적재 실패**: 재개 메시지를 재개 큐에 넣지 못하면(Redis 장애 등) 네 명령은 실패 ack `{ success: false, error: 'Continuation could not be queued. Please try again.' }` 를 돌려준다. `errorCode` 는 싣지 않는다. 실행은 입력 대기 그대로다. ack 는 서버에 저장되지 않으므로 클라이언트가 같은 명령을 다시 보내면 새로 처리된다. 같은 실패를 EIA REST 는 503 `EXECUTION_ENQUEUE_FAILED` 로 알린다. 503 을 받는 요청의 범위는 [EIA 수신 API와 SSE 「명령 에러」](../CLE-IX/CLE-EIA-INBOUND.md#명령-에러) 에 있다. `retry_last_turn` 의 큐 적재 실패는 §2.4 에 있다. 진입점별 표면의 기준은 [큐 워커와 동시 실행 제한 「발행 결과와 ack 에러 표면」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-결과와-ack-에러-표면) 이다.
+**큐 적재 실패**: 재개 메시지를 재개 큐에 넣지 못하면(Redis 장애 등) 네 명령은 실패 ack `{ success: false, error: 'Continuation could not be queued. Please try again.' }` 를 돌려준다. `errorCode` 는 싣지 않는다. 실행은 입력 대기 그대로다. ack 는 서버에 저장되지 않으므로 클라이언트가 같은 명령을 다시 보내면 새로 처리된다. 같은 실패를 REST `/continue` 와 EIA REST 는 503 `EXECUTION_ENQUEUE_FAILED` 로 알린다. EIA 에서 503 을 받는 요청의 범위는 [EIA 수신 API와 SSE 「명령 에러」](../CLE-IX/CLE-EIA-INBOUND.md#명령-에러) 에 있다. `retry_last_turn` 의 큐 적재 실패는 §2.4 에 있다. 진입점별 표면의 기준은 [큐 워커와 동시 실행 제한 「발행 결과와 ack 에러 표면」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-결과와-ack-에러-표면) 이다.
 
 - **누출 차단(typed·plain 분기)**: ack `error` 는 typed `ExecutionError`(`InvalidExecutionStateError` 등)면 그 클래스의 고정 클라이언트용 `message`, plain `Error` 면 호출부가 정한 고정 일반 문자열과 `errorCode='EXECUTION_INTERNAL_ERROR'` 다. 내부 메시지(스택 힌트, DB·서드파티 원문, 내부 식별자)는 서버 로그에만 남긴다. 계약과 근거는 [큐 워커와 동시 실행 제한 「발행 결과와 ack 에러 표면」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-결과와-ack-에러-표면) 이다.
-- **rehydration 실패는 ack 가 아니다.** `RESUME_CHECKPOINT_MISSING`, `RESUME_FAILED`, `RESUME_INCOMPATIBLE_STATE` 는 워커 쪽 **비동기** 실패라 ack 가 아니라 뒤따르는 `execution.cancelled` 이벤트의 `error.code` 로 알린다. 동기 ack 에 담기는 실패는 발행 쪽 사전 검증, 발행 경로의 에러, 큐 적재 실패 세 가지다. 이 세 코드는 네 명령의 재개 경로에만 해당하고 `retry_last_turn` 은 rehydration 경로를 타지 않아 대상이 아니다(§2.4). 코드 뜻은 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 에 있다.
+- **rehydration 실패는 ack 가 아니다.** `RESUME_CHECKPOINT_MISSING`, `RESUME_FAILED`, `RESUME_INCOMPATIBLE_STATE` 는 워커 쪽 **비동기** 실패라 ack 가 아니라 뒤따르는 `execution.cancelled` 이벤트의 `error.code` 로 알린다. 동기 ack 에 담기는 실패는 인증 · 역할 · 소유 거부, 발행 쪽 사전 검증, 발행 경로의 에러, 큐 적재 실패다. 이 세 코드는 네 명령의 재개 경로에만 해당하고 `retry_last_turn` 은 rehydration 경로를 타지 않아 대상이 아니다(§2.4). 코드 뜻은 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 에 있다.
 
 ### 2.4 마지막 턴 재시도 (`execution.retry_last_turn`)
 
@@ -144,17 +147,18 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 - ack payload 는 재개 명령 넷과 같이 `success: boolean` 을 담는다. §2.3 의 평면 `{ success, error }` 관례를 따르고 실패 때 평면 `errorCode` 대신 중첩 `error: { code, message }` 를 쓰는 것만 다르다.
 - ack 의 `resumed: false` 는 네 명령과 달리 발행 쪽 **동기** 실패를 반영한다. `failed` 상태 기대 불충족 같은 검증 실패와 큐 적재 실패(아래 표의 `INTERNAL_ERROR`)가 여기에 든다. `RESUME_*` 비동기 경로와 무관하다.
 
-아래 표는 `retry_last_turn` 이 돌려주는 코드다. 전송 수준 코드 전체는 [WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「7.1 에러 코드」](CLE-API-WS-MSG.md#71-에러-코드) 에 있다. 코드의 출처는 셋이다. `RETRY_*` 는 `ErrorCode`(`nodes/core/error-codes.ts`)의 값이다. `INVALID_EXECUTION_STATE` 는 `InvalidExecutionStateError` 의 `code` 리터럴이다. `UNAUTHENTICATED`·`NOT_FOUND`·`INTERNAL_ERROR` 는 전송 수준 `WsErrorCode`(`ws-error-codes.ts`)다.
+아래 표는 `retry_last_turn` 이 돌려주는 코드다. 전송 수준 코드 전체는 [WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「7.1 에러 코드」](CLE-API-WS-MSG.md#71-에러-코드) 에 있다. 코드의 출처는 넷이다. `EDITOR_REQUIRED` · `NOT_A_MEMBER` 는 HTTP 가드와 함께 쓰는 거부 본문(`common/constants/workspace-roles.ts`)이다. `RETRY_*` 는 `ErrorCode`(`nodes/core/error-codes.ts`)의 값이다. `INVALID_EXECUTION_STATE` 는 `InvalidExecutionStateError` 의 `code` 리터럴이다. `UNAUTHENTICATED`·`NOT_FOUND`·`INTERNAL_ERROR` 는 전송 수준 `WsErrorCode`(`ws-error-codes.ts`)다.
 
 | 코드 | 설명 |
 |------|------|
 | `UNAUTHENTICATED` | 소켓에 사용자 ID 가 없음. 실행 소유 검증보다 먼저 본다 |
+| `EDITOR_REQUIRED` · `NOT_A_MEMBER` | §2.3 의 같은 코드와 같다. 실행 소유 검증보다 먼저 본다 |
 | `NOT_FOUND` | 실행이 없거나 토큰 클레임의 워크스페이스가 그 실행을 소유하지 않거나 소유 확인이 실패함(DB 에러 포함). `message` 는 `Execution not found` 다. 실행의 존재 여부를 추론하지 못하게 `FORBIDDEN` 대신 이 코드를 쓴다 |
 | `RETRY_STATE_NOT_FOUND` | `NodeExecution.outputData._retryState` 가 DB 에 없거나 만료됨(`expiresAt` TTL 초과, 또는 다른 재시도가 이미 소비). 정보 추출기는 `_retryState` 를 만들지 않으므로 첫 턴의 LLM 호출 실패처럼 노드 실행이 `failed` 로 끝났고 `retryable` 이 true 여도 이 코드다. 재개 턴의 LLM 호출 실패는 노드 실행이 `completed` 로 끝나 `INVALID_EXECUTION_STATE` 다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)). 별도 토큰 필드는 payload 에 없다 |
 | `NODE_NOT_RETRYABLE` | 대상 노드의 `outputData.output.error.details.retryable === false` 이거나 재시도 가능한 에러로 끝나지 않음(정상 종결, 조건 종결 등) |
 | `RETRY_TOO_EARLY` | `outputData.output.error.details.retryAfterSec` 카운트다운이 끝나기 전 호출(서버 쪽 강제). 클라이언트가 버튼을 비활성으로 두면 정상적으로는 생기지 않는다 |
 | `INVALID_EXECUTION_STATE` | 대상 노드 실행이 `FAILED` 가 아니거나 실행이 재시도에 들어갈 수 있는 상태가 아님(사전 검증 실패). 실행이 `failed` 여도 `finishedAt` 이 비어 있으면 같은 실행의 다른 재시도 턴이 도는 중이라 이 코드다. 재개 명령의 같은 코드와 뜻을 공유한다(기대 상태만 다르다) |
-| `INTERNAL_ERROR` | 새로 만든 재시도 턴을 재개 큐에 넣지 못함(Redis 장애 등). 새 노드 실행 행은 `failed` 로 마감한다. `_retryState` 는 이미 소비됐으므로 같은 명령을 다시 보내면 `RETRY_STATE_NOT_FOUND` 가 온다. typed 에러가 아닌 예외도 이 코드로 오고 이때 `message` 는 고정 문자열 `Retry failed` 다 |
+| `INTERNAL_ERROR` | 새로 만든 재시도 턴을 재개 큐에 넣지 못함(Redis 장애 등). 새 노드 실행 행은 `failed` 로 마감한다. `_retryState` 는 이미 소비됐으므로 같은 명령을 다시 보내면 `RETRY_STATE_NOT_FOUND` 가 온다. typed 에러가 아닌 예외(역할 조회 실패 포함)도 이 코드로 오고 이때 `message` 는 고정 문자열 `Retry failed` 다 |
 
 **`_retryState` 소비 원자성과 TTL (구현 계약)**
 
@@ -204,3 +208,11 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 - 재시도 코드 표와 시스템 이벤트의 `error`·`exception` 행도 코드에 맞췄다(시스템 이벤트 표는 [WebSocket 이벤트와 명령 — 채널별 부가 이벤트 「시스템 이벤트」](CLE-API-WS-EVENTS-CHANNELS.md#6-시스템-이벤트) 에 있다).
 
 기각한 대안은 둘이다. 핸들러가 `event` 없이 `data` 만 돌려 ack callback 으로 맞추는 안은 프론트엔드 로컬 헬퍼 `emitAndAwaitAckEvent` 와 e2e 가 이미 ack 이벤트에 기대고 있어 호환만 깨진다. callback 과 이벤트를 함께 보내는 안은 callback 을 기다리는 소비자가 없고 응답 표면만 늘어 기각했다.
+
+### 재개 명령은 명령마다 역할을 다시 읽는다
+
+결정일: 2026-12-24
+
+뷰어의 입력 대기 응답을 막기로 했다([근거](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#입력-대기-응답은-편집자-이상만-한다)). 소켓은 연결할 때의 토큰 클레임만 들고 있고 클레임에 역할이 없다. 연결할 때 읽어 둔 역할을 쓰는 안은 기각했다. 그 뒤 뷰어로 내려간 멤버가 토큰 만료까지 응답할 수 있어서 요청마다 역할을 읽는 HTTP 와 달라진다. 실행 엔진의 재개 메서드에서 검사하는 안도 기각했다. EIA 와 채팅 채널이 같은 메서드를 써서 외부 사용자의 응답까지 막힌다.
+
+게이트웨이는 `@Roles()` 를 쓸 수 없어([전송 계층](CLE-API-WS.md#1-전송-계층)) 핸들러가 검사를 직접 부른다. 새 명령이 검사를 빠뜨리지 않도록 판정은 함수 하나에 두고, `execution.*` 명령 전부가 뷰어를 거부하는지 `websocket.gateway.spec.ts` 가 핸들러 목록을 읽어 확인한다.

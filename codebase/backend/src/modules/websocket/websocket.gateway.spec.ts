@@ -9,7 +9,10 @@ import { WsRateLimiterService } from './ws-rate-limiter.service';
 import { WsRateLimitGuard } from './ws-rate-limit.guard';
 import { WsErrorCode } from './ws-error-codes';
 import { WsRedisAdapterProvider } from './ws-redis-adapter';
-import { GATEWAY_OPTIONS } from '@nestjs/websockets/constants';
+import {
+  GATEWAY_OPTIONS,
+  MESSAGE_METADATA,
+} from '@nestjs/websockets/constants';
 import { MSG_AUTH_TOKEN_EXPIRING } from './websocket-events.types';
 import { ExecutionEngineService } from '../execution-engine/execution-engine.service';
 import { RetryTurnService } from '../execution-engine/retry-turn.service';
@@ -23,6 +26,7 @@ import { ExecutionsService } from '../executions/executions.service';
 import { BackgroundRunsService } from '../executions/background-runs/background-runs.service';
 import { KnowledgeBaseService } from '../knowledge-base/knowledge-base.service';
 import { WorkflowsService } from '../workflows/workflows.service';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import { CHANNEL_AUTHORIZER, ChannelAuthorizer } from './channel-authorizer';
 import { NotificationsChannelAuthorizer } from './notifications-channel-authorizer';
 import { ExecutionChannelAuthorizer } from '../executions/execution-channel-authorizer';
@@ -139,6 +143,13 @@ describe('WebsocketGateway', () => {
             // CLE-API-WS-MSG 「구독 인가」 — workflow: authorizer. 기본 통과(엔티티 반환),
             // 거부 케이스는 별도 테스트에서 mockRejectedValueOnce 로 override.
             findById: jest.fn().mockResolvedValue({ id: 'wf' }),
+          },
+        },
+        {
+          provide: WorkspacesService,
+          useValue: {
+            // 재개 명령은 편집자 이상만 쓴다. 기본은 편집자이고 거부 케이스가 override 한다.
+            getMemberRole: jest.fn().mockResolvedValue('editor'),
           },
         },
         // CLE-API-WS-MSG 「구독 인가」 — gateway 가 인라인 배열 대신 CHANNEL_AUTHORIZER 를 주입받는다.
@@ -1763,6 +1774,262 @@ describe('WebsocketGateway', () => {
       expect(result.data.error).toBe('End conversation failed');
       expect(result.data.error).not.toContain('DB constraint');
       expect(result.data.error).not.toContain('PG error');
+    });
+  });
+
+  /**
+   * 재개 명령은 편집자 이상만 쓴다(CLE-ACCT-WS-MEMBER 「권한 매트릭스」 · CLE-API-WS-EVENTS-COMMANDS 「역할」).
+   * 외부 채널(EIA · 채팅 채널 · 웹채팅)은 게이트웨이를 거치지 않고 엔진을 직접 불러 이 검사를 받지 않는다.
+   */
+  describe('재개 명령의 역할 검사', () => {
+    type CommandAck = {
+      event: string;
+      data: {
+        success: boolean;
+        error?: string | { code: string; message: string };
+        errorCode?: string;
+      };
+    };
+    interface ResumeCommand {
+      readonly command: string;
+      readonly ackEvent: string;
+      readonly send: (socket: Socket) => Promise<CommandAck>;
+      /** 이 명령이 부르는 서비스 메서드. 거부하면 부르지 않아야 한다. */
+      readonly handler: () => jest.Mock;
+    }
+
+    const engineMock = (name: string) => () =>
+      (
+        module.get(ExecutionEngineService) as unknown as Record<
+          string,
+          jest.Mock
+        >
+      )[name];
+
+    /** 실패 ack 가 평면(`error` 문자열 + `errorCode`)인 네 명령. */
+    const FLAT_COMMANDS: readonly ResumeCommand[] = [
+      {
+        command: 'execution.submit_form',
+        ackEvent: 'execution.form_submitted',
+        send: (socket) =>
+          gateway.handleSubmitForm(
+            { executionId: 'exec-1', formData: { approved: true } },
+            socket,
+          ),
+        handler: engineMock('continueExecution'),
+      },
+      {
+        command: 'execution.click_button',
+        ackEvent: 'execution.click_button.ack',
+        send: (socket) =>
+          gateway.handleClickButton(
+            { executionId: 'exec-1', nodeId: 'node-1', buttonId: 'btn-1' },
+            socket,
+          ),
+        handler: engineMock('continueButtonClick'),
+      },
+      {
+        command: 'execution.submit_message',
+        ackEvent: 'execution.submit_message.ack',
+        send: (socket) =>
+          gateway.handleSubmitMessage(
+            { executionId: 'exec-1', nodeId: 'node-1', message: 'hi' },
+            socket,
+          ),
+        handler: engineMock('continueAiConversation'),
+      },
+      {
+        command: 'execution.end_conversation',
+        ackEvent: 'execution.end_conversation.ack',
+        send: (socket) =>
+          gateway.handleEndConversation(
+            { executionId: 'exec-1', nodeId: 'node-1' },
+            socket,
+          ),
+        handler: engineMock('endAiConversation'),
+      },
+    ];
+
+    /** 실패 ack 가 중첩(`error.code` · `error.message`)인 명령. */
+    const RETRY_COMMAND: ResumeCommand = {
+      command: 'execution.retry_last_turn',
+      ackEvent: 'execution.retry_last_turn.ack',
+      send: (socket) =>
+        gateway.handleRetryLastTurn(
+          { executionId: 'exec-1', nodeExecutionId: 'ne-failed' },
+          socket,
+        ),
+      handler: () => module.get(RetryTurnService).retryLastTurn as jest.Mock,
+    };
+
+    const ALL_COMMANDS = [...FLAT_COMMANDS, RETRY_COMMAND];
+    const byCommand = (commands: readonly ResumeCommand[]) =>
+      commands.map((c) => [c.command, c] as const);
+
+    const memberRole = () =>
+      module.get(WorkspacesService).getMemberRole as jest.Mock;
+    const verifyOwnership = () =>
+      module.get(ExecutionsService).verifyOwnership as jest.Mock;
+
+    function memberSocket(): Socket {
+      const { socket } = createMockSocket({ id: 'client-role' });
+      Object.assign(socket, { userId: 'user-1', workspaceId: 'workspace-1' });
+      return socket;
+    }
+
+    /** 명령마다 다른 실패 ack 모양에서 거부 코드와 메시지를 읽는다. */
+    function rejectionOf(ack: CommandAck): { code?: string; message?: string } {
+      const { error, errorCode } = ack.data;
+      return typeof error === 'object'
+        ? { code: error.code, message: error.message }
+        : { code: errorCode, message: error };
+    }
+
+    it('게이트웨이의 `execution.*` 명령은 모두 이 표에 있다', () => {
+      const proto = WebsocketGateway.prototype as unknown as Record<
+        string,
+        unknown
+      >;
+      const commands = Object.getOwnPropertyNames(proto)
+        .map((name) => proto[name])
+        .filter((value) => typeof value === 'function')
+        .map((fn) => Reflect.getMetadata(MESSAGE_METADATA, fn) as unknown)
+        .filter(
+          (event): event is string =>
+            typeof event === 'string' && event.startsWith('execution.'),
+        );
+      expect(commands.sort()).toEqual(
+        ALL_COMMANDS.map((c) => c.command).sort(),
+      );
+    });
+
+    it.each(byCommand(FLAT_COMMANDS))(
+      '뷰어의 %s 는 평면 ack 로 EDITOR_REQUIRED 를 받고 재개하지 않는다',
+      async (_name, command) => {
+        memberRole().mockResolvedValue('viewer');
+
+        expect(await command.send(memberSocket())).toEqual({
+          event: command.ackEvent,
+          data: {
+            success: false,
+            error: 'Editor role or higher is required.',
+            errorCode: 'EDITOR_REQUIRED',
+          },
+        });
+        expect(command.handler()).not.toHaveBeenCalled();
+      },
+    );
+
+    it('뷰어의 execution.retry_last_turn 은 중첩 ack 로 EDITOR_REQUIRED 를 받고 재시도하지 않는다', async () => {
+      memberRole().mockResolvedValue('viewer');
+
+      expect(await RETRY_COMMAND.send(memberSocket())).toEqual({
+        event: RETRY_COMMAND.ackEvent,
+        data: {
+          success: false,
+          executionId: 'exec-1',
+          nodeExecutionId: 'ne-failed',
+          resumed: false,
+          error: {
+            code: 'EDITOR_REQUIRED',
+            message: 'Editor role or higher is required.',
+          },
+        },
+      });
+      expect(RETRY_COMMAND.handler()).not.toHaveBeenCalled();
+    });
+
+    it('execution.retry_last_turn 은 역할을 읽지 못하면 중첩 ack 로 INTERNAL_ERROR 를 받는다', async () => {
+      memberRole().mockRejectedValue(new Error('connect 10.0.0.5:5432'));
+
+      expect(await RETRY_COMMAND.send(memberSocket())).toEqual({
+        event: RETRY_COMMAND.ackEvent,
+        data: {
+          success: false,
+          executionId: 'exec-1',
+          nodeExecutionId: 'ne-failed',
+          resumed: false,
+          error: { code: 'INTERNAL_ERROR', message: 'Retry failed' },
+        },
+      });
+    });
+
+    describe.each(byCommand(ALL_COMMANDS))('%s', (_name, command) => {
+      it.each(['editor', 'admin', 'owner'])(
+        '%s 는 보낼 수 있다',
+        async (role) => {
+          memberRole().mockResolvedValue(role);
+
+          const ack = await command.send(memberSocket());
+
+          expect(ack.data.success).toBe(true);
+          expect(command.handler()).toHaveBeenCalledTimes(1);
+          expect(memberRole()).toHaveBeenCalledWith('workspace-1', 'user-1');
+        },
+      );
+
+      it('접속한 뒤 뷰어로 내려가면 같은 소켓의 다음 명령부터 막힌다', async () => {
+        const socket = memberSocket();
+        memberRole()
+          .mockResolvedValueOnce('editor')
+          .mockResolvedValueOnce('viewer');
+
+        expect((await command.send(socket)).data.success).toBe(true);
+        expect(rejectionOf(await command.send(socket)).code).toBe(
+          'EDITOR_REQUIRED',
+        );
+        expect(command.handler()).toHaveBeenCalledTimes(1);
+      });
+
+      it('워크스페이스에서 빠진 사용자는 NOT_A_MEMBER 를 받는다', async () => {
+        memberRole().mockResolvedValue(null);
+
+        const ack = await command.send(memberSocket());
+
+        expect(ack.data.success).toBe(false);
+        expect(rejectionOf(ack)).toEqual({
+          code: 'NOT_A_MEMBER',
+          message: 'You are not a member of this workspace.',
+        });
+        expect(command.handler()).not.toHaveBeenCalled();
+      });
+
+      it('역할을 읽지 못하면 거부하고 내부 오류 문구를 싣지 않는다', async () => {
+        memberRole().mockRejectedValue(new Error('connect 10.0.0.5:5432'));
+
+        const ack = await command.send(memberSocket());
+
+        expect(ack.data.success).toBe(false);
+        expect(rejectionOf(ack).code).toMatch(/INTERNAL_ERROR$/);
+        expect(JSON.stringify(ack)).not.toContain('10.0.0.5');
+        expect(command.handler()).not.toHaveBeenCalled();
+      });
+
+      it('역할이 모자라면 실행의 소유 검증까지 가지 않는다', async () => {
+        memberRole().mockResolvedValue('viewer');
+
+        await command.send(memberSocket());
+
+        expect(verifyOwnership()).not.toHaveBeenCalled();
+      });
+
+      it('인증되지 않은 소켓은 역할을 읽지 않고 거부한다', async () => {
+        const { socket } = createMockSocket({ id: 'no-auth' });
+
+        expect((await command.send(socket)).data.success).toBe(false);
+        expect(memberRole()).not.toHaveBeenCalled();
+      });
+
+      it('워크스페이스를 모르는 소켓은 역할을 조회하지 않고 거부한다', async () => {
+        const { socket } = createMockSocket({ id: 'no-workspace' });
+        Object.assign(socket, { userId: 'user-1' });
+
+        const ack = await command.send(socket);
+
+        expect(rejectionOf(ack).code).toBe('NOT_A_MEMBER');
+        expect(memberRole()).not.toHaveBeenCalled();
+        expect(command.handler()).not.toHaveBeenCalled();
+      });
     });
   });
 

@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 54
+version: 55
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "fb2f67a3d9b2260f24a5406261a288eb7b090021fc4cc45f6e0e37079a0e3d11"
-read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+content_hash: "6669cfad8f3d378afe4e72ea61d37de1071b657f5d99103acfb733c49ef95abf"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "b3b05fa2d0035e6fc226849e66171c4753b81918af93c6571ba6d25ec1e40bda"
-etag: "sha256-88c32c80656762e134250b13efbdecf1d44190594b0eb4f82f8894e7a2a38606"
+mirror_sha256: "4b2603df7582c7d37f27b9a0f9b861424cf7eae59a58f4bc3c878caebb5a27e3"
+etag: "sha256-683c25964dc2f991c2efdca39c30df036cc094a9e63e2417973d0a11597d2308"
 ---
 > 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 는 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -93,7 +93,7 @@ etag: "sha256-88c32c80656762e134250b13efbdecf1d44190594b0eb4f82f8894e7a2a38606"
 
 **같은 뜻을 표면마다 다른 코드로 적는다.** 상태 불일치는 REST 핵심 API 가 `INVALID_STATE`(422), WebSocket 이 `INVALID_EXECUTION_STATE`, EIA REST `/interact` 가 `STATE_MISMATCH`(409)다. 메시지 길이 초과도 WebSocket 은 `EXECUTION_MESSAGE_TOO_LONG`, EIA REST 는 `MESSAGE_TOO_LONG` 이다. 라우팅 분기를 드러내려고 일부러 나눴다([큐 워커와 동시 실행 제한 「발행 전 사전 검증」](../CLE-EXEC/CLE-EXEC-WORKER.md#발행-전-사전-검증), [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) 의 「WS 코드와 EIA 코드는 경로마다 다르게 쓴다」 Rationale).
 
-**HTTP 진입점에서만 쓰는 `EXECUTION_ENQUEUE_FAILED` 는 표면마다 나누지 않는다.** REST `stop`, EIA REST `/interact`, 채팅 채널 인바운드의 `/start` 가 이 503 을 같은 코드로 낸다(§6.7). 세 진입점 모두 재개 메시지를 큐에 넣지 못했다는 같은 뜻이다. 클라이언트가 할 일도 다시 보내기 하나다. 이 코드는 실행 엔진 사전 검증의 결과가 아니라 큐 상태를 알린다. 그래서 위에서 표면마다 나눈 코드와 부류가 다르다. 같은 503 선례인 `SERVER_SHUTTING_DOWN`(§6.7)은 REST 의 실행 시작 진입점만 낸다. 근거는 [`EXECUTION_ENQUEUE_FAILED` 를 EIA `/interact` 재개 명령에도 쓴다](CLE-API-ERRCODES-WSEIA.md#execution_enqueue_failed-를-eia-interact-재개-명령에도-쓴다) Rationale 에 있다.
+**HTTP 진입점에서만 쓰는 `EXECUTION_ENQUEUE_FAILED` 는 표면마다 나누지 않는다.** REST `stop` 과 `/continue`, EIA REST `/interact`, 채팅 채널 인바운드의 `/start` 가 이 503 을 같은 코드로 낸다(§6.7). 네 진입점 모두 재개 메시지를 큐에 넣지 못했다는 같은 뜻이다. 클라이언트가 할 일도 다시 보내기 하나다. 이 코드는 실행 엔진 사전 검증의 결과가 아니라 큐 상태를 알린다. 그래서 위에서 표면마다 나눈 코드와 부류가 다르다. 같은 503 선례인 `SERVER_SHUTTING_DOWN`(§6.7)은 REST 의 실행 시작 진입점만 낸다. 근거는 [`EXECUTION_ENQUEUE_FAILED` 를 EIA `/interact` 재개 명령에도 쓴다](CLE-API-ERRCODES-WSEIA.md#execution_enqueue_failed-를-eia-interact-재개-명령에도-쓴다) Rationale 에 있다.
 
 **이 절 제목은 가이드 가드가 읽는다.** 사용자 가이드가 인용한 에러 코드를 검사하는 가드(`guide-identifier-existence`)는 이 절과 하위 문서의 `## 6.N` 절을 탈출구로 읽는다(`CATALOG_SECTION_HEADING`). 제목이 없으면 가드가 멈추므로 이 절 제목을 바꾸는 초안은 그 상수를 함께 고치는 구현 PR 을 낸다. 가드의 소유와 판정은 [사용자 가이드 근거 규약](../CLE-ENG/CLE-ENG-GUIDEEVIDENCE.md#가이드--코드-대조-가드) 이 정한다.
 

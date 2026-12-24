@@ -24,7 +24,7 @@ A workspace is the unit that bundles your workflows, integrations, and knowledge
 | ---- | ------- |
 | **Owner** | All permissions + grant/change the Admin role + workspace delete · ownership transfer |
 | **Admin** | Invite/remove members, change settings, full resource CRUD (except granting or changing the Admin role) |
-| **Editor** | Workflows/triggers/schedules CRUD + execution |
+| **Editor** | Workflows/triggers/schedules CRUD + execution, responding to runs waiting for input, retrying the last turn of a conversation that ended in an error |
 | **Viewer** | Read-only on all resources |
 
 Integrations are an exception to this table. An integration created with Personal scope is visible only to the person who created it — Owners and Admins can't see it either. Adding an integration, and editing, re-authenticating, or requesting scopes on a Personal integration, take an Editor or above. Adding or changing an Organization integration, and switching an integration between Personal and Organization, take an Admin or above. A Viewer can view integrations and test their connection, and can delete a Personal integration they created. See [Integration management](/docs/06-integrations-and-config/integration-management) for the full permissions.

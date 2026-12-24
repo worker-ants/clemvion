@@ -9,7 +9,8 @@ import type { TranslationKey } from "@/lib/i18n";
  * 한다. 매핑 없는 code 는 `null` → 호출자가 backend 의 영문 `error` 문자열로 graceful
  * fallback (닫힌 enum 으로 단정하지 않는 관례 — `integration-error-codes.ts` 선례).
  *
- * 새 매핑 추가 시: 본 맵 + `executions.interactionError.*` 키(ko/en parity) 동시 갱신.
+ * 새 매핑 추가 시: 본 맵 + `executions.interactionError.*` 키(ko/en parity) 동시 갱신. 역할 거부처럼 REST 와
+ * 코드가 같은 것은 공용 문구 `errors.codes.*` 를 쓴다.
  */
 export const EXECUTION_INTERACTION_ERROR_CODE_TO_I18N: Readonly<
   Record<string, TranslationKey>
@@ -20,6 +21,9 @@ export const EXECUTION_INTERACTION_ERROR_CODE_TO_I18N: Readonly<
   EXECUTION_MESSAGE_TOO_LONG: "executions.interactionError.messageTooLong",
   // typed 가 아닌 내부 에러의 generic fallback — 내부 message 는 서버 로그 전용 (§7.5.2).
   EXECUTION_INTERNAL_ERROR: "executions.interactionError.internalError",
+  // 편집자 이상이 아니거나 멤버가 아님(REQ-WSPACE-074).
+  EDITOR_REQUIRED: "errors.codes.editorRequired",
+  NOT_A_MEMBER: "errors.codes.notAMember",
 };
 
 /**
@@ -45,6 +49,9 @@ export const RETRY_LAST_TURN_ERROR_CODE_TO_I18N: Readonly<
   // 다시 보내면 `RETRY_STATE_NOT_FOUND` 가 온다. 다시 누르라고 안내하지 않고 워크플로우
   // 재실행을 안내한다(`CLE-API-WS-EVENTS` 「마지막 턴 재시도」 `INTERNAL_ERROR` 행).
   INTERNAL_ERROR: "editor.conversation.systemErrorRetryFailedInternal",
+  // 재개 명령과 같은 역할 거부(REQ-WSPACE-074).
+  EDITOR_REQUIRED: "errors.codes.editorRequired",
+  NOT_A_MEMBER: "errors.codes.notAMember",
 };
 
 function lookupI18nKey(

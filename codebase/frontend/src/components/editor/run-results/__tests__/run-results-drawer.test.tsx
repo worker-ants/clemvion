@@ -1,9 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RunResultsDrawer } from "../run-results-drawer";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 import { useLocaleStore } from "@/lib/stores/locale-store";
+import {
+  resetWorkspaceViewer,
+  seedWorkspaceViewer,
+} from "@/test/seed-workspace-viewer";
 
 const { wsEmitMock, wsOnceMock } = vi.hoisted(() => ({
   wsEmitMock: vi.fn(),
@@ -94,6 +98,14 @@ function runTree() {
   const row = screen.getByRole("button", { name: /SOP 상담/ });
   return within(row.parentElement as HTMLElement);
 }
+
+// 실행을 이어 가는 입력은 편집자 이상에게만 열린다(REQ-WSPACE-075). 뷰어 화면은 `result-detail-read-only.test.tsx` 가 본다.
+beforeEach(() => {
+  seedWorkspaceViewer("editor");
+});
+afterEach(() => {
+  resetWorkspaceViewer();
+});
 
 // CLE-EXEC-RUN-DRAWER 「SOP 확인 카드 응답」 · CLE-IX-TYPES 처리 분기 매트릭스 `sop_confirmation`.
 describe("RunResultsDrawer — SOP 확인 카드 대기", () => {

@@ -202,10 +202,16 @@ describe("연결이 끊겼을 때 폼 제출은 REST 로 보낸다", () => {
     },
   );
 
-  it("그 밖의 실패(네트워크 · 5xx)는 일반 실패 문구를 띄운다", async () => {
-    continueExecutionMock.mockRejectedValue(
-      new AxiosError("Network Error", "ERR_NETWORK"),
-    );
+  it.each([
+    ["네트워크 오류", new AxiosError("Network Error", "ERR_NETWORK")],
+    [
+      "재개 메시지를 큐에 넣지 못한 503",
+      restError(503, {
+        error: { code: "EXECUTION_ENQUEUE_FAILED", message: "enqueue failed" },
+      }),
+    ],
+  ])("그 밖의 실패(%s)는 일반 실패 문구를 띄운다", async (_name, error) => {
+    continueExecutionMock.mockRejectedValue(error);
     const result = renderCommands();
     act(() => {
       result.current.submitForm({ name: "John" });

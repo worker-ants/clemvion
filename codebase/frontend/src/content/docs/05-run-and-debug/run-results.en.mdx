@@ -34,7 +34,7 @@ Running a workflow auto-opens the Run Results drawer at the bottom of the editor
 <Callout type="tip">`Ctrl + Shift + R` toggles the drawer any time. Drag the top handle to resize it — up to 60% of the viewport.</Callout>
 
 <Callout type="note">
-**When the realtime connection is delayed**: the drawer fills in as the run progresses in real time. If the realtime connection fails or no progress data arrives for 10 seconds, the editor fetches the run status again every 2 seconds and fills in the drawer's node list and statuses. If the connection has not recovered after 10 seconds, a "Realtime updates are delayed. Falling back to polling." message also appears. Once the realtime connection is back, the drawer returns to live updates, and fetching stops when the run finishes. While updates are delayed, what you see can lag by up to about 2 seconds. While the run waits for input, the AI conversation is also refreshed from the saved history, and the result of a [Retry] on the last turn shows up too. If the realtime connection is down entirely, SOP agent confirmation card answers and forms still submit, but button choices, AI chat messages, ending a conversation, and [Retry] aren't sent. Instead, a message asks you to try again once the connection is back. If you answer a card or form while disconnected, the AI reply and any next confirmation card, choices, or form that the same node then sends are added to the conversation when the run status is fetched again.
+**When the realtime connection is delayed**: the drawer fills in as the run progresses in real time. If the realtime connection fails or no progress data arrives for 10 seconds, the editor fetches the run status again every 2 seconds and fills in the drawer's node list and statuses. If the connection has not recovered after 10 seconds, a "Realtime updates are delayed. Falling back to polling." message also appears. Once the realtime connection is back, the drawer returns to live updates, and fetching stops when the run finishes. While updates are delayed, what you see can lag by up to about 2 seconds. While the run waits for input, the AI conversation is also refreshed from the saved history, and the result of a [Retry] on the last turn shows up too. If the realtime connection is down entirely, SOP agent confirmation card answers and forms still submit, but button choices, AI chat messages, ending a conversation, and [Retry] aren't sent. Instead, a message asks you to try again once the connection is back. If the server can't accept a Form node's form at that point, an error message appears. If the run is still waiting for input, the form reappears shortly so you can submit it again. The values you typed are cleared. If you answer a card or form while disconnected, the AI reply and any next confirmation card, choices, or form that the same node then sends are added to the conversation when the run status is fetched again.
 </Callout>
 
 ## Reading the timeline
@@ -69,6 +69,10 @@ For completed, failed, cancelled, or waiting nodes, the detail pane exposes sub-
 ]} />
 
 Default tab priority is `Error → Preview → Output`. If there's an error, the Error tab opens first.
+
+<Callout type="note">
+**Only editors and above can respond to a run that is waiting for input.** This covers submitting a form, pressing a button or a choice, "Confirm", "Cancel", and "Edit" on a confirmation card, sending a message, ending a conversation, and [Retry]. When a viewer opens the run results in the editor or the execution detail screen, the content is shown as usual and these inputs appear disabled. A notice at the top of the result detail reads "Only editors and above can respond or retry. Your role is view-only here." Viewers can still press link buttons that open an external address. Customer replies that come in through web chat, chat channels (such as Slack), or the external integration API don't depend on workspace roles.
+</Callout>
 
 ## SOP agent confirmation card and choices
 
@@ -173,7 +177,7 @@ Text Classifier is a single-call node, so the timeline has no assistant messages
 
 ### Retrying after an error in multi-turn conversations
 
-When a multi-turn AI Agent node or an SOP Agent node ends due to an LLM error (rate limit, server error, timeout), the **conversation is preserved**. A `system_error` entry is added at the end of the conversation inspector, and a **[Retry]** button appears next to it. Clicking it resends the last user message to the LLM.
+When a multi-turn AI Agent node or an SOP Agent node ends due to an LLM error (rate limit, server error, timeout), the **conversation is preserved**. A `system_error` entry is added at the end of the conversation inspector, and a **[Retry]** button appears next to it. Clicking it resends the last user message to the LLM. Only editors and above can press it.
 
 A multi-turn Information Extractor also gets the `system_error` entry, but it does not support retrying the last turn, so there is no **[Retry]** button. Even for a retryable error, you need to run the workflow again from the start. Single-turn nodes get no `system_error` entry, so check the Error tab and the node result for failures.
 

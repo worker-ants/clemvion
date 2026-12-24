@@ -29,11 +29,11 @@ export function workspaceRoleLevel(role: string): number {
 /**
  * 요구 역할 중 실제 문턱 — **가장 낮은** 역할. 여럿 중 하나라도 충족하면 통과하므로 가장 낮은 것이 문턱이다.
  *
- * `RolesGuard.assertMember` 와 저장소 가드 `forbidden-response-codes` 가 이 함수를 함께 쓴다 — 검사가 식을 따로 옮겨 적으면
+ * `workspaceRoleRejection`(`RolesGuard` 와 WebSocket 게이트웨이의 판정)과 저장소 가드 `forbidden-response-codes` 가 이 함수를 함께 쓴다 — 검사가 식을 따로 옮겨 적으면
  * 둘이 갈리는 날 검사가 가드가 내지 않는 코드를 요구한다. 서열 밖 문자열(서열 0)이 섞이면 그것이 문턱이 되고, 어떤 멤버도 그
  * 문턱을 넘으므로 요구가 사라진다 — `@Roles(...)` 가 `WorkspaceRoleName` 만 받아 컴파일에서 막힌다.
  *
- * `requiredRoles` 는 비어 있지 않아야 한다(호출자는 `@Roles()` 가 있을 때만 부른다 — 비면 `reduce` 가 던진다).
+ * `requiredRoles` 는 비어 있지 않아야 한다(비면 `reduce` 가 던진다). `workspaceRoleRejection` 은 빈 목록을 먼저 걸러 낸다.
  * 매개변수가 `WorkspaceRoleName[]` 이 아니라 `string[]` 인 이유: 가드 · 검사 모두 reflection 메타데이터(타입이 지워진 문자열)를
  * 넘긴다.
  */
@@ -97,6 +97,25 @@ export const ROLE_REQUIRED: Readonly<
   },
   owner: { code: 'OWNER_REQUIRED', message: 'Owner role is required.' },
 };
+
+/**
+ * 읽은 역할이 요구를 충족하는지 판정하고, 거부면 그 본문을 돌려준다(충족하면 `null`).
+ *
+ * `RolesGuard`(HTTP)와 WebSocket 게이트웨이의 재개 명령이 이 함수를 함께 쓴다. 역할 조회 결과(`role`)가 없으면 요구 역할과
+ * 무관하게 `NOT_A_MEMBER` 다. `requiredRoles` 가 비면 멤버십만 본다. 여럿이면 가장 낮은 역할이 문턱이다. 돌려준 본문은 공유
+ * 객체라 예외에 넘길 때 펼친다.
+ */
+export function workspaceRoleRejection(
+  role: string | null,
+  requiredRoles: readonly string[],
+): WorkspaceRoleRejection | null {
+  if (!role) return NOT_A_MEMBER;
+  if (requiredRoles.length === 0) return null;
+  const threshold = lowestRequiredRole(requiredRoles);
+  if (workspaceRoleLevel(role) >= workspaceRoleLevel(threshold)) return null;
+  // 여기 닿았다면 문턱의 서열이 0 보다 높다. 서열 0 인 미등록 문자열은 문턱이 될 수 없어 `threshold` 는 늘 등록된 역할이다.
+  return ROLE_REQUIRED[threshold as WorkspaceRoleName];
+}
 
 /**
  * 소유자가 아닌 멤버가 관리자 역할을 주거나 빼려 할 때의 거부(NERV CLE-ACCT-WS-MEMBER 「관리자 역할 규칙」).

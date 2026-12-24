@@ -265,6 +265,7 @@ export const editor: Dict["editor"] = {
     turnsEndReason: "{{turns}} turns — {{reason}}",
     composerWaitingPlaceholder: "Waiting for AI response...",
     composerPlaceholder: "Type a message...",
+    composerReadOnlyPlaceholder: "Only editors and above can send messages",
     endConversation: "End conversation",
     // Source-specific card labels (spec/conventions/conversation-thread.md §9.1)
     cardButtonClicked: "button clicked",
@@ -300,6 +301,9 @@ export const editor: Dict["editor"] = {
     functions: "Functions",
   },
   runResults: {
+    // Shown when a viewer opens a paused run or a retryable conversation (REQ-WSPACE-075)
+    readOnlyInputNotice:
+      "Only editors and above can respond or retry. Your role is view-only here.",
     tabPreview: "Preview",
     tabInput: "Input",
     tabOutput: "Output",

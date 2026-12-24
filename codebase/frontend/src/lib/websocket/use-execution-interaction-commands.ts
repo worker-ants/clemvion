@@ -435,9 +435,13 @@ export interface ExecutionInteractionCommands {
  * Wraps WebSocket commands used to resume a `waiting_for_input` execution.
  * Also updates the conversation store for AI chat so the user's own message
  * appears immediately, mirroring how the editor's run-results drawer behaves.
+ *
+ * `onCommandFailed` 는 보낸 명령이 실패한 것을 알게 될 때마다 부른다(WS 실패 ack, REST 제출 실패). 보내지 않은
+ * 명령에서는 부르지 않는다.
  */
 export function useExecutionInteractionCommands(
   executionId: string | null,
+  onCommandFailed?: () => void,
 ): ExecutionInteractionCommands {
   const addConversationMessage = useExecutionStore(
     (s) => s.addConversationMessage,
@@ -484,14 +488,15 @@ export function useExecutionInteractionCommands(
       addConversationMessage(optimisticItem);
       setWaitingAiResponse(true);
       if (!target.ws) {
-        submitFormOverRest(t, target.executionId, formData, (err) =>
+        submitFormOverRest(t, target.executionId, formData, (err) => {
           settleFailedRestSubmit(
             promptReply,
             target.executionId,
             waitingNodeId,
             err,
-          ),
-        );
+          );
+          onCommandFailed?.();
+        });
         return true;
       }
       emitAndAwaitAckEvent(
@@ -501,12 +506,19 @@ export function useExecutionInteractionCommands(
         "execution.form_submitted",
         (ack) => {
           settleFailedWsSubmit(promptReply, ack, setWaitingAiResponse);
+          onCommandFailed?.();
           toast.error(localizeContinuationAckError(t, ack));
         },
       );
       return true;
     },
-    [executionId, addConversationMessage, setWaitingAiResponse, t],
+    [
+      executionId,
+      addConversationMessage,
+      setWaitingAiResponse,
+      onCommandFailed,
+      t,
+    ],
   );
 
   const clickButton = useCallback(
@@ -518,11 +530,14 @@ export function useExecutionInteractionCommands(
         "execution.click_button",
         { executionId: target.executionId, buttonId },
         "execution.click_button.ack",
-        (ack) => toast.error(localizeContinuationAckError(t, ack)),
+        (ack) => {
+          onCommandFailed?.();
+          toast.error(localizeContinuationAckError(t, ack));
+        },
       );
       return true;
     },
-    [executionId, t],
+    [executionId, onCommandFailed, t],
   );
 
   const clickContinue = useCallback(() => {
@@ -533,10 +548,13 @@ export function useExecutionInteractionCommands(
       "execution.click_button",
       { executionId: target.executionId, buttonId: CONTINUE_BUTTON_ID },
       "execution.click_button.ack",
-      (ack) => toast.error(localizeContinuationAckError(t, ack)),
+      (ack) => {
+        onCommandFailed?.();
+        toast.error(localizeContinuationAckError(t, ack));
+      },
     );
     return true;
-  }, [executionId, t]);
+  }, [executionId, onCommandFailed, t]);
 
   const sendMessage = useCallback(
     (nodeId: string, message: string) => {
@@ -557,12 +575,19 @@ export function useExecutionInteractionCommands(
           // not authorised). Release the "AI is responding" indicator so the
           // user can retry instead of staring at a frozen spinner.
           setWaitingAiResponse(false);
+          onCommandFailed?.();
           toast.error(localizeContinuationAckError(t, ack));
         },
       );
       return true;
     },
-    [executionId, addConversationMessage, setWaitingAiResponse, t],
+    [
+      executionId,
+      addConversationMessage,
+      setWaitingAiResponse,
+      onCommandFailed,
+      t,
+    ],
   );
 
   const endConversation = useCallback(
@@ -574,11 +599,14 @@ export function useExecutionInteractionCommands(
         "execution.end_conversation",
         { executionId: target.executionId, nodeId },
         "execution.end_conversation.ack",
-        (ack) => toast.error(localizeContinuationAckError(t, ack)),
+        (ack) => {
+          onCommandFailed?.();
+          toast.error(localizeContinuationAckError(t, ack));
+        },
       );
       return true;
     },
-    [executionId, t],
+    [executionId, onCommandFailed, t],
   );
 
   const retryLastTurn = useCallback(
@@ -595,6 +623,7 @@ export function useExecutionInteractionCommands(
         "execution.retry_last_turn.ack",
         (ack) => {
           setWaitingAiResponse(false);
+          onCommandFailed?.();
           toast.error(localizeRetryAckError(t, ack));
         },
         () => {
@@ -605,7 +634,7 @@ export function useExecutionInteractionCommands(
       );
       return true;
     },
-    [executionId, setWaitingAiResponse, t],
+    [executionId, setWaitingAiResponse, onCommandFailed, t],
   );
 
   return {
