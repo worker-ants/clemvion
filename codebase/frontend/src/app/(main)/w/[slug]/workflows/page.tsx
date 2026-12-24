@@ -147,22 +147,26 @@ export default function WorkflowsPage() {
   useEffect(() => {
     setPageRef.current = setPage;
   }, [setPage]);
+  // 확정된 값과 다를 때만 타이머를 건다. 입력이 없는데 목록을 연 지 300ms 뒤 setPage(1) 이 돌면
+  // 그 `router.replace` 가 진행 중인 화면 이동을 취소하고 `?page=` 로 연 주소도 1페이지로 돌린다.
   useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPageRef.current(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   // §2.3 태그 필터도 검색과 동일하게 debounce 하고, 확정 시 page 를 리셋한다.
   useEffect(() => {
+    if (tagFilter === debouncedTag) return;
     const timer = setTimeout(() => {
       setDebouncedTag(tagFilter);
       setPageRef.current(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [tagFilter]);
+  }, [tagFilter, debouncedTag]);
 
   // Close menu on outside click
   useEffect(() => {

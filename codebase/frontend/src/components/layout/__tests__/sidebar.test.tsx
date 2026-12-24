@@ -66,10 +66,11 @@ vi.mock("@/lib/stores/workspace-store", () => ({
       switchWorkspace: vi.fn(),
     }),
 }));
+const sidebarState = vi.hoisted(() => ({ collapsed: false }));
 vi.mock("@/lib/stores/sidebar-store", () => ({
   useSidebarStore: (sel: (s: unknown) => unknown) =>
     sel({
-      collapsed: false,
+      collapsed: sidebarState.collapsed,
       toggleCollapse: vi.fn(),
       setIsSmall: vi.fn(),
       setIsMedium: vi.fn(),
@@ -399,5 +400,41 @@ describe("Sidebar — notification UI (integration_action_required)", () => {
       expect(screen.getByText("Integration alert")).toBeInTheDocument();
       expect(screen.getByText("Execution failed")).toBeInTheDocument();
     });
+  });
+});
+
+// 접힌 사이드바는 아이콘과 배지만 그린다. 이름이 `title` 에만 있으면 배지가 뜬 뒤 버튼 이름이
+// 배지 숫자("1")로 바뀐다. 버튼 내용이 `title` 보다 먼저 이름이 되기 때문이다(CLE-T-W2GMJH).
+describe("Sidebar — 알림 벨의 접근 가능한 이름", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    sidebarState.collapsed = false;
+  });
+
+  it.each([
+    ["접힌", true],
+    ["펼친", false],
+  ])("%s 상태에서 배지가 떠도 이름에 알림이 남는다", async (_label, collapsed) => {
+    sidebarState.collapsed = collapsed;
+    mockNotifResponse([
+      {
+        id: "n1",
+        title: "t",
+        message: "m",
+        isRead: false,
+        createdAt: "2026-11-26T00:00:00Z",
+      },
+    ]);
+    await act(async () => {
+      render(<Sidebar />, { wrapper: createWrapper() });
+    });
+
+    const badge = await screen.findByText("1");
+    expect(badge.closest("button")).toHaveAccessibleName(
+      /sidebar\.notifications.*1/,
+    );
   });
 });

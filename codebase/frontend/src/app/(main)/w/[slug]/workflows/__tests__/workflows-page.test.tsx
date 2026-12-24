@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, act, cleanup, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  act,
+  cleanup,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -87,6 +94,78 @@ async function renderPage() {
     render(<WorkflowsPage />, { wrapper: createWrapper() });
   });
 }
+
+// 목록을 연 직후 디바운스 타이머가 `router.replace` 를 부르면 진행 중이던 화면 이동이 취소된다
+// (CLE-T-W2GMJH). 초대 알림을 눌러도 수락 페이지가 열리지 않고 목록에 머무는 증상이었다.
+describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    currentSearchParams = new URLSearchParams();
+    useLocaleStore.setState({ locale: "en" });
+    useWorkspaceStore.setState({
+      workspaces: [],
+      currentWorkspaceId: null,
+      loaded: true,
+    });
+    setListResponse({
+      data: [{ id: "wf-0", name: "Doc", isActive: true, tags: [] }],
+      pagination: { page: 1, limit: 10, totalItems: 25, totalPages: 3 },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  it.each(["", "page=2"])(
+    "입력이 없으면 목록을 열어 두어도 주소를 바꾸지 않는다 (쿼리: '%s')",
+    async (query) => {
+      currentSearchParams = new URLSearchParams(query);
+      await renderPage();
+
+      await advance(1000);
+
+      expect(mockReplace).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["검색어", () => screen.getByPlaceholderText("Search workflows...")],
+    ["태그", () => screen.getByTestId("workflow-tag-filter")],
+  ])("%s를 입력하면 300ms 뒤 첫 페이지로 한 번 돌린다", async (_label, input) => {
+    currentSearchParams = new URLSearchParams("page=2");
+    await renderPage();
+
+    fireEvent.change(input(), { target: { value: "sales" } });
+    await advance(299);
+    expect(mockReplace).not.toHaveBeenCalled();
+    await advance(1000);
+
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith("/workflows");
+  });
+
+  it("입력했다가 300ms 안에 지우면 주소를 바꾸지 않는다", async () => {
+    currentSearchParams = new URLSearchParams("page=2");
+    await renderPage();
+    const search = screen.getByPlaceholderText("Search workflows...");
+
+    fireEvent.change(search, { target: { value: "s" } });
+    await advance(100);
+    fireEvent.change(search, { target: { value: "" } });
+    await advance(1000);
+
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
 
 describe("WorkflowsPage — pagination", () => {
   beforeEach(() => {
