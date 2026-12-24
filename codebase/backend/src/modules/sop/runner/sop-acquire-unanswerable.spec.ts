@@ -1,19 +1,9 @@
-import {
-  createInitialSopRunnerState,
-  readSopRunnerState,
-  serializeSopRunnerState,
-} from './sop-runner-state';
-import { runTurn, type SopTurnResult } from './sop-run-turn';
 import type { SopToolErrorClass } from './sop-runner.ports';
-import type {
-  SopRunnerState,
-  SopTurnContext,
-  SopTurnInput,
-} from './sop-runner.types';
 import {
+  askedNeeds,
   fakePorts,
   type FakePorts,
-  testContext,
+  sendViaCheckpoint as send,
   toolFail,
   toolOk,
 } from './__tests__/sop-fakes';
@@ -116,24 +106,6 @@ function setup(
   ports.tools.handlers['items.recent'] = () => toolOk({ rows: [] });
   return ports;
 }
-
-const send = (
-  ports: FakePorts,
-  input: SopTurnInput | string,
-  state: SopRunnerState = createInitialSopRunnerState(),
-  context: Partial<SopTurnContext> = {},
-): Promise<SopTurnResult> =>
-  runTurn(
-    readSopRunnerState(
-      JSON.parse(JSON.stringify(serializeSopRunnerState(state))) as unknown,
-    )!,
-    typeof input === 'string' ? { kind: 'message', text: input } : input,
-    testContext(context),
-    ports,
-  );
-
-const askedNeeds = (result: SopTurnResult): string[] =>
-  (result.state.cases[0].asking?.needs ?? []).map(({ need }) => need);
 
 const itemCalls = (ports: FakePorts): number =>
   ports.tools.callsTo('orders.items').length;

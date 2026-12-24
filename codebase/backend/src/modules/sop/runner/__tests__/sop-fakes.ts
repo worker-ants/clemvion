@@ -29,11 +29,19 @@ import {
   type SopTraceEvent,
   type SopTracePort,
 } from '../sop-runner.ports';
+import {
+  createInitialSopRunnerState,
+  readSopRunnerState,
+  serializeSopRunnerState,
+} from '../sop-runner-state';
 import type {
   SopLlmErrorKind,
   SopPrincipal,
+  SopRunnerState,
   SopTurnContext,
+  SopTurnInput,
 } from '../sop-runner.types';
+import { runTurn, type SopTurnResult } from '../sop-run-turn';
 
 type Handler<Req, Res> = (request: Req) => Res;
 
@@ -324,3 +332,27 @@ export function testContext(
     ...overrides,
   };
 }
+
+/** 체크포인트에 저장했다 읽은 상태 */
+export const throughCheckpoint = (state: SopRunnerState): SopRunnerState =>
+  readSopRunnerState(
+    JSON.parse(JSON.stringify(serializeSopRunnerState(state))) as unknown,
+  )!;
+
+/** 체크포인트에 저장했다 읽은 상태로 턴을 돌린다. 글로 준 입력은 고객 메시지다. */
+export const sendViaCheckpoint = (
+  ports: FakePorts,
+  input: SopTurnInput | string,
+  state: SopRunnerState = createInitialSopRunnerState(),
+  context: Partial<SopTurnContext> = {},
+): Promise<SopTurnResult> =>
+  runTurn(
+    throughCheckpoint(state),
+    typeof input === 'string' ? { kind: 'message', text: input } : input,
+    testContext(context),
+    ports,
+  );
+
+/** 요청 건이 지금 되묻는 값의 이름 */
+export const askedNeeds = (result: SopTurnResult, index = 0): string[] =>
+  (result.state.cases[index].asking?.needs ?? []).map(({ need }) => need);

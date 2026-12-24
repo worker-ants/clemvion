@@ -1,15 +1,11 @@
-import {
-  createInitialSopRunnerState,
-  readSopRunnerState,
-  serializeSopRunnerState,
-} from './sop-runner-state';
-import { runTurn, type SopTurnResult } from './sop-run-turn';
 import type { SopClassifyRequest, SopExtractRequest } from './sop-runner.ports';
 import type { SopRunnerState, SopTurnInput } from './sop-runner.types';
 import {
+  askedNeeds,
   fakePorts,
   type FakePorts,
-  testContext,
+  sendViaCheckpoint as send,
+  throughCheckpoint,
   toolFail,
   toolOk,
 } from './__tests__/sop-fakes';
@@ -104,21 +100,6 @@ function setup(edit?: Edit): FakePorts {
   return ports;
 }
 
-/** 체크포인트에 저장했다 읽은 상태로 턴을 돌린다. */
-const send = (
-  ports: FakePorts,
-  input: SopTurnInput | string,
-  state: SopRunnerState = createInitialSopRunnerState(),
-): Promise<SopTurnResult> =>
-  runTurn(
-    readSopRunnerState(
-      JSON.parse(JSON.stringify(serializeSopRunnerState(state))) as unknown,
-    )!,
-    typeof input === 'string' ? { kind: 'message', text: input } : input,
-    testContext(),
-    ports,
-  );
-
 const pick = (procedureId: string, caseId = 'c1'): SopTurnInput => ({
   kind: 'choice',
   caseId,
@@ -139,9 +120,6 @@ const listPicked = (ports: FakePorts): string[] =>
   ports.llm
     .callsOf('classify', 'list_pick')
     .map((call) => (call.request as SopClassifyRequest).utterance);
-
-const askedNeeds = (result: SopTurnResult, index = 0): string[] =>
-  (result.state.cases[index].asking?.needs ?? []).map(({ need }) => need);
 
 const OPENING = 'A100 상품이 고장 났어요';
 
@@ -373,10 +351,11 @@ describe('앞 요청이 끝나기를 기다린 요청 건', () => {
 
     const second = await send(ports, 'A100 이요', first.state);
 
-    expect(second.state.cases[1].values['사유'].evidence).toEqual({
-      ...span(utterance),
-      from: 'origin',
-    });
+    const evidence = { ...span(utterance), from: 'origin' };
+    expect(second.state.cases[1].values['사유'].evidence).toEqual(evidence);
+    // 다음 턴은 저장했다 읽은 상태로 시작한다.
+    const restored = throughCheckpoint(second.state);
+    expect(restored.cases[1].values['사유'].evidence).toEqual(evidence);
   });
 });
 
@@ -478,6 +457,31 @@ it('첫 메시지가 요청 하나만 열었으면 첫 메시지로 목록에서
   // 같은 목록이라도 메시지마다 한 번씩 판단한다.
   expect(listPicked(ports)).toEqual(['반품할게요', '양말이 고장 났어요']);
   expect(second.state.cases[0].values['상품']).toMatchObject({
+    value: '양말',
+    source: 'api',
+  });
+});
+
+it('앞 턴에 다른 요청 건을 열었어도 연 메시지로 목록에서 고른다', async () => {
+  const ports = setup((input) =>
+    editProcedure(input, 'return', {
+      needs: { 상품: ITEM_NEED },
+      action: undefined,
+      automation: undefined,
+      outputs: undefined,
+    }),
+  );
+  const first = await send(ports, 'A100 배송 언제 와요?');
+  const second = await send(ports, '양말이 고장 났어요', first.state);
+  expect(second.state.cases).toMatchObject([
+    { id: 'c1', origin: { turn: first.state.cases[0].origin.turn } },
+    { id: 'c2', status: 'awaiting_choice' },
+  ]);
+
+  const third = await send(ports, pick('return', 'c2'), second.state);
+
+  expect(listPicked(ports)).toEqual(['양말이 고장 났어요']);
+  expect(third.state.cases[1].values['상품']).toMatchObject({
     value: '양말',
     source: 'api',
   });
