@@ -57,7 +57,7 @@ Conditions are exposed to the LLM as special tools (`cond_*`). When the LLM call
 
 ### Too many tools
 
-If the definitions of the connected tools exceed 96KB, a warning badge appears on the canvas node. Above 256KB or 128 tools, the node fails with `TOOL_DEFINITION_PAYLOAD_EXCEEDED` (default limits). Expose fewer tools with `enabledTools` in `mcpServers`, or remove servers you don't use. The warning does not count tools from external MCP servers. For details, see [Warnings judged by the server](/docs/05-run-and-debug/validation-errors#warnings-judged-by-the-server).
+If the definitions of the connected tools exceed 96KB or there are more than 128 tools, a warning badge appears on the canvas node. Above 256KB or 128 tools, the node fails with `TOOL_DEFINITION_PAYLOAD_EXCEEDED` (default limits). Expose fewer tools with `enabledTools` in `mcpServers`, or remove servers you don't use. The warning does not count tools from external MCP servers. For details, see [Warnings judged by the server](/docs/05-run-and-debug/validation-errors#warnings-judged-by-the-server).
 
 ### Conversation Context
 

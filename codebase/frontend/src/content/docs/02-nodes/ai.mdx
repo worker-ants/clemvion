@@ -68,7 +68,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
 
 ### 도구가 너무 많을 때
 
-연결한 도구의 정의가 96KB 를 넘으면 캔버스 노드에 경고 배지가 보여요. 256KB 나 도구 128개를 넘으면 노드 실행이 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 로 실패해요(기본값 기준). `mcpServers` 의 `enabledTools` 로 노출할 도구를 줄이거나 쓰지 않는 서버를 빼요. 외부 MCP 서버의 도구는 경고에서 세지 않아요. 자세한 내용은 [서버가 판정하는 경고](/docs/05-run-and-debug/validation-errors#서버가-판정하는-경고)를 보세요.
+연결한 도구의 정의가 96KB 를 넘거나 도구가 128개를 넘으면 캔버스 노드에 경고 배지가 보여요. 256KB 나 128개를 넘으면 노드 실행이 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 로 실패해요(기본값 기준). `mcpServers` 의 `enabledTools` 로 노출할 도구를 줄이거나 쓰지 않는 서버를 빼요. 외부 MCP 서버의 도구는 경고에서 세지 않아요. 자세한 내용은 [서버가 판정하는 경고](/docs/05-run-and-debug/validation-errors#서버가-판정하는-경고)를 보세요.
 
 ### Conversation Context
 
