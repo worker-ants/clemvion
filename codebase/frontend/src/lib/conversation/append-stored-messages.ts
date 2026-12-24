@@ -24,6 +24,19 @@ export interface ConversationCoverage {
   itemCount: number;
 }
 
+/**
+ * 저장된 대화를 화면의 어디에 이어 붙일지. `itemCount` 는 이미 반영한 앞부분의 화면 항목 수이고 그 뒤의 항목은
+ * 화면에만 더해진 것이다.
+ *
+ * - `all`: 화면의 대화가 비어 있다. 저장된 메시지를 모두 붙인다.
+ * - `newRow`: 새로 시작한 노드 실행 행이다. 앞 노드에서 주입한 메시지를 빼고 모두 붙인다.
+ * - `after`: 적어 둔 메시지 목록(`messages`)이 저장된 메시지의 어디까지인지 찾아 그 뒤만 붙인다.
+ */
+export type AppliedConversation =
+  | { kind: "all" }
+  | { kind: "newRow"; itemCount: number }
+  | { kind: "after"; messages: readonly RawMessage[]; itemCount: number };
+
 /** 화면에 항목으로 그리는 메시지만 남긴다. 결과의 순서와 수는 `messagesToConversationItems` 의 항목과 같다. */
 export function timelineMessages(
   messages: readonly RawMessage[],
@@ -239,18 +252,20 @@ function attachMissingPresentations(
 
 const isInjectedMessage = (message: RawMessage) => message.source === "injected";
 
-/** 저장된 메시지 가운데 새로 붙일 것의 자리. 무엇을 붙이는지는 {@link appendStoredMessages} 에 적었다. */
+/** 저장된 메시지 가운데 새로 붙일 것의 자리. 무엇을 붙이는지는 {@link AppliedConversation} 에 적었다. */
 function freshIndexes(
-  prev: readonly ConversationItem[],
-  coverage: Partial<Pick<ConversationCoverage, "messages">>,
+  applied: AppliedConversation,
   stored: readonly RawMessage[],
 ): number[] {
   const all = stored.map((_, i) => i);
-  if (prev.length === 0) return all;
-  if (coverage.messages) {
-    return all.slice(firstUnappliedIndex(coverage.messages, stored));
+  switch (applied.kind) {
+    case "all":
+      return all;
+    case "newRow":
+      return all.filter((i) => !isInjectedMessage(stored[i]));
+    case "after":
+      return all.slice(firstUnappliedIndex(applied.messages, stored));
   }
-  return all.filter((i) => !isInjectedMessage(stored[i]));
 }
 
 /** 확인 대기(`optimisticPending`)와 카드 응답(`viaCard`) 표시를 지운다. 없으면 같은 객체로 둔다. */
@@ -280,19 +295,15 @@ function settlePending(
 
 /**
  * 화면의 대화를 두고 저장된 노드 출력에서 아직 반영하지 않은 메시지만 뒤에 붙인다. 규칙의 정본은
- * CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」이다. 어느 노드 실행 행의 응답인지는 호출자
- * (`apply-execution-snapshot.ts` `syncStoredConversation`)가 가린다.
+ * CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」이다. 어디에 이어 붙일지(`applied`)는 호출자가 노드 실행 행을 보고
+ * 정한다(`apply-execution-snapshot.ts` `appliedConversationFor`).
  *
- * - `prev` 가 비어 있으면 저장된 메시지를 모두 붙인다.
- * - `coverage.messages` 가 있으면 그 목록이 저장된 메시지의 어디까지인지 찾아 그 뒤만 붙인다.
- * - `coverage.messages` 가 없으면 새로 시작한 행이다. 앞 노드에서 주입한 메시지를 빼고 모두 붙인다.
- *
- * 붙인 메시지가 없으면 `appended` 가 `false` 이고 `messages` · `itemCount` 는 받은 값 그대로다.
+ * 돌려주는 `messages` · `itemCount` 는 붙인 뒤의 반영 위치다. 붙인 메시지가 없으면 `appended` 가 `false` 이고 둘은
+ * 받은 값 그대로다.
  */
 export function appendStoredMessages(
   prev: ConversationItem[],
-  coverage: Partial<Pick<ConversationCoverage, "messages">> &
-    Pick<ConversationCoverage, "itemCount">,
+  applied: AppliedConversation,
   outputData: unknown,
 ): {
   items: ConversationItem[];
@@ -309,17 +320,18 @@ export function appendStoredMessages(
     ? ((resultNode?.presentations as PresentationPayload[] | undefined) ?? [])
     : [];
 
-  const applied = prev.slice(0, coverage.itemCount);
-  const screenOnly = prev.slice(coverage.itemCount);
-  const freshAt = freshIndexes(prev, coverage, stored);
+  const itemCount = applied.kind === "all" ? 0 : applied.itemCount;
+  const appliedItems = prev.slice(0, itemCount);
+  const screenOnly = prev.slice(itemCount);
+  const freshAt = freshIndexes(applied, stored);
   // 폴링은 같은 대화를 거듭 받는다. 붙일 메시지가 없으면 저장된 출력을 항목으로 바꾸지 않는다.
   if (freshAt.length === 0) {
-    const attached = attachMissingPresentations(applied, presentations);
+    const attached = attachMissingPresentations(appliedItems, presentations);
     return {
-      items: attached === applied ? prev : [...attached, ...screenOnly],
+      items: attached === appliedItems ? prev : [...attached, ...screenOnly],
       appended: false,
-      messages: coverage.messages ?? [],
-      itemCount: coverage.itemCount,
+      messages: applied.kind === "after" ? applied.messages : [],
+      itemCount,
     };
   }
 
@@ -337,7 +349,7 @@ export function appendStoredMessages(
   // 재개 스냅샷은 턴을 처리하는 중의 출력이다. 마지막 메시지가 사용자 것이면 그 확인이 아직 오지 않았을 수 있다.
   const lastUserAwaitsEcho =
     raw?.status === "resumed" && fresh[fresh.length - 1].type === "user";
-  const kept = applied.map(clearPending);
+  const kept = appliedItems.map(clearPending);
   const reflected = attachMissingPresentations(
     [
       ...kept,

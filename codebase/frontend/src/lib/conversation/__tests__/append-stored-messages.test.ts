@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { appendStoredMessages } from "../append-stored-messages";
+import {
+  appendStoredMessages,
+  type AppliedConversation,
+} from "../append-stored-messages";
 import type { PresentationPayload, RawMessage } from "../conversation-utils";
 import type { ConversationItem } from "@/lib/stores/execution-store";
 
@@ -75,13 +78,17 @@ const outline = (items: readonly ConversationItem[]) =>
 
 const TURN1_ITEMS = [user("안녕", 1), ai("반가워요", 1)];
 const TURN1 = [u("안녕"), a("반가워요")];
-const TURN1_COVERAGE = { messages: TURN1, itemCount: 2 };
+const TURN1_APPLIED: AppliedConversation = {
+  kind: "after",
+  messages: TURN1,
+  itemCount: 2,
+};
 
 describe("appendStoredMessages — 붙이는 메시지", () => {
   it("화면이 비어 있으면 저장된 메시지를 모두 붙인다(주입한 메시지 포함)", () => {
     const next = appendStoredMessages(
       [],
-      { itemCount: 0 },
+      { kind: "all" },
       stored([injected(u("앞 노드")), ...TURN1]),
     );
 
@@ -97,7 +104,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
   it("적어 둔 목록 뒤의 메시지만 붙이고 보이던 항목은 같은 객체로 둔다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다음"), a("답변")]),
     );
 
@@ -116,7 +123,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
   it("같은 대화를 다시 받으면 목록을 그대로 돌려준다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored(TURN1),
     );
 
@@ -128,7 +135,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     const prev = [...TURN1_ITEMS, user("다음", 2)];
     const next = appendStoredMessages(
       prev,
-      { messages: [...TURN1, u("다음")], itemCount: 3 },
+      { kind: "after", messages: [...TURN1, u("다음")], itemCount: 3 },
       stored(TURN1),
     );
 
@@ -146,6 +153,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     const next = appendStoredMessages(
       prev,
       {
+        kind: "after",
         messages: [u("하나"), a("답 하나"), u("둘"), a("답 둘")],
         itemCount: 4,
       },
@@ -162,7 +170,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
   it("압축으로 겹치는 메시지가 하나도 남지 않았으면 전부 붙인다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([u("셋"), a("답 셋")]),
     );
 
@@ -177,7 +185,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     const known = [u("네"), a("좋아요"), u("네"), a("좋아요")];
     const next = appendStoredMessages(
       prev,
-      { messages: known, itemCount: 4 },
+      { kind: "after", messages: known, itemCount: 4 },
       stored([...known, u("네"), a("좋아요")]),
     );
 
@@ -194,7 +202,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     ] as ConversationItem[];
     const next = appendStoredMessages(
       prev,
-      { messages: before, itemCount: 3 },
+      { kind: "after", messages: before, itemCount: 3 },
       stored([
         before[0],
         before[1],
@@ -209,7 +217,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
   it("시스템 메시지는 항목으로도 목록으로도 옮기지 않는다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([{ role: "system", content: "지시" }, ...TURN1, u("다음"), a("답변")]),
     );
 
@@ -220,7 +228,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
   it("새 노드 실행 행이면 주입한 메시지를 빼고 모두 붙인다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      { itemCount: 2 },
+      { kind: "newRow", itemCount: 2 },
       stored([injected(u("안녕")), injected(a("반가워요")), u("둘째 노드"), a("네")]),
     );
 
@@ -237,7 +245,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     const failed = stored([...TURN1, u("다음")], {
       error: { code: "LLM_ERROR", message: "응답 실패", details: { retryable: true } },
     });
-    const next = appendStoredMessages(TURN1_ITEMS, TURN1_COVERAGE, failed);
+    const next = appendStoredMessages(TURN1_ITEMS, TURN1_APPLIED, failed);
 
     expect(outline(next.items).slice(2)).toEqual([
       "user:다음:2",
@@ -252,7 +260,7 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
 
     const again = appendStoredMessages(
       next.items,
-      { messages: next.messages, itemCount: next.itemCount },
+      { kind: "after", messages: next.messages, itemCount: next.itemCount },
       failed,
     );
     expect(again.items).toBe(next.items);
@@ -264,7 +272,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
     const sent = user("다음", 2, { optimisticPending: true, timestamp: "t" });
     const next = appendStoredMessages(
       [...TURN1_ITEMS, sent],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다음"), a("답변")]),
     );
 
@@ -289,7 +297,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
           error: "실패",
         },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("찾아줘"), call("t1"), result("t1"), a("못 찾았어요")]),
     );
 
@@ -322,7 +330,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
           toolStatus: "pending",
         },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("찾아줘"), call("t1"), result("t1"), a("찾았어요")]),
     );
 
@@ -334,7 +342,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
   it("확인 카드에 답한 항목은 글이 달라도 순서로 짝짓고 저장된 글로 바꾼다", () => {
     const next = appendStoredMessages(
       [...TURN1_ITEMS, user("Confirm", 2, { viaCard: true, timestamp: "t" })],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("확인"), a("처리했어요")]),
     );
 
@@ -355,7 +363,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
           durationMs: 1,
         },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("찾아줘"), call("t1"), result("t1"), a("찾았어요")], {
         turnDebug: [
           {
@@ -382,7 +390,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
         user("네", 2, { timestamp: "t1", ...extra }),
         user("네", 3, { timestamp: "t2", ...extra }),
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("네"), a("답변")]),
     );
 
@@ -405,7 +413,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
         user("Confirm", 2, { viaCard: true }),
         user("다음", 3, { timestamp: "t" }),
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다음"), a("답변")]),
     );
 
@@ -423,7 +431,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
         ...TURN1_ITEMS,
         user("Confirm", 2, { viaCard: true, optimisticPending: true }),
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("확인")], { status: "resumed" }),
     );
 
@@ -440,7 +448,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
         { type: "system", content: "안내", turnIndex: 0 },
         { type: "system_error", content: "오류", turnIndex: 0 },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, a("접수했어요")]),
     );
 
@@ -460,7 +468,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
         user("다음", 2),
         { type: "system_error", content: "오류", turnIndex: 0 },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다음"), a("답변")]),
     );
 
@@ -485,7 +493,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
           toolStatus: "pending",
         },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다음"), a("답변")]),
     );
 
@@ -503,7 +511,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
   it("옮긴 사용자 메시지의 턴 번호는 새 메시지 뒤로 다시 매긴다", () => {
     const next = appendStoredMessages(
       [...TURN1_ITEMS, user("아직", 2)],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다른 탭"), a("답변")]),
     );
 
@@ -527,7 +535,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
           toolStatus: "pending",
         },
       ],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("찾아줘")], { status: "resumed" }),
     );
 
@@ -539,7 +547,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
   it("재개 스냅샷에서 붙인 사용자 메시지는 뒤늦은 확인과 맞출 수 있게 표시한다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("다른 탭")], { status: "resumed" }),
     );
 
@@ -558,7 +566,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
     (_label, handled) => {
       const next = appendStoredMessages(
         [...TURN1_ITEMS, user("찾아줘", 2, { optimisticPending: true })],
-        TURN1_COVERAGE,
+        TURN1_APPLIED,
         stored([...TURN1, u("찾아줘"), ...handled], { status: "resumed" }),
       );
 
@@ -571,7 +579,7 @@ describe("appendStoredMessages — 화면에만 더해진 항목", () => {
   it("턴이 끝난 응답을 붙이면 앞서 반영한 메시지의 확인 대기 표시도 지운다", () => {
     const next = appendStoredMessages(
       [...TURN1_ITEMS, user("다른 탭", 2, { optimisticPending: true })],
-      { messages: [...TURN1, u("다른 탭")], itemCount: 3 },
+      { kind: "after", messages: [...TURN1, u("다른 탭")], itemCount: 3 },
       stored([...TURN1, u("다른 탭"), a("답변")]),
     );
 
@@ -584,7 +592,7 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
   it("새로 붙인 마지막 AI 메시지에 붙인다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored([...TURN1, u("신청"), a("폼이에요")], { presentations: [form("f1")] }),
     );
 
@@ -595,7 +603,7 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
   it("글은 이미 있고 폼만 없으면 그 AI 메시지에 붙인다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored(TURN1, { presentations: [form("f1")] }),
     );
 
@@ -609,7 +617,7 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
     const sent = user("다음", 2, { optimisticPending: true });
     const next = appendStoredMessages(
       [...TURN1_ITEMS, sent],
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored(TURN1, { presentations: [form("f1")] }),
     );
 
@@ -622,7 +630,7 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
   it("새 행에 아직 AI 메시지가 없으면 저장된 폼을 앞 노드의 메시지에 붙이지 않는다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,
-      { itemCount: 2 },
+      { kind: "newRow", itemCount: 2 },
       stored([injected(u("안녕")), injected(a("반가워요")), u("둘째 노드")], {
         presentations: [form("f1")],
       }),
@@ -639,7 +647,7 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
     ];
     const next = appendStoredMessages(
       prev,
-      TURN1_COVERAGE,
+      TURN1_APPLIED,
       stored(TURN1, { presentations: [form("f1")] }),
     );
 

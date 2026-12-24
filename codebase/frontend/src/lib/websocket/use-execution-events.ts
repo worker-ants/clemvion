@@ -388,7 +388,7 @@ export function useExecutionEvents({
         const { conversationWait } = useExecutionStore.getState();
         const coverage = Array.isArray(convConfig?.messages)
           ? { ...conversationWait, messages: timelineMessages(convConfig.messages) }
-          : undefined;
+          : null;
         const threadTurns = payload.conversationThread?.turns;
         if (threadTurns?.length) {
           const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;

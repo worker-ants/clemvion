@@ -11,7 +11,7 @@ import { getNodeDefinition } from "../node-definitions";
 import { isConversationNodeType } from "../node-definitions/node-types";
 import {
   appendStoredMessages,
-  type ConversationCoverage,
+  type AppliedConversation,
 } from "../conversation/append-stored-messages";
 import { extractNodeErrorCode } from "./execution-event-payload";
 
@@ -444,10 +444,7 @@ function syncStoredConversation(
     setWaitingAiResponse,
   } = useExecutionStore.getState();
   const turnCount = persistedTurnCount(waitingNode.outputData);
-  const applied =
-    conversationMessages.length === 0
-      ? { itemCount: 0 }
-      : appliedConversationFor(waitingNode, turnCount);
+  const applied = appliedConversationFor(waitingNode, turnCount);
   if (!applied) return;
 
   const next = appendStoredMessages(
@@ -458,7 +455,7 @@ function syncStoredConversation(
   if (next.items === conversationMessages) return;
   if (!next.appended) {
     // 이미 보이는 AI 메시지에 빠진 폼만 붙였다. 반영 위치는 그대로다.
-    setConversationMessages(next.items, conversationCoverage ?? undefined);
+    setConversationMessages(next.items, conversationCoverage);
     return;
   }
   setConversationMessages(next.items, {
@@ -474,31 +471,39 @@ function syncStoredConversation(
 }
 
 /**
- * 이 대기 행의 저장된 대화를 화면에 붙일 때 기준이 되는 반영 위치. 붙이면 안 되는 응답이면 `null` 이다.
- * `messages` 가 없으면 새로 시작한 행이라 주입한 메시지를 뺀 전부가 대상이다.
+ * 이 대기 행의 저장된 대화를 화면의 어디에 이어 붙일지. 붙이면 안 되는 응답이면 `null` 이다.
  *
- * - 마지막으로 반영한 행이면 적어 둔 메시지 뒤부터다. 저장된 턴 수가 더 작으면 늦게 온 옛 응답이다.
- * - 더 늦게 시작한 다른 행이면 새로 시작한 행이다. 마지막 턴 재시도만 앞 행의 대화로 시작하므로 적어 둔 메시지
- *   뒤부터다. 재시도는 `failed` 로 끝난 행과 같은 노드에 새 행을 만든다.
+ * - 화면의 대화가 비어 있으면 모두 붙인다(`all`).
+ * - 저장된 대화를 반영한 적이 없거나 대화를 채운 행을 모르면 새로 시작한 행(`newRow`)으로 본다. 앞의 것은 화면에
+ *   보낸 메시지만 있을 때이고, 뒤의 것은 폼 · 버튼 노드의 대기 이벤트가 앞선 대화 스레드로 화면을 채운 뒤다.
+ * - 마지막으로 반영한 행이면 적어 둔 메시지 뒤부터다(`after`). 저장된 턴 수가 더 작으면 늦게 온 옛 응답이라
+ *   붙이지 않는다.
+ * - 더 늦게 시작한 다른 행이면 새로 시작한 행(`newRow`)이다. 마지막 턴 재시도만 앞 행의 대화로 시작하므로 적어 둔
+ *   메시지 뒤부터다(`after`). 재시도는 `failed` 로 끝난 행과 같은 노드에 새 행을 만든다.
  * - 더 늦게 시작하지 않았거나 견줄 시각이 없으면 붙이지 않는다. 옛 대화를 다시 붙이게 될 수 있다.
  */
 function appliedConversationFor(
   row: NodeExecutionData,
   turnCount: number | undefined,
-): Partial<ConversationCoverage> &
-  Pick<ConversationCoverage, "itemCount"> | null {
-  const { conversationCoverage: coverage, nodeResults } =
-    useExecutionStore.getState();
-  if (!coverage) return { itemCount: 0 };
-  if (!coverage.nodeExecutionId && coverage.messages.length === 0) {
-    return { itemCount: coverage.itemCount };
-  }
+): AppliedConversation | null {
+  const {
+    conversationMessages,
+    conversationCoverage: coverage,
+    nodeResults,
+  } = useExecutionStore.getState();
+  if (conversationMessages.length === 0) return { kind: "all" };
+  if (!coverage) return { kind: "newRow", itemCount: 0 };
+
+  const { messages, itemCount } = coverage;
+  const newRow: AppliedConversation = { kind: "newRow", itemCount };
+  const after: AppliedConversation = { kind: "after", messages, itemCount };
+  if (!coverage.nodeExecutionId && messages.length === 0) return newRow;
   if (coverage.nodeExecutionId === row.id) {
     const isStale =
       turnCount !== undefined &&
       coverage.turnCount !== undefined &&
       turnCount < coverage.turnCount;
-    return isStale ? null : coverage;
+    return isStale ? null : after;
   }
   const appliedStartedAt = startedAtMs(coverage.startedAt);
   if (
@@ -512,7 +517,7 @@ function appliedConversationFor(
   );
   const isLastTurnRetry =
     appliedRow?.status === "failed" && appliedRow.nodeId === row.nodeId;
-  return isLastTurnRetry ? coverage : { itemCount: coverage.itemCount };
+  return isLastTurnRetry ? after : newRow;
 }
 
 /** 저장 출력의 턴 수(`output.result.turnCount`). 없으면 `undefined` 다. */

@@ -864,6 +864,7 @@ describe("applyExecutionSnapshot — ai_conversation REST 스냅샷 hydration", 
       waitingInteractionType: null,
       selectedResultNodeId: null,
       conversationMessages: [],
+      conversationCoverage: null,
       selectedConversationItemIndex: null,
     });
   });
@@ -982,9 +983,8 @@ describe("applyExecutionSnapshot — ai_conversation REST 스냅샷 hydration", 
   });
 
   it("재진입 시나리오 — 같은 waiting 노드 + store 에 메시지 보존 → 덮어쓰지 않음", () => {
-    // 정상 SPA 재진입: store 가 메시지를 유지한 채 재구독. snapshot 이 안전망
-    // 재시드를 호출하지만 store 비어있지 않으므로 no-op (선택 인덱스 등 UI
-    // state 보호).
+    // 정상 SPA 재진입: store 가 메시지를 유지한 채 재구독한다. 저장된 대화에 새
+    // 메시지가 없으므로 아무것도 붙이지 않는다(선택 인덱스 등 UI state 도 그대로다).
     useExecutionStore.setState({
       status: "waiting_for_input",
       waitingNodeId: "ai-agent-node",
@@ -993,6 +993,16 @@ describe("applyExecutionSnapshot — ai_conversation REST 스냅샷 hydration", 
         { type: "user", content: "기존 메시지 A", turnIndex: 1 },
         { type: "assistant", content: "기존 응답 A", turnIndex: 1 },
       ],
+      conversationCoverage: {
+        nodeExecutionId: "ne-ai-1",
+        startedAt: "2026-04-01T00:00:00Z",
+        turnCount: 1,
+        messages: [
+          { role: "user", content: "snapshot 메시지" },
+          { role: "assistant", content: "snapshot 응답" },
+        ],
+        itemCount: 2,
+      },
       selectedConversationItemIndex: 1,
     });
 
@@ -1547,7 +1557,7 @@ describe("applyExecutionSnapshot — 마지막 턴 재시도를 따라간다", (
       { type: "user", content: "안녕", turnIndex: 1 },
       { type: "assistant", content: "안녕하세요", turnIndex: 1 },
       { type: "user", content: "날씨 알려줘", turnIndex: 2 },
-    ]);
+    ], null);
     store.failExecution("LLM 429");
     store.setWaitingAiResponse(true);
     store.markLastTurnRetryPending(RETRIED);
@@ -2141,7 +2151,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     it("대화를 채운 행을 모르면 저장된 메시지를 주입한 것만 빼고 붙인다", () => {
       // 폼 · 버튼 노드의 대기 이벤트가 앞선 대화 스레드로 화면을 채운 뒤다. 어느 AI 노드의 메시지도 아니다.
       useExecutionStore.setState({ conversationCoverage: null });
-      useExecutionStore.getState().setConversationMessages(settledTurn1);
+      useExecutionStore.getState().setConversationMessages(settledTurn1, null);
 
       applyExecutionSnapshot(
         otherRow({ nodeId: "ai-2", startedAt: LATER }, nextNodeMessages),

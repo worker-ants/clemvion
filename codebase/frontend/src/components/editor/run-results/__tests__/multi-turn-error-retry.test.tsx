@@ -92,7 +92,7 @@ function seedConversation() {
     { type: "user", content: "주문 상태 확인", turnIndex: 1 },
     { type: "assistant", content: "주문번호를 알려주세요", turnIndex: 1 },
     { type: "user", content: "ORD-12345", turnIndex: 2 },
-  ]);
+  ], null);
 }
 
 /** 대화 노드의 error 포트 출력(`NodeHandlerOutput`). 세 노드 모두 `output.result` 와 `output.error` 를 싣는다. */

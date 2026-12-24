@@ -389,7 +389,7 @@ describe("ExecutionDetailPage - waiting interaction", () => {
           turnIndex: 1,
           presentations: [{ type: "form", toolCallId: "call_form_1", payload: formConfig }],
         } as never,
-      ]);
+      ], null);
       store.pauseForConversation("n1", {
         messages: [],
         turnCount: 1,

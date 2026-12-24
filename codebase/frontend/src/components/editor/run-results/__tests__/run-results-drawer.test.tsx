@@ -55,7 +55,7 @@ function seedWaitingNode() {
       turnIndex: 1,
       timestamp: "2026-12-19T03:00:00.000Z",
     },
-  ]);
+  ], null);
 }
 
 /** 실시간 수신 · REST 스냅샷 경로처럼 `pauseForConversation` 뒤에 대기 유형을 덮어쓴다. */
@@ -285,7 +285,7 @@ describe("RunResultsDrawer — render_form 폼 제출 실패", () => {
         timestamp: "2026-12-19T03:00:00.000Z",
         presentations: [FORM_PRESENTATION],
       } as never,
-    ]);
+    ], null);
   });
 
   it("요약 화면: 제출 실패 뒤 폼이 제출한 값으로 다시 나온다", () => {

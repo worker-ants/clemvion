@@ -87,7 +87,7 @@ describe("useExecutionStore", () => {
     it("clears conversationMessages on new execution (only lifecycle that resets it)", () => {
       useExecutionStore.getState().setConversationMessages([
         { type: "user", content: "previous run", turnIndex: 1 },
-      ]);
+      ], null);
       expect(useExecutionStore.getState().conversationMessages).toHaveLength(1);
 
       useExecutionStore.getState().startExecution("exec-2");
@@ -101,7 +101,7 @@ describe("useExecutionStore", () => {
       useExecutionStore.getState().addNodeResult(makeResult());
       useExecutionStore.getState().setConversationMessages([
         { type: "user", content: "stale", turnIndex: 1 },
-      ]);
+      ], null);
 
       useExecutionStore
         .getState()
@@ -475,7 +475,7 @@ describe("useExecutionStore", () => {
       useExecutionStore.getState().setConversationMessages([
         { type: "user", content: "hi", turnIndex: 1 },
         { type: "assistant", content: "hello", turnIndex: 1 },
-      ]);
+      ], null);
       useExecutionStore.getState().completeExecution();
 
       const state = useExecutionStore.getState();
@@ -637,7 +637,7 @@ describe("useExecutionStore", () => {
         { type: "user", content: "환불 문의입니다", turnIndex: 1 },
         { type: "assistant", content: "주문번호를 알려주세요", turnIndex: 1 },
         { type: "user", content: "ORD-12345", turnIndex: 2 },
-      ]);
+      ], null);
       useExecutionStore.getState().failExecution("Gemini 429 quota");
 
       const state = useExecutionStore.getState();
@@ -811,7 +811,7 @@ describe("useExecutionStore", () => {
       const before = epoch();
 
       useExecutionStore.getState().updateConversationConfig({ turnCount: 2 });
-      useExecutionStore.getState().setConversationMessages([]);
+      useExecutionStore.getState().setConversationMessages([], null);
       useExecutionStore.getState().setWaitingAiResponse(true);
 
       expect(epoch()).toBe(before);
@@ -882,7 +882,7 @@ describe("useExecutionStore", () => {
       store.startExecution("exec-1");
       store.pauseForConversation("node-sop", { pendingConfirmations: null });
       const sentItem = item("확정");
-      store.setConversationMessages([item("a"), item("b"), sentItem]);
+      store.setConversationMessages([item("a"), item("b"), sentItem], null);
       store.selectConversationItem(selected);
       store.settleFailedPromptReply(
         {
@@ -941,11 +941,11 @@ describe("useExecutionStore", () => {
 
     it("행을 모르고 대화를 바꾸면 적어 둔 행은 두고 항목 수만 맞춘다", () => {
       const store = useExecutionStore.getState();
-      store.setConversationMessages([user("a")]);
+      store.setConversationMessages([user("a")], null);
       expect(coverage()).toEqual({ messages: [], itemCount: 1 });
 
       store.setConversationMessages([user("a")], row);
-      store.setConversationMessages([user("a"), user("b"), user("c")]);
+      store.setConversationMessages([user("a"), user("b"), user("c")], null);
       expect(coverage()).toEqual({ ...row, itemCount: 3 });
     });
 
@@ -1045,7 +1045,7 @@ describe("useExecutionStore", () => {
       useExecutionStore.getState().setConversationMessages([
         { type: "user", content: "new1", turnIndex: 1 },
         { type: "assistant", content: "new2", turnIndex: 1 },
-      ]);
+      ], null);
       expect(useExecutionStore.getState().conversationMessages).toHaveLength(2);
       expect(
         useExecutionStore.getState().conversationMessages[0].content,
@@ -1278,7 +1278,7 @@ describe("useExecutionStore", () => {
       useExecutionStore.getState().setConversationMessages([
         { type: "user", content: "주문 확인해줘", turnIndex: 0 },
         { type: "assistant", content: "네, 확인하겠습니다", turnIndex: 0 },
-      ]);
+      ], null);
       const items = useExecutionStore.getState().conversationMessages;
       expect(items).toHaveLength(2);
       expect(items[1].type).toBe("assistant");

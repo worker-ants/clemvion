@@ -2065,7 +2065,7 @@ describe("useExecutionEvents", () => {
         { type: "user", content: "주문 상태 확인", turnIndex: 1 },
         { type: "assistant", content: "주문번호 알려주세요", turnIndex: 1 },
         { type: "user", content: "ORD-12345", turnIndex: 2 },
-      ]);
+      ], null);
     }
 
     it("CT-S9: node.failed (retryable=true) APPENDs system_error with retry signal", () => {
@@ -3838,7 +3838,7 @@ describe("useExecutionEvents", () => {
           toolStatus: "success",
         },
         { type: "assistant", content: "최종 답변", turnIndex: 1 },
-      ]);
+      ], null);
 
       // 그 후 waiting_for_input 이 lean thread (includeToolTurns:false) 로 도착.
       handler({
