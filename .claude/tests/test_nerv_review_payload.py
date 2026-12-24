@@ -18,8 +18,8 @@ NERV 정본 전환 단계 2(NERV Task `CLE-T-4ABTG7`)부터 리뷰 결과는 NER
     제출이다. `**[SEV] 제목**` 과 `**[SEV]:** 제목` 은 발견이고 `[CRITICAL/HIGH]` · `[ CRITICAL ]` · `**CRITICAL**` 같은
     근사 표지는 경고다. `[SPEC-DRIFT]` 는 `tags: [spec_drift]` · `area: spec`. 긴 필드는 상한으로 자른다.
   - BareHeadingTest(NERV Task `CLE-T-JTN3GK`) — 대괄호 없는 심각도 제목. 2026-12-24 에 경고 없이 빠진 리포트를 그대로 넣는다.
-    `### WARNING — 제목` · `#### CRITICAL: 제목` · 번호 · 식별자 · 굵게는 발견이다. 묶음 제목(`## WARNING`)은 아래 항목을 모두
-    읽었을 때만 조용하고, 하나라도 못 읽으면 줄 번호와 함께 경고한다. 「없음」 · 「0건」 · 빈 절 · `### 위험도` 아래의 맨 단어는
+    `### WARNING — 제목` · `#### CRITICAL: 제목` · 번호 · 식별자 · 굵게는 발견이다. 묶음 제목(`## WARNING`)은 바로 아래 단계의
+    제목을 모두 읽었을 때만 조용하고, 그중 하나라도 못 읽으면 줄 번호와 함께 경고한다. 「없음」 · 「0건」 · 빈 절 · `### 위험도` 아래의 맨 단어는
     발견도 경고도 아니다. 코드 펜스 · 인용 안의 제목과 목록 줄(`- WARNING — 제목`)은 경고만 남긴다. 하위 항목은 들여쓰지 않아도 읽고 그 앞의 산문도 남는다.
   - SummaryCountTest(NERV Task `CLE-T-JTN3GK`) — `SUMMARY.md` 의 심각도별 행 수가 읽은 발견보다 많거나, 0건인데 읽은 발견이
     있으면 경고한다. 요약이 더 적은 것(중복 합침)과 그 절이 없는 요약은 경고하지 않는다. 요약 정의 셋의 절 제목을 모두 읽는다.
@@ -68,6 +68,10 @@ import _harness
 
 TOOL_PATH = _harness.CLAUDE_DIR / "tools" / "nerv_review_payload.py"
 tool = _harness.load_module_by_path("nerv_review_payload_under_test", TOOL_PATH)
+
+# 도구를 `main` 으로 부르는 테스트는 리뷰어 원문을 찾는다. 빈 폴더를 줘서 실제 `~/.claude/projects` 를 읽지 않는다.
+_EMPTY_PROJECTS = tempfile.TemporaryDirectory(prefix="no-projects-")
+NO_PROJECTS = ("--projects-dir", _EMPTY_PROJECTS.name)
 
 REPORT = """# 보안(Security) 리뷰
 
@@ -187,8 +191,8 @@ class ParseReportTest(unittest.TestCase):
         self.assertLessEqual(len(f["body"]), tool.MAX_BODY)
 
 
-# 2026-12-24 `/consistency-check --impl-done` 의 `convention_compliance` 리포트(NERV Task `CLE-T-JTN3GK`). 세션
-# `.review/consistency/2026/12/24/23_42_32` 의 저널에 남은 원문에서 점검 결과 절만 뺐다. 이 WARNING 이 경고 없이 0건으로 읽혔다.
+# 2026-12-24 `/consistency-check --impl-done` 의 `convention_compliance` 리포트(NERV Task `CLE-T-JTN3GK`). 원문에서
+# 점검 결과 절만 뺐다. 이 WARNING 이 경고 없이 0건으로 읽혔다.
 DASH_HEADING_REPORT = """# 정식 규약 준수 검토 — impl-done
 
 대상: `CLE-NODE-SOP`, `CLE-GLOSSARY` (diff-base `origin/main`, `codebase/` 변경 없음)
@@ -326,6 +330,9 @@ class BareHeadingTest(unittest.TestCase):
                 sub, _ = tool.parse_report(text, "x")
                 self.assertEqual(sub["findings"][0]["body"], "앞의 산문.\n\n본문")
 
+    def test_an_unclosed_fence_does_not_hide_the_findings_after_it(self):
+        self.assertEqual(self.read("## 발견사항\n\n```\n### WARNING — 제목\n- 상세: 본문\n"), ([("warning", "제목")], []))
+
     def test_long_heading_lines_do_not_backtrack(self):
         """「없음」 · 제목 정규식은 반복이 겹치지 않아야 한다. 겹쳤을 때 이 입력에 수 초가 걸렸다."""
         started = time.perf_counter()
@@ -366,6 +373,15 @@ class SummaryCountTest(unittest.TestCase):
         self.assertEqual(len(w), 1, w)
         self.assertIn("warning 가 0건인데 역할 리포트에서는 1건을 읽었다", w[0])
 
+    def test_long_blank_runs_do_not_backtrack(self):
+        """표의 행과 건수만 적은 제목의 정규식. 반복이 겹쳤을 때 이 입력에 수 초가 걸렸다."""
+        blank = " " * 40000
+        started = time.perf_counter()
+        for row in (f"|{blank}x", f"| 1{blank}x", f"| **{blank}x"):
+            self.assertEqual(tool.summary_counts(f"## Critical 발견사항\n{row}\n")["critical"], 0)
+        self.assertIsNotNone(tool._bare_title(f" — 2{blank}x"))
+        self.assertLess(time.perf_counter() - started, 2)
+
     def test_merged_duplicates_and_missing_sections_are_not_warned(self):
         self.assertEqual(tool.summary_count_warnings(self.summary(1, 2), {"critical": 1, "warning": 5}), [])
         self.assertEqual(tool.summary_count_warnings("# 통합\n본문\n", {"critical": 1, "warning": 5}), [])
@@ -398,7 +414,7 @@ class BuildTest(unittest.TestCase):
         self.assertEqual([x for x in tool.build(str(self.sd))["warnings"] if x.startswith("SUMMARY.md")], [])
 
     def run_cli(self, *args):
-        return subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *args],
+        return subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *args, *NO_PROJECTS],
                               capture_output=True, text=True, timeout=60)
 
     def test_one_submission_per_role_report_and_no_summary(self):
@@ -635,7 +651,7 @@ class BuildTest(unittest.TestCase):
     def test_a_spec_coverage_session_without_its_summary_fails(self):
         d = self.tmp / ".review" / "spec-coverage" / "2026" / "10" / "01" / "12_00_00"
         d.mkdir(parents=True)
-        r = subprocess.run([sys.executable, str(TOOL_PATH), str(d)], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, str(TOOL_PATH), str(d), *NO_PROJECTS], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertTrue(any("SUMMARY.md" in e for e in json.loads(r.stdout)["errors"]))
 
@@ -643,7 +659,7 @@ class BuildTest(unittest.TestCase):
         d = self.tmp / ".review" / "consistency" / "2026" / "10" / "01" / "12_00_00"
         d.mkdir(parents=True)
         (d / "SUMMARY.md").write_text("# 요약\n", encoding="utf-8")
-        r = subprocess.run([sys.executable, str(TOOL_PATH), str(d)], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, str(TOOL_PATH), str(d), *NO_PROJECTS], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1, r.stdout)
         out = json.loads(r.stdout)
         self.assertEqual(out["submissions"], [])
@@ -688,16 +704,16 @@ class BuildTest(unittest.TestCase):
         odd = self.tmp / "odd2"
         odd.mkdir()
         with self.assertRaises(SystemExit) as cm:
-            tool.main([str(odd)])
+            tool.main([str(odd), *NO_PROJECTS])
         self.assertIsInstance(cm.exception.code, str)
         self.assertIn("kind 를 정하지 못했다", cm.exception.code)
         with self.assertRaises(SystemExit) as cm:
-            tool.main([str(self.tmp / "nope")])
+            tool.main([str(self.tmp / "nope"), *NO_PROJECTS])
         self.assertIn("세션 디렉터리가 없다", cm.exception.code)
         # 라이브러리 안에서 부른 `sys.exit(2)` 는 오류 문구가 되지 않는다. 전용 예외만 문구로 바뀐다.
         with mock.patch.object(tool, "build", side_effect=SystemExit(2)), self.assertRaises(SystemExit) as cm:
             tool.main([str(odd), "--out", str(self.tmp / "o.json"), "--branch", "b", "--base", "x", "--head", "y",
-                       "--mode", "review"])
+                       "--mode", "review", *NO_PROJECTS])
         self.assertEqual(cm.exception.code, 2)
         self.assertFalse((self.tmp / "o.json").exists())
 
@@ -731,7 +747,7 @@ class OutFileTest(unittest.TestCase):
         self.out = self.sd / "_nerv_payload.json"
 
     def run_cli(self, *args):
-        return subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *args], cwd=self.repo,
+        return subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *args, *NO_PROJECTS], cwd=self.repo,
                               capture_output=True, text=True, timeout=60)
 
     def submit_args(self, *extra, base=None, head=None):
@@ -775,7 +791,7 @@ class OutFileTest(unittest.TestCase):
         shutil.copytree(self.sd, second)
         out2 = second / "_nerv_payload.json"
         r = subprocess.run([sys.executable, str(TOOL_PATH), str(second), "--out", str(out2), "--branch", "feature",
-                            "--base", self.base[:7], "--head", "HEAD", "--mode", "review"],
+                            "--base", self.base[:7], "--head", "HEAD", "--mode", "review", *NO_PROJECTS],
                            cwd=self.repo, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         doc2 = json.loads(out2.read_text(encoding="utf-8"))
@@ -793,7 +809,7 @@ class OutFileTest(unittest.TestCase):
         shutil.copytree(self.sd, odd)
         out = odd / "_nerv_payload.json"
         base = [sys.executable, str(TOOL_PATH), str(odd), "--out", str(out), "--branch", "feature",
-                "--base", self.base[:7], "--head", "HEAD", "--mode", "review"]
+                "--base", self.base[:7], "--head", "HEAD", "--mode", "review", *NO_PROJECTS]
         r = subprocess.run(base, cwd=self.repo, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         doc = json.loads(out.read_text(encoding="utf-8"))
@@ -881,7 +897,7 @@ class OutFileTest(unittest.TestCase):
         _harness.git_in(other, "add", "-A")
         _harness.git_in(other, "commit", "-qm", "other")
         other_head = _harness.git_in(other, "rev-parse", "HEAD").stdout.strip()
-        r = subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *self.submit_args(base=self.base)],
+        r = subprocess.run([sys.executable, str(TOOL_PATH), str(self.sd), *self.submit_args(base=self.base), *NO_PROJECTS],
                            cwd=other, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         submit = json.loads(self.out.read_text(encoding="utf-8"))["submit"]
@@ -979,7 +995,7 @@ class OutFileTest(unittest.TestCase):
         out = self.tmp / "outside.json"
         env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(self.tmp)}
         r = subprocess.run([sys.executable, str(TOOL_PATH), str(outside), "--out", str(out), "--branch", "feature",
-                            "--base", self.base, "--head", "HEAD", "--mode", "review"],
+                            "--base", self.base, "--head", "HEAD", "--mode", "review", *NO_PROJECTS],
                            cwd=self.repo, capture_output=True, text=True, timeout=60, env=env)
         errors = self.errors_of(r)
         self.assertTrue(any("git 저장소 안에 있어야 한다" in e for e in errors), errors)
@@ -997,7 +1013,7 @@ class OutFileTest(unittest.TestCase):
         plain.mkdir()
         (plain / "x.md").write_text("### 요약\n없다\n", encoding="utf-8")
         self.stale_out()
-        r = subprocess.run([sys.executable, str(TOOL_PATH), str(plain), *self.submit_args()], cwd=self.repo,
+        r = subprocess.run([sys.executable, str(TOOL_PATH), str(plain), *self.submit_args(), *NO_PROJECTS], cwd=self.repo,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         doc = json.loads(self.out.read_text(encoding="utf-8"))
@@ -1011,7 +1027,7 @@ class OutFileTest(unittest.TestCase):
 
     def test_a_missing_session_directory_replaces_the_previous_file(self):
         self.stale_out()
-        r = subprocess.run([sys.executable, str(TOOL_PATH), str(self.tmp / "nope"), *self.submit_args()],
+        r = subprocess.run([sys.executable, str(TOOL_PATH), str(self.tmp / "nope"), *self.submit_args(), *NO_PROJECTS],
                            cwd=self.repo, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         doc = json.loads(self.out.read_text(encoding="utf-8"))
@@ -1055,7 +1071,7 @@ class OutFileTest(unittest.TestCase):
         # 기록 에이전트가 읽는다. 시작할 때 지우는 호출이 이 보장의 전부다(`out_doc` 의 함수 테스트는 main 이 그것을 먼저 부르는지 보지 못한다).
         self.stale_out()
         with mock.patch.object(tool, "build", side_effect=RuntimeError("boom")), self.assertRaises(RuntimeError):
-            tool.main([str(self.sd), *self.submit_args()])
+            tool.main([str(self.sd), *self.submit_args(), *NO_PROJECTS])
         self.assertFalse(self.out.exists())
 
     def test_a_previous_file_that_cannot_be_removed_is_refused_instead_of_left_to_the_write(self):
@@ -1066,7 +1082,7 @@ class OutFileTest(unittest.TestCase):
         err = io.StringIO()
         with mock.patch.object(tool.out_doc.os, "unlink", side_effect=PermissionError(13, "Permission denied")), \
                 contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as caught:
-            tool.main([str(self.sd), *self.submit_args()])
+            tool.main([str(self.sd), *self.submit_args(), *NO_PROJECTS])
         self.assertEqual(caught.exception.code, 2)
         self.assertIn("지우지 못했다", err.getvalue())
         self.assertIn("Permission denied", err.getvalue())

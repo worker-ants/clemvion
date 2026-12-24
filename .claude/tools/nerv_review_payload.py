@@ -92,9 +92,12 @@ INFO 는 스펙 초안으로 처분해야 해서 발견으로 남긴다. 옮긴 
 요약은 0건인데 읽은 발견이 있으면 `warnings` 에 남긴다. 요약이 더 적은 것은 여러 역할의 같은 발견을 합친
 결과라서 남기지 않는다.
 역할 리포트는 리뷰어가 Workflow 에 돌려준 원문과도 맞춰 본다(NERV Task `CLE-T-X53Z59`). 원문은 Claude Code 의
-세션 기록에서 찾는다(`_shared/review_originals.py`. 찾는 방법과 한계는 그 docstring 이 정본이다). 파일이 없거나
-비었을 때, 막는 발견이 원문보다 적을 때, 길이가 원문의 90% 에 못 미칠 때 `warnings` 에 남긴다. 제목이나 본문이
-비슷한 길이로 바뀐 것은 잡지 못한다. `--restore-originals` 를 주면 원문보다 짧은 파일을 원문으로 되돌린 뒤에 읽는다.
+세션 기록에서 찾는다(`_shared/review_originals.py`. 찾는 방법 · 한계 · 되돌리는 조건은 그 docstring 이 정본이다).
+파일이 없거나 비었을 때, 막는 발견이 원문과 다를 때(적거나 많을 때), 길이가 원문의 90% 에 못 미칠 때 `warnings` 에
+남긴다. 제목이나 본문이 비슷한 길이로 바뀐 것은 경고하지 않는다. `--restore-originals` 를 주면 파일이 없거나 비었거나
+막는 발견이 원문보다 적거나 원문보다 짧은 파일을 원문으로 되돌린 뒤에 읽는다. 길이가 조금만 짧아도 되돌린다.
+실행 뒤에 고친 파일과 막는 발견이 원문보다 많은 파일은 되돌리지 않고, 경고에 그 이유를 적는다. 원문을 찾거나
+되돌리다 `OSError` 가 나면 `warnings` 에 남기고 제출 문서는 만든다.
 출력의 `originals` 에 대조한 역할(`checked`) · 원문을 못 찾은 역할(`unchecked`) · 되돌린 역할(`restored`)이 있다.
 spec_coverage 는 Workflow 로 돌지 않아 대조하지 않는다(키가 없다).
 """
@@ -107,6 +110,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 _CLAUDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _CLAUDE_DIR not in sys.path:
@@ -164,10 +168,10 @@ _NONE_RE = re.compile(
     r"^[\s(*_:：/—–·-]*(?:(?:해당|발견(?:\s?사항|된\s?것)?|신규|새|추가|CRITICAL|WARNING|INFO)[\s·/:：—–-]*)*"
     r"(?:없음|없습니다|없다|0\s*건|none|n/a)(?=\s*(?:$|[.。)(*_])|\s+[—–-])", re.I)
 # `WARNING — 2건` 처럼 수만 적은 제목은 묶음 제목이다.
-_COUNT_ONLY_RE = re.compile(r"^(?:총\s*)?\d+\s*(?:건|개)?\W*$")
+_COUNT_ONLY_RE = re.compile(r"^(?:총\s*)?\d+(?:\s*(?:건|개))?\W*$")
 # 통합 보고서(`code-review-summary` · `consistency-summary` · `integration-risk-summary` 정의)의 심각도 절과 표의 행.
 _SUMMARY_SECTIONS = (("critical", re.compile(r"^\W*critical\b", re.I)), ("warning", re.compile(r"^\W*(?:경고|warning)", re.I)))
-_SUMMARY_ROW_RE = re.compile(r"^\s*\|\s*(?:\*\*)?\s*(?:[A-Za-z]{1,3}-?)?\d+\s*(?:\*\*)?\s*\|")
+_SUMMARY_ROW_RE = re.compile(r"^\s*\|\s*(?:\*\*\s*)?(?:[A-Za-z]{1,3}-?)?\d+\s*(?:\*\*\s*)?\|")
 # 리뷰어 · checker · analyzer 정의(`.claude/agents/*.md` §출력 형식)가 쓰는 하위 항목 이름. 모르는 이름은
 # 앞 항목에 붙어 버리므로 정의에 이름이 늘면 여기도 는다(RealSessionShapeTest 가 대조한다).
 LOCATION_FIELDS = ("위치", "target 위치")
@@ -337,12 +341,13 @@ def _explained(lines: list[str], i: int, m: re.Match, starts: dict[int, tuple[st
     return read and all(j in starts for d, j in subs if d == top)
 
 
-def parse_report(text: str, role: str) -> tuple[dict, list[str]]:
-    """리포트 본문 → (제출 묶음, 경고). 경고는 발견으로 읽지 못한 심각도 표지와 제목이다."""
-    lines = text.splitlines()
-    findings: list[dict] = []
-    fenced = _fenced_lines(text)
-    found: dict[int, tuple[str, str]] = {}  # 줄 → (심각도, 제목)
+def _classify_lines(lines: list[str], fenced: set[int]) \
+        -> tuple[dict[int, tuple[str, str]], list[int], list[tuple[int, re.Match]]]:
+    """리포트의 줄을 `(found, marked, unread)` 로 나눈다. 줄 번호는 0부터다.
+
+    `found` 는 발견 줄(줄 → (심각도, 제목)), `marked` 는 발견 형식이 아닌데 심각도 표지가 있는 줄, `unread` 는
+    발견으로 읽지 못한 심각도 제목이다."""
+    found: dict[int, tuple[str, str]] = {}
     unread: list[tuple[int, re.Match]] = []
     marked: list[int] = []
     section = ""
@@ -372,13 +377,28 @@ def parse_report(text: str, role: str) -> tuple[dict, list[str]]:
             item = _BARE_ITEM_RE.match(ln)
             if item and _bare_title(item.group("rest")):
                 marked.append(i)
+    return found, marked, unread
+
+
+def _heading_warnings(role: str, lines: list[str], fenced: set[int], found: dict[int, tuple[str, str]],
+                      marked: list[int], unread: list[tuple[int, re.Match]]) -> list[str]:
+    """`_classify_lines` 가 발견으로 읽지 않은 줄의 경고를 줄 순서대로 만든다."""
     notes = {i: "발견 형식이 아닌 줄에 심각도 표지가 있다" for i in marked}
     for i, bare in unread:
         if i in fenced or bare.group("quote"):
             notes[i] = "코드 펜스 · 인용 안에 심각도 제목이 있다"
         elif not _explained(lines, i, bare, found, fenced):
             notes[i] = "심각도 제목을 발견으로 읽지 못했다"
-    warnings = [f"{role}.md:{i + 1}: {notes[i]} — {lines[i].strip()[:80]}" for i in sorted(notes)]
+    return [f"{role}.md:{i + 1}: {notes[i]} — {lines[i].strip()[:80]}" for i in sorted(notes)]
+
+
+def parse_report(text: str, role: str) -> tuple[dict, list[str]]:
+    """리포트 본문 → (제출 묶음, 경고). 경고는 발견으로 읽지 못한 심각도 표지와 제목이다."""
+    lines = text.splitlines()
+    findings: list[dict] = []
+    fenced = _fenced_lines(text)
+    found, marked, unread = _classify_lines(lines, fenced)
+    warnings = _heading_warnings(role, lines, fenced, found, marked, unread)
     starts = [(i, severity, title) for i, (severity, title) in found.items()]
     for n, (i, severity, title) in enumerate(starts):
         end = starts[n + 1][0] if n + 1 < len(starts) else len(lines)
@@ -439,32 +459,43 @@ def summary_count_warnings(text: str, read: dict[str, int]) -> list[str]:
     return out
 
 
-# 원문보다 이만큼 짧으면 줄여 쓴 것으로 본다. 리뷰어가 파일과 반환에 조금 다르게 쓴 정도는 넘긴다.
+# 원문보다 이만큼 짧으면 줄여 쓴 것으로 보고 경고한다. 리뷰어가 파일과 반환에 조금 다르게 쓴 정도는 경고하지
+# 않는다. 되돌릴지는 이 값과 상관없다(`review_originals.assess`).
 CONDENSED_RATIO = 0.9
 
 
-def original_warnings(session_dir: str, originals: dict[str, review_originals.Original]) -> list[str]:
-    """역할 리포트 파일에서 원문의 내용이 빠졌으면 역할마다 한 줄로 알린다."""
+def original_warnings(session_dir: str, originals: dict[str, review_originals.Original],
+                      failed: set[str] = frozenset()) -> list[str]:
+    """역할 리포트 파일이 원문과 어긋나면 역할마다 한 줄로 알린다. `failed` 는 되돌리다 실패한 역할이다."""
     out = []
     for role, original in sorted(originals.items()):
-        text = _read_text(os.path.join(session_dir, f"{role}.md")) or ""
-        want, got = _blocking_counts(original.markdown, role), _blocking_counts(text, role)
-        ratio = len(review_originals.squash(text)) / len(review_originals.squash(original.markdown))
-        if not text.strip():
+        try:
+            check = review_originals.assess(Path(session_dir) / f"{role}.md", original, _blocking_counts)
+        except OSError as exc:
+            out.append(f"{role}.md: 원문과 비교하지 못했다({exc}) — 원문과 직접 대조한다")
+            continue
+        want, got = check.want, check.got
+        if check.missing:
             problem = "리포트가 없거나 비었는데 리뷰어 원문은 세션 기록에 있다"
-        elif any(want[s] > got[s] for s in want):
+        elif check.fewer or check.more:
             problem = (f"리뷰어 원문의 발견은 critical {want['critical']} · warning {want['warning']}건인데 "
                        f"파일에서는 {got['critical']} · {got['warning']}건을 읽었다")
-        elif ratio < CONDENSED_RATIO:
-            problem = f"리뷰어 원문의 {ratio:.0%} 길이다. 통합 에이전트가 줄여 썼을 수 있다"
+        elif check.ratio < CONDENSED_RATIO:
+            problem = f"리뷰어 원문의 {check.ratio:.0%} 길이다. 통합 에이전트가 줄여 썼을 수 있다"
         else:
             continue
-        out.append(f"{role}.md: {problem} — 원문과 대조하거나 --restore-originals 로 되돌린다")
+        if check.restorable and role not in failed:
+            advice = "--restore-originals 로 되돌린다"
+        elif check.kept_because:
+            advice = f"되돌리지 않는 파일이다({' · '.join(check.kept_because)}). 원문과 직접 대조한다"
+        else:
+            advice = "원문과 직접 대조한다"
+        out.append(f"{role}.md: {problem} — {advice}")
     return out
 
 
-def _blocking_counts(text: str, role: str) -> dict[str, int]:
-    findings = parse_report(text, role)[0]["findings"]
+def _blocking_counts(text: str) -> dict[str, int]:
+    findings = parse_report(text, "")[0]["findings"]
     return {sev: sum(f["severity"] == sev for f in findings) for sev in ("critical", "warning")}
 
 
@@ -822,7 +853,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", type=int, default=1, help="같은 head 를 다시 낼 때의 차수(2 부터 키에 붙는다)")
     ap.add_argument("--changeset", action="append", help="바뀐 파일. 여러 번 준다. 없으면 meta.json, 그다음 git diff")
     ap.add_argument("--restore-originals", action="store_true",
-                    help="원문보다 짧은 역할 리포트를 세션 기록의 리뷰어 원문으로 되돌린 뒤 읽는다")
+                    help="발견이 빠졌거나 짧아진 역할 리포트를 세션 기록의 리뷰어 원문으로 되돌린 뒤 읽는다")
     ap.add_argument("--projects-dir", default=review_originals.DEFAULT_PROJECTS_DIR,
                     help="Claude Code 세션 기록 폴더(기본 %(default)s)")
     args = ap.parse_args(argv)
@@ -834,7 +865,7 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("--run 은 1 이상이다")
         out_doc.begin_or_exit(ap, args.out)  # 인자 검사 뒤: 앞 실행의 문서를 치운다. 이 도구의 문서가 아닌 파일은 건드리지 않는다
     try:
-        originals, restored = _originals(args)
+        originals, restored, failed, problems = _originals(args)
         out = build(args.session_dir, args.kind, keep_info=args.keep_info)
     except SessionError as exc:
         if not args.out:
@@ -842,7 +873,8 @@ def main(argv: list[str] | None = None) -> int:
         # 세션 디렉터리가 없거나 kind 를 정하지 못했다. 문서를 만들 수 없어도 `--out` 에는 이번 실행의 결과를 남긴다.
         return _write_out(args.out, _failed_doc(args.kind, args.session_dir, str(exc)))
     if originals is not None:
-        out["warnings"].extend(original_warnings(args.session_dir, originals))
+        out["warnings"].extend(problems)
+        out["warnings"].extend(original_warnings(args.session_dir, originals, failed))
         roles = {s["reviewer"]["role"] for s in out["submissions"]}
         out["originals"] = {"checked": sorted(roles & set(originals)), "unchecked": sorted(roles - set(originals)),
                             "restored": restored}
@@ -856,13 +888,27 @@ def main(argv: list[str] | None = None) -> int:
     return _write_out(args.out, doc)
 
 
-def _originals(args) -> tuple[dict[str, review_originals.Original] | None, list[str]]:
-    """`(역할 → 원문, 되돌린 역할)`. 대조하지 않는 세션이면 원문 자리가 None 이다."""
+def _originals(args) -> tuple[dict[str, review_originals.Original] | None, list[str], set[str], list[str]]:
+    """`(역할 → 원문, 되돌린 역할, 되돌리지 못한 역할, 경고)`. 대조하지 않는 세션이면 원문 자리가 None 이다.
+
+    `OSError` 는 경고로 바꾼다. 원문을 찾지 못했으면 원문 자리가 비어 모든 역할이 `unchecked` 가 된다."""
+    failed: set[str] = set()
+    problems: list[str] = []
     if not os.path.isdir(args.session_dir) or (args.kind or kind_of(args.session_dir)) == "spec_coverage":
-        return None, []
-    originals = review_originals.find(args.session_dir, args.projects_dir)
-    restored = review_originals.restore(args.session_dir, originals) if args.restore_originals else []
-    return originals, restored
+        return None, [], failed, problems
+    try:
+        originals = review_originals.find(args.session_dir, args.projects_dir)
+    except OSError as exc:
+        return {}, [], failed, [f"리뷰어 원문을 찾지 못했다({exc}) — 대조하지 못한 채 제출 문서를 만든다"]
+
+    def on_error(role: str, exc: OSError) -> None:
+        failed.add(role)
+        problems.append(f"{role}.md: 원문으로 되돌리지 못했다({exc})")
+
+    restored = []
+    if args.restore_originals:
+        restored = review_originals.restore(args.session_dir, originals, _blocking_counts, on_error)
+    return originals, restored, failed, problems
 
 
 def _failed_doc(kind: str | None, session_dir: str, message: str) -> dict:

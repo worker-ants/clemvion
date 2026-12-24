@@ -82,5 +82,11 @@
   "text": "",
   "status": "no_status",
   "markdown": ""
+ },
+ {
+  "name": "equal weight on both sides of the delimiter goes to the side after it",
+  "text": "# 구분자 앞의 보고서\n\nSTATUS=success\n===REPORT_MARKDOWN_BELOW===\n# 구분자 뒤의 보고서",
+  "status": "success",
+  "markdown": "# 구분자 뒤의 보고서"
  }
 ]
