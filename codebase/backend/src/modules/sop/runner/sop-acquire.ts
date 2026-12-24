@@ -7,13 +7,13 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   type CompiledProcedure,
   composeSourceValueName,
+  isInternalField,
   PRINCIPAL_USER_ID_PARAM,
   type ProcedureBookAcquireStep,
   type ProcedureBookNeed,
   type ProcedureBookTool,
 } from '../book';
 import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
-import { isInternalField } from './sop-internal-values';
 import { toJsonValue } from './sop-runner-state';
 import {
   type SopCaseTurnState,

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "cc160ef680154661d3f2f3eb41855b4713e31dec1c9cb47c7aa99d0a3f72046e"
+content_hash: "bd9b29006e615ce7d225fd6f11bcac358c4d8739029e742c233b28f5378e1a43"
 read_as: "approved_fallback"
-task: "CLE-T-P0SDY6"
+task: "CLE-T-0AHGNH"
 source_paths: []
-mirror_sha256: "5d0b77c7d089aed7df3fdf483e8084f3995e5ea600be2974606c090952e800ac"
-etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
+mirror_sha256: "232266788d40e7f4b839558c59627c8a53d2808f817adc66b2076bb463fdcda3"
+etag: "sha256-dab5e8770f0bf11ae923d655ed8f9f2ac9376298c41dbdfe2569755a5e3dd751"
 ---
 ## 개요
 
@@ -24,6 +24,7 @@ etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 - 바인딩은 부모 문서의 [바인딩 검사](CLE-SOP-BOOK-CHECK.md#바인딩-검사)가 본다.
 - 검사 대상 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md)에 있다.
 - [내부용 필드를 읽는 값의 기본값](#내부용-필드를-읽는-값의-기본값)은 검사하지 않고 실행할 때 처리한다. 그 규칙도 여기서 정한다.
+- `ask-internal-identifier` 를 내지 않는 경우는 [목록에서 고르는 값](#목록에서-고르는-값)에 있다.
 
 ## 오류
 
@@ -79,9 +80,9 @@ etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 | `guide-boundary-tag` | 안내 문서 | 제목 · 본문에 LLM 입력의 데이터 경계 태그 이름이 있다. 전달할 때 표시용 문자로 바뀐다 |
 | `output-unspecified` | 계약 | `returns: data` 인데 `output` 과 `rows` 가 모두 없다 |
 | `unknown-role` | 계약 · 안내 문서 | `requiredRoles` · `acl.roles` 에 [역할](CLE-SOP-TOOL-OWNER.md#역할) 표에 없는 이름이 있다. 그 이름은 어떤 principal 과도 맞지 않는다 |
-| `ask-internal-identifier` | 절차 | 시스템 식별자(`internal` 출력)에서 오는 값을 고객에게 묻는다 |
-| `condition-unknown-field` | 절차 | 조건이 읽는 항목이 필요한 값 · 앞 절차 출력 · 클래스 속성 어디에도 없다 |
-| `escalate-unknown-field` | 절차 | `escalateTo.when` 이 읽는 항목이 필요한 값 · 앞 절차 출력에 없다. 값이 없으면 늘 올라간다 |
+| `ask-internal-identifier` | 절차 | 내부용 필드를 [읽는 값](#내부용-필드를-읽는-값의-기본값)을 고객에게 묻는다. [목록에서만 고르는 값](#목록에서-고르는-값)은 뺀다 |
+| `condition-unknown-field` | 절차 | 조건이 읽는 항목이 필요한 값 · 앞 절차 출력 · 클래스 속성 어디에도 없다. `var` · `has` · `hasSource` 의 첫 인자와 `missing` 의 모든 인자를 항목으로 읽는다. 숫자로 적은 이름도 글자로 바꿔 본다. principal 변수는 뺀다 |
+| `escalate-unknown-field` | 절차 | `escalateTo.when` 이 읽는 항목이 필요한 값 · 앞 절차 출력에 없다. 항목은 `condition-unknown-field` 와 같게 읽는다. 값이 없으면 늘 올라간다 |
 | `compose-unknown-source` | 절차 | `compose.from` 항목이 `conversation` 도 아니고 `collected.` 를 뗀 이름이 필요한 값 · 앞 절차 출력에도 없다. 그 항목은 재료에서 빠진다 |
 | `compose-conversation-shadows-need` | 절차 | `compose.from` 에 `conversation` 을 적었는데 이름이 `conversation` 인 필요한 값이나 앞 절차 출력이 있다. 그 항목은 대화 기록으로 읽혀 그 값이 재료에 들어가지 않는다. 값을 재료로 쓰려면 `collected.conversation` 으로 적는다([필요한 값](CLE-SOP-BOOK-SCHEMA.md#필요한-값-needs)). 그 값 자신의 작성 재료에 적은 `conversation` 은 대화 기록으로 보고 걸지 않는다 |
 | `unfillable-need` | 절차 | 필수 값인데 추출 · 조회 · 작성 · 값 있는 분류 · 값 있는 기본값 단계가 없고 앞 절차 출력도 없다 |
@@ -104,7 +105,19 @@ etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 - 도구가 거절한 기본값은 다른 기본값과 같게 버리고 그 턴에 다시 채우지 않는다([값 획득](CLE-SOP-TURN-VALID.md#값-획득-4단계)).
 - 고객의 말에서 얻은 값(추출 · 분류)과 작성한 글에는 붙이지 않는다.
 - 이 규칙을 넣기 전에 저장한 대화의 기본값에는 표시가 없다. 그 값은 채울 때의 규칙대로 실린다. 상태 형식 버전(`sopStateVersion`)은 올리지 않는다.
-- `ask-internal-identifier` 는 조회 단계에 `path` 가 있으면 `pick` 을 보지 않는다. 그래서 `path` 와 `pick` 을 함께 적은 목록 고르기는 이 경고에 걸리지 않지만 그 값의 기본값에는 표시가 붙는다. 두 판정을 맞출지는 NERV Task `CLE-T-0AHGNH` 에서 정한다.
+- `ask-internal-identifier` 도 같은 함수로 내부용 필드를 읽는 값을 가린다.
+
+## 목록에서 고르는 값
+
+조회 단계가 [목록에서 고르는](CLE-SOP-TURN-VALID.md#목록에서-고르기) 값(`select: true`)을 되물을 때는 보이는 필드만 담은 목록 카드를 붙인다. 고객에게 코드를 적으라고 하지 않으므로 `ask-internal-identifier` 를 내지 않는다. runner 는 획득 순서를 `ask` 에서 멈추므로 `ask` 앞에 적은 단계만 본다. 목록에서 고르는 조회 단계가 있는 값 가운데 다음 세 경우에는 내고, 나머지가 「목록에서만 고르는 값」이다.
+
+- 목록에서 고르는 조회 단계가 `ask` 뒤에만 있다. 그 단계가 실행되지 않아 목록 카드 없이 묻는다.
+- `ask` 앞에 `extract` 가 있다. 고객이 글로 적은 코드가 그대로 값이 되고 내부용 표시 없이 확인 카드에 실린다. `extract` 를 빼면 목록에서 고른 값만 받는다.
+- `ask` 앞에 목록에서 고르지 않는 조회 단계도 있고 그 단계가 내부용 필드를 읽는다.
+
+절차마다 본다. 같은 이름의 값을 다른 절차가 목록 없이 물으면 그 절차에는 낸다.
+
+목록이 비었거나 조회가 대상을 찾지 못하면 목록 카드 없이 묻는다. `extract` 가 없으면 고객이 적은 코드는 값이 되지 않고 [되묻기 한도](CLE-SOP-TURN-VALID.md#되묻기-한도)에서 사람에게 넘어간다. 이때의 질문을 어떻게 할지는 NERV Task `CLE-T-2CTR51` 에서 정한다.
 
 ## agent-demo 와 다른 점
 
@@ -122,6 +135,7 @@ etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 | 없음 | `reserved-output-name` · `unknown-role` | 도구 실행기의 결과 모양과 역할 표를 정의 안에서 확인한다 |
 | 없음 | `guide-embedding-too-long` | 안내 문서 임베딩을 승인 때 계산한다 |
 | 없음 | `compose-unknown-source` · `compose-conversation-shadows-need` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
+| `ask-internal-identifier`(내부용 필드를 읽는 값에 `ask` 가 있으면 낸다) | `ask-internal-identifier`([목록에서만 고르는 값](#목록에서-고르는-값)에는 내지 않는다) | 목록 카드를 붙이는 `ask` 는 코드를 묻지 않는다([근거](#목록에서만-고르는-값에는-식별자-경고를-내지-않는다)) |
 | 없음 | `label-without-value` · `ambiguous-value-label` | 값 이름(`labels`)이 새 필드다 |
 
 `identifier` 는 요청 건 잠금의 식별자 종류를 정한다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#잠금)). 두 클래스가 같은 이름을 쓰면 잠금 키의 종류가 정해지지 않는다.
@@ -131,7 +145,7 @@ etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/book/procedure-book-check-{definitions,procedures,graph,compiled,context}.ts` 정의 검사
-- `codebase/backend/src/modules/sop/runner/sop-internal-values.ts` `needNamesReadingInternalField`(내부용 필드를 읽는 값의 이름 모으기)
+- `codebase/backend/src/modules/sop/book/procedure-book-internal-fields.ts` `needNamesReadingInternalField`(내부용 필드를 읽는 값의 이름 모으기. 정의 검사와 runner 가 함께 쓴다)
 
 ## Rationale
 
@@ -143,6 +157,7 @@ etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 - 코드 이름은 필드 이름 대응표(`procedures` · `guides`)와 용어(개념)에 맞춰 바꿨다. 화면에 보이는 코드가 정의의 필드 이름과 다르면 운영자가 어디를 고칠지 헷갈린다.
 - `search-without-tool` 은 이름을 그대로 두고 조건만 바꿨다. 검색을 선언했는데 부를 검색 계약이 없다는 뜻은 같고 그 계약을 적는 자리가 action 에서 `guides.search.toolId` 로 옮겨 갔다.
 - `search-undeclared` 경고는 `search-tool-misplaced` 오류로 바꿨다(아래 「안내 문서 검색 계약은 `guides.search` 에서만 부른다」).
+- `ask-internal-identifier` 는 조건을 좁혔다(아래 「목록에서만 고르는 값에는 식별자 경고를 내지 않는다」).
 - 기각: agent-demo 코드 이름을 그대로 두는 안. 「model」 「knowledge」 가 clemvion 의 다른 기능 이름으로 읽힌다.
 
 ### 안내 문서 검색 계약은 `guides.search` 에서만 부른다
@@ -201,4 +216,19 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - 이 규칙은 실행할 때의 동작이지만 기본값을 승인 검증에서 막지 않는 결정과 한 벌이라 이 문서에 둔다. [값 출처와 검증](CLE-SOP-TURN-VALID.md)과 [확인 카드](CLE-SOP-TURN-HITL.md)는 여기를 가리킨다.
 - 기각: 승인 검증 오류로 막는 안. 지금 승인되는 절차집이 다음 승인에서 막힌다. 이미 승인한 버전은 다시 검사하지 않으므로 새 버전을 승인하기 전까지 값이 계속 실린다.
 - 기각: 경고만 더하는 안. 경고는 승인을 막지 않아서 값이 계속 실린다. 표시를 붙이면 실행에 문제가 없으므로 알릴 것도 없다.
-- 기각: 그대로 두는 안. 도구 계약이 시스템 식별자로 표시한 값은 LLM 입력과 확인 카드에 싣지 않는다는 요구사항([값 출처와 검증](CLE-SOP-TURN.md#값-출처와-검증))을 이 경로에서만 지키지 못한다.
+- 기각: 그대로 두는 안. 도구 계약이 시스템 식별자로 표시한 값은 LLM 입력과 확인 카드에 싣지 않는다는 요구사항([값 출처와 검증](CLE-SOP-TURN.md#값-출처와-검증))을 이 경로에서 지키지 못한다.
+
+### 목록에서만 고르는 값에는 식별자 경고를 내지 않는다
+
+결정일: 2026-12-24
+
+내부용 필드를 읽는 값인지는 정의 검사와 runner 가 함수 하나로 판정한다. 그 값을 목록에서만 고르면 `ask-internal-identifier` 를 내지 않는다. 고객이 글로 적은 코드를 받거나(`extract`) 목록에서 고르지 않는 내부용 조회 단계가 함께 있으면 낸다(NERV Task `CLE-T-0AHGNH`).
+
+- 이전에는 기준이 둘이었다. 조회 단계에 `path` 와 `pick` 을 함께 적은 목록 고르기는 경고가 나오지 않는데 기본값에는 내부용 표시가 붙었다.
+- 기준만 맞추면 바르게 쓴 정의에 고칠 수 없는 경고가 붙는다. 템플릿 `cafe24-cs-standard` 의 `품목코드` 가 그렇다. 목록에서 고르는 값의 `ask` 는 목록 카드를 보여 주는 단계라 뺄 수 없다.
+- `extract` 가 있으면 고객이 적은 코드가 목록과 맞는지 보지 않고 값이 된다. 가짜 LLM 으로 목록을 보여 준 때와 목록이 빈 때를 확인했다(2026-12-24).
+- `ask` 뒤에 적은 단계는 세지 않는다. 이 문서의 버전 5 는 획득 순서 전체를 보았다. 실행되지 않는 목록 고르기를 세면 코드를 글로 묻는 정의를 놓치고, 실행되지 않는 `extract` 를 세면 고칠 것이 없는 정의에 경고가 붙는다.
+- `ask` 가 없는 값은 고객에게 묻지 않으므로 `extract` 가 있어도 경고하지 않는다.
+- `ask` 와 `extract` 가 함께 있는 값은 경고로만 알린다. 고객이 직접 적은 글이라 확인 카드와 LLM 입력에 실려도 고객에게 새로 드러나는 값이 없다. 운영자는 획득 순서에서 `extract` 를 빼서 고칠 수 있다. 고객이 적지 않은 기본값에는 표시를 붙인다(위 「내부용 필드를 읽는 값의 기본값은 막지 않고 표시를 붙인다」).
+- 기각: 목록에서 고르는 값에 늘 경고하는 안. 위 둘째 이유로 받지 않는다.
+- 기각: 목록에서 고르는 값에 경고를 아예 내지 않는 안. 위 셋째 이유로 받지 않는다.

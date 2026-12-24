@@ -3,7 +3,7 @@
  * 근거: NERV `CLE-SOP-TURN-HITL` 「자동화 수준 (5단계)」 「확인 카드」 「실행 (6단계)」 「결과 검증 (7단계)」,
  * `CLE-SOP-TURN-CASE` 「종료 판단 (8단계)」 「잠금」, `CLE-SOP-TURN-VALID` 「의미 검증」.
  */
-import type { CompiledProcedure } from '../book';
+import { type CompiledProcedure, isInternalField } from '../book';
 import {
   buildArgs,
   discardInputs,
@@ -12,7 +12,6 @@ import {
 } from './sop-acquire';
 import { procedureAccess } from './sop-candidates';
 import { evaluateSopCondition } from './sop-condition';
-import { isInternalField } from './sop-internal-values';
 import { SopLlmProviderError } from './sop-runner.ports';
 import type {
   SopActionCheck,

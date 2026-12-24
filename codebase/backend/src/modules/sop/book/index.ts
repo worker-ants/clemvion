@@ -104,6 +104,10 @@ export {
   summarizeProcedureBookCheck,
 } from './procedure-book-check-issues';
 export {
+  isInternalField,
+  needNamesReadingInternalField,
+} from './procedure-book-internal-fields';
+export {
   composeSourceValueName,
   PROCEDURE_BOOK_CONDITION_OPERATORS,
   procedureBookConditionFields,

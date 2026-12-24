@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compileProcedureBook, importProcedureBookYaml } from '../book';
-import type { CompiledProcedureBook } from '../book';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
-import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+import { editProcedure, runnerBook } from '../runner/__tests__/sop-runner-book';
+import {
+  compileProcedureBook,
+  type CompiledProcedureBook,
+} from './procedure-book-compile';
 import {
   isInternalField,
   needNamesReadingInternalField,
-} from './sop-internal-values';
+} from './procedure-book-internal-fields';
+import { importProcedureBookYaml } from './procedure-book-yaml';
 
 /**
  * 내부용 필드를 읽는 값의 이름 모으기.
@@ -70,6 +73,32 @@ describe('needNamesReadingInternalField', () => {
         });
       }),
     ).toEqual(['메모', '확인메모']);
+  });
+
+  it('outputs 는 행 필드(rows)를 보지 않는다 (action 과 결과 확인 조회)', () => {
+    expect(
+      names((input) => {
+        const tools = input.tools as { id: string; rows?: unknown }[];
+        for (const id of ['orders.cancel', 'orders.get']) {
+          tools.find((tool) => tool.id === id)!.rows = {
+            x: { kind: 'string', internal: true },
+          };
+        }
+        const cancel = (
+          input.procedures as { id: string; action: Record<string, unknown> }[]
+        ).find((procedure) => procedure.id === 'cancel')!;
+        editProcedure(input, 'cancel', {
+          action: {
+            ...cancel.action,
+            outcomeCheck: {
+              ...(cancel.action['outcomeCheck'] as object),
+              outputs: { 확인행값: 'x' },
+            },
+          },
+          outputs: { 행값: 'x' },
+        });
+      }),
+    ).toEqual(['메모']);
   });
 
   it.each([

@@ -9,6 +9,7 @@ import {
 import type {
   ProcedureBookDefinition,
   ProcedureBookDefinitionInput,
+  ProcedureBookNeed,
   ProcedureBookProcedure,
 } from './procedure-book-definition.schema';
 import { normalizeProcedureBookDefinition } from './procedure-book-definition';
@@ -1520,44 +1521,168 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     ]);
   });
 
-  it('ask-internal-identifier: 앞 절차 출력 · 목록 행의 internal 필드도 본다', () => {
+  type Step = ProcedureBookNeed['acquire'][number];
+
+  /** 내부용 행 필드를 골라 값으로 삼는 목록 단계 */
+  const LIST_STEP: Step = {
+    api: 'orders.get',
+    path: 'rows',
+    select: true,
+    pick: 'code',
+  };
+
+  /** 후속 절차에 필요한 값 하나를 두고 `ask-internal-identifier` 발견만 돌려준다. */
+  function askInternalIssues(
+    name: string,
+    acquire: ProcedureBookNeed['acquire'],
+    edit?: (definition: ProcedureBookDefinition) => void,
+  ): ProcedureBookCheckIssue[] {
     const result = checkWith((d) => {
-      d.tools[1].output.result.internal = true;
-      d.tools[0].rows = { 회원번호: { kind: 'string', internal: true } };
+      d.tools[0].rows = {
+        code: { kind: 'string', internal: true },
+        name: { kind: 'string' },
+      };
       d.procedures[1].needs = {
-        취소결과: {
+        [name]: {
           type: { kind: 'string' },
           required: false,
           grounding: 'loose',
-          acquire: ['previous-output', 'ask'],
-        },
-        회원번호: {
-          type: { kind: 'string' },
-          required: false,
-          grounding: 'loose',
-          acquire: [
-            { api: 'orders.get', select: true, pick: '회원번호' },
-            'ask',
-          ],
+          acquire,
         },
       };
+      edit?.(d);
     });
-    expect(brief(result)).toEqual([
-      only(
-        'warning',
-        'ask-internal-identifier',
-        'procedure',
-        'followup',
-        'needs.취소결과.acquire',
-      ),
-      only(
-        'warning',
-        'ask-internal-identifier',
-        'procedure',
-        'followup',
-        'needs.회원번호.acquire',
-      ),
-    ]);
+    return result.issues.filter(
+      (issue) => issue.code === 'ask-internal-identifier',
+    );
+  }
+
+  /** `askInternalIssues` 를 걸린 자리로 줄인다. */
+  const askInternalPaths = (
+    ...args: Parameters<typeof askInternalIssues>
+  ): string[] =>
+    askInternalIssues(...args).map((issue) => `${issue.target}:${issue.path}`);
+
+  it('ask-internal-identifier: 앞 절차 출력의 internal 필드도 본다', () => {
+    expect(
+      askInternalPaths('취소결과', ['previous-output', 'ask'], (d) => {
+        d.tools[1].output.result.internal = true;
+      }),
+    ).toEqual(['followup:needs.취소결과.acquire']);
+  });
+
+  it.each([
+    ['path 와 pick 을 함께 적었다', LIST_STEP],
+    ['pick 만 적었다', { api: 'orders.get', select: true, pick: 'code' }],
+  ] as [string, Step][])(
+    'ask-internal-identifier: 목록에서 고르는 단계로 채우는 값에는 내지 않는다 (%s)',
+    (_label, pick) => {
+      expect(askInternalPaths('품목코드', [pick, 'ask'])).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['extract 가 앞에 있다', (pick: Step) => ['extract', pick, 'ask']],
+    ['extract 가 뒤에 있다', (pick: Step) => [pick, 'extract', 'ask']],
+  ] as [string, (pick: Step) => Step[]][])(
+    'ask-internal-identifier: 목록에서 고르는 값이라도 고객의 말에서 뽑으면 낸다 (%s)',
+    (_label, acquire) => {
+      const issues = askInternalIssues('품목코드', acquire(LIST_STEP));
+      expect(issues.map((issue) => issue.path)).toEqual([
+        'needs.품목코드.acquire',
+      ]);
+      expect(issues[0].message).toContain('extract 를 빼세요');
+    },
+  );
+
+  it.each([
+    ['ask 뒤에 목록 단계가 있다', ['ask', LIST_STEP]],
+    ['ask 뒤에 목록 단계와 extract 가 있다', ['ask', LIST_STEP, 'extract']],
+    ['목록 단계가 없다', ['ask']],
+    ['목록 단계가 없고 extract 가 있다', ['extract', 'ask']],
+    [
+      '목록 단계와 extract 에 고르지 않는 내부용 조회가 함께 있다',
+      ['extract', LIST_STEP, { api: 'orders.get', path: 'memo' }, 'ask'],
+    ],
+  ] as [string, Step[]][])(
+    'ask-internal-identifier: 목록 없이 묻는 값은 조회 단계로 채우라고 알린다 (%s)',
+    (_label, acquire) => {
+      const issues = askInternalIssues('품목코드', acquire, (d) => {
+        // 목록 단계가 없는 정의에서도 내부용 필드를 읽는 값이 되게 다른 절차의 출력으로 받는다.
+        d.tools[1].output.result.internal = true;
+        procedure(d, 'cancel').outputs = { 품목코드: 'result' };
+        // `path: 'memo'` 조회 단계가 있는 줄은 이 필드를 내부용 출력으로 읽는다.
+        d.tools[0].output.memo = { kind: 'string', internal: true };
+      });
+      expect(issues.map((issue) => issue.path)).toEqual([
+        'needs.품목코드.acquire',
+      ]);
+      expect(issues[0].message).toContain('조회 단계로 채우세요');
+    },
+  );
+
+  it.each([
+    ['extract', 'extract'],
+    ['고르지 않는 내부용 조회', { api: 'orders.get', path: 'memo' }],
+  ] as [string, Step][])(
+    'ask-internal-identifier: ask 뒤의 단계는 실행하지 않으므로 보지 않는다 (%s)',
+    (_label, after) => {
+      const paths = askInternalPaths(
+        '품목코드',
+        [LIST_STEP, 'ask', after],
+        (d) => {
+          d.tools[0].output.memo = { kind: 'string', internal: true };
+        },
+      );
+      expect(paths).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['목록 단계가 앞에 있다', (pick: Step, read: Step) => [pick, read, 'ask']],
+    ['목록 단계가 뒤에 있다', (pick: Step, read: Step) => [read, pick, 'ask']],
+  ] as [string, (pick: Step, read: Step) => Step[]][])(
+    'ask-internal-identifier: 목록에서 고르는 값이라도 고르지 않는 단계가 내부용 필드를 읽으면 낸다 (%s)',
+    (_label, acquire) => {
+      const paths = (field: string) =>
+        askInternalPaths(
+          '품목코드',
+          acquire(LIST_STEP, { api: 'orders.get', path: field }),
+          (d) => {
+            d.tools[0].output.name = { kind: 'string' };
+            d.tools[0].output.memo = { kind: 'string', internal: true };
+          },
+        );
+      expect(paths('memo')).toEqual(['followup:needs.품목코드.acquire']);
+      expect(paths('name')).toEqual([]);
+    },
+  );
+
+  it('ask-internal-identifier: 다른 절차가 목록에서 고르는 값을 목록 없이 물으면 그 절차에만 낸다', () => {
+    expect(
+      askInternalPaths('품목코드', [LIST_STEP, 'ask'], (d) => {
+        procedure(d, 'cancel').needs.품목코드 = {
+          type: { kind: 'string' },
+          required: false,
+          grounding: 'loose',
+          acquire: ['ask'],
+        };
+      }),
+    ).toEqual(['cancel:needs.품목코드.acquire']);
+  });
+
+  it('ask-internal-identifier: 고르지 않는 단계는 출력 필드만 보고 같은 이름의 행 필드는 보지 않는다', () => {
+    const read = (path: string) =>
+      askInternalPaths(
+        '주문코드',
+        [{ api: 'orders.get', path }, 'ask'],
+        (d) => {
+          d.tools[0].output.code = { kind: 'string' };
+          d.tools[0].output.memo = { kind: 'string', internal: true };
+        },
+      );
+    expect(read('code')).toEqual([]);
+    expect(read('memo')).toEqual(['followup:needs.주문코드.acquire']);
   });
 
   it('unfillable-need: 필수 값인데 얻을 단계도 앞 절차 출력도 없다', () => {
