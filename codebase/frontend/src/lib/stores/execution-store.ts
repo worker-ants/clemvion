@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { ConversationCoverage } from "../conversation/conversation-utils";
 import type { SopCardDrafts } from "../conversation/sop-prompts";
 
 export type ExecutionStatus =
@@ -217,6 +218,11 @@ export interface ConversationItem {
    * spec/5-system/6-websocket-protocol.md §4.4).
    */
   optimisticPending?: boolean;
+  /**
+   * SOP 확인 카드에 답해 넣은 사용자 메시지. 글이 화면 언어의 버튼 이름이라 서버에 저장된 글과 다를 수 있다.
+   * 저장된 대화를 붙일 때 글 대신 순서로 짝을 찾는다(`appendStoredMessages`). 짝을 찾으면 지운다.
+   */
+  viaCard?: boolean;
   /** Timestamp when the message was sent/received */
   timestamp?: string;
   /** Duration in ms (for assistant: LLM latency, for tool: provider exec time) */
@@ -286,6 +292,10 @@ export interface ConversationWait {
   turnCount: number | undefined;
 }
 
+/** `setConversationMessages` 에 넘기는 반영 위치. `itemCount` 가 없으면 넘긴 목록 전체다. */
+export type ConversationCoverageInput = Omit<ConversationCoverage, "itemCount"> &
+  Partial<Pick<ConversationCoverage, "itemCount">>;
+
 interface ExecutionState {
   executionId: string | null;
   status: ExecutionStatus;
@@ -339,6 +349,12 @@ interface ExecutionState {
   waitingConversationConfig: unknown;
   conversationWait: ConversationWait | null;
   conversationMessages: ConversationItem[];
+  /**
+   * 저장된 대화를 `conversationMessages` 에 어디까지 반영했는지. 대화를 통째로 바꾸거나 저장된 메시지를 붙이는
+   * `setConversationMessages` 만 새로 적는다. 소켓이 끊긴 사이 끝난 턴을 붙일 때 쓴다
+   * (`apply-execution-snapshot.ts` `syncStoredConversation`). `null` 이면 반영한 것이 없다.
+   */
+  conversationCoverage: ConversationCoverage | null;
   isWaitingAiResponse: boolean;
   promptRender: PromptRender;
   /**
@@ -446,8 +462,15 @@ interface ExecutionState {
    * snapshot arrives (e.g. `execution.ai_message` payload's `messages` array)
    * so live + history representations stay in sync — including tool items
    * that aren't surfaced via `addConversationMessage`.
+   *
+   * `coverage` 는 이 목록이 어느 노드 실행 행의 메시지를 어디까지 반영한 것인지다. `itemCount` 를 주지 않으면
+   * 목록 전체를 반영한 것으로 적는다. `coverage` 를 주지 않으면(폼 · 버튼 노드의 대화 스레드 등) 적어 둔 행과
+   * 메시지는 그대로 두고 항목 수만 맞춘다.
    */
-  setConversationMessages: (items: ConversationItem[]) => void;
+  setConversationMessages: (
+    items: ConversationItem[],
+    coverage?: ConversationCoverageInput,
+  ) => void;
   /**
    * Append a tool ConversationItem if no item with the same `toolCallId`
    * exists; otherwise no-op. Used by `tool_call_started` to render the
@@ -614,7 +637,7 @@ export function findReconcilableOptimisticIdx(
  *
  * `CLEAR_WAITING` 단일 묶음을 두 개로 분리:
  * - `CLEAR_INPUT_AFFORDANCE`: 입력 대기 UI 상태만 (waitingNodeId 등)
- * - `CLEAR_CONVERSATION_SNAPSHOT`: conversationMessages 만
+ * - `CLEAR_CONVERSATION_SNAPSHOT`: conversationMessages 와 그 반영 위치(conversationCoverage)만
  *
  * `completeExecution` / `failExecution` / `resumeFrom*` 은 INPUT_AFFORDANCE
  * 만 적용해 대화를 보존한다 (Inv-6). `startExecution` 만 두 묶음 모두 적용.
@@ -701,6 +724,7 @@ function isLastTurnRetryClosedBy(
 
 const CLEAR_CONVERSATION_SNAPSHOT = {
   conversationMessages: [] as ConversationItem[],
+  conversationCoverage: null as ConversationCoverage | null,
 };
 
 /**
@@ -764,6 +788,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   waitingConversationConfig: null,
   conversationWait: null,
   conversationMessages: [],
+  conversationCoverage: null,
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
@@ -1098,11 +1123,22 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
         return {};
       }
       if (!restorable) return { isWaitingAiResponse: false };
+      const removedAt = state.conversationMessages.indexOf(reply.optimisticItem);
+      const coverage = state.conversationCoverage;
       return {
         ...replaceConversationMessages(
           state,
-          state.conversationMessages.filter((item) => item !== reply.optimisticItem),
+          state.conversationMessages.filter((_, i) => i !== removedAt),
         ),
+        // 이미 반영한 자리의 항목을 빼면 뒤의 항목이 한 칸 당겨진다.
+        ...(coverage && removedAt !== -1 && removedAt < coverage.itemCount
+          ? {
+              conversationCoverage: {
+                ...coverage,
+                itemCount: coverage.itemCount - 1,
+              },
+            }
+          : {}),
         isWaitingAiResponse: false,
         waitingConversationConfig: {
           ...(state.waitingConversationConfig as Record<string, unknown> | null),
@@ -1155,8 +1191,14 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       conversationMessages: [...state.conversationMessages, item],
     })),
 
-  setConversationMessages: (items: ConversationItem[]) =>
-    set((state) => replaceConversationMessages(state, items)),
+  setConversationMessages: (items, coverage) =>
+    set((state) => ({
+      ...replaceConversationMessages(state, items),
+      conversationCoverage: {
+        ...(coverage ?? state.conversationCoverage ?? { messages: [] }),
+        itemCount: coverage?.itemCount ?? items.length,
+      },
+    })),
 
   appendOptimisticUserMessage: ({ content, receivedAt }) =>
     set((state) => {

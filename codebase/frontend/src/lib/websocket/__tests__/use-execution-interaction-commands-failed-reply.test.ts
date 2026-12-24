@@ -373,8 +373,6 @@ describe.each(REPLIES)("$name — 보낸 응답의 실패와 폴링 응답이 �
             },
           ],
         } as unknown as ExecutionData,
-        undefined,
-        { refreshConversation: true },
       ),
     );
   }

@@ -20,6 +20,7 @@ import {
 import {
   messagesToConversationItems,
   mergeOrphanToolItems,
+  timelineMessages,
   toolStatusMapFromItems,
   threadTurnsToConversationItems,
   type RawMessage,
@@ -380,6 +381,14 @@ export function useExecutionEvents({
         // length 가 nextSeq 와 마침 같아져 후속 thread snapshot 이 영구
         // skip — presentation_user / system turn 의 시각 분기 (spec §9.1)
         // 가 plain user bubble 로 회귀하는 결과를 낳았다.
+        //
+        // 대화를 바꿀 때마다 어느 행의 메시지를 어디까지 반영했는지 함께 적는다. 소켓이 끊긴 사이 끝난 턴은
+        // REST 응답이나 재연결 스냅샷에서 그 뒤만 붙인다(CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
+        // `conversationWait` 는 바로 위 `pauseForConversation` 이 이 대기로 새로 썼다.
+        const { conversationWait } = useExecutionStore.getState();
+        const coverage = Array.isArray(convConfig?.messages)
+          ? { ...conversationWait, messages: timelineMessages(convConfig.messages) }
+          : undefined;
         const threadTurns = payload.conversationThread?.turns;
         if (threadTurns?.length) {
           const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;
@@ -395,7 +404,7 @@ export function useExecutionEvents({
               // (PR #206 이후 발견된 회귀).
               const prev = useExecutionStore.getState().conversationMessages;
               const merged = mergeOrphanToolItems(threadItems, prev);
-              setConversationMessages(merged);
+              setConversationMessages(merged, coverage);
               lastAppliedThreadSeqRef.current = nextSeq;
             }
           }
@@ -439,7 +448,7 @@ export function useExecutionEvents({
               metaModel: turnDebug?.metadata?.model,
             });
             if (items.length > 0) {
-              setConversationMessages(items);
+              setConversationMessages(items, coverage);
             }
           }
         }
@@ -562,15 +571,21 @@ export function useExecutionEvents({
       // success/error badge until backend's meta.turnDebug.toolCalls shape
       // is wired into AI_MESSAGE payloads (only `messages` + `llmCalls`
       // arrive today).
-      const previousItems =
-        useExecutionStore.getState().conversationMessages;
+      const { conversationMessages: previousItems, findNodeResult } =
+        useExecutionStore.getState();
       const toolStatusByCallId = toolStatusMapFromItems(previousItems);
       const items = messagesToConversationItems(payload.messages, {
         debugByTurn,
         toolStatusByCallId,
         metaModel: payload.metadata?.model,
       });
-      setConversationMessages(items);
+      const row = findNodeResult(payload.nodeExecutionId, payload.nodeId ?? "");
+      setConversationMessages(items, {
+        nodeExecutionId: row?.nodeExecutionId ?? payload.nodeExecutionId,
+        startedAt: row?.startedAt,
+        turnCount: payload.turnCount,
+        messages: timelineMessages(payload.messages),
+      });
       updateConversationConfig(payload);
     },
     [setConversationMessages, updateConversationConfig],

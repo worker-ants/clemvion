@@ -38,8 +38,9 @@ export const CONTINUE_BUTTON_ID = "__continue__";
  * - 사용자 메시지(`buildOptimisticUserItem`): 대화의 사용자 메시지 순번이라 `user` 만 센다.
  * - 폼 제출(`buildOptimisticFormItem`): `presentation` 턴을 더하므로 `user` 와 `presentation` 을 함께 센다.
  *
- * 호출 시점의 store 스냅샷으로 세므로 연속으로 보내면 어긋날 수 있다. WS 응답이
- * `setConversationMessages` 로 서버 스냅샷을 덮어써 바로잡으므로 그대로 둔다.
+ * 호출 시점의 store 스냅샷으로 세므로 연속으로 보내면 어긋날 수 있다. WS 응답은
+ * `setConversationMessages` 로 서버 스냅샷을 덮어쓰고 저장된 대화를 붙일 때는
+ * `appendStoredMessages` 가 번호를 다시 매기므로 그대로 둔다.
  */
 function nextTurnIndex(
   messages: readonly ConversationItem[],
@@ -386,8 +387,9 @@ export interface ExecutionInteractionCommands {
    *
    * `options.optimisticUserText` 를 주면 1 의 폼 제출 항목 대신 그 문구의 사용자 메시지를 넣는다.
    * SOP 확인 카드 응답이 쓴다. 서버는 카드 응답을 버튼 문구(확정 · 취소 · 수정)의 사용자 턴으로 남기고
-   * `execution.user_message` 를 보내지 않으므로 이 항목은 다음 대화 스냅샷이 덮을 때까지 낙관적
-   * 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-CARD 「응답」).
+   * `execution.user_message` 를 보내지 않으므로 이 항목은 다음 대화 이벤트가 덮거나 저장된 대화의 같은
+   * 턴과 짝지을 때까지 낙관적 항목(`optimisticPending`)으로 둔다(CLE-NODE-SOP-CARD 「응답」). 화면 언어의
+   * 문구라 저장된 글과 다를 수 있어서 카드 응답이라고 표시한다(`viaCard`).
    */
   submitForm: (
     formData: Record<string, unknown>,
@@ -467,7 +469,10 @@ export function useExecutionInteractionCommands(
       const optimisticUserText = options?.optimisticUserText;
       const optimisticItem =
         optimisticUserText !== undefined
-          ? buildOptimisticUserItem(optimisticUserText, conversationMessages)
+          ? {
+              ...buildOptimisticUserItem(optimisticUserText, conversationMessages),
+              viaCard: true,
+            }
           : buildOptimisticFormItem(formData, conversationMessages, waitingNode);
       // 호출자는 이 함수가 `true` 를 돌려준 뒤 카드 · 폼을 내린다. 내리기 전 값을 여기서 담는다.
       const promptReply = captureFormReply(

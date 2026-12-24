@@ -385,15 +385,21 @@ describe("applyExecutionSnapshot — REST → store bridge (Carousel disabled st
   // 재개 스냅샷(status 'resumed')이다. 2초 폴링이 이 스냅샷을 받아도 대화 화면을
   // 비우지 않아야 한다(resumeFromConversation 회귀, NERV CLE-NODE-AGENT-OUTPUT).
   it("AI 재개 턴(ne.status=running + outputData.status=resumed) — prevStatus=waiting 시 대화 상태 보존 (wipe 차단)", () => {
-    const messages = [
-      { id: "m1", type: "assistant", content: "무엇을 도와드릴까요?" },
-    ];
+    const greeting = {
+      type: "assistant" as const,
+      content: "무엇을 도와드릴까요?",
+      turnIndex: 1,
+    };
     useExecutionStore.setState({
       status: "waiting_for_input",
       waitingNodeId: "ai-agent-node",
       waitingInteractionType: "ai_conversation",
       waitingConversationConfig: { mode: "multi_turn" },
-      conversationMessages: messages as never,
+    });
+    useExecutionStore.getState().setConversationMessages([greeting], {
+      nodeExecutionId: "ne-ai-1",
+      startedAt: "2026-04-01T00:00:00Z",
+      messages: [{ role: "assistant", content: "무엇을 도와드릴까요?" }],
     });
 
     applyExecutionSnapshot(
@@ -435,7 +441,12 @@ describe("applyExecutionSnapshot — REST → store bridge (Carousel disabled st
     expect(state.waitingNodeId).toBe("ai-agent-node");
     expect(state.waitingInteractionType).toBe("ai_conversation");
     expect(state.waitingConversationConfig).not.toBeNull();
-    expect(state.conversationMessages).toBe(messages);
+    // 보이던 항목은 그대로 두고 다른 탭 등에서 보낸 메시지만 뒤에 붙인다.
+    expect(state.conversationMessages[0]).toBe(greeting);
+    expect(state.conversationMessages.map((m) => m.content)).toEqual([
+      "무엇을 도와드릴까요?",
+      "환불 문의입니다",
+    ]);
   });
 
   it("intra-row inconsistent (ne.status=running + outputData.status=waiting) — prevStatus=running 첫 진입도 reconcile 로 waiting 진입", () => {
@@ -1146,39 +1157,33 @@ describe("applyExecutionSnapshot — ai_conversation REST 스냅샷 hydration", 
   });
 
   it("store 가 이미 메시지를 갖고 있으면 덮어쓰지 않음 (WS 가 먼저 채운 timeline 보호)", () => {
-    useExecutionStore.setState({
-      conversationMessages: [
-        { type: "user", content: "기존 메시지", turnIndex: 1 },
+    const messages = [
+      { role: "user", content: "질문" },
+      { role: "assistant", content: "응답" },
+    ];
+    const row = aiNodeExec({
+      config: { mode: "multi_turn" },
+      output: {
+        result: { messages, message: "응답", turnCount: 1, maxTurns: 10 },
+      },
+      status: "waiting_for_input",
+      meta: { interactionType: "ai_conversation" },
+    }) as { id: string; startedAt: string };
+    useExecutionStore.getState().setConversationMessages(
+      [
+        { type: "user", content: "질문", turnIndex: 1 },
+        // 저장된 메시지에는 없는 값이 라이브 항목에 있다.
+        { type: "assistant", content: "응답", turnIndex: 1, durationMs: 1200 },
       ],
-    });
+      { nodeExecutionId: row.id, startedAt: row.startedAt, turnCount: 1, messages },
+    );
+    const before = useExecutionStore.getState().conversationMessages;
 
     applyExecutionSnapshot(
-      createExec({
-        status: "waiting_for_input",
-        nodeExecutions: [
-          aiNodeExec({
-            config: { mode: "multi_turn" },
-            output: {
-              result: {
-                messages: [
-                  { role: "user", content: "재발신된 메시지" },
-                  { role: "assistant", content: "응답" },
-                ],
-                message: "응답",
-                turnCount: 1,
-                maxTurns: 10,
-              },
-            },
-            status: "waiting_for_input",
-            meta: { interactionType: "ai_conversation" },
-          }),
-        ],
-      }),
+      createExec({ status: "waiting_for_input", nodeExecutions: [row] }),
     );
 
-    const state = useExecutionStore.getState();
-    expect(state.conversationMessages).toHaveLength(1);
-    expect(state.conversationMessages[0]?.content).toBe("기존 메시지");
+    expect(useExecutionStore.getState().conversationMessages).toBe(before);
   });
 
   it("meta.turnDebug → assistant 메시지에 model / usage / durationMs attach", () => {
@@ -1741,10 +1746,9 @@ describe("applyExecutionSnapshot — 마지막 턴 재시도를 따라간다", (
   });
 });
 
-// CLE-T-5P1ADY — 에디터 REST 폴링 대체 경로는 실행 이벤트를 받지 못하므로 AI 대화
-// 타임라인을 저장된 메시지로 갱신한다(`refreshConversation`). 다른 호출자(WS 스냅샷 ·
-// 실행 상세 화면 · 내역 보기)는 옵션 없이 부르고 지금처럼 빈 store 에만 시드한다.
-describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", () => {
+// CLE-T-5P1ADY · CLE-T-RSXC52 — 실행 이벤트를 받지 못한 사이 끝난 턴은 저장된 대화에서 붙인다. 에디터 REST
+// 폴링 · 재연결 스냅샷 · 실행 상세 화면이 같은 규칙을 쓴다(CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
+describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
   const AI_NODE_ID = "ai-agent-node";
 
   const settledTurn1 = [
@@ -1808,15 +1812,19 @@ describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", 
       waitingNodeId: AI_NODE_ID,
       waitingInteractionType: "ai_conversation",
       waitingConversationConfig: { mode: "multi_turn" },
-      conversationMessages: [...settledTurn1, optimisticTurn2],
-      isWaitingAiResponse: true,
     });
+    useExecutionStore.getState().setConversationMessages(settledTurn1, {
+      nodeExecutionId: "ne-ai-1",
+      startedAt: "2026-04-01T00:00:00Z",
+      turnCount: 1,
+      messages: persistedMessages(1),
+    });
+    useExecutionStore.getState().addConversationMessage(optimisticTurn2);
+    useExecutionStore.getState().setWaitingAiResponse(true);
   });
 
-  it("park 한 노드의 저장된 대화가 store 보다 앞서 있으면 바꾸고 응답 대기 표시를 끈다", () => {
-    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)), undefined, {
-      refreshConversation: true,
-    });
+  it("저장된 대화가 화면보다 앞서 있으면 새 메시지를 붙이고 응답 대기 표시를 끈다", () => {
+    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
 
     const state = useExecutionStore.getState();
     expect(state.conversationMessages.map((m) => m.content)).toEqual([
@@ -1830,8 +1838,8 @@ describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", 
     expect(state.waitingNodeId).toBe(AI_NODE_ID);
   });
 
-  it("옵션이 없으면 비어 있지 않은 store 의 대화를 바꾸지 않는다", () => {
-    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
+  it("저장된 대화가 앞서 있지 않으면 화면의 대화와 응답 대기 표시를 그대로 둔다", () => {
+    applyExecutionSnapshot(waitingSnapshot(persistedMessages(1)));
 
     const state = useExecutionStore.getState();
     expect(state.conversationMessages).toHaveLength(3);
@@ -1839,25 +1847,12 @@ describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", 
     expect(state.isWaitingAiResponse).toBe(true);
   });
 
-  it("저장된 대화가 앞서 있지 않으면 보낸 메시지 항목과 응답 대기 표시를 둔다", () => {
-    applyExecutionSnapshot(waitingSnapshot(persistedMessages(1)), undefined, {
-      refreshConversation: true,
-    });
-
-    const state = useExecutionStore.getState();
-    expect(state.conversationMessages).toHaveLength(3);
-    expect(state.conversationMessages[2]).toMatchObject({ optimisticPending: true });
-    expect(state.isWaitingAiResponse).toBe(true);
-  });
-
-  it("재개 턴 중(resumed 봉투)이면 대화는 바꾸되 응답 대기 표시는 둔다", () => {
+  it("턴을 처리하는 중(resumed 봉투)이면 보낸 메시지를 반영하고 응답 대기 표시는 둔다", () => {
     const rowMessages = [
       ...persistedMessages(1),
       { role: "user", content: "날씨 알려줘" },
     ];
-    applyExecutionSnapshot(waitingSnapshot(rowMessages, "resumed"), undefined, {
-      refreshConversation: true,
-    });
+    applyExecutionSnapshot(waitingSnapshot(rowMessages, "resumed"));
 
     const state = useExecutionStore.getState();
     expect(state.conversationMessages.map((m) => m.content)).toEqual([
@@ -1865,18 +1860,70 @@ describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", 
       "안녕하세요",
       "날씨 알려줘",
     ]);
-    expect(state.conversationMessages.some((m) => m.optimisticPending)).toBe(false);
+    // 보낸 메시지의 `execution.user_message` 가 뒤늦게 와도 같은 항목으로 맞춘다.
+    expect(state.conversationMessages[2]).toMatchObject({ optimisticPending: true });
+    useExecutionStore.getState().appendOptimisticUserMessage({
+      content: "날씨 알려줘",
+      receivedAt: "2026-04-01T00:00:06Z",
+    });
+    expect(useExecutionStore.getState().conversationMessages).toHaveLength(3);
     expect(state.isWaitingAiResponse).toBe(true);
   });
 
-  it("store 가 실행 중으로 넘어간 뒤 같은 노드가 다시 대기하면 저장된 대화로 바꾼다", () => {
+  it("빠진 폼만 붙인 뒤에도 보낸 메시지를 아직 반영하지 않은 것으로 둔다", () => {
+    const withForm = aiRow(persistedMessages(1), "parked");
+    const outputData = withForm.outputData as {
+      output: { result: Record<string, unknown> };
+    };
+    outputData.output.result.presentations = [
+      { type: "form", toolCallId: "call_1", payload: { fields: [] } },
+    ];
+    applyExecutionSnapshot(
+      createExec({
+        status: "waiting_for_input",
+        nodeExecutions: [withForm],
+      }) as unknown as ExecutionData,
+    );
+    const attached = useExecutionStore.getState();
+    expect(attached.conversationMessages[1].presentations).toHaveLength(1);
+    expect(attached.isWaitingAiResponse).toBe(true);
+
+    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
+
+    expect(
+      useExecutionStore.getState().conversationMessages.map((m) => m.content),
+    ).toEqual(["안녕", "안녕하세요", "날씨 알려줘", "맑아요"]);
+  });
+
+  it("다른 노드가 턴을 처리하는 중이면 화면의 대기를 바꾸지 않고 대화만 맞춘다", () => {
+    useExecutionStore.setState({ waitingNodeId: "other-node" });
+    const row = {
+      ...aiRow(
+        [...persistedMessages(1), { role: "user", content: "날씨 알려줘" }],
+        "resumed",
+      ),
+      status: "waiting_for_input",
+    };
+
+    applyExecutionSnapshot(
+      createExec({
+        status: "running",
+        nodeExecutions: [row],
+      }) as unknown as ExecutionData,
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.waitingNodeId).toBe("other-node");
+    expect(state.isWaitingAiResponse).toBe(true);
+    expect(state.conversationCoverage?.messages).toHaveLength(3);
+  });
+
+  it("store 가 실행 중으로 넘어간 뒤 같은 노드가 다시 대기해도 새 메시지를 붙인다", () => {
     // 폴링이 턴 사이의 running 응답을 받아 `resumeFromConversation` 으로 대기 표시를 지운 뒤다.
     useExecutionStore.getState().resumeFromConversation();
     expect(useExecutionStore.getState().conversationMessages).toHaveLength(3);
 
-    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)), undefined, {
-      refreshConversation: true,
-    });
+    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
 
     const state = useExecutionStore.getState();
     expect(state.status).toBe("waiting_for_input");
@@ -1885,19 +1932,9 @@ describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", 
     expect(state.conversationMessages[3]?.content).toBe("맑아요");
   });
 
-  it("옵션이 없으면 다시 대기해도 비어 있지 않은 대화를 그대로 둔다", () => {
-    useExecutionStore.getState().resumeFromConversation();
-
-    applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
-
-    expect(useExecutionStore.getState().conversationMessages).toHaveLength(3);
-  });
-
   it("form 대기에는 대화 갱신을 하지 않는다", () => {
-    useExecutionStore.setState({
-      waitingInteractionType: "form",
-      conversationMessages: [...settledTurn1],
-    });
+    useExecutionStore.setState({ waitingInteractionType: "form" });
+    const before = useExecutionStore.getState().conversationMessages;
     const snapshot = createExec({
       status: "waiting_for_input",
       nodeExecutions: [
@@ -1913,9 +1950,164 @@ describe("applyExecutionSnapshot — 폴링 대체 경로의 AI 대화 갱신", 
       ],
     }) as unknown as ExecutionData;
 
-    applyExecutionSnapshot(snapshot, undefined, { refreshConversation: true });
+    applyExecutionSnapshot(snapshot);
 
-    expect(useExecutionStore.getState().conversationMessages).toHaveLength(2);
+    expect(useExecutionStore.getState().conversationMessages).toBe(before);
+  });
+
+  describe("어느 노드 실행 행의 응답인지", () => {
+    const LATER = "2026-04-01T00:01:00Z";
+    const contents = () =>
+      useExecutionStore.getState().conversationMessages.map((m) => m.content);
+
+    /** 같은 노드 또는 다른 노드가 새로 시작한 행의 대기 응답 */
+    function otherRow(
+      overrides: Record<string, unknown>,
+      messages: Array<Record<string, unknown>>,
+    ): ExecutionData {
+      return createExec({
+        status: "waiting_for_input",
+        nodeExecutions: [
+          { ...aiRow(messages as never, "parked"), id: "ne-ai-2", ...overrides },
+        ],
+      }) as unknown as ExecutionData;
+    }
+    const nextNodeMessages = [
+      { role: "user", content: "안녕", source: "injected" },
+      { role: "assistant", content: "안녕하세요", source: "injected" },
+      { role: "user", content: "주문 조회" },
+      { role: "assistant", content: "조회했습니다" },
+    ];
+
+    it("저장된 턴 수가 반영한 것보다 작은 늦은 응답은 붙이지 않는다", () => {
+      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
+      const before = useExecutionStore.getState().conversationMessages;
+
+      const stale = waitingSnapshot(persistedMessages(1));
+      applyExecutionSnapshot(stale);
+
+      expect(useExecutionStore.getState().conversationMessages).toBe(before);
+    });
+
+    it("같은 응답을 다시 받아도 메시지가 늘지 않는다", () => {
+      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
+      const before = useExecutionStore.getState().conversationMessages;
+
+      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
+
+      expect(useExecutionStore.getState().conversationMessages).toBe(before);
+    });
+
+    it("더 늦게 시작한 다른 노드의 대화는 앞 노드에서 주입한 메시지를 빼고 뒤에 붙인다", () => {
+      useExecutionStore.getState().setConversationMessages(settledTurn1, {
+        nodeExecutionId: "ne-ai-1",
+        startedAt: "2026-04-01T00:00:00Z",
+        turnCount: 1,
+        messages: persistedMessages(1),
+      });
+
+      const next = otherRow({ nodeId: "ai-2", startedAt: LATER }, nextNodeMessages);
+      applyExecutionSnapshot(next);
+      expect(contents()).toEqual([
+        "안녕",
+        "안녕하세요",
+        "주문 조회",
+        "조회했습니다",
+      ]);
+
+      // 이제 이 행이 기준이다. 주입한 메시지를 새 메시지로 다시 보지 않는다.
+      applyExecutionSnapshot(next);
+      expect(contents()).toHaveLength(4);
+    });
+
+    it.each([
+      ["먼저 시작한", "2026-03-31T23:59:00Z"],
+      ["같은 시각에 시작한", "2026-04-01T00:00:00Z"],
+      ["시작 시각을 모르는", undefined],
+    ])("%s 다른 행의 대화는 붙이지 않는다", (_label, startedAt) => {
+      const before = useExecutionStore.getState().conversationMessages;
+
+      applyExecutionSnapshot(
+        otherRow({ nodeId: "ai-2", startedAt }, nextNodeMessages),
+      );
+
+      expect(useExecutionStore.getState().conversationMessages).toBe(before);
+    });
+
+    it("화면에 반영한 행의 시작 시각을 모르면 다른 행의 대화를 붙이지 않는다", () => {
+      useExecutionStore.getState().setConversationMessages(settledTurn1, {
+        nodeExecutionId: "ne-ai-1",
+        messages: persistedMessages(1),
+      });
+
+      applyExecutionSnapshot(
+        otherRow({ nodeId: "ai-2", startedAt: LATER }, nextNodeMessages),
+      );
+
+      expect(contents()).toEqual(["안녕", "안녕하세요"]);
+    });
+
+    it("대화를 채운 행을 모르면 저장된 메시지를 주입한 것만 빼고 붙인다", () => {
+      // 폼 · 버튼 노드의 대기 이벤트가 앞선 대화 스레드로 화면을 채운 뒤다. 어느 AI 노드의 메시지도 아니다.
+      useExecutionStore.setState({ conversationCoverage: null });
+      useExecutionStore.getState().setConversationMessages(settledTurn1);
+
+      applyExecutionSnapshot(
+        otherRow({ nodeId: "ai-2", startedAt: LATER }, nextNodeMessages),
+      );
+
+      expect(contents()).toEqual([
+        "안녕",
+        "안녕하세요",
+        "주문 조회",
+        "조회했습니다",
+      ]);
+    });
+
+    it("마지막 턴 재시도의 새 행은 실패한 행에 반영한 메시지 뒤부터 붙인다", () => {
+      const store = useExecutionStore.getState();
+      store.addNodeResult({
+        nodeExecutionId: "ne-ai-1",
+        nodeId: AI_NODE_ID,
+        nodeLabel: "AI Agent",
+        nodeType: "ai_agent",
+        nodeCategory: "ai",
+        status: "failed",
+        outputData: null,
+        startedAt: "2026-04-01T00:00:00Z",
+      });
+
+      applyExecutionSnapshot(otherRow({ startedAt: LATER }, persistedMessages(2)));
+
+      expect(contents()).toEqual(["안녕", "안녕하세요", "날씨 알려줘", "맑아요"]);
+    });
+
+    it("실패한 행이어도 다른 노드의 새 행이면 재시도로 보지 않는다", () => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages(settledTurn1, {
+        nodeExecutionId: "ne-ai-1",
+        startedAt: "2026-04-01T00:00:00Z",
+        turnCount: 1,
+        messages: persistedMessages(1),
+      });
+      store.addNodeResult({
+        nodeExecutionId: "ne-ai-1",
+        nodeId: AI_NODE_ID,
+        nodeLabel: "AI Agent",
+        nodeType: "ai_agent",
+        nodeCategory: "ai",
+        status: "failed",
+        outputData: null,
+        startedAt: "2026-04-01T00:00:00Z",
+      });
+
+      // 새 노드의 첫 대화가 우연히 앞 노드와 같은 글로 시작한다.
+      applyExecutionSnapshot(
+        otherRow({ nodeId: "ai-2", startedAt: LATER }, persistedMessages(1)),
+      );
+
+      expect(contents()).toEqual(["안녕", "안녕하세요", "안녕", "안녕하세요"]);
+    });
   });
 });
 
@@ -2427,248 +2619,242 @@ describe("applyExecutionSnapshot — 같은 노드의 다음 입력 대기", () 
     expect(config().pendingConfirmations).toBeNull();
   }
 
-  // 에디터 폴링 대체 경로와 실행 상세 · 재연결 스냅샷이 같은 규칙을 쓴다.
-  describe.each([
-    ["에디터 폴링", { refreshConversation: true }],
-    ["실행 상세 · 재연결 스냅샷", undefined],
-  ])("%s", (_label, options) => {
-    it("다음 턴의 확인 카드를 처음 모습으로 띄우고 응답 대기 표시를 끈다", () => {
-      replyToCard();
-      const { epoch } = state().promptRender;
+  it("다음 턴의 확인 카드를 처음 모습으로 띄우고 응답 대기 표시를 끈다", () => {
+    replyToCard();
+    const { epoch } = state().promptRender;
 
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-2")] }));
+
+    expect(config().pendingConfirmations).toEqual([card("act-2")]);
+    expect(config().turnCount).toBe(2);
+    expect(state().waitingInteractionType).toBe("sop_confirmation");
+    expect(state().isWaitingAiResponse).toBe(false);
+    expect(state().promptRender.epoch).toBeGreaterThan(epoch);
+    expect(state().promptRender.restoredInputs).toBeNull();
+  });
+
+  it("다음 턴이 선택지만 남기면 선택지를 띄우고 옛 카드는 없앤다", () => {
+    applyExecutionSnapshot(snapshot({ turnCount: 2, choices: [CHOICE] }));
+
+    expect(config().pendingChoices).toEqual([CHOICE]);
+    expect(config().pendingConfirmations).toBeUndefined();
+    expect(state().waitingInteractionType).toBe("ai_conversation");
+  });
+
+  it("다음 턴이 render_form 폼을 띄우면 폼 대기로 바꾼다", () => {
+    replyToCard();
+
+    applyExecutionSnapshot(snapshot({ turnCount: 2, form: FORM_CALL }));
+
+    expect(state().waitingInteractionType).toBe("ai_form_render");
+    expect(config().pendingFormToolCall).toEqual(FORM_CALL);
+  });
+
+  it("반복 안에서 같은 노드가 새 노드 실행으로 다시 기다리면 턴 수가 같아도 새 대기다", () => {
+    replyToCard();
+
+    applyExecutionSnapshot(
+      snapshot({
+        turnCount: 1,
+        cards: [card("act-9")],
+        rowId: "ne-2",
+        startedAt: "2026-04-01T00:01:00Z",
+      })
+    );
+
+    expect(config().pendingConfirmations).toEqual([card("act-9")]);
+  });
+
+  it("같은 대기를 다시 받으면 고치던 카드와 그릴 때의 값을 건드리지 않는다", () => {
+    const before = state().promptRender;
+    const configBefore = config();
+
+    applyExecutionSnapshot(snapshot({ turnCount: 1, cards: [card("act-1")] }));
+
+    expect(state().promptRender).toBe(before);
+    expect(config()).toBe(configBefore);
+  });
+
+  it("보낸 응답을 서버가 이어 받기 전의 같은 대기로는 내린 카드를 되살리지 않는다", () => {
+    replyToCard();
+
+    applyExecutionSnapshot(snapshot({ turnCount: 1, cards: [card("act-1")] }));
+
+    expect(config().pendingConfirmations).toBeNull();
+    expect(state().isWaitingAiResponse).toBe(true);
+  });
+
+  it("다음 턴을 처리하는 중인 응답(재개 스냅샷)으로는 카드를 띄우지 않는다", () => {
+    replyToCard();
+
+    for (const status of ["running", "waiting_for_input"] as const) {
       applyExecutionSnapshot(
-        snapshot({ turnCount: 2, cards: [card("act-2")] }),
-        undefined,
-        options,
+        snapshot(
+          { turnCount: 1, cards: [card("act-1")], phase: "resumed" },
+          status,
+        )
       );
+      expect(config().pendingConfirmations).toBeNull();
+      expect(state().isWaitingAiResponse).toBe(true);
+    }
+  });
 
-      expect(config().pendingConfirmations).toEqual([card("act-2")]);
-      expect(config().turnCount).toBe(2);
-      expect(state().waitingInteractionType).toBe("sop_confirmation");
-      expect(state().isWaitingAiResponse).toBe(false);
-      expect(state().promptRender.epoch).toBeGreaterThan(epoch);
-      expect(state().promptRender.restoredInputs).toBeNull();
-    });
+  it("놓친 대기 뒤의 턴을 처리하는 중이면 저장 턴 수가 더 커도 이미 답한 카드를 띄우지 않는다", () => {
+    replyToCard();
 
-    it("다음 턴이 선택지만 남기면 선택지를 띄우고 옛 카드는 없앤다", () => {
+    for (const status of ["running", "waiting_for_input"] as const) {
       applyExecutionSnapshot(
-        snapshot({ turnCount: 2, choices: [CHOICE] }),
-        undefined,
-        options,
+        snapshot(
+          { turnCount: 2, cards: [card("act-2")], phase: "resumed" },
+          status,
+        )
       );
+      expect(config().pendingConfirmations).toBeNull();
+      expect(state().isWaitingAiResponse).toBe(true);
+    }
+  });
 
-      expect(config().pendingChoices).toEqual([CHOICE]);
-      expect(config().pendingConfirmations).toBeUndefined();
-      expect(state().waitingInteractionType).toBe("ai_conversation");
-    });
+  it("더 늦게 시작한 다른 노드 실행도 턴을 처리하는 중이면 카드를 띄우지 않는다", () => {
+    replyToCard();
 
-    it("다음 턴이 render_form 폼을 띄우면 폼 대기로 바꾼다", () => {
-      replyToCard();
-
+    for (const status of ["running", "waiting_for_input"] as const) {
       applyExecutionSnapshot(
-        snapshot({ turnCount: 2, form: FORM_CALL }),
-        undefined,
-        options,
+        snapshot(
+          {
+            turnCount: 1,
+            cards: [card("act-9")],
+            rowId: "ne-2",
+            startedAt: "2026-04-01T00:01:00Z",
+            phase: "resumed",
+          },
+          status,
+        )
       );
+      expect(config().pendingConfirmations).toBeNull();
+      expect(state().isWaitingAiResponse).toBe(true);
+    }
+  });
 
-      expect(state().waitingInteractionType).toBe("ai_form_render");
-      expect(config().pendingFormToolCall).toEqual(FORM_CALL);
-    });
+  it("시작 시각이 같은 다른 노드 실행은 새 대기로 보지 않는다", () => {
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-9")], rowId: "ne-2" }));
 
-    it("반복 안에서 같은 노드가 새 노드 실행으로 다시 기다리면 턴 수가 같아도 새 대기다", () => {
-      replyToCard();
+    expect(config().pendingConfirmations).toEqual([card("act-1")]);
+  });
 
+  it.each([
+    ["화면의 대기", "", "2026-04-01T00:01:00Z"],
+    ["응답의 행", "2026-04-01T00:00:00Z", ""],
+  ])(
+    "%s의 시작 시각을 모르면 다른 노드 실행을 새 대기로 보지 않는다",
+    (_side, shownStartedAt, incomingStartedAt) => {
+      state().reset();
       applyExecutionSnapshot(
         snapshot({
           turnCount: 1,
-          cards: [card("act-9")],
-          rowId: "ne-2",
-          startedAt: "2026-04-01T00:01:00Z",
+          cards: [card("act-1")],
+          startedAt: shownStartedAt,
         }),
-        undefined,
-        options,
       );
 
-      expect(config().pendingConfirmations).toEqual([card("act-9")]);
-    });
-
-    it("같은 대기를 다시 받으면 고치던 카드와 그릴 때의 값을 건드리지 않는다", () => {
-      const before = state().promptRender;
-      const configBefore = config();
-
-      applyExecutionSnapshot(
-        snapshot({ turnCount: 1, cards: [card("act-1")] }),
-        undefined,
-        options,
-      );
-
-      expect(state().promptRender).toBe(before);
-      expect(config()).toBe(configBefore);
-    });
-
-    it("보낸 응답을 서버가 이어 받기 전의 같은 대기로는 내린 카드를 되살리지 않는다", () => {
-      replyToCard();
-
-      applyExecutionSnapshot(
-        snapshot({ turnCount: 1, cards: [card("act-1")] }),
-        undefined,
-        options,
-      );
-
-      expect(config().pendingConfirmations).toBeNull();
-      expect(state().isWaitingAiResponse).toBe(true);
-    });
-
-    it("다음 턴을 처리하는 중인 응답(재개 스냅샷)으로는 카드를 띄우지 않는다", () => {
-      replyToCard();
-
-      for (const status of ["running", "waiting_for_input"] as const) {
-        applyExecutionSnapshot(
-          snapshot(
-            { turnCount: 1, cards: [card("act-1")], phase: "resumed" },
-            status,
-          ),
-          undefined,
-          options,
-        );
-        expect(config().pendingConfirmations).toBeNull();
-        expect(state().isWaitingAiResponse).toBe(true);
-      }
-    });
-
-    it("놓친 대기 뒤의 턴을 처리하는 중이면 저장 턴 수가 더 커도 이미 답한 카드를 띄우지 않는다", () => {
-      replyToCard();
-
-      for (const status of ["running", "waiting_for_input"] as const) {
-        applyExecutionSnapshot(
-          snapshot(
-            { turnCount: 2, cards: [card("act-2")], phase: "resumed" },
-            status,
-          ),
-          undefined,
-          options,
-        );
-        expect(config().pendingConfirmations).toBeNull();
-        expect(state().isWaitingAiResponse).toBe(true);
-      }
-    });
-
-    it("더 늦게 시작한 다른 노드 실행도 턴을 처리하는 중이면 카드를 띄우지 않는다", () => {
-      replyToCard();
-
-      for (const status of ["running", "waiting_for_input"] as const) {
-        applyExecutionSnapshot(
-          snapshot(
-            {
-              turnCount: 1,
-              cards: [card("act-9")],
-              rowId: "ne-2",
-              startedAt: "2026-04-01T00:01:00Z",
-              phase: "resumed",
-            },
-            status,
-          ),
-          undefined,
-          options,
-        );
-        expect(config().pendingConfirmations).toBeNull();
-        expect(state().isWaitingAiResponse).toBe(true);
-      }
-    });
-
-    it("시작 시각이 같은 다른 노드 실행은 새 대기로 보지 않는다", () => {
-      applyExecutionSnapshot(
-        snapshot({ turnCount: 2, cards: [card("act-9")], rowId: "ne-2" }),
-        undefined,
-        options,
-      );
-
-      expect(config().pendingConfirmations).toEqual([card("act-1")]);
-    });
-
-    it.each([
-      ["화면의 대기", "", "2026-04-01T00:01:00Z"],
-      ["응답의 행", "2026-04-01T00:00:00Z", ""],
-    ])(
-      "%s의 시작 시각을 모르면 다른 노드 실행을 새 대기로 보지 않는다",
-      (_side, shownStartedAt, incomingStartedAt) => {
-        state().reset();
-        applyExecutionSnapshot(
-          snapshot({
-            turnCount: 1,
-            cards: [card("act-1")],
-            startedAt: shownStartedAt,
-          }),
-        );
-
-        applyExecutionSnapshot(
-          snapshot({
-            turnCount: 2,
-            cards: [card("act-9")],
-            rowId: "ne-2",
-            startedAt: incomingStartedAt,
-          }),
-          undefined,
-          options,
-        );
-
-        expect(config().pendingConfirmations).toEqual([card("act-1")]);
-      },
-    );
-
-    it("이미 받은 대기보다 앞선 턴의 늦은 응답은 무시한다", () => {
-      state().pauseForConversation(NODE_ID, {
-        turnCount: 3,
-        pendingConfirmations: [card("act-3")],
-      });
-
-      applyExecutionSnapshot(
-        snapshot({ turnCount: 2, cards: [card("act-2")] }),
-        undefined,
-        options,
-      );
-
-      expect(config().pendingConfirmations).toEqual([card("act-3")]);
-    });
-
-    it("이미 받은 대기보다 먼저 시작한 노드 실행의 늦은 응답은 무시한다", () => {
       applyExecutionSnapshot(
         snapshot({
-          turnCount: 5,
-          cards: [card("act-0")],
-          rowId: "ne-0",
-          startedAt: "2026-03-31T23:59:00Z",
-        }),
-        undefined,
-        options,
+          turnCount: 2,
+          cards: [card("act-9")],
+          rowId: "ne-2",
+          startedAt: incomingStartedAt,
+        })
       );
 
       expect(config().pendingConfirmations).toEqual([card("act-1")]);
+    },
+  );
+
+  it("이미 받은 대기보다 앞선 턴의 늦은 응답은 무시한다", () => {
+    state().pauseForConversation(NODE_ID, {
+      turnCount: 3,
+      pendingConfirmations: [card("act-3")],
     });
 
-    it("ai_message 는 받았지만 대기 이벤트를 놓쳤으면 다음 턴의 카드를 띄운다", () => {
-      replyToCard();
-      // `handleAiMessage` 가 이 액션으로 새 턴 수를 설정에 합친다.
-      state().updateConversationConfig({ turnCount: 2, message: "답 2" });
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-2")] }));
 
-      applyExecutionSnapshot(
-        snapshot({ turnCount: 2, cards: [card("act-2")] }),
-        undefined,
-        options,
-      );
+    expect(config().pendingConfirmations).toEqual([card("act-3")]);
+  });
 
-      expect(config().pendingConfirmations).toEqual([card("act-2")]);
+  it("이미 받은 대기보다 먼저 시작한 노드 실행의 늦은 응답은 무시한다", () => {
+    applyExecutionSnapshot(
+      snapshot({
+        turnCount: 5,
+        cards: [card("act-0")],
+        rowId: "ne-0",
+        startedAt: "2026-03-31T23:59:00Z",
+      })
+    );
+
+    expect(config().pendingConfirmations).toEqual([card("act-1")]);
+  });
+
+  it("ai_message 는 받았지만 대기 이벤트를 놓쳤으면 다음 턴의 카드를 띄운다", () => {
+    replyToCard();
+    // `handleAiMessage` 가 이 액션으로 새 턴 수를 설정에 합친다.
+    state().updateConversationConfig({ turnCount: 2, message: "답 2" });
+
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-2")] }));
+
+    expect(config().pendingConfirmations).toEqual([card("act-2")]);
+  });
+
+  it("턴 수를 알 수 없는 응답이면 화면의 대기를 그대로 둔다", () => {
+    applyExecutionSnapshot(snapshot({ cards: [card("act-2")] }));
+
+    expect(config().pendingConfirmations).toEqual([card("act-1")]);
+  });
+
+  it("실행이 아직 running 인데 새 대기 행이 함께 온 응답도 새 카드와 그 턴의 대화를 띄운다", () => {
+    replyToCard();
+
+    applyExecutionSnapshot(
+      snapshot({ turnCount: 2, cards: [card("act-2")] }, "running"),
+    );
+
+    expect(config().pendingConfirmations).toEqual([card("act-2")]);
+    expect(state().waitingInteractionType).toBe("sop_confirmation");
+    expect(state().isWaitingAiResponse).toBe(false);
+    expect(state().conversationMessages.at(-1)?.content).toBe("답 2");
+  });
+
+  it("실행이 아직 running 인데 같은 대기 행이 함께 오면 고치던 카드를 건드리지 않는다", () => {
+    const before = state().promptRender;
+    const configBefore = config();
+
+    applyExecutionSnapshot(
+      snapshot({ turnCount: 1, cards: [card("act-1")] }, "running"),
+    );
+
+    expect(state().status).toBe("waiting_for_input");
+    expect(state().promptRender).toBe(before);
+    expect(config()).toBe(configBefore);
+  });
+
+  it("확인 카드에 답한 턴이 끝나면 화면 언어로 넣은 답을 저장된 글과 하나로 맞춘다", () => {
+    replyToCard();
+    state().addConversationMessage({
+      type: "user",
+      content: "Confirm",
+      turnIndex: 2,
+      timestamp: "2026-04-01T00:00:05Z",
+      optimisticPending: true,
+      viaCard: true,
     });
 
-    it("턴 수를 알 수 없는 응답이면 화면의 대기를 그대로 둔다", () => {
-      applyExecutionSnapshot(
-        snapshot({ cards: [card("act-2")] }),
-        undefined,
-        options,
-      );
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-2")] }));
 
-      expect(config().pendingConfirmations).toEqual([card("act-1")]);
-    });
+    expect(state().conversationMessages.map((m) => m.content)).toEqual([
+      "질문 1",
+      "답 1",
+      "질문 2",
+      "답 2",
+    ]);
+    expect(state().conversationMessages[2].timestamp).toBe("2026-04-01T00:00:05Z");
   });
 
   it("턴을 처리하는 중에 화면을 열었으면 그 턴이 끝난 뒤의 카드를 띄운다", () => {
@@ -2684,14 +2870,10 @@ describe("applyExecutionSnapshot — 같은 노드의 다음 입력 대기", () 
     expect(state().waitingInteractionType).toBe("sop_confirmation");
   });
 
-  it("에디터 폴링은 새 대기의 저장된 대화로 타임라인도 맞춘다", () => {
+  it("새 대기를 띄울 때 그 턴의 대화도 붙인다", () => {
     replyToCard();
 
-    applyExecutionSnapshot(
-      snapshot({ turnCount: 2, cards: [card("act-2")] }),
-      undefined,
-      { refreshConversation: true },
-    );
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-2")] }));
 
     expect(state().conversationMessages.map((m) => m.content)).toEqual([
       "질문 1",

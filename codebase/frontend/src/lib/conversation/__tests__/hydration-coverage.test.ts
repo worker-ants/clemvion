@@ -47,7 +47,8 @@ const COVERAGE_MATRIX: CoverageRow[] = [
   {
     field: "presentations",
     sites: [
-      // Last-assistant attach in completed history hydration.
+      // Last-assistant attach in completed history hydration, and attaching the
+      // ones missing on screen when stored turns are appended (`appendStoredMessages`).
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
       // Live thread snapshot (turn-level) reads turn.presentations.
       // (same file — separate function, but a grep hit is enough)

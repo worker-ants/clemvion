@@ -908,6 +908,101 @@ describe("useExecutionStore", () => {
     });
   });
 
+  // CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」 — 저장된 대화를 어디까지 반영했는지.
+  describe("conversationCoverage — 저장된 대화의 반영 위치", () => {
+    const user = (content: string): ConversationItem => ({
+      type: "user",
+      content,
+      turnIndex: 1,
+    });
+    const row = {
+      nodeExecutionId: "ne-1",
+      startedAt: "2026-04-01T00:00:00Z",
+      turnCount: 1,
+      messages: [{ role: "user", content: "a" }],
+    };
+    const coverage = () => useExecutionStore.getState().conversationCoverage;
+
+    beforeEach(() => {
+      useExecutionStore.getState().reset();
+    });
+
+    it("대화를 바꿀 때 받은 행과 화면 항목 수를 적는다", () => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages([user("a"), user("b")], row);
+      expect(coverage()).toEqual({ ...row, itemCount: 2 });
+
+      store.setConversationMessages([user("a"), user("b")], {
+        ...row,
+        itemCount: 1,
+      });
+      expect(coverage()?.itemCount).toBe(1);
+    });
+
+    it("행을 모르고 대화를 바꾸면 적어 둔 행은 두고 항목 수만 맞춘다", () => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages([user("a")]);
+      expect(coverage()).toEqual({ messages: [], itemCount: 1 });
+
+      store.setConversationMessages([user("a")], row);
+      store.setConversationMessages([user("a"), user("b"), user("c")]);
+      expect(coverage()).toEqual({ ...row, itemCount: 3 });
+    });
+
+    it("화면에만 더한 항목은 반영 위치를 바꾸지 않는다", () => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages([user("a")], row);
+      const before = coverage();
+
+      store.addConversationMessage(user("b"));
+      store.appendOptimisticUserMessage({ content: "c", receivedAt: "" });
+
+      expect(useExecutionStore.getState().conversationMessages).toHaveLength(3);
+      expect(coverage()).toBe(before);
+    });
+
+    // 다른 실행의 반영 위치가 남으면 그 실행의 대화를 이미 반영했다고 잘못 본다.
+    it.each([
+      ["startExecution", () => useExecutionStore.getState().startExecution("exec-2")],
+      [
+        "startHistoryView",
+        () => useExecutionStore.getState().startHistoryView("exec-2", null),
+      ],
+      ["reset", () => useExecutionStore.getState().reset()],
+    ])("%s 은 대화와 함께 비운다", (_label, clear) => {
+      useExecutionStore.getState().setConversationMessages([user("a")], row);
+
+      clear();
+
+      expect(useExecutionStore.getState().conversationMessages).toEqual([]);
+      expect(coverage()).toBeNull();
+    });
+
+    it.each([
+      ["반영한 자리의", 2, 1],
+      ["화면에만 더한", 1, 1],
+    ])("실패한 카드 응답이 %s 항목이면 항목 수를 맞춘다", (_label, itemCount, expected) => {
+      const store = useExecutionStore.getState();
+      store.pauseForConversation("node-sop", { pendingConfirmations: null });
+      const sentItem = user("확정");
+      store.setConversationMessages([user("a"), sentItem], { ...row, itemCount });
+
+      store.settleFailedPromptReply(
+        {
+          waitingNodeId: "node-sop",
+          epoch: useExecutionStore.getState().promptRender.epoch,
+          prompts: { pendingConfirmations: [{}] },
+          optimisticItem: sentItem,
+          inputs: {},
+        },
+        true,
+      );
+
+      expect(useExecutionStore.getState().conversationMessages).toHaveLength(1);
+      expect(coverage()?.itemCount).toBe(expected);
+    });
+  });
+
   describe("selectResultNode", () => {
     it("selects and deselects a result node", () => {
       useExecutionStore.getState().selectResultNode("n1");

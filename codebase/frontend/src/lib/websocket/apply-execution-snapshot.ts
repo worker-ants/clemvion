@@ -9,7 +9,10 @@ import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-
 import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
 import { isConversationNodeType } from "../node-definitions/node-types";
-import { parseHistoryMessages } from "../conversation/conversation-utils";
+import {
+  appendStoredMessages,
+  type ConversationCoverage,
+} from "../conversation/conversation-utils";
 import { extractNodeErrorCode } from "./execution-event-payload";
 
 /**
@@ -48,13 +51,10 @@ export function isTerminalServerExecutionStatus(
  *  - 마지막 fallback (`inferInteractionTypeFromNodeType`) 은 carousel/chart/
  *    table/template → `'buttons'` 자동 추론. backend 의 `meta.interactionType`
  *    누락 또는 REST API 의 `node` relation 누락 시에도 정확한 hydration 보장.
- *  - `ai_conversation` 분기: store.conversationMessages 가 비어있고
- *    `outputData.output.result.messages`(또는 legacy nested/flat) 가 존재
- *    하면 `parseHistoryMessages` 로 시드. 페이지 재진입 시 WS 이벤트가
- *    도착하기 전 REST 만으로도 대화 timeline 이 그려지도록 한다.
- *    WS 가 먼저 채운 경우엔 덮어쓰지 않아 timeline 보호.
- *    에디터 REST 폴링 대체 경로는 `refreshConversation` 을 켜서 저장된 대화가 store 보다
- *    앞서 있으면 바꾼다(`refreshAiConversation`, CLE-T-5P1ADY).
+ *  - AI 대화 대기면 화면의 대화를 두고 저장된 대화(`outputData.output.result.messages`,
+ *    또는 legacy nested/flat)에서 아직 반영하지 않은 메시지만 뒤에 붙인다
+ *    (`syncStoredConversation`, CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」). 페이지에 다시
+ *    들어와 대화가 비어 있으면 전부 붙이므로 WS 이벤트가 오기 전에도 대화가 그려진다.
  *  - 화면에 띄운 대기와 같은 노드의 응답이면 카드 · 선택지 · 폼을 그대로 둔다. 새 입력
  *    대기일 때만 첫 진입처럼 다시 띄운다(`isNewerConversationWait`, CLE-T-G4RZ2Y).
  *
@@ -64,16 +64,13 @@ export function isTerminalServerExecutionStatus(
  *   event 의 `execution` 필드.
  * @param isCancelled — 호출자가 unmount 된 경우 작업 skip. WS handler 와 에디터의
  *   REST 폴링 대체 경로는 각자 effect 실행의 해제 표시(`disposed`)를 넘긴다.
- * @param options — `ApplyExecutionSnapshotOptions`. 에디터 REST 폴링 대체 경로만 넘긴다.
  */
 export function applyExecutionSnapshot(
   execution: ExecutionData | null | undefined,
   isCancelled?: () => boolean,
-  options?: ApplyExecutionSnapshotOptions,
 ): void {
   if (!execution) return;
   if (isCancelled?.()) return;
-  const refreshConversation = options?.refreshConversation === true;
 
   const store = useExecutionStore.getState();
   const {
@@ -136,10 +133,6 @@ export function applyExecutionSnapshot(
   }
 
   const { status: prevStatus } = useExecutionStore.getState();
-  // 폴링 대체 경로(`refreshConversation`)는 저장된 대화가 앞서 있으면 바꾸고, 그 밖에는 시드만 한다.
-  const syncConversation = refreshConversation
-    ? refreshAiConversation
-    : seedAiConversation;
 
   // ── Inconsistent-snapshot reconciliation (양방향 defense) ────────────────
   // Backend 의 status 업데이트 트랜잭션 commit 과 snapshot publish 사이의 race
@@ -189,31 +182,28 @@ export function applyExecutionSnapshot(
     // 그 사이에 엔진의 WAITING_FOR_INPUT 트랜잭션이 commit 하면
     // `execution.status='running'` 인데 `nodeExecutions` 에는
     // `waiting_for_input` row 가 존재하는 **inconsistent snapshot** 이 도착한다.
-    // 그 경우 local state 가 실제 backend 상태와 일치하므로 resume 분기를
-    // skip — 그렇지 않으면 buttons/form/AI 의 waiting UI 가 wipe 되어
-    // disabled stuck 회귀 (이 분기가 root cause).
-    // AI 재개 턴(`resumed` 봉투)도 이 모양으로 온다. 폴링 대체 경로면 같은 노드의 저장된
-    // 대화로 타임라인을 맞춘다(CLE-T-5P1ADY).
+    // 그 경우 resume 분기를 타지 않는다. 타면 buttons/form/AI 의 waiting UI 가
+    // wipe 되어 disabled stuck 회귀 (이 분기가 root cause). 아래 대기 분기가 같은
+    // 대기면 화면을 그대로 두고 새 입력 대기면 띄운다. AI 재개 턴(`resumed` 봉투)도
+    // 이 모양으로 오는데, 턴을 처리하는 중이라 카드 · 선택지 · 폼은 두고 대화만 맞춘다
+    // (CLE-EXEC-HYDRATION 「대기 맞추기」).
     const waitingRow = execution.nodeExecutions?.find(isNodeWaitingForInput);
-    if (waitingRow) {
-      if (
-        refreshConversation &&
-        waitingRow.nodeId === useExecutionStore.getState().waitingNodeId
-      ) {
-        refreshAiConversation(waitingRow);
+    if (waitingRow && isAiResumedWaitingEnvelope(waitingRow.outputData)) {
+      syncStoredConversation(waitingRow);
+      return;
+    }
+    if (!waitingRow) {
+      // Execution already resumed before we joined — reconcile local state.
+      const { waitingInteractionType: wit } = useExecutionStore.getState();
+      if (isMultiTurnInteractionType(wit)) {
+        resumeFromConversation();
+      } else if (wit === "buttons") {
+        resumeFromButtons();
+      } else {
+        resumeFromForm();
       }
       return;
     }
-    // Execution already resumed before we joined — reconcile local state.
-    const { waitingInteractionType: wit } = useExecutionStore.getState();
-    if (isMultiTurnInteractionType(wit)) {
-      resumeFromConversation();
-    } else if (wit === "buttons") {
-      resumeFromButtons();
-    } else {
-      resumeFromForm();
-    }
-    return;
   }
   if (
     execution.status === "running" &&
@@ -241,11 +231,10 @@ export function applyExecutionSnapshot(
     ) {
       // 같은 노드의 새 입력 대기가 아닐 때만 여기로 온다. 새 대기면 아래에서 첫 진입처럼 띄운다.
       // form/buttons 의 waitingConfig 는 store 가 그대로 보존되므로 재설정
-      // 불필요. 다만 AI 대화의 `conversationMessages` 는 별도 슬롯이라,
-      // 페이지 재진입·재구독 후 store 가 비어있는 경우 backend 영속
-      // outputData 에서 안전망 재시드가 필요하다 (이 early return 으로
-      // 건너뛰면 영구히 빈 채로 남던 회귀가 있었음).
-      syncConversation(waitingNode);
+      // 불필요. 다만 AI 대화의 `conversationMessages` 는 별도 슬롯이라 여기서도
+      // 저장된 대화와 맞춘다. 건너뛰면 페이지 재진입 · 재구독 뒤 빈 대화나 소켓이
+      // 끊긴 사이 끝난 턴이 채워지지 않는다.
+      syncStoredConversation(waitingNode);
       return;
     }
     if (waitingNode?.outputData) {
@@ -311,12 +300,7 @@ export function applyExecutionSnapshot(
           useExecutionStore.setState({ waitingInteractionType: waitType });
         }
 
-        // 페이지 재진입 hydration — store.conversationMessages 가 비어있고
-        // outputData 에 메시지가 영속되어 있으면 시드한다. WS 경로
-        // (`use-execution-events.ts:handleWaitingForInput`) 와 동등.
-        // 비어있지 않은 경우엔 덮어쓰지 않아 WS 가 먼저 채운 timeline 보호.
-        // 폴링 대체 경로(`refreshConversation`)는 저장된 대화가 앞서 있으면 바꾼다.
-        syncConversation(waitingNode);
+        syncStoredConversation(waitingNode);
       } else if (interactionType === "buttons") {
         const btnConfig = isStructured
           ? (raw.config as Record<string, unknown> | undefined)
@@ -384,8 +368,9 @@ function followLastTurnRetry(
 /**
  * 노드 실행의 `startedAt`(ISO 8601)을 밀리초로 바꾼다. 없거나 파싱하지 못하면(`NaN`) 가장
  * 이른 값(`-Infinity`)으로 둔다. 시각을 알 수 없는 행은 "재시도한 행보다 늦게 시작한 행"이
- * 될 수 없고, 이전의 빈 문자열 비교와 같은 결과다. 새 입력 대기 판정(`isNewerConversationWait`)도
- * 이 값으로 다른 노드 실행 행의 앞뒤를 가른다. 그쪽은 견줄 기준이 되는 화면의 시각을 모르면 비교하지 않는다.
+ * 될 수 없고, 이전의 빈 문자열 비교와 같은 결과다. 새 입력 대기 판정(`isNewerConversationWait`)과
+ * 저장된 대화의 반영 기준(`appliedConversationFor`)도 이 값으로 다른 노드 실행 행의 앞뒤를 가른다. 그쪽은
+ * 견줄 기준이 되는 화면의 시각을 모르면 비교하지 않는다.
  */
 function startedAtMs(startedAt: string | null | undefined): number {
   const ms = startedAt ? Date.parse(startedAt) : NaN;
@@ -442,63 +427,100 @@ export function loadHistoricalExecution(execution: ExecutionData): void {
   applyExecutionSnapshot(execution);
 }
 
-/** `applyExecutionSnapshot` 의 선택 동작. */
-export interface ApplyExecutionSnapshotOptions {
-  /**
-   * AI 대화 대기 노드의 저장된 메시지가 store 보다 앞서 있으면 store 의 대화를 바꾼다
-   * (`refreshAiConversation`, CLE-T-5P1ADY). 실행 이벤트를 받지 못하는 에디터 REST 폴링
-   * 대체 경로만 켠다. WS 스냅샷 · 실행 상세 화면 · 내역 보기는 이벤트가 채운 더 자세한
-   * 타임라인을 덮지 않도록 끈 채로 부른다.
-   */
-  refreshConversation?: boolean;
-}
-
 /**
- * store 의 대화가 비어 있으면 저장된 메시지(`outputData`)로 시드한다. 비어 있지 않으면 덮어쓰지
- * 않는다. 같은 waiting 노드 reconcile(early return) 경로에서도 이 안전망을 유지해, SPA
- * 재진입 · WS 재구독 후 store 와 backend 가 어긋난 상태로 timeline 이 영구히 비어 보이는
- * 회귀를 막는다. form/buttons 는 `waitingFormConfig` / `waitingButtonConfig` 단일 객체로
- * store 가 보존되어 같은 안전망이 필요 없다.
+ * 저장된 대화에서 화면에 아직 반영하지 않은 메시지를 뒤에 붙인다(CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
+ * REST 응답과 `execution.snapshot` 이 함께 쓴다. 어디까지 붙일지는 `appliedConversationFor` 가, 붙이고 합치는
+ * 일은 `appendStoredMessages` 가 맡는다. 새 메시지를 붙였고 노드가 다시 입력을 기다리면 그 턴의 응답이 끝난
+ * 것이라 응답 대기 표시를 끈다. 재개 스냅샷(`resumed`)은 응답이 아직 오는 중이라 표시를 둔다.
  */
-function seedAiConversation(waitingNode: NodeExecutionData | undefined): void {
-  if (!isAiConversationWaiting(waitingNode)) return;
-  if (useExecutionStore.getState().conversationMessages.length > 0) return;
-  const items = parseHistoryMessages(waitingNode.outputData);
-  if (items.length === 0) return;
-  useExecutionStore.getState().setConversationMessages(items);
-}
-
-/**
- * 시드에 더해, 저장된 대화의 사용자 · AI 메시지 수가 store 의 확정된 메시지 수(보낸 뒤 서버
- * 확인을 기다리는 `optimisticPending` 항목은 빼고)보다 많을 때 저장된 대화로 바꾼다. 보낸
- * 메시지 항목도 저장된 대화에 들어 있으므로 함께 바뀐다. 노드가 park 한 행이면 그 턴의
- * 응답이 끝난 것이라 응답 대기 표시를 끈다. AI 재개 턴 행(`resumed` 봉투)은 응답이 아직 오는
- * 중이라 표시를 둔다.
- */
-function refreshAiConversation(
+function syncStoredConversation(
   waitingNode: NodeExecutionData | undefined,
 ): void {
   if (!isAiConversationWaiting(waitingNode)) return;
   const {
     conversationMessages,
+    conversationCoverage,
     setConversationMessages,
     setWaitingAiResponse,
   } = useExecutionStore.getState();
-  const items = parseHistoryMessages(waitingNode.outputData);
-  if (items.length === 0) return;
-  if (conversationMessages.length === 0) {
-    setConversationMessages(items);
+  const turnCount = persistedTurnCount(waitingNode.outputData);
+  const applied =
+    conversationMessages.length === 0
+      ? { itemCount: 0 }
+      : appliedConversationFor(waitingNode, turnCount);
+  if (!applied) return;
+
+  const next = appendStoredMessages(
+    conversationMessages,
+    applied,
+    waitingNode.outputData,
+  );
+  if (next.items === conversationMessages) return;
+  if (!next.appended) {
+    // 이미 보이는 AI 메시지에 빠진 폼만 붙였다. 반영 위치는 그대로다.
+    setConversationMessages(next.items, conversationCoverage ?? undefined);
     return;
   }
-  if (
-    countSettledMessages(items) <= countSettledMessages(conversationMessages)
-  ) {
-    return;
-  }
-  setConversationMessages(items);
+  setConversationMessages(next.items, {
+    nodeExecutionId: waitingNode.id,
+    startedAt: waitingNode.startedAt,
+    turnCount,
+    messages: next.messages,
+    itemCount: next.itemCount,
+  });
   if (!isAiResumedWaitingEnvelope(waitingNode.outputData)) {
     setWaitingAiResponse(false);
   }
+}
+
+/**
+ * 이 대기 행의 저장된 대화를 화면에 붙일 때 기준이 되는 반영 위치. 붙이면 안 되는 응답이면 `null` 이다.
+ * `messages` 가 없으면 새로 시작한 행이라 주입한 메시지를 뺀 전부가 대상이다.
+ *
+ * - 마지막으로 반영한 행이면 적어 둔 메시지 뒤부터다. 저장된 턴 수가 더 작으면 늦게 온 옛 응답이다.
+ * - 더 늦게 시작한 다른 행이면 새로 시작한 행이다. 마지막 턴 재시도만 앞 행의 대화로 시작하므로 적어 둔 메시지
+ *   뒤부터다. 재시도는 `failed` 로 끝난 행과 같은 노드에 새 행을 만든다.
+ * - 더 늦게 시작하지 않았거나 견줄 시각이 없으면 붙이지 않는다. 옛 대화를 다시 붙이게 될 수 있다.
+ */
+function appliedConversationFor(
+  row: NodeExecutionData,
+  turnCount: number | undefined,
+): Partial<ConversationCoverage> &
+  Pick<ConversationCoverage, "itemCount"> | null {
+  const { conversationCoverage: coverage, nodeResults } =
+    useExecutionStore.getState();
+  if (!coverage) return { itemCount: 0 };
+  if (!coverage.nodeExecutionId && coverage.messages.length === 0) {
+    return { itemCount: coverage.itemCount };
+  }
+  if (coverage.nodeExecutionId === row.id) {
+    const isStale =
+      turnCount !== undefined &&
+      coverage.turnCount !== undefined &&
+      turnCount < coverage.turnCount;
+    return isStale ? null : coverage;
+  }
+  const appliedStartedAt = startedAtMs(coverage.startedAt);
+  if (
+    !Number.isFinite(appliedStartedAt) ||
+    startedAtMs(row.startedAt) <= appliedStartedAt
+  ) {
+    return null;
+  }
+  const appliedRow = nodeResults.find(
+    (result) => result.nodeExecutionId === coverage.nodeExecutionId,
+  );
+  const isLastTurnRetry =
+    appliedRow?.status === "failed" && appliedRow.nodeId === row.nodeId;
+  return isLastTurnRetry ? coverage : { itemCount: coverage.itemCount };
+}
+
+/** 저장 출력의 턴 수(`output.result.turnCount`). 없으면 `undefined` 다. */
+function persistedTurnCount(outputData: unknown): number | undefined {
+  const turnCount = readPersistedConvConfig(
+    outputData as Record<string, unknown>,
+  )?.turnCount;
+  return typeof turnCount === "number" ? turnCount : undefined;
 }
 
 /**
@@ -535,25 +557,12 @@ function isNewerConversationWait(waitingNode: NodeExecutionData): boolean {
       startedAtMs(waitingNode.startedAt) > shownStartedAt
     );
   }
-  const turnCount = readPersistedConvConfig(
-    waitingNode.outputData as Record<string, unknown>,
-  )?.turnCount;
+  const turnCount = persistedTurnCount(waitingNode.outputData);
   return (
-    typeof turnCount === "number" &&
+    turnCount !== undefined &&
     shown.turnCount !== undefined &&
     turnCount > shown.turnCount
   );
-}
-
-/** 대화 항목 중 사용자 · AI 메시지 수. 서버 확인을 기다리는 보낸 메시지 항목은 세지 않는다. */
-function countSettledMessages(
-  items: ReadonlyArray<{ type: string; optimisticPending?: boolean }>,
-): number {
-  return items.filter(
-    (item) =>
-      (item.type === "user" || item.type === "assistant") &&
-      item.optimisticPending !== true,
-  ).length;
 }
 
 /**
