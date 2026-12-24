@@ -54,7 +54,7 @@ function readCommand(
 
 const bulk = (text: string) => `$${Buffer.byteLength(text)}\r\n${text}\r\n`;
 
-/** BullMQ 가 연결할 때 읽는 값과, 이 시험이 쓰는 명령의 답만 돌려준다. */
+/** BullMQ 가 연결할 때 읽는 값과, 이 테스트가 쓰는 명령의 답만 돌려준다. */
 function reply(name: string): string {
   switch (name) {
     case 'info':
@@ -104,7 +104,7 @@ function loadConfiguredInstrumentations(): Instrumentation[] {
     ...originalEnv,
     OTEL_ENABLED: 'true',
     // 나머지 계측은 만들지 않는다. undici 처럼 프로세스 전역 채널을 구독하는 계측이 있어서
-    // 같은 jest worker 의 다른 시험에 남을 수 있다.
+    // 같은 jest worker 의 다른 테스트에 남을 수 있다.
     OTEL_NODE_ENABLED_INSTRUMENTATIONS: 'ioredis,redis',
   };
   const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -186,12 +186,13 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
     await queue.waitUntilReady();
   });
 
+  // beforeAll 이 중간에 실패하면 뒤쪽 값은 비어 있다. 정리 중에 난 에러가 그 원인을 가리지 않게 한다.
   afterAll(async () => {
-    await queue.close();
-    redis.disconnect();
-    await new Promise((resolve) => server.close(resolve));
-    unpatch();
-    await sdk.shutdown();
+    await queue?.close().catch(() => undefined);
+    redis?.disconnect();
+    if (server) await new Promise((resolve) => server.close(resolve));
+    unpatch?.();
+    await sdk?.shutdown();
   });
 
   beforeEach(() => {
@@ -223,7 +224,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
     );
 
   /**
-   * 비밀값을 실어 서버까지 간 명령 수. 0 이면 스팬에 비밀값이 없는 것이 당연하므로 시험마다 확인한다.
+   * 비밀값을 실어 서버까지 간 명령 수. 0 이면 스팬에 비밀값이 없는 것이 당연하므로 테스트마다 확인한다.
    *
    * 이름은 스팬과 다를 수 있다. ioredis 는 연결마다 스크립트를 처음 보낼 때 `evalsha` 를 `eval` 로
    * 바꿔 보내는데 스팬은 바꾸기 전 이름으로 남는다.
@@ -284,7 +285,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
     expect(dump(list)).not.toContain(SECRET);
   });
 
-  it('명령이 에러로 끝난 스팬에도 인자를 남기지 않는다', async () => {
+  it('명령이 WRONGTYPE 에러로 끝난 스팬에도 인자를 남기지 않는다', async () => {
     const list = await traced(() =>
       redis.lpush(`list:${SECRET}`, SECRET).catch(() => undefined),
     );
@@ -327,6 +328,12 @@ describe('serializeRedisCommand', () => {
       'evalsha bull:q-1',
     ],
     [
+      '콜론이 여러 개인 작업 키',
+      'evalsha',
+      ['sha', 1, 'bull:q-1:job-7:lock'],
+      'evalsha bull:q-1',
+    ],
+    [
       'BullMQ 키가 KEYS 의 첫째가 아님',
       'evalsha',
       ['sha', 2, 'lock:a', 'bull:q-1:id'],
@@ -359,6 +366,13 @@ describe('serializeRedisCommand', () => {
       'eval',
     ],
     ['둘째 인자에만 BullMQ 꼴 값', 'set', ['k', 'bull:secret:x'], 'set'],
+    ['키 중간에 bull:', 'get', ['lock:bull:secret:x'], 'get'],
+    [
+      '키가 첫 인자가 아닌 XREAD',
+      'xread',
+      ['COUNT', 1, 'STREAMS', 'bull:q-1:events', '0'],
+      'xread',
+    ],
     ['키 앞부분만 있고 큐 이름 뒤가 없음', 'get', ['bull:secret'], 'get'],
     ['키가 문자열이 아님', 'get', [Buffer.from('bull:q-1:wait')], 'get'],
   ])('%s', (_name, command, args, expected) => {
