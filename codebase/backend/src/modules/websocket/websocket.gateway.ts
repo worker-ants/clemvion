@@ -1070,10 +1070,10 @@ export class WebsocketGateway
     };
   }> {
     const event = 'execution.retry_last_turn.ack';
-    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper. 거부 ack 는 본
-    // 핸들러의 nested shape(§4.2: { error: { code, message } })으로 직접 조립한다 —
-    // continuation 4종(flat)과 의도적으로 다른 계층이라 UNAUTHENTICATED/NOT_FOUND
-    // 코드와 'Execution not found' 문구를 helper 가 아닌 핸들러가 소유한다.
+    // CLE-API-WS-EVENTS-COMMANDS — 인증 · 역할 · IDOR(소유권) 가드 공통 helper. 거부 ack 는
+    // nested shape(§4.2: { error: { code, message } })으로 만든다 — continuation 4종(flat)과
+    // 의도적으로 다른 계층이다. UNAUTHENTICATED/NOT_FOUND 코드와 'Execution not found' 문구는
+    // 이 핸들러가, 역할 거부 ack 는 buildRetryRoleRejectionAck 가 만든다.
     const auth = this.getCommandAuthContext(client);
     if (!auth) {
       return {
