@@ -14,6 +14,7 @@ import {
 } from '../node-executions/entities/node-execution.entity';
 import { ExecutionStatus } from '../executions/entities/execution.entity';
 import { Node, NodeCategory } from '../nodes/entities/node.entity';
+import { EdgeType } from '../edges/entities/edge.entity';
 import {
   type EngineServiceHarness,
   createEngineServiceHarness,
@@ -35,6 +36,7 @@ import {
   type SopTurnResult,
 } from '../sop/runner';
 import { FormValidationError } from './workflow-errors';
+import type { ExpressionContext as EngineContext } from '@workflow/expression-engine';
 
 /**
  * ExecutionEngineService 단위 테스트: SOP 에이전트 노드의 principal · identity 전달 · 재개 체크포인트 · 재개 재구성.
@@ -415,6 +417,93 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       });
       expect(checkpoint).not.toHaveProperty('principal');
       expect(checkpoint).not.toHaveProperty('identity');
+    });
+
+    // CLE-WEBCHAT-IDENTITY 「트리거 출력 identity」. 단일 노드 실행은 이전 실행의 앞 노드 출력을 되살리므로 웹채팅
+    // 실행의 검증 결과가 $input · $node 에 있다. 고객 식별은 실행 입력에서만 읽어 소유자 도구가 옛 고객으로 돌지 않는다.
+    it('단일 노드 실행은 되살린 앞 노드 출력의 identity 로 principal 을 만들지 않는다', async () => {
+      const triggerNode: Partial<Node> = {
+        ...sopNode,
+        id: 'node-trigger',
+        type: 'manual_trigger',
+        category: NodeCategory.TRIGGER,
+        label: '트리거',
+        config: {},
+      };
+      const manualInput = { __triggerSource: 'manual' };
+      h.mockExecutionRepo.create.mockImplementation(
+        (entity: Record<string, unknown>) => ({
+          id: executionId,
+          workflowId,
+          status: ExecutionStatus.PENDING,
+          startedAt: new Date(),
+          ...entity,
+        }),
+      );
+      mockNodeRepo.findBy.mockResolvedValue([triggerNode, sopNode]);
+      mockEdgeRepo.findBy.mockResolvedValue([
+        {
+          id: 'edge-1',
+          workflowId,
+          sourceNodeId: 'node-trigger',
+          sourcePort: 'out',
+          targetNodeId: SOP_NODE_ID,
+          targetPort: 'in',
+          type: EdgeType.DATA,
+        },
+      ]);
+      // 웹채팅으로 시작한 이전 실행의 트리거 노드 출력이다.
+      mockNodeExecutionRepo.find.mockResolvedValueOnce([
+        {
+          id: 'ne-prev-trigger',
+          executionId: 'prev-exec',
+          nodeId: 'node-trigger',
+          status: NodeExecutionStatus.COMPLETED,
+          outputData: {
+            config: {},
+            output: { body: { message: 'hi' }, identity: VERIFIED_IDENTITY },
+          },
+          finishedAt: new Date(),
+        },
+      ]);
+      const handler = new SopAgentHandler(fakeRuntime());
+      const seen: Array<{ expression: EngineContext; ctx: ExecutionContext }> =
+        [];
+      const originalExecute = handler.execute.bind(handler);
+      jest
+        .spyOn(handler, 'execute')
+        .mockImplementation((input, config, ctx) => {
+          seen.push({
+            expression: service['expressionResolver'].buildExpressionContext(
+              input,
+              ctx,
+              new Map([['node-trigger', triggerNode as Node]]),
+            ),
+            ctx,
+          });
+          return originalExecute(input, config, ctx);
+        });
+      handlerRegistry.register('sop_agent', handler as unknown as NodeHandler);
+
+      await service.execute(workflowId, manualInput, {
+        workspaceId: 'ws-1',
+        executedBy: 'u1',
+        singleNodeId: SOP_NODE_ID,
+        previousExecutionId: 'prev-exec',
+      });
+      await flushPromises();
+      await flushPromises();
+
+      expect(seen).toHaveLength(1);
+      const { expression, ctx } = seen[0];
+      // 이전 실행의 값은 앞 노드 출력으로만 보인다.
+      expect(expression.$input).toHaveProperty('identity', VERIFIED_IDENTITY);
+      expect(expression.$node).toHaveProperty(
+        ['트리거', 'output', 'identity'],
+        VERIFIED_IDENTITY,
+      );
+      expect(expression.$trigger).not.toHaveProperty('identity');
+      expect(ctx).toMatchObject({ principal: null, identity: null });
     });
 
     it('다른 노드 타입의 핸들러 맥락에는 principal · identity 가 없다', async () => {

@@ -15,7 +15,7 @@ import type {
 } from "@workflow/graph-warning-rules";
 import { workflowsApi } from "@/lib/api/workflows";
 import {
-  SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS,
+  BACKEND_ONLY_GRAPH_WARNING_RULE_IDS,
   attachConfigKeys,
   nodeConfigEntries,
   snapshotNodeConfigKeys,
@@ -1417,10 +1417,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const res = await workflowsApi.graphWarnings(workflowId, { signal: opts?.signal });
       if (seq !== backendGraphWarningsSeq) return;
       const results = res?.data?.data?.results;
-      const sopOnly = (Array.isArray(results) ? results : []).filter((r) =>
-        SAVE_RESPONSE_GRAPH_WARNING_RULE_IDS.has(r.ruleId),
+      const backendOnly = (Array.isArray(results) ? results : []).filter((r) =>
+        BACKEND_ONLY_GRAPH_WARNING_RULE_IDS.has(r.ruleId),
       );
-      set({ backendGraphWarnings: attachConfigKeys(sopOnly, configKeys) });
+      set({ backendGraphWarnings: attachConfigKeys(backendOnly, configKeys) });
     } catch (error) {
       if (opts?.signal?.aborted || seq !== backendGraphWarningsSeq) return;
       // 조회 실패는 저장을 막지 않는다. 다음 저장 응답이 목록을 채운다.

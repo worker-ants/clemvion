@@ -182,7 +182,7 @@ In the AI Agent settings panel → **MCP Servers → + Add MCP Server**. The pic
 
 Once a Cafe24 integration is added, the LLM sees tools named `mcp_<sid>__<resource>_<operation>` (e.g. `mcp_abcdef12__product_list`).
 
-- **allowlist** — set `enabledTools` to the operation ids you actually want exposed. Cuts down LLM context size and improves answer quality. Recommended: limit to the categories needed for that workflow's job.
+- **allowlist** — set `enabledTools` to the operation ids you actually want exposed. Cuts down LLM context size and improves answer quality. Recommended: limit to the categories needed for that workflow's job. Exposing all 485 tools exceeds the tool count limit (128 by default) and the node fails ([tool budget warning](/docs/05-run-and-debug/validation-errors#warnings-judged-by-the-server)).
 - **shared rate limit** — when the same integration is used by both the cafe24 node and the AI Agent simultaneously, the leaky bucket is shared. If one path is backing off on a 429, the other waits too (within a single backend instance).
 
 ## Environment variables

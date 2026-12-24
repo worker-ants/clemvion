@@ -55,7 +55,30 @@ Save and run proceed normally, but at runtime the inner Parallel's concurrency i
 
 ## Warnings judged by the server
 
-Some warnings are judged by the server. For the SOP Agent node, these are an unapproved procedure book, a missing connection, missing connection permission, and a member ID source mismatch. They show as the same yellow badge. The editor fetches them once when it opens and again on every save. Unlike the real-time updates above, they are judged again only after you save. If you change a node's settings, that node's warnings are hidden until the next save. These warnings do not block saving. For details, see the [SOP Agent node](/docs/02-nodes/ai#sop-agent).
+Some warnings are judged by the server. For the SOP Agent node, these are an unapproved procedure book, a missing connection, missing connection permission, and a member ID source mismatch. They show as the same yellow badge. The editor fetches them once when it opens and again on every save. Unlike the real-time updates above, they are judged again only after you save. If you change a node's settings, that node's warnings are hidden until the next save. SOP Agent warnings do not block saving. For details, see the [SOP Agent node](/docs/02-nodes/ai#sop-agent).
+
+### AI Agent tool budget warning
+
+The server also sends a warning when the definitions of the tools connected to an AI Agent node are too large or too many. The editor gets this warning at the same times as above, and also when you restore a workflow version. Unsaved edits are not judged.
+
+<FieldTable rows={[
+  { name: "Tool definitions over 96KB", type: "Warning", description: "A badge appears and the node still runs." },
+  { name: "Tool definitions over 256KB", type: "Run failure", description: "The node fails with `TOOL_DEFINITION_PAYLOAD_EXCEEDED`." },
+  { name: "More than 128 tools", type: "Run failure", description: "The node fails with the same code, whatever the size." }
+]} />
+
+The server operator can change all three limits with environment variables.
+
+- **Badge color**: by default the badge is yellow and saving is not blocked. If the operator turns on strict saving (`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`), a workflow over a run failure limit is rejected on save. Unlike the table above, the save button stays enabled and the server refuses the save. The warning you get when opening the editor then shows as a red badge.
+- **What is counted**: only the tools of connected Cafe24 and MakeShop integrations and the presentation tools (`presentationTools`). Tools from external MCP servers are not counted, so a run can fail even without a warning.
+- **Fix**: under **MCP Servers** in the AI Agent settings, expand the **Operations allowlist** and expose fewer tools (`enabledTools`), or remove servers you don't use. Exposing everything in Cafe24 (485 tools) or MakeShop (161 tools) always exceeds the tool count limit.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/lib/stores/backend-graph-warnings.ts"
+  symbol="ai_agent:tool-payload-budget"
+  describes="Shows the server-judged AI Agent tool budget warning as a canvas node badge"
+/>
 
 ## Tips & reference
 

@@ -730,8 +730,8 @@ export class WorkflowsService {
   }
 
   /**
-   * 캔버스를 저장하고 저장 응답의 `graphWarnings` 에 백엔드 전용 그래프 경고(심각도 `warning`)를 싣는다. 경고는 커밋한 뒤에
-   * 판정하므로 저장을 막지 않는다(CLE-WF-WARN 「백엔드 전용 비동기 규칙」).
+   * 캔버스를 저장하고 저장 응답의 `graphWarnings` 에 백엔드 전용 그래프 경고를 싣는다. 이 경고는 커밋한 뒤에 판정하므로
+   * 저장을 막지 않는다. 저장을 막는 판정은 트랜잭션 안에서 따로 한다(CLE-WF-WARN 「백엔드 전용 비동기 규칙」).
    */
   async saveCanvas(
     id: string,

@@ -1,6 +1,10 @@
 import { ErrorCode } from '../../core/error-codes';
 import { sanitizeLastErrorMessage } from '../../../shared/utils/sanitize-error-message';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
+import {
+  retryAfterSecOf,
+  retryAfterSecWithinRetryState,
+} from './retry-after-sec';
 
 /**
  * network/timeout 분류용 패턴 상수. errno 코드
@@ -95,8 +99,15 @@ function classifyLlmError(
  * the `error` port. One function keeps the two paths on the same `code` and
  * `details.retryable`. It sits under `nodes/` so the executor can call it
  * without a runtime import of an `execution-engine` service.
+ *
+ * `savesRetryState` says that this error ends a turn that can keep a
+ * `_retryState`. Then `details.retryAfterSec` is left out when it reaches the
+ * `_retryState` expiry. Only the multi-turn path sets it.
  */
-export function extractAiTurnErrorPayload(err: unknown): {
+export function extractAiTurnErrorPayload(
+  err: unknown,
+  { savesRetryState = false }: { savesRetryState?: boolean } = {},
+): {
   code: string;
   message: string;
   details?: unknown;
@@ -157,15 +168,14 @@ export function extractAiTurnErrorPayload(err: unknown): {
     }
   }
 
-  // Retry-After 헤더 → retryAfterSec. ms → s 정수 변환. invariant: retryable
-  // === true 일 때만 set (Principle 3.2.1).
-  let retryAfterSec: number | undefined;
-  if (retryable) {
-    const retryAfterMs = extractRetryAfterMs(err);
-    if (retryAfterMs !== null && retryAfterMs > 0) {
-      retryAfterSec = Math.ceil(retryAfterMs / 1000);
-    }
-  }
+  // Retry-After 헤더 → retryAfterSec. invariant: retryable === true 일 때만
+  // set (Principle 3.2.1).
+  const toRetryAfterSec = savesRetryState
+    ? retryAfterSecWithinRetryState
+    : retryAfterSecOf;
+  const retryAfterSec = retryable
+    ? toRetryAfterSec(extractRetryAfterMs(err))
+    : undefined;
 
   const mergedDetails: Record<string, unknown> = {
     ...(baseDetails ?? {}),

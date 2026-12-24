@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "9aebb8a30229855a478b5f7fc4f034774bfcb8fcda6c86d3fbc849656e1c3bf0"
+content_hash: "12dfbedab4e2b541a417b9af6703a038a8af5a93d0fe2e273dd5f56ba97f8051"
 read_as: "approved_fallback"
-task: "CLE-T-596XV5"
+task: "CLE-T-J89K3F"
 source_paths: []
-mirror_sha256: "77a63f923f56aefd8b6cd9f1548c30b316087a59dddd873fd166ba3a6bbfc503"
-etag: "sha256-7ee5e0f1adcc64fe81e4d040daa9537ad758a37af7c5d20cbf8c50a25820dbeb"
+mirror_sha256: "3e375bc313a2cdfae02052a9bcdb465d6f699d2f5e2136e0de313261b8a68520"
+etag: "sha256-d8895ced1f573cc4083d1db2530fbbc67ecc038c822775ce7607cf80eda45781"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -94,7 +94,7 @@ etag: "sha256-7ee5e0f1adcc64fe81e4d040daa9537ad758a37af7c5d20cbf8c50a25820dbeb"
 - 백엔드 전용 규칙이라 캔버스 가드를 거치지 않는다. 규칙 ID 는 `backend-labels.test.ts` 와 `GRAPH_WARNING_KO` 에 손으로 올린다([워크플로우 경고](../CLE-WF/CLE-WF-WARN.md#등록된-규칙)).
 - 절차집을 고르지 않은 노드는 판정하지 않는다. 노드 경고 `sop_agent:no-procedure-book` 이 그 경우를 잡는다.
 - 판정은 저장 트랜잭션이 커밋된 뒤에 한다. 절차집의 최신 승인 버전, 고른 연결의 자격 증명, 같은 워크플로우의 웹채팅 트리거를 노드 수와 상관없이 종류마다 한 번씩 묶어 읽는다. 연결은 최신 승인 버전이 쓰는 서비스 유형에 고른 연결이 있을 때만, 트리거는 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있을 때만 읽는다.
-- 조회가 실패하면 저장은 그대로 성공하고 `graphWarnings` 는 빈 배열이다. 서버는 로그에 경고를 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인하므로 경고가 빠져도 잘못된 호출은 나가지 않는다.
+- 조회가 실패하면 저장은 그대로 성공하고 `graphWarnings` 에서 이 네 경고가 빠진다. 서버는 로그에 경고를 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인하므로 경고가 빠져도 잘못된 호출은 나가지 않는다.
 - 「절차집이 지워졌다」 · 「통합이 지워졌다」는 이 워크스페이스에 그 id 의 행이 없다는 뜻이다. UUID 모양이 아닌 값은 조회하지 않고 없는 것으로 본다. 개인 통합을 쓸 수 있는지는 이 경고가 보지 않는다. 저장 검증과 실행 때 확인이 본다.
 - 저장한 뒤에 절차집이 새로 승인되면 경고가 달라질 수 있다. 그래서 노드는 처음 들어올 때와 턴마다 같은 조건을 다시 확인한다([실행과 확인 카드](CLE-NODE-SOP-EXEC.md#첫-진입)).
 - `connection-permission` 은 도구 실행기가 보내기 전에 하는 권한 범위 확인과 같은 기준을 쓴다. operation 메타데이터의 권한 범위 값이 자격 증명 `scopes` 에 그대로 있어야 한다. `scopes` 목록이 없는 연결은 판정하지 않는다([권한 범위 확인](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#권한-범위-확인)). 1단계에서 권한 범위를 판정하는 서비스는 Cafe24 하나다.

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, In, type Repository } from 'typeorm';
 import { evaluateAiAgentToolPayloadWarnings } from '../../nodes/ai/ai-agent/tool-payload-save-warning';
@@ -14,14 +14,15 @@ import type {
 
 /**
  * AI 에이전트 노드의 도구 payload 예산 경고(`ai_agent:tool-payload-budget`). 각 노드의 `presentationTools` · `mcpServers` 로
- * 도구 정의 payload 를 다시 만들어 예산 초과를 판정한다. 그래프 경고 조회에만 싣고 저장 · 복원 응답에는 싣지 않는다.
+ * 도구 정의 payload 를 다시 만들어 예산 초과를 판정한다. 그래프 경고 조회와 저장 · 복원 응답에 모두 싣는다.
  *
  * 근거: [AI 에이전트 노드 — 도구와 조건](CLE-NODE-AGENT-TOOLS) 「도구 정의 크기 예산」, [그래프 경고 규칙](CLE-WF-WARN).
  */
 @Injectable()
 export class AiAgentToolBudgetWarningEvaluator implements BackendGraphWarningEvaluator {
+  private readonly logger = new Logger(AiAgentToolBudgetWarningEvaluator.name);
   readonly label = 'AI agent tool budget';
-  readonly inSaveResponse = false;
+  readonly inSaveResponse = true;
 
   constructor(
     @InjectRepository(Integration)
@@ -46,12 +47,24 @@ export class AiAgentToolBudgetWarningEvaluator implements BackendGraphWarningEva
     return this.evaluateWith(manager.getRepository(Integration), context);
   }
 
+  /** 통합 조회가 실패하면 계산 함수는 통합 없이 판정한다. 경고가 빠진 까닭을 알 수 있게 여기서 로그를 남긴다. */
   private evaluateWith(
     repo: Repository<Integration>,
     context: BackendGraphWarningContext,
   ): Promise<GraphWarningRuleResult[]> {
     return evaluateAiAgentToolPayloadWarnings(context.nodes, {
-      loadIntegrations: (ids) => this.loadIntegrations(repo, ids, context),
+      loadIntegrations: async (ids) => {
+        try {
+          return await this.loadIntegrations(repo, ids, context);
+        } catch (err) {
+          this.logger.warn(
+            `Integration lookup failed for tool budget warnings of workflow ${context.workflowId}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+          throw err;
+        }
+      },
     });
   }
 

@@ -18,7 +18,7 @@ import {
  * 백엔드 전용 그래프 경고(CLE-WF-WARN 「편집기의 백엔드 전용 경고 표시」, NERV Task CLE-T-HXRXZH):
  * - 편집기를 열 때 그래프 경고 조회로 받은 SOP 경고를 캔버스 노드 배지와 설정 패널 연결 칸에 보인다.
  * - 패널에서 그 연결을 바꾸면 `변경 저장` 전이어도 연결 칸 경고를 숨긴다.
- * - 저장 응답의 `graphWarnings` 로 목록을 바꾼다.
+ * - 저장 응답의 `graphWarnings` 로 목록을 바꾼다. AI 에이전트 노드의 도구 예산 경고도 같은 길로 보인다(CLE-T-J89K3F).
  *
  * mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
  */
@@ -207,6 +207,26 @@ const PERMISSION_WARNING = {
 const PERMISSION_WARNING_KO =
   "cafe24 연결에 절차집이 쓰는 operation 의 권한이 없어요: order_get.";
 
+/**
+ * AI 에이전트 노드의 도구 예산 경고. 편집기는 규칙 ID 와 노드 ID 만 보고 배지에 싣는다. 이 화면에 있는 노드가 SOP 에이전트
+ * 하나라 그 노드에 붙여 확인한다.
+ */
+const BUDGET_WARNING = {
+  ruleId: "ai_agent:tool-payload-budget",
+  severity: "warning",
+  nodeId: SOP_NODE_ID,
+  message: "Tool definitions exceed the payload budget.",
+  params: {
+    node: SOP_NODE_LABEL,
+    bytes: 148590,
+    budget: 262144,
+    toolCount: 161,
+    toolCountMax: 128,
+  },
+};
+const BUDGET_WARNING_KO =
+  "148590 bytes, 도구 161개로 기준(262144 bytes 또는 도구 128개)을 넘어요";
+
 async function mockEditor(
   page: Page,
   options: { nodes?: unknown[]; graphWarnings?: unknown[] } = {},
@@ -226,7 +246,7 @@ async function mockEditor(
   await page.route(`**/api/workflows/${WORKFLOW_ID}/nodes`, (route) =>
     route.fulfill(json(nodes)),
   );
-  // 편집기를 열 때 한 번 부른다. 로컬 평가와 겹치는 규칙과 도구 예산 경고는 편집기가 걸러 낸다.
+  // 편집기를 열 때 한 번 부른다. 로컬 평가와 겹치는 규칙은 편집기가 걸러 낸다.
   await page.route(`**/api/workflows/${WORKFLOW_ID}/graph-warnings`, (route) =>
     route.fulfill(
       json({
@@ -337,12 +357,13 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
       nodes: [TRIGGER_NODE, SAVED_SOP_NODE],
       graphWarnings: [
         PERMISSION_WARNING,
-        // 저장 응답이 싣지 않는 규칙은 편집기가 쓰지 않는다.
+        BUDGET_WARNING,
+        // 캔버스가 스스로 판정하는 규칙은 조회 결과에서 받지 않는다.
         {
-          ruleId: "ai_agent:tool-payload-budget",
+          ruleId: "graph:unescapable-cycle",
           severity: "warning",
           nodeId: SOP_NODE_ID,
-          message: "Tool definitions exceed the payload budget.",
+          message: "Local rule from the query.",
         },
       ],
     });
@@ -359,7 +380,8 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
     await badge.hover();
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toContainText(PERMISSION_WARNING_KO);
-    await expect(tooltip).not.toContainText("payload budget");
+    await expect(tooltip).toContainText(BUDGET_WARNING_KO);
+    await expect(tooltip).not.toContainText("순환");
     // 백엔드 경고는 저장을 막지 않는다. 바꾼 것이 없어 저장 버튼은 꺼져 있고 title 도 없다.
     await expect(
       page.getByRole("button", { name: "저장", exact: true }),
@@ -393,7 +415,8 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
           nodes: [],
           edges: [],
           // 첫 저장은 권한 부족을 판정하고 두 번째 저장은 경고가 없다.
-          graphWarnings: saveCount === 1 ? [PERMISSION_WARNING] : [],
+          graphWarnings:
+            saveCount === 1 ? [PERMISSION_WARNING, BUDGET_WARNING] : [],
         }),
       );
     });
@@ -421,7 +444,16 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
       page.getByTestId("sop-connection-permission-cafe24"),
     ).toBeVisible();
 
+    // 열린 설정 패널이 배지를 가린다. 노드가 없는 왼쪽 위를 눌러 패널을 닫고 배지의 툴팁을 본다.
+    await page
+      .locator(".react-flow__pane")
+      .click({ position: { x: 200, y: 60 } });
+    await expect(maxTurns).toHaveCount(0);
+    await badge.hover();
+    await expect(page.getByRole("tooltip")).toContainText(BUDGET_WARNING_KO);
+
     // 그 노드의 설정을 다시 바꿔 적용하면 저장하기 전에도 경고를 숨긴다.
+    await node.click();
     await maxTurns.fill("25");
     await page.getByRole("button", { name: "변경 저장" }).click();
     await expect(badge).toHaveCount(0);

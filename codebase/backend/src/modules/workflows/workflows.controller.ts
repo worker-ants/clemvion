@@ -131,7 +131,7 @@ export class WorkflowsController {
   @ApiOperation({
     summary: '워크플로우 graph-level warnings 평가',
     description:
-      '공통 그래프 규칙과 백엔드 전용 규칙(AI 에이전트 도구 예산, SOP 에이전트)으로 워크플로우 전체를 평가해 위반 목록을 반환합니다. 캔버스는 `error` 가 있으면 저장 버튼을 막고 `warning` 은 노란 배지로 표시합니다.',
+      '공통 그래프 규칙과 백엔드 전용 규칙(AI 에이전트 도구 예산, SOP 에이전트)으로 워크플로우 전체를 평가해 위반 목록을 반환합니다. 편집기의 저장 버튼은 이 결과와 상관없이 편집기가 직접 평가한 `error` 만 막습니다.',
   })
   @ApiParam({ name: 'id', description: '워크플로우 UUID', format: 'uuid' })
   @ApiResponse({

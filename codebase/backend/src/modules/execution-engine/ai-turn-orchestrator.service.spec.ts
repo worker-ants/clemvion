@@ -1813,6 +1813,52 @@ describe('AiTurnOrchestrator', () => {
         // 준비된 출력이 아니면 응답이 있는지 알 수 없다. 응답 이벤트를 보내지 않는다.
         expect(aiMessageCalls()).toHaveLength(0);
       });
+
+      describe('멀티턴 LLM 429 의 Retry-After', () => {
+        const TTL = 'AI_RETRY_STATE_TTL_MINUTES';
+        const savedTtl = process.env[TTL];
+
+        beforeEach(() => {
+          delete process.env[TTL];
+        });
+
+        afterEach(() => {
+          if (savedTtl === undefined) delete process.env[TTL];
+          else process.env[TTL] = savedTtl;
+        });
+
+        // CLE-NODE-AGENT-ERROR 「대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다」: 멀티턴은 `_retryState` 를 만들므로
+        // 만료 시한(기본 60분) 이상을 빼고 넘긴다.
+        it.each([
+          ['0', { retryable: true }],
+          ['3599', { retryable: true, retryAfterSec: 3599 }],
+          ['3600', { retryable: true }],
+        ])('%s → details %j', async (header, details) => {
+          const endConversation = jest.fn(() =>
+            preparedOutput({ _retryState: undefined }),
+          );
+          register({
+            processMultiTurnMessage: jest.fn().mockRejectedValue(
+              Object.assign(new Error('429 Too Many Requests'), {
+                headers: { 'retry-after': header },
+              }),
+            ),
+            endMultiTurnConversation: endConversation,
+          });
+
+          await expect(
+            run({ type: 'ai_message', message: '주문 취소' }),
+          ).rejects.toThrow(ERROR_MESSAGE);
+
+          expect(endConversation).toHaveBeenCalledWith(
+            expect.anything(),
+            'error',
+            expect.objectContaining({ code: 'LLM_RATE_LIMIT', details }),
+            '주문 취소',
+            'ai_message',
+          );
+        });
+      });
     });
 
     it('대화 종료 명령의 node_end 기록을 노드 마감 트랜잭션에 넘긴다', async () => {

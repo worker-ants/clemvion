@@ -130,7 +130,18 @@ describe('tool-payload-budget', () => {
       );
       expect(logger.warn).toHaveBeenCalledTimes(1);
       expect(logger.warn.mock.calls[0][0]).toContain('soft budget');
+      // 개수 상한은 hard 판정에만 쓴다.
+      expect(logger.warn.mock.calls[0][0]).not.toMatch(/or \d+ tools/);
       expect(est.bytes).toBeGreaterThan(10);
+    });
+
+    it('names the tool count limit when only the count is over', () => {
+      process.env.AI_AGENT_TOOL_COUNT_MAX = '1';
+      expect(() =>
+        enforceToolPayloadBudget([tool('mcp_abc__get'), tool('kb_a')]),
+      ).toThrow(
+        /across 2 tools, exceeding the budget of 262144 bytes or 1 tools/,
+      );
     });
 
     it('throws TOOL_DEFINITION_PAYLOAD_EXCEEDED when over the hard byte budget', () => {

@@ -15,6 +15,7 @@ import {
   GRAPH_WARNING_RULES_BY_TYPE,
   UNESCAPABLE_CYCLE_RULE_ID,
 } from "@workflow/graph-warning-rules";
+import { BACKEND_ONLY_GRAPH_WARNING_RULE_IDS } from "@/lib/stores/backend-graph-warnings";
 import {
   backendSopToolSourceAvailable,
   readBackendSopToolCodeKeys,
@@ -402,17 +403,9 @@ const SOP_TOOL_ERROR_CODES = [
 describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
   // backend-only graph warning ruleId (WorkflowsService 가 async 통합 조회로
   // 평가 → shared `@workflow/graph-warning-rules` 밖이라 GRAPH_WARNING_RULES_BY_TYPE
-  // 자동 스캔 사각지대). cross-node-warning-rules §5 예외 rule 을 여기 명시 등재해
-  // KO 매핑 누락을 빌드 시 차단한다. 신규 backend-only rule 추가 시 이 목록에 등록.
-  const BACKEND_ONLY_GRAPH_WARNING_RULE_IDS = [
-    "ai_agent:tool-payload-budget",
-    // SOP 에이전트 노드 그래프 경고 넷(CLE-NODE-SOP-CONFIG 「그래프 경고」). 평가는 백엔드 저장 서비스가 한다.
-    "sop_agent:book-not-approved",
-    "sop_agent:connection-missing",
-    "sop_agent:connection-permission",
-    "sop_agent:member-source-mismatch",
-  ];
-
+  // 자동 스캔 사각지대). 편집기 스토어의 `BACKEND_ONLY_GRAPH_WARNING_RULE_IDS` 를 함께 넣어
+  // KO 매핑 누락을 빌드 시 차단한다. `backend-graph-warning-rule-ids.contract.test.ts` 는 그 목록이 백엔드
+  // `src/nodes` · `src/modules/workflows` 의 `export const *_RULE_ID` 값과 같은지 본다.
   it("P3-C-1: 등재된 모든 graphWarningRule ruleId 가 GRAPH_WARNING_KO 에 매핑돼요", () => {
     const ruleIds = [
       // per-node-type rules
@@ -421,7 +414,7 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       ),
       // graph-level rules (GRAPH_WARNING_RULES_BY_TYPE 밖의 그래프 전역 규칙)
       UNESCAPABLE_CYCLE_RULE_ID,
-      // backend-only rules (shared package 밖 — 수동 등록으로 parity 강제)
+      // backend-only rules (shared package 밖)
       ...BACKEND_ONLY_GRAPH_WARNING_RULE_IDS,
     ].sort();
     const koKeys = new Set(Object.keys(GRAPH_WARNING_KO));

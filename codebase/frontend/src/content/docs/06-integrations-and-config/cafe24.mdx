@@ -194,7 +194,7 @@ AI Agent 노드 설정 패널 → **MCP Servers → + Add MCP Server**. 통합 �
 
 Cafe24 통합을 추가하면 LLM 이 사용할 수 있는 도구가 자동으로 노출돼요. 도구 이름은 `mcp_<sid>__<resource>_<operation>` 형식 (예: `mcp_abcdef12__product_list`).
 
-- **allowlist** — `enabledTools` 에 호출 허용 operation id 목록을 적어두면 LLM 컨텍스트가 작아져서 응답 품질이 좋아져요. 권장: 워크플로 목적에 맞는 카테고리 한정.
+- **allowlist** — `enabledTools` 에 호출 허용 operation id 목록을 적어두면 LLM 컨텍스트가 작아져서 응답 품질이 좋아져요. 권장: 워크플로 목적에 맞는 카테고리 한정. 485개를 모두 노출하면 도구 개수 기준(기본 128개)을 넘어 노드 실행이 실패해요([도구 예산 경고](/docs/05-run-and-debug/validation-errors#서버가-판정하는-경고)).
 - **요청 한도 공유** — 같은 통합을 워크플로 cafe24 노드와 AI Agent 양쪽에서 동시에 사용하면 leaky bucket 이 공유돼요. 한쪽이 429 로 대기하는 동안 다른쪽도 자동으로 직렬화돼 백오프 됩니다 (동일 프로세스 인스턴스 한정).
 
 ## OAuth scope 권장 프리셋

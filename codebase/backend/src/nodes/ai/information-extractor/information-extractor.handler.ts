@@ -11,6 +11,7 @@ import {
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 import { LlmService, LlmCallContext } from '../../../modules/llm/llm.service';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
+import { retryAfterSecOf } from '../shared/retry-after-sec';
 import {
   ChatMessage,
   ChatResult,
@@ -1454,7 +1455,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
    * deterministic failures (`LLM_RESPONSE_INVALID` /
    * `MAX_COLLECTION_RETRIES_EXCEEDED`) are not. `rawError` is the original
    * thrown value (when available) so `extractRetryAfterMs` can read the
-   * RFC 7231 header; ms→sec, rounded up.
+   * RFC 7231 header. {@link retryAfterSecOf} turns it into seconds. This node
+   * keeps no `_retryState`, so there is no upper bound.
    */
   private retryabilityDetails(
     code: string,
@@ -1462,10 +1464,9 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
   ): { retryable: boolean; retryAfterSec?: number } {
     const retryable = code === 'LLM_CALL_FAILED' || code === 'LLM_RATE_LIMIT';
     if (!retryable) return { retryable: false };
-    const retryAfterMs =
-      rawError !== undefined ? extractRetryAfterMs(rawError) : null;
-    return retryAfterMs !== null
-      ? { retryable: true, retryAfterSec: Math.ceil(retryAfterMs / 1000) }
+    const retryAfterSec = retryAfterSecOf(extractRetryAfterMs(rawError));
+    return retryAfterSec !== undefined
+      ? { retryable: true, retryAfterSec }
       : { retryable: true };
   }
 

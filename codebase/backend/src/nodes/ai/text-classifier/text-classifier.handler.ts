@@ -9,6 +9,7 @@ import { resolveStablePortId } from '../../core/port-id.util';
 import { LlmService, isLlmRateLimit } from '../../../modules/llm/llm.service';
 import { APPLY_MODEL_DEFAULTS } from '../../../modules/llm/model-default-params';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
+import { retryAfterSecOf } from '../shared/retry-after-sec';
 import { ChatResult } from '../../../modules/llm/interfaces/llm-client.interface';
 import { truncateForErrorDetails } from '../../core/error-codes';
 import { textClassifierNodeMetadata } from './text-classifier.schema';
@@ -239,10 +240,11 @@ export class TextClassifierHandler implements NodeHandler {
       // LLM_RATE_LIMIT and LLM_CALL_FAILED are transient → retryable.
       const isRateLimit = isLlmRateLimit(message);
       const code = isRateLimit ? 'LLM_RATE_LIMIT' : 'LLM_CALL_FAILED';
-      const retryAfterMs = isRateLimit ? extractRetryAfterMs(err) : null;
+      // This node keeps no `_retryState`, so `retryAfterSec` has no upper bound.
+      const retryAfterSec = retryAfterSecOf(extractRetryAfterMs(err));
       const retryDetails: { retryable: boolean; retryAfterSec?: number } =
-        retryAfterMs !== null
-          ? { retryable: true, retryAfterSec: Math.ceil(retryAfterMs / 1000) }
+        retryAfterSec !== undefined
+          ? { retryable: true, retryAfterSec }
           : { retryable: true };
       return {
         config: configEcho,

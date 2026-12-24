@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "f2b26630499d42ff3745648eb9befa9def28ac8965557a5c26e25994bce8593d"
-read_as: "approved"
-task: null
+content_hash: "d367db89dc336ca676215a2b3eb111a1cdb04cbb9ea99475263c0af297a2124f"
+read_as: "approved_fallback"
+task: "CLE-T-EYVHR7"
 source_paths: []
-mirror_sha256: "db372bd155e2c089214e588de1992d99e3a36c19a477b0aa785074b75ec42415"
-etag: "sha256-17b63571ea01d17808a335d5232eb61926cc873fbf1d9e49a749e2c285845694"
+mirror_sha256: "cfb3c36f5ae53ffa6bed1390a0d16580fb07cd53f2db310508f6fed7ab2069c9"
+etag: "sha256-544e00130d46191c7a39346cdc2d8b8580785726399e341dae8db0b89b1438b9"
 ---
 ## 개요
 
@@ -144,7 +144,7 @@ etag: "sha256-17b63571ea01d17808a335d5232eb61926cc873fbf1d9e49a749e2c285845694"
 | `output.error.code` | string | 핸들러 | 에러 코드 표 참조 |
 | `output.error.message` | string | 핸들러 | 사람이 읽는 원문 메시지(국제화 없음) |
 | `output.error.details.retryable` | boolean | 핸들러 | 모든 에러 경로가 `retryabilityDetails` 헬퍼(`buildErrorOutput`)로 채운다. 원문 불변식은 `LLM_CALL_FAILED`·`LLM_RATE_LIMIT` 은 `true`, `LLM_RESPONSE_INVALID`·`MAX_COLLECTION_RETRIES_EXCEEDED` 는 `false` 다. 인증 실패(401·403)도 `true` 가 되어 다른 노드와 정의가 갈린다. [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항) 참조 |
-| `output.error.details.retryAfterSec` | number? | 핸들러 | provider 신호가 있을 때 권장 대기(초). `retryable === true` 일 때만 |
+| `output.error.details.retryAfterSec` | number? | 핸들러 | provider 가 `Retry-After` 로 알린 권장 대기(초, 올림). `retryable === true` 이고 0 보다 클 때만 싣는다. 이 노드에는 [다시 시도]가 없어 상한을 두지 않는다([AI 에이전트 노드 에러 처리 Rationale](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `output.error.details`(기타) | object? | 핸들러 | `attempts`·`originalInput`·`lastResponse`·`turnCount`·`collectionRetryCount` 등 |
 | `output.result` | object? | 핸들러 | 멀티턴 `LLM_CALL_FAILED` 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
 | `meta.durationMs` | number | 핸들러 | 실행 시간 |

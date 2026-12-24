@@ -1,6 +1,6 @@
 import type { SopLlmErrorKind } from '../../../modules/sop/runner';
 import { ErrorCode } from '../../core/error-codes';
-import { resolveRetryStateTtlMinutes } from '../shared/retry-state-ttl';
+import { retryAfterSecWithinRetryState } from '../shared/retry-after-sec';
 
 /**
  * SOP 에이전트 노드가 재개 턴에서 던지는 에러. 엔진의 턴 에러 처리(`extractAiTurnErrorPayload`)가 `code` 와
@@ -45,25 +45,15 @@ function isLlmErrorKind(value: unknown): value is SopLlmErrorKind {
 }
 
 /**
- * 제공자가 알린 대기 시간을 `details.retryAfterSec`(초, 올림)으로 바꾼다. 0 이하거나 `_retryState` 만료 시한 이상이면
- * 싣지 않는다. 서버는 이 시간이 지나기 전의 재시도를 거절하므로 만료 시한보다 긴 값을 실으면 재시도할 수 있는 때가
- * 없다([SOP 에이전트 노드 출력 「에러」](CLE-NODE-SOP-OUTPUT#case-에러)).
- */
-function retryAfterSecOf(retryAfterMs: number | undefined): number | undefined {
-  if (retryAfterMs === undefined || !(retryAfterMs > 0)) return undefined;
-  const seconds = Math.ceil(retryAfterMs / 1000);
-  return seconds < resolveRetryStateTtlMinutes() * 60 ? seconds : undefined;
-}
-
-/**
  * 턴 결과가 `error` 일 때 던질 에러. 분류 원문은 `details.llmErrorClass` 에 싣는다. `retryAfterMs` 는 제공자가 알린
- * 대기 시간이다.
+ * 대기 시간이고 `details.retryAfterSec` 에 싣는 규칙은 {@link retryAfterSecWithinRetryState} 다
+ * ([SOP 에이전트 노드 출력 「에러」](CLE-NODE-SOP-OUTPUT#case-에러)).
  */
 export function sopLlmTurnError(
   kind: SopLlmErrorKind,
   retryAfterMs?: number,
 ): SopNodeError {
-  const retryAfterSec = retryAfterSecOf(retryAfterMs);
+  const retryAfterSec = retryAfterSecWithinRetryState(retryAfterMs);
   return new SopNodeError(
     LLM_ERROR_TABLE[kind].code,
     `SOP turn failed: LLM call failed (${kind}).`,

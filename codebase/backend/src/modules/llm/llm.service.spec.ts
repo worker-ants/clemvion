@@ -1537,6 +1537,48 @@ describe('LlmService', () => {
         );
       });
 
+      // CLE-AI-LLM-SERVICE 「재시도 대기를 지수 백오프보다 짧게 잡지 않는다」
+      it.each([
+        ['0', '0'],
+        ['지난 HTTP 날짜', 'Mon, 01 Jan 2024 00:00:00 GMT'],
+        ['지수 백오프보다 짧은 값', '1'],
+      ])(
+        'Retry-After 가 %s 이면 지수 백오프(1초 · 2초 · 4초)만큼 기다린다',
+        async (_label, header) => {
+          const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+          mockClient.chat.mockImplementation(() => {
+            throw makeRateLimitError({ 'retry-after': header });
+          });
+
+          const promise = service
+            .chat(retryConfig, retryParams, undefined, NO_APP_TIMEOUT)
+            .catch((err_) => err_);
+          await jest.runAllTimersAsync();
+          await promise;
+
+          expect(setTimeoutSpy.mock.calls.map(([, ms]) => ms)).toEqual([
+            1_000, 2_000, 4_000,
+          ]);
+        },
+      );
+
+      it('Retry-After 가 지수 백오프보다 긴 시도에서만 헤더 값을 기다린다', async () => {
+        const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+        mockClient.chat.mockImplementation(() => {
+          throw makeRateLimitError({ 'retry-after': '3' });
+        });
+
+        const promise = service
+          .chat(retryConfig, retryParams, undefined, NO_APP_TIMEOUT)
+          .catch((err_) => err_);
+        await jest.runAllTimersAsync();
+        await promise;
+
+        expect(setTimeoutSpy.mock.calls.map(([, ms]) => ms)).toEqual([
+          3_000, 3_000, 4_000,
+        ]);
+      });
+
       // ── W4: 종단 경로 — 소진 / non-rate-limit ──────────────────────────
       // maxRetries=3 (default) → 1차 + 3회 retry = 총 4회 호출 후 throw.
       it('throws after exhausting maxRetries (3 retries → 4 total calls)', async () => {
@@ -1549,8 +1591,8 @@ describe('LlmService', () => {
         const promise = service
           .chat(retryConfig, retryParams, undefined, NO_APP_TIMEOUT)
           .catch((err_) => err_);
-        // retry 3회 × Retry-After=0 → 각 0ms backoff. runAllTimersAsync 가 큐에
-        // 들어가는 setTimeout(0) 들을 모두 소진할 때까지 반복 실행.
+        // Retry-After=0 이어도 지수 백오프만큼 기다린다. runAllTimersAsync 가 대기 타이머를
+        // 모두 소진할 때까지 반복 실행.
         await jest.runAllTimersAsync();
         const err = await promise;
 

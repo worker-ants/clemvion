@@ -518,18 +518,21 @@ export class LlmService implements OnModuleInit {
         if (!isRateLimit || attempt === maxRetries) {
           throw lastError;
         }
-        // 2026-05-19 — RFC 7231 Retry-After 헤더가 있으면 provider 가 알려준
-        // 최소 대기 시간을 신뢰. 그보다 짧게 retry 하면 같은 429 가 반복되어
-        // retry 예산만 소모. 상한 60s 는 그 turn 자체가 stuck 되는 것을 막는
-        // 합리적 fallback — 일반적 rate-limit window (1분) 의 경계.
+        // RFC 7231 Retry-After 는 provider 가 알린 최소 대기 시간이다. 그보다 짧게
+        // 다시 부르면 같은 429 가 반복되어 재시도 횟수만 준다. 0 이거나 지난 날짜여도
+        // 쉬지 않고 다시 부르지 않도록 지수 백오프와 견줘 큰 값을 기다린다
+        // ([LLM 서비스 「재시도 대기를 지수 백오프보다 짧게 잡지 않는다」](CLE-AI-LLM-SERVICE)).
+        // 상한 60초는 한 턴이 재시도 대기로 오래 멈추지 않게 한다.
         const MAX_BACKOFF_MS = 60_000;
         const retryAfterMs = extractRetryAfterMs(err);
         const exponentialMs = Math.pow(2, attempt) * 1000;
-        const delay =
-          retryAfterMs !== null
-            ? Math.min(retryAfterMs, MAX_BACKOFF_MS)
-            : exponentialMs;
-        const source = retryAfterMs !== null ? 'Retry-After' : 'exponential';
+        const headerWins =
+          retryAfterMs !== null && retryAfterMs > exponentialMs;
+        const delay = Math.min(
+          headerWins ? retryAfterMs : exponentialMs,
+          MAX_BACKOFF_MS,
+        );
+        const source = headerWins ? 'Retry-After' : 'exponential';
         this.logger.warn(
           `Rate limited, retrying in ${delay}ms (${source}, attempt ${attempt + 1}/${maxRetries})`,
         );

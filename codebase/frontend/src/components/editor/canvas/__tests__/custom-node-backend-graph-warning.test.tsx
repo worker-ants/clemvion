@@ -92,6 +92,40 @@ describe("CustomNode 백엔드 전용 그래프 경고 배지", () => {
     );
   });
 
+  it.each(["warning", "error"] as const)(
+    "도구 예산 경고를 받은 심각도(%s)대로 보이고 크기와 개수 기준을 함께 알린다",
+    async (severity) => {
+      useEditorStore.setState({
+        backendGraphWarnings: [
+          {
+            ruleId: "ai_agent:tool-payload-budget",
+            severity,
+            nodeId: NODE_ID,
+            message: "exceeding the budget of 262144 bytes or 128 tools",
+            params: {
+              node: "상담",
+              bytes: 148590,
+              budget: 262144,
+              toolCount: 161,
+              toolCountMax: 128,
+            },
+            configKey: stableConfigKey(SOP_CONFIG),
+          },
+        ],
+      } as never);
+      renderNode();
+
+      const badge = screen.getByTestId("graph-warning-badge");
+      expect(badge).toHaveAttribute("data-severity", severity);
+
+      await userEvent.hover(badge);
+      const tooltip = await screen.findByRole("tooltip");
+      expect(tooltip).toHaveTextContent(
+        "148590 bytes, 도구 161개로 기준(262144 bytes 또는 도구 128개)을 넘어요",
+      );
+    },
+  );
+
   it("config 를 바꾼 노드에는 배지를 보이지 않는다", () => {
     useEditorStore.setState({ backendGraphWarnings: [permission()] } as never);
     renderNode({ ...SOP_CONFIG, connections: { cafe24: "int-2" } });

@@ -2,19 +2,19 @@
 id: "CLE-WF-VERSION"
 title: "버전 기록"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-WFVER-001", "REQ-WFVER-002", "REQ-WFVER-003", "REQ-WFVER-004", "REQ-WFVER-005", "REQ-WFVER-006", "REQ-WFVER-007", "REQ-WFVER-008", "REQ-WFVER-009", "REQ-WFVER-010", "REQ-WFVER-011", "REQ-WFVER-012", "REQ-WFVER-013", "REQ-WFVER-014", "REQ-WFVER-015", "REQ-WFVER-016", "REQ-WFVER-017", "REQ-WFVER-018", "REQ-WFVER-019", "REQ-WFVER-020", "REQ-WFVER-021", "REQ-WFVER-022", "REQ-WFVER-023", "REQ-WFVER-024", "REQ-WFVER-025", "REQ-WFVER-026", "REQ-WFVER-027"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "48a65bea1d39f90dd7253a88754dcf2769a84c0f6d309aec7657392d527e4f81"
+content_hash: "6f1f6ceb37f196644da9c3139894a425ad233c01f3c89584627c32cbcd4cfda7"
 read_as: "approved_fallback"
-task: "CLE-T-5HQCNT"
+task: "CLE-T-J89K3F"
 source_paths: ["spec/3-workflow-editor/0-canvas.md", "spec/3-workflow-editor/5-version-history.md", "spec/3-workflow-editor/_product-overview.md", "spec/data-flow/11-workflow.md"]
-mirror_sha256: "fe52ad0058405cc0d5cfb198ade4fd929a642f047f726588b0510aab8ec84caa"
-etag: "sha256-40a3bef259ca8bfb3812428778a59d439320f1ad6b2ef654c3ea968c51e4d334"
+mirror_sha256: "6c2eeaa4d9cdeb41c4e5c91e5a98b82aedb8772bac8a84c8e389f2c8ef4de6f3"
+etag: "sha256-7146915f564a975d6d0a5e888b68b9e167d8d2e73858ed380842267864183e2a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/3-workflow-editor/5-version-history.md`, `spec/3-workflow-editor/_product-overview.md` (§6 ED-SV-03·04), `spec/3-workflow-editor/0-canvas.md` (§8.1, R-5), `spec/data-flow/11-workflow.md` (§1.1 버전 복원) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -195,7 +195,7 @@ interface VersionSnapshot {
 3. 복원 경로는 저장 사전 검사 가운데 수동 트리거 노드 파라미터 스키마 검사(`INVALID_TRIGGER_PARAMETERS`)를 건너뛴다(`skipLegacyDataGates`). 같은 플래그로 예약 변수명 검사(`validateReservedVariableNames`)도 건너뛴다. 노드 레이블 중복 검사, 노드 간 참조 검사, 심각도 `error` 그래프 경고 검사(`GRAPH_VALIDATION_FAILED`)는 복원에서도 돈다. `error` 경고가 하나라도 있으면 복원 트랜잭션이 롤백된다.
 4. 통합 참조 검사는 건너뛰지 않는다. 다만 걸린 참조로 복원을 거절하지 않고 그 참조를 비운다. 검사 대상은 지금 저장된 같은 id 의 노드와 다른 참조다. 검사는 캔버스 저장과 같은 자리에서 한다. 워크플로우 행을 잠근 뒤 지금 저장된 노드를 읽어 비교한다([워크플로우 데이터와 저장 흐름](CLE-WF-DATA.md) 저장 흐름 3단계). 복원은 저장자 조건을 보지 않고 실행하면 실패할 참조만 비운다. 무엇을 비우고 무엇을 두는지는 [데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다. 고르지 않은 자리가 아닌데 문자열도 아닌 값도 그 규칙에 따라 없는 통합과 같이 비운다.
 
-응답 `data` 는 `{ workflow, nodes, edges, graphWarnings }` 에 `clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 를 더한 것이다. 비운 것이 없으면 빈 배열이다. `graphWarnings` 는 캔버스 저장 응답과 같다. 복원한 캔버스의 SOP 에이전트 노드 백엔드 전용 그래프 경고이고 없으면 빈 배열이다([그래프 경고 규칙 「평가 시점과 3중 가드」](CLE-WF-WARN.md#평가-시점과-3중-가드)).
+응답 `data` 는 `{ workflow, nodes, edges, graphWarnings }` 에 `clearedIntegrationRefs: [{ nodeId, nodeLabel, field }]` 를 더한 것이다. 비운 것이 없으면 빈 배열이다. `graphWarnings` 는 캔버스 저장 응답과 같다. 복원한 캔버스의 백엔드 전용 그래프 경고이고 없으면 빈 배열이다([그래프 경고 규칙 「평가 시점과 3중 가드」](CLE-WF-WARN.md#평가-시점과-3중-가드)).
 
 복원이 거부되는 응답은 아래와 같다. 통합 참조 때문에는 거부하지 않는다(4단계). 그 밖에 캔버스 저장과 함께 쓰는 사전 검사가 거부하는 경우는 [워크플로우 데이터와 저장 흐름 「생성과 저장 흐름」](CLE-WF-DATA.md#생성과-저장-흐름) 이 정한다.
 

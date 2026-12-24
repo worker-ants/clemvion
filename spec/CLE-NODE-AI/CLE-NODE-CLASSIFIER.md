@@ -2,19 +2,19 @@
 id: "CLE-NODE-CLASSIFIER"
 title: "텍스트 분류기 노드"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-CLASSIFY-001", "REQ-CLASSIFY-002", "REQ-CLASSIFY-003", "REQ-CLASSIFY-004", "REQ-CLASSIFY-005", "REQ-CLASSIFY-006", "REQ-CLASSIFY-007", "REQ-CLASSIFY-008", "REQ-CLASSIFY-009", "REQ-CLASSIFY-010", "REQ-CLASSIFY-011", "REQ-CLASSIFY-012", "REQ-CLASSIFY-013", "REQ-CLASSIFY-014", "REQ-CLASSIFY-015", "REQ-CLASSIFY-016", "REQ-CLASSIFY-017", "REQ-CLASSIFY-018", "REQ-CLASSIFY-019", "REQ-CLASSIFY-020"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "8d4a1087677274d0f37f0396172df4bed5ed8ba783437c3a5707f26ea2884afd"
+content_hash: "442be644dc57ae2a992a06069a5cbdf8f65e104f2059a4d9165e6d1af16b5dc1"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-EYVHR7"
 source_paths: ["spec/4-nodes/3-ai/2-text-classifier.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "cf66091d935b322922c3f635bc0c9c806182d9f3a5fd26bd0c6f70b8ee7faf99"
-etag: "sha256-96833b97fc2d0b002fa3bfbaa48046a1834e81031decde167e75be3d1b224657"
+mirror_sha256: "9f04d2037ca91c585c2acca78925e97573d14ca3dcbd00cbac1aec4baafb3060"
+etag: "sha256-e15e9cda77d58fda5d625d595d30bbcf7a08f620f9a5374fdc9919e7f00434d5"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/3-ai/2-text-classifier.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.3), `spec/4-nodes/_product-overview.md` (§6.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -288,9 +288,9 @@ etag: "sha256-96833b97fc2d0b002fa3bfbaa48046a1834e81031decde167e75be3d1b224657"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `output.error.code` | String | 핸들러 반환 | `UPPER_SNAKE_CASE`. 아래 에러 코드 표 |
-| `output.error.message` | String | 핸들러 반환 | 사람이 읽는 메시지(provider 원문 보존, 국제화 없음). 사용자에게 보일 때 정리는 호출자 책임 |
+| `output.error.message` | String | 핸들러 반환 | 사람이 읽는 메시지(provider 원문, 국제화 없음). 화면용 정리는 호출자가 한다 |
 | `output.error.details.retryable` | boolean | 핸들러 반환 | [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 필수 필드. 이 문서의 원문 정의는 `LLM_CALL_FAILED`(타임아웃·5xx)·`LLM_RATE_LIMIT`(429) 은 `true`, 인증 실패(401·403)는 `false` 다. 정의가 갈린다. [미결 사항](#미결-사항) 참조 |
-| `output.error.details.retryAfterSec` | number? | 핸들러 반환 | provider 가 `Retry-After` 등을 줄 때의 권장 대기(초). `retryable === true` 일 때만 싣는다 |
+| `output.error.details.retryAfterSec` | number? | 핸들러 반환 | provider 가 `Retry-After` 로 알린 권장 대기(초, 올림). `retryable === true` 이고 0 보다 클 때만 싣는다. 상한은 없다([근거](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `output.error.details.originalInput` | String | 핸들러 반환 | LLM 에 넣은 입력. `truncateForErrorDetails` 로 500자로 자른다(PII·대용량 방지) |
 | `meta.durationMs` | number | 핸들러 반환 | `execute()` 진입부터 catch 진입 직전까지. 성공 경로와 같은 기준 |
 | `meta.model` | String | 핸들러 반환 | 부르려던 모델 ID(`config.model` 또는 `llmConfig.defaultModel`) |
@@ -308,7 +308,7 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 | 코드 | 뜻 | 발생 조건 | 시점 |
 |------|------|-----------|------|
 | `LLM_CALL_FAILED` | LLM provider 호출 실패 | 네트워크·타임아웃·5xx·SDK 예외. 노드 취소 신호가 켜진 뒤의 실패는 빠진다(REQ-CLASSIFY-020) | 실행 중(`error` 포트) |
-| `LLM_RATE_LIMIT` | provider 429 | rate limit. `details.retryable: true`, `Retry-After` 신호가 있으면 `retryAfterSec` 도 싣는다 | 실행 중(`error` 포트) |
+| `LLM_RATE_LIMIT` | provider 429 | rate limit. `details.retryable: true`. `retryAfterSec` 은 위 표를 따른다 | 실행 중(`error` 포트) |
 | `LLM_RESPONSE_INVALID` | 응답 형식 에러 | JSON 파싱과 부분 문자열 대체가 모두 실패. 지금은 대체로 회복해 나지 않는 예약 코드다 | 실행 중 |
 
 노드 취소는 이 표의 코드를 쓰지 않는다. 엔진이 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남긴다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
