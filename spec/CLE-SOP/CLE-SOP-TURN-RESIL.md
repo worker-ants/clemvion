@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "c1583569bb43b70ca8d7dba6c651249ba2e737bcc79835dbb83beafa14522b29"
-read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+content_hash: "7bfea45a4c5480df7b3b0d766af2ac9ac81bd8b1f0a5ca8e7b1b4915e2fa5c4e"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "0173e45cd94db336853bb8c5c0bdcc1ddc7f2b3573c8696986caa5c442bfa75f"
-etag: "sha256-61bf439d9ee69c755bf41d9af285d3020c14004e1d500fad8c6369480ca0a771"
+mirror_sha256: "a1ac7161b5634af3f178b75faf3925e907bac033a073b3a62d4a37a88b3e05ed"
+etag: "sha256-831b307c29b2dccaddce4b7f2ac94cf64af3299c30f564bdbec759bff90343a3"
 ---
 ## 개요
 
@@ -41,9 +41,21 @@ runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않�
 | 실행 활성 시간 | 30분 | `EXECUTION_MAX_ACTIVE_RUNNING_MS` | 실행이 실패로 끝난다 |
 
 - 두 LLM 호출 한도에 응답 작성에서 닿으면 아래 「응답 작성에서 LLM 호출 한도에 닿은 턴」을 따른다.
-- `SOP_*` 는 서버 설정이다. 노드 설정 항목과 값 범위는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- `SOP_*` 는 서버 설정이다. 받는 값은 아래 「서버 설정의 값」에 있다. 노드 설정 항목과 그 값 범위는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 - 이동은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)의 다음 절차 · 재실행 · 재진입이다. 재시도로 같은 action 을 다시 부르는 것도 재실행으로 센다.
 - 후보를 추리는 규칙과 관계 깊이는 [후보 절차 검색](CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)과 [절차 선택](CLE-SOP-TURN-CASE-SELECT.md#절차-선택-3단계)에 있다. 대화 기록 수는 [LLM 연산 「대화 기록」](CLE-SOP-TURN-LLM.md#대화-기록)이 쓴다.
+
+### 서버 설정의 값
+
+runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한은 1 이상 정수만 받고 나머지 값이면 기본값을 쓴다([LLM 연산](CLE-SOP-TURN-LLM.md)).
+
+- 정수만 받는다. `SOP_MAX_REENTRIES` 는 0 이상, 나머지 일곱 개는 1 이상이다. 상한은 없다.
+- 변수가 없거나 비었거나 받지 않는 값이면 위 표의 기본값을 쓴다. 로그는 남기지 않는다.
+- `SOP_MAX_REENTRIES` 가 0 이면 첫 재진입에서 넘긴다.
+- `SOP_MAX_REASKS` 는 처음 묻기도 센다. 한 번만 묻고 다시 묻지 않게 하려면 1 로 둔다.
+- `SOP_MAX_LLM_CALLS_PER_SESSION` 을 0 으로 두면 기본값인 제한 없음이 된다.
+- 노드가 값을 읽어 턴 맥락의 `limits` 로 넘긴다. runner 는 환경 변수를 읽지 않는다.
+- `SOP_RELATION_MAX_HOPS` 는 절차집 승인 검증도 읽는다([입력과 범위](CLE-SOP-BOOK-CHECK.md#입력과-범위)). 서버가 여러 대면 모두 같은 값으로 둔다.
 
 ### 세는 법
 
@@ -238,7 +250,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | principal | 조회 입력의 `$principal.userId`, 공개 도구 판정, 실행기 입력 |
 | identity | [`turn_start` 추적](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다. 권한 판단에는 쓰지 않는다. 엔진이 넘긴 실행 입력의 `identity` 사본으로 검증 실패의 `reason` 까지 그대로다. 없거나 모양이 맞지 않으면 null 이다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |
 | connections | 실행기에 넘기는 연결 맵 |
-| limits | 위 한도표의 값 |
+| limits | 위 한도표의 노드 설정 셋과 [서버 설정](#서버-설정의-값) 여덟 개 |
 
 ### 직렬화
 
@@ -249,6 +261,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn` · `SopTurnResult`(턴 함수와 결과 필드, 세션 LLM 호출 한도로 끝난 턴의 마감, 응답 작성에서 LLM 호출 한도에 닿은 턴의 마감, 제공자 에러 턴의 턴 전 상태)
 - `codebase/backend/src/modules/sop/runner/sop-runner-limits.ts` `SOP_RUNNER_DEFAULT_LIMITS` · `resolveSopRunnerLimits`(한도 기본값과 설정 값)
+- `codebase/backend/src/modules/sop/sop-limits.config.ts` `sopServerLimits` · `sopRelationMaxHops`(서버 설정 여덟 개 읽기)
 - `codebase/backend/src/modules/sop/runner/sop-turn-runtime.ts` `SopTurnRuntime`(이동 · 재진입 · LLM 호출 한도 세기, 취소 신호 확인), `SopHandoffSignal` · `SopSessionLimitSignal`
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `SOP_SESSION_LIMIT_TEXT`(세션 LLM 호출 한도의 고정 안내)
 - `codebase/backend/src/modules/sop/runner/sop-runner-state.ts` `sopRunnerStateSchema` · `readSopRunnerState` · `serializeSopRunnerState`(runner `state` 형식)
@@ -302,6 +315,17 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 - 턴당 LLM 호출 수는 비용과 지연의 상한이다. 워크스페이스가 워크플로마다 늘리면 운영자가 상한을 보장할 수 없다.
 - 턴당 이동 수는 절차집 모양에 따라 달라서 노드 설정으로 둔다.
 - 기각: 둘 다 노드 설정으로 두는 안. 위 첫째 이유로 받지 않는다.
+
+### 받지 않는 서버 설정 값은 기본값으로 되돌린다
+
+결정일: 2026-12-25
+
+- 여덟 값은 어느 것이 기본값으로 돌아가도 쓰기가 겹치거나 데이터가 어긋나지 않는다. LLM 호출 시한도 같은 방식으로 읽는다.
+- 관계 깊이가 서버마다 다르면 승인 검증의 경고와 runner 가 찾는 후보가 서버에 따라 달라진다. 저장한 데이터는 바뀌지 않는다.
+- 노드는 턴마다, 승인 검증은 초안을 저장할 때마다 값을 읽는다. 읽을 때 경고를 남기면 오타 하나로 같은 로그가 계속 쌓여서 남기지 않는다.
+- 0 은 뜻이 있는 한도에서만 받는다. 재진입 수 0 은 「재진입하지 않는다」이고 나머지 처리는 그대로다. 다른 일곱 개를 0 으로 두면 LLM 을 부르지 못하거나, 요청 건을 진행하지 못하거나, 값을 한 번도 묻지 못하거나, 절차를 하나도 찾지 못하거나, 대화를 자르지 않고 남긴다.
+- 기각: 받지 않는 값이면 서버 시작을 막는 안. [대상 잠금](CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금) 시간은 잘못 두면 쓰기가 겹칠 수 있어서 막는다. 이 한도에는 그런 위험이 없는데 오타 하나로 서버 전체가 멈춘다.
+- 기각: 세션 LLM 호출 수 0 을 「한 번도 부르지 않는다」로 받는 안. 모든 대화가 첫 턴에 끝난다. 최대 턴 수의 0 과도 뜻이 갈린다.
 
 ### 크래시 재생 입력은 스냅샷의 재개 입력에서 다시 만든다
 

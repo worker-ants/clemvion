@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "7e5524eab054c88b50831e604e9c53b3d6f39ae204b51e050fac4a8c9d9d7f7b"
-read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+content_hash: "0bdc8f2963f0f75c01736af7b1497f4411bf87de8e8febabd9caba38f2e75e3f"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "aca0874579785e8708947bcee09bdd33012f8ede9d3671301ec719745dc1dab6"
-etag: "sha256-6cf22701adc584ef392d9ee64cacb559f1b612164da113f2db509f675919f45c"
+mirror_sha256: "7ae7336067ca1340f02755048e08c48ef703c302f6d735dd74c02912f780bc62"
+etag: "sha256-f000f3c32547343c962400aa705bab66acc05a266d33908921100f388dff387d"
 ---
 ## 개요
 
@@ -139,7 +139,7 @@ flowchart LR
 - REQ-SOPBOOK-009 WHEN 승인 버전이나 초안을 내보내면 THE SYSTEM SHALL `formatVersion` 을 붙인 clemvion 형식 YAML 을 내려주고 그 파일을 다시 가져오면 같은 정규형이 된다.
 - REQ-SOPBOOK-010 WHEN 같은 종류 안에서 ID 가 겹치거나 ID 가 예약어(`NONE` · `ASK` · `END` · `HUMAN`)이거나 절차 ID 가 32자를 넘거나 ASCII 인쇄 가능 문자 밖의 글자를 담으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
 - REQ-SOPBOOK-011 WHEN 승인할 정의를 컴파일하면 THE SYSTEM SHALL 작성자 정의와 상관없이 「해당 없음」 개념(`NONE`)을 개념 목록에 넣는다.
-- REQ-SOPBOOK-012 WHEN 승인 검증을 돌리면 THE SYSTEM SHALL 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않고 정의와 서버의 operation 메타데이터만으로 판정한다.
+- REQ-SOPBOOK-012 WHEN 승인 검증을 돌리면 THE SYSTEM SHALL 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않고 정의, 서버의 operation 메타데이터, 서버 설정 `SOP_RELATION_MAX_HOPS` 만으로 판정한다.
 - REQ-SOPBOOK-013 WHEN 승인을 요청한 초안의 승인 검증에 오류가 하나라도 있으면 THE SYSTEM SHALL 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과로 거절하고 승인 버전을 만들지 않는다.
 - REQ-SOPBOOK-014 WHEN 승인을 요청한 초안의 승인 검증에 오류가 없고 임베딩을 계산하면 THE SYSTEM SHALL 정의 원본 · 컴파일 결과 · 쓰는 서비스 유형 · 남은 경고 · 개념 · 진입 절차 · 안내 문서 임베딩 · 그 임베딩 설정 ID · 모델 · 승인자 · 승인 시각을 다음 번호의 승인 버전으로 저장한다.
 - REQ-SOPBOOK-015 WHEN 승인을 다시 요청한 `draft_revision` 을 최신 승인 버전이 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 THE SYSTEM SHALL 새 버전을 만들지 않고 그 승인 버전을 돌려준다.

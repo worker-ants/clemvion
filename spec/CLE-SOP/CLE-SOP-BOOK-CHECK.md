@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "a58c7b3e9cff15c4b35f6a96fc9f95c0b7c6a3fd5de45301ea5ae604d8239368"
-read_as: "approved_fallback"
-task: "CLE-T-C4494H"
+content_hash: "e2586ce96817ebe841bdf29dbc7e98a55df6bf33d2a23a599b812d9389b41c45"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "08a3af8f3756619b56c930a568151ae657bf60ae21077c19cd6c01155c080b68"
-etag: "sha256-49c1311c463dd9d07ae790c561da2aec5da634d8122c1d49f002f691755e1b4a"
+mirror_sha256: "3c8e7cd4231baf9f32a0b0bc3269c0b7c734af53adf7b23a67f7af39d811d715"
+etag: "sha256-aab12e5344b778d2ad28ad826b1cd9dca10fdda457ee97a10773eac3d4f64647"
 ---
 ## 개요
 
@@ -43,12 +43,13 @@ etag: "sha256-49c1311c463dd9d07ae790c561da2aec5da634d8122c1d49f002f691755e1b4a"
 
 ## 입력과 범위
 
-- 입력은 정의와 서버의 operation 메타데이터뿐이다. 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않는다. 정의와 서버 버전이 같으면 결과도 같다.
+- 입력은 정의, 서버의 operation 메타데이터, 서버 설정 `SOP_RELATION_MAX_HOPS` 뿐이다. 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않는다. 정의와 서버 버전과 이 설정이 같으면 결과도 같다.
 - 개념 · 절차 · 안내 문서 임베딩은 승인 검증에서 계산하지 않는다. 검증을 통과한 뒤 승인 단계가 계산한다([임베딩 저장](CLE-SOP-BOOK.md#임베딩-저장)).
 - 노드 설정은 보지 않는다. 연결에 관한 경고도 내지 않는다. 연결이 있는지와 그 권한 범위는 노드 저장 때 그래프 경고(`sop_agent:connection-missing` · `sop_agent:connection-permission`)가 본다([설정과 포트](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)). 승인 검증은 연결과 무관한 operation 성질(별도 승인이 필요한 권한 범위)만 경고한다.
 - 정의 검사와 바인딩 검사는 따로 부를 수 있게 나눈다. SOP 골든셋 재생이 어느 쪽을 돌리는지는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한다.
 - 상속을 푼 뒤에 보는 항목은 컴파일 결과로 본다. 상속 순환에 걸린 절차는 컴파일에서 빠지고 그 절차의 컴파일 뒤 항목은 보지 않는다.
-- 개념에서 관계를 따라가는 깊이는 턴 처리의 `SOP_RELATION_MAX_HOPS`(기본 2)와 같은 값을 쓴다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)). 값이 다르면 승인 검증이 본 개념과 runner 가 찾는 절차가 어긋난다.
+- 개념에서 관계를 따라가는 깊이는 턴 처리의 `SOP_RELATION_MAX_HOPS`(기본 2)와 같은 값을 쓴다([서버 설정의 값](CLE-SOP-TURN-RESIL.md#서버-설정의-값)). 값이 다르면 승인 검증이 본 개념과 runner 가 찾는 절차가 어긋난다.
+- `SOP_RELATION_MAX_HOPS` 를 바꿔도 이미 승인한 버전은 다시 검사하지 않는다. 값을 바꾼 뒤에는 운영자가 쓰고 있는 승인 버전의 정의를 담아 검증 요청으로 다시 확인한다.
 - 「1단계」라고 적은 검사는 1단계 범위의 제약이다. 뒤 단계에서 풀 때 이 문서와 도구 실행기 문서를 함께 고친다.
 
 ## 결과 형식
@@ -159,6 +160,7 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-metadata.ts` 서버 메타데이터로 만든 구현
 - `codebase/backend/src/modules/sop/book/procedure-book-response-path.ts` `responseExample` 경로 찾기와 바인딩이 응답에서 읽는 경로 모으기
 - `codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts` 결과 형식
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts` 서버 메타데이터와 관계 깊이 설정을 넣어 검사를 부르는 곳
 
 ## Rationale
 
@@ -198,6 +200,7 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - 절차집에는 연결이 없다. 연결은 노드가 고르므로 같은 승인 버전이 연결마다 다른 결과를 내면 승인의 의미가 흐려진다.
 - 연결을 부르지 않아야 결과가 결정적이다. 저장할 때마다 외부 API 를 부르지도 않는다.
 - 연결의 권한 범위 · `base_url` 은 노드를 저장할 때 본다. 그 시점에 어느 연결을 쓸지 정해진다.
+- 서버 설정은 `SOP_RELATION_MAX_HOPS` 하나만 입력에 넣는다(2026-12-25). runner 와 같은 깊이로 걸어야 개념에서 절차에 닿는지 맞게 판정한다. 이 값이 바뀌어도 operation 메타데이터가 바뀔 때처럼 승인 버전을 자동으로 다시 검사하지 않는다.
 - 그래서 승인 검증은 연결 경고를 내지 않는다. 승인할 때는 어느 연결이 쓰일지 몰라 경고가 맞는지 알 수 없다. 같은 경고를 노드 그래프 경고와 두 곳에서 내면 운영자가 어느 쪽을 고칠지 헷갈린다.
 
 ### 1단계에서 MakeShop 바인딩으로 고객을 가리지 않는다
