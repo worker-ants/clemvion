@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "ae32ea003b3c9a9e06ec45c8986e922dd313bde231d9cf4232cf6de1c835e059"
-read_as: "approved"
-task: null
+content_hash: "81dc3be28bf238bcd426632a78e81f31720c8f9688e0b8022730dc1cf9915796"
+read_as: "approved_fallback"
+task: "CLE-T-ZEB8Y6"
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "0a19337cc1662c1ff4f308fbb63a136014289bc22ad685feeeeb46f2ba521153"
-etag: "sha256-0a22b8f222e2fdf63ac5ad39f80e09aafc61d5861f10d0c6c685344cc13900d8"
+mirror_sha256: "78d56b25a935e9f21fcbeae29bc6b4d153d6347d8963f6350b8ca462d1802cd9"
+etag: "sha256-421a0bb0d4e377715adef40ff4cca495fe25c20e3a6c929957087944e41c8c6a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,7 +60,7 @@ etag: "sha256-0a22b8f222e2fdf63ac5ad39f80e09aafc61d5861f10d0c6c685344cc13900d8"
 | `output.result.presentations` | AI 에이전트 출력 규약의 presentations 싣기. single-turn `out`, 멀티턴 최종, 조건 경로(`buildMultiTurnFinalOutput`·`buildConditionOutput` 의 `metadata.allPresentations`) | (a) `parseHistoryMessages` 의 마지막 assistant 부착 (b) `threadTurnsToConversationItems` 의 턴 단위 presentations 부착 (c) `AssistantPresentationsBlock` 렌더 (d) `applyExecutionSnapshot` 의 대화 채우기 경로와 `appendStoredMessages` |
 | `output.interaction`(resumed · `render_form` 대기) | 멀티턴 `resumed` 일시 스냅샷(AI 메시지 턴 `message_received`, AI 폼 제출 턴 `form_submitted`, form·buttons 재개 틱), `ai_form_render` 대기. AI 경로의 형식과 저장 범위는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 재개 절이 정한다. `render_form` 대기는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 을 싣고 형식은 [AI 에이전트 노드 출력 — 멀티턴](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md) 의 입력 대기 절이 정한다 | (a) `pauseForConversation` 의 대화 설정 부착 (b) WebSocket `handleAiMessage` (c) `buildConvConfigFromStructured`. `type` 이 `ai_form_render` 이면 `data` 의 `toolCallId` 와 `formConfig` 를 `waitingConversationConfig.pendingFormToolCall` 로 옮기고 대기 유형을 `ai_form_render` 로 둔다 |
 | 최상위 `conversationConfig` 의 `pendingConfirmations`, `pendingChoices` | SOP 에이전트 노드의 대기 출력([SOP 에이전트 노드 — 확인 카드와 선택지 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)) | (a) `buildConvConfigFromStructured` → `pauseForConversation` (b) `applyExecutionSnapshot` 대기 분기. 화면에 띄운 대기와 같은 노드이면 [새 입력 대기](#같은-노드의-다음-입력-대기)일 때만 (a) 를 부른다 |
-| `output.error`(멀티턴 에러 종료) | 멀티턴 `port: 'error'`. `buildMultiTurnFinalOutput` 의 `errorPayload` 경로(단일 출처 `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts`). `details.retryable`·`retryAfterSec` 표준 필드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 `details` 공통 필드가 정한다 | (a) `parseHistoryMessages` 가 `output.error` 가 있는 멀티턴 종료 노드의 스레드 끝에 `system_error` 항목 합성 (b) `threadTurnsToConversationItems` 의 `system_error` 출처 매핑 (c) `applyExecutionSnapshot` 의 종료 분기 (d) WebSocket `execution.node.failed`·에러가 있는 `node.completed` → `useExecutionStore` APPEND([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 이벤트별 store 변환) |
+| `output.error`(멀티턴 에러 종료) | 멀티턴 `port: 'error'`. `buildMultiTurnFinalOutput` 의 `errorPayload` 경로(단일 출처 `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts`). `details.retryable`·`retryAfterSec` 표준 필드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 `details` 공통 필드가 정한다 | (a) `parseHistoryMessages` 가 `output.error` 가 있는 멀티턴 종료 노드의 스레드 끝에 `system_error` 항목 합성. 소켓이 끊긴 사이 끝난 턴이면 `appendStoredMessages` 가 이 결과에서 새 항목을 골라 화면의 대화에 붙인다 (b) `threadTurnsToConversationItems` 의 `system_error` 출처 매핑 (c) `applyExecutionSnapshot` 의 종료 분기 (d) WebSocket `execution.node.failed`·에러가 있는 `node.completed` → `useExecutionStore` APPEND([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 이벤트별 store 변환) |
 | `meta.interactionType` | 모든 멀티턴 대기 | (a) `isConversationOutput` (b) `inferInteractionTypeFromNodeType` 대체 경로 (c) `applyExecutionSnapshot` 의 interactionType 분기 |
 | `meta.presentationCalls`, `meta.presentationSchemaViolations` | AI 에이전트의 `render_*` 호출 기록 | 디버그 패널만(대화 미리보기의 도구 항목) |
 
@@ -183,12 +183,12 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 - **기각: 앞설 때 통째로 바꾸기**: 저장된 메시지에는 폼 제출 항목과 시스템 항목이 없다. 통째로 바꾸면 화면에 있던 이 항목들이 사라진다. 에디터 대체 경로에서 실제로 그랬다.
 - **기각: 화면 항목의 턴 번호로 경계 찾기**: `render_form` 을 제출한 턴은 사용자 메시지를 더하지 않는다. 그래서 화면의 턴 번호와 저장된 턴 수가 어긋난다.
 - **기각: 메시지 수만 견주기**: 메모리 압축이 앞쪽 메시지를 지우면 새 턴이 있어도 저장된 수가 화면보다 적을 수 있다.
-- **대화 턴의 1차 출처는 스레드 스냅샷이라는 결정은 그대로다**: 대화 화면은 입력 대기 이벤트의 스레드 스냅샷을 먼저 쓴다([대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다)). 저장된 메시지는 소켓이 끊겨 스냅샷을 받지 못한 턴만 채운다. 사용자 입력 마커는 `messagesToConversationItems` 가 지운다. 주입된 메시지는 화면의 대화가 비었거나 겹치는 메시지가 없을 때만 함께 붙고 보통 사용자 · AI 말풍선으로 보인다. 내역 화면과 빈 화면 채우기가 전부터 같은 방식이다.
+- **대화 턴의 1차 출처는 스레드 스냅샷이라는 결정은 그대로다**: 대화 화면은 입력 대기 이벤트의 스레드 스냅샷을 먼저 쓴다([대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다)). 저장된 메시지는 아직 반영하지 않은 턴을 채우고 스냅샷이 오면 스냅샷으로 바꾼다. 사용자 입력 마커와 출처 접두는 `messagesToConversationItems` 가 지운다. 주입된 메시지는 화면의 대화가 비었거나 겹치는 메시지가 없을 때만 함께 붙는다. 앞 노드의 폼 제출 · 버튼 클릭은 카드로, 그 밖의 메시지는 사용자 · AI 말풍선으로 보인다. 내역 화면과 빈 화면 채우기도 같은 방식이다.
 - **확인 카드에 답한 항목은 순서로 짝을 찾는다**: 화면에는 화면 언어의 버튼 이름이 보이고 서버는 고정된 한국어 이름을 저장한다. 글로 견주면 영어 화면에서 같은 답이 두 번 보인다. 카드로 답할 때 화면 항목에 카드 응답 표시를 달아 직접 쓴 메시지와 가린다.
 - **저장 형태와 이벤트는 바꾸지 않았다**: 필요한 값이 이미 대기 출력과 이벤트에 있다.
 - **알려진 한계 (a)**: 다른 화면이나 채널에서 답해 소켓이 끊긴 사이 두 턴 이상 지나면 글은 모두 붙지만 `presentations` 는 마지막 턴 것만 그려진다. 대기 출력에는 그 턴 것만 저장된다.
 - **알려진 한계 (b)**: 보낸 메시지에 자격 증명이 있으면 저장된 글은 마스킹돼 화면의 글과 다르다. 이때는 같은 메시지가 두 번 보일 수 있고 다음 실시간 이벤트에서 맞는다.
-- **알려진 한계 (c)**: 저장된 메시지나 `execution.ai_message` 의 메시지 목록으로 채운 대화에서는 앞 노드의 폼 제출 · 버튼 클릭에서 주입된 메시지가 카드가 아닌 사용자 말풍선으로 보인다. 글 앞의 출처 접두(`[from <nodeLabel>]`)도 그대로 보인다. [대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다) 에서 기각한 원문 표시에 해당한다. 전부터 있던 동작이고 표시 방식은 NERV Task `CLE-T-8GAWWA` 에서 정한다.
+- **알려진 한계 (c)**: 저장된 메시지나 `execution.ai_message` 의 메시지 목록으로 채운 대화에서는 앞 노드의 폼 제출 카드에 필드 표 대신 한 줄 글이 보인다. 저장된 메시지에는 폼의 `data` 가 없기 때문이다([주입된 메시지의 표시](CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)). 이 카드는 2026-12-24 NERV Task `CLE-T-8GAWWA` 에서 들였다. 그 전에는 출처 접두가 붙은 사용자 말풍선이었다.
 
 ### 같은 노드의 다음 입력 대기는 저장된 턴 수로 가린다
 

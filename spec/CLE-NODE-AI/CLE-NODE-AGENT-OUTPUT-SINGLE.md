@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-SINGLE"
 title: "AI 에이전트 노드 출력 — 단일 턴"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "799978706daa03af28fb87d3bfd9c03bf73f5fd98bdc87b215194f64a0e8e40d"
+content_hash: "5405e98f948e8d7480048d35c6cb0d08deb252f4450c3ad7462fc04a2f13a70e"
 read_as: "approved_fallback"
-task: "CLE-T-1GJKB2"
+task: "CLE-T-ZEB8Y6"
 source_paths: []
-mirror_sha256: "2aa087327370bc582d673bc35c0f2efc45e8cb0a3e94e04d60068e9a1fe4772a"
-etag: "sha256-895b2220233b49faa6eb55c897f7c86d807069913dec27d47a69019ea30f2f63"
+mirror_sha256: "1ec5fb2c30b0a7b58d95f428170836495c013680087305506fdc25e32a1b0843"
+etag: "sha256-05c143e8f92e3926775524f00a7248c0bfbf46db80ff2b5c112320a890fb7f69"
 ---
 ## 개요
 
@@ -163,7 +163,7 @@ etag: "sha256-895b2220233b49faa6eb55c897f7c86d807069913dec27d47a69019ea30f2f63"
 | `output.result.response` | string | 핸들러 반환 | 조건 도구 호출 직전 마지막 assistant 메시지 |
 | `output.result.endReason` | `"condition"` | 핸들러 반환 | 조건 매칭으로 끝났음 |
 | `output.result.turnCount` | number | 핸들러 반환 | 단일 턴은 `1`. 멀티턴 조건 매칭은 누적 턴 수 |
-| `output.result.messages` | ChatMessage[] | 핸들러 반환 | system 을 뺀 user·assistant·tool 메시지 누적 |
+| `output.result.messages` | ChatMessage[] | 핸들러 반환 | system 을 뺀 user·assistant·tool 메시지 누적. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.condition.id` | string | 핸들러 반환 | 매칭된 조건 ID(= `port`) |
 | `output.result.condition.label` | string | 핸들러 반환 | 매칭된 조건 라벨 |
 | `output.result.condition.reason` | string | 핸들러 반환(`extractConditionReason`) | LLM 이 조건 도구 `reason` 인자로 보낸 이유. 500자로 자른다 |
@@ -173,7 +173,7 @@ etag: "sha256-895b2220233b49faa6eb55c897f7c86d807069913dec27d47a69019ea30f2f63"
 
 ## 단일 턴 에러 (`error`)
 
-타임아웃, rate limit, LLM API 오류 등 모든 오류에 쓴다.
+타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다.
 
 단일 턴의 첫 LLM 호출이나 도구 루프 안 LLM 호출이 실패하면 이 형태로 나온다. 자동 메모리 전략의 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못해도 같다. 이때는 턴 응답 LLM 호출 전이라 토큰이 0 이고 `turnDebug` 의 `llmCalls` 가 비어 있다. `contextInjection`·`memory` 도 싣지 않는다. `durationMs` 는 도구 정의 크기 예산 초과와 같이 단일 턴 실행 진입부터 잰다(LLM 호출 실패는 첫 LLM 호출 직전부터다). 노드 취소는 이 포트를 쓰지 않는다. 노드 signal 이 abort 된 뒤의 실패는 AbortError 로 던지고 노드는 `cancelled` 로 끝난다. 도구 정의 크기 예산 초과(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)도 이 형태로 나온다. 다만 LLM 을 부르기 전이라 `meta` 에는 `model`·`durationMs` 만 있다.
 
@@ -219,8 +219,8 @@ etag: "sha256-895b2220233b49faa6eb55c897f7c86d807069913dec27d47a69019ea30f2f63"
 | `output.error.code` | string (UPPER_SNAKE_CASE) | 에러 분류. 코드 표는 [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 에러 코드 절 |
 | `output.error.message` | string | 사람이 읽는 메시지(로그·디버깅용 원문에서 민감값을 지운 것, 국제화 없음) |
 | `output.error.details` | object | 에러 객체가 실은 `details`(민감값 제거) 위에 `retryable` 과 `retryAfterSec` 를 얹은 것. provider·statusCode·attempt 같은 키는 에러 객체에 있을 때만 들어간다. 예: 503 은 `{ "retryable": true }`, Retry-After 30초인 429 는 `{ "retryable": true, "retryAfterSec": 30 }` |
-| `output.error.details.retryable` | boolean | 필수. 일시적 오류인지. `true` 는 HTTP 429·5xx·타임아웃 같은 일시 오류(예: 503), `false` 는 인증 실패·스키마 치명 오류. 단일 턴은 `_retryState` 를 만들지 않아 `true` 여도 [다시 시도] 버튼이 없다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). |
-| `output.error.details.retryAfterSec` | number? | 재시도 권장 대기 초(있을 때). 멀티턴 에러와 같은 형식 |
+| `output.error.details.retryable` | boolean | 필수. 일시적 에러인지. `true` 는 HTTP 429·5xx·타임아웃 같은 일시 에러(예: 503), `false` 는 인증 실패·스키마 치명 에러. 단일 턴은 `_retryState` 를 만들지 않아 `true` 여도 [다시 시도] 버튼이 없다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). |
+| `output.error.details.retryAfterSec` | number? | provider 가 `Retry-After` 헤더로 알린 대기 초. `retryable === true` 이고 0 보다 클 때만 싣는다. 상한은 없다([에러와 타임아웃 §대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `meta.*` | | 정상 완료와 같은 키를 실패 직전까지 모은 값으로 싣는다. `durationMs`(단일 턴 시작부터)·`model`·토큰·`toolCalls`·`ragSources`·`ragDiagnostics`·`mcpDiagnostics?`·`turnDebug` 가 들어간다. `presentationCalls`·`presentationSchemaViolations`·`contextInjection`·`memory` 는 있을 때만 싣는다. 도구 정의 크기 예산 초과는 `model`·`durationMs` 만 싣는다 |
 | `meta.inputTokens`·`outputTokens`·`totalTokens` | number | 실패 전에 성공한 LLM 호출의 `usage` 합이다. 첫 호출이 실패하면 0 이다. 정상 완료 `out` 과 같은 기준이다([AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계)) |
 | `meta.thinkingTokens` | number | 실패 전에 성공한 호출의 합이다. 늘 싣고 보고가 없으면 `0` 으로 두는 기준은 [AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계) 에 있다. 도구 정의 크기 예산 초과 에러에는 싣지 않는다(`meta.*` 행) |

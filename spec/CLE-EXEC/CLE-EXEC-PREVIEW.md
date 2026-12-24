@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "15bce9ab45ef89e6d7b6cb847d83aca02f8e611887cbad9c8d1f04206cda61e9"
-read_as: "approved"
-task: null
+content_hash: "1b95f3455d46619bf51b3c3a3c14ec9dd7502da68c5f8210e7b0852f6974b6de"
+read_as: "approved_fallback"
+task: "CLE-T-ZEB8Y6"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "bcb6f4273eb09c6b44dc8fa6941712c8721476ebbe3dcc300da3cb1eab57a3ad"
-etag: "sha256-3dec881fd02ef7959076122b8e65fb69b7accc03a0cc4f8b084ea4463235ca94"
+mirror_sha256: "8697ccf12e258b5f248571da5ffe2601315e1d41321f706fe05a9e2f808872bf"
+etag: "sha256-3d573be38a0818452926cf10742092a96911ce23aea99f497f1692580dc5b853"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -51,8 +51,8 @@ etag: "sha256-3dec881fd02ef7959076122b8e65fb69b7accc03a0cc4f8b084ea4463235ca94"
 - REQ-CONVPV-013 WHEN LLM 사용량·요청·응답 탭이 데이터를 그리면 THE SYSTEM SHALL `ai_message.messages[]` 를 소스로 쓴다. (원본: CT §9.3)
 - REQ-CONVPV-014 WHEN `rag` 줄과 📚 참조 칩을 그리면 THE SYSTEM SHALL `meta.turnDebug[].ragSources` 만 읽고 형제 필드 `llmCalls` 는 대화 미리보기에 쓰지 않는다. (원본: CT §9.3)
 - REQ-CONVPV-015 WHEN 실행 상세 화면이 끝난 대화를 복원하면 THE SYSTEM SHALL `output.result.messages` 와 `output.interaction` 을 합쳐 스레드 스냅샷과 같은 모양을 다시 만든다. (원본: CT §9.3)
-- REQ-CONVPV-016 IF store 에 오류로 끝난 노드의 `system_error` 가 있으면 THE SYSTEM SHALL store 를 우선하고 없으면 영속된 노드 출력으로 복원한다. (원본: CT §9.3)
-- REQ-CONVPV-017 WHEN 대화 미리보기나 대화 타임라인이 메시지를 표시하면 THE SYSTEM SHALL `ai_message.messages[]` 의 `content` 원문을 그대로 노출하지 않는다. (원본: CT §9.4)
+- REQ-CONVPV-016 IF store 에 에러로 끝난 노드의 `system_error` 가 있으면 THE SYSTEM SHALL store 를 우선하고 없으면 영속된 노드 출력으로 복원한다. (원본: CT §9.3)
+- REQ-CONVPV-017 WHEN 대화 미리보기나 대화 타임라인이 메시지를 표시하면 THE SYSTEM SHALL `ai_message.messages[]` 와 저장된 `output.result.messages[]` 의 `content` 원문을 그대로 노출하지 않는다. 주입된 사용자 메시지의 출처 접두(`[from <nodeLabel>]`)도 떼고 보여 준다. (원본: CT §9.4)
 - REQ-CONVPV-018 IF 디버그 패널이 원문을 보여 줘야 하면 THE SYSTEM SHALL "Raw payload" 토글을 켰을 때만 원문을 노출한다. (원본: CT §9.4)
 - REQ-CONVPV-019 WHEN 미리보기 렌더러가 텍스트를 표시하면 THE SYSTEM SHALL `[user-input]`·`[/user-input]` 마커를 지우고 안쪽 내용은 남긴다. (원본: CT §9.5)
 - REQ-CONVPV-020 WHEN `ai_assistant` 항목이 도구 호출 묶음 부모로 분류되면 THE SYSTEM SHALL 뒤따르는 아직 묶이지 않은 도구 항목을 `toolCalls.length` 개까지 자식으로 묶는다. (원본: CT §9.6)
@@ -73,7 +73,7 @@ etag: "sha256-3dec881fd02ef7959076122b8e65fb69b7accc03a0cc4f8b084ea4463235ca94"
 - REQ-CONVPV-035 WHEN 도구 행 상태가 pending·success·error 로 바뀌면 THE SYSTEM SHALL 행 배치를 유지하고 상태 배지만 바꾼다. (원본: Inv-1)
 - REQ-CONVPV-036 IF 도구 행이 부모 묶음에 합쳐지는 경우가 아니면 THE SYSTEM SHALL 한 번 표시한 도구 행을 없애지 않는다. (원본: Inv-2)
 - REQ-CONVPV-037 WHILE 스레드 스냅샷이 도구 항목을 뺀 lean 형태인 동안 THE SYSTEM SHALL store 의 라이브 도구 행을 보존한다. (원본: Inv-4)
-- REQ-CONVPV-038 IF 대화형 노드가 오류로 끝났으면 THE SYSTEM SHALL `result.status` 와 상관없이 그 대화를 대화 미리보기에서 볼 수 있게 한다. (원본: Inv-8)
+- REQ-CONVPV-038 IF 대화형 노드가 에러로 끝났으면 THE SYSTEM SHALL `result.status` 와 상관없이 그 대화를 대화 미리보기에서 볼 수 있게 한다. (원본: Inv-8)
 - REQ-CONVPV-039 WHEN `rag` 줄·📚 칩·참조 탭이 같은 `turnIndex` 를 표시하면 THE SYSTEM SHALL 같은 `sources[]` 를 보여 준다. (원본: Inv-9)
 - REQ-CONVPV-040 WHEN 대화 타임라인 관련 코드를 고치는 PR 이 올라오면 THE SYSTEM SHALL 회귀 차단 시나리오 CT-S1~CT-S21 의 단위 테스트 통과를 요구한다. (원본: CT §9.10)
 - REQ-CONVPV-041 WHEN 새 변환 경로를 도입하면 THE SYSTEM SHALL 변환 함수 계약 표를 갱신하고 등가성 정의를 만족하는지 검토한다. (원본: CT §9.11)
@@ -127,12 +127,12 @@ etag: "sha256-3dec881fd02ef7959076122b8e65fb69b7accc03a0cc4f8b084ea4463235ca94"
 | Inv-3 | `SummaryView` 와 `SelectedItemDetail` 의 "Tool Call"·"AI Response" 라벨 판정은 같은 `isAssistantContentBlank` 에서 나온다 |
 | Inv-4 | 스레드 스냅샷이 lean(`includeToolTurns: false`)이어도 라이브 도구 행은 store 에 보존한다. [이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환) 의 MERGE 가 맡는다 |
 | Inv-5 | 도구 호출 묶음 분류와 순서 매칭 결과는 단일 결정 함수 `groupToolCallItems` 에서 나온다. 대화 미리보기(`SummaryView`)와 실행 트리(`ResultTimeline`)가 같은 결과를 쓴다. 행 모양 차이(칩과 한 줄)는 허용하지만 묶음 구성·자식 수·매칭 결과는 같다 |
-| Inv-6 | 노드 실패나 실행 실패 때 store `conversationMessages` 를 비우지 않는다. 대화 스냅샷을 비우는 것은 `startExecution` 뿐이다([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책)). `system_error` 항목은 스레드 끝에 APPEND 하고 기존 user·assistant·tool 항목은 바꾸지 않는다(불변) |
+| Inv-6 | 노드 실패나 실행 실패 때 store `conversationMessages` 를 비우지 않는다. 대화 스냅샷은 다른 실행으로 바꾸거나 store 를 초기화할 때만 비운다([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책)). `system_error` 항목은 스레드 끝에 APPEND 하고 기존 user·assistant·tool 항목은 바꾸지 않는다(불변) |
 | Inv-7 | AI 에이전트 `render_form` 활성 폼을 제출한 직후 store 의 멀티턴 맥락(`waitingNodeId`, `waitingInteractionType: 'ai_form_render'`, `pendingFormToolCall` 을 뺀 `waitingConversationConfig`, `isWaitingAiResponse: true`)을 보존한다. `pendingFormToolCall` 만 null 로 비운다. `resumeFromAiRenderForm` 의 중첩 patch 가 맡는다. 기준은 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 표의 `resumeFromAiRenderForm` 행이다 |
-| Inv-8 | **렌더 층 도달성**: 오류로 끝난(`output.error` 가 있어 `system_error` 가 붙은) 대화형 노드의 대화는 **`result.status` 로 막지 않고** 대화 미리보기로 볼 수 있어야 한다. Inv-6 은 store 의 **보존**을 보장하고 이 불변량은 그 보존분과 `outputData` 로 영속된 같은 대화의 **도달성**을 보장한다. 둘은 별개다. 보존만으로는 "왜 대화가 사라졌지?" 증상을 막지 못한다. 데이터 소스는 [데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#데이터-소스), 탭 가시성·기본 탭 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정한다. 회귀 차단: CT-S15~CT-S17 |
+| Inv-8 | **렌더 층 도달성**: 에러로 끝난(`output.error` 가 있어 `system_error` 가 붙은) 대화형 노드의 대화는 **`result.status` 로 막지 않고** 대화 미리보기로 볼 수 있어야 한다. Inv-6 은 store 의 **보존**을 보장하고 이 불변량은 그 보존분과 `outputData` 로 영속된 같은 대화의 **도달성**을 보장한다. 둘은 별개다. 보존만으로는 "왜 대화가 사라졌지?" 증상을 막지 못한다. 데이터 소스는 [데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#데이터-소스), 탭 가시성·기본 탭 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정한다. 회귀 차단: CT-S15~CT-S17 |
 | Inv-9 | **RAG 표시 정합성**: 같은 `meta.turnDebug[].ragSources` 를 쓰는 표면(🔎 `rag` 줄, 📚 참조 칩, 참조 탭)은 **같은 `turnIndex` 에 같은 `sources[]`** 를 보여야 한다. 어긋나면 사용자가 "참조 탭에는 청크가 있는데 미리보기 줄에는 없다" 같은 모순을 본다. 같은 소스 함수를 다시 써서(`turnRefIndex` 파생) 보장하고 별도 매칭 로직을 만들지 않는다. 회귀 차단: CT-S18 |
 
-**취소된 대화 노드는 Inv-8 대상이 아니다.** `handleNodeCancelled` 는 `conversationMessages` 를 건드리지 않고 `execution.node.cancelled` 는 `node.failed` 와 다른 이벤트다. 취소는 오류가 아니므로 `system_error` 가 없는 것이 정상이다. 그 결과 취소된 대화 노드에는 귀속 신호가 없어 Inv-8 판정에 들지 않는다. "진행 중 대화를 중지하면 대화가 안 보인다" 는 증상은 별도 귀속 방식이 필요하고 아직 다루지 않았다.
+**취소된 대화 노드는 Inv-8 대상이 아니다.** `handleNodeCancelled` 는 `conversationMessages` 를 건드리지 않고 `execution.node.cancelled` 는 `node.failed` 와 다른 이벤트다. 취소는 에러가 아니므로 `system_error` 가 없는 것이 정상이다. 그 결과 취소된 대화 노드에는 귀속 신호가 없어 Inv-8 판정에 들지 않는다. "진행 중 대화를 중지하면 대화가 안 보인다" 는 증상은 별도 귀속 방식이 필요하고 아직 다루지 않았다.
 
 **여러 노드가 섞인 스레드는 의도한 동작이다.** 대화 미리보기는 노드별로 거르지 않고 스레드 전체를 그린다. 스레드가 실행 범위로 노드 사이에 이어지고 1차 소스가 스레드 스냅샷 전체이며 single-turn AI 에이전트도 스레드에 항목을 쌓기 때문이다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). Presentation 노드의 `presentation_user` 항목이 AI 노드 미리보기에 함께 보이는 것도 같은 설계다. 노드 필터가 없는 것은 누락이 아니라 의도다.
 
@@ -148,7 +148,7 @@ etag: "sha256-3dec881fd02ef7959076122b8e65fb69b7accc03a0cc4f8b084ea4463235ca94"
 - **기각: emit 메시지 원문을 그대로 표시.** 출처 접두(`[from <nodeLabel>]`)와 사용자 입력 마커가 그대로 보여 사용자 오인의 근본 원인이 된다.
 - **마커는 지우되 없애지 않는다.** 사용자 입력 마커는 다언어 프롬프트 주입 방어용으로 백엔드가 일부러 넣는다. 마커를 없애면 주입 표면이 넓어진다. 사용자 오인 문제는 마커를 없애는 대신 UI 에 보이기 직전에 지워서 푼다. 백엔드는 LLM 쪽 보안을 유지하고 UI 는 사용자에게 보이기 전에 지운다.
 - **출처 칩을 "권장" 에서 "필수" 로 올린 이유.** 사용자 오인을 없애려면 칩 한 신호로는 부족하다. 색약·다크 모드·작은 화면·스크롤 상태 모두에서 안정적으로 구분하려면 아이콘, 컨테이너 형식, 칩 세 신호를 동시에 적용해야 한다.
-- **emit 메시지를 대화 미리보기에서 떼어 낸 이유(D4).** 대화 미리보기의 대화 턴 1차 소스를 스레드 스냅샷으로 두고 emit 메시지는 LLM 디버그 패널 전용으로 뗐다. emit 메시지는 LLM 으로 간 페이로드와 1:1 로 맞추려고 출처 접두를 담아 그대로 표시하면 오인을 부르고 매 렌더마다 정리해야 한다. D4 의 대립 축은 "무엇이 대화 턴을 표현하는가"(스레드냐 emit 메시지냐)이지 "미리보기가 스레드 밖 데이터를 전혀 읽지 못한다" 가 아니다(2026-07-17 명확화, 번복 아님).
+- **emit 메시지를 대화 미리보기에서 떼어 낸 이유.** 대화 미리보기의 대화 턴 1차 소스를 스레드 스냅샷으로 두고 emit 메시지는 LLM 디버그 패널 전용으로 뗐다. emit 메시지는 LLM 으로 간 페이로드와 1:1 로 맞추려고 출처 접두를 담아 그대로 표시하면 오인을 부르고 매 렌더마다 정리해야 한다. 이 결정의 대립 축은 "무엇이 대화 턴을 표현하는가"(스레드냐 emit 메시지냐)이지 "미리보기가 스레드 밖 데이터를 전혀 읽지 못한다" 가 아니다(2026-07-17 명확화, 번복 아님). 소켓이 끊겨 스냅샷을 받지 못한 턴은 예외로 저장된 노드 출력의 메시지로 채운다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)). 이때도 출처 접두와 마커는 떼고 보여 준다([주입된 메시지의 표시](CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)).
 
 ### UI 계약을 이 문서 한 곳에 모은다
 
@@ -162,13 +162,15 @@ etag: "sha256-3dec881fd02ef7959076122b8e65fb69b7accc03a0cc4f8b084ea4463235ca94"
 
 ### 새 실행만 대화를 지운다 (Inv-6)
 
-실행이 실패할 때 대화 전체를 지우면 사용자가 "왜 대화가 사라졌지?" 하고 혼란스러워한다(예: 할당량 에러로 멀티턴 대화 전체가 사라짐). 대화 스레드는 사용자가 직접 한 발화, LLM 응답, 도구 호출을 합친 것이라 노드 실패와 상관없이 가치가 있다. `startExecution` 만 지우면 세 가지를 한 정책으로 얻는다. (a) 사용자 발화가 보존되고 (b) `system_error` 가 스레드의 자연 위치에서 끊긴 곳을 보여 주고 (c) 재시도하면 자연스럽게 이어진다.
+이 제목과 REQ-CONVPV-031 의 "새 실행" 에는 지난 실행을 열거나 store 를 초기화해 화면의 실행이 바뀌는 경우도 든다. 2026-12-24 NERV Task `CLE-T-ZEB8Y6` 에서 Inv-6 에 빠져 있던 두 경우를 적었고 동작은 바뀌지 않았다.
+
+실행이 실패할 때 대화 전체를 지우면 사용자가 "왜 대화가 사라졌지?" 하고 혼란스러워한다(예: 할당량 에러로 멀티턴 대화 전체가 사라짐). 대화 스레드는 사용자가 직접 한 발화, LLM 응답, 도구 호출을 합친 것이라 노드 실패와 상관없이 가치가 있다. 다른 실행으로 바꿀 때만 지우면 세 가지를 한 정책으로 얻는다. (a) 사용자 발화가 보존되고 (b) `system_error` 가 스레드의 자연 위치에서 끊긴 곳을 보여 주고 (c) 재시도하면 자연스럽게 이어진다.
 
 `system_error` 는 system 알림과 모양이 다르다. system 알림은 얇은 회색 텍스트, `system_error` 는 얇은 빨간 줄과 오른쪽 액션 영역이다. 한 신호(예: 색)만으로 구분하지 않는 세 신호 원칙을 `system_error` 에도 똑같이 강제한다. 출처 값 `system_error` 를 새로 둔 결정 자체는 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 가 다룬다.
 
 ### 보존과 도달성을 나눈다 (Inv-8)
 
-store 보존(Inv-6)과 별도로 렌더 층 도달성을 Inv-8 로 두고 [데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#데이터-소스) 에 오류 종료 경로를 적었다. 탭 가시성과 기본 탭 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정하고 이 문서는 그 예외를 넓힌 근거만 준다. 기준이 두 곳에 생기지 않게 하려는 것이다.
+store 보존(Inv-6)과 별도로 렌더 층 도달성을 Inv-8 로 두고 [데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#데이터-소스) 에 에러 종료 경로를 적었다. 탭 가시성과 기본 탭 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정하고 이 문서는 그 예외를 넓힌 근거만 준다. 기준이 두 곳에 생기지 않게 하려는 것이다.
 
 - **배경**: Inv-6 은 `failExecution` 이 `conversationMessages` 를 지우지 않음을 보장했고 구현도 지켰다. 그런데도 사용자에게는 대화가 통째로 사라져 보였다. 보존과 도달성은 별개 불변량인데 Inv-6 이 store 층만 정했기 때문이다. 결함은 두 겹이었다. (a) 프런트 `node.failed` 핸들러가 엔진이 함께 실은 `output`(대화 전체)을 버리고 `outputData: null` 로 고정했다(`node.completed` 는 `payload.output` 을 썼다). (b) 대화 미리보기 표시 조건이 `status === 'completed'` 를 요구했다. 대화는 store 와 DB 에 있는데 UI 로 가는 길만 없었다.
 - **`status` 를 게이트로 쓰지 않는 이유**: 엔진은 실패해도 `nodeExec.outputData` 를 저장하고 `node.failed` 이벤트에 함께 싣는다. 즉 `status` 는 대화 데이터가 있는지와 상관없는 축이다. 데이터 유무(`isConversationOutput(outputData)` 또는 store 의 `system_error` 보유)로 판정해야 매체가 있는 한 늘 닿을 수 있다. `status` 로 막으면 데이터가 있는데도 막는 거짓 음성이 생긴다.
