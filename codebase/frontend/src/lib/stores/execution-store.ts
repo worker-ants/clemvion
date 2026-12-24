@@ -220,7 +220,8 @@ export interface ConversationItem {
   optimisticPending?: boolean;
   /**
    * SOP 확인 카드에 답해 넣은 사용자 메시지. 글이 화면 언어의 버튼 이름이라 서버에 저장된 글과 다를 수 있다.
-   * 저장된 대화를 붙일 때 글 대신 순서로 짝을 찾는다(`appendStoredMessages`). 짝을 찾으면 지운다.
+   * 저장된 대화를 붙일 때 글 대신 순서로 짝을 찾는다(`appendStoredMessages`). 짝을 찾으면 지운다. 응답이
+   * 실패했을 때 아직 처리되지 않은 항목인지도 이 표시로 가른다(`settleFailedPromptReply`).
    */
   viaCard?: boolean;
   /** Timestamp when the message was sent/received */
@@ -670,6 +671,27 @@ function replaceConversationMessages(
     conversationMessages: items,
     selectedConversationItemIndex: nextIndex,
   };
+}
+
+/**
+ * 보낸 카드 응답 · 폼 제출로 넣은 항목의 자리. 없으면 `-1` 이다.
+ *
+ * 저장된 대화를 붙이면서 턴 번호를 다시 매기면(`appendStoredMessages`) 카드 응답 항목이 새 객체가 된다. 그래서
+ * 같은 객체가 없으면 보낸 시각이 같은 카드 응답(`viaCard`)을 찾는다. 저장된 메시지와 짝지은 항목은 `viaCard` 가
+ * 지워져 있다. 서버가 이미 처리한 메시지라 찾지 않는다.
+ */
+function sentReplyIndex(
+  items: readonly ConversationItem[],
+  { optimisticItem }: SentPromptReply,
+): number {
+  const sameObject = items.indexOf(optimisticItem);
+  if (sameObject !== -1) return sameObject;
+  return items.findIndex(
+    (item) =>
+      item.type === "user" &&
+      item.viaCard === true &&
+      item.timestamp === optimisticItem.timestamp,
+  );
 }
 
 /** `pauseForConversation` 이 띄우는 대기의 표시. 호출자는 그 노드의 결과 행을 먼저 store 에 넣는다. */
@@ -1123,7 +1145,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
         return {};
       }
       if (!restorable) return { isWaitingAiResponse: false };
-      const removedAt = state.conversationMessages.indexOf(reply.optimisticItem);
+      const removedAt = sentReplyIndex(state.conversationMessages, reply);
       const coverage = state.conversationCoverage;
       return {
         ...replaceConversationMessages(

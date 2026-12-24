@@ -9,7 +9,11 @@ import {
   mapNodeStatus,
   shouldUpdateStatus,
 } from "../apply-execution-snapshot";
-import { useExecutionStore } from "../../stores/execution-store";
+import {
+  captureSentPromptReply,
+  useExecutionStore,
+  type SentPromptReply,
+} from "../../stores/execution-store";
 import type { ExecutionData } from "../../api/executions";
 
 vi.mock("../../node-definitions", () => ({
@@ -1953,6 +1957,88 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     applyExecutionSnapshot(snapshot);
 
     expect(useExecutionStore.getState().conversationMessages).toBe(before);
+  });
+
+  // 카드 응답을 보내면 화면 언어의 버튼 이름을 사용자 메시지로 넣는다. 실패를 알기 전에 재개 스냅샷이 오면
+  // 새 메시지를 붙이면서 그 항목의 객체가 바뀔 수 있다.
+  describe("보낸 카드 응답의 실패가 재개 스냅샷보다 늦게 올 때", () => {
+    const CARDS = [{ caseId: "case-1", actionId: "act-1", version: 1, values: [] }];
+    const cardItem = {
+      type: "user" as const,
+      content: "Confirm",
+      turnIndex: 2,
+      timestamp: "2026-04-01T00:00:05Z",
+      optimisticPending: true,
+      viaCard: true,
+    };
+    let reply: SentPromptReply;
+
+    beforeEach(() => {
+      useExecutionStore.setState({
+        waitingInteractionType: "sop_confirmation",
+        waitingConversationConfig: { pendingConfirmations: CARDS },
+        conversationMessages: settledTurn1,
+      });
+      const sent = captureSentPromptReply(useExecutionStore.getState(), cardItem, {});
+      if (!sent) throw new Error("떠 있는 카드가 없다");
+      reply = sent;
+      const store = useExecutionStore.getState();
+      store.addConversationMessage(cardItem);
+      store.resumeFromSopConfirmation();
+    });
+
+    const contents = () =>
+      useExecutionStore.getState().conversationMessages.map((m) => m.content);
+    const cards = () =>
+      (
+        useExecutionStore.getState().waitingConversationConfig as Record<
+          string,
+          unknown
+        >
+      ).pendingConfirmations;
+
+    it("아직 처리되지 않은 카드 응답은 턴 번호를 다시 매긴 뒤에도 뺀다", () => {
+      const { epoch } = useExecutionStore.getState().promptRender;
+      // 다른 탭에서 보낸 메시지를 서버가 먼저 처리한다.
+      useExecutionStore.getState().appendOptimisticUserMessage({
+        content: "다른 탭",
+        receivedAt: "2026-04-01T00:00:06Z",
+      });
+      applyExecutionSnapshot(
+        waitingSnapshot(
+          [...persistedMessages(1), { role: "user", content: "다른 탭" }],
+          "resumed",
+        ),
+      );
+      expect(contents()).toEqual(["안녕", "안녕하세요", "다른 탭", "Confirm"]);
+      expect(useExecutionStore.getState().conversationMessages[3].turnIndex).toBe(3);
+      expect(useExecutionStore.getState().promptRender.epoch).toBe(epoch);
+
+      useExecutionStore.getState().settleFailedPromptReply(reply, true);
+
+      expect(contents()).toEqual(["안녕", "안녕하세요", "다른 탭"]);
+      expect(useExecutionStore.getState().conversationCoverage?.itemCount).toBe(3);
+      expect(cards()).toBe(CARDS);
+    });
+
+    it("저장된 메시지와 짝지은 카드 응답은 서버가 처리한 것이라 빼지 않는다", () => {
+      applyExecutionSnapshot(
+        waitingSnapshot(
+          [...persistedMessages(1), { role: "user", content: "확인" }],
+          "resumed",
+        ),
+      );
+      const before = useExecutionStore.getState();
+      expect(contents()).toEqual(["안녕", "안녕하세요", "확인"]);
+      expect(before.conversationCoverage?.itemCount).toBe(3);
+
+      before.settleFailedPromptReply(reply, true);
+
+      const after = useExecutionStore.getState();
+      expect(after.conversationMessages).toEqual(before.conversationMessages);
+      expect(after.conversationCoverage).toEqual(before.conversationCoverage);
+      expect(cards()).toBe(CARDS);
+    });
   });
 
   describe("어느 노드 실행 행의 응답인지", () => {
