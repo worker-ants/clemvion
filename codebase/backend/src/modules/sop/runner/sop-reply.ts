@@ -413,7 +413,7 @@ function unconfirmedMaterial(
     }));
 }
 
-/** LLM 이 쓴 값이라는 표시. 응답 작성 지시문은 이 값을 고객의 말로 쓰지 않는다. */
+/** LLM 이 쓴 값이라는 표시. 응답 작성 지시문은 이 값을 고객의 말로 쓰지 않는다. 고객의 말을 분류한 값에는 붙이지 않는다. */
 function aiGeneratedMark(source: SopValueSource): { aiGenerated?: true } {
   return source === 'llm-composed' ? { aiGenerated: true } : {};
 }

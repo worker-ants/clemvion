@@ -691,8 +691,9 @@ describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
     expect(JSON.stringify(second.reply)).not.toContain(CODE_MARK);
   });
 
-  // 기본값에는 내부용 표시가 붙지 않는다. 거절된 기본값을 응답 재료에서 빼는 규칙이 이 값도 막는다(Task `CLE-T-QJCD00`).
-  it('내부용 필드를 고르는 필요 값의 기본값이 거절되면 응답 재료에 싣지 않는다', async () => {
+  // 기본값에는 내부용 표시가 붙지 않는다. 거절된 기본값을 「확인하지 못한 값」에서 빼는 규칙이 거절된 뒤의 이 값도
+  // 막는다(Task `CLE-T-QJCD00`). 거절되기 전에는 확인 카드와 `values` 재료에 그대로 실린다(Task `CLE-T-P0SDY6`).
+  it('내부용 필드를 고르는 필요 값의 기본값은 거절된 뒤의 응답 재료에 싣지 않는다', async () => {
     const env = setup([], (input) => {
       const cancel = (
         input.procedures as {
@@ -701,13 +702,14 @@ describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
         }[]
       ).find((procedure) => procedure.id === 'cancel')!;
       const code = cancel.needs['품목코드'];
+      const [lookupStep] = code['acquire'] as unknown[];
       editProcedure(input, 'cancel', {
         needs: {
           ...cancel.needs,
           품목코드: {
             ...code,
             default: 'ITEM-ALL',
-            acquire: [(code['acquire'] as unknown[])[0], 'default'],
+            acquire: [lookupStep, 'default'],
           },
         },
       });
@@ -730,10 +732,10 @@ describe('목록 고르기 — 고른 내부용 값으로 실행한다', () => {
 
     const [call] = env.ports.tools.callsTo('orders.cancel');
     expect(call.args['itemCode']?.value).toBe('ITEM-ALL');
+    // 첫 턴의 확인 안내와 거절 뒤의 응답이다.
     const replies = env.ports.llm.callsOf('compose', 'reply');
-    expect(JSON.stringify(replies[replies.length - 1].request)).not.toContain(
-      CODE_MARK,
-    );
+    expect(replies).toHaveLength(2);
+    expect(JSON.stringify(replies[1].request)).not.toContain(CODE_MARK);
   });
 });
 

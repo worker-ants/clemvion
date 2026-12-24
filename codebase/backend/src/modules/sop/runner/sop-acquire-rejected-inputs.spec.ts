@@ -46,6 +46,11 @@ const kindNeed = (acquire: unknown[], extra: Need = {}): Need => ({
   default: '가',
   ...extra,
 });
+const textNeed = (acquire: string[]): Need => ({
+  type: { kind: 'string' },
+  acquire,
+  compose: { from: ['conversation'], maxLength: 50 },
+});
 const statusNeed = (param: string, extra: Need = {}): Need => ({
   type: { kind: 'string' },
   acquire: [{ api: 'orders.get', params: { orderNo: param }, path: 'status' }],
@@ -262,12 +267,6 @@ it('다음 턴에는 거절됐던 기본값을 다시 채운다', async () => {
 });
 
 describe('조회 입력으로 쓴 작성 글', () => {
-  const textNeed = (acquire: string[]): Need => ({
-    type: { kind: 'string' },
-    acquire,
-    compose: { from: ['conversation'], maxLength: 50 },
-  });
-
   /** `검색어` 를 `acquire` 로 얻어 조회하고 조회는 늘 거절한다. 작성 글은 쓸 때마다 다르다. */
   const searchPorts = (acquire: string[]): FakePorts => {
     const ports = lookupPorts({
@@ -329,6 +328,54 @@ function readActionPorts(need: Need): FakePorts {
   return ports;
 }
 
+/** 확인을 받고 action 을 부르는 `address` 절차의 주소를 `need` 로 얻는다. action 은 늘 거절한다. */
+function addressPorts(need: Need): FakePorts {
+  const ports = fakePorts(
+    runnerBook((input) =>
+      editProcedure(input, 'address', {
+        needs: {
+          주문번호: {
+            type: { kind: 'string' },
+            grounding: 'strict',
+            acquire: ['extract', 'ask'],
+          },
+          주소: { type: { kind: 'string' }, ...need },
+        },
+      }),
+    ),
+  );
+  ports.llm.classifyBy.concept = (request) => ({
+    primary: request.candidates.some(({ id }) => id === 'inq.address')
+      ? 'inq.address'
+      : null,
+    others: [],
+  });
+  ports.tools.handlers['orders.address'] = capped(() =>
+    toolFail('invalid_input', 'REJECTED'),
+  );
+  return ports;
+}
+
+/** 앞 턴이 낸 첫 요청 건의 확인 카드를 승인한다. */
+function confirmCard(
+  ports: FakePorts,
+  { state }: SopTurnResult,
+): Promise<SopTurnResult> {
+  const [item] = state.cases;
+  const card = item.pendingAction!;
+  return send(
+    ports,
+    {
+      kind: 'confirmation',
+      caseId: item.id,
+      actionId: card.id,
+      version: card.version,
+      decision: 'confirm',
+    },
+    state,
+  );
+}
+
 describe('action 이 거절해 버린 값', () => {
   it('자동으로 부르는 action 의 기본값 입력은 다시 채우지 않는다', async () => {
     const ports = readActionPorts({ acquire: ['default'], default: 'A000' });
@@ -372,45 +419,12 @@ describe('action 이 거절해 버린 값', () => {
   ])(
     '확인을 받고 부른 action 이 거절한 $title 로 카드를 또 내지 않는다',
     async ({ need }) => {
-      const ports = fakePorts(
-        runnerBook((input) =>
-          editProcedure(input, 'address', {
-            needs: {
-              주문번호: {
-                type: { kind: 'string' },
-                grounding: 'strict',
-                acquire: ['extract', 'ask'],
-              },
-              주소: { type: { kind: 'string' }, ...need },
-            },
-          }),
-        ),
-      );
-      ports.llm.classifyBy.concept = (request) => ({
-        primary: request.candidates.some(({ id }) => id === 'inq.address')
-          ? 'inq.address'
-          : null,
-        others: [],
-      });
+      const ports = addressPorts(need);
       ports.llm.extractPatterns = { 주문번호: /A\d{3}/ };
-      ports.tools.handlers['orders.address'] = capped(() =>
-        toolFail('invalid_input', 'REJECTED'),
-      );
 
       const first = await send(ports, 'A100 주소 변경');
       expect(first.outcome).toBe('awaiting_confirm');
-      const card = first.state.cases[0].pendingAction!;
-      const second = await send(
-        ports,
-        {
-          kind: 'confirmation',
-          caseId: first.state.cases[0].id,
-          actionId: card.id,
-          version: card.version,
-          decision: 'confirm',
-        },
-        first.state,
-      );
+      const second = await confirmCard(ports, first);
 
       // 고객이 준 주문번호도 함께 버렸다. 되물을 값이 있으므로 넘기지 않고 묻는다.
       expect(second.outcome).toBe('asking');
@@ -432,11 +446,6 @@ describe('응답 재료의 「확인하지 못한 값」', () => {
       }
     ).cases[0];
   };
-  const textNeed = (acquire: string[]): Need => ({
-    type: { kind: 'string' },
-    acquire,
-    compose: { from: ['conversation'], maxLength: 50 },
-  });
   /** `주문번호` 와 `kind`(다른 필요 값 하나)를 함께 넣어 조회하고 조회는 늘 거절한다. */
   const bothInputs = (name: string, need: Need): FakePorts => {
     const ports = lookupPorts({
@@ -552,6 +561,26 @@ describe('응답 재료의 「확인하지 못한 값」', () => {
     expect(lookups(ports)).toEqual(['A100', '쓴 글']);
     expect(replyCase(ports)['unconfirmed']).toEqual([
       { name: '검색어', value: 'A100', aiGenerated: true },
+    ]);
+  });
+
+  it('앞 턴에 낮춘 추출 값이 다음 턴에 거절돼도 AI 가 만든 값으로 표시해 싣는다', async () => {
+    const ports = addressPorts({ acquire: ['extract'] });
+    ports.llm.extractBy = () => ({
+      values: {
+        주문번호: { value: 'A100', evidence: [0, 4] },
+        주소: { value: '서울', evidence: null },
+      },
+    });
+
+    const first = await send(ports, 'A100 주소 변경');
+    expect(first.state.cases[0].values['주소'].source).toBe('llm-composed');
+    await confirmCard(ports, first);
+
+    expect(ports.tools.callsTo('orders.address')).toHaveLength(1);
+    expect(replyCase(ports)['unconfirmed']).toEqual([
+      { name: '주문번호', value: 'A100' },
+      { name: '주소', value: '서울', aiGenerated: true },
     ]);
   });
 });
