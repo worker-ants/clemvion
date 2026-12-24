@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compileProcedureBook, importProcedureBookYaml } from '../book';
-import type { CompiledProcedureBook } from '../book';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
-import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
+import { editProcedure, runnerBook } from '../runner/__tests__/sop-runner-book';
+import { compileProcedureBook } from './procedure-book-compile';
+import type { CompiledProcedureBook } from './procedure-book-compile';
 import {
   isInternalField,
   needNamesReadingInternalField,
-} from './sop-internal-values';
+} from './procedure-book-internal-fields';
+import { importProcedureBookYaml } from './procedure-book-yaml';
 
 /**
  * 내부용 필드를 읽는 값의 이름 모으기.

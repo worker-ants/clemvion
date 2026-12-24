@@ -613,6 +613,81 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
 });
 
 /**
+ * 정의 검사 `ask-internal-identifier` 의 전제. 목록에서 고르는 값은 획득 순서에 `extract` 가 있을 때만 경고한다.
+ * 근거: NERV `CLE-SOP-BOOK-CHECK-DEFINITION` 「목록에서 고르는 값」, Task `CLE-T-0AHGNH`.
+ */
+describe('목록 고르기 — 고객이 글로 적은 식별자', () => {
+  /** 첫 턴에 품목을 묻고 다음 턴에 고객이 품목코드를 글로 적는다. */
+  async function answerWithCode(
+    rows: Row[],
+    acquire: (lookupStep: unknown) => unknown[],
+  ): Promise<SopTurnResult> {
+    const env = setup(rows, (input) => {
+      const cancel = (
+        input.procedures as {
+          id: string;
+          needs: Record<string, Record<string, unknown>>;
+        }[]
+      ).find((procedure) => procedure.id === 'cancel')!;
+      const code = cancel.needs['품목코드'];
+      const [lookupStep] = code['acquire'] as unknown[];
+      editProcedure(input, 'cancel', {
+        needs: {
+          ...cancel.needs,
+          품목코드: { ...code, acquire: acquire(lookupStep) },
+        },
+      });
+    });
+    env.ports.llm.extractPatterns = {
+      주문번호: /A\d{3}/,
+      품목코드: /ITEM-\d/,
+    };
+    const first = await turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 취소해 주세요'),
+    );
+    expect(first.outcome).toBe('asking');
+    return turn(env, checkpoint(first.state), message('ITEM-2 요'));
+  }
+
+  const LISTS: [string, Row[]][] = [
+    ['목록을 보여 줬을 때', [SHIRT, SOCKS]],
+    ['목록이 비었을 때', []],
+  ];
+
+  it.each(LISTS)(
+    '획득 순서에 extract 가 없으면 값으로 받지 않고 다시 묻는다: %s',
+    async (_label, rows) => {
+      const result = await answerWithCode(rows, (lookupStep) => [
+        lookupStep,
+        'ask',
+      ]);
+
+      expect(result.outcome).toBe('asking');
+      expect(result.state.cases[0].values).not.toHaveProperty('품목코드');
+    },
+  );
+
+  it.each(LISTS)(
+    '획득 순서에 extract 가 있으면 고객이 말한 값으로 받는다: %s',
+    async (_label, rows) => {
+      const result = await answerWithCode(rows, (lookupStep) => [
+        lookupStep,
+        'extract',
+        'ask',
+      ]);
+
+      expect(result.outcome).toBe('awaiting_confirm');
+      expect(result.state.cases[0].values['품목코드']).toMatchObject({
+        value: 'ITEM-2',
+        source: 'user',
+      });
+    },
+  );
+});
+
+/**
  * 고른 내부용 값은 잠금 키 · 대상 키를 만들 때 그대로 쓰고, 실행기가 `not_found` 를 주어도 버리지 않는다.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, Task `CLE-T-3JF029`.
  */
@@ -801,6 +876,10 @@ describe('내부용 필드를 읽는 필요 값의 기본값', () => {
       source: 'default',
       internal: true,
     });
+
+    // 이어서 확정하면 기본값 그대로 실행한다.
+    await respond(env, modified, { decision: 'confirm' });
+    expect(sentCodes(env)).toEqual([DEFAULT_CODE]);
   });
 
   it('action 이 거절하면 버려서 같은 턴에 다시 채우지 않고 응답 재료에도 싣지 않는다', async () => {
@@ -832,7 +911,7 @@ describe('내부용 필드를 읽는 필요 값의 기본값', () => {
       { value: DEFAULT_CODE, source: 'default', internal: true },
     ],
   ])(
-    '고객의 말에서 얻은 값에는 표시를 붙이지 않는다: %s',
+    '고객의 말에서 얻은 값에는 표시를 붙이지 않고 기본값에는 붙인다: %s',
     async (text, expected) => {
       const env = withDefault((lookupStep) => [
         'extract',

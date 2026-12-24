@@ -93,6 +93,13 @@ async function composeRequests(): Promise<
 const PURPOSES: SopComposePurpose[] = ['reply', 'card_summary', 'need_text'];
 
 describe('작성 지시문과 재료의 표시', () => {
+  // 기대하는 표시를 적어 두지 않으면 지시문에서 표시를 하나도 못 찾았을 때도 통과한다.
+  const MARKS: Record<SopComposePurpose, string[]> = {
+    reply: ['"aiGenerated":true', '"awaitingConfirm":true'],
+    card_summary: ['"aiGenerated":true'],
+    need_text: [],
+  };
+
   it.each(PURPOSES)(
     '%s 지시문이 적은 표시는 그 이름과 값 그대로 재료에 있다',
     async (purpose) => {
@@ -102,6 +109,7 @@ describe('작성 지시문과 재료의 표시', () => {
         ...sopComposePrompt(request).system.matchAll(/"(\w+)": (true|false)/g),
       ].map(([, name, value]) => `"${name}":${value}`);
 
+      expect([...new Set(marks)].sort()).toEqual(MARKS[purpose]);
       expect(marks.filter((mark) => !materials.includes(mark))).toEqual([]);
     },
   );

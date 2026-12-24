@@ -9,6 +9,7 @@ import {
 import type {
   ProcedureBookDefinition,
   ProcedureBookDefinitionInput,
+  ProcedureBookNeed,
   ProcedureBookProcedure,
 } from './procedure-book-definition.schema';
 import { normalizeProcedureBookDefinition } from './procedure-book-definition';
@@ -1520,44 +1521,128 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     ]);
   });
 
-  it('ask-internal-identifier: 앞 절차 출력 · 목록 행의 internal 필드도 본다', () => {
+  type Step = ProcedureBookNeed['acquire'][number];
+
+  /** 후속 절차에 필요한 값 하나를 두고 `ask-internal-identifier` 가 걸린 자리만 돌려준다. */
+  function askInternalPaths(
+    name: string,
+    acquire: ProcedureBookNeed['acquire'],
+    edit?: (definition: ProcedureBookDefinition) => void,
+  ): (string | undefined)[] {
     const result = checkWith((d) => {
-      d.tools[1].output.result.internal = true;
-      d.tools[0].rows = { 회원번호: { kind: 'string', internal: true } };
+      d.tools[0].rows = {
+        code: { kind: 'string', internal: true },
+        name: { kind: 'string' },
+      };
       d.procedures[1].needs = {
-        취소결과: {
+        [name]: {
           type: { kind: 'string' },
           required: false,
           grounding: 'loose',
-          acquire: ['previous-output', 'ask'],
-        },
-        회원번호: {
-          type: { kind: 'string' },
-          required: false,
-          grounding: 'loose',
-          acquire: [
-            { api: 'orders.get', select: true, pick: '회원번호' },
-            'ask',
-          ],
+          acquire,
         },
       };
+      edit?.(d);
     });
-    expect(brief(result)).toEqual([
-      only(
-        'warning',
-        'ask-internal-identifier',
-        'procedure',
-        'followup',
-        'needs.취소결과.acquire',
-      ),
-      only(
-        'warning',
-        'ask-internal-identifier',
-        'procedure',
-        'followup',
-        'needs.회원번호.acquire',
-      ),
-    ]);
+    return brief(result)
+      .filter((issue) => issue.code === 'ask-internal-identifier')
+      .map((issue) => `${issue.target}:${issue.path}`);
+  }
+
+  it('ask-internal-identifier: 앞 절차 출력의 internal 필드도 본다', () => {
+    expect(
+      askInternalPaths('취소결과', ['previous-output', 'ask'], (d) => {
+        d.tools[1].output.result.internal = true;
+      }),
+    ).toEqual(['followup:needs.취소결과.acquire']);
+  });
+
+  it.each([
+    ['path 와 pick 을 함께 적었다', { path: 'rows', pick: 'code' }],
+    ['pick 만 적었다', { pick: 'code' }],
+  ])(
+    'ask-internal-identifier: 목록에서 고르는 단계로 채우는 값에는 내지 않는다 (%s)',
+    (_label, step) => {
+      const pick = { api: 'orders.get', select: true, ...step };
+      expect(askInternalPaths('품목코드', [pick, 'ask'])).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['extract 가 앞에 있다', (pick: Step) => ['extract', pick, 'ask']],
+    ['extract 가 뒤에 있다', (pick: Step) => [pick, 'extract', 'ask']],
+  ] as [string, (pick: Step) => Step[]][])(
+    'ask-internal-identifier: 목록에서 고르는 값이라도 고객의 말에서 뽑으면 낸다 (%s)',
+    (_label, acquire) => {
+      const pick: Step = {
+        api: 'orders.get',
+        path: 'rows',
+        select: true,
+        pick: 'code',
+      };
+      expect(askInternalPaths('품목코드', acquire(pick))).toEqual([
+        'followup:needs.품목코드.acquire',
+      ]);
+    },
+  );
+
+  it.each([
+    ['목록 단계가 앞에 있다', (pick: Step, read: Step) => [pick, read, 'ask']],
+    ['목록 단계가 뒤에 있다', (pick: Step, read: Step) => [read, pick, 'ask']],
+  ] as [string, (pick: Step, read: Step) => Step[]][])(
+    'ask-internal-identifier: 목록에서 고르는 값이라도 고르지 않는 단계가 내부용 필드를 읽으면 낸다 (%s)',
+    (_label, acquire) => {
+      const pick: Step = {
+        api: 'orders.get',
+        path: 'rows',
+        select: true,
+        pick: 'code',
+      };
+      const paths = (field: string) =>
+        askInternalPaths(
+          '품목코드',
+          acquire(pick, { api: 'orders.get', path: field }),
+          (d) => {
+            d.tools[0].output.name = { kind: 'string' };
+            d.tools[0].output.memo = { kind: 'string', internal: true };
+          },
+        );
+      expect(paths('memo')).toEqual(['followup:needs.품목코드.acquire']);
+      expect(paths('name')).toEqual([]);
+    },
+  );
+
+  it('ask-internal-identifier: 다른 절차가 목록에서 고르는 값을 목록 없이 물으면 그 절차에만 낸다', () => {
+    const pick = {
+      api: 'orders.get',
+      path: 'rows',
+      select: true,
+      pick: 'code',
+    };
+    expect(
+      askInternalPaths('품목코드', [pick, 'ask'], (d) => {
+        procedure(d, 'cancel').needs.품목코드 = {
+          type: { kind: 'string' },
+          required: false,
+          grounding: 'loose',
+          acquire: ['ask'],
+        };
+      }),
+    ).toEqual(['cancel:needs.품목코드.acquire']);
+  });
+
+  it('ask-internal-identifier: 고르지 않는 단계는 출력 필드만 보고 같은 이름의 행 필드는 보지 않는다', () => {
+    const read = (path: string) =>
+      askInternalPaths(
+        '주문코드',
+        [{ api: 'orders.get', path }, 'ask'],
+        (d) => {
+          d.tools[0].output.code = { kind: 'string' };
+          d.tools[0].output.memo = { kind: 'string', internal: true };
+        },
+      );
+    expect(read('code')).toEqual([]);
+    expect(read('memo')).toEqual(['followup:needs.주문코드.acquire']);
   });
 
   it('unfillable-need: 필수 값인데 얻을 단계도 앞 절차 출력도 없다', () => {

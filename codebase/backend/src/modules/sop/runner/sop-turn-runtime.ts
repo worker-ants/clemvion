@@ -3,15 +3,15 @@
  * 근거: NERV `CLE-SOP-TURN-RESIL` 「한도」 「세는 법」 「실행 키」, `CLE-SOP-TURN-CASE` 「이동과 재진입」,
  * `CLE-SOP-TURN-HITL` 「실행 (6단계)」, `CLE-SOP-EVAL-TRACE` 「도구 호출」 「LLM 호출」.
  */
-import type {
-  CompiledProcedure,
-  CompiledProcedureBook,
-  ProcedureBookTool,
+import {
+  type CompiledProcedure,
+  type CompiledProcedureBook,
+  needNamesReadingInternalField,
+  type ProcedureBookTool,
 } from '../book';
 import type { SopTraceLlmData } from '../trace/sop-trace-event.types';
 import type { SopRouteResult } from './sop-select';
 import type { SopConditionInput } from './sop-condition';
-import { needNamesReadingInternalField } from './sop-internal-values';
 import type {
   SopBookVersion,
   SopClassifyRequest,

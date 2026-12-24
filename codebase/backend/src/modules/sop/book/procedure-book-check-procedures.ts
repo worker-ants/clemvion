@@ -12,6 +12,10 @@ import type {
   ProcedureBookTool,
 } from './procedure-book-definition.schema';
 import { formatDefinitionPath } from './procedure-book-errors';
+import {
+  needNamesReadingInternalField,
+  stepReadsInternalField,
+} from './procedure-book-internal-fields';
 
 /**
  * 절차의 정의 검사. 근거: NERV `CLE-SOP-BOOK-CHECK` 「정의 검사」. 원형은 agent-demo
@@ -25,69 +29,6 @@ import { formatDefinitionPath } from './procedure-book-errors';
  */
 
 const AUTOMATION_RANK = { auto: 0, confirm: 1, approve: 2 } as const;
-
-/** 응답 경로의 첫 필드 이름. `items[0].id` 면 `items` 다. 빈 경로(출력 전체)면 없다. */
-function firstField(path: string | undefined): string | undefined {
-  if (path === undefined) return undefined;
-  return /^[^.[\]]+/.exec(path)?.[0];
-}
-
-/** 출력 경로가 계약의 시스템 식별자(`internal: true`) 필드를 가리키는가. 객체 출력과 목록 행을 모두 본다. */
-export function isInternalOutput(
-  tool: ProcedureBookTool | undefined,
-  path: string | undefined,
-): boolean {
-  const field = firstField(path);
-  if (tool === undefined || field === undefined) return false;
-  const output = Object.hasOwn(tool.output, field)
-    ? tool.output[field]
-    : undefined;
-  const row =
-    tool.rows !== undefined && Object.hasOwn(tool.rows, field)
-      ? tool.rows[field]
-      : undefined;
-  return output?.internal === true || row?.internal === true;
-}
-
-/**
- * 시스템 식별자가 드는 필요한 값 이름. 절차 출력 · 결과 확인 조회 출력 · 조회 단계가 `internal` 필드를 가리킨다.
- * 요청 건의 값은 이름으로 이어지므로 이름으로 모은다.
- */
-function internalNeedNames(ctx: DefinitionCheckContext): Set<string> {
-  const names = new Set<string>();
-  const addInternal = (
-    tool: ProcedureBookTool | undefined,
-    outputs: Record<string, string>,
-  ): void => {
-    for (const [name, path] of Object.entries(outputs)) {
-      if (isInternalOutput(tool, path)) names.add(name);
-    }
-  };
-  for (const procedure of ctx.definition.procedures) {
-    const action = procedure.action;
-    addInternal(
-      action === undefined ? undefined : ctx.toolById.get(action.toolId),
-      procedure.outputs,
-    );
-    if (action?.outcomeCheck !== undefined) {
-      addInternal(
-        ctx.toolById.get(action.outcomeCheck.toolId),
-        action.outcomeCheck.outputs,
-      );
-    }
-    for (const [name, need] of Object.entries(procedure.needs)) {
-      for (const step of need.acquire) {
-        if (
-          typeof step !== 'string' &&
-          isInternalOutput(ctx.toolById.get(step.api), step.path ?? step.pick)
-        ) {
-          names.add(name);
-        }
-      }
-    }
-  }
-  return names;
-}
 
 function checkConditionSyntax(
   ctx: DefinitionCheckContext,
@@ -467,18 +408,44 @@ function checkOwnNeed(
     );
   });
   if (internalNeeds.has(name) && need.acquire.includes('ask')) {
-    ctx.issues.warning(
-      'ask-internal-identifier',
-      at,
-      `고객이 알 수 없는 시스템 식별자를 고객에게 묻습니다. 조회 단계로 채우세요 (needs.${name})`,
-      needPath('acquire'),
-    );
+    const how = howIdentifierIsAsked(ctx, need);
+    if (how !== 'list') {
+      ctx.issues.warning(
+        'ask-internal-identifier',
+        at,
+        how === 'list-or-utterance'
+          ? `목록에서 고르는 시스템 식별자인데 고객이 말한 값도 받습니다. 획득 순서에서 extract 를 빼세요 (needs.${name})`
+          : `고객이 알 수 없는 시스템 식별자를 고객에게 묻습니다. 조회 단계로 채우세요 (needs.${name})`,
+        needPath('acquire'),
+      );
+    }
   }
+}
+
+/**
+ * 내부용 필드를 읽는 값을 고객에게 어떻게 묻는가. 목록에서 고르는 단계가 있으면 되물을 때 목록 카드를 붙이므로 고객이
+ * 식별자를 적지 않는다(`list`). 획득 순서에 `extract` 도 있으면 고객이 글로 적은 식별자가 값이 된다(`list-or-utterance`).
+ * 목록에서 고르는 단계가 없거나 고르지 않는 단계가 내부용 필드를 함께 읽으면 `identifier` 다.
+ */
+function howIdentifierIsAsked(
+  ctx: DefinitionCheckContext,
+  need: ProcedureBookNeed,
+): 'list' | 'list-or-utterance' | 'identifier' {
+  const lookups = need.acquire.filter((step) => typeof step !== 'string');
+  const readsWithoutPicking = lookups.some(
+    (step) =>
+      !step.select &&
+      stepReadsInternalField(step, (id) => ctx.toolById.get(id)),
+  );
+  if (!lookups.some((step) => step.select) || readsWithoutPicking) {
+    return 'identifier';
+  }
+  return need.acquire.includes('extract') ? 'list-or-utterance' : 'list';
 }
 
 /** 원본 절차로 보는 검사 */
 export function checkProcedureDefinitions(ctx: DefinitionCheckContext): void {
-  const internalNeeds = internalNeedNames(ctx);
+  const internalNeeds = needNamesReadingInternalField(ctx.definition);
   ctx.definition.procedures.forEach((procedure, index) => {
     const at = procedureTarget(index, procedure.id);
     checkProcedureLinks(ctx, at, procedure);
