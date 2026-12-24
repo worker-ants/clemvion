@@ -137,7 +137,7 @@ describe('목록에서만 고르는 값인데 고를 행이 없을 때', () => {
         품목: picked(LIST, 'ask'),
       });
       ports.tools.handlers['orders.items'] = () =>
-        toolFail(errorClass, 'REJECTED');
+        toolFail(errorClass, 'REJECTED', { sourceCode: 'PROVIDER_X' });
 
       const result = await send(ports, 'A100 취소해 주세요');
 
@@ -145,14 +145,12 @@ describe('목록에서만 고르는 값인데 고를 행이 없을 때', () => {
         value: 'A100',
         source: 'api',
       });
-      expect(result.handoff).toMatchObject({
-        reason: 'validation_failed',
-        detail: {
-          need: '품목',
-          reason: 'unanswerable',
-          errorClass,
-          code: 'REJECTED',
-        },
+      expect(result.handoff?.reason).toBe('validation_failed');
+      // 없는 대상과 남의 대상이 갈릴 수 있는 `sourceCode` 는 싣지 않는다.
+      expect(result.handoff?.detail).toEqual({
+        ...UNANSWERABLE.detail,
+        errorClass,
+        code: 'REJECTED',
       });
     },
   );
@@ -172,6 +170,25 @@ describe('목록에서만 고르는 값인데 고를 행이 없을 때', () => {
       ...UNANSWERABLE.detail,
       errorClass: 'not_found',
       code: 'REJECTED',
+    });
+  });
+
+  it('목록 조회가 둘 다 실패하면 앞 단계의 errorClass 와 code 를 남긴다', async () => {
+    const ports = setup({
+      주문번호: said(),
+      상태: STATUS,
+      품목: picked(LIST, RECENT, 'ask'),
+    });
+    ports.tools.handlers['orders.items'] = () => toolFail('not_found', 'FIRST');
+    ports.tools.handlers['items.recent'] = () =>
+      toolFail('invalid_input', 'SECOND');
+
+    const result = await send(ports, 'A100 취소해 주세요');
+
+    expect(result.handoff?.detail).toEqual({
+      ...UNANSWERABLE.detail,
+      errorClass: 'not_found',
+      code: 'FIRST',
     });
   });
 

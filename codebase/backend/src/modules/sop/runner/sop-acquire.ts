@@ -106,7 +106,7 @@ interface AcquireRun extends SopAcquireOptions {
 
 /**
  * 목록 조회 단계의 결과. 고를 행이 있었는가와, 실행기가 `not_found` · `invalid_input` 으로 거절했으면 그 분류와 코드다.
- * 넘김 결과에는 이 둘만 싣는다. 나머지 필드로는 없는 대상과 남의 대상이 갈릴 수 있다.
+ * 넘김 결과에는 실패의 `errorClass` 와 `code` 만 싣는다. 나머지 필드로는 없는 대상과 남의 대상이 갈릴 수 있다.
  */
 interface ListOutcome {
   hasRows: boolean;
@@ -211,13 +211,7 @@ export async function acquireNeeds(
     throw new SopHandoffSignal(
       'validation_failed',
       item.id,
-      unanswerable.length > 0
-        ? {
-            need: unanswerable[0],
-            reason: 'unanswerable',
-            ...listFailure(needs[unanswerable[0]], run),
-          }
-        : { need: unfilled[0], reason: 'no_ask_step' },
+      blockedDetail(needs, unfilled, unanswerable, run),
     );
   }
   return askFor(
@@ -254,6 +248,20 @@ function isUnanswerable(
     !listed.some(({ hasRows }) => hasRows) &&
     !reads.some((step) => waitsForInput(item, step))
   );
+}
+
+/** 되물을 값이 없어 넘길 때 넘김 결과에 싣는 상세. 답할 수 없는 값이 있으면 그 가운데 첫 값을 이유로 남긴다. */
+function blockedDetail(
+  needs: Record<string, ProcedureBookNeed>,
+  unfilled: string[],
+  unanswerable: string[],
+  run: AcquireRun,
+): Record<string, unknown> {
+  if (unanswerable.length === 0) {
+    return { need: unfilled[0], reason: 'no_ask_step' };
+  }
+  const [need] = unanswerable;
+  return { need, reason: 'unanswerable', ...listFailure(needs[need], run) };
 }
 
 /** 답할 수 없게 만든 목록 조회의 실패. 실패가 여럿이면 앞 단계의 것이다. 목록이 비었을 뿐이면 undefined 다. */
