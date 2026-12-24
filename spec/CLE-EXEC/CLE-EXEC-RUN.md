@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN"
 title: "에디터 실행과 디버깅"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-EXECRUN-001", "REQ-EXECRUN-002", "REQ-EXECRUN-003", "REQ-EXECRUN-004", "REQ-EXECRUN-005", "REQ-EXECRUN-006", "REQ-EXECRUN-007", "REQ-EXECRUN-008", "REQ-EXECRUN-009", "REQ-EXECRUN-010", "REQ-EXECRUN-011", "REQ-EXECRUN-012", "REQ-EXECRUN-013", "REQ-EXECRUN-014", "REQ-EXECRUN-015", "REQ-EXECRUN-016", "REQ-EXECRUN-017", "REQ-EXECRUN-018", "REQ-EXECRUN-019", "REQ-EXECRUN-020", "REQ-EXECRUN-021", "REQ-EXECRUN-022", "REQ-EXECRUN-023", "REQ-EXECRUN-024", "REQ-EXECRUN-025", "REQ-EXECRUN-026", "REQ-EXECRUN-027", "REQ-EXECRUN-028", "REQ-EXECRUN-029", "REQ-EXECRUN-030", "REQ-EXECRUN-031", "REQ-EXECRUN-032", "REQ-EXECRUN-033", "REQ-EXECRUN-034", "REQ-EXECRUN-035", "REQ-EXECRUN-036", "REQ-EXECRUN-037", "REQ-EXECRUN-038", "REQ-EXECRUN-039", "REQ-EXECRUN-040", "REQ-EXECRUN-041", "REQ-EXECRUN-042", "REQ-EXECRUN-043", "REQ-EXECRUN-044", "REQ-EXECRUN-045", "REQ-EXECRUN-046", "REQ-EXECRUN-047", "REQ-EXECRUN-048", "REQ-EXECRUN-049", "REQ-EXECRUN-050", "REQ-EXECRUN-051", "REQ-EXECRUN-052", "REQ-EXECRUN-053", "REQ-EXECRUN-054", "REQ-EXECRUN-055", "REQ-EXECRUN-056", "REQ-EXECRUN-057", "REQ-EXECRUN-058", "REQ-EXECRUN-059"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "b8ac4c079fa5b7c93c459c804d6f90399b963f99a67af3374ac1837a3c4fb613"
+content_hash: "2c433e37f054d92ed696dc0fd01d7dfd9a9a30fb85e044b6cc24869543b2423c"
 read_as: "approved_fallback"
-task: "CLE-T-A338CH"
+task: "CLE-T-RSXC52"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/3-workflow-editor/3-execution.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "d08d226ff0b3a58c7beb0a59d740747aeadfde4c19eb1e505aa13eaad704490a"
-etag: "sha256-786a9ca1c21c093cdf5b708c195ecd5877cf2087a536b094267109648266a1aa"
+mirror_sha256: "da4e322819a37b4b1eebadf9d01fa97b5908cd23d2137d1e58358ad308ec004e"
+etag: "sha256-b373fa5595451111551342885bc9c2c3eae05d45bd1e485192c369bc4cdc0042"
 ---
 > 구현 상태: 구현됨 (브레이크포인트만 미구현 로드맵) · 원문: `spec/3-workflow-editor/3-execution.md`, `spec/3-workflow-editor/_product-overview.md` (§7 워크플로우 실행, §8 실행 디버깅), `spec/2-navigation/14-execution-history.md` (§3.4.1·§3.4.2 AI 탭 설명과 R-3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -90,7 +90,7 @@ etag: "sha256-786a9ca1c21c093cdf5b708c195ecd5877cf2087a536b094267109648266a1aa"
 - REQ-EXECRUN-056 WHEN REST 폴링 대체 경로가 켜진 뒤 그 실행의 `execution.snapshot` 이나 실행 이벤트가 다시 오거나 실행이 종결 상태가 되면 THE SYSTEM SHALL 폴링을 멈추고 멈춘 뒤 도착한 응답을 반영하지 않는다. 마지막 턴 재시도를 기다리는 동안은 REQ-EXECRUN-057 을 따른다.
 - REQ-EXECRUN-057 WHEN REST 폴링 대체 경로 중에 마지막 턴 재시도(`execution.retry_last_turn`)의 ack 가 성공하면 THE SYSTEM SHALL 실행이 `failed` 여도 폴링을 이어 가고, 재시도 턴이 도는 동안 받은 `failed` 응답으로 실패를 확정하지 않으며, 재시도 결과(입력 대기 · 실행 중 · 다시 실패 · 종결)를 화면에 반영한다.
 - REQ-EXECRUN-058 IF 사용자가 입력 대기에 응답할 때 소켓 연결이 끊겨 있으면 THE SYSTEM SHALL Form 제출은 REST `POST /api/executions/:id/continue` 로 보내고, 버튼 클릭 · 멀티턴 메시지 · 대화 종료 · [다시 시도] 는 보내지 않은 채 입력 대기를 유지하고 연결이 돌아온 뒤 다시 하라는 안내를 표시한다.
-- REQ-EXECRUN-059 WHEN REST 폴링 대체 경로가 AI 대화 입력 대기 응답을 받으면 THE SYSTEM SHALL 응답의 대기 노드 실행 출력(`outputData`)에 저장된 대화의 확정된 사용자 · AI 메시지가 화면보다 많을 때 대화 타임라인을 저장된 대화로 바꾼다.
+- REQ-EXECRUN-059 WHEN 에디터가 REST 폴링 대체 경로의 응답이나 `execution.snapshot` 으로 AI 대화 입력 대기를 받으면 THE SYSTEM SHALL 대기 노드 실행 출력(`outputData`)에 저장된 대화에서 아직 화면에 없는 메시지만 대화 타임라인 뒤에 붙이고 이미 보이는 항목과 사용자가 방금 보낸 메시지를 지우지 않는다.
 
 ## 하위 문서
 

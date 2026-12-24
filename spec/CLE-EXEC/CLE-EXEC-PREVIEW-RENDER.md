@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-RENDER"
 title: "대화 미리보기 — 시각 매핑과 데이터 소스"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "c298c0c55a134d8b1304642081d6ebe8fac2615fbef6930310e5191d30ff2549"
+content_hash: "91039a18830f06de9f87f8341dfce2cde7a2f842cbc7bdbbd3aa560c4f3015e0"
 read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+task: "CLE-T-RSXC52"
 source_paths: []
-mirror_sha256: "e0ee99a90b7582130bb5c4a0903d3f05d7b762df28fd141a471a05af33624b33"
-etag: "sha256-d13847ebb15267b5d7f1889d0051e4eb38fd14e201d6d1abbf867c6e43c48a1e"
+mirror_sha256: "a09414607595e5147c61c4a3c3074c56339be0bcacf434c0e7195f9e170b378c"
+etag: "sha256-39e4dcdb6481bce4812e1ebd7e24cebc641872df5b29db48f6ae879c0b3f5af5"
 ---
 ## 개요
 
@@ -66,6 +66,7 @@ etag: "sha256-d13847ebb15267b5d7f1889d0051e4eb38fd14e201d6d1abbf867c6e43c48a1e"
 | 용도 | 1차 소스 | 비고 |
 | --- | --- | --- |
 | 대화 미리보기 탭(`meta.interactionType: "ai_conversation"`) | `conversationThread.turns` 스냅샷([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 입력 대기 스레드 스냅샷) | source·nodeLabel·data 메타를 바로 쓴다. 언제 어떻게 적용하는지는 [이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환) 이 정한다 |
+| 소켓이 끊긴 동안 끝난 턴의 대화 | 대기 노드 실행의 `output.result.messages`(REST 응답 · `execution.snapshot`) | 위 행의 스레드 스냅샷(`execution.waiting_for_input`)을 받지 못한 턴만 채운다. 화면의 대화는 그대로 두고 아직 없는 메시지만 뒤에 붙인다. 규칙은 [실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴) 이 정한다 |
 | LLM 사용량·요청·응답 탭(디버그) | `ai_message.messages[]` | 전송 출처 표시(`live`·`injected`)와 접두가 LLM 으로 간 모양 그대로 보인다. "Raw payload" 토글로 접두와 마커를 드러낸다 |
 | 대화 미리보기의 **보조 관찰성 레인**: 🔎 `rag` 줄과 📚 참조 칩 | **`meta.turnDebug[].ragSources` 만**(라이브와 내역이 같다) | 위 첫 행을 **대신하지 않고 더하는** 별도 축이다. 대화 턴의 1차 소스는 여전히 스레드 스냅샷이다. `meta.turnDebug` 전체가 아니라 `ragSources` 만이다. 형제 필드 `llmCalls` 는 원문 디버그 페이로드로 정해진 필드라 보호 대상이다. 노출 정책은 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 이 정한다. 라이브 출처는 입력 대기 이벤트의 `nodeOutput.meta.turnDebug`, 내역 출처는 영속된 `outputData.meta` 다 |
 | 실행 내역(`/executions/:id`) 복원 | 노드 실행의 `output.result.messages`(DB 영속)와 `output.interaction` | 두 경로는 각자 기준이다. `output.result.messages` 는 LLM 호출 결과 누적, `output.interaction` 은 Presentation 인터랙션 한 건이다. 화면이 복원할 때 둘을 합쳐 `conversationThread.turns` 와 같은 모양을 다시 만든다. 다만 AI 에이전트가 `render_form` 폼 제출을 기다리는 행의 `output.interaction`(`type: 'ai_form_render'`)은 폼 요청이라 합치지 않고 폼을 복원하는 데 쓴다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md)). 여러 노드를 가로지르는 재구성 정책은 [실행 내역](CLE-EXEC-HISTORY.md) 의 EH-DETAIL-12(v2)로 미룬다. 디버그 탭만 emit 형태로 다시 만든다. **오류로 끝난 노드(`output.error` 있음)도 이 행을 따르고 `status` 로 가르지 않는다.** 엔진은 실패해도 `outputData` 를 저장·전송하고 오류 종료 출력에는 `output.error` 와 일부 `output.result.*` 가 함께 있어 다시 만들 수 있다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). `system_error` 는 `output.error` 로 합성하며 `nodeExecutionId` 를 싣지 않으므로 재시도 버튼이 자동으로 숨는다. Inv-8 참조 |
