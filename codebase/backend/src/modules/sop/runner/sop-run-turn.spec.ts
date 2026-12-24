@@ -4141,6 +4141,64 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
         expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
       });
 
+      it('들어갔다가 실행 직전에 거절한 절차를 말로 다시 고르면 재진입이고, 앞 확인으로는 실행하지 않는다', async () => {
+        const env = setup((input) => {
+          addAlternatives(input);
+          editProcedure(input, 'cancel', {
+            condition: { '>=': [{ daysSince: { var: '상태' } }, 14] },
+            unavailable: '2주가 지나야 취소할 수 있습니다',
+          });
+        });
+        env.ports.tools.handlers['orders.get'] = () =>
+          toolOk({ status: '2026-11-26' });
+        env.ports.llm.classifyBy.procedure = () => ({
+          primary: 'cancel',
+          others: [],
+        });
+        env.ports.llm.classifyBy.choice_answer = () => ({
+          primary: 'cancel',
+          others: [],
+        });
+        const day = (date: string) => {
+          env.ports.clock.now = () => new Date(`${date}T00:00:00.000Z`);
+        };
+
+        // 15일째에 확인 카드를 받고, 확인을 누르는 시각은 13일째로 둬서 실행 직전 판정만 거짓이 되게 한다.
+        day('2026-12-11');
+        const card = await turn(
+          env,
+          createInitialSopRunnerState(),
+          message('A100 주문 취소해 주세요'),
+        );
+        expect(card.outcome).toBe('awaiting_confirm');
+
+        day('2026-12-09');
+        const declined = await turn(env, card.state, confirm(card));
+        expect(declined.outcome).toBe('awaiting_choice');
+        expect(
+          declined.state.cases[0].path.map((step) => step.procedureId),
+        ).toContain('cancel');
+        expect(declined.state.cases[0].pendingChoice).toMatchObject({
+          excluded: ['cancel'],
+        });
+        expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+
+        day('2026-12-11');
+        const again = await turn(
+          env,
+          declined.state,
+          message('그래도 취소로 할래요'),
+        );
+        expect(
+          eventsOf(again, 'transition').map((event) => event.data.kind),
+        ).toEqual(['reentry']);
+        expect(again.outcome).toBe('awaiting_confirm');
+        expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+
+        await turn(env, again.state, confirm(again));
+        expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+      });
+
       it('구조화된 고르기 응답은 보여 준 후보가 아니므로 받지 않는다', async () => {
         const { first, result } = await waitUntilAllowed({
           kind: 'choice',
