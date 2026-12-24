@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "386e6071888cb8b626b19b2a784b4e73cc0ca79206f3d13e1b02926f74b158c0"
+content_hash: "4d15d52e7fdce82d73512b0501327e57323690a94150c0c6ae3bc712a6e955cb"
 read_as: "approved_fallback"
 task: "CLE-T-J89K3F"
 source_paths: []
-mirror_sha256: "26606817732dc769c2fb198a7c0be0dd68e98409f5b93c04acbf08bdad923ce5"
-etag: "sha256-004f801a9829bb8d1840baf67651c84fca5e77826b9773c421c25adfab1e5572"
+mirror_sha256: "b8f54514e103520107dd2fd42e34506ea1dac7afc4820f216eac77021a81523d"
+etag: "sha256-bedf2020dc9aa32b99cbb8ab2b1b3c4416b2c7ea9966cf62b30186b8a503c42c"
 ---
 ## 개요
 
@@ -73,7 +73,7 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 
 | 변수 | 기본값 | 동작 |
 |------|--------|------|
-| `AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES` | 98304 (96 KB) | 넘으면 `logger.warn` 만 남기고 계속한다 |
+| `AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES` | 98304 (96 KB) | 실행할 때 넘으면 `logger.warn` 만 남기고 계속한다. 예산 초과 경고의 기준이기도 하다 |
 | `AI_AGENT_TOOL_PAYLOAD_HARD_BYTES` | 262144 (256 KB) | 넘으면 바로 실패(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`) |
 | `AI_AGENT_TOOL_COUNT_MAX` | 128 | 2차 점검. 넘으면 hard 와 같게 다룬다 |
 | `AI_AGENT_TOOL_BUDGET_STRICT_SAVE` | false | 저장 시 hard 초과를 `error` 로 올려 `GRAPH_VALIDATION_FAILED` 로 막는 opt-in |
@@ -87,6 +87,7 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 - 경고는 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)와 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 싣는다. 평가하는 때와 실패했을 때의 동작은 [평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 편집기는 이 경고를 캔버스 노드 배지로 보인다([편집기의 백엔드 전용 경고 표시](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
 - 저장(`POST /workflows/:id/save`)은 기본이면 통과하고, strict 옵션이면 hard 초과를 `GRAPH_VALIDATION_FAILED`(400)로 막는다.
 - 연결된 cafe24·makeshop 정적 카탈로그와 표시 도구만 센다. 외부 MCP 와 연결되지 않은 통합은 실시간 연결 없이 재현할 수 없어 건너뛴다. 개인 통합은 실행 시점과 같은 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과한 것만 센다(`AiAgentToolBudgetWarningEvaluator`). 실행이 건너뛸 서버를 예산에 넣지 않으려는 것이다.
+- 응답에 싣는 경고를 판정할 때 통합 조회가 실패하면 로그를 남기고 표시 도구만으로 판정한다. 그래서 실제보다 작게 셀 수 있다.
 - 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`AiAgentToolBudgetWarningEvaluator`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 그래서 저장하지 않은 편집에는 이 경고가 없다. 실질 안전망은 실행 시점 실패와 저장 가드다.
 
 ## 조건
@@ -147,5 +148,6 @@ flowchart TD
 - 개수 상한으로는 이 사고를 못 잡아 bytes 를 1차 지표로 두고 개수는 값싼 2차 점검으로 둔다.
 - 전에는 provider SDK 타임아웃에만 기대 몇 분 멈춘 뒤 정체불명으로 끝났다. `buildTools` 직후 점검으로 원인 provider 를 지목하며 바로 실패시킨다.
 - 저장 시 추정은 근사라 hard 차단을 기본으로 두면 정상 설정을 잘못 막는다. 저장은 경고가 기본이고 엄격 차단은 opt-in 이다.
+- 표시 도구의 크기는 통합 조회 없이 셀 수 있다. 그래서 통합 조회가 실패해도 경고를 모두 빼지 않는다. 작게 세어 놓친 hard 초과는 실행할 때의 판정이 막는다.
 - 새 응답 필드 대신 [그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md) 계약을 재사용한다. 비동기 scope 조회가 필요해 백엔드 전용으로 두고 프런트엔드 가드만 예외로 생략한다.
 - 같은 코드에 호출 횟수 축의 "budget" 이 이미 있고 사고가 축 혼동으로 늦게 밝혀졌으므로, 이름(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)만 봐도 정의 크기 축임을 알게 했다.
