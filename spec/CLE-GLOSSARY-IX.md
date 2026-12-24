@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-IX"
 title: "용어 사전 — 외부 상호작용과 채널"
 type: "convention"
-version: 11
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "acc1653193a840120d2ea548fb84dea28c9d57270e1bba8c4b0e6f9e408d8bde"
+content_hash: "2de4d8a2c8e848176324f63682b5f3331f2f5f54e20c25d6b8a9f1300d48b2e2"
 read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "970a70d5daf3269743fefe3e014eacf893790ed6a6d4ff599d3fc7f48298d1dc"
-etag: "sha256-f82d7c0f44de18a9295eafe38d6de347ef48db07f4c87ce08f4bc36cd85aeddc"
+mirror_sha256: "20ecd1cf821591f62ac1389725fbc8fff536dd057925afd59028e2efda6ba6bd"
+etag: "sha256-4ae27709a498db62b9d54d490d087ae9832cdc5dd3133093e2cbd2ddc52bcc09"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-f82d7c0f44de18a9295eafe38d6de347ef48db07f4c87ce08f4bc36cd85aeddc"
 | 토큰 전략 | `tokenStrategy` | 두 토큰 중 무엇을 쓸지 정하는 트리거 설정. 기본값은 실행 단위다. | 없음 | [External Interaction API](CLE-IX/CLE-EIA.md) |
 | 트리거 단위 토큰 재발급 | `revoke-token` | 트리거 단위 토큰을 새로 발급하고 옛 토큰을 바로 무효로 만드는 동작. 엔드포인트 이름과 달리 폐기만 하지 않는다. | 토큰 폐기(이 동작 이름으로) | [External Interaction API](CLE-IX/CLE-EIA.md) |
 | 알림 서명 시크릿 | notification signing secret, `wsk_*` | EIA 알림 웹훅의 HMAC 서명 비밀. | signing secret(단독) | [EIA 알림 웹훅](CLE-IX/CLE-EIA-NOTIFY.md) |
-| 시크릿 교체 | `rotate-secret` | 알림 서명 시크릿을 발급하고 바꾸는 절차 전체. 엔드포인트 하나만 가리킬 때는 `rotate-secret` 을 함께 적는다. | secret 회전 | [EIA 알림 웹훅](CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체) |
+| 시크릿 교체 | `rotate-secret` | 알림 서명 시크릿이나 고객 식별 시크릿을 발급하고 바꾸는 절차 전체. 어느 시크릿인지 문맥으로 알 수 없으면 「고객 식별 시크릿 교체」 처럼 이름을 붙인다. 엔드포인트 하나만 가리킬 때는 `rotate-secret` 을 함께 적는다. | secret 회전 | 알림 서명 시크릿은 [EIA 알림 웹훅](CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체), 고객 식별 시크릿은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#시크릿-교체와-유예) |
 | 발송 건강도 | `notification_health` | EIA 알림 웹훅의 발송 상태. 저하돼도 트리거를 끄지 않는다. 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | 없음 | [EIA 알림 웹훅](CLE-IX/CLE-EIA-NOTIFY.md) |
 | 멱등 키 | `Idempotency-Key` | 같은 EIA 요청을 다시 보내도 같은 응답을 받게 하는 헤더. 채팅 채널의 중복 제거 키와 다른 장치다. | 없음 | [EIA 수신 API와 SSE](CLE-IX/CLE-EIA-INBOUND.md) |
 | SSE 재전송 버퍼 | SSE replay buffer | SSE 가 다시 연결될 때 놓친 이벤트를 정한 기간 동안 다시 보내는 버퍼. 채우지 못하면 `execution.replay_unavailable` 을 보낸다. | 5분 이벤트 버퍼 | [EIA 수신 API와 SSE](CLE-IX/CLE-EIA-INBOUND.md) |
@@ -45,7 +45,7 @@ etag: "sha256-f82d7c0f44de18a9295eafe38d6de347ef48db07f4c87ce08f4bc36cd85aeddc"
 | 대기 표면 | `WaitingInteractionType` | 입력 대기 노드가 무엇을 기다리는지 나타내는 값. 값과 본문 표기는 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | interactionType(이 뜻으로 단독), 인터랙션 표면 | [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) |
 | 사용자 행동 기록 | `interaction_data.interactionType` | 사용자가 실제로 한 행동(`form_submitted`, `button_click`, `button_continue`). 대기 표면과 이름만 같은 별개 값이다. | interactionType(이 뜻으로 단독) | [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) |
 | 인터랙션 타입 레지스트리 | interaction type registry | 여러 계층이 함께 쓰는 인터랙션 값의 단일 목록. | 인터랙션 유형 레지스트리 | [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) |
-| 대화 스레드 | ConversationThread | 실행 동안 사용자 인터랙션과 AI 대화를 시간순으로 쌓는 기록. park 할 때 실행에 저장한다. | Conversation Thread, conversation thread, thread(본문) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
+| 대화 스레드 | ConversationThread | 실행 동안 사용자 인터랙션과 AI 대화를 시간순으로 쌓는 기록. park 할 때 실행에 저장한다. SOP 에이전트의 요청 건(`case`)과 다르다. | Conversation Thread, conversation thread, thread(본문) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
 | 대화 기록 항목 | `ConversationTurn` | 대화 스레드에 쌓이는 바뀌지 않는 기록 한 건. AI 대화 턴 하나가 항목 여러 개를 만든다. | turn(이 뜻으로) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
 | 항목 출처 | `ConversationTurnSource` | 대화 기록 항목이 어디서 왔는지 나타내는 값. 화면은 백엔드 값에 화면 전용 값을 더한다. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | source(단독) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
 | 사용자 입력 마커 | `[user-input]` | Presentation 노드를 거친 사용자 텍스트를 LLM 쪽에서 감싸 프롬프트 주입을 막는 표시. 화면에서는 지운다. | 마커(단독) | [대화 스레드](CLE-IX/CLE-IX-THREAD.md) |
@@ -95,10 +95,22 @@ etag: "sha256-f82d7c0f44de18a9295eafe38d6de347ef48db07f4c87ce08f4bc36cd85aeddc"
 | 유휴 실행 회수 | `WEBCHAT_IDLE_TIMEOUT` | 버려진 웹채팅 위젯 실행을, 토큰이 모두 만료되고 유예 시간이 지나면 취소하는 장치. | idle reaper, backstop, B-2 | [웹채팅 인증과 세션](CLE-WEBCHAT/CLE-WEBCHAT-SESSION.md) |
 | 사용 모드 | Hosted iframe, BYO-UI | 위젯 iframe 을 쓰는 방식과, 고객이 자기 UI 로 EIA 를 직접 부르는 방식. | M1, M2 | [웹채팅 구조](CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md) |
 | API 기준 주소 | `apiBase` | 위젯이 EIA 를 부를 서버 주소. | API origin | [웹채팅 SDK](CLE-WEBCHAT/CLE-WEBCHAT-SDK.md) |
+| 고객 식별 | customer identity, `identity` | 호스트 서버가 회원 ID 와 발급 시각에 서명하고 clemvion 서버가 웹채팅 대화를 시작할 때 검증한 값. 트리거 출력의 `identity` 에 실린다. 검증에 성공한 값으로 principal 을 만든다. | 없음 | [웹채팅 고객 식별](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) |
+| principal | principal, `principal` | 검증에 성공한 고객 식별에서 엔진이 만들어 SOP 에이전트 노드에 넘기는 고객. 회원 ID 와 회원 ID 출처가 들어 있고 소유자 확인에 쓴다. 번역하지 않는다. 검증된 고객 식별이 없으면 principal 도 없다. | 없음 | [SOP 턴 처리 — 권한 경계와 LLM 에 넘기는 데이터](CLE-SOP/CLE-SOP-TURN-VALID-ACCESS.md#principal) |
+| 고객 식별 시크릿 | identity signing secret, `wci_*` | 호스트 서버가 고객 식별에 서명하고 clemvion 서버가 검증할 때 쓰는 HMAC 비밀. 웹훅 트리거마다 발급한다. 알림 서명 시크릿(`wsk_*`)과 다르다. | signing secret(단독) | [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md) |
 
 ## Rationale
 
 2026-10-02 에 [용어 사전](CLE-GLOSSARY.md) 한 문서의 「외부 상호작용과 채널」 절에서 옮겼다. 나눈 이유와 표준을 고른 기준은 그 문서의 Rationale 에 있다.
+
+### 「고객 식별」 을 더했다
+
+결정일: 2026-12-03
+
+[SOP 에이전트](CLE-SOP/CLE-SOP.md) 영역과 [웹채팅 고객 식별](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 이 새로 쓰는 말이라 올렸다. 서명 · 검증 규칙은 웹채팅에 있으므로 이 문서에 둔다. SOP 에이전트의 나머지 용어는 [용어 사전 — AI 와 지식 저장소](CLE-GLOSSARY-AI.md) 에 있다.
+
+- 「고객 식별」 · principal: 트리거 출력 필드 `identity` 와 SOP 에이전트가 쓰는 principal 은 같은 값의 두 면이다. 행을 나누면 정의가 서로를 가리켜야 해서 한 행에 두 식별자를 적었다. 2026-12-24 에 행을 나눴다(「principal 과 고객 식별 시크릿을 더했다」).
+- 「대화 스레드」: SOP 에이전트의 원형 프로토타입은 고객 요청 하나를 thread 로 불렀다. clemvion 은 이 단위를 「요청 건」(`case`)으로 부른다. 두 말이 섞이지 않게 정의 칸에 다르다고 적었다.
 
 ### 웹채팅 위젯 정의를 다듬었다
 
@@ -121,7 +133,7 @@ NERV Task `CLE-T-GNTWP9` 에서 고쳤다.
 
 - 「안내 문구」: 기준 문서를 [채팅 채널 데이터와 흐름](CLE-CHAT/CLE-CHAT-DATA.md) 으로 바꿨다. `languageHints` · `languageLocale` 필드와 안내 문구 기본값을 그 문서가 정한다. 이 용어가 그 문서의 필드 절과 「안내 문구 기본값」 절에 걸쳐 있어 절 앵커는 걸지 않았다.
 - 「채널 대화 상태」: 코드 식별자에 타입 `ChannelConversationState` 와 서비스 `ChannelConversationService` 를 더했다. `ChannelConversation` 은 [채팅 채널 데이터와 흐름 「채널 대화 상태」](CLE-CHAT/CLE-CHAT-DATA.md#채널-대화-상태) 가 쓰는 개념 이름이고 코드에 이 이름의 타입은 없다.
-- 「채널 프로바이더」: 채팅 채널 영역 문서가 개요에서 정의하면 단독 「프로바이더」 로 줄여 쓸 수 있다는 문장을 정의 칸에 더했다. [채팅 채널 어댑터 규약](CLE-CHAT/CLE-CHAT-ADAPTER.md) 이 개요에서 그렇게 정의하고 단독 「프로바이더」 를 쓴다. 쓰는 조건이라 쓰지 않는 표기 칸 대신 정의 칸에 적었다. 「시크릿 교체」 행도 쓰는 조건을 정의 칸에 둔다. 쓰지 않는 표기 칸의 «provider(본문 단독)» 는 영문 단독 표기라 이 허용과 겹치지 않는다. [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 의 「provider」 행에도 같은 조건을 적었다.
+- 「채널 프로바이더」: 채팅 채널 영역 문서가 개요에서 정의하면 단독 「프로바이더」 로 줄여 쓸 수 있다는 문장을 정의 칸에 더했다. [채팅 채널 어댑터 규약](CLE-CHAT/CLE-CHAT-ADAPTER.md) 이 개요에서 그렇게 정의하고 단독 「프로바이더」 를 쓴다. 쓰는 조건이라 쓰지 않는 표기 칸 대신 정의 칸에 적었다. 「시크릿 교체」 행도 쓰는 조건을 정의 칸에 둔다. 쓰지 않는 표기 칸의 «provider(본문 단독)» 는 영문 단독 표기라 이 허용과 겹치지 않는다. [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 의 「provider」 행에도 같은 조건을 적었다.
 
 ### 「시크릿 교체」 정의를 넓혔다
 
@@ -158,3 +170,14 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 결정일: 2026-10-02
 
 - 「유휴 실행 회수」 정의의 「공개 위젯」 은 이 사전이 쓰지 않는 표기라 「웹채팅 위젯」 으로 바꿨다.
+
+### principal 과 고객 식별 시크릿을 더했다
+
+결정일: 2026-12-24
+
+NERV Task `CLE-T-S56K6B` 가 더했다.
+
+- principal: 「고객 식별」 행은 «검증에 성공한 회원 ID» 를 principal 로 적었다. 코드의 principal(`VerifiedPrincipal`)에는 회원 ID 와 함께 회원 ID 출처가 들어 있고 실행기는 그 출처로 다른 쇼핑몰의 회원인지 가린다. 한 행으로는 이 차이를 적기 어렵고 SOP 에이전트 문서가 principal 을 단독으로 많이 써서 행을 나눴다. 2026-12-03 에 한 행으로 둔 이유(정의가 서로를 가리킨다)보다 뜻을 바로 찾는 쪽을 골랐다.
+- 고객 식별 시크릿: 알림 서명 시크릿과 모양 · 교체 방식이 비슷해 섞이기 쉽다. 단독 «signing secret» 을 쓰지 않는 규칙을 알림 서명 시크릿과 똑같이 두었다.
+- 「시크릿 교체」: 고객 식별 시크릿도 `rotate-secret` 경로로 발급하고 바꾸며 이전 값을 함께 받는 유예가 있다. 이름을 따로 만들지 않고 정의를 두 시크릿으로 넓혔다. [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 의 「회전」 에서는 두 시크릿을 갈라야 해서 「고객 식별 시크릿 교체」 로 적는다.
+- 기각한 대안: principal 을 «인증된 고객» 으로 번역하는 안. 로그인한 고객이나 워크스페이스 사용자로 읽힌다.

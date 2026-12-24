@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "51e3ac577e3e3f7e12fea13989bbbaa6d053d32e65a45082bedfc24d8c2900bd"
+content_hash: "e39c76bc3a7a4b0cefa8c65fc01156447ead05a4853672f7a9161089b7d12a56"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "768ee5f03677baa341bcdc43e70023963defdc91b947f60b74e9bdc30d9476b8"
-etag: "sha256-6ca254d926659a88397fc031a49c682ec24932a394efd7ff25ba9835fb7909f0"
+mirror_sha256: "5e2e2daf3d59f03279089b252a13dbc33e8683f69c7171fd3e3edd73f10e1d11"
+etag: "sha256-116f99fa7340c88a464711b5e29218a5a4e8ef5e6d4a482e7281c91410a57fb2"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-6ca254d926659a88397fc031a49c682ec24932a394efd7ff25ba9835fb7909f0"
 | 재실행 체인 | re-run chain, `chain_id` | 재실행으로 이어진 실행 묶음. 깊이에 상한이 있다. | chain(본문) | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
 | dry-run | dry-run, `dry_run` | 부수효과로 판정된 노드 호출과 도구 호출을 외부로 보내지 않는 재실행 모드. 도구 호출에는 AI 에이전트 도구 호출과 SOP 도구 실행기의 호출이 든다. 노드는 모의 출력을, 도구는 모의 응답을 받는다. 판정 기준은 [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 에 있다. | dryRun(본문), 드라이런 | [재실행](CLE-EXEC/CLE-EXEC-RERUN.md) |
 | 부수효과 노드 | `supportsDryRun` | 외부 시스템 상태를 바꿀 수 있어 dry-run 때 외부 호출을 모의 출력으로 대신하는 노드. Database Query 노드는 읽기 동사로 확인된 한 문장만 실제로 실행한다. Cafe24 · MakeShop 노드는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 대신할 호출을 고른다. | 외부 호출 노드 | [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) |
-| 부수효과 도구 | side-effect tool | dry-run 때 외부로 보내지 않고 모의 응답으로 대신하는 도구. AI 에이전트 도구 가운데 외부 MCP 서버의 도구는 늘 부수효과 도구다. Cafe24 · MakeShop 내부 MCP 브리지 도구는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 가린다. SOP 도구 실행기의 호출은 [연동 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 가린다. | 쓰기 도구, 외부 호출 도구 | [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정), [SOP 에이전트 노드 — 실행 「dry-run」](CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) |
+| 부수효과 도구 | side-effect tool | dry-run 때 외부로 보내지 않고 모의 응답으로 대신하는 도구. AI 에이전트 도구 가운데 외부 MCP 서버의 도구는 늘 부수효과 도구다. Cafe24 · MakeShop 내부 MCP 브리지 도구는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 가린다. SOP 도구 실행기의 호출은 [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 가린다. | 쓰기 도구, 외부 호출 도구 | [재실행 — dry-run 「부수효과 판정」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정), [SOP 에이전트 노드 — 실행 「dry-run」](CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) |
 | 모의 출력 | dry-run mock, `buildDryRunMock` | dry-run 에서 부수효과 노드가 외부 호출 대신 돌려주는 노드 출력. `output._dryRun` 이 `true` 다. | 없음 | [재실행 — dry-run 「동작」](CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#동작) |
 | 모의 응답 | `buildDryRunMockedToolResult` | dry-run 에서 부수효과 도구를 부르는 대신 돌려주는 도구 결과. AI 에이전트 도구는 LLM 에 돌려준다. status 는 `success` 이고 본문에 `executed: false` 가 있다. SOP 도구 실행기는 계약 출력 규격으로 만들어 runner 에 돌려주고 `dryRun: true` 를 싣는다. | 모의 결과 | [MCP 클라이언트 — dry-run 재실행](CLE-INT/CLE-INT-MCP-DRYRUN.md), [SOP 도구 실행기 — 바인딩 해석 · 매핑 · dry-run 「모의 응답」](CLE-SOP/CLE-SOP-TOOL-STEPS.md#모의-응답) |
 | 모의 응답으로 대신한 호출 | mocked tool call | 모의 응답을 받고 외부로 나가지 않은 도구 호출. AI 에이전트 도구 호출과 SOP 도구 실행기의 호출이 든다. | 건너뛴 호출(이 뜻으로), 모의 처리한 호출 | [MCP 클라이언트 — dry-run 재실행](CLE-INT/CLE-INT-MCP-DRYRUN.md), [SOP 에이전트 노드 — 실행 「dry-run」](CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) |
@@ -118,6 +118,6 @@ NERV Task `CLE-T-M6W7RE` 가 고쳤다. 2026-10-23 부터 AI 에이전트 도구
 
 - 「모의 출력」 은 노드 출력에만 쓰고 도구 결과는 「모의 응답」 으로 쓴다는 2026-11-20 의 구분을 그대로 따른다(2026-12-04 결정). SOP 노드 자체는 dry-run 에서도 그대로 돌아 노드 출력이 모의 출력이 되는 경우가 없다.
 - SOP 도구 실행기의 모의 응답은 LLM 이 아니라 runner 에 돌아간다. 계약 출력 규격으로 만들어야 runner 가 다음 절차로 넘어가기 때문이다. 받는 쪽과 모양은 다르지만 외부 호출 대신 돌려주는 도구 결과라는 점이 같아 같은 말을 쓴다.
-- 쓰기 판정은 [연동 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 한다. 사전에는 판정 주체만 적고 판정 규칙은 그 문서가 맡는다(색인 표기 원칙 14).
+- 쓰기 판정은 [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) 이 한다. 사전에는 판정 주체만 적고 판정 규칙은 그 문서가 맡는다(색인 표기 원칙 14).
 - «모의 결과» 는 쓰지 않는다. 노드 출력과 도구 결과 어느 쪽인지 드러나지 않아 두 말의 경계가 흐려진다. 그래서 「모의 응답」 의 쓰지 않는 표기에 올렸다.
 - 정의 칸에 구현 상태를 적지 않는다. 구현이 끝나면 정의가 낡기 때문이다. SOP 도구 실행기의 구현 상태는 기준 문서가 맡는다.

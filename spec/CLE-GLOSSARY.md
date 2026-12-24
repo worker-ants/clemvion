@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY"
 title: "용어 사전"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "b619f68e317a6bcff2f1883ec7739386c061b5ec7c7afbbd58b8af158549a77f"
+content_hash: "61b949740ac9f78ce85f0282bb58ffb4359e43367db478bdf1ccd1bef017bb2e"
 read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "0ec21fcce4243db52edf41e9f8b9d33ecef6ba4d9e29efc1e159e01b076ab2f1"
-etag: "sha256-82ec51aad9b0e87187d1138082dea614841252da51d58f8c0148934ade004a2a"
+mirror_sha256: "8a4681b9966c2cff1b7ae7b8f2b478a756fd409ff5b7c71358b3e5a8901ebf00"
+etag: "sha256-022088a1f5d26c1fc6aae22026760007176a8b06b704f7f3d3602d8f56ed63bb"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-82ec51aad9b0e87187d1138082dea614841252da51d58f8c0148934ade004a2a"
 2. **화면에 없는 내부 개념은 코드 식별자를 기준으로 한다.** 엔진·프로토콜·데이터 개념은 한국어 표기가 널리 쓰이면 한국어로, 그렇지 않으면 영문 그대로 쓴다. 억지로 번역하지 않는다. 예: park, rehydration, dry-run, fire-and-forget, Graph RAG.
 3. **코드 식별자·API 필드·enum 값·에러 코드는 원문 그대로 백틱으로 적는다.** 이것들을 본문 용어로 쓰지 않는다. "`ModelConfig` 를 저장한다" 가 아니라 "모델 설정(`ModelConfig`)을 저장한다" 로 쓴다. 이 사전 표에 용어로 등재된 이름(예: 원시 `config`)은 예외다.
 4. **처음 나올 때 병기한다.** 문서에서 한 용어가 처음 나올 때는 `한국어(English, code_id)` 형식으로 쓴다. 예: 지식 저장소(Knowledge Base, `KnowledgeBase`). 그다음부터는 한국어 표준 용어만 쓴다. 영문이 표준인 용어는 `영문(code_id)` 로 쓴다. 예: Graph RAG(`rag_mode=graph`).
-5. **다의어는 구분 표기를 쓴다.** 한 단어가 여러 뜻이면 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 표의 구분 표기를 쓴다. 예: "실행" 은 워크플로우 실행(`Execution`) 전용이고, 노드 한 번 실행은 "노드 실행(`NodeExecution`)" 이다. 구분 표기가 없으면 한정어를 붙인다. 예: "알림" 대신 "인앱 알림" 또는 "EIA(External Interaction API) 알림 웹훅".
+5. **다의어는 구분 표기를 쓴다.** 한 단어가 여러 뜻이면 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 표의 구분 표기를 쓴다. 영문이나 코드 표기로 적는 단어는 [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 에서 찾는다. 예: "실행" 은 워크플로우 실행(`Execution`) 전용이고, 노드 한 번 실행은 "노드 실행(`NodeExecution`)" 이다. 구분 표기가 없으면 한정어를 붙인다. 예: "알림" 대신 "인앱 알림" 또는 "EIA(External Interaction API) 알림 웹훅".
 6. **같은 뜻의 다른 말은 하나만 쓴다.** 각 표의 "쓰지 않는 표기" 열에 적힌 말은 본문에 쓰지 않는다. 예외는 그대로 옮긴 인용문·화면 문구(따옴표로 감싼다)와 [스펙 문서 제목과 앵커 규약](CLE-ENG/CLE-ENG-SPECHEADING.md) 규칙 5 의 바꿀 수 없는 문서 제목이다.
 7. **역할과 권한 하한은 한국어 역할명으로 쓴다.** "관리자 이상", "편집자 이상" 처럼 쓴다. `Admin+`, `editor+`, `@Roles('editor')` 는 표 칸이나 코드 설명에서만 쓴다.
 8. **"에러" 와 "오류"를 나눈다.** 본문은 "에러" 를 쓴다(에러 코드, 에러 포트, 에러 처리 정책). 화면 문구를 인용할 때만 "오류" 를 쓴다. 상태 이름이 화면에서 "오류" 인 값(통합 상태 `error`)은 원칙 1 에 따라 "오류" 로 쓴다.
@@ -65,7 +65,9 @@ etag: "sha256-82ec51aad9b0e87187d1138082dea614841252da51d58f8c0148934ade004a2a"
 - [용어 사전 — 관측과 운영](CLE-GLOSSARY-OBS.md) (`CLE-GLOSSARY-OBS`)
 - [용어 사전 — API 와 개발 규약](CLE-GLOSSARY-API.md) (`CLE-GLOSSARY-API`)
 
-- [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) (`CLE-GLOSSARY-POLY`): 여러 영역에 걸친 같은 말의 구분 표기
+- [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) (`CLE-GLOSSARY-STATUS`): enum 값의 화면 라벨과 본문 표기
+- [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) (`CLE-GLOSSARY-POLY`): 여러 영역에 걸친 같은 말의 구분 표기. 단어를 한국어로 적는 행이 있다
+- [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) (`CLE-GLOSSARY-POLY-EN`): 단어를 영문이나 코드 표기로 적는 행
 - [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md) (`CLE-GLOSSARY-OPEN`): 표준을 아직 정하지 못한 표기
 
 하위 문서의 개요에는 이 절을 가리키는 안내 한 줄과 그 문서에만 해당하는 주석만 둔다. 표의 열 순서와 표기 원칙은 이 문서가 정한다. 용어 사전 문서(색인과 하위 문서)에는 본문 머리 줄 `> 구현 상태:` 을 두지 않는다.
@@ -113,145 +115,7 @@ etag: "sha256-82ec51aad9b0e87187d1138082dea614841252da51d58f8c0148934ade004a2a"
 
 ## 상태값과 enum 표기
 
-enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응표대로 쓴다. 값 집합의 기준은 각 값을 정한 기준 문서이고 이 절은 화면 라벨과 본문 표기의 정본이다. 기준 문서는 실행 · 노드 실행 · 흐름 지시 상태가 [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md), 에러 처리 정책이 [노드 에러 처리 정책](CLE-NODE/CLE-NODE-ERROR.md), 통합이 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md), 지식 저장소가 [문서 임베딩](CLE-KB/CLE-KB-EMBED.md), 관측이 [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md)다. 하위 문서의 용어 행은 값 목록 대신 이 절을 가리킨다. 값마다 다른 동작은 용어 행에 둘 수 있고 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 은 뜻을 가르려고 값을 함께 적는다. 화면 라벨이 문서마다 다르게 적힌 경우는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md)에 모았다.
-
-### 실행 상태 (`Execution.status`)
-
-| enum | 화면 라벨 | 본문 표기 | 비고 |
-| --- | --- | --- | --- |
-| `pending` | 대기 중 | 대기 중 | 실행 내역 필터에는 없다. |
-| `running` | 실행 중 | 실행 중 | 없음 |
-| `waiting_for_input` | 대기 | 입력 대기 | 화면 라벨이 "대기 중" 과 헷갈린다(결정 항목 D28). |
-| `completed` | 완료 | 완료 | 통계 범례는 "성공" 이다(결정 항목 D31). |
-| `failed` | 실패 | 실패 | 없음 |
-| `cancelled` | 취소됨 | 취소됨 | 사용자 중지와 시스템 취소를 모두 포함한다. |
-
-### 노드 실행 상태 (`NodeExecution.status`)
-
-실행 상태 여섯 값에 `skipped` 가 더해진다.
-
-| enum | 캔버스 표시 | 본문 표기 |
-| --- | --- | --- |
-| `pending` | 변화 없음 | 대기 중 |
-| `running` | 실행 중(파란 테두리) | 실행 중 |
-| `waiting_for_input` | 입력 대기 중 | 입력 대기 |
-| `completed` | 성공(초록 체크) | 완료 |
-| `failed` | 실패(빨간 테두리) | 실패 |
-| `cancelled` | 없음 | 취소됨 |
-| `skipped` | 건너뜀(회색) | 건너뜀 |
-
-### 흐름 지시 상태 (`NodeHandlerOutput.status`)
-
-| 값 | 본문 표기 | 뜻 |
-| --- | --- | --- |
-| 없음(`undefined`) | 일반 완료 | 다음 노드로 넘어간다. |
-| `waiting_for_input` | 입력 대기 | 엔진이 park 한다. |
-| `resumed` | 재개 출력 | 입력을 받은 직후 한 번 보이는 상태. |
-| `ended` | 대화 종료 | AI 노드가 멀티턴 대화나 단일 턴 실행을 마친다. |
-| `requires_integration` | 통합 필요 | 통합 서비스를 쓸 수 없을 때. |
-
-### 에러 처리 정책 (`config.errorHandling.policy`)
-
-| enum | 화면 라벨 | 본문 표기 |
-| --- | --- | --- |
-| `stop_workflow` | 워크플로우 중단 | 워크플로우 중단(기본) |
-| `skip_node` | 노드 건너뛰기 | 노드 건너뛰기 |
-| `use_default_output` | 기본 출력 사용 | 기본 출력 사용 |
-| `retry` | 재시도 | 노드 재시도 |
-| `route_to_error_port` | 에러 포트로 라우팅 | 에러 포트로 라우팅 |
-
-항목 에러 정책(`config.errorPolicy`)은 ForEach·Map 이 `stop`·`skip`·`continue`, Parallel 이 `stop`·`continue`·`cancel-others-on-fail` 을 쓴다. 본문에는 값을 그대로 적는다.
-
-### 트리거와 실행 출처
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| `Trigger.type` | `webhook`, `schedule`, `manual` | 웹훅, 스케줄, 수동 | 웹훅 트리거, 스케줄 트리거, 수동 트리거 |
-| `triggerSource`(실행 출처) | `subworkflow`, `manual`, `schedule`, `webhook`, `unknown` | 서브 워크플로우, 수동 실행, 스케줄, Webhook, — | 서브 워크플로우, 수동 실행, 스케줄, 웹훅, 알 수 없음 |
-| `__triggerSource`(엔진 마커) | `manual`, `webhook`, `schedule` | 없음 | 진입 경로 마커 |
-| `triggerType`(큐 우선순위) | `manual`, `webhook`, `schedule` | 없음 | 우선순위 입력 |
-| `result.cancelledBy` | `user`, `system`, `timeout` | 없음 | 사용자, 시스템, 시간 초과 |
-
-### 워크스페이스와 계정
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| `Workspace.type` | `personal`, `team` | 개인 워크스페이스, 팀 워크스페이스 | 같음 |
-| `WorkspaceMember.role` | `owner`, `admin`, `editor`, `viewer` | 소유자, 관리자, 멤버, 뷰어 | 소유자, 관리자, 편집자, 뷰어(`editor` 화면 라벨은 결정 항목 D10) |
-| `LoginHistory.event` | `login_success`, `login_failed`, `totp_failed`, `webauthn_failed`, `logout`, `session_revoked`, `token_reuse_detected` | 로그인 성공, 로그인 실패, 2FA 실패, 없음, 로그아웃, 세션 강제 종료, 토큰 재사용 감지 | 화면 라벨과 같게 쓴다. `webauthn_failed` 는 "Passkey 인증 실패" 로 쓴다. |
-
-### 통합
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| `Integration.status` | `connected` | 연결됨(필터), Connected(목록 배지) | 연결됨 |
-| 같은 필드 | `expired` | 만료됨, Expired | 만료됨 |
-| 같은 필드 | `error` | 오류, Error | 오류 |
-| 같은 필드 | `pending_install` | Pending install(배지), 필터 없음 | 설치 대기 |
-| 화면 필터 전용 | `expiring`, `attention` | 만료 임박, 주의 필요 | 만료 임박, 주의 필요 |
-| `Integration.scope` | `personal`, `organization` | 개인, 조직 | 개인, 조직 |
-| `status_reason`(오류) | `auth_failed`, `insufficient_scope`, `network`, `unknown_error` | 없음 | 값 그대로 |
-| `status_reason`(만료) | `token_expired`, `install_timeout` | 없음 | 값 그대로 |
-| `status_reason`(설치 대기) | `oauth_*` 콜백 실패 사유 | 사유별 안내 문구 | 값 그대로 |
-| 응답 전용 | `credentials_unreadable` | 없음 | DB 에 없는 응답 전용 값으로 밝혀 적는다. |
-
-통합 목록 배지는 영문 라벨을 코드에 직접 적어 두었다. 대응표는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md) 의 「통합 상태 배지」 항목(D30)에 있다.
-
-### 지식 저장소
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| `Document.embedding_status`, `graph_extraction_status` | `pending` | 대기 중 | 대기 중 |
-| 같은 필드 | `processing` | 처리 중 | 처리 중 |
-| 같은 필드 | `completed` | 준비됨 | 준비됨(처리 완료) |
-| 같은 필드 | `error` | 재시도 중 | 재시도 중(일시 에러) |
-| 같은 필드 | `failed` | 실패 | 실패(최종) |
-| `reembed_status`, `reextract_status` | `idle`, `in_progress` | 재임베딩 중(진행 중일 때만) | 대기, 진행 중 |
-| `rag_mode` | `vector`, `graph` | Vector — 유사도 검색, Graph — entity·relation 그래프 검색 | Vector RAG, Graph RAG |
-| `rerank_mode` | `off`, `cross_encoder`, `cross_encoder_llm` | 사용 안 함, Cross-encoder, Cross-encoder + LLM grading | 리랭킹 끔, Cross-encoder, Cross-encoder + LLM 그레이딩 |
-| KB 도구 결과 | `not_searchable`, `search_failed`, `grounding: none` | 재임베딩 필요 · 검색 불가(검색 불가만) | 검색 불가, 검색 실패, 근거 없음 |
-
-### AI 노드와 에이전트 메모리
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| `mode` | `single_turn`, `multi_turn` | Single Turn, Multi Turn | 단일 턴, 멀티턴 |
-| `memoryStrategy` | `manual`, `summary_buffer`, `persistent` | 없음 | 값 그대로(설명은 "수동·요약 버퍼·영속"). 노드마다 쓸 수 있는 값이 다르다([AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트](CLE-NODE-AI/CLE-NODE-AI-COMMON-CONTEXT.md)) |
-| `ModelConfig.kind` | `chat`, `embedding`, `rerank` | Chat, Embedding, Rerank | 같음 |
-| 에이전트 메모리 `kind` | `fact`, `preference`, `entity` | 사실, 선호, 엔티티 | 사실, 선호, 엔티티(메모리 종류) |
-| 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로별 `interactionType` 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
-| 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다 |
-| 항목 출처 | `presentation_user`, `ai_user`, `ai_assistant`, `ai_tool`, `system`(+화면 `system_error`, `rag`) | 없음 | 값 그대로 |
-
-### 관측
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| 큐 건강도 `health` | `healthy`, `degraded`, `down` | 정상, 지연, 점검 필요(전체는 시스템 정상, 일부 지연, 점검 필요) | 정상, 지연, 점검 필요 |
-| 헬스 체크 `status` | `healthy`, `unhealthy`(구성 요소 `redis` 는 Redis 미설정이면 `unconfigured`) | 없음 | 정상, 비정상 |
-| 발송 건강도 `notification_health` | `unknown`, `healthy`, `degraded` | 확인 안 됨, 정상, 저하됨 | 확인 안 됨, 정상, 저하됨 |
-| 채널 건강도 `chat_channel_health` | `unknown`, `healthy`, `degraded` | 확인 안 됨, 정상, 저하됨 | 확인 안 됨, 정상, 저하됨 |
-| `Notification.channel` | `in_app`, `email`, `both` | 없음 | 인앱, 이메일, 둘 다 |
-| `AlertRule.type` | `failure_rate`, `duration`, `llm_cost` | 실패율, 평균 전체 경과, LLM 비용 | 같음 |
-| `AlertRule.channel` | `in_app`, `email` | 없음(화면 사전에 "이메일"·"웹훅" 문구가 있지만 쓰는 화면이 없다) | 인앱, 이메일 |
-
-### 외부 상호작용과 채널
-
-| 필드 | 값 | 화면 라벨 | 본문 표기 |
-| --- | --- | --- | --- |
-| `tokenStrategy` | `per_execution`, `per_trigger` | Per Execution, Per Trigger | 실행 단위, 트리거 단위 |
-| 채널 `provider` | `telegram`, `slack`, `discord` | Telegram, Slack, Discord | 같음 |
-| `uiMapping.formMode` | `auto`, `native_modal`, `multi_step` | 자동, 네이티브 모달, multi_step | 자동, 네이티브 모달, 다단계 질문 |
-| `uiMapping.visualNode` | `auto`, `text`, `photo` | auto, text, photo | 값 그대로 |
-
-### 카탈로그와 스펙 문서
-
-| 필드 | 값 | 본문 표기 |
-| --- | --- | --- |
-| 카탈로그 상태 | `supported`, `planned`, `deprecated` | 지원, 지원 예정, 폐기 |
-| 문서 상태(`doc_status`) | `draft`, `in_review`, `approved` | 값 그대로. NERV 문서의 승인 단계다. 미러 frontmatter 의 `status` 가 이 값이다. |
-| 구현 상태(본문 머리 줄) | 구현됨, 부분 구현, 미구현 | 값 그대로. 문서가 약속한 기능이 코드에 있는지 적는다. |
-| 옛 스펙 상태(`status`) | `backlog`, `spec-only`, `partial`, `implemented`, `archived` | 옛 스펙 트리 frontmatter 의 값이었다(옛 트리는 지웠다). 새 문서에는 쓰지 않는다. 카탈로그 상태와 섞지 않는다. |
+실행 상태 · 통합 상태 같은 enum 값의 화면 라벨과 본문 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 가 정본이다. enum 값은 백틱으로 적는다. 하위 문서의 용어 행은 값 목록 대신 이 절을 가리킨다.
 
 ## Rationale
 
@@ -296,30 +160,38 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 
 NERV Task `CLE-T-V22XN8` 의 정의 보정이다. 하위 문서마다 고친 행은 그 문서의 같은 이름 소절에 있다.
 
-- **원칙 14(정의에 수치를 적지 않는다)**: 기준 문서가 수치를 바꾸면 사전이 뒤처지는데 사전을 읽는 가드가 없어 수치는 기준 문서 링크에 맡긴다. 값 이름 없이 개수만 적은 분류는 값이 늘면 낡아서 개수를 지웠다. 값 이름을 함께 적은 행은 값 이름이 정의의 일부라 개수를 두었다. 색인 표에 있는 enum 의 값 목록은 원칙 14 대신 「상태값과 enum 표기」 의 정본 규칙이 다룬다. 수치를 남기고 동기 가드를 두는 안은 기준 문서마다 수치를 찾는 규칙이 필요해 택하지 않았다.
+- **원칙 14(정의에 수치를 적지 않는다)**: 기준 문서가 수치를 바꾸면 사전이 뒤처지는데 사전을 읽는 가드가 없어 수치는 기준 문서 링크에 맡긴다. 값 이름 없이 개수만 적은 분류는 값이 늘면 낡아서 개수를 지웠다. 값 이름을 함께 적은 행은 값 이름이 정의의 일부라 개수를 두었다. 상태값 표에 있는 enum 의 값 목록은 원칙 14 대신 「상태값과 enum 표기」 의 정본 규칙이 다룬다. 수치를 남기고 동기 가드를 두는 안은 기준 문서마다 수치를 찾는 규칙이 필요해 택하지 않았다.
 - **원칙 8 예외(통합 상태 `error` 는 「오류」)**: 통합 상태 이름은 화면 라벨이 「오류」 라 원칙 1(화면 문구)이 먼저다. 결정 항목 D30(통합 상태 배지)이 정해지면 이 예외와 결정 항목 D09(에러 · 오류 이름)를 함께 고친다.
 - **원칙 10(결정 항목 번호)**: 하위 문서의 「(결정 항목)」 이 어느 항목인지 알 수 없어 번호를 붙였다. NERV 전환 계획의 결정 D10~D12 는 결정 항목 D10~D12 와 글자가 같아서 결정 항목 번호는 OPEN 링크나 「결정 항목」 이라는 말과 함께만 쓰게 했다. `D` 뒤 두 자리만 허용해 한 자리 `D4` 같은 문서 안 결정 레이블과도 모양을 가른다. 다른 문서의 `R-<n>` 은 여러 스펙이 이미 서로의 Rationale 을 가리키는 데 써서 막지 않고 문서 링크 · 항목 제목과 함께 쓰게 했다.
-- **상태값의 정본**: 같은 값 목록이 두 곳에 있었다. 하위 문서 행은 「상태값과 enum 표기」 를 가리킨다.
 - **「문서」 절**: 제목만으로 `INT` · `IX` · `WS` 같은 키를 떠올리기 어려워 키를 함께 적었다.
 
 ### 문서를 영역별로 나눈 이유
 
 결정일: 2026-10-02
 
-사전이 NERV 초안 한 번에 담기지 않을 만큼 커져서 `## 용어` 의 영역 절과 「다의어 구분」 · 「결정이 필요한 표기」를 하위 문서로 옮겼다. 표기 원칙 · 약어 · 상태값 표기는 모든 문서에 걸치는 규칙이라 이 문서에 남겼다.
+사전이 NERV 초안 한 번에 담기지 않을 만큼 커져서 `## 용어` 의 영역 절과 「다의어 구분」 · 「결정이 필요한 표기」를 하위 문서로 옮겼다. 표기 원칙 · 약어 · 상태값 표기는 모든 문서에 걸치는 규칙이라 이 문서에 남겼다. 상태값 표기는 2026-12-24 에 하위 문서로 옮겼다(「「상태값과 enum 표기」 를 하위 문서로 옮겼다」).
 
-- 「다의어 구분」은 여러 영역에 걸친 같은 말을 한 표에서 가르려고 쪼개지 않았다.
-- 한 용어는 한 문서에만 정의한다. 하위 문서는 `convention` 타입이고 부모는 이 문서다.
+- 「다의어 구분」은 여러 영역에 걸친 같은 말을 한 표에서 가르려고 쪼개지 않았다. 2026-12-24 에 단어 표기에 따라 두 문서로 나눴다.
+- 한 용어는 한 문서에만 정의한다. 하위 문서는 `convention` 타입이고 부모는 이 문서다. 「다의어 구분(영문 · 코드 표기)」 만 「다의어 구분」 에서 나눈 문서라 부모가 `CLE-GLOSSARY-POLY` 다(2026-12-24).
 - 하위 문서 제목은 `용어 사전 — <영역 이름>` 이다. 영역 이름만 쓰면 노드 · 실행 · 트리거 같은 영역 문서 제목과 글자까지 같아진다. 링크 텍스트도 이 제목을 그대로 쓴다(표기 원칙 11).
 - `CLE-GLOSSARY-WS` 의 `WS` 는 워크스페이스다. 키는 만든 뒤 바꿀 수 없어 그대로 두고 약어 표에 적었다.
 - 다른 문서의 머리 줄은 색인인 이 문서를 가리킨다. 특정 결정이나 정의를 가리키는 본문 링크는 하위 문서로 옮긴다.
+
+### 「상태값과 enum 표기」 를 하위 문서로 옮겼다
+
+결정일: 2026-12-24
+
+색인 본문이 문서 크기 한도에 닿아 원칙이나 약어를 더할 수 없었다(NERV Task `CLE-T-S56K6B`). 2026-10-02 에는 상태값 표기를 모든 문서에 걸치는 규칙으로 보고 색인에 남겼다. 상태값 표는 특정 enum 의 라벨을 찾을 때만 보는 대응표라 문서를 쓸 때마다 읽는 표기 원칙 · 약어와 쓰임이 다르다. 그래서 이 표만 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 로 옮기고 색인에는 같은 제목의 짧은 절을 남겼다. 하위 문서의 용어 행은 고치지 않아도 이 절에서 새 문서로 이어진다.
+
+- 기각한 대안: 표기 원칙이나 약어를 옮기는 안. 문서를 쓸 때마다 색인과 새 문서를 둘 다 읽어야 한다.
+- 기각한 대안: 상태값 표를 영역별 용어 문서로 나누는 안. 실행 상태와 노드 실행 상태처럼 값이 겹치는 enum 의 라벨을 한 문서에서 견줄 수 없다.
+- 같은 날 「다의어 구분」 도 단어 표기에 따라 두 문서로 나눴다. 이유는 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) Rationale 에 있다.
 
 ### 표와 용어를 고친 기록
 
 - **리뷰 용어 (2026-10-01)**: 리뷰 결과가 NERV 레코드가 됐다. "리뷰 세션" 은 로컬 디렉터리로 좁히고([용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md)) NERV 쪽 단위에 라운드 · 발견 · 처분이라는 이름을 두었다([용어 사전 — API 와 개발 규약](CLE-GLOSSARY-API.md)).
 - **건강도 행 (2026-10-05)**: 「발송·채널 건강도」 행을 「발송 건강도」 · 「채널 건강도」 로 나눴다. 이유는 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) Rationale 에 있다. 두 컬럼의 DB 타입을 합칠지는 정하지 않는다.
 - **HMAC 행 (2026-11-12)**: 채팅 채널의 HMAC 은 [Slack 어댑터](CLE-CHAT/CLE-CHAT-SLACK.md) 인바운드 서명 검증뿐이다. Telegram · Discord 는 다른 방식으로 검증한다.
-- **평균 전체 경과 (2026-11-14)**: `AlertRule.type` 의 `duration` 라벨만 「평균 실행 시간」 에서 바꿨다(값은 완료 실행의 `duration_ms` 평균 그대로). 이름은 [용어 사전 — 관측과 운영](CLE-GLOSSARY-OBS.md) 과 [통계](CLE-OBS/CLE-OBS-STATS.md) 를 따른다.
 
 ### 요구사항 ID 를 본문에서 인용할 수 있게 했다
 
@@ -348,9 +220,8 @@ NERV Task `CLE-T-V22XN8` 의 정의 보정이다. 하위 문서마다 고친 행
 - 기각한 대안: 고칠 때마다 지우는 안, 노드 문서만 지우는 안, 한 번에 지우는 안(미러 164편). 모두 색인을 비우는데 대신할 곳이 없다. [Slack 어댑터](CLE-CHAT/CLE-CHAT-SLACK.md) · [Telegram 어댑터](CLE-CHAT/CLE-CHAT-TELEGRAM.md) 는 이 결정 전에 지웠고 되살리지 않았다.
 - 예외가 아니라던 앞 기록을 NERV Task `CLE-T-649054` 가 뒤집었다.
 
-### 원칙 3 예외와 흐름 지시 상태 `ended`
+### 원칙 3 예외를 적었다
 
 결정일: 2026-11-19
 
-- **원칙 3 예외**: 배경은 [용어 사전 — 트리거](CLE-GLOSSARY-TRIG.md) Rationale 에 있다(NERV Task `CLE-T-YQMP4N`).
-- **`ended`**: 단일 턴 AI 노드도 이 값으로 끝나 정의를 넓혔다(NERV Task `CLE-T-TC36RK`). 내는 노드가 없는 `requires_playwright` 는 올리지 않았다(NERV 질문 `01a1f2b8-ae38-71bd-bd4b-f4e01e99337c` 답 A).
+배경은 [용어 사전 — 트리거](CLE-GLOSSARY-TRIG.md) Rationale 에 있다(NERV Task `CLE-T-YQMP4N`).

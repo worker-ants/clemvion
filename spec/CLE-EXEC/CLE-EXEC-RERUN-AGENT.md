@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-AGENT"
 title: "재실행 — dry-run 의 AI 에이전트 도구"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "b48ddd540d83f0d8d3ddc5a4f98b1cd3835a3dd1372605a0e8e387ffc7438b44"
+content_hash: "42eb8f96f5d34e8d0b38d65025afd3b52877313589a948c347862f2b0e180dd5"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "b8354d6ffed6cbc5e8fe8d0bb8319dd1c52df6b352a267ec71c1ad24a72412cf"
-etag: "sha256-5cbea79a97a628d5fd25792da8120e4e11fa774fb04f0f8fd48bc9ec1ba3c027"
+mirror_sha256: "1156c74259769b8209e1d1210f1de393583deb5d5d4fe2ac9d5421e22146b63e"
+etag: "sha256-aff91cd8e36a316690a865b7163e1df353fc6565f0e1838789c867a431a4adf9"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-5cbea79a97a628d5fd25792da8120e4e11fa774fb04f0f8fd48bc9ec1ba3c027"
 
 ## LLM 호출
 
-AI 노드(AI 에이전트, 텍스트 분류기, 정보 추출기, SOP 에이전트)의 LLM 호출은 외부 호출이지만 dry-run 에서도 **그대로 한다**. SOP 에이전트 노드는 아직 구현하지 않았고 기준은 [SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) 이다.
+AI 노드(AI 에이전트, 텍스트 분류기, 정보 추출기, SOP 에이전트)의 LLM 호출은 외부 호출이지만 dry-run 에서도 **그대로 한다**. SOP 에이전트 노드의 기준은 [SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) 이다.
 
 - LLM 응답이 하류 분기 결정에 바로 쓰인다(예: AI 에이전트의 도구 선택, 텍스트 분류기의 카테고리).
 - LLM 호출은 보통 부수효과가 아니다. 응답을 받을 뿐 외부 시스템 상태를 바꾸지 않는다.

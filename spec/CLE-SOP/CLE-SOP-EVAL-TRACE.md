@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "4bbbc854f1642957dd4d76e67a62a1cda21e22680940aedceb883558b0a56929"
+content_hash: "912ef514324c81da08a92ac6ec8063fc4263e9f77620403decb4f3e307125565"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "8fea20eae9dc94791dc61b7b2cf1e4c8c8bfaa90075657f5ac6558009d730e9c"
-etag: "sha256-e515167674b8a29d454338d4235f91f50923f786195448a6a87d3e189273865d"
+mirror_sha256: "68765431773794c9480fd37cbb3379356af264ad67d309e0de4e3d4865cfbac8"
+etag: "sha256-06bf877bc37b9355b5c5287a28a30ec55aee8580649d54ffb291094881cc3ca0"
 ---
 ## 개요
 
@@ -25,16 +25,16 @@ etag: "sha256-e515167674b8a29d454338d4235f91f50923f786195448a6a87d3e189273865d"
 | 이름 | 정본 |
 | --- | --- |
 | 단계 이름과 순서, 턴 결과, LLM 연산 이름 | [SOP 턴 처리](CLE-SOP-TURN.md) |
-| 안내 문서 검색을 부르는 규칙 | [SOP 턴 처리 — LLM 연산](CLE-SOP-TURN-LLM.md#안내-문서-검색) |
+| 안내 문서 검색을 부르는 규칙 | [SOP 턴 처리 — 응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색) |
 | 요청 건 상태, 이동 종류, 승인 버전 이행의 경우, 잠금 키 | [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) |
 | 값 출처 태그 6종 | [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그) |
-| 도구 결과 필드와 에러 분류 | [SOP 도구 실행기](CLE-SOP-TOOL.md#결과) |
+| 도구 결과 필드와 에러 분류 | [SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과) |
 | 출력 포트, 처리 넘김 사유, 확인 카드 응답 형식 | [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) |
 
 ### 하위 문서
 
-- [추적 이벤트 세부 필드](CLE-SOP-EVAL-TRACE-FIELDS.md): 턴 입력, 안내 문서 검색, 도구 실패의 근거 코드, 턴 소요 시간, `concept.claimed` · `candidates.narrowFailed` · `unmatched` 판정
-- [추적 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md): 행 크기 상한과 `truncated[]`, 보존 기간, 범위 컬럼의 FK
+- [추적 이벤트 세부 필드](CLE-SOP-EVAL-TRACE-FIELDS.md): 턴 입력, 안내 문서 검색, 도구 호출과 LLM 호출의 필드, 도구 실패의 근거 코드, 턴 소요 시간, `concept.claimed` · `candidates.narrowFailed` · `unmatched` 판정
+- [추적 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md): 저장 테이블의 컬럼과 인덱스, 행 크기 상한과 `truncated[]`, 보존 기간, 범위 컬럼의 FK
 
 ## 공통 필드
 
@@ -72,8 +72,8 @@ etag: "sha256-e515167674b8a29d454338d4235f91f50923f786195448a6a87d3e189273865d"
 | `automation` | 자동화 수준을 정할 때 | `procedureId`, `level`(`auto` · `confirm` · `approve`), `raised`(조건 때문에 수준이 올라갔는가) |
 | `confirm` | 확인 카드를 만들거나 답을 받을 때 | `procedureId`, `actionId`, `version`(카드를 만든 승인 버전), `state`(`requested` · `confirmed` · `cancelled` · `modified` · `stale`) |
 | `lock` | 잠금을 걸거나 기다리거나 풀 때 | `op`(`acquire` · `wait` · `release`), `key`(`{ classId, value }` 잠금 클래스 ID 와 값), `holder`(`wait` 일 때 잠금을 가진 요청 건) |
-| `tool_call` | 실행기 호출이 끝났을 때 | 아래 「도구 호출」 |
-| `llm` | LLM 호출이 끝났을 때 | 아래 「LLM 호출」 |
+| `tool_call` | 실행기 호출이 끝났을 때 | [도구 호출](CLE-SOP-EVAL-TRACE-FIELDS.md#도구-호출)의 필드 |
+| `llm` | LLM 호출이 끝났을 때 | [LLM 호출](CLE-SOP-EVAL-TRACE-FIELDS.md#llm-호출)의 필드 |
 | `case` | 요청 건 상태가 바뀌거나 요청 건을 지울 때 | `status`, `prev`, `concept`(요청 건을 연 개념 ID), `waited`(대기열에서 올렸으면 `{ turns, reason }`. `reason` 은 `active_limit` · `depends_on`), `dropped`(안전망으로 지운 요청 건이면 `stated`. 이때 `status` 는 없다) |
 | `handoff` | 처리를 넘기기로 했을 때 | `reason`(처리 넘김 사유), `heldActions[]`(넘김 시점에 모든 요청 건이 보류한 action. 항목마다 `caseId` · `contractId` · `args`) |
 | `limit` | 한도를 넘었을 때 | `counter`, `value`, `limit` |
@@ -91,46 +91,18 @@ etag: "sha256-e515167674b8a29d454338d4235f91f50923f786195448a6a87d3e189273865d"
 - `confirm` 의 `modified` 는 결정이 아니다. 고객이 값을 고치면 같은 카드의 `requested` 가 다시 온다. `stale` 은 요청 건 · 보류 action · 승인 버전이 맞지 않아 실행하지 않은 응답이다.
 - 1단계는 승인 수준(`approve`)에 닿아도 대화 안에서 승인을 받지 않는다. `automation`(`approve`) 다음에 `handoff`(`approval_required`)가 온다.
 - `lock.key` 는 같은 값이라도 잠금 클래스가 다르면 다른 잠금이다.
-- `error` 는 runner 가 LLM 호출 실패에 `scope: llm` 으로 남기고, runner 예외와 재개 턴 에러는 노드가 `scope: runner` 로 남긴다. 도구 실패는 실행기가 예외 대신 실패 결과로 돌려주므로([SOP 도구 실행기 — 결과](CLE-SOP-TOOL.md#결과)) `tool_call` 에만 남는다.
+- `error` 는 runner 가 LLM 호출 실패에 `scope: llm` 으로 남기고, runner 예외와 재개 턴 에러는 노드가 `scope: runner` 로 남긴다. 도구 실패는 실행기가 예외 대신 실패 결과로 돌려주므로([SOP 도구 실행기 — 호출 인터페이스 「결과」](CLE-SOP-TOOL-IFACE.md#결과)) `tool_call` 에만 남는다.
 - 턴 처리의 넘김 결과에는 넘김을 일으킨 요청 건의 `pendingAction` 하나만 있고 다른 요청 건의 보류 action 은 `cases` 안에 있다. `handoff.heldActions[]` 는 둘을 모아 한 배열로 싣는다. 보류 action 이 없는 요청 건은 넣지 않는다.
 - `node_end` 의 `port` · `handoffReason` 은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 이름을 쓴다.
 - 엔진이 재개 턴 에러로 노드 실행을 `failed` 로 마감할 때 `node_end.port` 는 `error` 다. 에러 출력의 `port` 와 같은 값이다. 엔진은 이 포트로 라우팅하지 않으므로 다음 노드로 나간 포트를 뜻하지 않는다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md)).
 
 ### 도구 호출
 
-필드는 실행기 결과([SOP 도구 실행기](CLE-SOP-TOOL.md#결과))에서 이름을 바꾸지 않고 옮긴다.
-
-| 필드 | 뜻 |
-| --- | --- |
-| `callId` | 실행기 호출 ID. 다시 시도할 때마다 새로 만든다 |
-| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` 가운데 하나다 |
-| `effect` | 계약 종류(`type`). `read` · `create` · `update` · `delete` 가운데 하나이고 `read` 가 아니면 상태 변경 호출이다 |
-| `args` | 인자 이름마다 `{ value, source }` |
-| `ok` · `errorClass` · `code` · `sourceCode` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`), [근거 코드](CLE-SOP-EVAL-TRACE-FIELDS.md#도구-실패의-근거-코드) |
-| `attempt` | 같은 action 의 몇 번째 시도인지(1부터) |
-| `durationMs` | 실행기에 들어가서 나올 때까지 걸린 시간 |
-| `dryRun` | 모의 응답을 받았는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
-| `replayed` | 같은 실행 키로 성공한 기록의 출력을 돌려받았는가 |
-| `owner` | `required`(소유자 도구인가), `method`(`path` · `check` · null), `result`(`matched` · `mismatched` · `no_principal` · null) |
-| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs`([외부 호출 기록](CLE-SOP-TOOL.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
-| `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
-| `outputFields[]` | 응답 매핑으로 얻은 출력 필드 이름. 값은 싣지 않는다 |
+실행기 결과([SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과))에서 이름을 바꾸지 않고 옮긴다. 도구 계약과 바인딩, 인자의 값과 출처, 성공 여부와 에러 분류, 소요 시간, 소유권 판정, 외부 호출 기록이 든다. 필드 표는 [도구 호출](CLE-SOP-EVAL-TRACE-FIELDS.md#도구-호출)에 있다.
 
 ### LLM 호출
 
-| 필드 | 뜻 |
-| --- | --- |
-| `op` | LLM 연산 이름 |
-| `role` | 쓴 모델 설정. `judgment`(판단용) · `compose`(응답 작성용) |
-| `promptVersion` · `promptHash` | 프롬프트 이름과 버전, 본문 해시(SHA-256 앞 12자) |
-| `provider` · `model` · `params` | 프로바이더, 모델, 생성 설정(온도 · 최대 토큰 등) |
-| `usage` | `input` · `output` · `thinking` 토큰 수 |
-| `durationMs` | 호출 소요 시간. 재생한 호출은 0 이다 |
-| `finish` | `stop` · `length` · `other` |
-| `schemaViolation` | 응답이 JSON 스키마를 어겼는가 |
-| `reasoningChars` | 생각 출력의 길이. 내용은 싣지 않는다 |
-| `callIndex` | 같은 턴 `turnDebug` 항목의 `llmCalls` 안 위치 |
-| `replayed` | SOP 골든셋 재생에서 기록을 돌려준 호출인가 |
+연산, 모델 설정, 프롬프트 버전과 해시, 사용량, 소요 시간, `turnDebug` 안 위치를 싣는다. 본문은 싣지 않는다. 필드 표는 [LLM 호출](CLE-SOP-EVAL-TRACE-FIELDS.md#llm-호출)에 있다.
 
 ## id 만 담는 규칙
 
@@ -141,13 +113,15 @@ etag: "sha256-e515167674b8a29d454338d4235f91f50923f786195448a6a87d3e189273865d"
 | 이벤트 | 싣는 값 |
 | --- | --- |
 | `turn_start` | 고객 메시지 본문, 확인 카드 응답의 결정과 고친 값, 트리거가 넘긴 고객 식별(`identity`)과 runner 가 쓴 회원 ID(`principal`) |
-| `acquire` | 받거나 거부한 값과 보여 준 후보 값. [내부용 값](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)은 싣지 않는다 |
+| `acquire` | 받거나 거부한 값과 보여 준 후보 값. [내부용 값](CLE-SOP-TURN-VALID-ACCESS.md#llm-에-넘기는-데이터)은 싣지 않는다 |
 | `tool_call` | 인자 값. 내부용 값도 싣는다 |
 | `handoff` | 보류한 action 의 인자 값. 내부용 값도 싣는다 |
 | `lock` | 잠금 키 값(예: 주문번호) |
 | `knowledge` | 안내 문서 검색어(고객 메시지 원문)와 결과 문서의 점수 |
 | `reply` | 고객에게 보낸 응답 |
 | `error` | 에러 메시지 |
+
+고객 식별을 싣는 근거는 [고객 식별은 턴 시작에 그 시점 값으로 싣는다](CLE-SOP-EVAL-TRACE-FIELDS.md#고객-식별은-턴-시작에-그-시점-값으로-싣는다)에 있다.
 
 - 자격 증명은 저장 전에 가린다. 문자열 길이 · 배열 항목 수 · 이벤트 크기의 상한과 줄인 경로를 적는 `data.truncated[]` 는 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)이 정한다.
 - `tool_call` 의 출력 값은 싣지 않는다. 판단에 쓴 출력 값은 `acquire` 가 출처 `api` 로 싣는다.
@@ -192,30 +166,7 @@ sequenceDiagram
 
 ## 저장 테이블
 
-`sop_trace_event` 는 append-only 다. 행을 지우는 경로는 실행 삭제의 연쇄 하나뿐이다.
-
-| 컬럼 | 타입 | 설명 |
-| --- | --- | --- |
-| `id` | BIGSERIAL | PK. 이벤트 순서 |
-| `workspace_id` | UUID | 워크스페이스. 지표 범위. FK 없음 |
-| `workflow_id` | UUID | 워크플로우. FK 없음 |
-| `execution_id` | UUID | FK → Execution (ON DELETE CASCADE) |
-| `node_execution_id` | UUID | 노드 실행 |
-| `node_id` | UUID | 노드 |
-| `session_id` | UUID | 대화 |
-| `turn_index` | Integer | 턴 번호 |
-| `case_id` | Varchar? | 요청 건 |
-| `book_id` | UUID | 절차집 |
-| `book_version` | Integer | 승인 버전 |
-| `type` | Varchar(32) | 이벤트 종류 |
-| `data` | JSONB | 종류별 필드 |
-| `at` | TimestampTZ | 이벤트가 생긴 시각 |
-
-- 인덱스는 셋이다. `(execution_id, id)` 는 탭 조회, `(session_id, id)` 는 대화 단위 조회, `(workspace_id, type, at)` 은 지표 리포트가 쓴다.
-- `node_execution_id` · `node_id` · `book_id` 에는 FK 를 두지 않는다. 노드 실행은 실행과 함께 지워지고 절차집을 지워도 추적은 실행이 남아 있는 동안 남는다.
-- `workspace_id` · `workflow_id` 에도 FK 를 두지 않는다. 지표 범위를 실행과 조인하지 않고 거르려고 옮겨 적은 값이다. 워크스페이스나 워크플로우를 지우면 실행이 CASCADE 로 지워지고 이 테이블의 행도 그 연쇄로 함께 지워진다([FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)). 근거는 [범위 컬럼](CLE-SOP-EVAL-TRACE-STORE.md#범위-컬럼)에 있다.
-- 따로 보존 기간을 두지 않는다([보존 기간](CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)).
-- 한 턴의 이벤트는 버퍼 순서대로 넣는다. 그래서 같은 턴 안에서는 `id` 순서가 생긴 순서와 같다.
+추적 이벤트는 append-only 테이블 `sop_trace_event` 에 쌓는다. 행은 실행을 지울 때 `execution_id` FK 의 CASCADE 로만 지워진다. 컬럼과 인덱스, FK 를 두지 않는 컬럼은 [저장 테이블](CLE-SOP-EVAL-TRACE-STORE.md#저장-테이블)에 있다.
 
 ## 실시간 전달
 
@@ -290,6 +241,16 @@ sequenceDiagram
 - 기각: 단계 경계마다 체크포인트와 함께 저장하는 안. runner 에 턴 중간 체크포인트가 없으므로 추적을 위해 runner 상태를 단계마다 써야 한다. 재처리 규칙도 「턴을 처음부터」에서 「단계부터」로 바뀐다.
 - 기각: 추적만 단계 경계마다 따로 저장하는 안. 재처리가 이미 커밋된 이벤트를 다시 만들어 중복이 생긴다. 중복을 막으려면 이벤트마다 멱등 키가 있어야 한다.
 
+### 추적을 저장하는 규칙은 SOP 추적과 평가가 정한다
+
+결정일: 2026-12-19
+
+추적 이벤트를 턴 끝에 저장한다는 규칙이 [SOP 턴 처리](CLE-SOP-TURN.md#요구사항)의 요구사항과 [SOP 추적과 평가](CLE-SOP-EVAL.md#요구사항)의 요구사항에 함께 있었다. 저장 규칙의 정본을 SOP 추적과 평가로 두고 SOP 턴 처리에는 runner 가 하는 일만 남긴다. 저장 동작은 바뀌지 않는다.
+
+- runner 는 DB 에 닿지 않는다([모듈 경계](CLE-SOP-TURN-RESIL.md#모듈-경계)). 저장은 노드와 실행 엔진이 한다.
+- 저장이 어느 트랜잭션에 묶이는지는 턴이 끝나는 방식마다 다르다. 그 표가 [저장 시점](#저장-시점)에 있다. SOP 턴 처리에 있던 「체크포인트와 같은 트랜잭션」은 출력 포트로 나가는 턴과 재개 턴 에러를 빠뜨렸다.
+- 기각: SOP 턴 처리를 정본으로 두는 안. 테이블 · 발행 · 조회 규칙이 모두 추적 문서에 있어 저장 시점만 떨어진다.
+
 ### 이벤트에는 id 만 담는다
 
 결정일: 2026-12-03
@@ -297,17 +258,6 @@ sequenceDiagram
 정의 본문을 담으면 같은 정의가 매 턴 다시 쌓이고 이벤트마다 지난 버전 내용이 굳어 남는다. id 와 승인 버전이 있으면 탭이 그 버전 정의를 따로 읽을 수 있다. 그 시점의 값은 예외다. 나중에 값이 바뀌어도 그때 무엇을 받고 보냈는지 봐야 디버깅할 수 있다.
 
 기각한 대안은 정의 본문과 프롬프트를 이벤트에 함께 싣는 방식이다. 저장 크기가 커지고 같은 내용이 `turnDebug` 와 두 곳에 생긴다.
-
-### 고객 식별은 턴 시작에 그 시점 값으로 싣는다
-
-결정일: 2026-12-17
-
-`turn_start` 는 트리거가 넘긴 고객 식별(`identity`)과 runner 가 쓴 회원 ID(`principal`)를 그 턴의 값 그대로 싣는다. 「id 만 담는 규칙」의 예외 표에 있다.
-
-- 소유자 도구의 판정(`tool_call.owner`)이나 공개 도구만 쓴 턴을 디버깅하려면 runner 가 쓴 회원 ID 와 그 근거(검증 여부 · 방법 · 출처 · 실패 이유)를 같은 턴의 추적에서 함께 봐야 한다.
-- 회원 ID 는 절차집 정의처럼 id 로 다시 읽을 곳이 없다. 값은 실행 입력의 `identity` 에서 오지만 탭의 조회 API 와 지표 리포트는 실행 입력을 읽지 않는다. 턴마다 싣는 것은 턴 하나만 읽어도 판단 근거가 보이게 하려는 것이다.
-- 둘 다 자격 증명이 아니다. 고객 메시지와 같은 개인 정보라 같은 보존 규칙을 따른다([보존 기간](CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)).
-- 기각: 회원 ID 만 남기고 식별 근거는 빼는 안. 검증 실패(`reason`)나 출처 때문에 회원 ID 를 쓰지 않은 턴을 가릴 수 없다.
 
 ### 이벤트 이름을 clemvion 용어와 snake_case 로 바꾼다
 
@@ -345,3 +295,11 @@ agent-demo 의 `hitl` 하나가 수준과 카드 상태를 함께 실었다. cle
 - `port` 는 늘 SOP 에이전트 노드의 포트 이름이다. 읽는 쪽이 빈 값이나 새 값을 따로 처리하지 않는다.
 - 기각: `null` 로 두는 안. 다음 노드로 나가지 않은 것은 맞지만 출력과 추적이 다른 값을 싣게 되고 읽는 쪽이 `null` 을 따로 다뤄야 한다.
 - 기각: `failed` 같은 새 값을 쓰는 안. 노드 포트에 없는 이름이 생겨 「SOP 에이전트 노드의 이름을 쓴다」는 규칙을 어긴다.
+
+### 호출 이벤트의 필드 표와 저장 테이블을 하위 문서로 옮긴다
+
+결정일: 2026-12-24
+
+- 본문이 19,690자로 한도(20,000자)에 닿아 「도구 호출」과 「LLM 호출」의 필드 표는 [추적 이벤트 세부 필드](CLE-SOP-EVAL-TRACE-FIELDS.md)로, 「저장 테이블」의 컬럼과 인덱스는 [추적 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 두 하위 문서가 이미 같은 주제를 맡고 있다.
+- 다른 문서와 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
+- 기각: 하위 문서를 하나 더 만드는 안. 옮길 절 셋이 모두 기존 하위 문서의 범위에 든다.

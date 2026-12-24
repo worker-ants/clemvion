@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "343b0de6994cb60ff634cd8dd378b617b88582209fe884f7ac52365e7dd0e057"
-read_as: "approved"
-task: null
+content_hash: "94e693be65c042190783f80483272b002e966b5201e43949fd20863dfd56a5fa"
+read_as: "approved_fallback"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "cb3b78865a664c6a7478c010ccc8429650bdaec8367885ebe64acde677145fca"
-etag: "sha256-7cfadfd26ba2efe78e7895b60722919dd871118cb50a56da19f2659c2ad61ae0"
+mirror_sha256: "86e2dccd329fe1d521e4e5034931113fa7250aebb39fd17059d79e461334892a"
+etag: "sha256-10b04d745072c6f729436588e7da7115ade09248a7cc7404c3290a10f20524b9"
 ---
 ## 개요
 
@@ -71,10 +71,10 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | 0 버전 확인 | `version` | 세션이 마지막으로 쓴 승인 버전과 최신 승인 버전을 비교하고 다르면 요청 건마다 이행한다 | 없음 | [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) |
 | 1 개념 분류 | `concept` | 발화를 개념 후보로 분류해 주 요청과 다른 요청을 받고 새 요청은 요청 건으로 연다 | 분류 | 같은 문서 |
-| 2 후보 절차 검색 | `candidates` | 개념이 닿는 절차와 지금 절차의 다음 절차를 모아 구조 조건으로 거른다 | 없음 | 같은 문서 |
+| 2 후보 절차 검색 | `candidates` | 개념이 닿는 절차와 지금 절차의 다음 절차를 모아 구조 조건으로 거른다 | 없음 | [절차 후보와 선택](CLE-SOP-TURN-CASE-SELECT.md) |
 | 3 선택 · 검증 | `select` | 후보 가운데 하나를 고르고 역할 · 조건을 검사한다. 방법이 여럿이면 고객에게 묻는다 | 분류 | 같은 문서 |
 | 4 값 획득 | `acquire` | 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마 · 규칙 검증을 한다. 되묻기 직전에 절차의 조건을 판정한다 | 추출 · 분류 · 작성 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) |
-| 5 자동화 수준 | `automation` | 수준을 정하고 확인 이상이면 의미 검증 뒤 확인 카드를 만든다 | 판정 · 작성 | [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) |
+| 5 자동화 수준 | `automation` | 수준을 정하고 확인 이상이면 의미 검증 뒤 [확인 카드](CLE-SOP-TURN-HITL-CARD.md)를 만든다 | 판정 · 작성 | [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) |
 | 6 실행 | `execute` | 확정받은 action 을 [SOP 도구 실행기](CLE-SOP-TOOL.md)로 부른다 | 없음 | 같은 문서 |
 | 7 결과 검증 | `verify` | 에러 분류로 반응을 정하고 출력을 요청 건의 값으로 넣는다 | 없음 | 같은 문서 |
 | 8 종료 판단 | `terminal` | 종료 조건과 다음 절차를 보고 요청 건을 끝내거나 이동한다 | 없음 | [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) |
@@ -83,7 +83,7 @@ flowchart TD
 - 2~8단계는 요청 건마다 돈다. 할 일이 있는 요청 건을 만든 순서대로 하나씩 골라 막히거나 끝날 때까지 진행한다.
 - 요청 건은 고객 입력이 필요할 때(선택지 · 되묻기 · 확인 카드), 다른 요청 건의 잠금을 기다릴 때, 같은 턴에 다음 절차로 갈 수 없을 때 막힌다.
 - 한 절차를 마친 요청 건이 같은 턴에 다음 절차로 가려면 세 조건을 모두 채워야 한다. 다음 후보가 하나뿐이다. 그 절차의 자동화 수준이 자동이다. 필요 값이 이미 채워져 있다.
-- 모든 요청 건이 막히거나 끝나면 그 턴의 추적을 근거로 응답을 한 번 작성한다. 작성 규칙은 [LLM 연산](CLE-SOP-TURN-LLM.md)에 있다.
+- 모든 요청 건이 막히거나 끝나면 그 턴의 추적을 근거로 응답을 한 번 작성한다. 작성 규칙은 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)에 있다.
 - 단계 경계마다 추적 이벤트를 쌓아 턴 결과의 `trace` 로 돌려준다. 이벤트 이름과 필드는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가, 저장하는 때는 그 하위 문서의 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다. 단계 코드는 위 표를 쓴다.
 - 한도 · 체크포인트 · 재처리 · 모듈 경계는 [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md)에 있다.
 
@@ -153,7 +153,7 @@ flowchart TD
 - REQ-SOPTURN-027 WHEN 값을 되물으면 THE SYSTEM SHALL 그 요청 건에서 못 채운 필수 값 가운데 획득 순서에 `ask` 가 있는 값을([답할 수 없는 값](CLE-SOP-TURN-VALID.md#답할-수-없는-값)은 뺀다) 한 턴에 함께 묻고 한 턴에 같은 값을 두 번 묻지 않으며 한 절차에서 같은 값을 되묻기 한도(기본 2)만큼 물어도 받지 못하면 `validation_failed` 로 처리를 넘기되 묻거나 넘기기 직전에 판정한 절차 조건이 거짓이면 REQ-SOPTURN-014 를 따른다
 - REQ-SOPTURN-028 WHEN principal 을 정하면 THE SYSTEM SHALL [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 `verified=true` 로 준 `userId` 만 쓰고 발화나 LLM 출력에서 principal 을 받지 않는다
 - REQ-SOPTURN-029 WHEN 세션에 principal 이 없으면 THE SYSTEM SHALL 공개 도구만 쓰고 공개가 아닌 도구를 쓰는 절차는 조건이 맞지 않는 절차로 다룬다
-- REQ-SOPTURN-030 WHEN LLM 에 데이터를 넘기면 THE SYSTEM SHALL 요청 건마다 그 요청 건의 값과 그 턴의 도구 결과만 넘기고 시스템 식별자([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)가 범위를 정한다) · 내부용 출력 필드 · 실행기 결과의 `owner` · `calls` 는 뺀다
+- REQ-SOPTURN-030 WHEN LLM 에 데이터를 넘기면 THE SYSTEM SHALL 요청 건마다 그 요청 건의 값과 그 턴의 도구 결과만 넘기고 시스템 식별자([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md#llm-에-넘기는-데이터)가 범위를 정한다) · 내부용 출력 필드 · 실행기 결과의 `owner` · `calls` 는 뺀다
 
 ### 확인 · 실행 · 처리 넘김
 
@@ -211,6 +211,8 @@ flowchart TD
 | [LLM 연산](CLE-SOP-TURN-LLM.md) | 네 연산의 입력 · 출력, 구조화 출력, 모델 설정, 프롬프트 언어와 관리, 응답 작성과 안내 문서, 제공자 에러와 고정 안내, 사용량 | REQ-SOPTURN-046 ~ 053 |
 | [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md) | 한도 표와 세는 법, 세션 LLM 호출 한도의 고정 안내, 응답 작성에서 LLM 호출 한도에 닿은 턴, 실행 시간 한도와의 관계, 진행 중인 턴과 실행 종결, 재개 체크포인트와 저장 시점, 턴 재처리와 실행 키, runner 포트 · 턴 함수와 결과 필드 · 턴 맥락, 직렬화 | REQ-SOPTURN-054 ~ 063 |
 
+이 가운데 네 문서에는 하위 문서가 하나씩 더 있다. [절차 후보와 선택](CLE-SOP-TURN-CASE-SELECT.md), [권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md), [확인 카드](CLE-SOP-TURN-HITL-CARD.md), [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이다. 요구사항을 나눠 맡는 표는 그 상위 문서의 「하위 문서」 절에 있다.
+
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn`(턴 처리 루프, 같은 턴 이어 가기, 턴 결과 정하기)
@@ -218,7 +220,7 @@ flowchart TD
 - `codebase/backend/src/modules/sop/runner/sop-trace.ts` `SopTurnStage`(단계 코드)
 - `codebase/backend/src/modules/sop/runner/index.ts` runner 모듈의 공개 면
 
-단계별 구현 위치는 하위 문서의 「구현 위치」 절에 있다. 노드가 턴 함수를 부르고 턴 결과를 포트로 바꾸는 구현 위치는 [SOP 에이전트 노드 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP.md#구현-위치)에 있다.
+단계별 구현 위치는 하위 문서의 「구현 위치」 절에 있다. 노드가 턴 함수를 부르고 턴 결과를 포트로 바꾸는 구현 위치는 [SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#구현-위치)에 있다.
 
 ## Rationale
 
@@ -248,52 +250,21 @@ flowchart TD
 
 결정일: 2026-12-03
 
-한 요청 건이 처리를 넘기면 그 턴의 진행을 멈추고 진행 중인 다른 요청 건도 `handed_off` 로 함께 내보낸다. 조건이 맞지 않는 절차를 골랐거나 절차에 들어간 뒤 판정한 조건이 맞지 않는데 대안이 없을 때도 `unavailable` 로 넘긴다. 들어간 뒤 판정하는 때는 [요청 건과 절차 진행 「되묻기 직전에 조건을 판정한다」](CLE-SOP-TURN-CASE.md#되묻기-직전에-조건을-판정한다)에 있다.
+한 요청 건이 처리를 넘기면 그 턴의 진행을 멈추고 진행 중인 다른 요청 건도 `handed_off` 로 함께 내보낸다. 조건이 맞지 않는 절차를 골랐거나 절차에 들어간 뒤 판정한 조건이 맞지 않는데 대안이 없을 때도 `unavailable` 로 넘긴다. 들어간 뒤 판정하는 때는 [절차 후보와 선택 「되묻기 직전에 조건을 판정한다」](CLE-SOP-TURN-CASE-SELECT.md#되묻기-직전에-조건을-판정한다)에 있다.
 
 - 노드가 `handoff` 포트로 끝나야 같은 고객을 SOP 노드와 다음 노드가 함께 응대하지 않는다. agent-demo(`AGE-HITL`)도 이관하면 세션을 닫았다.
 - agent-demo 는 대안 없는 거절에서 스레드만 끝냈다. clemvion 의 끝난 상태에는 「거절됨」이 없다. 워크플로우가 사유별로 다음 처리(유상 수리 안내 등)를 그릴 수 있게 `unavailable` 로 넘긴다.
 - 2026-12-19: 절차에 들어간 뒤 거짓으로 풀린 조건도 대안이 없으면 `unavailable` 로 넘긴다(NERV Task `CLE-T-1CJNP4`).
-- 2026-12-20: 절차에 들어간 뒤의 거절을 REQ-SOPTURN-014 의 조건절과 REQ-SOPTURN-027 의 단서에 적었다(NERV Task `CLE-T-ANC2TF`). 거절한 뒤의 처리가 절차를 고를 때와 같은 규칙이라 요구사항을 새로 두지 않았다. 대안이 하나면 묻지 않고 이동하는 규칙은 [요청 건과 절차 진행 「절차 선택」](CLE-SOP-TURN-CASE.md#절차-선택-3단계)에 이미 있던 것이다.
+- 2026-12-20: 절차에 들어간 뒤의 거절을 REQ-SOPTURN-014 의 조건절과 REQ-SOPTURN-027 의 단서에 적었다(NERV Task `CLE-T-ANC2TF`). 거절한 뒤의 처리가 절차를 고를 때와 같은 규칙이라 요구사항을 새로 두지 않았다. 대안이 하나면 묻지 않고 이동하는 규칙은 [절차 후보와 선택 「절차 선택」](CLE-SOP-TURN-CASE-SELECT.md#절차-선택-3단계)에 이미 있던 것이다.
 - 기각: 넘긴 요청 건만 끝내고 나머지를 계속 진행하는 안. 노드가 끝나지 않은 채로 넘김 결과를 다음 노드에 보낼 방법이 없다.
 
-### LLM 제공자 에러는 처리 넘김이 아니다
-
-결정일: 2026-12-03
-
-제공자 에러가 재시도 뒤에도 남으면 `error` 턴 결과로 끝낸다. 처리 넘김 사유에 넣지 않는다.
-
-- 처리 넘김은 절차로 끝낼 수 없는 고객의 일을 넘기는 것이다. 제공자 장애는 고객의 일과 관계없는 바깥 장애다. agent-demo(`AGE-RESILIENCE`)도 제공자 에러를 이관 큐에 넣지 않았다.
-- AI 에이전트 노드도 멀티턴 LLM 에러를 `error` 포트로 보낸다([AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md)). 같은 워크플로우 안의 두 노드가 같은 장애를 같은 포트로 낸다.
-- 기각: agent-demo 처럼 고정 안내만 보내고 같은 노드에서 다음 입력을 기다리는 안. 대화는 이어지지만 워크플로우가 장애를 알 수 없다. 1단계 운영 데이터를 본 뒤 다시 본다.
-
-### 거절된 값은 묻기 전에 남은 단계로 채워 본다
+### 하위 문서의 규칙에 대한 근거는 그 문서에 둔다
 
 결정일: 2026-12-24
 
-이 문서의 REQ-SOPTURN-041 에는 「그 값을 버리고 다시 묻는다」고 적혀 있었다. 2026-12-20 에 정한 [거절된 값 규칙](CLE-SOP-TURN-VALID.md#거절된-값은-그-턴에-다시-만들지-않는다)에 문구를 맞췄다(NERV Task `CLE-T-S3M0MV`). 동작은 바꾸지 않았다.
+이 문서에 있던 근거 네 개를 규칙이 있는 문서로 옮겼다(NERV Task `CLE-T-S56K6B`). 본문이 19,310자로 한도(20,000자)에 가까웠다. 결정일과 내용은 그대로다.
 
-- 거절된 값과 다른 기본값처럼 고객에게 묻지 않고 채울 수 있는 값이 있다.
-- 못 채운 필수 값을 되물을 수 없거나 되묻기 한도에 닿으면 묻지 않고 넘긴다.
-- 기각: 거절되면 바로 묻게 구현을 바꾸는 안. 채울 수 있는 값도 고객이 한 번 더 답해야 한다.
-
-### 추적을 저장하는 규칙은 SOP 추적과 평가가 정한다
-
-결정일: 2026-12-19
-
-추적 이벤트를 턴 끝에 저장한다는 규칙이 이 문서의 요구사항과 [SOP 추적과 평가](CLE-SOP-EVAL.md#요구사항)의 요구사항에 함께 있었다. 저장 규칙의 정본을 SOP 추적과 평가로 두고 이 문서에는 runner 가 하는 일만 남긴다. 저장 동작은 바뀌지 않는다.
-
-- runner 는 DB 에 닿지 않는다([모듈 경계](CLE-SOP-TURN-RESIL.md#모듈-경계)). 저장은 노드와 실행 엔진이 한다.
-- 저장이 어느 트랜잭션에 묶이는지는 턴이 끝나는 방식마다 다르다. 그 표가 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)에 있다. 이 문서에 있던 「체크포인트와 같은 트랜잭션」은 출력 포트로 나가는 턴과 재개 턴 에러를 빠뜨렸다.
-- 기각: 이 문서를 정본으로 두는 안. 테이블 · 발행 · 조회 규칙이 모두 추적 문서에 있어 저장 시점만 떨어진다.
-
-### 확인 카드에는 내부용 값을 싣지 않는다
-
-결정일: 2026-12-12
-
-확인 카드를 만들 때의 요구사항에 내부용 출력 필드의 값은 싣지 않는다는 조건을 더했다(NERV Task `CLE-T-CBCKNT`). 근거는 [확인 · 실행 · 처리 넘김 「내부용 값은 확인 카드에 보이지 않는다」](CLE-SOP-TURN-HITL.md#내부용-값은-확인-카드에-보이지-않는다)에 있다.
-
-- 내부용 출력 필드는 도구 계약의 출력 규격이나 행 규격에서 `internal` 로 표시한 필드다([절차집 — 정의 형식 「도구 계약」](CLE-SOP-BOOK-SCHEMA.md#도구-계약-tools)). LLM 에 넘기는 데이터에서 빼는 내부용 출력 필드와 같은 것이다.
-- 승인본 v2 의 「action 의 값을 싣는다」는 내부용 값까지 모두 싣는다고 읽혔다. 하위 문서가 카드에서 내부용 값을 빼면서 두 문서가 어긋났다.
-- 내부용 출력 필드의 값은 보류 action 에 남고 실행은 그 값으로 한다. 카드에서 빼는 것은 고객에게 보여 주는 값뿐이다.
-- 2026-12-13: 목록에서 고른 내부용 값이면 그 자리에 고객이 고른 행을 싣는다는 조건을 더했다(NERV Task `CLE-T-DVWQR3`). 근거는 [확인 · 실행 · 처리 넘김 「목록에서 고른 내부용 값은 고른 행으로 보여 준다」](CLE-SOP-TURN-HITL.md#목록에서-고른-내부용-값은-고른-행으로-보여-준다)에 있다. 승인본 v3 의 문장대로 내부용 값을 빼기만 하면 고객은 카드에서 무엇을 골랐는지 알 수 없다.
-- LLM 에 넘기는 데이터의 요구사항(REQ-SOPTURN-030)은 그대로 둔다. 고른 행에는 내부용 출력 필드가 없어서 LLM 입력에 고른 행을 넣어도 그 요구사항을 어기지 않는다.
+- [LLM 제공자 에러는 처리 넘김이 아니다](CLE-SOP-TURN-LLM.md#llm-제공자-에러는-처리-넘김이-아니다)
+- [거절된 값은 묻기 전에 남은 단계로 채워 본다](CLE-SOP-TURN-VALID.md#거절된-값은-묻기-전에-남은-단계로-채워-본다)
+- [추적을 저장하는 규칙은 SOP 추적과 평가가 정한다](CLE-SOP-EVAL-TRACE.md#추적을-저장하는-규칙은-sop-추적과-평가가-정한다)
+- [확인 카드 요구사항에 내부용 값 조건을 적는다](CLE-SOP-TURN-HITL-CARD.md#확인-카드-요구사항에-내부용-값-조건을-적는다)

@@ -2,23 +2,23 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "3819229ebd8b0fafd68375e479eaf9347bf533af890df3648cab5c40dc384ca7"
+content_hash: "5750fc1559ddb194d5129c4a4a8cfed2a8c959e675c114b06b90b514dc132493"
 read_as: "approved_fallback"
-task: "CLE-T-X2K23B"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "1118ce6165f8792988bf65f5834819da21d85feef4214618a6c3824fae5e658e"
-etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
+mirror_sha256: "c54eb191d7cb595a302bc6bd2b616759d5610a90d2a92ca87901ebaca0327a45"
+etag: "sha256-6d113c301ac7db31c9c33afb3b295ed850f761c5035e6b189e61aeb5ac6d5a56"
 ---
 ## 개요
 
-[절차집](CLE-SOP-BOOK.md)의 1단계 화면과 REST API 를 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 · 본문 한도 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
+[절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
 보강함 · 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
@@ -26,8 +26,9 @@ etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 
 | 문서 | 다루는 것 | 자세히 적는 요구사항 |
 | --- | --- | --- |
-| 이 문서 | 그래프를 뺀 화면, 템플릿, REST API, 에러 | 권한, 목록, ID 드롭다운, 바인딩 편집기, 검증 결과, 버전 이력, 템플릿, 본문 한도 |
+| 이 문서 | 그래프를 뺀 화면, 템플릿 | 권한, 목록, ID 드롭다운, 바인딩 편집기, 검증 결과, 버전 이력, 템플릿 |
 | [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md) | 상세의 「그래프」 탭. 클래스 · 인스턴스 · 절차와 간선 그리기, 중심 · 단계 보기, 그래프에서 간선 · 노드 고치기 | 절차 그래프 |
+| [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md) | REST API 의 경로와 역할, 요청 본문, 응답 모양, 에러 코드, 가져오기 한도 | 권한, 본문 한도, 가져오기 한도 |
 
 요구사항 번호는 [절차집 「하위 문서」](CLE-SOP-BOOK.md#하위-문서)에 있다.
 
@@ -185,87 +186,19 @@ etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 
 ## API
 
-워크스페이스는 규약대로 정한다([워크스페이스 스코핑](../CLE-API/CLE-API-CONV-URL.md#23-워크스페이스-스코핑)). 응답 봉투와 에러 형식은 [응답 규약](../CLE-API/CLE-API-CONV-RESP.md)을 따른다.
-
-| 메서드 | 경로 | 역할 | 하는 일 |
-| --- | --- | --- | --- |
-| GET | `/api/procedure-books` | 멤버 | 목록 |
-| POST | `/api/procedure-books` | 편집자 | 만들기. 201 과 상세 |
-| GET | `/api/procedure-books/:id` | 멤버 | 상세(초안 포함) |
-| PATCH | `/api/procedure-books/:id` | 편집자 | 이름 · 설명 · 초안 저장 |
-| DELETE | `/api/procedure-books/:id` | 편집자 | 삭제. 204 |
-| POST | `/api/procedure-books/:id/import` | 편집자 | YAML 가져오기. 200 과 상세 · 검증 결과 |
-| POST | `/api/procedure-books/:id/check` | 편집자 | 승인 검증만. 200 과 검증 결과 |
-| POST | `/api/procedure-books/:id/approve` | 편집자 | 승인. 새 버전이면 201. 최신 승인 버전이 그 revision 을 승인했고 임베딩 설정 · 모델이 같으면 그 버전을 돌려주고 200 |
-| GET | `/api/procedure-books/:id/versions` | 멤버 | 승인 버전 목록 |
-| GET | `/api/procedure-books/:id/versions/:version` | 멤버 | 승인 버전 하나(정의 원본 포함) |
-| POST | `/api/procedure-books/:id/versions/:version/restore` | 편집자 | 그 버전을 초안으로 불러오기. 200 과 상세 · 검증 결과 |
-| GET | `/api/procedure-books/:id/export?version=<n>\|draft` | 멤버 | YAML 파일 내려받기 |
-| GET | `/api/procedure-books/:id/usages` | 멤버 | 사용처 |
-| GET | `/api/procedure-book-templates` | 멤버 | 템플릿 목록 |
-
-- 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다([응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)).
-- `:id` 는 UUID 이고 `:version` 은 1 이상의 정수다([경로 id 파라미터](../CLE-API/CLE-API-CONV-URL.md#43-경로-id-파라미터)).
+경로와 역할은 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md#api)가 정한다. 뷰어는 읽기만 하고 만들기 · 저장 · 가져오기 · 검증 · 승인 · 불러오기 · 삭제는 편집자 이상이 한다.
 
 ### 요청
 
-| 요청 | 본문 |
-| --- | --- |
-| 만들기 | `{ name, description?, templateKey?, files? }`. `templateKey` 와 `files` 는 함께 줄 수 없다. 둘 다 없으면 빈 정의다 |
-| 저장 | `{ name?, description?, definition?, expectedRevision? }`. `definition` 을 주면 `expectedRevision` 이 필요하다 |
-| 가져오기 | `{ files: [{ name, content }], expectedRevision }` |
-| 검증 | `{ definition? }`. 없으면 지금 초안을 검증한다 |
-| 승인 | `{ expectedRevision, note? }` |
-| 불러오기 | `{ expectedRevision }` |
-
-저장의 `description` 은 키를 빼면 그대로 두고 `null` 을 주면 지운다([PATCH 의 `null`](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)).
-
-`files[].content` 는 YAML 문자열이다. `files` 는 20개까지 받는다. 처리 시간과 대기 한도는 [정의 형식 「가져오기 한도」](CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)가 정한다. 만들기 · 저장 · 가져오기 · 검증의 본문 한도는 1MB 다. 절차집 경로에만 body-parser 한도를 올린 것이다. 나머지 요청은 서버 기본 한도(100KB)를 따른다. 한도를 넘으면 전역 413 `PAYLOAD_TOO_LARGE` 다([시스템 · 유효성 검증 에러 코드](../CLE-API/CLE-API-ERRCODES-SYSVAL.md)).
+요청마다의 본문과 한도 1MB 는 [요청](CLE-SOP-BOOK-UI-API.md#요청)에 있다.
 
 ### 응답
 
-상세 · 버전 하나 · 검증 결과는 응답 봉투의 `data` 안에 싣는다([단일 리소스](../CLE-API/CLE-API-CONV-RESP.md#51-단일-리소스)). 상세는 아래 모양이다.
-
-```json
-{
-  "id": "…", "name": "CS 절차", "description": null, "templateKey": "cafe24-cs-standard",
-  "draft": { "definition": { "formatVersion": 1 }, "revision": 7 },
-  "latestVersion": { "version": 3, "versionId": "…", "approvedAt": "…", "approvedBy": { "id": "…", "name": "…" }, "services": ["cafe24"], "warningCount": 2, "embeddingModel": "…", "needsReapproval": false },
-  "hasUnapprovedChanges": true,
-  "embeddingConfigured": true,
-  "createdAt": "…", "updatedAt": "…", "updatedBy": { "id": "…", "name": "…" }
-}
-```
-
-- 승인 버전이 없으면 `latestVersion` 은 `null` 이다.
-- `embeddingConfigured` 는 워크스페이스에 기본 임베딩 설정이 있으면 `true` 다.
-- `latestVersion.needsReapproval` 은 그 버전의 임베딩 설정 ID · 모델이 지금 기본 임베딩 설정과 다르면 `true` 다. 기본 임베딩 설정이 없으면 `false` 다. 그때 화면은 승인 대화상자의 설정 안내로 알린다.
-- 저장 · 가져오기 · 불러오기 응답은 상세에 `check`(검증 결과)를 더한다. 검증 응답은 검증 결과 하나다([승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)).
-- 절차집 목록은 [페이지 목록](../CLE-API/CLE-API-CONV-RESP.md#52-목록-응답) `{ data: [...], pagination }` 이고 [offset 방식](../CLE-API/CLE-API-CONV-RESP.md#81-offset-방식-기본)으로 나눈다. 항목은 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다.
-- 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.
-- 사용처와 템플릿 목록은 [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답) `{ data: { items } }` 다. 사용처 항목은 `{ workflowId, workflowName, nodes: [{ nodeId, nodeName }] }`, 템플릿 항목은 `{ key, name, services }` 다.
-- 내보내기는 [파일 내려받기](../CLE-API/CLE-API-CONV-RESP.md#56-파일-내려받기-응답) 응답이다. `Content-Type` 은 `application/yaml` 이다.
+상세 · 목록 · 버전 · 사용처 · 내보내기 응답의 모양은 [응답](CLE-SOP-BOOK-UI-API.md#응답)에 있다.
 
 ### 에러
 
-| 코드 | HTTP | 언제 |
-| --- | --- | --- |
-| `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` 와 `files` 를 함께 줌, `files` 가 20개를 넘음, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
-| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, message }]` |
-| `EDITOR_REQUIRED` | 403 | 뷰어가 쓰기를 요청했다 |
-| `NOT_A_MEMBER` | 403 | 워크스페이스 멤버가 아니다 |
-| `RESOURCE_NOT_FOUND` | 404 | 절차집 · 버전 · 템플릿이 없다 |
-| `MODEL_CONFIG_NOT_FOUND` | 404 | 승인할 때 워크스페이스에 기본 임베딩 설정이 없다 |
-| `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | `expectedRevision` 이 지금 값과 다르다. `details.currentRevision` |
-| `PROCEDURE_BOOK_IN_USE` | 409 | 쓰는 워크플로우가 있어 지우지 못한다. `details.usages` |
-| `PAYLOAD_TOO_LARGE` | 413 | 본문이 한도를 넘었다 |
-| `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인 검증에 「오류」가 있다. `details.check` 에 검증 결과 |
-| `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 만들기 · 가져오기의 YAML 처리가 10초를 넘었다. 초안은 그대로다 |
-| `INTERNAL_ERROR` | 500 | 만들기 · 가져오기의 YAML 을 처리하던 워커가 죽었거나 서버가 꺼지는 중이다. 초안은 그대로다 |
-| `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패했다. 같은 요청을 다시 보낼 수 있다 |
-| `SERVICE_UNAVAILABLE` | 503 | 기다리는 가져오기가 한도만큼 있어 만들기 · 가져오기를 받지 못했다. 같은 요청을 다시 보낼 수 있다 |
-
-새 `PROCEDURE_BOOK_*` 코드는 [에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 올린다. 나머지는 공용 코드다.
+에러 코드와 상태 코드, `details` 에 싣는 값은 [에러](CLE-SOP-BOOK-UI-API.md#에러)에 있다.
 
 ## 구현 위치
 
@@ -284,7 +217,7 @@ etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 - `codebase/frontend/e2e/procedure-books/procedure-book-editor.spec.ts`: 편집 → 저장 → 검증 오류가 사라짐, 저장 충돌 → 다시 불러오기 · 내 변경 내려받기, 저장 실패 → 편집 유지 · 다시 저장 e2e
 - `codebase/frontend/e2e/procedure-books/procedure-book-binding-editor.spec.ts`: 바인딩 검증 오류 → 오류 위치로 옮김 → operation · 입력 매핑 · 사전 조회 고치기 → 저장 → 오류가 사라짐 e2e
 - `codebase/frontend/e2e/procedure-books/procedure-book-create-template.spec.ts`: 목록 → 새 절차집 → 템플릿으로 만들기 → 상세 e2e
-- 서버 API 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치), 「그래프」 탭은 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md#구현-위치)에 있다.
+- 서버 API 는 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md#구현-위치), 「그래프」 탭은 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md#구현-위치)에 있다.
 - 아직 없는 것: 바인딩 편집기의 조건부 필수 묶음 표시(노드 정의 API 의 operation 부가 정보에 묶음이 없어 승인 검증의 `binding.params` 오류로만 보인다). 응답 필드 트리(지금은 응답 경로 칸의 자동 완성 후보 목록에서 고른다).
 
 ## Rationale
@@ -301,18 +234,7 @@ etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 
 결정일: 2026-12-03
 
-- 서버 기본 한도(100KB)로는 절차 수십 개와 안내 문서를 담은 정의가 들어가지 않는다. agent-demo 의 87개 절차 정의도 기본 한도를 넘었다.
-- 1MB 는 시작값이다. Cafe24 쇼핑몰 CS 표준 템플릿의 크기를 잰 뒤 다시 정한다.
-- 한도를 절차집 경로에만 둔다. 서버 전체 한도를 올리면 다른 API 의 남용 방어가 약해진다.
-- 기각: 16MB 처럼 크게 두는 안. 정의 하나를 매 저장마다 통째로 검증하므로 큰 본문은 저장 지연으로 바로 이어진다.
-
-### 승인 검증 실패는 422 다
-
-결정일: 2026-12-03
-
-- 요청 형식은 맞고 정의 내용이 승인 규칙을 어긴 경우다. 형식 에러(400)와 나눠야 화면이 검증 결과를 보여 줄지 필드 에러를 보여 줄지 가른다.
-- 응답에 검증 결과 전체를 싣는다. 화면이 검증을 다시 부르지 않는다.
-- 기각: 409 를 쓰는 안. 409 는 revision 충돌에 쓰고 있어 둘을 가를 수 없다.
+근거는 [본문 한도는 1MB 다](CLE-SOP-BOOK-UI-API.md#본문-한도는-1mb-다)에 있다.
 
 ### 템플릿은 초안만 만든다
 
@@ -336,8 +258,7 @@ etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 
 결정일: 2026-12-04
 
-- 가져오기 · 검증 · 불러오기는 있는 절차집의 초안을 바꾸거나 결과만 돌려준다. 이 문서가 먼저 정했고 2026-12-18 에 [HTTP API 규약](../CLE-API/CLE-API-CONV.md#규칙) 규칙 9 가 모든 API 의 규칙으로 올렸다.
-- 승인은 새 버전을 만들 때만 201 이다. 이미 있는 버전을 돌려주면 200 이다.
+근거는 [자원을 만들지 않는 POST 는 200 이다](CLE-SOP-BOOK-UI-API.md#자원을-만들지-않는-post-는-200-이다)에 있다.
 
 ### 떠날 때 확인은 앱 안 링크 · 새로고침 · 탭 닫기에서 묻는다
 
@@ -355,3 +276,12 @@ etag: "sha256-03f8dcc246c51730fff70ae526da96d51dfc05994da144fdc2c50604aa5fc0db"
 - 바인딩 검사 규칙(필수 입력 · 조건부 묶음 · 값 식 · 1단계 MakeShop 제한 · 소유자 확인 조합 · HTTP 메서드)은 서버 승인 검증에 있다. 화면에 같은 규칙을 다시 두면 두 곳이 어긋날 수 있다.
 - 편집기는 고를 수 없는 값을 후보에서 뺀다(MakeShop 의 `$principal.userId` · 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인). 이미 적힌 값은 지우지 않고 보이고 승인 검증이 알린다.
 - 기각: 화면에서 바인딩을 따로 검증하는 안. 규칙이 바뀔 때마다 서버와 화면을 함께 고쳐야 하고 하나를 빠뜨리면 화면은 통과인데 승인이 막힌다.
+
+### REST API 를 하위 문서로 나눈다
+
+결정일: 2026-12-24
+
+- 본문이 19,990자로 한도(20,000자)에 닿아 「API」를 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md)로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
+- 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
+- 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
+- [정의 형식](CLE-SOP-BOOK-SCHEMA.md)에 있던 가져오기 한도도 같은 문서에 모았다. 한도를 넘었을 때의 상태 코드와 에러 코드를 이 API 가 정하기 때문이다.

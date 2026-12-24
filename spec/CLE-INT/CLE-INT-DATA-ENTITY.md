@@ -2,21 +2,21 @@
 id: "CLE-INT-DATA-ENTITY"
 title: "통합 데이터와 흐름 — 엔티티와 인덱스"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "6edc43fd45d224612169d6f36ac6b4647226bd905536239190290341aa820358"
+content_hash: "f7bc5d800a2d82ca8cb86a5c867b18933d72c9d28e1199b413360f5ad2c2aa43"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "f0b7d468bee4d9218c726c6cf8e2f0d8100fbd95886302e8989e6c33c915245a"
-etag: "sha256-1342f4885802081b520947175c3e848925ddc65b8ed2706878b428ba5abda6c7"
+mirror_sha256: "fa632af5c5a7e70b6835b821fd6081a7cb82011b29383a796facd0804f3afaed"
+etag: "sha256-8448c2c25e22685ef5d816987a9a681d3ad1b28eef5085a2884a3e2ff756836f"
 ---
-> 구현 상태: 부분 구현(SOP 도구 실행기 경로와 http-request 노드의 실행 층 이전은 미구현) · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 

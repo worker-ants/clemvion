@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "bf0bee5c996a6f684c795f74a8eda17d0acb5e7488bbd5eea2dc37cfa62bc954"
+content_hash: "a378fc24d3b33e3def2f61d967f69dbdca4a218f55a09bd4a3431d85e7796b33"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "2bf37db4cbee92067d093321ebe9605bf4d5ec4a24c3c1c7414e5a5040584a5c"
-etag: "sha256-ec8e9749fb8b12e8cd3249ac1bc3b70d2c6491e23da281551836ceadfd467f7d"
+mirror_sha256: "00253dacfc88a098ff587419991938aa6bd485f8f586783730cfc69d12abc1f6"
+etag: "sha256-2ca70c6b02e45794fa3d7ca71798acab509055a26ef60ce65c8b863ec7d51e0b"
 ---
 ## 개요
 
@@ -73,7 +73,7 @@ flowchart LR
   BOOK --> NODE
   NODE --> TURN[SOP 턴 처리<br/>runner 루프]
   TURN --> TOOL[SOP 도구 실행기]
-  TOOL --> OPS[연동 operation 실행 층]
+  TOOL --> OPS[통합 operation 실행 층]
   INT --> OPS
   OPS --> EXT[(Cafe24 · MakeShop · 외부 HTTP API)]
   TURN --> TRACE[절차 추적 이벤트]
@@ -84,7 +84,7 @@ flowchart LR
 - 노드는 절차집과 연결을 고른다. 절차집에는 서비스 유형과 operation 만 있고, 어느 쇼핑몰 연결을 쓸지는 노드 설정에서 고른다.
 - 턴 처리는 고객 메시지 하나마다 runner 루프를 돈다. 개념 분류 · 절차 선택 · 값 획득 · 확인 · 실행 · 결과 검증 · 종료 판단을 코드가 진행하고 LLM 에는 분류 · 추출 · 판정 · 작성만 맡긴다.
 - 도구 실행기는 노드가 아닌 백엔드 서비스다. 바인딩대로 통합의 operation 을 부르고 소유권을 확인한다.
-- 연동 operation 실행 층은 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓴다. 자격 증명, 사설망 차단, dry-run, 활동 로그 규칙이 한 곳에 있다.
+- 통합 operation 실행 층은 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓴다. 자격 증명, 사설망 차단, dry-run, 활동 로그 규칙이 한 곳에 있다.
 
 ## 공통 원칙
 
@@ -104,7 +104,7 @@ flowchart LR
 
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
-| 0단계 기반 | 스펙, runner 재구현과 fake LLM 단위 테스트, 연동 operation 실행 층 추출과 Cafe24 응답 필드 메타데이터, 쇼핑몰 회원 확인 조사, 턴 지연 측정 | SOP 골든셋(agent-demo 의 56개 시나리오)이 CI 에서 기록 재생으로 통과한다. 실행기로 HTTP 바인딩의 주문 조회 왕복과 타인 주문 거부를 확인한다 |
+| 0단계 기반 | 스펙, runner 재구현과 fake LLM 단위 테스트, 통합 operation 실행 층 추출과 Cafe24 응답 필드 메타데이터, 쇼핑몰 회원 확인 조사, 턴 지연 측정 | SOP 골든셋(agent-demo 의 56개 시나리오)이 CI 에서 기록 재생으로 통과한다. 실행기로 HTTP 바인딩의 주문 조회 왕복과 타인 주문 거부를 확인한다 |
 | 1단계 MVP(베타) | 절차집 화면(YAML 가져오기 · 폼 편집 · 절차 그래프 보기와 편집 · 바인딩 편집 · 승인 검증 · 승인 · 버전 이력 · 내보내기), 실행기(HTTP 도구, 소유자 확인 · 쓰기 계약을 포함한 Cafe24 도구, 소유자 확인이 필요 없는 MakeShop 읽기 도구), 노드(멀티턴 · 연결 설정 · 확인 카드 · `handoff` 포트 · 절차 추적 탭 · 사용량 기록), 웹채팅 서명 식별과 회원 ID 출처, Cafe24 쇼핑몰 CS 표준 절차집 템플릿 | 확인 없이 실행된 상태 변경 0건, 소유권 확인 없이 호출된 소유자 도구 0건, 서명 검증을 거치지 않은 principal 0건, 템플릿 시나리오의 실제 모델 통과율 95% 이상 |
 
 ### 범위 밖
@@ -122,7 +122,7 @@ flowchart LR
 ## 다른 영역과의 경계
 
 - [AI 노드](../CLE-NODE-AI/CLE-NODE-AI.md): SOP 에이전트 노드 문서가 이 영역에 있다. [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 규약 가운데 무엇을 따르는지는 노드 문서가 정한다.
-- [통합](../CLE-INT/CLE-INT.md): 연결 · 자격 증명 · 활동 로그는 통합 영역이 정한다. 노드 밖에서 operation 을 부르는 공통 층은 [통합 노드 공통 — 연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다.
+- [통합](../CLE-INT/CLE-INT.md): 연결 · 자격 증명 · 활동 로그는 통합 영역이 정한다. 노드 밖에서 operation 을 부르는 공통 층은 [통합 노드 공통 — 통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다.
 - [웹채팅](../CLE-WEBCHAT/CLE-WEBCHAT.md): 서명한 회원 ID 로 고객을 식별하는 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 정한다.
 - [실행](../CLE-EXEC/CLE-EXEC.md): 멀티턴 대기 · 재개와 실행 시간 한도는 실행 영역 규칙을 그대로 따른다.
 - [AI 모델과 메모리](../CLE-AI/CLE-AI.md): LLM 호출과 사용량 기록(`llm_usage_log`)은 모델 설정과 LLM 호출 계층을 쓴다.
@@ -134,8 +134,8 @@ flowchart LR
 - [SOP 도구 실행기](CLE-SOP-TOOL.md): 바인딩 실행 7단계, 소유권 확인, 입력 · 출력 매핑과 규격 검사, 에러 분류, dry-run, 중복 실행 방지, HTTP 바인딩.
 - [SOP 추적과 평가](CLE-SOP-EVAL.md): 추적 이벤트, SOP 골든셋 기록 · 재생, 제품 지표.
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md): 노드 설정, 출력 포트와 처리 넘김 사유, 출력 구조, 확인 카드 대기, 절차 추적 탭, 사용량 기록.
-- [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md): HMAC 서명 규격, secret 발급 · 교체, 회원 ID 출처, 검증과 트리거 출력의 `identity`.
-- [통합 노드 공통 — 연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md): 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓰는 호출 층.
+- [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md): HMAC 서명 규격, 고객 식별 시크릿 발급 · 교체, 회원 ID 출처, 검증과 트리거 출력의 `identity`.
+- [통합 노드 공통 — 통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md): 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓰는 호출 층.
 
 ## 남은 결정
 
@@ -193,7 +193,7 @@ agent-demo 가 이미 이커머스 CS 일곱 갈래를 데이터로 정의하고
 
 서명한 회원 ID(`userId`)가 Cafe24 `member_id` 와 같다는 것은 서드파티 앱이 지킬 약속이다. 첫 쇼핑몰을 연결하기 전에는 이 약속을 실측하지 않았다([남은 결정](#남은-결정) 첫 항목). 서드파티가 다른 체계의 값을 서명하면 본인 주문도 소유자가 맞지 않아 「찾을 수 없다」고 답한다. 그래서 실측 전에 열어도 안전하게 실패한다.
 
-서드파티 앱 서버는 고객 식별 secret 을 가진 신뢰 경계 안에 있다. 그 서버가 다른 회원의 `member_id` 를 서명하면 clemvion 은 막을 수 없다. 이것은 HMAC 고객 식별 방식의 전제다. secret 관리 규칙은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md)에 있다.
+서드파티 앱 서버는 고객 식별 시크릿을 둔 신뢰 경계 안에 있다. 그 서버가 다른 회원의 `member_id` 를 서명하면 clemvion 은 막을 수 없다. 이것은 HMAC 고객 식별 방식의 전제다. 시크릿 관리 규칙은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md)에 있다.
 
 - 기각: 자체 사이트 쇼핑몰을 첫 대상으로 유지하는 안. 실제로 붙일 쇼핑몰 API 가 없어서 템플릿이 전제할 API 를 clemvion 이 임의로 정해야 한다.
 - 기각: 자체 사이트용 참조 CS API 규격을 clemvion 이 정의하는 안. 사용자가 기각했다. 실제 쇼핑몰 API 만 쓴다.
@@ -214,7 +214,7 @@ HTTP 는 운영자가 자기 API 를 붙이는 길로 남긴다. HTTP 에는 응
 
 처음(2026-12-03)에는 HTTP 로 자체 사이트 쇼핑몰의 API 를 붙이고 Cafe24 · MakeShop 은 소유자 확인이 필요 없는 도구에만 쓰기로 했다. 2026-12-04 에 첫 적용 대상을 Cafe24 로 되돌리면서 Cafe24 의 1단계 범위를 넓혔다.
 
-### 연동 operation 실행 층을 함께 쓴다
+### 통합 operation 실행 층을 함께 쓴다
 
 결정일: 2026-12-03
 

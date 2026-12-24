@@ -2,21 +2,21 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "043f4688ffccbf748885bb0a05e89e84b15b8ed66b2b7f38a6df5d7f4df871f1"
+content_hash: "682accc12afd688f47dd3521870c9b3e45fb24570653c580870704e3d2d40071"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "b44713b3b6470c0525413eb19bc6e1684e7db6264ce4c5b9024d71a0b5aaa456"
-etag: "sha256-bb5ed90591fcd26194b89237fe35c30e321a8f306651ff5f594ad175c098b132"
+mirror_sha256: "7daf8ba10427353c32dd864177e6df29b8e84efb84e31756e64e470f94e57fee"
+etag: "sha256-8518be748980adc82b0923b6bff3dd4324efc8b663f47d9237c581dd107d93f6"
 ---
-> 구현 상태: 구현됨 (캔버스 요약 일부 미구현. SOP 에이전트 노드는 부분 구현이다. 실행(첫 진입 · 재개 턴 · 에러 · 재시도 마감)은 구현했고 확인 카드 · 선택지와 「절차 추적」 탭은 미구현이다. 자세한 구현 상태는 [SOP 에이전트 노드](CLE-NODE-SOP.md)에 있다) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -206,7 +206,7 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 - `codebase/backend/src/nodes/ai/shared/llm-cancellation.ts` (`rethrowIfNodeCancelled`. 규칙 17)
 - `codebase/backend/src/nodes/core/abort-error.util.ts` (`isAbortErrorLike`. 이름으로 `AbortError` 를 가리는 공용 판정)
 
-출력 공통 타입과 대화 맥락 · 시스템 컨텍스트 공유 모듈의 위치는 각 하위 문서의 구현 위치 절에 있다. SOP 에이전트 노드의 경로는 [SOP 에이전트 노드 「구현 위치」](CLE-NODE-SOP.md)에 있고 아직 없는 경로는 그 절에 「미구현」으로 표시한다(이 절의 경로는 빌드 가드 `spec-impl-locations` 가 실재를 확인한다).
+출력 공통 타입과 대화 맥락 · 시스템 컨텍스트 공유 모듈의 위치는 각 하위 문서의 구현 위치 절에 있다. SOP 에이전트 노드의 경로는 [SOP 에이전트 노드 「구현 위치」](CLE-NODE-SOP.md#구현-위치)와 그 하위 문서에 있다. 이 절의 경로는 빌드 가드 `spec-impl-locations` 가 실재를 확인한다.
 
 ## Rationale
 

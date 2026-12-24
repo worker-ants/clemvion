@@ -2,27 +2,27 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "cd17fd0fdbba003078155ee7ce2b5ac74a91bfdc77d7c656a060d92a0a049c8b"
+content_hash: "bc38c0a1160fd209cac78a547555bdde6ed06ad5282fe995ad13bd88564e2b12"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "2b2f4def07d87dc686313a455e67144505aedbef4e246337cca9f97880920c5c"
-etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
+mirror_sha256: "517735c1ba69abc4b8dcb4accba02db4ae5681d0e22b9539004e4af7d9c57aa7"
+etag: "sha256-7e68f4ef6ea403dcf1419a0c37a44c0304a35e4e99ee2731c50f489457cf1272"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「다의어 구분」이다. 여러 영역에서 같은 말이 다른 뜻으로 쓰이는 경우의 구분 표기다. 영역별 용어 문서의 표준 용어와 함께 쓴다.
+[용어 사전](CLE-GLOSSARY.md) 의 「다의어 구분」이다. 여러 영역에서 같은 말이 다른 뜻으로 쓰이는 경우의 구분 표기다. 영역별 용어 문서의 표준 용어와 함께 쓴다. 영문이나 코드 표기로 시작하는 단어는 [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 에 있다. `exponential` · source · replay · `resumed` · scope · entity · rerank · `error` · OAuth state · turn · budget · display-only · snapshot · `/docs` · provider · operation · `interactionType` 이다.
 
 ## 다의어 구분
 
-본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 행(「소유자」 · 「provider」)은 그 조건을 따른다.
+본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 「소유자」 행은 그 조건을 따른다.
 
 | 단어 | 뜻 | 구분 표기 |
 | --- | --- | --- |
@@ -49,9 +49,6 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 재시도 | LLM 클라이언트 호출 재시도 | LLM 호출 재시도 |
 | 재시도 | 채널 어댑터가 채널 프로바이더 API 호출(`sendMessage` 등)을 다시 시도하는 것(예: 발송 재시도 뒤에도 실패하면 채널 건강도가 `degraded` 로 바뀐다) | 발송 재시도 |
 | 재시도 | 채널 프로바이더가 같은 update 를 웹훅으로 다시 보내는 것. SSE 재전송과 다르다(예: 채널 프로바이더는 non-2xx 응답을 받으면 같은 update 를 재전송할 수 있다) | 재전송 |
-| `exponential` | EIA 알림 웹훅의 재시도 간격 설정 값(`notification.retry.backoff: "exponential"`). 사용자 정의 backoff 전략 `exp-base4` 로 간격을 늘리고 간격에 상한을 둔다. 값은 [EIA 알림 웹훅 「재시도와 실패 처리」](CLE-IX/CLE-EIA-NOTIFY.md#재시도와-실패-처리) 에 있다 | EIA 알림 웹훅 재시도 간격(`exp-base4`) |
-| `exponential` | 재개 큐(`execution-continuation`)의 큐 재시도 간격. 사용자 정의 backoff 전략 `continuation-exp4` 로 간격을 늘리고 간격에 상한을 두지 않는다. 값은 [큐 워커와 동시 실행 제한 「재개 큐」](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐) 에 있다. 이 전략을 고른 근거는 [큐 워커와 동시 실행 제한의 재개 큐 재시도 간격 결정](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐-재시도-간격을-사용자-정의-전략으로-4배씩-늘린다) 에 있다 | 재개 큐 재시도 간격(`continuation-exp4`) |
-| `exponential` | BullMQ 내장 backoff 전략(`backoff.type: 'exponential'`). 위 두 사용자 정의 전략과 간격을 늘리는 배수가 다르다(예: 만료 스캐너 작업의 큐 재시도) | BullMQ 내장 `exponential` |
 | 대기 | 워커가 아직 시작하지 않은 상태(`pending`) | 대기 중 |
 | 대기 | 사용자 입력을 기다리는 상태(`waiting_for_input`) | 입력 대기 |
 | 대기 | 동시 실행 제한에 걸려 큐에서 기다림(예: 큐 대기가 한도를 넘으면 취소한다) | 큐 대기 |
@@ -76,29 +73,18 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 회전 | 리프레시 토큰을 쓸 때마다 새 토큰 발급 | 토큰 회전 |
 | 회전 | OAuth 가 아닌 통합의 자격 증명 바꾸기 | 자격 증명 교체 |
 | 회전 | EIA 알림 서명 비밀 바꾸기 | 시크릿 교체 |
+| 회전 | 웹채팅 고객 식별 시크릿 바꾸기 | 고객 식별 시크릿 교체 |
 | 회전 | 채팅 채널 봇 토큰 바꾸기 | 봇 토큰 재발급 |
 | 회전 | 트리거 단위 토큰 바꾸기 | 트리거 단위 토큰 재발급 |
 | 회전 | OAuth 제공자가 `refresh_token` 을 1회용으로 바꿔 주는 것 | 제공자 토큰 교체 |
 | 재인증 | 비밀번호 또는 TOTP 로 본인 확인(예: 이메일 변경 전에 계정 재인증을 한다) | 계정 재인증 |
 | 재인증 | 비밀번호만으로 본인 확인 | 비밀번호 재확인 |
 | 재인증 | OAuth 통합 토큰 다시 받기(예: 만료된 통합은 통합 재인증으로 되살린다) | 통합 재인증 |
-| source | 대화 기록 항목의 출처(`ConversationTurnSource`) | 항목 출처 |
-| source | WebSocket 메시지와 저장된 노드 출력 메시지의 `live`·`injected` 표시 | 전송 출처 표시 |
-| source | 수동 트리거 노드의 진입 경로(`meta.source`) | 진입 경로 표시 |
-| source | 실행이 시작된 곳(`triggerSource`) | 실행 출처 |
-| source | 토큰 갱신이 시작된 경로(`proactive` 등) | 갱신 경로 |
 | 채널 | 외부 메신저 봇 연결(`chatChannel`) | 채팅 채널 |
 | 채널 | 알림 전달 경로(`in_app`, `email`, `both`) | 알림 채널 |
 | 채널 | WebSocket 이벤트 구독 이름 | 구독 채널 |
 | 채널 | EIA 의 알림 웹훅·인바운드 두 경로 | EIA 채널 |
 | 채널 | 웹채팅 위젯. 웹채팅은 채팅 채널 모듈을 거치지 않는다 | 웹채팅 |
-| replay | 끝난 실행으로 새 실행 만들기 | 재실행 |
-| replay | SSE 재연결 때 놓친 이벤트 다시 보내기 | SSE 재전송 |
-| replay | 마지막 LLM 호출 다시 돌리기 | 마지막 턴 재시도 |
-| replay | 조회·재실행·멀티턴 재개를 묶은 정책 이름 | 실행 기록 재사용 정책 |
-| `resumed` | 노드 출력 `status: resumed` | 재개 출력 |
-| `resumed` | [ack 이벤트](CLE-GLOSSARY-API.md)의 `resumed` 불리언 | 재개 수락 여부 |
-| `resumed` | `execution.resumed` 이벤트 | 재개 이벤트 |
 | 컨테이너 | Loop·ForEach·Map(`containerId` 소속) | 컨테이너 |
 | 컨테이너 | 엔진 덮어쓰기를 받는 노드(컨테이너 + Parallel) | 엔진 덮어쓰기 대상 노드 |
 | 컨테이너 | 캔버스에 그리는 그룹 상자 | 컨테이너 박스 |
@@ -116,23 +102,10 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 봉투(envelope) | EIA 알림 웹훅 요청 본문의 `payload` 틀 | 알림 웹훅 페이로드 |
 | 봉투(envelope) | Cafe24 POST·PUT 본문 `{ shop_no, request }` | Cafe24 요청 봉투 |
 | 봉투(envelope) | 노드 `output.error` 의 표준 모양 | 노드 에러 객체 |
-| scope | 통합을 누가 쓰는지(`Integration.scope`) | 공개 범위 |
-| scope | OAuth 동의로 받은 권한(`credentials.scopes`) | 권한 범위 |
-| scope | 에이전트 메모리 네임스페이스(`scope_key`) | 메모리 범위 키 |
-| scope | 시크릿 참조 경로의 첫 칸(`secret://<scope>/…`) | 시크릿 범위 |
-| scope | 대화 스레드·컨텍스트가 유지되는 범위(예: 대화 스레드의 유지 범위는 실행 하나다) | 유지 범위 |
-| scope | EIA 요청 컨텍스트가 외부 HTTP 호출인지 내부 신뢰 호출인지 가르는 값(`InteractionRequestContext.scope`, 값 `in_process_trusted`). 예: 채팅 채널 어댑터는 내부 신뢰 호출로 EIA 서비스를 부른다 | 내부 신뢰 호출 |
 | 추출 | 청크에서 Entity·Relation 뽑기 | 그래프 추출 |
 | 추출 | 대화에서 기억할 사실 뽑기 | 메모리 추출 |
 | 추출 | 정보 추출기 노드가 필드 뽑기 | 필드 추출 |
 | 추출 | PDF 에서 텍스트 뽑기 | 텍스트 추출 |
-| entity | 데이터 모델의 테이블 단위(예: Integration 엔티티) | 엔티티 |
-| entity | Graph RAG 의 의미 단위 | Entity |
-| entity | 에이전트 메모리 종류 값 | 메모리 종류 `entity` |
-| entity | Cafe24 카탈로그의 하위 리소스 | 하위 리소스 |
-| rerank | cross-encoder 재정렬 | 리랭킹 |
-| rerank | Graph RAG 의 등장 빈도 가중 재정렬 | 중심성 가중치 |
-| rerank | 리랭킹에 쓰는 모델 설정 | 리랭커 |
 | 회수(recall · reclaim) | LLM 호출 전 메모리 가져오기 | 메모리 회수 |
 | 회수(recall · reclaim) | 리랭킹 전 후보를 넓게 가져오기 | 후보 풀 |
 | 회수(recall · reclaim) | 평가 지표 Recall@k | Recall@k |
@@ -151,23 +124,8 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 인스턴스 | 서버 프로세스(예: 다중 인스턴스 배포) | 서버 인스턴스 |
 | 동봉 | 위젯을 제품과 같은 origin 에 함께 배포 | 동봉 배포 |
 | 동봉 | 응답에 다른 값을 함께 실음(예: 입력 대기 응답에 대화 스레드를 함께 싣는다) | 함께 싣는다 |
-| `error` | 통합 상태 `error`(조치가 필요함) | 오류 상태(통합) |
-| `error` | 문서 임베딩 상태 `error`(자동 재시도 중) | 재시도 중 |
-| `error` | 실행 실패. 실행에는 `error` 상태가 없다 | 실패(`failed`) |
-| `error` | 연결선 `type=error` | 에러 연결선 |
-| OAuth state | 소셜 로그인 인가 짝짓기(`auth_oauth_state`) | 로그인 OAuth state |
-| OAuth state | 통합 연결 인가 짝짓기(`integration_oauth_state`) | 통합 OAuth state |
-| turn | 사용자 메시지 한 번과 LLM 응답 한 주기 | 대화 턴 |
-| turn | 대화 스레드의 기록 한 건 | 대화 기록 항목 |
-| turn | 한 번의 LLM 호출 기록(`turnDebug`) | LLM 호출 |
-| turn | AI 어시스턴트 대화 한 차례 | 어시스턴트 턴 |
 | 스레드(thread) | 실행 하나의 대화 기록 | 대화 스레드 |
 | 스레드(thread) | SOP 에이전트에서 고객이 요청한 일 하나(`case`) | 요청 건 |
-| budget | AI 노드 도구 호출 횟수(`maxToolCalls`) | 도구 호출 한도 |
-| budget | 롤링 요약 토큰 한도(`memoryTokenBudget`) | 메모리 토큰 예산 |
-| budget | LLM 요청의 도구 정의 크기 | 도구 정의 크기 예산 |
-| budget | 어시스턴트 한 턴 도구 호출 수 | 어시스턴트 도구 호출 한도 |
-| budget | RAG 주입 토큰 상한 | 주입 토큰 예산 |
 | 컬렉션 | 지식 저장소(화면 옛 표기) | 지식 저장소 |
 | 컬렉션 | 지식 저장소 안 문서 묶음(구현 전) | 문서 폴더 |
 | 컬렉션 | 배열 값 | 배열 |
@@ -176,18 +134,10 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 어댑터 | 실행 입력을 트리거 파라미터로 바꾸는 계층 | 진입 어댑터 |
 | 어댑터 | 채널 프로바이더마다 있는 변환 구현 | 채널 어댑터 |
 | 어댑터 | EIA SSE 스트림 구현(`SseAdapter`) | SSE 어댑터 |
-| display-only | 버튼 없는 Presentation 노드 | 표시 전용 노드 |
-| display-only | 입력을 기다리지 않는 표시 도구 | 표시 전용 도구 |
-| snapshot | 저장 시점의 워크플로우 | 버전 스냅샷 |
-| snapshot | park 할 때 저장한 대화 스레드 | 대화 스레드 스냅샷 |
-| snapshot | 재구독 때 보내는 실행 상태 | 실행 스냅샷 이벤트 |
-| snapshot | 한 턴 동안 고정한 원본 설정 | 턴 설정 사본 |
 | 워크플로 | 제품의 자동화 단위 | 워크플로우 |
 | 워크플로 | GitHub Actions 파이프라인 | CI 워크플로우(GitHub Actions) |
 | 지식 저장소 | 제품의 Knowledge Base | 지식 저장소 |
 | 지식 저장소 | 스펙 문서 모음 | 스펙 문서 저장소 |
-| `/docs` | 앱 안 사용 설명서 | 사용자 가이드(`/docs`) |
-| `/docs` | 백엔드 Swagger UI 경로 | Swagger UI(백엔드 `/docs`) |
 | 상태(status) | 실행·노드 실행 기록의 상태 | 실행 상태, 노드 실행 상태 |
 | 상태(status) | 핸들러가 엔진에 주는 지시 | 흐름 지시 상태 |
 | 상태(status) | 통합 연결 상태 | 통합 상태 |
@@ -199,10 +149,6 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 마스킹 | 설정 리소스 비밀 필드의 끝 몇 자만 보이기 | 필드 마스킹 |
 | 마스킹 | 서버 로그에서 가리기 | 로그 마스킹 |
 | 마스킹 | 웹훅 수신 헤더를 저장 전에 가리기 | 수신 헤더 마스킹 |
-| provider | AI 모델 제공 서비스 | 모델 프로바이더 |
-| provider | 통합 OAuth 동의 서비스 | OAuth 제공자 |
-| provider | 채팅 채널 메신저. 채팅 채널 영역 문서가 개요에서 이 뜻으로 정의하면 단독 「프로바이더」 로 줄여 쓸 수 있다 | 채널 프로바이더 |
-| provider | AI 에이전트 도구 구현(`AgentToolProvider`) | 도구 프로바이더 |
 | 모델(model) | AI 모델 | 모델 |
 | 모델(model) | SOP 에이전트 절차집에서 고객 요청 하나를 처리하는 단위 | 절차 |
 | 관리자 | 워크스페이스 `admin` 역할 | 관리자 |
@@ -217,8 +163,6 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 카테고리 | Cafe24 최상위 분류 | Cafe24 리소스 |
 | 카테고리 | 텍스트 분류기 분류 항목 | 분류 카테고리 |
 | 카테고리 | Cafe24 `category` 리소스(상품 분류) | 상품 분류 |
-| operation | 외부 쇼핑몰 API 호출 하나 | operation |
-| operation | Transform 의 처리 단계 | 변환 연산 |
 | 웹훅 | 워크플로우를 시작하는 수신 트리거 | 웹훅 |
 | 웹훅 | 트리거가 외부로 보내는 이벤트 | EIA 알림 웹훅 |
 | 웹훅 | 알림 규칙의 전달 경로 | 알림 규칙 웹훅 |
@@ -284,9 +228,8 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 | 임계 | 통합 토큰 만료 시각을 기준으로 알림 · 상태 전환 · 갱신 작업 투입을 하는 시점 | 만료 임계 |
 | 서명(signing) | 메신저 요청 출처 확인 자료 | 인바운드 서명 자료 |
 | 서명(signing) | EIA 알림 웹훅 HMAC 비밀 | 알림 서명 시크릿 |
+| 서명(signing) | 호스트 서버가 회원 ID 서명에 쓰는 비밀(웹채팅 고객 식별) | 고객 식별 시크릿 |
 | 서명(signing) | 인증 설정 HMAC 서명 헤더 | 서명 헤더 |
-| `interactionType` | 입력 대기 노드가 받는 입력 종류 | 대기 표면 |
-| `interactionType` | 사용자가 실제로 한 행동 | 사용자 행동 기록 |
 | 건강도(health) | 큐 상태(`healthy`, `degraded`, `down`) | 큐 건강도 |
 | 건강도(health) | 의존성 점검 API(`healthy`, `unhealthy`) | 헬스 체크 |
 | 건강도(health) | EIA 알림 웹훅의 발송 상태(`notification_health`, 값 `unknown` · `healthy` · `degraded`) | 발송 건강도 |
@@ -313,7 +256,7 @@ etag: "sha256-d96f65eee50fb22801471d5285c575da428a04bf07ff3a3d8376d26ac78916c4"
 
 ## Rationale
 
-이 표는 영역별로 쪼개지 않았다. 여러 영역에 걸친 같은 말을 한 표에서 가르는 것이 이 표의 목적이다. 영역 문서로 나누면 그 비교가 사라진다.
+이 표는 영역별로 쪼개지 않았다. 여러 영역에 걸친 같은 말을 한 표에서 가르는 것이 이 표의 목적이다. 영역 문서로 나누면 그 비교가 사라진다. 크기 한도 때문에 나눌 때도 한 단어의 행은 한 문서에 모아 둔다(「단어 표기에 따라 표를 둘로 나눴다」).
 
 2026-10-02 에 [용어 사전](CLE-GLOSSARY.md) 한 문서의 「다의어 구분」 절에서 옮겼다. 나눈 이유와 표준을 고른 기준은 그 문서의 Rationale 에 있다.
 
@@ -355,35 +298,20 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 - 「발사」: 트리거 · 스케줄의 실행 시작과 알림 출처의 알림 생성을 행 둘로 갈랐다. 표기 표준은 [용어 사전 — 트리거](CLE-GLOSSARY-TRIG.md) 의 「발사」 가 정한다.
 - 「건강도(health)」 의 세 번째 행: «알림 웹훅·채널 발송 상태» 는 채팅 채널을 발송 상태로 좁혔다. 두 뜻을 행 둘로 나눴다. [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「채널 건강도」 는 2026-10-05 에 채팅 채널의 동작 상태로 넓혔으므로 그 정의에 맞췄다.
 
-### 「`exponential`」 의 세 뜻을 갈랐다
-
-결정일: 2026-10-17
-
-NERV Task `CLE-T-6YY7KY` 가 더했다. EIA 알림 웹훅의 설정 값 `backoff: "exponential"`, 재개 큐의 큐 재시도 간격, BullMQ 내장 backoff 전략이 모두 «exponential» 로 불렸다. 셋은 간격을 늘리는 배수나 간격 상한이 다르다.
-
-- 재개 큐는 BullMQ 내장 전략을 쓰고 있어서 [큐 워커와 동시 실행 제한 「재개 큐」](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐) 가 적은 간격과 실제 간격이 달랐다. 2026-10-17 사용자 결정으로 코드를 그 문서의 의도에 맞춘다. 재개 큐는 사용자 정의 전략 `continuation-exp4` 를 쓴다. 이 결정과 기각한 대안은 [큐 워커와 동시 실행 제한의 재개 큐 재시도 간격 결정](CLE-EXEC/CLE-EXEC-WORKER.md#재개-큐-재시도-간격을-사용자-정의-전략으로-4배씩-늘린다) 에 있다.
-- EIA 알림 웹훅 재시도 간격에는 2026-10-17 사용자 결정으로 상한을 두었다([EIA 알림 웹훅 「재시도와 실패 처리」](CLE-IX/CLE-EIA-NOTIFY.md#재시도와-실패-처리)). 두 사용자 정의 전략은 이 상한의 유무 때문에 이름을 나눴다.
-- 뜻 칸에는 첫 간격 · 배수 · 상한 시간을 적지 않고 기준 문서를 가리켰다(색인 표기 원칙 14). 두 사용자 정의 전략의 배수와 상한은 우리 기준 문서가 정하는 값이다. 기준 문서가 값을 바꾸면 이 표가 뒤처진다. 전략 이름 `exp-base4` · `continuation-exp4` 에 든 숫자는 원칙 14 가 예외로 둔 «이름에 든 숫자» 라 그대로 적었다.
-- BullMQ 내장 전략의 배수는 라이브러리가 정한 값이라 원칙 14 의 대상으로 보지 않을 수도 있다. 그래도 세 행은 «배수가 다르다» 만으로 갈리므로 이 숫자도 적지 않았다.
-- 기각한 대안: 뜻 칸에 «1초에서 4배씩» · «2배씩» 같은 수치를 적는 안. 위 원칙 14 의 이유로 택하지 않았다.
-- 기각한 대안: 두 사용자 정의 전략을 한 행으로 묶는 안. 간격 상한의 유무와 전략 이름이 달라서 본문이 어느 쪽을 말하는지 구분 표기로 밝혀야 한다.
-
-### 「scope」 · 「재시도」 에 행을 더하고 「provider」 · 「어댑터」 행을 고쳤다
+### 「재시도」 에 행을 더하고 「어댑터」 행을 고쳤다
 
 결정일: 2026-11-12
 
-NERV Task `CLE-T-GNTWP9` 가 더했다.
+NERV Task `CLE-T-GNTWP9` 가 더했다. 같은 Task 가 고친 「scope」 · 「provider」 행은 [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 에 있다.
 
-- 「scope」: EIA 요청 컨텍스트의 `scope` 행을 더했다. 이 값은 [External Interaction API 「내부 신뢰 호출」](CLE-IX/CLE-EIA.md#내부-신뢰-호출) 이 정한다. 구분 표기는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 표준 용어 「내부 신뢰 호출」 과 맞췄다.
 - 「재시도」: 채팅 채널의 발송 재시도와 재전송 행을 더했다. 재전송은 채널 프로바이더가 하는 일이라 「replay」 의 SSE 재전송과 뜻이 다르다. 이름은 재시도 정책을 정하는 [채팅 채널](CLE-CHAT/CLE-CHAT-CORE.md) 의 표기를 따랐다. [채팅 채널 어댑터 규약](CLE-CHAT/CLE-CHAT-ADAPTER.md) 은 발송 재시도를 «API 호출 재시도» 로 쓴다.
-- 「provider」: 채팅 채널 메신저 행에 단독 「프로바이더」 를 쓰는 조건을 적었다. [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「채널 프로바이더」 행과 같은 조건이다. 조건 없이 단독으로 쓰면 다른 provider 뜻과 섞인다.
 - 「어댑터」: 뜻 칸의 «메신저 프로바이더» 를 표준 용어 「채널 프로바이더」 로 고쳤다.
 
 ### 「소유자」 의 두 뜻을 갈랐다
 
 결정일: 2026-11-15
 
-NERV Task `CLE-T-QTQBJP` 가 더했다(계기는 `CLE-T-5NBJKP`). 워크스페이스 역할 「소유자」 와 채팅 채널의 「실행 소유자」 가 같은 말로 쓰인다. 채팅 채널 영역 문서에서 단독 「소유자」 를 허용하는 조건은 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「실행 소유자」 정의와 같다. 「provider」 의 채널 프로바이더 행과 같은 방식이다. 「통합 소유자」(`created_by`)는 [용어 사전 — 통합](CLE-GLOSSARY-INT.md) 의 합성어라 이 표에 넣지 않았다.
+NERV Task `CLE-T-QTQBJP` 가 더했다(계기는 `CLE-T-5NBJKP`). 워크스페이스 역할 「소유자」 와 채팅 채널의 「실행 소유자」 가 같은 말로 쓰인다. 채팅 채널 영역 문서에서 단독 「소유자」 를 허용하는 조건은 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「실행 소유자」 정의와 같다. [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 「provider」 의 채널 프로바이더 행과 같은 방식이다. 「통합 소유자」(`created_by`)는 [용어 사전 — 통합](CLE-GLOSSARY-INT.md) 의 합성어라 이 표에 넣지 않았다.
 
 ### 「설정(config)」 에 원시 `config` 행을 더했다
 
@@ -396,3 +324,18 @@ NERV Task `CLE-T-YQMP4N` 이 더했다. 요청 본문의 `config` 는 저장된 
 결정일: 2026-11-26
 
 NERV Task `CLE-T-KYPH36` 이 더했다. [WebSocket 연결과 채널 구독](CLE-API/CLE-API-WS.md) 이 `isHttpContext` 로 HTTP 요청이 아닌 호출을 가른다. 엔진의 「실행 컨텍스트」 와 겹치지 않게 구분 표기를 정했다.
+
+### 단어 표기에 따라 표를 둘로 나눴다
+
+결정일: 2026-12-24
+
+본문이 문서 크기 한도에 닿아 행을 더할 수 없었다(NERV Task `CLE-T-S56K6B`). 단어 칸이 영문이나 코드 표기로 시작하는 행을 [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 으로 옮겼다. 찾는 단어의 표기만 보면 어느 문서인지 알 수 있고 한 단어의 행이 두 문서로 갈리지 않는다. 「회수(recall · reclaim)」 처럼 한국어 뒤에 영문을 붙인 단어는 이 문서에 둔다.
+
+- 기각한 대안: 단어를 많이 쓰는 영역에 따라 나누는 안. 한 단어가 여러 영역에 걸치므로 어느 문서에 둘지 단어마다 정해야 한다.
+- 기각한 대안: 가나다순으로 절반씩 나누는 안. 행을 더할 때마다 경계를 다시 맞춰야 한다.
+
+### 고객 식별 시크릿 행을 더했다
+
+결정일: 2026-12-24
+
+「회전」 과 「서명(signing)」 에 [웹채팅 고객 식별](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 의 시크릿 행을 더했다. 이 시크릿도 교체와 24시간 유예를 쓰고 HMAC 서명에 쓰여서 EIA 알림 서명 시크릿과 섞이기 쉽다. 정의는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「고객 식별 시크릿」 · 「시크릿 교체」 행에 있다.

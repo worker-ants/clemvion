@@ -2,19 +2,19 @@
 id: "CLE-INT-SECRET"
 title: "시크릿 저장소"
 type: "convention"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "80a3a70d4ebec32cab4f234343394847177af7a7cdd575ffc99000c6930bea2f"
+content_hash: "d93e1457a74abc428c633aeeb33fdcac45e7fdb0cc7f1e6b955294bd35eea115"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: ["spec/conventions/secret-store.md"]
-mirror_sha256: "a4aef993532c7a2ba885407e552ba846249fb89657a28aa7a045921b3dbd8e87"
-etag: "sha256-7c46aa43d29ed85408052e7c7b58976f2dc58211aa1ed6a8f341060939f18ca6"
+mirror_sha256: "b1d54a5bbc6f4bb92d6b9678df4792b1b150ec73749b9f5b22d1e81d4712e2d5"
+etag: "sha256-a9fa021e5eb3682078faa152ab74ea83eb91b85aff2d576c9147a1db2210bd1e"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/secret-store.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -47,7 +47,7 @@ etag: "sha256-7c46aa43d29ed85408052e7c7b58976f2dc58211aa1ed6a8f341060939f18ca6"
 ## 규칙
 
 1. 시크릿 참조는 `secret://<scope>/<resourceId>/<name>` 형식이다. `scope` 는 자원 namespace 로 lower-case kebab-case(예: `triggers`, `oauth-clients`)다. `resourceId` 는 UUID v4 또는 다른 스펙이 정한 ID 형식이다. `name` 은 자원 안 비밀 이름으로 lower-case kebab-case(예: `bot-token`, `inbound-signing`, `notification-signing`, `bot-token.v2`)다. DB 도 같은 형식을 CHECK 로 막는다([저장 백엔드](CLE-INT-SECRET-BACKEND.md#저장-백엔드)).
-2. `name` 끝의 `.v2` 는 같은 자원의 24시간 유예용 변형이고 직전 값을 담는다. 현재 쓰는 곳은 채팅 채널 봇 토큰 재발급([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md))과 웹채팅 고객 식별 시크릿 교체([시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#시크릿-교체와-유예))다. EIA 알림 서명 시크릿 교체는 `.v2` 참조를 쓰지 않는다([저장소 예외 필드](CLE-INT-SECRET-EXPOSE.md#저장소-예외-필드)).
+2. `name` 끝의 `.v2` 는 같은 자원의 24시간 유예용 변형이고 직전 값을 담는다. 현재 쓰는 곳은 채팅 채널 봇 토큰 재발급([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md))과 웹채팅 고객 식별 시크릿 교체([웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#시크릿-교체와-유예))다. EIA 알림 서명 시크릿 교체는 `.v2` 참조를 쓰지 않는다([저장소 예외 필드](CLE-INT-SECRET-EXPOSE.md#저장소-예외-필드)).
 3. 도메인 모듈은 비밀을 `SecretResolver` 로 읽고 쓴다. 예외는 [저장소 예외 필드](CLE-INT-SECRET-EXPOSE.md#저장소-예외-필드) 에 올린 필드뿐이며, 예외를 올릴 때 그 필드만의 근거를 적는다.
 4. 저장소 예외 필드는 **저장 위치**의 예외일 뿐 **노출**의 예외가 아니다. 저장소 밖에 사는 필드(`AuthConfig.config` 자격 증명의 평문, `Trigger.config.interaction.triggerToken`, `Trigger.notification_secret_v2`, 시크릿 저장소로 옮기기 전의 옛 평문 `Trigger.config.notification.signing.secret`)와 시크릿 참조(`Trigger.chat_channel_token_v2`, `config.*.botTokenRef`, `config.*.inboundSigningRef`, `config.notification.signing.secretRef`)는 응답 DTO 에 선언해서도, 응답 바디에 실어서도 안 된다. 참조도 대상이다. 평문은 아니지만 내부 저장 위치를 드러낸다. 인증 설정 응답이 싣는 마스킹된 값(`***<last4>`)은 평문이 아니므로 이 금지의 대상이 아니다. 그 응답 모양은 [외부 호출 인증 설정 「필드 마스킹과 평문 보기」](../CLE-TRIG/CLE-TRIG-AUTHCFG.md#필드-마스킹과-평문-보기) 가 정한다. 이 금지의 예외는 아래 응답뿐이다. 이 응답들은 이 규약이 이름 붙인 필드의 값이나 이름 붙인 참조가 가리키는 값의 평문을 한 번 싣는다. 평문 보기를 빼면 모두 그 값을 만든 바로 그 응답이다. 새 면제는 이 목록에 응답을 더해야 생긴다. 응답 모양은 각 응답을 소유한 문서가 정한다.
    - 트리거 생성 응답과 PATCH 응답 가운데 서버가 첫 알림 서명 시크릿을 발급한 응답은 그 평문을 `data.secrets.notificationSigningSecret` 에 싣는다([트리거 관리 「API」](../CLE-TRIG/CLE-TRIG-MANAGE.md#api)).

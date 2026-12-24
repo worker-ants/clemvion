@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "1282e234e15de2165e2fefea7ca75734420120b7b7e29b4fe8deeb005cbc701d"
+content_hash: "71771cff5fc1580ec4010fb72dd39db4180d3998a9c34871e53f36a407dbfbc8"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "8f7cdd0e0bc8e8fb70a6e17632c74a3d81e49568db80475dac482b4ff914bfeb"
-etag: "sha256-766f30cf306af4298df42c911302c7636dfa47bebad0554ac17f2119e07dfdd0"
+mirror_sha256: "651092ac24a387c1469f1eeb74fa8b79eec9fa78b010e7a9e840df26d937d3d8"
+etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -43,11 +43,11 @@ etag: "sha256-766f30cf306af4298df42c911302c7636dfa47bebad0554ac17f2119e07dfdd0"
 
 - `connections` 의 키는 `http` · `cafe24` · `makeshop` 셋뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
 - 어느 키가 필요한지는 절차집 승인 버전의 `services`(그 버전의 바인딩이 쓰는 서비스 유형 목록)가 정한다([절차집](../CLE-SOP/CLE-SOP-BOOK.md)).
-- `connections` 의 값이 실제 호출로 이어지는 길은 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다. 도구 실행기는 이 맵에서 바인딩의 서비스 유형에 맞는 통합을 꺼낸다. HTTP 바인딩은 통합의 기준 URL 과 인증만 쓴다.
+- `connections` 의 값이 실제 호출로 이어지는 길은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다. 도구 실행기는 이 맵에서 바인딩의 서비스 유형에 맞는 통합을 꺼낸다. HTTP 바인딩은 통합의 기준 URL 과 인증만 쓴다.
 - `replyLlmConfigId` 를 비우면 `replyModel` 도 쓰지 않는다. 응답 작성에 판단용 설정과 모델을 그대로 쓴다.
 - 노드를 추가할 때와 가져온 노드의 `llmConfigId` 가 비어 있을 때는 워크스페이스 기본 모델 설정으로 채운다. 다른 AI 노드와 같은 규칙이다([워크플로우 목록과 폴더](../CLE-WF/CLE-WF-LIST.md)).
 - 표현식은 `model` · `replyModel` 에서만 평가한다. 나머지 필드는 리터럴만 받는다. 절차집과 연결을 실행마다 바꾸면 저장 검증과 그래프 경고가 실제로 쓰는 값을 보지 못한다.
-- `toolTimeoutSec` 의 최댓값 120초는 도구 실행기의 대상 잠금 시간 `SOP_TOOL_TARGET_LOCK_MS`(기본 120초)를 넘지 않는다. 잠금 시간을 이 최댓값보다 짧게 설정하면 서버가 시작할 때 설정 에러로 멈춘다([대상 잠금](../CLE-SOP/CLE-SOP-TOOL-CALL.md#대상-잠금)). 최댓값을 올리려면 잠금 시간 기본값도 함께 올린다.
+- `toolTimeoutSec` 의 최댓값 120초는 도구 실행기의 대상 잠금 시간 `SOP_TOOL_TARGET_LOCK_MS`(기본 120초)를 넘지 않는다. 잠금 시간을 이 최댓값보다 짧게 설정하면 서버가 시작할 때 설정 에러로 멈춘다([대상 잠금](../CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금)). 최댓값을 올리려면 잠금 시간 기본값도 함께 올린다.
 - 턴당 LLM 호출 수 · 재진입 수 · 되묻기 수 · LLM 호출 시한 같은 나머지 한도는 서버 설정 `SOP_*` 다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도)). 노드 설정에 두지 않는다.
 - 고객 식별과 대화 시작 방식에는 설정 필드가 없다. 고객 식별은 엔진이 실행 입력의 `identity` 로 만든 principal 을 쓰고 대화는 고객의 첫 메시지로 시작한다([SOP 에이전트 노드](CLE-NODE-SOP.md#고객-식별)).
 
@@ -170,6 +170,17 @@ etag: "sha256-766f30cf306af4298df42c911302c7636dfa47bebad0554ac17f2119e07dfdd0"
 - 노드 메타데이터의 `summaryTemplate` 로 만든다([AI 노드 공통 — 캔버스 요약](CLE-NODE-AI-COMMON-OUTPUT.md#캔버스-요약)).
 - `procedureBookName` 이 없으면 절차집 ID 를 보이고 경고 색으로 그린다. 절차집이 비어 있으면 요약 대신 미설정 경고가 보인다.
 - 모델 ID 가 표현식이면 표현식 원문을 줄여 보인다.
+
+## 구현 위치
+
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts` 설정 스키마, 노드 경고 `sop_agent:no-procedure-book`, 출력 포트, 캔버스 요약
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 그래프 경고 판정. 평가기 · 등록부 · 판정용 값 조회는 [그래프 경고 규칙 「구현 위치」](../CLE-WF/CLE-WF-WARN.md#구현-위치)에 있다
+- `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL)
+- `codebase/backend/src/modules/integrations/node-integration-refs.ts` 통합 참조 목록, `codebase/frontend/src/lib/integrations/node-integration-refs.ts` 프런트 사본
+- `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` 절차집 참조 판정. 절차집 조회 위치는 [통합 참조 「구현 위치」](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#구현-위치)에 있다
+- `codebase/backend/src/modules/sop/node/sop-node-connection-keys.ts` 연결 키
+- 설정 화면은 수작업 폼 트랙이고 경로는 [트랙 배정 현황](../CLE-WF/CLE-WF-NODEPANEL-AUTOFORM.md#트랙-배정-현황)이 모은다. 절차집 목록은 `codebase/frontend/src/lib/api/procedure-books.ts` 로 읽는다
+- `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨, 노드 경고 문구, 그래프 경고 네 종의 한국어 문구(`GRAPH_WARNING_KO`)
 
 ## Rationale
 

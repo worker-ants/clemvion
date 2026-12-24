@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE-API"
 title: "트리거 관리 — API 와 PATCH 계약"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-MANAGE"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-MANAGE"]
 area: "CLE-TRIG"
-content_hash: "e4cf23c960fa120d320d6796dbcbf480bbc84c131fe60af8e43a3ceb2e53eff3"
+content_hash: "72a24ccef12ae51a77f9fa76703149295031a1f29c105278f8eb303797b155f4"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-S56K6B"
 source_paths: []
-mirror_sha256: "0f9f9702864eb46ec1b3f01b9eab7e0846cb60ee32bafbd9fa51b091e3b787be"
-etag: "sha256-aa7bcf38d7244b7595334e3db5f04df079cd7b56530ab9af35d2e9d3d865dc5d"
+mirror_sha256: "cb9929e77a55b5390519a5309fe06badaa7238895205136c7efd07ab13447555"
+etag: "sha256-8c3bb2b463a54f63cf48abe5f80b6946f519353c59ba02e330bf5e1b03978802"
 ---
 ## 개요
 
@@ -70,7 +70,7 @@ etag: "sha256-aa7bcf38d7244b7595334e3db5f04df079cd7b56530ab9af35d2e9d3d865dc5d"
   - 인터랙션을 끄는 PATCH(결과 `enabled` 가 `true` 가 아님)는 토큰 값을 남긴다. 인터랙션 가드는 `interaction.enabled === true` 인 트리거에서만 토큰을 받으므로 꺼 둔 동안 그 토큰은 통하지 않는다.
   - 토큰을 지우거나 인터랙션을 끈 PATCH 는 커밋 뒤 그 토큰으로 연 SSE 스트림을 모든 서버 인스턴스에서 닫는다([EIA 데이터와 흐름 「트리거 단위 토큰」](../CLE-IX/CLE-EIA-DATA.md#트리거-단위-토큰)).
   - 발급된 토큰을 바꾸려면 트리거 단위 토큰 재발급(`revoke-token`)을 쓴다. 첫 발급 응답을 받지 못했을 때도 같다.
-- 타입 필드 `interaction` 의 통째 교체에서 웹채팅 고객 식별 설정(`interaction.identity`)은 뺀다. `identity` 키가 없으면 잠금 안에서 다시 읽은 행의 값을 그대로 둔다. 객체가 오면 `mode` · `memberSource` 만 받아 바꾸고 서버가 쓰는 시크릿 상태 필드(`maskedSecret` · `issuedAt` · `previousExpiresAt`)는 늘 행의 값을 이어받는다. 그 필드를 실으면 위 검증 파이프가 400 으로 거부한다. 객체에 없는 키(`mode` · `memberSource`)는 행의 값을 그대로 두고 `memberSource: null` 이면 출처를 지운다. `identity: null` 은 400 `VALIDATION_ERROR`(`details: { field: 'interaction.identity', code: 'INVALID_FIELD' }`)다. 검증을 끌 때는 `{ mode: 'off' }` 를 보낸다. `interaction: null` 은 고객 식별 설정도 지우고 커밋 뒤 고객 식별 시크릿을 지운다. 모드의 뜻은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#고객-식별-검증-설정), `memberSource` 의 뜻과 저장 검증은 [회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처), 상태 필드는 [시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#고객-식별-시크릿) 에 있다.
+- 타입 필드 `interaction` 의 통째 교체에서 웹채팅 고객 식별 설정(`interaction.identity`)은 뺀다. `identity` 키가 없으면 잠금 안에서 다시 읽은 행의 값을 그대로 둔다. 객체가 오면 `mode` · `memberSource` 만 받아 바꾸고 서버가 쓰는 시크릿 상태 필드(`maskedSecret` · `issuedAt` · `previousExpiresAt`)는 늘 행의 값을 이어받는다. 그 필드를 실으면 위 검증 파이프가 400 으로 거부한다. 객체에 없는 키(`mode` · `memberSource`)는 행의 값을 그대로 두고 `memberSource: null` 이면 출처를 지운다. `identity: null` 은 400 `VALIDATION_ERROR`(`details: { field: 'interaction.identity', code: 'INVALID_FIELD' }`)다. 검증을 끌 때는 `{ mode: 'off' }` 를 보낸다. `interaction: null` 은 고객 식별 설정도 지우고 커밋 뒤 고객 식별 시크릿을 지운다. 모드의 뜻은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#고객-식별-검증-설정), `memberSource` 의 뜻과 저장 검증은 [회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처), 상태 필드는 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#고객-식별-시크릿) 에 있다.
 - 요청 본문의 `config` 키 아래(이 문서에서 «원시 `config`». 타입 필드 `chatChannel` · `notification` · `interaction` 과 다른 위치)에는 아래 세 가지를 실을 수 없다. 생성도 같다. 있으면 400 `VALIDATION_ERROR` 이고 응답은 원시 `config` 경로를 담은 단일 object 다(`details: { field: 'config.<경로>', code: 'INVALID_FIELD' }`). 세 검사는 아래 순서로 하고 처음 걸린 하나만 보고한다. 스케줄 유형 트리거는 `config` 를 받지 않으므로 그 거부(`details.field='type'`)가 셋보다 먼저 난다.
   1. 내부 필드: [채팅 채널 「봇 토큰 변경 단일 경로」](../CLE-CHAT/CLE-CHAT-CORE.md#봇-토큰-변경-단일-경로) 의 차단 필드와 `notification.signing.secretRef` · `interaction.triggerToken` 이다. 있으면 값과 상관없이(자기 트리거의 시크릿 참조나 토큰이어도) 거부한다(예: `details: { field: 'config.chatChannel.botTokenRef', code: 'INVALID_FIELD' }`). `interaction.triggerToken` 은 서버가 만드는 값이라 호출자가 정하지 못한다. 원시 `config` 에는 평문 제거가 돌지 않고 시크릿 참조는 다른 트리거의 비밀을 가리킬 수 있다. 근거는 [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 23 · 24 · 25 에 있다.
   2. 타입 키: 원시 `config` 바로 아래의 `notification` · `interaction` · `chatChannel` 키다. 값과 상관없이(`null` 이나 빈 객체여도) 거부한다(예: `config.notification`). 타입 키가 둘 이상이면 `notification`, `interaction`, `chatChannel` 순서로 따져 처음 걸린 키 하나만 보고한다. 이 세 설정은 위 표의 타입 필드로만 받아 타입 필드의 검사와 처리를 건너뛸 수 없게 한다([원시 `config` 계약](#원시-config-계약)). 1 의 경로는 모두 이 세 키 아래에 있다. 1 을 먼저 검사하므로 그런 요청의 `details.field` 는 1 의 경로다.
