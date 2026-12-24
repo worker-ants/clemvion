@@ -94,7 +94,7 @@ Workflow 반환값 (항상 경로+전문):
 - `checkers[]` — `{name, status, has_report}`. `has_report:false` 는 그 checker 의 findings 를 **아무것도 확보 못 했다**는 뜻 → Critical 을 숨기고 있을 수 있다.
 - `recovered[]` — 계약을 어기고 파일 대신 텍스트로 전문을 반환한 checker. 스크립트가 전문을 건져 summary 에 넘겼고 파일 영속화도 지시했다. `ls` 로 확인.
 - `needs_file_check[]` — `STATUS=success` 라고 했지만 반환에 보고서 전문이 없는 checker. `has_report` 는 그 말만 믿고 true 로 둔 값이다. `ls` 로 `output_file` 을 확인하고 없으면 그 checker 만 다시 실행한다.
-- `unfinished[]` — **전문조차 확보 못 한** checker(파일도 없고 반환 본문도 없음). 비어있지 않으면 해당 checker 만 재실행. status 가 success 가 아니어도 전문이 있으면 여기 포함되지 않는다 — 재실행 불요.
+- `unfinished[]` — **보고서를 확보하지 못한** checker. 보고서는 제목이나 심각도 표지가 있는 본문이고, 실패 사유만 적은 반환은 보고서로 치지 않는다. 비어있지 않으면 해당 checker 만 재실행. status 가 success 가 아니어도 보고서가 있으면 여기 포함되지 않는다 — 재실행 불요.
 
 **반드시** `summary_markdown` 을 `summary_output` 에 Write 한다 — `summary_written` 값과 **무관하게 멱등 persist**. 하네스가 `SUMMARY.md` 를 어떤 sub-agent 도 못 쓰게 막고 workflow 스크립트는 FS 접근이 없으므로, **로컬 SUMMARY 의 유일한 경로가 main 의 이 Write** 다. 그 다음 반환의 `block` (또는 기록한 SUMMARY 상단)으로 `BLOCK: YES/NO` 판정.
 

@@ -224,7 +224,7 @@ return {
   summary_markdown: body || null,
   summary_status: statusLine,
   block: blockMatch ? blockMatch[1].toUpperCase() : null,
-  // `has_report` = we hold this analyzer's findings. Only `unfinished` (nothing at all)
+  // `has_report` = we hold this analyzer's findings. Only `unfinished` (no report)
   // can hide a Critical from the integration BLOCK decision.
   analyzers: analyzers.map(a => ({ name: a.name, status: a.status, has_report: usable(a) })),
   // Contract-breaking agents whose body we salvaged; the summary was asked to persist

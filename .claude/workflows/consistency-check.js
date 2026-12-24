@@ -221,7 +221,7 @@ return {
   summary_status: statusLine,
   block: blockMatch ? blockMatch[1].toUpperCase() : null,
   // `has_report` = we hold this checker's findings (file on disk and/or body returned).
-  // Only `unfinished` (no report at all) can hide a Critical from the BLOCK decision.
+  // Only `unfinished` (no report) can hide a Critical from the BLOCK decision.
   checkers: checkers.map(c => ({ name: c.name, status: c.status, has_report: usable(c) })),
   // Contract-breaking agents whose body we salvaged from the return text; the summary
   // agent was asked to persist their output_file. Caller: `ls` to confirm.
