@@ -225,6 +225,56 @@ describe('extractAiTurnErrorPayload', () => {
       expect(details.retryAfterSec).toBe(30);
     });
 
+    describe('retryAfterSec 경계', () => {
+      const TTL = 'AI_RETRY_STATE_TTL_MINUTES';
+      const before = process.env[TTL];
+
+      beforeEach(() => {
+        delete process.env[TTL];
+      });
+
+      afterEach(() => {
+        if (before === undefined) delete process.env[TTL];
+        else process.env[TTL] = before;
+      });
+
+      const detailsFor = (
+        header: string,
+        options?: { savesRetryState?: boolean },
+      ) =>
+        extractAiTurnErrorPayload(
+          Object.assign(new Error('429'), {
+            headers: { 'retry-after': header },
+          }),
+          options,
+        ).details;
+
+      it.each([undefined, { savesRetryState: true }])(
+        '0 과 지난 날짜는 싣지 않는다 (옵션 %j)',
+        (options) => {
+          expect(detailsFor('0', options)).toEqual({ retryable: true });
+          expect(detailsFor('Mon, 01 Jan 2024 00:00:00 GMT', options)).toEqual({
+            retryable: true,
+          });
+        },
+      );
+
+      it('만료 시한 이상은 _retryState 를 만드는 경로에서만 뺀다', () => {
+        const savesRetryState = { savesRetryState: true };
+        expect(detailsFor('3599', savesRetryState)).toEqual({
+          retryable: true,
+          retryAfterSec: 3599,
+        });
+        expect(detailsFor('3600', savesRetryState)).toEqual({
+          retryable: true,
+        });
+        expect(detailsFor('3600')).toEqual({
+          retryable: true,
+          retryAfterSec: 3600,
+        });
+      });
+    });
+
     it('retryable=false 면 retryAfterSec 미동봉 (invariant)', () => {
       const err = Object.assign(new Error('parse fail'), {
         code: 'LLM_RESPONSE_INVALID',

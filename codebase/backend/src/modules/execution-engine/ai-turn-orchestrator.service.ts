@@ -1504,7 +1504,10 @@ export class AiTurnOrchestrator {
     finalStatus: 'FAILED';
     hooks: AiTurnSaveHooks;
   } {
-    const errorPayload = extractAiTurnErrorPayload(err);
+    // 재시도할 수 있는 턴 에러는 핸들러가 `_retryState` 를 만든다. 만료 시한 이상의 대기 시간은 싣지 않는다.
+    const errorPayload = extractAiTurnErrorPayload(err, {
+      savesRetryState: true,
+    });
     this.logger.error(
       `AI Agent turn failed (executionId=${executionId} nodeId=${node.id}, ` +
         `code=${errorPayload.code}): ${errorPayload.message}`,

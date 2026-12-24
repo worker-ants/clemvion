@@ -605,6 +605,41 @@ describe('InformationExtractorHandler', () => {
       // 30s delta-seconds → 30 (ms→sec, ceil).
       expect(details.retryAfterSec).toBe(30);
     });
+
+    // CLE-NODE-AGENT-ERROR 「대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다」: 0 은 빼고 상한은 두지 않는다.
+    it.each([
+      ['0', undefined],
+      ['3600', 3600],
+      ['86400', 86_400],
+    ])('Retry-After %s → retryAfterSec %s', async (header, expected) => {
+      mockLlmService.chat.mockRejectedValue(
+        Object.assign(new Error('429 rate limited'), {
+          headers: { 'retry-after': header },
+        }),
+      );
+
+      const rawResult = await handler.execute(
+        {},
+        {
+          inputField: 'x',
+          outputSchema: [
+            {
+              name: 'field1',
+              type: 'string',
+              description: 'desc',
+              required: true,
+            },
+          ],
+        },
+        context,
+      );
+
+      const details = getError(asNodeHandlerOutput(rawResult).output)
+        .details as Record<string, unknown>;
+      expect(details.retryable).toBe(true);
+      expect(details.retryAfterSec).toBe(expected);
+      expect('retryAfterSec' in details).toBe(expected !== undefined);
+    });
   });
 
   describe('execute (multi_turn)', () => {
@@ -1121,6 +1156,31 @@ describe('InformationExtractorHandler', () => {
       // Partial extraction is preserved alongside the error envelope.
       expect(getResult(output).endReason).toBe('error');
     });
+
+    it.each([
+      ['0', undefined],
+      ['3600', 3600],
+    ])(
+      '멀티턴 재개에서도 Retry-After %s → retryAfterSec %s',
+      async (header, expected) => {
+        mockLlmService.chat.mockRejectedValue(
+          Object.assign(new Error('429 rate limit'), {
+            headers: { 'retry-after': header },
+          }),
+        );
+
+        const rawResult = await handler.processMultiTurnMessage(
+          'ORD-7',
+          buildState(),
+        );
+
+        const details = getError(asNodeHandlerOutput(rawResult).output)
+          .details as Record<string, unknown>;
+        expect(details.retryable).toBe(true);
+        expect(details.retryAfterSec).toBe(expected);
+        expect('retryAfterSec' in details).toBe(expected !== undefined);
+      },
+    );
 
     // [Spec 7-llm-usage §1.3] resume 턴 attribution 회귀 고정. buildRetryReentryState
     // 가 재구성 state 에 실어주는 workflowId + NodeExecution row PK(nodeExecutionId)를

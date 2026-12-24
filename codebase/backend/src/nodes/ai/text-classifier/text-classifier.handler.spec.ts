@@ -466,6 +466,28 @@ describe('TextClassifierHandler', () => {
       expect(details.retryAfterSec).toBe(15);
     });
 
+    // CLE-NODE-AGENT-ERROR 「대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다」: 0 은 빼고 상한은 두지 않는다.
+    it.each([
+      ['0', undefined],
+      ['3600', 3600],
+      ['86400', 86_400],
+    ])('Retry-After %s → retryAfterSec %s', async (header, expected) => {
+      mockLlmService.chat.mockRejectedValueOnce(
+        Object.assign(new Error('429 Too Many Requests'), {
+          headers: { 'retry-after': header },
+        }),
+      );
+      const result = (await handler.execute(
+        {},
+        baseConfig,
+        createContext(),
+      )) as unknown as { output: { error: { details: object } } };
+      const details = result.output.error.details as Record<string, unknown>;
+      expect(details.retryable).toBe(true);
+      expect(details.retryAfterSec).toBe(expected);
+      expect('retryAfterSec' in details).toBe(expected !== undefined);
+    });
+
     it('should classify a "rate limit" message throw as LLM_RATE_LIMIT', async () => {
       mockLlmService.chat.mockRejectedValueOnce(
         new Error('Provider rate limit exceeded'),

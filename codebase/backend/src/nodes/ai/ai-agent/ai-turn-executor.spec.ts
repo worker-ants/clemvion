@@ -297,6 +297,26 @@ describe('AiTurnExecutor', () => {
         });
       });
 
+      // 단일 턴에는 `_retryState` 가 없어 0 만 빼고 상한은 두지 않는다.
+      it.each([
+        ['0', { retryable: true }],
+        ['3600', { retryable: true, retryAfterSec: 3600 }],
+      ])('Retry-After %s → details %j', async (header, details) => {
+        mockLlmService.chat.mockRejectedValueOnce(
+          httpError(429, 'Rate limit exceeded', {
+            headers: { 'retry-after': header },
+          }),
+        );
+        const result = await executeSingleTurnAs(
+          buildExecutor(),
+          { mode: 'single_turn', systemPrompt: 'S', userPrompt: 'Hi' },
+          openSignalContext,
+        );
+
+        expect(result.port).toBe('error');
+        expect(result.output.error?.details).toEqual(details);
+      });
+
       it('maps a 401 to non-retryable LLM_CALL_FAILED', async () => {
         mockLlmService.chat.mockRejectedValueOnce(
           httpError(401, 'Incorrect API key provided'),

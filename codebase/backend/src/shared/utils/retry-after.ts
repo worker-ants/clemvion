@@ -17,7 +17,7 @@
  * import 하던 결합을 끊는다. 재발 차단을 위해 `llm.service` 에 re-export 는 두지 않는다.
  *
  * 같은 파일의 `parseRetryAfterHeader` 와 합치지 않았다. 이쪽은 에러 객체에서 헤더를 찾고 지난 날짜를 0 으로 바꾼다
- * (LLM 재시도 대기 계산용이라 0 이면 곧바로 재시도한다). 합치면 두 호출부의 지난 날짜 · 소수 초 처리가 바뀐다.
+ * (LLM 재시도 대기는 이 값과 지수 백오프 가운데 큰 쪽이고 AI 노드의 `retryAfterSec` 은 0 을 싣지 않는다). 합치면 두 호출부의 지난 날짜 · 소수 초 처리가 바뀐다.
  */
 export function extractRetryAfterMs(err: unknown): number | null {
   if (!err || typeof err !== 'object') return null;
