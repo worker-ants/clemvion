@@ -156,7 +156,9 @@ export class ExecutionsController {
   @ApiOperation({
     summary: '실행 이어서 진행',
     description:
-      '입력 대기(waiting_for_input) 상태의 실행에 폼 데이터를 전달하여 이어 진행시킵니다.',
+      '입력 대기(waiting_for_input) 실행에 제출 값을 전달해 이어 진행시킵니다. ' +
+      '폼 노드의 폼, AI 에이전트의 render_form 폼, SOP 확인 카드 응답을 받습니다. ' +
+      '버튼 클릭과 대화 메시지는 받지 않습니다. 성공 응답은 접수만 뜻합니다.',
   })
   @ApiParam({ name: 'id', description: '실행 UUID', format: 'uuid' })
   // 본문 스키마는 `@ApiBody` 로만 — DTO 로 타입하면 전역 파이프가 진입해 여분 키가 400 이 된다(`ContinueExecutionRequestDto` 머리 주석).
@@ -169,11 +171,12 @@ export class ExecutionsController {
   @ApiNotFoundResponse({ description: '해당 실행을 찾을 수 없음' })
   @ApiBadRequestResponse({
     description:
-      'VALIDATION_ERROR (form field 검증 실패 — details[{field,message,code:INVALID_FIELD}], 현재 단계 FIRST 오류만)',
+      'VALIDATION_ERROR (폼 노드의 필드 검증 실패 또는 SOP 확인 카드 응답의 형식 오류 — ' +
+      'details[{field,message,code:INVALID_FIELD}], 첫 오류만). 입력 대기는 유지되어 다시 보낼 수 있습니다.',
   })
   @ApiUnprocessableEntityResponse({
     description:
-      '실행이 입력 대기(waiting_for_input) 상태가 아님 (INVALID_STATE)',
+      'INVALID_STATE (실행이 입력 대기(waiting_for_input) 상태가 아니거나, 버튼 대기처럼 폼 제출을 받지 않는 대기)',
   })
   async continueExecution(
     @Param('id', ParseUUIDPipe) id: string,
