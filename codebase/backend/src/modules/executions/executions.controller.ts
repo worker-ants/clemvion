@@ -11,6 +11,7 @@ import {
   UnprocessableEntityException,
   BadRequestException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { WorkspaceId } from '../../common/decorators/workspace.decorator';
 import { CurrentUser } from '../../common/decorators';
@@ -29,6 +30,7 @@ import {
   ApiForbiddenResponse,
   ApiConflictResponse,
   ApiExcludeEndpoint,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 import {
   ApiOkPaginatedResponse,
@@ -152,13 +154,14 @@ export class ExecutionsController {
   }
 
   @Post(':id/continue')
+  @Roles('editor')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: '실행 이어서 진행',
+    summary: '입력 대기 실행 이어서 진행',
     description:
       '입력 대기(waiting_for_input) 실행에 제출 값을 전달해 이어 진행시킵니다. ' +
       '폼 노드의 폼, AI 에이전트의 render_form 폼, SOP 확인 카드 응답을 받습니다. ' +
-      '버튼 클릭과 대화 메시지는 받지 않습니다. 성공 응답은 접수만 뜻합니다.',
+      '버튼 클릭과 대화 메시지는 받지 않습니다. 성공 응답은 접수만 뜻합니다. 편집자 이상이 호출할 수 있습니다.',
   })
   @ApiParam({ name: 'id', description: '실행 UUID', format: 'uuid' })
   // 본문 스키마는 `@ApiBody` 로만 — DTO 로 타입하면 전역 파이프가 진입해 여분 키가 400 이 된다(`ContinueExecutionRequestDto` 머리 주석).
@@ -167,7 +170,7 @@ export class ExecutionsController {
     description: '이어실행 요청 접수',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
-  @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })
+  @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
   @ApiNotFoundResponse({ description: '해당 실행을 찾을 수 없음' })
   @ApiBadRequestResponse({
     description:
@@ -178,6 +181,10 @@ export class ExecutionsController {
     description:
       'INVALID_STATE (실행이 입력 대기(waiting_for_input) 상태가 아니거나, 버튼 대기처럼 폼 제출을 받지 않는 대기)',
   })
+  @ApiServiceUnavailableResponse({
+    description:
+      'EXECUTION_ENQUEUE_FAILED (재개 메시지를 큐에 넣지 못함). 입력 대기는 유지되어 같은 본문을 다시 보낼 수 있습니다.',
+  })
   async continueExecution(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
@@ -187,8 +194,12 @@ export class ExecutionsController {
     await this.executionsService.verifyOwnership(id, workspaceId);
     // spec §7.5.1 — publisher 측 사전 검증 실패는 동기 422 INVALID_STATE 로 surface.
     // WS gateway 의 INVALID_EXECUTION_STATE 와 동일 의미, REST 진입점은 422.
+    let queued: boolean;
     try {
-      await this.executionEngineService.continueExecution(id, body?.formData);
+      ({ queued } = await this.executionEngineService.continueExecution(
+        id,
+        body?.formData,
+      ));
     } catch (err: unknown) {
       if (err instanceof InvalidExecutionStateError) {
         throw new UnprocessableEntityException({
@@ -207,6 +218,15 @@ export class ExecutionsController {
         });
       }
       throw err;
+    }
+    // CLE-EXEC-WORKER-ACK 「발행 결과와 ack 에러 표면」 — 큐에 넣지 못했으면 실행은 입력 대기 그대로다. 성공으로 답하면
+    // 제출이 사라진 것을 호출자가 모른다. 조건과 할 일이 REST 중지(`ExecutionsService.stop`)와 같아 같은 코드를 쓴다.
+    if (!queued) {
+      throw new ServiceUnavailableException({
+        code: ErrorCode.EXECUTION_ENQUEUE_FAILED,
+        message:
+          'Continuation could not be queued (continuation bus unavailable). Please retry.',
+      });
     }
     return { success: true };
   }

@@ -10,11 +10,8 @@ import { WorkspacesService } from '../../modules/workspaces/workspaces.service';
 import { resolveRequestWorkspaceContext } from '../utils/workspace-context.util';
 import { isUuidShaped } from '../utils/uuid';
 import {
-  lowestRequiredRole,
-  NOT_A_MEMBER,
-  ROLE_REQUIRED,
   type WorkspaceRoleName,
-  workspaceRoleLevel as roleLevel,
+  workspaceRoleRejection,
 } from '../constants/workspace-roles';
 import {
   handlerConsumesWorkspaceId,
@@ -203,9 +200,8 @@ export class RolesGuard implements CanActivate {
   }
 
   /**
-   * 멤버십과 역할 계층을 판정하고, 거부면 코드를 실어 던진다 — 비멤버는 요구 역할과 무관하게
-   * `NOT_A_MEMBER`, 멤버의 역할 미달은 요구 중 **가장 낮은** 역할의 코드다(여럿 중 하나라도 충족하면
-   * 통과하므로 가장 낮은 것이 실제 문턱이다).
+   * 멤버십과 역할 계층을 판정하고, 거부면 코드를 실어 던진다. 판정은 WebSocket 게이트웨이의 재개 명령과 함께 쓰는
+   * `workspaceRoleRejection` 이 한다(비멤버는 `NOT_A_MEMBER`, 역할 미달은 요구 중 **가장 낮은** 역할의 코드).
    *
    * 읽은 역할은 워크스페이스 id 와 함께 요청에 남긴다. 핸들러가 `@CurrentWorkspaceRole()` 로 같은 워크스페이스의
    * 역할을 받으면 다시 읽지 않는다(`workspace-role.decorator.ts`).
@@ -220,16 +216,8 @@ export class RolesGuard implements CanActivate {
       workspaceId,
       userId,
     );
-    if (!role) throw new ForbiddenException({ ...NOT_A_MEMBER });
-    recordVerifiedWorkspaceRole(request, workspaceId, role);
-    if (requiredRoles.length === 0) return;
-
-    const threshold = lowestRequiredRole(requiredRoles);
-    if (roleLevel(role) >= roleLevel(threshold)) return;
-    // 여기 닿았다면 문턱의 서열이 멤버의 서열(≥ 0)보다 높다 — 서열 0 인 미등록 문자열은 문턱이
-    // 될 수 없어 `threshold` 는 늘 등록된 역할이다.
-    throw new ForbiddenException({
-      ...ROLE_REQUIRED[threshold as WorkspaceRoleName],
-    });
+    if (role) recordVerifiedWorkspaceRole(request, workspaceId, role);
+    const rejection = workspaceRoleRejection(role, requiredRoles);
+    if (rejection) throw new ForbiddenException({ ...rejection });
   }
 }
