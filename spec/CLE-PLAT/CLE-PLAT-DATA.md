@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA"
 title: "데이터 모델 개요"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "12ab581948a35241fd9b441f20f092c06da0d3da31c9bcf85869ccd41b9eba64"
+content_hash: "223a7736c7cfa6402a0bc60a17b893fb72b6a9ca6383debc28f24abf747f1b98"
 read_as: "approved_fallback"
-task: "CLE-T-DTMP2D"
+task: "CLE-T-66JD1A"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/0-overview.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "0406c39bfef8308393d1b11d4cc473eb0bda8cc9721e02154e63406ffe897ad3"
-etag: "sha256-9fd3296b90f157edff2c10a658da5fdbd8167c188a4e209f58f40638f6f4e405"
+mirror_sha256: "7202106b8bb0adcfe2de292509b9274002cade72fb0b119327185d7fb4f66e45"
+etag: "sha256-29a6e8ba01e8ceb9b7f59b3219f4c0721bf2202f4e284eec3052f41d687328f3"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/1-data-model.md` (§1 엔티티 관계 개요, §1.1 참조의 소속, §2 FK 표기, §3 인덱스 전략, Rationale «`code:` 에 전용 e2e 가드 셋» · «§2 FK 삭제 동작 · 빠진 컬럼» · «쓸 인덱스가 없는 FK 서른하나의 처분»), `spec/data-flow/0-overview.md` (§3.3, §5 벡터 인덱스), `spec/data-flow/12-workspace.md` (Rationale «본문 참조 id 도 저장 전에 소속을 본다») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -253,7 +253,7 @@ TypeORM 의 find 계열(`find` · `findOne` · `findBy` · `findOneBy` · `exist
 
 - `codebase/backend/src/modules/**/entities/*.entity.ts`
 - `codebase/backend/migrations/V*.sql`
-- `codebase/backend/src/database/typeorm-options.ts`, `codebase/backend/src/modules/knowledge-base/eval/eval-cli.module.ts` (조회 조건의 null · undefined 를 예외로)
+- `codebase/backend/src/database/typeorm-options.ts`, `codebase/backend/src/modules/llm/eval/llm-eval-cli.module.ts` (조회 조건의 null · undefined 를 예외로)
 - 노드 `config` 의 통합 참조 코드: [노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#구현-위치)
 - 이 문서의 사실을 지키는 전용 e2e:
   - `codebase/backend/test/deletion-cascade-indexes.e2e-spec.ts` (FK 인덱스)
