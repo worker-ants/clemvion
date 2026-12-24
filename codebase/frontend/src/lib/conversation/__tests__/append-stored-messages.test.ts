@@ -1,9 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
   appendStoredMessages,
+  timelineMessages,
   type AppliedConversation,
 } from "../append-stored-messages";
-import type { PresentationPayload, RawMessage } from "../conversation-utils";
+import {
+  messagesToConversationItems,
+  type PresentationPayload,
+  type RawMessage,
+} from "../conversation-utils";
 import type { ConversationItem } from "@/lib/stores/execution-store";
 
 /**
@@ -662,5 +667,35 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
     );
 
     expect(next.items).toBe(prev);
+  });
+});
+
+// 붙이는 쪽은 `timelineMessages` 의 자리로 `messagesToConversationItems` 의 항목을 꺼낸다. 두 함수의 role
+// 필터는 따로 있어서 한쪽만 바뀌면 타입 오류 없이 항목이 밀린다.
+describe("timelineMessages — 항목 변환과 자리가 같다", () => {
+  const messages: RawMessage[] = [
+    { role: "system", content: "지시문" },
+    injected(u("앞 노드 질문")),
+    injected(a("앞 노드 답변")),
+    u("찾아줘"),
+    call("c1"),
+    result("c1"),
+    { role: "developer", content: "모르는 role" },
+    a("찾았어요"),
+    { role: "system", content: "요약" },
+    u("고마워"),
+    a("천만에요"),
+  ];
+
+  it("role 을 섞은 목록에서 길이와 순서(종류)가 같다", () => {
+    const timeline = timelineMessages(messages);
+    const items = messagesToConversationItems(messages);
+
+    expect(items.map((item) => item.type)).toEqual(
+      timeline.map((message) => message.role),
+    );
+    expect(items.map((item) => item.toolCallId)).toEqual(
+      timeline.map((message) => message.toolCallId),
+    );
   });
 });
