@@ -93,7 +93,7 @@ When you press a button, the card goes away and the name of the button you press
 
 If sending your answer fails, an error message appears and the card comes back. The values you were editing stay in the edit fields, so you can press the button again right away. A form that an AI agent shows during a conversation works the same way: it comes back with the values you submitted filled in, except file fields, which are empty and need to be picked again. If the run has already finished or is no longer waiting for input, the card and form don't come back and only an error message appears.
 
-If submitting a Form node's form fails, the form also comes back right away with the values you typed, so you can fix them and submit again. File fields are empty and need to be picked again. If the server rejected the value of a specific field, the reason appears under that field instead of in an error message.
+If submitting a Form node's form fails, the form also comes back right away with the values you typed, so you can fix them and submit again. File fields are empty and need to be picked again. An error message tells you why it failed. However, if you submitted while the realtime connection was lost and the server rejected the value of a specific field, the reason appears under that field instead of in an error message. If the submission is rejected because the run has already finished or is no longer waiting for input, the form doesn't come back and only an error message appears.
 
 At a fork, **choice** buttons appear instead of a card. Pressing one sends its text as a message.
 
