@@ -423,15 +423,18 @@ function checkOwnNeed(
 }
 
 /**
- * 내부용 필드를 읽는 값을 고객에게 어떻게 묻는가. 목록에서 고르는 단계가 있으면 되물을 때 목록 카드를 붙이므로 고객이
- * 식별자를 적지 않는다(`list`). 획득 순서에 `extract` 도 있으면 고객이 글로 적은 식별자가 값이 된다(`list-or-utterance`).
- * 목록에서 고르는 단계가 없거나 고르지 않는 단계가 내부용 필드를 함께 읽으면 `identifier` 다.
+ * 내부용 필드를 읽는 값을 고객에게 어떻게 묻는가. 목록에서 고르는 단계가 있으면 가져온 목록이 있을 때 되묻기에 목록
+ * 카드를 붙이므로 고객이 식별자를 적지 않는다(`list`). 획득 순서에 `extract` 도 있으면 고객이 글로 적은 식별자가 값이
+ * 된다(`list-or-utterance`). 목록에서 고르는 단계가 없거나 고르지 않는 단계가 내부용 필드를 함께 읽으면 `identifier` 다.
+ * runner 는 획득 순서를 `ask` 에서 멈추므로 첫 `ask` 앞의 단계만 본다.
  */
 function howIdentifierIsAsked(
   ctx: DefinitionCheckContext,
   need: ProcedureBookNeed,
 ): 'list' | 'list-or-utterance' | 'identifier' {
-  const lookups = need.acquire.filter((step) => typeof step !== 'string');
+  const askAt = need.acquire.indexOf('ask');
+  const beforeAsk = askAt < 0 ? need.acquire : need.acquire.slice(0, askAt);
+  const lookups = beforeAsk.filter((step) => typeof step !== 'string');
   const readsWithoutPicking = lookups.some(
     (step) =>
       !step.select &&
@@ -440,7 +443,7 @@ function howIdentifierIsAsked(
   if (!lookups.some((step) => step.select) || readsWithoutPicking) {
     return 'identifier';
   }
-  return need.acquire.includes('extract') ? 'list-or-utterance' : 'list';
+  return beforeAsk.includes('extract') ? 'list-or-utterance' : 'list';
 }
 
 /** 원본 절차로 보는 검사 */

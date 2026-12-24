@@ -149,7 +149,7 @@ export interface SopCaseTurnState {
     reason: string;
     values: Record<string, unknown>;
   }[];
-  /** 고른 선택지가 조건으로 빠진 후보였다 */
+  /** 조건으로 뺀 후보를 말로 골랐고 다시 판정해도 참이 아닐 때만 채운다. */
   excludedPick: string | null;
   /** 묻기 전에 조건을 풀었다. 같은 턴에 한 번만 푼다. */
   resolved: boolean;
