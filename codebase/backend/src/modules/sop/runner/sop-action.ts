@@ -12,6 +12,7 @@ import {
 } from './sop-acquire';
 import { procedureAccess } from './sop-candidates';
 import { evaluateSopCondition } from './sop-condition';
+import { isInternalField } from './sop-internal-values';
 import { SopLlmProviderError } from './sop-runner.ports';
 import type {
   SopActionCheck,
@@ -234,7 +235,7 @@ async function semanticChecks(
   for (const ref of Object.values(procedure.action?.params ?? {})) {
     const value = item.values[ref];
     const need = procedure.needs[ref];
-    // 내부용 값은 도구 응답에서 온 값이라 의미 검증 대상이 아니다.
+    // 내부용 값은 도구 응답에서 읽었거나 절차집의 기본값이라 의미 검증 대상이 아니다.
     if (!value || value.internal || !need) continue;
     if (value.source !== 'user-classified' && value.source !== 'llm-composed') {
       continue;
@@ -427,7 +428,7 @@ export type SopCardResponseResult =
 
 /**
  * 카드에서 고친 값을 케이스에 반영한다. `changes` 의 키는 카드 값의 `name`(action 입력 이름)이다.
- * 모르는 키와 읽기 전용 값(API · 앞선 출력)은 버린다.
+ * 모르는 키와 읽기 전용 값(API · 앞선 출력) · 내부용 값은 버린다.
  * 선택형 값은 값 이름을 값으로 되돌리고, 선택지에 없으면 값을 지워 다시 얻게 한다.
  */
 function applyCardChanges(
@@ -442,9 +443,16 @@ function applyCardChanges(
     if (name === undefined) continue;
     const need = procedure.needs[name];
     if (need === undefined) continue;
-    // 카드가 `editable: false` 로 보인 값(API · 앞선 출력에서 온 값)은 고객 응답으로 덮지 않는다.
-    const shown = item.values[name]?.source;
-    if (shown === 'api' || shown === 'previous-output') continue;
+    // 카드에 보이지 않은 내부용 값과, 카드가 `editable: false` 로 보인 값(API · 앞선 출력에서 온 값)은 고객 응답으로
+    // 덮지 않는다.
+    const stored = item.values[name];
+    if (
+      stored?.internal ||
+      stored?.source === 'api' ||
+      stored?.source === 'previous-output'
+    ) {
+      continue;
+    }
     const value =
       need.type.kind === 'enum' ? enumValueOf(need.type, given) : given;
     if (value === undefined) delete item.values[name];
@@ -701,9 +709,7 @@ function finishAction(
   for (const [name, path] of Object.entries(outputs)) {
     const value = readResponsePath(result.output, path);
     if (value === undefined) continue;
-    const head = /^[^.[]+/.exec(path)?.[0];
-    const internal =
-      head !== undefined && tool?.output[head]?.internal === true;
+    const internal = isInternalField(tool?.output, path);
     item.values[name] = {
       value,
       source: 'previous-output',

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "55854864748c4129fb1be932d1c0dd5c09a25d9d0f956ecda541bda8fa246479"
+content_hash: "cc160ef680154661d3f2f3eb41855b4713e31dec1c9cb47c7aa99d0a3f72046e"
 read_as: "approved_fallback"
-task: "CLE-T-X2K23B"
+task: "CLE-T-P0SDY6"
 source_paths: []
-mirror_sha256: "3845ad31cc4599cbc5500ff47f8b896881fd4d9e1c1eed584c1f5ccec57dcac7"
-etag: "sha256-bb3209b33035503fd1ea6af859b92745e15003ed45beee450a3f60f7089c7d75"
+mirror_sha256: "5d0b77c7d089aed7df3fdf483e8084f3995e5ea600be2974606c090952e800ac"
+etag: "sha256-46d9067a9a1512ab828d29796b073acb2c79d3c99d184be775f49119092ddc1d"
 ---
 ## 개요
 
@@ -23,6 +23,7 @@ etag: "sha256-bb3209b33035503fd1ea6af859b92745e15003ed45beee450a3f60f7089c7d75"
 - 언제 도는지, 입력과 범위, 결과 형식은 부모 문서에 있다. 「오류」 · 「경고」는 [결과 형식](CLE-SOP-BOOK-CHECK.md#결과-형식)의 수준 이름이다.
 - 바인딩은 부모 문서의 [바인딩 검사](CLE-SOP-BOOK-CHECK.md#바인딩-검사)가 본다.
 - 검사 대상 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md)에 있다.
+- [내부용 필드를 읽는 값의 기본값](#내부용-필드를-읽는-값의-기본값)은 검사하지 않고 실행할 때 처리한다. 그 규칙도 여기서 정한다.
 
 ## 오류
 
@@ -91,6 +92,20 @@ etag: "sha256-bb3209b33035503fd1ea6af859b92745e15003ed45beee450a3f60f7089c7d75"
 | `terminal-before-next` | 절차 | 다음 절차가 있는데 종료 조건이 실행에 성공하면 늘 참이다 |
 | `missing-unavailable` | 절차 | `condition` 이 있는데 `unavailable` 이 없다. 상속용 절차는 빼고 본다 |
 
+## 내부용 필드를 읽는 값의 기본값
+
+내부용 필드(`internal: true`)를 읽는 필요한 값에 `default` 를 적어도 이 검사는 막거나 경고하지 않는다. 실행할 때 runner 가 그 기본값에 내부용 표시를 붙인다.
+
+- 아래 자리 가운데 한 곳에서라도 내부용 필드를 읽으면 내부용 필드를 읽는 값이다. 요청 건의 값은 이름으로 이어지므로 절차집 전체에서 이름으로 모은다.
+  - 조회 단계. 목록에서 고르면(`select: true`) `pick` 이 가리키는 행 필드(`rows`)를 보고 아니면 `path` 가 가리키는 출력 필드(`output`)를 본다.
+  - 절차의 `outputs` 와 `outcomeCheck.outputs` 가 가리키는 출력 필드
+- 표시가 붙은 기본값은 다른 내부용 값과 같게 다룬다([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)). 고른 행이 없으므로 LLM 입력 · 확인 카드 · 값 획득 추적에서 빠진다. 보류 action 에는 남고 실행은 그 값으로 한다. 출처는 `default` 그대로다.
+- 카드에 없는 값이므로 수정 응답의 `changes` 로도 바꾸지 않는다.
+- 도구가 거절한 기본값은 다른 기본값과 같게 버리고 그 턴에 다시 채우지 않는다([값 획득](CLE-SOP-TURN-VALID.md#값-획득-4단계)).
+- 고객의 말에서 얻은 값(추출 · 분류)과 작성한 글에는 붙이지 않는다.
+- 이 규칙을 넣기 전에 저장한 대화의 기본값에는 표시가 없다. 그 값은 채울 때의 규칙대로 실린다. 상태 형식 버전(`sopStateVersion`)은 올리지 않는다.
+- `ask-internal-identifier` 는 조회 단계에 `path` 가 있으면 `pick` 을 보지 않는다. 그래서 `path` 와 `pick` 을 함께 적은 목록 고르기는 이 경고에 걸리지 않지만 그 값의 기본값에는 표시가 붙는다. 두 판정을 맞출지는 NERV Task `CLE-T-0AHGNH` 에서 정한다.
+
 ## agent-demo 와 다른 점
 
 | agent-demo | clemvion | 이유 |
@@ -116,6 +131,7 @@ etag: "sha256-bb3209b33035503fd1ea6af859b92745e15003ed45beee450a3f60f7089c7d75"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/book/procedure-book-check-{definitions,procedures,graph,compiled,context}.ts` 정의 검사
+- `codebase/backend/src/modules/sop/runner/sop-internal-values.ts` `needNamesReadingInternalField`(내부용 필드를 읽는 값의 이름 모으기)
 
 ## Rationale
 
@@ -171,3 +187,18 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - 이름이 없거나 일부만 있는 선택지는 걸지 않는다. 값이 이미 사람이 읽을 글인 선택지에는 이름이 필요 없다.
 - `kind: string` 인 값과 계약 출력 필드는 보지 않는다. 이름으로 값을 되찾는 일이 없다.
 - 기각: 경고로 두는 안. 겹친 이름으로 고친 값이 고객이 고른 것과 다른 값으로 실행될 수 있다.
+
+### 내부용 필드를 읽는 값의 기본값은 막지 않고 표시를 붙인다
+
+결정일: 2026-12-24
+
+이전에는 조회나 출력 매핑으로 얻은 값에만 내부용 표시를 붙였다. 그래서 내부용 필드를 읽는 값에 적은 기본값은 확인 카드와 LLM 입력에 그대로 실렸다(NERV Task `CLE-T-P0SDY6`). [LLM 연산](CLE-SOP-TURN-LLM.md#rationale)의 근거에 적힌 「기본값에는 내부용 표시가 붙지 않아서」는 이 결정 전의 동작이다.
+
+- 내부용 값을 고객 화면과 LLM 입력에서 빼고 보류 action 에만 남기는 규칙이 이미 있다. 기본값에 표시를 붙이면 자리마다 새 규칙을 더하지 않아도 된다.
+- 승인 검증 결과가 바뀌지 않는다. 이미 저장하거나 승인한 절차집을 고치지 않아도 된다. 그런 기본값이 있는 절차집은 이 규칙을 넣은 뒤 새로 채우는 기본값부터 카드와 LLM 입력에서 빠지고 실행 인자는 그대로다.
+- 템플릿 `cafe24-cs-standard` 와 골든 절차집에는 그런 기본값이 없어서 동작이 바뀌지 않는다.
+- 대가: 고객은 카드에서 그 기본값이 쓰이는지 볼 수 없다. 목록에서 고르지 않은 다른 내부용 값과 같다([고른 행 표시](CLE-SOP-TURN-HITL.md#고른-행-표시)). 이전에는 카드에서 이 기본값을 고칠 수 있었는데 이제 고칠 수 없다. 카드에 없는 값을 `changes` 로 덮으면 고객이 보지 못한 입력이 바뀌고 내부용 표시도 사라진다.
+- 이 규칙은 실행할 때의 동작이지만 기본값을 승인 검증에서 막지 않는 결정과 한 벌이라 이 문서에 둔다. [값 출처와 검증](CLE-SOP-TURN-VALID.md)과 [확인 카드](CLE-SOP-TURN-HITL.md)는 여기를 가리킨다.
+- 기각: 승인 검증 오류로 막는 안. 지금 승인되는 절차집이 다음 승인에서 막힌다. 이미 승인한 버전은 다시 검사하지 않으므로 새 버전을 승인하기 전까지 값이 계속 실린다.
+- 기각: 경고만 더하는 안. 경고는 승인을 막지 않아서 값이 계속 실린다. 표시를 붙이면 실행에 문제가 없으므로 알릴 것도 없다.
+- 기각: 그대로 두는 안. 도구 계약이 시스템 식별자로 표시한 값은 LLM 입력과 확인 카드에 싣지 않는다는 요구사항([값 출처와 검증](CLE-SOP-TURN.md#값-출처와-검증))을 이 경로에서만 지키지 못한다.

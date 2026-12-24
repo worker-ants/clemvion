@@ -13,6 +13,7 @@ import {
   type ProcedureBookTool,
 } from '../book';
 import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
+import { isInternalField } from './sop-internal-values';
 import { toJsonValue } from './sop-runner-state';
 import {
   type SopCaseTurnState,
@@ -395,6 +396,7 @@ async function runStep(
       return acceptOutcome(rt, item, name, need, step, {
         value: need.default,
         source: 'default',
+        ...(rt.readsInternalField(name) ? { internal: true } : {}),
       });
     default:
       return null;
@@ -432,7 +434,7 @@ function isRejectedDefault(
     turn.unconfirmed.some(
       (rejected) =>
         rejected.name === name &&
-        isDeepStrictEqual(rejected.value, checked.value),
+        isDeepStrictEqual(rawValue(rejected), checked.value),
     )
   );
 }
@@ -844,21 +846,15 @@ export function discardInputs(
   const turn = rt.caseTurn(item.id);
   for (const name of inputs) {
     const value = item.values[name];
-    // 내부용 값은 도구 응답에서만 생겨 출처가 늘 `api` 나 `previous-output` 이다.
+    // 내부용 값도 출처로 가른다. 도구 응답에서 읽은 것은 남기고 기본값으로 채운 것은 버린다.
     if (
       !value ||
-      value.internal ||
       value.source === 'api' ||
       value.source === 'previous-output'
     ) {
       continue;
     }
-    turn.unconfirmed.push({
-      name,
-      value: value.value,
-      source: value.source,
-      evidence: value.evidence,
-    });
+    turn.unconfirmed.push({ name, ...value });
     turn.noRelearn.add(name);
     if (isComposedText(value)) turn.noRecompose.add(name);
     delete item.values[name];
@@ -880,15 +876,6 @@ function visibleRow(tool: ProcedureBookTool, row: unknown): unknown {
   return Object.fromEntries(
     Object.entries(row).filter(([key]) => fields[key]?.internal !== true),
   );
-}
-
-/** `path` 의 첫 이름이 내부용 필드인가. `fields` 는 계약의 `output` 이나 `rows` 다. */
-function isInternalField(
-  fields: ProcedureBookTool['output'] | undefined,
-  path: string,
-): boolean {
-  const head = /^[^.[]+/.exec(path)?.[0];
-  return head !== undefined && fields?.[head]?.internal === true;
 }
 
 function lastCustomerMessage(rt: SopTurnRuntime): string | null {

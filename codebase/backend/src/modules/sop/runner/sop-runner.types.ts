@@ -20,10 +20,10 @@ export const STRICT_VALUE_SOURCES: readonly SopValueSource[] = [
 ];
 
 /**
- * 내부용 값(도구 계약의 `internal` 필드에서 읽은 값)의 표시. 값 자체는 실행할 때와 상태에 그대로 있고 타입에만
- * 드러내지 않는다. 그래서 `internal` 을 보지 않고 `value` 를 읽는 코드와, 값을 거르지 않고 화면 · LLM 입력 타입에
- * 넣는 코드는 컴파일되지 않는다(LLM 재료 검사의 범위는 {@link SopLlmSafe}). 실행 인자처럼 내부용 값까지 써야 하는
- * 자리는 `rawValue`(`sop-values.ts`)로 읽는다. 값을 만들 때 표시를 빠뜨린 것은 타입으로 찾지 못한다.
+ * 내부용 값(도구 계약의 `internal` 필드에서 읽은 값과 그런 필드를 읽는 필요 값의 기본값)의 표시. 값 자체는 실행할 때와
+ * 상태에 그대로 있고 타입에만 드러내지 않는다. 그래서 `internal` 을 보지 않고 `value` 를 읽는 코드와, 값을 거르지 않고
+ * 화면 · LLM 입력 타입에 넣는 코드는 컴파일되지 않는다(LLM 재료 검사의 범위는 {@link SopLlmSafe}). 실행 인자처럼 내부용
+ * 값까지 써야 하는 자리는 `rawValue`(`sop-values.ts`)로 읽는다. 값을 만들 때 표시를 빠뜨린 것은 타입으로 찾지 못한다.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」.
  */
 interface SopInternalMark {
@@ -49,7 +49,7 @@ interface SopCaseValueBase {
   needsReview?: boolean;
 }
 
-/** 내부용이 아닌 요청 건 값. 추출 · 분류 · 작성처럼 도구 응답이 아닌 길로 만든 값은 늘 여기 든다. */
+/** 내부용이 아닌 요청 건 값. 추출 · 분류 · 작성으로 만든 값은 늘 여기 든다. */
 export type SopShownCaseValue = SopCaseValueBase & SopVisibleMark;
 
 /** 요청 건에 들어간 값 하나 */
