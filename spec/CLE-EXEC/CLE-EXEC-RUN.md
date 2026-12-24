@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN"
 title: "에디터 실행과 디버깅"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-EXECRUN-001", "REQ-EXECRUN-002", "REQ-EXECRUN-003", "REQ-EXECRUN-004", "REQ-EXECRUN-005", "REQ-EXECRUN-006", "REQ-EXECRUN-007", "REQ-EXECRUN-008", "REQ-EXECRUN-009", "REQ-EXECRUN-010", "REQ-EXECRUN-011", "REQ-EXECRUN-012", "REQ-EXECRUN-013", "REQ-EXECRUN-014", "REQ-EXECRUN-015", "REQ-EXECRUN-016", "REQ-EXECRUN-017", "REQ-EXECRUN-018", "REQ-EXECRUN-019", "REQ-EXECRUN-020", "REQ-EXECRUN-021", "REQ-EXECRUN-022", "REQ-EXECRUN-023", "REQ-EXECRUN-024", "REQ-EXECRUN-025", "REQ-EXECRUN-026", "REQ-EXECRUN-027", "REQ-EXECRUN-028", "REQ-EXECRUN-029", "REQ-EXECRUN-030", "REQ-EXECRUN-031", "REQ-EXECRUN-032", "REQ-EXECRUN-033", "REQ-EXECRUN-034", "REQ-EXECRUN-035", "REQ-EXECRUN-036", "REQ-EXECRUN-037", "REQ-EXECRUN-038", "REQ-EXECRUN-039", "REQ-EXECRUN-040", "REQ-EXECRUN-041", "REQ-EXECRUN-042", "REQ-EXECRUN-043", "REQ-EXECRUN-044", "REQ-EXECRUN-045", "REQ-EXECRUN-046", "REQ-EXECRUN-047", "REQ-EXECRUN-048", "REQ-EXECRUN-049", "REQ-EXECRUN-050", "REQ-EXECRUN-051", "REQ-EXECRUN-052", "REQ-EXECRUN-053", "REQ-EXECRUN-054", "REQ-EXECRUN-055", "REQ-EXECRUN-056", "REQ-EXECRUN-057", "REQ-EXECRUN-058", "REQ-EXECRUN-059"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "2c433e37f054d92ed696dc0fd01d7dfd9a9a30fb85e044b6cc24869543b2423c"
+content_hash: "4613f84600b2a067c06f7c5043df0d4c11ff23860fe7f39bb8a903934b3e7130"
 read_as: "approved_fallback"
-task: "CLE-T-RSXC52"
+task: "CLE-T-E0Y1PT"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/3-workflow-editor/3-execution.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "da4e322819a37b4b1eebadf9d01fa97b5908cd23d2137d1e58358ad308ec004e"
-etag: "sha256-b373fa5595451111551342885bc9c2c3eae05d45bd1e485192c369bc4cdc0042"
+mirror_sha256: "31903951d9349edd33017ac34d925f46d5f39f68ebc4bfebca93003e25caa50e"
+etag: "sha256-550c97943bcc2ea167603ba8942239f98b52acccd5bf71f0c383d21df1856493"
 ---
 > 구현 상태: 구현됨 (브레이크포인트만 미구현 로드맵) · 원문: `spec/3-workflow-editor/3-execution.md`, `spec/3-workflow-editor/_product-overview.md` (§7 워크플로우 실행, §8 실행 디버깅), `spec/2-navigation/14-execution-history.md` (§3.4.1·§3.4.2 AI 탭 설명과 R-3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -42,7 +42,7 @@ etag: "sha256-b373fa5595451111551342885bc9c2c3eae05d45bd1e485192c369bc4cdc0042"
 - REQ-EXECRUN-008 IF 단일 노드 실행의 대상이 비활성 노드면 THE SYSTEM SHALL 일반 실행과 같이 건너뛰고 빈 결과로 완료한다.
 - REQ-EXECRUN-009 WHILE 실행이 진행되는 동안 THE SYSTEM SHALL 캔버스와 실행 결과 드로어에 노드별 상태를 실시간으로 표시한다. (원본: ED-EX-04)
 - REQ-EXECRUN-010 WHEN 편집자 이상 사용자가 실행 상태 바의 중지 버튼을 누르면 THE SYSTEM SHALL 현재 노드가 끝난 뒤 실행을 멈추고 실행 상태를 `cancelled` 로 바꾼다. (원본: ED-EX-05)
-- REQ-EXECRUN-011 IF 사용자가 뷰어면 THE SYSTEM SHALL 중지 버튼을 표시하지 않고 서버에서도 403 으로 거부한다.
+- REQ-EXECRUN-011 IF 사용자가 뷰어면 THE SYSTEM SHALL 실행을 시작하는 버튼(툴바의 실행 버튼과 드롭다운, 노드 우클릭 메뉴의 "이 노드 실행")과 중지 버튼을 표시하지 않고 서버에서도 403 으로 거부한다.
 - REQ-EXECRUN-012 WHEN 실행이 끝나면 THE SYSTEM SHALL 노드를 눌러 그 노드의 최근 입력·출력 데이터를 확인할 수 있게 한다. (원본: ED-EX-06, ED-DB-01)
 - REQ-EXECRUN-013 WHEN 사용자가 에디터 더보기(⋮) 메뉴의 "실행 히스토리" 를 누르면 THE SYSTEM SHALL 최근 실행 20건을 시작 시각 내림차순으로 나열한 실행 내역 패널을 연다. (원본: ED-EX-07)
 - REQ-EXECRUN-014 WHEN 사용자가 실행 내역 패널의 항목을 누르면 THE SYSTEM SHALL 그 실행의 노드 결과로 실행 결과 드로어와 캔버스 상태 표시를 채운다.

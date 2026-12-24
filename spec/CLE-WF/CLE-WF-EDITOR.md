@@ -2,19 +2,19 @@
 id: "CLE-WF-EDITOR"
 title: "워크플로우 에디터와 캔버스"
 type: "feature"
-version: 13
+version: 15
 status: "approved"
 requirements: ["REQ-EDITOR-001", "REQ-EDITOR-002", "REQ-EDITOR-003", "REQ-EDITOR-004", "REQ-EDITOR-005", "REQ-EDITOR-006", "REQ-EDITOR-007", "REQ-EDITOR-008", "REQ-EDITOR-009", "REQ-EDITOR-010", "REQ-EDITOR-011", "REQ-EDITOR-012", "REQ-EDITOR-013", "REQ-EDITOR-014", "REQ-EDITOR-015", "REQ-EDITOR-016", "REQ-EDITOR-017", "REQ-EDITOR-018", "REQ-EDITOR-019", "REQ-EDITOR-020", "REQ-EDITOR-021", "REQ-EDITOR-022", "REQ-EDITOR-023", "REQ-EDITOR-024", "REQ-EDITOR-025", "REQ-EDITOR-026", "REQ-EDITOR-027", "REQ-EDITOR-028", "REQ-EDITOR-029", "REQ-EDITOR-030", "REQ-EDITOR-031", "REQ-EDITOR-032", "REQ-EDITOR-033", "REQ-EDITOR-034", "REQ-EDITOR-035", "REQ-EDITOR-036", "REQ-EDITOR-037", "REQ-EDITOR-038", "REQ-EDITOR-039", "REQ-EDITOR-040", "REQ-EDITOR-041", "REQ-EDITOR-042", "REQ-EDITOR-043", "REQ-EDITOR-044", "REQ-EDITOR-045", "REQ-EDITOR-046", "REQ-EDITOR-047", "REQ-EDITOR-048", "REQ-EDITOR-049", "REQ-EDITOR-050", "REQ-EDITOR-051", "REQ-EDITOR-052", "REQ-EDITOR-053", "REQ-EDITOR-054", "REQ-EDITOR-055", "REQ-EDITOR-056", "REQ-EDITOR-057", "REQ-EDITOR-058", "REQ-EDITOR-059", "REQ-EDITOR-060", "REQ-EDITOR-061", "REQ-EDITOR-062"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "e656ccc94700e1661446914bd2d62b5109617729ee6987ae4be1f68369c67699"
+content_hash: "fd6a8195ae4aa8d4ca44c188dbce602f0290b06ca6d52cff5ccc99a77b749c4c"
 read_as: "approved_fallback"
-task: "CLE-T-3K7VSA"
+task: "CLE-T-E0Y1PT"
 source_paths: ["spec/3-workflow-editor/0-canvas.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "8b32ad1c03a3435661c7754338cd0134c466aac5fb592acf1439d4c40f85c5a4"
-etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
+mirror_sha256: "f7bc604a0654a36bf6d358186773bd1f9caacc5e9ad70b295db3a5a4761582de"
+etag: "sha256-89e4acfc120298ab2a2e764c22ce8a074f56ce349a4a6df7f8c143fd3539dacd"
 ---
 > 구현 상태: 부분 구현 (팔레트 Installed 섹션, AI 에이전트 · 정보 추출기 · 수동 트리거 노드의 설정 요약, Undo/Redo 를 줌 오버레이로 합치기는 미구현. 그리드 스냅은 미결 사항) · 원문: `spec/3-workflow-editor/_product-overview.md` (§1~§4, §6 ED-SV-01·02, §9), `spec/3-workflow-editor/0-canvas.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -39,7 +39,7 @@ etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
 - REQ-EDITOR-001 WHEN 사용자가 워크플로우 목록에서 항목을 누르면 THE SYSTEM SHALL 그 워크플로우의 에디터로 들어간다. (원본: ED-EN-01)
 - REQ-EDITOR-002 WHEN 사용자가 새 워크플로우를 만들면 THE SYSTEM SHALL 수동 트리거 노드 하나만 있는 캔버스로 에디터에 들어간다. (원본: ED-EN-02)
 - REQ-EDITOR-003 IF 저장하지 않은 변경이 있는 채로 에디터를 나가려 하면 THE SYSTEM SHALL 확인 다이얼로그를 표시한다. (원본: ED-EN-03)
-- REQ-EDITOR-004 WHILE 에디터가 열려 있는 동안 THE SYSTEM SHALL 헤더에 워크플로우 이름과 저장·실행 버튼을 표시한다. (원본: ED-EN-04)
+- REQ-EDITOR-004 WHILE 에디터가 열려 있는 동안 THE SYSTEM SHALL 헤더에 워크플로우 이름을 표시하고 편집자 이상 사용자에게 저장·실행 버튼을 표시한다. (원본: ED-EN-04)
 - REQ-EDITOR-005 WHILE 에디터가 열려 있는 동안 THE SYSTEM SHALL 크기 제한 없이 넓힐 수 있는 2D 캔버스를 제공한다. (원본: ED-CV-01)
 - REQ-EDITOR-006 WHEN 사용자가 캔버스 빈 영역을 끌면 THE SYSTEM SHALL 시점을 옮긴다(패닝). (원본: ED-CV-02)
 - REQ-EDITOR-007 WHEN 사용자가 스크롤·핀치·줌 버튼을 쓰면 THE SYSTEM SHALL 25%~200% 범위에서 캔버스를 확대·축소한다. (원본: ED-CV-03)
@@ -69,7 +69,7 @@ etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
 - REQ-EDITOR-031 WHEN 사용자가 헤더 저장 버튼이나 Ctrl+S 를 누르면 THE SYSTEM SHALL 캔버스 내용을 바로 서버에 저장한다. (원본: ED-SV-01)
 - REQ-EDITOR-032 IF 저장하지 않은 변경이 있는 채로 전체 실행·선택 노드부터 실행·단일 노드 실행을 시작하면 THE SYSTEM SHALL 실행 전에 먼저 저장한다. (원본: ED-SV-02)
 - REQ-EDITOR-033 WHILE 에디터가 열려 있는 동안 THE SYSTEM SHALL 타이머로 자동 저장하지 않는다. (원본: ED-SV-02)
-- REQ-EDITOR-034 IF 저장하지 않은 변경이 없거나 그래프 경고 규칙에 `error` 가 있으면 THE SYSTEM SHALL 저장 버튼을 비활성으로 둔다.
+- REQ-EDITOR-034 IF 저장하지 않은 변경이 없거나 캔버스 로컬 평가의 그래프 경고에 `error` 가 있으면 THE SYSTEM SHALL 저장 버튼을 비활성으로 둔다.
 - REQ-EDITOR-035 WHILE 저장 상태가 바뀌는 동안 THE SYSTEM SHALL 헤더에 "저장 중...", "저장되지 않은 변경 사항", "저장됨" 가운데 하나를 표시한다.
 - REQ-EDITOR-036 WHEN 사용자가 Ctrl+Z 나 Ctrl+Y(또는 Ctrl+Shift+Z)를 누르면 THE SYSTEM SHALL 마지막 편집을 되돌리거나 다시 적용한다.
 - REQ-EDITOR-037 IF 워크플로우에 트리거 카테고리 노드 말고 다른 노드가 없으면 THE SYSTEM SHALL 캔버스 오른쪽 위에 시작 가이드 카드를 표시한다.
@@ -129,8 +129,8 @@ etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
 | 브레드크럼 | "Workflows / {워크플로우 이름}" |
 | 워크플로우 이름 | 누르면 텍스트 필드로 바뀌어 바로 고칠 수 있다. |
 | AI 어시스턴트 버튼(🤖) | 오른쪽 AI 어시스턴트 패널을 켜고 끈다. 켜져 있으면 강조한다. 패널은 [워크플로우 AI 어시스턴트](CLE-WF-ASSIST.md) 가 정한다. |
-| Save 버튼 | 수동 저장(Ctrl+S). 저장하지 않은 변경이 없으면 비활성이다. |
-| Run 버튼 | 워크플로우를 실행한다. 드롭다운에서 전체 실행(Run), 입력과 함께 실행(Run with Input), 선택 노드부터 실행(Run from Selected)을 고른다. 각 방식은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 이 정한다. |
+| Save 버튼 | 수동 저장(Ctrl+S). 저장하지 않은 변경이 없으면 비활성이다. 뷰어에게는 보이지 않는다. |
+| Run 버튼 | 워크플로우를 실행한다. 뷰어에게는 드롭다운과 함께 보이지 않는다. 드롭다운에서 전체 실행(Run), 입력과 함께 실행(Run with Input), 선택 노드부터 실행(Run from Selected)을 고른다. 각 방식은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 이 정한다. |
 | Undo·Redo | 실행 취소·다시 실행. [줌 컨트롤과 Undo/Redo](CLE-WF-EDITOR-CANVAS.md#줌-컨트롤과-undoredo) 참조 |
 | 더보기(⋮) | 설정, 버전 기록, 실행 내역, 내보내기, 삭제. 버전 기록은 [버전 기록](CLE-WF-VERSION.md), 실행 내역 패널은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md), 내보내기는 [워크플로우 목록과 폴더](CLE-WF-LIST.md) 가 정한다. 가져오기는 이 메뉴에 없고 목록 화면 헤더의 `⤓ Import` 에만 있다([Rationale](#rationale) R-6). |
 
