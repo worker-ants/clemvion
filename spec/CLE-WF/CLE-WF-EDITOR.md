@@ -2,19 +2,19 @@
 id: "CLE-WF-EDITOR"
 title: "워크플로우 에디터와 캔버스"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-EDITOR-001", "REQ-EDITOR-002", "REQ-EDITOR-003", "REQ-EDITOR-004", "REQ-EDITOR-005", "REQ-EDITOR-006", "REQ-EDITOR-007", "REQ-EDITOR-008", "REQ-EDITOR-009", "REQ-EDITOR-010", "REQ-EDITOR-011", "REQ-EDITOR-012", "REQ-EDITOR-013", "REQ-EDITOR-014", "REQ-EDITOR-015", "REQ-EDITOR-016", "REQ-EDITOR-017", "REQ-EDITOR-018", "REQ-EDITOR-019", "REQ-EDITOR-020", "REQ-EDITOR-021", "REQ-EDITOR-022", "REQ-EDITOR-023", "REQ-EDITOR-024", "REQ-EDITOR-025", "REQ-EDITOR-026", "REQ-EDITOR-027", "REQ-EDITOR-028", "REQ-EDITOR-029", "REQ-EDITOR-030", "REQ-EDITOR-031", "REQ-EDITOR-032", "REQ-EDITOR-033", "REQ-EDITOR-034", "REQ-EDITOR-035", "REQ-EDITOR-036", "REQ-EDITOR-037", "REQ-EDITOR-038", "REQ-EDITOR-039", "REQ-EDITOR-040", "REQ-EDITOR-041", "REQ-EDITOR-042", "REQ-EDITOR-043", "REQ-EDITOR-044", "REQ-EDITOR-045", "REQ-EDITOR-046", "REQ-EDITOR-047", "REQ-EDITOR-048", "REQ-EDITOR-049", "REQ-EDITOR-050", "REQ-EDITOR-051", "REQ-EDITOR-052", "REQ-EDITOR-053", "REQ-EDITOR-054", "REQ-EDITOR-055", "REQ-EDITOR-056", "REQ-EDITOR-057", "REQ-EDITOR-058", "REQ-EDITOR-059", "REQ-EDITOR-060", "REQ-EDITOR-061", "REQ-EDITOR-062"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "e656ccc94700e1661446914bd2d62b5109617729ee6987ae4be1f68369c67699"
+content_hash: "23619dd902d83ab3bd896ff66526eeaf6acd0ad26067d99bac75f37f0a144ae0"
 read_as: "approved_fallback"
-task: "CLE-T-3K7VSA"
+task: "CLE-T-J89K3F"
 source_paths: ["spec/3-workflow-editor/0-canvas.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "8b32ad1c03a3435661c7754338cd0134c466aac5fb592acf1439d4c40f85c5a4"
-etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
+mirror_sha256: "6ae9431e9c667bd48efc0385d67799f7bf7035be829c6b57fff50ce005785b14"
+etag: "sha256-ec6ba4da217c9c6229a363c2622bf73ea52d495f371960c189fdd42715fe6298"
 ---
 > 구현 상태: 부분 구현 (팔레트 Installed 섹션, AI 에이전트 · 정보 추출기 · 수동 트리거 노드의 설정 요약, Undo/Redo 를 줌 오버레이로 합치기는 미구현. 그리드 스냅은 미결 사항) · 원문: `spec/3-workflow-editor/_product-overview.md` (§1~§4, §6 ED-SV-01·02, §9), `spec/3-workflow-editor/0-canvas.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -69,7 +69,7 @@ etag: "sha256-828c98bd7235790ac0d4fa7985c5c6c54d019cbd01a1cd4b4678fa113946c9ea"
 - REQ-EDITOR-031 WHEN 사용자가 헤더 저장 버튼이나 Ctrl+S 를 누르면 THE SYSTEM SHALL 캔버스 내용을 바로 서버에 저장한다. (원본: ED-SV-01)
 - REQ-EDITOR-032 IF 저장하지 않은 변경이 있는 채로 전체 실행·선택 노드부터 실행·단일 노드 실행을 시작하면 THE SYSTEM SHALL 실행 전에 먼저 저장한다. (원본: ED-SV-02)
 - REQ-EDITOR-033 WHILE 에디터가 열려 있는 동안 THE SYSTEM SHALL 타이머로 자동 저장하지 않는다. (원본: ED-SV-02)
-- REQ-EDITOR-034 IF 저장하지 않은 변경이 없거나 그래프 경고 규칙에 `error` 가 있으면 THE SYSTEM SHALL 저장 버튼을 비활성으로 둔다.
+- REQ-EDITOR-034 IF 저장하지 않은 변경이 없거나 캔버스 로컬 평가의 그래프 경고에 `error` 가 있으면 THE SYSTEM SHALL 저장 버튼을 비활성으로 둔다.
 - REQ-EDITOR-035 WHILE 저장 상태가 바뀌는 동안 THE SYSTEM SHALL 헤더에 "저장 중...", "저장되지 않은 변경 사항", "저장됨" 가운데 하나를 표시한다.
 - REQ-EDITOR-036 WHEN 사용자가 Ctrl+Z 나 Ctrl+Y(또는 Ctrl+Shift+Z)를 누르면 THE SYSTEM SHALL 마지막 편집을 되돌리거나 다시 적용한다.
 - REQ-EDITOR-037 IF 워크플로우에 트리거 카테고리 노드 말고 다른 노드가 없으면 THE SYSTEM SHALL 캔버스 오른쪽 위에 시작 가이드 카드를 표시한다.

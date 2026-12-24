@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "e6e502d290ab0651a8eee38c50b61a0217bdf732c0831e369ef515d91e1a8767"
-read_as: "approved"
-task: null
+content_hash: "386e6071888cb8b626b19b2a784b4e73cc0ca79206f3d13e1b02926f74b158c0"
+read_as: "approved_fallback"
+task: "CLE-T-J89K3F"
 source_paths: []
-mirror_sha256: "40e4db78e6ba7c22ac6735bcaeda5a2bdade6adfa2a405714f325111e6badb41"
-etag: "sha256-fff88f9f2e608ce56df111892e0904e50e06cb4729a571ed35db87501f4cbb3c"
+mirror_sha256: "26606817732dc769c2fb198a7c0be0dd68e98409f5b93c04acbf08bdad923ce5"
+etag: "sha256-004f801a9829bb8d1840baf67651c84fca5e77826b9773c421c25adfab1e5572"
 ---
 ## 개요
 
@@ -69,7 +69,7 @@ LLM 응답의 `toolCalls` 를 조건·지식 저장소·MCP·표시·일반 도�
 
 LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예산으로 관리한다. 도구 호출 한도(`maxToolCalls`), 메모리 토큰 예산(`memoryTokenBudget`)과 다른 자원이다. 1차 지표는 개수가 아니라 bytes 다. 대형 카탈로그는 operation 개수가 같아도 필드 단위 스키마로 도구당 크기가 몇 배 커질 수 있고, 그 크기가 프롬프트를 provider transport 타임아웃 너머로 밀면 provider 와 무관하게 "응답 없음" 이나 SDK 재시도의 "무한 반복" 이 된다.
 
-**추정 함수(단일 기준)**: `estimateAgentToolPayload(tools) → { bytes, approxTokens, toolCount, perProvider?: [{ key, bytes, toolCount }] }`. `bytes = Buffer.byteLength(JSON.stringify(tools))`, `approxTokens` 는 언어 인식 휴리스틱(`shared/agent-memory-injection.ts`, 근사), `perProvider` 는 원인 프로바이더 지목용이다. 실행 판정·저장 경고·관측 로깅이 모두 이 함수를 쓴다.
+**추정 함수(단일 기준)**: `estimateAgentToolPayload(tools) → { bytes, approxTokens, toolCount, perProvider?: [{ key, bytes, toolCount }] }`. `bytes = Buffer.byteLength(JSON.stringify(tools))`, `approxTokens` 는 언어 인식 휴리스틱(`shared/agent-memory-injection.ts`, 근사), `perProvider` 는 원인 프로바이더 지목용이다. 실행 판정 · 예산 초과 경고 · 관측 로깅이 모두 이 함수를 쓴다.
 
 | 변수 | 기본값 | 동작 |
 |------|--------|------|
@@ -82,12 +82,12 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 
 **실행 판정**: `AiTurnExecutor.buildTools` 직후(단일 턴·멀티턴 재개 공통 헬퍼)에 판정한다. hard 나 개수 상한을 넘으면 LLM 을 부르기 전에 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 를 던져 `error` 포트로 보낸다(`details` 구조화, [에러 코드](CLE-NODE-AGENT-ERROR.md#에러-코드)). soft 초과는 로그만 남긴다. 멀티턴은 이 예외를 오케스트레이터까지 올려 `extractAiTurnErrorPayload` 가 `output.error` 를 만든다. 단일 턴은 `buildSingleTurnToolsOrError` 가 try/catch 로 받아 에러 출력을 직접 돌려준다. 이 return·throw 차이는 `AiTurnExecutor` JSDoc 에 적혀 있고 통일은 후속이다.
 
-**저장 시점 경고**: `mcpServers`·`presentationTools` 로 다시 만든 추정치가 예산을 넘으면 그래프 경고(rule id `ai_agent:tool-payload-budget`, 기본 severity `warning`)로 알린다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
+**예산 초과 경고(조회와 저장)**: `mcpServers`·`presentationTools` 로 다시 만든 추정치가 예산을 넘으면 그래프 경고(rule id `ai_agent:tool-payload-budget`, 기본 severity `warning`)로 알린다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
 
-- 경고는 `GET /workflows/:id/graph-warnings`(`getGraphWarnings`)가 결과 배열에 덧붙인다. 캔버스 저장 · 버전 복원 응답의 `graphWarnings` 에는 싣지 않는다([평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)).
+- 경고는 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)와 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 싣는다. 평가하는 때와 실패했을 때의 동작은 [평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 편집기는 이 경고를 캔버스 노드 배지로 보인다([편집기의 백엔드 전용 경고 표시](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
 - 저장(`POST /workflows/:id/save`)은 기본이면 통과하고, strict 옵션이면 hard 초과를 `GRAPH_VALIDATION_FAILED`(400)로 막는다.
 - 연결된 cafe24·makeshop 정적 카탈로그와 표시 도구만 센다. 외부 MCP 와 연결되지 않은 통합은 실시간 연결 없이 재현할 수 없어 건너뛴다. 개인 통합은 실행 시점과 같은 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과한 것만 센다(`AiAgentToolBudgetWarningEvaluator`). 실행이 건너뛸 서버를 예산에 넣지 않으려는 것이다.
-- 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`AiAgentToolBudgetWarningEvaluator`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 실질 안전망은 실행 시점 실패와 저장 가드다.
+- 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`AiAgentToolBudgetWarningEvaluator`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 그래서 저장하지 않은 편집에는 이 경고가 없다. 실질 안전망은 실행 시점 실패와 저장 가드다.
 
 ## 조건
 

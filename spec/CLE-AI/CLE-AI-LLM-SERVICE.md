@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-SERVICE"
 title: "LLM 클라이언트 — 서비스 계층과 모델 목록"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "955bf9ed62d2a8b2e576e15adc33059abb36675611e7e4c235711a89fd6054a3"
+content_hash: "c2dbfc2e050197aa964b14e4024cec9bfa00613527e4e844d14e7911c381446e"
 read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+task: "CLE-T-EYVHR7"
 source_paths: []
-mirror_sha256: "d918929b1bf5d28bcccb18731bb7a1b0efd1e56960af6aa0e5c293d283ce224c"
-etag: "sha256-634e23ce864193b268837934dfbc8bbca5d18313171e41db6b90cd21ca381cc1"
+mirror_sha256: "b3d49ce1b33c49ce17948648844ccb840fcd2ef16ce5ba3bdf0f58660f4763a8"
+etag: "sha256-a6e1701a87d86a91caf9db8c1ded09912a69099938845e1746d04e111fae5a15"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ class LlmService {
 - `withTimeout` 은 콜백에 넘기는 내부 타임아웃 signal 을 호출자 `opts.signal` 과 `AbortSignal.any` 로 합쳐 SDK 요청에 넘긴다. 타임아웃이 나면 실제 프로바이더 HTTP 요청도 취소되므로 소켓이 남지 않는다(`listModels` 와 같은 방식). 타임아웃을 끄면(`0`) 호출자 `opts.signal` 만 넘긴다. Google 클라이언트는 `chat(params, signal)` 로 받은 signal 을 `generateContent` 의 `abortSignal` 로 넘긴다. `embed` 경로는 `client.embed` 가 signal 을 받지 않아 이 배선 밖이다.
 - `signal`: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규약을 따른다. 취소되면 SDK 가 바로 throw 하고 재시도 대상이 아니다.
 - `disableInnerRetry`: 호출하는 쪽에 자체 재시도 층(예: 지식 저장소의 `retryWithBackoff`)이 있으면 내부 재시도를 꺼서 호출이 불어나지 않게 한다.
-- 내부 `withRetry` 는 rate limit(HTTP 429 또는 "rate limit") 에만 최대 3회 재시도한다. RFC 7231 `Retry-After` 헤더(delta-seconds 또는 HTTP-date)가 있으면 그 값을 따르되 상한은 60초다. 없으면 지수 백오프를 쓴다. `withRetry` 의 시도마다 SDK 재전송이 따로 일어나므로 두 재시도는 곱해진다. 429 가 이어지면 한 `chat` 호출이 프로바이더에 최대 12번 요청을 보낸다(앱 시도 4번 × SDK 3번).
+- 내부 `withRetry` 는 rate limit(HTTP 429 또는 "rate limit") 에만 최대 3회 재시도한다. 기본 대기는 지수 백오프(1초 · 2초 · 4초)다. RFC 7231 `Retry-After` 헤더(delta-seconds 또는 HTTP-date)가 더 긴 시간을 알리면 그 시간을 기다린다. 대기 상한은 60초다. 헤더 값이 0 이거나 지난 날짜여도 지수 백오프만큼은 기다린다([근거](#재시도-대기를-지수-백오프보다-짧게-잡지-않는다)). `withRetry` 의 시도마다 SDK 재전송이 따로 일어나므로 두 재시도는 곱해진다. 429 가 이어지면 한 `chat` 호출이 프로바이더에 최대 12번 요청을 보낸다(앱 시도 4번 × SDK 3번).
 - `chatStream` 에는 앱 재시도(`withRetry`)도 앱 타임아웃도 없다. 스트림을 열 때도 도중에도 앱이 다시 시도하지 않는다. OpenAI 계열과 Anthropic 은 스트림을 열 때 위 SDK 재전송만 있다. 열 때의 실패와 도중의 실패는 클라이언트가 스트림 `error` 이벤트로 넘긴다. 스트림을 여는 중에 취소되면 `done`(finishReason=`aborted`)으로 끝난다. 매핑은 [스트리밍 에러 매핑](CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑) 에 있다. 근거는 [LLM 클라이언트 Rationale](CLE-AI-LLM.md#스트림-열기-실패를-모든-프로바이더에서-error-이벤트로-낸다) 에 있다.
 - 호출하는 쪽이 메시지에 붙인 `source` 마커(WebSocket emit 메타)는 프로바이더로 보내기 전에 떼어 낸다.
 - chat 계열 호출은 끝난 뒤 사용량을 fire-and-forget 으로 기록한다. `chatStream` 은 `done` 이벤트에서만 기록한다. 적재 규칙은 [LLM 사용량 기록](CLE-AI-USAGE.md) 에서 정한다.
@@ -214,3 +214,12 @@ AI 제품 요구사항 NF-AI-01 은 LLM 호출 타임아웃을 120초(스트리�
 - `POST /api/model-configs/:id/test` 의 Swagger 도 404 를 선언한다.
 - 기각한 대안은 Swagger 에서 404 를 지우고 200 실패 모양을 두는 것이다. 이 안을 고르면 같은 컨트롤러 안에서 없는 설정의 응답이 엔드포인트마다 다르다.
 - 연결 테스트 버튼은 저장된 설정에서만 보인다. 그래서 바뀐 응답은 API 를 직접 부를 때만 드러난다.
+
+### 재시도 대기를 지수 백오프보다 짧게 잡지 않는다
+
+결정일: 2026-12-24
+
+이전의 `withRetry` 는 `Retry-After` 헤더가 있으면 그 값을 그대로 기다렸다. 그런데 2026-12-18 까지는 SDK 에러의 응답 헤더를 읽지 못해 실제로는 늘 지수 백오프로 기다렸다. 헤더를 읽게 되자(NERV Task `CLE-T-SQ8S7K`) `Retry-After: 0` 이나 지난 HTTP 날짜를 받으면 쉬지 않고 세 번을 다시 불렀다. 그래서 헤더가 알린 시간과 지수 백오프 가운데 큰 값을 기다리도록 정했다(NERV Task `CLE-T-EYVHR7`).
+
+- 헤더가 알린 시간은 「그 전에는 다시 부르지 말라」는 하한이다. 더 오래 기다려도 헤더를 어기지 않는다. 60초를 넘는 값만 상한에서 자른다.
+- 헤더가 짧은 시간을 알리면 대기 한 번마다 이전보다 최대 1초 · 2초 · 4초를 더 기다린다. 재시도 횟수 3회와 대기 상한 60초는 그대로다.
