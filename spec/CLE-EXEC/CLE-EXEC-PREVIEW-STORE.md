@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "62128eb3c39f92822507450ed7f6cd3ab6d08b60ee03cb752502fa649655601c"
-read_as: "approved"
-task: null
+content_hash: "927c760f224d658825deaac81df6c383faa3d9f4a63613d82c69f447f1f1e513"
+read_as: "approved_fallback"
+task: "CLE-T-HGFV2H"
 source_paths: []
-mirror_sha256: "1bf25932c5b9301becf62583d8a99657b9c2aa450f867f0204d2eed57e0a48d9"
-etag: "sha256-00fb8d0174c0dbf83da320295a1232ecf76a4c6156a4df581cff7e4c78aa0dfd"
+mirror_sha256: "139f4049d3f17f5cb6be57c2f97a50264b4d601c4d069cd808dc529a1cb0929b"
+etag: "sha256-eb88fde8c6dbf25fe97d625f280ec6402e7f36bcfe0cdfd44258a34efcf40207"
 ---
 ## 개요
 
@@ -176,7 +176,7 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 
 전에는 보낸 응답을 서버가 거절해도 토스트만 뜨고 카드와 고치던 값이 사라졌다. 서버는 그 카드를 계속 기다리는데 화면에는 답할 곳이 없었다. 폴링과 재연결 스냅샷은 이미 띄운 입력 대기를 다시 채우지 않아서 기다려도 카드가 돌아오지 않았다.
 
-- **입력 대기가 아니라는 거절만 뺀다**: 실행이 끝났거나 다음 턴을 처리하는 중이면 다시 눌러도 같은 이유로 거절된다. 다음 턴이 카드를 남기면 새 입력 대기로 온다. 그 밖의 실패는 다시 누르면 될 수 있다. 에러 코드를 하나씩 고르지 않고 이 거절 하나만 빼면 코드가 없는 ack 와 나중에 늘어날 코드에도 같은 규칙이 적용된다.
+- **입력 대기가 아니라는 거절만 뺀다**: 실행이 끝났거나 다음 턴을 처리하는 중이면 다시 눌러도 같은 이유로 거절된다. 대기 표면이 명령과 맞지 않는 거절도 같은 코드로 오고 다시 눌러도 결과가 같다. 다음 턴이 카드를 남기면 새 입력 대기로 온다. 그 밖의 실패는 다시 누르면 될 수 있다. 에러 코드를 하나씩 고르지 않고 이 거절 하나만 빼면 코드가 없는 ack 와 나중에 늘어날 코드에도 같은 규칙이 적용된다.
 - **접수 여부를 모르는 네트워크 오류에서도 다시 띄운다**: 서버가 받았다면 곧 새 입력 대기가 와서 카드와 폼을 바꾼다. 그 전에 카드 응답을 다시 보내도 같은 action 이 두 번 실행되지 않는다. 보류 중인 카드가 없거나 키가 다르면 실행하지 않는다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). `render_form` 폼은 워커가 첫 제출을 이어 받기 전에 다시 내면 같은 값이 일반 메시지로 한 번 더 들어갈 수 있다. 그래도 입력한 값을 모두 잃는 것보다 낫다고 보았다. 다시 보낼지는 토스트를 본 사용자가 정하고 자동으로 다시 보내지 않는다.
 - **보낸 항목을 뺀다**: 남기면 대화 기록에 없는 「확정」 이 화면에만 남고 다시 누르면 같은 메시지가 두 번 보인다. 웹채팅 위젯이 실패한 메시지의 말풍선을 거두는 것과 같은 이유다([웹채팅 위젯 — 대화 상태](../CLE-WEBCHAT/CLE-WEBCHAT-WIDGET-STATE.md#명령이-실패하면-보낸-입력을-되돌리고-사용자가-다시-보낸다)).
 - **ack 를 받지 못하면 그대로 둔다**: 명령이 서버에 닿았는지 알 수 없다. 재연결 스냅샷이 입력 대기여도 워커가 이어 받기 전의 상태일 수 있어 근거가 되지 않는다. 웹채팅 위젯도 시간이 지났다고 카드 버튼을 다시 켜지 않는다([웹채팅 구조 「SOP 확인 카드와 선택지」](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md#sop-확인-카드와-선택지)). 확인 카드와 `render_form` 폼은 실행 상세 화면을 새로 열면 저장된 입력 대기에서 다시 그려진다.

@@ -2,19 +2,19 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "bf248b9c9dc5ddb43d58b774b552fdb1c408798de585aefdb79144b4b82abb58"
+content_hash: "9b936f16c4bd773047fc704b5e96d329d82c3ccbe89f1b77aef19c3f80542f90"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-HGFV2H"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "76be266aa47b6397ba5d53fd4597ce84e3691bbd970511d8f733573d2e5e60be"
-etag: "sha256-43c753b8ef37673f60693287a61beb1d1c333e3f2ccdaf81f79edf0f89255eda"
+mirror_sha256: "a4e694ed39c35e61064d1acb49fa60f04df6a763cdca2bc04f895875622a377b"
+etag: "sha256-31e61bfac4516ae984adc3ef34cb2be0c9261b6c4b2162dec4533e0fbee51b18"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -75,7 +75,7 @@ etag: "sha256-43c753b8ef37673f60693287a61beb1d1c333e3f2ccdaf81f79edf0f89255eda"
 | `form` | 엔진이 `'form'` 으로 발행(Form 노드 핸들러) | (a) `use-execution-events` 의 `handleExecutionResumed` (b) `handleWaitingForInput` 분기 (c) `apply-execution-snapshot.ts` 의 reconcile·대기 hydration·maybeSeed (d) `use-result-detail-waiting.ts` `deriveFlags` 의 `isWaitingForm`(에디터 drawer 와 실행 상세 페이지가 함께 위임) (e) `result-detail.tsx` formPreview |
 | `buttons` | 엔진이 `'buttons'` 로 발행(버튼 있는 Presentation 노드, `ButtonInteractionService` 로 위임) | (a)~(d) 같음(`deriveFlags` 의 `isWaitingButtons`) + `pauseForButtons` |
 | `ai_conversation` | AI Agent 핸들러 멀티턴 대기 → `AiTurnOrchestrator.emitAiWaitingForInput`(`interactionType` meta). SOP 에이전트 핸들러의 입력 대기도 같은 값이고 선택지가 있으면 `conversationConfig.pendingChoices` 를 함께 싣는다 | (a)~(d) 같음(`deriveFlags` 의 `isWaitingConversation`) + (e) 같음 + `pauseForConversation` + 대화 타임라인 hydration + `pendingChoices` 가 있으면 선택지 버튼 |
-| `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
+| `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로(저장 출력에서 폼을 복원하는 경로는 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)) + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
 | `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 라이브 대화 미리보기의 마지막 응답 아래 확인 카드(확정 · 취소 · 수정 버튼. 응답하면 카드를 내리고 누른 버튼 이름을 사용자 메시지로 남긴다) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 카드 표현의 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 
 가드가 덮는 범위:

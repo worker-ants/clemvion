@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "23831944fe7b0991ff849095fefe625fe4a8fe10c33488378388596cc62744d5"
+content_hash: "d859ddde8d609e88deb37d5a63e2364d9e692760b51c86122899ffd5d875dd6f"
 read_as: "approved_fallback"
-task: "CLE-T-2S9SVW"
+task: "CLE-T-HGFV2H"
 source_paths: []
-mirror_sha256: "a66d2c85a1290d6bce4e2af82bd8f024246e9c96116012c33d7a6b1dbd03eef8"
-etag: "sha256-cb437e29fc3e29694542db85a20f90a84fd7721d242c5c0f8b51af4a34b4ad9d"
+mirror_sha256: "5c1a5d2a366ce0f141a9d5f4281f5895b3f6d12d38cc17b2f6273b83e420324e"
+etag: "sha256-299f8671f753d08e5e01c0b947363a8f9c453f595ce2616a368748167f3b52ac"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ AI 노드는 `output.result.*`·`output.error.*`·`output.interaction.*` 세 묶
 |------|------|
 | `output.result.*` | 성공 시 도메인 결과(`extracted`, `response`, `category` 등) |
 | `output.error.{code, message, details?}` | LLM 호출 실패, JSON 파싱 실패, 재시도 소진 등. `details.retryable: boolean` 필수, `details.retryAfterSec?: number` 선택 |
-| `output.interaction.{type, data, receivedAt}` | 멀티턴 재개 직후 한 번 내는 사용자 입력 기록 |
+| `output.interaction.{type, data, receivedAt}` | 멀티턴 재개 직후 한 번 내는 사용자 입력 기록. AI 에이전트가 `render_form` 폼 제출을 기다리는 출력에서는 폼 요청(`type: 'ai_form_render'`)이다([노드 출력 규약 — 포트 · 흐름 상태 · 에러 「4.4 재개 출력의 출력 값」](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#44-재개-출력의-출력-값)의 예외) |
 
 멀티턴이 `max_retries` 같은 사유로 끝나면 후속 노드가 부분 결과를 쓸 수 있도록 `output.error` 와 `output.result` 를 함께 남긴다. 에러인지는 `output.error` 가 있는지로 판단한다.
 

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY"
 title: "용어 사전"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "3930da8a426c17b3f3f9e32ee0f653f023e5a37d351553300a11e83ff3aefb37"
+content_hash: "b619f68e317a6bcff2f1883ec7739386c061b5ec7c7afbbd58b8af158549a77f"
 read_as: "approved_fallback"
-task: "CLE-T-SYTHXE"
+task: "CLE-T-HGFV2H"
 source_paths: []
-mirror_sha256: "4340669d99eef3b65989add185004bc91e3d86f873b7b511185b63f277e98209"
-etag: "sha256-37d20c8f68d65a7ce5bc7a933e6a044dd77593e831c771d882907f50fae82598"
+mirror_sha256: "0ec21fcce4243db52edf41e9f8b9d33ecef6ba4d9e29efc1e159e01b076ab2f1"
+etag: "sha256-82ec51aad9b0e87187d1138082dea614841252da51d58f8c0148934ade004a2a"
 ---
 ## 개요
 
@@ -219,8 +219,8 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | `memoryStrategy` | `manual`, `summary_buffer`, `persistent` | 없음 | 값 그대로(설명은 "수동·요약 버퍼·영속"). 노드마다 쓸 수 있는 값이 다르다([AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트](CLE-NODE-AI/CLE-NODE-AI-COMMON-CONTEXT.md)) |
 | `ModelConfig.kind` | `chat`, `embedding`, `rerank` | Chat, Embedding, Rerank | 같음 |
 | 에이전트 메모리 `kind` | `fact`, `preference`, `entity` | 사실, 선호, 엔티티 | 사실, 선호, 엔티티(메모리 종류) |
-| 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로(상태 조회 · SSE · 알림 웹훅)의 `interactionType` 값과 경로별로 나가는 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
-| 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로 |
+| 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로별 `interactionType` 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
+| 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다 |
 | 항목 출처 | `presentation_user`, `ai_user`, `ai_assistant`, `ai_tool`, `system`(+화면 `system_error`, `rag`) | 없음 | 값 그대로 |
 
 ### 관측
