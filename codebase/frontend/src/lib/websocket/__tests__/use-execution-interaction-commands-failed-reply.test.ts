@@ -509,21 +509,4 @@ describe("그 밖의 제출", () => {
     expect(state().promptRender).toBe(promptRender);
     expect(toastErrorMock).not.toHaveBeenCalled();
   });
-
-  it("그래프 Form 노드는 응답 대기 표시만 끄고 보낸 항목과 실행 중 상태를 둔다", () => {
-    act(() => state().pauseForForm("node-form", { fields: [] }));
-    const { promptRender } = state();
-    submit(FORM_VALUES);
-    act(() => state().resumeFromForm());
-    act(() => state().setWaitingAiResponse(true));
-
-    ack({ success: false, error: "거절" });
-
-    expect(state().status).toBe("running");
-    expect(state().waitingNodeId).toBeNull();
-    expect(state().waitingConversationConfig).toBeNull();
-    expect(state().isWaitingAiResponse).toBe(false);
-    expect(state().conversationMessages).toHaveLength(HISTORY.length + 1);
-    expect(state().promptRender).toBe(promptRender);
-  });
 });

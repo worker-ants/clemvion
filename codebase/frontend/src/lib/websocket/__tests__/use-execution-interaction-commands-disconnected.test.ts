@@ -159,7 +159,7 @@ describe("연결이 끊겼을 때 폼 제출은 REST 로 보낸다", () => {
     expect(useExecutionStore.getState().isWaitingAiResponse).toBe(false);
   });
 
-  it("400 VALIDATION_ERROR 면 서버가 준 필드 검증 문구를 띄운다", async () => {
+  it("400 VALIDATION_ERROR 도 필드별 문구를 보일 폼이 없으면 일반 실패 문구를 띄운다", async () => {
     continueExecutionMock.mockRejectedValue(
       restError(400, {
         error: {
@@ -175,32 +175,11 @@ describe("연결이 끊겼을 때 폼 제출은 REST 로 보낸다", () => {
     });
     await flushRest();
 
-    expect(toastErrorMock).toHaveBeenCalledWith("이메일 형식이 아니에요.");
+    expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+      "executions.interactionError.internalError",
+    );
     expect(useExecutionStore.getState().isWaitingAiResponse).toBe(false);
   });
-
-  it.each([
-    ["빈 문자열", { code: "VALIDATION_ERROR", message: "" }],
-    ["공백만", { code: "VALIDATION_ERROR", message: "   " }],
-    ["message 없음", { code: "VALIDATION_ERROR" }],
-    ["문자열이 아닌 message", { code: "VALIDATION_ERROR", message: 42 }],
-  ])(
-    "400 VALIDATION_ERROR 의 검증 문구가 비었으면(%s) 일반 실패 문구를 띄운다",
-    async (_name, error) => {
-      continueExecutionMock.mockRejectedValue(restError(400, { error }));
-      const result = renderCommands();
-      act(() => {
-        result.current.submitForm({ email: "x" });
-      });
-      await flushRest();
-
-      expect(toastErrorMock).toHaveBeenCalledTimes(1);
-      expect(toastErrorMock).toHaveBeenCalledWith(
-        "executions.interactionError.internalError",
-      );
-      expect(useExecutionStore.getState().isWaitingAiResponse).toBe(false);
-    },
-  );
 
   it.each([
     ["네트워크 오류", new AxiosError("Network Error", "ERR_NETWORK")],

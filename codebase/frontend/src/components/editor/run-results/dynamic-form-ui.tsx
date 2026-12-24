@@ -350,16 +350,22 @@ export function DynamicFormUI({
   formConfig,
   onSubmit,
   initialValues,
+  initialErrors,
   isReadOnly = false,
 }: {
   formConfig: Record<string, unknown>;
   onSubmit: (data: Record<string, unknown>) => void;
   /**
-   * 처음 그릴 때 필드 기본값 대신 채울 값(필드 이름 → 값). 제출이 실패해 다시 띄운 `render_form` 폼이 앞서
-   * 제출한 값을 받는다. 파일 필드는 채우지 않는다. 마운트 때만 읽으므로 값을 바꿔 다시 채우려면 호출자가
-   * `key` 를 바꿔 새로 그려야 한다.
+   * 처음 그릴 때 필드 기본값 대신 채울 값(필드 이름 → 값). 제출이 실패해 다시 띄운 폼(`render_form` · 그래프
+   * Form 노드)이 앞서 제출한 값을 받는다. 파일 필드는 채우지 않는다. 마운트 때만 읽으므로 값을 바꿔 다시
+   * 채우려면 호출자가 `key` 를 바꿔 새로 그려야 한다.
    */
   initialValues?: Record<string, unknown>;
+  /**
+   * 처음 그릴 때 필드 아래에 보일 문구(필드 이름 → 문구). 서버가 거절한 그래프 Form 제출의 필드별 문구다.
+   * 필드를 고치면 그 필드의 문구를 지운다. `initialValues` 처럼 마운트 때만 읽는다.
+   */
+  initialErrors?: Record<string, string>;
   /** 뷰어 화면이면 내용만 보이고 모든 필드와 제출 버튼을 끈다(REQ-WSPACE-075). */
   isReadOnly?: boolean;
 }) {
@@ -372,8 +378,8 @@ export function DynamicFormUI({
   // 사용자 보고 (2026-05-23): "select 선택 후 초기값으로 돌아감".
   // useState initializer 는 첫 마운트에만 실행 — 부모 conditional flicker 로
   // 컴포넌트가 remount 되면 입력 손실. 부모는 본 컴포넌트를 안정된 key 로
-  // 감싸 의도된 시점에만 mount/unmount 가 일어나게 한다 (executions page +
-  // result-detail.tsx 가 `key={waitingNodeId ?? result.nodeId}` 적용).
+  // 감싸 의도된 시점에만 mount/unmount 가 일어나게 한다 (result-detail.tsx 가 노드 ID 와
+  // `promptRender.epoch` 로 key 를 만든다).
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const initial: Record<string, unknown> = {};
     for (const f of fields) {
@@ -381,11 +387,15 @@ export function DynamicFormUI({
     }
     return initial;
   });
-  // spec §1.5 — file 선택 클라이언트 검증 실패 메시지 (필드명 → 메시지).
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  // 필드 아래에 보이는 문구(필드 이름 → 문구). 서버가 거절한 제출의 문구로 시작하고, file 필드는 고른 파일이
+  // 클라이언트 검증에 걸리면 채운다(spec §1.5).
+  const [errors, setErrors] = useState<Record<string, string>>(
+    initialErrors ?? {},
+  );
 
   const handleChange = (name: string, value: unknown) => {
     setValues((prev) => ({ ...prev, [name]: value }));
+    handleError(name, null);
   };
 
   const handleError = (name: string, msg: string | null) => {
