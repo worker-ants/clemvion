@@ -177,6 +177,8 @@ EXECUTION_MAX_ACTIVE_RUNNING_MS=3600000
 
 실행 중 사용자 입력을 받는 노드(AI Agent 대화, Form 노드, 버튼 노드)와 상호작용할 때 오류가 발생하면 화면 오른쪽 하단에 토스트 알림이 표시돼요. 에러 종류에 따라 아래 메시지 중 하나가 나타나요.
 
+입력을 기다리는 실행에는 편집자(Editor) 이상만 응답할 수 있어요. 멀티턴 대화의 **[다시 시도]** 버튼도 편집자 이상만 누를 수 있어요.
+
 <FieldTable rows={[
   { name: "INVALID_EXECUTION_STATE", type: "에러 코드", description: "실행이 현재 입력 대기 중이 아니에요. 이미 진행됐거나 취소된 경우예요." },
   { name: "EXECUTION_MESSAGE_TOO_LONG", type: "에러 코드", description: "메시지 길이가 허용 한도를 초과했어요. 내용을 줄여서 다시 시도해요." },

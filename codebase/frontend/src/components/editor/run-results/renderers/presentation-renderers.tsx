@@ -43,6 +43,14 @@ function isButtonSelected(
   return selectedId != null && selectedId === btnId;
 }
 
+/** 대기 중인 버튼을 지금 누를 수 있는지. 뷰어에게는 외부 주소만 여는 링크 버튼만 남긴다(REQ-WSPACE-075). */
+function isButtonClickable(
+  btn: { type?: string; url?: string },
+  isReadOnly: boolean,
+): boolean {
+  return !isReadOnly || (btn.type === "link" && isHttpUrl(btn.url));
+}
+
 // W-3: `style` 속성은 DOMPurify 의 ALLOWED_ATTR 에서 제거.
 //
 // 사유: inline `style` 은 화이트리스트 CSS 속성을 따로 제한하기 어려워
@@ -187,9 +195,11 @@ interface CarouselContentProps {
   selectedButtonId?: string;
   onPortButtonClick?: (buttonId: string) => void;
   onLinkButtonClick?: (url: string) => void;
+  /** 뷰어 화면이면 실행을 이어 가는 버튼만 끈다. 링크 버튼은 남긴다({@link isButtonClickable}). */
+  isReadOnly?: boolean;
 }
 
-export function CarouselContent({ data, config, selectedButtonId, onPortButtonClick, onLinkButtonClick }: CarouselContentProps) {
+export function CarouselContent({ data, config, selectedButtonId, onPortButtonClick, onLinkButtonClick, isReadOnly = false }: CarouselContentProps) {
   // dynamic 모드: backend 가 `output.items` 채움.
   // static 모드: backend 가 `output: {}` 반환 — 슬라이드 정의는 `config.items` (Principle 1.1 직교).
   const items = ((data.items as
@@ -277,16 +287,18 @@ export function CarouselContent({ data, config, selectedButtonId, onPortButtonCl
                 // spec/4-nodes/6-presentation/0-common.md §10.5 step 3 —
                 // defense-in-depth guard. See isButtonSelected() above.
                 const isSelected = isButtonSelected(selectedButtonId, btn.id);
+                const isClickable =
+                  isInteractive && isButtonClickable(btn, isReadOnly);
                 return (
                   <button
                     key={`${btn.id ?? ""}-${bi}`}
                     type="button"
-                    disabled={!isInteractive && !isSelected}
+                    disabled={!isClickable && !isSelected}
                     className={cn(
                       "w-full rounded px-2 py-0.5 text-[10px] transition-colors truncate",
                       isSelected
                         ? "border border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]"
-                        : isInteractive
+                        : isClickable
                           ? "border border-[hsl(var(--input))] bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] hover:bg-[hsl(var(--secondary))]/80 cursor-pointer"
                           : "border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]",
                     )}
@@ -554,6 +566,8 @@ interface PresentationContentProps {
   onLinkButtonClick?: (url: string) => void;
   /** When true, only render the visual preview without the raw Output Data JSON section */
   previewOnly?: boolean;
+  /** 뷰어 화면이면 실행을 이어 가는 버튼만 끈다. 링크 버튼은 남긴다({@link isButtonClickable}). */
+  isReadOnly?: boolean;
 }
 
 export function PresentationContent({
@@ -561,6 +575,7 @@ export function PresentationContent({
   onPortButtonClick,
   onLinkButtonClick,
   previewOnly = false,
+  isReadOnly = false,
 }: PresentationContentProps) {
   // Accept both the legacy flat output and the new
   // `{ config, output, meta?, port?, status? }` shape — payload lives under
@@ -621,6 +636,7 @@ export function PresentationContent({
           selectedButtonId={selectedButtonId}
           onPortButtonClick={onPortButtonClick}
           onLinkButtonClick={onLinkButtonClick}
+          isReadOnly={isReadOnly}
         />
       );
       break;
@@ -691,16 +707,18 @@ export function PresentationContent({
             {buttons.map((btn, bi) => {
               // spec §10.5 step 3 defense-in-depth guard. See isButtonSelected().
               const isSelected = isButtonSelected(selectedButtonId, btn.id);
+              const isClickable =
+                isInteractive && isButtonClickable(btn, isReadOnly);
               return (
                 <button
                   key={`${btn.id ?? ""}-${bi}`}
                   type="button"
-                  disabled={!isInteractive && !isSelected}
+                  disabled={!isClickable && !isSelected}
                   className={cn(
                     "inline-flex items-center rounded-md px-3 py-1 text-xs transition-colors",
                     isSelected
                       ? "border border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]"
-                      : isInteractive
+                      : isClickable
                         ? "border border-[hsl(var(--input))] bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] hover:bg-[hsl(var(--secondary))]/80 cursor-pointer"
                         : "border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]",
                   )}

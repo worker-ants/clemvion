@@ -218,6 +218,11 @@ interface ConversationInspectorProps {
   onRespondSopCard?: SopPendingPromptsProps["onRespond"];
   /** 카드 · `render_form` 폼을 새로 그릴 때와 그때 채울 값. store 의 `promptRender` 다. */
   promptRender?: PromptRender;
+  /**
+   * 뷰어 화면이면 대화 내용은 그대로 보이고 메시지 입력 · 대화 종료 · 카드 · 선택지 · 폼 · 버튼 · [다시 시도] 를
+   * 끈다(REQ-WSPACE-075). 이유는 `ResultDetail` 이 결과 상세 위쪽에 보인다.
+   */
+  isReadOnly?: boolean;
 }
 
 export function ConversationInspector({
@@ -238,6 +243,7 @@ export function ConversationInspector({
   onSubmitForm,
   onRespondSopCard,
   promptRender,
+  isReadOnly = false,
 }: ConversationInspectorProps) {
   const t = useT();
   const selectedItem =
@@ -269,6 +275,7 @@ export function ConversationInspector({
               pendingFormToolCallId={pendingFormToolCallId}
               onSubmitForm={onSubmitForm}
               promptRender={promptRender}
+              isReadOnly={isReadOnly}
             />
           </div>
         ) : (
@@ -286,13 +293,14 @@ export function ConversationInspector({
               pendingFormToolCallId={pendingFormToolCallId}
               onSubmitForm={onSubmitForm}
               promptRender={promptRender}
+              isReadOnly={isReadOnly}
             />
             {isLive && (
               <SopPendingPrompts
                 // 초기값은 마운트 때만 읽는다. `epoch` 가 오르면 새로 그려 되살린 글을 채운다.
                 key={promptRender?.epoch}
                 conversationConfig={conversationConfig}
-                isDisabled={isWaitingAiResponse}
+                isDisabled={isWaitingAiResponse || isReadOnly}
                 onRespond={onRespondSopCard}
                 onChoose={onSendMessage}
                 initialDrafts={promptRender?.restoredInputs?.sopCardDrafts}
@@ -305,6 +313,7 @@ export function ConversationInspector({
       {isLive && (
         <MessageInput
           isDisabled={isWaitingAiResponse}
+          isReadOnly={isReadOnly}
           onSend={onSendMessage}
           onEnd={onEndConversation}
         />
@@ -378,6 +387,7 @@ function SelectedItemDetail({
   pendingFormToolCallId,
   onSubmitForm,
   promptRender,
+  isReadOnly,
 }: {
   item: ConversationItem;
   turnRefIndex?: Map<number, RagSource[]>;
@@ -398,6 +408,7 @@ function SelectedItemDetail({
   pendingFormToolCallId?: string | null;
   onSubmitForm?: (data: Record<string, unknown>) => void;
   promptRender?: PromptRender;
+  isReadOnly?: boolean;
 }) {
   if (item.type === "tool") {
     return <ToolDetail item={item} />;
@@ -463,6 +474,7 @@ function SelectedItemDetail({
           pendingFormToolCallId={pendingFormToolCallId}
           onSubmitForm={onSubmitForm}
           promptRender={promptRender}
+          isReadOnly={isReadOnly}
         />
       )}
       {turnSources.length > 0 && onJumpToReferences && (
@@ -685,7 +697,7 @@ function SystemDetail({ item }: { item: ConversationItem }) {
  * 문구가 이 조건 하나를 쓴다([대화 미리보기](CLE-EXEC-PREVIEW-RENDER) 「[다시 시도] 버튼 조건」).
  * 내역 화면이 합성한 항목과 정보 추출기 항목에는 `nodeExecutionId` 가 없어 걸리지 않는다.
  */
-function canRetrySystemError(
+export function canRetrySystemError(
   se: NonNullable<ConversationItem["systemError"]>,
   onRetry: ((nodeExecutionId: string) => void) | undefined,
 ): boolean {
@@ -837,12 +849,15 @@ function RagRetrievalRow({
 function SystemErrorRow({
   item,
   onRetry,
+  isReadOnly,
   isClickable,
   onClick,
   onKeyDown,
 }: {
   item: ConversationItem;
   onRetry?: (nodeExecutionId: string) => void;
+  /** 뷰어 화면이면 재시도 버튼을 숨기지 않고 끈다. */
+  isReadOnly?: boolean;
   isClickable?: boolean;
   onClick?: () => void;
   onKeyDown?: (e: React.KeyboardEvent) => void;
@@ -878,11 +893,12 @@ function SystemErrorRow({
       {showRetry && (
         <button
           type="button"
+          disabled={isReadOnly}
           onClick={(e) => {
             e.stopPropagation();
             onRetry!(se.nodeExecutionId!);
           }}
-          className="shrink-0 rounded bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-1 focus:ring-red-300"
+          className="shrink-0 rounded bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-1 focus:ring-red-300 disabled:pointer-events-none disabled:opacity-50"
         >
           {se.retryAfterSec !== undefined
             ? `${t("editor.conversation.systemErrorRetry")} · ${t(
@@ -930,6 +946,7 @@ function SummaryView({
   pendingFormToolCallId,
   onSubmitForm,
   promptRender,
+  isReadOnly,
 }: {
   result: NodeResult;
   conversationConfig: unknown;
@@ -955,6 +972,7 @@ function SummaryView({
   pendingFormToolCallId?: string | null;
   onSubmitForm?: (data: Record<string, unknown>) => void;
   promptRender?: PromptRender;
+  isReadOnly?: boolean;
 }) {
   const t = useT();
   const config = conversationConfig as Record<string, unknown> | null;
@@ -1238,6 +1256,7 @@ function SummaryView({
                   key={`${item.type}-${i}`}
                   item={item}
                   onRetry={onRetryLastTurn}
+                  isReadOnly={isReadOnly}
                   isClickable={isClickable}
                   onClick={handleClick}
                   onKeyDown={handleKeyDown}
@@ -1353,6 +1372,7 @@ function SummaryView({
                     pendingFormToolCallId={pendingFormToolCallId}
                     onSubmitForm={onSubmitForm}
                     promptRender={promptRender}
+                    isReadOnly={isReadOnly}
                   />
                 )}
                 {!hasContent && !hasAssistantToolCalls && !item.presentations?.length && (
@@ -1390,10 +1410,14 @@ function SummaryView({
 
 function MessageInput({
   isDisabled,
+  isReadOnly,
   onSend,
   onEnd,
 }: {
+  /** AI 응답을 기다리는 동안. 스피너와 대기 문구를 보인다. */
   isDisabled: boolean;
+  /** 뷰어 화면. 입력 · 전송 · 종료를 끄고 자리 표시 문구로 이유를 보인다. */
+  isReadOnly: boolean;
   onSend: (message: string) => boolean;
   onEnd: () => void;
 }) {
@@ -1402,17 +1426,17 @@ function MessageInput({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (!isDisabled && textareaRef.current) {
+    if (!isDisabled && !isReadOnly && textareaRef.current) {
       textareaRef.current.focus();
     }
-  }, [isDisabled]);
+  }, [isDisabled, isReadOnly]);
 
   const handleSend = useCallback(() => {
     const trimmed = text.trim();
-    if (!trimmed || isDisabled) return;
+    if (!trimmed || isDisabled || isReadOnly) return;
     if (!onSend(trimmed)) return;
     setText("");
-  }, [text, isDisabled, onSend]);
+  }, [text, isDisabled, isReadOnly, onSend]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -1432,11 +1456,13 @@ function MessageInput({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          disabled={isDisabled}
+          disabled={isDisabled || isReadOnly}
           placeholder={
-            isDisabled
-              ? t("editor.conversation.composerWaitingPlaceholder")
-              : t("editor.conversation.composerPlaceholder")
+            isReadOnly
+              ? t("editor.conversation.composerReadOnlyPlaceholder")
+              : isDisabled
+                ? t("editor.conversation.composerWaitingPlaceholder")
+                : t("editor.conversation.composerPlaceholder")
           }
           className="flex-1 resize-none rounded border border-[hsl(var(--input))] bg-transparent px-2 py-1.5 text-xs placeholder:text-[hsl(var(--muted-foreground))] disabled:opacity-50"
           rows={1}
@@ -1445,7 +1471,7 @@ function MessageInput({
           <Button
             size="icon"
             className="h-7 w-7"
-            disabled={isDisabled || !text.trim()}
+            disabled={isDisabled || isReadOnly || !text.trim()}
             onClick={handleSend}
           >
             {isDisabled ? (
@@ -1458,6 +1484,7 @@ function MessageInput({
             size="icon"
             variant="outline"
             className="h-7 w-7"
+            disabled={isReadOnly}
             onClick={onEnd}
             title={t("editor.conversation.endConversation")}
           >

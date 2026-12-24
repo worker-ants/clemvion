@@ -140,11 +140,13 @@ export default function ExecutionDetailPage({
   // REST 응답도 WS 스냅샷과 같은 applyExecutionSnapshot 으로 store 에 넣어 WS 가 끊겨도 대기 UI 가
   // 갱신되게 한다. 에디터 폴링과 달리 늦은 응답을 거르지 않는다. 그 이유는
   // `execution-polling-policy.ts` 모듈 설명에 있다.
+  // 받은 시각도 본다. React Query 는 내용이 같은 응답에 이전 객체를 그대로 주므로 `data` 만 보면 화면이 먼저
+  // 내린 폼을 되살리지 못한다. 폼 제출이 503 으로 실패하면 서버의 입력 대기는 제출 전과 같다(CLE-T-D03HBD).
   useEffect(() => {
     if (executionQuery.data) {
       applyExecutionSnapshot(executionQuery.data);
     }
-  }, [executionQuery.data]);
+  }, [executionQuery.data, executionQuery.dataUpdatedAt]);
 
   // Fetch adjacent executions for prev/next navigation
   const adjacentQuery = useQuery({

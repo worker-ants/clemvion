@@ -31,10 +31,15 @@ describe("getExecutionInteractionErrorI18nKey (§7.5.2)", () => {
     expect(getExecutionInteractionErrorI18nKey("constructor")).toBeNull();
   });
 
-  it("map is non-empty and every value is an executions.interactionError.* key", () => {
-    const entries = Object.entries(EXECUTION_INTERACTION_ERROR_CODE_TO_I18N);
-    expect(entries.length).toBeGreaterThan(0);
-    for (const [, key] of entries) {
+  it("역할 거부 두 코드만 공용 문구를 쓰고 나머지는 executions.interactionError.* 키다", () => {
+    const { EDITOR_REQUIRED, NOT_A_MEMBER, ...rest } =
+      EXECUTION_INTERACTION_ERROR_CODE_TO_I18N;
+    expect(EDITOR_REQUIRED).toBe("errors.codes.editorRequired");
+    expect(NOT_A_MEMBER).toBe("errors.codes.notAMember");
+
+    const keys = Object.values(rest);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
       expect(key).toMatch(/^executions\.interactionError\./);
     }
   });
@@ -52,6 +57,8 @@ describe("getRetryLastTurnErrorI18nKey (CLE-API-WS-EVENTS 「마지막 턴 재�
       INVALID_EXECUTION_STATE:
         "editor.conversation.systemErrorRetryFailedInvalidState",
       INTERNAL_ERROR: "editor.conversation.systemErrorRetryFailedInternal",
+      EDITOR_REQUIRED: "errors.codes.editorRequired",
+      NOT_A_MEMBER: "errors.codes.notAMember",
     });
     expect(getRetryLastTurnErrorI18nKey("RETRY_TOO_EARLY")).toBe(
       "editor.conversation.systemErrorRetryFailedTooEarly",

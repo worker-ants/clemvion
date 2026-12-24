@@ -166,6 +166,8 @@ When a node is stopped by an **external abort** — a parallel branch failure wi
 
 When an error occurs while interacting with a node waiting for user input (AI Agent conversation, Form node, Button node), a toast notification appears in the bottom-right of the screen. One of the messages below will be shown depending on the error type.
 
+Only editors and above can respond to a run waiting for input or press **[Retry]** in a multi-turn conversation.
+
 <FieldTable rows={[
   { name: "INVALID_EXECUTION_STATE", type: "Error code", description: "The execution is not currently waiting for input — it may have already progressed or been cancelled." },
   { name: "EXECUTION_MESSAGE_TOO_LONG", type: "Error code", description: "The message exceeds the maximum allowed length. Shorten your input and try again." },
