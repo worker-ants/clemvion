@@ -1814,15 +1814,26 @@ describe('AiTurnOrchestrator', () => {
         expect(aiMessageCalls()).toHaveLength(0);
       });
 
-      // CLE-NODE-AGENT-ERROR 「대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다」: 멀티턴은 `_retryState` 를 만들므로
-      // 만료 시한(기본 60분) 이상을 빼고 넘긴다.
-      it.each([
-        ['0', { retryable: true }],
-        ['3599', { retryable: true, retryAfterSec: 3599 }],
-        ['3600', { retryable: true }],
-      ])(
-        '멀티턴 LLM 429 의 Retry-After %s → details %j',
-        async (header, details) => {
+      describe('멀티턴 LLM 429 의 Retry-After', () => {
+        const TTL = 'AI_RETRY_STATE_TTL_MINUTES';
+        const savedTtl = process.env[TTL];
+
+        beforeEach(() => {
+          delete process.env[TTL];
+        });
+
+        afterEach(() => {
+          if (savedTtl === undefined) delete process.env[TTL];
+          else process.env[TTL] = savedTtl;
+        });
+
+        // CLE-NODE-AGENT-ERROR 「대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다」: 멀티턴은 `_retryState` 를 만들므로
+        // 만료 시한(기본 60분) 이상을 빼고 넘긴다.
+        it.each([
+          ['0', { retryable: true }],
+          ['3599', { retryable: true, retryAfterSec: 3599 }],
+          ['3600', { retryable: true }],
+        ])('%s → details %j', async (header, details) => {
           const endConversation = jest.fn(() =>
             preparedOutput({ _retryState: undefined }),
           );
@@ -1846,8 +1857,8 @@ describe('AiTurnOrchestrator', () => {
             '주문 취소',
             'ai_message',
           );
-        },
-      );
+        });
+      });
     });
 
     it('대화 종료 명령의 node_end 기록을 노드 마감 트랜잭션에 넘긴다', async () => {

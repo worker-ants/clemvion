@@ -1504,7 +1504,8 @@ export class AiTurnOrchestrator {
     finalStatus: 'FAILED';
     hooks: AiTurnSaveHooks;
   } {
-    // 재시도할 수 있는 턴 에러는 핸들러가 `_retryState` 를 만든다. 만료 시한 이상의 대기 시간은 싣지 않는다.
+    // AI · SOP 에이전트는 재시도할 수 있는 턴 에러에 `_retryState` 를 만든다. 그래서 만료 시한 이상의 대기 시간은 싣지
+    // 않는다. `_retryState` 가 없는 정보 추출기는 이 값을 쓰지 않고 에러 출력을 직접 만든다.
     const errorPayload = extractAiTurnErrorPayload(err, {
       savesRetryState: true,
     });
