@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { type EntityManager, In, type Repository } from 'typeorm';
 import { evaluateAiAgentToolPayloadWarnings } from '../../nodes/ai/ai-agent/tool-payload-save-warning';
@@ -20,6 +20,7 @@ import type {
  */
 @Injectable()
 export class AiAgentToolBudgetWarningEvaluator implements BackendGraphWarningEvaluator {
+  private readonly logger = new Logger(AiAgentToolBudgetWarningEvaluator.name);
   readonly label = 'AI agent tool budget';
   readonly inSaveResponse = true;
 
@@ -46,12 +47,24 @@ export class AiAgentToolBudgetWarningEvaluator implements BackendGraphWarningEva
     return this.evaluateWith(manager.getRepository(Integration), context);
   }
 
+  /** 통합 조회가 실패하면 계산 함수는 통합 없이 판정한다. 경고가 빠진 까닭을 알 수 있게 여기서 로그를 남긴다. */
   private evaluateWith(
     repo: Repository<Integration>,
     context: BackendGraphWarningContext,
   ): Promise<GraphWarningRuleResult[]> {
     return evaluateAiAgentToolPayloadWarnings(context.nodes, {
-      loadIntegrations: (ids) => this.loadIntegrations(repo, ids, context),
+      loadIntegrations: async (ids) => {
+        try {
+          return await this.loadIntegrations(repo, ids, context);
+        } catch (err) {
+          this.logger.warn(
+            `Integration lookup failed for tool budget warnings of workflow ${context.workflowId}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+          throw err;
+        }
+      },
     });
   }
 
