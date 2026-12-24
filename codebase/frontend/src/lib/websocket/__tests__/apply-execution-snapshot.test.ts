@@ -14,6 +14,10 @@ import {
   useExecutionStore,
   type SentPromptReply,
 } from "../../stores/execution-store";
+import {
+  messagesToConversationItems,
+  type RawMessage,
+} from "@/lib/conversation/conversation-utils";
 import type { ExecutionData } from "../../api/executions";
 
 vi.mock("../../node-definitions", () => ({
@@ -1777,7 +1781,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     optimisticPending: true,
   };
 
-  function persistedMessages(turns: number): Array<{ role: string; content: string }> {
+  function persistedMessages(turns: number): RawMessage[] {
     const all = [
       { role: "user", content: "안녕" },
       { role: "assistant", content: "안녕하세요" },
@@ -1788,7 +1792,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
   }
 
   function aiRow(
-    messages: Array<{ role: string; content: string }>,
+    messages: RawMessage[],
     phase: "parked" | "resumed",
   ): Record<string, unknown> {
     return {
@@ -1808,7 +1812,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
   }
 
   function waitingSnapshot(
-    rowMessages: Array<{ role: string; content: string }>,
+    rowMessages: RawMessage[],
     phase: "parked" | "resumed" = "parked",
   ): ExecutionData {
     return createExec({
@@ -2064,16 +2068,16 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     /** 같은 노드 또는 다른 노드가 새로 시작한 행의 대기 응답 */
     function otherRow(
       overrides: Record<string, unknown>,
-      messages: Array<Record<string, unknown>>,
+      messages: RawMessage[],
     ): ExecutionData {
       return createExec({
         status: "waiting_for_input",
         nodeExecutions: [
-          { ...aiRow(messages as never, "parked"), id: "ne-ai-2", ...overrides },
+          { ...aiRow(messages, "parked"), id: "ne-ai-2", ...overrides },
         ],
       }) as unknown as ExecutionData;
     }
-    const nextNodeMessages = [
+    const nextNodeMessages: RawMessage[] = [
       { role: "user", content: "안녕", source: "injected" },
       { role: "assistant", content: "안녕하세요", source: "injected" },
       { role: "user", content: "주문 조회" },
@@ -2081,11 +2085,23 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     ];
 
     it("저장된 턴 수가 반영한 것보다 작은 늦은 응답은 붙이지 않는다", () => {
-      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
+      // 메모리 압축으로 첫 턴이 빠진 대화를 반영했다. 압축하기 전의 응답은 첫 턴부터 있어 겹치는 자리가 없다.
+      const compacted: RawMessage[] = [
+        ...persistedMessages(2).slice(2),
+        { role: "user", content: "내일은" },
+        { role: "assistant", content: "비가 와요" },
+      ];
+      useExecutionStore
+        .getState()
+        .setConversationMessages(messagesToConversationItems(compacted), {
+          nodeExecutionId: "ne-ai-1",
+          startedAt: "2026-04-01T00:00:00Z",
+          turnCount: 3,
+          messages: compacted,
+        });
       const before = useExecutionStore.getState().conversationMessages;
 
-      const stale = waitingSnapshot(persistedMessages(1));
-      applyExecutionSnapshot(stale);
+      applyExecutionSnapshot(waitingSnapshot(persistedMessages(2)));
 
       expect(useExecutionStore.getState().conversationMessages).toBe(before);
     });
@@ -2178,7 +2194,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
           { role: "user", content: "앞 노드 질문", source: "injected" },
           { role: "assistant", content: "앞 노드 답변", source: "injected" },
           ...persistedMessages(2).slice(2),
-        ] as never),
+        ]),
       );
 
       expect(contents()).toEqual(["날씨 알려줘", "맑아요"]);

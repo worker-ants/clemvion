@@ -38,6 +38,7 @@ const initialState = {
   waitingFormConfig: null,
   selectedResultNodeId: null,
   conversationMessages: [],
+  conversationCoverage: null,
   selectedConversationItemIndex: null,
   isWaitingAiResponse: false,
 };

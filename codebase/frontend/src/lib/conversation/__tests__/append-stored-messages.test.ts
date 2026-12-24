@@ -697,5 +697,11 @@ describe("timelineMessages — 항목 변환과 자리가 같다", () => {
     expect(items.map((item) => item.toolCallId)).toEqual(
       timeline.map((message) => message.toolCallId),
     );
+    // 도구 항목의 `content` 는 도구 이름이라 글은 사용자 · AI 메시지만 견준다.
+    expect(
+      items.map(({ type, content }) => (type === "tool" ? type : content)),
+    ).toEqual(
+      timeline.map(({ role, content }) => (role === "tool" ? role : content)),
+    );
   });
 });
