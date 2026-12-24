@@ -2,25 +2,25 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "d494f864a2afda1d13cb14544ccf7960ece1ec2e6e2182d7b8e7f9f8f25ddf8e"
-read_as: "approved"
-task: null
+content_hash: "58745de7f2d60e7ec53a2b932f3766307c481cdfc1f65c0ea68670f46733b41b"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "44f3b8b040270ba4c693022cf9c8383d19e0b8c59d35f971b47d4f0e3d496b72"
-etag: "sha256-b407d5f972870088cbbff4439f1c1177fc0b3334c6508776a63e629a31527554"
+mirror_sha256: "c61c47f63421e19e72d9908fd7c234271702c83e995984125c9eb328d2cb4b76"
+etag: "sha256-d4224e1874ec8680403bec5b16479185712a8c8a51aad51487fb1ac840142a85"
 ---
 ## 개요
 
 이 문서는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 하위 문서로 멀티턴 AI 노드의 재개 턴이 에러로 끝날 때 엔진이 노드 실행과 실행을 `failed` 로 마감하는 절차를 정한다. 한 트랜잭션에 저장하는 범위, 보내는 이벤트와 그 순서, 동시에 들어온 중지와 겹칠 때의 처리를 다룬다.
 
-- 에러 코드, 에러 출력의 모양, 고정 안내 같은 노드 쪽 계약은 노드 문서가 정한다. SOP 에이전트 노드는 [실행과 확인 카드 — 에러 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드)와 [출력 케이스](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스), AI 에이전트는 [멀티턴 에러](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)다.
+- 에러 코드, 에러 출력의 모양, 고정 안내 같은 노드 쪽 계약은 노드 문서가 정한다. SOP 에이전트 노드는 [SOP 에이전트 노드 — 실행 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드)와 [출력 케이스](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스), AI 에이전트는 [멀티턴 에러](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)다.
 - 이렇게 마감한 실행에서 마지막 턴을 다시 돌리는 흐름은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)가 정한다.
 - 재개 진입의 `waiting_for_input → running` claim 은 [원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 3 이 정한다. 이 문서는 claim 뒤에 턴이 에러로 끝난 다음부터 다룬다.
 

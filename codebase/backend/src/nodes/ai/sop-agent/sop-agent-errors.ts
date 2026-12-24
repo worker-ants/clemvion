@@ -5,7 +5,7 @@ import { retryAfterSecWithinRetryState } from '../shared/retry-after-sec';
 /**
  * SOP 에이전트 노드가 재개 턴에서 던지는 에러. 엔진의 턴 에러 처리(`extractAiTurnErrorPayload`)가 `code` 와
  * `details` 를 읽어 `endMultiTurnConversation` 의 에러 페이로드로 넘긴다. 코드표는
- * [실행과 확인 카드 「에러 코드」](CLE-NODE-SOP-EXEC#에러-코드)다.
+ * [SOP 에이전트 노드 — 실행 「에러 코드」](CLE-NODE-SOP-EXEC#에러-코드)다.
  */
 export class SopNodeError extends Error {
   readonly code: string;

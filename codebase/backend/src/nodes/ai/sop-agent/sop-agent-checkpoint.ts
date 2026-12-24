@@ -6,7 +6,7 @@ import {
 import type { TurnDebugEntry } from '../../../shared/llm-tracing/llm-call-record';
 
 /**
- * SOP 에이전트 노드의 재개 체크포인트 필드([실행과 확인 카드 「재개 체크포인트」](CLE-NODE-SOP-EXEC#재개-체크포인트)).
+ * SOP 에이전트 노드의 재개 체크포인트 필드([SOP 에이전트 노드 — 실행 「재개 체크포인트」](CLE-NODE-SOP-EXEC#재개-체크포인트)).
  * 엔진의 `buildResumeCheckpoint` 가 `_resumeState` 에 `sopStateVersion` 이 있을 때만 이 키들을 옮긴다.
  *
  * 넣지 않는 것은 실행 식별 필드 · principal · 연결 맵 · 모델 설정 · 절차집 본문 · 자격 증명이다. 재개할 때

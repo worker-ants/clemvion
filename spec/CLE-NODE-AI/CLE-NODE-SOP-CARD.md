@@ -2,25 +2,25 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "ae917491c4b22d4d5e6716239d5d17d2582ba9860808208628f68d1d9e58dd10"
+content_hash: "ff88442da7a06c75fbfa3979f0cb7ae900e1f1bf7166e6c0a092ef890b6841c4"
 read_as: "approved_fallback"
-task: "CLE-T-X2K23B"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "701557f5a2fe6d985d4d0b064f5c9786c15cd66cd1f6832668a19d3d0ce73dba"
-etag: "sha256-627867f48ad38301cd7d02b00f78b03ac75e75ee92a34977d0ed4e6bd9954061"
+mirror_sha256: "3d78f442f5c45a790ebc55b57dad852e84a2766cf5800366610463b1fb5f020c"
+etag: "sha256-dde9805fd0b4c7d89129ab2578982f8f2c001e1d1f6d215fa4977b5b56fd14c0"
 ---
 ## 개요
 
 이 문서는 [SOP 에이전트 노드](CLE-NODE-SOP.md)의 하위 문서로 확인 카드와 선택지의 대기 출력, 응답 경로, 표면별 표시를 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
 
-카드를 띄우는 조건과 카드 응답을 처리하는 규칙은 [확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md)이 정한다. 노드가 재개 입력을 runner 입력으로 바꾸는 순서는 [실행과 확인 카드 「턴 처리」](CLE-NODE-SOP-EXEC.md#턴-처리)에 있다.
+카드를 띄우는 조건과 카드 응답을 처리하는 규칙은 [확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md)이 정한다. 노드가 재개 입력을 runner 입력으로 바꾸는 순서는 [실행 「턴 처리」](CLE-NODE-SOP-EXEC.md#턴-처리)에 있다.
 
 ## 확인 카드
 

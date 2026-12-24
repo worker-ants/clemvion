@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "49e30a08689c5c8c50f8f0bebe21cbaffbf5edd120fe6b878f8e274812e7aede"
+content_hash: "aa7c75214ec5335f1975ad2fc0ae0f69fa59b300faaf5d5d6b7935135233cb27"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "4bf43a12565b4b9d0858590477b5b0f4b476b863f32c28d51b5a9e2dc82ab9b5"
-etag: "sha256-c7ddffc9c880504fa3479a8e62abc9ce09063e41da6f316cd70bd992bdf6dcf5"
+mirror_sha256: "12f9d1fbe86f09693505033c3b17d06cb31898ec6cd333641759dfb8fc509851"
+etag: "sha256-9e3d17c37466e867f3c3b554c3edafd6d4084f7c57ee85fa6f70bdb8ef0ba8bb"
 ---
 ## 개요
 
@@ -105,7 +105,7 @@ etag: "sha256-c7ddffc9c880504fa3479a8e62abc9ce09063e41da6f316cd70bd992bdf6dcf5"
 
 대화가 진행 중일 때(Live)는 자동으로 펼치고 새 메시지가 오면 자동으로 스크롤한다. 대화가 끝난 뒤(History)에는 접힌 상태가 기본이고 눌러서 편다. 항목별 시각 규칙과 도구 호출 묶음은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다.
 
-**SOP 에이전트 노드**: AI 에이전트 멀티턴과 같은 메시지 이벤트(`execution.user_message` · `execution.ai_message`)를 보낸다. 도구 호출 이벤트는 보내지 않으므로 실행 트리에 🔧 도구 항목이 생기지 않는다. 도구 호출은 결과 상세의 「절차 추적」 탭에서 본다([SOP 에이전트 노드 — 실행과 확인 카드 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
+**SOP 에이전트 노드**: AI 에이전트 멀티턴과 같은 메시지 이벤트(`execution.user_message` · `execution.ai_message`)를 보낸다. 도구 호출 이벤트는 보내지 않으므로 실행 트리에 🔧 도구 항목이 생기지 않는다. 도구 호출은 결과 상세의 「절차 추적」 탭에서 본다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)).
 
 ### 결과 상세 탭
 

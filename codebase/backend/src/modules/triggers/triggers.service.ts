@@ -190,7 +190,7 @@ function stripInteractionSecrets(
 ): Record<string, unknown> {
   const stripped = omitKeys(interaction, CONFIG_KEY_AXES.interaction.stripKeys);
   // `identity` 객체는 저장 다섯 키만 싣는다. 평문 · 참조는 저장하지 않지만 어느 경로로 들어와도 응답에는 내보내지 않는다
-  // ([웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)).
+  // ([웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)).
   // 객체가 아닌 값은 저장 경로가 만들지 않으므로 표의 `expose` 대로 그대로 둔다.
   const identity = pickStoredWebChatIdentity(stripped.identity);
   if (identity) stripped.identity = identity;
@@ -744,7 +744,7 @@ export class TriggersService {
    * `config.interaction.identity`(웹채팅 고객 식별 설정)를 잠금 안에서 정한다. {@link settleTriggerToken} 뒤에 부른다.
    *
    * 근거: [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064,
-   * [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿) REQ-WCIDENT-002.
+   * [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿) REQ-WCIDENT-002.
    *
    * `interaction` 의 다른 키는 통째로 바뀌지만 `identity` 는 판정의 기준 행(`fresh`) 값 위에 합친다.
    *
@@ -1593,7 +1593,7 @@ export class TriggersService {
   /**
    * 웹채팅 고객 식별 시크릿을 발급하거나 교체한다(`POST /api/triggers/:id/identity/rotate-secret`, REQ-WCIDENT-003).
    *
-   * 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api),
+   * 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api),
    * [「시크릿 교체와 유예」](CLE-WEBCHAT-IDENTITY-SECRET#시크릿-교체와-유예).
    *
    * 웹채팅 인스턴스(인터랙션을 켠 웹훅 트리거)가 아니면 400 이다. 잠금 · 재읽기 · 저장소 쓰기는

@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "a74afa8c126a09dea8f256452bf1898070fe3f8af6f407aa7fb4aa4f609068de"
+content_hash: "a89d79d6daa00f49a88f6d23d562c9a992237781a6ce35396c34873c3da02f4e"
 read_as: "approved_fallback"
-task: "CLE-T-EGV30Q"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "71f5884c215a33078e00d05a9bd05a16ed4d962eb9b811f830782d54d57e83b9"
-etag: "sha256-633f18c9b07f98aac6a734192fbf8ec4bd666ec6636575c2469931b035fb6bd2"
+mirror_sha256: "333e1addd20eeeed61eac8ba1a62e51b350dd43519526038b632e4408e101a69"
+etag: "sha256-1da841f557ec79e4d5e38100ceb0f17a70998415e4a2d153a564d347c82b53b4"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-633f18c9b07f98aac6a734192fbf8ec4bd666ec6636575c2469931b035fb6bd2"
 | Database | `DB_QUERY_FAILED` · `DB_CONNECTION_ERROR` · `DB_CONSTRAINT_VIOLATION` · `DB_PERMISSION_DENIED` · `DB_HOST_BLOCKED`(host 가 사설·loopback 이라 사설망 차단. 기본 켬, `ALLOW_PRIVATE_HOST_TARGETS` 로 끔) · `INVALID_PARAMETERS`(`parameters` 가 배열도 JSON 배열 문자열도 아님) | [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) |
 | Email | `EMAIL_SEND_FAILED`(`IntegrationError` 가 아닌 예외. `details.integrationCode` 는 넣지 않는다) · `EMAIL_HOST_BLOCKED`(host 가 사설·loopback 이라 사설망 차단. 기본 켬, `ALLOW_PRIVATE_HOST_TARGETS` 로 끔) · `EMAIL_NO_RECIPIENTS`(정규화한 수신자 `to` 가 비어 보낼 곳이 없음). `IntegrationError` 의 코드(`INTEGRATION_*` · `EMAIL_HOST_BLOCKED` · `EMAIL_NO_RECIPIENTS`)는 그대로 `output.error.code` 로 나오고 `details.integrationCode` 에도 같은 값이 들어간다 | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md) |
 | LLM | `LLM_CALL_FAILED` · `LLM_RATE_LIMIT` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` · `TOOL_DEFINITION_PAYLOAD_EXCEEDED`(AI 에이전트 도구 정의가 크기 · 개수 상한을 넘음). LLM 클라이언트 층 코드는 §6.17 | [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md), [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
-| SOP 에이전트 | `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(쓸 연결 없음) · `SOP_TURN_FAILED`(분류되지 않은 예외). 네 코드 모두 `retryable: false` 다. LLM 에러는 위 LLM 행의 코드로 낸다 | [SOP 에이전트 노드 — 실행과 확인 카드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드) |
+| SOP 에이전트 | `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(쓸 연결 없음) · `SOP_TURN_FAILED`(분류되지 않은 예외). 네 코드 모두 `retryable: false` 다. LLM 에러는 위 LLM 행의 코드로 낸다 | [SOP 에이전트 노드 — 실행 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드) |
 | Code 노드 | `CODE_EXECUTION_FAILED` · `CODE_TIMEOUT` · `CODE_MEMORY_LIMIT`(isolate 메모리 하드 리밋 초과, 기본 128MB, `CODE_NODE_MEMORY_LIMIT_MB` 로 조정) | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | 서브 워크플로우 | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` | [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
 | 통합 공통 · Cafe24 · MakeShop | 통합 노드 공통 코드 `INTEGRATION_*` 와 `CAFE24_*` · `MAKESHOP_*`. 코드 목록은 §6.22 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드), [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |

@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "067c283d7b73e881d3dc9cd9a065f2f351156e043793c309cc98f4cefccb3559"
+content_hash: "1618f375170f00d1115b1753c89d0f73d46860109d079955d9204c2354131ece"
 read_as: "approved_fallback"
-task: "CLE-T-SYTHXE"
+task: "CLE-T-NM50EW"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "1a4c390a24cc358347383246ca5dcc1ff88e55be21074cbefa83545133d86086"
-etag: "sha256-d0ee2505324a591566e239b9c703b8b91336b933cf79677901fa7ea18713538c"
+mirror_sha256: "d4aac1eb340a38eeff3048bb71415767baff1b11f076fbf40152d66fc1651411"
+etag: "sha256-76a5edd22bae8d8ac1b0fa1d94406451b2abc58efebca05eae12e7b04747f1db"
 ---
 > 구현 상태: 구현됨(통합 operation 실행 층은 1~5단계까지 구현. 6단계는 미구현) · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -274,7 +274,7 @@ Database Query 의 "쿼리 첫 줄" 과 Send Email 의 "to: {수신자} +N" 은 
 
 결정일: 2026-12-17
 
-[통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) 은 `design` 타입으로 만들어졌다. 부모가 `convention` 이면 하위 문서도 `convention` 으로 둔다는 기획 규칙(project-planner SKILL 「트리 규칙」)과 다르다. NERV 에서는 문서의 제목 · 부모 · 타입을 만든 뒤 바꿀 수 없다(`meta_change_not_allowed`). NERV Task `CLE-T-SYTHXE` 에서 타입을 그대로 두기로 했다.
+[통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) 은 `design` 타입으로 만들어졌다. 부모가 `convention` 이면 하위 문서도 `convention` 으로 둔다는 기획 규칙(project-planner SKILL 「트리 규칙」)과 다르다. NERV 에서는 문서의 부모 · 타입을 만든 뒤 바꿀 수 없다(초안 저장 도구가 `meta_change_not_allowed` 로 거절한다). NERV Task `CLE-T-SYTHXE` 에서 타입을 그대로 두기로 했다.
 
 - 그 문서는 Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서를 정한다. 노드가 지킬 규칙보다 설계에 가까워 내용으로도 `design` 이 맞다.
 - 타입이 `design` 이라 일관성 검토의 정식 규약 코퍼스(`convention` 타입 문서)에는 들지 않는다. 다른 문서와 어긋나는지는 cross-spec 검토에서 관련 스펙 코퍼스로 확인한다.

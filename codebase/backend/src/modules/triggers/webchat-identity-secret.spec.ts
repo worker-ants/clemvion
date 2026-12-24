@@ -14,7 +14,7 @@ import {
   requestedModeNeedsSecret,
 } from './webchat-identity-secret';
 
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET), [트리거 관리](CLE-TRIG-MANAGE) REQ-TRIG-064
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET), [트리거 관리](CLE-TRIG-MANAGE) REQ-TRIG-064
 
 const TRIGGER_ID = '11111111-2222-4333-8444-555555555555';
 const INTEGRATION_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';

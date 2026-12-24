@@ -250,7 +250,7 @@ export class TriggersController {
     );
   }
 
-  // 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api) REQ-WCIDENT-003 · REQ-WCIDENT-004
+  // 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api) REQ-WCIDENT-003 · REQ-WCIDENT-004
   @Post(':id/identity/rotate-secret')
   @Roles('admin')
   @HttpCode(HttpStatus.OK)

@@ -3,7 +3,7 @@ import type { Trigger } from './entities/trigger.entity';
 import { isPlainRecord } from '../../common/utils/plain-record';
 import { buildSecretRef } from '../secret-store/secret-ref';
 
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
 //       [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064
 //
 // 웹채팅 고객 식별 시크릿과 `config.interaction.identity` 를 다루는 순수 함수다. 잠금 · 시크릿 저장소 쓰기는

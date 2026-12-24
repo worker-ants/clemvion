@@ -44,7 +44,7 @@ class RowVanishedDuringRotation extends Error {}
 /**
  * 웹채팅 고객 식별 시크릿의 발급 · 교체와 해제 뒤 정리를 맡는다.
  *
- * 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
+ * 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿),
  * [「시크릿 교체와 유예」](CLE-WEBCHAT-IDENTITY-SECRET#시크릿-교체와-유예),
  * [트리거 관리 「동시 쓰기 직렬화」](CLE-TRIG-MANAGE#동시-쓰기-직렬화).
  *

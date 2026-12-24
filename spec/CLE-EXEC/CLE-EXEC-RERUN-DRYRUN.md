@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-DRYRUN"
 title: "재실행 — dry-run"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "9f7fbef12e6ecbb32e68a01e6bfc003bea44e2bc502cbf5e3399f7872a7515ad"
-read_as: "approved"
-task: null
+content_hash: "644a0099d6337daa256bdfdaa8157dcdad7be8adb005f5049e8c4598e990a3b0"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "f358ebf054e4443e5d00e5c404034eb1cac75dbaf7cd14d26cbeabb0a6486d1c"
-etag: "sha256-576cccebce81fa97fef2cededcbc897afe7489bdca2f5014870521ee7a54d3ba"
+mirror_sha256: "de5ad17ba3f5afe7cad296ccc6f861056cb9315818780acd203fce6c06521305"
+etag: "sha256-044b7a7629179e1fa69c26690de17a3b320658ddfbb924325cc166bfec2abfeb"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-576cccebce81fa97fef2cededcbc897afe7489bdca2f5014870521ee7a54d3ba"
 
 AI 에이전트 노드 자체는 그대로 실행한다. 이 노드가 부르는 도구는 부수효과 판정 기준으로 모의 응답을 받거나 그대로 호출된다([재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md)).
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)(미구현)도 노드 자체는 그대로 실행하고 LLM 도 실제로 부른다. 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. 선언이 없어도 사전 점검(`assertDryRunSupported`)의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보기 때문이다. 노드는 `variables.__dryRun` 을 턴 맥락에 넘기고 SOP 도구 실행기가 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 호출마다 판정한다. 읽기는 실제로 부르고 쓰기는 모의 응답으로 대신한다([SOP 에이전트 노드 — 실행과 확인 카드 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run)).
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)(미구현)도 노드 자체는 그대로 실행하고 LLM 도 실제로 부른다. 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. 선언이 없어도 사전 점검(`assertDryRunSupported`)의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보기 때문이다. 노드는 `variables.__dryRun` 을 턴 맥락에 넘기고 SOP 도구 실행기가 [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 호출마다 판정한다. 읽기는 실제로 부르고 쓰기는 모의 응답으로 대신한다([SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run)).
 
 분류 기준은 노드 메타 `category`([노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md))와 노드별 boolean 메타 `supportsDryRun` 이다. `supportsDryRun` 은 노드가 모의 출력을 낼 수 있는지를 나타내는 노드 단위 값이다(노드 스키마 필드, `nodes/core/node-component.interface.ts`). 모든 부수효과 노드는 v1 에서 `supportsDryRun: true` 를 기본으로 제공하고 각 핸들러가 모의 출력을 돌려줄 수 있어야 한다. 현재 구현에서 `supportsDryRun: true` 를 선언한 노드 스키마는 위 다섯 노드뿐이다(각 노드의 `*.schema.ts`). 위 표의 노드 목록은 이 메타에서 나온다. 부수효과 노드를 새로 더하면 이 표도 함께 고친다.
 

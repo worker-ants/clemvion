@@ -1,6 +1,6 @@
 // 웹채팅 고객 식별 시크릿 발급 · 교체 API 와 `interaction.identity` PATCH 병합을 실제 Postgres 위에서 고정한다
 // (NERV Task `CLE-T-95Q05C`).
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」 · 「시크릿 교체와 유예」 · 「API」](CLE-WEBCHAT-IDENTITY-SECRET)
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」 · 「시크릿 교체와 유예」 · 「API」](CLE-WEBCHAT-IDENTITY-SECRET)
 // 근거: [웹채팅 고객 식별 「회원 id 출처」](CLE-WEBCHAT-IDENTITY#회원-id-출처)
 // 근거: [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약)
 // 근거: [감사 로그 「감사 액션 카탈로그」](CLE-OBS-AUDIT#감사-액션-카탈로그)

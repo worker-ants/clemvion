@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "7615a3116abc6b3ba2db27feba9098700650a25d6b3d87fca15cda87b08db92a"
-read_as: "approved"
-task: null
+content_hash: "cf655e1743fe848fe5a85344bbacfe65681cf7572c88a58a5b2d7194ab2e3ce3"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "1f0799eacde75feb2434b6ae3ee7a44398b32d0ccfcce73e8cf86d735650fa3c"
-etag: "sha256-2d5b563e4c343284f714ba2de46e2916ee33de1150e348707e8f508bddda699b"
+mirror_sha256: "38c1318ccc8babd86f62abeda3ec890c713124e0a71b774faf6e8689a3539a77"
+etag: "sha256-d8a1095cb6a3891d69404de73aaa723aad4f952341d48645ec73c888d426edb9"
 ---
 ## 개요
 
@@ -29,7 +29,7 @@ etag: "sha256-2d5b563e4c343284f714ba2de46e2916ee33de1150e348707e8f508bddda699b"
 
 ## 턴 입력
 
-`turn_start.input` 은 runner 입력을 그대로 옮긴다([SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리)).
+`turn_start.input` 은 runner 입력을 그대로 옮긴다([SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리)).
 
 | `kind` | 필드 |
 | --- | --- |

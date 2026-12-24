@@ -391,7 +391,7 @@ describe('TriggersService.findOneDetail', () => {
     expect(chatChannel.hasBotToken).toBe(true);
   });
 
-  // 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)
+  // 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](CLE-WEBCHAT-IDENTITY-SECRET#고객-식별-시크릿)
   it('응답의 config.interaction.identity 에는 다섯 키만 남는다', async () => {
     const identity = {
       mode: 'required',
@@ -7838,7 +7838,7 @@ describe('TriggersService — 채팅 채널 트리거를 켜고 끌 때의 liste
  * 웹채팅 고객 식별 설정과 시크릿 발급 · 교체(NERV Task `CLE-T-95Q05C`).
  *
  * 근거: [트리거 관리 「PATCH 본문 계약」](CLE-TRIG-MANAGE#patch-본문-계약) REQ-TRIG-064,
- * [웹채팅 고객 식별 — secret 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET) REQ-WCIDENT-002 · 003,
+ * [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET) REQ-WCIDENT-002 · 003,
  * [웹채팅 고객 식별 「회원 id 출처」](CLE-WEBCHAT-IDENTITY#회원-id-출처) REQ-WCIDENT-035,
  * [감사 로그](CLE-OBS-AUDIT) REQ-AUDIT-033.
  */

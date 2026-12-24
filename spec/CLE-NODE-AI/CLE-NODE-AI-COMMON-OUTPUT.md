@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "d859ddde8d609e88deb37d5a63e2364d9e692760b51c86122899ffd5d875dd6f"
+content_hash: "02a4fa9b42c1c8c694103d758cce28d7a7ab3f61e8022277fa379c56d1c758a2"
 read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "5c1a5d2a366ce0f141a9d5f4281f5895b3f6d12d38cc17b2f6273b83e420324e"
-etag: "sha256-299f8671f753d08e5e01c0b947363a8f9c453f595ce2616a368748167f3b52ac"
+mirror_sha256: "b7b362d7de4acb76e3d308f9634dff5c4c28a52ae99d25a851d59784df9d0be3"
+etag: "sha256-4f93f687dd760a78be0b1e84e046d78f6c52f2824e1fe4805802db893d6fdd1d"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ AI 노드는 `output.result.*`·`output.error.*`·`output.interaction.*` 세 묶
 
 멀티턴이 `max_retries` 같은 사유로 끝나면 후속 노드가 부분 결과를 쓸 수 있도록 `output.error` 와 `output.result` 를 함께 남긴다. 에러인지는 `output.error` 가 있는지로 판단한다.
 
-SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `output.error` 와 함께 남기고 턴 처리가 만든 고정 안내를 `output.result.message` 와 대화의 마지막 assistant 메시지로 싣는다([실행과 확인 카드 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
+SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `output.error` 와 함께 남기고 턴 처리가 만든 고정 안내를 `output.result.message` 와 대화의 마지막 assistant 메시지로 싣는다([SOP 에이전트 노드 — 실행 「에러 코드」](CLE-NODE-SOP-EXEC.md#에러-코드)).
 
 ## 에러 계약
 
@@ -46,7 +46,7 @@ SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `ou
 | AI 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `TOOL_DEFINITION_PAYLOAD_EXCEEDED`, 예약 코드 `TOOL_EXECUTION_FAILED`·`MAX_TOOL_CALLS_EXCEEDED` |
 | 텍스트 분류기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, 예약 코드 `LLM_RESPONSE_INVALID` |
 | 정보 추출기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `MAX_COLLECTION_RETRIES_EXCEEDED` |
-| SOP 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `SOP_BOOK_NOT_FOUND`, `SOP_BOOK_NOT_APPROVED`, `SOP_CONNECTION_MISSING`, `SOP_TURN_FAILED`. 도구 실행기 코드(`SOP_TOOL_*`)는 `output.error` 로 쓰지 않는다([실행과 확인 카드 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)). 체크포인트를 읽을 수 없는 재개는 노드 에러가 아니고 엔진의 재개 정리를 따른다(실행 `cancelled`, 노드 실행 `failed`. [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md#rehydration-실패의-종결-상태를-실행-cancelled-노드-실행-failed-로-나눈다)) |
+| SOP 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `SOP_BOOK_NOT_FOUND`, `SOP_BOOK_NOT_APPROVED`, `SOP_CONNECTION_MISSING`, `SOP_TURN_FAILED`. 도구 실행기 코드(`SOP_TOOL_*`)는 `output.error` 로 쓰지 않는다([SOP 에이전트 노드 — 실행 「에러 코드」](CLE-NODE-SOP-EXEC.md#에러-코드)). 체크포인트를 읽을 수 없는 재개는 노드 에러가 아니고 엔진의 재개 정리를 따른다(실행 `cancelled`, 노드 실행 `failed`. [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md#rehydration-실패의-종결-상태를-실행-cancelled-노드-실행-failed-로-나눈다)) |
 
 ## 토큰 회계
 

@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "5e7def14548c3bff4f1067e847df54a9532e22c0c02e4edad91c6e02aa9aa00a"
-read_as: "approved"
-task: null
+content_hash: "bd1e95b57def28ce3472ecf57a1d131c6de50c41488eddc46f322e8ed580adc3"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "167f1acbba07f3c6387fe53dfe948d165dd38c2f78d70b29e7d53589ca03b95d"
-etag: "sha256-5bc2189cf18950d0d4c9a6e2e7c33354cd0822a8903e3cf715cc6aa3c6ed9273"
+mirror_sha256: "5d3feaa5a7f4ddcfde5528aca5e0790006c0b9f7fa1939062217f17c969ec35d"
+etag: "sha256-a8b66c1735105053d559e68d3c460c8624051cebcd73d2cb3a0cfa4133be26d4"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -185,7 +185,7 @@ Chat 계열(사용량 적재):
 | AI 에이전트 노드(`ai-turn-executor.ts`: 단일 턴 `executeSingleTurn`, 멀티턴 재개 `processMultiTurnMessage` 의 메인 chat 과 도구 호출 뒤 chat) | chat (도구 호출 포함) | `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 단일 턴과 첫 턴은 `context.*`, 재개 턴은 재구성 `state.*`(엔진 `buildRetryReentryState` 가 현재 턴의 노드 실행 행 PK 를 state 에 넣는다) |
 | 텍스트 분류기 노드(`text-classifier.handler.ts`) / 정보 추출기 노드(`information-extractor.handler.ts` `traceChat`) | chat | 채운다. 텍스트 분류기는 단일 턴(`context.*`), 정보 추출기는 첫 턴(`context.*`)과 재개 턴(`state.*`) |
 | AI 에이전트 롤링 요약 압축(`nodes/ai/shared/agent-memory-injection.ts`) | chat | 채운다. 단일 턴과 첫 턴은 `context.*`, 재개 턴은 `state.*`. `AiMemoryManager.injectMemoryContext` 가 `buildSummaryBufferUpdate` 로 `llmContext` 를 넘긴다 |
-| SOP 에이전트 노드의 SOP LLM 어댑터 | chat. 연산마다 한 행이다. 분류 · 값 추출 · 판정은 판단용 설정(`llmConfigId`), 응답 작성은 응답 작성용 설정(`replyLlmConfigId`, 비면 판단용)으로 부른다. `timeoutMs` 와 `disableInnerRetry` 를 쓰고 어댑터의 재시도도 한 행씩 남는다([LLM 연산 「사용량 기록」](../CLE-SOP/CLE-SOP-TURN-LLM.md#사용량-기록)) | 채운다. 첫 턴과 재개 턴 모두 매 턴 받은 턴 맥락의 `workflowId` · `executionId` · `nodeExecutionId` 를 쓴다. 크래시 재구동으로 노드 실행 행이 바뀌면 그 뒤 호출은 새 행 ID 로 남는다([실행과 확인 카드 「사용량 기록」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#사용량-기록)) |
+| SOP 에이전트 노드의 SOP LLM 어댑터 | chat. 연산마다 한 행이다. 분류 · 값 추출 · 판정은 판단용 설정(`llmConfigId`), 응답 작성은 응답 작성용 설정(`replyLlmConfigId`, 비면 판단용)으로 부른다. `timeoutMs` 와 `disableInnerRetry` 를 쓰고 어댑터의 재시도도 한 행씩 남는다([LLM 연산 「사용량 기록」](../CLE-SOP/CLE-SOP-TURN-LLM.md#사용량-기록)) | 채운다. 첫 턴과 재개 턴 모두 매 턴 받은 턴 맥락의 `workflowId` · `executionId` · `nodeExecutionId` 를 쓴다. 크래시 재구동으로 노드 실행 행이 바뀌면 그 뒤 호출은 새 행 ID 로 남는다([SOP 에이전트 노드 — 실행 「사용량 기록」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#사용량-기록)) |
 | `WorkflowAssistantStreamService`(`workflow-assistant-stream.service.ts`) | chatStream | `workflow_id` 만 채운다(`{ workflowId: session.workflowId }`). 사용량은 어시스턴트 메시지 행(`AssistantTurnPersistenceService.persistAssistantTurn` → `appendMessage.usage`)과 사용량 로그 양쪽에 쌓인다 |
 | `GraphExtractionService`(그래프 추출, `knowledge-base/graph/graph-extraction.service.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL. `timeoutMs` 와 `disableInnerRetry` 를 쓴다(바깥 `retryWithBackoff` 가 재시도를 맡는다) |
 | `RerankService` LLM 그레이딩(`cross_encoder_llm` 에스컬레이션, `knowledge-base/search/rerank.service.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL |
@@ -207,7 +207,7 @@ Chat 계열(사용량 적재):
 
 - 노드 핸들러 세 가지(AI 에이전트, 텍스트 분류기, 정보 추출기)는 `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 멀티턴 노드(AI 에이전트, 정보 추출기)는 첫 턴과 재개 턴 모두 채우고, 텍스트 분류기(단일 턴, 재개 없음)는 호출 시점에 채운다.
 - AI 에이전트 롤링 요약 압축 chat 도 노드에서 나온 호출이므로 같은 방식으로 채운다.
-- SOP 에이전트 노드도 세 ID 를 채운다. 재개 턴도 체크포인트가 아니라 매 턴 실행 맥락에서 ID 를 받는다([실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
+- SOP 에이전트 노드도 세 ID 를 채운다. 재개 턴도 체크포인트가 아니라 매 턴 실행 맥락에서 ID 를 받는다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
 - 그래서 `WHERE workflow_id = ?` 로 묶는 워크플로우별 비용 집계(통계의 `workflowId` 필터, 알림 규칙 `llm_cost` 의 워크플로우 범위)는 노드에서 나온 사용량을 반영한다.
 - 남은 NULL 은 두 종류다. (a) 워크플로우 밖 호출이라 노드 컨텍스트가 처음부터 없는 `GraphExtractionService`·에이전트 메모리 추출 processor 는 의도한 누락이다. (b) 노드 실행 중이지만 사용량 귀속을 아직 배선하지 않은 `RerankService` LLM 그레이딩은 나중에 배선할 여지가 있다.
 
@@ -283,5 +283,5 @@ Chat·Embedding·Rerank 는 모두 "프로바이더 자격 증명 + 모델" 이�
 - 연산 이름(분류 · 값 추출 · 판정 · 작성)을 담을 컬럼을 두지 않는다. 호출 출처 컬럼이 없는 기존 원칙과 같다. 연산 이름은 절차 추적의 `llm` 이벤트에 남는다([출력과 절차 추적 「LLM 호출 기록」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#llm-호출-기록)).
 - 임베딩 호출 셋도 사용량을 쌓지 않는다. 위 「임베딩 사용량을 기록하지 않는 이유」와 같은 한계이고 SOP 쪽도 같은 전제로 적었다([LLM 연산 「사용량 기록」](../CLE-SOP/CLE-SOP-TURN-LLM.md#사용량-기록)).
 - 한 대화가 여러 노드 실행 행에 걸칠 수 있다. 크래시 재구동이 새 행을 만들기 때문이다. 대화 단위 비용은 사용량 행에 대화 ID 를 더하지 않고 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)가 대화의 노드 실행 ID 를 모아 계산한다.
-- 재개 턴도 재구성 `state` 를 쓰지 않고 매 턴 받은 실행 맥락에서 세 ID 를 읽는다. SOP 노드는 턴마다 턴 맥락을 만들 때 실행 맥락의 ID 를 다시 넣고 체크포인트에서 읽지 않는다([실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)). 그래서 AI 노드 재개 턴처럼 엔진이 `state` 에 ID 를 넣어 줄 필요가 없다.
+- 재개 턴도 재구성 `state` 를 쓰지 않고 매 턴 받은 실행 맥락에서 세 ID 를 읽는다. SOP 노드는 턴마다 턴 맥락을 만들 때 실행 맥락의 ID 를 다시 넣고 체크포인트에서 읽지 않는다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)). 그래서 AI 노드 재개 턴처럼 엔진이 `state` 에 ID 를 넣어 줄 필요가 없다.
 - 사용량 행은 턴 끝 저장을 기다리지 않고 호출마다 바로 쌓인다. 그래서 크래시로 끊긴 턴과 실행이 종결돼 저장이 반영되지 않은 턴의 LLM 비용도 사용량에는 남고 절차 추적에는 없다([추적 이벤트 「저장 시점」](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)).

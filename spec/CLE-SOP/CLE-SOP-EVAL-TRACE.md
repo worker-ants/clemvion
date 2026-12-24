@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "3cc0b745362f273be47046f2b1b9582d383cde3d9970f6a7b2fe48ba105de0c8"
-read_as: "approved"
-task: null
+content_hash: "4bbbc854f1642957dd4d76e67a62a1cda21e22680940aedceb883558b0a56929"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "17bd32c3d95a37ed401bca9b501e3a14c4aa173c18352f2af33c2c5c6eaebc64"
-etag: "sha256-c85bd65d46f95d975b47156eeadf583fc937b0ffcdbc7cd333f250d459d02afa"
+mirror_sha256: "8fea20eae9dc94791dc61b7b2cf1e4c8c8bfaa90075657f5ac6558009d730e9c"
+etag: "sha256-e515167674b8a29d454338d4235f91f50923f786195448a6a87d3e189273865d"
 ---
 ## 개요
 
@@ -180,7 +180,7 @@ sequenceDiagram
   N->>WS: execution.sop_trace
 ```
 
-- 그 턴의 추적과 `turnDebug` 항목은 위 표의 저장과 함께 커밋되거나 함께 사라진다([SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리)).
+- 그 턴의 추적과 `turnDebug` 항목은 위 표의 저장과 함께 커밋되거나 함께 사라진다([SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리)).
 - 재개 턴 에러로 끝난 턴은 `error` 이벤트(LLM 실패면 `scope: llm`)와 LLM 호출 기록이 실패한 노드 실행과 함께 남는다.
 - 첫 진입 확인 실패는 대화가 시작되기 전이라 추적할 턴이 없다.
 - 「끊긴 턴」은 크래시로 끝나지 못한 턴만 가리킨다. 끊긴 턴은 탭에 보이지 않고 같은 턴의 `turnDebug` 항목도 없어 「기록 없음」으로 보인다.

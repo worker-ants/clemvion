@@ -52,7 +52,7 @@ export class TriggerIssuedSecretsDto {
   interactionToken?: string;
 }
 
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api)
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「API」](CLE-WEBCHAT-IDENTITY-SECRET#api)
 /** 웹채팅 고객 식별 시크릿 발급 · 교체 결과. */
 export class WebChatIdentityRotateSecretDto {
   /** 새 고객 식별 시크릿(`wci_*`) 평문 — 이 응답에서만 보인다. 호스트 서버에만 두고 브라우저 코드에는 넣지 않는다. */

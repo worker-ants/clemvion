@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "66d61a60994cd167f87c230135dd76c44976af970a84d3a94f03bea64a6bb86b"
-read_as: "approved"
-task: null
+content_hash: "cc2b01b2ddee4b70e3eaa3e801ad5c1461adf0aee9c17136e2e3b47dbc619f70"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "3dfdea0de75bc8234190b657795453bfe9d96ab0dccf7ac20d2035f74c0e3893"
-etag: "sha256-382e45e14bbe5e27c68af0270b3f35f510a3f453dd1274870cda21c474a9dfc1"
+mirror_sha256: "eb2310864c1fc216250c841092f23bb492b3fc9ea4f8b4b59b376b8fc30b2d6e"
+etag: "sha256-d75fd82114e8df3a6d4ab463f1327c1ae1bb6cd4feefc9a5010248b7c0b39ff4"
 ---
 ## 개요
 
@@ -107,7 +107,7 @@ SOP 노드의 턴은 모두 재개 턴이다. 엔진은 재개 턴에 취소 신
 
 ### 저장하는 것
 
-runner 상태는 노드의 재개 체크포인트(`_resumeCheckpoint`)에 들어간다. 별도 테이블을 두지 않는다. 체크포인트에는 노드가 두는 필드와 runner 가 돌려준 `state` 가 함께 있다. 노드가 두는 필드는 [실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)가 정한다.
+runner 상태는 노드의 재개 체크포인트(`_resumeCheckpoint`)에 들어간다. 별도 테이블을 두지 않는다. 체크포인트에는 노드가 두는 필드와 runner 가 돌려준 `state` 가 함께 있다. 노드가 두는 필드는 [SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)이 정한다.
 
 | 노드가 두는 필드 | 내용 |
 | --- | --- |
@@ -130,7 +130,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 
 - 실행 식별 필드. 재개할 때 실행 엔진이 다시 만든다([식별 필드 불변식](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#식별-필드-불변식)).
 - principal. 엔진이 실행 입력의 검증된 고객 식별로 만들어 노드 핸들러 맥락의 `principal` 로 넘기고 노드가 턴마다 턴 맥락에 넣는다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)).
-- identity. principal 과 같은 길로 엔진이 실행 입력의 `identity` 를 넘기고 노드가 턴마다 턴 맥락에 넣는다([실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
+- identity. principal 과 같은 길로 엔진이 실행 입력의 `identity` 를 넘기고 노드가 턴마다 턴 맥락에 넣는다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
 - 연결 맵 · 모델 설정. 노드 설정과 워크스페이스 설정에서 다시 읽는다.
 - 절차집 본문과 개념 · 진입 절차 벡터. 승인 버전 번호만 남기고 본문과 벡터는 캐시에서 읽는다.
 
@@ -223,7 +223,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | 필드 | 내용 |
 | --- | --- |
 | `handoff` | `handoff` 턴의 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과). 다른 턴이면 null. 노드가 `handoff` 포트 출력으로 바꾼다 |
-| `error` | `error` 턴의 제공자 에러 `{ kind, retryAfterMs? }`. 다른 턴이면 null. `kind` 는 [에러 분류](CLE-SOP-TURN-LLM.md#제공자-에러)다. `retryAfterMs` 는 `rate_limit` 이고 제공자가 대기 시간을 알렸을 때만 있는 밀리초 값이고 runner 는 이 값을 해석하지 않는다. 노드가 에러 코드와 `retryAfterSec` 으로 바꾼다([실행과 확인 카드 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드), [SOP 에이전트 노드 출력 「에러」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#case-에러)) |
+| `error` | `error` 턴의 제공자 에러 `{ kind, retryAfterMs? }`. 다른 턴이면 null. `kind` 는 [에러 분류](CLE-SOP-TURN-LLM.md#제공자-에러)다. `retryAfterMs` 는 `rate_limit` 이고 제공자가 대기 시간을 알렸을 때만 있는 밀리초 값이고 runner 는 이 값을 해석하지 않는다. 노드가 에러 코드와 `retryAfterSec` 으로 바꾼다([SOP 에이전트 노드 — 실행 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드), [SOP 에이전트 노드 출력 「에러」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#case-에러)) |
 | `timings` | 턴 소요 시간. 모양은 [추적 이벤트 필드 「턴 소요 시간」](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)이고 `turn_end` 이벤트에 실린 값과 같다. 노드는 `turnDebug` 항목의 턴 시간으로 쓴다 |
 
 ### 턴 맥락
@@ -235,7 +235,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | dryRun | 실행기에 그대로 넘긴다 |
 | signal | 엔진이 넘긴 노드 취소 신호. 지금은 넘기는 쪽이 없다. 있으면 시한과 묶어 모든 포트 호출에 넘기고 중단되면 새 호출을 시작하지 않는다 |
 | principal | 조회 입력의 `$principal.userId`, 공개 도구 판정, 실행기 입력 |
-| identity | [`turn_start` 추적](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다. 권한 판단에는 쓰지 않는다. 엔진이 넘긴 실행 입력의 `identity` 사본으로 검증 실패의 `reason` 까지 그대로다. 없거나 모양이 맞지 않으면 null 이다([실행과 확인 카드 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |
+| identity | [`turn_start` 추적](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다. 권한 판단에는 쓰지 않는다. 엔진이 넘긴 실행 입력의 `identity` 사본으로 검증 실패의 `reason` 까지 그대로다. 없거나 모양이 맞지 않으면 null 이다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |
 | connections | 실행기에 넘기는 연결 맵 |
 | limits | 위 한도표의 값 |
 

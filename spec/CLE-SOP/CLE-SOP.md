@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "2557123807d7017a515ac29891f7066f1e6f102eb7a3566f2c33cc25e91d31c0"
-read_as: "approved"
-task: null
+content_hash: "bf0bee5c996a6f684c795f74a8eda17d0acb5e7488bbd5eea2dc37cfa62bc954"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "e30525084ff2bddbea406f4b2838e7758dc2bd89a4041cc87f1a5feb09ea1dbf"
-etag: "sha256-997085cc8a67356cccfb07fac1c066d23a3d1ed1e313c169f44c4eabba016930"
+mirror_sha256: "2bf37db4cbee92067d093321ebe9605bf4d5ec4a24c3c1c7414e5a5040584a5c"
+etag: "sha256-ec8e9749fb8b12e8cd3249ac1bc3b70d2c6491e23da281551836ceadfd467f7d"
 ---
 ## 개요
 
@@ -193,7 +193,7 @@ agent-demo 가 이미 이커머스 CS 일곱 갈래를 데이터로 정의하고
 
 서명한 회원 ID(`userId`)가 Cafe24 `member_id` 와 같다는 것은 서드파티 앱이 지킬 약속이다. 첫 쇼핑몰을 연결하기 전에는 이 약속을 실측하지 않았다([남은 결정](#남은-결정) 첫 항목). 서드파티가 다른 체계의 값을 서명하면 본인 주문도 소유자가 맞지 않아 「찾을 수 없다」고 답한다. 그래서 실측 전에 열어도 안전하게 실패한다.
 
-서드파티 앱 서버는 고객 식별 secret 을 가진 신뢰 경계 안에 있다. 그 서버가 다른 회원의 `member_id` 를 서명하면 clemvion 은 막을 수 없다. 이것은 HMAC 고객 식별 방식의 전제다. secret 관리 규칙은 [웹채팅 고객 식별 — secret 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md)에 있다.
+서드파티 앱 서버는 고객 식별 secret 을 가진 신뢰 경계 안에 있다. 그 서버가 다른 회원의 `member_id` 를 서명하면 clemvion 은 막을 수 없다. 이것은 HMAC 고객 식별 방식의 전제다. secret 관리 규칙은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md)에 있다.
 
 - 기각: 자체 사이트 쇼핑몰을 첫 대상으로 유지하는 안. 실제로 붙일 쇼핑몰 API 가 없어서 템플릿이 전제할 API 를 clemvion 이 임의로 정해야 한다.
 - 기각: 자체 사이트용 참조 CS API 규격을 clemvion 이 정의하는 안. 사용자가 기각했다. 실제 쇼핑몰 API 만 쓴다.

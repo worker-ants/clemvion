@@ -6,7 +6,7 @@ import {
   identitySigningSecretRef,
 } from './webchat-identity-secret';
 
-// 근거: [웹채팅 고객 식별 — secret 발급과 설치 「고객 식별 시크릿」 · 「시크릿 교체와 유예」](CLE-WEBCHAT-IDENTITY-SECRET),
+// 근거: [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」 · 「시크릿 교체와 유예」](CLE-WEBCHAT-IDENTITY-SECRET),
 //       [트리거 관리 「동시 쓰기 직렬화」](CLE-TRIG-MANAGE#동시-쓰기-직렬화)
 
 const TRIGGER_ID = 't1';

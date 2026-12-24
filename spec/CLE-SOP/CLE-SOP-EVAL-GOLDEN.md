@@ -1,6 +1,6 @@
 ---
 id: "CLE-SOP-EVAL-GOLDEN"
-title: "SOP 추적과 평가 — 골든셋"
+title: "SOP 추적과 평가 — SOP 골든셋"
 type: "design"
 version: 11
 status: "approved"
@@ -11,10 +11,10 @@ ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
 content_hash: "baf32b45e842480e335aeba9a33be73372cd1551bb294226b788c667c1b2ed66"
 read_as: "approved_fallback"
-task: "CLE-T-66JD1A"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "92036046629477062d01183b620f295660b080fbfd4221dbd2a748e71089b78b"
-etag: "sha256-3ed115e8c6688a97b94d066af8a2d6726b5f21efda0c700252d805dd3620fab1"
+mirror_sha256: "1ea02a5e580f444a80bf7a5e7ab4d5854a74678f0723b52a14bec2a522c9c3a8"
+etag: "sha256-f09bd5d2c94e3a72d6bbd4c0d7e2c6fb10f9b1446865d194971eae1d8703ae36"
 ---
 ## 개요
 

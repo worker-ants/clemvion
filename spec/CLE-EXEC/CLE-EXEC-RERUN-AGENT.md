@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-AGENT"
 title: "재실행 — dry-run 의 AI 에이전트 도구"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "bf22c60f28e7fdb5f50b41d67484291f75eace9e8b73bf487a398ea9e9403e13"
+content_hash: "b48ddd540d83f0d8d3ddc5a4f98b1cd3835a3dd1372605a0e8e387ffc7438b44"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "a98270ecf6757ea66c5340de398117f7c75c00d3c75b9aab8b876076e2e9e29c"
-etag: "sha256-0a7547de54e4727ca2438f219fb93b7a53a97d151a07597c3dd1100584b82f4d"
+mirror_sha256: "b8354d6ffed6cbc5e8fe8d0bb8319dd1c52df6b352a267ec71c1ad24a72412cf"
+etag: "sha256-5cbea79a97a628d5fd25792da8120e4e11fa774fb04f0f8fd48bc9ec1ba3c027"
 ---
 ## 개요
 
@@ -22,12 +22,12 @@ etag: "sha256-0a7547de54e4727ca2438f219fb93b7a53a97d151a07597c3dd1100584b82f4d"
 
 ## LLM 호출
 
-AI 노드(AI 에이전트, 텍스트 분류기, 정보 추출기)의 LLM 호출은 외부 호출이지만 dry-run 에서도 **그대로 한다**.
+AI 노드(AI 에이전트, 텍스트 분류기, 정보 추출기, SOP 에이전트)의 LLM 호출은 외부 호출이지만 dry-run 에서도 **그대로 한다**. SOP 에이전트 노드는 아직 구현하지 않았고 기준은 [SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run) 이다.
 
 - LLM 응답이 하류 분기 결정에 바로 쓰인다(예: AI 에이전트의 도구 선택, 텍스트 분류기의 카테고리).
 - LLM 호출은 보통 부수효과가 아니다. 응답을 받을 뿐 외부 시스템 상태를 바꾸지 않는다.
 
-**도구 호출**: AI 에이전트가 부르는 도구 가운데 부수효과 도구는 dry-run 때 외부로 나가지 않고 모의 응답을 받는다. 읽기 도구는 실제로 호출된다. 판정 기준은 [부수효과 판정](CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 이다. LLM 에는 모의 결과가 전달되고 LLM 은 그것으로 다음 턴을 진행한다.
+**도구 호출**: AI 에이전트가 부르는 도구 가운데 부수효과 도구는 dry-run 때 외부로 나가지 않고 모의 응답을 받는다. 읽기 도구는 실제로 호출된다. 판정 기준은 [부수효과 판정](CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 이다. LLM 에는 모의 응답이 전달되고 LLM 은 그것으로 다음 턴을 진행한다.
 
 AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-연결-입력-경로-제거)). 그래서 HTTP Request 노드나 Send Email 노드는 AI 에이전트의 도구가 되지 않는다. AI 에이전트가 외부 시스템에 닿는 도구는 MCP 도구다. 외부 MCP 서버의 도구와 Cafe24 · MakeShop 내부 MCP 브리지의 operation 이 여기에 든다([MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)).
 

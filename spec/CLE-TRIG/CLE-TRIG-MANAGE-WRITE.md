@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE-WRITE"
 title: "트리거 관리 — 설정 쓰기와 비밀 발급"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-MANAGE"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-MANAGE"]
 area: "CLE-TRIG"
-content_hash: "7ac9f825b996c2efcbe89fe72fba19862e78e5340bacfa273cfa3a139833a2ea"
+content_hash: "7044e3245f47dd6666490976fd6f2e453f98798a6959904fda7521216bd11c1f"
 read_as: "approved_fallback"
-task: "CLE-T-FJ3TJ7"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "6992ba32b89d83bee4ea5bb3d2d4886e191cd5531fec434845cbc601e0d504e4"
-etag: "sha256-8d85b34f301a6ced305be8d8d6e17513202b68a8361f0921febb9f4eb108f2b6"
+mirror_sha256: "b4a219a5736ee31bfae9a76a0df9f5de41824f34bf0d4d9519c08e792594a940"
+etag: "sha256-5b2dc8c6f07c0bbd92ff86785542ee9616edffea72d98d8edd83c2b7e9d4a03e"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-8d85b34f301a6ced305be8d8d6e17513202b68a8361f0921febb9f4eb108f2b6"
 
 ## 동시 쓰기 직렬화
 
-트리거 `config` 는 트리거 단위 잠금 안에서 다시 읽고 쓴다. `config` JSONB 를 다시 쓰는 경로는 PATCH, 채팅 채널 setup, 봇 토큰 재발급, 알림 서명 시크릿 정규화·승격, 트리거 단위 토큰 재발급이다. 이 경로들은 Postgres advisory lock `pg_advisory_xact_lock(hashtext('trigger-config:<triggerId>'))` 을 잡은 뒤 행을 다시 읽고 그 위에 병합한다. 시크릿 교체(`rotate-secret`)는 `config` 를 쓰지 않지만 같은 잠금을 잡는다(아래). 트리거 생성도 행을 INSERT 한 트랜잭션 안에서 같은 잠금을 잡는다(아래). 요청 시작 시점의 스냅샷으로 통째로 되쓰면 그사이 커밋된 키가 되돌아간다. 되돌아가는 키가 `chatChannel.inboundSigningRef` 면 인바운드 서명 검증이 fail-open 된다.
+트리거 `config` 는 트리거 단위 잠금 안에서 다시 읽고 쓴다. `config` JSONB 를 다시 쓰는 경로는 PATCH, 채팅 채널 setup, 봇 토큰 재발급, 알림 서명 시크릿 정규화·승격, 트리거 단위 토큰 재발급, 고객 식별 시크릿 발급 · 교체(`identity/rotate-secret`)다. 이 경로들은 Postgres advisory lock `pg_advisory_xact_lock(hashtext('trigger-config:<triggerId>'))` 을 잡은 뒤 행을 다시 읽고 그 위에 병합한다. 시크릿 교체(`rotate-secret`)는 `config` 를 쓰지 않지만 같은 잠금을 잡는다(아래). 트리거 생성도 행을 INSERT 한 트랜잭션 안에서 같은 잠금을 잡는다(아래). 요청 시작 시점의 스냅샷으로 통째로 되쓰면 그사이 커밋된 키가 되돌아간다. 되돌아가는 키가 `chatChannel.inboundSigningRef` 면 인바운드 서명 검증이 fail-open 된다.
 
 ```mermaid
 flowchart TD
@@ -39,14 +39,15 @@ flowchart TD
 ```
 
 - 외부 서비스 호출은 잠금 밖에서 한다. 잠금 안에서는 다시 읽기와 쓰기만 한다. Cafe24 토큰 갱신이 같은 잠금을 기각한 이유(잠금을 쥔 채 HTTP 요청을 하면 DB 커넥션 점유가 길어진다)가 이 설계의 제약이다([OAuth 연결과 토큰 갱신 「여러 인스턴스의 갱신 경쟁은 BullMQ `jobId` 중복 제거로 푼다」](../CLE-INT/CLE-INT-OAUTH.md#여러-인스턴스의-갱신-경쟁은-bullmq-jobid-중복-제거로-푼다)).
-- 예외로 네 경로는 잠금 안에서 시크릿 저장소에 쓴다. 생성의 첫 알림 서명 시크릿 발급, PATCH 의 첫 알림 서명 시크릿 발급 · 옮기기, 시크릿 승격, 알림 설정 해제 뒤 정리다. 네 경로는 잠금을 쥔 트랜잭션의 매니저로 쓴다. 그래서 풀 연결을 하나 더 쓰지 않고 그 트랜잭션이 롤백되면 시크릿 저장소 쓰기도 함께 롤백된다. 지금 시크릿 저장소 백엔드는 같은 DB 의 `secret_store` 테이블이라 이 쓰기에 HTTP 호출이 없다. 외부 백엔드를 들이면 이 경로를 다시 설계한다([시크릿 저장소 「다른 백엔드로 바꾸기」](../CLE-INT/CLE-INT-SECRET.md#다른-백엔드로-바꾸기)).
+- 예외로 여섯 경로는 잠금 안에서 시크릿 저장소에 쓴다. 생성의 첫 알림 서명 시크릿 발급, PATCH 의 첫 알림 서명 시크릿 발급 · 옮기기, 시크릿 승격, 고객 식별 시크릿 발급 · 교체, 알림 설정 해제 뒤 정리, 인터랙션 설정 해제 뒤 정리다. 여섯 경로는 잠금을 쥔 트랜잭션의 매니저로 쓴다. 그래서 풀 연결을 하나 더 쓰지 않고 그 트랜잭션이 롤백되면 시크릿 저장소 쓰기도 함께 롤백된다. 지금 시크릿 저장소 백엔드는 같은 DB 의 `secret_store` 테이블이라 이 쓰기에 HTTP 호출이 없다. 외부 백엔드를 들이면 이 경로를 다시 설계한다([시크릿 저장소 「다른 백엔드로 바꾸기」](../CLE-INT/CLE-INT-SECRET.md#다른-백엔드로-바꾸기)).
 - 알림 설정 해제 뒤 정리(`deleteAfterUnset`)는 `notification` 을 `null` 로 보낸 PATCH 가 커밋된 뒤 새 트랜잭션에서 같은 잠금을 잡는다. 대기 상한은 두지 않는다. 잠금 안에서 행을 다시 읽어 알림 설정이 없을 때만 알림 서명 시크릿 행을 지운다. 실패하면 경고 로그만 남긴다. 규칙은 [EIA 알림 웹훅 — 시크릿 교체 「알림 설정 해제」](../CLE-IX/CLE-EIA-NOTIFY-SECRET.md#알림-설정-해제), 상태 전이는 [EIA 데이터와 흐름 — 알림 웹훅 발송과 서명 시크릿 「알림 서명 시크릿」](../CLE-IX/CLE-EIA-DATA-NOTIFY.md#알림-서명-시크릿) 이 정한다.
+- `interaction` 을 `null` 로 보낸 PATCH 뒤의 고객 식별 시크릿 정리도 같은 방식이다. 잠금 안에서 다시 읽은 행에 `config.interaction.identity.issuedAt` 이 없을 때만 두 참조(`identity-signing` · `identity-signing.v2`)의 행을 지운다. 그사이 다른 요청이 시크릿을 다시 발급했으면 지우지 않는다. 규칙은 [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치 「고객 식별 시크릿」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#고객-식별-시크릿) 이 정한다.
 - 생성은 행 INSERT · 시크릿 저장소 쓰기 · `config` 쓰기 · 첫 비밀 발급을 한 트랜잭션에서 한다. 본문에 `notification` 이나 `interaction` 이 있으면 이 트랜잭션은 INSERT 한 트리거의 설정 잠금을 잡는다. 첫 알림 서명 시크릿은 잠금을 쥔 이 트랜잭션의 매니저로 시크릿 저장소에 쓴다. 트리거 단위 토큰은 같은 트랜잭션에서 `config.interaction.triggerToken` 에 쓴다. 어느 단계든 실패하면 트랜잭션 전체가 롤백되어 행도 비밀도 남지 않는다. 그래서 호출자가 같은 요청을 다시 보내도 `endpointPath` UNIQUE 충돌이나 중복 트리거가 생기지 않는다. 감사 기록(`trigger.created`)은 이 트랜잭션에 넣지 않고 커밋 직후 트랜잭션 밖에서 남긴다. PATCH 의 `trigger.updated` 도 커밋 직후에 남긴다. 그래서 롤백된 생성은 감사에 남지 않는다([Rationale](#rationale) «생성을 한 트랜잭션으로 묶는다»). 채팅 채널 setup 은 커밋과 감사 기록 뒤에 하고 위의 다시 읽기 · 병합 규칙을 따른다.
 - 잠금 대기 상한은 삭제에만 있다(5초, [트리거 관리 — 삭제 「결과와 에러」](CLE-TRIG-MANAGE-DELETE.md#결과와-에러)).
 - `config` 를 건드리지 않는 컬럼 한정 갱신은 이 잠금을 잡지 않는다. 예: 웹훅 수신의 `lastTriggeredAt`, 스케줄 편집의 `name`·`isActive` 동기화.
 - 예외는 시크릿 교체(`rotate-secret`)다. `notification_secret_v2` · `notification_rotated_at` 컬럼만 쓰지만 같은 잠금을 잡는다. 승격이 잠금 안에서 같은 컬럼을 비우기 때문이다. 승격이 v2 를 비우는 조건과 유예 중 재교체 규칙은 [EIA 알림 웹훅 「시크릿 교체」](../CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체) 가 정한다. 상태 전이는 [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) 이 정한다.
-- 잠금으로 막을 수 없는 삭제 경로가 있다. 워크플로우·워크스페이스 삭제의 FK CASCADE 다. 그래서 잠금 안에서도 행이 있는지 판정한다. 다시 읽은 결과가 비면 쓰지 않는다. 쓰기가 0행에 매치되면 쓰지 못한 것으로 본다. `rotate-bot-token`·`interaction/revoke-token`·`notification/rotate-secret` 은 이때 404 `RESOURCE_NOT_FOUND` 로 응답하고 저장하지 못한 새 비밀을 응답에 싣지 않는다.
-- 쓰지 못했으면 만든 것을 되돌린다. 잠금 밖에서 `secret_store` 에 비밀을 쓰거나 채널 프로바이더에 등록한 뒤 위 판정으로 쓰지 못한 요청은 채널 프로바이더 등록을 해제(best-effort)한 뒤 그 트리거의 비밀(`secret://triggers/<id>/`)을 지운다. 잠금 안의 쓰기 가운데 따로 되돌리는 것은 승격뿐이다. 승격은 비밀을 쓴 뒤 `config` 쓰기가 0행에 매치돼도 트랜잭션이 오류 없이 커밋되므로 그때 쓴 비밀을 지운다. 생성과 PATCH 의 잠금 안 쓰기는 저장하지 못하면 트랜잭션과 함께 롤백되어 남지 않는다. 트리거 설정 잠금은 advisory lock 이라 워크플로우 · 워크스페이스 삭제의 FK CASCADE 를 막지 못한다. 그래서 잠금 안에서 쓴 승격도 행을 잃을 수 있다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 9). 이 되돌리기는 삭제 쪽이 행을 지운 뒤에 비밀을 지우는 것과 짝을 이룬다. 그래서 삭제와 겹친 쓰기가 비밀을 고아로 남기지 않는다.
+- 잠금으로 막을 수 없는 삭제 경로가 있다. 워크플로우·워크스페이스 삭제의 FK CASCADE 다. 그래서 잠금 안에서도 행이 있는지 판정한다. 다시 읽은 결과가 비면 쓰지 않는다. 쓰기가 0행에 매치되면 쓰지 못한 것으로 본다. `rotate-bot-token`·`interaction/revoke-token`·`notification/rotate-secret`·`identity/rotate-secret` 은 이때 404 `RESOURCE_NOT_FOUND` 로 응답하고 저장하지 못한 새 비밀을 응답에 싣지 않는다.
+- 쓰지 못했으면 만든 것을 되돌린다. 잠금 밖에서 `secret_store` 에 비밀을 쓰거나 채널 프로바이더에 등록한 뒤 위 판정으로 쓰지 못한 요청은 채널 프로바이더 등록을 해제(best-effort)한 뒤 그 트리거의 비밀(`secret://triggers/<id>/`)을 지운다. 잠금 안의 쓰기 가운데 따로 되돌리는 것은 승격뿐이다. 승격은 비밀을 쓴 뒤 `config` 쓰기가 0행에 매치돼도 트랜잭션이 오류 없이 커밋되므로 그때 쓴 비밀을 지운다. 생성과 PATCH 의 잠금 안 쓰기는 저장하지 못하면 트랜잭션과 함께 롤백되어 남지 않는다. 고객 식별 시크릿 발급 · 교체는 `config` 쓰기가 0행이면 예외를 던져 트랜잭션을 롤백하므로 비밀이 남지 않는다. 트리거 설정 잠금은 advisory lock 이라 워크플로우 · 워크스페이스 삭제의 FK CASCADE 를 막지 못한다. 그래서 잠금 안에서 쓴 승격도 행을 잃을 수 있다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 규칙 9). 이 되돌리기는 삭제 쪽이 행을 지운 뒤에 비밀을 지우는 것과 짝을 이룬다. 그래서 삭제와 겹친 쓰기가 비밀을 고아로 남기지 않는다.
 
 PATCH 는 그 요청이 바꾸는 필드만 저장한다. 엔티티를 통째로 저장하면 다시 읽은 뒤 잠금 밖에서 커밋된 컬럼(웹훅 수신의 `lastTriggeredAt`, 스케줄 편집의 `name`·`isActive` 등)이 다시 읽은 시점 값으로 되써진다. "컬럼 한정 갱신은 잠금을 잡지 않는다" 가 성립하려면 PATCH 가 그 컬럼을 싣지 않아야 한다.
 
@@ -62,6 +63,7 @@ PATCH 에서 트리거가 사라지는 경우는 두 창으로 갈린다.
 - `codebase/backend/src/modules/triggers/trigger-config-lock.ts` (동시 쓰기 직렬화의 트리거 단위 advisory lock)
 - `codebase/backend/src/modules/triggers/notification-signing-secret.service.ts` (`NotificationSigningSecretService`. 알림 서명 시크릿(`wsk_*`)의 판정 · 시크릿 저장소 쓰기 · 보상을 맡는다. 이름이 비슷한 `NotificationSecretRotatorService` 는 교체 유예가 끝난 시크릿을 승격하는 스케줄러로 따로 있다. `settle` 은 생성과 `notification` 이 실린 PATCH 가 잡은 잠금 안에서 부른다. `migrateLegacyPlaintext`(저장된 옛 평문의 정규화. PATCH 를 저장한 뒤 부른다) · `writeRotation`(`rotate-secret`) · `promoteRotated`(승격과 그 되돌리기)는 스스로 잠금을 잡는다)
 - `codebase/backend/src/modules/triggers/notification-signing-secret.ts` (첫 알림 서명 시크릿의 발급 판정 `decideNotificationSigning` 과 서명 참조 얹기. 이름이 비슷한 `notification-signing-secret-ref.ts` 는 트리거 id 로 참조를 만드는 `notificationSigningSecretRef` 하나만 둔다)
+- `codebase/backend/src/modules/triggers/webchat-identity-secret.service.ts` (`WebChatIdentitySecretService`. 고객 식별 시크릿의 발급 · 교체 `rotate` 와 인터랙션 해제 뒤 정리 `deleteAfterUnset`. 둘 다 스스로 잠금을 잡는다)
 - `codebase/backend/src/modules/external-interaction/interaction-stream-closer.ts` (트리거 단위 토큰으로 연 SSE 스트림을 닫는 포트. 트리거 쪽 재발급 · PATCH · 삭제가 이 포트로 닫기를 요청한다), `codebase/backend/src/modules/external-interaction/interaction-stream-closer.wiring.spec.ts` (포트가 실제 모듈에서 해석되는지)
 - `codebase/backend/test/trigger-update-save-window.e2e-spec.ts` (PATCH 부분 저장과 CASCADE 창 롤백의 특성 테스트)
 

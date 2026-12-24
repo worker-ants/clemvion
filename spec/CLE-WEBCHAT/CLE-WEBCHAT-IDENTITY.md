@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "8a0d9f29a041c161b333310cc7284e40f24572eb63c370ed46c23a23b05a67a2"
+content_hash: "ada26123b814a01d7e165933f60f7fcafd274cd2098e0c4da89610a99817ef2b"
 read_as: "approved_fallback"
-task: "CLE-T-D1GSRM"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "b5f8022da962a0375ac1b038cb7a3d905d4fe56175d25e08765059d079e546d9"
-etag: "sha256-820f1ed5b937516b67d8db6874953b54cbad2518353b9f4e4507f23fa1df7677"
+mirror_sha256: "429d2c551f3d36e25b87bd5334ad82681b289fcfd05ef544eaea5bf732568806"
+etag: "sha256-606eca7f03118634b5fbd870fd8cb82d87ac164d4abfa8616d182bc93872c606"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 
@@ -247,7 +247,7 @@ interface TriggerIdentity {
 
 ## 하위 문서
 
-- [웹채팅 고객 식별 — secret 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md) 고객 식별 시크릿의 형식 · 보관 · 교체와 유예, 기존 장치에서 가져온 것, 콘솔 화면(회원 ID 출처 고르기 포함), 호스트 서버 예시 코드와 설치 안내. 요구사항: REQ-WCIDENT-003 ~ REQ-WCIDENT-012.
+- [웹채팅 고객 식별 — 고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md) 고객 식별 시크릿의 형식 · 보관 · 교체와 유예, 기존 장치에서 가져온 것, 콘솔 화면(회원 ID 출처 고르기 포함), 호스트 서버 예시 코드와 설치 안내. 요구사항: REQ-WCIDENT-003 ~ REQ-WCIDENT-012.
 
 ## Rationale
 

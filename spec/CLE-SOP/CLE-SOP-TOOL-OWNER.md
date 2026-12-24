@@ -1,20 +1,20 @@
 ---
 id: "CLE-SOP-TOOL-OWNER"
-title: "SOP 도구 실행기 — 역할 · 소유권 · 오류 분류"
+title: "SOP 도구 실행기 — 역할 · 소유권 · 에러 분류"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "bddfdbaf3ba7dbe05357aa6c43ba5c58e2c0cc805e91d431c7f1d500e2340b5b"
-read_as: "approved"
-task: null
+content_hash: "c806c13065fb98a41ad88a3184aba72f62a648361d36ca206f183c46a4d85d7e"
+read_as: "approved_fallback"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "2ee0fa0b5699bbf51e1ab16a7088ce21fb45fa993d2c6108aa2d1bf05e47fdbc"
-etag: "sha256-8bac7a4babcf00e38d7a2ee73bf9ec81e63a8483a36a3eb40e88191431073fb0"
+mirror_sha256: "a936e019f97d882a77f5fa5ae1d4aed6382d50d0982701f0e53538d42ff296b8"
+etag: "sha256-c49e5be7552876ca1d4810c2c1639fccc3fb49e0306e24008d0065dab9611620"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ principal 필요 확인을 역할 확인보다 먼저 한다. principal 이 없�
 - 대상은 Cafe24 바인딩이 소유자를 확인하거나(`owner.path` · `owner.check`) 값 식 `$principal.userId` 를 쓰는 호출이다. 둘 다 없는 Cafe24 읽기 호출은 연결의 쇼핑몰 ID 를 보지 않는다.
 - 2단계에서 principal 필요 확인 바로 다음에 한다. 외부 호출보다 먼저다.
 - principal 의 `source` 는 웹채팅 고객 식별 `identity.source` 의 값 그대로다. `{ service: 'cafe24', mallId }` 이거나 null 이다. 값을 채우는 규칙은 [회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)가 정한다.
-- 연결의 쇼핑몰 ID 는 실행기 입력 `connections.cafe24.mallId` 다([입력](CLE-SOP-TOOL.md#입력)). 노드가 매 턴 연결 맵을 만들 때 연결 행의 평문 `mall_id` 열 값을 넣는다([SOP 에이전트 노드 — 실행과 확인 카드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)).
+- 연결의 쇼핑몰 ID 는 실행기 입력 `connections.cafe24.mallId` 다([입력](CLE-SOP-TOOL.md#입력)). 노드가 매 턴 연결 맵을 만들 때 연결 행의 평문 `mall_id` 열 값을 넣는다([SOP 에이전트 노드 — 실행](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md)).
 - 실행기는 이 값만 보고 `acquire` 를 부르지 않는다. 그래서 연결을 얻지 않는 dry-run 에서도 같은 확인을 한다.
 
 | 경우 | 결과 |

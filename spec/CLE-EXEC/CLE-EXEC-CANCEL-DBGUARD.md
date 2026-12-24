@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-DBGUARD"
 title: "노드 취소 — DB 관측 취소 가드"
 type: "convention"
-version: 4
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "ffc04334081c3ec610c9f00e78edb73a2e50cd3a8bc45bb8feb9704c5913ac3d"
+content_hash: "1daa64d563f0aeef03871b9a0788707ba424c850b49e7756200e4d27767fd2d1"
 read_as: "approved_fallback"
-task: "CLE-T-ST51H4"
+task: "CLE-T-NM50EW"
 source_paths: []
-mirror_sha256: "817835768c75b0135f2a3e42e2f8ca4140d10c72d6a7fc3dac386859374bd1d9"
-etag: "sha256-d9880f91cbc64f2ce3348a7b82bcd4cb9074d0d1e50b8bc973e5a773507faa1d"
+mirror_sha256: "d0dabbf792cda81c70e7a382cf656204fc2174dc6d3f336b28770ae03bf73677"
+etag: "sha256-911aeb8408aa4ec92b2434fafc4f77de7a88e4a04bc3d833599ed68bb2ea259a"
 ---
 ## 개요
 
@@ -38,8 +38,8 @@ etag: "sha256-d9880f91cbc64f2ce3348a7b82bcd4cb9074d0d1e50b8bc973e5a773507faa1d"
 
     기록되는 상태는 어느 경우든 바뀌지 않는다. 서버 쪽 중단은 `failed` 다.
 11. **컨테이너 항목 경계는 250ms 로 묶는다**: 컨테이너 안에서는 항목 경계마다 확인한다. `CONTAINER_CANCEL_CHECK_THROTTLE_MS = 250` 안에 다시 부르면 직전 결과를 쓴다. 선형 노드 경계와 Parallel 분기 노드 경계는 묶지 않고 매번 조회한다.
-12. **턴 경계 확인**(구현됨 2026-07-27): 멀티턴 AI 는 턴마다 park 로 세그먼트가 끝나 노드 경계 확인에 닿지 않는다. 그래서 `AiTurnOrchestrator` 가 **턴 경계**에서 취소 확인(`assertExecutionNotCancelled`, 행 다시 읽기만 한다)을 직접 부른다. 이 호출은 턴 실패를 `FAILED` 로 마감하는 try/catch **바깥**에 있어야 한다. 안에 두면 취소가 실패로 잘못 분류된다.
-13. **park·재개 짝 전이의 종결 가드**(구현됨 2026-07-27): 실행과 노드 실행을 한 트랜잭션으로 옮기는 경로는 같은 트랜잭션에서 대상 행을 `SELECT … FOR UPDATE` 로 잠그고 **비종결 상태를 확인한 뒤에만** 쓴다. 확인 없이 쓰면 턴 진행 중 도착한 실행 중지가 덮여 **취소가 사라진다**. 선점을 보면 짝 노드 실행을 `cancelled` 로 표시한 뒤 `ExecutionCancelledError` 를 전파한다. 이 가드를 쓰는 곳은 짝 전이, `finalizeFailedExecution`, `failFirstSegmentSetup`, `executeSync` 타임아웃이다. 마지막 턴 재시도 재진입에 한해 비종결 판정에 `failed` 가 조건부로 들어간다(`allowRetryReentry` opt-in). 자세한 내용은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 원자성 보장에 있다.
+12. **턴 경계 확인**(구현됨 2026-07-27): 멀티턴 AI 는 턴마다 park 로 세그먼트가 끝나 노드 경계 확인에 닿지 않는다. 그래서 `AiTurnOrchestrator` 가 **턴 경계**에서 취소 확인(`assertExecutionNotCancelled`, 행 다시 읽기만 한다)을 직접 부른다. 이 호출은 턴 실패를 `FAILED` 로 마감하는 try/catch **바깥**에 있어야 한다. 안에 두면 취소가 실패로 잘못 분류된다. SOP 에이전트 노드의 턴도 멀티턴 AI 와 같은 재개 경로로 돌므로 같은 턴 경계 확인을 쓴다(예정, [SOP 에이전트 노드 — 실행 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)). 이 노드의 턴은 신호를 받지 않아 진행 중에 끊기지 않는다. 턴 끝의 저장(체크포인트 · 추적 이벤트 · `turnDebug`)은 규칙 13 의 짝 전이 종결 가드를 거치므로 실행이 이미 종결됐으면 반영되지 않는다.
+13. **park·재개 짝 전이의 종결 가드**(구현됨 2026-07-27): 실행과 노드 실행을 한 트랜잭션으로 옮기는 경로는 같은 트랜잭션에서 대상 행을 `SELECT … FOR UPDATE` 로 잠그고 **비종결 상태를 확인한 뒤에만** 쓴다. 확인 없이 쓰면 턴 진행 중 도착한 실행 중지가 덮여 **취소가 사라진다**. 선점을 보면 짝 노드 실행을 `cancelled` 로 표시한 뒤 `ExecutionCancelledError` 를 전파한다. 이 가드를 쓰는 곳은 짝 전이, `finalizeFailedExecution`, `failFirstSegmentSetup`, `executeSync` 타임아웃, AI 턴 마감에서 노드 실행만 저장하는 `tryLockActiveExecutionAndSaveNodeExec` 다. 이 함수는 두 곳에서 부른다. 재개된 멀티턴 대화가 정상으로 끝나면 실행을 `running` 으로 둔 채 노드 실행을 완료로 저장한다. 재개 턴이 에러로 끝나면 노드 실행을 `failed` 로 저장한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#마감-순서)). 마지막 턴 재시도 재진입에 한해 비종결 판정에 `failed` 가 조건부로 들어간다(`allowRetryReentry` opt-in). 자세한 내용은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 원자성 보장에 있다.
 14. **마지막 턴 재시도 종결 가드**(구현됨 2026-07-28): 재진입의 종결(`completed`·`failed`·`cancelled`)은 메모리 엔티티를 믿지 않는다. 재진입 전이(`failed → running`)가 **다른 엔티티 인스턴스**에 적용돼 종결 시점의 메모리 `status` 가 낡았을 수 있다. 그래서 종결 직전에 **행을 다시 읽어 비종결을 확인**하고 그 상태에서 목표로 옮길 수 없거나 조건부 UPDATE 가 0행이면 **저장과 종결 이벤트 발행을 모두 건너뛴다**. 0행이어도 `completed`·`failed` 전이에는 규칙 16 의 `active_running_ms` 가산이 예외로 일어나고 `cancelled` 로 마감하는 갈래는 가산하지 않는다. 확인 없이 쓰면 턴 진행 중 도착한 실행 중지가 `failed`·`completed` 로 덮여 취소가 사라진다. `retry-turn.service.ts` 의 `completeRetryExecution`·`failRetryExecution` 이 공용 `finalizeGuarded` 로 처리한다.
 15. **최상위 취소 종결 가드**(`finalizeCancelledExecution`): 조건부 UPDATE(`status IN (비종결)`)가 0행이면 **행을 다시 읽어 DB 값으로 가른다**. 이미 `CANCELLED` 면 **이벤트를 낸다**. `stop()` 은 `running`·`pending` 경로에서 이벤트를 내지 않으므로 여기가 유일한 알림 지점이다. 다른 종결자가 `FAILED`·`COMPLETED` 로 먼저 마감했으면 건너뛴다. 0행이어도 규칙 16 의 `active_running_ms` 가산은 예외이고 이 가산은 `cancelled` 행에만 닿는다. 형제 `finalizeFailedExecution` 은 진입만 같고 0행 뒤의 방향이 반대다. 그쪽은 "덮어쓰지 말라" 가 목적이라 무조건 건너뛴다. 새 취소 마감 경로를 만들 때 무조건 건너뛰기를 기본으로 가정하지 않는다.
 16. 이미 `cancelled` 인 행에 종결 경로가 다시 닿아도 **먼저 커밋된 취소 시각(`finishedAt`·`durationMs`)이 기준**이다. 취소할 때 `error` 는 저장하지 않는다. 취소를 실패와 가르고 REST 로 내부 예외 메시지가 나가지 않게 하려는 것이다. 규칙 13~15 의 조건부 UPDATE 가 0행으로 끝난 뒤에도 엔진은 REST 중지로 `cancelled` 가 된 행의 `active_running_ms` 하나만 더한다. 더하는 값은 엔진이 닫은 마지막 실행 구간이고 구간 끝은 중지 시각(`finished_at`)과 지금 중 이른 쪽이라 실행 시간이 `duration_ms` 를 넘지 않는다. 예외는 이 컬럼 하나뿐이다. 상태와 `finishedAt`·`durationMs` 는 그대로다. 근거는 [REST 중지 실행의 마지막 구간은 중지 시각까지 센다](CLE-EXEC-DATA-MODEL.md#rest-중지-실행의-마지막-구간은-중지-시각까지-센다) 에 있다.
