@@ -2186,6 +2186,425 @@ describe("applyExecutionSnapshot — SOP 확인 카드 대기 hydration", () => 
   });
 });
 
+// NERV Task CLE-T-G4RZ2Y — 저장 출력은 폼 정보를 `output.interaction` 에 싣고 재대기의 저장 유형은
+// `ai_conversation` 이다. 대기 이벤트를 받지 못한 화면은 이 값으로 폼을 복원한다(CLE-EXEC-HYDRATION).
+describe("applyExecutionSnapshot — render_form 폼 대기 hydration", () => {
+  const FORM_CALL = {
+    toolCallId: "call_form_1",
+    formConfig: { title: "연락처", fields: [{ name: "contact", type: "text" }] },
+  };
+
+  beforeEach(() => {
+    useExecutionStore.getState().reset();
+  });
+
+  function formWaitingExec(
+    envelope: Record<string, unknown> = {},
+    interactionType = "ai_conversation",
+  ): ExecutionData {
+    return createExec({
+      status: "waiting_for_input",
+      nodeExecutions: [
+        {
+          id: "ne-ai-1",
+          executionId: "exec-1",
+          nodeId: "ai-node",
+          nodeType: "ai_agent",
+          status: "waiting_for_input",
+          startedAt: "2026-04-01T00:00:00Z",
+          outputData: {
+            config: { mode: "multi_turn", maxTurns: 10 },
+            output: {
+              result: {
+                messages: [
+                  { role: "user", content: "상담 신청할게요" },
+                  { role: "assistant", content: "연락처를 알려 주세요" },
+                ],
+                turnCount: 1,
+              },
+              interaction: {
+                type: "ai_form_render",
+                data: FORM_CALL,
+                receivedAt: "2026-04-01T00:00:03Z",
+              },
+            },
+            status: "waiting_for_input",
+            meta: { interactionType },
+            ...envelope,
+          },
+        },
+      ],
+    }) as unknown as ExecutionData;
+  }
+
+  it.each([["ai_conversation"], ["ai_form_render"]])(
+    "저장 유형이 %s 여도 화면을 새로 열면 폼 대기로 들어가고 폼 정보를 채운다",
+    (interactionType) => {
+      applyExecutionSnapshot(formWaitingExec({}, interactionType));
+
+      const state = useExecutionStore.getState();
+      expect(state.status).toBe("waiting_for_input");
+      expect(state.waitingNodeId).toBe("ai-node");
+      expect(state.waitingInteractionType).toBe("ai_form_render");
+      expect(state.waitingConversationConfig).toMatchObject({
+        turnCount: 1,
+        maxTurns: 10,
+        pendingFormToolCall: FORM_CALL,
+      });
+    },
+  );
+
+  it("내역 보기로 불러와도 폼 대기를 복원한다", () => {
+    loadHistoricalExecution(formWaitingExec());
+
+    const state = useExecutionStore.getState();
+    expect(state.waitingInteractionType).toBe("ai_form_render");
+    expect(state.waitingConversationConfig).toMatchObject({
+      pendingFormToolCall: FORM_CALL,
+    });
+  });
+
+  it("폼을 낸 뒤 처리 중인 턴(재개 스냅샷)에는 폼을 띄우지 않는다", () => {
+    applyExecutionSnapshot(
+      formWaitingExec({
+        output: {
+          result: { messages: [], turnCount: 1 },
+          interaction: {
+            type: "form_submitted",
+            data: { contact: "010" },
+            receivedAt: "2026-04-01T00:00:09Z",
+          },
+        },
+        status: "resumed",
+      }),
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.waitingInteractionType).toBe("ai_conversation");
+    expect(state.waitingConversationConfig).not.toHaveProperty(
+      "pendingFormToolCall",
+    );
+  });
+
+  it.each([
+    ["data 없음", undefined],
+    ["toolCallId 없음", { formConfig: {} }],
+    ["formConfig 없음", { toolCallId: "call_form_1" }],
+  ])("폼 정보가 모자라면(%s) 대화 입력으로 둔다", (_label, data) => {
+    applyExecutionSnapshot(
+      formWaitingExec({
+        output: {
+          result: { messages: [], turnCount: 1 },
+          interaction: { type: "ai_form_render", data },
+        },
+      }),
+    );
+
+    const state = useExecutionStore.getState();
+    expect(state.waitingInteractionType).toBe("ai_conversation");
+    expect(state.waitingConversationConfig).not.toHaveProperty(
+      "pendingFormToolCall",
+    );
+  });
+});
+
+// NERV Task CLE-T-G4RZ2Y — 입력에 답한 뒤 같은 노드가 다음 입력을 기다리면 실행 · 노드 상태는 그대로
+// `waiting_for_input` 이다. 스냅샷만 받는 화면은 저장된 대기가 화면의 대기보다 새것인지로 가른다
+// (CLE-EXEC-RUN-SYNC 「입력 대기」).
+describe("applyExecutionSnapshot — 같은 노드의 다음 입력 대기", () => {
+  const NODE_ID = "ai-node";
+  const card = (actionId: string) => ({
+    caseId: "case-1",
+    actionId,
+    version: 1,
+    values: [],
+  });
+  const CHOICE = {
+    caseId: "case-2",
+    options: [{ procedureId: "p-refund", label: "환불" }],
+  };
+  const FORM_CALL = { toolCallId: "call_form_2", formConfig: { fields: [] } };
+
+  interface Wait {
+    turnCount?: number;
+    cards?: unknown[];
+    choices?: unknown[];
+    form?: typeof FORM_CALL;
+    rowId?: string;
+    startedAt?: string;
+    phase?: "parked" | "resumed";
+  }
+
+  function row({
+    turnCount,
+    cards,
+    choices,
+    form,
+    rowId = "ne-1",
+    startedAt = "2026-04-01T00:00:00Z",
+    phase = "parked",
+  }: Wait): Record<string, unknown> {
+    const turns = turnCount ?? 1;
+    return {
+      id: rowId,
+      executionId: "exec-1",
+      nodeId: NODE_ID,
+      nodeType: "sop_agent",
+      status: "waiting_for_input",
+      startedAt,
+      outputData: {
+        config: { maxTurns: 20 },
+        output: {
+          result: {
+            messages: Array.from({ length: turns }, (_, i) => [
+              { role: "user", content: `질문 ${i + 1}` },
+              { role: "assistant", content: `답 ${i + 1}` },
+            ]).flat(),
+            ...(turnCount !== undefined ? { turnCount } : {}),
+          },
+          ...(form
+            ? { interaction: { type: "ai_form_render", data: form } }
+            : {}),
+        },
+        status: phase === "parked" ? "waiting_for_input" : "resumed",
+        meta: {
+          interactionType:
+            cards && phase === "parked" ? "sop_confirmation" : "ai_conversation",
+        },
+        ...(cards || choices
+          ? {
+              conversationConfig: {
+                ...(cards ? { pendingConfirmations: cards } : {}),
+                ...(choices ? { pendingChoices: choices } : {}),
+              },
+            }
+          : {}),
+      },
+    };
+  }
+
+  function snapshot(
+    wait: Wait,
+    status: "waiting_for_input" | "running" = "waiting_for_input",
+  ): ExecutionData {
+    return createExec({
+      status,
+      nodeExecutions: [row(wait)],
+    }) as unknown as ExecutionData;
+  }
+
+  const state = () => useExecutionStore.getState();
+  const config = () =>
+    state().waitingConversationConfig as Record<string, unknown>;
+
+  beforeEach(() => {
+    state().reset();
+    applyExecutionSnapshot(snapshot({ turnCount: 1, cards: [card("act-1")] }));
+    expect(config().pendingConfirmations).toEqual([card("act-1")]);
+  });
+
+  /** 카드에 답한 직후의 store. 화면이 카드를 내리고 AI 응답을 기다린다. */
+  function replyToCard(): void {
+    state().setWaitingAiResponse(true);
+    state().resumeFromSopConfirmation();
+    expect(config().pendingConfirmations).toBeNull();
+  }
+
+  // 에디터 폴링 대체 경로와 실행 상세 · 재연결 스냅샷이 같은 규칙을 쓴다.
+  describe.each([
+    ["에디터 폴링", { refreshConversation: true }],
+    ["실행 상세 · 재연결 스냅샷", undefined],
+  ])("%s", (_label, options) => {
+    it("다음 턴의 확인 카드를 처음 모습으로 띄우고 응답 대기 표시를 끈다", () => {
+      replyToCard();
+      const { epoch } = state().promptRender;
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 2, cards: [card("act-2")] }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-2")]);
+      expect(config().turnCount).toBe(2);
+      expect(state().waitingInteractionType).toBe("sop_confirmation");
+      expect(state().isWaitingAiResponse).toBe(false);
+      expect(state().promptRender.epoch).toBeGreaterThan(epoch);
+      expect(state().promptRender.restoredInputs).toBeNull();
+    });
+
+    it("다음 턴이 선택지만 남기면 선택지를 띄우고 옛 카드는 없앤다", () => {
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 2, choices: [CHOICE] }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingChoices).toEqual([CHOICE]);
+      expect(config().pendingConfirmations).toBeUndefined();
+      expect(state().waitingInteractionType).toBe("ai_conversation");
+    });
+
+    it("다음 턴이 render_form 폼을 띄우면 폼 대기로 바꾼다", () => {
+      replyToCard();
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 2, form: FORM_CALL }),
+        undefined,
+        options,
+      );
+
+      expect(state().waitingInteractionType).toBe("ai_form_render");
+      expect(config().pendingFormToolCall).toEqual(FORM_CALL);
+    });
+
+    it("반복 안에서 같은 노드가 새 노드 실행으로 다시 기다리면 턴 수가 같아도 새 대기다", () => {
+      replyToCard();
+
+      applyExecutionSnapshot(
+        snapshot({
+          turnCount: 1,
+          cards: [card("act-9")],
+          rowId: "ne-2",
+          startedAt: "2026-04-01T00:01:00Z",
+        }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-9")]);
+    });
+
+    it("같은 대기를 다시 받으면 고치던 카드와 그릴 때의 값을 건드리지 않는다", () => {
+      const before = state().promptRender;
+      const configBefore = config();
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 1, cards: [card("act-1")] }),
+        undefined,
+        options,
+      );
+
+      expect(state().promptRender).toBe(before);
+      expect(config()).toBe(configBefore);
+    });
+
+    it("보낸 응답을 서버가 이어 받기 전의 같은 대기로는 내린 카드를 되살리지 않는다", () => {
+      replyToCard();
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 1, cards: [card("act-1")] }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toBeNull();
+      expect(state().isWaitingAiResponse).toBe(true);
+    });
+
+    it("다음 턴을 처리하는 중인 응답(재개 스냅샷)으로는 카드를 띄우지 않는다", () => {
+      replyToCard();
+
+      for (const status of ["running", "waiting_for_input"] as const) {
+        applyExecutionSnapshot(
+          snapshot(
+            { turnCount: 1, cards: [card("act-1")], phase: "resumed" },
+            status,
+          ),
+          undefined,
+          options,
+        );
+        expect(config().pendingConfirmations).toBeNull();
+        expect(state().isWaitingAiResponse).toBe(true);
+      }
+    });
+
+    it("이미 받은 대기보다 앞선 턴의 늦은 응답은 무시한다", () => {
+      state().pauseForConversation(NODE_ID, {
+        turnCount: 3,
+        pendingConfirmations: [card("act-3")],
+      });
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 2, cards: [card("act-2")] }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-3")]);
+    });
+
+    it("이미 받은 대기보다 먼저 시작한 노드 실행의 늦은 응답은 무시한다", () => {
+      applyExecutionSnapshot(
+        snapshot({
+          turnCount: 5,
+          cards: [card("act-0")],
+          rowId: "ne-0",
+          startedAt: "2026-03-31T23:59:00Z",
+        }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-1")]);
+    });
+
+    it("ai_message 는 받았지만 대기 이벤트를 놓쳤으면 다음 턴의 카드를 띄운다", () => {
+      replyToCard();
+      // `handleAiMessage` 가 이 액션으로 새 턴 수를 설정에 합친다.
+      state().updateConversationConfig({ turnCount: 2, message: "답 2" });
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 2, cards: [card("act-2")] }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-2")]);
+    });
+
+    it("턴 수를 알 수 없는 응답이면 화면의 대기를 그대로 둔다", () => {
+      applyExecutionSnapshot(
+        snapshot({ cards: [card("act-2")] }),
+        undefined,
+        options,
+      );
+
+      expect(config().pendingConfirmations).toEqual([card("act-1")]);
+    });
+  });
+
+  it("턴을 처리하는 중에 화면을 열었으면 그 턴이 끝난 뒤의 카드를 띄운다", () => {
+    state().reset();
+    applyExecutionSnapshot(
+      snapshot({ turnCount: 1, phase: "resumed" }, "running"),
+    );
+    expect(state().waitingNodeId).toBe(NODE_ID);
+
+    applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-2")] }));
+
+    expect(config().pendingConfirmations).toEqual([card("act-2")]);
+    expect(state().waitingInteractionType).toBe("sop_confirmation");
+  });
+
+  it("에디터 폴링은 새 대기의 저장된 대화로 타임라인도 맞춘다", () => {
+    replyToCard();
+
+    applyExecutionSnapshot(
+      snapshot({ turnCount: 2, cards: [card("act-2")] }),
+      undefined,
+      { refreshConversation: true },
+    );
+
+    expect(state().conversationMessages.map((m) => m.content)).toEqual([
+      "질문 1",
+      "답 1",
+      "질문 2",
+      "답 2",
+    ]);
+  });
+});
+
 describe("buildConvConfigFromStructured — SOP 확인 카드 · 선택지 병합", () => {
   const CARDS = [{ caseId: "c1", actionId: "a1", version: 1 }];
   const CHOICES = [{ caseId: "c2", options: [] }];

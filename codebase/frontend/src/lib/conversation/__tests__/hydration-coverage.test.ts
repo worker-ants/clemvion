@@ -18,7 +18,7 @@ const REPO_ROOT = resolve(__dirname, "../../../../../../");
 const F = (rel: string) => readFileSync(resolve(REPO_ROOT, rel), "utf-8");
 
 interface CoverageRow {
-  /** Field name as it appears in `output.result.*` */
+  /** Field name as it appears in the persisted node output (`output.result.*` unless noted) */
   field: string;
   /** Frontend hydration source files that must reference the field literal. */
   sites: string[];
@@ -73,6 +73,21 @@ const COVERAGE_MATRIX: CoverageRow[] = [
     sites: [
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
     ],
+  },
+  // 아래 셋은 `output.result.*` 밖의 대기 출력 필드다(CLE-EXEC-HYDRATION 「출력 필드별 복원 매트릭스」).
+  {
+    // `render_form` 대기의 `output.interaction`(`ai_form_render`).
+    field: "interaction",
+    sites: ["codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts"],
+  },
+  {
+    // SOP 에이전트 노드 대기의 최상위 `conversationConfig`.
+    field: "pendingConfirmations",
+    sites: ["codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts"],
+  },
+  {
+    field: "pendingChoices",
+    sites: ["codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts"],
   },
 ];
 

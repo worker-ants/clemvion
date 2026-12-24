@@ -412,6 +412,77 @@ describe("ExecutionDetailPage - waiting interaction", () => {
   });
 });
 
+// NERV Task CLE-T-G4RZ2Y — 입력을 기다리는 실행을 새로 열면 대기 이벤트가 오지 않는다. 저장 출력만으로 폼을 그린다.
+describe("ExecutionDetailPage - 저장 출력에서 render_form 폼 복원", () => {
+  const FORM_CONFIG = {
+    title: "연락처",
+    submitLabel: "보내기",
+    fields: [{ name: "contact", type: "text", label: "연락처 입력" }],
+  };
+
+  function makeFormWaitingExecution() {
+    const execution = makeWaitingExecution("ai_conversation");
+    return {
+      ...execution,
+      nodeExecutions: [
+        {
+          ...execution.nodeExecutions[0],
+          outputData: {
+            config: { mode: "multi_turn", maxTurns: 5 },
+            output: {
+              result: {
+                message: "",
+                messages: [
+                  { role: "user", content: "상담 신청할게요" },
+                  { role: "assistant", content: "" },
+                ],
+                turnCount: 1,
+                presentations: [
+                  { type: "form", toolCallId: "call_form_1", payload: FORM_CONFIG },
+                ],
+              },
+              interaction: {
+                type: "ai_form_render",
+                data: { toolCallId: "call_form_1", formConfig: FORM_CONFIG },
+                receivedAt: "2024-01-15T14:02:35Z",
+              },
+            },
+            meta: { interactionType: "ai_conversation" },
+            status: "waiting_for_input",
+          },
+        },
+      ],
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    emitMock.mockReset();
+    isConnectedMock.mockReturnValue(true);
+    useExecutionStore.getState().reset();
+    mockGetByWorkflow.mockResolvedValue({
+      data: [],
+      pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 },
+    });
+  });
+
+  it("폼을 그리고 제출한 값을 보낸다", async () => {
+    mockGetById.mockResolvedValue(makeFormWaitingExecution());
+    await renderPage();
+
+    fireEvent.change(await screen.findByLabelText(/연락처 입력/), {
+      target: { value: "010-1234-5678" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+
+    expect(emitMock).toHaveBeenCalledWith("execution.submit_form", {
+      executionId: "exec-w",
+      formData: { contact: "010-1234-5678" },
+    });
+    expect(screen.queryByLabelText(/연락처 입력/)).not.toBeInTheDocument();
+  });
+});
+
 // CLE-T-5P1ADY — 소켓이 끊겨 있으면 폼은 REST 로 보내고, 버튼 · 대화 명령은 보내지 않는다.
 // 보내지 못한 명령은 입력 대기 표시를 풀지 않고, 대화 입력창은 쓴 글을 지우지 않는다.
 describe("ExecutionDetailPage - 소켓이 끊겼을 때 입력 대기", () => {
