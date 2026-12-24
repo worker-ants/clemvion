@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-ACK"
 title: "큐 워커 — 재개 ack 에러 표면"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "1305d4451c72a429b26a0a7fe0d48b4cc48c07bde0e6deadb9bc96649c22c080"
+content_hash: "eec3dbf28e7e9c2805de7368c75d814e5c969a5b84b9d554dbefce41d0ae62ec"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "acb6209a5fbb7f1faaa8cf6fa0883bada286cc67e65dd28c4099fd5e9852784d"
-etag: "sha256-ea679917336a28d0584a4739baf6c63bd565c1ad6c80a05e907eca3e600d7da9"
+mirror_sha256: "38a3c3415ce023833ed98bac3f7807d4d000ba612fe8dd78848128dcee1827d0"
+etag: "sha256-741ab3cd454e69b55410fcd05178b777ae64ac32d8ee38b3dc13a895fd9f1efc"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ etag: "sha256-ea679917336a28d0584a4739baf6c63bd565c1ad6c80a05e907eca3e600d7da9"
 재개 메시지를 큐에 넣지 못하면(`queued:false`) 진입점마다 다른 응답이 나간다. 목록은 「발행 결과와 ack 에러 표면」 의 표에 있다.
 
 - **WebSocket**: 성공 ack 에 `queued:false` 를 싣지 않고 `errorCode` 없는 실패 ack 를 보내는 코드 동작에 문서를 맞췄다. ack 는 서버에 저장되지 않으므로 클라이언트는 실패를 보고 같은 명령을 다시 보내면 된다.
-- **REST `/continue`**: 503 `EXECUTION_ENQUEUE_FAILED` 를 쓴다(2026-12-24, NERV Task `CLE-T-D03HBD`). 그전에는 발행 결과를 보지 않고 늘 200 `{ success: true }` 로 답했다. 그래서 큐에 넣지 못한 제출이 성공으로 보이고 실행은 입력 대기에 남았다. REST 중지와 조건과 할 일이 같아 같은 코드를 쓴다. 200 에 `queued:false` 를 싣는 안은 기각했다. 상태 코드만 보는 클라이언트는 실패를 알 수 없다.
+- **REST `/continue`**: 503 `EXECUTION_ENQUEUE_FAILED` 를 쓴다(2026-12-24, NERV Task `CLE-T-D03HBD`). 그전에는 발행 결과를 보지 않고 늘 200 `{ success: true }` 로 답했다. 그래서 큐에 넣지 못한 제출이 성공으로 보이고 실행은 입력 대기에 남았다. REST 중지와 조건과 할 일이 같아 같은 코드를 쓴다. 200 에 `queued:false` 를 싣는 안은 기각했다. 상태 코드만 보는 클라이언트는 실패를 알 수 없다. 성공은 전처럼 200 이다. 큐에 넣고 바로 돌아오는 요청은 202 로 답한다는 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 규칙 9 의 예외로 둔다. 202 로 바꾸면 이미 나간 응답 계약이 바뀐다.
 - **EIA `/interact`**: 503 `EXECUTION_ENQUEUE_FAILED` 를 쓴다(2026-10-09). EIA 는 `202` 응답을 멱등 캐시에 넣는다. 실패를 `202` 로 알리면 같은 키로 다시 보낸 요청도 그 실패를 돌려받는다. 근거는 [EIA 데이터와 흐름 「재검토에서 갈린 EIA 동작을 정한다」](../CLE-IX/CLE-EIA-DATA.md#재검토에서-갈린-eia-동작을-정한다) 에 있다.
 - **채팅 채널**: 인바운드는 `202` 고정 정책을 따른다(사람 결정). 그전에는 `/cancel` 이 `stop` 의 503 을 프로바이더에 그대로 돌려줬다. 이제 `/cancel` 과 진행 중인 대화의 입력은 `202` 로 답하고 채널 건강도를 `degraded` 로 둔다. `/start` 의 기존 실행 취소 실패만 503 이다. 근거는 [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 에 있다.
 
