@@ -20,12 +20,12 @@ import {
 import {
   messagesToConversationItems,
   mergeOrphanToolItems,
-  timelineMessages,
   toolStatusMapFromItems,
   threadTurnsToConversationItems,
   type RawMessage,
   type ConversationTurn,
 } from "@/lib/conversation/conversation-utils";
+import { timelineMessages } from "@/lib/conversation/append-stored-messages";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   REALTIME_TIMEOUT_MS,

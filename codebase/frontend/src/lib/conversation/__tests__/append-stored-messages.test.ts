@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  appendStoredMessages,
-  type PresentationPayload,
-  type RawMessage,
-} from "../conversation-utils";
+import { appendStoredMessages } from "../append-stored-messages";
+import type { PresentationPayload, RawMessage } from "../conversation-utils";
 import type { ConversationItem } from "@/lib/stores/execution-store";
 
 /**

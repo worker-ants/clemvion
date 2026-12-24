@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { ConversationCoverage } from "../conversation/conversation-utils";
+import type { ConversationCoverage } from "../conversation/append-stored-messages";
 import type { SopCardDrafts } from "../conversation/sop-prompts";
 
 export type ExecutionStatus =

@@ -12,7 +12,7 @@ import { isConversationNodeType } from "../node-definitions/node-types";
 import {
   appendStoredMessages,
   type ConversationCoverage,
-} from "../conversation/conversation-utils";
+} from "../conversation/append-stored-messages";
 import { extractNodeErrorCode } from "./execution-event-payload";
 
 /**
