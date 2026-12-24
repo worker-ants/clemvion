@@ -126,7 +126,8 @@ describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
     });
   }
 
-  it.each(["", "page=2"])(
+  // 전체 3페이지. 마지막 페이지(page=3)도 범위 안이다.
+  it.each(["", "page=2", "page=3"])(
     "입력이 없으면 목록을 열어 두어도 주소를 바꾸지 않는다 (쿼리: '%s')",
     async (query) => {
       currentSearchParams = new URLSearchParams(query);
@@ -180,12 +181,13 @@ describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
   }
 
   it.each([
-    [25, "/workflows?page=3"],
-    [4, "/workflows"],
+    [99, 25, "/workflows?page=3"],
+    [4, 25, "/workflows?page=3"],
+    [99, 4, "/workflows"],
   ])(
-    "범위를 벗어난 ?page= 는 마지막 페이지로 옮긴다 (전체 %i건)",
-    async (totalItems, href) => {
-      currentSearchParams = new URLSearchParams("page=99");
+    "범위를 벗어난 ?page=%i 는 마지막 페이지로 옮긴다 (전체 %i건)",
+    async (page, totalItems, href) => {
+      currentSearchParams = new URLSearchParams(`page=${page}`);
       setListResponse(emptyPage(totalItems));
       await renderPage();
 
@@ -226,6 +228,10 @@ describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
 
     await advance(1000);
 
+    // 항목이 하나여야 화면이 심어 둔 캐시를 쓴 것이다. queryKey 가 바뀌면 여기서 실패한다.
+    expect(
+      lastQueryClient!.getQueryCache().findAll({ queryKey: ["workflows"] }),
+    ).toHaveLength(1);
     expect(workflowsApi.list).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
   });
