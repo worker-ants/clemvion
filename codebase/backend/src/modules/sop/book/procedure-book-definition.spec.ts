@@ -1,4 +1,5 @@
 import { normalizeProcedureBookDefinition } from './procedure-book-definition';
+import { definitionErrorText } from './procedure-book-definition-messages';
 import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
 
 /**
@@ -230,16 +231,25 @@ describe('normalizeProcedureBookDefinition — 정규형', () => {
 describe('normalizeProcedureBookDefinition — 구조 에러', () => {
   it('formatVersion 이 없거나 1 이 아니면 에러다', () => {
     expect(errorsOf({})).toEqual([
-      { path: 'formatVersion', message: '필수 항목이 없습니다' },
+      { path: 'formatVersion', ...definitionErrorText('missing-required') },
     ]);
     expect(errorsOf({ formatVersion: 2 })).toEqual([
-      { path: 'formatVersion', message: '1 만 쓸 수 있습니다' },
+      {
+        path: 'formatVersion',
+        ...definitionErrorText('fixed-value', { value: '1' }),
+      },
     ]);
   });
 
   it('최상위가 객체가 아니면 에러다', () => {
     expect(errorsOf([])).toEqual([
-      { path: '', message: '객체여야 합니다 (받은 값: 배열)' },
+      {
+        path: '',
+        ...definitionErrorText('wrong-type', {
+          expected: 'object',
+          received: 'array',
+        }),
+      },
     ]);
   });
 
@@ -251,8 +261,8 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
         procedures: [{ id: 'p', label: 'P', version: 1 }],
       }),
     ).toEqual([
-      { path: 'procedures[0].version', message: '정의 형식에 없는 키입니다' },
-      { path: 'models', message: '정의 형식에 없는 키입니다' },
+      { path: 'procedures[0].version', ...definitionErrorText('unknown-key') },
+      { path: 'models', ...definitionErrorText('unknown-key') },
     ]);
   });
 
@@ -271,16 +281,24 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     ).toEqual([
       {
         path: 'procedures[0].entry',
-        message: '불리언이어야 합니다 (받은 값: 문자열)',
+        ...definitionErrorText('wrong-type', {
+          expected: 'boolean',
+          received: 'string',
+        }),
       },
       {
         path: 'procedures[0].automation',
-        message: '"auto" · "confirm" · "approve" 가운데 하나여야 합니다',
+        ...definitionErrorText('unlisted-value', {
+          allowed: '"auto", "confirm", "approve"',
+        }),
       },
-      { path: 'procedures[0].failure.retries', message: '0 이상이어야 합니다' },
+      {
+        path: 'procedures[0].failure.retries',
+        ...definitionErrorText('below-minimum', { min: 0 }),
+      },
       {
         path: 'procedures[0].guides.search.topK',
-        message: '10 이하여야 합니다',
+        ...definitionErrorText('above-maximum', { max: 10 }),
       },
     ]);
   });
@@ -293,7 +311,10 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     ).toEqual([
       {
         path: 'procedures[0].failure.retries',
-        message: '정수여야 합니다 (받은 값: 숫자)',
+        ...definitionErrorText('wrong-type', {
+          expected: 'integer',
+          received: 'number',
+        }),
       },
     ]);
   });
@@ -308,7 +329,7 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       expect(errorsOf(withProcedure({ id, label: 'P' }))).toEqual([
         {
           path: 'procedures[0].id',
-          message: '앞뒤 공백이 없는 1~100자 문자열이어야 합니다',
+          ...definitionErrorText('bad-name', { max: 100 }),
         },
       ]);
     });
@@ -333,11 +354,11 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       ).toEqual([
         {
           path: 'procedures[0].needs. 주문번호',
-          message: '앞뒤 공백이 없는 1~100자 문자열이어야 합니다',
+          ...definitionErrorText('bad-name', { max: 100 }),
         },
         {
           path: 'procedures[0].next[1]',
-          message: '앞뒤 공백이 없는 1~100자 문자열이어야 합니다',
+          ...definitionErrorText('bad-name', { max: 100 }),
         },
       ]);
     });
@@ -387,8 +408,10 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       ).toEqual([
         {
           path: 'procedures[0].needs.n.acquire[0]',
-          message:
-            '"previous-output" · "extract" · "classify" · "compose" · "default" · "ask" 가운데 하나여야 합니다',
+          ...definitionErrorText('unlisted-value', {
+            allowed:
+              '"previous-output", "extract", "classify", "compose", "default", "ask"',
+          }),
         },
       ]);
     });
@@ -410,11 +433,14 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       ).toEqual([
         {
           path: 'procedures[0].needs.n.acquire[0].select',
-          message: '불리언이어야 합니다 (받은 값: 문자열)',
+          ...definitionErrorText('wrong-type', {
+            expected: 'boolean',
+            received: 'string',
+          }),
         },
         {
           path: 'procedures[0].needs.n.acquire[0].extra',
-          message: '정의 형식에 없는 키입니다',
+          ...definitionErrorText('unknown-key'),
         },
       ]);
     });
@@ -431,7 +457,10 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       ).toEqual([
         {
           path: 'procedures[0].needs.n.acquire[0]',
-          message: '문자열 · 객체 가운데 하나여야 합니다 (받은 값: 숫자)',
+          ...definitionErrorText('unlisted-type', {
+            expected: 'string, object',
+            received: 'number',
+          }),
         },
       ]);
     });
@@ -472,7 +501,7 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       ).toEqual([
         {
           path: 'tools[0].output.s.labels.A',
-          message: '1자 이상이어야 합니다',
+          ...definitionErrorText('too-short', { min: 1 }),
         },
       ]);
     });
@@ -485,7 +514,7 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       ).toEqual([
         {
           path: 'tools[0].input.s.labels',
-          message: '정의 형식에 없는 키입니다',
+          ...definitionErrorText('unknown-key'),
         },
       ]);
     });
@@ -495,7 +524,10 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     expect(
       errorsOf(withProcedure({ id: 'p', label: 'P', needs: { n: {} } })),
     ).toEqual([
-      { path: 'procedures[0].needs.n.type', message: '필수 항목이 없습니다' },
+      {
+        path: 'procedures[0].needs.n.type',
+        ...definitionErrorText('missing-required'),
+      },
     ]);
   });
 
@@ -506,7 +538,7 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     expect(errorsOf(input)).toEqual([
       {
         path: 'procedures[0].needs.__proto__',
-        message: "'__proto__' 는 키로 쓸 수 없습니다",
+        ...definitionErrorText('forbidden-key', { key: '__proto__' }),
       },
     ]);
   });
@@ -532,7 +564,7 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       [
         {
           path: 'procedures[0].condition.and[0]',
-          message: '자기 자신을 가리키는 값은 쓸 수 없습니다',
+          ...definitionErrorText('self-reference'),
         },
       ],
     );
@@ -543,9 +575,11 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
     for (let depth = 0; depth < 120; depth += 1) condition = [condition];
     const errors = errorsOf(withProcedure({ id: 'p', label: 'P', condition }));
     expect(errors).toHaveLength(1);
-    expect(errors[0].message).toBe('100단계보다 깊게 중첩할 수 없습니다');
     // 최상위가 0단계, procedures · [0] · condition 이 1~3단계라 condition 아래 98번째 배열이 101단계다.
-    expect(errors[0].path).toBe(`procedures[0].condition${'[0]'.repeat(98)}`);
+    expect(errors[0]).toEqual({
+      path: `procedures[0].condition${'[0]'.repeat(98)}`,
+      ...definitionErrorText('too-deep', { max: 100 }),
+    });
   });
 
   describe('값 개수 한도(1,000,000)', () => {
@@ -569,7 +603,7 @@ describe('normalizeProcedureBookDefinition — 구조 에러', () => {
       expect(errorsOf(withConditionOf(1_000_000 - OVERHEAD + 1))).toEqual([
         {
           path: `procedures[0].condition[${1_000_000 - OVERHEAD}]`,
-          message: '정의의 값이 1,000,000개를 넘습니다',
+          ...definitionErrorText('too-many-values', { max: '1,000,000' }),
         },
       ]);
     });
@@ -636,8 +670,10 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ).toEqual([
       {
         path: 'tools[0].binding.params.items[0].code',
-        message:
-          '문자열 · 숫자 · 불리언 · 배열 · 객체 가운데 하나여야 합니다 (받은 값: null)',
+        ...definitionErrorText('unlisted-type', {
+          expected: 'string, number, boolean, array, object',
+          received: 'null',
+        }),
       },
     ]);
   });
@@ -695,8 +731,10 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ).toEqual([
       {
         path: 'tools[0].binding.params.query.ids',
-        message:
-          '문자열 · 숫자 · 불리언 가운데 하나여야 합니다 (받은 값: 배열)',
+        ...definitionErrorText('unlisted-type', {
+          expected: 'string, number, boolean',
+          received: 'array',
+        }),
       },
     ]);
   });
@@ -709,7 +747,9 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ).toEqual([
       {
         path: 'tools[0].binding.service',
-        message: '"cafe24" · "makeshop" · "http" 가운데 하나여야 합니다',
+        ...definitionErrorText('unlisted-value', {
+          allowed: '"cafe24", "makeshop", "http"',
+        }),
       },
     ]);
   });
@@ -739,9 +779,12 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ).toEqual([
       {
         path: 'tools[0].binding.operation',
-        message: '정의 형식에 없는 키입니다',
+        ...definitionErrorText('unknown-key'),
       },
-      { path: 'tools[1].binding.method', message: '정의 형식에 없는 키입니다' },
+      {
+        path: 'tools[1].binding.method',
+        ...definitionErrorText('unknown-key'),
+      },
     ]);
   });
 
@@ -770,15 +813,15 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ).toEqual([
       {
         path: 'tools[0].binding.owner',
-        message: '소유자 확인은 path 와 check 가운데 하나만 적어야 합니다',
+        ...definitionErrorText('owner-path-or-check'),
       },
       {
         path: 'tools[1].binding.owner',
-        message: '소유자 확인은 path 와 check 가운데 하나만 적어야 합니다',
+        ...definitionErrorText('owner-path-or-check'),
       },
       {
         path: 'tools[2].binding.owner.params',
-        message: 'params 는 check 와 함께만 적을 수 있습니다',
+        ...definitionErrorText('params-without-check'),
       },
     ]);
   });
@@ -821,8 +864,7 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
         ).toEqual([
           {
             path: 'tools[0].binding.rows.fields.f',
-            message:
-              "응답 경로는 'a.b[0].c' 꼴이어야 합니다. 조각마다 키 이름 하나와 [n] 0개 이상을 적고, 빈 문자열은 본문 전체입니다",
+            ...definitionErrorText('bad-response-path'),
           },
         ]);
       },

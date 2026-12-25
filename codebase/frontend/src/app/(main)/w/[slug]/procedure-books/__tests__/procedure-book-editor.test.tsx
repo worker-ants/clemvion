@@ -233,7 +233,9 @@ describe("절차집 편집 폼", () => {
       apiError(400, {
         error: {
           code: "PROCEDURE_BOOK_DEFINITION_INVALID",
-          details: { errors: [{ path: "procedures.0.label", message: "필수예요" }] },
+          details: {
+            errors: [{ path: "procedures[0].label", code: "missing-required", message: "This field is required." }],
+          },
         },
       }),
     );
@@ -241,7 +243,7 @@ describe("절차집 편집 폼", () => {
     editBaseLabel();
     fireEvent.click(saveButton());
 
-    expect(await screen.findByTestId("definition-errors")).toHaveTextContent("필수예요");
+    expect(await screen.findByTestId("definition-errors")).toHaveTextContent("This field is required.");
     expect(screen.getByTestId("procedure-book-unsaved")).toBeInTheDocument();
   });
 

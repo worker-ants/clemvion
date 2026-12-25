@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { definitionErrorText } from './procedure-book-definition-messages';
 import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
 import {
   exportProcedureBookYaml,
@@ -93,7 +94,10 @@ describe('importProcedureBookYaml — clemvion 형식', () => {
         line: 2,
         column: 1,
         path: 'tools',
-        message: "최상위 키 'tools' 가 'a.yaml' 에도 있습니다",
+        ...definitionErrorText('duplicate-top-level-key', {
+          key: 'tools',
+          file: 'a.yaml',
+        }),
       },
     ]);
   });
@@ -117,21 +121,24 @@ describe('importProcedureBookYaml — clemvion 형식', () => {
         line: 5,
         column: 12,
         path: 'procedures[0].entry',
-        message: '불리언이어야 합니다 (받은 값: 문자열)',
+        ...definitionErrorText('wrong-type', {
+          expected: 'boolean',
+          received: 'string',
+        }),
       },
       {
         file: 'book.yaml',
         line: 6,
         column: 5,
         path: 'procedures[0].knowledge',
-        message: '정의 형식에 없는 키입니다',
+        ...definitionErrorText('unknown-key'),
       },
       {
         file: 'book.yaml',
         line: 7,
         column: 5,
         path: 'procedures[1].label',
-        message: '필수 항목이 없습니다',
+        ...definitionErrorText('missing-required'),
       },
     ]);
   });
@@ -143,7 +150,7 @@ describe('importProcedureBookYaml — clemvion 형식', () => {
         line: 1,
         column: 16,
         path: 'formatVersion',
-        message: '1 만 쓸 수 있습니다',
+        ...definitionErrorText('fixed-value', { value: '1' }),
       },
     ]);
   });
@@ -160,16 +167,14 @@ describe('importProcedureBookYaml — clemvion 형식', () => {
         line: 2,
         column: 1,
         path: 'models',
-        message:
-          'formatVersion 이 있는 clemvion 형식에는 agent-demo 형식의 키를 함께 쓸 수 없습니다',
+        ...definitionErrorText('mixed-formats'),
       },
       {
         file: 'legacy.yaml',
         line: 1,
         column: 1,
         path: 'knowledge',
-        message:
-          'formatVersion 이 있는 clemvion 형식에는 agent-demo 형식의 키를 함께 쓸 수 없습니다',
+        ...definitionErrorText('mixed-formats'),
       },
     ]);
   });
@@ -267,8 +272,7 @@ describe('importProcedureBookYaml — agent-demo 형식', () => {
         line: 1,
         column: 1,
         path: 'procedures',
-        message:
-          'formatVersion 이 없으면 agent-demo 형식으로 읽습니다. clemvion 형식이면 formatVersion: 1 을 적으세요',
+        ...definitionErrorText('missing-format-version'),
       },
     ]);
   });
@@ -299,21 +303,21 @@ describe('importProcedureBookYaml — agent-demo 형식', () => {
         line: 4,
         column: 27,
         path: 'models[0].knowledge.inject[0]',
-        message: '앞뒤 공백이 없는 1~100자 문자열이어야 합니다',
+        ...definitionErrorText('bad-name', { max: 100 }),
       },
       {
         file: 'models.yaml',
         line: 8,
         column: 34,
         path: 'models[1].knowledge.search.topK',
-        message: '1 이상이어야 합니다',
+        ...definitionErrorText('below-minimum', { min: 1 }),
       },
       {
         file: 'knowledge.yaml',
         line: 2,
         column: 5,
         path: 'knowledge[0].body',
-        message: '필수 항목이 없습니다',
+        ...definitionErrorText('missing-required'),
       },
     ]);
   });
@@ -339,7 +343,11 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
     expect(errors.length).toBeGreaterThan(0);
     expect(errors[0]).toMatchObject({ file: 'broken.yaml', path: '' });
     expect(errors[0].line).toBeGreaterThanOrEqual(2);
-    expect(errors[0].message).toMatch(/^YAML 로 읽지 못했습니다: /);
+    // YAML 라이브러리가 낸 문구는 번역하지 않고 그대로 싣는다.
+    expect(errors[0]).toMatchObject({
+      code: 'yaml-syntax',
+      params: { detail: expect.stringMatching(/^Flow /) as string },
+    });
   });
 
   it('한 맵 안의 같은 키는 구조 에러다', () => {
@@ -353,7 +361,7 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
         line: 3,
         column: 1,
         path: '',
-        message: '같은 키가 두 번 나옵니다',
+        ...definitionErrorText('yaml-duplicate-key'),
       },
     ]);
   });
@@ -366,15 +374,19 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
     ).toEqual([
       expect.objectContaining({
         file: 'multi.yaml',
-        message: '파일 하나에 YAML 문서가 여러 개 있습니다',
+        ...definitionErrorText('yaml-multiple-documents'),
       }),
     ]);
   });
 
   it.each([
-    ['지역 태그', 'label: !secret 반품'],
-    ['core 스키마 밖의 표준 태그', 'label: !!binary aGVsbG8='],
-  ])('%s 는 사용자 정의 태그로 보고 받지 않는다', (_kind, line) => {
+    ['지역 태그', 'label: !secret 반품', '!secret'],
+    [
+      'core 스키마 밖의 표준 태그',
+      'label: !!binary aGVsbG8=',
+      'tag:yaml.org,2002:binary',
+    ],
+  ])('%s 는 사용자 정의 태그로 보고 받지 않는다', (_kind, line, tag) => {
     const errors = importErrors([
       file('tag.yaml', [
         'formatVersion: 1',
@@ -384,9 +396,13 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
       ]),
     ]);
     expect(errors).toEqual([
-      expect.objectContaining({ file: 'tag.yaml', line: 4, path: '' }),
+      expect.objectContaining({
+        file: 'tag.yaml',
+        line: 4,
+        path: '',
+        ...definitionErrorText('yaml-custom-tag', { tag }),
+      }),
     ]);
-    expect(errors[0].message).toMatch(/사용자 정의 태그는 쓸 수 없습니다/);
   });
 
   it('core 스키마의 태그는 받는다', () => {
@@ -433,7 +449,7 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
         line: 107,
         column: 21,
         path: '',
-        message: '별칭(alias)은 파일 하나에 100개까지 쓸 수 있습니다',
+        ...definitionErrorText('yaml-too-many-aliases', { max: 100 }),
       },
     ]);
   });
@@ -492,7 +508,7 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
     expect(errors[0]).toEqual(
       expect.objectContaining({
         file: 'bomb.yaml',
-        message: '정의의 값이 1,000,000개를 넘습니다',
+        ...definitionErrorText('too-many-values', { max: '1,000,000' }),
       }),
     );
     expect(errors[0].path).toMatch(/^procedures\[0\]\.condition\[\d+\]/);
@@ -513,7 +529,7 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
       expect.objectContaining({
         file: 'cycle.yaml',
         path: 'procedures[0].condition.and[0]',
-        message: '자기 자신을 가리키는 값은 쓸 수 없습니다',
+        ...definitionErrorText('self-reference'),
       }),
     ]);
   });
@@ -532,11 +548,11 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
     ).toEqual([
       expect.objectContaining({
         path: 'procedures[1].label',
-        message: '필수 항목이 없습니다',
+        ...definitionErrorText('missing-required'),
       }),
       expect.objectContaining({
         path: 'procedures[1].<<',
-        message: '정의 형식에 없는 키입니다',
+        ...definitionErrorText('unknown-key'),
       }),
     ]);
   });
@@ -548,7 +564,7 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
         line: 1,
         column: 1,
         path: '',
-        message: '파일의 최상위는 키와 값의 묶음(map)이어야 합니다',
+        ...definitionErrorText('yaml-root-not-map'),
       },
     ]);
   });
@@ -562,7 +578,7 @@ describe('importProcedureBookYaml — YAML 읽기', () => {
         line: 2,
         column: 3,
         path: '',
-        message: '키는 문자열이어야 합니다',
+        ...definitionErrorText('yaml-non-string-key'),
       },
     ]);
   });
@@ -687,10 +703,10 @@ describe('exportProcedureBookYaml', () => {
 
   it('에러 메시지는 앞 3건만 싣고 빈 경로는 (root) 로 적는다', () => {
     const error = new ProcedureBookDefinitionInvalidError([
-      { path: '', message: 'm0' },
-      { path: 'a', message: 'm1' },
-      { path: 'b', message: 'm2' },
-      { path: 'c', message: 'm3' },
+      { path: '', code: 'unknown-key', message: 'm0' },
+      { path: 'a', code: 'unknown-key', message: 'm1' },
+      { path: 'b', code: 'unknown-key', message: 'm2' },
+      { path: 'c', code: 'unknown-key', message: 'm3' },
     ]);
     expect(error.message).toBe(
       'procedure book definition is invalid: (root) m0; a m1; b m2',
