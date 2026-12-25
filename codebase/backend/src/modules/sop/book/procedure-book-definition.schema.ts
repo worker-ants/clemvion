@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  customIssueParams,
+  definitionErrorText,
+} from './procedure-book-definition-messages';
 
 /**
  * 절차집 정의 형식의 구조 스키마. 근거: NERV `CLE-SOP-BOOK-SCHEMA`.
@@ -25,8 +29,10 @@ export function isValidIdOrName(value: string): boolean {
  * ID 와 이름. 정의 형식 「공통 규칙」의 「ID 와 이름은 앞뒤 공백이 없는 1~100자 문자열이다」를 따른다.
  * 항목 자신의 ID 뿐 아니라 다른 항목의 ID 를 적는 필드, 관계 · 필요한 값 · 계약 필드 · 속성 · 역할 이름에도 쓴다.
  */
+const BAD_NAME = definitionErrorText('bad-name', { max: MAX_ID_LENGTH });
 const idSchema = z.string().refine(isValidIdOrName, {
-  error: `앞뒤 공백이 없는 1~${MAX_ID_LENGTH}자 문자열이어야 합니다`,
+  error: BAD_NAME.message,
+  params: customIssueParams(BAD_NAME),
 });
 
 /** 레코드 키로 쓰는 이름. 규칙은 {@link idSchema} 와 같다. */
@@ -43,9 +49,10 @@ export function isValidResponsePath(value: string): boolean {
   return RESPONSE_PATH_PATTERN.test(value);
 }
 
+const BAD_RESPONSE_PATH = definitionErrorText('bad-response-path');
 const responsePathSchema = z.string().refine(isValidResponsePath, {
-  error:
-    "응답 경로는 'a.b[0].c' 꼴이어야 합니다. 조각마다 키 이름 하나와 [n] 0개 이상을 적고, 빈 문자열은 본문 전체입니다",
+  error: BAD_RESPONSE_PATH.message,
+  params: customIssueParams(BAD_RESPONSE_PATH),
 });
 
 /** 조건식. JSONLogic 부분집합이고 문법은 승인 검증이 본다. 구조로는 JSON 값이면 된다. */
@@ -237,15 +244,19 @@ const bindingOwnerSchema = z
     const hasPath = owner.path !== undefined;
     const hasCheck = owner.check !== undefined;
     if (hasPath === hasCheck) {
+      const text = definitionErrorText('owner-path-or-check');
       ctx.addIssue({
         code: 'custom',
-        message: '소유자 확인은 path 와 check 가운데 하나만 적어야 합니다',
+        message: text.message,
+        params: customIssueParams(text),
       });
     } else if (hasPath && owner.params !== undefined) {
+      const text = definitionErrorText('params-without-check');
       ctx.addIssue({
         code: 'custom',
         path: ['params'],
-        message: 'params 는 check 와 함께만 적을 수 있습니다',
+        message: text.message,
+        params: customIssueParams(text),
       });
     }
   });

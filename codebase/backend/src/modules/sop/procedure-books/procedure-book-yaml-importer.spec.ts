@@ -3,6 +3,7 @@ import {
   baselineThreadCpuMs,
   smallestThreadCpuMs,
 } from '../../../shared/testing/thread-cpu';
+import { definitionErrorText } from '../book/procedure-book-definition-messages';
 import {
   importProcedureBookYaml,
   type ProcedureBookImportResult,
@@ -302,7 +303,7 @@ describe('ProcedureBookYamlImporter', () => {
       const importCpuMs = await smallestThreadCpuMs(async () => {
         const result = await importer.import(files);
         expect(errorsOf(result)).toEqual([
-          expect.objectContaining({ message: '같은 키가 두 번 나옵니다' }),
+          expect.objectContaining(definitionErrorText('yaml-duplicate-key')),
         ]);
       }, limitMs);
 

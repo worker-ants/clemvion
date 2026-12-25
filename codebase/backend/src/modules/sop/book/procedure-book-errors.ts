@@ -1,4 +1,9 @@
 import type { z } from 'zod';
+import {
+  definitionErrorText,
+  type DefinitionErrorText,
+  readCustomIssueText,
+} from './procedure-book-definition-messages';
 
 /** 정의가 YAML 로 읽히지 않거나 구조가 틀렸을 때의 에러 코드. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007. */
 export const PROCEDURE_BOOK_DEFINITION_INVALID =
@@ -42,13 +47,13 @@ export const PROCEDURE_BOOK_IMPORT_TIMEOUT = 'PROCEDURE_BOOK_IMPORT_TIMEOUT';
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.
  * - `path` 는 정의 안 경로다(`procedures[3].needs.주문번호.type.kind`). 최상위 자체면 빈 문자열이다.
  *   YAML 가져오기에서는 그 파일에 적힌 이름으로 적는다. agent-demo 형식 파일이면 `models` · `knowledge` 다.
+ * - `code` · `message` · `params` 는 설명이다. 문장의 정본은 `procedure-book-definition-messages.ts` 다.
  */
-export interface ProcedureBookDefinitionErrorItem {
+export interface ProcedureBookDefinitionErrorItem extends DefinitionErrorText {
   file?: string;
   line?: number;
   column?: number;
   path: string;
-  message: string;
 }
 
 export type DefinitionPath = readonly (string | number)[];
@@ -56,7 +61,7 @@ export type DefinitionPath = readonly (string | number)[];
 /** 위치를 찾기 전의 에러. 경로는 조각 배열이다. */
 export interface DefinitionIssue {
   path: DefinitionPath;
-  message: string;
+  text: DefinitionErrorText;
   /** 표에 없는 키처럼 값보다 키 자체를 가리켜야 하는 에러 */
   atKey?: boolean;
 }
@@ -74,26 +79,14 @@ export function formatDefinitionPath(path: DefinitionPath): string {
   return out;
 }
 
-const EXPECTED_PHRASE: Record<string, string> = {
-  string: '문자열이어야 합니다',
-  number: '숫자여야 합니다',
-  int: '정수여야 합니다',
-  boolean: '불리언이어야 합니다',
-  object: '객체여야 합니다',
-  record: '객체여야 합니다',
-  array: '배열이어야 합니다',
+/** 값의 종류 이름. zod 이름을 응답에 싣는 이름으로 바꾼다. 여기 없는 이름은 그대로 싣는다. */
+const TYPE_NAME: Readonly<Record<string, string>> = {
+  int: 'integer',
+  record: 'object',
 };
 
-const EXPECTED_NAME: Record<string, string> = {
-  string: '문자열',
-  number: '숫자',
-  int: '정수',
-  boolean: '불리언',
-  object: '객체',
-  record: '객체',
-  array: '배열',
-  null: 'null',
-};
+/** 목록을 문자열 하나로 이을 때의 구분자. 화면이 종류 목록을 이 구분자로 나눠 이름마다 바꾼다. */
+const LIST_SEPARATOR = ', ';
 
 type ZodIssue = z.core.$ZodIssue;
 
@@ -129,25 +122,18 @@ function lookup(
   return { found: true, value: current };
 }
 
-function describeValue(value: unknown): string {
+function typeNameOf(value: unknown): string {
   if (value === null) return 'null';
-  if (Array.isArray(value)) return '배열';
-  switch (typeof value) {
-    case 'string':
-      return '문자열';
-    case 'number':
-      return '숫자';
-    case 'boolean':
-      return '불리언';
-    case 'object':
-      return '객체';
-    default:
-      return typeof value;
-  }
+  return Array.isArray(value) ? 'array' : typeof value;
 }
 
 function formatAllowedValues(values: readonly unknown[]): string {
-  return values.map((value) => JSON.stringify(value)).join(' · ');
+  return values.map((value) => JSON.stringify(value)).join(LIST_SEPARATOR);
+}
+
+/** `bigint` 는 JSON 으로 보내지 못해서 문자열로 바꾼다. */
+function toParamNumber(value: number | bigint): string | number {
+  return typeof value === 'bigint' ? String(value) : value;
 }
 
 /** 갈래 하나가 「입력의 종류부터 맞지 않았다」로만 실패했는가 */
@@ -161,7 +147,7 @@ function failedOnTypeOnly(branch: readonly ZodIssue[]): boolean {
 }
 
 /**
- * zod 이슈를 한국어 메시지의 구조 에러로 바꾼다.
+ * zod 이슈를 구조 에러로 바꾼다.
  *
  * union 실패는 입력의 종류가 맞은 갈래가 하나뿐이면 그 갈래의 이슈로 내려간다. 그래야 `acquire` 단계나 바인딩 값처럼
  * 여러 모양을 받는 자리에서도 틀린 필드를 짚는다.
@@ -190,59 +176,76 @@ function issueToDefinitionIssues(
       issue.code === 'invalid_union') &&
     !lookup(input, path).found
   ) {
-    return [{ path, message: '필수 항목이 없습니다' }];
+    return [{ path, text: definitionErrorText('missing-required') }];
   }
   switch (issue.code) {
-    case 'invalid_type': {
-      const { value } = lookup(input, path);
-      const phrase =
-        EXPECTED_PHRASE[issue.expected] ??
-        `${issue.expected} 형식이어야 합니다`;
-      return [
-        { path, message: `${phrase} (받은 값: ${describeValue(value)})` },
-      ];
-    }
-    case 'invalid_value':
+    case 'invalid_type':
       return [
         {
           path,
-          message:
-            issue.values.length === 1
-              ? `${formatAllowedValues(issue.values)} 만 쓸 수 있습니다`
-              : `${formatAllowedValues(issue.values)} 가운데 하나여야 합니다`,
+          text: definitionErrorText('wrong-type', {
+            expected: TYPE_NAME[issue.expected] ?? issue.expected,
+            received: typeNameOf(lookup(input, path).value),
+          }),
         },
       ];
+    case 'invalid_value': {
+      const allowed = formatAllowedValues(issue.values);
+      return [
+        {
+          path,
+          text:
+            issue.values.length === 1
+              ? definitionErrorText('fixed-value', { value: allowed })
+              : definitionErrorText('unlisted-value', { allowed }),
+        },
+      ];
+    }
     case 'unrecognized_keys':
       return issue.keys.map((key) => ({
         path: [...path, key],
-        message: '정의 형식에 없는 키입니다',
+        text: definitionErrorText('unknown-key'),
         atKey: true,
       }));
-    case 'too_small':
-      // 글자 수 한도(origin 이 string)일 때만 단위 「자」를 붙인다. 개수 한도에는 붙이지 않는다.
+    case 'too_small': {
+      const min = toParamNumber(issue.minimum);
+      // 글자 수 한도(origin 이 string)일 때만 글자 수 문장을 쓴다. 숫자 · 개수 한도에는 쓰지 않는다.
       return [
         {
           path,
-          message: `${String(issue.minimum)}${issue.origin === 'string' ? '자' : ''} 이상이어야 합니다`,
+          text:
+            issue.origin === 'string'
+              ? definitionErrorText('too-short', { min })
+              : definitionErrorText('below-minimum', { min }),
         },
       ];
+    }
     case 'too_big':
-      return [{ path, message: `${String(issue.maximum)} 이하여야 합니다` }];
-    case 'invalid_key':
       return [
         {
           path,
-          message:
-            issue.issues[0]?.message ??
-            '이름은 앞뒤 공백이 없는 1~100자 문자열이어야 합니다',
-          atKey: true,
+          text: definitionErrorText('above-maximum', {
+            max: toParamNumber(issue.maximum),
+          }),
         },
       ];
+    case 'invalid_key':
+      // 레코드 키가 이름 규칙에 어긋났다. 이유는 키를 검사한 안쪽 이슈에 있다.
+      return [{ path, text: textOf(issue.issues[0] ?? issue), atKey: true }];
     case 'invalid_union':
       return unionToDefinitionIssues(issue, path, input);
     default:
-      return [{ path, message: issue.message }];
+      return [{ path, text: textOf(issue) }];
   }
+}
+
+/** 스키마의 사용자 검사가 실은 설명. 없으면 zod 가 낸 문구를 끼운다. */
+function textOf(issue: ZodIssue): DefinitionErrorText {
+  const custom =
+    issue.code === 'custom' ? readCustomIssueText(issue.params) : undefined;
+  return (
+    custom ?? definitionErrorText('invalid-value', { detail: issue.message })
+  );
 }
 
 function unionToDefinitionIssues(
@@ -260,7 +263,9 @@ function unionToDefinitionIssues(
     return [
       {
         path,
-        message: `${formatAllowedValues(options)} 가운데 하나여야 합니다`,
+        text: definitionErrorText('unlisted-value', {
+          allowed: formatAllowedValues(options),
+        }),
       },
     ];
   }
@@ -275,21 +280,21 @@ function unionToDefinitionIssues(
     if (failedOnTypeOnly(branch)) {
       for (const branchIssue of branch) {
         if (branchIssue.code === 'invalid_type') {
-          expected.add(
-            EXPECTED_NAME[branchIssue.expected] ?? branchIssue.expected,
-          );
+          expected.add(TYPE_NAME[branchIssue.expected] ?? branchIssue.expected);
         }
       }
     }
   }
-  const { value } = lookup(input, path);
   if (matched.length === 0 && expected.size > 0) {
     return [
       {
         path,
-        message: `${[...expected].join(' · ')} 가운데 하나여야 합니다 (받은 값: ${describeValue(value)})`,
+        text: definitionErrorText('unlisted-type', {
+          expected: [...expected].join(LIST_SEPARATOR),
+          received: typeNameOf(lookup(input, path).value),
+        }),
       },
     ];
   }
-  return [{ path, message: '허용된 형식이 아닙니다' }];
+  return [{ path, text: definitionErrorText('unsupported-shape') }];
 }

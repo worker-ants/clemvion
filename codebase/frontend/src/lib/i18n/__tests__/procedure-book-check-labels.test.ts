@@ -9,11 +9,11 @@ import {
   translateProcedureBookCheckIssue,
 } from "../procedure-book-check-labels";
 import {
-  backendCheckSourceAvailable,
-  countBackendCheckMessageKeys,
-  readBackendCheckMessages,
+  backendSourceAvailable,
+  countBackendMessageKeys,
   readBackendConditionSyntaxCodes,
-} from "./procedure-book-check-source";
+  readBackendMessages,
+} from "./procedure-book-message-source";
 
 /**
  * 승인 검증 한국어 표의 동등성 가드와 번역 함수 시험. 근거: CLE-UI-I18N-BACKEND 「코드와 동적 메시지 매핑 (규칙 5)」.
@@ -34,23 +34,23 @@ function issue(
   return { severity: "error", code, kind: "procedure", target: "refund", message, ...(params && { params }) };
 }
 
-describe.skipIf(!backendCheckSourceAvailable)("백엔드 영문 표와의 동등성", () => {
+describe.skipIf(!backendSourceAvailable)("백엔드 영문 표와의 동등성", () => {
   it("백엔드 표를 빠짐없이 읽었다", () => {
-    const count = Object.keys(readBackendCheckMessages()).length;
+    const count = Object.keys(readBackendMessages("check")).length;
     expect(count).toBeGreaterThan(0);
-    expect(count).toBe(countBackendCheckMessageKeys());
+    expect(count).toBe(countBackendMessageKeys("check"));
   });
 
   it("두 표의 문장 키가 같다", () => {
     expect(Object.keys(PROCEDURE_BOOK_CHECK_KO).sort()).toEqual(
-      Object.keys(readBackendCheckMessages()).sort(),
+      Object.keys(readBackendMessages("check")).sort(),
     );
   });
 
   it("문장마다 끼우는 값의 이름이 같다", () => {
     const names = (table: Record<string, string>) =>
       Object.fromEntries(Object.entries(table).map(([key, template]) => [key, placeholders(template)]));
-    expect(names(PROCEDURE_BOOK_CHECK_KO)).toEqual(names(readBackendCheckMessages()));
+    expect(names(PROCEDURE_BOOK_CHECK_KO)).toEqual(names(readBackendMessages("check")));
   });
 
   it("조건식 문장을 함께 쓰는 코드 목록이 같다", () => {

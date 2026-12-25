@@ -5,6 +5,7 @@ import {
   issuesFromZod,
   type ProcedureBookDefinitionErrorItem,
 } from './procedure-book-errors';
+import { definitionErrorText } from './procedure-book-definition-messages';
 import {
   PROCEDURE_BOOK_FORMAT_VERSION,
   type ProcedureBookDefinition,
@@ -55,7 +56,9 @@ function precheck(input: unknown): DefinitionIssue[] {
       tooMany = true;
       issues.push({
         path: here(),
-        message: `정의의 값이 ${MAX_VALUE_COUNT.toLocaleString('en-US')}개를 넘습니다`,
+        text: definitionErrorText('too-many-values', {
+          max: MAX_VALUE_COUNT.toLocaleString('en-US'),
+        }),
       });
       return;
     }
@@ -63,14 +66,14 @@ function precheck(input: unknown): DefinitionIssue[] {
     if (ancestors.has(value)) {
       issues.push({
         path: here(),
-        message: '자기 자신을 가리키는 값은 쓸 수 없습니다',
+        text: definitionErrorText('self-reference'),
       });
       return;
     }
     if (depth > MAX_NESTING_DEPTH) {
       issues.push({
         path: here(),
-        message: `${MAX_NESTING_DEPTH}단계보다 깊게 중첩할 수 없습니다`,
+        text: definitionErrorText('too-deep', { max: MAX_NESTING_DEPTH }),
       });
       return;
     }
@@ -86,7 +89,7 @@ function precheck(input: unknown): DefinitionIssue[] {
         if (key === FORBIDDEN_KEY) {
           issues.push({
             path: [...here(), key],
-            message: `'${FORBIDDEN_KEY}' 는 키로 쓸 수 없습니다`,
+            text: definitionErrorText('forbidden-key', { key: FORBIDDEN_KEY }),
             atKey: true,
           });
           continue;
@@ -125,7 +128,7 @@ export function checkDefinitionStructure(
  * JSON 으로 받은 정의를 검사하고 정규형으로 만든다. 초안 저장 · 만들기 요청의 `definition` 이 이 경로를 탄다.
  *
  * - 구조가 틀리면 `errors` 를 돌려준다. 호출자는 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors` 로 싣는다.
- *   JSON 에는 파일과 줄이 없어서 `path` 와 `message` 만 있다.
+ *   JSON 에는 파일과 줄이 없어서 `path` 와 설명(`code` · `message` · `params`)만 있다.
  * - 정규형은 다시 넣어도 그대로 나온다.
  */
 export function normalizeProcedureBookDefinition(
@@ -137,7 +140,7 @@ export function normalizeProcedureBookDefinition(
       ok: false,
       errors: result.issues.map((issue) => ({
         path: formatDefinitionPath(issue.path),
-        message: issue.message,
+        ...issue.text,
       })),
     };
   }

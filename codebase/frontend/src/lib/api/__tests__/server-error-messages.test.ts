@@ -231,6 +231,8 @@ describe("백엔드 에러 코드 대조(가드 범위)", () => {
     "WEBAUTHN_CREDENTIAL_NOT_FOUND",
     "WEBAUTHN_INVALID",
     "WEBAUTHN_VERIFY_FAILED",
+    // 에러 코드가 아니다. 절차집 정의 스키마가 zod 사용자 검사를 만들 때 적는 이슈 종류다.
+    "custom",
   ]);
 
   const backendSrc = path.resolve(__dirname, "../../../../../backend/src");

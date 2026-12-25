@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "3c576eaa485e414f1db4a35a2b08dc05951d6764715849c8febe971486d80045"
+content_hash: "873db583257c369026af5dcdb1bc873e66b279611b3bb95ac8389cafcc1a8273"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-6B5T4H"
 source_paths: []
-mirror_sha256: "803d4fc4f977d2bb9b72a9ac48e0725039833754b079858787b769a9c9b351b2"
-etag: "sha256-77b751a74a353d958016aab657a611484bd9ff6aebd28a21ef4e9897c9044825"
+mirror_sha256: "188b060efaf34ac56dae1f41e362821b69933305be735ee77654d023fba688c6"
+etag: "sha256-a5ac25a11bf4d8e69a6730cdd9578a431b182572d364ad028e92d5a8dbed01b5"
 ---
 ## 개요
 
@@ -90,7 +90,7 @@ etag: "sha256-77b751a74a353d958016aab657a611484bd9ff6aebd28a21ef4e9897c9044825"
 | 코드 | HTTP | 언제 |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` 와 `files` 를 함께 줌, `files` 가 20개를 넘음, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
-| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, message }]` |
+| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, code, message, params }]`([정의 형식 에러 항목](#정의-형식-에러-항목)) |
 | `EDITOR_REQUIRED` | 403 | 뷰어가 쓰기를 요청했다 |
 | `NOT_A_MEMBER` | 403 | 워크스페이스 멤버가 아니다 |
 | `RESOURCE_NOT_FOUND` | 404 | 절차집 · 버전 · 템플릿이 없다 |
@@ -105,6 +105,27 @@ etag: "sha256-77b751a74a353d958016aab657a611484bd9ff6aebd28a21ef4e9897c9044825"
 | `SERVICE_UNAVAILABLE` | 503 | 기다리는 가져오기가 한도만큼 있어 만들기 · 가져오기를 받지 못했다. 같은 요청을 다시 보낼 수 있다 |
 
 새 `PROCEDURE_BOOK_*` 코드는 [에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 올린다. 나머지는 공용 코드다.
+
+#### 정의 형식 에러 항목
+
+400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors[]` 항목이다. 만들기 · 저장 · 가져오기 · 검증이 같은 모양을 쓴다.
+
+```json
+{ "file": "tools.yaml", "line": 12, "column": 9, "path": "tools[0].access", "code": "unlisted-value", "message": "The value must be one of: \"public\", \"owner\", \"role\".", "params": { "allowed": "\"public\", \"owner\", \"role\"" } }
+```
+
+| 필드 | 뜻 |
+| --- | --- |
+| `file` · `line` · `column` | 틀린 자리의 파일 이름 · 줄 · 열. 줄과 열은 1부터 센다. YAML 파일에서 자리를 찾았을 때만 싣는다 |
+| `path` | 정의 안 경로. 최상위면 빈 문자열이다 |
+| `code` | 설명 문장을 가르는 이름. 문장 하나에 코드 하나다 |
+| `message` | 영문 설명. 끼울 값을 넣어 완성한 문장이다 |
+| `params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼운 값이 없으면 싣지 않는다 |
+
+- 한국어 화면은 `code` 와 `params` 로 한국어 문장을 고르고 다른 언어의 화면은 `message` 를 보인다. `code` 가 없거나 고를 문장이 없거나 끼울 값이 빠졌으면 한국어 화면에도 `message` 가 보인다([백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)).
+- 값의 종류(`string` · `number` 등)는 영문 이름으로 싣고 한국어 화면이 한국어 이름으로 바꾼다. 정의나 파일에서 온 이름 · 키 · 태그는 번역하지 않는다. YAML 라이브러리가 낸 문구도 영문 그대로 싣는다.
+- 값이 여럿이면 `, ` 로 이은 문자열 하나로 싣는다.
+- 코드 · 문장 · 끼우는 값의 정본은 백엔드 영문 표(`procedure-book-definition-messages.ts`)다. 이 코드는 봉투의 에러 코드와 이름공간이 다르다. 승인 검증의 `issues[].code` 처럼 kebab-case 로 쓰고 에러 코드 카탈로그에 올리지 않는다.
 
 ## 가져오기 한도
 
@@ -128,7 +149,8 @@ etag: "sha256-77b751a74a353d958016aab657a611484bd9ff6aebd28a21ef4e9897c9044825"
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-yaml-importer.ts` · `procedure-book-yaml-import.worker.ts` · `procedure-book-yaml-import.protocol.ts` · `procedure-book-import-limits.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 한도 값
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-templates.controller.ts`: 템플릿 목록 API
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
-- `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수
+- `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수, 정의 형식 에러 항목의 모양
+- `codebase/backend/src/modules/sop/book/procedure-book-definition-messages.ts`: 정의 형식 에러의 코드와 영문 문장 표
 - 서버 구현 위치의 전체 목록과 e2e 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에, 화면의 API 클라이언트는 [화면과 API 「구현 위치」](CLE-SOP-BOOK-UI.md#구현-위치)에 있다.
 
 ## Rationale
@@ -149,6 +171,18 @@ etag: "sha256-77b751a74a353d958016aab657a611484bd9ff6aebd28a21ef4e9897c9044825"
 - 요청 형식은 맞고 정의 내용이 승인 규칙을 어긴 경우다. 형식 에러(400)와 나눠야 화면이 검증 결과를 보여 줄지 필드 에러를 보여 줄지 가른다.
 - 응답에 검증 결과 전체를 싣는다. 화면이 검증을 다시 부르지 않는다.
 - 기각: 409 를 쓰는 안. 409 는 revision 충돌에 쓰고 있어 둘을 가를 수 없다.
+
+### 정의 형식 에러도 영문으로 보내고 한국어 문장은 화면이 고른다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-6B5T4H` 다.
+
+- 앞 버전은 `message` 를 한국어로 보내서 영어 화면에도 한국어가 보였다. [승인 검증의 설명](CLE-SOP-BOOK-CHECK.md#설명은-영문으로-보내고-한국어-문장은-화면이-고른다)과 같은 방식으로 맞춘다. 형식 검사의 기준과 에러의 위치 · 순서 · 개수는 바꾸지 않는다.
+- 문장마다 코드를 하나씩 둔다. 승인 검증의 코드는 판정의 이름이라 문장이 여럿이면 `params.reason` 으로 가른다. 형식 에러에는 전에 코드가 없었고 저장해 둔 결과도 없어서 코드가 문장의 이름을 겸할 수 있다.
+- 항목의 `code` 는 클라이언트가 처리를 나누는 에러 코드가 아니고 화면이 문장을 고르는 키다. 처리는 봉투의 `code` 로 나눈다. 그래서 [에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md#규칙)의 표기와 카탈로그 등재 규칙을 적용하지 않고 승인 검증의 코드와 같은 표기를 쓴다.
+- 기각: 봉투의 `code` 를 문장마다 나누는 안. 한 응답에 에러가 여럿 실려서 코드 하나로 나타낼 수 없다.
+- 기각: YAML 라이브러리의 문구를 한국어로 옮기는 안. 라이브러리 버전에 따라 문구가 바뀌어 대응표가 어긋난다.
 
 ### 자원을 만들지 않는 POST 는 200 이다
 
