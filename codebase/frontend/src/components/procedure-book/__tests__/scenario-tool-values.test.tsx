@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useLocaleStore } from "@/lib/stores/locale-store";
+import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import type { SopScenarioDefinition, SopScenarioToolValue } from "@/lib/api/sop-scenarios";
 import { ScenarioToolValues } from "../scenario-tool-values";
 import { SCENARIO_BOOK } from "./scenario-fixtures";
@@ -75,5 +76,77 @@ describe("성공과 실패 오가기", () => {
     chooseResult(2, "failure");
     chooseResult(2, "output");
     expect(tools()).toEqual({ "cancel-order": [receipt("R-1"), EMPTY] });
+  });
+});
+
+describe("값 적기", () => {
+  it("실패 종류를 고른다", () => {
+    const tools = renderTools({ "cancel-order": [FAILURE] });
+    expect(screen.queryByLabelText("receipt")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Failure type"), { target: { value: "unavailable" } });
+    expect(tools()).toEqual({ "cancel-order": [{ kind: "failure", errorClass: "unavailable" }] });
+    expect(screen.getByLabelText("Failure type")).toHaveValue("unavailable");
+  });
+
+  it("안내 문서를 고르고 뺀다", () => {
+    const book = {
+      ...SCENARIO_BOOK,
+      tools: [{ id: "search-guides", type: "read", returns: "guides" }],
+      guides: [
+        { id: "refund", title: "Refund policy" },
+        { id: "exchange", title: "Exchange policy" },
+      ],
+    } as unknown as ProcedureBookDefinition;
+    const tools = renderTools({}, book);
+    fireEvent.change(screen.getByLabelText("Choose a tool"), { target: { value: "search-guides" } });
+    for (const id of ["exchange", "refund"]) {
+      fireEvent.change(screen.getByLabelText("Guides"), { target: { value: id } });
+    }
+    expect(tools()).toEqual({ "search-guides": [{ kind: "guides", guideIds: ["exchange", "refund"] }] });
+    click("Remove exchange");
+    expect(tools()).toEqual({ "search-guides": [{ kind: "guides", guideIds: ["refund"] }] });
+  });
+
+  it("행을 더하고 가운데 행을 지운다", () => {
+    const rowsOf = (...values: string[]): Tools => ({
+      "find-orders": [{ kind: "rows", rows: values.map((orderNo) => ({ orderNo })) }],
+    });
+    const tools = renderTools(rowsOf("A-1", "A-2"));
+    click("Add row");
+    const third = within(screen.getByRole("group", { name: "Row 3" }));
+    fireEvent.change(third.getByLabelText("orderNo"), { target: { value: "A-3" } });
+    expect(tools()).toEqual(rowsOf("A-1", "A-2", "A-3"));
+    click("Delete row 2");
+    expect(tools()).toEqual(rowsOf("A-1", "A-3"));
+    expect(screen.getAllByLabelText("orderNo").map((input) => (input as HTMLInputElement).value)).toEqual(["A-1", "A-3"]);
+
+    click("Delete row 1");
+    click("Delete row 1");
+    expect(tools()).toEqual(rowsOf());
+    expect(screen.getByText("No rows. Runs as a lookup that found nothing")).toBeInTheDocument();
+  });
+
+  it("값을 더하고 지운다. 마지막 값을 지우면 도구가 빠지고 다시 고를 수 있다", () => {
+    const tools = renderTools({ "cancel-order": [receipt("R-1")], "find-orders": [{ kind: "rows", rows: [] }] });
+    expect(screen.queryByLabelText("Choose a tool")).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("region", { name: "cancel-order" })).getByRole("button", { name: "Add value" }));
+    expect(tools()?.["cancel-order"]).toEqual([receipt("R-1"), EMPTY]);
+    click("Delete value 1 of cancel-order");
+    expect(tools()?.["cancel-order"]).toEqual([EMPTY]);
+    click("Delete value 1 of cancel-order");
+    expect(tools()).toEqual({ "find-orders": [{ kind: "rows", rows: [] }] });
+    expect(within(screen.getByLabelText("Choose a tool")).getByRole("option", { name: "cancel-order" })).toBeInTheDocument();
+  });
+
+  it("계약과 종류가 다른 값은 칸을 보이지 않고 알린다", () => {
+    const tools = renderTools({ "cancel-order": [{ kind: "rows", rows: [{ orderNo: "A-1" }] }] });
+    expect(screen.getByText(/This value's type differs from the tool in the saved draft/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("orderNo")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("receipt")).not.toBeInTheDocument();
+    // 실패를 거쳐 성공으로 되돌려도 계약과 다른 값을 되살리지 않는다.
+    chooseResult(1, "failure");
+    expect(screen.queryByText(/This value's type differs/)).not.toBeInTheDocument();
+    chooseResult(1, "output");
+    expect(tools()).toEqual({ "cancel-order": [EMPTY] });
   });
 });

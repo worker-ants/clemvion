@@ -226,6 +226,27 @@ describe("SopScenarioPanel", () => {
       expect(tools).toEqual({ "cancel-order": [{ kind: "output", output: { receipt: "R-1", refunded: false } }] });
     });
 
+    it("도구 값을 실패로 저장한 뒤 성공으로 되돌리면 적던 값을 저장한다", async () => {
+      const success = { kind: "output" as const, output: { receipt: "R-1", refunded: true } };
+      const failure = { kind: "failure" as const, errorClass: "not_found" as const };
+      const saved = (revision: number, value: typeof success | typeof failure) =>
+        makeScenario({ revision, definition: makeDefinition({ tools: { "cancel-order": [value] } }) });
+      api.get.mockResolvedValueOnce(saved(1, success)).mockResolvedValue(saved(2, failure));
+      api.update.mockResolvedValueOnce(saved(2, failure)).mockResolvedValue(saved(3, success));
+      await renderPanel();
+      await openScenario();
+      const savedTools = (call: number) => api.update.mock.calls[call][2].definition.tools;
+      fireEvent.change(screen.getByLabelText("Result"), { target: { value: "failure" } });
+      await click("Save");
+      expect(savedTools(0)).toEqual({ "cancel-order": [failure] });
+      expect(button("Save")).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText("Result"), { target: { value: "output" } });
+      await click("Save");
+      expect(savedTools(1)).toEqual({ "cancel-order": [success] });
+      expect(api.update.mock.calls[1][2].expectedRevision).toBe(2);
+    });
+
     it("기대에 적은 항목만 저장하고 받은 값의 형식을 맞춘다", async () => {
       api.update.mockResolvedValue(makeScenario({ revision: 2 }));
       await renderPanel();
