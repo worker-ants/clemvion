@@ -306,6 +306,7 @@ describe('Procedure book check · approve (e2e)', () => {
   describe('approve', () => {
     it('D. 승인하면 다음 번호의 버전을 201 로 만들고 임베딩과 설정을 저장한다 (REQ-SOPBOOK-014 · 015)', async () => {
       // 안내 문서 본문을 길게 둬 끼울 값(params)이 있는 경고(guide-long)를 만든다. 경고는 승인을 막지 않는다.
+      // 2001 과 2000 은 `GUIDE_BODY_WARN_CHARS`(2000자)를 한 글자 넘긴 본문 길이와 그 상한이다.
       const book = await createBook(editor, {
         ...VALID_DEFINITION,
         guides: [

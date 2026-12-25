@@ -81,6 +81,13 @@ describe('validateProcedureBookCondition', () => {
         },
       },
     ]);
+    // 최소와 최대가 다른 연산자는 var 뿐이다. 두 값이 뒤바뀌면 여기서 드러난다.
+    expect(validateProcedureBookCondition({ var: ['a', 'b', 'c'] })).toEqual([
+      {
+        reason: 'argument-count',
+        params: { location: '$', operator: 'var', min: 1, max: 2, count: 3 },
+      },
+    ]);
   });
 
   it('hasSource 의 둘째 인자는 값 출처 태그여야 한다', () => {

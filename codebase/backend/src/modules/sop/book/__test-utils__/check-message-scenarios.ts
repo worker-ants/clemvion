@@ -13,7 +13,7 @@ import type {
 /**
  * 승인 검증의 설명 문장이 모두 한 번 이상 나오는 정의 묶음. `procedure-book-check-messages.spec.ts` 가 영문 표의
  * 문장이 실제 검사에서 나오는지와 끼우는 값이 맞는지 볼 때 쓴다. 영문 표에 문장을 더하면 그 문장이 나오는 정의를
- * 여기에 더한다.
+ * 여기에 더한다. 시나리오를 바꾸면 `check-message-expected.ts` 의 같은 이름 배열도 함께 고친다.
  */
 
 type BookInput = Omit<ProcedureBookDefinitionInput, 'formatVersion'>;

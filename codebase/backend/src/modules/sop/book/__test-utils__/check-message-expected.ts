@@ -1,13 +1,12 @@
 import type { ProcedureBookCheckIssue } from '../procedure-book-check-issues';
 
-/**
- * `checkMessageScenarios()` 가 내는 발견의 기대표. `procedure-book-check-messages.spec.ts` 가 `toEqual` 로 견준다.
- * 발견마다 어느 문장(`params.reason`)을 고르고 어느 자리에 어떤 값을 끼우는지 고정한다. 순서는 검사가 낸 순서다.
- * 시나리오나 검사를 바꾸면 여기도 함께 고친다. 설명 문장(`message`)은 적지 않는다.
- */
-export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
-  Pick<ProcedureBookCheckIssue, 'code' | 'kind' | 'target' | 'path' | 'params'>
-> = [
+type ExpectedIssue = Pick<
+  ProcedureBookCheckIssue,
+  'code' | 'kind' | 'target' | 'path' | 'params'
+>;
+
+/** 정의 검사: ID · 클래스 · 인스턴스 · 간선 */
+const EXPECTED_ONTOLOGY: ReadonlyArray<ExpectedIssue> = [
   {
     code: 'dangling-parent',
     kind: 'class',
@@ -211,6 +210,10 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     target: 't.unknownRole',
     path: 'binding',
   },
+];
+
+/** 정의 검사: 개념에서 절차로 가는 길 */
+const EXPECTED_CONCEPTS: ReadonlyArray<ExpectedIssue> = [
   { code: 'concept-untraversable', kind: 'instance', target: 'untraversable' },
   { code: 'concept-without-procedure', kind: 'instance', target: 'lonely' },
   {
@@ -232,6 +235,10 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     path: 'entry',
     params: { reason: 'no-path' },
   },
+];
+
+/** 정의 검사: 절차 연결 · 조건식 */
+const EXPECTED_LINKS: ReadonlyArray<ExpectedIssue> = [
   {
     code: 'dangling-extends',
     kind: 'procedure',
@@ -395,6 +402,10 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     target: 'orders.get',
     path: 'binding',
   },
+];
+
+/** 정의 검사: 실행 · 자동화 수준 */
+const EXPECTED_ACTIONS: ReadonlyArray<ExpectedIssue> = [
   {
     code: 'escalate-not-stricter',
     kind: 'procedure',
@@ -506,6 +517,10 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     target: 'orders.cancel',
     path: 'binding',
   },
+];
+
+/** 정의 검사: 필요한 값 */
+const EXPECTED_NEEDS: ReadonlyArray<ExpectedIssue> = [
   {
     code: 'enum-without-values',
     kind: 'procedure',
@@ -669,6 +684,10 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     target: 'orders.list',
     path: 'binding',
   },
+];
+
+/** 바인딩 검사 */
+const EXPECTED_BINDINGS: ReadonlyArray<ExpectedIssue> = [
   {
     code: 'output-unspecified',
     kind: 'tool',
@@ -1157,6 +1176,10 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     path: 'binding.operation',
     params: { reason: 'no-field-list', operation: 'post-order-cancel' },
   },
+];
+
+/** `withEmptyOwner()`: `path` 와 `check` 가 모두 없는 소유자 확인 */
+const EXPECTED_EMPTY_OWNER: ReadonlyArray<ExpectedIssue> = [
   { code: 'missing-owner', kind: 'tool', target: 'o.empty', path: 'owner' },
   {
     code: 'output-unspecified',
@@ -1171,4 +1194,20 @@ export const EXPECTED_CHECK_ISSUES: ReadonlyArray<
     path: 'binding.owner',
     params: { reason: 'no-check' },
   },
+];
+
+/**
+ * `checkMessageScenarios()` 가 내는 발견의 기대표. `procedure-book-check-messages.spec.ts` 가 `toEqual` 로 견준다.
+ * 발견마다 어느 문장(`params.reason`)을 고르고 어느 자리에 어떤 값을 끼우는지 고정한다. 순서는 검사가 낸 순서다.
+ * 배열은 `check-message-scenarios.ts` 의 시나리오마다 하나다. 시나리오나 검사를 바꾸면 여기도 함께 고친다.
+ * 설명 문장(`message`)은 적지 않는다.
+ */
+export const EXPECTED_CHECK_ISSUES: ReadonlyArray<ExpectedIssue> = [
+  ...EXPECTED_ONTOLOGY,
+  ...EXPECTED_CONCEPTS,
+  ...EXPECTED_LINKS,
+  ...EXPECTED_ACTIONS,
+  ...EXPECTED_NEEDS,
+  ...EXPECTED_BINDINGS,
+  ...EXPECTED_EMPTY_OWNER,
 ];
