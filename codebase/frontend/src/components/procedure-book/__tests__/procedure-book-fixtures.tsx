@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { useWorkspaceStore, type WorkspaceRole } from "@/lib/stores/workspace-store";
 import type {
+  ProcedureBookCheckIssue,
   ProcedureBookCheckResult,
   ProcedureBookDetail,
 } from "@/lib/api/procedure-books";
@@ -88,6 +89,29 @@ export const CHECK_WARNINGS_ONLY: ProcedureBookCheckResult = {
   errorCount: 0,
   warningCount: 1,
   issues: [CHECK_WITH_ISSUES.issues[1]],
+};
+
+/** 서버가 지금 내는 모양의 항목. 영문 설명과 끼운 값을 함께 싣는다. */
+export const DANGLING_NEXT: ProcedureBookCheckIssue = {
+  severity: "error",
+  code: "dangling-next",
+  kind: "procedure",
+  target: "refund",
+  path: "next",
+  message: "The next procedure was not found (next: '환불 접수').",
+  params: { procedure: "환불 접수" },
+};
+/** 한국어 화면에 보이는 `DANGLING_NEXT` 의 문장 */
+export const DANGLING_NEXT_KO = "다음 절차를 찾을 수 없어요 (next: '환불 접수')";
+
+/** 끼운 값(`params`)을 싣지 않던 때 승인하면서 저장한 한국어 경고 */
+export const STORED_WARNING: ProcedureBookCheckIssue = {
+  severity: "warning",
+  code: "unfillable-need",
+  kind: "procedure",
+  target: "refund",
+  path: "needs.주문번호.acquire",
+  message: "필수 값인데 얻을 단계가 없습니다 (needs.주문번호)",
 };
 
 export function apiError(status: number, body: unknown): AxiosError {

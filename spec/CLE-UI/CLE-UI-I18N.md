@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N"
 title: "다국어와 화면 문구"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "03ada8fcb2a9488a15f124254f4a18a26bc4197c70f616d2c7a47c0f9b559aa9"
-read_as: "approved"
-task: null
+content_hash: "eb293fb4adf008a6f93a079e80c0263bbc1d1f3a381e570fa180439f5347bd0d"
+read_as: "approved_fallback"
+task: "CLE-T-GWBPH5"
 source_paths: ["spec/5-system/_product-overview.md", "spec/conventions/i18n-userguide.md"]
-mirror_sha256: "0cc3bf134bc6865a5044527df43b6da1f0540e8d223ec43cd66d78452cb5c2d4"
-etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
+mirror_sha256: "712ef7b389e878960f14f6985741201c030585c5749a497005b0eb3815084868"
+etag: "sha256-0efe7d53b2b7c59d6f80921aeb5ae494fabb390961f2664643fe81d3eb647bc9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/i18n-userguide.md` (전체), `spec/5-system/_product-overview.md` (§6 국제화 및 접근성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -38,7 +38,7 @@ etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
 | 코드 영역 | 적용 |
 | --- | --- |
 | `codebase/frontend/**` | 전면 적용. 메인 앱 화면·운영 콘솔·사용자 가이드(`/docs`)가 화면 문구 사전 경유(규칙 1·2)를 따른다 |
-| `codebase/backend/**` | 사용자에게 보이는 문자열의 영문 원문을 내보내는 곳이다(정적 경고 `warningRules[].message`, 그래프 경고 메시지, 노드 `label`·`hint` 등). 한국어 매핑은 프론트엔드 `backend-labels.ts` 가 맡는다(규칙 3~5). 어시스턴트 SSE `error` 코드와 통합 화면 에러 코드는 예외로 화면 모듈의 표(`ERROR_MESSAGE_KEYS`, `integration-error-codes.ts` 의 `INTEGRATION_ERROR_CODE_TO_I18N`)가 사전 키로 매핑한다(규칙 5, [백엔드 문구 매핑](CLE-UI-I18N-BACKEND.md)). 백엔드는 영문만 내보내고 매핑 파일은 프론트엔드에 있다 |
+| `codebase/backend/**` | 사용자에게 보이는 문자열의 영문 원문을 내보내는 곳이다(정적 경고 `warningRules[].message`, 그래프 경고 메시지, 노드 `label`·`hint` 등). 한국어 매핑은 프론트엔드 `backend-labels.ts` 가 맡는다(규칙 3~5). 어시스턴트 SSE `error` 코드와 통합 화면 에러 코드는 예외로 화면 모듈의 표(`ERROR_MESSAGE_KEYS`, `integration-error-codes.ts` 의 `INTEGRATION_ERROR_CODE_TO_I18N`)가 사전 키로 매핑한다(규칙 5, [백엔드 문구 매핑](CLE-UI-I18N-BACKEND.md)). 절차집 승인 검증 문구의 한국어는 `procedure-book-check-labels.ts` 가 맡는다(규칙 5). 백엔드는 영문만 내보내고 매핑 파일은 프론트엔드에 있다 |
 | `codebase/packages/**` | 지금은 화면 문자열(TSX)이 없다. 화면 문자열이 생기면 이 범위를 다시 본다 |
 | `codebase/channel-web-chat/**` (웹채팅 위젯) | 일부만 적용. 아래 참조 |
 
@@ -81,7 +81,7 @@ etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
 
 4. **백엔드 zod `ui.*` 메타도 매핑한다(원본: Principle 3-B).** `ui.label`·`ui.hint`·`ui.group`·`ui.itemLabel`·`ui.options[].label` 다섯 키는 `backend-labels.ts` 매핑을 빌드에서 강제하고 `ui.placeholder` 는 폴백만 적용한다. 키와 매핑 표의 대응은 [백엔드 문구 매핑 §zod ui 메타 매핑 (규칙 4)](CLE-UI-I18N-BACKEND.md#zod-ui-메타-매핑-규칙-4) 이 정한다.
 
-5. **코드·동적 백엔드 메시지는 코드와 규칙 ID 를 키로 매핑한다(원본: Principle 3-C).** 코드만 안정적이거나 실행 중 값을 끼운 백엔드 메시지는 에러 코드나 규칙 ID 를 안정 키로 쓰고 끼운 값은 `params` 로 따로 받는다. 서버에서 지역화하지 않는다. 다만 어시스턴트 SSE `error` 코드와 통합 화면 에러 코드는 `ERROR_KO` 밖에 두고 화면 모듈의 표가 ko/en 짝이 있는 사전 키로 매핑한다. 여러 화면이 같이 받는 서버 에러 코드도 `ERROR_KO` 밖에 두고 공용 코드 매핑(`server-error-messages.ts` 의 `SERVER_ERROR_CODE_TO_I18N`)이 ko/en 짝이 있는 사전 키로 매핑한다. 원천별 매핑 표, 끼워 넣기 계약, 알려진 예외, 의무와 점진의 경계는 [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 이 정한다.
+5. **코드·동적 백엔드 메시지는 코드와 규칙 ID 를 키로 매핑한다(원본: Principle 3-C).** 코드만 안정적이거나 실행 중 값을 끼운 백엔드 메시지는 에러 코드 · 규칙 ID · 검사 코드를 안정 키로 쓰고 끼운 값은 `params` 로 따로 받는다. 서버에서 지역화하지 않는다. 다만 어시스턴트 SSE `error` 코드와 통합 화면 에러 코드는 `ERROR_KO` 밖에 두고 화면 모듈의 표가 ko/en 짝이 있는 사전 키로 매핑한다. 여러 화면이 같이 받는 서버 에러 코드도 `ERROR_KO` 밖에 두고 공용 코드 매핑(`server-error-messages.ts` 의 `SERVER_ERROR_CODE_TO_I18N`)이 ko/en 짝이 있는 사전 키로 매핑한다. 절차집 승인 검증 문구는 검사 코드를 키로 `PROCEDURE_BOOK_CHECK_KO` 에 매핑한다. 원천별 매핑 표, 끼워 넣기 계약, 알려진 예외, 의무와 점진의 경계는 [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 이 정한다.
 
 6. **가이드 파일과 locale 형제 파일(원본: Principle 5).** 형식의 세부 규약은 `codebase/frontend/src/content/docs/_i18n-conventions.md` 가 기준이다. 여기서는 불변 조건만 적는다.
    - 기본 파일은 `<slug>.mdx`(한국어)다. 프론트매터는 여기에만 둔다.
@@ -103,7 +103,7 @@ etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
    - `plan/in-progress/...`·`plan/complete/...` 경로
    - "별 plan `<name>`", "별도 plan", "separate plan" 처럼 내부 작업 단위를 가리키는 표현
    - `REQ-XX-NNN`, `CCH-XX-NN`, `R-XX-N` 같은 내부 앵커 ID(요구사항 ID, Rationale ID 등)
-   - 매핑 표 이름(예: `ERROR_KO`, `GRAPH_WARNING_KO`, `WARNING_KO`, `LABEL_KO`, `HINT_KO`, `GROUP_KO`, `ITEM_LABEL_KO`, `OPTION_LABEL_KO`. 자동 검출은 이 목록만 본다)과 매핑 파일 이름(`backend-labels.ts`). 컴포넌트 지역 표 이름(어시스턴트 패널 모듈의 `ERROR_MESSAGE_KEYS` 등)도 쓰지 않는다. 이 이름들은 자동 검출 목록 밖이라 사람이 검수한다.
+   - 매핑 표 이름(예: `ERROR_KO`, `GRAPH_WARNING_KO`, `WARNING_KO`, `LABEL_KO`, `HINT_KO`, `GROUP_KO`, `ITEM_LABEL_KO`, `OPTION_LABEL_KO`, `PROCEDURE_BOOK_CHECK_KO`. 자동 검출은 이 목록만 본다)과 매핑 파일 이름(`backend-labels.ts`, `procedure-book-check-labels.ts`). 컴포넌트 지역 표 이름(어시스턴트 패널 모듈의 `ERROR_MESSAGE_KEYS` 등)도 쓰지 않는다. 이 이름들은 자동 검출 목록 밖이라 사람이 검수한다.
 
    또 사용자 가이드는 지금 동작하는 상태만 적는다. "v2 (후속)", "v2 (planned)", "향후 ~ 예정", "별 plan 진입 후" 같은 로드맵 문구는 쓰지 않는다. 변경이 들어가면 그 변경 안에서 본문을 고친다. 추후 예정 안내와 내부 기준 문서 참조는 사용자를 헷갈리게 한다.
 
@@ -111,7 +111,7 @@ etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
 
 개발 과정에서 지키는 규칙이다. 제품 동작을 정하지 않고, 변경 하나 안에서 무엇을 함께 고칠지를 정한다.
 
-1. **백엔드 라벨 매핑은 같은 변경 안에서 등록한다(원본: Principle 3·3-B·3-C).** 백엔드에 사용자에게 보이는 영문(경고 메시지, 캔버스 저장을 거부하는 고정 문구, 노드 라벨·설명, `ui.*` 메타, 새 그래프 경고 규칙)을 더하면 같은 변경 안에서 `backend-labels.ts` 의 매핑을 등록한다. 매핑 누락을 뒤 변경에서 메우는 것을 정상 흐름으로 두지 않는다. 어시스턴트 SSE `error` 코드를 더하면 같은 변경 안에서 백엔드 `workflow-assistant-stream-errors.ts` 의 문구 표나 함수(한도 숫자가 문구에 들어가는 코드), 어시스턴트 패널 모듈의 `ERROR_MESSAGE_KEYS`, `assistant.*` 사전 키(ko/en), 양쪽 테스트(`workflow-assistant-stream-errors.spec.ts`, `assistant-message-error.test.tsx`)의 코드 목록을 함께 고친다. `ERROR_MESSAGE_KEYS` 선언의 리터럴 모양을 바꾸면 백엔드 테스트의 추출식도 같은 변경에서 고친다. SOP 도구 실행기 코드(`SOP_TOOL_*`)를 더하거나 분류를 바꾸면 같은 변경 안에서 `ERROR_KO` 의 설명 문장, 「절차 추적」 탭의 분류 · 짧은 표기 표(`sop-trace-labels.ts`), `editor.sopTrace.*` 사전 키(ko/en)를 함께 고친다.
+1. **백엔드 라벨 매핑은 같은 변경 안에서 등록한다(원본: Principle 3·3-B·3-C).** 백엔드에 사용자에게 보이는 영문(경고 메시지, 캔버스 저장을 거부하는 고정 문구, 노드 라벨·설명, `ui.*` 메타, 새 그래프 경고 규칙)을 더하면 같은 변경 안에서 `backend-labels.ts` 의 매핑을 등록한다. 매핑 누락을 뒤 변경에서 메우는 것을 정상 흐름으로 두지 않는다. 어시스턴트 SSE `error` 코드를 더하면 같은 변경 안에서 백엔드 `workflow-assistant-stream-errors.ts` 의 문구 표나 함수(한도 숫자가 문구에 들어가는 코드), 어시스턴트 패널 모듈의 `ERROR_MESSAGE_KEYS`, `assistant.*` 사전 키(ko/en), 양쪽 테스트(`workflow-assistant-stream-errors.spec.ts`, `assistant-message-error.test.tsx`)의 코드 목록을 함께 고친다. `ERROR_MESSAGE_KEYS` 선언의 리터럴 모양을 바꾸면 백엔드 테스트의 추출식도 같은 변경에서 고친다. SOP 도구 실행기 코드(`SOP_TOOL_*`)를 더하거나 분류를 바꾸면 같은 변경 안에서 `ERROR_KO` 의 설명 문장, 「절차 추적」 탭의 분류 · 짧은 표기 표(`sop-trace-labels.ts`), `editor.sopTrace.*` 사전 키(ko/en)를 함께 고친다. 절차집 승인 검증의 코드나 문장을 더하거나 끼우는 값을 바꾸면 같은 변경 안에서 백엔드 영문 표(`procedure-book-check-messages.ts`)와 `PROCEDURE_BOOK_CHECK_KO` 를 함께 고친다.
 
 2. **새 노드를 더하면 가이드를 함께 고친다(원본: Principle 4).** `codebase/backend/src/nodes/<cat>/<name>/` 에 새 노드 핸들러를 더하면 같은 변경 안에서 다음을 고친다.
    1. `codebase/frontend/src/content/docs/02-nodes/<cat>.mdx`: 카테고리 페이지에 노드 항목을 더한다. `<cat>` 은 백엔드 디렉터리 이름과 가이드 파일 이름이 다를 수 있다(백엔드 `trigger` · `integration`, 가이드 `triggers.mdx` · `integrations.mdx`).
@@ -132,7 +132,7 @@ etag: "sha256-a62131ae7a42d1837a5617cdbe6ee30f31a08317775e9dd351c197dfb027901a"
 | 2(위젯 화면 틀 ko/en 동등성) | 위젯 로컬 카탈로그 동등성 테스트(`catalog.test.ts`, [웹채팅 위젯](../CLE-WEBCHAT/CLE-WEBCHAT-WIDGET.md)) | 빌드 실패 |
 | 3(백엔드 라벨 매핑) | `backend-labels.test.ts` 의 `backend-labels parity`. 백엔드 `*.schema.ts` 에서 정적으로 뽑은 `warningRules[].message`·`NodeMetadata.label`·`NodeMetadata.description` 과 매핑 표 키의 차집합을 본다. 정적 파싱이라 동적 메시지(`` `${...}` ``), 명령형 `validateConfig` 반환, import 한 상수는 보지 못한다. 캔버스 저장을 거부하는 고정 문구는 같은 테스트가 손으로 적은 목록을 서버 소스와 `WARNING_KO` 에 대조한다([워크플로우 에디터 §저장이 거부되거나 실패할 때](../CLE-WF/CLE-WF-EDITOR.md#저장이-거부되거나-실패할-때)) | 빌드 실패 |
 | 4(`ui.*` 메타 매핑) | `ui-label-parity.test.ts`. 백엔드 `*.schema.ts` 를 문자열로 읽어 정규식으로 `label`·`hint`·`group`·`itemLabel` 리터럴을 뽑고(`z.toJSONSchema` 런타임 덤프가 아니라 정적 파싱이라 `label: someConst` 같은 동적 표현은 보지 못한다), `LABEL_KO`·`OPTION_LABEL_KO`·`NODE_LABEL_KO`·`HINT_KO`·`GROUP_KO`·`ITEM_LABEL_KO` 에 있는지 본다. [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 와 같은 "갱신 위치 여럿을 함께 바꾼다" 원칙이다 | 단방향 래칫. `KNOWN_MISSES` baseline 을 넘으면 빌드 실패 |
-| 5(코드·동적 메시지 매핑) | `backend-labels.test.ts` 의 그래프 경고 규칙 ID 동등성(`GRAPH_WARNING_RULES_BY_TYPE` 의 규칙, 그래프 수준 규칙(`UNESCAPABLE_CYCLE_RULE_ID`), 테스트의 백엔드 전용 목록에 등록한 규칙의 `ruleId` 가 모두 `GRAPH_WARNING_KO` 에 있는가. 백엔드 전용 규칙은 그 목록에 등록해야 가드가 본다. [그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md) 참고)과 등록 에러 코드 동등성(사용자 노출용으로 등록한 코드, 처음은 `GRAPH_VALIDATION_FAILED`, 이 `ERROR_KO` 에 있는가). 어시스턴트 SSE `error` 코드는 위 등록 코드 집합에 들어가지 않는다. 백엔드 문구 표와 프론트엔드 `ERROR_MESSAGE_KEYS` 의 코드 집합은 백엔드 테스트(`workflow-assistant-stream-errors.spec.ts`)가 프론트엔드 소스의 `ERROR_MESSAGE_KEYS` 리터럴을 읽어 맞춘다. `backend-checks` 의 경로 목록에 그 프론트엔드 파일이 있어 프론트엔드만 바꾼 변경에서도 이 테스트가 돈다. 코드마다 사전 문구가 나오는지는 프론트엔드 테스트(`assistant-message-error.test.tsx`)가 따로 본다. 통합 화면 에러 코드는 `integration-error-codes.test.ts` 가 코드마다 사전 키를 단언하고 매핑 값의 타입(`TranslationKey`)이 사전에 없는 키를 타입 검사에서 막는다. 공용 코드 매핑은 프론트엔드 `server-error-messages.test.ts` 가 백엔드 `modules/auth` 가 내는 코드와 매핑을 대조한다. SOP 도구 실행기 코드는 `backend-labels.test.ts` 가 백엔드 `SOP_TOOL_CODES` 키와 `ERROR_KO` 의 `SOP_TOOL_*` 키를 맞추고 `sop-trace-labels.test.ts` 가 「절차 추적」 탭 표 `TOOL_CODE` · `ERROR_CLASS` 의 키를 백엔드 코드 표 · 분류 유니온과 맞춘다(둘 다 백엔드 원문을 정규식으로 읽는다). 영문으로 옮긴 범위의 응답 `message` 에 한국어가 들어가는 것은 백엔드 `server-message-language.spec.ts` 가 막는다. 두 가드가 보는 범위는 [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 이 정한다 | 빌드 실패 |
+| 5(코드·동적 메시지 매핑) | `backend-labels.test.ts` 의 그래프 경고 규칙 ID 동등성(`GRAPH_WARNING_RULES_BY_TYPE` 의 규칙, 그래프 수준 규칙(`UNESCAPABLE_CYCLE_RULE_ID`), 테스트의 백엔드 전용 목록에 등록한 규칙의 `ruleId` 가 모두 `GRAPH_WARNING_KO` 에 있는가. 백엔드 전용 규칙은 그 목록에 등록해야 가드가 본다. [그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md) 참고)과 등록 에러 코드 동등성(사용자 노출용으로 등록한 코드, 처음은 `GRAPH_VALIDATION_FAILED`, 이 `ERROR_KO` 에 있는가). 어시스턴트 SSE `error` 코드는 위 등록 코드 집합에 들어가지 않는다. 백엔드 문구 표와 프론트엔드 `ERROR_MESSAGE_KEYS` 의 코드 집합은 백엔드 테스트(`workflow-assistant-stream-errors.spec.ts`)가 프론트엔드 소스의 `ERROR_MESSAGE_KEYS` 리터럴을 읽어 맞춘다. `backend-checks` 의 경로 목록에 그 프론트엔드 파일이 있어 프론트엔드만 바꾼 변경에서도 이 테스트가 돈다. 코드마다 사전 문구가 나오는지는 프론트엔드 테스트(`assistant-message-error.test.tsx`)가 따로 본다. 통합 화면 에러 코드는 `integration-error-codes.test.ts` 가 코드마다 사전 키를 단언하고 매핑 값의 타입(`TranslationKey`)이 사전에 없는 키를 타입 검사에서 막는다. 공용 코드 매핑은 프론트엔드 `server-error-messages.test.ts` 가 백엔드 `modules/auth` 가 내는 코드와 매핑을 대조한다. SOP 도구 실행기 코드는 `backend-labels.test.ts` 가 백엔드 `SOP_TOOL_CODES` 키와 `ERROR_KO` 의 `SOP_TOOL_*` 키를 맞추고 `sop-trace-labels.test.ts` 가 「절차 추적」 탭 표 `TOOL_CODE` · `ERROR_CLASS` 의 키를 백엔드 코드 표 · 분류 유니온과 맞춘다(둘 다 백엔드 원문을 정규식으로 읽는다). 절차집 승인 검증 문구는 `procedure-book-check-labels.test.ts` 가 백엔드 영문 표와 `PROCEDURE_BOOK_CHECK_KO` 의 키 · 끼우는 값 이름을 맞춘다. 영문으로 옮긴 범위의 응답 `message` 에 한국어가 들어가는 것은 백엔드 `server-message-language.spec.ts` 가 막는다. 두 가드가 보는 범위는 [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 이 정한다 | 빌드 실패 |
 | 5(원천 표 4행인 통합 화면 에러 토스트의 괄호에 붙는 서버 `message`, [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)) | 없음 | 사람 검수. 표에 코드를 더하는 리뷰에서 확인한다 |
 | 6(섹션 라벨) | `locale.test.ts` 의 `SECTION_LABELS_BY_LOCALE coverage` | 빌드 실패 |
 | 6(영어 형제 파일은 본문만) | `registry.test.ts` 의 영어 형제 파일 프론트매터 검사 | 빌드 실패 |

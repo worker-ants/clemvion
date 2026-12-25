@@ -13,8 +13,8 @@ import { describe, it, expect, beforeAll } from "vitest";
  * - 단일 라인 카운트라 false-positive 가능 (예: dict path 가 i18n 키처럼
  *   보이는 텍스트라도 한국어 라인이면 카운트). baseline 이 현재 상태를 캡쳐해
  *   "감소 가능, 증가 불가" 보증을 제공.
- * - 의도된 한국어 보유 영역(dict/, backend-labels.ts, content/, 테스트,
- *   fixtures, stories) 은 화이트리스트로 제외.
+ * - 의도된 한국어 보유 영역(dict/, backend-labels.ts, procedure-book-check-labels.ts,
+ *   content/, 테스트, fixtures, stories) 은 화이트리스트로 제외.
  * - 갱신: `BASELINE_UPDATE=1` 환경변수로 baseline.json 자동 갱신.
  *
  * 결정적 ESLint custom rule (P2-a) 의 대체 가드 — 룰 작성·예외 관리 부담이
@@ -46,6 +46,7 @@ function isExcluded(relPath: string): boolean {
   if (p.includes("/fixtures/") || p.includes("/fixtures-broken/")) return true;
   if (p.includes("/i18n/dict/")) return true;
   if (p === "lib/i18n/backend-labels.ts") return true;
+  if (p === "lib/i18n/procedure-book-check-labels.ts") return true;
   if (p.includes("/content/docs/")) return true;
   return false;
 }

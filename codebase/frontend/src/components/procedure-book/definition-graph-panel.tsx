@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { AlertCircle, AlertTriangle, ArrowRight, ExternalLink, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
+import { translateProcedureBookCheckIssue } from "@/lib/i18n/procedure-book-check-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import { cn } from "@/lib/utils/cn";
 import type {
   ProcedureBookCheckIssue,
@@ -92,6 +94,7 @@ function IdList({ ids }: { ids: string[] }) {
 
 function IssueList({ issues }: { issues: ProcedureBookCheckIssue[] }) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   if (issues.length === 0) return null;
   return (
     <Section title={t("procedureBooks.graph.panel.issues")}>
@@ -109,7 +112,7 @@ function IssueList({ issues }: { issues: ProcedureBookCheckIssue[] }) {
               )}
             >
               <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{issue.message}</span>
+              <span>{translateProcedureBookCheckIssue(issue, locale)}</span>
             </li>
           );
         })}

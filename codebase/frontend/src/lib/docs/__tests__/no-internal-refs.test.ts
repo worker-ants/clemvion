@@ -22,8 +22,9 @@ import { collectMdxFiles, repoRoot } from "./impl-anchor-parse";
 //     `spec:` list holds NERV keys on purpose; it is stripped with the
 //     frontmatter before this scan.
 //   - Internal i18n mapping table names (ERROR_KO / WARNING_KO / LABEL_KO
-//     / HINT_KO / GROUP_KO / ITEM_LABEL_KO / OPTION_LABEL_KO)
-//   - The backend-labels.ts filename
+//     / HINT_KO / GROUP_KO / ITEM_LABEL_KO / OPTION_LABEL_KO /
+//     PROCEDURE_BOOK_CHECK_KO)
+//   - The mapping filenames (backend-labels.ts, procedure-book-check-labels.ts)
 //
 // If you legitimately need to reference one of these in writing, the right
 // move is to translate it into a user-facing concept — never to suppress
@@ -79,13 +80,13 @@ const FORBIDDEN: ForbiddenPattern[] = [
   {
     name: "internal i18n mapping table name",
     regex:
-      /\b(?:ERROR_KO|GRAPH_WARNING_KO|WARNING_KO|LABEL_KO|HINT_KO|GROUP_KO|ITEM_LABEL_KO|OPTION_LABEL_KO)\b/g,
+      /\b(?:ERROR_KO|GRAPH_WARNING_KO|WARNING_KO|LABEL_KO|HINT_KO|GROUP_KO|ITEM_LABEL_KO|OPTION_LABEL_KO|PROCEDURE_BOOK_CHECK_KO)\b/g,
     hint: "프론트 i18n 매핑 테이블 이름(ERROR_KO 등)은 사용자 가이드 본문에 노출하지 말 것. 매핑은 내부 구현이라 사용자 안내에는 등장할 이유가 없어요.",
   },
   {
-    name: "backend-labels.ts filename",
-    regex: /\bbackend-labels\.ts\b/g,
-    hint: "내부 매핑 파일 이름(backend-labels.ts)을 본문에 노출하지 말 것. 사용자가 손댈 수 없는 내부 구현 파일이에요.",
+    name: "i18n mapping filename",
+    regex: /\b(?:backend-labels|procedure-book-check-labels)\.ts\b/g,
+    hint: "내부 매핑 파일 이름(backend-labels.ts · procedure-book-check-labels.ts)을 본문에 노출하지 말 것. 사용자가 손댈 수 없는 내부 구현 파일이에요.",
   },
 ];
 
@@ -120,6 +121,16 @@ describe("forbidden patterns — samples", () => {
       "CLE-T-BDRZVX",
     ]);
     expect(hits(re, "CYCLE-COUNT cle-wf-editor CLE- ICLE-X")).toEqual([]);
+  });
+
+  it("화면 문구 매핑 표와 매핑 파일의 이름을 잡아요", () => {
+    expect(hits(byName("internal i18n mapping table name"), "ERROR_KO 와 PROCEDURE_BOOK_CHECK_KO")).toEqual([
+      "ERROR_KO",
+      "PROCEDURE_BOOK_CHECK_KO",
+    ]);
+    expect(
+      hits(byName("i18n mapping filename"), "backend-labels.ts · procedure-book-check-labels.ts · my-labels.ts"),
+    ).toEqual(["backend-labels.ts", "procedure-book-check-labels.ts"]);
   });
 
   it("요구사항 ID 를 잡고 비슷한 낱말은 건너뛰어요", () => {

@@ -7,7 +7,10 @@ import {
   CHECK_WARNINGS_ONLY,
   CHECK_WITH_ISSUES,
   createWrapper,
+  DANGLING_NEXT,
+  DANGLING_NEXT_KO,
   makeBook,
+  STORED_WARNING,
 } from "./procedure-book-fixtures";
 
 vi.mock("next/navigation", () => ({
@@ -72,6 +75,20 @@ describe("ApproveDialog", () => {
     expect(screen.getByText("2 workflows use this procedure book")).toBeInTheDocument();
     expect(checkMock).toHaveBeenCalledWith(BOOK_ID);
     expect(screen.getByText(/Ongoing conversations use the new version/)).toBeInTheDocument();
+  });
+
+  it("남은 경고를 화면 언어에 맞는 문장으로 보여 줘요", async () => {
+    const warning = { ...DANGLING_NEXT, severity: "warning" as const };
+    checkMock.mockResolvedValue({ ok: true, errorCount: 0, warningCount: 2, issues: [warning, STORED_WARNING] });
+
+    await renderDialog();
+    expect(await screen.findByText(DANGLING_NEXT.message)).toBeInTheDocument();
+    expect(screen.getByText(STORED_WARNING.message)).toBeInTheDocument();
+
+    act(() => useLocaleStore.setState({ locale: "ko" }));
+    expect(screen.getByText(DANGLING_NEXT_KO)).toBeInTheDocument();
+    expect(screen.queryByText(DANGLING_NEXT.message)).not.toBeInTheDocument();
+    expect(screen.getByText(STORED_WARNING.message)).toBeInTheDocument();
   });
 
   it("메모와 화면이 읽은 revision 을 보내고 새 버전이면 알린 뒤 닫아요", async () => {

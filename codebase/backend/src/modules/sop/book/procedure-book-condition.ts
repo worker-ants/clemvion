@@ -1,3 +1,8 @@
+import type {
+  CheckMessageParams,
+  ConditionSyntaxReason,
+} from './procedure-book-check-messages';
+
 /**
  * 절차집 조건식(JSONLogic 부분집합)의 문법 검사와 변수 이름 모으기. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「조건식」,
  * `CLE-SOP-TURN-CASE` 「조건식 변수」. 원형은 agent-demo `packages/core/src/condition/validate.ts` 다.
@@ -106,6 +111,14 @@ function operands(args: unknown): unknown[] {
   return Array.isArray(args) ? args : [args];
 }
 
+/** 조건식 문법 문제 하나. 문장은 승인 검증 영문 표의 `condition-syntax:<reason>` 이다. */
+export type ProcedureBookConditionProblem = {
+  [Reason in ConditionSyntaxReason]: {
+    reason: Reason;
+    params: CheckMessageParams<`condition-syntax:${Reason}`>;
+  };
+}[ConditionSyntaxReason];
+
 /**
  * 조건식의 문법 문제를 찾는다. 빈 배열이면 문법이 맞다. 없는 조건식(`undefined` · `null`)은 문제가 없다.
  *
@@ -114,12 +127,12 @@ function operands(args: unknown): unknown[] {
  * - `var` · `has` · `hasSource` · `daysSince` · `!` · `!!` · `length` 는 인자 수를 본다.
  * - `hasSource` 의 둘째 인자가 문자열이면 값 출처 태그여야 한다.
  *
- * @param location 메시지 앞에 붙일 조건식 안 위치. 문제마다 `<location>.<연산자>[<n>]` 처럼 내려간다.
+ * @param location 설명 앞에 붙일 조건식 안 위치(`params.location`). 문제마다 `<location>.<연산자>[<n>]` 처럼 내려간다.
  */
 export function validateProcedureBookCondition(
   rule: unknown,
   location = '$',
-): string[] {
+): ProcedureBookConditionProblem[] {
   if (rule === null || rule === undefined) return [];
   if (Array.isArray(rule)) {
     return rule.flatMap((item, index) =>
@@ -131,28 +144,33 @@ export function validateProcedureBookCondition(
   const keys = Object.keys(rule);
   if (keys.length !== 1) {
     return [
-      `${location}: 연산자 객체에는 키가 하나만 있어야 합니다 (받은 키: ${keys.join(', ') || '없음'})`,
+      keys.length === 0
+        ? { reason: 'no-key', params: { location } }
+        : {
+            reason: 'multiple-keys',
+            params: { location, keys: keys.join(', ') },
+          },
     ];
   }
   const [operator] = keys;
   if (!OPERATORS.has(operator)) {
-    return [`${location}: 알 수 없는 연산자입니다 ('${operator}')`];
+    return [{ reason: 'unknown-operator', params: { location, operator } }];
   }
 
   const args = operands(rule[operator]);
-  const problems: string[] = [];
+  const problems: ProcedureBookConditionProblem[] = [];
   const arity = ARITY[operator];
   if (arity && (args.length < arity[0] || args.length > arity[1])) {
-    problems.push(
-      `${location}: '${operator}' 연산자의 인자는 ${arity[0]}~${arity[1]}개여야 합니다 (받은 개수: ${args.length})`,
-    );
+    const [min, max] = arity;
+    problems.push({
+      reason: 'argument-count',
+      params: { location, operator, min, max, count: args.length },
+    });
   }
   if (operator === 'hasSource') {
     const tag = args[1];
     if (typeof tag === 'string' && !SOURCE_TAGS.has(tag)) {
-      problems.push(
-        `${location}: hasSource 의 두 번째 인자는 값 출처 태그여야 합니다 (받은 값: ${tag})`,
-      );
+      problems.push({ reason: 'source-tag', params: { location, tag } });
     }
   }
   return problems.concat(

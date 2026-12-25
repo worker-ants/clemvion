@@ -866,7 +866,12 @@ describe('checkProcedureBookBindings', () => {
         })),
       );
       for (const issue of result.issues.filter((item) => item.code === code)) {
-        expect(issue.message).toMatch(/[가-힣]/);
+        // 끼운 값(필드 이름)은 한국어일 수 있어서 빼고 본다.
+        const sentence = Object.values(issue.params ?? {}).reduce<string>(
+          (text, value) => text.replaceAll(String(value), ''),
+          issue.message,
+        );
+        expect(sentence).not.toMatch(/[ㄱ-ㆎ가-힣]/);
       }
       expect(result.ok).toBe(
         severity === 'warning'

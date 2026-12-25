@@ -4,7 +4,7 @@ import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event"
 import { useEffect, type ReactNode } from "react";
 import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { useLocaleStore } from "@/lib/stores/locale-store";
-import { createWrapper, makeBook } from "./procedure-book-fixtures";
+import { createWrapper, DANGLING_NEXT, DANGLING_NEXT_KO, makeBook, STORED_WARNING } from "./procedure-book-fixtures";
 
 /**
  * 「그래프」 탭(CLE-SOP-BOOK-UI-GRAPH, REQ-SOPBOOK-041~046)의 화면 동작. 캔버스(`@xyflow/react`)는 jsdom 에서
@@ -241,6 +241,23 @@ describe("그래프 탭 — 그리기(REQ-SOPBOOK-041)", () => {
     expect(within(node("procedure:1")).getByTestId("graph-node-issues")).toBeTruthy();
     clickNode("procedure:1");
     expect(within(screen.getByTestId("graph-panel-issues")).getByText("lost 가 없어요")).toBeTruthy();
+  });
+});
+
+describe("그래프 탭 — 검증 문구의 언어(CLE-UI-I18N-BACKEND 규칙 5)", () => {
+  it("노드 도움말과 옆 패널에 화면 언어에 맞는 문장을 보인다", () => {
+    const issue = { ...DANGLING_NEXT, target: "start" };
+    const stored = { ...STORED_WARNING, target: "start" };
+    renderTab({ issues: [issue, stored] });
+    clickNode("procedure:1");
+    expect(node("procedure:1").title).toBe(`${DANGLING_NEXT_KO}\n${stored.message}`);
+    expect(within(screen.getByTestId("graph-panel-issues")).getByText(DANGLING_NEXT_KO)).toBeTruthy();
+    expect(within(screen.getByTestId("graph-panel-issues")).getByText(stored.message)).toBeTruthy();
+
+    act(() => useLocaleStore.setState({ locale: "en" }));
+    expect(node("procedure:1").title).toBe(`${issue.message}\n${stored.message}`);
+    expect(within(screen.getByTestId("graph-panel-issues")).getByText(issue.message)).toBeTruthy();
+    expect(within(screen.getByTestId("graph-panel-issues")).getByText(stored.message)).toBeTruthy();
   });
 });
 

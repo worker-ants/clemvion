@@ -45,24 +45,48 @@ describe('validateProcedureBookCondition', () => {
         { and: [{ regex: ['a', 'b'] }] },
         'condition',
       ),
-    ).toEqual(["condition.and[0]: 알 수 없는 연산자입니다 ('regex')"]);
+    ).toEqual([
+      {
+        reason: 'unknown-operator',
+        params: { location: 'condition.and[0]', operator: 'regex' },
+      },
+    ]);
   });
 
   it('키가 둘 이상이거나 없는 연산자 객체는 알린다', () => {
     expect(validateProcedureBookCondition({ var: 'a', has: 'b' })).toEqual([
-      '$: 연산자 객체에는 키가 하나만 있어야 합니다 (받은 키: var, has)',
+      { reason: 'multiple-keys', params: { location: '$', keys: 'var, has' } },
     ]);
     expect(validateProcedureBookCondition({})).toEqual([
-      '$: 연산자 객체에는 키가 하나만 있어야 합니다 (받은 키: 없음)',
+      { reason: 'no-key', params: { location: '$' } },
     ]);
   });
 
   it('인자 수가 틀린 연산자를 알린다', () => {
     expect(validateProcedureBookCondition({ has: ['a', 'b'] })).toEqual([
-      "$: 'has' 연산자의 인자는 1~1개여야 합니다 (받은 개수: 2)",
+      {
+        reason: 'argument-count',
+        params: { location: '$', operator: 'has', min: 1, max: 1, count: 2 },
+      },
     ]);
     expect(validateProcedureBookCondition({ hasSource: ['a'] })).toEqual([
-      "$: 'hasSource' 연산자의 인자는 2~2개여야 합니다 (받은 개수: 1)",
+      {
+        reason: 'argument-count',
+        params: {
+          location: '$',
+          operator: 'hasSource',
+          min: 2,
+          max: 2,
+          count: 1,
+        },
+      },
+    ]);
+    // 최소와 최대가 다른 연산자는 var 뿐이다. 두 값이 뒤바뀌면 여기서 드러난다.
+    expect(validateProcedureBookCondition({ var: ['a', 'b', 'c'] })).toEqual([
+      {
+        reason: 'argument-count',
+        params: { location: '$', operator: 'var', min: 1, max: 2, count: 3 },
+      },
     ]);
   });
 
@@ -70,13 +94,16 @@ describe('validateProcedureBookCondition', () => {
     expect(
       validateProcedureBookCondition({ hasSource: ['a', 'guess'] }),
     ).toEqual([
-      '$: hasSource 의 두 번째 인자는 값 출처 태그여야 합니다 (받은 값: guess)',
+      { reason: 'source-tag', params: { location: '$', tag: 'guess' } },
     ]);
   });
 
   it('배열 최상위의 원소도 본다', () => {
     expect(validateProcedureBookCondition([{ nope: 1 }], 'terminal')).toEqual([
-      "terminal[0]: 알 수 없는 연산자입니다 ('nope')",
+      {
+        reason: 'unknown-operator',
+        params: { location: 'terminal[0]', operator: 'nope' },
+      },
     ]);
   });
 });

@@ -55,16 +55,6 @@ const PROCEDURE_ID_PATTERN = /^[\x20-\x7E]+$/;
 const RESERVED_IDS: ReadonlySet<string> = new Set(PROCEDURE_BOOK_RESERVED_IDS);
 const ROLES: ReadonlySet<string> = new Set(SOP_PRINCIPAL_ROLES);
 
-const KIND_LABEL: Readonly<Record<CheckTarget['kind'], string>> = {
-  class: '클래스',
-  instance: '인스턴스',
-  relation: '관계',
-  edge: '간선',
-  procedure: '절차',
-  tool: '계약',
-  guide: '안내 문서',
-};
-
 /** 코드 포인트 수 */
 function codePointLength(text: string): number {
   return [...text].length;
@@ -85,7 +75,7 @@ function checkDuplicates(
     ctx.issues.error(
       'duplicate-id',
       at,
-      `ID 가 겹칩니다 ('${at.target}', 먼저 쓴 곳: ${KIND_LABEL[earlier.kind]})`,
+      { id: at.target, firstKind: earlier.kind },
       path,
     );
   }
@@ -106,7 +96,7 @@ export function checkIdentifiers(ctx: DefinitionCheckContext): void {
       ctx.issues.error(
         'reserved-id',
         at,
-        `'${at.target}' 는 예약어라 ID 로 쓸 수 없습니다 (예약어: ${PROCEDURE_BOOK_RESERVED_IDS.join(', ')})`,
+        { id: at.target, reserved: PROCEDURE_BOOK_RESERVED_IDS.join(', ') },
         'id',
       );
     }
@@ -136,7 +126,7 @@ export function checkIdentifiers(ctx: DefinitionCheckContext): void {
       ctx.issues.error(
         'bad-procedure-id',
         procedureTarget(index, procedure.id),
-        `절차 ID 는 ${PROCEDURE_ID_MAX_LENGTH}자 이하이고 ASCII 인쇄 가능 문자(U+0020~U+007E)만 쓸 수 있습니다 (${length}자)`,
+        { max: PROCEDURE_ID_MAX_LENGTH, length },
         'id',
       );
     }
@@ -156,9 +146,9 @@ function checkVerifyTool(
   const tool = ctx.toolById.get(item.verifyTool);
   if (tool === undefined) {
     ctx.issues.error(
-      'dangling-tool',
+      'dangling-tool:verify',
       at,
-      `확인 계약을 찾을 수 없습니다 (verifyTool: '${item.verifyTool}')`,
+      { tool: item.verifyTool },
       'verifyTool',
     );
     return;
@@ -167,15 +157,15 @@ function checkVerifyTool(
     ctx.issues.error(
       'verify-not-read',
       at,
-      `확인 계약은 읽기(read) 계약이어야 합니다 ('${tool.id}': '${tool.type}')`,
+      { tool: tool.id, type: tool.type },
       'verifyTool',
     );
   }
   if (tool.returns === 'guides') {
     ctx.issues.error(
-      'search-tool-misplaced',
+      'search-tool-misplaced:verify',
       at,
-      `안내 문서 검색 계약은 확인 계약으로 쓸 수 없습니다. 검색은 절차의 guides.search 로만 합니다 ('${tool.id}')`,
+      { tool: tool.id },
       'verifyTool',
     );
   }
@@ -192,7 +182,7 @@ function checkClasses(ctx: DefinitionCheckContext): void {
       ctx.issues.error(
         'dangling-parent',
         at,
-        `상위 클래스를 찾을 수 없습니다 (parent: '${item.parent}')`,
+        { parent: item.parent },
         'parent',
       );
     }
@@ -204,7 +194,7 @@ function checkClasses(ctx: DefinitionCheckContext): void {
         ctx.issues.error(
           'identifier-ambiguous',
           at,
-          `식별자 이름 '${item.identifier}' 를 클래스 '${owner}' 도 씁니다. 요청 건 잠금 키의 종류가 정해지지 않습니다`,
+          { identifier: item.identifier, owner },
           'identifier',
         );
       }
@@ -218,7 +208,7 @@ function checkClasses(ctx: DefinitionCheckContext): void {
       ctx.issues.error(
         'bad-identifier',
         at,
-        `식별자가 속성 목록에 없습니다 (identifier: '${item.identifier}')`,
+        { identifier: item.identifier },
         'identifier',
       );
     }
@@ -227,12 +217,7 @@ function checkClasses(ctx: DefinitionCheckContext): void {
       hasProperties &&
       !item.properties.includes(item.owner)
     ) {
-      ctx.issues.error(
-        'bad-owner',
-        at,
-        `소유자 속성이 속성 목록에 없습니다 (owner: '${item.owner}')`,
-        'owner',
-      );
+      ctx.issues.error('bad-owner', at, { owner: item.owner }, 'owner');
     }
     checkVerifyTool(ctx, item, at);
   });
@@ -246,7 +231,7 @@ function checkClasses(ctx: DefinitionCheckContext): void {
     ctx.issues.error(
       'parent-cycle',
       classTarget(classOrder.get(cycle[0]) ?? 0, cycleLabel(cycle)),
-      `상위 클래스(parent) 관계가 순환합니다`,
+      {},
     );
   }
 }
@@ -260,16 +245,16 @@ function checkInstances(ctx: DefinitionCheckContext): void {
       ctx.issues.error(
         'dangling-class',
         at,
-        `클래스를 찾을 수 없습니다 (classId: '${item.classId}')`,
+        { classId: item.classId },
         'classId',
       );
     }
     for (const guideId of item.guides) {
       if (!ctx.guideById.has(guideId)) {
         ctx.issues.error(
-          'dangling-guide',
+          'dangling-guide:instance',
           at,
-          `안내 문서를 찾을 수 없습니다 (guides: '${guideId}')`,
+          { guide: guideId },
           'guides',
         );
       }
@@ -290,25 +275,15 @@ function checkEdges(ctx: DefinitionCheckContext): void {
       ctx.issues.error(
         'dangling-relation',
         at,
-        `선언하지 않은 관계입니다 ('${edge.name}')`,
+        { relation: edge.name },
         'name',
       );
     }
     if (!known(edge.from)) {
-      ctx.issues.error(
-        'dangling-edge',
-        at,
-        `간선의 출발 ID 가 클래스 · 인스턴스 · 절차에 없습니다 (from: '${edge.from}')`,
-        'from',
-      );
+      ctx.issues.error('dangling-edge:from', at, { id: edge.from }, 'from');
     }
     if (!known(edge.to)) {
-      ctx.issues.error(
-        'dangling-edge',
-        at,
-        `간선의 도착 ID 가 클래스 · 인스턴스 · 절차에 없습니다 (to: '${edge.to}')`,
-        'to',
-      );
+      ctx.issues.error('dangling-edge:to', at, { id: edge.to }, 'to');
     }
   });
 }
@@ -324,25 +299,31 @@ function unknownRoles(roles: readonly string[]): string[] {
   return roles.filter((role) => !ROLES.has(role));
 }
 
+/** `unknown-role` 문장에 끼울 값 */
+function unknownRoleParams(unknown: readonly string[]): {
+  unknown: string;
+  roles: string;
+} {
+  return {
+    unknown: unknown.join(', '),
+    roles: SOP_PRINCIPAL_ROLES.join(', '),
+  };
+}
+
 /** 도구 계약 */
 export function checkTools(ctx: DefinitionCheckContext): void {
   ctx.definition.tools.forEach((tool, index) => {
     const at = toolTarget(index, tool.id);
     if (tool.access === 'owner') {
       if (tool.owner === undefined) {
-        ctx.issues.error(
-          'missing-owner',
-          at,
-          `접근 권한이 소유자(owner)인데 소유자 확인 규칙(owner)이 없습니다`,
-          'owner',
-        );
+        ctx.issues.error('missing-owner', at, {}, 'owner');
       } else {
         const ownerClass = ctx.classById.get(tool.owner.class);
         if (ownerClass === undefined) {
           ctx.issues.error(
             'dangling-owner-class',
             at,
-            `소유자 확인 클래스를 찾을 수 없습니다 (owner.class: '${tool.owner.class}')`,
+            { classId: tool.owner.class },
             'owner.class',
           );
         } else if (
@@ -352,46 +333,31 @@ export function checkTools(ctx: DefinitionCheckContext): void {
           ctx.issues.error(
             'bad-owner-via',
             at,
-            `소유자 확인 속성이 클래스 '${ownerClass.id}' 에 없습니다 (owner.via: '${tool.owner.via}')`,
+            { classId: ownerClass.id, via: tool.owner.via },
             'owner.via',
           );
         }
       }
     }
     if (tool.access === 'role' && tool.requiredRoles.length === 0) {
-      ctx.issues.error(
-        'missing-roles',
-        at,
-        `접근 권한이 역할(role)인데 필요한 역할(requiredRoles)이 비었습니다`,
-        'requiredRoles',
-      );
+      ctx.issues.error('missing-roles', at, {}, 'requiredRoles');
     }
     if (Object.hasOwn(tool.output, 'rows')) {
-      ctx.issues.error(
-        'reserved-output-name',
-        at,
-        `출력 필드 이름으로 'rows' 를 쓸 수 없습니다. 목록 계약의 행이 실행 결과의 output.rows 에 실립니다`,
-        'output.rows',
-      );
+      ctx.issues.error('reserved-output-name', at, {}, 'output.rows');
     }
     if (
       tool.returns === 'data' &&
       tool.rows === undefined &&
       Object.keys(tool.output).length === 0
     ) {
-      ctx.issues.warning(
-        'output-unspecified',
-        at,
-        `출력 규격(output · rows)이 없어 실행 결과를 검사하지 않습니다. 돌려주는 필드를 적으세요`,
-        'output',
-      );
+      ctx.issues.warning('output-unspecified', at, {}, 'output');
     }
     const unknown = unknownRoles(tool.requiredRoles);
     if (unknown.length > 0) {
       ctx.issues.warning(
         'unknown-role',
         at,
-        `역할 표에 없는 이름입니다 (${unknown.join(', ')}). 어떤 고객과도 맞지 않습니다 (역할: ${SOP_PRINCIPAL_ROLES.join(', ')})`,
+        unknownRoleParams(unknown),
         'requiredRoles',
       );
     }
@@ -404,18 +370,17 @@ export function checkGuides(ctx: DefinitionCheckContext): void {
     const at = guideTarget(index, guide.id);
     const embeddingLength = codePointLength(guideEmbeddingText(guide));
     if (embeddingLength > GUIDE_EMBEDDING_MAX_CHARS) {
-      ctx.issues.error(
-        'guide-embedding-too-long',
-        at,
-        `제목 · 빈 줄 · 본문을 이은 글이 ${GUIDE_EMBEDDING_MAX_CHARS}자를 넘습니다 (${embeddingLength}자). 승인 때 문서 하나를 벡터 하나로 임베딩하고 글을 자르지 않습니다. 문서를 나누세요`,
-      );
+      ctx.issues.error('guide-embedding-too-long', at, {
+        max: GUIDE_EMBEDDING_MAX_CHARS,
+        length: embeddingLength,
+      });
     }
     const bodyLength = codePointLength(guide.body);
     if (bodyLength > GUIDE_BODY_WARN_CHARS) {
       ctx.issues.warning(
         'guide-long',
         at,
-        `본문이 ${GUIDE_BODY_WARN_CHARS}자를 넘습니다 (${bodyLength}자). 문서 하나가 검색 한 단위라 길면 검색이 흐려집니다. 나누세요`,
+        { max: GUIDE_BODY_WARN_CHARS, length: bodyLength },
         'body',
       );
     }
@@ -425,7 +390,7 @@ export function checkGuides(ctx: DefinitionCheckContext): void {
       ctx.issues.warning(
         'guide-boundary-tag',
         at,
-        `데이터 경계 태그 이름이 있습니다. 전달할 때 표시용 문자로 바뀝니다. 지시문을 담은 문서인지 확인하세요`,
+        {},
         inTitle && inBody ? undefined : inTitle ? 'title' : 'body',
       );
     }
@@ -434,7 +399,7 @@ export function checkGuides(ctx: DefinitionCheckContext): void {
       ctx.issues.warning(
         'unknown-role',
         at,
-        `역할 표에 없는 이름입니다 (${unknown.join(', ')}). 어떤 고객과도 맞지 않습니다 (역할: ${SOP_PRINCIPAL_ROLES.join(', ')})`,
+        unknownRoleParams(unknown),
         'acl.roles',
       );
     }

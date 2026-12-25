@@ -5,6 +5,8 @@ import { AlertCircle, AlertTriangle, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
 import { useT } from "@/lib/i18n";
+import { translateProcedureBookCheckIssue } from "@/lib/i18n/procedure-book-check-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import type {
   ProcedureBookCheckIssue,
   ProcedureBookCheckKind,
@@ -134,6 +136,7 @@ function Field({
 
 function IssueMarker({ issues }: { issues: ProcedureBookCheckIssue[] | undefined }) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   if (!issues || issues.length === 0) return null;
   const errors = issues.filter((issue) => issue.severity === "error").length;
   const warnings = issues.length - errors;
@@ -144,7 +147,7 @@ function IssueMarker({ issues }: { issues: ProcedureBookCheckIssue[] | undefined
         "inline-flex items-center gap-1 text-xs",
         errors > 0 ? "text-[hsl(var(--destructive))]" : "text-amber-600 dark:text-amber-400",
       )}
-      title={issues.map((issue) => issue.message).join("\n")}
+      title={issues.map((issue) => translateProcedureBookCheckIssue(issue, locale)).join("\n")}
     >
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       {t("procedureBooks.definition.issueCount", { errors, warnings })}

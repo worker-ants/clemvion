@@ -22,7 +22,8 @@ import { formatDefinitionPath } from './procedure-book-errors';
 /**
  * 상속을 푼 절차의 정의 검사: 입력 값 출처, 필요한 값 이름 참조, 앞 절차 출력, 종료 조건, 불가 사유.
  * 근거: NERV `CLE-SOP-BOOK-CHECK` 「정의 검사」. 원본 절차로 보는 검사는 `procedure-book-check-procedures.ts` 가 맡는다.
- * 상속받은 필요한 값에서 나온 발견은 이 절차에 고칠 자리가 없어서 `path` 를 싣지 않고 메시지에 상속한 절차를 적는다.
+ * 상속받은 필요한 값에서 나온 발견은 이 절차에 고칠 자리가 없어서 `path` 를 싣지 않고 설명에 상속한 절차를 적는다
+ * (`params.origin`). 그래서 문장 키가 `<코드>:own` 과 `<코드>:inherited` 둘이다.
  */
 
 /**
@@ -149,14 +150,15 @@ function checkParamSources(
     for (const [field, value] of Object.entries(params)) {
       if (known(value)) continue;
       const path = formatDefinitionPath([...base, field]);
-      ctx.issues.error(
-        'unknown-param-source',
-        at,
-        `입력 값 '${value}' 가 필요한 값 이름도 ${PRINCIPAL_USER_ID_PARAM} 도 아닙니다 (${
-          origin === undefined ? path : `${path}, 상속: '${origin}'`
-        })`,
-        origin === undefined ? path : undefined,
-      );
+      if (origin === undefined) {
+        ctx.issues.error('unknown-param-source:own', at, { value, path }, path);
+      } else {
+        ctx.issues.error('unknown-param-source:inherited', at, {
+          value,
+          path,
+          origin,
+        });
+      }
     }
   };
   const action = procedure.action;
@@ -167,7 +169,7 @@ function checkParamSources(
         ctx.issues.error(
           'unknown-idempotency-field',
           at,
-          `대상 키 항목이 필요한 값에 없습니다 ('${key}')`,
+          { key },
           'action.idempotencyKey',
         );
       }
@@ -207,7 +209,7 @@ function checkFieldReferences(
     ctx.issues.warning(
       'condition-unknown-field',
       at,
-      `조건이 읽는 항목이 필요한 값 · 앞 절차 출력 · 클래스 속성 어디에도 없습니다 ('${field}')`,
+      { field },
       ownFields.has(field) ? 'condition' : undefined,
     );
   }
@@ -219,7 +221,7 @@ function checkFieldReferences(
       ctx.issues.warning(
         'escalate-unknown-field',
         at,
-        `자동화 수준을 올리는 조건이 읽는 항목이 필요한 값 · 앞 절차 출력에 없습니다 ('${field}'). 값이 없으면 늘 올라갑니다`,
+        { field },
         'escalateTo.when',
       );
     }
@@ -248,36 +250,47 @@ function checkFieldReferences(
         'from',
         index,
       ]);
-      const where = origin === undefined ? path : `${path}, 상속: '${origin}'`;
-      const issuePath = origin === undefined ? path : undefined;
       if (kind === 'shadowed') {
-        ctx.issues.warning(
-          'compose-conversation-shadows-need',
-          at,
-          `작성 재료 항목 '${COMPOSE_CONVERSATION_SOURCE}' 은 대화 기록이라 이름이 ${COMPOSE_CONVERSATION_SOURCE} 인 값이 재료에 들어가지 않습니다. 그 값을 재료로 쓰려면 '${COLLECTED_VARIABLE_PREFIX}${COMPOSE_CONVERSATION_SOURCE}' 으로 적으세요 (${where})`,
-          issuePath,
-        );
+        const code = 'compose-conversation-shadows-need';
+        if (origin === undefined) {
+          ctx.issues.warning(`${code}:own`, at, { path }, path);
+        } else {
+          ctx.issues.warning(`${code}:inherited`, at, { path, origin });
+        }
         return;
       }
-      ctx.issues.warning(
-        'compose-unknown-source',
-        at,
-        `작성 재료 항목이 대화 기록(conversation)도 아니고 필요한 값 · 앞 절차 출력에도 없어서 재료에서 빠집니다 ('${source}', ${where})`,
-        issuePath,
-      );
+      if (origin === undefined) {
+        ctx.issues.warning(
+          'compose-unknown-source:own',
+          at,
+          { source, path },
+          path,
+        );
+      } else {
+        ctx.issues.warning('compose-unknown-source:inherited', at, {
+          source,
+          path,
+          origin,
+        });
+      }
     });
   }
   for (const [name, need] of Object.entries(procedure.needs)) {
     if (!need.required || upstream.has(name) || canFill(need)) continue;
     const origin = needOrigin(ctx, entry, name);
-    ctx.issues.warning(
-      'unfillable-need',
-      at,
-      `필수 값인데 얻을 단계가 없습니다. 추출(extract) · 조회 · 작성(compose) · 값 있는 분류 · 값 있는 기본값 단계나 앞 절차 출력을 더하세요 (needs.${name}${origin === undefined ? '' : `, 상속: '${origin}'`})`,
-      origin === undefined
-        ? formatDefinitionPath(['needs', name, 'acquire'])
-        : undefined,
-    );
+    if (origin === undefined) {
+      ctx.issues.warning(
+        'unfillable-need:own',
+        at,
+        { need: name },
+        formatDefinitionPath(['needs', name, 'acquire']),
+      );
+    } else {
+      ctx.issues.warning('unfillable-need:inherited', at, {
+        need: name,
+        origin,
+      });
+    }
   }
 }
 
@@ -307,24 +320,14 @@ export function checkCompiledProcedures(ctx: DefinitionCheckContext): void {
       procedure.terminal !== undefined &&
       terminalAlwaysTrueAfterSuccess(procedure, tool)
     ) {
-      ctx.issues.warning(
-        'terminal-before-next',
-        at,
-        `다음 절차(next)가 있는데 종료 조건이 실행에 성공하면 늘 참이라 다음 절차로 넘어가지 않습니다. 종료 조건을 지우거나 다음 절차를 빼세요`,
-        'terminal',
-      );
+      ctx.issues.warning('terminal-before-next', at, {}, 'terminal');
     }
     if (
       procedure.condition !== undefined &&
       !procedure.unavailable &&
       !ctx.extendedIds.has(procedure.id)
     ) {
-      ctx.issues.warning(
-        'missing-unavailable',
-        at,
-        `조건은 있지만 불가 사유(unavailable)가 없습니다. 조건 때문에 고를 수 없을 때 고객에게 이유를 안내하지 못합니다`,
-        'unavailable',
-      );
+      ctx.issues.warning('missing-unavailable', at, {}, 'unavailable');
     }
   }
 }

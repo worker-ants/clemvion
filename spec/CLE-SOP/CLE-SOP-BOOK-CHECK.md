@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "e2586ce96817ebe841bdf29dbc7e98a55df6bf33d2a23a599b812d9389b41c45"
-read_as: "approved"
-task: null
+content_hash: "23e44a991a82142f2313e3ab15b490dceebf61951bb7e67e5c19a0deac6ee423"
+read_as: "approved_fallback"
+task: "CLE-T-GWBPH5"
 source_paths: []
-mirror_sha256: "3c8e7cd4231baf9f32a0b0bc3269c0b7c734af53adf7b23a67f7af39d811d715"
-etag: "sha256-aab12e5344b778d2ad28ad826b1cd9dca10fdda457ee97a10773eac3d4f64647"
+mirror_sha256: "1e9edeafba1764d2047cad004a1309c2d08f9cbdb760d91e2a90abacd2728d75"
+etag: "sha256-7ee984b040e4532cf178e6e865ddedf09e9127578f17d19b9df1b68607bb555e"
 ---
 ## 개요
 
@@ -57,11 +57,12 @@ etag: "sha256-aab12e5344b778d2ad28ad826b1cd9dca10fdda457ee97a10773eac3d4f64647"
 ```json
 {
   "ok": false,
-  "errorCount": 1,
+  "errorCount": 2,
   "warningCount": 1,
   "issues": [
-    { "severity": "error", "code": "binding-missing", "kind": "tool", "target": "orders.get", "path": "binding", "message": "바인딩이 없습니다" },
-    { "severity": "warning", "code": "missing-unavailable", "kind": "procedure", "target": "proc.exchange", "path": "unavailable", "message": "조건은 있지만 불가 사유가 없습니다" }
+    { "severity": "warning", "code": "output-unspecified", "kind": "tool", "target": "stock.get", "message": "The contract has no output specification (output or rows), so its result isn't checked. Add the fields it returns." },
+    { "severity": "error", "code": "binding-missing", "kind": "tool", "target": "stock.get", "path": "binding", "message": "The contract has no binding." },
+    { "severity": "error", "code": "binding-output-unmapped", "kind": "tool", "target": "orders.get", "path": "binding.output", "message": "A required output is not mapped: status.", "params": { "reason": "output", "field": "status" } }
   ]
 }
 ```
@@ -75,11 +76,16 @@ etag: "sha256-aab12e5344b778d2ad28ad826b1cd9dca10fdda457ee97a10773eac3d4f64647"
 | `issues[].kind` | 대상 종류. `class` · `instance` · `relation` · `edge` · `procedure` · `tool` · `guide` |
 | `issues[].target` | 대상 ID. 간선은 `<from>-<name>-><to>`, 순환은 `a → b → a` |
 | `issues[].path` | 대상 안의 필드 경로. 정확히 알 때만 싣는다 |
-| `issues[].message` | 한국어 설명 |
+| `issues[].message` | 영문 설명. 끼울 값을 넣어 완성한 문장이다 |
+| `issues[].params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼운 값이 없으면 싣지 않는다(그래프 경고의 `{ message, params? }` 와 같은 모양이다). 바인딩에 적는 `params` 와는 다른 값이다 |
 
 - `severity` 의 `error` · `warning` 은 화면에 「오류」 · 「경고」로 보인다. 이 문서의 「오류」 · 「경고」는 이 수준 이름이다.
 - 순서는 정의 검사 다음 바인딩 검사다. 각 검사 안에서는 정의의 순서를 따른다.
 - 화면은 `kind` · `target` · `path` 로 편집 위치를 찾는다. `path` 가 없으면 대상까지만 옮긴다.
+- 한 코드에 설명 문장이 여럿이면 `params.reason` 에 어느 문장인지 적는다. 문장이 하나인 코드에는 `reason` 이 없다. 같은 문제를 문장만 달리 적은 것이라 `reason` 이 달라도 심각도와 판정은 같다. `reason` 은 문장을 고르는 값이라 문장에 끼우지 않는다. 문장과 `reason` 값의 정본은 백엔드 영문 표(`procedure-book-check-messages.ts`)다.
+- 절차 ID · 필드 이름처럼 절차집에 적은 값은 번역하지 않고 그대로 싣는다. 값이 여럿이면 `, ` 로 이은 문자열 하나로 싣는다.
+- 한국어 화면은 `code` 와 `params` 로 한국어 문장을 고르고 다른 언어의 화면은 `message` 를 보인다. 고를 문장이 없거나 끼울 값이 빠졌으면 한국어 화면에도 `message` 가 보인다([백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)).
+- 승인할 때 남은 경고는 이 형식 그대로 버전에 저장한다. 저장한 경고는 나중에 고치지 않는다.
 
 ## 정의 검사
 
@@ -160,9 +166,21 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-metadata.ts` 서버 메타데이터로 만든 구현
 - `codebase/backend/src/modules/sop/book/procedure-book-response-path.ts` `responseExample` 경로 찾기와 바인딩이 응답에서 읽는 경로 모으기
 - `codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts` 결과 형식
+- `codebase/backend/src/modules/sop/book/procedure-book-check-messages.ts` 코드별 영문 설명 표
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts` 서버 메타데이터와 관계 깊이 설정을 넣어 검사를 부르는 곳
 
 ## Rationale
+
+### 설명은 영문으로 보내고 한국어 문장은 화면이 고른다
+
+결정일: 2026-12-25
+
+- 앞 버전은 `message` 를 한국어로 보냈다. 영어 화면에도 한국어가 보였고 백엔드 응답에 한국어를 넣지 않는 [규칙](../CLE-UI/CLE-UI-I18N-BACKEND.md#백엔드-영문-원문과-정적-매핑-규칙-3)과 어긋났다.
+- 끼운 값을 `params` 로 따로 보내면 화면이 같은 값으로 한국어 문장을 만들 수 있다. 워크플로우 그래프 경고가 이미 이 방식을 쓴다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
+- 이미 저장된 한국어 경고는 옮기지 않는다. 승인된 버전은 고치지 않는 기록이고 문장에서 값을 되찾으려면 코드마다 변환을 만들어야 한다. 그래서 2026-12-25 전에 승인한 버전의 경고는 영어 화면에도 한국어로 보일 수 있다. 초안을 다시 저장한 뒤 승인하면 새 버전의 경고는 영문으로 저장된다. 초안과 임베딩 설정이 그대로면 다시 승인해도 [새 버전을 만들지 않으므로](CLE-SOP-BOOK.md#승인) 저장된 경고도 그대로다.
+- 기각: 한국어를 유지하고 다국어 규칙의 예외로 적는 안. 영어 화면에 한국어가 계속 보인다.
+- 기각: 문장마다 코드를 나누는 안. 코드는 판정의 이름이라 화면과 테스트가 코드로 문제를 가린다. 판정이 같은데 코드를 나누면 코드 표와 이미 저장된 경고의 코드가 어긋난다.
+- 기각: 어느 문장인지를 `issues[].reason` 으로 따로 두는 안. 문장을 고를 때만 쓰는 값이고 그래프 경고의 `{ message, params? }` 모양과 달라진다.
 
 ### 바인딩이 없는 계약은 승인하지 않는다
 
