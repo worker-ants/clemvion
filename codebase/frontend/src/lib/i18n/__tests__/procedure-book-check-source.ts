@@ -6,8 +6,9 @@ import path from "node:path";
  *
  * 프런트 테스트는 백엔드 모듈을 import 하지 않는다. 그래서 `procedure-book-check-messages.ts` 의
  * `PROCEDURE_BOOK_CHECK_MESSAGES` 와 `procedure-book-check-issues.ts` 의 `PROCEDURE_BOOK_CONDITION_SYNTAX_CODES` 를
- * 정규식으로 읽는다. 백엔드가 없는 격리 환경에서는 `backendCheckSourceAvailable` 이 false 이고 이 도우미를 쓰는
- * 테스트는 건너뛴다.
+ * 정규식으로 읽는다. `codebase/backend` 디렉터리가 통째로 없는 격리 환경에서만 `backendCheckSourceAvailable` 이
+ * false 이고 이 도우미를 쓰는 테스트는 건너뛴다. 백엔드가 있는데 원문 파일이 없으면(이름 · 위치를 바꾼 경우)
+ * 건너뛰지 않고 파일을 읽다가 실패한다.
  */
 
 // __dirname = codebase/frontend/src/lib/i18n/__tests__ → 6단계 위가 저장소 루트다.
@@ -21,8 +22,9 @@ const issuesFile = path.join(
   "codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts",
 );
 
-export const backendCheckSourceAvailable =
-  fs.existsSync(messagesFile) && fs.existsSync(issuesFile);
+export const backendCheckSourceAvailable = fs.existsSync(
+  path.join(repoRoot, "codebase/backend"),
+);
 
 const STRING = String.raw`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"`;
 
@@ -32,14 +34,23 @@ function unquote(literal: string): string {
 
 function tableBody(): string {
   const source = fs.readFileSync(messagesFile, "utf8");
-  const body = /export const PROCEDURE_BOOK_CHECK_MESSAGES = \{\n([\s\S]*?)\n\} as const;/.exec(source);
-  if (!body) throw new Error("백엔드 영문 표를 찾지 못했다. 이 도우미의 정규식을 표 모양에 맞춘다");
+  const body =
+    /export const PROCEDURE_BOOK_CHECK_MESSAGES = \{\n([\s\S]*?)\n\} as const;/.exec(
+      source,
+    );
+  if (!body)
+    throw new Error(
+      "백엔드 영문 표를 찾지 못했다. 이 도우미의 정규식을 표 모양에 맞춘다",
+    );
   return body[1];
 }
 
 /** 문장 키와 영문 틀. 한 줄 또는 두 줄로 쓰인 `'키': '문장',` 을 읽는다. */
 export function readBackendCheckMessages(): Record<string, string> {
-  const entry = new RegExp(String.raw`^ {2}(${STRING}|\w+):\s*(${STRING}),$`, "gm");
+  const entry = new RegExp(
+    String.raw`^ {2}(${STRING}|\w+):\s*(${STRING}),$`,
+    "gm",
+  );
   return Object.fromEntries(
     [...tableBody().matchAll(entry)].map((match) => [
       /^['"]/.test(match[1]) ? unquote(match[1]) : match[1],
@@ -56,7 +67,10 @@ export function countBackendCheckMessageKeys(): number {
 /** 조건식 문장을 함께 쓰는 검사 코드 */
 export function readBackendConditionSyntaxCodes(): string[] {
   const source = fs.readFileSync(issuesFile, "utf8");
-  const list = /export const PROCEDURE_BOOK_CONDITION_SYNTAX_CODES = \[([^\]]+)\]/.exec(source);
+  const list =
+    /export const PROCEDURE_BOOK_CONDITION_SYNTAX_CODES = \[([^\]]+)\]/.exec(
+      source,
+    );
   if (!list) return [];
   return [...list[1].matchAll(/'([a-z-]+)'/g)].map((match) => match[1]);
 }

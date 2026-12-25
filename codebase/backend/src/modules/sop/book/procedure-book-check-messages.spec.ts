@@ -1,3 +1,4 @@
+import { EXPECTED_CHECK_ISSUES } from './__test-utils__/check-message-expected';
 import { checkMessageScenarios } from './__test-utils__/check-message-scenarios';
 import {
   PROCEDURE_BOOK_BINDING_CHECK_ERRORS,
@@ -98,6 +99,19 @@ describe('승인 검증이 내는 문장', () => {
     expect([...new Set(issues.map(keyOf))].sort()).toEqual(
       Object.keys(MESSAGES).sort(),
     );
+  });
+
+  // 위아래 시험은 발견이 고른 문장 키를 기준으로 보므로 두 갈래의 `reason` 이나 끼울 값이 뒤바뀌어도 통과한다.
+  it('발견마다 고르는 문장과 끼우는 값이 기대표와 같다', () => {
+    expect(
+      issues.map(({ code, kind, target, path, params }) => ({
+        code,
+        kind,
+        target,
+        path,
+        params,
+      })),
+    ).toEqual(EXPECTED_CHECK_ISSUES);
   });
 
   it('params 에는 문장이 쓰는 값과 reason 만 있다', () => {
