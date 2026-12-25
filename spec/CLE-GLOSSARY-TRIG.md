@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-TRIG"
 title: "용어 사전 — 트리거"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "e9f036e553720faef49b303e39133cc069c814ee9d6a74f8d8b0d84e703b2911"
+content_hash: "350a98d33127340ef4accd30b0b8f2cc9365661ee138d09ca13afe86b4bd5020"
 read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "605f40559764640a856fa56d269ba709caa91679226277fe20337cbea4e23745"
-etag: "sha256-5bc519c3b53317ef747ee53ec6eddd770a905a686620932ecb8219c3d8d26449"
+mirror_sha256: "73e6e1b28f540ecb6ec2efd3a425082911c1bcb49e852062cb7a7c1bd2170762"
+etag: "sha256-ccb27858f48e5e1ca9276e050a95993e5ba0b001b1f9282b11d7d62eb62e319e"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「트리거」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「트리거」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 

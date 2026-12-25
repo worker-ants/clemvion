@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-IX"
 title: "용어 사전 — 외부 상호작용과 채널"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "2de4d8a2c8e848176324f63682b5f3331f2f5f54e20c25d6b8a9f1300d48b2e2"
+content_hash: "23045b10231d855d8c21d398ddafb21c8b8b93a276d2c84554ffdbc4d7259d58"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "20ecd1cf821591f62ac1389725fbc8fff536dd057925afd59028e2efda6ba6bd"
-etag: "sha256-4ae27709a498db62b9d54d490d087ae9832cdc5dd3133093e2cbd2ddc52bcc09"
+mirror_sha256: "b7c0d5465e78c13bd88e619e4a92aece17d8ef63433c61d81082a76e8214ef78"
+etag: "sha256-6d04bcb315c051e1c544e4c00cdfdfa5988e229b382d24d6b0835d7114304858"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「외부 상호작용과 채널」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「외부 상호작용과 채널」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 

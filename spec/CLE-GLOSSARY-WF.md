@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-WF"
 title: "용어 사전 — 워크플로우 작성"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "59ea43bc25da0f58b82d8af1a3441f8607307da5c024e4f9cb5f93b056787c2c"
+content_hash: "5b93782c4d8f9dc2bfd41de4ce7e391933dcefdc8d27e1952a4e2ee6d47ab8c8"
 read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "82697aded8773471f74b80d6359863c01d0f86efcbbdf17e226a38af42d11eda"
-etag: "sha256-b0003998740083a1e9bf1dda319a09cc0c203396243144da0e86027327b7e9b6"
+mirror_sha256: "8a617c8a243044ce96b15e9c1a97c33cddb0cf334a618597a3d9b0137ed68375"
+etag: "sha256-e0390a3beda40c5e2f7a6fc0ffee5fa25e8a8239e7041e3bbe8c55f58f9b378c"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「워크플로우 작성」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「워크플로우 작성」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 
