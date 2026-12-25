@@ -123,7 +123,8 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
 
   const answers = (over: Partial<SopTurnResult> = {}) =>
     runtime.runTurn.mockImplementation((request) => {
-      steps.push(`턴: ${request.input.text}`);
+      const { input } = request;
+      steps.push(`턴: ${input.kind === 'message' ? input.text : input.kind}`);
       return Promise.resolve(turnResult(request, over));
     });
 
