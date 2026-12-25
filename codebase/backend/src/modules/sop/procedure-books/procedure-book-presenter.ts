@@ -73,7 +73,7 @@ export interface ProcedureBookUsageRow {
 
 export type UserNames = ReadonlyMap<string, string>;
 
-function userRef(id: string, names: UserNames): ProcedureBookUserRefDto {
+export function userRef(id: string, names: UserNames): ProcedureBookUserRefDto {
   // 사용자 FK 는 NO ACTION 이라 행이 남아 있다. 그래도 이름을 못 찾으면 빈 이름으로 둔다(응답 모양을 지킨다).
   return { id, name: names.get(id) ?? '' };
 }
