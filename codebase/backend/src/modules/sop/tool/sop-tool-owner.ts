@@ -125,7 +125,8 @@ export type SopBindingConflict =
   | 'owner-path-on-write'
   | 'owner-check-invalid'
   | 'makeshop-owner'
-  | 'makeshop-write';
+  | 'makeshop-write'
+  | 'message-read';
 
 /**
  * 2단계 4번 「쓸 수 없는 조합」 중 서비스 줄. 승인 검사가 먼저 거르지만 실행 때 다시 본다.
@@ -136,6 +137,7 @@ export type SopBindingConflict =
  *   (`principalSourceMismatch`)을 거쳐 실행한다(REQ-SOPTOOL-045). 쓰기는 실행기가 주 호출에 `rateLimitRetry: 'off'` 를
  *   넘겨 429 에 다시 보내지 않는다(REQ-SOPTOOL-046). 클레임 생성 operation 여섯은 실행기가 주 호출 전에 품목 상태를
  *   확인한다(REQ-SOPTOOL-047, `sop-tool-claim-state`).
+ * - 이메일 · 웹훅 바인딩은 늘 밖으로 보내므로 읽기 계약을 막는다(`message-read`).
  * - HTTP 바인딩에는 서비스 줄이 없다.
  *
  * @param operationWrite 실행 층 `describe` 의 `effect` 가 쓰기인가. 읽기 계약을 쓰기 operation 에 묶어도 실행 층은
@@ -146,21 +148,28 @@ export function findServiceConflict(
   binding: ProcedureBookBinding,
   operationWrite: boolean,
 ): SopBindingConflict | null {
-  if (binding.service === 'http') return null;
-  if (binding.service === 'makeshop') {
-    const ownerUse =
-      tool.access === 'owner' ||
-      binding.owner !== undefined ||
-      bindingUsesPrincipal(binding);
-    if (ownerUse) return 'makeshop-owner';
-    return tool.type !== 'read' || operationWrite ? 'makeshop-write' : null;
+  // 서비스를 더하면 돌려주는 값이 없다는 타입 오류가 난다.
+  switch (binding.service) {
+    case 'http':
+    case 'cafe24':
+      return null;
+    case 'makeshop': {
+      const ownerUse =
+        tool.access === 'owner' ||
+        binding.owner !== undefined ||
+        bindingUsesPrincipal(binding);
+      if (ownerUse) return 'makeshop-owner';
+      return tool.type !== 'read' || operationWrite ? 'makeshop-write' : null;
+    }
+    case 'email':
+    case 'webhook':
+      return tool.type === 'read' ? 'message-read' : null;
   }
-  return null;
 }
 
 /**
  * 2단계 4번 「쓸 수 없는 조합」 중 소유자 줄. 승인 검사가 먼저 거르지만 실행 때 다시 본다.
- * 서비스 줄(MakeShop 제한)은 `findServiceConflict` 가 본다.
+ * 서비스 줄(MakeShop · 이메일 · 웹훅 제한)은 `findServiceConflict` 가 본다.
  *
  * `owner.path` 를 쓰는 쓰기 계약은 `access` 와 무관하게 막는다. 스펙 표는 `access: owner` 줄만 적었지만
  * `owner` 는 `access` 와 무관하게 적힌 대로 확인한다(「확인 방법」). 쓰기 응답 뒤의 대조는 상대가 이미 처리한 뒤다.

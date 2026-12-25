@@ -2,19 +2,19 @@
 id: "CLE-INT-DATA-ENTITY"
 title: "통합 데이터와 흐름 — 엔티티와 인덱스"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "f7bc5d800a2d82ca8cb86a5c867b18933d72c9d28e1199b413360f5ad2c2aa43"
+content_hash: "d9152f974998801272bcdb32d175c7091c248aac74c0e7fff29d031c40c71e1b"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "fa632af5c5a7e70b6835b821fd6081a7cb82011b29383a796facd0804f3afaed"
-etag: "sha256-8448c2c25e22685ef5d816987a9a681d3ad1b28eef5085a2884a3e2ff756836f"
+mirror_sha256: "5f6081e7b4b84559c1a6111691e025fac19dd1abbd70e5eb983bb295f4ba5f92"
+etag: "sha256-f72e73110c0059c06342096c50ff91aaf3573b933de520c5f358c7163341a8c1"
 ---
 > 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -90,14 +90,15 @@ etag: "sha256-8448c2c25e22685ef5d816987a9a681d3ad1b28eef5085a2884a3e2ff756836f"
 | http-request ([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)) | NULL | HTTP 메서드 | host + path. query string 은 뺀다. baseUrl 이 없으면 path 만 |
 | database-query ([Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md)) | NULL | 평가된 SQL 의 첫 동사(`SELECT`/`INSERT`/`UPDATE`/`DELETE` 등). `queryType` 과 관계없이 앞 공백을 뺀 첫 영문 단어를 대문자로 쓰고, 첫 글자가 영문이 아니면(맨 앞 주석 포함) NULL 이다 | 드라이버(`postgres` / `mysql`) |
 | send-email ([Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md)) | NULL | `SEND` | SMTP host 또는 NULL |
+| webhook ([이메일 · 웹훅 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md)) | NULL | 통합의 HTTP 메서드 | host 만. 경로에 비밀 토큰이 든 웹훅이 많아 남기지 않는다 |
 | mcp (외부 MCP 서버, [MCP 클라이언트](CLE-INT-MCP.md)) | 서버가 알린 원래 도구 이름(접두사를 붙이기 전 이름) | NULL | NULL. MCP 에는 HTTP 메서드 · 경로가 없다 |
 
 적용 범위는 네 경로이고 모두 `api` 를 넘긴다. 네 경로 모두 dry-run 재실행의 모의 출력 · 모의 응답은 기록하지 않는다([재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 
-1. 노드 핸들러 경로: http-request·database-query·send-email 노드는 `IntegrationHandlerBase.logUsage` 에 `api` 인자를 넘기고, 베이스 클래스가 `IntegrationsService.logUsage` 로 전달한다. cafe24·makeshop 노드는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거치고 실행 층이 같은 값으로 쓴다. http-request 노드도 실행 층으로 옮기면 같다.
+1. 노드 핸들러 경로: database-query 노드는 `IntegrationHandlerBase.logUsage` 에 `api` 를 넘긴다. 나머지 노드는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거치고 실행 층이 쓴다.
 2. 내부 MCP 브리지 경로: AI 에이전트 노드에 붙은 통합을 MCP 도구로 노출하는 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)는 실행 층을 거쳐 부르고 실행 층이 노드 핸들러와 같은 값으로 쓴다. 도구 프로바이더는 도구 목록을 만들 때 얻은 통합을 들고 있다가 도구를 실행할 때 그 통합을 넘긴다. 이때 `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 메타 도구 호출은 기록하지 않는다([MCP 클라이언트 — 에러 처리](CLE-INT-MCP-ERROR.md#활동-로그)).
 3. 외부 MCP 서버 경로: AI 에이전트 노드에 붙은 `mcp` 통합의 도구 호출(`McpToolProvider`)도 `IntegrationsService.logUsage` 를 직접 부른다. `api.label` 에 서버가 알린 원래 도구 이름을 넣고 `method` · `path` 는 NULL 로 넘긴다. 성공 · 도구 에러 결과 · 예외가 모두 같다.
-4. SOP 도구 실행기 경로: [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 부르고 실행 층이 행을 쓴다. 값은 바인딩 통합의 행을 따르고 HTTP 바인딩은 http-request 행이다. `node_execution_id` 는 SOP 에이전트 노드 실행이다.
+4. SOP 도구 실행기 경로: [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 부르고 실행 층이 행을 쓴다. 값은 바인딩 통합의 행을 따른다. HTTP 바인딩은 http-request 행, 이메일은 send-email 행이다. `node_execution_id` 는 SOP 에이전트 노드 실행이다.
 
 실행 층을 거치지 않는 경로(베이스 클래스를 쓰는 노드, 외부 MCP 서버 경로)는 `api` 를 직접 넘긴다. 이런 경로를 더할 때 `logUsage` 의 `api` 동반을 반드시 확인한다.
 

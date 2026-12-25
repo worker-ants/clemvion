@@ -1,11 +1,14 @@
-import type { OpFailure } from '../../../nodes/integration/_ops/integration-ops.types';
+import type {
+  OpFailure,
+  OpRefusal,
+} from '../../../nodes/integration/_ops/integration-ops.types';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
 import { parseRetryAfterHeader } from '../../../shared/utils/retry-after';
 import type { SopToolFailure } from './sop-tool.types';
 
 /**
  * 실행 층 실패 결과를 실행기 에러 분류로 나눈다. 정본은 NERV `CLE-SOP-TOOL-OWNER` 「에러 분류」와
- * `CLE-SOP-TOOL-CALL` 「시한과 취소」다. 순서는 `timedOut` → 연결 얻기 실패 → `status` → 상태 코드 없는 실패다.
+ * `CLE-SOP-TOOL-CALL` 「시한과 취소」다. 순서는 `timedOut` → 연결 얻기 실패 → `status` → `refused` → 상태 코드 없는 실패다.
  */
 
 export interface ClassifyContext {
@@ -40,7 +43,15 @@ const AUTH_CODES: ReadonlySet<string> = new Set([
   'INTEGRATION_SERVICE_UNAVAILABLE',
   'HTTP_BLOCKED',
   'HTTP_ORIGIN_MISMATCH',
+  'EMAIL_HOST_BLOCKED',
 ]);
+
+/** 메일 서버의 거절. 메시지를 받지 않았다는 답이라 쓰기여도 결과를 아는 실패다. */
+const REFUSED_CODES: Readonly<Record<OpRefusal, SopToolCode>> = {
+  auth: 'SOP_TOOL_AUTH_FAILED',
+  temporary: 'SOP_TOOL_UNAVAILABLE',
+  permanent: 'SOP_TOOL_REJECTED',
+};
 
 function codeForStatus(status: number, write: boolean): SopToolCode {
   if (status === 404) return 'SOP_TOOL_NOT_FOUND';
@@ -106,6 +117,9 @@ export function classifyOpFailure(
           parseRetryAfterHeader(failure.headers?.['retry-after']))
         : undefined;
     return sopToolFailure(code, { sourceCode, retryAfterMs });
+  }
+  if (failure.refused !== undefined) {
+    return sopToolFailure(REFUSED_CODES[failure.refused], { sourceCode });
   }
   if (ctx.write && failure.requestSent) {
     return sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode });

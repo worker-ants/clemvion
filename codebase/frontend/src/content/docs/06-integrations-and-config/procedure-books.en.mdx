@@ -103,11 +103,11 @@ On the **Tools** tab, editors and above edit a tool's binding in a form on its t
   kind="component"
   file="codebase/frontend/src/components/procedure-book/binding-editor.tsx"
   symbol="BindingEditor"
-  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP request, output mapping, owner check"
+  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP, email, and webhook requests, output mapping, owner check"
 />
 
 <Steps>
-<Step>Pick one of cafe24, makeshop, or http in **Service type**. Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and HTTP request fields, and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
+<Step>Pick one of cafe24, makeshop, http, email, or webhook in **Service type**. You can pick email and webhook only on contracts that change state (create, update, delete). Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and request fields (HTTP, email, webhook), and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
 <Step>For Cafe24 and MakeShop, search by name, ID, or description in **Find an operation**, then pick from the dropdown. The dropdown is grouped by resource. Picking one adds a "Read" or "Side effects" mark, and an operation that needs separate approval also gets a "Separate approval" mark. When you change the operation, only the input mappings that the new operation also has are kept.</Step>
 <Step>In the **Input mapping** table, pick a value for each operation input field. "Required" and "Path input" rows come first. A value is "Contract input · field" (`$input.field`), "Customer ID ($principal.userId)", or "Literal". Pick "(not mapped)" to remove that key.</Step>
 <Step>In **Output mapping**, enter a response path for each contract output field. Clearing a field removes that mapping. If the contract has rows, also enter the **List path** and a path for each row field. If you clear the list path, the whole response body is read as the list.</Step>
@@ -135,9 +135,66 @@ Use MakeShop only for read contracts that do not depend on the customer. You can
   { name: "Response example", type: "JSON", required: "Yes", description: "Write an example response body. Output path suggestions and the approval check use it." }
 ]} />
 
+#### Email
+
+An email binding sends one message. You enter only the recipients, subject, and body. The sender is the default address of the [email integration](/docs/06-integrations-and-config/integration-management).
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/binding-email.tsx"
+  symbol="EmailRequest"
+  describes="Email binding fields — recipients, subject, body"
+/>
+
+<FieldTable rows={[
+  { name: "Recipients", type: "Value (1–10)", required: "Yes", description: "Add fields with **Add recipient**. In each one, enter a fixed address as a literal or pick a contract input." },
+  { name: "Subject", type: "Value", required: "Yes", description: "One contract input, Customer ID, or Literal. Line breaks are sent as spaces." },
+  { name: "Body", type: "Value", required: "Yes", description: "One contract input, Customer ID, or Literal. Sent as plain text." }
+]} />
+
+- HTML bodies, attachments, CC, and BCC are not available.
+- The subject and the body are each a single value. You cannot insert an input value in the middle of a sentence.
+- Nothing is sent if the subject or body value is empty. The approval check reports an error if you map an optional input to the subject or body.
+- Each recipient field takes one address in the `name@domain` form. Display names are not allowed.
+- A contract input used as a recipient is sent to only when its value was read from the response of a read contract. An address the customer typed is never used, even after a lookup confirms it. Mail is never sent to an address the model wrote either.
+- To write to a member, put the email address in the output of a read contract and have the procedure pass that value to the recipient input. Do not use a response field that returns the value you looked up with. Mail could then go to an address the customer typed.
+- You cannot pick Customer ID as a recipient.
+- An optional input with no value is left out of the recipients, and a repeated address is used once. If no address remains, nothing is sent.
+- The result has `messageId`, `accepted`, and `rejected`. If some recipients are rejected, the call succeeds. If all are rejected, it fails.
+
+#### Webhook
+
+A webhook binding sends one request through a [webhook integration](/docs/06-integrations-and-config/integration-management). The integration sets the URL, method, default headers, signing key, and signature header name. The binding holds only the body and the response example.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/binding-webhook.tsx"
+  symbol="WebhookRequest"
+  describes="Webhook binding fields — body, response example"
+/>
+
+<FieldTable rows={[
+  { name: "Body", type: "JSON object", required: "Yes", description: "Write a value expression at each leaf." },
+  { name: "Response example", type: "JSON", required: "Conditional", description: "Needed only when the contract maps outputs or a list. Write an example response body." }
+]} />
+
+- Without an output or list mapping, the response body is not read, and a 2xx response is a success.
+- Every request carries an `Idempotency-Key` header.
+- If the integration has a signing key, the request also carries a signature header. Its value is `t=<unix seconds>,v1=<hex>`, where `<hex>` is the HMAC-SHA256 of `{timestamp}.{body}`. If the integration sets no signature header name, `X-Signature` is used.
+- The integration's method must be POST, PUT, or PATCH. If it is empty, the request is sent as POST.
+- Requests are not sent to private network addresses, or to URLs that contain user info (`user:pass@`).
+- Redirect (3xx) responses are not followed. The outcome is treated as unknown and the request is not sent again.
+
+#### Sending email and webhooks
+
+- On read contracts, email and webhook are not offered in the service type list. If a read contract already uses one, the approval check blocks it.
+- If the time limit passes or the connection drops after sending has started, the outcome is treated as unknown and the request is not sent again.
+- A dry-run sends nothing.
+- You pick the connection on the SOP Agent node. When the procedure book uses email or webhooks, the node settings show an **Email connection** or **Webhook connection** field.
+
 #### Output path suggestions
 
-Output path suggestions come from the Cafe24 response field list or the HTTP response example. A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
+Output path suggestions come from the Cafe24 response field list, the HTTP or webhook response example, or the email result (`messageId`, `accepted`, `rejected`). A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
 
 #### Pre-check lookup
 

@@ -1,21 +1,9 @@
 import { Logger } from '@nestjs/common';
-import type { Dispatcher } from 'undici';
 import type { IntegrationsService } from '../../../modules/integrations/integrations.service.js';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
-import { findCause } from '../../../common/utils/guarded-lookup-dispatcher.js';
-import {
-  SSRF_BLOCKED_CLIENT_MESSAGE,
-  SSRF_GUARD_FAILED_CLIENT_MESSAGE,
-  SsrfBlockedError,
-  assertSafeOutboundHostResolved,
-  assertSafeOutboundUrl,
-  safeOutboundDispatcher,
-} from '../../../common/utils/ssrf/outbound-guard.js';
+import { SSRF_BLOCKED_CLIENT_MESSAGE } from '../../../common/utils/ssrf/outbound-guard.js';
 import { ErrorCode } from '../../core/error-codes.js';
-import {
-  isUpstreamAbort,
-  linkUpstreamAbort,
-} from '../_base/abort-cascade.util.js';
+import { isUpstreamAbort } from '../_base/abort-cascade.util.js';
 import { IntegrationError } from '../_base/integration-error.js';
 import { toLogError } from '../_base/log-error.util.js';
 import { sanitizeResponseHeaders } from '../_base/sanitize-response-headers.util.js';
@@ -25,7 +13,12 @@ import {
   resolveHttpCredentials,
 } from './http-credentials.js';
 import { followRedirectsSafely } from './http-redirect.js';
-import { deadlineMessage } from './op-deadline.js';
+import {
+  type HttpFetchOptions,
+  checkOutboundAddress,
+  exchangeHttp,
+  httpDeadlineFailure,
+} from './http-transport.js';
 import type {
   ApiIdentity,
   HttpOpCall,
@@ -41,28 +34,28 @@ import {
   checkIntegrationUsable,
   recordIntegrationUsage,
 } from './integration-usage.js';
-import { isDeadlineInterruption, isDeadlineSignal } from './op-deadline.js';
+import { isDeadlineSignal } from './op-deadline.js';
 
 /**
  * 실행 층의 HTTP 전송 경로([CLE-NODE-INT-COMMON-OPS] 「인터페이스」, 동작의 정본은 `CLE-NODE-HTTP-EXEC`).
  *
- * URL · 헤더 · 본문 조립, 자격 증명 부착, 사설망 차단, 요청 시간 한도와 취소 신호 연결, 리다이렉트, 응답 읽기,
- * 활동 로그, 모의 미리보기와 자격 증명 가림이 여기 한 벌 있다. HTTP Request 노드가 이 경로로 보내고 SOP 의 HTTP
- * 바인딩이 같은 경로를 쓴다. 노드 출력의 겉모양은 호출자가 만든다.
+ * URL · 헤더 · 본문 조립, 자격 증명 부착, 리다이렉트, 응답 읽기, 활동 로그, 모의 미리보기와 자격 증명 가림이 여기 한 벌
+ * 있다. 사설망 차단, 요청 시간 한도, 취소 신호 연결은 웹훅과 함께 쓰는 `http-transport.ts` 에 있다. HTTP Request 노드가
+ * 이 경로로 보내고 SOP 의 HTTP 바인딩이 같은 경로를 쓴다. 노드 출력의 겉모양은 호출자가 만든다.
  */
 
 const logger = new Logger('HttpOperation');
 
 /** 시한 실패 문구 등에 쓰는 서비스 이름. */
 export const HTTP_LABEL = 'HTTP';
-export const HTTP_TRANSPORT_FAILED = 'HTTP_TRANSPORT_FAILED';
+/** 경고 로그에서 이 경로를 가리는 이름. */
+const HTTP_SITE = 'http-request';
 /**
  * `baseUrlOnly` 인 호출에서 URL 의 origin 이 연결의 `base_url` origin 과 다르거나 `base_url` 이 없다. 실행 층 결과
  * 코드이고 노드 출력에는 나오지 않는다(`CLE-API-ERRCODES-INTNODE`).
  */
 export const HTTP_ORIGIN_MISMATCH = 'HTTP_ORIGIN_MISMATCH';
 
-const DEFAULT_TIMEOUT_MS = 30_000;
 const READ_METHODS = new Set(['GET', 'HEAD']);
 
 const NO_BASE_URL_MESSAGE =
@@ -467,187 +460,115 @@ export class HttpOperationCall implements HttpOpCall {
       ...(request.headers ?? {}),
       ...(this.credentials.headers ?? {}),
     };
-    // `dispatcher` 는 Node fetch(undici) 확장이라 DOM 의 `RequestInit` 타입에 없다.
-    const fetchOptions: RequestInit & { dispatcher?: Dispatcher } = {
-      method: this.method,
-      headers,
-    };
+    const fetchOptions: HttpFetchOptions = { method: this.method, headers };
     const body = buildRequestBody(this.method, request, headers);
     if (body !== undefined) fetchOptions.body = body;
 
-    const blocked = await this.checkOutboundAddress();
-    if (blocked) return blocked;
+    const blocked = await checkOutboundAddress(this.currentUrl, HTTP_SITE);
+    if (blocked) return this.fail(blocked);
 
     // 보내기 전에 시한이 지났으면 보내지 않고 활동 로그도 남기지 않는다.
-    if (isDeadlineSignal(this.ctx.signal)) return this.deadlineFailure(false);
+    if (isDeadlineSignal(this.ctx.signal)) {
+      return this.fail(httpDeadlineFailure(HTTP_LABEL, false), {
+        integration: null,
+      });
+    }
 
     return this.dispatch(fetchOptions);
   }
 
-  /**
-   * 사설망 차단 사전 검사. 호스트 리터럴을 본 뒤 DNS 로 푼 주소를 다시 본다(DNS rebinding). 검사와 연결 사이에
-   * DNS 응답이 바뀌는 경우는 연결할 때 dispatcher 가 다시 판정한다. `ALLOW_PRIVATE_HOST_TARGETS=true` 는 가드
-   * 안에서 처리한다.
-   */
-  private async checkOutboundAddress(): Promise<HttpOpFailure | null> {
-    try {
-      const parsed = assertSafeOutboundUrl(this.currentUrl);
-      await assertSafeOutboundHostResolved(parsed.hostname);
-      return null;
-    } catch (err) {
-      // 차단된 host · IP 원문은 서버 경고 로그에만 남긴다. 출력과 활동 로그는 정찰 면을 줄이려고 고정 문구다.
-      const detail = err instanceof Error ? err.message : String(err);
-      if (!(err instanceof SsrfBlockedError)) {
-        // 판정은 `SsrfBlockedError` 하나뿐이다. 그 밖의 오류는 가드의 고장이라 차단으로 보고하지 않는다
-        // (CLE-T-E991S1). 리다이렉트 홉의 같은 사건(`outboundBlockReason`)과 코드 · 문구가 같다.
-        logger.warn(`SSRF guard failed (http-request): ${detail}`);
-        return this.fail({
-          code: 'INTEGRATION_CALL_FAILED',
-          message: SSRF_GUARD_FAILED_CLIENT_MESSAGE,
-          requestSent: false,
-        });
-      }
-      logger.warn(`SSRF block (http-request): ${detail}`);
-      return this.fail({
-        code: ErrorCode.HTTP_BLOCKED,
-        message: SSRF_BLOCKED_CLIENT_MESSAGE,
-        requestSent: false,
-      });
+  /** 보내고 응답을 결과로 바꾼다. 활동 로그는 응답 처리가 끝난 뒤에 남긴다. */
+  private async dispatch(
+    fetchOptions: HttpFetchOptions,
+  ): Promise<HttpOpResponse | HttpOpFailure> {
+    const exchanged = await exchangeHttp(
+      {
+        url: this.currentUrl,
+        fetchOptions,
+        signal: this.ctx.signal,
+        timeoutMs: this.ctx.timeoutMs,
+        label: HTTP_LABEL,
+        site: HTTP_SITE,
+      },
+      (response, sentOptions, own) => this.receive(response, sentOptions, own),
+    );
+    if (!exchanged.ok) return this.fail(exchanged.failure);
+
+    const { res, durationMs, body } = exchanged.value;
+    const headers = sanitizeResponseHeaders(res.headers);
+    if (!res.ok) {
+      // 따라가지 않은 3xx 도 여기로 온다. 출력 코드는 HTTP_4XX 다(CLE-NODE-HTTP-OUTPUT 「3xx 와 리다이렉트 한도
+      // 초과의 코드를 바꾸지 않는다」). 활동 로그는 상태 번호를 그대로 코드로 쓴다.
+      return this.fail(
+        {
+          code: res.status >= 500 ? 'HTTP_5XX' : 'HTTP_4XX',
+          message: `HTTP ${res.status} ${res.statusText}`,
+          requestSent: true,
+          status: res.status,
+          response: body,
+          headers,
+          details: { statusCode: res.status, statusText: res.statusText },
+        },
+        {
+          log: { code: `HTTP_${res.status}`, message: res.statusText },
+          durationMs,
+        },
+      );
     }
+
+    if (this.integration) {
+      await recordIntegrationUsage(
+        this.integrationsService,
+        this.integration,
+        this.ctx,
+        { status: 'success', durationMs, error: null, api: this.api },
+      );
+    }
+    return {
+      kind: 'response',
+      status: res.status,
+      body,
+      meta: {},
+      durationMs,
+      headers,
+    };
   }
 
-  /** 보내고 응답을 읽는다. 예외는 여기서 분류한다. */
-  private async dispatch(
-    fetchOptions: RequestInit & { dispatcher?: Dispatcher },
-  ): Promise<HttpOpResponse | HttpOpFailure> {
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(),
-      this.ctx.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    );
-    fetchOptions.signal = controller.signal;
-    // 호출자 신호를 이 요청의 controller 에 잇는다([노드 취소 「fetch 자체 타임아웃과의 연쇄」]
-    // (CLE-EXEC-CANCEL-NODES#fetch-자체-타임아웃과의-연쇄)). 리스너는 본문까지 읽은 뒤 finally 에서 뗀다.
-    // 성공한 요청은 controller 를 abort 하지 않으므로 controller 의 abort 이벤트에 정리를 걸면 리스너가 남는다.
-    const upstream = this.ctx.signal;
-    const unlinkUpstream = linkUpstreamAbort(controller, upstream);
-    // 리다이렉트는 손으로 따른다. 사설 주소로 가는 리다이렉트가 사전 검사를 건너뛰지 못하게 홉마다 다시 검사한다.
-    fetchOptions.redirect = 'manual';
-    // 연결할 때 푼 주소를 같은 대역표로 다시 판정한다(CLE-T-BS1WD1). 리다이렉트 홉도 이 옵션을 물려받는다.
-    // `ALLOW_PRIVATE_HOST_TARGETS=true` 면 없어서 전역 dispatcher 를 쓴다.
-    const connectGuard = safeOutboundDispatcher();
-    if (connectGuard) fetchOptions.dispatcher = connectGuard;
-
+  /** 리다이렉트를 따르고 본문을 읽는다. 걸린 시간은 응답 헤더를 받은 때까지다. */
+  private async receive(
+    first: Response,
+    fetchOptions: HttpFetchOptions,
+    own: AbortSignal,
+  ): Promise<{ res: Response; durationMs: number; body: unknown }> {
     const { request } = this.target;
-    // 첫 요청에 응답을 받았는지. 연결 시점 차단이 첫 요청이면 요청이 나가지 않았다.
-    let responded = false;
-    try {
-      let res = await fetch(this.currentUrl, fetchOptions);
-      responded = true;
-      if (request.followRedirects ?? this.integration !== undefined) {
-        const followed = await followRedirectsSafely(
-          res,
-          this.currentUrl,
-          fetchOptions,
-          this.credentials,
-        );
-        if (followed.blocked) {
-          // 리다이렉트 대상의 차단과 한도 초과는 모두 HTTP_BLOCKED 다. 원문은 서버 경고 로그에만 남긴다.
-          logger.warn(`SSRF block (http-request redirect): ${followed.reason}`);
-          throw new IntegrationError(
-            ErrorCode.HTTP_BLOCKED,
-            SSRF_BLOCKED_CLIENT_MESSAGE,
-          );
-        }
-        res = followed.response;
-        this.currentUrl = followed.url;
-      }
-
-      // 걸린 시간은 응답 헤더를 받은 때까지다. 시간 한도 타이머는 본문을 다 읽을 때까지 살려 두고 finally 에서
-      // 지운다. 헤더만 오고 본문이 끝나지 않는 서버도 한도에서 끊긴다.
-      const durationMs = this.elapsed();
-      const responseBody = await readResponseBody(
+    let res = first;
+    if (request.followRedirects ?? this.integration !== undefined) {
+      // 리다이렉트는 손으로 따른다. 홉마다 사설망 차단을 다시 검사한다.
+      const followed = await followRedirectsSafely(
         res,
-        request.responseType ?? 'json',
-        upstream,
-        controller.signal,
+        this.currentUrl,
+        fetchOptions,
+        this.credentials,
       );
-      const headers = sanitizeResponseHeaders(res.headers);
-
-      if (!res.ok) {
-        // 따라가지 않은 3xx 도 여기로 온다. 출력 코드는 HTTP_4XX 다(CLE-NODE-HTTP-OUTPUT 「3xx 와 리다이렉트 한도
-        // 초과의 코드를 바꾸지 않는다」). 활동 로그는 상태 번호를 그대로 코드로 쓴다.
-        return this.fail(
-          {
-            code: res.status >= 500 ? 'HTTP_5XX' : 'HTTP_4XX',
-            message: `HTTP ${res.status} ${res.statusText}`,
-            requestSent: true,
-            status: res.status,
-            response: responseBody,
-            headers,
-            details: { statusCode: res.status, statusText: res.statusText },
-          },
-          {
-            log: { code: `HTTP_${res.status}`, message: res.statusText },
-            durationMs,
-          },
+      if (followed.blocked) {
+        // 리다이렉트 대상의 차단과 한도 초과는 모두 HTTP_BLOCKED 다. 원문은 서버 경고 로그에만 남긴다.
+        logger.warn(`SSRF block (${HTTP_SITE} redirect): ${followed.reason}`);
+        throw new IntegrationError(
+          ErrorCode.HTTP_BLOCKED,
+          SSRF_BLOCKED_CLIENT_MESSAGE,
         );
       }
-
-      if (this.integration) {
-        await recordIntegrationUsage(
-          this.integrationsService,
-          this.integration,
-          this.ctx,
-          { status: 'success', durationMs, error: null, api: this.api },
-        );
-      }
-      return {
-        kind: 'response',
-        status: res.status,
-        body: responseBody,
-        meta: {},
-        durationMs,
-        headers,
-      };
-    } catch (err: unknown) {
-      if (isDeadlineInterruption(err, upstream)) {
-        return this.deadlineFailure(true);
-      }
-      // 취소는 결과가 아니다. 엔진이 노드 실행의 상태(`cancelled` · `failed`)를 정하도록 그대로 던지고 활동 로그를 남기지
-      // 않는다([노드 취소](CLE-EXEC-CANCEL#취소-에러-분류) 규칙 19 · 23). 요청 시간 한도로 끊긴 것은 호출자 신호가 열려
-      // 있어서 아래 전송 실패로 간다.
-      if (isUpstreamAbort(err, upstream)) throw err;
-      // 연결 시점 판정이 막으면 fetch 는 `TypeError('fetch failed')` 로 끝나고 판정은 `cause` 에 있다.
-      const connectBlock = findCause(err, SsrfBlockedError);
-      if (connectBlock) {
-        logger.warn(
-          `SSRF block (http-request connect): ${connectBlock.message}`,
-        );
-        return this.fail({
-          code: ErrorCode.HTTP_BLOCKED,
-          message: SSRF_BLOCKED_CLIENT_MESSAGE,
-          requestSent: responded,
-        });
-      }
-      // 리다이렉트 홉의 차단 · 가드 고장은 고정 문구의 IntegrationError 로 온다. 전송 실패로 바꾸지 않는다.
-      if (err instanceof IntegrationError) {
-        return this.fail({
-          code: err.code,
-          message: err.message,
-          requestSent: true,
-        });
-      }
-      // 전송 오류 문구는 URL 자격 증명 등을 품을 수 있어 가려서 낸다.
-      return this.fail({
-        code: HTTP_TRANSPORT_FAILED,
-        message: toLogError(err).message,
-        requestSent: true,
-      });
-    } finally {
-      clearTimeout(timer);
-      unlinkUpstream();
+      res = followed.response;
+      this.currentUrl = followed.url;
     }
+    const durationMs = this.elapsed();
+    const body = await readResponseBody(
+      res,
+      request.responseType ?? 'json',
+      this.ctx.signal,
+      own,
+    );
+    return { res, durationMs, body };
   }
 
   /** 붙인 `base_url` 을 잇고 사용자 query 를 붙인 URL. 자격 증명 query 는 아직 없다. */
@@ -660,22 +581,6 @@ export class HttpOperationCall implements HttpOpCall {
       Object.fromEntries(
         Object.entries(query).map(([key, value]) => [key, String(value)]),
       ),
-    );
-  }
-
-  /**
-   * 호출자 시한으로 끊긴 결과. 코드는 `HTTP_TRANSPORT_FAILED` 이고 `timedOut: true` 다. 보낸 뒤면 활동 로그에
-   * 같은 코드로 한 줄 남기고 보내기 전이면 남기지 않는다.
-   */
-  private deadlineFailure(requestSent: boolean): Promise<HttpOpFailure> {
-    return this.fail(
-      {
-        code: HTTP_TRANSPORT_FAILED,
-        message: deadlineMessage(HTTP_LABEL),
-        requestSent,
-        timedOut: true,
-      },
-      requestSent ? {} : { integration: null },
     );
   }
 

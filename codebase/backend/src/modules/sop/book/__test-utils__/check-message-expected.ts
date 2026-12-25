@@ -1215,6 +1215,48 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedIssue> = [
     path: 'binding.operation',
     params: { reason: 'no-field-list', operation: 'post-order-cancel' },
   },
+  {
+    code: 'binding-email-recipient',
+    kind: 'tool',
+    target: 'e.recipients',
+    path: 'binding.params.to[0]',
+    params: { reason: 'format', address: 'CS <cs@shop.example>' },
+  },
+  {
+    code: 'binding-email-recipient',
+    kind: 'tool',
+    target: 'e.recipients',
+    path: 'binding.params.to[1]',
+    params: { reason: 'not-text', value: '1' },
+  },
+  {
+    code: 'binding-email-recipient',
+    kind: 'tool',
+    target: 'e.recipients',
+    path: 'binding.params.to[2]',
+    params: { reason: 'principal' },
+  },
+  {
+    code: 'binding-email-recipient',
+    kind: 'tool',
+    target: 'e.recipients',
+    path: 'binding.params.to[3]',
+    params: { reason: 'input-kind', field: 'count' },
+  },
+  {
+    code: 'binding-missing-required',
+    kind: 'tool',
+    target: 'e.recipients',
+    path: 'binding.params.subject',
+    params: { reason: 'optional-email', field: 'subject' },
+  },
+  {
+    code: 'binding-path-not-in-example',
+    kind: 'tool',
+    target: 'e.recipients',
+    path: 'binding.output.status',
+    params: { reason: 'email-result', path: 'accepted[0].status' },
+  },
 ];
 
 /** `withEmptyOwner()`: `path` 와 `check` 가 모두 없는 소유자 확인 */

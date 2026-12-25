@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "71771cff5fc1580ec4010fb72dd39db4180d3998a9c34871e53f36a407dbfbc8"
+content_hash: "45c04b3b5b1be38d5a708cd3e1466f9ec24eb62abe24fd363e2bd143df5d7f53"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "651092ac24a387c1469f1eeb74fa8b79eec9fa78b010e7a9e840df26d937d3d8"
-etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
+mirror_sha256: "49877c47a52d1494797b8092cf2f4e331b6f4a7eea878a9b0636e3e25670ed87"
+etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -33,6 +33,8 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 | `connections.http` | UUID | 아니요 | 없음 | 아니요 | HTTP 바인딩이 쓰는 통합. 운영자가 자기 API 를 붙일 때 쓴다. 기준 URL(`base_url`)이 있는 통합만 받는다 |
 | `connections.cafe24` | UUID | 아니요 | 없음 | 아니요 | Cafe24 통합. 1단계 첫 적용 대상인 Cafe24 쇼핑몰을 부른다 |
 | `connections.makeshop` | UUID | 아니요 | 없음 | 아니요 | MakeShop 통합 |
+| `connections.email` | UUID | 아니요 | 없음 | 아니요 | 이메일(SMTP) 통합. 메일은 이 통합의 기본 주소로 보낸다 |
+| `connections.webhook` | UUID | 아니요 | 없음 | 아니요 | 웹훅 통합. URL · 메서드 · 헤더 · 서명 키를 모두 이 통합에서 읽는다 |
 | `llmConfigId` | UUID | 예 | 워크스페이스 기본 모델 설정 | 아니요 | 판단용 모델 설정. 분류 · 추출 · 판정에 쓴다 |
 | `model` | 문자열 | 아니요 | 모델 설정의 기본 모델 | 예 | 판단용 모델 ID |
 | `replyLlmConfigId` | UUID | 아니요 | 없음 | 아니요 | 응답 작성용 모델 설정. 비우면 판단용을 쓴다 |
@@ -41,9 +43,9 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 | `maxTurns` | 정수 0~200 | 아니요 | 30 | 아니요 | 최대 턴. 0 은 제한 없음 |
 | `toolTimeoutSec` | 정수 5~120 | 아니요 | 30 | 아니요 | 도구 호출 한 번의 시한(초) |
 
-- `connections` 의 키는 `http` · `cafe24` · `makeshop` 셋뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
+- `connections` 의 키는 `http` · `cafe24` · `makeshop` · `email` · `webhook` 다섯뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
 - 어느 키가 필요한지는 절차집 승인 버전의 `services`(그 버전의 바인딩이 쓰는 서비스 유형 목록)가 정한다([절차집](../CLE-SOP/CLE-SOP-BOOK.md)).
-- `connections` 의 값이 실제 호출로 이어지는 길은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다. 도구 실행기는 이 맵에서 바인딩의 서비스 유형에 맞는 통합을 꺼낸다. HTTP 바인딩은 통합의 기준 URL 과 인증만 쓴다.
+- `connections` 의 값이 실제 호출로 이어지는 길은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다. 도구 실행기는 이 맵에서 바인딩의 서비스 유형에 맞는 통합을 꺼낸다. HTTP 바인딩은 통합의 기준 URL 과 인증만 쓴다. 이메일 · 웹훅 바인딩이 통합에서 읽는 값은 [이메일 · 웹훅 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md)이 정한다.
 - `replyLlmConfigId` 를 비우면 `replyModel` 도 쓰지 않는다. 응답 작성에 판단용 설정과 모델을 그대로 쓴다.
 - 노드를 추가할 때와 가져온 노드의 `llmConfigId` 가 비어 있을 때는 워크스페이스 기본 모델 설정으로 채운다. 다른 AI 노드와 같은 규칙이다([워크플로우 목록과 폴더](../CLE-WF/CLE-WF-LIST.md)).
 - 표현식은 `model` · `replyModel` 에서만 평가한다. 나머지 필드는 리터럴만 받는다. 절차집과 연결을 실행마다 바꾸면 저장 검증과 그래프 경고가 실제로 쓰는 값을 보지 못한다.
@@ -58,7 +60,7 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 노드 스키마(zod)와 핸들러의 `validateConfig` 가 설정의 모양을 본다.
 
 - 필드의 타입과 범위
-- `connections` 에 세 키 밖의 키가 없는지
+- `connections` 에 정해진 키 밖의 키가 없는지
 - 표현식이 허용된 두 필드에만 있는지
 
 모양이 어긋나면 워크플로우 저장이 `400 VALIDATION_ERROR` 로 거부된다.
@@ -67,7 +69,7 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 
 저장 서비스는 노드 생성 · 수정과 캔버스 저장에서 새로 넣거나 바꾼 값만 따로 본다. 비교 대상은 같은 id 로 이미 저장된 노드이고 새 노드는 모든 값이 새 값이다.
 
-- `connections` 의 세 값과 `procedureBookId` 는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)의 저장 검사를 받는다. 이 워크스페이스의 자원인지 보는 규칙과 거절 응답(400 `VALIDATION_ERROR`, `INVALID_FIELD`)은 그 문서가 정본이다.
+- `connections` 의 값과 `procedureBookId` 는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)의 저장 검사를 받는다. 이 워크스페이스의 자원인지 보는 규칙과 거절 응답(400 `VALIDATION_ERROR`, `INVALID_FIELD`)은 그 문서가 정본이다.
 - 연결 검사는 노드 설정 검사로 따로 둔다. 바꾼 연결의 통합 서비스 유형이 키와 다르거나 `connections.http` 의 통합에 기준 URL(`base_url`)이 없으면 같은 `400 VALIDATION_ERROR` 로 거부한다.
 - 통합 참조의 저장 검사를 먼저 하고 통과한 요청만 모양 검사와 연결 검사로 넘긴다. 모양과 연결의 문제는 모아서 한 번에 거부한다. 그래서 연결 검사는 저장자가 쓸 수 있다고 확인된 통합만 본다([「연결 검사는 바꾼 값만 본다」](#연결-검사는-바꾼-값만-본다)).
 - 바꾸지 않은 연결의 통합이 그 뒤에 지워지거나 기준 URL 을 잃은 것은 저장을 막지 않는다. 그래프 경고와 실행 때 확인이 잡는다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#첫-진입)).
@@ -120,7 +122,7 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 
 ## 통합 참조
 
-- `connections` 의 세 값과 `procedureBookId` 는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)의 위치 목록에 있다. 저장 검사, 복제 · 가져오기 · 복원 때 비우는 규칙, `procedureBookName` 을 함께 지우는 규칙은 그 문서가 정본이다.
+- `connections` 의 값과 `procedureBookId` 는 [통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)의 위치 목록에 있다. 저장 검사, 복제 · 가져오기 · 복원 때 비우는 규칙, `procedureBookName` 을 함께 지우는 규칙은 그 문서가 정본이다.
 - 비운 노드는 경고로 드러난다. 절차집을 비우면 `sop_agent:no-procedure-book` 으로 실행이 막힌다. 연결을 비우면 최신 승인 버전이 그 서비스 유형을 쓸 때 `sop_agent:connection-missing` 경고가 뜬다.
 
 ## 설정 화면
@@ -130,7 +132,7 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 | 묶음 | 내용 |
 | --- | --- |
 | 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 화면으로 가는 링크를 새 탭으로 연다. 저장된 절차집을 찾을 수 없으면 링크를 숨긴다 |
-| 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop 이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 그 연결 칸 아래에 operation 목록과 함께 경고를 보인다 |
+| 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop · 이메일 · 웹훅이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 그 연결 칸 아래에 operation 목록과 함께 경고를 보인다 |
 | 모델 | 판단용 모델 설정 · 모델, 응답 작성용 모델 설정 · 모델. 응답 작성용 아래에 「비우면 판단용 모델로 답변을 써요」를 보인다 |
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
 | 한도 | 턴당 이동 한도, 최대 턴, 도구 호출 시한. 최대 턴 아래에 「0 이면 제한하지 않아요」를 보인다 |
@@ -178,7 +180,7 @@ etag: "sha256-d5acbb6f158bdb1a13ac709d1b96079007508740a2dee32bde67225a553cb7f2"
 - `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL)
 - `codebase/backend/src/modules/integrations/node-integration-refs.ts` 통합 참조 목록, `codebase/frontend/src/lib/integrations/node-integration-refs.ts` 프런트 사본
 - `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` 절차집 참조 판정. 절차집 조회 위치는 [통합 참조 「구현 위치」](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#구현-위치)에 있다
-- `codebase/backend/src/modules/sop/node/sop-node-connection-keys.ts` 연결 키
+- `codebase/backend/src/modules/sop/sop-connections.ts` 연결 키
 - 설정 화면은 수작업 폼 트랙이고 경로는 [트랙 배정 현황](../CLE-WF/CLE-WF-NODEPANEL-AUTOFORM.md#트랙-배정-현황)이 모은다. 절차집 목록은 `codebase/frontend/src/lib/api/procedure-books.ts` 로 읽는다
 - `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨, 노드 경고 문구, 그래프 경고 네 종의 한국어 문구(`GRAPH_WARNING_KO`)
 

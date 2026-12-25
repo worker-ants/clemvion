@@ -5,26 +5,30 @@ import {
   choiceFromKey,
   choiceKey,
   choiceValue,
-  expressionRows,
-  ownerMethods,
-  pickOwnerMethod,
   contractFieldNames,
+  emailRecipients,
   exampleListPaths,
   examplePaths,
+  expressionRows,
   filterOperationGroups,
   findOperation,
-  issuesAt,
   isKnownPath,
+  issuesAt,
   mappingRows,
   operationGroups,
   ownerCheckParams,
+  ownerMethods,
+  pathCandidates,
   pathPlaceholders,
+  pickOwnerMethod,
   putKey,
   readValue,
   rowItemPaths,
   rowsFieldCandidates,
+  serviceChoices,
   serviceIssues,
   setParam,
+  setRecipient,
   switchOperation,
   switchService,
 } from "../binding-model";
@@ -305,6 +309,8 @@ describe("바인딩 고치기", () => {
     expect(switchService(undefined, "http", "read")).toEqual({ service: "http", method: "GET" });
     expect(switchService(undefined, "http", "create")).toEqual({ service: "http", method: "POST" });
     expect(switchService(before, undefined, "read")).toBeUndefined();
+    expect(switchService(undefined, "email", "create")).toEqual({ service: "email" });
+    expect(switchService({ service: "http", method: "POST", path: "/a", responseExample: {} }, "webhook", "create")).toEqual({ service: "webhook" });
   });
 
   it("operation 을 바꾸면 새 operation 에도 있는 입력 매핑만 남긴다", () => {
@@ -373,6 +379,34 @@ describe("expressionRows", () => {
       ["a", true, true, false],
       ["b", false, true, true],
     ]);
+  });
+});
+
+describe("이메일 · 웹훅 바인딩", () => {
+  it("읽기 계약에는 후보에 두지 않고 이미 적힌 서비스는 남긴다", () => {
+    expect(serviceChoices("create", undefined)).toEqual(["cafe24", "makeshop", "http", "email", "webhook"]);
+    expect(serviceChoices("read", undefined)).toEqual(["cafe24", "makeshop", "http"]);
+    expect(serviceChoices("read", "email")).toEqual(["cafe24", "makeshop", "http", "email"]);
+  });
+
+  it("받는 주소는 한 칸도 없으면 빈 칸 하나를 보이고 칸마다 바꾸거나 뺀다", () => {
+    expect(emailRecipients(undefined)).toEqual([undefined]);
+    expect(emailRecipients([])).toEqual([undefined]);
+    expect(emailRecipients(["a@b.co", "$input.이메일"])).toEqual(["a@b.co", "$input.이메일"]);
+    expect(setRecipient([undefined], 0, "$input.이메일")).toEqual(["$input.이메일"]);
+    expect(setRecipient(["a@b.co", "c@d.co"], 1, "")).toEqual(["a@b.co", ""]);
+    expect(setRecipient(["a@b.co", "c@d.co"], 0, undefined)).toEqual(["c@d.co"]);
+  });
+
+  it("응답 경로 후보는 이메일이면 정해진 결과이고 웹훅이면 응답 예시다", () => {
+    expect(pathCandidates({ service: "email" }, undefined).output).toEqual([
+      "messageId",
+      "accepted",
+      "accepted[0]",
+      "rejected",
+      "rejected[0]",
+    ]);
+    expect(pathCandidates({ service: "webhook", responseExample: { id: "T-1" } }, undefined).output).toEqual(["id"]);
   });
 });
 

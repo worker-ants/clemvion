@@ -313,11 +313,13 @@ const SAVE_REJECT_MESSAGES: Record<string, string[]> = {
     "Select an HTTP integration for this connection.",
     "Select a Cafe24 integration for this connection.",
     "Select a MakeShop integration for this connection.",
+    "Select an email integration for this connection.",
+    "Select a webhook integration for this connection.",
     "Select an HTTP integration that has a base URL.",
   ],
   "nodes/ai/sop-agent/sop-agent.schema.ts": [
     "Expressions are not allowed here. Only the two model ID fields accept expressions.",
-    "Unknown connection key. Use http, cafe24 or makeshop.",
+    "Unknown connection key. Use http, cafe24, makeshop, email or webhook.",
     "Must be a UUID.",
   ],
   "nodes/flow/workflow/workflow.schema.ts": [

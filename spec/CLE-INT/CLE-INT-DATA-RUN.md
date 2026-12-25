@@ -2,19 +2,19 @@
 id: "CLE-INT-DATA-RUN"
 title: "통합 데이터와 흐름 — 실행과 정리 흐름"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "38b1d4fe309a829375ca185fcf343797d8fe34f6286777ffaa5c8292e2d2d2cd"
+content_hash: "7a992362c6cb2e3a11fadf4985db329522ef237f381670396154ec807151edc6"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "2c0bd0bf54ad400dea725102c72a5bf3c288aa6a2a7433804d9c2eeb33c076f2"
-etag: "sha256-2a70d692aa8bf0370b507a3edf8f0299e6854d6386bc150102104aaa51df1f2d"
+mirror_sha256: "6766cdf4b7efa8e8167514abc0b53a17f0032856abfb2a2e2b038910c9333ddd"
+etag: "sha256-4e066185de16d8172ff5d8de7403d93e72d0087a251e198617961f7d5e3a0d2d"
 ---
 > 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -96,7 +96,7 @@ sequenceDiagram
 - 그 밖의 쓰기는 발행하지 않는다. 별칭 수정과 공개 범위 전환은 자격 증명을 바꾸지 않는다. OAuth 토큰 자동 갱신과 통합 재인증 · 추가 권한 요청 · 설치의 콜백도 발행하지 않는다. 지금 구독하는 캐시가 OAuth 자격 증명을 쓰지 않기 때문이다.
 - 페이로드는 통합 ID 평문 문자열 하나다.
 - 모든 인스턴스가 부팅할 때 채널을 구독한다. 발행한 인스턴스도 자기 메시지를 받는다. 메시지를 받으면 그 인스턴스의 무효화 버스에 등록된 처리 함수를 모두 부른다.
-- 지금 처리 함수를 등록한 것은 [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md#풀-캐시-무효화) 의 연결 풀 하나다. Send Email 노드도 SMTP transport 를 인스턴스마다 캐시하지만 등록하지 않는다. 그래서 다른 인스턴스의 transport 는 다음 실행의 자격 증명 해시 비교로만 바뀐다.
+- 지금 처리 함수를 등록한 것은 [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md#풀-캐시-무효화) 의 연결 풀 하나다. 이메일 전송도 SMTP transport 를 인스턴스마다 캐시하지만 등록하지 않는다. Send Email 노드와 SOP 도구 실행기가 이 전송을 쓴다([SMTP 연결 풀](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#smtp-연결-풀)). 그래서 다른 인스턴스의 transport 는 다음 실행의 자격 증명 해시 비교로만 바뀐다.
 - 공유 Redis 연결은 명령 전용이라 SUBSCRIBE 를 보내지 않는다. SUBSCRIBE 를 보낸 연결은 구독 모드로 바뀌어 다른 명령을 보낼 수 없기 때문이다. 구독은 공유 연결을 복제한 전용 연결로 하고 PUBLISH 는 공유 연결로 보낸다.
 - 방송은 즉시성을 보강하는 best-effort 층이다. 발행은 예외를 던지지 않으므로 자격 증명 교체와 삭제는 방송 때문에 실패하지 않는다.
   - Redis 가 설정되지 않았으면 발행을 조용히 건너뛴다. 구독은 부팅 때 경고 로그를 한 번 남기고 만들지 않는다.

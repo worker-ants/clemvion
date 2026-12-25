@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-RESULT"
 title: "통합 operation 실행 층 — 결과와 에러"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "5e93c93503cc7f29d6a32aea7fd03d1b1576e70d7d668514f199b271f6da0774"
+content_hash: "bb0bdb6f157da560995b2459d8c911079905af516fd6e502db61172b394f9727"
 read_as: "approved_fallback"
-task: "CLE-T-99BJD3"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "0f47a740d698f13ba46edee7e532e96afb372a2edaa63f242db24b05b3933786"
-etag: "sha256-a4efd02cd2ff296ac8e871566a64bb579bf8a52c6dce41069c5d31f04b93705b"
+mirror_sha256: "2dbbc1da13e2f305dc4c98301927bc483f811f87f1c02fc9919ee674e03569ff"
+etag: "sha256-0e53540bedf9876f4951437e444aac27b328b0af6843638429a37a510c4ca4b9"
 ---
-> 구현 상태: 구현됨 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, HTTP 전송 경로의 결과 · 에러, 도구 경로 규칙, 권한 범위 판정, Cafe24 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`)가 있다)
+> 구현 상태: 구현됨 (Cafe24 · MakeShop 호출의 결과 · 에러 분류, HTTP 전송 경로의 결과 · 에러, 도구 경로 규칙, 권한 범위 판정, Cafe24 429 재전송 끄기(`rateLimitRetry` · `retryAfterMs`), 메일 서버의 거절(`refused`)이 있다)
 
 ## 개요
 
@@ -26,12 +26,13 @@ etag: "sha256-a4efd02cd2ff296ac8e871566a64bb579bf8a52c6dce41069c5d31f04b93705b"
 
 - 중단은 `ctx.signal.reason` 의 이름으로 가른다. `TimeoutError` 면 호출자가 건 시한이고 그 밖이면 취소다. 엔진의 취소 · 시간 한도 · 안전 종료 이유(`ServerAbortReason`)는 이름이 `AbortError` 다.
 - 취소는 결과로 돌려주지 않는다. `isAbortErrorLike` 인 예외를 그대로 다시 던지고 활동 로그를 남기지 않는다. 노드 실행을 `cancelled` 와 `failed` 가운데 무엇으로 끝낼지는 엔진이 중단 이유로 정한다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)).
-- 시한은 `OpFailure` 로 돌려준다. `code` 는 `*_TRANSPORT_FAILED`(HTTP 는 `HTTP_TRANSPORT_FAILED`)이고 `timedOut: true` 다. 요청을 보낸 뒤면 활동 로그에 같은 코드로 한 줄 남기고 보내기 전이면 남기지 않는다. 통합의 연속 전송 실패 횟수에는 세지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
-- `timedOut: true` 는 호출자 `signal` 의 `TimeoutError` 에만 붙는다. 요청 한 번의 한도 `timeoutMs` 를 넘긴 것은 지금처럼 전송 실패다. 같은 코드에 `timedOut` 없이 돌려주고 연속 전송 실패로 센다(REQ-INTSTAT-008 · REQ-HTTP-009).
+- 시한은 `OpFailure` 로 돌려준다. `code` 는 `*_TRANSPORT_FAILED`(HTTP · 웹훅은 `HTTP_TRANSPORT_FAILED`)이고 `timedOut: true` 다. 이메일의 `code` 만 `EMAIL_SEND_FAILED` 다. 요청을 보낸 뒤면 활동 로그에 같은 코드로 한 줄 남기고 보내기 전이면 남기지 않는다. 통합의 연속 전송 실패 횟수에는 세지 않는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
+- `timedOut: true` 는 호출자 `signal` 의 `TimeoutError` 에만 붙는다. 요청 한 번의 한도 `timeoutMs` 를 넘긴 것은 지금처럼 전송 실패다. 같은 코드에 `timedOut` 없이 돌려준다(REQ-HTTP-009). Cafe24 · MakeShop 호출이면 연속 전송 실패로 센다(REQ-INTSTAT-008).
 - 그 밖의 실패도 던지지 않고 `OpFailure` 로 돌려준다. `code` 는 `IntegrationError` 코드다. 공통 코드는 [통합 노드 에러 「공통 에러 코드」](CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드), 노드 코드는 [에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)가 정본이다.
-- `requestSent` 는 요청이 나갔을 수 있는지다. 실행 층이 API 클라이언트나 `fetch` 에 요청을 넘긴 뒤면 `true` 다. 연결 시점의 사설망 차단은 연결 전에 끊으므로 `false` 이고 리다이렉트 단계의 차단은 `true` 다. 클라이언트 안의 토큰 갱신 실패처럼 실제로는 나가지 않았어도 넘긴 뒤면 `true` 다.
-- `status` 는 상대 서버가 답한 HTTP 상태다. 재시도 끝의 429 와 재전송을 끈 429, 401 · 403 도 싣는다. 응답 없이 끝난 실패에는 없다.
-- 그래서 쓰기 실패는 셋으로 갈린다. `requestSent: false` 면 나가지 않았다. `status` 가 있으면 서버가 그 상태로 답했다. `requestSent: true` 인데 `status` 가 없으면 결과를 모른다. 이 셋을 도구 결과로 옮기는 일은 [SOP 도구 실행기 — 호출](../CLE-SOP/CLE-SOP-TOOL-CALL.md)이 정한다.
+- `requestSent` 는 요청이 나갔을 수 있는지다. 실행 층이 API 클라이언트나 `fetch` 에 요청을 넘긴 뒤면 `true` 다. 연결 시점의 사설망 차단은 연결 전에 끊으므로 `false` 이고 리다이렉트 단계의 차단은 `true` 다. 클라이언트 안의 토큰 갱신 실패처럼 실제로는 나가지 않았어도 넘긴 뒤면 `true` 다. 이메일은 전송 라이브러리가 연결 단계에서 실패했다고 알리면 `false` 다([실패 분류](CLE-NODE-INT-COMMON-OPS-MSG.md#실패-분류)).
+- `status` 는 상대 서버가 답한 HTTP 상태다. 재시도 끝의 429 와 재전송을 끈 429, 401 · 403 도 싣는다. 응답 없이 끝난 실패에는 없다. 이메일의 성공과 실패에도 없다.
+- `refused` 는 메일 서버가 메시지를 받지 않겠다고 답한 실패에만 있다. 값은 `auth` · `temporary` · `permanent` 다([실패 분류](CLE-NODE-INT-COMMON-OPS-MSG.md#실패-분류)).
+- 그래서 쓰기 실패는 셋으로 갈린다. `requestSent: false` 면 나가지 않았다. `status` 나 `refused` 가 있으면 서버가 답했다. `requestSent: true` 인데 둘 다 없으면 결과를 모른다. 이 셋을 도구 결과로 옮기는 일은 [SOP 도구 실행기 — 호출](../CLE-SOP/CLE-SOP-TOOL-CALL.md)이 정한다.
 - `run` 은 `acquire` 의 실패도 결과로 돌려준다. `acquire` 가 돌려준 `OpFailure` 는 그대로 낸다. `acquire` 가 `IntegrationError` 를 던지면 그 코드를, 그 밖의 예외면 `INTEGRATION_CALL_FAILED` 를 싣는다. 모두 `requestSent: false` 이고 활동 로그는 남기지 않는다. `acquire` 중의 중단은 위 규칙대로다.
 - `OpFailure` 에는 `IntegrationError` 와 같이 통합 · 자격 증명을 싣지 않는다. `response` 에는 외부 API 가 돌려준 에러 본문만 싣는다.
 - `details` 는 노드 출력 `error.details` 에 더할 서비스 사실(상태 코드, 재시도 횟수, 상대 에러 코드)이고 `meta` 는 응답 헤더의 호출 한도 값이다.
@@ -65,7 +66,7 @@ etag: "sha256-a4efd02cd2ff296ac8e871566a64bb579bf8a52c6dce41069c5d31f04b93705b"
 
 ## 다시 보내기
 
-- 실행 층은 쓰기 호출을 스스로 다시 보내지 않는다. HTTP 전송 경로에도 자동 재전송이 없다. 리다이렉트를 따라가는 요청은 재전송이 아니다.
+- 실행 층은 쓰기 호출을 스스로 다시 보내지 않는다. HTTP 전송 경로와 이메일 · 웹훅에도 자동 재전송이 없다. 리다이렉트를 따라가는 요청은 재전송이 아니다.
 - Cafe24 · MakeShop 클라이언트가 401 에 토큰을 갱신하고 한 번 다시 보내는 것은 쓰기에도 둔다.
 - 두 클라이언트는 메서드와 상관없이 429 에 기다렸다가 최대 2번 다시 보낸다(`MAX_RATE_LIMIT_RETRIES`). 노드 · 브리지와 읽기 호출은 지금처럼 다시 보낸다.
 - `ctx.rateLimitRetry` 가 `'off'` 면 Cafe24 클라이언트는 429 에 다시 보내지 않고 그 429 를 실패(`status: 429`)로 돌려준다. 이 실패의 `code` 는 재시도 끝의 429 와 같은 `CAFE24_RATE_LIMITED` 다([에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)). `Retry-After` 는 밀리초로 바꿔 `retryAfterMs` 에 싣는다. 읽지 못하거나 음수면 싣지 않는다. 기본값은 `'on'` 이다.
@@ -79,6 +80,7 @@ etag: "sha256-a4efd02cd2ff296ac8e871566a64bb579bf8a52c6dce41069c5d31f04b93705b"
 - `codebase/backend/src/nodes/integration/_ops/makeshop-operation.ts` (MakeShop 클라이언트 예외와 상태 코드 분류)
 - `codebase/backend/src/nodes/integration/_ops/scope-status.ts` (권한 범위 판정)
 - `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 전송 경로의 결과 · 에러와 시한 · 취소 가르기)
+- `codebase/backend/src/nodes/integration/_ops/smtp-failure.ts` (SMTP 실패의 `requestSent` 와 `refused`)
 - `codebase/backend/src/nodes/integration/_ops/op-deadline.ts` (호출자 시한과 취소 가르기)
 - `codebase/backend/src/nodes/integration/_ops/service-adapter.ts` (서비스 어댑터의 `call` 이 받는 429 재전송 끄기 옵션)
 - `codebase/backend/src/nodes/integration/cafe24/cafe24-api.client.ts` (Cafe24 클라이언트의 429 재전송과 `rateLimitRetry: 'off'`)

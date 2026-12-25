@@ -284,7 +284,7 @@ export const procedureBooks = {
   binding: {
     service: "서비스 유형",
     noBinding: "(바인딩 없음)",
-    serviceChangeHint: "서비스 유형을 바꾸면 operation · 입력 매핑 · HTTP 요청 칸을 비워요",
+    serviceChangeHint: "서비스 유형을 바꾸면 operation · 입력 매핑 · 요청 칸을 비워요",
     makeshopLimit:
       "1단계 MakeShop 바인딩은 고객을 가리지 않는 읽기 계약에만 써요. 소유자 확인과 $principal.userId 는 고를 수 없어요",
     operation: "operation",
@@ -345,6 +345,21 @@ export const procedureBooks = {
     httpBodyHint: "JSON 객체로 써요. 잎마다 값 식을 적어요. GET · HEAD 요청에는 쓰지 않아요",
     responseExample: "응답 예시",
     responseExampleHint: "응답 본문 예시를 JSON 으로 써요. 출력 경로 후보와 승인 검증이 이 예시를 봐요",
+    emailRequest: "이메일",
+    emailTo: "받는 주소",
+    emailToHint:
+      "고정 주소를 쓰거나 계약 입력을 골라요. 계약 입력은 조회 응답에서 읽은 값일 때만 보내요. 고객이 적은 주소는 조회로 확인했어도 쓰지 않아요",
+    emailRecipient: "받는 주소 {{index}}",
+    emailAddRecipient: "받는 주소 추가",
+    emailRemoveRecipient: "받는 주소 {{index}} 빼기",
+    emailSubject: "제목",
+    emailText: "본문",
+    emailTextHint: "일반 글로 보내요. 보내는 주소는 이메일 통합의 기본 주소예요",
+    webhookRequest: "웹훅 요청",
+    webhookBody: "본문",
+    webhookBodyHint: "JSON 객체로 써요. 잎마다 값 식을 적어요. 주소 · 메서드 · 헤더 · 서명 키는 웹훅 통합에서 정해요",
+    webhookResponseExampleHint:
+      "출력이나 목록을 매핑하는 계약에만 필요해요. 응답 본문 예시를 JSON 으로 써요. 매핑이 없으면 응답 본문을 읽지 않아요",
   },
   check: {
     editorOnly: "승인 검증은 편집자 이상이 돌릴 수 있어요",

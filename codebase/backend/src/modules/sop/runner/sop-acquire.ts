@@ -25,10 +25,10 @@ import {
 import type { SopToolFailure } from './sop-runner.ports';
 import type {
   SopAskingNeed,
+  SopCallArg,
   SopCase,
   SopCaseValue,
   SopShownCaseValue,
-  SopValueSource,
 } from './sop-runner.types';
 import {
   namedCaseValue,
@@ -38,6 +38,7 @@ import {
 } from './sop-value-names';
 import {
   acceptsSource,
+  callArg,
   checkNeedSchema,
   hasValue,
   isComposedText,
@@ -924,6 +925,7 @@ function apiValue({ value, internal, row }: PickedValue): SopCaseValue {
   return {
     value,
     source: 'api',
+    readFromResponse: true,
     ...(internal ? { internal: true } : {}),
     ...(internal && row ? { pickedRow: row } : {}),
   };
@@ -936,7 +938,7 @@ function isPlainRow(value: unknown): value is Record<string, unknown> {
 export type SopArgsResult =
   | {
       ok: true;
-      args: Record<string, { value: unknown; source: SopValueSource }>;
+      args: Record<string, SopCallArg>;
       /** 입력으로 쓴 필요 값 이름 */
       inputs: string[];
     }
@@ -948,7 +950,7 @@ export function buildArgs(
   item: SopCase,
   params: Record<string, string>,
 ): SopArgsResult {
-  const args: Record<string, { value: unknown; source: SopValueSource }> = {};
+  const args: Record<string, SopCallArg> = {};
   const inputs: string[] = [];
   for (const [field, ref] of Object.entries(params)) {
     if (ref === PRINCIPAL_USER_ID_PARAM) {
@@ -958,7 +960,7 @@ export function buildArgs(
     }
     const value = item.values[ref];
     if (!hasValue(value)) return { ok: false, reason: 'waiting_input' };
-    args[field] = { value: rawValue(value), source: value.source };
+    args[field] = callArg(value);
     inputs.push(ref);
   }
   return { ok: true, args, inputs };
@@ -1022,7 +1024,10 @@ export function stopReadingFromOrigin(item: SopCase, name: string): void {
   }
 }
 
-/** 조회가 성공하면 그 입력으로 쓴 고객 참조값을 `api` 출처로 올린다. */
+/**
+ * 조회가 성공하면 그 입력으로 쓴 고객 참조값을 `api` 출처로 올린다. 값은 고객이 적은 그대로라서 응답에서 읽은 값의
+ * 표시(`readFromResponse`)는 붙이지 않는다. 행이 없는 응답이어도 올린다.
+ */
 function verifyInputs(item: SopCase, inputs: readonly string[]): void {
   for (const name of inputs) {
     const value = item.values[name];

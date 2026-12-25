@@ -19,6 +19,8 @@ const WS = 'ws-1';
 const BOOK = '11111111-1111-4111-8111-111111111111';
 const HTTP_ID = '22222222-2222-4222-8222-222222222222';
 const CAFE24_ID = '33333333-3333-4333-8333-333333333333';
+const EMAIL_ID = '44444444-4444-4444-8444-444444444444';
+const WEBHOOK_ID = '55555555-5555-4555-8555-555555555555';
 
 interface Setup {
   runtime: SopNodeRuntime;
@@ -230,6 +232,56 @@ describe('SopNodeRuntime.check', () => {
       select: { id: true, serviceType: true, mallId: true },
     });
   });
+
+  it('이메일 · 웹훅 연결도 턴 맥락에 넘기고 기준 URL 을 찾지 않는다', async () => {
+    const s = setup({
+      services: ['email', 'webhook'],
+      rows: [
+        { id: EMAIL_ID, serviceType: 'email' },
+        { id: WEBHOOK_ID, serviceType: 'webhook' },
+      ],
+    });
+    await expect(
+      s.runtime.check({
+        workspaceId: WS,
+        procedureBookId: BOOK,
+        connections: { email: EMAIL_ID, webhook: WEBHOOK_ID },
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      version: 4,
+      connections: {
+        email: { integrationId: EMAIL_ID, fromExpression: false },
+        webhook: { integrationId: WEBHOOK_ID, fromExpression: false },
+      },
+    });
+    // 자격 증명은 HTTP 연결의 기준 URL 을 볼 때만 읽는다.
+    expect(s.integrations.findOne).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['email', EMAIL_ID, 'webhook'],
+    ['webhook', WEBHOOK_ID, 'http'],
+  ] as const)(
+    '%s 칸에 다른 유형의 통합을 고르면 type_mismatch 다',
+    async (service, id, serviceType) => {
+      const s = setup({ services: [service], rows: [{ id, serviceType }] });
+      await expect(
+        s.runtime.check({
+          workspaceId: WS,
+          procedureBookId: BOOK,
+          connections: { [service]: id },
+        }),
+      ).resolves.toEqual({
+        ok: false,
+        failure: {
+          code: 'SOP_CONNECTION_MISSING',
+          service,
+          cause: 'type_mismatch',
+        },
+      });
+    },
+  );
 
   it('승인 버전이 쓰지 않는 서비스는 연결이 깨져도 막지 않는다', async () => {
     const s = setup({ services: [], rows: [] });

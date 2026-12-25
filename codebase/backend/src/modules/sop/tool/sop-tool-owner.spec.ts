@@ -294,6 +294,28 @@ describe('findServiceConflict', () => {
     ).toBeNull();
   });
 
+  it.each([
+    {
+      service: 'email',
+      params: { to: ['a@shop.example'], subject: 's', text: 't' },
+    },
+    { service: 'webhook', params: { body: {} } },
+  ] as ProcedureBookBinding[])(
+    '$service 바인딩은 상태를 바꾸는 계약에만 쓴다',
+    (binding) => {
+      expect(findServiceConflict(readTool, binding, true)).toBe('message-read');
+      for (const type of ['create', 'update', 'delete'] as const) {
+        expect(
+          findServiceConflict(
+            makeTool({ type, access: 'owner' }),
+            binding,
+            true,
+          ),
+        ).toBeNull();
+      }
+    },
+  );
+
   it('소유자 확인이 없는 읽기 계약의 읽기 operation 은 통과한다', () => {
     expect(findServiceConflict(readTool, makeshopRead, false)).toBeNull();
     expect(findServiceConflict(readTool, cafe24Read, false)).toBeNull();

@@ -28,13 +28,13 @@ export const MCP_SERVER_REF_NODE_TYPES: ReadonlySet<string> = new Set([
   "ai_agent",
 ]);
 
-/** `config.connections.{http,cafe24,makeshop}` 로 통합을 참조하는 노드. 키마다 그 서비스 유형의 통합 하나다. */
+/** `config.connections.{http,cafe24,makeshop,email,webhook}` 로 통합을 참조하는 노드. 키마다 그 서비스 유형의 통합 하나다. */
 export const CONNECTION_REF_NODE_TYPES: ReadonlySet<string> = new Set([
   "sop_agent",
 ]);
 
 /** `config.connections` 의 키. */
-export const CONNECTION_REF_KEYS = ["http", "cafe24", "makeshop"] as const;
+export const CONNECTION_REF_KEYS = ["http", "cafe24", "makeshop", "email", "webhook"] as const;
 
 /**
  * `config.procedureBookId` 로 절차집을 참조하는 노드. 에디터는 절차집 목록을 들고 있지 않아 문자열 값은 비우지 않는다.

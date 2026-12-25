@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID-ACCESS"
 title: "SOP 턴 처리 — 권한 경계와 LLM 에 넘기는 데이터"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-VALID"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-VALID"]
 area: "CLE-SOP"
-content_hash: "d21ccd8eccf30171307a838997003bf8afb743130f4df28c405f4c7c99f4d40b"
+content_hash: "8c5a00f8bebb76ed8c7d21a9cfb52c4fe3e4f20793cd2d44a4a4d991b8f3c746"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "3f96f59e956c79262f60f1ee7cc8ff29d5b1f241878ff0c4a134c544350d665f"
-etag: "sha256-331515b654df68f6625cd45ac83ac6797eb47b0cd93d1d93344941d1ab207514"
+mirror_sha256: "e56b3e99550a91c26c6470fa3637535ec89de89a625d33d4b192159379ce083a"
+etag: "sha256-d3d7b0ea702ca81027436ef8ba508d36a0539c04d5e9c3953847ba97fbac3892"
 ---
 ## 개요
 
@@ -45,6 +45,19 @@ etag: "sha256-331515b654df68f6625cd45ac83ac6797eb47b0cd93d1d93344941d1ab207514"
 - 고객이 말한 참조값(`user` 출처의 식별자)은 그 값을 쓰는 action 전에 principal 범위 조회로 확인한다. 절차집은 그 조회를 획득 순서의 조회 단계로 적는다. 확인한 값은 `api` 출처로 올린다.
 - 조회가 `not_found` 면 대상이 없는 경우와 남의 것인 경우를 가리지 않는다. 응답은 그 값으로는 찾을 수 없었다고만 쓴다. 응답 작성 재료에 넘기는 거절된 값은 [응답 작성과 안내 문서 검색 「응답 작성」](CLE-SOP-TURN-LLM-REPLY.md#응답-작성)이 정한다.
 - 소유권 대조 자체는 실행기가 한다. runner 는 결과의 `errorClass` 만 본다.
+
+`api` 값에는 두 가지가 있다. 조회 응답에서 읽은 값과 고객이 말한 값을 조회로 확인한 값이다. runner 는 둘을 `readFromResponse` 표시로 가른다.
+
+| 값 | 출처 | `readFromResponse` |
+| --- | --- | --- |
+| 획득 순서의 조회 단계가 응답 경로에서 읽은 값. 목록에서 고른 행의 값도 같다 | `api` | `true` |
+| 고객이 말한 값을 조회로 확인해 올린 값 | `api` | 없음 |
+| action 의 출력에서 온 값(`outputs` · `outcomeCheck.outputs`) | `previous-output` | 없음 |
+| 확인 카드에서 고객이 고친 값 | `user` | 없음 |
+
+- 표시는 요청 건 값과 보류 action 값에 저장하고 도구 호출의 `args` 까지 싣는다([호출 인터페이스](CLE-SOP-TOOL-IFACE.md#호출-인터페이스)). 노드 출력 · 추적 · LLM 입력에는 싣지 않는다.
+- 쓰는 곳은 [이메일의 받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소) 검사 하나다. 다른 규칙은 출처만 본다.
+- 표시가 생기기 전에 저장된 대화의 값에는 표시가 없다. 대화는 이어지고 그 값을 받는 주소로는 쓰지 못한다.
 
 ## LLM 에 넘기는 데이터
 
@@ -80,7 +93,8 @@ etag: "sha256-331515b654df68f6625cd45ac83ac6797eb47b0cd93d1d93344941d1ab207514"
 
 - `codebase/backend/src/modules/sop/runner/sop-value-names.ts` 값 이름 찾기와 이름 → 값 바꾸기
 - `codebase/backend/src/modules/sop/runner/sop-candidates.ts` `procedureAccess`(principal 이 없을 때 고를 수 있는 절차)
-- `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue` · `llmActionParams` · `visibleReferencedValues`(LLM 에 넘기는 데이터)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue` · `llmActionParams` · `visibleReferencedValues`(LLM 에 넘기는 데이터), `callArgs`(`readFromResponse` 를 도구 호출에 싣기) · `tracedArgs`(추적에서 빼기)
+- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` 조회 응답에서 읽은 값에 `readFromResponse` 붙이기
 
 ## Rationale
 
@@ -108,6 +122,15 @@ etag: "sha256-331515b654df68f6625cd45ac83ac6797eb47b0cd93d1d93344941d1ab207514"
 - 고객 식별이 서버에 넘기는 검증된 값은 `userId` 하나다. 다른 속성을 조회 입력에 열면 검증하지 않은 값이 도구 입력으로 들어갈 길이 생긴다.
 - 기각: principal 의 모든 속성을 조회 입력에 쓰게 하는 안. 고객 식별이 검증된 속성을 더 주면 그때 넓힌다.
 - 2026-12-04: principal 에 회원 ID 출처(`source`)가 더해졌다. 실행기의 출처 대조에만 쓰고 조회 입력에는 열지 않는다. 조회할 회원을 고르는 값이 아니고 그 회원 ID 가 어느 쇼핑몰 것인지 나타내는 값이라서다.
+
+### 응답에서 읽은 값과 확인만 된 값을 가른다
+
+결정일: 2026-12-25
+
+- 이메일의 받는 주소는 쇼핑몰이 저장해 둔 값이어야 한다. 고객이 적은 주소도 조회가 성공하면 `api` 가 되므로 출처만으로는 가를 수 없다(NERV Task `CLE-T-C1GEEQ`).
+- 기각: 확인한 값을 다른 출처로 두는 안. 출처 태그를 보는 규칙이 여럿이라 이메일과 상관없는 action 의 동작까지 바뀐다.
+- 추적에 싣지 않는 까닭은 `acquire` 추적으로 가를 수 있어서다. 응답에서 읽은 값은 `acquire` 에 출처 `api` 로 남고 고객이 말한 값은 `user` 로 남는다.
+- 기각: 확인만 된 값에 표시를 붙이는 안. 표시를 빠뜨리면 보내는 쪽으로 틀린다.
 
 ### 값 이름은 내보낼 때만 쓴다
 

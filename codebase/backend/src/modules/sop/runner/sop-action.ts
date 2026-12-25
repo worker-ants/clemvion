@@ -22,6 +22,7 @@ import { SopLlmProviderError } from './sop-runner.ports';
 import type {
   SopActionCheck,
   SopAutomationLevel,
+  SopCallArg,
   SopCase,
   SopLockKey,
   SopPendingAction,
@@ -46,13 +47,14 @@ import {
   namedValue,
 } from './sop-value-names';
 import {
+  callArgs,
   checkNeedSchema,
   hasValue,
   isComposedText,
   llmActionParams,
   rawValue,
-  rawValues,
   readResponsePath,
+  responseMark,
   type SchemaCheck,
   valueText,
 } from './sop-values';
@@ -343,6 +345,7 @@ function actionParams(
       ...(stored?.internal && stored.pickedRow
         ? { pickedRow: stored.pickedRow }
         : {}),
+      ...responseMark(arg),
     };
   }
   return params;
@@ -603,9 +606,9 @@ export async function executeStage(
   const action = procedure.action!;
   const pending = item.pendingAction;
   const write = isWrite(procedure);
-  let args: ReturnType<typeof rawValues>;
+  let args: Record<string, SopCallArg>;
   if (pending) {
-    args = rawValues(pending.params);
+    args = callArgs(pending.params);
   } else {
     const built = buildArgs(rt, item, action.params);
     if (!built.ok) {

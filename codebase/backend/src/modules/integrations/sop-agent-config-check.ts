@@ -40,6 +40,8 @@ const CONNECTION_SERVICE_TYPE_MESSAGE: Readonly<
   http: 'Select an HTTP integration for this connection.',
   cafe24: 'Select a Cafe24 integration for this connection.',
   makeshop: 'Select a MakeShop integration for this connection.',
+  email: 'Select an email integration for this connection.',
+  webhook: 'Select a webhook integration for this connection.',
 };
 
 export const HTTP_CONNECTION_BASE_URL_MESSAGE =

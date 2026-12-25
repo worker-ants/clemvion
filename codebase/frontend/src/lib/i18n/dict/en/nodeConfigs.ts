@@ -646,6 +646,8 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       http: "HTTP connection",
       cafe24: "Cafe24 connection",
       makeshop: "MakeShop connection",
+      email: "Email connection",
+      webhook: "Webhook connection",
       httpHint: "Only HTTP integrations with a base URL are listed",
     },
     models: {

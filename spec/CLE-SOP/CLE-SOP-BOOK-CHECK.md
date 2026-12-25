@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "049c831bfec517a5328f5a82d490a0e0ea49e72fd4938661ab1cb441e1fac3c0"
-read_as: "approved"
-task: null
+content_hash: "8dc9e2cacbcc1291745a58a4398161275a8a9dfd395d356f7edeb2c79c9d6fed"
+read_as: "approved_fallback"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "98150d2f9a479ed3d4b574ced7056197284a140a0c54f5d4286fc3fb6055e6d8"
-etag: "sha256-dffee721efa90bc1bcf0c3f5e533050c5917c29a7c78247b0c1022f04601dd57"
+mirror_sha256: "e98701f0df613017b766a55dd4e5356eabd3565dda0f280fa6e4d1268cbfdf56"
+etag: "sha256-4becd158902948fd66cb76025cd37209bd938b2ec781b19192362845f08f5474"
 ---
 ## 개요
 
@@ -103,9 +103,9 @@ etag: "sha256-dffee721efa90bc1bcf0c3f5e533050c5917c29a7c78247b0c1022f04601dd57"
 | `binding-unknown-operation` | Cafe24 · MakeShop `operation` 이 메타데이터에 없다 |
 | `binding-unknown-field` | `params` 키가 그 operation 의 입력 필드에 없다 |
 | `binding-field-kind-mismatch` | `params` 값의 모양이 operation 입력의 필드 종류와 맞지 않는다. 스칼라 입력에 JSON 배열 · 객체를 적었거나 배열 · 객체 입력에 단일 값 식을 적었다 |
-| `binding-missing-required` | operation 의 필수 입력 · 경로 입력(`location: path`) · 조건부 필수 입력(한 개 이상 · 전부 아니면 없음)을 매핑하지 않았다. 경로 입력을 선택 계약 입력(`optional: true`)으로 매핑한 것도 걸린다 |
-| `binding-side-effect` | `read` 계약이 부수효과가 있는 호출에 바인딩됐다. Cafe24 · MakeShop 은 operation 의 `effect` 가 `write` 일 때, HTTP 는 메서드가 `GET` · `HEAD` 가 아닐 때다 |
-| `binding-bad-expression` | `$` 로 시작하는 값이 `$input.<필드>` · `$principal.userId` 가 아니고 `$$` 로 시작하지도 않는다. 배열 · 객체 입력은 잎 값마다 본다 |
+| `binding-missing-required` | operation 의 필수 입력 · 경로 입력(`location: path`) · 조건부 필수 입력(한 개 이상 · 전부 아니면 없음)을 매핑하지 않았다. 경로 입력을 선택 계약 입력(`optional: true`)으로 매핑한 것과 이메일의 제목 · 본문을 선택 계약 입력으로 매핑한 것도 걸린다 |
+| `binding-side-effect` | `read` 계약이 부수효과가 있는 호출에 바인딩됐다. Cafe24 · MakeShop 은 operation 의 `effect` 가 `write` 일 때, HTTP 는 메서드가 `GET` · `HEAD` 가 아닐 때, 이메일 · 웹훅은 늘 걸린다 |
+| `binding-bad-expression` | `$` 로 시작하는 값이 `$input.<필드>` · `$principal.userId` 가 아니고 `$$` 로 시작하지도 않는다. 배열 · 객체 입력과 HTTP · 웹훅 본문은 잎 값마다 본다 |
 | `binding-unknown-input` | `$input.<필드>` 의 필드가 계약 입력에 없다 |
 | `binding-output-unmapped` | 계약 `output` · `rows` 의 필수 필드를 매핑하지 않았다 |
 | `binding-output-unknown` | 매핑한 필드가 계약 `output` · `rows` 에 없다 |
@@ -115,8 +115,9 @@ etag: "sha256-dffee721efa90bc1bcf0c3f5e533050c5917c29a7c78247b0c1022f04601dd57"
 | `binding-owner-service` | 1단계. MakeShop 바인딩이 `access: owner` 계약에 쓰였거나 `owner` 가 있거나 값 식 `$principal.userId` 를 쓴다 |
 | `binding-write-service` | 1단계. MakeShop 바인딩이 상태를 바꾸는 계약에 쓰였거나 operation 의 `effect` 가 `write` 다. 실행 때는 도구 실행기가 같은 조합을 `auth` 로 막는다([SOP 도구 실행기](CLE-SOP-TOOL.md)) |
 | `binding-http-path` | HTTP `path` 가 `/` 로 시작하지 않거나 스킴 · 호스트 · 쿼리 문자열 · `..` 을 담았다. 자리표시자와 `params.path` 가 어긋난다. `GET` · `HEAD` 에 `params.body` 가 있다 |
-| `binding-http-no-example` | HTTP 바인딩에 `responseExample` 이 없다 |
-| `binding-path-not-in-example` | HTTP 바인딩의 `output` · `rows` · `owner.path` 경로가 `responseExample` 에 없다. `rows` 가 있으면 `rows.fields` 와 `owner.path` 는 예시 목록의 항목에서 찾는다 |
+| `binding-email-recipient` | 이메일의 고정 받는 주소가 주소 형식이 아니거나 숫자 · 불리언이다. `$principal.userId` 를 받는 주소로 썼거나 `$input` 이 `number` · `boolean` 종류의 입력을 가리킨다 |
+| `binding-http-no-example` | HTTP 바인딩이나 `output` · `rows` 가 있는 웹훅 바인딩에 `responseExample` 이 없다 |
+| `binding-path-not-in-example` | HTTP · 웹훅 바인딩의 `output` · `rows` · `owner.path` 경로가 `responseExample` 에 없다. 이메일은 정해진 응답 모양에서 찾는다. `rows` 가 있으면 `rows.fields` 와 `owner.path` 는 예시 목록의 항목에서 찾는다 |
 
 ### 경고
 
@@ -141,9 +142,16 @@ Cafe24 · MakeShop 바인딩의 배열 · 객체 종류 입력은 JSON 값으로
 - 원소 안의 필드 이름 · 형식은 operation 메타데이터에 없어서 보지 않는다. 실행 층이 operation 정의로 검사한다.
 - 값의 모양과 필드 종류가 어긋나면 `binding-field-kind-mismatch` 다.
 
+### 이메일과 웹훅
+
+- 받는 주소는 `이름@도메인` 하나여야 한다. 표시 이름, 쉼표로 이은 주소, 큰따옴표로 묶은 이름은 오류다. 실행기도 같은 함수로 본다([받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소)).
+- `$input` 으로 적은 받는 주소의 값 출처는 실행 때만 알 수 있다. 승인 검증은 입력 종류만 본다.
+- 이메일의 응답 모양은 `{ messageId, accepted, rejected }` 하나다. `accepted[0]` 처럼 목록 안을 가리키는 경로도 쓸 수 있다.
+- 웹훅에 출력이 없으면 `responseExample` 이 있어도 보지 않는다.
+
 ### 부수효과 판정
 
-부수효과는 [공통 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#dry-run-판정)의 `effect` 규칙 1 · 2 로 정한다. Cafe24 · MakeShop 은 operation 메타데이터의 `effect` 가 `write` 면 부수효과가 있다. 메서드가 `GET` 이 아닌 operation, 상태를 바꾸는 `GET` 예외, MakeShop 의 읽기 의도 `POST` 가 여기에 든다. 메타데이터의 권한 종류(`scopeType`)는 보지 않는다. HTTP 는 `GET` · `HEAD` 만 부수효과가 없다.
+부수효과는 [공통 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#dry-run-판정)의 `effect` 규칙 1 · 2 로 정한다. Cafe24 · MakeShop 은 operation 메타데이터의 `effect` 가 `write` 면 부수효과가 있다. 메서드가 `GET` 이 아닌 operation, 상태를 바꾸는 `GET` 예외, MakeShop 의 읽기 의도 `POST` 가 여기에 든다. 메타데이터의 권한 종류(`scopeType`)는 보지 않는다. HTTP 는 `GET` · `HEAD` 만 부수효과가 없다. 이메일 · 웹훅은 늘 부수효과가 있다.
 
 HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로 조회하는 API 는 읽기 계약으로 묶지 못한다(`binding-side-effect`).
 
@@ -162,6 +170,8 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-common.ts` 값 식 · 부수효과 · 출력 매핑 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-operation.ts` Cafe24 · MakeShop 바인딩 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-http.ts` HTTP 바인딩 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-notify.ts` 이메일 · 웹훅 바인딩 검사
+- `codebase/backend/src/modules/sop/book/email-recipient.ts` 받는 주소 형식 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-owner.ts` 소유자 확인 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-operations.ts` 검사가 보는 operation 메타데이터 인터페이스
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-metadata.ts` 서버 메타데이터로 만든 구현

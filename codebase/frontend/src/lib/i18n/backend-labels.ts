@@ -92,6 +92,8 @@ const LABEL_KO: Record<string, string> = {
   Layout: "레이아웃",
   "LLM Provider": "LLM 제공자",
   "MakeShop Connection": "MakeShop 연결",
+  "Email Connection": "이메일 연결",
+  "Webhook Connection": "웹훅 연결",
   "Max Collection Retries": "최대 수집 재시도 횟수",
   "Max Concurrency": "최대 동시 실행 수",
   "Max Duration (ms)": "최대 지속 시간(ms)",
@@ -476,11 +478,13 @@ export const WARNING_KO: Record<string, string> = {
   "Select an HTTP integration for this connection.": "HTTP 통합을 골라 주세요.",
   "Select a Cafe24 integration for this connection.": "Cafe24 통합을 골라 주세요.",
   "Select a MakeShop integration for this connection.": "MakeShop 통합을 골라 주세요.",
+  "Select an email integration for this connection.": "이메일 통합을 골라 주세요.",
+  "Select a webhook integration for this connection.": "웹훅 통합을 골라 주세요.",
   "Select an HTTP integration that has a base URL.": "기준 URL 이 있는 HTTP 통합을 골라 주세요.",
   "Expressions are not allowed here. Only the two model ID fields accept expressions.":
     "표현식을 쓸 수 없는 항목이에요. 표현식은 모델 ID 두 항목에만 쓸 수 있어요.",
-  "Unknown connection key. Use http, cafe24 or makeshop.":
-    "알 수 없는 연결 키예요. http, cafe24, makeshop 중 하나를 써 주세요.",
+  "Unknown connection key. Use http, cafe24, makeshop, email or webhook.":
+    "알 수 없는 연결 키예요. http, cafe24, makeshop, email, webhook 중 하나를 써 주세요.",
   "Must be a UUID.": "UUID 형식이어야 해요.",
   'Parameter name "identity" is reserved. Use a different name.':
     '"identity" 는 쓸 수 없는 파라미터 이름이에요. 다른 이름을 써 주세요.',

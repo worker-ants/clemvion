@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-ERROR"
 title: "통합 노드 공통 — 에러 코드와 사설망 차단"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "a1d36fbcd08c1268607b7cc77d6924e30311df9ab6b026906d974b38f50a2851"
+content_hash: "bc766a8a72a3b70b424f13e36735bfc67032f8eeed5154d229cc117b0982408d"
 read_as: "approved_fallback"
-task: "CLE-T-MBCGZ6"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "c1cebf1d7d3b5e8798559e5b377e83ed4e6ea7c9ec2f8175a99e6d1f6a2ff8cf"
-etag: "sha256-a02103f1f6a51c09c9c296800f9acbf8ebb7bb7522b5dcfb26d38fb132a612f2"
+mirror_sha256: "153dd33c45bb2cbc89095e934d9e4272f4cd028eb2e3525cc617351a8d73043e"
+etag: "sha256-b41915bb9c70419d346999efdff74cd8aca1697b1a1443db333c74c32bf2beed"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ etag: "sha256-a02103f1f6a51c09c9c296800f9acbf8ebb7bb7522b5dcfb26d38fb132a612f2"
 
 ## 사설망 차단
 
-사설망 차단(SSRF guard)은 통합 노드가 사설·loopback·클라우드 메타데이터 주소로 연결하지 못하게 막는 검사다.
+사설망 차단(SSRF guard)은 통합 노드가 사설·loopback·클라우드 메타데이터 주소로 연결하지 못하게 막는 검사다. SOP 의 [이메일 · 웹훅 발송](CLE-NODE-INT-COMMON-OPS-MSG.md)도 같은 검사와 코드(`EMAIL_HOST_BLOCKED` · `HTTP_BLOCKED`)를 쓴다.
 
 | 노드 | 검사 대상 | 검사 시점 | 차단 코드 |
 |------|-----------|-----------|-----------|
@@ -113,7 +113,7 @@ HTTP Request·Database Query·Send Email 노드는 노드별 플래그를 새로
 
 전에는 HTTP Request 노드의 리다이렉트 홉에서 난 고장이 `HTTP_TRANSPORT_FAILED` 로 나가 preflight 와 코드가 달랐다. 2026-11-20 NERV Task `CLE-T-E991S1` 에서 두 시점을 `INTEGRATION_CALL_FAILED` 로 맞췄다. 같은 Task 에서 고장 메시지를 고정 문구 `The outbound address check failed.` 로 바꿨다. 고장 원문에는 해석기가 낸 호스트나 IP 가 들어갈 수 있어서 차단 판정의 메시지와 같은 규칙(CWE-209)을 따른다. Database Query 노드와 HTTP · Database 연결 테스트도 같은 문구를 쓴다. 같은 날 NERV Task `CLE-T-PTCRM4` 에서 Send Email 노드와 Email 연결 테스트도 같은 문구로 맞췄다. 두 경로의 코드(`EMAIL_SEND_FAILED` · `EMAIL_CONNECT_FAILED`)는 그대로 두었다.
 
-HTTP Request 노드의 리다이렉트 한도 초과는 이 원칙의 예외다. 판정 없이 `HTTP_BLOCKED` 를 낸다. 2026-11-13 에 지금 동작을 그대로 적었고, 2026-11-14 에 NERV Task `CLE-T-43KCNP` 에서 사람이 전용 코드를 만들지 않고 받아들인 예외로 두기로 정했다. 근거는 [HTTP Request 노드 — 출력과 에러](CLE-NODE-HTTP-OUTPUT.md#3xx-와-리다이렉트-한도-초과의-코드를-바꾸지-않는다) Rationale 에 있다. [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 의 `HTTP_BLOCKED` 행에는 NERV Task `CLE-T-6G3084` 가 이 예외를 적었다.
+HTTP Request 노드의 리다이렉트 한도 초과는 이 원칙의 예외다. 판정 없이 `HTTP_BLOCKED` 를 낸다. 2026-11-13 에 지금 동작을 그대로 적었고, 2026-11-14 에 NERV Task `CLE-T-43KCNP` 에서 사람이 전용 코드를 만들지 않고 받아들인 예외로 두기로 정했다. 근거는 [HTTP Request 노드 — 출력과 에러](CLE-NODE-HTTP-OUTPUT.md#3xx-와-리다이렉트-한도-초과의-코드를-바꾸지-않는다) Rationale 에 있다. [에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 의 `HTTP_BLOCKED` 행에도 있다.
 
 ### 연결 시점 판정은 대역표와 우회 플래그를 호출자가 정한다
 

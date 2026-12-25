@@ -182,9 +182,9 @@ async function bookSelect() {
   return select;
 }
 
-/** 서비스별 통합 목록 요청 세 건이 모두 끝나고 쿼리 캐시에 반영될 때까지 기다린다. */
+/** 서비스별 통합 목록 요청 다섯 건이 모두 끝나고 쿼리 캐시에 반영될 때까지 기다린다. */
 async function integrationListsSettled() {
-  await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(5));
   await act(async () => {
     await Promise.allSettled(
       listIntegrationsMock.mock.results.map((r) => r.value),
@@ -353,6 +353,35 @@ describe("SopAgentConfig — 연결 묶음", () => {
     ).toBeInTheDocument();
   });
 
+  it("이메일 · 웹훅을 쓰는 절차집이면 두 연결 칸을 차례로 보이고 하나뿐인 통합을 채워요", async () => {
+    listBooksMock.mockResolvedValue({
+      items: [
+        book("book-notice", "알림", {
+          version: 1,
+          services: ["webhook", "email"],
+        }),
+      ],
+      page: 1,
+      totalItems: 1,
+      totalPages: 1,
+    });
+    setIntegrations({
+      email: [integration("m-1", "email")],
+      webhook: [integration("w-1", "webhook")],
+    });
+    renderPanel();
+    const select = await bookSelect();
+    await integrationListsSettled();
+    fireEvent.change(select, { target: { value: "book-notice" } });
+
+    const email = await screen.findByRole("combobox", { name: "이메일 연결" });
+    const webhook = screen.getByRole("combobox", { name: "웹훅 연결" });
+    expect(
+      email.compareDocumentPosition(webhook) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(latestConfig.connections).toEqual({ email: "m-1", webhook: "w-1" });
+  });
+
   it("연결이 필요 없는 절차집이면 그렇다고 알려요", async () => {
     renderPanel({
       procedureBookId: "book-plain",
@@ -444,7 +473,7 @@ describe("SopAgentConfig — 연결 묶음", () => {
     listIntegrationsMock.mockImplementation(() => new Promise(() => {}));
     renderPanel();
     const select = await bookSelect();
-    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(listIntegrationsMock).toHaveBeenCalledTimes(5));
 
     fireEvent.change(select, { target: { value: "book-cs" } });
 

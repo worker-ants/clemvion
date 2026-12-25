@@ -1,6 +1,8 @@
 import type { NodeRef } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
-import { SOP_NODE_CONNECTION_KEYS } from '../../../modules/sop/node/sop-node-connection-keys';
-import type { SopNodeConnectionKey } from '../../../modules/sop/node/sop-node-connection-keys';
+import {
+  SOP_CONNECTION_SERVICES,
+  type SopConnectionService,
+} from '../../../modules/sop/sop-connections';
 import type { ExecutionContext } from '../../core/node-handler.interface';
 import {
   triggerIdentityOf,
@@ -16,7 +18,7 @@ export const DEFAULT_TOOL_TIMEOUT_SEC = 30;
 /** 평가를 마친 노드 설정에서 노드가 쓰는 값 */
 export interface SopNodeSettings {
   procedureBookId: string | null;
-  connections: Partial<Record<SopNodeConnectionKey, string>>;
+  connections: Partial<Record<SopConnectionService, string>>;
   llmConfigId: string | null;
   model: string | null;
   replyLlmConfigId: string | null;
@@ -33,10 +35,10 @@ export interface SopChatMessage {
 }
 
 export function readSettings(config: Record<string, unknown>): SopNodeSettings {
-  const connections: Partial<Record<SopNodeConnectionKey, string>> = {};
+  const connections: Partial<Record<SopConnectionService, string>> = {};
   const rawConnections = config.connections;
   if (rawConnections && typeof rawConnections === 'object') {
-    for (const key of SOP_NODE_CONNECTION_KEYS) {
+    for (const key of SOP_CONNECTION_SERVICES) {
       const id = stringOf((rawConnections as Record<string, unknown>)[key]);
       if (id) connections[key] = id;
     }

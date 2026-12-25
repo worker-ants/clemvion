@@ -21,6 +21,7 @@ import {
   rows,
 } from '../ops-pin/__test-utils__/ops-pin-fixtures';
 import { IntegrationOps } from './integration-ops';
+import { IntegrationOpsModule } from './integration-ops.module';
 import { integrationOpsProvider } from './integration-ops.provider';
 import type {
   OpContext,
@@ -122,4 +123,19 @@ describe('integrationOpsProvider', () => {
       expect(rows(service)).toHaveLength(present.length);
     },
   );
+});
+
+describe('IntegrationOpsModule', () => {
+  it('서버를 내릴 때 주입한 인스턴스의 SMTP 연결을 닫는다', async () => {
+    const ops = new IntegrationOps({});
+    const close = jest.spyOn(ops, 'close');
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        IntegrationOpsModule,
+        { provide: IntegrationOps, useValue: ops },
+      ],
+    }).compile();
+    await moduleRef.close();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
