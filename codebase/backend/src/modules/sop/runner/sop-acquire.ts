@@ -1,8 +1,7 @@
 /**
  * 4단계 값 획득. 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마를 검증한다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「답할 수 없는 값」 「근거 확인」 「되묻기 한도」
- * 「참조값 확인」,
- * `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「답할 수 없는 값」 「근거 확인」 「되묻기 한도」,
+ * `CLE-SOP-TURN-VALID-ACCESS` 「참조값 확인」, `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
  */
 import { isDeepStrictEqual } from 'node:util';
 import {

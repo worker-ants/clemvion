@@ -1,6 +1,7 @@
 /**
  * 턴 동안 추적 이벤트를 쌓고 턴 소요 시간을 잰다. 저장은 노드가 한다.
- * 근거: NERV `CLE-SOP-EVAL-TRACE` 「공통 필드」 「턴 소요 시간」, `CLE-SOP-TURN-RESIL` 「저장 시점」.
+ * 근거: NERV `CLE-SOP-EVAL-TRACE` 「공통 필드」, `CLE-SOP-EVAL-TRACE-FIELDS` 「턴 소요 시간」,
+ * `CLE-SOP-TURN-RESIL` 「저장 시점」.
  */
 import type { SopTraceDataMap } from '../trace/sop-trace-event.types';
 import type {

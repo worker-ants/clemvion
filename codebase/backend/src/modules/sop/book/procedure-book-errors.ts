@@ -37,7 +37,7 @@ export const PROCEDURE_BOOK_EMBEDDING_FAILED =
 export const PROCEDURE_BOOK_IMPORT_TIMEOUT = 'PROCEDURE_BOOK_IMPORT_TIMEOUT';
 
 /**
- * 구조 에러 하나. 400 응답의 `details.errors[]` 항목 모양이다(`CLE-SOP-BOOK-UI` 「에러 코드」).
+ * 구조 에러 하나. 400 응답의 `details.errors[]` 항목 모양이다(`CLE-SOP-BOOK-UI-API` 「에러」).
  *
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.
  * - `path` 는 정의 안 경로다(`procedures[3].needs.주문번호.type.kind`). 최상위 자체면 빈 문자열이다.

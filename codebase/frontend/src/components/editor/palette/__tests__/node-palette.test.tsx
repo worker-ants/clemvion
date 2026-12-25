@@ -173,7 +173,7 @@ describe("NodePalette", () => {
   });
 });
 
-describe("NodePalette — SOP 에이전트 도움말 (CLE-SOP 「어느 노드를 쓸까」)", () => {
+describe("NodePalette — SOP 에이전트 도움말 (CLE-SOP 「어느 노드로 시작할까」)", () => {
   beforeEach(() => {
     useNodeDefinitionsStore.setState({
       order: ["ai_agent", "sop_agent"],
