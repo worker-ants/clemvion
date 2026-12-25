@@ -45,7 +45,7 @@ export class AlertsController {
   @ApiOperation({
     summary: '워크스페이스의 알림 규칙 목록',
     description:
-      '현재 워크스페이스에 등록된 모든 알림 규칙(실패율/지속시간/LLM 비용 기반)을 반환합니다.',
+      '현재 워크스페이스에 등록된 모든 알림 규칙(실패율 · 평균 전체 경과 · LLM 비용 · SOP 1단계 위반 건수 · SOP 도구 호출 실패율)을 반환합니다.',
   })
   @ApiOkWrappedArrayResponse(AlertRuleDto, { description: '알림 규칙 배열' })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })

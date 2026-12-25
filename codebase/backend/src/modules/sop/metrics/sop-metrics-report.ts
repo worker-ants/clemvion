@@ -1,5 +1,6 @@
 /**
- * `report:sop-metrics` 의 DB 읽기. 근거: NERV `CLE-SOP-EVAL` 「제품 지표」, REQ-SOPEVAL-026.
+ * SOP 제품 지표의 DB 읽기. 리포트 명령 `report:sop-metrics`, 통계 API(`GET /api/statistics/sop`), 알림 규칙 평가가 함께
+ * 쓴다. 근거: NERV `CLE-SOP-EVAL-METRIC` 「제품 지표」, REQ-SOPEVAL-026.
  *
  * 1. 기간 안의 `turn_start` · `node_end` 로 대화(`session_id`)를 고른다. dry-run 실행은 `execution.dry_run` 을
  *    조인해 뺀다. 추적 테이블에는 dry-run 표시가 없다.

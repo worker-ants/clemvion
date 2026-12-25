@@ -7,6 +7,11 @@ import { DataSource } from 'typeorm';
 import { buildSopMetricsReport } from '../src/modules/sop/metrics/sop-metrics-report';
 import { SOP_PRODUCT_METRICS_VERSION } from '../src/modules/sop/metrics/sop-product-metrics';
 import { sanitizeSopTraceData } from '../src/modules/sop/trace/sop-trace-sanitize';
+import { SopMetricsReportDto } from '../src/modules/statistics/dto/responses/sop-metrics-report.dto';
+import {
+  assertMatchesContract,
+  contractForDto,
+} from '../src/shared/testing/response-contract';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
@@ -22,6 +27,8 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  * - 세 가지 1단계 위반을 실제 저장 행에서 세는지.
  * - 저장 코드가 크기 상한으로 필드를 지운 행을 미판정과 뺀 수로 읽는지(CLE-SOP-EVAL-TRACE-STORE 「지운 필드 읽기」,
  *   REQ-SOPEVAL-030). 단위 스펙은 지운 모양을 손으로 만들고 여기서는 `sanitizeSopTraceData` 로 만든다.
+ * - 통계 API(`GET /api/statistics/sop`)가 리포트 명령과 같은 값을 주고 다른 워크스페이스에는 아무것도 주지 않는지
+ *   (NERV Task CLE-T-4ZCVS4, 스펙 CLE-OBS-STATS 「API」, REQ-STATS-022 ~ 024 · 028).
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
@@ -45,6 +52,7 @@ const oversized = () =>
 describe('report:sop-metrics (e2e)', () => {
   let db: Client;
   let ds: DataSource;
+  let ownerToken: string;
   let workspaceId: string;
   let workflowId: string;
   let nodeId: string;
@@ -160,6 +168,7 @@ describe('report:sop-metrics (e2e)', () => {
       uniqueEmail('sop-metrics'),
       db,
     );
+    ownerToken = owner.accessToken;
     workspaceId = await createTeamWorkspace(
       BASE_URL,
       owner.accessToken,
@@ -619,5 +628,122 @@ describe('report:sop-metrics (e2e)', () => {
 
     expect(report.counts.conversations).toBe(0);
     expect(report.metrics.costPerConversation.llmCalls).toBe(0);
+  });
+
+  describe('GET /api/statistics/sop', () => {
+    const RANGE = {
+      period: 'custom',
+      startDate: FROM.toISOString(),
+      endDate: TO.toISOString(),
+    };
+
+    const getSop = (
+      query: Record<string, string>,
+      as: { token: string; workspaceId: string } = {
+        token: ownerToken,
+        workspaceId,
+      },
+    ) =>
+      request(BASE_URL)
+        .get('/api/statistics/sop')
+        .query(query)
+        .set('Authorization', `Bearer ${as.token}`)
+        .set('X-Workspace-Id', as.workspaceId);
+
+    /** 계산 시각은 부를 때마다 달라 견주지 않는다 */
+    const withoutGeneratedAt = (report: object) => ({
+      ...report,
+      generatedAt: undefined,
+    });
+
+    it.each([
+      ['워크스페이스 전체', FROM, TO, null, 3],
+      ['절차집 하나', FROM, TO, BOOK_ID, 2],
+      ['지운 필드가 있는 기간', DROPPED_FROM, DROPPED_TO, null, 1],
+    ])(
+      '리포트 명령의 계산과 값이 같다: %s',
+      async (_, from, to, bookId, conversations) => {
+        const res = await getSop({
+          period: 'custom',
+          startDate: from.toISOString(),
+          endDate: to.toISOString(),
+          ...(bookId ? { procedureBookId: bookId } : {}),
+        });
+        expect(res.status).toBe(200);
+        const body = res.body.data as SopMetricsReportDto;
+        assertMatchesContract(body, await contractForDto(SopMetricsReportDto));
+        // 두 쪽이 함께 비어 같아 보이는 일을 막는다. dry-run 대화는 이 수에 없다
+        expect(body.counts.conversations).toBe(conversations);
+
+        const report = await buildSopMetricsReport(ds, {
+          workspaceId,
+          from,
+          to,
+          bookId,
+        });
+        // wire 는 undefined 필드를 싣지 않으므로 JSON 을 한 번 거친 값과 견준다
+        expect(withoutGeneratedAt(body)).toEqual(
+          withoutGeneratedAt(
+            JSON.parse(JSON.stringify(report)) as SopMetricsReportDto,
+          ),
+        );
+      },
+    );
+
+    it('다른 워크스페이스의 멤버가 이 절차집 id 를 줘도 없는 절차집과 같은 빈 리포트다', async () => {
+      const other = await registerAndLogin(
+        BASE_URL,
+        uniqueEmail('sop-metrics-other'),
+        db,
+      );
+      const as = {
+        token: other.accessToken,
+        workspaceId: await createTeamWorkspace(
+          BASE_URL,
+          other.accessToken,
+          uniqueName('SOPMETRICSOTHER'),
+        ),
+      };
+      const bodies: SopMetricsReportDto[] = [];
+      for (const procedureBookId of [BOOK_ID, randomUUID()]) {
+        const res = await getSop({ ...RANGE, procedureBookId }, as);
+        expect(res.status).toBe(200);
+        bodies.push(res.body.data as SopMetricsReportDto);
+      }
+      expect(bodies[0].counts.conversations).toBe(0);
+      expect(bodies[0].violations.items).toEqual([]);
+      const comparable = (body: SopMetricsReportDto) => ({
+        ...withoutGeneratedAt(body),
+        scope: { ...body.scope, bookId: undefined },
+      });
+      expect(comparable(bodies[0])).toEqual(comparable(bodies[1]));
+
+      // 멤버가 아닌 워크스페이스를 직접 부르면 막힌다
+      const foreign = await getSop(RANGE, {
+        token: other.accessToken,
+        workspaceId,
+      });
+      expect(foreign.status).toBe(403);
+    });
+
+    it.each([
+      ['workflowId', { ...RANGE, workflowId: randomUUID() }],
+      ['procedureBookId', { ...RANGE, procedureBookId: 'not-a-uuid' }],
+      [
+        'startDate',
+        {
+          period: 'custom',
+          startDate: '2001-01-01T00:00:00.000Z',
+          endDate: '2001-04-01T00:00:00.001Z',
+        },
+      ],
+    ])('%s 가 어긋나면 400 VALIDATION_ERROR 다', async (field, query) => {
+      const res = await getSop(query);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [{ field, code: 'INVALID_FIELD' }],
+      });
+    });
   });
 });

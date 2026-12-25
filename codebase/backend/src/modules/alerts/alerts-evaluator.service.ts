@@ -1,14 +1,24 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Processor, WorkerHost, InjectQueue } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { AlertRule, AlertRuleType } from './entities/alert-rule.entity';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { parseIso8601Duration } from './alert-rule-window';
+import {
+  AlertRule,
+  AlertRuleType,
+  isSopAlertRuleType,
+} from './entities/alert-rule.entity';
 import { Execution } from '../executions/entities/execution.entity';
 import { LlmUsageLog } from '../llm/entities/llm-usage-log.entity';
 import { Workflow } from '../workflows/entities/workflow.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
+// 배럴(`sop/metrics`)은 스크립트만 가져온다(`sop-metrics-nest-boundary.spec.ts`).
+import {
+  buildSopMetricsReport,
+  type SopMetricsReport,
+} from '../sop/metrics/sop-metrics-report';
 
 export const ALERTS_EVALUATOR_QUEUE = 'alerts-evaluator';
 
@@ -22,6 +32,12 @@ interface BreachInfo {
   windowMs: number;
 }
 
+/** 한 번의 평가 안에서 함께 쓰는 SOP 지표. 키는 워크스페이스 · 절차집 · 평가 기간이다. */
+type SopReportCache = Map<string, Promise<SopMetricsReport>>;
+
+/** 비율을 평가하는 최소 표본. 1건 중 1건 실패가 50% 규칙을 울리지 않게 한다. */
+const MIN_RATE_SAMPLES = 5;
+
 const RUN_PATTERN_EVERY_5_MIN = '*/5 * * * *';
 
 /**
@@ -32,6 +48,10 @@ const RUN_PATTERN_EVERY_5_MIN = '*/5 * * * *';
  * Cooldown: a rule cannot re-fire while still within its own evaluation window
  * after a prior trigger. This prevents notification spam on persistent breaches
  * — the user gets one alert per window, not one per 5-min tick.
+ *
+ * SOP 유형(NERV `CLE-OBS-NOTIFY-RULES` 「SOP 유형의 평가」)은 통계 화면 · 리포트 명령과 같은 계산
+ * (`buildSopMetricsReport`)을 쓴다. 이 계산은 다른 유형의 집계보다 무거워서 재발사 억제 중인 규칙은 계산하지 않고
+ * 같은 조건의 규칙은 결과를 함께 쓴다.
  */
 @Injectable()
 @Processor(ALERTS_EVALUATOR_QUEUE)
@@ -51,6 +71,8 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
     private readonly workspacesService: WorkspacesService,
     @InjectQueue(ALERTS_EVALUATOR_QUEUE)
     private readonly queue: Queue<AlertsJobData>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {
     super();
   }
@@ -77,10 +99,17 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
     const rules = await this.ruleRepository.find({ where: { enabled: true } });
     if (rules.length === 0) return 0;
 
+    const sopReports: SopReportCache = new Map();
     let notificationCount = 0;
     for (const rule of rules) {
       try {
-        const breach = await this.evaluateRule(rule, now);
+        if (
+          isSopAlertRuleType(rule.type) &&
+          this.isInCooldown(rule, parseIso8601Duration(rule.window), now)
+        ) {
+          continue;
+        }
+        const breach = await this.evaluateRule(rule, now, sopReports);
         if (!breach) continue;
         if (this.isInCooldown(rule, breach.windowMs, now)) continue;
         notificationCount += await this.dispatchBreach(breach, now);
@@ -105,6 +134,7 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
   private async evaluateRule(
     rule: AlertRule,
     now: Date,
+    sopReports: SopReportCache,
   ): Promise<BreachInfo | null> {
     const windowMs = parseIso8601Duration(rule.window);
     const since = new Date(now.getTime() - windowMs);
@@ -120,6 +150,16 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
         break;
       case 'llm_cost':
         observed = await this.computeLlmCost(rule, since);
+        break;
+      case 'sop_violation':
+        observed = sopViolationCount(
+          await this.sopReport(rule, since, now, sopReports),
+        );
+        break;
+      case 'sop_tool_failure_rate':
+        observed = sopToolFailureRate(
+          await this.sopReport(rule, since, now, sopReports),
+        );
         break;
       default:
         return null;
@@ -143,7 +183,7 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
     }
     const total = await qb.getCount();
     // Ignore tiny sample sizes — a 1/1 failure shouldn't trip a 50% rule.
-    if (total < 5) return null;
+    if (total < MIN_RATE_SAMPLES) return null;
 
     const failedQb = qb.clone().andWhere('e.status = :status', {
       status: 'failed',
@@ -189,6 +229,31 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
     return Number(row.sum);
   }
 
+  /** 같은 평가에서 조건이 같은 규칙은 한 번만 계산한다. 계산이 실패하면 그 규칙들이 함께 이번 평가를 건너뛴다. */
+  private sopReport(
+    rule: AlertRule,
+    since: Date,
+    now: Date,
+    cache: SopReportCache,
+  ): Promise<SopMetricsReport> {
+    const key = [
+      rule.workspaceId,
+      rule.procedureBookId ?? '*',
+      since.getTime(),
+    ].join(':');
+    let report = cache.get(key);
+    if (!report) {
+      report = buildSopMetricsReport(this.dataSource, {
+        workspaceId: rule.workspaceId,
+        from: since,
+        to: now,
+        bookId: rule.procedureBookId,
+      });
+      cache.set(key, report);
+    }
+    return report;
+  }
+
   private isInCooldown(rule: AlertRule, windowMs: number, now: Date): boolean {
     if (!rule.lastTriggeredAt) return false;
     return now.getTime() - rule.lastTriggeredAt.getTime() < windowMs;
@@ -225,22 +290,25 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
   }
 }
 
-/**
- * Minimal ISO 8601 duration parser — supports PT?H, PT?M, PT?S, P?D combinations
- * sufficient for the rule.window column (seeded values: 'PT1H', 'PT24H', 'P1D').
- * Returns milliseconds. Falls back to 1 hour for unparseable strings.
- */
-function parseIso8601Duration(input: string): number {
-  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
-    input,
+/** 1단계 위반 세 종류의 합. 미판정은 위반이 확인된 것이 아니라 세지 않는다. */
+function sopViolationCount(report: SopMetricsReport): number {
+  return Object.values(report.violations.counts).reduce(
+    (sum, count) => sum + count,
+    0,
   );
-  if (!match) return 60 * 60 * 1000;
-  const [, d, h, m, s] = match;
-  const days = Number(d ?? 0);
-  const hours = Number(h ?? 0);
-  const minutes = Number(m ?? 0);
-  const seconds = Number(s ?? 0);
-  return ((days * 24 + hours) * 60 + minutes) * 60 * 1000 + seconds * 1000;
+}
+
+/** 모든 도구 계약 · operation 의 실패 호출 합 ÷ 호출 합 × 100. 표본이 모자라면 null 이다. */
+function sopToolFailureRate(report: SopMetricsReport): number | null {
+  let calls = 0;
+  let failed = 0;
+  for (const tool of report.metrics.toolCallFailure) {
+    calls += tool.calls;
+    failed += tool.failed;
+  }
+  if (calls < MIN_RATE_SAMPLES) return null;
+  // 100 을 먼저 곱한다. 나눈 뒤 곱하면 7/100 이 7.000000000000001 이 되어 임계치 7 과 같은 값이 초과로 보인다.
+  return (failed * 100) / calls;
 }
 
 function titleFor(type: AlertRuleType): string {
@@ -251,6 +319,10 @@ function titleFor(type: AlertRuleType): string {
       return '평균 전체 경과 임계값 초과';
     case 'llm_cost':
       return 'LLM 비용 임계값 초과';
+    case 'sop_violation':
+      return 'SOP 1단계 위반 임계값 초과';
+    case 'sop_tool_failure_rate':
+      return 'SOP 도구 호출 실패율 임계값 초과';
   }
 }
 
@@ -258,7 +330,9 @@ function messageFor(breach: BreachInfo): string {
   const { rule, observedValue } = breach;
   const scope = rule.workflowId
     ? `워크플로우(${rule.workflowId})`
-    : '워크스페이스 전체';
+    : rule.procedureBookId
+      ? `절차집(${rule.procedureBookId})`
+      : '워크스페이스 전체';
   switch (rule.type) {
     case 'failure_rate':
       return `${scope} 최근 ${rule.window} 동안 실패율이 ${observedValue.toFixed(1)}% (임계값 ${rule.threshold}%)에 도달했습니다.`;
@@ -266,5 +340,10 @@ function messageFor(breach: BreachInfo): string {
       return `${scope} 최근 ${rule.window} 동안 평균 전체 경과가 ${Math.round(observedValue)}ms (임계값 ${rule.threshold}ms)에 도달했습니다.`;
     case 'llm_cost':
       return `${scope} 최근 ${rule.window} 동안 LLM 비용이 $${observedValue.toFixed(4)} (임계값 $${rule.threshold})에 도달했습니다.`;
+    // 고객 식별값과 실행 id 는 싣지 않는다. 어떤 실행인지는 통계 화면의 SOP 탭에서 본다.
+    case 'sop_violation':
+      return `${scope} 최근 ${rule.window} 동안 SOP 1단계 위반이 ${observedValue}건 발생했습니다 (임계값 ${Number(rule.threshold)}건).`;
+    case 'sop_tool_failure_rate':
+      return `${scope} 최근 ${rule.window} 동안 SOP 도구 호출 실패율이 ${observedValue.toFixed(1)}% (임계값 ${Number(rule.threshold)}%)에 도달했습니다.`;
   }
 }
