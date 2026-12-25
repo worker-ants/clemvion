@@ -287,7 +287,8 @@ export function hasValue(
 /**
  * 근거 구간의 글에서 값을 끌어낼 수 있는지 코드로 본다. 값을 새로 만들지 않고 맞는지만 본다.
  * - 글: 공백과 대소문자를 무시하고 구간 안에 값이 있다.
- * - 수: 구간의 숫자(쉼표 제외)나 「3만 5천」 같은 한국어 단위 표기가 값과 같다.
+ * - 수: 구간의 숫자나 「3만 5천」 같은 한국어 단위 표기가 값과 같다. 쉼표는 천 단위 자리에 맞으면 한 수로 읽고 맞지
+ *   않으면 구분자로 본다. 「1,5」 는 1 과 5 이고 15 의 근거가 아니다.
  * - 날짜(YYYY-MM-DD): 그 문자열이 있거나 구간에 월과 일이 숫자로 있다.
  * - 불리언: 구간이 비어 있지 않다. 예 · 아니오는 근거 문장 자체가 근거다.
  */
@@ -321,33 +322,43 @@ const KOREAN_UNITS: Record<string, number> = {
   억: 100_000_000,
 };
 
-/** 구간에 나오는 수. 숫자열(쉼표 허용)과 숫자 + 한국어 단위 묶음을 읽는다. */
+/** 구간에 나오는 수. 숫자열과 숫자 + 한국어 단위 묶음을 읽는다. */
 function numbersInSpan(span: string): number[] {
+  const text = joinThousands(span);
   const numbers: number[] = [];
-  for (const match of span.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
-    const parsed = Number(match[0].replace(/,/g, ''));
+  for (const match of text.matchAll(/\d+(?:\.\d+)?/g)) {
+    const parsed = Number(match[0]);
     if (Number.isFinite(parsed)) numbers.push(parsed);
   }
   // 「3만 5천」「1억 2천만」 같은 묶음
-  for (const match of span.matchAll(
-    /(?:\d[\d,]*\s*[십백천만억]+\s*)+(?:\d[\d,]*)?/g,
-  )) {
+  for (const match of text.matchAll(/(?:\d+\s*[십백천만억]+\s*)+(?:\d+)?/g)) {
     const parsed = parseKoreanAmount(match[0]);
     if (parsed !== null) numbers.push(parsed);
   }
   return numbers;
 }
 
+/**
+ * 천 단위 자리에 맞는 쉼표만 지운다. 하나라도 맞지 않는 묶음은 쉼표를 모두 남겨 구분자가 되게 한다. 자리는
+ * {@link parseNumberText} 와 같은 식으로 가린다. 쉼표 없는 수도 소수부까지 한 묶음으로 찾아야 「1.5,200」 의 소수부가
+ * 뒤 숫자와 붙지 않는다.
+ */
+function joinThousands(span: string): string {
+  return span.replace(/\d+(?:,\d+)*(?:\.\d+)?/g, (group) =>
+    NUMBER_TEXT.test(group) ? group.replace(/,/g, '') : group,
+  );
+}
+
+/** 쉼표가 없는 묶음 하나를 읽는다. */
 function parseKoreanAmount(text: string): number | null {
   let total = 0;
   let section = 0;
   let found = false;
   for (const match of text
     .replace(/\s+/g, '')
-    .matchAll(/(\d[\d,]*)?([십백천만억]*)/g)) {
+    .matchAll(/(\d+)?([십백천만억]*)/g)) {
     if (match[0] === '') continue;
-    const base =
-      match[1] === undefined ? 1 : Number(match[1].replace(/,/g, ''));
+    const base = match[1] === undefined ? 1 : Number(match[1]);
     let value = base;
     for (const unit of match[2]) {
       const multiplier = KOREAN_UNITS[unit];

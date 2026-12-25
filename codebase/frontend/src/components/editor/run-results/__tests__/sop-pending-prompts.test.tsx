@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { SopPendingPrompts } from "../sop-pending-prompts";
+import { parseSopEditedValue } from "@/lib/conversation/sop-prompts";
+import { editor as enEditor } from "@/lib/i18n/dict/en/editor";
+import { editor as koEditor } from "@/lib/i18n/dict/ko/editor";
 import { useLocaleStore } from "@/lib/stores/locale-store";
+
+/** 숫자 칸의 글이 형식에 맞지 않을 때의 안내. 받는 표기의 예시가 함께 나온다. */
+const INVALID_NUMBER = "숫자로 입력해 주세요 (예: 1500 · 1,500 · 1.5).";
 
 /** CLE-NODE-SOP-CARD 「확인 카드」 대기 출력의 카드 하나. */
 const CARD = {
@@ -239,7 +245,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     const qty = screen.getByRole("textbox", { name: "수량" });
     for (const text of ["", "세 개", "1,5", "0x10", "1e3"]) {
       fireEvent.change(qty, { target: { value: text } });
-      expect(screen.getByText("숫자를 입력해 주세요.")).toBeInTheDocument();
+      expect(screen.getByText(INVALID_NUMBER)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
     }
     expect(onRespond).not.toHaveBeenCalled();
@@ -256,7 +262,7 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
 
     fireEvent.change(qty, { target: { value: "1,5" } });
     expect(qty).toBeInvalid();
-    expect(qty).toHaveAccessibleDescription("숫자를 입력해 주세요.");
+    expect(qty).toHaveAccessibleDescription(INVALID_NUMBER);
     // 틀리지 않은 칸에는 안내가 붙지 않는다.
     expect(
       screen.getByRole("textbox", { name: "취소 사유" }),
@@ -265,6 +271,44 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     fireEvent.change(qty, { target: { value: "-1,500" } });
     expect(qty).toBeValid();
     expect(qty).not.toHaveAccessibleDescription();
+  });
+
+  it("카드 둘에 이름이 같은 값이 있어도 오류 안내는 자기 카드의 것이 읽힌다", () => {
+    const cardWith = (caseId: string, value: unknown) => ({
+      ...CARD,
+      caseId,
+      values: [{ ...CARD.values[2], value }],
+    });
+    renderPrompts({
+      conversationConfig: {
+        // 안내 문구가 서로 달라야 다른 카드의 안내를 읽는 것이 드러난다.
+        pendingConfirmations: [cardWith("case-1", 1), cardWith("case-2", { count: 1 })],
+      },
+    });
+    const cards = screen.getAllByTestId("sop-confirmation-card");
+    const [numberField, jsonField] = cards.map((card) => {
+      fireEvent.click(within(card).getByRole("button", { name: "수정" }));
+      const field = within(card).getByRole("textbox", { name: "수량" });
+      fireEvent.change(field, { target: { value: "1,5" } });
+      return field;
+    });
+
+    expect(numberField).toHaveAccessibleDescription(INVALID_NUMBER);
+    expect(jsonField).toHaveAccessibleDescription("JSON 형식이 맞지 않아요.");
+    expect(numberField.getAttribute("aria-describedby")).not.toBe(
+      jsonField.getAttribute("aria-describedby"),
+    );
+  });
+
+  it.each([
+    ["한국어", koEditor.sopCard.invalidNumber],
+    ["영어", enEditor.sopCard.invalidNumber],
+  ])("숫자 칸의 %s 안내에 적은 예시는 모두 받는 표기다", (_locale, message) => {
+    const examples = /\((?:예:|e\.g\.) (.+)\)/.exec(message)?.[1].split(" · ") ?? [];
+    expect(examples).toHaveLength(3);
+    expect(
+      examples.filter((example) => !parseSopEditedValue("number", example).ok),
+    ).toEqual([]);
   });
 
   it("숫자 값에 천 단위 쉼표를 찍은 글을 넣으면 수로 바꿔 보낸다", () => {

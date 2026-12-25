@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -379,7 +379,8 @@ function SopValueEditor({
 }) {
   const t = useT();
   const kind = sopValueEditKind(value.value);
-  const errorId = `sop-value-error-${value.name}`;
+  // 카드가 여럿이면 값 이름이 겹칠 수 있어 이름으로 id 를 만들지 않는다.
+  const errorId = useId();
   const hasError = invalid || maskedInput;
   const common = {
     "aria-label": value.label,
