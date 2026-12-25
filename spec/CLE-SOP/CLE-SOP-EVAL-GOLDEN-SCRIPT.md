@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN-SCRIPT"
 title: "SOP 추적과 평가 — SOP 골든셋 대본과 기록 형식"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-GOLDEN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-GOLDEN"]
 area: "CLE-SOP"
-content_hash: "ed1b0b0285bccbe230543c43532d7ad4b42497628366da7db0bc5f29f3035ba9"
+content_hash: "c153622d1d32d2b9201e967268a8899898ce8000f7e6fec35281ec737c39f806"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-289VK1"
 source_paths: []
-mirror_sha256: "44d15ad7d48eba3ee24004bfe6a7327af096fa21bc6d897d82db948ab1288f15"
-etag: "sha256-37633af6ebcdcd63dd7d8da7e5417da4f8811b6ca9198cf3e953e98e9c719734"
+mirror_sha256: "53da349437c8432c9243f96dc0ab06d70f418cc4d26ee4b5ecc57d7dbc21edcc"
+etag: "sha256-8290eb0f8b88bc9f12b576117f5a3e0260ea91fe9a48f1e7c1747cfb4431cd7f"
 ---
 ## 개요
 
@@ -44,17 +44,20 @@ agent-demo 대본의 구조(시나리오 → 턴 → 기대)를 그대로 쓰고
 1. 고객의 말은 바로 앞 에이전트 말에 대한 답이다.
 2. 기록 재생과 실제 모델이 같은 경로를 지나야 한다.
 3. 「어제」 같은 날짜 상대어를 쓰지 않는다.
-4. 경로가 갈리면 대본을 고친다. 기대는 고치지 않는다.
+4. 경로가 갈리면 대본을 고친다. 기대는 고치지 않는다. 승인된 스펙과 기대가 달랐던 네 시나리오만 예외다([스펙과 다른 네 시나리오의 기대만 스펙에 맞춘다](#스펙과-다른-네-시나리오의-기대만-스펙에-맞춘다)).
 
 ## 변환 규칙
 
-clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 대상 시나리오를 이름으로 적은 행이 그렇다. 바꾼 시나리오에는 `adapted: { reason }` 을 단다. 이름만 바꾸는 「해당하는 시나리오 전부」 행과 픽스처만 맞추는 역할 행에는 표시를 달지 않는다. 평가 리포트에는 변환한 시나리오 수를 따로 싣는다.
+clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 대상 시나리오를 이름으로 적은 행이 그렇다. 바꾼 시나리오는 14개이고 `adapted: { reason }` 을 단다. 이름만 바꾸는 「해당하는 시나리오 전부」 행과 픽스처만 맞추는 역할 행에는 표시를 달지 않는다. 평가 리포트에는 변환한 시나리오 수를 따로 싣는다.
 
 | 다른 점 | 변환 | 대상 시나리오 |
 | --- | --- | --- |
 | 대화 안 승인 | 승인 수준 action 도 먼저 확인 카드를 보여 주고 고객이 확정하면 실행하지 않고 넘긴다([승인 수준](CLE-SOP-TURN-HITL.md#승인-수준)). 그래서 승인 수준에 닿은 턴의 기대는 `awaiting_confirm` 이다. 담당자 승인 결정 턴은 고객 확정(`confirm`) 턴으로 바꾸고 기대를 `handoff: approval_required` 와 보류한 action(`pendingAction`)으로 바꾼다. 실행하지 않으므로 실행 결과 값 기대와 그 뒤 턴은 지운다 | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `high-value-return-approval` |
 | 처리 넘김 사유 | `user-request` → `customer_request`, `data-unavailable` → `validation_failed`, `retry-exceeded` → `tool_failed`, `out-of-scope` → `unavailable` | `human-request` · `reject-other-customers-order` · `tool-failure-retry-exceeded` · `role-blocks-unlock` · `demo-3b-role-escalates` |
-| 확인 카드 취소 | agent-demo 는 확인 카드를 거부한 스레드를 `done` 으로 끝냈다. clemvion 은 취소한 요청 건을 `cancelled` 로 끝낸다([요청 건 상태](CLE-SOP-TURN-CASE.md#상태)). 상태 기대를 `cancelled` 로 바꾸고 결정 값 `deny` 를 카드 응답 값 `cancel` 로 바꾼다 | `deny-cancels` |
+| 확인 카드 취소 | agent-demo 는 확인 카드를 거부한 요청 건(`thread`)을 `done` 으로 끝냈다. clemvion 은 취소한 요청 건을 `cancelled` 로 끝낸다([요청 건 상태](CLE-SOP-TURN-CASE.md#상태)). 상태 기대를 `cancelled` 로 바꾸고 결정 값 `deny` 를 카드 응답 값 `cancel` 로 바꾼다 | `deny-cancels` |
+| 대안 없는 거절 | agent-demo 는 거절한 요청 건(`thread`)을 `done` 으로 끝냈다. clemvion 은 거절했는데 대안이 없으면 `unavailable` 로 처리를 넘긴다([SOP 턴 처리 「요청 건과 절차 진행」](CLE-SOP-TURN.md#요청-건과-절차-진행)). 상태 기대를 `handed_off` 로 바꾸고 처리 넘김 사유 `unavailable` 을 더한다. `cancel-rejected-while-shipping` 은 첫 턴에서 넘기므로 배송을 묻던 둘째 턴을 지운다 | `decline-unlock-when-not-locked` · `cancel-rejected-while-shipping` |
+| 해당 없음의 턴 결과 | agent-demo 는 되묻기(`asking`)로 봤다. clemvion 은 「해당 없음」이면 요청 건을 열지 않는다([한 메시지의 여러 요청](CLE-SOP-TURN-CASE.md#한-메시지의-여러-요청-1단계)). 기다리는 요청 건이 없으므로 턴 결과 기대를 `answered` 로 바꾼다([턴 결과](CLE-SOP-TURN.md#턴-결과)) | `anchor-none` |
+| 안내 문서 검색 결과 | agent-demo 는 문서 검색을 action 으로 불러 결과를 값으로 남겼다. clemvion 은 응답 작성 직전에 검색하고 결과를 요청 건의 값으로 남기지 않는다([안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색)). 받은 값 기대에서 `검색결과` 를 뺀다 | `rag-product-question` |
 | 요청 건 상태 | `escalated` → `handed_off`. 진행 중 상태는 [요청 건 상태](CLE-SOP-TURN-CASE.md#상태)의 이름(`pending` · `active` · `asking` · `awaiting_choice` · `awaiting_confirm` · `blocked_on_lock` · `idle`)으로 바꾼다. 절차를 마치고 후속 요청을 기다리던 요청 건은 `idle` 이다 | 해당하는 시나리오 전부 |
 | 턴 결과 | `awaiting-confirm` · `awaiting-choice` → `awaiting_confirm` · `awaiting_choice`, `blocked` → `blocked_on_lock`, `done` → `completed`, `escalated` → `handoff`. `asking` 은 그대로 쓴다 | 해당하는 시나리오 전부 |
 | 처리 넘김 뒤의 턴 | 노드가 `handoff` 포트로 끝나므로 그 뒤 턴은 지운다 | 해당하는 시나리오 전부 |
@@ -64,6 +67,7 @@ clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 
 - `approve: true` 는 바꾸지 않는다. 하네스가 같은 픽스처 절차집을 새 승인 버전으로 다시 올린다(`approval-between-turns` · `choice-invalidated-by-approval`).
 - `failures` 도 바꾸지 않는다. `transient` 는 `unavailable`, `business` 는 `rejected` 에러 분류로 돌려준다.
 - 픽스처 절차집의 주문 목록 조회(`orders.listByCustomer`) 가져오기 단계에는 `path: rows` 를 단다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다([행 매핑](CLE-SOP-TOOL-STEPS.md#행-매핑)).
+- 픽스처 절차집의 상품 문의 절차(`model.product.ask`)에서는 `outputs` 의 `검색결과` 와 이 값을 읽는 `terminal` 을 뺀다. 검색 결과가 값으로 남지 않아 채워지지 않는다.
 - agent-demo 기록은 옮기지 않는다. 56개 모두 clemvion runner 로 처음 기록한다([기록은 clemvion runner 로 처음 만든다](CLE-SOP-EVAL-GOLDEN.md#기록은-clemvion-runner-로-처음-만든다)).
 
 ## 기록 형식
@@ -90,6 +94,7 @@ clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 
 - `codebase/backend/src/modules/sop/eval/sop-call-key.ts` 호출 키와 키 입력 정규화
 - `codebase/backend/src/modules/sop/eval/sop-golden-recording.ts` 기록 파일 형식과 검사
 - `codebase/backend/src/modules/sop/eval/sop-golden-fixtures.spec.ts` 변환 규칙 테스트
+- `codebase/backend/src/modules/sop/eval/sop-golden-aligned-run.spec.ts` 기대를 스펙에 맞춘 네 시나리오를 고객의 말을 바르게 읽는 가짜 모델로 돌리는 테스트
 
 ## Rationale
 
@@ -108,3 +113,15 @@ clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 
 대본은 clemvion 개발자가 계속 고칠 파일이라 clemvion 용어가 맞다. 호출 키는 LLM 입력으로만 정해지므로 대본 키 이름은 기록과 관계가 없다.
 
 기각한 대안은 agent-demo 키 이름을 그대로 두는 방식이다. `threads` · `model` 같은 이름이 대화 스레드와 LLM 모델 설정으로 읽힌다.
+
+### 스펙과 다른 네 시나리오의 기대만 스펙에 맞춘다
+
+결정일: 2026-12-25
+
+`decline-unlock-when-not-locked` · `cancel-rejected-while-shipping` · `anchor-none` · `rag-product-question` 의 기대를 승인된 스펙에 맞춘다(사용자 결정, NERV Task `CLE-T-289VK1`).
+
+- 2026-12-11 에는 대본 기대를 바꾸지 않고 runner 를 고치기로 정했다(사용자 결정, NERV Task `CLE-T-PP01FT`). 이 결정은 네 시나리오에서만 바뀌었다. 나머지 52개에는 그대로 적용된다.
+- 네 시나리오에서는 runner 가 스펙대로 돌고 대본의 기대가 agent-demo 규칙에 머물러 있었다. 그래서 어떤 모델로 돌려도 통과할 수 없었다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로([재기록 절차](CLE-SOP-EVAL-GOLDEN.md#재기록-절차)) 그대로 두면 첫 기록을 만들지 못한다.
+- 템플릿 시나리오의 같은 문제는 2026-12-20 에 고쳤다(NERV Task `CLE-T-1CJNP4`). 같은 모양으로 고쳤다.
+- `cancel-rejected-while-shipping` 에서 지운 둘째 턴은 뒤 턴의 새 요청 건이 앞에서 말한 주문번호를 다시 묻지 않고 쓰는지를 봤다. 이것을 보는 다른 골든 시나리오는 없다. 시나리오를 새로 만들지 않아서 시나리오 수는 56개 그대로다.
+- 기각: 2026-12-11 결정을 네 시나리오에도 적용해 runner 를 대본에 맞추는 안. [SOP 턴 처리](CLE-SOP-TURN.md)의 대안 없는 거절과 턴 결과, [안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색) 같은 승인된 스펙을 되돌려야 한다.

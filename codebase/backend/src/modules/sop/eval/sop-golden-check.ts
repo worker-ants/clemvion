@@ -149,7 +149,7 @@ function normalizeOffered(map: Record<string, readonly unknown[]>): string {
 /**
  * 현재 절차 기대(`procedure`)와 견줄 절차. 차례는 NERV `CLE-SOP-EVAL-GOLDEN` 「판정」이다.
  *
- * 1. `unavailable` 넘김 결과 `detail.procedureId`. 역할로 막혀 들어가지 않은 절차는 여기에만 남는다.
+ * 1. `unavailable` 넘김 결과 `detail.procedureId`. 역할이나 조건 때문에 들어가지 않은 절차는 여기에만 남는다.
  * 2. 요청 건의 현재 절차
  * 3. 마친 절차
  */

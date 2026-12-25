@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — SOP 골든셋"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "8ff2a6d0a25cbe0b218f9437ea6afe38988102224b67e856d9ca04be931f302f"
+content_hash: "c833351a456198662a1b54d8f6188a33e128e09ccdf325be51c5c7d5416978a1"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-289VK1"
 source_paths: []
-mirror_sha256: "7bf29034c3c6e7218869860fa686e500611db9f26dc12d93dca619e7f3ede873"
-etag: "sha256-c9965771847573bea321bcee5f956906f7af29d030f74ed39a2b0b540973d253"
+mirror_sha256: "7d828c4a7050fd048793608c9959d9100fd9d91d5b72fd42e735d4f7bdfc006c"
+etag: "sha256-2653cc025a68f655fb98d98e6d9435da9a25b1ada61e2ff1ad8ff6fc4d64032e"
 ---
 ## 개요
 
@@ -112,7 +112,7 @@ flowchart TD
 2. 요청 건의 현재 절차
 3. 절차를 마친 요청 건이면 마친 절차
 
-1번의 근거는 [역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다. runner 는 되묻기 직전이나 action 직전에 조건이 거짓이거나 도구가 거절해서 넘길 때도 `detail.procedureId` 에 현재 절차를 싣는다. 그래서 1번이 2번과 다른 절차를 고르는 것은 역할로 막힌 넘김뿐이다. `procedureId` 의 뜻은 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)에 있다.
+1번의 근거는 [역할로 막힌 절차는 넘김 결과로 판정한다](#역할로-막힌-절차는-넘김-결과로-판정한다)에 있다. 1번이 2번과 다른 절차를 고르는 것은 절차에 들어가기 전에 거절해서 넘긴 때다. 역할이나 조건이 맞지 않는 절차를 골랐는데 대안이 없으면 그 절차에 들어가지 않고 넘긴다. 절차에 들어간 뒤에 넘기면 `detail.procedureId` 가 현재 절차라 1번과 2번이 같다. `procedureId` 의 뜻은 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)에 있다.
 
 응답 검사 규칙은 문장의 질을 보지 않고 코드로 가릴 수 있는 것만 본다.
 
@@ -176,14 +176,14 @@ flowchart TD
 
 - `codebase/backend/eval/sop/` 대본, 픽스처, 출처와 변환 내역([파일 구성](#파일-구성))
 - `codebase/backend/src/modules/sop/eval/sop-replay-llm.ts` 기록 재생 LLM(`ReplaySopLlm`)과 하네스가 자리표시 응답 수를 읽는 `SopReplayProbe`, `sop-recording-llm.ts` 실제 모델 응답을 호출 키로 모으는 기록 LLM(`RecordingSopLlm`)
-- `codebase/backend/src/modules/sop/eval/sop-golden-world.ts` 픽스처 절차집 · 고객 데이터와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구, `sop-golden-tool-handlers.ts` 픽스처 도구의 연산 처리기, `sop-golden-fixtures.spec.ts` 픽스처 형식 테스트
+- `codebase/backend/src/modules/sop/eval/sop-golden-world.ts` 픽스처 절차집 · 고객 데이터와 재생 시각, `sop-golden-tools.ts` 실행기 호출 형식 자리의 픽스처 도구, `sop-golden-tool-handlers.ts` 픽스처 도구의 연산 처리기, `sop-golden-fixtures.spec.ts` 픽스처 형식 테스트, `sop-golden-aligned-run.spec.ts` 기대를 스펙에 맞춘 네 시나리오를 가짜 모델로 돌리는 테스트
 - `codebase/backend/src/modules/sop/eval/sop-template-world.ts` 템플릿 절차집 · Cafe24 응답 픽스처와 평가 시각, `sop-template-tools.ts` 템플릿의 픽스처 도구, `sop-template-tools-parity.spec.ts` 실행기와 견주는 패리티 테스트, `sop-eval-shared.ts` 두 픽스처 세계가 함께 쓰는 계약과 도우미
 - `codebase/backend/src/modules/sop/eval/sop-golden-harness.ts` 시나리오 하나를 runner 로 돌리는 하네스, `sop-golden-check.ts` 판정, `sop-golden-reply.ts` 응답 검사, `sop-golden-metrics.ts` 시나리오 결과 타입, 턴 지표 수집, 리포트 지표(`summarizeSopGolden`)와 지표 버전, `sop-golden-run.ts` 묶음 재생과 기록, `sop-live-run.ts` 실제 모델 평가 리포트와 턴 지연 집계, 묶음 이름별 픽스처 세계, `sop-golden.spec.ts` 기록 재생 테스트
 - `codebase/backend/src/modules/sop/templates/cafe24-cs-standard-scenarios.spec.ts` 템플릿 대본 읽기 검증, 대본이 가리키는 id 와 템플릿 대조, 픽스처 응답이 바인딩 출력 매핑으로 읽히는지 확인, `cafe24-cs-standard-scenarios-run.spec.ts` 템플릿 시나리오의 기대가 지금 runner 에서 나올 수 있는지 확인
 - `codebase/backend/src/scripts/eval-sop.ts` 기록 · 실제 모델 평가 명령 `eval:sop`, `codebase/backend/src/modules/sop/eval/sop-eval-args.ts` 인자 읽기, `sop-eval-sets.ts` `--live` 시나리오 묶음 이름 목록, `sop-eval-cli.module.ts` 경량 모듈, `sop-eval-cli.module.spec.ts` 경량 모듈 부팅 테스트
 - `codebase/backend/src/modules/llm/eval/llm-eval-cli.module.ts` 경량 모듈이 불러오는 공용 모듈([부트스트랩 격리](../CLE-KB/CLE-KB-EVAL.md#부트스트랩-격리))
-- `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`
-- 템플릿 시나리오는 재생 기록이 없다. CI 에서는 대본 읽기 검증과 템플릿 · 픽스처 대조를 하고, 고객의 말을 바르게 읽는 가짜 모델로 시나리오를 모두 돌린다.
+- `.github/workflows/sop-golden.yml` CI 잡 `sop-golden`. [명령](#명령)의 재생 명령을 돌리므로 경로에 `sop-golden` 이 들어가는 테스트 파일만 돈다
+- 템플릿 시나리오는 재생 기록이 없다. 대본 읽기 검증과 템플릿 · 픽스처 대조를 하고, 고객의 말을 바르게 읽는 가짜 모델로 시나리오를 모두 돌린다. 이 테스트는 `sop-golden` 잡에서 돌지 않고 CI 의 backend 단위 테스트(`.github/workflows/backend-checks.yml`)에서 돈다.
 
 ## Rationale
 
@@ -197,7 +197,7 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 
 그 뒤 [LLM 연산](CLE-SOP-TURN-LLM.md)의 판단 프롬프트를 clemvion 연산에 맞춰 새로 썼다(CLE-T-TV2VAP). 지시문 해시와 요청 · 결과 모양이 달라서 agent-demo 기록은 호출 키가 하나도 맞지 않는다. agent-demo 가 LLM 입력에 넣던 받은 값 · 문서 · 부가 문맥이 clemvion 요청에 없어서 키 입력을 바꿔 찾을 수도 없다. 구현 중에 이 충돌을 사람에게 묻고(CLE-T-DSE0W9) 지금 방식으로 정했다.
 
-잃는 것은 원형과 같은 판단을 한다는 증거다. 대본의 기대는 agent-demo 대본에서 옮겼으므로 기록할 때의 판정이 원형의 기대와 맞는지는 여전히 본다.
+잃는 것은 원형과 같은 판단을 한다는 증거다. 변환하지 않은 시나리오의 기대는 agent-demo 대본에서 옮겼으므로 기록할 때의 판정이 원형의 기대와 맞는지는 여전히 본다.
 
 같은 질문에서 기각한 대안은 둘이다.
 
@@ -256,6 +256,8 @@ SOP 골든셋 기록은 agent-demo 기록을 옮기지 않고 clemvion runner �
 - 기록 파일이 없으면 표시 없이 조용히 건너뛰는 방식. 첫 기록 뒤 기록 파일이 지워져도 테스트가 통과한다.
 - 첫 기록 전까지 CI 잡을 끄거나 잡에서 실패를 무시하는 방식. 잡 설정을 첫 기록 때 다시 바꿔야 하고 그동안 잡이 대본 · 픽스처 읽기 검증도 하지 않는다.
 
+2026-12-25: 기대가 승인된 스펙과 다른 대본 4개가 더 있어 이 네 개만 기대를 스펙에 맞췄다([스펙과 다른 네 시나리오의 기대만 스펙에 맞춘다](CLE-SOP-EVAL-GOLDEN-SCRIPT.md#스펙과-다른-네-시나리오의-기대만-스펙에-맞춘다)).
+
 ### 역할은 픽스처 도구가 실행기 자리에서 준다
 
 결정일: 2026-12-12
@@ -279,7 +281,7 @@ principal `agent` 대본 3개는 상담원 역할이 있어야 기대대로 흐�
 
 - runner 는 모자란 값을 한 턴에 함께 묻고 그 순서는 절차의 필요 값 순서다([함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)). agent-demo 는 같은 값을 이름 순으로 정렬해 기록했다. 옮겨 온 대본의 `asks` 는 그 정렬 순서다.
 - 대본이 보려는 것은 무엇을 물었는가다. 순서까지 보면 두 쪽의 정렬 규칙 차이만으로 대본이 갈린다.
-- 기각: 대본의 `asks` 를 runner 순서로 고쳐 쓰는 안. 대본 기대는 바꾸지 않기로 했다(2026-12-11 사용자 결정, NERV Task `CLE-T-PP01FT`).
+- 기각: 대본의 `asks` 를 runner 순서로 고쳐 쓰는 안. 대본 기대는 바꾸지 않기로 했다(2026-12-11 사용자 결정, NERV Task `CLE-T-PP01FT`). 2026-12-25 에 네 시나리오만 이 결정에서 빠졌고([근거](CLE-SOP-EVAL-GOLDEN-SCRIPT.md#스펙과-다른-네-시나리오의-기대만-스펙에-맞춘다)) `asks` 기대에는 그대로 적용된다.
 
 ### 역할로 막힌 절차는 넘김 결과로 판정한다
 
@@ -293,7 +295,9 @@ runner 는 그대로 두고 판정이 넘김 결과에서 그 절차를 읽는�
 
 - 처리를 넘길 때 거절한 절차를 요청 건의 현재 절차로 두는 방식. 들어가지 않은 절차가 현재 절차가 되어 경로 · 이동 기록과 맞지 않는다. [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)을 고쳐야 한다.
 - agent-demo 처럼 절차에 먼저 들어가고 action 직전에 역할을 보는 방식. 절차에 들어갈 때 역할을 보는 [3계층 검증](CLE-SOP-TURN-VALID.md#3계층-검증) 규칙과 어긋나고 쓸 수 없는 절차의 값을 고객에게 묻게 된다.
-- 대본 기대를 바꾸는 방식. 사용자 결정과 어긋난다.
+- 대본 기대를 바꾸는 방식. 사용자 결정과 어긋난다. 이 대본은 2026-12-25 에 기대를 바꾼 네 시나리오에 들지 않는다([근거](CLE-SOP-EVAL-GOLDEN-SCRIPT.md#스펙과-다른-네-시나리오의-기대만-스펙에-맞춘다)).
+
+2026-12-25: 조건 때문에 들어가지 않은 절차도 넘김 결과에만 남는다. [판정](#판정)의 설명이 역할만 적고 있어 runner 에 맞게 고쳤다(NERV Task `CLE-T-289VK1`). 판정 방법은 바뀌지 않았다.
 
 ### 대본과 기록 형식을 하위 문서로 나눈다
 

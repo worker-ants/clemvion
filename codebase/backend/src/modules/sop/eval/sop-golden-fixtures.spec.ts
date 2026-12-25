@@ -82,17 +82,21 @@ describe('SOP 골든셋 대본', () => {
     expect(new Set(scenarios.map((s) => s.id)).size).toBe(56);
   });
 
-  it('바꾼 시나리오 10개에만 변환 표시와 이유가 있다', () => {
+  it('바꾼 시나리오 14개에만 변환 표시와 이유가 있다', () => {
     const adapted = scenarios.filter((s) => s.adapted !== undefined);
     expect(adapted.map((s) => s.id).sort()).toEqual(
       [
         'agent-changes-member-contact',
+        'anchor-none',
         'approve-account-unlock',
+        'cancel-rejected-while-shipping',
+        'decline-unlock-when-not-locked',
         'demo-3-approve-and-escalate',
         'demo-3b-role-escalates',
         'deny-cancels',
         'high-value-return-approval',
         'human-request',
+        'rag-product-question',
         'reject-other-customers-order',
         'role-blocks-unlock',
         'tool-failure-retry-exceeded',
@@ -285,6 +289,25 @@ function withRowsPath(
   };
 }
 
+/**
+ * agent-demo 의 상품 문의 절차는 `knowledge.search` 를 action 으로 불러 결과를 `검색결과` 값으로 받고 이 값으로 절차를
+ * 마쳤다. clemvion 가져오기는 그 action 을 `guides.search` 로 옮긴다. 검색 결과는 값으로 남지 않으므로
+ * (CLE-SOP-TURN-LLM-REPLY 「안내 문서 검색」) 채워지지 않는 `outputs` 의 `검색결과` 와 이를 읽는 `terminal` 을 이 절차에서만 뺐다.
+ */
+function withoutSearchOutput(
+  definition: ProcedureBookDefinition,
+): ProcedureBookDefinition {
+  return {
+    ...definition,
+    procedures: definition.procedures.map((procedure) => {
+      if (procedure.id !== 'model.product.ask') return procedure;
+      const { terminal: _terminal, ...rest } = procedure;
+      const { 검색결과: _searchResult, ...outputs } = procedure.outputs;
+      return { ...rest, outputs };
+    }),
+  };
+}
+
 describe('SOP 골든셋 픽스처 절차집', () => {
   it('book.yaml 과 knowledge.yaml 을 함께 가져오면 승인 검증 오류가 없다', () => {
     const book = importGoldenBook();
@@ -308,7 +331,7 @@ describe('SOP 골든셋 픽스처 절차집', () => {
     ).toEqual([]);
   });
 
-  it('바인딩 · 목록 선택 단계의 행 경로 · 승인자 역할 이름만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
+  it('바인딩 · 목록 선택 단계의 행 경로 · 승인자 역할 이름 · 상품 문의의 검색결과와 마침 조건만 빼면 agent-demo 정의를 가져온 것과 같다', () => {
     const book = importGoldenBook();
     const agentDemo = importProcedureBookYaml(
       [
@@ -334,7 +357,7 @@ describe('SOP 골든셋 픽스처 절차집', () => {
       }),
     };
     expect(withoutBindings).toEqual(
-      withAgentRole(withRowsPath(agentDemo.definition)),
+      withoutSearchOutput(withAgentRole(withRowsPath(agentDemo.definition))),
     );
     expect(
       book.tools.flatMap((tool) => tool.requiredRoles ?? []),
