@@ -258,6 +258,8 @@ describe('Procedure book check · approve (e2e)', () => {
             params: { value: '1' },
           },
         ],
+        totalErrors: 1,
+        totalErrorsExact: true,
       });
 
       const nullDefinition = await as(editor)
