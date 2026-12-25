@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-IFACE"
 title: "SOP 도구 실행기 — 호출 인터페이스"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "6d33b148931defcf79afa7ff2cba05adaeede05e13bfda7991b30232c0b5dc26"
+content_hash: "29f62ee26ac9a605f62c452ccb2aee29b83914a40d36b8ab3fec2c253459f2ec"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "f53e0cf80b366916afc3a2383a851f6d3fc8560d34e53e66e2ca0209b3ce3973"
-etag: "sha256-755abd5d156ed2c44fe944681280937b741da8292513d6419c911089b6959275"
+mirror_sha256: "57230e18efb4b0bf4e6bd71988ba7797a91aac9af6a695156e68fad8597886cc"
+etag: "sha256-225261406718c722f661ae2fbdc0cea06a9e49fefaa0cf6e9d2a0e3244e6e8aa"
 ---
 ## 개요
 
@@ -31,7 +31,7 @@ interface SopToolCall {
   contractId: string;
   args: Record<string, { value: unknown; source: SopValueSource }>;
   principal: { userId: string; source: { service: 'cafe24'; mallId: string } | null } | null;
-  connections: Partial<Record<'cafe24' | 'makeshop' | 'http',
+  connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook',
     { integrationId: string; fromExpression: boolean; mallId?: string }>>;
   dryRun: boolean;
   signal: AbortSignal;
@@ -100,9 +100,9 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | --- | --- |
 | `purpose` | `owner_check`(사전 조회) · `state_check`(클레임 상태 확인) · `main`(주 호출) |
 | `contractId` | 그 호출의 계약. 사전 조회면 조회 계약이고 상태 확인이면 그 확인을 부른 쓰기 계약이다(`operation` 은 `order_items_list`) |
-| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이다 |
+| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이고 이메일 · 웹훅은 `send` 다 |
 | `outcome` | `response`(응답을 받음) · `mocked`(모의 응답으로 대신함) · `failed`(실행 층 실패) |
-| `status` · `code` | 응답 상태 코드와 실행 층 실패 코드 |
+| `status` · `code` | 응답의 HTTP 상태 코드와 실행 층 실패 코드. 이메일에는 `status` 가 없다 |
 | `durationMs` | 실행 층 호출에 걸린 시간 |
 
 - 주 호출 전에 끝났거나 같은 실행 키의 성공 기록을 되돌려 준 실행기 호출에는 `main` 기록이 없다. 사전 조회나 상태 확인을 보냈으면 그 기록만 있다.

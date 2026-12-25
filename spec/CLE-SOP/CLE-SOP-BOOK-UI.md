@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "6f02efc0c93461ddce315c7ab2f7601e07b6fdf09a955f4e672cb31a627ed459"
-read_as: "approved"
-task: null
+content_hash: "75fa5aaec45634ac5ad63ff5e1c4f8374245d7c12156325af8dbbfacc46574ec"
+read_as: "approved_fallback"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "eb830dc07a360375227502593ffbebdafcbc04347420bb317a8d231a77cc3e3f"
-etag: "sha256-b3ad625b21c2c8badc5c3c7c20c970644a34096e438d4f46cd7962e594398b5f"
+mirror_sha256: "f7238900fcf8e1c73e3a0c83d1d88a4c8373a310292a8dd76157aaf54bb46506"
+etag: "sha256-ea6aa73a03563a61d49edf2dfc34b47f0f92daff28c69b153a38e14b83d4b0a1"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
-보강함 · 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이 정한다. 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
 ## 하위 문서
 
@@ -63,6 +63,7 @@ etag: "sha256-b3ad625b21c2c8badc5c3c7c20c970644a34096e438d4f46cd7962e594398b5f"
 | 안내 문서 | 제목 · 본문 · 검색 역할. 임베딩할 글(제목 · 빈 줄 · 본문)의 글자 수와 한도 3,000자를 편집 칸 아래에 보인다 |
 | 승인 검증 | 마지막 검증 결과. 탭 이름에 「오류」 · 「경고」 수를 붙인다 |
 | 버전 이력 | 승인 버전 목록과 옛 버전 보기 |
+| 보강함 | 이 절차집이 받지 못한 고객 발화의 묶음과 처리 상태. 「개념 추가」 · 「절차 추가」가 이 화면의 편집 상태에 빈 항목을 더한다([SOP 보강함](CLE-SOP-INBOX.md#화면)) |
 | 사용처 | 이 절차집을 쓰는 워크플로우 |
 
 - 뷰어는 모든 탭을 읽기 전용으로 본다. 쓰기 버튼은 보이지 않는다.

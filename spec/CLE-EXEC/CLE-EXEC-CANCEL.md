@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "7525730da70b4490e0f258fe9a17468e7af2a0a382f0098ceeecb692041ff9d8"
+content_hash: "324e32c533e87b063413d60f0ac6f1c7410f8c0ec2dfabf8bfdc3e57e87c2a63"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "50fd63dbcd4663b7dadd37831107a789e6a6c697304042347ff81a5705bb5db2"
-etag: "sha256-aca1be029559558ead15fe84d05ababd6022265e30f848f7de307ca5312b3526"
+mirror_sha256: "c81c7d2e583ab4c4b4eb12f289bdb3a0050d8574a59ab61e4f272a9d67c20a38"
+etag: "sha256-783d642aeb3a665d0e005c2f97c378bc33bc3fbf4b4bbcf768aa99f9b607777f"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -58,7 +58,7 @@ etag: "sha256-aca1be029559558ead15fe84d05ababd6022265e30f848f7de307ca5312b3526"
    | SOP 에이전트 노드의 턴(`runTurn`) | 노드는 받은 신호를 runner 에 넘긴다. 첫 진입에서 턴을 처리하지 않아 턴이 모두 재개 턴이고 재개 경로에는 신호 소스가 없다(규칙 9). 진행 중인 턴은 LLM 호출 시한(`SOP_LLM_CALL_TIMEOUT_MS`)과 도구 호출 시한(`toolTimeoutSec`) 안에서 끝까지 돈다. 종결은 턴 경계에서 엔진이 보고, 실행이 이미 종결됐으면 턴 끝의 저장은 반영되지 않는다(규칙 12 · 13). 신호가 오면 runner 는 시한과 묶고 노드는 `AbortError` 를 던진다([SOP 에이전트 노드 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소), [근거](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#rationale)) | 구현됨(재개 경로는 신호 소스가 없다) |
    | PostgreSQL(`pg`)·MySQL(`mysql2`) | `signal.addEventListener('abort', ...)` 로 진행 중 쿼리 취소를 등록한다. 취소되면 **별도 풀 연결**로 PG `SELECT pg_cancel_backend(<pid>)`·MySQL `KILL QUERY <threadId>` 를 보내 진행 중 쿼리만 끊는다(연결은 유지). 취소로 난 드라이버 에러(PG `57014`·MySQL `ER_QUERY_INTERRUPTED`)는 catch 에서 `AbortError` 로 다시 던져 `cancelled` 로 분류되게 한다. 취소 권한(PG 소유자·MySQL `PROCESS`)과 타이밍에 따라 실패할 수 있지만 무해하다. 정상 완료하면 리스너를 해제한다 | 구현됨 |
    | MongoDB | 드라이버의 `signal` 옵션에 바로 넘긴다 | 미구현(Planned). 지금 DB 노드는 pg·mysql 만 지원한다 |
-   | Email(nodemailer) | 진행 중 중단은 일부러 택하지 않았다. 전송 중에 `transporter.close()` 를 부르면 일부만 가거나 두 번 갈 위험이 있어 들어가기 직전 `abortSignal?.aborted` 사전 확인만 한다. SMTP 전송은 보통 짧다. 안전한 중단 방법이 확인되면 다시 검토한다 | 부분 구현 |
+   | Email(nodemailer) | 노드는 진행 중 중단을 일부러 택하지 않았다. 전송 중에 `transporter.close()` 를 부르면 일부만 가거나 두 번 갈 위험이 있어 직전 `abortSignal?.aborted` 확인만 한다. 안전한 방법이 확인되면 다시 검토한다. SOP 발송은 시한에 끊는다([이메일](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#이메일)) | 부분 구현 |
 
    AI 에이전트는 신호와 별도로 턴 응답을 만드는 `chat` 호출과 롤링 요약 호출에 앱 수준 타임아웃(`AI_AGENT_LLM_CALL_TIMEOUT_MS`, 기본 10분)을 건다. 대상 호출은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#llm-호출-타임아웃) 가 정한다. `withTimeout` 이 **자체 `AbortController`** 로 동작해 신호가 있든 없든 무기한 대기를 막는다. 신호가 없는 멀티턴 재개 경로에서는 이 타임아웃이 요약 호출을 포함한 LLM 호출의 상한이다.
 3. 취소 때 나는 에러는 노드가 이름이 `AbortError` 인 채로 엔진까지 던진다(AI 노드가 다른 이름의 SDK 에러를 감싸 던지는 방식은 아래 문단). 엔진의 노드 실행 catch 가 에러 처리 정책을 적용하기 전에 그 에러를 취소로 분류하므로 노드가 따로 처리하지 않는다. 에러를 잡아 다른 코드로 바꾸면 엔진이 취소로 분류하지 못한다. 요청 자신의 타임아웃처럼 노드 취소 신호에서 오지 않은 `AbortError` 는 노드가 자기 실패로 다룬다([fetch 자체 타임아웃과의 연쇄](CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)). 노드 취소 신호로 끝난 외부 호출은 통합 활동 로그를 남기지 않는다. 그 호출은 끝나지 않았기 때문이다(근거는 아래 Rationale). 노드별 적용 현황은 [구현 현황](CLE-EXEC-CANCEL-NODES.md#구현-현황) 에 있다.

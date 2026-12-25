@@ -2,46 +2,48 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "8718801aa2e9a7d3e9df83cac3c0c4c3da434601fd44b2ec40537697b6ee175b"
+content_hash: "34b1542b5737fc3eceb630bedcd7aec51364a90a0b7e299aad78076b6cf25ce0"
 read_as: "approved_fallback"
-task: "CLE-T-YGSP3Y"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "9d179b235ac66443dd1924d93dc33fd99d893fb0f7f5ee76eeb5f45c09b6512a"
-etag: "sha256-54f1e21fa6381bebc9ccce00ce44c058532fff161ff18d7dc1ef58cedc99441b"
+mirror_sha256: "808b782dd5c1df686d17ca5624f4d7c3ee21187d2c6fd8d5597f31cca31fbbd0"
+etag: "sha256-58b0614ff9ae4b08dc005d93200b658a8f0ef4b9ae2aacd8e03be10fe53b92da"
 ---
-> 구현 상태: 구현됨 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터, 6단계 SOP 실행기 연결)
+> 구현 상태: 구현됨 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터, 6단계 SOP 실행기 연결). 이메일 · 웹훅 대상은 미구현 (NERV Task `CLE-T-C1GEEQ`)
 
 ## 개요
 
 이 문서는 통합의 operation 하나를 부르는 일을 한 곳에 모은 호출 층(이하 「실행 층」)의 경계 · 인터페이스 · 옮기는 순서를 정한다. [통합 노드 공통](CLE-NODE-INT-COMMON.md)의 하위 설계 문서다.
 
-실행 층을 쓰는 곳은 넷이다.
+실행 층을 쓰는 곳은 다섯이다.
 
 - Cafe24 · MakeShop 통합 노드([Cafe24 노드](CLE-NODE-CAFE24.md), [MakeShop 노드](CLE-NODE-MAKESHOP.md))
 - AI 에이전트 브리지. Cafe24 · MakeShop operation 을 AI 에이전트 도구로 내놓는 도구 프로바이더다([MCP 도구](../CLE-INT/CLE-INT-MCP-TOOLS.md), [Cafe24 메타데이터 — 내부 MCP 브리지 매핑](CLE-C24-META-MCP)).
 - [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md). 실행기 7단계 가운데 「공통 실행 층 호출」 단계가 이 층을 부른다.
 - [HTTP Request 노드](CLE-NODE-HTTP.md)의 전송 경로
+- [Send Email 노드](CLE-NODE-EMAIL.md)의 전송 경로
 
-세부 규칙은 하위 문서 둘이 정한다.
+세부 규칙은 하위 문서 셋이 정한다.
 
 - [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md): 실패 결과의 필드, 시한과 취소, 도구 경로 규칙, 권한 범위 판정, 다시 보내기
 - [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md): dry-run 판정, 응답 필드 메타데이터
+- [이메일 · 웹훅 대상](CLE-NODE-INT-COMMON-OPS-MSG.md): 두 대상의 형식, SMTP 연결 풀과 실패 분류, 웹훅 요청과 서명
 
 요구사항 번호는 두지 않는다. 노드 출력 · 에러 코드 · 활동 로그 규칙은 지금처럼 각 노드 문서와 [핸들러 계약](CLE-NODE-INT-COMMON-HANDLER.md) · [통합 노드 에러](CLE-NODE-INT-COMMON-ERROR.md)가 정한다. 이 문서는 그 동작을 코드 한 벌로 모으는 구조를 정한다.
 
 범위 밖:
 
-- 다른 통합 노드(Send Email · Database Query 등)는 6단계 계약을 지금처럼 직접 쓴다.
+- 다른 통합 노드(Database Query 등)는 6단계 계약을 지금처럼 직접 쓴다.
 - 외부 MCP 서버 도구(`tools/call`)는 이 층을 거치지 않는다. dry-run 에서 늘 모의 응답으로 대신하는 규칙도 그대로다.
 - AI 에이전트가 통합을 일반 도구로 쓰는 일은 따로 정한다(NERV Task `CLE-T-AMS5S2`).
-- SOP 2단계 이후의 바인딩 종류는 [SOP 에이전트 「범위 밖」](../CLE-SOP/CLE-SOP.md#범위-밖)이 다룬다.
+- SOP 의 남은 바인딩 종류(MCP 등)는 [SOP 에이전트 「범위 밖」](../CLE-SOP/CLE-SOP.md#범위-밖)이 다룬다.
 
 ## 지금 구조
 
@@ -72,7 +74,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ## 층의 경계
 
-호출자 넷이 실행 층 하나를 부르고 실행 층만 API 클라이언트와 `fetch` 를 부른다.
+호출자 다섯이 실행 층 하나를 부르고 실행 층만 API 클라이언트와 `fetch`, SMTP 전송 라이브러리를 부른다.
 
 실행 층이 맡는 일:
 
@@ -105,7 +107,7 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ## 인터페이스
 
-위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. `IntegrationOpsModule` 이 Nest provider 로 한 번 등록해 내보낸다. 실행 층을 주입받는 모듈은 provider 를 따로 등록하지 않고 이 모듈을 import 한다. 지금은 실행 엔진 모듈과 SOP 도구 실행기 모듈 둘이다. 그래서 AI 에이전트 브리지와 SOP 도구 실행기가 같은 인스턴스를 쓴다. 브리지에는 노드 핸들러 의존성(`HandlerDependencies.integrationOps`)으로 넘긴다. 노드 핸들러는 같은 클래스의 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 어느 인스턴스로 불러도 동작이 같다.
+위치는 `codebase/backend/src/nodes/integration/_ops/` 의 `IntegrationOps` 다. `IntegrationOpsModule` 이 Nest provider 로 한 번 등록해 내보낸다. 실행 층을 주입받는 모듈은 provider 를 따로 등록하지 않고 이 모듈을 import 한다. 지금은 실행 엔진 모듈과 SOP 도구 실행기 모듈 둘이다. 그래서 AI 에이전트 브리지와 SOP 도구 실행기가 같은 인스턴스를 쓴다. 브리지에는 노드 핸들러 의존성(`HandlerDependencies.integrationOps`)으로 넘긴다. 노드 핸들러는 같은 클래스의 인스턴스를 직접 만든다. 실행 층이 들고 있는 것은 SMTP 연결 풀뿐이라 어느 인스턴스로 불러도 결과가 같다.
 
 ```ts
 type OpTarget =
@@ -113,7 +115,8 @@ type OpTarget =
       params: Record<string, unknown>; pagination?: unknown;
       declaredEffect?: 'read' | 'write' }
   | { service: 'http'; request: HttpOpRequest; baseUrlOnly?: boolean;
-      declaredEffect?: 'read' | 'write' };
+      declaredEffect?: 'read' | 'write' }
+  | EmailOpTarget | WebhookOpTarget;  // 하위 문서 「이메일 · 웹훅 대상」
 
 interface HttpOpRequest {
   method: string; url: string; query?: Record<string, string>;
@@ -138,14 +141,15 @@ interface OpCall {
 }
 
 type OpResult =
-  | { kind: 'response'; status: number; body: unknown; meta: OpMeta; durationMs: number }
+  | { kind: 'response'; status?: number; body: unknown; meta: OpMeta; durationMs: number }
   | { kind: 'mocked'; wouldHaveCalled: Record<string, unknown> }
   | OpFailure;
 
 interface OpFailure {
   kind: 'failed'; code: string; message: string;
   requestSent: boolean; timedOut?: true; fromResponse?: true;
-  status?: number; response?: unknown; unclassified?: true;
+  status?: number; refused?: 'auth' | 'temporary' | 'permanent';
+  response?: unknown; unclassified?: true;
   invalidInput?: { missing: string[] } | { violation: string };
   retryAfterMs?: number; details?: Record<string, unknown>; meta?: OpMeta;
 }
@@ -201,9 +205,10 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 | Cafe24 · MakeShop 노드 | `begin` → `shouldMock` 이면 모의 출력 → `validate` → 통합 얻기 · `attach` → `send` |
 | 브리지 | `begin`(`rules: 'tool'`) → `validate` → `shouldMock` 이면 모의 응답 → `attach`(`buildTools` 에서 얻은 통합) → `send` |
 | HTTP Request 노드 | `begin` → 통합 인증이면 얻기 · `attach` → dry-run 이면 모의 출력(`dryRun: 'all'`) → `send` |
+| Send Email 노드 | `begin` → `validate` → `shouldMock` 이면 모의 출력 → 통합 얻기 · `attach` → `send` |
 | SOP 실행기 | `run` 하나. 안에서 `begin` → `validate` → 모의 판정 → `acquire` · `attach` → `send` |
 
-기존 호출자 셋은 지금 순서를 지킨다. 그래서 필수 필드가 빠진 쓰기 operation 을 dry-run 으로 부르면 지금처럼 노드는 모의 출력을 내고 브리지는 `*_MISSING_FIELDS` 를 낸다. 새 호출자는 표준 순서인 `run` 을 쓴다.
+노드와 브리지는 옮기기 전 순서를 지킨다. 그래서 필수 필드가 빠진 쓰기 operation 을 dry-run 으로 부르면 지금처럼 노드는 모의 출력을 내고 브리지는 `*_MISSING_FIELDS` 를 낸다. 새 호출자는 표준 순서인 `run` 을 쓴다.
 
 ## dry-run 판정
 
@@ -270,6 +275,7 @@ flowchart LR
 
 - `codebase/backend/src/nodes/integration/ops-pin/` (1단계 고정 테스트와 공용 입력)
 - `codebase/backend/src/nodes/integration/_ops/` (2단계 실행 층과 단위 테스트, 3단계 Nest provider, 4단계 HTTP 전송 경로 `http-operation.ts` · `http-credentials.ts` · `http-redirect.ts`, 5단계 `describe` 의 `responseFields`)
+- `codebase/backend/src/nodes/integration/send-email/send-email.handler.ts` (Send Email 노드의 설정 해석과 출력 조립)
 - `codebase/backend/src/nodes/integration/_ops/integration-ops.module.ts` (실행 층 provider 를 등록하고 내보내는 `IntegrationOpsModule`)
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (4단계 HTTP Request 노드의 설정 해석과 출력 조립)
 - `codebase/backend/src/nodes/integration/_base/operation-node.ts` (노드 쪽 호출 순서와 출력 모양)
@@ -288,7 +294,7 @@ flowchart LR
 
 결정일: 2026-12-03
 
-호출자 넷이 실행 층 하나를 쓴다.
+호출자마다 조립을 두지 않고 실행 층 하나를 쓴다.
 
 - Cafe24 · MakeShop 호출 조립은 이미 노드와 브리지에 두 벌씩 있고 에러 코드 · 활동 로그 조건 · 검사 순서가 벌써 갈라졌다.
 - SOP 실행기에 세 번째 사본을 두면 dry-run 판정과 활동 로그 규칙이 또 갈라진다. dry-run 판정이 틀리면 쓰기 호출이 실제로 나간다.
@@ -358,7 +364,7 @@ Cafe24 · MakeShop 은 자격 증명 완전성을 `send` 에서 보지만 HTTP �
 
 결정일: 2026-12-05
 
-3단계를 반영하기 전 본문이 19,991자로 한도(20,000자)에 닿았다. 실패 결과 · 권한 범위 · 다시 보내기는 [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md)로, dry-run 판정과 응답 필드 메타데이터는 [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md)로 옮겼다. 두 덩어리는 SOP 문서들이 따로 가리키고 경계 · 인터페이스 · 옮기는 순서와 따로 읽힌다. 옮긴 절의 결정 근거(시한과 취소, 통합 얻기 실패, 권한 범위, 쓰기 재전송, 429 재전송 끄기, dry-run 판정, 응답 필드)도 같은 문서로 옮기고 결정일은 그대로 두었다.
+3단계를 반영하기 전 본문이 19,991자로 한도(20,000자)에 닿았다. 실패 결과 · 권한 범위 · 다시 보내기는 [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md)로, dry-run 판정과 응답 필드 메타데이터는 [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md)로 옮겼다. 두 덩어리는 SOP 문서들이 따로 가리킨다. 옮긴 절의 결정 근거도 같은 문서로 옮기고 결정일은 그대로 두었다. 2026-12-25 에 더한 이메일 · 웹훅 대상은 처음부터 [하위 문서](CLE-NODE-INT-COMMON-OPS-MSG.md)에 둔다.
 
 - 이 문서의 「결과와 에러」 · 「권한 범위」 · 「다시 보내기」 · 「dry-run 판정」 · 「응답 필드 메타데이터」 제목은 요약과 링크로 남긴다. 다른 문서가 이 제목들의 앵커를 가리킨다.
 - 기각한 안: 중복 서술을 걷어내 한 문서에 둔다. 걷어낼 중복이 적어 4~6단계를 반영하면 다시 한도에 닿는다.
@@ -380,5 +386,6 @@ Cafe24 · MakeShop 은 자격 증명 완전성을 `send` 에서 보지만 HTTP �
 
 - 노드 핸들러는 지금처럼 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 인스턴스가 둘이어도 동작이 같고, 노드까지 바꾸면 2단계에서 고정한 노드 테스트의 조립 코드가 함께 바뀐다.
 - 2026-12-19: SOP 도구 실행기가 붙으면서 provider 등록을 `IntegrationOpsModule` 한 곳에 모았다. API 클라이언트를 잇는 코드가 한 벌로 남는다.
+- 2026-12-25: SMTP 연결 풀이 들어왔지만 인스턴스마다 결과가 같아 그대로 둔다([근거](CLE-NODE-INT-COMMON-OPS-MSG.md#smtp-연결-풀은-실행-층-인스턴스마다-둔다)).
 - 기각한 안: 실행 층을 쓰는 모듈마다 provider 를 등록한다. 인스턴스와 클라이언트를 잇는 코드가 모듈 수만큼 생긴다.
 - 기각한 안: 브리지가 실행 층 인스턴스를 직접 만든다. 클라이언트 주입이 브리지 생성자마다 흩어지고 SOP 실행기가 붙을 때 같은 일을 또 한다.

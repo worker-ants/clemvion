@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 28
+version: 29
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "3a632c90a5a8b3599492b531f8264267a1aca200ac8ae1467a5c8637e5186fca"
+content_hash: "0525e27e0b3ed3488331e8e3bdc3553bb8402036bcf77df573ba1a3e55a0c455"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "0837f692097df512e6535930bff7f60eba5ce43d65a034bd37ea7d0bb17939c7"
-etag: "sha256-2803257684f2de2d3858de38a4a3a8f786cf8fa77bc1e82c93c29e1fab733ef0"
+mirror_sha256: "7a80af3cb9a47bcb2e4853ca1bac2f712413b000b620d34db4bac9bfa4c8c7f1"
+etag: "sha256-c734751ad33debb71480e30489b9e30a179e276dde47cca10d3a8f38ae38c0a7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -162,7 +162,7 @@ etag: "sha256-2803257684f2de2d3858de38a4a3a8f786cf8fa77bc1e82c93c29e1fab733ef0"
 |-----------|-----------|----------|
 | [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) | 6단계 계약, `IntegrationsService` API(`getForExecution` 의 `use` 인자, `logUsage`), `IntegrationHandlerBase`, 호출 순서, 서비스 미주입과 워크스페이스 누락 | 없음(따르는 외부 요구사항: REQ-INTMGMT-053 · REQ-INTMGMT-055 · REQ-INTMGMT-059, REQ-EXPR-008, «매 호출 활동 로그» 범위의 REQ-CAFENODE-031 · REQ-DBQ-027 · REQ-EMAIL-024 · REQ-HTTP-029 · REQ-MKSNODE-029) |
 | [통합 노드 공통 — 에러 코드와 사설망 차단](CLE-NODE-INT-COMMON-ERROR.md) | 공통 에러 코드, 통합을 얻기 전 실패의 기록 규칙, 노드별 코드 색인, 사설망 차단 | 없음(따르는 외부 요구사항: REQ-INTMGMT-052 · REQ-INTMGMT-053 · REQ-INTMGMT-062) |
-| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서. 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) | 없음 |
+| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드, Send Email 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서. 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) · [이메일 · 웹훅 대상](CLE-NODE-INT-COMMON-OPS-MSG.md) | 없음 |
 
 ## 구현 위치
 

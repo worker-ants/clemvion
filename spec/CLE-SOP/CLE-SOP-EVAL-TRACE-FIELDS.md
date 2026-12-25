@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "f12f334726da5fa6e155d737ad8edcf90461bb1bd8947b1cba7e09dbf951e7b6"
+content_hash: "d2dc823a731d55b121e370f9f40bf6f3ee70c373b6b03464f0610b8c36f47883"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "c3d77b9a93009f2d630bd9d60514cd161395e064b176d3709cd7b11ffd953a24"
-etag: "sha256-fda82a885587712f7a357b06bac1690befe13285da7f9d5f2e247911018de614"
+mirror_sha256: "eb6b2df0332146110fe83fda531b2bee0909d0b568706e315189a406f34cd3e1"
+etag: "sha256-75f7879d5b4b5a35e467aa0bab76ddc7f04219f15c2efd730a05fba6dc0eb65c"
 ---
 ## 개요
 
@@ -65,7 +65,7 @@ etag: "sha256-fda82a885587712f7a357b06bac1690befe13285da7f9d5f2e247911018de614"
 | 필드 | 뜻 |
 | --- | --- |
 | `callId` | 실행기 호출 ID. 다시 시도할 때마다 새로 만든다 |
-| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` 가운데 하나다 |
+| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` · `email` · `webhook` 가운데 하나다 |
 | `effect` | 계약 종류(`type`). `read` · `create` · `update` · `delete` 가운데 하나이고 `read` 가 아니면 상태 변경 호출이다 |
 | `args` | 인자 이름마다 `{ value, source }` |
 | `ok` · `errorClass` · `code` · `sourceCode` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`), [근거 코드](#도구-실패의-근거-코드) |

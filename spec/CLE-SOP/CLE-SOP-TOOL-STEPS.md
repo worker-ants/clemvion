@@ -2,25 +2,25 @@
 id: "CLE-SOP-TOOL-STEPS"
 title: "SOP 도구 실행기 — 바인딩 해석 · 매핑 · dry-run"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "a5e56eb7b03b349cc6c9cf3a606598cb419092fbcd05210416cb2b090b78bdf4"
+content_hash: "9892ebbd5dd78def9f7d104545625afc942d551fcc675cff699aab88d1ff10d7"
 read_as: "approved_fallback"
-task: "CLE-T-CV3F29"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "f607e407dd1991844832a84dde600fb0824c4e72be7aabe9f6e6f98c9c291359"
-etag: "sha256-debb630a6532693173f82b03ec5968b903fa2b6ea7c168ce7542a87174cb79e8"
+mirror_sha256: "4193bc8a12ec0561ae1d7b3fc8fa67e5c80dff7ff9488cba95bd5cefb00b2109"
+etag: "sha256-52815736491831f22181f618fad68712701ddd47d1c2b77912b3906bd9291135"
 ---
 ## 개요
 
 [SOP 도구 실행기](CLE-SOP-TOOL.md#실행-7단계) 7단계 가운데 바인딩을 읽고 값을 옮기는 단계를 정한다. 1단계(계약과 연결 찾기), 3단계(입력 매핑과 규격 검사), 4단계(dry-run), 6단계(응답 매핑과 출력 검증)다. 이 문서가 맡는 요구사항은 부모 문서의 [하위 문서](CLE-SOP-TOOL.md#하위-문서) 절에 있다.
 
-0단계의 소유자 도구는 HTTP 바인딩으로 가짜 쇼핑몰 API 를 부른다([0단계 완료 확인](CLE-SOP-TOOL.md#0단계-완료-확인)). 1단계 템플릿의 소유자 도구는 Cafe24 바인딩으로 Cafe24 operation 을 부른다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 이 문서의 규칙은 HTTP 바인딩과 Cafe24 · MakeShop 바인딩에 똑같이 쓴다. 서비스 유형마다 다른 부분은 [통합별 규칙](CLE-SOP-TOOL-SERVICE.md)에 있다.
+0단계의 소유자 도구는 HTTP 바인딩으로 가짜 쇼핑몰 API 를 부른다([0단계 완료 확인](CLE-SOP-TOOL.md#0단계-완료-확인)). 1단계 템플릿의 소유자 도구는 Cafe24 바인딩으로 Cafe24 operation 을 부른다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 이 문서의 규칙은 모든 바인딩에 똑같이 쓴다. 서비스 유형마다 다른 부분은 [통합별 규칙](CLE-SOP-TOOL-SERVICE.md)에 있다.
 
 계약 · 바인딩 · 값 식의 형식은 [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md)이 정한다. 이 문서는 그 형식을 실행 때 어떻게 읽는지 정한다. 승인 때 걸러지는 에러도 실행기가 다시 확인한다. 승인 검사가 바뀌거나 빠져도 잘못된 호출이 외부로 나가지 않게 하기 위해서다.
 
@@ -67,7 +67,7 @@ etag: "sha256-debb630a6532693173f82b03ec5968b903fa2b6ea7c168ce7542a87174cb79e8"
 1. 계약 입력에 없는 인자는 버린다.
 2. 남은 인자를 계약 입력 규격으로 검사한다.
 3. 참조 필드의 출처를 검사한다.
-4. 바인딩 `params` 의 값 식을 풀어 operation 입력이나 HTTP 요청 값을 만든다.
+4. 바인딩 `params` 의 값 식을 풀어 operation 입력이나 HTTP 요청, 메일, 웹훅 본문의 값을 만든다.
 
 ### 입력 규격 검사
 
@@ -106,6 +106,7 @@ etag: "sha256-debb630a6532693173f82b03ec5968b903fa2b6ea7c168ce7542a87174cb79e8"
 
 - `$input.` 뒤의 필드가 계약 입력에 없거나 위 형식이 아닌 `$` 식이면 `auth`(`SOP_TOOL_BINDING_INVALID`)다. 승인 검사가 먼저 거르는 에러다.
 - HTTP 바인딩의 `params.path` · `params.query` · `params.body` 를 푸는 규칙은 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE.md#http-바인딩)에 있다.
+- 이메일의 `params.to` · `params.subject` · `params.text` 와 웹훅의 `params.body` 를 푸는 규칙은 [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md)에 있다.
 - `owner.check` 의 `params` 도 같은 규칙으로 풀어 조회 계약의 인자로 넘긴다. 이렇게 넘긴 인자의 출처는 주 계약 인자의 출처를 그대로 쓴다([사전 조회](CLE-SOP-TOOL-OWNER.md#사전-조회)).
 
 #### 배열 · 객체 입력
@@ -120,6 +121,8 @@ Cafe24 · MakeShop 바인딩에서 종류가 배열 · 객체인 operation 입�
 ### 요청 값 검사
 
 HTTP 바인딩은 실행기가 경로 자리표시자 · 질의 · 본문을 직접 만들고 검사한다. 자리표시자 값이 비었거나 `.` · `..` 이면 `invalid_input` 이다([HTTP 바인딩](CLE-SOP-TOOL-SERVICE.md#http-바인딩)).
+
+이메일 바인딩은 실행기가 받는 주소의 값 출처와 형식을 본다. 출처가 `api` 가 아닌 계약 입력이거나 형식이 틀리면 `invalid_input` 이다. 제목이나 본문이 비어도 같다([받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소)).
 
 Cafe24 · MakeShop 바인딩은 푼 값을 실행 층에 operation 입력으로 넘긴다. 실행 층은 operation 정의로 입력을 검사한다.
 
@@ -143,7 +146,7 @@ dry-run 은 1단계 범위다. dry-run 실행(`dryRun: true`)에서 무엇을 �
 | `declaredEffect` | 계약 `type` 이 `read` 가 아니면 `'write'` |
 
 - 쓰기 계약은 바인딩의 메서드와 무관하게 모의 응답으로 대신한다. 계약이 상태를 바꾼다고 적었기 때문이다.
-- 읽기 계약은 실행 층 판정을 따른다. HTTP 는 GET · HEAD 만 실제로 보낸다. Cafe24 · MakeShop 은 GET operation 을 보내고 메서드가 GET 이 아니거나 예외 목록에 있는 operation 은 모의 응답으로 대신한다.
+- 읽기 계약은 실행 층 판정을 따른다. HTTP 는 GET · HEAD 만 실제로 보낸다. Cafe24 · MakeShop 은 GET operation 을 보내고 메서드가 GET 이 아니거나 예외 목록에 있는 operation 은 모의 응답으로 대신한다. 이메일 · 웹훅은 늘 모의 응답으로 대신한다.
 - 사전 조회는 읽기 계약이라서 dry-run 에서도 실제로 보낸다. 그래서 dry-run 결과에도 소유권 확인이 반영된다.
 - dry-run 의 쓰기 계약은 반드시 모의 응답으로 대신하므로 실행기는 호출 기록을 열지 않고 대상 잠금도 걸지 않는다.
 - Cafe24 클레임 상태 확인도 dry-run 에서는 하지 않는다. 주 호출을 모의 응답으로 대신하기 때문이다([클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)).
@@ -167,9 +170,9 @@ dry-run 은 1단계 범위다. dry-run 실행(`dryRun: true`)에서 무엇을 �
 
 ## 6단계 응답 매핑과 출력 검증
 
-2xx 응답을 받으면 아래 순서로 처리한다.
+호출이 성공하면(HTTP 로 부르는 서비스는 2xx, 이메일은 메일 서버가 받음) 아래 순서로 처리한다.
 
-1. 응답 본문을 얻는다. 뿌리는 실행 층이 돌려준 응답 본문이다. HTTP 는 JSON 으로 읽는다([HTTP 응답](CLE-SOP-TOOL-SERVICE.md#http-바인딩)).
+1. 응답 본문을 얻는다. 뿌리는 실행 층이 돌려준 응답 본문이다. HTTP 는 JSON 으로 읽는다([HTTP 응답](CLE-SOP-TOOL-SERVICE.md#http-바인딩)). 웹훅은 계약에 출력이 있을 때만 읽는다([웹훅 응답](CLE-SOP-TOOL-SERVICE-MSG.md#웹훅-응답)). 이메일의 뿌리는 `{ messageId, accepted, rejected }` 다.
 2. 바인딩에 `owner.path` 가 있으면 소유자를 대조한다([소유권](CLE-SOP-TOOL-OWNER.md#소유권)). 단건 응답에서 맞지 않으면 `not_found` 로 끝낸다.
 3. 바인딩 `output` 의 필드마다 응답 경로를 읽어 계약 출력에 옮긴다.
 4. 바인딩 `rows` 가 있으면 행 목록을 만든다.
@@ -197,7 +200,7 @@ dry-run 은 1단계 범위다. dry-run 실행(`dryRun: true`)에서 무엇을 �
 
 - 바인딩 `output` 에 적힌 필드만 계약 출력에 옮긴다. 응답의 다른 필드는 결과 · 추적 · 서버 로그 어디에도 싣지 않는다.
 - 값은 바꾸지 않고 옮긴다. 숫자 모양의 문자열을 숫자로 바꾸지 않는다.
-- 응답 필드 메타데이터와 HTTP `responseExample` 은 승인 검사에만 쓴다. 실행 때는 응답 본문만 본다.
+- 응답 필드 메타데이터와 HTTP · 웹훅 `responseExample` 은 승인 검사에만 쓴다. 실행 때는 응답 본문만 본다.
 
 ### 행 매핑
 

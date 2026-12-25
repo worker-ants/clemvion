@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 에러 분류"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "f090f98b0f960efcd4a123eba913bf779c17320211e7a1964597fbc3d9ad3f56"
+content_hash: "ff5bc46ba95a551acaf37fd078b5e69f3235204982845a5d2f82af4d36e1e157"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "fc95645d1c68892d3dd0f4a2bb8d8f83082f7cd022b77fe757d5ac15b5e36262"
-etag: "sha256-3cdfc683aad4850616e90e2792ff3782c0b540fb5b9fe37489e5ae00b00cb2c8"
+mirror_sha256: "7a8f023b699fd1346fe0460469d9e199c53a68d0a8db4d2e19839988fa4a933f"
+etag: "sha256-2d29671962c7930ab6d21512eaf72b457092b398e1e08c58a6e2203caa3a109a"
 ---
 ## 개요
 
@@ -164,6 +164,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 | `access: owner` 인데 바인딩에 `owner` 가 없다 | 소유자를 확인할 길이 없다 |
 | 쓰기 계약의 바인딩이 `owner.path` 를 쓴다. `access` 는 보지 않는다 | 대조하기 전에 상태가 이미 바뀐다 |
 | `owner.check` 의 조회 계약이 없거나 자기 자신이거나 읽기가 아니거나 `owner.path` 가 없다 | 사전 조회가 소유자를 확인하지 못한다 |
+| 읽기 계약의 바인딩이 이메일 · 웹훅이다 | 두 바인딩은 늘 부수효과가 있다([이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md)) |
 | MakeShop 바인딩이 `access: owner` 계약에 쓰이거나 `owner` · `$principal.userId` 를 쓴다(1단계 범위) | 서버가 검증할 수 있는 MakeShop 회원 확인 경로가 없다 |
 | MakeShop 바인딩이 쓰기 계약에 쓰이거나 실행 층 `describe` 의 `effect` 가 쓰기인 operation 을 가리킨다(1단계 범위) | MakeShop 클라이언트가 429 에 쓰기도 다시 보낸다. 호출 기록 밖의 재전송이다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)) |
 
@@ -203,36 +204,36 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 
 ### 상태 코드가 없는 실패
 
-요청을 보낸 쓰기는 `unknown_outcome` 이고 그 밖에는 코드로 나눈다([상태 코드가 없는 실패](CLE-SOP-TOOL-OWNER-ERROR.md#상태-코드가-없는-실패)).
+메일 서버가 거절한 실패는 거절 종류로 나눈다. 그 밖에 요청을 보낸 쓰기는 `unknown_outcome` 이고 나머지는 코드로 나눈다([상태 코드가 없는 실패](CLE-SOP-TOOL-OWNER-ERROR.md#상태-코드가-없는-실패)).
 
 ### 실행기 코드
 
 | 코드 | 분류 | 나는 때 |
 | --- | --- | --- |
 | `SOP_TOOL_NOT_FOUND` | `not_found` | 404, 소유자 불일치, principal 없음, 사전 조회의 `not_found` |
-| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 검색 인자 |
-| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx |
+| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 이메일 받는 주소의 출처 · 형식과 빈 제목 · 본문, 검색 인자 |
+| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx, 메일 서버의 영구 거절 |
 | `SOP_TOOL_ALREADY_APPLIED` | `rejected` | Cafe24 클레임 생성 전 상태 확인에서 대상 품목이 이미 접수됨([클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)) |
-| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH` |
+| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH`, `EMAIL_HOST_BLOCKED`, 메일 서버의 로그인 거절 |
 | `SOP_TOOL_SCOPE_MISSING` | `auth` | Cafe24 권한 범위 부족(1단계 범위). 연결 얻기에서 실행 층 `scopeStatus` 가 `missing` |
 | `SOP_TOOL_ROLE_DENIED` | `auth` | 역할이 겹치지 않음 |
 | `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` | `auth` | Cafe24 바인딩의 소유자 확인 · `$principal.userId` 에서 principal 출처가 없거나 연결의 쇼핑몰과 다름, 연결 맵의 `mallId` 가 없음([회원 ID 출처 확인](#회원-id-출처-확인)) |
 | `SOP_TOOL_CONTRACT_NOT_FOUND` | `auth` | 승인 버전이나 계약이 없음 |
 | `SOP_TOOL_NO_CONNECTION` | `auth` | 서비스 유형의 연결이 없음 |
-| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기 포함), 없는 operation |
+| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기, 읽기 계약의 이메일 · 웹훅 포함), 없는 operation |
 | `SOP_TOOL_CALL_INVALID` | `auth` | 쓰기 계약에 실행 키가 없음 |
 | `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음 |
-| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패 |
+| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패, 메일 서버의 임시 거절 |
 | `SOP_TOOL_TIMEOUT` | `unavailable` | 시한. 요청을 보낸 쓰기 주 호출은 빼고 |
 | `SOP_TOOL_TARGET_BUSY` | `unavailable` | 대상 잠금 |
 | `SOP_TOOL_LEDGER_UNAVAILABLE` | `unavailable` | 호출 기록을 쓰지 못함 |
 | `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못함 |
-| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드 없이 끝난 쓰기(보낸 뒤 시한 포함) |
+| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드도 거절 표시도 없이 끝난 쓰기(보낸 뒤 시한 포함) |
 | `SOP_TOOL_ALREADY_STARTED` | `unknown_outcome` | 같은 실행 키의 기록이 시작됨이나 결과 모름 |
-| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 의 JSON 아닌 응답 |
+| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 와 출력이 있는 웹훅의 JSON 아닌 응답 |
 
 - 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값을 넣지 않는다.
-- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 인증 실패(401 · 403)뿐 아니라 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
+- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 인증 실패(401 · 403)뿐 아니라 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED` · `EMAIL_HOST_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
 - `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패, `not_found`, 권한 범위 부족처럼 실행기가 `acquire` 에서 낸 실패에는 없다.
 - 카탈로그 등재는 [§6.27](../CLE-API/CLE-API-ERRCODES-SOP.md#627-sop-도구-실행기)이, 노드 출력과 화면 표기는 [SOP 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)가 정한다.
 

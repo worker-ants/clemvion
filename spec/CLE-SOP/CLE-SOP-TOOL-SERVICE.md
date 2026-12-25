@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "bcb7536c6b89c0a4e99adf7de6c40c23f335700c6bc473536c511e423b019929"
+content_hash: "9689b40eefdcfa5943ddb9151089d1417f1f03fbac3030bb697faca9755d033f"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "f175ac7991e4d4e07f3d18a650936926e3503cfc7f3ef0bbe883538b8fe9b26e"
-etag: "sha256-fd0b0e9b5f936ef5b7cddcec2520bc9f6cfde28747a6658cfe876d80efe67be1"
+mirror_sha256: "7d2e6662f84cacad5b03a6bb0988aa5a79180cf4bf389b6fbbbf1c765cd6a401"
+etag: "sha256-955a393011a1a8a804deb0e6a41b2e00543e8db86da5d193dfb0ecaa86b28e77"
 ---
 ## 개요
 
@@ -25,6 +25,8 @@ etag: "sha256-fd0b0e9b5f936ef5b7cddcec2520bc9f6cfde28747a6658cfe876d80efe67be1"
 | 종류 | 출시 단계 | 쓰는 도구 | 실행기가 더하는 것 |
 | --- | --- | --- | --- |
 | HTTP | 0단계부터 | 운영자가 자기 API 로 만드는 도구. 소유자 확인도 한다 | 경로 · 질의 · 본문 조립, 헤더, JSON 응답 읽기 |
+| 이메일 | 2단계 | 쓰기 계약. 정해 둔 주소나 조회로 확인한 주소에 알린다 | 받는 주소 출처 · 형식 확인, `Message-ID`, SMTP 거절 분류 |
+| 웹훅 | 2단계 | 쓰기 계약. 운영자의 다른 시스템에 알린다 | 본문 조립, `Idempotency-Key` · 서명 헤더 |
 | Cafe24 | 1단계 | 읽기 · 쓰기 계약 모두. 소유자 확인도 한다 | 권한 범위 확인, 회원 ID 출처 대조, 쓰기의 429 재전송 끄기, 클레임 상태 확인 |
 | MakeShop | 1단계 | 소유자 확인이 필요 없는 읽기 계약 | 없음 |
 | 안내 문서 검색 | 1단계 | `returns: guides` 계약 | 임베딩 유사도 검색 |
@@ -38,6 +40,10 @@ HTTP 바인딩은 연결 `base_url` 아래의 경로 하나를 부른다. 요청
 ### 활동 로그
 
 활동 로그에는 메서드와 `host` + 경로를 남기고 질의는 남기지 않는다([활동 로그](CLE-SOP-TOOL-SERVICE-HTTP.md#활동-로그)).
+
+## 이메일 · 웹훅 바인딩
+
+이메일 바인딩은 메일 한 통을, 웹훅 바인딩은 통합에 적은 URL 로 JSON 본문 하나를 보낸다. 둘 다 쓰기 계약에만 쓴다. 받는 주소 확인 · 요청 조립 · 응답 · 결과 분류는 [SOP 도구 실행기 — 이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md)이 정한다.
 
 ## Cafe24 · MakeShop
 
@@ -227,6 +233,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 | --- | --- | --- |
 | 이 문서 | Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 안내 문서 검색 | 권한 범위, MakeShop 제한, 429 재전송 끄기, 클레임 상태 확인, 안내 문서 검색 |
 | [HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md) | 연결, 요청 조립, 소유자 확인, 헤더, 응답, dry-run, 활동 로그 | 요청 조립, 헤더, JSON 이 아닌 응답 |
+| [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md) | 받는 주소 확인, 메일과 웹훅 요청 만들기, 응답, 결과 분류, 기록에 남기지 않는 것 | 읽기 계약 제한, 받는 주소, `Message-ID`, 일부 거절과 거절 분류, 웹훅 요청과 응답, 본문과 서명 키의 기록 |
 
 요구사항 번호는 [SOP 도구 실행기 「하위 문서」](CLE-SOP-TOOL.md#하위-문서)에 있다.
 
@@ -235,6 +242,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 - `codebase/backend/src/modules/sop/tool/binding-adapter.ts` (어댑터의 모양)
 - `codebase/backend/src/modules/sop/tool/binding-adapters.ts` (서비스와 어댑터 짝)
 - `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 어댑터)
+- `codebase/backend/src/modules/sop/sop-connections.ts` (바인딩 서비스 목록과 연결 타입의 정본)
 - `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 회원 ID 출처 확인, 클레임 상태 확인, 안내 문서 검색 분기)
 - `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (회원 ID 출처 판정, MakeShop 제한)
 - `codebase/backend/src/modules/sop/tool/sop-tool-claim-state.ts` (클레임 상태 판정)

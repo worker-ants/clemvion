@@ -2,19 +2,19 @@
 id: "CLE-NODE-EMAIL"
 title: "Send Email 노드"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-EMAIL-001", "REQ-EMAIL-002", "REQ-EMAIL-003", "REQ-EMAIL-004", "REQ-EMAIL-005", "REQ-EMAIL-006", "REQ-EMAIL-007", "REQ-EMAIL-008", "REQ-EMAIL-010", "REQ-EMAIL-011", "REQ-EMAIL-012", "REQ-EMAIL-013", "REQ-EMAIL-014", "REQ-EMAIL-015", "REQ-EMAIL-016", "REQ-EMAIL-017", "REQ-EMAIL-018", "REQ-EMAIL-019", "REQ-EMAIL-020", "REQ-EMAIL-021", "REQ-EMAIL-022", "REQ-EMAIL-023", "REQ-EMAIL-024", "REQ-EMAIL-025", "REQ-EMAIL-026", "REQ-EMAIL-027", "REQ-EMAIL-028", "REQ-EMAIL-029", "REQ-EMAIL-030", "REQ-EMAIL-031"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "d1193b9a964b01356757f4d0a8c9adb5405a2dc96cf73cfdc57dac1c53ba47b6"
+content_hash: "62400c4e64eaa7b75c3717c034a2135faa1459d66415e4c49040d57161fb95e0"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-C1GEEQ"
 source_paths: ["spec/4-nodes/4-integration/3-send-email.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "a486c02d4c24a918158da37f3c7ecb65af2d22015dd4d7295cdc6d14b8e0116a"
-etag: "sha256-b0a5767e8c5d7558f8caf9597b69f867d2f38ed0ab641591234bdbea2d201b67"
+mirror_sha256: "a1ceee5245f7f88e4053d492116e0895b89ac2906611a9d32a85b3eb8fd4b0a3"
+etag: "sha256-19e78b57bfe0d2531584940df32cd669154bde2c73915bb49133dbcf347ccc66"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/3-send-email.md`, `spec/4-nodes/_product-overview.md` (§7.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -122,7 +122,7 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 6. **서비스 미주입 확인**: `IntegrationsService` 가 주입되지 않았으면 외부 호출 없이 `status: 'requires_integration'` 을 돌려준다([출력 구조](CLE-NODE-EMAIL-OUTPUT.md#서비스-미주입-흐름-지시-상태)).
 7. **통합 조회**: `getForExecution` 으로 SMTP 자격 증명을 복호화한다. 넘기는 인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용) 이 정한다. `serviceType !== 'email'`·`status !== 'connected'`·필수 필드 누락은 `IntegrationError` 로 던져 catch 에서 에러 포트로 보낸다. 없는 `integrationId` 는 `NotFoundException`(`IntegrationError` 가 아님)이라 `EMAIL_SEND_FAILED` 로 흡수된다.
 8. **사설망 차단(연결 전 검사)**: `credentials.host` 를 해석해 막힌 대역이면 `EMAIL_HOST_BLOCKED` 로 에러 포트에 보낸다. 막는 대역과 플래그는 [통합 노드 공통 — 에러 코드와 사설망 차단 「사설망 차단」](CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 이 정한다. 검사가 판정이 아닌 오류로 끝나면(가드 고장) REQ-EMAIL-031 대로 처리한다.
-9. **SMTP 발송**: 자격 증명 해시 기반으로 nodemailer transporter 캐시를 재사용한다. transporter 는 연결 시점 판정 `getSocket` 을 싣고 만든다([연결 시점 판정](#연결-시점-판정)). `from = credentials.default_from` 이고 `subject`·`body` 는 평가된 값이다. `bodyType='html'` 이면 `html` 옵션, 아니면 `text` 옵션으로 보낸다.
+9. **SMTP 발송**: 7단계의 자격 증명 확인부터 발송과 활동 로그까지는 [통합 operation 실행 층의 이메일 대상](CLE-NODE-INT-COMMON-OPS-MSG.md)이 한다. 자격 증명 해시 기반으로 nodemailer transporter 캐시를 재사용한다. transporter 는 연결 시점 판정 `getSocket` 을 싣고 만든다([연결 시점 판정](#연결-시점-판정)). `from = credentials.default_from` 이고 `subject`·`body` 는 평가된 값이다. `bodyType='html'` 이면 `html` 옵션, 아니면 `text` 옵션으로 보낸다.
 10. **활동 로그 기록**: 통합을 얻은 뒤(`getForExecution` 이 성공한 뒤)에는 성공·실패와 관계없이 `logUsage` 를 부른다(인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용)). 통합을 얻기 전에 끝난 실패는 남기지 않는다([통합 노드 공통](CLE-NODE-INT-COMMON.md#공통-에러-코드)). 실패를 남길 때 `error.code` 는 에러 포트의 `output.error.code` 와 같다. `IntegrationError` 는 공통 `toLogError` 가 그 코드를 그대로 남기고, 그 밖의 예외는 핸들러가 `EMAIL_SEND_FAILED` 로 정한다. 공통 fallback `INTEGRATION_CALL_FAILED` 는 쓰지 않는다(REQ-EMAIL-027). API 식별 정보는 다음과 같다(통합별 전체 표는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) INT-US-05).
     - `api_label` = NULL. 단일 동작이라 operation 카탈로그가 없다.
     - `api_method` = `'SEND'`(상수). 다른 SMTP 동작이 생기면 값을 늘린다.
@@ -180,6 +180,7 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 
 - `codebase/backend/src/nodes/integration/send-email/send-email.handler.ts`
 - `codebase/backend/src/nodes/integration/send-email/send-email.schema.ts`
+- `codebase/backend/src/nodes/integration/_ops/email-operation.ts` · `email-transport.ts` (자격 증명 확인, 발송, transporter 캐시, 활동 로그)
 - `codebase/backend/src/nodes/integration/send-email/smtp-host-guard.ts` (연결 전 검사와 연결 시점 판정 `getSocket`. 노드와 연결 테스트가 함께 쓴다)
 - `codebase/backend/src/common/utils/ssrf/socket-adapters.ts` (연결 시점 판정 소켓 어댑터. nodemailer `getSocket` 을 만든다)
 - `codebase/backend/src/common/utils/ssrf/guard-outcome.ts` (사설망 차단 판정 결과 처리 헬퍼)
