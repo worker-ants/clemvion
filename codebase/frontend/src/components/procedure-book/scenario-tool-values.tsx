@@ -99,6 +99,24 @@ function ToolCard({
   readOnly: boolean;
 }) {
   const t = useT();
+  /** 실패로 바꾸기 전에 적던 성공 값. `values` 와 같은 자리에 두고 값을 지울 때 함께 지운다. */
+  const [successes, setSuccesses] = useState<(SopScenarioToolValue | undefined)[]>([]);
+  const replace = (index: number, next: SopScenarioToolValue) =>
+    onChange(values.map((item, i) => (i === index ? next : item)));
+  const remove = (index: number) => {
+    setSuccesses(successes.filter((_, i) => i !== index));
+    onChange(values.filter((_, i) => i !== index));
+  };
+  const setFailed = (index: number, failed: boolean) => {
+    if (failed) {
+      setSuccesses(values.map((item, i) => (i === index ? item : successes[i])));
+      replace(index, { kind: "failure", errorClass: SOP_SCENARIO_FAILURE_CLASSES[0] });
+    } else if (spec) {
+      const kept = successes[index];
+      replace(index, kept?.kind === spec.kind ? kept : emptyToolValue(spec));
+    }
+  };
+
   return (
     <section aria-label={id} className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
       <h4 className="font-mono text-xs font-medium">{id}</h4>
@@ -114,7 +132,7 @@ function ToolCard({
             {!readOnly && (
               <RemoveButton
                 label={t("procedureBooks.scenarios.tools.removeValue", { tool: id, n: index + 1 })}
-                onClick={() => onChange(values.filter((_, i) => i !== index))}
+                onClick={() => remove(index)}
               />
             )}
           </div>
@@ -123,7 +141,8 @@ function ToolCard({
             spec={spec}
             value={value}
             book={book}
-            onChange={(next) => onChange(values.map((item, i) => (i === index ? next : item)))}
+            onChange={(next) => replace(index, next)}
+            onFailedChange={(failed) => setFailed(index, failed)}
             readOnly={readOnly}
           />
         </div>
@@ -159,6 +178,7 @@ function ToolValue({
   value,
   book,
   onChange,
+  onFailedChange,
   readOnly,
 }: {
   path: string;
@@ -166,12 +186,11 @@ function ToolValue({
   value: SopScenarioToolValue;
   book: ProcedureBookDefinition;
   onChange: (value: SopScenarioToolValue) => void;
+  /** 성공과 실패를 바꾼다. */
+  onFailedChange: (failed: boolean) => void;
   readOnly: boolean;
 }) {
   const t = useT();
-  // 성공과 실패를 오갈 때 적던 성공 값을 잃지 않게 둔다.
-  const [success, setSuccess] = useState<SopScenarioToolValue | null>(value.kind === "failure" ? null : value);
-  if (value.kind !== "failure" && value !== success) setSuccess(value);
   const mismatched = spec !== undefined && value.kind !== "failure" && value.kind !== spec.kind;
   const successKind = spec?.kind ?? (value.kind === "failure" ? "output" : value.kind);
 
@@ -185,10 +204,7 @@ function ToolValue({
           value: kind,
           label: t(`procedureBooks.scenarios.tools.kinds.${kind}`),
         }))}
-        onChange={(kind) => {
-          if (kind === "failure") onChange({ kind: "failure", errorClass: SOP_SCENARIO_FAILURE_CLASSES[0] });
-          else if (spec) onChange(success?.kind === spec.kind ? success : emptyToolValue(spec));
-        }}
+        onChange={(kind) => onFailedChange(kind === "failure")}
       />
       {value.kind === "failure" ? (
         <IdSelectField
