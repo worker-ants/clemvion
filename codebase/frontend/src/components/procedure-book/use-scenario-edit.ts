@@ -69,7 +69,10 @@ interface ScenarioEditOptions {
 export interface ScenarioEdit {
   name: string;
   definition: SopScenarioDefinition;
-  /** 저장된 시나리오로 갈아 끼울 때마다 오른다. 편집 폼의 key 로 써서 버린 편집이 칸에 남지 않게 한다. */
+  /**
+   * 적던 것을 버리고 저장된 시나리오로 갈아 끼울 때 오른다. 편집 폼의 key 로 써서 버린 편집이 칸에 남지 않게 한다.
+   * 저장에 성공했을 때는 오르지 않는다. 폼이 다시 마운트되면 화면에만 있는 값(성공과 실패를 바꾸기 전에 적은 도구 값)이 사라진다.
+   */
   generation: number;
   setName: (name: string) => void;
   setDefinition: (definition: SopScenarioDefinition) => void;
