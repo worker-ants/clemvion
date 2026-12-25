@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "de49bef6305a3488cd8db8c1b9bf2b4a04d293b03857debc6752861084a78c0e"
+content_hash: "cfaeeb5b971c24d3354d3f9cf6df34ae2f41556b538e218842f65eb48103c411"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-XN1APK"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "7cea8dcf85d4968025f3f7942bdfaa1a5fe085aab30f0db694589ccd7eaa5198"
-etag: "sha256-7107a7e48ff4ce133841a327cf7e87219bef6322db63c9d7685044dc6b4ad526"
+mirror_sha256: "d154e90be78dfcd1dcc6a1ab85b738b774e1573f81bb2246ef4cb374c58bd35c"
+etag: "sha256-05e8a06eda70f184e119584aa5352dae7ea0d70fff5e07713896658ff89297f6"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -91,7 +91,7 @@ flowchart LR
 
 ### 재개와 park 진입의 분기 registry
 
-입력 대기 노드의 종류(form·buttons·AI)에 따라 달라지는 처리는 두 registry 로 모은다. 두 registry 모두 form → buttons → ai 순서로 먼저 맞는 항목을 쓴다. `ai_form_render` 대기는 `ai_conversation` 경로를 함께 쓴다.
+입력 대기 노드의 종류(form·buttons·AI)에 따라 달라지는 처리는 두 registry 로 모은다. 두 registry 모두 form → buttons → ai 순서로 먼저 맞는 항목을 쓴다. `ai_form_render` 와 `sop_confirmation`(SOP 에이전트의 확인 카드) 대기는 `ai_conversation` 경로를 함께 쓴다.
 
 | registry | 진입점 | 쓰는 곳 |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ dispatch 루프 `runNodeDispatchLoop` 는 `Promise<{ parked: boolean }>` 를 돌
 
 ### 순환 안의 입력 대기 노드
 
-컨테이너 본문에는 입력 대기 노드(form·버튼·멀티턴 AI)를 둘 수 없다([컨테이너 실행](CLE-EXEC-CONTAINER.md)). 반면 글로벌 그래프의 순환은 입력 대기 노드를 본문에 포함하거나 대상으로 삼을 수 있고 엔진은 이를 막지 않는다.
+컨테이너 본문에는 입력 대기 노드(form·버튼·멀티턴 AI·SOP 에이전트)를 둘 수 없다([컨테이너 실행](CLE-EXEC-CONTAINER.md)). 반면 글로벌 그래프의 순환은 입력 대기 노드를 본문에 포함하거나 대상으로 삼을 수 있고 엔진은 이를 막지 않는다.
 
 - 순환이 입력 대기 노드를 다시 지나면 그 노드는 다시 실행되고 사용자에게 입력을 다시 요청한다. 이것은 의도된 루프 동작이다. 반복마다 새 노드 실행 행이 생기고 이전 반복의 행은 `completed` 로 남는다.
 - 다시 묻는 횟수는 `MAX_NODE_ITERATIONS` 로 제한된다. 순환은 분기 노드의 포트 라우팅으로만 빠져나오므로 입력 대기 노드가 있는 순환도 분기 노드의 특정 포트에서 되돌아가야 한다.

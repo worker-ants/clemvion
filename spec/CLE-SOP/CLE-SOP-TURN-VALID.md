@@ -2,23 +2,23 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "f7780b8703d4fd39eca4a861afe87f379c5473897414fae3c05d7f0073000e58"
-read_as: "approved"
-task: null
+content_hash: "67f75525ded5accf0fa736a8feba7daa83633fe12d8646a701b5639ccd137b7b"
+read_as: "approved_fallback"
+task: "CLE-T-XN1APK"
 source_paths: []
-mirror_sha256: "6f04f4994db82a7bc63a72e35d5629beb613a7b5fc1ec82574d453a98417d9e0"
-etag: "sha256-edefab6032ea2c066c57d40afce65e1091cbcc83423503df705b23c0dc145ea7"
+mirror_sha256: "8dc9f7ccea391d5243aa200b41e175a2e3fb1da5770c9cdd642ef803c883dc5a"
+etag: "sha256-245b7c103d6fafb5f56e24a9aee1f7a4d281db58bd1022c046b43e814ab784af"
 ---
 ## 개요
 
-이 문서는 [SOP 턴 처리](CLE-SOP-TURN.md)의 하위 문서다. runner 루프 4단계의 값 획득, 값마다 붙는 출처 태그, 근거 확인, 3계층 검증, 되묻기 한도를 정한다. 고객 식별(principal)에 따른 권한 경계와 LLM 에 넘기는 데이터는 [권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md)로 나눠 두었다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
+이 문서는 [SOP 턴 처리](CLE-SOP-TURN.md)의 하위 문서다. runner 루프 4단계의 값 획득, 값마다 붙는 출처 태그, 근거 확인, 3계층 검증, 되묻기 한도를 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
 
 다른 문서가 맡는 것은 아래와 같다.
 
@@ -148,6 +148,16 @@ etag: "sha256-edefab6032ea2c066c57d40afce65e1091cbcc83423503df705b23c0dc145ea7"
 - 실행기가 돌려준 `invalid_input` · `output_mismatch` 에 대한 반응은 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)에 있다.
 - 스키마 계층에서 떨어진 값은 그 획득 단계의 실패로 보고 다음 단계로 간다. 확인 카드에서 고친 값이 떨어지면 버리고 4단계에서 다시 얻는다([카드 응답](CLE-SOP-TURN-HITL-CARD.md#카드-응답)).
 
+### 수 표기
+
+수(`number`) 규격의 값이 글로 오면 아래 표기만 수로 읽는다([근거](#수는-십진-표기만-읽는다)). 값을 얻는 단계와 이행, 확인 카드가 모두 같은 규칙을 쓴다. 추출 LLM 이 글로 답한 수도 같다.
+
+- 앞뒤 공백을 뗀 뒤 부호(`+` · `-`), 십진 숫자, 소수부 차례다. 부호와 소수부는 없어도 된다.
+- 쉼표는 천 단위 자리에 맞을 때만 받는다. 「12,345,678」 은 받고 「1,5」 「1,0000」 「0,500」 은 받지 않는다.
+- 「0x10」 「1e3」 「.5」 「5.」 「3개」 도 받지 않는다. 받지 않는 글은 스키마 계층에서 떨어진다.
+- 수로 온 값은 유한한지만 본다.
+- [근거 확인](#근거-확인)이 구간에서 수를 찾을 때는 이 규칙을 쓰지 않고 쉼표를 모두 지우고 읽는다.
+
 ### 의미 검증
 
 - 대상은 `user-classified` 값과 `llm-composed` 값뿐이다. `user` 는 근거를 코드가 확인했다. `api` · `previous-output` 은 고객의 말에서 오지 않았다. `default` 는 절차집이 정한 값이다.
@@ -193,11 +203,11 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 
 ### LLM 에 넘기는 데이터
 
-요청 건마다 그 요청 건의 값과 그 턴의 도구 결과만 넘긴다. 내부용 값과 시스템 식별자는 뺀다. 자리마다의 규칙은 [LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md#llm-에-넘기는-데이터)에 있다.
+자리마다의 규칙은 [LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md#llm-에-넘기는-데이터)에 있다.
 
 ### 값 이름
 
-절차집이 이름을 붙인 값은 LLM 입력과 고객 화면에 이름으로 싣는다. 자리마다 쓰는 것은 [값 이름](CLE-SOP-TURN-VALID-ACCESS.md#값-이름)에 있다.
+이름을 싣는 자리는 [값 이름](CLE-SOP-TURN-VALID-ACCESS.md#값-이름)에 있다.
 
 ## 하위 문서
 
@@ -213,7 +223,8 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopValueSource` · `STRICT_VALUE_SOURCES`(값 출처 태그)
 - `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(값 획득, 함께 묻기, 목록에서 고르기, 근거 확인, 되묻기 한도, 참조값 확인) · `isUnanswerable`(답할 수 없는 값) · `discardInputs`(거절된 값 버리기) · `dropValue`(값 하나를 버리기) · `stopReadingFromOrigin`(`origin` 에서 다시 읽지 않을 값의 이름 남기기)
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `messagesToRead`(값 획득이 읽는 메시지와 순서)
-- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema` · `acceptsSource` · `isDerivableFromSpan`(스키마 계층, 출처 허용, 근거 확인), `isCustomerStated`(고객의 말에서 읽은 값)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema` · `acceptsSource` · `isDerivableFromSpan`(스키마 계층, 출처 허용, 근거 확인), `isCustomerStated`(고객의 말에서 읽은 값), `parseNumberText`(수 표기)
+- `codebase/shared-fixtures/sop/number-text.json`(서버 · 웹채팅 · 편집기 시험이 함께 읽는 수 표기 예시)
 - `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(action 직전의 의미 검증) · `applyCardChanges`(카드에서 비우거나 고친 값)
 - `codebase/backend/src/modules/sop/runner/sop-migrate.ts` `revalidate`(새 규격에 맞지 않는 값 지우기)
 
@@ -360,10 +371,20 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 - 고친 값도 넣는다. 고친 값이 나중에 이행으로 지워지면 연 메시지에는 고치기 전 값만 있다.
 - 이행이 지운 값은 새 규격에 맞지 않았을 뿐 아무도 거절하지 않았다. 새 규격으로 읽으면 이름이 바뀐 선택형 값처럼 묻지 않고 채울 수 있다. 맞는 값이 없으면 묻는다.
 - 비용: 고객이 나중 메시지에서 고쳐 말한 값을 이행이 지우면 연 메시지의 처음 값이 채워진다. 값에는 얻은 턴이 남지 않아 가를 수 없다. 확인 이상 action 의 입력이면 고객이나 담당자가 실행 전에 그 값을 본다. 자동 수준의 읽기 action 입력과 조건 · 조회 입력에만 쓰는 값은 카드에 나오지 않는다.
-- 비용: 막는 것은 `origin` 의 추출과 분류뿐이다. 비운 값도 획득 순서에 있으면 기본값 · 작성 · 목록에서 고르기로 다시 채워진다. 목록 조회 단계가 있으면 연 메시지로 같은 행을 다시 고를 수 있다. 다시 채운 값도 확인 이상 action 의 입력이면 새 카드에 나온다. 내부용 값을 싣는 규칙은 [확인 카드 「내용」](CLE-SOP-TURN-HITL-CARD.md#내용)에 있다.
+- 비용: 막는 것은 `origin` 의 추출과 분류뿐이다. 비운 값도 획득 순서에 있으면 기본값 · 작성 · 목록에서 고르기로 다시 채워진다. 목록 조회 단계가 있으면 연 메시지로 같은 행을 다시 고를 수 있다. 다시 채운 값이 확인 이상 action 의 입력이면 새 카드에 나온다([확인 카드 「내용」](CLE-SOP-TURN-HITL-CARD.md#내용)).
 - 기본값과 작성은 절차집이 고객에게 묻지 않고 쓰기로 정한 단계라 막지 않는다. 막으면 `ask` 가 없는 필수 값을 비울 때마다 처리를 넘긴다.
 - 기각: 카드에서 비운 값을 그 턴의 추출 · 분류에서도 막는 안. 카드 응답 턴에는 읽을 메시지가 없어 달라지는 것이 없다.
 - 기각: 이행이 지운 값도 막는 안. 새 규격으로 읽으면 나올 값을 고객에게 다시 묻는다.
+
+### 수는 십진 표기만 읽는다
+
+결정일: 2026-12-25
+
+이전에는 쉼표를 모두 지우고 읽어 「1,5」가 15, 「0x10」이 16, 「1e3」이 1000 이 됐다(NERV Task `CLE-T-XN1APK`).
+
+- 고객이 적은 수와 다른 수로 실행하는 것보다 다시 묻는 편이 낫다.
+- 카드를 고치는 화면은 보내기 전에 글을 수로 바꾼다. 서버는 원래 글을 모르므로 화면도 같은 규칙을 쓴다([카드 응답](CLE-SOP-TURN-HITL-CARD.md#카드-응답)).
+- 기각: 「1,5」를 1.5 로 읽는 안. 쉼표를 잘못 찍은 것인지 소수점인지 가를 수 없다.
 
 ### 고를 행이 없는 값은 묻지 않는다
 
@@ -380,5 +401,5 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 결정일: 2026-12-24
 
 - 본문이 19,997자로 한도(20,000자)에 닿아 「권한 경계」 절을 [권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md)로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
-- 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
+- 다른 문서나 코드 주석이 가리키는 제목은 링크와 함께 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
