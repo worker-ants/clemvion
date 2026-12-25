@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // 미리보기 URL 은 이 파일이 시험하는 대상이 아니다. vitest 의 `URL.createObjectURL` 은 jsdom 내부 모듈로
   // Blob 을 읽어서 jsdom 31.3 에서 던진다(vitest 이슈 12288). 그래서 여기서는 실제 구현을 부르지 않는다.
+  // #2042 가 jsdom 을 31.3 으로 올린다. vitest 가 이슈 12288 수정을 배포하면 아래 두 mock 을 지운다.
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:avatar-preview");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 });
