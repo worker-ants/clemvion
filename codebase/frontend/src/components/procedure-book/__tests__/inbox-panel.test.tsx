@@ -181,9 +181,21 @@ describe("SopInboxPanel 목록", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() =>
       expect(listMock).toHaveBeenLastCalledWith(BOOK_ID, {
+        period: "custom",
         startDate: "2026-09-01",
         endDate: "2026-09-30",
         status: "open",
+      }),
+    );
+
+    // 상태를 바꿔도 적용한 기간을 그대로 묻는다
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "all" } });
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(BOOK_ID, {
+        period: "custom",
+        startDate: "2026-09-01",
+        endDate: "2026-09-30",
+        status: "all",
       }),
     );
   });
@@ -230,6 +242,16 @@ describe("SopInboxPanel 임베딩", () => {
     await waitFor(() => expect(embedMock).toHaveBeenCalledTimes(2));
     expect(embedMock.mock.calls.map(([, ids]) => (ids as number[]).length)).toEqual([100, 50]);
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("없던 임베딩을 모두 만들면 남은 항목을 보내지 않아요", async () => {
+    embedMock.mockResolvedValue({ state: "done", embedded: 50 });
+    listMock.mockResolvedValueOnce({ ...pending(150), similarity: { state: "pending", missing: 50 } });
+    await renderPanel(makeInbox([makeInboxGroup([makeInboxItem(1)])]));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    expect(embedMock).toHaveBeenCalledTimes(1);
+    expect(embedMock.mock.calls[0][1]).toHaveLength(100);
   });
 
   it("실패하면 멈추고 다시 요청하지 않아요", async () => {

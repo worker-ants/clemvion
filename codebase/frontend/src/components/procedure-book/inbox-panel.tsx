@@ -188,7 +188,9 @@ function InboxFilters({
             variant="outline"
             size="sm"
             disabled={!start || !end}
-            onClick={() => onChange({ startDate: start, endDate: end, status: params.status })}
+            onClick={() =>
+              onChange({ period: "custom", startDate: start, endDate: end, status: params.status })
+            }
           >
             {t("statistics.customRangeApply")}
           </Button>

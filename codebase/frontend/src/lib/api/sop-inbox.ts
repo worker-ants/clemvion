@@ -87,10 +87,13 @@ export interface SopInbox {
   groups: SopInboxGroup[];
 }
 
-/** 기간은 프리셋이나 시작일 · 종료일 가운데 하나로 준다. */
+/**
+ * 기간은 프리셋이나 직접 고른 시작일 · 종료일이다. 서버는 `period` 가 `custom` 일 때만 시작일을 읽고 `period` 가 없으면
+ * 종료일까지의 7일로 본다. 그래서 직접 고른 기간에도 `period` 를 함께 보낸다.
+ */
 export type SopInboxListParams = { status: SopInboxStatusFilter } & (
   | { period: SopInboxPeriod }
-  | { startDate: string; endDate: string }
+  | { period: "custom"; startDate: string; endDate: string }
 );
 
 export interface SopInboxStatusChange {
