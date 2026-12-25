@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "90f0483acedbac0d57cb1b91b8df7dde3cfcbf30c0b2c671838ddf46e567a7a4"
+content_hash: "0804822fc85cc0f92f6706687b08ee70caf1b4ca5e86cf5308a0f7ed3a5753d4"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-R5JR45"
 source_paths: []
-mirror_sha256: "f27b809776c46becfc459e30ac8312295467c580c15133672bba5f2f743915b5"
-etag: "sha256-5aa784377b216b69715c77e1ea1e936b939c9ff7966990804655bb70d65881ce"
+mirror_sha256: "7d577f061594aaf4d831aaf66792acaf82eaf71379f62fda58685b52678ecebc"
+etag: "sha256-ec195df50a7c1804defbb99368517a81f54f9bb457538e6cba677c68aeeb16d6"
 ---
 ## 개요
 
@@ -31,7 +31,7 @@ etag: "sha256-5aa784377b216b69715c77e1ea1e936b939c9ff7966990804655bb70d65881ce"
 | `id` | 세션 안에서 유일한 ID. 형식은 [ID 형식](#id-형식)을 따른다. 체크포인트에 남아 재처리해도 같다 |
 | `concept` | 요청 건을 연 개념 |
 | `dependsOn` | 먼저 진행해야 하는 요청 건 ID |
-| `origin` | 요청 건을 연 메시지의 턴 번호와 원문. 실행기의 거절이나 의미 검증 실패로 버린 필요 값의 이름(`discarded`)도 요청 건이 끝날 때까지 남긴다 |
+| `origin` | 요청 건을 연 메시지의 턴 번호와 원문. 실행기의 거절이나 의미 검증 실패로 버린 필요 값과 고객이 확인 카드에서 비우거나 고친 필요 값의 이름(`discarded`)도 요청 건이 끝날 때까지 남긴다 |
 | `procedureId` | 지금 절차 |
 | `completedProcedureId` | 마지막으로 마친 절차 |
 | `requested` | 고객이 직접 고른 절차 |
@@ -203,7 +203,7 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 | 경우 | 규칙 코드 | 처리 |
 | --- | --- | --- |
 | 지금 절차가 새 버전에도 있고 다음 절차 · 필요 값이 같다 | 없음 | 그대로 둔다. 이행으로 남기지 않는다 |
-| 지금 절차의 필요 값 규격이 바뀌었다 | `revalidate` | 수집한 값을 새 규격으로 다시 검증한다. 빠지거나 맞지 않는 값만 다시 묻는다 |
+| 지금 절차의 필요 값 규격이 바뀌었다 | `revalidate` | 수집한 값을 새 규격으로 다시 검증한다. 빠지거나 맞지 않는 값만 다시 묻는다. 선택지에 답한 턴에는 묻기 전에 `origin` 을 새 규격으로 읽는다([값 획득](CLE-SOP-TURN-VALID.md#값-획득-4단계)) |
 | 지금 절차가 없어졌거나 진입할 수 없게 됐다 | `reselect` | 요청 건의 개념으로 후보를 다시 찾는다. 재진입 경로를 쓰고 재진입 수에 넣지 않는다 |
 | 확인 카드가 남아 있다 | `recompute_card` | 카드 요약을 버리고 새 버전으로 다시 계산해 다시 보여 준다. 옛 버전에서 받은 확정으로 실행하지 않는다 |
 | 선택지가 남아 있다 | `rebuild_choice` | 선택지를 버리고 새 버전의 후보와 조건으로 다시 만든다 |
