@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "bc38c0a1160fd209cac78a547555bdde6ed06ad5282fe995ad13bd88564e2b12"
+content_hash: "ba72b28e9d034749462a75ec2fba50a69887dfa26fc428235e3c5e222e55afdd"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-WK8116"
 source_paths: []
-mirror_sha256: "517735c1ba69abc4b8dcb4accba02db4ae5681d0e22b9539004e4af7d9c57aa7"
-etag: "sha256-7e68f4ef6ea403dcf1419a0c37a44c0304a35e4e99ee2731c50f489457cf1272"
+mirror_sha256: "2151ad548e0562eb2865fd32dfb568204e92cf69a17a19eba6923f3df4d56e81"
+etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-7e68f4ef6ea403dcf1419a0c37a44c0304a35e4e99ee2731c50f489457cf1272"
 | 실행 | 핸들러의 `execute()` 호출(예: 엔진이 핸들러 호출 전에 설정을 평가한다) | 핸들러 호출 |
 | 실행 | 인증 설정 사용 내역의 한 건(예: 최근 인증 설정 호출 수) | 인증 설정 호출 |
 | 재실행 | 끝난 실행으로 새 실행 만들기(Re-run). 예: 재실행은 원본 실행과 같은 체인에 묶인다 | 재실행 |
-| 재실행 | 멀티턴 AI 노드 마지막 LLM 호출 다시 돌리기(예: 마지막 턴 재시도는 같은 실행 안에서 돈다) | 마지막 턴 재시도 |
+| 재실행 | AI 에이전트(멀티턴) · SOP 에이전트 노드의 마지막 턴 다시 돌리기(예: 마지막 턴 재시도는 같은 실행 안에서 돈다) | 마지막 턴 재시도 |
 | 재실행 | 서버 장애 뒤 실행 다시 굴리기(예: 부팅 복구 스캔이 실행을 재구동한다) | 재구동 |
 | 재실행 | 순환 연결선으로 같은 노드를 다시 방문(예: 되돌아가는 연결선이 노드 재방문을 만든다) | 노드 재방문 |
 | 재개 | 사용자 입력으로 입력 대기 실행을 잇기(예: 폼 제출이 실행을 재개한다) | 재개 |
@@ -43,7 +43,7 @@ etag: "sha256-7e68f4ef6ea403dcf1419a0c37a44c0304a35e4e99ee2731c50f489457cf1272"
 | 재개 | 어시스턴트가 멈춘 턴을 스스로 이어 가기(`auto_resume`) | 자동 이어서 진행 |
 | 재개 | 마지막 턴 재시도의 재진입 | 마지막 턴 재시도 |
 | 재시도 | 에러 처리 정책의 재시도(예: 노드 재시도는 설정한 횟수까지 이어진다) | 노드 재시도 |
-| 재시도 | 멀티턴 AI 마지막 호출 다시 돌리기 | 마지막 턴 재시도 |
+| 재시도 | AI 에이전트(멀티턴) · SOP 에이전트 노드의 마지막 턴 다시 돌리기 | 마지막 턴 재시도 |
 | 재시도 | 문서 임베딩 자동 재시도(예: 임베딩 재시도 중인 문서는 "재시도 중" 으로 보인다) | 임베딩 재시도 |
 | 재시도 | BullMQ 작업 재시도(`attempts`). 예: 재개 큐는 정한 횟수만큼 큐 재시도를 한다 | 큐 재시도 |
 | 재시도 | LLM 클라이언트 호출 재시도 | LLM 호출 재시도 |

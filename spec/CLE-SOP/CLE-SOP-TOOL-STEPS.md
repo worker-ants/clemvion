@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-STEPS"
 title: "SOP 도구 실행기 — 바인딩 해석 · 매핑 · dry-run"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "cabcab0cc68df2472cf3be7db566e05e3fa1735903237b60256bbc1210a4f383"
+content_hash: "a5e56eb7b03b349cc6c9cf3a606598cb419092fbcd05210416cb2b090b78bdf4"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-CV3F29"
 source_paths: []
-mirror_sha256: "637e64e9d150e98829b29648029699a05cbadc3136f071f1176dbc82a19d9acf"
-etag: "sha256-e3f15144ec0a9295937f3c036e0f973d206b646a34e9e420e749cd718862de84"
+mirror_sha256: "f607e407dd1991844832a84dde600fb0824c4e72be7aabe9f6e6f98c9c291359"
+etag: "sha256-debb630a6532693173f82b03ec5968b903fa2b6ea7c168ce7542a87174cb79e8"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-e3f15144ec0a9295937f3c036e0f973d206b646a34e9e420e749cd718862de84"
 
 ### 승인 버전과 계약
 
-1. `bookVersionId` 로 절차집 버전을 찾는다. 그 버전이 입력 `workspaceId` 의 절차집에 속하고 승인을 거친 버전이어야 한다. 지금 승인본이 아니어도 된다. 세션은 시작할 때 고정한 버전을 끝까지 쓰기 때문이다.
+1. `bookVersionId` 로 절차집 버전을 찾는다. 그 버전이 입력 `workspaceId` 의 절차집에 속하고 승인을 거친 버전이어야 한다. 지금 승인본이 아니어도 된다. 한 턴은 시작할 때 정한 버전 하나로 돌고 그 사이 새 버전이 승인될 수 있기 때문이다([요청 건과 절차 진행 「승인 버전 이행」](CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)).
 2. 그 버전의 `compiled` 에서 `contractId` 계약을 찾는다.
 3. 버전이 없거나 조건에 맞지 않거나 계약이 없으면 `auth`(`SOP_TOOL_CONTRACT_NOT_FOUND`)다.
 4. 계약이 `returns: guides` 면 바인딩을 보지 않고 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)으로 간다.
