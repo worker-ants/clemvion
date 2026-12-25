@@ -121,10 +121,6 @@ export function visibleReferencedValues(
   );
 }
 
-/**
- * 응답 경로(`a.b[0].c`)로 값을 읽는다. 빈 문자열은 전체다. 없으면 undefined 다.
- * 자기 속성만 따라간다. 프로토타입의 키를 값으로 읽지 않는다.
- */
 /** 값을 키 · 표시용 글자로 바꾼다. 객체 · 배열은 JSON 으로 쓴다. */
 export function valueText(value: unknown): string {
   if (value === null) return '';
@@ -142,6 +138,10 @@ export function valueText(value: unknown): string {
   }
 }
 
+/**
+ * 응답 경로(`a.b[0].c`)로 값을 읽는다. 빈 문자열은 전체다. 없으면 undefined 다.
+ * 자기 속성만 따라간다. 프로토타입의 키를 값으로 읽지 않는다.
+ */
 export function readResponsePath(root: unknown, path: string): unknown {
   if (path === '') return root;
   let current: unknown = root;
