@@ -271,7 +271,7 @@ function TurnCard({
         </dl>
         <details className="mt-2 rounded border border-[hsl(var(--border))] p-2">
           <summary className="cursor-pointer text-xs font-medium">
-            {t("procedureBooks.scenarios.expect.title")}
+            {t("procedureBooks.scenarios.expect.title")}{" "}
             <span className="ml-1.5 font-normal text-[hsl(var(--muted-foreground))]">
               {expected > 0
                 ? t("procedureBooks.scenarios.expect.count", { count: expected })

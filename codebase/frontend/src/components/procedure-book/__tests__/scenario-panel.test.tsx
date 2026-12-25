@@ -558,7 +558,7 @@ describe("SopScenarioPanel", () => {
       api.list.mockResolvedValue({ items: [makeListItem({ activeRunId: "run-1" })] });
       api.getRun.mockResolvedValue(makeRun({ status: "completed", inputTokens: 1200, outputTokens: 340 }));
       await renderPanel();
-      expect(await screen.findByText("1200 input tokens · 340 output tokens")).toBeInTheDocument();
+      expect(await screen.findByText("1,200 input tokens · 340 output tokens")).toBeInTheDocument();
       await click("Close");
       expect(screen.queryByRole("region", { name: "Scenario run" })).not.toBeInTheDocument();
     });

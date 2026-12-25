@@ -87,7 +87,10 @@ export function ScenarioRunProgress({
       </ul>
       {!active && (
         <p className="text-sm">
-          {t("procedureBooks.scenarios.run.tokens", { input: run.inputTokens, output: run.outputTokens })}
+          {t("procedureBooks.scenarios.run.tokens", {
+            input: run.inputTokens.toLocaleString(),
+            output: run.outputTokens.toLocaleString(),
+          })}
         </p>
       )}
     </section>

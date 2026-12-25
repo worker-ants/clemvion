@@ -261,7 +261,11 @@ function TurnResult({
       )}
       <p className="text-xs text-[hsl(var(--muted-foreground))]">
         {[
-          usage && t("procedureBooks.scenarios.result.tokens", { input: usage.input, output: usage.output }),
+          usage &&
+            t("procedureBooks.scenarios.result.tokens", {
+              input: usage.input.toLocaleString(),
+              output: usage.output.toLocaleString(),
+            }),
           turn.truncated && turn.truncated.length > 0 && t("procedureBooks.scenarios.result.truncated"),
         ]
           .filter(Boolean)
