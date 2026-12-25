@@ -157,6 +157,10 @@ describe('만들기 (REQ-SOPSCENARIO-001)', () => {
     scenarios.countBy.mockResolvedValue(49);
     await create();
     expect(lock.setLock).toHaveBeenCalledWith('pessimistic_write');
+    expect(lock.andWhere).toHaveBeenCalledWith(
+      'pb.workspace_id = :workspaceId',
+      { workspaceId: WORKSPACE_ID },
+    );
     expect(scenarios.countBy).toHaveBeenCalledWith({
       procedureBookId: BOOK_ID,
       workspaceId: WORKSPACE_ID,

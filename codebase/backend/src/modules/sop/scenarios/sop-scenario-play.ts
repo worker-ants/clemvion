@@ -261,9 +261,8 @@ async function playTurn(
     return stopped({ reason: 'model_error', errorKind: result.error.kind });
   }
 
-  const expect = turn.expect;
-  const judged = hasSopScenarioExpectation(expect);
-  const { failures } = checkSopGoldenTurn(judged ? expect : {}, {
+  // 기대를 적지 않은 턴도 확인 없이 상태를 바꿨는지는 본다.
+  const { failures } = checkSopGoldenTurn(turn.expect ?? {}, {
     state: result.state,
     trace: result.trace,
     book: version.book,
@@ -273,7 +272,7 @@ async function playTurn(
       input: turn.input,
       reply: replyView(result.reply),
       actual: actualOf(result),
-      judged,
+      judged: hasSopScenarioExpectation(turn.expect),
       failures,
       stop: null,
     },
@@ -382,8 +381,8 @@ function buildPorts(
     tools,
     book: {
       latest: () => Promise.resolve(version),
-      byVersion: (number) =>
-        Promise.resolve(number === version.version ? version : null),
+      // 대화 도중에 버전이 바뀌지 않아 옛 버전을 찾을 일이 없다.
+      byVersion: () => Promise.resolve(null),
     },
     embedding: ports.embedding,
     // 조건은 기준 시각으로 평가하고 걸린 시간은 실제 시계로 잰다.

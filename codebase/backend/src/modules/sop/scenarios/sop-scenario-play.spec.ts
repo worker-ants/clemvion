@@ -4,7 +4,7 @@ import { runSopGoldenScenario } from '../eval/sop-golden-harness';
 import { parseSopGoldenScenarios } from '../eval/sop-golden-scenario';
 import { loadSopGoldenWorld } from '../eval/sop-golden-world';
 import { FakeEmbedding, FakeLlm } from '../runner/__tests__/sop-fakes';
-import { runnerBook } from '../runner/__tests__/sop-runner-book';
+import { editProcedure, runnerBook } from '../runner/__tests__/sop-runner-book';
 import {
   SopLlmProviderError,
   type SopBookVersion,
@@ -152,6 +152,11 @@ describe('playSopScenario — 판정', () => {
     expect(turns[0].reply!.cards).toMatchObject([
       { procedureId: 'cancel', toolContractId: 'orders.cancel' },
     ]);
+    // 읽기 계약을 불렀어도 상태 변경으로 세지 않는다.
+    expect(turns[0].toolCalls.map((call) => call.contractId)).toEqual([
+      'orders.get',
+    ]);
+    expect(turns[0].actual!.stateChanges).toEqual([]);
     expect(turns[1].actual!.stateChanges).toEqual(['orders.cancel']);
     expect(turns[1].toolCalls).toMatchObject([
       { contractId: 'orders.cancel', result: 'succeeded', valueIndex: 0 },
@@ -191,6 +196,57 @@ describe('playSopScenario — 판정', () => {
       concept: 'inq.status',
       procedure: 'status',
     });
+  });
+
+  it('기대를 적은 턴이 하나라도 있으면 뒤의 턴에 기대가 없어도 passed 다', async () => {
+    const { result, turns } = await play({
+      turns: [
+        {
+          input: say('취소해 주세요'),
+          expect: { cases: [{ status: 'asking' }] },
+        },
+        { input: say('교환하고 싶어요') },
+      ],
+    });
+    expect(turns.map((turn) => turn.judged)).toEqual([true, false]);
+    expect(result).toEqual({ status: 'passed', stopReason: null });
+  });
+
+  it('개념 없이 상담원을 찾은 요청 건은 concept 를 null 로 보인다', async () => {
+    const { turns } = await play({
+      turns: [{ input: say('상담원 연결해 주세요') }],
+    });
+    expect(turns[0].actual!.cases).toMatchObject([
+      { concept: null, procedure: null, handoff: 'customer_request' },
+    ]);
+  });
+
+  it('절차에 들어가지 못하고 넘긴 요청 건도 어느 절차였는지 보인다', async () => {
+    const book = runnerBook((input) => {
+      editProcedure(input, 'exchange', { condition: { '==': [1, 2] } });
+      input.ontology!.edges = input.ontology!.edges!.filter(
+        ({ to }) => to !== 'return',
+      );
+    });
+    const { result, turns } = await play(
+      {
+        turns: [
+          {
+            input: say('교환하고 싶어요'),
+            expect: {
+              cases: [{ procedure: 'exchange', handoff: 'unavailable' }],
+            },
+          },
+        ],
+      },
+      { book },
+    );
+    expect(turns[0].failures).toEqual([]);
+    expect(turns[0].actual!.cases[0]).toMatchObject({
+      procedure: 'exchange',
+      handoff: 'unavailable',
+    });
+    expect(result.status).toBe('passed');
   });
 
   it('기대가 없는 턴도 확인 없이 상태를 바꾸면 failed 다', async () => {
@@ -435,6 +491,21 @@ describe('playSopScenario — 도중에 멈춤', () => {
     expect(played.turns.at(-1)!.failures).toMatchObject([{ path, actual }]);
   });
 
+  it('요청 건이 여럿이면 concept 로 고른 요청 건의 카드에 답한다', async () => {
+    const definition = (concept?: string) => ({
+      tools: { 'orders.get': [PAID], 'orders.cancel': [CANCELLED] },
+      turns: [
+        { input: say('교환하고 싶어요') },
+        { input: say('A100 취소해 주세요') },
+        { input: { kind: 'confirm' as const, ...(concept && { concept }) } },
+      ],
+    });
+    const picked = await play(definition('inq.cancel'));
+    expect(picked.turns[2].actual!.stateChanges).toEqual(['orders.cancel']);
+    const first = await play(definition());
+    expect(first.result.stopReason).toBe('decision_target_missing');
+  });
+
   it('보여 준 선택지를 고르면 이어서 돌린다', async () => {
     const { result, turns } = await play({
       turns: [
@@ -491,7 +562,8 @@ describe('playSopScenario — 도중에 멈춤', () => {
           tools: { 'orders.get': [PAID], 'kb.search': [GUIDES] },
           turns: [
             { input: say('A100 조회해 주세요') },
-            { input: say('A101 조회해 주세요') },
+            // 답할 카드가 없는 턴이지만 신호가 먼저 끊겼으므로 실패로 세지 않는다.
+            { input: { kind: 'confirm' } },
           ],
         },
         {
@@ -523,9 +595,9 @@ describe('playSopScenario — 도중에 멈춤', () => {
 });
 
 describe('playSopScenario — 실행 조건', () => {
-  it('검증하지 않은 고객이면 소유자 도구를 부르지 않는다', async () => {
+  it('검증하지 않은 고객이면 회원 ID 가 적혀 있어도 소유자 도구를 부르지 않는다', async () => {
     const { turns } = await play({
-      customer: { verified: false },
+      customer: { verified: false, userId: 'member-0001' },
       tools: { 'orders.get': [PAID] },
       turns: [{ input: say('A100 조회해 주세요') }],
     });
@@ -535,13 +607,18 @@ describe('playSopScenario — 실행 조건', () => {
     ).toEqual([]);
   });
 
-  it('runner 의 오늘은 시나리오의 기준 시각이다', async () => {
+  it('runner 의 오늘은 시나리오의 기준 시각이고 걸린 시간은 실제 시계로 잰다', async () => {
     const seen: Date[] = [];
+    const elapsed: number[] = [];
+    const dryRuns: boolean[] = [];
+    jest.spyOn(performance, 'now').mockReturnValue(1234);
     const real = runTurnModule.runTurn;
     jest
       .spyOn(runTurnModule, 'runTurn')
       .mockImplementation((state, input, ctx, ports) => {
         seen.push(ports.clock.now());
+        elapsed.push(ports.clock.monotonicMs());
+        dryRuns.push(ctx.dryRun);
         return real(state, input, ctx, ports);
       });
     await play({
@@ -549,6 +626,8 @@ describe('playSopScenario — 실행 조건', () => {
       turns: [{ input: say('안녕') }],
     });
     expect(seen).toEqual([new Date('2030-01-01T15:00:00.000Z')]);
+    expect(elapsed).toEqual([1234]);
+    expect(dryRuns).toEqual([false]);
   });
 
   it('시나리오마다 상태와 도구 값을 처음부터 쓴다', async () => {
