@@ -300,8 +300,8 @@ auditConfig:
     # 패치 판(minimatch 11.0.1)은 메이저가 바뀌어 부모 선언(`^10.x`)을 벗어나고, minimatch 11 은
     # `makeRe` · `AST` export 와 `Minimatch` 의 `matchOne` · `partsMatch` · `slashSplit` 을 뺐다(실측: 설치된 10.2.6 과
     # 11.0.5 의 export · prototype 비교). 그래서 override 로 올리지 않는다. 상류 최신판도 옛 계열을 선언한다
-    # (2026-11-07 `npm view`): test-exclude 8.0.0 `minimatch ^10.2.2`, eslint 10.14.0 `minimatch ^10.2.6`,
-    # @eslint/config-array 0.23.5 `^10.2.4`, @typescript-eslint/typescript-estree 8.72.1 `^10.2.2`.
+    # (2026-11-07 `npm view`): test-exclude 8.0.0 `minimatch ^10.2.2`, @typescript-eslint/typescript-estree 8.72.1 `^10.2.2`.
+    # 이때 함께 본 eslint 10.14.0(`^10.2.6`)은 이후 minimatch 11 로 옮겼다(eslint 10.17.0 은 `^11.0.5`).
     # 서문의 3종 근거:
     #   1. `pnpm audit --prod --audit-level=moderate` → "No known vulnerabilities found".
     #      `pnpm why minimatch -r --prod` 도 0줄이다.
