@@ -125,7 +125,7 @@ describe('classifySopMessage', () => {
     it('개념에 이어진 절차가 없으면 절차 분류 없이 concept_only 다', async () => {
       ports = fakePorts(
         runnerBook((input) => {
-          input.ontology.instances.push({
+          input.ontology!.instances!.push({
             id: 'inq.gift',
             classId: 'Inquiry',
             label: '선물 포장',
