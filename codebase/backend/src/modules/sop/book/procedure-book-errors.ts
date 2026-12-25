@@ -101,10 +101,11 @@ export function formatDefinitionPath(path: DefinitionPath): string {
 }
 
 /**
- * 자른 결과가 같게 나오는 범위에서 경로의 앞부분만 남긴다. 자른 문자열은 자르기 전 문자열을 메모리에 붙들 수 있어서
- * 처음부터 짧게 만든다.
+ * 자른 결과가 같게 나오는 범위에서 경로의 앞부분만 남긴다. 에러마다 긴 경로 문자열을 새로 만들지 않으려는 것이다.
+ * 정의에 있던 키 문자열은 그대로 참조할 수 있다.
  */
 function headOfPath(path: DefinitionPath): DefinitionPath {
+  // 한도보다 한 글자는 더 남아야 잘랐는지 알 수 있다.
   const enough = MAX_ERROR_PATH_LENGTH + 1;
   const head: (string | number)[] = [];
   let length = 0;

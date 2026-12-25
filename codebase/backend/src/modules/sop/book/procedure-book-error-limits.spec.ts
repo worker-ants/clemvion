@@ -62,7 +62,7 @@ describe('pathFields', () => {
     );
   });
 
-  it('자른 path 를 여러 개 들고 있어도 힙이 20MB 넘게 늘지 않는다', () => {
+  it('같은 긴 키를 쓰는 path 를 여러 개 들고 있어도 힙이 20MB 넘게 늘지 않는다', () => {
     setFlagsFromString('--expose-gc');
     const collect = runInNewContext('gc') as () => void;
     const heapUsed = () => {
