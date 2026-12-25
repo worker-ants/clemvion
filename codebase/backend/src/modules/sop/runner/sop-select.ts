@@ -989,37 +989,28 @@ export async function answerChoice(
         ? result.primary
         : null;
   }
+  const emitChoice = (state: 'chosen' | 'unmatched') =>
+    rt.trace.emit('choice', item.id, {
+      state,
+      options: choice.options,
+      excluded: choice.excluded,
+      ...(picked === null ? {} : { procedureId: picked }),
+      via,
+    });
   if (picked !== null && choice.excluded.includes(picked)) {
     const procedure = rt.procedure(picked)!;
     const judged = judgeProcedure(rt, item, procedure);
     if (judged.verdict !== 'true') {
-      rt.trace.emit('choice', item.id, {
-        state: 'unmatched',
-        options: choice.options,
-        excluded: choice.excluded,
-        procedureId: picked,
-        via,
-      });
+      emitChoice('unmatched');
       pushDeclined(rt, item, procedure, judged.referenced);
       return 'blocked';
     }
   }
   if (picked === null) {
-    rt.trace.emit('choice', item.id, {
-      state: 'unmatched',
-      options: choice.options,
-      excluded: choice.excluded,
-      via,
-    });
+    emitChoice('unmatched');
     return 'blocked';
   }
-  rt.trace.emit('choice', item.id, {
-    state: 'chosen',
-    options: choice.options,
-    excluded: choice.excluded,
-    procedureId: picked,
-    via,
-  });
+  emitChoice('chosen');
   item.requested = picked;
   enterProcedure(rt, item, picked);
   return 'entered';
