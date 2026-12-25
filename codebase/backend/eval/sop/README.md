@@ -8,7 +8,7 @@ agent-demo 저장소 커밋 `2bf41b07a536f40554d8fe0d845137f23df888e1`(2026-10-2
 
 | 이 폴더 | agent-demo 경로 | 옮긴 방법 |
 | --- | --- | --- |
-| `scenarios/golden.yaml` | `data/scenarios/golden.yaml` | 키 이름 · 값을 clemvion 용어로 바꾸고 10개 시나리오를 변환했다(아래 「대본 변환」) |
+| `scenarios/golden.yaml` | `data/scenarios/golden.yaml` | 키 이름 · 값을 clemvion 용어로 바꾸고 14개 시나리오를 변환했다(아래 「대본 변환」) |
 | `fixtures/book.yaml` | `data/ontology/domain.yaml` · `data/models/cs.yaml` · `data/tools/catalog.yaml` | 절차집 가져오기로 읽고 HTTP 바인딩을 붙였다(아래 「픽스처 절차집」) |
 | `fixtures/knowledge.yaml` | `data/knowledge/docs.yaml` | 최상위 키만 `knowledge` → `guides` 로 바꿨다 |
 | `fixtures/customers.yaml` | `data/fixtures/customers.yaml` | 바이트 그대로 복사했다 |
@@ -97,17 +97,19 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 | `sop-eval-cli.module.ts` | `eval:sop` 이 부팅하는 경량 모듈. 설정과 `LlmService` 는 `src/modules/llm/eval/llm-eval-cli.module.ts` 에서 가져온다 |
 | `__tests__/sop-model-like.ts` | 단위 테스트가 실제 모델 자리에 두는 가짜 LLM |
 | `sop-golden-fixtures.spec.ts` | 이 폴더의 픽스처가 형식 · 변환 규칙을 지키는지 보는 테스트 |
+| `sop-golden-aligned-run.spec.ts` | 기대를 스펙에 맞춘 네 시나리오를 고객의 말을 바르게 읽는 가짜 모델로 돌려 기대가 지금 runner 에서 나오는지 보는 테스트. 네 대본의 고객의 말을 고치면 이 파일의 표(`READINGS`)도 고친다 |
 | `sop-golden.spec.ts` | 기록 재생 테스트 |
 
 ### 첫 기록 전에 고친 갈림
 
-첫 기록은 `CLE-T-3K3KYV` 가 맡는다. 모델과 상관없이 기대와 갈리는 시나리오가 있으면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 2026-12-11 에 대본 기대는 그대로 두고 runner 를 고쳐 갈림을 없애기로 했다. 지금까지 알려진 갈림은 아래 표가 전부이고 모두 고쳤다. 고친 뒤 모델 판단을 기대대로 흉내 낸 가짜 LLM 으로 시나리오를 돌려 확인했다.
+첫 기록은 `CLE-T-3K3KYV` 가 맡는다. 모델과 상관없이 기대와 갈리는 시나리오가 있으면 첫 기록이 통과하지 못해 기록 파일을 쓰지 못한다. 2026-12-11 에 대본 기대는 그대로 두고 runner 를 고쳐 갈림을 없애기로 했다. 2026-12-25 에는 승인된 스펙과 기대가 다른 네 시나리오만 기대를 스펙에 맞추기로 했다(표의 `CLE-T-289VK1`). 나머지 52개에는 2026-12-11 결정이 그대로 적용된다. 지금까지 알려진 갈림은 아래 표가 전부이고 모두 고쳤다. 고친 뒤 가짜 LLM 으로 표의 시나리오를 돌려 확인했다.
 
 | 고친 Task | 시나리오 | 고친 것 |
 | --- | --- | --- |
 | `CLE-T-J21V12` | `approve-account-unlock` · `agent-changes-member-contact` · `demo-3-approve-and-escalate` · `demo-3b-role-escalates` | `agent` · `choi` 대본이 역할 때문에 갈렸다. 픽스처 역할로 풀었다(아래 「principal」). `sop-golden-harness.spec.ts` 에서 `role-blocks-unlock` 과 함께 이 대본들을 가짜 LLM 으로 돌린다 |
 | `CLE-T-PP01FT` | `demo-2-two-intents` · `capacity-wait-across-turns` · `choice-all-three-when-returnable` | 한 턴에 두 값(`asks: [주문번호, 환불수단]`)을 함께 묻기를 기대한다. runner 가 모자란 값을 한 턴에 함께 묻는다(`CLE-SOP-TURN-VALID` 「함께 묻기」). 조건을 풀 때 조회 입력(`params`)이 기다리는 값까지 모은다(`CLE-SOP-TURN-CASE` 「묻기 전에 조건을 푼다」). 전에는 `노트북이 안 켜져요` 로 시작하는 `sym.power` 대본이 구매일 · 보증만료일을 채우지 못해 `validation_failed` 로 넘겨졌다. 되묻는 필드는 선택지 · 후보 값처럼 순서를 보지 않고 견준다. `sop-golden-harness.spec.ts` 의 「SOP 골든셋 함께 묻기」 가 이 대본들을 가짜 LLM 으로 돌린다 |
 | `CLE-T-RZ058M` | `reject-other-customers-order` | 남의 주문번호를 두 번 받으면 대본 턴 2 에서 `validation_failed` 로 넘기기를 기대한다. 전에는 runner 가 처음 묻기를 세지 않아 턴 2 는 아직 `asking` 이고 넘김은 턴 3 이었다. 지금은 처음 묻기도 세어 같은 값을 2번 물어도 받지 못하면 다음에 또 물어야 할 때 넘긴다(`CLE-SOP-TURN-VALID` 「되묻기 한도」). agent-demo runner 와 같은 때에 넘긴다. `sop-golden-harness.spec.ts` 의 「SOP 골든셋 되묻기 수」 가 이 대본을 가짜 LLM 으로 돌려 `failures` 가 비고 넘김이 일어나는지 단언한다 |
+| `CLE-T-289VK1` | `decline-unlock-when-not-locked` · `cancel-rejected-while-shipping` · `anchor-none` · `rag-product-question` | runner 는 스펙대로 돌고 대본의 기대가 agent-demo 규칙에 머물러 있었다. 기대를 스펙에 맞췄다(아래 「변환한 시나리오」). `sop-golden-aligned-run.spec.ts` 가 네 대본을 가짜 LLM 으로 돌린다 |
 
 ## 대본 변환
 
@@ -126,7 +128,7 @@ pnpm --filter backend run eval:sop -- --live --workspace-id <uuid> --judge-confi
 
 ### 변환한 시나리오
 
-clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오마다 `adapted.reason` 에 이유를 적었다.
+clemvion 규칙과 달라 기대를 바꾼 시나리오 14개다. 시나리오마다 `adapted.reason` 에 이유를 적었다.
 
 | 시나리오 | 바꾼 것 | 근거 |
 | --- | --- | --- |
@@ -136,10 +138,16 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오�
 | `role-blocks-unlock` · `demo-3b-role-escalates` | 처리 넘김 사유를 `unavailable` 로 | 값 변환 표 |
 | `tool-failure-retry-exceeded` | 처리 넘김 사유 `tool_failed`, 턴 결과 `handoff` | 값 변환 표 |
 | `human-request` | 처리 넘김 사유 `customer_request`, 턴 결과 `handoff` | 값 변환 표 |
+| `decline-unlock-when-not-locked` | 둘째 턴의 상태 `done` → `handed_off`, 처리 넘김 사유 `unavailable` | `CLE-SOP-TURN` REQ-SOPTURN-014. 거절했는데 대안이 없으면 처리를 넘긴다. `kim` 에게는 `agent` 역할이 없어서 계정상태 조건보다 역할로 먼저 거절된다. 역할이 있어 조건으로 거절해도 결과는 같다 |
+| `cancel-rejected-while-shipping` | 상태 `done` → `handed_off`, 처리 넘김 사유 `unavailable`. 배송을 묻던 둘째 턴은 뺐다 | `CLE-SOP-TURN` REQ-SOPTURN-014 와 「처리 넘김은 노드를 끝내고 남은 요청 건도 함께 넘긴다」. 첫 턴에서 노드가 끝나 둘째 턴이 이어지지 않는다 |
+| `anchor-none` | 턴 결과 `asking` → `answered` | `CLE-SOP-TURN-CASE` 「한 메시지의 여러 요청」, `CLE-SOP-TURN` 「턴 결과」. 「해당 없음」이면 요청 건을 열지 않으므로 기다리는 요청 건이 없다 |
+| `rag-product-question` | 수집 값 기대에서 `검색결과` 를 뺐다 | `CLE-SOP-TURN-LLM-REPLY` 「안내 문서 검색」. 검색은 응답 작성 직전에 부르고 결과는 요청 건의 값으로 남지 않는다 |
+
+마지막 네 시나리오는 2026-12-25 사용자 결정으로 바꿨다(NERV Task `CLE-T-289VK1`). `cancel-rejected-while-shipping` 에서 뺀 둘째 턴은 뒤 턴의 새 요청 건이 앞에서 말한 주문번호를 다시 묻지 않고 쓰는지를 봤다. 이것을 보는 다른 골든 시나리오는 없다.
 
 ## 픽스처 절차집
 
-`book.yaml` · `knowledge.yaml` 을 함께 가져와야 절차집 하나가 된다. 개념 20개 · 절차 27개 · 도구 계약 22개 · 안내 문서 10개이고 id 는 agent-demo 와 같다. 바인딩을 빼면 agent-demo 정의를 가져온 것과 같다(`sop-golden-fixtures.spec.ts`).
+`book.yaml` · `knowledge.yaml` 을 함께 가져와야 절차집 하나가 된다. 개념 20개 · 절차 27개 · 도구 계약 22개 · 안내 문서 10개이고 id 는 agent-demo 와 같다. 바인딩과 아래에 적은 손으로 고친 세 곳을 빼면 agent-demo 정의를 가져온 것과 같다(`sop-golden-fixtures.spec.ts`).
 
 `returns: data` 계약 21개에 서비스 중립 HTTP 바인딩을 붙였다. 승인 검증을 통과할 만큼만 적었고 재생에서는 쓰지 않는다.
 
@@ -150,12 +158,13 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 10개다. 시나리오�
 - 응답 예시: 문자열 `""`, 숫자 `0`, 참거짓 `false`, 열거형 첫 값
 - 소유권: 소유자 조회는 응답의 `ownerId`(`owner.path`), 소유자 쓰기는 `orders.get` 사전 조회(`owner.check`, `주문번호: $input.orderId`)
 
-가져온 정의에서 두 군데를 손으로 고쳤다.
+가져온 정의에서 세 군데를 손으로 고쳤다.
 
 - 기본 절차가 `orders.listByCustomer` 목록에서 주문번호를 고르는 단계에 `path: rows` 를 넣었다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다(`CLE-SOP-TOOL-STEPS` 「행 매핑」). agent-demo 목록 도구는 배열을 바로 돌려줘서 원본에는 경로가 없다. 가져오기는 이 경로를 넣지 않는다.
 - `accounts.unlock` · `accounts.updateInfo` 의 `requiredRoles` 를 `approver` 에서 `agent` 로 바꿨다(`CLE-SOP-EVAL-GOLDEN` 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 두었다.
+- `model.product.ask` 의 `outputs` 에서 `검색결과` 를 빼고 이 값을 읽는 `terminal` 을 뺐다. agent-demo 는 `knowledge.search` 를 action 으로 불러 이 값을 채웠다. 가져오기는 그 action 을 `guides.search` 로 옮기고 검색 결과는 값으로 남지 않는다(`CLE-SOP-TURN-LLM-REPLY` 「안내 문서 검색」). 템플릿 `cafe24-cs-standard` 의 같은 절차와 모양이 같다.
 
-비교 테스트(`sop-golden-fixtures.spec.ts`)는 가져온 정의와 픽스처를 견줄 때 손으로 고친 이 두 곳(목록 선택 단계의 행 경로, 담당자 역할 이름)을 빼고 견준다.
+비교 테스트(`sop-golden-fixtures.spec.ts`)는 가져온 정의와 픽스처를 견줄 때 손으로 고친 이 세 곳(목록 선택 단계의 행 경로, 담당자 역할 이름, `model.product.ask` 의 `검색결과` 와 `terminal`)을 빼고 견준다.
 
 승인 검증(`checkProcedureBook`, operation 메타데이터 없이) 결과는 오류 0건 · 경고 3건이다. 경고는 agent-demo 정의에서 온 것이라 고치지 않았다.
 
