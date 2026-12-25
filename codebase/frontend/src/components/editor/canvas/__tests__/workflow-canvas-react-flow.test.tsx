@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NodeChangeset, getViewportForBounds, type Edge, type Node } from "@xyflow/react";
 
@@ -251,6 +251,31 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     await pressDelete();
 
     expect(store().nodes.map((n) => n.id)).toEqual(["t"]);
+  });
+
+  it("우클릭 메뉴의 「비활성화」는 그 노드만 끄고 다시 누르면 켠다", async () => {
+    await renderCanvas([node("a", "code", 0), node("b", "code", 300)]);
+    const toggle = (label: string) => {
+      fireEvent.contextMenu(nodeEl("a"));
+      fireEvent.click(screen.getByText(label));
+    };
+
+    toggle("Disable");
+    expect(nodeById("a")?.data.isDisabled).toBe(true);
+    expect(nodeById("b")?.data.isDisabled).toBeUndefined();
+    expect(store().isDirty).toBe(true);
+
+    toggle("Enable");
+    expect(nodeById("a")?.data.isDisabled).toBe(false);
+  });
+
+  it("빈 곳 우클릭 메뉴의 「전체 선택」은 모든 노드를 선택한다", async () => {
+    await renderCanvas([node("a", "code", 0), node("b", "code", 300)]);
+
+    fireEvent.contextMenu(document.querySelector(".react-flow__pane")!);
+    fireEvent.click(screen.getByText("Select All"));
+
+    expect(selectedIds()).toEqual(["a", "b"]);
   });
 
   it("앱 테마와 관계없이 캔버스를 라이트로 그린다", async () => {
