@@ -145,6 +145,18 @@ describe('시나리오 실행 SQL (e2e)', () => {
       [runId, seconds],
     );
 
+  /** 잠금을 기다리는 연결이 생길 때까지 기다린다(e2e 는 한 워커로 돈다). */
+  async function waitForLockWaiter(): Promise<void> {
+    for (let i = 0; i < 200; i += 1) {
+      const waiting = await ds.query<unknown[]>(
+        `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      if (waiting.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error('잠금을 기다리는 연결이 없다');
+  }
+
   beforeAll(async () => {
     ds = await openSopToolDataSource();
     userId = randomUUID();
@@ -232,7 +244,15 @@ describe('시나리오 실행 SQL (e2e)', () => {
     ]);
     expect(claims.filter((claim) => claim !== null)).toHaveLength(1);
     expect(await dropQueuedScenarioRun(ds.manager, first)).toBe(false);
-    await finishScenarioRun(ds, first, 'running', { status: 'completed' });
+    // 상태를 읽은 뒤 바뀐 실행은 끝내지 못한다. 먼저 끝낸 쪽의 상태가 남는다
+    const finish = (
+      from: 'queued' | 'running',
+      status: 'completed' | 'cancelled',
+    ) => finishScenarioRun(ds, first, from, { status });
+    expect(await finish('queued', 'cancelled')).toBe(false);
+    expect(await finish('running', 'completed')).toBe(true);
+    expect(await finish('running', 'cancelled')).toBe(false);
+    expect(await runOf(first)).toMatchObject({ status: 'completed' });
 
     const second = await queue();
     await finishScenarioRun(ds, second, 'queued', { status: 'cancelled' });
@@ -319,6 +339,22 @@ describe('시나리오 실행 SQL (e2e)', () => {
     },
   );
 
+  it('낡은 실행으로 읽은 뒤 진행 신호가 오면 그대로 둔다', async () => {
+    const { workspaceId, queue } = await setUp(1);
+    const runId = await queue();
+    await claimScenarioRun(ds.manager, runId);
+    await ageBy(runId, 'heartbeat_at', 61);
+    let interrupting: Promise<unknown> = Promise.resolve();
+    await ds.transaction(async (worker) => {
+      await beatScenarioRun(worker, runId, { input: 1, output: 1 });
+      // 아직 커밋하지 않은 신호는 보이지 않아 낡은 실행으로 읽고, 고칠 때 이 행의 잠금을 기다린다
+      interrupting = interruptStaleScenarioRuns(ds, workspaceId);
+      await waitForLockWaiter();
+    });
+    await interrupting;
+    expect(await runOf(runId)).toMatchObject({ status: 'running' });
+  });
+
   it('시나리오마다 최근 결과 다섯 개만 남기고 skipped 는 세지 않는다', async () => {
     const { scenarioIds, play } = await setUp(2);
     const [often, rarely] = scenarioIds;
@@ -345,6 +381,23 @@ describe('시나리오 실행 SQL (e2e)', () => {
     }
     // 다른 시나리오의 결과는 그대로다
     expect(await statusesOf(rare)).toEqual(['failed']);
+
+    // 다섯 개가 찬 뒤에 온 skipped 도 앞선 결과를 밀어내지 않는다
+    await play([often], [], 'cancelled');
+    for (const runId of runs.slice(1)) {
+      expect(await statusesOf(runId)).toHaveLength(1);
+    }
+  });
+
+  it('여러 시나리오를 함께 돌려도 남길 수를 시나리오마다 센다', async () => {
+    const { scenarioIds, play } = await setUp(2);
+    const runs: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      runs.push(await play(scenarioIds, ['passed', 'failed']));
+    }
+    for (const runId of runs) {
+      expect(await statusesOf(runId)).toEqual(['passed', 'failed']);
+    }
   });
 
   it('여러 시나리오를 함께 돌린 실행은 남은 결과가 있으면 지우지 않는다', async () => {

@@ -210,12 +210,11 @@ export async function listScenarioRunWork(
   return db.query(WORK_SQL, [runId]);
 }
 
-/** 결과는 시나리오 실행이 `running` 일 때만 쓴다. 끝난 실행의 결과는 상태가 이미 바뀌어 조건에 걸리지 않는다. */
+/** 시나리오 실행이 끝나면 마치지 못한 결과가 `skipped` 로 바뀌므로 그 뒤에 온 값은 이 조건에 걸리지 않는다. */
 const updateResultSql = (set: string, from: SopScenarioResultStatus) => `
 UPDATE sop_scenario_result r
    SET ${set}
-  FROM sop_scenario_run run
- WHERE r.id = $1 AND r.status = '${from}' AND run.id = r.run_id AND run.status = 'running'
+ WHERE r.id = $1 AND r.status = '${from}'
 RETURNING r.id`;
 
 const START_RESULT_SQL = updateResultSql(`status = 'running'`, 'pending');
@@ -391,12 +390,12 @@ DELETE FROM sop_scenario_run run
  USING sop_scenario_run cur
  WHERE cur.id = $1
    AND run.procedure_book_id = cur.procedure_book_id AND run.workspace_id = cur.workspace_id
-   AND run.status NOT IN ('queued', 'running')
    AND NOT EXISTS (SELECT 1 FROM sop_scenario_result r WHERE r.run_id = run.id)`;
 
 /**
  * 마치지 못한 결과를 `skipped` 로 바꾸고 남길 수를 넘은 결과를 지운다. 이 실행에 든 시나리오의 앞선 `skipped` 도 지운다.
- * 결과가 남지 않은 시나리오 실행은 방금 끝난 것까지 지운다.
+ * 결과가 남지 않은 시나리오 실행은 방금 끝난 것까지 지운다. 끝나지 않은 실행은 워크스페이스에 하나뿐이고 그것이 방금 끝났으니
+ * 도는 실행을 지울 일은 없다.
  */
 async function settleResults(
   manager: EntityManager,
