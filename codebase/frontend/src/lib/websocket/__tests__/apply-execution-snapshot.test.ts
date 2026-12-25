@@ -1918,7 +1918,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     ).toEqual(["안녕", "안녕하세요", "날씨 알려줘", "맑아요"]);
   });
 
-  it("다른 노드가 턴을 처리하는 중이면 화면의 대기를 바꾸지 않고 대화만 맞춘다", () => {
+  it("화면의 대기가 언제 시작했는지 모르면 턴을 처리하는 다른 노드로 대기 표시를 옮긴다", () => {
     useExecutionStore.setState({ waitingNodeId: "other-node" });
     const row = {
       ...aiRow(
@@ -1936,7 +1936,7 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
     );
 
     const state = useExecutionStore.getState();
-    expect(state.waitingNodeId).toBe("other-node");
+    expect(state.waitingNodeId).toBe(AI_NODE_ID);
     expect(state.isWaitingAiResponse).toBe(true);
     expect(state.conversationCoverage?.messages).toHaveLength(3);
   });
@@ -3110,6 +3110,219 @@ describe("buildConvConfigFromStructured — SOP 확인 카드 · 선택지 병�
       turnCount: 2,
       maxTurns: 9,
       pendingChoices: CHOICES,
+    });
+  });
+});
+
+// 앞 노드가 범위 밖 메시지를 넘기면 다음 노드는 입력 대기 없이 재개 스냅샷부터 남기고 첫 턴을 돈다(CLE-NODE-SOP-CARRY
+// 「첫 턴」). 봉투의 모양과 순서는 `sop-agent-handover.e2e-spec.ts` 가 확인한 것과 같다.
+describe("applyExecutionSnapshot — 앞 노드가 넘긴 메시지로 시작한 첫 턴", () => {
+  const FIRST = "sop-first";
+  const SECOND = "sop-second";
+  const T0 = "2026-04-01T00:00:00Z";
+  const T1 = "2026-04-01T00:01:00Z";
+  const user = (content: string): RawMessage => ({ role: "user", content });
+  const ai = (content: string): RawMessage => ({ role: "assistant", content });
+  /** 앞 노드가 답한 턴 하나 */
+  const TURN1 = [user("신발을 샀어요"), ai("무엇을 도와드릴까요?")];
+  const SENT = "돈을 돌려받고 싶어요";
+  const CARRIED = `신발을 샀어요\n${SENT}`;
+
+  type Phase = "parked" | "resumed" | "ended";
+  function row(
+    nodeId: string,
+    phase: Phase,
+    messages: RawMessage[],
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      id: `ne-${nodeId}`,
+      executionId: "exec-1",
+      nodeId,
+      nodeType: "sop_agent",
+      status: { parked: "waiting_for_input", resumed: "running", ended: "completed" }[phase],
+      startedAt: nodeId === FIRST ? T0 : T1,
+      outputData: {
+        config: { maxTurns: 20 },
+        output: {
+          result: {
+            messages,
+            turnCount: messages.filter((m) => m.role === "assistant").length,
+          },
+        },
+        status: { parked: "waiting_for_input", resumed: "resumed", ended: "ended" }[phase],
+        meta: { interactionType: "ai_conversation" },
+      },
+      ...overrides,
+    };
+  }
+  const poll = (
+    status: "running" | "waiting_for_input",
+    ...nodeExecutions: Record<string, unknown>[]
+  ) =>
+    applyExecutionSnapshot(
+      createExec({ status, nodeExecutions }) as unknown as ExecutionData,
+    );
+  const firstEnded = row(FIRST, "ended", [...TURN1, user(SENT)]);
+
+  const state = () => useExecutionStore.getState();
+  const contents = () => state().conversationMessages.map((m) => m.content);
+  const screenBefore = TURN1.map((m) => m.content);
+
+  /** 화면에서 메시지를 보낸 직후. 소켓이 끊겨 있어 이벤트가 오지 않는다. */
+  function send(content = SENT): void {
+    state().addConversationMessage({
+      type: "user",
+      content,
+      turnIndex: 2,
+      timestamp: "2026-04-01T00:00:50Z",
+      optimisticPending: true,
+    });
+    state().setWaitingAiResponse(true);
+  }
+
+  beforeEach(() => {
+    state().reset();
+    poll("waiting_for_input", row(FIRST, "parked", TURN1));
+    expect(state().waitingNodeId).toBe(FIRST);
+    expect(contents()).toEqual(screenBefore);
+  });
+
+  describe("고객 메시지는 한 번만 보인다", () => {
+    it.each([
+      ["합친 글", CARRIED],
+      ["마지막 메시지 하나", SENT],
+    ])("%s을 넘겨받은 첫 턴의 응답이 와도 되풀이하지 않는다", (_label, carried) => {
+      send();
+      poll("running", row(FIRST, "resumed", [...TURN1, user(SENT)]));
+      poll("running", firstEnded, row(SECOND, "resumed", [user(carried)]));
+      expect(contents()).toEqual([...screenBefore, SENT]);
+
+      poll(
+        "waiting_for_input",
+        firstEnded,
+        row(SECOND, "parked", [user(carried), ai("환불을 도와드릴게요")]),
+      );
+      expect(contents()).toEqual([...screenBefore, SENT, "환불을 도와드릴게요"]);
+    });
+
+    it("앞 노드의 재개 스냅샷을 보지 못했어도 되풀이하지 않는다", () => {
+      send();
+      poll("running", firstEnded, row(SECOND, "resumed", [user(CARRIED)]));
+      expect(contents()).toEqual([...screenBefore, SENT]);
+
+      poll(
+        "waiting_for_input",
+        firstEnded,
+        row(SECOND, "parked", [user(CARRIED), ai("환불을 도와드릴게요")]),
+      );
+      expect(contents()).toEqual([...screenBefore, SENT, "환불을 도와드릴게요"]);
+    });
+
+    it("첫 턴이 끝난 뒤에야 응답을 받아도 되풀이하지 않는다", () => {
+      send();
+      poll(
+        "waiting_for_input",
+        firstEnded,
+        row(SECOND, "parked", [user(CARRIED), ai("환불을 도와드릴게요")]),
+      );
+      expect(contents()).toEqual([...screenBefore, SENT, "환불을 도와드릴게요"]);
+    });
+
+    it("다음 노드의 다음 턴은 넘겨받은 글과 같은 말이어도 새 메시지로 붙인다", () => {
+      send();
+      const answered = [user(CARRIED), ai("환불을 도와드릴게요")];
+      poll("waiting_for_input", firstEnded, row(SECOND, "parked", answered));
+      poll(
+        "waiting_for_input",
+        firstEnded,
+        row(SECOND, "parked", [...answered, user(SENT), ai("접수했어요")]),
+      );
+      expect(contents()).toEqual([
+        ...screenBefore,
+        SENT,
+        "환불을 도와드릴게요",
+        SENT,
+        "접수했어요",
+      ]);
+    });
+
+    it("앞 노드가 답한 뒤 고객이 같은 말을 다시 보냈으면 그대로 붙인다", () => {
+      poll(
+        "waiting_for_input",
+        row(FIRST, "ended", TURN1),
+        row(SECOND, "parked", [user("신발을 샀어요"), ai("네")]),
+      );
+      expect(contents()).toEqual([...screenBefore, "신발을 샀어요", "네"]);
+    });
+  });
+
+  describe("대기 표시는 첫 턴을 도는 노드로 옮긴다", () => {
+    it.each(["running", "waiting_for_input"] as const)(
+      "앞 노드의 대기를 띄운 화면이 다음 노드의 재개 스냅샷을 받으면 그 노드에서 응답을 기다린다(실행 %s)",
+      (status) => {
+        // 다른 곳에서 보낸 메시지라 이 화면은 응답을 기다리는 줄 모른다.
+        poll(status, firstEnded, row(SECOND, "resumed", [user(CARRIED)]));
+
+        expect(state().waitingNodeId).toBe(SECOND);
+        expect(state().selectedResultNodeId).toBe(`ne-${SECOND}`);
+        expect(state().isWaitingAiResponse).toBe(true);
+
+        poll(
+          "waiting_for_input",
+          firstEnded,
+          row(SECOND, "parked", [user(CARRIED), ai("환불을 도와드릴게요")]),
+        );
+        expect(state().waitingNodeId).toBe(SECOND);
+        expect(state().isWaitingAiResponse).toBe(false);
+      },
+    );
+
+    it("폼 노드의 대기를 띄운 화면도 폼을 내리고 다음 노드로 옮긴다", () => {
+      state().reset();
+      poll("waiting_for_input", {
+        id: "ne-form",
+        nodeId: "form",
+        nodeType: "form",
+        status: "waiting_for_input",
+        startedAt: T0,
+        outputData: {
+          config: { fields: [] },
+          output: {},
+          status: "waiting_for_input",
+          meta: { interactionType: "form" },
+        },
+      });
+      expect(state().waitingInteractionType).toBe("form");
+
+      poll("running", row(SECOND, "resumed", [user(SENT)]));
+      expect(state().waitingNodeId).toBe(SECOND);
+      expect(state().waitingInteractionType).toBe("ai_conversation");
+      expect(state().waitingFormConfig).toBeNull();
+      expect(state().isWaitingAiResponse).toBe(true);
+    });
+
+    it("반복 안에서 같은 노드가 새 행으로 첫 턴을 돌면 그 행으로 옮긴다", () => {
+      poll(
+        "running",
+        firstEnded,
+        row(FIRST, "resumed", [user(CARRIED)], { id: "ne-again", startedAt: T1 }),
+      );
+      expect(state().selectedResultNodeId).toBe("ne-again");
+      expect(state().isWaitingAiResponse).toBe(true);
+    });
+
+    it("먼저 시작한 노드의 늦은 재개 스냅샷으로는 되돌리지 않는다", () => {
+      poll(
+        "waiting_for_input",
+        firstEnded,
+        row(SECOND, "parked", [user(CARRIED), ai("환불을 도와드릴게요")]),
+      );
+      for (const status of ["running", "waiting_for_input"] as const) {
+        poll(status, row(FIRST, "resumed", [...TURN1, user(SENT)]));
+        expect(state().waitingNodeId).toBe(SECOND);
+        expect(state().isWaitingAiResponse).toBe(false);
+      }
     });
   });
 });

@@ -185,13 +185,8 @@ export function applyExecutionSnapshot(
     // 그 경우 resume 분기를 타지 않는다. 타면 buttons/form/AI 의 waiting UI 가
     // wipe 되어 disabled stuck 회귀 (이 분기가 root cause). 아래 대기 분기가 같은
     // 대기면 화면을 그대로 두고 새 입력 대기면 띄운다. AI 재개 턴(`resumed` 봉투)도
-    // 이 모양으로 오는데, 턴을 처리하는 중이라 카드 · 선택지 · 폼은 두고 대화만 맞춘다
-    // (CLE-EXEC-HYDRATION 「대기 맞추기」).
+    // 이 모양으로 온다(CLE-EXEC-HYDRATION 「대기 맞추기」).
     const waitingRow = execution.nodeExecutions?.find(isNodeWaitingForInput);
-    if (waitingRow && isAiResumedWaitingEnvelope(waitingRow.outputData)) {
-      syncStoredConversation(waitingRow);
-      return;
-    }
     if (!waitingRow) {
       // Execution already resumed before we joined — reconcile local state.
       const { waitingInteractionType: wit } = useExecutionStore.getState();
@@ -226,10 +221,14 @@ export function applyExecutionSnapshot(
     const waitingNode = execution.nodeExecutions?.find(isNodeWaitingForInput);
     if (
       currentWaiting &&
-      currentWaiting === waitingNode?.nodeId &&
-      !isNewerConversationWait(waitingNode)
+      waitingNode &&
+      (isAiResumedWaitingEnvelope(waitingNode.outputData)
+        ? !isFirstTurnOfLaterRow(waitingNode)
+        : currentWaiting === waitingNode.nodeId &&
+          !isNewerConversationWait(waitingNode))
     ) {
-      // 같은 노드의 새 입력 대기가 아닐 때만 여기로 온다. 새 대기면 아래에서 첫 진입처럼 띄운다.
+      // 같은 노드의 새 입력 대기가 아닐 때만 여기로 온다. 새 대기면 아래에서 첫 진입처럼 띄운다. 재개 스냅샷은 턴을
+      // 처리하는 중이라 카드 · 선택지 · 폼은 두고 대화만 맞춘다. 더 늦게 시작한 다른 행의 것만 아래로 넘긴다.
       // form/buttons 의 waitingConfig 는 store 가 그대로 보존되므로 재설정
       // 불필요. 다만 AI 대화의 `conversationMessages` 는 별도 슬롯이라 여기서도
       // 저장된 대화와 맞춘다. 건너뛰면 페이지 재진입 · 재구독 뒤 빈 대화나 소켓이
@@ -279,7 +278,11 @@ export function applyExecutionSnapshot(
         // shape 의 `conversationConfig` 한 객체에 모여있던 필드들과 동등).
         // ai_form_render 는 동일 conversation snapshot 위에 form input
         // overlay 만 추가되는 형태라 같은 hydration 경로를 공유한다.
-        const convConfig = readPersistedConvConfig(raw);
+        const isProcessingTurn = isAiResumedWaitingEnvelope(raw);
+        const persisted = readPersistedConvConfig(raw);
+        // 턴을 처리하는 중이면 저장된 카드 · 선택지는 이미 답한 것일 수 있어 띄우지 않는다.
+        const convConfig =
+          persisted && isProcessingTurn ? withoutCards(persisted) : persisted;
         pauseForConversation(waitingNode.nodeId, convConfig ?? null);
         // 폼 재대기의 저장 유형은 `ai_conversation` 이다. 폼 정보가 있으면 폼 대기로 본다.
         const waitType = convConfig?.pendingFormToolCall
@@ -300,9 +303,9 @@ export function applyExecutionSnapshot(
           useExecutionStore.setState({ waitingInteractionType: waitType });
         }
 
-        // 대기를 띄운 적 없는 화면이 재개 스냅샷을 받았다. 앞 노드가 넘긴 메시지로 시작한 첫 턴이거나 턴 도중에 연
-        // 화면이다. 서버는 아직 입력을 받지 않으므로 다음 대기가 올 때까지 응답을 기다리는 것으로 둔다.
-        if (isAiResumedWaitingEnvelope(raw)) {
+        // 앞 노드가 넘긴 메시지로 시작한 첫 턴이거나 턴 도중에 연 화면이다. 서버는 아직 입력을 받지 않으므로 다음
+        // 대기가 올 때까지 응답을 기다리는 것으로 둔다.
+        if (isProcessingTurn) {
           useExecutionStore.getState().setWaitingAiResponse(true);
         }
 
@@ -574,6 +577,33 @@ function isNewerConversationWait(waitingNode: NodeExecutionData): boolean {
     shown.turnCount !== undefined &&
     turnCount > shown.turnCount
   );
+}
+
+/**
+ * 재개 스냅샷(`resumed`)을 실은 행이 화면에 떠 있는 대기보다 늦게 시작한 다른 행인지. 앞 노드가 넘긴 메시지로 시작한
+ * 첫 턴이다(CLE-NODE-SOP-CARRY 「첫 턴」). 그 노드는 입력 대기 없이 첫 턴을 돌아서 이 응답이 처음 보이는 모습이다.
+ *
+ * 더 늦게 시작하지 않은 행은 같은 행이거나 늦게 온 옛 응답이다. 화면의 대기가 언제 시작했는지 모르면 노드가 다른지만
+ * 본다.
+ */
+function isFirstTurnOfLaterRow(row: NodeExecutionData): boolean {
+  const { conversationWait, nodeResults, waitingNodeId } =
+    useExecutionStore.getState();
+  // 폼 · 버튼 대기에는 `conversationWait` 가 없다. 그 노드의 결과 행에서 시작 시각을 찾는다.
+  const shown =
+    conversationWait ??
+    nodeResults.findLast((result) => result.nodeId === waitingNodeId);
+  const shownStartedAt = startedAtMs(shown?.startedAt);
+  return Number.isFinite(shownStartedAt)
+    ? startedAtMs(row.startedAt) > shownStartedAt
+    : row.nodeId !== waitingNodeId;
+}
+
+/** 대화 설정에서 고객이 답할 확인 카드와 선택지를 뺀다. 폼은 재개 스냅샷의 설정에 들어가지 않는다. */
+function withoutCards(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  return { ...config, pendingConfirmations: null, pendingChoices: null };
 }
 
 /**
