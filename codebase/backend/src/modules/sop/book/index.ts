@@ -21,6 +21,7 @@ export {
   type ProcedureBookTool,
   type ValueExpression,
 } from './procedure-book-definition.schema';
+export { stepsBeforeAsk } from './procedure-book-acquire-steps';
 export {
   createEmptyProcedureBookDefinition,
   normalizeProcedureBookDefinition,

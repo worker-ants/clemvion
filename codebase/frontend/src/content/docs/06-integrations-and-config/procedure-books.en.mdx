@@ -244,6 +244,7 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
 <Step>Enter a **Note** about what changed (up to 500 characters), then select **Approve** to create a new version.</Step>
 </Steps>
 
+- If a needed value has a default step under "How to get it" and that default cannot be used at run time, the approval check reports an error. This happens when the default is empty, cannot be read as the value kind (for example, text where a number is expected), or is not one of the allowed `enum` values. Fix the value or remove the default step. You can still save, and runs of already approved versions are not affected.
 - If the workspace has no default embedding config, you cannot approve. Use the **Open model settings** link in the dialog to go to [Model settings](/models) and create one first.
 - After you approve, conversations in progress use the new version from their next turn.
 - If nothing changed, no new version is created and the existing approved version is used. If the book is in **Needs re-approval**, you can approve even with no changes, and a new version is computed with the current embedding config.

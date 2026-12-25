@@ -13,6 +13,7 @@ import type {
   ProcedureBookProcedure,
 } from './procedure-book-definition.schema';
 import { normalizeProcedureBookDefinition } from './procedure-book-definition';
+import { importProcedureBookYaml } from './procedure-book-yaml';
 
 function definitionOf(
   input: Omit<ProcedureBookDefinitionInput, 'formatVersion'>,
@@ -1423,6 +1424,151 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     ]);
   });
 
+  /** 후속 절차에 필요한 값 하나를 두고 `unreadable-default` 발견만 돌려준다. */
+  function unreadableDefaults(
+    need: Partial<ProcedureBookNeed>,
+  ): ProcedureBookCheckIssue[] {
+    const result = checkWith((d) => {
+      d.procedures[1].needs = {
+        값: {
+          type: { kind: 'string' },
+          required: false,
+          grounding: 'loose',
+          acquire: ['default'],
+          ...need,
+        },
+      };
+    });
+    return result.issues.filter((issue) => issue.code === 'unreadable-default');
+  }
+
+  it.each([
+    ['빈 글', { kind: 'string' }, '  ', 'empty'],
+    ['긴 글 종류의 빈 글', { kind: 'text' }, '', 'empty'],
+    ['글 자리의 목록', { kind: 'string' }, ['a'], 'type'],
+    ['글 자리의 null', { kind: 'string' }, null, 'type'],
+    ['긴 글 자리의 null', { kind: 'text' }, null, 'type'],
+    ['수 자리의 null', { kind: 'number' }, null, 'type'],
+    ['참 · 거짓 자리의 null', { kind: 'boolean' }, null, 'type'],
+    ['선택형 자리의 null', { kind: 'enum', values: ['A'] }, null, 'enum'],
+    ['받지 않는 수 표기', { kind: 'number' }, '1e3', 'type'],
+    ['수 자리의 참 · 거짓', { kind: 'number' }, true, 'type'],
+    ['참 · 거짓 자리의 다른 글', { kind: 'boolean' }, 'yes', 'type'],
+    ['선택지에 없는 값', { kind: 'enum', values: ['A'] }, 'B', 'enum'],
+  ] as [
+    string,
+    ProcedureBookNeed['type'],
+    ProcedureBookNeed['default'],
+    string,
+  ][])(
+    'unreadable-default: 실행할 때 버려지는 기본값은 오류다 (%s)',
+    (_label, type, value, reason) => {
+      expect(unreadableDefaults({ type, default: value })).toEqual([
+        expect.objectContaining({
+          severity: 'error',
+          kind: 'procedure',
+          target: 'followup',
+          path: 'needs.값.default',
+          params: { reason, need: '값' },
+        }),
+      ]);
+    },
+  );
+
+  it.each([
+    ['글', { kind: 'string' }, '없음'],
+    ['글 자리의 수', { kind: 'string' }, 0],
+    ['수', { kind: 'number' }, 0],
+    ['글로 적은 수', { kind: 'number' }, '1,000'],
+    ['참 · 거짓', { kind: 'boolean' }, false],
+    ['글로 적은 참 · 거짓', { kind: 'boolean' }, 'true'],
+    ['선택지에 있는 값', { kind: 'enum', values: ['A'] }, 'A'],
+  ] as [string, ProcedureBookNeed['type'], ProcedureBookNeed['default']][])(
+    'unreadable-default: 읽을 수 있는 기본값에는 내지 않는다 (%s)',
+    (_label, type, value) => {
+      expect(unreadableDefaults({ type, default: value })).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['default 단계가 없다', { acquire: ['extract'] }],
+    ['strict-default 가 걸린다', { grounding: 'strict' }],
+    ['기본값이 없다', { default: undefined }],
+  ] as [string, Partial<ProcedureBookNeed>][])(
+    'unreadable-default: %s',
+    (_label, need) => {
+      expect(
+        unreadableDefaults({
+          type: { kind: 'number' },
+          default: '1e3',
+          ...need,
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it('unreadable-default: YAML 에서 비워 둔 default 는 null 이라 오류다', () => {
+    const imported = importProcedureBookYaml([
+      {
+        name: 'book.yaml',
+        content: [
+          'formatVersion: 1',
+          'procedures:',
+          '  - id: p',
+          '    label: P',
+          '    needs:',
+          '      값:',
+          '        type: { kind: number }',
+          '        acquire: [default]',
+          '        default:',
+        ].join('\n'),
+      },
+    ]);
+    if (!imported.ok) throw new Error('정의를 읽지 못했다');
+    expect(imported.definition.procedures[0].needs.값.default).toBeNull();
+    const { issues } = checkProcedureBookDefinition(imported.definition);
+    expect(
+      issues.filter((issue) => issue.code === 'unreadable-default'),
+    ).toEqual([
+      expect.objectContaining({
+        path: 'needs.값.default',
+        params: { reason: 'type', need: '값' },
+      }),
+    ]);
+  });
+
+  // `ask` 가 앞에 있으면 runner 는 default 단계까지 가지 않는다. 승인 검증은 두 코드 모두 순서를 보지 않는다.
+  it.each([
+    ['ask 앞', ['default', 'ask']],
+    ['ask 뒤', ['ask', 'default']],
+  ] as [string, ProcedureBookNeed['acquire']][])(
+    'strict-default · unreadable-default: default 단계의 자리를 보지 않는다 (%s)',
+    (_label, acquire) => {
+      const codesOf = (grounding: ProcedureBookNeed['grounding']) =>
+        checkWith((d) => {
+          d.procedures[1].needs = {
+            값: {
+              type: { kind: 'number' },
+              required: false,
+              grounding,
+              acquire,
+              default: '1e3',
+            },
+          };
+        })
+          .issues.filter((issue) => issue.severity === 'error')
+          .map((issue) => issue.code);
+      expect(codesOf('strict')).toEqual(['strict-default']);
+      expect(codesOf('loose')).toEqual(['unreadable-default']);
+    },
+  );
+
+  it('unreadable-default: 선택지가 없는 선택형에는 enum-without-values 만 낸다', () => {
+    expect(
+      unreadableDefaults({ type: { kind: 'enum' }, default: 'A' }),
+    ).toEqual([]);
+  });
+
   it('값 이름은 일부 값에만 적어도 된다', () => {
     const result = checkWith((d) => {
       procedure(d, 'cancel').needs.상태.type = {
@@ -1615,8 +1761,8 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     ['목록 단계가 없다', ['ask']],
     ['목록 단계가 없고 extract 가 있다', ['extract', 'ask']],
     [
-      '목록 단계와 extract 에 고르지 않는 내부용 조회가 함께 있다',
-      ['extract', LIST_STEP, { api: 'orders.get', path: 'memo' }, 'ask'],
+      '목록 단계 없이 고르지 않는 내부용 조회만 있다',
+      [{ api: 'orders.get', path: 'memo' }, 'ask'],
     ],
   ] as [string, Step[]][])(
     'ask-internal-identifier: 목록 없이 묻는 값은 조회 단계로 채우라고 알린다 (%s)',
@@ -1661,8 +1807,8 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
   ] as [string, (pick: Step, read: Step) => Step[]][])(
     'ask-internal-identifier: 목록에서 고르는 값이라도 고르지 않는 단계가 내부용 필드를 읽으면 낸다 (%s)',
     (_label, acquire) => {
-      const paths = (field: string) =>
-        askInternalPaths(
+      const issues = (field: string) =>
+        askInternalIssues(
           '품목코드',
           acquire(LIST_STEP, { api: 'orders.get', path: field }),
           (d) => {
@@ -1670,10 +1816,45 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
             d.tools[0].output.memo = { kind: 'string', internal: true };
           },
         );
-      expect(paths('memo')).toEqual(['followup:needs.품목코드.acquire']);
-      expect(paths('name')).toEqual([]);
+      expect(issues('memo')).toEqual([
+        expect.objectContaining({
+          target: 'followup',
+          path: 'needs.품목코드.acquire',
+          params: {
+            reason: 'list-and-lookup',
+            need: '품목코드',
+            tools: 'orders.get',
+          },
+        }),
+      ]);
+      expect(issues('name')).toEqual([]);
     },
   );
+
+  it('ask-internal-identifier: 목록과 섞인 조회 단계의 계약을 한 번씩만 적고 extract 보다 먼저 알린다', () => {
+    const issues = askInternalIssues(
+      '품목코드',
+      [
+        'extract',
+        { api: 'orders.get', path: 'memo' },
+        LIST_STEP,
+        { api: 'orders.get', path: 'memo.text' },
+        { api: 'orders.cancel', path: 'result' },
+        'ask',
+      ],
+      (d) => {
+        d.tools[0].output.memo = { kind: 'string', internal: true };
+        d.tools[1].output.result.internal = true;
+      },
+    );
+    expect(issues.map((issue) => issue.params)).toEqual([
+      {
+        reason: 'list-and-lookup',
+        need: '품목코드',
+        tools: 'orders.get, orders.cancel',
+      },
+    ]);
+  });
 
   it('ask-internal-identifier: 다른 절차가 목록에서 고르는 값을 목록 없이 물으면 그 절차에만 낸다', () => {
     expect(
