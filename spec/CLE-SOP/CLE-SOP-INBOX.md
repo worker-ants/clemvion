@@ -2,19 +2,19 @@
 id: "CLE-SOP-INBOX"
 title: "SOP 보강함"
 type: "feature"
-version: 1
+version: 2
 status: "approved"
 requirements: ["REQ-SOPINBOX-001", "REQ-SOPINBOX-002", "REQ-SOPINBOX-003", "REQ-SOPINBOX-004", "REQ-SOPINBOX-005", "REQ-SOPINBOX-006", "REQ-SOPINBOX-007", "REQ-SOPINBOX-008", "REQ-SOPINBOX-009", "REQ-SOPINBOX-010", "REQ-SOPINBOX-011", "REQ-SOPINBOX-012", "REQ-SOPINBOX-013", "REQ-SOPINBOX-014"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "59143b0a74b7339633700ecadbc9e07ba44d83b5b958bf3d81f6644575367326"
+content_hash: "09866d245350d0efbdb79819a4a411e4de6c71ec282f55008dc79a9fbea252b3"
 read_as: "approved_fallback"
 task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "4336cc4839b9848c98ad784d9f1a72abebef479313185b0fff18872f965d490e"
-etag: "sha256-23ab52fcb0eb19fff17a968051d58b5790e03f6d867c225d917c228ff28ad604"
+mirror_sha256: "40ad2d006a8fef17df170b3312619a6e15f6f186d2499dd7d17d631f4ef9ea0a"
+etag: "sha256-ec8af2797e4b8a9a0015da9edd5e36964edb68247a27669c3d101685cdb874cb"
 ---
 ## 개요
 
@@ -74,6 +74,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 - 마지막 턴을 다시 실행해도 항목은 겹치지 않는다. `unmatched` 는 턴이 끝까지 간 뒤에 남고 그런 턴은 다시 실행할 수 없다. `turn_start` 는 시도마다 남는다. 다시 실행한 턴의 입력은 500자에서 잘려 있으므로 첫 행을 읽는다.
 - 원문과 기준 개념을 처리 기록에 옮겨 적지 않는다.
 - 응답에 싣는 글은 추적 조회 API 와 같은 자격 증명 마스킹을 거친다([조회 API](CLE-SOP-EVAL-TRACE.md#조회-api)).
+- 추적은 저장하기 전에 자격 증명을 가린다. 임베딩과 다시 분류는 이렇게 가린 글을 쓴다. 자격 증명이 아닌 글이 잘못 가려졌으면 원래 턴과 판정이 다를 수 있다([근거](../CLE-API/CLE-API-EGRESS-SURFACE.md#절차-추적은-저장-전에도-가린다)).
 - 기준 개념의 이름은 최신 승인 버전에서 찾는다. 그 버전에 없는 개념이면 ID 를 그대로 보인다.
 - 기준 개념을 읽지 못한 절차 공백은 「개념 알 수 없음」으로 보이고 그런 항목끼리만 견준다.
 
@@ -197,7 +198,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 
 앞의 다섯은 `failed`, 뒤의 넷은 `skipped` 의 이유다.
 
-형식에 맞지 않는 답은 runner 의 턴과 다르게 다룬다. 턴은 이런 답을 「해당 없음」으로 보고 대화를 이어 간다([구조화 출력](CLE-SOP-TURN-LLM.md#구조화-출력)). 보강함은 어댑터가 호출 기록에 남기는 형식 위반 표시를 보고 `invalid_answer` 로 가른다. 모델이 답하지 못한 것을 절차집에 없는 요청으로 보이면 안 되기 때문이다.
+형식에 맞지 않는 답은 runner 의 턴과 다르게 다룬다. 턴은 이런 답을 「해당 없음」으로 보고 대화를 이어 간다([구조화 출력](CLE-SOP-TURN-LLM.md#구조화-출력)). 보강함은 어댑터가 호출 기록에 남기는 형식 위반 표시(`schemaViolation`)를 보고 `invalid_answer` 로 가른다. 모델이 답하지 못한 것을 절차집에 없는 요청으로 보이면 안 되기 때문이다.
 
 절차집이 메시지를 받았다고 보는 결과는 `procedure_found` 와 `undecided` 다. 운영에서 [받지 못한 발화](CLE-SOP-EVAL.md#받지-못한-발화)로 세지 않는 기준과 같다. 개념에 절차가 하나뿐이고 고객 조건으로 빠진 후보가 없으면 runner 는 분류 없이 그 절차로 들어간다. 다시 분류도 같으므로 이런 개념은 개념만 맞으면 `procedure_found` 다.
 
@@ -269,7 +270,7 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 - `similarity.state` 는 `ready` · `pending`(임베딩이 없는 항목이 있다) · `unavailable`(설정을 쓸 수 없다)이다.
 - `similarity.missing` 은 임베딩이 없는 항목 수다. `ready` 면 0 이고 `unavailable` 이면 `null` 이다.
 - 값이 없는 필드는 빼지 않고 `null` 로 싣는다. 개념 공백 묶음의 `concept`, `missing` 항목의 `text`, 제외하지 않은 항목의 `dismissReason`, 처리하지 않은 항목의 `changedBy` · `changedAt` · `result`, `failed` 가 아닌 결과의 `reason` 이 그렇다.
-- 상태 변경은 `{ changed: [id], skipped: [{ id, reason }] }` 를 돌려준다.
+- 상태 변경은 `{ changed: [id], skipped: [{ id, reason }] }` 를 돌려준다. 여기의 `reason` 은 `not_found`(이 절차집에 그 항목이 없다)와 `status_changed`(저장된 상태가 `from` 과 다르다) 둘이다. 다시 분류의 이유 표와는 별개의 목록이다.
 - 임베딩 계산은 `{ state, embedded }` 를 돌려준다. 조건에 맞지 않는 ID 는 세지 않는다. `state` 는 `done` · `unavailable` · `failed` 다. 실패해도 200 이고 화면은 글이 같은 항목끼리만 묶는다.
 - 다시 분류는 `{ version, items: [{ id, outcome, reason, status, concept, procedure }] }` 를 돌려준다.
 
@@ -379,6 +380,7 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 - 기각: 보강함용 분류를 따로 만드는 안. 두 규칙이 어긋나면 해결 표시가 틀린다.
 - 기각: 사용량을 원래 노드 실행에 귀속하는 안. [대화당 비용](CLE-SOP-EVAL-METRIC.md#제품-지표)이 다시 분류할 때마다 늘어난다.
 - 기각: 「방법을 정하지 않음」을 `resolved` 로 보지 않는 안. 운영은 이 메시지를 받은 것으로 세므로 절차집을 고친 뒤에도 보강함에만 계속 남는다. 화면에는 절차 하나를 고른 것과 구분해 보인다.
+- 기각: `human` · `end` 를 `resolved` 로 보는 안. 운영에서도 이런 메시지를 받지 못한 발화로 세지 않지만 절차집을 고쳐서 풀린 것은 아니다. 사람이 보고 제외할지 정한다.
 
 ### 동시에 누르면 항목마다 점유로 가른다
 
