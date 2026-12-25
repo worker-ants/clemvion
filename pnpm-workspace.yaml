@@ -216,6 +216,15 @@ overrides:
   # test-exclude 8.0.0 `glob ^13.0.6`, babel-plugin-istanbul 8.0.0 `test-exclude ^7.0.1`). jest 를 올릴 때는 그 판에서
   # glob 을 부르는 곳이 위 셋보다 늘었는지 다시 본다.
   "glob@>=10.0.0 <14.0.6": ^14.0.6
+  # 2026-12-25(NERV Task `CLE-T-9SJ1AE`). GHSA-wp8c-jm64-5g84(parse5 >=7.0.0 <8.1.1, high). 패치 판은 8.1.1 이상이고
+  # 7.x 에는 없다. override 를 넣기 전 트리의 7.3.0 은 web-chat-sdk 의 시험 도구 경로 둘뿐이라 프로덕션에는 닿지 않는다:
+  #   parse5@7.3.0 < jsdom@26.1.0 · @types/jsdom@21.1.7 < jest-environment-jsdom@30.5.2 < web-chat-sdk (devDependencies)
+  # 이 키는 두 부모의 선언(`^7.2.1` · `^7.0.0`)을 벗어나는 메이저 override 다. 그래도 되는 근거: parse5 8 은 ESM 전용이고
+  # CJS 인 jsdom 26 이 `require(esm)` 로 읽는다. 그래서 Node 20.19 이상이 필요하다. Node 26 에서
+  # web-chat-sdk 시험 49건이 통과했다(2026-12-25).
+  # 걷는 조건: jest-environment-jsdom(이 데려오는 jsdom)과 @types/jsdom 이 parse5 8.1.1 이상을 선언하면, 이 키와
+  # `scripts/check-pnpm-security-config.py` 의 `EXPECTED_OVERRIDES` 항목을 함께 지운다.
+  "parse5@>=7.0.0 <8.1.1": ^8.1.1
 
 # pnpm v10 은 lifecycle(build) script 를 기본 차단한다 (pnpm 10 정규 위치 — package.json
 # `pnpm.onlyBuiltDependencies` 에서 이전). 네이티브/바이너리 빌드가 필요한 패키지만 허용.
