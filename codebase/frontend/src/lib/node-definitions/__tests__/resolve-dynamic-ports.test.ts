@@ -631,6 +631,43 @@ describe("resolveDynamicPorts — 동적 에러 포트 (REQ-NODEUI-012 · 043)",
   });
 });
 
+describe("resolveDynamicPorts — config-gated", () => {
+  const GATED = def(
+    "sop_agent",
+    [
+      { id: "max_turns", label: "Max Turns", type: "system" },
+      { id: "out_of_scope", label: "Out of Scope", type: "system" },
+      { id: "error", label: "Error", type: "error" },
+    ],
+    {
+      kind: "config-gated",
+      gates: [{ portId: "out_of_scope", field: "outOfScopePort" }],
+    },
+  );
+
+  it.each([
+    [{}],
+    [{ outOfScopePort: false }],
+    [{ outOfScopePort: null }],
+    [{ outOfScopePort: "true" }],
+    [{ outOfScopePort: 1 }],
+  ])("%j 이면 그 포트를 숨겨요", (config) => {
+    expect(
+      resolveDynamicPorts("sop_agent", config, GATED).map((p) => p.id),
+    ).toEqual(["max_turns", "error"]);
+  });
+
+  it("켜면 등록한 순서대로 보여요", () => {
+    expect(
+      resolveDynamicPorts("sop_agent", { outOfScopePort: true }, GATED),
+    ).toEqual([
+      { id: "max_turns", label: "Max Turns", type: "system" },
+      { id: "out_of_scope", label: "Out of Scope", type: "system" },
+      { id: "error", label: "Error", type: "error" },
+    ]);
+  });
+});
+
 describe("findOrphanErrorEdges", () => {
   const edges = [
     { source: "n1", sourceHandle: "error" },

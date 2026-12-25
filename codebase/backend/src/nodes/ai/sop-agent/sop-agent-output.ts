@@ -11,6 +11,7 @@ import type {
   TurnDebugEntry,
 } from '../../../shared/llm-tracing/llm-call-record';
 import type { VerifiedPrincipal } from '../../core/trigger-identity';
+import { carriedMessageField, type CarriedMessage } from './sop-agent-carry';
 import {
   SOP_TURN_DEBUG_HISTORY_LIMIT,
   type SopCheckpoint,
@@ -69,6 +70,10 @@ interface SopAgentResult {
   cases: SopCaseOutput[];
   handoff: SopHandoffOutput | null;
   principal: VerifiedPrincipal | null;
+  /** 답하지 않고 넘기는 고객 메시지. `out_of_scope` 로 끝날 때만 있다 */
+  customerMessage?: string;
+  /** 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. 포트로 끝나는 출력에만 있다 */
+  carriedMessage?: CarriedMessage;
 }
 
 /** 대기 · 종결 출력을 만드는 데 쓰는 노드 상태. 턴 사이에는 `_resumeState` 와 체크포인트로 이어진다. */
@@ -97,7 +102,10 @@ export interface SopTurnProgress {
   timings: { totalMs: number };
 }
 
-/** 턴 결과로 세션을 한 턴 앞으로 옮긴다. 토큰과 LLM 호출 기록을 더한다. */
+/**
+ * 턴 결과로 세션을 한 턴 앞으로 옮긴다. 토큰과 LLM 호출 기록을 더한다. 이어받는 중이라는 표지(`carriedOver`)는 그 턴에만
+ * 쓰므로 옮기지 않는다.
+ */
 export function advanceSession(
   session: SopSession,
   result: SopTurnProgress,
@@ -124,6 +132,7 @@ export function advanceSession(
       turnDebugHistory: [...session.checkpoint.turnDebugHistory, entry].slice(
         -SOP_TURN_DEBUG_HISTORY_LIMIT,
       ),
+      ...carriedMessageField(session.checkpoint.carriedMessage),
     },
     nodeExecutionId: session.nodeExecutionId,
     messages: session.messages,
@@ -169,10 +178,11 @@ export function buildResult(
     message: string;
     principal: VerifiedPrincipal | null;
     handoff: SopHandoffResult | null;
+    customerMessage?: string;
     portExit: boolean;
   },
 ): SopAgentResult {
-  const { state, sessionId } = session.checkpoint;
+  const { state, sessionId, carriedMessage } = session.checkpoint;
   return {
     sessionId,
     endReason: args.endReason,
@@ -185,6 +195,10 @@ export function buildResult(
     ),
     handoff: args.handoff ? handoffOutput(args.handoff) : null,
     principal: args.principal,
+    ...(args.customerMessage !== undefined
+      ? { customerMessage: args.customerMessage }
+      : {}),
+    ...(args.portExit ? carriedMessageField(carriedMessage) : {}),
   };
 }
 
@@ -282,7 +296,10 @@ export function buildMeta(
   };
 }
 
-/** 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋은 기본값을 채운다. */
+/**
+ * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓으로 적혀
+ * 있을 때만 싣는다.
+ */
 export function buildConfigEcho(
   raw: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -307,5 +324,8 @@ export function buildConfigEcho(
   );
   echo.maxTurns = countOf(raw.maxTurns, DEFAULT_MAX_TURNS);
   echo.toolTimeoutSec = countOf(raw.toolTimeoutSec, DEFAULT_TOOL_TIMEOUT_SEC);
+  for (const key of ['outOfScopePort', 'carryOverMessage']) {
+    if (typeof raw[key] === 'boolean') echo[key] = raw[key];
+  }
   return echo;
 }

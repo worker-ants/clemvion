@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "19f0aba1abdff600a9c56d549d9be50bfa57e1d043f68734642bf9cf27da7d84"
+content_hash: "c211b752cc63bbbfe829d3a5c61c768bb454f97c59e25e97be53577a0fc81807"
 read_as: "approved_fallback"
-task: "CLE-T-TN63F5"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "407daebf99f041b53fa8c6623e5574a0cae6824bc528799d8aa2dfbce409e271"
-etag: "sha256-dc2f34e4a120d21cea7e92fc7004096d49ed3b8286e113ab9ced0c451bebb69c"
+mirror_sha256: "b215b1da789bc894e5aba1e489b635078c538e514e11d2897adbb90c4db90bae"
+etag: "sha256-1a6bddf9ae666346d640cf5f573295f5d055ac34df9c33ad52985c513242bd9e"
 ---
 ## 개요
 
@@ -78,13 +78,13 @@ etag: "sha256-dc2f34e4a120d21cea7e92fc7004096d49ed3b8286e113ab9ced0c451bebb69c"
 | `handoff` | 처리를 넘기기로 했을 때 | `reason`(처리 넘김 사유), `heldActions[]`(넘김 시점에 모든 요청 건이 보류한 action. 항목마다 `caseId` · `contractId` · `args`) |
 | `limit` | 한도를 넘었을 때 | `counter`, `value`, `limit` |
 | `error` | 에러를 만났을 때 | `scope`(`llm` · `runner`), `kind`, `message`, `retryable` |
-| `reply` | 고객에게 보낼 응답을 만든 뒤 | `text`, `placeholder`(SOP 골든셋 재생에서 기록이 없어 자리표시를 썼는가) |
+| `reply` | 고객에게 보낼 응답을 만든 뒤 | `text`, `placeholder`(SOP 골든셋 재생에서 기록이 없어 자리표시를 썼는가). 응답을 작성하지 않는 `out_of_scope` 턴에는 남기지 않는다 |
 | `unmatched` | 턴 끝에 고객 메시지를 받은 개념 · 절차가 없을 때([판정](CLE-SOP-EVAL-TRACE-FIELDS.md#받지-못한-발화)) | `kind`(`concept` · `procedure`) |
 | `turn_end` | 턴이 끝날 때 | `reason`(턴 결과), `timings`([턴 소요 시간](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)) |
 | `node_end` | 노드가 끝날 때(출력 포트로 나가거나 엔진이 재개 턴 에러로 노드 실행을 `failed` 로 마감할 때) | `port`, `handoffReason`, `cases[]`(`caseId`, `status`), `turns` |
 
 - `case.status` 는 [요청 건 상태](CLE-SOP-TURN-CASE.md#상태) 열 가지다. 진행 중 상태는 `pending` · `active` · `asking` · `awaiting_choice` · `awaiting_confirm` · `blocked_on_lock` · `idle` 이고 끝난 상태는 `done` · `cancelled` · `handed_off` 다.
-- `node_end.cases[]` 는 노드 출력과 같은 상태를 싣는다. `idle` 은 `done` 으로 바뀌어 있다. 처리 넘김이면 할 일이 남은 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 진행 중 상태가 그대로 온다.
+- `node_end.cases[]` 는 노드 출력과 같은 상태를 싣는다. `idle` 은 `done` 으로 바뀌어 있다. 처리 넘김이면 할 일이 남은 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 진행 중 상태가 그대로 온다. `out_of_scope` 는 진행 중인 요청 건이 없을 때만 나가므로 끝난 상태만 온다.
 - `version.cases[].rules[]` 는 [승인 버전 이행](CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)의 경우 표를 따른다. `revalidate`(필요 값 규격이 바뀜), `reselect`(절차가 없어지거나 진입할 수 없음), `recompute_card`(확인 카드가 남음), `rebuild_choice`(선택지가 남음)다.
 - `concept.narrowFailed` 가 있으면 그 메시지로는 「해당 없음」처럼 요청 건을 새로 열지 않는다. `candidates.narrowFailed` 가 있으면 그 요청 건은 절차를 고르지 않는다(`selected` null, `method` `none`). 지금 절차가 없으면 무엇을 원하는지 되묻고 있으면 묻지 않고 기다린다.
 - `candidates.method` 의 `resolved` 는 묻기 전에 미확정 조건을 풀어 후보가 하나만 남은 경우다. 절차 사이의 우선순위로 고르는 방법은 없다.
@@ -134,7 +134,7 @@ runner 는 단계 경계에서 이벤트를 추적 포트로 낸다. 노드는 �
 | 턴이 끝나는 방식 | 추적 이벤트와 `turnDebug` 저장 |
 | --- | --- |
 | 입력 대기에 들어감(다음 메시지 · 확인 카드 · 선택지를 기다림) | 재개 체크포인트와 같은 트랜잭션 |
-| 출력 포트로 나감(`completed` · `handoff` · `user_ended` · `max_turns`) | 마지막 노드 출력과 같은 트랜잭션 |
+| 출력 포트로 나감(`completed` · `handoff` · `user_ended` · `max_turns` · `out_of_scope`) | 마지막 노드 출력과 같은 트랜잭션 |
 | 재개 턴 에러(엔진이 노드 실행과 실행을 `failed` 로 마감) | 엔진이 실패한 노드 실행과 에러 출력을 저장하는 트랜잭션([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#마감-순서), [출력 케이스](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스)) |
 | 실행이 먼저 종결됨(실행 중지 · 실행 시간 한도 · 안전 종료) | 턴 끝 저장이 반영되지 않는다([시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
 | 크래시로 끊김(프로세스가 죽어 턴이 끝나지 못함) | 저장하지 않는다 |

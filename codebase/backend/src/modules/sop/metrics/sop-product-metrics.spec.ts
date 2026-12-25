@@ -233,6 +233,43 @@ describe('SopProductMetricsAccumulator', () => {
       ]);
     });
 
+    it('out_of_scope 로 끝난 대화는 두 비율의 분모에만 들고 범위 밖 비율은 따로 센다', () => {
+      const done = conversation('s1').turn(1).end(1, 'completed');
+      const handoff = conversation('s2')
+        .turn(1)
+        .end(1, 'handoff', 'customer_request');
+      const passedOn = conversation('s3')
+        .turn(1)
+        .unmatched(1, 'concept')
+        .turn(2)
+        .unmatched(2, 'concept')
+        .end(2, 'out_of_scope');
+      // 되묻기만 하고 끝나지 않은 대화. 범위 밖 비율에는 들고 끝난 대화 수에는 들지 않는다
+      const askedAgain = conversation('s4').turn(1).unmatched(1, 'concept');
+
+      const { report } = accumulate([
+        done.rows,
+        handoff.rows,
+        passedOn.rows,
+        askedAgain.rows,
+      ]);
+
+      expect(report.counts.endedConversations).toBe(3);
+      expect(report.metrics.autoCompletion).toEqual({
+        completed: 1,
+        ended: 3,
+        rate: 0.333333,
+      });
+      expect(report.metrics.handoffByReason).toEqual([
+        { reason: 'customer_request', conversations: 1, rate: 0.333333 },
+      ]);
+      expect(report.metrics.outOfScope).toEqual({
+        unmatchedConceptTurns: 3,
+        messageTurns: 5,
+        rate: 0.6,
+      });
+    });
+
     it('기간에 든 턴의 node_end 가 여럿이면 첫 node_end 하나로 대화를 한 번만 센다', () => {
       const twice = conversation('s1')
         .turn(1)

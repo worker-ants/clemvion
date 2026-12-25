@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "1e4bde08e53f757aee9b4ed9fa38d2776c8a74a57faea9a614d1b38e79e8693d"
+content_hash: "14ca1437d741125068a5de317b31ce0b28b991d7eb103b810cfebf0d948e5754"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "18b179946f5d675354ab34b5f0e85a313873f541390a3ac96356667ee596951b"
-etag: "sha256-d315bc13d8cbe3aa359ddb603caac59192a4660847485fc0e8f36eec8c0c2257"
+mirror_sha256: "23307aa3882732a5a848eb5afdbc9b1e22ae5b46a5a61326761c45ca80e9121c"
+etag: "sha256-0747370910543df62f4e07dc0148b1dd58f7a201ae40757796739b4690acc556"
 ---
 ## 개요
 
@@ -96,6 +96,8 @@ etag: "sha256-d315bc13d8cbe3aa359ddb603caac59192a4660847485fc0e8f36eec8c0c2257"
 | 요청 건 | case, `case` | SOP 에이전트에서 고객이 요청한 일 하나. 한 메시지에 요청이 여럿이면 요청 건도 여럿이다. 대화 스레드와 다르다. | 스레드(이 뜻으로), thread(본문) | [SOP 턴 처리](CLE-SOP/CLE-SOP-TURN.md) |
 | 확인 카드 | confirmation card, `sop_confirmation` | 상태를 바꾸는 action 을 실행하기 전에 고객에게 보여 주고 확정이나 취소를 받는 대기 화면. | 없음 | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
 | 처리 넘김 | handoff, `handoff` | 절차로 끝낼 수 없는 일을 사유 코드와 함께 SOP 에이전트 노드의 `handoff` 포트로 내보내는 것. 사유 코드와 화면 표기는 [SOP 에이전트 노드 「처리 넘김 출력」](CLE-NODE-AI/CLE-NODE-SOP.md#처리-넘김-출력) 에 있다. | escalation(본문) | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
+| 범위 밖 문의 | out-of-scope inquiry, `out_of_scope` | 진행 중인 요청 건이 없을 때 온, 절차집에 맞는 개념이 없는 고객 메시지. 이어지면 SOP 에이전트 노드가 `out_of_scope` 포트로 내보낸다. 절차로 끝낼 수 없는 일을 내보내는 처리 넘김과 다르다. | 없음 | [SOP 턴 처리 — 요청 건과 절차 진행 「범위 밖 문의」](CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의) |
+| 이어받기 | carry over, `carryOverMessage` | 앞 노드가 처리하지 않고 넘긴 고객 메시지로 SOP 에이전트 노드가 첫 턴을 시작하는 것. | 없음 | [SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기 「고객 메시지 이어받기」](CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기) |
 | SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
 | 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
 | 보강함 | inbox, `sop_inbox_item` | 절차집이 받지 못한 고객 발화를 묶어 보고 처리 상태를 남기는 절차집 상세의 탭. 인앱 알림 목록과 다르다. | 인박스 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md) |
@@ -158,3 +160,12 @@ NERV Task `CLE-T-S56K6B` 가 「호출 기록」 · 「실행 키」 · 「대�
 - 「실행 키」: 외부 서버에 보내는 `Idempotency-Key` 헤더와 action 정의의 `idempotencyKey` 는 이 값이 아니다. 헤더는 실행 키로 만들고 `idempotencyKey` 는 대상 키를 정한다. 그래서 «멱등 키» 로 부르지 않는다.
 - 「실행」 은 워크플로우 실행을 가리키는 말이지만 「실행 키」 는 합성어로만 쓰므로 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 행을 더하지 않았다.
 - 고객 식별 쪽 용어(principal · 고객 식별 시크릿 · 시크릿 교체)는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md), 「통합 operation 실행 층」 은 [용어 사전 — 통합](CLE-GLOSSARY-INT.md) 에서 함께 고쳤다. 「바인딩」 은 이미 올라 있다.
+
+### 범위 밖 문의와 이어받기를 더했다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-HBTKJ5` 가 SOP 에이전트 노드에 더한 두 기능의 말이다.
+
+- 「범위 밖 문의」: 보강함의 「개념 공백」과 같은 메시지에서 나오지만 뜻이 다르다. 개념 공백은 절차집을 고칠 거리로 쌓은 기록이고 범위 밖 문의는 대화를 다른 노드로 넘길지 정하는 판단이다. 요청 건이 진행 중이면 개념 공백으로 기록해도 범위 밖 문의로 보지 않는다. 지표의 「범위 밖 비율」은 개념 공백과 같은 기준으로 세므로 `out_of_scope` 로 끝난 대화 수와 맞지 않는다.
+- 「이어받기」: 고객이 이미 적은 메시지를 다시 쓰는 것이라 대화 스레드를 잇는 것과 다르다. 대화 스레드는 설정과 상관없이 실행 하나에 하나다.

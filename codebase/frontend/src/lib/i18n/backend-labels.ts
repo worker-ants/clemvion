@@ -127,6 +127,7 @@ const LABEL_KO: Record<string, string> = {
   Output: "출력",
   "Page Size": "페이지 크기",
   Pagination: "페이지네이션",
+  "Pass Out-of-Scope Inquiries": "범위 밖 문의를 다른 노드로 넘기기",
   Parameters: "매개변수",
   "Presentation Tools": "프레젠테이션 도구",
   "Partial on Timeout": "타임아웃 시 부분 병합",
@@ -148,6 +149,7 @@ const LABEL_KO: Record<string, string> = {
   SQL: "SQL",
   "Sort Order": "정렬 순서",
   Source: "소스",
+  "Start with Passed Message": "앞 노드가 넘긴 메시지로 바로 시작하기",
   "Strict Comparison": "엄격한 비교",
   Strategy: "전략",
   "Submit Label": "제출 버튼 라벨",
@@ -763,6 +765,9 @@ export const GRAPH_WARNING_KO: Record<string, string> = {
     "절차집이 쓰는 {{service}} 연결이 없거나 고른 통합이 지워졌어요. 설정 패널의 연결 묶음에서 {{service}} 통합을 골라 주세요.",
   "sop_agent:connection-permission":
     "{{service}} 연결에 절차집이 쓰는 operation 의 권한이 없어요: {{operations}}. 권한이 없는 operation 은 실행할 때 호출하지 않아요. 통합에 권한을 더해 다시 연결해 주세요.",
+  // 공유 패키지 규칙(편집기가 그래프를 고칠 때마다 판정한다)
+  "sop_agent:out-of-scope-not-connected":
+    "범위 밖 포트를 다른 노드에 연결해 주세요. 연결하기 전에는 범위 밖 문의를 넘기지 않고 고객에게 계속 되물어요.",
   "sop_agent:member-source-mismatch":
     "웹채팅 트리거의 회원 ID 출처를 이 노드의 Cafe24 연결로 설정해 주세요. 출처가 이 쇼핑몰이 아니면 본인 확인이 필요한 도구를 쓸 수 없어요.",
 };

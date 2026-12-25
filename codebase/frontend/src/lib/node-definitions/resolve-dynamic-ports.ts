@@ -231,6 +231,24 @@ function presentationButtonPorts(
   }));
 }
 
+function configGatedPorts(
+  config: Record<string, unknown>,
+  spec: Extract<DynamicPortsSpec, { kind: "config-gated" }>,
+  staticOutputs: PortDefinition[],
+): DynamicPortDefinition[] {
+  const fieldByPort = new Map(spec.gates.map((g) => [g.portId, g.field]));
+  return staticOutputs
+    .filter((p) => {
+      const field = fieldByPort.get(p.id);
+      return field === undefined || config[field] === true;
+    })
+    .map((p) => ({
+      id: p.id,
+      label: p.label,
+      type: p.type as DynamicPortType,
+    }));
+}
+
 /**
  * Resolves the output ports for a node instance on the canvas.
  *
@@ -263,6 +281,8 @@ export function resolveDynamicPorts(
           return presentationButtonPorts(config, spec, staticOutputs);
         case "parallel-branches":
           return parallelBranchPorts(config);
+        case "config-gated":
+          return configGatedPorts(config, spec, staticOutputs);
       }
     }
     return staticOutputs.map((p) => ({

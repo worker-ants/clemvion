@@ -56,7 +56,7 @@ import {
   type SopSelectResult,
 } from './sop-select';
 import { SopTraceRecorder, type SopTurnTimings } from './sop-trace';
-import { recordUnmatched } from './sop-unmatched';
+import { isOutOfScopeInquiry, recordUnmatched } from './sop-unmatched';
 import {
   SopHandoffSignal,
   SopNoApprovedVersionError,
@@ -75,6 +75,10 @@ export interface SopTurnResult {
   trace: SopTraceEvent[];
   /** `handoff` 턴의 넘김 결과. 노드가 `handoff` 포트 출력으로 바꾼다. */
   handoff: SopHandoffResult | null;
+  /**
+   * `out_of_scope` 턴에만 있다. 이어진 범위 밖 문의를 받은 순서대로 줄바꿈으로 이은 글이고 노드가 다음 노드로 넘긴다.
+   */
+  customerMessage?: string;
   /**
    * `error` 턴의 제공자 에러 분류와, 제공자가 알렸으면 대기 시간(밀리초, `rate_limit` 만). 노드가 `error` 포트 코드와
    * `retryAfterSec` 으로 바꾼다.
@@ -137,8 +141,10 @@ export async function runTurn(
   let finishedWithinLimits = false;
   // 처리(0~8단계)를 마치고 응답 작성에 들어갔는가. 이 뒤에 닿은 LLM 호출 한도는 응답 작성에서 닿은 것이다.
   let processed = false;
-  let replyText: string;
+  // 응답을 작성하지 않는 턴은 null 이다.
+  let replyText: string | null;
   let outcome: SopTurnOutcome;
+  let customerMessage: string | null = null;
   try {
     try {
       userEnded = await processTurn(rt, input, touched);
@@ -149,17 +155,27 @@ export async function runTurn(
       finishedWithinLimits = !isLimitHandoff(err);
     }
     processed = true;
-    replyText = await trace.stage('reply', () =>
-      composeReplyText(rt, {
-        input,
-        touched,
-        handoff: handoff
-          ? { reason: handoff.reason, caseId: handoff.caseId }
-          : null,
-        userEnded,
-      }),
+    customerMessage = settleOutOfScope(
+      rt,
+      input,
+      finishedWithinLimits && !handoff,
     );
-    outcome = decideOutcome(rt, handoff, userEnded);
+    if (customerMessage !== null) {
+      replyText = null;
+      outcome = 'out_of_scope';
+    } else {
+      replyText = await trace.stage('reply', () =>
+        composeReplyText(rt, {
+          input,
+          touched,
+          handoff: handoff
+            ? { reason: handoff.reason, caseId: handoff.caseId }
+            : null,
+          userEnded,
+        }),
+      );
+      outcome = decideOutcome(rt, handoff, userEnded);
+    }
   } catch (err) {
     if (err instanceof SopLlmProviderError) {
       return finishError(rt, state, err, startedAt);
@@ -181,10 +197,11 @@ export async function runTurn(
     handoff = limited.handoff;
   }
 
-  const reply: SopReply = { text: replyText, ...replyPrompts(rt) };
+  const reply: SopReply = { text: replyText ?? '', ...replyPrompts(rt) };
   if (
     outcome === 'handoff' ||
     outcome === 'max_turns' ||
+    outcome === 'out_of_scope' ||
     outcome === 'user_ended'
   ) {
     reply.cards = [];
@@ -192,11 +209,11 @@ export async function runTurn(
     reply.asking = [];
   }
   work.pendingInput = pendingInputFor(outcome);
-  work.history = appendHistory(rt, input, reply.text);
+  work.history = appendHistory(rt, input, replyText);
   work.counters.turns = turnIndex;
   work.lastVersion = version.version;
   if (finishedWithinLimits) recordUnmatched(rt);
-  trace.emit('reply', null, { text: reply.text });
+  if (replyText !== null) trace.emit('reply', null, { text: replyText });
   const timings = trace.timings(ports.clock.monotonicMs() - startedAt);
   trace.emit('turn_end', null, { reason: outcome, timings });
   return {
@@ -205,9 +222,35 @@ export async function runTurn(
     outcome,
     trace: trace.events,
     handoff,
+    ...(customerMessage !== null ? { customerMessage } : {}),
     error: null,
     timings,
   };
+}
+
+/**
+ * 범위 밖 문의가 이어졌는지 정한다. 이어졌으면 다음 노드에 넘길 글을, 아니면 null 을 돌려준다. 처음 온 문의는 원문을
+ * 상태에 적어 두고 되묻는다. 범위 밖 문의가 아니거나 처리가 끊긴 턴은 적어 둔 글을 지운다.
+ * 근거: `CLE-SOP-TURN-CASE` 「범위 밖 문의」.
+ */
+function settleOutOfScope(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+  finished: boolean,
+): string | null {
+  const asked = rt.state.outOfScopeMessage;
+  delete rt.state.outOfScopeMessage;
+  if (
+    rt.ctx.outOfScopeAllowed !== true ||
+    !finished ||
+    input.kind !== 'message' ||
+    !isOutOfScopeInquiry(rt)
+  ) {
+    return null;
+  }
+  if (asked !== undefined) return `${asked}\n${input.text}`;
+  rt.state.outOfScopeMessage = input.text;
+  return null;
 }
 
 /** 0단계부터 8단계까지 돈다. 고객이 대화를 끝냈으면 참을 돌려준다. */
@@ -774,17 +817,20 @@ function finishError(
   };
 }
 
-/** 대화 기록. 확인 카드와 선택지는 고른 결과만 한 줄로 넣는다. 최근 N 개만 남긴다. */
+/**
+ * 대화 기록. 확인 카드와 선택지는 고른 결과만 한 줄로 넣는다. 응답을 작성하지 않은 턴은 고객 메시지만 넣는다. 최근
+ * N 개만 남긴다.
+ */
 function appendHistory(
   rt: SopTurnRuntime,
   input: SopTurnInput,
-  replyText: string,
+  replyText: string | null,
 ): SopHistoryEntry[] {
   const entries = [
     ...rt.state.history,
     customerHistoryEntry(input, (id) => rt.procedure(id)?.label ?? null),
   ];
-  entries.push({ role: 'agent', text: replyText });
+  if (replyText !== null) entries.push({ role: 'agent', text: replyText });
   return entries.slice(-rt.limits.historyMessages);
 }
 

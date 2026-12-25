@@ -55,6 +55,11 @@ export {
   parallelGraphWarningRules,
 } from './rules/parallel';
 
+export {
+  sopAgentOutOfScopeNotConnectedRule,
+  sopAgentGraphWarningRules,
+} from './rules/sop-agent';
+
 // graph-level 규칙 (per-node-type 아님) — 그래프 전체를 1회 순회. backend save +
 // frontend canvas 가 per-type 결과와 합쳐 사용한다. (§9 workflow-level graph 검증.)
 export {
@@ -64,6 +69,7 @@ export {
 
 import { GraphWarningRule } from './types';
 import { parallelGraphWarningRules } from './rules/parallel';
+import { sopAgentGraphWarningRules } from './rules/sop-agent';
 
 /**
  * node type → graphWarningRules 매핑. frontend 가 backend metadata 없이
@@ -79,4 +85,5 @@ export const GRAPH_WARNING_RULES_BY_TYPE: Readonly<
   Record<string, readonly GraphWarningRule[]>
 > = Object.freeze({
   parallel: parallelGraphWarningRules,
+  sop_agent: sopAgentGraphWarningRules,
 });

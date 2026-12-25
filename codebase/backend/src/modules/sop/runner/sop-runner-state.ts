@@ -222,15 +222,26 @@ export const sopRunnerStateSchema = z.object({
     }),
   ),
   pendingInput: z.enum(['message', 'confirmation', 'choice']).nullable(),
+  outOfScopeMessage: z.string().optional(),
 });
 
-/** 새 세션의 상태. 첫 턴 전 체크포인트가 없을 때 쓴다. */
-export function createInitialSopRunnerState(): SopRunnerState {
+/**
+ * 새 세션의 상태. 첫 턴 전 체크포인트가 없을 때 쓴다. `caseSeq` 는 이 실행의 이 노드가 앞서 쓴 마지막 요청 건 번호다.
+ * 요청 건 번호는 쓰기 호출의 실행 키에 들어가므로 노드에 다시 들어온 세션은 그다음 번호부터 매긴다
+ * (`CLE-SOP-TURN-RESIL` 「실행 키」).
+ */
+export function createInitialSopRunnerState(
+  options: { caseSeq?: number } = {},
+): SopRunnerState {
   return {
     lastVersion: null,
     cases: [],
     locks: [],
-    counters: { turns: 0, sessionLlmCalls: 0, caseSeq: 0 },
+    counters: {
+      turns: 0,
+      sessionLlmCalls: 0,
+      caseSeq: options.caseSeq ?? 0,
+    },
     history: [],
     pendingInput: null,
   };

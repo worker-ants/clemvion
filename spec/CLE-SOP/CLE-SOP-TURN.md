@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
-requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
+requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063", "REQ-SOPTURN-064", "REQ-SOPTURN-065"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "22eefc9b5b5253a14eeb1c0770f1e46d7165d606640fcd61d1a9e4e0c964cb0c"
+content_hash: "3f995f1f7780cb73d40ab0fe3e66aa731ed1aa7f2650b31684b8ce87463dfaf6"
 read_as: "approved_fallback"
-task: "CLE-T-EZZBTH"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "88187791e2f1b758ced8cfd09700dc0ebf2aefd01b2fe120f35eaa8f7aa50e85"
-etag: "sha256-683a9abd7d58e6490e3dd67e392a36bafce136c1b225fa06279238c2fdecf0a4"
+mirror_sha256: "80daba6f0b1632cd78216016b5327c0994321f6d77c7d25d5967552271c7a0c4"
+etag: "sha256-63af2e1137d28363d169a074a3991c0582ee90214fed4f5eaecf808b2d106dab"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ runner 는 [절차집](CLE-SOP-BOOK.md)의 승인 버전(`vN`)대로 대화를 �
 | 고객 식별 | principal | 서버가 검증한 고객 ID. 권한은 이 값으로만 판단한다 |
 | 절차 추적 | trace | 단계마다 남기는 기록. 처리한 이유를 이 기록으로 설명한다 |
 
-범위는 0단계와 1단계다. 지식 저장소 연결, `out_of_scope` 포트, 승인 결과를 같은 대화로 되돌리는 방식 같은 2 · 3단계 기능은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)에 있다.
+범위는 0단계와 1단계다. 범위 밖 문의 넘기기는 2단계 기능이고 이 문서와 하위 문서가 정한다. 지식 저장소 연결, 승인 결과를 같은 대화로 되돌리는 방식 같은 나머지 2 · 3단계 기능은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)에 있다.
 
 원형은 agent-demo 의 `AGE-TURN` · `AGE-THREAD` · `AGE-HITL` · `AGE-VALIDATION` · `AGE-LLM-PORT` 문서다. 같은 약속을 clemvion 의 멀티턴 대기 · 재개 구조에 맞게 다시 정한다.
 
@@ -101,10 +101,11 @@ flowchart TD
 | 6 | 모두 끝남 | `completed` | 요청 건이 하나 이상 있고 모두 끝났다 | `completed` 포트로 끝난다 |
 | 7 | 답변 | `answered` | 위 어느 것도 아니다. 인사 · 안내 · 후속 요청 대기가 여기다 | 입력 대기 |
 
-순위 밖의 턴 결과가 셋 있다.
+순위 밖의 턴 결과가 넷 있다.
 
 - `user_ended`: 진행 중인 요청 건이 없을 때 고객이 대화를 끝내겠다고 했다. 채널의 대화 종료 명령은 노드가 받는다.
-- `max_turns`: 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김도 모두 끝남도 아니다. 세션 LLM 호출 한도에 닿아도 같다. 다만 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · `user_ended` 가 이미 정해졌으면 그 결과로 끝난다(아래 문단). 세션 LLM 호출 한도로 끝난 턴은 LLM 없이 고정 안내로 답한다([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)).
+- `out_of_scope`: 범위 밖 문의가 두 메시지 이어졌고 노드가 `out_of_scope` 포트를 쓴다. 조건은 [범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)에 있다. 응답은 작성하지 않는다.
+- `max_turns`: 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가운데 어느 것도 아니다. 세션 LLM 호출 한도에 닿아도 같다. 다만 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · `user_ended` 가 이미 정해졌으면 그 결과로 끝난다(아래 문단). 세션 LLM 호출 한도로 끝난 턴은 LLM 없이 고정 안내로 답한다([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)).
 - `error`: LLM 제공자 에러가 재시도 뒤에도 남았다. 분류별 고정 안내를 함께 돌려준다. 확인 카드 요약 호출의 에러만은 턴을 끝내지 않고 요약 없는 카드로 대신한다.
 
 응답 작성에서 LLM 호출 한도에 닿아도 처리 넘김 · 모두 끝남 · `user_ended` 는 바꾸지 않는다. 넘김 사유도 그대로다. 그 밖의 턴은 턴당 한도면 `limit` 으로 넘기고 세션 한도면 `max_turns` 다. 응답은 LLM 없이 고정 안내로 쓴다([한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
@@ -118,11 +119,13 @@ flowchart TD
 - REQ-SOPTURN-001 WHEN 고객 입력이 하나 도착하면 THE SYSTEM SHALL 버전 확인 · 개념 분류 · 후보 절차 검색 · 선택 · 검증 · 값 획득 · 자동화 수준 · 실행 · 결과 검증 · 종료 판단 순서의 runner 루프로 한 턴을 처리한다
 - REQ-SOPTURN-002 WHEN 다음 단계 · 다음 절차 · 도구 호출을 정하면 THE SYSTEM SHALL 코드로 정하고 LLM 에는 분류 · 추출 · 판정 · 작성 네 연산만 맡긴다
 - REQ-SOPTURN-003 WHEN 개념을 분류하면 THE SYSTEM SHALL 발화와 대화 이력만 넣고 값은 절차가 정해진 뒤 그 절차의 필요 값 규격으로만 추출한다
-- REQ-SOPTURN-004 WHEN 진행할 요청 건이 여럿이면 THE SYSTEM SHALL 만든 순서대로 요청 건마다 막히거나 끝날 때까지 진행하고 모두 막히거나 끝난 뒤 응답을 한 번 작성한다
+- REQ-SOPTURN-004 WHEN 진행할 요청 건이 여럿이면 THE SYSTEM SHALL 만든 순서대로 요청 건마다 막히거나 끝날 때까지 진행하고 모두 막히거나 끝난 뒤 응답을 한 번 작성하되 `out_of_scope` 로 끝나는 턴에는 작성하지 않는다
 - REQ-SOPTURN-005 WHEN 한 절차를 마친 요청 건이 다음 절차로 가면 THE SYSTEM SHALL 후보가 하나뿐이고 자동화 수준이 자동이며 필요 값이 채워진 때만 같은 턴에 이어 가고 그 밖에는 고객 입력을 기다린다
 - REQ-SOPTURN-006 WHEN runner 루프의 한 단계가 끝나면 THE SYSTEM SHALL [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한 추적 이벤트를 쌓아 턴 결과의 `trace` 로 돌려주고 runner 에서 저장하지 않는다
 - REQ-SOPTURN-007 WHEN 턴을 끝내면 THE SYSTEM SHALL 처리 넘김 · 확인 대기 · 선택 대기 · 추가 질문 · 잠금 대기 · 모두 끝남 · 답변 순서로 턴 결과를 하나만 정한다
 - REQ-SOPTURN-008 WHEN 진행 중인 요청 건이 없을 때 고객이 대화를 끝내겠다고 하면 THE SYSTEM SHALL `user_ended` 턴 결과를 돌려준다
+- REQ-SOPTURN-064 WHEN `out_of_scope` 포트를 쓰는 노드에서 어느 개념에도 들지 않고 받은 요청 건도 없는 고객 메시지가 둘 이어지고 두 턴 모두 진행 중인 요청 건이 없으면 THE SYSTEM SHALL 두 번째 턴에 응답을 작성하지 않고 두 메시지를 합친 글과 함께 `out_of_scope` 턴 결과를 돌려준다
+- REQ-SOPTURN-065 WHEN 같은 실행에서 이미 돌았던 SOP 노드에 다시 들어가면 THE SYSTEM SHALL 요청 건 번호를 그 노드가 앞서 쓴 마지막 번호의 다음 번호부터 매긴다
 
 ### 요청 건과 절차 진행
 
@@ -187,7 +190,7 @@ flowchart TD
 ### 한도와 재처리
 
 - REQ-SOPTURN-054 WHEN 한 턴의 이동 수나 LLM 호출 수가 턴당 한도에 닿으면 THE SYSTEM SHALL 다음 이동이나 호출을 하기 전에 멈추고 `limit` 로 처리를 넘기되 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · `user_ended` 가 이미 정해졌으면 그 턴 결과를 그대로 두며 임베딩 호출은 세지 않는다
-- REQ-SOPTURN-055 WHEN 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김도 모두 끝남도 아니면 THE SYSTEM SHALL 입력을 다시 기다리지 않고 `max_turns` 턴 결과를 돌려준다
+- REQ-SOPTURN-055 WHEN 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가 아니면 THE SYSTEM SHALL 입력을 다시 기다리지 않고 `max_turns` 턴 결과를 돌려준다
 - REQ-SOPTURN-056 WHEN 턴을 마치면 THE SYSTEM SHALL 요청 건 · 잠금 · 카운터 · 마지막 승인 버전을 노드의 재개 체크포인트에 넣고 식별 필드와 principal 은 넣지 않는다
 - REQ-SOPTURN-057 WHEN 재개 체크포인트로 턴을 다시 만들면 THE SYSTEM SHALL 상태 형식 버전을 검사하고 nodeExecutionId · workflowId · nodeId · workspaceId · dryRun 은 호출하는 쪽 맥락에서 다시 넣는다
 - REQ-SOPTURN-058 WHEN 워커가 턴 처리 중 죽어 그 턴을 다시 처리하면 THE SYSTEM SHALL 턴 시작 전 상태와 같은 입력으로 그 턴을 처음부터 다시 돌린다
@@ -205,7 +208,7 @@ flowchart TD
 | 문서 | 다루는 것 | 요구사항 |
 | --- | --- | --- |
 | 이 문서 | 루프 단계와 단계 코드 · 같은 턴 이어 가기 · 턴 결과와 결과 코드 | REQ-SOPTURN-001 ~ 008 |
-| [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) | 요청 건 모양과 상태, 한 메시지의 여러 요청, 대기열, 후보 검색과 선택, 조건식 변수, 이동과 재진입, 잠금, 승인 버전 이행 | REQ-SOPTURN-009 ~ 021 |
+| [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) | 요청 건 모양과 상태, 한 메시지의 여러 요청, 범위 밖 문의, 대기열, 후보 검색과 선택, 조건식 변수, 이동과 재진입, 잠금, 승인 버전 이행 | REQ-SOPTURN-009 ~ 021, 064, 065 |
 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) | 값 획득, 출처 태그 정본, 근거 확인, 3계층 검증, 되묻기 한도, principal 과 권한 경계 | REQ-SOPTURN-022 ~ 030 |
 | [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) | 자동화 수준, 확인 카드와 응답, 승인 수준, 실행기 입력, 결과 검증과 결과 확인 조회, 도구 에러 분류별 반응, 처리 넘김 사유와 넘김 결과, `limit` 넘김의 고정 안내 | REQ-SOPTURN-031 ~ 045 |
 | [LLM 연산](CLE-SOP-TURN-LLM.md) | 네 연산의 입력 · 출력, 구조화 출력, 모델 설정, 프롬프트 언어와 관리, 응답 작성과 안내 문서, 제공자 에러와 고정 안내, 사용량 | REQ-SOPTURN-046 ~ 053 |

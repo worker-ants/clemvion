@@ -967,6 +967,230 @@ describe('SopAgentHandler 재개 턴', () => {
   });
 });
 
+describe('SopAgentHandler 범위 밖 문의 포트 (CLE-NODE-SOP-EXEC 「턴 맥락」, CLE-NODE-SOP-OUTPUT 「출력 케이스」)', () => {
+  const OOS_CONFIG = { ...CONFIG, outOfScopePort: true };
+  const ASKED = '이 신발 발볼이 넓은가요?';
+  const AGAIN = '그럼 매장은 어디 있어요?';
+
+  function outOfScopeResult(): SopTurnResult {
+    return turnResult({
+      outcome: 'out_of_scope',
+      state: stateWith([makeCase({ status: 'idle' })], 2),
+      reply: { text: '', cards: [], choices: [], asking: [] },
+      customerMessage: `${ASKED}\n${AGAIN}`,
+    });
+  }
+
+  async function enter(
+    runtime: SopNodeRuntimePort,
+    config: Record<string, unknown>,
+    overrides: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const out = (await new SopAgentHandler(runtime).execute(
+      {},
+      config,
+      context({ rawConfig: config, ...overrides }),
+    )) as ResumableNodeHandlerOutput;
+    return out._resumeState as Record<string, unknown>;
+  }
+
+  async function turnContextFor(
+    config: Record<string, unknown>,
+    overrides: Record<string, unknown>,
+  ): Promise<SopNodeTurnRequest['ctx']> {
+    const runtime = fakeRuntime();
+    const state = await enter(runtime, config, overrides);
+    await new SopAgentHandler(runtime).processMultiTurnMessage(ASKED, state, {
+      source: 'ai_message',
+    });
+    return runtime.runTurn.mock.calls[0][0].ctx;
+  }
+
+  async function lastTurn(
+    result: SopTurnResult,
+    threadService?: ConversationThreadService,
+  ): Promise<NodeHandlerOutput> {
+    const runtime = fakeRuntime();
+    const state = await enter(runtime, OOS_CONFIG, {
+      outOfScopePortConnected: true,
+    });
+    state.messages = [
+      { role: 'user', content: ASKED },
+      { role: 'assistant', content: '무엇을 도와드릴까요?' },
+    ];
+    if (threadService) state.conversationThreadRef = { turns: [] };
+    runtime.runTurn.mockResolvedValue(result);
+    return (await new SopAgentHandler(
+      runtime,
+      threadService,
+    ).processMultiTurnMessage(AGAIN, state, {
+      source: 'ai_message',
+    })) as NodeHandlerOutput;
+  }
+
+  describe('턴 맥락', () => {
+    it('설정을 켜고 포트가 이어졌으면 runner 에 outOfScopeAllowed 를 넘긴다', async () => {
+      const ctx = await turnContextFor(OOS_CONFIG, {
+        outOfScopePortConnected: true,
+      });
+      expect(ctx.outOfScopeAllowed).toBe(true);
+    });
+
+    it.each([
+      ['설정을 끔', CONFIG, { outOfScopePortConnected: true }],
+      [
+        '설정이 false',
+        { ...CONFIG, outOfScopePort: false },
+        { outOfScopePortConnected: true },
+      ],
+      ['포트가 이어지지 않음', OOS_CONFIG, { outOfScopePortConnected: false }],
+      ['엔진이 연결 여부를 넘기지 않음', OOS_CONFIG, {}],
+      [
+        '연결 여부가 참 · 거짓이 아님',
+        OOS_CONFIG,
+        { outOfScopePortConnected: 'yes' },
+      ],
+      [
+        '노드 설정에 적은 연결 여부는 쓰지 않음',
+        { ...OOS_CONFIG, outOfScopePortConnected: true },
+        {},
+      ],
+    ])('%s이면 넘기지 않는다', async (_name, config, overrides) => {
+      const ctx = await turnContextFor(config, overrides);
+      expect(ctx).not.toHaveProperty('outOfScopeAllowed');
+    });
+
+    it('재개할 때 엔진이 다시 넣은 연결 여부를 쓴다', async () => {
+      const runtime = fakeRuntime();
+      const state = await enter(runtime, OOS_CONFIG, {
+        outOfScopePortConnected: true,
+      });
+      await new SopAgentHandler(runtime).processMultiTurnMessage(
+        ASKED,
+        { ...state, outOfScopePortConnected: false },
+        { source: 'ai_message' },
+      );
+      expect(runtime.runTurn.mock.calls[0][0].ctx).not.toHaveProperty(
+        'outOfScopeAllowed',
+      );
+    });
+  });
+
+  describe('포트로 나가는 턴', () => {
+    it('응답 없이 out_of_scope 포트로 끝나고 이어진 고객 메시지를 싣는다', async () => {
+      const out = await lastTurn(outOfScopeResult());
+
+      expect(out.port).toBe('out_of_scope');
+      expect(out.status).toBe('ended');
+      const result = resultOf(out);
+      expect(result).toMatchObject({
+        endReason: 'out_of_scope',
+        message: '',
+        customerMessage: `${ASKED}\n${AGAIN}`,
+        handoff: null,
+        cases: [expect.objectContaining({ caseId: 'case-1', status: 'done' })],
+      });
+      expect(out).not.toHaveProperty('_resumeState');
+    });
+
+    it('messages 에 빈 응답을 넣지 않는다', async () => {
+      const out = await lastTurn(outOfScopeResult());
+      expect(resultOf(out).messages).toEqual([
+        { role: 'user', content: ASKED },
+        { role: 'assistant', content: '무엇을 도와드릴까요?' },
+        { role: 'user', content: AGAIN },
+      ]);
+    });
+
+    it('대화 스레드에는 고객 메시지만 쌓는다', async () => {
+      const threadService = {
+        appendAiUserMessage: jest.fn(),
+        appendAiAssistantMessage: jest.fn(),
+      } as unknown as jest.Mocked<ConversationThreadService>;
+      await lastTurn(outOfScopeResult(), threadService);
+      expect(threadService.appendAiUserMessage).toHaveBeenCalledTimes(1);
+      expect(threadService.appendAiUserMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ content: AGAIN }),
+      );
+      expect(threadService.appendAiAssistantMessage).not.toHaveBeenCalled();
+    });
+
+    it('추적 node_end 의 포트가 out_of_scope 다', async () => {
+      const out = await lastTurn(outOfScopeResult());
+      const rows = (out as unknown as { _sopTraceRows: SopTraceEventInsert[] })
+        ._sopTraceRows;
+      expect(rows[rows.length - 1]).toMatchObject({
+        type: 'node_end',
+        data: { port: 'out_of_scope', turns: 2 },
+      });
+      expect(rows[rows.length - 1].data).not.toHaveProperty('handoffReason');
+    });
+  });
+
+  it.each(['completed', 'handoff', 'user_ended', 'max_turns'] as const)(
+    '%s 로 끝난 출력에는 customerMessage 가 없다',
+    async (outcome) => {
+      const out = await lastTurn(
+        turnResult({
+          outcome,
+          ...(outcome === 'handoff'
+            ? {
+                handoff: {
+                  reason: 'customer_request',
+                  caseId: null,
+                  cases: [],
+                  values: {},
+                  pendingAction: null,
+                  detail: {},
+                } as unknown as SopTurnResult['handoff'],
+              }
+            : {}),
+        }),
+      );
+      expect(out.port).toBe(outcome);
+      expect(resultOf(out)).not.toHaveProperty('customerMessage');
+    },
+  );
+
+  it('대기 출력에는 customerMessage 가 없다', async () => {
+    const out = await lastTurn(turnResult({}));
+    expect(out.status).toBe('waiting_for_input');
+    expect(resultOf(out)).not.toHaveProperty('customerMessage');
+  });
+
+  describe('설정 에코', () => {
+    async function configEchoOf(
+      config: Record<string, unknown>,
+    ): Promise<Record<string, unknown>> {
+      const out = (await new SopAgentHandler(fakeRuntime()).execute(
+        {},
+        config,
+        context({ rawConfig: config }),
+      )) as ResumableNodeHandlerOutput;
+      return out.config as Record<string, unknown>;
+    }
+
+    it('대화 넘기기 설정 두 개를 적은 값대로 싣는다', async () => {
+      const echo = await configEchoOf({
+        ...CONFIG,
+        outOfScopePort: true,
+        carryOverMessage: false,
+      });
+      expect(echo).toMatchObject({
+        outOfScopePort: true,
+        carryOverMessage: false,
+      });
+    });
+
+    it('설정하지 않은 노드에는 싣지 않는다', async () => {
+      const echo = await configEchoOf(CONFIG);
+      expect(echo).not.toHaveProperty('outOfScopePort');
+      expect(echo).not.toHaveProperty('carryOverMessage');
+    });
+  });
+});
+
 describe('SopAgentHandler 확인 카드 · 선택지 대기 (CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」)', () => {
   const CHOICE_REPLY = '어떤 걸 도와드릴까요?';
 

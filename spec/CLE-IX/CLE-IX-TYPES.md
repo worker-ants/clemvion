@@ -2,19 +2,19 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "39403a720d7be4d6e2841e33fb6d9ba22e26bbe5e8a6ac5e4cfdb16df6cf66da"
+content_hash: "1960fc4d5afb2a49fd3d516db03f40946fcd4dda6312ab34bdb5aa666957be23"
 read_as: "approved_fallback"
-task: "CLE-T-7DYTDN"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "79f32ad60f8cad14ddc0851b90dca5f534e3a98ddc21f82af9694635a91af7d2"
-etag: "sha256-ed96cf327827e452797b040631695cbc621661d6f76adb266ea1fda4086abb28"
+mirror_sha256: "f0560c53c3efb053c3776396ffd1fe605498606061191ac461b8eba4e9acdb83"
+etag: "sha256-12c1cb411bc702dd1486056a93a4e32701b0122c97094d5182b15faa4598cb9c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -155,7 +155,7 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 | 매트릭스 | 필요 없다. 소비처가 패키지를 import 하므로 "N곳에 흩어진 분기" 가 없다 |
 | AST 가드 | 필요 없다. 스캔할 사본이 없다 |
 
-노드 union 을 합치지 않는다. 정보 추출기 노드에는 `condition` 라우팅이 없고 대신 `completed`·`max_retries` 가 있다. SOP 에이전트 노드의 `SopAgentEndReason`(`completed`·`handoff`·`user_ended`·`max_turns`·`error`)에는 이 노드에만 있는 `handoff` 가 있다. 합치면 노드마다의 종료 의미가 흐려지므로 각자 union 을 두고 소비자용 파생 union 만 만든다.
+노드 union 을 합치지 않는다. 정보 추출기 노드에는 `condition` 라우팅이 없고 대신 `completed`·`max_retries` 가 있다. SOP 에이전트 노드의 `SopAgentEndReason`(`completed`·`handoff`·`user_ended`·`max_turns`·`out_of_scope`·`error`)에는 이 노드에만 있는 `handoff`·`out_of_scope` 가 있다. 합치면 노드마다의 종료 의미가 흐려지므로 각자 union 을 두고 소비자용 파생 union 만 만든다.
 
 값의 의미와 포트 대응은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)·[정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)·[SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#종료-사유-도메인), 출력 구조는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 정한다. 패키지에는 값 영역만 있다.
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "d37c3e352dc11ab62fd94c18d1406d56f86fb566d4731b3a850aa904b6353b5d"
+content_hash: "bb42280e62ed12ffafb530fcb62b6415ab00c0aa93d67858a0f056b816c97d52"
 read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "6b4c8db11784526501d6647ecf8ccd6bcdd7c04d52d2a0a14a5716032adcfe93"
-etag: "sha256-45fc66731153b2a543832eec3d9b965c89a09d276c84590a9e9c0b65e06430ea"
+mirror_sha256: "0c4f31d3e83ecd3f8d5d7feae8d6c63633a1d8d2cc1de28ad5c7b01f65a9ee53"
+etag: "sha256-b2fa24a61d67f0b2c0ec1872268665b9ed653b2595cef33e589ed82388345b82"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -123,7 +123,7 @@ flowchart TD
 4. 에러 포트로 보낸 노드의 노드 실행 상태는 `failed` 로 기록한다. 실행은 계속 진행한다.
 5. 다음 노드는 `$node["X"].output.error?.code` 로 분기하거나 `$node["X"].port === 'error'` 로 판단한다.
 6. 멀티턴 AI 노드가 `max_retries` 같은 사유로 에러 종료하면 `output.error` 와 `output.result` 가 함께 있을 수 있다. 에러 여부는 `output.error` 가 있는지로 판단하고 부분 수집한 결과는 `output.result` 에서 읽는다.
-7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패 · 수집 재시도 초과를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 이 턴은 규칙 2 를 따르고 규칙 3 · 4 는 적용하지 않는다. 노드 실행은 `completed` 이고 연결선이 없어도 실행은 `failed` 가 되지 않는다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다.
+7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패 · 수집 재시도 초과를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 이 턴은 규칙 2 를 따르고 규칙 3 · 4 는 적용하지 않는다. 노드 실행은 `completed` 이고 연결선이 없어도 실행은 `failed` 가 되지 않는다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다. 다만 SOP 에이전트가 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴은 재개 턴 경로로 돌므로 이 규칙을 따른다.
 
 핸들러가 실패를 throw 하고 이 정책이 걸리면 엔진이 출력을 만든다(`error-policy.handler.ts`). `output` 은 `{ error: { code, message } }` 이고 `details` 는 싣지 않는다. 엔진은 이 출력에 `error` 포트를 고르므로 위 규칙 2 · 3 · 4 가 `port: 'error'` 출력과 똑같이 걸린다.
 
@@ -204,7 +204,7 @@ flowchart TD
 
 `config.errorHandling` 은 노드 핸들러 호출의 실패를, `config.errorPolicy` 는 반복 회차나 병렬 분기를 실행하는 단계의 실패를 다룬다. 한 노드의 한 실패에 두 키가 함께 걸리지 않으므로 ForEach·Map·Parallel 에 두 키를 함께 둔다.
 
-Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy` 를 읽는 규칙([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)의 REQ-PARALLEL-016)은 이 구분의 예외다. 예전 설정과 호환하려고 남긴 규칙이다(`execution-engine.service.ts` 의 Parallel 항목 에러 정책 결정).
+Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy` 를 읽는 규칙([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)의 REQ-PARALLEL-016)은 이 구분의 예외다. 예전 설정과 호환하려고 남긴 규칙이다.
 
 ### 레거시 평면 키 이전 범위를 좁힌 이유
 
@@ -212,10 +212,9 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 2026-10-10 에 레거시 키 이전과 삭제를 ForEach·Map·Parallel 이 아닌 노드로 한정하기로 정했다(NERV Task `CLE-T-V0JAG1`). 이 안은 설정 패널 한 곳만 고치면 되고 저장된 워크플로우와 승인된 문서의 키 이름은 그대로 둔다.
 
-기각한 대안은 항목 에러 정책 키를 `itemErrorPolicy` 같은 새 이름으로 바꾸고 저장된 워크플로우를 마이그레이션하는 안이다. 기각한 이유는 세 가지다.
+기각한 대안은 항목 에러 정책 키를 `itemErrorPolicy` 같은 새 이름으로 바꾸고 저장된 워크플로우를 마이그레이션하는 안이다. 기각한 이유는 두 가지다.
 
 - 승인된 문서 여러 개가 쓰는 키를 바꿔야 한다. [ForEach 노드](../CLE-NODE-LOGIC/CLE-NODE-FOREACH.md), [Map 노드](../CLE-NODE-LOGIC/CLE-NODE-MAP.md), [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md), [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md), [용어 사전](../CLE-GLOSSARY.md)이 이 키를 쓴다.
-- [용어 사전 — 노드](../CLE-GLOSSARY-NODE.md)의 「항목 에러 정책」 행과 [용어 사전 — 결정이 필요한 표기](../CLE-GLOSSARY-OPEN.md)의 「에러·오류와 에러 처리 정책 이름이 갈린다」 항목(D09)이 가리키는 키 표기를 함께 고쳐야 한다.
 - 저장된 워크플로우의 노드 설정을 옮기는 데이터 마이그레이션이 필요하다.
 
 ### 노드 카테고리별 기본 재시도를 두지 않는다
@@ -230,7 +229,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 결정일: 2026-11-01
 
-엔진은 핸들러가 throw 한 실패에만 에러 처리 정책을 건다. AI 에이전트 단일 턴의 LLM 호출 실패를 `error` 포트로 옮기면서(NERV Task `CLE-T-ZHBMAC`) 이 규칙이 사용자에게 보이게 돼 문서에 적었다. [카테고리별 기본 재시도를 두지 않는다](#노드-카테고리별-기본-재시도를-두지-않는다)는 결정은 그대로이고 이 규칙은 작성자가 고른 정책이 걸리는 범위만 정한다.
+엔진은 핸들러가 throw 한 실패에만 에러 처리 정책을 건다. AI 에이전트 단일 턴의 LLM 호출 실패를 `error` 포트로 옮기면서(NERV Task `CLE-T-ZHBMAC`) 이 규칙이 사용자에게 보이게 돼 문서에 적었다.
 
 기존 워크플로우에는 영향이 있다. AI 에이전트 단일 턴에 `retry` · `skip_node` · `use_default_output` 을 걸어 둔 워크플로우는 LLM 호출이 실패해도 그 정책이 걸리지 않는다. `error` 연결선이 없으면 엔진은 `ERROR_PORT_FALLBACK` 을 남기고 워크플로우 중단으로 처리한다. 같은 처리가 필요하면 `error` 포트에 에이전트를 다시 실행하거나 기본값을 내는 분기를 잇는다.
 
@@ -306,3 +305,4 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 - 마지막 턴 재시도는 실행이 `failed` 일 때만 받는다([재시도 전제와 재시도 턴 시작](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)). 에러 포트로 흐름을 이으면 실행이 `failed` 로 끝나지 않아 재시도할 수 없다.
 - 기각: 재개 턴도 첫 진입 턴처럼 규칙 2 ~ 4 로 라우팅하는 안. 위 두 결정과 어긋난다.
 - 기각: 첫 진입 턴까지 예외를 넓히는 안. 첫 진입 턴은 입력 대기 전이라 `waiting_for_input → failed` 결정이 걸리지 않는다. 다른 노드처럼 에러 포트로 흐름을 잇고, 그때는 실행이 `failed` 가 아니라 재시도하지 않는다.
+- 2026-12-25 에 SOP 에이전트가 이어받은 메시지로 돌리는 첫 턴을 재개 턴과 같이 다루기로 했다(NERV Task `CLE-T-HBTKJ5`). 엔진이 재개 턴 경로로 돌리고 실패하면 마지막 턴 재시도를 받아야 해서다. 메시지를 이어받지 않은 첫 진입에는 지금처럼 규칙 2 ~ 4 를 적용한다.

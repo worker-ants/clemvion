@@ -419,6 +419,7 @@ export const editor = {
       handoff: "처리 넘김",
       user_ended: "고객 종료",
       max_turns: "최대 턴",
+      out_of_scope: "범위 밖 문의",
       error: "에러",
     },
     handoffReason: {

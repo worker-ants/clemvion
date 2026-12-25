@@ -128,6 +128,8 @@ interface SaveChainOptions {
   ports?: Record<number, string>;
   /** 웹훅으로 시작하려면 활성이어야 한다. 수동 실행은 비활성이어도 된다. */
   isActive?: boolean;
+  /** 일렬 연결에 더하는 연결선. `from` · `to` 는 노드 순번이다. 앞 노드로 되돌아가는 연결선을 만든다. */
+  extraEdges?: { from: number; port?: string; to: number }[];
 }
 
 /** 노드를 일렬로 잇는 워크플로우를 만들고 id 를 돌려준다. */
@@ -135,7 +137,7 @@ export async function saveChain(
   api: WorkspaceApi,
   namePrefix: string,
   nodes: readonly ChainNode[],
-  { ports = {}, isActive = true }: SaveChainOptions = {},
+  { ports = {}, isActive = true, extraEdges = [] }: SaveChainOptions = {},
 ): Promise<string> {
   const wf = await api.post('/api/workflows', {
     name: uniqueName(namePrefix),
@@ -149,10 +151,13 @@ export async function saveChain(
       positionX: i * NODE_GAP_X,
       positionY: 0,
     })),
-    edges: nodes.slice(1).map((n, i) => ({
-      sourceNodeId: nodes[i].id,
-      sourcePort: ports[i] ?? 'out',
-      targetNodeId: n.id,
+    edges: [
+      ...nodes.slice(1).map((_, i) => ({ from: i, port: ports[i], to: i + 1 })),
+      ...extraEdges,
+    ].map(({ from, port = 'out', to }) => ({
+      sourceNodeId: nodes[from].id,
+      sourcePort: port,
+      targetNodeId: nodes[to].id,
       targetPort: 'in',
     })),
   });

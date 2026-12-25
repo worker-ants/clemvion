@@ -202,13 +202,18 @@ beforeEach(() => {
   setIntegrations({});
 });
 
-describe("SopAgentConfig — 다섯 묶음", () => {
-  it("절차집 · 연결 · 모델 · 고객 식별 · 한도 순서로 묶음을 보여요", () => {
+describe("SopAgentConfig — 여섯 묶음", () => {
+  it("절차집 · 연결 · 모델 · 고객 식별 · 한도 · 대화 넘기기 순서로 묶음을 보여요", () => {
     renderPanel();
 
-    const titles = ["절차집", "연결", "모델", "고객 식별", "한도"].map(
-      (title) => screen.getAllByText(title)[0],
-    );
+    const titles = [
+      "절차집",
+      "연결",
+      "모델",
+      "고객 식별",
+      "한도",
+      "대화 넘기기",
+    ].map((title) => screen.getAllByText(title)[0]);
     for (let i = 1; i < titles.length; i += 1) {
       expect(
         titles[i - 1].compareDocumentPosition(titles[i]) &
@@ -699,6 +704,49 @@ describe("SopAgentConfig — 한도 묶음", () => {
     });
 
     expect(latestConfig.maxTurns).toBe(0);
+  });
+});
+
+describe("SopAgentConfig — 대화 넘기기 묶음", () => {
+  const FIELDS = [
+    {
+      label: "범위 밖 문의를 다른 노드로 넘기기",
+      key: "outOfScopePort",
+      hint: "절차집에 없는 문의가 두 번 이어지면 답하지 않고 범위 밖 포트로 나가요. 답은 이어진 노드가 해요.",
+    },
+    {
+      label: "앞 노드가 넘긴 메시지로 바로 시작하기",
+      key: "carryOverMessage",
+      hint: "앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.",
+    },
+  ] as const;
+
+  it.each(FIELDS)("$label 은 값이 없으면 꺼져 있고 안내를 보여요", (field) => {
+    renderPanel();
+
+    expect(
+      screen.getByRole("checkbox", { name: field.label }),
+    ).not.toBeChecked();
+    expect(screen.getByText(field.hint)).toBeInTheDocument();
+  });
+
+  it.each(FIELDS)("$label 을 켜고 끄면 참 · 거짓으로 저장해요", (field) => {
+    renderPanel({ maxTurns: 30 });
+    const box = screen.getByRole("checkbox", { name: field.label });
+
+    fireEvent.click(box);
+    expect(latestConfig).toEqual({ maxTurns: 30, [field.key]: true });
+
+    fireEvent.click(box);
+    expect(latestConfig).toEqual({ maxTurns: 30, [field.key]: false });
+  });
+
+  it("참이 아닌 값은 꺼진 것으로 보여요", () => {
+    renderPanel({ outOfScopePort: "true", carryOverMessage: 1 });
+
+    for (const { label } of FIELDS) {
+      expect(screen.getByRole("checkbox", { name: label })).not.toBeChecked();
+    }
   });
 });
 

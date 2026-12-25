@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "da9766dcf73879fecede1e06d1b4494dbdd35ff0154afe8798b03bb356603441"
+content_hash: "0c671bf82e5804dc697034637accd5e8b344c13c5571ee67fb7e4542e7b6bc1c"
 read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "f8a1195111adf4e2b6fdacf75ac4eacda32212e212059fda0e8314d5ba6c9107"
-etag: "sha256-7bcc468f34bca28670d79ee4b14121cea2150020e9a7467e3a4d584c2751ed99"
+mirror_sha256: "84622d4c12331959669b5f644da3a6f36dcb4338fa6b6d77618be55689f51ab7"
+etag: "sha256-3e6983d01f083458555d04b34ffd74250b31cde9f081c82c518acad062b5245b"
 ---
 ## 개요
 
@@ -86,7 +86,7 @@ Cafe24 · MakeShop 클라이언트는 본문 읽기 실패도 같은 기준으�
 | MakeShop 노드 신호 전파·취소 에러 분류 | ✅ | 2026-12-03 | `makeshop-api.client.ts` 가 공용 헬퍼로 연쇄하고(이미 취소된 경우 포함) 노드 취소 신호로 생긴 `AbortError` 를 다시 던진다. 타이머와 리스너는 응답 본문까지 유지하고 본문을 읽다 취소된 것도 다시 던진다. 노드 취소는 연속 전송 실패 카운터에 넣지 않는다. `makeshop.handler.ts` 도 그 `AbortError` 를 활동 로그 없이 다시 던진다. 둘 다 있어야 엔진이 `cancelled` 로 분류한다. 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
 | Cafe24 노드 신호 전파·취소 에러 분류 | ✅ | 2026-12-03 | MakeShop 과 같은 구조(`cafe24-api.client.ts`·`cafe24.handler.ts`). 429 재시도 대기와 큐 토큰 갱신 대기도 노드 취소로 바로 끝난다(`waitUnlessAborted`) |
 | 통합 operation 실행 층의 중단 분류 | ✅ | 2026-12-05 | `integration-ops.ts` 가 노드 취소(`isAbortErrorLike`)는 결과로 바꾸지 않고 다시 던진다. 활동 로그는 남기지 않는다. 호출자가 건 시한(`TimeoutError`)은 `OpFailure`(`timedOut: true`)로 돌려준다. Cafe24 · MakeShop 노드(2단계)와 AI 에이전트 브리지(3단계)가 이 층을 쓴다. SOP 도구 실행기(6단계)도 이 층을 쓴다. 기준은 [통합 operation 실행 층 — 결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러). 단위 테스트 `integration-ops.spec.ts` |
-| SOP 에이전트 노드 신호 전파·취소 에러 분류 | ✅ | 2026-12-24 | 핸들러(`sop-agent.handler.ts`)는 받은 `options.signal` 을 runner 에 넘기고 `rethrowIfNodeCancelled` 로 `AbortError` 를 다시 던진다. 턴이 모두 재개 턴이고 재개 경로에는 신호 소스가 없어 이 값은 지금 늘 `undefined` 다(규칙 9). 진행 중인 턴은 `SOP_LLM_CALL_TIMEOUT_MS` · `toolTimeoutSec` 안에서 끝까지 돌고 종결은 턴 경계에서 엔진이 본다(규칙 12 · 13). 신호가 오면 runner 는 그 신호를 시한과 묶는다. 기준은 [SOP 에이전트 노드 — 실행 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소) |
+| SOP 에이전트 노드 신호 전파·취소 에러 분류 | ✅ | 2026-12-24 | 핸들러(`sop-agent.handler.ts`)는 받은 `options.signal` 을 runner 에 넘기고 `rethrowIfNodeCancelled` 로 `AbortError` 를 다시 던진다. 턴이 모두 재개 턴 경로로 돌고 엔진이 이 경로에서 신호를 넘기지 않아 이 값은 지금 늘 `undefined` 다(규칙 9). [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)은 노드를 처음 실행하는 구간에서 돌아 `context.abortSignal` 이 있지만 이 신호도 넘기지 않는다. 진행 중인 턴은 `SOP_LLM_CALL_TIMEOUT_MS` · `toolTimeoutSec` 안에서 끝까지 돌고 종결은 턴 경계에서 엔진이 본다(규칙 12 · 13). 신호가 오면 runner 는 그 신호를 시한과 묶는다. 기준은 [SOP 에이전트 노드 — 실행 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소) |
 | 노드 실행 `cancelled` 상태, `AbortError` 분류, dispatch 사전 확인, `execution.node.cancelled` 이벤트 | ✅ | 2026-07-28 | `NodeExecutionStatus.CANCELLED` enum 과 V069 마이그레이션. `markNodeCancelled` 가 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남기고 같은 값을 이벤트 `error` 로 보낸다. 신호 경로 한정이고 실행 중지는 [DB 관측 취소 가드 구현 현황](CLE-EXEC-CANCEL-DBGUARD.md#구현-현황) 이 맡는다 |
 
 dry-run 에서 모의 응답으로 대신한 호출은 외부 I/O 가 없어 진행 중에 끊을 대상이 없다. 이미 취소된 신호는 엔진의 dispatch 직전 확인(규칙 19)이 걸러 낸다.

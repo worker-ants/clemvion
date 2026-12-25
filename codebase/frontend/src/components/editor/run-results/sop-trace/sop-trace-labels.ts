@@ -1,3 +1,4 @@
+import type { SopAgentEndReason } from "@workflow/ai-end-reason";
 import type { TFunction, TranslationKey } from "@/lib/i18n";
 
 /**
@@ -7,11 +8,13 @@ import type { TFunction, TranslationKey } from "@/lib/i18n";
  * `CLE-SOP-TOOL-OWNER` 「실행기 코드」를 따른다.
  */
 
-const END_REASON: Readonly<Record<string, TranslationKey>> = {
+/** 키를 `SopAgentEndReason` 으로 묶어 종료 사유가 늘었는데 라벨을 빠뜨리면 타입 검사에서 걸리게 한다. */
+const END_REASON: Readonly<Record<SopAgentEndReason, TranslationKey>> = {
   completed: "editor.sopTrace.endReason.completed",
   handoff: "editor.sopTrace.endReason.handoff",
   user_ended: "editor.sopTrace.endReason.user_ended",
   max_turns: "editor.sopTrace.endReason.max_turns",
+  out_of_scope: "editor.sopTrace.endReason.out_of_scope",
   error: "editor.sopTrace.endReason.error",
 };
 

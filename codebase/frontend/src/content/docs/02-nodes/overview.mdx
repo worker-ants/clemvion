@@ -45,7 +45,7 @@ code: ["codebase/backend/src/nodes/core/node-component.interface.ts", "codebase/
 
 <FieldTable rows={[
   {name: "데이터 포트", required: false, type: "초록 ●", description: "일반적인 입출력이에요. 대부분의 연결이 여기에 해당해요.", default: "-"},
-  {name: "시스템 포트", required: false, type: "파랑 ●", description: "노드가 사전 정의한 고정 출력이에요. 예: AI Agent의 `user_ended`, `max_turns`.", default: "-"},
+  {name: "시스템 포트", required: false, type: "파랑 ●", description: "노드가 사전 정의한 고정 출력이에요. 예: AI Agent의 `user_ended`, `max_turns`. SOP 에이전트의 `out_of_scope` 는 설정을 켰을 때만 보여요.", default: "-"},
   {name: "에러 포트", required: false, type: "빨강 ●", description: "에러 정책이 `Route to Error Port`일 때 동적으로 생기거나, HTTP Request처럼 정적으로 존재해요.", default: "-"},
   {name: "emit 포트", required: false, type: "보라 ●", description: "Loop·ForEach·Map 같은 컨테이너의 body 결과 수집 지점이에요. 내부 노드에서 컨테이너의 `emit` 입력으로 연결해요.", default: "-"}
 ]} />

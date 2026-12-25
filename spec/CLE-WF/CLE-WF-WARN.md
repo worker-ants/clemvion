@@ -2,19 +2,19 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "981445fdff50771bdd9291934165b2968ba343aaf39a57cd484a6fa933d612ec"
+content_hash: "356e8926603e30971c2130e34bc8d5d6a973ef063529ec8753bafed36d7170ce"
 read_as: "approved_fallback"
-task: "CLE-T-J89K3F"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "c63c3208bfa12ccff4255b3f355ddaf88d2a9ad7269f13c15f9ed4034a05c186"
-etag: "sha256-efaa78da96a1a9dc60c26b0585230e994191181a9274f6689b448d11e2b8c322"
+mirror_sha256: "f52bb94d3d2dcd2f5f340ee84aa6ca18af1b815cb9d691f3fc1525303193322c"
+etag: "sha256-c9340b266b4d4be001704f495f1fa6b52dde1cb5e4b9000e9d9625c26b102f73"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -149,7 +149,7 @@ flowchart LR
 - 프론트엔드는 비동기 조회를 할 수 없으므로 가드 ②(캔버스 사전 평가)는 구조적으로 **생략**한다. 가드 ①(`saveCanvas`)과 노드별 **실행 시 가드 ③**(자기 노드를 실행할 때 사전 검증 에러를 던짐)이 안전망이다.
 - 심각도 `error` 규칙에도 이 예외를 적용할 수 있다. 그때는 반드시 강한 실행 시 가드 ③을 함께 둔다.
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
-- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 그래프 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
+- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 백엔드 전용 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
 - 이 다섯 종은 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 와 그래프 경고 조회(`GET /workflows/:id/graph-warnings`) 결과에 모두 싣는다. 항목 모양은 [`GraphWarningRuleResult`](#타입-정의)이고 경고가 없으면 빈 배열이다. `ai_agent:tool-payload-budget` 이 앞에 오고 SOP 에이전트 노드 경고가 뒤에 온다.
 - 응답에 싣는 평가는 저장 트랜잭션이 커밋된 뒤에 한다. 평가기 하나가 실패하면 로그를 남기고 그 평가기의 경고만 뺀다. 저장과 조회는 성공한다. 저장을 막는 판정(`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`)은 따로 트랜잭션 안에서 한다.
 - `graphWarnings` 에는 공유 패키지 규칙 결과를 싣지 않는다. 프론트엔드가 로컬로 평가하기 때문이다. 편집기가 이 값을 보이는 규칙은 [편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)가 정한다. 근거는 [Rationale](#rationale) 에 있다.
@@ -188,8 +188,7 @@ flowchart LR
 그래프 경고 규칙의 `evaluate` 는 JS 함수라서 프론트엔드와 백엔드가 같은 함수 정의를 실행해야 평가 결과가 일치한다. 그래서 **공유 패키지 `@workflow/graph-warning-rules`** 를 단일 기준으로 골랐다.
 
 - 규칙 정의(타입, 평가 유틸, Parallel 규칙, `GRAPH_WARNING_RULES_BY_TYPE` 맵)가 패키지에 있다. 백엔드와 프론트엔드가 모두 `file:` 의존으로 import 하므로 어긋남이 없다.
-- 패키지는 TypeORM 과 백엔드에 기대지 않는 순수 형태(`GraphRuleNode {id,type,config,label}`, `GraphRuleEdge {source,sourceHandle,target,targetHandle}`)로 정의한다. 백엔드는 Edge 엔티티를 이 형태로 바꾸는 얇은 어댑터를, 프론트엔드는 store·캔버스의 노드와 연결선을 바꾸는 매핑을 두고 같은 함수를 실행한다.
-- 메타데이터 API 가 규칙 함수를 직렬화하고 프론트엔드에서 eval 하는 안은 보안 우려로 고르지 않았다.
+- 패키지는 순수 형태만 받고 백엔드와 프론트엔드가 각자 그래프를 이 형태로 바꿔 넘긴다([타입 정의](#타입-정의)).
 
 ## 평가 유틸
 
@@ -213,6 +212,7 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 | Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다. 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
 | 그래프 수준 | `graph:unescapable-cycle` | `warning` | 분기 노드 없이 탈출할 수 없는 순환(통과형 노드에서 되돌아가는 연결선)을 그 출발 노드에 경고한다. 컨테이너가 모으는 연결선(`targetHandle==='emit'`)과 컨테이너 진입 연결선(`sourceHandle==='body'`)은 예외다. 에디터는 경고만 하고 막지 않는다([연결선](CLE-WF-EDGE.md)). |
 | AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 초과분을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). 저장 트랜잭션에서 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산) 이다. |
+| SOP 에이전트 노드 | `sop_agent:out-of-scope-not-connected` | `warning` | 범위 밖 문의 넘기기(`outOfScopePort`)를 켰는데 `out_of_scope` 포트에 연결선이 없다. 실행하면 설정을 끈 노드와 같다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-permission` | `warning` | Cafe24 연결의 권한 범위에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다. 실행 시 도구 실행기가 요청을 보내지 않고 `SOP_TOOL_SCOPE_MISSING` 으로 돌려준다. |

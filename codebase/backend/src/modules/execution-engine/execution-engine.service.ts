@@ -11,6 +11,7 @@ import { ModuleRef } from '@nestjs/core';
 import { sanitizeErrorMessage } from './sanitize-error-message';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   Execution,
   ExecutionStatus,
@@ -60,6 +61,7 @@ import {
 import { ContinuationBusService } from './continuation/continuation-bus.service';
 import {
   SOP_AGENT_NODE_TYPE,
+  outOfScopePortFields,
   prepareSopResumeState,
   sopCardResponseViolationOf,
   sopCheckpointFieldsOf,
@@ -2595,6 +2597,7 @@ export class ExecutionEngineService
         resumeCheckpoint,
         cachedOutput,
         payload: opts.payload,
+        ...outOfScopePortFields(node, outgoingEdgeMap),
       });
       if (turnOutcome === PARK_RELEASED) {
         return;
@@ -2973,6 +2976,7 @@ export class ExecutionEngineService
         resumeCheckpoint: opts.resumeCheckpoint,
         cachedOutput: opts.cachedOutput,
         payload: opts.payload,
+        ...outOfScopePortFields(opts.startNode, outgoingEdgeMap),
       });
       if (turnOutcome === PARK_RELEASED) {
         return { parked: true, output: undefined };
@@ -5982,7 +5986,11 @@ export class ExecutionEngineService
     node: Node,
     context: ExecutionContext,
     retryState: Record<string, unknown>,
-    opts?: { resumeMode?: boolean; nodeExecutionId?: string },
+    opts?: {
+      resumeMode?: boolean;
+      nodeExecutionId?: string;
+      outOfScopePortConnected?: boolean;
+    },
   ): {
     resumeState: Record<string, unknown>;
     initialAction: ContinuationPayload | undefined;
@@ -6088,7 +6096,13 @@ export class ExecutionEngineService
     if (!('rawConfig' in resumeState)) {
       resumeState.rawConfig = Object.freeze({ ...rawNodeConfig });
     }
-    prepareSopResumeState(node.type, resumeState, resolvedConfig, context);
+    prepareSopResumeState(
+      node.type,
+      resumeState,
+      resolvedConfig,
+      context,
+      opts?.outOfScopePortConnected,
+    );
 
     // 마지막 user message 를 replay 해 실패했던 LLM turn 을 재실행. lastUserMessage
     // 가 없으면 (옛 _retryState 호환) replay 없이 정상 wait loop 진입 — 그 경우
@@ -6621,6 +6635,7 @@ export class ExecutionEngineService
         nodeLabel: node.label ?? '',
         nodeType: node.type,
         ...sopEntryContextFields(node.type, context),
+        ...outOfScopePortFields(node, outgoingEdgeMap),
       };
 
       // Execute with potential retry
@@ -9779,6 +9794,32 @@ export class ExecutionEngineService
     // 명시 재설정 — 같은 Execution 행이 이전 중첩 park 의 stale stack 을 보유하지
     // 않도록(예: 중첩 park→재개→top-level 노드 park). version 으로 스키마 가드.
     execution.resumeCallStack = this.snapshotCallStack(context);
+  }
+
+  /**
+   * {@link stageDurableResumeSnapshot} 이 싣는 세 열만 바로 저장한다. 실행 중에 도는 첫 턴은 상태가 바뀌지 않아
+   * 상태 전이 저장에 실어 보낼 수 없다. 저장하지 않으면 턴을 돌리다 서버가 죽었을 때 앞 노드가 쌓은 고객 메시지가
+   * 사라지고, 서브 워크플로우 안의 노드를 크래시 재구동이 찾지 못한다.
+   *
+   * 실행이 이미 끝났거나 취소됐으면 쓰지 않는다. 그 취소는 이어지는 턴 경계 확인(`assertExecutionNotCancelled`)이 막는다.
+   */
+  public async saveDurableResumeSnapshot(
+    execution: Execution,
+    context: ExecutionContext,
+  ): Promise<void> {
+    this.stageDurableResumeSnapshot(execution, context);
+    const { conversationThread, userVariables, resumeCallStack } = execution;
+    await this.executionRepository
+      .createQueryBuilder()
+      .update(Execution)
+      .set({
+        conversationThread,
+        userVariables,
+        resumeCallStack,
+      } as QueryDeepPartialEntity<Execution>)
+      .where('id = :id', { id: execution.id })
+      .andWhere('status = :status', { status: ExecutionStatus.RUNNING })
+      .execute();
   }
 
   /**

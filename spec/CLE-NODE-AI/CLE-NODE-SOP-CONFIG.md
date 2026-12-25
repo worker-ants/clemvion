@@ -2,27 +2,27 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "45c04b3b5b1be38d5a708cd3e1466f9ec24eb62abe24fd363e2bd143df5d7f53"
+content_hash: "5f8766caa46df7d3ccdc222106f662b599400204981f997f6434aa52c4ba2f89"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "49877c47a52d1494797b8092cf2f4e331b6f4a7eea878a9b0636e3e25670ed87"
-etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
+mirror_sha256: "55d7ea61b53340d8292977b2bbecd82ef12c014f0a748a70630364668412341e"
+etag: "sha256-099bbde45f85596e2852e5ad1a7c2f90dba98e7aa7ea92fb9f75b152abb23e77"
 ---
-> 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 네 종 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
+> 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
 ## 개요
 
 이 문서는 [SOP 에이전트 노드](CLE-NODE-SOP.md)의 하위 문서로 설정 필드, 저장 · 실행 전 검증, 통합 참조, 설정 화면, 포트, 캔버스 요약을 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
 
-노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋)만 정한다. 어떻게 처리할지는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)에 있다.
+노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋), 앞뒤 노드와 고객 메시지를 주고받을지(켜고 끄는 설정 둘)만 정한다. 어떻게 처리할지는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)에 있다.
 
 ## 설정 필드
 
@@ -42,6 +42,8 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 | `maxTransitionsPerTurn` | 정수 1~50 | 아니요 | 10 | 아니요 | 턴당 이동 한도 |
 | `maxTurns` | 정수 0~200 | 아니요 | 30 | 아니요 | 최대 턴. 0 은 제한 없음 |
 | `toolTimeoutSec` | 정수 5~120 | 아니요 | 30 | 아니요 | 도구 호출 한 번의 시한(초) |
+| `outOfScopePort` | 참 · 거짓 | 아니요 | `false` | 아니요 | 범위 밖 문의 넘기기. 켜면 `out_of_scope` 포트가 생긴다([범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)) |
+| `carryOverMessage` | 참 · 거짓 | 아니요 | `false` | 아니요 | 앞 노드가 넘긴 고객 메시지로 첫 턴을 시작하기([고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기)) |
 
 - `connections` 의 키는 `http` · `cafe24` · `makeshop` · `email` · `webhook` 다섯뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
 - 어느 키가 필요한지는 절차집 승인 버전의 `services`(그 버전의 바인딩이 쓰는 서비스 유형 목록)가 정한다([절차집](../CLE-SOP/CLE-SOP-BOOK.md)).
@@ -51,7 +53,7 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 - 표현식은 `model` · `replyModel` 에서만 평가한다. 나머지 필드는 리터럴만 받는다. 절차집과 연결을 실행마다 바꾸면 저장 검증과 그래프 경고가 실제로 쓰는 값을 보지 못한다.
 - `toolTimeoutSec` 의 최댓값 120초는 도구 실행기의 대상 잠금 시간 `SOP_TOOL_TARGET_LOCK_MS`(기본 120초)를 넘지 않는다. 잠금 시간을 이 최댓값보다 짧게 설정하면 서버가 시작할 때 설정 에러로 멈춘다([대상 잠금](../CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금)). 최댓값을 올리려면 잠금 시간 기본값도 함께 올린다.
 - 턴당 LLM 호출 수 · 재진입 수 · 되묻기 수 · LLM 호출 시한 같은 나머지 한도는 서버 설정 `SOP_*` 다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도)). 노드 설정에 두지 않는다.
-- 고객 식별과 대화 시작 방식에는 설정 필드가 없다. 고객 식별은 엔진이 실행 입력의 `identity` 로 만든 principal 을 쓰고 대화는 고객의 첫 메시지로 시작한다([SOP 에이전트 노드](CLE-NODE-SOP.md#고객-식별)).
+- 고객 식별에는 설정 필드가 없다. 엔진이 실행 입력의 `identity` 로 만든 principal 을 쓴다([SOP 에이전트 노드](CLE-NODE-SOP.md#고객-식별)).
 
 ## 검증
 
@@ -84,7 +86,15 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 
 ### 그래프 경고
 
-절차집의 승인 상태와 바인딩, 연결의 권한 범위는 저장 요청 밖의 데이터라 백엔드만 판정할 수 있다. 저장 서비스가 그래프 경고에 덧붙인다. 심각도는 모두 `warning` 이다. 저장은 통과하고 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 경고가 실린다. 그래프 경고 조회(`GET /api/workflows/:id/graph-warnings`) 결과에도 덧붙는다. 응답 모양은 [그래프 경고 규칙 「평가 시점과 3중 가드」](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 편집기는 이 경고를 캔버스 노드 배지에 보인다([그래프 경고 규칙 「편집기의 백엔드 전용 경고 표시」](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
+심각도는 모두 `warning` 이고 저장과 실행을 막지 않는다. 판정하는 곳은 둘로 나뉜다.
+
+**설정과 연결선만 보는 경고**
+
+`sop_agent:out-of-scope-not-connected` 는 `outOfScopePort` 를 켰는데 `out_of_scope` 포트에 연결선이 없을 때 뜬다. 공유 패키지 규칙이라 편집기가 그래프를 고칠 때마다 판정하고 저장 응답의 `data.graphWarnings` 에는 싣지 않는다. 그래프 경고 조회 결과에는 실린다. 경고 원문(영문)은 「Connect the out-of-scope port to another node. Until it's connected, out-of-scope inquiries aren't passed on and the agent keeps asking the customer to clarify.」이고 한국어 문구는 「범위 밖 포트를 다른 노드에 연결해 주세요. 연결하기 전에는 범위 밖 문의를 넘기지 않고 고객에게 계속 되물어요.」다.
+
+**백엔드 전용 경고 네 종**
+
+절차집의 승인 상태와 바인딩, 연결의 권한 범위는 저장 요청 밖의 데이터라 백엔드만 판정할 수 있다. 저장 서비스가 그래프 경고에 덧붙인다. 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 경고가 실린다. 그래프 경고 조회(`GET /api/workflows/:id/graph-warnings`) 결과에도 덧붙는다. 응답 모양은 [그래프 경고 규칙 「평가 시점과 3중 가드」](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 편집기는 이 경고를 캔버스 노드 배지에 보인다([그래프 경고 규칙 「편집기의 백엔드 전용 경고 표시」](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
 
 | 규칙 ID | 조건 | params |
 | --- | --- | --- |
@@ -127,7 +137,7 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 
 ## 설정 화면
 
-설정 패널은 위에서부터 다섯 묶음이다. 화면 문구는 해요체다.
+설정 패널은 위에서부터 여섯 묶음이다. 화면 문구는 해요체다.
 
 | 묶음 | 내용 |
 | --- | --- |
@@ -136,6 +146,7 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 | 모델 | 판단용 모델 설정 · 모델, 응답 작성용 모델 설정 · 모델. 응답 작성용 아래에 「비우면 판단용 모델로 답변을 써요」를 보인다 |
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
 | 한도 | 턴당 이동 한도, 최대 턴, 도구 호출 시한. 최대 턴 아래에 「0 이면 제한하지 않아요」를 보인다 |
+| 대화 넘기기 | 스위치 둘. 「범위 밖 문의를 다른 노드로 넘기기」 아래에 「절차집에 없는 문의가 두 번 이어지면 답하지 않고 범위 밖 포트로 나가요. 답은 이어진 노드가 해요.」를, 「앞 노드가 넘긴 메시지로 바로 시작하기」 아래에 「앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.」를 보인다 |
 
 - 절차집을 바꾸면 연결 묶음을 새 절차집 기준으로 다시 그린다. 이미 고른 연결은 지우거나 덮어쓰지 않는다. 절차집을 고를 때 채우는 것은 빈 칸뿐이다.
 - 승인 버전이 없으면 연결 묶음에 「절차집을 승인하면 필요한 연결이 보여요」를 보인다.
@@ -145,7 +156,7 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 - 절차집 링크는 [절차집 상세 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md#상세)으로 간다.
 - 권한 부족 경고는 그래프 경고 `sop_agent:connection-permission` 이다. 편집기의 백엔드 전용 경고([그래프 경고 규칙 「편집기의 백엔드 전용 경고 표시」](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시))에 이 노드의 그 경고가 있으면 `params.service` 의 연결 칸 아래에 보인다. 문구는 그 규칙의 경고 문구이고 operation 목록(`params.operations`)이 들어간다.
 - 패널에서 그 연결 칸을 다른 통합으로 바꾸면 `변경 저장` 전이어도 경고를 숨긴다. 경고는 판정한 연결 기준이라 새 연결에는 맞지 않는다. 변경을 적용하고 워크플로우를 저장하면 새 연결로 다시 판정한다.
-- 권한 부족 경고를 뺀 나머지 그래프 경고 세 종(`sop_agent:book-not-approved` · `sop_agent:connection-missing` · `sop_agent:member-source-mismatch`)은 설정 패널에 따로 보이지 않고 캔버스 노드 배지에 보인다.
+- 권한 부족 경고를 뺀 나머지 그래프 경고는 설정 패널에 따로 보이지 않고 캔버스 노드 배지에 보인다.
 - 팔레트 도움말과 노드 선택 질문은 부모 문서의 [노드 등록](CLE-NODE-SOP.md#노드-등록)이 정한다.
 
 ## 포트
@@ -156,12 +167,13 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 | `completed` | 출력 | 시스템 | 요청 건이 하나 이상 있고 모두 끝났다 |
 | `handoff` | 출력 | 시스템 | 처리 넘김 사유가 생겼다 |
 | `user_ended` | 출력 | 시스템 | 고객이 대화를 끝냈거나 대화 종료 명령이 왔다 |
-| `max_turns` | 출력 | 시스템 | 최대 턴이나 세션 LLM 호출 한도에 닿았다. 다만 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · 대화 끝이 이미 정해진 턴은 `max_turns` 가 아니라 정해진 대로 `handoff` · `completed` · `user_ended` 로 나간다([한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
+| `max_turns` | 출력 | 시스템 | 최대 턴이나 세션 LLM 호출 한도에 닿았다. 다만 처리 넘김 · 모두 끝남 · 대화 끝 · 범위 밖 문의가 이미 정해진 턴은 한도에 닿아도 정해진 포트로 나간다([한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
+| `out_of_scope` | 출력 | 시스템 | 범위 밖 문의가 이어졌다. `outOfScopePort` 를 켠 노드에만 있다([범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)) |
 | `error` | 출력 | 에러 | 설정 확인 실패, LLM 장애, 분류되지 않은 예외 |
 
-- 출력 포트 다섯 개는 늘 보인다. 설정에 따라 늘거나 줄지 않는다. 조건 포트와 도구 포트는 없다.
+- `out_of_scope` 를 뺀 출력 포트 다섯 개는 늘 보인다. `out_of_scope` 는 `outOfScopePort` 를 켜면 `max_turns` 와 `error` 사이에 생기고 끄면 사라진다. 조건 포트와 도구 포트는 없다.
 - 시스템 포트는 파란색, `error` 는 빨간색으로 그린다. 색과 예약어 규칙은 [노드 출력 포트와 흐름](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md)을 따른다. `handoff` 는 이 노드와 함께 예약어에 들어갔다.
-- 연결하지 않은 출력 포트로 나가면 그 경로는 끝난다. 처리 넘김을 받을 경로가 없으면 고객 응대가 끊기므로 사용 안내에서 `handoff` 연결을 권한다.
+- 연결하지 않은 출력 포트로 나가면 그 경로는 끝난다. `out_of_scope` 만 예외로 연결선이 없으면 이 포트로 나가지 않는다([근거](CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). 처리 넘김을 받을 경로가 없으면 고객 응대가 끊기므로 사용 안내에서 `handoff` 연결을 권한다.
 
 ## 캔버스 요약
 
@@ -176,13 +188,14 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 ## 구현 위치
 
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts` 설정 스키마, 노드 경고 `sop_agent:no-procedure-book`, 출력 포트, 캔버스 요약
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 그래프 경고 판정. 평가기 · 등록부 · 판정용 값 조회는 [그래프 경고 규칙 「구현 위치」](../CLE-WF/CLE-WF-WARN.md#구현-위치)에 있다
+- `codebase/packages/graph-warning-rules/` 의 `sop_agent:out-of-scope-not-connected`
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 백엔드 전용 그래프 경고 판정. 평가기 · 등록부 · 판정용 값 조회는 [그래프 경고 규칙 「구현 위치」](../CLE-WF/CLE-WF-WARN.md#구현-위치)에 있다
 - `codebase/backend/src/modules/integrations/sop-agent-config-check.ts` 저장 검증(설정 모양, 새로 넣거나 바꾼 연결의 서비스 유형 · 기준 URL)
 - `codebase/backend/src/modules/integrations/node-integration-refs.ts` 통합 참조 목록, `codebase/frontend/src/lib/integrations/node-integration-refs.ts` 프런트 사본
 - `codebase/backend/src/modules/integrations/node-integration-ref-check.ts` 절차집 참조 판정. 절차집 조회 위치는 [통합 참조 「구현 위치」](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/sop-connections.ts` 연결 키
 - 설정 화면은 수작업 폼 트랙이고 경로는 [트랙 배정 현황](../CLE-WF/CLE-WF-NODEPANEL-AUTOFORM.md#트랙-배정-현황)이 모은다. 절차집 목록은 `codebase/frontend/src/lib/api/procedure-books.ts` 로 읽는다
-- `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨, 노드 경고 문구, 그래프 경고 네 종의 한국어 문구(`GRAPH_WARNING_KO`)
+- `codebase/frontend/src/lib/i18n/backend-labels.ts` 필드 라벨, 노드 경고 문구, 그래프 경고의 한국어 문구(`GRAPH_WARNING_KO`)
 
 ## Rationale
 
@@ -280,7 +293,7 @@ etag: "sha256-6b85768d0cd0b24dc25fdf65abfa94610778231c980e0c703af8b658b34ec886"
 
 결정일: 2026-12-10
 
-그래프 경고 네 종 가운데 설정 패널에 보이는 것은 권한 부족 경고(`sop_agent:connection-permission`) 하나다([설정 화면](#설정-화면)).
+백엔드 전용 그래프 경고 네 종 가운데 설정 패널에 보이는 것은 권한 부족 경고(`sop_agent:connection-permission`) 하나다([설정 화면](#설정-화면)).
 
 - 권한 부족은 서버가 연결의 자격 증명을 읽어야 알 수 있다. 패널은 이것을 스스로 판정할 수 없다. 고칠 곳은 그 서비스의 연결 칸이다. 그래서 `params.service` 의 연결 칸 아래에 보인다.
 - 나머지 세 경고는 고칠 곳이 연결 칸 하나로 정해지지 않는다. 회원 ID 출처 불일치는 웹채팅 트리거를 고쳐야 풀린다. 그래서 캔버스 노드 배지에만 보인다.

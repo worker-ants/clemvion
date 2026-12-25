@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM-REPLY"
 title: "SOP 턴 처리 — 응답 작성과 안내 문서 검색"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-LLM"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-LLM"]
 area: "CLE-SOP"
-content_hash: "d73417fef417a023eb33a5feb92494b18981761d45bd637902d2d17f8421f302"
+content_hash: "e85277b98f9602e6484c58671de1177bcc3d6dd56b76ae826d500de9eeebd1fd"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "6ae5213c3ceb97fc32b8dffeea8c65e3c452d1e962d6aea3e155b99f77615688"
-etag: "sha256-2de7ceae89d4a7d843a8cc807ee368b9fcf20982aefb0b47a7843474c111d4ab"
+mirror_sha256: "df5f9e05691fef54788ec063ad0c86af8de4671bf9b447d23bc701cfb5b22b1c"
+etag: "sha256-9b0aa88a6d2a0ecc3be6baaa979d8dd4b5e1eef9022ff16c38b0116b5b81e08b"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-2de7ceae89d4a7d843a8cc807ee368b9fcf20982aefb0b47a7843474c111d4ab"
 
 ## 응답 작성
 
-턴마다 응답 작성을 한 번 부른다. 여러 요청 건을 처리한 턴도 응답은 하나다.
+턴마다 응답 작성을 한 번 부른다. 여러 요청 건을 처리한 턴도 응답은 하나다. `out_of_scope` 로 끝나는 턴에는 부르지 않는다([범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)). 안내 문서 검색도 부르지 않고 응답은 빈 문자열이다.
 
 | 재료 | 내용 |
 | --- | --- |

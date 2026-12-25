@@ -42,9 +42,11 @@ export interface ParkEntryDispatch {
   selects(sel: ParkEntrySelector): boolean;
   /**
    * 대기 노드를 park 한다 (`waitForFormSubmission` / `waitForButtonInteraction` /
-   * `waitForAiConversation` 위임).
+   * `waitForAiConversation` 위임). `waitForAiConversation` 은 핸들러가 첫 턴의 입력을
+   * 실었으면 park 하지 않고 그 턴을 돌린다(CLE-NODE-SOP-CARRY 「첫 턴」).
    * @returns `PARK_RELEASED` = fresh top-level park 으로 세그먼트 종료 (호출측이
-   *          사이트별 escape 로 코루틴 unwind) · `void` = 진행 계속.
+   *          사이트별 escape 로 코루틴 unwind) · `void` = 진행 계속. 첫 턴에서 대화가
+   *          끝났을 때도 `void` 다.
    */
   handle(ctx: ParkEntryContext): Promise<ProcessTurnResult>;
 }

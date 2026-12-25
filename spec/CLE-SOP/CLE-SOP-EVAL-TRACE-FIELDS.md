@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "d2dc823a731d55b121e370f9f40bf6f3ee70c373b6b03464f0610b8c36f47883"
+content_hash: "1d30200e366209046fd18661a647db2cad5f1e4832917dc1dbea5496faa7e24d"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "eb6b2df0332146110fe83fda531b2bee0909d0b568706e315189a406f34cd3e1"
-etag: "sha256-75f7879d5b4b5a35e467aa0bab76ddc7f04219f15c2efd730a05fba6dc0eb65c"
+mirror_sha256: "f3b40dcd264f6edd2f0202bfdb7ebe1adf6977131c60614535796b0507af79a2"
+etag: "sha256-9eecb8f3a87b45bb935d2146bfa35af07c7d2d09301b3fe046625112c2f28a1c"
 ---
 ## 개요
 
@@ -142,7 +142,7 @@ etag: "sha256-75f7879d5b4b5a35e467aa0bab76ddc7f04219f15c2efd730a05fba6dc0eb65c"
 
 ## 받지 못한 발화
 
-`unmatched` 는 메시지 턴의 처리 단계가 모두 끝난 뒤 응답을 작성하기 직전에 한 번 판정한다. 개념이 「해당 없음」이어도 되묻던 요청 건의 답일 수 있어서 누가 메시지를 받았는지는 처리가 끝나야 안다. 무엇을 세는지는 [받지 못한 발화](CLE-SOP-EVAL.md#받지-못한-발화)가 정한다.
+`unmatched` 는 메시지 턴의 처리 단계가 모두 끝난 뒤 응답을 작성하기 직전에 한 번 판정한다. 개념이 「해당 없음」이어도 되묻던 요청 건의 답일 수 있어서 누가 메시지를 받았는지는 처리가 끝나야 안다. runner 는 같은 판정으로 [범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)도 가린다. 그래서 `out_of_scope` 로 나가는 턴에도 `unmatched` 가 남는다. 무엇을 세는지는 [받지 못한 발화](CLE-SOP-EVAL.md#받지-못한-발화)가 정한다.
 
 요청 건이 이 턴 메시지를 받았다는 것은 아래 가운데 하나다.
 

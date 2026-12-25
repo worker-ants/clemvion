@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "d9bdea2d4cefa4ff65859612325759e8f025398476a34a06c94bc323f2f1a9d4"
+content_hash: "680f79e6f27be5d4d3ec3895e25358580d0fa9b79a1ee76888fe1d18e632dbf2"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "41d13a09fb15ed4d7485b9fa9ce02d8e07f9a546140486e2b81067cc56fc62ea"
-etag: "sha256-1a997486b14e8912537e5c23a739ab06f4136c04695d54524513fd4373a11899"
+mirror_sha256: "b4c54b4683988b292e70945e6b10554883c4937352b937608a517c951a5ae55c"
+etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
 ---
 ## 개요
 
@@ -33,12 +33,13 @@ etag: "sha256-1a997486b14e8912537e5c23a739ab06f4136c04695d54524513fd4373a11899"
 | 처리 넘김 | `ended`, `handoff` 포트 | `result`(`handoff` 채움) | `handoff` |
 | 고객 종료 | `ended`, `user_ended` 포트 | `result` | `user_ended` |
 | 최대 턴 | `ended`, `max_turns` 포트 | `result` | `max_turns` |
+| 범위 밖 문의 | `ended`, `out_of_scope` 포트 | `result`(`customerMessage` 채움) | `out_of_scope` |
 | 에러 | `ended`, `error` 포트 | `error` · `result` | `error` |
 | 취소 | 출력 없음. 노드 실행이 `cancelled` | 없음 | 없음 |
 | 재개 정리 | 노드 출력 없음. 엔진이 노드 실행을 `failed` 로 정리한다 | 없음 | 없음 |
 
 - 「에러」 행은 출력의 모양이다. 첫 진입 확인 실패와 재개 턴 에러가 모두 이 모양으로 나간다. 노드 실행은 두 경우 모두 엔진이 `failed` 로 마감하고 그 출력을 `execution.node.failed` 에 싣는다. 그 뒤의 진행만 다르다.
-- 첫 진입 확인 실패는 대화가 시작되기 전이라 `result` 에 빈 요청 건 목록과 `turnCount: 0` 만 싣는다. 대기에 들어가기 전이므로 일반 노드의 `error` 포트 규칙을 따른다. 연결선이 있으면 다음 노드로 가고 없으면 워크플로우를 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
+- 첫 진입 확인 실패는 대화가 시작되기 전이라 `result` 에 빈 요청 건 목록과 `turnCount: 0` 을 싣는다. 이 실행에서 이 노드가 앞서 이어받은 고객 메시지가 있으면 `carriedMessage` 도 싣는다. 나머지 필드는 싣지 않는다. 대기에 들어가기 전이므로 일반 노드의 `error` 포트 규칙을 따른다. 연결선이 있으면 다음 노드로 가고 없으면 워크플로우를 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
 - 재개 턴 에러는 AI 에이전트 멀티턴과 같이 실행을 바로 `failed` 로 끝낸다. `error` 포트에 연결선이 있어도 다음 노드는 돌지 않는다. 마지막 턴 재시도는 이렇게 실패한 실행에서 시작한다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)).
 - 핸들러는 재개 턴의 에러 출력을 정상 턴 결과로 돌려주지 않고 엔진의 턴 에러 처리에 넘긴다. 정상 결과로 돌려주면 노드 실행이 `completed` 로 끝난다.
 - 취소는 재개 턴을 시작하기 전에 실행이 이미 중지된 경우다. 엔진이 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 엔진이 노드 취소 신호를 넘기고 그 신호가 중단된 경우도 같다. 이 경우는 앞으로 엔진이 신호를 넘길 때의 계약이다. 실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 턴을 끊지 않는다([실행 — 시간 한도와 취소](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)).
@@ -60,6 +61,8 @@ etag: "sha256-1a997486b14e8912537e5c23a739ab06f4136c04695d54524513fd4373a11899"
 | `config.maxTransitionsPerTurn` | number | 핸들러가 기본값 10 을 채운다 |
 | `config.maxTurns` | number | 핸들러가 기본값 30 을 채운다. 0 은 제한 없음 |
 | `config.toolTimeoutSec` | number | 핸들러가 기본값 30 을 채운다 |
+| `config.outOfScopePort?` | boolean | 설정하지 않으면 꺼진 것과 같다 |
+| `config.carryOverMessage?` | boolean | 설정하지 않으면 꺼진 것과 같다 |
 
 - 통합 ID 는 설정 에코에만 있고 `output` 에는 싣지 않는다([Principle 1.1](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)). 자격 증명은 어디에도 싣지 않는다.
 - `model` · `replyModel` 이 표현식이면 원문을 싣는다. 평가한 판단용 모델은 `meta.model` 에 있다.
@@ -72,10 +75,12 @@ interface SopAgentResult {
   endReason: SopAgentEndReason | null;    // 대기 중이면 null
   definitionVersion: number | null;       // 마지막 턴에 쓴 승인 버전
   turnCount: number;
-  message: string;                        // 마지막 응답
+  message: string;                        // 마지막 응답. out_of_scope 로 끝나면 빈 문자열
   messages: unknown[];                    // AI 에이전트 멀티턴과 같은 형식
   cases: SopCaseOutput[];
   handoff: SopHandoffOutput | null;
+  customerMessage?: string;               // out_of_scope 로 끝날 때만. 넘기는 고객 메시지
+  carriedMessage?: { seq: number; text: string }; // 포트로 끝날 때. 마지막으로 이어받은 고객 메시지
   principal: {
     userId: string;
     method: 'hmac';
@@ -99,6 +104,9 @@ interface SopCaseOutput {
 
 - `cases` 는 세션의 모든 요청 건이다. 응답과 노드 출력에서 빼기로 한 요청 건은 싣지 않는다([요청 건과 절차 진행](../CLE-SOP/CLE-SOP-TURN-CASE.md#한-메시지의-여러-요청-1단계)).
 - 노드가 포트로 나갈 때 `idle` 요청 건은 `done` 으로 바꾼다. `handoff` 면 할 일이 남은 다른 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 진행 중 상태를 그대로 싣는다. `user_ended` · `max_turns` 면 어디서 멈췄는지 다음 노드가 볼 수 있다. 재개 턴 에러는 다음 노드로 가지 않으므로 실패한 노드 실행의 출력에서 본다.
+- `customerMessage` 는 되물은 메시지와 마지막 메시지를 받은 순서대로 줄바꿈으로 이은 글이다([범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)). 고객이 첫 메시지에 문의를 적고 두 번째에 「네, 그거요」라고만 답할 수 있어서 둘을 함께 넘긴다. 다음 노드는 이 글을 표현식으로 쓸 수 있다. 다른 포트로 끝나면 이 필드가 없다. 그래서 `outOfScopePort` 를 켜지 않은 노드의 출력에는 늘 없다.
+- `out_of_scope` 로 끝나면 `message` 는 빈 문자열이다. 앞 턴의 응답을 실으면 다음 노드가 이미 보낸 되묻는 말을 다시 보일 수 있다.
+- `carriedMessage` 는 이 실행에서 이 노드가 이어받은 메시지가 있을 때만 있다. 고객이 보낸 마지막 메시지 하나의 번호와 글이고 `customerMessage` 처럼 합친 글이 아니다. 다시 들어온 노드가 같은 메시지를 또 이어받지 않게 견주는 값이다.
 - `done` 은 실행했다는 뜻이 아니다. 실행 여부는 `actions` 의 `outcome` 으로 판단한다.
 - `values` 의 키는 절차집이 정한 필요 값 이름이다. `source` 는 [값 출처와 검증](../CLE-SOP/CLE-SOP-TURN-VALID.md)의 출처 태그다. 이 `source` 는 문자열이다. `principal.source` 와 `identity.source` 는 회원 ID 출처를 담은 객체라서 이름만 같고 뜻이 다르다.
 - `principal` 은 이번 실행에 쓴 검증된 고객이다. 고객이 없으면 `null` 이다. 대기 출력에도 같은 값을 싣는다.
@@ -147,12 +155,13 @@ interface SopHandoffOutput {
 
 - 세 묶음과 에러 계약. `output.error.details.retryable` 을 늘 싣고 에러에도 `output.result` 를 함께 남긴다.
 - 토큰 회계. `meta.model` · `meta.inputTokens` · `meta.outputTokens` · `meta.totalTokens` · `meta.thinkingTokens` · `meta.durationMs` 를 싣는다. 토큰은 노드 진입부터 지금까지 성공한 LLM 호출의 합이다. `meta.model` 은 판단용 모델이다.
+- 포트로 끝난 출력에는 `meta.openedCaseCount` 도 싣는다. 이 실행에서 이 노드가 지금까지 연 요청 건 수이고 다시 들어올 때 요청 건 번호를 이어 세는 데 쓴다. `outOfScopePort` 와 `carryOverMessage` 를 모두 끈 노드에도 싣는다. 이 값이 생기기 전에 끝난 출력에는 없다([다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)).
 - 재개 직후 한 번 내는 `output.interaction`.
 
 다른 점:
 
-- 조건 포트가 없다. 출력 포트는 다섯 개로 고정이다.
-- `cases` · `handoff` · `principal` · `sessionId` 는 이 노드에만 있다.
+- 작성자가 정하는 조건 포트가 없다. 설정으로 켜는 포트는 `out_of_scope` 하나다.
+- `cases` · `handoff` · `customerMessage` · `carriedMessage` · `principal` · `sessionId` 는 이 노드에만 있다.
 - 종료 사유 도메인이 따로 있다.
 - `meta.turnDebug` 항목에 `toolCalls` · RAG · MCP 진단을 싣지 않는다. 도구 호출은 추적 이벤트에 있다.
 - [출력 구조 색인](CLE-NODE-AI-COMMON-OUTPUT.md#출력-구조-색인)과 [에러 계약](CLE-NODE-AI-COMMON-OUTPUT.md#에러-계약)의 노드별 코드 표에 이 노드의 줄을 더한다.
@@ -162,11 +171,12 @@ interface SopHandoffOutput {
 `@workflow/ai-end-reason` 에 SOP 노드의 종료 사유 집합을 더한다.
 
 ```ts
-type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 'error';
+type SopAgentEndReason =
+  | 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 'out_of_scope' | 'error';
 ```
 
 - `ConversationEndReason` 합집합과 `CONVERSATION_END_REASONS` 목록에 넣는다. 대화 종료 이벤트와 외부 표면이 이 값을 그대로 쓴다.
-- `handoff` 는 새 값이다. 나머지 넷은 다른 AI 노드에도 있는 값이다.
+- `handoff` 와 `out_of_scope` 는 이 노드에만 있는 값이다. 나머지 넷은 다른 AI 노드에도 있다.
 - 값 목록의 정본은 패키지다. [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)의 AI 노드 종료 사유 절에도 이 집합을 올린다.
 
 ## LLM 호출 기록
@@ -175,6 +185,7 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 - `turnIndex` 는 AI 에이전트 멀티턴과 같은 규칙으로 센다. `llmCalls` 에는 그 턴의 LLM 호출을 부른 순서대로 싣는다. 형식은 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT-DEBUG.md)의 LLM 호출 기록이다.
 - 연산 이름(분류 · 추출 · 판정 · 작성)과 프롬프트 버전은 항목에 넣지 않는다. 추적의 `llm` 이벤트가 `turnIndex` 와 `callIndex` 로 이 항목을 가리키며 연산 이름을 싣는다.
 - 저장 시점은 턴 끝이다. 입력 대기 · 출력 포트 · 재개 턴 에러의 저장과 같은 트랜잭션에 그 턴의 추적 이벤트와 함께 넣는다. 턴 중간에는 저장하지 않는다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)).
+- `out_of_scope` 로 끝나는 턴의 항목에는 응답 작성 호출이 없다.
 - 대화 종료 명령으로 끝나면 LLM 을 부르지 않으므로 항목을 더하지 않는다. 추적에는 `node_end` 이벤트 하나만 남는다.
 - 턴이 중간에 끊기면(크래시) 그 턴의 항목도 추적 이벤트도 남지 않는다. 그래서 탭에 그 턴의 묶음이 없다.
 - 실행 중지 · 실행 시간 한도 · 안전 종료로 실행이 먼저 끝나 그 턴의 저장이 종결 가드에 막혀도 같다([실행 — 턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)).
@@ -229,7 +240,7 @@ type SopAgentEndReason = 'completed' | 'handoff' | 'user_ended' | 'max_turns' | 
 
 | 문서 | 다루는 것 | 다루는 요구 내용 |
 | --- | --- | --- |
-| [출력 예시](CLE-NODE-SOP-OUTPUT-CASES.md) | 입력 대기부터 에러까지 여덟 케이스의 예시 JSON 과 필드 표 | 포트로 나갈 때와 턴이 에러로 끝날 때 싣는 출력 |
+| [출력 예시](CLE-NODE-SOP-OUTPUT-CASES.md) | 입력 대기부터 에러까지 아홉 케이스의 예시 JSON 과 필드 표 | 포트로 나갈 때와 턴이 에러로 끝날 때 싣는 출력 |
 
 요구사항 번호는 [SOP 에이전트 노드 「하위 문서」](CLE-NODE-SOP.md#하위-문서)에 있다.
 

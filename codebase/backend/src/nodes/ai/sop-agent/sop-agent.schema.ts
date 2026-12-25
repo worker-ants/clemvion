@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sopAgentGraphWarningRules } from '@workflow/graph-warning-rules';
 import { isUuidShaped } from '../../../common/utils/uuid';
 import {
   SOP_CONNECTION_SERVICES,
@@ -12,7 +13,8 @@ import {
 /*
  * SOP 에이전트 노드(`sop_agent`)의 설정 · 포트 · 메타데이터(CLE-NODE-SOP 「노드 등록」, CLE-NODE-SOP-CONFIG).
  *
- * 노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋)만 정한다. 어떻게 처리할지는 절차집에 있다.
+ * 노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋), 다른 노드와 대화를 주고받을지(대화
+ * 넘기기 둘)만 정한다. 어떻게 처리할지는 절차집에 있다.
  * 다른 AI 노드와 달리 대화 맥락 · 메모리 · 시스템 컨텍스트 필드가 없다(CLE-NODE-AI-COMMON 「SOP 에이전트 노드」).
  */
 
@@ -116,12 +118,35 @@ export const sopAgentNodeConfigSchema = z
       .meta({
         ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 13 },
       }),
+    /** 켜면 `out_of_scope` 포트가 보이고, 포트가 이어졌을 때 범위 밖 문의를 답하지 않고 넘긴다(REQ-SOPNODE-044 · 045). */
+    outOfScopePort: z
+      .boolean()
+      .default(false)
+      .meta({
+        ui: {
+          label: 'Pass Out-of-Scope Inquiries',
+          widget: 'checkbox',
+          order: 14,
+        },
+      }),
+    /** 켜면 앞 노드가 답하지 않고 넘긴 고객 메시지로 첫 턴을 바로 돌린다(CLE-NODE-SOP-CARRY). */
+    carryOverMessage: z
+      .boolean()
+      .default(false)
+      .meta({
+        ui: {
+          label: 'Start with Passed Message',
+          widget: 'checkbox',
+          order: 15,
+        },
+      }),
   })
   .passthrough();
 export type SopAgentConfig = z.infer<typeof sopAgentNodeConfigSchema>;
 
 /**
- * 출력 포트 다섯 개는 늘 보인다(REQ-SOPNODE-012). 시스템 포트는 파란색, `error` 는 빨간색으로 그린다(CLE-NODE-OUTPUT-FLOW).
+ * 출력 포트. `out_of_scope` 는 `outOfScopePort` 를 켰을 때만 보이고 나머지 다섯 개는 늘 보인다(REQ-SOPNODE-012 · 044).
+ * 시스템 포트는 파란색, `error` 는 빨간색으로 그린다(CLE-NODE-OUTPUT-FLOW).
  * 포트 ID 는 종료 사유 `SopAgentEndReason`(`@workflow/ai-end-reason`) 값과 같다.
  */
 export const sopAgentNodePorts: NodePorts = {
@@ -131,6 +156,7 @@ export const sopAgentNodePorts: NodePorts = {
     { id: 'handoff', label: 'Handoff', type: 'system' },
     { id: 'user_ended', label: 'User Ended', type: 'system' },
     { id: 'max_turns', label: 'Max Turns', type: 'system' },
+    { id: 'out_of_scope', label: 'Out of Scope', type: 'system' },
     { id: 'error', label: 'Error', type: 'error' },
   ],
 };
@@ -217,6 +243,11 @@ export const sopAgentNodeMetadata: NodeComponentMetadata = {
   icon: 'ListChecks',
   color: '#10B981',
   executionMetadata: { kind: 'standard' },
+  isDynamicPorts: true,
+  dynamicPorts: {
+    kind: 'config-gated',
+    gates: [{ portId: 'out_of_scope', field: 'outOfScopePort' }],
+  },
   // 절차집 이름이 없으면 절차집 ID 를 경고 색으로 보인다. 절차집이 비면 아래 노드 경고가 요약보다 먼저 보인다.
   summaryTemplate: {
     template: '{{procedureBookName|fallback:procedureBookId}} · {{model}}',
@@ -229,5 +260,6 @@ export const sopAgentNodeMetadata: NodeComponentMetadata = {
       message: 'Procedure book must be selected.',
     },
   ],
+  graphWarningRules: sopAgentGraphWarningRules,
   validateConfig: validateSopAgentConfig,
 };

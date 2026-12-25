@@ -40,6 +40,30 @@ describe('SOP 체크포인트 필드', () => {
     });
   });
 
+  it('이어받은 메시지의 두 필드는 있을 때만 싣고 읽는다', () => {
+    const carried = {
+      carriedOver: true,
+      carriedMessage: { seq: 3, text: '문의' },
+    };
+    expect(pickSopCheckpointFields({ ...resume(), ...carried })).toEqual({
+      ...resume(),
+      ...carried,
+    });
+    expect(readSopCheckpoint({ ...resume(), ...carried })).toMatchObject(
+      carried,
+    );
+  });
+
+  it.each([
+    { carriedOver: 'true', carriedMessage: { seq: 'x', text: '문의' } },
+    { carriedOver: false, carriedMessage: null },
+  ])('이어받은 메시지의 모양이 맞지 않으면 없는 것으로 읽는다: %j', (bad) => {
+    const read = readSopCheckpoint({ ...resume(), ...bad });
+    expect(read).not.toBeNull();
+    expect(read).not.toHaveProperty('carriedOver');
+    expect(read).not.toHaveProperty('carriedMessage');
+  });
+
   it('형식이 맞으면 읽는다', () => {
     expect(readSopCheckpoint(resume())).toEqual({
       state: createInitialSopRunnerState(),

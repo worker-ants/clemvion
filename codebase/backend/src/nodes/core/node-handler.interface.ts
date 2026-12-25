@@ -303,8 +303,8 @@ export interface ParallelBranchContext extends ExecutionContext {
 
 /**
  * SOP 에이전트 노드 전용 맥락([실행 컨텍스트](CLE-EXEC-CONTEXT) 규칙 3). 엔진이 `sop_agent` 노드를 실행할 때만 채운다.
- * 두 필드 모두 다른 노드 핸들러에는 보이지 않는다. 재개 체크포인트에 넣지 않고 재개할 때마다 엔진이 실행 입력에서 다시
- * 만든다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
+ * 이 필드들은 다른 노드 핸들러에는 보이지 않는다. 재개 체크포인트에 넣지 않고 재개할 때마다 엔진이 다시 만든다. 고객 식별은
+ * 실행 입력에서, 연결 여부는 그래프에서 읽는다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
  */
 export interface SopAgentExecutionContext extends ExecutionContext {
   /** 실행 입력의 최상위 `identity` 를 서버가 검증한 결과(`verifiedPrincipalOf`). 검증된 고객이 없으면 `null` 이다. */
@@ -314,6 +314,11 @@ export interface SopAgentExecutionContext extends ExecutionContext {
    * `null` 이다. runner 가 `turn_start` 추적에만 싣는다. 권한 판단에는 `principal` 만 쓴다.
    */
   identity: TriggerIdentity | null;
+  /**
+   * `out_of_scope` 포트에서 나가는 연결선이 있는지. 그 턴이 끝난 뒤 엔진이 따라갈 그래프에서 본다. 되돌아가는 연결선도 센다.
+   * 노드 설정이나 표현식으로 넣을 수 없다.
+   */
+  outOfScopePortConnected?: boolean;
 }
 
 export interface ValidationResult {

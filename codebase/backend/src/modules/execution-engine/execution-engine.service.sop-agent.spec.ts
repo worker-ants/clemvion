@@ -36,6 +36,7 @@ import {
   type SopTurnResult,
 } from '../sop/runner';
 import { FormValidationError } from './workflow-errors';
+import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';
 import type { ExpressionContext as EngineContext } from '@workflow/expression-engine';
 
 /**
@@ -83,7 +84,11 @@ type CheckpointSubject = {
     node: unknown,
     context: unknown,
     retryState: Record<string, unknown>,
-    opts?: { resumeMode?: boolean; nodeExecutionId?: string },
+    opts?: {
+      resumeMode?: boolean;
+      nodeExecutionId?: string;
+      outOfScopePortConnected?: boolean;
+    },
   ) => { resumeState: Record<string, unknown>; initialAction: unknown };
   contextService: {
     createContext: (
@@ -194,6 +199,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       checkpoint: Record<string, unknown>,
       triggerData?: Record<string, unknown>,
       type = 'sop_agent',
+      opts: { outOfScopePortConnected?: boolean } = {},
     ): Record<string, unknown> {
       const cp = subject();
       const ctx = cp.contextService.createContext('exec-sop-1', 'wf-1', {
@@ -209,7 +215,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
         },
         ctx,
         { schemaVersion: 1, messages: [], turnCount: 1, ...checkpoint },
-        { resumeMode: true, nodeExecutionId: 'ne-sop' },
+        { resumeMode: true, nodeExecutionId: 'ne-sop', ...opts },
       ).resumeState;
     }
 
@@ -264,6 +270,32 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       expect(() => reenter({ ...sopCheckpointFields(), ...patch })).toThrow(
         'SOP resume state is unreadable',
       );
+    });
+
+    // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」. 연결 여부는 저장하지 않고 재개할 때마다 엔진이 그 턴의 그래프에서 다시 본다.
+    it.each([
+      ['이어졌다', { outOfScopePortConnected: true }, true],
+      ['이어지지 않았다', { outOfScopePortConnected: false }, false],
+      ['넘기지 않았다', {}, false],
+    ])(
+      'out_of_scope 포트 연결 여부를 넘긴 값대로 넣는다: %s',
+      (_name, opts, expected) => {
+        const resume = reenter(
+          // 저장된 값이 남아 있어도 쓰지 않는다.
+          { ...sopCheckpointFields(), outOfScopePortConnected: true },
+          undefined,
+          'sop_agent',
+          opts,
+        );
+        expect(resume.outOfScopePortConnected).toBe(expected);
+      },
+    );
+
+    it('다른 노드 타입의 재개 상태에는 연결 여부를 넣지 않는다', () => {
+      const resume = reenter({}, undefined, 'ai_agent', {
+        outOfScopePortConnected: true,
+      });
+      expect(resume).not.toHaveProperty('outOfScopePortConnected');
     });
 
     it('다른 노드 타입에는 principal 을 넣지 않는다', () => {
@@ -537,6 +569,269 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       expect(seen[0].triggerData?.identity).toEqual(VERIFIED_IDENTITY);
       expect(seen[0]).not.toHaveProperty('principal');
       expect(seen[0]).not.toHaveProperty('identity');
+    });
+
+    // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」 · 「실시간 이벤트」. 연결 여부는 그 턴 뒤에 따라갈 그래프에서 본다.
+    describe('범위 밖 문의 포트의 연결 여부', () => {
+      const oosNode: Partial<Node> = {
+        ...sopNode,
+        config: { ...sopNode.config, outOfScopePort: true },
+      };
+      const nextNode: Partial<Node> = {
+        ...sopNode,
+        id: 'node-next',
+        type: 'next_step',
+        category: NodeCategory.DATA,
+        label: '다음',
+        config: {},
+      };
+
+      function edge(
+        sourceNodeId: string,
+        sourcePort: string,
+        targetNodeId: string,
+      ): Record<string, unknown> {
+        return {
+          id: `${sourceNodeId}-${sourcePort}-${targetNodeId}`,
+          workflowId,
+          sourceNodeId,
+          sourcePort,
+          targetNodeId,
+          targetPort: 'in',
+          type: EdgeType.DATA,
+        };
+      }
+
+      function registerHandlers(runtime: SopNodeRuntimePort): {
+        sop: jest.SpyInstance;
+        next: jest.Mock;
+      } {
+        const handler = new SopAgentHandler(runtime);
+        const sop = jest.spyOn(handler, 'execute');
+        const next = jest.fn().mockResolvedValue({ config: {}, output: {} });
+        handlerRegistry.register(
+          'sop_agent',
+          handler as unknown as NodeHandler,
+        );
+        handlerRegistry.register('next_step', {
+          validate: jest.fn().mockReturnValue({ valid: true, errors: [] }),
+          execute: next,
+        } as unknown as NodeHandler);
+        return { sop, next };
+      }
+
+      async function start(
+        nodes: Partial<Node>[],
+        edges: Record<string, unknown>[],
+      ): Promise<void> {
+        useWebhookInput();
+        mockNodeRepo.findBy.mockResolvedValue(nodes);
+        mockEdgeRepo.findBy.mockResolvedValue(edges);
+        await service.execute(workflowId, WEBHOOK_INPUT, {
+          workspaceId: 'ws-1',
+        });
+        await flushPromises();
+      }
+
+      function contextFieldOf(spy: jest.SpyInstance | jest.Mock): unknown {
+        return (spy.mock.calls[0][2] as Record<string, unknown>)
+          .outOfScopePortConnected;
+      }
+
+      it.each([
+        [
+          '이어진 포트',
+          [edge(SOP_NODE_ID, 'out_of_scope', 'node-next')],
+          [oosNode, nextNode],
+          true,
+        ],
+        [
+          '다른 포트만 이어짐',
+          [edge(SOP_NODE_ID, 'completed', 'node-next')],
+          [oosNode, nextNode],
+          false,
+        ],
+        ['연결선 없음', [], [oosNode], false],
+        [
+          '비활성 노드로만 이어짐(연결선이 있으면 이어진 것이다)',
+          [edge(SOP_NODE_ID, 'out_of_scope', 'node-next')],
+          [oosNode, { ...nextNode, isDisabled: true }],
+          true,
+        ],
+      ])(
+        '첫 진입의 노드 맥락에 싣는다: %s',
+        async (_name, edges, nodes, expected) => {
+          const { sop } = registerHandlers(fakeRuntime());
+          await start(nodes, edges);
+          expect(sop).toHaveBeenCalledTimes(1);
+          expect(contextFieldOf(sop)).toBe(expected);
+        },
+      );
+
+      it('앞 노드로 되돌아가는 연결선도 이어진 것으로 본다', async () => {
+        const { sop, next } = registerHandlers(fakeRuntime());
+        await start(
+          [nextNode, oosNode],
+          [
+            edge('node-next', 'out', SOP_NODE_ID),
+            edge(SOP_NODE_ID, 'out_of_scope', 'node-next'),
+          ],
+        );
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(contextFieldOf(sop)).toBe(true);
+        // 다른 노드의 맥락에는 이 필드가 없다.
+        expect(next.mock.calls[0][2]).not.toHaveProperty(
+          'outOfScopePortConnected',
+        );
+      });
+
+      it.each([
+        [
+          '대기하는 동안 이었으면 이어진 것으로 돈다',
+          [],
+          [edge(SOP_NODE_ID, 'out_of_scope', 'node-next')],
+          true,
+        ],
+        [
+          '대기하는 동안 끊었으면 이어지지 않은 것으로 돈다',
+          [edge(SOP_NODE_ID, 'out_of_scope', 'node-next')],
+          [],
+          undefined,
+        ],
+      ])(
+        '재개할 때마다 그래프에서 다시 본다: %s',
+        async (_name, before, after, expected) => {
+          const runtime = fakeRuntime();
+          registerHandlers(runtime);
+          await start([oosNode, nextNode], before);
+          armSlowPathResume(h, SOP_NODE_ID, oosNode);
+          mockEdgeRepo.findBy.mockResolvedValue(after);
+
+          await service.continueAiConversation(executionId, '안녕하세요');
+
+          expect(runtime.runTurn).toHaveBeenCalledTimes(1);
+          const request = runtime.runTurn.mock
+            .calls[0][0] as SopNodeTurnRequest;
+          expect(request.ctx.outOfScopeAllowed).toBe(expected);
+          // 저장하는 체크포인트에는 남기지 않는다.
+          const rows = savedRows(SOP_NODE_ID);
+          expect(
+            (rows[rows.length - 1].outputData as Record<string, unknown>)
+              ._resumeCheckpoint,
+          ).not.toHaveProperty('outOfScopePortConnected');
+        },
+      );
+
+      it('서브 워크플로우 안에서 재개하면 서브 워크플로우의 그래프에서 본다', async () => {
+        const SUB_WORKFLOW_ID = 'wf-sub';
+        const subNode = {
+          ...oosNode,
+          workflowId: SUB_WORKFLOW_ID,
+        } as Node;
+        mockNodeRepo.findBy.mockImplementation(
+          async (where: { workflowId: string }) =>
+            where.workflowId === SUB_WORKFLOW_ID ? [subNode, nextNode] : [],
+        );
+        mockEdgeRepo.findBy.mockImplementation(
+          async (where: { workflowId: string }) =>
+            where.workflowId === SUB_WORKFLOW_ID
+              ? [edge(SOP_NODE_ID, 'out_of_scope', 'node-next')]
+              : [],
+        );
+        const nested = service as unknown as {
+          driveResumeFrame: (
+            execution: unknown,
+            context: unknown,
+            opts: Record<string, unknown>,
+          ) => Promise<{ parked: boolean }>;
+          dispatchResumeTurn: (
+            ctx: Record<string, unknown>,
+          ) => Promise<unknown>;
+        };
+        const dispatch = jest
+          .spyOn(nested, 'dispatchResumeTurn')
+          .mockResolvedValue(PARK_RELEASED);
+
+        await nested.driveResumeFrame(
+          { id: executionId, workflowId },
+          subject().contextService.createContext(executionId, workflowId),
+          {
+            workflowId: SUB_WORKFLOW_ID,
+            startNode: subNode,
+            isInnermost: true,
+            resultBasis: 'last-executed',
+            executedNodes: new Set<string>(),
+            isAiConversation: true,
+          },
+        );
+
+        expect(dispatch.mock.calls[0][0]).toMatchObject({
+          outOfScopePortConnected: true,
+        });
+      });
+
+      it('out_of_scope 로 끝난 턴은 응답 이벤트를 보내지 않고 이어진 노드를 실행한다', async () => {
+        const runtime = fakeRuntime();
+        const { next } = registerHandlers(runtime);
+        await start(
+          [oosNode, nextNode],
+          [edge(SOP_NODE_ID, 'out_of_scope', 'node-next')],
+        );
+        armSlowPathResume(h, SOP_NODE_ID, oosNode);
+        h.mockWebsocketService.emitExecutionEvent.mockClear();
+        const base = turnResult();
+        runtime.runTurn.mockResolvedValue({
+          ...base,
+          outcome: 'out_of_scope',
+          reply: { ...base.reply, text: '' },
+          customerMessage: '매장은 어디예요?\n주차되나요?',
+        });
+
+        await service.continueAiConversation(executionId, '주차되나요?');
+
+        const types = h.mockWebsocketService.emitExecutionEvent.mock.calls.map(
+          (call: unknown[]) => call[1],
+        );
+        expect(types).toContain('execution.user_message');
+        expect(types).not.toContain('execution.ai_message');
+        const rows = savedRows(SOP_NODE_ID);
+        expect(rows[rows.length - 1]).toMatchObject({
+          status: NodeExecutionStatus.COMPLETED,
+          outputData: {
+            port: 'out_of_scope',
+            output: {
+              result: {
+                endReason: 'out_of_scope',
+                customerMessage: '매장은 어디예요?\n주차되나요?',
+              },
+            },
+          },
+        });
+        expect(next).toHaveBeenCalledTimes(1);
+      });
+
+      it('응답이 있는 종료 턴은 전처럼 응답 이벤트를 보낸다', async () => {
+        const runtime = fakeRuntime();
+        registerHandlers(runtime);
+        await start([oosNode], []);
+        armSlowPathResume(h, SOP_NODE_ID, oosNode);
+        h.mockWebsocketService.emitExecutionEvent.mockClear();
+        runtime.runTurn.mockResolvedValue({
+          ...turnResult(),
+          outcome: 'completed',
+        });
+
+        await service.continueAiConversation(executionId, '감사합니다');
+
+        const replies =
+          h.mockWebsocketService.emitExecutionEvent.mock.calls.filter(
+            (call: unknown[]) => call[1] === 'execution.ai_message',
+          );
+        expect(replies).toHaveLength(1);
+        expect(replies[0][2]).toMatchObject({
+          message: '무엇을 도와드릴까요?',
+        });
+      });
     });
 
     describe('확인 카드 · 선택지 대기 (CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」)', () => {

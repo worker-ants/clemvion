@@ -525,6 +525,7 @@ If writing expectations by hand is hard, run the scenario first. On a turn with 
 - Unsaved draft and scenario changes aren't included. The saved content is used.
 - A draft with approval check errors isn't run. Fix them on the **Approval check** tab first. It also isn't run if the draft changes after you request the run but before the run starts. Changes made after it starts aren't included.
 - One run can have up to 20 scenarios and 100 turns in total. It stops after 15 minutes, so split a large set into smaller runs.
+- The SOP Agent node's [out-of-scope passing](/docs/02-nodes/ai#pass-out-of-scope-inquiries) setting doesn't apply. Even if it's on for the node, a scenario asks again instead of passing the inquiry on.
 - A workspace can run only one at a time. If another procedure book's scenarios are running, wait until they finish.
 
 <Callout type="note">Scenarios call a real model, so model usage costs apply. A draft with many concepts or procedures also needs embeddings. That costs extra and isn't included in the token total shown afterwards. It also requires a [default embedding config](/models) in the workspace.</Callout>
@@ -597,6 +598,7 @@ A period can cover up to 90 days. With **Custom**, the limit is 90 days counting
 
 - If anything is **Undecided**, zero violations does not mean there is no problem. These are events that couldn't be checked because the storage size limit dropped part of their record.
 - A metric with no value shows `—` instead of 0.
+- Turning on [out-of-scope passing](/docs/02-nodes/ai#pass-out-of-scope-inquiries) on the node can lower the auto-completion rate. Conversations that used to stay unfinished because the customer left are now counted as ended. A passed conversation counts only toward ended conversations (the denominator), not as completed or handed off. The **Out-of-scope rate** is counted per message, so it does not match the number of passed conversations.
 - **Export as JSON** saves the SOP metrics on screen as `sop-metrics-<period>.json`. The SOP tab has no CSV export.
 
 To get notified when violations or the tool call failure rate cross a limit, create an [alert rule](/docs/07-workspace-and-team/notification-settings#create-alert-rules).

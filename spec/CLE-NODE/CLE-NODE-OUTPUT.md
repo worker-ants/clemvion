@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "0e6c07eda147e530f63bb7786103b8c68f396ae2e91dfe75c018550860bc4c2a"
-read_as: "approved"
-task: null
+content_hash: "563eac6801134fafcd2a22e116ff34e9b26befc80d5935471d6e2021963eeefb"
+read_as: "approved_fallback"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "62da6377116bffa774541436ec4f81e5fb8f2b7833865c05bbbbe31381beb9f4"
-etag: "sha256-d03d5783ed732956ce3432eb1d3e4bb8443bd7f6972f5ad0014de45ebbffa02c"
+mirror_sha256: "e1791319e176bcadf85f81bc5893a052dc8985b763465fd7f613b29bfb5ae692"
+etag: "sha256-1f9462699e51d645376f938f3a2209120e9b2f30a3a03524d3360d7aac55481e"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -80,6 +80,8 @@ etag: "sha256-d03d5783ed732956ce3432eb1d3e4bb8443bd7f6972f5ad0014de45ebbffa02c"
 | 렌더링한 표시용 런타임 값 | LLM 모델 이름, 디버그 로그 |
 | 사용자 입력, 버튼 클릭 기록 | 실행 횟수, 재시도 횟수 |
 
+SOP 에이전트의 `output.result.carriedMessage` 는 예외다. 노드가 다시 들어올 때 견주는 값이고 고객이 적은 글이라 `meta` 에도 둘 수 없다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#요청-건-수는-meta-에-이어받은-메시지는-outputresult-에-남긴다)).
+
 실행 메트릭은 [Principle 2](#principle-2-실행-메트릭에는-관측-값만-둔다)에 따라 `meta` 에 둔다.
 
 ### Principle 1.1 설정과 출력 값은 겹치지 않는다
@@ -134,6 +136,7 @@ AI 노드의 `meta` 필드는 다음과 같다.
 - `meta.thinkingTokens?`, `meta.toolCalls?`. AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 · 조건 분기 · LLM 호출 실패)은 `meta.thinkingTokens` 를 늘 싣고 보고가 없으면 `0` 이다. 기준은 [AI 노드 공통 §토큰 회계](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#토큰-회계) 다.
 - `meta.contextInjection?`: 대화 스레드를 자동으로 넣었을 때 `{ appliedScope, appliedMode, injectedTurns, droppedTurns, totalInjectedChars }` 를 싣는다. 자세한 내용은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)의 cap 절에 있다.
 - `meta.memory?`: 메모리 전략(`memoryStrategy`)이 `manual` 이 아닐 때 `{ strategy, summarized, recalledCount, tokenBudgetUsed, compactedMessages? }` 를 싣는다. `ai_agent` 전용이다. `information_extractor` 는 persistent 전략(회수와 추출)을 지원하지만 `meta.memory` 는 싣지 않고 `meta.contextInjection` 만 싣는다. 필드 정의는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md), 전략은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)가 정한다.
+- `meta.openedCaseCount?`: `sop_agent` 가 포트로 끝나는 출력에 싣는다. 이 실행에서 그 노드가 지금까지 연 요청 건 수다([SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#ai-노드-공통과의-관계)).
 
 `ai_agent` 가 쓰던 `output.metadata.*` 는 폐지한다. 토큰과 모델 정보는 모두 `meta.*` 에 둔다.
 
@@ -261,7 +264,7 @@ AI 노드의 `meta` 필드는 다음과 같다.
 | # | 한 줄 요약 | 주로 영향받는 노드 |
 | --- | --- | --- |
 | [0](#principle-0-노드-출력의-다섯-필드) | 다섯 필드 고정 | 모든 노드 |
-| [1](#principle-1-출력-값에는-비즈니스-결과만-둔다) | `output` 에는 비즈니스 데이터만 | ai_agent |
+| [1](#principle-1-출력-값에는-비즈니스-결과만-둔다) | `output` 에는 비즈니스 데이터만(SOP 에이전트의 `carriedMessage` 는 예외다) | ai_agent, sop_agent |
 | [1.1](#principle-11-설정과-출력-값은-겹치지-않는다) | `config` 와 `output` 은 겹치지 않는다 | form, carousel, chart, template, ai_agent(멀티턴), information_extractor(멀티턴), sop_agent, manual_trigger, loop, parallel, workflow |
 | [2](#principle-2-실행-메트릭에는-관측-값만-둔다) | `meta` 에는 실행 메트릭만(Merge 의 설정 에코와 트리거의 진입 경로 `meta.source` 는 예외다) | ai_agent, text_classifier, code, loop, foreach, map, parallel, merge, manual_trigger |
 | [3](CLE-NODE-OUTPUT-FLOW.md#principle-3-에러-계약) | 에러 계약 통일 | send_email, code, transform |
