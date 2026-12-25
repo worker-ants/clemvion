@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * 백엔드 절차집의 영문 표(승인 검증 · 정의 형식 에러)와 조건식 검사 코드 목록을 원문에서 읽는 테스트 도우미.
+ * 백엔드 절차집의 영문 표(승인 검증 · 정의 형식 에러)와 종류 이름 · 조건식 검사 코드 목록을 원문에서 읽는 테스트 도우미.
  *
  * 프런트 테스트는 백엔드 모듈을 import 하지 않는다. 그래서 {@link TABLES} 의 두 표와 `procedure-book-check-issues.ts` 의
  * `PROCEDURE_BOOK_CONDITION_SYNTAX_CODES` 를 정규식으로 읽는다. `codebase/backend/src` 디렉터리가 없는 격리 환경(백엔드가 아예 없거나 `package.json` 만 복사한
@@ -60,6 +60,14 @@ export function readBackendMessages(table: BackendTable): Record<string, string>
 /** 표에서 키로 시작하는 줄 수. 문장을 정규식이 읽지 못한 항목이 있으면 `readBackendMessages()` 의 수와 다르다. */
 export function countBackendMessageKeys(table: BackendTable): number {
   return [...tableBody(table).matchAll(/^ {2}(?:['"\w]).*?:(?:\s|$)/gm)].length;
+}
+
+/** 정의 형식 에러의 `expected` · `received` 에 실리는 종류 이름 */
+export function readBackendTypeNames(): string[] {
+  const source = fs.readFileSync(path.join(bookDir, TABLES.definition.file), "utf8");
+  const list = /export const PROCEDURE_BOOK_TYPE_NAMES = \[([^\]]+)\]/.exec(source);
+  if (!list) return [];
+  return [...list[1].matchAll(/'(\w+)'/g)].map((match) => match[1]);
 }
 
 /** 조건식 문장을 함께 쓰는 검사 코드 */

@@ -22,9 +22,23 @@ describe("readProcedureBookError", () => {
     );
     expect(result.status).toBe(409);
     expect(result.code).toBe("IN_USE");
-    expect(result.definitionErrors).toEqual(errors);
+    expect(result.definitionErrors?.errors).toEqual(errors);
     expect(result.usages).toEqual(usages);
     expect(result.check).toEqual(check);
+  });
+
+  it("정의 형식 에러의 전체 수를 읽는다", () => {
+    const details = { errors: [{ path: "a", message: "m" }], totalErrors: 201, totalErrorsExact: false };
+    expect(readProcedureBookError(apiError(400, { code: "X", details })).definitionErrors).toEqual(details);
+  });
+
+  it("전체 수를 보내지 않는 옛 서버면 실린 에러가 전부다", () => {
+    const errors = [{ path: "a", message: "m" }];
+    expect(readProcedureBookError(apiError(400, { code: "X", details: { errors } })).definitionErrors).toEqual({
+      errors,
+      totalErrors: 1,
+      totalErrorsExact: true,
+    });
   });
 
   it("감싼 error.details 도 읽는다", () => {

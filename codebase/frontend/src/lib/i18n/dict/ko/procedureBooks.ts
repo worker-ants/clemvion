@@ -49,6 +49,8 @@ export const procedureBooks = {
     lineColumn: "{{line}}줄 {{column}}열",
     line: "{{line}}줄",
     root: "(최상위)",
+    truncated: "에러 {{total}}건 가운데 앞의 {{shown}}건만 보여요",
+    truncatedAtLeast: "에러 {{total}}건 이상 가운데 앞의 {{shown}}건만 보여요",
   },
   create: {
     title: "새 절차집",

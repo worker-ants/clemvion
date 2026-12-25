@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import type { ProcedureBookDefinitionError } from "@/lib/api/procedure-books";
+import type { ProcedureBookDefinitionError, ProcedureBookDefinitionErrors } from "@/lib/api/procedure-books";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { DefinitionErrorList } from "../definition-error-list";
 
@@ -18,9 +18,13 @@ const ERROR: ProcedureBookDefinitionError = {
 /** `code` · `params` 를 보내기 전 서버의 응답 */
 const OLD_ERROR: ProcedureBookDefinitionError = { path: "tools", message: "배열이어야 합니다 (받은 값: 문자열)" };
 
-function show(locale: "ko" | "en", errors: ProcedureBookDefinitionError[]) {
+function show(
+  locale: "ko" | "en",
+  errors: ProcedureBookDefinitionError[],
+  total: Partial<Omit<ProcedureBookDefinitionErrors, "errors">> = {},
+) {
   useLocaleStore.setState({ locale });
-  render(<DefinitionErrorList errors={errors} />);
+  render(<DefinitionErrorList errors={errors} totalErrors={errors.length} totalErrorsExact {...total} />);
 }
 
 afterEach(cleanup);
@@ -40,6 +44,21 @@ describe("DefinitionErrorList", () => {
   it.each(["ko", "en"] as const)("code 가 없는 에러는 %s 화면에도 message 를 그대로 보인다", (locale) => {
     show(locale, [OLD_ERROR]);
     expect(screen.queryByText(OLD_ERROR.message)).not.toBeNull();
+  });
+
+  it.each([
+    ["ko", true, "에러 230건 가운데 앞의 2건만 보여요"],
+    ["ko", false, "에러 230건 이상 가운데 앞의 2건만 보여요"],
+    ["en", true, "Showing the first 2 of 230 errors"],
+    ["en", false, "Showing the first 2 of at least 230 errors"],
+  ] as const)("일부만 받았으면 전체 수를 알린다 (%s, 정확한 수: %s)", (locale, totalErrorsExact, text) => {
+    show(locale, [ERROR, OLD_ERROR], { totalErrors: 230, totalErrorsExact });
+    expect(screen.queryByText(text)).not.toBeNull();
+  });
+
+  it("모두 받았으면 전체 수를 따로 알리지 않는다", () => {
+    show("ko", [ERROR, OLD_ERROR]);
+    expect(screen.queryByText(/가운데 앞의/)).toBeNull();
   });
 
   it("파일 · 줄 · 열 · 경로를 받은 순서대로 보인다", () => {

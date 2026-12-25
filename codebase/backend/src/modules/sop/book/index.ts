@@ -35,6 +35,7 @@ export {
   PROCEDURE_BOOK_IN_USE,
   PROCEDURE_BOOK_REVISION_CONFLICT,
   type ProcedureBookDefinitionErrorItem,
+  type ProcedureBookDefinitionErrorList,
 } from './procedure-book-errors';
 export {
   exportProcedureBookYaml,

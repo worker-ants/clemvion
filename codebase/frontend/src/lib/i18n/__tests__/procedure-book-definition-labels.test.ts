@@ -2,9 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { ProcedureBookDefinitionError } from "@/lib/api/procedure-books";
 import {
   PROCEDURE_BOOK_DEFINITION_KO,
+  PROCEDURE_BOOK_TYPE_NAME_KO,
   translateProcedureBookDefinitionError,
 } from "../procedure-book-definition-labels";
-import { backendSourceAvailable, countBackendMessageKeys, readBackendMessages } from "./procedure-book-message-source";
+import {
+  backendSourceAvailable,
+  countBackendMessageKeys,
+  readBackendMessages,
+  readBackendTypeNames,
+} from "./procedure-book-message-source";
 
 /**
  * 정의 형식 에러 한국어 표의 동등성 가드와 번역 함수 시험. 근거: CLE-UI-I18N-BACKEND 「코드와 동적 메시지 매핑 (규칙 5)」.
@@ -41,6 +47,12 @@ describe.skipIf(!backendSourceAvailable)("백엔드 영문 표와의 동등성",
     const names = (table: Record<string, string>) =>
       Object.fromEntries(Object.entries(table).map(([code, template]) => [code, placeholders(template)]));
     expect(names(PROCEDURE_BOOK_DEFINITION_KO)).toEqual(names(readBackendMessages("definition")));
+  });
+
+  it("값의 종류 이름이 같다", () => {
+    const names = readBackendTypeNames();
+    expect(names.length).toBeGreaterThan(0);
+    expect(Object.keys(PROCEDURE_BOOK_TYPE_NAME_KO).sort()).toEqual(names.sort());
   });
 });
 

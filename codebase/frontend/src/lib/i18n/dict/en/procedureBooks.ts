@@ -53,6 +53,8 @@ export const procedureBooks: Dict["procedureBooks"] = {
     lineColumn: "line {{line}}, column {{column}}",
     line: "line {{line}}",
     root: "(root)",
+    truncated: "Showing the first {{shown}} of {{total}} errors",
+    truncatedAtLeast: "Showing the first {{shown}} of at least {{total}} errors",
   },
   create: {
     title: "New procedure book",

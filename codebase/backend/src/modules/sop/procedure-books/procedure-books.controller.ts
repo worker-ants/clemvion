@@ -143,7 +143,7 @@ export class ProcedureBooksController {
   @ApiBadRequestResponse({
     description:
       `입력값 검증 실패(VALIDATION_ERROR. templateKey 와 files 를 함께 줌, ${TOO_MANY_FILES} 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림` +
-      '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params)',
+      '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params, details.totalErrors 에 찾은 수)',
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -192,7 +192,7 @@ export class ProcedureBooksController {
   })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패(VALIDATION_ERROR) 또는 정의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params)',
+      '입력값 검증 실패(VALIDATION_ERROR) 또는 정의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params, details.totalErrors 에 찾은 수)',
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -249,7 +249,7 @@ export class ProcedureBooksController {
   @ApiBadRequestResponse({
     description:
       `입력값 검증 실패(VALIDATION_ERROR. ${TOO_MANY_FILES} 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림` +
-      '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params). 초안은 그대로다',
+      '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params, details.totalErrors 에 찾은 수). 초안은 그대로다',
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -282,7 +282,7 @@ export class ProcedureBooksController {
   })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패(VALIDATION_ERROR) 또는 준 정의의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params)',
+      '입력값 검증 실패(VALIDATION_ERROR) 또는 준 정의의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params, details.totalErrors 에 찾은 수)',
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })

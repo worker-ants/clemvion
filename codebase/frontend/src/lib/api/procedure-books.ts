@@ -155,9 +155,20 @@ export interface ProcedureBookDefinitionError {
   line?: number;
   column?: number;
   path: string;
+  /** `path` 를 잘랐으면 `true`. 자른 경로로는 정의 안의 자리를 찾지 못한다. */
+  pathTruncated?: boolean;
   code?: string;
   message: string;
   params?: Record<string, string | number>;
+}
+
+/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details`. 서버는 에러를 앞에서부터 한도까지만 싣는다. */
+export interface ProcedureBookDefinitionErrors {
+  errors: ProcedureBookDefinitionError[];
+  /** 찾은 에러의 수. `errors` 에 싣지 않은 것도 센다. */
+  totalErrors: number;
+  /** `false` 면 서버가 끝까지 세지 않았다. `totalErrors` 건 이상이 있다. */
+  totalErrorsExact: boolean;
 }
 
 /** 절차집 API 가 돌려주는 에러 코드(CLE-SOP-BOOK-UI 「에러」). */
