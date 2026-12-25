@@ -239,7 +239,7 @@ export const editor = {
   sharedRemoveRow: "행 제거",
   fieldHelpAriaLabel: "도움말",
   fieldHelpLearnMore: "자세히 보기 →",
-  // 노드 팔레트 항목 옆 도움말. 지금은 SOP 에이전트 노드에만 있다(CLE-SOP 「어느 노드를 쓸까」).
+  // 노드 팔레트 항목 옆 도움말. 지금은 SOP 에이전트 노드에만 있다(CLE-SOP 「어느 노드로 시작할까」).
   paletteHelp: {
     ariaLabel: "{{name}} 도움말",
     sopAgent: {

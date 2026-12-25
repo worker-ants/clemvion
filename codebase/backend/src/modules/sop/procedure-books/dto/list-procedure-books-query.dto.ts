@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationQueryDto } from '../../../../common/dto/pagination.dto';
 
-// 근거: NERV `CLE-SOP-BOOK-UI` 「목록 화면」.
+// 근거: NERV `CLE-SOP-BOOK-UI` 「목록」.
 /**
  * 절차집 목록 쿼리. 정렬 허용 목록은 `name` · `created_at` · `updated_at` 이고 기본 정렬 컬럼은 `updated_at` 이다.
  */

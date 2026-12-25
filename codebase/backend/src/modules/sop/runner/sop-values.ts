@@ -35,7 +35,7 @@ export function rawValues(
 /**
  * 보류 action 값 가운데 고객 화면(확인 카드)에 싣는 값. 내부용 값은 싣지 않는다. 목록에서 고른 내부용 값이면
  * 그 자리에 고른 행의 필드 값을 필드 순서대로 「 · 」로 이은 글을 싣는다. 고른 행이 없거나 이을 값이 없으면 뺀다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
  */
 export function cardActionParams(
   params: Record<string, SopPendingActionParam>,
@@ -81,7 +81,7 @@ function shownActionParams(
  * 값이 없으면 싣지 않는다. 내부용 값도 싣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행(필드 이름과 값)을
  * 싣는다. 고른 행이 없거나 이을 값이 없으면 싣지 않는다. 카드 요약 · 의도 판정 입력의 {@link llmActionParams} 와
  * 같은 규칙이다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」.
  */
 export function llmCaseValue(value: SopCaseValue | undefined): unknown {
   if (value === undefined || !hasValue(value)) return undefined;
@@ -108,7 +108,7 @@ function pickedRowText(row: Record<string, unknown>): string {
  * 조건이 참조한 값(`referenced`) 가운데 응답 작성 재료의 거절 항목(LLM 입력)에 싣는 값. 내부용 값은 뺀다.
  * `values` 는 그 조건을 판정한 요청 건의 값이다. 그 값에 없는 이름은 내부용인지 알 수 없어 싣지 않는다.
  * 판정과 넘김 결과의 `detail` 에는 내부용 값도 그대로 쓴다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「넘김 결과」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「넘김 결과」.
  */
 export function visibleReferencedValues(
   referenced: Record<string, unknown>,

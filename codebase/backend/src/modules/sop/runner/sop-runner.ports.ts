@@ -1,6 +1,6 @@
 /**
  * runner 포트. runner 는 이 포트 밖의 것을 부르지 않는다. DB · 큐 · NestJS 서비스에 직접 닿지 않는다.
- * 근거: NERV `CLE-SOP-TURN-RESIL` 「모듈 경계」, `CLE-SOP-TURN-LLM` 「연산」, `CLE-SOP-TOOL` 「호출 인터페이스」.
+ * 근거: NERV `CLE-SOP-TURN-RESIL` 「모듈 경계」, `CLE-SOP-TURN-LLM` 「연산」, `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」.
  */
 import type { CompiledProcedureBook } from '../book';
 import type {
@@ -198,7 +198,7 @@ export type SopToolErrorClass =
   | 'unknown_outcome'
   | 'output_mismatch';
 
-/** 실행기 입력. 모양의 정본은 `CLE-SOP-TOOL` 「호출 인터페이스」다. */
+/** 실행기 입력. 모양의 정본은 `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」다. */
 export interface SopToolCall {
   workspaceId: string;
   bookVersionId: string;

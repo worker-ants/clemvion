@@ -223,7 +223,7 @@ describe('cardActionParams · llmActionParams', () => {
 
 /**
  * 응답 작성 재료의 요청 건 값 · 작성 단계의 재료에 싣는 값. 목록에서 고른 내부용 값은 그 자리에 고른 행을 싣는다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
  */
 describe('llmCaseValue', () => {
   const value = (
@@ -271,7 +271,7 @@ describe('llmCaseValue', () => {
 
 /**
  * 내부용 값은 실행에만 쓰고 화면 · LLM 입력으로 보내지 않는다. 거르지 않고 보내는 코드는 타입이 막는다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, Task `CLE-T-3JF029`.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, Task `CLE-T-3JF029`.
  *
  * jest 는 타입을 지우므로 `@ts-expect-error` 단언은 build 단계의 타입체크 ratchet(`tsconfig.json` 이 spec 을 포함한다)이
  * 본다. 타입이 느슨해지면 그 지시어가 «쓰이지 않는 지시어»(TS2578)가 되어 ratchet 이 늘어난다.

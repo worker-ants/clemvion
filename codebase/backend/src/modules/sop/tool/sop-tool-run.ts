@@ -59,7 +59,7 @@ export class ToolRun {
   }
 
   /**
-   * 결과의 `dryRun` 은 주 호출을 모의 응답으로 대신했는지다(`CLE-SOP-TOOL` 「결과」). dry-run 실행이어도 실제로 보낸
+   * 결과의 `dryRun` 은 주 호출을 모의 응답으로 대신했는지다(`CLE-SOP-TOOL-IFACE` 「결과」). dry-run 실행이어도 실제로 보낸
    * 읽기 호출과 보내기 전에 끝난 호출은 false 다.
    */
   private common() {

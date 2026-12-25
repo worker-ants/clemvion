@@ -1,7 +1,7 @@
 /**
  * 2단계 후보 절차 검색의 순수 부분: 개념에서 절차까지 관계를 따라가기, 다음 절차 모으기, 임베딩 유사도로
  * 추리기, principal 에 따른 도구 접근 판정.
- * 근거: NERV `CLE-SOP-TURN-CASE` 「후보 절차 검색 (2단계)」 「절차 선택 (3단계)」, `CLE-SOP-TURN-VALID` 「principal 이 없을 때」.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「후보 절차 검색 (2단계)」 「절차 선택 (3단계)」, `CLE-SOP-TURN-VALID-ACCESS` 「principal 이 없을 때」.
  */
 import type { CompiledProcedure, CompiledProcedureBook } from '../book';
 import type { SopPrincipal } from './sop-runner.types';
