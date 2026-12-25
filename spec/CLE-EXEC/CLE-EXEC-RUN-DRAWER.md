@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "aa7c75214ec5335f1975ad2fc0ae0f69fa59b300faaf5d5d6b7935135233cb27"
-read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+content_hash: "06a17a0c0737be96dee8feba91dd99a450fc15cd33c73329c51d11ac654449ab"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "12f9d1fbe86f09693505033c3b17d06cb31898ec6cd333641759dfb8fc509851"
-etag: "sha256-9e3d17c37466e867f3c3b554c3edafd6d4084f7c57ee85fa6f70bdb8ef0ba8bb"
+mirror_sha256: "d71e2b07f9543a9a930293c989ff6654c8e0070182f2b012cea9c4da051f325d"
+etag: "sha256-162532689778aa2ac42c4d7f5e97bc76b5c451b207a619af4cd05551cba3901d"
 ---
 ## 개요
 
@@ -260,7 +260,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | 도구 호출 시작(`execution.tool_call_started`) | 실행 트리에 pending 상태 🔧 도구 항목을 추가한다(스피너) |
 | 도구 호출 완료(`execution.tool_call_completed`) | `toolCallId` 로 항목을 찾아 success·error 로 바꾸고 결과 상세에 인자·결과·에러를 표시한다 |
 | 멀티턴 AI 응답 수신(`execution.ai_message`) | `messages` 스냅샷으로 실행 트리를 다시 만든다. user·assistant·tool 이 모두 들어가고 `toolCallId` 로 중복을 없앤다. 입력을 다시 활성화한다 |
-| SOP 확인 카드 응답 | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣고 수정이면 고친 값 `changes` 도 싣는다. 보낸 뒤에는 카드를 내리고 누른 버튼 이름을 사용자 메시지로 optimistic 으로 추가하며 입력을 비활성화한다. store 변화는 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 `resumeFromSopConfirmation` 행이 정한다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
+| SOP 확인 카드 응답 | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣고 수정이면 고친 값 `changes` 도 싣는다. 서버가 응답을 처리하는 규칙은 [카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)에 있다. 보낸 뒤에는 카드를 내리고 누른 버튼 이름을 사용자 메시지로 optimistic 으로 추가하며 입력을 비활성화한다. store 변화는 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 `resumeFromSopConfirmation` 행이 정한다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
 | SOP 추적 수신(`execution.sop_trace`) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
 | 멀티턴 대화 종료(종료 버튼·maxTurns) | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
 | 멀티턴 에러 종료(`output.error` 채워짐) | 노드 상태를 받은 이벤트대로 바꾼다. 대부분 `node.failed` 로 와서 `failed` 가 되고, 정보 추출기 재개 턴의 LLM 호출 실패는 `node.completed` 로 와서 `completed` 가 된다([결과 상세 탭](#결과-상세-탭) 「기본 탭 고르기」의 예외 판정 참조). 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 정보 추출기는 마지막 턴 재시도를 받지 않으므로 `retryable` 이어도 `[다시 시도]` 를 띄우지 않는다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |

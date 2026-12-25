@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "d4c43cabd410ef9282588986b13791747c99b81bae63561d3f2ebc793710cebf"
-read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+content_hash: "b37bb1f6682b1c3b8414ef8ff9a1e03601eb4e107bf14bdccf8efe48d51cd888"
+read_as: "approved"
+task: null
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "d8ad292473d158a9fc67210804c92436a4a55b0a66cb4688135eeaf9df2f383b"
-etag: "sha256-6ac9e8af6f7ddf07104d517cdc076301a8407a02f3c544465b5dca24981a8941"
+mirror_sha256: "9f0051322b958ac88bb6f198083f3a3d391861c38ba389b592bd17f465989bec"
+etag: "sha256-f8fdcac746ff25eb9245cbda11e2ca8852fe39da3341e75311c166bc40b82d8f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -99,7 +99,7 @@ flowchart TB
 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#선택지)가 정한다.
 
 - **확인 카드**(`pendingConfirmations`): 마지막 응답 아래에 카드마다 절차 이름, 요약, 값 표를 그린다. AI 가 만든 값(`aiGenerated`)과 확인이 필요한 값(`needsCheck`)에 표시를 붙인다. 카드가 여럿이면 받은 순서대로 그린다.
-- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)이 정한다.
+- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)이, 받은 값의 처리는 [카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)이 정한다.
 - **응답 뒤 버튼**: 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다. 시간이 지났다고 다시 켜지 않는다. 서버가 카드 응답을 받으면(`202`) 아래 세 경우 모두 대기 표면이 새로 온다.
   - 턴을 돌리면 그 결과로 다음 대기 표면이나 대화 종료가 온다.
   - 키가 지금 카드와 다른 응답(옛 카드의 응답 등)이면 지금 카드를 새 `waiting_for_input` 으로 다시 보인다([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).

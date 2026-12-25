@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "bd1e95b57def28ce3472ecf57a1d131c6de50c41488eddc46f322e8ed580adc3"
-read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+content_hash: "872920d355f86107d342e5084c7432cccce442a504412b2505c67f3d0ed089fa"
+read_as: "approved"
+task: null
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "5d3feaa5a7f4ddcfde5528aca5e0790006c0b9f7fa1939062217f17c969ec35d"
-etag: "sha256-a8b66c1735105053d559e68d3c460c8624051cebcd73d2cb3a0cfa4133be26d4"
+mirror_sha256: "94ae9978ae1ce45cb696ef664fdc8ca5ac78fc196dbcb7c933e2528040574af0"
+etag: "sha256-680a97c9b95c7b1bcd374680f1cf137cc6130642d14f60f1053972c4d9d19d1c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -200,7 +200,7 @@ Chat 계열(사용량 적재):
 | RAG 검색 query 임베딩(`knowledge-base/search/rag-search.service.ts`, 두 곳) | `query` | 그 지식 저장소(그룹)가 청크 임베딩에 쓴 설정. 차원 불일치를 막는다 |
 | 에이전트 메모리 저장·회수(`agent-memory/agent-memory.service.ts`) | 저장 `document` / 회수 `query` | 정의가 갈린다. [에이전트 메모리 §미결 사항](CLE-AI-MEMORY.md#미결-사항) 참조 |
 | 절차집 승인의 개념 · 진입 절차 · 안내 문서 임베딩 | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
-| SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)) |
+| SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)) |
 | SOP 도구 실행기의 안내 문서 검색어 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
 
 ### 사용량 귀속 현황
@@ -226,7 +226,7 @@ Chat 계열(사용량 적재):
 | 에이전트 메모리 | 양쪽 참조 | 추출 processor chat(워크플로우 밖, 귀속 NULL)과 롤링 요약 압축 chat(노드에서 나온 호출, 귀속 채움)은 사용량을 쌓는다. 저장·회수 임베딩은 쌓지 않는다([에이전트 메모리](CLE-AI-MEMORY.md)) |
 | 실행 | 양쪽 참조 | AI 노드 호출 진입점. 노드 핸들러(AI 에이전트, 텍스트 분류기, 정보 추출기, SOP 에이전트)가 사용량 귀속으로 워크플로우·실행·노드 실행을 채운다. 첫 턴은 `ExecutionContext`, 재개 턴은 재구성 `state` 를 쓴다. SOP 에이전트는 매 턴 실행 맥락을 쓴다 |
 | 워크플로우 AI 어시스턴트 | 양쪽 참조 | 턴이 끝날 때 사용량을 메시지 행과 로그에 쌓고 `workflow_id` 를 채운다([워크플로우 AI 어시스턴트 스트리밍과 세션 API](../CLE-WF/CLE-WF-ASSIST-PROTO.md)) |
-| SOP 추적과 평가 | 하류 | 한 대화의 노드 실행 ID 를 모아 그 대화의 LLM 비용을 더한다. 리포트 명령 `report:sop-metrics` 가 계산한다([SOP 추적과 평가 「제품 지표」](../CLE-SOP/CLE-SOP-EVAL.md#제품-지표)) |
+| SOP 추적과 평가 | 하류 | 한 대화의 노드 실행 ID 를 모아 그 대화의 LLM 비용을 더한다. 리포트 명령과 통계 · 알림 규칙이 계산한다([SOP 추적과 평가 「제품 지표」](../CLE-SOP/CLE-SOP-EVAL.md#제품-지표)) |
 | 통계 | 하류 | `llm_usage_log` 를 프로바이더·모델별, 일자별 SUM 으로 집계한다(`statistics.service.ts`). `workflowId` 필터는 노드와 어시스턴트 사용량을 잡는다([통계](../CLE-OBS/CLE-OBS-STATS.md)) |
 | 알림 규칙 | 하류 | `llm_cost` 규칙이 기간 안 `SUM(cost_usd)` 를 임계치와 비교한다(`alerts-evaluator.service.ts`). 워크플로우 범위 규칙은 노드 사용량을 반영하고 노드 밖 호출만 빠진다([알림](../CLE-OBS/CLE-OBS-NOTIFY.md)) |
 
