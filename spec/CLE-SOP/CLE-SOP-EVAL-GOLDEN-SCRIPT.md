@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN-SCRIPT"
 title: "SOP 추적과 평가 — SOP 골든셋 대본과 기록 형식"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-GOLDEN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-GOLDEN"]
 area: "CLE-SOP"
-content_hash: "c153622d1d32d2b9201e967268a8899898ce8000f7e6fec35281ec737c39f806"
+content_hash: "afb62bc25825aea5868df47d635e1b15757bd46573223118c56fc72fd11c100f"
 read_as: "approved_fallback"
-task: "CLE-T-289VK1"
+task: "CLE-T-TN63F5"
 source_paths: []
-mirror_sha256: "53da349437c8432c9243f96dc0ab06d70f418cc4d26ee4b5ecc57d7dbc21edcc"
-etag: "sha256-8290eb0f8b88bc9f12b576117f5a3e0260ea91fe9a48f1e7c1747cfb4431cd7f"
+mirror_sha256: "517901dc5233f567d16d55d0dc71825c34bbb6d13ba4c28cb50dad55e50bbff9"
+etag: "sha256-cec2db333fb375e904ddc7ff31e66705e87984244dde7d23bd3c7f87e46574c4"
 ---
 ## 개요
 
@@ -122,6 +122,7 @@ clemvion 규칙과 다른 시나리오는 대본을 바꾼다. 아래 표에서 
 
 - 2026-12-11 에는 대본 기대를 바꾸지 않고 runner 를 고치기로 정했다(사용자 결정, NERV Task `CLE-T-PP01FT`). 이 결정은 네 시나리오에서만 바뀌었다. 나머지 52개에는 그대로 적용된다.
 - 네 시나리오에서는 runner 가 스펙대로 돌고 대본의 기대가 agent-demo 규칙에 머물러 있었다. 그래서 어떤 모델로 돌려도 통과할 수 없었다. 기록 파일은 대상 시나리오가 모두 통과해야 써지므로([재기록 절차](CLE-SOP-EVAL-GOLDEN.md#재기록-절차)) 그대로 두면 첫 기록을 만들지 못한다.
+- `rag-product-question` 은 기대와 함께 픽스처 절차집도 고쳤다. 상품 문의 절차(`model.product.ask`)에서 채워지지 않는 `outputs` 와 `terminal` 을 뺐다([변환 규칙](#변환-규칙)). 나머지 세 시나리오는 대본만 고쳤다.
 - 템플릿 시나리오의 같은 문제는 2026-12-20 에 고쳤다(NERV Task `CLE-T-1CJNP4`). 같은 모양으로 고쳤다.
-- `cancel-rejected-while-shipping` 에서 지운 둘째 턴은 뒤 턴의 새 요청 건이 앞에서 말한 주문번호를 다시 묻지 않고 쓰는지를 봤다. 이것을 보는 다른 골든 시나리오는 없다. 시나리오를 새로 만들지 않아서 시나리오 수는 56개 그대로다.
+- `cancel-rejected-while-shipping` 에서 지운 둘째 턴은 뒤 턴의 새 요청 건이 앞에서 말한 주문번호를 다시 묻지 않고 쓰는지를 봤다. 이것을 보는 다른 골든 시나리오는 없다. LLM 을 부를 때마다 앞 대화를 넘기는지는 runner 시험 `sop-llm-history.spec.ts` 가 본다(NERV Task `CLE-T-TN63F5`). 시나리오를 새로 만들지 않아서 시나리오 수는 56개 그대로다.
 - 기각: 2026-12-11 결정을 네 시나리오에도 적용해 runner 를 대본에 맞추는 안. [SOP 턴 처리](CLE-SOP-TURN.md)의 대안 없는 거절과 턴 결과, [안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색) 같은 승인된 스펙을 되돌려야 한다.

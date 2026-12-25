@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "afc458c8e490c359d6a9da42c7e238fb7762b1338c6f60a3f78ad268e0643d24"
+content_hash: "19f0aba1abdff600a9c56d549d9be50bfa57e1d043f68734642bf9cf27da7d84"
 read_as: "approved_fallback"
-task: "CLE-T-XN1APK"
+task: "CLE-T-TN63F5"
 source_paths: []
-mirror_sha256: "60e58897f18a1e9da74098091f4e5da9b61aaa3b1790fd7ad5a43e2d6bb13fb7"
-etag: "sha256-66cadee2a5c2b32e7c118b68f2798537d6f3e78be0061452813d7b5146e4bcd2"
+mirror_sha256: "407daebf99f041b53fa8c6623e5574a0cae6824bc528799d8aa2dfbce409e271"
+etag: "sha256-dc2f34e4a120d21cea7e92fc7004096d49ed3b8286e113ab9ced0c451bebb69c"
 ---
 ## 개요
 
@@ -86,7 +86,7 @@ etag: "sha256-66cadee2a5c2b32e7c118b68f2798537d6f3e78be0061452813d7b5146e4bcd2"
 - `case.status` 는 [요청 건 상태](CLE-SOP-TURN-CASE.md#상태) 열 가지다. 진행 중 상태는 `pending` · `active` · `asking` · `awaiting_choice` · `awaiting_confirm` · `blocked_on_lock` · `idle` 이고 끝난 상태는 `done` · `cancelled` · `handed_off` 다.
 - `node_end.cases[]` 는 노드 출력과 같은 상태를 싣는다. `idle` 은 `done` 으로 바뀌어 있다. 처리 넘김이면 할 일이 남은 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 진행 중 상태가 그대로 온다.
 - `version.cases[].rules[]` 는 [승인 버전 이행](CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)의 경우 표를 따른다. `revalidate`(필요 값 규격이 바뀜), `reselect`(절차가 없어지거나 진입할 수 없음), `recompute_card`(확인 카드가 남음), `rebuild_choice`(선택지가 남음)다.
-- `concept.narrowFailed` 가 있으면 그 메시지는 「해당 없음」과 같은 길로 되묻는다. `candidates.narrowFailed` 가 있으면 그 요청 건은 절차를 고르지 않고(`selected` null, `method` `none`) 무엇을 원하는지 되묻는다.
+- `concept.narrowFailed` 가 있으면 그 메시지로는 「해당 없음」처럼 요청 건을 새로 열지 않는다. `candidates.narrowFailed` 가 있으면 그 요청 건은 절차를 고르지 않는다(`selected` null, `method` `none`). 지금 절차가 없으면 무엇을 원하는지 되묻고 있으면 묻지 않고 기다린다.
 - `candidates.method` 의 `resolved` 는 묻기 전에 미확정 조건을 풀어 후보가 하나만 남은 경우다. 절차 사이의 우선순위로 고르는 방법은 없다.
 - 스키마 계층의 `validation` 은 획득 단계에서는 떨어졌을 때만 남긴다. 통과한 값은 `acquire` 에 `ok: true` 로 남는다. [확인 카드에서 고친 값](CLE-SOP-TURN-HITL-CARD.md#카드-응답)에는 `acquire` 가 없으므로 통과해도 `validation` 을 남긴다([근거](CLE-SOP-TURN-HITL-CARD.md#카드에서-고친-값도-검증-이벤트를-남긴다)).
 - `confirm` 의 `modified` 는 결정이 아니다. 고객이 값을 고치면 같은 카드의 `requested` 가 다시 온다. `stale` 은 요청 건 · 보류 action · 승인 버전이 맞지 않아 실행하지 않은 응답이다.
