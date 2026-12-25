@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 1
+version: 2
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "cdaa89933e7384786f6231f5db73bbdeb9715ad3ffb38c7c89c8e2c4152802c4"
+content_hash: "fa6da13984333eee0d89f96eaecdab38bbe7cecc459d110eb1a81214bf9e62b1"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "64f3b8c830336675a9c6e7a787352b77d6ce4e63e27e5f564b6223a6cf16a292"
-etag: "sha256-20c1034c6c91936194287a148b0536935f2bd724b979742f718ae0aa6f5a005c"
+mirror_sha256: "cf5b9d2205668cfbfc6309ee95c6d9b2c0f177035f28ed3b2a4e4ff96e95adf5"
+etag: "sha256-7b5957d73614c8748016cfbc202fe2e9842a236d827d3acd699ed1b64905c11e"
 ---
 ## 개요
 
@@ -78,7 +78,7 @@ etag: "sha256-20c1034c6c91936194287a148b0536935f2bd724b979742f718ae0aa6f5a005c"
 
 - **`now`**: 기준 시각. 모든 턴의 조건 평가와 [절차집 조건](CLE-SOP-BOOK-SCHEMA.md)의 현재 시각이 이 값이다. 만들 때의 시각이 기본값이고 고칠 수 있다. 경과 시간과 시한은 실제 시계로 잰다.
 - **`customer`**: `verified` 가 `true` 면 회원 ID 가 필요하다. 거짓이면 검증된 고객이 없는 대화다. 역할은 [도구 실행기의 역할 규칙](CLE-SOP-TOOL-OWNER.md)과 같은 함수로 정한다.
-- **`turns[].input`**: `message`(글) · `confirm` · `cancel`(확인 카드 응답) · `choose`(선택지에서 고른 절차 ID) 가운데 하나다. 카드 응답은 `concept` 로 요청 건을 찾고 없으면 첫 요청 건이다. 그 요청 건에 카드나 선택지가 없으면 시나리오를 그 턴에서 실패로 끝낸다.
+- **`turns[].input`**: `message`(글) · `confirm` · `cancel`(확인 카드 응답) · `choose`(선택지에서 고른 절차 ID) 가운데 하나다. 카드 응답은 `concept` 로 요청 건을 찾고 없으면 첫 요청 건이다. 그 요청 건에 카드나 선택지가 없거나 고른 절차가 보여 준 선택지에 없으면 시나리오를 그 턴에서 실패로 끝낸다.
 
 ### 도구 값
 
@@ -87,7 +87,7 @@ etag: "sha256-20c1034c6c91936194287a148b0536935f2bd724b979742f718ae0aa6f5a005c"
 | `kind` | 내용 | 쓰는 계약 |
 | --- | --- | --- |
 | `output` | 출력 필드의 값 | 단건 계약 |
-| `rows` | 행 목록. 빈 목록도 된다 | 목록 계약 |
+| `rows` | 행 목록. 빈 목록도 된다. 계약에 행이 아닌 출력 필드가 있으면 선택 항목 `output` 에 그 값을 적는다 | 목록 계약 |
 | `guides` | 절차집 안내 문서의 ID 목록. 제목과 본문은 대상 절차집에서 읽는다 | `returns: guides` 계약 |
 | `failure` | [에러 분류](CLE-SOP-TOOL-OWNER.md) 일곱 가지 가운데 하나 | 모든 계약 |
 
@@ -162,8 +162,8 @@ etag: "sha256-20c1034c6c91936194287a148b0536935f2bd724b979742f718ae0aa6f5a005c"
 | `run_id` · `scenario_id` | uuid | FK → `sop_scenario_run` · `sop_scenario`, 둘 다 CASCADE. (`run_id`, `scenario_id`) UNIQUE |
 | `position` | integer | 시나리오 실행 안의 순서 |
 | `scenario_revision` · `definition` | integer · jsonb | 요청 때 고정한 시나리오 |
-| `status` | varchar(16) | `pending` · `running` · `passed` · `failed` · `unjudged`(기대가 없음) · `skipped`(시나리오 실행이 먼저 끝나 돌지 못했거나 도중에 멈춤) |
-| `stop_reason` | varchar(32), null | 도중에 멈춘 이유. `tool_value_missing` · `tool_value_invalid` · `decision_target_missing` · `model_error` · `internal_error` |
+| `status` | varchar(16) | `pending` · `running` · `passed` · `failed`(기대와 다르거나 `stop_reason` 으로 멈춤) · `unjudged`(기대가 없음) · `skipped`(취소나 실패로 시나리오 실행이 먼저 끝나 마치지 못함) |
+| `stop_reason` | varchar(32), null | 시나리오가 스스로 멈춘 이유. 값이 있으면 `status` 는 `failed` 다. `tool_value_missing` · `tool_value_invalid` · `decision_target_missing` · `model_error` · `internal_error` |
 | `turns` | jsonb | 턴마다 입력, 회신, 실제 결과, 다른 점, 도구 호출, 토큰 |
 
 - 턴은 배열 순서로 읽는다. 추적 이벤트의 `at` 은 기준 시각에 고정되어 순서를 가르지 못한다.
@@ -210,7 +210,7 @@ stateDiagram-v2
 
 - 시나리오를 돌릴 때 채팅 모델 설정 하나를 고른다. 고르지 않으면 워크스페이스 기본 설정이고 기본 설정도 없으면 요청을 400 `MODEL_CONFIG_DEFAULT_MISSING` 으로 거절한다. 판단과 응답 작성에 같은 모델을 쓴다.
 - 모델 호출은 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md)에 워크스페이스 · 모델과 함께 남고 워크플로우 · 워크플로우 실행 · 노드 실행은 비운다.
-- 승인 버전은 저장된 임베딩을 쓴다. 초안에는 임베딩이 없다. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 을 넘는 초안만 시작할 때 워크스페이스 기본 임베딩 설정으로 [승인 때와 같은 글](CLE-SOP-BOOK-DATA.md#임베딩-저장)을 계산해 그 시나리오 실행에만 쓴다. 기본 임베딩 설정이 없으면 요청을 404 `MODEL_CONFIG_NOT_FOUND` 로 거절하고 계산이 실패하면 `embedding_failed` 로 끝낸다.
+- 승인 버전은 저장된 임베딩을 쓴다. 초안에는 임베딩이 없다. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 을 넘는 초안만 시작할 때 워크스페이스 기본 임베딩 설정으로 [승인 때와 같은 글](CLE-SOP-BOOK-DATA.md#임베딩-저장)을 계산해 그 시나리오 실행에만 쓴다. 고객 메시지도 후보를 계산한 그 임베딩 설정으로 계산한다. 실행 도중 기본 설정이 바뀌어도 한 시나리오 실행 안에서는 섞이지 않는다. 기본 임베딩 설정이 없으면 요청을 404 `MODEL_CONFIG_NOT_FOUND` 로 거절하고 계산이 실패하면 `embedding_failed` 로 끝낸다.
 - 임베딩 호출의 토큰은 시나리오 실행의 토큰 합계와 사용량 기록에 들어가지 않는다. 임베딩 클라이언트가 토큰 수를 돌려주지 않는다([임베딩 사용량을 기록하지 않는 이유](../CLE-AI/CLE-AI-USAGE.md#임베딩-사용량을-기록하지-않는-이유)).
 
 ## API
@@ -219,7 +219,7 @@ stateDiagram-v2
 
 | 메서드 | 경로 | 역할 | 하는 일 |
 | --- | --- | --- | --- |
-| GET | `/scenarios` | 멤버 | [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답). 항목마다 초안 · 승인 버전의 마지막 결과 요약 |
+| GET | `/scenarios` | 멤버 | [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답). 항목마다 초안 · 승인 버전의 마지막 결과 요약과 그 시나리오가 든 끝나지 않은 시나리오 실행의 ID(`activeRunId`) |
 | POST | `/scenarios` | 편집자 | `{ name, definition }`. 201 |
 | GET | `/scenarios/:scenarioId` | 멤버 | 정의와 최근 결과 요약 |
 | PATCH | `/scenarios/:scenarioId` | 편집자 | `{ name?, definition?, expectedRevision }` |
@@ -244,7 +244,7 @@ stateDiagram-v2
 | `SOP_SCENARIO_REVISION_CONFLICT` | 409 | 다른 사람이 먼저 고쳤다. `details.currentRevision` |
 | `SOP_SCENARIO_RUN_IN_PROGRESS` | 409 | 워크스페이스에 끝나지 않은 시나리오 실행이 있다. `details.runId` · `details.procedureBookId` |
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 초안에 승인 검증 오류가 있다. `details.check` |
-| `SOP_SCENARIO_LIMIT_EXCEEDED` | 422 | 시나리오가 이미 50개다 |
+| `SOP_SCENARIO_LIMIT_EXCEEDED` | 422 | 시나리오가 이미 50개다. `details.limit` |
 | `SERVICE_UNAVAILABLE` | 503 | 큐에 넣지 못했다 |
 
 ### 권한과 워크스페이스 경계
@@ -286,6 +286,14 @@ stateDiagram-v2
 - 기각: 노드의 dry-run 으로 돌리는 안. dry-run 은 읽기를 실제로 부르고 쓰기에는 고정된 모의 응답을 돌려준다.
 - 기각: 값이 없으면 빈 결과를 돌려주는 안. 「주문이 없는 고객」과 「값을 적지 않은 시나리오」를 가를 수 없다.
 - 기각: 안내 문서만 실제로 검색하는 안. 초안에는 문서 임베딩이 없고 검색 결과가 임베딩 모델에 따라 달라진다.
+
+### 도구 값은 바인딩을 거친 뒤의 모양으로 적는다
+
+결정일: 2026-12-25
+
+시나리오는 대화가 의도한 절차로 가는지를 본다. 편집자는 계약의 출력 필드만 알면 도구 값을 적을 수 있다. 그래서 시나리오가 통과해도 바인딩의 응답 경로가 실제 응답과 맞는지는 알 수 없다.
+
+- 기각: 외부 서비스의 응답 모양으로 적고 바인딩으로 출력을 만드는 안. [템플릿 픽스처](CLE-SOP-EVAL-GOLDEN.md#템플릿-픽스처는-cafe24-응답-모양이다)는 저장소의 템플릿 하나를 개발자가 지키려고 이 방식을 쓴다. 편집자는 통합마다 다른 응답 모양을 알아야 하고 통합을 바꾸면 시나리오를 모두 다시 적어야 한다.
 
 ### 판정 코드는 골든셋과 하나를 쓴다
 
@@ -361,6 +369,6 @@ stateDiagram-v2
 
 결정일: 2026-12-25
 
-추적 이벤트는 워크플로우 실행을 지울 때 함께 지워진다. 시나리오 결과는 워크플로우 실행에 딸리지 않아 따로 상한이 없으면 계속 쌓인다. 고치기 전과 뒤를 견주는 데는 최근 몇 개면 충분하다. 취소하거나 시한을 넘긴 시나리오 실행의 `skipped` 까지 세면 몇 번 취소한 것만으로 실제로 돌린 결과가 지워지므로 세지 않는다.
+추적 이벤트는 워크플로우 실행을 지울 때 함께 지워진다. 시나리오 결과는 워크플로우 실행에 딸리지 않아 따로 상한이 없으면 계속 쌓인다. 고치기 전과 뒤를 견주는 데는 최근 몇 개면 충분하다. 취소나 실패로 먼저 끝난 시나리오 실행의 `skipped` 까지 세면 몇 번 취소한 것만으로 실제로 돌린 결과가 지워지므로 세지 않는다. 시나리오가 `stop_reason` 으로 스스로 멈춘 결과는 고칠 거리를 보여 주므로 `failed` 로 센다.
 
 - 기각: 기간으로 지우는 배치. 가끔 돌리는 시나리오는 마지막 결과까지 지워져 승인 화면에 보일 것이 없다.
