@@ -245,6 +245,15 @@ describe("StatisticsPage", () => {
       expect(toastError).not.toHaveBeenCalled();
     });
 
+    const typeRange = () => {
+      fireEvent.change(screen.getByLabelText(/start date/i), {
+        target: { value: "2026-05-01" },
+      });
+      fireEvent.change(screen.getByLabelText(/end date/i), {
+        target: { value: "2026-05-15" },
+      });
+    };
+
     it("사용자 지정 기간은 적용한 뒤에만 받는다", async () => {
       mockApi();
       mockRoute("/statistics/export", () => Promise.resolve({ data: "x" }));
@@ -258,12 +267,10 @@ describe("StatisticsPage", () => {
       fireEvent.click(exportButton().parentElement!);
       expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
 
-      fireEvent.change(screen.getByLabelText(/start date/i), {
-        target: { value: "2026-05-01" },
-      });
-      fireEvent.change(screen.getByLabelText(/end date/i), {
-        target: { value: "2026-05-15" },
-      });
+      typeRange();
+      // 날짜를 넣기만 하고 적용하지 않았으면 아직 꺼져 있다.
+      expect(exportButton()).toBeDisabled();
+
       fireEvent.click(screen.getByRole("button", { name: /apply/i }));
       fireEvent.click(exportButton());
       fireEvent.click(await screen.findByText("Export as CSV"));
@@ -283,6 +290,24 @@ describe("StatisticsPage", () => {
         },
         responseType: "blob",
       });
+    });
+
+    it("메뉴를 연 채 사용자 지정을 고르면 메뉴를 닫는다", async () => {
+      mockApi();
+      await renderPage();
+      await screen.findByText("120");
+      fireEvent.click(screen.getByRole("button", { name: /^export/i }));
+      await screen.findByText("Export as CSV");
+
+      // 키보드로 고르면 바깥을 누른 것이 아니라 메뉴가 닫히지 않는다.
+      fireEvent.click(screen.getByRole("button", { name: /^custom$/i }));
+      expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
+
+      // 적용한 뒤에 저절로 다시 열리지 않는다.
+      typeRange();
+      fireEvent.click(screen.getByRole("button", { name: /apply/i }));
+      expect(screen.getByRole("button", { name: /^export/i })).toBeEnabled();
+      expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
     });
 
     it("실패하면 알리고 파일을 저장하지 않는다", async () => {

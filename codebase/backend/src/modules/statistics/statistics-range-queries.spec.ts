@@ -9,7 +9,7 @@ import { StatisticsDateRangeResolver } from './statistics-date-range';
 import { StatisticsService } from './statistics.service';
 
 /**
- * 실행 탭의 집계 여섯이 모두 같은 구간을 쓰는지 본다. 하나만 옛 해석으로 남아도 합계와 그래프가 어긋난다.
+ * 실행 탭의 집계가 모두 같은 구간을 쓰는지 본다. 하나만 옛 해석으로 남아도 합계와 그래프가 어긋난다.
  * SQL 이 실제로 도는지는 `test/statistics-date-range.e2e-spec.ts` 가 본다.
  * 근거: NERV `CLE-OBS-STATS` 「기간 해석」, REQ-STATS-030 · 031.
  */
@@ -55,12 +55,11 @@ describe('StatisticsService 의 구간 조건', () => {
     } as unknown as WorkspacesService),
   );
 
-  /** `parameters` 에 맞는 값을 쓴 조건과 그 값 */
-  const conditions = (parameters: RegExp) =>
+  /** SQL 이 `pattern` 에 맞는 `andWhere` 조건과 거기에 넘긴 값 */
+  const conditions = (pattern: RegExp) =>
     calls
       .filter(
-        ([method, [sql]]) =>
-          method === 'andWhere' && parameters.test(String(sql)),
+        ([method, [sql]]) => method === 'andWhere' && pattern.test(String(sql)),
       )
       .map(([, [sql, params]]) => [
         sql,

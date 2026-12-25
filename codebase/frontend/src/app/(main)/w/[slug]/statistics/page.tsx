@@ -119,6 +119,8 @@ function Dropdown({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // 열어 둔 채 꺼지면 닫는다. 숨기기만 하면 다시 켜질 때 저절로 열린다.
+  if (disabled && open) setOpen(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
