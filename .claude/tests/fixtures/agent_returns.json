@@ -1,0 +1,92 @@
+[
+ {
+  "name": "2026-12-19 side_effect: STATUS between the title and the body, no delimiter",
+  "text": "# 부작용(Side Effect) 리뷰 보고서\n\nSTATUS=success\n\n## 발견사항\n\n- **[WARNING]** 저장 실패 알림이 던지면 `saveWorkflow()` 의 계약이 `false` 반환에서 reject 로 바뀐다.\n  - 위치: `codebase/frontend/src/lib/stores/editor-store.ts:1373` (`catch` 안의 `notifySaveFailure` 호출)\n  - 상세:\n    - 이전에는 `catch` 에서 `false` 를 반환했다. 지금은 `notifySaveFailure`(`toast.error` 와 `describeSaveFailure`)가 던지면 예외가 그대로 `saveWorkflow` 밖으로 나간다.\n    - `isDirty` 와 `isSaving` 은 알림보다 먼저 복구하고 `finally` 에서 풀어서 상태는 안전하다.\n    - 호출자는 이 예외를 처리하지 않는다. `editor-toolbar.tsx:491` 의 `void saveAndInvalidate()`, `saveBeforeRun` → `handleRun` · `handleRunWithInput` · `handleRunFromSelected` 의 `await` 는 `catch` 가 없다. 그래서 unhandled rejection 이 된다. 실행 직전 저장 경로에서는 실행도 조용히 중단된다.\n    - 새 테스트(`.catch(() => {})`)도 reject 를 전제로 한다.\n  - 제안: `notifySaveFailure` 호출을 `try/catch` 로 감싸고 `console.error` 만 남긴 뒤 `false` 를 반환한다. 그러면 시그니처 문서의 \"실패는 `false`\" 계약이 유지된다.\n\n- **[INFO]** 저장 실패 토스트의 id 가 모듈 전역 하나(`SAVE_FAILURE_TOAST_ID`)여서, 다른 워크플로우의 저장 성공이 이 토스트를 닫을 수 있다.\n  - 위치: `codebase/frontend/src/lib/stores/editor-store.ts:1364` (`dismissSaveFailure()`), `codebase/frontend/src/lib/stores/save-failure.ts` 의 `SAVE_FAILURE_TOAST_ID`\n  - 상세:\n    - 워크플로우 A 의 저장이 진행되는 동안 B 를 열면, A 의 성공 응답이 B 쪽에서 띄운 실패 토스트를 닫을 수 있다.\n    - `editor-loader.tsx:125` 가 에디터를 나갈 때도 이 토스트를 닫는다. 이쪽은 의도된 동작이다.\n    - 영향은 표시 한 건이 일찍 사라지는 정도다.\n  - 제안: 저장 성공 시 `get().workflowId === workflowId` 일 때만 `dismissSaveFailure()` 를 부르는 방안을 검토한다. 현재 허용 범위로 두어도 된다.\n\n- **[INFO]** `Providers` 의 전역 클릭 핸들러가 `e.defaultPrevented` 면 종료하도록 바뀌었다.\n  - 위치: `codebase/frontend/src/lib/providers.tsx` (`handleClick`)\n  - 상세:\n    - 앱 전체의 토스트 클릭 처리에 걸리는 변경이다. 다른 토스트의 액션에서 `preventDefault()` 를 쓰는 곳이 있으면 지금부터 \"클릭하면 닫힘\" 동작이 사라진다.\n    - 이번 diff 안에서는 저장 실패 토스트의 액션만 `preventDefault()` 를 쓰므로 의도한 범위다.\n  - 제안: 다른 토스트 액션이 `preventDefault()` 를 쓰는지 확인한다.\n\n- **[INFO]** `Toaster` 에 `closeButtonAriaLabel` 이 추가되고 `Providers` 가 `useT()` 를 구독한다.\n  - 위치: `codebase/frontend/src/lib/providers.tsx`\n  - 상세: 로케일이 바뀌면 `Providers` 가 다시 렌더된다. `children` 은 같은 참조라 하위 트리로 번지지는 않는다. 영향은 낮다.\n\n- **[INFO]** `editor-toolbar.tsx` 와 `saving-and-sharing.mdx` 의 변경은 주석과 문서 메타데이터뿐이다.\n  - 위치: `editor-toolbar.tsx:398-399`, `saving-and-sharing.mdx:9`\n  - 상세: 동작 변화는 없다. mdx 의 `code:` 목록에 `save-failure.ts` 가 추가됐다.\n\n## 요약\n\n- 변경은 저장 실패 알림 추가, 캔버스 포커스 브리지(`registerCanvasFocusBridge`), `isDirty` 복구 순서 조정이 중심이다.\n- 네트워크 호출, 환경 변수, 파일시스템 부작용은 없다.\n- 모듈 전역은 `registered` 하나(`canvas-focus-bridge`)가 새로 생겼고, 등록과 해제를 `useEffect` cleanup 으로 짝지어 관리한다.\n- `isDirty` 복구를 `workflowId` 비교로 막아, 저장 중에 다른 워크플로우를 열었을 때 상태가 번지는 문제를 해결했다.\n- 가장 큰 위험은 알림 함수가 던질 때 `saveWorkflow` 가 `false` 대신 reject 하는 점이다. 호출자 대부분이 reject 를 처리하지 않는다.\n- 이 상황은 `toast.error` 가 던질 때만 생기므로 확률은 낮다.\n\n## 위험도\nLOW",
+  "status": "success",
+  "markdown": "# 부작용(Side Effect) 리뷰 보고서\n\n\n\n## 발견사항\n\n- **[WARNING]** 저장 실패 알림이 던지면 `saveWorkflow()` 의 계약이 `false` 반환에서 reject 로 바뀐다.\n  - 위치: `codebase/frontend/src/lib/stores/editor-store.ts:1373` (`catch` 안의 `notifySaveFailure` 호출)\n  - 상세:\n    - 이전에는 `catch` 에서 `false` 를 반환했다. 지금은 `notifySaveFailure`(`toast.error` 와 `describeSaveFailure`)가 던지면 예외가 그대로 `saveWorkflow` 밖으로 나간다.\n    - `isDirty` 와 `isSaving` 은 알림보다 먼저 복구하고 `finally` 에서 풀어서 상태는 안전하다.\n    - 호출자는 이 예외를 처리하지 않는다. `editor-toolbar.tsx:491` 의 `void saveAndInvalidate()`, `saveBeforeRun` → `handleRun` · `handleRunWithInput` · `handleRunFromSelected` 의 `await` 는 `catch` 가 없다. 그래서 unhandled rejection 이 된다. 실행 직전 저장 경로에서는 실행도 조용히 중단된다.\n    - 새 테스트(`.catch(() => {})`)도 reject 를 전제로 한다.\n  - 제안: `notifySaveFailure` 호출을 `try/catch` 로 감싸고 `console.error` 만 남긴 뒤 `false` 를 반환한다. 그러면 시그니처 문서의 \"실패는 `false`\" 계약이 유지된다.\n\n- **[INFO]** 저장 실패 토스트의 id 가 모듈 전역 하나(`SAVE_FAILURE_TOAST_ID`)여서, 다른 워크플로우의 저장 성공이 이 토스트를 닫을 수 있다.\n  - 위치: `codebase/frontend/src/lib/stores/editor-store.ts:1364` (`dismissSaveFailure()`), `codebase/frontend/src/lib/stores/save-failure.ts` 의 `SAVE_FAILURE_TOAST_ID`\n  - 상세:\n    - 워크플로우 A 의 저장이 진행되는 동안 B 를 열면, A 의 성공 응답이 B 쪽에서 띄운 실패 토스트를 닫을 수 있다.\n    - `editor-loader.tsx:125` 가 에디터를 나갈 때도 이 토스트를 닫는다. 이쪽은 의도된 동작이다.\n    - 영향은 표시 한 건이 일찍 사라지는 정도다.\n  - 제안: 저장 성공 시 `get().workflowId === workflowId` 일 때만 `dismissSaveFailure()` 를 부르는 방안을 검토한다. 현재 허용 범위로 두어도 된다.\n\n- **[INFO]** `Providers` 의 전역 클릭 핸들러가 `e.defaultPrevented` 면 종료하도록 바뀌었다.\n  - 위치: `codebase/frontend/src/lib/providers.tsx` (`handleClick`)\n  - 상세:\n    - 앱 전체의 토스트 클릭 처리에 걸리는 변경이다. 다른 토스트의 액션에서 `preventDefault()` 를 쓰는 곳이 있으면 지금부터 \"클릭하면 닫힘\" 동작이 사라진다.\n    - 이번 diff 안에서는 저장 실패 토스트의 액션만 `preventDefault()` 를 쓰므로 의도한 범위다.\n  - 제안: 다른 토스트 액션이 `preventDefault()` 를 쓰는지 확인한다.\n\n- **[INFO]** `Toaster` 에 `closeButtonAriaLabel` 이 추가되고 `Providers` 가 `useT()` 를 구독한다.\n  - 위치: `codebase/frontend/src/lib/providers.tsx`\n  - 상세: 로케일이 바뀌면 `Providers` 가 다시 렌더된다. `children` 은 같은 참조라 하위 트리로 번지지는 않는다. 영향은 낮다.\n\n- **[INFO]** `editor-toolbar.tsx` 와 `saving-and-sharing.mdx` 의 변경은 주석과 문서 메타데이터뿐이다.\n  - 위치: `editor-toolbar.tsx:398-399`, `saving-and-sharing.mdx:9`\n  - 상세: 동작 변화는 없다. mdx 의 `code:` 목록에 `save-failure.ts` 가 추가됐다.\n\n## 요약\n\n- 변경은 저장 실패 알림 추가, 캔버스 포커스 브리지(`registerCanvasFocusBridge`), `isDirty` 복구 순서 조정이 중심이다.\n- 네트워크 호출, 환경 변수, 파일시스템 부작용은 없다.\n- 모듈 전역은 `registered` 하나(`canvas-focus-bridge`)가 새로 생겼고, 등록과 해제를 `useEffect` cleanup 으로 짝지어 관리한다.\n- `isDirty` 복구를 `workflowId` 비교로 막아, 저장 중에 다른 워크플로우를 열었을 때 상태가 번지는 문제를 해결했다.\n- 가장 큰 위험은 알림 함수가 던질 때 `saveWorkflow` 가 `false` 대신 reject 하는 점이다. 호출자 대부분이 reject 를 처리하지 않는다.\n- 이 상황은 `toast.error` 가 던질 때만 생기므로 확률은 낮다.\n\n## 위험도\nLOW"
+ },
+ {
+  "name": "STATUS first, no delimiter",
+  "text": "STATUS=success ISSUES=1 PATH=/x/side_effect.md\n\n# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "STATUS last, no delimiter",
+  "text": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW\n\nSTATUS=success ISSUES=1 PATH=/x/side_effect.md RESET_HINT=",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "STATUS first and last",
+  "text": "**STATUS=success**\n\n# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW\n\n`STATUS: SUCCESS`",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "report before the delimiter, a pointer after it",
+  "text": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW\n\nSTATUS=success\n===REPORT_MARKDOWN_BELOW===\n(위 보고서 전문과 동일)",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "report before the delimiter, nothing after it",
+  "text": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW\n\nSTATUS=success\n===REPORT_MARKDOWN_BELOW===\n",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "title before the delimiter, report after it",
+  "text": "# 부작용 리뷰\n\nSTATUS=success\n===REPORT_MARKDOWN_BELOW===\n# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "contract honoured",
+  "text": "STATUS=success ISSUES=1 PATH=/x/side_effect.md\n===REPORT_MARKDOWN_BELOW===\n# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "delimiter quoted inline before the real one",
+  "text": "===REPORT_MARKDOWN_BELOW===에 앞서 STATUS 를 먼저 둔다.\n\nSTATUS=success\n\n===REPORT_MARKDOWN_BELOW===\n# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW",
+  "status": "success",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "STATUS line only",
+  "text": "STATUS=success ISSUES=0 PATH=/x/scope.md RESET_HINT=",
+  "status": "success",
+  "markdown": ""
+ },
+ {
+  "name": "STATUS line only, colon spelling",
+  "text": "STATUS: SUCCESS",
+  "status": "success",
+  "markdown": ""
+ },
+ {
+  "name": "fatal with a reason and no report",
+  "text": "STATUS=fatal\n\nprompt_file 을 읽지 못했습니다.",
+  "status": "fatal",
+  "markdown": "prompt_file 을 읽지 못했습니다."
+ },
+ {
+  "name": "report without STATUS",
+  "text": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW",
+  "status": "no_status",
+  "markdown": "# 부작용 리뷰\n\n### 발견사항\n- **[WARNING]** 저장이 두 번 불린다\n  - 위치: `a.ts:3`\n\n### 위험도\nLOW"
+ },
+ {
+  "name": "empty",
+  "text": "",
+  "status": "no_status",
+  "markdown": ""
+ },
+ {
+  "name": "equal weight on both sides of the delimiter goes to the side after it",
+  "text": "# 구분자 앞의 보고서\n\nSTATUS=success\n===REPORT_MARKDOWN_BELOW===\n# 구분자 뒤의 보고서",
+  "status": "success",
+  "markdown": "# 구분자 뒤의 보고서"
+ }
+]

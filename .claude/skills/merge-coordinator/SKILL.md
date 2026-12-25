@@ -60,7 +60,7 @@ python3 .claude/skills/merge-coordinator/scripts/merge_coordinator_orchestrator.
 
 `_retry_state.json` Read (경로뿐) → `Workflow(name="merge-coordinate", args={invocations, branches, base, summary})`. Workflow 가 4 analyzer 를 병렬 실행(각자 prompt_file Read·output_file Write) → `integration-risk-summary` 가 통합 SUMMARY 마크다운 **반환**. 매핑: `invocations=subagent_invocations`, `summary={subagent_type: summary_subagent_type, output_file: summary_output_file}`, `branches`·`base` 는 동명 필드.
 
-완료 시 Workflow 는 `summary_output`(경로) + `summary_markdown`(전문, 항상) + `summary_written` + `block` 을 반환. **반드시** `summary_markdown` 을 `summary_output` 에 Write 한다 — `summary_written` 값과 **무관하게 멱등 persist** (하네스가 `SUMMARY.md` **basename** Write 를 어떤 sub-agent 에게도 허용하지 않고(terminal 여부와 무관 — [`subagent-call-contract.md §7`](../../docs/subagent-call-contract.md) 실측표) workflow 스크립트는 FS 접근이 없으므로, 로컬 SUMMARY 의 **유일한** 경로가 main 의 이 Write 다. 판정 근거는 아니다(판정은 NERV 레코드다)). 그 다음 반환의 `block` 으로 `BLOCK: YES/NO` 판정. `unfinished[]` 있으면 해당 analyzer 재실행.
+완료 시 Workflow 는 `summary_output`(경로) + `summary_markdown`(전문, 항상) + `summary_written` + `block` 을 반환. **반드시** `summary_markdown` 을 `summary_output` 에 Write 한다 — `summary_written` 값과 **무관하게 멱등 persist** (하네스가 `SUMMARY.md` **basename** Write 를 어떤 sub-agent 에게도 허용하지 않고(terminal 여부와 무관 — [`subagent-call-contract.md §7`](../../docs/subagent-call-contract.md) 실측표) workflow 스크립트는 FS 접근이 없으므로, 로컬 SUMMARY 의 **유일한** 경로가 main 의 이 Write 다. 판정 근거는 아니다(판정은 NERV 레코드다)). 그 다음 반환의 `block` 으로 `BLOCK: YES/NO` 판정. `unfinished[]` 있으면 해당 analyzer 재실행. `needs_file_check[]` 는 반환에 전문이 없던 analyzer 다. `output_file` 이 없으면 역시 재실행.
 
 > **Phase 1 만 Workflow.** Phase 2 confirm·Phase 3 execute(격리 worktree git merge/rebase + conflict resolver 루프 + patch-apply confirm)·Phase 4 chain/rollback 은 사용자 개입·git side effect 라 background Workflow 부적합 → main-driven bespoke 유지. 상세: [`.claude/docs/orchestrator-workflow-migration.md`](../../docs/orchestrator-workflow-migration.md).
 
@@ -100,7 +100,7 @@ SUMMARY 의 통합 plan 표 + Critical/Warning 을 사용자에게 1-2문단 요
 
 세션마다 한 번 analyzer 리포트를 NERV `kind=merge` 로 낸다. 통합했으면 Phase 3 커밋 뒤에, 통합하지 않고 끝나면(`BLOCK: YES` · confirm 거절) Phase 2 를 마칠 때 낸다.
 
-1. `python3 .claude/tools/nerv_review_payload.py <session_dir> --out <session_dir>/_nerv_payload.json --mode coordinate …` 로 analyzer 별 제출 문서를 만든다.
+1. `python3 .claude/tools/nerv_review_payload.py <session_dir> --out <session_dir>/_nerv_payload.json --mode coordinate --restore-originals …` 로 analyzer 별 제출 문서를 만든다.
 2. 그 파일을 `Agent(subagent_type="nerv-recorder", prompt="submit_file=<파일>")` 에 넘기고 반환 뒤 `nerv_record_verify.py submit <파일>` 로 기록을 대조한다(결과 처리는 `code-review-agents` SKILL §4 의 2 「반환 뒤 대조」). `branch` · `head_sha` · 키 규칙은 `code-review-agents` SKILL §4 「merge · spec_coverage 세션」 이, 도구 인자와 기록 서브에이전트를 쓸 수 없는 세션은 같은 §4 의 1 · 2 가 정본이다.
 3. 발견은 같은 세션에서 처분한다(`nerv_finding_resolve`). 조치할 항목은 NERV Task 로 올리고 그 Task 를 근거로 `wont_fix` 한다.
 

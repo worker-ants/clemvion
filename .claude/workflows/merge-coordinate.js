@@ -88,22 +88,43 @@ const REPORT_RETURN_CONTRACT = [
 // `output_file` is probably absent: that is `no_status`, NOT success. The old
 // `: 'success'` default is what produced runs reporting "5/5 success" with four files
 // missing — and SUMMARYs that dropped those findings from the BLOCK decision (measured
-// 2026-07-10: `BLOCK: NO` while a [CRITICAL] sat unread, 3× in one task). Prose without
-// the delimiter is still salvaged as the body.
+// 2026-07-10: `BLOCK: NO` while a [CRITICAL] sat unread, 3× in one task).
+//
+// **The body is whatever surrounds the STATUS line, delimiter or not.** Agents also return
+// `# 제목 / STATUS=success / ## 발견사항 …` with no delimiter. Until 2026-12-24 a STATUS with no
+// delimiter meant "nothing but a header", so the whole report was thrown away: on 2026-12-19
+// a side_effect [WARNING] vanished that way and its run counted 0 warnings (NERV Task
+// `CLE-T-X53Z59`). Journals held about 260 such returns, 200 of them with severity markers.
+// Others put the report BEFORE the delimiter and only "(위 보고서와 동일)" after it, so when
+// both sides carry text the one with more report structure wins, and a tie goes to the
+// contract's side (after the delimiter).
+//
+// The delimiter counts only on a line of its own: a report about this file quotes it inline.
+const DELIM_LINE = new RegExp(`^[ \\t\`*]*${DELIM}[ \\t\`*]*$`, 'm')
+const STATUS_LINE = /^[ \t>*`#-]*STATUS[ \t]*[=:][ \t]*([A-Za-z_]+).*$/m
+const LAST_STATUS_LINE = /(?:^|\n)[ \t>*`#-]*STATUS[ \t]*[=:][^\n]*$/
+// Report structure: headings and `[SEVERITY]` markers. 0 ⇒ a bare note such as "파일에 저장했습니다".
+const reportWeight = md => (md.match(/^ {0,3}#{1,6}[ \t]|\[(?:CRITICAL|WARNING|INFO)\]/gim) || []).length
 function parseAgentReturn(text) {
   const raw = text || ''
-  const i = raw.indexOf(DELIM)
-  const header = (i >= 0 ? raw.slice(0, i) : raw).trim()
-  const m = /STATUS\s*[=:]\s*([A-Za-z_]+)/.exec(header)
+  const d = DELIM_LINE.exec(raw)
+  const lead = d ? raw.slice(0, d.index) : raw
+  const m = STATUS_LINE.exec(lead) || /STATUS\s*[=:]\s*([A-Za-z_]+)/.exec(lead)
   const status = m ? m[1].toLowerCase() : 'no_status'
-  const body = i >= 0 ? raw.slice(i + DELIM.length).replace(/^\n/, '').trim() : ''
-  const markdown = body || (m ? '' : raw.trim())
+  const around = lead.replace(STATUS_LINE, '').trim().replace(LAST_STATUS_LINE, '').trim()
+  const after = d ? raw.slice(d.index + d[0].length).trim() : ''
+  const markdown = after && reportWeight(after) >= reportWeight(around) ? after : around || after
   return { status, markdown }
 }
 
-// True when we hold this agent's findings — it reported success (file on disk) or handed
-// us the body. Only an agent we have NOTHING from can hide a Critical.
-const usable = r => r.status === 'success' || !!r.markdown
+// True when we hold this agent's findings — it reported success (file on disk) or handed us
+// a report. An agent that failed and only said why (`STATUS=fatal` + a sentence) holds none:
+// calling that text a report would drop the agent from `unfinished`.
+const usable = r => r.status === 'success' || reportWeight(r.markdown) > 0
+
+// Success claimed, but no report came back — only a header, or a note without report
+// structure. `usable` counts these on the agent's word, so the file has to be looked at.
+const needsFileCheck = r => r.status === 'success' && !reportWeight(r.markdown)
 
 // Findings travel to the summary agent INLINE, never by path alone: a workflow script has
 // no filesystem access, so handing over only paths makes an agent that skipped its Write
@@ -113,8 +134,9 @@ const inlineReports = rs => rs
   .filter(r => r.markdown)
   .map(r => [`----- BEGIN ${r.name} (${r.output_file}) -----`, r.markdown, `----- END ${r.name} -----`].join('\n'))
   .join('\n\n')
-const needPersistList = rs => rs.filter(r => r.markdown).map(r => `${r.name}\t${r.output_file}`).join('\n')
-const needReadList = rs => rs.filter(r => !r.markdown && r.status === 'success').map(r => r.output_file)
+// Only real reports: a failure note written to a role file would read as a clean report.
+const needPersistList = rs => rs.filter(r => reportWeight(r.markdown)).map(r => `${r.name}\t${r.output_file}`).join('\n')
+const needReadList = rs => rs.filter(needsFileCheck).map(r => r.output_file)
 // <<< SHARED-BLOCK: agent-return
 
 // ---- Analyze -------------------------------------------------------------
@@ -129,11 +151,13 @@ const results = await parallel(invocations.map(inv => () =>
 ))
 
 const analyzers = results.filter(Boolean)
-const recovered = analyzers.filter(a => a.status !== 'success' && a.markdown)
+const recovered = analyzers.filter(a => a.status !== 'success' && usable(a))
+const fileCheck = analyzers.filter(needsFileCheck).map(a => a.name)
 const unfinished = analyzers.filter(a => !usable(a))
 log(`analyzers: ${analyzers.filter(usable).length}/${analyzers.length} usable` +
   (recovered.length ? ` (${recovered.length} recovered from text: ${recovered.map(a => a.name).join(', ')})` : '') +
-  (unfinished.length ? ` — unfinished: ${unfinished.map(a => a.name).join(', ')}` : ''))
+  (unfinished.length ? ` — unfinished: ${unfinished.map(a => a.name).join(', ')}` : '') +
+  (fileCheck.length ? ` — no report in the return, check the file: ${fileCheck.join(', ')}` : ''))
 
 // ---- Summary -------------------------------------------------------------
 // SUMMARY.md cannot be written by any sub-agent (the harness refuses that basename — see
@@ -161,7 +185,7 @@ const summaryReturn = await agent(
     manifest,
     '',
     needReadList(analyzers).length
-      ? `아래 인라인에 없는 analyzer 는 output_file 을 Read 해 보완하세요:\n${needReadList(analyzers).join('\n')}`
+      ? `아래 analyzer 는 반환에 전문이 없었습니다. output_file 을 Read 해 보완하세요:\n${needReadList(analyzers).join('\n')}`
       : '모든 analyzer 결과가 아래 인라인으로 제공됩니다 — 디스크 Read 불요.',
     '',
     '## 각 analyzer 보고서 전문 (authoritative)',
@@ -200,11 +224,15 @@ return {
   summary_markdown: body || null,
   summary_status: statusLine,
   block: blockMatch ? blockMatch[1].toUpperCase() : null,
-  // `has_report` = we hold this analyzer's findings. Only `unfinished` (nothing at all)
-  // can hide a Critical from the integration BLOCK decision.
+  // `has_report` = we hold this analyzer's findings. Two lists can hide a Critical from the
+  // integration BLOCK decision: `unfinished` (no report) and `needs_file_check` (success
+  // claimed, no report in the return, so the file may be missing).
   analyzers: analyzers.map(a => ({ name: a.name, status: a.status, has_report: usable(a) })),
   // Contract-breaking agents whose body we salvaged; the summary was asked to persist
   // their output_file. Caller: `ls` to confirm.
   recovered: recovered.map(a => a.name),
+  // Success claimed without a report in the return. `has_report` is true on the agent's word
+  // only — Caller: check that output_file exists.
+  needs_file_check: fileCheck,
   unfinished: unfinished.map(a => a.name),
 }

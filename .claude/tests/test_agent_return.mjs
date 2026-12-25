@@ -8,16 +8,24 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import {
   DELIM,
   REPORT_RETURN_CONTRACT,
   parseAgentReturn,
   usable,
+  needsFileCheck,
   inlineReports,
   needPersistList,
   needReadList,
 } from '../workflows/_lib/agent-return.mjs'
+
+// Return shapes seen in real journals. `_shared/review_originals.py` parses the same
+// journals in Python, and `test_review_originals.py` runs it over this same file, so the two
+// parsers cannot drift apart.
+const CASES = JSON.parse(readFileSync(new URL('./fixtures/agent_returns.json', import.meta.url), 'utf8'))
+const INCIDENT = CASES[0]
 
 test('contract-honouring return: STATUS header + delimiter + body', () => {
   const r = parseAgentReturn(`STATUS=success ISSUES=2 PATH=/x/security.md\n${DELIM}\n# Report\n- finding`)
@@ -46,6 +54,24 @@ test('STATUS present but no delimiter: file was written, no body to salvage', ()
   const r = parseAgentReturn('STATUS=success ISSUES=0 PATH=/x/scope.md RESET_HINT=')
   assert.equal(r.status, 'success')
   assert.equal(r.markdown, '', 'no delimiter ⇒ nothing to persist; the file is the source')
+})
+
+for (const c of CASES) {
+  test(`return shape: ${c.name}`, () => {
+    assert.deepEqual(parseAgentReturn(c.text), { status: c.status, markdown: c.markdown })
+  })
+}
+
+test('needsFileCheck: success claimed but no report came back', () => {
+  assert.equal(needsFileCheck({ status: 'success', markdown: '' }), true)
+  assert.equal(needsFileCheck({ status: 'success', markdown: '보고서를 파일에 저장했습니다.' }), true, 'a note is not a report')
+  assert.equal(needsFileCheck({ status: 'success', markdown: '# 보고서' }), false)
+  assert.equal(needsFileCheck({ status: 'fatal', markdown: '' }), false, 'that one is `unfinished`')
+})
+
+test('usable: a failure reason is not a report', () => {
+  // Salvaging text around STATUS must not turn a failed agent into a finished one.
+  assert.equal(usable(parseAgentReturn('STATUS=fatal\n\nprompt_file 을 읽지 못했습니다.')), false)
 })
 
 test('fatal is preserved', () => {
@@ -89,6 +115,8 @@ test('needPersistList / needReadList partition the two recovery paths', () => {
     { name: 'c', output_file: '/x/c.md', markdown: '', status: 'fatal' },        // neither
   ]
   assert.equal(needPersistList(rs), 'a\t/x/a.md')
+  // A failure note must not become a role file: the submit tool would read it as a clean report.
+  assert.equal(needPersistList([{ name: 'd', output_file: '/x/d.md', markdown: '읽지 못했습니다.', status: 'fatal' }]), '')
   assert.deepEqual(needReadList(rs), ['/x/b.md'])
 })
 
@@ -136,3 +164,47 @@ test('steps 2 and 3 are scoped to the RETURN message, not the file', () => {
     )
   }
 })
+
+// The workflows themselves, run with a stubbed `agent`. The parser tests above cannot see a
+// workflow that parses correctly and then drops the role on the way to its return value.
+const AsyncFunction = (async () => {}).constructor
+async function runWorkflow(file, args, replies) {
+  const src = readFileSync(new URL(`../workflows/${file}`, import.meta.url), 'utf8')
+    .replace(/^export\s+const\s+meta\s*=/m, 'const meta =')
+  const prompts = {}
+  const agent = async (prompt, opts) => {
+    prompts[opts.label] = prompt
+    return replies[opts.label]
+  }
+  const parallel = fns => Promise.all(fns.map(f => f()))
+  const noop = () => {}
+  const names = ['args', 'agent', 'parallel', 'pipeline', 'log', 'phase', 'workflow', 'budget']
+  const result = await new AsyncFunction(...names, src)(args, agent, parallel, noop, noop, noop, noop, {})
+  return { result, prompts }
+}
+
+for (const [file, listKey] of [['ai-review.js', 'reviewers'], ['consistency-check.js', 'checkers'], ['merge-coordinate.js', 'analyzers']]) {
+  test(`${file}: the incident report reaches the summary and header-only roles are named`, async () => {
+    const roles = ['incident', 'header_only', 'failed']
+    const { result, prompts } = await runWorkflow(file, {
+      invocations: roles.map(name => ({ name, subagent_type: name, prompt_file: `/p/${name}.md`, output_file: `/s/${name}.md` })),
+      router: null,
+      routing_status: 'skipped',
+      agents_forced: [],
+      branches: ['a', 'b'],
+      base: 'main',
+      summary: { subagent_type: 'summary', output_file: '/s/SUMMARY.md' },
+    }, {
+      incident: INCIDENT.text,
+      header_only: 'STATUS=success ISSUES=0 PATH=/s/header_only.md',
+      failed: 'STATUS=fatal\n\nprompt_file 을 읽지 못했습니다.',
+      summary: 'STATUS=write_blocked BLOCK=NO RISK=LOW CRITICAL=0 WARNING=1\n===SUMMARY_MARKDOWN_BELOW===\n# SUMMARY',
+    })
+    assert.ok(prompts.summary.includes(INCIDENT.markdown), 'the whole report must be inlined')
+    assert.deepEqual(result.needs_file_check, ['header_only'])
+    assert.deepEqual(result.unfinished, ['failed'])
+    assert.deepEqual(result.recovered, [], 'a role cannot be both recovered and unfinished')
+    assert.deepEqual(result[listKey].map(r => r.has_report), [true, true, false])
+    assert.match(prompts.summary, /output_file 을 Read[^\n]*\n\/s\/header_only\.md/)
+  })
+}
