@@ -12,17 +12,14 @@ const HOUR_MS = 60 * 60 * 1000;
  */
 export const SOP_ALERT_WINDOW_MAX_MS = 7 * 24 * HOUR_MS;
 
-/**
- * 평가 기간(`rule.window`, ISO 8601 기간)을 밀리초로 읽는다. `P?D` 와 `PT?H?M?S` 조합만 해석하고 해석할 수 없는
- * 문자열은 1시간으로 읽는다.
- */
-export function parseIso8601Duration(input: string): number {
-  // 앞보기는 숫자가 하나도 없는 `P` · `PT` · `P1DT` 를 거른다. 0 으로 읽으면 평가 구간이 빈다.
+/** ISO 8601 기간의 밀리초. `P?D` 와 `PT?H?M?S` 조합만 해석하고 해석할 수 없으면 `null` 이다. */
+function readDuration(input: string): number | null {
+  // 앞보기는 `P` · `T` 뒤에 숫자가 없는 값(`P` · `PT` · `P1DT`)을 거른다.
   const match =
     /^P(?=\d|T)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
       input,
     );
-  if (!match) return HOUR_MS;
+  if (!match) return null;
   const [, d, h, m, s] = match;
   const days = Number(d ?? 0);
   const hours = Number(h ?? 0);
@@ -31,13 +28,29 @@ export function parseIso8601Duration(input: string): number {
   return ((days * 24 + hours) * 60 + minutes) * 60 * 1000 + seconds * 1000;
 }
 
-/** SOP 유형의 평가 기간이 상한보다 길면 거부할 필드를 돌려준다. 다른 유형에는 상한이 없다. */
-export function sopWindowProblem(
+/**
+ * 평가 기간(`rule.window`)을 밀리초로 읽는다. 해석할 수 없는 문자열과 길이가 0 인 값은 1시간으로 읽는다. 0 으로 읽으면
+ * 평가 구간이 비고 재발사 억제도 없어진다.
+ */
+export function parseIso8601Duration(input: string): number {
+  return readDuration(input) || HOUR_MS;
+}
+
+/**
+ * 저장하지 않을 평가 기간이면 거부할 필드를 돌려준다. 길이가 0 인 값은 모든 유형에서, 상한보다 긴 값은 SOP 유형에서만
+ * 거부한다. 해석할 수 없는 문자열은 거부하지 않는다. 근거: NERV `CLE-OBS-NOTIFY-RULES` 「API」.
+ */
+export function windowProblem(
   type: AlertRuleType,
   window: string | undefined,
 ): InvalidReference | null {
-  if (window === undefined || !isSopAlertRuleType(type)) return null;
-  if (parseIso8601Duration(window) <= SOP_ALERT_WINDOW_MAX_MS) return null;
+  if (window === undefined) return null;
+  const ms = readDuration(window);
+  if (ms === 0) {
+    return { field: 'window', message: 'window must be longer than 0' };
+  }
+  if (!isSopAlertRuleType(type)) return null;
+  if (ms === null || ms <= SOP_ALERT_WINDOW_MAX_MS) return null;
   return {
     field: 'window',
     message: 'window must be at most 7 days (P7D) for SOP alert rules',

@@ -1,11 +1,7 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { downloadBlob } from "@/components/procedure-book/download-blob";
-import {
-  procedureBooksApi,
-  procedureBooksListQueryKey,
-  PROCEDURE_BOOK_OPTIONS_PARAMS,
-} from "@/lib/api/procedure-books";
+import { procedureBookOptionsQuery } from "@/lib/api/procedure-books";
 import { statisticsApi, type SopMetricsReport } from "@/lib/api/statistics";
 import { useT } from "@/lib/i18n";
 
@@ -40,8 +36,7 @@ export function useSopStatistics({
       SOP_MAX_RANGE_DAYS * DAY_MS;
 
   const { data: books } = useQuery({
-    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
-    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    ...procedureBookOptionsQuery,
     staleTime: 60_000,
     enabled: active,
   });

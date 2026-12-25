@@ -23,8 +23,9 @@ vi.mock("@/lib/api/procedure-books", async () => {
   >("@/lib/api/procedure-books");
   return {
     ...actual,
-    procedureBooksApi: {
-      list: (...args: unknown[]) => listBooksMock(...args),
+    procedureBookOptionsQuery: {
+      ...actual.procedureBookOptionsQuery,
+      queryFn: () => listBooksMock(),
     },
   };
 });
@@ -196,9 +197,6 @@ beforeEach(() => {
   useLocaleStore.setState({ locale: "ko" });
   listBooksMock.mockResolvedValue({
     items: [CS_BOOK, DRAFT_BOOK, NO_SERVICE_BOOK],
-    page: 1,
-    totalItems: 3,
-    totalPages: 1,
   });
   listModelConfigsMock.mockResolvedValue([]);
   setIntegrations({});
@@ -221,15 +219,16 @@ describe("SopAgentConfig — 다섯 묶음", () => {
 });
 
 describe("SopAgentConfig — 절차집 묶음", () => {
-  it("절차집 목록을 이름순으로 한 번에 불러와요", async () => {
+  // 끝 페이지까지 이름순으로 읽는지는 `lib/api/__tests__/procedure-books.test.ts` 가 본다.
+  it("절차집 목록을 받은 순서대로 모두 보여요", async () => {
     renderPanel();
-    await bookSelect();
+    const select = await bookSelect();
 
-    expect(listBooksMock).toHaveBeenCalledWith({
-      limit: 100,
-      sort: "name",
-      order: "asc",
-    });
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => (option as HTMLOptionElement).value),
+    ).toEqual(["", CS_BOOK.id, DRAFT_BOOK.id, NO_SERVICE_BOOK.id]);
   });
 
   it("절차집을 고르면 id 와 이름을 함께 저장해요", async () => {

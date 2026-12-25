@@ -22,4 +22,12 @@ describe('parseIso8601Duration', () => {
       expect(parseIso8601Duration(window)).toBe(HOUR);
     },
   );
+
+  // 새로 저장하는 값은 `windowProblem` 이 막는다. 이미 저장된 0 은 고치지 않고 여기서 1시간으로 읽는다.
+  it.each(['P0D', 'PT0S', 'PT0H0M0S', 'P0DT0H', 'PT00M'])(
+    '길이가 0 인 "%s" 은 1시간으로 읽는다',
+    (window) => {
+      expect(parseIso8601Duration(window)).toBe(HOUR);
+    },
+  );
 });
