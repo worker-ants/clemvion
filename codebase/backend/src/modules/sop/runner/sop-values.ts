@@ -345,9 +345,9 @@ const SPAN_AMOUNT = new RegExp(
   'gu',
 );
 
-/** 띄어쓰기 없이 붙여 쓴 수. 부호 · 숫자 · 쉼표 · 점 · 단위가 이어진다. */
+/** 띄어쓰기 없이 붙여 쓴 수. 부호 · 숫자 · 쉼표 · 점 · 단위가 이어진다. 끝의 쉼표와 점은 문장 부호라 넣지 않는다. */
 const WRITTEN_NUMBER = new RegExp(
-  String.raw`(?:${SIGN})?\d(?:[\d.,]|${UNIT})*`,
+  String.raw`(?:${SIGN})?\d(?:[.,]*(?:\d|${UNIT}))*`,
   'gu',
 );
 
@@ -371,7 +371,10 @@ interface AmountPart {
  * 계산량은 글 길이에 비례한다. 근거 구간은 고객 메시지 전체일 수 있다.
  */
 function numbersInSpan(text: string, start: number, end: number): number[] {
-  const [from, to] = widenToWrittenNumbers(text, start, end);
+  // 구간의 처음이나 끝이 붙여 쓴 수를 자르면 그 수 전체가 들어가게 넓힌다.
+  const cuts = cutNumbers(text);
+  const from = cuts.get(start)?.[0] ?? start;
+  const to = cuts.get(end)?.[1] ?? end;
   // 구간의 첫 글자가 부호인지 가리려고 바로 앞 글자를 붙인다. 읽기는 그 글자 다음부터다.
   const before = text.slice(Math.max(0, from - 1), from);
   const reader = new RegExp(SPAN_AMOUNT);
@@ -398,20 +401,58 @@ function numbersInSpan(text: string, start: number, end: number): number[] {
   return numbers;
 }
 
-/** 구간의 처음이나 끝이 붙여 쓴 수의 가운데면 그 수 전체가 들어가게 넓힌다. */
-function widenToWrittenNumbers(
-  text: string,
-  start: number,
-  end: number,
-): [number, number] {
-  let from = start;
-  let to = end;
+/** 붙여 쓴 수를 자르는 자리마다 그 수의 처음과 끝. 수의 처음과 끝은 자르는 자리가 아니다. */
+function cutNumbers(text: string): Map<number, [number, number]> {
+  const cuts = new Map<number, [number, number]>();
   for (const { index, 0: written } of text.matchAll(WRITTEN_NUMBER)) {
-    const after = index + written.length;
-    if (index < start && start < after) from = index;
-    if (index < end && end < after) to = after;
+    const range: [number, number] = [index, index + written.length];
+    for (let at = range[0] + 1; at < range[1]; at++) cuts.set(at, range);
   }
-  return [from, to];
+  return cuts;
+}
+
+/**
+ * 인용문이 나오는 구간. 붙여 쓴 수를 자르지 않는 첫 자리이고, 그런 자리가 없으면 처음 나오는 자리다. 「주문 1005 에서 5개」 의
+ * 「5」 는 「5개」 의 자리다. 숫자가 없는 인용문은 늘 처음 나오는 자리다. 글에 없으면 null.
+ */
+export function locateQuote(
+  text: string,
+  quote: string,
+): [number, number] | null {
+  const first = text.indexOf(quote);
+  if (first < 0) return null;
+  if (/\d/.test(quote)) {
+    const cuts = cutNumbers(text);
+    for (const start of occurrencesOf(text, quote)) {
+      const end = start + quote.length;
+      if (!cuts.has(start) && !cuts.has(end)) return [start, end];
+    }
+  }
+  return [first, first + quote.length];
+}
+
+/**
+ * 인용문이 나오는 자리를 겹치는 것까지 차례로 낸다(KMP). `indexOf` 를 되풀이하면 자리마다 인용문을 처음부터 다시 견줘서,
+ * 「11 11 11 …」 의 긴 부분을 인용했을 때 계산량이 제곱으로 는다.
+ */
+function* occurrencesOf(text: string, quote: string): Generator<number> {
+  // 인용문의 앞부분마다, 그 처음이면서 끝이기도 한 가장 긴 글의 길이. 어긋났을 때 이만큼은 다시 견주지 않는다.
+  const borders = [0];
+  for (let at = 1, matched = 0; at < quote.length; at++) {
+    while (matched > 0 && quote[at] !== quote[matched])
+      matched = borders[matched - 1];
+    if (quote[at] === quote[matched]) matched++;
+    borders.push(matched);
+  }
+  for (let at = 0, matched = 0; at < text.length; at++) {
+    while (matched > 0 && text[at] !== quote[matched])
+      matched = borders[matched - 1];
+    if (text[at] === quote[matched]) matched++;
+    if (matched === quote.length) {
+      yield at + 1 - matched;
+      matched = borders[matched - 1];
+    }
+  }
 }
 
 /**

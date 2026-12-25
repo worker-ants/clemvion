@@ -15,6 +15,7 @@ import {
   isDerivableFromSpan,
   llmActionParams,
   llmCaseValue,
+  locateQuote,
   rawValue,
   rawValues,
   readResponsePath,
@@ -320,6 +321,43 @@ describe('isDerivableFromSpan', () => {
   it('빈 구간은 근거가 아니다', () => {
     expect(isDerivableFromSpan(true, ' ')).toBe(false);
     expect(isDerivableFromSpan(true, '네')).toBe(true);
+  });
+});
+
+describe('locateQuote', () => {
+  // 자리를 고르는 규칙은 `sop-llm.output.spec.ts` 의 `readExtract` 가 본다. 여기서는 읽은 글자 수만 본다.
+  it.each([
+    ['긴 숫자에서 한 글자', '1'.repeat(8_000), '1'],
+    ['긴 숫자에서 절반', '1'.repeat(8_000), '1'.repeat(4_000)],
+    ['되풀이되는 수에서 한 글자', '11 '.repeat(2_500), '1'],
+    [
+      '되풀이되는 수에서 앞뒤 수를 자른 절반',
+      '11 '.repeat(2_500),
+      `1 ${'11 '.repeat(1_250)}1`,
+    ],
+  ])('%s: 읽는 글자 수가 글 길이에 비례한다', (_shape, text, quote) => {
+    let read = 0;
+    const counted = new Proxy(Object(text) as object, {
+      get(_target, key) {
+        if (key === 'indexOf') {
+          return (needle: string, from = 0) => {
+            const at = text.indexOf(needle, from);
+            read += at < 0 ? text.length - from : at - from + needle.length;
+            return at;
+          };
+        }
+        if (typeof key === 'string' && /^\d+$/.test(key)) read++;
+        const value: unknown = Reflect.get(Object(text) as object, key);
+        return typeof value === 'function'
+          ? (value.bind(text) as unknown)
+          : value;
+      },
+    }) as unknown as string;
+
+    expect(locateQuote(counted, quote)).toEqual(locateQuote(text, quote));
+    // 하나도 세지 않았으면 세는 방법이 구현과 어긋난 것이다.
+    expect(read).toBeGreaterThan(0);
+    expect(read).toBeLessThanOrEqual(5 * text.length);
   });
 });
 

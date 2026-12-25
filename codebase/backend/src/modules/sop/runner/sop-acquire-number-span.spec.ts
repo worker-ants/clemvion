@@ -1,3 +1,4 @@
+import { readExtract } from '../llm/sop-llm.output';
 import type { SopTurnResult } from './sop-run-turn';
 import {
   askedNeeds,
@@ -58,14 +59,20 @@ function quantityPorts(
   return ports;
 }
 
-/** 추출 LLM 이 수 `value` 를 답한다. 인용 `quote` 를 주지 않으면 글 전체를 근거로 든다. */
+/**
+ * 추출 LLM 이 수 `value` 를 답한다. 인용 `quote` 를 주지 않으면 글 전체를 근거로 든다. 인용의 자리는 실제 어댑터와 같은 코드가
+ * 찾는다.
+ */
 function answerNumber(ports: FakePorts, value: number, quote?: string): void {
-  ports.llm.extractBy = ({ utterance }) => {
-    const text = quote ?? utterance;
-    const start = utterance.indexOf(text);
-    return {
-      values: { 수량: { value, evidence: [start, start + text.length] } },
-    };
+  ports.llm.extractBy = (request) => {
+    const parsed = readExtract(
+      JSON.stringify({
+        values: { 수량: { value, quote: quote ?? request.utterance } },
+      }),
+      request,
+    );
+    if (!parsed.ok) throw new Error('추출 출력의 형식이 맞지 않는다');
+    return parsed.value;
   };
 }
 
@@ -162,6 +169,20 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
       value: -3,
       source: 'user',
       evidence: { start: 1, end: 3 },
+    });
+    expect(valueChecks(ports)).toHaveLength(0);
+  });
+
+  it('같은 숫자가 다른 수 안에 먼저 나와도 고객이 말한 값이다', async () => {
+    const ports = quantityPorts();
+    answerNumber(ports, 5, '5');
+
+    const result = await send(ports, '주문 1005 에서 5개');
+
+    expect(quantity(result)).toMatchObject({
+      value: 5,
+      source: 'user',
+      evidence: { start: 11, end: 12 },
     });
     expect(valueChecks(ports)).toHaveLength(0);
   });
