@@ -2,25 +2,25 @@
 id: "CLE-SOP-TOOL-SERVICE-MSG"
 title: "SOP 도구 실행기 — 이메일 · 웹훅 바인딩"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "5cefa02b3b542c6c02b1d4504ca4f4f9b0abccc14d91995da5f0f82fffcd5a5b"
+content_hash: "e815dcfb06d986b8ff8c494a1caad1b2725024c3b5269aa83ff8151160693410"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "f46eb92c6adcc2b0fe26947f9190be74310a0fde9e2f226b9bcb29665982269e"
-etag: "sha256-3ff1d66fee89a86e842caf258ae6eaec167f3d7dc2c9b746ea77cb53d057a580"
+mirror_sha256: "aaad250c476a3dcfa4a217f1df96df4963c2219af91daf2c085f4b318fcdcb0d"
+etag: "sha256-8ff304a1818bd660d227fd2685802943b1478de0a5d2565c8aa9b3b6b4d92d69"
 ---
 ## 개요
 
 [SOP 도구 실행기](CLE-SOP-TOOL.md)가 이메일 바인딩과 웹훅 바인딩을 처리하는 규칙을 정한다. 상위 문서는 [통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md)이고 맡는 요구사항은 그 문서의 [하위 문서](CLE-SOP-TOOL-SERVICE.md#하위-문서) 절에 있다.
 
-두 바인딩은 2단계에서 더했다. 이메일은 정해 둔 부서나 조회로 확인한 고객 주소에 알림을 보낼 때 쓴다. 웹훅은 운영자의 다른 시스템에 접수 사실을 알릴 때 쓴다.
+두 바인딩은 2단계에서 더했다. 이메일 바인딩은 정해 둔 부서나 조회 응답에서 읽은 고객 주소에 알림을 보낼 때 쓴다. 웹훅 바인딩은 운영자의 다른 시스템에 접수 사실을 알릴 때 쓴다.
 
 메일과 웹훅 요청을 실제로 보내는 일은 [실행 층의 이메일 · 웹훅 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md)이 한다. 바인딩 형식은 [이메일](CLE-SOP-BOOK-SCHEMA-BINDING.md#이메일)과 [웹훅](CLE-SOP-BOOK-SCHEMA-BINDING.md#웹훅)이 정한다.
 
@@ -55,11 +55,13 @@ etag: "sha256-3ff1d66fee89a86e842caf258ae6eaec167f3d7dc2c9b746ea77cb53d057a580"
 원소는 고정 주소이거나 `$input.<필드>` 다.
 
 - 고정 주소는 승인 검증이 형식을 본다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)).
-- `$input` 이 가리킨 인자는 값 출처가 `api` 여야 한다. 다른 출처(`user` · `user-classified` · `previous-output` · `llm-composed` · `default`)면 보내지 않고 `invalid_input` 이다.
-- `api` 는 조회 도구의 응답에서 온 값이다. 고객이 말한 값을 조회로 확인해 `api` 로 올린 것도 포함한다([값 출처 태그](CLE-SOP-TURN-VALID.md#값-출처-태그)).
-- 출처가 `api` 여도 주소 형식을 다시 본다. 형식이 틀리면 `invalid_input` 이다.
+- `$input` 이 가리킨 인자는 조회 응답에서 읽은 값이어야 한다. 출처가 `api` 이고 `readFromResponse` 표시가 있는 인자다([참조값 확인](CLE-SOP-TURN-VALID-ACCESS.md#참조값-확인)). 아니면 보내지 않고 `invalid_input` 이다.
+- 고객이 말한 값을 조회로 확인해 `api` 로 올린 것은 이 표시가 없으므로 보내지 않는다. 다른 출처(`user` · `user-classified` · `previous-output` · `llm-composed` · `default`)도 보내지 않는다.
+- 응답에서 읽은 값이어도 주소 형식을 다시 본다. 형식이 틀리면 `invalid_input` 이다.
 - 값이 없는 선택 입력은 그 원소를 뺀다. 남은 주소가 없으면 `invalid_input` 이다.
 - 같은 주소가 두 번 나오면 하나로 줄인다.
+
+절차집 작성자는 조회 계약의 출력에 이메일을 두고 필요 값이 그 경로에서 주소를 읽게 한다. 조회할 때 넣은 값을 그대로 돌려주는 응답 필드는 받는 주소로 쓰지 않는다. 그 필드를 읽으면 고객이 적은 주소에도 표시가 붙는다. 실행기는 응답 필드가 입력을 되돌려 준 것인지 가려내지 못한다.
 
 이 검사는 입력 매핑과 함께 한다. 실패하면 사전 조회도 하지 않고 호출 기록도 남기지 않는다. 결과의 코드는 `SOP_TOOL_INVALID_INPUT` 이고 서버 로그에는 입력 필드 이름만 남긴다.
 
@@ -115,9 +117,10 @@ etag: "sha256-3ff1d66fee89a86e842caf258ae6eaec167f3d7dc2c9b746ea77cb53d057a580"
 | 계약과 입력 | 결과 |
 | --- | --- |
 | `notify.team`, `to: ['cs-team@shop.example']`, 인자 `요약` | `cs-team@shop.example` 로 한 통 보낸다. `Message-ID` 는 `<<해시>@sop.clemvion>` 이다 |
-| `notify.customer`, `to: ['$input.이메일']`, 출처가 `api` 인 `kim@example.com` | `kim@example.com` 으로 한 통 보낸다 |
+| `notify.customer`, `to: ['$input.이메일']`, 회원 조회의 응답에서 읽은 `kim@example.com` | `kim@example.com` 으로 한 통 보낸다 |
 | 같은 계약, 고객이 대화에 적은 `kim@example.com`(출처 `user`) | 보내지 않고 `invalid_input` |
-| 같은 계약, 출처가 `api` 인 `홍길동` | 보내지 않고 `invalid_input` |
+| 같은 계약, 고객이 적은 `kim@example.com` 으로 조회가 성공해 `api` 가 된 값(`readFromResponse` 없음) | 보내지 않고 `invalid_input` |
+| 같은 계약, 조회 응답에서 읽은 `홍길동` | 보내지 않고 `invalid_input` |
 | 같은 action 을 다시 부름 | 보내지 않는다. 앞선 호출의 결과를 돌려준다 |
 | `tickets.notify`, `body: { ticket: '$input.접수번호' }` | 통합의 URL 로 `{"ticket":"T-1"}` 을 보낸다. `Idempotency-Key: <해시>` 와 서명 헤더가 붙는다 |
 
@@ -138,9 +141,14 @@ etag: "sha256-3ff1d66fee89a86e842caf258ae6eaec167f3d7dc2c9b746ea77cb53d057a580"
 
 - 대화 상대가 받는 주소를 정할 수 있으면 남의 주문 내용을 자기 주소로 받거나 쇼핑몰 이름으로 스팸을 보낼 수 있다.
 - 모델이 만든 값도 같다. 대화 내용에 섞인 지시가 주소를 바꿀 수 있다.
-- 조회 응답에서 온 주소는 쇼핑몰이 이미 가진 고객 정보다.
+- 조회 응답에서 읽은 주소는 쇼핑몰이 이미 저장해 둔 고객 정보다.
+- 출처가 `api` 인 것만으로는 부족하다. 고객이 적은 값도 그 값을 넣은 조회가 성공하면 `api` 가 된다. 주소로 주문을 찾는 조회가 빈 목록으로 성공해도 그렇다.
 - 기각: 고객에게 주소를 확인받고 보내는 안. 확인하는 사람이 주소를 적은 사람과 같다.
 - 기각: 허용할 도메인 목록을 두는 안. 고객 메일은 도메인을 미리 정할 수 없다.
+- 기각: 출처가 `api` 이면 보내는 안. 위의 조회 확인을 거치면 고객이 적은 주소로 나간다.
+- 기각: 확인만 된 값에 표시를 붙이는 안. 표시를 빠뜨린 자리가 생기면 그 값으로 보낸다. 응답에서 읽은 값에 붙이면 빠뜨려도 보내지 않는 쪽으로 틀린다.
+- 남는 한계: 조회가 입력을 그대로 돌려주는 필드를 읽으면 고객이 적은 주소에도 표시가 붙는다. 승인 검증은 외부 응답이 어떤 값을 돌려주는지 모르므로 작성자 안내로만 막는다.
+- 기각: 응답에서 읽은 값이 조회 입력과 같으면 표시를 붙이지 않는 안. 고객이 자기 주소를 적고 쇼핑몰에 저장된 주소도 같은 경우까지 막는다. 대소문자나 공백이 바뀌어 돌아온 값은 걸러 내지 못한다.
 
 ### 제목과 본문은 값 하나로 적는다
 

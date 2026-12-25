@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-IFACE"
 title: "SOP 도구 실행기 — 호출 인터페이스"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "29f62ee26ac9a605f62c452ccb2aee29b83914a40d36b8ab3fec2c253459f2ec"
+content_hash: "eceab0ac8077649bf61ae9c4cd7a98f30cc0f606710e97150239580a414c1b76"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "57230e18efb4b0bf4e6bd71988ba7797a91aac9af6a695156e68fad8597886cc"
-etag: "sha256-225261406718c722f661ae2fbdc0cea06a9e49fefaa0cf6e9d2a0e3244e6e8aa"
+mirror_sha256: "59127f0b6127272c371a34ef30002535f8446bd7d38d5d9ef4d63f06f8955b0a"
+etag: "sha256-5c9e0183f37fc1431787184261401a32e85db03f04a2ab04780dc9b6ab30cd0e"
 ---
 ## 개요
 
@@ -29,7 +29,7 @@ interface SopToolCall {
   workspaceId: string;
   bookVersionId: string;
   contractId: string;
-  args: Record<string, { value: unknown; source: SopValueSource }>;
+  args: Record<string, { value: unknown; source: SopValueSource; readFromResponse?: true }>;
   principal: { userId: string; source: { service: 'cafe24'; mallId: string } | null } | null;
   connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook',
     { integrationId: string; fromExpression: boolean; mallId?: string }>>;
@@ -63,7 +63,7 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | `workspaceId` | 실행의 워크스페이스. 승인 버전과 연결이 이 워크스페이스에 속해야 한다 |
 | `bookVersionId` | 턴이 쓰는 승인 버전 ID(`procedure_book_version.id`). 실행기는 그 버전의 `compiled` 를 읽는다 |
 | `contractId` | 부를 도구 계약 ID |
-| `args` | 계약 입력 필드마다 값과 출처 태그. 태그 목록은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다 |
+| `args` | 계약 입력 필드마다 값과 출처 태그. 태그 목록은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다. `readFromResponse` 는 조회 응답에서 읽은 값에만 있고 [이메일의 받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소) 검사에 쓴다. 붙는 조건은 [참조값 확인](CLE-SOP-TURN-VALID-ACCESS.md#참조값-확인)이 정한다 |
 | `principal` | 엔진이 `verified=true` 인 고객 식별에서만 만들어 노드를 거쳐 넘긴다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)). 실행기는 서명을 다시 검증하지 않는다. 없으면 null. `source` 는 회원 ID 가 속한 쇼핑몰이고 트리거 출력 `identity.source` 그대로다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)). `method` 는 실행기가 쓰지 않는다 |
 | `connections` | 노드 설정의 서비스 유형별 연결. `fromExpression` 은 설정 값이 표현식이었는지이고 개인 통합 사용 판정에 쓴다. `mallId` 는 Cafe24 연결에만 있는 쇼핑몰 ID 다. 노드가 연결 행의 평문 `mall_id` 열([통합 데이터](../CLE-INT/CLE-INT-DATA.md))에서 읽어 넣는다. [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)에 쓰고 `acquire` 전에 대조하므로 dry-run 에서도 같다 |
 | `dryRun` | dry-run 실행인가 |
