@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATS"
 title: "통계"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021", "REQ-STATS-022", "REQ-STATS-023", "REQ-STATS-024", "REQ-STATS-025", "REQ-STATS-026", "REQ-STATS-027", "REQ-STATS-028", "REQ-STATS-029", "REQ-STATS-030", "REQ-STATS-031", "REQ-STATS-032", "REQ-STATS-033"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "4aa98f3e1f082e6e875ea2066491bbdce861f804ac62fa262548c056a69f1d6b"
+content_hash: "40680af9ef969da9c2b23e0848daf552609664cbb6f204aa7eb7a1f6ee391dc3"
 read_as: "approved_fallback"
 task: "CLE-T-73JK04"
 source_paths: ["spec/2-navigation/0-dashboard.md", "spec/2-navigation/7-statistics.md", "spec/2-navigation/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "8479944edaf60dce86aef1fe0f1d192cef24252397794b040b74a3dbe3f665e4"
-etag: "sha256-6bca4ee1fa0e8e3f1dafc87541073e447815a9aa8e05f6efc8ccc2e85f09ff45"
+mirror_sha256: "1a42c12ba2ca45c43c6941c1bd1c458de9a7cbf301c0965e8589226a2e815515"
+etag: "sha256-361c92e2483591dd79837f857958b7cc0d34d53977960806d9c81c2f22a8e806"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/7-statistics.md`, `spec/2-navigation/_product-overview.md` (§3.8), `spec/2-navigation/0-dashboard.md` (Rationale 의 지표 정의), `spec/data-flow/9-observability.md` (§1.2·§2.1·Rationale 의 통계 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -191,7 +191,7 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 
 ## API
 
-모든 응답은 공통 응답 봉투(`{ "data": ... }`)로 감싼다([HTTP API 규약](../CLE-API/CLE-API-CONV.md)).
+응답은 공통 응답 봉투(`{ "data": ... }`)로 감싼다([HTTP API 규약](../CLE-API/CLE-API-CONV.md)). `/export` 만 봉투 없이 파일 내용을 그대로 보낸다([파일 내려받기 응답](../CLE-API/CLE-API-CONV-RESP.md#56-파일-내려받기-응답)). 에러는 `/export` 도 봉투를 쓴다.
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |

@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-METRIC"
 title: "SOP 추적과 평가 — 제품 지표와 턴 지연 측정"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "628af2df8e0220c9e727b59d0b91a033a99714548bf717570597c9d7a372f856"
+content_hash: "6fc75e494e04ef1f0079f4d99f035ceaa48f75ca5b456ceb350357784c009858"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-73JK04"
 source_paths: []
-mirror_sha256: "abec9423c9e184019e61f0dfa36931b6641927158aaeaa4f1d444c5eb58aedbd"
-etag: "sha256-18e19004c631dd21ef005d544ee7059722b6741798bffb2be8bea6b3b69208c0"
+mirror_sha256: "ef083f3f2e12fe4cf6db76f0d9dfb4ae8fb1785b75bbc9e2edb14716291fa2cf"
+etag: "sha256-c4e21a66a4e570c6f8758efc123a6f47506e2cb509efb6653f92a8de069328d3"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ etag: "sha256-18e19004c631dd21ef005d544ee7059722b6741798bffb2be8bea6b3b69208c0"
 
 ### 리포트 명령
 
-지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 같은 워크스페이스 · 기간 · 절차집이면 통계 API 의 응답과 `generatedAt` 을 뺀 모든 값이 같다. 명령에는 기간 상한이 없고 통계 화면과 알림 규칙에는 있다([계산 시간](#지표는-요청할-때-계산하고-기간에-상한을-둔다)).
+지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 워크스페이스 · 절차집과 시작 · 끝 시각이 같으면 통계 API 의 응답과 `generatedAt` 을 뺀 모든 값이 같다. 같은 날짜를 주면 구간이 다르다. 통계 API 는 날짜를 워크스페이스 시간대로 읽고 종료일 당일도 넣는다([통계](../CLE-OBS/CLE-OBS-STATS.md#기간-해석)). 명령에는 기간 상한이 없고 통계 화면과 알림 규칙에는 있다([계산 시간](#지표는-요청할-때-계산하고-기간에-상한을-둔다)).
 
 ## 턴 지연 측정
 
