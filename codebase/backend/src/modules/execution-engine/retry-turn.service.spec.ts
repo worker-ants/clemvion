@@ -682,49 +682,6 @@ describe('RetryTurnService', () => {
       expect(mockNodeExecutionRepo.save).not.toHaveBeenCalled();
     });
 
-    // ai-review CRITICAL #1 회귀 (W1 (ii)) — claim 성공 후 try 진입 전 구간
-    // (Promise.all/rehydrateContext 등)은 catch 밖이라, 여기서 일시 예외가 나면
-    // BullMQ 가 같은 job 을 재배달한다. 이 delivery 가 FAILED 로 마킹하지 않아야
-    // (= save() 를 호출하지 않아야) 재배달이 안전하다 — 재배달의 fresh findOneBy
-    // 는 이미 이 delivery 의 claim 이 지운 `_retryState` 를 보고 (위 (c) 케이스와
-    // 동형으로) claim 실패 discard 로 안전하게 종료돼야 한다.
-    it('claim 성공 후 try 진입 전 구간에서 예외가 나면 FAILED 로 마킹하지 않고 그대로 throw 한다 (재배달 안전)', async () => {
-      const row = makeSpawnedRow();
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
-      mockExecutionRepo.findOneBy.mockResolvedValue({
-        id: EXEC,
-        workflowId: 'wf-1',
-        status: ExecutionStatus.FAILED,
-        startedAt: new Date(),
-      });
-      mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
-      (mockDriver.rehydrateContext as jest.Mock).mockRejectedValue(
-        new Error('transient: DB connection reset'),
-      );
-
-      await expect(
-        service.applyRetryLastTurn(EXEC, SPAWNED_ID),
-      ).rejects.toThrow('transient: DB connection reset');
-
-      // FAILED 로 마킹하지 않는다 — save() 자체가 호출되지 않아야 한다.
-      expect(mockNodeExecutionRepo.save).not.toHaveBeenCalled();
-
-      // 재배달 시뮬레이션 — 같은 spawned row 를 fresh 조회하면 첫 delivery 의
-      // claim 이 이미 지운 상태(status 여전히 RUNNING, _retryState 없음)를 본다.
-      // 이 delivery(재배달)는 claim 실패로 안전하게 discard 돼야 한다.
-      mockNodeExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
-        affected: 0,
-      });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(
-        makeSpawnedRow({ inputData: {} }),
-      );
-
-      await expect(
-        service.applyRetryLastTurn(EXEC, SPAWNED_ID),
-      ).resolves.toBeUndefined();
-      expect(mockNodeExecutionRepo.save).not.toHaveBeenCalled();
-    });
-
     // 새 행 마감은 조건부 UPDATE(`status = 'running'`)다. 첫 UPDATE 는 배달 claim 이고
     // 그다음이 마감이다. 각 UPDATE 의 SET · WHERE 인자를 모아 단언한다.
     function captureNodeUpdates() {
@@ -951,6 +908,222 @@ describe('RetryTurnService', () => {
       expect(claim.execute).not.toHaveBeenCalled();
       expect(execution.error).toEqual({ message: '앞선 실패' });
       expect(execution.finishedAt).toBeInstanceOf(Date);
+    });
+
+    // CLE-T-AMTCYH — 배달 claim 이 `_retryState` 를 이미 지웠으므로 여기서 던지면 재배달은 claim 에 실패해 버려진다.
+    // 그래서 던지지 않고 새 행을 그 자리에서 마감한다. 근거: CLE-EXEC-STATE-RETRY 「마지막 턴 재시도 재진입」 5항.
+    describe('턴에 들어가기 전에 예외가 나면', () => {
+      const BOOM = 'transient: DB connection reset';
+      let row: Record<string, unknown>;
+      let execution: Record<string, unknown>;
+
+      beforeEach(() => {
+        row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+        execution = {
+          id: EXEC,
+          workflowId: 'wf-1',
+          status: ExecutionStatus.FAILED,
+          startedAt: new Date(Date.now() - 10_000),
+          finishedAt: new Date(Date.now() - 5_000),
+          error: { message: '앞선 실패' },
+        };
+        mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+        mockExecutionRepo.findOneBy.mockResolvedValue(execution);
+        mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+      });
+
+      const nodeFailed = () =>
+        (mockEventEmitter.emitNode as jest.Mock).mock.calls.filter(
+          (c: unknown[]) => c[2] === NodeEventType.NODE_FAILED,
+        );
+
+      function expectRowClosed(
+        nodeUpdates: ReturnType<typeof captureNodeUpdates>,
+      ) {
+        expect(row.status).toBe(NodeExecutionStatus.FAILED);
+        expect(nodeUpdates.sets[1]).toMatchObject({
+          status: NodeExecutionStatus.FAILED,
+        });
+        expect(nodeUpdates.conds[1]).toEqual([
+          ['id = :id', { id: SPAWNED_ID }],
+          ['status = :running', { running: NodeExecutionStatus.RUNNING }],
+        ]);
+        expect(mockNodeExecutionRepo.save).not.toHaveBeenCalled();
+        expect(nodeFailed()).toHaveLength(1);
+        expect(nodeFailed()[0]).toEqual([
+          EXEC,
+          NODE_ID,
+          NodeEventType.NODE_FAILED,
+          expect.objectContaining({
+            nodeExecutionId: SPAWNED_ID,
+            parentNodeExecutionId: 'ne-parent',
+            status: NodeExecutionStatus.FAILED,
+          }),
+        ]);
+      }
+
+      it.each([
+        ['실행 조회', () => mockExecutionRepo.findOneBy],
+        ['노드 조회', () => mockNodeRepo.findOneBy],
+      ])(
+        '%s에서 나면 새 행을 failed 로 마감하고 실행은 건드리지 않는다',
+        async (_name, lookup) => {
+          lookup().mockRejectedValue(new Error(BOOM));
+          const nodeUpdates = captureNodeUpdates();
+          const claim = installExecutionClaim(1);
+
+          await expect(
+            service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+          ).resolves.toBeUndefined();
+
+          expectGraphNotDriven();
+          expectRowClosed(nodeUpdates);
+          expect(claim.execute).not.toHaveBeenCalled();
+          expect(mockDriver.updateExecutionStatus).not.toHaveBeenCalled();
+          expect(mockEventEmitter.emitTerminalExecution).not.toHaveBeenCalled();
+        },
+      );
+
+      it('실행 단위 claim 에서 나면 새 행을 failed 로 마감하고 실행은 건드리지 않는다', async () => {
+        const nodeUpdates = captureNodeUpdates();
+        const claim = installExecutionClaim(1);
+        claim.execute.mockRejectedValue(new Error(BOOM));
+
+        await expect(
+          service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+        ).resolves.toBeUndefined();
+
+        expectGraphNotDriven();
+        expectRowClosed(nodeUpdates);
+        // claim 을 이겼는지 모르므로 실행을 마감하지 않는다. 다른 재시도가 도는 중일 수 있다.
+        expect(claim.execute).toHaveBeenCalledTimes(1);
+        expect(mockEventEmitter.emitTerminalExecution).not.toHaveBeenCalled();
+      });
+
+      // claim 이 실행의 finished_at 을 비운 뒤다. 실행까지 다시 마감하지 않으면 같은 실행의 재시도가 모두 거절된다.
+      it.each([
+        [
+          '컨텍스트를 되살리다',
+          () =>
+            (mockDriver.rehydrateContext as jest.Mock).mockRejectedValue(
+              new Error(BOOM),
+            ),
+        ],
+        [
+          '재개 상태를 만들다',
+          () =>
+            (mockDriver.buildRetryReentryState as jest.Mock).mockImplementation(
+              () => {
+                throw new Error(BOOM);
+              },
+            ),
+        ],
+        [
+          'node.started 를 내다',
+          () =>
+            (mockEventEmitter.emitNode as jest.Mock).mockRejectedValueOnce(
+              new Error(BOOM),
+            ),
+        ],
+      ])(
+        '실행 단위 claim 뒤 %s 나면 새 행과 실행을 failed 로 마감한다',
+        async (_name, arm) => {
+          (mockDriver.rehydrateContext as jest.Mock).mockImplementation(() =>
+            Promise.resolve(contextService.createContext(EXEC, 'wf-1')),
+          );
+          (mockDriver.buildRetryReentryState as jest.Mock).mockReturnValue({
+            resumeState: { messages: [] },
+            initialAction: { type: 'ai_message' },
+          });
+          arm();
+          const nodeUpdates = captureNodeUpdates();
+          const claim = installExecutionClaim(1);
+
+          await expect(
+            service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+          ).resolves.toBeUndefined();
+
+          expect(
+            mockAiTurnOrchestrator.processAiResumeTurn,
+          ).not.toHaveBeenCalled();
+          expectRowClosed(nodeUpdates);
+          // 두 번째 UPDATE 가 finished_at 을 다시 채워 claim 표시를 푼다.
+          expect(claim.set).toEqual([
+            { finishedAt: null, error: null, durationMs: null },
+            {
+              finishedAt: expect.any(Date) as unknown,
+              error: { message: BOOM },
+              durationMs: expect.any(Number) as unknown,
+            },
+          ]);
+          expect(mockEventEmitter.emitTerminalExecution).toHaveBeenCalledTimes(
+            1,
+          );
+          expect(mockEventEmitter.emitTerminalExecution).toHaveBeenCalledWith(
+            EXEC,
+            expect.objectContaining({ type: 'failed' }),
+          );
+        },
+      );
+
+      it('마감한 뒤 온 재배달은 배달 claim 에 실패해 버려진다', async () => {
+        (mockDriver.rehydrateContext as jest.Mock).mockRejectedValue(
+          new Error(BOOM),
+        );
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+        const emitted = (mockEventEmitter.emitNode as jest.Mock).mock.calls
+          .length;
+
+        mockNodeExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
+          affected: 0,
+        });
+        mockNodeExecutionRepo.findOneBy.mockResolvedValue(
+          makeSpawnedRow({ inputData: {} }),
+        );
+        await expect(
+          service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+        ).resolves.toBeUndefined();
+
+        expect(mockEventEmitter.emitNode).toHaveBeenCalledTimes(emitted);
+        expect(mockDriver.rehydrateContext).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('(k2) 그래프를 읽지 못했는데 새 행 마감까지 실패해도 던지지 않는다', async () => {
+      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      mockExecutionRepo.findOneBy.mockResolvedValue({
+        id: EXEC,
+        workflowId: 'wf-1',
+        status: ExecutionStatus.FAILED,
+        startedAt: new Date(),
+        finishedAt: new Date(),
+      });
+      mockNodeRepo.findOneBy.mockResolvedValue({
+        id: NODE_ID,
+        type: 'sop_agent',
+      });
+      (mockDriver.loadAndBuildGraph as jest.Mock).mockRejectedValue(
+        new Error('db down'),
+      );
+      const execute = jest
+        .fn()
+        .mockResolvedValueOnce({ affected: 1 })
+        .mockRejectedValue(new Error('db still down'));
+      mockNodeExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
+        execute,
+      });
+      const claim = installExecutionClaim(1);
+
+      await expect(
+        service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+      ).resolves.toBeUndefined();
+
+      expect(execute).toHaveBeenCalledTimes(2);
+      expectGraphNotDriven();
+      expect(claim.execute).not.toHaveBeenCalled();
+      // 행을 못 바꿨으니 종결 이벤트도 내지 않는다. 남은 행은 부팅 스캔이 닫는다.
+      expect(mockEventEmitter.emitNode).not.toHaveBeenCalled();
     });
 
     it('(d) marks spawned row FAILED when parent execution is not found', async () => {

@@ -2865,11 +2865,6 @@ export class ExecutionEngineService
       savedExecution.outputData = topResult.output ?? {};
       savedExecution.finishedAt = new Date();
       applyResolvedDuration(savedExecution);
-      // terminal 도달 — 중첩 호출 체인은 더 이상 재개 대상이 아니므로
-      // resume_call_stack 을 비운다(park 시점 stale 값이 COMPLETED 행에 잔류하지
-      // 않도록). guarded UPDATE 가 resume_call_stack 컬럼도 함께 쓴다. 다음 park 가
-      // 있었다면 위 forward 가 새 stack 으로 재영속했을 것.
-      savedExecution.resumeCallStack = null;
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -3322,8 +3317,6 @@ export class ExecutionEngineService
     savedExecution: Execution,
     error: unknown,
   ): Promise<void> {
-    // terminal 도달 — 재개 routing 상태(중첩 call stack) 비움 (top-level 은 이미 null).
-    savedExecution.resumeCallStack = null;
     if (error instanceof ExecutionCancelledError) {
       // ai-review C4/W3/W12 (2026-07-26) — runExecution catch 와 동일한 종결
       // 처리를 공유 헬퍼로 위임 ({@link finalizeCancelledExecution} JSDoc 참조).
@@ -9969,6 +9962,11 @@ export class ExecutionEngineService
       );
     }
     assertTransition(execution.status, newStatus, opts);
+    // 끝난 실행은 재개하지 않으므로 마지막 park 의 호출 스택을 비운다(CLE-T-AMTCYH). 재개 경로에서만 비우면 크래시
+    // 재구동 · 재시도로 끝난 실행에 옛 값이 남는다. 근거: CLE-EXEC-DATA-MODEL `resume_call_stack`.
+    if (ExecutionEngineService.TERMINAL_STATUSES.has(newStatus)) {
+      execution.resumeCallStack = null;
+    }
     // PR2a — §8 active-running 누적 시간 추적. 모든 상태 전이의 단일 choke point.
     // RUNNING 진입(어느 세그먼트 entry point 든) → 세그먼트 시작 시각 기록(단,
     // 아래 가드를 실제로 통과해 persisted===true 인 경우에만 — ai-review WARNING #9,

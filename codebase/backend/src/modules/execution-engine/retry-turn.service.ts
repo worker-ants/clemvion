@@ -72,6 +72,13 @@ const RETRY_STATE_PARAMS = { [RETRY_STATE_PARAM]: RETRY_STATE_KEY } as const;
  */
 export const RETRY_LAST_TURN_DELIVERY_CLAIM = 'retry-self-claim' as const;
 
+/** 재진입해도 되는 재시도가 쓰는 값(`admitReentry`) */
+interface AdmittedReentry {
+  execution: Execution;
+  node: Node;
+  outOfScopePort: OutOfScopePortFields;
+}
+
 /**
  * C-1 step4 (strangler-fig, FINAL) — `execution.retry_last_turn` lifecycle 를
  * god-class `ExecutionEngineService` 에서 추출한 전담 서비스.
@@ -338,8 +345,10 @@ export class RetryTurnService {
    *      버린다. 이어서 실행 단위 claim(`claimFailedExecution`)으로 같은 실행의
    *      형제 재시도 가운데 하나만 들여보낸다. 이 조건부 UPDATE 가 실행의 옛 실패
    *      필드(error · finishedAt · durationMs)를 DB 에서 비우고, 비운 finished_at
-   *      이 claim 표시가 된다(CLE-T-T9HZX7). 거절된 배달은 새 행을 `failed` 로
-   *      마감하고 `node.failed` 를 낸다.
+   *      이 claim 표시가 된다(CLE-T-T9HZX7). SOP 에이전트 노드면 두 확인 사이에
+   *      그래프를 읽어 `out_of_scope` 포트의 연결 여부를 구한다(CLE-T-HBTKJ5).
+   *      거절된 배달은 새 행을 `failed` 로 마감하고 `node.failed` 를 낸다.
+   *      여기까지(`admitReentry`) 예외가 나도 같다. 실행은 건드리지 않는다.
    *   3. ExecutionContext 확보 (`rehydrateContext` 재사용 — live 면 그대로).
    *   4. `_retryState` → `_resumeState` shape 변환 후 nodeOutputCache /
    *      structuredOutputCache 에 주입.
@@ -354,10 +363,12 @@ export class RetryTurnService {
    *   7. `finalizeAiNode` 로 spawn row 마감 + Execution 을 RUNNING 으로 전이.
    *   8. 성공 종결이면 `resumeGraphAfterRetry` 가 downstream graph 로 진행
    *      (WARNING #10 해소; spec/4-nodes/3-ai/1-ai-agent.md §7.9 + §12.8).
-   *      실패/취소/`resumeGraphAfterRetry` 내부 예외 등 모든 catch 는 새 행이
-   *      아직 `running` 이면 먼저 마감하고(`closeSpawnedRowIfRunning`)
-   *      `failRetryExecution` 이 Execution 을 FAILED 또는 CANCELLED 로 마감
-   *      (일반 노드 종결 규칙 — spec §10).
+   *   9. 실행 단위 claim 뒤의 예외(3~8 전부)는 한 catch 가 받는다. 새 행이 아직
+   *      `running` 이면 먼저 마감하고(`closeSpawnedRowIfRunning`)
+   *      `failRetryExecution` 이 Execution 을 FAILED 또는 CANCELLED 로 마감한다
+   *      (일반 노드 종결 규칙 — spec §10). 턴에 들어가기 전(3~5)에 난 예외도 던지지
+   *      않는다. 재배달은 배달 claim 에 실패해 버려지므로 던지면 새 행이 `running` 으로,
+   *      실행이 finished_at 없는 `failed` 로 남아 모든 재시도가 거절된다(CLE-T-AMTCYH).
    *
    * 턴 끝 전이(`state/state-machine.ts` · EES)는 바꾸지 않는다. claim 표시가
    * finished_at 이라 이긴 쪽이 턴 도중 죽으면 실행이 `failed` · finished_at 없음으로
@@ -398,143 +409,65 @@ export class RetryTurnService {
     const retryState = await this.claimAndSyncRetryState(spawnedRow);
     if (!retryState) return;
 
-    // INFO#4 / W3 — execution + node 조회를 병렬화 (W18) 하고, 각 not-found 에서
-    // spawn 된 RUNNING row 를 FAILED 로 마감해 zombie row 방지.
-    const [execution, node] = await Promise.all([
-      this.executionRepository.findOneBy({ id: executionId }),
-      this.nodeRepository.findOneBy({ id: spawnedRow.nodeId }),
-    ]);
-    if (!execution) {
-      await this.markSpawnedRowFailed(
-        spawnedRow,
-        `applyRetryLastTurn: execution ${executionId} not found`,
-        'Retry re-entry failed: parent execution not found',
-      );
-      return;
-    }
-    if (!node) {
-      await this.markSpawnedRowFailed(
-        spawnedRow,
-        `applyRetryLastTurn: node ${spawnedRow.nodeId} not found`,
-        'Retry re-entry failed: node definition not found',
-      );
-      return;
-    }
-    // CLE-T-DJ3VC8 — 워커 진입 때 실행이 아직 `failed` 인지 다시 본다. 명령
-    // 시점(`retryLastTurn`) 확인 뒤에 같은 실행의 다른 재시도가 먼저 재진입했거나
-    // 실행이 다른 경로로 바뀌었으면 이 재진입은 그 흐름과 겹친다. 재진입 턴 끝의
-    // 전이(`failed → running` · `failed → waiting_for_input`)는 `failed` 에서만
-    // 출발해야 하므로 새 행을 `failed` 로 마감하고 버린다. NODE_STARTED 를 내기
-    // 전이지만 마감한 새 행의 node.failed 는 낸다(CLE-T-T9HZX7). 명령 ack 는 이미
-    // 성공으로 나갔으므로 클라이언트는 이 이벤트로 거절을 안다.
-    if (execution.status !== ExecutionStatus.FAILED) {
-      await this.closeSpawnedRowIfRunning(
-        spawnedRow,
-        node,
-        spawnedRow.parentNodeExecutionId ?? undefined,
-        executionId,
-        new Error('Retry re-entry rejected: execution is no longer failed'),
-      );
-      return;
-    }
-    // SOP 에이전트 노드는 다시 돌리는 턴에도 `out_of_scope` 포트의 연결 여부가 필요하다. 실행 claim 은 `finishedAt` 을
-    // 비우므로, 그래프를 읽지 못해도 실행 행이 그대로 남게 claim 보다 먼저 읽는다. 배달 claim 은 이미 끝나 여기서 던지면
-    // 재배달이 버려진다. 새 행이 `running` 으로 남지 않게 마감한다.
-    let outOfScopePort: OutOfScopePortFields;
-    try {
-      outOfScopePort = await this.loadOutOfScopePort(execution, node);
-    } catch (err: unknown) {
-      this.logger.error(
-        `applyRetryLastTurn: failed to load graph of workflow ${execution.workflowId}: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-      await this.closeSpawnedRowIfRunning(
-        spawnedRow,
-        node,
-        spawnedRow.parentNodeExecutionId ?? undefined,
-        executionId,
-        new Error('Retry re-entry failed: workflow graph could not be loaded'),
-      );
-      return;
-    }
-    // CLE-T-T9HZX7 — 배달 claim 은 행마다 따로라 같은 실행의 형제 재시도(서로 다른
-    // 노드 실행 행)는 둘 다 여기까지 온다. 실행 행의 조건부 UPDATE 로 하나만
-    // 들여보낸다. 진 쪽은 context 를 만들기 전에 끝내야 한다. 만들면 `finally` 의
-    // deleteContext 가 이긴 쪽 턴의 context 를 지운다.
-    if (!(await this.claimFailedExecution(executionId))) {
-      await this.closeSpawnedRowIfRunning(
-        spawnedRow,
-        node,
-        spawnedRow.parentNodeExecutionId ?? undefined,
-        executionId,
-        new Error(
-          'Retry re-entry rejected: another retry of this execution is running',
-        ),
-      );
-      return;
-    }
-    // CLE-T-DJ3VC8 — 앞선 실패의 error · finishedAt · durationMs 를 엔티티에서도
-    // 비운다. DB 는 위 claim 이 이미 비웠다. 재진입 턴 끝 전이와 재실패 마감이
-    // 엔티티 값을 함께 저장하므로, 비우지 않으면 re-park 한 실행에 옛 error 가
-    // 남고 종결 durationMs 가 옛 값으로 다시 쓰인다(`resolveTerminalDurationMs`
-    // 는 엔티티에 값이 있으면 그 값을 쓴다).
-    execution.error = null;
-    execution.finishedAt = null;
-    execution.durationMs = null;
-
-    // ExecutionContext — live 면 재사용, 아니면 rehydrate (다른 인스턴스 / 재시작).
-    // rehydrateContext 는 waiting node 의 outputData 도 seed 하나, retry 의 spawn
-    // row 는 RUNNING (inputData seeded) 이므로 별도로 _resumeState 를 주입한다.
-    const context = await this.driver.rehydrateContext(execution, spawnedRow);
-
-    // W6/W7/W13 — `_retryState` → `_resumeState` shape 복원 + replay initialAction
-    // 도출은 `buildRetryReentryState` 로 분리 (SRP). 본 메서드는 orchestration
-    // (검증 / context rehydrate / emit / loop 구동 / Execution 마감) 만 담당.
-    const { resumeState, initialAction } = this.driver.buildRetryReentryState(
-      execution,
-      node,
-      context,
-      retryState,
-      // #501 회귀 — 재시도 턴의 통합 usage-log attribution 을 위해 spawn 된
-      // RUNNING NodeExecution row id 를 재구성 state 에 재주입한다 (checkpoint 미영속).
-      { nodeExecutionId: spawnedRow.id, ...outOfScopePort },
-    );
-    // nodeOutputCache 에 `{ _resumeState }` envelope 주입 (handleAiMessageTurn /
-    // finalizeAiNode 가 읽는다). structuredOutputCache 도 seed 해 finalize 가
-    // 종료 turn 의 canonical shape 을 가질 수 있게 한다. 재시도 턴이 끝나면
-    // finalize 가 두 캐시를 다시 쓴다.
-    this.contextService.seedNodeOutput(
-      this.driver.contextKeyOf(context),
-      node.id,
-      {
-        _resumeState: resumeState,
-      },
-    );
-
-    // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
-    // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
-    // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
-    // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
-    // invalid 가 되므로 전이를 finalize 단계로 미룬다.
-    await this.eventEmitter.emitNode(
-      executionId,
-      node.id,
-      NodeEventType.NODE_STARTED,
-      {
-        nodeExecutionId: spawnedRow.id,
-        parentNodeExecutionId: context.parentNodeExecutionId,
-        status: NodeExecutionStatus.RUNNING,
-        nodeType: node.type,
-        nodeLabel: node.label ?? node.type,
-        // W6(ai-review 7R) — `_retryState` 는 위 claim 직후 delete 로 이미
-        // 제거됨(internal 필드 비노출 의도, 회귀 테스트로 잠금).
-        input: spawnedRow.inputData,
-        startedAt: spawnedRow.startedAt?.toISOString?.(),
-      },
-    );
+    const admitted = await this.admitReentry(executionId, spawnedRow);
+    if (!admitted) return;
+    const { execution, node, outOfScopePort } = admitted;
 
     try {
+      // ExecutionContext — live 면 재사용, 아니면 rehydrate (다른 인스턴스 / 재시작).
+      // rehydrateContext 는 waiting node 의 outputData 도 seed 하나, retry 의 spawn
+      // row 는 RUNNING (inputData seeded) 이므로 별도로 _resumeState 를 주입한다.
+      const context = await this.driver.rehydrateContext(execution, spawnedRow);
+      // 새 행의 부모가 이 턴의 부모다. rehydrate 한 context 에는 부모가 없고 live context 에는 마지막에 돈 노드의 값이 있다.
+      context.parentNodeExecutionId =
+        spawnedRow.parentNodeExecutionId ?? undefined;
+
+      // W6/W7/W13 — `_retryState` → `_resumeState` shape 복원 + replay initialAction
+      // 도출은 `buildRetryReentryState` 로 분리 (SRP). 본 메서드는 orchestration
+      // (검증 / context rehydrate / emit / loop 구동 / Execution 마감) 만 담당.
+      const { resumeState, initialAction } = this.driver.buildRetryReentryState(
+        execution,
+        node,
+        context,
+        retryState,
+        // #501 회귀 — 재시도 턴의 통합 usage-log attribution 을 위해 spawn 된
+        // RUNNING NodeExecution row id 를 재구성 state 에 재주입한다 (checkpoint 미영속).
+        { nodeExecutionId: spawnedRow.id, ...outOfScopePort },
+      );
+      // nodeOutputCache 에 `{ _resumeState }` envelope 주입 (handleAiMessageTurn /
+      // finalizeAiNode 가 읽는다). structuredOutputCache 도 seed 해 finalize 가
+      // 종료 turn 의 canonical shape 을 가질 수 있게 한다. 재시도 턴이 끝나면
+      // finalize 가 두 캐시를 다시 쓴다.
+      this.contextService.seedNodeOutput(
+        this.driver.contextKeyOf(context),
+        node.id,
+        {
+          _resumeState: resumeState,
+        },
+      );
+
+      // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
+      // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
+      // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
+      // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
+      // invalid 가 되므로 전이를 finalize 단계로 미룬다.
+      await this.eventEmitter.emitNode(
+        executionId,
+        node.id,
+        NodeEventType.NODE_STARTED,
+        {
+          nodeExecutionId: spawnedRow.id,
+          parentNodeExecutionId: context.parentNodeExecutionId,
+          status: NodeExecutionStatus.RUNNING,
+          nodeType: node.type,
+          nodeLabel: node.label ?? node.type,
+          // W6(ai-review 7R) — `_retryState` 는 위 claim 직후 delete 로 이미
+          // 제거됨(internal 필드 비노출 의도, 회귀 테스트로 잠금).
+          input: spawnedRow.inputData,
+          startedAt: spawnedRow.startedAt?.toISOString?.(),
+        },
+      );
+
       // exec-park D6 full B3 — 옛 runAiConversationLoop(initialAction) 장수 루프 replay
       // 를 turn-park 모델의 단발 처리기로 이관한다. processAiResumeTurn 이 마지막 turn
       // (initialAction)을 외부 대기 없이 즉시 replay 하고, 종료면 finalizeAiNode
@@ -562,18 +495,125 @@ export class RetryTurnService {
     } catch (err: unknown) {
       // 노드가 먼저 끝나고 실행이 끝난다. 새 행이 아직 `running` 이면 여기서
       // 마감한다(CLE-T-DJ3VC8).
-      await this.closeSpawnedRowIfRunning(
-        spawnedRow,
-        node,
-        context.parentNodeExecutionId,
-        executionId,
-        err,
-      );
+      await this.closeSpawnedRowIfRunning(spawnedRow, node, executionId, err);
       await this.failRetryExecution(execution, executionId, err);
     } finally {
+      // 실행 단위 claim 을 이긴 뒤라 이 실행의 context 를 쓰는 재시도는 이 배달뿐이다.
       this.contextService.deleteContext(executionId);
       this.driver.clearLlmDefaultConfigCache(executionId);
     }
+  }
+
+  /**
+   * 재진입해도 되는지 확인하고 실행 단위 claim 을 얻는다. null 이면 새 행을 이미 마감했다.
+   *
+   * 이 단계의 예외는 던지지 않는다. 배달 claim 이 `_retryState` 를 지웠으므로 재배달은 버려지고, 던지면 새 행이 부팅
+   * 스캔까지 `running` 으로 남는다(CLE-T-AMTCYH). 실행 행은 건드리지 않는다. 실행 단위 claim 이 예외로 끝나면 이겼는지
+   * 알 수 없고, 다른 재시도가 도는 중일 수 있어서다.
+   */
+  private async admitReentry(
+    executionId: string,
+    spawnedRow: NodeExecution,
+  ): Promise<AdmittedReentry | null> {
+    let node: Node | null = null;
+    // 예외가 났을 때 새 행의 에러 메시지에 적을 단계.
+    let failure = 'execution or node could not be loaded';
+    try {
+      // INFO#4 / W3 — execution + node 조회를 병렬화 (W18) 하고, 각 not-found 에서
+      // spawn 된 RUNNING row 를 FAILED 로 마감해 zombie row 방지.
+      const [execution, foundNode] = await Promise.all([
+        this.executionRepository.findOneBy({ id: executionId }),
+        this.nodeRepository.findOneBy({ id: spawnedRow.nodeId }),
+      ]);
+      node = foundNode;
+      if (!execution) {
+        await this.markSpawnedRowFailed(
+          spawnedRow,
+          `applyRetryLastTurn: execution ${executionId} not found`,
+          'Retry re-entry failed: parent execution not found',
+        );
+        return null;
+      }
+      if (!node) {
+        await this.markSpawnedRowFailed(
+          spawnedRow,
+          `applyRetryLastTurn: node ${spawnedRow.nodeId} not found`,
+          'Retry re-entry failed: node definition not found',
+        );
+        return null;
+      }
+      // CLE-T-DJ3VC8 — 워커 진입 때 실행이 아직 `failed` 인지 다시 본다. 명령
+      // 시점(`retryLastTurn`) 확인 뒤에 같은 실행의 다른 재시도가 먼저 재진입했거나
+      // 실행이 다른 경로로 바뀌었으면 이 재진입은 그 흐름과 겹친다. 재진입 턴 끝의
+      // 전이(`failed → running` · `failed → waiting_for_input`)는 `failed` 에서만
+      // 출발해야 하므로 새 행을 `failed` 로 마감하고 버린다. NODE_STARTED 를 내기
+      // 전이지만 마감한 새 행의 node.failed 는 낸다(CLE-T-T9HZX7). 명령 ack 는 이미
+      // 성공으로 나갔으므로 클라이언트는 이 이벤트로 거절을 안다.
+      if (execution.status !== ExecutionStatus.FAILED) {
+        await this.rejectReentry(
+          executionId,
+          spawnedRow,
+          node,
+          'Retry re-entry rejected: execution is no longer failed',
+        );
+        return null;
+      }
+      // SOP 에이전트 노드는 다시 돌리는 턴에도 `out_of_scope` 포트의 연결 여부가 필요하다. 실행 claim 은 `finishedAt` 을
+      // 비우므로, 그래프를 읽지 못해도 실행 행이 그대로 남게 claim 보다 먼저 읽는다.
+      failure = 'workflow graph could not be loaded';
+      const outOfScopePort = await this.loadOutOfScopePort(execution, node);
+      // CLE-T-T9HZX7 — 배달 claim 은 행마다 따로라 같은 실행의 형제 재시도(서로 다른
+      // 노드 실행 행)는 둘 다 여기까지 온다. 실행 행의 조건부 UPDATE 로 하나만
+      // 들여보낸다. 진 쪽은 context 를 만들기 전에 끝내야 한다. 만들면 `finally` 의
+      // deleteContext 가 이긴 쪽 턴의 context 를 지운다.
+      failure = 'execution could not be claimed';
+      if (!(await this.claimFailedExecution(executionId))) {
+        await this.rejectReentry(
+          executionId,
+          spawnedRow,
+          node,
+          'Retry re-entry rejected: another retry of this execution is running',
+        );
+        return null;
+      }
+      // CLE-T-DJ3VC8 — 앞선 실패의 error · finishedAt · durationMs 를 엔티티에서도
+      // 비운다. DB 는 위 claim 이 이미 비웠다. 재진입 턴 끝 전이와 재실패 마감이
+      // 엔티티 값을 함께 저장하므로, 비우지 않으면 re-park 한 실행에 옛 error 가
+      // 남고 종결 durationMs 가 옛 값으로 다시 쓰인다(`resolveTerminalDurationMs`
+      // 는 엔티티에 값이 있으면 그 값을 쓴다).
+      execution.error = null;
+      execution.finishedAt = null;
+      execution.durationMs = null;
+      return { execution, node, outOfScopePort };
+    } catch (err: unknown) {
+      this.logger.error(
+        `applyRetryLastTurn: ${failure} (execution=${executionId}): ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      await this.rejectReentry(
+        executionId,
+        spawnedRow,
+        node,
+        `Retry re-entry failed: ${failure}`,
+      );
+      return null;
+    }
+  }
+
+  /** 재진입하지 않는 배달의 새 행을 마감한다. */
+  private async rejectReentry(
+    executionId: string,
+    spawnedRow: NodeExecution,
+    node: Node | null,
+    reason: string,
+  ): Promise<void> {
+    await this.closeSpawnedRowIfRunning(
+      spawnedRow,
+      node,
+      executionId,
+      new Error(reason),
+    );
   }
 
   /**
@@ -667,9 +707,10 @@ export class RetryTurnService {
   /**
    * 새 행이 아직 `running` 이면 마감한다. 두 경우에 쓴다.
    *
-   * - 워커 진입에서 재진입을 거절하거나 그래프를 읽지 못했을 때(CLE-T-T9HZX7).
-   *   명령 ack 는 이미 성공으로 나갔으므로 클라이언트는 이 `node.failed` 로 거절을
-   *   안다. context 를 만들기 전이라 부모 노드 실행 id 는 새 행에서 읽는다.
+   * - 재진입하지 않을 때(`rejectReentry`). 워커 진입에서 거절했거나(CLE-T-T9HZX7),
+   *   그래프를 읽지 못했거나(CLE-T-HBTKJ5), 그 밖의 준비가 예외로 끝난 경우다
+   *   (CLE-T-AMTCYH). 명령 ack 는 이미 성공으로 나갔으므로 클라이언트는 이
+   *   `node.failed` 로 거절을 안다.
    * - 재진입이 예외로 끝났을 때(CLE-T-DJ3VC8).
    *
    * 보통은 `finalizeAiNode` 가 새 행을 `failed`(재실패)나 `cancelled`(취소 가드)로
@@ -687,8 +728,8 @@ export class RetryTurnService {
    */
   private async closeSpawnedRowIfRunning(
     spawnedRow: NodeExecution,
-    node: Node,
-    parentNodeExecutionId: string | undefined,
+    // 노드 조회부터 실패하면 없다. 그때는 이벤트에 노드 종류와 이름을 싣지 못한다.
+    node: Node | null,
     executionId: string,
     error: unknown,
   ): Promise<void> {
@@ -728,15 +769,16 @@ export class RetryTurnService {
       );
       await this.eventEmitter.emitNode(
         executionId,
-        node.id,
+        spawnedRow.nodeId,
         isCancelled ? NodeEventType.NODE_CANCELLED : NodeEventType.NODE_FAILED,
         {
           nodeExecutionId: spawnedRow.id,
-          parentNodeExecutionId,
+          parentNodeExecutionId: spawnedRow.parentNodeExecutionId ?? undefined,
           status,
           ...(isCancelled ? {} : { error: errMessage, duration: durationMs }),
-          nodeType: node.type,
-          nodeLabel: node.label ?? node.type,
+          ...(node
+            ? { nodeType: node.type, nodeLabel: node.label ?? node.type }
+            : {}),
           input: spawnedRow.inputData,
           startedAt: spawnedRow.startedAt?.toISOString?.(),
           finishedAt: finishedAt.toISOString(),
@@ -778,8 +820,8 @@ export class RetryTurnService {
    * 그 값이 없다는 것은 실질적으로 100% "다른/이전 delivery 가 이미 이 claim 으로
    * 가져갔다" 는 뜻이지 손상이 아니다. 그 판정을 이 claim 뒤에 두면 살아있는(다른
    * delivery 가 처리 중인) row 를 FAILED 로 오마킹한다 — 진짜 동시성 없이도
-   * BullMQ 기본 재시도(claim 성공 후 try 진입 전 구간의 일시 예외 → 재배달 →
-   * fresh 조회가 이미 지워진 값을 관측)만으로 결정적으로 재현된다. 그래서 claim
+   * BullMQ 재배달(claim 성공 뒤 워커가 죽음 → 재배달 → fresh 조회가 이미 지워진
+   * 값을 관측)만으로 결정적으로 재현된다. 그래서 claim
    * 실패(affected!==1)는 원인을 더 따지지 않고 **항상** ack-and-discard 한다 —
    * `jsonb_exists` 조건이 "한 번도 seed 안 된 진짜 corruption" 과 "이미 소비됨"
    * 을 모두 같은 방식(discard)으로 흡수하므로 별도의 파괴적 종결 분기가
@@ -787,8 +829,8 @@ export class RetryTurnService {
    *
    * **백스톱(CLE-T-CCEQEC)** — discard 뒤 실행은 이미 `failed` 라 case B 재구동의
    * `failOrphanRunningNodeExecutions` 가 닿지 않는다. 그 마감은 stale RUNNING
-   * **Execution** 을 재구동할 때만 돈다. 그래서 버려진 새 행과 claim 성공 뒤 try 진입
-   * 전에 죽은 행은 부팅 스캔(`recoverStuckExecutions`)의 「종결된 실행 아래 남은 노드 실행 행」 정리 단계
+   * **Execution** 을 재구동할 때만 돈다. 그래서 claim 성공 뒤 워커가 죽어 남은 새 행은
+   * 부팅 스캔(`recoverStuckExecutions`)의 「종결된 실행 아래 남은 노드 실행 행」 정리 단계
    * (`closeOrphanRunningNodeExecutions`)가 닫는다. 노드 행 `started_at` 이 30분을
    * 넘고 부모 실행이 종결 상태일 때 `failed` 로 닫는다. 닫히기 전까지(다음 부팅 스캔
    * 까지) 그 행은 타임라인과 진행률 집계에 `running` 으로 보인다. 그래도 discard 가
