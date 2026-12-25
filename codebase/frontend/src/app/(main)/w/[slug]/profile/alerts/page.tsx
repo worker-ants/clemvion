@@ -8,26 +8,59 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   alertsApi,
+  isSopAlertRuleType,
   type AlertRule,
   type AlertRuleType,
 } from "@/lib/api/alerts";
+import {
+  procedureBooksApi,
+  procedureBooksListQueryKey,
+  PROCEDURE_BOOK_OPTIONS_PARAMS,
+} from "@/lib/api/procedure-books";
 import { useHasRole } from "@/components/auth/role-gate";
-import { useT, type TranslationKey } from "@/lib/i18n";
+import { useT, type TFunction, type TranslationKey } from "@/lib/i18n";
 
 const TYPE_LABEL_KEY: Record<AlertRuleType, TranslationKey> = {
   failure_rate: "profile.alerts.typeFailureRate",
   duration: "profile.alerts.typeDuration",
   llm_cost: "profile.alerts.typeLlmCost",
+  sop_violation: "profile.alerts.typeSopViolation",
+  sop_tool_failure_rate: "profile.alerts.typeSopToolFailureRate",
 };
+const ALERT_RULE_TYPES = Object.keys(TYPE_LABEL_KEY) as AlertRuleType[];
+
+/** SOP 1단계 위반은 한 건도 없어야 하는 기준이라 0 을 넘으면 알린다. */
+const defaultThreshold = (type: AlertRuleType) =>
+  type === "sop_violation" ? "0" : "10";
+
+function targetLabel(
+  t: TFunction,
+  rule: AlertRule,
+  bookNames: ReadonlyMap<string, string>,
+): string {
+  if (rule.procedureBookId) {
+    return (
+      bookNames.get(rule.procedureBookId) ??
+      t("profile.alerts.targetBook", { id: rule.procedureBookId.slice(0, 8) })
+    );
+  }
+  return t(
+    rule.workflowId
+      ? "profile.alerts.targetWorkflow"
+      : "profile.alerts.targetWorkspace",
+  );
+}
 
 export default function AlertsPage() {
   const t = useT();
   const queryClient = useQueryClient();
   const isAdmin = useHasRole("admin");
   const [type, setType] = useState<AlertRuleType>("failure_rate");
-  const [threshold, setThreshold] = useState("10");
+  const [threshold, setThreshold] = useState(defaultThreshold("failure_rate"));
+  const [procedureBookId, setProcedureBookId] = useState("");
   const [windowSpec, setWindowSpec] = useState("PT1H");
 
   const rulesQuery = useQuery<AlertRule[]>({
@@ -35,16 +68,27 @@ export default function AlertsPage() {
     queryFn: () => alertsApi.list(),
   });
 
+  const isSopType = isSopAlertRuleType(type);
+  const booksQuery = useQuery({
+    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    enabled:
+      isSopType || !!rulesQuery.data?.some((rule) => rule.procedureBookId),
+  });
+  const books = booksQuery.data?.items ?? [];
+  const bookNames = new Map(books.map((book) => [book.id, book.name]));
+
   const createMutation = useMutation({
     mutationFn: () =>
       alertsApi.create({
         type,
         threshold: Number(threshold),
         window: windowSpec,
+        ...(isSopType && procedureBookId ? { procedureBookId } : {}),
       }),
     onSuccess: () => {
       toast.success(t("profile.alerts.createdToast"));
-      setThreshold("10");
+      setThreshold(defaultThreshold(type));
       queryClient.invalidateQueries({ queryKey: ["alerts", "list"] });
     },
     onError: () => toast.error(t("profile.alerts.createFailedToast")),
@@ -91,15 +135,37 @@ export default function AlertsPage() {
                 createMutation.mutate();
               }}
             >
-              <select
+              <NativeSelect
                 value={type}
-                onChange={(e) => setType(e.target.value as AlertRuleType)}
-                className="h-9 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-sm"
+                aria-label={t("profile.alerts.columnType")}
+                onChange={(e) => {
+                  const next = e.target.value as AlertRuleType;
+                  setType(next);
+                  setThreshold(defaultThreshold(next));
+                }}
+                className="sm:w-auto"
               >
-                <option value="failure_rate">{t("profile.alerts.typeFailureRate")}</option>
-                <option value="duration">{t("profile.alerts.typeDuration")}</option>
-                <option value="llm_cost">{t("profile.alerts.typeLlmCost")}</option>
-              </select>
+                {ALERT_RULE_TYPES.map((value) => (
+                  <option key={value} value={value}>
+                    {t(TYPE_LABEL_KEY[value])}
+                  </option>
+                ))}
+              </NativeSelect>
+              {isSopType && (
+                <NativeSelect
+                  value={procedureBookId}
+                  aria-label={t("profile.alerts.columnTarget")}
+                  onChange={(e) => setProcedureBookId(e.target.value)}
+                  className="sm:w-auto sm:max-w-[220px]"
+                >
+                  <option value="">{t("profile.alerts.targetAllBooks")}</option>
+                  {books.map((book) => (
+                    <option key={book.id} value={book.id}>
+                      {book.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
               <Input
                 value={threshold}
                 onChange={(e) => setThreshold(e.target.value)}
@@ -119,6 +185,11 @@ export default function AlertsPage() {
                 {t("profile.alerts.createBtn")}
               </Button>
             </form>
+            {isSopType && (
+              <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
+                {t("profile.alerts.sopWindowHint")}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
@@ -142,6 +213,7 @@ export default function AlertsPage() {
                 <thead>
                   <tr className="border-b border-[hsl(var(--border))]">
                     <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnType")}</th>
+                    <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnTarget")}</th>
                     <th className="py-2 pr-4 text-right font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnThreshold")}</th>
                     <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnWindow")}</th>
                     <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnStatus")}</th>
@@ -155,6 +227,7 @@ export default function AlertsPage() {
                       className="border-b border-[hsl(var(--border))] last:border-b-0"
                     >
                       <td className="py-2 pr-4">{t(TYPE_LABEL_KEY[r.type])}</td>
+                      <td className="py-2 pr-4">{targetLabel(t, r, bookNames)}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{r.threshold}</td>
                       <td className="py-2 pr-4 font-mono text-xs">{r.window}</td>
                       <td className="py-2 pr-4">

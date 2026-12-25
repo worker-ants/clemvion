@@ -13,7 +13,7 @@ import { LlmConfigSelector } from "@/components/llm-config/llm-config-selector";
 import {
   procedureBooksApi,
   procedureBooksListQueryKey,
-  type ProcedureBookListParams,
+  PROCEDURE_BOOK_OPTIONS_PARAMS,
   type ProcedureBookSummary,
 } from "@/lib/api/procedure-books";
 import type { IntegrationDto } from "@/lib/api/integrations";
@@ -55,13 +55,6 @@ const LIMIT_DEFAULTS = {
   maxTurns: 30,
   toolTimeoutSec: 30,
 } as const;
-
-/** 절차집 선택 목록. 백엔드 상한 100개를 이름순으로 한 번에 읽는다. */
-const BOOK_LIST_PARAMS: ProcedureBookListParams = {
-  limit: 100,
-  sort: "name",
-  order: "asc",
-};
 
 function readString(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -182,8 +175,8 @@ export function SopAgentConfig({
   const connections = readConnections(config.connections);
 
   const booksQuery = useQuery({
-    queryKey: procedureBooksListQueryKey(BOOK_LIST_PARAMS),
-    queryFn: () => procedureBooksApi.list(BOOK_LIST_PARAMS),
+    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
     staleTime: 30_000,
   });
   const books = booksQuery.data?.items ?? [];

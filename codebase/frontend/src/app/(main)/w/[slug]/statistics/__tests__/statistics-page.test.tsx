@@ -20,6 +20,13 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/w/team/statistics",
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ slug: "team" }),
+}));
+
 // recharts ResponsiveContainer relies on layout measurement unavailable in jsdom;
 // stub the chart primitives so the page renders without a real chart canvas.
 vi.mock("recharts", () => {

@@ -1,4 +1,4 @@
-This page explains how to turn bell notifications and emails on or off separately, and how the daily digest email works.
+This page explains how to turn bell notifications and emails on or off separately, and how the daily digest email works. It also covers [alert rules](#create-alert-rules), which notify you when a metric goes over its threshold.
 
 ## Opening notification settings
 
@@ -54,7 +54,7 @@ You can't turn off these notifications on this page.
 - Integration action required
 
 <Callout type="note">
-  You create and delete alert rules on the [Alert rules](/profile/alerts) page. They work separately from the toggles on this page.
+  Admins and above create and delete alert rules on the [Alert rules](/profile/alerts) page. See [Create alert rules](#create-alert-rules). They work separately from the toggles on this page.
 </Callout>
 
 ## Daily digest email
@@ -76,3 +76,37 @@ If you turn off the immediate email but leave the bell on, that notification sti
 <Callout type="tip">
   If you get too many emails, turn off the run and schedule emails, keep the bell on, and turn on only the daily digest. You see things live in the bell and get just one email a day.
 </Callout>
+
+## Create alert rules
+
+An alert rule sends an in-app notification to workspace admins and owners when a metric goes over its threshold. Any member can view the rules. Only admins and above can create, delete, or turn them on and off.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/profile/alerts/page.tsx"
+  symbol="AlertsPage"
+  describes="Alert rules screen — new rule form and rule list"
+/>
+
+<Steps>
+<Step>Open the [Alert rules](/profile/alerts) page.</Step>
+<Step>Under **New rule**, choose a type. For SOP types you can also choose a target procedure book. Leave it at **All procedure books** to watch the entire workspace.</Step>
+<Step>Enter a threshold and a window. Write the window as an ISO 8601 duration such as `PT1H` (1 hour) or `P1D` (1 day). A window in the wrong format is evaluated as 1 hour.</Step>
+<Step>Select **Create**.</Step>
+</Steps>
+
+<FieldTable rows={[
+  { name: "Failure rate (%)", type: "Type", required: "-", description: "Share of runs that failed. Not evaluated with fewer than 5 runs." },
+  { name: "Avg total elapsed (ms)", type: "Type", required: "-", description: "Average total elapsed time of completed runs." },
+  { name: "LLM cost (USD/day)", type: "Type", required: "-", description: "Total LLM cost within the window." },
+  { name: "SOP violations", type: "Type", required: "-", description: "Number of stage 1 violations. The default threshold is 0, so a single one notifies you. Undecided events are not counted, so check them on the SOP tab of the [Statistics](/statistics) screen." },
+  { name: "SOP tool call failure rate (%)", type: "Type", required: "-", description: "Share of tool calls that failed. The default threshold is 10, and it is not evaluated with fewer than 5 calls." }
+]} />
+
+- Rules are evaluated every 5 minutes. The value has to be greater than the threshold. An equal value doesn't notify.
+- After a notification, the same rule stays quiet for the length of its window.
+- SOP rules allow a window of up to 7 days (`P7D`).
+- The **Target** column shows what each rule watches. Select the status badge to turn a rule on or off. The trash button deletes it right away without asking.
+- Deleting a procedure book also deletes the alert rules narrowed to it.
+
+For what the SOP metrics mean, see [View SOP metrics in Statistics](/docs/06-integrations-and-config/procedure-books#view-sop-metrics-in-statistics).

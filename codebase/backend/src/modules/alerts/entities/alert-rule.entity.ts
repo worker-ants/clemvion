@@ -47,7 +47,7 @@ export class AlertRule {
   @Column({ name: 'procedure_book_id', type: 'uuid', nullable: true })
   procedureBookId: string | null;
 
-  @Column({ length: 32 })
+  @Column({ type: 'varchar', length: 32 })
   type: AlertRuleType;
 
   /**

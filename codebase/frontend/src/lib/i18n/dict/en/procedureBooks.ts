@@ -105,7 +105,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
     exportFailed: "Failed to export",
     deleteTitle: "Delete procedure book",
     deleteMessage:
-      "Deletes the \"{{name}}\" procedure book and all its approved versions. This can't be undone",
+      "Deletes the \"{{name}}\" procedure book and all its approved versions. Alert rules that watch only this procedure book are deleted too. This can't be undone",
     deleted: "Procedure book deleted",
     deleteFailed: "Failed to delete the procedure book",
     deleteInUse:
