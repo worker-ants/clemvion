@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 20
+version: 21
 status: "approved"
-requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043"]
+requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "1034e761e10283e44bce52dec1fde52a8aa3079fcf04eb6c54e36f5c2c4b916b"
+content_hash: "9c50f29725ba03cc59bfc236a356481a17694d6be3b7666ce71717052d89fd9a"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "5fa98db326278b1e37f25e172bd01f576e796b5a15109585fdb129b306c07b52"
-etag: "sha256-6872703f9690a73ddad90635a1983a2fb6254002cf7627020d031597868362a5"
+mirror_sha256: "4ef1a22dbd9dcbf099706f1a0941cee4dbcc10e7f6941313d8eda54171f77a09"
+etag: "sha256-15e401c1b257e942a7195d70f4aa9a0ca7802bcd5c3f2188ffaf565b5fb6871b"
 ---
 > 구현 상태: 구현됨
 
@@ -32,7 +32,7 @@ SOP 에이전트 노드(`sop_agent`)는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)�
 - 고객 식별 값은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 만든다.
 - 출력 묶음 · 에러 계약 · 토큰 회계는 [AI 노드 공통](CLE-NODE-AI-COMMON.md)을 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md)에 적는다.
 
-범위는 0 · 1단계다. 대화 이어받기, `out_of_scope` 포트 같은 2단계 이후 기능은 [영역 문서의 범위 밖](../CLE-SOP/CLE-SOP.md#범위-밖)에 있다.
+범위는 0 · 1단계와 2단계의 범위 밖 문의 넘기기 · 고객 메시지 이어받기다. 나머지 2단계 이후 기능은 [영역 문서의 범위 밖](../CLE-SOP/CLE-SOP.md#범위-밖)에 있다.
 
 ## 흐름
 
@@ -50,11 +50,12 @@ flowchart TD
   TURN -->|모두 끝남| CO[completed 포트]
   TURN -->|처리 넘김| HO[handoff 포트]
   TURN -->|고객이 끝냄| UE
+  TURN -->|범위 밖 문의가 이어짐| OS[out_of_scope 포트]
   TURN -->|최대 턴| MT[max_turns 포트]
   TURN -->|LLM 장애| TF[failed 로 마감]
 ```
 
-노드는 처음 들어올 때 절차집과 연결을 확인하고 LLM 을 부르지 않은 채 고객의 첫 메시지를 기다린다. 고객 입력이 올 때마다 턴 처리를 한 번 부르고 그 결과에 따라 다시 기다리거나 포트로 나간다. 노드는 판단하지 않는다. 상태를 보관하고 턴 결과를 워크플로우의 대기 · 포트 · 출력으로 옮긴다.
+노드는 처음 들어올 때 절차집과 연결을 확인하고 LLM 을 부르지 않은 채 고객의 첫 메시지를 기다린다. [고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md)를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 기다리지 않고 그 메시지로 첫 턴을 돌린다. 고객 입력이 올 때마다 턴 처리를 한 번 부르고 그 결과에 따라 다시 기다리거나 포트로 나간다. 노드는 판단하지 않는다. 상태를 보관하고 턴 결과를 워크플로우의 대기 · 포트 · 출력으로 옮긴다.
 
 ## 노드 등록
 
@@ -65,7 +66,7 @@ flowchart TD
 | 표시 이름 | 「SOP 에이전트」, 영문 `SOP Agent` |
 | 부제 | 「정해 둔 절차대로 응대하고 처리합니다」, 영문 `Handles requests by your approved procedures` |
 | 핸들러 | `ResumableNodeHandler` 를 구현하는 멀티턴 노드. 재개 · 대기 · 채널 · 웹채팅 경로는 [AI 에이전트 노드](CLE-NODE-AGENT.md)와 같은 것을 쓴다 |
-| 포트 | 입력 `in`, 출력 `completed` · `handoff` · `user_ended` · `max_turns` · `error`. 도구 포트는 없다 |
+| 포트 | 입력 `in`, 출력 `completed` · `handoff` · `user_ended` · `max_turns` · `error`. 범위 밖 문의 넘기기를 켜면 `out_of_scope` 가 더해진다. 도구 포트는 없다 |
 | dry-run | 노드는 dry-run 에서도 그대로 돈다. 쓰기 호출만 도구 실행기가 모의 응답으로 대신한다([실행 — dry-run](CLE-NODE-SOP-EXEC.md#dry-run)) |
 
 - 부제와 영문 설명은 노드 설명 사전(`codebase/frontend/src/lib/i18n/backend-labels.ts`, `dict/{ko,en}`)에 함께 올린다.
@@ -75,7 +76,7 @@ flowchart TD
 
 ## 설정 요약
 
-필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 판단용과 응답 작성용 모델 설정 · 한도 셋이다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
+필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`)이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
 
 ## 고객 식별
 
@@ -98,9 +99,11 @@ flowchart TD
 | 모두 끝남 | 응답을 대화에 남긴다 | `completed` 포트 | `completed` |
 | `user_ended` | 응답을 대화에 남긴다 | `user_ended` 포트 | `user_ended` |
 | `max_turns` | 응답을 대화에 남긴다 | `max_turns` 포트 | `max_turns` |
+| `out_of_scope` | 응답이 없다. 고객 메시지만 대화에 남기고 넘기는 메시지를 출력에 싣는다 | `out_of_scope` 포트 | `out_of_scope` |
 | `error` | 고정 안내를 대화에 남기고 에러 코드를 싣는다 | `error` 포트 | `error` |
 
 - 대화 종료 명령(`execution.end_conversation`)은 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다. AI 에이전트 노드와 같다.
+- `out_of_scope` 턴 결과는 `outOfScopePort` 를 켰고 그 포트에 연결선이 있을 때만 나온다. 엔진이 연결 여부를 첫 진입과 재개 때마다 노드에 넘기고 노드는 두 조건을 합쳐 턴 맥락으로 알린다. 하나라도 아니면 턴 처리가 계속 되묻는다. 나가는 조건은 [범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)에, 다음 노드를 잇는 방법은 [범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)에 있다.
 - 노드가 끝나도 대화 스레드는 이어진다. 다음 노드는 SOP 노드가 남긴 고객 발화와 응답을 같은 대화로 읽는다.
 - 처음 들어올 때의 설정 확인 실패는 `error` 포트로 간다. LLM 장애 같은 재개 턴의 에러도 출력은 `error` 포트 모양이다. 다만 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 가지 않는다([출력 케이스](CLE-NODE-SOP-OUTPUT.md#출력-케이스)). 도구 호출 실패는 `error` 포트로 가지 않는다. 턴 처리가 다시 묻거나 처리를 넘긴다. 도구 실행기 코드(`SOP_TOOL_*`)는 처리 넘김 출력의 `detail` 과 추적 이벤트에 남는다([실행 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
 
@@ -118,7 +121,7 @@ flowchart TD
 | `limit` | 한도 도달 | Limit reached |
 
 - 출력에는 코드를 그대로 싣는다. 워크플로우는 Switch 노드로 `output.result.handoff.reason` 을 나눠 받는다.
-- 최대 턴과 세션 LLM 호출 한도에 닿은 것은 처리 넘김이 아니라 `max_turns` 포트다. 턴당 한도(`limit`)와 대화 전체 한도(`max_turns`)를 나눈다. 다만 처리 넘김 · 모두 끝남 · `user_ended` 가 정해진 턴은 응답 작성에서 한도에 닿아도 정해진 포트로 나간다([응답 작성에서 LLM 호출 한도에 닿은 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
+- 최대 턴과 세션 LLM 호출 한도에 닿은 것은 처리 넘김이 아니라 `max_turns` 포트다. 턴당 한도(`limit`)와 대화 전체 한도(`max_turns`)를 나눈다. 다만 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가 정해진 턴은 한도에 닿아도 정해진 포트로 나간다([응답 작성에서 LLM 호출 한도에 닿은 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
 
 ## 요구사항
 
@@ -138,12 +141,14 @@ flowchart TD
 - REQ-SOPNODE-009 WHEN 절차집이 비어 있는 노드가 있으면 THE SYSTEM SHALL 캔버스에 미설정 경고를 띄우고 실행 전 검증에서 막는다
 - REQ-SOPNODE-010 WHEN 워크플로우를 저장할 때 절차집이 지워졌거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 연결의 권한이 바인딩 operation 에 모자라면 THE SYSTEM SHALL 저장은 받고 노드별 경고를 응답에 싣는다
 - REQ-SOPNODE-011 WHEN 노드 설정을 저장하거나 워크플로우를 복제 · 가져오기 · 복원하면 THE SYSTEM SHALL 절차집 ID 와 `connections` 의 통합 ID 를 통합 참조 규칙대로 검사하거나 비운다
-- REQ-SOPNODE-012 WHEN 노드를 캔버스에 그리면 THE SYSTEM SHALL 출력 포트 `completed` · `handoff` · `user_ended` · `max_turns` · `error` 다섯 개를 늘 보이고 동적 포트를 두지 않는다
+- REQ-SOPNODE-012 WHEN 노드를 캔버스에 그리면 THE SYSTEM SHALL 출력 포트 `completed` · `handoff` · `user_ended` · `max_turns` · `error` 다섯 개를 늘 보이고 `outOfScopePort` 를 켠 노드에만 `out_of_scope` 포트를 더 보인다
 - REQ-SOPNODE-043 WHEN 워크플로우를 저장할 때 SOP 에이전트 노드가 읽는 절차집 최신 승인 버전에 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있고 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 그 `integrationId` 가 노드의 Cafe24 연결과 다르면 THE SYSTEM SHALL 저장은 받고 그 노드의 그래프 경고 하나를 응답에 실으며 실행도 막지 않는다
+- REQ-SOPNODE-044 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL `outOfScopePort` 와 `carryOverMessage` 를 참 · 거짓 값으로만 받고 값이 없으면 꺼진 것으로 본다
+- REQ-SOPNODE-045 WHEN `outOfScopePort` 를 켠 노드의 `out_of_scope` 포트에 연결선이 없으면 THE SYSTEM SHALL 캔버스에 그 노드의 그래프 경고를 보이고 저장과 실행을 막지 않는다
 
 ### 실행
 
-- REQ-SOPNODE-013 WHEN 노드에 처음 들어오면 THE SYSTEM SHALL 절차집과 연결을 확인하고 대화 ID(`sessionId`)를 만든 뒤 LLM 을 부르지 않고 고객의 첫 메시지를 기다리는 `ai_conversation` 입력 대기에 들어간다
+- REQ-SOPNODE-013 WHEN 노드에 처음 들어오면 THE SYSTEM SHALL 절차집과 연결을 확인하고 대화 ID(`sessionId`)를 만든 뒤 이어받을 고객 메시지가 없으면 LLM 을 부르지 않고 고객의 첫 메시지를 기다리는 `ai_conversation` 입력 대기에 들어간다
 - REQ-SOPNODE-014 IF 처음 들어올 때 절차집이 없거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형의 연결을 쓸 수 없으면 THE SYSTEM SHALL 대기에 들어가지 않고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` 가운데 하나를 실어 `error` 포트로 보낸다
 - REQ-SOPNODE-015 WHEN 고객 입력이 도착하면 THE SYSTEM SHALL 재개 체크포인트의 상태로 턴 처리를 한 번 부르고 턴 결과를 대기나 출력 포트로 옮긴다
 - REQ-SOPNODE-016 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 실행 입력의 `identity` 가 `verified=true` 일 때만 그 `userId` 와 `source` 를 실어 엔진이 만든 principal 을 노드 핸들러 맥락으로 받아 턴 맥락에 넣고 그 밖에는 principal 없이 넘긴다
@@ -158,6 +163,9 @@ flowchart TD
 - REQ-SOPNODE-025 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 노드의 도구 호출 시한을 한도로 넘겨 한 번의 도구 호출이 그 시한을 넘지 않게 한다
 - REQ-SOPNODE-026 WHEN 턴에 고객 입력과 응답이 생기면 THE SYSTEM SHALL 고객 입력은 `ai_user`, 응답은 `ai_assistant` 항목으로 대화 스레드에 쌓는다
 - REQ-SOPNODE-027 WHEN 턴에서 LLM 을 부르면 THE SYSTEM SHALL 사용량을 그 턴을 처리한 노드 실행의 ID 로 `llm_usage_log` 에 남긴다
+- REQ-SOPNODE-046 WHEN 턴 처리를 부르면 THE SYSTEM SHALL `outOfScopePort` 가 켜져 있고 `out_of_scope` 포트에 연결선이 있을 때만 `out_of_scope` 턴 결과를 써도 된다고 턴 맥락에 싣는다
+- REQ-SOPNODE-047 WHERE `carryOverMessage` 를 켠 경우 WHEN 노드에 처음 들어올 때 앞 노드가 처리하지 않고 넘긴 고객 메시지가 있으면 THE SYSTEM SHALL 입력 대기에 들어가지 않고 그 메시지로 첫 턴을 돌린다
+- REQ-SOPNODE-048 WHEN 이어받은 메시지로 첫 턴을 돌리면 THE SYSTEM SHALL 추적 · 체크포인트 · 사용량 · 턴 수 · 에러 · 재시도를 재개 턴과 같게 처리하고 그 메시지를 대화 스레드와 `execution.user_message` 이벤트에 다시 남기지 않는다
 
 ### 확인 카드와 선택지
 
@@ -174,7 +182,8 @@ flowchart TD
 
 - REQ-SOPNODE-036 WHEN 노드가 출력 포트로 끝나면 THE SYSTEM SHALL `output.result` 에 `sessionId` · 요청 건 목록 · 처리 넘김 · principal · 승인 버전 번호 · 종료 사유 · 마지막 응답 · 턴 수를 싣는다
 - REQ-SOPNODE-037 WHEN 노드가 `handoff` 포트로 끝나면 THE SYSTEM SHALL `output.result.handoff` 에 사유 코드 · 요청 건 ID · 수집한 값과 출처 · 보류한 action · 사유를 만든 사실을 싣고 다른 포트로 끝나면 `null` 을 싣는다
-- REQ-SOPNODE-038 WHEN 종료 사유를 정하면 THE SYSTEM SHALL `@workflow/ai-end-reason` 의 `SopAgentEndReason` 값 `completed` · `handoff` · `user_ended` · `max_turns` · `error` 가운데 하나를 쓴다
+- REQ-SOPNODE-049 WHEN 턴 결과가 `out_of_scope` 이면 THE SYSTEM SHALL 응답 없이 `out_of_scope` 포트로 끝내고 `output.result.customerMessage` 에 넘기는 고객 메시지를 싣는다
+- REQ-SOPNODE-038 WHEN 종료 사유를 정하면 THE SYSTEM SHALL `@workflow/ai-end-reason` 의 `SopAgentEndReason` 값 `completed` · `handoff` · `user_ended` · `max_turns` · `out_of_scope` · `error` 가운데 하나를 쓴다
 - REQ-SOPNODE-039 WHEN 턴이 끝나 대기에 들어가거나 출력 포트로 나가거나 재개 턴 에러로 끝나면 THE SYSTEM SHALL 그 턴의 LLM 호출 기록을 부른 순서대로 `meta.turnDebug` 항목 하나로 묶어 입력 대기면 재개 체크포인트와, 출력 포트로 나가면 마지막 노드 출력과, 재개 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션으로 저장하고 턴 중간에는 저장하지 않는다
 - REQ-SOPNODE-040 WHEN 사용자가 SOP 노드의 실행 결과를 열면 THE SYSTEM SHALL 「절차 추적」 탭에 요청 건 · 거친 절차 · 값과 출처 · 검증 결과 · 도구 호출을 턴 순서로 보여 준다
 - REQ-SOPNODE-041 WHILE 노드가 대화 중인 동안 THE SYSTEM SHALL 열려 있는 「절차 추적」 탭에 `execution.sop_trace` 이벤트를 받는 대로 덧붙인다
@@ -188,10 +197,11 @@ flowchart TD
 | 문서 | 다루는 것 | 요구사항 |
 | --- | --- | --- |
 | 이 문서 | 범위, 흐름, 등록, 고객 식별, 턴 결과와 포트, 처리 넘김 표기 | REQ-SOPNODE-001 ~ 003 |
-| [설정과 포트](CLE-NODE-SOP-CONFIG.md) | 설정 필드, 저장 · 그래프 경고 검증, 1단계 연결의 제약, 통합 참조, 설정 화면, 포트, 캔버스 요약 | REQ-SOPNODE-004 ~ 012, 043 |
-| [실행](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록 | REQ-SOPNODE-013 ~ 027, 042 |
+| [설정과 포트](CLE-NODE-SOP-CONFIG.md) | 설정 필드, 저장 · 그래프 경고 검증, 1단계 연결의 제약, 통합 참조, 설정 화면, 포트, 캔버스 요약 | REQ-SOPNODE-004 ~ 012, 043 ~ 045 |
+| [실행](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록 | REQ-SOPNODE-013 ~ 027, 042, 046 |
+| [고객 메시지 넘기기와 이어받기](CLE-NODE-SOP-CARRY.md) | 범위 밖 문의를 넘길 때 다음 노드 잇기, 이어받는 메시지를 고르는 규칙, 이어받은 첫 턴의 저장과 이벤트, 다시 들어온 노드가 이어서 쓰는 값, 크래시와 재시도, 순환 | REQ-SOPNODE-047, 048 |
 | [확인 카드와 선택지](CLE-NODE-SOP-CARD.md) | 확인 카드의 대기 출력과 응답, 표면별 표시와 응답, 선택지 | REQ-SOPNODE-028 ~ 035 |
-| [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md) | 출력 케이스, `output.result` 구조, 처리 넘김 출력, AI 노드 공통과 다른 점, 종료 사유 도메인, LLM 호출 기록, 「절차 추적」 탭 | REQ-SOPNODE-036 ~ 041 |
+| [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md) | 출력 케이스, `output.result` 구조, 처리 넘김 출력, AI 노드 공통과 다른 점, 종료 사유 도메인, LLM 호출 기록, 「절차 추적」 탭 | REQ-SOPNODE-036 ~ 041, 049 |
 
 ## 미결 사항
 
@@ -224,7 +234,7 @@ flowchart TD
 노드 핸들러는 상태 보관과 결과 옮기기만 한다. 다음 단계 · 다음 절차 · 도구 호출은 [SOP 턴 처리](../CLE-SOP/CLE-SOP-TURN.md)의 runner 가 정한다.
 
 - runner 는 NestJS 와 DB 없이 돌아야 SOP 골든셋을 CI 에서 기록 재생으로 돌릴 수 있다. 핸들러에 판단이 섞이면 재생 하네스가 엔진까지 띄워야 한다.
-- 대기 · 재개 · 채널 경로는 AI 에이전트 노드와 같다. 다른 것은 턴 하나를 처리하는 함수뿐이다.
+- 대기 · 재개 · 채널 경로는 AI 에이전트 노드와 같다. 다른 것은 턴 하나를 처리하는 함수와 [고객 메시지를 이어받은 첫 턴](CLE-NODE-SOP-CARRY.md#첫-턴)이다. 이 첫 턴은 입력 대기 없이 재개 턴 경로로 들어간다.
 - 기각: 핸들러가 단계를 직접 도는 안. 노드 실행 맥락에 묶여 재생과 단위 테스트가 어렵다.
 
 ### 절차집 버전을 노드에 고정하지 않는다
@@ -251,10 +261,10 @@ flowchart TD
 
 결정일: 2026-12-03
 
-1단계 노드는 들어온 뒤 고객의 다음 메시지를 기다린다. 앞 노드가 받은 마지막 고객 발화를 첫 입력으로 이어받는 방식은 2단계다.
+노드는 들어온 뒤 고객의 다음 메시지를 기다린다. 앞 노드가 받은 고객 메시지를 이어받으려면 어느 메시지를 넘길지, 앞 노드가 이미 답한 메시지를 다시 처리하지 않을지를 정해야 해서 1단계에서는 미뤘다.
 
-- 이어받으려면 어느 발화를 넘길지, 앞 노드가 이미 답한 발화를 다시 처리하지 않을지를 정해야 한다. 1단계 범위에서 이 규칙을 시험할 SOP 골든셋이 없다.
-- 그래서 AI 에이전트의 조건 포트에서 넘어온 고객은 요청을 한 번 더 말해야 한다. 1단계 운영에서 이 불편을 잰 뒤 이어받기를 연다.
+- 그때는 1단계 운영에서 이 불편을 잰 뒤 이어받기를 열기로 했다. 규칙을 시험할 SOP 골든셋이 없다는 것도 이유였다.
+- 2026-12-25: 두 규칙을 정하고 이어받기를 켜는 설정을 뒀다([근거](CLE-NODE-SOP-CARRY.md#앞-노드가-넘긴-메시지만-이어받는다)). 운영에서 잰 뒤 연다는 조건은 재지 않고 거뒀다. 기본값이 꺼짐이라 켜지 않은 노드는 전과 같고 켤지는 워크플로우를 만드는 사람이 정한다. 이어받을 메시지는 대화 스레드와 노드 출력만 보고 고르므로 SOP 골든셋 대신 단위 시험과 가짜 모델 e2e 로 확인한다.
 
 ### 노드 설정에는 한도 셋만 둔다
 
@@ -265,6 +275,7 @@ flowchart TD
 - 턴당 이동 수와 최대 턴은 절차집 모양과 대화 길이에 따라 달라진다. 도구 호출 시한은 연결한 쇼핑몰의 응답 속도에 따라 달라진다.
 - LLM 호출 수는 비용과 지연의 상한이다. 워크플로우마다 늘리면 운영자가 상한을 보장할 수 없다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md)).
 - 기각: 모든 한도를 노드 설정에 두는 안. 설정 화면이 길어지고 위 상한이 깨진다.
+- 2026-12-25: 켜고 끄는 설정 둘을 더했다. 비용과 지연의 상한을 바꾸지 않으므로 이 결정과 부딪치지 않는다. 범위 밖 문의에 되묻는 횟수는 한도라서 설정으로 열지 않고 한 번으로 고정했다.
 
 ### 저장 경고의 절차집 조건은 지워진 절차집만 본다
 

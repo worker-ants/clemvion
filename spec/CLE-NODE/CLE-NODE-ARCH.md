@@ -2,19 +2,19 @@
 id: "CLE-NODE-ARCH"
 title: "노드 시스템 구조와 카탈로그"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "6ad0e4cda9aed9e2d04f6aa7203cc1d5e7011c49510de6c00816aa2d8debf592"
+content_hash: "da66615fca7b8522a52f3952bb174fdd1bf26862ddb12c6b6cd6c211423b4297"
 read_as: "approved_fallback"
-task: "CLE-T-A5NM0S"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/4-nodes/0-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "113b08e55daeaf45b325da0bb1fb0fbad853134420a0a6f8b84e319c57071bdf"
-etag: "sha256-93f1e4acefe72acf495048998902022c061b81123d38f54faff3e189edac1bce"
+mirror_sha256: "e0fae4fb674904cb25c8928719cf906cf991119564e0a4c8b9b6e04fdfa1537b"
+etag: "sha256-8d0b40c33a7651753ba8000bf88cb0c2b3a62b83c23d97687e1d17bcc395e0e2"
 ---
 > 구현 상태: 부분 구현(플러그인·마켓플레이스와 파일 시스템 샌드박스 정책은 미구현) · 원문: `spec/4-nodes/0-overview.md`, `spec/4-nodes/_product-overview.md` (§1, §2, §10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -364,7 +364,7 @@ execute(input, config, context) → NodeHandlerOutput
 
 ## 미결 사항
 
-- **포트 종류 이름 `control` 과 `system`**: 이 문서의 `PortDef.type` 은 `data`·`control`·`error` 다. 백엔드 `NodePortKind` 는 `data`·`error`·`control`·`system` 네 값이고 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 정적 출력 포트 `completed`·`handoff`·`user_ended`·`max_turns` 가 `system` 을 쓴다([SOP 에이전트 노드 — 설정과 포트 「포트」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#포트)). [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md)과 [연결선](../CLE-WF/CLE-WF-EDGE.md)은 같은 포트를 "시스템 포트" 로 부르고, 프론트엔드 동적 포트(`resolve-dynamic-ports.ts`)와 색 처리(`custom-node.tsx`)는 `system` 을 쓴다. 프론트엔드 타입은 `system` 과 `control` 을 모두 허용한다. [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 포트 표는 `system` 을, [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 포트 표는 같은 시스템 포트와 에러 포트를 `data` 로 적는다. [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md)는 에러 포트를 `error` 로 적는다. [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md)는 `error` 포트를 스펙과 스키마(`code.schema.ts`) 모두 `data` 로 선언한다. 같은 결정이 [노드 포트와 설정 패널 미결 사항](../CLE-WF/CLE-WF-NODEPANEL.md#미결-사항)에도 올라 있다. 결정 필요: 이름을 하나로 정하고 enum 과 노드 문서 포트 표를 맞출지. 결정이 나면 이 문서의 `PortDef.type` 표가 기준이 된다.
+- **포트 종류 이름 `control` 과 `system`**: 이 문서의 `PortDef.type` 은 `data`·`control`·`error` 다. 백엔드 `NodePortKind` 는 `data`·`error`·`control`·`system` 네 값이고 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 정적 출력 포트 `completed`·`handoff`·`user_ended`·`max_turns`·`out_of_scope` 가 `system` 을 쓴다([SOP 에이전트 노드 — 설정과 포트 「포트」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#포트)). [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md)과 [연결선](../CLE-WF/CLE-WF-EDGE.md)은 같은 포트를 "시스템 포트" 로 부르고, 프론트엔드 동적 포트(`resolve-dynamic-ports.ts`)와 색 처리(`custom-node.tsx`)는 `system` 을 쓴다. 프론트엔드 타입은 `system` 과 `control` 을 모두 허용한다. [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 포트 표는 `system` 을, [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 포트 표는 같은 시스템 포트와 에러 포트를 `data` 로 적는다. [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md)는 에러 포트를 `error` 로 적는다. [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md)는 `error` 포트를 스펙과 스키마(`code.schema.ts`) 모두 `data` 로 선언한다. 같은 결정이 [노드 포트와 설정 패널 미결 사항](../CLE-WF/CLE-WF-NODEPANEL.md#미결-사항)에도 올라 있다. 결정 필요: 이름을 하나로 정하고 enum 과 노드 문서 포트 표를 맞출지. 결정이 나면 이 문서의 `PortDef.type` 표가 기준이 된다.
 
 ## 구현 위치
 

@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-STORE"
 title: "대화 스레드 — 누적과 영속화"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "10cee55954bd74d7420dc1587c06952c00819685433b48e0421cb5780aa396ad"
+content_hash: "3275ce5cc64ba8836852e7deaaf6f2fb5e2866cac3a170f4461fb9560263ec09"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "0ac8ac6747830acc3893aec3d95fc6c84acbb3e7e2c584d340558bf3e105e895"
-etag: "sha256-8525182543852cc1f0a67827001147ad191b3d567c3f74a866186efc97ec4f80"
+mirror_sha256: "abc93fe1947c92b13e5e0242b31ce919afec6d2bad406e9bba8f91d90dfa3bf0"
+etag: "sha256-f4ccb8491a25bcecf1e0fff78ba5984cfb675ca341c5f8396dc42c2b4842e494"
 ---
 ## 개요
 
@@ -50,11 +50,20 @@ AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. L
 - **정보 추출기 종결 쌓기**: 추출 노드는 단일 턴 최종 응답 뒤와 멀티턴 종결 뒤에 최종 어시스턴트 항목을 한 번 쌓는다([텍스트 변환 규칙](CLE-IX-THREAD-INJECT.md#텍스트-변환-규칙) 의 `information_extractor` 행). 어느 종결 사유에서 쌓는지와 그 이유는 [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 가 정한다.
 - **`ai_user` 쌓는 시점과 실시간 조기 표시**: 위 표의 멀티턴 `ai_user` 는 핸들러(`processMultiTurnMessageInner`)가 쌓으며 시점과 책임은 그대로다. 이와 별개로 엔진은 메시지를 받는 즉시(LLM 호출 전) WS `execution.user_message` 를 내, 실시간 대화 타임라인이 같은 논리적 턴의 `ai_user` 를 낙관적으로 먼저 보여 주게 한다. 맞춤의 권위 출처는 턴 끝의 `execution.ai_message.messages` 스냅샷이다. 새 항목 출처 값은 더하지 않는다. 낙관적 말풍선은 기존 `ai_user` 분기를 쓴다. 변환 계약은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다.
 
+### SOP 에이전트
+
+| 시점 | 출처 |
+|---|---|
+| 턴이 끝날 때의 고객 입력. 메시지는 적은 글, 확인 카드 · 선택지 응답은 화면에 보이는 문구 | `ai_user` |
+| 턴이 끝날 때의 응답 | `ai_assistant` |
+
+응답이 없는 턴은 고객 입력만 쌓는다. 앞 노드가 남긴 고객 메시지를 이어받은 첫 턴은 응답만 쌓는다([고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
+
 ### 적용 범위
 
 | 동작 | 적용 노드(구현됨) |
 |---|---|
-| 항목 쌓기 | `ai_agent`(멀티턴 user·assistant, 단일 턴 사용자 프롬프트·최종 assistant) + `text_classifier`·`information_extractor` 최종 assistant |
+| 항목 쌓기 | `ai_agent`(멀티턴 user·assistant, 단일 턴 사용자 프롬프트·최종 assistant) + `sop_agent`(턴마다 user·assistant) + `text_classifier`·`information_extractor` 최종 assistant |
 | 자동 주입(대화 맥락 설정) | `ai_agent`·`text_classifier`·`information_extractor`. 세 노드가 같은 인터페이스(공유 유틸 `shared/conversation-context-injection.ts`)를 쓴다 |
 | 자동 메모리 주입(`memoryStrategy`) | `ai_agent`(`summary_buffer`·`persistent`) + `information_extractor`(`persistent` 만). `text_classifier` 는 지원하지 않는다(단일 턴이고 상태가 없어 회수·추출할 대상이 없다) |
 
@@ -96,6 +105,8 @@ AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. L
 | 실행 뒤(내역 화면) | 노드 실행에 흩어진 저장 | `output.interaction`(Presentation, `form_submitted`·`button_click`·`button_continue`), `output.result.messages`(AI 멀티턴 누적, 대기·재개 때), `output.result.response`(AI 최종 응답)가 실행 내역 화면의 기준이다. 이 경로의 스레드 보기는 다시 만들 수 있는 파생 보기이고, 영속 재개 스냅샷과 목적·소비처가 다르다 |
 | WS payload | `execution.waiting_for_input` 에 `conversationThread` 스냅샷을 선택적으로 함께 싣는다 | UI 가 실시간 스레드를 보여 줄 수 있다 |
 
+- **첫 턴의 입력이 함께 온 대기**: 입력 대기에 들어가지 않고 첫 턴을 바로 돌리는 경우([입력 대기와 재개의 출력 흐름](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#입력-대기와-재개의-출력-흐름))에도 그 턴 앞에서 같은 값을 커밋한다.
+- **끝나는 턴의 항목**: 노드가 포트로 끝나는 턴의 항목은 다음 입력 대기나 위 커밋 때 저장된다. 그 전에 서버가 죽으면 되살린 스레드에 없다.
 - **저장 상한**: 스레드는 최대 `STORAGE_MAX_TURNS`(500) 항목을 보관한다. 넘으면 가장 오래된 항목부터 버린다(FIFO). 버려도 `nextSeq` 는 줄지 않는다.
 - **rehydration 방어 정규화**: park 스냅샷 복원은 `rehydrateConversationThread`(`conversation-thread.types.ts`) 한 진입점이 한다. 원본 jsonb 를 그대로 믿지 않고 방어적으로 정규화한다. (a) 손상된 항목은 건너뛴다(`seq` 는 음이 아닌 정수, `source` 는 enum, `text` 는 문자열인지 최소 검증). (b) `totalChars` 를 살아남은 항목으로 다시 계산한다. (c) `nextSeq` 는 저장값이 `turns.length` 이상이면 그대로 두고(버린 뒤에도 줄지 않는 불변식), 모자라거나 손상됐으면 `turns.length` 로 다시 정한다. (d) `runningSummary` 가 `MAX_RUNNING_SUMMARY_CHARS`(20,000)를 넘으면 자른다(비정상 DB 값의 프롬프트 주입·토큰 과소비 방어). 정상 jsonb 왕복에서는 손실이 없고, 정규화는 손상·어긋남에 대한 안전망이다.
 - **자동 메모리 전략의 영속 경로**: `runningSummary`·`summarizedUpToSeq` 는 스레드의 일부라 park 스냅샷에 함께 커밋되고, 재시작이나 다른 인스턴스 재개 때 스레드와 함께 되살아난다. `persistent` 전략의 세션 간 영속 메모리는 스레드가 아닌 별도 테이블 `agent_memory`([에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md))에 저장된다. 대화 스레드와 분리된 저장소라 이 규약과 독립이다.

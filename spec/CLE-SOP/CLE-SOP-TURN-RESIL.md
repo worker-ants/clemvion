@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "7bfea45a4c5480df7b3b0d766af2ac9ac81bd8b1f0a5ca8e7b1b4915e2fa5c4e"
-read_as: "approved"
-task: null
+content_hash: "c418b0f1960f55b7e4f99668d43f27624a5f3990e174a9176072507a322d54aa"
+read_as: "approved_fallback"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "a1ac7161b5634af3f178b75faf3925e907bac033a073b3a62d4a37a88b3e05ed"
-etag: "sha256-831b307c29b2dccaddce4b7f2ac94cf64af3299c30f564bdbec759bff90343a3"
+mirror_sha256: "1d39c85bbb889f0f8da39706158b8a1cea0154b1c647a48df7c2549b4d846d5b"
+etag: "sha256-1e6cbe344233973cf2441784614799e1169007fd8a19d1a5a4cbc20b92c706d6"
 ---
 ## 개요
 
@@ -94,7 +94,7 @@ runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한
 | 그 밖 | 세션 | `max_turns` | 세션 한도의 고정 안내 |
 
 - `limit` 넘김의 고정 안내는 [확인 · 실행 · 처리 넘김 「넘김 결과」](CLE-SOP-TURN-HITL.md#넘김-결과)에, 세션 한도의 고정 안내는 위 「세션 LLM 호출 한도에 닿은 턴」에 있다. 새 문구는 두지 않는다.
-- `limit` 으로 넘긴 턴은 응답 작성에서 LLM 을 부르지 않으므로 이 표에 오지 않는다.
+- `limit` 으로 넘긴 턴과 `out_of_scope` 로 끝나는 턴은 응답 작성에서 LLM 을 부르지 않으므로 이 표에 오지 않는다.
 - 「그 밖」은 확인 대기 · 선택 대기 · 추가 질문 · 잠금 대기 · 답변이다. 최대 턴 수로 `max_turns` 가 될 턴도 여기에 든다. 다음 입력을 기다리는 턴은 고객에게 무엇을 할지 알리는 응답이 있어야 이어 갈 수 있다.
 - 처리 넘김 · 모두 끝남 · `user_ended` 턴에는 확인 카드 · 선택지 · 함께 묻는 값 목록을 싣지 않는다.
 - 처리 넘김의 사유는 처음 생긴 하나를 쓴다([확인 · 실행 · 처리 넘김 「넘김 결과」](CLE-SOP-TURN-HITL.md#넘김-결과)). 응답 작성에서 닿은 턴당 한도는 새 사유가 되지 않는다.
@@ -108,7 +108,7 @@ runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한
 
 ### 진행 중인 턴과 실행 종결
 
-SOP 노드의 턴은 모두 재개 턴이다. 엔진은 재개 턴에 취소 신호를 넘기지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다.
+SOP 노드의 턴은 모두 엔진의 재개 턴 경로로 돈다. 엔진은 재개 턴에 취소 신호를 넘기지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다.
 
 - 진행 중인 턴은 LLM 호출 시한(`SOP_LLM_CALL_TIMEOUT_MS`)과 도구 호출 시한(`toolTimeoutSec`) 안에서 끝까지 돈다. 그 사이 쓰기 도구 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 [실행 키](#실행-키)와 [대상 잠금](CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금)이 막는다.
 - 턴이 끝나면 노드가 체크포인트 · 추적 이벤트 · `turnDebug` 를 한 트랜잭션으로 저장한다([턴 처리](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리) 7단계). 이 저장은 park·재개 짝 전이의 종결 가드 아래 있다([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13). 실행이 이미 종결됐으면 저장은 반영되지 않는다.
@@ -138,6 +138,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | `counters` | 턴 수 · 세션 LLM 호출 수 |
 | `history` | 대화 기록. 최근 `SOP_HISTORY_MESSAGES` 개 |
 | `pendingInput` | 지금 기다리는 입력의 종류. 메시지 · 확인 카드 · 선택지 |
+| `outOfScopeMessage?` | 되물은 [범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)의 원문. 없는 체크포인트는 되물은 적이 없는 것으로 읽는다. 선택 필드라 상태 형식 버전을 올리지 않는다 |
 
 ### 저장하지 않는 것
 

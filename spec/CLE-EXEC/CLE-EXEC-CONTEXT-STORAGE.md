@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT-STORAGE"
 title: "실행 컨텍스트 — 저장 전략과 재개"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CONTEXT"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CONTEXT"]
 area: "CLE-EXEC"
-content_hash: "10e871d661bd207f35501b44d86de91a6a264b71e2f3c4205cddd00ad268813a"
+content_hash: "69b9320de1510b1005e9f9f3b414f729316b326bb2efd4b2f0a8ac529236d2d3"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "ef9aca0f8fc6d376857057316ec4fb2472fbb7b6340ea15e02e72af2e026ceea"
-etag: "sha256-062825e37dc788728ff9e21d9f4196e9de15420db095282930e0d8b26d90cca7"
+mirror_sha256: "74ad785bbcc13661adc098976dc2e8397b29e85cecbcbe89e606315690d6b7fe"
+etag: "sha256-a4f2f9d784187fa3d2ee01f81d4d24edf8a19e7096cfacec9fce5039f215cb29"
 ---
 ## 개요
 
@@ -38,6 +38,8 @@ etag: "sha256-062825e37dc788728ff9e21d9f4196e9de15420db095282930e0d8b26d90cca7"
 3. 현재 `context.conversationThread` 전체 스냅샷을 `Execution.conversation_thread`(jsonb)에 저장한다. 마지막 쓰기가 최신 스냅샷이고 rehydration 이 여기서 그대로 되살린다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)).
 4. `context.variables` 가운데 시스템 `__*` 를 뺀 사용자 정의분을 `Execution.user_variables`(jsonb)에 저장한다.
 5. 중첩 서브 워크플로우(`executeInline`) 안에서 park 하면 호출 체인(가장 바깥에서 대기 중인 안쪽 직전까지)을 `Execution.resume_call_stack`(jsonb)에 저장한다. rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 최상위 park(중첩 깊이 0)는 `NULL` 이다. 버전은 체크포인트와 따로 진화하는 `CALL_STACK_SCHEMA_VERSION` 이다.
+
+SOP 에이전트가 앞 노드에서 이어받은 고객 메시지로 첫 턴을 시작하면 그 턴 직전에도 3 · 4 · 5 를 저장한다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
 
 재개용 별도 컬럼 `_continuationCheckpoint` 는 만들지 않는다. 1·2 는 기존 기준인 `NodeExecution.outputData` 를 rehydration 의 단일 기준으로 쓴다. 5 의 `resume_call_stack` 은 park 시점의 **중첩 실행 위치**(호출 체인)를 저장한다. 재개 데이터를 나르는 컬럼이 아니므로 `_continuationCheckpoint` 기각과 범주가 다르다.
 
@@ -89,6 +91,7 @@ etag: "sha256-062825e37dc788728ff9e21d9f4196e9de15420db095282930e0d8b26d90cca7"
   - park 해제 모델과 겹친다. park 때 durable 기준은 이미 PostgreSQL 이므로 Redis 사본은 rehydration 원천을 둘로 나눠 기준이 갈리게 한다.
   - 인스턴스 사이 문제는 구조로 이미 풀었다. 시작 큐 작업 ID 중복 제거로 한 실행의 세그먼트는 늘 하나이고 아무 인스턴스나 DB rehydration 으로 재개하며 크래시 재구동도 DB 에서 다시 만든다. 세그먼트 로컬 메모리는 의도한 설계다.
   - 노드 출력마다 Redis 를 왕복하는 비용 없이 세그먼트 안에서는 메모리로 처리하고 경계(park·완료)에서만 DB 에 커밋한다.
+    2026-12-25 에 예외를 하나 뒀다. SOP 에이전트가 이어받은 메시지로 시작하는 첫 턴은 입력 대기를 거치지 않으므로 그 턴 직전에 한 번 더 커밋한다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)). 노드가 끝날 때마다 저장하는 것은 아니다.
 - 실행 상태는 PostgreSQL `Execution.status` 이고 Redis 사본이 없다. 노드 출력은 `NodeExecution.outputData` 와 순서 기록 `execution_node_log` 다. 워커 heartbeat 는 만들지 않고 BullMQ stalled 검출이 대신한다. 실행 잠금은 재개 진입의 DB 원자 claim 과 부팅 복구의 전역 `exec:recover:lock` 으로 충분하다. 우선순위는 BullMQ 기본 작업 우선순위다.
 
 남는 손실은 세그먼트 누적 시간 추적(`segmentStartMs`)이 메모리에 있다는 점이다. 이는 안전 종료 때 누적 시간을 덜 세는 것을 받아들인 결정이고 세그먼트 시작 시각 저장은 확정되지 않은 후속 후보로 남긴다([큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md), [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)). 전면적인 Redis 컨텍스트 저장소는 기준이 둘로 갈릴 위험 때문에 채택하지 않는다.

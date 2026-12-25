@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "682accc12afd688f47dd3521870c9b3e45fb24570653c580870704e3d2d40071"
+content_hash: "f147a00246020e171d3914ac26700a43f25f915da8df027a48f4199e8be73b85"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "7daf8ba10427353c32dd864177e6df29b8e84efb84e31756e64e470f94e57fee"
-etag: "sha256-8518be748980adc82b0923b6bff3dd4324efc8b663f47d9237c581dd107d93f6"
+mirror_sha256: "5e080b1d957ad9485010bae1be3c965bedbf2b1feef4620a70ed1e2919aed49e"
+etag: "sha256-88133bbb5bafdf43477f0913f92509537dfc2df85644f2729a299df132997339"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -130,7 +130,7 @@ SOP 에이전트 노드는 판단과 프롬프트를 [절차집](../CLE-SOP/CLE-
 | 2 · 3 · 10 | 해당 필드가 없다. 지식 저장소 · MCP 같은 provider 도구를 부르지 않는다. 외부 서비스 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡고 진단 누적 대신 추적 이벤트에 남는다 |
 | 6~9 | 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md#ai-노드-공통과의-관계)에 있다 |
 | 11~16 | 따르지 않는다. 대화 맥락 · 메모리 · 시스템 컨텍스트 설정 필드가 없다. 프롬프트에 무엇을 넣는지는 [LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)이 정한다 |
-| 17 | 엔진이 노드 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에 따른다. 턴이 모두 재개 턴이라 진행 중인 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다([SOP 에이전트 노드 — 실행 「시간 한도와 취소」](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
+| 17 | 엔진이 노드 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에 따른다. 턴이 모두 재개 턴 경로로 돌아 진행 중인 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다([SOP 에이전트 노드 — 실행 「시간 한도와 취소」](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
 
 - 확인 카드를 기다릴 때는 `interactionType: 'sop_confirmation'` 으로 멈추고 `execution.submit_form` 으로 재개한다. 이 값은 `ai_conversation` 의 하위 상태이고 외부 표면에는 `ai_conversation` 으로 합쳐 보인다([인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)).
 - 턴마다 `execution.ai_message` 를 보내고 `execution.tool_call_*` 는 보내지 않는다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](CLE-NODE-SOP-EXEC.md#실시간-이벤트)).

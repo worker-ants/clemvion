@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "02a4fa9b42c1c8c694103d758cce28d7a7ab3f61e8022277fa379c56d1c758a2"
+content_hash: "6776a4b85bc75161e296da1fdcc0aa497743a8debafab1c699d5244256a7a91d"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "b7b362d7de4acb76e3d308f9634dff5c4c28a52ae99d25a851d59784df9d0be3"
-etag: "sha256-4f93f687dd760a78be0b1e84e046d78f6c52f2824e1fe4805802db893d6fdd1d"
+mirror_sha256: "06df0101f59cb63b792c1e0770bbe1b8d126ddc4c1c09931bee5e6c76a88504b"
+etag: "sha256-3d411b45731f6ead7bf73a5c097b1c29bfbc5cbacbd58a3123999caaa97cd9f4"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ AI 노드는 정상·분기·에러·입력 대기·재개·종결로 출력 케
 | [텍스트 분류기](CLE-NODE-CLASSIFIER.md) | 단일 레이블 `<카테고리 포트>` 또는 `fallback` | 다중 레이블 포트 배열(fan-out) 또는 `fallback` | `error` | 없음 | 없음 |
 | [정보 추출기 단일 턴](CLE-NODE-EXTRACTOR.md) | `out` | 없음 | `error` | 없음 | 없음 |
 | [정보 추출기 멀티턴](CLE-NODE-EXTRACTOR.md) | 없음 | 없음 | `error` | `waiting_for_input` / `resumed`(일시) | `completed` / `user_ended` / `max_turns` / `max_retries`(`error` 포트) |
-| [SOP 에이전트](CLE-NODE-SOP-OUTPUT.md) | 없음 | 없음 | `error` | `waiting_for_input`(`ai_conversation` · `sop_confirmation`) / `resumed`(일시) | `completed` / `handoff` / `user_ended` / `max_turns` |
+| [SOP 에이전트](CLE-NODE-SOP-OUTPUT.md) | 없음 | 없음 | `error` | `waiting_for_input`(`ai_conversation` · `sop_confirmation`) / `resumed`(일시) | `completed` / `handoff` / `user_ended` / `max_turns` / `out_of_scope` |
 
 ## 캔버스 요약
 

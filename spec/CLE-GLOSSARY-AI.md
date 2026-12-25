@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "53c5d6badead298d3ec5bcbad6c8d93ffe2736adaac9b866fd652c2c514685a4"
+content_hash: "14ca1437d741125068a5de317b31ce0b28b991d7eb103b810cfebf0d948e5754"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "584c27a7a7bdae7c0d0ff0ab44cd3fc5615858f32132c1851a7caeaa83c5f530"
-etag: "sha256-6650d4dd106319371baac93349b28640511a987bccbe9037abb643e4e49a407f"
+mirror_sha256: "23307aa3882732a5a848eb5afdbc9b1e22ae5b46a5a61326761c45ca80e9121c"
+etag: "sha256-0747370910543df62f4e07dc0148b1dd58f7a201ae40757796739b4690acc556"
 ---
 ## 개요
 
@@ -96,11 +96,16 @@ etag: "sha256-6650d4dd106319371baac93349b28640511a987bccbe9037abb643e4e49a407f"
 | 요청 건 | case, `case` | SOP 에이전트에서 고객이 요청한 일 하나. 한 메시지에 요청이 여럿이면 요청 건도 여럿이다. 대화 스레드와 다르다. | 스레드(이 뜻으로), thread(본문) | [SOP 턴 처리](CLE-SOP/CLE-SOP-TURN.md) |
 | 확인 카드 | confirmation card, `sop_confirmation` | 상태를 바꾸는 action 을 실행하기 전에 고객에게 보여 주고 확정이나 취소를 받는 대기 화면. | 없음 | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
 | 처리 넘김 | handoff, `handoff` | 절차로 끝낼 수 없는 일을 사유 코드와 함께 SOP 에이전트 노드의 `handoff` 포트로 내보내는 것. 사유 코드와 화면 표기는 [SOP 에이전트 노드 「처리 넘김 출력」](CLE-NODE-AI/CLE-NODE-SOP.md#처리-넘김-출력) 에 있다. | escalation(본문) | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
+| 범위 밖 문의 | out-of-scope inquiry, `out_of_scope` | 진행 중인 요청 건이 없을 때 온, 절차집에 맞는 개념이 없는 고객 메시지. 이어지면 SOP 에이전트 노드가 `out_of_scope` 포트로 내보낸다. 절차로 끝낼 수 없는 일을 내보내는 처리 넘김과 다르다. | 없음 | [SOP 턴 처리 — 요청 건과 절차 진행 「범위 밖 문의」](CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의) |
+| 이어받기 | carry over, `carryOverMessage` | 앞 노드가 처리하지 않고 넘긴 고객 메시지로 SOP 에이전트 노드가 첫 턴을 시작하는 것. | 없음 | [SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기 「고객 메시지 이어받기」](CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기) |
 | SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
 | 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
 | 보강함 | inbox, `sop_inbox_item` | 절차집이 받지 못한 고객 발화를 묶어 보고 처리 상태를 남기는 절차집 상세의 탭. 인앱 알림 목록과 다르다. | 인박스 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md) |
 | 개념 공백 | concept gap, `kind = concept` | 고객 메시지에 맞는 개념이 절차집에 없던 일. | 없음 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#용어) |
 | 절차 공백 | procedure gap, `kind = procedure` | 개념은 정했지만 맞는 절차가 절차집에 없던 일. | 없음 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#용어) |
+| 시나리오 | scenario, `sop_scenario` | 절차집 편집자가 고객 · 턴 · 도구 값 · 기대를 적어 두고 화면에서 돌리는 대화. SOP 골든셋의 대본과 다르다. | 테스트 케이스 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md) |
+| 시나리오 실행 | scenario run, `sop_scenario_run` | 시나리오를 하나 이상 골라 한 번에 돌린 것. 워크플로우 실행과 다르다. | 없음 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
+| 도구 값 | tool value | 시나리오에서 도구 계약이 불렸을 때 돌려줄 결과. 성공 값이거나 실패 종류다. | 모의 결과, 목 응답 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md#도구-값) |
 | SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 | 호출 기록 | `sop_tool_call` | SOP 도구 실행기가 쓰기 호출을 보내기 전에 남기고 결과에 따라 끝맺는 기록. 같은 쓰기를 두 번 보내지 않게 하고 앞서 받은 결과를 다시 돌려줄 때 쓴다. LLM 호출 기록(`meta.turnDebug`), 통합의 활동 로그(`IntegrationUsageLog`), 실행기 결과의 외부 호출 기록(`calls`)과 다르다. SOP 에이전트를 다루지 않는 문서에서는 `sop_tool_call` 을 함께 적는다. | 장부(이 뜻으로) | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) |
 | 실행 키 | action key, `actionKey` | 쓰기 action 하나를 가리키는 값. runner 가 만들어 SOP 도구 실행기에 넘기고 실행기는 이 값으로 호출 기록을 찾아 같은 쓰기를 두 번 보내지 않는다. 대상 잠금에 쓰는 대상 키(`targetKey`)와 다르다. action 정의의 `idempotencyKey` 는 대상 키를 정한다. | 멱등 키(이 뜻으로) | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#실행-키와-대상-키) |
@@ -155,3 +160,12 @@ NERV Task `CLE-T-S56K6B` 가 「호출 기록」 · 「실행 키」 · 「대�
 - 「실행 키」: 외부 서버에 보내는 `Idempotency-Key` 헤더와 action 정의의 `idempotencyKey` 는 이 값이 아니다. 헤더는 실행 키로 만들고 `idempotencyKey` 는 대상 키를 정한다. 그래서 «멱등 키» 로 부르지 않는다.
 - 「실행」 은 워크플로우 실행을 가리키는 말이지만 「실행 키」 는 합성어로만 쓰므로 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 행을 더하지 않았다.
 - 고객 식별 쪽 용어(principal · 고객 식별 시크릿 · 시크릿 교체)는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md), 「통합 operation 실행 층」 은 [용어 사전 — 통합](CLE-GLOSSARY-INT.md) 에서 함께 고쳤다. 「바인딩」 은 이미 올라 있다.
+
+### 범위 밖 문의와 이어받기를 더했다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-HBTKJ5` 가 SOP 에이전트 노드에 더한 두 기능의 말이다.
+
+- 「범위 밖 문의」: 보강함의 「개념 공백」과 같은 메시지에서 나오지만 뜻이 다르다. 개념 공백은 절차집을 고칠 거리로 쌓은 기록이고 범위 밖 문의는 대화를 다른 노드로 넘길지 정하는 판단이다. 요청 건이 진행 중이면 개념 공백으로 기록해도 범위 밖 문의로 보지 않는다. 지표의 「범위 밖 비율」은 개념 공백과 같은 기준으로 세므로 `out_of_scope` 로 끝난 대화 수와 맞지 않는다.
+- 「이어받기」: 고객이 이미 적은 메시지를 다시 쓰는 것이라 대화 스레드를 잇는 것과 다르다. 대화 스레드는 설정과 상관없이 실행 하나에 하나다.

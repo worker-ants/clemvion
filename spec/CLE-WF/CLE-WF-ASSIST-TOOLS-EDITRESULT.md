@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-TOOLS-EDITRESULT"
 title: "AI 어시스턴트 도구 — 편집 응답의 포트와 선택 후보"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST-TOOLS"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST-TOOLS"]
 area: "CLE-WF"
-content_hash: "d42bcb85669531dac6787469d901af8845c4b7ea71552fbe11ee3866706dd949"
+content_hash: "e07afefb5ffb5cf19d41fcfe97225bf2b82844f36941587ee9a00f48dcd9ef1d"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "1727227aa8817cd1b9a53f7dc0926eb0043db0b171390442c6f41391a9af8e29"
-etag: "sha256-608314dd35bf1eecc6bc8ac711b8e124905649c0d99fdbdd9a966f4afdcbdb1a"
+mirror_sha256: "7473b818bf98c81ec32df0b874ef209b35831867bde16f6c9fbb01b7e885298f"
+etag: "sha256-242a18bf37920532d7b65aa13f111c0c6b97147ae64fc46d276a98a831f348e5"
 ---
 ## 개요
 
@@ -119,6 +119,7 @@ interface RuntimePortDescriptor {
 
 - 동적 포트 노드의 하위 항목(`switch.cases`, `ai_agent.conditions`, `text_classifier.categories`, Carousel·Table·Chart·Template 의 `items[*].buttons`·`itemButtons`·`buttons`)에는 안정되고 고유한 `id` 가 있어야 한다. 없으면 resolver 가 `case_0`·`cond_0`·`class_0`·`items_0_btn_1` 같은 순번 ID 로 포트를 내고 `result.ports` 에도 같은 ID 가 실린다. LLM 은 그 ID 로도 연결할 수 있다. 다만 나중에 사용자가 항목을 고치면 순번이 다시 매겨질 위험이 있으므로 가능하면 안정된 ID 를 직접 지정한다. 포트 ID 규칙은 [노드 포트와 설정 패널](CLE-WF-NODEPANEL.md)을 따른다.
 - 정보 추출기 노드(`information_extractor`)는 `config.mode` 에 따라 시스템 포트(`completed`·`user_ended`·`max_turns`·`error` 또는 `out`·`error`)만 내므로 하위 항목 ID 가 없다.
+- SOP 에이전트 노드(`sop_agent`)도 시스템 포트와 `error` 만 낸다. `out_of_scope` 는 `config.outOfScopePort` 가 `true` 일 때만 목록에 든다([SOP 에이전트 노드 — 설정과 포트](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#포트)).
 - 한 응답에서 `outputs`·`inputs` 는 각각 50개까지다. 동적 버튼을 극단적으로 많이 넣은 경우의 응답 폭주를 막는다. 잘렸으면 `result` 에 `portsTruncated?: true` 를 함께 싣는다. 이 플래그가 켜지면 LLM 은 `ports` 에 없는 포트 ID 를 추측하지 말고 `get_node_schema` 로 전체 목록을 조회한다. `shadow-workflow.ts` 구현과 frontend `lib/api/assistant.ts` 타입도 같은 전제다.
 
 ### LLM 과의 계약
@@ -129,7 +130,7 @@ interface RuntimePortDescriptor {
 
 ### 동적 포트 해석의 단일 기준
 
-backend `tools/resolve-dynamic-ports.ts` 가 동적 포트 해석의 단일 기준이다. frontend `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts` 의 로직을 옮겨 왔고 `DynamicPortsSpec` 여섯 종(switch-cases, classifier-categories, ai-agent-conditional, info-extractor-mode, presentation-buttons, parallel-branches)을 모두 지원한다. 반환에는 `isUserConfigured: boolean` 이 더 있다. 사용자가 만든 포트(strong)와 프레임워크가 합성한 포트(weak)를 가르며 품질 점검의 `DANGLING_OUTPUT_PORTS` 가 이 값으로 걸러 낸다. frontend 사본과 어긋나지 않도록 `resolve-dynamic-ports.spec.ts` 가 kind 별 시나리오 16개를 맞춰 둔다.
+backend `tools/resolve-dynamic-ports.ts` 가 동적 포트 해석의 단일 기준이다. frontend `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts` 의 로직을 옮겨 왔고 `DynamicPortsSpec` 일곱 종(switch-cases, classifier-categories, ai-agent-conditional, info-extractor-mode, presentation-buttons, parallel-branches, config-gated)을 모두 지원한다. 반환에는 `isUserConfigured: boolean` 이 더 있다. 사용자가 만든 포트(strong)와 프레임워크가 합성한 포트(weak)를 가르며 품질 점검의 `DANGLING_OUTPUT_PORTS` 가 이 값으로 걸러 낸다. `config-gated` 는 정적 포트 가운데 설정으로 켜는 포트를 설정이 꺼져 있으면 빼는 종류이고 켠 포트는 사용자가 만든 포트로 친다. frontend 사본과 어긋나지 않도록 `resolve-dynamic-ports.spec.ts` 가 kind 별 시나리오를 맞춰 둔다.
 
 ## 구현 위치
 

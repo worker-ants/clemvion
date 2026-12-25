@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT-CASES"
 title: "SOP 에이전트 노드 — 출력 예시"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP", "CLE-NODE-SOP-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "bff189d2760d10865e1f5afebbae5a10f40bb17b71ba3b325e3f9d2a5a1f7f30"
+content_hash: "7dd87b1ea88992bfdb33c072989fc2a3d6709ac6579ab90f804d1ff4ec137ed3"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "bb51a07814b2849cd157f2d6e3bd63b6778af4ff06cfb18dc7f553b2710973a7"
-etag: "sha256-a0d83e3e168a9947b3f33702ed71f778804eef6f366ef4fb8324b9e6221451a1"
+mirror_sha256: "80209a67c83f626bd4dab657f50d2a3a3b46731f97dbb0568f74f724d782df5e"
+etag: "sha256-d05cb2dc7891169e50def043408693f646c54390f7c0f8f4d6d1583748392abd"
 ---
 ## 개요
 
@@ -158,7 +158,7 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
       "principal": { "userId": "member1029", "method": "hmac", "source": { "service": "cafe24", "mallId": "myshop" } }
     }
   },
-  "meta": { "durationMs": 3400, "model": "gpt-4o-mini", "inputTokens": 5200, "outputTokens": 410, "totalTokens": 5610, "thinkingTokens": 0, "interactionType": "ai_conversation", "turnDebug": ["..."] },
+  "meta": { "durationMs": 3400, "model": "gpt-4o-mini", "inputTokens": 5200, "outputTokens": 410, "totalTokens": 5610, "thinkingTokens": 0, "interactionType": "ai_conversation", "openedCaseCount": 1, "turnDebug": ["..."] },
   "port": "completed",
   "status": "ended"
 }
@@ -170,6 +170,8 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 | `output.result.cases[].actions[].outcome` | string | `ok` · `mocked` 또는 실패 분류. 실행 여부는 이 값으로 판단한다 |
 | `output.result.cases[].actions[].id?` | string | 만든 대상 ID. 만든 대상이 없으면 없다 |
 | `output.result.principal.source` | object \| null | 회원 ID 출처. 출처가 없으면 `null` 이다 |
+| `meta.openedCaseCount` | number | 이 실행에서 이 노드가 지금까지 연 요청 건 수. 노드 설정과 상관없이 포트로 끝나는 출력에는 늘 있다. 같은 실행에서 다시 들어오면 앞 방문의 값에 이어서 센다 |
+| `output.result.carriedMessage?` | object | 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지 `{ seq, text }`. 이어받은 적이 없으면 없다([다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)) |
 | `port` | `"completed"` | 시스템 포트 |
 | `status` | `"ended"` | |
 
@@ -245,6 +247,35 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 | --- | --- | --- |
 | `output.result.turnCount` | number | 최대 턴에 닿았으면 `config.maxTurns` 와 같다. 세션 LLM 호출 한도로 이 케이스가 되면 더 작을 수 있다([이 케이스가 아닌 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
 | `port` | `"max_turns"` | 시스템 포트. `maxTurns` 가 0 이면 최대 턴으로는 끝나지 않는다 |
+
+### Case: 범위 밖 문의
+
+```json
+{
+  "config": { "...": "(입력 대기와 같은 구조)", "outOfScopePort": true },
+  "output": {
+    "result": {
+      "...": "(모두 끝남과 같은 구조)",
+      "endReason": "out_of_scope",
+      "turnCount": 2,
+      "message": "",
+      "cases": [],
+      "handoff": null,
+      "customerMessage": "매장에서 직접 써 볼 수 있나요?\n강남 쪽 매장이요"
+    }
+  },
+  "meta": { "...": "(모두 끝남과 같은 구조)" },
+  "port": "out_of_scope",
+  "status": "ended"
+}
+```
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `output.result.message` | string | 응답을 작성하지 않으므로 `""` 다 |
+| `output.result.cases` | SopCaseOutput[] | 이 대화에서 이미 끝난 요청 건이 있으면 싣는다. 진행 중인 요청 건은 없다 |
+| `output.result.customerMessage` | string | 넘기는 고객 메시지([`output.result`](CLE-NODE-SOP-OUTPUT.md#outputresult)). 다른 케이스에는 없는 필드다 |
+| `port` | `"out_of_scope"` | 시스템 포트. `config.outOfScopePort` 를 켠 노드에만 있다 |
 
 ### Case: 에러
 

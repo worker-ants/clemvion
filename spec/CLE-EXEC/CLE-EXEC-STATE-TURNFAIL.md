@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "58745de7f2d60e7ec53a2b932f3766307c481cdfc1f65c0ea68670f46733b41b"
+content_hash: "c2b2ea8d665ec7ac675fc3787477c836289ebc7077d253051756a287548d831e"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "c61c47f63421e19e72d9908fd7c234271702c83e995984125c9eb328d2cb4b76"
-etag: "sha256-d4224e1874ec8680403bec5b16479185712a8c8a51aad51487fb1ac840142a85"
+mirror_sha256: "841ea8310855eb52a91e49943f20c5c64a8bc161a52886902bd8d5e2a290c3e8"
+etag: "sha256-30b89a7961eb317b8a67a50e003e4efe7aa24e1279e62938cfb3481387072ac4"
 ---
 ## 개요
 
@@ -30,7 +30,8 @@ etag: "sha256-d4224e1874ec8680403bec5b16479185712a8c8a51aad51487fb1ac840142a85"
 
 - 에러 출력의 `port` 는 `error` 다. 그래도 엔진은 `error` 포트로 라우팅하지 않는다. 연결선이 있어도 다음 노드는 돌지 않고 실행이 `failed` 로 끝난다. [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) 규칙 2 ~ 4 의 예외다.
 - 재개 턴은 claim 으로 실행이 이미 `running` 인 상태에서 끝나므로 `running → failed` 로 마감한다. 입력 대기에서 바로 `failed` 로 가는 마감([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 2)과 다르다. 이렇게 나뉜 경위는 [실행 상태 머신 — Rationale](CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정에 있다.
-- 첫 진입의 에러는 대기에 들어가기 전이라 대상이 아니다. 일반 노드처럼 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)을 따른다.
+- SOP 에이전트가 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴도 대상이다. 입력 대기에 들어가지 않지만 재개 턴 경로로 돌고 실행은 이미 `running` 이다.
+- 첫 진입에서 턴을 돌리기 전에 난 에러는 대상이 아니다. 일반 노드처럼 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)을 따른다.
 - 정보 추출기는 재개 턴의 LLM 호출 실패(`LLM_CALL_FAILED`)와 수집 재시도 초과(`max_retries`)를 핸들러 안에서 에러 출력(`port: 'error'`)으로 만들어 정상 턴 결과로 돌려준다([정보 추출기 — 실행 흐름 「멀티턴」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-EXEC.md#멀티턴)). 이 턴은 이 마감을 거치지 않는다. 엔진은 노드 실행을 `completed` 로 마감하고 `error` 연결선만 연다. 연결선이 없으면 다음 노드 없이 실행이 `completed` 로 끝난다. 이렇게 나눈 이유는 [정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다](#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다) 에 있다.
 - 턴을 시작하기 전에 실행이 이미 `cancelled` 면 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 이 마감을 거치지 않는다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 12).
 - 체크포인트를 읽지 못한 재개도 대상이 아니다. 실행은 `cancelled`, 노드 실행은 `failed` 로 정리한다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 3).

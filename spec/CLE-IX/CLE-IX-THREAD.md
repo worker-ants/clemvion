@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "e305dd012f2fa9942d8756d241b5c7e01f0495fd789936ef0b143af55f20801a"
+content_hash: "3b2dd8f7859983eb000d2bce7d2120b29313449c258af52095f4e9a6510013d9"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-HBTKJ5"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "57645699f5590203c19e94eee8dd89bb8559a859ea3b3b2ca44afd490b7ef191"
-etag: "sha256-ae6856bef60725851f5c669db0cf12bee90535150c5a211f534f0c68de40169c"
+mirror_sha256: "4d41bd0f459882df30f84e75e79632d7e1a1357ea564a8866bf9f2fe0f81daa1"
+etag: "sha256-05b7d5400ee815eda0b135bfbbc65b4ac205d4fb163cc3573b27e281f241c7fc"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -48,12 +48,12 @@ etag: "sha256-ae6856bef60725851f5c669db0cf12bee90535150c5a211f534f0c68de40169c"
 2. `seq` 는 스레드 안에서 단조 증가하고 유일하다. 쌓인 순서가 곧 시간 순서다. `nextSeq` 는 오래된 항목을 버린 뒤에도 줄지 않는다.
 3. `turn.text` 에 출처 접두(`[from <nodeLabel>]`)를 넣지 않는다. LLM payload 빌더가 보낼 때만 붙인다.
 4. Presentation 노드를 거친 사용자 출처 텍스트(폼 제출값·버튼 라벨·URL)는 LLM 쪽 텍스트에서 사용자 입력 마커(`[user-input]…[/user-input]`)로 감싼다. 마커 안에 마커 토큰이 다시 나오면 zero-width separator 로 escape 한다.
-5. `ai_user`(AI 에이전트 멀티턴의 명시적 사용자 메시지와 단일 턴의 사용자 프롬프트)는 사용자 입력 마커로 감싸지 않는다.
+5. `ai_user`(AI 에이전트 멀티턴의 명시적 사용자 메시지와 단일 턴의 사용자 프롬프트, SOP 에이전트의 고객 입력)는 사용자 입력 마커로 감싸지 않는다.
 6. 출처 접두와 사용자 입력 마커 말고 다른 인라인 마커(예: BBCode 풍 `[#…]`)를 새로 들이지 않는다. 새 보안 마커가 필요하면 이 규칙을 먼저 고친다.
 7. 라벨·이벤트·메타(버튼 라벨, URL 등)는 `turn.data` 의 일급 필드가 기준이다. UI 와 LLM payload 빌더는 마커가 든 `text` 를 파싱하지 않는다. 예외는 `data` 가 없는 emit 메시지와 저장된 메시지다. 대화 화면은 `messagesToConversationItems` 한 곳에서만 주입된 사용자 메시지의 출처 접두 · 동사 · 글 앞의 사용자 입력 마커를 읽는다([주입된 메시지의 표시](../CLE-EXEC/CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)).
 8. UI 는 `turn.text` 와 emit 메시지 · 저장된 메시지의 `content` 를 원문 그대로 보여 주지 않는다. 출처별 렌더와 마커 · 출처 접두 지우기는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 규칙을 따른다.
 9. 노드 설정 `excludeFromConversationThread` 가 `true` 면 그 노드의 모든 쌓기를 조용히 건너뛴다. 게이트는 단일 진입점 `appendInternal` 에 있어 노드 종류를 가리지 않는다.
-10. 입력 대기에 들어가기(park) 직전에 스레드 전체를 `Execution.conversation_thread` 에 커밋한다.
+10. 입력 대기에 들어가기(park) 직전에 스레드 전체를 `Execution.conversation_thread` 에 커밋한다. 대기에 들어가지 않고 [첫 턴을 바로 돌리는](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 노드는 그 턴 직전에 커밋한다. 그 턴을 돌리다 서버가 죽어도 앞 노드가 남긴 항목이 사라지지 않게 하려는 것이다. 다시 돌린 턴은 고객 메시지를 다시 쌓지 않는다([크래시와 재시도](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#크래시와-재시도)).
 11. 공개 경로(SSE `waiting_for_input`, EIA 상태 조회)로 나가는 스레드는 `redactThreadForPublic` 로 가린다. 내부 소비처(LLM 주입, rehydration)는 원문을 쓴다.
 12. 노드 핸들러는 항목 텍스트에 민감 정보(API 키, Bearer 토큰, Authorization 헤더 등)를 남기지 않는다.
 
@@ -68,8 +68,8 @@ etag: "sha256-ae6856bef60725851f5c669db0cf12bee90535150c5a211f534f0c68de40169c"
 | 값 | 발생원 |
 |---|---|
 | `presentation_user` | Form·Carousel·Table·Chart·Template 의 `output.interaction.type` 이 `form_submitted`·`button_click`·`button_continue` 일 때. AI Agent `render_form` 폼을 사용자가 제출할 때도 이 값으로 쌓고 `data.via: 'ai_render'` 를 붙인다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)) |
-| `ai_user` | AI Agent 멀티턴의 `output.interaction.type='message_received'` 시점. AI 에이전트 단일 턴은 LLM 호출 전 `userPrompt` 를 해석한 직후에 한 번 쌓는다 |
-| `ai_assistant` | AI Agent(단일 턴·멀티턴)의 최종 어시스턴트 응답. `text_classifier`·`information_extractor` 의 최종 결과도 이 값으로 쌓는다(핸들러의 `pushClassifierTurn`·`pushExtractorTurn` 이 `appendAiAssistantMessage` 를 부름) |
+| `ai_user` | AI Agent 멀티턴의 `output.interaction.type='message_received'` 시점. AI 에이전트 단일 턴은 LLM 호출 전 `userPrompt` 를 해석한 직후에 한 번 쌓는다. SOP 에이전트는 턴이 끝날 때 고객 입력을 쌓는다([SOP 에이전트](CLE-IX-THREAD-STORE.md#sop-에이전트)) |
+| `ai_assistant` | AI Agent(단일 턴·멀티턴)의 최종 어시스턴트 응답과 SOP 에이전트의 턴 응답. `text_classifier`·`information_extractor` 의 최종 결과도 이 값으로 쌓는다(핸들러의 `pushClassifierTurn`·`pushExtractorTurn` 이 `appendAiAssistantMessage` 를 부름) |
 | `ai_tool` | 지식 저장소·MCP·조건 도구 결과. `includeToolTurns: true` 일 때만 |
 | `system` | 명시적으로 넣는 시스템 텍스트(예약. v1 에는 자동 누적 없음). 어시스턴트 메시지의 `role: 'system'` 과 관계없고, 워크플로우 수준에서 손으로 넣는 경우(예: 첫 시스템 안내) 전용이다 |
 
