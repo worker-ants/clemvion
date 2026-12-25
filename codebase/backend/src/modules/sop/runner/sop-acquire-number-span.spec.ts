@@ -58,11 +58,15 @@ function quantityPorts(
   return ports;
 }
 
-/** 추출 LLM 이 글 전체를 근거로 들고 수 `value` 를 답한다. */
-function answerNumber(ports: FakePorts, value: number): void {
-  ports.llm.extractBy = ({ utterance }) => ({
-    values: { 수량: { value, evidence: [0, utterance.length] } },
-  });
+/** 추출 LLM 이 수 `value` 를 답한다. 인용 `quote` 를 주지 않으면 글 전체를 근거로 든다. */
+function answerNumber(ports: FakePorts, value: number, quote?: string): void {
+  ports.llm.extractBy = ({ utterance }) => {
+    const text = quote ?? utterance;
+    const start = utterance.indexOf(text);
+    return {
+      values: { 수량: { value, evidence: [start, start + text.length] } },
+    };
+  };
 }
 
 const quantity = (result: SopTurnResult) =>
@@ -80,6 +84,8 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
     ['1.15억이요', 115_000_000],
     ['-3도예요', -3],
     ['-1.5만원이요', -15000],
+    ['3만 5만원 두 개요', 30000],
+    ['3만 5만원 두 개요', 50000],
   ])(
     '「%s」의 %d 는 고객이 말한 값이라 의미 검증 없이 확인 카드를 낸다',
     async (text, value) => {
@@ -146,7 +152,21 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
     expect(valueChecks(ports)).toHaveLength(0);
   });
 
-  // 소수에 붙은 단위와 부호를 읽기 전에는 앞의 셋이 고객이 말한 값으로 지나갔다. 뒤의 둘은 새 규칙이 만드는 비용이다.
+  it('인용이 수의 한 부분이어도 값이 고객이 쓴 수와 같으면 고객이 말한 값이다', async () => {
+    const ports = quantityPorts();
+    answerNumber(ports, -3, '3도');
+
+    const result = await send(ports, '-3도예요');
+
+    expect(quantity(result)).toMatchObject({
+      value: -3,
+      source: 'user',
+      evidence: { start: 1, end: 3 },
+    });
+    expect(valueChecks(ports)).toHaveLength(0);
+  });
+
+  // 소수에 붙은 단위와 부호를 읽기 전에는 앞의 셋이 고객이 말한 값으로 지나갔다. 그다음 둘은 새 규칙이 만드는 비용이다.
   // 「만」 이 「뿐」 의 뜻이거나 붙임표가 목록 표시여도 글만 보고는 단위 · 부호와 가를 수 없다.
   describe.each([
     ['1.5만원이요', 50000],
@@ -154,10 +174,15 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
     ['-3도예요', 3],
     ['1.5만 주세요', 1.5],
     ['-3개 주세요', 3],
-  ])('「%s」을 %d 로 답하면', (text, value) => {
+    // 되풀이된 단위를 더한 수
+    ['3만 5만원 두 개요', 80000],
+    // 인용이 고객이 쓴 수의 한 부분이다.
+    ['-3도예요', 3, '3도'],
+    ['15개 주세요', 5, '5개'],
+  ])('「%s」을 %d 로 답하면', (text, value, quote?: string) => {
     it('확인 수준에서는 의미 검증을 거쳐 카드에 AI 작성으로 표시한다', async () => {
       const ports = quantityPorts();
-      answerNumber(ports, value);
+      answerNumber(ports, value, quote);
 
       const result = await send(ports, text);
 
@@ -168,7 +193,7 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
 
     it('엄격한 참조값이면 버리고 되묻는다', async () => {
       const ports = quantityPorts({ strict: true });
-      answerNumber(ports, value);
+      answerNumber(ports, value, quote);
 
       const result = await send(ports, text);
 

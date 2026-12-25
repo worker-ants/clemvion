@@ -286,18 +286,25 @@ export function hasValue(
 }
 
 /**
- * 근거 구간의 글에서 값을 끌어낼 수 있는지 코드로 본다. 값을 새로 만들지 않고 맞는지만 본다.
+ * 근거 구간(`text` 의 `start` 부터 `end` 앞까지)의 글에서 값을 끌어낼 수 있는지 코드로 본다. 값을 새로 만들지 않고 맞는지만 본다.
  * - 글: 공백과 대소문자를 무시하고 구간 안에 값이 있다.
  * - 수: 구간의 숫자나 「3만 5천」 「1.5만」 같은 한국어 단위 표기가 값과 같다. 쉼표는 천 단위 자리에 맞으면 한 수로 읽고
  *   맞지 않으면 구분자로 본다. 「1,5」 는 1 과 5 이고 15 의 근거가 아니다. 부호도 함께 본다. 「-3」 은 3 의 근거가 아니다.
+ *   구간이 붙여 쓴 수를 자르면 그 수 전체를 읽는다. 「15」 에서 「5」 만 받아도 5 의 근거가 아니다.
  * - 날짜(YYYY-MM-DD): 그 문자열이 있거나 구간에 월과 일이 숫자로 있다.
  * - 불리언: 구간이 비어 있지 않다. 예 · 아니오는 근거 문장 자체가 근거다.
  */
-export function isDerivableFromSpan(value: unknown, span: string): boolean {
+export function isDerivableFromSpan(
+  value: unknown,
+  text: string,
+  start = 0,
+  end = text.length,
+): boolean {
+  const span = text.slice(start, end);
   if (span.trim() === '') return false;
   if (typeof value === 'boolean') return true;
   if (typeof value === 'number') {
-    return numbersInSpan(span).some((number) => number === value);
+    return numbersInSpan(text, start, end).includes(value);
   }
   if (typeof value !== 'string' || value.trim() === '') return false;
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -327,11 +334,20 @@ const DIGITS = String.raw`\d+(?:\.\d+)?`;
 const UNIT = `[${Object.keys(KOREAN_UNITS).join('')}]`;
 
 /**
- * 부호, 그다음 「3만 5천」 「1.5만」 같은 한국어 단위 묶음이나 숫자 하나. 부호는 처음이거나 공백 · 여는 괄호(`\p{Ps}`) 뒤에서
- * 숫자에 바로 붙었을 때만 읽는다. 「3-5개」 「A-3」 의 붙임표는 부호가 아니다.
+ * 부호. 처음이거나 공백 · 여는 괄호(`\p{Ps}`) 뒤에서 숫자에 바로 붙었을 때만 읽는다. 「3-5개」 「A-3」 의 붙임표는 부호가
+ * 아니다.
  */
+const SIGN = String.raw`(?<=^|[\s\p{Ps}])[+-]`;
+
+/** 부호, 그다음 「3만 5천」 「1.5만」 같은 한국어 단위 묶음이나 숫자 하나 */
 const SPAN_AMOUNT = new RegExp(
-  String.raw`((?<=^|[\s\p{Ps}])[+-])?(?:((?:${DIGITS}\s*${UNIT}+\s*)+(?:${DIGITS})?)|(${DIGITS}))`,
+  String.raw`(${SIGN})?(?:((?:${DIGITS}\s*${UNIT}+\s*)+(?:${DIGITS})?)|(${DIGITS}))`,
+  'gu',
+);
+
+/** 띄어쓰기 없이 붙여 쓴 수. 부호 · 숫자 · 쉼표 · 점 · 단위가 이어진다. */
+const WRITTEN_NUMBER = new RegExp(
+  String.raw`(?:${SIGN})?\d(?:[\d.,]|${UNIT})*`,
   'gu',
 );
 
@@ -344,10 +360,25 @@ const GROUP_PART = new RegExp(
   'g',
 );
 
-/** 구간에 나오는 수. 숫자 하나하나와, 숫자 + 한국어 단위 묶음 전체를 읽는다. 부호는 묶음과 그 첫 숫자에 붙는다. */
-function numbersInSpan(span: string): number[] {
+interface AmountPart {
+  integer: string;
+  fraction: string;
+  multipliers: number[];
+}
+
+/**
+ * 구간에 나오는 수. 숫자 하나하나와, 숫자 + 한국어 단위 묶음을 읽는다. 부호는 묶음의 첫 수와 첫 숫자에 붙는다.
+ * 계산량은 글 길이에 비례한다. 근거 구간은 고객 메시지 전체일 수 있다.
+ */
+function numbersInSpan(text: string, start: number, end: number): number[] {
+  const [from, to] = widenToWrittenNumbers(text, start, end);
+  // 구간의 첫 글자가 부호인지 가리려고 바로 앞 글자를 붙인다. 읽기는 그 글자 다음부터다.
+  const before = text.slice(Math.max(0, from - 1), from);
+  const reader = new RegExp(SPAN_AMOUNT);
+  reader.lastIndex = before.length;
   const numbers: number[] = [];
-  for (const match of joinThousands(span).matchAll(SPAN_AMOUNT)) {
+  const span = before + joinThousands(text.slice(from, to));
+  for (const match of span.matchAll(reader)) {
     const [, sign, group, single] = match;
     const direction = sign === '-' ? -1 : 1;
     if (group === undefined) {
@@ -360,9 +391,27 @@ function numbersInSpan(span: string): number[] {
       if (unit !== undefined && digits.includes('.')) continue;
       numbers.push(Number(digits) * (part.index === 0 ? direction : 1));
     }
-    numbers.push(parseKoreanAmount(group) * direction);
+    for (const [index, parts] of splitAmounts(group).entries()) {
+      numbers.push(amountOf(parts) * (index === 0 ? direction : 1));
+    }
   }
   return numbers;
+}
+
+/** 구간의 처음이나 끝이 붙여 쓴 수의 가운데면 그 수 전체가 들어가게 넓힌다. */
+function widenToWrittenNumbers(
+  text: string,
+  start: number,
+  end: number,
+): [number, number] {
+  let from = start;
+  let to = end;
+  for (const { index, 0: written } of text.matchAll(WRITTEN_NUMBER)) {
+    const after = index + written.length;
+    if (index < start && start < after) from = index;
+    if (index < end && end < after) to = after;
+  }
+  return [from, to];
 }
 
 /**
@@ -377,20 +426,49 @@ function joinThousands(span: string): string {
 }
 
 /**
- * 쉼표와 부호가 없는 묶음 하나를 읽는다. 소수가 있으면 가장 긴 소수부만큼 모든 수의 자리를 올려 정수로 셈하고 끝에 되돌린다.
- * 소수에 바로 곱하면 1.15 × 1억이 114999999.99999999 가 된다.
+ * 묶음을 수마다 나눈다. 앞의 단위와 같거나 더 큰 단위가 다시 나오면 새 수다. 「3만 5만」 은 30000 과 50000 이다.
+ * 만 · 억은 앞의 천 · 백 · 십까지 함께 곱하므로 만 · 억끼리, 그 사이의 천 · 백 · 십끼리 견준다. 「3천 5백만」 은 한 수다.
+ * 한 수 안에서 단위가 늘 작아지므로 조각은 많아야 열둘이다. {@link amountOf} 의 계산량이 글 길이에 비례하는 근거다.
  */
-function parseKoreanAmount(text: string): number {
-  const parts = [...text.matchAll(GROUP_PART)];
-  const places = Math.max(
-    ...parts.map(([, , fraction = '']) => fraction.length),
-  );
+function splitAmounts(group: string): AmountPart[][] {
+  const amounts: AmountPart[][] = [];
+  // 지금 읽는 수의 마지막 단위. 0 에서 시작해 첫 조각이 늘 새 수를 연다.
+  let small = 0;
+  let large = 0;
+  for (const [, integer, fraction = '', units] of group.matchAll(GROUP_PART)) {
+    const multipliers = [...units].map((unit) => KOREAN_UNITS[unit]);
+    const repeated = multipliers.some(
+      (multiplier) => multiplier >= (multiplier >= 10_000 ? large : small),
+    );
+    if (repeated) {
+      amounts.push([]);
+      small = Infinity;
+      large = Infinity;
+    }
+    amounts.at(-1)!.push({ integer, fraction, multipliers });
+    for (const multiplier of multipliers) {
+      if (multiplier >= 10_000) {
+        large = multiplier;
+        small = Infinity;
+      } else {
+        small = multiplier;
+      }
+    }
+  }
+  return amounts;
+}
+
+/**
+ * 쉼표와 부호가 없는 수 하나를 읽는다. 소수가 있으면 가장 긴 소수부만큼 모든 조각의 자리를 올려 정수로 셈하고 끝에
+ * 되돌린다. 소수에 바로 곱하면 1.15 × 1억이 114999999.99999999 가 된다.
+ */
+function amountOf(parts: AmountPart[]): number {
+  const places = Math.max(...parts.map(({ fraction }) => fraction.length));
   let total = 0;
   let section = 0;
-  for (const [, integer, fraction = '', units] of parts) {
+  for (const { integer, fraction, multipliers } of parts) {
     let value = Number(integer + fraction.padEnd(places, '0'));
-    for (const unit of units) {
-      const multiplier = KOREAN_UNITS[unit];
+    for (const multiplier of multipliers) {
       if (multiplier >= 10_000) {
         section = (section + value) * multiplier;
         total += section;
