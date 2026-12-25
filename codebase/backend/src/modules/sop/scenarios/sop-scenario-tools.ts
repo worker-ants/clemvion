@@ -208,6 +208,10 @@ export class SopScenarioTools implements SopToolPort {
       else hidden.push({ guideId, roles: [...guide.acl.roles] });
     }
     if (hidden.length > 0) run.record.hiddenGuides = hidden;
+    // 본문은 절차집에 있고 길어서 기록에는 어느 문서를 돌려줬는지만 남긴다.
+    run.record.output = {
+      rows: visible.map(({ id, title }) => ({ docId: id, title })),
+    };
     return {
       rows: visible.map(({ id, title, body }) => ({
         docId: id,
@@ -295,7 +299,7 @@ class ScenarioToolRun {
 
   succeed(output: Fields): SopToolResult {
     this.record.result = 'succeeded';
-    this.record.output = output;
+    this.record.output ??= output;
     return {
       ok: true,
       output,

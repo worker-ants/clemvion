@@ -5,15 +5,13 @@
  * (`sop-scenario-tools.ts`)가 부를 때 본다.
  */
 import { z } from 'zod';
-import {
-  codePointLength,
-  hasNoNulCharacter,
-} from '../../../common/utils/postgres-text';
+import { codePointLength } from '../../../common/utils/postgres-text';
 import {
   sopGoldenExpectedCaseSchema,
   sopGoldenExpectSchema,
 } from '../eval/sop-golden-expect';
 import type { SopErrorClass } from '../tool/sop-tool.types';
+import { isStorableJson } from './sop-scenario-json';
 
 /** 정의 하나에 거는 상한 */
 export const SOP_SCENARIO_LIMITS = {
@@ -174,20 +172,5 @@ export function hasSopScenarioExpectation(
     expect.turnEnd !== undefined ||
     expect.noToolCalls === true ||
     (expect.cases ?? []).length > 0
-  );
-}
-
-/** `u` 플래그에서는 짝이 맞는 서로게이트가 한 글자로 읽혀 걸리지 않는다. */
-const LONE_SURROGATE = /\p{Surrogate}/u;
-
-/** `jsonb` 는 NUL 문자와 짝이 없는 서로게이트를 저장하지 못한다. 키도 본다. */
-function isStorableJson(value: unknown): boolean {
-  if (typeof value === 'string') {
-    return hasNoNulCharacter(value) && !LONE_SURROGATE.test(value);
-  }
-  if (Array.isArray(value)) return value.every(isStorableJson);
-  if (value === null || typeof value !== 'object') return true;
-  return Object.entries(value).every(
-    ([key, item]) => isStorableJson(key) && isStorableJson(item),
   );
 }

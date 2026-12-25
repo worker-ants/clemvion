@@ -264,8 +264,18 @@ describe('시나리오의 안내 문서 값', () => {
     });
     // 뺀 문서는 기록에만 있다
     expect(port.calls).toMatchObject([
-      { hiddenGuides: [{ guideId: 'g2', roles: ['staff'] }] },
+      {
+        hiddenGuides: [{ guideId: 'g2', roles: ['staff'] }],
+        // 본문은 기록에 남기지 않는다
+        output: {
+          rows: [
+            { docId: 'g3', title: '제목 g3' },
+            { docId: 'g1', title: '제목 g1' },
+          ],
+        },
+      },
     ]);
+    expect(JSON.stringify(port.calls)).not.toContain('본문');
   });
 
   it('검증된 고객에게는 customer 문서가 보인다', async () => {

@@ -162,6 +162,11 @@ export function judgedProcedure(item: SopCase): string | null {
   return item.procedureId ?? item.completedProcedureId;
 }
 
+/** 이 턴에 맞는 개념을 고르지 못했는가 */
+export function conceptWasNone(trace: readonly SopTraceEvent[]): boolean {
+  return ofType(trace, 'concept').some((event) => event.data.primary === null);
+}
+
 /** 턴이 어떻게 끝났는지: 개념을 고르지 못했는가, 턴 종료 사유 */
 function checkTurnOutcome(
   expect: SopGoldenExpect,
@@ -169,9 +174,7 @@ function checkTurnOutcome(
   fail: Fail,
 ): void {
   if (expect.conceptNone !== undefined) {
-    const none = ofType(trace, 'concept').some(
-      (event) => event.data.primary === null,
-    );
+    const none = conceptWasNone(trace);
     if (none !== expect.conceptNone)
       fail('conceptNone', expect.conceptNone, none);
   }
