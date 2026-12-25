@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-MSG"
 title: "통합 operation 실행 층 — 이메일 · 웹훅 대상"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "45acb08e41555148249bb97246e06f22625a75a7a768ccebb502b25bc292807a"
+content_hash: "e31fb9d2ebc4c9fd8fbf1b14e5a715c7c2fdd9594df345b70526e971684cb543"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "7b5841ec39829a9626ee0ec4279e82aa096c66f6e137a3d808fc730259c2e28b"
-etag: "sha256-e25a411b9aeb76df20a53b78face8f88ae8484d611f431c3fa4159660e457492"
+mirror_sha256: "0bcc47544e593c8aefb6e9a1a1c9e91c4b11fc6e515b1ed9f94705b2cfaa323d"
+etag: "sha256-016f9b4dc360da78f9faf1929b8587200421ceedff79f52a5dc7cdb27bb4e146"
 ---
-> 구현 상태: 미구현 (NERV Task `CLE-T-C1GEEQ`)
+> 구현 상태: 구현됨
 
 ## 개요
 
@@ -52,6 +52,7 @@ type WebhookOpTarget = {
 - 두 대상의 `effect` 는 늘 쓰기다. `declaredEffect` 는 두지 않는다.
 - 보내는 주소 · 웹훅 URL · 메서드 · 기본 헤더 · 서명 키는 대상에 싣지 않는다. 붙인 통합에서만 읽는다.
 - `dryRun` 이 `writes` 나 `all` 이면 보내지 않는다. `wouldHaveCalled` 에는 이메일이면 `to` 와 `subject` 만, 웹훅이면 본문 앞부분 200자(`bodyPreview`)만 싣는다. 메일 본문은 싣지 않는다.
+- 활동 로그에 실패를 남기면 통합의 `last_error` 도 고친다. 통합 상태와 연속 전송 실패 카운터는 고치지 않는다. 카운터는 Cafe24 · MakeShop 호출에만 있다. 401 · 403 응답이 통합 상태를 바꾸는 범위는 아직 정하지 않았다([통합 상태와 만료 알림 「미결 사항」](../CLE-INT/CLE-INT-STATUS.md#미결-사항)).
 
 ## 이메일
 
@@ -122,7 +123,7 @@ type WebhookOpTarget = {
 
 - 이름이 같으면 아래 세 헤더가 기본 헤더를 덮는다. 대소문자는 가리지 않는다.
 - 서명 값은 `t=<유닉스 초>,v1=<16진수>` 다. `{유닉스 초}.{본문}` 을 `signing_secret` 으로 HMAC-SHA256 한 값이고 외부 알림의 서명과 같은 함수로 만든다([EIA 알림 웹훅 — 서명과 발송](../CLE-IX/CLE-EIA-NOTIFY-DELIVERY.md#헤더와-서명)). 본문은 실제로 보내는 문자열 그대로다.
-- 서명 헤더 이름이 `Content-Type` 이나 `Idempotency-Key` 와 같거나 헤더 이름 · 값으로 쓸 수 없는 문자가 있으면 보내지 않고 `INTEGRATION_INCOMPLETE`(`requestSent: false`)를 돌려준다. `url` 이 없거나 `http` · `https` 가 아닌 경우도 같다.
+- 서명 헤더 이름이 `Content-Type` 이나 `Idempotency-Key` 와 같거나 헤더 이름 · 값으로 쓸 수 없는 문자가 있으면 보내지 않고 `INTEGRATION_INCOMPLETE`(`requestSent: false`)를 돌려준다. `url` 이 없거나 `http` · `https` 가 아닌 경우, `url` 에 사용자 정보(`user:pass@`)가 든 경우, `method` 가 위의 셋이 아닌 경우도 같다.
 
 ### 보내기와 응답
 

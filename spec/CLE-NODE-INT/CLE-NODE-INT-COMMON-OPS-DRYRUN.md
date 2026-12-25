@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS-DRYRUN"
 title: "통합 operation 실행 층 — dry-run 과 응답 필드"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "efa6cb956f700dba99bd09c21a93ecb24097fcb75ef02a58023f567e8457800b"
+content_hash: "cac69190b887f097bd2d692668c25f6ace1b51cce3175b459a7c0ac4233a98e1"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "4d12d80851dcfd5484f573c498c72e5f2ae934e94c3ddf11efe751b13099328a"
-etag: "sha256-4bdb5a380d88beb679de8efabc784639ee46b6101ea7f2c59e875681aada9036"
+mirror_sha256: "ad0097c4d8b9c2828c3659616b6226792f781571034944e6db513fb60e8170f3"
+etag: "sha256-7bcfb12003162f9695e42e2a4954d434f1f5b3b8d6e3c661bcbf2dfca214089c"
 ---
-> 구현 상태: 구현됨. 이메일 · 웹훅은 미구현 (NERV Task `CLE-T-C1GEEQ`)
+> 구현 상태: 구현됨
 
 ## 개요
 

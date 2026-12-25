@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER-ERROR"
 title: "SOP 도구 실행기 — 에러 분류 기준"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-OWNER"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-OWNER"]
 area: "CLE-SOP"
-content_hash: "ace40be7647118f850591bb424510ccbfb56d8537911d5e5a9853cd223d75c07"
+content_hash: "b62013737080aa80e149a8f73dbe6127bf74ab48e0e1bb8bc4d1136ad9f75079"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "cfd7e9a2e2d95eb3b410cd53ea1d25b819b08d80bb4b5efb3230c41640d02a5c"
-etag: "sha256-3b81715cbfa879e4a5e2e80f0fc65e9c10bb45625a45b1ffd74fb15378251a2a"
+mirror_sha256: "92b31c379f342d385e81414ec928719bee957a0a06419a8f0bfdd09a5037ef45"
+etag: "sha256-e7bfff8df425f5ff2bac32b7ca7398e14aabb4bac976b54d9f05792801242692"
 ---
 ## 개요
 
@@ -75,7 +75,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 
 ### 상태 코드가 없는 실패
 
-요청을 보낸 쓰기(`requestSent: true`)는 코드와 무관하게 `unknown_outcome` 이다. 요청이 나간 뒤 응답 없이 끝났으니 상대가 처리했는지 모른다.
+`status` 도 `refused` 도 없이 요청을 보낸 쓰기(`requestSent: true`)는 코드와 무관하게 `unknown_outcome` 이다. 요청이 나간 뒤 응답 없이 끝났으니 상대가 처리했는지 모른다.
 
 그 밖의 실패는 코드로 나눈다.
 
