@@ -65,6 +65,31 @@ describe('SopStatisticsService.getReport', () => {
     expect(args().to.toISOString()).toBe('2026-12-10T00:00:00.000Z');
   });
 
+  it('사용자 지정 기간에 시작 시각이 없으면 끝 시각의 7일 전부터다', async () => {
+    await service.getReport('ws-1', {
+      period: 'custom',
+      endDate: '2026-12-10',
+    });
+    const from = new Date('2026-12-10');
+    from.setDate(from.getDate() - 7);
+    expect(args()).toMatchObject({ from, to: new Date('2026-12-10') });
+  });
+
+  // 실행 통계도 같은 요청을 거절하지 않고 0건으로 답한다. 빈 리포트가 나오는지는 e2e 가 본다.
+  it('시작이 끝보다 늦어도 거절하지 않고 받은 구간을 그대로 넘긴다', async () => {
+    await expect(
+      service.getReport('ws-1', {
+        period: 'custom',
+        startDate: '2026-12-10',
+        endDate: '2026-12-01',
+      }),
+    ).resolves.toBe(report);
+    expect(args()).toMatchObject({
+      from: new Date('2026-12-10'),
+      to: new Date('2026-12-01'),
+    });
+  });
+
   it('절차집을 주면 그 절차집으로 좁힌다', async () => {
     await service.getReport('ws-1', {
       period: '7d',

@@ -726,6 +726,22 @@ describe('report:sop-metrics (e2e)', () => {
       expect(foreign.status).toBe(403);
     });
 
+    it('시작이 끝보다 늦으면 빈 리포트다', async () => {
+      const res = await getSop({
+        period: 'custom',
+        startDate: RANGE.endDate,
+        endDate: RANGE.startDate,
+      });
+      expect(res.status).toBe(200);
+      const body = res.body.data as SopMetricsReportDto;
+      expect(body.scope).toMatchObject({
+        from: RANGE.endDate,
+        to: RANGE.startDate,
+      });
+      expect(body.counts.conversations).toBe(0);
+      expect(body.violations.items).toEqual([]);
+    });
+
     it.each([
       ['workflowId', { ...RANGE, workflowId: randomUUID() }],
       ['procedureBookId', { ...RANGE, procedureBookId: 'not-a-uuid' }],
