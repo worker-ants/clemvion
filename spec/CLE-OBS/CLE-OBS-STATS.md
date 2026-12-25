@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATS"
 title: "통계"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
-requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021", "REQ-STATS-022", "REQ-STATS-023", "REQ-STATS-024", "REQ-STATS-025", "REQ-STATS-026", "REQ-STATS-027", "REQ-STATS-028", "REQ-STATS-029"]
+requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021", "REQ-STATS-022", "REQ-STATS-023", "REQ-STATS-024", "REQ-STATS-025", "REQ-STATS-026", "REQ-STATS-027", "REQ-STATS-028", "REQ-STATS-029", "REQ-STATS-030", "REQ-STATS-031", "REQ-STATS-032", "REQ-STATS-033"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "7f025f165feebfaee9e198ea670446d4ffc9070de0ffda33afaf360f0f7765cc"
+content_hash: "4aa98f3e1f082e6e875ea2066491bbdce861f804ac62fa262548c056a69f1d6b"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-73JK04"
 source_paths: ["spec/2-navigation/0-dashboard.md", "spec/2-navigation/7-statistics.md", "spec/2-navigation/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "dcfe880a0cc71478f333692be0c845ca97304efd28062a5bfe27177994746a03"
-etag: "sha256-d1cd49003625c6215daf6ce0fc383f706432cad9f5d81c4d7ba3e182e0b66ec5"
+mirror_sha256: "8479944edaf60dce86aef1fe0f1d192cef24252397794b040b74a3dbe3f665e4"
+etag: "sha256-6bca4ee1fa0e8e3f1dafc87541073e447815a9aa8e05f6efc8ccc2e85f09ff45"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/7-statistics.md`, `spec/2-navigation/_product-overview.md` (§3.8), `spec/2-navigation/0-dashboard.md` (Rationale 의 지표 정의), `spec/data-flow/9-observability.md` (§1.2·§2.1·Rationale 의 통계 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -35,7 +35,7 @@ etag: "sha256-d1cd49003625c6215daf6ce0fc383f706432cad9f5d81c4d7ba3e182e0b66ec5"
 
 ## 요구사항
 
-REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에 적용한다. SOP 탭과 `/api/statistics/sop` 은 REQ-STATS-022~029 를 따른다. 기간 필터는 두 탭이 함께 쓴다.
+REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에 적용한다. SOP 탭과 `/api/statistics/sop` 은 REQ-STATS-022~029 를 따른다. REQ-STATS-030~033 은 두 탭과 모든 통계 API 에 적용한다. 기간 필터는 두 탭이 함께 쓴다.
 
 - REQ-STATS-001 WHEN 사용자가 통계 화면을 열면 THE SYSTEM SHALL 현재 워크스페이스의 워크플로우 실행 통계를 보여 준다. (원본: NAV-ST-01)
 - REQ-STATS-002 WHEN 사용자가 기간을 고르면 THE SYSTEM SHALL 그 기간의 실행 횟수와 성공·실패 비율을 보여 준다. (원본: NAV-ST-02)
@@ -66,6 +66,10 @@ REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에
 - REQ-STATS-027 WHEN SOP 탭에 위반 목록을 보이면 THE SYSTEM SHALL 위반 종류와 실행 · 노드 실행 · 이벤트 id 만 싣고 항목에서 실행 상세로 이동하게 한다
 - REQ-STATS-028 IF SOP 통계의 사용자 지정 기간이 90일보다 길면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
 - REQ-STATS-029 WHEN 사용자가 SOP 탭에서 내보내기를 고르면 THE SYSTEM SHALL 화면에 보이는 SOP 리포트를 JSON 파일로 내려준다
+- REQ-STATS-030 WHEN 통계 API 의 `startDate` 나 `endDate` 에 날짜만 오면 THE SYSTEM SHALL 워크스페이스 시간대로 시작일은 그날 0시부터, 종료일은 다음 날 0시 전까지 집계한다
+- REQ-STATS-031 WHEN 일별 실행 추이나 일별 토큰 사용량을 집계하면 THE SYSTEM SHALL 워크스페이스 시간대의 날짜로 묶는다
+- REQ-STATS-032 IF `startDate` 나 `endDate` 가 달력에 없는 날짜이거나 받는 형식이 아니면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
+- REQ-STATS-033 WHEN 통계 화면을 보이면 THE SYSTEM SHALL 날짜를 나누는 기준 시간대를 함께 보인다
 
 ## 지표 정의
 
@@ -89,7 +93,7 @@ REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에
 
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 | --- | --- | --- | --- |
-| 머리 | 맨 위 | 제목, 기간 필터, 워크플로우 필터 | 필터를 바꾸면 모든 집계를 다시 불러온다 |
+| 머리 | 맨 위 | 제목, 기간 필터, 워크플로우 필터, 기준 시간대 한 줄 | 필터를 바꾸면 모든 집계를 다시 불러온다 |
 | 요약 카드 | 머리 아래, 가로 4개 | 총 실행(Total Runs), 성공률(Success Rate), 실패율(Failure Rate), 평균 전체 경과(Avg Total Elapsed) | 읽기 전용 |
 | 실행 추이 | 요약 아래, 전체 폭 | 일자별 스택 막대 차트 | 읽기 전용 |
 | 오류 분포 · 상위 워크플로우 | 실행 추이 아래, 2열 | 왼쪽 파이·도넛 차트, 오른쪽 수평 막대 차트 | 읽기 전용 |
@@ -162,9 +166,28 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 
 - **값 없음**: 분모가 0 인 비율과 표본이 없는 지연 · 비용은 「—」로 보인다. 0% 나 0ms 로 바꾸지 않는다.
 - **빈 기간**: 기간에 대화가 없으면 지표 대신 빈 상태 안내를 보인다.
-- **기간**: 최대 90일이다. 프리셋은 모두 이 안이다. 사용자 지정 범위가 90일보다 길면 화면이 조회하지 않고 안내한다. 사용자 지정 범위의 시작일과 종료일은 실행 탭과 같이 그 날 0시(UTC)로 읽는다. 그래서 종료일 당일은 집계에 들지 않는다.
+- **기간**: 최대 90일이다. 프리셋은 모두 이 안이다. 사용자 지정 범위가 90일보다 길면 화면이 조회하지 않고 안내한다. 사용자 지정 범위는 실행 탭과 같이 읽고 종료일 당일도 집계에 든다([기간 해석](#기간-해석)).
 - **내보내기**: SOP 탭에서는 화면이 받은 리포트를 `sop-metrics-<period>.json` 으로 저장한다. CSV 는 없다. 실행 탭의 통계 데이터를 내려주지 않는다.
 - **권한**: 다른 통계와 같다. 워크스페이스 멤버면 누구나 본다.
+
+## 기간 해석
+
+실행 탭의 모든 집계와 내보내기, LLM 토큰 사용량, SOP 탭은 기간을 같은 방법으로 읽는다. 하루는 워크스페이스 시간대로 나눈다. 워크스페이스 시간대는 `settings.timezone` 이고 값이 없거나 올바르지 않으면 제품 기본 시간대다([기본 시간대](../CLE-ACCT/CLE-ACCT-WS.md#기본-시간대)). 서버가 이 값을 읽으므로 요청에 시간대를 싣지 않는다.
+
+| 요청 값 | 시작 | 끝 |
+| --- | --- | --- |
+| 날짜(`2026-12-25`) | 그날 0시부터 | 다음 날 0시 전까지. 종료일 당일이 모두 들어간다 |
+| 시각(`2026-12-25T09:00:00Z`) | 그 시각부터 | 실행 탭은 그 시각까지 넣고 SOP 탭은 그 시각을 뺀다 |
+| 종료일이 없는 `custom` | 시작일 규칙대로 | 요청한 때까지 |
+| 프리셋 | 끝에서 1 · 7 · 30 · 90일 전부터 | 요청한 때까지. `endDate` 를 함께 보내면 그 끝을 쓴다 |
+
+- **같은 날**: 시작일과 종료일이 같으면 그 하루를 집계한다.
+- **서머타임**: 시간대에 서머타임이 있으면 하루가 23시간이나 25시간인 날이 있다. 0시가 없는 날은 그날의 첫 시각부터 센다.
+- **형식**: 날짜는 `YYYY-MM-DD` 다. 시각은 그 뒤에 시각을 붙인 ISO 8601 이고 시간대(`Z` · `+09:00`)를 붙인다. 시간대가 없는 시각은 서버 프로세스의 시간대로 읽으므로 외부 호출은 시간대를 붙인다. 연도나 연월만 적은 값, 주 번호 · 연중 일수로 적은 값은 받지 않는다.
+- **일별 집계**: 실행 추이, 일별 토큰 사용량, CSV 의 `date` 는 워크스페이스 시간대의 날짜다. 프리셋은 0시에 시작하지 않으므로 첫날 값은 그날의 일부다. 요청할 때 집계하므로 워크스페이스 시간대를 바꾸면 지난 날짜의 값도 새 시간대로 다시 나뉜다.
+- **SOP 90일 상한**: 시작일과 종료일이 모두 날짜면 두 날을 넣어 센 날 수가 90일까지다. 하나라도 시각이거나 종료일이 없으면 구간 길이가 90 × 24시간까지다.
+- **화면**: 필터 아래에 기준 시간대의 이름을 보인다. 두 탭에 같은 줄을 둔다.
+- **리포트 명령과의 차이**: `report:sop-metrics` 는 `--from` · `--to` 의 날짜를 UTC 0시로 읽고 `--to` 날짜를 넣지 않는다. 같은 날짜를 적어도 화면과 구간이 다르다. 화면의 값과 대조할 때는 응답의 `scope.from` · `scope.to` 를 그대로 넣는다.
 
 ## API
 
@@ -184,10 +207,12 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 
 `/sop` 을 뺀 엔드포인트는 쿼리 파라미터 `QueryStatisticsDto`(`period`·`workflowId`·`startDate`·`endDate`)를 함께 쓴다. `workflow_id` 가 아니라 camelCase `workflowId` 다.
 
+`startDate` · `endDate` 가 달력에 없는 날짜(`2026-02-30`)이거나 받는 형식이 아니면 모든 엔드포인트가 400 `VALIDATION_ERROR` 로 거부한다. `details[].field` 에 그 필드가, `details[].code` 에 `INVALID_FIELD` 가 온다. 형식은 [기간 해석](#기간-해석)에 있다.
+
 `/sop` 은 `period`·`startDate`·`endDate`·`procedureBookId`(UUID)를 받는다. 다른 엔드포인트와 규칙이 다른 점은 다음과 같다.
 
 - `workflowId` 는 받지 않는다. 보내면 400 `VALIDATION_ERROR` 다.
-- `period=custom` 의 범위가 90일보다 길면 400 `VALIDATION_ERROR`(`details[].field='startDate'`, `details[].code='INVALID_FIELD'`)다.
+- `period=custom` 의 범위가 90일보다 길면([기간 해석](#기간-해석)) 400 `VALIDATION_ERROR`(`details[].field='startDate'`, `details[].code='INVALID_FIELD'`)다.
 - 집계 구간은 시작 시각을 넣고 끝 시각을 뺀다([제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표)). 실제로 쓴 시각을 응답의 `scope.from`·`scope.to` 에 싣는다.
 - `procedureBookId` 가 없는 절차집이나 다른 워크스페이스의 절차집이면 에러가 아니라 대화 0건인 리포트를 돌려준다. 두 경우를 구분하지 않는다.
 
@@ -213,6 +238,7 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 ## 구현 위치
 
 - `codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx`
+- `codebase/frontend/src/components/statistics/**`
 - `codebase/backend/src/modules/statistics/**`
 - SOP 지표 계산: [제품 지표 「구현 위치」](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#구현-위치)
 
@@ -285,3 +311,20 @@ LLM 토큰 사용량 위젯에는 집계 축이 다른 두 뷰가 있다. 표는
 
 - SOP 전용 메뉴를 새로 만든다. 기간 필터와 내보내기를 한 벌 더 만들어야 하고 통계와 자리가 나뉜다.
 - 내보내기를 서버의 `/export` 에 더한다. 화면이 이미 같은 리포트를 받았으므로 몇 초 걸리는 계산을 한 번 더 하게 된다.
+
+### 하루는 워크스페이스 시간대로 나눈다
+
+결정일: 2026-12-25
+
+- **고친 문제**: 날짜만 온 값을 UTC 0시로 읽어 종료일 당일이 빠지고 같은 날을 고르면 0건이 나왔다. 일별 집계는 데이터베이스 세션 시간대를 따라서 환경 설정에 따라 날짜가 달라질 수 있었다.
+- **워크스페이스 시간대를 쓰는 이유**: 스케줄과 AI 노드가 이미 같은 값을 쓴다. 한 워크스페이스에서 하루의 기준이 둘로 갈리지 않는다([기본 시간대의 결정](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스-시간대가-없으면-제품-기본-시간대를-쓴다)).
+- **끝은 다음 날 0시 전까지로 둔다**: 23:59:59 로 만들면 마지막 1초에 시작한 실행이 빠질 수 있다.
+- **구간 조건은 저장한 시각에 그대로 건다**: 시간대 변환은 날짜로 묶는 식에만 쓴다. 조건에 변환을 넣으면 시작 시각 인덱스를 쓰지 못한다.
+- **시각까지 온 값은 바꾸지 않는다**: 외부 호출이 이미 그 시각을 기준으로 값을 받고 있다. 시간대가 없는 시각도 지금처럼 읽는다. 워크스페이스 시간대로 바꾸거나 400 으로 막으면 지금 되는 호출의 구간이 옮겨지거나 막힌다. 화면은 날짜만 보내므로 이 값이 생기지 않는다.
+- **프리셋은 요청한 때부터 거꾸로 센다**: 「오늘」은 최근 24시간이다. 이 결정은 날짜를 고른 구간과 일별 집계에만 적용하고 프리셋의 뜻은 바꾸지 않는다.
+- **리포트 명령은 UTC 를 유지한다**: 명령의 인자는 [지표 문서](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#리포트-명령)가 정하고 이 결정에서 바꾸지 않았다. 시작과 끝 시각을 똑같이 넣으면 화면과 값이 같다.
+
+기각한 대안:
+
+- UTC 로 고정하고 화면에 안내한다. 한국 워크스페이스의 하루가 오전 9시에 바뀌어 화면의 날짜와 사용자의 하루가 다르다.
+- 브라우저 시간대를 파라미터로 받는다. 같은 워크스페이스를 보는 두 사람의 값이 달라지고 외부 호출마다 기준을 따로 넘겨야 한다.
