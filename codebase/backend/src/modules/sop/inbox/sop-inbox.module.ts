@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LlmModule } from '../../llm/llm.module';
 import { ModelConfigModule } from '../../model-config/model-config.module';
+import { StatisticsModule } from '../../statistics/statistics.module';
 import { SopLlmModule } from '../llm/sop-llm.module';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import { ProcedureBooksModule } from '../procedure-books/procedure-books.module';
@@ -28,6 +29,8 @@ import { SopInboxService } from './sop-inbox.service';
     SopLlmModule,
     ModelConfigModule,
     LlmModule,
+    // 기간을 통계 화면과 같은 규칙으로 읽는다.
+    StatisticsModule,
   ],
   controllers: [SopInboxController],
   providers: [

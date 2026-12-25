@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { throwInvalidReferences } from '../../../common/utils/reference-in-scope';
-import { resolveStatisticsDateRange } from '../../statistics/statistics-date-range';
+import {
+  exceedsMaxRange,
+  StatisticsDateRangeResolver,
+} from '../../statistics/statistics-date-range';
 import type { QuerySopInboxDto } from './dto/query-sop-inbox.dto';
 import type {
   SopInboxChangeResultDto,
@@ -37,9 +40,6 @@ import {
   type SopInboxStatusFilter,
 } from './sop-inbox.types';
 
-/** 사용자 지정 기간의 상한. 통계의 SOP 탭과 같다. */
-const MAX_RANGE_MS = 90 * 24 * 60 * 60 * 1000;
-
 const STATUSES_OF: Readonly<
   Record<SopInboxStatusFilter, readonly SopInboxStatus[]>
 > = {
@@ -56,6 +56,7 @@ export class SopInboxService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly books: SopInboxBooks,
+    private readonly dateRangeResolver: StatisticsDateRangeResolver,
   ) {}
 
   async list(
@@ -63,7 +64,7 @@ export class SopInboxService {
     bookId: string,
     query: QuerySopInboxDto,
   ): Promise<SopInboxDto> {
-    const range = resolveRange(query);
+    const range = await this.resolveRange(workspaceId, query);
     await this.books.assertExists(workspaceId, bookId);
     const version = await this.books.latest(workspaceId, bookId);
     const usable = await this.books.usableEmbedding(workspaceId, version);
@@ -127,6 +128,23 @@ export class SopInboxService {
     return { changed, skipped };
   }
 
+  /** 기간. 통계의 SOP 탭과 같은 규칙이고 끝 시각은 넣지 않는다. 날짜만 오면 다음 날 0시라 종료일 당일이 모두 들어간다. */
+  private async resolveRange(
+    workspaceId: string,
+    query: QuerySopInboxDto,
+  ): Promise<{ from: Date; to: Date }> {
+    const range = await this.dateRangeResolver.resolve(workspaceId, query);
+    if (query.period === 'custom' && exceedsMaxRange(range)) {
+      throwInvalidReferences([
+        {
+          field: 'startDate',
+          message: 'SOP inbox range must be at most 90 days',
+        },
+      ]);
+    }
+    return { from: range.startDate, to: range.endDate };
+  }
+
   private async group(
     entries: readonly SopInboxEntry[],
     setting: SopInboxEmbeddingSetting | null,
@@ -156,21 +174,4 @@ function similarityOf(
     (entry) => !entry.embedded && hasEmbeddableText(entry),
   ).length;
   return { state: missing > 0 ? 'pending' : 'ready', missing };
-}
-
-/** 기간. 통계의 SOP 탭과 같은 규칙이고 끝 시각은 넣지 않는다. */
-function resolveRange(query: QuerySopInboxDto): { from: Date; to: Date } {
-  const { startDate, endDate } = resolveStatisticsDateRange(query);
-  if (
-    query.period === 'custom' &&
-    endDate.getTime() - startDate.getTime() > MAX_RANGE_MS
-  ) {
-    throwInvalidReferences([
-      {
-        field: 'startDate',
-        message: 'SOP inbox range must be at most 90 days',
-      },
-    ]);
-  }
-  return { from: startDate, to: endDate };
 }

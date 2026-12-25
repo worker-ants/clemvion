@@ -277,19 +277,36 @@ describe('보강함 API (e2e)', () => {
     expect(await readInbox('', viewer)).toEqual(inbox);
   });
 
-  it('직접 고른 기간의 항목만 읽는다', async () => {
-    const dayFromNow = (days: number) =>
-      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-    const between = (from: number, to: number) =>
-      readInbox(
-        `?period=custom&startDate=${dayFromNow(from)}&endDate=${dayFromNow(to)}`,
-      );
-    // 끝 날짜를 넣는 규칙은 통계가 정한다. 여기서는 오늘이 확실히 드는 기간과 들지 않는 기간만 견준다
-    expect(itemsOf(await between(-60, 1)).map((i) => i.id)).toEqual([
-      secondId,
-      firstId,
-    ]);
-    expect(itemsOf(await between(-60, -30))).toEqual([]);
+  it('직접 고른 날짜는 워크스페이스 시간대의 하루로 읽고 종료일 당일을 넣는다', async () => {
+    const at = new Date(itemsOf(await readInbox())[0].at as string);
+    // 항목이 생긴 때의 날짜가 UTC 와 늘 다른 시간대. 오전(UTC)이면 하루 이르고 오후면 하루 늦다
+    const early = at.getUTCHours() < 12;
+    const timezone = early ? 'Etc/GMT+12' : 'Pacific/Kiritimati';
+    const day = (offsetHours: number) =>
+      new Date(at.getTime() + offsetHours * 3_600_000)
+        .toISOString()
+        .slice(0, 10);
+    const localDay = day(early ? -12 : 14);
+    const idsOn = async (date: string) =>
+      itemsOf(
+        await readInbox(`?period=custom&startDate=${date}&endDate=${date}`),
+      ).map((i) => i.id);
+    const setTimezone = async (value: string) =>
+      expect(
+        answerOf(
+          await owner.patch(`/api/workspaces/${workspaceId}/settings`, {
+            timezone: value,
+          }),
+        ),
+      ).toBe('200');
+
+    await setTimezone(timezone);
+    try {
+      expect(await idsOn(localDay)).toEqual([secondId, firstId]);
+      expect(await idsOn(day(0))).toEqual([]);
+    } finally {
+      await setTimezone('');
+    }
   });
 
   it('임베딩을 계산하면 비슷한 글을 묶을 수 있는 상태가 된다. 다시 불러도 이미 있는 항목은 세지 않는다', async () => {

@@ -1,5 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
+import { StatisticsDateRangeResolver } from '../../statistics/statistics-date-range';
+import type { WorkspacesService } from '../../workspaces/workspaces.service';
 import {
   BOOK_ID,
   EMBEDDING_CONFIG_ID,
@@ -39,9 +41,13 @@ const books = {
   latest: jest.fn(),
   usableEmbedding: jest.fn(),
 };
+const getWorkspaceTimezone = jest.fn();
 const service = new SopInboxService(
   dataSource,
   books as unknown as SopInboxBooks,
+  new StatisticsDateRangeResolver({
+    getWorkspaceTimezone,
+  } as unknown as WorkspacesService),
 );
 
 beforeEach(() => {
@@ -50,6 +56,7 @@ beforeEach(() => {
   books.usableEmbedding.mockResolvedValue({ setting, config: {} });
   listEntries.mockResolvedValue([]);
   findPairs.mockResolvedValue([]);
+  getWorkspaceTimezone.mockResolvedValue('Asia/Seoul');
 });
 
 describe('목록', () => {
@@ -77,19 +84,60 @@ describe('목록', () => {
     );
   });
 
-  it('기간은 통계의 SOP 탭과 같은 함수로 읽는다', async () => {
+  it('시각까지 온 기간은 받은 시작 · 끝 시각을 그대로 쓴다', async () => {
     await list({
       period: 'custom',
-      startDate: '2026-12-01T00:00:00.000Z',
-      endDate: '2026-12-05T00:00:00.000Z',
+      startDate: '2026-12-01T01:00:00.000Z',
+      endDate: '2026-12-05T02:00:00.000Z',
     });
     expect(listEntries.mock.calls[0][3]).toMatchObject({
-      from: new Date('2026-12-01T00:00:00.000Z'),
-      to: new Date('2026-12-05T00:00:00.000Z'),
+      from: new Date('2026-12-01T01:00:00.000Z'),
+      to: new Date('2026-12-05T02:00:00.000Z'),
     });
   });
 
-  it('사용자 지정 기간이 90일을 넘으면 400 이고 이벤트를 읽지 않는다', async () => {
+  // 조회는 끝 시각을 뺀다. 그래서 종료일 다음 날 0시를 넘기면 종료일 당일이 모두 들어간다.
+  it.each([
+    ['Asia/Seoul', '2026-11-30T15:00:00.000Z', '2026-12-05T15:00:00.000Z'],
+    [
+      'America/New_York',
+      '2026-12-01T05:00:00.000Z',
+      '2026-12-06T05:00:00.000Z',
+    ],
+  ])(
+    '날짜만 온 기간은 워크스페이스 시간대로 종료일이 끝날 때까지다: %s',
+    async (timezone, from, to) => {
+      getWorkspaceTimezone.mockResolvedValue(timezone);
+      await list({
+        period: 'custom',
+        startDate: '2026-12-01',
+        endDate: '2026-12-05',
+      });
+      expect(getWorkspaceTimezone).toHaveBeenCalledWith(WORKSPACE_ID);
+      expect(listEntries.mock.calls[0][3]).toMatchObject({
+        from: new Date(from),
+        to: new Date(to),
+      });
+    },
+  );
+
+  // 두 날을 넣어 센 날 수로 잰다. 이 기간의 뉴욕에는 25시간인 날이 있어 길이로 재면 90일도 막힌다.
+  it.each([
+    ['Asia/Seoul', '2026-10-03', '2026-12-31', '2027-01-01'],
+    ['America/New_York', '2026-10-03', '2026-12-31', '2027-01-01'],
+  ])(
+    '날짜로 고른 90일은 읽고 91일은 400 이다: %s %s',
+    async (timezone, startDate, day90, day91) => {
+      getWorkspaceTimezone.mockResolvedValue(timezone);
+      const custom = (endDate: string) =>
+        list({ period: 'custom', startDate, endDate });
+      await expect(custom(day91)).rejects.toBeInstanceOf(BadRequestException);
+      expect(listEntries).not.toHaveBeenCalled();
+      await expect(custom(day90)).resolves.toBeDefined();
+    },
+  );
+
+  it('시각으로 고른 기간이 90일보다 길면 400 이고 이벤트를 읽지 않는다', async () => {
     const custom = (endDate: string) =>
       list({
         period: 'custom',
