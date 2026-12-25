@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { workspacesApi } from "@/lib/api/workspaces";
 import { useT } from "@/lib/i18n";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
+import { workspaceSettingsQuery } from "@/lib/workspace/workspace-settings-query";
 
 /** 제품 기본 시간대. 백엔드 `PRODUCT_DEFAULT_TIMEZONE` 과 같은 값이다. */
 const PRODUCT_DEFAULT_TIMEZONE = "Asia/Seoul";
@@ -26,8 +26,7 @@ export function StatisticsTimezoneNote() {
   const t = useT();
   const workspaceId = useWorkspaceStore((s) => s.currentWorkspaceId);
   const { data } = useQuery({
-    queryKey: ["workspace-settings", workspaceId],
-    queryFn: () => workspacesApi.getSettings(workspaceId!),
+    ...workspaceSettingsQuery(workspaceId ?? ""),
     enabled: !!workspaceId,
   });
   if (!data) return null;
