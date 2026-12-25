@@ -1,11 +1,19 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import {
   cutText,
   LimitedErrors,
   MAX_DEFINITION_ERRORS,
+  MAX_ERROR_PATH_LENGTH,
   MAX_ERRORS_BYTES,
   withinErrorBytes,
 } from './procedure-book-error-limits';
-import { toErrorList } from './procedure-book-errors';
+import {
+  type DefinitionPath,
+  formatDefinitionPath,
+  pathFields,
+  toErrorList,
+} from './procedure-book-errors';
 
 /** 정의 형식 에러의 한도. 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러의 한도」. */
 
@@ -22,6 +30,56 @@ describe('cutText', () => {
   it('두 글자로 적는 문자를 반으로 자르지 않는다', () => {
     expect(cutText('가😀나다', 3)).toBe('가…');
     expect(cutText('가😀나다', 4)).toBe('가😀…');
+  });
+});
+
+describe('pathFields', () => {
+  const max = MAX_ERROR_PATH_LENGTH;
+  const a = (length: number) => 'a'.repeat(length);
+
+  it.each<[string, DefinitionPath]>([
+    ['빈 경로', []],
+    ['한 조각이 한도와 같다', [a(max)]],
+    ['한 조각이 한도보다 한 글자 길다', [a(max + 1)]],
+    ['한 조각이 한도보다 두 글자 길다', [a(max + 2)]],
+    ['이은 길이가 한도와 같다', ['needs', a(max - 6)]],
+    ['이은 길이가 한도보다 한 글자 길다', ['needs', a(max - 5)]],
+    ['숫자 조각이 경계에 걸린다', [a(max - 3), 1234, 'tail']],
+    ['숫자 조각까지가 한도와 같다', [a(max - 3), 1]],
+    ['서로게이트 쌍이 경계에 걸린다', [`${a(max - 2)}😀${a(10)}`]],
+    ['서로게이트 쌍이 조각을 줄이는 자리에 걸린다', [`${a(max)}😀`, 'tail']],
+    ['뒤 조각의 서로게이트 쌍이 경계에 걸린다', [a(max - 3), '😀😀']],
+    ['여러 조각이 쌓여 한도를 넘는다', Array<string>(300).fill('abcd')],
+    ['누적 길이가 한도 다음 값과 같다', [a(max), 'b', 'c']],
+    ['첫 조각이 빈 문자열이다', ['', a(max + 5), 'b']],
+    ['빈 조각 뒤에 숫자가 온다', ['', 0, '', a(max)]],
+    ['긴 조각 뒤에 조각이 더 있다', [a(max * 3), 2, 'b']],
+  ])('전체를 적은 뒤 자른 값과 같다: %s', (_name, path) => {
+    const full = formatDefinitionPath(path);
+    const cut = cutText(full, max);
+    expect(pathFields(path)).toStrictEqual(
+      cut === full ? { path: full } : { path: cut, pathTruncated: true },
+    );
+  });
+
+  it('자른 path 를 여러 개 들고 있어도 힙이 20MB 넘게 늘지 않는다', () => {
+    setFlagsFromString('--expose-gc');
+    const collect = runInNewContext('gc') as () => void;
+    const heapUsed = () => {
+      collect();
+      return process.memoryUsage().heapUsed;
+    };
+    const segment = 'k'.repeat(500_000);
+    pathFields([segment, 'a']);
+    const before = heapUsed();
+
+    const held = Array.from({ length: MAX_DEFINITION_ERRORS }, () =>
+      pathFields([segment, 'a']),
+    );
+
+    // 고치기 전에는 약 100MB, 고친 뒤에는 1MB 안팎이다.
+    expect(heapUsed() - before).toBeLessThan(20_000_000);
+    expect(held).toHaveLength(MAX_DEFINITION_ERRORS);
   });
 });
 

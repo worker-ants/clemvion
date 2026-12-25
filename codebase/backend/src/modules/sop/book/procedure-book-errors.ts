@@ -100,11 +100,29 @@ export function formatDefinitionPath(path: DefinitionPath): string {
   return out;
 }
 
+/**
+ * 자른 결과가 같게 나오는 범위에서 경로의 앞부분만 남긴다. 자른 문자열은 자르기 전 문자열을 메모리에 붙들 수 있어서
+ * 처음부터 짧게 만든다.
+ */
+function headOfPath(path: DefinitionPath): DefinitionPath {
+  const enough = MAX_ERROR_PATH_LENGTH + 1;
+  const head: (string | number)[] = [];
+  let length = 0;
+  for (const segment of path) {
+    const part =
+      typeof segment === 'string' ? segment.slice(0, enough) : segment;
+    head.push(part);
+    length += String(part).length;
+    if (length >= enough) break;
+  }
+  return head;
+}
+
 /** 응답에 싣는 `path`. 길면 자르고 잘랐다는 표시를 함께 싣는다. */
 export function pathFields(
   path: DefinitionPath,
 ): Pick<ProcedureBookDefinitionErrorItem, 'path' | 'pathTruncated'> {
-  const full = formatDefinitionPath(path);
+  const full = formatDefinitionPath(headOfPath(path));
   const cut = cutText(full, MAX_ERROR_PATH_LENGTH);
   return cut === full ? { path: full } : { path: cut, pathTruncated: true };
 }
