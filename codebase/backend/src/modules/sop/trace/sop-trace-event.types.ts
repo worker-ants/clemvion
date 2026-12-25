@@ -76,7 +76,8 @@ export type SopTraceTurnInput =
       decision: 'confirm' | 'cancel' | 'modify';
       /**
        * 고객이 카드에서 고친 값. 키는 카드 값의 `name`(action 입력 이름)이다.
-       * 선택형 값은 값이나 값 이름을 받는다. 근거: `CLE-SOP-TURN-HITL` 「카드 응답」.
+       * 선택형 값은 값이나 값 이름을 받는다. 비웠거나 필요 값 규격에 맞지 않는 값은 지우고 다시 얻는다.
+       * 근거: `CLE-SOP-TURN-HITL-CARD` 「카드 응답」.
        */
       changes?: Record<string, unknown>;
     }

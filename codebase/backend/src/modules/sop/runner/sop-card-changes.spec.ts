@@ -119,15 +119,23 @@ const pendingArgs = (result: SopTurnResult): Record<string, unknown> =>
     ),
   );
 
+/** 한 번 실행한 action 의 실제 입력 */
+function sentArgs(ports: FakePorts): Record<string, unknown> {
+  const calls = ports.tools.callsTo('deliveries.update');
+  expect(calls).toHaveLength(1);
+  return Object.fromEntries(
+    Object.entries(calls[0].args).map(([field, { value }]) => [field, value]),
+  );
+}
+
 /** 첫 메시지로 카드를 받고 그 카드에서 값을 고친 턴 */
 async function modify(
   ports: FakePorts,
   changes: Record<string, unknown>,
-  opened: Record<string, unknown> = OPENED,
 ): Promise<SopTurnResult> {
   const shown = await send(ports, OPENING);
   expect(shown.outcome).toBe('awaiting_confirm');
-  expect(pendingArgs(shown)).toEqual(opened);
+  expect(pendingArgs(shown)).toEqual(OPENED);
   return send(ports, answerCard(shown, 'modify', changes), shown.state);
 }
 
@@ -183,8 +191,7 @@ describe('확인 카드에서 고친 값이 규격에 맞지 않으면 채우지
     expect(card.outcome).toBe('awaiting_confirm');
     await send(ports, answerCard(card, 'confirm'), card.state);
 
-    expect(ports.tools.callsTo('deliveries.update')).toHaveLength(1);
-    expect(pendingArgs(card)).toEqual({ ...OPENED, quantity: 5 });
+    expect(sentArgs(ports)).toStrictEqual({ ...OPENED, quantity: 5 });
   });
 });
 
@@ -282,9 +289,18 @@ describe('카드에서 비운 선택 값은 되묻지 않는다', () => {
       expect(pendingArgs(card)).toEqual(rest);
 
       await send(ports, answerCard(card, 'confirm'), card.state);
-      const [call] = ports.tools.callsTo('deliveries.update');
-      expect(JSON.stringify(call)).toContain('"address"');
-      expect(JSON.stringify(call)).not.toContain(`"${field}"`);
+      expect(sentArgs(ports)).toStrictEqual(rest);
     },
   );
+
+  it('기본값 단계가 있으면 기본값으로 새 카드를 내고 실행한다', async () => {
+    const ports = setup({
+      수량: { required: false, acquire: ['extract', 'default'], default: 1 },
+    });
+    const card = await modify(ports, { quantity: '' });
+
+    expect(card.outcome).toBe('awaiting_confirm');
+    await send(ports, answerCard(card, 'confirm'), card.state);
+    expect(sentArgs(ports)).toStrictEqual({ ...OPENED, quantity: 1 });
+  });
 });
