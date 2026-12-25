@@ -371,6 +371,22 @@ describe('실패', () => {
     );
   });
 
+  it('저장한 뒤 점유를 풀지 못해도 결과를 돌려준다', async () => {
+    withEntries(inboxEntry(1));
+    release.mockRejectedValue(new Error('release down'));
+    expect((await reclassify([1])).items[0]).toMatchObject({
+      outcome: 'procedure_found',
+      status: 'resolved',
+    });
+  });
+
+  it('분류가 에러로 끝나고 점유도 풀지 못하면 처음 에러를 던진다', async () => {
+    withEntries(inboxEntry(1));
+    classify.mockRejectedValue(new Error('unexpected'));
+    release.mockRejectedValue(new Error('release down'));
+    await expect(reclassify([1])).rejects.toThrow('unexpected');
+  });
+
   it('점유한 뒤 앞 대화를 읽다 실패해도 점유를 푼다', async () => {
     withEntries(inboxEntry(1));
     readHistory.mockRejectedValue(new Error('db down'));

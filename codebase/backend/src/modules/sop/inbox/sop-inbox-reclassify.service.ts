@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -24,7 +25,6 @@ import type {
   SopInboxReclassifyResultDto,
 } from './dto/responses/sop-inbox-response.dto';
 import { SopInboxBooks } from './sop-inbox-books';
-import { isOpenInboxStatus } from './sop-inbox-grouping';
 import {
   buildInboxHistory,
   readInboxHistoryEvents,
@@ -47,10 +47,11 @@ import {
   type SopInboxClassification,
   type SopInboxLeaseState,
 } from './sop-inbox-record.store';
-import type {
-  SopInboxFailureReason,
-  SopInboxSkipReason,
-  SopInboxStatus,
+import {
+  isOpenInboxStatus,
+  type SopInboxFailureReason,
+  type SopInboxSkipReason,
+  type SopInboxStatus,
 } from './sop-inbox.types';
 
 /** 함께 분류하는 항목 수 */
@@ -94,6 +95,8 @@ interface RunContext {
  */
 @Injectable()
 export class SopInboxReclassifyService {
+  private readonly logger = new Logger(SopInboxReclassifyService.name);
+
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
@@ -140,6 +143,7 @@ export class SopInboxReclassifyService {
     }
   }
 
+  /** 점유한 항목만 분류하고 끝나면 남은 점유를 푼다. 이 절차집에 없는 항목은 결과에 없다. */
   private async run(
     scope: SopInboxScope,
     userId: string,
@@ -147,76 +151,133 @@ export class SopInboxReclassifyService {
     ids: readonly number[],
     signal: AbortSignal,
   ): Promise<Map<number, SopInboxReclassifiedItemDto>> {
+    const leaseToken = randomUUID();
+    const found = await this.findClassifiable(scope, ids);
+    const leased = await this.lease(scope, found.entries, leaseToken);
+    const { targets } = leased;
+    const results = [...found.skipped, ...leased.skipped];
+    if (targets.length > 0) {
+      try {
+        const context = await this.contextOf(
+          { scope, userId, version, leaseToken, signal },
+          targets,
+        );
+        results.push(...(await this.processAll(context, targets)));
+      } finally {
+        await this.release(scope, targets, leaseToken);
+      }
+    }
+    return new Map(results.map((item) => [item.id, item]));
+  }
+
+  /** 분류할 수 있는 항목을 고른다. 나머지는 건너뛴 이유를 붙인다. */
+  private async findClassifiable(
+    scope: SopInboxScope,
+    ids: readonly number[],
+  ): Promise<{
+    entries: ClassifiableEntry[];
+    skipped: SopInboxReclassifiedItemDto[];
+  }> {
     const { manager } = this.dataSource;
-    const results = new Map<number, SopInboxReclassifiedItemDto>();
-    const candidates = new Map<number, ClassifiableEntry>();
+    const entries: ClassifiableEntry[] = [];
+    const others: SopInboxReclassifiedItemDto[] = [];
     for (const entry of await findInboxEntries(manager, scope, null, ids)) {
       if (isClassifiable(entry)) {
-        candidates.set(entry.id, entry);
+        entries.push(entry);
         continue;
       }
       const reason = isOpenInboxStatus(entry.status) ? 'no_input' : 'not_open';
-      results.set(entry.id, skipped(entry.id, reason, entry.status));
+      others.push(skipped(entry.id, reason, entry.status));
     }
+    return { entries, skipped: others };
+  }
 
-    const leaseToken = randomUUID();
-    const targets: ClassifiableEntry[] = [];
+  private async lease(
+    scope: SopInboxScope,
+    entries: readonly ClassifiableEntry[],
+    token: string,
+  ): Promise<{
+    targets: ClassifiableEntry[];
+    skipped: SopInboxReclassifiedItemDto[];
+  }> {
+    // 결과는 넘긴 항목과 순서가 같다
     const leases = await leaseInboxItems(
       this.dataSource,
       scope,
-      [...candidates.values()].map(({ id, executionId }) => ({
-        id,
-        executionId,
-      })),
-      leaseToken,
+      entries.map(({ id, executionId }) => ({ id, executionId })),
+      token,
     );
-    for (const { id, state, status } of leases) {
-      if (state === 'leased') targets.push(candidates.get(id)!);
-      else results.set(id, skipped(id, SKIP_REASON_OF[state], status));
-    }
-    if (targets.length === 0) return results;
+    const targets: ClassifiableEntry[] = [];
+    const others: SopInboxReclassifiedItemDto[] = [];
+    leases.forEach(({ id, state, status }, index) => {
+      if (state === 'leased') targets.push(entries[index]);
+      else others.push(skipped(id, SKIP_REASON_OF[state], status));
+    });
+    return { targets, skipped: others };
+  }
 
-    try {
-      const limits = sopServerLimits();
-      const context: RunContext = {
-        scope,
-        userId,
-        version,
-        labels: new SopInboxLabels(version),
-        limits,
-        leaseToken,
-        signal,
-        models: await readInboxNodeModels(manager, scope.workspaceId, [
-          ...new Set(targets.map((entry) => entry.nodeId)),
-        ]),
-        // 턴 하나는 대화에 한 개 이상을 남기므로 한도만큼의 턴이면 충분하다
-        history: await readInboxHistoryEvents(
-          manager,
-          scope.workspaceId,
-          targets,
-          limits.historyMessages,
-        ),
-      };
-      const limit = pLimit(CONCURRENCY);
-      // 한 항목이 에러로 끝나도 나머지는 끝까지 처리해 저장한다
-      const settled = await Promise.allSettled(
-        targets.map((entry) =>
-          limit(async () => {
-            results.set(entry.id, await this.process(context, entry));
-          }),
-        ),
-      );
-      const rejected = settled.find((outcome) => outcome.status === 'rejected');
-      if (rejected) throw rejected.reason;
-    } finally {
-      await releaseInboxLeases(
+  /** 점유한 항목의 모델 설정과 앞 대화를 한 번에 읽는다. */
+  private async contextOf(
+    base: Pick<
+      RunContext,
+      'scope' | 'userId' | 'version' | 'leaseToken' | 'signal'
+    >,
+    targets: readonly ClassifiableEntry[],
+  ): Promise<RunContext> {
+    const { manager } = this.dataSource;
+    const { workspaceId } = base.scope;
+    const limits = sopServerLimits();
+    return {
+      ...base,
+      labels: new SopInboxLabels(base.version),
+      limits,
+      models: await readInboxNodeModels(manager, workspaceId, [
+        ...new Set(targets.map((entry) => entry.nodeId)),
+      ]),
+      // 턴 하나는 대화에 한 개 이상을 남기므로 한도만큼의 턴이면 충분하다
+      history: await readInboxHistoryEvents(
         manager,
-        scope,
-        targets.map(({ id }) => id),
-        leaseToken,
+        workspaceId,
+        targets,
+        limits.historyMessages,
+      ),
+    };
+  }
+
+  /** 한 항목이 에러로 끝나도 나머지는 끝까지 처리해 저장한 뒤 그 에러를 던진다. */
+  private async processAll(
+    context: RunContext,
+    targets: readonly ClassifiableEntry[],
+  ): Promise<SopInboxReclassifiedItemDto[]> {
+    const limit = pLimit(CONCURRENCY);
+    const settled = await Promise.allSettled(
+      targets.map((entry) => limit(() => this.process(context, entry))),
+    );
+    return settled.map((outcome) => {
+      if (outcome.status === 'rejected') throw outcome.reason;
+      return outcome.value;
+    });
+  }
+
+  /**
+   * 저장하지 못한 항목의 점유를 푼다. 실패해도 저장한 결과나 앞선 에러를 가리지 않도록 로그만 남긴다.
+   * 풀지 못한 점유는 점유 시간이 지나면 풀린다.
+   */
+  private async release(
+    scope: SopInboxScope,
+    targets: readonly ClassifiableEntry[],
+    token: string,
+  ): Promise<void> {
+    const ids = targets.map(({ id }) => id);
+    try {
+      await releaseInboxLeases(this.dataSource.manager, scope, ids, token);
+    } catch (err) {
+      this.logger.warn(
+        `보강함 점유를 풀지 못했다 (절차집 ${scope.bookId}, 항목 ${ids.length}건): ${
+          err instanceof Error ? err.message : String(err)
+        }`,
       );
     }
-    return results;
   }
 
   private async process(

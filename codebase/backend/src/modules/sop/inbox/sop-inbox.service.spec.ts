@@ -9,7 +9,7 @@ import {
   WORKSPACE_ID,
 } from './__test-utils__/sop-inbox-fixtures';
 import type { SopInboxBooks } from './sop-inbox-books';
-import { findInboxEntries, listInboxEntries } from './sop-inbox-item.query';
+import { findInboxItemRefs, listInboxEntries } from './sop-inbox-item.query';
 import { changeInboxStatus } from './sop-inbox-record.store';
 import { findSimilarInboxPairs } from './sop-inbox-similarity.query';
 import { SopInboxService } from './sop-inbox.service';
@@ -17,7 +17,7 @@ import { SopInboxService } from './sop-inbox.service';
 jest.mock('./sop-inbox-item.query', () => ({
   ...jest.requireActual<object>('./sop-inbox-item.query'),
   listInboxEntries: jest.fn(),
-  findInboxEntries: jest.fn(),
+  findInboxItemRefs: jest.fn(),
 }));
 jest.mock('./sop-inbox-similarity.query', () => ({
   findSimilarInboxPairs: jest.fn(),
@@ -25,7 +25,7 @@ jest.mock('./sop-inbox-similarity.query', () => ({
 jest.mock('./sop-inbox-record.store', () => ({ changeInboxStatus: jest.fn() }));
 
 const listEntries = jest.mocked(listInboxEntries);
-const findEntries = jest.mocked(findInboxEntries);
+const findRefs = jest.mocked(findInboxItemRefs);
 const findPairs = jest.mocked(findSimilarInboxPairs);
 const change = jest.mocked(changeInboxStatus);
 
@@ -246,7 +246,10 @@ describe('목록', () => {
 describe('상태 변경', () => {
   it('이 절차집의 항목만 바꾸고 나머지는 이유를 붙여 건너뛴다 (REQ-SOPINBOX-005 · 013)', async () => {
     const { executionId } = inboxEntry(1);
-    findEntries.mockResolvedValue([inboxEntry(2), inboxEntry(1)]);
+    findRefs.mockResolvedValue([
+      { id: 2, executionId },
+      { id: 1, executionId },
+    ]);
     change.mockResolvedValue([1]);
     const result = await service.changeStatus(WORKSPACE_ID, BOOK_ID, USER_ID, {
       items: [
@@ -257,7 +260,7 @@ describe('상태 변경', () => {
       status: 'dismissed',
       dismissReason: '광고 문의',
     });
-    expect(findEntries).toHaveBeenCalledWith(manager, scope, null, [1, 2, 9]);
+    expect(findRefs).toHaveBeenCalledWith(manager, scope, [1, 2, 9]);
     expect(change).toHaveBeenCalledWith(dataSource, scope, {
       items: [
         { id: 1, executionId, from: 'new' },
@@ -277,7 +280,7 @@ describe('상태 변경', () => {
   });
 
   it('제외가 아닌 상태로 바꾸면 요청에 실린 사유를 저장하지 않는다', async () => {
-    findEntries.mockResolvedValue([inboxEntry(1)]);
+    findRefs.mockResolvedValue([{ id: 1, executionId: 'exec-1' }]);
     change.mockResolvedValue([1]);
     await service.changeStatus(WORKSPACE_ID, BOOK_ID, USER_ID, {
       items: [{ id: 1, from: 'dismissed' }],

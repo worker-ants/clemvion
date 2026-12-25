@@ -384,7 +384,7 @@ You may see these marks on the original text.
 <Step>Go back to the **Inbox** tab and select the reclassify button on the group. It shows the version and the count, as in **Reclassify 5 with v3**.</Step>
 </Steps>
 
-Reclassifying uses only the latest approved version. Changes you saved but did not approve are not used. Up to 20 messages are classified at a time. If there are more, the oldest 20 go first. Classifying calls a model, so it uses tokens.
+Reclassifying uses only the latest approved version. Changes you saved but did not approve are not used. Up to 20 messages are classified at a time. If there are more, the oldest 20 go first. A message whose customer information was not stored is not classified, because the result can depend on the customer. Classifying calls a model, so it uses tokens.
 
 A message changes to **Resolved** when a procedure is found or there are several candidate procedures. Any other result, including a failed classification, leaves the status as it is. To check a **Resolved** message against a newer version, change its status to **In review** and reclassify it.
 

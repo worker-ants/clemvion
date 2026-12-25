@@ -22,6 +22,10 @@ export type SopInboxEditableStatus =
 /** 아직 처리하지 않은 상태. 목록의 기본 조건이고 다시 분류할 수 있는 상태다. */
 export const SOP_INBOX_OPEN_STATUSES = ['new', 'reviewing'] as const;
 
+export function isOpenInboxStatus(status: SopInboxStatus): boolean {
+  return (SOP_INBOX_OPEN_STATUSES as readonly string[]).includes(status);
+}
+
 export const SOP_INBOX_STATUS_FILTERS = [
   'open',
   'resolved',

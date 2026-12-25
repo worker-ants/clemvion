@@ -11,12 +11,21 @@ import {
 } from '../runner';
 import { sopTraceIdToNumber } from '../trace';
 import type { SopInboxDb, SopInboxEntry } from './sop-inbox-item.query';
+import {
+  traceField,
+  type SopInboxStoredData,
+  type SopInboxStoredInput,
+} from './sop-inbox-trace-fields';
+
+type HistoryEventType = 'turn_start' | 'reply' | 'turn_end';
 
 export interface SopInboxHistoryEvent {
   turnIndex: number;
-  type: 'turn_start' | 'reply' | 'turn_end';
-  data: Record<string, unknown>;
+  type: HistoryEventType;
+  data: SopInboxStoredData<HistoryEventType>;
 }
+
+const REASON = traceField('turn_end', 'reason');
 
 /** 항목마다 앞선 턴의 이벤트를 한 번에 읽는다. 턴 번호는 이어지므로 최근 `turns` 개의 턴만 읽는다. */
 const HISTORY_SQL = `
@@ -24,8 +33,8 @@ SELECT r.id::text AS "itemId",
        s.turn_index AS "turnIndex",
        s.type,
        CASE s.type
-         WHEN 'turn_end' THEN jsonb_build_object('reason', s.data->'reason')
-         ELSE s.data - 'identity' - 'principal'
+         WHEN 'turn_end' THEN jsonb_build_object(${REASON}, s.data->${REASON})
+         ELSE s.data - ${traceField('turn_start', 'identity')} - ${traceField('turn_start', 'principal')}
        END AS data
 FROM unnest($2::bigint[], $3::uuid[], $4::int[]) AS r(id, session_id, turn_index)
 JOIN sop_trace_event s
@@ -93,10 +102,7 @@ export function buildInboxHistory(
 
 function readHistoryInput(input: unknown): SopHistoryInput | null {
   if (input === null || typeof input !== 'object') return null;
-  const { kind, text, decision, procedureId } = input as Record<
-    string,
-    unknown
-  >;
+  const { kind, text, decision, procedureId } = input as SopInboxStoredInput;
   if (kind === 'message' && typeof text === 'string') return { kind, text };
   if (kind === 'confirmation' && isConfirmationDecision(decision)) {
     return { kind, decision };

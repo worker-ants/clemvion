@@ -165,7 +165,8 @@ export class SopInboxSimilarityDto {
     type: 'integer',
     nullable: true,
     minimum: 0,
-    description: '임베딩이 없는 항목 수. unavailable 이면 null',
+    description:
+      '원문이 있는 항목 가운데 임베딩이 없는 항목 수. unavailable 이면 null',
   })
   missing: number | null;
 }

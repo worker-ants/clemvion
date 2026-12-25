@@ -19,7 +19,7 @@ import {
   type SopInboxGroup,
 } from './sop-inbox-grouping';
 import {
-  findInboxEntries,
+  findInboxItemRefs,
   hasEmbeddableText,
   listInboxEntries,
   type SopInboxEmbeddingSetting,
@@ -99,14 +99,13 @@ export class SopInboxService {
   ): Promise<SopInboxChangeResultDto> {
     await this.books.assertExists(workspaceId, bookId);
     const scope = { workspaceId, bookId };
-    const entries = await findInboxEntries(
+    const refs = await findInboxItemRefs(
       this.dataSource.manager,
       scope,
-      null,
       dto.items.map((item) => item.id),
     );
     const executionOf = new Map(
-      entries.map((entry) => [entry.id, entry.executionId]),
+      refs.map(({ id, executionId }) => [id, executionId]),
     );
     const changed = await changeInboxStatus(this.dataSource, scope, {
       items: dto.items.flatMap(({ id, from }) => {

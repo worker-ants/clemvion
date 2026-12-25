@@ -153,7 +153,7 @@ export class SopInboxController {
     summary: '보강함 항목 다시 분류',
     description:
       `최신 승인 버전으로 열린 항목을 다시 분류한다. 한 번에 ${SOP_INBOX_RECLASSIFY_LIMIT}건까지다. ` +
-      '맞는 절차가 있으면 해결로 바꾼다. 도구를 부르지 않고 고객에게 답하지 않는다. 항목마다의 실패는 에러로 답하지 않고 reason 으로 알린다.',
+      '맞는 절차를 찾거나(procedure_found) 후보 절차가 여럿이면(undecided) 해결로 바꾼다. 도구를 부르지 않고 고객에게 답하지 않는다. 항목마다의 실패는 에러로 답하지 않고 reason 으로 알린다.',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(SopInboxReclassifyResultDto, {

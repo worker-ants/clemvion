@@ -13,6 +13,7 @@ import type {
   SopInboxScope,
 } from './sop-inbox-item.query';
 import {
+  isOpenInboxStatus,
   SOP_INBOX_OPEN_STATUSES,
   SOP_INBOX_RESOLVING_RESULTS,
   type SopInboxEditableStatus,
@@ -251,10 +252,8 @@ export async function leaseInboxItems(
       const status = statuses.get(id) ?? null;
       if (status === null) return { id, state: 'gone', status };
       if (leased.has(id)) return { id, state: 'leased', status };
-      const open = (SOP_INBOX_OPEN_STATUSES as readonly string[]).includes(
-        status,
-      );
-      return { id, state: open ? 'in_progress' : 'not_open', status };
+      const state = isOpenInboxStatus(status) ? 'in_progress' : 'not_open';
+      return { id, state, status };
     });
   });
 }
@@ -332,6 +331,22 @@ export async function saveInboxResult(
   return rows[0]?.status ?? null;
 }
 
+const RELEASE_SQL = `
+WITH target AS (
+  SELECT trace_event_id
+  FROM sop_inbox_item
+  WHERE trace_event_id = ANY($1::bigint[])
+    AND procedure_book_id = $2
+    AND workspace_id = $3
+    AND lease_token = $4
+  ORDER BY trace_event_id
+  FOR UPDATE
+)
+UPDATE sop_inbox_item i
+SET lease_token = NULL, lease_until = NULL, updated_at = now()
+FROM target t
+WHERE i.trace_event_id = t.trace_event_id`;
+
 /** 저장하지 못한 항목의 점유를 푼다. 다른 요청이 가져간 점유는 건드리지 않는다. */
 export async function releaseInboxLeases(
   db: SopInboxDb,
@@ -340,15 +355,12 @@ export async function releaseInboxLeases(
   token: string,
 ): Promise<void> {
   if (ids.length === 0) return;
-  await db.query(
-    `UPDATE sop_inbox_item
-     SET lease_token = NULL, lease_until = NULL, updated_at = now()
-     WHERE trace_event_id = ANY($1::bigint[])
-       AND procedure_book_id = $2
-       AND workspace_id = $3
-       AND lease_token = $4`,
-    [[...ids], scope.bookId, scope.workspaceId, token],
-  );
+  await db.query(RELEASE_SQL, [
+    [...ids],
+    scope.bookId,
+    scope.workspaceId,
+    token,
+  ]);
 }
 
 function toSortedIds(rows: readonly { id: string }[]): number[] {

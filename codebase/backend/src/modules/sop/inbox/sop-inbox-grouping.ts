@@ -3,7 +3,7 @@
  * 근거: NERV `CLE-SOP-INBOX` 「묶음」(REQ-SOPINBOX-002 · 003).
  */
 import {
-  SOP_INBOX_OPEN_STATUSES,
+  isOpenInboxStatus,
   SOP_INBOX_SIMILARITY_THRESHOLD,
   type SopInboxKind,
   type SopInboxStatus,
@@ -150,10 +150,6 @@ export function planInboxSimilarity(
 
 function pairKey(a: number, b: number): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
-}
-
-export function isOpenInboxStatus(status: SopInboxStatus): boolean {
-  return (SOP_INBOX_OPEN_STATUSES as readonly string[]).includes(status);
 }
 
 /** 열린 항목이 많은 묶음, 최신 항목이 있는 묶음 순서로 놓는다. 묶음 안은 최신 항목부터다. */

@@ -7,6 +7,11 @@
 import type { EntityManager } from 'typeorm';
 import { isSopTraceFieldDropped, sopTraceIdToNumber } from '../trace';
 import { normalizeInboxText } from './sop-inbox-grouping';
+import {
+  traceField,
+  type SopInboxStoredData,
+  type SopInboxStoredInput,
+} from './sop-inbox-trace-fields';
 import type {
   SopInboxFailureReason,
   SopInboxKind,
@@ -87,22 +92,25 @@ interface EntryRow {
   resultConceptId: string | null;
   resultProcedureId: string | null;
   resultAt: Date | null;
-  turnStart: Record<string, unknown> | null;
+  turnStart: SopInboxStoredData<'turn_start'> | null;
   conceptId: string | null;
 }
+
+/** 절차집의 항목인가. `e` 는 추적 이벤트, `x` 는 그 실행이다. $1 워크스페이스, $2 절차집. */
+const ITEM_CONDITION = `e.workspace_id = $1
+    AND e.book_id = $2
+    AND e.type = 'unmatched'
+    AND x.dry_run = false`;
 
 /** $1 워크스페이스, $2 절차집, $3 임베딩 설정, $4 임베딩 모델. 고르는 조건은 $5 부터다. */
 const entriesSql = (condition: string, limit: string): string => `
 WITH picked AS MATERIALIZED (
   SELECT e.id, e.at, e.workflow_id, e.execution_id, e.node_id, e.session_id,
-         e.turn_index, e.case_id, e.book_version, e.data->>'kind' AS kind
+         e.turn_index, e.case_id, e.book_version, e.data->>${traceField('unmatched', 'kind')} AS kind
   FROM sop_trace_event e
   JOIN execution x ON x.id = e.execution_id
   LEFT JOIN sop_inbox_item i ON i.trace_event_id = e.id
-  WHERE e.workspace_id = $1
-    AND e.book_id = $2
-    AND e.type = 'unmatched'
-    AND x.dry_run = false
+  WHERE ${ITEM_CONDITION}
     AND ${condition}
   ORDER BY e.at DESC, e.id DESC
   ${limit}
@@ -135,7 +143,7 @@ FROM picked p
 LEFT JOIN sop_inbox_item i ON i.trace_event_id = p.id
 LEFT JOIN "user" u ON u.id = i.status_changed_by
 LEFT JOIN LATERAL (
-  SELECT s.data - 'identity' AS data
+  SELECT s.data - ${traceField('turn_start', 'identity')} AS data
   FROM sop_trace_event s
   WHERE s.workspace_id = $1
     AND s.session_id = p.session_id
@@ -145,7 +153,7 @@ LEFT JOIN LATERAL (
   LIMIT 1
 ) t ON true
 LEFT JOIN LATERAL (
-  SELECT s.data->>'concept' AS concept
+  SELECT s.data->>${traceField('case', 'concept')} AS concept
   FROM sop_trace_event s
   WHERE s.workspace_id = $1
     AND s.session_id = p.session_id
@@ -164,6 +172,13 @@ const LIST_SQL = entriesSql(
 );
 
 const FIND_SQL = entriesSql('e.id = ANY($5::bigint[])', '');
+
+const FIND_REFS_SQL = `
+SELECT e.id::text AS id, e.execution_id AS "executionId"
+FROM sop_trace_event e
+JOIN execution x ON x.id = e.execution_id
+WHERE ${ITEM_CONDITION}
+  AND e.id = ANY($3::bigint[])`;
 
 /** 기간과 상태에 맞는 최신 항목. 최신순으로 `limit` 건까지 돌려준다. */
 export async function listInboxEntries(
@@ -202,6 +217,23 @@ export async function findInboxEntries(
   return rows.map(toEntry);
 }
 
+/** 요청한 ID 가운데 이 절차집의 항목과 그 실행. 원문이나 처리 기록이 필요 없는 요청이 쓴다. */
+export async function findInboxItemRefs(
+  db: SopInboxDb,
+  scope: SopInboxScope,
+  ids: readonly number[],
+): Promise<Pick<SopInboxEntry, 'id' | 'executionId'>[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.query<{ id: string; executionId: string }[]>(
+    FIND_REFS_SQL,
+    [scope.workspaceId, scope.bookId, [...ids]],
+  );
+  return rows.map(({ id, executionId }) => ({
+    id: sopTraceIdToNumber(id),
+    executionId,
+  }));
+}
+
 function scopeParams(
   scope: SopInboxScope,
   setting: SopInboxEmbeddingSetting | null,
@@ -232,7 +264,7 @@ function toEntry(row: EntryRow): SopInboxEntry {
     kind: conceptOnly ? 'procedure' : eventKind,
     conceptId: conceptOnly ? row.resultConceptId : eventConceptId,
     ...readInboxText(row.turnStart),
-    ...readPrincipal(row.turnStart),
+    ...readInboxPrincipal(row.turnStart),
     at: row.at,
     bookVersion: row.bookVersion,
     workflowId: row.workflowId,
@@ -264,14 +296,16 @@ function readResult(row: EntryRow): SopInboxStoredResult | null {
 }
 
 /** `turn_start` 에서 원문과 원문 상태를 읽는다. 근거: 「원문 상태」. */
-export function readInboxText(turnStart: Record<string, unknown> | null): {
+export function readInboxText(
+  turnStart: SopInboxStoredData<'turn_start'> | null,
+): {
   text: string | null;
   textState: SopInboxTextState;
 } {
   const input = turnStart?.input;
   const text =
     input !== null && typeof input === 'object'
-      ? (input as Record<string, unknown>).text
+      ? (input as SopInboxStoredInput).text
       : undefined;
   if (typeof text !== 'string') return { text: null, textState: 'missing' };
   const truncated = turnStart?.truncated;
@@ -279,7 +313,10 @@ export function readInboxText(turnStart: Record<string, unknown> | null): {
   return { text, textState: cut ? 'cut' : 'full' };
 }
 
-function readPrincipal(turnStart: Record<string, unknown> | null): {
+/** `turn_start` 에서 고객을 읽는다. 크기 상한으로 지워진 고객은 비회원과 다르다. */
+export function readInboxPrincipal(
+  turnStart: SopInboxStoredData<'turn_start'> | null,
+): {
   principalUserId: string | null;
   principalDropped: boolean;
 } {
