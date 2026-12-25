@@ -2835,7 +2835,6 @@ export class ExecutionEngineService
       // ── top-level (W0): frames[0].invokerNodeId 이후 forward → COMPLETED ──
       context._callStack = [];
       context.recursionDepth = savedExecution.recursionDepth;
-      context.parentNodeExecutionId = undefined;
       const topInvokerNode = await this.nodeRepository.findOneBy({
         id: frames[0].invokerNodeId,
       });
@@ -3039,28 +3038,34 @@ export class ExecutionEngineService
   }
 
   /**
-   * exec-park D6 — 중첩 재개 bubble-up 시, 완료된 sub-workflow 의 출력을 부모
-   * 그래프의 invoker(Workflow) 노드 출력으로 주입한다. `WorkflowHandler.execute`
-   * 의 sync 결과 wrapping(`output.result = subOutput`)과 동형이라, 부모 그래프의
-   * downstream 이 `$node["X"].output.result` 로 일관되게 읽는다.
+   * 재개한 서브 워크플로우가 끝나면 그 결과를 부모 그래프의 호출 노드(Workflow 노드) 출력으로 넣는다. 출력은
+   * 대기 없이 끝난 동기 호출에서 `WorkflowHandler` 가 돌려주는 것과 같은 모양이다(설정 에코 다섯 칸 ·
+   * `output.result` · `meta.durationMs`). 하류 노드의 `$node["X"]` 표현식이 대기 여부에 따라 달라지지 않게 한다.
+   *
+   * `durationMs` 가 `undefined` 면(호출 노드 행이 없어 시작 시각을 모를 때) `meta` 를 싣지 않는다.
+   *
+   * @returns 넣은 출력. 호출 노드 행의 `outputData` 가 된다.
    */
   private injectInvokerOutput(
     context: ExecutionContext,
     invokerNode: Node,
     subOutput: unknown,
-  ): void {
-    // INFO #9: contextKeyOf 를 지역 변수에 한 번만 계산 (중복 호출 제거).
-    const ctxKey = this.contextKeyOf(context);
-    const structured = {
-      config: invokerNode.config ?? {},
+    opts: { durationMs: number | undefined; executedNodes: Set<string> },
+  ): NodeHandlerOutput {
+    const handlerOutput: NodeHandlerOutput = {
+      config: buildWorkflowConfigEcho(invokerNode.config ?? {}),
       output: { result: subOutput },
+      ...(opts.durationMs === undefined
+        ? {}
+        : { meta: { durationMs: opts.durationMs } }),
     };
-    this.contextService.setNodeOutputs(
-      ctxKey,
+    this.commitAdaptedHandlerOutput(
+      context,
       invokerNode.id,
-      structured,
-      toEngineFlatShape(structured),
+      adaptHandlerReturn(handlerOutput),
+      opts.executedNodes,
     );
+    return handlerOutput;
   }
 
   /**
@@ -3090,12 +3095,13 @@ export class ExecutionEngineService
 
   /**
    * 안쪽 frame 의 결과를 호출 노드(Workflow 노드)에 넣고, 그 호출 노드가 있는 frame 을 호출 노드 다음부터 진행한다.
-   * 안쪽 frame 이 끝났으면 결과를 `output.result` 로 넣는다(`injectInvokerOutput`). 실패했으면 대기 없이 끝난 호출이
-   * 실패할 때와 같은 런타임 에러 출력으로 바꾸고 에러 포트로 진행한다(`routeCalledFrameFailure`). 호출 노드의
+   * 안쪽 frame 이 끝났으면 결과를 넣고 호출 노드 행을 닫는다(`completeCalledFrame`). 실패했으면 대기 없이 끝난
+   * 호출이 실패할 때와 같은 런타임 에러 출력으로 바꾸고 에러 포트로 진행한다(`routeCalledFrameFailure`). 호출 노드의
    * 에러 포트에 연결선이 없으면 이 frame 도 `ErrorPortFallbackError` 로 실패한다.
    *
    * `invokerRowHops` 는 대기 노드 행에서 이 호출 노드 행까지 부모 행을 따라 올라가는 횟수다
-   * (`findResumedInvokerRow`). 행은 실패를 넘길 때만 찾는다.
+   * (`findResumedInvokerRow`). 이 frame 에서 새로 실행하는 노드는 호출 노드와 같은 frame 에 있으므로 부모 행도 호출
+   * 노드 행의 부모 행과 같다. 맨 바깥 frame 의 호출 노드 행에는 부모가 없다.
    */
   private async resumeFrameFromInvoker(
     savedExecution: Execution,
@@ -3110,13 +3116,15 @@ export class ExecutionEngineService
       executedNodes: Set<string>;
     },
   ): Promise<{ parked: boolean; output: unknown }> {
+    const invokerRow = await this.findResumedInvokerRow(
+      savedExecution.id,
+      opts.waitingNodeExec,
+      opts.invokerRowHops,
+      opts.invokerNode.id,
+    );
+    context.parentNodeExecutionId =
+      invokerRow?.parentNodeExecutionId ?? undefined;
     if ('failure' in opts.inner) {
-      const invokerRow = await this.findResumedInvokerRow(
-        savedExecution.id,
-        opts.waitingNodeExec,
-        opts.invokerRowHops,
-        opts.invokerNode.id,
-      );
       await this.routeCalledFrameFailure({
         executionId: savedExecution.id,
         context,
@@ -3127,8 +3135,14 @@ export class ExecutionEngineService
         executedNodes: opts.executedNodes,
       });
     } else {
-      this.injectInvokerOutput(context, opts.invokerNode, opts.inner.output);
-      opts.executedNodes.add(opts.invokerNode.id);
+      await this.completeCalledFrame({
+        executionId: savedExecution.id,
+        context,
+        invokerNode: opts.invokerNode,
+        invokerRow,
+        subOutput: opts.inner.output,
+        executedNodes: opts.executedNodes,
+      });
     }
     return this.driveResumeFrame(savedExecution, context, {
       workflowId: opts.workflowId,
@@ -3137,6 +3151,52 @@ export class ExecutionEngineService
       resultBasis: opts.resultBasis,
       executedNodes: opts.executedNodes,
     });
+  }
+
+  /**
+   * 대기 뒤 재개한 서브 워크플로우가 끝난 호출을 마감한다. 대기 없이 끝난 호출(`executeNode`)과 같이 출력을 넣고,
+   * 호출 노드 행을 `completed` 로 닫고, `execution.node.completed` 를 보내고, 실행 순서 로그에 남긴다. 다음
+   * rehydration 은 이 행과 로그로 호출 노드의 출력을 되살린다(`rehydrateContext`).
+   *
+   * 호출 시간은 호출 노드 행이 시작된 때부터 잰다. 그래서 입력을 기다린 시간이 들어간다.
+   *
+   * 호출 노드 행이 없으면(데이터 손실) 행 마감과 노드 이벤트만 건너뛴다.
+   */
+  private async completeCalledFrame(opts: {
+    executionId: string;
+    context: ExecutionContext;
+    invokerNode: Node;
+    invokerRow: NodeExecution | null;
+    subOutput: unknown;
+    executedNodes: Set<string>;
+  }): Promise<void> {
+    const { executionId, context, invokerNode, invokerRow } = opts;
+    const handlerOutput = this.injectInvokerOutput(
+      context,
+      invokerNode,
+      opts.subOutput,
+      {
+        durationMs: invokerRow
+          ? Date.now() - invokerRow.startedAt.getTime()
+          : undefined,
+        executedNodes: opts.executedNodes,
+      },
+    );
+    if (invokerRow) {
+      await this.markNodeCompleted(
+        executionId,
+        invokerNode,
+        invokerRow,
+        context,
+        handlerOutput as unknown as Record<string, unknown>,
+      );
+    } else {
+      this.logger.warn(
+        `Execution ${executionId}: 재개한 서브 워크플로우가 끝났지만 호출 노드 ${invokerNode.id} 의 RUNNING 행이 없다 — ` +
+          `행 마감과 NODE_COMPLETED 이벤트를 건너뛴다`,
+      );
+    }
+    await this.appendExecutionPath(executionId, invokerNode.id);
   }
 
   /**
@@ -8600,10 +8660,9 @@ export class ExecutionEngineService
    * `$node[X].output` 과 다음 노드 `$input` 에 보인다(NERV Task CLE-T-CE5YR3).
    * `contextService.seedNodeOutput` · `setNodeOutputs` 를 직접 부르는 다른 지점은 병렬 분기
    * 본문에서 닿지 않는다. 재개 시 캐시 복원(`rehydrateContext`), 단일 노드 실행의 앞 노드
-   * 출력 채우기(`seedSingleNodePredecessorOutputs` → `restoreStoredNodeOutput`), 서브워크플로
-   * 호출자 출력 주입(`injectInvokerOutput`), 서브워크플로 트리거 출력(`executeInline`),
-   * 멈춘 AI 턴 재실행(`replayCrashedAiTurn`)은 분기 사본이 만들어지기 전이거나 별도
-   * 그래프의 루프에서 실행된다. 폼 · 버튼 · AI 턴 상호작용과 재시도 턴은 분기에 둘 수 없는
+   * 출력 채우기(`seedSingleNodePredecessorOutputs` → `restoreStoredNodeOutput`),
+   * 서브워크플로 트리거 출력(`executeInline`), 멈춘 AI 턴 재실행(`replayCrashedAiTurn`)은
+   * 분기 사본이 만들어지기 전이거나 별도 그래프의 루프에서 실행된다. 폼 · 버튼 · AI 턴 상호작용과 재시도 턴은 분기에 둘 수 없는
    * 블로킹 노드가 쓴다. 이 목록은 `output-write-sites.spec.ts` 가 고정한다.
    */
   private commitNodeOutput(

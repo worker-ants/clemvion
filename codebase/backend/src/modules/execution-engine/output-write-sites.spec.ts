@@ -23,7 +23,6 @@ const EXPECTED_WRITE_SITES = [
   'button-interaction.service.ts processButtonResumeTurn setNodeOutputs',
   'execution-engine.service.ts commitNodeOutput setNodeOutputs',
   'execution-engine.service.ts executeInline setNodeOutputs',
-  'execution-engine.service.ts injectInvokerOutput setNodeOutputs',
   'execution-engine.service.ts rehydrateContext setNodeOutputs',
   'execution-engine.service.ts replayCrashedAiTurn setNodeOutputs',
   'execution-engine.service.ts restoreStoredNodeOutput setNodeOutputs',

@@ -1086,16 +1086,22 @@ describe('ExecutionEngineService', () => {
       };
       const subOutput = { answer: 42 };
 
-      driveSubject().injectInvokerOutput(mockContext, invokerNode, subOutput);
+      const executedNodes = new Set<string>();
+      driveSubject().injectInvokerOutput(mockContext, invokerNode, subOutput, {
+        durationMs: 1200,
+        executedNodes,
+      });
 
-      // 구조화 출력은 { config, output: { result: subOutput } } 형태이고 flat 값과 함께 쓴다.
+      // 구조화 출력은 { config, output: { result: subOutput }, meta } 형태이고 flat 값과 함께 쓴다.
       // flat 값으로 구조화 출력을 다시 만들지 않는다(NERV Task CLE-T-ZJR3AF).
       expect(outputsCalls).toHaveLength(1);
       expect(outputsCalls[0][2]).toMatchObject({
         config: invokerNode.config,
         output: { result: subOutput },
+        meta: { durationMs: 1200 },
       });
-      expect(outputsCalls[0][3]).toEqual({ result: subOutput });
+      expect(outputsCalls[0][3]).toMatchObject({ result: subOutput });
+      expect([...executedNodes]).toEqual(['inv-node']);
     });
   });
 
