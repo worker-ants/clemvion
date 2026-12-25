@@ -2,6 +2,7 @@
 # agent-demo data/ontology/domain.yaml · models/cs.yaml · tools/catalog.yaml (커밋 2bf41b0)을 절차집 가져오기로 옮기고
 # returns: data 계약마다 서비스 중립 HTTP 바인딩을 붙였다. 개념 · 절차 · 도구 계약 id 는 agent-demo 와 같다.
 # 바인딩은 승인 검증을 통과할 만큼만 적었고 재생에서는 쓰지 않는다. 만든 방법은 ../README.md 에 있다.
+# 가져온 정의에서 손으로 고친 곳(목록 선택 단계의 행 경로 · 담당자 역할 이름 · model.product.ask 의 outputs · terminal)도 README 에 있다.
 # 안내 문서(guides)는 knowledge.yaml 에 있다. 두 파일을 함께 가져와야 절차집 하나가 된다.
 formatVersion: 1
 ontology:
@@ -991,13 +992,9 @@ procedures:
             - conversation
           maxLength: 120
     automation: auto
-    outputs:
-      검색결과: ""
+    outputs: {}
     failure:
       retries: 1
-    terminal:
-      "!!":
-        var: collected.검색결과
     next: []
     guides:
       inject: []
