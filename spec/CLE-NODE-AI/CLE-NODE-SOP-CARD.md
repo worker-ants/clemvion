@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "ca65546284a24ec524e23ae8a6a763ff0e7d56bd4e8bb056891a20451c4857e1"
+content_hash: "97a0daffcf81cbe0fdf4656a289dfb0053244a84193b509dcb32cb511659c81c"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-XN1APK"
 source_paths: []
-mirror_sha256: "2913f732c73b56287084412dc6cbb0ba720a1f48b2e5647ad2d0dccb5f6e224a"
-etag: "sha256-8914a348f761906f0ce8e09e1d2c27917e5cbfe6daea590f0f23b79132e2196d"
+mirror_sha256: "df240b8f3ea8f00c74ec175021d167ba79d72caffb89abe31f04a738abd72683"
+etag: "sha256-f93d0f03a0e6fc2f5debf82548926e9a0d560309b9fb2823075ada8267974adf"
 ---
 ## 개요
 
@@ -58,7 +58,7 @@ interface SopPendingConfirmation {
 | 항목 | 값 |
 | --- | --- |
 | 명령 | `execution.submit_form`. WS 페이로드는 `{ executionId, formData }` 이고 `toolCallId` 는 없다([WebSocket 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)) |
-| `formData` | `{ decision: 'confirm' \| 'cancel' \| 'modify', caseId, actionId, version, changes? }`. `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받고 `editable` 값의 `name` 과 새 값이다. 선택형 값은 값 이름으로 보내도 runner 가 값으로 바꾼다 |
+| `formData` | `{ decision: 'confirm' \| 'cancel' \| 'modify', caseId, actionId, version, changes? }`. `caseId` · `actionId` · `version` 은 응답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받고 `editable` 값의 `name` 과 새 값이다. 선택형 값은 값 이름으로 보내도 runner 가 값으로 바꾼다. 빈 글이나 규격에 맞지 않는 값을 보내면 카드에 있던 값을 지운다. 값마다의 처리는 [확인 카드 「카드 응답」](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)이 정한다 |
 | 재개 페이로드 | `{ type: 'form_submitted', formData }` |
 | `output.interaction` | `{ type: 'form_submitted', data: { decision, caseId, actionId, version, changes?, via: 'sop_confirmation' }, receivedAt }`. 노드 출력 규약의 폼 제출 형태를 따른다([노드 출력 규약 — 포트 · 흐름 상태 · 에러](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#45-interactiondata-형태)) |
 

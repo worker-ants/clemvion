@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildSopCardFormData,
@@ -11,6 +13,12 @@ import {
 
 // SOP 확인 카드 · 선택지 wire 파싱과 카드 응답 형식(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」,
 // CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」, NERV Task CLE-T-A5ENNW).
+
+// 수로 읽는 글의 공유 사례. 서버 · 편집기 테스트도 같은 파일을 읽는다(CLE-SOP-TURN-VALID 「수 표기」).
+// 이 파일(codebase/channel-web-chat/src/lib/)에서 세 단계 위가 codebase/ 다.
+const NUMBER_TEXT = JSON.parse(
+  readFileSync(path.resolve(__dirname, "../../../shared-fixtures/sop/number-text.json"), "utf8"),
+) as { accepted: Array<[string, number]>; rejected: string[] };
 
 const CARD = {
   caseId: "case-1",
@@ -190,12 +198,13 @@ describe("parseEditedSopValue", () => {
     expect(parseEditedSopValue(3, "")).toBe("");
   });
 
-  // 읽는 규칙은 JavaScript `Number()` 다. 16진수 · 지수 표기는 숫자가 되고 유한하지 않은 값은 글로 남는다.
-  it("숫자 경계: 16진수 · 지수 표기는 숫자로 · Infinity 는 글 그대로", () => {
-    expect(parseEditedSopValue(3, "0x10")).toBe(16);
-    expect(parseEditedSopValue(3, "1e3")).toBe(1000);
-    expect(parseEditedSopValue(3, "Infinity")).toBe("Infinity");
-    expect(parseEditedSopValue(3, "-Infinity")).toBe("-Infinity");
+  // 수 표기는 서버(runner)와 같다. 잘못 바꿔 보내면 서버는 원래 글을 몰라 다른 수로 실행한다.
+  it.each(NUMBER_TEXT.accepted)("글 %j 은 수 %d 로 바꾼다", (text, value) => {
+    expect(parseEditedSopValue(3, text)).toBe(value);
+  });
+
+  it.each([...NUMBER_TEXT.rejected, "9".repeat(400)])("글 %j 은 글 그대로 보낸다", (text) => {
+    expect(parseEditedSopValue(3, text)).toBe(text);
   });
 
   it("원래 값이 불리언이면 true · false 글을 불리언으로 바꾼다", () => {

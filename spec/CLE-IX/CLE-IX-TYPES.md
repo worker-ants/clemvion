@@ -2,19 +2,19 @@
 id: "CLE-IX-TYPES"
 title: "인터랙션 타입 레지스트리"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "b17f8e93db1cce27a156531766f097fecbbfff0bff09c44bfeb0ed1d21dbef60"
+content_hash: "39403a720d7be4d6e2841e33fb6d9ba22e26bbe5e8a6ac5e4cfdb16df6cf66da"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-7DYTDN"
 source_paths: ["spec/conventions/interaction-type-registry.md"]
-mirror_sha256: "5b9f085e3c709ef501099dd0866a339b6af4a6c5efbe3d50cd63f03e2afec43a"
-etag: "sha256-67c0e96204a9910c7658cf28279ff9b13d08edabbbca059458065472e395bc7a"
+mirror_sha256: "79f32ad60f8cad14ddc0851b90dca5f534e3a98ddc21f82af9694635a91af7d2"
+etag: "sha256-ed96cf327827e452797b040631695cbc621661d6f76adb266ea1fda4086abb28"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/interaction-type-registry.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -76,7 +76,7 @@ etag: "sha256-67c0e96204a9910c7658cf28279ff9b13d08edabbbca059458065472e395bc7a"
 | `buttons` | 엔진이 `'buttons'` 로 발행(버튼 있는 Presentation 노드, `ButtonInteractionService` 로 위임) | (a)~(d) 같음(`deriveFlags` 의 `isWaitingButtons`) + `pauseForButtons` |
 | `ai_conversation` | AI Agent 핸들러 멀티턴 대기 → `AiTurnOrchestrator.emitAiWaitingForInput`(`interactionType` meta). SOP 에이전트 핸들러의 입력 대기도 같은 값이고 선택지가 있으면 `conversationConfig.pendingChoices` 를 함께 싣는다 | (a)~(d) 같음(`deriveFlags` 의 `isWaitingConversation`) + (e) 같음 + `pauseForConversation` + 대화 타임라인 hydration + `pendingChoices` 가 있으면 선택지 버튼 |
 | `ai_form_render` | AI Agent 핸들러의 `render_form` blocking 진입 → `AiTurnOrchestrator.emitAiWaitingForInput` | (a)~(c) 같음 + `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로(저장 출력에서 폼을 복원하는 경로는 [실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)) + (d) `deriveFlags` 의 `isWaitingConversation` 으로 흡수(별도 formPreview 가 아님, drawer·페이지 공용) + (e) `AssistantPresentationsBlock` case `"form"` 의 활성 분기(`payload.toolCallId === pendingFormToolCall.toolCallId` 면 interactive `DynamicFormUI`, 아니면 `FormSubmittedContent`) + (f) `resumeFromAiRenderForm`(`pendingFormToolCall` 만 중첩 null 로 바꾸고 나머지 조작 요소는 보존하는 별도 action). 활성 폼 표현의 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
-| `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 라이브 대화 미리보기의 마지막 응답 아래 확인 카드(확정 · 취소 · 수정 버튼. 응답하면 카드를 내리고 누른 버튼 이름을 사용자 메시지로 남긴다) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 카드 표현의 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
+| `sop_confirmation` | SOP 에이전트 핸들러의 확인 카드 대기 | (a)~(c) 같음 + `conversationConfig.pendingConfirmations` 함께 싣기 + `ai_conversation` 의 모든 hydration 경로 + (d) `isWaitingConversation` 으로 흡수 + (e) 라이브 대화 미리보기의 마지막 응답 아래 확인 카드(확정 · 취소 · 수정 버튼. 응답하면 카드를 내리고 누른 버튼 이름을 사용자 메시지로 남긴다) + (f) 카드 응답 뒤 `pendingConfirmations` 만 비우고 나머지 조작 요소는 보존. 웹채팅은 외부 경로에서 `ai_conversation` 대기로 받아 `sop-prompts.ts` 가 `pendingConfirmations` · `pendingChoices` 를 읽고 `sop-card.tsx` 가 카드와 선택지를 그린다. 카드 표현의 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 
 가드가 덮는 범위:
 
@@ -171,7 +171,7 @@ AI Agent 표시 도구(`render_*`)의 `PresentationType` 이다. 값은 다섯 �
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (`ConversationTurnSource`·`PresentationType`·`threadTurnsToConversationItems`·`mergeRagRetrievalItems`)
 - `codebase/frontend/src/lib/utils/exhaustive.ts` (`assertNever`)
 - `codebase/frontend/src/lib/conversation/sop-prompts.ts`, `codebase/frontend/src/components/editor/run-results/sop-pending-prompts.tsx` (`sop_confirmation` 의 확인 카드와 `pendingChoices` 선택지 버튼, (e))
-- `codebase/channel-web-chat/src/lib/sop-prompts.ts` (웹채팅이 `ai_conversation` 맥락의 `pendingConfirmations` · `pendingChoices` 를 읽는다)
+- `codebase/channel-web-chat/src/lib/sop-prompts.ts` (웹채팅이 `ai_conversation` 맥락의 `pendingConfirmations` · `pendingChoices` 를 읽는다), `codebase/channel-web-chat/src/widget/components/sop-card.tsx` (읽은 카드와 선택지를 그린다)
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`WaitingInteractionType`)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts`, `button-interaction.service.ts`
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts`, `park-entry-dispatch.ts`, `waiting-surface-guard.ts`

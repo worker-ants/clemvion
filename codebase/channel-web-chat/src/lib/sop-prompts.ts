@@ -141,18 +141,22 @@ export function formatSopValue(value: unknown): string {
   }
 }
 
+/** 부호 · 십진 숫자(쉼표는 천 단위 자리만) · 소수부. 서버 `sop-values.ts` 의 `parseNumberText` 와 같은 규칙이다. */
+const NUMBER_TEXT = /^[+-]?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
+
 /**
  * 「수정」 입력칸의 글을 원래 값의 타입에 맞춰 바꾼다. 바꿀 수 없으면 글을 그대로 보낸다.
  * 값이 맞는지는 서버(runner)가 다시 검증한다.
  *
- * 숫자는 JavaScript `Number()` 규칙으로 읽고 유한한 값만 숫자로 바꾼다. 그래서 `0x10` 은 16, `1e3` 은 1000 이
- * 되고 `Infinity` 는 글 그대로 남는다.
+ * 숫자는 십진 표기만 읽는다. 「1,000」 은 1000 이 되고 「1,5」 · 「0x10」 · 「1e3」 은 글 그대로 남는다. 받는 표기의 표는
+ * `codebase/shared-fixtures/sop/number-text.json` 이다(NERV `CLE-SOP-TURN-VALID` 「수 표기」).
  */
 export function parseEditedSopValue(original: unknown, text: string): unknown {
   if (typeof original === "number") {
     const trimmed = text.trim();
-    const n = Number(trimmed);
-    return trimmed !== "" && Number.isFinite(n) ? n : text;
+    if (!NUMBER_TEXT.test(trimmed)) return text;
+    const n = Number(trimmed.replace(/,/g, ""));
+    return Number.isFinite(n) ? n : text;
   }
   if (typeof original === "boolean") {
     if (text.trim() === "true") return true;

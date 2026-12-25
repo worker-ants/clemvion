@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL-CARD"
 title: "SOP 턴 처리 — 확인 카드"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-HITL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-HITL"]
 area: "CLE-SOP"
-content_hash: "abfadd1c824ad97440b4e7a0b722ff2794de5df5c6ea12ddef92d369a0001f32"
-read_as: "approved"
-task: null
+content_hash: "74eae0f8349e2e93d99e80d368671ad8a1ad218b284485ecaecc2a8cf34100c7"
+read_as: "approved_fallback"
+task: "CLE-T-XN1APK"
 source_paths: []
-mirror_sha256: "d72909641f5c0d69c3db65e266a626adff45e51b849a4f1fcb853a71b3ce39a5"
-etag: "sha256-edb0ab6eb96e5f52272b675be9da970f9bfe845eb5750da7f20c3a8429af1d18"
+mirror_sha256: "76813510ff5edaef04ccc7609a95855f059ab1cb29e2e848a95ecc9e00e9b07a"
+etag: "sha256-304957a0f6a798f2f771b57edff0db785b55f66783d6e2c8571f727c144b1f0e"
 ---
 ## 개요
 
@@ -80,9 +80,11 @@ etag: "sha256-edb0ab6eb96e5f52272b675be9da970f9bfe845eb5750da7f20c3a8429af1d18"
 - `actionId` 는 카드에 실은 `actionId` 이고 보류 action 의 `id` 다. 실행 키의 `pendingActionId` 와 같은 값이다. 이름만 다르고 카드와 카드 응답에서는 늘 `actionId` 로 나간다.
 - `changes` 의 키는 카드 값의 `name` 이다. `name` 은 action 입력 이름이라서 runner 는 절차의 `action.params` 에서 그 입력에 넣는 필요 값을 찾아 고친다.
 - 고친 값은 모두 필요 값 규격으로 확인한다. [스키마 계층](CLE-SOP-TURN-VALID.md#3계층-검증)과 같은 검사다([근거](#카드에서-고친-값도-필요-값-규격으로-확인한다)).
-  - 규격에 맞으면 그 종류의 값으로 바꿔 넣는다. 수에 `1,000` 이라는 글이 오면 1000 을, 불리언에 `false` 라는 글이 오면 거짓을 넣는다. 선택형(`enum`)은 값 이름과 값을 모두 받고 이름은 값으로 바꾼다.
+  - 규격에 맞으면 그 종류의 값으로 바꿔 넣는다. 수에 `1,000` 이라는 글이 오면 1000 을, 불리언에 `false` 라는 글이 오면 거짓을 넣는다. 수로 읽는 글은 [수 표기](CLE-SOP-TURN-VALID.md#수-표기)가 정한다. 선택형(`enum`)은 값 이름과 값을 모두 받고 이름은 값으로 바꾼다.
   - 빈 값(null · 빈 글 · 공백뿐인 글)이나 규격에 맞지 않는 값이면 그 값을 넣지 않고 카드에 있던 값도 버린다. 버린 값은 4단계에서 절차집의 획득 순서대로 다시 얻는다. 얻지 못한 필수 값은 다시 묻고, 물을 수 없으면 처리를 넘긴다([함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)).
   - 필수가 아닌 값(`required: false`)은 버린 뒤 얻지 못해도 묻지 않는다. 그 입력 없이 새 카드를 만든다.
+  - 확인한 값마다 추적에 `validation` 이벤트(`layer` 는 `schema`)를 하나 남긴다. `target` 은 필요 값의 이름이다. 맞지 않으면 `reason` 에 빈 값은 `empty`, 종류가 다르면 `type`, 선택지에 없으면 `enum` 을 적는다. 고객이 보낸 값은 싣지 않는다. 카드에 없는 이름과 고칠 수 없는 값은 확인하지 않으므로 이벤트도 없다.
+  - 웹채팅과 편집기의 카드는 [수 표기](CLE-SOP-TURN-VALID.md#수-표기)에 맞는 글만 수로 바꿔 보낸다. 웹채팅은 맞지 않는 글을 그대로 보내 서버가 다시 얻게 하고 편집기는 보내기 버튼을 끈다. 외부 연동이 수로 바꿔 보낸 값은 원래 글을 알 수 없어 유한한 수이면 그대로 넣는다.
   - 선택형이 아닌 값은 종류만 본다. 날짜 종류가 없어 날짜 값은 글로 받는다. 날짜로 읽을 수 없는 글도 값으로 넣는다.
 - 응답은 이 구조화된 응답으로만 받는다. 「네, 진행해 주세요」 같은 텍스트는 확정이 아니다. 텍스트가 오면 보통 턴으로 처리하고 카드는 그대로 둔다. 그 턴의 응답에서 카드를 다시 보여 준다.
 - 응답의 `caseId` · `actionId` · `version` 가운데 하나라도 지금 보류 중인 요청 건 ID · 보류 action 의 `id` · 보류 action 의 `version` 과 다르면 그 응답으로 실행하지 않는다. 지금 카드를 다시 보여 준다. 버전 이행으로 카드를 다시 만든 뒤 옛 카드의 응답이 온 경우가 여기다.
@@ -97,7 +99,8 @@ etag: "sha256-edb0ab6eb96e5f52272b675be9da970f9bfe845eb5750da7f20c3a8429af1d18"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(확인 카드와 보류 action 만들기) · `respondToCard`(카드 응답) · `applyCardChanges`(고친 값을 규격으로 확인해 넣기)
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(확인 카드와 보류 action 만들기) · `respondToCard`(카드 응답) · `applyCardChanges`(고친 값을 규격으로 확인해 넣고 `validation` 이벤트 남기기)
+- `codebase/channel-web-chat/src/lib/sop-prompts.ts` `parseEditedSopValue` · `codebase/frontend/src/lib/conversation/sop-prompts.ts` `parseSopEditedValue`(카드에서 고친 글을 보낼 값으로 바꾸기)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `cardActionParams`(카드에 싣는 값과 고른 행 표시)
 - `codebase/backend/src/modules/sop/runner/sop-value-names.ts` 카드에 싣는 값 이름과 고친 이름을 값으로 바꾸기
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `cardLines`(코드가 만든 카드 항목 줄)
@@ -197,8 +200,22 @@ etag: "sha256-edb0ab6eb96e5f52272b675be9da970f9bfe845eb5750da7f20c3a8429af1d18"
 - 빈 글은 글 종류에서도 값으로 받지 않는다. 스키마 계층이 이미 빈 글을 거른다. 템플릿 `cafe24-cs-standard` 와 시험용 절차집에는 빈 글을 값으로 쓰는 절차가 없다.
 - 맞지 않는 값이 오면 카드에 있던 값도 버린다. 고객이 쓰지 않겠다고 답한 값이다.
 - 필수가 아닌 값은 되묻지 않는다. 절차집이 없어도 실행한다고 정한 값이고 고객이 일부러 비웠을 수 있다. 되물으면 고객이 그 값을 뺄 방법이 없다.
-- 추적 이벤트는 더하지 않는다. 고객이 보낸 값은 `turn_start` 의 입력에 그대로 남는다.
+- 추적 이벤트는 더하지 않기로 했다가 같은 날 바꿨다([근거](#카드에서-고친-값도-검증-이벤트를-남긴다)).
+- 비용: 외부 연동이 `0x10` 같은 글을 16 으로 바꿔 보내면 막을 수 없다. 고객은 새 카드에서 바뀐 수를 본다.
+- 화면이 읽지 못한 수를 다루는 방법은 둘로 둔다. 웹채팅 카드에는 칸마다 안내를 보이는 자리가 없어 글을 그대로 보내고 서버가 그 값을 다시 얻는다. 편집기 카드는 칸 아래에 안내를 보이므로 보내기 전에 막는다.
 - 비용: 형식이 틀렸다는 이유를 고객에게 알리지 않는다. 필수 값은 다시 묻기만 하고, 필수가 아닌 값은 새 카드에서 빠진다.
 - 비용: 필수가 아닌 값도 획득 순서에 기본값이나 작성이 있으면 그 단계로 다시 채워진다. 고객이 그 값을 뺄 수는 없고 새 카드에서 다시 채운 값을 본다([근거](CLE-SOP-TURN-VALID.md#카드에서-비우거나-고친-값은-연-메시지에서-다시-읽지-않는다)).
 - 비용: 날짜로 읽을 수 없는 글은 도구가 `invalid_input` 으로 거절한 뒤에야 다시 얻는다.
 - 기각: 화면이 빈 글 대신 null 을 보내게 하는 안. 카드 응답은 편집기 · 웹채팅 · 외부 연동에서 온다. 한 곳이라도 빠지면 빈 글이 다시 값으로 남는다.
+
+### 카드에서 고친 값도 검증 이벤트를 남긴다
+
+결정일: 2026-12-25
+
+[앞 결정](#카드에서-고친-값도-필요-값-규격으로-확인한다)은 고객이 보낸 값이 `turn_start` 의 입력에 남으므로 추적 이벤트를 더하지 않는다고 정했다. 같은 날 그 항목만 바꿨다(NERV Task `CLE-T-XN1APK`).
+
+- [추적 이벤트](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)는 검증 한 층을 지날 때 `validation` 을 남긴다고 정한다. 카드에서 고친 값도 스키마 계층을 지난다.
+- `turn_start` 의 입력만으로는 어느 값이 왜 버려졌는지 알 수 없다. 담당자가 필요 값 규격을 찾아 직접 견줘야 한다.
+- 통과한 값도 남긴다. 획득 단계에서 통과한 값은 `acquire` 이벤트로 알 수 있는데 카드에서 고친 값에는 그 이벤트가 없다.
+- 기각: 고객이 보낸 값을 이벤트에 함께 싣는 안. `turn_start` 의 입력에 이미 있다.
+- 기각: `acquire` 이벤트로 남기는 안. 획득 단계를 실행하지 않았고 `resolver` 에 적을 단계가 없다.

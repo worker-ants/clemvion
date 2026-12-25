@@ -13,13 +13,14 @@
 | `chart/colors.json` | 차트 `colors` 허용 형식(CLE-NODE-CHART REQ-CHART-020). `accepted` 는 그대로 남고, `trimmed` 는 앞뒤 공백을 지운 값이 남고, `rejected` 는 버려지는 값이다 | `codebase/frontend/src/components/editor/run-results/__tests__/chart-series.test.ts`, `codebase/channel-web-chat/src/lib/presentation.test.ts` |
 | `chart/series.json` | 다중 시리즈 묶음(CLE-NODE-CHART 「시리즈와 색」 · 실행 로직 2 · 3단계). `render` 는 렌더러가 그리는 모양, `sum` 은 백엔드가 `groupBy` · `sum` 으로 집계한 결과다 | 위 에디터 테스트, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts`(`sum` 만 읽는다), `codebase/channel-web-chat/src/lib/chart-model.test.ts`, `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts` |
 | `chart/aggregation.json` | 데이터 고르기 · 집계(CLE-NODE-CHART 실행 로직 1~3단계). `data` 는 백엔드 `ChartHandler` 가 같은 `input` · `config` 로 낸 `output.data` 다 | `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts`, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts` |
+| `sop/number-text.json` | SOP 필요 값의 수로 읽는 글(CLE-SOP-TURN-VALID 「수 표기」). `accepted` 는 글과 읽은 수의 쌍이고 `rejected` 는 수로 읽지 않는 글이다 | `codebase/backend/src/modules/sop/runner/sop-values.spec.ts`, `codebase/backend/src/modules/sop/llm/sop-llm.output.spec.ts`, `codebase/channel-web-chat/src/lib/sop-prompts.test.ts`, `codebase/frontend/src/lib/conversation/__tests__/sop-prompts.test.ts` |
 
-웹채팅 위젯 테스트는 `codebase/channel-web-chat/src/test-support/chart-fixtures.ts` 를 거쳐 읽는다.
+웹채팅 위젯의 차트 테스트는 `codebase/channel-web-chat/src/test-support/chart-fixtures.ts` 를, 백엔드의 SOP 테스트는 `codebase/backend/src/modules/sop/runner/__tests__/number-text-cases.ts` 를 거쳐 읽는다.
 
 ## 형식
 
 세 스택은 런타임이 달라 로더와 타입을 따로 둔다. 아래 형식을 바꾸면 그 타입 선언(에디터 `chart-series.test.ts`,
-위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase` · `SharedAggregationCase`, 에디터 `chart-preview-data.test.ts`)을 함께 고친다.
+위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase` · `SharedAggregationCase`, 에디터 `chart-preview-data.test.ts`, `sop/number-text.json` 은 위 표의 테스트와 백엔드 `number-text-cases.ts`)을 함께 고친다.
 
 `chart/colors.json`
 
@@ -49,6 +50,13 @@
 | `input` | unknown | Chart 노드 입력 |
 | `config` | object | Chart 설정(`chartType` · `dataField` · `xAxis` · `yAxis` · `groupBy`). 저장된 호환 키 `dataSource` 는 넣지 않는다. 설정 화면 Preview 는 그 값이 있으면 미리 그리지 않는다 |
 | `data` | `{ x, y?, series? }[]` | 백엔드 `ChartHandler` 의 `output.data`. 기대값은 백엔드에서 실측해 적고 프런트 결과에 맞추지 않는다 |
+
+`sop/number-text.json`
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `accepted` | [글, 수][] | 수로 읽는 글과 읽은 수 |
+| `rejected` | string[] | 수로 읽지 않는 글. 빈 글과 공백만 있는 글은 읽는 곳마다 처리가 달라서 넣지 않는다 |
 
 백엔드 테스트는 `colors.json` 을 읽지 않는다. 색은 렌더러가 거르고 백엔드는 `colors` 를 그대로 넘긴다.
 

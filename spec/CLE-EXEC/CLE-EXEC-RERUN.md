@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN"
 title: "재실행"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-RERUN-001", "REQ-RERUN-002", "REQ-RERUN-003", "REQ-RERUN-004", "REQ-RERUN-005", "REQ-RERUN-006", "REQ-RERUN-007", "REQ-RERUN-008", "REQ-RERUN-009", "REQ-RERUN-010", "REQ-RERUN-011", "REQ-RERUN-012", "REQ-RERUN-013", "REQ-RERUN-014", "REQ-RERUN-015", "REQ-RERUN-016", "REQ-RERUN-017", "REQ-RERUN-018", "REQ-RERUN-019", "REQ-RERUN-020", "REQ-RERUN-021", "REQ-RERUN-022", "REQ-RERUN-023", "REQ-RERUN-024", "REQ-RERUN-025", "REQ-RERUN-026", "REQ-RERUN-027", "REQ-RERUN-028", "REQ-RERUN-029", "REQ-RERUN-030", "REQ-RERUN-031", "REQ-RERUN-032", "REQ-RERUN-033", "REQ-RERUN-034", "REQ-RERUN-035", "REQ-RERUN-036", "REQ-RERUN-037", "REQ-RERUN-038", "REQ-RERUN-039", "REQ-RERUN-040", "REQ-RERUN-041", "REQ-RERUN-042", "REQ-RERUN-047", "REQ-RERUN-048", "REQ-RERUN-049", "REQ-RERUN-050", "REQ-RERUN-051", "REQ-RERUN-052", "REQ-RERUN-053", "REQ-RERUN-054", "REQ-RERUN-055", "REQ-RERUN-056"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "274c948b14d51ebf30f24a7a3babcbdbb969a94d73be30f843c84aa327ed63c9"
-read_as: "approved"
-task: null
+content_hash: "0fd46c370869587af92e5928595a0dcdf9c22aecae97001aa3ee0d610390e13a"
+read_as: "approved_fallback"
+task: "CLE-T-XN1APK"
 source_paths: ["spec/5-system/13-replay-rerun.md"]
-mirror_sha256: "5c4c73783619fec57f1795b24865c622ecca719c2cf65b271812dae2c03c617d"
-etag: "sha256-2ef5b3fa07d3e12b7b3cb2165461a4c745733dc6ea44c38c27f391e41439adf9"
+mirror_sha256: "44dac1c4ca86220c7dfbbc5fbf851d30988b43fe7a4319ee7bd5849030aa62b3"
+etag: "sha256-53286fc34a587e6228d7e6fff7b7af23044b3f38926fa92017fa05808f4f58ae"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/13-replay-rerun.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -31,7 +31,7 @@ etag: "sha256-2ef5b3fa07d3e12b7b3cb2165461a4c745733dc6ea44c38c27f391e41439adf9"
 | **테스트** | 입력 일부만 바꿔 다시 돌리고 결과 차이를 비교한다(예: 다른 사용자 ID 로 같은 흐름 재현) |
 | **시간 재계산** | `$now`·`random()`·외부 응답에 따라 달라지는 결과를 새 실행 시점으로 다시 고정한다 |
 
-이 문서와 하위 문서는 재실행의 API, 외부 부수효과 안전장치(확인 모달과 dry-run 토글), 입력 데이터 모달, 체인 데이터 모델, 권한, AI 어시스턴트와의 경계, 멀티턴·Form·버튼 노드의 재실행 방식, 진입점을 정한다.
+이 문서와 하위 문서는 재실행의 API, 외부 부수효과 안전장치(확인 모달과 dry-run 토글), 입력 데이터 모달, 체인 데이터 모델, 권한, AI 어시스턴트와의 경계, 입력 대기 노드(Form·버튼·멀티턴 AI·SOP 에이전트)의 재실행 방식, 진입점을 정한다.
 
 범위 밖(향후 확장, [재실행 — 정책](CLE-EXEC-RERUN-POLICY.md#향후-확장) 참조):
 
@@ -104,7 +104,7 @@ etag: "sha256-2ef5b3fa07d3e12b7b3cb2165461a4c745733dc6ea44c38c27f391e41439adf9"
 | A. 외부 부수효과 안전장치 | **A5**: 확인 모달과 dry-run 토글(기본 꺼짐). 부수효과 노드는 노드 메타로 분류한다 | `RR-PL-01` |
 | B. 입력 데이터 방식 | **B2**: 원본 미리보기와 편집 모달이 기본. "원본 입력 그대로 사용" 토글로 B1 도 된다(최상위 `identity` 제외, REQ-RERUN-056) | `RR-PL-02` |
 | C. 부분 재실행 | **C1**: v1 은 워크플로우 전체만 | `RR-PL-03` |
-| D. 멀티턴 노드 처리 | **D1**: 사용자가 새로 입력(새 멀티턴 세션) | `RR-PL-04` |
+| D. 멀티턴 노드 처리 | **D1**: 사용자가 새로 입력(새 멀티턴 세션). SOP 에이전트 노드도 같다 | `RR-PL-04` |
 | E. 체인 추적 모델 | **E3**: `re_run_of` 자기 참조 FK 와 `chain_id` UUID 둘 다. 체인 깊이 32 제한 | `RR-PL-05` |
 | F. 권한 | 재실행은 원본 실행 시작자이면서 워크스페이스 편집자 이상. dry-run 도 같다. 체인 조회 권한은 REQ-RERUN-047 이고 워크스페이스 멤버 전원이다(실행 상세 조회와 같다) | `RR-PL-06`(재실행 권한) |
 | G. AI 어시스턴트 | **G1**: 재실행을 트리거하지 않는다(읽기 전용 정책 유지) | `RR-PL-07` |
