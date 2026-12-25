@@ -70,6 +70,7 @@ EXPECTED_OVERRIDES = {
     "handlebars": "^4.7.10",
     "gcp-metadata@8>gaxios": "^7.3.1",
     "glob@>=10.0.0 <14.0.6": "^14.0.6",
+    "parse5@>=7.0.0 <8.1.1": "^8.1.1",
 }
 EXPECTED_ONLY_BUILT = {
     "isolated-vm",
