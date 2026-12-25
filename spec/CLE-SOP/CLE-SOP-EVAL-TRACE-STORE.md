@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "eddf3de0192208294193e876c5618f647eb4db7757b9ed44f95ebde9179b22fd"
+content_hash: "fd6f1fbbafbe08d2c7f42a46d00300764e46055e77c6a49ba5b1d9b54338f7a6"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "5f4f728040fda198dfdb731d48e7e8f52471f582bc301094298acefd4e6d0323"
-etag: "sha256-c4d5682d574fe5d349c90ea182bcf904fed232779a06e7cc496b5d5546a959c4"
+mirror_sha256: "2f20690645c9da4cae2f27807330a982b26cbf136612640c1b06328b950f84ff"
+etag: "sha256-7251e88dc4d422cc257b71b6ccd7fa2f2a733e3bcbdab4bcda7cfaeba2658227"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-c4d5682d574fe5d349c90ea182bcf904fed232779a06e7cc496b5d5546a959c4"
 | `data` | JSONB | 종류별 필드 |
 | `at` | TimestampTZ | 이벤트가 생긴 시각 |
 
-- 인덱스는 셋이다. `(execution_id, id)` 는 탭 조회, `(session_id, id)` 는 대화 단위 조회, `(workspace_id, type, at)` 은 지표 리포트가 쓴다.
+- 인덱스는 넷이다. `(execution_id, id)` 는 탭 조회, `(session_id, id)` 는 대화 단위 조회, `(workspace_id, type, at)` 은 지표 리포트가 쓴다. `(workspace_id, book_id, at DESC, id DESC)` 는 `type` 이 `unmatched` 인 행만 담는 부분 인덱스이고 [보강함](CLE-SOP-INBOX.md#인덱스와-마이그레이션) 목록이 쓴다.
 - `node_execution_id` · `node_id` · `book_id` 에는 FK 를 두지 않는다. 노드 실행은 실행과 함께 지워지고 절차집을 지워도 추적은 실행이 남아 있는 동안 남는다.
 - `workspace_id` · `workflow_id` 에도 FK 를 두지 않는다. 지표 범위를 실행과 조인하지 않고 거르려고 옮겨 적은 값이다. 워크스페이스나 워크플로우를 지우면 실행이 CASCADE 로 지워지고 이 테이블의 행도 그 연쇄로 함께 지워진다([FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)). 근거는 [범위 컬럼](#범위-컬럼)에 있다.
 - 따로 보존 기간을 두지 않는다([보존 기간](#보존-기간)).
@@ -148,7 +148,7 @@ etag: "sha256-c4d5682d574fe5d349c90ea182bcf904fed232779a06e7cc496b5d5546a959c4"
 - `codebase/backend/src/modules/sop/metrics/` 위반과 미판정 판정 · 로그 · 지표에서 뺀 수. 파일별 역할은 [제품 지표의 구현 위치](CLE-SOP-EVAL-METRIC.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` `SOP_TRACE_STRING_LIMIT` · `SOP_TRACE_ARRAY_LIMIT` · `SOP_TRACE_DATA_BYTE_LIMIT`
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-trace.ts` 범위 컬럼을 실행 컨텍스트에서 채운다
-- `codebase/backend/migrations/V161__sop_trace_event.sql` FK 와 인덱스
+- `codebase/backend/migrations/V161__sop_trace_event.sql` FK 와 인덱스. 보강함이 쓰는 부분 인덱스는 `V165__sop_trace_event_unmatched_index.sql` 이다
 
 ## Rationale
 

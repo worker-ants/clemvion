@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "dcf2488991e0c595c8dd1cdac8e55fc69dbf460a2527255b329ece4e9aa99a69"
+content_hash: "93aeb56bc9cc791d3147d87443c28cd547cabbc5e256a7dd452a5a6bc1820db2"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "d3b6f75d9b2c31ea042d36133e5cd93d77884b28280af39182d2cab11aaf0be1"
-etag: "sha256-81cc5d2330dd8d3c7672462fe7176261ac962480aad1c9a762252d983566e925"
+mirror_sha256: "6b8f56e6e89cbfae9a6b4b2f0fc8bb1f749ea5292258a9d72d18157e83560330"
+etag: "sha256-c433b6b4716b8cb3556e194c87276f90e6d696ce8a513e8b63ce81957e7761a9"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-81cc5d2330dd8d3c7672462fe7176261ac962480aad1c9a762252d983566e925"
 
 ## 상태값과 enum 표기
 
-enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응표대로 쓴다. 값 집합의 기준은 각 값을 정한 기준 문서이고 이 절은 화면 라벨과 본문 표기의 정본이다. 기준 문서는 실행 · 노드 실행 · 흐름 지시 상태가 [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md), 에러 처리 정책이 [노드 에러 처리 정책](CLE-NODE/CLE-NODE-ERROR.md), 통합이 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md), 지식 저장소가 [문서 임베딩](CLE-KB/CLE-KB-EMBED.md), 관측이 [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md)다. 용어 행은 값 목록 대신 [용어 사전](CLE-GLOSSARY.md) 의 같은 이름 절을 가리키고 그 절이 이 문서로 잇는다. 값마다 다른 동작은 용어 행에 둘 수 있고 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 은 뜻을 가르려고 값을 함께 적는다. 화면 라벨이 문서마다 다르게 적힌 경우는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md)에 모았다.
+enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응표대로 쓴다. 값 집합의 기준은 각 값을 정한 기준 문서이고 이 절은 화면 라벨과 본문 표기의 정본이다. 기준 문서는 실행 · 노드 실행 · 흐름 지시 상태가 [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md), 에러 처리 정책이 [노드 에러 처리 정책](CLE-NODE/CLE-NODE-ERROR.md), 통합이 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md), 지식 저장소가 [문서 임베딩](CLE-KB/CLE-KB-EMBED.md), 관측이 [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md), 보강함 항목이 [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#상태-전이)이다. 용어 행은 값 목록 대신 [용어 사전](CLE-GLOSSARY.md) 의 같은 이름 절을 가리키고 그 절이 이 문서로 잇는다. 값마다 다른 동작은 용어 행에 둘 수 있고 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 은 뜻을 가르려고 값을 함께 적는다. 화면 라벨이 문서마다 다르게 적힌 경우는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md)에 모았다.
 
 ### 실행 상태 (`Execution.status`)
 
@@ -130,6 +130,8 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 에이전트 메모리 `kind` | `fact`, `preference`, `entity` | 사실, 선호, 엔티티 | 사실, 선호, 엔티티(메모리 종류) |
 | 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로별 `interactionType` 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
 | 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다 |
+| 보강함 항목 `sop_inbox_item.status` | `new`, `reviewing`, `resolved`, `dismissed` | 새 항목, 검토 중, 해결, 제외 | 같음 |
+| 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음 |
 | 항목 출처 | `presentation_user`, `ai_user`, `ai_assistant`, `ai_tool`, `system`(+화면 `system_error`, `rag`) | 없음 | 값 그대로 |
 
 ### 관측
