@@ -207,12 +207,14 @@ describe("ProcedureBookDetailPage", () => {
   });
 
   // 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지운다(CLE-SOP-BOOK 「삭제」).
-  it("삭제 확인 창에서 알림 규칙도 지워진다고 알려요", async () => {
+  it("삭제 확인 창에서 알림 규칙과 시나리오도 지워진다고 알려요", async () => {
     await renderPage();
     await screen.findByRole("heading", { name: "CS 표준" });
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(
-      screen.getByText(/Alert rules that watch only this procedure book are deleted too/),
+      screen.getByText(
+        /Its scenarios and their results, and alert rules that watch only this procedure book, are deleted too/,
+      ),
     ).toBeInTheDocument();
     expect(removeMock).not.toHaveBeenCalled();
   });

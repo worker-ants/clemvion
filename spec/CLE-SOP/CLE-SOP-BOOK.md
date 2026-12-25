@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "1c99b042292ad6b9ad2c361795ecce1b643dd2df0f03385ed3fd85611dca473a"
+content_hash: "6ea2b6670b8d305936dafdd8c19572bf43aa1a93d8ad2a105341980322b65a4b"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "898cb0ac7b2f7754304f914c60a2ec3c89e467911ff8227bd8aa8fa2ce0fb58e"
-etag: "sha256-caada85eac3690a696038f7a2d91d6bf366f4029ac370276a876dabc1deff320"
+mirror_sha256: "cd5932bd8e8d39cef33b6daeb98ed02a0fcaf8a82a210a81089d21949dffd382"
+etag: "sha256-96380749698988ccd3c1c28780d804fee99e231f3c122d5f1d5b53dbe57e04a7"
 ---
 ## 개요
 
@@ -26,6 +26,7 @@ etag: "sha256-caada85eac3690a696038f7a2d91d6bf366f4029ac370276a876dabc1deff320"
 - 바인딩을 실행하는 규칙(입력 · 출력 매핑, 소유자 대조, 에러 분류): [SOP 도구 실행기](CLE-SOP-TOOL.md)
 - 노드에서 연결을 고르는 화면과 저장 검사, 승인 버전이 없을 때의 노드 결과: [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)
 - 받지 못한 고객 발화를 묶어 보고 다시 분류하는 화면과 API: [SOP 보강함](CLE-SOP-INBOX.md)
+- 대화 시나리오를 돌려 기대와 비교하는 화면과 API: [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md)
 - 나머지 2 · 3단계 기능(작성 어시스턴트, 지식 저장소 연결, 템플릿 공유 등): [SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)
 
 ## 용어
@@ -52,6 +53,8 @@ etag: "sha256-caada85eac3690a696038f7a2d91d6bf366f4029ac370276a876dabc1deff320"
 | 만들기 · 이름 수정 · 초안 저장 · 가져오기 · 검증 · 승인 · 옛 버전 불러오기 · 삭제 | 가능 | 403 `EDITOR_REQUIRED` |
 | [보강함](CLE-SOP-INBOX.md#권한과-워크스페이스-경계) 조회 | 가능 | 가능 |
 | 보강함의 상태 변경 · 임베딩 계산 · 다시 분류 | 가능 | 403 `EDITOR_REQUIRED` |
+| [시나리오](CLE-SOP-SCENARIO.md#권한과-워크스페이스-경계)와 시나리오 실행 결과 조회 | 가능 | 가능 |
+| 시나리오 만들기 · 고치기 · 지우기 · 실행 · 취소 | 가능 | 403 `EDITOR_REQUIRED` |
 
 멤버가 아닌 요청은 역할 가드가 403 `NOT_A_MEMBER` 로 거절한다([API 인가](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md)).
 
@@ -118,7 +121,7 @@ flowchart LR
 
 - 저장된 워크플로우 정의의 SOP 에이전트 노드가 참조하는 절차집은 지우지 못한다. 409 `PROCEDURE_BOOK_IN_USE` 와 사용처 목록(`details.usages`)으로 거절한다. 통합의 [사용처 추적과 삭제 차단](../CLE-INT/CLE-INT-MANAGE-RUN.md#사용처-추적과-삭제-차단)과 같은 방식이다.
 - 사용처는 워크플로우의 현재 정의만 본다. 버전 스냅샷의 참조는 삭제를 막지 않고 복원할 때 비운다([노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)).
-- 지우면 초안과 승인 버전, [보강함의 처리 기록](CLE-SOP-INBOX.md#삭제)을 모두 지운다. 그 절차집으로 좁힌 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 함께 지운다. 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지우므로 삭제 확인 창에서 규칙도 지워진다고 알린다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- 지우면 초안과 승인 버전, [보강함의 처리 기록](CLE-SOP-INBOX.md#삭제), [시나리오와 시나리오 실행 결과](CLE-SOP-SCENARIO.md#데이터-모델)를 모두 지운다. 그 절차집으로 좁힌 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 함께 지운다. 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지우므로 삭제 확인 창에서 규칙도 지워진다고 알린다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 
 ## 템플릿
 

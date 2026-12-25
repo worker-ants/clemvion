@@ -5,14 +5,10 @@ import { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import {
-  assembleEmbeddingMaps,
   collectEmbeddingTargets,
   compileProcedureBook,
-  isUsableEmbeddingBatch,
   normalizeProcedureBookDefinition,
   type ProcedureBookCheckResult,
-  type ProcedureBookEmbeddingMaps,
-  type ProcedureBookEmbeddingTarget,
   procedureBookServices,
 } from '../book';
 import { ApproveProcedureBookDto } from './dto/approve-procedure-book.dto';
@@ -21,18 +17,15 @@ import { ProcedureBookVersionDetailDto } from './dto/responses/procedure-book-ve
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookChecker } from './procedure-book-checker';
+import { embedProcedureBookTargets } from './procedure-book-embedding';
 import {
   checkFailed,
   definitionInvalid,
-  embeddingFailed,
   procedureBookNotFound,
   revisionConflict,
 } from './procedure-book-exceptions';
 import { assertProcedureBookExists } from './procedure-book-lookup';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
-
-/** 임베딩 배치 하나의 시한. 지식 저장소 적재와 같은 값이다(`EmbeddingService`). */
-const EMBED_TIMEOUT_MS = 60_000;
 
 /** 같은 버전 판정에 쓰는 최신 승인 버전의 열 */
 type ApprovalRef = Pick<
@@ -192,7 +185,9 @@ export class ProcedureBookApprovalService {
       ? { config: current, model: current.defaultModel }
       : await this.modelConfigService.resolveEmbedding({ workspaceId });
     const setting: EmbeddingSetting = { configId: config.id, model };
-    const embeddings = await this.embed(
+    const embeddings = await embedProcedureBookTargets(
+      this.llmService,
+      this.logger,
       config,
       model,
       collectEmbeddingTargets(compiled),
@@ -241,43 +236,6 @@ export class ProcedureBookApprovalService {
       return { created: true, version };
     });
     return this.result(saved.created, id, workspaceId, saved.version);
-  }
-
-  /**
-   * 대상 하나에 벡터 하나씩 문서 쪽 입력 유형으로 임베딩한다. 호출이 실패하거나 돌아온 벡터를 그대로 저장할 수 없으면
-   * 502 다. 글을 자르거나 나누지 않는다. 안내 문서 글의 3,000자 한도는 승인 검증이 이미 막았다.
-   * 임베딩 호출은 사용량을 기록하지 않는다(`CLE-AI-USAGE`).
-   */
-  private async embed(
-    config: ModelConfig,
-    model: string,
-    targets: ProcedureBookEmbeddingTarget[],
-  ): Promise<ProcedureBookEmbeddingMaps> {
-    if (targets.length === 0) return assembleEmbeddingMaps([], []);
-    let vectors: unknown[];
-    try {
-      vectors = await this.llmService.embed(
-        config,
-        targets.map((target) => target.text),
-        model,
-        { timeoutMs: EMBED_TIMEOUT_MS },
-        'document',
-      );
-    } catch (err) {
-      this.logger.warn(
-        `Procedure book embedding call failed (config ${config.id}, model ${model}, ${targets.length} targets): ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-      throw embeddingFailed();
-    }
-    if (!isUsableEmbeddingBatch(vectors, targets.length)) {
-      this.logger.warn(
-        `Procedure book embedding returned unusable vectors (config ${config.id}, model ${model}, expected ${targets.length}, got ${vectors.length})`,
-      );
-      throw embeddingFailed();
-    }
-    return assembleEmbeddingMaps(targets, vectors);
   }
 
   private async result(

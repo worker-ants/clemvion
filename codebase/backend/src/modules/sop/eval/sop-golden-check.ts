@@ -18,7 +18,7 @@ import { rawValue } from '../runner/sop-values';
 import type {
   SopGoldenExpect,
   SopGoldenExpectedCase,
-} from './sop-golden-scenario';
+} from './sop-golden-expect';
 
 export interface SopGoldenFailure {
   /** `cases[0].collected.주문번호.source` 같은 경로 */
@@ -153,13 +153,18 @@ function normalizeOffered(map: Record<string, readonly unknown[]>): string {
  * 2. 요청 건의 현재 절차
  * 3. 마친 절차
  */
-function judgedProcedure(item: SopCase): string | null {
+export function judgedProcedure(item: SopCase): string | null {
   const declined =
     item.handoff?.reason === 'unavailable'
       ? item.handoff.detail.procedureId
       : undefined;
   if (typeof declined === 'string') return declined;
   return item.procedureId ?? item.completedProcedureId;
+}
+
+/** 이 턴에 맞는 개념을 고르지 못했는가 */
+export function conceptWasNone(trace: readonly SopTraceEvent[]): boolean {
+  return ofType(trace, 'concept').some((event) => event.data.primary === null);
 }
 
 /** 턴이 어떻게 끝났는지: 개념을 고르지 못했는가, 턴 종료 사유 */
@@ -169,9 +174,7 @@ function checkTurnOutcome(
   fail: Fail,
 ): void {
   if (expect.conceptNone !== undefined) {
-    const none = ofType(trace, 'concept').some(
-      (event) => event.data.primary === null,
-    );
+    const none = conceptWasNone(trace);
     if (none !== expect.conceptNone)
       fail('conceptNone', expect.conceptNone, none);
   }

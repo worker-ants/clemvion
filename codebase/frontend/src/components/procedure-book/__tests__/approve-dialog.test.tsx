@@ -12,6 +12,7 @@ import {
   makeBook,
   STORED_WARNING,
 } from "./procedure-book-fixtures";
+import { makeListItem, makeSummary } from "./scenario-fixtures";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ slug: "team-1" }),
@@ -34,6 +35,12 @@ vi.mock("@/lib/api/procedure-books", async (importActual) => {
     { check: () => checkMock, usages: () => usagesMock, approve: () => approveMock },
   );
 });
+
+const scenariosMock = vi.fn();
+vi.mock("@/lib/api/sop-scenarios", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/api/sop-scenarios")>()),
+  sopScenariosApi: { list: (...args: unknown[]) => scenariosMock(...args) },
+}));
 
 import { ApproveDialog } from "../approve-dialog";
 
@@ -60,6 +67,7 @@ describe("ApproveDialog", () => {
     vi.clearAllMocks();
     useLocaleStore.setState({ locale: "en" });
     checkMock.mockResolvedValue(CHECK_WARNINGS_ONLY);
+    scenariosMock.mockResolvedValue({ items: [] });
     usagesMock.mockResolvedValue([
       { workflowId: "wf-1", workflowName: "주문 응대", nodes: [] },
       { workflowId: "wf-2", workflowName: "반품", nodes: [] },
@@ -75,6 +83,44 @@ describe("ApproveDialog", () => {
     expect(screen.getByText("2 workflows use this procedure book")).toBeInTheDocument();
     expect(checkMock).toHaveBeenCalledWith(BOOK_ID);
     expect(screen.getByText(/Ongoing conversations use the new version/)).toBeInTheDocument();
+  });
+
+  // REQ-SOPSCENARIO-014: 결과는 참고로만 보이고 승인을 막지 않는다.
+  describe("시나리오 결과", () => {
+    const draftResult = (status: "passed" | "failed", draftRevision = 7) =>
+      makeSummary({ status, target: { kind: "draft", draftRevision } });
+
+    it("지금 초안으로 돌린 결과만 세고 실패가 있어도 승인할 수 있어요", async () => {
+      scenariosMock.mockResolvedValue({
+        items: [
+          makeListItem({ id: "s-1", lastDraftResult: draftResult("passed") }),
+          makeListItem({ id: "s-2", lastDraftResult: draftResult("failed") }),
+          makeListItem({ id: "s-3", lastDraftResult: draftResult("passed", 6) }),
+          makeListItem({ id: "s-4" }),
+        ],
+      });
+      await renderDialog();
+
+      const text = await screen.findByTestId("approve-scenarios");
+      expect(text.textContent).toMatch(/2.*4|4.*2/);
+      expect(text).toHaveTextContent("1 passed");
+      expect(text).toHaveTextContent("1 failed");
+      expect(scenariosMock).toHaveBeenCalledWith(BOOK_ID);
+      expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
+    });
+
+    it("시나리오가 없으면 보이지 않아요", async () => {
+      await renderDialog();
+      await screen.findByText("1 warnings remain");
+      expect(screen.queryByTestId("approve-scenarios")).not.toBeInTheDocument();
+    });
+
+    it("결과를 불러오지 못해도 승인할 수 있어요", async () => {
+      scenariosMock.mockRejectedValue(apiError(500, {}));
+      await renderDialog();
+      await screen.findByText("1 warnings remain");
+      expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+    });
   });
 
   it("남은 경고를 화면 언어에 맞는 문장으로 보여 줘요", async () => {

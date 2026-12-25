@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "0f570a2c23ad78982024461dc4a3ba48572b2249d2c52275577aede770481fae"
+content_hash: "4f71c9459f9bf0207355bdfc46b0f841847968c8712cf515b401d212a8514c95"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "851c4e10c78fa159a96999d14ddfbef2b95914b8c0d98f9a8ea9bcba1ef623ac"
-etag: "sha256-db2f306dc8d7fe2bd27a632f1ec1dceed0e6eed51e6c26ffc438c6fc517dd765"
+mirror_sha256: "969359e0e73dddb4bc4034f28c44977a70c0ea6d59f878172889c010497d6039"
+etag: "sha256-ecf411fc488f7335c5fb2911ad9683e5e06ed59ce86611ddd08978a999060642"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -29,13 +29,14 @@ etag: "sha256-db2f306dc8d7fe2bd27a632f1ec1dceed0e6eed51e6c26ffc438c6fc517dd765"
 
 ## BullMQ 큐 목록
 
-현재 등록된 BullMQ 큐는 20개다. "반복 작업" 은 BullMQ job scheduler(`upsertJobScheduler`)로 주기 실행하는 내부 작업이다. 사용자가 만드는 스케줄과 다르다.
+현재 등록된 BullMQ 큐는 21개다. "반복 작업" 은 BullMQ job scheduler(`upsertJobScheduler`)로 주기 실행하는 내부 작업이다. 사용자가 만드는 스케줄과 다르다.
 
 | 큐 | 등록 모듈 | 생산자 | 소비자 | 작업 단위 | 상세 |
 | --- | --- | --- | --- | --- | --- |
 | `execution-run` | `execution-engine.module.ts` | `ExecutionEngineService.execute` (실행 행을 `pending` 으로 저장한 뒤 넣는다) | `ExecutionRunProcessor` (work-stealing, `runExecutionFromQueue`) | 실행의 첫 세그먼트(시작부터 첫 입력 대기나 종료까지). 시작 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
 | `execution-continuation` | `execution-engine.module.ts` | `ContinuationBusService.publish` (WebSocket 게이트웨이·REST 컨트롤러 경유) | `ContinuationExecutionProcessor` | 사용자 입력(폼·버튼·AI 메시지)으로 이어지는 재개 세그먼트. 재개 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
 | `background-execution` | `execution-engine.module.ts` | `ExecutionEngineService.scheduleBackgroundBody` | `BackgroundExecutionProcessor` | Background 노드의 본문 흐름 | [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) |
+| `sop-scenario-run` | `sop-scenarios.module.ts` | `SopScenarioRunService` (편집자가 절차집 화면에서 실행을 누를 때) | `SopScenarioRunProcessor` (동시 처리 2) | 시나리오 실행 1건. 시나리오를 차례로 돌린다. 재시도하지 않는다 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
 | `document-embedding` | `knowledge-base.module.ts` | 지식 저장소 문서 업로드·재임베딩 API·실패 문서 재시도·부팅 시 처리 중 문서 회수 | `DocumentEmbeddingProcessor` (동시 처리 3) | 문서 1건 임베딩 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md). 생산자·소비자·payload 는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
 | `graph-extraction` | `knowledge-base.module.ts` | 임베딩 완료 hook·재추출 API·실패 문서 재시도·부팅 시 처리 중 문서 회수 | `GraphExtractionProcessor` (동시 처리 2) | 문서 1건의 엔티티·관계 추출 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md). 생산자·소비자·payload 는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
 | `agent-memory-extraction` | `agent-memory.module.ts` | `AgentMemoryService.scheduleExtraction`. AI 에이전트·정보 추출기 노드의 `memoryStrategy: 'persistent'` 가 대화 턴 경계에서 비동기로 넣는다. 핫 경로를 막지 않고, 넣기 실패는 흡수한다 | `AgentMemoryExtractionProcessor` (동시 처리 2) | 대화 턴 1건의 메모리 추출. jobId 를 `agent-memory:<workspaceId>:<scopeKey>` 로 고정해 같은 범위의 추출을 직렬화한다. 고정 jobId 는 `removeOnComplete: true` 와 짝으로 둔다. payload 는 상세 문서에 있다 | [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
@@ -146,6 +147,7 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - `codebase/backend/src/modules/websocket/ws-redis-adapter.ts`
 - `codebase/backend/src/common/redis/**/*.ts`
 - `codebase/backend/src/common/throttler/redis-throttler.storage.ts` (`throttle:hit:<key>` · `throttle:block:<key>`)
+- `codebase/backend/src/modules/sop/scenarios/**/*.ts` (`sop-scenario-run` 큐)
 - `codebase/backend/src/modules/system-status/system-status.constants.ts` (`MONITORED_QUEUES`)
 
 ## Rationale

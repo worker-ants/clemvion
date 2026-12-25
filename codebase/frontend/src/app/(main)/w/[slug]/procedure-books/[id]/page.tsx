@@ -43,6 +43,7 @@ import { SopInboxPanel } from "@/components/procedure-book/inbox-panel";
 import { InboxReference } from "@/components/procedure-book/inbox-reference";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { readProcedureBookError } from "@/components/procedure-book/procedure-book-errors";
+import { SopScenarioPanel } from "@/components/procedure-book/scenario-panel";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
 import { useDefinitionEditor } from "@/components/procedure-book/use-definition-editor";
 import { useProcedureBookDetail } from "@/components/procedure-book/use-procedure-book-detail";
@@ -70,7 +71,8 @@ type DetailTab =
   | "check"
   | "versions"
   | "usages"
-  | "inbox";
+  | "inbox"
+  | "scenarios";
 
 /**
  * 절차집 상세(CLE-SOP-BOOK-UI 「상세」, REQ-SOPBOOK-032 · 033).
@@ -80,7 +82,8 @@ type DetailTab =
  * 「그래프」 탭은 같은 편집 상태를 그래프로 그리고 같은 동작 묶음으로 고친다(CLE-SOP-BOOK-UI-GRAPH,
  * REQ-SOPBOOK-041~046). 끌어 옮긴 위치 · 고른 항목은 탭을 보는 동안만 두므로 감출 때 그리지 않는다.
  * 바인딩 편집기는 따로 붙인다.
- * 「보강함」 탭은 처음 열 때 불러오고 그 뒤로는 고른 조건이 남도록 그려 두고 감춘다(CLE-SOP-INBOX).
+ * 「보강함」 탭은 처음 열 때 불러오고 그 뒤로는 고른 조건이 남도록 그려 두고 감춘다(CLE-SOP-INBOX). 「시나리오」 탭도
+ * 처음 열 때 불러오고 적던 시나리오가 남도록 그려 두고 감춘다(CLE-SOP-SCENARIO).
  */
 export default function ProcedureBookDetailPage({
   params,
@@ -97,6 +100,7 @@ export default function ProcedureBookDetailPage({
   const [showImport, setShowImport] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [inboxOpened, setInboxOpened] = useState(false);
+  const [scenariosOpened, setScenariosOpened] = useState(false);
   const [inboxReference, setInboxReference] = useState<{
     tab: DefinitionTab;
     texts: string[];
@@ -296,6 +300,7 @@ export default function ProcedureBookDetailPage({
         value={tab}
         onValueChange={(value) => {
           if (value === "inbox") setInboxOpened(true);
+          if (value === "scenarios") setScenariosOpened(true);
           setTab(value);
         }}
       >
@@ -322,6 +327,7 @@ export default function ProcedureBookDetailPage({
           <TabsTrigger value="versions">{t("procedureBooks.detail.tabs.versions")}</TabsTrigger>
           <TabsTrigger value="usages">{t("procedureBooks.detail.tabs.usages")}</TabsTrigger>
           <TabsTrigger value="inbox">{t("procedureBooks.detail.tabs.inbox")}</TabsTrigger>
+          <TabsTrigger value="scenarios">{t("procedureBooks.detail.tabs.scenarios")}</TabsTrigger>
         </TabsList>
         {canEdit ? (
           <FieldErrorContext.Provider value={editor.reportFieldError}>
@@ -410,6 +416,16 @@ export default function ProcedureBookDetailPage({
               hasUnapprovedChanges={book.hasUnapprovedChanges || editor.dirty}
               canAddConcept={newItem(editorProps.definition, "instances") !== null}
               onAdd={addFromInbox}
+            />
+          </TabsContent>
+        )}
+        {scenariosOpened && (
+          <TabsContent value="scenarios" forceMount className="data-[state=inactive]:hidden">
+            <SopScenarioPanel
+              book={book}
+              draftUnsaved={editor.dirty}
+              onCheckFailed={showCheckResult}
+              onReload={reload}
             />
           </TabsContent>
         )}

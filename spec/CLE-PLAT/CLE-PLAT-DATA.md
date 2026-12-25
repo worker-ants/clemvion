@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA"
 title: "데이터 모델 개요"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "9cdd527270eda4712ee811ce9aae31ec5e6a36c1071b4fdc7b78e22ea1da78aa"
+content_hash: "e5a800f3887643c23779f10e800518ab080140e810a90a8c93d528dbb3768751"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/0-overview.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "e6ac72031139c25ed434fcc2bf316f99f8176c536b48187bb79154999d3d0eb1"
-etag: "sha256-2d724f5b092d92259a0fb55e4e7c47db9d0373fef6634f3e066fca903894eb14"
+mirror_sha256: "535a53ee3057c2cf56f28ef06dbca8782ab6d1e7ddc75ec3544cfbc033c62b5a"
+etag: "sha256-0d73c6c131d5eb8d77595130dcb3e4ad2af20b05fb102fa9fffa5dc69ca509b6"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/1-data-model.md` (§1 엔티티 관계 개요, §1.1 참조의 소속, §2 FK 표기, §3 인덱스 전략, Rationale «`code:` 에 전용 e2e 가드 셋» · «§2 FK 삭제 동작 · 빠진 컬럼» · «쓸 인덱스가 없는 FK 서른하나의 처분»), `spec/data-flow/0-overview.md` (§3.3, §5 벡터 인덱스), `spec/data-flow/12-workspace.md` (Rationale «본문 참조 id 도 저장 전에 소속을 본다») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -127,7 +127,7 @@ erDiagram
   Workspace ||--o{ AgentMemory : "에이전트 메모리"
 ```
 
-그림에 없는 관계: LLM 사용량 기록은 워크플로우·실행·노드 실행을 nullable FK 로 가리킨다. 시크릿 저장소(`SecretStore`)는 `workspace_id` 를 갖지만 FK 가 없다. 소셜 로그인 상태(`auth_oauth_state`)와 OAuth 미리보기(`integration_oauth_preview`)는 10분 만료 일시 행이다. SOP 절차집 두 테이블은 워크스페이스에, SOP 실행 기록 두 테이블은 실행에, SOP 보강함의 처리 기록(`sop_inbox_item`)은 실행과 절차집에 속한다([FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작)).
+그림에 없는 관계: LLM 사용량 기록은 워크플로우·실행·노드 실행을 nullable FK 로 가리킨다. 시크릿 저장소(`SecretStore`)는 `workspace_id` 를 갖지만 FK 가 없다. 소셜 로그인 상태(`auth_oauth_state`)와 OAuth 미리보기(`integration_oauth_preview`)는 10분 만료 일시 행이다. SOP 절차집 두 테이블은 워크스페이스에, SOP 실행 기록 두 테이블은 실행에, SOP 보강함의 처리 기록(`sop_inbox_item`)은 실행과 절차집에, 시나리오 테스트의 세 테이블은 절차집에 속한다([FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작)).
 
 ## 엔티티와 소유 문서
 
@@ -182,6 +182,9 @@ erDiagram
 | SopToolLedgerEntry (`sop_tool_call`) | SOP 쓰기 도구 호출의 실행 키 기록 | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](../CLE-SOP/CLE-SOP-TOOL-CALL.md) |
 | SopTraceEventEntry (`sop_trace_event`) | SOP 턴의 절차 추적 이벤트 | [SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md) |
 | SopInboxItem (`sop_inbox_item`) | 받지 못한 발화의 처리 기록. `procedure_book_id` 는 범위 참조(DB 제약만) | [SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md#데이터-모델) |
+| SopScenario (`sop_scenario`) | 절차집에 딸린 대화 시나리오 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#데이터-모델) |
+| SopScenarioRun (`sop_scenario_run`) | 시나리오를 한 번에 돌린 기록 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#데이터-모델) |
+| SopScenarioResult (`sop_scenario_result`) | 시나리오마다의 턴별 결과 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#데이터-모델) |
 
 표의 «범위 참조» 가 가리킬 수 있는 행의 범위는 [참조의 소속](CLE-PLAT-DATA-REFSCOPE.md#참조의-소속) 이 정한다.
 
@@ -198,10 +201,10 @@ erDiagram
    - WebhookEndpointReservation: `endpoint_path` 가 PK 다. 예약하는 대상이 곧 경로라 별도 id 가 할 일이 없다.
    - ChunkEntity: `(chunk_id, entity_id)` 복합 PK 다.
    - 통합 OAuth 미리보기 토큰(`integration_oauth_preview`): `preview_token`(VARCHAR(64), `'tmp_'` + hex 32자)이 PK 다([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md)).
-2. **시각 컬럼**: 대개 생성 시각 `created_at` 과 수정 시각 `updated_at` 을 둔다. `updated_at` 은 DB 트리거 `update_updated_at_column`(V001)이 갱신한다. SOP 실행 기록 두 테이블은 이 둘이 없다. `sop_tool_call` 은 시작 기록 시각 `started_at` 과 끝맺은 시각 `finished_at` 을 두고([호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)), `sop_trace_event` 는 이벤트 시각 `at` 을 둔다.
+2. **시각 컬럼**: 대개 생성 시각 `created_at` 과 수정 시각 `updated_at` 을 둔다. `updated_at` 은 DB 트리거 `update_updated_at_column`(V001)이 갱신한다. SOP 실행 기록 두 테이블은 이 둘이 없다. `sop_tool_call` 은 시작 기록 시각 `started_at` 과 끝맺은 시각 `finished_at` 을 두고([호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)), `sop_trace_event` 는 이벤트 시각 `at` 을 둔다. `sop_scenario_run` 은 `updated_at` 대신 상태마다의 시각을 두고 `sop_scenario_result` 는 시각이 없다.
 3. **nullable 표기**: 컬럼 타입 뒤의 `?`(예: `String?`, `UUID?`)는 NULL 을 허용한다는 뜻이다.
 4. **FK 표기**: FK 컬럼은 `FK → 부모 (삭제 동작)` 으로 적는다. 모든 FK 행에 삭제 동작을 적는다. 동작 목록은 [FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작) 에 있다. 범위 참조([범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약))는 괄호에 범위를 덧붙인다. 예: `FK → Workflow (CASCADE, 같은 워크스페이스)`, `FK → Node (SET NULL, 같은 워크플로우)`. 이 표기의 SET NULL 은 참조 컬럼만 비운다.
-5. **워크스페이스 소속**: 워크스페이스 리소스는 `workspace_id` 로 워크스페이스에 속하고, 워크스페이스를 지우면 CASCADE 로 함께 지워진다. `workspace_id` 에 FK 가 없는 테이블은 셋이다. 시크릿 저장소는 앱이 트리거 단위로 정리한다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). SOP 실행 기록 두 테이블(`sop_tool_call` · `sop_trace_event`)은 `execution_id` FK(CASCADE)로 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. `sop_tool_call` 의 `workspace_id` 는 실행 키 유일성 `(workspace_id, action_key)` 에 쓰인다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)). `sop_inbox_item` 의 `workspace_id` 는 절차집을 가리키는 복합 FK 에만 들고 절차집이 지워질 때 함께 지워진다.
+5. **워크스페이스 소속**: 워크스페이스 리소스는 `workspace_id` 로 워크스페이스에 속하고, 워크스페이스를 지우면 CASCADE 로 함께 지워진다. `workspace_id` 에 FK 가 없는 테이블은 셋이다. 시크릿 저장소는 앱이 트리거 단위로 정리한다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). SOP 실행 기록 두 테이블(`sop_tool_call` · `sop_trace_event`)은 `execution_id` FK(CASCADE)로 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. `sop_tool_call` 의 `workspace_id` 는 실행 키 유일성 `(workspace_id, action_key)` 에 쓰인다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)). `sop_inbox_item` · `sop_scenario` · `sop_scenario_run` 의 `workspace_id` 는 절차집을 가리키는 복합 FK 에만 들고 절차집이 지워질 때 함께 지워진다.
 6. **비정규화 컬럼**: 조회를 빠르게 하려고 부모의 부모를 함께 적는 컬럼이 있다. 활동 로그의 `workflow_id`, 청크의 `knowledge_base_id`, 테스트 데이터셋의 `workspace_id` 가 그 예다. 테스트 데이터셋의 `workspace_id` 는 복합 외래 키(composite foreign key, 복합 FK)가 워크플로우의 워크스페이스와 같게 지킨다([범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약)).
 7. **스키마의 기준**: 스키마는 Flyway SQL 마이그레이션이 만들고 ORM(TypeORM)이 만들지 않는다(`synchronize: false`). 엔티티 파일(`*.entity.ts`)과 마이그레이션이 다르면 마이그레이션이 기준이다. 둘 사이의 drift 는 e2e 가드 `entity-schema-declarations` 가 잡는다. 인덱스와 제약은 선언에서 DB 한 방향으로, 컬럼 정의는 양방향으로 대조한다. 관계 FK 는 선언한 컬럼 그대로이거나, 선언한 단일 컬럼 뒤에 같은 범위 컬럼(`workspace_id` · `workflow_id`)을 자식 · 부모에 하나씩 덧붙인 복합 FK 면 같다고 본다. 그런 복합 FK 의 SET NULL 은 참조 컬럼만 비워야 한다([Rationale](CLE-PLAT-DATA-FK.md#워크스페이스-범위-참조를-복합-fk-로도-막는다)).
 8. **응답 노출**: 해시·토큰 같은 민감 컬럼을 API 응답에서 빼는 규칙은 엔티티 소유 문서가 정한다. 예: 사용자 민감 컬럼 7개는 [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md).
@@ -210,7 +213,7 @@ erDiagram
 
 - [데이터 모델 개요 — 참조의 소속](CLE-PLAT-DATA-REFSCOPE.md): 요청 본문 참조 id 의 소속 규칙, 거부 응답, 저장된 교차 행이 실행에 닿을 때의 동작. 교차 행의 진입 경로별 응답 기준은 REQ-WEBHOOK-047 · REQ-CHAT-059 · REQ-SCHED-034 · REQ-SCHED-035(각 소유 문서)다.
 - [데이터 모델 개요 — 노드의 통합 참조](CLE-PLAT-DATA-INTREF.md): 노드 `config` 안 통합 참조의 위치 목록, 값 판정, 경로별 거절 · 비우기. 실행 시점 판정은 REQ-INTMGMT-058 · REQ-INTMGMT-059(통합 관리)를 따른다.
-- [데이터 모델 개요 — 외래 키와 범위 제약](CLE-PLAT-DATA-FK.md): 범위 참조 열아홉의 복합 FK 와 부모별 FK 삭제 동작.
+- [데이터 모델 개요 — 외래 키와 범위 제약](CLE-PLAT-DATA-FK.md): 범위 참조를 막는 복합 FK 와 부모별 FK 삭제 동작.
 - [데이터 모델 개요 — 인덱스 전략](CLE-PLAT-DATA-INDEX.md): 인덱스 원칙, 벡터 인덱스, 영역별 인덱스 목록.
 
 ## 참조의 소속
