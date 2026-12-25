@@ -14,7 +14,7 @@ import {
   useReactFlow,
   type Edge,
   type EdgeMouseHandler,
-  type NodeChange,
+  type NodeChangeset,
   type NodeMouseHandler,
   type OnConnectEnd,
 } from "@xyflow/react";
@@ -157,11 +157,8 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
     setConnect(null);
   }, [setSelection]);
 
-  const onNodesChange = useCallback((changes: NodeChange<GraphFlowNode>[]) => {
-    const moves = changes.filter(
-      (change): change is Extract<NodeChange<GraphFlowNode>, { type: "position" }> =>
-        change.type === "position" && change.position !== undefined,
-    );
+  const onNodesChange = useCallback((changes: NodeChangeset<GraphFlowNode>) => {
+    const moves = changes.getByType("position").filter((change) => change.position !== undefined);
     if (moves.length === 0) return;
     setDragged((prev) => {
       const out = new Map(prev);
@@ -289,6 +286,8 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
             deleteKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
+            elevateEdgesOnSelect={false}
+            forceColorMode="light"
             fitView
             fitViewOptions={FIT_VIEW_OPTIONS}
             proOptions={{ hideAttribution: true }}

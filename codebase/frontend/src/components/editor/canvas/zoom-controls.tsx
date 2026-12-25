@@ -1,6 +1,6 @@
 "use client";
 
-import { Panel, useReactFlow, useStore } from "@xyflow/react";
+import { Panel, useReactFlow, useViewportStore } from "@xyflow/react";
 import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -24,21 +24,25 @@ const ZOOM_STEP = 5;
  * Shared `fitView` options so every Fit affordance (this overlay's Fit button,
  * the canvas's `onInit`, and the `fit-view` context-menu action) frames the
  * graph identically. Exported alongside the zoom bounds as the single source.
+ *
+ * 여백은 화면 폭 · 높이의 1/12 이다. React Flow v12 의 `padding: 0.2` 와 같은 값이고 v13 부터는
+ * 숫자가 px 라서 퍼센트로 적는다. React Flow 가 여백을 px 로 내림하므로 1/12 보다 아주 조금 크게
+ * 적어야 12 로 나누어떨어지는 크기에서 1px 줄지 않는다.
  */
-export const FIT_VIEW_OPTIONS = { padding: 0.2 } as const;
+export const FIT_VIEW_OPTIONS = { padding: "8.33333334%" } as const;
 
 /**
  * Bottom-left overlay: zoom out/in buttons, a zoom-level slider + live percent
  * readout, and Fit. Spec §6 / §3.1 — the slider and percent were previously
  * Planned; the three buttons were already implemented.
  *
- * Subscribes to `transform[2]` (zoom) only via `useStore` so panning doesn't
+ * Subscribes to `transform[2]` (zoom) only via `useViewportStore` so panning doesn't
  * re-render this overlay — only zoom changes do.
  */
 export function ZoomControls() {
   const t = useT();
   const { zoomIn, zoomOut, fitView, zoomTo } = useReactFlow();
-  const zoom = useStore((s) => s.transform[2]);
+  const zoom = useViewportStore((s) => s.transform[2]);
 
   const rawPercent = Math.round(zoom * 100);
   // Clamp only what the range input renders — the thumb must stay within

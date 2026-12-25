@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import type { ReactFlowInstance } from "@xyflow/react";
+import { NodeChangeset, type ReactFlowInstance } from "@xyflow/react";
 import { registerCanvasFocusBridge } from "@/lib/stores/canvas-focus-bridge";
 import { useEditorStore } from "@/lib/stores/editor-store";
 
@@ -15,11 +15,13 @@ export function useCanvasNodeFocus(
       const { nodes, onNodesChange, selectNode } = useEditorStore.getState();
       if (!nodes.some((node) => node.id === nodeId)) return;
       onNodesChange(
-        nodes.map((node) => ({
-          type: "select" as const,
-          id: node.id,
-          selected: node.id === nodeId,
-        })),
+        new NodeChangeset(
+          nodes.map((node) => ({
+            type: "select" as const,
+            id: node.id,
+            selected: node.id === nodeId,
+          })),
+        ),
       );
       // 이미 선택된 노드면 선택이 바뀌지 않아 React Flow 가 알리지 않는다. 닫힌 설정 패널을 열려면 직접 고른다.
       selectNode(nodeId);

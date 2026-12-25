@@ -5,14 +5,16 @@ import { useEditorStore } from "@/lib/stores/editor-store";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { IntegrationListProvider } from "../integration-list-context";
 
-// ReactFlow 의 Handle/useStore/useUpdateNodeInternals stub — 본 테스트 관심사는
+// ReactFlow 의 Handle/useNodesStore/useViewportStore/useUpdateNodeInternals stub — 본 테스트 관심사는
 // §5 Missing integration 배지뿐이므로 실제 <ReactFlow> 인스턴스를 요구하는
 // 훅/컴포넌트를 가볍게 stub 한다 (custom-node-graph-warning.test.tsx 와 동일 패턴).
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Left: "left", Right: "right" },
-  useStore: (selector: (s: { transform: number[]; nodes: unknown[] }) => unknown) =>
-    selector({ transform: [0, 0, 1], nodes: [] }),
+  useViewportStore: (selector: (s: { transform: number[] }) => unknown) =>
+    selector({ transform: [0, 0, 1] }),
+  useNodesStore: (selector: (s: { nodes: unknown[] }) => unknown) =>
+    selector({ nodes: [] }),
   useUpdateNodeInternals: () => () => {},
 }));
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { useEffect, type ReactNode } from "react";
+import type { NodeChangeset } from "@xyflow/react";
 import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { createWrapper, DANGLING_NEXT, DANGLING_NEXT_KO, makeBook, STORED_WARNING } from "./procedure-book-fixtures";
@@ -30,6 +31,7 @@ interface StubNode {
   type: string;
   data: Record<string, unknown>;
   selected?: boolean;
+  position?: { x: number; y: number };
 }
 interface StubEdge {
   id: string;
@@ -45,6 +47,7 @@ interface StubFlowProps {
   onEdgeClick?: (event: unknown, edge: StubEdge) => void;
   onPaneClick?: () => void;
   onConnectEnd?: (event: unknown, state: unknown) => void;
+  onNodesChange?: (changes: NodeChangeset) => void;
   nodesConnectable?: boolean;
   children?: ReactNode;
 }
@@ -98,7 +101,7 @@ vi.mock("@xyflow/react", () => ({
   Position: { Left: "left", Right: "right", Top: "top", Bottom: "bottom" },
   MarkerType: { ArrowClosed: "arrowclosed" },
   useReactFlow: () => flow,
-  useStore: (selector: (state: { transform: number[] }) => unknown) => selector({ transform: [0, 0, 1] }),
+  useViewportStore: (selector: (state: { transform: number[] }) => unknown) => selector({ transform: [0, 0, 1] }),
 }));
 
 // 툴바는 실제 것을 그린다. 메뉴가 막아 화면에서 누르기 어려운 호출을 확인하려고 받은 값만 남긴다.
@@ -537,6 +540,25 @@ describe("그래프 탭 — 폼에서 고칠 때 다시 그리는 범위", () =>
     expect(flowProps!.onNodeClick).toBe(onNodeClick);
     expect(flowProps!.onEdgeClick).toBe(onEdgeClick);
     expect(flowProps!.onPaneClick).toBe(onPaneClick);
+  });
+
+  it("노드를 끌면 그 노드만 옮기고 다른 종류의 변경은 받지 않는다", async () => {
+    const { NodeChangeset } = await vi.importActual<typeof import("@xyflow/react")>("@xyflow/react");
+    renderTab();
+    const before = new Map(flowProps!.nodes.map((n) => [n.id, n.position]));
+    act(() =>
+      flowProps!.onNodesChange!(
+        new NodeChangeset([
+          { type: "select", id: "procedure:1", selected: true },
+          { type: "position", id: "procedure:2", position: { x: 11, y: 22 }, dragging: true },
+          { type: "position", id: "procedure:2", dragging: false },
+        ]),
+      ),
+    );
+    const nodes = flowProps!.nodes;
+    expect(nodes.find((n) => n.id === "procedure:2")!.position).toEqual({ x: 11, y: 22 });
+    expect(nodes.filter((n) => n.position !== before.get(n.id)).map((n) => n.id)).toEqual(["procedure:2"]);
+    expect(nodes.filter((n) => n.selected)).toEqual([]);
   });
 
   it("이름을 고치면 그 노드만 새 객체이고 간선 목록은 그대로다", () => {

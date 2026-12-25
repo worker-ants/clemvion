@@ -5,6 +5,7 @@ import {
   ReactFlow,
   Background,
   BackgroundVariant,
+  NodeChangeset,
   Panel,
 } from "@xyflow/react";
 import type {
@@ -377,7 +378,7 @@ export function WorkflowCanvas() {
   // §1.2 — 출력 포트에서 드래그를 시작해 유효한 target 없이 빈 영역(pane)에 드롭하면, 그
   // 드롭 위치에 노드 추가 검색 팝업을 열고 선택한 노드를 연결원의 첫 입력 포트로 자동
   // 연결한다(`NodeSearchPopupState.dragSource` 에 연결원 기록 → handleAddNodeFromSearch 가
-  // 소비). React Flow v12 는 connectionState.fromNode/fromHandle 로 연결원을, isValid 로 드롭
+  // 소비). React Flow 는 connectionState.fromNode/fromHandle 로 연결원을, isValid 로 드롭
   // 유효성을 제공한다. 입력 포트(target 타입) 시작 역방향 드래그는 §1.3 소관이라 여기선 제외.
   const onConnectEnd = useCallback<OnConnectEnd>(
     (event, connectionState) => {
@@ -480,19 +481,21 @@ export function WorkflowCanvas() {
             ...((node.data?.config as Record<string, unknown>) ?? {}),
           });
           // Toggle isDisabled in the node data
-          onNodesChange([
-            {
-              type: "replace" as const,
-              id: nodeId,
-              item: {
-                ...node,
-                data: {
-                  ...node.data,
-                  isDisabled: !node.data?.isDisabled,
+          onNodesChange(
+            new NodeChangeset([
+              {
+                type: "replace" as const,
+                id: nodeId,
+                item: {
+                  ...node,
+                  data: {
+                    ...node.data,
+                    isDisabled: !node.data?.isDisabled,
+                  },
                 },
               },
-            },
-          ]);
+            ]),
+          );
           break;
         }
         case "delete":
@@ -537,7 +540,9 @@ export function WorkflowCanvas() {
           break;
         case "select-all":
           onNodesChange(
-            nodes.map((n) => ({ type: "select" as const, id: n.id, selected: true })),
+            new NodeChangeset(
+              nodes.map((n) => ({ type: "select" as const, id: n.id, selected: true })),
+            ),
           );
           break;
         case "fit-view":
@@ -860,7 +865,10 @@ export function WorkflowCanvas() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
+        elevateEdgesOnSelect={false}
+        forceColorMode="light"
         fitView
+        fitViewOptions={FIT_VIEW_OPTIONS}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         deleteKeyCode={["Delete", "Backspace"]}

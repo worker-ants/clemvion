@@ -1,3 +1,10 @@
+/*
+ * React Flow v13 의 스타일은 `@layer xyflow` 안에 있다. 이 레이어를 Tailwind 레이어들보다 뒤에 두어야
+ * preflight 와 일반 유틸리티 클래스를 이긴다(레이어가 없던 v12 와 같은 순서). 레이어 순서는 이름이 처음
+ * 나온 순서로 정해진다. 루트 레이아웃이 이 파일을 페이지의 스타일보다 먼저 읽으므로 여기서 선언한다.
+ * 이 파일의 `.react-flow__*` 규칙은 레이어 밖이라 늘 xyflow 를 이긴다.
+ */
+@layer theme, base, components, utilities, xyflow;
 @import "tailwindcss";
 
 /*

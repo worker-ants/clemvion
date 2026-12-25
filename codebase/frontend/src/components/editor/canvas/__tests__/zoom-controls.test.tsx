@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 // --- @xyflow/react mock -----------------------------------------------------
-// Panel just renders its children; useReactFlow exposes spies; useStore feeds a
+// Panel just renders its children; useReactFlow exposes spies; useViewportStore feeds a
 // fake transform whose z-component is the live zoom (per-test via mockZoom).
 let mockZoom = 1;
 const zoomIn = vi.fn();
@@ -12,11 +12,11 @@ const zoomTo = vi.fn();
 vi.mock("@xyflow/react", () => ({
   Panel: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   useReactFlow: () => ({ zoomIn, zoomOut, fitView, zoomTo }),
-  useStore: (selector: (s: { transform: number[] }) => unknown) =>
+  useViewportStore: (selector: (s: { transform: number[] }) => unknown) =>
     selector({ transform: [0, 0, mockZoom] }),
 }));
 
-import { ZoomControls, MIN_ZOOM, MAX_ZOOM } from "../zoom-controls";
+import { ZoomControls, FIT_VIEW_OPTIONS, MIN_ZOOM, MAX_ZOOM } from "../zoom-controls";
 
 function renderControls(zoom = 1) {
   mockZoom = zoom;
@@ -76,6 +76,6 @@ describe("ZoomControls", () => {
     fireEvent.click(screen.getByLabelText("축소"));
     expect(zoomOut).toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText("화면에 맞추기"));
-    expect(fitView).toHaveBeenCalledWith({ padding: 0.2 });
+    expect(fitView).toHaveBeenCalledWith(FIT_VIEW_OPTIONS);
   });
 });
