@@ -13,7 +13,7 @@ type FieldSpec = ProcedureBookTool['input'][string];
 type OutputFieldSpec = ProcedureBookTool['output'][string];
 
 /** 규격에 맞는 단일 값인가. 객체 · 배열은 어떤 종류에도 맞지 않는다. */
-function matchesKind(spec: FieldSpec, value: unknown): boolean {
+export function matchesKind(spec: FieldSpec, value: unknown): boolean {
   switch (spec.kind) {
     case 'string':
     case 'text':
