@@ -2,21 +2,21 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "34b1542b5737fc3eceb630bedcd7aec51364a90a0b7e299aad78076b6cf25ce0"
+content_hash: "294eab4fffc26fdcbce6601c70809c32f28c9e3a64e40d8e7dc557409545c939"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "808b782dd5c1df686d17ca5624f4d7c3ee21187d2c6fd8d5597f31cca31fbbd0"
-etag: "sha256-58b0614ff9ae4b08dc005d93200b658a8f0ef4b9ae2aacd8e03be10fe53b92da"
+mirror_sha256: "9a460d8251652b13174a9396c2267efd671777f28712cf01849c42755ac742d7"
+etag: "sha256-90ea45edd421403d87a3267a5878b970d9d370613bd5e6d92db958906fce8582"
 ---
-> 구현 상태: 구현됨 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터, 6단계 SOP 실행기 연결). 이메일 · 웹훅 대상은 미구현 (NERV Task `CLE-T-C1GEEQ`)
+> 구현 상태: 구현됨 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터, 6단계 SOP 실행기 연결, 이메일 · 웹훅 대상)
 
 ## 개요
 
@@ -384,7 +384,7 @@ Cafe24 · MakeShop 은 자격 증명 완전성을 `send` 에서 보지만 HTTP �
 
 브리지는 노드 핸들러 의존성에서 실행 층을 받는다. 브리지를 만드는 AI 에이전트 노드는 의존성 묶음(`HandlerDependencies`)만 받고 Nest 컨테이너를 직접 보지 않는다. 실행 층을 provider 로 두면 브리지 테스트가 실행 층 대역을 넣을 수 있고 API 클라이언트 주입도 한 곳에서 한다.
 
-- 노드 핸들러는 지금처럼 인스턴스를 직접 만든다. 실행 층은 상태가 없어서 인스턴스가 둘이어도 동작이 같고, 노드까지 바꾸면 2단계에서 고정한 노드 테스트의 조립 코드가 함께 바뀐다.
+- 노드 핸들러는 지금처럼 인스턴스를 직접 만든다. 인스턴스가 둘이어도 결과가 같고, 노드까지 바꾸면 2단계에서 고정한 노드 테스트의 조립 코드가 함께 바뀐다.
 - 2026-12-19: SOP 도구 실행기가 붙으면서 provider 등록을 `IntegrationOpsModule` 한 곳에 모았다. API 클라이언트를 잇는 코드가 한 벌로 남는다.
 - 2026-12-25: SMTP 연결 풀이 들어왔지만 인스턴스마다 결과가 같아 그대로 둔다([근거](CLE-NODE-INT-COMMON-OPS-MSG.md#smtp-연결-풀은-실행-층-인스턴스마다-둔다)).
 - 기각한 안: 실행 층을 쓰는 모듈마다 provider 를 등록한다. 인스턴스와 클라이언트를 잇는 코드가 모듈 수만큼 생긴다.
