@@ -179,6 +179,7 @@ describe('확인 카드에서 고객이 지운 값과 요청 건을 연 메시�
     ['선택형 값을 빈 글로 보내면', '사유', { reason: '' }],
     ['선택형 값을 null 로 보내면', '사유', { reason: null }],
     ['선택형 값에 없는 이름을 보내면', '사유', { reason: '기타' }],
+    ['글 값을 빈 글로 보내면', '주문번호', { orderNo: '' }],
     ['글 값을 null 로 보내면', '주문번호', { orderNo: null }],
   ])('%s 첫 메시지에서 다시 읽지 않고 묻는다', async (_how, name, changes) => {
     const ports = setup();

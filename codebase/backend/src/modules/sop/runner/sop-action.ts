@@ -3,7 +3,11 @@
  * 근거: NERV `CLE-SOP-TURN-HITL` 「자동화 수준 (5단계)」 「확인 카드」 「실행 (6단계)」 「결과 검증 (7단계)」,
  * `CLE-SOP-TURN-CASE` 「종료 판단 (8단계)」 「잠금」, `CLE-SOP-TURN-VALID` 「의미 검증」.
  */
-import { type CompiledProcedure, isInternalField } from '../book';
+import {
+  type CompiledProcedure,
+  isInternalField,
+  type ProcedureBookNeed,
+} from '../book';
 import {
   buildArgs,
   discardInputs,
@@ -42,6 +46,7 @@ import {
   namedValue,
 } from './sop-value-names';
 import {
+  checkNeedSchema,
   hasValue,
   isComposedText,
   llmActionParams,
@@ -426,12 +431,23 @@ export type SopCardResponseResult =
   'execute' | 'blocked' | 'reacquire' | 'moved' | 'ended';
 
 /**
+ * 카드에서 받은 값을 필요 값 규격의 값으로 바꾼다. 비웠거나 규격에 맞지 않으면 undefined 다. 화면은 비운 칸을 빈 글로,
+ * 수 · 불리언으로 바꾸지 못한 글을 그 글 그대로 보낼 수 있다. 선택형 값은 값 이름도 받는다.
+ */
+function cardValueOf(need: ProcedureBookNeed, given: unknown): unknown {
+  if (need.type.kind === 'enum') return enumValueOf(need.type, given);
+  if (given === null || given === undefined) return undefined;
+  const checked = checkNeedSchema(need, given);
+  return checked.ok ? checked.value : undefined;
+}
+
+/**
  * 카드에서 고친 값을 케이스에 반영한다. `changes` 의 키는 카드 값의 `name`(action 입력 이름)이다.
  * 모르는 키와 읽기 전용 값(API · 앞선 출력) · 내부용 값은 버린다.
- * 선택형 값은 값 이름을 값으로 되돌리고, 선택지에 없으면 값을 지워 다시 얻게 한다.
+ * 규격에 맞는 값은 넣고, 비웠거나 규격에 맞지 않으면 값을 지워 다시 얻게 한다({@link cardValueOf}).
  *
  * 비우거나 고친 값은 요청 건을 연 메시지에서 다시 읽지 않는다. 그 메시지에는 고객이 고치기 전 값이 그대로 있다. 값을 비운
- * 것과 선택지에 없는 값을 보낸 것은 가르지 않는다. 어느 쪽이든 고객이 카드에 있던 값을 쓰지 않겠다고 답한 것이다.
+ * 것과 규격에 맞지 않는 값을 보낸 것은 가르지 않는다. 어느 쪽이든 고객이 카드에 있던 값을 쓰지 않겠다고 답한 것이다.
  */
 function applyCardChanges(
   item: SopCase,
@@ -455,8 +471,7 @@ function applyCardChanges(
     ) {
       continue;
     }
-    const value =
-      need.type.kind === 'enum' ? enumValueOf(need.type, given) : given;
+    const value = cardValueOf(need, given);
     if (value === undefined) delete item.values[name];
     else item.values[name] = { value, source: 'user' };
     stopReadingFromOrigin(item, name);
