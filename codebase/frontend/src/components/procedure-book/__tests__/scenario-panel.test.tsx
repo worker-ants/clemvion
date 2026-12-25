@@ -432,6 +432,20 @@ describe("SopScenarioPanel", () => {
       expect(screen.queryByText("Matches expected")).not.toBeInTheDocument();
     });
 
+    it("가려서 출처를 알 수 없는 값은 가린 표시만 보인다", async () => {
+      withResult();
+      const [turn] = makeResult().turns;
+      const [item] = turn.actual!.cases;
+      const collected = { orderToken: { value: "***", source: null }, orderNo: { value: "A-1", source: "user" } };
+      api.getResult.mockResolvedValue(
+        makeResult({ turns: [{ ...turn, actual: { ...turn.actual!, cases: [{ ...item, collected }] } }] }),
+      );
+      await renderPanel();
+      await openScenario();
+      const values = await screen.findByText(/orderToken/);
+      expect(values.textContent!.split("\n")).toEqual(["orderToken = ***", expect.stringMatching(/^orderNo = A-1 \(.+\)$/)]);
+    });
+
     // REQ-SOPSCENARIO-007: 버튼은 편집 중인 기대만 채우고 저장은 편집자가 한다.
     it("「이 결과를 기대로」는 저장 요청 없이 편집 중인 기대만 채운다", async () => {
       withResult();

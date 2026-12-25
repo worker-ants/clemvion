@@ -1,4 +1,5 @@
 import { redactStoredDataForResponse } from '../../../shared/utils/redact-stored-error';
+import { isMaskedMarker } from '../../../shared/utils/sanitize-error-message';
 import {
   type UserNames,
   userRef,
@@ -18,7 +19,10 @@ import type {
   SopScenarioRunItemRow,
   SopScenarioRunRow,
 } from './sop-scenario-run.query';
-import type { SopScenarioTurnResultDto } from './dto/responses/sop-scenario-turn-response.dto';
+import type {
+  SopScenarioActualDto,
+  SopScenarioTurnResultDto,
+} from './dto/responses/sop-scenario-turn-response.dto';
 import type { SopScenarioStoredTurn } from './sop-scenario-play';
 import type { SopScenario } from './sop-scenario.entity';
 import type {
@@ -142,7 +146,7 @@ export function presentScenarioTurn(
   return {
     input: turn.input ?? null,
     reply: turn.reply ?? null,
-    actual: turn.actual ?? null,
+    actual: turn.actual ? presentScenarioActual(turn.actual) : null,
     judged: turn.judged ?? null,
     failures:
       turn.failures?.map(({ path, expected, actual }) => ({
@@ -154,5 +158,26 @@ export function presentScenarioTurn(
     usage: turn.usage ?? null,
     stop: turn.stop ?? null,
     truncated: turn.truncated ?? [],
+  };
+}
+
+/**
+ * 필요 값의 이름이 자격 증명 이름이면 마스킹이 `{ value, source }` 를 통째로 마커 글로 바꾼다. 그런 값도 선언한 모양으로
+ * 돌려준다. 출처는 함께 가려져 알 수 없다.
+ */
+function presentScenarioActual(
+  actual: NonNullable<SopScenarioStoredTurn['actual']>,
+): SopScenarioActualDto {
+  return {
+    ...actual,
+    cases: actual.cases.map((item) => ({
+      ...item,
+      collected: Object.fromEntries(
+        Object.entries(item.collected).map(([name, got]) => [
+          name,
+          isMaskedMarker(got) ? { value: got, source: null } : got,
+        ]),
+      ),
+    })),
   };
 }

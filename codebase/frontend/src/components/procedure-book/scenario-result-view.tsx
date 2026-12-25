@@ -343,7 +343,10 @@ function ActualCase({ n, item }: { n: number; item: SopScenarioActualCase }) {
     [
       t("procedureBooks.scenarios.expect.collected"),
       Object.entries(item.collected)
-        .map(([name, { value, source }]) => `${name} = ${formatTraceValue(value)} (${valueSourceLabel(t, source)})`)
+        .map(([name, { value, source }]) => {
+          const text = `${name} = ${formatTraceValue(value)}`;
+          return source === null ? text : `${text} (${valueSourceLabel(t, source)})`;
+        })
         .join("\n"),
     ],
   ];

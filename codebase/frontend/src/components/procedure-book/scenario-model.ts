@@ -298,10 +298,11 @@ export function fillExpectation(
     if (item.pendingAction && usable(`${at}.pendingAction`, item.pendingAction.toolContractId)) {
       want.pendingAction = item.pendingAction;
     }
-    const collected = Object.entries(item.collected).filter(
-      ([name, { value, source }]) =>
-        source !== "llm-composed" && isExpectable(value) && usable(`${at}.collected.${name}`, value),
-    );
+    const collected = Object.entries(item.collected).flatMap(([name, { value, source }]) => {
+      if (source === "llm-composed" || !isExpectable(value) || !usable(`${at}.collected.${name}`, value)) return [];
+      // 출처가 null 인 값은 가린 값이라 앞에서 걸러진다.
+      return source === null ? [] : [[name, { value, source }] as const];
+    });
     if (collected.length > 0) want.collected = Object.fromEntries(collected);
     return want;
   });

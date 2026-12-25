@@ -246,6 +246,7 @@ describe("이 결과를 기대로 (REQ-SOPSCENARIO-007)", () => {
             collected: {
               비밀번호: { value: "***", source: "user" },
               주소: { value: "https://***@shop.test", source: "user" },
+              orderToken: { value: "***", source: null },
               본문: { value: "잘린 글", source: "user" },
               주문번호: { value: "1001", source: "user" },
             },
@@ -268,6 +269,7 @@ describe("이 결과를 기대로 (REQ-SOPSCENARIO-007)", () => {
       "cases[0].asks",
       "cases[0].collected.비밀번호",
       "cases[0].collected.주소",
+      "cases[0].collected.orderToken",
       "cases[0].collected.본문",
     ]);
   });

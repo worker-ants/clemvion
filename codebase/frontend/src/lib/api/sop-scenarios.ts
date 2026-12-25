@@ -246,7 +246,8 @@ export interface SopScenarioActualCase {
   status: string;
   asks: string[];
   options: string[];
-  collected: Record<string, { value: unknown; source: string }>;
+  /** 필요 값의 이름이 자격 증명 이름이면 값이 가려져 오고 `source` 는 null 이다. */
+  collected: Record<string, { value: unknown; source: string | null }>;
   handoff: string | null;
   pendingAction: { toolContractId: string } | null;
 }

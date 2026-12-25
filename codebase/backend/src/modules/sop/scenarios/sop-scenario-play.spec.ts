@@ -20,7 +20,10 @@ import {
 import * as runTurnModule from '../runner/sop-run-turn';
 import { SopTurnAbortedError } from '../runner/sop-turn-runtime';
 import { presentScenarioTurn } from './sop-scenario-presenter';
-import { SopScenarioTurnResultDto } from './dto/responses/sop-scenario-turn-response.dto';
+import {
+  SopScenarioCollectedValueDto,
+  SopScenarioTurnResultDto,
+} from './dto/responses/sop-scenario-turn-response.dto';
 import {
   sopScenarioDefinitionSchema,
   type SopScenarioDefinitionInput,
@@ -81,8 +84,10 @@ interface Played {
 }
 
 let turnContract: DtoContract;
+let collectedContract: DtoContract;
 beforeAll(async () => {
   turnContract = await contractForDto(SopScenarioTurnResultDto);
+  collectedContract = await contractForDto(SopScenarioCollectedValueDto);
 });
 
 /** 턴을 저장했다가 읽어 응답 모양으로 바꾼다. */
@@ -813,6 +818,39 @@ describe('toStoredSopScenarioTurn', () => {
     });
     expect(JSON.stringify(stored)).not.toContain('sk-live-123456');
     expect(JSON.stringify(stored)).toContain('A100');
+  });
+
+  it('받은 값의 이름이 자격 증명 이름이면 값만 가리고 응답의 모양은 지킨다', () => {
+    const presented = present({
+      ...turn,
+      actual: {
+        ...turn.actual!,
+        cases: [
+          {
+            concept: 'order-cancel',
+            procedure: 'cancel',
+            status: 'done',
+            asks: [],
+            options: [],
+            collected: {
+              orderToken: { value: 'tok-123456', source: 'user' },
+              주문번호: { value: 'A100', source: 'user' },
+            },
+            handoff: null,
+            pendingAction: null,
+          },
+        ],
+      },
+    });
+    const { collected } = presented.actual!.cases[0];
+    expect(collected).toEqual({
+      orderToken: { value: '***', source: null },
+      주문번호: { value: 'A100', source: 'user' },
+    });
+    // 키가 이름마다 달라 턴의 계약 대조는 이 값까지 내려가지 않는다. 그래서 값마다 따로 본다.
+    for (const value of Object.values(collected)) {
+      assertMatchesContract(value, collectedContract);
+    }
   });
 
   it('긴 글을 자르고 자른 자리를 남긴다', () => {

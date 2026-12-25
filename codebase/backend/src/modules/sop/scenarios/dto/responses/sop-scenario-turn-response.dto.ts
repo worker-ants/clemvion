@@ -168,9 +168,11 @@ export class SopScenarioCollectedValueDto {
 
   @ApiProperty({
     enum: SOP_VALUE_SOURCES,
-    description: '값을 어디에서 받았는가',
+    nullable: true,
+    description:
+      '값을 어디에서 받았는가. 필요 값의 이름이 비밀번호나 토큰 같은 자격 증명 이름이라 값을 가렸으면 null',
   })
-  source: SopValueSource;
+  source: SopValueSource | null;
 }
 
 /** 확인을 기다리는 도구 호출 */
