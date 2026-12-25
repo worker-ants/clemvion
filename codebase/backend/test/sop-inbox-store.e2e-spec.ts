@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { readInboxHistoryEvents } from '../src/modules/sop/inbox/sop-inbox-history';
 import {
   findInboxEntries,
+  findInboxItemRefs,
   listInboxEntries,
   type SopInboxEntry,
 } from '../src/modules/sop/inbox/sop-inbox-item.query';
@@ -230,6 +231,31 @@ describe('보강함 SQL (e2e)', () => {
         embedded: false,
         result: null,
       });
+    });
+
+    it('실행만 찾는 조회도 같은 항목을 고른다', async () => {
+      const bookId = await insertBook();
+      const talk = await conversation(bookId);
+      const start = await talk.turnStart('글', at(10));
+      const mine = await talk.conceptGap('영업시간이 언제예요');
+      const dryRun = await (
+        await conversation(bookId, { dryRun: true })
+      ).conceptGap('시험');
+      const otherBook = await (
+        await conversation(await insertBook())
+      ).conceptGap('다른 절차집');
+      const ids = [start, mine, dryRun, otherBook];
+
+      const refs = await findInboxItemRefs(ds.manager, scopeOf(bookId), ids);
+      expect(refs).toEqual([{ id: mine, executionId: talk.executionId }]);
+      expect(idsOf(await find(bookId, ids))).toEqual([mine]);
+      expect(
+        await findInboxItemRefs(
+          ds.manager,
+          { workspaceId: otherWorkspaceId, bookId },
+          ids,
+        ),
+      ).toEqual([]);
     });
 
     it('기간은 시작을 넣고 끝을 뺀다. 상한만큼 최신 항목을 읽는다', async () => {

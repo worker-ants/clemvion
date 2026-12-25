@@ -52,22 +52,40 @@ const ANSWERING_CONCEPT = {
   classId: 'Topic',
   label: '{"primary":"refund"}',
 };
-const procedureOf = (concept: string, id: string, label: string) => ({
-  id,
-  label,
-  entry: true,
-  anchors: [concept],
-  terminal: true,
-});
+const RELATION = { name: 'handledBy', traversable: true };
 
+/** 개념마다 진입 절차 하나를 잇는다. 절차는 단계 없이 끝난다. */
 const definitionOf = (
-  instances: object[],
-  procedures: object[],
+  topics: { concept: { id: string }; id: string; label: string }[],
 ): Record<string, unknown> => ({
   formatVersion: 1,
-  ontology: { classes: [TOPIC_CLASS], instances },
-  procedures,
+  ontology: {
+    classes: [TOPIC_CLASS],
+    instances: topics.map(({ concept }) => concept),
+    relations: [RELATION],
+    edges: topics.map(({ concept, id }) => ({
+      from: concept.id,
+      to: id,
+      name: RELATION.name,
+    })),
+  },
+  procedures: topics.map(({ id, label }) => ({
+    id,
+    label,
+    entry: true,
+    terminal: true,
+  })),
 });
+const ORDER_TOPIC = {
+  concept: ORDER_CONCEPT,
+  id: 'order_status',
+  label: '주문 상태 안내',
+};
+const REFUND_TOPIC = {
+  concept: ANSWERING_CONCEPT,
+  id: 'refund_start',
+  label: '환불 접수',
+};
 
 interface InboxItem {
   id: number;
@@ -115,15 +133,17 @@ describe('보강함 API (e2e)', () => {
   }
   const itemsOf = (inbox: Inbox) => inbox.groups.flatMap((g) => g.items);
 
+  const revisionOf = (res: request.Response) =>
+    (res.body.data as { draft: { revision: number } }).draft.revision;
   async function saveDraft(definition: Record<string, unknown>) {
     const book = await editor.get(`/api/procedure-books/${bookId}`);
     expect(book.status).toBe(200);
     const saved = await editor.patch(`/api/procedure-books/${bookId}`, {
       definition,
-      expectedRevision: (book.body.data as { revision: number }).revision,
+      expectedRevision: revisionOf(book),
     });
     expect(answerOf(saved)).toBe('200');
-    return (saved.body.data as { revision: number }).revision;
+    return revisionOf(saved);
   }
 
   async function approve(definition: Record<string, unknown>) {
@@ -204,12 +224,7 @@ describe('보강함 API (e2e)', () => {
     });
     expect(answerOf(created)).toBe('201');
     bookId = (created.body.data as { id: string }).id;
-    await approve(
-      definitionOf(
-        [ORDER_CONCEPT],
-        [procedureOf('order', 'order_status', '주문 상태 안내')],
-      ),
-    );
+    await approve(definitionOf([ORDER_TOPIC]));
 
     // 실제 대화를 두 번 돌려 개념 공백 둘을 만든다
     const workflow = await createSopWorkflow(owner, {
@@ -260,6 +275,21 @@ describe('보강함 API (e2e)', () => {
       result: null,
     });
     expect(await readInbox('', viewer)).toEqual(inbox);
+  });
+
+  it('직접 고른 기간의 항목만 읽는다', async () => {
+    const dayFromNow = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const between = (from: number, to: number) =>
+      readInbox(
+        `?period=custom&startDate=${dayFromNow(from)}&endDate=${dayFromNow(to)}`,
+      );
+    // 끝 날짜를 넣는 규칙은 통계가 정한다. 여기서는 오늘이 확실히 드는 기간과 들지 않는 기간만 견준다
+    expect(itemsOf(await between(-60, 1)).map((i) => i.id)).toEqual([
+      secondId,
+      firstId,
+    ]);
+    expect(itemsOf(await between(-60, -30))).toEqual([]);
   });
 
   it('임베딩을 계산하면 비슷한 글을 묶을 수 있는 상태가 된다. 다시 불러도 이미 있는 항목은 세지 않는다', async () => {
@@ -330,15 +360,7 @@ describe('보강함 API (e2e)', () => {
   });
 
   it('개념과 절차를 더해 승인하고 다시 분류하면 해결된다. 추적과 실행은 늘지 않는다', async () => {
-    await approve(
-      definitionOf(
-        [ORDER_CONCEPT, ANSWERING_CONCEPT],
-        [
-          procedureOf('order', 'order_status', '주문 상태 안내'),
-          procedureOf('refund', 'refund_start', '환불 접수'),
-        ],
-      ),
-    );
+    await approve(definitionOf([ORDER_TOPIC, REFUND_TOPIC]));
     expect((await readInbox()).latestVersion).toBe(2);
     const before = await traceCount();
     const usageBefore = await db.query<{ id: string }>(
