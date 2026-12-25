@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "1c63dff924d191c566055f824491c357c598262556c3bcff34b8e14b88ca56de"
-read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+content_hash: "d2ab5e1fee5d2f0f859ec4f70cdd152a5ae3b21fbbf143f16c49233544dc6b00"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "065807601b0f1d38ecdf6d454ec63325cac505cc35f507f0b1ac3b76f3477e78"
-etag: "sha256-88dba5dc29323552dd2055fdc1cf7278621078ffc7a8e39cf500084c3fcacbd7"
+mirror_sha256: "79b543fc2c267d610e465b017a92e9c738f39e358ba24656a70e60a6723e38da"
+etag: "sha256-475d729b1ed63084bccc872b57e12666171fa22361dbb036138ff325402df127"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-88dba5dc29323552dd2055fdc1cf7278621078ffc7a8e39cf500084c3fcacbd7"
 | 노드 실행 | NodeExecution, `node_execution` | 한 실행 안에서 노드가 한 번 도는 단위와 그 기록. 반복 회차와 재시도마다 행이 따로 생긴다. | 실행 이력 행, NodeExecution row | [실행 데이터와 흐름](CLE-EXEC/CLE-EXEC-DATA.md) |
 | 실행 상태 | `ExecutionStatus` | 실행의 상태 값. 노드 실행에는 건너뜀이 더 있다. 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | 없음 | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 대기 중 | pending, `pending` | 실행 기록은 만들어졌지만 아직 워커가 시작하지 않은 상태. | 실행 대기, 큐 대기(상태 이름으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
-| 입력 대기 | waiting for input, `waiting_for_input` | Form·버튼·멀티턴 AI 노드가 사용자 입력을 기다리며 멈춘 상태. | Waiting, Waiting for Input, WFI, 대기(단독) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
+| 입력 대기 | waiting for input, `waiting_for_input` | Form·버튼·멀티턴 AI·SOP 에이전트 노드가 사용자 입력을 기다리며 멈춘 상태. | Waiting, Waiting for Input, WFI, 대기(단독) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 취소됨 | cancelled, `cancelled` | 사용자 중지나 시스템 사유로 끝난 상태. 노드 실행이 취소됐으면 실패가 아니라 중단이다. | 없음 | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | park | park | 입력 대기에 들어가면서 세그먼트를 끝내고 큐 없이 DB 에만 실행을 남기는 동작. 기한 없이 보존한다. | 파킹, durable park(본문) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 세그먼트 | active segment | 워커가 실행을 한 번 이어서 진행하는 구간. 시작이나 재개부터 다음 park 또는 종료까지다. | active 세그먼트, active-running 세그먼트 | [큐 워커와 동시 실행 제한](CLE-EXEC/CLE-EXEC-WORKER.md) |

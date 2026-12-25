@@ -91,7 +91,7 @@ const VERSION_PARAM = {
   schema: { type: 'integer' as const, minimum: 1 },
 };
 
-// 근거: NERV `CLE-SOP-BOOK` 「저장」 · 「초안」 · 「승인」 · 「되돌리기」 · 「삭제」 · 「권한」
+// 근거: NERV `CLE-SOP-BOOK` 「저장 구조」 · 「초안」 · 「승인」 · 「되돌리기」 · 「삭제」 · 「자원과 권한」
 // (REQ-SOPBOOK-002 · 003 · 013 · 014 · 026 · 035 · 037 · 047 ~ 049), `CLE-SOP-BOOK-UI` 「API」 · 「에러」,
 // `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」.
 /**

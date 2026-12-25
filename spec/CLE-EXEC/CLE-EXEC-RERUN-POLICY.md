@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-POLICY"
 title: "재실행 — 정책"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "bdc7d4762b642fa9a1e21c338261e3c7353e80d788727d0e487a33eef9b81d2c"
-read_as: "approved_fallback"
-task: "CLE-T-WK8116"
+content_hash: "72eac5b87a08e11b533657915cd497080544c553437dd4614bf8696236ab9259"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "250ee3b367fab22ff8784d8083da5a7f8c06db9140487423cd922307e576c17c"
-etag: "sha256-f0f8819d0321226e60f40566461de87224331359a843a812d25be4aef12411fe"
+mirror_sha256: "6db31d82f0f8fbb560fbcbb36bd3808913c659128da979089c7f525413adf914"
+etag: "sha256-dbc8f4039549b4b79b5c13628e1e33aa410a1b727db78e8bb0ca4f9606bb3719"
 ---
 ## 개요
 
@@ -51,9 +51,9 @@ v1 은 워크플로우 전체만 재실행한다. 실패한 노드부터 이어 
 
 ### RR-PL-04 멀티턴 노드 재실행 방식 (D1)
 
-원본 실행이 멀티턴 흐름(AI 에이전트 멀티턴, 정보 추출기 멀티턴, Form, 버튼)을 거쳤어도 재실행은 **새 멀티턴 세션**으로 시작한다.
+원본 실행이 멀티턴 흐름(AI 에이전트 멀티턴, 정보 추출기 멀티턴, SOP 에이전트, Form, 버튼)을 거쳤어도 재실행은 **새 멀티턴 세션**으로 시작한다.
 
-- AI 에이전트 멀티턴은 첫 턴부터 다시 시작하고 사용자가 새 메시지를 입력한다.
+- AI 에이전트 멀티턴과 SOP 에이전트는 첫 턴부터 다시 시작하고 사용자가 새 메시지를 입력한다.
 - Form·버튼은 새로 입력을 기다린다.
 - 원본 세션의 사용자 응답을 자동으로 다시 쓰지 않는다.
 
@@ -112,7 +112,7 @@ G2 는 사용자가 "AI 에게 재실행 권한 부여" 를 명시적으로 켜�
 
 ### 마지막 턴 재시도와 다르다
 
-마지막 턴 재시도(`execution.retry_last_turn`, [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md))도 재실행과 겹치지 않는다.
+마지막 턴 재시도(`execution.retry_last_turn`, [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md), [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도))도 재실행과 겹치지 않는다.
 
 | 구분 | 재실행 | 마지막 턴 재시도 |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ C3(single-node debug, 단일 노드만 실행)는 2026-06-15 에 재실행 체�
 
 ### 왜 C1(워크플로우 전체만)인가
 
-resume-from-failure(C2)는 표현식 컨텍스트 복원, 분기 합류 처리(특히 Parallel·Merge), 블로킹 노드 재진입(Form·버튼·AI 멀티턴)의 엔진 안전성 검증이 별도 계획 분량이다. v1 은 워크플로우 전체 재실행만으로도 디버그·재시도·테스트 쓰임의 80% 를 덮는다.
+resume-from-failure(C2)는 표현식 컨텍스트 복원, 분기 합류 처리(특히 Parallel·Merge), 블로킹 노드 재진입(Form·버튼·멀티턴 AI·SOP 에이전트)의 엔진 안전성 검증이 별도 계획 분량이다. v1 은 워크플로우 전체 재실행만으로도 디버그·재시도·테스트 쓰임의 80% 를 덮는다.
 
 ### 왜 D1(멀티턴 새 입력)인가
 

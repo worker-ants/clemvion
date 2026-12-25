@@ -30,7 +30,7 @@ interface SopInternalMark {
   internal: true;
   /**
    * 목록에서 내부용 필드를 `pick` 해 고른 값이면, 고객이 고른 행에서 내부용 필드를 뺀 행. 확인 카드와 LLM 입력에 값
-   * 대신 싣는다. 상태에만 두고 노드 출력에는 싣지 않는다. 정본은 `CLE-SOP-TURN-HITL` 「고른 행 표시」다.
+   * 대신 싣는다. 상태에만 두고 노드 출력에는 싣지 않는다. 정본은 `CLE-SOP-TURN-HITL-CARD` 「고른 행 표시」다.
    */
   pickedRow?: Record<string, unknown>;
 }
@@ -143,7 +143,7 @@ export interface SopActionCheck {
   reason: string;
 }
 
-/** 확인 카드로 보여 준 보류 action. 정본은 `CLE-SOP-TURN-HITL` 「보류 action」이다. */
+/** 확인 카드로 보여 준 보류 action. 정본은 `CLE-SOP-TURN-HITL-CARD` 「보류 action」이다. */
 export interface SopPendingAction {
   id: string;
   procedureId: string;
@@ -286,7 +286,8 @@ export type SopTurnInput =
       decision: 'confirm' | 'cancel' | 'modify';
       /**
        * 고객이 카드에서 고친 값. 키는 카드 값의 `name`(action 입력 이름)이다.
-       * 선택형 값은 값이나 값 이름을 받는다. 근거: `CLE-SOP-TURN-HITL` 「카드 응답」.
+       * 선택형 값은 값이나 값 이름을 받는다. 비웠거나 필요 값 규격에 맞지 않는 값은 지우고 다시 얻는다.
+       * 근거: `CLE-SOP-TURN-HITL-CARD` 「카드 응답」.
        */
       changes?: Record<string, unknown>;
     }

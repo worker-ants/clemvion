@@ -278,7 +278,7 @@ function VersionView({
             <ProceduresView definition={definition} issues={issues} />
           </TabsContent>
           <TabsContent value="graph">
-            {/* 옛 버전은 역할과 상관없이 읽기 전용 그래프로 본다(CLE-SOP-BOOK-UI-GRAPH 「그래프 탭」). */}
+            {/* 옛 버전은 역할과 상관없이 읽기 전용 그래프로 본다(CLE-SOP-BOOK-UI-GRAPH 「탭과 그리는 정의」). */}
             <DefinitionGraphTab definition={detail.definition} issues={detail.warnings} onOpenInTab={openItem} />
           </TabsContent>
           <TabsContent value="ontology">

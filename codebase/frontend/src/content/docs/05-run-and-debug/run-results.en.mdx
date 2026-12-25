@@ -87,7 +87,7 @@ When an SOP agent node stops before a write that needs the user's confirmation d
 
 The card shows the procedure name and summary, and a table of names and values. Each value can carry an "AI-written" or "Needs check" mark. A value that has a value name in the procedure book shows that name instead of the value. The buttons are "Confirm", "Cancel", and "Edit". The button names are the same as in the web chat widget.
 
-Pressing "Edit" turns only the editable values into input fields. Each field matches the value's original type (number, yes/no, JSON, or text). Only the values you changed are sent. If nothing changed or a value has the wrong format, "Send changes" is disabled. Press "Back" to stop editing. A masked value has an empty field, and leaving it empty keeps the original value.
+Pressing "Edit" turns only the editable values into input fields. Each field matches the value's original type (number, yes/no, JSON, or text). Only the values you changed are sent. If nothing changed or a value has the wrong format, "Send changes" is disabled. Press "Back" to stop editing. A masked value has an empty field, and leaving it empty keeps the original value. Clearing any other text field and sending it removes that value. The agent then asks for it again or refills it with a default or AI-written value, as the procedure book defines. An optional value is never asked for again, and it is left out if nothing can refill it. If the procedure book has no way to ask for or refill a required value, the case is handed over to a person.
 
 When you press a button, the card goes away and the name of the button you pressed stays in the conversation as a user message. Then the run waits for the AI reply.
 

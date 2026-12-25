@@ -26,7 +26,7 @@ import { findProcedureBookTemplate } from './procedure-book-templates';
 /**
  * 템플릿 `cafe24-cs-standard` 의 취소 · 반품 · 교환 요청 절차가 품목코드(주문 품목 계약의 내부용 행 필드)를 고객에게
  * 묻지 않고 품목 목록에서 고르는지, 확인 카드에 품목코드 대신 고른 품목을 보이는지 본다. 근거: NERV
- * `CLE-SOP-BOOK-UI` 「템플릿 · 계약과 operation」, `CLE-SOP-TURN-VALID` 「함께 묻기」, `CLE-SOP-TURN-HITL`
+ * `CLE-SOP-BOOK-UI` 「템플릿 · 계약과 operation」, `CLE-SOP-TURN-VALID` 「함께 묻기」, `CLE-SOP-TURN-HITL-CARD`
  * 「고른 행 표시」, Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5`.
  *
  * 같은 절차의 사유 작성 단계가 분류한 사유 구분을 재료로 받는지도 본다. 근거: NERV `CLE-SOP-BOOK-SCHEMA`

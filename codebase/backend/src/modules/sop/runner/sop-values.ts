@@ -35,7 +35,7 @@ export function rawValues(
 /**
  * 보류 action 값 가운데 고객 화면(확인 카드)에 싣는 값. 내부용 값은 싣지 않는다. 목록에서 고른 내부용 값이면
  * 그 자리에 고른 행의 필드 값을 필드 순서대로 「 · 」로 이은 글을 싣는다. 고른 행이 없거나 이을 값이 없으면 뺀다.
- * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「내용」 「고른 행 표시」.
  */
 export function cardActionParams(
   params: Record<string, SopPendingActionParam>,
@@ -81,7 +81,7 @@ function shownActionParams(
  * 값이 없으면 싣지 않는다. 내부용 값도 싣지 않는다. 목록에서 고른 내부용 값이면 그 자리에 고른 행(필드 이름과 값)을
  * 싣는다. 고른 행이 없거나 이을 값이 없으면 싣지 않는다. 카드 요약 · 의도 판정 입력의 {@link llmActionParams} 와
  * 같은 규칙이다.
- * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「고른 행 표시」.
  */
 export function llmCaseValue(value: SopCaseValue | undefined): unknown {
   if (value === undefined || !hasValue(value)) return undefined;
@@ -197,9 +197,13 @@ export function checkNeedSchema(
           ? { ok: true, value }
           : { ok: false, reason: 'type' };
       }
-      if (typeof value === 'string' && value.trim() !== '') {
-        const parsed = Number(value.replace(/,/g, '').trim());
-        if (Number.isFinite(parsed)) return { ok: true, value: parsed };
+      if (typeof value === 'string') {
+        // `Number('')` 는 0 이다. 쉼표를 지운 뒤에 비었는지 봐야 「,」 를 0 으로 읽지 않는다.
+        const digits = value.replace(/,/g, '').trim();
+        const parsed = Number(digits);
+        if (digits !== '' && Number.isFinite(parsed)) {
+          return { ok: true, value: parsed };
+        }
       }
       return { ok: false, reason: 'type' };
     }

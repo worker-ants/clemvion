@@ -47,7 +47,7 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 
-/** runner 의 auth 분류 고정 안내(CLE-NODE-SOP-EXEC 「에러」) */
+/** runner 의 auth 분류 고정 안내(CLE-NODE-SOP-EXEC 「에러 코드」) */
 const AUTH_GUIDANCE =
   '상담 설정에 문제가 있어 답하지 못했습니다. 담당자에게 알려 주세요.';
 

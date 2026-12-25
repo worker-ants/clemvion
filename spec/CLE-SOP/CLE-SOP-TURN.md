@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "94e693be65c042190783f80483272b002e966b5201e43949fd20863dfd56a5fa"
-read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+content_hash: "16719c93807bf64e1c3afbec05ede15a2e57d62cd9de916abf5e91488310c740"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "86e2dccd329fe1d521e4e5034931113fa7250aebb39fd17059d79e461334892a"
-etag: "sha256-10b04d745072c6f729436588e7da7115ade09248a7cc7404c3290a10f20524b9"
+mirror_sha256: "0be75c1531ad7cf952a87a931d15ee1e56d835b23079cb7ead6f299a92031a70"
+etag: "sha256-8282885042299bf5e81a5c8316f12cf4e61f9a842a724956f6284ff3fcfe8747"
 ---
 ## 개요
 
@@ -140,7 +140,7 @@ flowchart TD
 
 - REQ-SOPTURN-018 WHEN 턴을 시작할 때 최신 승인 버전이 세션이 마지막으로 쓴 버전과 다르면 THE SYSTEM SHALL 그 턴부터 새 버전 하나만 쓰고 요청 건마다 이행 규칙을 적용하며 턴 도중에는 버전을 바꾸지 않는다
 - REQ-SOPTURN-019 WHEN 이행하는 요청 건의 지금 절차가 새 버전에 없거나 진입할 수 없으면 THE SYSTEM SHALL 그 요청 건의 개념으로 후보를 다시 찾고 이 재검색은 재진입 횟수에 넣지 않는다
-- REQ-SOPTURN-020 WHEN 이행하는 요청 건의 필요 값 규격이 바뀌면 THE SYSTEM SHALL 수집한 값을 새 규격으로 다시 검증하고 빠지거나 맞지 않는 값만 다시 묻는다
+- REQ-SOPTURN-020 WHEN 이행하는 요청 건의 필요 값 규격이 바뀌면 THE SYSTEM SHALL 수집한 값을 새 규격으로 다시 검증하고 빠지거나 맞지 않는 값만 4단계에서 다시 얻으며 얻지 못한 값만 묻는다
 - REQ-SOPTURN-021 WHEN 이행하는 요청 건에 확인 카드나 선택지가 남아 있으면 THE SYSTEM SHALL 옛 버전에서 받은 확인으로 실행하지 않고 새 버전으로 다시 계산해 다시 보여 준다
 
 ### 값 출처와 검증

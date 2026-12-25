@@ -1,7 +1,7 @@
 /**
  * 턴 끝 응답 작성. 요청 건마다 재료를 모으고 안내 문서를 찾아 응답 작성을 한 번 부른다.
  * 근거: NERV `CLE-SOP-TURN-LLM` 「응답 작성」 「안내 문서」 「안내 문서 검색」 「제공자 에러」,
- * `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」.
+ * `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「내용」 「고른 행 표시」.
  */
 import type {
   SopAskingNeed,

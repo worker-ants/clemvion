@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-EXEC"
 title: "Parallel 노드 — 실행 로직"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "dcfc41d9cd5cc37ad1e6d374f7fd81c8d615ee184023fd3e410511294448a43d"
-read_as: "approved_fallback"
-task: "CLE-T-CE5YR3"
+content_hash: "2c1c49d70efe408d064c596fae312d207bc01864171e62132143b0625484173b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "3202c7f5b124f9a523f5ec64ab8727468fa9fc29883a7e948a7b1695f6080bd2"
-etag: "sha256-63000796beef294653336110b4e5f20abdd5cb9cf69d6f8b1cd55cc552c101fd"
+mirror_sha256: "71a32e55aee8fb2007fc2cbad2872b2b4bde4e1a7abdbef9e542c675fa76f209"
+etag: "sha256-6c9e8370c70ab4cccc3209e1ad248a2dec559047d2d55353a76042022d0b833d"
 ---
 ## 개요
 
@@ -146,7 +146,7 @@ flowchart LR
 
 새 동작이 아니다. 병렬 분기 루프(`executeParallelBranchBody`)는 이 개정 전부터 노드 출력의 `status` 가 `waiting_for_input` 이면 메시지가 `PARALLEL_INVALID_CHILD:` 로 시작하는 에러를 던졌다. 이 개정은 그 가드를 요구사항으로 옮겼다.
 
-이 가드는 블로킹 노드 정적 금지의 실행 시점 안전망이다. 정적 검사는 노드 종류로 블로킹 노드를 거른다. 버튼이 있는 Presentation 노드와 멀티턴 AI 노드는 입력 대기 여부를 핸들러가 실행 중에 정하므로 노드 종류만으로 거를 수 없다.
+이 가드는 블로킹 노드 정적 금지의 실행 시점 안전망이다. 정적 검사는 노드 종류로 블로킹 노드를 거른다. 버튼이 있는 Presentation 노드, 멀티턴 AI 노드, SOP 에이전트 노드는 입력 대기 여부를 핸들러가 실행 중에 정하므로 노드 종류만으로 거를 수 없다.
 
 병렬 분기는 따로 멈췄다가 이어 갈 수 없다. 메인 흐름은 모든 병렬 분기가 끝나야 다음 노드로 나아가고 중첩 park 의 호출 스택은 서브 워크플로우 호출 체인만 담는다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문에-입력-대기-노드를-두지-않는다)). 그래서 입력을 기다리지 않고 그 병렬 분기를 실패로 다루며 처리는 항목 에러 정책에 맡긴다.
 
