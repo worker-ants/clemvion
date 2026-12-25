@@ -279,6 +279,7 @@ describe('isDerivableFromSpan', () => {
 
   // 근거 구간은 고객 메시지 전체일 수 있다. 시간은 부하에 따라 흔들려서 수로 바꾼 글자 수를 센다. 한 수의 조각이 많아야
   // 열둘이라 소수부를 맞춰 늘린 글자까지 글 길이의 13배를 넘지 않는다. 되풀이를 한 수로 읽으면 천 배가 넘는다.
+  // 구간을 넓히고 쉼표를 지우는 정규식의 비용은 여기서 세지 않는다.
   it.each([
     [
       '되풀이되는 단위와 긴 소수부',
@@ -325,7 +326,9 @@ describe('isDerivableFromSpan', () => {
 });
 
 describe('locateQuote', () => {
-  // 자리를 고르는 규칙은 `sop-llm.output.spec.ts` 의 `readExtract` 가 본다. 여기서는 읽은 글자 수만 본다.
+  // 자리를 고르는 규칙은 `sop-llm.output.spec.ts` 의 `readExtract` 가 본다. 여기서는 메시지에서 읽은 글자 수만 본다.
+  // `indexOf` 와 `matchAll` 은 훑은 글자를, 자리로 읽기는 한 글자씩 센다. 셀 수 없는 방법으로 읽으면 실패한다.
+  // 상한 5배는 처음 자리 찾기 1배, 수 찾기 1배, 되풀이되는 자리 찾기 3배다.
   it.each([
     ['긴 숫자에서 한 글자', '1'.repeat(8_000), '1'],
     ['긴 숫자에서 절반', '1'.repeat(8_000), '1'.repeat(4_000)],
@@ -337,26 +340,30 @@ describe('locateQuote', () => {
     ],
   ])('%s: 읽는 글자 수가 글 길이에 비례한다', (_shape, text, quote) => {
     let read = 0;
+    const readers: Record<PropertyKey, unknown> = {
+      length: text.length,
+      indexOf: (needle: string, from = 0) => {
+        const at = text.indexOf(needle, from);
+        read += at < 0 ? text.length - from : at - from + needle.length;
+        return at;
+      },
+      matchAll: (pattern: RegExp) => {
+        read += text.length;
+        return text.matchAll(pattern);
+      },
+    };
     const counted = new Proxy(Object(text) as object, {
       get(_target, key) {
-        if (key === 'indexOf') {
-          return (needle: string, from = 0) => {
-            const at = text.indexOf(needle, from);
-            read += at < 0 ? text.length - from : at - from + needle.length;
-            return at;
-          };
+        if (typeof key === 'string' && /^\d+$/.test(key)) {
+          read++;
+          return text[Number(key)];
         }
-        if (typeof key === 'string' && /^\d+$/.test(key)) read++;
-        const value: unknown = Reflect.get(Object(text) as object, key);
-        return typeof value === 'function'
-          ? (value.bind(text) as unknown)
-          : value;
+        if (Object.hasOwn(readers, key)) return readers[key];
+        throw new Error(`읽은 글자를 셀 수 없다: ${String(key)}`);
       },
     }) as unknown as string;
 
     expect(locateQuote(counted, quote)).toEqual(locateQuote(text, quote));
-    // 하나도 세지 않았으면 세는 방법이 구현과 어긋난 것이다.
-    expect(read).toBeGreaterThan(0);
     expect(read).toBeLessThanOrEqual(5 * text.length);
   });
 });

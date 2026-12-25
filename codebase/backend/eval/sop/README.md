@@ -162,7 +162,7 @@ clemvion 규칙과 달라 기대를 바꾼 시나리오 14개다. 시나리오�
 
 - 기본 절차가 `orders.listByCustomer` 목록에서 주문번호를 고르는 단계에 `path: rows` 를 넣었다. 목록 계약의 행은 실행 결과의 `output.rows` 에 실린다(`CLE-SOP-TOOL-STEPS` 「행 매핑」). agent-demo 목록 도구는 배열을 바로 돌려줘서 원본에는 경로가 없다. 가져오기는 이 경로를 넣지 않는다.
 - `accounts.unlock` · `accounts.updateInfo` 의 `requiredRoles` 를 `approver` 에서 `agent` 로 바꿨다(`CLE-SOP-EVAL-GOLDEN-SCRIPT` 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 두었다.
-- `model.product.ask` 의 `outputs` 에서 `검색결과` 를 빼고 이 값을 읽는 `terminal` 을 뺐다. agent-demo 는 `knowledge.search` 를 action 으로 불러 이 값을 채웠다. 가져오기는 그 action 을 `guides.search` 로 옮기고 검색 결과는 값으로 남지 않는다(`CLE-SOP-TURN-LLM-REPLY` 「안내 문서 검색」). 템플릿 `cafe24-cs-standard` 의 같은 절차와 모양이 같다. 이 절차의 `검색질의` 는 남겼다. 검색어는 고객의 말 그대로라 검색에는 쓰이지 않지만, 절차가 작성하는 값이고 `rag-product-question` 의 기대가 이 값의 출처를 본다.
+- `model.product.ask` 의 `outputs` 에서 `검색결과` 를 빼고 이 값을 읽는 `terminal` 을 뺐다. agent-demo 는 `knowledge.search` 를 action 으로 불러 이 값을 채웠다. 가져오기는 그 action 을 `guides.search` 로 옮기고 검색 결과는 값으로 남지 않는다(`CLE-SOP-TURN-LLM-REPLY` 「안내 문서 검색」). 템플릿 `cafe24-cs-standard` 의 같은 절차와 모양이 같다. 이 절차의 `검색질의` 는 남겼다. 안내 문서는 고객의 말 그대로 검색하므로 이 값은 검색에 쓰이지 않는다. 절차가 작성하는 값이고 `rag-product-question` 의 기대가 이 값의 출처를 보므로 빼지 않았다.
 
 비교 테스트(`sop-golden-fixtures.spec.ts`)는 가져온 정의와 픽스처를 견줄 때 손으로 고친 이 세 곳(목록 선택 단계의 행 경로, 담당자 역할 이름, `model.product.ask` 의 `검색결과` 와 `terminal`)을 빼고 견준다.
 
