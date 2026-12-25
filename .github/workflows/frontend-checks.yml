@@ -59,11 +59,10 @@ jobs:
         # 세 스택이 함께 읽는 테스트 픽스처. frontend 의 `chart-series.test.ts` 가 차트 색 · 시리즈
         # 사례를 읽는다(`codebase/shared-fixtures/README.md`).
         codebase/shared-fixtures/**
-        # 절차집 승인 검증 · 정의 형식 에러의 영문 문구 표와 조건식 검사 코드 목록. frontend 의
-        # `procedure-book-check-labels.test.ts` · `procedure-book-definition-labels.test.ts` 가 읽어 한국어 표와 대조한다.
-        codebase/backend/src/modules/sop/book/procedure-book-check-messages.ts
-        codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts
-        codebase/backend/src/modules/sop/book/procedure-book-definition-messages.ts
+        # 절차집 백엔드. frontend 의 `procedure-book-check-labels.test.ts` · `procedure-book-definition-labels.test.ts`
+        # 가 영문 문구 표와 조건식 검사 코드 목록을 읽어 한국어 표와 대조한다. `server-error-messages.test.ts` 는 이 디렉터리의
+        # 모든 `.ts` 에서 에러 코드를 모으므로(서버 문구 언어 가드의 `SCANNED_PATHS`) 파일을 골라 적지 않는다.
+        codebase/backend/src/modules/sop/book/**
         pnpm-lock.yaml
         pnpm-workspace.yaml
         scripts/ci-paths-changed.sh
