@@ -289,6 +289,24 @@ describe('카드에서 고친 값을 확인하면 추적에 검증 이벤트를 
 
     expect(checksOf(result)).toEqual([]);
   });
+
+  it.each<[string, { source?: 'api' | 'previous-output'; internal?: true }]>([
+    ['API 에서 온 값', { source: 'api' }],
+    ['앞선 출력에서 온 값', { source: 'previous-output' }],
+    ['내부용 값', { internal: true }],
+  ])('%s은 고칠 수 없으므로 남기지 않는다', async (_what, mark) => {
+    const ports = setup();
+    const shown = await send(ports, OPENING);
+    Object.assign(caseOf(shown).values['주소'], mark);
+    const result = await send(
+      ports,
+      answerCard(shown, 'modify', { address: '부산' }),
+      shown.state,
+    );
+
+    expect(checksOf(result)).toEqual([]);
+    expect(caseOf(result).values['주소']).toMatchObject({ value: '서울' });
+  });
 });
 
 describe('되물을 수 없는 값을 카드에서 비우면 획득 순서의 남은 단계를 따른다', () => {

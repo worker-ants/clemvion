@@ -201,6 +201,15 @@ describe('readExtract', () => {
     },
   );
 
+  it.each(['', '  '])(
+    '수를 빈 글 %j 로 주면 값이 없는 것으로 본다',
+    (given) => {
+      expect(
+        readExtract(quantityOutput(given), extractRequest(fields)),
+      ).toEqual({ ok: true, value: { values: {} } });
+    },
+  );
+
   it('목록 밖 enum 값과 빈 글은 값이 없는 것으로 본다', () => {
     const parsed = readExtract(
       '{"values":{"색상":{"value":"초록","quote":"초록"},"주문번호":{"value":"  ","quote":null}}}',
