@@ -162,7 +162,7 @@ function yamlErrors(
 function fallbackErrors(): ProcedureBookDefinitionErrorItem[] {
   const parsed = FALLBACK_SCHEMA.safeParse(FALLBACK_INPUT);
   if (parsed.success) throw new Error('scenario must be invalid');
-  return issuesFromZod(parsed.error.issues, FALLBACK_INPUT).map(
+  return issuesFromZod(parsed.error.issues, FALLBACK_INPUT).items.map(
     ({ path, text }) => ({ path: formatDefinitionPath(path), ...text }),
   );
 }

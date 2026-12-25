@@ -141,12 +141,20 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
   'strict-with-llm-acquire':
     'A strict value has steps where the LLM creates the value (needs.{{need}}: {{steps}}).',
   'strict-default': 'A strict value has a default step (needs.{{need}}).',
+  'unreadable-default:empty':
+    'The default value is empty, so it is never used. Write a value or remove the default step (needs.{{need}}).',
+  'unreadable-default:type':
+    "The default value can't be read as the type of this value, so it is never used. Fix the value or remove the default step (needs.{{need}}).",
+  'unreadable-default:enum':
+    'The default value is not one of the allowed values (values), so it is never used. Fix the value or remove the default step (needs.{{need}}).',
   'acquire-not-read':
     "The contract of a lookup step must be a read contract (needs.{{need}}: '{{tool}}').",
   'select-not-owner':
     "A lookup step that chooses from a list can only use an owner contract (access: owner) (needs.{{need}}: '{{tool}}').",
   'ask-internal-identifier:list-or-utterance':
     'This system identifier is chosen from a list, but a value typed by the customer is also accepted. Remove extract from the acquire order (needs.{{need}}).',
+  'ask-internal-identifier:list-and-lookup':
+    'This system identifier is chosen from a list, but a lookup step that does not choose from a list also reads it. Make that step choose from a list or remove it (needs.{{need}}: {{tools}}).',
   'ask-internal-identifier:identifier':
     "The customer is asked for a system identifier they can't know. Fill it with a lookup step (needs.{{need}}).",
   'unfillable-need:own':

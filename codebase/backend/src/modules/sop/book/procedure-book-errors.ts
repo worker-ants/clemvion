@@ -4,6 +4,12 @@ import {
   type DefinitionErrorText,
   readCustomIssueText,
 } from './procedure-book-definition-messages';
+import {
+  cutText,
+  LimitedErrors,
+  MAX_ERROR_PATH_LENGTH,
+  withinErrorBytes,
+} from './procedure-book-error-limits';
 
 /** 정의가 YAML 로 읽히지 않거나 구조가 틀렸을 때의 에러 코드. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007. */
 export const PROCEDURE_BOOK_DEFINITION_INVALID =
@@ -47,6 +53,7 @@ export const PROCEDURE_BOOK_IMPORT_TIMEOUT = 'PROCEDURE_BOOK_IMPORT_TIMEOUT';
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.
  * - `path` 는 정의 안 경로다(`procedures[3].needs.주문번호.type.kind`). 최상위 자체면 빈 문자열이다.
  *   YAML 가져오기에서는 그 파일에 적힌 이름으로 적는다. agent-demo 형식 파일이면 `models` · `knowledge` 다.
+ * - `pathTruncated` 는 `path` 를 잘랐을 때만 `true` 로 싣는다. 자른 경로로 정의 안의 자리를 찾지 않는다.
  * - `code` · `message` · `params` 는 설명이다. 문장의 정본은 `procedure-book-definition-messages.ts` 다.
  */
 export interface ProcedureBookDefinitionErrorItem extends DefinitionErrorText {
@@ -54,6 +61,20 @@ export interface ProcedureBookDefinitionErrorItem extends DefinitionErrorText {
   line?: number;
   column?: number;
   path: string;
+  pathTruncated?: true;
+}
+
+/**
+ * 400 응답의 `details` 에 싣는 구조 에러 목록. 양의 한도는 `procedure-book-error-limits.ts` 가 정한다.
+ * 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러의 한도」.
+ */
+export interface ProcedureBookDefinitionErrorList {
+  /** 앞에서부터 한도까지 */
+  errors: ProcedureBookDefinitionErrorItem[];
+  /** 찾은 에러의 수. `errors` 에 싣지 않은 것도 센다. */
+  totalErrors: number;
+  /** `totalErrors` 가 전부인가. 검사를 중간에 멈췄으면 `false` 이고 그 수 이상이 있다. */
+  totalErrorsExact: boolean;
 }
 
 export type DefinitionPath = readonly (string | number)[];
@@ -77,6 +98,47 @@ export function formatDefinitionPath(path: DefinitionPath): string {
     }
   }
   return out;
+}
+
+/**
+ * 자른 결과가 같게 나오는 범위에서 경로의 앞부분만 남긴다. 에러마다 긴 경로 문자열을 새로 만들지 않으려는 것이다.
+ * 정의에 있던 키 문자열은 그대로 참조할 수 있다.
+ */
+function headOfPath(path: DefinitionPath): DefinitionPath {
+  // 한도보다 한 글자는 더 남아야 잘랐는지 알 수 있다.
+  const enough = MAX_ERROR_PATH_LENGTH + 1;
+  const head: (string | number)[] = [];
+  let length = 0;
+  for (const segment of path) {
+    const part =
+      typeof segment === 'string' ? segment.slice(0, enough) : segment;
+    head.push(part);
+    length += String(part).length;
+    if (length >= enough) break;
+  }
+  return head;
+}
+
+/** 응답에 싣는 `path`. 길면 자르고 잘랐다는 표시를 함께 싣는다. */
+export function pathFields(
+  path: DefinitionPath,
+): Pick<ProcedureBookDefinitionErrorItem, 'path' | 'pathTruncated'> {
+  const full = formatDefinitionPath(headOfPath(path));
+  const cut = cutText(full, MAX_ERROR_PATH_LENGTH);
+  return cut === full ? { path: full } : { path: cut, pathTruncated: true };
+}
+
+/** 모은 에러를 응답에 싣는 목록으로 바꾼다. `exact` 는 검사를 끝까지 했는지다. */
+export function toErrorList(
+  found: Pick<LimitedErrors<unknown>, 'total'>,
+  errors: readonly ProcedureBookDefinitionErrorItem[],
+  exact: boolean,
+): ProcedureBookDefinitionErrorList {
+  return {
+    errors: withinErrorBytes(errors),
+    totalErrors: found.total,
+    totalErrorsExact: exact,
+  };
 }
 
 /** 값의 종류 이름. zod 이름을 응답에 싣는 이름으로 바꾼다. 여기 없는 이름은 그대로 싣는다. */
@@ -151,91 +213,105 @@ function failedOnTypeOnly(branch: readonly ZodIssue[]): boolean {
  *
  * union 실패는 입력의 종류가 맞은 갈래가 하나뿐이면 그 갈래의 이슈로 내려간다. 그래야 `acquire` 단계나 바인딩 값처럼
  * 여러 모양을 받는 자리에서도 틀린 필드를 짚는다.
+ *
+ * 한도를 넘은 이슈는 세기만 한다. zod 가 끝까지 검사한 뒤라 `total` 은 전체 수다.
  */
 export function issuesFromZod(
   issues: readonly ZodIssue[],
   input: unknown,
-  basePath: DefinitionPath = [],
-): DefinitionIssue[] {
-  const out: DefinitionIssue[] = [];
-  for (const issue of issues) {
-    const path = [...basePath, ...toPathSegments(issue.path)];
-    out.push(...issueToDefinitionIssues(issue, path, input));
-  }
+): LimitedErrors<DefinitionIssue> {
+  const out = new LimitedErrors<DefinitionIssue>();
+  addZodIssues(out, issues, input, []);
   return out;
 }
 
-function issueToDefinitionIssues(
-  issue: ZodIssue,
+function addZodIssues(
+  out: LimitedErrors<DefinitionIssue>,
+  issues: readonly ZodIssue[],
+  input: unknown,
+  basePath: DefinitionPath,
+): void {
+  for (const issue of issues) {
+    const path = [...basePath, ...toPathSegments(issue.path)];
+    if (issue.code === 'unrecognized_keys') {
+      for (const key of issue.keys) {
+        out.add(() => ({
+          path: [...path, key],
+          text: definitionErrorText('unknown-key'),
+          atKey: true,
+        }));
+      }
+      continue;
+    }
+    const branch =
+      issue.code === 'invalid_union' && lookup(input, path).found
+        ? onlyMatchedBranch(issue)
+        : undefined;
+    if (branch === undefined) {
+      out.add(() => toDefinitionIssue(issue, path, input));
+    } else {
+      addZodIssues(out, branch, input, path);
+    }
+  }
+}
+
+function toDefinitionIssue(
+  issue: Exclude<ZodIssue, z.core.$ZodIssueUnrecognizedKeys>,
   path: (string | number)[],
   input: unknown,
-): DefinitionIssue[] {
+): DefinitionIssue {
   if (
     (issue.code === 'invalid_type' ||
       issue.code === 'invalid_value' ||
       issue.code === 'invalid_union') &&
     !lookup(input, path).found
   ) {
-    return [{ path, text: definitionErrorText('missing-required') }];
+    return { path, text: definitionErrorText('missing-required') };
   }
   switch (issue.code) {
     case 'invalid_type':
-      return [
-        {
-          path,
-          text: definitionErrorText('wrong-type', {
-            expected: TYPE_NAME[issue.expected] ?? issue.expected,
-            received: typeNameOf(lookup(input, path).value),
-          }),
-        },
-      ];
+      return {
+        path,
+        text: definitionErrorText('wrong-type', {
+          expected: TYPE_NAME[issue.expected] ?? issue.expected,
+          received: typeNameOf(lookup(input, path).value),
+        }),
+      };
     case 'invalid_value': {
       const allowed = formatAllowedValues(issue.values);
-      return [
-        {
-          path,
-          text:
-            issue.values.length === 1
-              ? definitionErrorText('fixed-value', { value: allowed })
-              : definitionErrorText('unlisted-value', { allowed }),
-        },
-      ];
+      return {
+        path,
+        text:
+          issue.values.length === 1
+            ? definitionErrorText('fixed-value', { value: allowed })
+            : definitionErrorText('unlisted-value', { allowed }),
+      };
     }
-    case 'unrecognized_keys':
-      return issue.keys.map((key) => ({
-        path: [...path, key],
-        text: definitionErrorText('unknown-key'),
-        atKey: true,
-      }));
     case 'too_small': {
       const min = toParamNumber(issue.minimum);
       // 글자 수 한도(origin 이 string)일 때만 글자 수 문장을 쓴다. 숫자 · 개수 한도에는 쓰지 않는다.
-      return [
-        {
-          path,
-          text:
-            issue.origin === 'string'
-              ? definitionErrorText('too-short', { min })
-              : definitionErrorText('below-minimum', { min }),
-        },
-      ];
+      return {
+        path,
+        text:
+          issue.origin === 'string'
+            ? definitionErrorText('too-short', { min })
+            : definitionErrorText('below-minimum', { min }),
+      };
     }
     case 'too_big':
-      return [
-        {
-          path,
-          text: definitionErrorText('above-maximum', {
-            max: toParamNumber(issue.maximum),
-          }),
-        },
-      ];
+      return {
+        path,
+        text: definitionErrorText('above-maximum', {
+          max: toParamNumber(issue.maximum),
+        }),
+      };
     case 'invalid_key':
       // 레코드 키가 이름 규칙에 어긋났다. 이유는 키를 검사한 안쪽 이슈에 있다.
-      return [{ path, text: textOf(issue.issues[0] ?? issue), atKey: true }];
+      return { path, text: textOf(issue.issues[0] ?? issue), atKey: true };
     case 'invalid_union':
-      return unionToDefinitionIssues(issue, path, input);
+      return { path, text: unionText(issue, path, input) };
     default:
-      return [{ path, text: textOf(issue) }];
+      return { path, text: textOf(issue) };
   }
 }
 
@@ -248,31 +324,29 @@ function textOf(issue: ZodIssue): DefinitionErrorText {
   );
 }
 
-function unionToDefinitionIssues(
-  issue: z.core.$ZodIssueInvalidUnion,
-  path: (string | number)[],
-  input: unknown,
-): DefinitionIssue[] {
-  const discriminated = issue as z.core.$ZodIssueInvalidUnion & {
-    discriminator?: string;
-    options?: unknown[];
-  };
-  if (discriminated.discriminator !== undefined) {
-    // discriminatedUnion 의 판별 키가 틀렸다. zod 는 path 에 판별 키를 이미 붙여 준다.
-    const options = discriminated.options ?? [];
-    return [
-      {
-        path,
-        text: definitionErrorText('unlisted-value', {
-          allowed: formatAllowedValues(options),
-        }),
-      },
-    ];
-  }
+type UnionIssue = z.core.$ZodIssueInvalidUnion & {
+  discriminator?: string;
+  options?: unknown[];
+};
 
+/** 입력의 종류가 맞은 갈래가 하나뿐이면 그 갈래의 이슈. 판별 키가 틀렸거나 갈래를 정할 수 없으면 `undefined` 다. */
+function onlyMatchedBranch(issue: UnionIssue): readonly ZodIssue[] | undefined {
+  if (issue.discriminator !== undefined) return undefined;
   const matched = issue.errors.filter((branch) => !failedOnTypeOnly(branch));
-  if (matched.length === 1) {
-    return issuesFromZod(matched[0], input, path);
+  return matched.length === 1 ? matched[0] : undefined;
+}
+
+/** {@link onlyMatchedBranch} 가 갈래를 정하지 못한 union 실패의 설명 */
+function unionText(
+  issue: UnionIssue,
+  path: DefinitionPath,
+  input: unknown,
+): DefinitionErrorText {
+  if (issue.discriminator !== undefined) {
+    // discriminatedUnion 의 판별 키가 틀렸다. zod 는 path 에 판별 키를 이미 붙여 준다.
+    return definitionErrorText('unlisted-value', {
+      allowed: formatAllowedValues(issue.options ?? []),
+    });
   }
 
   const expected = new Set<string>();
@@ -285,16 +359,11 @@ function unionToDefinitionIssues(
       }
     }
   }
-  if (matched.length === 0 && expected.size > 0) {
-    return [
-      {
-        path,
-        text: definitionErrorText('unlisted-type', {
-          expected: [...expected].join(LIST_SEPARATOR),
-          received: typeNameOf(lookup(input, path).value),
-        }),
-      },
-    ];
+  if (issue.errors.every(failedOnTypeOnly) && expected.size > 0) {
+    return definitionErrorText('unlisted-type', {
+      expected: [...expected].join(LIST_SEPARATOR),
+      received: typeNameOf(lookup(input, path).value),
+    });
   }
-  return [{ path, text: definitionErrorText('unsupported-shape') }];
+  return definitionErrorText('unsupported-shape');
 }

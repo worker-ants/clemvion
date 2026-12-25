@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "23e44a991a82142f2313e3ab15b490dceebf61951bb7e67e5c19a0deac6ee423"
-read_as: "approved_fallback"
-task: "CLE-T-GWBPH5"
+content_hash: "049c831bfec517a5328f5a82d490a0e0ea49e72fd4938661ab1cb441e1fac3c0"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "1e9edeafba1764d2047cad004a1309c2d08f9cbdb760d91e2a90abacd2728d75"
-etag: "sha256-7ee984b040e4532cf178e6e865ddedf09e9127578f17d19b9df1b68607bb555e"
+mirror_sha256: "98150d2f9a479ed3d4b574ced7056197284a140a0c54f5d4286fc3fb6055e6d8"
+etag: "sha256-dffee721efa90bc1bcf0c3f5e533050c5917c29a7c78247b0c1022f04601dd57"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-7ee984b040e4532cf178e6e865ddedf09e9127578f17d19b9df1b68607bb555e"
 - 정의 검사와 바인딩 검사는 따로 부를 수 있게 나눈다. SOP 골든셋 재생이 어느 쪽을 돌리는지는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한다.
 - 상속을 푼 뒤에 보는 항목은 컴파일 결과로 본다. 상속 순환에 걸린 절차는 컴파일에서 빠지고 그 절차의 컴파일 뒤 항목은 보지 않는다.
 - 개념에서 관계를 따라가는 깊이는 턴 처리의 `SOP_RELATION_MAX_HOPS`(기본 2)와 같은 값을 쓴다([서버 설정의 값](CLE-SOP-TURN-RESIL.md#서버-설정의-값)). 값이 다르면 승인 검증이 본 개념과 runner 가 찾는 절차가 어긋난다.
-- `SOP_RELATION_MAX_HOPS` 를 바꿔도 이미 승인한 버전은 다시 검사하지 않는다. 값을 바꾼 뒤에는 운영자가 쓰고 있는 승인 버전의 정의를 담아 검증 요청으로 다시 확인한다.
+- `SOP_RELATION_MAX_HOPS` 를 바꿔도 이미 승인한 버전은 다시 검사하지 않는다. 값을 바꾼 뒤에는 워크스페이스 편집자가 쓰고 있는 승인 버전의 정의를 담아 검증 요청으로 다시 확인한다.
 - 「1단계」라고 적은 검사는 1단계 범위의 제약이다. 뒤 단계에서 풀 때 이 문서와 도구 실행기 문서를 함께 고친다.
 
 ## 결과 형식
@@ -60,7 +60,7 @@ etag: "sha256-7ee984b040e4532cf178e6e865ddedf09e9127578f17d19b9df1b68607bb555e"
   "errorCount": 2,
   "warningCount": 1,
   "issues": [
-    { "severity": "warning", "code": "output-unspecified", "kind": "tool", "target": "stock.get", "message": "The contract has no output specification (output or rows), so its result isn't checked. Add the fields it returns." },
+    { "severity": "warning", "code": "output-unspecified", "kind": "tool", "target": "stock.get", "path": "output", "message": "The contract has no output specification (output or rows), so its result isn't checked. Add the fields it returns." },
     { "severity": "error", "code": "binding-missing", "kind": "tool", "target": "stock.get", "path": "binding", "message": "The contract has no binding." },
     { "severity": "error", "code": "binding-output-unmapped", "kind": "tool", "target": "orders.get", "path": "binding.output", "message": "A required output is not mapped: status.", "params": { "reason": "output", "field": "status" } }
   ]
@@ -72,16 +72,17 @@ etag: "sha256-7ee984b040e4532cf178e6e865ddedf09e9127578f17d19b9df1b68607bb555e"
 | `ok` | 오류가 없으면 `true` |
 | `errorCount` · `warningCount` | 오류 · 경고 수 |
 | `issues[].severity` | `error` · `warning` |
-| `issues[].code` | [정의 검사](CLE-SOP-BOOK-CHECK-DEFINITION.md)와 아래 「바인딩 검사」 표의 코드 |
+| `issues[].code` | [정의 검사](CLE-SOP-BOOK-CHECK-DEFINITION.md)와 아래 「바인딩 검사」 표의 코드. [에러 코드 카탈로그의 대상이 아니다](../CLE-API/CLE-API-ERRCODES.md#절차집-항목-코드) |
 | `issues[].kind` | 대상 종류. `class` · `instance` · `relation` · `edge` · `procedure` · `tool` · `guide` |
 | `issues[].target` | 대상 ID. 간선은 `<from>-<name>-><to>`, 순환은 `a → b → a` |
-| `issues[].path` | 대상 안의 필드 경로. 정확히 알 때만 싣는다 |
+| `issues[].path` | 문제가 있는 자리. 대상 안의 필드 경로이고 정확히 알 때만 싣는다 |
 | `issues[].message` | 영문 설명. 끼울 값을 넣어 완성한 문장이다 |
-| `issues[].params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼운 값이 없으면 싣지 않는다(그래프 경고의 `{ message, params? }` 와 같은 모양이다). 바인딩에 적는 `params` 와는 다른 값이다 |
+| `issues[].params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼울 값도 `reason` 도 없으면 싣지 않는다(그래프 경고의 `{ message, params? }` 와 같은 모양이다). 바인딩에 적는 `params` 와는 다른 값이다 |
 
 - `severity` 의 `error` · `warning` 은 화면에 「오류」 · 「경고」로 보인다. 이 문서의 「오류」 · 「경고」는 이 수준 이름이다.
 - 순서는 정의 검사 다음 바인딩 검사다. 각 검사 안에서는 정의의 순서를 따른다.
 - 화면은 `kind` · `target` · `path` 로 편집 위치를 찾는다. `path` 가 없으면 대상까지만 옮긴다.
+- `params.path` 는 문장에 끼우는 값이고 편집 위치가 아니다. 응답 예시 안의 경로이거나 상위 절차에서 물려받은 자리일 수 있다. 화면을 옮길 때는 `issues[].path` 만 쓴다.
 - 한 코드에 설명 문장이 여럿이면 `params.reason` 에 어느 문장인지 적는다. 문장이 하나인 코드에는 `reason` 이 없다. 같은 문제를 문장만 달리 적은 것이라 `reason` 이 달라도 심각도와 판정은 같다. `reason` 은 문장을 고르는 값이라 문장에 끼우지 않는다. 문장과 `reason` 값의 정본은 백엔드 영문 표(`procedure-book-check-messages.ts`)다.
 - 절차 ID · 필드 이름처럼 절차집에 적은 값은 번역하지 않고 그대로 싣는다. 값이 여럿이면 `, ` 로 이은 문자열 하나로 싣는다.
 - 한국어 화면은 `code` 와 `params` 로 한국어 문장을 고르고 다른 언어의 화면은 `message` 를 보인다. 고를 문장이 없거나 끼울 값이 빠졌으면 한국어 화면에도 `message` 가 보인다([백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)).

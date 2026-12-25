@@ -144,7 +144,7 @@ export class ProcedureBookApprovalService {
     }
     await assertProcedureBookExists(this.bookRepository, id, workspaceId);
     const normalized = normalizeProcedureBookDefinition(dto.definition);
-    if (!normalized.ok) throw definitionInvalid(normalized.errors);
+    if (!normalized.ok) throw definitionInvalid(normalized);
     return this.checker.check(normalized.definition);
   }
 

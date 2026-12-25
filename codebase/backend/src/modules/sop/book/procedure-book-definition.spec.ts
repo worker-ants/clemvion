@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { normalizeProcedureBookDefinition } from './procedure-book-definition';
 import { definitionErrorText } from './procedure-book-definition-messages';
 import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
+import { issuesFromZod } from './procedure-book-errors';
 
 /**
  * 절차집 정의의 구조 검사와 정규형. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「공통 규칙」 · 각 표의 기본값,
@@ -30,6 +32,135 @@ function withProcedure(procedure: Record<string, unknown>) {
 function withTool(tool: Record<string, unknown>) {
   return { formatVersion: 1, tools: [tool] };
 }
+
+describe('normalizeProcedureBookDefinition — 에러의 한도', () => {
+  const listOf = (input: unknown) => {
+    const result = normalizeProcedureBookDefinition(input);
+    if (result.ok) throw new Error('expected structure errors');
+    return result;
+  };
+  /** 정의 형식에 없는 최상위 키 `count` 개 */
+  const unknownKeys = (count: number) => ({
+    formatVersion: 1,
+    ...Object.fromEntries(
+      Array.from({ length: count }, (_, index) => [`extra${index}`, 1]),
+    ),
+  });
+
+  it('한도까지는 모두 싣고 전체 수가 같다', () => {
+    const { errors, totalErrors, totalErrorsExact } = listOf(unknownKeys(200));
+    expect(errors).toHaveLength(200);
+    expect({ totalErrors, totalErrorsExact }).toEqual({
+      totalErrors: 200,
+      totalErrorsExact: true,
+    });
+  });
+
+  it('한도를 넘으면 앞에서부터 싣고 찾은 수를 모두 센다', () => {
+    const { errors, totalErrors, totalErrorsExact } = listOf(unknownKeys(230));
+    expect(errors.map((error) => error.path)).toEqual(
+      Array.from({ length: 200 }, (_, index) => `extra${index}`),
+    );
+    expect({ totalErrors, totalErrorsExact }).toEqual({
+      totalErrors: 230,
+      totalErrorsExact: true,
+    });
+  });
+
+  it('여러 모양을 받는 자리의 안쪽 에러도 하나씩 센다', () => {
+    const { errors, totalErrors } = listOf(
+      withProcedure({
+        id: 'p',
+        label: 'P',
+        needs: {
+          값: {
+            type: { kind: 'string' },
+            acquire: [{ api: 't', ...unknownKeys(230) }],
+          },
+        },
+      }),
+    );
+    expect(errors).toHaveLength(200);
+    // 조회 단계에는 `formatVersion` 도 없는 키다.
+    expect(totalErrors).toBe(231);
+  });
+
+  it('값의 모양을 보는 검사는 한도를 넘으면 멈추고 그 수 이상이라고 알린다', () => {
+    const { errors, totalErrors, totalErrorsExact } = listOf({
+      formatVersion: 1,
+      guides: Array.from({ length: 230 }, () =>
+        JSON.parse('{"acl":{"__proto__":[]}}'),
+      ),
+    });
+    expect(errors).toHaveLength(200);
+    expect(errors[199].path).toBe('guides[199].acl.__proto__');
+    expect({ totalErrors, totalErrorsExact }).toEqual({
+      totalErrors: 201,
+      totalErrorsExact: false,
+    });
+  });
+
+  it('값이 너무 많아 멈췄으면 그 수 이상이라고 알린다', () => {
+    const { errors, totalErrors, totalErrorsExact } = listOf({
+      formatVersion: 1,
+      tools: new Array(1_000_001).fill(0),
+    });
+    expect(errors.map((error) => error.code)).toEqual(['too-many-values']);
+    expect({ totalErrors, totalErrorsExact }).toEqual({
+      totalErrors: 1,
+      totalErrorsExact: false,
+    });
+  });
+
+  it('긴 경로는 자르고 잘랐다고 표시한다', () => {
+    const at = (length: number) => 'k'.repeat(length);
+    const { errors } = listOf({
+      formatVersion: 1,
+      [at(1_000)]: 1,
+      [at(1_001)]: 1,
+    });
+    expect(errors).toEqual([
+      { path: at(1_000), ...definitionErrorText('unknown-key') },
+      {
+        path: `${at(999)}…`,
+        pathTruncated: true,
+        ...definitionErrorText('unknown-key'),
+      },
+    ]);
+  });
+});
+
+describe('issuesFromZod — 여러 모양을 받는 자리', () => {
+  it('종류가 맞는 갈래가 여럿이면 종류가 틀렸다고 하지 않는다', () => {
+    const schema = z.union([
+      z.string().startsWith('a'),
+      z.string().startsWith('b'),
+      z.number(),
+    ]);
+    const parsed = schema.safeParse('c');
+    expect(issuesFromZod(parsed.error?.issues ?? [], 'c').items).toEqual([
+      { path: [], text: definitionErrorText('unsupported-shape') },
+    ]);
+  });
+});
+
+describe('definitionErrorText — 끼우는 값의 길이', () => {
+  it('300자까지는 그대로 끼운다', () => {
+    const tag = 't'.repeat(300);
+    const text = definitionErrorText('yaml-custom-tag', { tag });
+    expect(text.params).toEqual({ tag });
+    expect(text.message).toContain(tag);
+  });
+
+  it('넘으면 문장과 params 에 같은 자른 값을 싣는다', () => {
+    const text = definitionErrorText('yaml-custom-tag', {
+      tag: 't'.repeat(301),
+    });
+    const cut = `${'t'.repeat(299)}…`;
+    expect(text.params).toEqual({ tag: cut });
+    expect(text.message).toBe(`Custom tags can't be used: ${cut}`);
+  });
+});
 
 describe('normalizeProcedureBookDefinition — 정규형', () => {
   it('formatVersion 만 있는 정의는 빈 목록과 빈 개념 체계로 채운다', () => {

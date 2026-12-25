@@ -529,6 +529,23 @@ describe('Procedure books (e2e)', () => {
       },
     ]);
 
+    // 에러가 많으면 앞의 200건만 싣고 모두 몇 건인지 알린다
+    const many = await as(editor)
+      .patch(`${PREFIX}/${id}`)
+      .send({
+        definition: {
+          formatVersion: 1,
+          ...Object.fromEntries(
+            Array.from({ length: 230 }, (_, index) => [`extra${index}`, 1]),
+          ),
+        },
+        expectedRevision: 1,
+      });
+    expect(answerOf(many)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
+    const details = many.body.error.details as { errors: unknown[] };
+    expect(details.errors).toHaveLength(200);
+    expect(details).toMatchObject({ totalErrors: 230, totalErrorsExact: true });
+
     const row = await readBookRow(id);
     expect(row.draft_revision).toBe(1);
   });
@@ -873,6 +890,26 @@ describe('Procedure books (e2e)', () => {
     expect(errors[0].message).toBe(
       `The file can't be read as YAML: ${errors[0].params.detail}`,
     );
+
+    // 에러가 많으면 앞의 200건만 싣는다. YAML 을 보다가 멈추면 끝까지 세지 않는다
+    const many = await as(editor)
+      .post(`${PREFIX}/${id}/import`)
+      .send({
+        files: [
+          {
+            name: 'many.yaml',
+            content: `formatVersion: 1\nguides:\n${'  - !custom a\n'.repeat(230)}`,
+          },
+        ],
+        expectedRevision: 2,
+      });
+    expect(answerOf(many)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
+    const details = many.body.error.details as { errors: unknown[] };
+    expect(details.errors).toHaveLength(200);
+    expect(details).toMatchObject({
+      totalErrors: 201,
+      totalErrorsExact: false,
+    });
 
     // 구조가 틀린 값도 400 이다
     const invalid = await as(editor)
