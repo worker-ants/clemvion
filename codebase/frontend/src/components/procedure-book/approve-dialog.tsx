@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertCircle, AlertTriangle, Info, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +29,10 @@ import {
   type ProcedureBookCheckResult,
   type ProcedureBookDetail,
 } from "@/lib/api/procedure-books";
+import { Notice } from "./notice";
 import { readProcedureBookError } from "./procedure-book-errors";
+import { summarizeDraftResults } from "./scenario-model";
+import { useSopScenarios } from "./use-sop-scenarios";
 
 /** 승인 메모 상한. 서버 `ApproveProcedureBookDto.note` 의 maxLength 와 같다. */
 export const APPROVE_NOTE_MAX = 500;
@@ -71,31 +74,6 @@ export function ApproveDialog(props: ApproveDialogProps) {
   );
 }
 
-function Notice({
-  tone,
-  children,
-}: {
-  tone: "error" | "warning" | "info";
-  children: React.ReactNode;
-}) {
-  const Icon = tone === "error" ? AlertCircle : tone === "warning" ? AlertTriangle : Info;
-  const color =
-    tone === "error"
-      ? "border-[hsl(var(--destructive)/0.4)] bg-[hsl(var(--destructive)/0.06)] text-[hsl(var(--destructive))]"
-      : tone === "warning"
-        ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
-        : "border-[hsl(var(--border))] bg-[hsl(var(--muted)/0.5)] text-[hsl(var(--foreground))]";
-  return (
-    <div
-      role={tone === "error" ? "alert" : undefined}
-      className={`flex gap-2 rounded-md border p-3 text-sm ${color}`}
-    >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <div className="min-w-0 space-y-1">{children}</div>
-    </div>
-  );
-}
-
 function ApproveDialogBody({
   onOpenChange,
   book,
@@ -124,6 +102,9 @@ function ApproveDialogBody({
     queryKey: procedureBookUsagesQueryKey(book.id),
     queryFn: () => procedureBooksApi.usages(book.id),
   });
+  // 참고로만 보인다. 읽지 못하거나 실패한 시나리오가 있어도 승인할 수 있다(REQ-SOPSCENARIO-014).
+  const scenarios = useSopScenarios(book.id).data;
+  const scenarioCounts = scenarios && summarizeDraftResults(scenarios.items, book.draft.revision);
 
   const approve = useMutation({
     mutationFn: () =>
@@ -260,6 +241,13 @@ function ApproveDialogBody({
             ? t("procedureBooks.approve.usages", { count: usagesQuery.data.length })
             : null}
       </p>
+      {scenarioCounts && scenarioCounts.total > 0 && (
+        <p className="text-sm text-[hsl(var(--muted-foreground))]" data-testid="approve-scenarios">
+          {scenarioCounts.ran > 0
+            ? t("procedureBooks.approve.scenarios", { ...scenarioCounts })
+            : t("procedureBooks.approve.scenariosNotRun", { total: scenarioCounts.total })}
+        </p>
+      )}
 
       <Notice tone="info">
         <p>{t("procedureBooks.approve.conversations")}</p>
