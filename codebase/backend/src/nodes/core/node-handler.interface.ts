@@ -271,6 +271,21 @@ export interface ExecutionContext {
    * spec: 5-system/4-execution-engine.md §7.5/§Rationale(exec-park D6), 1-data-model §2.13.
    */
   _callStack?: ResumeCallStackFrame[];
+  /**
+   * 엔진 내부 상태 — 지금 컨테이너 본문이나 병렬 분기 안이면 가장 가까운 그 노드. 엔진이 본문 · 분기를 도는 동안에만
+   * 넣고 `executeInline` 이 읽어, 거기서 부른 서브 워크플로우 안의 노드가 입력 대기에 들어가지 못하게 막는다
+   * (CLE-EXEC-CONTAINER 「본문에 입력 대기 노드를 두지 않는다」, REQ-PARALLEL-032). 서브 워크플로우가 부른 서브
+   * 워크플로우까지 이어진다. 비동기 호출과 Background 본문은 새 맥락에서 돌므로 이어지지 않는다. 핸들러는 읽지 않는다.
+   */
+  _inputWaitForbiddenBy?: InputWaitForbiddenBy;
+}
+
+/** 입력 대기를 막는 바깥 노드. 에러 메시지를 만드는 데 쓴다. */
+export interface InputWaitForbiddenBy {
+  /** 에러 메시지 접두사. 본문 · 분기에 바로 놓인 노드를 막을 때와 같다. */
+  code: 'CONTAINER_INVALID_CHILD' | 'PARALLEL_INVALID_CHILD';
+  /** 메시지에 적을 바깥 노드. 예: `container "주문마다"` */
+  place: string;
 }
 
 /**

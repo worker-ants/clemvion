@@ -145,6 +145,7 @@ import { extractBackgroundRunId } from './utils/extract-background-run-id';
 import type { ResumeCheckpoint } from './utils/resume-state.schema';
 import {
   ExecutionContext,
+  type InputWaitForbiddenBy,
   NodeHandler,
   NodeHandlerOutput,
   ParallelBranchContext,
@@ -453,6 +454,8 @@ interface NodeRunOptions extends Omit<
    * 핸들러 단계에서 출력을 남겼는지 본다(`skip_node` 는 남기지 않는다).
    */
   afterExecute?: () => void;
+  /** 이 노드가 입력을 기다릴 수 없는 자리면 막는 바깥 노드({@link ExecutionContext._inputWaitForbiddenBy}). */
+  inputWaitForbiddenBy?: InputWaitForbiddenBy;
 }
 
 /** {@link ExecutionEngineService.executeParallelBranchBody} 인자. */
@@ -494,6 +497,19 @@ type ResumedFrameOutcome =
   | { parked: true }
   | { parked: false; output: unknown }
   | { parked: false; failure: unknown };
+
+/**
+ * 컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안의 노드가 입력을 기다리려 할 때의 에러. 본문 · 분기에 바로 놓인
+ * 노드를 막는 에러(`executeContainerBody` · `executeParallelBranchBody`)와 접두사와 모양을 맞춘다.
+ */
+function forbiddenInputWaitError(
+  node: Pick<Node, 'label' | 'type'>,
+  { code, place }: InputWaitForbiddenBy,
+): Error {
+  return new Error(
+    `${code}: Blocking node "${node.label ?? node.type}" in a sub-workflow called inside ${place} is not supported.`,
+  );
+}
 
 /** 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE) 내부 sentinel — Execution 짝 전이를 먼저 한 뒤
  *  NodeExecution claim 이 affected=0(다른 worker 가 이미 claim 했거나 terminal)일 때,
@@ -4671,6 +4687,8 @@ export class ExecutionEngineService
           nodeInput,
           nodeMap: subNodeMap,
           outgoingEdgeMap,
+          // 컨테이너 본문 · 병렬 분기에서 부른 호출이면 이 안의 노드도 입력을 기다릴 수 없다(CLE-EXEC-CONTAINER).
+          inputWaitForbiddenBy: context._inputWaitForbiddenBy,
           parallel:
             this.resolveParallelEngineFlag() === 'v1'
               ? { forwardEdges, backEdges, outgoingEdgeMap, reachable }
@@ -6561,7 +6579,10 @@ export class ExecutionEngineService
     nodeMap: Map<string, Node> | undefined,
     executionMeta: { startedAt?: string; mode?: string } | undefined,
     outgoingEdgeMap: Map<string, GraphEdge[]>,
-    options?: { completeAfterDispatch?: boolean },
+    options?: {
+      completeAfterDispatch?: boolean;
+      inputWaitForbiddenBy?: InputWaitForbiddenBy;
+    },
   ): Promise<DeferredNodeCompletion | undefined> {
     let pendingCompletion: DeferredNodeCompletion | undefined;
     // §3.2 — error 포트 라우팅 + error 엣지 미연결 시 finally 이후 던질 sentinel.
@@ -6605,6 +6626,17 @@ export class ExecutionEngineService
 
       // Get handler — wrapped 전체가 finally 의 unregisterInFlight 보장 대상.
       const handler = this.handlerRegistry.get(node.type);
+
+      // 입력을 기다릴 수 없는 자리면 종류만 보고 대기를 알 수 있는 노드는 핸들러를 부르기 전에 막는다. 나머지는 아래에서
+      // 핸들러가 돌려준 `status` 를 본다.
+      const inputWaitForbiddenBy = options?.inputWaitForbiddenBy;
+      if (
+        inputWaitForbiddenBy &&
+        this.handlerRegistry.getMetadata(node.type).kind === 'blocking'
+      ) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
+        throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+      }
 
       // Validate config
       const validationResult = handler.validate(node.config);
@@ -6705,6 +6737,16 @@ export class ExecutionEngineService
       // Structured cache powers `$node[X].config/.output/.meta/.port/.status`
       // expressions; the flat cache preserves pre-migration engine internals.
       const adapted = adaptHandlerReturn(output);
+      // Check if this is a blocking node (waiting_for_input).
+      const isBlocking =
+        output &&
+        typeof output === 'object' &&
+        (output as Record<string, unknown>).status === 'waiting_for_input';
+      // 대기 출력을 캐시와 행에 남기기 전에 막는다.
+      if (isBlocking && inputWaitForbiddenBy) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
+        throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+      }
       // Echo channel (structured.config = raw per Principle 7) and engine-
       // side action-parameter channel are now separated. Container paths
       // (runContainer/runParallel) read the evaluated snapshot from this
@@ -6724,15 +6766,9 @@ export class ExecutionEngineService
         executedNodes,
       );
 
-      // Check if this is a blocking node (waiting_for_input).
-      // If so, defer NODE_COMPLETED — it will be emitted after user interaction.
-      // Emitting it now would cause the frontend to mark the node as done
-      // before the WAITING_FOR_INPUT event arrives.
-      const isBlocking =
-        output &&
-        typeof output === 'object' &&
-        (output as Record<string, unknown>).status === 'waiting_for_input';
-
+      // For a blocking node, defer NODE_COMPLETED — it will be emitted after user
+      // interaction. Emitting it now would cause the frontend to mark the node as
+      // done before the WAITING_FOR_INPUT event arrives.
       if (!isBlocking && this.isErrorPortRouted(finalOutput)) {
         // spec/5-system/3-error-handling.md §3.2 — 핸들러가 런타임 실패를
         // `port: 'error'` 로 라우팅한 경우. D4 결정(2026-05-17) 이후 Integration·
@@ -8036,7 +8072,13 @@ export class ExecutionEngineService
   private async executeAndDispatchNode(
     options: NodeRunOptions,
   ): Promise<ReadonlySet<string> | undefined> {
-    const { nodeMap, outgoingEdgeMap, afterExecute, ...dispatch } = options;
+    const {
+      nodeMap,
+      outgoingEdgeMap,
+      afterExecute,
+      inputWaitForbiddenBy,
+      ...dispatch
+    } = options;
     const pendingCompletion = await this.executeNode(
       dispatch.executionId,
       dispatch.node,
@@ -8046,7 +8088,7 @@ export class ExecutionEngineService
       nodeMap,
       dispatch.executionMeta,
       outgoingEdgeMap,
-      { completeAfterDispatch: true },
+      { completeAfterDispatch: true, inputWaitForbiddenBy },
     );
     try {
       afterExecute?.();
@@ -8928,9 +8970,14 @@ export class ExecutionEngineService
     // 위임. 주석을 달면 context 가 ParallelBranchContext 일 때 spread 로 따라오는
     // `parentParallelConcurrency` ghost field 가 타입에서 은닉돼, 읽는 쪽이 "없는 필드"
     // 로 오인한다. 추론에 맡기면 실제 객체 shape 이 타입에 그대로 드러난다.
-    const branchParentContext = parentNodeExecutionId
-      ? { ...context, parentNodeExecutionId }
-      : context;
+    const branchParentContext = {
+      ...context,
+      ...(parentNodeExecutionId ? { parentNodeExecutionId } : {}),
+      _inputWaitForbiddenBy: {
+        code: 'PARALLEL_INVALID_CHILD',
+        place: `Parallel node "${parallelNode.label ?? parallelNode.type}"`,
+      } satisfies InputWaitForbiddenBy,
+    };
 
     // 병렬 분기마다의 결과 노드 ID(REQ-PARALLEL-030). 실패한 분기는 채워지지 않는다.
     const resultNodeIds: (string | undefined)[] = new Array<string | undefined>(
@@ -9157,6 +9204,12 @@ export class ExecutionEngineService
     pendingCompletion?: DeferredNodeCompletion,
   ): Promise<void> {
     let completedOutput: NodeHandlerOutput | undefined;
+    // 본문에서 부른 서브 워크플로우도 입력을 기다릴 수 없다. 중첩이면 가장 가까운 컨테이너를 적고 끝나면 되돌린다.
+    const outerInputWaitForbiddenBy = context._inputWaitForbiddenBy;
+    context._inputWaitForbiddenBy = {
+      code: 'CONTAINER_INVALID_CHILD',
+      place: `container "${containerNode.label ?? containerNode.type}"`,
+    };
     try {
       completedOutput = await this.runContainerInner(
         containerNode,
@@ -9188,6 +9241,8 @@ export class ExecutionEngineService
         pendingCompletion,
       );
       throw err;
+    } finally {
+      context._inputWaitForbiddenBy = outerInputWaitForbiddenBy;
     }
     if (pendingCompletion) {
       await this.markNodeCompleted(
