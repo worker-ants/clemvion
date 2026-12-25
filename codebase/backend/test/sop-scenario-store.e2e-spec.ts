@@ -261,6 +261,27 @@ describe('시나리오 실행 SQL (e2e)', () => {
     expect(await statusesOf(second)).toEqual(['skipped']);
   });
 
+  it('큐에 넣지 못한 실행은 결과까지 지워지고 바로 새로 만들 수 있다', async () => {
+    const { queue } = await setUp(2);
+    const runId = await queue();
+    expect(await statusesOf(runId)).toEqual(['pending', 'pending']);
+    // 끝나지 않은 실행이 있는 동안에는 만들지 못한다
+    await expect(queue()).rejects.toThrow(
+      /uq_sop_scenario_run_workspace_active/,
+    );
+
+    expect(await dropQueuedScenarioRun(ds.manager, runId)).toBe(true);
+    expect(await runOf(runId)).toBeUndefined();
+    expect(await statusesOf(runId)).toEqual([]);
+    expect(await dropQueuedScenarioRun(ds.manager, runId)).toBe(false);
+
+    const next = await queue();
+    expect(await runOf(next)).toMatchObject({ status: 'queued' });
+    // 시한이 지난 뒤에 들어간 작업이 배달돼도 시작할 행이 없다
+    expect(await claimScenarioRun(ds.manager, runId)).toBeNull();
+    expect(await claimScenarioRun(ds.manager, next)).not.toBeNull();
+  });
+
   it('진행 신호가 토큰을 남기고 취소 요청과 15분 시한을 알린다', async () => {
     const { queue } = await setUp(1);
     const runId = await queue();

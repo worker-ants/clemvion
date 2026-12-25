@@ -265,6 +265,28 @@ describe('실행 요청 (REQ-SOPSCENARIO-002 · 008)', () => {
     expect(db.dropQueuedScenarioRun).toHaveBeenCalledWith(manager, RUN_ID);
   });
 
+  it('큐가 답하지 않으면 5초까지만 기다리고 503 이다', async () => {
+    queue.add.mockReturnValue(new Promise(() => {}));
+    jest.useFakeTimers();
+    try {
+      const settled = jest.fn();
+      const failure = failureOf(start()).finally(settled);
+      await jest.advanceTimersByTimeAsync(4_999);
+      expect(queue.add).toHaveBeenCalledTimes(1);
+      expect(settled).not.toHaveBeenCalled();
+      expect(db.dropQueuedScenarioRun).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledTimes(1);
+      await expect(failure).resolves.toMatchObject({
+        status: 503,
+        body: { code: 'SERVICE_UNAVAILABLE' },
+      });
+      expect(db.dropQueuedScenarioRun).toHaveBeenCalledWith(manager, RUN_ID);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('응답은 늦었지만 워커가 이미 시작했으면 지우지 않고 받는다', async () => {
     queue.add.mockRejectedValue(new Error('timeout'));
     db.dropQueuedScenarioRun.mockResolvedValue(false);
