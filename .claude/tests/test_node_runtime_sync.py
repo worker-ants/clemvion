@@ -10,10 +10,12 @@
   Node 로 돌고 어떤 테스트도 잡지 못한다.
 - `corepack@0.36.0` 핀이 Dockerfile 두 개에 세 번 들어 있고 "frontend Dockerfile 과 같은 버전을
   쓴다" 는 주석만 서로를 가리켰다. 한 곳만 올리면 이미지마다 corepack 이 갈린다.
-- playwright e2e 이미지는 jammy 이미지의 `/usr/bin/node` 를 덮어쓴다. 덮을 경로가 PATH 에서 실제로
-  먼저 잡히는 node 와 다르면 덮어쓰기가 조용히 효과를 잃고 e2e 가 다시 Node 24 로 돈다. 빌드도
-  e2e 도 초록이라 아무도 모른다. 그래서 Dockerfile 이 COPY 바로 뒤에서 빌드 때 단언하고, 이 파일은
-  그 단언이 지워지지 않았는지 고정한다.
+- playwright e2e 이미지는 jammy 이미지 위에 공식 node 바이너리를 `/usr/local/bin/node` 로 복사한다.
+  복사한 경로가 PATH 에서 실제로 먼저 잡히는 node 와 다르면 복사가 조용히 효과를 잃고 e2e 가 base
+  이미지의 Node 로 돈다. v1.66.1-jammy 가 node 를 `/usr/bin` 에서 `/usr/local/bin` 으로 옮겼을 때 실제로
+  그랬고, 두 Node 의 메이저가 같아 메이저 단언은 통과했다. 그래서 Dockerfile 이 COPY 뒤에서 PATH 의
+  node 가 복사한 바이너리와 같은 파일 내용인지, 메이저가 `NODE_MAJOR` 인지를 빌드 때 단언하고, 이 파일은
+  두 단언이 지워지지 않았는지 고정한다.
 
 네 번째는 `@types/node` 다(NERV Task `CLE-T-8AHC63`). dependabot 은 `@types/node` 의 major 를 올리지
 않게 막혀 있다(`.github/dependabot.yml` 의 `ignore`). 그래서 앱의 `@types/node` major 는 런타임 상향
@@ -130,21 +132,40 @@ def corepack_pins(text: str) -> list[str]:
     return out
 
 
+def _lines_after_runtime_copy(text: str) -> list[str]:
+    """`COPY --from=node-runtime` 뒤의 줄. 그 COPY 가 없으면 []."""
+    lines = _code_lines(text)
+    for i, ln in enumerate(lines):
+        if re.match(r"\s*COPY\s+--from=node-runtime\b", ln):
+            return lines[i + 1:]
+    return []
+
+
 def has_build_time_node_assertion(text: str) -> bool:
     """`COPY --from=node-runtime` 뒤에, PATH 의 node 메이저를 `${NODE_MAJOR}` 와 대조하는 `RUN` 이 있는가."""
-    lines = _code_lines(text)
-    copy_at = next(
-        (i for i, ln in enumerate(lines) if re.match(r"\s*COPY\s+--from=node-runtime\b", ln)),
-        None,
-    )
-    if copy_at is None:
-        return False
     return any(
         re.match(r"\s*RUN\b", ln)
         and "process.versions.node" in ln
         and "${NODE_MAJOR}" in ln
-        for ln in lines[copy_at + 1:]
+        for ln in _lines_after_runtime_copy(text)
     )
+
+
+#: node-runtime 스테이지의 바이너리를 마운트해, PATH 에서 잡히는 node 와 내용을 비교하는 `RUN` 한 줄.
+#: 뒤에 `|| true` 같은 것이 붙으면 단언이 무력해지므로 줄 끝까지 맞춘다.
+_IDENTITY_RUN = re.compile(
+    r"\s*RUN\s+--mount=type=bind,from=node-runtime,source=/usr/local/bin/node,target=(\S+)\s+"
+    r'cmp\s+"\$\(command -v node\)"\s+(\S+)\s*'
+)
+
+
+def has_build_time_identity_assertion(text: str) -> bool:
+    """`COPY --from=node-runtime` 뒤에, PATH 의 node 가 복사한 바이너리와 같은지 보는 `RUN` 이 있는가."""
+    for ln in _lines_after_runtime_copy(text):
+        match = _IDENTITY_RUN.fullmatch(ln)
+        if match and match.group(1) == match.group(2):
+            return True
+    return False
 
 
 _RANGE_FLOOR = re.compile(r"\s*(?:\^|~|>=|=)?\s*v?(\d+)(?:\.(?:\d+|[xX*])){0,2}\s*")
@@ -259,7 +280,7 @@ class ParserTest(unittest.TestCase):
 
     def test_build_time_assertion_is_recognised_only_after_the_copy(self):
         good = "\n".join([
-            "COPY --from=node-runtime /usr/local/bin/node /usr/bin/node",
+            "COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node",
             "RUN test \"$(node -p 'process.versions.node.split(\".\")[0]')\" = \"${NODE_MAJOR}\"",
         ])
         before_copy = "\n".join(reversed(good.split("\n")))
@@ -270,6 +291,24 @@ class ParserTest(unittest.TestCase):
         self.assertFalse(has_build_time_node_assertion(no_major))
         self.assertFalse(has_build_time_node_assertion(commented))
         self.assertFalse(has_build_time_node_assertion("RUN true"))
+
+    def test_identity_assertion_must_compare_the_path_node_with_the_mounted_binary(self):
+        copy = "COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node"
+        run = (
+            "RUN --mount=type=bind,from=node-runtime,source=/usr/local/bin/node,target=/tmp/n "
+            'cmp "$(command -v node)" /tmp/n'
+        )
+        self.assertTrue(has_build_time_identity_assertion(f"{copy}\n{run}"))
+        for label, text in (
+            ("COPY 앞", f"{run}\n{copy}"),
+            ("COPY 없음", run),
+            ("주석", f"{copy}\n# {run}"),
+            ("실패를 삼킨다", f"{copy}\n{run} || true"),
+            ("다른 파일과 비교", f"{copy}\n{run[:-len('/tmp/n')]}/usr/local/bin/node"),
+            ("PATH 를 거치지 않는다", f"{copy}\n{run.replace('$(command -v node)', '/usr/local/bin/node')}"),
+        ):
+            with self.subTest(case=label):
+                self.assertFalse(has_build_time_identity_assertion(text))
 
 
 class TypesNodeParserTest(unittest.TestCase):
@@ -386,6 +425,14 @@ class NodeMajorAgreesTest(unittest.TestCase):
             f"{_rel(PLAYWRIGHT_DOCKERFILE)}: COPY --from=node-runtime 뒤에 PATH 의 node 메이저를 "
             "`${NODE_MAJOR}` 와 대조하는 RUN 이 없다 — base 이미지가 node 위치를 바꾸면 "
             "덮어쓰기가 조용히 효과를 잃고 e2e 가 다시 이전 메이저로 돈다",
+        )
+
+    def test_playwright_image_asserts_path_node_is_the_copied_binary(self):
+        self.assertTrue(
+            has_build_time_identity_assertion(_read(PLAYWRIGHT_DOCKERFILE)),
+            f"{_rel(PLAYWRIGHT_DOCKERFILE)}: COPY --from=node-runtime 뒤에 PATH 의 node 를 복사한 "
+            "바이너리와 `cmp` 하는 RUN 이 없다 — base 이미지의 Node 가 같은 메이저면 메이저 단언만으로는 "
+            "복사가 효과를 잃은 것을 잡지 못한다",
         )
 
     def test_ci_setup_node_uses_the_nvmrc_major(self):
