@@ -211,7 +211,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(item.values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
-      fromResponse: true,
+      readFromResponse: true,
       internal: true,
       pickedRow: { name: '양말', qty: 2 },
     });
@@ -234,7 +234,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(item.pendingAction?.params['itemCode']).toEqual({
       value: 'ITEM-2',
       source: 'api',
-      fromResponse: true,
+      readFromResponse: true,
       label: 'itemCode',
       aiGenerated: false,
       needsReview: false,
@@ -273,7 +273,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(call.args['itemCode']).toEqual({
       value: 'ITEM-2',
       source: 'api',
-      fromResponse: true,
+      readFromResponse: true,
     });
   });
 
@@ -394,7 +394,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(second.state.cases[0].values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
-      fromResponse: true,
+      readFromResponse: true,
       internal: true,
       pickedRow: { name: '양말', qty: 2 },
     });
@@ -432,7 +432,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(second.state.cases[0].values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
-      fromResponse: true,
+      readFromResponse: true,
       internal: true,
       pickedRow: { name: '양말', qty: 1 },
     });
@@ -616,7 +616,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(second.state.cases[0].values['상품명']).toEqual({
       value: '양말',
       source: 'api',
-      fromResponse: true,
+      readFromResponse: true,
     });
     expect(ports.tools.callsTo('orders.items').length - callsBefore).toBe(0);
   });
@@ -1100,7 +1100,7 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
  * `mark` 는 응답에서 읽은 값의 표시다. 표시가 생기기 전에 저장된 체크포인트에는 없다(Task `CLE-T-C1GEEQ`).
  */
 function storedAwaitingConfirm(
-  mark: { fromResponse?: true } = {},
+  mark: { readFromResponse?: true } = {},
 ): Record<string, unknown> {
   const picked = { name: '양말', qty: 2 };
   return {
@@ -1201,14 +1201,14 @@ describe('내부용 값이 든 저장된 체크포인트', () => {
 
     expect(
       JSON.parse(JSON.stringify(serializeSopRunnerState(first.state))),
-    ).toEqual(storedAwaitingConfirm({ fromResponse: true }));
+    ).toEqual(storedAwaitingConfirm({ readFromResponse: true }));
   });
 
   it('응답에서 읽은 값의 표시는 저장했다 읽어도 남아 실행기 인자까지 가고 추적에는 싣지 않는다', async () => {
     const env = setup();
     const result = await turn(
       env,
-      readSopRunnerState(storedAwaitingConfirm({ fromResponse: true }))!,
+      readSopRunnerState(storedAwaitingConfirm({ readFromResponse: true }))!,
       answer('confirm'),
     );
 
@@ -1218,10 +1218,10 @@ describe('내부용 값이 든 저장된 체크포인트', () => {
     ).toEqual([
       {
         orderNo: { value: 'A100', source: 'api' },
-        itemCode: { value: 'ITEM-2', source: 'api', fromResponse: true },
+        itemCode: { value: 'ITEM-2', source: 'api', readFromResponse: true },
       },
     ]);
-    expect(JSON.stringify(result.trace)).not.toContain('fromResponse');
+    expect(JSON.stringify(result.trace)).not.toContain('readFromResponse');
   });
 
   it('이어서 확정하면 저장된 내부용 값으로 조건을 다시 판정하고 실행한다', async () => {

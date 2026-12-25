@@ -69,7 +69,7 @@ export function tracedArgs(
 
 /** 응답에서 읽은 값의 표시만 옮긴다. 표시가 없으면 칸을 만들지 않는다. */
 export function responseMark(entry: SopResponseMark): SopResponseMark {
-  return entry.fromResponse ? { fromResponse: true } : {};
+  return entry.readFromResponse ? { readFromResponse: true } : {};
 }
 
 /**
@@ -100,7 +100,7 @@ function shownActionParams(
   const result: Record<string, SopShownActionParam> = {};
   for (const [name, param] of Object.entries(params)) {
     if (param.internal !== true) {
-      const { fromResponse: _mark, ...shownParam } = param;
+      const { readFromResponse: _mark, ...shownParam } = param;
       result[name] = shownParam;
       continue;
     }

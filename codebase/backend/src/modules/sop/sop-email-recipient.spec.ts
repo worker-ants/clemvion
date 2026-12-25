@@ -255,8 +255,8 @@ describe('이메일 바인딩의 받는 주소 — 응답에서 읽지 않은 �
     });
     const shown = await say(ports, '안내 메일 주세요 내용은 접수');
     const [item] = shown.state.cases;
-    delete item.values['이메일'].fromResponse;
-    delete item.pendingAction!.params['to'].fromResponse;
+    delete item.values['이메일'].readFromResponse;
+    delete item.pendingAction!.params['to'].readFromResponse;
 
     expectRefused(await confirmCard(ports, shown), warn);
     expect(server.connections()).toBe(0);
@@ -302,7 +302,7 @@ describe('이메일 바인딩의 받는 주소 — 응답에서 읽은 주소', 
         handoff,
       ]),
     ];
-    expect(JSON.stringify(outside)).not.toContain('fromResponse');
+    expect(JSON.stringify(outside)).not.toContain('readFromResponse');
   });
 
   it('목록에서 고른 행의 주소로 한 통 보낸다', async () => {

@@ -855,7 +855,8 @@ type MappedOutput = Extract<ToolOutputMapping, { ok: true }>;
 function responseInputNames(args: SopToolCall['args']): ReadonlySet<string> {
   return new Set(
     Object.keys(args).filter(
-      (name) => args[name].source === 'api' && args[name].fromResponse === true,
+      (name) =>
+        args[name].source === 'api' && args[name].readFromResponse === true,
     ),
   );
 }

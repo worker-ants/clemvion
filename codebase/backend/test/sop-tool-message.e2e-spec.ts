@@ -235,7 +235,7 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
     integrationId: string,
     pendingActionId: string,
     {
-      origin = { source: 'api', fromResponse: true },
+      origin = { source: 'api', readFromResponse: true },
       ...overrides
     }: Partial<SopToolCall> & { origin?: Omit<SopToolArg, 'value'> } = {},
   ) =>

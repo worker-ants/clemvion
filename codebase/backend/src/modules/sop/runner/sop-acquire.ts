@@ -924,7 +924,7 @@ function apiValue({ value, internal, row }: PickedValue): SopCaseValue {
   return {
     value,
     source: 'api',
-    fromResponse: true,
+    readFromResponse: true,
     ...(internal ? { internal: true } : {}),
     ...(internal && row ? { pickedRow: row } : {}),
   };
@@ -1025,7 +1025,7 @@ export function stopReadingFromOrigin(item: SopCase, name: string): void {
 
 /**
  * 조회가 성공하면 그 입력으로 쓴 고객 참조값을 `api` 출처로 올린다. 값은 고객이 적은 그대로라서 응답에서 읽은 값의
- * 표시(`fromResponse`)는 붙이지 않는다. 행이 없는 응답이어도 올린다.
+ * 표시(`readFromResponse`)는 붙이지 않는다. 행이 없는 응답이어도 올린다.
  */
 function verifyInputs(item: SopCase, inputs: readonly string[]): void {
   for (const name of inputs) {

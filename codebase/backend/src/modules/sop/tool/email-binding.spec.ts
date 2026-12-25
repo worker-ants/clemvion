@@ -20,12 +20,12 @@ const write: BindingTargetOptions = { write: true, actionKey };
 
 function ctx(
   input: Record<string, unknown>,
-  fromResponse = true,
+  readFromResponse = true,
 ): ValueExpressionContext {
   return {
     inputFields: new Set(['이메일', '제목', '내용', '수량', '동의']),
     input,
-    responseInputs: new Set(fromResponse ? Object.keys(input) : []),
+    responseInputs: new Set(readFromResponse ? Object.keys(input) : []),
     principalUserId: 'member@shop.example',
   };
 }

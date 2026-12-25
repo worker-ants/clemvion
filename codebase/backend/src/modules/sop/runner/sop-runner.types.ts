@@ -51,7 +51,7 @@ interface SopVisibleMark {
  * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「참조값 확인」.
  */
 export interface SopResponseMark {
-  fromResponse?: true;
+  readFromResponse?: true;
 }
 
 /** 실행기에 넘기는 인자 하나 */

@@ -171,7 +171,11 @@ function call(overrides: Partial<SopToolCall>): SopToolCall {
     bookVersionId: 'v-1',
     contractId: 'notify.customer',
     args: {
-      이메일: { value: 'kim@example.com', source: 'api', fromResponse: true },
+      이메일: {
+        value: 'kim@example.com',
+        source: 'api',
+        readFromResponse: true,
+      },
       ...args({ 내용: BODY_TEXT }, 'llm-composed'),
     },
     principal: null,
@@ -252,7 +256,10 @@ describe('SopToolExecutor — 이메일 바인딩', () => {
     ['고객이 적은', { source: 'user' }],
     ['조회로 확인됐지만 응답에서 읽지 않은', { source: 'api' }],
     ['고객의 말을 분류한', { source: 'user-classified' }],
-    ['앞선 처리의 출력인', { source: 'previous-output', fromResponse: true }],
+    [
+      '앞선 처리의 출력인',
+      { source: 'previous-output', readFromResponse: true },
+    ],
     ['모델이 만든', { source: 'llm-composed' }],
     ['기본값인', { source: 'default' }],
   ])(
