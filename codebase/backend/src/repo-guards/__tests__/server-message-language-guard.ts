@@ -19,7 +19,7 @@ import {
  * - `common/constants/workspace-roles.ts` — 워크스페이스 가드 거부 본문, `CLE-T-CHP94Z`
  *
  * - `modules/workspaces` · `modules/users` — 워크스페이스 · 초대 · 사용자 서비스, `CLE-T-MBMPX5`
- * - `modules/sop/book/procedure-book-check-messages.ts` — 절차집 승인 검증의 설명 표, `CLE-T-GWBPH5`
+ * - `modules/sop/book` — 절차집 승인 검증의 설명 표, `CLE-T-GWBPH5` · 정의 형식 에러의 설명 표, `CLE-T-6B5T4H`
  *
  * 판정은 이름 규칙으로 응답 문구 자리를 추정하는 휴리스틱이다(`isResponseText`). 다른 파일에서 가져온 예외 헬퍼, 화살표 함수
  * 헬퍼, 변수에 담았다가 `throw` 하는 문구는 잡지 못하고 `description` · `summary` · `example` 속성과 `notify(…)` 인자는
@@ -31,7 +31,7 @@ export const SCANNED_PATHS: readonly string[] = [
   'common/constants/workspace-roles.ts',
   'modules/workspaces',
   'modules/users',
-  'modules/sop/book/procedure-book-check-messages.ts',
+  'modules/sop/book',
 ];
 
 const HANGUL = /[ㄱ-ㆎ가-힣]/;

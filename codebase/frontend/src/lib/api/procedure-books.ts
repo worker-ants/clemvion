@@ -144,13 +144,20 @@ export interface ProcedureBookFile {
   content: string;
 }
 
-/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors[]` 항목. 줄 · 열은 1부터 센다. */
+/**
+ * 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors[]` 항목. 줄 · 열은 1부터 센다.
+ *
+ * `message` 는 영문이다. `code` 는 어느 문장인지, `params` 는 문장에 끼운 값이다. 한국어 화면은 이 둘로 문장을 고른다
+ * (`lib/i18n/procedure-book-definition-labels.ts`). 이 필드를 보내지 않는 옛 서버의 응답이면 둘 다 없다.
+ */
 export interface ProcedureBookDefinitionError {
   file?: string;
   line?: number;
   column?: number;
   path: string;
+  code?: string;
   message: string;
+  params?: Record<string, string | number>;
 }
 
 /** 절차집 API 가 돌려주는 에러 코드(CLE-SOP-BOOK-UI 「에러」). */

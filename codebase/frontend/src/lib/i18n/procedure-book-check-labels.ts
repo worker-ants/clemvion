@@ -1,5 +1,5 @@
 import type { ProcedureBookCheckIssue, ProcedureBookCheckKind } from "@/lib/api/procedure-books";
-import { interpolate } from "./core";
+import { fillKoreanTemplate } from "./korean-template";
 import type { Locale } from "./types";
 
 /**
@@ -230,11 +230,6 @@ function koreanParams(params: Record<string, string | number>): Record<string, s
 export function translateProcedureBookCheckIssue(issue: CheckIssueText, locale: Locale): string {
   if (locale !== "ko") return issue.message;
   const key = messageKey(issue);
-  // 코드는 서버가 준 문자열이라 `constructor` 처럼 객체의 기본 속성 이름일 수 있다.
-  if (issue.code.includes(":") || !Object.hasOwn(PROCEDURE_BOOK_CHECK_KO, key)) return issue.message;
-  const template = PROCEDURE_BOOK_CHECK_KO[key];
-  const params = issue.params ?? {};
-  const names = [...template.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]);
-  if (names.some((name) => !Object.hasOwn(params, name))) return issue.message;
-  return interpolate(template, koreanParams(params));
+  if (issue.code.includes(":")) return issue.message;
+  return fillKoreanTemplate(PROCEDURE_BOOK_CHECK_KO, key, koreanParams(issue.params ?? {})) ?? issue.message;
 }
