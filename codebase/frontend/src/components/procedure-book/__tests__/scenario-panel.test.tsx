@@ -39,9 +39,10 @@ vi.mock("@/lib/api/procedure-books", async (importActual) => {
   });
 });
 
+const modelsMock = vi.fn();
 vi.mock("@/lib/api/model-configs", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/api/model-configs")>()),
-  modelConfigsApi: { list: async () => [] },
+  modelConfigsApi: { list: (kind: string) => modelsMock(kind) },
 }));
 
 const api = vi.hoisted(() => ({
@@ -96,6 +97,7 @@ describe("SopScenarioPanel", () => {
     api.get.mockResolvedValue(makeScenario());
     api.getResult.mockResolvedValue(makeResult());
     versionsMock.mockResolvedValue({ items: [], page: 1, totalItems: 0, totalPages: 0 });
+    modelsMock.mockResolvedValue([]);
   });
   afterEach(cleanup);
 
@@ -468,6 +470,48 @@ describe("SopScenarioPanel", () => {
       expect(dialog).not.toHaveTextContent("isn't included in the token total");
       await click("Run");
       expect(api.startRun.mock.calls[0][1].target).toEqual({ kind: "version", version: 2 });
+    });
+
+    it("고른 모델을 요청에 싣고 기본 모델로 되돌리면 싣지 않는다", async () => {
+      modelsMock.mockResolvedValue([
+        { id: "model-1", name: "Main", defaultModel: "stub-large", isDefault: true },
+        { id: "model-2", name: "Small", defaultModel: "stub-small", isDefault: false },
+      ]);
+      api.startRun.mockRejectedValue(apiError(503, {}));
+      await renderPanel();
+      await openDialog();
+      await screen.findByRole("option", { name: "Small (stub-small)" });
+      expect(modelsMock).toHaveBeenCalledWith("chat");
+      const lastRequest = () => api.startRun.mock.lastCall![1];
+      await click("Run");
+      expect(lastRequest()).not.toHaveProperty("modelConfigId");
+      type("Model", "model-2");
+      await click("Run");
+      expect(lastRequest()).toEqual({
+        target: { kind: "draft", expectedRevision: 7 },
+        scenarioIds: ["scenario-1"],
+        modelConfigId: "model-2",
+      });
+      type("Model", "");
+      await click("Run");
+      expect(api.startRun).toHaveBeenCalledTimes(3);
+      expect(lastRequest()).not.toHaveProperty("modelConfigId");
+    });
+
+    it.each([
+      [404, "MODEL_CONFIG_NOT_FOUND", "The chosen model or the default embedding model isn't configured"],
+      [400, "MODEL_CONFIG_DEFAULT_MISSING", "There's no default chat model"],
+      [404, "RESOURCE_NOT_FOUND", "A scenario or approved version was deleted"],
+      [400, "VALIDATION_ERROR", "One of the scenarios can't be run"],
+      [503, "SERVICE_UNAVAILABLE", "Couldn't run the scenarios. Try again in a moment"],
+    ])("%i %s 면 이유를 알리고 다시 요청할 수 있게 둔다", async (status, code, message) => {
+      api.startRun.mockRejectedValue(apiError(status, { error: { code, message: "x" } }));
+      await renderPanel();
+      const dialog = await openDialog();
+      await click("Run");
+      expect(dialog).toHaveTextContent(message);
+      expect(within(dialog).queryByRole("button", { name: "Reload" })).not.toBeInTheDocument();
+      expect(button("Run")).toBeEnabled();
     });
 
     it("저장하지 않은 초안과 시나리오가 있으면 저장된 내용으로 돈다고 알린다", async () => {
