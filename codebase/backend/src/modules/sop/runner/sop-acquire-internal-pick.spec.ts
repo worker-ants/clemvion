@@ -23,7 +23,7 @@ import { rawValue } from './sop-values';
 /**
  * 목록 고르기(`select`)가 내부용(`internal`) 필드를 `pick` 하는 경우.
  * 근거: NERV `CLE-SOP-TURN-VALID` 「함께 묻기」, `CLE-SOP-TURN-VALID-ACCESS`
- * 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「확인 카드」 「고른 행 표시」,
+ * 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「내용」 「고른 행 표시」,
  * Task `CLE-T-CBCKNT` · `CLE-T-SKZ5C5` · `CLE-T-DVWQR3`.
  *
  * 취소 절차가 주문 품목 목록에서 품목코드(내부용 행 필드)를 골라 취소 계약 입력으로 넘긴다.
@@ -945,7 +945,7 @@ describe('내부용 필드를 읽는 필요 값의 기본값', () => {
 /**
  * 응답 작성 재료의 요청 건 값과 작성 단계의 재료에도 내부용 값 대신 고른 행을 넣는다.
  * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-LLM` 「응답 작성」,
- * `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ * `CLE-SOP-TURN-HITL-CARD` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
  */
 describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 행', () => {
   const SOCKS_ROW = { name: '양말', qty: 2 };

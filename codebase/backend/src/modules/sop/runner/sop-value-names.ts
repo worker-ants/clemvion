@@ -1,7 +1,7 @@
 /**
  * 절차집이 코드값에 붙인 이름(`labels`)을 찾는다. 상태 · 조건식 · 도구 입력에는 값을 두고 LLM 입력과 고객 화면을
  * 만들 때만 이름으로 바꾼다. 이름이 없는 값은 값을 그대로 돌려준다.
- * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「값 이름」, `CLE-SOP-BOOK-SCHEMA` 「값 이름」, `CLE-SOP-TURN-HITL` 「카드 응답」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「값 이름」, `CLE-SOP-BOOK-SCHEMA` 「값 이름」, `CLE-SOP-TURN-HITL-CARD` 「카드 응답」.
  */
 import type { ProcedureBookNeed, ProcedureBookTool } from '../book';
 import type { SopCase, SopPendingActionParam } from './sop-runner.types';

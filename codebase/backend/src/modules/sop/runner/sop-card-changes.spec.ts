@@ -154,6 +154,7 @@ describe('확인 카드에서 고친 값이 규격에 맞지 않으면 채우지
     ['긴 글을 비운 빈 글', 'memo', ''],
     ['수를 비운 빈 글', 'quantity', ''],
     ['수로 읽을 수 없는 글', 'quantity', '세 개'],
+    ['수에서 쉼표만 남긴 글', 'quantity', ','],
     ['수 자리의 깨진 JSON', 'quantity', '{"count": 3'],
     ['수 자리의 객체', 'quantity', { count: 3 }],
     ['날짜를 비운 빈 글', 'date', ''],
@@ -276,6 +277,7 @@ describe('카드에서 비운 선택 값은 되묻지 않는다', () => {
   it.each<[string, Field, unknown]>([
     ['빈 글', 'memo', ''],
     ['수로 읽을 수 없는 글', 'quantity', '세 개'],
+    ['수에서 쉼표만 남긴 글', 'quantity', ','],
   ])(
     '%s이면 그 입력 없이 새 카드를 내고 실행한다',
     async (_what, field, given) => {

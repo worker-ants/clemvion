@@ -50,6 +50,25 @@ describe('checkNeedSchema', () => {
     expect(checkNeedSchema({ type: { kind: 'number' } }, 'abc').ok).toBe(false);
   });
 
+  it.each(['', '  ', ',', ' , ', ',,,', ', ,'])(
+    '쉼표와 공백을 빼면 남는 것이 없는 글(%j)은 0 으로 읽지 않는다',
+    (given) => {
+      expect(checkNeedSchema({ type: { kind: 'number' } }, given)).toEqual({
+        ok: false,
+        reason: 'type',
+      });
+    },
+  );
+
+  it('0 은 수로 받는다', () => {
+    for (const given of [0, '0', ' 0 ']) {
+      expect(checkNeedSchema({ type: { kind: 'number' } }, given)).toEqual({
+        ok: true,
+        value: 0,
+      });
+    }
+  });
+
   it('열거는 등록한 값만 받는다', () => {
     const need = { type: { kind: 'enum' as const, values: ['불량', '변심'] } };
     expect(checkNeedSchema(need, '불량').ok).toBe(true);
@@ -136,7 +155,7 @@ describe('visibleReferencedValues', () => {
 
 /**
  * 확인 카드 · LLM 입력에 싣는 보류 action 값. 목록에서 고른 내부용 값은 그 자리에 고른 행을 싣는다.
- * 근거: NERV `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-SKZ5C5`.
+ * 근거: NERV `CLE-SOP-TURN-HITL-CARD` 「고른 행 표시」, Task `CLE-T-SKZ5C5`.
  */
 describe('cardActionParams · llmActionParams', () => {
   const param = (
@@ -223,7 +242,7 @@ describe('cardActionParams · llmActionParams', () => {
 
 /**
  * 응답 작성 재료의 요청 건 값 · 작성 단계의 재료에 싣는 값. 목록에서 고른 내부용 값은 그 자리에 고른 행을 싣는다.
- * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「고른 행 표시」, Task `CLE-T-DVWQR3`.
  */
 describe('llmCaseValue', () => {
   const value = (
