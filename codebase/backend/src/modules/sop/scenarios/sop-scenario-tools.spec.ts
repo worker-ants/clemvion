@@ -278,6 +278,25 @@ describe('시나리오의 안내 문서 값', () => {
     expect(JSON.stringify(port.calls)).not.toContain('본문');
   });
 
+  it('같은 문서를 여러 번 적어도 한 번만 돌려준다', async () => {
+    const port = tools(
+      {
+        'guides.search': [
+          { kind: 'guides', guideIds: ['g3', 'g2', 'g3', 'g1', 'g2', 'g3'] },
+        ],
+      },
+      guides,
+    );
+    const result = await port.call(search());
+    expect(result.ok && result.output.rows).toMatchObject([
+      { docId: 'g3' },
+      { docId: 'g1' },
+    ]);
+    expect(port.calls[0].hiddenGuides).toEqual([
+      { guideId: 'g2', roles: ['staff'] },
+    ]);
+  });
+
   it('검증된 고객에게는 customer 문서가 보인다', async () => {
     const values: Record<string, SopScenarioToolValue[]> = {
       'guides.search': [{ kind: 'guides', guideIds: ['g'] }],

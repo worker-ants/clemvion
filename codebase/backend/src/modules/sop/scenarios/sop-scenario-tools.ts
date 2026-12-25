@@ -186,7 +186,10 @@ export class SopScenarioTools implements SopToolPort {
     return list[index];
   }
 
-  /** 적은 차례대로 고객이 볼 수 있는 문서를 모두 돌려준다. 유사도 순서와 `topK` 는 재현하지 않는다. */
+  /**
+   * 적은 차례대로 고객이 볼 수 있는 문서를 모두 돌려준다. 유사도 순서와 `topK` 는 재현하지 않는다. 같은 문서를 여러 번 적어도
+   * 한 번만 돌려주므로 결과가 절차집의 안내 문서 수를 넘지 않는다.
+   */
   private guideOutput(
     run: ScenarioToolRun,
     call: SopToolCall,
@@ -199,7 +202,7 @@ export class SopScenarioTools implements SopToolPort {
     const roles = principalRoles(effectivePrincipal(call.principal));
     const visible: ProcedureBookGuide[] = [];
     const hidden: NonNullable<SopScenarioToolCallRecord['hiddenGuides']> = [];
-    for (const guideId of value.guideIds) {
+    for (const guideId of new Set(value.guideIds)) {
       const guide = this.book.guides.find((g) => g.id === guideId);
       if (!guide) {
         throw run.stop('tool_value_invalid', guideId, 'guide_not_found');
