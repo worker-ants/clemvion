@@ -1013,6 +1013,14 @@ export function dropValue(
 ): void {
   delete item.values[name];
   rt.caseTurn(item.id).noRelearn.add(name);
+  stopReadingFromOrigin(item, name);
+}
+
+/**
+ * 요청 건이 끝날 때까지 그 필요 값을 요청 건을 연 메시지에서 추출하거나 분류하지 않게 한다. 값은 지우지 않고 이 턴의
+ * 메시지에서 읽는 것도 막지 않는다. 고객이 확인 카드에서 비우거나 고친 값에는 이것만 부른다.
+ */
+export function stopReadingFromOrigin(item: SopCase, name: string): void {
   const discarded = item.origin.discarded ?? [];
   if (!discarded.includes(name)) {
     item.origin.discarded = [...discarded, name];

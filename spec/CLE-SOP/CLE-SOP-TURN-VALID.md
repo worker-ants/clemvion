@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "7b0df0080bcd2b9531732a99411fdbec6fbc711536f5bdd4750dc3ae6cae10e2"
+content_hash: "ab0c670aaacb1f6ad1487c6f5ae37e82bd5f5dc067cde504fedca03eab1e3a1e"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-R5JR45"
 source_paths: []
-mirror_sha256: "bdefe9a58539303a06e38056606ca6e73e41e4b207e7c2cc88796a74b1220a98"
-etag: "sha256-c4915ca31bc0ff2dd4dc5510cd870c50cc0344f9a0a3f03263b7e480952f2e72"
+mirror_sha256: "985e6177783a5d6d76a79cc0efa61fd945f583c4a2eb2878d3fa2326cd8f7bfc"
+etag: "sha256-2729bd97aedeb5de1ebcabb3b96c344deb7cff67954f3d9bf72b31830fda1de9"
 ---
 ## 개요
 
@@ -62,7 +62,8 @@ etag: "sha256-c4915ca31bc0ff2dd4dc5510cd870c50cc0344f9a0a3f03263b7e480952f2e72"
 - 추출 · 분류 · 목록에서 고르기는 그 요청 건이 이 턴에 받은 고객 메시지를 읽는다. 선택지에 답해 절차에 들어간 턴에는 요청 건을 연 메시지(`origin`)도 읽는다([근거](#선택지로-들어간-턴에는-연-메시지도-읽는다)).
   - 카드로 고른 때, 글로 답한 때, 조건으로 뺀 후보를 말로 고른 때가 모두 같다. 카드로 고르면 이 턴의 글이 없어 `origin` 만 읽는다.
   - 단계마다 이 턴의 메시지를 먼저 읽고 값을 얻지 못했을 때만 `origin` 을 읽는다. 이미 채운 값은 바꾸지 않는다.
-  - 실행기가 거절했거나 의미 검증에서 떨어져 버린 값은 앞 턴에 버렸어도 `origin` 에서 다시 추출 · 분류하지 않는다.
+  - 실행기가 거절했거나 의미 검증에서 떨어져 버린 값은 앞 턴에 버렸어도 `origin` 에서 다시 추출 · 분류하지 않는다. 고객이 확인 카드에서 비우거나 고친 값도 같다([근거](#카드에서-비우거나-고친-값은-연-메시지에서-다시-읽지-않는다)).
+  - [승인 버전 이행](CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)이 새 규격에 맞지 않아 지운 값은 `origin` 을 읽는 턴에 새 규격으로 다시 읽는다. 위에서 막은 값은 읽지 않는다.
   - 한 메시지가 요청 건을 둘 이상 열었으면 선택지에 답한 턴에 `origin` 으로 목록에서 고르지 않는다. 목록에서 고르기에는 초점을 넘기지 않아 다른 요청의 항목을 고를 수 있다.
 - 한 번의 값 획득 안에서는 성공한 조회를 같은 입력으로 다시 부르지 않고 앞의 결과를 쓴다. 같은 도구 계약이고 입력 값이 모두 같으면 같은 조회다. 입력 값의 출처는 견주지 않는다. 실패한 조회는 다시 부른다.
 - 같은 도구 계약이 낸 같은 목록도 한 번의 값 획득 안에서는 메시지마다 한 번만 판단한다(`list_pick`). 고르지 못한 결과도 그대로 쓴다. 목록은 내부용 필드를 뺀 행으로 견주고 키 순서는 보지 않는다.
@@ -210,10 +211,11 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopValueSource` · `STRICT_VALUE_SOURCES`(값 출처 태그)
-- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(값 획득, 함께 묻기, 목록에서 고르기, 근거 확인, 되묻기 한도, 참조값 확인) · `isUnanswerable`(답할 수 없는 값) · `discardInputs`(거절된 값 버리기) · `dropValue`(값 하나를 버리고 `origin` 에 이름 남기기)
+- `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(값 획득, 함께 묻기, 목록에서 고르기, 근거 확인, 되묻기 한도, 참조값 확인) · `isUnanswerable`(답할 수 없는 값) · `discardInputs`(거절된 값 버리기) · `dropValue`(값 하나를 버리기) · `stopReadingFromOrigin`(`origin` 에서 다시 읽지 않을 값의 이름 남기기)
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `messagesToRead`(값 획득이 읽는 메시지와 순서)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema` · `acceptsSource` · `isDerivableFromSpan`(스키마 계층, 출처 허용, 근거 확인), `isCustomerStated`(고객의 말에서 읽은 값)
-- `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(action 직전의 의미 검증)
+- `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(action 직전의 의미 검증) · `applyCardChanges`(카드에서 비우거나 고친 값)
+- `codebase/backend/src/modules/sop/runner/sop-migrate.ts` `revalidate`(새 규격에 맞지 않는 값 지우기)
 
 ## Rationale
 
@@ -307,7 +309,7 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 - 기본값은 값으로 견준다. 분류한 값이 거절됐을 때 그와 다른 기본값은 아직 써 보지 않은 값이다.
 - 작성 글은 쓸 때마다 글이 달라져 값으로 견줄 수 없다. 그래서 거절된 뒤에는 그 필요 값의 글을 다시 쓰지 않는다.
 - 함께 버린 다른 입력이 원인일 수 있다. 고객이 그 값을 고쳐 답하면 같은 기본값으로도 성공하므로 다음 턴에는 다시 채운다. `origin` 에서만은 요청 건이 끝날 때까지 다시 읽지 않는다. 그 이유와 비용은 [선택지로 들어간 턴에는 연 메시지도 읽는다](#선택지로-들어간-턴에는-연-메시지도-읽는다)에 있다.
-- 기각: 요청 건이 끝날 때까지 막는 안. 바로 위와 같은 이유다.
+- 기각: 거절된 기본값을 요청 건이 끝날 때까지 채우지 않는 안. 고객이 함께 버린 다른 입력을 고쳐 답하면 같은 기본값으로도 성공할 수 있다.
 - 기각: 되풀이 횟수에 상한을 두는 안. 결과가 같을 호출을 상한까지 하고 고객은 그동안 답을 기다린다.
 - 기각: 절차집을 저장할 때 막는 안. 같은 기본값이 어떤 조회에서는 성공하므로 정의만 보고는 가를 수 없다.
 
@@ -346,6 +348,21 @@ principal 은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)�
 - 목록 고르기 제한은 새로 읽는 메시지에만 건다. 대기열에서 올라온 요청 건은 전부터 `origin` 으로 골라 왔다.
 - 기각: 선택지를 낼 때 후보의 값을 모두 미리 뽑는 안. 고르지 않을 절차의 값까지 뽑는다.
 - 기각: 두 메시지를 이어 붙여 한 번에 읽는 안. 근거 구간이 어느 메시지의 위치인지 모르고 처음 말한 값과 고쳐 말한 값이 섞인다.
+
+### 카드에서 비우거나 고친 값은 연 메시지에서 다시 읽지 않는다
+
+결정일: 2026-12-25
+
+고객이 확인 카드에서 값을 비우면서 고친 다른 값 때문에 조건이 거짓이 되면 선택지가 다시 나온다. 고객이 답하면 비운 값이 연 메시지에서 다시 채워졌다. 이행이 지운 값도 선택지가 다시 나오면 같은 방식으로 다시 읽혔다(NERV Task `CLE-T-R5JR45`).
+
+- 카드에서 비우거나 고친 값은 고객이 쓰지 않겠다고 답한 값이다. 버린 값과 같은 자리(`discarded`)에 이름을 남긴다.
+- 선택형 값을 비운 것과 선택지에 없는 값을 보낸 것은 가르지 않는다. 어느 쪽이든 카드에 있던 값을 쓰지 않겠다는 답이다.
+- 고친 값도 넣는다. 고친 값이 나중에 이행으로 지워지면 연 메시지에는 고치기 전 값만 있다.
+- 이행이 지운 값은 새 규격에 맞지 않았을 뿐 아무도 거절하지 않았다. 새 규격으로 읽으면 이름이 바뀐 선택형 값처럼 묻지 않고 채울 수 있다. 맞는 값이 없으면 묻는다.
+- 비용: 고객이 나중 메시지에서 고쳐 말한 값을 이행이 지우면 연 메시지의 처음 값이 채워진다. 값에는 얻은 턴이 남지 않아 가를 수 없다. 상태를 바꾸는 action 은 늘 확인 이상이라 고객이나 담당자가 실행 전에 그 값을 본다.
+- 비용: 막는 것은 `origin` 의 추출과 분류뿐이다. 비운 값도 획득 순서에 있으면 기본값 · 작성 · 목록에서 고르기로 다시 채워진다. 목록 조회 단계가 있으면 연 메시지로 같은 행을 다시 고를 수 있다. 다시 채운 값도 실행 전에 확인 카드에 나온다.
+- 기각: 카드에서 비운 값을 그 턴의 추출 · 분류에서도 막는 안. 카드 응답 턴에는 읽을 메시지가 없어 달라지는 것이 없다.
+- 기각: 이행이 지운 값도 막는 안. 새 규격으로 읽으면 나올 값을 고객에게 다시 묻는다.
 
 ### 고를 행이 없는 값은 묻지 않는다
 

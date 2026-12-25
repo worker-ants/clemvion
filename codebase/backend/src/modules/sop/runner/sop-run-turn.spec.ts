@@ -1430,6 +1430,8 @@ describe('runTurn — 확인 카드', () => {
         value: '부산',
         source: 'user',
       });
+      // 덮지 않은 값은 연 메시지에서 다시 읽는 것도 막지 않는다. 고친 값만 남는다.
+      expect(second.state.cases[0].origin.discarded).toEqual(['주소']);
     },
   );
 
@@ -3098,7 +3100,7 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
 
 /**
  * 추적 이벤트를 CLE-SOP-EVAL-TRACE 「이벤트 종류와 필드」에 맞춘다(Task `CLE-T-33RZ2R`).
- * 받지 못한 발화의 판정은 CLE-SOP-EVAL 「받지 못한 발화」, 안전망은 CLE-SOP-TURN-CASE 「요청 건 여럿」이 근거다.
+ * 받지 못한 발화의 판정은 CLE-SOP-EVAL 「받지 못한 발화」, 안전망은 CLE-SOP-TURN-CASE 「한 메시지의 여러 요청 (1단계)」이 근거다.
  */
 describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
   const typesOf = (result: SopTurnResult) =>
