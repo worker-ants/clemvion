@@ -69,6 +69,8 @@ interface ScenarioEditOptions {
 export interface ScenarioEdit {
   name: string;
   definition: SopScenarioDefinition;
+  /** 저장된 시나리오로 갈아 끼울 때마다 오른다. 편집 폼의 key 로 써서 버린 편집이 칸에 남지 않게 한다. */
+  generation: number;
   setName: (name: string) => void;
   setDefinition: (definition: SopScenarioDefinition) => void;
   /** 저장하지 않은 변경이 있는지 */
@@ -96,10 +98,15 @@ export function useScenarioEdit({
 }: ScenarioEditOptions): ScenarioEdit {
   const t = useT();
   const [edit, setEdit] = useState(() => startEdit(scenario));
+  const [generation, setGeneration] = useState(0);
   const [showProblems, setShowProblems] = useState(false);
   const dirty = canEdit && editKey(edit.name, edit.definition) !== edit.base;
+  const replaceEdit = (latest: SopScenario) => {
+    setEdit(startEdit(latest));
+    setGeneration((current) => current + 1);
+  };
   // 다른 사람이 고친 내용은 적던 것이 없을 때만 바로 보인다. 적던 것이 있으면 저장할 때 충돌로 알린다.
-  if (scenario && scenario.revision > edit.revision && !dirty) setEdit(startEdit(scenario));
+  if (scenario && scenario.revision > edit.revision && !dirty) replaceEdit(scenario);
 
   useLeaveGuard(dirty, t("procedureBooks.scenarios.leavePage"));
   useEffect(() => {
@@ -127,7 +134,7 @@ export function useScenarioEdit({
   const reload = async () => {
     try {
       const latest = await onReload?.();
-      if (latest) setEdit(startEdit(latest));
+      if (latest) replaceEdit(latest);
       request.reset();
     } catch {
       toast.error(t("procedureBooks.scenarios.loadFailed"));
@@ -158,6 +165,7 @@ export function useScenarioEdit({
   return {
     name: edit.name,
     definition: edit.definition,
+    generation,
     setName: (name) => setEdit((current) => ({ ...current, name })),
     setDefinition: (definition) => setEdit((current) => ({ ...current, definition })),
     dirty,

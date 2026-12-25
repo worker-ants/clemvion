@@ -115,6 +115,7 @@ function ScenarioEditor({
         {/* 저장하는 동안 적은 글자는 저장 결과로 덮이므로 칸을 잠근다. */}
         <fieldset disabled={edit.isSaving} className="min-w-0">
           <ScenarioForm
+            key={edit.generation}
             name={edit.name}
             definition={edit.definition}
             onNameChange={edit.setName}

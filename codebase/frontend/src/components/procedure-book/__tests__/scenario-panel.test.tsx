@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useLocaleStore } from "@/lib/stores/locale-store";
-import type { SopScenarioTurn } from "@/lib/api/sop-scenarios";
+import type { SopScenarioToolValue, SopScenarioTurn } from "@/lib/api/sop-scenarios";
 import {
   apiError,
   BOOK_ID,
@@ -306,6 +306,27 @@ describe("SopScenarioPanel", () => {
       await click("Reload");
       await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Theirs"));
       expect(screen.queryByText(/Someone else edited this scenario first/)).not.toBeInTheDocument();
+    });
+
+    it("다시 불러오면 버린 도구 값의 내용이 다른 사람의 값에 나타나지 않는다", async () => {
+      const failure = { kind: "failure" as const, errorClass: "unavailable" as const };
+      const withTool = (value: SopScenarioToolValue) => makeDefinition({ tools: { "cancel-order": [value] } });
+      api.get.mockResolvedValue(
+        makeScenario({ definition: withTool({ kind: "output", output: { receipt: "R-1", refunded: true } }) }),
+      );
+      api.update.mockRejectedValueOnce(
+        apiError(409, { error: { code: "SOP_SCENARIO_REVISION_CONFLICT", message: "x", details: { currentRevision: 2 } } }),
+      );
+      await renderPanel();
+      await openScenario();
+      fireEvent.change(screen.getByLabelText("Result"), { target: { value: "failure" } });
+      await click("Save");
+      await screen.findByText(/Someone else edited this scenario first/);
+      api.get.mockResolvedValue(makeScenario({ revision: 2, definition: withTool(failure) }));
+      await click("Reload");
+      await waitFor(() => expect(screen.getByLabelText("Failure type")).toHaveValue("unavailable"));
+      fireEvent.change(screen.getByLabelText("Result"), { target: { value: "output" } });
+      expect(screen.getByLabelText("receipt")).toHaveValue("");
     });
 
     it("서버가 형식을 거절하면 어느 칸인지 보인다", async () => {
