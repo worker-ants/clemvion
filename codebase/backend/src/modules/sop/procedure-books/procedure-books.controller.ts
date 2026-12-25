@@ -40,6 +40,7 @@ import {
   FORBIDDEN_NOT_A_MEMBER,
   forbiddenForRole,
 } from '../../../common/swagger';
+import { MAX_DEFINITION_ERRORS } from '../book/procedure-book-error-limits';
 import { ApproveProcedureBookDto } from './dto/approve-procedure-book.dto';
 import { CheckProcedureBookDto } from './dto/check-procedure-book.dto';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
@@ -84,6 +85,7 @@ const IMPORT_TIMEOUT = `YAML 처리가 ${PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS / 1
 const IMPORT_QUEUE_FULL = `기다리는 가져오기가 ${PROCEDURE_BOOK_IMPORT_MAX_WAITING}건이라 받지 않음(SERVICE_UNAVAILABLE). 같은 요청을 다시 보낼 수 있다`;
 const TOO_MANY_FILES = `files 가 ${PROCEDURE_BOOK_IMPORT_MAX_FILES}개를 넘음`;
 const DEFINITION_ERROR_TOTALS =
+  `앞에서부터 최대 ${MAX_DEFINITION_ERRORS}건. 긴 경로는 잘라서 pathTruncated 를 함께 싣는다. ` +
   'details.totalErrors 에 찾은 수, details.totalErrorsExact 에 그 수가 정확한지';
 const REVISION_CONFLICT =
   '다른 요청이 먼저 초안을 바꿈(PROCEDURE_BOOK_REVISION_CONFLICT, details.currentRevision)';

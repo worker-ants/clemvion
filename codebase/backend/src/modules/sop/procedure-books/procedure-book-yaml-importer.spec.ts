@@ -605,6 +605,8 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
     expect(errors).toHaveLength(200);
     expect(totalErrors).toBeGreaterThan(2 * count);
     expect(totalErrorsExact).toBe(true);
+    // 항목은 6째 줄부터 두 줄씩이다. 실은 에러의 마지막은 100째 항목의 모르는 키다.
+    expect(Math.max(...errors.map((error) => error.line ?? 0))).toBe(205);
   }, 30_000);
 
   it('키가 많은 평평한 맵 하나', async () => {

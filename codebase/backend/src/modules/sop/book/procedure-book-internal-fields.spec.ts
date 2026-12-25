@@ -218,7 +218,7 @@ describe('원본 정의와 컴파일 결과에서 모은 이름이 같다', () =
     params: { orderNo: '주문번호' },
     path: 'memo',
   };
-  const string = { kind: 'string' };
+  const stringType = { kind: 'string' };
 
   /** `address` 의 값을 `exchange` 가 상속한다. 같은 이름을 고쳐 적거나 새 값을 더할 수 있다. */
   const inheriting = (
@@ -227,7 +227,11 @@ describe('원본 정의와 컴파일 결과에서 모은 이름이 같다', () =
   ): ProcedureBookDefinition => {
     const input = runnerBookInput();
     editProcedure(input, 'address', {
-      needs: { 주문번호: { type: string }, 주소: { type: string }, ...parent },
+      needs: {
+        주문번호: { type: stringType },
+        주소: { type: stringType },
+        ...parent,
+      },
     });
     editProcedure(input, 'exchange', { extends: 'address', needs: child });
     return normalizeTestDefinition(input);
@@ -238,15 +242,15 @@ describe('원본 정의와 컴파일 결과에서 모은 이름이 같다', () =
     ['템플릿 cafe24-cs-standard', templateDefinition, 1],
     [
       '상속한 절차만 조회 단계를 적었다',
-      () => inheriting({ 사유: { type: string, acquire: [memoStep] } }, {}),
+      () => inheriting({ 사유: { type: stringType, acquire: [memoStep] } }, {}),
       2,
     ],
     [
       '상속받은 절차가 같은 값을 고객에게 묻게 고쳤다',
       () =>
         inheriting(
-          { 사유: { type: string, acquire: [memoStep] } },
-          { 사유: { type: string, acquire: ['ask'] } },
+          { 사유: { type: stringType, acquire: [memoStep] } },
+          { 사유: { type: stringType, acquire: ['ask'] } },
         ),
       2,
     ],
@@ -254,8 +258,8 @@ describe('원본 정의와 컴파일 결과에서 모은 이름이 같다', () =
       '상속받은 절차가 같은 값을 조회 단계로 고쳤다',
       () =>
         inheriting(
-          { 사유: { type: string, acquire: ['ask'] } },
-          { 사유: { type: string, acquire: [memoStep] } },
+          { 사유: { type: stringType, acquire: ['ask'] } },
+          { 사유: { type: stringType, acquire: [memoStep] } },
         ),
       2,
     ],
