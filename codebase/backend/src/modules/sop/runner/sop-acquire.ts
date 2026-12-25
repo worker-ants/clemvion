@@ -575,8 +575,9 @@ async function extractStep(
   // 고객은 코드가 아니라 이름으로 말한다. 값이나 이름 가운데 하나가 근거 구간에 있으면 된다.
   const grounded =
     span !== null &&
-    (isDerivableFromSpan(got.value, span.text) ||
-      isDerivableFromSpan(nameOfValue(need.type, got.value), span.text));
+    [got.value, nameOfValue(need.type, got.value)].some((value) =>
+      isDerivableFromSpan(value, utterance, span.start, span.end),
+    );
   return acceptOutcome(rt, item, name, need, 'extract', {
     value: got.value,
     source: grounded ? 'user' : 'llm-composed',
@@ -593,7 +594,7 @@ async function extractStep(
 function evidenceSpan(
   utterance: string,
   evidence: [number, number] | null,
-): { start: number; end: number; text: string } | null {
+): { start: number; end: number } | null {
   if (!evidence) return null;
   const [start, end] = evidence;
   if (
@@ -605,7 +606,7 @@ function evidenceSpan(
   ) {
     return null;
   }
-  return { start, end, text: utterance.slice(start, end) };
+  return { start, end };
 }
 
 async function classifyStep(

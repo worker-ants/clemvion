@@ -15,6 +15,7 @@ import {
   isDerivableFromSpan,
   llmActionParams,
   llmCaseValue,
+  locateQuote,
   rawValue,
   rawValues,
   readResponsePath,
@@ -193,7 +194,8 @@ describe('isDerivableFromSpan', () => {
     ['1.2345천', [1234.5], [1.2345]],
     // 띄어 쓰면 다음 낱말의 첫 글자일 수 있어 소수도 읽는다.
     ['1.5 만원', [15000, 1.5], [50000]],
-    ['별점 4.5 만족해요', [4.5], [5, 50000]],
+    // 「만족」 의 「만」 도 단위로 보아 45000 까지 읽는 것은 알고 두는 비용이다.
+    ['별점 4.5 만족해요', [4.5, 45000], [5, 50000]],
     // 부동소수점으로 곱하면 오차가 남는 소수
     ['1.1만', [11000], [1.1]],
     ['2.3만', [23000], [2.3]],
@@ -201,6 +203,20 @@ describe('isDerivableFromSpan', () => {
     ['0.07만', [700], [0.07]],
     // 정수에 붙은 단위는 앞의 숫자도 따로 읽는다.
     ['1만 5천원', [15000, 1, 5], [10000, 5000]],
+    // 앞에 나온 것과 같거나 더 큰 단위가 다시 나오면 거기서 새 수를 읽는다.
+    ['3만 5만원', [30000, 50000, 3, 5], [80000]],
+    ['3만5만원', [30000, 50000], [80000]],
+    ['1.5만 2.5만', [15000, 25000], [40000, 1.5, 2.5]],
+    ['1만 2만 3만', [10000, 20000, 30000], [60000, 30001]],
+    ['3만 5만 2천원', [30000, 52000], [80000, 82000]],
+    ['3만 5천 2천원', [35000, 2000], [37000, 5000]],
+    ['5백 3천원', [500, 3000], [3500]],
+    ['1만 2억', [10000, 200_000_000], [200_010_000]],
+    ['5만 3천만원', [50000, 30_000_000], [30_050_000]],
+    // 만 · 억은 바로 앞의 천 · 백 · 십까지 함께 곱한다. 되풀이가 아니다.
+    ['3천 5백만원', [35_000_000], [3000, 5_000_000]],
+    ['1천 200만원', [12_000_000], [1000, 2_000_000]],
+    ['2억 3천만 5천원', [230_005_000], [200_000_000, 30_000_000]],
     // 부호는 처음 · 공백 · 여는 괄호 뒤에서 숫자에 바로 붙었을 때만 부호다.
     ['-3도', [-3], [3]],
     ['온도는 -3도요', [-3], [3]],
@@ -211,6 +227,8 @@ describe('isDerivableFromSpan', () => {
     ['-1,5', [-1, 5], [1, -5, -15]],
     ['-1.5만원', [-15000], [15000, -1.5, 1.5]],
     ['-3만 5천원', [-35000, -3, 5], [35000, 3, -30000, -5]],
+    ['-3만 5만원', [-30000, 50000, -3, 5], [30000, -50000, 20000, -80000]],
+    ['3만 -5천원', [30000, -5000, 3, -5], [25000, 35000, 5000, 5]],
     ['1,500.5만', [15_005_000], [1500.5, 1500, 50000]],
     ['3-5개', [3, 5], [-5, -3]],
     ['3만-5만원', [30000, 50000, 3, 5], [-50000, -5, 80000]],
@@ -226,6 +244,76 @@ describe('isDerivableFromSpan', () => {
     expect(notRead.filter(derivable)).toEqual([]);
   });
 
+  // 고객이 쓴 글, 근거로 받은 구간, 읽는 수, 읽지 않는 수
+  it.each<[string, string, number[], number[]]>([
+    // 구간이 붙여 쓴 수의 가운데를 자르면 그 수 전체를 읽는다.
+    ['-3도예요', '3도', [-3], [3]],
+    ['잔액(-3)이요', '3', [-3], [3]],
+    ['15개 주세요', '5개', [15], [5]],
+    ['15개 주세요', '1', [15], [1]],
+    ['1,500원이요', '500원', [1500], [500]],
+    ['12.5cm요', '5cm', [12.5], [5]],
+    ['1.5만원이요', '5만원', [15000], [5, 50000]],
+    ['1.5만원이요', '1.5', [15000], [1.5]],
+    ['3만5천원이요', '5천원', [35000, 5], [5000]],
+    ['15개에서 25개로', '5개에서 2', [15, 25], [5, 2]],
+    // 구간의 처음에 있는 붙임표도 앞 글자를 보고 부호인지 가린다.
+    ['3-5개 주세요', '-5개', [5], [-5, 3]],
+    ['A-3이요', '-3', [3], [-3]],
+    ['온도는 -3도요', '-3도', [-3], [3]],
+    // 자르지 않은 구간은 그대로 읽는다. 띄어 쓴 옆의 수는 읽지 않는다.
+    ['3-5개 주세요', '5개', [5], [-5, 3]],
+    ['5만 2개 주세요', '5만', [50000, 5], [2, 50002]],
+    ['3만 5천원이요', '5천원', [5000, 5], [3, 35000]],
+    ['3개, 5개 주세요', '3개', [3], [5]],
+  ])(
+    '「%s」의 「%s」에서 수 %j 을 읽고 %j 은 읽지 않는다',
+    (text, quote, read, notRead) => {
+      const start = text.indexOf(quote);
+      const derivable = (value: number) =>
+        isDerivableFromSpan(value, text, start, start + quote.length);
+      expect(read.filter((value) => !derivable(value))).toEqual([]);
+      expect(notRead.filter(derivable)).toEqual([]);
+    },
+  );
+
+  // 근거 구간은 고객 메시지 전체일 수 있다. 시간은 부하에 따라 흔들려서 수로 바꾼 글자 수를 센다. 한 수의 조각이 많아야
+  // 열둘이라 소수부를 맞춰 늘린 글자까지 글 길이의 13배를 넘지 않는다. 되풀이를 한 수로 읽으면 천 배가 넘는다.
+  // 구간을 넓히고 쉼표를 지우는 정규식의 비용은 여기서 세지 않는다.
+  it.each([
+    [
+      '되풀이되는 단위와 긴 소수부',
+      '1만'.repeat(2_000) + `1.${'1'.repeat(4_000)}`,
+    ],
+    [
+      '되풀이되는 작은 단위와 긴 소수부',
+      '1천'.repeat(2_000) + `1.${'1'.repeat(4_000)}`,
+    ],
+    [
+      '가장 긴 묶음과 긴 소수부의 되풀이',
+      `1천1백1십1억1천1백1십1만1천1백1십1.${'1'.repeat(75)} `.repeat(80),
+    ],
+    ['소수의 되풀이', '1.1만'.repeat(2_000)],
+    ['긴 숫자', '1'.repeat(8_000)],
+  ])('%s: 수로 바꾸는 글자 수가 글 길이에 비례한다', (_shape, text) => {
+    const realNumber = globalThis.Number;
+    let converted = 0;
+    globalThis.Number = new Proxy(realNumber, {
+      apply(target, self, args: unknown[]) {
+        converted += String(args[0]).length;
+        return Reflect.apply(target, self, args) as unknown;
+      },
+    });
+    try {
+      isDerivableFromSpan(-1, text);
+    } finally {
+      globalThis.Number = realNumber;
+    }
+    // 하나도 세지 않았으면 세는 방법이 구현과 어긋난 것이다.
+    expect(converted).toBeGreaterThan(0);
+    expect(converted).toBeLessThanOrEqual(13 * text.length);
+  });
+
   it('날짜는 그 문자열이나 월 · 일 숫자로 확인한다', () => {
     expect(isDerivableFromSpan('2026-11-29', '11월 29일에 샀어요')).toBe(true);
     expect(isDerivableFromSpan('2026-11-29', '어제 샀어요')).toBe(false);
@@ -234,6 +322,49 @@ describe('isDerivableFromSpan', () => {
   it('빈 구간은 근거가 아니다', () => {
     expect(isDerivableFromSpan(true, ' ')).toBe(false);
     expect(isDerivableFromSpan(true, '네')).toBe(true);
+  });
+});
+
+describe('locateQuote', () => {
+  // 자리를 고르는 규칙은 `sop-llm.output.spec.ts` 의 `readExtract` 가 본다. 여기서는 메시지에서 읽은 글자 수만 본다.
+  // `indexOf` 와 `matchAll` 은 훑은 글자를, 자리로 읽기는 한 글자씩 센다. 셀 수 없는 방법으로 읽으면 실패한다.
+  // 상한 5배는 처음 자리 찾기 1배, 수 찾기 1배, 되풀이되는 자리 찾기 3배다.
+  it.each([
+    ['긴 숫자에서 한 글자', '1'.repeat(8_000), '1'],
+    ['긴 숫자에서 절반', '1'.repeat(8_000), '1'.repeat(4_000)],
+    ['되풀이되는 수에서 한 글자', '11 '.repeat(2_500), '1'],
+    [
+      '되풀이되는 수에서 앞뒤 수를 자른 절반',
+      '11 '.repeat(2_500),
+      `1 ${'11 '.repeat(1_250)}1`,
+    ],
+  ])('%s: 읽는 글자 수가 글 길이에 비례한다', (_shape, text, quote) => {
+    let read = 0;
+    const readers: Record<PropertyKey, unknown> = {
+      length: text.length,
+      indexOf: (needle: string, from = 0) => {
+        const at = text.indexOf(needle, from);
+        read += at < 0 ? text.length - from : at - from + needle.length;
+        return at;
+      },
+      matchAll: (pattern: RegExp) => {
+        read += text.length;
+        return text.matchAll(pattern);
+      },
+    };
+    const counted = new Proxy(Object(text) as object, {
+      get(_target, key) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) {
+          read++;
+          return text[Number(key)];
+        }
+        if (Object.hasOwn(readers, key)) return readers[key];
+        throw new Error(`읽은 글자를 셀 수 없다: ${String(key)}`);
+      },
+    }) as unknown as string;
+
+    expect(locateQuote(counted, quote)).toEqual(locateQuote(text, quote));
+    expect(read).toBeLessThanOrEqual(5 * text.length);
   });
 });
 

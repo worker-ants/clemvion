@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "6a7dc82d93a249e102be3fce60a564aeb46dbc339c3aae88be50a11bae4307a8"
+content_hash: "7291364de8c131fe66f6974b2c1d2884117e8f5e0706e7ab00f4f98f24f09706"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-TN63F5"
 source_paths: []
-mirror_sha256: "fdadbabf81bbf893a1a33173cdd4f97582030581ee3b3334e2af7b526b6fa8e5"
-etag: "sha256-089600040c6ecc6adc20643395a83e4bc2df6a78bfd3ebee862d49a35b9da9fc"
+mirror_sha256: "3f8af45977ce7b7f490b1ed3e669537c86444c4a502b3f9bb513565fb5759b90"
+etag: "sha256-d363c7fc89a1a09b197b168469b3fb9cf67d4ad1c1ac86948dc8a52e085468c8"
 ---
 ## 개요
 
@@ -110,14 +110,15 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 | 상황 | 후보 추리기(runner) | 안내 문서 검색(실행기) |
 | --- | --- | --- |
 | 기록한 설정이 남아 있고 그 설정의 모델이 버전에 기록한 모델과 같으며 돌아온 벡터의 길이가 저장된 벡터와 같다 | 추린다 | 찾는다 |
-| 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_mismatch` | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
-| 모델 ID 는 같은데 돌아온 벡터의 길이가 저장된 벡터와 다르다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_mismatch` | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
-| 임베딩 호출이 실패했거나 시한을 넘겼다 | 추리지 않고 「해당 없음」과 같은 길로 되묻는다. 추적 코드 `embedding_failed` | 결과 없이 작성한다. `unavailable`(`SOP_TOOL_SEARCH_UNAVAILABLE` · `SOP_TOOL_TIMEOUT`) |
+| 기록한 설정이 지워졌거나 그 설정의 모델이 버전에 기록한 모델과 다르다 | 추리지 않고 「해당 없음」과 같은 길로 간다. 추적 코드 `embedding_mismatch` | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
+| 모델 ID 는 같은데 돌아온 벡터의 길이가 저장된 벡터와 다르다 | 추리지 않고 「해당 없음」과 같은 길로 간다. 추적 코드 `embedding_mismatch` | 결과 없이 작성한다. `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`) |
+| 임베딩 호출이 실패했거나 시한을 넘겼다 | 추리지 않고 「해당 없음」과 같은 길로 간다. 추적 코드 `embedding_failed` | 결과 없이 작성한다. `unavailable`(`SOP_TOOL_SEARCH_UNAVAILABLE` · `SOP_TOOL_TIMEOUT`) |
 
 - runner 쪽 정본은 [후보 절차 검색](CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)과 [절차 선택](CLE-SOP-TURN-CASE-SELECT.md#절차-선택-3단계)이다. 실행기 쪽 정본은 [안내 문서 임베딩](CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)이다.
 - 워크스페이스 기본 임베딩 설정을 바꿔도 기록한 설정이 남아 있는 버전은 그대로 벡터를 쓴다. 기본 설정과의 비교는 절차집 화면의 「다시 승인 필요」 표시에만 쓴다([실행이 읽는 버전](CLE-SOP-BOOK.md#실행이-읽는-버전)).
 - 길이는 모델이 실제로 돌려준 벡터로 잰다. 모델 설정의 차원 값은 호출에 보내지 않으므로 보지 않는다.
 - 프로바이더나 Base URL 이 바뀌어 길이가 같은 다른 모델이 답하면 두 곳 모두 알아채지 못한다. 그래서 모델 설정 화면이 저장하기 전에 알린다([SOP 절차집이 쓰는 설정](../CLE-AI/CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)).
+- 「해당 없음」 길은 단계마다 다르다. 개념 분류에서는 [요청 건을 열지 않고](CLE-SOP-TURN-CASE.md#한-메시지의-여러-요청-1단계) 응답한다. 기다리는 요청 건이 없으면 [턴 결과](CLE-SOP-TURN.md#턴-결과)는 `asking` 이 아니라 `answered` 다. [절차 선택](CLE-SOP-TURN-CASE-SELECT.md#절차-선택-3단계)에서는 지금 절차가 없으면 무엇을 원하는지 되묻고(`asking`) 있으면 묻지 않고 기다린다.
 - 후보 추리기는 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT`(기본 20)보다 많을 때만 임베딩을 부른다. 한도 이하면 위 표와 상관없이 후보가 그대로다.
 - 두 곳은 같은 기준을 쓰므로 설정 때문에 결과가 갈리지 않는다. 임베딩 호출은 두 곳이 따로 부르므로 한쪽만 실패할 수 있다. 두 곳 모두 턴을 실패로 끝내지 않고 처리를 넘기지 않는다.
 - 설정이 지워졌거나 모델이 바뀌었으면 운영자가 같은 초안을 다시 승인해야 두 곳이 다시 벡터를 쓴다. 다시 승인하면 지금 기본 설정으로 계산한 새 버전이 생긴다.
@@ -279,7 +280,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 - 유사도는 같은 모델로 만든 벡터끼리만 뜻이 있다. 버전의 벡터를 만든 설정으로 임베딩하면 기본 설정이 무엇이든 견줄 수 있다.
 - 기본 설정을 바꿨다고 승인한 버전이 후보를 추리지 못하면 설정 하나를 바꾼 일로 모든 절차집을 다시 승인해야 한다.
-- 두 곳이 같은 기준을 쓰면 같은 턴에서 개념 후보는 되묻는데 안내 문서는 찾는 식으로 결과가 갈리지 않는다.
+- 두 곳이 같은 기준을 쓰면 같은 턴에서 개념 후보는 추리지 못하는데 안내 문서는 찾는 식으로 결과가 갈리지 않는다.
 - 기각: 메시지를 지금 기본 설정으로 임베딩하고 버전의 설정 ID · 모델과 견주는 안. 앞 초안의 후보 추리기 방식이다. 기본 설정을 바꾸는 순간부터 다시 승인할 때까지 후보를 추리지 못한다. 기본 설정과의 비교는 「다시 승인 필요」 표시로만 남긴다.
 
 ### 벡터 길이가 다르면 쓰지 않는다

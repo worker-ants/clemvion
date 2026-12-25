@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "9fc4c2ffc5d9651a23fe73060d3acf050111d3bf79f8ac38637c05eb1bf494b0"
+content_hash: "3cbc9ee875157cff695f37ecf8b32c96e1bca1652ba380b236fd1ff107df2d8f"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-TN63F5"
 source_paths: []
-mirror_sha256: "9834789c6ad6ab6e795cd11a5c6335a77c24d549c117958366281833f4f495fe"
-etag: "sha256-af491f287a628265a4fa5890e4b0f94ad729c8681970ca77286f6bf4b25f4665"
+mirror_sha256: "dd17dbbfbc2ac56c039811d1236a48326107d30db8383f6b75f84538ba121d69"
+etag: "sha256-8838948b592a3cd07e19ad7b98f72f676ec9220f365af451d671f0312d9e77a1"
 ---
 ## 개요
 
@@ -282,6 +282,7 @@ HTTP 바인딩의 필드는 [바인딩 「HTTP」](CLE-SOP-BOOK-SCHEMA-BINDING.m
 - 합친 결과에 `formatVersion` 이 있으면 clemvion 형식이고 없으면 agent-demo 형식이다. 두 형식의 최상위 키가 섞이면 구조 에러다.
 - agent-demo 형식은 아래 대응표대로 바꾼다. agent-demo 에는 바인딩이 없으므로 가져온 계약은 바인딩 없이 저장되고 승인 검증이 오류로 알린다.
 - agent-demo 절차의 action 이 `returns: knowledge` 계약을 부르면 그 action 을 빼고 계약 ID 를 `guides.search.toolId` 로 옮긴다. 그런 action 이 없는데 `knowledge.search` 가 있으면 `toolId` 를 비워 두고 승인 검증이 오류로 알린다.
+- 뺀 action 의 결과를 읽던 `outputs` 와 `terminal` 은 그대로 가져온다. 안내 문서 검색 결과는 [요청 건의 값으로 남지 않으므로](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색) 그 값은 채워지지 않고 그 값이 있는지 보는 `terminal` 은 참이 되지 않는다. 승인 검증은 이것을 알리지 않는다. 가져온 뒤 작성자가 지운다([근거](#검색-action-의-결과를-읽던-필드는-가져오기가-지우지-않는다)).
 - 구조 검사를 통과하면 정규형으로 만들어 초안 전체를 바꾼다.
 - YAML 의 사용자 정의 태그는 받지 않는다. 별칭(alias) 수가 100을 넘으면 구조 에러다.
 - 구조 에러 위치는 파일 이름 · 줄 · 열 · 정의 안 경로로 알린다(`details.errors`).
@@ -393,3 +394,14 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - 본문이 18,717자로 한도(20,000자)에 가까워 가져오기 한도와 그 근거를 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md)로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 결정의 날짜는 그대로 두었다.
 - 한도를 넘었을 때의 응답은 API 의 동작이다. 이 문서에는 정의를 읽고 쓰는 규칙만 남는다.
 - 기각: 「값 이름」 같은 형식 절을 하위 문서로 나누는 안. 절차를 쓰는 사람이 필드 표와 그 설명을 오가며 읽게 된다.
+
+### 검색 action 의 결과를 읽던 필드는 가져오기가 지우지 않는다
+
+결정일: 2026-12-25
+
+가져오기가 검색 action 을 빼도 그 결과를 읽던 `outputs` · `terminal` 은 남는데 이 문서에 그 처리가 없었다(NERV Task `CLE-T-TN63F5`). 지금 동작을 적었고 동작은 바꾸지 않았다.
+
+- 다음 절차가 없으면 종료 조건과 관계없이 요청 건이 끝난다. agent-demo 의 상품 문의 절차(`model.product.ask`)가 이 경우라 남아 있어도 결과가 같다.
+- 비용: 다음 절차가 있으면 끝나야 할 요청 건이 끝나지 않고 다음 절차로 가거나 후속 요청을 기다린다. 가져온 사람이 알아채야 한다.
+- 기각: 가져오기가 지우는 안. `terminal` 은 다른 값도 함께 읽을 수 있어 코드가 어디까지 지울지 정할 수 없다.
+- 승인 검증 경고를 더하는 안은 이 결정에 넣지 않았다. 검사 규칙과 구현을 함께 바꿔야 한다.
