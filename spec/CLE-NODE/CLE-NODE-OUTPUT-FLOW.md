@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "9a15a1b2cb32180fd80b92e4121f23c77080619b190f5d832fe35d0dbc4e95fc"
-read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+content_hash: "01c50e1e0995be0ba2d1a966841a8ca800a16990d4c078010c5f5206aa4f5859"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8d969552660777c0ee0c9c8fc82e2e87c51847b39ba7aa3c291700bcae35490a"
-etag: "sha256-c5f83f6b88eb1d111c0ec0521b8c6f45c9cb9c17e2b1ecbeaf2860479aa2b4aa"
+mirror_sha256: "8ca672bdef27f7650e0d18d243bd9bc5d8d205785bf48ab2d6053e3bea9feca3"
+etag: "sha256-9ed187237a8aae6da1d344ed074de04a8fd712cc5ba8768dc4ecc9a3871c5d30"
 ---
 ## 개요
 
@@ -81,7 +81,7 @@ etag: "sha256-c5f83f6b88eb1d111c0ec0521b8c6f45c9cb9c17e2b1ecbeaf2860479aa2b4aa"
 
 ### 4.1 상태 전이
 
-블로킹 노드(Form 노드, 버튼이 있는 Presentation 노드, 멀티턴 AI 노드)는 아래처럼 흐름 지시 상태를 바꾼다.
+블로킹 노드(Form, 버튼이 있는 Presentation, 멀티턴 AI, SOP 에이전트 노드)는 아래처럼 흐름 지시 상태를 바꾼다.
 
 ```mermaid
 stateDiagram-v2
