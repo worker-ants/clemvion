@@ -40,6 +40,11 @@ export function buildSopRetryState(
     sessionId: checkpoint.sessionId,
     tokens: checkpoint.tokens,
     turnDebugHistory: checkpoint.turnDebugHistory,
+    // 이어받은 첫 턴을 다시 돌릴 때도 고객 메시지를 대화 스레드에 다시 쌓지 않는다.
+    ...(checkpoint.carriedOver ? { carriedOver: true } : {}),
+    ...(checkpoint.carriedMessage
+      ? { carriedMessage: checkpoint.carriedMessage }
+      : {}),
     messages,
     turnCount: checkpoint.state.counters.turns,
     ...(failed

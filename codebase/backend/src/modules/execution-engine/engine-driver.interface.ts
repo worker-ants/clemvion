@@ -192,6 +192,15 @@ export interface AiTurnEngineDriver
   assertExecutionNotCancelled(executionId: string): Promise<void>;
 
   /**
+   * 입력 대기에 들어갈 때 커밋하는 값(대화 스레드 · 사용자 변수 · 호출 체인)을 상태 전이 없이 바로 저장한다. 대기하지
+   * 않고 도는 첫 턴이 턴보다 먼저 부른다. 정본은 [이어받기 「첫 턴」](CLE-NODE-SOP-CARRY)이다.
+   */
+  saveDurableResumeSnapshot(
+    execution: Execution,
+    context: ExecutionContext,
+  ): Promise<void>;
+
+  /**
    * §1.3 allow-list 서브셋(credential-free)으로 DB 영속용 `_resumeCheckpoint`
    * 부분집합을 만든다.
    */

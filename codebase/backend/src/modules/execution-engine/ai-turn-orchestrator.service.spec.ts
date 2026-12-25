@@ -14,6 +14,10 @@ import { Node, NodeCategory } from '../nodes/entities/node.entity';
 import { NodeHandler } from '../../nodes/core/node-handler.interface';
 import { ExecutionEventType } from '../websocket/websocket-events.types';
 import { attachTurnErrorOutput } from '../../nodes/core/turn-error-output';
+import {
+  FIRST_TURN_INPUT_FIELD,
+  type FirstTurnInput,
+} from '../../nodes/core/first-turn-input';
 import type { TransitionOptions } from './state/state-machine';
 import {
   buildAiMessageDebugFromResumeState,
@@ -50,6 +54,7 @@ function makeMockDriver(): jest.Mocked<AiTurnEngineDriver> {
     // `mockRejectedValueOnce(new ExecutionCancelledError(...))` 로 재무장한다.
     assertExecutionNotCancelled: jest.fn().mockResolvedValue(undefined),
     stageDurableResumeSnapshot: jest.fn(),
+    saveDurableResumeSnapshot: jest.fn().mockResolvedValue(undefined),
     buildRetryReentryState: jest
       .fn()
       .mockReturnValue({ resumeState: {}, initialAction: undefined }),
@@ -1190,6 +1195,279 @@ describe('AiTurnOrchestrator', () => {
         { allowRetryReentry: true },
         undefined,
       );
+    });
+  });
+
+  // CLE-NODE-SOP-CARRY 「첫 턴」 — 핸들러가 첫 진입의 재개 상태에 첫 턴의 입력을 실으면 대기에 들어가지 않고 재개 턴을 돌린다.
+  // 엔진은 노드 유형을 가리지 않으므로 다른 유형의 가짜 핸들러로 확인한다.
+  describe('waitForAiConversation — 첫 턴의 입력이 있을 때', () => {
+    const node: Partial<Node> = {
+      id: 'node-talk',
+      workflowId,
+      type: 'talk_step',
+      category: NodeCategory.AI,
+      label: '대화',
+      config: {},
+    };
+    const MESSAGE = '주문을 취소해 주세요';
+
+    /** 부른 순서. 실행 이벤트는 유형, 상태 전이는 새 상태로 적는다 */
+    let steps: string[];
+    let seen: Record<string, unknown>[];
+
+    beforeEach(() => {
+      steps = [];
+      seen = [];
+      driver.saveDurableResumeSnapshot.mockImplementation(() => {
+        steps.push('대화 저장');
+        return Promise.resolve();
+      });
+      driver.assertExecutionNotCancelled.mockImplementation(() => {
+        steps.push('취소 확인');
+        return Promise.resolve();
+      });
+      driver.updateExecutionStatus.mockImplementation((_e, status) => {
+        steps.push(status);
+        return Promise.resolve(true);
+      });
+      mockEventEmitter.emitExecution.mockImplementation(
+        (_id: string, type: ExecutionEventType) => {
+          steps.push(type);
+          return Promise.resolve();
+        },
+      );
+      mockNodeExecutionRepo.findOne.mockResolvedValue({
+        id: 'ne-talk',
+        nodeId: 'node-talk',
+        status: NodeExecutionStatus.RUNNING,
+        startedAt: new Date(),
+      });
+    });
+
+    const register = (
+      turn: () => unknown = () => ({
+        config: {},
+        output: { result: { message: '주문 번호를 알려 주세요.' } },
+        meta: {},
+        status: 'waiting_for_input',
+        _resumeState: { messages: [], turnCount: 1 },
+      }),
+    ): void => {
+      handlerRegistry.register(
+        'talk_step',
+        {
+          validate: () => ({ valid: true, errors: [] }),
+          execute: jest.fn(),
+          processMultiTurnMessage: jest.fn(
+            (message: string, state: Record<string, unknown>) => {
+              steps.push(`턴: ${message}`);
+              seen.push({ ...state });
+              return Promise.resolve(turn());
+            },
+          ),
+          endMultiTurnConversation: jest.fn(() => ({
+            config: {},
+            output: { result: { endReason: 'error' } },
+            meta: {},
+            port: 'error',
+            status: 'ended',
+          })),
+        } as unknown as NodeHandler,
+        { kind: 'standard' },
+      );
+    };
+
+    /** 첫 진입이 돌려준 대기 출력을 캐시에 두고 대기 처리를 부른다 */
+    const enter = async (
+      first: FirstTurnInput | undefined,
+      contextKey?: string,
+      place: Record<string, unknown> = {},
+    ) => {
+      const context = contextService.createContext(
+        executionId,
+        workflowId,
+        contextKey ? { contextKey } : undefined,
+      );
+      Object.assign(context, place);
+      const resumeState: Record<string, unknown> = {
+        messages: [],
+        turnCount: 0,
+        ...(first ? { [FIRST_TURN_INPUT_FIELD]: first } : {}),
+      };
+      const waiting = {
+        config: {},
+        output: { result: { message: '' } },
+        meta: {},
+        status: 'waiting_for_input',
+        _resumeState: resumeState,
+      };
+      context.nodeOutputCache['node-talk'] = waiting;
+      context.structuredOutputCache['node-talk'] = waiting as never;
+      const result = await orchestrator.waitForAiConversation(
+        { id: executionId, status: ExecutionStatus.RUNNING } as never,
+        executionId,
+        node as Node,
+        context,
+      );
+      return { result, resumeState };
+    };
+
+    const CARRIED = {
+      message: MESSAGE,
+      resumeFields: { carriedOver: true, note: '더할 값' },
+    };
+
+    it('대화를 먼저 저장하고 대기에 들어가지 않은 채 턴을 한 번 돌린 뒤 대기한다', async () => {
+      register();
+
+      const { result } = await enter(CARRIED);
+
+      expect(result).toBe(PARK_RELEASED);
+      expect(steps).toEqual([
+        '대화 저장',
+        '취소 확인',
+        `턴: ${MESSAGE}`,
+        ExecutionStatus.WAITING_FOR_INPUT,
+        ExecutionEventType.AI_MESSAGE,
+        ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+      ]);
+    });
+
+    it('더할 값은 재개 상태에 얹고 첫 턴의 입력은 지운다', async () => {
+      register();
+
+      const { resumeState } = await enter(CARRIED);
+
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ carriedOver: true, note: '더할 값' });
+      expect(seen[0]).not.toHaveProperty(FIRST_TURN_INPUT_FIELD);
+      expect(resumeState).not.toHaveProperty(FIRST_TURN_INPUT_FIELD);
+    });
+
+    it('직전 출력 자리에 첫 진입의 대기 출력을 둔 재개 스냅샷을 턴보다 먼저 저장한다', async () => {
+      register();
+
+      await enter(CARRIED);
+
+      expect(mockNodeExecutionRepo.update).toHaveBeenCalledTimes(1);
+      const [, { outputData }] = mockNodeExecutionRepo.update.mock.calls[0] as [
+        unknown,
+        { outputData: Record<string, unknown> },
+      ];
+      expect(outputData).toMatchObject({
+        status: 'resumed',
+        output: {
+          interaction: {
+            type: 'message_received',
+            data: { content: MESSAGE },
+          },
+        },
+      });
+      expect(outputData).not.toHaveProperty('_resumeState');
+    });
+
+    it('넘겨받은 메시지가 아니면 고객 메시지 신호를 보통 턴처럼 보낸다', async () => {
+      register();
+
+      await enter({ message: MESSAGE });
+
+      expect(steps).toContain(ExecutionEventType.USER_MESSAGE);
+    });
+
+    it('턴이 포트로 끝나면 대기하지 않고 그래프를 이어 가게 한다', async () => {
+      register(() => ({
+        config: {},
+        output: { result: { message: '취소했습니다.' } },
+        meta: {},
+        port: 'completed',
+        status: 'ended',
+      }));
+
+      const { result } = await enter(CARRIED);
+
+      expect(result).toBeUndefined();
+      expect(steps).not.toContain(ExecutionStatus.WAITING_FOR_INPUT);
+      expect(steps).not.toContain(
+        ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+      );
+    });
+
+    it('턴이 실패하면 재개 턴처럼 노드를 실패로 마감하고 던진다', async () => {
+      register(() => {
+        throw new Error('모델 응답 없음');
+      });
+
+      await expect(enter(CARRIED)).rejects.toThrow('AI Agent turn failed');
+
+      expect(steps).not.toContain(ExecutionStatus.WAITING_FOR_INPUT);
+      const saved = driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls;
+      expect(saved).toHaveLength(1);
+      expect(saved[0][1]).toMatchObject({ status: NodeExecutionStatus.FAILED });
+    });
+
+    it('턴에 들어가기 전에 취소됐으면 턴을 돌리지 않는다', async () => {
+      register();
+      driver.assertExecutionNotCancelled.mockRejectedValue(
+        new ExecutionCancelledError(executionId),
+      );
+
+      await expect(enter(CARRIED)).rejects.toBeInstanceOf(
+        ExecutionCancelledError,
+      );
+
+      expect(seen).toHaveLength(0);
+      expect(driver.markNodeCancelled).toHaveBeenCalledTimes(1);
+    });
+
+    it('대화를 저장하지 못하면 턴을 돌리지 않는다', async () => {
+      register();
+      driver.saveDurableResumeSnapshot.mockRejectedValue(new Error('db down'));
+
+      await expect(enter(CARRIED)).rejects.toThrow('db down');
+
+      expect(seen).toHaveLength(0);
+    });
+
+    it('Background 본문에서는 첫 턴을 돌리지 않고 대기로 끝낸다', async () => {
+      register();
+
+      const { result, resumeState } = await enter(CARRIED, 'bg:exec-orch:run');
+
+      expect(result).toBe(PARK_RELEASED);
+      expect(seen).toHaveLength(0);
+      expect(driver.saveDurableResumeSnapshot).not.toHaveBeenCalled();
+      expect(resumeState).not.toHaveProperty(FIRST_TURN_INPUT_FIELD);
+      expect(resumeState).not.toHaveProperty('carriedOver');
+    });
+
+    it.each([
+      ['ForEach · Map', { itemContext: { item: 1, index: 0 } }],
+      ['Loop', { loopContext: { index: 0, count: 1 } }],
+      ['Parallel 분기', { parentParallelConcurrency: 2 }],
+    ])(
+      '%s 에서 부른 서브 워크플로우 안이면 첫 턴을 돌리지 않는다',
+      async (_name, place) => {
+        register();
+
+        const { resumeState } = await enter(CARRIED, undefined, place);
+
+        expect(seen).toHaveLength(0);
+        expect(driver.saveDurableResumeSnapshot).not.toHaveBeenCalled();
+        expect(resumeState).not.toHaveProperty('carriedOver');
+      },
+    );
+
+    it('첫 턴의 입력이 없으면 지금처럼 대기에 들어간다', async () => {
+      register();
+
+      const { result } = await enter(undefined);
+
+      expect(result).toBe(PARK_RELEASED);
+      expect(seen).toHaveLength(0);
+      expect(steps).toEqual([
+        ExecutionStatus.WAITING_FOR_INPUT,
+        ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+      ]);
     });
   });
 

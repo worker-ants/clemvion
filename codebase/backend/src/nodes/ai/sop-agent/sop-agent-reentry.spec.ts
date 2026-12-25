@@ -5,172 +5,21 @@
  * 쓰기 호출의 실행 키는 실행 · 노드 · 요청 건 · 보류 action 넷이다. 요청 건 번호가 방문마다 1 부터 시작하면 두 번째
  * 방문의 쓰기가 첫 방문의 키와 같아져 보내지지 않고 앞 결과가 되돌아온다.
  */
-import type {
-  ExecutionContext,
-  NodeHandlerOutput,
-  ResumableNodeHandlerOutput,
-} from '../../core/node-handler.interface';
-import type { SopNodeRuntimePort } from '../../../modules/sop/node/sop-node-runtime';
-import { runTurn, type SopToolCall } from '../../../modules/sop/runner';
-import {
-  fakePorts,
-  toolFail,
-  toolOk,
-  type FakePorts,
-} from '../../../modules/sop/runner/__tests__/sop-fakes';
-import { runnerBook } from '../../../modules/sop/runner/__tests__/sop-runner-book';
-import { actionKeyString } from '../../../modules/sop/tool/sop-tool-keys';
+import { toolFail } from '../../../modules/sop/runner/__tests__/sop-fakes';
 import { turnErrorOutputOf } from '../../core/turn-error-output';
-import { SopAgentHandler } from './sop-agent.handler';
+import {
+  cancelVisit,
+  caseIds,
+  confirmCard,
+  enter,
+  metaOf,
+  say,
+  stored,
+  world,
+  type Output,
+  type World,
+} from './__tests__/sop-visit';
 
-const CONFIG = {
-  procedureBookId: '11111111-1111-4111-8111-111111111111',
-  model: 'judge-model',
-};
-const PRINCIPAL = { userId: 'member-1', method: 'hmac' as const, source: null };
-
-type Output = Record<string, unknown>;
-
-interface World {
-  ports: FakePorts;
-  runtime: SopNodeRuntimePort;
-  handler: SopAgentHandler;
-  /** 실제로 보낸 취소. 같은 키로 되돌려 준 호출은 들지 않는다 */
-  sent: { key: string; orderNo: unknown }[];
-}
-
-/** 쓰기 기록(`sop_tool_call`)처럼 같은 키의 성공 기록이 있으면 보내지 않고 앞 결과를 되돌려 준다. */
-function world(): World {
-  const ports = fakePorts(runnerBook());
-  ports.llm.classifyBy.concept = (request) => ({
-    primary: /취소/.test(request.utterance) ? 'inq.cancel' : null,
-    others: [],
-  });
-  ports.llm.extractPatterns = { 주문번호: /A\d{3}/ };
-  ports.tools.handlers['orders.get'] = () => toolOk({ status: '결제완료' });
-
-  const sent: World['sent'] = [];
-  const ledger = new Map<string, Record<string, unknown>>();
-  ports.tools.handlers['orders.cancel'] = (call: SopToolCall) => {
-    const key = actionKeyString(call.actionKey!);
-    const before = ledger.get(key);
-    if (before) return toolOk(before, { replayed: true });
-    const orderNo = call.args.orderNo.value;
-    const output = { result: `${String(orderNo)} 취소 접수` };
-    ledger.set(key, output);
-    sent.push({ key, orderNo });
-    return toolOk(output);
-  };
-
-  const runtime: SopNodeRuntimePort = {
-    check: jest
-      .fn()
-      .mockResolvedValue({ ok: true, connections: {}, version: 1 }),
-    runTurn: jest.fn((request) =>
-      runTurn(
-        request.state,
-        request.input,
-        { ...request.ctx, principal: { userId: 'member-1', source: null } },
-        { ...ports, trace: request.trace ?? ports.trace },
-      ),
-    ),
-  };
-  return { ports, runtime, handler: new SopAgentHandler(runtime), sent };
-}
-
-function contextWith(
-  previous: unknown,
-  overrides: Partial<ExecutionContext> = {},
-): ExecutionContext {
-  return {
-    executionId: 'exec-1',
-    workflowId: 'wf-1',
-    nodeId: 'node-1',
-    nodeExecutionId: 'ne-1',
-    variables: { __workspaceId: 'ws-1' },
-    nodeOutputCache: {},
-    structuredOutputCache:
-      previous === undefined ? {} : { 'node-1': previous as NodeHandlerOutput },
-    rawConfig: { ...CONFIG },
-    principal: PRINCIPAL,
-    ...overrides,
-  } as unknown as ExecutionContext;
-}
-
-/** 저장했다가 다시 읽은 노드 출력. 엔진은 `_resumeState` 를 저장하지 않는다. */
-function stored(output: unknown): Output {
-  const { _resumeState: _dropped, ...rest } = output as Output;
-  void _dropped;
-  return JSON.parse(JSON.stringify(rest)) as Output;
-}
-
-/** 노드에 들어가 대기한다. `previous` 는 이 노드가 앞서 남긴 출력이다. */
-async function enter(
-  env: World,
-  previous?: unknown,
-  overrides?: Partial<ExecutionContext>,
-): Promise<Output> {
-  const out = await env.handler.execute(
-    {},
-    CONFIG,
-    contextWith(previous, overrides),
-  );
-  return out as unknown as Output;
-}
-
-async function say(
-  env: World,
-  waiting: Output,
-  text: string,
-  source: 'ai_message' | 'form_submitted' = 'ai_message',
-): Promise<Output> {
-  const state = (waiting as unknown as ResumableNodeHandlerOutput)
-    ._resumeState as Record<string, unknown>;
-  return (await env.handler.processMultiTurnMessage(text, state, {
-    source,
-  })) as Output;
-}
-
-/** 보류 중인 확인 카드를 확정한다. */
-function confirmCard(env: World, waiting: Output): Promise<Output> {
-  const state = waiting._resumeState as {
-    pendingConfirmations: {
-      caseId: string;
-      actionId: string;
-      version: number;
-    }[];
-  };
-  const [card] = state.pendingConfirmations;
-  return say(
-    env,
-    waiting,
-    JSON.stringify({
-      caseId: card.caseId,
-      actionId: card.actionId,
-      version: card.version,
-      decision: 'confirm',
-    }),
-    'form_submitted',
-  );
-}
-
-/** 주문 하나를 취소하는 방문. 노드가 끝난 출력을 돌려준다. */
-async function cancelVisit(
-  env: World,
-  orderNo: string,
-  previous?: unknown,
-): Promise<Output> {
-  const waiting = await enter(env, previous);
-  const card = await say(env, waiting, `${orderNo} 주문 취소해 주세요`);
-  return confirmCard(env, card);
-}
-
-const metaOf = (output: unknown): Record<string, unknown> =>
-  (output as { meta: Record<string, unknown> }).meta;
-const caseIds = (output: unknown): string[] =>
-  (
-    output as { output: { result: { cases: { caseId: string }[] } } }
-  ).output.result.cases.map((item) => item.caseId);
 const sentOrders = (env: World): unknown[] =>
   env.sent.map((item) => item.orderNo);
 

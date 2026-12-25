@@ -19,6 +19,10 @@ import {
   isResumableNodeHandler,
 } from '../../nodes/core/node-handler.interface';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
+import {
+  isCarriedOverTurn,
+  takeFirstTurnInput,
+} from '../../nodes/core/first-turn-input';
 import { turnErrorOutputOf } from '../../nodes/core/turn-error-output';
 import { extractAiTurnErrorPayload } from '../../nodes/ai/shared/llm-error-payload';
 import { ExecutionContextService } from './context/execution-context.service';
@@ -45,6 +49,7 @@ import {
 } from '../../shared/execution-resume/process-turn-result';
 import type { ResumeTurnContext } from './resume-turn-dispatch';
 import type { ContinuationPayload } from './queues/continuation-execution.queue';
+import { parallelDepthOf } from './graph/parallel-precheck';
 import { ExecutionCancelledError } from './workflow-errors';
 import { assertLinkedTransitionApplied } from './linked-transition-guard';
 import {
@@ -220,6 +225,22 @@ export class AiTurnOrchestrator {
       order: { startedAt: 'DESC' },
     });
 
+    // 핸들러가 첫 턴의 입력을 실었으면 대기하지 않고 재개 턴과 같은 길로 한 번 돌린다(CLE-NODE-SOP-CARRY 「첫 턴」).
+    const firstTurn = takeFirstTurnInput(resumeState);
+    if (firstTurn && this.canReceiveReply(executionId, context)) {
+      Object.assign(resumeState, firstTurn.resumeFields);
+      await this.driver.saveDurableResumeSnapshot(savedExecution, context);
+      return this.processAiResumeTurn(
+        savedExecution,
+        executionId,
+        node,
+        context,
+        nodeExec,
+        resumeState,
+        { type: 'ai_message', message: firstTurn.message },
+      );
+    }
+
     await this.emitAiWaitingForInput(
       savedExecution,
       executionId,
@@ -238,6 +259,27 @@ export class AiTurnOrchestrator {
     // 무손실. 옛 in-memory 장수 루프(runAiConversationLoop)는 제거됐다 — 응답 없는
     // 대화도 in-process 메모리 0 점유(bounded).
     return PARK_RELEASED;
+  }
+
+  /**
+   * 대기한 뒤 고객의 다음 메시지를 받아 이어 갈 수 있는 자리인가. 아니면 첫 턴을 돌리지 않고 입력을 버린다. 거기서
+   * 돌리면 고객이 답할 수 없는 대화가 시작된다.
+   *
+   * - Background 본문: 맥락의 키가 실행 ID 가 아니다.
+   * - 컨테이너 회차 · Parallel 분기: 그 안의 입력 대기 노드는 여기 오기 전에 막힌다. 여기서 거르는 것은 거기서 부른
+   *   서브 워크플로우 안의 노드다.
+   */
+  private canReceiveReply(
+    executionId: string,
+    context: ExecutionContext,
+  ): boolean {
+    return (
+      this.driver.contextKeyOf(context) === executionId &&
+      !context.itemContext &&
+      !context.loopContext &&
+      // 1 은 Parallel 분기 밖이다.
+      parallelDepthOf(context) === 1
+    );
   }
 
   /**
@@ -1009,7 +1051,7 @@ export class AiTurnOrchestrator {
     // 사용자 발화(q) 조기 노출 — 다음 턴 LLM 호출 전에 1회 emit (§7.5 / WS §4.4).
     // 라이브 신호와 재개 스냅샷은 같은 수신 시각을 쓴다.
     const receivedAt = new Date().toISOString();
-    if (userMessageSignalApplies(source)) {
+    if (userMessageSignalApplies(source) && !isCarriedOverTurn(resumeState)) {
       await this.emitUserMessageLiveSignal(
         executionId,
         node,

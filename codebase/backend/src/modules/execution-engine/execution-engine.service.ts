@@ -11,6 +11,7 @@ import { ModuleRef } from '@nestjs/core';
 import { sanitizeErrorMessage } from './sanitize-error-message';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   Execution,
   ExecutionStatus,
@@ -9793,6 +9794,32 @@ export class ExecutionEngineService
     // 명시 재설정 — 같은 Execution 행이 이전 중첩 park 의 stale stack 을 보유하지
     // 않도록(예: 중첩 park→재개→top-level 노드 park). version 으로 스키마 가드.
     execution.resumeCallStack = this.snapshotCallStack(context);
+  }
+
+  /**
+   * {@link stageDurableResumeSnapshot} 이 싣는 세 열만 바로 저장한다. 실행 중에 도는 첫 턴은 상태가 바뀌지 않아
+   * 상태 전이 저장에 실어 보낼 수 없다. 저장하지 않으면 턴을 돌리다 서버가 죽었을 때 앞 노드가 쌓은 고객 메시지가
+   * 사라지고, 서브 워크플로우 안의 노드를 크래시 재구동이 찾지 못한다.
+   *
+   * 실행이 이미 끝났거나 취소됐으면 쓰지 않는다. 그 취소는 이어지는 턴 경계 확인(`assertExecutionNotCancelled`)이 막는다.
+   */
+  public async saveDurableResumeSnapshot(
+    execution: Execution,
+    context: ExecutionContext,
+  ): Promise<void> {
+    this.stageDurableResumeSnapshot(execution, context);
+    const { conversationThread, userVariables, resumeCallStack } = execution;
+    await this.executionRepository
+      .createQueryBuilder()
+      .update(Execution)
+      .set({
+        conversationThread,
+        userVariables,
+        resumeCallStack,
+      } as QueryDeepPartialEntity<Execution>)
+      .where('id = :id', { id: execution.id })
+      .andWhere('status = :status', { status: ExecutionStatus.RUNNING })
+      .execute();
   }
 
   /**

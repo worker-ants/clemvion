@@ -11,6 +11,7 @@ import type {
   TurnDebugEntry,
 } from '../../../shared/llm-tracing/llm-call-record';
 import type { VerifiedPrincipal } from '../../core/trigger-identity';
+import type { CarriedMessage } from './sop-agent-carry';
 import {
   SOP_TURN_DEBUG_HISTORY_LIMIT,
   type SopCheckpoint,
@@ -71,6 +72,8 @@ interface SopAgentResult {
   principal: VerifiedPrincipal | null;
   /** 답하지 않고 넘기는 고객 메시지. `out_of_scope` 로 끝날 때만 있다 */
   customerMessage?: string;
+  /** 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. 포트로 끝나는 출력에만 있다 */
+  carriedMessage?: CarriedMessage;
 }
 
 /** 대기 · 종결 출력을 만드는 데 쓰는 노드 상태. 턴 사이에는 `_resumeState` 와 체크포인트로 이어진다. */
@@ -99,7 +102,10 @@ export interface SopTurnProgress {
   timings: { totalMs: number };
 }
 
-/** 턴 결과로 세션을 한 턴 앞으로 옮긴다. 토큰과 LLM 호출 기록을 더한다. */
+/**
+ * 턴 결과로 세션을 한 턴 앞으로 옮긴다. 토큰과 LLM 호출 기록을 더한다. 이어받는 중이라는 표지(`carriedOver`)는 그 턴에만
+ * 쓰므로 옮기지 않는다.
+ */
 export function advanceSession(
   session: SopSession,
   result: SopTurnProgress,
@@ -126,6 +132,9 @@ export function advanceSession(
       turnDebugHistory: [...session.checkpoint.turnDebugHistory, entry].slice(
         -SOP_TURN_DEBUG_HISTORY_LIMIT,
       ),
+      ...(session.checkpoint.carriedMessage
+        ? { carriedMessage: session.checkpoint.carriedMessage }
+        : {}),
     },
     nodeExecutionId: session.nodeExecutionId,
     messages: session.messages,
@@ -175,7 +184,7 @@ export function buildResult(
     portExit: boolean;
   },
 ): SopAgentResult {
-  const { state, sessionId } = session.checkpoint;
+  const { state, sessionId, carriedMessage } = session.checkpoint;
   return {
     sessionId,
     endReason: args.endReason,
@@ -191,6 +200,7 @@ export function buildResult(
     ...(args.customerMessage !== undefined
       ? { customerMessage: args.customerMessage }
       : {}),
+    ...(args.portExit && carriedMessage ? { carriedMessage } : {}),
   };
 }
 

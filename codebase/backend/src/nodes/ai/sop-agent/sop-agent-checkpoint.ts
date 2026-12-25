@@ -4,6 +4,7 @@ import {
   type SopRunnerState,
 } from '../../../modules/sop/runner';
 import type { TurnDebugEntry } from '../../../shared/llm-tracing/llm-call-record';
+import { readCarriedMessage, type CarriedMessage } from './sop-agent-carry';
 
 /**
  * SOP 에이전트 노드의 재개 체크포인트 필드([SOP 에이전트 노드 — 실행 「재개 체크포인트」](CLE-NODE-SOP-EXEC#재개-체크포인트)).
@@ -18,6 +19,12 @@ export const SOP_CHECKPOINT_KEYS = [
   'sessionId',
   'tokens',
   'turnDebugHistory',
+] as const;
+
+/** 고객 메시지를 이어받았을 때만 있는 체크포인트 필드. 뜻과 수명은 {@link SopCheckpoint} 에 적는다. */
+export const SOP_CARRY_CHECKPOINT_KEYS = [
+  'carriedOver',
+  'carriedMessage',
 ] as const;
 
 /** `meta.turnDebug` 와 체크포인트 `turnDebugHistory` 에 남기는 최근 턴 수 */
@@ -44,6 +51,16 @@ export interface SopCheckpoint {
   sessionId: string;
   tokens: SopTokenTotals;
   turnDebugHistory: TurnDebugEntry[];
+  /**
+   * 이어받은 메시지로 첫 턴을 돌리는 중이면 참. 엔진이 첫 턴을 시작할 때 더하고 그 턴이 대기나 포트로 끝나면 뺀다. 그 턴의
+   * 크래시 재구동과 에러 뒤 재시도에는 남아 있어 고객 메시지를 다시 쌓지 않는다.
+   */
+  carriedOver?: boolean;
+  /**
+   * 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. 첫 진입에서 앞 방문의 값을 읽고 새로 이어받으면 바꾼다. 노드가 끝날
+   * 때까지 유지하고 끝난 출력에 남긴다.
+   */
+  carriedMessage?: CarriedMessage;
 }
 
 /** `_resumeState` 에서 체크포인트로 옮길 SOP 필드만 고른다. 없는 키는 싣지 않는다. */
@@ -51,7 +68,7 @@ export function pickSopCheckpointFields(
   resumeState: Record<string, unknown>,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const key of SOP_CHECKPOINT_KEYS) {
+  for (const key of [...SOP_CHECKPOINT_KEYS, ...SOP_CARRY_CHECKPOINT_KEYS]) {
     if (resumeState[key] !== undefined) out[key] = resumeState[key];
   }
   return out;
@@ -69,6 +86,7 @@ export function readSopCheckpoint(
   if (!state) return null;
   const sessionId = resumeState.sessionId;
   if (typeof sessionId !== 'string' || sessionId === '') return null;
+  const carriedMessage = readCarriedMessage(resumeState.carriedMessage);
   return {
     state,
     sessionId,
@@ -78,6 +96,8 @@ export function readSopCheckpoint(
           -SOP_TURN_DEBUG_HISTORY_LIMIT,
         )
       : [],
+    ...(resumeState.carriedOver === true ? { carriedOver: true } : {}),
+    ...(carriedMessage ? { carriedMessage } : {}),
   };
 }
 

@@ -87,6 +87,10 @@ const sopCheckpointShape = {
     })
     .optional(),
   turnDebugHistory: z.array(z.unknown()).optional(),
+  // 이어받은 첫 턴을 돌리는 동안에만 있다(CLE-NODE-SOP-CARRY 「첫 턴」).
+  carriedOver: z.boolean().optional(),
+  // 노드가 마지막으로 이어받은 고객 메시지. 대화가 끝날 때까지 남는다.
+  carriedMessage: z.object({ seq: z.number(), text: z.string() }).optional(),
 };
 
 /**

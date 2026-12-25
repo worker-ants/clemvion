@@ -26,6 +26,11 @@ import type { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record'
 import { isDryRun } from '../../core/dry-run.util';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
 import { ErrorCode } from '../../core/error-codes';
+import {
+  FIRST_TURN_INPUT_FIELD,
+  isCarriedOverTurn,
+  type FirstTurnInput,
+} from '../../core/first-turn-input';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 import type {
   AssertEndReasonDomain,
@@ -40,6 +45,11 @@ import type {
 } from '../../core/node-handler.interface';
 import type { VerifiedPrincipal } from '../../core/trigger-identity';
 import { attachTurnErrorOutput } from '../../core/turn-error-output';
+import {
+  carriedMessageBefore,
+  carryOverOf,
+  readCarriedMessage,
+} from './sop-agent-carry';
 import { EMPTY_SOP_TOKENS, readSopCheckpoint } from './sop-agent-checkpoint';
 import {
   SopNodeError,
@@ -118,7 +128,8 @@ const PORT_OUTCOMES: Readonly<
  * SOP 에이전트 노드 핸들러([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC), [출력과 절차 추적](CLE-NODE-SOP-OUTPUT)).
  *
  * - 첫 진입: 절차집 · 승인 버전 · 연결을 확인하고 LLM 을 부르지 않은 채 `ai_conversation` 대기에 들어간다. 확인이
- *   실패하면 대기에 들어가지 않고 `error` 포트로 나간다.
+ *   실패하면 대기에 들어가지 않고 `error` 포트로 나간다. 이어받기를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 대기 출력에
+ *   첫 턴의 입력을 함께 돌려주고 엔진이 대기하지 않고 그 턴을 돌린다(CLE-NODE-SOP-CARRY 「첫 턴」).
  * - 재개 턴: 체크포인트의 runner 상태로 `runTurn` 을 한 번 부르고 턴 결과를 대기나 포트로 옮긴다. 실패는 던져서
  *   엔진의 턴 에러 처리에 넘긴다(정상 결과로 돌려주면 노드 실행이 `completed` 로 끝난다).
  * - 대화 종료: runner 를 부르지 않고 `user_ended` 포트로 끝낸다.
@@ -157,6 +168,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       context as Partial<SopAgentExecutionContext>;
     const workspaceId = workspaceIdOf(context);
     const caseSeq = openedCaseCountBefore(context);
+    const carriedMessage = carriedMessageBefore(context);
     const check = await runtime.check({
       workspaceId,
       procedureBookId: settings.procedureBookId,
@@ -173,11 +185,15 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
             details: { ...error.details, retryable: false },
           },
           // 대화가 시작되기 전이라 빈 요청 건 목록과 턴 수만 싣는다.
-          result: { cases: [], turnCount: 0 },
+          result: {
+            cases: [],
+            turnCount: 0,
+            ...(carriedMessage ? { carriedMessage } : {}),
+          },
         },
         meta: {
           ...buildMeta(EMPTY_SOP_TOKENS, [], settings.model),
-          // 읽은 번호를 그대로 넘긴다. 빠뜨리면 다음 방문이 번호를 1 부터 매긴다.
+          // 읽은 번호를 그대로 넘긴다. 빠뜨리면 다음 방문이 번호를 1 부터 매긴다. 이어받은 메시지도 같다.
           [OPENED_CASE_COUNT_FIELD]: caseSeq,
         },
         port: 'error',
@@ -193,10 +209,14 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         sessionId: uuidv7(),
         tokens: { ...EMPTY_SOP_TOKENS },
         turnDebugHistory: [],
+        ...(carriedMessage ? { carriedMessage } : {}),
       },
       messages: [],
       judgmentModel: settings.model,
     };
+    const firstTurnInput = settings.carryOverMessage
+      ? firstTurnInputOf(context)
+      : null;
     return this.waitingOutput(session, {
       rawConfig,
       principal: principal ?? null,
@@ -215,6 +235,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         identity: identity ?? null,
         outOfScopePortConnected: outOfScopePortConnected === true,
         conversationThreadRef: context.conversationThread,
+        ...(firstTurnInput ? { [FIRST_TURN_INPUT_FIELD]: firstTurnInput } : {}),
       },
     });
   }
@@ -436,6 +457,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     failedUserMessageSource?: ResumableMessageSource,
   ): unknown {
     const readable = readSopCheckpoint(state);
+    // 체크포인트를 읽지 못해도 이어받은 메시지는 남긴다. 빠뜨리면 다음 방문이 같은 메시지를 또 이어받는다.
+    const carriedMessage = readCarriedMessage(state.carriedMessage);
     const checkpoint = readable ?? {
       state: createInitialSopRunnerState({
         caseSeq: openedCaseCountOfState(state.state),
@@ -443,6 +466,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       sessionId: stringOf(state.sessionId) ?? '',
       tokens: { ...EMPTY_SOP_TOKENS },
       turnDebugHistory: [],
+      ...(carriedMessage ? { carriedMessage } : {}),
     };
     const settings = readSettings(sopNodeConfigOf(state));
     const session: SopSession = {
@@ -655,7 +679,10 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     return new SopNodeError(ErrorCode.SOP_TURN_FAILED, 'SOP turn failed.');
   }
 
-  /** 고객 입력과 응답을 대화 스레드에 쌓는다. 스레드가 없으면(테스트 · 옛 경로) 건너뛴다. */
+  /**
+   * 고객 입력과 응답을 대화 스레드에 쌓는다. 스레드가 없으면(테스트 · 옛 경로) 건너뛴다. 이어받은 첫 턴의 고객 메시지는 앞
+   * 노드가 이미 쌓았으므로 응답만 쌓는다.
+   */
   private pushThread(
     state: Record<string, unknown>,
     userText: string,
@@ -666,10 +693,12 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     if (!this.conversationThreadService || !thread) return;
     const holder: ThreadHolder = { conversationThread: thread };
     const node = nodeRefOf(state);
-    this.conversationThreadService.appendAiUserMessage(holder, {
-      node,
-      content: userText,
-    });
+    if (!isCarriedOverTurn(state)) {
+      this.conversationThreadService.appendAiUserMessage(holder, {
+        node,
+        content: userText,
+      });
+    }
     if (replyText !== '') {
       this.conversationThreadService.appendAiAssistantMessage(holder, {
         node,
@@ -691,6 +720,9 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
   ): ResumableNodeHandlerOutput {
     const { checkpoint } = session;
     const { pendingConfirmations, pendingChoices } = args.prompts;
+    const resumeState = { ...args.resumeState };
+    // 이어받는 중이라는 표지는 첫 턴에만 쓴다. 다음 턴의 고객 메시지는 대화 스레드에 쌓아야 한다.
+    delete resumeState.carriedOver;
     const result = buildResult(session, {
       endReason: null,
       message: args.message,
@@ -714,7 +746,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       },
       status: 'waiting_for_input',
       _resumeState: {
-        ...args.resumeState,
+        ...resumeState,
         pendingConfirmations: [...pendingConfirmations],
         pendingChoices: [...pendingChoices],
         principal: args.principal,
@@ -723,6 +755,9 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         sessionId: checkpoint.sessionId,
         tokens: checkpoint.tokens,
         turnDebugHistory: checkpoint.turnDebugHistory,
+        ...(checkpoint.carriedMessage
+          ? { carriedMessage: checkpoint.carriedMessage }
+          : {}),
         messages: session.messages,
         turnCount: checkpoint.state.counters.turns,
       },
@@ -791,6 +826,17 @@ interface SopFailedTurn {
   /** 다시 돌릴 때 보낼 입력 원문 */
   input: SopFailedInput;
   startedAt: number;
+}
+
+/** 앞 노드가 넘긴 고객 메시지로 도는 첫 턴의 입력. 이어받을 메시지가 없으면 null 이다. */
+function firstTurnInputOf(context: ExecutionContext): FirstTurnInput | null {
+  const carryOver = carryOverOf(context);
+  return (
+    carryOver && {
+      message: carryOver.input,
+      resumeFields: { carriedOver: true, carriedMessage: carryOver.carried },
+    }
+  );
 }
 
 /** 첫 진입 · 재개 턴 확인 실패를 에러로 옮긴다. 모두 재시도할 수 없다. */

@@ -58,6 +58,21 @@ describe('resume-state.schema', () => {
       ).toBe(true);
     });
 
+    it('첫 턴에 이어받은 고객 메시지를 싣는 두 필드를 strict 파싱에서도 허용한다', () => {
+      const strict = resumeCheckpointSchema.strict();
+      expect(
+        strict.safeParse({
+          ...wellFormedCheckpoint,
+          carriedOver: true,
+          carriedMessage: { seq: 3, text: '주문을 취소해 주세요' },
+        }).success,
+      ).toBe(true);
+      expect(
+        strict.safeParse({ ...wellFormedCheckpoint, carriedMessage: '글' })
+          .success,
+      ).toBe(false);
+    });
+
     it('credential 필드가 섞이면 strict 파싱이 거부한다 (allow-list 강제)', () => {
       // 재개 시 node.config 재유도 대상 — checkpoint 에 영속되면 안 되는 필드.
       for (const cred of CREDENTIAL_CONTEXT_FIELDS) {
