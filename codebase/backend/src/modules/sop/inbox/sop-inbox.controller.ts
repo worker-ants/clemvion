@@ -70,7 +70,7 @@ export class SopInboxController {
 
   @Get(':id/inbox')
   @ApiOperation({
-    summary: '보강함 조회',
+    summary: '절차집 보강함 묶음 조회',
     description:
       `절차집이 받지 못한 고객 발화를 비슷한 글끼리 묶어 돌려준다. 최신 ${SOP_INBOX_LIST_LIMIT}건까지 싣고 dry-run 실행은 뺀다. ` +
       '기간은 통계의 SOP 탭과 같은 규칙이고 비우면 최근 7일이다. 모델을 부르지 않는다.',
@@ -153,7 +153,7 @@ export class SopInboxController {
     summary: '보강함 항목 다시 분류',
     description:
       `최신 승인 버전으로 열린 항목을 다시 분류한다. 한 번에 ${SOP_INBOX_RECLASSIFY_LIMIT}건까지다. ` +
-      '맞는 절차를 찾거나(procedure_found) 후보 절차가 여럿이면(undecided) 해결로 바꾼다. 도구를 부르지 않고 고객에게 답하지 않는다. 항목마다의 실패는 에러로 답하지 않고 reason 으로 알린다.',
+      '맞는 절차를 찾거나(procedure_found) 후보 절차가 여럿이면(undecided) 해결로 바꾼다. 도구를 부르지 않고 고객에게 답하지 않는다. 항목마다의 실패는 reason 으로 알린다.',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(SopInboxReclassifyResultDto, {

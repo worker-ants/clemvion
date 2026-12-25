@@ -971,38 +971,31 @@ describe('보강함 SQL (e2e)', () => {
     });
 
     it('남은 점유를 한 번에 푼다. 다른 요청의 점유는 그대로 둔다', async () => {
-      const mine = await openItem();
-      const other = await openItem();
+      const { bookId, id, item, talk } = await openItem();
+      const scope = scopeOf(bookId);
+      const itemOf = (itemId: number) => ({
+        id: itemId,
+        executionId: talk.executionId,
+      });
+      const second = await talk.conceptGap('둘째 글');
+      const other = await talk.conceptGap('다른 요청의 글');
       const token = randomUUID();
-      await leaseInboxItems(ds, scopeOf(mine.bookId), [mine.item], token);
-      await leaseInboxItems(
-        ds,
-        scopeOf(other.bookId),
-        [other.item],
-        randomUUID(),
-      );
-      await releaseInboxLeases(
-        ds.manager,
-        scopeOf(mine.bookId),
-        [mine.id],
-        token,
-      );
+      await leaseInboxItems(ds, scope, [item, itemOf(second)], token);
+      await leaseInboxItems(ds, scope, [itemOf(other)], randomUUID());
+      // 다른 요청이 가져간 항목의 ID 도 함께 넘긴다. 점유 토큰이 다르면 풀지 않는다
+      await releaseInboxLeases(ds.manager, scope, [id, second, other], token);
       expect(
         await leaseInboxItems(
           ds,
-          scopeOf(mine.bookId),
-          [mine.item],
+          scope,
+          [item, itemOf(second), itemOf(other)],
           randomUUID(),
         ),
-      ).toEqual([{ id: mine.id, state: 'leased', status: 'new' }]);
-      expect(
-        await leaseInboxItems(
-          ds,
-          scopeOf(other.bookId),
-          [other.item],
-          randomUUID(),
-        ),
-      ).toEqual([{ id: other.id, state: 'in_progress', status: 'new' }]);
+      ).toEqual([
+        { id, state: 'leased', status: 'new' },
+        { id: second, state: 'leased', status: 'new' },
+        { id: other, state: 'in_progress', status: 'new' },
+      ]);
     });
   });
 

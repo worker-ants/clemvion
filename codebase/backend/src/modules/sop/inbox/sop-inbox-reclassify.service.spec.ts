@@ -186,6 +186,26 @@ describe('결과', () => {
     },
   );
 
+  it('일부만 점유하지 못하면 점유한 항목의 원문만 분류해 그 항목에 저장한다', async () => {
+    withEntries(inboxEntry(1), inboxEntry(2), inboxEntry(3));
+    lease.mockResolvedValue([
+      { id: 1, state: 'in_progress', status: 'new' },
+      { id: 2, state: 'leased', status: 'new' },
+      { id: 3, state: 'leased', status: 'new' },
+    ]);
+    const { items } = await reclassify([1, 2, 3]);
+    expect(items.map(({ id, outcome }) => [id, outcome])).toEqual([
+      [1, 'skipped'],
+      [2, 'procedure_found'],
+      [3, 'procedure_found'],
+    ]);
+    expect(classify.mock.calls.map(([input]) => input.text)).toEqual([
+      '글 2',
+      '글 3',
+    ]);
+    expect(save.mock.calls.map((call) => call[2].id)).toEqual([2, 3]);
+  });
+
   it('이 절차집에 없는 항목은 not_found 다 (REQ-SOPINBOX-013)', async () => {
     withEntries();
     expect((await reclassify([9])).items[0]).toMatchObject({
@@ -248,7 +268,7 @@ describe('결과', () => {
   });
 });
 
-describe('분류에 쓰는 값 (REQ-SOPINBOX-010)', () => {
+describe('분류에 쓰는 값 (REQ-SOPINBOX-009)', () => {
   const inputOf = (call = 0): SopMessageClassifyInput =>
     classify.mock.calls[call][0];
 
@@ -400,7 +420,7 @@ describe('실패', () => {
   });
 });
 
-describe('동시 실행과 시간 한도 (REQ-SOPINBOX-012)', () => {
+describe('동시 실행과 시간 한도 (REQ-SOPINBOX-010)', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
