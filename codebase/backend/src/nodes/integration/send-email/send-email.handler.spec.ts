@@ -18,6 +18,7 @@ jest.mock('nodemailer', () => ({
   createTransport: jest.fn(() => ({
     sendMail: (...args: unknown[]) => sendMailMock(...args),
     close: () => closeMock(),
+    use: jest.fn(),
   })),
 }));
 // SSRF 가드는 smtp-host-guard.spec.ts 가 검증한다. 핸들러 테스트에서는 실제
