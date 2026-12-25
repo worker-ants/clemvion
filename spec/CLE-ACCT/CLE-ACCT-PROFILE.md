@@ -2,19 +2,19 @@
 id: "CLE-ACCT-PROFILE"
 title: "내 프로필"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-PROFILE-001", "REQ-PROFILE-002", "REQ-PROFILE-003", "REQ-PROFILE-004", "REQ-PROFILE-005", "REQ-PROFILE-006", "REQ-PROFILE-007", "REQ-PROFILE-008", "REQ-PROFILE-009", "REQ-PROFILE-010", "REQ-PROFILE-011", "REQ-PROFILE-012", "REQ-PROFILE-013", "REQ-PROFILE-014", "REQ-PROFILE-015", "REQ-PROFILE-016", "REQ-PROFILE-017", "REQ-PROFILE-018", "REQ-PROFILE-019", "REQ-PROFILE-020", "REQ-PROFILE-021", "REQ-PROFILE-022", "REQ-PROFILE-023", "REQ-PROFILE-024", "REQ-PROFILE-025", "REQ-PROFILE-026", "REQ-PROFILE-027", "REQ-PROFILE-028", "REQ-PROFILE-029"]
 basis_superseded: false
 parent: "CLE-ACCT"
 ancestors: ["CLE-VISION", "CLE-ACCT"]
 area: "CLE-ACCT"
-content_hash: "a4c8810b76088373a079245ed7e35cb215c3599b1c09dfe04b969581cae63e8b"
+content_hash: "d33bd2e0679db7eb3418f00c25780283f977a3140bbd5a68056df0706874bd34"
 read_as: "approved_fallback"
-task: "CLE-T-86E38Q"
+task: "CLE-T-H5GAS8"
 source_paths: ["spec/2-navigation/9-user-profile.md", "spec/2-navigation/_layout.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "e09b90fac5b6b0d5c768aeb9ce242759b3f0c38af99aa200e8f153575c3cfd97"
-etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
+mirror_sha256: "ad3076daa1175f01185530a5053805cd607225b20ff9ce158c3861c8fbca680b"
+etag: "sha256-1b45b4d85e50f3266a958e3ea04cea3b2505cf025acacd44b7d819dc5b0f13e8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/9-user-profile.md` (§1, §2, §6.1 사용자 행, Rationale), `spec/2-navigation/_layout.md` (§3.2), `spec/2-navigation/_product-overview.md` (§3.12 NAV-UP-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,7 +22,7 @@ etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
 
 이 문서는 사이드바 아래쪽의 사용자 영역과 내 프로필(profile) 화면을 정한다. 사용자 영역을 누르면 열리는 팝업, `/profile` 의 표시와 편집 방식, 이름·아바타·언어·테마 같은 개인 정보와 환경설정, 비밀번호 변경 화면, 이를 받치는 사용자 API(`/api/users/me`)가 범위다.
 
-내 프로필 화면은 보안 관련 하위 화면과 알림 설정 화면으로 가는 입구이기도 하다. 그 하위 화면의 규칙은 각 소유 문서가 정한다.
+내 프로필 화면은 보안 관련 하위 화면과 알림 설정·알림 규칙 화면으로 가는 입구이기도 하다. 그 하위 화면의 규칙은 각 소유 문서가 정한다.
 
 - 이메일 변경 화면(`/profile/change-email`)과 2단계 인증 설정 화면(`/profile/security`): [가입과 로그인](CLE-ACCT-SIGNIN.md)
 - 활성 세션·로그인 이력 화면(`/profile/sessions`)과 비밀번호 변경 뒤 세션 처리: [세션과 토큰](CLE-ACCT-SESSION.md)
@@ -40,9 +40,9 @@ etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
 - REQ-PROFILE-002 WHEN 사용자가 사이드바의 아바타를 누르면 THE SYSTEM SHALL 내 프로필과 로그아웃 두 항목만 있는 팝업을 연다. (원본: NAV-UP-02)
 - REQ-PROFILE-003 WHEN 사용자가 팝업의 내 프로필을 누르면 THE SYSTEM SHALL `/profile` 로 이동한다.
 - REQ-PROFILE-004 WHEN 사용자가 팝업의 로그아웃을 누르면 THE SYSTEM SHALL 세션을 끝내고 로그인 화면으로 이동한다. (원본: NAV-UP-03)
-- REQ-PROFILE-005 WHEN 사용자가 내 프로필 화면의 알림 설정 링크를 누르면 THE SYSTEM SHALL 알림 설정 화면으로 이동한다. (원본: NAV-UP-02)
+- REQ-PROFILE-005 WHEN 사용자가 내 프로필 화면의 알림 설정이나 알림 규칙 링크를 누르면 THE SYSTEM SHALL 그 화면으로 이동한다. (원본: NAV-UP-02)
 - REQ-PROFILE-006 WHEN 사이드바를 그리면 THE SYSTEM SHALL 워크스페이스 전환과 관리는 팝업 밖 워크스페이스 전환 블록에 두고 테마 전환은 프로필 환경설정 카드에 둔다.
-- REQ-PROFILE-007 WHEN 사용자가 `/profile` 을 열면 THE SYSTEM SHALL 사용자 정보·비밀번호·환경설정·보안·알림 설정 카드를 읽기 전용으로 보여 준다.
+- REQ-PROFILE-007 WHEN 사용자가 `/profile` 을 열면 THE SYSTEM SHALL 사용자 정보·비밀번호·환경설정·보안·알림 설정·알림 규칙 카드를 읽기 전용으로 보여 준다.
 - REQ-PROFILE-008 WHEN 사용자가 사용자 정보 카드나 환경설정 카드의 [편집] 을 누르면 THE SYSTEM SHALL 그 카드만 입력 가능하게 바꾸고 [취소]·[저장] 을 보여 준다.
 - REQ-PROFILE-009 WHEN 사용자가 인라인 편집 카드에서 [저장] 을 누르면 THE SYSTEM SHALL 변경 전·후 diff 확인 모달을 한 번 거친 뒤 PATCH 를 보낸다.
 - REQ-PROFILE-010 WHILE 환경설정 카드를 편집하는 동안 THE SYSTEM SHALL 테마 미리보기를 로컬 임시 상태에만 적용하고 [취소] 나 모달 닫기 때 원래 테마로 되돌린다.
@@ -93,7 +93,7 @@ etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
 | 워크스페이스 전환 | 사용자 영역 위의 독립 워크스페이스 전환 블록. 개인·팀 그룹, 현재 워크스페이스 표시, 전환이 들어 있다([워크스페이스와 멤버](CLE-ACCT-WS.md)) |
 | 워크스페이스 관리 | 워크스페이스 전환 블록 하단의 "여기 설정"(`/workspace/settings`) 링크와 새 팀 워크스페이스 만들기. 역할별 노출은 그 화면이 처리한다 |
 | 테마 전환 | 사이드바가 아니라 `/profile` 의 환경설정 카드. 라이브 미리보기를 제공한다(`app/(main)/w/[slug]/profile/components/profile-preferences-card.tsx`) |
-| 알림 설정 | `/profile` 의 알림 설정 카드 링크로 들어가는 `/profile/notifications`(실제 URL `/w/<slug>/profile/notifications`). `/profile/alerts` 는 알림 규칙 화면이라 이 항목과 별개다 |
+| 알림 설정 | `/profile` 의 알림 설정 카드 링크로 들어가는 `/profile/notifications`(실제 URL `/w/<slug>/profile/notifications`). 알림 규칙 화면(`/profile/alerts`)은 알림 규칙 카드로 들어간다 |
 
 ## 내 프로필 화면
 
@@ -107,7 +107,8 @@ etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
 | 비밀번호 카드 | 사용자 정보 아래 | "현재 비밀번호 확인이 필요합니다" 안내 | [변경하기 →] 로 `/profile/change-password` 이동 |
 | 환경설정 카드 | 비밀번호 아래 | Language, Theme | 카드 오른쪽 위 [편집] 으로 인라인 편집 |
 | 보안 카드 | 환경설정 아래 | [2FA 설정 →], [활성 세션·로그인 이력 →] 링크 | `/profile/security`, `/profile/sessions` 로 이동 |
-| 알림 설정 카드 | 하단 | 벨 아이콘과 "알림 종류별로 벨 알림과 이메일을 켜고 끄세요" 안내가 있는 링크 | `/profile/notifications` 로 이동 |
+| 알림 설정 카드 | 보안 아래 | 벨 아이콘과 "알림 종류별로 벨 알림과 이메일을 켜고 끄세요" 안내가 있는 링크 | `/profile/notifications` 로 이동 |
+| 알림 규칙 카드 | 알림 설정 아래 | 규칙을 소개하는 안내가 있는 링크. 멤버 누구나 보인다 | `/profile/alerts` 로 이동([알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)) |
 
 ### 편집 방식
 
@@ -205,7 +206,7 @@ etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
 ## 구현 위치
 
 - `codebase/frontend/src/components/layout/sidebar.tsx` (사용자 영역과 팝업)
-- `codebase/frontend/src/app/(main)/w/[slug]/profile/**` (`/profile`, `change-password`, 카드 컴포넌트. 환경설정 카드는 `components/profile-preferences-card.tsx`, 알림 설정 화면은 `notifications/`)
+- `codebase/frontend/src/app/(main)/w/[slug]/profile/**` (`/profile`, `change-password`, 카드 컴포넌트. 환경설정 카드는 `components/profile-preferences-card.tsx`, 알림 설정 화면은 `notifications/`, 알림 규칙 화면은 `alerts/`)
 - `codebase/frontend/src/lib/stores/theme-store.ts`, `codebase/frontend/src/lib/stores/locale-store.ts`
 - `codebase/frontend/src/lib/theme/**` (테마 적용 · 첫 화면 인라인 스크립트 · 앱 전체 동기화 `theme-sync.tsx`)
 - `codebase/frontend/src/app/layout.tsx` (`<head>` 의 테마 인라인 스크립트)
@@ -247,9 +248,7 @@ etag: "sha256-88906e9e0ec34b4ed4eef886de92c395fb6c13c44bf2301688c498cc698c1e82"
 | CHECK 를 넓혀 `system` 을 저장한다 | 채택. 화면과 DTO 가 이미 받는 값을 DB 도 받게 한다. 마이그레이션 방식은 [계정과 워크스페이스 데이터 흐름](CLE-ACCT-DATA.md) 의 Rationale 「`user.theme` CHECK 확장은 두 단계 마이그레이션으로 했다」 에 있다 |
 | DTO 와 화면에서 `system` 을 뺀다 | 기각. OS 색상 모드를 따르는 선택지를 잃는다. 제품 요구사항 NAV-UP-06 이 라이트·다크만 적은 것은 시스템 값을 막으려던 것이 아니라 적지 않은 것으로 봤다 |
 
-시스템 테마가 OS 변경까지 바로 따르는 근거는 아래 「저장한 테마를 앱 전체에 적용하고 `system` 은 OS 변경을 따른다」 에 있다.
-
-범위 밖 값의 400 거부는 새 요구(REQ-PROFILE-026)로 따로 적었다. 예전에는 DTO 를 지난 `system` 이 DB 에서 500 으로 실패했다. 그래서 허용 값 밖의 값은 DTO 가 먼저 막고 저장된 값을 건드리지 않는다는 점을 요구로 남긴다.
+범위 밖 값은 DTO 가 먼저 막고 저장된 값을 건드리지 않는다(REQ-PROFILE-026).
 
 ### 세션 API 경로를 고쳤다
 
