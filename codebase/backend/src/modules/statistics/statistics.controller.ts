@@ -175,7 +175,7 @@ export class StatisticsController {
   @ApiOperation({
     summary: 'SOP 제품 지표 리포트',
     description:
-      '선택된 기간·절차집의 SOP 지표와 1단계 위반을 반환합니다. dry-run 실행은 빼고 끝 시각은 구간에 넣지 않습니다. 종료일을 날짜로 보내면 그날까지 넣습니다. 사용자 지정 기간은 최대 90일이고(날짜로 보내면 두 날을 넣어 셉니다) workflowId 는 받지 않습니다.',
+      '선택된 기간·절차집의 SOP 지표와 1단계 위반을 반환합니다. dry-run 실행은 제외합니다. 사용자 지정 기간은 최대 90일이고 workflowId 는 받지 않습니다.',
   })
   @ApiOkWrappedResponse(SopMetricsReportDto, {
     description: 'SOP 제품 지표 리포트',
@@ -197,7 +197,7 @@ export class StatisticsController {
   @ApiOperation({
     summary: '통계 데이터 내보내기',
     description:
-      '선택된 기간의 요약/시계열/오류/상위 워크플로우 통계를 한 번에 파일로 내려받습니다. format=csv 는 시계열 CSV(date 는 워크스페이스 시간대의 날짜), 이 외 기본값은 종합 JSON 을 반환하며 Content-Disposition 헤더로 첨부 파일로 전달됩니다.',
+      '선택된 기간의 요약·시계열·오류·상위 워크플로우 통계를 파일로 내려받습니다. format=csv 는 시계열 CSV, 기본값은 종합 JSON 이며 첨부 파일로 전달됩니다.',
   })
   @ApiQuery({
     name: 'format',
