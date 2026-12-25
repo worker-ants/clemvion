@@ -9,9 +9,10 @@ import {
 import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
 
 /**
- * 고객이 쓰지 않은 수를 추출 LLM 이 답했을 때의 출처와 그 뒤의 처리. 「1,5개」 를 15 로 읽은 값은 고객이 말한 값(`user`)이
- * 아니다. 버리지는 않고 `llm-composed` 로 낮추므로 자동화 수준과 `grounding` 에 따라 의미 검증이나 되묻기가 더해진다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「근거 확인」 「의미 검증」, Task `CLE-T-20Q980`.
+ * 고객이 쓰지 않은 수를 추출 LLM 이 답했을 때의 출처와 그 뒤의 처리. 「1,5개」 를 15 로, 「1.5만원」 을 50000 으로, 「-3도」 를
+ * 3 으로 읽은 값은 고객이 말한 값(`user`)이 아니다. 버리지는 않고 `llm-composed` 로 낮추므로 자동화 수준과 `grounding` 에
+ * 따라 의미 검증이나 되묻기가 더해진다.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「근거 확인」, `CLE-SOP-TURN-VALID-CHECK` 「의미 검증」, Task `CLE-T-20Q980` · `CLE-T-EZZBTH`.
  */
 
 /** 수량 하나를 받아 도구를 부르는 절차. */
@@ -75,6 +76,10 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
   it.each([
     ['1,5개 주세요', 5],
     ['1,500개 주세요', 1500],
+    ['1.5만원이요', 15000],
+    ['1.15억이요', 115_000_000],
+    ['-3도예요', -3],
+    ['-1.5만원이요', -15000],
   ])(
     '「%s」의 %d 는 고객이 말한 값이라 의미 검증 없이 확인 카드를 낸다',
     async (text, value) => {
@@ -139,5 +144,37 @@ describe('고객이 쓰지 않은 수를 추출 LLM 이 답했을 때', () => {
       ports.tools.callsTo('stock.use').map((call) => call.args['quantity']),
     ).toEqual([expect.objectContaining({ value: 15, source: 'llm-composed' })]);
     expect(valueChecks(ports)).toHaveLength(0);
+  });
+
+  // 소수에 붙은 단위와 부호를 읽기 전에는 앞의 셋이 고객이 말한 값으로 지나갔다. 뒤의 둘은 새 규칙이 만드는 비용이다.
+  // 「만」 이 「뿐」 의 뜻이거나 붙임표가 목록 표시여도 글만 보고는 단위 · 부호와 가를 수 없다.
+  describe.each([
+    ['1.5만원이요', 50000],
+    ['1.5만원이요', 1.5],
+    ['-3도예요', 3],
+    ['1.5만 주세요', 1.5],
+    ['-3개 주세요', 3],
+  ])('「%s」을 %d 로 답하면', (text, value) => {
+    it('확인 수준에서는 의미 검증을 거쳐 카드에 AI 작성으로 표시한다', async () => {
+      const ports = quantityPorts();
+      answerNumber(ports, value);
+
+      const result = await send(ports, text);
+
+      expect(valueChecks(ports)).toHaveLength(1);
+      expect(quantity(result)).toMatchObject({ value, source: 'llm-composed' });
+      expect(cardQuantity(result)).toMatchObject({ value, aiGenerated: true });
+    });
+
+    it('엄격한 참조값이면 버리고 되묻는다', async () => {
+      const ports = quantityPorts({ strict: true });
+      answerNumber(ports, value);
+
+      const result = await send(ports, text);
+
+      expect(result.outcome).toBe('asking');
+      expect(askedNeeds(result)).toEqual(['수량']);
+      expect(valueChecks(ports)).toHaveLength(0);
+    });
   });
 });

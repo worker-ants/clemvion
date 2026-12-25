@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "16719c93807bf64e1c3afbec05ede15a2e57d62cd9de916abf5e91488310c740"
-read_as: "approved"
-task: null
+content_hash: "22eefc9b5b5253a14eeb1c0770f1e46d7165d606640fcd61d1a9e4e0c964cb0c"
+read_as: "approved_fallback"
+task: "CLE-T-EZZBTH"
 source_paths: []
-mirror_sha256: "0be75c1531ad7cf952a87a931d15ee1e56d835b23079cb7ead6f299a92031a70"
-etag: "sha256-8282885042299bf5e81a5c8316f12cf4e61f9a842a724956f6284ff3fcfe8747"
+mirror_sha256: "88187791e2f1b758ced8cfd09700dc0ebf2aefd01b2fe120f35eaa8f7aa50e85"
+etag: "sha256-683a9abd7d58e6490e3dd67e392a36bafce136c1b225fa06279238c2fdecf0a4"
 ---
 ## 개요
 
@@ -211,7 +211,7 @@ flowchart TD
 | [LLM 연산](CLE-SOP-TURN-LLM.md) | 네 연산의 입력 · 출력, 구조화 출력, 모델 설정, 프롬프트 언어와 관리, 응답 작성과 안내 문서, 제공자 에러와 고정 안내, 사용량 | REQ-SOPTURN-046 ~ 053 |
 | [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md) | 한도 표와 세는 법, 세션 LLM 호출 한도의 고정 안내, 응답 작성에서 LLM 호출 한도에 닿은 턴, 실행 시간 한도와의 관계, 진행 중인 턴과 실행 종결, 재개 체크포인트와 저장 시점, 턴 재처리와 실행 키, runner 포트 · 턴 함수와 결과 필드 · 턴 맥락, 직렬화 | REQ-SOPTURN-054 ~ 063 |
 
-이 가운데 네 문서에는 하위 문서가 하나씩 더 있다. [절차 후보와 선택](CLE-SOP-TURN-CASE-SELECT.md), [권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md), [확인 카드](CLE-SOP-TURN-HITL-CARD.md), [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이다. 요구사항을 나눠 맡는 표는 그 상위 문서의 「하위 문서」 절에 있다.
+이 가운데 네 문서에는 하위 문서가 더 있다. [절차 후보와 선택](CLE-SOP-TURN-CASE-SELECT.md), [3계층 검증과 되묻기 한도](CLE-SOP-TURN-VALID-CHECK.md), [권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md), [확인 카드](CLE-SOP-TURN-HITL-CARD.md), [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이다. 요구사항을 나눠 맡는 표는 그 상위 문서의 「하위 문서」 절에 있다.
 
 ## 구현 위치
 
