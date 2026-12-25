@@ -260,6 +260,7 @@ Once the cause is identified, propose node fixes the normal way (\`propose_plan\
     - \`carousel\` / \`table\` / \`chart\` / \`template\` → every entry under \`config.items[*].buttons\`, \`config.itemButtons\`, \`config.buttons\` (e.g. \`btn_ai\`, \`btn_logic\`)
   The schemas mark these as optional, but the canvas uses them as dynamic-port handle ids. The server assigns deterministic fallbacks (\`case_0\`, \`cond_0\`, \`class_0\`, \`items_0_btn_1\`) when you omit them, but **do not rely on that** — the LLM cannot guess the fallback id in a later \`add_edge\`, so edge routing breaks. Prefer short descriptive slugs (\`case_refund\`, \`cat_refund\`) over UUIDs so edges survive human edits.
 - \`information_extractor\` does **not** use sub-entry ids — its dynamic ports are mode-based system ports (\`completed\`/\`user_ended\`/\`max_turns\`/\`error\` for multi-turn, \`out\`/\`error\` for single-turn) emitted by the resolver based on \`config.mode\`. Use \`result.ports\` from the edit response just like any other dynamic-ports node.
+- \`sop_agent\` does **not** use sub-entry ids either — it only has system ports and \`error\`. \`out_of_scope\` exists only while \`config.outOfScopePort\` is \`true\`; turn it on first, confirm the port in \`result.ports\`, then connect it. Until it is connected, the node keeps asking the customer to clarify instead of using the port.
 
 ### Plan gating (propose_plan / finish / planStepId)
 

@@ -30,6 +30,7 @@ import {
 } from '../../sop/trace';
 import type { SopTracePayload } from '../../websocket/websocket-events.types';
 import type { LinkedTransactionWrite } from '../engine-driver.interface';
+import type { GraphEdge } from '../graph/graph-builder';
 
 /**
  * 엔진이 SOP 에이전트 노드를 위해 하는 일을 한 곳에 모은다. 엔진 본문은 이 파일의 함수를 한 줄씩 부른다.
@@ -69,18 +70,45 @@ export function sopEntryContextFields(
   return nodeType === SOP_AGENT_NODE_TYPE ? sopIdentityFieldsOf(context) : {};
 }
 
+/** 범위 밖 문의를 넘기는 출력 포트이자 종료 사유 */
+const OUT_OF_SCOPE_PORT = 'out_of_scope';
+
+/** `out_of_scope` 포트의 연결 여부. SOP 에이전트 노드가 아니면 빈 객체다. */
+export interface OutOfScopePortFields {
+  readonly outOfScopePortConnected?: boolean;
+}
+
+/**
+ * SOP 에이전트 노드의 `out_of_scope` 포트에 연결선이 있는지 본다(CLE-NODE-SOP-EXEC 「턴 맥락」). `outgoingEdgeMap` 은 그 턴이 끝난 뒤
+ * 엔진이 따라갈 그래프의 노드별 나가는 연결선이다. 첫 진입 · 재개 · 마지막 턴 재시도가 저마다 자기 그래프의 것을
+ * 넘긴다. 저장해 두면 대기하는 동안 바뀐 연결선을 놓치므로 턴마다 다시 본다.
+ */
+export function outOfScopePortFields(
+  node: { id: string; type: string },
+  outgoingEdgeMap: ReadonlyMap<string, readonly GraphEdge[]>,
+): OutOfScopePortFields {
+  if (node.type !== SOP_AGENT_NODE_TYPE) return {};
+  return {
+    outOfScopePortConnected: (outgoingEdgeMap.get(node.id) ?? []).some(
+      (edge) => edge.sourcePort === OUT_OF_SCOPE_PORT,
+    ),
+  };
+}
+
 /**
  * 재개 상태를 SOP 에이전트 노드에 맞게 다듬는다(SOP 노드가 아니면 아무것도 하지 않는다).
  *
  * runner 상태 형식이 다르거나 상태를 읽을 수 없으면 던진다. 던지면 재개 관문이 `RESUME_INCOMPATIBLE_STATE` 로
  * 정리한다(CLE-NODE-SOP-EXEC 「턴 처리」 1단계). principal · identity 와 평가한 노드 설정은 체크포인트에 없으므로
- * 재개할 때마다 실행 입력과 노드 설정에서 다시 만든다.
+ * 재개할 때마다 실행 입력과 노드 설정에서 다시 만든다. `out_of_scope` 포트의 연결 여부도 넘겨받은 값으로 늘 덮어쓴다.
+ * 넘기지 않으면 이어지지 않은 것으로 본다.
  */
 export function prepareSopResumeState(
   nodeType: string,
   resumeState: Record<string, unknown>,
   resolvedConfig: Record<string, unknown>,
   context: ExecutionContext,
+  outOfScopePortConnected?: boolean,
 ): void {
   if (nodeType !== SOP_AGENT_NODE_TYPE) return;
   if (!readSopCheckpoint(resumeState)) {
@@ -91,6 +119,7 @@ export function prepareSopResumeState(
     );
   }
   Object.assign(resumeState, sopIdentityFieldsOf(context));
+  resumeState.outOfScopePortConnected = outOfScopePortConnected === true;
   resumeState.sopNodeConfig = { ...resolvedConfig };
 }
 
@@ -237,6 +266,19 @@ export function sopTurnSkipped(
   return (
     (handlerResult as Record<string, unknown>)[SOP_TURN_SKIPPED_FIELD] === true
   );
+}
+
+/**
+ * SOP 에이전트 노드가 답하지 않고 `out_of_scope` 포트로 끝낸 턴인지 본다. 이 턴에는 응답이 없으므로 엔진은
+ * `execution.ai_message` 를 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」). 추적은 그대로 보낸다.
+ */
+export function sopTurnEndedWithoutReply(
+  nodeType: string,
+  handlerResult: unknown,
+): boolean {
+  if (nodeType !== SOP_AGENT_NODE_TYPE) return false;
+  if (!handlerResult || typeof handlerResult !== 'object') return false;
+  return (handlerResult as Record<string, unknown>).port === OUT_OF_SCOPE_PORT;
 }
 
 /**

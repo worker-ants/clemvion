@@ -28,7 +28,12 @@ import { useIntegrationPickBlocked } from "@/lib/integrations/use-integration-pi
 import { formatDate } from "@/lib/utils/date";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
-import { FieldGroup, NumberField, SectionTitle } from "./shared";
+import {
+  CheckboxField,
+  FieldGroup,
+  NumberField,
+  SectionTitle,
+} from "./shared";
 import {
   IntegrationSelector,
   integrationListQuery,
@@ -36,7 +41,7 @@ import {
 
 /**
  * SOP 에이전트 노드 설정 패널. 화면의 기준은 NERV CLE-NODE-SOP-CONFIG 「설정 화면」이다.
- * 절차집 · 연결 · 모델 · 고객 식별 · 한도 다섯 묶음을 차례로 그린다.
+ * 절차집 · 연결 · 모델 · 고객 식별 · 한도 · 대화 넘기기 여섯 묶음을 차례로 그린다.
  *
  * 연결 칸(`integration-selector` 위젯)은 auto-form 이 그리지 못해 수작업 폼 트랙에 둔다(REQ-NODEUI-037).
  */
@@ -261,6 +266,7 @@ export function SopAgentConfig({
       <ModelsSection config={config} update={update} />
       <IdentitySection />
       <LimitsSection config={config} update={update} />
+      <PassingSection config={config} update={update} />
     </div>
   );
 }
@@ -460,6 +466,41 @@ function LimitsSection({
         min={5}
         max={120}
       />
+    </>
+  );
+}
+
+/** 다른 노드와 고객 메시지를 주고받는 스위치 둘. 실행과 같게 `true` 일 때만 켜진 것으로 본다. */
+function PassingSection({
+  config,
+  update,
+}: {
+  config: Config;
+  update: (patch: Config) => void;
+}) {
+  const t = useT();
+  const hint = (text: string) => (
+    <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{text}</p>
+  );
+  return (
+    <>
+      <SectionTitle>{t("nodeConfigs.sopAgent.groups.passing")}</SectionTitle>
+      <div className="flex flex-col gap-1">
+        <CheckboxField
+          label={t("nodeConfigs.sopAgent.passing.outOfScope")}
+          checked={config.outOfScopePort === true}
+          onChange={(v) => update({ outOfScopePort: v })}
+        />
+        {hint(t("nodeConfigs.sopAgent.passing.outOfScopeHint"))}
+      </div>
+      <div className="flex flex-col gap-1">
+        <CheckboxField
+          label={t("nodeConfigs.sopAgent.passing.carryOver")}
+          checked={config.carryOverMessage === true}
+          onChange={(v) => update({ carryOverMessage: v })}
+        />
+        {hint(t("nodeConfigs.sopAgent.passing.carryOverHint"))}
+      </div>
     </>
   );
 }

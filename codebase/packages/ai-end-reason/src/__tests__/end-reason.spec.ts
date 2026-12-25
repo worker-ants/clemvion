@@ -42,10 +42,11 @@ describe('CONVERSATION_END_REASONS', () => {
     expect(CONVERSATION_END_REASONS).toContain('max_turns');
   });
 
-  // SOP 에이전트 전용 — `handoff` 는 다른 두 노드 유니온에 없다(CLE-NODE-SOP-OUTPUT 「종료 사유 도메인」).
-  // SOP 유니온이 파생 유니온에서 빠지면 배열에서도 빠져야 컴파일되므로 이 값으로 그 붕괴를 잡는다.
-  it('SOP 에이전트 도메인의 handoff 를 담는다', () => {
+  // SOP 에이전트 전용 — `handoff` · `out_of_scope` 는 다른 두 노드 유니온에 없다(CLE-NODE-SOP-OUTPUT 「종료 사유 도메인」).
+  // SOP 유니온이 파생 유니온에서 빠지면 배열에서도 빠져야 컴파일되므로 이 값들로 그 붕괴를 잡는다.
+  it('SOP 에이전트 도메인의 handoff · out_of_scope 를 담는다', () => {
     expect(CONVERSATION_END_REASONS).toContain('handoff');
+    expect(CONVERSATION_END_REASONS).toContain('out_of_scope');
   });
 
   // `'out'`(단일턴 종결) 은 세 노드 유니온 어디에도 없으므로 파생 유니온에

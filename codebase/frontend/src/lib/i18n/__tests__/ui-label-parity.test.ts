@@ -82,6 +82,7 @@ const KNOWN_MISSES: Record<string, ReadonlySet<string>> = {
     "Completed",
     "Handoff",
     "User Ended",
+    "Out of Scope",
     "Operator",
     "True",
     "False",

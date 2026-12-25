@@ -201,6 +201,17 @@ describe('buildSystemPrompt', () => {
     );
   });
 
+  it('SOP 에이전트의 out_of_scope 포트는 설정을 켰을 때만 있다고 알린다', () => {
+    const prompt = buildSystemPrompt(defs as never, emptySnapshot);
+    const line = prompt
+      .split('\n')
+      .find((text) => text.startsWith('- `sop_agent`'));
+    expect(line).toBeDefined();
+    expect(line).toContain('out_of_scope');
+    expect(line).toContain('config.outOfScopePort');
+    expect(line).toContain('result.ports');
+  });
+
   describe('Active plan context section', () => {
     const activePlan = {
       status: 'active' as const,

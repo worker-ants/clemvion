@@ -20,6 +20,10 @@ import { Node } from '../nodes/entities/node.entity';
 import { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
 import type { RetryState } from './utils/resume-state.schema';
+import {
+  SOP_AGENT_NODE_TYPE,
+  outOfScopePortFields,
+} from './utils/sop-agent-engine';
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
 import { GraphTraversalService } from './graph/graph-traversal.service';
 import { NodeEventType } from '../websocket/websocket-events.types';
@@ -432,6 +436,17 @@ export class RetryTurnService {
       );
       return;
     }
+    // SOP 에이전트 노드는 다시 돌리는 턴에도 `out_of_scope` 포트의 연결 여부가 필요하다. 이 턴이 성공하면
+    // `resumeGraphAfterRetry` 가 따라갈 것과 같은 그래프에서 읽는다. 실행 claim 은 `finishedAt` 을 비우므로, 그래프를
+    // 읽지 못해도 실행 행이 그대로 남게 claim 보다 먼저 읽는다.
+    const outOfScopePort =
+      node.type === SOP_AGENT_NODE_TYPE
+        ? outOfScopePortFields(
+            node,
+            (await this.driver.loadAndBuildGraph(execution.workflowId))
+              .outgoingEdgeMap,
+          )
+        : {};
     // CLE-T-T9HZX7 — 배달 claim 은 행마다 따로라 같은 실행의 형제 재시도(서로 다른
     // 노드 실행 행)는 둘 다 여기까지 온다. 실행 행의 조건부 UPDATE 로 하나만
     // 들여보낸다. 진 쪽은 context 를 만들기 전에 끝내야 한다. 만들면 `finally` 의
@@ -472,7 +487,7 @@ export class RetryTurnService {
       retryState,
       // #501 회귀 — 재시도 턴의 통합 usage-log attribution 을 위해 spawn 된
       // RUNNING NodeExecution row id 를 재구성 state 에 재주입한다 (checkpoint 미영속).
-      { nodeExecutionId: spawnedRow.id },
+      { nodeExecutionId: spawnedRow.id, ...outOfScopePort },
     );
     // nodeOutputCache 에 `{ _resumeState }` envelope 주입 (handleAiMessageTurn /
     // finalizeAiNode 가 읽는다). structuredOutputCache 도 seed 해 finalize 가

@@ -150,13 +150,19 @@ export interface ReentryStateDriver {
    * @param opts.nodeExecutionId 대기/재시도 NodeExecution row 의 PK. checkpoint
    *   allow-list 로 persist 되지 않아 재개 시 호출측이 주입한다. 재구성 state 에
    *   재유도돼 resume 턴 provider-tool 의 통합 usage-log attribution(§4.6)에 쓰인다(#501).
+   * @param opts.outOfScopePortConnected SOP 에이전트 노드의 `out_of_scope` 포트에 연결선이 있는지. 체크포인트에 없어
+   *   재개할 때마다 호출측이 그 턴 뒤에 따라갈 그래프에서 읽어 넘긴다.
    */
   buildRetryReentryState(
     execution: Execution,
     node: Node,
     context: ExecutionContext,
     retryState: Record<string, unknown>,
-    opts?: { resumeMode?: boolean; nodeExecutionId?: string },
+    opts?: {
+      resumeMode?: boolean;
+      nodeExecutionId?: string;
+      outOfScopePortConnected?: boolean;
+    },
   ): {
     resumeState: Record<string, unknown>;
     initialAction: ContinuationPayload | undefined;

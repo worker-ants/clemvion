@@ -1,5 +1,8 @@
+import { GRAPH_WARNING_RULES_BY_TYPE } from '@workflow/graph-warning-rules';
 import { renderSummaryTemplate } from '@workflow/node-summary';
+import { resolveEffectiveOutputPorts } from '../../../modules/workflow-assistant/tools/resolve-dynamic-ports';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
+import type { NodeDefinitionView } from '../../core/node-component.registry';
 import {
   SOP_AGENT_CONNECTION_KEYS,
   collectSopAgentConfigIssues,
@@ -26,7 +29,7 @@ describe('SOP 에이전트 노드 등록 (CLE-NODE-SOP 「노드 등록」)', ()
     });
   });
 
-  it('입력 in 과 출력 다섯 개를 늘 두고 동적 포트가 없다 (REQ-SOPNODE-012)', () => {
+  it('입력 in 과 출력 여섯 개를 등록하고 out_of_scope 만 설정에 따라 보인다 (REQ-SOPNODE-012)', () => {
     expect(sopAgentNodePorts.inputs).toEqual([
       { id: 'in', label: 'Input', type: 'data' },
     ]);
@@ -35,12 +38,56 @@ describe('SOP 에이전트 노드 등록 (CLE-NODE-SOP 「노드 등록」)', ()
       ['handoff', 'system'],
       ['user_ended', 'system'],
       ['max_turns', 'system'],
+      ['out_of_scope', 'system'],
       ['error', 'error'],
     ]);
-    expect(sopAgentNodeMetadata.isDynamicPorts).toBeFalsy();
-    expect(sopAgentNodeMetadata.dynamicPorts).toBeUndefined();
+    expect(sopAgentNodeMetadata.isDynamicPorts).toBe(true);
+    expect(sopAgentNodeMetadata.dynamicPorts).toEqual({
+      kind: 'config-gated',
+      gates: [{ portId: 'out_of_scope', field: 'outOfScopePort' }],
+    });
+  });
+
+  it.each([
+    ['값이 없으면', {}],
+    ['끄면', { outOfScopePort: false }],
+  ])('범위 밖 문의 넘기기 설정이 %s 출력 포트는 다섯 개다', (_, config) => {
+    expect(portIdsOf(config)).toEqual([
+      'completed',
+      'handoff',
+      'user_ended',
+      'max_turns',
+      'error',
+    ]);
+  });
+
+  it('켜면 out_of_scope 가 max_turns 와 error 사이에 생긴다', () => {
+    expect(portIdsOf({ outOfScopePort: true })).toEqual([
+      'completed',
+      'handoff',
+      'user_ended',
+      'max_turns',
+      'out_of_scope',
+      'error',
+    ]);
+  });
+
+  it('그래프 경고 규칙은 공유 패키지의 것을 그대로 싣는다 (REQ-SOPNODE-045)', () => {
+    expect(sopAgentNodeMetadata.graphWarningRules).toBe(
+      GRAPH_WARNING_RULES_BY_TYPE.sop_agent,
+    );
+    expect(sopAgentNodeMetadata.graphWarningRules?.map((r) => r.id)).toEqual([
+      'sop_agent:out-of-scope-not-connected',
+    ]);
   });
 });
+
+function portIdsOf(config: Record<string, unknown>): string[] {
+  return resolveEffectiveOutputPorts(config, {
+    metadata: sopAgentNodeMetadata,
+    ports: sopAgentNodePorts,
+  } as NodeDefinitionView).map((p) => p.id);
+}
 
 describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필드」)', () => {
   it('한도 셋의 기본값을 채운다 (REQ-SOPNODE-007)', () => {
@@ -51,6 +98,35 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
       toolTimeoutSec: 30,
     });
   });
+
+  it('켜고 끄는 설정 둘의 기본값은 꺼짐이다 (REQ-SOPNODE-044)', () => {
+    expect(sopAgentNodeConfigSchema.parse({})).toMatchObject({
+      outOfScopePort: false,
+      carryOverMessage: false,
+    });
+    expect(
+      collectSopAgentConfigIssues({
+        outOfScopePort: true,
+        carryOverMessage: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it.each(
+    ['outOfScopePort', 'carryOverMessage'].flatMap((field) =>
+      ['true', 1, null, {}, '{{ $json.on }}'].map(
+        (value) => [field, value] as const,
+      ),
+    ),
+  )(
+    '%s=%p 는 참 · 거짓이 아니라 거부한다 (REQ-SOPNODE-044)',
+    (field, value) => {
+      const fields = collectSopAgentConfigIssues({ [field]: value }).map(
+        (i) => i.field,
+      );
+      expect(new Set(fields)).toEqual(new Set([`config.${field}`]));
+    },
+  );
 
   it('절차집 버전을 고르는 필드를 두지 않는다 (REQ-SOPNODE-004)', () => {
     const keys = Object.keys(sopAgentNodeConfigSchema.shape);

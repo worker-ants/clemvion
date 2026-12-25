@@ -60,6 +60,7 @@ import {
 import { ContinuationBusService } from './continuation/continuation-bus.service';
 import {
   SOP_AGENT_NODE_TYPE,
+  outOfScopePortFields,
   prepareSopResumeState,
   sopCardResponseViolationOf,
   sopCheckpointFieldsOf,
@@ -2595,6 +2596,7 @@ export class ExecutionEngineService
         resumeCheckpoint,
         cachedOutput,
         payload: opts.payload,
+        ...outOfScopePortFields(node, outgoingEdgeMap),
       });
       if (turnOutcome === PARK_RELEASED) {
         return;
@@ -2973,6 +2975,7 @@ export class ExecutionEngineService
         resumeCheckpoint: opts.resumeCheckpoint,
         cachedOutput: opts.cachedOutput,
         payload: opts.payload,
+        ...outOfScopePortFields(opts.startNode, outgoingEdgeMap),
       });
       if (turnOutcome === PARK_RELEASED) {
         return { parked: true, output: undefined };
@@ -5982,7 +5985,11 @@ export class ExecutionEngineService
     node: Node,
     context: ExecutionContext,
     retryState: Record<string, unknown>,
-    opts?: { resumeMode?: boolean; nodeExecutionId?: string },
+    opts?: {
+      resumeMode?: boolean;
+      nodeExecutionId?: string;
+      outOfScopePortConnected?: boolean;
+    },
   ): {
     resumeState: Record<string, unknown>;
     initialAction: ContinuationPayload | undefined;
@@ -6088,7 +6095,13 @@ export class ExecutionEngineService
     if (!('rawConfig' in resumeState)) {
       resumeState.rawConfig = Object.freeze({ ...rawNodeConfig });
     }
-    prepareSopResumeState(node.type, resumeState, resolvedConfig, context);
+    prepareSopResumeState(
+      node.type,
+      resumeState,
+      resolvedConfig,
+      context,
+      opts?.outOfScopePortConnected,
+    );
 
     // 마지막 user message 를 replay 해 실패했던 LLM turn 을 재실행. lastUserMessage
     // 가 없으면 (옛 _retryState 호환) replay 없이 정상 wait loop 진입 — 그 경우
@@ -6621,6 +6634,7 @@ export class ExecutionEngineService
         nodeLabel: node.label ?? '',
         nodeType: node.type,
         ...sopEntryContextFields(node.type, context),
+        ...outOfScopePortFields(node, outgoingEdgeMap),
       };
 
       // Execute with potential retry

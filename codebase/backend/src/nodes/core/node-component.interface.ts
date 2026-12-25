@@ -87,7 +87,12 @@ export type DynamicPortsSpec =
       supportsItemButtons?: boolean;
       continueId: string;
     }
-  | { kind: 'parallel-branches' };
+  | { kind: 'parallel-branches' }
+  /** 고정 포트 가운데 `gates` 에 적은 포트는 그 설정 필드가 `true` 일 때만 보인다. 순서는 고정 포트의 순서다. */
+  | {
+      kind: 'config-gated';
+      gates: Array<{ portId: string; field: string }>;
+    };
 
 export interface NodeComponentMetadata {
   type: string;

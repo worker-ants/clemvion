@@ -111,6 +111,7 @@ const PORT_OUTCOMES: Readonly<
   handoff: 'handoff',
   user_ended: 'user_ended',
   max_turns: 'max_turns',
+  out_of_scope: 'out_of_scope',
 };
 
 /**
@@ -125,8 +126,8 @@ const PORT_OUTCOMES: Readonly<
  * 재개 턴의 runner 이벤트와 포트로 나갈 때의 `node_end` 는 저장 행으로 바꿔 반환의 내부 필드에 싣는다. 엔진이
  * 체크포인트나 마지막 노드 출력과 같은 트랜잭션에 넣는다(`sop-agent-trace.ts`).
  *
- * principal · identity 는 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 같은 이름 필드, 재개는 엔진이 재개 상태에
- * 다시 넣은 값이다. 둘 다 메모리에만 있고 체크포인트에 넣지 않는다. 권한 판단은 principal 로만 하고 identity 는 runner 가
+ * principal · identity 와 `out_of_scope` 포트의 연결 여부는 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 같은 이름 필드, 재개는 엔진이 재개 상태에
+ * 다시 넣은 값이다. 셋 다 메모리에만 있고 체크포인트에 넣지 않는다. 권한 판단은 principal 로만 하고 identity 는 runner 가
  * `turn_start` 추적에 싣는 데만 쓴다(CLE-NODE-SOP-EXEC 「턴 맥락」).
  */
 export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> {
@@ -152,7 +153,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const runtime = this.requireRuntime();
     const settings = readSettings(config);
     const rawConfig = { ...(context.rawConfig ?? config) };
-    const { principal, identity } =
+    const { principal, identity, outOfScopePortConnected } =
       context as Partial<SopAgentExecutionContext>;
     const workspaceId = workspaceIdOf(context);
     const caseSeq = openedCaseCountBefore(context);
@@ -212,6 +213,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         sopNodeConfig: { ...config },
         principal: principal ?? null,
         identity: identity ?? null,
+        outOfScopePortConnected: outOfScopePortConnected === true,
         conversationThreadRef: context.conversationThread,
       },
     });
@@ -315,6 +317,10 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다. 펼친 객체로 넘겨 runner 맥락의
           // `Record<string, unknown>` 타입에 맞춘다.
           identity: identity ? { ...identity } : null,
+          // 설정과 연결선이 모두 있어야 켠다. 하나라도 없으면 턴 처리가 전처럼 되묻는다. 연결 여부는 엔진이 넘긴 값만 본다.
+          ...(settings.outOfScopePort && state.outOfScopePortConnected === true
+            ? { outOfScopeAllowed: true }
+            : {}),
           connections: check.connections,
           limits: {
             // 노드 설정에 두지 않는 한도 여덟 개. runner 는 환경 변수를 읽지 않으므로 여기서 읽어 넘긴다.
@@ -370,7 +376,10 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     next.messages = [
       ...session.messages,
       { role: 'user', content: userText },
-      { role: 'assistant', content: result.reply.text },
+      // 답하지 않고 넘기는 턴에는 응답 항목이 없다.
+      ...(result.outcome === 'out_of_scope'
+        ? []
+        : [{ role: 'assistant' as const, content: result.reply.text }]),
     ];
     this.pushThread(state, userText, result.reply.text);
 
@@ -394,6 +403,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         endReason,
         message: result.reply.text,
         handoff: result.handoff,
+        customerMessage: result.customerMessage,
       });
       return attachTraceRows(output, trace, scope, this.logger);
     }
@@ -727,6 +737,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       endReason: SopAgentEndReason;
       message: string;
       handoff: SopHandoffResult | null;
+      /** `out_of_scope` 로 끝날 때만 준다 */
+      customerMessage?: string;
     },
   ): NodeHandlerOutput & { output: Record<string, unknown> } {
     const { checkpoint } = session;
@@ -738,6 +750,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           message: args.message,
           principal: args.principal,
           handoff: args.handoff,
+          customerMessage: args.customerMessage,
           portExit: true,
         }),
       },

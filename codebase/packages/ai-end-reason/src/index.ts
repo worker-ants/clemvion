@@ -56,14 +56,16 @@ export type InformationExtractorEndReason =
 /**
  * SOP 에이전트 종결 사유(CLE-NODE-SOP-OUTPUT 「종료 사유 도메인」).
  *
- * 값마다 같은 이름의 출력 포트로 나간다. `handoff` 는 이 노드만 쓰는 값이다. 절차가 사람에게 처리를 넘길 때
- * 쓴다. `condition` · `timeout` · `max_retries` 는 없다.
+ * 값마다 같은 이름의 출력 포트로 나간다. `handoff` 와 `out_of_scope` 는 이 노드만 쓰는 값이다. `handoff` 는 절차가
+ * 사람에게 처리를 넘길 때, `out_of_scope` 는 절차집에 없는 문의를 답하지 않고 다음 노드로 넘길 때 쓴다.
+ * `condition` · `timeout` · `max_retries` 는 없다.
  */
 export type SopAgentEndReason =
   | 'completed'
   | 'handoff'
   | 'user_ended'
   | 'max_turns'
+  | 'out_of_scope'
   | 'error';
 
 /**
@@ -131,6 +133,7 @@ export const CONVERSATION_END_REASONS = [
   'timeout',
   'max_retries',
   'handoff',
+  'out_of_scope',
 ] as const satisfies readonly ConversationEndReason[];
 
 type MissingEndReason = Exclude<

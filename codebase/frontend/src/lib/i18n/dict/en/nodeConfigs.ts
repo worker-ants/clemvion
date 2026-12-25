@@ -625,6 +625,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       models: "Models",
       identity: "Customer identification",
       limits: "Limits",
+      passing: "Conversation handover",
     },
     book: {
       label: "Procedure book",
@@ -671,6 +672,14 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       maxTurns: "Max turns",
       maxTurnsHint: "0 means no limit",
       toolTimeout: "Tool call timeout (sec)",
+    },
+    passing: {
+      outOfScope: "Pass out-of-scope inquiries to another node",
+      outOfScopeHint:
+        "When two inquiries in a row aren't in the procedure book, the agent exits through the out-of-scope port without replying. The connected node replies.",
+      carryOver: "Start with the message passed by an earlier node",
+      carryOverHint:
+        "If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.",
     },
   },
 };

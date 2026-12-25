@@ -74,6 +74,7 @@ import {
   sopConversationPromptsOf,
   sopResumedFormData,
   sopTraceRecordOf,
+  sopTurnEndedWithoutReply,
   sopTurnSkipped,
   withSopConversationPrompts,
   type SopTraceTurnRecord,
@@ -149,7 +150,13 @@ export class AiTurnOrchestrator {
         ctx.resumeCheckpoint as Record<string, unknown>,
         // #501 회귀 — resume 턴의 통합 usage-log attribution 을 위해 대기
         // NodeExecution row id 를 재구성 state 에 재주입한다 (checkpoint 미영속).
-        { resumeMode: true, nodeExecutionId: ctx.nodeExec?.id },
+        {
+          resumeMode: true,
+          nodeExecutionId: ctx.nodeExec?.id,
+          ...(ctx.outOfScopePortConnected !== undefined
+            ? { outOfScopePortConnected: ctx.outOfScopePortConnected }
+            : {}),
+        },
       ));
     } catch (err) {
       throw new RehydrationError(
@@ -1317,12 +1324,10 @@ export class AiTurnOrchestrator {
     // `{ config, output, meta, port, status:'ended' }` (built via
     // buildMultiTurnFinalOutput / buildConditionOutput / buildErrorOutput).
     // Route to port and emit the final AI_MESSAGE event.
-    const emitFinalAiMessage = this.finalAiMessageEmitter(
-      executionId,
-      node,
-      nodeExec,
-      resultObj,
-    );
+    // SOP 에이전트가 답하지 않고 넘긴 턴에는 보낼 응답이 없다. 추적은 그대로 보낸다.
+    const emitFinalAiMessage = sopTurnEndedWithoutReply(node.type, resultObj)
+      ? () => Promise.resolve()
+      : this.finalAiMessageEmitter(executionId, node, nodeExec, resultObj);
 
     const adaptedConv = adaptHandlerReturn(resultObj);
     const portRouted = this.driver.applyPortSelection(

@@ -22,7 +22,8 @@ import { resolveStablePortId } from '../../../nodes/core/port-id.util';
  * dead click. Default / error / fallback / continue ports are **weak** — the
  * framework synthesizes them regardless of config, and they're legitimately
  * left disconnected for terminal flows. Only strong ports participate in the
- * `DANGLING_OUTPUT_PORTS` review check.
+ * `DANGLING_OUTPUT_PORTS` review check. A port the user switched on in config
+ * (`config-gated`) is strong too: the user asked for that exit.
  */
 export type ResolvedPortType = 'data' | 'system' | 'error' | 'control';
 
@@ -297,6 +298,25 @@ function presentationButtonPorts(
   }));
 }
 
+function configGatedPorts(
+  config: Record<string, unknown>,
+  spec: Extract<DynamicPortsSpec, { kind: 'config-gated' }>,
+  staticOutputs: NodePort[],
+): ResolvedPort[] {
+  const fieldByPort = new Map(spec.gates.map((g) => [g.portId, g.field]));
+  return staticOutputs
+    .filter((p) => {
+      const field = fieldByPort.get(p.id);
+      return field === undefined || config[field] === true;
+    })
+    .map((p) => ({
+      id: p.id,
+      label: p.label,
+      type: p.type,
+      isUserConfigured: fieldByPort.has(p.id),
+    }));
+}
+
 /**
  * Compute the effective output ports for a node instance, mirroring the
  * frontend resolver. Returns deduped ports; `isUserConfigured` distinguishes
@@ -324,6 +344,8 @@ export function resolveEffectiveOutputPorts(
           return presentationButtonPorts(config, spec, staticOutputs);
         case 'parallel-branches':
           return parallelBranchPorts(config);
+        case 'config-gated':
+          return configGatedPorts(config, spec, staticOutputs);
       }
     }
     return staticOutputs.map((p) => ({

@@ -3,6 +3,7 @@ import type { Execution } from '../executions/entities/execution.entity';
 import type { NodeExecution } from '../node-executions/entities/node-execution.entity';
 import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import type { ProcessTurnResult } from '../../shared/execution-resume/process-turn-result';
+import type { OutOfScopePortFields } from './utils/sop-agent-engine';
 
 /**
  * §7.5 rehydration 의 **대기-노드 turn dispatch** 추상화 (extension seam).
@@ -59,8 +60,11 @@ export interface ResumeTurnSelector {
   readonly hasResumeCheckpoint: boolean;
 }
 
-/** dispatch handler 가 도착 turn 을 처리하는 데 필요한 실행 컨텍스트. */
-export interface ResumeTurnContext {
+/**
+ * dispatch handler 가 도착 turn 을 처리하는 데 필요한 실행 컨텍스트. SOP 에이전트 노드면 `out_of_scope` 포트의 연결
+ * 여부({@link OutOfScopePortFields})도 싣는다. 이 턴 뒤에 순회할 그래프에서 읽은 값이다.
+ */
+export interface ResumeTurnContext extends OutOfScopePortFields {
   readonly savedExecution: Execution;
   readonly executionId: string;
   readonly node: Node;

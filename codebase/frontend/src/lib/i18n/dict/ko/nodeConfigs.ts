@@ -623,6 +623,7 @@ export const nodeConfigs = {
       models: "모델",
       identity: "고객 식별",
       limits: "한도",
+      passing: "대화 넘기기",
     },
     book: {
       label: "절차집",
@@ -668,6 +669,14 @@ export const nodeConfigs = {
       maxTurns: "최대 턴",
       maxTurnsHint: "0 이면 제한하지 않아요",
       toolTimeout: "도구 호출 시한(초)",
+    },
+    passing: {
+      outOfScope: "범위 밖 문의를 다른 노드로 넘기기",
+      outOfScopeHint:
+        "절차집에 없는 문의가 두 번 이어지면 답하지 않고 범위 밖 포트로 나가요. 답은 이어진 노드가 해요.",
+      carryOver: "앞 노드가 넘긴 메시지로 바로 시작하기",
+      carryOverHint:
+        "앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.",
     },
   },
 } as const;

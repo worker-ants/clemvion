@@ -412,6 +412,41 @@ describe('resolveEffectiveOutputPorts', () => {
     });
   });
 
+  describe('config-gated', () => {
+    const def = makeDef('gated', {
+      dynamicPorts: {
+        kind: 'config-gated',
+        gates: [{ portId: 'extra', field: 'extraPort' }],
+      },
+      outputs: [
+        { id: 'done', label: 'Done', type: 'system' },
+        { id: 'extra', label: 'Extra', type: 'system' },
+        { id: 'error', label: 'Error', type: 'error' },
+      ],
+    });
+
+    it.each([
+      [{}],
+      [{ extraPort: false }],
+      [{ extraPort: null }],
+      [{ extraPort: 'true' }],
+      [{ extraPort: 1 }],
+    ])('%j 이면 그 포트를 뺀다', (config) => {
+      expect(resolveEffectiveOutputPorts(config, def)).toEqual([
+        { id: 'done', label: 'Done', type: 'system', isUserConfigured: false },
+        { id: 'error', label: 'Error', type: 'error', isUserConfigured: false },
+      ]);
+    });
+
+    it('켜면 등록한 순서대로 보이고 켠 포트만 strong 이다', () => {
+      expect(resolveEffectiveOutputPorts({ extraPort: true }, def)).toEqual([
+        { id: 'done', label: 'Done', type: 'system', isUserConfigured: false },
+        { id: 'extra', label: 'Extra', type: 'system', isUserConfigured: true },
+        { id: 'error', label: 'Error', type: 'error', isUserConfigured: false },
+      ]);
+    });
+  });
+
   describe('no dynamicPorts (static)', () => {
     it('returns static outputs as weak ports', () => {
       const def = makeDef('http_request', {

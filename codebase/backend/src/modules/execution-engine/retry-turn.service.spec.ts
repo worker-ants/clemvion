@@ -1037,6 +1037,81 @@ describe('RetryTurnService', () => {
       );
     });
 
+    // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」. 다시 돌리는 턴도 그 턴 뒤에 따라갈 그래프에서 out_of_scope 포트의 연결선을 본다.
+    describe('out_of_scope 포트 연결 여부', () => {
+      function retryOptions(): Record<string, unknown> {
+        return (mockDriver.buildRetryReentryState as jest.Mock).mock
+          .calls[0][4] as Record<string, unknown>;
+      }
+
+      function graphWith(sourcePort: string): void {
+        (mockDriver.loadAndBuildGraph as jest.Mock).mockResolvedValue({
+          outgoingEdgeMap: new Map([
+            [
+              NODE_ID,
+              [
+                {
+                  sourceNodeId: NODE_ID,
+                  sourcePort,
+                  targetNodeId: 'n-next',
+                  targetPort: 'in',
+                },
+              ],
+            ],
+          ]),
+        });
+      }
+
+      beforeEach(() => {
+        (
+          mockAiTurnOrchestrator.processAiResumeTurn as jest.Mock
+        ).mockResolvedValue(PARK_RELEASED);
+      });
+
+      it.each([
+        ['out_of_scope', true],
+        ['completed', false],
+      ])(
+        'SOP 에이전트 노드는 %s 포트만 이어졌을 때 %s 를 넘긴다',
+        async (sourcePort, expected) => {
+          node.type = 'sop_agent';
+          graphWith(sourcePort);
+
+          await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+          expect(mockDriver.loadAndBuildGraph).toHaveBeenCalledWith('wf-1');
+          expect(retryOptions()).toEqual({
+            nodeExecutionId: SPAWNED_ID,
+            outOfScopePortConnected: expected,
+          });
+        },
+      );
+
+      it('다른 노드 타입은 그래프를 미리 읽지 않고 아무것도 넘기지 않는다', async () => {
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(mockDriver.loadAndBuildGraph).not.toHaveBeenCalled();
+        expect(retryOptions()).toEqual({ nodeExecutionId: SPAWNED_ID });
+      });
+
+      it('그래프를 읽지 못하면 실행을 얻기 전에 끝나 실행 행이 바뀌지 않는다', async () => {
+        node.type = 'sop_agent';
+        const claimExecute = jest.fn().mockResolvedValue({ affected: 1 });
+        mockExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
+          execute: claimExecute,
+        });
+        (mockDriver.loadAndBuildGraph as jest.Mock).mockRejectedValue(
+          new Error('db down'),
+        );
+
+        await expect(
+          service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+        ).rejects.toThrow('db down');
+        expect(claimExecute).not.toHaveBeenCalled();
+        expect(mockDriver.rehydrateContext).not.toHaveBeenCalled();
+      });
+    });
+
     // CLE-T-T9HZX7 — 실행 단위 claim 을 이긴 배달만 재진입한다. claim 은 context 를
     // 만들기 전에 끝나야 한다. 진 쪽이 context 를 만들면 이긴 쪽 턴의 context 를
     // `finally` 의 deleteContext 가 지운다.

@@ -26,6 +26,10 @@ export interface SopNodeSettings {
   maxTransitionsPerTurn: number;
   maxTurns: number;
   toolTimeoutSec: number;
+  /** 범위 밖 문의 넘기기 */
+  outOfScopePort: boolean;
+  /** 앞 노드가 넘긴 메시지로 바로 시작하기 */
+  carryOverMessage: boolean;
 }
 
 /** AI 에이전트 멀티턴과 같은 대화 기록 항목 */
@@ -56,6 +60,8 @@ export function readSettings(config: Record<string, unknown>): SopNodeSettings {
     ),
     maxTurns: countOf(config.maxTurns, DEFAULT_MAX_TURNS),
     toolTimeoutSec: countOf(config.toolTimeoutSec, DEFAULT_TOOL_TIMEOUT_SEC),
+    outOfScopePort: config.outOfScopePort === true,
+    carryOverMessage: config.carryOverMessage === true,
   };
 }
 
