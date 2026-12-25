@@ -12,6 +12,7 @@ import {
   type ProcedureBookAcquireStep,
   type ProcedureBookNeed,
   type ProcedureBookTool,
+  stepsBeforeAsk,
 } from '../book';
 import { conditionReadsAny, evaluateSopCondition } from './sop-condition';
 import { toJsonValue } from './sop-runner-state';
@@ -272,12 +273,6 @@ function listFailure(
     .filter(isReadStep)
     .map((step) => run.listed.get(step)?.failure)
     .find((failure) => failure !== undefined);
-}
-
-/** `ask` 앞의 획득 단계. `ask` 가 없으면 모든 단계다. */
-function stepsBeforeAsk(need: ProcedureBookNeed): ProcedureBookAcquireStep[] {
-  const askAt = need.acquire.indexOf('ask');
-  return askAt < 0 ? need.acquire : need.acquire.slice(0, askAt);
 }
 
 function isReadStep(step: ProcedureBookAcquireStep): step is ReadStep {

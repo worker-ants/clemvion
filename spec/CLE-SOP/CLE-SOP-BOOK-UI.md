@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "5750fc1559ddb194d5129c4a4a8cfed2a8c959e675c114b06b90b514dc132493"
-read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+content_hash: "6f02efc0c93461ddce315c7ab2f7601e07b6fdf09a955f4e672cb31a627ed459"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "c54eb191d7cb595a302bc6bd2b616759d5610a90d2a92ca87901ebaca0327a45"
-etag: "sha256-6d113c301ac7db31c9c33afb3b295ed850f761c5035e6b189e61aeb5ac6d5a56"
+mirror_sha256: "eb830dc07a360375227502593ffbebdafcbc04347420bb317a8d231a77cc3e3f"
+etag: "sha256-b3ad625b21c2c8badc5c3c7c20c970644a34096e438d4f46cd7962e594398b5f"
 ---
 ## 개요
 
@@ -141,7 +141,9 @@ etag: "sha256-6d113c301ac7db31c9c33afb3b295ed850f761c5035e6b189e61aeb5ac6d5a56"
 ### 가져오기와 내보내기
 
 - 가져오기 대화상자는 YAML 파일(`.yaml` · `.yml`)을 20개까지 받는다. 더 고르면 넘는 파일을 빼고 알린다. 새 절차집 대화상자도 같다. 초안 전체를 바꾼다는 것을 알리고 확인을 받는다.
-- 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 면 파일 · 줄 · 열 · 정의 안 경로 목록을 보여 준다. 초안은 그대로다.
+- 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 면 파일 · 줄 · 열 · 정의 안 경로와 설명을 목록으로 보여 준다. 초안은 그대로다. 저장과 검증 요청이 이 에러를 받아도 같다.
+  - 설명은 화면 언어로 고른다([정의 형식 에러 항목](CLE-SOP-BOOK-UI-API.md#정의-형식-에러-항목)).
+  - 응답에 에러가 일부만 실렸으면 모두 몇 건 가운데 앞의 몇 건을 보이는지 목록 위에 한 줄로 알린다. 전체 수가 정확하지 않으면 「이상」을 붙인다([정의 형식 에러의 한도](CLE-SOP-BOOK-UI-API.md#정의-형식-에러의-한도)).
 - 가져오기와 새 절차집 만들기가 422 `PROCEDURE_BOOK_IMPORT_TIMEOUT` 이면 같은 키가 되풀이된 곳이 있는지 보거나 내용을 줄이라고 알린다. 503 `SERVICE_UNAVAILABLE` 이면 잠시 뒤 다시 하라고 알린다.
 - 내보내기 파일 이름은 `<절차집 이름>-v<번호>.yaml`, 초안이면 `<절차집 이름>-draft.yaml` 이다. 파일 이름에 쓸 수 없는 글자는 `_` 로 바꾼다.
 

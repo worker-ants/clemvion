@@ -111,6 +111,8 @@ describe("CreateProcedureBookDialog", () => {
                 params: { expected: "array", received: "number" },
               },
             ],
+            totalErrors: 201,
+            totalErrorsExact: false,
           },
         },
       }),
@@ -127,6 +129,7 @@ describe("CreateProcedureBookDialog", () => {
     expect(screen.getByTestId("definition-errors")).toHaveTextContent(
       "The value must be of type array (received: number).",
     );
+    expect(screen.getByText("Showing the first 1 of at least 201 errors")).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
   });

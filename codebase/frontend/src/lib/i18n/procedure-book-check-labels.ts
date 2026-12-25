@@ -98,10 +98,18 @@ export const PROCEDURE_BOOK_CHECK_KO: Readonly<Record<string, string>> = {
   "ambiguous-value-label": "이름이 다른 선택지의 값이나 이름과 같아요 (needs.{{need}}: {{labels}})",
   "strict-with-llm-acquire": "엄격한 참조값(strict)에 LLM 이 값을 만드는 단계가 있어요 (needs.{{need}}: {{steps}})",
   "strict-default": "엄격한 참조값(strict)에 기본값 단계가 있어요 (needs.{{need}})",
+  "unreadable-default:empty":
+    "기본값이 비어 있어서 쓰이지 않아요. 값을 적거나 기본값 단계를 빼 주세요 (needs.{{need}})",
+  "unreadable-default:type":
+    "기본값을 이 값의 종류로 읽을 수 없어서 쓰이지 않아요. 값을 고치거나 기본값 단계를 빼 주세요 (needs.{{need}})",
+  "unreadable-default:enum":
+    "기본값이 선택지(values)에 없어서 쓰이지 않아요. 값을 고치거나 기본값 단계를 빼 주세요 (needs.{{need}})",
   "acquire-not-read": "조회 단계의 계약은 읽기(read) 계약이어야 해요 (needs.{{need}}: '{{tool}}')",
   "select-not-owner": "목록에서 고르는 조회 단계는 소유자 계약(access: owner)만 쓸 수 있어요 (needs.{{need}}: '{{tool}}')",
   "ask-internal-identifier:list-or-utterance":
     "목록에서 고르는 시스템 식별자인데 고객이 말한 값도 받아요. 획득 순서에서 extract 를 빼 주세요 (needs.{{need}})",
+  "ask-internal-identifier:list-and-lookup":
+    "목록에서 고르는 시스템 식별자인데 목록에서 고르지 않는 조회 단계도 이 값을 읽어요. 그 단계를 목록에서 고르게 바꾸거나 빼 주세요 (needs.{{need}}: {{tools}})",
   "ask-internal-identifier:identifier":
     "고객이 알 수 없는 시스템 식별자를 고객에게 물어요. 조회 단계로 채워 주세요 (needs.{{need}})",
   "unfillable-need:own":

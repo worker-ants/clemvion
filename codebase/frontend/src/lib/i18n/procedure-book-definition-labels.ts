@@ -51,8 +51,8 @@ export const PROCEDURE_BOOK_DEFINITION_KO: Readonly<Record<string, string>> = {
   "duplicate-top-level-key": "최상위 키 '{{key}}' 가 '{{file}}' 에도 있어요",
 };
 
-/** 값의 종류 이름. 백엔드가 `expected` · `received` 에 싣는 영문 이름이 키다. */
-const TYPE_NAME_KO: Readonly<Record<string, string>> = {
+/** 값의 종류 이름. 키는 백엔드 `PROCEDURE_BOOK_TYPE_NAMES` 와 같아야 한다. `expected` · `received` 에 실려 온다. */
+export const PROCEDURE_BOOK_TYPE_NAME_KO: Readonly<Record<string, string>> = {
   string: "문자열",
   number: "숫자",
   integer: "정수",
@@ -72,7 +72,7 @@ function koreanParams(params: Record<string, string | number>): Record<string, s
     if (typeof types !== "string") continue;
     translated[name] = types
       .split(", ")
-      .map((type) => (Object.hasOwn(TYPE_NAME_KO, type) ? TYPE_NAME_KO[type] : type))
+      .map((type) => (Object.hasOwn(PROCEDURE_BOOK_TYPE_NAME_KO, type) ? PROCEDURE_BOOK_TYPE_NAME_KO[type] : type))
       .join(", ");
   }
   return translated;

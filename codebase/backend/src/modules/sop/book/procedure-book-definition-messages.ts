@@ -1,4 +1,5 @@
 import { fillTemplate, type PlaceholderName } from './message-template';
+import { cutText, MAX_ERROR_VALUE_LENGTH } from './procedure-book-error-limits';
 
 /**
  * 정의 형식 에러의 코드와 영문 문장 표. 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러 항목」 ·
@@ -61,6 +62,20 @@ export const PROCEDURE_BOOK_DEFINITION_MESSAGES = {
     "The top-level key '{{key}}' is also in '{{file}}'.",
 } as const;
 
+/**
+ * `expected` · `received` 에 싣는 값의 종류 이름. 이름마다 한국어 이름이 프런트엔드 `procedure-book-definition-labels.ts` 에
+ * 있다. 이 목록이 실제 검사에서 나오는 이름과 같은지는 이 파일의 시험이, 두 표의 이름이 같은지는 프런트엔드 시험이 본다.
+ */
+export const PROCEDURE_BOOK_TYPE_NAMES = [
+  'string',
+  'number',
+  'integer',
+  'boolean',
+  'object',
+  'array',
+  'null',
+] as const;
+
 export type ProcedureBookDefinitionErrorCode =
   keyof typeof PROCEDURE_BOOK_DEFINITION_MESSAGES;
 
@@ -85,13 +100,24 @@ type ParamsArgument<Code extends ProcedureBookDefinitionErrorCode> = [
   ? []
   : [params: ParamsOf<Code>];
 
-/** 코드의 영문 문장에 값을 끼운다. 자리 이름과 `params` 의 이름이 다르면 컴파일되지 않는다. */
+/**
+ * 코드의 영문 문장에 값을 끼운다. 자리 이름과 `params` 의 이름이 다르면 컴파일되지 않는다.
+ * 긴 문자열은 {@link MAX_ERROR_VALUE_LENGTH} 자로 잘라 끼운다. 문장과 `params` 에 같은 값이 들어간다.
+ */
 export function definitionErrorText<
   Code extends ProcedureBookDefinitionErrorCode,
 >(code: Code, ...args: ParamsArgument<Code>): DefinitionErrorText {
-  const params = args[0] as DefinitionErrorParams | undefined;
+  const given = args[0] as DefinitionErrorParams | undefined;
   const template: string = PROCEDURE_BOOK_DEFINITION_MESSAGES[code];
-  if (params === undefined) return { code, message: template };
+  if (given === undefined) return { code, message: template };
+  const params = Object.fromEntries(
+    Object.entries(given).map(([name, value]) => [
+      name,
+      typeof value === 'string'
+        ? cutText(value, MAX_ERROR_VALUE_LENGTH)
+        : value,
+    ]),
+  );
   return { code, message: fillTemplate(template, params), params };
 }
 

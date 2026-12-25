@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "8b796550dfbc65a27a117d65d914fdcabfe28434eeb66cf5df78584ae30effe4"
+content_hash: "66dadb8f8cf9becdafe8c7cb50b2d3df2dca7fd5e9a6278b186c4df045c0e783"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "e6ba40e8d7077c50d8b6052beeea2fce64d6489ee68b3b34a7ad34a6208f4e6b"
-etag: "sha256-1f12ef26341e79e92b8bfeca4fe93ddb3a405f0e073b46d21dc7673d411f73fb"
+mirror_sha256: "6e09a1a587e2e485de998ced738f2a7ee4172e3312f85592c7410c218a276937"
+etag: "sha256-9674364868ef488de81e2b91c42cb309196bf9039f2931aeb66d72692d3b35cd"
 ---
 ## 개요
 
@@ -68,6 +68,7 @@ etag: "sha256-1f12ef26341e79e92b8bfeca4fe93ddb3a405f0e073b46d21dc7673d411f73fb"
 | `ambiguous-value-label` | 절차 | `kind: enum` 인 필요한 값에서 한 선택지의 이름이 다른 선택지의 값이나 이름과 같다 |
 | `strict-with-llm-acquire` | 절차 | `grounding: strict` 값에 `classify` · `compose` 단계가 있다 |
 | `strict-default` | 절차 | `grounding: strict` 값에 `default` 단계가 있다 |
+| `unreadable-default` | 절차 | `default` 단계가 쓸 기본값을 그 값의 종류로 읽을 수 없다([읽을 수 없는 기본값](#읽을-수-없는-기본값)) |
 | `outcome-check-on-read` | 절차 | `read` action 에 `outcomeCheck` 가 있다 |
 | `outcome-check-not-read` | 절차 | `outcomeCheck.toolId` 가 `read` 계약이 아니다 |
 | `bad-outcome-condition` | 절차 | `outcomeCheck.succeeded` 의 문법이 틀렸다 |
@@ -93,9 +94,24 @@ etag: "sha256-1f12ef26341e79e92b8bfeca4fe93ddb3a405f0e073b46d21dc7673d411f73fb"
 | `terminal-before-next` | 절차 | 다음 절차가 있는데 종료 조건이 실행에 성공하면 늘 참이다 |
 | `missing-unavailable` | 절차 | `condition` 이 있는데 `unavailable` 이 없다. 상속용 절차는 빼고 본다 |
 
+## 읽을 수 없는 기본값
+
+획득 순서에 `default` 단계가 있고 `default` 값이 있으면 runner 의 [스키마 계층](CLE-SOP-TURN-VALID.md#3계층-검증)과 같은 함수로 그 값을 읽어 본다. 읽지 못하면 `unreadable-default` 오류다. 실행할 때도 같은 함수가 그 값을 버리므로 기본값이 쓰이는 일이 없다.
+
+| 종류 | 읽지 못하는 값 |
+| --- | --- |
+| `string` · `text` | 빈 글, 글도 수도 아닌 값 |
+| `number` | 수가 아니고 [수 표기](CLE-SOP-TURN-VALID.md#수-표기)로도 읽지 못하는 값 |
+| `boolean` | 참 · 거짓이 아니고 글 `true` · `false` 도 아닌 값 |
+| `enum` | `values` 에 없는 값 |
+
+- 설명 문장은 빈 값, 종류에 맞지 않는 값, 선택지에 없는 값의 셋이고 `params.reason` 이 `empty` · `type` · `enum` 이다.
+- 이미 다른 오류가 있는 값에는 겹쳐 내지 않는다. `strict-default` 는 단계를 빼야 하고 `enum-without-values` 는 선택지부터 적어야 한다.
+- 초안 저장은 막지 않는다. 이미 승인한 버전은 다시 검사하지 않으므로 그 버전의 실행은 그대로다.
+
 ## 내부용 필드를 읽는 값의 기본값
 
-내부용 필드(`internal: true`)를 읽는 필요한 값에 `default` 를 적어도 이 검사는 막거나 경고하지 않는다. 실행할 때 runner 가 그 기본값에 내부용 표시를 붙인다.
+내부용 필드(`internal: true`)를 읽는 필요한 값에 `default` 를 적어도 그 이유로 막거나 경고하지 않는다. 실행할 때 runner 가 그 기본값에 내부용 표시를 붙인다.
 
 - 아래 자리 가운데 한 곳에서라도 내부용 필드를 읽으면 내부용 필드를 읽는 값이다. 요청 건의 값은 이름으로 이어지므로 절차집 전체에서 이름으로 모은다.
   - 조회 단계. 목록에서 고르면(`select: true`) `pick` 이 가리키는 행 필드(`rows`)를 보고 아니면 `path` 가 가리키는 출력 필드(`output`)를 본다.
@@ -111,11 +127,11 @@ etag: "sha256-1f12ef26341e79e92b8bfeca4fe93ddb3a405f0e073b46d21dc7673d411f73fb"
 
 「목록에서만 고르는 값」은 `ask` 앞에 [목록에서 고르는](CLE-SOP-TURN-VALID.md#목록에서-고르기) 조회 단계(`select: true`)가 있고 아래 세 경우에 들지 않는 값이다. 되물을 때 보이는 필드만 담은 목록 카드를 붙이고 고객에게 코드를 적으라고 하지 않으므로 `ask-internal-identifier` 를 내지 않는다.
 
-runner 는 `ask` 뒤의 단계를 실행하지 않으므로 `ask` 앞에 적은 단계만 본다. 목록에서 고르는 조회 단계가 있어도 아래 세 경우에는 경고를 낸다.
+runner 는 `ask` 뒤의 단계를 실행하지 않으므로 `ask` 앞에 적은 단계만 본다. 앞 단계를 가리는 함수는 하나이고 runner 도 그것을 쓴다. 목록에서 고르는 조회 단계가 있어도 아래 세 경우에는 경고를 낸다.
 
 - 목록에서 고르는 조회 단계가 `ask` 뒤에만 있다. 그 단계가 실행되지 않아 목록 카드 없이 묻는다.
 - `ask` 앞에 `extract` 가 있다. 고객이 글로 적은 코드가 그대로 값이 되고 내부용 표시 없이 확인 카드에 실린다. `extract` 를 빼면 목록에서 고른 값만 받는다.
-- `ask` 앞에 목록에서 고르지 않는 조회 단계도 있고 그 단계가 내부용 필드를 읽는다.
+- `ask` 앞에 목록에서 고르지 않는 조회 단계도 있고 그 단계가 내부용 필드를 읽는다. 목록 단계는 이미 있으므로 「조회 단계로 채우라」고 하지 않고 어느 조회 단계 때문인지 계약 ID 로 알린다(`params.reason` 은 `list-and-lookup`, `params.tools`).
 
 절차마다 본다. 같은 이름의 값을 다른 절차가 목록 없이 물으면 그 절차에는 낸다.
 
@@ -139,6 +155,7 @@ runner 는 `ask` 뒤의 단계를 실행하지 않으므로 `ask` 앞에 적은 
 | 없음 | `compose-unknown-source` · `compose-conversation-shadows-need` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
 | `ask-internal-identifier`(내부용 필드를 읽는 값에 `ask` 가 있으면 낸다) | `ask-internal-identifier`([목록에서만 고르는 값](#목록에서-고르는-값)에는 내지 않는다) | 목록 카드를 붙이는 `ask` 는 코드를 묻지 않는다([근거](#목록에서만-고르는-값에는-식별자-경고를-내지-않는다)) |
 | 없음 | `label-without-value` · `ambiguous-value-label` | 값 이름(`labels`)이 새 필드다 |
+| 없음 | `unreadable-default` | 실행할 때마다 버려지는 기본값을 승인에서 막는다 |
 
 `identifier` 는 요청 건 잠금의 식별자 종류를 정한다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#잠금)). 두 클래스가 같은 이름을 쓰면 잠금 키의 종류가 정해지지 않는다.
 
@@ -148,6 +165,8 @@ runner 는 `ask` 뒤의 단계를 실행하지 않으므로 `ask` 앞에 적은 
 
 - `codebase/backend/src/modules/sop/book/procedure-book-check-{definitions,procedures,graph,compiled,context}.ts` 정의 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-internal-fields.ts` `needNamesReadingInternalField`(내부용 필드를 읽는 값의 이름 모으기. 정의 검사와 runner 가 함께 쓴다)
+- `codebase/backend/src/modules/sop/book/procedure-book-acquire-steps.ts` `stepsBeforeAsk`(`ask` 앞의 획득 단계. 정의 검사와 runner 가 함께 쓴다)
+- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema`(값을 종류로 읽는 스키마 계층. 읽을 수 없는 기본값 검사도 쓴다)
 
 ## Rationale
 
@@ -219,6 +238,21 @@ action · 조회 단계 · 결과 확인 조회 · `verifyTool` 이 `returns: gu
 - 기각: 승인 검증 오류로 막는 안. 지금 승인되는 절차집이 다음 승인에서 막힌다. 이미 승인한 버전은 다시 검사하지 않으므로 새 버전을 승인하기 전까지 값이 계속 실린다.
 - 기각: 경고만 더하는 안. 경고는 승인을 막지 않아서 값이 계속 실린다. 표시를 붙이면 실행에 문제가 없으므로 알릴 것도 없다.
 - 기각: 그대로 두는 안. 도구 계약이 시스템 식별자로 표시한 값은 LLM 입력과 확인 카드에 싣지 않는다는 요구사항([값 출처와 검증](CLE-SOP-TURN.md#값-출처와-검증))을 이 경로에서 지키지 못한다.
+
+### 읽을 수 없는 기본값은 승인에서 막는다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-ZKD91P` 다. 숫자 값에 `1e3` 처럼 [수 표기](CLE-SOP-TURN-VALID.md#수-표기)에 없는 글을 기본값으로 적어도 승인됐고 실행할 때마다 스키마 계층에서 버려졌다. 실행 기록을 열어 보기 전에는 알 수 없었다.
+
+- 늘 버려지는 값이라 저자의 실수다. 고객의 말에 따라 달라지는 일이 아니어서 승인할 때 확실히 알 수 있다.
+- 종류만 보고 가를 수 있는 값에 한한다. 쇼핑몰 조회가 거절하는 기본값은 정의만으로 알 수 없어 그대로 실행 중에 처리한다.
+- 판정은 runner 의 함수를 그대로 부른다. 규칙을 따로 두면 승인은 됐는데 실행에서 버려지는 값이 다시 생긴다. 그래서 숫자 말고 다른 종류도 함께 본다.
+- 위의 [내부용 필드를 읽는 값의 기본값](#내부용-필드를-읽는-값의-기본값은-막지-않고-표시를-붙인다)과 [작성 재료 예약어](#작성-재료-예약어가-값을-가리면-경고한다)는 막지 않기로 했다. 그 둘은 실행이 되고 값도 쓰인다. 이 기본값은 쓰이는 일이 없다.
+- 대가: 이런 기본값이 있는 절차집은 다음 승인에서 막힌다. 기본값을 고치거나 `default` 단계를 빼면 된다. 템플릿 `cafe24-cs-standard` 와 골든 절차집에는 이런 기본값이 없다.
+- `default` 단계가 없으면 보지 않는다. 기본값이 쓰일 자리가 없어서 읽을 수 있는지가 실행을 바꾸지 않는다.
+- 기각: 경고로 두는 안. 경고는 승인을 막지 않아서 버려지는 기본값이 계속 실행에 올라간다.
+- 기각: 초안 저장부터 막는 안. 고치는 중인 정의를 저장하지 못한다.
 
 ### 목록에서만 고르는 값에는 식별자 경고를 내지 않는다
 

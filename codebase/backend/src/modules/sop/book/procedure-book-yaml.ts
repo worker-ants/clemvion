@@ -34,10 +34,13 @@ import {
 import {
   type DefinitionIssue,
   type DefinitionPath,
-  formatDefinitionPath,
+  pathFields,
   PROCEDURE_BOOK_DEFINITION_INVALID,
   type ProcedureBookDefinitionErrorItem,
+  type ProcedureBookDefinitionErrorList,
+  toErrorList,
 } from './procedure-book-errors';
+import { LimitedErrors } from './procedure-book-error-limits';
 
 /**
  * 절차집 정의의 YAML 가져오기 · 내보내기. 근거: NERV `CLE-SOP-BOOK-SCHEMA` 「가져오기와 내보내기」,
@@ -59,7 +62,7 @@ export type ProcedureBookImportResult =
       definition: ProcedureBookDefinition;
       format: ProcedureBookSourceFormat;
     }
-  | { ok: false; errors: ProcedureBookDefinitionErrorItem[] };
+  | ({ ok: false } & ProcedureBookDefinitionErrorList);
 
 /** 내보낼 정의가 정규형이 되지 않을 때 던진다. 저장된 초안 · 승인 버전이면 생기지 않아야 한다. */
 export class ProcedureBookDefinitionInvalidError extends Error {
@@ -116,17 +119,19 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+type YamlErrors = LimitedErrors<ProcedureBookDefinitionErrorItem>;
+
 function errorAt(
   file: { name: string; lineCounter: LineCounter },
   offset: number | undefined,
-  path: string,
+  path: DefinitionPath,
   text: DefinitionErrorText,
 ): ProcedureBookDefinitionErrorItem {
   if (offset === undefined) {
-    return { file: file.name, path, ...text };
+    return { file: file.name, ...pathFields(path), ...text };
   }
   const { line, col } = file.lineCounter.linePos(offset);
-  return { file: file.name, line, column: col, path, ...text };
+  return { file: file.name, line, column: col, ...pathFields(path), ...text };
 }
 
 function yamlErrorText(error: YAMLError): DefinitionErrorText {
@@ -147,65 +152,65 @@ function nodeStart(node: unknown): number | undefined {
 /**
  * YAML 문법 · 태그 · 별칭 · 키를 본다. 값으로 바꾸기 전에 막아야 하는 것들이다.
  * 별칭은 문서에 적힌 수를 센다. 펼친 크기는 구조 검사의 값 개수 한도가 따로 막는다.
+ * 에러가 한도를 넘으면 멈춘다.
  */
 function collectYamlProblems(
   file: { name: string; lineCounter: LineCounter },
   doc: Document.Parsed,
-): ProcedureBookDefinitionErrorItem[] {
-  const errors: ProcedureBookDefinitionErrorItem[] = [];
+  errors: YamlErrors,
+): void {
   for (const problem of [...doc.errors, ...doc.warnings]) {
     // 풀리지 않은 태그는 아래 방문이 태그 이름과 함께 알린다.
     if (problem.code === 'TAG_RESOLVE_FAILED') continue;
-    errors.push(errorAt(file, problem.pos[0], '', yamlErrorText(problem)));
+    errors.add(() => errorAt(file, problem.pos[0], [], yamlErrorText(problem)));
+    if (errors.isOver) return;
   }
 
   let aliasCount = 0;
   visit(doc, (_key, node) => {
+    if (errors.isOver) return visit.BREAK;
     if (isAlias(node)) {
       aliasCount += 1;
       if (aliasCount === MAX_ALIAS_COUNT + 1) {
-        errors.push(
+        errors.add(() =>
           errorAt(
             file,
             nodeStart(node),
-            '',
+            [],
             definitionErrorText('yaml-too-many-aliases', {
               max: MAX_ALIAS_COUNT,
             }),
           ),
         );
       }
-      return;
+      return undefined;
     }
     if (isPair(node)) {
       if (node.key !== null && !isScalar(node.key)) {
-        errors.push(
+        errors.add(() =>
           errorAt(
             file,
             nodeStart(node.key),
-            '',
+            [],
             definitionErrorText('yaml-non-string-key'),
           ),
         );
       }
-      return;
+      return undefined;
     }
-    if (
-      isNode(node) &&
-      node.tag !== undefined &&
-      !CORE_SCHEMA_TAGS.has(node.tag)
-    ) {
-      errors.push(
+    const tag = isNode(node) ? node.tag : undefined;
+    if (tag !== undefined && !CORE_SCHEMA_TAGS.has(tag)) {
+      errors.add(() =>
         errorAt(
           file,
           nodeStart(node),
-          '',
-          definitionErrorText('yaml-custom-tag', { tag: node.tag }),
+          [],
+          definitionErrorText('yaml-custom-tag', { tag }),
         ),
       );
     }
+    return undefined;
   });
-  return errors;
 }
 
 /**
@@ -261,17 +266,17 @@ export function parseProcedureBookYamlDocument(content: string): {
   };
 }
 
-function parseYamlFile(file: ProcedureBookYamlFile): {
-  parsed?: ParsedYamlFile;
-  errors: ProcedureBookDefinitionErrorItem[];
-} {
+/** 파일 하나를 읽는다. 에러가 있으면 `errors` 에 더하고 `undefined` 를 돌려준다. */
+function parseYamlFile(
+  file: ProcedureBookYamlFile,
+  errors: YamlErrors,
+): ParsedYamlFile | undefined {
   const { doc, lineCounter } = parseProcedureBookYamlDocument(file.content);
   const where = { name: file.name, lineCounter };
 
-  const problems = collectYamlProblems(where, doc);
-  if (problems.length > 0) {
-    return { errors: problems };
-  }
+  const errorsBefore = errors.total;
+  collectYamlProblems(where, doc, errors);
+  if (errors.total > errorsBefore) return undefined;
 
   let value: unknown;
   try {
@@ -280,18 +285,17 @@ function parseYamlFile(file: ProcedureBookYamlFile): {
     // toJS 는 별칭 자리에 앵커의 값을 그대로 넣으므로 여기서는 펼치지 않는다.
     value = doc.toJS({ maxAliasCount: -1 });
   } catch (err) {
-    return {
-      errors: [
-        errorAt(
-          where,
-          nodeStart(doc.contents),
-          '',
-          definitionErrorText('yaml-conversion', {
-            detail: (err as Error).message,
-          }),
-        ),
-      ],
-    };
+    errors.add(() =>
+      errorAt(
+        where,
+        nodeStart(doc.contents),
+        [],
+        definitionErrorText('yaml-conversion', {
+          detail: (err as Error).message,
+        }),
+      ),
+    );
+    return undefined;
   }
 
   if (value === null || value === undefined) {
@@ -299,21 +303,17 @@ function parseYamlFile(file: ProcedureBookYamlFile): {
     value = {};
   }
   if (!isPlainObject(value)) {
-    return {
-      errors: [
-        errorAt(
-          where,
-          nodeStart(doc.contents),
-          '',
-          definitionErrorText('yaml-root-not-map'),
-        ),
-      ],
-    };
+    errors.add(() =>
+      errorAt(
+        where,
+        nodeStart(doc.contents),
+        [],
+        definitionErrorText('yaml-root-not-map'),
+      ),
+    );
+    return undefined;
   }
-  return {
-    parsed: { name: file.name, doc, lineCounter, value },
-    errors: [],
-  };
+  return { name: file.name, doc, lineCounter, value };
 }
 
 /** 맵마다 키 문자열에서 그 키의 첫 쌍으로 가는 색인. 에러마다 맵을 처음부터 훑지 않게 한다. */
@@ -379,7 +379,7 @@ function findOffset(
 function mixedFormatErrors(
   merged: Record<string, unknown>,
   origin: Map<string, ParsedYamlFile>,
-): ProcedureBookDefinitionErrorItem[] {
+): YamlErrors {
   const isClemvion = Object.hasOwn(merged, 'formatVersion');
   const offending = isClemvion
     ? AGENT_DEMO_ONLY_TOP_KEYS
@@ -387,12 +387,14 @@ function mixedFormatErrors(
   const text = definitionErrorText(
     isClemvion ? 'mixed-formats' : 'missing-format-version',
   );
-  const errors: ProcedureBookDefinitionErrorItem[] = [];
+  const errors: YamlErrors = new LimitedErrors();
   for (const key of offending) {
     if (!Object.hasOwn(merged, key)) continue;
     const file = origin.get(key);
     if (file === undefined) continue;
-    errors.push(errorAt(file, findOffset(file.doc, [key], true), key, text));
+    errors.add(() =>
+      errorAt(file, findOffset(file.doc, [key], true), [key], text),
+    );
   }
   return errors;
 }
@@ -401,20 +403,20 @@ function mixedFormatErrors(
 function mergeTopLevelKeys(parsedFiles: readonly ParsedYamlFile[]): {
   merged: Record<string, unknown>;
   origin: Map<string, ParsedYamlFile>;
-  errors: ProcedureBookDefinitionErrorItem[];
+  errors: YamlErrors;
 } {
-  const errors: ProcedureBookDefinitionErrorItem[] = [];
+  const errors: YamlErrors = new LimitedErrors();
   const mergedEntries: [string, unknown][] = [];
   const origin = new Map<string, ParsedYamlFile>();
   for (const file of parsedFiles) {
     for (const [key, value] of Object.entries(file.value)) {
       const first = origin.get(key);
       if (first !== undefined) {
-        errors.push(
+        errors.add(() =>
           errorAt(
             file,
             findOffset(file.doc, [key], true),
-            key,
+            [key],
             definitionErrorText('duplicate-top-level-key', {
               key,
               file: first.name,
@@ -445,20 +447,23 @@ function toImportError(
   origin: ReadonlyMap<string, ParsedYamlFile>,
 ): ProcedureBookDefinitionErrorItem {
   const sourcePath = toSourcePath(issue.path);
-  const path = formatDefinitionPath(sourcePath ?? issue.path);
   const file =
     sourcePath !== undefined && sourcePath.length > 0
       ? origin.get(String(sourcePath[0]))
       : undefined;
   if (sourcePath === undefined || file === undefined) {
-    return { path, ...issue.text };
+    return { ...pathFields(sourcePath ?? issue.path), ...issue.text };
   }
   return errorAt(
     file,
     findOffset(file.doc, sourcePath, issue.atKey === true),
-    path,
+    sourcePath,
     issue.text,
   );
+}
+
+function failed(errors: YamlErrors, exact: boolean): ProcedureBookImportResult {
+  return { ok: false, ...toErrorList(errors, errors.items, exact) };
 }
 
 /**
@@ -469,31 +474,27 @@ function toImportError(
  * 3. `formatVersion` 이 있으면 clemvion 형식, 없으면 agent-demo 형식이다. 두 형식의 최상위 키가 섞이면 구조 에러다.
  * 4. agent-demo 형식이면 이름 대응표대로 바꾼다.
  * 5. 구조를 보고 정규형으로 만든다. 에러마다 파일 이름 · 줄 · 열 · 정의 안 경로를 단다.
+ *
+ * 에러는 한도까지만 만든다. 1 에서 한도를 넘으면 그 자리에서 멈추고 뒤 파일은 읽지 않는다. 이 함수는 워커에서 돌고 결과를
+ * 복제해 넘기므로 응답을 만들 때 자르면 늦다.
  */
 export function importProcedureBookYaml(
   files: readonly ProcedureBookYamlFile[],
 ): ProcedureBookImportResult {
-  const errors: ProcedureBookDefinitionErrorItem[] = [];
+  const yamlErrors: YamlErrors = new LimitedErrors();
   const parsedFiles: ParsedYamlFile[] = [];
   for (const file of files) {
-    const { parsed, errors: fileErrors } = parseYamlFile(file);
-    errors.push(...fileErrors);
+    const parsed = parseYamlFile(file, yamlErrors);
+    if (yamlErrors.isOver) break;
     if (parsed !== undefined) parsedFiles.push(parsed);
   }
-  if (errors.length > 0) {
-    return { ok: false, errors };
-  }
+  if (yamlErrors.total > 0) return failed(yamlErrors, !yamlErrors.isOver);
 
-  const mergedResult = mergeTopLevelKeys(parsedFiles);
-  if (mergedResult.errors.length > 0) {
-    return { ok: false, errors: mergedResult.errors };
-  }
-  const { merged, origin } = mergedResult;
+  const { merged, origin, errors: repeated } = mergeTopLevelKeys(parsedFiles);
+  if (repeated.total > 0) return failed(repeated, true);
 
   const mixed = mixedFormatErrors(merged, origin);
-  if (mixed.length > 0) {
-    return { ok: false, errors: mixed };
-  }
+  if (mixed.total > 0) return failed(mixed, true);
 
   const format = detectFormat(merged);
   let candidate: Record<string, unknown> = merged;
@@ -506,12 +507,10 @@ export function importProcedureBookYaml(
 
   const result = checkDefinitionStructure(candidate);
   if (!result.ok) {
-    return {
-      ok: false,
-      errors: result.issues.map((issue) =>
-        toImportError(issue, toSourcePath, origin),
-      ),
-    };
+    const errors = result.issues.items.map((issue) =>
+      toImportError(issue, toSourcePath, origin),
+    );
+    return { ok: false, ...toErrorList(result.issues, errors, result.exact) };
   }
   return { ok: true, definition: result.definition, format };
 }

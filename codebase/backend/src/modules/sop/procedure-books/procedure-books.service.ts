@@ -124,7 +124,7 @@ function buildDraftSet(dto: UpdateProcedureBookDto): DraftUpdateSet {
   if (dto.description !== undefined) set.description = dto.description;
   if (dto.definition !== undefined) {
     const normalized = normalizeProcedureBookDefinition(dto.definition);
-    if (!normalized.ok) throw definitionInvalid(normalized.errors);
+    if (!normalized.ok) throw definitionInvalid(normalized);
     Object.assign(set, replaceDraft(normalized.definition));
   }
   return set;
@@ -362,7 +362,7 @@ export class ProcedureBooksService {
       }
       throw err;
     }
-    if (!imported.ok) throw definitionInvalid(imported.errors);
+    if (!imported.ok) throw definitionInvalid(imported);
     return imported.definition;
   }
 

@@ -164,9 +164,13 @@ async function importWithin(
   }
 }
 
-function errorsOf(result: ProcedureBookImportResult) {
+function failureOf(result: ProcedureBookImportResult) {
   if (result.ok) throw new Error('expected import errors');
-  return result.errors;
+  return result;
+}
+
+function errorsOf(result: ProcedureBookImportResult) {
+  return failureOf(result).errors;
 }
 
 const okFile: ProcedureBookYamlFile = {
@@ -596,12 +600,15 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
 
     const { result } = await importWithin(importer, files, BUDGET_MS);
 
-    // 항목마다 필수 키 누락과 모르는 키 두 건이고, 위치는 파일 끝까지 간다.
-    const errors = errorsOf(result);
-    expect(errors.length).toBeGreaterThan(2 * count);
-    expect(Math.max(...errors.map((error) => error.line ?? 0))).toBeGreaterThan(
-      2 * count,
-    );
+    // 항목마다 필수 키 누락과 모르는 키 두 건이다. 앞의 200건만 싣고 수는 모두 센다.
+    const { errors, totalErrors, totalErrorsExact } = failureOf(result);
+    expect(errors).toHaveLength(200);
+    expect(totalErrors).toBeGreaterThan(2 * count);
+    expect(totalErrorsExact).toBe(true);
+    // 항목은 6째 줄부터 두 줄씩이다. 실은 에러의 마지막은 100째 항목의 모르는 키다.
+    const lines = errors.map((error) => error.line);
+    expect(lines).not.toContain(undefined);
+    expect(Math.max(...lines.map(Number))).toBe(205);
   }, 30_000);
 
   it('키가 많은 평평한 맵 하나', async () => {
@@ -621,7 +628,9 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
 
     const { result } = await importWithin(importer, files, BUDGET_MS);
 
-    expect(errorsOf(result)).toHaveLength(files.length);
+    const { errors, totalErrors } = failureOf(result);
+    expect(errors).toHaveLength(200);
+    expect(totalErrors).toBe(files.length);
   }, 30_000);
 
   it('별칭 폭탄', async () => {

@@ -8,6 +8,7 @@ import {
   PROCEDURE_BOOK_ERROR_CODES,
   type ProcedureBookCheckResult,
   type ProcedureBookDefinitionError,
+  type ProcedureBookDefinitionErrors,
   type ProcedureBookUsage,
 } from "@/lib/api/procedure-books";
 import type { TranslationKey } from "@/lib/i18n";
@@ -17,7 +18,7 @@ import { YamlFileReadError } from "./read-yaml-files";
 export interface ProcedureBookApiError {
   status?: number;
   code?: string;
-  definitionErrors?: ProcedureBookDefinitionError[];
+  definitionErrors?: ProcedureBookDefinitionErrors;
   check?: ProcedureBookCheckResult;
   usages?: ProcedureBookUsage[];
 }
@@ -27,15 +28,25 @@ function field<T>(details: unknown, key: string): T | undefined {
   return (details as Record<string, unknown>)[key] as T | undefined;
 }
 
+/** `totalErrors` 를 보내지 않는 옛 서버는 에러를 모두 싣는다. */
+function readDefinitionErrors(details: unknown): ProcedureBookDefinitionErrors | undefined {
+  const errors = field<ProcedureBookDefinitionError[]>(details, "errors");
+  if (!Array.isArray(errors)) return undefined;
+  return {
+    errors,
+    totalErrors: field<number>(details, "totalErrors") ?? errors.length,
+    totalErrorsExact: field<boolean>(details, "totalErrorsExact") ?? true,
+  };
+}
+
 export function readProcedureBookError(error: unknown): ProcedureBookApiError {
   if (!axios.isAxiosError<ApiErrorBody>(error)) return {};
   const details = extractApiDetails(error);
-  const definitionErrors = field<ProcedureBookDefinitionError[]>(details, "errors");
   const usages = field<ProcedureBookUsage[]>(details, "usages");
   return {
     status: error.response?.status,
     code: extractApiCode(error),
-    definitionErrors: Array.isArray(definitionErrors) ? definitionErrors : undefined,
+    definitionErrors: readDefinitionErrors(details),
     check: field<ProcedureBookCheckResult>(details, "check"),
     usages: Array.isArray(usages) ? usages : undefined,
   };

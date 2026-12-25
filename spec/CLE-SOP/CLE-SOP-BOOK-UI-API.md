@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "873db583257c369026af5dcdb1bc873e66b279611b3bb95ac8389cafcc1a8273"
-read_as: "approved_fallback"
-task: "CLE-T-6B5T4H"
+content_hash: "5c12cc452ecf74a600c349f5a2513f03ff71ae6b592520530b5179e09635d6d4"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "188b060efaf34ac56dae1f41e362821b69933305be735ee77654d023fba688c6"
-etag: "sha256-a5ac25a11bf4d8e69a6730cdd9578a431b182572d364ad028e92d5a8dbed01b5"
+mirror_sha256: "66bb9707bdbfedecb584288c71dfe933c390891ccb81828861c3e3d669d2941b"
+etag: "sha256-e6e1a9cfe50445693de106e96d855d84b36f0a30e646de24af03ff9aa27e6e24"
 ---
 ## 개요
 
@@ -90,7 +90,7 @@ etag: "sha256-a5ac25a11bf4d8e69a6730cdd9578a431b182572d364ad028e92d5a8dbed01b5"
 | 코드 | HTTP | 언제 |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` 와 `files` 를 함께 줌, `files` 가 20개를 넘음, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
-| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, code, message, params }]`([정의 형식 에러 항목](#정의-형식-에러-항목)) |
+| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, pathTruncated, code, message, params }]` · `details.totalErrors` · `details.totalErrorsExact`([정의 형식 에러 항목](#정의-형식-에러-항목), [정의 형식 에러의 한도](#정의-형식-에러의-한도)) |
 | `EDITOR_REQUIRED` | 403 | 뷰어가 쓰기를 요청했다 |
 | `NOT_A_MEMBER` | 403 | 워크스페이스 멤버가 아니다 |
 | `RESOURCE_NOT_FOUND` | 404 | 절차집 · 버전 · 템플릿이 없다 |
@@ -118,14 +118,33 @@ etag: "sha256-a5ac25a11bf4d8e69a6730cdd9578a431b182572d364ad028e92d5a8dbed01b5"
 | --- | --- |
 | `file` · `line` · `column` | 틀린 자리의 파일 이름 · 줄 · 열. 줄과 열은 1부터 센다. YAML 파일에서 자리를 찾았을 때만 싣는다 |
 | `path` | 정의 안 경로. 최상위면 빈 문자열이다 |
+| `pathTruncated` | `path` 를 잘랐으면 `true`. 자르지 않았으면 싣지 않는다 |
 | `code` | 설명 문장을 가르는 이름. 문장 하나에 코드 하나다 |
 | `message` | 영문 설명. 끼울 값을 넣어 완성한 문장이다 |
 | `params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼운 값이 없으면 싣지 않는다 |
 
+- `file` · `line` · `column` · `pathTruncated` · `params` 는 값이 없으면 키를 생략한다. 자리를 찾지 못했거나 끼울 값이 없는 문장이 정상 경로라서 [부재 표현 규약](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)의 (b) 를 따른다.
+- `duplicate-top-level-key` 는 파일 이름이 둘이다. 항목의 `file` 은 에러가 난 파일이고 `params.file` 은 같은 최상위 키가 먼저 나온 파일이다.
 - 한국어 화면은 `code` 와 `params` 로 한국어 문장을 고르고 다른 언어의 화면은 `message` 를 보인다. `code` 가 없거나 고를 문장이 없거나 끼울 값이 빠졌으면 한국어 화면에도 `message` 가 보인다([백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)).
 - 값의 종류(`string` · `number` 등)는 영문 이름으로 싣고 한국어 화면이 한국어 이름으로 바꾼다. 정의나 파일에서 온 이름 · 키 · 태그는 번역하지 않는다. YAML 라이브러리가 낸 문구도 영문 그대로 싣는다.
 - 값이 여럿이면 `, ` 로 이은 문자열 하나로 싣는다.
-- 코드 · 문장 · 끼우는 값의 정본은 백엔드 영문 표(`procedure-book-definition-messages.ts`)다. 이 코드는 봉투의 에러 코드와 이름공간이 다르다. 승인 검증의 `issues[].code` 처럼 kebab-case 로 쓰고 에러 코드 카탈로그에 올리지 않는다.
+- 코드 · 문장 · 끼우는 값의 정본은 백엔드 영문 표(`procedure-book-definition-messages.ts`)다. 표기와 카탈로그 등재는 [절차집 항목 코드](../CLE-API/CLE-API-ERRCODES.md#절차집-항목-코드)가 정한다.
+
+#### 정의 형식 에러의 한도
+
+응답에 싣는 에러의 양에 한도를 둔다. 정의가 형식에 맞는지 판정하는 기준은 한도와 무관하다.
+
+| 한도 | 값 | 넘었을 때 |
+| --- | --- | --- |
+| 싣는 에러 수 | 200건 | 앞에서부터 200건만 싣는다 |
+| 끼우는 값 하나(`params`) | 300자 | 299자까지 자르고 끝에 `…` 를 붙인다. `message` 에도 자른 값을 끼운다 |
+| `path` | 1,000자 | 999자까지 자르고 끝에 `…` 를 붙인다. 그 항목에 `pathTruncated: true` 를 싣는다 |
+| `errors` 전체 | JSON 으로 900,000바이트 | 넘기 전 항목까지만 싣는다 |
+
+- `details.totalErrors` 는 찾은 에러의 수이고 `details.totalErrorsExact` 는 그 수가 전부인지다. 둘은 늘 싣는다. `errors` 의 길이가 `totalErrors` 보다 작으면 뒤쪽 에러를 뺀 것이다.
+- YAML 문법 · 노드 검사와 구조 검사 앞에 값의 모양(순환 참조 · 중첩 깊이 · 금지 키)을 보는 검사는 200건을 넘으면 그 자리에서 멈춘다. 끝까지 세지 않았으므로 `totalErrorsExact` 는 `false` 이고 `totalErrors` 는 「그 수 이상」이라는 뜻이다. YAML 검사가 멈추면 뒤 파일도 읽지 않는다.
+- `path` 는 틀린 자리를 가리키는 값이라 자른 것을 온전한 경로처럼 쓰지 않게 표시를 붙인다. 받는 쪽은 `pathTruncated` 가 있는 경로로 정의 안의 자리를 찾지 않는다. 자리를 찾는 데는 `file` · `line` · `column` 을 쓴다.
+- 한도 안의 에러는 위치 · 순서 · 문장이 한도가 없을 때와 같다.
 
 ## 가져오기 한도
 
@@ -146,11 +165,12 @@ etag: "sha256-a5ac25a11bf4d8e69a6730cdd9578a431b182572d364ad028e92d5a8dbed01b5"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/procedure-books/**`: 저장 · 조회 · 가져오기 · 내보내기 · 검증 · 승인 API
-- `codebase/backend/src/modules/sop/procedure-books/procedure-book-yaml-importer.ts` · `procedure-book-yaml-import.worker.ts` · `procedure-book-yaml-import.protocol.ts` · `procedure-book-import-limits.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 한도 값
+- `codebase/backend/src/modules/sop/procedure-books/{procedure-book-yaml-importer,procedure-book-yaml-import.worker,procedure-book-yaml-import.protocol,procedure-book-import-limits}.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 한도 값
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-templates.controller.ts`: 템플릿 목록 API
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수, 정의 형식 에러 항목의 모양
-- `codebase/backend/src/modules/sop/book/procedure-book-definition-messages.ts`: 정의 형식 에러의 코드와 영문 문장 표
+- `codebase/backend/src/modules/sop/book/{procedure-book-definition-messages,message-template}.ts`: 정의 형식 에러의 코드와 영문 문장 표, 문장에 값을 끼우는 함수(승인 검증 문장도 쓴다)
+- `codebase/backend/src/modules/sop/book/procedure-book-error-limits.ts`: 정의 형식 에러의 한도
 - 서버 구현 위치의 전체 목록과 e2e 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에, 화면의 API 클라이언트는 [화면과 API 「구현 위치」](CLE-SOP-BOOK-UI.md#구현-위치)에 있다.
 
 ## Rationale
@@ -178,11 +198,28 @@ etag: "sha256-a5ac25a11bf4d8e69a6730cdd9578a431b182572d364ad028e92d5a8dbed01b5"
 
 NERV Task `CLE-T-6B5T4H` 다.
 
-- 앞 버전은 `message` 를 한국어로 보내서 영어 화면에도 한국어가 보였다. [승인 검증의 설명](CLE-SOP-BOOK-CHECK.md#설명은-영문으로-보내고-한국어-문장은-화면이-고른다)과 같은 방식으로 맞춘다. 형식 검사의 기준과 에러의 위치 · 순서 · 개수는 바꾸지 않는다.
+- 앞 버전은 `message` 를 한국어로 보내서 영어 화면에도 한국어가 보였다. [승인 검증의 설명](CLE-SOP-BOOK-CHECK.md#설명은-영문으로-보내고-한국어-문장은-화면이-고른다)과 같은 방식으로 맞춘다. 형식 검사의 기준과 에러의 위치 · 순서 · 개수는 바꾸지 않는다. 응답에 싣는 건수는 나중에 [한도](#정의-형식-에러-응답에-한도를-둔다)를 두었다.
 - 문장마다 코드를 하나씩 둔다. 승인 검증의 코드는 판정의 이름이라 문장이 여럿이면 `params.reason` 으로 가른다. 형식 에러에는 전에 코드가 없었고 저장해 둔 결과도 없어서 코드가 문장의 이름을 겸할 수 있다.
-- 항목의 `code` 는 클라이언트가 처리를 나누는 에러 코드가 아니고 화면이 문장을 고르는 키다. 처리는 봉투의 `code` 로 나눈다. 그래서 [에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md#규칙)의 표기와 카탈로그 등재 규칙을 적용하지 않고 승인 검증의 코드와 같은 표기를 쓴다.
+- 항목의 `code` 는 화면이 문장을 고르는 키라서 승인 검증의 코드와 같은 표기를 쓴다. 에러 코드 규약과의 관계는 [절차집 항목 코드](../CLE-API/CLE-API-ERRCODES.md#절차집-항목-코드)에 있다.
 - 기각: 봉투의 `code` 를 문장마다 나누는 안. 한 응답에 에러가 여럿 실려서 코드 하나로 나타낼 수 없다.
 - 기각: YAML 라이브러리의 문구를 한국어로 옮기는 안. 라이브러리 버전에 따라 문구가 바뀌어 대응표가 어긋난다.
+
+### 정의 형식 에러 응답에 한도를 둔다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-XS0DC9` 다. 에러 응답의 크기를 막는 한도가 없었다. 2026-12-25 에 세 경우의 `errors` 를 JSON 크기로 쟀더니 20.2MB · 200.3MB · 78.8MB 였고 한도를 두면 0.15MB · 0.15MB · 0.03MB 다.
+
+- **200건**: 한 번에 고칠 수 있는 양보다 많다. 고치고 다시 저장하면 다음 에러가 보인다.
+- **값 300자**: 문장에 끼우는 값은 이름과 허용값 목록이다. 형식 에러의 기대표에서 가장 긴 값이 80자다.
+- **경로 1,000자**: 기대표에 310자짜리 경로가 있어 값과 같은 300자로는 지금 온전히 실리는 경로가 잘린다. 고칠 자리를 찾는 값이라 보통 정의에서 잘리지 않게 넉넉히 둔다.
+- **전체 900,000바이트**: 글자마다 바이트 수가 달라서 건수와 길이만으로는 1MB 를 보장하지 못한다. 봉투까지 더해 1MB 안에 들게 한다.
+- **워커 안에서 자른다**: 응답을 만들 때 자르면 워커가 큰 목록을 만들고 요청을 받는 스레드로 복제하는 비용이 그대로 남는다. 저장과 검증은 워커를 쓰지 않으므로 요청을 받는 스레드에서 같은 함수로 자른다.
+- **전체 수를 늘 싣는다**: 에러가 200건인 것과 200건만 보인 것은 다르다. 다 고쳤는데 새 에러가 나온 것처럼 보이지 않게 한다. 끝까지 세느라 시간을 쓰지 않으려고 셀 수 없을 때는 「이상」으로 알린다.
+- **`pathTruncated` 를 따로 둔다**: 줄임표만으로는 이름에 원래 `…` 가 든 경로와 가를 수 없다.
+- 기각: 에러가 많으면 목록 없이 거절하는 안. 어디부터 고칠지 알 수 없다.
+- 기각: 긴 경로를 가진 에러를 빼는 안. 틀린 곳이 있는데 알리지 않게 된다.
+- 기각: 본문 한도를 줄이는 안. 응답 크기를 직접 막지 못하고 큰 정상 정의가 들어가지 않는다([본문 한도는 1MB 다](#본문-한도는-1mb-다)).
 
 ### 자원을 만들지 않는 POST 는 200 이다
 

@@ -10,7 +10,7 @@ import {
   procedureBooksApi,
   type ProcedureBookCheckResult,
   type ProcedureBookDefinition,
-  type ProcedureBookDefinitionError,
+  type ProcedureBookDefinitionErrors,
   type ProcedureBookDetail,
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
@@ -53,7 +53,7 @@ export interface DefinitionEditor extends DefinitionEditActions {
   checkDraft: () => void;
   isChecking: boolean;
   /** 저장 · 검증 요청이 400 으로 돌려준 정의 형식 오류. */
-  saveErrors: ProcedureBookDefinitionError[] | null;
+  saveErrors: ProcedureBookDefinitionErrors | null;
   /** 저장이 409 로 막혔다. */
   conflict: boolean;
   closeConflict: () => void;
@@ -91,7 +91,7 @@ export function useDefinitionEditor({ book, onSaved }: Options): DefinitionEdito
   const t = useT();
   const [local, setLocal] = useState<LocalEdit | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ReadonlySet<string>>(() => new Set());
-  const [saveErrors, setSaveErrors] = useState<ProcedureBookDefinitionError[] | null>(null);
+  const [saveErrors, setSaveErrors] = useState<ProcedureBookDefinitionErrors | null>(null);
   const [conflict, setConflict] = useState(false);
   const [localCheck, setLocalCheck] = useState<ProcedureBookCheckResult | null>(null);
   // 변경을 버릴 때마다 올린다. 편집 폼이 이 값을 key 로 써서 칸에 남은 입력까지 새로 그린다.

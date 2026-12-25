@@ -306,9 +306,15 @@ describe('ProcedureBooksService', () => {
       expect(error).toBeInstanceOf(BadRequestException);
       const body = exceptionBody(error);
       expect(body.code).toBe(PROCEDURE_BOOK_DEFINITION_INVALID);
-      const details = body.details as { errors: Array<{ path: string }> };
+      const details = body.details as {
+        errors: Array<{ path: string }>;
+        totalErrors: number;
+        totalErrorsExact: boolean;
+      };
       expect(details.errors.length).toBeGreaterThan(0);
       expect(details.errors.map((e) => e.path)).toContain('procedures');
+      expect(details.totalErrors).toBe(details.errors.length);
+      expect(details.totalErrorsExact).toBe(true);
       expect(bookRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
 

@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 55
+version: 56
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "6669cfad8f3d378afe4e72ea61d37de1071b657f5d99103acfb733c49ef95abf"
+content_hash: "9def609b370b5953fae895e69a291b3b66b5dfe5b39591df265768b70c3a7da5"
 read_as: "approved"
 task: null
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "4b2603df7582c7d37f27b9a0f9b861424cf7eae59a58f4bc3c878caebb5a27e3"
-etag: "sha256-683c25964dc2f991c2efdca39c30df036cc094a9e63e2417973d0a11597d2308"
+mirror_sha256: "244d89ee633b226c4d51ab50cacfe55c7ceda6ae7cfea12406d0257a610db231"
+etag: "sha256-30f46b6b297b9bccbd8fa89fba52aa8251c95c76d9157f4be63d0c00f8dd7314"
 ---
 > 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 는 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,7 +22,7 @@ etag: "sha256-683c25964dc2f991c2efdca39c30df036cc094a9e63e2417973d0a11597d2308"
 
 이 문서는 에러 코드(error code, `error.code`)의 이름 규칙과 안정성 규율, 그리고 제품 전체의 에러 코드 카탈로그를 정한다. 이름 규칙(규칙 1~3)을 따르지 않지만 호환 때문에 유지하는 예외 등록 코드(historical artifact)와 더 이상 내보내지 않는 은퇴 코드(retired code)의 기록도 이 문서에 둔다.
 
-**적용 범위**: 이 규율은 `ErrorCode` const 뿐 아니라 프로젝트 전체의 에러 코드 문자열에 적용한다. API·통합·OAuth 등에서 인라인 문자열로 발행하는 코드(`CAFE24_*`, `OAUTH_*` 등)도 포함한다.
+**적용 범위**: 이 규율은 `ErrorCode` const 뿐 아니라 프로젝트 전체의 에러 코드 문자열에 적용한다. API·통합·OAuth 등에서 인라인 문자열로 발행하는 코드(`CAFE24_*`, `OAUTH_*` 등)도 포함한다. [절차집 항목 코드](#절차집-항목-코드) 둘에는 규칙 2 와 규칙 8 을 적용하지 않는다.
 
 **대표 표면은 둘이다.** 같은 파일(`nodes/core/error-codes.ts`)에 `ErrorCode` 와 `EngineErrorCode` 가 자매 const 로 있고 키가 겹치지 않는다(테스트로 고정). 파일 하나에 const 둘이라는 점이 설계의 핵심이다. `EngineErrorCode` 는 엔진만 발행하고 `ErrorCode` 는 주로 노드 핸들러가 쓰지만 엔진도 쓴다(예: `EXECUTION_TIME_LIMIT_EXCEEDED`). 그래서 카탈로그의 "엔진 수준 에러" 부류로 const 소속을 추론하지 않는다.
 
@@ -36,16 +36,16 @@ etag: "sha256-683c25964dc2f991c2efdca39c30df036cc094a9e63e2417973d0a11597d2308"
 ## 규칙
 
 1. 에러 코드 이름은 조건의 의미(무엇이 잘못됐는가)를 적는다. 어느 코드 경로에서 났는지, 도입 당시의 일시적 범위 같은 구현·역사 정보를 이름에 넣지 않는다.
-2. 표기는 `UPPER_SNAKE_CASE` 다. 노드 출력의 `output.error.code` 도 같다. 이 표기를 어긴 코드는 §3 예외 등록부에 있는 것뿐이다.
+2. 표기는 `UPPER_SNAKE_CASE` 다. 노드 출력의 `output.error.code` 도 같다. 이 표기를 어긴 코드는 §3 예외 등록부에 있는 것뿐이다. [절차집 항목 코드](#절차집-항목-코드) 둘은 대상이 아니다.
 3. 도메인 범주가 의미 있는 코드는 `<DOMAIN>_<CONDITION>` 으로 묶는 것을 권장한다(`CAFE24_*`, `OAUTH_*`, `INTEGRATION_*`). 시스템 전역 공용 코드는 prefix 없이 쓴다.
 4. 클라이언트는 코드의 의미로 분기한다. 이름의 부분 문자열이나 `message` 문자열을 파싱해 분기하지 않는다. 코드의 정의(문서 본문)가 기준이고 이름은 그 정의를 읽히게 하는 라벨이다.
 5. 에러 코드 이름 바꾸기는 호환성을 깨는 변경이다. 이름을 더 정확하게 하려는 목적만으로 바꾸지 않는다.
 6. 의미가 갈리거나 새 조건이 생기면 새 코드를 만든다. 새 코드는 처음부터 의미가 정확한 이름을 붙여 뒤에 이름을 바꿀 압력을 만들지 않는다. 다만 같은 표면(같은 엔드포인트) 안에서 구분하면 리소스가 다른 워크스페이스에 있다는 것이 드러나는 조건은 같은 코드를 쓴다([`TRIGGER_NOT_FOUND` 를 다른 워크스페이스의 워크플로우에도 쓰는 이유](CLE-API-ERRCODES-TRIGGER.md#trigger_not_found-를-다른-워크스페이스의-워크플로우에도-쓰는-이유)). 표면이 다르면 같은 뜻도 다른 코드를 쓰는 카탈로그 관행(§6.19 의 `WORKFLOW_NOT_FOUND`)과는 부딪치지 않는다. 이 단서는 한 표면 안의 조건만 묶는다. 비활성 트리거의 `TRIGGER_INACTIVE`(410)와 비활성 워크플로우의 `WORKFLOW_INACTIVE`(410)처럼 다른 워크스페이스 소속이 아닌 상태는 이 단서 밖이다. 이 규칙에는 사람이 받아들인 예외가 셋 있다. 세 예외 모두 새 조건에 기존 코드를 쓴다. 아래 세 항목에 적은 경우에만 쓰고 다른 조건이나 다른 표면으로 넓히지 않는다.
-   - 웹훅 인증(§6.10)에서 인증 설정의 기대값이 비었거나 문자열이 아니거나 읽지 못하는 경우와 헤더 이름이 문자열이 아닌 경우는 `AUTH_FAILED` 를 쓴다. 근거는 [웹훅 인증 설정의 기대값이 비었거나 읽지 못해도 `AUTH_FAILED` 를 쓴다](CLE-API-ERRCODES-TRIGGER.md#웹훅-인증-설정의-기대값이-비었거나-읽지-못해도-auth_failed-를-쓴다) 에 있다.
-   - `integration` 인증의 HTTP Request 노드가 리다이렉트를 5홉 따라간 뒤에도 `Location` 이 있는 3xx 를 받으면 사설망 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. 근거는 [에러 코드 카탈로그 — 실행 「HTTP Request 노드의 3xx 와 리다이렉트 한도 초과에 새 코드를 만들지 않았다」](CLE-API-ERRCODES-EXEC.md#http-request-노드의-3xx-와-리다이렉트-한도-초과에-새-코드를-만들지-않았다) 와 [HTTP Request 노드 — 출력과 에러 「3xx 와 리다이렉트 한도 초과의 코드를 바꾸지 않는다」](../CLE-NODE-INT/CLE-NODE-HTTP-OUTPUT.md#3xx-와-리다이렉트-한도-초과의-코드를-바꾸지-않는다) 에 있다.
-   - MakeShop 통합의 통합 재인증(`POST /api/integrations/:id/reauthorize`)과 추가 권한 요청(`POST /api/integrations/:id/request-scopes`)은 400 `MAKESHOP_CREDENTIALS_REQUIRED` 로 거절한다. 이 두 경로에만 쓴다. 근거는 [에러 코드 카탈로그 — 통합 관리 · OAuth 「MakeShop 통합 재인증 · 추가 권한 요청의 거절을 `MAKESHOP_CREDENTIALS_REQUIRED` 행에 더했다」](CLE-API-ERRCODES-INTMGMT.md#makeshop-통합-재인증--추가-권한-요청의-거절을-makeshop_credentials_required-행에-더했다) 와 [OAuth 연결과 토큰 갱신 — 재인증과 추가 권한 요청 「MakeShop 통합 재인증과 추가 권한 요청의 거절 코드를 정했다」](../CLE-INT/CLE-INT-OAUTH-REAUTH.md#makeshop-통합-재인증과-추가-권한-요청의-거절-코드를-정했다) 에 있다.
+   - 웹훅 인증(§6.10)에서 인증 설정의 기대값이 비었거나 문자열이 아니거나 읽지 못하는 경우와 헤더 이름이 문자열이 아닌 경우는 `AUTH_FAILED` 를 쓴다. 근거는 [카탈로그 — 트리거](CLE-API-ERRCODES-TRIGGER.md#웹훅-인증-설정의-기대값이-비었거나-읽지-못해도-auth_failed-를-쓴다) 에 있다.
+   - `integration` 인증의 HTTP Request 노드가 리다이렉트를 5홉 따라간 뒤에도 `Location` 이 있는 3xx 를 받으면 사설망 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. 근거는 [카탈로그 — 실행](CLE-API-ERRCODES-EXEC.md#http-request-노드의-3xx-와-리다이렉트-한도-초과에-새-코드를-만들지-않았다) 와 [HTTP Request 노드 — 출력과 에러](../CLE-NODE-INT/CLE-NODE-HTTP-OUTPUT.md#3xx-와-리다이렉트-한도-초과의-코드를-바꾸지-않는다) 에 있다.
+   - MakeShop 통합의 통합 재인증(`POST /api/integrations/:id/reauthorize`)과 추가 권한 요청(`POST /api/integrations/:id/request-scopes`)은 400 `MAKESHOP_CREDENTIALS_REQUIRED` 로 거절한다. 이 두 경로에만 쓴다. 근거는 [카탈로그 — 통합 관리 · OAuth](CLE-API-ERRCODES-INTMGMT.md#makeshop-통합-재인증--추가-권한-요청의-거절을-makeshop_credentials_required-행에-더했다) 와 [재인증과 추가 권한 요청](../CLE-INT/CLE-INT-OAUTH-REAUTH.md#makeshop-통합-재인증과-추가-권한-요청의-거절-코드를-정했다) 에 있다.
 7. 이름 규칙(규칙 1~3)을 따르지 않지만 유지하는 기존 코드는 §3 예외 등록부에 적는다. 새 코드는 예외를 선례로 삼지 않는다.
-8. 발행하는 코드는 모두 §6 카탈로그에 등재한다. HTTP 응답과 노드 `output.error.code` 가 아닌 곳(LLM 도구 결과, SSE 이벤트, 처리 넘김 출력, 활동 로그)으로 나가는 코드도 같다. 정의·발생 조건이 도메인 문서에 있으면 그 문서를 정의 문서로 적고 카탈로그는 공용 가시성을 위해 등재만 한다.
+8. 발행하는 코드는 [절차집 항목 코드](#절차집-항목-코드) 둘을 빼고 모두 §6 카탈로그에 등재한다. HTTP 응답과 노드 `output.error.code` 가 아닌 곳(LLM 도구 결과, SSE 이벤트, 처리 넘김 출력, 활동 로그)으로 나가는 코드도 같다. 정의·발생 조건이 도메인 문서에 있으면 그 문서를 정의 문서로 적고 카탈로그는 공용 가시성을 위해 등재만 한다.
 9. 발행된 적 없는 코드는 등재하지 않는다. 문서 표에만 있고 코드가 한 번도 내지 않은 코드는 이름 바꾸기가 아니라 기록 실수이므로 등재를 지우고 그 자리에 실측을 남긴다. 사람이 정했지만 아직 구현하지 않은 코드는 표에 넣지 않는다. 해당 절의 표 아래 문장에 상태 코드와 조건을 적고 구현 Task 가 있으면 함께 적는다. 발행과 함께 표에 등재한다. 그 코드를 정의하는 영역 문서는 자기 표에 미구현 표시를 붙여 먼저 적을 수 있다.
 10. 교체한 옛 코드는 §5 은퇴 코드 표에 흡수 등급과 함께 남긴다.
 
@@ -58,6 +58,19 @@ etag: "sha256-683c25964dc2f991c2efdca39c30df036cc094a9e63e2417973d0a11597d2308"
 **도메인 prefix (규칙 3)**: `VALIDATION_ERROR` 같은 시스템 전역 공용 코드(§6.1, §6.4)는 prefix 없이 쓰는 기존 범주다. 규칙 3 이 공용 코드는 prefix 없이 쓴다고 정했으므로 이름 규칙의 예외가 아니고 §3 에 올리지 않는다.
 
 **prefix 없는 공용 코드 `INVALID_TOOL_ARGUMENTS`**: AI 에이전트의 tool_use 인자 검증 실패 코드([MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md))는 `MCP_` prefix 를 붙이지 않는다. MCP 전용이 아니라 어느 도구 프로바이더든 쓸 수 있는 LLM 인자 검증 범주로 정했기 때문이다(`VALIDATION_ERROR` 와 같은 부류). LLM 이 `tool_result.error` 로 이 값을 보고 다음 턴에 인자를 고치므로 값이 곧 계약이고 이름을 바꾸면 호환만 깨진다. 등재 행은 §6.23 이다.
+
+### 절차집 항목 코드
+
+아래 두 `code` 는 절차집 API 가 응답 항목마다 싣는 이름이다. 규칙 2(표기)와 규칙 8(등재)을 적용하지 않는다. 둘 다 kebab-case 이고 정본은 정하는 문서가 가리키는 백엔드 표다.
+
+| 자리 | 예 | 정하는 문서 |
+| --- | --- | --- |
+| 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors[].code` | `unlisted-value` | [정의 형식 에러 항목](../CLE-SOP/CLE-SOP-BOOK-UI-API.md#정의-형식-에러-항목) |
+| 승인 검증 결과의 `issues[].code`. 응답의 `check`(검증 · 저장 · 가져오기 · 불러오기), 승인 422 의 `details.check`, 저장된 버전의 경고에 실린다 | `binding-missing` | [승인 검증 「결과 형식」](../CLE-SOP/CLE-SOP-BOOK-CHECK.md#결과-형식) |
+
+- 화면이 문장을 고르거나 판정을 부르는 이름이다. 요청이 왜 실패했는지는 봉투의 `code` 로 가르고 봉투의 `code` 에는 규칙을 모두 적용한다.
+- 이 둘에만 쓴다. 다른 응답의 항목에 싣는 `code`(검증 에러의 `details[].code` 등)는 규칙을 그대로 따른다.
+- 그래프 경고의 `ruleId` 는 키가 `code` 가 아니고 규칙의 ID 라서 처음부터 이 문서의 대상이 아니다.
 
 ## 2. 안정성과 이름 바꾸기
 
@@ -188,6 +201,16 @@ etag: "sha256-683c25964dc2f991c2efdca39c30df036cc094a9e63e2417973d0a11597d2308"
 ### 책임을 나누는 이유
 
 이 문서는 이름 규율과 카탈로그만 맡고 응답 봉투·상태 코드 선택·노드 출력 형태는 개요에 적은 문서가 맡는다. 각 축을 나눠 따로 발전시키고 책임이 겹치지 않게 한다.
+
+### 절차집 항목 코드 둘은 표기와 등재에서 뺀다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-53M28J` 다. 적용 범위가 에러 코드 문자열 전체라서 [절차집 항목 코드](#절차집-항목-코드)도 규칙을 어긴 것으로 읽혔다.
+
+- 클라이언트가 실패를 가르는 값이 아니다. 검사나 문장을 더할 때마다 늘어서 카탈로그에 올리면 실패 원인을 찾는 표에 화면 문장의 목록이 섞인다.
+- 기각: 대문자 표기로 바꾸는 안. 저장된 버전의 경고에 옛 이름이 남고 봉투의 에러 코드와 구분하기 어려워진다.
+- 기각: 「문장을 고르는 코드는 뺀다」처럼 넓게 적는 안. 새 응답이 봉투 규칙을 피하는 근거로 쓰일 수 있다.
 
 ### 카탈로그 완결성 작업의 경위
 

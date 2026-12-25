@@ -254,7 +254,7 @@ export default function ProcedureBookDetailPage({
         )}
         {canEdit && editor.saveErrors && (
           <div role="alert" className="space-y-1">
-            <DefinitionErrorList errors={editor.saveErrors} />
+            <DefinitionErrorList {...editor.saveErrors} />
           </div>
         )}
         {book.latestVersion?.needsReapproval && (

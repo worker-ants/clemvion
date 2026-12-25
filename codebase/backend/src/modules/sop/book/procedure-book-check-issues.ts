@@ -59,6 +59,7 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS = [
   'ambiguous-value-label',
   'strict-with-llm-acquire',
   'strict-default',
+  'unreadable-default',
   'outcome-check-on-read',
   'outcome-check-not-read',
   'bad-outcome-condition',

@@ -40,6 +40,7 @@ import {
   FORBIDDEN_NOT_A_MEMBER,
   forbiddenForRole,
 } from '../../../common/swagger';
+import { MAX_DEFINITION_ERRORS } from '../book/procedure-book-error-limits';
 import { ApproveProcedureBookDto } from './dto/approve-procedure-book.dto';
 import { CheckProcedureBookDto } from './dto/check-procedure-book.dto';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
@@ -83,6 +84,9 @@ const PAYLOAD_TOO_LARGE = '본문이 1MB 를 넘음(PAYLOAD_TOO_LARGE)';
 const IMPORT_TIMEOUT = `YAML 처리가 ${PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS / 1_000}초를 넘어 멈춤(PROCEDURE_BOOK_IMPORT_TIMEOUT). 아무것도 저장하지 않는다`;
 const IMPORT_QUEUE_FULL = `기다리는 가져오기가 ${PROCEDURE_BOOK_IMPORT_MAX_WAITING}건이라 받지 않음(SERVICE_UNAVAILABLE). 같은 요청을 다시 보낼 수 있다`;
 const TOO_MANY_FILES = `files 가 ${PROCEDURE_BOOK_IMPORT_MAX_FILES}개를 넘음`;
+const DEFINITION_ERROR_LIMITS =
+  `앞에서부터 최대 ${MAX_DEFINITION_ERRORS}건이고 크기가 크면 더 적게 싣는다. 긴 경로는 잘라서 pathTruncated 를 함께 싣는다. ` +
+  'details.totalErrors 에 찾은 수, details.totalErrorsExact 에 그 수가 정확한지';
 const REVISION_CONFLICT =
   '다른 요청이 먼저 초안을 바꿈(PROCEDURE_BOOK_REVISION_CONFLICT, details.currentRevision)';
 const VERSION_PARAM = {
@@ -143,7 +147,7 @@ export class ProcedureBooksController {
   @ApiBadRequestResponse({
     description:
       `입력값 검증 실패(VALIDATION_ERROR. templateKey 와 files 를 함께 줌, ${TOO_MANY_FILES} 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림` +
-      '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params)',
+      `(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params, ${DEFINITION_ERROR_LIMITS})`,
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -191,8 +195,7 @@ export class ProcedureBooksController {
     description: '저장한 절차집과 초안 검증 결과',
   })
   @ApiBadRequestResponse({
-    description:
-      '입력값 검증 실패(VALIDATION_ERROR) 또는 정의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params)',
+    description: `입력값 검증 실패(VALIDATION_ERROR) 또는 정의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params, ${DEFINITION_ERROR_LIMITS})`,
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -249,7 +252,7 @@ export class ProcedureBooksController {
   @ApiBadRequestResponse({
     description:
       `입력값 검증 실패(VALIDATION_ERROR. ${TOO_MANY_FILES} 포함) 또는 YAML 을 읽지 못하거나 구조가 틀림` +
-      '(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params). 초안은 그대로다',
+      `(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 파일 · 줄 · 열 · 경로와 code · message · params, ${DEFINITION_ERROR_LIMITS}). 초안은 그대로다`,
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -281,8 +284,7 @@ export class ProcedureBooksController {
     description: '승인 검증 결과. 오류가 있어도 200 이다',
   })
   @ApiBadRequestResponse({
-    description:
-      '입력값 검증 실패(VALIDATION_ERROR) 또는 준 정의의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params)',
+    description: `입력값 검증 실패(VALIDATION_ERROR) 또는 준 정의의 구조 오류(PROCEDURE_BOOK_DEFINITION_INVALID, details.errors 에 경로와 code · message · params, ${DEFINITION_ERROR_LIMITS})`,
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })

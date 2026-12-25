@@ -1,11 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
-import { editProcedure, runnerBook } from '../runner/__tests__/sop-runner-book';
+import {
+  editProcedure,
+  runnerBook,
+  runnerBookInput,
+} from '../runner/__tests__/sop-runner-book';
+import { normalizeTestDefinition } from '../runner/__tests__/sop-test-book';
 import {
   compileProcedureBook,
   type CompiledProcedureBook,
 } from './procedure-book-compile';
+import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
 import {
   isInternalField,
   needNamesReadingInternalField,
@@ -189,27 +195,100 @@ describe('isInternalField', () => {
   });
 });
 
+const evalDir = join(__dirname, '..', '..', '..', '..', 'eval', 'sop');
+
+function goldenDefinition(): ProcedureBookDefinition {
+  const imported = importProcedureBookYaml(
+    ['fixtures/book.yaml', 'fixtures/knowledge.yaml'].map((name) => ({
+      name,
+      content: readFileSync(join(evalDir, name), 'utf8'),
+    })),
+  );
+  if (!imported.ok) throw new Error(JSON.stringify(imported.errors));
+  return imported.definition;
+}
+
+const templateDefinition = (): ProcedureBookDefinition =>
+  findProcedureBookTemplate('cafe24-cs-standard')!.definition;
+
+/** 정의 검사는 원본 정의에서, runner 는 컴파일 결과에서 이름을 모은다. 두 결과가 갈리면 경고와 표시가 어긋난다. */
+describe('원본 정의와 컴파일 결과에서 모은 이름이 같다', () => {
+  const memoStep = {
+    api: 'orders.get',
+    params: { orderNo: '주문번호' },
+    path: 'memo',
+  };
+  const stringType = { kind: 'string' };
+
+  /** `address` 의 값을 `exchange` 가 상속한다. 같은 이름을 고쳐 적거나 새 값을 더할 수 있다. */
+  const inheriting = (
+    parent: Record<string, unknown>,
+    child: Record<string, unknown>,
+  ): ProcedureBookDefinition => {
+    const input = runnerBookInput();
+    editProcedure(input, 'address', {
+      needs: {
+        주문번호: { type: stringType },
+        주소: { type: stringType },
+        ...parent,
+      },
+    });
+    editProcedure(input, 'exchange', { extends: 'address', needs: child });
+    return normalizeTestDefinition(input);
+  };
+
+  it.each([
+    ['골든 절차집', goldenDefinition, 1],
+    ['템플릿 cafe24-cs-standard', templateDefinition, 1],
+    [
+      '상속한 절차만 조회 단계를 적었다',
+      () => inheriting({ 사유: { type: stringType, acquire: [memoStep] } }, {}),
+      2,
+    ],
+    [
+      '상속받은 절차가 같은 값을 고객에게 묻게 고쳤다',
+      () =>
+        inheriting(
+          { 사유: { type: stringType, acquire: [memoStep] } },
+          { 사유: { type: stringType, acquire: ['ask'] } },
+        ),
+      2,
+    ],
+    [
+      '상속받은 절차가 같은 값을 조회 단계로 고쳤다',
+      () =>
+        inheriting(
+          { 사유: { type: stringType, acquire: ['ask'] } },
+          { 사유: { type: stringType, acquire: [memoStep] } },
+        ),
+      2,
+    ],
+  ])('%s', (_label, load, atLeast) => {
+    const definition = load();
+    const compiled = compileProcedureBook(definition);
+    const fromDefinition = [...needNamesReadingInternalField(definition)];
+    const fromCompiled = [...needNamesReadingInternalField(compiled)];
+
+    expect(fromCompiled.sort()).toEqual(fromDefinition.sort());
+    // 상속이 있고 모은 이름도 있어야 비교한 것이 된다.
+    expect(
+      compiled.procedures.some(
+        (procedure) => procedure.inheritedFrom.length > 0,
+      ),
+    ).toBe(true);
+    expect(fromDefinition.length).toBeGreaterThanOrEqual(atLeast);
+  });
+});
+
 /**
  * 내부용 필드를 읽는 값에 기본값을 적은 절차집은 저장소에 없다. 생기면 그 값이 확인 카드에서 빠지므로 의도한 것인지
  * 확인하고 이 테스트를 고친다.
  */
 describe('저장소의 절차집에는 내부용 필드를 읽는 값의 기본값이 없다', () => {
-  const evalDir = join(__dirname, '..', '..', '..', '..', 'eval', 'sop');
-
-  const goldenBook = (): CompiledProcedureBook => {
-    const imported = importProcedureBookYaml(
-      ['fixtures/book.yaml', 'fixtures/knowledge.yaml'].map((name) => ({
-        name,
-        content: readFileSync(join(evalDir, name), 'utf8'),
-      })),
-    );
-    if (!imported.ok) throw new Error(JSON.stringify(imported.errors));
-    return compileProcedureBook(imported.definition);
-  };
+  const goldenBook = (): CompiledProcedureBook =>
+    compileProcedureBook(goldenDefinition());
   const templateBook = (): CompiledProcedureBook =>
-    compileProcedureBook(
-      findProcedureBookTemplate('cafe24-cs-standard')!.definition,
-    );
+    compileProcedureBook(templateDefinition());
 
   const defaultNames = (book: CompiledProcedureBook): string[] => [
     ...new Set(
