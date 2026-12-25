@@ -287,8 +287,8 @@ export function hasValue(
 /**
  * 근거 구간의 글에서 값을 끌어낼 수 있는지 코드로 본다. 값을 새로 만들지 않고 맞는지만 본다.
  * - 글: 공백과 대소문자를 무시하고 구간 안에 값이 있다.
- * - 수: 구간의 숫자나 「3만 5천」 같은 한국어 단위 표기가 값과 같다. 쉼표는 천 단위 자리에 맞으면 한 수로 읽고 맞지
- *   않으면 구분자로 본다. 「1,5」 는 1 과 5 이고 15 의 근거가 아니다.
+ * - 수: 구간의 숫자나 「3만 5천」 「1.5만」 같은 한국어 단위 표기가 값과 같다. 쉼표는 천 단위 자리에 맞으면 한 수로 읽고
+ *   맞지 않으면 구분자로 본다. 「1,5」 는 1 과 5 이고 15 의 근거가 아니다. 부호도 함께 본다. 「-3」 은 3 의 근거가 아니다.
  * - 날짜(YYYY-MM-DD): 그 문자열이 있거나 구간에 월과 일이 숫자로 있다.
  * - 불리언: 구간이 비어 있지 않다. 예 · 아니오는 근거 문장 자체가 근거다.
  */
@@ -322,18 +322,44 @@ const KOREAN_UNITS: Record<string, number> = {
   억: 100_000_000,
 };
 
-/** 구간에 나오는 수. 숫자열과 숫자 + 한국어 단위 묶음을 읽는다. */
+const DIGITS = String.raw`\d+(?:\.\d+)?`;
+const UNIT = `[${Object.keys(KOREAN_UNITS).join('')}]`;
+
+/**
+ * 부호, 그다음 「3만 5천」 「1.5만」 같은 한국어 단위 묶음이나 숫자 하나. 부호는 처음이거나 공백 · 여는 괄호(`\p{Ps}`) 뒤에서
+ * 숫자에 바로 붙었을 때만 읽는다. 「3-5개」 「A-3」 의 붙임표는 부호가 아니다.
+ */
+const SPAN_AMOUNT = new RegExp(
+  String.raw`((?<=^|[\s\p{Ps}])[+-])?(?:((?:${DIGITS}\s*${UNIT}+\s*)+(?:${DIGITS})?)|(${DIGITS}))`,
+  'gu',
+);
+
+/** 묶음 안의 숫자 하나와 바로 붙은 단위 */
+const GROUP_NUMBER = new RegExp(`(${DIGITS})(${UNIT})?`, 'g');
+
+/** 묶음 안의 정수부 · 소수부 · 단위 */
+const GROUP_PART = new RegExp(
+  String.raw`(\d+)(?:\.(\d+))?\s*(${UNIT}*)\s*`,
+  'g',
+);
+
+/** 구간에 나오는 수. 숫자 하나하나와, 숫자 + 한국어 단위 묶음 전체를 읽는다. 부호는 묶음과 그 첫 숫자에 붙는다. */
 function numbersInSpan(span: string): number[] {
-  const text = joinThousands(span);
   const numbers: number[] = [];
-  for (const match of text.matchAll(/\d+(?:\.\d+)?/g)) {
-    const parsed = Number(match[0]);
-    if (Number.isFinite(parsed)) numbers.push(parsed);
-  }
-  // 「3만 5천」「1억 2천만」 같은 묶음
-  for (const match of text.matchAll(/(?:\d+\s*[십백천만억]+\s*)+(?:\d+)?/g)) {
-    const parsed = parseKoreanAmount(match[0]);
-    if (parsed !== null) numbers.push(parsed);
+  for (const match of joinThousands(span).matchAll(SPAN_AMOUNT)) {
+    const [, sign, group, single] = match;
+    const direction = sign === '-' ? -1 : 1;
+    if (group === undefined) {
+      numbers.push(Number(single) * direction);
+      continue;
+    }
+    for (const part of group.matchAll(GROUP_NUMBER)) {
+      const [, digits, unit] = part;
+      // 단위에 바로 붙은 소수는 묶음으로만 읽는다. 「1.5만」 은 15000 이고 1.5 가 아니다.
+      if (unit !== undefined && digits.includes('.')) continue;
+      numbers.push(Number(digits) * (part.index === 0 ? direction : 1));
+    }
+    numbers.push(parseKoreanAmount(group) * direction);
   }
   return numbers;
 }
@@ -349,18 +375,20 @@ function joinThousands(span: string): string {
   );
 }
 
-/** 쉼표가 없는 묶음 하나를 읽는다. */
-function parseKoreanAmount(text: string): number | null {
+/**
+ * 쉼표와 부호가 없는 묶음 하나를 읽는다. 소수가 있으면 가장 긴 소수부만큼 모든 수의 자리를 올려 정수로 셈하고 끝에 되돌린다.
+ * 소수에 바로 곱하면 1.15 × 1억이 114999999.99999999 가 된다.
+ */
+function parseKoreanAmount(text: string): number {
+  const parts = [...text.matchAll(GROUP_PART)];
+  const places = Math.max(
+    ...parts.map(([, , fraction = '']) => fraction.length),
+  );
   let total = 0;
   let section = 0;
-  let found = false;
-  for (const match of text
-    .replace(/\s+/g, '')
-    .matchAll(/(\d+)?([십백천만억]*)/g)) {
-    if (match[0] === '') continue;
-    const base = match[1] === undefined ? 1 : Number(match[1]);
-    let value = base;
-    for (const unit of match[2]) {
+  for (const [, integer, fraction = '', units] of parts) {
+    let value = Number(integer + fraction.padEnd(places, '0'));
+    for (const unit of units) {
       const multiplier = KOREAN_UNITS[unit];
       if (multiplier >= 10_000) {
         section = (section + value) * multiplier;
@@ -372,7 +400,6 @@ function parseKoreanAmount(text: string): number | null {
       }
     }
     section += value;
-    found = true;
   }
-  return found ? total + section : null;
+  return (total + section) / 10 ** places;
 }
