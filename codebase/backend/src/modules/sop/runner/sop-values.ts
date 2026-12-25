@@ -1,6 +1,7 @@
 /**
  * 값 다루기: 응답 경로 읽기, 스키마 계층 검사, 근거 구간 확인, 엄격한 참조값 출처 판정.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」 「근거 확인」 「3계층 검증」, `CLE-SOP-BOOK-SCHEMA` 「응답 경로」.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득」 「근거 확인」, `CLE-SOP-TURN-VALID-CHECK` 「3계층 검증」,
+ * `CLE-SOP-BOOK-SCHEMA` 「응답 경로」.
  */
 import type { ProcedureBookNeed } from '../book';
 import {
@@ -177,7 +178,7 @@ const NUMBER_TEXT = /^[+-]?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
  * 글을 수로 읽는다. 받는 표기가 아니면 undefined 다. `Number()` 만 쓰면 「1,5」 가 15, 「0x10」 이 16 이 되어 고객이 쓴 것과
  * 다른 수로 카드나 주문이 만들어진다. 받는 표기의 표는 `codebase/shared-fixtures/sop/number-text.json` 이고 웹채팅 ·
  * 편집기의 확인 카드도 같은 표로 시험한다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「수 표기」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-CHECK` 「수 표기」.
  */
 export function parseNumberText(text: string): number | undefined {
   const trimmed = text.trim();
