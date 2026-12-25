@@ -620,3 +620,66 @@ describe("widgetReducer — SOP 카드 응답(SOP_CARD_SENT)", () => {
     expect(s.pending).toBe(SOP_PENDING);
   });
 });
+
+// 재전송된 지난 이벤트가 지금 대기와 말풍선을 건드리지 않는지(CLE-T-HX2X03 · CLE-T-JQQC4T). 이벤트 순서대로 흘리는
+// 시험은 `widget/use-widget-message-order.test.ts` 에 있다.
+describe("widgetReducer — 지난 이벤트", () => {
+  const user = (text: string, at: number): DisplayMessage => ({ role: "user", text, source: "ai_user", nodeId: "a", at });
+  const bot = (text: string, at: number): DisplayMessage => ({ role: "assistant", text, source: "ai_assistant", nodeId: "a", at });
+  const waiting = (nodeId: string, threadMessages: DisplayMessage[], at?: number, threadPosition = threadMessages.length - 1) =>
+    ({ type: "WAITING", interaction: { type: "ai_conversation", nodeId }, threadMessages, threadPosition, at }) as const;
+  const current = widgetReducer(initialState, waiting("now", [user("q1", 10), bot("a1", 20)]));
+  const presentations = [{ output: { rendered: "표" } }];
+
+  it("스레드가 짧고 시각도 앞선 대기는 지금 대기를 바꾸지 않는다", () => {
+    expect(widgetReducer(current, waiting("past", [], 5))).toBe(current);
+  });
+  it("시각만 앞섰으면 새 대기로 받는다(서버 사이의 시계 차이)", () => {
+    const s = widgetReducer(current, waiting("next", [user("q1", 10), bot("a1", 20), user("q2", 15)], 16));
+    expect(s.pending?.nodeId).toBe("next");
+  });
+  it("스레드만 짧으면 새 대기로 받는다(순번을 새로 매긴 스레드)", () => {
+    expect(widgetReducer(current, waiting("next", [], 30)).pending?.nodeId).toBe("next");
+  });
+  it("상태 조회로 받은 대기는 시각이 없어도 받는다", () => {
+    expect(widgetReducer(current, waiting("next", [])).pending?.nodeId).toBe("next");
+  });
+  it("스레드가 없는 대기(버튼 · 폼)를 거쳐도 앞에서 받은 스레드 위치를 기억한다", () => {
+    const buttons = widgetReducer(current, { type: "WAITING", interaction: { type: "buttons", nodeId: "buttons" }, at: 30 });
+    expect(widgetReducer(buttons, waiting("past", [], 5)).pending?.nodeId).toBe("buttons");
+  });
+  it("다시 복원하면 앞에서 받은 스레드 위치를 잊는다", () => {
+    const restored = widgetReducer(current, { type: "RESTORED", executionId: "e2" });
+    expect(widgetReducer(restored, waiting("next", [], 5)).pending?.nodeId).toBe("next");
+  });
+
+  it("INPUT_TAKEN 은 기다리는 중에만, 지난 이벤트가 아닐 때만 입력을 닫는다", () => {
+    const taken = widgetReducer(current, { type: "INPUT_TAKEN", at: 25 });
+    expect(taken).toMatchObject({ phase: "streaming", pending: null });
+    expect(widgetReducer(current, { type: "INPUT_TAKEN", at: 11 })).toBe(current);
+    const ended = widgetReducer(current, { type: "ENDED" });
+    expect(widgetReducer(ended, { type: "INPUT_TAKEN", at: 25 })).toBe(ended);
+  });
+
+  it("표시물이 말풍선 뒤에 오면 서버가 처리한 것이라 나중에 실패로 끝나도 말풍선을 거두지 않는다", () => {
+    const sent = widgetReducer(current, { type: "USER_MESSAGE", text: "q2", localId: "m1" });
+    const shown = widgetReducer(sent, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 30 });
+    const failed = widgetReducer(shown, { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "m1" } });
+    expect(failed.messages.map((m) => m.text)).toEqual(["q1", "a1", "q2", ""]);
+    expect(failed.composerDraft).toBeUndefined();
+  });
+  it("지난 표시물이 앞에 끼어도 실패한 말풍선만 거둔다", () => {
+    const sent = widgetReducer(current, { type: "USER_MESSAGE", text: "q2", localId: "m1" });
+    const shown = widgetReducer(sent, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 15 });
+    const failed = widgetReducer(shown, { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "m1" } });
+    expect(failed.messages.map((m) => m.text)).toEqual(["q1", "", "a1"]);
+    expect(failed.composerDraft).toEqual({ text: "q2" });
+  });
+  it("접힌 패널의 읽지 않음 수는 새로 온 표시물만 센다", () => {
+    const fresh = widgetReducer(current, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 30 });
+    expect(fresh.unread).toBe(1);
+    const old = widgetReducer(current, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 15 });
+    expect(old.unread).toBe(0);
+    expect(widgetReducer({ ...current, open: true }, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 30 }).unread).toBe(0);
+  });
+});

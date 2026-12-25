@@ -5,6 +5,7 @@
 // - turn.source(백엔드 5값)→말풍선 role 축약: presentation_user·ai_user→user, 그 외→assistant (roleOf).
 //   명시 turn.role 이 있으면 그것이 우선(라이브 dispatch·구형 fixture 호환).
 
+import { serverTime } from "./eia-events";
 import type { ConversationThread, ConversationTurn, TurnSource } from "./eia-types";
 
 const USER_INPUT_MARKER = /\[\/?user-input\]/g;
@@ -23,6 +24,12 @@ export interface DisplayMessage {
   source: TurnSource;
   /** inline presentation 페이로드(carousel/table/chart/template). */
   presentations?: Array<Record<string, unknown>>;
+  /** 메시지를 낸 노드. 낙관적 말풍선에는 없다. */
+  nodeId?: string;
+  /** 서버 시각(epoch ms). 스레드 항목은 쌓은 시각, 이벤트는 낸 시각이다. 낙관적 말풍선에는 없다. */
+  at?: number;
+  /** 표시 노드의 결과(`execution.message`). 대화 스레드에 없는 메시지라 합칠 때 따로 다룬다(`message-order`). */
+  displayOnly?: true;
 }
 
 /**
@@ -45,21 +52,55 @@ function roleOf(turn: ConversationTurn): "user" | "assistant" {
   return "assistant";
 }
 
+/**
+ * 앞 노드가 이미 받은 고객 메시지를 다음 노드가 사용자 프롬프트로 넘겨받아 다시 쌓은 항목인지.
+ *
+ * 단일 턴 AI 에이전트는 프롬프트를 `ai_user` 로 쌓는다. 프롬프트가 고객 메시지면 같은 말이 스레드에 두 번 있고,
+ * SOP 에이전트가 범위 밖 메시지를 모아 넘기면 줄바꿈으로 이은 글이 한 번 더 있다. 고객은 한 번만 말했으므로
+ * 화면에는 그리지 않는다. 바로 앞이 다른 노드가 받은 고객 메시지일 때만 본다. 그 사이에 답이 있으면 고객이 다시
+ * 말한 것이다.
+ */
+function repeatsCustomerMessages(turn: DisplayMessage, shown: DisplayMessage[]): boolean {
+  if (turn.source !== "ai_user" || turn.nodeId === undefined || shown.at(-1)?.role !== "user") return false;
+  const text = turn.text.trim();
+  let joined: string | undefined;
+  for (const earlier of shown.filter((m) => m.role === "user").reverse()) {
+    if (earlier.nodeId === undefined || earlier.nodeId === turn.nodeId) return false;
+    joined = joined === undefined ? earlier.text.trim() : `${earlier.text.trim()}\n${joined}`;
+    if (joined === text) return true;
+    if (joined.length >= text.length) return false;
+  }
+  return false;
+}
+
 /** conversationThread.turns → 표시 메시지. raw text 직접 노출 대신 strip+메타 분기.
- *  텍스트가 비어도 presentation 이 있으면 메시지로 포함(inline presentation 전용 turn). */
+ *  텍스트가 비어도 presentation 이 있으면 메시지로 포함(inline presentation 전용 turn).
+ *  다음 노드가 다시 쌓은 고객 메시지는 뺀다(`repeatsCustomerMessages`). */
 export function threadToMessages(thread: ConversationThread | undefined): DisplayMessage[] {
-  if (!thread?.turns?.length) return [];
-  return thread.turns
-    .filter(
-      (t) =>
-        (typeof t.text === "string" && t.text.length > 0) ||
-        (Array.isArray(t.presentations) && t.presentations.length > 0),
-    )
-    .map((t) => ({
+  const shown: DisplayMessage[] = [];
+  for (const t of thread?.turns ?? []) {
+    const hasText = typeof t.text === "string" && t.text.length > 0;
+    const hasPresentations = Array.isArray(t.presentations) && t.presentations.length > 0;
+    if (!hasText && !hasPresentations) continue;
+    const message: DisplayMessage = {
       role: roleOf(t),
       text: typeof t.text === "string" ? stripUserInputMarkers(t.text) : "",
       nodeLabel: t.nodeLabel,
       source: (t.source as TurnSource) ?? "live", // 누락 시 live 폴백
       presentations: Array.isArray(t.presentations) ? t.presentations : undefined,
-    }));
+      nodeId: t.nodeId,
+      at: serverTime(t.timestamp),
+    };
+    if (!repeatsCustomerMessages(message, shown)) shown.push(message);
+  }
+  return shown;
+}
+
+/**
+ * 스레드가 어디까지 왔는지. 마지막 항목의 순번이고, 항목이 아직 없으면 -1 이다. 스레드가 없거나 순번을 모르면
+ * `undefined`.
+ */
+export function threadPosition(thread: ConversationThread | undefined): number | undefined {
+  if (!thread?.turns) return undefined;
+  return thread.turns.length === 0 ? -1 : thread.turns.at(-1)?.seq;
 }

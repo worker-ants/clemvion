@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { stripUserInputMarkers, threadToMessages } from "./conversation";
+import { stripUserInputMarkers, threadPosition, threadToMessages } from "./conversation";
 import { classifyPresentation, toCarousel, toChart, toTable, toTemplate } from "./presentation";
-import type { ConversationThread } from "./eia-types";
+import type { ConversationThread, ConversationTurn } from "./eia-types";
 import { payloadOf } from "@/test-support/presentation-fixtures";
 
 describe("stripUserInputMarkers", () => {
@@ -183,5 +183,40 @@ describe("threadToMessages — 복원 thread 의 PresentationPayload", () => {
     expect(msgs).toHaveLength(1);
     expect(msgs[0].role).toBe("assistant");
     expect(classifyPresentation(msgs[0].presentations![0])).toBe("chart");
+  });
+});
+
+describe("threadToMessages — 다음 노드가 다시 쌓은 고객 메시지", () => {
+  const asked = (nodeId: string | undefined, text: string) => ({ source: "ai_user" as const, nodeId, text });
+  const answered = (nodeId: string, text: string) => ({ source: "ai_assistant" as const, nodeId, text });
+  const texts = (turns: ConversationTurn[]) => threadToMessages({ turns }).map((m) => m.text);
+
+  it("바로 앞 고객 메시지를 그대로 넘겨받은 항목은 뺀다", () => {
+    expect(texts([asked("sop", "환불"), asked("ai", "환불"), answered("ai", "네")])).toEqual(["환불", "네"]);
+  });
+  it("모아 넘긴 메시지를 줄바꿈으로 이은 항목은 뺀다", () => {
+    expect(texts([asked("sop", "a"), answered("sop", "네?"), asked("sop", "b"), asked("ai", "a\nb")])).toEqual(["a", "네?", "b"]);
+  });
+  it("버튼 · 폼으로 받은 고객 메시지를 넘겨받아도 뺀다", () => {
+    expect(texts([{ source: "presentation_user", nodeId: "menu", text: "상담" }, asked("ai", "상담")])).toEqual(["상담"]);
+  });
+  it.each<[string, ConversationTurn[]]>([
+    ["글이 다르다", [asked("sop", "환불"), asked("ai", "고객 문의: 환불")]],
+    ["앞 메시지의 끝부분만 같다", [asked("sop", "빠른 환불"), asked("ai", "환불")]],
+    ["사이에 답이 있다", [asked("sop", "환불"), answered("sop", "네"), asked("ai", "환불")]],
+    ["같은 노드가 받았다", [asked("sop", "환불"), asked("sop", "환불")]],
+    ["노드를 모른다", [asked(undefined, "환불"), asked(undefined, "환불")]],
+    ["앞 메시지가 없다", [asked("ai", "환불")]],
+  ])("%s → 고객이 한 말로 그린다", (_name, turns) => {
+    expect(texts(turns)).toEqual(turns.map((t) => t.text));
+  });
+});
+
+describe("threadPosition", () => {
+  it("마지막 항목의 순번이고 항목이 없으면 -1, 스레드가 없으면 undefined", () => {
+    expect(threadPosition({ turns: [{ seq: 498 }, { seq: 499 }] })).toBe(499);
+    expect(threadPosition({ turns: [] })).toBe(-1);
+    expect(threadPosition(undefined)).toBeUndefined();
+    expect(threadPosition({ turns: [{ text: "순번 없는 항목" }] })).toBeUndefined();
   });
 });
