@@ -200,7 +200,7 @@ export function isIdentityInvalidError(err: unknown): boolean {
 
 /**
  * 고객 식별 거부 사유(`error.details.reason`, 예: `expired`). 진단 로그에만 쓴다. 없으면 `"unknown"`.
- * 사유는 서버가 정한 짧은 코드라 서명 · 시크릿을 담지 않는다(CLE-WEBCHAT-IDENTITY 「오류」).
+ * 사유는 서버가 정한 짧은 코드라 서명 · 시크릿을 담지 않는다(CLE-WEBCHAT-IDENTITY 「실패 처리」).
  */
 export function identityInvalidReason(err: unknown): string {
   const body = err instanceof EiaError ? (err.detail as { error?: { details?: { reason?: unknown } } } | undefined) : undefined;

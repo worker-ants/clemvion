@@ -33,7 +33,7 @@ import { rawValue } from './sop-values';
 
 /**
  * 절차집이 코드값에 붙인 이름(`labels`)을 LLM 입력과 고객 화면에 쓰는가.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 이름」, `CLE-SOP-TURN-HITL` 「카드 응답」, Task `CLE-T-X2K23B`.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「값 이름」, `CLE-SOP-TURN-HITL` 「카드 응답」, Task `CLE-T-X2K23B`.
  */
 
 const REASON = {

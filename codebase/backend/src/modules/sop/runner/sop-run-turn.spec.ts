@@ -3739,7 +3739,7 @@ describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
     const call = eventsOf(second, 'tool_call').find(
       (event) => event.data.contractId === 'orders.cancel',
     );
-    // CLE-SOP-TURN-VALID 「LLM 에 넘기는 데이터」: 실행 인자를 싣는 추적에는 내부용 값도 그대로 실린다.
+    // CLE-SOP-TURN-VALID-ACCESS 「LLM 에 넘기는 데이터」: 실행 인자를 싣는 추적에는 내부용 값도 그대로 실린다.
     expect(call?.data.args).toMatchObject({
       memo: { value: 'MEMO-HOLD-7', source: 'api' },
     });
@@ -3842,7 +3842,7 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
 
   /**
    * 취소 절차의 조건이 주문 조회의 `memo`(내부용 출력 필드)에서 읽은 값을 참조한다.
-   * 근거: NERV `CLE-SOP-TURN-VALID` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「넘김 결과」, Task `CLE-T-4B9RE7`.
+   * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL` 「넘김 결과」, Task `CLE-T-4B9RE7`.
    */
   function setupInternalCondition(
     memo: string,

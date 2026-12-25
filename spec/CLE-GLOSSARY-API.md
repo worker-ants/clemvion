@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-API"
 title: "용어 사전 — API 와 개발 규약"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "4b52a5fc62c9c7407ea76074019c2df91c85159516a181d0c905ec901f333ae9"
+content_hash: "f0002bc2c732dedfb8b7990ef662b8dc93681a815b5d5f18f1f3a107fba0f82d"
 read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "2f313ad98f3c2b4cb98b2eed7674d5eb3432603bf2bc27eb4f11f6ede6f67f30"
-etag: "sha256-cdec312268d94f0b1362b882a1538903b34b5228d388f6d9a6fcf7b32a867f15"
+mirror_sha256: "8647017c528c19ed85979f50803ad846217a680d5b568e4729792b91793802dc"
+etag: "sha256-657316a1bc34e70e86738aa1e6690b021b77e9fc7dd2f6dbd5cc66fded4a0ae8"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「API 와 개발 규약」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「API 와 개발 규약」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 

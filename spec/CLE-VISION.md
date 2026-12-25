@@ -2,19 +2,19 @@
 id: "CLE-VISION"
 title: "Clemvion 제품 개요"
 type: "vision"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: null
 ancestors: []
 area: null
-content_hash: "9691bee56f7d146351db9e129a95da170c86124013a82da625b6188b9dd1615a"
+content_hash: "6484ec7b407c4a8dca6eed46f2a09f6e6e226bc0f20b7d1c7ca5f03ce79cce8a"
 read_as: "approved_fallback"
-task: "CLE-T-15DBHE"
+task: "CLE-T-PM6504"
 source_paths: ["spec/0-overview.md"]
-mirror_sha256: "e5591a5fb1a4cb40b096e3da38fa25e4675d5b7e8bfc5f3fb55593273c2c546e"
-etag: "sha256-a13b6497f6e4c32a119d306360335e9ace1150d59946ada2aff3e73177524441"
+mirror_sha256: "006f6e32a09cd46a791df2608cbf7f10ac34f29ec4e1478c160aee8a379bdd93"
+etag: "sha256-aeb519aa032456c71138190370d50306dd5fdfdb66880c24992630a308736e93"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/0-overview.md` (Overview §1~§8, §4 영역별 진입 문서) · 용어: [용어 사전](CLE-GLOSSARY.md)
 
@@ -112,7 +112,7 @@ Clemvion 은 AI 에이전트와 노코드 워크플로우 빌더를 합친 실�
 
 ## 용어
 
-제품 용어의 정의와 표기는 [용어 사전](CLE-GLOSSARY.md) 이 정한다. 사전은 표기 원칙 · 약어 · 상태값 표기를 담은 색인과 영역별 하위 문서(`CLE-GLOSSARY-*`)로 나뉜다. 워크플로우·노드·연결선·포트·트리거·캔버스·통합·지식 저장소·Graph RAG·실행·워크스페이스·마켓플레이스·스케줄·LLM·RAG 같은 기본 용어는 하위 문서에 있다. 색인의 「문서」 절이 하위 문서 목록이다.
+제품 용어의 정의와 표기는 [용어 사전](CLE-GLOSSARY.md) 이 정한다. 사전은 표기 원칙 · 약어를 담은 색인과 하위 문서(`CLE-GLOSSARY-*`)로 나뉜다. 상태값 표기는 하위 문서 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 워크플로우·노드·연결선·포트·트리거·캔버스·통합·지식 저장소·Graph RAG·실행·워크스페이스·마켓플레이스·스케줄·LLM·RAG 같은 기본 용어는 영역별 하위 문서에 있다. 색인의 「문서」 절이 하위 문서 목록이다.
 
 ## 문서 지도
 
@@ -120,7 +120,7 @@ Clemvion 은 AI 에이전트와 노코드 워크플로우 빌더를 합친 실�
 
 | 영역 | 다루는 것 |
 | --- | --- |
-| [용어 사전](CLE-GLOSSARY.md) | 모든 스펙 문서가 따르는 표기 원칙 · 약어 · 상태값 표기(색인)와 영역별 하위 문서. 하위 문서는 표준 용어 · 코드 식별자 · 쓰지 않는 표기와 다의어 구분 · 결정이 필요한 표기를 담는다 |
+| [용어 사전](CLE-GLOSSARY.md) | 모든 스펙 문서가 따르는 표기 원칙 · 약어(색인)와 하위 문서. 하위 문서는 영역별 표준 용어 · 코드 식별자 · 쓰지 않는 표기와 상태값 표기 · 다의어 구분 · 결정이 필요한 표기를 담는다 |
 | [플랫폼 구조](CLE-PLAT/CLE-PLAT.md) | 시스템 아키텍처, 비기능 요구사항, 데이터 모델 전반, 큐와 Redis 키, 파일 저장소처럼 여러 영역이 함께 쓰는 기반 |
 | [앱 셸과 공통 화면](CLE-UI/CLE-UI.md) | 레이아웃·내비게이션·오류 화면·사용자 가이드·다국어·브랜드처럼 모든 화면이 공유하는 틀 |
 | [API 공통 규약](CLE-API/CLE-API.md) | HTTP API·에러·OpenAPI·WebSocket·응답 마스킹처럼 모든 외부 표면이 따르는 규약 |

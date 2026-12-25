@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-POLICY"
 title: "재실행 — 정책"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "14d7f4cc050fcad92b1fd800a731e01fb78e85950714c744b2f618d996766692"
+content_hash: "bdc7d4762b642fa9a1e21c338261e3c7353e80d788727d0e487a33eef9b81d2c"
 read_as: "approved_fallback"
-task: "CLE-T-GXGSNX"
+task: "CLE-T-WK8116"
 source_paths: []
-mirror_sha256: "ad53971e133e98c524fea39b8b8780efb2cff2296f322dac5e10dcd1de53f296"
-etag: "sha256-ce58c407b1c046bf32df6d19abc009f8c6e220f3adae5605c57e6a779ac22bca"
+mirror_sha256: "250ee3b367fab22ff8784d8083da5a7f8c06db9140487423cd922307e576c17c"
+etag: "sha256-f0f8819d0321226e60f40566461de87224331359a843a812d25be4aef12411fe"
 ---
 ## 개요
 
@@ -116,7 +116,7 @@ G2 는 사용자가 "AI 에게 재실행 권한 부여" 를 명시적으로 켜�
 
 | 구분 | 재실행 | 마지막 턴 재시도 |
 | --- | --- | --- |
-| 단위 | 워크플로우 전체(RR-PL-03) | 한 노드의 마지막 LLM 호출 |
+| 단위 | 워크플로우 전체(RR-PL-03) | 한 노드의 마지막 턴. AI 에이전트(멀티턴)는 마지막 사용자 메시지부터 LLM 을 다시 부르고 SOP 에이전트는 턴 전체를 다시 돌린다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)) |
 | 실행 행 | 새 실행 행을 만든다 | 같은 실행 안에서 새 노드 실행 행으로 다시 들어간다 |
 | 체인 | `re_run_of`·`chain_id` 를 채우고 깊이가 늘어난다 | 체인 컬럼에 관여하지 않고 체인 배지도 없다 |
 | 성공 뒤 | 새 실행이 처음부터 진행된다 | 그 노드의 하류가 일반 노드 `COMPLETED` 와 같이 진행된다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)) |
@@ -130,7 +130,7 @@ G2 는 사용자가 "AI 에게 재실행 권한 부여" 를 명시적으로 켜�
 
 ### 고객 식별을 이어받지 않는다
 
-재실행은 원본 실행 입력의 최상위 `identity`([웹채팅 고객 식별 「트리거 출력 identity」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity))를 새 실행 입력에 옮기지 않는다. "원본 입력 그대로 사용" 토글을 켠 경로는 원본 입력을 복사한 뒤 이 키를 지운다. 토글을 끈 경로는 수동 실행 입력(`{ parameters }`)을 새로 만들므로 처음부터 이 키가 없다.
+재실행은 원본 실행 입력의 최상위 `identity`([웹채팅 고객 식별 — 트리거 출력과 위젯 처리 「트리거 출력 identity」](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-USE.md#트리거-출력-identity))를 새 실행 입력에 옮기지 않는다. "원본 입력 그대로 사용" 토글을 켠 경로는 원본 입력을 복사한 뒤 이 키를 지운다. 토글을 끈 경로는 수동 실행 입력(`{ parameters }`)을 새로 만들므로 처음부터 이 키가 없다.
 
 - 원본이 웹채팅 인스턴스로 시작한 실행이어도 지운다. 재실행한 실행에는 검증된 고객이 없다. 수동 트리거 노드는 `output.identity` 를 싣지 않고 `$trigger.identity` 도 없다. SOP 에이전트 노드는 principal 없이 턴을 처리한다([SOP 에이전트 노드 「고객 식별」](../CLE-NODE-AI/CLE-NODE-SOP.md#고객-식별)).
 - 원본이 웹채팅이 아닌 경로로 시작한 실행이어도 지운다. 서브 워크플로우 입력 매핑의 `identity` 키가 저장 입력에 남은 예전 자식 실행([워크플로우 호출 노드 「고객 식별」](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#고객-식별))을 재실행해도 그 값은 새 실행에 들어가지 않는다.

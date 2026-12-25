@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "e39c76bc3a7a4b0cefa8c65fc01156447ead05a4853672f7a9161089b7d12a56"
+content_hash: "1c63dff924d191c566055f824491c357c598262556c3bcff34b8e14b88ca56de"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "5e2e2daf3d59f03279089b252a13dbc33e8683f69c7171fd3e3edd73f10e1d11"
-etag: "sha256-116f99fa7340c88a464711b5e29218a5a4e8ef5e6d4a482e7281c91410a57fb2"
+mirror_sha256: "065807601b0f1d38ecdf6d454ec63325cac505cc35f507f0b1ac3b76f3477e78"
+etag: "sha256-88dba5dc29323552dd2055fdc1cf7278621078ffc7a8e39cf500084c3fcacbd7"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「실행」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「실행」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 

@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-WS"
 title: "용어 사전 — 제품과 워크스페이스"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "c001a98ecbb476cb370ab75f2e087a3410e4c907ce6a46cca9381cece28fd006"
+content_hash: "e39ec67e7179e1ada6b03bf77d57cd573245c0f3137e51dd7f1e7c3038abad81"
 read_as: "approved_fallback"
-task: "CLE-T-72BN09"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "886d7e73769eb1e38cb0520149429ba0a4953eb3e2cde954ddb3efd356f975ef"
-etag: "sha256-e42438e4bc704e5560c455f4f0b4ab019d091cd3c0d630d654dd38891d361944"
+mirror_sha256: "b4f20021624e0631e36b8b4b48ded55c59bd0a846e80e759ca7c393776300e33"
+etag: "sha256-d29086893f1b122be32e366e309b6ac8bbaab8389564e5a5047cc118688580a4"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「제품과 워크스페이스」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「제품과 워크스페이스」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 

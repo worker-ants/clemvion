@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-OBS"
 title: "용어 사전 — 관측과 운영"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "ef499a2247027cf8fdc7d18800712c1f5b18f5785b1d3ce3423751ce747f1f6d"
+content_hash: "227e3077936d460c6b545147d0fade63c9d33f8ac27ce8ee0fb7178903732539"
 read_as: "approved_fallback"
-task: "CLE-T-SCFC83"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "b8e61596d274862d2d0cb8f61636fff30754d4356e9b3080aa5a0380cbd5bc8a"
-etag: "sha256-e9c787da6cbc3a3bd0b9bffa27cce3802a279bc3851dbe45ceeeb8c4a8bd3596"
+mirror_sha256: "2499d7a8500fca3554997c1e62b30f4c4fd2e8b7f314934c799b8248cd9e87b0"
+etag: "sha256-d1f910613586ae68f1e1cdb00f9537c5be0d4cbcbe8f7b79bda836a571571f02"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「관측과 운영」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「관측과 운영」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 

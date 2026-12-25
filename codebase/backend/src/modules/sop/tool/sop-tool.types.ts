@@ -1,5 +1,5 @@
 /**
- * SOP 도구 실행기의 입력과 결과. 정본은 NERV `CLE-SOP-TOOL` 「호출 인터페이스」다.
+ * SOP 도구 실행기의 입력과 결과. 정본은 NERV `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」다.
  *
  * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. runner 쪽에 아직 같은 타입이 없어서 실행기 모듈에 둔다.
  */
@@ -78,7 +78,7 @@ export type SopToolEffect = 'read' | 'create' | 'update' | 'delete';
 
 export type SopCallPurpose = 'owner_check' | 'state_check' | 'main';
 
-/** 결과의 외부 호출 기록 한 줄(`CLE-SOP-TOOL` 「외부 호출 기록」). */
+/** 결과의 외부 호출 기록 한 줄(`CLE-SOP-TOOL-IFACE` 「외부 호출 기록」). */
 export interface SopToolCallRecord {
   purpose: SopCallPurpose;
   contractId: string;
@@ -116,7 +116,7 @@ export interface SopToolFailure {
 export interface SopToolResultCommon {
   effect: SopToolEffect;
   owner: SopToolOwner;
-  /** 주 호출을 모의 응답으로 대신했는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다(`CLE-SOP-TOOL` 「결과」). */
+  /** 주 호출을 모의 응답으로 대신했는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다(`CLE-SOP-TOOL-IFACE` 「결과」). */
   dryRun: boolean;
   durationMs: number;
   calls: SopToolCallRecord[];

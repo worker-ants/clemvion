@@ -39,7 +39,7 @@ model: opus
    - 줄 첫머리가 요구사항 ID 모양이면 요구사항 정의로 읽힌다. Rationale · 미결 문단은 ID 로 줄을 시작하지 않는다.
    - 제목에 날짜를 넣지 않는다. Rationale 의 결정 항목 제목도 같다. 결정한 날짜는 제목 바로 아래 첫 줄에 `결정일: YYYY-MM-DD` 로 적는다. 제목을 고치면 그 앵커를 가리키는 다른 문서의 링크도 같은 변경에서 고친다. 정본은 규약 `CLE-ENG-SPECHEADING` 이다. 이미 날짜가 붙은 제목을 옮기면 제목마다 본문이 약 5자 늘어나므로 한도에 가까운 문서는 같은 초안에서 먼저 줄인다.
    - 새 문서의 부모 · 타입은 만든 뒤 바꿀 수 없다. 제목은 초안 저장으로 바꿀 수 없다. 사람이 웹에서 바꾸거나 사람에게 권한을 받은 세션이 `nerv_spec_rename` 으로 바꾼다. 만들기 전에 용어 사전과 트리 위치를 맞춘다. 키는 `CLE-<영역>-<슬러그>`.
-     - 용어 사전은 색인(`CLE-GLOSSARY`)과 하위 문서로 나뉜다. 색인에는 표기 원칙과 약어가 있고 용어 표와 상태값 표(`CLE-GLOSSARY-STATUS`)는 하위 문서에 있다. 색인의 「문서」 절을 보고 해당 영역의 용어 표 문서를 읽는다. 다의어 구분은 늘 두 문서를 함께 본다. 한글로 시작하는 단어는 `CLE-GLOSSARY-POLY` 에, 로마자로 시작하는 단어는 `CLE-GLOSSARY-POLY-EN` 에 있다. 결정이 필요한 표기(`CLE-GLOSSARY-OPEN`)는 필요할 때 본다.
+     - 용어 사전은 색인(`CLE-GLOSSARY`)과 하위 문서로 나뉜다. 색인에는 표기 원칙과 약어가 있고 용어 표와 상태값 표(`CLE-GLOSSARY-STATUS`)는 하위 문서에 있다. 색인의 「문서」 절을 보고 해당 영역의 용어 표 문서를 읽는다. 다의어 구분은 늘 두 문서를 함께 본다. 한국어로 적는 단어는 `CLE-GLOSSARY-POLY` 에, 영문이나 코드 표기로 적는 단어는 `CLE-GLOSSARY-POLY-EN` 에 있다. 결정이 필요한 표기(`CLE-GLOSSARY-OPEN`)는 필요할 때 본다.
 5. **제출 전 검토**:
    - `nerv_spec_check(spec_version_id)`: 서버의 규칙 기반 검사.
    - `/consistency-check --spec <초안 본문 파일>`: 로컬 checker 의 의미 검토. 본문은 `nerv_spec_get(basis=latest)` 로 받아 scratchpad 파일에 둔다. 결과는 `nerv_review_submit(kind=consistency)` 로 제출한다.

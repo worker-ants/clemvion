@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-INT"
 title: "용어 사전 — 통합"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "8a4b69801b52ad54092661d09731dd31c6150badaf676b13dd6e5988c41080c8"
+content_hash: "64c639502eb48feca6d0640e8bde74cdf23f0ca8a770dcb40c612f791c52fda3"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "702e7f91482ccaf08e333c859a7662f152326900d50e790f11cd956f1aeb86c8"
-etag: "sha256-a820938e9e1fd33db9ce2b418867a888b297ebc88d5fbb90e3b2803c628fbfb4"
+mirror_sha256: "45a6f306dd7d6c1aee14ebd40bec3c54c0f8d4cdfe65d2a602390acbb110fa4e"
+etag: "sha256-9896d72e1c00a08a3953b3fea550f4ca0a2f1fa2237ebb38b770481b6953c98b"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「통합」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「통합」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 표의 카탈로그 키 링크(`CLE-C24*` · `CLE-MKS*`)는 저장소 미러에 없는 NERV 문서다. 카탈로그 정본은 저장소 `codebase/api-catalogs/` 이고 NERV 문서는 그 사본이다.
 

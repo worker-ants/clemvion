@@ -65,7 +65,7 @@ interface DraftUpdateSet {
   updatedBy?: string;
 }
 
-/** 목록 정렬 허용 목록. 근거: NERV `CLE-SOP-BOOK-UI` 「목록 화면」. */
+/** 목록 정렬 허용 목록. 근거: NERV `CLE-SOP-BOOK-UI` 「목록」. */
 const SORT_COLUMNS: Readonly<Record<string, string>> = {
   name: 'pb.name',
   created_at: 'pb.created_at',

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY-EN"
 title: "용어 사전 — 다의어 구분(영문 · 코드 표기)"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY-POLY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY", "CLE-GLOSSARY-POLY"]
 area: null
-content_hash: "f6eacd9f396cb053af94764779b54f03374460752c76569b6e1934db7b4c1f09"
+content_hash: "ad2f0652eec2ca70faebd22017f6208dcece26f0134390e1f530d669900e6b8f"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-WK8116"
 source_paths: []
-mirror_sha256: "e6c4d75a5d2e2d1dcc2c71909e0d7f81d27c27c9bf249764359db520ade2d0ca"
-etag: "sha256-8589a570de685459d8f43c35855923c8410ae909bce15b1ab70c42a5491b8579"
+mirror_sha256: "d91a604246d00ac48d7e339c06098620a646167ecd4a4d725a3e993a523c8673"
+etag: "sha256-71c05fb9dcd6d359f6bc61b7e77d7bcca95c5460b1299457b4dc29386db80abc"
 ---
 ## 개요
 
@@ -36,7 +36,7 @@ etag: "sha256-8589a570de685459d8f43c35855923c8410ae909bce15b1ab70c42a5491b8579"
 | source | 토큰 갱신이 시작된 경로(`proactive` 등) | 갱신 경로 |
 | replay | 끝난 실행으로 새 실행 만들기 | 재실행 |
 | replay | SSE 재연결 때 놓친 이벤트 다시 보내기 | SSE 재전송 |
-| replay | 마지막 LLM 호출 다시 돌리기 | 마지막 턴 재시도 |
+| replay | AI 에이전트(멀티턴) · SOP 에이전트 노드의 마지막 턴 다시 돌리기 | 마지막 턴 재시도 |
 | replay | 조회·재실행·멀티턴 재개를 묶은 정책 이름 | 실행 기록 재사용 정책 |
 | `resumed` | 노드 출력 `status: resumed` | 재개 출력 |
 | `resumed` | [ack 이벤트](CLE-GLOSSARY-API.md)의 `resumed` 불리언 | 재개 수락 여부 |

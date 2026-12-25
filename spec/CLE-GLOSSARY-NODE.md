@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-NODE"
 title: "용어 사전 — 노드"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "cf51d3ef9d2aa89f2e4b084e1e37fd6f7aa2c019ed68832adc68a3df36ff0c3f"
+content_hash: "c7599c7fbfa56ab25b69808b1a71f9a0a8f54c16cf86371e69b1e02796c86c7d"
 read_as: "approved_fallback"
-task: "CLE-T-HGFV2H"
+task: "CLE-T-WK8116"
 source_paths: []
-mirror_sha256: "3d67438b3825d81468a7a302ccce6c88cb7c5047fc9ec3dd0a68af181bfbe353"
-etag: "sha256-711d7f4e067f57c20b52dab81d4c91ac623122897d49c4e6a33ea9001696854e"
+mirror_sha256: "25db6e95fb132972cf997fd4b2daef092db3174116ee37998e110d8e878f7ad2"
+etag: "sha256-eee118f0e0afdb2b53ad5d9fc241d29f02f31e56ac6f5ee5e45f36401d21495a"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「노드」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「노드」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 
@@ -45,7 +45,7 @@ etag: "sha256-711d7f4e067f57c20b52dab81d4c91ac623122897d49c4e6a33ea9001696854e"
 | 노드 재시도 | node retry, `retryConfig` | 에러 처리 정책의 재시도. 최대 횟수와 간격을 정해 같은 노드를 다시 부른다. | 리트라이 정책 | [노드 에러 처리 정책](CLE-NODE/CLE-NODE-ERROR.md) |
 | 엔진 덮어쓰기 | engine override | 컨테이너와 Parallel 이 끝나면 엔진이 출력 값을 `{ <컬렉션 키>, count }` 로 바꾸는 계약. | 엔진 오버라이트, 오버라이트 컨트랙트 | [컨테이너 실행](CLE-EXEC/CLE-EXEC-CONTAINER.md) |
 | 컬렉션 키 | collection key | 엔진 덮어쓰기 결과의 배열 키. Loop 는 `iterations`, ForEach 는 `items`, Map 은 `mapped`, Parallel 은 `branches` 다. | 컬렉션(배열 뜻으로 단독) | [컨테이너 실행](CLE-EXEC/CLE-EXEC-CONTAINER.md) |
-| 블로킹 노드 | blocking node | 사용자 입력을 기다리며 실행을 멈추는 노드. Form 노드, 버튼이 있는 Presentation 노드, 멀티턴 AI 노드다. | 인터랙션 노드(이 뜻으로), 대기 노드(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
+| 블로킹 노드 | blocking node | 사용자 입력을 기다리며 실행을 멈추는 노드. Form 노드, 버튼이 있는 Presentation 노드, 멀티턴 AI 노드, SOP 에이전트 노드다. | 인터랙션 노드(이 뜻으로), 대기 노드(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 노드 샌드박스 | sandbox, `isolated-vm` | Code 노드를 별도 V8 격리 환경에서 메모리·시간 제한을 걸고 실행하는 정책. 지금은 Code 노드에만 쓴다. | 샌드박싱(다른 노드에도 쓰는 것처럼) | [Code 노드](CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | 수동 트리거 노드 | Manual Trigger, `manual_trigger` | 워크플로우마다 정확히 하나 있는 진입 노드. 이름과 달리 수동·웹훅·스케줄 실행이 모두 이 노드에서 시작한다. | 시작 노드, 트리거 노드(이 뜻으로 단독), Manual Trigger(본문) | [수동 트리거 노드](CLE-NODE-TRIG/CLE-NODE-MANUAL.md) |
 | 트리거 파라미터 | trigger parameters, `config.parameters` | 수동 트리거 노드가 받는 입력 스키마. 검증과 기본값 적용을 거친 값은 `output.parameters` 로 나온다. | 트리거 진입 파라미터 | [트리거 노드 공통](CLE-NODE-TRIG/CLE-NODE-TRIG-COMMON.md) |

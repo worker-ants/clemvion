@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "450d25dba2fad7573706440a348c3ec0e76f2c019c3f3e39b7ba6e5af31b2df5"
+content_hash: "acda4a5884d614ecb73de002ba406b649122347c3aa8e2017791b866844b66f8"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-PM6504"
 source_paths: []
-mirror_sha256: "cb0e9f3ab629ff75c3637a5a179368afbaf8f256b608e0ff45fa1620ce0aa652"
-etag: "sha256-c2e822f9bedb431cf1eee5de6af2454ebabfae7a5e4ddb8c4b3eec7a19fc22ba"
+mirror_sha256: "043a63f67164053a89b3ffb1f2006c7f6edbca2b141be3370017134b411793f4"
+etag: "sha256-0406453867941f188dbea1d085135864398602e187a295f5946021d6fab3876b"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「AI 와 지식 저장소」 영역 용어다. 표기 원칙 · 약어 · 상태값 표기와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
+[용어 사전](CLE-GLOSSARY.md) 의 「AI 와 지식 저장소」 영역 용어다. 표기 원칙 · 약어와 표의 열 순서는 [용어 사전](CLE-GLOSSARY.md) 에, 상태값 표기는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 에 있다. 여러 영역에 걸친 같은 말은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 이 가른다.
 
 ## 용어
 
