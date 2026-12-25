@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
+import { translateProcedureBookCheckIssue } from "@/lib/i18n/procedure-book-check-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
 import {
@@ -104,6 +106,7 @@ function ApproveDialogBody({
   onBusyChange,
 }: ApproveDialogProps & { onBusyChange: (busy: boolean) => void }) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   const slug = useWorkspaceSlug();
   const noteId = useId();
   const [note, setNote] = useState("");
@@ -242,7 +245,7 @@ function ApproveDialogBody({
                   <span className="font-mono text-[hsl(var(--muted-foreground))]">
                     {issue.target}
                   </span>{" "}
-                  {issue.message}
+                  {translateProcedureBookCheckIssue(issue, locale)}
                 </li>
               ))}
             </ul>

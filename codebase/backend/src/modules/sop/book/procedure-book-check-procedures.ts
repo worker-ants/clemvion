@@ -25,7 +25,8 @@ import {
  *   그 값을 적은 절차에서 한 번만 낸다. agent-demo 는 컴파일한 모든 자손에서 다시 냈다.
  * - 상속을 푼 뒤에야 알 수 있는 검사(필요한 값 이름 참조, 앞 절차 출력, 종료 조건)는 컴파일 결과로 보고
  *   `procedure-book-check-compiled.ts` 가 맡는다.
- *   상속받은 필요한 값에서 나온 발견은 이 절차에 고칠 자리가 없어서 `path` 를 싣지 않고 메시지에 상속한 절차를 적는다.
+ *   상속받은 필요한 값에서 나온 발견은 이 절차에 고칠 자리가 없어서 `path` 를 싣지 않고 설명에 상속한 절차를 적는다
+ *   (`params.origin`).
  */
 
 const AUTOMATION_RANK = { auto: 0, confirm: 1, approve: 2 } as const;
@@ -35,17 +36,17 @@ function checkConditionSyntax(
   at: CheckTarget,
   procedure: ProcedureBookProcedure,
 ): void {
-  for (const message of validateProcedureBookCondition(
+  for (const problem of validateProcedureBookCondition(
     procedure.condition,
     'condition',
   )) {
-    ctx.issues.error('bad-condition', at, message, 'condition');
+    ctx.issues.conditionError('bad-condition', at, problem, 'condition');
   }
-  for (const message of validateProcedureBookCondition(
+  for (const problem of validateProcedureBookCondition(
     procedure.terminal,
     'terminal',
   )) {
-    ctx.issues.error('bad-terminal', at, message, 'terminal');
+    ctx.issues.conditionError('bad-terminal', at, problem, 'terminal');
   }
   if (procedure.escalateTo !== undefined) {
     if (
@@ -55,18 +56,18 @@ function checkConditionSyntax(
       ctx.issues.error(
         'escalate-not-stricter',
         at,
-        `올릴 자동화 수준이 지금 수준보다 높지 않습니다 (escalateTo.level: '${procedure.escalateTo.level}', automation: '${procedure.automation}')`,
+        { level: procedure.escalateTo.level, automation: procedure.automation },
         'escalateTo.level',
       );
     }
-    for (const message of validateProcedureBookCondition(
+    for (const problem of validateProcedureBookCondition(
       procedure.escalateTo.when,
       'escalateTo.when',
     )) {
-      ctx.issues.error(
+      ctx.issues.conditionError(
         'bad-escalate-condition',
         at,
-        message,
+        problem,
         'escalateTo.when',
       );
     }
@@ -85,18 +86,13 @@ function checkProcedureLinks(
     ctx.issues.error(
       'dangling-extends',
       at,
-      `상속할 절차를 찾을 수 없습니다 (extends: '${procedure.extends}')`,
+      { procedure: procedure.extends },
       'extends',
     );
   }
   for (const next of procedure.next) {
     if (!ctx.procedureById.has(next)) {
-      ctx.issues.error(
-        'dangling-next',
-        at,
-        `다음 절차를 찾을 수 없습니다 (next: '${next}')`,
-        'next',
-      );
+      ctx.issues.error('dangling-next', at, { procedure: next }, 'next');
     }
   }
   const fallback = procedure.failure.onBusiness;
@@ -104,16 +100,16 @@ function checkProcedureLinks(
     ctx.issues.error(
       'dangling-fallback',
       at,
-      `업무 거절 때 옮겨 갈 절차를 찾을 수 없습니다 (failure.onBusiness: '${fallback}')`,
+      { procedure: fallback },
       'failure.onBusiness',
     );
   }
   for (const guideId of procedure.guides.inject) {
     if (!ctx.guideById.has(guideId)) {
       ctx.issues.error(
-        'dangling-guide',
+        'dangling-guide:inject',
         at,
-        `미리 넣을 안내 문서를 찾을 수 없습니다 (guides.inject: '${guideId}')`,
+        { guide: guideId },
         'guides.inject',
       );
     }
@@ -133,7 +129,7 @@ function checkToolFields(
       ctx.issues.error(
         'unknown-tool-field',
         at,
-        `계약 '${tool.id}' 의 입력에 없는 필드입니다 ('${field}')`,
+        { tool: tool.id, field },
         pathOf(field),
       );
     }
@@ -147,12 +143,7 @@ function searchMisplaced(
   path: string,
 ): void {
   if (tool.returns === 'guides') {
-    ctx.issues.error(
-      'search-tool-misplaced',
-      at,
-      `안내 문서 검색 계약은 이 자리에서 부를 수 없습니다. 검색은 guides.search 로만 합니다 ('${tool.id}')`,
-      path,
-    );
+    ctx.issues.error('search-tool-misplaced:call', at, { tool: tool.id }, path);
   }
 }
 
@@ -166,9 +157,9 @@ function checkAction(
   const tool = ctx.toolById.get(action.toolId);
   if (tool === undefined) {
     ctx.issues.error(
-      'dangling-tool',
+      'dangling-tool:action',
       at,
-      `실행할 계약을 찾을 수 없습니다 (action.toolId: '${action.toolId}')`,
+      { tool: action.toolId },
       'action.toolId',
     );
   } else {
@@ -176,7 +167,7 @@ function checkAction(
       ctx.issues.error(
         'action-type-mismatch',
         at,
-        `실행 종류가 계약과 다릅니다 (action.type: '${action.type}', 계약 '${tool.id}': '${tool.type}')`,
+        { actionType: action.type, tool: tool.id, toolType: tool.type },
         'action.type',
       );
     }
@@ -187,12 +178,7 @@ function checkAction(
   }
   const mutating = action.type !== 'read';
   if (mutating && procedure.automation === 'auto') {
-    ctx.issues.error(
-      'cud-without-hitl',
-      at,
-      `상태를 바꾸는 실행은 자동화 수준이 고객 확인(confirm)이나 승인(approve)이어야 합니다`,
-      'automation',
-    );
+    ctx.issues.error('cud-without-hitl', at, {}, 'automation');
   }
   if (
     mutating &&
@@ -202,7 +188,7 @@ function checkAction(
     ctx.issues.error(
       'retry-without-idempotency',
       at,
-      `상태를 바꾸는 실행을 다시 시도하는데 대상 키(action.idempotencyKey)가 없습니다`,
+      {},
       'action.idempotencyKey',
     );
   }
@@ -210,19 +196,14 @@ function checkAction(
   const check = action.outcomeCheck;
   if (check === undefined) return;
   if (action.type === 'read') {
-    ctx.issues.error(
-      'outcome-check-on-read',
-      at,
-      `읽기(read) 실행에는 결과 확인 조회(outcomeCheck)를 둘 수 없습니다`,
-      'action.outcomeCheck',
-    );
+    ctx.issues.error('outcome-check-on-read', at, {}, 'action.outcomeCheck');
   }
   const checkTool = ctx.toolById.get(check.toolId);
   if (checkTool === undefined) {
     ctx.issues.error(
-      'dangling-tool',
+      'dangling-tool:outcome-check',
       at,
-      `결과 확인 계약을 찾을 수 없습니다 (action.outcomeCheck.toolId: '${check.toolId}')`,
+      { tool: check.toolId },
       'action.outcomeCheck.toolId',
     );
   } else {
@@ -230,7 +211,7 @@ function checkAction(
       ctx.issues.error(
         'outcome-check-not-read',
         at,
-        `결과 확인 계약은 읽기(read) 계약이어야 합니다 ('${checkTool.id}': '${checkTool.type}')`,
+        { tool: checkTool.id, type: checkTool.type },
         'action.outcomeCheck.toolId',
       );
     }
@@ -239,14 +220,14 @@ function checkAction(
       formatDefinitionPath(['action', 'outcomeCheck', 'params', field]),
     );
   }
-  for (const message of validateProcedureBookCondition(
+  for (const problem of validateProcedureBookCondition(
     check.succeeded,
     'action.outcomeCheck.succeeded',
   )) {
-    ctx.issues.error(
+    ctx.issues.conditionError(
       'bad-outcome-condition',
       at,
-      message,
+      problem,
       'action.outcomeCheck.succeeded',
     );
   }
@@ -260,27 +241,22 @@ function checkGuideSearch(
   const search = procedure.guides.search;
   if (search === undefined) return;
   if (search.toolId === undefined) {
-    ctx.issues.error(
-      'search-without-tool',
-      at,
-      `안내 문서 검색에 부를 계약(guides.search.toolId)이 없습니다`,
-      'guides.search',
-    );
+    ctx.issues.error('search-without-tool:missing', at, {}, 'guides.search');
     return;
   }
   const tool = ctx.toolById.get(search.toolId);
   if (tool === undefined) {
     ctx.issues.error(
-      'dangling-tool',
+      'dangling-tool:guide-search',
       at,
-      `안내 문서 검색 계약을 찾을 수 없습니다 (guides.search.toolId: '${search.toolId}')`,
+      { tool: search.toolId },
       'guides.search.toolId',
     );
   } else if (tool.returns !== 'guides') {
     ctx.issues.error(
-      'search-without-tool',
+      'search-without-tool:not-guides',
       at,
-      `안내 문서 검색 계약(returns: guides)이 아닙니다 ('${tool.id}')`,
+      { tool: tool.id },
       'guides.search.toolId',
     );
   }
@@ -306,7 +282,7 @@ function checkValueLabels(
     ctx.issues.error(
       'label-without-value',
       at,
-      `선택지(values)에 없는 값에 이름을 붙였습니다 (needs.${name}: ${unknown.map(([value]) => value).join(', ')})`,
+      { need: name, values: unknown.map(([value]) => value).join(', ') },
       path,
     );
   }
@@ -327,7 +303,12 @@ function checkValueLabels(
     ctx.issues.error(
       'ambiguous-value-label',
       at,
-      `이름이 다른 선택지의 값이나 이름과 같습니다 (needs.${name}: ${ambiguous.map(([value, label]) => `${value}=${label}`).join(', ')})`,
+      {
+        need: name,
+        labels: ambiguous
+          .map(([value, label]) => `${value}=${label}`)
+          .join(', '),
+      },
       path,
     );
   }
@@ -347,7 +328,7 @@ function checkOwnNeed(
     ctx.issues.error(
       'enum-without-values',
       at,
-      `선택형(enum)인데 선택지(values)가 없습니다 (needs.${name})`,
+      { need: name },
       needPath('type'),
     );
   }
@@ -360,7 +341,7 @@ function checkOwnNeed(
       ctx.issues.error(
         'strict-with-llm-acquire',
         at,
-        `엄격한 참조값(strict)에 LLM 이 값을 만드는 단계가 있습니다 (needs.${name}: ${generated.join(', ')})`,
+        { need: name, steps: generated.join(', ') },
         needPath('acquire'),
       );
     }
@@ -368,7 +349,7 @@ function checkOwnNeed(
       ctx.issues.error(
         'strict-default',
         at,
-        `엄격한 참조값(strict)에 기본값 단계가 있습니다 (needs.${name})`,
+        { need: name },
         needPath('acquire'),
       );
     }
@@ -379,9 +360,9 @@ function checkOwnNeed(
     const tool = ctx.toolById.get(step.api);
     if (tool === undefined) {
       ctx.issues.error(
-        'dangling-tool',
+        'dangling-tool:acquire',
         at,
-        `조회 단계의 계약을 찾을 수 없습니다 (needs.${name}: '${step.api}')`,
+        { need: name, tool: step.api },
         stepPath,
       );
       return;
@@ -390,7 +371,7 @@ function checkOwnNeed(
       ctx.issues.error(
         'acquire-not-read',
         at,
-        `조회 단계의 계약은 읽기(read) 계약이어야 합니다 (needs.${name}: '${tool.id}')`,
+        { need: name, tool: tool.id },
         stepPath,
       );
     }
@@ -399,7 +380,7 @@ function checkOwnNeed(
       ctx.issues.error(
         'select-not-owner',
         at,
-        `목록에서 고르는 조회 단계는 소유자 계약(access: owner)만 쓸 수 있습니다 (needs.${name}: '${tool.id}')`,
+        { need: name, tool: tool.id },
         stepPath,
       );
     }
@@ -411,11 +392,9 @@ function checkOwnNeed(
     const how = howIdentifierIsAsked(ctx, need);
     if (how !== 'list') {
       ctx.issues.warning(
-        'ask-internal-identifier',
+        `ask-internal-identifier:${how}`,
         at,
-        how === 'list-or-utterance'
-          ? `목록에서 고르는 시스템 식별자인데 고객이 말한 값도 받습니다. 획득 순서에서 extract 를 빼세요 (needs.${name})`
-          : `고객이 알 수 없는 시스템 식별자를 고객에게 묻습니다. 조회 단계로 채우세요 (needs.${name})`,
+        { need: name },
         needPath('acquire'),
       );
     }
@@ -468,7 +447,7 @@ export function checkProcedureDefinitions(ctx: DefinitionCheckContext): void {
     ctx.issues.error(
       'extends-cycle',
       procedureTarget(ctx.procedureOrder.get(cycle[0]) ?? 0, cycleLabel(cycle)),
-      `상속(extends) 관계가 순환합니다. 이 절차들과 이들을 상속하는 절차는 컴파일에서 빠집니다`,
+      {},
     );
   }
 }

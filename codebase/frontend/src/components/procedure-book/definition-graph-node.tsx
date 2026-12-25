@@ -4,6 +4,8 @@ import { memo } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { translateProcedureBookCheckIssue } from "@/lib/i18n/procedure-book-check-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import { cn } from "@/lib/utils/cn";
 import type { GraphNode } from "./definition-graph-model";
 
@@ -56,6 +58,7 @@ function Meta({ node }: { node: GraphNode }) {
 
 function DefinitionGraphNodeView({ data, selected }: NodeProps<GraphFlowNode>) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   const { node, dimmed, connectable } = data;
   const errors = node.issues.filter((issue) => issue.severity === "error").length;
   const warnings = node.issues.length - errors;
@@ -70,7 +73,7 @@ function DefinitionGraphNodeView({ data, selected }: NodeProps<GraphFlowNode>) {
         selected && "ring-2 ring-[hsl(var(--ring))]",
         dimmed && "opacity-30",
       )}
-      title={node.issues.map((issue) => issue.message).join("\n") || undefined}
+      title={node.issues.map((issue) => translateProcedureBookCheckIssue(issue, locale)).join("\n") || undefined}
     >
       <Handle type="target" position={Position.Left} isConnectable={false} className="!opacity-0" />
       <div className="flex items-center gap-1 text-[10px] text-[hsl(var(--muted-foreground))]">

@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import { useT } from "@/lib/i18n";
+import { translateProcedureBookCheckIssue } from "@/lib/i18n/procedure-book-check-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import { cn } from "@/lib/utils/cn";
 import {
   choiceFromKey,
@@ -28,6 +30,7 @@ const invalidClass = "border-[hsl(var(--destructive))] text-[hsl(var(--destructi
 
 /** 승인 검증 항목을 칸 아래에 보인다. 오류는 빨강, 경고는 노랑이다. */
 export function IssueNotes({ issues }: { issues: readonly ProcedureBookCheckIssue[] }) {
+  const locale = useLocaleStore((s) => s.locale);
   if (issues.length === 0) return null;
   return (
     <ul className="space-y-0.5">
@@ -39,7 +42,7 @@ export function IssueNotes({ issues }: { issues: readonly ProcedureBookCheckIssu
             issue.severity === "error" ? "text-[hsl(var(--destructive))]" : "text-amber-600 dark:text-amber-400",
           )}
         >
-          {issue.message}
+          {translateProcedureBookCheckIssue(issue, locale)}
         </li>
       ))}
     </ul>

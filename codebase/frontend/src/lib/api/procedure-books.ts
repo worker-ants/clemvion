@@ -97,7 +97,10 @@ export interface ProcedureBookCheckIssue {
   target: string;
   /** 정의 안 경로(`procedures[3].next[0].to`). 없을 수 있다. */
   path?: string;
+  /** 영문 설명. 화면에는 `translateProcedureBookCheckIssue` 로 화면 언어에 맞춰 보인다. */
   message: string;
+  /** 설명에 끼운 값과 문장을 가르는 `reason`. 끼운 값이 없는 문장과 옛 버전에 저장된 경고에는 없다. */
+  params?: Record<string, string | number>;
 }
 
 export interface ProcedureBookCheckResult {

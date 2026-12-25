@@ -134,7 +134,7 @@ export function checkProcedureGraph(ctx: DefinitionCheckContext): void {
     ctx.issues.error(
       'next-cycle',
       procedureTarget(ctx.procedureOrder.get(cycle[0]) ?? 0, cycleLabel(cycle)),
-      `다음 절차(next) 연결이 순환합니다. 절차 연결에는 순환이 없어야 합니다`,
+      {},
     );
   }
 
@@ -147,11 +147,11 @@ export function checkProcedureGraph(ctx: DefinitionCheckContext): void {
       continue;
     }
     ctx.issues.warning(
-      'unreachable-procedure',
-      procedureTarget(index, compiled.id),
       edgeTargets.has(compiled.id)
-        ? `개념 관계가 가리키지만 시작 절차가 아니고(entry: false) 어느 절차의 next · failure.onBusiness 에도 없어 닿을 수 없습니다`
-        : `시작 절차가 아니고 어느 절차의 next · failure.onBusiness 에도 없어 닿을 수 없습니다`,
+        ? 'unreachable-procedure:concept-only'
+        : 'unreachable-procedure:no-path',
+      procedureTarget(index, compiled.id),
+      {},
       'entry',
     );
   }
@@ -173,11 +173,7 @@ export function checkProcedureGraph(ctx: DefinitionCheckContext): void {
     ) {
       return;
     }
-    ctx.issues.warning(
-      'concept-to-non-entry',
-      edgeTarget(index, edge),
-      `시작할 수 없는 절차(entry: false)로 가는 탐색 관계입니다. 이 개념으로 시작한 대화에서는 후보가 되지 않습니다. 절차를 시작 가능하게 바꾸거나 관계를 끊으세요`,
-    );
+    ctx.issues.warning('concept-to-non-entry', edgeTarget(index, edge), {});
   });
 
   const adjacency = relationAdjacency(ontology);
@@ -191,17 +187,9 @@ export function checkProcedureGraph(ctx: DefinitionCheckContext): void {
     }
     const at = instanceTarget(index, instance.id);
     if (proceduresFromConcept(ctx, adjacency, instance.id).size > 0) {
-      ctx.issues.warning(
-        'concept-untraversable',
-        at,
-        `탐색하지 않는 관계(traversable: false)로만 절차에 이어져 있어 이 개념으로 분류돼도 절차를 찾지 못합니다`,
-      );
+      ctx.issues.warning('concept-untraversable', at, {});
     } else {
-      ctx.issues.warning(
-        'concept-without-procedure',
-        at,
-        `이 개념에서 관계로 닿는 절차가 없습니다. 이 개념으로 분류돼도 맞는 절차를 찾지 못해 되묻습니다`,
-      );
+      ctx.issues.warning('concept-without-procedure', at, {});
     }
   });
 }

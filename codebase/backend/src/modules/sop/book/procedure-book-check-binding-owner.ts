@@ -25,25 +25,20 @@ export function checkOwner(t: ToolCheck, binding: ProcedureBookBinding): void {
 
   const ownerAccess = t.tool.access === 'owner';
   if (ownerAccess && !owner) {
-    t.issues.error(
-      'binding-owner-missing',
-      t.at,
-      '소유자 확인 계약(access: owner)에 owner.path 와 owner.check 가 모두 없습니다',
-      'binding.owner',
-    );
+    t.issues.error('binding-owner-missing', t.at, {}, 'binding.owner');
   } else if (owner && t.tool.type !== 'read') {
     if (owner.path !== undefined) {
       t.issues.error(
-        'binding-owner-path-on-write',
+        'binding-owner-path-on-write:path',
         t.at,
-        '상태를 바꾸는 계약의 바인딩에는 owner.path 를 쓰지 못합니다. 소유자는 owner.check 사전 조회로 확인합니다',
+        {},
         'binding.owner',
       );
     } else if (ownerAccess && owner.check === undefined) {
       t.issues.error(
-        'binding-owner-path-on-write',
+        'binding-owner-path-on-write:no-check',
         t.at,
-        '상태를 바꾸는 소유자 확인 계약은 owner.check 로 사전 조회해야 합니다',
+        {},
         'binding.owner',
       );
     }
@@ -58,39 +53,61 @@ function checkOwnerCheck(
   checkId: string,
   params: Readonly<Record<string, ValueExpression>>,
 ): void {
-  const invalid = (message: string, at = 'binding.owner.check'): void =>
-    t.issues.error('binding-owner-check-invalid', t.at, message, at);
-
+  const at = 'binding.owner.check';
   const target = t.toolById.get(checkId);
   if (!target) {
-    invalid(`사전 조회 계약이 없습니다: ${checkId}`);
+    t.issues.error(
+      'binding-owner-check-invalid:not-found',
+      t.at,
+      { tool: checkId },
+      at,
+    );
     return;
   }
   if (checkId === t.tool.id) {
-    invalid('사전 조회 계약으로 자기 자신을 가리키지 못합니다');
+    t.issues.error('binding-owner-check-invalid:self', t.at, {}, at);
     return;
   }
   if (target.type !== 'read') {
-    invalid(`사전 조회 계약은 read 계약이어야 합니다: ${checkId}`);
+    t.issues.error(
+      'binding-owner-check-invalid:not-read',
+      t.at,
+      { tool: checkId },
+      at,
+    );
   }
   const targetOwner = target.binding?.owner;
   if (targetOwner?.check !== undefined) {
-    invalid(`사전 조회 계약이 다시 owner.check 로 사전 조회합니다: ${checkId}`);
+    t.issues.error(
+      'binding-owner-check-invalid:nested',
+      t.at,
+      { tool: checkId },
+      at,
+    );
   } else if (targetOwner?.path === undefined) {
-    invalid(`사전 조회 계약의 바인딩에 owner.path 가 없습니다: ${checkId}`);
+    t.issues.error(
+      'binding-owner-check-invalid:no-owner-path',
+      t.at,
+      { tool: checkId },
+      at,
+    );
   }
   for (const key of Object.keys(params)) {
     if (!Object.hasOwn(target.input, key)) {
-      invalid(
-        `사전 조회 계약 입력에 없는 필드입니다: ${key}`,
+      t.issues.error(
+        'binding-owner-check-invalid:unknown-param',
+        t.at,
+        { field: key },
         `binding.owner.params.${key}`,
       );
     }
   }
   for (const [name, field] of Object.entries(target.input)) {
     if (!field.optional && !Object.hasOwn(params, name)) {
-      invalid(
-        `사전 조회 계약의 필수 입력을 채우지 않았습니다: ${name}`,
+      t.issues.error(
+        'binding-owner-check-invalid:missing-param',
+        t.at,
+        { field: name },
         'binding.owner.params',
       );
     }

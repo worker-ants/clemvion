@@ -1,3 +1,11 @@
+import {
+  type CheckMessageKeyOf,
+  type CheckMessageParams,
+  formatCheckMessage,
+  type ProcedureBookCheckMessageKey,
+} from './procedure-book-check-messages';
+import type { ProcedureBookConditionProblem } from './procedure-book-condition';
+
 /**
  * 승인 검증 결과의 모양과 정의 검사 코드. 근거: NERV `CLE-SOP-BOOK-CHECK` 「결과 형식」 · 「정의 검사」.
  *
@@ -78,6 +86,17 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS = [
 
 export type DefinitionCheckErrorCode =
   (typeof PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS)[number];
+
+/** 조건식 문법을 보는 오류 코드. 넷이 같은 문장(`condition-syntax:<reason>`)을 쓴다. */
+export const PROCEDURE_BOOK_CONDITION_SYNTAX_CODES = [
+  'bad-condition',
+  'bad-terminal',
+  'bad-escalate-condition',
+  'bad-outcome-condition',
+] as const satisfies readonly DefinitionCheckErrorCode[];
+
+export type ConditionSyntaxCheckCode =
+  (typeof PROCEDURE_BOOK_CONDITION_SYNTAX_CODES)[number];
 export type DefinitionCheckWarningCode =
   (typeof PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS)[number];
 
@@ -106,8 +125,13 @@ export interface ProcedureBookCheckIssue {
   target: string;
   /** 대상 안의 필드 경로. 정확히 알 때만 싣는다. */
   path?: string;
-  /** 한국어 설명 */
+  /** 영문 설명. 문장은 `procedure-book-check-messages.ts` 에 있다. */
   message: string;
+  /**
+   * 설명에 끼운 값과 문장을 가르는 `reason`. 화면이 자기 언어의 문장을 고르고 채우는 데 쓴다. 둘 다 없으면 싣지 않는다.
+   * 바인딩의 `params`(외부 호출의 입력)와는 다른 값이다.
+   */
+  params?: Record<string, string | number>;
 }
 
 /** 승인 검증 결과. 초안 저장 · 검증 요청 · 승인이 같은 모양으로 답한다. */
@@ -137,10 +161,22 @@ interface CollectedIssue {
   sequence: number;
 }
 
+/** 문장 키에서 `:` 앞의 검사 코드 */
+function codeOf(key: ProcedureBookCheckMessageKey): string {
+  return key.split(':', 1)[0];
+}
+
+/** 문장 키에서 `:` 뒤의 `reason`. 문장이 하나인 코드에는 없다. */
+function reasonOf(key: ProcedureBookCheckMessageKey): string | undefined {
+  return key.split(':')[1];
+}
+
 /**
  * 검사 발견을 모은다. 결과는 대상이 정의 안에 놓인 순서(개념 체계의 클래스 · 인스턴스 · 관계 · 간선,
  * 절차, 계약, 안내 문서 순서와 각 목록 안 순번)로 늘어놓는다. 같은 대상의 발견은 낸 순서를 지킨다.
  * 정의 검사와 바인딩 검사가 각자의 코드 목록으로 쓴다.
+ *
+ * 발견은 문장 키(`<코드>` 또는 `<코드>:<reason>`)와 끼울 값으로 낸다. 문장이 쓰는 값이 빠지면 컴파일되지 않는다.
  */
 export class CheckIssueCollector<
   ErrorCode extends string,
@@ -148,22 +184,22 @@ export class CheckIssueCollector<
 > {
   private readonly collected: CollectedIssue[] = [];
 
-  error(
-    code: ErrorCode,
+  error<Key extends CheckMessageKeyOf<ErrorCode>>(
+    key: Key,
     at: CheckTarget,
-    message: string,
+    params: CheckMessageParams<Key>,
     path?: string,
   ): void {
-    this.add('error', code, at, message, path);
+    this.add('error', codeOf(key), at, key, params, path);
   }
 
-  warning(
-    code: WarningCode,
+  warning<Key extends CheckMessageKeyOf<WarningCode>>(
+    key: Key,
     at: CheckTarget,
-    message: string,
+    params: CheckMessageParams<Key>,
     path?: string,
   ): void {
-    this.add('warning', code, at, message, path);
+    this.add('warning', codeOf(key), at, key, params, path);
   }
 
   /** 정의 순서로 늘어놓은 발견 */
@@ -176,13 +212,17 @@ export class CheckIssueCollector<
       .map((entry) => entry.issue);
   }
 
-  private add(
+  /** 문장 키와 다른 코드로 내는 발견(조건식 검사)도 이 함수로 모은다. */
+  protected add<Key extends ProcedureBookCheckMessageKey>(
     severity: ProcedureBookCheckSeverity,
     code: string,
     at: CheckTarget,
-    message: string,
+    key: Key,
+    values: CheckMessageParams<Key>,
     path: string | undefined,
   ): void {
+    const reason = reasonOf(key);
+    const params = { ...(reason === undefined ? {} : { reason }), ...values };
     this.collected.push({
       issue: {
         severity,
@@ -190,7 +230,8 @@ export class CheckIssueCollector<
         kind: at.kind,
         target: at.target,
         ...(path === undefined ? {} : { path }),
-        message,
+        message: formatCheckMessage(key, values),
+        ...(Object.keys(params).length === 0 ? {} : { params }),
       },
       rank: KIND_RANK[at.kind],
       index: at.index,
@@ -201,9 +242,26 @@ export class CheckIssueCollector<
 
 /** 정의 검사 발견을 모은다. */
 export class DefinitionIssueCollector extends CheckIssueCollector<
-  DefinitionCheckErrorCode,
+  Exclude<DefinitionCheckErrorCode, ConditionSyntaxCheckCode>,
   DefinitionCheckWarningCode
-> {}
+> {
+  /** 조건식 문법 문제. 어느 조건식인지는 코드가, 무엇이 틀렸는지는 `params.reason` 이 알린다. */
+  conditionError(
+    code: ConditionSyntaxCheckCode,
+    at: CheckTarget,
+    problem: ProcedureBookConditionProblem,
+    path: string,
+  ): void {
+    this.add(
+      'error',
+      code,
+      at,
+      `condition-syntax:${problem.reason}`,
+      problem.params,
+      path,
+    );
+  }
+}
 
 /** 발견 목록을 결과 형식으로 묶는다. 정의 검사 결과 뒤에 바인딩 검사 결과를 이어 붙인 목록도 받는다. */
 export function summarizeProcedureBookCheck(

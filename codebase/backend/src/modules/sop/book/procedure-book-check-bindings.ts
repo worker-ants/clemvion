@@ -60,17 +60,12 @@ function checkToolBinding(
   const { binding } = t.tool;
   if (t.tool.returns === 'guides') {
     if (binding) {
-      t.issues.error(
-        'binding-not-allowed',
-        t.at,
-        '안내 문서 검색 계약(returns: guides)에는 바인딩을 적지 않습니다',
-        'binding',
-      );
+      t.issues.error('binding-not-allowed', t.at, {}, 'binding');
     }
     return;
   }
   if (!binding) {
-    t.issues.error('binding-missing', t.at, '바인딩이 없습니다', 'binding');
+    t.issues.error('binding-missing', t.at, {}, 'binding');
     return;
   }
   if (binding.service === 'http') {

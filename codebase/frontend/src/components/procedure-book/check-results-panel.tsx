@@ -3,6 +3,8 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { useT } from "@/lib/i18n";
+import { translateProcedureBookCheckIssue } from "@/lib/i18n/procedure-book-check-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import type {
   ProcedureBookCheckIssue,
   ProcedureBookCheckResult,
@@ -88,6 +90,7 @@ function IssueSection({
   onSelect: (issue: ProcedureBookCheckIssue) => void;
 }) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   if (groups.length === 0) return null;
   const Icon = severity === "error" ? AlertCircle : AlertTriangle;
   return (
@@ -125,7 +128,9 @@ function IssueSection({
                         {issue.path && <span>{issue.path}</span>}
                         <span>{issue.code}</span>
                       </span>
-                      <span className="mt-0.5 block">{issue.message}</span>
+                      <span className="mt-0.5 block">
+                        {translateProcedureBookCheckIssue(issue, locale)}
+                      </span>
                     </button>
                   </li>
                 );

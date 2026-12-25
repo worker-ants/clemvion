@@ -52,28 +52,21 @@ function checkHttpParams(t: ToolCheck, binding: HttpBinding): void {
 
 function checkHttpPath(t: ToolCheck, binding: HttpBinding): void {
   const { path, method } = binding;
-  const pathError = (message: string, at = 'binding.path'): void =>
-    t.issues.error('binding-http-path', t.at, message, at);
+  const at = 'binding.path';
 
   if (!path.startsWith('/')) {
-    pathError('HTTP path 는 / 로 시작해야 합니다');
+    t.issues.error('binding-http-path:no-leading-slash', t.at, {}, at);
   } else if (path.startsWith('//')) {
-    pathError(
-      'HTTP path 에 호스트를 적지 못합니다. 주소는 연결의 base_url 에서 옵니다',
-    );
+    t.issues.error('binding-http-path:host', t.at, {}, at);
   }
   if (path.includes('://')) {
-    pathError(
-      'HTTP path 에 스킴을 적지 못합니다. 주소는 연결의 base_url 에서 옵니다',
-    );
+    t.issues.error('binding-http-path:scheme', t.at, {}, at);
   }
   if (path.includes('?')) {
-    pathError(
-      'HTTP path 에 쿼리 문자열을 적지 못합니다. params.query 에 적습니다',
-    );
+    t.issues.error('binding-http-path:query', t.at, {}, at);
   }
   if (path.includes('..')) {
-    pathError('HTTP path 에 .. 을 적지 못합니다');
+    t.issues.error('binding-http-path:parent-segment', t.at, {}, at);
   }
 
   const placeholders = [
@@ -82,20 +75,29 @@ function checkHttpPath(t: ToolCheck, binding: HttpBinding): void {
   const pathParams = binding.params?.path ?? {};
   for (const name of placeholders) {
     if (!Object.hasOwn(pathParams, name)) {
-      pathError(`params.path 에 값이 없는 자리표시자입니다: {${name}}`);
+      t.issues.error(
+        'binding-http-path:placeholder-unmapped',
+        t.at,
+        { placeholder: `{${name}}` },
+        at,
+      );
     }
   }
   for (const key of Object.keys(pathParams)) {
     if (!placeholders.includes(key)) {
-      pathError(
-        `path 에 없는 자리표시자입니다: {${key}}`,
+      t.issues.error(
+        'binding-http-path:placeholder-unknown',
+        t.at,
+        { placeholder: `{${key}}` },
         `binding.params.path.${key}`,
       );
     }
   }
   if (HTTP_READ_METHODS.has(method) && binding.params?.body !== undefined) {
-    pathError(
-      `${method} 요청에는 params.body 를 적지 못합니다`,
+    t.issues.error(
+      'binding-http-path:body-not-allowed',
+      t.at,
+      { method },
       'binding.params.body',
     );
   }
@@ -112,7 +114,7 @@ function checkResponseExample(t: ToolCheck, binding: HttpBinding): void {
     t.issues.error(
       'binding-http-no-example',
       t.at,
-      'HTTP 바인딩에 응답 예시(responseExample)가 없습니다',
+      {},
       'binding.responseExample',
     );
     return;
@@ -158,20 +160,26 @@ function notInExample(
   inItems: boolean,
 ): void {
   t.issues.error(
-    'binding-path-not-in-example',
-    t.at,
     inItems
-      ? `응답 예시 목록의 항목에 없는 경로입니다: ${path}`
-      : `응답 예시에 없는 경로입니다: ${path}`,
+      ? 'binding-path-not-in-example:item'
+      : 'binding-path-not-in-example:response',
+    t.at,
+    { path },
     at,
   );
 }
 
+/** 빈 행 경로는 응답 전체를 가리켜서 문장에 적을 경로가 없다. */
 function listNotInExample(t: ToolCheck, rowsPath: string): void {
-  t.issues.error(
-    'binding-path-not-in-example',
-    t.at,
-    `응답 예시에서 목록을 찾지 못했습니다: ${rowsPath === '' ? '(본문 전체)' : rowsPath}`,
-    'binding.rows.path',
-  );
+  const at = 'binding.rows.path';
+  if (rowsPath === '') {
+    t.issues.error('binding-path-not-in-example:body-not-list', t.at, {}, at);
+  } else {
+    t.issues.error(
+      'binding-path-not-in-example:list',
+      t.at,
+      { path: rowsPath },
+      at,
+    );
+  }
 }

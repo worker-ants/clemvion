@@ -61,19 +61,14 @@ export function checkValueExpressions(
     ) {
       const field = leaf.slice(INPUT_EXPRESSION_PREFIX.length);
       if (!Object.hasOwn(t.tool.input, field)) {
-        t.issues.error(
-          'binding-unknown-input',
-          t.at,
-          `계약 입력에 없는 필드입니다: ${field}`,
-          leafPath,
-        );
+        t.issues.error('binding-unknown-input', t.at, { field }, leafPath);
       }
       return;
     }
     t.issues.error(
       'binding-bad-expression',
       t.at,
-      `값 식은 $input.<필드> · $principal.userId 가운데 하나입니다. $ 로 시작하는 글자 그대로의 값은 $$ 로 적습니다: ${leaf}`,
+      { expression: leaf },
       leafPath,
     );
   });
@@ -87,17 +82,12 @@ export function checkEffect(
   callLabel: string,
 ): void {
   if (t.tool.type === 'read' && hasSideEffect) {
-    t.issues.error(
-      'binding-side-effect',
-      t.at,
-      `읽기 계약이 부수효과가 있는 호출에 바인딩됐습니다: ${callLabel}`,
-      path,
-    );
+    t.issues.error('binding-side-effect', t.at, { call: callLabel }, path);
   } else if (t.tool.type !== 'read' && !hasSideEffect) {
     t.issues.warning(
       'binding-write-no-side-effect',
       t.at,
-      `상태를 바꾸는 계약이 부수효과가 없는 호출에 바인딩됐습니다: ${callLabel}`,
+      { call: callLabel },
       path,
     );
   }
@@ -119,9 +109,9 @@ function checkOutputFields(
   for (const [name, field] of Object.entries(t.tool.output)) {
     if (!field.optional && !Object.hasOwn(output, name)) {
       t.issues.error(
-        'binding-output-unmapped',
+        'binding-output-unmapped:output',
         t.at,
-        `매핑하지 않은 필수 출력: ${name}`,
+        { field: name },
         'binding.output',
       );
     }
@@ -129,9 +119,9 @@ function checkOutputFields(
   for (const name of Object.keys(output)) {
     if (!Object.hasOwn(t.tool.output, name)) {
       t.issues.error(
-        'binding-output-unknown',
+        'binding-output-unknown:output',
         t.at,
-        `계약 output 에 없는 필드입니다: ${name}`,
+        { field: name },
         `binding.output.${name}`,
       );
     }
@@ -146,9 +136,9 @@ function checkRowFields(
   if (!contractRows) {
     if (rows) {
       t.issues.error(
-        'binding-output-unknown',
+        'binding-output-unknown:no-rows',
         t.at,
-        '계약에 rows 가 없는데 바인딩에 rows 가 있습니다',
+        {},
         'binding.rows',
       );
     }
@@ -158,9 +148,9 @@ function checkRowFields(
   for (const [name, field] of Object.entries(contractRows)) {
     if (!field.optional && !Object.hasOwn(rowFields, name)) {
       t.issues.error(
-        'binding-output-unmapped',
+        'binding-output-unmapped:rows',
         t.at,
-        `매핑하지 않은 필수 행 필드: ${name}`,
+        { field: name },
         rows ? 'binding.rows.fields' : 'binding.rows',
       );
     }
@@ -168,9 +158,9 @@ function checkRowFields(
   for (const name of Object.keys(rowFields)) {
     if (!Object.hasOwn(contractRows, name)) {
       t.issues.error(
-        'binding-output-unknown',
+        'binding-output-unknown:rows',
         t.at,
-        `계약 rows 에 없는 필드입니다: ${name}`,
+        { field: name },
         `binding.rows.fields.${name}`,
       );
     }

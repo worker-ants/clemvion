@@ -124,7 +124,7 @@ export class ProcedureBookCheckIssueDto {
   @ApiProperty({ enum: ['error', 'warning'] })
   severity: ProcedureBookCheckSeverity;
 
-  @ApiProperty({ example: 'missing-unavailable' })
+  @ApiProperty({ example: 'dangling-next' })
   code: string;
 
   @ApiProperty({ enum: PROCEDURE_BOOK_CHECK_TARGET_KINDS })
@@ -134,13 +134,25 @@ export class ProcedureBookCheckIssueDto {
   target: string;
 
   @ApiPropertyOptional({
-    example: 'unavailable',
+    example: 'next',
     description: '대상 안의 필드 경로. 정확히 알 때만 싣는다',
   })
   path?: string;
 
-  @ApiProperty({ example: '조건은 있지만 불가 사유가 없습니다' })
+  @ApiProperty({
+    example: "The next procedure was not found (next: 'proc.refund').",
+    description: '영문 설명',
+  })
   message: string;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+    example: { procedure: 'proc.refund' },
+    description:
+      '설명에 끼운 값. 한 코드가 여러 문장을 내면 문장을 가르는 `reason` 도 싣는다. 둘 다 없으면 싣지 않는다',
+  })
+  params?: Record<string, string | number>;
 }
 
 /** 승인 검증 결과. */

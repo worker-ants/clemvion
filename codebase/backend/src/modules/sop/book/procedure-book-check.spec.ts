@@ -219,8 +219,8 @@ describe('checkProcedureBookDefinition — 결과 형식', () => {
       d.procedures[1].next = ['b', 'a'];
     });
     expect(result.issues.map((issue) => issue.message)).toEqual([
-      "다음 절차를 찾을 수 없습니다 (next: 'b')",
-      "다음 절차를 찾을 수 없습니다 (next: 'a')",
+      "The next procedure was not found (next: 'b').",
+      "The next procedure was not found (next: 'a').",
     ]);
   });
 
@@ -340,7 +340,10 @@ describe('checkProcedureBookDefinition — ID', () => {
     expect(brief(result)).toEqual([
       only('error', 'identifier-ambiguous', 'class', 'Inquiry', 'identifier'),
     ]);
-    expect(result.issues[0].message).toContain("클래스 'Order'");
+    expect(result.issues[0].params).toEqual({
+      identifier: '주문번호',
+      owner: 'Order',
+    });
   });
 });
 
@@ -533,7 +536,10 @@ describe('checkProcedureBookDefinition — 계약', () => {
       only('warning', 'unknown-role', 'tool', 'orders.get', 'requiredRoles'),
       only('warning', 'unknown-role', 'guide', 'g.cancel', 'acl.roles'),
     ]);
-    expect(result.issues[0].message).toContain('admin, approver');
+    expect(result.issues.map((issue) => issue.params)).toEqual([
+      { unknown: 'admin, approver', roles: 'customer, agent' },
+      { unknown: 'manager', roles: 'customer, agent' },
+    ]);
   });
 });
 
@@ -751,8 +757,13 @@ describe('checkProcedureBookDefinition — 조건식', () => {
       ),
     ]);
     expect(result.issues[0].message).toBe(
-      "condition: 알 수 없는 연산자입니다 ('regex')",
+      "condition: unknown operator ('regex').",
     );
+    expect(result.issues[0].params).toEqual({
+      reason: 'unknown-operator',
+      location: 'condition',
+      operator: 'regex',
+    });
   });
 
   it('escalate-not-stricter: 올릴 수준이 지금 수준보다 높지 않다', () => {
@@ -794,7 +805,7 @@ describe('checkProcedureBookDefinition — 조건식', () => {
         'condition',
       ),
     ]);
-    expect(result.issues[0].message).toContain("'모르는값'");
+    expect(result.issues[0].params).toEqual({ field: '모르는값' });
   });
 
   it('condition-unknown-field: 앞 절차의 출력과 결과 확인 조회 출력은 안다', () => {
@@ -883,7 +894,7 @@ describe('checkProcedureBookDefinition — 조건식', () => {
           'condition',
         ),
       ]);
-      expect(result.issues[0].message).toContain(`'${name}'`);
+      expect(result.issues[0].params).toEqual({ field: name });
     },
   );
 
@@ -906,7 +917,7 @@ describe('checkProcedureBookDefinition — 조건식', () => {
           'escalateTo.when',
         ),
       ]);
-      expect(result.issues[0].message).toContain(`'${name}'`);
+      expect(result.issues[0].params).toEqual({ field: name });
     },
   );
 
@@ -1301,8 +1312,8 @@ describe('checkProcedureBookDefinition — 실행', () => {
       only('error', 'unknown-param-source', 'procedure', 'child'),
     ]);
     expect(
-      result.issues.find((issue) => issue.target === 'child')?.message,
-    ).toContain("상속: 'base'");
+      result.issues.find((issue) => issue.target === 'child')?.params,
+    ).toMatchObject({ reason: 'inherited', origin: 'base' });
   });
 
   it('unknown-idempotency-field: 대상 키 항목이 필요한 값에 없다', () => {
@@ -1591,7 +1602,10 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
       expect(issues.map((issue) => issue.path)).toEqual([
         'needs.품목코드.acquire',
       ]);
-      expect(issues[0].message).toContain('extract 를 빼세요');
+      expect(issues[0].params).toEqual({
+        reason: 'list-or-utterance',
+        need: '품목코드',
+      });
     },
   );
 
@@ -1617,7 +1631,10 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
       expect(issues.map((issue) => issue.path)).toEqual([
         'needs.품목코드.acquire',
       ]);
-      expect(issues[0].message).toContain('조회 단계로 채우세요');
+      expect(issues[0].params).toEqual({
+        reason: 'identifier',
+        need: '품목코드',
+      });
     },
   );
 
@@ -1796,15 +1813,23 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     expect(
       result.issues
         .filter((issue) => issue.code === 'compose-unknown-source')
-        .map((issue) => issue.message),
+        .map((issue) => issue.params),
     ).toEqual([
-      expect.stringContaining("('없는값', needs.메모.compose.from[4])"),
-      expect.stringContaining(
-        "('collected.없는값', needs.메모.compose.from[5])",
-      ),
-      expect.stringContaining(
-        "('collected.conversation', needs.메모.compose.from[6])",
-      ),
+      {
+        reason: 'own',
+        source: '없는값',
+        path: 'needs.메모.compose.from[4]',
+      },
+      {
+        reason: 'own',
+        source: 'collected.없는값',
+        path: 'needs.메모.compose.from[5]',
+      },
+      {
+        reason: 'own',
+        source: 'collected.conversation',
+        path: 'needs.메모.compose.from[6]',
+      },
     ]);
   });
 
@@ -1834,7 +1859,10 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
       { target: 'base', path: 'needs.메모.compose.from[0]' },
       { target: 'child', path: undefined },
     ]);
-    expect(found[1].message).toContain("상속: 'base'");
+    expect(found[1].params).toMatchObject({
+      reason: 'inherited',
+      origin: 'base',
+    });
   });
 });
 
@@ -1883,7 +1911,10 @@ describe('checkProcedureBookDefinition — 작성 재료 예약어가 값을 가
       ),
     ]);
     expect(shadows(result)[0].message).toContain('collected.conversation');
-    expect(shadows(result)[0].message).toContain('needs.메모.compose.from[0]');
+    expect(shadows(result)[0].params).toEqual({
+      reason: 'own',
+      path: 'needs.메모.compose.from[0]',
+    });
   });
 
   it('compose-conversation-shadows-need: 이름이 conversation 인 앞 절차 출력도 가린다', () => {
@@ -1945,8 +1976,14 @@ describe('checkProcedureBookDefinition — 작성 재료 예약어가 값을 가
       { target: 'own', path: undefined },
       { target: 'own', path: 'needs.요약.compose.from[0]' },
     ]);
-    expect(found[1].message).toContain("상속: 'base'");
-    expect(found[3].message).not.toContain('상속');
+    expect(found[1].params).toMatchObject({
+      reason: 'inherited',
+      origin: 'base',
+    });
+    expect(found[3].params).toEqual({
+      reason: 'own',
+      path: 'needs.요약.compose.from[0]',
+    });
   });
 });
 

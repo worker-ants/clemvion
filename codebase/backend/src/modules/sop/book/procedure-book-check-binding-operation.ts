@@ -14,7 +14,6 @@ import {
   type ToolCheck,
 } from './procedure-book-check-binding-context';
 import { checkOwner } from './procedure-book-check-binding-owner';
-import { PRINCIPAL_USER_ID_PARAM } from './procedure-book-check-context';
 import type { BindingParamValue } from './procedure-book-definition.schema';
 import {
   collectBindingResponsePaths,
@@ -48,7 +47,7 @@ export function checkOperationBinding(
     t.issues.error(
       'binding-unknown-operation',
       t.at,
-      `${SERVICE_LABEL[binding.service]} 메타데이터에 없는 operation 입니다: ${binding.operation}`,
+      { service: SERVICE_LABEL[binding.service], operation: binding.operation },
       'binding.operation',
     );
   }
@@ -94,28 +93,25 @@ function checkParamField(
 ): void {
   const field = Object.hasOwn(info.fields, key) ? info.fields[key] : undefined;
   if (!field) {
-    t.issues.error(
-      'binding-unknown-field',
-      t.at,
-      `operation 입력 필드에 없는 이름입니다: ${key}`,
-      path,
-    );
+    t.issues.error('binding-unknown-field', t.at, { field: key }, path);
     return;
   }
   const expectsStructured = field.type === 'array' || field.type === 'object';
   const isStructured = typeof value === 'object';
   if (expectsStructured && !isStructured) {
     t.issues.error(
-      'binding-field-kind-mismatch',
+      field.type === 'array'
+        ? 'binding-field-kind-mismatch:array'
+        : 'binding-field-kind-mismatch:object',
       t.at,
-      `${key} 는 ${field.type} 입력이라 JSON ${field.type === 'array' ? '배열' : '객체'}로 적어야 합니다`,
+      { field: key },
       path,
     );
   } else if (!expectsStructured && isStructured) {
     t.issues.error(
-      'binding-field-kind-mismatch',
+      'binding-field-kind-mismatch:single-value',
       t.at,
-      `${key} 는 단일 값 입력이라 값 식 하나를 적어야 합니다`,
+      { field: key },
       path,
     );
   }
@@ -149,9 +145,9 @@ function checkUnmappedRequired(
   for (const key of new Set(keys)) {
     if (!Object.hasOwn(params, key)) {
       t.issues.error(
-        'binding-missing-required',
+        'binding-missing-required:unmapped',
         t.at,
-        `매핑하지 않은 필수 입력: ${key}`,
+        { field: key },
         'binding.params',
       );
     }
@@ -172,9 +168,9 @@ function checkOptionalPathInputs(
     const input = t.tool.input[value.slice(INPUT_EXPRESSION_PREFIX.length)];
     if (input?.optional) {
       t.issues.error(
-        'binding-missing-required',
+        'binding-missing-required:optional-path',
         t.at,
-        `경로 입력 ${key} 를 선택 계약 입력으로 매핑했습니다. 값이 없으면 요청 경로를 만들지 못합니다`,
+        { field: key },
         `binding.params.${key}`,
       );
     }
@@ -189,13 +185,13 @@ function checkConstraint(
 ): void {
   const mapped = (key: string): boolean => Object.hasOwn(params, key);
   const present = constraint.fields.filter(mapped);
-  const names = constraint.fields.join(' · ');
+  const fields = constraint.fields.join(', ');
   if (constraint.kind === 'oneOf') {
     if (present.length === 0) {
       t.issues.error(
-        'binding-missing-required',
+        'binding-missing-required:one-of',
         t.at,
-        `다음 입력 가운데 하나 이상을 매핑해야 합니다: ${names}`,
+        { fields },
         'binding.params',
       );
     }
@@ -206,9 +202,9 @@ function checkConstraint(
   }
   const missing = constraint.fields.filter((key) => !mapped(key));
   t.issues.error(
-    'binding-missing-required',
+    'binding-missing-required:all-or-none',
     t.at,
-    `다음 입력은 함께 매핑하거나 모두 빼야 합니다: ${names}. 빠진 입력: ${missing.join(' · ')}`,
+    { fields, missing: missing.join(', ') },
     'binding.params',
   );
 }
@@ -222,42 +218,22 @@ function checkMakeshopLimits(
   info: BindingOperationInfo | null,
 ): void {
   if (t.tool.access === 'owner') {
-    t.issues.error(
-      'binding-owner-service',
-      t.at,
-      'MakeShop 바인딩은 1단계에서 소유자 확인 계약(access: owner)에 쓰지 못합니다',
-      'access',
-    );
+    t.issues.error('binding-owner-service:access', t.at, {}, 'access');
   }
   if (binding.owner) {
-    t.issues.error(
-      'binding-owner-service',
-      t.at,
-      'MakeShop 바인딩은 1단계에서 owner 를 적지 못합니다',
-      'binding.owner',
-    );
+    t.issues.error('binding-owner-service:owner', t.at, {}, 'binding.owner');
   }
   for (const path of t.principalPaths) {
-    t.issues.error(
-      'binding-owner-service',
-      t.at,
-      `MakeShop 바인딩은 1단계에서 ${PRINCIPAL_USER_ID_PARAM} 를 쓰지 못합니다`,
-      path,
-    );
+    t.issues.error('binding-owner-service:principal', t.at, {}, path);
   }
   if (t.tool.type !== 'read') {
-    t.issues.error(
-      'binding-write-service',
-      t.at,
-      'MakeShop 바인딩은 1단계에서 상태를 바꾸는 계약에 쓰지 못합니다',
-      'type',
-    );
+    t.issues.error('binding-write-service:contract', t.at, {}, 'type');
   }
   if (info?.effect === 'write') {
     t.issues.error(
-      'binding-write-service',
+      'binding-write-service:operation',
       t.at,
-      `MakeShop 바인딩은 1단계에서 부수효과가 있는 operation 을 부르지 못합니다: ${binding.operation}`,
+      { operation: binding.operation },
       'binding.operation',
     );
   }
@@ -278,9 +254,9 @@ function checkResponseFields(
   if (paths.length === 0) return;
   if (!info.responseFields) {
     t.issues.warning(
-      'binding-path-unverified',
+      'binding-path-unverified:no-field-list',
       t.at,
-      `응답 필드 목록이 없는 operation 이라 출력 · 행 경로를 확인하지 못했습니다: ${binding.operation}`,
+      { operation: binding.operation },
       'binding.operation',
     );
     return;
@@ -289,9 +265,9 @@ function checkResponseFields(
   for (const { at, path } of paths) {
     if (!known.has(path)) {
       t.issues.warning(
-        'binding-path-unverified',
+        'binding-path-unverified:not-in-list',
         t.at,
-        `operation 의 응답 필드 목록에 없는 경로입니다: ${path}`,
+        { path },
         at,
       );
     }
@@ -325,7 +301,7 @@ function checkRestrictedApproval(
   t.issues.warning(
     'binding-restricted-operation',
     t.at,
-    `별도 승인이 필요한 권한 범위의 operation 입니다: ${binding.operation}. 연결에 그 승인이 없으면 실행 때 실패합니다`,
+    { operation: binding.operation },
     'binding.operation',
   );
 }
