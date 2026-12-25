@@ -6,11 +6,8 @@ import { IntegrationError } from '../_base/integration-error.js';
 import type { Cafe24ApiClient } from '../cafe24/cafe24-api.client.js';
 import type { MakeshopApiClient } from '../makeshop/makeshop-api.client.js';
 import { createCafe24Adapter } from './cafe24-operation.js';
-import {
-  HTTP_LABEL,
-  HTTP_TRANSPORT_FAILED,
-  HttpOperationCall,
-} from './http-operation.js';
+import { HTTP_LABEL, HttpOperationCall } from './http-operation.js';
+import { HTTP_TRANSPORT_FAILED } from './http-transport.js';
 import {
   type ApiIdentity,
   type HttpOpCall,

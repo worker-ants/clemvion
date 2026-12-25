@@ -37,10 +37,10 @@ import {
 } from '../ops-pin/__test-utils__/ops-pin-fixtures';
 import {
   HTTP_ORIGIN_MISMATCH,
-  HTTP_TRANSPORT_FAILED,
   extractApiPath,
   sanitizeUrlCredentials,
 } from './http-operation';
+import { HTTP_TRANSPORT_FAILED } from './http-transport';
 import { IntegrationOps } from './integration-ops';
 import type {
   HttpOpCall,
