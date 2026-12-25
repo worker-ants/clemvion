@@ -2406,6 +2406,8 @@ describe('runTurn — 임베딩으로 추리기', () => {
       // 분류가 에러로 끝난 메시지는 받지 못한 발화로 세지 않는다(CLE-SOP-EVAL 「받지 못한 발화」).
       expect(eventsOf(result, 'unmatched')).toEqual([]);
       expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
+      expect(result.state.cases).toEqual([]);
+      expect(result.outcome).toBe('answered');
     },
   );
 
@@ -2429,7 +2431,7 @@ describe('runTurn — 임베딩으로 추리기', () => {
     ['길다', [1, 0, 0]],
     ['짧다', [1]],
   ])(
-    '메시지 벡터가 저장된 개념 벡터보다 %s 면 추리지 않고 embedding_mismatch 로 되묻는다',
+    '메시지 벡터가 저장된 개념 벡터보다 %s 면 embedding_mismatch 를 남기고 요청 건을 열지 않는다',
     async (_label, vector) => {
       const env = embedSetup(embeddings);
       env.ports.embedding.result = { ok: true, vector };
@@ -2452,7 +2454,7 @@ describe('runTurn — 임베딩으로 추리기', () => {
       expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
       expect(eventsOf(result, 'unmatched')).toEqual([]);
       expect(result.state.cases).toEqual([]);
-      expect(result.outcome).not.toBe('error');
+      expect(result.outcome).toBe('answered');
     },
   );
 
@@ -2567,7 +2569,7 @@ describe('runTurn — 임베딩으로 추리기', () => {
     expect(candidates.data).not.toHaveProperty('narrowFailed');
   });
 
-  it('추릴 개념에 저장된 벡터가 하나도 없으면 추리지 않고 embedding_mismatch 로 되묻는다', async () => {
+  it('추릴 개념에 저장된 벡터가 하나도 없으면 embedding_mismatch 를 남기고 요청 건을 열지 않는다', async () => {
     const env = embedSetup({ ...embeddings, concepts: {} });
     env.ports.embedding.result = { ok: true, vector: [1, 0] };
 
@@ -2584,6 +2586,8 @@ describe('runTurn — 임베딩으로 추리기', () => {
     });
     expect(concept.data).not.toHaveProperty('narrowed');
     expect(env.ports.llm.callsOf('classify', 'concept')).toHaveLength(0);
+    expect(result.state.cases).toEqual([]);
+    expect(result.outcome).toBe('answered');
   });
 
   it('추릴 진입 절차에 저장된 벡터가 하나도 없으면 절차를 추리지 않고 embedding_mismatch 로 되묻는다', async () => {
